@@ -12,6 +12,19 @@ export const creditsWord = (n: number): Pair => ({
   ko: `${n}크레딧`,
 })
 
+export const NO_CREDITS: Pair = { en: 'You’re out of credits.', ko: '크레딧이 모자라요.' }
+/** 두 시간은 resume.ts 의 RESUME_TTL_MS 다. */
+export const noCreditsLine = (cost: number): Pair => ({
+  en: `This reading uses ${creditsWord(cost).en}. Nothing was used, and your cards stay on this table for two hours.`,
+  ko: `이 리딩에는 ${creditsWord(cost).ko}이 필요해요. 쓰인 크레딧은 없고, 카드는 두 시간 동안 이 상에 그대로 있어요.`,
+})
+
+export const BUSY: Pair = { en: 'Give me a minute.', ko: '잠깐만요.' }
+export const BUSY_LINE: Pair = {
+  en: 'There are a lot of readings right now. Nothing was used, and your cards haven’t moved.',
+  ko: '지금 리딩이 몰려 있어요. 쓰인 크레딧은 없고, 카드는 그대로 있어요.',
+}
+
 /**
  * 다시 하기 단추. 돌려받았거나 쓰이지 않았으면 서버가 이번에 다시 받으므로 값을 적는다. 아직 모르면
  * 이미 낸 뽑기로 이어질 수도 있어(그때는 무료) 값을 적지 않는다.

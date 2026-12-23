@@ -95,6 +95,8 @@ export interface TableState {
   readonly seats: readonly Seat[]
   readonly deck: DeckShape
   readonly picks: readonly number[]
+  /** 바꾸려고 고른 자리. 다음 CHOOSE 가 이 자리의 카드를 바꾼다. */
+  readonly swap: number | null
   readonly dealProblem: DealProblem | null
   readonly drawn: readonly DrawnCard[] | null
   readonly drawKey: string | null
@@ -124,6 +126,8 @@ export type TableEvent =
   | { readonly type: 'CHOOSE'; readonly place: number }
   /** "Choose for me" — 남은 자리를 한 번에. */
   | { readonly type: 'CHOOSE_REST'; readonly places: readonly number[] }
+  /** 놓은 카드 하나를 바꾸려고 고른다. null 이면 그만둔다. */
+  | { readonly type: 'SWAP'; readonly index: number | null }
   | { readonly type: 'PUT_BACK' }
   | { readonly type: 'PLACED'; readonly signedIn: boolean }
   | { readonly type: 'SIGNED_IN' }
@@ -167,6 +171,7 @@ export const initialTable: TableState = {
   seats: [],
   deck: 'stack',
   picks: [],
+  swap: null,
   dealProblem: null,
   drawn: null,
   drawKey: null,
@@ -202,12 +207,18 @@ function askWith(state: TableState, question: string, uiLang: TableLang): TableS
   }
 }
 
+const isFree = (p: number, picks: readonly number[]): boolean =>
+  Number.isInteger(p) && p >= 0 && p < DECK_PLACES && !picks.includes(p)
+
 function withPicks(state: TableState, places: readonly number[]): TableState {
-  const picks = [...state.picks]
-  for (const p of places) {
-    const ok = Number.isInteger(p) && p >= 0 && p < DECK_PLACES && !picks.includes(p)
-    if (ok && picks.length < state.count) picks.push(p)
+  const { swap } = state
+  if (swap !== null) {
+    const other = places.find((p) => isFree(p, state.picks))
+    if (other === undefined) return state
+    return { ...state, swap: null, picks: state.picks.map((p, i) => (i === swap ? other : p)) }
   }
+  const picks = [...state.picks]
+  for (const p of places) if (picks.length < state.count && isFree(p, picks)) picks.push(p)
   return picks.length === state.picks.length ? state : { ...state, step: 'choose', picks }
 }
 
@@ -269,7 +280,7 @@ function back(state: TableState): TableState {
     case 'mix':
       return { ...state, step: 'askBack', told: null, deck: 'stack' }
     case 'choose':
-      return { ...state, step: 'mix', picks: [] }
+      return { ...state, step: 'mix', picks: [], swap: null }
     case 'signIn':
       return { ...state, step: 'choose' }
     case 'read':
@@ -289,7 +300,11 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
     case 'ASK': {
       if (state.step !== 'ask') return state
       const question = oneLine(event.question, LIMITS.question)
-      if (isDangerousQuestion(event.question)) return care(state)
+      if (isDangerousQuestion(event.question)) {
+        // 도움 안내는 그 사람이 쓴 말로 한다.
+        const readerLang = chatReplyLang(event.question, event.uiLang).lang
+        return care({ ...state, readerLang })
+      }
       if (question.length < MIN_QUESTION) return state
       const split = twoQuestionsIn(question)
       if (split) return { ...state, step: 'split', question, split }
@@ -316,6 +331,7 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
         count: event.count,
         seats: seatsFor(state.question, event.count),
         picks: [],
+        swap: null,
       }
     case 'DECK':
       if (state.step !== 'mix' && state.step !== 'choose') return state
@@ -326,12 +342,17 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
     case 'CHOOSE_REST':
       if (state.step !== 'mix' && state.step !== 'choose') return state
       return withPicks(state, event.places)
+    case 'SWAP': {
+      if (state.step !== 'choose' || event.index === state.swap) return state
+      if (event.index !== null && state.picks[event.index] === undefined) return state
+      return { ...state, swap: event.index }
+    }
     case 'PUT_BACK':
       if (state.step !== 'choose' || state.picks.length === 0) return state
-      return { ...state, picks: state.picks.slice(0, -1) }
+      return { ...state, picks: state.picks.slice(0, -1), swap: null }
     case 'PLACED':
       if (state.step !== 'choose' || state.picks.length !== state.count) return state
-      return { ...state, step: event.signedIn ? 'deal' : 'signIn', dealProblem: null }
+      return { ...state, step: event.signedIn ? 'deal' : 'signIn', swap: null, dealProblem: null }
     case 'SIGNED_IN':
       return state.step === 'signIn' ? { ...state, step: 'deal', dealProblem: null } : state
     case 'DEALT':
@@ -424,6 +445,13 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
 
 /** 이 리딩의 값. 버튼에는 언제나 이 숫자를 적는다. */
 export const costOf = (count: number): number => tarotCreditCostFor(count)
+
+/** 다음 카드가 놓일 자리: 바꾸는 중이면 그 자리, 아니면 첫 빈자리. 다 찼으면 null. */
+export function nextSeat(state: TableState): number | null {
+  if (state.step !== 'mix' && state.step !== 'choose') return null
+  if (state.swap !== null) return state.swap
+  return state.picks.length < state.count ? state.picks.length : null
+}
 
 /** 지금 보고 있는 것을 리더가 아직 쓰고 있는가 → "Let me look at this one." */
 export function isWaiting(state: TableState): boolean {

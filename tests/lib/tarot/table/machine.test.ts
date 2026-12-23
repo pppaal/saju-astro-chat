@@ -4,6 +4,7 @@ import {
   costOf,
   initialTable,
   isWaiting,
+  nextSeat,
   notQuiteFor,
   tableReducer,
   type RefundState,
@@ -81,6 +82,48 @@ describe('the whole way through', () => {
   it('reads in the language the question was typed in', () => {
     expect(go([{ ...ASK, question: '이 회사 계속 다닐까요?' }]).readerLang).toBe('ko')
     expect(go([ASK]).readerLang).toBe('en')
+  })
+})
+
+describe('swapping a placed card', () => {
+  const placed = go(PLACED)
+  const swapping = go([{ type: 'SWAP', index: 1 }], placed)
+
+  it('puts the new card on the same place and leaves the others alone', () => {
+    expect(nextSeat(placed)).toBeNull()
+    expect(nextSeat(swapping)).toBe(1)
+    const s = go([{ type: 'CHOOSE', place: 33 }], swapping)
+    expect(s).toMatchObject({ picks: [4, 33, 60], swap: null })
+    expect(nextSeat(s)).toBeNull()
+  })
+
+  it('works before all of them are down, and then goes on with the next place', () => {
+    const one = go(PLACED.slice(0, 3))
+    expect(nextSeat(one)).toBe(1)
+    const s = go(
+      [
+        { type: 'SWAP', index: 0 },
+        { type: 'CHOOSE', place: 5 },
+      ],
+      one
+    )
+    expect(s).toMatchObject({ picks: [5], swap: null })
+    expect(nextSeat(s)).toBe(1)
+  })
+
+  it('can be called off, and "Choose for me" changes only that one', () => {
+    expect(go([{ type: 'SWAP', index: null }], swapping)).toMatchObject({ picks: placed.picks })
+    const s = go([{ type: 'CHOOSE_REST', places: [4, 9, 12, 13] }], swapping)
+    expect(s.picks[0]).toBe(4)
+    expect(s.picks[2]).toBe(60)
+    expect(s.picks).toHaveLength(3)
+    expect(new Set(s.picks).size).toBe(3)
+  })
+
+  it('does nothing with an empty place, or with a card that is already down', () => {
+    const one = go(PLACED.slice(0, 3))
+    expect(tableReducer(one, { type: 'SWAP', index: 2 })).toBe(one)
+    expect(tableReducer(swapping, { type: 'CHOOSE', place: 4 })).toBe(swapping)
   })
 })
 
@@ -209,6 +252,10 @@ describe('people first', () => {
     const start = go([{ ...ASK, question: hurt }])
     expect(start).toMatchObject({ step: 'care', careFrom: 'ask', question: '' })
     expect(go([{ type: 'BACK' }], start).step).toBe('ask')
+    expect(go([{ ...ASK, question: '죽고 싶어요' }])).toMatchObject({
+      step: 'care',
+      readerLang: 'ko',
+    })
     const own = go([ASK, { type: 'TELL', answer: { kind: 'own', askId: TOLD.askId, text: hurt } }])
     expect(own).toMatchObject({ step: 'care', told: null })
     const reply = go([...ANSWERED, { type: 'REPLY', text: hurt }])

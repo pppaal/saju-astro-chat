@@ -20,17 +20,29 @@ export type TableView = 'seats' | 'open' | 'row'
 export interface TableSize {
   readonly width: number
   readonly height: number
+  /** 화면이 눕힌 전화만큼 낮은가. height 는 쿠키 안내가 가린 만큼 빠져 있어, 화면 높이로 따로 잰다. */
+  readonly lying?: boolean
 }
+
+/** 크기를 재기 전에 잠깐 쓰는 값. */
+export const PHONE: TableSize = { width: 390, height: 780 }
 
 export const cardHeight = (w: number): number => w / 0.6
 
-export const isDesk = ({ width }: TableSize): boolean => width >= 900
+/** 눕힌 전화. css 는 (min-width: 560px) and (max-height: 479px). */
+export const LYING = '(min-width: 560px) and (max-height: 479px)'
+export const isLying = ({ width, height, lying }: TableSize): boolean =>
+  lying ?? (width >= 560 && height < 480)
+/** 넓은 화면. css 는 (min-width: 900px) and (min-height: 480px). */
+export const isDesk = (size: TableSize): boolean => size.width >= 900 && !isLying(size)
 export const isSmall = ({ height }: TableSize): boolean => height < 640
+/** 카드가 왼쪽, 글이 오른쪽에 오는 화면. */
+export const isBeside = (size: TableSize): boolean => isDesk(size) || isLying(size)
 /** 위쪽 줄의 높이. */
 export const barHeight = (size: TableSize): number => (isDesk(size) ? 64 : 48)
-/** 카드가 놓이는 폭. 넓은 화면에서는 왼쪽 절반 남짓만 쓰고 글이 오른쪽에 온다. */
+/** 카드가 놓이는 폭. 글이 오른쪽에 오는 화면에서는 왼쪽 절반 남짓만 쓴다. */
 export const tableWidth = (size: TableSize): number =>
-  isDesk(size) ? size.width * 0.55 : size.width
+  isBeside(size) ? size.width * 0.55 : size.width
 
 /** 두 갈래 질문이면 "결정을 가르는 것"이 둘 사이 가운데에 놓인다. 순서(뽑고 읽는 차례)는 그대로다. */
 export function columnOf(index: number, seats: readonly Pick<Seat, 'id'>[]): number {
@@ -41,6 +53,7 @@ export function columnOf(index: number, seats: readonly Pick<Seat, 'id'>[]): num
 function seatPlace(i: number, seats: readonly Pick<Seat, 'id'>[], size: TableSize): Place {
   const n = seats.length
   const desk = isDesk(size)
+  const lying = isLying(size)
   const small = isSmall(size)
   const cx = tableWidth(size) / 2
   const col = columnOf(i, seats)
@@ -55,8 +68,8 @@ function seatPlace(i: number, seats: readonly Pick<Seat, 'id'>[], size: TableSiz
       r: i % 2 ? 0.8 : -0.8,
     }
   }
-  const w = desk ? Math.min(132, (size.height - 300) * 0.3) : small ? 72 : 92
-  const gap = desk ? 46 : Math.min(30, (size.width - 24 - w * 3) / 3)
+  const w = desk ? Math.min(132, (size.height - 300) * 0.3) : lying ? 58 : small ? 72 : 92
+  const gap = desk || lying ? 46 : Math.min(30, (tableWidth(size) - 24 - w * 3) / 3)
   return {
     x: cx + (col - (n - 1) / 2) * (w + gap),
     y: top + (desk ? 30 : 10) + cardHeight(w) / 2,
@@ -65,16 +78,22 @@ function seatPlace(i: number, seats: readonly Pick<Seat, 'id'>[], size: TableSiz
   }
 }
 
+/** 자리와 그 이름표(석 장까지만 있다) 아래에서 글이 시작되는 높이. */
+export function underSeats(seats: readonly Pick<Seat, 'id'>[], size: TableSize): number {
+  const { y, w } = seatPlace(0, seats, size)
+  return y + cardHeight(w) / 2 + (seats.length > 3 ? 12 : isDesk(size) ? 62 : 46)
+}
+
 function openPlace(i: number, at: number, reading: boolean, size: TableSize): Place {
   const desk = isDesk(size)
   const small = isSmall(size)
   const { width: W, height: H } = size
   const bar = barHeight(size)
   const cx = tableWidth(size) / 2
-  if (desk) {
-    const h = Math.min(H - bar - 110, 660)
+  if (isBeside(size)) {
+    const h = Math.min(H - bar - (desk ? 110 : 46), 660)
     const w = h * 0.6
-    const y = bar + 66 + h / 2
+    const y = bar + (desk ? 66 : 34) + h / 2
     if (i < at) return { x: -w * (0.1 + (at - i - 1) * 0.7), y, w, r: -1.2 }
     return { x: cx + (i - at) * 20, y: y + (i - at) * 5, w, r: (i - at) * 1.6 }
   }
