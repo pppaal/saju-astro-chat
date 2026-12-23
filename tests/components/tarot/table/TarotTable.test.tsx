@@ -1,0 +1,173 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TableApi } from '@/lib/tarot/table/api'
+import { RESUME_KEY } from '@/lib/tarot/table/resume'
+import { fakeApi, QUESTION, READING_JSON } from '../../../fixtures/tarotTable'
+
+const session = vi.hoisted(() => ({ status: 'authenticated' }))
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null, status: session.status }) }))
+vi.mock('@/i18n/I18nProvider', () => ({ useI18n: () => ({ locale: 'en' }) }))
+vi.mock('@/components/auth/GoogleLoginPanel', () => ({ default: () => <p>google panel</p> }))
+vi.mock('@/components/tarot/table/fonts', () => {
+  const font = { variable: 'v', style: { fontFamily: 'serif' } }
+  return { inkSerif: font, inkSans: font }
+})
+
+import TarotTable from '@/components/tarot/table/TarotTable'
+
+const tap = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+
+async function toFirstCard(api: TableApi) {
+  const view = render(
+    <StrictMode>
+      <TarotTable api={api} />
+    </StrictMode>
+  )
+  fireEvent.change(screen.getByLabelText('Your question'), { target: { value: QUESTION } })
+  tap('Start my reading')
+  tap('I’d go')
+  tap('Choose for me')
+  tap('They’re all here')
+  return view
+}
+
+beforeEach(() => {
+  session.status = 'authenticated'
+  window.sessionStorage.clear()
+})
+afterEach(cleanup)
+
+describe('TarotTable with a stand-in server', () => {
+  it('can be walked from the question to the end, asking for one paid reading', async () => {
+    const api = fakeApi()
+    const read = vi.spyOn(api, 'read')
+    const save = vi.spyOn(api, 'save')
+    const reply = vi.spyOn(api, 'reply')
+    await toFirstCard(api)
+    const turn = await screen.findByRole('button', { name: 'Turn it over (uses 1 credit)' })
+    expect(read).not.toHaveBeenCalled()
+    fireEvent.click(turn)
+    await screen.findByText(READING_JSON.cards[0].title)
+    tap('Not quite')
+    expect(screen.getByText(READING_JSON.cards[0].notQuite)).toBeTruthy()
+    tap('Next card')
+    tap('Turn it over')
+    tap('Next card')
+    tap('Turn it over')
+    tap('So, my answer')
+    expect(screen.getByText(READING_JSON.headline)).toBeTruthy()
+    expect(screen.getByText(READING_JSON.ifNot)).toBeTruthy()
+    expect(screen.queryByText(READING_JSON.ifYes)).toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'The people' } })
+    tap('Answer (1 credit)')
+    await screen.findByText(/Then start with the people/)
+    expect(reply).toHaveBeenCalledTimes(1)
+
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(read.mock.calls[0][0]).toMatchObject({
+      question: QUESTION,
+      drawKey: 'draw-key',
+      told: { kind: 'option', optionId: 'go' },
+      count: 3,
+    })
+    // 처음 한 번, 그리고 "Not quite" 로 마무리가 바뀌어 한 번 더.
+    expect(save.mock.calls.map(([req]) => req.closing)).toEqual([
+      READING_JSON.ifYes,
+      READING_JSON.ifNot,
+    ])
+  })
+
+  it('stops a guest before the draw, and carries on by itself after sign-in', async () => {
+    session.status = 'unauthenticated'
+    const api = fakeApi()
+    const deal = vi.spyOn(api, 'deal')
+    const view = await toFirstCard(api)
+    expect(screen.getByText('google panel')).toBeTruthy()
+    expect(deal).not.toHaveBeenCalled()
+    view.unmount()
+
+    session.status = 'authenticated'
+    render(<TarotTable api={api} />)
+    await screen.findByRole('button', { name: 'Turn it over (uses 1 credit)' })
+    expect(deal).toHaveBeenCalledTimes(1)
+  })
+
+  it('looks for the finished reading first after a reload', async () => {
+    const api = fakeApi({ read: () => new Promise(() => {}) })
+    const view = await toFirstCard(api)
+    fireEvent.click(await screen.findByRole('button', { name: /uses 1 credit/ }))
+    await screen.findByText('Let me look at this one.')
+    const turnId = JSON.parse(window.sessionStorage.getItem(RESUME_KEY) as string).turnId
+    view.unmount()
+
+    const { READING } = await import('../../../fixtures/tarotTable')
+    const again = fakeApi({ recover: async () => READING })
+    const recover = vi.spyOn(again, 'recover')
+    const read = vi.spyOn(again, 'read')
+    render(<TarotTable api={again} />)
+    await screen.findByText(READING_JSON.cards[0].title)
+    expect(recover).toHaveBeenCalledWith(turnId, 3)
+    expect(read).not.toHaveBeenCalled()
+  })
+
+  it('says the credit is back only when the server said so', async () => {
+    const api = fakeApi({
+      read: async () => ({ kind: 'failed', refund: 'checking', problem: 'error' }),
+    })
+    const read = vi.spyOn(api, 'read')
+    await toFirstCard(api)
+    fireEvent.click(await screen.findByRole('button', { name: /uses 1 credit/ }))
+    expect((await screen.findByRole('alert')).textContent).not.toMatch(/is back/)
+    read.mockResolvedValue({ kind: 'failed', refund: 'back', problem: 'error' })
+    tap('Try again')
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/credit is back/))
+    // 돌려받은 뒤에는 서버가 다시 받는다 — 단추가 값을 말해야 한다.
+    expect(screen.getByRole('button', { name: 'Try again (uses 1 credit)' })).toBeTruthy()
+    const turns = read.mock.calls.map(([req]) => req.turnId)
+    expect(new Set(turns).size).toBe(2)
+  })
+
+  it('sends a lost answer again under the same key, and a refused one under a new key', async () => {
+    const lost = { kind: 'failed', refund: 'checking', problem: 'error', lost: true } as const
+    const api = fakeApi({ reply: async () => lost })
+    const reply = vi.spyOn(api, 'reply')
+    await toFirstCard(api)
+    fireEvent.click(await screen.findByRole('button', { name: /uses 1 credit/ }))
+    for (const name of [
+      'Next card',
+      'Turn it over',
+      'Next card',
+      'Turn it over',
+      'So, my answer',
+    ]) {
+      fireEvent.click(await screen.findByRole('button', { name }))
+    }
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'The people' } })
+    const send = async (times: number) => {
+      tap('Answer (1 credit)')
+      await waitFor(() => expect(reply).toHaveBeenCalledTimes(times))
+      await screen.findByRole('alert')
+    }
+    await send(1)
+    reply.mockResolvedValue({ ...lost, refund: 'back', lost: false })
+    await send(2)
+    await send(3)
+    const keys = reply.mock.calls.map(([, key]) => key)
+    expect(keys[1]).toBe(keys[0])
+    expect(keys[2]).not.toBe(keys[1])
+  })
+
+  it('puts the cards down when someone needs help', async () => {
+    await act(async () => {
+      render(<TarotTable api={fakeApi()} />)
+    })
+    fireEvent.change(screen.getByLabelText('Your question'), {
+      target: { value: 'I want to kill myself' },
+    })
+    tap('Start my reading')
+    expect(screen.getByText(/988/)).toBeTruthy()
+    expect(window.sessionStorage.getItem(RESUME_KEY)).toBeNull()
+  })
+})

@@ -1,0 +1,130 @@
+// src/components/tarot/table/places.ts
+//
+// 상 위의 자리. 화면 크기와 장수만 받는 순수 계산이라, 섞기 화면(카드가 날아와 앉는 곳)과
+// 읽기 화면(카드가 커지는 곳)이 서로의 코드를 몰라도 같은 자리를 쓴다. 단위는 CSS px, x·y 는 카드 가운데.
+
+import type { Seat } from '@/lib/tarot/table/types'
+
+export interface Place {
+  readonly x: number
+  readonly y: number
+  /** 카드 폭. 높이는 언제나 w / 0.6. */
+  readonly w: number
+  /** 기울기(도). */
+  readonly r: number
+}
+
+/** seats = 자리에 놓는 동안 · open = 뒤집고 읽는 동안 · row = 답 위의 한 줄 */
+export type TableView = 'seats' | 'open' | 'row'
+
+export interface TableSize {
+  readonly width: number
+  readonly height: number
+}
+
+export const cardHeight = (w: number): number => w / 0.6
+
+export const isDesk = ({ width }: TableSize): boolean => width >= 900
+export const isSmall = ({ height }: TableSize): boolean => height < 640
+/** 위쪽 줄의 높이. */
+export const barHeight = (size: TableSize): number => (isDesk(size) ? 64 : 48)
+/** 카드가 놓이는 폭. 넓은 화면에서는 왼쪽 절반 남짓만 쓰고 글이 오른쪽에 온다. */
+export const tableWidth = (size: TableSize): number =>
+  isDesk(size) ? size.width * 0.55 : size.width
+
+/** 두 갈래 질문이면 "결정을 가르는 것"이 둘 사이 가운데에 놓인다. 순서(뽑고 읽는 차례)는 그대로다. */
+export function columnOf(index: number, seats: readonly Pick<Seat, 'id'>[]): number {
+  if (seats.length !== 3 || seats[2].id !== 'tips') return index
+  return [0, 2, 1][index]
+}
+
+function seatPlace(i: number, seats: readonly Pick<Seat, 'id'>[], size: TableSize): Place {
+  const n = seats.length
+  const desk = isDesk(size)
+  const small = isSmall(size)
+  const cx = tableWidth(size) / 2
+  const col = columnOf(i, seats)
+  const top = barHeight(size)
+  if (n > 3) {
+    const step = Math.min(desk ? 96 : 68, (Math.min(tableWidth(size), 760) - 20) / n)
+    const w = Math.min(desk ? 84 : small ? 52 : 58, step - 7)
+    return {
+      x: cx + (col - (n - 1) / 2) * step,
+      y: top + (desk ? 34 : 14) + cardHeight(w) / 2,
+      w,
+      r: i % 2 ? 0.8 : -0.8,
+    }
+  }
+  const w = desk ? Math.min(132, (size.height - 300) * 0.3) : small ? 72 : 92
+  const gap = desk ? 46 : Math.min(30, (size.width - 24 - w * 3) / 3)
+  return {
+    x: cx + (col - (n - 1) / 2) * (w + gap),
+    y: top + (desk ? 30 : 10) + cardHeight(w) / 2,
+    w,
+    r: [-1.2, 0.4, 1.4][col],
+  }
+}
+
+function openPlace(i: number, at: number, reading: boolean, size: TableSize): Place {
+  const desk = isDesk(size)
+  const small = isSmall(size)
+  const { width: W, height: H } = size
+  const bar = barHeight(size)
+  const cx = tableWidth(size) / 2
+  if (desk) {
+    const h = Math.min(H - bar - 110, 660)
+    const w = h * 0.6
+    const y = bar + 66 + h / 2
+    if (i < at) return { x: -w * (0.1 + (at - i - 1) * 0.7), y, w, r: -1.2 }
+    return { x: cx + (i - at) * 20, y: y + (i - at) * 5, w, r: (i - at) * 1.6 }
+  }
+  // 전화에서는 읽는 동안 카드가 작아져 글에 자리를 내준다.
+  const room = H - bar - 40 - (small ? 176 : 188)
+  const h = reading
+    ? Math.max(188, Math.min(360, H * (small ? 0.37 : 0.4)))
+    : Math.min(room, (W * 0.74) / 0.6)
+  const y = reading ? bar + 34 + h / 2 : bar + 40 + Math.max(0, room - h) * 0.4 + h / 2
+  const w = h * 0.6
+  const gap = Math.max(24, (W - w) / 2 - 24)
+  return { x: cx + (i - at) * (w + gap), y, w, r: 0 }
+}
+
+function rowPlace(i: number, seats: readonly Pick<Seat, 'id'>[], size: TableSize): Place {
+  const n = seats.length
+  const desk = isDesk(size)
+  const H = size.height
+  const full = desk ? 460 : size.width - 40
+  // 넓은 화면의 답은 가운데 1040px 안에 두 칸 — 왼쪽 칸(460px)이 카드 줄이다.
+  const left = desk ? (size.width - Math.min(size.width - 80, 1040)) / 2 : 20
+  const cx = left + full / 2
+  const top = barHeight(size) + (desk ? 60 : 12)
+  const col = columnOf(i, seats)
+  if (n === 1) {
+    const w = desk ? 230 : Math.min(150, H * 0.19)
+    return { x: cx, y: top + cardHeight(w) / 2, w, r: 0 }
+  }
+  if (n <= 5) {
+    const gap = n <= 3 ? 16 : 8
+    const most = n <= 3 ? (desk ? 142 : H * (isSmall(size) ? 0.165 : 0.18)) : 84
+    const w = Math.min((full - 32) / Math.max(n, 3), most)
+    return { x: cx + (col - (n - 1) / 2) * (w + gap), y: top + cardHeight(w) / 2, w, r: 0 }
+  }
+  const w = Math.min((full - 30) / 4, 72)
+  const second = i >= 4
+  const inRow = second ? i - 4 - (n - 5) / 2 : i - 1.5
+  const y = top + cardHeight(w) / 2 + (second ? cardHeight(w) + 10 : 0)
+  return { x: cx + inRow * (w + 10), y, w, r: 0 }
+}
+
+/** i번째 카드(뽑은 차례)가 있을 곳. open 에서는 at 이 지금 보는 카드, reading 이 앞면을 읽는 중인지. */
+export function placeOf(
+  i: number,
+  view: TableView,
+  seats: readonly Pick<Seat, 'id'>[],
+  size: TableSize,
+  open: { readonly at: number; readonly reading: boolean } = { at: 0, reading: false }
+): Place {
+  if (view === 'seats') return seatPlace(i, seats, size)
+  if (view === 'open') return openPlace(i, open.at, open.reading, size)
+  return rowPlace(i, seats, size)
+}
