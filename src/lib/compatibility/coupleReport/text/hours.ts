@@ -228,8 +228,8 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         '열 시에 {N}은 냉장고를 열고 진짜 얘기를 시작해요.',
       ],
       [
-        '{N} says the important thing at ten, with a hand on the light switch.',
-        '{N}은 중요한 말을 열 시에 해요. 불 끄려고 스위치에 손을 얹고서요.',
+        '{N} says the important thing at ten, with a hand on the door.',
+        '{N}은 중요한 말을 열 시에 해요. 문손잡이를 잡은 채로요.',
       ],
     ],
     both: [

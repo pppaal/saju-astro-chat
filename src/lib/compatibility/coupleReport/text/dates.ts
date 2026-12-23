@@ -8,6 +8,8 @@ import type { Row } from './fill'
 
 export interface ToDo {
   any: Row
+  /** It needs a home they share. */
+  married?: Row
   friends?: Row
   young?: Row
 }
@@ -123,12 +125,12 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
       },
       {
         any: [
-          'Open the mail you’ve both been stepping over.',
-          '둘 다 넘어 다니던 그 우편물을 뜯어보세요.',
-        ],
-        friends: [
           'Do the boring form side by side. It’s half as long.',
           '귀찮은 서류는 나란히 앉아서 쓰세요. 반으로 줄어요.',
+        ],
+        married: [
+          'Open the mail you’ve both been stepping over.',
+          '둘 다 넘어 다니던 그 우편물을 뜯어보세요.',
         ],
         young: [
           'Clean one desk each. Swap what you find.',
@@ -391,11 +393,8 @@ export const SLOW_MONTH: readonly ToDo[] = [
     ],
   },
   {
-    any: ['Not the month to renovate. {M} is.', '집수리는 이 달 말고 {M}에요.'],
-    friends: [
-      'Keep plans loose. The big one goes in {M}.',
-      '약속은 느슨하게. 큰 건 {M}에 넣으세요.',
-    ],
+    any: ['Keep plans loose. The big one goes in {M}.', '약속은 느슨하게. 큰 건 {M}에 넣으세요.'],
+    married: ['Not the month to renovate. {M} is.', '집수리는 이 달 말고 {M}에요.'],
   },
   { any: ['Leave one weekend empty. Fill {M} instead.', '주말 하나는 비워 두고, {M}을 채우세요.'] },
 ]

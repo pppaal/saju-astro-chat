@@ -210,8 +210,8 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
   庚寅: [
     'brave',
     [
-      '{B} is still reading the sign about the cold water. {A} is already in, and waving.',
-      '{B}은 아직 물이 차다는 안내문을 읽고 있어요. {A}은 벌써 들어가서 손을 흔들어요.',
+      '{B} tests the water with one toe. {A} is already in, and waving.',
+      '{B}은 발끝만 살짝 담가 봐요. {A}은 벌써 들어가서 손을 흔들어요.',
     ],
   ],
   辛卯: [
@@ -322,8 +322,8 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
   丙午: [
     'starts',
     [
-      'It’s gray out, and {B} is still in pajamas. {A} opens the curtains and asks where you’re going.',
-      '날은 흐리고 {B}은 아직 잠옷이에요. {A}이 커튼을 열고 오늘은 어디 가냐고 물어요.',
+      'It’s gray out, and {B} says, “Maybe tomorrow.” {A} says, “Now,” and an hour later you’re both soaked and laughing.',
+      '날이 흐려서 {B}은 “내일 하자” 해요. {A}은 “지금 가자” 하고, 한 시간 뒤에는 둘 다 흠뻑 젖어서 웃고 있어요.',
     ],
   ],
   丁未: [
@@ -469,8 +469,8 @@ export const GIVE_BY_DAY_BESIDE: Readonly<Record<string, Row>> = {
     '누군가는 그 어려운 질문을 해야 해요. {A}이 해요. {B}이 안 해도 되게요.',
   ],
   丙午: [
-    'It’s gray out. {A} opens the curtains and puts music on, and {B} brushes teeth to the beat.',
-    '날이 흐려요. {A}이 커튼을 열고 음악을 틀어요. {B}은 박자에 맞춰 이를 닦고요.',
+    'It’s gray out. {A} wears yellow rain boots, and {B} laughs all the way to the corner.',
+    '날이 흐려요. {A}은 노란 장화를 신고 나왔고, {B}은 모퉁이까지 내내 웃어요.',
   ],
   辛巳: [
     'Forty of them look the same to {B}. {A} holds one up and says, “This one.”',
