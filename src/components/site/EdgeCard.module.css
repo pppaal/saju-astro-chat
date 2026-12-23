@@ -51,11 +51,6 @@
   gap: var(--site-gap-2);
 }
 
-/* A card that only tells something has no answers, and no empty room for them. */
-.answers:empty {
-  display: none;
-}
-
 /* A phone held upright: the consent text needs the whole width, its answers stand below it. */
 @media (max-width: 640px) {
   .card[data-bottom-card='consent'] {

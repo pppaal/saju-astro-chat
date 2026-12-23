@@ -91,6 +91,8 @@ describe('DailyFortunePushBanner', () => {
     setNotificationPermission('denied')
     fireEvent.click(turnOn)
     await waitFor(() => expect(screen.getByText(/Notifications are blocked/)).toBeInTheDocument())
+    // Nothing left to answer: the words and the cross, and no empty room between them.
+    expect(screen.getByRole('dialog').childElementCount).toBe(2)
   })
 
   it('does not call it blocked when she closes the browser’s question without an answer', async () => {
