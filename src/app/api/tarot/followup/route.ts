@@ -72,6 +72,8 @@ import { pickTarotFollowupRules } from '@/lib/tarot/promptShared'
 import { replyLanguageTurnLine } from '@/lib/prompts/replyLanguage'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import { appendTarotFollowupTurns } from '@/lib/tarot/ensureReadingRecord'
+import { typedText } from '@/lib/tarot/table/request'
+import { tableReplyCall, tableReplyIn } from '@/lib/tarot/table/server'
 
 const followupCardSchema = z.object({
   position: z.string().max(120),
@@ -101,16 +103,17 @@ const followupRequestSchema = z.object({
 
 // 차감 후 LLM 호출이 실패해서 사용자가 의미있는 답변을 받지 못한 경우 호출.
 // 로그인 사용자만 환불 (guest 는 cookie 카운터라 후속에서 별도 정책 필요).
+// 이번 호출로 실제로 돌려줬을 때만 true.
 async function refundOnLlmFailure(
   creditResult: Awaited<ReturnType<typeof checkAndConsumeCredits>> | null,
   reason: string,
   errorMessage?: string,
   idempotencyKey?: string | null
-) {
-  if (!creditResult?.userId || !creditResult.chargedAs) return
+): Promise<boolean> {
+  if (!creditResult?.userId || !creditResult.chargedAs) return false
   try {
     // Idempotent: every failure path may call this, but a turn refunds once.
-    await refundCreditsOnce(idempotencyKey ?? null, {
+    return await refundCreditsOnce(idempotencyKey ?? null, {
       userId: creditResult.userId,
       creditType: creditResult.chargedAs,
       // 차감과 같은 SSOT 값 — 환불액이 차감액과 어긋나지 않게.
@@ -125,6 +128,7 @@ async function refundOnLlmFailure(
       reason,
       userId: creditResult.userId,
     })
+    return false
   }
 }
 
@@ -143,6 +147,8 @@ export const POST = withApiMiddleware(
     // refunds at most once across every failure path (503 / callClaude throw /
     // outer catch) and across retries of the same idempotency-keyed request.
     let refundKey: string | null = null
+    // 새 타로 테이블이 보낸 요청이면 그 부분, 아니면 null(예전 그대로). 아래 catch 에서도 쓴다.
+    let table: ReturnType<typeof tableReplyIn> = null
 
     try {
       const oversized = enforceBodySize(req, 64 * 1024)
@@ -173,6 +179,7 @@ export const POST = withApiMiddleware(
       }
 
       const rawData = validated.data
+      table = tableReplyIn(raw)
       // Sanitize every client-supplied free-text field before it gets
       // concatenated into the prompt. Even though the current readingContext
       // template uses markdown (not XML tags), the model still pays attention
@@ -208,6 +215,16 @@ export const POST = withApiMiddleware(
         earlierUserTexts
       )
       const language = reply.lang
+
+      // 테이블: 이 답과 함께 모델에 가는 말은 모두 본다 — 되묻는 질문에 직접 쓴 답까지. 화면이 말 대신
+      // 도움받을 곳을 보여 주도록 헤더로 알린다.
+      if (table) {
+        const typed = [typedText(rawData.question, table.told), ...earlierUserTexts]
+        if (typed.some((text) => isSelfHarm(text ?? ''))) {
+          const headers = { 'X-Tarot-Safety': '1' }
+          return NextResponse.json({ answer: crisisMessage(language) }, { headers })
+        }
+      }
 
       // Self-harm / suicidal intent → crisis hotline, before any credit charge.
       // The follow-up turn previously had no crisis check at all, so distress
@@ -329,14 +346,14 @@ ${overallMessage ? `\n## Overall reading (reference)\n${overallMessage}` : ''}`
         : `${callerLine}${replyLangLine}# Follow-up question\n${question}\n\n# Answer`
 
       if (!isClaudeAvailable()) {
-        await refundOnLlmFailure(
+        const refunded = await refundOnLlmFailure(
           creditResult,
           'tarot_llm_unavailable',
           'ANTHROPIC_API_KEY missing',
           refundKey
         )
         return NextResponse.json(
-          { error: 'llm_unavailable' },
+          { error: 'llm_unavailable', ...(table && { refunded }) },
           { status: HTTP_STATUS.SERVICE_UNAVAILABLE }
         )
       }
@@ -353,9 +370,22 @@ ${overallMessage ? `\n## Overall reading (reference)\n${overallMessage}` : ''}`
         temperature: 0.7,
         timeoutMs: 30000,
         label: 'tarot-followup',
+        // 테이블: 규칙 · 지금까지의 리딩 · 모델이 통째로 다르다(table/server.ts).
+        ...(table &&
+          (await tableReplyCall({
+            language,
+            mirrorUserLanguage: reply.mirrorUserLanguage,
+            cards,
+            userQuestion: originalQuestion ?? '',
+            overall: overallMessage ?? '',
+            reply: table,
+            said: replyLangLine + question,
+          }))),
       })
 
       const answer = result.text.trim()
+      // 빈 답을 답으로 치지 않는다 — 아래 catch 가 크레딧을 돌려주고 화면이 그렇게 말한다.
+      if (table && !answer) throw new Error('empty answer')
       // 같은 질문 재진입 시 재사용할 수 있게 캐시 (replay 가 Claude 재호출 안 하도록).
       if (scopedIdemKey) setCachedFollowupAnswer(scopedIdemKey, answer)
       // 차감-기록 안전망 — 첫 과금(claimed)일 때만 서버가 이 리딩에 followup
@@ -372,8 +402,9 @@ ${overallMessage ? `\n## Overall reading (reference)\n${overallMessage}` : ''}`
     } catch (err: unknown) {
       // 차감 *후* 발생한 모든 실패 (LLM 호출 throw 포함) 에서 환불.
       // creditResult 가 null 이면 아직 차감 전이라 환불 대상 아님.
+      let refunded = false
       if (creditResult) {
-        await refundOnLlmFailure(
+        refunded = await refundOnLlmFailure(
           creditResult,
           'tarot_followup_error',
           err instanceof Error ? err.message : String(err),
@@ -384,7 +415,10 @@ ${overallMessage ? `\n## Overall reading (reference)\n${overallMessage}` : ''}`
       logger.error('Tarot followup error:', err)
       // 클라이언트에는 일반화된 에러만 노출. 원본 err.message 는 위 로그/
       // sentry 에서만 확인 (DB 에러·내부 경로·스택 힌트 누출 방지).
-      return NextResponse.json({ error: 'followup_failed' }, { status: HTTP_STATUS.SERVER_ERROR })
+      return NextResponse.json(
+        { error: 'followup_failed', ...(table && { refunded }) },
+        { status: HTTP_STATUS.SERVER_ERROR }
+      )
     }
   },
   {
