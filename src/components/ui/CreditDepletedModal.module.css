@@ -472,8 +472,9 @@
 }
 .starterBadge {
   position: absolute;
-  top: -10px;
+  top: 0;
   left: 14px;
+  transform: translateY(-50%);
   padding: 3px 10px;
   font-size: 11px;
   font-weight: 700;
@@ -483,17 +484,21 @@
   border-radius: 999px;
   box-shadow: 0 2px 6px rgba(212, 175, 55, 0.35);
 }
+/* 글은 버튼(또는 가격)이 쓰고 남은 너비를 쓰되 가장 긴 낱말보다 좁아지지 않는다. 그래도 나란히 들어가지
+   않으면(좁은 화면, 큰 글씨) 버튼이 글을 덮는 대신 아래 줄로 내려가 그 줄을 채운다. */
 .starterBody {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
 }
 .starterInfo {
   display: flex;
+  flex: 999 1 0;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
+  min-width: min-content;
+  text-align: left;
 }
 .starterTitle {
   font-size: 14.5px;
@@ -538,7 +543,7 @@
 .starterButton {
   position: relative;
   overflow: hidden;
-  flex-shrink: 0;
+  flex: 1 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
