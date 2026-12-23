@@ -9,6 +9,9 @@ const en = {
   /* ---------------------------------------------------------------- form -- */
   title: 'Korean compatibility test by birthday',
   lead: `${N.formLine.en} Free, no sign-up.`,
+  /** The name of the form, for screen readers only. */
+  formName: 'Two birthdays',
+  formNameInvited: 'The missing half',
   yourBirthday: 'Your birthday',
   theirBirthday: 'Their birthday',
   birthdayAria: 'Month, day, year',
@@ -125,6 +128,7 @@ const en = {
   /* ------------------------------------------------------- report -- */
   alsoRare: 'Also rare',
   week: 'A normal week',
+  weekCrush: 'Before you write',
   tap: N.tap.en as string,
   ticked: (n: number, m: number) => `You ticked ${n} of ${m}.`,
   says: (name: string) => `${name} says`,
@@ -135,10 +139,13 @@ const en = {
   gives: 'What you give each other',
   note: 'One text to send',
   noteTo: (name: string) => `From you to ${name}`,
+  /** A friend reads it and is asked what to do. */
+  noteBetween: (from: string, to: string) => `From ${from} to ${to}`,
   copy: 'Copy it',
   copied: 'Copied',
   copyFailed: 'Your browser didn’t let us copy. Hold your finger on the text instead.',
   dates: 'Dates for the two of you',
+  datesCrush: 'When to ask',
   datesLoading: 'Comparing both your calendars, day by day',
   datesFailed: 'The dates didn’t load.',
   counselor: 'Ask about the two of you',
@@ -209,10 +216,14 @@ const en = {
 
   /* ----------------------------------------------------- behind a sent link -- */
   shared: {
+    /** A friend of the two reads it, not one of the two. */
+    friendTop: 'A friend made this from two birthdays.',
     wrongDate: 'Wrong date?',
     wrongDateLink: 'Put in the right one',
     reply: 'Send it back',
     replyPlain: 'I read ours.',
+    replyFriend: 'I read yours. Now I want one, too.',
+    replyFriendTicks: (n: number, m: number) => `I read yours. ${n} of ${m} are true.`,
     again: 'Read it with somebody else',
     mine: 'Try it with your own two birthdays',
     aboutYou: N.aboutYou.en as string,
@@ -226,6 +237,8 @@ export type CoupleWords = typeof en
 const ko: CoupleWords = {
   title: '생일로 보는 무료 궁합',
   lead: `${N.formLine.ko} 무료이고 가입도 없어요.`,
+  formName: '생일 두 개',
+  formNameInvited: '남은 생일 하나',
   yourBirthday: '내 생일',
   theirBirthday: '상대 생일',
   birthdayAria: '연도, 월, 일',
@@ -338,6 +351,7 @@ const ko: CoupleWords = {
 
   alsoRare: '이것도 드물어요',
   week: '평범한 한 주',
+  weekCrush: '연락하기 전에',
   tap: N.tap.ko,
   ticked: (n, m) => `${m}개 중에 ${n}개를 골랐어요.`,
   says: (name) => `${name}의 말`,
@@ -348,10 +362,12 @@ const ko: CoupleWords = {
   gives: '서로에게 주는 것',
   note: '보낼 문자 한 통',
   noteTo: (name) => `내가 ${name}에게`,
+  noteBetween: (from, to) => `${from}이 ${to}에게`,
   copy: '복사하기',
   copied: '복사했어요',
   copyFailed: '브라우저가 복사를 막았어요. 글자를 길게 눌러 주세요.',
   dates: '두 분의 날짜',
+  datesCrush: '언제 물어보면 좋을까',
   datesLoading: '두 분의 달력을 하루씩 견주고 있어요',
   datesFailed: '날짜를 불러오지 못했어요.',
   counselor: '두 분에 대해 물어보기',
@@ -413,10 +429,13 @@ const ko: CoupleWords = {
   },
 
   shared: {
+    friendTop: '친구가 생일 두 개로 만든 글이에요.',
     wrongDate: '생일이 틀렸나요?',
     wrongDateLink: '맞는 생일 넣기',
     reply: '답장하기',
     replyPlain: '우리 거 읽었어.',
+    replyFriend: '너희 거 읽었어. 나도 해 봐야겠다.',
+    replyFriendTicks: (n, m) => `너희 거 읽었어. ${m}개 중에 ${n}개가 맞아.`,
     again: '다른 사람과도 보기',
     mine: '내 생일로도 해 보기',
     aboutYou: N.aboutYou.ko,

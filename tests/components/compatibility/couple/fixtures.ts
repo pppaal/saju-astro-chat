@@ -570,15 +570,42 @@ export const CRUSH: CoupleReport = {
     'This can’t tell you if Maya likes you. It can tell you how to ask.',
     '이 글은 마야 님의 마음은 몰라요. 어떻게 물어보면 좋은지는 알려 드릴 수 있어요.'
   ),
-  week: [DATING.week[1]],
+  week: [
+    row(
+      'texting',
+      bi('The other phone', '상대의 연락'),
+      line(
+        'crush.phone.aries',
+        'Maya sends four words and means all four.',
+        '마야 님은 네 마디만 보내요. 네 마디가 전부 진심이에요.',
+        why('Why: Mercury again.', '근거: 이번에도 수성이에요.')
+      )
+    ),
+    row(
+      'clocks',
+      bi('When to write', '언제 쓰면 좋을까'),
+      line(
+        'crush.hours.early',
+        'Write around lunch. Maya is most awake when nobody should get a text yet.',
+        '점심때쯤 쓰세요. 마야 님이 제일 또렷한 때는 아직 아무에게도 문자하면 안 되는 이른 시간이에요.',
+        why(
+          'Our rule: best hours by the animal of a birth day, not of the birth year. Maya’s is the Dragon.',
+          '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. 마야 님은 용이에요.'
+        )
+      )
+    ),
+  ],
   argument: null,
   misread: {
-    title: bi('Leave this one for later', '이 말은 아껴 두세요'),
+    title: bi('Save this one for later', '이 말은 아껴 두세요'),
     line: line(
-      'crush.misread.1',
+      'crush.misread.libra',
       'You write, “Let’s be fair about this.” Maya reads, “You’re being dramatic.”',
       '“공평하게 얘기해 보자”라고 쓰면 마야 님은 “네가 유난이야”로 읽어요.',
-      why('Our rule: read from the two Mars signs.', '저희 규칙: 두 분의 화성으로 읽어요.')
+      why(
+        'Our rule: how people argue, read from Mars, the planet of temper. Yours is in Libra, Maya’s in Cancer.',
+        '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 봐요. 내 화성은 천칭자리, 마야 님은 게자리예요.'
+      )
     ),
   },
   gives: null,
@@ -628,9 +655,18 @@ export const CRUSH: CoupleReport = {
       '돌려 말하지 말고 그냥 물어보래. 나 물어볼까?'
     ),
     argument: null,
+    reply: bi(
+      'I read it. Call me, we have to talk about the Mountain.',
+      '읽었어. 전화해, 산 님 얘기 좀 하자.'
+    ),
     linkTop: bi(
       'Ethan wants your advice about the Mountain.',
       '이선 님이 산 님 일로 조언을 구해요.'
+    ),
+    linkTitle: bi('Ethan & the Mountain', '이선 & 산'),
+    linkText: bi(
+      'Skip the hint. The Mountain reads the first four words. Read all of it, no sign-up.',
+      '돌려 말하지 마세요. 산 님은 앞의 네 마디만 읽어요. 가입 없이 끝까지 읽어 보세요.'
     ),
   },
   ask: null,
@@ -659,9 +695,20 @@ export const DATING_LINK: CoupleSharePayload = {
   undoHash: 'hash',
 }
 
+/** As the server stores a crush: the other name is gone, the picture of the birth day stands in. */
+function withoutMaya(report: CoupleReport): CoupleReport {
+  const text = JSON.stringify(report)
+    .replace(/((?:"|“|[.?!]”?) ?)Maya(?=[^a-z])/g, '$1The Mountain')
+    .replace(/Maya(?=[^a-z])/g, 'the Mountain')
+    .replace(/마야 님/g, '산 님')
+  const plain: CoupleReport = JSON.parse(text)
+  plain.people[1] = { ...report.people[1], name: null, label: bi('the Mountain', '산 님') }
+  return plain
+}
+
 /** What lies behind a link that Ethan sent to a friend. */
 export const CRUSH_LINK: CoupleSharePayload = {
   ...DATING_LINK,
-  report: stored(CRUSH, null),
+  report: stored(withoutMaya(CRUSH), null),
   from: 0,
 }

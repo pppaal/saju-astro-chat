@@ -11,7 +11,6 @@ import type { CoupleKind, CoupleReportRequest } from '@/lib/compatibility/couple
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { getUserTimezone } from '@/lib/saju/timezone'
 import { fetchDates, fetchInvite, fetchReport, type Trouble } from './api'
-import { today } from './BirthdayField'
 import { CoupleForm, goToFirst, type Invited } from './CoupleForm'
 import { CoupleReportView } from './CoupleReportView'
 import {
@@ -35,6 +34,7 @@ import {
   type MadeLink,
   type Shown,
 } from './storage'
+import { today } from './today'
 import { COUPLE_WORDS } from './words'
 
 const HOME = '/compatibility/free'
@@ -72,6 +72,8 @@ export function CouplePage({
   const [atReport, setAtReport] = useState(false)
   const [datesFailed, setDatesFailed] = useState(false)
   const headline = useRef<HTMLHeadingElement>(null)
+  /** The filled form is one step back in the browser's history. After a reload nobody knows. */
+  const formIsBehind = useRef(false)
 
   /* ------------------------------------------------------------- memory -- */
 
@@ -105,7 +107,10 @@ export function CouplePage({
   }, [])
 
   useEffect(() => {
-    const onStep = () => setAtReport(window.location.hash === REPORT_HASH)
+    const onStep = () => {
+      formIsBehind.current = false
+      setAtReport(window.location.hash === REPORT_HASH)
+    }
     window.addEventListener('popstate', onStep)
     return () => window.removeEventListener('popstate', onStep)
   }, [])
@@ -173,6 +178,7 @@ export function CouplePage({
     trackFunnel('compat_free.report_viewed')
     if (invited) trackFunnel('compat_free.invite_converted')
     window.history.pushState(null, '', REPORT_HASH)
+    formIsBehind.current = true
     flushSync(() => {
       setShown({
         report: data.report,
@@ -193,13 +199,22 @@ export function CouplePage({
     void submit('friends')
   }
 
-  /** Back to the form for somebody new. The visitor's own birthday stays. */
-  const startOver = () => {
-    window.history.pushState(null, '', HOME)
-    setInvited(null)
-    setDraft((now) => ({ ...now, them: NOBODY }))
+  const openForm = (address: string) => {
+    window.history.pushState(null, '', address)
     setAtReport(false)
     window.scrollTo(0, 0)
+  }
+
+  /** Back to the form for somebody new. The visitor's own birthday stays. */
+  const startOver = () => {
+    setInvited(null)
+    setDraft((now) => ({ ...now, them: NOBODY }))
+    openForm(HOME)
+  }
+
+  const changeBirthdays = () => {
+    if (formIsBehind.current) window.history.back()
+    else openForm(window.location.pathname + window.location.search)
   }
 
   if (atReport && shown) {
@@ -212,7 +227,7 @@ export function CouplePage({
           datesFailed={datesFailed}
           onRetryDates={() => void loadDates(shown.request)}
           onStartOver={startOver}
-          onChangeBirthdays={() => window.history.back()}
+          onChangeBirthdays={changeBirthdays}
           headline={headline}
         />
       </SitePage>

@@ -89,7 +89,10 @@ export function AlsoRare({ report, locale }: PartProps) {
 export function Week({ report, locale, ticks }: PartProps & { ticks: Ticks | null }) {
   const w = COUPLE_WORDS[locale]
   return (
-    <Section title={w.week} lead={ticks ? w.tap : undefined}>
+    <Section
+      title={report.form === 'crush' ? w.weekCrush : w.week}
+      lead={ticks ? w.tap : undefined}
+    >
       <div className={css.rows}>
         {report.week.map((row) => (
           <TickLine key={row.id} line={row} title={row.title} ticks={ticks} locale={locale} />
@@ -186,29 +189,36 @@ export function Gives({ report, locale }: PartProps) {
   )
 }
 
-/** The one text this reader can send. The other one stays a secret, and the page says so. */
+/**
+ * The one text this reader can send. The other one stays a secret, and the page says so. A friend who
+ * is asked about a crush sees the text before it goes out, a friend of a couple sees none.
+ */
 export function Note({ report, locale, reader }: PartProps & { reader: Who | null }) {
   const w = COUPLE_WORDS[locale]
   const toast = useToast()
-  const note = report.notes.items.find(({ from }) => from === reader)
+  const asked = reader === null && report.form === 'crush'
+  const note = report.notes.items.find(({ from }) => asked || from === reader)
   if (!note) return null
   const text = note.text[locale]
+  const [from, to] = [note.from, note.to].map((who) => report.people[who].label[locale])
   return (
     <Section title={w.note}>
       <div className={css.note}>
-        <p>{w.noteTo(report.people[note.to].label[locale])}</p>
+        <p>{asked ? w.noteBetween(from, to) : w.noteTo(to)}</p>
         <p className={css.outgoing}>{text}</p>
-        <Button
-          kind="second"
-          compact
-          onClick={async () => {
-            const done = await copy(text)
-            if (done === 'copied') toast.success(w.copied)
-            else toast.error(w.copyFailed)
-          }}
-        >
-          {w.copy}
-        </Button>
+        {!asked && (
+          <Button
+            kind="second"
+            compact
+            onClick={async () => {
+              const done = await copy(text)
+              if (done === 'copied') toast.success(w.copied)
+              else toast.error(w.copyFailed)
+            }}
+          >
+            {w.copy}
+          </Button>
+        )}
       </div>
       {note.tease && <p>{note.tease[locale]}</p>}
       <Reason why={report.notes.why} locale={locale} />
@@ -224,12 +234,14 @@ function ahead(group: DateGroup | null, today: IsoDate): DateGroup | null {
 
 export function Dates({
   dates,
+  crush,
   locale,
   today,
   failed,
   onRetry,
 }: {
   dates: SharedDates | null
+  crush: boolean
   locale: SiteLocale
   today: IsoDate
   /** The dates are not here yet, or did not come. Leave both out where they will never come. */
@@ -237,10 +249,11 @@ export function Dates({
   onRetry?: () => void
 }) {
   const w = COUPLE_WORDS[locale]
+  const title = crush ? w.datesCrush : w.dates
   if (!dates) {
     if (!onRetry) return null
     return (
-      <Section title={w.dates}>
+      <Section title={title}>
         {failed ? (
           <div className={css.retry}>
             <p>{w.datesFailed}</p>
@@ -260,7 +273,7 @@ export function Dates({
   )
   if (groups.length === 0 && !dates.none) return null
   return (
-    <Section title={w.dates} lead={good ? undefined : dates.none?.[locale]}>
+    <Section title={title} lead={good ? undefined : dates.none?.[locale]}>
       <div className={css.dates}>
         {groups.map((group) => (
           <div key={group.title.en}>

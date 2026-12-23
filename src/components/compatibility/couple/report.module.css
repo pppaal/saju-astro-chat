@@ -9,6 +9,18 @@
   margin-top: calc(-1 * var(--site-gap-6));
 }
 
+/* Behind a link: one line about who made it, close to the header, then the drawings. */
+.from.from {
+  margin-top: calc(12px - var(--site-gap-6));
+  color: var(--site-ink);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.from + .top {
+  margin-top: var(--site-gap-3);
+}
+
 /* Edge to edge under the header. Lower on a low screen, so the button stays in sight. */
 .band {
   display: grid;
@@ -119,6 +131,14 @@
     align-items: center;
     gap: var(--site-gap-7);
     margin-top: 0;
+  }
+
+  .from.from {
+    margin-top: 0;
+  }
+
+  .from + .top {
+    margin-top: var(--site-gap-5);
   }
 
   .band {
@@ -408,9 +428,37 @@
   margin-block: var(--site-gap-7) var(--site-gap-6);
 }
 
+.next > :last-child {
+  margin-left: -6px;
+}
+
 /* The button once more, where the report ends. */
 .again {
   margin-top: var(--site-gap-6);
+}
+
+/* Behind a link: how many are true, and the way to say so. */
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--site-gap-3) var(--site-gap-4);
+  margin-top: var(--site-gap-5);
+}
+
+.answer > .count {
+  margin: 0;
+}
+
+.sourcesBlock {
+  margin-top: var(--site-gap-7);
+}
+
+.aboutYou {
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-5);
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
 }
 
 /* ---------- Where this comes from ---------- */

@@ -7,7 +7,6 @@ import { Section } from '@/components/site/Section'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { makeLink, takeLinkBack, type Trouble } from './api'
-import { today } from './BirthdayField'
 import { hasShareSheet, share } from './outbox'
 import css from './report.module.css'
 import { PicturePart } from './PicturePart'
@@ -15,6 +14,7 @@ import { AlsoRare, Arguing, Dates, Gives, Note, Sources, tickable, Week } from '
 import { quoted, ReportTop } from './ReportTop'
 import { SendWindow } from './SendWindow'
 import type { MadeLink, Shown } from './storage'
+import { useToday } from './today'
 import { COUPLE_WORDS } from './words'
 
 export interface CoupleReportViewProps {
@@ -26,12 +26,6 @@ export interface CoupleReportViewProps {
   onStartOver: () => void
   onChangeBirthdays: () => void
   headline: Ref<HTMLHeadingElement>
-}
-
-/** "2027-01-04", in the visitor's own time zone. */
-export function todayIso(): string {
-  const { y, m, d } = today()
-  return [y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-')
 }
 
 /** The visitor's message. The count goes in only when it is a good one. */
@@ -65,6 +59,7 @@ export function CoupleReportView({
   const { report, request, dates, sealed, ticked, links } = shown
   const { under18, form } = report
   const crush = form === 'crush'
+  const today = useToday()
 
   const [sending, setSending] = useState<Sending | null>(null)
   /** The window that is open now. A link that comes after it was closed opens nothing. */
@@ -173,8 +168,9 @@ export function CoupleReportView({
       <Note report={report} locale={locale} reader={report.you} />
       <Dates
         dates={dates}
+        crush={crush}
         locale={locale}
-        today={todayIso()}
+        today={today}
         failed={datesFailed}
         onRetry={onRetryDates}
       />

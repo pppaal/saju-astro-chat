@@ -3,8 +3,9 @@
 import { useId, useLayoutEffect, useRef, type ChangeEvent } from 'react'
 import field from '@/components/site/Field.module.css'
 import type { SiteLocale } from '@/components/site/links'
-import { restOfMask, settleBirthday, typeBirthday, type Day } from './birthday'
+import { restOfMask, settleBirthday, typeBirthday } from './birthday'
 import css from './form.module.css'
+import { today } from './today'
 import { COUPLE_WORDS } from './words'
 
 export interface BirthdayFieldProps {
@@ -18,12 +19,6 @@ export interface BirthdayFieldProps {
   error?: string
   /** The visitor's own birthday: the browser may fill it in. */
   own?: boolean
-}
-
-/** Only here, in the browser, the clock is read: a short year needs to know the century. */
-export function today(): Day {
-  const now = new Date()
-  return { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() }
 }
 
 /** One field with the phone's own number keys. The slashes come by themselves. */

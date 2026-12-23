@@ -1,0 +1,511 @@
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('next/navigation', () => ({ usePathname: () => '/compatibility/free' }))
+const session = vi.hoisted(() => ({ status: 'unauthenticated' }))
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ data: null, status: session.status }),
+  signIn: vi.fn(),
+}))
+const api = vi.hoisted(() => ({
+  fetchReport: vi.fn(),
+  fetchDates: vi.fn(),
+  makeLink: vi.fn(),
+  takeLinkBack: vi.fn(),
+  fetchInvite: vi.fn(),
+}))
+vi.mock('@/components/compatibility/couple/api', () => api)
+const trackFunnel = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel }))
+vi.mock('@/lib/compatibility/couplePicture/draw', () => ({ drawPicture: vi.fn() }))
+
+import { saveBirthInfo } from '@/app/(main)/birthInfoStorage'
+import { CoupleExample } from '@/components/compatibility/couple/CoupleExample'
+import { CouplePage } from '@/components/compatibility/couple/CouplePage'
+import { ToastProvider } from '@/components/ui/Toast'
+import { I18nProvider } from '@/i18n/I18nProvider'
+import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
+import { axe } from '../../../a11y/axe-helper'
+import { CRUSH, DATING, DATING_DATES, FRIENDS, UNDER18 } from './fixtures'
+
+const HOME = '/compatibility/free'
+const LINK = { token: 'tok', url: 'https://destinypal.com/r/tok', undo: 'secret' }
+
+const wrap = (page: ReactNode) => (
+  <I18nProvider initialLocale="en">
+    <ToastProvider>{page}</ToastProvider>
+  </I18nProvider>
+)
+const open = (address = HOME) => {
+  window.history.replaceState(null, '', address)
+  return render(
+    wrap(
+      <CouplePage locale="en" example={<CoupleExample locale="en" />}>
+        <p>Questions</p>
+      </CouplePage>
+    )
+  )
+}
+
+const write = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } })
+const press = async (name: string | RegExp) => {
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name }))
+  })
+}
+const pressRead = () => press('Read the two of us')
+
+function fill(kind = 'Dating') {
+  write('Your birthday', '03141993')
+  write('Their birthday', '11021991')
+  fireEvent.click(screen.getByLabelText(kind))
+}
+
+/** From the empty form to the finished report. */
+async function read(report: CoupleReport = DATING) {
+  api.fetchReport.mockResolvedValue({ data: { report } })
+  const page = open()
+  fill(
+    report.form === 'crush' ? 'A crush' : report.form === 'friends' ? 'Friends or family' : 'Dating'
+  )
+  await pressRead()
+  await screen.findByRole('heading', { level: 1, name: report.lead.text.en })
+  return page
+}
+
+const events = () => trackFunnel.mock.calls.map(([name]) => name)
+const copied = () => vi.mocked(navigator.clipboard.writeText).mock.calls.map(([text]) => text)
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 12) })
+  session.status = 'unauthenticated'
+  sessionStorage.clear()
+  localStorage.clear()
+  trackFunnel.mockClear()
+  for (const call of Object.values(api)) call.mockReset()
+  api.fetchDates.mockResolvedValue({ data: { dates: DATING_DATES, sealed: 'sealed-dates' } })
+  api.makeLink.mockResolvedValue({ data: LINK })
+  api.takeLinkBack.mockResolvedValue({ data: {} })
+  vi.stubGlobal('scrollTo', vi.fn())
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  )
+  vi.stubGlobal('navigator', {
+    ...window.navigator,
+    onLine: true,
+    clipboard: { writeText: vi.fn(async () => {}) },
+  })
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+describe('the form', () => {
+  it('asks for two birthdays and one thing more, and is easy to use without eyes', async () => {
+    const { container } = open()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Korean compatibility test by birthday'
+    )
+    expect(screen.getAllByRole('radio')).toHaveLength(4)
+    expect(screen.getByLabelText('Your birthday').getAttribute('inputmode')).toBe('numeric')
+    // Times and cities are not even on the page before somebody opens that part.
+    expect(screen.queryByLabelText('Birth time')).toBeNull()
+    expect((await axe(container)).violations).toEqual([])
+  })
+
+  it('names everything that is missing at once and goes to the first one', async () => {
+    open()
+    await pressRead()
+    expect(screen.getAllByRole('alert').map((note) => note.textContent)).toEqual([
+      'Type your birthday first: month, day, year.',
+      'Type their birthday: month, day, year.',
+      'Tap one, so we know how to write it.',
+    ])
+    expect(document.activeElement).toBe(screen.getByLabelText('Your birthday'))
+    expect(api.fetchReport).not.toHaveBeenCalled()
+  })
+
+  it('takes a note away as soon as its field is mended', async () => {
+    open()
+    await pressRead()
+    write('Your birthday', '03141993')
+    expect(screen.queryByText('Type your birthday first: month, day, year.')).toBeNull()
+    expect(screen.getByText('Type their birthday: month, day, year.')).toBeTruthy()
+  })
+
+  it('sends the two dates and what the two are, nothing else', async () => {
+    await read()
+    expect(api.fetchReport).toHaveBeenCalledWith({
+      kind: 'dating',
+      first: { name: null, birthDate: '1993-03-14', birthTime: null, place: null },
+      second: { name: null, birthDate: '1991-11-02', birthTime: null, place: null },
+      timeZone: expect.any(String),
+    })
+  })
+
+  it('keeps everything that was typed when the network is gone', async () => {
+    api.fetchReport.mockResolvedValue({ trouble: 'offline' })
+    open()
+    fill()
+    await pressRead()
+    expect(screen.getByRole('alert').textContent).toContain('You’re offline.')
+    expect(screen.getByLabelText<HTMLInputElement>('Your birthday').value).toBe('03 / 14 / 1993')
+    expect(events()).toEqual([])
+  })
+
+  it('offers the friends version when somebody is under 18', async () => {
+    const text = { en: 'One of you is under 18, so we only read friends and family here.', ko: '' }
+    api.fetchReport.mockResolvedValueOnce({ data: { refused: { why: 'under18', text } } })
+    api.fetchReport.mockResolvedValueOnce({ data: { report: UNDER18 } })
+    open()
+    fill()
+    await pressRead()
+    expect(screen.getByRole('alert').textContent).toContain(text.en)
+    await press('Read it as friends or family')
+    expect(api.fetchReport.mock.lastCall?.[0].kind).toBe('friends')
+    expect(screen.getByRole('heading', { level: 1, name: UNDER18.lead.text.en })).toBeTruthy()
+  })
+
+  it('fills in the own birthday this browser knows, but never over something typed', async () => {
+    saveBirthInfo({
+      name: 'Maya Johnson',
+      birthDate: '1993-03-14',
+      birthTime: '22:34',
+      gender: 'female',
+      city: '',
+    })
+    const mine = () => screen.getByLabelText<HTMLInputElement>('Your birthday').value
+    open()
+    await waitFor(() => expect(mine()).toBe('03 / 14 / 1993'))
+    expect(screen.getByLabelText<HTMLInputElement>('Your first name, optional').value).toBe('Maya')
+    // The time is in the folded part. The form says that it counts.
+    expect(screen.getByText('With 10:34 PM.')).toBeTruthy()
+
+    cleanup()
+    sessionStorage.clear()
+    open()
+    write('Your birthday', '0101')
+    await act(async () => {})
+    expect(mine()).toBe('01 / 01 / ')
+  })
+})
+
+describe('the report', () => {
+  it('opens at its sentence, has its own step in the history and gets the dates afterwards', async () => {
+    let arrive: (answer: unknown) => void = () => {}
+    api.fetchDates.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+    await read()
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+    expect(window.location.hash).toBe('#report')
+    expect(events()).toEqual(['compat_free.report_viewed'])
+    expect(screen.getByText('Comparing both your calendars, day by day')).toBeTruthy()
+
+    await act(async () => arrive({ data: { dates: DATING_DATES, sealed: 'sealed-dates' } }))
+    expect(screen.getByText('Monday, January 4')).toBeTruthy()
+    expect(api.fetchDates).toHaveBeenCalledTimes(1)
+  })
+
+  it('has one h1, headings in order and nothing an axe check finds', async () => {
+    const { container } = await read()
+    await screen.findByText('Monday, January 4')
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    expect((await axe(container)).violations).toEqual([])
+  })
+
+  it('goes back to the filled form and forward to the report', async () => {
+    await read()
+    window.history.replaceState(null, '', HOME)
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+    expect(screen.getByLabelText<HTMLInputElement>('Their birthday').value).toBe('11 / 02 / 1991')
+    expect(screen.getByLabelText<HTMLInputElement>('Dating').checked).toBe(true)
+
+    window.history.replaceState(null, '', '#report')
+    act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(DATING.lead.text.en)
+    expect(api.fetchReport).toHaveBeenCalledTimes(1)
+  })
+
+  it('is still there after a reload, with its ticks and dates', async () => {
+    const { unmount } = await read()
+    await screen.findByText('Monday, January 4')
+    fireEvent.click(screen.getAllByRole('checkbox')[0])
+    unmount()
+    open(`${HOME}#report`)
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(DATING.lead.text.en)
+    expect(screen.getAllByRole<HTMLInputElement>('checkbox')[0].checked).toBe(true)
+    expect(screen.getByText('Monday, January 4')).toBeTruthy()
+    expect(api.fetchReport).toHaveBeenCalledTimes(1)
+    expect(api.fetchDates).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the form when a new tab opens the address of the report', () => {
+    open(`${HOME}#report`)
+    expect(screen.getByLabelText('Your birthday')).toBeTruthy()
+    expect(window.location.hash).toBe('')
+  })
+
+  it('lets the visitor try again when the dates did not come', async () => {
+    api.fetchDates.mockResolvedValueOnce({ trouble: 'failed' })
+    await read()
+    await screen.findByText('The dates didn’t load.')
+    await press('Try again')
+    expect(screen.getByText('Monday, January 4')).toBeTruthy()
+  })
+
+  it('leaves out dates that are over', async () => {
+    vi.setSystemTime(new Date(2027, 0, 20, 12))
+    await read()
+    await screen.findByText('Friday, February 12')
+    expect(screen.queryByText('Monday, January 4')).toBeNull()
+  })
+
+  it('starts over with somebody else and keeps only the own birthday', async () => {
+    await read()
+    await press('Read it with somebody else')
+    expect(screen.getByLabelText<HTMLInputElement>('Your birthday').value).toBe('03 / 14 / 1993')
+    expect(screen.getByLabelText<HTMLInputElement>('Their birthday').value).toBe('')
+  })
+})
+
+describe('sending it', () => {
+  const sheet = () => within(screen.getByRole('dialog'))
+
+  it('makes the link with the first press, copies message and link, and can take it back', async () => {
+    await read()
+    await screen.findByText('Monday, January 4')
+    expect(api.makeLink).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Send this to Ethan' })[0])
+    await screen.findByText('Ready to send')
+    const { first, second, kind } = api.fetchReport.mock.lastCall?.[0]
+    expect(api.makeLink).toHaveBeenCalledWith(
+      expect.objectContaining({ what: 'result', sealedDates: 'sealed-dates', first, second, kind })
+    )
+    fireEvent.click(sheet().getByRole('button', { name: 'Copy the message and the link' }))
+    await sheet().findByText('Copied. Paste it in your chat.')
+    expect(copied()).toEqual([`${DATING.messages.message.en}\n${LINK.url}`])
+    expect(events()).toEqual([
+      'compat_free.report_viewed',
+      'compat_free.share_clicked',
+      'compat_free.share_link',
+    ])
+
+    await act(async () => {
+      fireEvent.click(sheet().getByRole('button', { name: 'Delete this link' }))
+    })
+    expect(api.takeLinkBack).toHaveBeenCalledWith(expect.objectContaining(LINK))
+    expect(sheet().getByRole('status').textContent).toContain('Deleted.')
+  })
+
+  it('uses one link again and again, but makes a new one once the dates are in', async () => {
+    let arrive: (answer: unknown) => void = () => {}
+    api.fetchDates.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+    await read()
+    const sendAndClose = async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Send this to Ethan' })[0])
+      await screen.findByText('Ready to send')
+      fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
+    }
+    await sendAndClose()
+    await sendAndClose()
+    expect(api.makeLink).toHaveBeenCalledTimes(1)
+    await act(async () => arrive({ data: { dates: DATING_DATES, sealed: 'sealed-dates' } }))
+    await sendAndClose()
+    expect(api.makeLink).toHaveBeenCalledTimes(2)
+  })
+
+  it('puts the count into the message only when more than half is true', async () => {
+    await read()
+    const names = screen.getByLabelText(/Put our first names on it/)
+    const boxes = screen.getAllByRole('checkbox').filter((box) => box !== names)
+    expect(boxes).toHaveLength(5)
+    fireEvent.click(boxes[0])
+    fireEvent.click(boxes[1])
+    expect(screen.getByText('You ticked 2 of 5.')).toBeTruthy()
+    const message = async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Send this to Ethan' })[0])
+      await screen.findByText('Ready to send')
+      const text = sheet().getByText(/This only had our birthdays/).textContent
+      fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
+      return text
+    }
+    expect(await message()).not.toContain('ticked')
+    fireEvent.click(boxes[2])
+    expect(await message()).toContain('I ticked 3 of 5.')
+  })
+
+  it('tells the page behind the link that a friend reads it', async () => {
+    await read()
+    await press('Send it to a friend instead')
+    expect(await screen.findByText('destinypal.com/r/tok?to=friend')).toBeTruthy()
+  })
+
+  it('uses the phone’s own sheet when there is one', async () => {
+    const share = vi.fn(async () => {})
+    vi.stubGlobal('navigator', { ...navigator, share, userActivation: { isActive: true } })
+    vi.stubGlobal('matchMedia', () => ({ matches: true }))
+    await read()
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Send this to Ethan' })[0])
+    })
+    expect(share).toHaveBeenCalledWith({ text: DATING.messages.message.en, url: LINK.url })
+    // Sent: the window is out of the way again.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('says so when no link could be made, and tries again', async () => {
+    api.makeLink.mockResolvedValueOnce({ trouble: 'failed' })
+    await read()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Send this to Ethan' })[0])
+    await screen.findByText('We couldn’t make the link just now. Try again in a moment.')
+    fireEvent.click(sheet().getByRole('button', { name: 'Try again' }))
+    await screen.findByText('Ready to send')
+  })
+})
+
+describe('who must not be sent anywhere', () => {
+  it('under 18: no link, no picture, no counselor, and the page says why', async () => {
+    await read(UNDER18)
+    expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull()
+    expect(screen.queryByText('Your picture')).toBeNull()
+    expect(screen.queryByText('Ask about the two of you')).toBeNull()
+    expect(screen.getByText(/One of you is under 18/)).toBeTruthy()
+  })
+
+  it('a crush: says what it can’t know, has nothing to tick and asks a friend', async () => {
+    await read(CRUSH)
+    expect(
+      screen.getByText('This can’t tell you if Maya likes you. It can tell you how to ask.')
+    ).toBeTruthy()
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
+    expect(screen.getAllByRole('button', { name: 'Ask a friend first' }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Send it to a friend instead' })).toBeNull()
+  })
+
+  it('friends without names are called by their pictures and are asked to do the next one', async () => {
+    await read(FRIENDS)
+    expect(screen.getByRole('button', { name: 'Do one with the rest of the group' })).toBeTruthy()
+    expect(screen.queryByLabelText('Put our first names on it')).toBeNull()
+  })
+})
+
+describe('coming by link', () => {
+  const invited = async (invite: { name: string | null; kind: string | null } | null) => {
+    api.fetchInvite.mockResolvedValue({ data: { invite } })
+    open(`${HOME}?invite=abc`)
+    await waitFor(() => expect(screen.queryByText('Opening your link')).toBeNull())
+  }
+
+  it('needs only the own birthday, and says who is waiting', async () => {
+    await invited({ name: 'Maya', kind: 'dating' })
+    expect(api.fetchInvite).toHaveBeenCalledWith('abc')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Maya is in. Add your birthday.'
+    )
+    expect(screen.queryByLabelText('Their birthday')).toBeNull()
+    expect(screen.queryAllByRole('radio')).toHaveLength(0)
+
+    api.fetchReport.mockResolvedValue({ data: { report: DATING } })
+    write('Your birthday', '11021991')
+    await pressRead()
+    expect(api.fetchReport.mock.lastCall?.[0]).toMatchObject({
+      kind: 'dating',
+      second: { invite: 'abc' },
+    })
+    expect(events()).toEqual([
+      'compat_free.invite_landed',
+      'compat_free.invite_prefilled',
+      'compat_free.report_viewed',
+      'compat_free.invite_converted',
+    ])
+  })
+
+  it('never offers the counselor there: the other birthday is not on this phone', async () => {
+    await invited({ name: 'Maya', kind: 'dating' })
+    api.fetchReport.mockResolvedValue({ data: { report: DATING } })
+    write('Your birthday', '11021991')
+    await pressRead()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(DATING.lead.text.en)
+    expect(screen.queryByText('Ask about the two of you')).toBeNull()
+  })
+
+  it('asks what the two are when an old link did not say it', async () => {
+    await invited({ name: null, kind: null })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'They’re in. Add your birthday.'
+    )
+    expect(screen.getAllByRole('radio')).toHaveLength(4)
+  })
+
+  it('a link that is gone still leaves the whole form', async () => {
+    await invited(null)
+    expect(screen.getByText(/That link no longer works\./)).toBeTruthy()
+    expect(screen.getByLabelText('Their birthday')).toBeTruthy()
+  })
+})
+
+describe('let them add it', () => {
+  const sheet = () => within(screen.getByRole('dialog'))
+  const start = async () => {
+    open()
+    await press('Don’t know their birthday? Let them add it.')
+  }
+
+  it('says what is kept, and keeps nothing before the button is pressed', async () => {
+    await start()
+    expect(sheet().getByText(/^We keep your first name, birthday/)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(sheet().getByRole('button', { name: 'Make the link' }))
+    })
+    expect(sheet().getByText('Type your birthday first: month, day, year.')).toBeTruthy()
+    expect(sheet().getByText('Tap one, so we know how to write it.')).toBeTruthy()
+    expect(api.makeLink).not.toHaveBeenCalled()
+  })
+
+  it('sends only the own birthday, gives a ready message and takes the link back', async () => {
+    await start()
+    fireEvent.change(sheet().getByLabelText('Your birthday'), { target: { value: '03141993' } })
+    fireEvent.click(sheet().getByLabelText('Married'))
+    await act(async () => {
+      fireEvent.click(sheet().getByRole('button', { name: 'Make the link' }))
+    })
+    expect(api.makeLink).toHaveBeenCalledWith({
+      what: 'invite',
+      kind: 'married',
+      person: { name: null, birthDate: '1993-03-14', birthTime: null, place: null },
+      agreed: true,
+    })
+    expect(sheet().getByText('Your link is ready')).toBeTruthy()
+    expect(events()).toEqual(['compat_free.share_clicked', 'compat_free.share_link'])
+    await act(async () => {
+      fireEvent.click(sheet().getByRole('button', { name: 'Delete this link' }))
+    })
+    expect(api.takeLinkBack).toHaveBeenCalled()
+  })
+
+  it('is refused in plain words for somebody under 18', async () => {
+    api.makeLink.mockResolvedValue({ trouble: 'under18' })
+    await start()
+    fireEvent.change(sheet().getByLabelText('Your birthday'), { target: { value: '03142012' } })
+    fireEvent.click(sheet().getByLabelText('Friends or family'))
+    await act(async () => {
+      fireEvent.click(sheet().getByRole('button', { name: 'Make the link' }))
+    })
+    expect(sheet().getByRole('alert').textContent).toContain('18 or older')
+  })
+
+  it('is not there for a crush', () => {
+    open()
+    fireEvent.click(screen.getByLabelText('A crush'))
+    expect(screen.queryByRole('button', { name: /Let them add it/ })).toBeNull()
+  })
+})

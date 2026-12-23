@@ -39,6 +39,7 @@ const FIELD_ID: Record<DraftField, string> = {
 }
 
 const FOLD_ID = 'couple-more'
+const NAME_ID = 'couple-form'
 
 /** After a press on the button: to the first thing that is missing, out of the fold if need be. */
 export function goToFirst(errors: DraftErrors): void {
@@ -151,12 +152,16 @@ export function CoupleForm({
   return (
     <form
       noValidate
+      aria-labelledby={NAME_ID}
       className={css.form}
       onSubmit={(event) => {
         event.preventDefault()
         if (!busy) onSubmit()
       }}
     >
+      <h2 id={NAME_ID} className={css.onlyRead}>
+        {invited ? w.formNameInvited : w.formName}
+      </h2>
       {birthdayRow('me')}
       {!invited && (
         <div className={css.other}>
