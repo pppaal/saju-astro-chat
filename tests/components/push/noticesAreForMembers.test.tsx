@@ -2,7 +2,7 @@
  * The daily notice card with the real helper behind it and a made-up browser and server.
  *
  * Notices are sent to members only. So a guest is not offered any, and the card says "on" only
- * when the server has said yes.
+ * when the server has said yes to this member. Two members can share a computer.
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -10,9 +10,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 const { visitor } = vi.hoisted(() => {
   // The helper reads the key once, when it is loaded.
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = 'MadeUpKeyForTest'
-  return { visitor: { status: 'authenticated' } }
+  return { visitor: { status: 'authenticated', id: 'member-1' } }
 })
-vi.mock('next-auth/react', () => ({ useSession: () => ({ status: visitor.status }) }))
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({
+    status: visitor.status,
+    data: visitor.status === 'authenticated' ? { user: { id: visitor.id } } : null,
+  }),
+}))
 vi.mock('@/i18n/I18nProvider', () => ({
   useI18n: () => ({ t: (_key: string, words: string) => words }),
 }))
@@ -53,6 +58,7 @@ const turnOn = async () => {
 beforeEach(() => {
   localStorage.clear()
   visitor.status = 'authenticated'
+  visitor.id = 'member-1'
   inBrowser = null
   serverSays = 200
   askPermission.mockClear()
@@ -118,15 +124,49 @@ it.each([401, 500])('says that it did not work when the server answers %i', asyn
 })
 
 it('does not say "on" for a sign-up that only this browser knows', async () => {
-  await signUp()
+  await visit()
+  await turnOn()
   serverSays = 401
   await visit()
   expect(screen.queryByText(ON)).toBeNull()
   expect(screen.getByRole('button', { name: 'Turn on' })).toBeInTheDocument()
 })
 
+it('leaves the notices of another member alone on a shared computer', async () => {
+  await visit()
+  await turnOn()
+
+  visitor.id = 'member-2'
+  vi.mocked(fetch).mockClear()
+  await visit()
+  expect(screen.queryByText(ON)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Turn on' })).toBeInTheDocument()
+  expect(fetch).not.toHaveBeenCalled()
+
+  visitor.id = 'member-1'
+  await visit()
+  expect(screen.getByText(ON)).toBeInTheDocument()
+})
+
+it('sends them to another member once that member has turned them on', async () => {
+  await visit()
+  await turnOn()
+  visitor.id = 'member-2'
+  await visit()
+  await turnOn()
+  expect(screen.getByText(ON)).toBeInTheDocument()
+
+  visitor.id = 'member-1'
+  vi.mocked(fetch).mockClear()
+  await visit()
+  expect(screen.queryByText(ON)).toBeNull()
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it('asks no permission by itself when the card opens', async () => {
-  await signUp()
+  await visit()
+  await turnOn()
+  askPermission.mockClear()
   vi.stubGlobal('Notification', { permission: 'default', requestPermission: askPermission })
   await visit()
   expect(askPermission).not.toHaveBeenCalled()

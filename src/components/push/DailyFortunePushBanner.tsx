@@ -22,16 +22,39 @@ import { BOTTOM_TOAST_STYLE } from '@/components/ui/bottomToastStyle'
  *
  * 이미 구독 상태면 해제 토글을 보여준다. 권한이 거부돼 있으면 안내만.
  * "켜져 있어요"는 서버가 받았다고 답했을 때만 말한다 — 브라우저에만 남은 구독으로는 알림이 안 온다.
+ * 브라우저의 구독은 하나뿐이라, 누가 켰는지 기기에 적어 둔다. 같은 컴퓨터를 쓰는 다른 회원에게는
+ * 새로 권하고, 그 회원이 직접 켤 때만 옮긴다.
  * 스타일은 PWAInstallPrompt 배너와 동일한 디자인 토큰(카드/스톤 톤)을 따른다.
  */
 
 const PUSH_DISMISSED_KEY = 'destinypal:push:daily-fortune:dismissed'
+const PUSH_MEMBER_KEY = 'destinypal:push:daily-fortune:member'
+
+/** 이 브라우저에서 알림을 켠 회원의 id. 켜져 있지 않거나 모르면 null. */
+function memberWhoTurnedOn(): string | null {
+  try {
+    return localStorage.getItem(PUSH_MEMBER_KEY)
+  } catch {
+    return null
+  }
+}
+
+function rememberWhoTurnedOn(memberId: string | null | undefined) {
+  try {
+    if (memberId) localStorage.setItem(PUSH_MEMBER_KEY, memberId)
+    else localStorage.removeItem(PUSH_MEMBER_KEY)
+  } catch {
+    /* private mode — 다음 방문에 다시 권할 뿐이다 */
+  }
+}
 
 type BannerState = 'hidden' | 'optin' | 'subscribed' | 'denied' | 'failed'
 
 export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en' }) {
   const { t } = useI18n()
-  const isMember = useSession().status === 'authenticated'
+  const { status, data: session } = useSession()
+  const isMember = status === 'authenticated'
+  const memberId = session?.user?.id
   const [state, setState] = useState<BannerState>('hidden')
   const [busy, setBusy] = useState(false)
 
@@ -45,8 +68,9 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
 
     let cancelled = false
     const look = async () => {
-      // 브라우저에 구독이 있으면 서버에도 같은 구독을 한 번 더 알린다(같은 행을 덮어쓴다).
+      // 이 회원이 켠 구독이 브라우저에 있으면 서버에도 한 번 더 알린다(같은 행을 덮어쓴다).
       const isOn =
+        memberId === memberWhoTurnedOn() &&
         (await getExistingPushSubscription()) !== null &&
         Notification.permission === 'granted' &&
         (await subscribeToDailyFortunePush(locale)).status === 'subscribed'
@@ -64,7 +88,7 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
     return () => {
       cancelled = true
     }
-  }, [isMember, locale])
+  }, [isMember, memberId, locale])
 
   const dismiss = useCallback(() => {
     setState('hidden')
@@ -80,17 +104,19 @@ export default function DailyFortunePushBanner({ locale }: { locale: 'ko' | 'en'
     const result = await subscribeToDailyFortunePush(locale)
     // 서버가 받지 않았으면 브라우저에 만든 구독도 되돌린다.
     if (result.status === 'error') await unsubscribeFromDailyFortunePush()
+    rememberWhoTurnedOn(result.status === 'subscribed' ? memberId : null)
     setBusy(false)
     if (result.status === 'subscribed') setState('subscribed')
     else if (result.status === 'denied') setState('denied')
     else if (result.status === 'unsupported' || result.status === 'not_configured') {
       setState('hidden')
     } else setState('failed')
-  }, [locale])
+  }, [locale, memberId])
 
   const handleUnsubscribe = useCallback(async () => {
     setBusy(true)
     await unsubscribeFromDailyFortunePush()
+    rememberWhoTurnedOn(null)
     setBusy(false)
     setState('optin')
   }, [])
