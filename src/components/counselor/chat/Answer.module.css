@@ -1,0 +1,88 @@
+/* How an answer reads. Words, headings, lists and quotes come from Prose; here is only what a long
+   answer in a conversation needs on top. */
+
+.answer {
+  --answer-gap: var(--site-gap-6);
+}
+
+/* The answer in one line, before everything else. */
+.answer .opening.opening {
+  font-size: clamp(1.5rem, 1.36rem + 0.6vw, 1.8125rem);
+  letter-spacing: -0.012em;
+  line-height: 1.22;
+  text-wrap: pretty;
+}
+
+.answer .opening + * {
+  margin-top: var(--site-gap-4);
+}
+
+/* A title right above another title, or at the end of a half-written answer, keeps its own air. */
+.answer h3:not(.opening) {
+  margin-top: var(--answer-gap);
+}
+
+.answer h4 {
+  margin-top: var(--site-gap-5);
+  font-family: var(--site-sans);
+  font-size: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.answer :is(h3, h4) + :is(p, ul, ol, div, blockquote) {
+  margin-top: var(--site-gap-2);
+}
+
+.answer li > :is(ul, ol, p) {
+  margin-top: var(--site-gap-2);
+}
+
+/* A wide table moves inside this frame; the page never does. */
+.table {
+  margin-top: var(--site-gap-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.answer .table table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  overflow: visible;
+  line-height: 1.45;
+}
+
+.answer .table :is(th, td) {
+  min-width: 6.5rem;
+  color: var(--site-ink-2);
+  font-weight: 400;
+}
+
+.answer .table thead th {
+  padding-top: 0;
+  border-bottom: var(--site-line);
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.answer .table tbody th {
+  min-width: 5.5rem;
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+/* Korean lines break between words, not inside them. */
+.answer:lang(ko) {
+  word-break: keep-all;
+}
+
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
