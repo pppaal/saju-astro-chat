@@ -1,5 +1,6 @@
 /** Where the planets stood when somebody was born, as words. The astrology half of the report. */
 
+import { clock } from '@/components/personal/birthWords'
 import type { ReportData } from '@/components/report/integrated/reportTypes'
 import {
   aspectText,
@@ -15,12 +16,23 @@ import type { FullReportData } from './typeFacts'
 
 type Astro = ReportData['astro']
 
+/**
+ * Without a birth time: a planet that changed sign on that very day has two of them, and the local time
+ * it moved. Nobody can say which one is right, so nobody is told just one.
+ */
+interface TwoSigns {
+  from: string
+  to: string
+  at: string
+}
+type Planet = (Astro['planets'][number] | Astro['extraPoints'][number]) & { signs?: TwoSigns }
+
 export interface Body {
   key: string
   name: string
   /** 'Self, will, life direction' */
   about: string
-  /** 'Aries', or '' when it can't be worked out without the birth time. */
+  /** 'Aries', 'Aries or Taurus', or '' when it can't be worked out without the birth time. */
   sign: string
   degree: string
   /** 1 to 12, or 0 when it isn't known. */
@@ -67,6 +79,8 @@ export interface SkyFacts {
   houses: House[]
   aspects: AspectList[]
   conditions: Condition[]
+  /** The planets with two signs, by name. */
+  undecided: string[]
   byDay: boolean | null
   houseSystem: string
   wheel: {
@@ -127,23 +141,37 @@ function readOf(name: string, sign: string, house: number, lang: Lang): string {
   }`
 }
 
+/** What each of the two signs would do to a planet, and what settles it. */
+function twoReadOf(name: string, { from, to, at }: TwoSigns, lang: Lang): string {
+  const [a, b] = [signName(from, lang), signName(to, lang)]
+  const [first, then] = [signTrait(from, lang), signTrait(to, lang)]
+  return lang === 'ko'
+    ? `태어난 날 ${at}쯤 ${name}의 자리가 ${a}에서 ${b}로 옮겨 갔어요. 그 전에 태어났다면 ${first} 색으로, 그 뒤라면 ${then} 색으로 드러나요. 태어난 시각을 알면 하나로 정해져요.`
+    : `Your ${name} moved from ${a} to ${b} at about ${clock(at, lang)} on the day you were born. Born before that, it comes through as ${first}; born after, as ${then}. Your birth time settles which.`
+}
+
 /** '01°33′' as people write it: 1°33′. */
 const degreeOf = (deg: string): string => deg.replace(/^0(?=\d)/, '')
 
 export function skyFacts({ astro, isMinor }: FullReportData, lang: Lang): SkyFacts {
   const nameOf = ({ name, ko }: { name: string; ko: string }) =>
     NAMES[name]?.[lang] ?? (lang === 'en' ? name : ko)
-  const body = (planet: Astro['planets'][number] | Astro['extraPoints'][number]): Body => {
+  const body = (planet: Planet): Body => {
     const name = nameOf(planet)
+    const { signs } = planet
     return {
       key: planet.name,
       name,
       ...planetText(planet.name, lang, !!isMinor),
-      sign: signName(planet.sign, lang),
-      degree: degreeOf(planet.deg),
+      sign: signs
+        ? [signs.from, signs.to]
+            .map((sign) => signName(sign, lang))
+            .join(lang === 'ko' ? ' 또는 ' : ' or ')
+        : signName(planet.sign, lang),
+      degree: signs ? '' : degreeOf(planet.deg),
       house: planet.house > 0 ? planet.house : 0,
       backwards: 'retro' in planet && planet.retro,
-      read: readOf(name, planet.sign, planet.house, lang),
+      read: signs ? twoReadOf(name, signs, lang) : readOf(name, planet.sign, planet.house, lang),
     }
   }
   const angle = (key: string, name: Bilingual, at: Astro['ascendant']): Body => ({
@@ -161,7 +189,7 @@ export function skyFacts({ astro, isMinor }: FullReportData, lang: Lang): SkyFac
       : '',
   })
 
-  const everyone = [...astro.planets, ...astro.extraPoints]
+  const everyone: Planet[] = [...astro.planets, ...astro.extraPoints]
   const byName = new Map(astro.planets.map((planet) => [planet.name, planet]))
   const seen = astro.aspects.filter(({ a, b }) => byName.has(a) && byName.has(b))
   const placesKnown = !astro.placeUnreliable && astro.houses.length > 0
@@ -203,6 +231,7 @@ export function skyFacts({ astro, isMinor }: FullReportData, lang: Lang): SkyFac
       tier,
       meaning: dignityText(planet, tier, lang),
     })),
+    undecided: everyone.filter(({ signs }) => signs).map(nameOf),
     byDay: astro.sect ? astro.sect === 'day' : null,
     houseSystem:
       lang === 'en' ? astro.houseSystem : (HOUSE_SYSTEM_KO[astro.houseSystem] ?? astro.houseSystem),

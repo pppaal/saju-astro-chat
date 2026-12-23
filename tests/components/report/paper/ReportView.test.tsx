@@ -61,8 +61,12 @@ function propsOf(node: ReactNode): ReportViewProps | null {
     : propsOf(el.props.children)
 }
 
-async function show(who: Record<string, string>) {
+async function show(
+  who: Record<string, string>,
+  change?: (data: ReportViewProps['data']) => unknown
+) {
   const props = propsOf(await openReport(who)) as ReportViewProps
+  change?.(props.data)
   const view = render(
     <I18nProvider initialLocale={props.lang}>
       <ToastProvider>
@@ -150,6 +154,21 @@ describe('the report', () => {
     expect(text).toContain('Which planet stands in which area needs your birth time and place.')
     expect(text).not.toMatch(/Placidus|, \d+(?:st|nd|rd|th) house|matters of/)
     expect((await axe(container)).violations).toEqual([])
+  })
+
+  it('names both signs of a planet that changed its sign on a day without an hour', async () => {
+    const { text } = await show(SAM, ({ astro }) =>
+      Object.assign(astro.planets.find(({ name }) => name === 'Moon')!, {
+        signs: { from: 'Ari', to: 'Tau', at: '15:10' },
+      })
+    )
+    expect(text).toContain('a sign changed (Moon)')
+    expect(text).toContain('Aries or Taurus')
+    expect(text).toMatch(/Your Moon moved from Aries to Taurus at about 3:10 PM .*born after, as/)
+    expect(text).not.toContain('your Moon comes through as')
+
+    cleanup()
+    expect((await show(SAM)).text).not.toMatch(/a sign changed|settles which/)
   })
 
   it('says nothing about love or money to somebody under fourteen', async () => {

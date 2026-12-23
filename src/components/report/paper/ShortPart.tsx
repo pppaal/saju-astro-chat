@@ -15,7 +15,8 @@ interface ShortPartProps {
   tally: readonly { tone: Tone; count: number }[]
   type: TypeFacts
   saju: SajuFacts
-  noTime: boolean
+  /** No birth time: the planets that could stand in either of two signs. */
+  noTime: readonly string[] | null
 }
 
 /** The whole report in a few lines: what it adds up to, what to watch for, what helps most. */
@@ -52,6 +53,7 @@ export function ShortPart({ locale, verdict, tally, type, saju, noTime }: ShortP
         <div className={styles.hint}>
           <p className={styles.names}>{missing.title}</p>
           <p>{missing.text}</p>
+          {noTime.length > 0 && <p>{missing.twoSigns(noTime.join(', '))}</p>}
         </div>
       )}
     </Section>

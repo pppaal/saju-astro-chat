@@ -7,7 +7,7 @@ interface ReportWords {
   start: { button: string; points: readonly Point[] }
   title: string
   lead: string
-  noTime: { title: string; text: string }
+  noTime: { title: string; text: string; twoSigns: (planets: string) => string }
   type: {
     title: (name: string) => string
     style: string
@@ -166,6 +166,8 @@ export const REPORT_WORDS: Record<SiteLocale, ReportWords> = {
     noTime: {
       title: 'We left out what needs your birth time',
       text: 'We don’t know when you were born that day, so we worked with noon. Who you are holds as it stands. Your rising sign, your hour pillar and the 12 areas of life need the exact time.',
+      twoSigns: (planets) =>
+        `One more thing depends on the hour: on the day you were born, a sign changed (${planets}). We show both signs instead of picking one.`,
     },
     type: {
       title: (name) => `Your type: ${name}`,
@@ -366,6 +368,8 @@ export const REPORT_WORDS: Record<SiteLocale, ReportWords> = {
     noTime: {
       title: '태어난 시각이 필요한 부분은 뺐어요',
       text: '태어난 시각을 몰라서 낮 12시를 기준으로 계산했어요. 내가 어떤 사람인지는 그대로 맞아요. 첫인상 별자리와 시(時) 기둥, 삶의 12가지 영역은 정확한 시각이 있어야 볼 수 있어요.',
+      twoSigns: (planets) =>
+        `시각에 따라 달라지는 것이 하나 더 있어요. 그날 별자리를 옮겨 간 별이 있어서(${planets}), 하나로 정하지 않고 두 별자리를 함께 보여 드려요.`,
     },
     type: {
       title: (name) => `나의 유형: ${name}`,

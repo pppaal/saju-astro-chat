@@ -58,7 +58,7 @@ export function ReportView({ data, cross, lang, query }: ReportViewProps) {
           tally={tally}
           type={type}
           saju={saju}
-          noTime={!!birthTimeUnknown}
+          noTime={birthTimeUnknown ? sky.undecided : null}
         />
         <ThemesPart locale={lang} themes={themes} />
         <LivePart locale={lang} rows={cross.rows} />
