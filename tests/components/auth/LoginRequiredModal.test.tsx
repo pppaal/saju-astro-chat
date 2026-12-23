@@ -18,6 +18,7 @@ vi.mock('@/components/auth/GoogleLoginPanel', () => ({
   ),
 }))
 
+import '@/components/auth/LoginRequiredModal' // fetched on demand: read once here, a slow machine cannot fail a test
 import { LoginModalProvider, useLoginModal } from '@/contexts/LoginModalContext'
 import { CREDIT_MODAL_EVENT } from '@/lib/api/ApiClient'
 import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'

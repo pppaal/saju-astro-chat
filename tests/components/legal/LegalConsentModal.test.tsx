@@ -11,6 +11,7 @@ vi.mock('@/i18n/I18nProvider', () => ({
 vi.mock('next/navigation', () => ({ usePathname: vi.fn(() => '/') }))
 
 import LegalConsentModal from '@/components/legal/LegalConsentModal'
+import '@/components/legal/LegalConsentWindow' // fetched on demand: read once here, a slow machine cannot fail a test
 
 const mockUseSession = useSession as ReturnType<typeof vi.fn>
 
