@@ -21,6 +21,8 @@ import { test, expect, type Page } from '@playwright/test'
 const BANNER = '[data-bottom-card="consent"]'
 const MODAL = '[role="dialog"][aria-modal="true"]'
 const SEND = 'button[class*="sendButton"]'
+/** 두 상담 화면(src/components/counselor/chat)의 보내기 버튼. */
+const CHAT_SEND = '[class*="sendPlace"] button'
 
 /**
  * 마지막으로 보이는 `selector` 요소의 왼끝 · 가운데 · 오른끝이 그 요소로 잡히면 'ok'.
@@ -82,21 +84,21 @@ function gapBetween(page: Page, upper: string, lower: string): Promise<number> {
 }
 
 /**
- * 궁합 상담사의 메인 동작 — 손님이 질문을 쓰고 보내면 두 사람 정보 창(CompatPersonPickerModal,
- * aria-modal 대화창)이 뜬다. 창이 떠 있는 동안 배너는 비켜 서서 창의 'Analyze' 버튼을 덮지
+ * 궁합 상담사의 메인 동작 — 손님이 질문을 쓰고 보내면 두 사람 정보 창(PairWindow,
+ * aria-modal 대화창)이 뜬다. 창이 떠 있는 동안 배너는 비켜 서서 창의 'Start the chat' 버튼을 덮지
  * 않고, 창을 닫으면 돌아온다(globals.css — 열린 aria-modal 대화창이면 어떤 것이든).
  */
 async function expectPickerClearOfBanner(page: Page) {
   await page.goto('/compatibility/counselor', { waitUntil: 'domcontentloaded' })
   await expect(page.locator(BANNER)).toBeVisible()
   await page.locator('textarea').last().fill('Where do we fit?')
-  await page.locator(SEND).last().click()
+  await page.locator(CHAT_SEND).last().click()
   await expect(page.locator(MODAL)).toBeVisible()
   await expect(page.locator(BANNER)).toBeHidden()
-  const submit = page.locator(`${MODAL} form button[type="submit"]`)
+  const submit = page.locator(`${MODAL} button[type="submit"]`)
   await submit.scrollIntoViewIfNeeded()
-  await expectTappable(page, `${MODAL} form button[type="submit"]`)
-  await page.locator(`${MODAL} button[aria-label="Close"]`).click()
+  await expectTappable(page, `${MODAL} button[type="submit"]`)
+  await page.locator(`${MODAL} button[aria-label="Cancel"]`).click()
   await expect(page.locator(MODAL)).toHaveCount(0)
   await expectBannerWorks(page)
   expect(await page.evaluate(() => localStorage.getItem('destinypal-consent'))).toBeNull()
@@ -139,12 +141,16 @@ test.describe('cookie banner never covers the main action — phone (iPhone 14 v
     await expectBannerWorks(page)
   })
 
-  for (const path of ['/tarot', '/destiny-counselor', '/compatibility/counselor']) {
+  for (const [path, send] of [
+    ['/tarot', SEND],
+    ['/destiny-counselor', CHAT_SEND],
+    ['/compatibility/counselor', CHAT_SEND],
+  ]) {
     test(`${path}: question box and send button sit above the banner`, async ({ page }) => {
       await page.goto(path, { waitUntil: 'domcontentloaded' })
       await expect(page.locator(BANNER)).toBeVisible()
       await expectTappable(page, 'textarea')
-      await expectTappable(page, SEND)
+      await expectTappable(page, send)
       await expectBannerWorks(page)
     })
   }
@@ -421,7 +427,7 @@ for (const viewport of DESKTOPS) {
         await page.goto('/destiny-counselor', { waitUntil: 'domcontentloaded' })
         await expect(page.locator(BANNER)).toBeVisible()
         await expectTappable(page, 'textarea')
-        await expectTappable(page, SEND)
+        await expectTappable(page, CHAT_SEND)
         await expectBannerWorks(page)
       })
 
