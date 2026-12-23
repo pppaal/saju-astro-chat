@@ -24,11 +24,8 @@
 
 .answer h4 {
   margin-top: var(--site-gap-5);
-  font-family: var(--site-sans);
-  font-size: inherit;
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.4;
+  font-size: 1.125em;
+  line-height: 1.3;
 }
 
 .answer :is(h3, h4) + :is(p, ul, ol, div, blockquote) {

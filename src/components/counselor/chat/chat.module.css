@@ -79,20 +79,18 @@ html:has(.screen) {
   min-width: 0;
 }
 
-.title {
+.title.title {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  color: var(--site-ink);
-  font-family: var(--site-serif);
   font-size: 1.375rem;
-  font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.2;
+  text-wrap: wrap;
 }
 
-.titleLong {
+.titleLong.titleLong {
   font-size: 1.125rem;
 }
 
@@ -320,23 +318,16 @@ html:has(.screen) {
   margin-top: var(--site-gap-6);
 }
 
-.next h2,
-.start h3,
-.sheetTitle {
-  color: var(--site-ink);
-  font-family: var(--site-serif);
-  font-size: var(--site-text-h3);
-  font-weight: 500;
-  letter-spacing: -0.008em;
-  line-height: 1.2;
+.nextTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--site-gap-3);
 }
 
-.next h2 small {
-  margin-left: var(--site-gap-2);
+.nextTop > p {
   color: var(--site-ink-3);
-  font-family: var(--site-sans);
   font-size: var(--site-text-small);
-  letter-spacing: 0;
 }
 
 /* ---------- Before the first question ---------- */
@@ -348,13 +339,6 @@ html:has(.screen) {
 
 .start > h2 {
   margin-top: var(--site-gap-4);
-  color: var(--site-ink);
-  font-family: var(--site-serif);
-  font-size: var(--site-text-h2);
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.12;
-  text-wrap: balance;
 }
 
 .start > p {
@@ -531,7 +515,7 @@ html:has(.screen) {
 
 /* ---------- Inside the windows ---------- */
 
-.sheetTitle {
+.sheetTitle.sheetTitle {
   margin-top: var(--site-gap-5);
 }
 
@@ -677,10 +661,6 @@ html:has(.screen) {
   align-items: center;
   justify-content: space-between;
   min-height: 44px;
-}
-
-.chatsTop > h2 {
-  margin-top: 0;
 }
 
 /* The name on a line of its own, its two buttons below it. */

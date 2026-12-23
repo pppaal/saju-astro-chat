@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/site/Button'
 import { Dialog } from '@/components/site/Dialog'
 import type { SiteLocale } from '@/components/site/links'
+import site from '@/components/site/site.module.css'
 import { ChatButton } from './ChatButton'
 import { CHAT_WORDS, clockWords, dayWords, type ChatKind } from './words'
 import styles from './chat.module.css'
@@ -117,7 +118,7 @@ function AboutSheet({
         ))}
       {others.length > 0 && (
         <>
-          <h3 className={styles.sheetTitle}>{w.recentPairs}</h3>
+          <h3 className={`${site.h3} ${styles.sheetTitle}`}>{w.recentPairs}</h3>
           <ul className={styles.rows}>
             {others.map((pair, i) => (
               <li key={i}>
@@ -154,7 +155,7 @@ function Facts({
   if (person.relation) rows.push([w.relation, person.relation])
   return (
     <>
-      {!withName && <h3 className={styles.sheetTitle}>{person.name || w.you}</h3>}
+      {!withName && <h3 className={`${site.h3} ${styles.sheetTitle}`}>{person.name || w.you}</h3>}
       <dl className={styles.facts}>
         {rows.map(([label, value]) => (
           <div key={label}>

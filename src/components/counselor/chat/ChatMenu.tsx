@@ -246,7 +246,7 @@ function Chats({
   return (
     <section className={styles.chats}>
       <div className={styles.chatsTop}>
-        <h2 className={styles.sheetTitle}>{w.chats}</h2>
+        <h2 className={site.h3}>{w.chats}</h2>
         {chats.length > 0 && (
           <Button kind="quiet" compact onClick={() => setEditing(!editing)}>
             {editing ? w.done : w.edit}

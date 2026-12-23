@@ -4,10 +4,12 @@ import type { ReactNode, RefObject } from 'react'
 import { Button } from '@/components/site/Button'
 import { Loading } from '@/components/site/Loading'
 import type { SiteLocale } from '@/components/site/links'
+import site from '@/components/site/site.module.css'
 import { repairMojibakeText } from '@/lib/text/mojibake'
 import { AnswerText, langOf } from './AnswerText'
 import { ChatButton } from './ChatButton'
 import { plainWords, wordsOf } from './answerBlocks'
+import { isCardAnswer } from './cardsAsAnswer'
 import { useThreadScroll } from './useThreadScroll'
 import { CHAT_WORDS, QUESTION_COST, type ChatKind } from './words'
 import styles from './chat.module.css'
@@ -113,7 +115,7 @@ export function Thread({
                     </Button>
                   </div>
                 )}
-                {onOneMoreCard && isAboutCards(answer) && (
+                {onOneMoreCard && isCardAnswer(answer?.content) && (
                   <div className={styles.cutOff}>
                     <Button kind="second" compact onClick={onOneMoreCard}>
                       {w.oneMoreCard}
@@ -123,9 +125,10 @@ export function Thread({
                 )}
                 {answer && next.length > 0 && (
                   <div className={styles.next}>
-                    <h2>
-                      {w.next} <small>{w.each(QUESTION_COST[kind])}</small>
-                    </h2>
+                    <div className={styles.nextTop}>
+                      <h2 className={site.h3}>{w.next}</h2>
+                      <p>{w.each(QUESTION_COST[kind])}</p>
+                    </div>
                     <ul className={styles.rows}>
                       {next.map((question) => (
                         <li key={question}>
@@ -147,9 +150,6 @@ export function Thread({
     </div>
   )
 }
-
-/** What the cards say comes into the chat with a card in front. */
-const isAboutCards = (answer?: ThreadMessage) => answer?.content.trimStart().startsWith('🃏')
 
 interface Turn {
   question?: ThreadMessage

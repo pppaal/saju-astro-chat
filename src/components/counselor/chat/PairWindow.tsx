@@ -8,6 +8,7 @@ import { Button } from '@/components/site/Button'
 import { Dialog } from '@/components/site/Dialog'
 import { SelectField, TextField } from '@/components/site/Field'
 import type { SiteLocale } from '@/components/site/links'
+import site from '@/components/site/site.module.css'
 import type { Relation } from '@/lib/compatibility/relationTypes'
 import { resolveBirthTimezoneOnDevice } from '@/lib/datetime/resolveTimezone'
 import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
@@ -147,7 +148,7 @@ export default function PairWindow({
       <form id={formId} className={styles.form} onSubmit={submit}>
         {people.map((person, at) => (
           <fieldset key={at} className={styles.person}>
-            <legend className={styles.sheetTitle}>{at === 0 ? w.you : w.other}</legend>
+            <legend className={site.h3}>{at === 0 ? w.you : w.other}</legend>
             {at === 0 && folded ? (
               <div className={styles.folded}>
                 <p>{w.born(person.name, dayWords(person.birth.birthDate, locale))}</p>

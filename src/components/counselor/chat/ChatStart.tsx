@@ -3,6 +3,7 @@
 import { Button } from '@/components/site/Button'
 import { InkArt } from '@/components/site/InkArt'
 import type { SiteLocale } from '@/components/site/links'
+import site from '@/components/site/site.module.css'
 import { guestIntroCopy } from '@/lib/counselor/guestIntro'
 import { ChatButton } from './ChatButton'
 import { CHAT_WORDS, type ChatKind } from './words'
@@ -25,7 +26,7 @@ export function ChatStart({ kind, locale, greeting, onExample, onAddPeople }: Ch
   return (
     <div className={styles.start}>
       <InkArt name={kind === 'compat' ? 'cups' : 'lantern'} height={132} first />
-      <h2>{copy.headline}</h2>
+      <h2 className={site.h2}>{copy.headline}</h2>
       <p>{copy.how}</p>
       {greeting && <p className={styles.greeting}>{greeting}</p>}
       {onAddPeople && (
@@ -35,7 +36,7 @@ export function ChatStart({ kind, locale, greeting, onExample, onAddPeople }: Ch
       )}
       {onExample && (
         <div data-testid="counselor-guest-intro">
-          <h3>{copy.examplesLabel}</h3>
+          <h3 className={site.h3}>{copy.examplesLabel}</h3>
           <ul className={styles.rows}>
             {copy.examples.map((question) => (
               <li key={question}>
@@ -45,7 +46,7 @@ export function ChatStart({ kind, locale, greeting, onExample, onAddPeople }: Ch
               </li>
             ))}
           </ul>
-          <h3>{CHAT_WORDS[locale].steps}</h3>
+          <h3 className={site.h3}>{CHAT_WORDS[locale].steps}</h3>
           <ol>
             {copy.steps.map((step) => (
               <li key={step}>{step}</li>

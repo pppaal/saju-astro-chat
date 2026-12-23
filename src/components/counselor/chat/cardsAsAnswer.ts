@@ -31,10 +31,12 @@ const WORDS = {
   },
 }
 
-/**
- * What the cards said, as an answer in the chat, so the next question can build on it. The card in
- * front tells the thread that this is about cards.
- */
+/** In front of an answer that was read from cards. Chats saved long ago have it too. */
+const MARK = '🃏'
+
+export const isCardAnswer = (text?: string) => Boolean(text?.trimStart().startsWith(MARK))
+
+/** What the cards said, as an answer in the chat, so the next question can build on it. */
 export function cardsAsAnswer(read: CardsRead, locale: SiteLocale, who?: string): string {
   const w = WORDS[locale]
   const cards = read.cards.map(
@@ -42,7 +44,7 @@ export function cardsAsAnswer(read: CardsRead, locale: SiteLocale, who?: string)
       `• ${position}: ${name}${isReversed ? ` (${w.reversed})` : ''}`
   )
   return [
-    `🃏 **${who ? `${w.title} — ${who}` : w.title}** (${read.spreadTitle})`,
+    `${MARK} **${who ? `${w.title} — ${who}` : w.title}** (${read.spreadTitle})`,
     `**${w.question}:** ${read.question}`,
     [`**${w.cards}:**`, ...cards].join('\n'),
     `**${w.reading}:**\n${read.overallMessage}`,

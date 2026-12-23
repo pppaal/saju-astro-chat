@@ -39,7 +39,7 @@ export function ChatScreen({ locale, title, about, onMenu, menuOpen, children }:
           <div className={styles.bar}>
             <div className={styles.barWords}>
               <h1
-                className={title.length > 26 ? `${styles.title} ${styles.titleLong}` : styles.title}
+                className={`${site.h3} ${styles.title} ${title.length > 26 ? styles.titleLong : ''}`}
               >
                 {title}
               </h1>
