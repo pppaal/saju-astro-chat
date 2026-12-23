@@ -81,7 +81,7 @@ describe('Thread', () => {
     const { again } = thread({ messages: [ask('Will I move?'), say('')], loading: true })
     expect(log().getAttribute('aria-busy')).toBe('true')
     await screen.findByText('Reading your chart')
-    again({ messages: [ask('Will I move?'), say('')], loading: true, retryCount: 2 })
+    again({ messages: [ask('Will I move?'), say('')], loading: true, retryCount: 1 })
     await screen.findByText('Still working on it (try 2 of 3)')
   })
 

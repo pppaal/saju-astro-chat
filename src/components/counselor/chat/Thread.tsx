@@ -41,7 +41,8 @@ export interface ThreadProps {
   onOneMoreCard?: () => void
 }
 
-const RETRIES = 3
+/** The first try and two more: MAX_RETRY_ATTEMPTS in chat-constants. */
+const TRIES = 3
 
 /** The conversation: each question on a slip of paper, its answer below it like a printed page. */
 export function Thread({
@@ -96,7 +97,7 @@ export function Thread({
                 locale={locale}
                 label={
                   retryCount > 0
-                    ? w.tryingAgain(Math.min(retryCount, RETRIES), RETRIES)
+                    ? w.tryingAgain(Math.min(retryCount + 1, TRIES), TRIES)
                     : w.reading[kind]
                 }
               />
