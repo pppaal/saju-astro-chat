@@ -752,6 +752,17 @@
   background: var(--site-sheet);
 }
 
+/* A phone page zoomed in to 200 %: the words get the room of the edges. */
+@media (max-width: 260px) {
+  .middle {
+    padding: 10px;
+  }
+
+  .middle > .sheet {
+    padding: var(--site-gap-4);
+  }
+}
+
 .dialogText {
   margin-top: var(--site-gap-3);
 }
