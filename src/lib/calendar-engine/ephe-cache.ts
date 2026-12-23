@@ -1,25 +1,17 @@
 import { calculateTransitChart } from '@/lib/astrology/foundation/transit'
 import type { Chart } from '@/lib/astrology/foundation/types'
-import { cacheOrCalculate, CACHE_TTL } from '@/lib/cache/redis-cache'
-import { TRANSIT_CHART_CACHE_VERSION } from '@/lib/cache/engineVersions'
 import type { ExtractorCache } from './types'
 
 /**
- * 트랜짓 차트 — 2단 캐시.
+ * 트랜짓 차트 — 한 빌드 안에서만 나눠 쓰는 캐시(ExtractorCache).
  *
- *   1. ExtractorCache (InMemory, 요청 단위)
- *      같은 요청 내 여러 추출기가 동일 (date, location) 차트 공유.
- *      모든 점성 추출기 (transit, dignity, moon-nodes, fixed-star,
- *      arabic-part, planetary-hour 등 6+)가 같은 노출 시점 차트 사용.
+ *   같은 요청의 여러 추출기(transit, dignity, moon-nodes, fixed-star, arabic-part,
+ *   house-transit, 달 위상 등 8개)가 같은 (날짜, 위치) 차트를 한 번만 계산해 함께 쓴다.
  *
- *   2. Redis (영구적·전역)
- *      트랜짓 차트는 (date, hour, lat, lng) 키로 완전 결정적.
- *      한 번 계산된 행성 위치는 영원히 동일 → TTL 길게(30일+) OK.
- *      모든 사용자가 같은 위치(서울 등)면 같은 캐시 키 공유.
- *
- * 미스 시: Swiss Ephemeris 직접 호출 → 두 캐시 모두 저장.
- *
- * 효과: 같은 위치 다른 사용자라도 두 번째부터 무한 캐시 hit.
+ * Redis 를 거치지 않는다(2026-12, 캘린더 속도). 예전엔 차트마다 Redis 를 먼저 물었는데, 한 달
+ * 빌드는 날마다 하나씩 차례로 차트를 받으므로 31일이면 왕복이 31번 줄을 섰다. 배포는 서울, Redis 는
+ * 먼 곳이라 왕복 하나가 ~0.1–0.2초 — 처음 온 사람의 달력이 여기서만 몇 초를 기다렸다. 정작 차트
+ * 하나를 계산하는 데는 ~0.7 ms 다(31장 ~20 ms). 결정적 계산이라 어디서 만들어도 값이 같다.
  */
 export async function getCachedTransitChart(args: {
   iso: string
@@ -36,7 +28,7 @@ export async function getCachedTransitChart(args: {
   // (natalChart 키는 이미 timeZone 포함으로 고쳐졌던 동일 버그 클래스).
   const localKey = `transit-chart:${iso}:${latitude}:${longitude}:${timeZone}`
 
-  // 1) InMemoryCache (요청 단위) — resolved Chart 또는 *in-flight* Promise<Chart>.
+  // InMemoryCache (요청 단위) — resolved Chart 또는 *in-flight* Promise<Chart>.
   //    buildCalendar 는 모든 추출기를 Promise.all 로 동시 실행한다. 값만 캐시하면
   //    (옛 동작) 동시 요청들이 await 완료 *전*엔 전부 미스라, 점성 추출기 8개가
   //    같은 30개 차트를 각자 계산했다(실측 240회 = 8.0× 중복). 프로미스를 즉시
@@ -44,27 +36,7 @@ export async function getCachedTransitChart(args: {
   const memHit = inMemoryCache.get<Chart | Promise<Chart>>(localKey)
   if (memHit) return memHit
 
-  // 2) Redis (전역·영구)
-  // 같은 위치의 같은 시각 차트는 영원히 결정적.
-  // TRANSIT_CHART TTL은 1시간(짧음) — 우리는 결정적 데이터라 NATAL_CHART TTL(30일) 사용.
-  // v2: timeZone 추가(위 버그 수정). 기존 tz-less Redis 엔트리는 키가 달라 자연 폐기.
-  // v3: isoToJD 가 'Z'·±hh:mm 접미사를 절대 순간으로 존중(엔진 감사 E5, ASTRO-4).
-  //     '…T12:00:00.000Z' 키(lifeCurve)는 예전엔 현지 12시 벽시계로 계산돼 저장됐다
-  //     — 같은 키가 이제 다른 순간을 뜻하므로 옛 엔트리를 버린다.
-  //     버전 = TRANSIT_CHART_CACHE_VERSION (@/lib/cache/engineVersions).
-  const redisKey = `ephe:transit:v${TRANSIT_CHART_CACHE_VERSION}:${iso}:${latitude.toFixed(4)}:${longitude.toFixed(4)}:${timeZone}`
-  const chartPromise = cacheOrCalculate(
-    redisKey,
-    async () => {
-      return calculateTransitChart({
-        iso,
-        latitude,
-        longitude,
-        timeZone,
-      })
-    },
-    CACHE_TTL.NATAL_CHART
-  )
+  const chartPromise = calculateTransitChart({ iso, latitude, longitude, timeZone })
   // in-flight 프로미스를 즉시 저장 — 동시 요청이 같은 프로미스를 공유(중복 계산 제거).
   inMemoryCache.set(localKey, chartPromise)
   try {
