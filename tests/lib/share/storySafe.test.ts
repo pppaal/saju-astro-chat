@@ -1,11 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import {
-  storySafeCompat,
-  storySafeLife,
-  storySafeReport,
-  storySafeTarot,
-} from '@/lib/share/storySafe'
-import { compat, life, report, summary, tarot } from '../../components/share/storyFixtures'
+import { storySafeLife, storySafeReport, storySafeTarot } from '@/lib/share/storySafe'
+import { life, report, summary, tarot } from '../../components/share/storyFixtures'
 
 describe('storySafe — no names or birth data on story images', () => {
   it('tarot: drops the free-text question and the QR, keeps the reading', () => {
@@ -15,16 +10,6 @@ describe('storySafe — no names or birth data on story images', () => {
     expect(out.keyMessage).toBe(tarot.keyMessage)
     expect(out.cards).toEqual(tarot.cards)
     expect(tarot.question).toBe('Will Jessica call me back?') // input untouched
-  })
-
-  it('compatibility: replaces both names and drops the name-bearing headline', () => {
-    const out = storySafeCompat(compat)
-    expect([out.nameA, out.nameB]).toEqual(['Me', 'You'])
-    expect(out.headline).toBeUndefined()
-    expect(out.qrDataUrl).toBeUndefined()
-    expect(out.score).toBe(82)
-    expect(JSON.stringify(out)).not.toMatch(/Jessica|Michael/)
-    expect(storySafeCompat({ ...compat, isKo: true })).toMatchObject({ nameA: '나', nameB: '너' })
   })
 
   it('life curve: drops the birth-year range, year axis and age-bearing subline', () => {

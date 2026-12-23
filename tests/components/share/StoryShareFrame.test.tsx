@@ -7,16 +7,10 @@ import {
   STORY_THEME_NIGHT,
 } from '@/components/share/StoryShareFrame'
 import { TarotShareCard } from '@/components/tarot/TarotShareCard'
-import { CompatShareCard } from '@/components/compatibility/CompatShareCard'
 import { LifeShareCard } from '@/components/calendar/LifeShareCard'
 import { ReportShareCard } from '@/components/report/integrated/viral/ReportShareCard'
-import {
-  storySafeCompat,
-  storySafeLife,
-  storySafeReport,
-  storySafeTarot,
-} from '@/lib/share/storySafe'
-import { compat, life, report, tarot } from './storyFixtures'
+import { storySafeLife, storySafeReport, storySafeTarot } from '@/lib/share/storySafe'
+import { life, report, tarot } from './storyFixtures'
 
 afterEach(() => cleanup())
 
@@ -48,11 +42,6 @@ describe('StoryShareFrame (1080x1920)', () => {
   // 실제 카드 + 스토리 안전 데이터로 렌더 → 이름·생년월일·질문·크레딧 문구가 없어야 한다.
   const cases: Array<[string, React.ReactNode, RegExp]> = [
     ['tarot', <TarotShareCard key="t" data={storySafeTarot(tarot)} />, /Jessica|call me back/],
-    [
-      'compatibility',
-      <CompatShareCard key="c" data={storySafeCompat(compat)} />,
-      /Jessica|Michael/,
-    ],
     ['life', <LifeShareCard key="l" data={storySafeLife(life)} />, /1991|2071|at 34/],
     ['report', <ReportShareCard key="r" data={storySafeReport(report)} />, /Jessica|1991-03-14/],
   ]

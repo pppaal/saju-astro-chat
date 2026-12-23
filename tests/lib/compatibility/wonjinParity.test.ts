@@ -1,9 +1,9 @@
 /**
- * 원진(怨嗔) — 상담사·차트 모달·무료 리포트가 같은 쌍을 같은 태그로 부른다 (재감사 CS-3).
+ * 원진(怨嗔) — 상담사와 차트 모달이 같은 쌍을 같은 태그로 부른다 (재감사 CS-3).
  *
  * 예전엔 formatSajuSynastry(유료 상담사)만 원진을 태그했고 computeSajuSynastryFacts
- * (buildCompatReport → 차트 모달·무료 리포트)는 원진을 몰랐다. 그래서 같은 커플에게
- * 상담사는 "일지 寅 ↔ 일지 酉 원진"(배우자궁)을 짚는데 차트·리포트엔 그 줄이 없었고,
+ * (buildCompatReport → 차트 모달)는 원진을 몰랐다. 그래서 같은 커플에게
+ * 상담사는 "일지 寅 ↔ 일지 酉 원진"(배우자궁)을 짚는데 차트엔 그 줄이 없었고,
  * 子未·丑午 는 상담사에선 해+원진, 차트에선 해 하나였다.
  *
  * 정본 원진 쌍(독립 표): 子未 丑午 寅酉 卯申 辰亥 巳戌. 子未·丑午 는 六害 이기도 하다.
@@ -16,7 +16,6 @@ import {
   type SajuPillarInput,
 } from '@/lib/compatibility/sajuSynastryFormatter'
 import { buildCompatReport } from '@/lib/compatibility/compatReport'
-import { buildFreeCompatNarrative } from '@/lib/compatibility/freeReport/buildNarrative'
 import { tagLabel } from '@/lib/compatibility/compatChartLabels'
 
 const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸']
@@ -85,7 +84,7 @@ function factBranchTags(pillarsA: SajuPillarInput[], pillarsB: SajuPillarInput[]
   return m
 }
 
-describe('원진 — facts (chart/free report) equal the counselor formatter, cell by cell', () => {
+describe('원진 — facts (chart) equal the counselor formatter, cell by cell', () => {
   it('2000 seeded real-ganji pairs: every branch cell carries the same tags on both surfaces', () => {
     const next = rng(20261126)
     const seun = { stem: '丙', branch: '午', year: 2026 }
@@ -158,7 +157,7 @@ describe('원진 — facts (chart/free report) equal the counselor formatter, ce
   })
 })
 
-describe('원진 — chart labels, compat report and free report', () => {
+describe('원진 — chart labels and compat report', () => {
   const A = parse('甲子 丙午 戊寅 庚午')
   const B = parse('丁卯 己亥 辛酉 癸亥')
 
@@ -180,24 +179,5 @@ describe('원진 — chart labels, compat report and free report', () => {
     expect(won.every((r) => r.tone === 'friction')).toBe(true)
     const clash = report.pillarRelations.filter((r) => r.tone === 'clash').length
     expect(report.band?.eastern_chung).toBe(Math.max(0, 100 - clash * 15))
-  })
-
-  it('free report: the knot section names 원진 (KO) / wonjin (EN), EN with no Hangul', () => {
-    const report = buildCompatReport({ astroA: null, astroB: null, pillarsA: A, pillarsB: B })
-    const ko = buildFreeCompatNarrative(report, { labelA: '준영', labelB: '민지', lang: 'ko' })
-    const koText = ko.sections.flatMap((s) => s.paragraphs).join('\n')
-    expect(koText).toContain("'원진'")
-
-    const reportEn = buildCompatReport({
-      astroA: null,
-      astroB: null,
-      pillarsA: A,
-      pillarsB: B,
-      lang: 'en',
-    })
-    const en = buildFreeCompatNarrative(reportEn, { labelA: 'Jun', labelB: 'Min', lang: 'en' })
-    const enParas = en.sections.flatMap((s) => s.paragraphs).filter((p) => p.includes('wonjin'))
-    expect(enParas.length).toBeGreaterThan(0)
-    for (const p of enParas) expect(p).not.toMatch(/[가-힣]/)
   })
 })

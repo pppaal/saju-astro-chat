@@ -1,6 +1,5 @@
 // 스토리 공유 테스트 공용 픽스처 — 일부러 이름·생년월일·생년을 넣어 두고 빠지는지 본다.
 import type { ShareCardData } from '@/components/tarot/TarotShareCard'
-import type { CompatShareCardData } from '@/components/compatibility/CompatShareCard'
 import type { LifeShareData } from '@/components/calendar/ShareLifeButton'
 import type { ReportShareData } from '@/components/report/integrated/viral/ReportShareCard'
 import type { ViralSummary } from '@/components/report/integrated/viral/viralArchetype'
@@ -11,18 +10,6 @@ export const tarot: ShareCardData = {
   cards: [{ image: '/images/tarot/fool.webp', name: 'The Fool', isReversed: false }],
   keyMessage: 'A new start is near',
   isKo: false,
-  qrDataUrl: 'data:image/png;base64,AAAA',
-}
-
-export const compat: CompatShareCardData = {
-  isKo: false,
-  nameA: 'Jessica',
-  nameB: 'Michael',
-  verdict: 'A balanced mix of pull and friction.',
-  verdictTone: 'neutral',
-  headline: 'Jessica pulls Michael like a tide',
-  score: 82,
-  punch: 'Dangerously\ngood together',
   qrDataUrl: 'data:image/png;base64,AAAA',
 }
 
