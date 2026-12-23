@@ -115,17 +115,11 @@ describe('DailyFortunePushBanner', () => {
     expect(await screen.findByRole('button', { name: 'Turn on' })).toBeInTheDocument()
   })
 
-  it('dismisses via the Later button and persists the flag', async () => {
+  // The card never comes back after this, so the button is a cross and does not say "Later".
+  it('goes away for good with the cross', async () => {
     render(<DailyFortunePushBanner locale="en" />)
     await screen.findByRole('button', { name: 'Turn on' })
-    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(localStorage.getItem('destinypal:push:daily-fortune:dismissed')).toBe('1')
-  })
-
-  it('dismisses via the close (✕) button', async () => {
-    render(<DailyFortunePushBanner locale="en" />)
-    await screen.findByRole('button', { name: 'Turn on' })
+    expect(screen.getAllByRole('button')).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(localStorage.getItem('destinypal:push:daily-fortune:dismissed')).toBe('1')

@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { useConsent } from '@/contexts/ConsentContext'
 import { readStoredConsent } from '@/contexts/consentStorage'
 import { useI18n } from '@/i18n/I18nProvider'
-import { useBottomOverlay } from '@/hooks/useBottomOverlay'
-import styles from './consentBanner.module.css'
+import { Button } from '@/components/site/Button'
+import { EdgeCard } from '@/components/site/EdgeCard'
+import { TextLink } from '@/components/site/TextLink'
 
 export function ConsentBanner() {
   const { status, grant, deny } = useConsent()
@@ -46,73 +46,51 @@ export function ConsentBanner() {
     setVisible(status === 'pending' && legalNeedsConsent === false && readStoredConsent() === null)
   }, [status, legalNeedsConsent])
 
-  // 배너가 떠 있는 동안 그 높이를 <html> 에 알린다(useBottomOverlay) — 홈은 하단
-  // 입력창을 배너 바로 위에 세우고 페이지 끝을 배너만큼 띄워, 둘이 겹치지 않으면서
-  // 첫 화면에 입력창이 보이게 한다(main-page.module.css). 타로 · 상담사 입력창도 같은
-  // 값으로 배너 위에 선다(ChatInputArea.module.css). data-bottom-card(globals.css):
-  // 폰에서 홈 입력창에 글을 쓰는 동안 잠시 비켜 주고, 떠 있는 동안 앱 설치 안내는
-  // 같은 자리에 겹쳐 뜨지 않고 기다린다. 모달 대화창(aria-modal — 생년월일 창, 궁합 상담사의
-  // 두 사람 정보 창, 메뉴 서랍 등)과 그 자리에 선 페이지 안 생년월일 카드(처음 온 /calendar —
-  // data-bottom-cards-aside)가 떠 있는 동안에도 비켜 섰다가 사라지면 다시 뜬다
-  // (globals.css) — 동의 상태는 그대로다.
-  const bannerRef = useRef<HTMLDivElement>(null)
-  useBottomOverlay(bannerRef, visible)
-
+  // 자리 · 높이 알림(--bottom-overlay-h) · 비켜 서기 규칙은 EdgeCard 와 globals.css [data-bottom-card]
+  // 에 있다: 폰에서 하단 입력창에 글을 쓰는 동안, 모달 대화창(aria-modal)이나 페이지 안 생년월일 카드
+  // (data-bottom-cards-aside)가 떠 있는 동안 비켜 섰다가 돌아온다 — 동의 상태는 그대로다. 앱 설치 ·
+  // 알림 안내는 이 배너에 답할 때까지 기다린다.
   if (!visible) {
     return null
   }
 
+  // EU EDPB: 거절도 수락만큼 쉬워야 한다 — 두 버튼은 같은 크기다(EdgeCard).
   return (
-    <div
-      ref={bannerRef}
+    <EdgeCard
       data-bottom-card="consent"
-      className={styles.banner}
-      role="dialog"
-      aria-live="polite"
-      aria-labelledby="consent-banner-title"
-      aria-describedby="consent-banner-desc"
-    >
-      <div className={styles.text}>
-        <strong id="consent-banner-title" className={styles.title}>
-          {t('consent.title', 'Help us improve')}
-        </strong>
-        <p id="consent-banner-desc" className={styles.description}>
+      id="consent-banner"
+      title={t('consent.title', 'Help us improve')}
+      text={
+        <>
           {t(
             'consent.description',
             'We anonymously track which features help you, to keep improving the app. Rejecting still lets you use every feature.'
           )}{' '}
-          <Link
-            href="/policy/privacy"
-            className={styles.policyLink}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <TextLink href="/policy/privacy" newTab>
             {t('consent.policyLink', 'Privacy Policy')}
-          </Link>
-        </p>
-      </div>
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className={styles.secondary}
-          onClick={() => {
-            deny()
-            setVisible(false)
-          }}
-        >
-          {t('consent.reject', 'No thanks')}
-        </button>
-        <button
-          type="button"
-          className={styles.primary}
-          onClick={() => {
-            grant()
-            setVisible(false)
-          }}
-        >
-          {t('consent.accept', 'OK')}
-        </button>
-      </div>
-    </div>
+          </TextLink>
+        </>
+      }
+    >
+      <Button
+        kind="second"
+        compact
+        onClick={() => {
+          deny()
+          setVisible(false)
+        }}
+      >
+        {t('consent.reject', 'No thanks')}
+      </Button>
+      <Button
+        compact
+        onClick={() => {
+          grant()
+          setVisible(false)
+        }}
+      >
+        {t('consent.accept', 'OK')}
+      </Button>
+    </EdgeCard>
   )
 }
