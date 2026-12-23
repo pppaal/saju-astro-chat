@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { birthDay, clock } from '@/components/personal/birthWords'
 import { FactList } from '@/components/personal/FactList'
 import { Button } from '@/components/site/Button'
 import { lazyWindow, LoadPageAgain } from '@/components/site/lazyWindow'
@@ -12,7 +13,7 @@ import styles from '../profile.module.css'
 import type { Part } from '../useProfileData'
 import { PROFILE_WORDS } from '../words'
 import { Failed } from './Failed'
-import { birthDay, clock, genderOf, type MeProfile } from './profileShared'
+import { genderOf, type MeProfile } from './profileShared'
 
 const BirthWindow = lazyWindow(() => import('./BirthWindow'), LoadPageAgain)
 
