@@ -5,6 +5,7 @@ import './globals.css'
 import '../styles/mobile-touch.css'
 import '../components/site/tokens.css'
 import { OldShell, PaperHead, RootMain } from '@/components/site/RootParts'
+import { Toasts } from '@/components/site/Toast'
 import StarrySky from '@/components/ui/StarrySky'
 import BackButtonWrapper from '@/components/ui/BackButtonWrapper'
 import Footer from '@/components/ui/Footer'
@@ -312,6 +313,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <RootMain>{children}</RootMain>
                 <OldShell>
                   <Footer />
+                  <Toasts locale={serverLocale} />
                 </OldShell>
                 <ConsentBanner />
               </ClientProviders>

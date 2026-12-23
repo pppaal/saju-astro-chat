@@ -22,7 +22,7 @@
     "ctaSub": "Try free features first, then pay only for what you use",
     "startFree": "Start Free",
     "learnMore": "Learn More",
-    "paymentError": "Payment service temporarily unavailable",
+    "paymentError": "We couldn’t open the payment page. Nothing was charged. Please try again in a moment.",
     "creditPackNames": {
       "mini": "Mini Pack",
       "standard": "Standard Pack",
