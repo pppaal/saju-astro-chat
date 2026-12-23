@@ -73,6 +73,24 @@ const LONG_KO = [
   '이번 주엔 바라는 것 하나를 말해 보세요.',
 ].join('\n')
 
+/** Lines whose beginning could still become something else. */
+const ODD = [
+  '“**Not yet**” is a kind answer, and **“no”**: a short one.',
+  '',
+  'Call before 9 a.m. and ask for $1,500, not for “**a bit more**”.',
+  '**You are ready.**: say so.',
+  '',
+  '1️⃣ **Rest.** Two evenings are enough.',
+  '2️⃣ "**Say it once**" and leave it there.',
+  '',
+  '- “**No**” is short.',
+  '- **You love early.**: that is a gift.',
+  '',
+  '🌙 **March 2027**',
+  'It gets *lighter*.',
+  '*Slowly*, then all at once.',
+].join('\n')
+
 describe('parseAnswer: the shapes a counselor writes', () => {
   it('takes a line that is only bold as a heading, with or without empty lines around it', () => {
     const blocks = parseAnswer('**Who you are**\nYou are calm.\n\n**How you love:**\nWarmly.')
@@ -198,7 +216,8 @@ describe('parseAnswer: links and pictures', () => {
 describe.each([
   ['English', LONG_EN],
   ['Korean', LONG_KO],
-])('while a long %s answer is being written', (_, answer) => {
+  ['odd', ODD],
+])('while an answer is being written (%s)', (_, answer) => {
   const steps = Array.from({ length: answer.length + 1 }, (_step, n) =>
     parseAnswer(answer.slice(0, n), true)
   )
@@ -235,11 +254,16 @@ describe('standing', () => {
   it('shows whole words only', () => {
     expect(standing('Your spring will be war')).toBe('Your spring will be ')
     expect(standing('Your spring will be warm.')).toBe('Your spring will be warm.')
+    // What stands after a full stop inside a word stays.
+    expect(standing('Call before 9 a')).toBe('Call before 9 ')
+    expect(standing('Call before 9 a.')).toBe('Call before 9 a.')
+    expect(standing('Call before 9 a.m')).toBe('Call before 9 a.')
   })
 
   it('waits with a first bold phrase until it is clear whether it is a heading', () => {
     expect(standing('Calm.\n**Love')).toBe('Calm.\n')
     expect(standing('Calm.\n**Love**')).toBe('Calm.\n')
+    expect(standing('Calm.\n**Love** i')).toBe('Calm.\n')
     expect(standing('Calm.\n**Love** is near')).toBe('Calm.\n**Love** is ')
   })
 

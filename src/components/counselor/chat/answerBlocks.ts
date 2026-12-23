@@ -32,7 +32,7 @@ const LONGEST_HEADING = 120
 const LONGEST_EMOJI_HEADING = 60
 
 const EMOJI = /^(?:(?![©®™])\p{Extended_Pictographic}[\uFE0F\u200D\u{1F3FB}-\u{1F3FF}]*\s*)+/u
-const KEYCAP = /^(\s*)(\d)\uFE0F?\u20E3\s*/
+const KEYCAP = /^([^\S\n]*)(\d)\uFE0F?\u20E3[^\S\n]*/gm
 const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/
 const BOLD_LINE = /^\s{0,3}(['"‘“]?)\*\*([^*]+)\*\*(['"’”]?)[:：]?\s*$/
 const FRAMED_LINE = /^\s*(?:【([^】]+)】|\[([^[\]]{1,30})\])\s*$/
@@ -42,6 +42,10 @@ const ITEM =
   /^(\s*)(?:([-*+\u2022\u00B7\u2192\u25AA\u25B6-\u25B8\u25C6\u25CF])|(\d{1,3})[.)])\s+(\S.*)$/u
 /** The start of a point whose words have not come yet. */
 const LONE_MARK = /^\s*(?:[-*+\u2022]|\d{1,3}[.)]?)?\s*\**$/
+/** Up to the last word that has ended: a space or a mark of punctuation stands behind it. */
+const WHOLE_WORDS = /^.*(?:\s|[.!?…,;:)。][’”"']*)/
+/** A line that opens with a marked phrase, once the phrase has ended and another word follows it. */
+const AFTER_MARKED = /^['"‘“]?(?:\*\*[^*]+\*\*|\*[^*]+\*(?!\*)).*[\p{L}\p{N}]/u
 const TABLE_ROW = /^\s*\|.*\|?\s*$/
 const TABLE_LINE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/
 const QUOTE = /^\s{0,3}>\s?(.*)$/
@@ -49,7 +53,7 @@ const FENCE = /^\s{0,3}(?:```|~~~)/
 
 /** The whole answer, or what already stands of it while it is being written. */
 export function parseAnswer(text: string, writing = false): Block[] {
-  const clean = text.replace(/\r\n?/g, '\n')
+  const clean = text.replace(/\r\n?/g, '\n').replace(KEYCAP, '$1$2. ')
   return blocksOf((writing ? standing(clean) : clean).split('\n'), writing)
 }
 
@@ -65,11 +69,11 @@ export function standing(text: string): string {
   const start = last.trimStart()
 
   if (/^[#|>【[`~]/.test(start) || EMOJI.test(start)) return done
-  // "**Love" may become a heading or the start of a sentence. The next word after it tells.
-  if (/^['"‘“]?\*(?!\s)/.test(start) && !/^['"‘“]?\*\*[^*]+\*\*\S*\s*[^\s*]/.test(start))
-    return done
-  const whole = /[.!?…,;:)”’"。]$/.test(last) ? last : last.slice(0, last.lastIndexOf(' ') + 1)
-  return LONE_MARK.test(whole) || BOLD_LINE.test(whole) ? done : done + whole
+  const whole = last.match(WHOLE_WORDS)?.[0] ?? ''
+  if (LONE_MARK.test(whole) || !/[\p{L}\p{N}]/u.test(whole)) return done
+  // "**Love" may become a title or the start of a sentence. The next word after it tells.
+  if (/^['"‘“]?\*(?!\s)/.test(start) && !AFTER_MARKED.test(whole.trimStart())) return done
+  return done + whole
 }
 
 /** One "| a | b |" line with nothing under it yet: only the next line says whether it is a table. */
@@ -93,7 +97,7 @@ function blocksOf(lines: readonly string[], writing: boolean): Block[] {
   }
 
   for (let i = 0; i < lines.length; i++) {
-    const line = lines[i].replace(KEYCAP, '$1$2. ')
+    const line = lines[i]
     if (!line.trim() || RULE.test(line) || FENCE.test(line)) {
       flush()
       continue
@@ -173,8 +177,9 @@ const cellsOf = (row: string): Words[] =>
   row
     .trim()
     .replace(/^\||\|$/g, '')
-    .split(/(?<!\\)\|/)
-    .map((cell) => wordsOf(cell.trim()))
+    .replace(/\\\|/g, '\0')
+    .split('|')
+    .map((cell) => wordsOf(cell.trim().replace(/\0/g, '|')))
 
 const indentOf = (line: string) => line.length - line.trimStart().length
 
@@ -203,8 +208,7 @@ function listsOf(lines: readonly string[], writing: boolean): Block[] {
   const lists: { ordered: boolean; start: number; items: { first: string; below: string[] }[] }[] =
     []
   const base = indentOf(lines[0])
-  for (const raw of lines) {
-    const line = raw.replace(KEYCAP, '$1$2. ')
+  for (const line of lines) {
     const point = line.match(ITEM)
     const list = lists[lists.length - 1]
     if (point && indentOf(line) <= base + 1) {
