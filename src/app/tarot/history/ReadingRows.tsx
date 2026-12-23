@@ -1,7 +1,9 @@
 import type { MouseEvent } from 'react'
+import { Facts } from '@/components/site/Article'
 import { IconButton } from '@/components/site/Button'
 import { CloseMark } from '@/components/site/icons'
 import type { SiteLocale } from '@/components/site/links'
+import { Prose } from '@/components/site/Prose'
 import { Hand } from './Hand'
 import type { SavedTarotReading } from './historyClientUtils'
 import styles from './history.module.css'
@@ -38,12 +40,14 @@ export function ReadingRows({ readings, locale, dayOf, onOpen, onDelete }: Readi
         const rest = reading.cards.length - names.length
         return (
           <li key={reading.id} className={styles.row}>
-            <h3>
-              <a id={rowId(reading)} href={addressOf(reading.id)} onClick={open(reading)}>
-                {title}
-              </a>
-            </h3>
-            <p>{readingFacts(reading, locale, dayOf(reading.timestamp))}</p>
+            <Prose>
+              <h3>
+                <a id={rowId(reading)} href={addressOf(reading.id)} onClick={open(reading)}>
+                  {title}
+                </a>
+              </h3>
+            </Prose>
+            <Facts items={readingFacts(reading, locale, dayOf(reading.timestamp))} />
             <div className={styles.cards}>
               <Hand cards={reading.cards} />
               <p>

@@ -7,7 +7,7 @@ import styles from './history.module.css'
 import { cardIdOf, mostDrawn, plainName } from './readingWords'
 import { HISTORY_WORDS } from './words'
 
-const MOST = 10
+const MOST = 6
 
 interface MostDrawnProps {
   readings: readonly SavedTarotReading[]

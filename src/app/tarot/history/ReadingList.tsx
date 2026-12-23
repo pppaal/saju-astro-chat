@@ -61,8 +61,8 @@ export function ReadingList({ saved, locale, onOpen, onDelete }: ReadingListProp
   const count = search ? find.found(found.length, search) : find.count(readings.length, hasMore)
   return (
     <>
-      <div className={styles.find}>
-        {readings.length >= SEARCH_FROM && (
+      {(readings.length >= SEARCH_FROM || typed || oldestFirst) && (
+        <div className={styles.find}>
           <TextField
             type="search"
             label={find.label}
@@ -70,16 +70,14 @@ export function ReadingList({ saved, locale, onOpen, onDelete }: ReadingListProp
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
           />
-        )}
-        <div className={styles.count}>
-          <p role="status">{gettingAll ? find.looking : count}</p>
-          {readings.length >= SEARCH_FROM && (
-            <Button kind="quiet" compact onClick={() => setOldestFirst(!oldestFirst)}>
+          <div className={styles.count}>
+            <p role="status">{gettingAll ? find.looking : count}</p>
+            <Button kind="quiet" onClick={() => setOldestFirst(!oldestFirst)}>
               {oldestFirst ? find.newestFirst : find.oldestFirst}
             </Button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       {found.length > 0 ? (
         <SideTitles>

@@ -27,16 +27,14 @@ export const spreadName = ({ spread }: SavedTarotReading, locale: SiteLocale) =>
 export const readingTitle = (reading: SavedTarotReading, locale: SiteLocale): string =>
   reading.question || spreadName(reading, locale)
 
-/** 'Dec 4 · Past, present, future · From a chat' */
-export function readingFacts(reading: SavedTarotReading, locale: SiteLocale, day: string): string {
+/** For <Facts>: the day, the spread, where it was done. What the title says already is left out. */
+export function readingFacts(reading: SavedTarotReading, locale: SiteLocale, day: string) {
   const spread = spreadName(reading, locale)
   return [
     day,
     spread !== readingTitle(reading, locale) && spread,
     HISTORY_WORDS[locale].sources[reading.source ?? ''],
-  ]
-    .filter(Boolean)
-    .join(' · ')
+  ].filter((fact) => typeof fact === 'string')
 }
 
 /** Does the question or a card hold these words? Both languages count. */

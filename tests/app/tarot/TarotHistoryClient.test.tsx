@@ -93,6 +93,8 @@ const openIt = async (question: string) => {
   fireEvent.click(await screen.findByRole('link', { name: question }))
   return screen.findByRole('article', { name: question })
 }
+/** The way back stands above and under a reading. */
+const goBack = () => fireEvent.click(screen.getAllByRole('button', { name: 'All readings' })[0])
 const requests = () =>
   apiFetch.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url)}`)
 
@@ -127,17 +129,15 @@ describe('the list', () => {
     expect(await rowOf('Question b')).toHaveTextContent(
       'Oct 20 · Past, Present, Future · From a chat'
     )
-    expect(screen.getByRole('status')).toHaveTextContent('2 readings')
   })
 
-  it('counts one card and one reading in the singular, and names five cards of many', async () => {
+  it('names five cards of many, and the spread when nothing was asked', async () => {
     const names = ['The Fool', 'The Sun', 'The Moon', 'Death', 'Justice', 'The Star', 'Strength']
     serve([raw('a', { question: '', cards: names.map((name) => card(name, 'Place')) })])
     show()
     const row = await rowOf('Past, Present, Future')
     expect(row).toHaveTextContent('The Fool, The Sun, The Moon, Death, Justice and 2 more')
     expect(within(row).getByText('Dec 4')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('1 reading')
   })
 
   it('speaks Korean when the site does', async () => {
@@ -331,11 +331,20 @@ describe('an open reading', () => {
     expect(within(reading).getByText('Ask twice').tagName).toBe('STRONG')
     expect(reading).toHaveTextContent('Write down what you want first.')
 
-    const row = within(reading).getByText('Past: Knight of Pentacles (reversed)').closest('details')
-    expect(row).toHaveAttribute('open')
-    expect(row).toHaveTextContent('You kept at it.')
     expect(
-      within(row as HTMLElement).getByRole('link', { name: 'More about Knight of Pentacles' })
+      within(reading)
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent)
+    ).toEqual([
+      'The reading',
+      'Advice',
+      'Past: Knight of Pentacles (reversed)',
+      'Present: Six of Cups',
+      'Future: The High Priestess',
+    ])
+    expect(reading).toHaveTextContent('You kept at it.')
+    expect(
+      within(reading).getByRole('link', { name: 'More about Knight of Pentacles' })
     ).toHaveAttribute('href', '/tarot/cards/knight-of-pentacles')
   })
 
@@ -354,9 +363,17 @@ describe('an open reading', () => {
         .getAllByRole('img')
         .map((img) => img.getAttribute('alt'))
     ).toEqual(['The Fool', 'The Sun (reversed)', 'The Moon', 'Death', 'Justice'])
-    expect(within(reading).getByText('Place 1: The Fool').closest('details')).not.toHaveAttribute(
-      'open'
-    )
+    const first = within(reading).getByText('1. Place 1: The Fool').closest('details')
+    expect(first).not.toHaveAttribute('open')
+    expect(first).toHaveTextContent('On The Fool.')
+  })
+
+  it('names the cards of a large spread also when nothing was written about them', async () => {
+    const names = ['The Fool', 'The Sun', 'The Moon', 'Death']
+    serve([raw('a', { cards: names.map((name) => card(name, 'Place')), cardInsights: null })])
+    show()
+    const reading = await openIt('Question a')
+    expect(within(reading).getByText('Place: Death').closest('ol')?.children).toHaveLength(4)
   })
 
   it('shows what was asked afterward, with the one more card where it was drawn', async () => {
@@ -383,7 +400,7 @@ describe('an open reading', () => {
     expect(within(reading).getAllByText('One more card: The Star (reversed)')).toHaveLength(1)
     expect(reading.textContent).not.toMatch(/🃏|\/images\/|\*/)
 
-    fireEvent.click(within(reading).getByRole('button', { name: 'All readings' }))
+    goBack()
     await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
     const other = await openIt('Question b')
     expect(within(other).getByText('One more card: The Sun')).toBeVisible()
@@ -434,7 +451,7 @@ describe('an open reading', () => {
     show()
     expect(await screen.findByRole('article', { name: 'Question a' })).toBeVisible()
     expect(window.location.hash).toBe('')
-    fireEvent.click(screen.getByRole('button', { name: 'All readings' }))
+    goBack()
     expect(await rowOf('Question a')).toBeVisible()
   })
 

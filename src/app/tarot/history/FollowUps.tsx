@@ -37,7 +37,7 @@ export function FollowUps({ reading, locale }: { reading: SavedTarotReading; loc
         const mine = turn.role === 'user'
         return (
           <div key={i} className={mine ? styles.asked : undefined}>
-            <p className={styles.facts}>{mine ? words.you : words.ai}</p>
+            <p className={styles.who}>{mine ? words.you : words.ai}</p>
             <Prose>
               <ReadingText text={mine ? text : naturalizeAstroSymbols(stripReportMarkdown(text))} />
             </Prose>

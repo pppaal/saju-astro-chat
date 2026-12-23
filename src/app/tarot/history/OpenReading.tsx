@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useId, useRef } from 'react'
+import { Fragment, useEffect, useId, useRef } from 'react'
 import { Accordion } from '@/components/site/Accordion'
+import { Facts } from '@/components/site/Article'
 import { Button } from '@/components/site/Button'
 import { ArrowMark } from '@/components/site/icons'
 import type { SiteLocale } from '@/components/site/links'
@@ -24,8 +25,10 @@ import {
 } from './readingWords'
 import { HISTORY_WORDS } from './words'
 
-/** Up to this many cards, their names stand under the pictures and their meanings are unfolded. */
+/** Up to this many cards, their names stand under the pictures and every meaning is unfolded. */
 const FEW = 3
+/** A question longer than this gets smaller letters. */
+const LONG = 90
 
 export interface OpenReadingProps {
   reading: SavedTarotReading
@@ -47,34 +50,32 @@ export function OpenReading({
 }: OpenReadingProps) {
   const words = HISTORY_WORDS[locale].open
   const titleId = useId()
-  const title = useRef<HTMLHeadingElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const top = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    title.current?.focus({ preventScroll: true })
+    titleRef.current?.focus({ preventScroll: true })
     top.current?.scrollIntoView()
   }, [reading.id])
 
   const { cards, interpretation } = reading
+  const title = readingTitle(reading, locale)
   const few = cards.length <= FEW
-  const placeOf = (card: SavedTarotReading['cards'][number]) =>
-    (locale === 'ko' && card.positionKo) || card.position
 
-  const meanings = cards.flatMap((card, i) => {
-    // Readings from this browser's storage may be older than these fields.
-    const text = interpretation.cardInsights?.[i]?.interpretation?.trim()
-    if (!text) return []
-    return {
-      title: words.place(placeOf(card), cardName(card, locale)),
-      open: few,
-      body: (
-        <>
-          <ReadingText text={text} />
-          <MeaningLink card={card} locale={locale} />
-        </>
-      ),
-    }
-  })
+  // Readings from this browser's storage may be older than these fields.
+  const meanings = cards.map((card, i) => ({
+    card,
+    title: words.place(
+      (locale === 'ko' && card.positionKo) || card.position,
+      cardName(card, locale)
+    ),
+    text: interpretation.cardInsights?.[i]?.interpretation?.trim(),
+  }))
+  const folded = meanings.flatMap(({ card, title: name, text }, i) =>
+    text
+      ? { title: `${i + 1}. ${name}`, body: <Meaning card={card} text={text} locale={locale} /> }
+      : []
+  )
 
   return (
     <article ref={top} aria-labelledby={titleId} className={styles.open}>
@@ -85,74 +86,117 @@ export function OpenReading({
         {words.back}
       </Button>
 
-      <Prose>
-        <h2 id={titleId} ref={title} tabIndex={-1}>
-          {readingTitle(reading, locale)}
-        </h2>
-        <p className={styles.facts}>
-          {readingFacts(reading, locale, fullDay(reading.timestamp, locale))}
-        </p>
-      </Prose>
+      <div data-long={title.length > LONG || undefined} className={styles.title}>
+        <Prose>
+          <h2 id={titleId} ref={titleRef} tabIndex={-1}>
+            {title}
+          </h2>
+        </Prose>
+        <Facts items={readingFacts(reading, locale, fullDay(reading.timestamp, locale))} />
+      </div>
 
-      <ul className={styles.spread} data-cards={few ? cards.length : 'many'}>
-        {cards.map((card, i) => (
-          <li key={i}>
-            <CardFace
-              cardId={cardIdOf(card)}
-              alt={few ? '' : cardName(card, locale)}
-              reversed={card.isReversed}
-            />
-            {few && (
-              <p>
-                <span>{placeOf(card)}</span>
-                {cardName(card, locale)}
-              </p>
+      <div className={styles.beside}>
+        <ol className={styles.spread} data-cards={few ? cards.length : 'many'}>
+          {cards.map((card, i) => (
+            <li key={i}>
+              <CardFace
+                cardId={cardIdOf(card)}
+                alt={few ? '' : cardName(card, locale)}
+                reversed={card.isReversed}
+              />
+              {few ? (
+                <p>
+                  <span>{(locale === 'ko' && card.positionKo) || card.position}</span>
+                  {cardName(card, locale)}
+                </p>
+              ) : (
+                <p aria-hidden="true">{i + 1}</p>
+              )}
+            </li>
+          ))}
+        </ol>
+
+        <div>
+          <Prose>
+            {interpretation.overallMessage && (
+              <>
+                <h3>{words.reading}</h3>
+                <ReadingText text={interpretation.overallMessage} />
+              </>
             )}
-          </li>
-        ))}
-      </ul>
+            {interpretation.guidance && (
+              <>
+                <h3>{words.advice}</h3>
+                <blockquote>
+                  <ReadingText text={interpretation.guidance} />
+                </blockquote>
+              </>
+            )}
+            {few &&
+              meanings.map(
+                ({ card, title: name, text }, i) =>
+                  text && (
+                    <Fragment key={i}>
+                      <h3>{name}</h3>
+                      <Meaning card={card} text={text} locale={locale} />
+                    </Fragment>
+                  )
+              )}
+            {!few && <h3>{words.cards}</h3>}
+            {!few && folded.length === 0 && (
+              <ol>
+                {meanings.map(({ title: name }, i) => (
+                  <li key={i}>{name}</li>
+                ))}
+              </ol>
+            )}
+          </Prose>
+          {!few && folded.length > 0 && (
+            <div className={styles.folded}>
+              <Accordion items={folded} />
+            </div>
+          )}
 
-      <Prose>
-        {interpretation.overallMessage && (
-          <>
-            <h3>{words.reading}</h3>
-            <ReadingText text={interpretation.overallMessage} />
-          </>
-        )}
-        {interpretation.guidance && (
-          <>
-            <h3>{words.advice}</h3>
-            <blockquote>
-              <ReadingText text={interpretation.guidance} />
-            </blockquote>
-          </>
-        )}
-        {meanings.length > 0 && <h3>{words.cards}</h3>}
-      </Prose>
-      {meanings.length > 0 && <Accordion items={meanings} />}
+          <FollowUps reading={reading} locale={locale} />
 
-      <FollowUps reading={reading} locale={locale} />
-
-      <div className={styles.actions}>
-        <Button onClick={onAskMore}>{words.askMore}</Button>
-        <Button kind="second" onClick={onShare}>
-          {words.share}
-        </Button>
-        <Button kind="quiet" onClick={onDelete}>
-          {words.delete}
-        </Button>
+          <div className={styles.actions}>
+            <Button onClick={onAskMore}>{words.askMore}</Button>
+            <Button kind="second" onClick={onShare}>
+              {words.share}
+            </Button>
+          </div>
+          <div className={styles.last}>
+            <Button kind="quiet" onClick={onBack}>
+              {words.back}
+            </Button>
+            <Button kind="quiet" onClick={onDelete}>
+              {words.delete}
+            </Button>
+          </div>
+        </div>
       </div>
     </article>
   )
 }
 
-function MeaningLink({ card, locale }: { card: SavedCard; locale: SiteLocale }) {
-  if (cardIdOf(card) < 0) return null
+interface MeaningProps {
+  card: SavedCard
+  text: string
+  locale: SiteLocale
+}
+
+/** What a card said here, and the way to all it can say. */
+function Meaning({ card, text, locale }: MeaningProps) {
   return (
-    <p>
-      <TextLink href={`/tarot/cards/${cardSlug(plainName(card, 'en'))}`}>
-        {HISTORY_WORDS[locale].open.meaning(plainName(card, locale))}
-      </TextLink>
-    </p>
+    <>
+      <ReadingText text={text} />
+      {cardIdOf(card) >= 0 && (
+        <p>
+          <TextLink href={`/tarot/cards/${cardSlug(plainName(card, 'en'))}`}>
+            {HISTORY_WORDS[locale].open.meaning(plainName(card, locale))}
+          </TextLink>
+        </p>
+      )}
+    </>
   )
 }
