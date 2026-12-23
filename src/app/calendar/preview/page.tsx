@@ -15,7 +15,7 @@ import type { Metadata } from 'next'
 import { detectServerLocale } from '@/i18n/server'
 import { generateLocalizedMetadata } from '@/components/seo/SEO'
 import { CALENDAR_OG_IMAGE } from '../birthPageMeta'
-import PreviewClient from './PreviewClient'
+import { PreviewClient } from './tierView'
 import { SAMPLE_BIRTH, previewTarget, samplePlace, sampleWhoLine, sampleNote } from './sample'
 
 import {
