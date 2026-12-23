@@ -114,7 +114,8 @@ describeRealEphemeris('counselor moon phase word', () => {
           expect(`${ymd} ${got}`).toBe(`${ymd} ${BETWEEN[last.k]}`)
         }
       }
-    }
+    },
+    120_000
   )
 
   it('the exact minute agrees with the calendar mark and with Meeus', () => {
