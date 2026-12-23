@@ -147,6 +147,19 @@ export default function CreditDepletedModal({
   // Esc 닫기 + body 스크롤 잠금 (공용 훅).
   useModalDismiss(isOpen, onClose)
 
+  // 창이 열리면 포커스는 권하는 단추로 간다. 첫 구매 팩이 늦게 오면 방문자가 아직 '크레딧 구매'에 있을 때만
+  // 그 단추로 따라가고, 이미 다른 단추로 옮겼으면 그대로 둔다. preventScroll: 긴 창은 제목부터 보인다.
+  const buyButton = useRef<HTMLButtonElement>(null)
+  const starterButton = useRef<HTMLButtonElement>(null)
+  const hasStarterOffer = starterFits && !!starter
+  useEffect(() => {
+    if (!isOpen || !isVisible || !mounted) return
+    const at = document.activeElement
+    if (at !== buyButton.current && trapRef.current?.contains(at)) return
+    const offered = starterButton.current ?? buyButton.current
+    offered?.focus({ preventScroll: true })
+  }, [isOpen, isVisible, mounted, hasStarterOffer, trapRef])
+
   if (!isVisible || !mounted) {
     return null
   }
@@ -319,10 +332,10 @@ export default function CreditDepletedModal({
                 </span>
               </div>
               <button
+                ref={starterButton}
                 className={styles.starterButton}
                 onClick={handleStarterCheckout}
                 disabled={starterBusy}
-                autoFocus
               >
                 {starterBusy
                   ? t('common.loading', 'Loading…')
@@ -334,9 +347,9 @@ export default function CreditDepletedModal({
 
         <div className={styles.buttons}>
           <button
+            ref={buyButton}
             className={styles.purchaseButton}
             onClick={() => goToPricing(offeredPack)}
-            autoFocus={!offeredStarter}
           >
             <span className={styles.buttonIcon} aria-hidden="true">
               ✦
