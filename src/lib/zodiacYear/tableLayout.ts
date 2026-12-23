@@ -7,6 +7,9 @@ import type { YearAnimal } from './types'
 export const TABLE_COLUMNS = 4
 export const TABLE_ROWS = 4
 
+/** The preview picture in a chat. */
+export const PICTURE_SIZE = { width: 1200, height: 630 } as const
+
 /** [column, row], counted from 0 at the top left. */
 export const TABLE_PLACES: Record<YearAnimal, readonly [number, number]> = {
   snake: [0, 0],

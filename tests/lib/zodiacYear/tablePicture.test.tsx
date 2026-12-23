@@ -4,7 +4,8 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { DRAWINGS } from '../../../scripts/site/ink-art'
 import { readSeats } from '@/lib/zodiacYear/table'
-import { CROPS, pictureFonts, PICTURE_SIZE, tablePicture } from '@/lib/zodiacYear/tablePicture'
+import { PICTURE_SIZE } from '@/lib/zodiacYear/tableLayout'
+import { CROPS, pictureFonts, tablePicture } from '@/lib/zodiacYear/tablePicture'
 import { YEAR_ANIMALS } from '@/lib/zodiacYear/types'
 
 const asked: string[] = []

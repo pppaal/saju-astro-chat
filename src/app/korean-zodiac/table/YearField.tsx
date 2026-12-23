@@ -1,0 +1,69 @@
+'use client'
+
+import { useState } from 'react'
+import { TextField } from '@/components/site/Field'
+import type { SiteLocale } from '@/components/site/links'
+import styles from './table.module.css'
+import { TABLE } from './words'
+
+/** Great-grandparents may sit down too. */
+const FIRST_YEAR = 1900
+
+/**
+ * Four digits, and the animal is there: no button to press. The year goes to onYear and nowhere else.
+ * While the field is on the page, the cookie notice waits (data-bottom-cards-aside in globals.css).
+ */
+export function YearField({
+  label,
+  hint,
+  lastYear,
+  locale,
+  autoFocus,
+  onYear,
+}: {
+  label: string
+  hint: string
+  lastYear: number
+  locale: SiteLocale
+  /** Only after a tap that asked for the field, never when the page opens. */
+  autoFocus?: boolean
+  onYear: (year: number) => void
+}) {
+  const w = TABLE[locale].year
+  const [typed, setTyped] = useState('')
+  const [left, setLeft] = useState(false)
+  const isWrong = typed.length === 4
+  const isShort = left && typed.length > 0
+
+  function change(value: string) {
+    const digits = value.replace(/\D/g, '').slice(0, 4)
+    const year = Number(digits)
+    const found = digits.length === 4 && year >= FIRST_YEAR && year <= lastYear
+    setTyped(found ? '' : digits)
+    setLeft(false)
+    if (found) onYear(year)
+  }
+
+  return (
+    <form
+      className={styles.year}
+      data-bottom-cards-aside=""
+      onSubmit={(e) => {
+        e.preventDefault()
+        setLeft(true)
+      }}
+    >
+      <TextField
+        label={label}
+        hint={hint}
+        error={isWrong ? w.wrong(FIRST_YEAR, lastYear) : isShort ? w.short : undefined}
+        inputMode="numeric"
+        autoComplete="off"
+        autoFocus={autoFocus}
+        value={typed}
+        onChange={(e) => change(e.target.value)}
+        onBlur={() => setLeft(true)}
+      />
+    </form>
+  )
+}

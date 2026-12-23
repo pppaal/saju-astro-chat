@@ -4,7 +4,8 @@ import { logger } from '@/lib/logger'
 import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
 import type { Seats } from '@/lib/zodiacYear/table'
-import { PICTURE_SIZE, pictureFonts, tablePicture } from '@/lib/zodiacYear/tablePicture'
+import { PICTURE_SIZE } from '@/lib/zodiacYear/tableLayout'
+import { pictureFonts, tablePicture } from '@/lib/zodiacYear/tablePicture'
 
 /** A year. When the drawing changes, picturePath() gets a new number. */
 const KEEP = 'public, max-age=31536000, s-maxage=31536000, immutable'

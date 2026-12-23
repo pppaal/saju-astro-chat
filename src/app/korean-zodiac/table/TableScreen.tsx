@@ -1,0 +1,173 @@
+'use client'
+
+import { usePathname } from 'next/navigation'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { Button } from '@/components/site/Button'
+import type { SiteLocale } from '@/components/site/links'
+import { SitePage } from '@/components/site/SitePage'
+import { TextLink } from '@/components/site/TextLink'
+import { trackFunnelOnce } from '@/lib/metrics/funnelOnce'
+import { animalOfYear } from '@/lib/zodiacYear/animals'
+import { YEAR_LINES, type LineYear } from '@/lib/zodiacYear/lines'
+import { animalPath, HUB_PATH } from '@/lib/zodiacYear/paths'
+import {
+  isFull,
+  leaveSeat,
+  picturePath,
+  seatsOfPath,
+  takeSeat,
+  type Seats,
+} from '@/lib/zodiacYear/table'
+import type { YearAnimal } from '@/lib/zodiacYear/types'
+import { MoreSeats } from './MoreSeats'
+import { NotYou } from './NotYou'
+import { keepSeat, ownSeat, useOwnSeat } from './ownSeat'
+import { SendTable } from './SendTable'
+import styles from './table.module.css'
+import { TwelveTable } from './TwelveTable'
+import { TABLE } from './words'
+import { YearField } from './YearField'
+
+/** answer: this is you. again: no, somebody else. add: more people on one phone. */
+type Step = 'answer' | 'again' | 'add'
+
+/** The table of twelve, from the first birth year to the friend's own seat. */
+export function TableScreen({
+  seats: opened,
+  locale,
+  year,
+  lastYear,
+  after,
+}: {
+  /** The seats this page was opened with. */
+  seats: Seats
+  locale: SiteLocale
+  /** The year the lines are about. */
+  year: LineYear
+  /** The last birth year that makes sense. */
+  lastYear: number
+  /** What stands under the answer. */
+  after: ReactNode
+}) {
+  const w = TABLE[locale]
+  const own = useOwnSeat()
+  const pathname = usePathname()
+  // The address knows best. On the way back from another page Next still hands us the seats from the beginning.
+  const seats = seatsOfPath(own?.path ?? pathname) ?? opened
+  const [step, setStep] = useState<Step>('answer')
+  const [answers, setAnswers] = useState(0)
+
+  useLayoutEffect(() => {
+    if (window.location.hash === '#me' && opened.length === 1) {
+      // From the animal's own page: the reader is this animal, not a friend of hers.
+      keepSeat(opened, { me: opened[0], guest: false, sure: true })
+      trackFunnelOnce('zodiac.table_made', 'table')
+    } else if (!ownSeat()) {
+      trackFunnelOnce(opened.length > 0 ? 'zodiac.table_opened' : 'zodiac.table_seen', 'table')
+    }
+  }, [opened])
+
+  // The question has become an answer. The field is gone, so the headline is the next thing to hear.
+  useEffect(() => {
+    if (answers === 0) return
+    const headline = document.querySelector<HTMLElement>('#main-content h1')
+    headline?.setAttribute('tabindex', '-1')
+    headline?.focus()
+  }, [answers])
+
+  // Have the preview picture drawn before anybody sends the link: a chat doesn't wait long.
+  const picture = own && step === 'answer' ? picturePath(seats) : null
+  useEffect(() => {
+    if (picture) new Image().src = picture
+  }, [picture])
+
+  function answer() {
+    setStep('answer')
+    setAnswers((n) => n + 1)
+  }
+
+  function sitDown(me: YearAnimal, sure: boolean) {
+    // Nobody can sit down at a full table, so it becomes a table of my own.
+    const others = own ? leaveSeat(seats, own.me) : isFull(seats) ? [] : seats
+    const guest = own ? own.guest : others.length > 0
+    keepSeat(takeSeat(others, me), { me, guest, sure })
+    trackFunnelOnce(guest ? 'zodiac.table_joined' : 'zodiac.table_made', 'table')
+    answer()
+  }
+
+  const asks = !own || step === 'again'
+  const adds = !asks && step === 'add'
+  const head = asks
+    ? own
+      ? w.again
+      : seats.length > 0
+        ? { title: w.opened.title, lead: w.opened.lead(seats) }
+        : w.start
+    : adds
+      ? w.add
+      : { title: w.youAre(own.me), lead: YEAR_LINES[year][own.me][locale] }
+
+  return (
+    <SitePage
+      locale={locale}
+      width="text"
+      title={head.title}
+      lead={head.lead}
+      intro={
+        asks ? (
+          <YearField
+            label={w.year.label}
+            hint={w.year.hint}
+            lastYear={lastYear}
+            locale={locale}
+            autoFocus={step === 'again'}
+            onYear={(born) => sitDown(animalOfYear(born), false)}
+          />
+        ) : adds ? (
+          <MoreSeats
+            seats={seats}
+            lastYear={lastYear}
+            locale={locale}
+            onSeats={(next) => keepSeat(next, own)}
+          />
+        ) : (
+          <NotYou
+            own={own}
+            locale={locale}
+            onAnimal={(animal) => sitDown(animal, true)}
+            onAgain={() => setStep('again')}
+          />
+        )
+      }
+    >
+      <TwelveTable seats={seats} me={asks ? undefined : own.me} locale={locale} />
+      {asks ? (
+        <p className={styles.after}>
+          <TextLink href={HUB_PATH}>{w.about}</TextLink>
+        </p>
+      ) : (
+        <SendTable seats={seats} own={own} locale={locale}>
+          {adds ? (
+            <Button kind="second" compact onClick={answer}>
+              {w.done}
+            </Button>
+          ) : (
+            !isFull(seats) && (
+              <Button kind="second" compact onClick={() => setStep('add')}>
+                {w.addSomeone}
+              </Button>
+            )
+          )}
+        </SendTable>
+      )}
+      {!asks && !adds && (
+        <>
+          <p className={styles.after}>
+            <TextLink href={animalPath(own.me)}>{w.monthByMonth(own.me, year)}</TextLink>
+          </p>
+          {after}
+        </>
+      )}
+    </SitePage>
+  )
+}

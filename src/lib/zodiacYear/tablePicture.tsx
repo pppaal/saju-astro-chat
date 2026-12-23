@@ -8,10 +8,8 @@ import { groupSvg, svgUri, type Inks } from '@/lib/social/cardDesign/ink/art/svg
 import { animalSvg } from '@/lib/social/cardDesign/ink/art/zodiac'
 import { FONT, INK, PAPER, SEAL } from '@/lib/social/cardDesign/ink/tokens'
 import { peopleOf, topWords, type Seats } from './table'
-import { looksRight, TABLE_COLUMNS, TABLE_PLACES, TABLE_ROWS } from './tableLayout'
+import { looksRight, PICTURE_SIZE, TABLE_COLUMNS, TABLE_PLACES, TABLE_ROWS } from './tableLayout'
 import { YEAR_ANIMALS, type YearAnimal } from './types'
-
-export const PICTURE_SIZE = { width: 1200, height: 630 } as const
 
 /** The drawing on its square sheet: x, y, width, height. The same crops as scripts/site/ink-art.ts (a test compares them). */
 export const CROPS: Record<YearAnimal, readonly [number, number, number, number]> = {
