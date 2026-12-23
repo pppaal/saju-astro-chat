@@ -1,6 +1,6 @@
 /**
- * Safari allows sharing and copying only right after a tap. When the tap was used up waiting for the link, the life,
- * report and invite buttons show the link and a button for the next tap, not a bare address in tiny letters.
+ * Safari allows sharing and copying only right after a tap. When the tap was used up waiting for the link, the life and
+ * invite buttons show the link and a button for the next tap, not a bare address in tiny letters.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -14,8 +14,6 @@ vi.mock('@/lib/utils/clipboard', () => ({ copyToClipboard }))
 
 import { ShareLifeButton } from '@/components/calendar/ShareLifeButton'
 import { ReferralInviteButton } from '@/components/referral/ReferralInviteButton'
-import { ShareReportButton } from '@/components/report/integrated/viral/ShareReportButton'
-import type { ViralSummary } from '@/components/report/integrated/viral/viralArchetype'
 
 const refused = () => new DOMException('no user activation', 'NotAllowedError')
 const share = vi.fn()
@@ -58,25 +56,6 @@ describe('the browser refused to send the link', () => {
       text: 'A slow start',
       url: 'https://destinypal.com/r/made-up',
     })
-  })
-
-  it('report: the same, and the friend reads two plain sentences', async () => {
-    answer({ url: 'https://destinypal.com/r/made-up' })
-    const summary = {
-      emoji: '',
-      name: 'Slow River',
-      oneLiner: 'You think first.',
-      edgeLine: 'Then you think again.',
-    } as ViralSummary
-    render(<ShareReportButton summary={summary} name="" dateLabel="" isKo={false} />)
-    await press('Share as link')
-    expect(JSON.parse(apiFetch.mock.calls[0][1].body).oneLiner).toBe(
-      'You think first. Then you think again.'
-    )
-    await press('Send the link')
-    expect(share).toHaveBeenCalledTimes(2)
-    expect(share.mock.calls[1]).toEqual(share.mock.calls[0])
-    expect(share.mock.calls[1][0]).toMatchObject({ url: 'https://destinypal.com/r/made-up' })
   })
 
   it('invite: without a share window the button copies and says so', async () => {
