@@ -342,24 +342,33 @@ describe('the answer about the first-purchase pack', () => {
     expect(events().map((e) => e.type)).toEqual(['credits_depleted_shown'])
   })
 
-  it('no answer in time: the window decides, and a late answer changes nothing any more', async () => {
-    let give!: (r: Response) => void
-    eligibility = () => new Promise<Response>((resolve) => (give = resolve))
-    const doors = await site()
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    refusal = { status: 402, body: JSON.stringify(CREDIT_REFUSALS.counselorChecked.body) }
-    await act(async () => {
-      await doors.request('/api/counselor/realtime')
-    })
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000)
-    })
-    const settled = words()
-    expect(settled).toContain(`${CREDIT_PACKS.mini.credits} credits`)
-    await act(async () => give(mayBuyStarter(true)()))
-    expect(words()).toBe(settled)
-    expect(events().map((e) => e.type)).toEqual(['credits_depleted_shown'])
-  })
+  it.each([
+    ['yes', true, 'starter'],
+    ['no', false, 'mini'],
+  ] as const)(
+    'no answer for a while: a pack that is enough is named, and a late "%s" has the last word',
+    async (_, eligible, pack) => {
+      let give!: (r: Response) => void
+      eligibility = () => new Promise<Response>((resolve) => (give = resolve))
+      const doors = await site()
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      refusal = { status: 402, body: JSON.stringify(CREDIT_REFUSALS.counselorChecked.body) }
+      await act(async () => {
+        await doors.request('/api/counselor/realtime')
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2000)
+      })
+      expect(words()).toContain(`${CREDIT_PACKS.mini.credits} credits`)
+      expect(events().map((e) => e.type)).toEqual(['credits_depleted_shown'])
+      await act(async () => give(mayBuyStarter(eligible)()))
+      expect(words()).toContain(`${CREDIT_PACKS[pack].credits} credits`)
+      expect(screen.queryByRole('button', { name: BUY }) !== null).toBe(eligible)
+      // One pack at a time.
+      const prices = words().match(/\$\d+\.\d\d/g)
+      expect(prices).toEqual([`$${CREDIT_PACKS[pack].pricing.usd.toFixed(2)}`])
+    }
+  )
 })
 
 describe('Korean, for the day the switch is turned', () => {

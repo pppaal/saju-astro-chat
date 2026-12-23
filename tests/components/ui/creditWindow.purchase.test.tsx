@@ -119,6 +119,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -166,6 +167,27 @@ describe('the purchase of the first-purchase pack', () => {
     expect(screen.queryByRole('button', { name: BUY })).toBeNull()
     expect(events()).toEqual([{ type: 'credits_depleted_shown', path: '/destiny-counselor' }])
   })
+
+  it.each(['ask', 'last one'] as const)(
+    'is offered however long the answer of the server takes (%s)',
+    async (button) => {
+      let answer = () => {}
+      const server = fetchMock.getMockImplementation()!
+      fetchMock.mockImplementation(async (url: string) => {
+        if (url === '/api/me/starter-eligibility') {
+          await new Promise<void>((resolve) => (answer = resolve))
+        }
+        return server(url)
+      })
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      await open(button)
+      await act(async () => void (await vi.advanceTimersByTimeAsync(5000)))
+      expect(screen.queryByRole('button', { name: BUY })).toBeNull()
+      await act(async () => answer())
+      await starterButton()
+      expect(events().filter((e) => e.type === 'starter_offer_shown')).toHaveLength(1)
+    }
+  )
 
   it('falls back to the price page when the checkout gives no address', async () => {
     checkoutAnswer = () => json({ error: 'starter_already_purchased' }, 409)

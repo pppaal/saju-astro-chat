@@ -28,7 +28,8 @@ interface StarterPack {
   usd: number
 }
 
-/** 첫 구매 팩을 살 수 있는지 이만큼만 기다린다 — 그 뒤엔 답이 와도 손가락 밑에서 바꾸지 않는다. */
+/** 첫 구매 팩을 살 수 있는지 묻는 동안 이만큼은 자리만 비워 둔다. 답이 더 늦으면 가격 페이지의 팩을 먼저
+ *  보여 주고, 답이 오면 같은 자리에서 바꾼다. */
 const OFFER_WAIT_MS = 1500
 
 export default function CreditDepletedModal({
@@ -62,28 +63,25 @@ export default function CreditDepletedModal({
   typeRef.current = type
   useEffect(() => {
     if (!isOpen || !starterFits) return
-    let settled = false
+    let gone = false
     setStarter(undefined)
-    const settle = (pack: StarterPack | null) => {
-      if (settled) return
-      settled = true
-      setStarter(pack)
-      if (!pack) return
-      trackFunnelEvent('starter_offer_shown', {
-        source: typeRef.current === 'low' ? 'modal_low' : 'modal_depleted',
-        pack: 'starter',
-      })
-    }
     fetch('/api/me/starter-eligibility', { credentials: 'same-origin' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((res) => settle(res?.data?.pack ?? res?.pack ?? null))
-      .catch(() => settle(null)) // 자격 조회 실패는 조용히 — 가격 페이지의 팩을 권한다
-    // '부족' 안내에는 대신 권할 팩이 없으니 늦은 답도 받는다.
-    const tooLate =
-      typeRef.current === 'low' ? undefined : setTimeout(() => settle(null), OFFER_WAIT_MS)
+      .then((res): StarterPack | null => res?.data?.pack ?? res?.pack ?? null)
+      .catch(() => null) // 자격 조회 실패는 조용히 — 가격 페이지의 팩을 권한다
+      .then((pack) => {
+        if (gone) return
+        setStarter(pack)
+        if (!pack) return
+        trackFunnelEvent('starter_offer_shown', {
+          source: typeRef.current === 'low' ? 'modal_low' : 'modal_depleted',
+          pack: 'starter',
+        })
+      })
+    const slow = setTimeout(() => setStarter((pack) => pack ?? null), OFFER_WAIT_MS)
     return () => {
-      settled = true
-      clearTimeout(tooLate)
+      gone = true
+      clearTimeout(slow)
     }
   }, [isOpen, starterFits])
 
@@ -261,11 +259,12 @@ export default function CreditDepletedModal({
           </div>
         )}
 
-        {/* 답을 기다리는 동안 자리를 비워 둔다 — 버튼이 손가락 밑에서 밀려나지 않게. */}
+        {/* 답을 기다리는 동안 자리를 비워 두고, 나중에 첫 구매 팩으로 바뀔 수 있는 카드도 그 높이로
+            둔다 — 아래 버튼이 손가락 밑에서 밀려나지 않게. */}
         {awaitingOffer && <div className={styles.offerPlace} aria-busy="true" />}
 
         {offeredPack && (
-          <div className={styles.starterOffer}>
+          <div className={`${styles.starterOffer} ${starterFits ? styles.offerPlace : ''}`}>
             <span className={styles.starterBadge}>
               {t('credits.pack.enough', 'Enough for this')}
             </span>
