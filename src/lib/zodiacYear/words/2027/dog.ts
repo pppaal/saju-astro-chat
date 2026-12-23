@@ -13,7 +13,7 @@ export const dog: AnimalYearWords = {
   },
   meeting: [
     {
-      en: 'The Dog is dry earth in saju, and so is a Goat year. Dry earth on dry earth makes dust. The old word for it is xing, a kind of rubbing. You’ll know it as the sigh over one dish left in the sink.',
+      en: 'The Dog is dry earth in saju, and so is a Goat year. Dry earth on dry earth makes dust. The old word for it is hyeong, a kind of rubbing. You’ll know it as the sigh over one dish left in the sink.',
       ko: '사주에서 개는 마른 흙이고, 양의 해도 그래요. 마른 흙끼리 닿으면 먼지가 나요. 옛말로는 형이라고 하는데, 서로 비비는 것에 가까워요. 개수대에 남은 그릇 하나에 나오는 한숨 같은 거예요.',
     },
     {

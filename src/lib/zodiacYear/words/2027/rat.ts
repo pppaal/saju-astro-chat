@@ -13,7 +13,7 @@ export const rat: AnimalYearWords = {
   },
   meeting: [
     {
-      en: 'The old word for the way a Goat year meets the Rat is hai. Think of a text message read in the wrong tone: nobody meant anything by it, and the evening is off all the same. The last year like this was 2015.',
+      en: 'The old word for the way a Goat year meets the Rat is hae. Think of a text message read in the wrong tone: nobody meant anything by it, and the evening is off all the same. The last year like this was 2015.',
       ko: '양의 해가 쥐띠를 만나는 방식을 옛말로 해라고 해요. 다른 말투로 읽힌 문자 메시지를 떠올려 보세요. 나쁜 뜻은 없었는데 그날 저녁이 어색해지는 식이에요. 지난번은 2015년이었어요.',
     },
     {
