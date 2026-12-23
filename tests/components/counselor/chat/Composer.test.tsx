@@ -70,9 +70,16 @@ describe('writing and sending', () => {
   it('lets the next question be written while an answer comes in, but not sent', () => {
     const { onSend } = composer({ value: 'And when?', busy: true })
     expect((box() as HTMLTextAreaElement).disabled).toBe(false)
-    expect((button('Writing') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(button('Writing'))
     fireEvent.keyDown(box(), { key: 'Enter' })
     expect(onSend).not.toHaveBeenCalled()
+  })
+
+  it('leaves the focus on the button while the answer is written', () => {
+    composer({ value: '', busy: true })
+    const writing = button('Writing') as HTMLButtonElement
+    expect(writing.disabled).toBe(false)
+    expect(writing.getAttribute('aria-disabled')).toBe('true')
   })
 
   it('takes the keyboard on a computer, never on a phone', () => {

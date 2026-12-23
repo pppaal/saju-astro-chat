@@ -185,7 +185,13 @@ export function Composer({
           </ChatButton>
         </div>
         <div className={styles.sendPlace}>
-          <Button compact busy={busy} busyLabel={w.writing} disabled={!value.trim()} onClick={send}>
+          <Button
+            compact
+            busy={busy}
+            busyLabel={w.writing}
+            disabled={!busy && !value.trim()}
+            onClick={send}
+          >
             {w.send}
           </Button>
         </div>
