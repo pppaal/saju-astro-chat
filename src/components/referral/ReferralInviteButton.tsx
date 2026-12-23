@@ -26,6 +26,7 @@ import { logger } from '@/lib/logger'
 import { REFERRER_CREDITS, REFEREE_CREDITS } from '@/lib/referral/rewards'
 import { useOptionalLoginModal } from '@/contexts/LoginModalContext'
 import { buildSignInUrl } from '@/lib/auth/signInUrl'
+import { ReadyLink, type MadeLink } from '@/components/share/ReadyLink'
 
 const BUTTON_STYLE = {
   display: 'inline-flex',
@@ -59,6 +60,7 @@ export function ReferralInviteButton({
   const loginModal = useOptionalLoginModal()
   const [phase, setPhase] = useState<'idle' | 'creating' | 'copied'>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [ready, setReady] = useState<MadeLink | null>(null)
   const busyRef = useRef(false)
 
   const handleInvite = useCallback(async () => {
@@ -66,6 +68,7 @@ export function ReferralInviteButton({
     busyRef.current = true
     trackFunnel('referral.invite_clicked')
     setError(null)
+    setReady(null)
     setPhase('creating')
     try {
       const res = await apiFetch('/api/referral/create-code', { method: 'POST' })
@@ -77,16 +80,13 @@ export function ReferralInviteButton({
         setError(isKo ? '초대 링크를 만들지 못했어요.' : 'Could not create an invite link.')
         return
       }
+      const title = isKo ? 'DestinyPal 초대' : 'DestinyPal invite'
       const text = isKo
         ? 'DestinyPal에서 사주·궁합 무료로 봐봐!'
         : 'Check your free Saju & compatibility on DestinyPal!'
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         try {
-          await navigator.share({
-            title: isKo ? 'DestinyPal 초대' : 'DestinyPal invite',
-            text,
-            url,
-          })
+          await navigator.share({ title, text, url })
           return
         } catch (err) {
           if ((err as Error & { name?: string })?.name === 'AbortError') return
@@ -98,7 +98,7 @@ export function ReferralInviteButton({
         setTimeout(() => setPhase('idle'), 2000)
         return
       } catch {
-        setError(isKo ? `초대 링크: ${url}` : `Invite link: ${url}`)
+        setReady({ url, title, text })
       }
     } catch (err) {
       logger.error('[ReferralInvite] create failed', err instanceof Error ? err : undefined)
@@ -168,6 +168,7 @@ export function ReferralInviteButton({
           : `When your friend makes their first purchase: you +${REFERRER_CREDITS}, they +${REFEREE_CREDITS} credits.`}
       </p>
       {error ? <span style={{ fontSize: 12, color: '#fda4af' }}>{error}</span> : null}
+      {ready ? <ReadyLink link={ready} isKo={isKo} color={BUTTON_STYLE.color} /> : null}
     </div>
   )
 }

@@ -8,6 +8,7 @@
  */
 import { apiFetch } from '@/lib/api'
 import { logger } from '@/lib/logger'
+import { copyToClipboard } from '@/lib/utils/clipboard'
 
 export type ShareOutcome = 'shared' | 'copied' | 'aborted' | 'failed'
 
@@ -44,10 +45,5 @@ export async function handOff(url: string, title: string, text: string): Promise
       if ((err as { name?: string } | null)?.name === 'AbortError') return 'aborted'
     }
   }
-  try {
-    await nav?.clipboard?.writeText(url)
-    return nav?.clipboard ? 'copied' : 'failed'
-  } catch {
-    return 'failed'
-  }
+  return (await copyToClipboard(url)) ? 'copied' : 'failed'
 }

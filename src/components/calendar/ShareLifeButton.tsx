@@ -20,6 +20,7 @@ import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { logger } from '@/lib/logger'
 import { SHARE_BUTTON_TEXT, SHARE_ERROR_TEXT } from './shareColors'
 import { storySafeLife } from '@/lib/share/storySafe'
+import { ReadyLink, type MadeLink } from '@/components/share/ReadyLink'
 import { StoryShareButton } from '@/components/share/StoryShareButton'
 import { STORY_THEME_AMBER } from '@/components/share/StoryShareFrame'
 import { LifeShareCard, LIFE_CARD_SIZE } from './LifeShareCard'
@@ -59,6 +60,7 @@ export function ShareLifeButton({ data }: { data: LifeShareData }) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [activeMode, setActiveMode] = useState<'invite' | 'plain' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [ready, setReady] = useState<MadeLink | null>(null)
   const busyRef = useRef(false)
 
   // 이미지 캡처 경로 — 'idle' | 'rendering'(캡처 중) | 'preview'(모달).
@@ -74,6 +76,7 @@ export function ShareLifeButton({ data }: { data: LifeShareData }) {
       if (busyRef.current) return
       busyRef.current = true
       setError(null)
+      setReady(null)
       setActiveMode(mode)
       setPhase('creating')
       try {
@@ -113,7 +116,7 @@ export function ShareLifeButton({ data }: { data: LifeShareData }) {
           setTimeout(() => setPhase('idle'), 2000)
           return
         } catch {
-          setError(isKo ? `링크: ${url}` : `Link: ${url}`)
+          setReady({ url, title: shareTitle, text: shareText })
         }
       } catch (err) {
         logger.error('[ShareLife] link create failed', err instanceof Error ? err : undefined)
@@ -352,6 +355,7 @@ export function ShareLifeButton({ data }: { data: LifeShareData }) {
             : 'Share link'}
       </button>
       {error ? <span style={{ fontSize: 12, color: SHARE_ERROR_TEXT }}>{error}</span> : null}
+      {ready ? <ReadyLink link={ready} isKo={isKo} color={SHARE_BUTTON_TEXT} /> : null}
 
       {/* 캡처용 화면 밖 카드 — rendering/preview 동안만 마운트. */}
       {imgPhase !== 'idle' && (
