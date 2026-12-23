@@ -71,11 +71,13 @@
 
 /* A page in this look. [data-paper] is in the <head> of every such page (PaperMark) and on the root
    of every SitePage, so paper reaches all four edges, scrollbar included, from the first paint.
-   !important: the root layout writes the old dark ground into <html style>. */
-html:has([data-paper]) {
-  color-scheme: light !important;
-  background-color: var(--site-paper) !important;
-  scroll-behavior: auto;
+   !important: the root layout writes the old dark ground into <html style>. Printed on white. */
+@media screen {
+  html:has([data-paper]) {
+    color-scheme: light !important;
+    background-color: var(--site-paper) !important;
+    scroll-behavior: auto;
+  }
 }
 
 html:has([data-paper]) body {

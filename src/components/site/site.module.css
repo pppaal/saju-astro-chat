@@ -22,9 +22,10 @@
   transition: none;
 }
 
+/* !important: an old rule for phones sets a gold ring that way, too pale to see on paper. */
 .ground :focus-visible {
-  outline: 3px solid var(--site-seal);
-  outline-offset: 3px;
+  outline: 3px solid var(--site-seal) !important;
+  outline-offset: 3px !important;
   border-radius: 2px;
 }
 
@@ -394,7 +395,7 @@
 }
 
 .cardLink a:focus-visible {
-  outline: none;
+  outline: none !important;
 }
 
 @media (hover: hover) {
@@ -647,7 +648,7 @@
 }
 
 .overlay:focus {
-  outline: none;
+  outline: none !important;
 }
 
 .middle {
