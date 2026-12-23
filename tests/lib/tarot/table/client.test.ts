@@ -165,6 +165,39 @@ describe('the other requests', () => {
     expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ 'x-idempotency-key': 'turn-1:r0' })
   })
 
+  it('saves what was on the screen, under the seat names of the table', async () => {
+    fetchMock.mockImplementation(async () => Response.json({ readingId: 'tr_1' }))
+    const save = async (closing: string, question = QUESTION, headline = 'Look, slowly') => {
+      const answer = { ...READING.answer, headline }
+      const cards = READING.cards.map((card) => ({
+        ...card,
+        position: 'A seat the reader made up',
+      }))
+      const reading = { ...READING, cards, answer }
+      const common = { readingId: 'tr_1', count: 3, uiLang: 'en', cards: DRAWN } as const
+      await tableApi.save({ ...common, question, reading, closing })
+      return bodyOf(fetchMock.mock.calls.length - 1)
+    }
+    const { ifYes, ifNot, overall } = READING.answer
+    const [first] = READING.cards
+
+    const yes = await save(ifYes)
+    expect(yes.overallMessage).toBe(`Look, slowly.\n\n${overall}\n\n${ifYes}`)
+    expect(yes.cardInsights[0].interpretation).toBe(first.interpretation)
+    const seats = ['If you stay', 'If you look', 'What tips it']
+    expect(yes.cards.map((c: { position: string }) => c.position)).toEqual(seats)
+    expect(yes.cardInsights.map((c: { position: string }) => c.position)).toEqual(seats)
+
+    // "Not quite" 를 누른 뒤 — 그때 이어진 말과 다른 마무리.
+    const no = await save(ifNot)
+    expect(no.overallMessage).toContain(ifNot)
+    expect(no.cardInsights[0].interpretation).toBe(`${first.interpretation}\n\n${first.notQuite}`)
+
+    const ko = await save(ifYes, '이 회사 계속 다닐까요?', '천천히 움직이는 쪽이에요.')
+    expect(ko.cards[0].position).toBe('그대로 있으면')
+    expect(ko.overallMessage).toMatch(/^천천히 움직이는 쪽이에요\.\n/)
+  })
+
   it('keeps a long talk inside what the route accepts, newest last', async () => {
     fetchMock.mockResolvedValue(Response.json({ answer: 'ok' }))
     const before = Array.from({ length: 14 }, (_, i) => ({ said: `s${i}`, answer: `a${i}` }))

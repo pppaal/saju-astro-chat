@@ -3,6 +3,7 @@
 // TableApi 의 진짜 구현 — 예전 주소와 예전 본문 그대로에 "table" 필드만 얹는다.
 // 크레딧에 대해 화면이 하는 말은 여기서 정해진다: 서버가 환불을 확인해 준 경우만 'back'.
 
+import { chatReplyLang } from '@/i18n/localeSwitch'
 import { apiFetch } from '@/lib/api'
 import { logger } from '@/lib/logger'
 import { getCardImagePath } from '@/lib/tarot/tarot.types'
@@ -14,9 +15,11 @@ import {
   type ReadRequest,
   type ReadResult,
   type ReplyRequest,
+  type SaveRequest,
   type TableApi,
 } from './api'
 import { toTableBody, type TableReplyBody } from './request'
+import { seatsFor } from './seats'
 import { createReadingParser, createSseDecoder, parseTableReading } from './stream'
 import type { DrawnCard, TableCount, TableReading } from './types'
 
@@ -152,6 +155,47 @@ function replyBody(req: ReplyRequest) {
   return body
 }
 
+/** 공유 링크는 저장된 글의 첫 문장을 한 줄로 쓴다. 마침표가 없는 제목은 다음 문단과 한 문장이 되어 버린다. */
+const asSentence = (line: string): string =>
+  !line || /[.!?…。]["'”’)]?$/.test(line) ? line : `${line}.`
+
+/** 예전 저장 요청 그대로. 화면에서 읽은 것을 남기고, 되묻는 질문의 답은 넣지 않는다. */
+function saveBody(req: SaveRequest) {
+  const { answer, cards } = req.reading
+  // 자리 이름은 리더가 옮겨 적은 것 말고 정해진 것으로 — 서버가 먼저 남긴 기록과 언제나 같다.
+  const lang = chatReplyLang(req.question, req.uiLang).lang
+  const seats = seatsFor(req.question, req.count).map((seat) => seat.name[lang])
+  const texts = cards.map((card) => card.interpretation)
+  // "Not quite" 를 눌렀으면(그때만 마무리가 ifNot 이다) 첫 카드에 이어진 말까지.
+  const saidNo = answer.ifNot !== '' && req.closing === answer.ifNot
+  if (saidNo && cards[0].notQuite) texts[0] += `\n\n${cards[0].notQuite}`
+  return {
+    readingId: req.readingId ?? undefined,
+    question: req.question,
+    spreadId: TABLE_SPREADS[req.count].id,
+    spreadTitle: TABLE_SPREADS[req.count].title[req.uiLang],
+    cards: req.cards.map(({ card, isReversed }, i) => ({
+      cardId: String(card.id),
+      name: card.name,
+      image: getCardImagePath(card.id),
+      isReversed,
+      position: seats[i],
+    })),
+    overallMessage: [asSentence(answer.headline), answer.overall, req.closing]
+      .filter(Boolean)
+      .join('\n\n'),
+    cardInsights: req.cards.map(({ card, isReversed }, i) => ({
+      position: seats[i],
+      card_name: card.name,
+      is_reversed: isReversed,
+      interpretation: texts[i],
+    })),
+    guidance: [answer.advice, answer.ask].filter(Boolean).join('\n\n'),
+    source: 'standalone',
+    locale: req.uiLang,
+  }
+}
+
 export const tableApi: TableApi = {
   async deal({ question, count }) {
     try {
@@ -205,31 +249,8 @@ export const tableApi: TableApi = {
   },
 
   async save(req) {
-    const { answer, cards } = req.reading
     try {
-      const res = await post('/api/tarot/save', {
-        readingId: req.readingId ?? undefined,
-        question: req.question,
-        spreadId: TABLE_SPREADS[req.count].id,
-        spreadTitle: TABLE_SPREADS[req.count].title[req.uiLang],
-        cards: req.cards.map(({ card, isReversed }, i) => ({
-          cardId: String(card.id),
-          name: card.name,
-          image: getCardImagePath(card.id),
-          isReversed,
-          position: cards[i].position.slice(0, 100) || `Card ${i + 1}`,
-        })),
-        overallMessage: [answer.headline, answer.overall, req.closing].filter(Boolean).join('\n\n'),
-        cardInsights: req.cards.map(({ card, isReversed }, i) => ({
-          position: cards[i].position,
-          card_name: card.name,
-          is_reversed: isReversed,
-          interpretation: cards[i].interpretation,
-        })),
-        guidance: [answer.advice, answer.ask].filter(Boolean).join('\n\n'),
-        source: 'standalone',
-        locale: req.uiLang,
-      })
+      const res = await post('/api/tarot/save', saveBody(req))
       if (!res.ok) return null
       const saved = (await res.json()) as { readingId?: string; data?: { readingId?: string } }
       return saved.readingId ?? saved.data?.readingId ?? req.readingId
