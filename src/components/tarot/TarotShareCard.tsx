@@ -16,7 +16,10 @@
 import React from 'react'
 
 export interface ShareCardData {
+  /** 맨 위 한 줄 — 누구에게 보여도 되는 말(데일리의 날짜). 스프레드 이름과 같으면 그리지 않는다. */
   question: string
+  /** 사용자가 쓴 질문 — 카드는 그리지 않는다. 공유 창에서 켤 때만 question 자리에 들어간다. */
+  privateQuestion?: string
   spreadTitle: string
   /** 카드별 표시 정보 — 이미 언어 반영된 name 을 받는다. */
   cards: Array<{ image: string; name: string; isReversed: boolean }>
@@ -120,7 +123,7 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
               whiteSpace: 'pre-wrap',
             }}
           >
-            {question}
+            {question === spreadTitle ? null : question}
           </div>
         </div>
 
