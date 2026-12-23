@@ -45,10 +45,6 @@ export interface PurchaseRow {
   source: string
 }
 
-export interface PurchasesResponse {
-  purchases: PurchaseRow[]
-}
-
 export interface ReferralResponse {
   referralCode: string
   stats: {
