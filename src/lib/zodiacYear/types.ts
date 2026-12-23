@@ -114,12 +114,14 @@ export interface YearMeeting {
 
 /**
  * How the element on top of a birth year (its stem) meets the one on top of the page's year.
- * 'pairs' and 'across' are the two special ones and win over the rest.
+ * 'pairs' and 'across' are the two special ones and win over the rest. 'same' is the very same stem (1997 and 2027 are
+ * both yin fire), 'same-element' its other half (1996 is yang fire).
  */
 export type StemMeeting =
   | 'pairs'
   | 'across'
   | 'same'
+  | 'same-element'
   | 'fed-by-year'
   | 'feeds-year'
   | 'shaped-by-year'
@@ -220,8 +222,11 @@ export interface AnimalYearWords {
   answer: Localized
   /** How this animal meets the year. Two short paragraphs. */
   meeting: Localized[]
-  /** One text per element. Birth years 60 years apart share it. Every birth year stands in exactly one entry. */
-  births: { years: number[]; text: Localized }[]
+  /**
+   * Only for a birth year with a story of its own (1967 for the Goat, 1997 for the Ox), so most pages have one or none.
+   * What the last digit of a birth year adds stands once, on the hub.
+   */
+  births: { year: number; text: Localized }[]
   /** What the twelve months add up to. */
   months: Localized
   /** What to do with the three days and the easy one. */
@@ -239,11 +244,17 @@ export interface PageMeta {
   h1: Localized
 }
 
+/**
+ * What two animals are to each other, by the same rule as the grades. The Tiger and the Pig, and the Snake and the
+ * Monkey, are partners by tradition whose months are slow for each other all the same: 'stubborn-partner'.
+ */
+export type PairTone = 'partner' | 'stubborn-partner' | 'trio' | 'across'
+
 export interface AnimalYearLinks {
   /** Today's page of this animal. */
   today: string
   /** Pair pages: the fixed partner first, then the trio, then the animal across. */
-  pairs: { href: string; animal: YearAnimal; tone: 'partner' | 'trio' | 'across' }[]
+  pairs: { href: string; animal: YearAnimal; tone: PairTone }[]
   /** The table of twelve with this animal already in its place. */
   table: string
 }
@@ -260,11 +271,10 @@ export interface AnimalYearPage {
 
 /** Parts of an animal page in reading order. They are also the anchors (/korean-zodiac/ox#months). */
 export const ANIMAL_PAGE_PARTS = [
-  'birthdays',
   'the-year',
-  'elements',
   'months',
   'days',
+  'birthdays',
   'samjae',
   'limits',
   'sources',
@@ -277,6 +287,8 @@ export interface YearBorder {
   year: number
   /** Ipchun in New York time. */
   ipchun: string
+  /** Its day in Los Angeles, only when it is another one (one year in five). */
+  ipchunWest: string | null
   china: string
   korea: string
 }
@@ -290,8 +302,16 @@ export interface AnimalCheck {
   saju: YearAnimal
   /** Only the year is known, and a birthday in January or February could change the answer. */
   needsDay: boolean
-  /** Born on the day of Ipchun: the hour decides. `saju` then holds the animal after that moment. */
+  /** Born on the day of Ipchun: the hour and the place decide. `saju` then holds the animal after that moment. */
   hourDecides: boolean
+}
+
+/** What the last digit of a birth year says: its element, and how that meets the page's year. */
+export interface BirthDigit {
+  digit: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9
+  element: SajuElement
+  polarity: 'yang' | 'yin'
+  stemMeeting: StemMeeting
 }
 
 export interface ZodiacYearHubFacts {
@@ -306,6 +326,8 @@ export interface ZodiacYearHubFacts {
     grade: Grade
     samjae: Samjae
   }[]
+  /** Ten rows, 0 to 9. */
+  digits: BirthDigit[]
   /** Years since 1936 when China and Korea started the lunar year on different days. */
   splitYears: { year: number; china: Day; korea: Day }[]
   borders: YearBorder[]
