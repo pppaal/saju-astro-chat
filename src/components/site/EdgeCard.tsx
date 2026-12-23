@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, type ReactNode } from 'react'
+import { Children, useRef, type ReactNode } from 'react'
 import { useBottomOverlay } from '@/hooks/useBottomOverlay'
 import own from './EdgeCard.module.css'
 import styles from './site.module.css'
@@ -12,7 +12,7 @@ export interface EdgeCardProps {
   id: string
   title: string
   text: ReactNode
-  /** The answers: one or two <Button compact>. All of them are drawn in the same size. */
+  /** The answers: one or two <Button compact>, all drawn in the same size, or none. */
   children?: ReactNode
   /** An <IconButton> with a cross, where the card may simply go away. */
   cross?: ReactNode
@@ -39,7 +39,7 @@ export function EdgeCard({ id, title, text, children, cross, ...card }: EdgeCard
       <div>
         <strong id={`${id}-title`}>{title}</strong> <p id={`${id}-desc`}>{text}</p>
       </div>
-      {children && <div className={own.answers}>{children}</div>}
+      {Children.toArray(children).length > 0 && <div className={own.answers}>{children}</div>}
       {cross}
     </div>
   )
