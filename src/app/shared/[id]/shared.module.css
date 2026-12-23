@@ -6,6 +6,5 @@
 .heading {
   margin: var(--site-gap-5) 0 var(--site-gap-3);
   color: var(--site-ink);
-  font-family: var(--site-serif);
-  font-weight: 500;
+  font: 500 var(--site-text-h3) / 1.2 var(--site-serif);
 }
