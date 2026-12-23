@@ -99,7 +99,9 @@ describe('DailyFortunePushBanner', () => {
   it('shows the denied message when subscribe returns denied', async () => {
     push.subscribeResult = { status: 'denied' }
     render(<DailyFortunePushBanner locale="en" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }))
+    const turnOn = await screen.findByRole('button', { name: 'Turn on' })
+    setNotificationPermission('denied')
+    fireEvent.click(turnOn)
     await waitFor(() => expect(screen.getByText(/Notifications are blocked/)).toBeInTheDocument())
   })
 

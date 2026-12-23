@@ -163,6 +163,16 @@ it('sends them to another member once that member has turned them on', async () 
   expect(fetch).not.toHaveBeenCalled()
 })
 
+it('does not say "blocked" when the browser’s question is closed without an answer', async () => {
+  vi.stubGlobal('Notification', { permission: 'default', requestPermission: askPermission })
+  askPermission.mockResolvedValueOnce('default')
+  await visit()
+  fireEvent.click(screen.getByRole('button', { name: 'Turn on' }))
+  await new Promise((done) => setTimeout(done, 20))
+  expect(screen.queryByText(/blocked/i)).toBeNull()
+  expect(screen.getByRole('button', { name: 'Turn on' })).toBeEnabled()
+})
+
 it('asks no permission by itself when the card opens', async () => {
   await visit()
   await turnOn()
