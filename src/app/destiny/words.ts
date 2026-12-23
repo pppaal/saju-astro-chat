@@ -34,15 +34,6 @@ interface LifeWords {
     madeText: readonly string[]
   }
   pattern: { title: (name: string) => string; tagline: (tagline: string, name: string) => string }
-  share: {
-    text: string
-    linkTitle: string
-    linkText: (type: string) => string
-    pictureTitle: string
-    label: string
-    invite: string
-    curve: string
-  }
   decades: {
     title: string
     lead: string
@@ -207,15 +198,6 @@ export const LIFE_WORDS: Record<SiteLocale, LifeWords> = {
     pattern: {
       title: (name) => `Your pattern: ${lower(name)}`,
       tagline: (tagline) => `${tagline}.`,
-    },
-    share: {
-      text: 'How does your friend’s life run? Behind the link they see your curve, without your birthday, and can draw their own.',
-      linkTitle: 'My life on one curve',
-      linkText: (type) => `My life pattern: ${lower(type)}. What’s yours?`,
-      pictureTitle: 'My life on one curve',
-      label: 'My life pattern, by saju and the stars',
-      invite: 'What’s your pattern?',
-      curve: 'The highs and lows of a life, as a line',
     },
     decades: {
       title: 'Ten years at a time',
@@ -403,15 +385,6 @@ export const LIFE_WORDS: Record<SiteLocale, LifeWords> = {
       title: (name) => `나의 인생 유형: ${name}`,
       // Every name ends in '형', and every tagline describes it: '오르내림이 무기인 굴곡형'.
       tagline: (tagline, name) => `${tagline} ${name}이에요.`,
-    },
-    share: {
-      text: '친구의 인생은 어떻게 흐를까요? 링크를 열면 내 곡선이 보이고(생일은 보이지 않아요), 친구도 자기 곡선을 그려 볼 수 있어요.',
-      linkTitle: 'DestinyPal 인생유형',
-      linkText: (type) => `나 ‘${type}’이래. 너는 무슨 인생유형이야?`,
-      pictureTitle: 'DestinyPal 인생유형',
-      label: '사주 × 별자리로 본 나의 인생 유형',
-      invite: '너는 무슨 인생유형이야?',
-      curve: '한 사람의 높고 낮은 때를 그린 선',
     },
     decades: {
       title: '10년씩 보기',
