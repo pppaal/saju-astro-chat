@@ -182,7 +182,9 @@ describe('destiny system prompt states the date convention truthfully (H4)', () 
   it('EN: dated lines are birth-timezone dates; the user today is the viewer date, which the tags follow', () => {
     const p = buildDestinyCounselorPrompt('en', { saju: true, astro: true })
     expect(p).not.toContain("(the user's local dates)")
-    expect(p).toContain('sits on one timeline in the birth time zone named on that line')
+    expect(p).toContain(
+      'Saju and astrology rows share one timeline, in the birth time zone the data names.'
+    )
     expect(p).toContain(
       'Today is the "# Today" date, or the viewer\'s local date if that line shows one, and the (today)/(tomorrow) tags follow it.'
     )
@@ -191,7 +193,7 @@ describe('destiny system prompt states the date convention truthfully (H4)', () 
   it('KO: same rule, paired', () => {
     const p = buildDestinyCounselorPrompt('ko', { saju: true, astro: true })
     expect(p).not.toContain('(사용자 현지 날짜)')
-    expect(p).toContain('그 줄에 적힌 출생 시간대 기준의 한 타임라인이에요')
+    expect(p).toContain('자료가 적은 출생 시간대 기준의 한 타임라인이에요')
     expect(p).toContain(
       "오늘은 '# 오늘' 줄의 날짜, 그 줄에 보는 사람의 현지 날짜가 있으면 그 날짜이고, (오늘)/(내일) 표시도 그걸 따라요."
     )

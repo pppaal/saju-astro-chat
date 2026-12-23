@@ -599,7 +599,7 @@ describe('/api/counselor/realtime — topic words no longer refuse the turn; per
 // 점성만 요청은 점성 블록을 그대로 모델에 싣고(캐시된 출생 데이터·일별 타이밍), 시스템 프롬프트·
 // 범위 줄·[Age today] 줄 어디에도 사주 교차 지시나 사주 낱말이 없어야 한다. 전환·재개 뒤에도
 // 사용자 질문은 남고, 꺼진 소스를 쓴 답변 본문만 자리표시로 바뀐다.
-describe('/api/counselor/realtime — astro-only data path and the F+ voice', () => {
+describe('/api/counselor/realtime — astro-only data path and the rich voice', () => {
   const ASTRO_STABLE =
     '## ASTRO\nSun Leo H10 | Moon Pisces H5 | ASC Scorpio\n## LEGEND\n[trine] = harmony'
   const ASTRO_DAILY =
@@ -644,26 +644,27 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
     expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)
   })
 
-  // 스타일 C('대화형+근거'): 흐름의 첫 줄은 근거를 보이는 문단, 그다음 굵은 한 줄 답.
+  // 풍부한 풀이판: 질문 종류별 분량(전체 풀이는 굵은 제목 구역, 초점 질문은 굵은 한 줄 답부터).
   const EN_FLOW =
-    "\nHow a reading goes\nWrite warm paragraphs the way you'd talk, and always show your reasons.\nYour first line is a bold one-line answer"
+    '\nShape and length\n- A full reading ("tell me about myself", "read my chart"): about 900 to 1,300 words.'
   const KO_FLOW =
-    '\n풀이의 흐름\n말하듯 따뜻한 문단으로 쓰되, 근거는 늘 보여 줘요.\n첫 줄은 물은 것에 대한 굵은 한 줄 답이에요'
+    '\n모양과 길이\n- 전체 풀이("내 차트 풀어 줘", "전체적으로 봐 줘")는 약 2,800~4,000자예요.'
 
-  it('astro-only EN: no saju-crossing instruction, astrology scope and date rule, F+ voice present', async () => {
+  it('astro-only EN: no saju-crossing instruction, astrology scope and date rule, rich voice present', async () => {
     const { systemPrompt, userPrompt } = await send({ sources: ASTRO_ONLY })
     expect(systemPrompt).toContain('Astrology only\nThis consultation uses Western astrology alone')
     expect(systemPrompt).toContain(
-      'You read Western astrology for people who have never seen a chart'
+      'You are a gifted reader of Western astrology, talking with someone who has never seen a chart.'
     )
     expect(systemPrompt).not.toContain('Two systems, one story')
-    expect(systemPrompt).not.toContain('saju and astrology alike, sits on one timeline')
-    expect(systemPrompt).not.toContain('14-day daily list')
-    expect(systemPrompt).toContain('when no row peaks on the asked day, draw the backdrop')
-    // V2: 한 사람이 읽어 주는 순서(굵은 한 줄 답 → 왜(근거 꼬리표) → 시기 → 할 일)와 질문별 고르기.
+    expect(systemPrompt).not.toContain('Saju and astrology rows share one timeline')
+    expect(systemPrompt).toContain('Every dated row uses the birth time zone the data names.')
+    expect(systemPrompt).toContain(
+      "A day or this week: about 150 to 250 words, from that day's rows"
+    )
+    // 질문 종류별 분량과 믿을 수 있는 시기.
     expect(systemPrompt).toContain(EN_FLOW)
-    expect(systemPrompt).toContain('\nChoosing what matters\n')
-    expect(systemPrompt).not.toContain('Plain words first')
+    expect(systemPrompt).toContain('\nTiming they can trust\n')
     expect(userPrompt).toContain('[Scope for THIS answer] Astrology only.')
     expect(userPrompt).not.toContain('Use both saju and astrology')
     // [Age today] 줄에 사주 낱말(daeun)이 없다. (범위 줄만 사주를 '쓰지 말 것' 목록으로 담는다.)
@@ -676,14 +677,14 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
     const { systemPrompt, userPrompt } = await send({ sources: ASTRO_ONLY, lang: 'ko' })
     expect(systemPrompt).toContain('점성만\n이번 상담은 서양 점성술만 써요.')
     expect(systemPrompt).not.toContain('두 체계, 한 이야기')
-    expect(systemPrompt).not.toContain('14일 일진 목록')
-    expect(systemPrompt).toContain('하루짜리 사건을 지어내지 말고')
+    expect(systemPrompt).not.toContain('일진')
+    expect(systemPrompt).toContain('하루나 이번 주는 약 400~700자로, 그날의 줄로 말해요.')
     expect(systemPrompt).toContain(KO_FLOW)
     expect(userPrompt).toContain('[이번 답변 범위] 점성만 사용.')
     expect(userPrompt).not.toContain('대운 시작 나이')
   })
 
-  it('both and saju-only keep the daeun clause and carry the F+ voice', async () => {
+  it('both and saju-only keep the daeun clause and carry the rich voice', async () => {
     for (const sources of [
       { saju: true, astro: true },
       { saju: true, astro: false },
@@ -691,7 +692,7 @@ describe('/api/counselor/realtime — astro-only data path and the F+ voice', ()
       mockStreamClaudeAsSSE.mockClear()
       const { systemPrompt, userPrompt } = await send({ sources })
       expect(systemPrompt).toContain(EN_FLOW)
-      expect(systemPrompt).toContain('\nChoosing what matters\n')
+      expect(systemPrompt).toContain('\nA whole life\n')
       expect(userPrompt).toContain('do not confuse with daeun start ages')
     }
   })

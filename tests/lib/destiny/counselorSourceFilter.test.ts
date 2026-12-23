@@ -119,8 +119,8 @@ describe('counselor source toggle — 시스템 프롬프트 지시', () => {
   it('사주만: 사주-범위 지시 + 한 이야기 지시 제거 + 일진 규칙 유지, 점성-범위 지시 없음', () => {
     const ko = buildDestinyCounselorPrompt('ko', { saju: true, astro: false })
     expect(ko).toContain('사주만\n이번 상담은 사주만 써요.')
-    expect(ko).toContain('일진 목록은 14일까지') // 일진 규칙 유지(사주 데이터 존재)
-    expect(ko).toContain("배우자 시기: '한눈에'의 배우자 별 줄") // 사주 전용 배우자 별 줄 안내(O2)
+    expect(ko).toContain('(일진은 유효)') // 일진 규칙 유지(사주 데이터 존재)
+    expect(ko).toContain("배우자 별('한눈에'의 배우자 별 줄과 해마다 표)") // 사주 전용 배우자 별 줄 안내(O2)
     expect(ko).toContain('앞에서 점성 얘기가 나왔더라도') // 대화 누수 차단
     expect(ko).not.toContain('두 체계, 한 이야기') // 둘 다 전용 지시 제거
     expect(ko).not.toContain('이번 상담은 서양 점성술만 써요')
@@ -131,7 +131,7 @@ describe('counselor source toggle — 시스템 프롬프트 지시', () => {
     expect(ko).toContain('점성만\n이번 상담은 서양 점성술만 써요.')
     expect(ko).toContain('앞에서 사주 얘기가 나왔더라도')
     expect(ko).not.toContain('일진') // 일진 규칙 제거(일진 데이터 없음)
-    expect(ko).not.toContain('배우자 시기') // 사주 데이터 없음 → 배우자성 규칙도 제거
+    expect(ko).not.toContain('배우자 별') // 사주 데이터 없음 → 배우자성 규칙도 제거
     expect(ko).not.toContain('두 체계, 한 이야기')
     expect(ko).not.toContain('이번 상담은 사주만 써요')
   })
@@ -139,7 +139,7 @@ describe('counselor source toggle — 시스템 프롬프트 지시', () => {
   it('둘 다(기본): 한 이야기 지시 유지(할당 없음), 단일-소스 범위 지시 없음', () => {
     const ko = buildDestinyCounselorPrompt('ko')
     expect(ko).toContain('두 체계, 한 이야기')
-    expect(ko).toContain('둘이 만나는 곳에서 한 이야기로 엮어요')
+    expect(ko).toContain('사주 반, 점성 반으로 나누지 말고 모든 부분에서 엮어요')
     expect(ko).not.toContain('사주에서 최소 하나') // 옛 할당 규칙은 사라졌다
     expect(ko).not.toContain('이번 상담은 사주만 써요')
     expect(ko).not.toContain('이번 상담은 서양 점성술만 써요')

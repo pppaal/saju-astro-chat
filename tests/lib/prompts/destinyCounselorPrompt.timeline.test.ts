@@ -12,13 +12,13 @@ import { join } from 'node:path'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 
 const TIMELINE_EN =
-  'Every dated row, saju and astrology alike, sits on one timeline in the birth time zone named on that line.'
+  'Saju and astrology rows share one timeline, in the birth time zone the data names.'
 const TIMELINE_KO =
-  '날짜 줄은 사주든 점성이든 모두 그 줄에 적힌 출생 시간대 기준의 한 타임라인이에요.'
+  '날짜 줄은 사주든 점성이든 모두 자료가 적은 출생 시간대 기준의 한 타임라인이에요.'
 const B4_EN =
-  '- birthTimeUnknown=true: no hour pillar or its relations, rising sign, MC or houses (daily rows still hold).'
+  'birthTimeUnknown=true: no hour pillar or its relations, rising sign, Midheaven or houses (daily rows still hold;'
 // KO 프롬프트는 koStructuralLabels 를 거친다(birthTimeUnknown=true → 출생시간미상=참).
-const B4_KO = '출생시간미상=참이면 시주와 시주 관계, 상승궁, MC, 하우스는 빼고(일진은 유효)'
+const B4_KO = '출생시간미상=참이면 시주와 시주 관계, 상승점, 중천점, 하우스는 빼고(일진은 유효'
 
 describe('destiny counselor prompt — one shared timeline (ko/en)', () => {
   it('both sources: the timeline instruction is present in each language', () => {
@@ -35,10 +35,10 @@ describe('destiny counselor prompt — one shared timeline (ko/en)', () => {
       expect(buildDestinyCounselorPrompt('ko', sources)).not.toContain(TIMELINE_KO)
       // 단일 소스도 날짜 기준(출생 시간대)은 밝힌다.
       expect(buildDestinyCounselorPrompt('en', sources)).toContain(
-        'Every dated row uses the birth time zone named on that line.'
+        'Every dated row uses the birth time zone the data names.'
       )
       expect(buildDestinyCounselorPrompt('ko', sources)).toContain(
-        '날짜 줄은 모두 그 줄에 적힌 출생 시간대 기준이에요.'
+        '날짜 줄은 모두 자료가 적은 출생 시간대 기준이에요.'
       )
     }
   })
@@ -55,7 +55,7 @@ describe('destiny counselor prompt — birth time unknown masks only hour-depend
   })
 
   it('dignity markers are explained by the data LEGEND, not by the prompt', () => {
-    // F+ 프롬프트는 표기 사전을 싣지 않는다 — 위계 표지([domicile] 등)의 뜻은 데이터 LEGEND 가
+    // 프롬프트는 표기 사전을 싣지 않는다 — 위계 표지([domicile] 등)의 뜻은 데이터 LEGEND 가
     // 밝힌다(본질적 위계 = essential dignity, 강/약 아님). 프롬프트가 옛 '강함' 풀이를 되살리지 않는다.
     const en = buildDestinyCounselorPrompt('en')
     const ko = buildDestinyCounselorPrompt('ko')

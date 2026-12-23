@@ -86,7 +86,7 @@ describe('EN 프롬프트 천간 규칙 — 컨텍스트가 싣는 것만 요구
     const en = buildDestinyCounselorPrompt('en')
     expect(en).not.toMatch(/\b(Geng|Jia|Bing|Ding|Xin|Ren|Gui)\b/)
     // 프롬프트는 천간을 음양+오행으로 부르라 한다 — EN 컨텍스트가 싣는 '<한자> (<음양> <오행>)' 꼴 그대로.
-    expect(en).toContain('name a stem by polarity and element ("yin Wood")')
+    expect(en).toContain('Name a stem by polarity and element ("yin Wood")')
     expect(en).toContain('keep 庚 (yang Metal) and 辛 (yin Metal) apart')
 
     const ctx = await buildDestinyContext(ORDINARY, ORDINARY_DAY, 'en', undefined, SAJU_ONLY)
