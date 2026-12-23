@@ -104,6 +104,7 @@ export function mentionedYears(
     { re: `\\b(?:age|aged|turn|turns|turning)\\s+(${EN_NUMBER})\\b`, min: 0 },
     { re: `\\bwhen\\s+i(?:['’]m|\\s+am|\\s+was|\\s+turn)\\s+(${EN_NUMBER})\\b`, min: 0 },
     { re: `\\b(${EN_NUMBER})\\s*(?:years?\\s+old|yrs?\\s+old|y\\/o)\\b`, min: 0 },
+    { re: `\\bmy\\s+(\\d{1,3})(?:st|nd|rd|th)\\s+birthday\\b`, min: 0 },
   ]
   for (const { re, min } of ageRes)
     for (const m of text.matchAll(new RegExp(re, 'gi'))) {
@@ -326,10 +327,14 @@ const DAY_NO = '\\d{1,2}(?:st|nd|rd|th)?'
 const EN_SURE = /^(?:january|february|july|september|october|november|december)$/i
 /** 이 말 뒤의 달 이름은 늘 달이다('in march', 'next may'). */
 const EN_CUE =
-  /(?:^|[^a-z])(?:in|by|until|till|during|early|late|mid|since|of|next|last|before|after)[\s-]+$/i
-/** 이 말 뒤에서는 첫 글자가 대문자일 때만('this May', 'How is June'). */
+  /(?:^|[^a-z])(?:in|by|until|till|during|early|late|mid|since|of|next|last|before|after|(?:up)?coming)[\s-]+$/i
+/** 이 말 뒤의 달 이름은 사람이나 동사가 아닐 때만 달이다('this May', 'how is june'). */
 const EN_WEAK_CUE =
   /(?:^|[^a-z])(?:this|is|was|will|how['’]?s|what['’]?s|about|around|for|from|to|through|on|or|and|vs\.?|versus|between|whole|entire)[\s-]+$|[,/&–-]\s*$/i
+/** 소문자 'may'·'march' 는 동사이기도 하다 — 동사가 올 수 없는 자리('is may …', 'about march')의 것만 달이다. */
+const EN_VERB_MONTH = /^(?:may|mar(?:ch)?)$/
+const EN_NOT_A_VERB =
+  /(?:^|[^a-z])(?:is|was|how['’]?s|what['’]?s|about|around|for|from|between|whole|entire)[\s-]+$/i
 /** 달 이름 바로 뒤의 해 — 'March 2027', 'March of 2027', 'March 15th, 2027'. */
 const EN_YEAR_AFTER = new RegExp(
   `^,?\\s*(?:of\\s+)?(?:(?:the\\s+)?${DAY_NO}\\s*,?\\s+(?:of\\s+)?)?(${YEAR4})(?![\\d,.]\\d|\\d)`,
@@ -353,7 +358,8 @@ const EN_MONTH_NEXT = new RegExp(
 )
 /** 'June'·'April'이 사람 이름인 말 — 'Will April come back?', 'Is June the one?', 'about June and me'. */
 const EN_PERSON_AFTER =
-  /^\s+(?:and\s+(?:i|me)\b|(?:the\s+one|my\s+(?:soul\s?mate|type|person))\b|(?:(?:ever|still|really|actually|secretly)\s+)?(?:(?:like|love|miss|trust|forgive|marry|dump|cheat|cheating|flirting|jealous|honest|loyal|faithful|single|married)\b|(?:come|coming)\s+back\b|(?:call|text|leave|want|hate|cheated\s+on|mad\s+at|angry\s+(?:at|with)|into|over)\s+me\b|in\s+love\b|reach\s+out\b))/i
+  /^\s+(?:and\s+(?:i|me)\b|(?:the\s+one|my\s+(?:soul\s?mate|type|person))\b|(?:(?:ever|still|really|actually|secretly)\s+)?(?:(?:like(?!\s*(?:for|in|at|with|[?.!,]|$))|love|miss|trust|forgive|marry|dump|cheat|cheating|flirting|jealous|honest|loyal|faithful|single|married)\b|(?:come|coming)\s+back\b|(?:call|text|leave|want|hate|cheated\s+on|mad\s+at|angry\s+(?:at|with)|into|over)\s+me\b|in\s+love\b|reach\s+out\b))/i
+const EN_PERSON_BEFORE = /\b(?:i|me|you|he|him|she|her|they|them)\s+and\s+$/i
 /** 둘 중 한 사람의 이름과 같은 달 이름은 이 말 뒤나 해·날짜가 붙은 자리에서만 달이다('in June', 'June 5'). */
 const EN_CUE_FOR_NAME = /(?:^|[^a-z])(?:in|by|until|till|during|early|late|mid|next|last)[\s-]+$/i
 /** 태어난 날을 말하는 자리 — 그 달은 묻는 달이 아니다. */
@@ -387,8 +393,8 @@ interface MonthHit {
   month: number
   /** 달 바로 옆에 적힌 해. */
   year?: number
-  /** 'last March' — 가장 최근의 그 달, 'this March' — 올해의 그 달. */
-  cue?: 'last' | 'this'
+  /** 'last March' — 가장 최근의 그 달, 'this March' — 올해의 그 달, 'next March' — 오늘 뒤 처음 오는 그 달. */
+  cue?: 'last' | 'this' | 'next'
   /** 오늘에서 센 달('다음 달') — 대화가 그 해에 머문다는 뜻은 아니다. */
   fromToday?: boolean
 }
@@ -431,7 +437,12 @@ function monthHits(
     const after = text.slice(at + m[0].length)
     const year =
       EN_YEAR_AFTER.exec(after)?.[1] ?? new RegExp(`(?<!\\d)(${YEAR4})\\s+$`).exec(before)?.[1]
-    const capital = /^[A-Z]/.test(m[1])
+    const alone = EN_ONLY_AFTER.test(after)
+    const verb =
+      EN_VERB_MONTH.test(m[1]) &&
+      !EN_NOT_A_VERB.test(before) &&
+      !(alone && /\bthis\s+$/i.test(before))
+    const next = EN_MONTH_NEXT.test(after)
     const dated =
       !!year ||
       EN_DAY_AFTER.test(after) ||
@@ -440,17 +451,19 @@ function monthHits(
     const isMonth = names.includes(m[1].toLowerCase())
       ? EN_CUE_FOR_NAME.test(before)
       : EN_SURE.test(m[1]) ||
-        (EN_ONLY_AFTER.test(after) && EN_ONLY_BEFORE.test(before)) ||
+        (alone && EN_ONLY_BEFORE.test(before)) ||
         EN_CUE.test(before) ||
-        (capital &&
+        next ||
+        (!verb &&
+          EN_WEAK_CUE.test(before) &&
           !EN_PERSON_AFTER.test(after) &&
-          (EN_WEAK_CUE.test(before) || EN_MONTH_NEXT.test(after)))
+          !EN_PERSON_BEFORE.test(before))
     if (!dated && !isMonth) continue
-    const cue = /\b(last|this)\s+$/i.exec(before)?.[1].toLowerCase()
+    const cue = /\b(last|this|next|(?:up)?coming)\s+$/i.exec(before)?.[1].toLowerCase()
     add(m, {
       month: EN_MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1,
       ...(year ? { year: Number(year) } : {}),
-      ...(cue === 'last' || cue === 'this' ? { cue } : {}),
+      ...(cue ? { cue: cue === 'last' || cue === 'this' ? cue : 'next' } : {}),
     })
   }
 
@@ -464,6 +477,7 @@ function monthHits(
       month: Number(m[1]),
       ...(y ? { year: Number(y[1]) } : {}),
       ...(/(?:지난|저번)\s*$/.test(before) ? { cue: 'last' as const } : {}),
+      ...(/(?:^|[^가-힣])(?:다가|돌아)?오는\s*$/.test(before) ? { cue: 'next' as const } : {}),
     })
   }
 
@@ -536,6 +550,7 @@ const RELATIVE_YEARS: ReadonlyArray<readonly [RegExp, number]> = [
   [/(?<!\bthe\s)\bnext\s+year\b/gi, 1],
   [/\bthis\s+year\b/gi, 0],
   [/(?<!\bthe\s)\blast\s+year\b/gi, -1],
+  [/\bthe\s+year\s+after\s+next\b/gi, 2],
   [/내후년|(?<!내)후년/g, 2],
   [/내년/g, 1],
   [/올해/g, 0],
@@ -623,6 +638,7 @@ function datedMonths(text: string, opts: MonthOptions, ranges = false): DatedMon
     if (h.year !== undefined) return { year: h.year, dated: !h.fromToday }
     if (h.cue === 'last') return { year: h.month < tm ? ty : ty - 1, dated: true }
     if (h.cue === 'this') return { year: thisYearOf(h.month), dated: true }
+    if (h.cue === 'next') return { year: h.month > tm ? ty : ty + 1, dated: true }
     const near = [...years].sort((a, b) => Math.abs(a.at - h.at) - Math.abs(b.at - h.at))[0]
     if (near) {
       const year = near.year ?? (near.offset === 0 ? thisYearOf(h.month) : ty + near.offset!)

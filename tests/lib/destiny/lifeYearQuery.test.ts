@@ -29,6 +29,7 @@ describe('mentionedYears', () => {
     expect(yrs('what about age 50')).toEqual([2042])
     expect(yrs('When I turn 40, will work improve?')).toEqual([2032])
     expect(yrs("when I'm 38")).toEqual([2030])
+    expect(yrs('What about my 40th birthday?')).toEqual([2032])
     expect(yrs('I was 27 years old then')).toEqual([2019])
     expect(yrs('45살에 뭐가 바뀌어요?')).toEqual([2037])
     expect(yrs('만 50세 때는요?')).toEqual([2042])
@@ -114,6 +115,7 @@ describe('times named in plain words', () => {
     for (const [t, want] of [
       ['Where will I be in 3 years?', 2029],
       ['What does ten years from now look like?', 2036],
+      ['And the year after next?', 2028],
       ['Why did we split up two years ago?', 2024],
       ['3년 뒤에는 어때요?', 2029],
       ['십 년 후 제 모습은요?', 2036],
@@ -615,6 +617,18 @@ describe('a chat that goes on: each question keeps the time the chat is about', 
       expect(months(q), q).toEqual([])
   })
 
+  it('"next March" is the next one from today, whatever year the chat was about', () => {
+    const months = (...turns: string[]) =>
+      pickDetailMonths([...turns].reverse(), { birthYear: BIRTH, today: '2026-12-26' }).map(
+        (m) => `${m.year}-${m.month}`
+      )
+    expect(months('Is October 2028 good?', "How's next March?")).toEqual(['2027-3'])
+    expect(months('Is October 2028 good?', "How's next March?", 'And April?')).toEqual(['2027-4'])
+    expect(months('Is October 2028 good?', 'And this coming March?')).toEqual(['2027-3'])
+    expect(months('2028년 10월은요?', '돌아오는 3월은요?')).toEqual(['2027-3'])
+    expect(months('Is October 2028 good?', 'And March?')).toEqual(['2028-3'])
+  })
+
   it('reads four earlier questions, and an answer only where the question left the time open', () => {
     const say = (role: string, content: string) => ({ role, content })
     const earlier = [
@@ -690,6 +704,43 @@ describe('a year in two digits', () => {
     "Is '27' my number?",
   ])('no year and no month: %s', (q) => {
     expect(read(q)).toEqual([])
+  })
+})
+
+describe('typed on a phone, in small letters', () => {
+  const months = (q: string) =>
+    pickDetailMonths([q], { birthYear: 1990, today: '2026-12-26' }).map(
+      (m) => `${m.year}-${m.month}`
+    )
+
+  it.each([
+    ['is april good for a move?', ['2027-4']],
+    ['how is june looking', ['2027-6']],
+    ['will august be better?', ['2027-8']],
+    ['is march good for a move?', ['2027-3']],
+    ['how was march for me', ['2026-3']],
+    ['is may a good month to quit', ['2027-5']],
+    ['what is may like for work', ['2027-5']],
+    ['how about this may?', ['2027-5']],
+    ['is march or april better?', ['2027-3', '2027-4']],
+    ['How does this coming March look?', ['2027-3']],
+  ])('a month: %s', (q, named) => {
+    expect(months(q)).toEqual(named)
+  })
+
+  it.each([
+    'this may be the end of us',
+    'what may happen to me',
+    'and may i ask one more thing',
+    'or may not',
+    'my boss may fire me',
+    'will march on, is it good?',
+    'he is about to march out',
+    'does this march matter',
+    'me and june broke up',
+    'does june like me?',
+  ])('a verb or a person: %s', (q) => {
+    expect(months(q)).toEqual([])
   })
 })
 
