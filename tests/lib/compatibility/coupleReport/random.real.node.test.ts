@@ -29,6 +29,7 @@ import {
   saidTwice,
   sharedSentences,
   untrueReasons,
+  wrongCapitals,
 } from './checks'
 import { dice, inputOf, OPTIONS, randomPair } from './people'
 import { allOf, datesOf } from './texts'
@@ -73,17 +74,21 @@ function madeUpMarks(next: () => number): DaysOf {
   return days
 }
 
+function madeUpDates(input: CoupleReportInput, seed: number): SharedDates {
+  const next = dice(seed)
+  const marks = [madeUpMarks(next), madeUpMarks(next)] as const
+  const { timeZone } = OPTIONS
+  const couple = readCouple(input, OPTIONS)
+  return writeDates(couple, { today: '2026-12-23', from: FROM, to: TO, timeZone, marks })
+}
+
 beforeAll(async () => {
   for (const [group, { kind, count, ...options }] of Object.entries(GROUPS)) {
     for (let i = 0; i < count; i++) {
       const input = inputOf(kind, randomPair(i, options))
       const couple = readCouple(input, OPTIONS)
-      const next = dice(i)
-      const marks = [madeUpMarks(next), madeUpMarks(next)] as const
-      const { timeZone } = OPTIONS
-      const dates = writeDates(couple, { today: '2026-12-23', from: FROM, to: TO, timeZone, marks })
       const report = await buildCoupleReport(input, OPTIONS)
-      made.push({ group: group as Group, input, couple, report, dates })
+      made.push({ group: group as Group, input, couple, report, dates: madeUpDates(input, i) })
     }
   }
 }, 120_000)
@@ -152,6 +157,26 @@ describeRealEphemeris('five hundred reports', () => {
         .filter(([, value]) => JSON.stringify(value ?? '').includes(input.people[1].name!))
         .map(([part]) => part)
     expect(everywhere(names, of('a crush'))).toEqual([])
+  })
+
+  it('speak of two people without names as of anybody else', async () => {
+    const faults: string[] = []
+    for (let i = 0; i < 80; i++) {
+      const kind = (['dating', 'married', 'friends', 'crush'] as const)[i % 4]
+      const pair = randomPair(i, { times: i % 3 ? 'both' : 'none', cities: i % 5 !== 0 })
+      const input = inputOf(kind, [
+        { ...pair[0], name: i % 8 > 3 ? pair[0].name : null },
+        { ...pair[1], name: null },
+      ])
+      const report = { ...(await buildCoupleReport(input, OPTIONS)), dates: madeUpDates(input, i) }
+      const texts = allOf(report)
+      faults.push(
+        ...[...faultsInWords(report), ...wrongCapitals(report, texts), ...saidTwice(report)].map(
+          (fault) => `${kind} ${i}: ${fault}`
+        )
+      )
+    }
+    expect(faults).toEqual([])
   })
 
   it('name days in order, with the right weekday, and never one as good and hard', () => {

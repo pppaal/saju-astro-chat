@@ -15,7 +15,7 @@ import {
 } from '../facts/letters'
 import { yearIsSure } from '../facts/person'
 import { FEEDS_PICTURE, PICTURE_OF, TIE_CLAUSE, WHY_EASY } from '../text/dates'
-import { bi, fill, type Row } from '../text/fill'
+import { bi, fill, fillPart, type Row } from '../text/fill'
 import { PICTURE_DAY } from '../text/why'
 import type { Bi, Who } from '../types'
 import { hold, type Couple } from './couple'
@@ -35,7 +35,7 @@ const capital = ({ en, ko }: Bi): Bi => ({ en: en.charAt(0).toUpperCase() + en.s
 /** "Ethan's flower", or only "the Flower" for somebody without a name. */
 function pictureOf(couple: Couple, who: Who): Bi {
   const P = bi(PICTURE_DAY[couple.people[who].picture])
-  return fill(PICTURE_OF[couple.names[who] ? 'named' : 'unnamed'], {
+  return fillPart(PICTURE_OF[couple.names[who] ? 'named' : 'unnamed'], {
     ...hold(couple, { N: who }),
     P,
   })

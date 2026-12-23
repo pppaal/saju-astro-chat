@@ -407,8 +407,11 @@ export const WHY_START = {
   goBoth: goFirst('You both have both.', '두 분 다 둘 다 맞아요.'),
   waitBoth: goFirst('You both have neither.', '두 분 다 하나도 안 맞아요.'),
   goWait: goFirst('{G} has both, {W} neither.', '{G}은 둘 다 맞고, {W}은 하나도 안 맞아요.'),
-  goSometimes: goFirst('{G} has both, {S} one.', '{G}은 둘 다 맞고, {S}은 하나만 맞아요.'),
-  waitSometimes: goFirst('{S} has one, {W} neither.', '{S}은 하나만 맞고, {W}은 하나도 안 맞아요.'),
+  goSometimes: goFirst('{G} has both, {S} only one.', '{G}은 둘 다 맞고, {S}은 하나만 맞아요.'),
+  waitSometimes: goFirst(
+    '{S} has only one, {W} neither.',
+    '{S}은 하나만 맞고, {W}은 하나도 안 맞아요.'
+  ),
 } as const satisfies Record<string, Row>
 
 export const WHY_MONEY = {

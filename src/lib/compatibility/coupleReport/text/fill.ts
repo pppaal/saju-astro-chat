@@ -33,7 +33,7 @@ function withParticle(word: string, particle: string): string {
   return word + (endsInVowel ? PARTICLES[particle] : particle)
 }
 
-function fillOne(text: string, holes: Holes, language: 'en' | 'ko'): string {
+function fillOne(text: string, holes: Holes, language: 'en' | 'ko', inside: boolean): string {
   let out = ''
   let rest = text
   for (;;) {
@@ -42,15 +42,22 @@ function fillOne(text: string, holes: Holes, language: 'en' | 'ko'): string {
     out += rest.slice(0, hole.index)
     const value = holes[hole[1]]?.[language]
     if (value === undefined) throw new Error(`couple text: no value for {${hole[1]}} in "${text}"`)
-    const word = startsSentence(out) ? value.charAt(0).toUpperCase() + value.slice(1) : value
+    const first = startsSentence(out) && !(inside && out === '')
+    const word = first ? value.charAt(0).toUpperCase() + value.slice(1) : value
     out += hole[2] ? withParticle(word, hole[2]) : word
     rest = rest.slice(hole.index + hole[0].length)
   }
 }
 
 export const fill = ([en, ko]: Row, holes: Holes = {}): Bi => ({
-  en: fillOne(en, holes, 'en'),
-  ko: fillOne(ko, holes, 'ko'),
+  en: fillOne(en, holes, 'en', false),
+  ko: fillOne(ko, holes, 'ko', false),
+})
+
+/** A part that goes into a longer sentence: "... when the Mountain picks". */
+export const fillPart = ([en, ko]: Row, holes: Holes = {}): Bi => ({
+  en: fillOne(en, holes, 'en', true),
+  ko: fillOne(ko, holes, 'ko', true),
 })
 
 /** Several finished sentences one after the other. */

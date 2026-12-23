@@ -35,20 +35,29 @@ export function todayIn({ now, timeZone }: CoupleReportOptions): IsoDate {
   return `${year}-${two(month)}-${two(day)}`
 }
 
-/** One Friday, because the message says Friday, and one other day. Without a Friday two others. */
+/**
+ * One Friday, because the message says Friday, and one other day. Without a Friday two others, on two
+ * different weekdays: the line under each is "Write Monday instead of Friday."
+ */
 function daysToAsk(a: DaysOf, b: DaysOf, today: IsoDate): DayForTwo[] {
   const first = plusDays(today, DAYS_TO_ASK_AHEAD)
   const soon = plusDays(today, DAYS_TO_ASK_WITHIN)
-  const best = (friday: boolean, most: number): DayForTwo[] => {
-    const fits = (date: IsoDate) =>
-      date >= first && (weekdayOf(date) === FRIDAY) === friday && !specialDay(date)
-    const near = pickGoodDays(a, b, { most, allowed: (date) => fits(date) && date <= soon })
-    const later = pickGoodDays(a, b, { most, allowed: (date) => fits(date) && date > soon })
-    return [...near, ...later].slice(0, most)
+  const oneWhere = (fits: (date: IsoDate) => boolean): DayForTwo[] => {
+    const allowed = (date: IsoDate) => date >= first && !specialDay(date) && fits(date)
+    const best = (inTime: (date: IsoDate) => boolean) =>
+      pickGoodDays(a, b, { most: 1, allowed: (date) => allowed(date) && inTime(date) })
+    const near = best((date) => date <= soon)
+    return near.length ? near : best((date) => date > soon)
   }
-  const friday = best(true, 1)
-  const others = best(false, friday.length ? 1 : 2)
-  return [...friday, ...others].sort((p, q) => (p.date < q.date ? -1 : 1))
+  const isFriday = (date: IsoDate) => weekdayOf(date) === FRIDAY
+  const friday = oneWhere(isFriday)
+  const other = oneWhere((date) => !isFriday(date))
+  const third = friday.length
+    ? []
+    : other.flatMap(({ date: taken }) =>
+        oneWhere((date) => !isFriday(date) && weekdayOf(date) !== weekdayOf(taken))
+      )
+  return [...friday, ...other, ...third].sort((p, q) => (p.date < q.date ? -1 : 1))
 }
 
 /** The marks of the next eight weeks for both. This is the part that takes seconds. */

@@ -1,7 +1,7 @@
 /** "Where this comes from": how it was read, what was left out, which rules are ours. */
 import { dayTurnOf, isCloseToTurn } from '../facts/dayTurn'
 import { COUPLE_NOTICES } from '../notices'
-import { bi, fill, joined, type Row } from '../text/fill'
+import { bi, fill, fillPart, joined, type Row } from '../text/fill'
 import { DAY_NOTE, LEFT_OUT, METHOD, METHOD_NO_HOUR, OUR_RULES, PROMISE } from '../text/fixed'
 import type { Basis, Bi, CoupleReport, LeftOut, Who } from '../types'
 import { hold, type Couple } from './couple'
@@ -52,9 +52,9 @@ export function writeDayNote(couple: Couple): Bi | undefined {
   const clauses = BOTH.filter((who) => !couple.people[who].timeKnown).map((who) => {
     const person = couple.people[who]
     const names = hold(couple, { N: who })
-    if (!person.placeKnown) return { loose: true, text: fill(DAY_NOTE.late, names) }
+    if (!person.placeKnown) return { loose: true, text: fillPart(DAY_NOTE.late, names) }
     const { side, minute } = dayTurnOf(person)
-    return { loose: false, text: fill(DAY_NOTE[side], { ...names, H: clock(minute) }) }
+    return { loose: false, text: fillPart(DAY_NOTE[side], { ...names, H: clock(minute) }) }
   })
   const notes: Bi[] = []
   if (clauses.length) {

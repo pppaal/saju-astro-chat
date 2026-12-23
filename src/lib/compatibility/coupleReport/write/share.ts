@@ -37,13 +37,12 @@ export function writePicture(
 /** "{n}" and "{m}" stay in the text: the page counts the ticks. */
 const COUNT: Holes = { n: { en: '{n}', ko: '{n}' }, m: { en: '{m}', ko: '{m}' } }
 
-export const titleOf = (couple: Couple, picture: SharePicture): Bi =>
-  couple.names[0] || couple.names[1]
-    ? {
-        en: `${picture.names.en}: ${picture.pairName.en}`,
-        ko: `${picture.names.ko}: ${picture.pairName.ko}`,
-      }
-    : picture.pairName
+/** Without a name the picture stands in for it, so the name of the pair would say it twice. */
+function titleOf(couple: Couple, { names, pairName }: SharePicture): Bi {
+  if (!couple.names[0] && !couple.names[1]) return pairName
+  if (!couple.names[0] || !couple.names[1]) return names
+  return { en: `${names.en}: ${pairName.en}`, ko: `${names.ko}: ${pairName.ko}` }
+}
 
 export function writeMessages(couple: Couple, picture: SharePicture): ShareMessages {
   const { you } = couple

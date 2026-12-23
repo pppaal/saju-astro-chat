@@ -1,7 +1,7 @@
 /** The small argument two people keep having, and what ends it. All of it from the two Mars signs. */
 import { elementOfSign, type Sign } from '../facts/sky'
 import { TEMPER } from '../text/argue'
-import { bi, fill, type Row } from '../text/fill'
+import { bi, fill, fillPart, type Row } from '../text/fill'
 import { ARGUMENT_TITLE, STARTS, TELLS_TITLE } from '../text/fixed'
 import { WHY_ARGUMENT, WHY_PHONES } from '../text/why'
 import { SIGN_NAME } from '../text/words'
@@ -47,7 +47,7 @@ function writeStart(couple: Couple, signs: readonly [Sign, Sign], opening: Openi
   const trigger = (who: Who, korean: 0 | 1): Bi => {
     const { en, ko } = TEMPER[signs[who]].start
     const row: Row = [en, ko[korean]]
-    return fill(row, hold(couple, { N: who, O: otherOf(who) }))
+    return fillPart(row, hold(couple, { N: who, O: otherOf(who) }))
   }
   const holes = { ...names, S: bi(SIGN_NAME[signs[0]]), T: bi(SIGN_NAME[signs[1]]) }
   const halves = { a: trigger(0, 0), b: trigger(1, 1) }

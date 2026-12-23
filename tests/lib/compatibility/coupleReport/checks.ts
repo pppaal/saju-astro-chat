@@ -23,12 +23,16 @@ const CLOCK = new RegExp(
   'i'
 )
 const JUST_NAMES: ReadonlySet<string> = new Set(['picture.names', 'messages.linkTitle'])
+const OPENS_SENTENCE = /(?:^|[.?!][”’)]?\s+|[.?!:,]\s*“)$|^“$/
 /** The best hours, the hour to talk, and the messages with which somebody asks a crush out. */
 const MAY_NAME_AN_HOUR = /^(week\.clocks|argument\.bestTime|notes|messages|basis\.dayNote)/
 
 export function faultsInWords(report: CoupleReport): string[] {
   const faults: string[] = []
   const quiet = report.kind === 'friends'
+  /** Whoever typed no name is "the Mountain" or "the older one", and that counts as one word. */
+  const called = new RegExp(report.people.map(({ label }) => label.en).join('|'), 'gi')
+  const count = (sentence: string) => words(sentence.replace(called, 'Name'))
   for (const { part, text } of allOf(report)) {
     const bad = (what: string, words_: string) => faults.push(`${what} | ${part} | ${words_}`)
     const { en, ko } = text
@@ -44,13 +48,28 @@ export function faultsInWords(report: CoupleReport): string[] {
     if (term && part !== 'basis.promise') bad(`word "${term[0]}"`, `${en} / ${ko}`)
     const romance = quiet && (ROMANCE_EN.exec(en) ?? ROMANCE_KO.exec(ko))
     if (romance) bad(`romance "${romance[0]}"`, `${en} / ${ko}`)
-    for (const sentence of sentences(en)) if (words(sentence) > 24) bad('long', sentence)
+    for (const sentence of sentences(en)) if (count(sentence) > 24) bad('long', sentence)
     if (CLOCK.test(en) && !MAY_NAME_AN_HOUR.test(part)) bad('clock time', en)
   }
-  if (words(report.lead.text.en) > 15) faults.push(`long headline | ${report.lead.text.en}`)
-  if (words(report.picture.why.en) > 12) faults.push(`long picture | ${report.picture.why.en}`)
+  if (count(report.lead.text.en) > 15) faults.push(`long headline | ${report.lead.text.en}`)
+  if (count(report.picture.why.en) > 12) faults.push(`long picture | ${report.picture.why.en}`)
   if (report.ask && report.ask.en.length > 200) faults.push(`long question | ${report.ask.en}`)
   return faults
+}
+
+/** "The Mountain says" opens a sentence, "when the Mountain says" goes on with one. */
+export function wrongCapitals({ people }: CoupleReport, texts: ReportText[]): string[] {
+  const unnamed = people.filter(({ name }) => !name).map(({ label }) => label.en.slice(4))
+  const called = new RegExp(`\\b([Tt])he (${unnamed.join('|')})\\b`, 'g')
+  return texts
+    .filter(({ part }) => !JUST_NAMES.has(part) && !/pairName$/.test(part))
+    .flatMap(({ part, text: { en } }) =>
+      [...en.matchAll(called)]
+        .filter(
+          ({ 1: letter, index }) => (letter === 'T') !== OPENS_SENTENCE.test(en.slice(0, index))
+        )
+        .map(() => `${part} | ${en}`)
+    )
 }
 
 /** An adult and a child, or two children: no car of their own, no bar, no job, no night alone. */

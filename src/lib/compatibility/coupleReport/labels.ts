@@ -47,10 +47,12 @@ const APART = {
     { en: 'the younger', ko: '나중에 태어난' },
   ],
   sameDate: [
-    { en: 'one', ko: '한' },
-    { en: 'the other', ko: '다른' },
+    { en: 'the first', ko: '첫 번째' },
+    { en: 'the second', ko: '두 번째' },
   ],
 } as const
+/** Two people without a name and with one picture: "the older one" and "the younger one". */
+const SOMEBODY: Bi = { en: 'one', ko: '분' }
 
 type Named = Pick<Seated, 'facts' | 'name'>
 
@@ -72,10 +74,10 @@ export function labelsOf([a, b]: readonly [Named, Named]): [Bi, Bi] {
   }
   const words = a.facts.birthDate === b.facts.birthDate ? APART.sameDate : APART.byAge
   const [first, second] = a.facts.birthDate <= b.facts.birthDate ? words : [words[1], words[0]]
-  const what = x.en.replace(/^the /, '')
+  const what = a.name ? x : SOMEBODY
   return [
-    { en: `${first.en} ${what}`, ko: `${first.ko} ${x.ko}` },
-    { en: `${second.en} ${what}`, ko: `${second.ko} ${y.ko}` },
+    { en: `${first.en} ${what.en}`, ko: `${first.ko} ${what.ko}` },
+    { en: `${second.en} ${what.en}`, ko: `${second.ko} ${what.ko}` },
   ]
 }
 
