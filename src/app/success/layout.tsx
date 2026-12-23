@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
         },
         canonicalUrl: `${baseUrl}/success`,
       },
-      locale,
+      locale
     ),
     // 결제 완료 페이지는 검색 인덱스 제외 — 개인 결제 후 화면.
     robots: {

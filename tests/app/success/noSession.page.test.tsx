@@ -31,6 +31,8 @@ vi.mock('@/i18n/I18nProvider', () => ({
 import SuccessPage from '@/app/success/page'
 
 let fetchMock: ReturnType<typeof vi.fn>
+/** What only somebody who has just paid may read. */
+const CLAIMS = /Processing your payment|payment went through|credits added|Receipt/
 
 beforeEach(() => {
   search = ''
@@ -57,11 +59,9 @@ describe('/success without a checkout session', () => {
       '/pricing'
     )
     expect(screen.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/')
-    // 결제를 단정하는 문구·스피너·영수증 안내가 없다.
-    expect(screen.queryByText(/Processing your payment/)).not.toBeInTheDocument()
-    expect(screen.queryByText('success.message')).not.toBeInTheDocument()
-    expect(screen.queryByText('success.emailNote')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('Processing')).not.toBeInTheDocument()
+    // 결제를 단정하는 문구·기다리는 표시·영수증 안내가 없다.
+    expect(document.body).not.toHaveTextContent(CLAIMS)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
   it('does not poll credits when signed in but no session id', () => {
@@ -72,13 +72,13 @@ describe('/success without a checkout session', () => {
     expect(urls.some((u) => u.includes('/api/me/credits'))).toBe(false)
   })
 
-  it('keeps the existing processing view when a signed-in buyer returns with a session id', () => {
+  it('waits for the credits when a signed-in buyer returns with a session id', () => {
     authStatus = 'authenticated'
     search = 'session_id=cs_test_a1B2c3D4e5F6&pack=mini'
     render(<SuccessPage />)
     expect(screen.queryByTestId('success-no-session')).not.toBeInTheDocument()
-    expect(screen.getByText('Processing your payment…')).toBeInTheDocument()
-    expect(screen.getByText('success.message')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Processing your payment')
+    expect(screen.getByRole('status')).toHaveTextContent('within a few seconds')
     expect(funnel.track).toHaveBeenCalledWith(
       'checkout_returned_success',
       expect.objectContaining({ source: 'success_page', pack: 'mini' })
@@ -91,9 +91,7 @@ describe('/success without a checkout session', () => {
     search = 'session_id=anything-at-all&pack=mini'
     render(<SuccessPage />)
     expect(screen.getByTestId('success-no-session')).toBeInTheDocument()
-    expect(screen.queryByText('Processing your payment…')).not.toBeInTheDocument()
-    expect(screen.queryByText('success.message')).not.toBeInTheDocument()
-    expect(screen.queryByText('success.emailNote')).not.toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(CLAIMS)
     expect(funnel.track).not.toHaveBeenCalled()
     const urls = fetchMock.mock.calls.map((c) => String(c[0]))
     expect(urls.some((u) => u.includes('/api/me/credits'))).toBe(false)

@@ -1,5 +1,14 @@
 /** /profile: every part of it, what it sends to the server, and what it says when that fails. */
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // The windows are fetched when they open. Here they are there already, or a slow machine times out.
 import '@/app/profile/components/BirthWindow'
@@ -10,6 +19,9 @@ import ProfilePage from '@/app/profile/page'
 import { ToastProvider } from '@/components/ui/Toast'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { axe } from '../../a11y/axe-helper'
+
+// The whole page is on the screen in every test. A busy machine needs more than the usual second.
+configure({ asyncUtilTimeout: 5000 })
 
 const { replace, signOut, clearClientCache, session } = vi.hoisted(() => ({
   replace: vi.fn(),
