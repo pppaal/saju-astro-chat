@@ -1,0 +1,103 @@
+/* The paper and ink look. Every colour, size, gap, corner and line of the site is decided here
+   and nowhere else (tests/components/site/look.test.ts keeps it that way).
+   Loaded once by src/app/layout.tsx, so the first paint is already right. */
+
+:root {
+  /* Colour: paper, ink and one red. Same values as src/lib/social/cardDesign/ink/tokens.ts. */
+  --site-paper: #f3ede1; /* the page */
+  --site-paper-deep: #e9e1d1; /* under the pointer, small bands */
+  --site-sheet: #f8f3e8; /* cards, dialogs, fields */
+  --site-ink: #1e1a16; /* headlines, lines, main button */
+  --site-ink-2: #3a332b; /* text */
+  --site-ink-3: #6a6055; /* small notes */
+  --site-seal: #b8382a; /* the one red: focus ring, marks */
+  --site-seal-deep: #a02e22; /* red words */
+  --site-shade: rgba(30, 26, 22, 0.55); /* behind a dialog */
+
+  /* Type: text never below 16px, legal lines never below 14px */
+  --site-text-legal: 0.875rem;
+  --site-text-small: 1rem;
+  --site-text-body: 1.0625rem;
+  --site-text-lead: clamp(1.1875rem, 1.1rem + 0.4vw, 1.375rem);
+  --site-text-h3: clamp(1.3125rem, 1.25rem + 0.3vw, 1.5rem);
+  --site-text-h2: clamp(1.75rem, 1.5rem + 1.2vw, 2.375rem);
+  --site-text-h1: clamp(2.375rem, 1.85rem + 2.4vw, 3.5rem);
+  --site-serif-fallback:
+    'Iowan Old Style', 'Palatino Linotype', Georgia, 'Apple SD Gothic Neo', 'Malgun Gothic', serif;
+  --site-sans-fallback:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+
+  /* Gaps */
+  --site-gap-1: 4px;
+  --site-gap-2: 8px;
+  --site-gap-3: 12px;
+  --site-gap-4: 16px;
+  --site-gap-5: 24px;
+  --site-gap-6: 36px;
+  --site-gap-7: 56px;
+  --site-gap-8: 88px;
+
+  /* Page widths */
+  --site-width-text: 42rem;
+  --site-width-wide: 66rem;
+  --site-edge: 20px; /* paper left free at the sides */
+
+  /* Corners and lines, a little uneven like a hand would draw them */
+  --site-corner: 5px 3px 6px 3px / 3px 6px 3px 5px;
+  --site-cut: polygon(
+    0.3% 5%,
+    22% 1%,
+    48% 4%,
+    77% 0,
+    99.6% 3%,
+    100% 55%,
+    99.4% 96%,
+    71% 100%,
+    41% 97%,
+    14% 100%,
+    0.2% 97%,
+    0 48%
+  );
+  --site-line: 1.5px solid var(--site-ink);
+  --site-line-thin: 1px solid rgba(30, 26, 22, 0.28);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --site-text-body: 1.125rem;
+    --site-edge: 40px;
+  }
+}
+
+/* A page in this look. [data-paper] is in the <head> of every converted path (PaperMark) and on the
+   root of every SitePage, so paper reaches all four edges, scrollbar included, from the first paint.
+   !important: the root layout writes the old dark ground into <html style>. */
+html:has([data-paper]) {
+  color-scheme: light !important;
+  background-color: var(--site-paper) !important;
+  scroll-behavior: auto;
+}
+
+html:has([data-paper]) body {
+  background-color: var(--site-paper);
+  color: var(--site-ink-2);
+}
+
+html:has([data-paper])::-webkit-scrollbar-track {
+  background: var(--site-paper);
+}
+
+html:has([data-paper])::-webkit-scrollbar-thumb {
+  background: var(--site-ink-3);
+}
+
+html:has([data-paper]) .skip-to-main {
+  background-color: var(--site-ink);
+  color: var(--site-paper);
+}
+
+/* The old header, footer, stars and messages, when an error or "not found" page in this look
+   opens on a path that is not converted. */
+html:has([data-paper]) [data-old-shell] {
+  display: none !important;
+}
