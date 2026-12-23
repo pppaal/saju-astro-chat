@@ -14,6 +14,10 @@
 
    쉬운 달력은 틀을 먼저 보낸다(CalendarFrame — 브랜드 · 내 차트 줄 · 달 이름 · 날짜 숫자). 표시와
    이유는 준비되는 대로 같은 자리에 흘러 들어온다.
+
+   이 폴더에 loading.tsx 를 두지 않는다. 있으면 Next 가 페이지 전체를 그것으로 한 번 더 감싸, 기다릴
+   것이 없는 화면(처음 온 사람의 폼)도 달력 모양 틀이 먼저 뜨고 0.3초 넘게 뒤에 바뀐다 — React 는 화면을
+   갈아 끼우는 일을 0.3초에 한 번으로 묶는다. 무엇이 먼저 보일지는 이 페이지가 안다(생일이 있는지).
    ============================================================ */
 
 import { Suspense } from 'react'
@@ -29,6 +33,7 @@ import { loadTierData, overridePlace, parseBirthOverride, type BirthOverride } f
 import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import CalendarFrame, { type CalendarFrameProps } from '@/components/calendar/fortune/CalendarFrame'
+import DestinyShellSkeleton from '@/components/calendar/DestinyShellSkeleton'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 import { detectServerLocale } from '@/i18n/server'
 import type { AppLocale } from '@/i18n/localeSwitch'
@@ -139,6 +144,15 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
     )
   }
 
+  return (
+    <Suspense fallback={<DestinyShellSkeleton />}>
+      <TierCalendar override={override} />
+    </Suspense>
+  )
+}
+
+/** 예전 5 티어 화면(킬 스위치 CALENDAR_V2=off). */
+async function TierCalendar({ override }: { override: BirthOverride | null }) {
   const data = await loadTierData(override, undefined, { deferWrite: deferToAfter })
   if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
   if (data.kind === 'no-birth')

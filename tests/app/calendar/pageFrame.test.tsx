@@ -3,7 +3,7 @@
  * 생일도 로그인도 없는 사람은 틀 없이 바로 처음 화면이다(달력 틀 → 폼으로 바뀌는 깜빡임이 없게).
  */
 import { Suspense, type ReactElement } from 'react'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 vi.mock('@/i18n/server', () => ({ detectServerLocale: async () => 'en' }))
@@ -87,6 +87,9 @@ describe('/calendar first bytes', () => {
     const page = await open({})
     expect(page.type).not.toBe(Suspense)
     expect(page.props.fallback).toBeUndefined()
+    // loading.tsx 가 있으면 Next 가 이 화면도 달력 틀 뒤에 숨겼다가 바꾼다.
+    expect(existsSync('src/app/calendar/loading.tsx')).toBe(false)
+    expect(existsSync('src/app/calendar/preview/loading.tsx')).toBe(true)
   })
 })
 
