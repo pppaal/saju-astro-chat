@@ -87,8 +87,25 @@ describe('DailyFortunePushBanner', () => {
   it('shows the denied message when subscribe returns denied', async () => {
     push.subscribeResult = { status: 'denied' }
     render(<DailyFortunePushBanner locale="en" />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }))
+    const turnOn = await screen.findByRole('button', { name: 'Turn on' })
+    setNotificationPermission('denied')
+    fireEvent.click(turnOn)
     await waitFor(() => expect(screen.getByText(/Notifications are blocked/)).toBeInTheDocument())
+  })
+
+  it('does not call it blocked when she closes the browser’s question without an answer', async () => {
+    push.subscribeResult = { status: 'denied' }
+    render(<DailyFortunePushBanner locale="en" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }))
+    await waitFor(() => expect(subscribeToDailyFortunePush).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Turn on' })).not.toHaveAttribute(
+        'aria-busy',
+        'true'
+      )
+    )
+    expect(screen.queryByText(/Notifications are blocked/)).toBeNull()
+    expect(screen.getByText('One line, once a day.')).toBeInTheDocument()
   })
 
   it('hides the banner when subscribe returns unsupported', async () => {

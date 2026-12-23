@@ -55,6 +55,7 @@
   --site-seal: #b8382a; /* the one red: focus ring, marks */
   --site-seal-deep: #a02e22; /* red words */
   --site-shade: rgba(30, 26, 22, 0.55); /* behind a dialog */
+  --site-paper-shaded: #7e7972; /* the page as it looks through that shade */
 
   /* Type: text never below 16px, legal lines never below 14px */
   --site-text-legal: 0.875rem;
@@ -134,11 +135,13 @@ html:has([data-paper]) body {
   color: var(--site-ink-2);
 }
 
-html:has([data-paper])::-webkit-scrollbar-track {
-  background: var(--site-paper);
+/* A browser takes the page's scrollbar from <body>, not from <html>: hence the gap in front of the
+   two names. It also reaches every box that scrolls inside the page. */
+html:has([data-paper]) ::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-html:has([data-paper])::-webkit-scrollbar-thumb {
+html:has([data-paper]) ::-webkit-scrollbar-thumb {
   background: var(--site-ink-3);
 }
 
