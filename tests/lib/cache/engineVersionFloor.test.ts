@@ -45,10 +45,15 @@ describe('engine version floor (engine-only release, 子初換日)', () => {
     expect(Number(CALENDAR_ENGINE_VERSION.slice(1))).toBeGreaterThanOrEqual(22)
   })
 
+  // 1970년 전 역사가 Intl 에 합쳐진 존의 출생 instant 가 바뀐다(pre1970Offsets).
+  it('SAJU_ENGINE_VERSION >= 7 (pre-1970 offsets)', () => {
+    expect(SAJU_ENGINE_VERSION).toBeGreaterThanOrEqual(7)
+  })
+
   it('the other engine caches keep at least the values this release ships', () => {
-    expect(NATAL_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)
+    expect(NATAL_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(4)
     expect(TRANSIT_CHART_CACHE_VERSION).toBeGreaterThanOrEqual(3)
-    expect(HELLENISTIC_CACHE_VERSION).toBeGreaterThanOrEqual(2)
+    expect(HELLENISTIC_CACHE_VERSION).toBeGreaterThanOrEqual(3)
   })
 
   it('ENGINE_VERSION_TAG folds every engine version', () => {

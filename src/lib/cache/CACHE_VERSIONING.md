@@ -116,10 +116,12 @@ duration promise, no money, health, legal or safety calls). Month cells cached w
 keep the hour-window fields (label, clock span, centre instant, hour pillar, ten god), so a day sheet
 can be built from the month cells. Cached cells change shape, text and score, so the cells are rebuilt.
 
-**`'v22'`** (`s6.cv22.n3.t3.h2`): a natal context built without a birth time carries the planets that
+**`'v22'`** (`s7.cv22.n4.t3.h3`): a natal context built without a birth time carries the planets that
 changed sign during the birth day (`NatalContext.astro.signChanges`), so the calendar's chart in plain
 words and the life intro name both signs. Charts with a birth time are unchanged; their rows are only
-rebuilt.
+rebuilt. The same release takes `s7`, `n4` and `h3`: births before 1970 in zones whose history Intl
+merges into another zone (`src/lib/datetime/pre1970Offsets.ts`) get their own UTC offset, so the pillars
+and the chart of those births change. Other births only recompute.
 
 The bump invalidates Redis `saju:`, `natal:` and `counselor:ctx`, and the DB `NatalContextCache` and
 `CalendarBuildCache`, all at once. The first requests after the deploy recompute (cold start), and
@@ -165,7 +167,7 @@ or links, canonicalized) reach a key; raw cookie or header values never do.
 ```typescript
 import { CacheKeys, cacheOrCalculate, CACHE_TTL } from '@/lib/cache/redis-cache'
 
-// The key embeds SAJU_ENGINE_VERSION, e.g. "saju:v6:1990-01-01:10:00:M:solar:Asia/Seoul:N"
+// The key embeds SAJU_ENGINE_VERSION, e.g. "saju:v7:1990-01-01:10:00:M:solar:Asia/Seoul:N"
 const key = CacheKeys.saju(birthDate, birthTime, gender, 'solar', timezone, false, longitude)
 
 const result = await cacheOrCalculate(key, async () => compute(), CACHE_TTL.NATAL_CHART)

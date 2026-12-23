@@ -15,9 +15,12 @@
 // 옛 구현은 사주가 date-fns-tz toDate, 점성이 dayjs.tz 였다. 둘이 공백·겹침 시각을
 // 서로 다르게 풀었고(같은 입력 → 1시간 다른 두 차트), dayjs 는 겹침 시각의 offset 을
 // *서버의 현재* DST 상태로 골라 서버 날짜에 따라 결과가 달라졌다(결정론 위반).
-// 이 함수는 Intl(tzdata) 만 읽고 시계를 읽지 않는다.
+// 이 함수는 Intl(tzdata) 만 읽고 시계를 읽지 않는다. 단 1970년 전 역사가 다른 존에 합쳐진
+// 존(오슬로·레이캬비크·암스테르담 …)의 1970년 전 순간은 표를 먼저 읽는다(pre1970Offsets.ts).
 //
 // 일주는 이 instant 로 다시 구하지 않는다 — 입력한 민용 날짜가 일주다(CONVENTIONS §1).
+
+import { pre1970OffsetMs } from './pre1970Offsets'
 
 type BirthInstantKind = 'normal' | 'gap' | 'overlap'
 
@@ -77,6 +80,8 @@ function utcMs(y: number, mo: number, d: number, h: number, mi: number, s: numbe
 
 /** instantMs 시점의 timeZone UTC offset(ms, 초 정밀도). */
 function offsetMsAt(instantMs: number, timeZone: string): number {
+  const historic = pre1970OffsetMs(instantMs, timeZone)
+  if (historic !== undefined) return historic
   const floored = Math.floor(instantMs / 1000) * 1000
   const parts = formatterFor(timeZone).formatToParts(new Date(floored))
   const get = (type: Intl.DateTimeFormatPartTypes) =>

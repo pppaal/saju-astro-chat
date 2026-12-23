@@ -15,6 +15,7 @@
 
 - **시주와 일주는 한 평균태양시를 읽습니다** — [`meanSolarWallMs()`](../src/lib/saju/timezone.ts)(UT 분 내림 + offset + 보정분). 시주 lookup 은 그 하루 중 분(`meanSolarMinuteOfDay`), 일주는 그 + 60분의 날짜(`sajuDayOfInstant`, 경계 `SAJU_DAY_BOUNDARY_LMT_MIN` = 23:00). 보정분이 정수 분이라 경계 분은 반올림된 쪽을 따르고, 시와 날이 같은 쪽으로 갑니다 — 서울 1990-12-31 23:31 KST → 日 庚午 · 時 丁亥, 23:32 KST(정확한 평균태양시 22:59:54) → 日 辛未 · 時 戊子.
 - **출생 instant** 는 [`resolveBirthInstant()`](../src/lib/datetime/resolveBirthInstant.ts) 하나로 정합니다(OD-3, RFC 5545 §3.3.5 — 사주·점성 공용). 서머타임 해제로 두 번 있는 벽시계는 _첫 번째_ instant, 서머타임 시작·표준시 변경으로 건너뛴 벽시계는 공백 _직전_ offset 으로 읽습니다. 예: 2021-11-07 01:30 뉴욕 → 05:30Z, 2021-03-14 02:30 뉴욕 → 07:30Z, 1987-05-10 02:30 서울 → 1987-05-09T17:30Z, 1961-08-10 00:15 서울 → 1961-08-09T15:45Z.
+- **1970년 전 출생 · 역사가 합쳐진 존**: Node 와 브라우저의 내장 데이터(Intl)는 1970년 뒤 시계가 같은 존들의 역사를 하나로 합쳐 둡니다 — 오슬로는 베를린, 레이캬비크는 아비장의 시계로 답합니다. 그 96개 존의 1970년 전 순간만 [`pre1970Offsets.ts`](../src/lib/datetime/pre1970Offsets.ts) 의 표를 Intl 보다 먼저 읽습니다. 믿을 만한 정도는 아래 "1970년 전 offset 표" 참고.
 - **경도 미상** 이면 존 기준 경도를 씁니다(OD-2): `Asia/Seoul` = 126.978(앱의 서울 기본값), 그 외 존 = tzdata `zone1970.tab` 대표 도시([`zoneReference.generated.ts`](../src/lib/saju/zoneReference.generated.ts), `node scripts/generate-zone-reference.mjs` 로 재생성), `Etc/*` = offset × 15. 호출부는 좌표가 없을 때 `defaultLongitudeFor(tz)`/`defaultLatitudeFor(tz)` 를 쓰고, 비한국 타임존에 맨 126.978 을 붙이지 않습니다.
 - **경도 sanity bound** (OD-14): 존 표준자오선에서 60° 넘게 떨어진 경도(정상 최대치는 Asia/Shanghai 아래 카슈가르 약 44°)는 잘못 짝지은 값으로 보고 버린 뒤 존 기준 경도를 씁니다(경고 로그).
 - **절입표 범위**: 절입 instant 는 Swiss Ephemeris 로 만든 `KASI_SOLAR_TERMS`(1899–2051, KASI 와 분 단위 일치, astronomy-engine 과 ≤ 90초 교차검증)에서 읽고, 지원 출생 연도는 **1900–2050** 입니다(OD-4, API 검증 하한과 같음).
@@ -110,6 +111,17 @@
 | 시계 자정(민용일)              | — (2026-10~12 엔진)                |         |
 
 ---
+
+## 1970년 전 offset 표 — 얼마나 믿을 수 있나
+
+[`pre1970Offsets.generated.ts`](../src/lib/datetime/pre1970Offsets.generated.ts) 는 tz 데이터베이스의 `backzone` 파일에서 나옵니다(`node scripts/generate-pre1970-offsets.mjs` 로 재생성 — `backzone` 을 넣어 만든 tzdata 가 필요하고, Debian·Ubuntu 의 `tzdata` 패키지가 그렇습니다).
+
+- **범위**: 1900–1969년에 Intl 과 한 번이라도 다른 96개 존만. 1970-01-01 이후와 표에 없는 존(서울·도쿄·뉴욕·시카고·로스앤젤레스·토론토·런던·베를린·파리·시드니·콜카타·마닐라 등)은 예전과 같습니다. 도시 목록 13,794곳 가운데 652곳(78개 존)이 이 존을 씁니다.
+- **믿을 만한 정도**: tz 프로젝트는 `backzone` 을 본 데이터보다 덜 확실하다고 밝힙니다 — 1970년 전 자료는 확인된 곳이 적고 관리 우선순위도 낮습니다. 다만 우리가 쓰는 경우엔 비교 대상이 "다른 나라의 시계" 라, 확인이 덜 된 제 나라 역사 쪽이 대체로 더 가깝습니다. 노르웨이(1959–65 서머타임)·스웨덴(1917–1979 서머타임 없음)·아이슬란드(1968년까지 겨울 UTC−1)·네덜란드(1940년까지 UTC+0:20 안팎)는 테스트가 법정시를 손으로 적은 예상값으로 확인합니다. 아프리카·카리브·태평양의 1940년 전 기록은 도시마다 다를 수 있어 한 시간 안팎의 오차가 남을 수 있습니다.
+- **한계**: 같은 존 안에서 지역마다 달랐던 시계(예: 미국·캐나다 소도시의 1967년 전 서머타임)는 이 표로도 알 수 없습니다. 그런 출생은 출생증명서의 시각 표기를 따로 확인해야 합니다.
+- **저장된 결과**: 표를 쓰는 출생만 사주·차트가 바뀝니다. 캐시는 `SAJU_ENGINE_VERSION` 7 · `NATAL_CHART_CACHE_VERSION` 4 로 비웁니다.
+
+회귀: [`tests/lib/datetime/pre1970Offsets.test.ts`](../tests/lib/datetime/pre1970Offsets.test.ts).
 
 ## SSOT 계약
 

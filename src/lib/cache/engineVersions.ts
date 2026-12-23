@@ -146,6 +146,8 @@ export { SAJU_ENGINE_VERSION }
 // v22: 출생시각 미상이고 그날 사인을 넘은 행성(NatalContext.astro.signChanges) — 'Your chart in plain
 //     words'·인생 흐름 소개가 정오 사인 하나 대신 두 사인을 말한다. NatalContextCache 에 구워지므로
 //     bump — 시각을 아는 출생은 출력이 같다.
+//     1970년 전 역사가 합쳐진 존의 출생 instant 교정(SAJU_ENGINE_VERSION 7)도 같은 미출시 릴리스라
+//     v22 에 함께 실린다.
 export const CALENDAR_ENGINE_VERSION = 'v22'
 
 /**
@@ -153,8 +155,9 @@ export const CALENDAR_ENGINE_VERSION = 'v22'
  *   v2: timeZone 을 키에 추가.
  *   v3: natalToJD 가 사주와 같은 RFC 5545 resolver 를 쓴다(엔진 감사 E8) — 서머타임
  *       공백·겹침 시각의 차트가 1시간 옮겨 가므로 옛 차트를 버린다.
+ *   v4: 1970년 전 역사가 Intl 에 합쳐진 존의 1970년 전 출생 instant(lib/datetime/pre1970Offsets).
  */
-export const NATAL_CHART_CACHE_VERSION = 3
+export const NATAL_CHART_CACHE_VERSION = 4
 
 /**
  * 트랜짓 차트 Redis 캐시(calendar-engine/ephe-cache, `ephe:transit:v${N}:…`).
@@ -169,12 +172,13 @@ export const TRANSIT_CHART_CACHE_VERSION = 3
  * Hellenistic 정적 분석 Redis 캐시(destiny/astroFacts, `hellenistic:v${N}:…`).
  *   v2: 섹트를 태양 고도로(엔진 감사 E13, ASTRO-10) — 섹트가 lot·ZR 시작·삼분성을 정하므로
  *       극권 출생의 옛 결과를 버린다. ZR L3/L4 단위(OD-11)도 함께.
+ *   v3: NATAL_CHART_CACHE_VERSION v4 와 같은 출생 instant 교정.
  */
-export const HELLENISTIC_CACHE_VERSION = 2
+export const HELLENISTIC_CACHE_VERSION = 3
 
 /**
  * 엔진 버전 묶음 태그 — 여러 엔진 결과를 함께 캐시하는 키에 넣는다.
- * 예: 's6.cv22.n3.t3.h2'(현재 값). 어느 값이 올라가도 태그가 바뀐다.
+ * 예: 's7.cv22.n4.t3.h3'(현재 값). 어느 값이 올라가도 태그가 바뀐다.
  */
 export const ENGINE_VERSION_TAG = [
   `s${SAJU_ENGINE_VERSION}`,
