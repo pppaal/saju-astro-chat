@@ -61,7 +61,8 @@ describe('Pages Smoke Tests', () => {
 
   describe('Compatibility Pages (2)', () => {
     it('should have compatibility pages', () => {
-      assertPages(['app/compatibility/page', 'app/compatibility/counselor/page'])
+      // /compatibility itself is a permanent forward to the counselor (next.config.ts), not a page.
+      assertPages(['app/compatibility/free/page', 'app/compatibility/counselor/page'])
     })
   })
 

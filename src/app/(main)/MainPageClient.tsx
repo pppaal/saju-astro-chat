@@ -103,7 +103,7 @@ const MORE_SERVICES: readonly MoreService[] = [
     desc: { ko: '타로 카드 리딩', en: 'Tarot card reading' },
   },
   {
-    href: '/compatibility',
+    href: '/compatibility/counselor',
     icon: '💬',
     tint: '#f472b6',
     title: { ko: '궁합 상담사', en: 'Compatibility Counselor' },
