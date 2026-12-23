@@ -499,7 +499,7 @@ describe('deleting the account', () => {
     server['DELETE /api/me/account'] = () => ok({})
     await open()
     await screen.findByText('27 credits left')
-    press('Delete my account')
+    press('Delete account')
     const sheet = await window_('Delete your account?')
     expect(sheet).toHaveTextContent('You still have 27 credits.')
     type('To confirm, type mia@example.com', ' Mia@Example.com ')

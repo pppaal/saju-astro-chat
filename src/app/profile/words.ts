@@ -226,7 +226,7 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
     account: {
       title: 'Delete your account',
       lead: 'Your profile, the people you saved, your readings, and your credits will be gone for good. We can’t bring them back.',
-      delete: 'Delete my account',
+      delete: 'Delete account',
     },
   },
   ko: {
@@ -355,7 +355,7 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
     account: {
       title: '계정 삭제',
       lead: '프로필, 저장한 사람, 리딩, 크레딧이 모두 영구히 지워지고 되돌릴 수 없어요.',
-      delete: '내 계정 삭제',
+      delete: '계정 삭제',
     },
   },
 }

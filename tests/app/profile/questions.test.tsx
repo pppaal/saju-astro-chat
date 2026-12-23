@@ -195,7 +195,7 @@ describe('refunding a pack', () => {
 describe('deleting the account', () => {
   const open = async (email: string | null = 'Ann@Example.com') => {
     const view = render(<AccountSection locale="en" email={email} credits={27} />)
-    tap('Delete my account')
+    tap('Delete account')
     const dialog = await screen.findByRole('dialog', { name: 'Delete your account?' })
     return { ...view, dialog, field: within(dialog).getByRole('textbox') }
   }
