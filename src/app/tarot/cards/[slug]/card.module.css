@@ -39,6 +39,7 @@
 
 .words > li {
   margin-bottom: var(--site-gap-2);
+  text-wrap: balance;
 }
 
 .meaning {
