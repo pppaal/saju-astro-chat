@@ -1,0 +1,445 @@
+// src/lib/tarot/table/machine.ts
+//
+// 타로 테이블의 순서. 순수 함수 하나(tableReducer)라 화면 없이 처음부터 끝까지 시험할 수 있다.
+//
+//   ask → (split) → askBack → mix → choose → (signIn) → deal → turn ⇄ read → answer → keep
+//                                                  어디서든 → care (도움 전화 안내)
+//
+// 지켜야 할 것:
+//  - 지금 단계에 맞지 않는 사건은 상태를 그대로 돌려준다 → 두 번 누르기 · 늦게 온 응답이 해를 끼치지 않는다.
+//  - 카드는 서버가 뽑는다. picks 는 뒷면의 자리일 뿐이라 어떤 카드가 나올지와 상관없다.
+//  - 크레딧은 첫 카드를 뒤집을 때(첫 TURN) 한 번 쓰인다. 되묻는 질문의 답(REPLY)은 따로 1크레딧.
+//  - 사용자가 글을 적는 모든 곳(질문 · 직접 쓴 답 · 마지막 답)은 여기서 위기 표현을 먼저 본다.
+
+import { chatReplyLang } from '@/i18n/localeSwitch'
+import { isDangerousQuestion } from '@/lib/tarot/safety'
+import { tarotCreditCostFor } from '@/lib/tarot/tarot-spreads-data'
+import { askBackFor } from './askBack'
+import { seatsFor } from './seats'
+import type { TableStreamEvent } from './stream'
+import { twoQuestionsIn } from './topic'
+import {
+  LIMITS,
+  type AskAnswer,
+  type AskBack,
+  type CardReading,
+  type DrawnCard,
+  type Seat,
+  type TableAnswer,
+  type TableCount,
+  type TableLang,
+} from './types'
+
+export type TableStep =
+  | 'ask'
+  | 'split'
+  | 'askBack'
+  | 'mix'
+  | 'choose'
+  | 'signIn'
+  | 'deal'
+  | 'turn'
+  | 'read'
+  | 'answer'
+  | 'keep'
+  | 'care'
+
+/** 뒤집어 놓은 78장이 지금 어떤 모양인가. 화면만 쓰는 값이다. */
+export type DeckShape = 'stack' | 'loose' | 'cut' | 'fan'
+
+export type DealProblem = 'credits' | 'signIn' | 'busy' | 'error'
+
+/**
+ * 돌려받았는가. back = 서버가 환불을 확인했다 · checking = 아직 모른다 · notCharged = 쓰인 적이 없다.
+ * back 일 때만 "돌려드렸다"고 말한다.
+ */
+export type RefundState = 'back' | 'checking' | 'notCharged'
+
+export type ReadingStatus =
+  /** 아직 첫 카드를 안 뒤집었다. */
+  | 'idle'
+  /** 요청을 보내야 한다(또는 보냈고 첫 글자를 기다린다). */
+  | 'asked'
+  | 'writing'
+  | 'done'
+  | 'failed'
+
+export interface ReadingState {
+  readonly status: ReadingStatus
+  /** 다 온 카드만 채워진다. */
+  readonly cards: ReadonlyArray<CardReading | null>
+  /** 쓰는 중인 글. index === 카드 수면 답이다. */
+  readonly typing: { readonly index: number; readonly text: string } | null
+  readonly answer: TableAnswer | null
+  readonly problem: DealProblem | null
+  readonly refund: RefundState | null
+}
+
+export interface ReplyTurn {
+  readonly said: string
+  readonly status: 'sending' | 'done' | 'failed'
+  readonly answer: string
+  readonly refund: RefundState | null
+}
+
+export interface TableState {
+  readonly step: TableStep
+  readonly question: string
+  /** 한 번에 두 가지를 물었을 때의 둘. */
+  readonly split: readonly [string, string] | null
+  /** 리더가 쓰는 언어 — 화면 언어가 아니라 질문을 쓴 언어를 따른다(chatReplyLang). */
+  readonly readerLang: TableLang
+  readonly askBack: AskBack | null
+  readonly told: AskAnswer | null
+  readonly count: TableCount
+  readonly seats: readonly Seat[]
+  readonly deck: DeckShape
+  readonly picks: readonly number[]
+  readonly dealProblem: DealProblem | null
+  readonly drawn: readonly DrawnCard[] | null
+  readonly drawKey: string | null
+  /** 이 리딩 요청의 이름. 끊겨도 이 이름으로 다시 받는다. */
+  readonly turnId: string | null
+  /** 앞면이 보이는 카드 수(왼쪽부터). */
+  readonly turned: number
+  /** 지금 보고 있는 카드. */
+  readonly at: number
+  /** 첫 카드에 대한 "Sounds like me" / "Not quite". 안 눌렀으면 null. */
+  readonly check: 'yes' | 'no' | null
+  readonly reading: ReadingState
+  readonly replies: readonly ReplyTurn[]
+  /** 이 리딩이 저장되는 줄의 서버 id. */
+  readonly readingId: string | null
+  readonly kept: boolean
+  /** care 에서 돌아갈 단계. */
+  readonly careFrom: TableStep | null
+}
+
+export type TableEvent =
+  | { readonly type: 'ASK'; readonly question: string; readonly uiLang: TableLang }
+  | { readonly type: 'FIRST_ONE'; readonly index: 0 | 1; readonly uiLang: TableLang }
+  | { readonly type: 'TELL'; readonly answer: AskAnswer }
+  | { readonly type: 'COUNT'; readonly count: TableCount }
+  | { readonly type: 'DECK'; readonly shape: DeckShape }
+  | { readonly type: 'CHOOSE'; readonly place: number }
+  /** "Choose for me" — 남은 자리를 한 번에. */
+  | { readonly type: 'CHOOSE_REST'; readonly places: readonly number[] }
+  | { readonly type: 'PUT_BACK' }
+  | { readonly type: 'PLACED'; readonly signedIn: boolean }
+  | { readonly type: 'SIGNED_IN' }
+  | { readonly type: 'DEALT'; readonly cards: readonly DrawnCard[]; readonly drawKey: string }
+  | { readonly type: 'DEAL_FAILED'; readonly problem: DealProblem }
+  | { readonly type: 'DEAL_AGAIN' }
+  | { readonly type: 'TURN'; readonly turnId: string }
+  | { readonly type: 'STREAM'; readonly event: TableStreamEvent }
+  | { readonly type: 'READING_FAILED'; readonly refund: RefundState; readonly problem: DealProblem }
+  | { readonly type: 'TRY_AGAIN'; readonly turnId: string }
+  | { readonly type: 'CHECK'; readonly said: 'yes' | 'no' }
+  | { readonly type: 'NEXT' }
+  | { readonly type: 'LOOK_AT'; readonly card: number }
+  | { readonly type: 'REPLY'; readonly text: string }
+  | { readonly type: 'REPLY_DONE'; readonly answer: string }
+  | { readonly type: 'REPLY_FAILED'; readonly refund: RefundState }
+  | { readonly type: 'READING_ID'; readonly readingId: string }
+  | { readonly type: 'KEEP' }
+  | { readonly type: 'CARE' }
+  | { readonly type: 'BACK' }
+  | { readonly type: 'RESTORE'; readonly state: TableState }
+  | { readonly type: 'START_OVER' }
+
+const NO_READING: ReadingState = {
+  status: 'idle',
+  cards: [],
+  typing: null,
+  answer: null,
+  problem: null,
+  refund: null,
+}
+
+export const initialTable: TableState = {
+  step: 'ask',
+  question: '',
+  split: null,
+  readerLang: 'en',
+  askBack: null,
+  told: null,
+  count: 3,
+  seats: [],
+  deck: 'stack',
+  picks: [],
+  dealProblem: null,
+  drawn: null,
+  drawKey: null,
+  turnId: null,
+  turned: 0,
+  at: 0,
+  check: null,
+  reading: NO_READING,
+  replies: [],
+  readingId: null,
+  kept: false,
+  careFrom: null,
+}
+
+/** 뒤집어 놓은 카드의 자리 수. 덱 전체다. */
+export const DECK_PLACES = 78
+const MIN_QUESTION = 3
+
+const oneLine = (s: string, max: number) => s.trim().replace(/\s+/g, ' ').slice(0, max)
+
+const care = (state: TableState): TableState => ({ ...state, step: 'care', careFrom: state.step })
+
+function askWith(state: TableState, question: string, uiLang: TableLang): TableState {
+  const readerLang = chatReplyLang(question, uiLang).lang
+  return {
+    ...initialTable,
+    count: state.count,
+    step: 'askBack',
+    question,
+    readerLang,
+    askBack: askBackFor(question),
+    seats: seatsFor(question, state.count),
+  }
+}
+
+function withPicks(state: TableState, places: readonly number[]): TableState {
+  const picks = [...state.picks]
+  for (const p of places) {
+    const ok = Number.isInteger(p) && p >= 0 && p < DECK_PLACES && !picks.includes(p)
+    if (ok && picks.length < state.count) picks.push(p)
+  }
+  return picks.length === state.picks.length ? state : { ...state, step: 'choose', picks }
+}
+
+const readingFor = (count: number): ReadingState => ({
+  ...NO_READING,
+  status: 'asked',
+  cards: Array.from({ length: count }, () => null),
+})
+
+function onStream(state: TableState, event: TableStreamEvent): TableState {
+  const { reading } = state
+  if (reading.status !== 'asked' && reading.status !== 'writing') return state
+  if (event.type === 'typing') {
+    return {
+      ...state,
+      reading: { ...reading, status: 'writing', typing: { index: event.index, text: event.text } },
+    }
+  }
+  if (event.type === 'card') {
+    if (event.index < 0 || event.index >= reading.cards.length) return state
+    const cards = reading.cards.map((c, i) => (i === event.index ? event.card : c))
+    return { ...state, reading: { ...reading, status: 'writing', cards, typing: null } }
+  }
+  const { cards, answer, degraded } = event.reading
+  // 대체 문구는 리딩이 아니다. 실패로 다루고, 환불 여부는 서버 말을 들은 뒤(READING_FAILED) 정한다.
+  if (degraded) return failReading(state, 'checking', 'error')
+  if (cards.length !== reading.cards.length) return state
+  return { ...state, reading: { ...reading, status: 'done', cards, answer, typing: null } }
+}
+
+function failReading(state: TableState, refund: RefundState, problem: DealProblem): TableState {
+  if (state.reading.status === 'idle' || state.reading.status === 'done') return state
+  return {
+    ...state,
+    reading: { ...readingFor(state.count), status: 'failed', refund, problem },
+  }
+}
+
+/** 이 카드의 글을 다 읽을 수 있는가. */
+export const cardReady = (state: TableState, index: number): boolean =>
+  Boolean(state.reading.cards[index])
+
+function next(state: TableState): TableState {
+  if (state.step !== 'read' || !cardReady(state, state.at)) return state
+  // 앞의 카드를 다시 보고 있었으면 그다음 열린 카드로.
+  if (state.at < state.turned - 1) return { ...state, at: state.at + 1 }
+  if (state.turned < state.count) return { ...state, step: 'turn', at: state.turned }
+  return { ...state, step: 'answer' }
+}
+
+function back(state: TableState): TableState {
+  switch (state.step) {
+    case 'care':
+      return { ...state, step: state.careFrom ?? 'ask', careFrom: null }
+    case 'split':
+      return { ...state, step: 'ask', split: null }
+    case 'askBack':
+      return { ...state, step: 'ask' }
+    case 'mix':
+      return { ...state, step: 'askBack', told: null, deck: 'stack' }
+    case 'choose':
+      return { ...state, step: 'mix', picks: [] }
+    case 'signIn':
+      return { ...state, step: 'choose' }
+    case 'read':
+      return state.at > 0 ? { ...state, at: state.at - 1 } : state
+    case 'answer':
+      return { ...state, step: 'read', at: state.count - 1 }
+    case 'keep':
+      return { ...state, step: 'answer' }
+    default:
+      // deal · turn 부터는 카드가 정해졌다. 되돌아가 다시 뽑지 않는다.
+      return state
+  }
+}
+
+export function tableReducer(state: TableState, event: TableEvent): TableState {
+  switch (event.type) {
+    case 'ASK': {
+      if (state.step !== 'ask') return state
+      const question = oneLine(event.question, LIMITS.question)
+      if (isDangerousQuestion(event.question)) return care(state)
+      if (question.length < MIN_QUESTION) return state
+      const split = twoQuestionsIn(question)
+      if (split) return { ...state, step: 'split', question, split }
+      return askWith(state, question, event.uiLang)
+    }
+    case 'FIRST_ONE':
+      if (state.step !== 'split' || !state.split) return state
+      return askWith(state, state.split[event.index], event.uiLang)
+    case 'TELL': {
+      if (state.step !== 'askBack' || event.answer.askId !== state.askBack?.id) return state
+      const { answer } = event
+      if (answer.kind !== 'own') return { ...state, step: 'mix', told: answer }
+      if (isDangerousQuestion(answer.text)) return care(state)
+      const own = oneLine(answer.text, LIMITS.ownAnswer)
+      const told: AskAnswer = own ? { ...answer, text: own } : { kind: 'skip', askId: answer.askId }
+      return { ...state, step: 'mix', told }
+    }
+    case 'COUNT':
+      if (state.step !== 'mix' && state.step !== 'choose') return state
+      if (event.count === state.count) return state
+      return {
+        ...state,
+        step: 'mix',
+        count: event.count,
+        seats: seatsFor(state.question, event.count),
+        picks: [],
+      }
+    case 'DECK':
+      if (state.step !== 'mix' && state.step !== 'choose') return state
+      return { ...state, deck: event.shape }
+    case 'CHOOSE':
+      if (state.step !== 'mix' && state.step !== 'choose') return state
+      return withPicks(state, [event.place])
+    case 'CHOOSE_REST':
+      if (state.step !== 'mix' && state.step !== 'choose') return state
+      return withPicks(state, event.places)
+    case 'PUT_BACK':
+      if (state.step !== 'choose' || state.picks.length === 0) return state
+      return { ...state, picks: state.picks.slice(0, -1) }
+    case 'PLACED':
+      if (state.step !== 'choose' || state.picks.length !== state.count) return state
+      return { ...state, step: event.signedIn ? 'deal' : 'signIn', dealProblem: null }
+    case 'SIGNED_IN':
+      return state.step === 'signIn' ? { ...state, step: 'deal', dealProblem: null } : state
+    case 'DEALT':
+      if (state.step !== 'deal' || event.cards.length !== state.count) return state
+      return {
+        ...state,
+        step: 'turn',
+        drawn: event.cards,
+        drawKey: event.drawKey,
+        dealProblem: null,
+      }
+    case 'DEAL_FAILED':
+      if (state.step !== 'deal') return state
+      if (event.problem === 'signIn') return { ...state, step: 'signIn' }
+      return { ...state, dealProblem: event.problem }
+    case 'DEAL_AGAIN':
+      return state.step === 'deal' && state.dealProblem ? { ...state, dealProblem: null } : state
+    case 'TURN': {
+      if (state.step !== 'turn' || state.turned >= state.count) return state
+      const first = state.turned === 0
+      return {
+        ...state,
+        step: 'read',
+        at: state.turned,
+        turned: state.turned + 1,
+        turnId: first ? event.turnId : state.turnId,
+        reading: first ? readingFor(state.count) : state.reading,
+      }
+    }
+    case 'STREAM':
+      return onStream(state, event.event)
+    case 'READING_FAILED': {
+      // 대체 문구로 이미 실패 표시가 됐어도, 환불 확인은 나중에 온다.
+      if (state.reading.status === 'failed') {
+        if (state.reading.refund !== 'checking') return state
+        return { ...state, reading: { ...state.reading, refund: event.refund } }
+      }
+      return failReading(state, event.refund, event.problem)
+    }
+    case 'TRY_AGAIN':
+      if (state.reading.status !== 'failed') return state
+      return { ...state, turnId: event.turnId, reading: readingFor(state.count) }
+    case 'CHECK':
+      if (state.step !== 'read' || state.at !== 0 || !cardReady(state, 0)) return state
+      if (state.count === 1 || state.turned > 1) return state
+      return { ...state, check: event.said }
+    case 'NEXT':
+      return next(state)
+    case 'LOOK_AT':
+      if (state.step !== 'read' && state.step !== 'answer' && state.step !== 'turn') return state
+      if (event.card < 0 || event.card >= state.turned) return state
+      return { ...state, step: 'read', at: event.card }
+    case 'REPLY': {
+      if (state.step !== 'answer' || state.reading.status !== 'done') return state
+      if (state.replies.some((r) => r.status === 'sending')) return state
+      if (isDangerousQuestion(event.text)) return care(state)
+      const said = oneLine(event.text, LIMITS.reply)
+      if (!said) return state
+      const kept = state.replies.filter((r) => r.status === 'done')
+      return { ...state, replies: [...kept, { said, status: 'sending', answer: '', refund: null }] }
+    }
+    case 'REPLY_DONE':
+    case 'REPLY_FAILED':
+      return {
+        ...state,
+        replies: state.replies.map((r) => {
+          if (r.status !== 'sending') return r
+          return event.type === 'REPLY_DONE'
+            ? { ...r, status: 'done', answer: event.answer }
+            : { ...r, status: 'failed', refund: event.refund }
+        }),
+      }
+    case 'READING_ID':
+      return event.readingId === state.readingId ? state : { ...state, readingId: event.readingId }
+    case 'KEEP':
+      if (state.step !== 'answer' || state.reading.status !== 'done') return state
+      return { ...state, step: 'keep', kept: true }
+    case 'CARE':
+      return state.step === 'care' ? state : care(state)
+    case 'BACK':
+      return back(state)
+    case 'RESTORE':
+      return state.step === 'ask' ? event.state : state
+    case 'START_OVER':
+      return initialTable
+  }
+}
+
+// ── 화면이 묻는 것들 ───────────────────────────────────────────────────────────
+
+/** 이 리딩의 값. 버튼에는 언제나 이 숫자를 적는다. */
+export const costOf = (count: number): number => tarotCreditCostFor(count)
+
+/** 지금 보고 있는 것을 리더가 아직 쓰고 있는가 → "Let me look at this one." */
+export function isWaiting(state: TableState): boolean {
+  const { status } = state.reading
+  if (status !== 'asked' && status !== 'writing') return false
+  if (state.step === 'read') return !cardReady(state, state.at)
+  return state.step === 'answer'
+}
+
+/** 답 끝의 마무리. 첫 카드에 뭐라고 했는지에 따라 다르고, 안 눌렀으면 "맞다" 쪽이다. */
+export function closingFor(state: TableState): string {
+  const answer = state.reading.answer
+  if (!answer) return ''
+  return state.check === 'no' ? answer.ifNot || answer.ifYes : answer.ifYes
+}
+
+/** "Not quite" 바로 뒤에 이어지는 말. */
+export const notQuiteFor = (state: TableState): string =>
+  state.check === 'no' ? (state.reading.cards[0]?.notQuite ?? '') : ''
