@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { getStoredBirthInfo } from '@/app/(main)/birthInfoStorage'
-import { BOTTOM_TOAST_STYLE } from '@/components/ui/bottomToastStyle'
-import { useBottomOverlay } from '@/hooks/useBottomOverlay'
+import { Button, IconButton } from '@/components/site/Button'
+import { EdgeCard } from '@/components/site/EdgeCard'
+import { CloseMark } from '@/components/site/icons'
 
 /**
  * "앱으로 설치하기" 안내 배너.
@@ -61,11 +62,6 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [showBanner, setShowBanner] = useState(false)
   const [variant, setVariant] = useState<'install' | 'ios'>('install')
-  // 떠 있는 동안 높이를 <html> 에 알려 메인 하단 입력창이 이 카드 바로 위에 서게 한다.
-  // data-bottom-card(globals.css): 폰에서 홈 입력창에 글을 쓰는 동안 잠시 비켜 주고,
-  // 쿠키 동의 배너가 떠 있으면 같은 자리에 겹치지 않게 배너가 닫힐 때까지 기다린다.
-  const bannerRef = useRef<HTMLDivElement>(null)
-  useBottomOverlay(bannerRef, showBanner)
 
   useEffect(() => {
     if (isStandalonePWA()) return
@@ -109,59 +105,32 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
 
   if (!showBanner) return null
 
+  const install = variant === 'install'
   return (
-    <div
-      ref={bannerRef}
+    <EdgeCard
       data-bottom-card="install"
-      role="dialog"
-      aria-label={t('pwa.installAriaLabel', 'Install as app')}
-      className="fixed z-[var(--z-notification)] mx-auto max-w-sm rounded-xl border border-[#e7e5e4] bg-white p-2.5 shadow-[0_16px_36px_rgba(28,25,23,0.14)]"
-      style={BOTTOM_TOAST_STYLE}
+      id="install-card"
+      title={
+        install
+          ? t('pwa.installTitle', 'Install DestinyPal as an app')
+          : t('pwa.iosTitle', 'Put DestinyPal on your home screen')
+      }
+      text={
+        install
+          ? t('pwa.installDescription', 'It gets its own icon, so you can open it right away.')
+          : t('pwa.iosGuide', 'In Safari, tap Share, then “Add to Home Screen”.')
+      }
+      cross={
+        <IconButton label={t('common.close', 'Close')} onClick={dismiss}>
+          <CloseMark />
+        </IconButton>
+      }
     >
-      <div className="flex items-start gap-2">
-        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[rgba(212,181,114,0.15)] text-base">
-          📱
-        </div>
-        <div className="flex-1">
-          <h3 className="text-[12.5px] font-semibold text-[#1c1917]">
-            {t('pwa.installTitle', 'Quick access — install as app')}
-          </h3>
-          <p className="mt-0.5 text-[11px] leading-snug text-[#57534e]">
-            {variant === 'install'
-              ? t(
-                  'pwa.installDescription',
-                  'Opens faster than the browser, and you can get answer notifications.'
-                )
-              : t('pwa.iosGuide', 'Tap the share icon (↑) below → "Add to Home Screen".')}
-          </p>
-          <div className="mt-2 flex items-center gap-2">
-            {variant === 'install' && (
-              <button
-                type="button"
-                onClick={handleInstall}
-                className="inline-flex items-center rounded-full bg-[#1c1917] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#3a3530]"
-              >
-                {t('pwa.installButton', 'Install')}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={dismiss}
-              className="text-[11px] font-medium text-[#a8a29e] hover:text-[#1c1917]"
-            >
-              {t('common.later', 'Later')}
-            </button>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={dismiss}
-          aria-label={t('common.close', 'Close')}
-          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a8a29e] transition hover:bg-[#f5f4f1] hover:text-[#1c1917]"
-        >
-          ✕
-        </button>
-      </div>
-    </div>
+      {install && (
+        <Button compact onClick={handleInstall}>
+          {t('pwa.installButton', 'Install')}
+        </Button>
+      )}
+    </EdgeCard>
   )
 }

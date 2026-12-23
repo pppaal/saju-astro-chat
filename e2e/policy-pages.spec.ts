@@ -77,6 +77,17 @@ test.describe('Policy Pages', () => {
       expect(hasRefundContent).toBe(true)
     })
 
+    test('prints dark ink on white paper, without black margins', async ({ page }) => {
+      await page.emulateMedia({ media: 'print' })
+      await page.goto('/policy/refund', { waitUntil: 'domcontentloaded' })
+      const printed = await page.evaluate(() => {
+        const { backgroundColor, colorScheme } = getComputedStyle(document.documentElement)
+        return { backgroundColor, colorScheme }
+      })
+      // With a dark scheme a browser paints the margins of the sheet black.
+      expect(printed).toEqual({ backgroundColor: 'rgb(255, 255, 255)', colorScheme: 'light' })
+    })
+
     test('should have refund conditions listed', async ({ page }) => {
       await page.goto('/policy/refund', { waitUntil: 'domcontentloaded' })
 
@@ -93,9 +104,8 @@ test.describe('Policy Pages', () => {
       const termsLink = page.locator('a[href*="terms"], a:has-text("이용약관")')
       if ((await termsLink.count()) > 0 && (await termsLink.first().isVisible())) {
         await termsLink.first().click()
-        await page.waitForTimeout(500)
-        await expect(page.locator('body')).toBeVisible()
-        expect(page.url()).toContain('terms')
+        await expect(page).toHaveURL(/\/policy\/terms/, { timeout: 30_000 })
+        await expect(page.locator('h1')).toHaveText(/Terms of Service|이용약관/)
       }
     })
 
@@ -110,11 +120,12 @@ test.describe('Policy Pages', () => {
 
   test.describe('Policy Footer Links', () => {
     test('should have policy links in footer', async ({ page }) => {
-      await page.goto('/', { waitUntil: 'domcontentloaded' })
+      await page.goto('/policy/privacy', { waitUntil: 'domcontentloaded' })
 
-      const footerLinks = page.locator('footer a')
-      const count = await footerLinks.count()
-      expect(count).toBeGreaterThan(0)
+      const footer = page.getByRole('contentinfo')
+      for (const path of ['/policy/terms', '/policy/privacy', '/policy/refund']) {
+        await expect(footer.locator(`a[href="${path}"]`)).toBeVisible()
+      }
     })
   })
 

@@ -70,3 +70,55 @@
   color: var(--site-ink);
   pointer-events: none;
 }
+
+/* The box, the tick that shows once it is ticked, and the words. */
+.tick {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: var(--site-gap-3);
+  align-items: center;
+  min-height: 48px;
+  color: var(--site-ink);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.tick > input {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border: 2px solid var(--site-ink);
+  border-radius: var(--site-corner);
+  cursor: inherit;
+}
+
+.tick > input:checked {
+  background: var(--site-ink);
+}
+
+.tick > svg {
+  position: absolute;
+  top: calc(50% - 11px);
+  left: 2px;
+  width: 22px;
+  height: 22px;
+  color: var(--site-paper);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.tick > input:checked + svg {
+  visibility: visible;
+}
+
+@media (forced-colors: active) {
+  .tick > input:checked {
+    background: CanvasText;
+  }
+
+  .tick svg {
+    color: Canvas;
+  }
+}

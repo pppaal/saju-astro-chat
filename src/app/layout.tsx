@@ -5,10 +5,11 @@ import './globals.css'
 import '../styles/mobile-touch.css'
 import '../components/site/tokens.css'
 import { OldShell, PaperHead, RootMain } from '@/components/site/RootParts'
+import { Toasts } from '@/components/site/Toast'
 import StarrySky from '@/components/ui/StarrySky'
 import BackButtonWrapper from '@/components/ui/BackButtonWrapper'
 import Footer from '@/components/ui/Footer'
-import { ErrorBoundaryProvider } from '@/components/providers/ErrorBoundaryProvider'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ConsentProvider } from '@/contexts/ConsentContext'
 import { ConsentBanner } from '@/components/consent/ConsentBanner'
 
@@ -299,7 +300,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <MicrosoftClarity clarityId={process.env.NEXT_PUBLIC_CLARITY_ID || ''} nonce={nonce} />
           </Suspense>
 
-          <ErrorBoundaryProvider>
+          <ErrorBoundary>
             <AuthProvider>
               <WebVitalsReporter />
               <Suspense fallback={null}>
@@ -315,11 +316,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <RootMain>{children}</RootMain>
                 <OldShell>
                   <Footer />
+                  <Toasts locale={serverLocale} />
                 </OldShell>
                 <ConsentBanner />
               </ClientProviders>
             </AuthProvider>
-          </ErrorBoundaryProvider>
+          </ErrorBoundary>
         </ConsentProvider>
       </body>
     </html>

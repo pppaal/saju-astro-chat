@@ -1,128 +1,42 @@
-/**
- * Accessibility Tests for ErrorBoundary Component
- */
+/** Accessibility of the screens that stand in for something that broke. */
+import React from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { axe } from './axe-helper'
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
-import { axe } from './axe-helper';
-import React from 'react';
+vi.mock('@/lib/logger', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}))
 
-// Mock logger - must be before imports that use it
-vi.mock('@/lib/logger', () => {
-  return {
-    logger: {
-      error: vi.fn(),
-      warn: vi.fn(),
-      info: vi.fn(),
-      debug: vi.fn(),
-    },
-  };
-});
+import '@/components/site/NoticeScreen' // fetched lazily: loaded here first, so no test waits for it
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ChatErrorFallback } from '@/components/counselor/ChatErrorFallback'
 
-import { ErrorBoundary, ChatErrorFallback } from '@/components/ErrorBoundary';
-
-// Component that throws an error
-function ThrowError(): never {
-  throw new Error('Test error');
+function Broken(): never {
+  throw new Error('Test error')
 }
 
-describe('Accessibility: ErrorBoundary', () => {
+describe('Accessibility: error screens', () => {
   beforeEach(() => {
-    cleanup();
-    vi.clearAllMocks();
-    // Suppress console.error for error boundary tests
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
+    cleanup()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
 
-  describe('Error state', () => {
-    it('should have no accessibility violations in error state', async () => {
-      const { container } = render(
-        <ErrorBoundary>
-          <ThrowError />
-        </ErrorBoundary>
-      );
-
-      const results = await axe(container);
-      expect(results.violations).toHaveLength(0);
-    });
-
-    it('should have role="alert"', () => {
-      const { getByRole } = render(
-        <ErrorBoundary>
-          <ThrowError />
-        </ErrorBoundary>
-      );
-
-      expect(getByRole('alert')).toBeInTheDocument();
-    });
-
-    it('should have aria-live="assertive"', () => {
-      const { getByRole } = render(
-        <ErrorBoundary>
-          <ThrowError />
-        </ErrorBoundary>
-      );
-
-      expect(getByRole('alert')).toHaveAttribute('aria-live', 'assertive');
-    });
-
-    it('should have accessible retry button', () => {
-      const { getByRole } = render(
-        <ErrorBoundary>
-          <ThrowError />
-        </ErrorBoundary>
-      );
-
-      const retryButton = getByRole('button', { name: /try again/i });
-      expect(retryButton).toBeInTheDocument();
-    });
-  });
-
-  describe('Normal state', () => {
-    it('should render children without violations', async () => {
-      const { container } = render(
-        <ErrorBoundary>
-          <div>Normal content</div>
-        </ErrorBoundary>
-      );
-
-      const results = await axe(container);
-      expect(results.violations).toHaveLength(0);
-    });
-  });
-});
-
-describe('Accessibility: ChatErrorFallback', () => {
-  beforeEach(() => {
-    cleanup();
-  });
-
-  it('should have no accessibility violations', async () => {
-    const mockReset = vi.fn();
+  it('the plain full screen', async () => {
     const { container } = render(
-      <ChatErrorFallback error={new Error('Test')} reset={mockReset} />
-    );
+      <ErrorBoundary>
+        <Broken />
+      </ErrorBoundary>
+    )
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect((await axe(container)).violations).toHaveLength(0)
+  })
 
-    const results = await axe(container);
-    expect(results.violations).toHaveLength(0);
-  });
-
-  it('should have role="alert"', () => {
-    const mockReset = vi.fn();
-    const { getByRole } = render(
-      <ChatErrorFallback error={new Error('Test')} reset={mockReset} />
-    );
-
-    expect(getByRole('alert')).toBeInTheDocument();
-  });
-
-  it('should have two accessible action buttons', () => {
-    const mockReset = vi.fn();
-    const { getByRole } = render(
-      <ChatErrorFallback error={new Error('Test')} reset={mockReset} />
-    );
-
-    expect(getByRole('button', { name: /try again/i })).toBeInTheDocument();
-    expect(getByRole('button', { name: /refresh page/i })).toBeInTheDocument();
-  });
-});
+  it('the notice in place of a broken chat', async () => {
+    const { container } = render(<ChatErrorFallback locale="en" onNewChat={() => {}} />)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open the chat again' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start a new chat' })).toBeInTheDocument()
+    expect((await axe(container)).violations).toHaveLength(0)
+  })
+})

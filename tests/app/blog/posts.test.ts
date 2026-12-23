@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { groupPosts, postArt, postNextStep, shortName } from '@/app/blog/posts'
 import { BLOG_WORDS } from '@/app/blog/words'
 import { INK_ART_SIZES } from '@/components/site/inkArtFiles'
+import { NEXT_STEPS } from '@/components/site/nextSteps'
 import { blogPosts } from '@/data/blog-posts'
+import { getCategoryRoute } from '@/lib/constants/routes'
 
 const { guides, cards, pillars } = groupPosts(blogPosts)
 const bySlug = (slug: string) => blogPosts.find((post) => post.slug === slug)!
@@ -74,5 +76,14 @@ describe('the posts of the blog', () => {
     expect(steps('understanding-western-astrology-birth-chart')).toBe('ask')
     expect(steps('compatibility-astrology-relationship-guide')).toBe('match')
     expect(postNextStep({ slug: 'saju-2026-year-of-the-horse', category: 'Saju' })).toBe('year')
+  })
+
+  it('have words for the quieter link under it, the page of the topic', () => {
+    for (const post of blogPosts) {
+      const topicPage = getCategoryRoute(post.category)
+      if (NEXT_STEPS[postNextStep(post)].href === topicPage) continue
+      expect(BLOG_WORDS.en.also[topicPage], post.slug).toBeTruthy()
+      expect(BLOG_WORDS.ko.also[topicPage], post.slug).toBeTruthy()
+    }
   })
 })

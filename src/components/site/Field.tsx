@@ -1,5 +1,5 @@
 import { useId, type ComponentProps, type ReactNode } from 'react'
-import { DownMark } from './icons'
+import { CheckMark, DownMark } from './icons'
 import styles from './Field.module.css'
 
 interface FieldWords {
@@ -72,6 +72,17 @@ export function SelectField({
         <DownMark />
       </span>
     </Field>
+  )
+}
+
+/** A box to tick, with its words beside it. A tap anywhere on the row ticks it. */
+export function TickField({ children, ...native }: Omit<Native<'input'>, 'type'>) {
+  return (
+    <label className={styles.tick}>
+      <input type="checkbox" {...native} />
+      <CheckMark />
+      <span>{children}</span>
+    </label>
   )
 }
 

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
 import { SmartLink } from './SmartLink'
 import styles from './site.module.css'
 
@@ -21,7 +21,8 @@ const KIND: Record<ButtonKind, string> = {
   quiet: styles.buttonQuiet,
 }
 
-function look({ kind = 'main', wide, compact }: Omit<ButtonLook, 'children'>): string {
+/** The class names alone, for the sign-in panel, which the old screens dress in their own way. */
+export function buttonLook({ kind = 'main', wide, compact }: Omit<ButtonLook, 'children'>): string {
   return [styles.button, KIND[kind], wide && styles.buttonWide, compact && styles.buttonCompact]
     .filter(Boolean)
     .join(' ')
@@ -31,10 +32,16 @@ export interface ButtonProps
   extends
     ButtonLook,
     Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'className' | 'style' | 'children'> {
-  /** Work is running: the button can't be pressed and shows busyLabel. */
+  /**
+   * Work is running: the button can't be pressed and shows busyLabel. It keeps the keyboard focus,
+   * which a disabled button would lose, so it says aria-disabled instead.
+   */
   busy?: boolean
   busyLabel?: string
 }
+
+/** Pressing it again does nothing, and does not send its form a second time. */
+const stay = (event: MouseEvent) => event.preventDefault()
 
 export function Button({
   kind,
@@ -43,7 +50,7 @@ export function Button({
   busy = false,
   busyLabel,
   type = 'button',
-  disabled,
+  onClick,
   children,
   ...rest
 }: ButtonProps) {
@@ -51,9 +58,10 @@ export function Button({
     <button
       {...rest}
       type={type}
-      disabled={disabled || busy}
+      aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
-      className={look({ kind, wide, compact })}
+      onClick={busy ? stay : onClick}
+      className={buttonLook({ kind, wide, compact })}
     >
       {busy && busyLabel ? busyLabel : children}
     </button>
@@ -86,7 +94,7 @@ export interface ButtonLinkProps extends ButtonLook {
 /** Looks like a button, goes somewhere. */
 export function ButtonLink({ kind, wide, compact, children, ...link }: ButtonLinkProps) {
   return (
-    <SmartLink {...link} className={look({ kind, wide, compact })}>
+    <SmartLink {...link} className={buttonLook({ kind, wide, compact })}>
       {children}
     </SmartLink>
   )

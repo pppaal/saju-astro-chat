@@ -2,20 +2,23 @@ import { Fragment, type ReactNode } from 'react'
 import styles from './reading.module.css'
 
 export interface ArticleProps {
+  /** Only for a very long text, a <Contents>: beside it on a wide screen, folded above it on a phone. */
+  contents?: ReactNode
   /** The one next step, a <NextStep>: beside the text on a wide screen, after it on a phone. */
-  next: ReactNode
+  next?: ReactNode
   /** What else there is to read, under both. */
   more?: ReactNode
   children: ReactNode
 }
 
 /** The inside of every page people come to read: the text, one next step, then what else there is. */
-export function Article({ next, more, children }: ArticleProps) {
+export function Article({ contents, next, more, children }: ArticleProps) {
   return (
     <>
       <div className={styles.article}>
+        {contents}
         <article>{children}</article>
-        <div>{next}</div>
+        {next && <div>{next}</div>}
       </div>
       {more}
     </>
@@ -25,11 +28,14 @@ export function Article({ next, more, children }: ArticleProps) {
 /** Small facts under a title: where it belongs, the date, how long it takes to read. */
 export function Facts({ items }: { items: readonly ReactNode[] }) {
   return (
-    <p className={styles.facts}>
+    <p className={`${styles.facts} ${styles.factRow}`}>
       {items.map((item, i) => (
         <Fragment key={i}>
-          {i > 0 && <span className={styles.dot}> · </span>}
-          {item}
+          {i > 0 && ' '}
+          <span className={styles.fact}>
+            {i > 0 && <span className={styles.dot}>· </span>}
+            {item}
+          </span>
         </Fragment>
       ))}
     </p>

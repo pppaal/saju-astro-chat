@@ -1,5 +1,6 @@
 /** The parts for pages people come to read, and form fields. */
 import { cleanup, render, screen, within } from '@testing-library/react'
+import type { ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const yearReport = vi.hoisted(() => ({ on: true }))
@@ -7,6 +8,14 @@ vi.mock('@/lib/destiny/yearReport/config', async (original) => ({
   ...(await original<typeof import('@/lib/destiny/yearReport/config')>()),
   isYearReportEnabled: () => yearReport.on,
 }))
+vi.mock('next/link', async (original) => {
+  const { default: Link } = await original<typeof import('next/link')>()
+  return {
+    default: (props: ComponentProps<typeof Link>) => (
+      <Link data-prefetch={String(props.prefetch)} {...props} />
+    ),
+  }
+})
 
 import { animalArt } from '@/components/site/animalArt'
 import { Article, Facts, Verdict } from '@/components/site/Article'
@@ -74,7 +83,14 @@ describe('Article', () => {
         <Verdict value={4}>Today: Good</Verdict>
       </>
     )
-    expect(container.querySelector('p')?.textContent).toBe('Blog · June 11, 2026 · 3 min read')
+    const line = container.querySelector('p')!
+    expect(line.textContent).toBe('Blog · June 11, 2026 · 3 min read')
+    // A dot belongs to the fact after it, so a line that wraps never ends with one.
+    expect([...line.children].map((fact) => fact.textContent)).toEqual([
+      'Blog',
+      '· June 11, 2026',
+      '· 3 min read',
+    ])
     const meter = container.querySelector('[aria-hidden]')!
     expect(meter.children).toHaveLength(5)
     expect(meter.querySelectorAll('[data-full]')).toHaveLength(4)
@@ -91,7 +107,15 @@ describe('lists', () => {
     rerender(<ReadList items={items} as="h2" />)
     expect(row().closest('h2')).toBeTruthy()
     rerender(<NameList items={[{ href: '/blog/a', label: 'Gapja', note: 'Wood Rat' }]} />)
-    expect(screen.getByRole('link').textContent).toBe('GapjaWood Rat')
+    expect(screen.getByRole('link').textContent).toBe('Gapja Wood Rat')
+  })
+
+  it('ask the server for nothing before a tap when there are many short names', () => {
+    render(<ReadList items={[{ href: '/calendar', title: 'Calendar', text: 'Your days.' }]} />)
+    expect(screen.getByRole('link').getAttribute('data-prefetch')).toBe('undefined')
+    cleanup()
+    render(<NameList items={[{ href: '/blog/a', label: 'Gapja' }]} />)
+    expect(screen.getByRole('link').getAttribute('data-prefetch')).toBe('false')
   })
 })
 

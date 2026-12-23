@@ -17,7 +17,10 @@
 // 그대로 싣는다 — SW 가 응답(헤더 포함)을 통째로 캐시하므로 캐시본의 CSP nonce 와 본문 nonce 가
 // 항상 짝이 맞는다. nonce 가 없으면(CSP 없는 응답) 속성을 생략한다.
 
+import { PLAIN_CSS } from '@/components/site/PlainScreen'
 import { enabledLocale, type AppLocale } from '@/i18n/localeSwitch'
+import { PAPER } from '@/lib/social/cardDesign/ink/tokens'
+import { OFFLINE_ART } from './offlineArt'
 
 export interface OfflineCopy {
   /** <title> */
@@ -40,7 +43,7 @@ export const OFFLINE_COPY: Record<AppLocale, OfflineCopy> = {
     retry: 'Try again',
     checking: 'Checking your connection…',
     stillOffline: 'Still offline. We’ll reload as soon as the connection is back.',
-    backOnline: 'Back online — reloading…',
+    backOnline: 'You’re back online. Reloading…',
     safeNote: 'Your account and credits are stored safely on our servers.',
   },
   ko: {
@@ -50,7 +53,7 @@ export const OFFLINE_COPY: Record<AppLocale, OfflineCopy> = {
     retry: '다시 시도',
     checking: '연결을 확인하는 중…',
     stillOffline: '아직 오프라인이에요. 연결되는 대로 바로 새로고침할게요.',
-    backOnline: '다시 연결됐어요 — 새로고침하는 중…',
+    backOnline: '다시 연결됐어요. 새로고침하는 중…',
     safeNote: '계정과 크레딧은 서버에 안전하게 보관돼 있어요.',
   },
 }
@@ -108,20 +111,21 @@ var btn=document.getElementById('offline-retry');
 var msg=document.getElementById('offline-status');
 var busy=false,done=false;
 function say(t){if(msg){msg.textContent=t||'';}}
+function wait(on){if(btn){btn.setAttribute('aria-disabled',on?'true':'false');}}
 function go(){
   if(done)return;done=true;say(T.backOnline);
-  if(btn){btn.disabled=true;}
+  wait(true);
   setTimeout(function(){
     if(location.pathname==='/offline'){location.replace('/');}else{location.reload();}
   },400);
 }
 function probe(manual){
   if(busy||done)return;busy=true;
-  if(manual){say(T.checking);if(btn){btn.disabled=true;}}
+  if(manual){say(T.checking);wait(true);}
   var finished=false;
   function fail(){
     if(finished)return;finished=true;busy=false;
-    if(btn){btn.disabled=false;}
+    wait(false);
     if(manual){say(T.stillOffline);}
   }
   var timer=setTimeout(fail,5000);
@@ -144,29 +148,11 @@ document.addEventListener('visibilitychange',function(){
 });
 })();`
 
-const WIFI_OFF_ICON = `<svg width="88" height="88" viewBox="0 0 24 24" fill="none" stroke="#d4b572" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.364 5.636a9 9 0 010 12.728m0 0l-2.829-2.829m2.829 2.829L21 21M15.536 8.464a5 5 0 010 7.072m0 0l-2.829-2.829m-4.243 2.829a5 5 0 01-.707-7.364m1.414 5.95l-2.829 2.829m0 0l-3.536 3.536M3 3l3.536 3.536"/></svg>`
-
-const OFFLINE_STYLE = `
-*{box-sizing:border-box}
-html,body{margin:0;padding:0}
-body{min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;
-  padding:24px 16px;background:linear-gradient(180deg,#0f172a 0%,#1e293b 100%);color:#e2e8f0;
-  font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
-  -webkit-text-size-adjust:100%;text-align:center}
-main{width:100%;max-width:420px}
-.brand{font-weight:700;letter-spacing:.02em;color:#e8cc8a;font-size:15px;margin:0 0 28px}
-.icon{margin:0 auto 24px;display:block}
-h1{font-size:28px;line-height:1.25;margin:0 0 12px;color:#fff;font-weight:700}
-p{margin:0}
-.body{font-size:16px;line-height:1.6;color:#cbd5e1;margin:0 0 28px}
-button{appearance:none;border:0;cursor:pointer;min-height:48px;min-width:160px;padding:12px 28px;
-  border-radius:999px;background:#d4b572;color:#1c1917;font-size:16px;font-weight:600;font-family:inherit}
-button:hover{background:#e8cc8a}
-button:focus-visible{outline:2px solid #e8cc8a;outline-offset:3px}
-button:disabled{opacity:.6;cursor:default}
-.status{min-height:24px;margin:16px 0 0;font-size:14px;line-height:1.5;color:#e8cc8a}
-.note{margin:32px 0 0;padding:14px 16px;border:1px solid #334155;border-radius:12px;
-  background:rgba(30,41,59,.6);font-size:14px;line-height:1.5;color:#94a3b8}
+// 앱이 통째로 깨졌을 때의 마지막 화면(PlainScreen)과 같은 모양 + 이 문서에만 있는 것.
+const OFFLINE_STYLE = `${PLAIN_CSS}html{-webkit-text-size-adjust:100%}
+body{margin:0}
+.dp-plain svg{width:auto;height:clamp(110px,26vh,220px)}
+#offline-status{min-height:3em;margin-bottom:12px}
 `
 
 /** 자체 완결 오프라인 HTML 문서. */
@@ -180,19 +166,21 @@ export function renderOfflineHtml(opts: { locale: AppLocale; nonce?: string | nu
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0f172a">
+<meta name="theme-color" content="${PAPER}">
 <title>${escapeHtml(copy.title)}</title>
 <style>${OFFLINE_STYLE}</style>
 </head>
 <body>
-<main>
-<p class="brand">DestinyPal</p>
-<span class="icon">${WIFI_OFF_ICON}</span>
+<main class="dp-plain">
+<p class="dp-brand">DestinyPal</p>
+<div>
+${OFFLINE_ART.replace('<svg ', '<svg aria-hidden="true" ')}
 <h1>${escapeHtml(copy.heading)}</h1>
-<p class="body">${escapeHtml(copy.body)}</p>
-<button type="button" id="offline-retry">${escapeHtml(copy.retry)}</button>
-<p class="status" id="offline-status" role="status" aria-live="polite"></p>
-<p class="note">${escapeHtml(copy.safeNote)}</p>
+<p>${escapeHtml(copy.body)}</p>
+<div class="dp-go"><button type="button" id="offline-retry">${escapeHtml(copy.retry)}</button></div>
+<p id="offline-status" role="status" aria-live="polite"></p>
+<p>${escapeHtml(copy.safeNote)}</p>
+</div>
 </main>
 <script${nonceAttr}>window.__OFFLINE_COPY__=${scriptJson({
     checking: copy.checking,

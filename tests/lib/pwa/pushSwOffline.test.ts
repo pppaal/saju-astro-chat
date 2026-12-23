@@ -1,6 +1,6 @@
 /**
  * public/push-sw.js 오프라인 폴백(FX-10) — 실제 SW 파일을 가짜 SW 전역에서 실행해 본다.
- *  - 캐시 이름을 올려(v2) 옛 한국어 /offline 캐시를 activate 에서 지운다.
+ *  - 캐시 이름을 올려(v3) 옛 디자인의 /offline 캐시를 activate 에서 지운다.
  *  - 설치 때 /offline 을 HTTP 캐시 우회 + Accept: text/html 로 프리캐시한다.
  *  - 페이지 이동이 네트워크 오류면 캐시된 /offline 을 준다(Vary 무시). 그 외 요청은 건드리지 않는다.
  */
@@ -18,7 +18,7 @@ function loadSw(fetchImpl: (req: unknown) => Promise<unknown>) {
   const cachedOffline = { marker: 'cached-offline' }
   const caches = {
     open: vi.fn().mockResolvedValue(cache),
-    keys: vi.fn().mockResolvedValue(['destinypal-offline-v1', 'destinypal-offline-v2', 'other']),
+    keys: vi.fn().mockResolvedValue(['destinypal-offline-v2', 'destinypal-offline-v3', 'other']),
     delete: vi.fn().mockResolvedValue(true),
     match: vi.fn().mockResolvedValue(cachedOffline),
   }
@@ -63,21 +63,21 @@ async function runWaitUntil(listener: Listener, extra: Record<string, unknown> =
 }
 
 describe('push-sw.js offline fallback', () => {
-  it('install: /offline 을 v2 캐시에 Accept: text/html + cache:reload 로 프리캐시', async () => {
+  it('install: /offline 을 v3 캐시에 Accept: text/html + cache:reload 로 프리캐시', async () => {
     const sw = loadSw(vi.fn())
     await runWaitUntil(sw.listeners.install)
-    expect(sw.caches.open).toHaveBeenCalledWith('destinypal-offline-v2')
+    expect(sw.caches.open).toHaveBeenCalledWith('destinypal-offline-v3')
     const req = sw.cache.add.mock.calls[0][0] as { url: string; init: Record<string, unknown> }
     expect(req.url).toBe('/offline')
     expect(req.init).toMatchObject({ cache: 'reload', headers: { Accept: 'text/html' } })
     expect(sw.self.skipWaiting).toHaveBeenCalled()
   })
 
-  it('activate: 옛 한국어 캐시(v1)와 다른 캐시를 지우고 v2 만 남긴다', async () => {
+  it('activate: 옛 디자인 캐시(v2)와 다른 캐시를 지우고 v3 만 남긴다', async () => {
     const sw = loadSw(vi.fn())
     await runWaitUntil(sw.listeners.activate)
     const deleted = sw.caches.delete.mock.calls.map((c) => c[0])
-    expect(deleted).toEqual(['destinypal-offline-v1', 'other'])
+    expect(deleted).toEqual(['destinypal-offline-v2', 'other'])
   })
 
   it('fetch: 오프라인 페이지 이동이면 캐시된 /offline 을 준다(Vary 무시)', async () => {

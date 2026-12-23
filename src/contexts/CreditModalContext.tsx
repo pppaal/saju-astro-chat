@@ -1,9 +1,10 @@
 'use client'
 
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react'
-import CreditDepletedModal from '@/components/ui/CreditDepletedModal'
+import { lazyWindow } from '@/components/site/lazyWindow'
 import { CREDIT_MODAL_EVENT, type CreditModalKind } from '@/lib/api/ApiClient'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
+import { rememberCheckoutReturn } from '@/lib/payments/checkoutReturn'
 
 interface CreditModalContextType {
   showDepleted: () => void
@@ -12,6 +13,17 @@ interface CreditModalContextType {
 }
 
 const CreditModalContext = createContext<CreditModalContextType | null>(null)
+
+/** 창의 코드를 못 받았을 때(그 사이 배포) — 요금 페이지에서 같은 일을 할 수 있다. */
+function ToPricingPage() {
+  useEffect(() => {
+    rememberCheckoutReturn()
+    window.location.assign('/pricing')
+  }, [])
+  return null
+}
+
+const CreditWindow = lazyWindow(() => import('@/components/ui/CreditDepletedModal'), ToPricingPage)
 
 export function CreditModalProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -72,12 +84,9 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
   return (
     <CreditModalContext.Provider value={{ showDepleted, showLowCredits, checkAndShowModal }}>
       {children}
-      <CreditDepletedModal
-        isOpen={isOpen}
-        onClose={close}
-        type={modalType}
-        remainingCredits={remainingCredits}
-      />
+      {isOpen && (
+        <CreditWindow onClose={close} type={modalType} remainingCredits={remainingCredits} />
+      )}
     </CreditModalContext.Provider>
   )
 }

@@ -73,13 +73,13 @@ export const NEXT_STEPS: Record<
   ask: {
     href: '/destiny-counselor',
     en: {
-      title: 'What about your own chart?',
+      title: 'Have a question of your own?',
       text: 'Ask in your own words. Our code reads your saju and your birth chart, and an AI puts the answer into plain words.',
       button: 'Ask a question',
       note: `You sign in for free to get the answer. New accounts get ${questions} questions.`,
     },
     ko: {
-      title: '내 차트는 어떨까요?',
+      title: '따로 궁금한 게 있나요?',
       text: '궁금한 걸 그대로 적어 보세요. 코드가 사주와 출생 차트를 읽고, AI가 쉬운 말로 풀어 드려요.',
       button: '질문하기',
       note: `답을 받을 때 무료로 로그인해요. 새로 가입하면 질문 ${questions}개를 드려요.`,

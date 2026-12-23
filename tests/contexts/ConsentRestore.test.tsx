@@ -31,10 +31,6 @@ vi.mock('@/i18n/I18nProvider', () => ({
   }),
 }))
 
-vi.mock('@/components/consent/consentBanner.module.css', () => ({
-  default: new Proxy({}, { get: (_, prop) => String(prop) }),
-}))
-
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),

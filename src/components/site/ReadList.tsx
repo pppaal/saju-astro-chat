@@ -28,7 +28,9 @@ export function ReadList({
         <li key={href}>
           {art && <InkArt name={art} height={72} />}
           <Heading className={site.h3}>
-            <SmartLink href={href}>{title}</SmartLink>
+            <SmartLink href={href} className={site.linkAll}>
+              {title}
+            </SmartLink>
           </Heading>
           {facts && <p className={styles.facts}>{facts}</p>}
           {text && <p>{text}</p>}

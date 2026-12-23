@@ -1,5 +1,6 @@
 import { SmartLink } from './SmartLink'
 import styles from './PriceList.module.css'
+import site from './site.module.css'
 
 export interface PriceListItem {
   label: string
@@ -14,7 +15,15 @@ export function PriceList({ items }: { items: readonly PriceListItem[] }) {
     <dl className={styles.priceList}>
       {items.map(({ label, price, href }) => (
         <div key={label}>
-          <dt>{href ? <SmartLink href={href}>{label}</SmartLink> : label}</dt>
+          <dt>
+            {href ? (
+              <SmartLink href={href} className={`${site.textLink} ${site.linkAll}`}>
+                {label}
+              </SmartLink>
+            ) : (
+              label
+            )}
+          </dt>
           <dd>{price}</dd>
         </div>
       ))}

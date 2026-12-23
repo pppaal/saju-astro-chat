@@ -1,198 +1,247 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+/** The policies: every legal word is on the page, every section keeps its address, every link leads somewhere. */
+import { cleanup } from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import PolicyDocument, { type PolicyDocumentProps } from '@/app/policy/_components/PolicyDocument'
+import { readPolicyText, splitLabel } from '@/app/policy/_components/policyText'
+import * as privacyLayout from '@/app/policy/privacy/layout'
+import PrivacyPage from '@/app/policy/privacy/page'
+import * as refundLayout from '@/app/policy/refund/layout'
+import RefundPage from '@/app/policy/refund/page'
+import * as termsLayout from '@/app/policy/terms/layout'
+import TermsPage from '@/app/policy/terms/page'
+import { SUPPORT_EMAIL } from '@/lib/config/contact'
+import { deadLinks, linksIn, showPage } from '../../helpers/sitePage'
 
-const mockI18n = {
-  locale: 'en' as 'en' | 'ko',
-  // t(path, fallback) → return the fallback so the localized strings show.
-  t: (_path: string, fallback?: string) => fallback ?? _path,
-}
-vi.mock('@/i18n/I18nProvider', () => ({
-  useI18n: () => mockI18n,
-}))
+const site = vi.hoisted(() => ({ locale: 'en' as 'en' | 'ko' }))
 
-vi.mock('@/app/policy/_components/policyDocument.module.css', () => ({
-  default: new Proxy({}, { get: (_t, k: string) => k }),
-}))
-
-vi.mock('@/components/ui/ScrollToTop', () => ({
-  default: ({ label }: any) => <button data-testid="scroll-to-top">{label}</button>,
-}))
-
-import PolicyDocument, {
-  type PolicySection,
-  type PolicyQuickSummary,
-} from '@/app/policy/_components/PolicyDocument'
-
-const sections: PolicySection[] = [
-  {
-    id: 'intro',
-    title: 'Introduction',
-    titleKo: '소개',
-    body: 'English intro body',
-    bodyKo: '한국어 소개 본문',
-  },
-  {
-    id: 'data',
-    title: 'Data Use',
-    titleKo: '데이터 사용',
-    body: 'How we use data',
-    bodyKo: '데이터 사용 방법',
-  },
-  {
-    id: 'refund',
-    title: 'Refund Policy',
-    titleKo: '환불 정책',
-    body: 'Strict refund body',
-    bodyKo: '엄격한 환불 본문',
-    strict: true,
-  },
-]
-
-const quickSummary: PolicyQuickSummary = {
-  en: ['Summary line one', 'Summary line two'],
-  ko: ['요약 한 줄', '요약 두 줄'],
-}
-
-function baseProps(overrides: Record<string, unknown> = {}) {
-  return {
-    titleKey: 'policy.terms.title',
-    titleFallbackEn: 'Terms of Service',
-    titleFallbackKo: '이용약관',
-    effectiveDate: '2026-01-01',
-    contactEmail: 'legal@destinypal.com',
-    sections,
-    ...overrides,
-  }
-}
-
-beforeEach(() => {
-  mockI18n.locale = 'en'
+// Korean is switched off on the site. It is on here, so that both texts are checked.
+vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/i18n/localeSwitch')>()
+  return { ...original, ...original.createLocalePolicy(true) }
 })
+vi.mock('next/headers', () => ({
+  headers: vi.fn(async () => new Headers({ 'x-locale': site.locale })),
+  cookies: vi.fn(),
+}))
+vi.mock('next/navigation', () => ({ usePathname: vi.fn(() => '/policy/terms') }))
+vi.mock('next-auth/react', () => ({
+  useSession: vi.fn(() => ({ data: null, status: 'unauthenticated' })),
+  signIn: vi.fn(),
+  signOut: vi.fn(),
+  getProviders: vi.fn(async () => ({})),
+}))
+
+/** Links from outside point at these addresses, so they stay as they are. */
+const POLICIES = {
+  terms: {
+    page: TermsPage,
+    layout: termsLayout,
+    titles: { en: 'Terms of Service', ko: '이용약관' },
+    ids: 'agreement definitions eligibility service acceptable-use ip billing disclaimer third-party conduct privacy termination changes dispute indemnification misc contact',
+  },
+  privacy: {
+    page: PrivacyPage,
+    layout: privacyLayout,
+    titles: { en: 'Privacy Policy', ko: '개인정보처리방침' },
+    ids: 'overview information-we-collect how-we-collect how-we-use retention sharing international-transfers rights cookies security children controller-and-complaints adsense changes',
+  },
+  refund: {
+    page: RefundPage,
+    layout: refundLayout,
+    titles: { en: 'Refunds and Billing Policy', ko: '환불 및 결제 정책' },
+    ids: 'overview credit-pack-purchases ai-reading-no-refunds exceptions chargebacks termination price-changes consumer-rights contact',
+  },
+}
+type Name = keyof typeof POLICIES
+const names = Object.keys(POLICIES) as Name[]
+const everyPage = names.flatMap((name) =>
+  (['en', 'ko'] as const).map((locale) => ({ name, locale }))
+)
+
+const propsOf = (name: Name) => (POLICIES[name].page() as ReactElement<PolicyDocumentProps>).props
+
+async function show(name: Name, locale: 'en' | 'ko' = 'en') {
+  site.locale = locale
+  const page = showPage(await PolicyDocument(propsOf(name)))
+  return page.querySelector('main') as HTMLElement
+}
+
+/** The legal text without what only gives it a shape: white space and the stars around bold words. */
+const bare = (text: string | null) => (text ?? '').replace(/\*\*|\s+/g, '')
+
+/** A piece of the page as it stands in the source: with the marks in front of the points of a list. */
+function asWritten(node: Node, mark?: string): string {
+  if (!(node instanceof Element) || !node.matches('ul, ol, li')) return node.textContent ?? ''
+  if (node.matches('li')) {
+    return mark + [...node.childNodes].map((child) => asWritten(child, '•')).join('')
+  }
+  return [...node.children]
+    .map((li, i) => asWritten(li, node.matches('ol') ? `${i + 1}.` : (mark ?? '-')))
+    .join('')
+}
+
+/** Everything under a headline, up to the next one. The last line of the page stands on its own. */
+function under(headline: Element): string {
+  const pieces: Element[] = []
+  let next = headline.nextElementSibling
+  for (; next && next.tagName !== 'H2'; next = next.nextElementSibling) pieces.push(next)
+  if (!next) pieces.pop()
+  return pieces.map((piece) => asWritten(piece)).join('')
+}
+
+const headlines = (main: HTMLElement) => [...main.querySelectorAll('h2[id]')]
 
 afterEach(() => {
   cleanup()
+  site.locale = 'en'
 })
 
-describe('PolicyDocument', () => {
-  it('renders the English title, eyebrow default, effective date and contact', () => {
-    render(<PolicyDocument {...baseProps()} />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Terms of Service' })).toBeInTheDocument()
-    expect(screen.getByText('DESTINYPAL · LEGAL')).toBeInTheDocument()
-    // Effective date appears in the meta row and again in the footer addendum.
-    expect(screen.getAllByText('2026-01-01', { exact: false }).length).toBeGreaterThan(0)
-    expect(screen.getByText('legal@destinypal.com')).toBeInTheDocument()
-    expect(screen.getByText('Effective date:')).toBeInTheDocument()
-    expect(screen.getByText('Contact:')).toBeInTheDocument()
-  })
+describe('the policies', () => {
+  it.each(everyPage)('$name in $locale says every word of its text, in order', async (page) => {
+    const { name, locale } = page
+    const main = await show(name, locale)
+    const { sections, effectiveDate } = propsOf(name)
 
-  it('renders all non-strict section titles and bodies with numbering', () => {
-    render(<PolicyDocument {...baseProps()} />)
-    expect(screen.getByRole('heading', { level: 2, name: 'Introduction' })).toBeInTheDocument()
-    expect(screen.getByText('English intro body')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 2, name: 'Data Use' })).toBeInTheDocument()
-    expect(screen.getByText('How we use data')).toBeInTheDocument()
-    // Numbering is zero-padded § labels.
-    expect(screen.getByText('§ 01')).toBeInTheDocument()
-    expect(screen.getByText('§ 02')).toBeInTheDocument()
-    expect(screen.getByText('§ 03')).toBeInTheDocument()
-  })
-
-  it('renders strict sections inside a collapsible details/summary', () => {
-    render(<PolicyDocument {...baseProps()} />)
-    // Strict section title appears in the TOC and in the summary; the Expand
-    // hint and the absence of an h2 confirm the collapsible rendering.
-    expect(screen.getAllByText('Refund Policy').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText('Expand')).toBeInTheDocument()
-    expect(screen.getByText('Strict refund body')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 2, name: 'Refund Policy' })).toBeNull()
-  })
-
-  it('renders Korean titles/bodies and labels when locale is ko', () => {
-    mockI18n.locale = 'ko'
-    render(<PolicyDocument {...baseProps()} />)
-    expect(screen.getByRole('heading', { level: 1, name: '이용약관' })).toBeInTheDocument()
-    expect(screen.getAllByText('소개').length).toBeGreaterThan(0)
-    expect(screen.getByText('한국어 소개 본문')).toBeInTheDocument()
-    expect(screen.getByText('시행일:')).toBeInTheDocument()
-    expect(screen.getByText('문의:')).toBeInTheDocument()
-    expect(screen.getAllByText('환불 정책').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText('자세히 보기')).toBeInTheDocument()
-  })
-
-  it('renders the table of contents links (desktop + mobile) for every section', () => {
-    render(<PolicyDocument {...baseProps()} />)
-    // Each section id appears in both the aside TOC and the mobile details TOC.
-    const introLinks = screen.getAllByRole('link', { name: 'Introduction' })
-    expect(introLinks.length).toBe(2)
-    expect(introLinks[0].getAttribute('href')).toBe('#intro')
-  })
-
-  it('handles a TOC click: scrolls into view and updates history hash', () => {
-    const scrollIntoView = vi.fn()
-    const el = document.createElement('section')
-    el.id = 'data'
-    ;(el as any).scrollIntoView = scrollIntoView
-    const getById = vi
-      .spyOn(document, 'getElementById')
-      .mockImplementation((id) => (id === 'data' ? el : null))
-    const replaceState = vi.spyOn(history, 'replaceState').mockImplementation(() => {})
-
-    render(<PolicyDocument {...baseProps()} />)
-    const dataLink = screen.getAllByRole('link', { name: 'Data Use' })[0]
-    fireEvent.click(dataLink)
-
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
-    expect(replaceState).toHaveBeenCalledWith(null, '', '#data')
-
-    getById.mockRestore()
-    replaceState.mockRestore()
-  })
-
-  it('renders the optional quick summary callout when provided', () => {
-    render(
-      <PolicyDocument
-        {...baseProps({
-          quickSummary,
-          quickSummaryTitle: { en: 'At a glance', ko: '한눈에' },
-        })}
-      />
+    expect(main.querySelector('h1')).toHaveTextContent(POLICIES[name].titles[locale])
+    headlines(main).forEach((headline, i) => {
+      const { title, titleKo, body, bodyKo } = sections[i]
+      expect(headline.textContent).toBe(locale === 'ko' ? titleKo : title)
+      expect(bare(under(headline))).toBe(bare(locale === 'ko' ? bodyKo : body))
+    })
+    expect(main.querySelector('article > div:last-child > p:last-child')).toHaveTextContent(
+      `${locale === 'ko' ? '부칙' : 'Addendum'}: ${effectiveDate}`
     )
-    expect(screen.getByText('At a glance')).toBeInTheDocument()
-    expect(screen.getByText('Summary line one')).toBeInTheDocument()
-    expect(screen.getByText('Summary line two')).toBeInTheDocument()
   })
 
-  it('falls back to default quick-summary title and ko lines', () => {
-    mockI18n.locale = 'ko'
-    render(<PolicyDocument {...baseProps({ quickSummary })} />)
-    expect(screen.getByText('빠른 요약')).toBeInTheDocument()
-    expect(screen.getByText('요약 한 줄')).toBeInTheDocument()
+  it.each(names)('%s keeps the address of every section', async (name) => {
+    const ids = headlines(await show(name)).map(({ id }) => id)
+    expect(ids).toEqual(POLICIES[name].ids.split(' '))
   })
 
-  it('omits the quick summary callout when not provided', () => {
-    render(<PolicyDocument {...baseProps()} />)
-    expect(screen.queryByText('At a glance')).toBeNull()
-    expect(screen.queryByText('Quick summary')).toBeNull()
+  it.each(everyPage)(
+    '$name in $locale lists what it holds, beside and above the text',
+    async (page) => {
+      const main = await show(page.name, page.locale)
+      const want = headlines(main).map(({ id, textContent }) => [`#${id}`, textContent])
+      const lists = [...main.querySelectorAll('nav')].map((nav) =>
+        [...nav.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent])
+      )
+      expect(lists).toEqual([want, want])
+    }
+  )
+
+  it.each(names)('%s hides nothing but that list', async (name) => {
+    const folds = [...(await show(name)).querySelectorAll('details')]
+    expect(folds.map((fold) => fold.parentElement?.tagName)).toEqual(['NAV'])
   })
 
-  it('uses i18n keys for effective-date and footer labels when provided', () => {
-    render(
-      <PolicyDocument
-        {...baseProps({
-          effectiveKey: 'policy.effective',
-          footerKey: 'policy.footer',
-        })}
-      />
+  it.each(everyPage)('$name in $locale says from when it counts and whom to ask', async (page) => {
+    const main = await show(page.name, page.locale)
+    const date = `${page.locale === 'ko' ? '시행일' : 'Effective date'}: 2026-05-27`
+    expect(main.querySelector('h1')?.parentElement).toHaveTextContent(date)
+    expect(main.querySelector('h1')?.parentElement?.querySelector('a')).toHaveAttribute(
+      'href',
+      `mailto:${SUPPORT_EMAIL}`
     )
-    // t() returns the fallback; effectiveKey path resolves to 'Effective date'.
-    expect(screen.getByText('Effective date:')).toBeInTheDocument()
-    // Footer renders 'Addendum: <date>'.
-    expect(screen.getByText(/Addendum/)).toBeInTheDocument()
   })
 
-  it('renders a custom eyebrow when supplied and the ScrollToTop control', () => {
-    render(<PolicyDocument {...baseProps({ eyebrow: 'CUSTOM EYEBROW' })} />)
-    expect(screen.getByText('CUSTOM EYEBROW')).toBeInTheDocument()
-    expect(screen.getByTestId('scroll-to-top')).toHaveTextContent('Top')
+  it.each(everyPage)('$name in $locale has no dead link', async ({ name, locale }) => {
+    expect(deadLinks(linksIn(await show(name, locale)))).toEqual([])
+  })
+
+  it('turns the addresses in the text into links, and only the address', async () => {
+    const terms = linksIn(await show('terms'))
+    expect(terms).toContain('https://destinypal.com/policy/privacy')
+    expect(terms).toContain('https://www.google.com/settings/ads')
+    cleanup()
+    const refund = linksIn(await show('refund', 'ko'))
+    expect(refund).toEqual(expect.arrayContaining(['/contact', '/policy/privacy', '/policy/terms']))
+    expect(refund.filter((href) => href.startsWith('mailto:'))).toEqual(
+      refund.filter((href) => href === `mailto:${SUPPORT_EMAIL}`)
+    )
+  })
+
+  it('refund starts with the three lines most people look for', async () => {
+    for (const locale of ['en', 'ko'] as const) {
+      const card = (await show('refund', locale)).querySelector('article > div') as HTMLElement
+      expect(card.querySelector('h2')).toHaveTextContent(
+        locale === 'ko' ? '빠른 요약' : 'Quick summary'
+      )
+      expect([...card.querySelectorAll('li')].map((li) => li.textContent)).toEqual(
+        propsOf('refund').quickSummary?.[locale]
+      )
+      cleanup()
+    }
+  })
+
+  it.each(names)('%s tells search engines the same address twice', async (name) => {
+    const { layout } = POLICIES[name]
+    const address = `${process.env.NEXT_PUBLIC_BASE_URL}/policy/${name}`
+    const { alternates } = await layout.generateMetadata()
+    expect(alternates?.canonical).toBe(address)
+
+    const page = showPage(layout.default({ children: null as ReactNode }))
+    const data = JSON.parse(page.querySelector('script')?.textContent ?? '{}')
+    expect(data).toMatchObject({ '@type': 'WebPage', url: address })
+  })
+})
+
+describe('readPolicyText', () => {
+  it('finds headlines, paragraphs, lists and smaller lists', () => {
+    const text = [
+      'First line.',
+      'Second line.',
+      '',
+      'A) A part:',
+      '- one, including:',
+      '  • small one',
+      '  • small two',
+      '  and the end of one.',
+      '- two',
+      '  goes on.',
+      '',
+      'Operator (Act §13)',
+      '- three',
+      '',
+      '1. first',
+      '2. second',
+    ].join('\n')
+    expect(readPolicyText(text)).toEqual([
+      { kind: 'text', text: 'First line.' },
+      { kind: 'text', text: 'Second line.' },
+      { kind: 'headline', text: 'A) A part:' },
+      {
+        kind: 'list',
+        numbered: false,
+        points: [
+          ['one, including:', ['small one', 'small two'], 'and the end of one.'],
+          ['two goes on.'],
+        ],
+      },
+      { kind: 'headline', text: 'Operator (Act §13)' },
+      { kind: 'list', numbered: false, points: [['three']] },
+      { kind: 'list', numbered: true, points: [['first'], ['second']] },
+    ])
+  })
+})
+
+describe('splitLabel', () => {
+  it.each([
+    ['Refund method: original card', 'Refund method:'],
+    ['EU Representative (GDPR Art.27): none', 'EU Representative (GDPR Art.27):'],
+    ['Other rules:', 'Other rules:'],
+  ])('%s opens with a label', (text, label) => {
+    expect(splitLabel(text)).toEqual([label, text.slice(label.length)])
+  })
+
+  it.each([
+    'No label here.',
+    'A sentence. Then one with a colon: here',
+    'Features (for example: this one) are free.',
+    'https://destinypal.com is the address: yes',
+    'If your account is closed because of a broken rule, this holds:',
+  ])('%s does not', (text) => {
+    expect(splitLabel(text)).toEqual(['', text])
   })
 })

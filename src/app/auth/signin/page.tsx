@@ -1,50 +1,31 @@
-'use client'
+import { getServerLocale } from '@/components/seo/SEO'
+import { SignIn } from '@/components/site/SignIn'
+import { SitePage } from '@/components/site/SitePage'
+import { AUTH_WORDS, oneValue, signInProblem } from '../words'
 
-import { getProviders } from 'next-auth/react'
-import { useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useState } from 'react'
-import { useI18n } from '@/i18n/I18nProvider'
-import GoogleLoginPanel from '@/components/auth/GoogleLoginPanel'
-
-type Providers = Awaited<ReturnType<typeof getProviders>>
-
-export default function SignInPage() {
-  return (
-    <Suspense fallback={null}>
-      <SignInContent />
-    </Suspense>
-  )
-}
-
-function SignInContent() {
-  const searchParams = useSearchParams()
-  const callbackUrl = searchParams?.get('callbackUrl') || '/'
-  const error = searchParams?.get('error')
-  const [providers, setProviders] = useState<Providers>(null)
-  const { t, locale } = useI18n()
-  const normalizedLocale: 'ko' | 'en' = locale.toLowerCase().startsWith('ko') ? 'ko' : 'en'
-
-  useEffect(() => {
-    void getProviders().then(setProviders)
-  }, [])
-
-  const errorMessage = error
-    ? t('auth.error.default', '로그인 중 오류가 발생했어요. 다시 시도해 주세요.')
-    : undefined
+/**
+ * Auth.js sends people here, too, when a sign-in stopped halfway (?error=…). Then the page starts
+ * with what happened, and the way to try again stands right under it.
+ */
+export default async function SignInPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string | string[]; error?: string | string[] }>
+}) {
+  const [query, locale] = await Promise.all([searchParams, getServerLocale()])
+  const callbackUrl = oneValue(query.callbackUrl) || '/'
+  const error = oneValue(query.error)
+  const words = AUTH_WORDS[locale]
+  const problem = error ? signInProblem(error, locale) : null
 
   return (
-    <main className="flex min-h-[100svh] items-start justify-center bg-[#03060d] px-4 pt-24 text-slate-100 sm:pt-32">
-      <div className="w-full max-w-sm">
-        {/* 인앱 브라우저 안내 배너 높이만큼 비워 둔다(배너가 패널 머리를 가리지 않게, FX-03). */}
-        <div aria-hidden style={{ height: 'var(--inapp-notice-h, 0px)' }} />
-        <GoogleLoginPanel
-          locale={normalizedLocale}
-          callbackUrl={callbackUrl}
-          providersReady={Boolean(providers?.google)}
-          errorMessage={errorMessage}
-          className="border border-white/10 backdrop-blur-md"
-        />
-      </div>
-    </main>
+    <SitePage
+      locale={locale}
+      action={null}
+      title={problem?.title ?? words.title}
+      lead={problem?.text ?? (callbackUrl === '/' ? words.lead : `${words.lead} ${words.back}`)}
+      art="key"
+      intro={<SignIn locale={locale} callbackUrl={callbackUrl} />}
+    />
   )
 }

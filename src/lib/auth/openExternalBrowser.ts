@@ -41,14 +41,18 @@ export function iosMajorVersion(ua = getUA()): number | null {
   return m ? Number(m[1]) : null
 }
 
-/**
- * 이 기기에서 Safari 를 직접 여는 `x-safari-https://` 스킴을 시도할 수 있나(iOS 17+ 인앱).
- * 버튼 문구('Safari로 열기' vs '주소 복사하기')를 고를 때도 쓴다.
- */
+/** 이 기기에서 Safari 를 직접 여는 `x-safari-https://` 스킴을 시도할 수 있나(iOS 17+ 인앱). */
 export function canTrySafariScheme(ua = getUA()): boolean {
   if (getMobilePlatform(ua) !== 'ios' || isKakaoTalkInApp(ua)) return false
   const major = iosMajorVersion(ua)
   return major != null && major >= 17
+}
+
+/** openInExternalBrowser 가 여기서 여는 브라우저 — 버튼 문구용. null 이면 못 열고 주소를 복사해야 한다. */
+export function externalBrowserName(ua = getUA()): 'Chrome' | 'Safari' | 'browser' | null {
+  if (isKakaoTalkInApp(ua)) return 'browser'
+  if (getMobilePlatform(ua) === 'android') return 'Chrome'
+  return canTrySafariScheme(ua) ? 'Safari' : null
 }
 
 // 외부 브라우저에서 열 목표 URL. signin 페이지로 보내 callbackUrl 을 보존하면

@@ -90,6 +90,25 @@ test.describe('About Pages', () => {
     })
   })
 
+  // Search engines read a page as it comes. With a loading.tsx the text is hidden until a script runs.
+  test.describe('Text without scripts', () => {
+    test.use({ javaScriptEnabled: false })
+
+    for (const path of [
+      '/about',
+      '/faq',
+      '/contact',
+      '/policy/terms',
+      '/policy/privacy',
+      '/policy/refund',
+    ]) {
+      test(`should be there on ${path}`, async ({ page }) => {
+        await page.goto(path, { waitUntil: 'domcontentloaded' })
+        expect((await page.locator('main').innerText()).length).toBeGreaterThan(500)
+      })
+    }
+  })
+
   test.describe('About Mobile Experience', () => {
     test('should be responsive on mobile - about page', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 })
@@ -123,6 +142,27 @@ test.describe('About Pages', () => {
       const viewportWidth = await page.evaluate(() => window.innerWidth)
       expect(bodyWidth).toBeLessThanOrEqual(viewportWidth + 20)
     })
+  })
+
+  // 390 x 664 is what an iPhone shows of a page while the browser's bars are there.
+  test.describe('The cookie question leaves the main button free', () => {
+    for (const [width, height] of [
+      [390, 664],
+      [844, 390],
+    ]) {
+      test(`on /about, at ${width} x ${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await page.goto('/about', { waitUntil: 'domcontentloaded' })
+        const card = page.locator('[data-bottom-card="consent"]')
+        await expect(card).toBeVisible({ timeout: 30_000 })
+        const button = await page.locator('main a[href="/calendar"]').first().boundingBox()
+        const over = await card.boundingBox()
+        expect(button!.y + button!.height).toBeLessThanOrEqual(height)
+        expect(button!.y + button!.height <= over!.y || button!.x + button!.width <= over!.x).toBe(
+          true
+        )
+      })
+    }
   })
 
   test.describe('About Page Load Performance', () => {

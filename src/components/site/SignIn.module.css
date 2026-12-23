@@ -1,0 +1,103 @@
+/* The sign-in panel on paper. Buttons come from Button.tsx, fields from Field.module.css. */
+
+.panel {
+  display: grid;
+  gap: var(--site-gap-4);
+  max-width: 27rem;
+}
+
+/* The terms: a TickField, only smaller words. The panel lays its own tick over the box. */
+.terms.terms {
+  color: var(--site-ink-2);
+  font-size: var(--site-text-small);
+  line-height: 1.45;
+}
+
+.box {
+  position: absolute;
+  top: calc(50% - 13px);
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  color: var(--site-paper);
+  pointer-events: none;
+}
+
+.box > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.missed.missed > input {
+  border-color: var(--site-seal-deep);
+}
+
+.termsNote {
+  margin-top: calc(-1 * var(--site-gap-2));
+  color: var(--site-seal-deep);
+  font-size: var(--site-text-small);
+}
+
+.provider {
+  gap: 10px;
+}
+
+.provider > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--site-gap-3);
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+.line {
+  flex: 1;
+  border-top: var(--site-line-thin);
+}
+
+.note.note {
+  padding: var(--site-gap-4);
+  font-size: var(--site-text-small);
+}
+
+.noteTitle {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.noteText {
+  margin-top: var(--site-gap-1);
+}
+
+.note > button,
+.note > button + p {
+  margin-top: var(--site-gap-3);
+}
+
+.hint {
+  font-size: var(--site-text-small);
+}
+
+.problem {
+  color: var(--site-seal-deep);
+  font-size: var(--site-text-small);
+}
+
+.code {
+  letter-spacing: 0.35em;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--site-gap-4);
+}
