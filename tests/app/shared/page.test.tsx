@@ -94,8 +94,10 @@ describe('a link that works', () => {
     expect(container).not.toHaveTextContent('•')
   })
 
-  it('keeps the line breaks of anything else', async () => {
-    const description = 'The Star, upright.\nHope returns.\n• rest'
+  it.each([
+    ['a sentence with a list of its own', 'The Star, upright.\nHope returns.\n• rest'],
+    ['a list without a heading', '• May 5 — one\n• June 6 — two'],
+  ])('keeps the line breaks of %s', async (_what, description) => {
     find.mockResolvedValue({
       ...REPORT,
       resultType: 'tarot',
@@ -103,8 +105,9 @@ describe('a link that works', () => {
       description,
     })
     await open()
-    expect(screen.getByRole('region', { name: 'Their tarot reading' })).toBeInTheDocument()
-    expect(screen.getByText(/^The Star/).textContent).toBe(description)
+    const reading = screen.getByRole('region', { name: 'Their tarot reading' })
+    expect(within(reading).getByRole('paragraph').textContent).toBe(description)
+    expect(screen.queryByRole('term')).not.toBeInTheDocument()
   })
 
   it('has all of it in the first answer, before any script', async () => {
