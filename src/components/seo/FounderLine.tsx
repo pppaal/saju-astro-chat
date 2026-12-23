@@ -46,7 +46,10 @@ export function FounderLine({
           </>
         ) : (
           <>
-            {'DestinyPal (also written Destiny Pal) was founded by '}
+            {/* The first sentence of /about already has the name both ways. */}
+            {full
+              ? 'DestinyPal was founded by '
+              : 'DestinyPal (also written Destiny Pal) was founded by '}
             {name}
             {'.'}
           </>

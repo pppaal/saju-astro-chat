@@ -76,7 +76,7 @@ describe('once a person is named', () => {
     const html = renderToStaticMarkup(<FounderLine locale="en" full />)
     const { text, data } = parts(html)
     expect(text).toBe(
-      'DestinyPal (also written Destiny Pal) was founded by Test Person. Test Person made this up for a test. example.com'
+      'DestinyPal was founded by Test Person. Test Person made this up for a test. example.com'
     )
     expect(html).toContain('href="https://www.example.com/test-person"')
     expect(data.founder.description).toBe(TEST_PERSON.line.en)
@@ -94,7 +94,7 @@ describe('once a person is named', () => {
     const { FounderLine } = await load({ ...TEST_PERSON, line: { en: '', ko: '' }, links: [] })
     const html = renderToStaticMarkup(<FounderLine locale="en" full />)
     const { text, data } = parts(html)
-    expect(text).toBe('DestinyPal (also written Destiny Pal) was founded by Test Person.')
+    expect(text).toBe('DestinyPal was founded by Test Person.')
     expect(html).not.toContain('<ul')
     expect(Object.keys(data.founder).sort()).toEqual(
       ['@id', '@type', 'jobTitle', 'name', 'url', 'worksFor'].sort()
