@@ -42,6 +42,40 @@ export function parseTableRequest(rawBody: unknown): TableRequest | null {
   return { told: text ? { kind: 'own', askId: ask.id, text } : null }
 }
 
+/** 이어지는 대화의 요청. followup 서버는 리딩을 다시 읽어 오지 않으므로 화면에 나간 글을 같이 보낸다. */
+export interface TableReplyBody extends TableBody {
+  /** 카드마다 리더가 한 말, 카드 순서. */
+  readonly texts: readonly string[]
+  readonly advice: string
+  /** 리딩 끝에 리더가 되물은 질문. */
+  readonly ask: string
+}
+
+export interface TableReply extends TableRequest {
+  readonly texts: readonly string[]
+  readonly advice: string
+  readonly ask: string
+}
+
+const REPLY_LIMITS = { cards: 15, text: 1500, line: 600 } as const
+
+const clip = (value: unknown, max: number): string =>
+  typeof value === 'string' ? value.trim().slice(0, max) : ''
+
+/** parseTableRequest 처럼 이상한 값은 버리고 간다 — 이미 읽은 리딩에 대한 대화를 막지 않는다. */
+export function parseTableReply(rawBody: unknown): TableReply | null {
+  const request = parseTableRequest(rawBody)
+  if (!request) return null
+  const { texts, advice, ask } = (rawBody as { table: Record<string, unknown> }).table
+  const list = Array.isArray(texts) ? texts.slice(0, REPLY_LIMITS.cards) : []
+  return {
+    ...request,
+    texts: list.map((text) => clip(text, REPLY_LIMITS.text)),
+    advice: clip(advice, REPLY_LIMITS.line),
+    ask: clip(ask, REPLY_LIMITS.line),
+  }
+}
+
 /** 위기 확인에 넣을 글 — 질문과, 직접 쓴 답이 있으면 그 답까지. */
 export function typedText(question: string, told: AskAnswer | null): string {
   return told?.kind === 'own' ? `${question}\n${told.text}` : question

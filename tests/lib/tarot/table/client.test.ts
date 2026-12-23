@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tableApi } from '@/lib/tarot/table/client'
-import type { ReadRequest } from '@/lib/tarot/table/api'
+import type { ReadRequest, ReplyRequest } from '@/lib/tarot/table/api'
+import { parseTableReply } from '@/lib/tarot/table/request'
 import type { TableStreamEvent } from '@/lib/tarot/table/stream'
 import { seatsFor } from '@/lib/tarot/table/seats'
 import { tarotInterpretStreamSchema, tarotSaveRequestSchema } from '@/lib/api/zodValidation'
@@ -14,6 +15,21 @@ const REQ: ReadRequest = {
   count: 3,
   cards: DRAWN,
   uiLang: 'en',
+}
+
+const REPLY: ReplyRequest = {
+  readingId: 'tr_1',
+  question: QUESTION,
+  told: { kind: 'option', askId: 'stayOrGo.lean', optionId: 'go' },
+  count: 3,
+  uiLang: 'en',
+  cards: DRAWN,
+  seats: seatsFor(QUESTION, 3),
+  texts: READING.cards.map((c) => c.interpretation),
+  answer: READING.answer,
+  closing: READING.answer.ifNot,
+  before: [{ said: 'a', answer: 'b' }],
+  said: 'The people',
 }
 
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>()
@@ -128,17 +144,7 @@ describe('the other requests', () => {
     expect(tarotSaveRequestSchema.safeParse(bodyOf(0)).error).toBeUndefined()
 
     fetchMock.mockResolvedValue(Response.json({ answer: 'Start with the people.' }))
-    const reply = await tableApi.reply(
-      {
-        ...common,
-        cards: DRAWN,
-        seats: seatsFor(QUESTION, 3),
-        answer: READING.answer,
-        before: [{ said: 'a', answer: 'b' }],
-        said: 'The people',
-      },
-      'turn-1:r0'
-    )
+    const reply = await tableApi.reply(REPLY, 'turn-1:r0')
     expect(reply).toEqual({ kind: 'done', answer: 'Start with the people.' })
     // 라우트의 followupRequestSchema 와 같은 한도(그 스키마는 라우트 안에 있어 가져올 수 없다).
     const body = bodyOf(1)
@@ -162,23 +168,67 @@ describe('the other requests', () => {
   it('keeps a long talk inside what the route accepts, newest last', async () => {
     fetchMock.mockResolvedValue(Response.json({ answer: 'ok' }))
     const before = Array.from({ length: 14 }, (_, i) => ({ said: `s${i}`, answer: `a${i}` }))
-    await tableApi.reply(
-      {
-        readingId: null,
-        question: QUESTION,
-        count: 3,
-        uiLang: 'en',
-        cards: DRAWN,
-        seats: seatsFor(QUESTION, 3),
-        answer: READING.answer,
-        before,
-        said: 'And now?',
-      },
-      'k'
-    )
+    await tableApi.reply({ ...REPLY, before }, 'k')
     const { history } = bodyOf(0)
     expect(history).toHaveLength(20)
     expect(history[0]).toEqual({ role: 'user', content: 's4' })
     expect(history.at(-1)).toEqual({ role: 'assistant', content: 'a13' })
+  })
+
+  it('drops the oldest words first when a Korean talk would be too big to send', async () => {
+    fetchMock.mockResolvedValue(Response.json({ answer: 'ok' }))
+    const before = Array.from({ length: 10 }, (_, i) => ({
+      said: `${i}${'가'.repeat(299)}`,
+      answer: '나'.repeat(2000),
+    }))
+    await tableApi.reply({ ...REPLY, before }, 'k')
+    const sent = String(fetchMock.mock.calls[0][1]?.body)
+    expect(new TextEncoder().encode(sent).length).toBeLessThan(64 * 1024)
+    const { history } = bodyOf(0)
+    expect(history.length).toBeGreaterThan(10)
+    expect(history[0].role).toBe('user')
+    expect(history.at(-2).content[0]).toBe('9')
+  })
+
+  it('sends what the reader said on every card, the closing that was shown and what they told', async () => {
+    fetchMock.mockResolvedValue(Response.json({ answer: 'ok' }))
+    await tableApi.reply(REPLY, 'k')
+    const body = bodyOf(0)
+    expect(body.table).toEqual({
+      v: 1,
+      askId: 'stayOrGo.lean',
+      optionId: 'go',
+      texts: REPLY.texts,
+      advice: READING.answer.advice,
+      ask: READING.answer.ask,
+    })
+    expect(body.overallMessage).toBe(
+      [READING.answer.headline, READING.answer.overall, READING.answer.ifNot].join('\n\n')
+    )
+    expect(parseTableReply(body)).toEqual({
+      told: REPLY.told,
+      texts: REPLY.texts,
+      advice: READING.answer.advice,
+      ask: READING.answer.ask,
+    })
+  })
+
+  it.each([
+    [200, {}, 'checking', 'error'],
+    [500, { refunded: true }, 'back', 'error'],
+    [503, { refunded: false }, 'checking', 'error'],
+    [500, {}, 'checking', 'error'],
+    [402, {}, 'notCharged', 'credits'],
+    [413, {}, 'notCharged', 'error'],
+  ])('a reply that failed with %i %o', async (status, body, refund, problem) => {
+    fetchMock.mockResolvedValue(Response.json(body, { status }))
+    const result = await tableApi.reply(REPLY, 'k')
+    expect(result).toEqual({ kind: 'failed', refund, problem, lost: false })
+  })
+
+  it('puts the cards down when a reply asks for help', async () => {
+    const headers = { 'X-Tarot-Safety': '1' }
+    fetchMock.mockResolvedValue(Response.json({ answer: 'call 988' }, { headers }))
+    expect(await tableApi.reply(REPLY, 'k')).toEqual({ kind: 'care' })
   })
 })

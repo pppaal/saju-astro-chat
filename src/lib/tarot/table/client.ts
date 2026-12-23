@@ -13,17 +13,19 @@ import {
   type ReadListener,
   type ReadRequest,
   type ReadResult,
+  type ReplyRequest,
   type TableApi,
 } from './api'
-import { toTableBody } from './request'
+import { toTableBody, type TableReplyBody } from './request'
 import { createReadingParser, createSseDecoder, parseTableReading } from './stream'
 import type { DrawnCard, TableCount, TableReading } from './types'
 
 // 예전 화면과 같은 참을성(1분). 서버는 끊긴 뒤에도 끝까지 쓰고, 그것이 리딩 하나에 걸리는 시간이다.
 const RECOVER_TRIES = 30
 const RECOVER_WAIT_MS = 2000
-/** followup 라우트는 지난 말을 20줄까지만 받는다. 넘으면 요청이 통째로 거절된다. */
+/** followup 라우트는 지난 말을 20줄까지, 본문을 64KB 까지만 받는다. 넘으면 요청이 통째로 거절된다. */
 const HISTORY_PAIRS = 10
+const REPLY_BYTES = 60 * 1024
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -113,6 +115,43 @@ async function readStream(req: ReadRequest, on: ReadListener): Promise<ReadResul
   return { kind: 'failed', refund: refunded ? 'back' : 'checking', problem: 'error' }
 }
 
+function replyBody(req: ReplyRequest) {
+  const { answer } = req
+  const table: TableReplyBody = {
+    ...toTableBody(req.told),
+    texts: req.texts,
+    advice: answer.advice,
+    ask: answer.ask,
+  }
+  const body = {
+    readingId: req.readingId ?? undefined,
+    spreadTitle: TABLE_SPREADS[req.count].title[req.uiLang],
+    originalQuestion: req.question,
+    overallMessage: [answer.headline, answer.overall, req.closing]
+      .filter(Boolean)
+      .join('\n\n')
+      .slice(0, 4000),
+    cards: req.cards.map(({ card, isReversed }, i) => ({
+      position: req.seats[i].name.en,
+      positionKo: req.seats[i].name.ko,
+      name: card.name,
+      nameKo: card.nameKo,
+      isReversed,
+    })),
+    history: req.before.slice(-HISTORY_PAIRS).flatMap((x) => [
+      { role: 'user', content: x.said },
+      { role: 'assistant', content: x.answer.slice(0, 2000) },
+    ]),
+    question: req.said,
+    language: req.uiLang,
+    table,
+  }
+  // 한글은 한 글자가 3바이트라 긴 대화는 한도를 넘을 수 있다 — 오래된 말부터 덜어 낸다.
+  const bytes = () => new TextEncoder().encode(JSON.stringify(body)).length
+  while (body.history.length > 0 && bytes() > REPLY_BYTES) body.history.splice(0, 2)
+  return body
+}
+
 export const tableApi: TableApi = {
   async deal({ question, count }) {
     try {
@@ -151,35 +190,13 @@ export const tableApi: TableApi = {
 
   async reply(req, key) {
     try {
-      const res = await post(
-        '/api/tarot/followup',
-        {
-          readingId: req.readingId ?? undefined,
-          spreadTitle: TABLE_SPREADS[req.count].title[req.uiLang],
-          originalQuestion: req.question,
-          overallMessage: [req.answer.headline, req.answer.overall, req.answer.ask]
-            .filter(Boolean)
-            .join('\n\n')
-            .slice(0, 4000),
-          cards: req.cards.map(({ card, isReversed }, i) => ({
-            position: req.seats[i].name.en,
-            positionKo: req.seats[i].name.ko,
-            name: card.name,
-            nameKo: card.nameKo,
-            isReversed,
-          })),
-          history: req.before.slice(-HISTORY_PAIRS).flatMap((x) => [
-            { role: 'user', content: x.said },
-            { role: 'assistant', content: x.answer.slice(0, 2000) },
-          ]),
-          question: req.said,
-          language: req.uiLang,
-        },
-        { 'x-idempotency-key': key }
-      )
+      const res = await post('/api/tarot/followup', replyBody(req), { 'x-idempotency-key': key })
+      if (res.headers.get('X-Tarot-Safety') === '1') return { kind: 'care' }
       const data = (await res.json().catch(() => ({}))) as { answer?: string; refunded?: boolean }
       if (res.ok && data.answer) return { kind: 'done', answer: data.answer }
-      const refund = data.refunded ? 'back' : res.status < 500 ? 'notCharged' : 'checking'
+      // 4xx 는 모두 차감 전이다. 그 밖에는 서버가 돌려줬다고 한 것만 돌려준 것이다.
+      const refused = res.status >= 400 && res.status < 500
+      const refund = data.refunded ? 'back' : refused ? 'notCharged' : 'checking'
       return { kind: 'failed', refund, problem: problemOf(res.status), lost: false }
     } catch (error) {
       logger.warn('[tarot-table] reply failed', { error: String(error) })

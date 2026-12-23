@@ -9,6 +9,7 @@ import type { TableApi } from '@/lib/tarot/table/api'
 import {
   closingFor,
   initialTable,
+  notQuiteFor,
   tableReducer,
   type TableEvent,
   type TableState,
@@ -161,15 +162,21 @@ export function useTable({ api, lang, signedIn }: UseTableInput): UseTable {
     if (!once(started.current, place)) return
     // 답을 아예 못 받은 말을 그대로 다시 보내면 같은 key — 두 번 쓰이지 않는다. 그 밖에는 언제나 새 key.
     const key = lostReply.current?.said === sending ? lostReply.current.key : newId()
+    const texts = state.reading.cards.map((card, i) =>
+      [card?.interpretation, i === 0 && notQuiteFor(state)].filter(Boolean).join('\n\n')
+    )
     void api
       .reply(
         {
           readingId: state.readingId,
           question,
+          told,
           count,
           cards: drawn,
           seats: state.seats,
+          texts,
           answer,
+          closing: closingFor(state),
           before,
           said: sending,
           uiLang: lang,
@@ -185,7 +192,7 @@ export function useTable({ api, lang, signedIn }: UseTableInput): UseTable {
         send({ type: 'REPLY_FAILED', refund })
         if (result.kind === 'care') send({ type: 'CARE' })
       })
-  }, [api, sending, answer, drawn, turnId, question, count, lang, state])
+  }, [api, sending, answer, drawn, turnId, question, told, count, lang, state])
 
   const turnNext = useCallback(() => send({ type: 'TURN', turnId: newId() }), [])
   const tryAgain = useCallback(() => send({ type: 'TRY_AGAIN', turnId: newId() }), [])

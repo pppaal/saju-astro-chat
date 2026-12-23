@@ -60,10 +60,16 @@ export interface Exchange {
 export interface ReplyRequest {
   readonly readingId: string | null
   readonly question: string
+  /** 되묻는 질문에 한 답. */
+  readonly told: AskAnswer | null
   readonly count: TableCount
   readonly cards: readonly DrawnCard[]
   readonly seats: readonly Seat[]
+  /** 카드마다 화면에 나간 글. "Not quite" 를 눌렀으면 첫 카드에 이어진 말까지. */
+  readonly texts: readonly string[]
   readonly answer: TableAnswer
+  /** 화면에 나간 마무리 한 벌(closingFor). */
+  readonly closing: string
   /** 이미 주고받은 말, 오래된 것부터. */
   readonly before: readonly Exchange[]
   readonly said: string
