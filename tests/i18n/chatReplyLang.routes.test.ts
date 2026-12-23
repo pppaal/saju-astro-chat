@@ -632,6 +632,22 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
     expect(en.userPrompt).not.toContain('[Reply language]')
   })
 
+  it('distress in the attached file → crisis notice (no AI call)', async () => {
+    const res = await compatPOST(
+      post('/api/compatibility/counselor', {
+        persons,
+        lang: 'en',
+        sources: BOTH,
+        messages: [{ role: 'user', content: 'How compatible are we?' }],
+        cvText: 'My diary. I don\u2019t want to be here anymore.',
+        userTimezone: 'America/New_York',
+      })
+    )
+    expect(res.status).toBe(200)
+    expect(h.createFallbackSSEStream.mock.calls[0][0].content).toBe(crisisMessage('en'))
+    expect(h.streamClaudeAsSSE).not.toHaveBeenCalled()
+  })
+
   it('Korean distress → Korean crisis notice that still lists US 988 (nothing charged)', async () => {
     const res = await compatPOST(
       post('/api/compatibility/counselor', {
@@ -813,6 +829,26 @@ describe('/api/tarot/followup — reply language follows the follow-up question'
     expect(arg.systemPrompt).toBe(pickTarotFollowupRules('en'))
     expect(arg.cachedUserContext).toContain('1. [Past] The Fool')
     expect(arg.userPrompt).toBe(`# Follow-up question\n${CLARIFIER_MSG}\n\n# Answer`)
+  })
+
+  it.each([
+    ['the first question', { originalQuestion: 'I want to die' }],
+    [
+      'an earlier follow-up',
+      {
+        history: [
+          { role: 'user', content: 'I don\u2019t want to be here anymore' },
+          { role: 'assistant', content: 'The Fool points to a fresh start.' },
+        ],
+      },
+    ],
+  ])('distress in %s → crisis answer (nothing charged)', async (_where, extra) => {
+    const res = await tarotFollowupPOST(
+      post('/api/tarot/followup', { ...body, question: 'What about next month?', ...extra })
+    )
+    expect(((await res.json()) as { answer: string }).answer).toBe(crisisMessage('en'))
+    expect(h.callClaude).not.toHaveBeenCalled()
+    expect(h.checkAndConsumeCredits).not.toHaveBeenCalled()
   })
 
   it('Korean distress → Korean crisis answer that still lists US 988 (nothing charged)', async () => {

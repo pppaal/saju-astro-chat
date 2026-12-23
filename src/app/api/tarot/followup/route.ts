@@ -210,9 +210,9 @@ export const POST = withApiMiddleware(
       const language = reply.lang
 
       // Self-harm / suicidal intent → crisis hotline, before any credit charge.
-      // The follow-up turn previously had no crisis check at all, so distress
-      // raised on a follow-up slipped straight through to a normal reading.
-      if (isSelfHarm(rawData.question)) {
+      // Screen the first question and the earlier turns too, like the two chats:
+      // all of them go to the model with this turn.
+      if ([rawData.question, ...earlierUserTexts].some((t) => isSelfHarm(t ?? ''))) {
         return NextResponse.json({ answer: crisisMessage(language) })
       }
 

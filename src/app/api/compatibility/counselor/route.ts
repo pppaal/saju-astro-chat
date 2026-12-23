@@ -208,9 +208,10 @@ export async function POST(req: NextRequest) {
     // replays prior user turns to the model via priorTurns, so a self-harm
     // expression in an earlier turn must still route to crisis even if the
     // current message looks benign. Messages are already in memory — cheap.
-    const anyUserSelfHarm = trimmedHistory.some(
-      (m) => m.role === 'user' && isSelfHarm(m.content ?? '')
-    )
+    // The attached file goes to the model as well, so it gets the same check.
+    const anyUserSelfHarm =
+      trimmedHistory.some((m) => m.role === 'user' && isSelfHarm(m.content ?? '')) ||
+      isSelfHarm(typeof cvText === 'string' ? cvText : '')
     if (anyUserSelfHarm) {
       return createFallbackSSEStream(
         { content: crisisMessage(lang), done: true },
