@@ -9,14 +9,12 @@
  *  X2  no year-less dates, no inclusive ends (`a~b`, `a..b`, "in orb to", "in force since").
  *  X3  no duplicates: exact keys within and across the in-orb / fast / slow lists, eclipse
  *      rows, MONTHS AHEAD vs the current month, repeated data lines.
- *  X4  no verdict words in data rows (R7 list; compat adds the critic gap-16 words), outside
- *      the engine's own year/month judgment tails `[pressing: a jolt in …]` (V2: the engine
- *      grades the relations in code so the model does not have to). Those tails are checked
- *      instead: every MONTHS AHEAD row carries one, and a clash or break on the day pillar
- *      always reads `pressing`. `## AT A GLANCE` (chat10) is the same verdicts regrouped by the
- *      engine, so it is checked against the month rows instead: each month falls in a run of its
- *      own tone, `weak for new starts` sits on exactly the void months, and partner signs are the
- *      months whose ten gods hold the partner star. DAILY rows carry a day verdict too.
+ *  X4  no verdict words in data rows (R7 list; compat adds the critic gap-16 words) and no engine
+ *      verdict tail on a destiny row: the counselor gets computed facts and weighs them itself.
+ *      Every period row carries the elements it brings with their role in this chart (the same
+ *      element always in the same role, one balancing element). `## AT A GLANCE` is the year and
+ *      month rows indexed by part of life, so each item is checked against its row; `## LOVE YEARS`
+ *      lists the engine's ranked years with signs the year table shows.
  *  X5  the counselor request the routes send: model, no sampling params, effort inside
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
@@ -46,6 +44,25 @@ const run = gates.LEAN_PLUS_DESTINY ? describeRealEphemeris : describe.skip
 const runCompat = gates.LEAN_PLUS_COMPAT ? describeRealEphemeris : describe.skip
 
 const DAY_MS = 86_400_000
+const STEMS = P.STEMS
+/** Textbook elements: stems pair up 木火土金水, branches by season. */
+const ELEMENT_OF_STEM = Object.fromEntries(
+  [...STEMS].map((s, i) => [s, ['Wood', 'Fire', 'Earth', 'Metal', 'Water'][Math.floor(i / 2)]])
+)
+const ELEMENT_OF_BRANCH: Record<string, string> = {
+  寅: 'Wood',
+  卯: 'Wood',
+  巳: 'Fire',
+  午: 'Fire',
+  申: 'Metal',
+  酉: 'Metal',
+  亥: 'Water',
+  子: 'Water',
+  辰: 'Earth',
+  未: 'Earth',
+  戌: 'Earth',
+  丑: 'Earth',
+}
 const LICHUN_2027_NEAR = Date.parse('2027-02-04T00:00:00Z')
 const ANNULAR_2027 = Date.parse('2027-02-06T15:59:35Z')
 
@@ -122,14 +139,16 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         const { ctx } = await destiny(id)
         const all = `${ctx.stableContext}\n${ctx.dailyContext}`
         expect(P.bareShortDates(all)).toEqual([])
-        // R2 everywhere but the two blocks whose header defines `A~B = from A through B` (chat10 r3:
-        // the judges' misreads came from year-less and open-ended dates, so those blocks carry full
-        // dates on both ends and say what the range means; the rest keep 'from' · 'next … from').
+        // R2 everywhere but the blocks whose header defines the range (`A~B = from A through B`, LIFE
+        // MAP `from~through`): those carry full dates on both ends and say what the range means; the
+        // rest keep 'from' · 'next … from'.
         const rest = P.withoutRangeBlocks(all)
         expect(P.inclusiveEnds(rest)).toEqual([])
         expect(rest.match(/~\s?\d{4}-\d{2}-\d{2}/g) ?? [], 'approximate (~) dates').toEqual([])
         const spans = P.rangeBlockSpans(all)
-        const spanRe = /^(?:now|지금|\d{4}-\d{2}-\d{2})~(?:past )?\d{4}-\d{2}-\d{2}$/
+        // (LIFE MAP rows open with the cycle's ages, `33~42`)
+        const spanRe =
+          /^(?:(?:now|지금|\d{4}-\d{2}-\d{2})~(?:past )?\d{4}-\d{2}-\d{2}|\d{1,3}~\d{1,3})$/
         expect(
           spans.filter((x) => !spanRe.test(x)),
           'ranges in the A~B blocks are full dates'
@@ -163,206 +182,143 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         expect(P.duplicates(lines.filter((l) => l.length > 12)), 'repeated data lines').toEqual([])
       })
 
-      it('X4: no verdict words in the data rows (the engine verdict tails aside)', async () => {
+      it('X4: no verdict words and no engine verdict tail in the data rows', async () => {
         const { ctx } = await destiny(id)
-        // AT A GLANCE is the engine's own regrouped verdicts (checked by the next test)
-        const glance = new Set(P.glance(ctx.dailyContext)?.lines.map((l) => l.trim()) ?? [])
-        const hits = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`)
-          .filter((l) => !glance.has(l.trim()))
-          .map((l) => [l, VERDICT_R7.exec(stripTechnical(P.stripVerdict(l)))?.[0]] as const)
+        const lines = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`)
+        const hits = lines
+          .map((l) => [l, VERDICT_R7.exec(stripTechnical(l))?.[0]] as const)
           .filter(([, w]) => w)
           .map(([l, w]) => `${w}: ${l.trim()}`)
         expect(hits).toEqual([])
+        expect(lines.map(P.verdictOf).filter(Boolean)).toEqual([])
       })
 
-      it('X4: every MONTHS AHEAD row carries the engine verdict; a day-pillar clash/break is pressing', async () => {
+      it('X4: every month and day row carries its elements, each in one role for this chart', async () => {
         const { d } = await destiny(id)
         expect(d.monthsAhead.length).toBeGreaterThan(0)
-        for (const r of d.monthsAhead) {
-          expect(r.verdict, r.raw).not.toBeNull()
-          if (r.sameAsAnnual) continue
-          const dayHit = [...r.relations.matchAll(/(\S+) ([a-z,-]+) ([a-z,]+)/g)].some(
-            ([, , kinds, pillars]) =>
-              /\b(clash|break)\b/.test(kinds) && pillars.split(',').includes('day')
-          )
-          if (dayHit) expect(r.verdict!.tone, r.raw).toBe('pressing')
-          // steady = no relation to weigh; only the void note may follow
-          if (r.verdict!.tone === 'steady')
-            expect(r.verdict!.reasons ?? 'weak for new starts', r.raw).toBe('weak for new starts')
+        expect(d.daily.length).toBeGreaterThan(0)
+        const roles = new Map<string, Set<string>>()
+        for (const r of [...d.monthsAhead, ...d.daily]) {
+          expect(r.elements, r.raw).not.toBeNull()
+          const [stem, branch] = r.elements!.replace(/^(.*) x2$/, '$1/$1').split('/')
+          expect(
+            [stem, branch].map((x) => x.split(' ')[0]),
+            r.raw
+          ).toEqual([ELEMENT_OF_STEM[r.pillar[0]], ELEMENT_OF_BRANCH[r.pillar[1]]])
+          for (const x of [stem, branch]) {
+            const [el, role] = x.split(' ')
+            roles.set(el, (roles.get(el) ?? new Set()).add(role))
+          }
         }
+        for (const [el, seen] of roles) expect([...seen], el).toHaveLength(1)
+        const balancing = [...roles].filter(([, seen]) => seen.has('balancing')).map(([el]) => el)
+        expect(balancing).toHaveLength(1)
         // the 寅 row (the saju year turn) is tagged as Ipchun, never as Lunar New Year
         const yin = d.monthsAhead.filter((r) => r.pillar[1] === '寅')
         expect(yin.map((r) => r.ipchun)).toEqual(yin.map(() => true))
         expect(d.monthsAhead.filter((r) => r.ipchun).length).toBe(yin.length)
-        // every DAILY row carries the day verdict; reasons only on the today/tomorrow rows
-        expect(d.daily.length).toBeGreaterThan(0)
-        for (const r of d.daily) {
-          expect(r.verdict, r.raw).not.toBeNull()
-          if (!r.today && !r.tomorrow)
-            expect(r.verdict!.reasons ?? 'weak for new starts', r.raw).toBe('weak for new starts')
-        }
       })
 
-      it('X4: AT A GLANCE regroups the month verdicts (years, runs, hard stretches, void tails, partner signs)', async () => {
+      it('X4: AT A GLANCE indexes the year and month rows by part of life, item by item', async () => {
         const { ctx, d, body } = await destiny(id)
-        const g = P.glance(ctx.dailyContext)
+        const g = P.areaIndex(ctx.dailyContext)
         expect(g, 'AT A GLANCE block').not.toBeNull()
+        expect([...g!.areas.keys()]).toEqual([
+          'love and people (day branch)',
+          'work (month pillar)',
+          'home and family (year pillar)',
+        ])
+        const nowRow = ctx.dailyContext.split('\n').find((l) => /^\s+month \S{2}: /.test(l))!
         const months = [
           {
             ymd: d.monthly!.from,
             tenGods: /\(([^)]*)\)/.exec(d.monthly!.raw)?.[1] ?? '',
-            v: P.verdictOf(d.monthly!.raw),
+            relations: P.periodFacts(nowRow.slice(nowRow.indexOf(': ') + 2)).relations,
           },
-          ...d.monthsAhead.map((r) => ({ ymd: r.ymd, tenGods: r.tenGods ?? '', v: r.verdict })),
+          ...d.monthsAhead.map((r) => ({
+            ymd: r.ymd,
+            tenGods: r.tenGods ?? '',
+            relations: r.sameAsAnnual ? d.annual!.next!.relations! : r.relations,
+          })),
         ]
-        const starts = months.map((m) => m.ymd)
-        // runs: in order, alternating tones, back to back (A~B, then the day after B), each from a
-        // printed month to the day before the next one, the first one now
-        const runs = g!.runs
-        const runLine = g!.lines.find((l) => /^(month by month|달마다):/.test(l.trim()))!
-        expect(runs[0], runLine).toMatchObject({ start: d.monthly!.from, now: true })
-        runs.slice(1).forEach((r, i) => {
-          expect(r.tone, runLine).not.toBe(runs[i].tone)
-          expect(r.start, runLine).toBe(sky.addDaysYmd(runs[i].end, 1))
-        })
-        for (const r of runs) expect(starts, r.start).toContain(r.start)
-        const lastEnd = runs.at(-1)!.end
-        // a range covers whole printed months: from a month start through the day before another
-        const inRange = (it: { start?: string; end?: string }) => {
-          expect(starts, `${it.start}~${it.end}`).toContain(it.start)
-          if (it.end !== lastEnd)
-            expect(starts, `${it.start}~${it.end}`).toContain(sky.addDaysYmd(it.end!, 1))
-          return months.filter((m) => m.ymd >= it.start! && m.ymd <= it.end!)
-        }
-        for (const r of runs)
-          for (const m of inRange(r)) expect(m.v!.tone, `${m.ymd} in ${runLine}`).toBe(r.tone)
-        // years: the coming saju year from its Ipchun, with the verdict printed on the annual line
-        for (const y of g!.years) {
-          expect(y.start, `${y.year}`).toBe(d.monthsAhead.find((r) => r.ipchun)?.ymd ?? y.start)
-          expect(y.end > y.start, `${y.year}`).toBe(true)
-        }
-        // hard stretches: pressing months, an easier month joined only between two pressing ones,
-        // at least two pressing months; every pressing pair of neighbours sits inside one
-        const pressing = (ymd: string) => months.find((m) => m.ymd === ymd)!.v!.tone === 'pressing'
-        for (const st of g!.stretches) {
-          const ms = inRange(st)
-          expect(pressing(ms[0].ymd) && pressing(ms.at(-1)!.ymd), `${st.start}~${st.end}`).toBe(
-            true
-          )
-          expect(ms.filter((m) => pressing(m.ymd)).length).toBeGreaterThanOrEqual(2)
-          expect(
-            ms.filter((m) => !pressing(m.ymd)).map((m) => m.ymd),
-            `${st.start}~${st.end}`
-          ).toEqual(st.between)
-          ms.forEach((m, i) => {
-            if (i && !pressing(m.ymd)) expect(pressing(ms[i - 1].ymd), m.ymd).toBe(true)
-          })
-        }
-        months.forEach((m, i) => {
-          if (i && pressing(m.ymd) && pressing(months[i - 1].ymd))
-            expect(
-              g!.stretches.some((st) => st.start <= months[i - 1].ymd && m.ymd <= st.end),
-              m.ymd
-            ).toBe(true)
-        })
-        // weak for new starts: exactly the void months, on the warmth/mixed columns and partner signs
-        const weak = new Set(
-          months.filter((m) => /weak for new starts/.test(m.v!.reasons ?? '')).map((m) => m.ymd)
-        )
-        const monthItems = (xs: P.GlanceItem[] = []) =>
-          xs.filter((x) => x.start).flatMap((x) => inRange(x).map((m) => ({ ...x, key: m.ymd })))
-        for (const [area, byMark] of g!.areas) {
-          for (const it of monthItems(byMark.friction))
-            expect(it.weak, `${area} ${it.key}`).toBe(false)
-          for (const mark of ['mixed', 'warmth'])
-            for (const it of monthItems(byMark[mark]))
-              expect(it.weak, `${area} ${mark} ${it.key}`).toBe(weak.has(it.key))
-        }
-        for (const it of monthItems(g!.partner)) expect(it.weak, it.key).toBe(weak.has(it.key))
-        // pressing month: exactly the pressing months, on the warmth/mixed columns and partner signs
-        // (4th blind round: light warmth in a pressing month was read as a warm, easy window)
-        for (const [area, byMark] of g!.areas) {
-          for (const it of monthItems(byMark.friction))
-            expect(it.pressing, `${area} ${it.key}`).toBe(false)
-          for (const mark of ['mixed', 'warmth'])
-            for (const it of monthItems(byMark[mark]))
-              expect(it.pressing, `${area} ${mark} ${it.key}`).toBe(pressing(it.key))
-          // no help: three or more months in a row with no warmth or mixed item for that part of
-          // life (a year item counts for the months it covers), never overlapping one
-          const helpItems = [...(byMark.mixed ?? []), ...(byMark.warmth ?? [])]
-          const helped = (ymd: string) =>
-            helpItems.some((h) =>
-              h.start
-                ? h.start <= ymd && ymd <= h.end!
-                : g!.years.some((y) => `year ${y.year}` === h.key && y.start <= ymd && ymd <= y.end)
-            )
-          for (const gap of byMark.none ?? []) {
-            const ms = inRange(gap)
-            expect(ms.length, `${area} no help ${gap.key}`).toBeGreaterThanOrEqual(3)
-            for (const m of ms) expect(helped(m.ymd), `${area} no help ${m.ymd}`).toBe(false)
-          }
-        }
-        for (const it of monthItems(g!.partner))
-          expect(it.pressing, `partner ${it.key}`).toBe(pressing(it.key))
-        // act (style C fact check: to-dos were dated in a month with friction for that part of life
-        // or in a pressing month): love, work and home each list exactly their warm months that are
-        // not pressing and get no friction from a year, weak on the void months, or say none
-        const cur = d.monthly!.from
-        const inYear = (key: string, ymd: string) =>
-          g!.years.some((y) => `year ${y.year}` === key && y.start <= ymd && ymd <= y.end)
-        for (const area of ['love and people', 'work', 'home and family']) {
-          const byMark = g!.areas.get(area)
-          expect(byMark, area).toBeDefined()
-          const warm = new Set(monthItems(byMark!.warmth).map((x) => x.key))
-          const yearFriction = (byMark!.friction ?? []).filter((x) => !x.start)
-          const want = months
-            .filter((m) => warm.has(m.ymd) && !pressing(m.ymd))
-            .filter((m) => !yearFriction.some((f) => inYear(f.key, m.ymd)))
-            .map((m) => m.ymd)
-          const acts = monthItems(byMark!.act)
-          expect(
-            acts.map((x) => x.key),
-            `${area} act`
-          ).toEqual(want)
-          expect(!!byMark!.actNone, `${area} act none`).toBe(want.length === 0)
-          for (const it of acts) expect(it.weak, `${area} act ${it.key}`).toBe(weak.has(it.key))
-        }
-        // now: an item is tagged now exactly when its range holds the current month
-        for (const [area, byMark] of g!.areas)
-          for (const mark of ['friction', 'mixed', 'warmth', 'act'])
-            for (const it of (byMark[mark] ?? []).filter((x) => x.start))
-              expect(it.now, `${area} ${mark} ${it.key}`).toBe(it.start! <= cur && cur <= it.end!)
-        // the next days' head names the month they start in
-        expect(g!.daysMonth ?? '', 'next days month').toMatch(
-          new RegExp(`^${months[0].v!.tone} month through ${sky.addDaysYmd(months[1].ymd, -1)}`)
-        )
-        // year by year carries the year's reasons (or says nothing helps or pushes)
-        for (const y of g!.years) expect(y.reasons.length, `${y.year}`).toBeGreaterThan(0)
-        // next 14 days: exactly the supportive and pressing DAILY rows from the viewer's today
-        const fromToday = d.daily.slice(
-          Math.max(
-            0,
-            d.daily.findIndex((r) => r.today)
-          )
-        )
-        const dayTone = (t: string) =>
-          fromToday.filter((r) => r.verdict!.tone === t).map((r) => r.ymd)
-        const toneWord = (t: string) => g!.days.filter((x) => x.tone === t).map((x) => x.ymd)
-        expect(toneWord('supportive'), 'supportive days').toEqual(dayTone('supportive'))
-        expect(toneWord('pressing'), 'pressing days').toEqual(dayTone('pressing'))
-        // partner signs: the months whose stem or branch ten god is the partner star, and the
-        // current ten-year cycle when its pillar carries it
         const star =
           body.gender === 'female'
             ? /\b(Direct Officer|Seven Killings)\b/
             : /\b(Direct|Indirect) Wealth\b/
-        expect(monthItems(g!.partner).map((x) => x.key)).toEqual(
-          months.filter((m) => star.test(m.tenGods)).map((m) => m.ymd)
-        )
-        const daeunNow = /\(now ([^)]*)\)/.exec(
-          ctx.dailyContext.split('\n').find((l) => l.startsWith('daeun: ')) ?? ''
-        )?.[1]
-        if (daeunNow !== undefined) expect(!!g!.decadePartner, daeunNow).toBe(star.test(daeunNow))
+        // the relation tokens of a row that touch one natal pillar, without the pillar word and
+        // the missing-third note; void sits on no pillar, a day-stem tie is the self's, not love's
+        const touching = (relations: string, pillar: 'day' | 'month' | 'year') =>
+          relations
+            .split(' · ')
+            .map((t) => t.replace(/ \(\S+ (?:absent|not in [^)]*)\)$/, ''))
+            .flatMap((t) => {
+              const m = /^(\S+ [a-z,-]+) ([a-z,]+)( \(.*\))?$/.exec(t)
+              if (!m || t.startsWith('void ') || !m[2].split(',').includes(pillar)) return []
+              if (pillar === 'day' && [...STEMS].includes(t[0])) return []
+              return [/ trine$/.test(m[1]) ? t : m[1]]
+            })
+        const areas = [
+          ['love and people (day branch)', 'day'],
+          ['work (month pillar)', 'month'],
+          ['home and family (year pillar)', 'year'],
+        ] as const
+        for (const [head, pillar] of areas) {
+          const { items } = g!.areas.get(head)!
+          const monthItems = items.filter((x) => x.start)
+          const want = months
+            .map((m, i) => ({
+              start: m.ymd,
+              end: months[i + 1] ? sky.addDaysYmd(months[i + 1].ymd, -1) : null,
+              now: i === 0,
+              facts: [
+                ...touching(m.relations, pillar),
+                ...(pillar === 'day' && star.test(m.tenGods) ? ['partner star'] : []),
+              ].sort(),
+            }))
+            .filter((m) => m.facts.length)
+          expect(
+            monthItems.map((x) => ({
+              start: x.start,
+              end: x.start === months.at(-1)!.ymd ? null : x.end,
+              now: x.now,
+              facts: [...x.facts].sort(),
+            })),
+            head
+          ).toEqual(want)
+          // the coming saju year, when it touches this part of life, from its own row
+          const year = items.filter((x) => !x.start)
+          const nextYear = touching(d.annual!.next!.relations!, pillar)
+          if (nextYear.length) {
+            expect(
+              year.map((x) => x.key),
+              head
+            ).toEqual([`year ${d.annual!.next!.year}`])
+            for (const f of nextYear) expect(year[0].facts, head).toContain(f)
+          } else for (const x of year) expect(x.facts, head).toEqual(['partner star'])
+        }
+      })
+
+      it('X4: LOVE YEARS lists future adult years whose signs the year table shows', async () => {
+        const { ctx, d } = await destiny(id)
+        const ranks = P.loveYears(ctx.dailyContext)
+        expect(ranks.length).toBeGreaterThan(0)
+        expect(ranks.map((r) => r.rank)).toEqual(ranks.map((_, i) => i + 1))
+        const table = P.section(ctx.stableContext, 'YEAR TABLE')
+        for (const r of ranks) {
+          expect(r.tie, `rank ${r.rank}`).toBe(r.years.length > 1)
+          for (const y of r.years) {
+            expect(y.year >= d.annual!.year && y.age >= 18, `${y.year}`).toBe(true)
+            const row = table.find((l) => l.startsWith(`${y.year} `))
+            expect(row, `${y.year}`).toBeTruthy()
+            const { loveSigns } = P.periodFacts(
+              row!.slice(row!.indexOf(': ') + 2).replace(/ · J\d.*$/, '')
+            )
+            const houseSigns = y.signs.filter((s) => /^(Jupiter|Saturn) in the \dth/.test(s))
+            expect(y.signs.filter((s) => !houseSigns.includes(s)).sort(), row).toEqual(
+              [...loveSigns].sort()
+            )
+          }
+        }
       })
     })
   }

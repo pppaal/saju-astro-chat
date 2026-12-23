@@ -117,8 +117,8 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     const dailyKey = getKeys.find((k) => k.includes(':daily:'))!
     expect(stableKey).toContain(':en:')
     expect(stableKey).toContain('user-keys')
-    expect(stableKey).toContain(':v23:')
-    expect(dailyKey).toContain(':v23:')
+    expect(stableKey).toContain(':v24:')
+    expect(dailyKey).toContain(':v24:')
     expect(dailyKey).toContain(':en:')
     // stable 키 끝은 출생 tz 의 해(평생 지도의 해마다 표 창), daily 키 끝은 날짜키(YYYY-M-D).
     expect(stableKey).toMatch(/:y\d{4}$/)

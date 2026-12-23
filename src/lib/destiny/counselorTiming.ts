@@ -127,8 +127,8 @@ export interface CounselorAstroTiming {
   slowExacts: string[]
   /** 머리말 + 무거운 느린 접촉 구간(토성~명왕성, 천체별 한 줄). 없으면 빈 배열. */
   heavyRuns: string[]
-  /** 무거운 창을 삶의 영역별로 묶은 항목(둘 다 모드의 '한눈에' 영역 줄 끝 — skyRunsByArea). */
-  skyAreas: Partial<Record<SkyArea, SkyAreaRun[]>>
+  /** 무거운 창을 삶의 영역별로 묶은 항목(둘 다 모드의 '한눈에' 영역 줄 끝 — skyByArea). */
+  skyAreas: Partial<Record<SkyArea, string[]>>
   /** 출생시각 미상 — 느린 천체 × ~달 범위 창(머리말 + 줄). 시각을 알면 빈 배열. */
   moonArc: string[]
   /** 12개월 정지 한 줄. */
@@ -189,7 +189,7 @@ export function oppositeAngleGloss(target: string, aspect: string, locale: Local
 }
 
 /**
- * 무거운 구간·하늘 줄의 대상 이름 — 관계어를 붙인 점('[긴장] 금성' / '[square] Venus', 시간 미상 변동
+ * 느린 구간·하늘 줄의 대상 이름 — 관계어를 붙인 점('[긴장] 금성' / '[square] Venus', 시간 미상 변동
  * 점은 '~'), 맞은편 앵글은 그 자리 위('짝의 자리 위' / 'on the partnership point'). 스타일 C 사실
  * 점검(KO): 관계어 없이 '토성 … (금성)'만 적으니 사각을 '토성이 금성 위에'로, '(짝의 자리)'를 '짝의
  * 자리 맞은편'으로 읽었다 — 관계를 줄에 적어 모델이 옮기게 한다.
@@ -584,14 +584,14 @@ export function formatSlowExactLines(hits: ExactHit[], locale: Locale, _today?: 
   ]
 }
 
-/** 무거운 구간의 천체 — 토성·천왕성·해왕성·명왕성(목성은 키우는 쪽, 교점은 방향이라 뺀다). */
+/** 느린 구간의 천체 — 토성·천왕성·해왕성·명왕성(목성은 키우는 쪽, 교점은 방향이라 뺀다). */
 export const HEAVY_BODIES = ['Saturn', 'Uranus', 'Neptune', 'Pluto'] as const
-/** 무거운 구간의 대상 — 본명 행성·앵글·카이런(교점·릴리스·행운점·버텍스는 뺀다). */
+/** 느린 구간의 대상 — 본명 행성·앵글·카이런(교점·릴리스·행운점·버텍스는 뺀다). */
 const HEAVY_SKIP_TARGETS = new Set(['True Node', 'Mean Node', 'Lilith', 'PartOfFortune', 'Vertex'])
 /** 이 일수보다 짧은 틈은 한 구간으로 잇는다(3주). */
 export const HEAVY_GAP_DAYS = 21
 
-/** 한 천체의 무거운 구간 — 창들을 틈 HEAVY_GAP_DAYS 일 이하로 이은 것. 대상은 들어온 순. */
+/** 한 천체의 느린 구간 — 창들을 틈 HEAVY_GAP_DAYS 일 이하로 이은 것. 대상은 들어온 순. */
 export interface HeavyRun {
   body: string
   startMs: number
@@ -633,7 +633,7 @@ export function heavyRunsOf(windows: readonly HardWindow[], locale: Locale): Hea
 
 /**
  * 한 구간 안에서 그 천체가 그 점(라벨)과 이루는 첫 무거운 정확 날짜 — ' 2027-01-22' 꼴(없으면 '').
- * 무거운 구간 줄과 영역별 하늘 항목이 같은 규칙으로 점 뒤에 정점을 적는다.
+ * 느린 구간 줄과 영역별 하늘 항목이 같은 규칙으로 점 뒤에 정점을 적는다.
  */
 function firstPeakIn(
   peaks: readonly ExactHit[],
@@ -652,11 +652,12 @@ function firstPeakIn(
 }
 
 /**
- * 무거운 구간 줄(순수) — 3차 블라인드(chat10 r3): 접촉 하나의 'leaves orb' 를 그 행성의 무게가 걷히는
+ * 느린 구간 줄(순수) — 3차 블라인드(chat10 r3): 접촉 하나의 'leaves orb' 를 그 행성의 무게가 걷히는
  * 날로 읽었다(토성 긴장 목성이 2/24 에 빠지는 날 토성은 금성에 정확, 이어 카이런·해왕성·달). 천체마다
  * 본명 점과의 합·긴장·대립(3°)이 이어지는 구간을 엔진이 묶는다.
  * 4차(r5): 한 구간에 대상이 여럿이면 모델이 첫 대상의 정점(1/17·1/22)을 금성(사랑, 정점 2/24)에도
  * 붙였다 — peaks(느린 행성 정확각)를 주면 대상마다 그 구간 안의 첫 정확 날짜를 옆에 적는다.
+ * 데이터의 이름은 '느린 구간 / slow runs' — '무거운'은 계산이 아니라 해석이라 줄에 적지 않는다.
  *   '  Saturn(t): now~2027-04-05 (Uranus 2027-01-17, Jupiter 2027-01-22, Venus 2027-02-24)'
  */
 export function formatHeavyRunLines(
@@ -683,8 +684,8 @@ export function formatHeavyRunLines(
   }
   return [
     ko
-      ? '무거운 구간 (A~B = A부터 B까지; 토성·천왕성·해왕성·명왕성이 본명 행성·앵글·카이런과 결합·긴장·대립 3° 안; 3주 안의 틈은 이음):'
-      : 'heavy runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):',
+      ? '느린 구간 (A~B = A부터 B까지; 토성·천왕성·해왕성·명왕성이 본명 행성·앵글·카이런과 결합·긴장·대립 3° 안; 3주 안의 틈은 이음):'
+      : 'slow runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):',
     ...[...byBody].map(([b, items]) => `  ${point(b, locale)}(t): ${items.join(' · ')}`),
   ]
 }
@@ -696,7 +697,7 @@ export function formatHeavyRunLines(
  * 창을 영역별로 묶어 '한눈에'의 그 영역 줄 끝에 '하늘 …'로 붙인다. 점 → 영역(프롬프트의 쉬운 뜻과
  * 같다): 금성·상승점 맞은편(짝의 자리) → 연애와 인간관계, 중천점·본명 토성·목성 → 일, 달·중천점
  * 맞은편(집의 자리) → 집과 가족. 질문이 가장 많이 묻는 세 영역만(나 자신 쪽 — 태양·화성·상승점 — 은 줄이
- * 길어지기만 해 뺐다; 무거운 구간 블록엔 그대로 있다). 나머지 점(수성·외행성·카이런)은 영역 없음.
+ * 길어지기만 해 뺐다; 느린 구간 블록엔 그대로 있다). 나머지 점(수성·외행성·카이런)은 영역 없음.
  */
 export type SkyArea = 'people' | 'work' | 'home'
 export function skyAreaOf(target: string, aspect: string): SkyArea | null {
@@ -722,7 +723,7 @@ export function skyAreaOf(target: string, aspect: string): SkyArea | null {
 /**
  * 영역별 하늘 항목(순수) — 영역·천체마다 창을 3주 안의 틈으로 이어 'Saturn 2027-10-06~past 2027-12-16
  * (MC)' / '토성 2027-10-06~2027-12-16 이후까지 (중천점)'. 맞은편 앵글은 쉬운 이름만('짝의 자리').
- * 스타일 C 사실 점검: 일의 하늘(토성-목성, 지금~2/24)을 말하며 토성 무거운 구간 전체의 끝(4/5)과
+ * 스타일 C 사실 점검: 일의 하늘(토성-목성, 지금~2/24)을 말하며 토성 느린 구간 전체의 끝(4/5)과
  * 다른 줄의 정점을 끌어왔다 — peaks 를 주면 점마다 그 영역 구간 안의 첫 정확 날짜를 옆에 적어
  * ('토성 지금~2027-02-24 (목성 2027-01-22)') 그 영역의 시작·끝·정점이 한 항목에 있게 한다.
  */
@@ -733,33 +734,6 @@ export function skyByArea(
   lastDay: string,
   peaks: readonly ExactHit[] = []
 ): Partial<Record<SkyArea, string[]>> {
-  const out: Partial<Record<SkyArea, string[]>> = {}
-  for (const [area, runs] of Object.entries(
-    skyRunsByArea(windows, locale, timeZone, lastDay, peaks)
-  ) as [SkyArea, SkyAreaRun[]][])
-    out[area] = runs.map((r) => r.text)
-  return out
-}
-
-/**
- * 영역별 하늘 항목 하나 — 줄에 적는 글(text)과, '한눈에'의 움직일 때가 겹치는 하늘을 꼬리로 적도록
- * 천체 이름과 시작·끝(출생 tz 민용 날짜; start null = 지금 이미 안, end null = 창 끝 넘어까지).
- */
-export interface SkyAreaRun {
-  text: string
-  body: string
-  start: string | null
-  end: string | null
-}
-
-/** skyByArea 와 같은 묶음을 구조로(순수) — 글은 skyByArea 와 한 글자도 다르지 않다. */
-export function skyRunsByArea(
-  windows: readonly HardWindow[],
-  locale: Locale,
-  timeZone: string,
-  lastDay: string,
-  peaks: readonly ExactHit[] = []
-): Partial<Record<SkyArea, SkyAreaRun[]>> {
   const ko = locale === 'ko'
   type Run = {
     body: string
@@ -798,18 +772,19 @@ export function skyRunsByArea(
       byArea.set(area, runs)
     }
   }
-  const out: Partial<Record<SkyArea, SkyAreaRun[]>> = {}
+  const out: Partial<Record<SkyArea, string[]>> = {}
   for (const [area, runs] of byArea) {
     out[area] = [...runs]
       .sort((a, b) => a.startMs - b.startMs)
       .map((r) => {
-        const start = r.startsIn ? null : ymdInTz(r.startMs, timeZone)
-        const end = r.open ? null : ymdInTz(r.endMs, timeZone)
-        const from = start ?? (ko ? '지금' : 'now')
-        const to = end ?? (ko ? `${lastDay} 이후까지` : `past ${lastDay}`)
+        const from = r.startsIn ? (ko ? '지금' : 'now') : ymdInTz(r.startMs, timeZone)
+        const to = r.open
+          ? ko
+            ? `${lastDay} 이후까지`
+            : `past ${lastDay}`
+          : ymdInTz(r.endMs, timeZone)
         const who = r.targets.map((t) => `${t}${firstPeakIn(peaks, r, t, locale)}`)
-        const body = point(r.body, locale)
-        return { text: `${body} ${from}~${to} (${who.join(', ')})`, body, start, end }
+        return `${point(r.body, locale)} ${from}~${to} (${who.join(', ')})`
       })
   }
   return out
@@ -1211,8 +1186,8 @@ export function formatTodaySkyLine(a: {
   rows: readonly TransitRow[]
   locale: Locale
   /**
-   * 그 천체의 무거운 구간 — 4차 블라인드(chat10 r5): 가장 센 접촉의 오브 이탈(해왕성-수성 2/15)을 '안개가
-   * 걷히는 날'로 읽었는데, 해왕성의 무거운 구간(목성, 정확 3/22·11/22)은 2027 끝까지 간다. 그 구간이
+   * 그 천체의 느린 구간 — 4차 블라인드(chat10 r5): 가장 센 접촉의 오브 이탈(해왕성-수성 2/15)을 '안개가
+   * 걷히는 날'로 읽었는데, 해왕성의 느린 구간(목성, 정확 3/22·11/22)은 2027 끝까지 간다. 그 구간이
    * 이 접촉보다 길면 끝을 같은 줄에 적는다.
    */
   runs?: readonly HeavyRun[]
@@ -1252,7 +1227,7 @@ export function formatTodaySkyLine(a: {
     ...(gloss ? [ko ? `${gloss} 위` : `on the ${gloss}`] : []),
   ].join(', ')
   const contact = `${point(top.transit, a.locale)}(t) ${timingLabels.aspect(top.type, a.locale)} ${natal} ${top.orb.toFixed(1)}° ${tail}`
-  // 그 천체의 무거운 구간이 이 접촉의 오브 이탈보다 3주 넘게 길면 그 끝(창 끝까지 열려 있으면 '이후까지').
+  // 그 천체의 느린 구간이 이 접촉의 오브 이탈보다 3주 넘게 길면 그 끝(창 끝까지 열려 있으면 '이후까지').
   // 접촉 자체가 창 끝까지 오브 안이면(이탈 날짜 없음) 구간이 더 길 수 없으니 적지 않는다.
   let runNote = ''
   const run =
@@ -1267,8 +1242,8 @@ export function formatTodaySkyLine(a: {
       const body = point(top.transit, a.locale)
       const who = run.targets.join(', ')
       runNote = ko
-        ? ` · ${body}의 무거운 구간(${who})은 ${run.open ? `${a.lastDay} 이후까지` : `${end}까지`} 이어짐`
-        : ` · ${body}'s heavy run (${who}) lasts ${run.open ? `past ${a.lastDay}` : `through ${end}`}`
+        ? ` · ${body}의 느린 구간(${who})은 ${run.open ? `${a.lastDay} 이후까지` : `${end}까지`} 이어짐`
+        : ` · ${body}'s slow run (${who}) lasts ${run.open ? `past ${a.lastDay}` : `through ${end}`}`
     }
   }
   return ko
@@ -1348,7 +1323,7 @@ export async function buildCounselorAstroTiming(
   }
 
   // 정확각 목록·정지(D6·D7) — 같은 본명 대상, in-orb 줄에 이미 찍힌 정확은 뺀다(R8). 느린 정확각
-  // 전부(in-orb 줄의 것까지)는 무거운 구간의 대상별 정점에 쓴다.
+  // 전부(in-orb 줄의 것까지)는 느린 구간의 대상별 정점에 쓴다.
   let slowHits: ExactHit[] = []
   try {
     const sky = skyExactsFor({
@@ -1378,7 +1353,7 @@ export async function buildCounselorAstroTiming(
     })
   }
 
-  // 무거운 구간 — 토성~명왕성 × 본명 행성·앵글·카이런의 합·긴장·대립 3° 창을 천체별로 잇는다.
+  // 느린 구간 — 토성~명왕성 × 본명 행성·앵글·카이런의 합·긴장·대립 3° 창을 천체별로 잇는다.
   const lastDay = addDaysYmd(input.today, SLOW_EXACT_DAYS - 1)
   let heavy: HeavyRun[] = []
   try {
@@ -1393,7 +1368,7 @@ export async function buildCounselorAstroTiming(
     )
     heavy = heavyRunsOf(windows, input.locale)
     out.heavyRuns = formatHeavyRunLines(heavy, input.locale, input.timeZone, lastDay, slowHits)
-    out.skyAreas = skyRunsByArea(windows, input.locale, input.timeZone, lastDay, slowHits)
+    out.skyAreas = skyByArea(windows, input.locale, input.timeZone, lastDay, slowHits)
   } catch (err) {
     logger.warn('[counselorTiming] heavy runs failed', {
       err: err instanceof Error ? err.message : String(err),

@@ -9,8 +9,10 @@
  *   ## TIMING
  *   daeun now 壬辰 from around 2022-09-28 · next 癸巳 from around 2032-09-28   (F4 precise turn;
  *     between the whole-age date and the precise turn: `from <d> (exact turn around <d>; …)`)
- *   Annual 2026 丙午 (…) from 2026-02-04 [<verdict>] · next 2027 丁未 (…) from 2027-02-04 · 丁未 to natal: [<verdict>] <relation tokens | none>
- *   Monthly 庚子 (…) from 2026-12-07 (began today) [<verdict>] · next 辛丑 from 2027-01-05 …
+ *   Annual 2026 丙午 (…) from 2026-02-04 · next 2027 丁未 (…) from 2027-02-04
+ *   Monthly 庚子 (…) from 2026-12-07 (began today) · next 辛丑 from 2027-01-05
+ *   now and next (…):             `  decade 己亥: <facts>` / `  annual 2026 丙午: …` / `  next annual
+ *     2027 丁未: …` / `  month 庚子: …`
  *   today's sky (<d>): Moon in Pisces, waxing crescent · strongest contact to the birth chart: …
  *   transits (orb≤3°):            `  Saturn(t) [square] Moon 0.4° applying · station <d> (0.4°) → separating · exact <d> · leaves orb <d>`
  *   fast exacts (14 days …):      `  <d> Mercury(t) [sextile] ASC · Venus(t) [trine] Moon R`
@@ -21,21 +23,16 @@
  *   progression: P-Sun Aquarius 16° / P-Moon~ Scorpio 2°–15°
  *   Profection: age 35 H12 Virgo (…), lord Mercury (Sagittarius H3) from <d> · next age 36 H1 Libra, lord Venus (Capricorn H4) from <d>
  *   ZR Spirit: L1 Gemini from <d> (peak) · next L1 Cancer from <d> · L2 … · next L2 Cancer from <d>
- *   ## MONTHS AHEAD (…)           `<d> 辛丑 (Companion/Indirect Resource): [<verdict>] <relation tokens>[ · void 戌]`
+ *   ## MONTHS AHEAD (…)           `<d> 辛丑 (Companion/Indirect Resource): <facts>`
  *     (the 寅 row adds ` (Ipchun: the saju year turns; not Lunar New Year)` after the ten gods)
- *   <verdict> = the engine's judgment tail `supportive|mixed|pressing|steady[: reasons]`
- *     (src/lib/destiny/monthJudgment.ts); `verdictOf` reads it, `stripVerdict` drops it so the
- *     relation tokens parse as before.
- *   ## AT A GLANCE (…)            the same verdicts regrouped by the engine, every date an inclusive
- *     range `A~B` of full dates: `year by year: 2027 mixed <d>~<d> (now; <reasons>)`,
- *     `month by month: pressing <d>~<d> (now) · mixed <d>~<d> · …`, `hard stretches (…): <d>~<d>
- *     (now; <d>~<d> mixed) · …`, one line per part of life `love and people: friction <d>~<d>, …
- *     · warmth year 2027 (weak for new starts), <d>~<d> (light; pressing month) · no help <d>~<d>
- *     · sky Saturn <d>~<d> (Venus)`, `partner signs: ten-year cycle 丁丑 (now), year 2027,
- *     <d>~<d> (pressing month), …` and `next 14 days: supportive <d> · pressing <d>, <d> (weak
- *     for new starts)` (`glance` parses it).
- *   ## DAILY (…)                  `<d> Mon (today) 乙卯 (…) [<verdict>] · <relation tokens>`
- *     (reasons only on the today/tomorrow rows; the other rows carry the tone and the void tail)
+ *   <facts> = `<elements with their role> · <relation tokens>[ · void 戌][ · <love signs>]`
+ *     (src/lib/destiny/periodFacts.ts); `periodFacts` splits it. No row carries an engine verdict
+ *     (`verdictOf` finds the old `[pressing: …]` tail, so the checks can assert it is gone).
+ *   ## AT A GLANCE (…)            the same rows indexed by part of life, dates as inclusive `A~B`:
+ *     `work (month pillar): year 2027 丁癸 clash · <d>~<d> (now) 子卯 punishment · … · sky Saturn
+ *     <d>~<d> ([square] MC <d>)` (`areaIndex` parses it).
+ *   ## LOVE YEARS (…)             `rank 1 (tie): 2032 壬子 age 40, seat union · …` (`loveYears`)
+ *   ## DAILY (…)                  `<d> Mon (today) 乙卯 (…): <facts without love signs>`
  *
  * Compat (cachedUserContext): `== Participants ==` … `== Natal core ==` (`A: 乙亥/己卯/庚子/hour unknown
  * · Sun Pisces · Moon~ … · ASC unknown`) … `== Timing (one clock: <tz>; today <d>) ==` with
@@ -54,23 +51,36 @@ export const STEMS = '甲乙丙丁戊己庚辛壬癸'
 export const BRANCHES = '子丑寅卯辰巳午未申酉戌亥'
 const P = `[${STEMS}][${BRANCHES}]`
 
-/** The engine's year/month judgment tail (`[mixed: pressure in work; …]`, KO `[섞임: …]`). */
-const VERDICT_TAIL_RE =
-  / ?\[(supportive|mixed|pressing|steady|순함|섞임|버거움|잔잔함)(?::[^\]]*)?\]/
 /** The 寅-month row's saju-year-turn tag. */
 const IPCHUN_TAG_RE =
   / \((?:Ipchun: the saju year turns; not Lunar New Year|입춘 — 사주 해 바뀜, 설날 아님)\)/
 
-/** A row without its verdict tail(s) and Ipchun tag — the relation grammar parses as before. */
-export const stripVerdict = (line: string): string =>
-  line.replace(new RegExp(VERDICT_TAIL_RE.source, 'g'), '').replace(IPCHUN_TAG_RE, '')
+/** An engine verdict tail (`[pressing: …]` / `[버거움]`) on a row — none may be left (null). */
+export const verdictOf = (line: string): string | null =>
+  /\[(?:supportive|mixed|pressing|steady|순함|섞임|버거움|잔잔함)(?::[^\]]*)?\]/.exec(line)?.[0] ??
+  null
 
-/** The first verdict tail on a row: its tone and reasons (null when the row has none). */
-export function verdictOf(line: string): { tone: string; reasons: string | null } | null {
-  const m = /\[(supportive|mixed|pressing|steady|순함|섞임|버거움|잔잔함)(?:: ([^\]]*))?\]/.exec(
-    line
-  )
-  return m ? { tone: m[1], reasons: m[2] ?? null } : null
+/** One period's facts (`<elements> · <relations>[ · <love signs>]`), split into its columns. */
+export interface PeriodFactsCell {
+  /** `Metal balancing/Water rival` · `Fire helper x2` (null when the row has no element column). */
+  elements: string | null
+  /** The relation tokens (void included), or `no natal relation`. */
+  relations: string
+  loveSigns: string[]
+}
+const EL = '(?:Wood|Fire|Earth|Metal|Water)(?: (?:balancing|helper|burdening|rival|neither))?'
+const ELEMENTS_RE = new RegExp(`^${EL}(?:/${EL}| x2)$`)
+const LOVE_SIGNS_RE =
+  /^(?:partner star|seat union|seat clash|peach blossom)(?:, (?:partner star|seat union|seat clash|peach blossom))*$/
+
+export function periodFacts(tail: string): PeriodFactsCell {
+  const parts = tail
+    .split(' · ')
+    .map((x) => x.trim())
+    .filter(Boolean)
+  const elements = ELEMENTS_RE.test(parts[0] ?? '') ? parts.shift()! : null
+  const loveSigns = LOVE_SIGNS_RE.test(parts.at(-1) ?? '') ? parts.pop()!.split(', ') : []
+  return { elements, relations: parts.join(' · '), loveSigns }
 }
 const D = `\\d{4}-\\d{2}-\\d{2}`
 const SIGN =
@@ -181,18 +191,18 @@ export function inclusiveEnds(s: string): string[] {
 }
 
 /**
- * The text without the two blocks whose header defines its own `A~B = from A through B` (chat10
- * r3): the `## AT A GLANCE` / `## 한눈에` section and the heavy-runs lines (header + indented rows).
- * R2 (no inclusive ends, no `~date`) still holds everywhere else.
+ * The text without the blocks whose header defines its own `A~B` range: `## AT A GLANCE` / `##
+ * 한눈에`, `## LIFE MAP` / `## 평생 흐름` (`from~through`) and the slow-runs lines (header + indented
+ * rows). R2 (no inclusive ends, no `~date`) still holds everywhere else.
  */
 export function withoutRangeBlocks(s: string): string {
   const out: string[] = []
   let inGlance = false
   let inHeavy = false
   for (const line of s.split('\n')) {
-    if (/^##\s/.test(line)) inGlance = /^##\s+(AT A GLANCE|한눈에)/.test(line)
+    if (/^##\s/.test(line)) inGlance = /^##\s+(AT A GLANCE|한눈에|LIFE MAP|평생 흐름)/.test(line)
     if (inHeavy && !/^\s/.test(line)) inHeavy = false
-    if (/^(heavy runs|무거운 구간) \(A~B = /.test(line)) inHeavy = true
+    if (/^(slow runs|느린 구간) \(A~B = /.test(line)) inHeavy = true
     if (inGlance || inHeavy) continue
     out.push(line)
   }
@@ -467,8 +477,9 @@ export interface MonthRow {
    * above` (destiny) / `A, B: same natal relations as the annual 丙午 row above` (compat).
    */
   sameAsAnnual?: string
-  /** The engine's verdict tail on the row (destiny rows; null on compat rows). */
-  verdict: { tone: string; reasons: string | null } | null
+  /** `Metal balancing/Water rival` — the elements it brings with their roles (null on compat rows). */
+  elements: string | null
+  loveSigns: string[]
   /** The 寅 row's `(Ipchun: the saju year turns; not Lunar New Year)` tag. */
   ipchun: boolean
   raw: string
@@ -479,16 +490,20 @@ const SAME_AS_ANNUAL = new RegExp(
 )
 
 export function monthRow(line: string): MonthRow | null {
-  const m = new RegExp(`^\\s*(${D}) (${P})(?: \\(([^)]*)\\))?:? ?(.*)$`).exec(stripVerdict(line))
+  const m = new RegExp(`^\\s*(${D}) (${P})(?: \\(([^)]*)\\))?:? ?(.*)$`).exec(
+    line.replace(IPCHUN_TAG_RE, '')
+  )
   if (!m) return null
   const rest = m[4]
+  const facts = periodFacts(rest)
   const row: MonthRow = {
     ymd: m[1],
     pillar: m[2],
     tenGods: m[3] ?? null,
-    relations: rest,
+    relations: facts.elements ? facts.relations : rest,
     voids: [...rest.matchAll(new RegExp(`\\bvoid ([${BRANCHES}])`, 'g'))].map((v) => v[1]),
-    verdict: verdictOf(line),
+    elements: facts.elements,
+    loveSigns: facts.loveSigns,
     ipchun: IPCHUN_TAG_RE.test(line),
     raw: line.trim(),
   }
@@ -516,17 +531,17 @@ export interface DailyRow {
   tenGods: string | null
   relations: string
   voids: string[]
-  /** The engine's day verdict (chat10), as on the month rows. */
-  verdict: { tone: string; reasons: string | null } | null
+  elements: string | null
   raw: string
 }
 
 export function dailyRow(line: string): DailyRow | null {
-  const m = new RegExp(`^(${D})\\b(.*?)\\s(${P})(?=\\s|$)(.*)$`).exec(stripVerdict(line).trim())
+  const m = new RegExp(`^(${D})\\b(.*?)\\s(${P})(?=\\s|$)(.*)$`).exec(line.trim())
   if (!m) return null
   const wd = /(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/.exec(m[2])
   const rest = m[4]
   const tg = /^\s*\(([^)]*)\)/.exec(rest)
+  const facts = periodFacts(rest.replace(/^\s*\([^)]*\)/, '').replace(/^\s*[:·]\s*/, ''))
   // `(today)` / `(tomorrow)` — tags are '; '-joined inside one paren.
   const tags = (/\(([^)]*)\)/.exec(m[2])?.[1] ?? '').split(';').map((t) => t.trim())
   return {
@@ -536,206 +551,79 @@ export function dailyRow(line: string): DailyRow | null {
     tomorrow: tags.includes('tomorrow'),
     pillar: m[3],
     tenGods: tg ? tg[1] : null,
-    relations: rest.replace(/^\s*\([^)]*\)/, '').replace(/^\s*·\s*/, ''),
+    relations: facts.relations,
     voids: [...rest.matchAll(new RegExp(`\\bvoid ([${BRANCHES}])`, 'g'))].map((v) => v[1]),
-    verdict: verdictOf(line),
+    elements: facts.elements,
     raw: line.trim(),
   }
 }
 
 /**
- * One `## AT A GLANCE` item: a range of months `A~B` or a whole saju year, with its tails. For a
- * range, `key` is its first day and `start`/`end` its first and last day (both full dates).
+ * One `## AT A GLANCE` item: a month `A~B` (full dates) or a whole saju year, with the relations
+ * that touch that part of life. `key` is the range's first day, or `year 2027` / `2027년 전체`.
  */
-export interface GlanceItem {
-  /** `YYYY-MM-DD` (a range opening that day) or `year 2027` / `2027년 전체`. */
+export interface AreaIndexItem {
   key: string
   start?: string
   end?: string
-  light: boolean
-  weak: boolean
-  /** Tagged as sitting in a pressing month (or year) — on the warmth/mixed items and partner signs. */
-  pressing: boolean
   /** Tagged now (the range holds the current month). */
   now: boolean
-  /** An act item's sky tail: the slow planets over it, as printed (`Saturn`, `Neptune`). */
-  sky: string[]
+  /** The relation tokens (pillar word dropped) and `partner star`, as printed. */
+  facts: string[]
 }
-export interface Glance {
-  /** `year by year`: tone and range of each saju year listed. */
-  years: Array<{
-    year: number
-    tone: string
-    start: string
-    end: string
-    now: boolean
-    /** The year's reasons (or its 'nothing helps' note) and void tail, as printed. */
-    reasons: string[]
-  }>
-  /**
-   * `month by month` runs, in order: tone + the first and last day of the run, and the whole hard
-   * stretch (its first day) when the run sits inside a longer one.
-   */
-  runs: Array<{ tone: string; start: string; end: string; now: boolean; stretch: string | null }>
-  /** `hard stretches`: first and last day, plus the easier months joined inside. */
-  stretches: Array<{ start: string; end: string; now: boolean; between: string[] }>
-  /**
-   * Per part of life (`love and people`, `work`, … / KO labels): items by mark (`friction`, `mixed`,
-   * `warmth`, `none` = no help, `act` = the months to act in; `actNone` when it says none).
-   */
-  areas: Map<string, Partial<Record<string, GlanceItem[]>>>
-  partner: GlanceItem[]
-  /** `next 14 days`: the supportive and pressing days, by tone word as printed. */
-  days: Array<{ tone: string; ymd: string; weak: boolean }>
-  /** The month note on the `next 14 days` head (`pressing month through <d>`), as printed. */
-  daysMonth: string | null
-  /** The current ten-year cycle's pillar when it is a partner sign. */
-  decadePartner: string | null
+export interface AreaIndex {
+  /** By the line's head: `love and people (day branch)`, `work (month pillar)`, … */
+  areas: Map<string, { items: AreaIndexItem[]; sky: string | null }>
   lines: string[]
 }
 
-/** `A~B` → both ends as full dates (a year-less `MM-DD` end is read inside A's year). */
-const SPAN = `${D}~(?:${D}|\\d{2}-\\d{2})`
-export function glanceSpan(span: string): { start: string; end: string } | null {
-  const m = new RegExp(`^(${D})~(${D}|\\d{2}-\\d{2})$`).exec(span.trim())
-  if (!m) return null
-  return { start: m[1], end: m[2].length === 5 ? `${m[1].slice(0, 4)}-${m[2]}` : m[2] }
-}
-const GLANCE_ITEM_RE = new RegExp(`^(${SPAN}|year \\d{4}|\\d{4}년 전체)(?: \\(([^)]*)\\))?$`)
-const glanceItem = (s: string): GlanceItem | null => {
-  const m = GLANCE_ITEM_RE.exec(s.trim())
-  if (!m) return null
-  const tails = (m[2] ?? '').split(';').map((t) => t.trim())
-  const span = glanceSpan(m[1])
-  return {
-    key: span ? span.start : m[1],
-    ...(span ?? {}),
-    light: tails.includes('light') || tails.includes('약하게'),
-    weak: tails.includes('weak for new starts') || tails.includes('새로 시작하기엔 약함'),
-    pressing: tails.some((t) => /^(pressing (month|year)|버거운 (달|해))$/.test(t)),
-    now: tails.includes('now') || tails.includes('지금'),
-    sky: tails
-      .filter((t) => /^(sky|하늘) /.test(t))
-      .flatMap((t) => t.replace(/^(sky|하늘) /, '').split(/ and |·/)),
-  }
-}
-const GLANCE_MARKS = new Map([
-  ['friction', 'friction'],
-  ['mixed', 'mixed'],
-  ['warmth', 'warmth'],
-  ['마찰', 'friction'],
-  ['섞임', 'mixed'],
-  ['온기', 'warmth'],
-  ['no help', 'none'],
-  ['도움 없음', 'none'],
-  ['act', 'act'],
-  ['움직일 때', 'act'],
-])
-
 /** `## AT A GLANCE` / `## 한눈에` (null when the block is absent). */
-export function glance(daily: string): Glance | null {
+export function areaIndex(daily: string): AreaIndex | null {
   const lines = [...section(daily, 'AT A GLANCE'), ...section(daily, '한눈에')]
   if (!lines.length) return null
-  const out: Glance = {
-    years: [],
-    runs: [],
-    stretches: [],
-    areas: new Map(),
-    partner: [],
-    days: [],
-    daysMonth: null,
-    decadePartner: null,
-    lines,
-  }
+  const areas: AreaIndex['areas'] = new Map()
   for (const line of lines) {
     const colon = line.indexOf(': ')
     if (colon < 0) continue
-    const head = line.slice(0, colon).trim()
-    const body = line.slice(colon + 2)
-    if (/^(year by year|해마다)$/.test(head)) {
-      for (const part of body.split(' · ')) {
-        // `2027 steady <d>~<d> (now; nothing helps or pushes against it)` — tails: now, reasons, void
-        const m = new RegExp(`^(\\d{4}) (\\S+) (${SPAN})(?: \\(([^)]*)\\))?$`).exec(part.trim())
-        if (!m) continue
-        const tails = (m[4] ?? '').split('; ').map((t) => t.trim())
-        out.years.push({
-          year: +m[1],
-          tone: m[2],
-          ...glanceSpan(m[3])!,
-          now: tails.includes('now') || tails.includes('지금'),
-          reasons: tails.filter((t) => t && t !== 'now' && t !== '지금'),
-        })
+    const row: { items: AreaIndexItem[]; sky: string | null } = { items: [], sky: null }
+    for (const part of splitTop(line.slice(colon + 2), ' · ')) {
+      const sky = /^(?:sky|하늘) (.*)$/.exec(part)
+      if (sky) {
+        row.sky = sky[1]
+        continue
       }
-    } else if (/^(month by month|달마다)$/.test(head)) {
-      for (const part of body.split(' · ')) {
-        // `pressing <d>~<d> (now; hard stretch <d>~<d>)` — tails: now, the stretch it sits in
-        const m = new RegExp(`^(\\S+) (${SPAN})(?: \\(([^)]*)\\))?$`).exec(part.trim())
-        if (!m) continue
-        const tails = (m[3] ?? '').split('; ').map((t) => t.trim())
-        const st = tails.find((t) => /^(hard stretch|힘든 구간) /.test(t))
-        out.runs.push({
-          tone: m[1],
-          ...glanceSpan(m[2])!,
-          now: tails.includes('now') || tails.includes('지금'),
-          stretch: st
-            ? (glanceSpan(st.replace(/^(hard stretch|힘든 구간) /, ''))?.start ?? null)
-            : null,
-        })
-      }
-    } else if (/^(hard stretches|힘든 구간)(?=\s|$)/.test(head)) {
-      for (const part of body.split(' · ')) {
-        const m = new RegExp(`^(${SPAN})(?: \\(([^)]*)\\))?$`).exec(part.trim())
-        if (!m) continue
-        const tails = (m[2] ?? '').split('; ').map((t) => t.trim())
-        out.stretches.push({
-          ...glanceSpan(m[1])!,
-          now: tails.includes('now') || tails.includes('지금'),
-          // `<d>~<d> mixed inside it` / `<d>~<d> 섞임도 그 안`
-          between: tails
-            .map((t) => glanceSpan(t.split(' ')[0])?.start)
-            .filter((x): x is string => !!x),
-        })
-      }
-    } else if (/^(next \d+ days|앞으로 \d+일)(?: \(|$)/.test(head)) {
-      out.daysMonth = /\((.*)\)$/.exec(head)?.[1] ?? null
-      for (const part of body.split(' · ')) {
-        const sp = part.indexOf(' ')
-        out.days.push(
-          ...part
-            .slice(sp + 1)
-            .split(', ')
-            .map((x) => ({ tone: part.slice(0, sp), ymd: x.slice(0, 10), weak: /\(/.test(x) }))
-        )
-      }
-    } else if (/^(partner signs|배우자 별)$/.test(head)) {
-      const parts = body.split(', ')
-      const decade = /^(?:ten-year cycle|대운) (\S{2}) \((?:now|지금)\)$/.exec(parts[0] ?? '')
-      out.decadePartner = decade ? decade[1] : null
-      out.partner = parts
-        .slice(decade ? 1 : 0)
-        .map(glanceItem)
-        .filter((x): x is GlanceItem => !!x)
-    } else {
-      const byMark: Partial<Record<string, GlanceItem[]>> = {}
-      for (const part of body.split(' · ')) {
-        const two = /^(no help|도움 없음|움직일 때) /.exec(part)
-        const sp = two ? two[0].length - 1 : part.indexOf(' ')
-        const mark = GLANCE_MARKS.get(part.slice(0, sp))
-        if (!mark) continue
-        const rest = part.slice(sp + 1)
-        if (mark === 'act' && /^(none|없음)$/.test(rest)) {
-          byMark.actNone = []
-          continue
-        }
-        byMark[mark] = rest
-          .split(', ')
-          .map(glanceItem)
-          .filter((x): x is GlanceItem => !!x)
-      }
-      out.areas.set(head, byMark)
+      const m = new RegExp(
+        `^(?:(${D})~(${D})( \\((?:now|지금)\\))?|(year \\d{4}|\\d{4}년 전체)) (.+)$`
+      ).exec(part)
+      if (!m) continue
+      row.items.push({
+        key: m[1] ?? m[4],
+        ...(m[1] ? { start: m[1], end: m[2] } : {}),
+        now: !!m[3],
+        facts: splitTop(m[5], ', '),
+      })
     }
+    areas.set(line.slice(0, colon).trim(), row)
   }
-  return out
+  return { areas, lines }
+}
+
+/** `## LOVE YEARS` / `## 연애의 해` rows: each rank's years with the signs behind them. */
+export interface LoveYearRank {
+  rank: number
+  tie: boolean
+  years: Array<{ year: number; age: number; signs: string[] }>
+}
+export function loveYears(daily: string): LoveYearRank[] {
+  return [...section(daily, 'LOVE YEARS'), ...section(daily, '연애의 해')].flatMap((line) => {
+    const m = /^(?:rank (\d+)|(\d+)위)( \((?:tie|동점)\))?: (.*)$/.exec(line.trim())
+    if (!m) return []
+    const years = m[4].split(' · ').flatMap((x) => {
+      const y = new RegExp(`^(\\d{4})(?: ${P})? (?:age |만 )(\\d+)세?, (.*)$`).exec(x)
+      return y ? [{ year: +y[1], age: +y[2], signs: y[3].split(', ') }] : []
+    })
+    return [{ rank: +(m[1] ?? m[2]), tie: !!m[3], years }]
+  })
 }
 
 /** `<alt> if born before HH:MM` / `<alt> if born HH:MM or later` (time-unknown pillar note). */
@@ -946,27 +834,37 @@ export function parseDestiny(stableContext: string, dailyContext: string): Desti
       }
     : null
 
-  const anRaw = line(/^Annual /)
-  const an = anRaw ? stripVerdict(anRaw) : null
+  const an = line(/^Annual /)
   const anm = an
     ? new RegExp(
-        `^Annual (\\d{4}) (${P})(?: \\([^)]*\\))? from (${D})(?: · next (\\d{4}) (${P})(?: \\([^)]*\\))? from (${D})(?:(?::| · (?:${P}) to natal:)\\s*(.*))?)?`
+        `^Annual (\\d{4}) (${P})(?: \\([^)]*\\))? from (${D})(?: · next (\\d{4}) (${P})(?: \\([^)]*\\))? from (${D}))?`
       ).exec(an)
     : null
+  /** `  next annual 2027 丁未: <facts>` in the `now and next` block. */
+  const nowNext = (label: string) =>
+    timing
+      .map((l) => new RegExp(`^\\s+${label}(?: \\d{4})? (${P}): (.*)$`).exec(l))
+      .find((m): m is RegExpExecArray => !!m)
+  const nextAnnualRow = nowNext('next annual')
   const annual = anm
     ? {
         year: Number(anm[1]),
         pillar: anm[2],
         from: anm[3],
         next: anm[4]
-          ? { year: Number(anm[4]), pillar: anm[5], from: anm[6], relations: anm[7] ?? null }
+          ? {
+              year: Number(anm[4]),
+              pillar: anm[5],
+              from: anm[6],
+              relations:
+                nextAnnualRow?.[1] === anm[5] ? periodFacts(nextAnnualRow[2]).relations : null,
+            }
           : null,
-        raw: anRaw!,
+        raw: an!,
       }
     : null
 
-  const moRaw = line(/^Monthly /)
-  const mo = moRaw ? stripVerdict(moRaw) : null
+  const mo = line(/^Monthly /)
   const mom = mo
     ? new RegExp(
         `^Monthly (${P})(?: \\([^)]*\\))? from (${D})( \\(began today\\))?(?: · next (${P}) from (${D}))?`
@@ -978,7 +876,7 @@ export function parseDestiny(stableContext: string, dailyContext: string): Desti
         from: mom[2],
         beganToday: !!mom[3],
         next: mom[4] ? { pillar: mom[4], from: mom[5] } : null,
-        raw: moRaw!,
+        raw: mo!,
       }
     : null
 

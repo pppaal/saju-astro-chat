@@ -30,7 +30,7 @@ Rules:
 - **One constant per cached computation.** A cache that bundles several engine results (the
   counselor context bakes saju, calendar, natal, transit and hellenistic facts) folds in
   `ENGINE_VERSION_TAG`, so a bump in any engine invalidates it too. The counselor key's own `vN`
-  (`COUNSELOR_CTX_FORMAT_VERSION`, `v23` today) only versions the context _format_ — see the table
+  (`COUNSELOR_CTX_FORMAT_VERSION`, `v24` today) only versions the context _format_ — see the table
   below.
 - **One bump per release.** Several unreleased engine changes can ride the same bump; the comment
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
@@ -61,6 +61,7 @@ one computed at cache time.
 | v21     | Time-unknown flag line is source-aware: astrology-only says `ASC, MC and houses are masked; points marked ~ move over the birth day` (no hour pillar / iljin), saju-only drops `ASC, MC and houses`. Both-sources wording unchanged. `v20` skipped (see below).                                                                                                                                                                                   |
 | v22     | V2 data: engine verdict tails `[supportive/mixed/pressing/steady: reasons]` on the year and month rows (a clash or break on the day pillar makes it pressing); a `saju year turns at Ipchun` line (not Lunar New Year); daeun turns dated from the unrounded start (`from around`); an astrology `today's sky` line; a late-December "this year" tail on `# Today`; no sample cycles in the LEGEND.                                               |
 | v23     | Life map in the stable block: `## LIFE MAP` (every ten-year cycle with ages, dates, pillar, ten gods, verdict, parts of life, love signs and the life milestones inside it) and `## YEAR TABLE` (ten years back to thirty ahead: pillar, age, verdict, love signs, natal houses Jupiter and Saturn pass through when the birth time and place are known). The stable key gains `:y<year>` (birth-tz year) so the table window moves on 1 January. |
+| v24     | Facts only: decade, year, month, day and year-detail rows drop the engine verdict and part-of-life marks for the element each period brings with its role in the chart (balancing / helper / burdening / rival / neither), natal relations and love signs. `## AT A GLANCE` (both sources only) is a neutral index by part of life, `slow runs` renames the slow-planet block, `## LOVE YEARS` ranks marriage and meeting years in code.          |
 
 `v22` also carries, in the same unreleased version (one bump per release), verdict tails on the
 DAILY rows (reasons on the viewer's today/tomorrow rows only) and a `## AT A GLANCE` block (runs of

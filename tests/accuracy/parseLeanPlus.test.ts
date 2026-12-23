@@ -14,6 +14,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { describe, it, expect } from 'vitest'
 import {
+  areaIndex,
   bareShortDates,
   dailyRow,
   duplicates,
@@ -22,18 +23,18 @@ import {
   exactKeys,
   extractTagged,
   fullDates,
-  glance,
   inclusiveEnds,
+  loveYears,
   monthRow,
   moonRange,
   parseCompat,
   parseDestiny,
+  periodFacts,
   pillarAltNotes,
   progressedRange,
   slowByBodyItems,
   splitTop,
   stationItems,
-  stripVerdict,
   transitItems,
   verdictOf,
 } from './lib/parseLeanPlus'
@@ -215,27 +216,35 @@ describe('row parsers', () => {
       B: '辰戌 clash day · void 辰',
     })
     expect(cm.voidSides).toEqual({ A: true, B: true })
-    // V2: the engine verdict tail and the Ipchun tag are read apart from the relation tokens
+    // facts rows: elements with their role, relations, love signs; the Ipchun tag is read apart
     const v = monthRow(
-      '2027-02-04 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): [supportive: help in home and family] 寅午 half-trine year (戌 absent)'
+      '2027-02-04 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): Water balancing/Wood neither · 寅午 half-trine year (戌 absent) · partner star, seat union'
     )!
     expect(v).toMatchObject({
       ymd: '2027-02-04',
       pillar: '壬寅',
       tenGods: 'Hurting Officer/Direct Wealth',
+      elements: 'Water balancing/Wood neither',
       relations: '寅午 half-trine year (戌 absent)',
-      verdict: { tone: 'supportive', reasons: 'help in home and family' },
+      loveSigns: ['partner star', 'seat union'],
       ipchun: true,
     })
     expect(
-      monthRow('2027-11-08 辛亥 (Companion/Hurting Officer): [steady: weak for new starts] void 亥')
-    ).toMatchObject({ relations: 'void 亥', voids: ['亥'], verdict: { tone: 'steady' } })
-    expect(
-      stripVerdict(
-        'Monthly 庚子 (…) from 2026-12-07 [mixed: pressure in work; warmth in home and family] · next 辛丑 from 2027-01-05'
+      monthRow(
+        '2027-11-08 辛亥 (Companion/Hurting Officer): Metal helper/Water balancing · void 亥'
       )
-    ).toBe('Monthly 庚子 (…) from 2026-12-07 · next 辛丑 from 2027-01-05')
-    expect(verdictOf('丁未 to natal: [steady] none')).toEqual({ tone: 'steady', reasons: null })
+    ).toMatchObject({ relations: 'void 亥', voids: ['亥'], loveSigns: [] })
+    expect(periodFacts('Fire burdening x2 · no natal relation')).toEqual({
+      elements: 'Fire burdening x2',
+      relations: 'no natal relation',
+      loveSigns: [],
+    })
+    // an engine verdict tail is found, so the live checks can assert that no row has one
+    expect(verdictOf('2027-01-05 辛丑 (…): [mixed: pressure in work] 丑午 harm year')).toBe(
+      '[mixed: pressure in work]'
+    )
+    expect(verdictOf('2027년 [버거움] 丑午 해 년지')).toBe('[버거움]')
+    expect(verdictOf('Saturn(t) [square] Moon 0.4°')).toBeNull()
     const r = dailyRow(
       '2026-12-08 Tue (tomorrow) 丙辰 (Hurting Officer/Direct Wealth) · 辰辰 punishment year · void 辰'
     )!
@@ -248,6 +257,11 @@ describe('row parsers', () => {
     })
     expect(r.relations).toBe('辰辰 punishment year · void 辰')
     expect(dailyRow('2026-12-11 Fri 己未 (Indirect Wealth/Indirect Wealth)')!.relations).toBe('')
+    expect(
+      dailyRow(
+        '2026-12-12 Sat 庚申 (Companion/Companion): Metal helper x2 · 申巳 union,punishment,break month'
+      )
+    ).toMatchObject({ elements: 'Metal helper x2', relations: '申巳 union,punishment,break month' })
   })
 
   it('time-unknown notes: pillar alternatives, Moon~ and P-Moon~ ranges', () => {
@@ -324,11 +338,12 @@ describe('parseDestiny on the captured v16 contexts', () => {
       next: { pillar: '丙子', from: '2033-05-15' },
     })
     expect(d.annual).toMatchObject({ year: 2026, pillar: '丙午', from: '2026-02-04' })
+    // (this frozen v16 capture has no `now and next` block, so no next-annual relations are read)
     expect(d.annual!.next).toEqual({
       year: 2027,
       pillar: '丁未',
       from: '2027-02-04',
-      relations: '未午 union year · 丁癸 clash hour',
+      relations: null,
     })
     expect(d.monthly).toMatchObject({
       pillar: '庚子',
@@ -571,61 +586,108 @@ describe('parseCompat on the captured P2 context', () => {
   })
 })
 
-// 스타일 C 두 번째 사실 점검: '한눈에'의 새 꼬리(지금·움직일 때·하늘·힘든 구간·14일의 달)를 읽는다.
-describe('AT A GLANCE parser — act, now, sky tails, stretch tails, next days head', () => {
-  const block = (lines: string[]) =>
-    [
-      '## AT A GLANCE (the verdicts above, regrouped by the engine; A~B = from A through B)',
-      ...lines,
-      '',
-      '## DAILY (x)',
-    ].join('\n')
+describe('facts-only daily blocks — now and next, AT A GLANCE, LOVE YEARS', () => {
+  const EN = [
+    '<daily_context>',
+    '# Today: 2026-12-07 (Asia/Seoul)',
+    '',
+    '## TIMING',
+    'Annual 2026 丙午 (Seven Killings/Direct Officer) from 2026-02-04 · next 2027 丁未 (Direct Officer/Direct Resource) from 2027-02-04',
+    'Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 (began today) · next 辛丑 from 2027-01-05',
+    'now and next (columns as in LIFE MAP):',
+    '  decade 丁丑: Fire burdening/Earth helper · 丑午 harm,resentment year',
+    '  annual 2026 丙午: Fire burdening x2 · 午午 punishment year · partner star',
+    '  next annual 2027 丁未: Fire burdening/Earth helper · 未午 union year · 丁癸 clash hour · partner star',
+    '  month 庚子: Metal neither/Water balancing · 子午 clash year',
+    '',
+    '## AT A GLANCE (an index of the year and month rows above by part of life; A~B = from A through B)',
+    'love and people (day branch): year 2027 partner star · 2026-12-07~2027-01-04 (now) 子申辰 trine year,day (Water), partner star · sky Saturn now~2027-03-07 ([square] Venus 2027-02-24)',
+    'work (month pillar): 2027-01-05~2027-02-03 丑巳 half-trine',
+    '',
+    '## LOVE YEARS (for when to marry or meet someone: 2027~2038 ranked by code)',
+    'rank 1: 2032 壬子 age 42, partner star, Jupiter in the 7th house',
+    'rank 2 (tie): 2034 甲寅 age 44, seat union · 2035 乙卯 age 45, partner star',
+    '</daily_context>',
+  ].join('\n')
 
-  it('EN', () => {
-    const g = glance(
-      block([
-        'month by month: pressing 2026-12-07~2027-02-03 (now) · supportive 2027-02-04~2027-03-05 (hard stretch 2027-01-05~2027-04-04)',
-        'hard stretches (pressing months; one easier month between them stays inside the stretch): 2026-12-07~2027-04-04 (now; 2027-02-04~2027-03-05 supportive inside it)',
-        'love and people: friction 2026-12-07~2027-01-04 (now) · warmth 2027-03-06~2027-04-04 (light; weak for new starts) · act 2027-03-06~2027-04-04 (light; weak for new starts; sky Saturn and Neptune) · sky Saturn now~2027-03-07 ([square] Venus 2027-02-24)',
-        'work: friction year 2027 · act none',
-        'next 14 days (pressing month through 2027-01-04, then supportive month): supportive 2026-12-20',
-      ])
-    )!
-    expect(g.runs[0]).toMatchObject({ tone: 'pressing', now: true, stretch: null })
-    expect(g.runs[1]).toMatchObject({ tone: 'supportive', stretch: '2027-01-05' })
-    expect(g.stretches[0]).toMatchObject({ now: true, between: ['2027-02-04'] })
-    const love = g.areas.get('love and people')!
-    expect(love.friction![0]).toMatchObject({ start: '2026-12-07', now: true })
-    expect(love.act).toEqual([
-      expect.objectContaining({
-        start: '2027-03-06',
-        end: '2027-04-04',
-        light: true,
-        weak: true,
-        now: false,
-        sky: ['Saturn', 'Neptune'],
-      }),
-    ])
-    expect(g.areas.get('work')!.actNone).toEqual([])
-    expect(g.daysMonth).toBe('pressing month through 2027-01-04, then supportive month')
-    expect(g.days).toEqual([{ tone: 'supportive', ymd: '2026-12-20', weak: false }])
+  it('next-annual relations come from the now-and-next row, without elements and love signs', () => {
+    const d = parseDestiny('', EN)
+    expect(d.annual).toMatchObject({ year: 2026, pillar: '丙午', from: '2026-02-04' })
+    expect(d.annual!.next).toEqual({
+      year: 2027,
+      pillar: '丁未',
+      from: '2027-02-04',
+      relations: '未午 union year · 丁癸 clash hour',
+    })
+    expect(d.monthly).toMatchObject({ pillar: '庚子', beganToday: true })
   })
 
-  it('KO', () => {
-    const g = glance(
-      block([
-        '연애와 인간관계: 온기 2026-12-07~2027-01-04 (지금) · 움직일 때 2026-12-07~2027-01-04 (지금; 하늘 토성·해왕성)',
-        '일: 마찰 2027년 전체 · 움직일 때 없음',
-        '앞으로 14일 (2027-01-04까지 버거운 달): 버거움 2026-12-09',
-      ]).replace(
-        '## AT A GLANCE (the verdicts above, regrouped by the engine; A~B = from A through B)',
-        '## 한눈에 (위 해·달 판정을 엔진이 다시 묶음; A~B = A부터 B까지)'
-      )
-    )!
-    expect(g.areas.get('연애와 인간관계')!.act).toEqual([
-      expect.objectContaining({ start: '2026-12-07', now: true, sky: ['토성', '해왕성'] }),
+  it('AT A GLANCE items: ranges, whole years, now, the slow planets', () => {
+    const g = areaIndex(EN)!
+    expect(g.areas.get('love and people (day branch)')).toEqual({
+      items: [
+        { key: 'year 2027', now: false, facts: ['partner star'] },
+        {
+          key: '2026-12-07',
+          start: '2026-12-07',
+          end: '2027-01-04',
+          now: true,
+          facts: ['子申辰 trine year,day (Water)', 'partner star'],
+        },
+      ],
+      sky: 'Saturn now~2027-03-07 ([square] Venus 2027-02-24)',
+    })
+    expect(g.areas.get('work (month pillar)')!.items).toEqual([
+      expect.objectContaining({ start: '2027-01-05', now: false, facts: ['丑巳 half-trine'] }),
     ])
-    expect(g.areas.get('일')!.actNone).toEqual([])
-    expect(g.daysMonth).toBe('2027-01-04까지 버거운 달')
+    expect(areaIndex('## DAILY\nx')).toBeNull()
+  })
+
+  it('KO index and LOVE YEARS in both languages, with and without pillars', () => {
+    const ko = [
+      '## 한눈에 (위 해·달 줄을 삶의 영역별로 찾아보는 색인; A~B = A부터 B까지)',
+      '일(월주): 2027년 전체 丁癸 충 · 2026-12-07~2027-01-04 (지금) 子卯 형 · 하늘 토성 지금~2027-03-07 ([사각] 금성)',
+      '',
+      '## 연애의 해 (결혼·만남 시기용)',
+      '1위 (동점): 2032 만 42세, 목성 7하우스 · 2034 甲寅 만 44세, 배우자 별',
+    ].join('\n')
+    expect(areaIndex(ko)!.areas.get('일(월주)')).toEqual({
+      items: [
+        { key: '2027년 전체', now: false, facts: ['丁癸 충'] },
+        {
+          key: '2026-12-07',
+          start: '2026-12-07',
+          end: '2027-01-04',
+          now: true,
+          facts: ['子卯 형'],
+        },
+      ],
+      sky: '토성 지금~2027-03-07 ([사각] 금성)',
+    })
+    expect(loveYears(ko)).toEqual([
+      {
+        rank: 1,
+        tie: true,
+        years: [
+          { year: 2032, age: 42, signs: ['목성 7하우스'] },
+          { year: 2034, age: 44, signs: ['배우자 별'] },
+        ],
+      },
+    ])
+    expect(loveYears(EN)).toEqual([
+      {
+        rank: 1,
+        tie: false,
+        years: [{ year: 2032, age: 42, signs: ['partner star', 'Jupiter in the 7th house'] }],
+      },
+      {
+        rank: 2,
+        tie: true,
+        years: [
+          { year: 2034, age: 44, signs: ['seat union'] },
+          { year: 2035, age: 45, signs: ['partner star'] },
+        ],
+      },
+    ])
   })
 })

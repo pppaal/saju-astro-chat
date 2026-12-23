@@ -75,8 +75,12 @@ export interface CounselorBirthInput {
  * v23: stable 에 평생 지도(## LIFE MAP — 대운 열 칸의 나이·날짜·간지·십성·판정·영역·연애 신호와 그
  * 안의 생애 마디, ## YEAR TABLE — 10년 전~30년 뒤 해마다 간지·나이·판정·연애 신호·목성/토성 하우스),
  * stable 키에 출생 tz 의 해(:y2026).
+ * v24: 시기 줄(대운·세운·월운·일진·평생 지도·해마다·YEAR DETAIL)에서 엔진 판정을 빼고 계산된 사실만 —
+ * 오는 기운과 이 차트에서의 역할(용신·희신·기신·구신·한신) · 원국 관계 · 연애 신호(periodFacts). 용신 줄의
+ * 이름(balancing/helper/burdening/rival), 영역별 색인으로 바뀐 '한눈에', '느린 구간', 연애의 해 순위
+ * (## LOVE YEARS), 범례의 사실 설명.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v23'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v24'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -442,6 +446,7 @@ export async function ensureCounselorContext(
   // v22→v23: stable 에 평생 지도(## LIFE MAP 대운 열 칸 + 생애 마디, ## YEAR TABLE 10년 전~30년 뒤).
   // 해마다 표의 창이 올해(출생 tz)를 기준으로 하므로 stable 키에 그 해를 접는다(:y2026) — 해가 바뀌면
   // 새로 빌드한다.
+  // v23→v24: 시기 줄이 판정 대신 계산된 사실만 싣는다(위 COUNSELOR_CTX_FORMAT_VERSION 주석).
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:y${localNow.year}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 
@@ -645,7 +650,7 @@ export function buildCounselorYearDetail(
   }
   const at = counselorDayAnchor(localNow, tz)
   const text = years
-    .map((y) => buildYearDetail(person, y, lang, at))
+    .map((y) => buildYearDetail(person, y, lang, at, { facts: true }))
     .filter(Boolean)
     .join('\n\n')
   return lang === 'ko' ? koStructuralLabels(text) : text

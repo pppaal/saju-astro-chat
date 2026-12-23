@@ -352,14 +352,14 @@ describeRealEphemeris('counselor astro timing — dated raw facts on one timelin
     expect(block(daily, 'transits (orb≤3°):').join('\n')).not.toMatch(/Moon/)
   }, 60_000)
 
-  it('A at 2026-12-17: heavy runs give each slow body its whole run, not one contact (EN/KO)', async () => {
+  it('A at 2026-12-17: slow runs give each slow body its whole run, not one contact (EN/KO)', async () => {
     const en = await ctx(A, '2026-12-17')
     expect(en.daily).toContain(
-      'heavy runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):'
+      'slow runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):'
     )
     const runs = block(
       en.daily,
-      'heavy runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):'
+      'slow runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):'
     )
     // 토성은 2/24(목성 square 이탈)에 풀리지 않는다 — 금성·카이런·해왕성을 지나 4월 초까지, 5월 초부터 다시.
     // 4차(r5): 점마다 그 구간 안의 첫 정확 날짜 — 금성(사랑)의 정점은 1월이 아니라 2월 말.

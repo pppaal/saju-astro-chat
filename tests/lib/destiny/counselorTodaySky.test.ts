@@ -104,9 +104,9 @@ describe('formatTodaySkyLine', () => {
     )
   })
 
-  // 4차 블라인드(chat10 r5): 해왕성-수성 오브 이탈(2/15)을 '안개가 걷히는 날'로 — 해왕성의 무거운 구간은
+  // 4차 블라인드(chat10 r5): 해왕성-수성 오브 이탈(2/15)을 '안개가 걷히는 날'로 — 해왕성의 느린 구간은
   // 목성으로 이어져 창 끝까지 간다. 구간이 이 접촉보다 3주 넘게 길 때만 그 끝을 붙인다.
-  it('adds the body’s heavy run when it outlasts the contact', () => {
+  it('adds the body’s slow run when it outlasts the contact', () => {
     const nep = row({
       transit: 'Neptune',
       natal: 'Mercury',
@@ -127,11 +127,11 @@ describe('formatTodaySkyLine', () => {
     const at = { timeZone: 'Asia/Seoul', lastDay: '2027-12-16' }
     const open = [run(Date.parse('2027-12-17T00:00:00Z'), true)]
     expect(formatTodaySkyLine({ ...base, rows: [nep], locale: 'en', runs: open, ...at })).toMatch(
-      /leaves orb 2027-02-15 · Neptune's heavy run \(Mercury, Jupiter\) lasts past 2027-12-16$/
+      /leaves orb 2027-02-15 · Neptune's slow run \(Mercury, Jupiter\) lasts past 2027-12-16$/
     )
     const openKo = [run(Date.parse('2027-12-17T00:00:00Z'), true, ['수성', '목성'])]
     expect(formatTodaySkyLine({ ...base, rows: [nep], locale: 'ko', runs: openKo, ...at })).toMatch(
-      /2027-02-15 오브 이탈 · 해왕성의 무거운 구간\(수성, 목성\)은 2027-12-16 이후까지 이어짐$/
+      /2027-02-15 오브 이탈 · 해왕성의 느린 구간\(수성, 목성\)은 2027-12-16 이후까지 이어짐$/
     )
     const closed = [run(Date.parse('2027-04-05T00:00:00Z'), false)]
     expect(formatTodaySkyLine({ ...base, rows: [nep], locale: 'en', runs: closed, ...at })).toMatch(
