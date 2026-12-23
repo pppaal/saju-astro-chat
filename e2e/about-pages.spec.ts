@@ -27,25 +27,12 @@ test.describe('About Pages', () => {
     })
   })
 
-  test.describe('About Features Page', () => {
-    test('should load features page', async ({ page }) => {
-      await page.goto('/about/features', { waitUntil: 'domcontentloaded' })
-      await expect(page.locator('body')).toBeVisible()
-
-      const bodyText = await page.locator('body').textContent()
-      expect(bodyText!.length).toBeGreaterThan(50)
-    })
-
-    test('should display feature content', async ({ page }) => {
-      await page.goto('/about/features', { waitUntil: 'domcontentloaded' })
-
-      const bodyText = await page.locator('body').textContent()
-      const hasFeatureContent =
-        bodyText!.includes('기능') ||
-        bodyText!.includes('Feature') ||
-        bodyText!.includes('사주') ||
-        bodyText!.includes('타로')
-      expect(hasFeatureContent).toBe(true)
+  test.describe('An address under /about that has no page', () => {
+    test('should say so and lead back', async ({ page }) => {
+      const response = await page.goto('/about/features', { waitUntil: 'domcontentloaded' })
+      expect(response?.status()).toBe(404)
+      await expect(page.locator('h1').first()).toBeVisible()
+      await expect(page.locator('main a[href="/"]').first()).toBeVisible()
     })
   })
 
@@ -69,14 +56,11 @@ test.describe('About Pages', () => {
     test('should expand FAQ on click', async ({ page }) => {
       await page.goto('/faq', { waitUntil: 'domcontentloaded' })
 
-      const faqItem = page
-        .locator('details summary, button[aria-expanded], [class*="question"]')
-        .first()
-      if ((await faqItem.count()) > 0 && (await faqItem.isVisible())) {
-        await faqItem.click()
-        await page.waitForTimeout(300)
-        await expect(page.locator('body')).toBeVisible()
-      }
+      const first = page.locator('main details').first()
+      const answer = first.locator('p').first()
+      await expect(answer).toBeHidden()
+      await first.locator('summary').click()
+      await expect(answer).toBeVisible()
     })
   })
 
