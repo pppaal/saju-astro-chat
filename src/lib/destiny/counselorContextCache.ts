@@ -7,7 +7,10 @@
  * daily 가 매일 만료되므로, 워밍 없이는 "그날 첫 답변"마다 무거운 천체력 빌드가
  * critical path 에서 돈다 → 진입 시 미리 워밍해 첫 답변을 빠르게.
  */
-import { buildDestinyContext } from './counselorContext'
+import { buildDestinyContext, counselorDayAnchor } from './counselorContext'
+import { buildYearDetail, yearCoveredByMonthsAhead } from './lifeMap'
+import { pickDetailYears } from './lifeYearQuery'
+import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
 import { resolveUserTz, type DestinySources } from './counselorRequest'
 import { getNowInTimezone } from '@/lib/datetime'
 import { normalizeGender } from '@/lib/utils/gender'
@@ -591,4 +594,59 @@ async function buildAndCacheContext(
     cacheSet(dailyCtxKey, packDaily(dailyContext, unavailable), dailyTtl),
   ])
   return contextResult(stableContext, dailyContext, unavailable)
+}
+
+/**
+ * 이번 턴의 '그해 달마다'(## YEAR DETAIL) — 질문(없으면 바로 앞 사용자 턴)이 12개월 창(## MONTHS AHEAD)
+ * 밖의 해·나이·나이대를 짚으면 그해의 달 12줄(향후 월운과 같은 칸)을 낸다. 많아야 2개 해. 사주가
+ * 꺼졌거나 짚은 해가 없으면 ''. 캐시하지 않는다(질문마다 다르고 계산이 가볍다). 출생 정규화(정오
+ * 앵커·출생 tz·좌표 폴백·성별)는 ensureCounselorContext 와 같은 resolver 를 거친다.
+ */
+export function buildCounselorYearDetail(
+  body: CounselorBirthInput,
+  lang: 'ko' | 'en',
+  sources: DestinySources,
+  // 질문 먼저, 그다음 바로 앞 사용자 턴.
+  texts: readonly string[],
+  now: Date = new Date()
+): string {
+  if (!sources.saju) return ''
+  const [birthYear] = (body.birthDate ?? '').split('-').map(Number)
+  if (!Number.isFinite(birthYear)) return ''
+  const anchor = resolveBirthTimeAnchor(body.birthTime, body.birthTimeUnknown)
+  const tz = resolveBirthTimezone(
+    {
+      timezone: body.timezone,
+      latitude: body.birthCityUnknown ? undefined : body.latitude,
+      longitude: body.birthCityUnknown ? undefined : body.longitude,
+    },
+    { context: 'counselorYearDetail' }
+  )
+  const localNow = getNowInTimezone(tz, now)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const today = `${localNow.year}-${pad(localNow.month)}-${pad(localNow.day)}`
+  const years = pickDetailYears(texts, {
+    birthYear,
+    currentYear: localNow.year,
+    isCovered: (y) => yearCoveredByMonthsAhead(y, today, tz),
+  })
+  if (!years.length) return ''
+  const cityUnknown =
+    !!body.birthCityUnknown || (body.latitude === undefined && body.longitude === undefined)
+  const person = {
+    birthDate: body.birthDate ?? '',
+    birthTime: anchor.time,
+    gender: (normalizeGender(body.gender) === 'female' ? 'female' : 'male') as 'female' | 'male',
+    timeZone: tz,
+    latitude: body.latitude ?? defaultLatitudeFor(tz),
+    longitude: body.longitude ?? defaultLongitudeFor(tz),
+    birthTimeUnknown: anchor.timeUnknown,
+    birthCityUnknown: cityUnknown,
+  }
+  const at = counselorDayAnchor(localNow, tz)
+  const text = years
+    .map((y) => buildYearDetail(person, y, lang, at))
+    .filter(Boolean)
+    .join('\n\n')
+  return lang === 'ko' ? koStructuralLabels(text) : text
 }

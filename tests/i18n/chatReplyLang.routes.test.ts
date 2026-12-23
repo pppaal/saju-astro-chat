@@ -41,6 +41,7 @@ vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 vi.mock('@/lib/rateLimit', () => ({ rateLimit: h.rateLimit }))
 vi.mock('@/lib/destiny/counselorContextCache', () => ({
   ensureCounselorContext: h.ensureCounselorContext,
+  buildCounselorYearDetail: () => '',
 }))
 vi.mock('@/lib/llm/claudeSSE', () => ({ streamClaudeAsSSE: h.streamClaudeAsSSE }))
 vi.mock('@/lib/llm/claude', () => ({

@@ -10,7 +10,10 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from '@/lib/auth/session'
-import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
+import {
+  buildCounselorYearDetail,
+  ensureCounselorContext,
+} from '@/lib/destiny/counselorContextCache'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { createFallbackSSEStream } from '@/lib/streaming'
@@ -317,6 +320,25 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     logger.error('[counselor/realtime] context compute failed', { err })
     return NextResponse.json({ error: 'cross_failed' }, { status: 500 })
+  }
+  // 그해 달마다(## YEAR DETAIL) — 질문(없으면 바로 앞 사용자 턴)이 12개월 창(## MONTHS AHEAD) 밖의
+  // 해·나이·나이대를 짚으면('2019', 'at 45', 'my 40s', '40대') 그해 달 12줄을 이번 턴 데이터에 붙인다.
+  // 캐시 밖(질문마다 다름), 많아야 2개 해. 실패해도 답은 그대로 간다.
+  if (!unavailableSources?.includes('saju')) {
+    try {
+      const detail = buildCounselorYearDetail(
+        body,
+        lang,
+        sources,
+        [userMessage, ...earlierUserTexts.slice(-1)],
+        now
+      )
+      if (detail) dailyContext = `${dailyContext.trimEnd()}\n\n${detail}\n`
+    } catch (err) {
+      logger.warn('[counselor/realtime] year detail failed', {
+        err: err instanceof Error ? err.message : String(err),
+      })
+    }
   }
 
   // 6) Consume credit BEFORE stream starts. canUseCredits 통과 후라 보통 성공;

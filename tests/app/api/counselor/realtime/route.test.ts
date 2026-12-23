@@ -21,6 +21,7 @@ import { getUserDisplayName } from '@/lib/user/displayName'
 
 const mockGetServerSession = vi.fn()
 const mockEnsureCounselorContext = vi.fn()
+const mockBuildCounselorYearDetail = vi.fn()
 const mockStreamClaudeAsSSE = vi.fn()
 const mockRateLimit = vi.fn()
 const mockCanUseCredits = vi.fn()
@@ -41,6 +42,7 @@ vi.mock('@/lib/rateLimit', () => ({
 }))
 vi.mock('@/lib/destiny/counselorContextCache', () => ({
   ensureCounselorContext: (...args: any[]) => mockEnsureCounselorContext(...args),
+  buildCounselorYearDetail: (...args: any[]) => mockBuildCounselorYearDetail(...args),
 }))
 vi.mock('@/lib/llm/claudeSSE', () => ({
   streamClaudeAsSSE: (...args: any[]) => mockStreamClaudeAsSSE(...args),
@@ -636,6 +638,33 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
       priorTurns: Array<{ role: string; content: string }>
     }
   }
+
+  // 평생: 질문이 12개월 창 밖의 해를 짚으면 그해 달마다가 이번 턴 daily_context 끝에 붙는다 — 질문과
+  // 바로 앞 사용자 턴을 넘기고, 사주가 꺼졌어도 호출은 하되(빌더가 '' 를 낸다) 결과가 없으면 그대로.
+  it('year detail: appended to daily_context; parser sees the question then the previous user turn', async () => {
+    mockBuildCounselorYearDetail.mockReturnValue('## YEAR DETAIL 2019 (months)\n2019-02-04 row')
+    const arg = await send({
+      sources: { saju: true, astro: true },
+      messages: [
+        { role: 'user', content: 'Tell me about my 30s.' },
+        { role: 'assistant', content: 'A long arc.' },
+        { role: 'user', content: 'Why was 2019 so hard for me?' },
+      ],
+    })
+    expect(arg.userPrompt).toContain(
+      `<daily_context>\n${ASTRO_DAILY}\n\n## YEAR DETAIL 2019 (months)\n2019-02-04 row\n</daily_context>`
+    )
+    const call = mockBuildCounselorYearDetail.mock.calls[0]
+    expect(call[3]).toEqual(['Why was 2019 so hard for me?', 'Tell me about my 30s.'])
+    // 캐시된 출생 데이터는 그대로(질문마다 다른 달 목록은 cached prefix 에 넣지 않는다).
+    expect(arg.cachedUserContext).toBe(ASTRO_STABLE)
+  })
+
+  it('year detail: nothing appended when the builder returns nothing', async () => {
+    mockBuildCounselorYearDetail.mockReturnValue('')
+    const arg = await send({ sources: { saju: true, astro: true } })
+    expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)
+  })
 
   it('astro-only: the astrology blocks reach the model unchanged', async () => {
     const arg = await send({ sources: ASTRO_ONLY })
