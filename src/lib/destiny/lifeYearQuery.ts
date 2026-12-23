@@ -85,7 +85,7 @@ export function mentionedYears(
   const inLife = (y: number) => y >= birthYear && y <= birthYear + 100
   const ageYear = (age: number) => (age >= 0 && age <= 100 ? birthYear + age : NaN)
 
-  // 1) 네 자리 해 — 1900~2199, 앞뒤에 숫자가 없을 때만('2031', '2031년', "in '31" 은 안 봄).
+  // 1) 네 자리 해 — 1900~2199, 앞뒤에 숫자가 없을 때만('2031', '2031년'; "in '31"·'31년'은 fullYears 가 편다).
   //    돈·수량('$2000', '2000 dollars', '2000원', '2000명')은 해가 아니다.
   for (const m of text.matchAll(
     /(?<![\d$€£₩.,])((?:19|20|21)\d{2})(?![\d,.]\d|\d|\s*(?:%|원|만|명|개|won|dollars?|bucks|usd|krw|people|words|calories|km|miles?)(?![a-z]))/gi
@@ -230,8 +230,31 @@ export function timeTexts(
   return [question, ...asked]
 }
 
-const askedOf = (t: TimeText): AnsweredQuestion =>
-  typeof t === 'string' ? { text: t, answer: '' } : t
+/** 달·'도'·철이 붙어 해일 수밖에 없는 두 자리 — '28년 5월', '28년도', '28년 봄'('10년도 더'는 아니다). */
+const KO_SHORT_YEAR =
+  /(?<![\d.])(\d{2})(?=\s?년(?:\s*\d{1,2}\s*월(?!\s*[급세])|도(?!\s*(?:더|넘|안|못|채))|\s*(?:초|말|봄|여름|가을|겨울|[상하]반기)))/g
+/** 햇수일 수도 있는 두 자리 — '28년에', '28년은 어때요', '28, 29년 중에'. 가까운 해만, 십 년 단위는 빼고 받는다. */
+const KO_MAYBE_YEAR =
+  /(?<![\d.])(\d{2})(?=\s*[,·/]\s*\d{2}년|년(?:에(?!\s*(?:걸|한\s*번|두\s*번))|엔|은|이(?!나|상)|까지|부터|쯤|\s*(?:중(?!반)|어때|어떨|$|[?.!,])))/g
+/** "May '28", "in '31" — "the '90s"·"5'11"·"'27'" 은 아니다. */
+const EN_SHORT_YEAR = /(?<![\d'’‘])['’‘](\d{2})(?![\w'’"”])/g
+
+/** 두 자리로 적은 해를 네 자리로 편다 — 그대로 두면 '28년 5월'이 가장 먼저 오는 5월로 읽힌다. */
+function fullYears(text: string, thisYear: number): string {
+  const full = (_: string, digits: string) => String(fullYear(digits, thisYear))
+  return text
+    .replace(EN_SHORT_YEAR, full)
+    .replace(KO_SHORT_YEAR, full)
+    .replace(KO_MAYBE_YEAR, (m, digits: string) => {
+      const year = fullYear(digits, thisYear)
+      return year % 10 && year >= thisYear - 6 && year <= thisYear + 14 ? String(year) : m
+    })
+}
+
+const askedOf = (t: TimeText, thisYear: number): AnsweredQuestion => {
+  const { text, answer } = typeof t === 'string' ? { text: t, answer: '' } : t
+  return { text: fullYears(text, thisYear), answer }
+}
 
 /** 답의 첫머리 두 문단 — 시스템 프롬프트가 물은 것부터 답하게 하므로 때는 여기 있다. */
 const answerHead = (answer: string): string[] =>
@@ -273,7 +296,7 @@ export function pickDetailYears(
   }
 ): number[] {
   let years: number[] = []
-  for (const { text, answer } of texts.map(askedOf).reverse()) {
+  for (const { text, answer } of texts.map((t) => askedOf(t, opts.currentYear)).reverse()) {
     const last = years.length === 1 ? years[0] : undefined
     const named = mentionedYears(text, opts.birthYear, opts.currentYear, last)
     // 해를 새로 짚었으면(창 안의 해나 '올해'뿐이어도) 앞의 해를 끌어오지 않는다.
@@ -650,7 +673,7 @@ const focusOn = (months: DatedMonth[]): TimeFocus => ({
 function focusOf(earlier: readonly TimeText[], opts: MonthOptions): TimeFocus {
   const thisYear = Number(opts.today.slice(0, 4))
   let focus: TimeFocus = { months: [] }
-  for (const { text, answer } of earlier.map(askedOf).reverse()) {
+  for (const { text, answer } of earlier.map((t) => askedOf(t, thisYear)).reverse()) {
     const named = datedMonths(text, {
       ...opts,
       fallbackYear: focus.year,
@@ -680,7 +703,7 @@ const ASKS_FOR_DAYS =
   /\b(?:which|what|best|worst|good|bad|lucky|exact|specific)\b[^.?!]{0,24}\b(?:days?|dates?)\b|며칠|몇\s*일|날짜|무슨\s*날|어느\s*날|좋은\s*날|나쁜\s*날|피할\s*날|길일|택일/i
 /** 달 없이 말한 날 — 'the 15th', '23일은요?'. 차례('the 2nd house')와 기간('3일 뒤')은 아니다. */
 const DAY_ALONE =
-  /\bthe\s+([12]?\d|3[01])(?:st|nd|rd|th)\b(?!\s+(?:century|house|birthday|anniversary|grade|floor|street|avenue|time|child|kid|baby|son|daughter|marriage|wife|husband|date|job|person|place|year|month|week|day|one|card|sign|degree|half|quarter|round)\b)|(?<!\d)([12]?\d|3[01])\s*일(?=\s*(?:$|[?.!,~]|(?:은|는|에|이|날|쯤|까지|부터|엔|도|밤|낮|아침|저녁|오전|오후|어때|괜찮)))/i
+  /\bthe\s+([12]?\d|3[01])(?:st|nd|rd|th)\b(?!\s+(?:century|house|birthday|anniversary|grade|floor|street|avenue|time|child|kid|baby|son|daughter|marriage|wife|husband|date|job|person|place|year|month|week|day|one|card|sign|degree|half|quarter|round)\b)|(?<!\d|월\s*)([12]?\d|3[01])\s*일(?=\s*(?:$|[?.!,~]|(?:은|는|에|이|날|쯤|까지|부터|엔|도|밤|낮|아침|저녁|오전|오후|어때|괜찮)))/i
 
 /** 오늘부터 처음 오는 그 날짜의 달('the 15th' → 이번 달이나 다음 달). */
 function nextMonthWithDay(day: number, today: string): NamedMonth {
@@ -711,7 +734,7 @@ export function pickDetailMonths(
   const pick = (list: NamedMonth[]) =>
     list.length > max ? [] : list.filter((m) => !opts.isCovered?.(m))
   if (!texts.length) return []
-  const { text } = askedOf(texts[0])
+  const { text } = askedOf(texts[0], Number(opts.today.slice(0, 4)))
   const names = (opts.names ?? []).flatMap((n) => (n ?? '').toLowerCase().split(/[^a-z]+/))
   const focus = focusOf(texts.slice(1), { ...opts, names })
   const named = mentionedMonths(text, {
@@ -723,7 +746,9 @@ export function pickDetailMonths(
   if (named.length) return pick(named)
   if (singleYears(text).length) return []
   const alone = DAY_ALONE.exec(text)
-  if (focus.months.length) return alone || ASKS_FOR_DAYS.test(text) ? pick(focus.months) : []
-  const day = Number(alone?.[1] ?? alone?.[2] ?? 0)
+  // 태어난 날('생일은 23일', 'born on the 3rd of May')은 묻는 날이 아니다.
+  const asked = !!alone && !BIRTH_BEFORE.test(text.slice(0, alone.index))
+  if (focus.months.length) return asked || ASKS_FOR_DAYS.test(text) ? pick(focus.months) : []
+  const day = asked ? Number(alone[1] ?? alone[2]) : 0
   return day && focus.year === undefined ? pick([nextMonthWithDay(day, opts.today)]) : []
 }

@@ -608,6 +608,9 @@ describe('a chat that goes on: each question keeps the time the chat is about', 
       '10일 동안 여행 가요',
       '100일 기념일이에요',
       'Which days are good this week?',
+      '5월 3일에 태어났어요',
+      '생일은 23일이에요',
+      'I was born on the 3rd of May',
     ])
       expect(months(q), q).toEqual([])
   })
@@ -633,6 +636,60 @@ describe('a chat that goes on: each question keeps the time the chat is about', 
       { text: 'When will I marry?', answer: '2029.' },
     ])
     expect(timeTexts('now', [])).toEqual(['now'])
+  })
+})
+
+describe('a year in two digits', () => {
+  const read = (...turns: string[]) => {
+    const texts = [...turns].reverse()
+    const years = pickDetailYears(texts, {
+      birthYear: 1987,
+      currentYear: NOW,
+      isCovered: () => false,
+    })
+    const months = pickDetailMonths(texts, { birthYear: 1987, today: '2026-12-26' })
+    return [...years, ...months.map((m) => `${m.year}-${m.month}`)]
+  }
+
+  it.each([
+    ['28년 5월은 어때요?', [2028, '2028-5']],
+    ['27년 3월이요', [2027, '2027-3']],
+    ['95년 5월에 무슨 일이 있었나요?', [1995, '1995-5']],
+    ['28년은 어때요?', [2028]],
+    ['28년에 결혼하면 어때요?', [2028]],
+    ['28년도 운세는요?', [2028]],
+    ['30년 하반기는요?', [2030]],
+    ['28, 29년 중에 언제가 좋아요?', [2028, 2029]],
+    ["How does May '28 look for the wedding?", [2028, '2028-5']],
+    ["June or July '28?", [2028, '2028-6', '2028-7']],
+    ["How does '31 look?", [2031]],
+    ['What about the summer of ’29?', [2029]],
+  ])('%s', (q, named) => {
+    expect(read(q)).toEqual(named)
+  })
+
+  it('the next question stays in that year', () => {
+    expect(read('28년 5월은 어때요?', '6월은요?')).toEqual([2028, '2028-6'])
+    expect(read("How does May '31 look?", 'And June?', 'And July?')).toEqual([2031, '2031-7'])
+  })
+
+  it.each([
+    '20년 동안 힘들었어요',
+    '27년 만에 만났어요',
+    '25년 살았어요',
+    '27년이나 걸렸어요',
+    '30년은 더 일해야 해요?',
+    '앞으로 10년은 어때요?',
+    '10년도 더 됐어요',
+    '10년에 한 번 온다는데요',
+    '15년 차 직장인이에요',
+    '88년생이에요',
+    '88년 5월 3일에 태어났어요',
+    "I love '90s music",
+    "He is 5'11 tall",
+    "Is '27' my number?",
+  ])('no year and no month: %s', (q) => {
+    expect(read(q)).toEqual([])
   })
 })
 
