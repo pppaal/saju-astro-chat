@@ -604,9 +604,9 @@ export async function buildDestinyContext(
   // 넘긴다. 순간이 필요한 계산(대운·프로펙션·트랜짓·리턴)은 아래 dayAnchor 를 쓴다.
   todayCarrier: Date,
   locale: Locale = 'ko',
-  // displayTz 는 더 이상 사용 안 함 — "오늘"은 todayCarrier 에서 직접 뽑는다(아래
-  // localNow). 호출부 호환을 위해 시그니처에는 남겨 둔다.
-  _displayTz?: string,
+  // 보는 사람의 tz — "오늘"은 todayCarrier 에서 직접 뽑으므로(아래 localNow) '오늘 하늘' 줄의
+  // 달 위상 날짜·시각(달력과 같은 보는 사람의 하루)에만 쓴다.
+  displayTz?: string,
   // 이번 답변에 넣을 데이터 소스(사주만/점성만/둘 다). 선택 안 된 시스템은
   // 통째로 빠진다 — astro 는 무거운 천체력 계산까지 스킵해 토큰·지연 절약.
   sources: DestinySources = ALL_SOURCES,
@@ -823,6 +823,7 @@ export async function buildDestinyContext(
         viewerToday: viewer
           ? `${viewer.day.year}-${pad(viewer.day.month)}-${pad(viewer.day.day)}`
           : undefined,
+        viewerTimeZone: displayTz,
         dayAnchor,
         chart,
         extraPoints,

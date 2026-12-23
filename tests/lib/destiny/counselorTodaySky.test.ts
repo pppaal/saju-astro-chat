@@ -41,7 +41,11 @@ describe('strongestTransitRow', () => {
 })
 
 describe('formatTodaySkyLine', () => {
-  const base = { day: '2026-12-17', moonLongitude: 335, sunLongitude: 265 }
+  const base = {
+    day: '2026-12-17',
+    moonLongitude: 335,
+    moon: { phase: 'waxing_crescent' as const, exact: null },
+  }
 
   it('EN: Moon sign and phase, then the strongest contact with its state and exact date', () => {
     expect(
@@ -58,18 +62,44 @@ describe('formatTodaySkyLine', () => {
   })
 
   it('always gives a line, even with nothing in orb — and says so instead of inventing one', () => {
-    const far = { day: '2026-12-17', moonLongitude: 85, sunLongitude: 265 }
+    const far = {
+      day: '2026-12-17',
+      moonLongitude: 85,
+      moon: {
+        phase: 'full_moon' as const,
+        exact: { atMs: 0, time: '20:28', moonLongitude: 86 },
+      },
+    }
     expect(formatTodaySkyLine({ ...far, rows: [], locale: 'en' })).toBe(
-      "today's sky (2026-12-17): Moon in Gemini, full moon · no transit within 3° of the birth chart"
+      "today's sky (2026-12-17): Moon in Gemini, full moon at 20:28 · no transit within 3° of the birth chart"
     )
     expect(formatTodaySkyLine({ ...far, rows: [], locale: 'ko' })).toBe(
-      '오늘 하늘 (2026-12-17): 달 쌍둥이자리, 보름달 · 출생 차트에 3° 안 접촉 없음'
+      '오늘 하늘 (2026-12-17): 달 쌍둥이자리, 20:28 보름달 · 출생 차트에 3° 안 접촉 없음'
     )
     expect(formatTodaySkyLine({ ...far, rows: [MOON_ON_SUN], locale: 'en' })).toMatch(
       / · only the Moon is within 3° of the birth chart$/
     )
     expect(formatTodaySkyLine({ ...far, rows: [MOON_ON_SUN], locale: 'ko' })).toMatch(
       / · 출생 차트에 3° 안 접촉은 달뿐$/
+    )
+  })
+
+  it('names the clock zone when it is not the row zone, and the sign at the moment when it moved on', () => {
+    const full = {
+      day: '2026-12-23',
+      moonLongitude: 85,
+      moon: {
+        phase: 'full_moon' as const,
+        exact: { atMs: 0, time: '20:28', moonLongitude: 92 },
+      },
+      moonZoneTag: 'America/New_York',
+      rows: [],
+    }
+    expect(formatTodaySkyLine({ ...full, locale: 'en' })).toMatch(
+      /: Moon in Gemini, full moon at 20:28 \(America\/New_York\) in Cancer · /
+    )
+    expect(formatTodaySkyLine({ ...full, locale: 'ko' })).toMatch(
+      /: 달 쌍둥이자리, 20:28 \(America\/New_York\) 게자리에서 보름달 · /
     )
   })
 

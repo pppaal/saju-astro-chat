@@ -30,7 +30,7 @@ Rules:
 - **One constant per cached computation.** A cache that bundles several engine results (the
   counselor context bakes saju, calendar, natal, transit and hellenistic facts) folds in
   `ENGINE_VERSION_TAG`, so a bump in any engine invalidates it too. The counselor key's own `vN`
-  (`COUNSELOR_CTX_FORMAT_VERSION`, `v22` today) only versions the context _format_ — see the table
+  (`COUNSELOR_CTX_FORMAT_VERSION`, `v25` today) only versions the context _format_ — see the table
   below.
 - **One bump per release.** Several unreleased engine changes can ride the same bump; the comment
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
@@ -60,6 +60,7 @@ one computed at cache time.
 | v19     | Live hotfix H4: the DAILY `(today)`/`(tomorrow)` tags, the period rows' `(began today)` and the transit Moon row's `(today)` follow the viewer's local date when it differs from the birth-tz date (the Moon row then shows its own date; the `viewer's today` tag is gone). Rows, dates and `# Today` are unchanged; byte-identical when the two dates agree.                                                                               |
 | v21     | Time-unknown flag line is source-aware: astrology-only says `ASC, MC and houses are masked; points marked ~ move over the birth day` (no hour pillar / iljin), saju-only drops `ASC, MC and houses`. Both-sources wording unchanged. `v20` skipped (see below).                                                                                                                                                                              |
 | v22     | V2 data: engine verdict tails `[supportive/mixed/pressing/steady: reasons]` on the year and month rows (a clash or break on the day pillar makes it pressing); a `saju year turns at Ipchun` line (not Lunar New Year); daeun turns dated from the unrounded start (`from around`); an astrology `today's sky` line; a late-December "this year" tail on `# Today`; no sample cycles in the LEGEND.                                          |
+| v25     | Calculation fixes: the `today's sky` line names a new, first-quarter, full or last-quarter moon only on the viewer's local date of the exact moment, with its time (`full moon at 20:28`); other days say waxing/waning crescent/gibbous. `v23` and `v24` are skipped: the unmerged branches `claude/counselor-rich-life` and `claude/counselor-facts-only` use them.                                                                        |
 
 `v22` also carries, in the same unreleased version (one bump per release), verdict tails on the
 DAILY rows (reasons on the viewer's today/tomorrow rows only) and a `## AT A GLANCE` block (runs of

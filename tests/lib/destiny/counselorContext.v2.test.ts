@@ -137,8 +137,8 @@ describe("astro-only always carries a today's-sky line", () => {
     const first = timing.split('\n').filter(Boolean)[1] ?? ''
     expect(first).toMatch(
       lang === 'en'
-        ? /^today's sky \(2026-12-17\): Moon in \w+, [a-z ]+ · (strongest contact to the birth chart: |no transit|only the Moon)/
-        : /^오늘 하늘 \(2026-12-17\): 달 \S+자리, \S+( \S+)? · 출생 차트에/
+        ? /^today's sky \(2026-12-17\): Moon in \w+, [a-z]+ [a-z]+( at \d\d:\d\d)?( in \w+)? · (strongest contact to the birth chart: |no transit|only the Moon)/
+        : /^오늘 하늘 \(2026-12-17\): 달 \S+자리, (\d\d:\d\d )?(\S+자리에서 )?\S+( 달)? · 출생 차트에/
     )
   })
 

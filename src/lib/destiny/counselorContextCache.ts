@@ -69,8 +69,11 @@ export interface CounselorBirthInput {
  * 사실 점검 뒤(같은 v22): 무거운 구간·하늘 접촉마다 관계어('[긴장] 금성', '짝의 자리 위'), 지금 달을
  * 품은 영역 항목의 '지금', 연애·일·집 줄의 '움직일 때'(온기·버거운 달 아님·해의 마찰 없음, 겹치는
  * 하늘), 더 긴 힘든 구간 안 달 구간의 그 구간 꼬리, 앞으로 14일 머리의 그 날들이 든 달.
+ * v25: '오늘 하늘'의 삭·상현·망·하현은 정확한 순간이 있는 보는 사람의 날짜 하루만(시각과 함께),
+ * 다른 날은 초승·차오름·기움·그믐 — 달력의 ● ○ 와 같은 날. v23·v24 는 건너뛴다: 미병합 브랜치
+ * claude/counselor-rich-life · claude/counselor-facts-only 가 쓴다(위와 같은 이유).
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v22'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v25'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
