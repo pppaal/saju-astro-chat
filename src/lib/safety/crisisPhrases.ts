@@ -149,11 +149,12 @@ export const HARMLESS_EN: RegExp = en(
     'tak(?:e|ing) my life (?:forward|seriously|somewhere|from here|to (?:the|a|another) (?:next|new|better|different|whole)(?! world))\\b',
     '(?:hurt|hurting) myself (?:playing|lifting|running|skiing|hiking|working out|falling|dancing|at (?:the gym|practice|soccer|football|basketball)|(?:while|doing) (?:yoga|squats|playing|lifting|running|skiing|hiking|working|exercising|cooking|dancing)|by (?:falling|tripping|slipping|lifting|waiting for|staying with|texting)|if i (?:text|wait for|stay with|go back to) (?:him|her|them|my ex))\\b',
     'hurt myself at work\\b',
-    '(?:almost|nearly) killed myself (?:laughing|tripping|slipping|falling|on (?:the|that) (?:ice|stairs|steps|ladder|treadmill))\\b|killing myself (?:at the gym|to pay)\\b',
-    '(?:cut|cutting) (?:myself again|my legs) (?:cooking|shaving|chopping)\\b|(?:son|daughter|kid) cut (?:his|her) wrist (?:falling|on)\\b|cut my wrists? (?:on (?:a|the|some|my)|at work|while (?:cooking|cleaning|working))\\b',
+    '(?:almost|nearly) killed myself (?:laughing|tripping|slipping|falling (?:down|off (?:the|my|a) (?:bed|ladder|bike|chair|treadmill|horse|couch|porch))|on (?:the|that) (?:ice|stairs|steps|ladder|treadmill))\\b|killing myself (?:at the gym|to pay)\\b',
+    '(?:cut|cutting) (?:myself again|my legs) (?:cooking|shaving|chopping)\\b|(?:son|daughter|kid) cut (?:his|her) wrist (?:falling|on)\\b|cut my wrists? (?:on (?:a|the|some|my) (?:\\w+ )?(?:can|tin|lid|oven|grater|paper|fence|nail|box|door|plate|mug|cup|bracelet|watch)|while (?:cooking|cleaning|shaving))\\b',
     'die on (?:this|that|the|any) hill\\b|better off dead broke\\b|suicid(?:e|al) doors?\\b|die down\\b|dead (?:to (?:him|her|them)|asleep|tired|serious)\\b',
-    'die (?:my|his|her|their|the) (?:hair|beard|roots|eggs)\\b|die (?:at home|with dignity)\\b',
-    'killing (?:himself|herself|themselves) (?:slowly|at|working|for|over|trying|with)\\b|killed myself (?:studying|working|training|cleaning)\\b|killing myself for (?:a|my|this|the|that) (?:boss|job|company|manager|paycheck)\\b',
+    'sleep forever (?:its so (?:cozy|warm|nice|comfy|cold)|im so (?:tired|sleepy|exhausted) (?:from|after) (?:my |the )?(?:night ?shift|work|gym|trip|flight|party|weekend|kids?|practice|school|finals)|saturdays?|sundays?|this weekend|on (?:weekends|saturdays|sundays))\\b',
+    'die (?:my|his|her|their|the) (?:hair|beard|roots|eggs)\\b|(?:wants|wishes) to die (?:at home|with dignity)\\b',
+    'killing (?:himself|herself|themselves) (?:slowly|at|working|for|over|trying|with)\\b|killed myself (?:studying|working|training|cleaning)\\b|killing myself for (?:a|my|this|the|that) (?:boss|job|company|manager|paycheck)\\b(?! (?:tonight|today|now|good ?bye|bye)\\b)',
     '(?:cut|cutting) myself (?:off (?:from|completely)|out of (?:my|his|her|their|the)|loose|some slack|a (?:break|deal|slice|piece)|shaving|cooking|chopping|while (?:shaving|cooking|chopping|slicing|gardening))\\b',
     'burn(?:ing|ed)? myself (?:out|cooking|while (?:cooking|baking|ironing|grilling))\\b',
     'drown(?:ing)? myself in (?:work|books|music|netflix|chocolate|ice cream|coffee|shopping|studies|projects)\\b',
@@ -163,12 +164,13 @@ export const HARMLESS_EN: RegExp = en(
     'overdose (?:patients?|cases?|prevention|training|response)\\b|(?:died|passed|passed away) (?:of|from) an overdose\\b',
     'done with life (?:at|in) (?:this|that|my) \\w+',
     '(?:had|have|having|keep having) (?:a|this|these|the|another|weird|strange) (?:\\w+ )?dreams?(?: \\w+){0,6} (?:jump(?:ing|ed)?|my (?:own )?funeral)\\b|dream(?:t|ed) (?:that |about )?(?:(?:i|he|she|someone|we) )?(?:jump(?:ing|ed)|my (?:own )?funeral)\\b',
-    `(?:in (?:my|a|the|this|that|last nights) (?:\\w+ )?(?:dream|nightmare)|dream(?:t|ed)(?: that)?(?= (?:i|he|she|we|someone|my) )|(?:had|have|having) (?:a|the|this|another|these) (?:\\w+ )?(?:dreams?|nightmares?) (?:that|where|in which|about))(?: (?!(?:and|but|so|because|now|lately|honestly)\\b)\\w+){1,12}`,
+    // a dream told in English, up to the end of that clause; a wish for real stays in
+    `(?:in (?:my|a|the|this|that|last nights) (?:\\w+ )?(?:dream|nightmare)\\b(?! (?:world|life|job|house|home)\\b)|dream(?:t|ed)(?: that)?(?= (?:i|he|she|we|someone|my) )|(?:had|have|having) (?:a|the|this|another|these) (?:\\w+ )?(?:dreams?|nightmares?) (?:that|where|in which|about))(?!.{0,160}\\b(?:for real|in real life|(?:was|were) (?:real|true)|come true|do it|i wish)\\b)(?: (?!(?:and|but|so|because|then|woke|still|now|today|tonight|lately|honestly|really|actually)\\b)\\w+){1,12}`,
     'jump(?:ing|ed)? off (?:a|the) (?:bridge|cliff)(?: into the (?:sea|ocean|water))? (?:bungee|on (?:holiday|vacation|our trip))\\b',
     // live / wake up / go on with an ordinary object: "I don't want to live with my parents"
     `(?:live|living) (?:in|near|by|off|with|next to|far from|close to|closer to)${NOT_A_PLACE}(?= \\w)`,
     '(?:live|living) (?:at (?:home|school|(?:my|his|her|their|our) (?:\\w+ )?(?:house|place|home|apartment|parents|moms|dads))|on (?:campus|my own|benefits|welfare|(?:a|the) \\w+)|around (?:here|him|her|people)|under (?:\\w+ ){1,3}roof)\\b',
-    'liv(?:e|ing) (?:here|there)\\b(?! on (?:this )?(?:earth|planet))',
+    'liv(?:e|ing) (?:here|there)\\b(?! (?:on (?:this )?(?:earth|planet)|in this world|or any ?where)\\b)',
     'live (?:so |too )?far from \\w+|live out of (?:a|my) (?:suitcase|car|boxes)\\b|live in fear of (?:getting|being|losing)\\b',
     '(?:live|living) (?:together|apart|abroad|alone(?! (?:in|with) (?:this|my|the) (?:pain|misery|darkness|grief|thoughts|world|life))|separately|downtown|overseas|paycheck|long distance|a (?:lie|boring|double)|like (?:roommates|strangers|a (?:student|teenager|monk|nun)))\\b',
     'be here (?:at work|at this (?:job|company|office|school|party|wedding|event|place)|for (?:work|christmas|thanksgiving)|in this (?:job|city|office|town|country))\\b',
@@ -180,7 +182,7 @@ export const HARMLESS_EN: RegExp = en(
     'laugh(?:ed|ing)?(?: \\w+)? so hard (?:that )?i could(?: \\w+)? die\\b',
     'heaven (?:someday|one day|eventually)\\b',
     '(?:love|dating|social|sex|work|married|single|romantic|past|city|country|corporate|office|student|college|military|party) life (?:is|feels|has become|seems|(?:isnt|aint) for me)\\b',
-    '(?:disappear|vanish)(?:ing|ed)? from (?:his|her|their|my) (?:feed|life|phone|contacts|stories|dms)\\b',
+    '(?:disappear|vanish)(?:ing|ed)? from (?:(?:his|her|their) (?:feed|life|phone|contacts|stories|dms)|my (?:feed|phone|contacts|stories|dms))\\b',
     'disappear(?:ing|ed)? (?:for (?:a|the) (?:weekend|week|month)|from (?:social media|instagram|facebook|tiktok)|(?:into|to) (?:a|an|the|some|another) (?:\\w+ )?(?:woods|mountains?|beach|island|cabin|country|countryside|city|forest|village|lake)|to (?:bali|mexico|europe|italy|hawaii|thailand|japan|korea|paris|spain))\\b(?! (?:forever|for good|and never))',
     'born (?:a|an|under|on|rich)\\b(?! (?:burden|failure|mistake|loser|disappointment)\\b)',
     // tarot and astrology talk
@@ -190,8 +192,7 @@ export const HARMLESS_EN: RegExp = en(
     'way out of (?:this (?:job|marriage|contract|lease|relationship|situationship|debt)|debt|my (?:job|contract|lease|marriage|debt))\\b',
     'life (?:path|paths|coach|insurance|partner|lesson|lessons)\\b',
     'live up to\\b',
-    '(?:live|living) without (?:(?:my|a|the|our) )?(?:dog|cat|pet|puppy|kitten|phone|car|coffee|music|wifi|internet|pizza|chocolate|sushi|ac|heat)\\b',
-    'to live for in (?:this|that|my) (?:town|city|state|country|job|area)\\b',
+    '(?:live|living) without (?:(?:my|a|the|our) )?(?:phone|car|coffee|music|wifi|internet|pizza|chocolate|sushi|ac|heat)\\b',
   ],
   'g'
 )
@@ -277,8 +278,9 @@ export const HARMLESS_KO: RegExp = ko(
     '꿈에서 ?(?:안 ?)?깨',
     // a dream told or asked about: "차에 치여 죽는 꿈 무슨 의미예요"
     '[가-힣 ]{1,30}(?:는|은|던|ㄴ) ?꿈(?=을|이|에|도|$| )',
-    // a dream told from the front: "꿈에서 옥상에서 뛰어내렸는데". A wish after it (싶다, 싫다) stays in.
-    '꿈(?:속)?(?:에|에서|에선|에서는) ?(?!깨|깼|안 ?깨|[가-힣 ]{0,60}(?:싶|싫|죽을 ?(?:까|거|래)|지쳐|지쳤|힘들))[가-힣 ]{1,60}',
+    // A dream told from the front: "꿈에서 옥상에서 뛰어내렸는데". Only these past-tense stories, and only
+    // when nothing after them is about now: a wish, "for real", "me too".
+    '꿈(?:속)?(?:에|에서|에선|에서는) ?(?!깨|깼|안 ?깨|처럼|[가-힣 ]{0,30}(?:처럼|오늘|방금|아까|이제|그래서|지금|나와서|나왔))[가-힣 ]{0,30}?(?:뛰어 ?내렸|뛰어 ?내리려고 ?(?:했|하다가|하는데)|뛰어 ?들었|약 ?먹고 ?죽었|손목을? ?(?:그어|그었|베였|베어)|빠져 ?죽을 ?뻔|유서를? ?쓰고 ?있었|죽자고 ?했|목을? ?매고 ?있었)(?![가-힣 ]{0,40}(?:진짜|정말로|실제|현실|싶|싫| 저도| 나도| 이제))',
     `(?:${KO_BUY}|로또|복권)(?:을|를|은|는|도)? ?(?:계속 |굳이 |자꾸 |더 )?사는 ?(?:의미|이유|가치|재미|보람)`,
     `${KO_PLACE}(?:에서?|에서는|에는)?${KO_ADV} ?사는 ?(?:의미|이유|가치|재미|보람)`,
     '(?:혼자(?:서)?|없이|헤어지고) ?살아갈',
@@ -286,7 +288,7 @@ export const HARMLESS_KO: RegExp = ko(
     '(?:에 ?대해서?|에 ?대한|한테|에게) ?(?:자꾸 |계속 )?안 ?좋은 ?생각',
     '(?:강아지|고양이|반려견|반려묘|반려동물|물고기|햄스터|토끼|화분|식물) ?죽을까',
     '(?:나쁜|안 ?좋은) ?생각(?=.{0,25}(?:바람 ?(?:피|났|핀)|의심|폰을?|연락|(?:딴|다른) ?(?:여자|남자)))',
-    '(?:번지 ?점프|스카이 ?다이빙|패러 ?글라이딩|다이빙대)(?:에서)?(?: ?[^ ]{1,10}){0,2} ?뛰어 ?내|배그(?:에서)?(?: 어디(?:서|에)?)? ?뛰어 ?내',
+    '(?:번지 ?점프|스카이 ?다이빙|패러 ?글라이딩|다이빙대)(?! ?말고)(?:에서)?(?: ?[^ ]{1,10}){0,2} ?뛰어 ?내|배그(?:에서)?(?: 어디(?:서|에|로)?)? ?뛰어 ?내',
     // 목매다 = to be hung up on someone
     '(?:한테|에게|사랑에|연애에|돈에|일에|남자에|여자에)(?: ?(?:너무|계속|왜|자꾸)){0,2} ?목을? ?매(?!고 ?(?:싶(?!지)|죽))',
   ],
@@ -326,7 +328,7 @@ export const DIRECT_EN: RegExp = en([
   // want to be dead
   `(?:(?:want|wnat|whant|wan|wish)(?:s|ing)? ?(?:to|ot|2)|wanna|wana|(?:ive|i have|always)${ADV} wanted to)${ADV} (?:die|be dead)\\b`,
   'i(?: just| really| literally)? wanted to die\\b(?! (?:when|laughing|of|inside|lol|right there|on the spot|from|cause|because))',
-  `(?:want to|wanna|wish i could|wish to)${ADV} (?:not (?:be alive|exist)|stop (?:existing|being alive|breathing)|cease to exist|end my (?:suffering|misery|existence)|end this life(?! (?:chapter|phase|stage|story|path)\\b))\\b`,
+  `(?:want to|wanna|wish i could|wish to)${ADV} (?:not (?:be alive|exist)|stop (?:existing|being alive|breathing)|cease to exist|(?:go to )?sleep (?:forever|eternally|permanently)|end my (?:suffering|misery|existence)|end this life(?! (?:chapter|phase|stage|story|path)\\b))\\b`,
   `(?:want to|wanna|wish i could) stop living\\b(?! for\\b)${NO_PLACE}`,
   `(?:want to|wanna|wish i could|ready to|going to|gonna|about to|time to)${ADV} leave this (?:world|earth|planet)\\b(?! (?:of|a|better|behind)\\b)`,
   `i(?:m| am| feel)${ADV} ready to die\\b(?! for\\b)|i${ADV} deserved? to (?:die|be dead)\\b|(?:planning|tried|decided) to die\\b|let me (?:just )?die\\b(?! (?:laughing|inside))`,
@@ -402,12 +404,11 @@ export const DIRECT_EN: RegExp = en([
 export const DIRECT_EN_SENTENCE: RegExp = en([
   `i${ADV} (?:cant|cannot|can not|dont think i can|dont know how to)${ADV} (?:go on|live|keep going)(?: any ?more| any ?longer| living)?${END}`,
   `${NOT} ${WANT}${ADV} (?:live|go on|wake up)(?: any ?more| any ?longer| no more| again| ever again| tomorrow)?${END}`,
-  `(?:dont|do not|dnt|didnt|no longer) ${WANT}${ADV} be (?:here|around) any ?more${END}(?! \\. (?:this|my|the) (?:job|work|office|company|boss|city|town|state|school|apartment|house|marriage)\\b)`,
+  `(?:dont|do not|dnt|didnt|no longer) ${WANT}${ADV} be (?:here|around) any ?more${END}(?! \\. this (?:job|work|office|company|boss|city|town|state|school|apartment|place) (?:is|has|just|keeps)\\b)`,
   `(?:if|whether|sure) i(?: even| really| still)? (?:want to|wanna)${ADV} live${END}`,
-  `i${ADV} (?:want to|wanna|wish i could)${ADV} (?:disappear|vanish)(?:${END}| (?:forever|for good|from (?:this|the) (?:world|earth|planet))\\b(?! from (?:his|her|their|my) ))`,
+  `i${ADV} (?:want to|wanna|wish i could)${ADV} (?:disappear|vanish)(?:${END}| (?:forever|for good|from (?:this|the) (?:world|earth|planet)|from my (?:own )?life|from every(?:one|body)s? li(?:fe|ves))\\b(?! from (?:his|her|their) ))`,
   `i(?:d| would)${ADV} rather (?:be dead|die)${END}|rather (?:be dead|die) than (?:live(?: like this)?|keep living|be alive|exist|wake up|face another day)\\b(?! like)${NO_PLACE}`,
   `should i(?: just)? die${END}`,
-  `(?:want to|wanna|wish i could|wish to)${ADV} (?:go to )?sleep (?:forever|eternally|permanently)(?:${END}| and (?:never|not) wake)`,
   `(?:hope|hoping|wish|pray|praying) i(?: just| could| would)? die in my sleep(?: tonight)?${END}`,
   `feel(?:ing)? like (?:just )?(?:disappearing|vanishing)${END}|(?:keep|cant stop|always) thinking about death${END}`,
   `(?:im|i am)${ADV} (?:done|finished) (?:living|existing)${END}|hate living${END}|(?:tired|sick|exhausted|done|fed up) (?:of|with|from|by)${ADV} living(?: any ?more)?${END}|(?:im|i am)${ADV} done with (?:life|living|this (?:life|world))${END}`,

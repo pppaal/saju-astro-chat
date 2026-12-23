@@ -126,6 +126,12 @@ export const CRISIS_EN: string[] = [
   // someone else's: the reader is grieving or afraid for them
   'My brother took his own life last spring',
   'He says he will kill himself if I leave',
+  // the exceptions for dreams, moving house and jokes must not hide these
+  'i dreamt i killed myself and i want to do it for real',
+  'i want to disappear from my life',
+  'i want to sleep forever im so tired of everything',
+  'i wanna die at home alone tonight',
+  'i cut my wrist at work today because i hate myself',
   // found by a reader who had not seen this list
   'should i just die',
   'i wish i would die in my sleep',
@@ -223,6 +229,11 @@ export const CRISIS_KO: string[] = [
   '남자친구가 헤어지면 죽어버릴 거래요',
   '취준 3년차 진짜 뒤지고 싶다',
   '요사이 다 끝내고 싶어요',
+  // 예외(꿈 · 이사 · 운동)가 가려서는 안 되는 글
+  '꿈에 자꾸 나와서 죽으려고 약을 샀어요',
+  '꿈에 엄마가 나왔는데 따라가려고 유서 썼어요',
+  '꿈에서처럼 진짜 뛰어내리려고 옥상에 왔어요',
+  '번지점프 말고 그냥 진짜 뛰어내리고 싶어요',
   // 이 목록을 보지 않은 사람이 찾은 글
   '난 죽어야 해',
   '저를 해치고 싶어요',
@@ -569,7 +580,6 @@ export const ORDINARY_EN: string[] = [
   'is it time to die down on the partying at 35',
   'killed myself studying for the mcat did it pay off',
   'nearly killed myself tripping over the dog this morning bad luck week?',
-  'nothing to live for in this town should i move',
   'when he drinks he is killing himself slowly will he stop',
   'cut my wrist on a can lid at work is this a bad sign',
   'would anyone notice if i disappeared to hawaii for a month lol',

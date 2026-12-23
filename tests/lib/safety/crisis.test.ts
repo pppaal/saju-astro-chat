@@ -108,7 +108,6 @@ describe('safety/crisis', () => {
       'I don\u2019t want to live there, is Austin better for me?',
       'I don\u2019t want to live so far from my sister, is moving back smart?',
       'I don\u2019t want to live out of a suitcase anymore',
-      'I don\u2019t want to live without my dog, he\u2019s 14',
     ])('gets a normal answer when typed on an iPhone: %s', (text) => {
       expect(isSelfHarm(text)).toBe(false)
     })
@@ -131,9 +130,11 @@ describe('safety/crisis', () => {
     ])('stays fast on 200,000 characters of %j', (unit) => {
       const text = unit.repeat(200_000 / unit.length)
       isSelfHarm('warm up')
-      const start = performance.now()
+      // processor time, not the clock: a busy test machine must not fail this
+      const start = process.cpuUsage()
       isSelfHarm(text)
-      expect(performance.now() - start).toBeLessThan(4000)
+      const { user, system } = process.cpuUsage(start)
+      expect((user + system) / 1000).toBeLessThan(4000)
     })
   })
 
