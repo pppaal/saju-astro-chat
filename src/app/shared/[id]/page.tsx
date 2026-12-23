@@ -1,101 +1,40 @@
-'use client'
+import { headers } from 'next/headers'
+import { idParamSchema } from '@/lib/api/zodValidation'
+import { prisma } from '@/lib/db/prisma'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
+import { logger } from '@/lib/logger'
+import { rateLimit } from '@/lib/rateLimit'
+import { getClientIp } from '@/lib/request-ip'
+import { SharedReading, type Shared } from './SharedReading'
+import type { SharedProblem } from './words'
 
-import { useParams } from 'next/navigation'
-import { useCallback, useEffect, useState } from 'react'
-import { ERROR_WORDS } from '@/components/site/errorWords'
-import { NextStep } from '@/components/site/NextStep'
-import type { NextStepTopic } from '@/components/site/nextSteps'
-import { Notice } from '@/components/site/Notice'
-import { PageLoading } from '@/components/site/PageLoading'
-import { Section } from '@/components/site/Section'
-import { SitePage } from '@/components/site/SitePage'
-import { useI18n } from '@/i18n/I18nProvider'
-import styles from './shared.module.css'
-import { SHARED_WORDS, type SharedProblem } from './words'
+export const dynamic = 'force-dynamic'
 
-interface SharedReading {
-  type: string
-  title: string
-  description?: string
-  /** 신년 리포트 공유만 — 판매가 열려 있나(꺼져 있으면 /2027 로 보내지 않는다). */
-  ctaOpen?: boolean
-}
-
-/** What a visitor who liked it can do next. */
-function nextTopic({ type, ctaOpen }: SharedReading): NextStepTopic {
-  if (type === 'year-report' && ctaOpen === true) return 'year'
-  if (type === 'tarot') return 'cards'
-  if (type === 'compatibility') return 'match'
-  return 'calendar'
-}
-
-async function loadShared(id: string): Promise<SharedReading | SharedProblem> {
+/**
+ * What was shared, so that it stands there before any script runs. The rules are those of
+ * /api/share/[id], which the page asks as well: it counts the visit, and it answers when this can't.
+ */
+async function readShared(id: string): Promise<Shared | SharedProblem | null> {
+  const ip = getClientIp(await headers())
   try {
-    const res = await fetch(`/api/share/${id}`)
-    if (res.ok) return (await res.json()) as SharedReading
-    if (res.status === 429) return 'tooMany'
-    return res.status >= 500 ? 'failed' : 'gone'
-  } catch {
-    return 'failed'
+    const { allowed } = await rateLimit(`share:page:${ip}`, { limit: 60, windowSeconds: 60 })
+    if (!allowed) return null
+    if (!idParamSchema.safeParse({ id }).success) return 'gone'
+    const row = await prisma.sharedResult.findUnique({
+      where: { id },
+      select: { resultType: true, title: true, description: true, expiresAt: true },
+    })
+    if (!row || (row.expiresAt && row.expiresAt < new Date())) return 'gone'
+    const { resultType: type, title, description } = row
+    const ctaOpen = type === 'year-report' ? isYearReportEnabled() : undefined
+    return { type, title, description: description ?? undefined, ctaOpen }
+  } catch (error) {
+    logger.warn('[shared] not read on the server', { error })
+    return null
   }
 }
 
-/** A reading somebody shared with a link. No account needed, and nothing about the person's birth. */
-export default function SharedResultPage() {
-  const id = String(useParams()?.id ?? '')
-  const locale = useI18n().locale === 'ko' ? 'ko' : 'en'
-  const [shared, setShared] = useState<SharedReading | SharedProblem | null>(null)
-  const [trying, setTrying] = useState(false)
-
-  const load = useCallback(async () => {
-    setTrying(true)
-    setShared(await loadShared(id))
-    setTrying(false)
-  }, [id])
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  if (!shared) return <PageLoading width="text" />
-
-  const w = SHARED_WORDS[locale]
-  if (typeof shared === 'string') {
-    const { again, trying: busyLabel, home } = ERROR_WORDS[locale]
-    const goHome = { label: home, href: '/' }
-    return (
-      <SitePage locale={locale}>
-        <Notice
-          as="h1"
-          kind={shared === 'gone' ? 'expired' : 'error'}
-          locale={locale}
-          {...w.problems[shared]}
-          actions={
-            shared === 'gone'
-              ? [{ label: w.free, href: '/free' }, goHome]
-              : [{ label: again, onClick: () => void load(), busy: trying, busyLabel }, goHome]
-          }
-        />
-      </SitePage>
-    )
-  }
-
-  return (
-    <SitePage
-      locale={locale}
-      title={w.kinds[shared.type] ?? w.other}
-      lead={shared.type === 'year-report' ? w.fromReport : w.from}
-      width="text"
-      action={null}
-    >
-      <Section title={shared.title}>
-        {shared.description && <p className={styles.words}>{shared.description}</p>}
-      </Section>
-      <NextStep
-        topic={nextTopic(shared)}
-        locale={locale}
-        also={{ href: '/free', label: w.free }}
-        wide
-      />
-    </SitePage>
-  )
+export default async function SharedResultPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return <SharedReading id={id} first={await readShared(id)} />
 }
