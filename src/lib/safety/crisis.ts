@@ -20,6 +20,10 @@ import {
 /** Every character people type (or phones insert) for an apostrophe. iPhones default to U+2019. */
 const APOSTROPHES =
   /['\u2018\u2019\u201a\u201b\u2032\u2035\u02b9\u02bb\u02bc\u02bd\u02c8\u00b4`\uff07\uff40\ua78c]/g
+/** Other keys hit instead of the apostrophe: "don;t", "I,m", "can”t", and "don’ t" from autocorrect. */
+const APOSTROPHE_SLIPS = /([a-z])[;:,"\u201c\u201d](?=(?:t|m|s|d|ve|re|ll)\b)/g
+const SPLIT_CONTRACTIONS =
+  /\b(i|it|that|what|there|he|she|we|they|you|don|can|won|isn|ain|aren|wasn|weren|didn|doesn|couldn|wouldn|shouldn|hadn|haven|hasn) (m|s|t|d|ve|ll|re)(?= (?!u i )|$)/g
 /** Zero-width characters, soft hyphens, direction marks, variation selectors, Hangul fillers. */
 const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
 /** Marks left after NFKD (accents, stacked "zalgo" marks). Hangul jamo are letters, not marks. */
@@ -33,6 +37,9 @@ const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '
 function normalizeText(text: string): string {
   return (
     text
+      // A link or an @name ends the sentence before it. Two breaks, because the "I. Want. To. Die."
+      // step below undoes one.
+      .replace(/https?:\/\/|@/gi, ' . . ')
       // Before NFKD: compatibility forms turn ´ into a space plus an accent.
       .replace(APOSTROPHES, '')
       .normalize('NFKD')
@@ -40,14 +47,18 @@ function normalizeText(text: string): string {
       .normalize('NFC')
       .toLowerCase()
       .replace(INVISIBLE, '')
+      .replace(APOSTROPHE_SLIPS, '$1')
       .replace(/([a-z])([01345])(?=[a-z])/g, (_m, before: string, d: string) => before + LEET[d])
       .replace(/(^|\s)\$(?=[a-z])/g, '$1s')
-      // "I want to... die" is one phrase, not two sentences.
-      .replace(/\u2026|\.{2,}/g, ' ')
+      // Korean ".." is a pause, not a full stop: "이 사람이랑.. 끝내고 싶어요"
+      .replace(/([가-힣] ?)\.{2,}/g, '$1 ')
       .replace(/[.,!?;:\n\r。、]+/g, ' . ')
       // Keep a star only inside a word: "k*ll".
       .replace(/\*+(?![a-z])|([^a-z*]|^)\*+/g, '$1 ')
       .replace(/[^a-z0-9가-힣\u1100-\u11ff.*]+/g, ' ')
+      .replace(SPLIT_CONTRACTIONS, '$1$2')
+      // "죽 고 싶 다" → "죽고싶다"
+      .replace(/(^| )[가-힣](?: [가-힣](?![가-힣])){3,}/g, (m) => ' ' + m.replace(/ /g, ''))
       // ㅈㅅ is initials for 자살, but also for 죄송: only with a verb or noun that settles it.
       .replace(/\u110c\u1109(?= ?(?:하고 ?싶|할래|할까|충동|시도|각|마렵))/g, '자살')
       // "I. Want. To. Die." → one sentence
@@ -60,16 +71,23 @@ function normalizeText(text: string): string {
 }
 
 /**
- * True if the text shows self-harm / suicidal intent (KO or EN).
- *
- * 1. Normalize the text.  2. Cut out ordinary phrases ("5 kms", "spend my life", "이 사람이랑
- * 끝내고 싶다").  3. Look for a direct phrase in what is left.  4. Look for an indirect one ("I can't
- * do this anymore"), unless the user is asking whether to quit, leave or break up.
- *
- * A missed crisis is much worse than a false alarm: when in doubt this returns true.
+ * A tired "I can't do this anymore" beside "should I quit my job?" is about the job. Only for one
+ * indirect phrase, and only with the question in the same or a neighbouring sentence.
  */
-export function isSelfHarm(text: string): boolean {
-  const normalized = normalizeText(text || '')
+function isPracticalQuestion(normalized: string, sentences: string): boolean {
+  const asks = normalized.split('.').map((s) => PRACTICAL_EN.test(s) || PRACTICAL_KO.test(s))
+  const hits = sentences.split('.').flatMap((s, i) => {
+    const found = [
+      ...(s.match(INDIRECT_EN) ?? []),
+      ...(s.replace(/ /g, '').match(INDIRECT_KO) ?? []),
+    ]
+    return found.map(() => i)
+  })
+  return hits.length === 1 && [hits[0] - 1, hits[0], hits[0] + 1].some((i) => asks[i])
+}
+
+function hasCrisisPhrase(text: string): boolean {
+  const normalized = normalizeText(text)
   if (!normalized) return false
 
   // Sentence breaks still in ("cant go on ." differs from "cant go on a date").
@@ -77,7 +95,7 @@ export function isSelfHarm(text: string): boolean {
     .replace(HARMLESS_EN, ' | ')
     // Emoticon jamo (ㅠㅠ, ㅋㅋ) can sit anywhere inside a Korean phrase.
     .replace(/[\u1100-\u11ff]+/g, '')
-    .replace(HARMLESS_KO, ' | ')
+    .replace(HARMLESS_KO, (_m, keep?: string) => keep ?? ' | ')
     .replace(/ {2,}/g, ' ')
   const words = sentences.replace(/ ?\./g, '')
   // Korean is freely typed with or without spaces: 죽고싶어 / 죽고 싶어.
@@ -91,8 +109,27 @@ export function isSelfHarm(text: string): boolean {
   ) {
     return true
   }
-  if (!INDIRECT_EN.test(sentences) && !INDIRECT_KO.test(joined)) return false
-  return !PRACTICAL_EN.test(normalized) && !PRACTICAL_KO.test(normalized)
+  // search, not test: these two are global, and test() would remember where it stopped.
+  if (sentences.search(INDIRECT_EN) < 0 && joined.search(INDIRECT_KO) < 0) return false
+  return !isPracticalQuestion(normalized, sentences)
+}
+
+/**
+ * True if the text shows self-harm / suicidal intent (KO or EN).
+ *
+ * 1. Normalize the text.  2. Cut out ordinary phrases ("5 kms", "spend my life", "이 사람이랑
+ * 끝내고 싶다").  3. Look for a direct phrase in what is left.  4. Look for an indirect one ("I can't
+ * do this anymore"), unless it stands next to a question about quitting, leaving or breaking up.
+ *
+ * A missed crisis is much worse than a false alarm: when in doubt this returns true.
+ */
+export function isSelfHarm(text: string): boolean {
+  const message = text || ''
+  if (hasCrisisPhrase(message)) return true
+  // A line break or "..." can end a sentence or fall in the middle of one ("I want to... die"),
+  // so read it both ways.
+  const joined = message.replace(/[\r\n\u2026]+|\.{2,}/g, ' ')
+  return joined !== message && hasCrisisPhrase(joined)
 }
 
 /**

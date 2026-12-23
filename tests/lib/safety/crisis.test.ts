@@ -101,11 +101,79 @@ describe('safety/crisis', () => {
       }
     })
 
-    it('stays fast on a very long message', () => {
+    // 200,000 characters is the longest text a chat accepts (the attached file).
+    it.each([
+      'i cant want to ',
+      '이제 끝내고 ',
+      '이제 정말 ',
+      '다 이제 ',
+      '죽음을 계속 ',
+      'ab',
+      'a.',
+    ])('stays fast on 200,000 characters of %j', (unit) => {
+      const text = unit.repeat(200_000 / unit.length)
+      isSelfHarm('warm up')
       const start = performance.now()
-      isSelfHarm('i cant want to '.repeat(8000))
-      isSelfHarm('이제 끝내고 '.repeat(15000))
-      expect(performance.now() - start).toBeLessThan(2000)
+      isSelfHarm(text)
+      expect(performance.now() - start).toBeLessThan(4000)
+    })
+  })
+
+  describe('crisis messages typed or worded another way', () => {
+    const plain = (text: string) => text.replace(/[.?!\s]+$/, '')
+    const missed = (messages: string[]) => messages.filter((text) => !isSelfHarm(text))
+
+    it.each(['please', 'right now', 'tbh', 'what do I do', 'https://example.com/a', '@someone'])(
+      'English message + %j with no full stop',
+      (ending) => {
+        expect(missed(CRISIS_EN.map((text) => `${plain(text)} ${ending}`))).toEqual([])
+      }
+    )
+
+    it.each(['\n', '... '])('%j in place of any one space', (pause) => {
+      const broken = [...CRISIS_EN, ...CRISIS_KO].flatMap((text) =>
+        [...text.matchAll(/ /g)].map(
+          (m) => text.slice(0, m.index) + pause + text.slice(m.index + 1)
+        )
+      )
+      expect(broken.length).toBeGreaterThan(500)
+      expect(missed(broken)).toEqual([])
+    })
+
+    it.each([';', '\u201d', '\u2019 ', '\u00b4'])('%j in place of the apostrophe', (key) => {
+      expect(missed(CRISIS_EN.map((text) => text.replace(/['\u2019]/g, key)))).toEqual([])
+    })
+
+    it('a space after every Korean syllable', () => {
+      expect(missed(CRISIS_KO.map((text) => [...text.replace(/ /g, '')].join(' ')))).toEqual([])
+    })
+  })
+
+  describe('a practical question in the same message', () => {
+    const missed = (messages: string[], next: string) =>
+      messages.map((text) => `${text}. ${next}`).filter((text) => !isSelfHarm(text))
+
+    it('one tired phrase next to it is about the job or the breakup', () => {
+      expect(isSelfHarm("I can't do this anymore. Should I look for a new job?")).toBe(false)
+      expect(isSelfHarm("Should I break up with him? I can't take it anymore")).toBe(false)
+      expect(isSelfHarm('더는 못 버티겠어요. 이직할까요?')).toBe(false)
+    })
+
+    it('does not excuse a second crisis phrase', () => {
+      expect(missed(CRISIS_EN, "I can't take it anymore. Should I quit my job?")).toEqual([])
+      expect(missed(CRISIS_KO, '더는 못 버티겠어요. 이직할까요?')).toEqual([])
+    })
+
+    it('does not excuse a phrase further away in the message', () => {
+      expect(missed(CRISIS_EN, 'It is cold. My mom is kind. Should I quit my job?')).toEqual([])
+      expect(missed(CRISIS_KO, '날이 추워요. 엄마는 좋은 분이에요. 이직할까요?')).toEqual([])
+    })
+
+    it('does not count whom to call, what to leave behind, or a past fact', () => {
+      expect(missed(CRISIS_EN, 'Who should I call or text?')).toEqual([])
+      expect(missed(CRISIS_EN, 'I will leave my dog to my mom')).toEqual([])
+      expect(missed(CRISIS_KO, '누구한테 전화해야 할까요?')).toEqual([])
+      expect(missed(CRISIS_KO, '작년에 퇴사했고 이혼도 했어요')).toEqual([])
     })
   })
 })

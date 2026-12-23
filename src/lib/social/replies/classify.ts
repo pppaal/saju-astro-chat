@@ -101,18 +101,21 @@ const DISTRESS_RE = new RegExp(
 )
 const LETTER_RE = /\p{L}/gu
 
-/** 챗·타로와 같은 위기 검사(isSelfHarm — 아이폰의 둥근 따옴표·오타 포함)에 학대·위험 신호를 더한 것. */
+/**
+ * 챗·타로와 같은 위기 검사(isSelfHarm — 아이폰의 둥근 따옴표·오타 포함)에 학대·위험 신호를 더한 것.
+ * isSelfHarm 에는 원문을 준다 — NFKC 는 따옴표 대신 친 ´ 를 띄어쓰기로 바꿔 "don´t" 를 쪼갠다.
+ */
 function isCrisis(text: string): boolean {
-  return CRISIS_RE.test(text) || isSelfHarm(text)
+  return CRISIS_RE.test(text.normalize('NFKC')) || isSelfHarm(text)
 }
 
 /**
- * 고통·학대 신호가 있는가(넓게). 위기 플래그 자체는 deterministicVerdict 의 CRISIS_RE 가 한다 —
+ * 고통·학대 신호가 있는가(넓게). 위기 플래그 자체는 deterministicVerdict 의 isCrisis 가 한다 —
  * 이 함수는 "숨기지 말 것 · 스팸으로 버리지 말 것" 을 정하는 안전 장치다.
  */
 export function hasDistressSignal(text: string): boolean {
-  const t = (text ?? '').normalize('NFKC')
-  return isCrisis(t) || DISTRESS_RE.test(t)
+  const raw = text ?? ''
+  return isCrisis(raw) || DISTRESS_RE.test(raw.normalize('NFKC'))
 }
 
 export type DeterministicVerdict =
@@ -124,8 +127,9 @@ export type DeterministicVerdict =
  * 위기 키워드가 가장 먼저 — 링크·스팸이 섞여 있어도 어드민이 봐야 한다.
  */
 export function deterministicVerdict(text: string): DeterministicVerdict | null {
-  const t = (text ?? '').normalize('NFKC')
-  if (isCrisis(t)) return { kind: 'flag', category: 'crisis' }
+  const raw = text ?? ''
+  if (isCrisis(raw)) return { kind: 'flag', category: 'crisis' }
+  const t = raw.normalize('NFKC')
   if (URL_OR_DOMAIN_RE.test(t)) return { kind: 'skip', reason: 'link' }
   if (SPAM_RE.test(t) || REPEATED_RE.test(t) || (t.match(MENTION_RE) ?? []).length >= 3) {
     return { kind: 'skip', reason: 'spam' }
