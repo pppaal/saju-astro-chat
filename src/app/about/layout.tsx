@@ -5,14 +5,26 @@ import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/co
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
+const TEXT = {
+  en: {
+    // The root layout puts " | DestinyPal" behind it, so the title has the name both ways, once each.
+    title: 'About Destiny Pal: Who Runs It and How It Works',
+    description:
+      'What Destiny Pal is, who runs it, how it finds your good days from your birth date, what is free and what costs credits.',
+  },
+  ko: {
+    title: 'DestinyPal 소개: 누가 만들고, 어떻게 계산하나요',
+    description:
+      'DestinyPal이 무엇인지, 누가 운영하는지, 생년월일로 좋은 날을 어떻게 찾는지, 무엇이 무료이고 무엇에 크레딧이 드는지 알려 드려요.',
+  },
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale()
   return generateLocalizedMetadata(
     {
       en: {
-        title: 'About DestinyPal — AI Saju, Astrology & Tarot Platform',
-        description:
-          'DestinyPal is an AI self-understanding platform that integrates Eastern Saju (Four Pillars), Western astrology, and tarot — evidence-based readings for reflection, not predictions of fate.',
+        ...TEXT.en,
         keywords: [
           'about destinypal',
           'ai fortune telling',
@@ -25,9 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
         ],
       },
       ko: {
-        title: '디스티니팔 소개 — AI 사주·점성·타로 플랫폼',
-        description:
-          '동양의 사주(사주팔자)와 서양 점성, 타로를 통합한 AI 자기 이해 플랫폼. 근거 기반 해석으로 자기 성찰을 돕고, 미래를 단정하지 않습니다.',
+        ...TEXT.ko,
         keywords: [
           '디스티니팔 소개',
           'AI 사주',
@@ -45,18 +55,15 @@ export async function generateMetadata(): Promise<Metadata> {
   )
 }
 
-export default function AboutLayout({ children }: { children: ReactNode }) {
-  const pageJsonLd = generateJsonLd({
-    type: 'WebPage',
-    name: 'About DestinyPal',
-    description:
-      'Evidence-based AI self-understanding platform combining Eastern Saju, Western astrology, and tarot. For reflection — not predictions of fate.',
-    url: `${baseUrl}/about`,
-  })
+export default async function AboutLayout({ children }: { children: ReactNode }) {
+  const locale = await getServerLocale()
+  const { title, description } = TEXT[locale]
+  const url = `${baseUrl}/about`
 
   return (
     <>
-      <JsonLd data={pageJsonLd} />
+      <JsonLd data={generateJsonLd({ type: 'AboutPage', name: title, description, url })} />
+      <JsonLd data={generateJsonLd({ type: 'Organization', locale })} />
       {children}
     </>
   )

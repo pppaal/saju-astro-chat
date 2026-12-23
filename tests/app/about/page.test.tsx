@@ -32,7 +32,7 @@ afterEach(() => {
 })
 
 describe('/about', () => {
-  it('tells search engines the same four questions as before, in the words the page shows', async () => {
+  it('tells search engines what it is and who runs it, in the words the page shows', async () => {
     const page = await show()
     const forSearch = questionsForSearchEngines(page)
     expect(forSearch.map(({ question }) => question)).toEqual([
@@ -40,6 +40,7 @@ describe('/about', () => {
       'Does DestinyPal predict the future?',
       'What languages does DestinyPal support?',
       'Is my birth data kept private?',
+      'Who runs DestinyPal?',
     ])
     const [first, ...folded] = forSearch
     expect(page.querySelector('h1')?.textContent).toBe(first.question)

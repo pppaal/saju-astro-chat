@@ -14,6 +14,8 @@ export interface AboutWords {
   start: string
   startNote: string
   how: { title: string; steps: Point[] }
+  /** Shown only once lib/config/founder.ts has a name. */
+  founderTitle: string
   costs: {
     title: string
     lead: string
@@ -36,7 +38,7 @@ export function aboutWords(locale: SiteLocale, yearOpen: boolean): AboutWords {
 
 const en = (yearOpen: boolean): AboutWords => ({
   title: 'What is DestinyPal?',
-  lead: 'DestinyPal reads your birth date in two old ways: Korean saju and Western astrology. You see your good days, your take-it-easy days, and the reason for each.',
+  lead: 'DestinyPal (also written Destiny Pal) reads your birth date in two old ways: Korean saju and Western astrology. You see your good days, your take-it-easy days, and the reason for each.',
   start: 'See your free calendar',
   startNote: 'No sign-in needed.',
   how: {
@@ -59,6 +61,7 @@ const en = (yearOpen: boolean): AboutWords => ({
       },
     ],
   },
+  founderTitle: 'Who founded DestinyPal?',
   costs: {
     title: 'What’s free, and what isn’t?',
     lead: 'Everything free works without an account.',
@@ -112,7 +115,7 @@ const en = (yearOpen: boolean): AboutWords => ({
 
 const ko = (yearOpen: boolean): AboutWords => ({
   title: 'DestinyPal은 어떤 곳인가요?',
-  lead: '생년월일을 두 가지 오래된 방식, 한국의 사주와 서양의 점성술로 읽어요. 좋은 날과 쉬어 갈 날을, 그 이유와 함께 볼 수 있어요.',
+  lead: 'DestinyPal(Destiny Pal로도 써요)은 생년월일을 두 가지 오래된 방식, 한국의 사주와 서양의 점성술로 읽어요. 좋은 날과 쉬어 갈 날을, 그 이유와 함께 볼 수 있어요.',
   start: '무료 달력 보기',
   startNote: '로그인은 필요 없어요.',
   how: {
@@ -135,6 +138,7 @@ const ko = (yearOpen: boolean): AboutWords => ({
       },
     ],
   },
+  founderTitle: 'DestinyPal은 누가 만들었나요?',
   costs: {
     title: '무엇이 무료인가요?',
     lead: '무료인 것은 모두 계정 없이 쓸 수 있어요.',
