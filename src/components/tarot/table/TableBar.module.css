@@ -1,0 +1,145 @@
+.bar {
+  position: absolute;
+  z-index: 30;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  height: var(--bar);
+  padding: 0 6px 0 20px;
+}
+
+.bar::after {
+  position: absolute;
+  right: 20px;
+  bottom: 0;
+  left: 20px;
+  border-bottom: 1.5px solid var(--ink);
+  border-radius: 50% / 2px;
+  content: '';
+}
+
+.icon {
+  --min: 46px;
+  --pad: 0;
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.back {
+  composes: icon;
+  margin-left: -14px;
+}
+
+.brand {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-height: 46px;
+  color: var(--ink);
+  font: 500 21px/1 var(--serif);
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.brand i {
+  color: var(--ink3);
+  letter-spacing: 0;
+}
+
+.tag {
+  margin-left: auto;
+  padding-right: 4px;
+  color: var(--ink3);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.progress {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  margin-left: auto;
+  padding-right: 8px;
+}
+
+.progress i {
+  width: 11px;
+  height: 18px;
+  border: 1.6px solid var(--ink2);
+  border-radius: 2px;
+}
+
+.progress [data-done] {
+  background: var(--ink2);
+}
+
+.progress [data-now] {
+  border-color: var(--seal);
+  box-shadow: 0 0 0 1.5px var(--seal);
+}
+
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.menu {
+  display: grid;
+}
+
+.go {
+  composes: row from './Sheet.module.css';
+}
+
+.close {
+  composes: quiet from './TarotTable.module.css';
+  margin-top: 8px;
+}
+
+@media (max-width: 340px) {
+  .brand i {
+    display: none;
+  }
+}
+
+@media (max-width: 374px) {
+  .back + .brand i {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .bar {
+    padding: 0 28px 0 40px;
+  }
+
+  .bar::after {
+    right: 40px;
+    left: 40px;
+  }
+
+  .brand {
+    font-size: 26px;
+  }
+
+  .tag {
+    padding-right: 16px;
+    font-size: 18px;
+  }
+
+  .go:hover {
+    background: rgba(255, 252, 244, 0.8);
+  }
+}

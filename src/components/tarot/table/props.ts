@@ -5,6 +5,7 @@
 
 import type { TableEvent, TableState } from '@/lib/tarot/table/machine'
 import type { TableLang } from '@/lib/tarot/table/types'
+import type { Pile } from './pile'
 import type { Place, TableSize } from './places'
 
 export interface ScreenProps {
@@ -17,6 +18,8 @@ export interface ScreenProps {
   readonly size: TableSize | null
   /** 움직임을 줄여 달라고 한 사람. 움직임 없이 바로 끝 모습으로. */
   readonly calm: boolean
+  /** 아직 고르지 않은 뒷면 더미. 첫 화면부터 다 고를 때까지의 화면이 모양을 정한다. */
+  readonly pile: Pile
   /** 첫 카드를 뒤집는다 — 크레딧이 쓰인다. 두 번째부터는 쓰이지 않는다. */
   readonly turnNext: () => void
   /** 실패한 리딩을 같은 카드로 다시. */

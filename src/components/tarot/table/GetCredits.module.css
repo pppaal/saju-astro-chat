@@ -1,0 +1,6 @@
+.link {
+  composes: button from './TarotTable.module.css';
+  min-height: var(--min);
+  padding: var(--pad);
+  text-decoration: none;
+}

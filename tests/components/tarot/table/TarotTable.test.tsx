@@ -28,7 +28,8 @@ async function toFirstCard(api: TableApi) {
   tap('Start my reading')
   tap('I’d go')
   tap('Choose for me')
-  tap('They’re all here')
+  // 로그인한 사람은 스스로 누르고, 손님은 마지막 카드가 앉으면 저절로 로그인으로 넘어간다.
+  if (session.status === 'authenticated') tap('Keep these')
   return view
 }
 
@@ -84,7 +85,7 @@ describe('TarotTable with a stand-in server', () => {
     const api = fakeApi()
     const deal = vi.spyOn(api, 'deal')
     const view = await toFirstCard(api)
-    expect(screen.getByText('google panel')).toBeTruthy()
+    expect(await screen.findByText('google panel')).toBeTruthy()
     expect(deal).not.toHaveBeenCalled()
     view.unmount()
 
@@ -211,7 +212,7 @@ describe('TarotTable with a stand-in server', () => {
       target: { value: 'I want to kill myself' },
     })
     tap('Start my reading')
-    expect(screen.getByText(/988/)).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Call 988/ }).getAttribute('href')).toBe('tel:988')
     expect(window.sessionStorage.getItem(RESUME_KEY)).toBeNull()
   })
 })

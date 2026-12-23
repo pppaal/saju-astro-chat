@@ -407,7 +407,7 @@ const LIST = [
 const BY_ID = new Map<string, AskBack>(LIST.map((a) => [a.id, a]))
 
 /** 건너뛰기와 직접 쓰기는 어느 질문에서나 같다. */
-export const SKIP_LABEL: Pair = { en: 'Skip, just draw', ko: '그냥 뽑을게요' }
+export const SKIP_LABEL: Pair = { en: 'Skip, let the cards go first', ko: '그냥 뽑을게요' }
 export const SKIP_ACK: Pair = {
   en: 'That’s fine. Just keep the question in mind.',
   ko: '괜찮아요. 질문만 마음에 두세요.',
