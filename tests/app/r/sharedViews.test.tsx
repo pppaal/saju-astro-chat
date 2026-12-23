@@ -5,7 +5,7 @@ import { screen, within } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { axe } from '../../a11y/axe-helper'
-import { SHARED_ROWS, type SharedRow } from './rows'
+import { FRIENDS_ROW, SHARED_ROWS } from './rows'
 
 const seen = vi.hoisted(() => ({ counted: [] as string[], opened: vi.fn(async () => 12) }))
 vi.mock('next/navigation', () => ({
@@ -17,12 +17,14 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/lib/tarot/shareLink', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/tarot/shareLink')>()),
-  getShareLink: async (token: string) => SHARED_ROWS[token as SharedRow] ?? null,
+  getShareLink: async (token: string) =>
+    new Map<string, unknown>(Object.entries({ ...SHARED_ROWS, friends: FRIENDS_ROW })).get(token) ??
+    null,
   bumpShareViews: seen.opened,
 }))
 vi.mock('@/lib/metrics/index', () => ({ recordCounter: (name: string) => seen.counted.push(name) }))
 
-import SharedReadingPage from '@/app/r/[token]/page'
+import SharedReadingPage, { generateMetadata } from '@/app/r/[token]/page'
 import { paragraphs } from '@/app/r/[token]/paragraphs'
 import { getCardImagePath } from '@/lib/tarot/tarot.types'
 
@@ -118,6 +120,17 @@ describe('what the pages show', () => {
     const main = await open('compatibility')
     expect(seen.counted).toEqual(['share.viewed', 'compatibility.share.viewed'])
     expect(main).toHaveTextContent('Opened 12 times so far')
+  })
+
+  it('friends and family read nothing about love, in the page or in its title', async () => {
+    const main = await open('friends')
+    expect(main).toHaveTextContent('For friends and family')
+    expect(main).toHaveTextContent('Leo & Ava')
+    // Links without a name used to say "A", which is no name.
+    expect(within(main).getByRole('link')).toHaveTextContent('See how you two get along')
+    const { openGraph } = await generateMetadata({ params: Promise.resolve({ token: 'friends' }) })
+    expect(openGraph?.title).toBe('Leo & Ava — DestinyPal')
+    expect(main.textContent).not.toMatch(/♥|match|compatib|chemistry|love|\/100/i)
   })
 
   it('a link that is gone is "not found"', async () => {

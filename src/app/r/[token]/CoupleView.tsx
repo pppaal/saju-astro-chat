@@ -12,6 +12,9 @@ const GOLD_LINE = 'rgba(169,131,59,0.5)'
 const ROSE = '#c2548a'
 const AMBER = '#B98E3C'
 
+/** A reading for friends and family, because one of the two is under 18: no score, no word of love. */
+export type CoupleReading = CompatShareLinkPayload & { friends?: true }
+
 /**
  * A couple's result, still as it looked before the paper pages: only the header, the footer and the
  * ground around it are new. The couple report brings its own view, then this file goes.
@@ -22,7 +25,7 @@ export function CoupleView({
   isKo,
   socialProof,
 }: {
-  reading: CompatShareLinkPayload
+  reading: CoupleReading
   token: string
   isKo: boolean
   socialProof: string | null
@@ -43,6 +46,9 @@ export function CoupleView({
           : isKo
             ? '담백한 케미'
             : 'Easy chemistry'
+  // The person already filled in is the sender. Links without a name used to say "A", which is no name.
+  const sender = reading.inviter?.name?.trim() ?? ''
+  const sentBy = sender === 'A' ? '' : sender
   return (
     <SitePage locale={isKo ? 'ko' : 'en'} action={null}>
       <div
@@ -63,10 +69,18 @@ export function CoupleView({
             color: MUTE,
           }}
         >
-          {isKo ? '궁합' : 'Compatibility'}
+          {reading.friends
+            ? isKo
+              ? '친구와 가족을 위한 풀이'
+              : 'For friends and family'
+            : isKo
+              ? '궁합'
+              : 'Compatibility'}
         </p>
         <p style={{ marginTop: 16, fontSize: 23, fontWeight: 700, color: INK }}>
-          {reading.nameA} <span style={{ color: ROSE, margin: '0 6px' }}>♥</span> {reading.nameB}
+          {reading.nameA}{' '}
+          {reading.friends ? '&' : <span style={{ color: ROSE, margin: '0 6px' }}>♥</span>}{' '}
+          {reading.nameB}
         </p>
 
         {/* 점수 히어로 — 다운로드 1080 카드와 같은 원형 게이지로 "한 얼굴" 통일.
@@ -163,31 +177,33 @@ export function CoupleView({
             })()
           : null}
 
-        <div
-          style={{
-            marginTop: 30,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '7px 16px',
-            border: `1px solid ${GOLD_LINE}`,
-            borderRadius: 999,
-            fontSize: 13,
-            color: GOLD_INK,
-            background: 'rgba(169,131,59,0.06)',
-          }}
-        >
-          <span
+        {reading.friends ? null : (
+          <div
             style={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              background: GOLD_INK,
-              display: 'inline-block',
+              marginTop: 30,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '7px 16px',
+              border: `1px solid ${GOLD_LINE}`,
+              borderRadius: 999,
+              fontSize: 13,
+              color: GOLD_INK,
+              background: 'rgba(169,131,59,0.06)',
             }}
-          />{' '}
-          {toneLabel}
-        </div>
+          >
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: GOLD_INK,
+                display: 'inline-block',
+              }}
+            />{' '}
+            {toneLabel}
+          </div>
+        )}
 
         <h1
           style={{
@@ -242,19 +258,27 @@ export function CoupleView({
               boxShadow: '0 10px 28px rgba(169,131,59,0.28)',
             }}
           >
-            {reading.inviter
-              ? isKo
-                ? `${reading.nameA}님과 내 궁합 보기 →`
-                : `See your match with ${reading.nameA} →`
-              : isKo
-                ? '우리 궁합도 무료로 보기 →'
-                : 'Check your match free →'}
+            {reading.friends
+              ? reading.inviter
+                ? isKo
+                  ? `${sentBy ? `${sentBy}님과 나` : '우리 둘'}, 어떻게 지내는지 보기 →`
+                  : `See how you ${sentBy ? `and ${sentBy}` : 'two'} get along →`
+                : isKo
+                  ? '두 사람 생일로 무료로 보기 →'
+                  : 'Read two birthdays free →'
+              : reading.inviter
+                ? isKo
+                  ? `${sentBy ? `${sentBy}님과 내` : '우리 둘의'} 궁합 보기 →`
+                  : `See ${sentBy ? `your match with ${sentBy}` : 'how you two match'} →`
+                : isKo
+                  ? '우리 궁합도 무료로 보기 →'
+                  : 'Check your match free →'}
           </Link>
           <p style={{ marginTop: 16, fontSize: 12, lineHeight: 1.7, color: MUTE }}>
             {reading.inviter
               ? isKo
-                ? `${reading.nameA}님 정보는 채워져 있어요 — 내 생년월일만 넣으면 바로 결과가 나와요.`
-                : `${reading.nameA} is already filled in — just add your own birth date.`
+                ? `${sentBy ? `${sentBy}님` : '보낸 사람'} 정보는 채워져 있어요 — 내 생년월일만 넣으면 바로 결과가 나와요.`
+                : `${sentBy ? `${sentBy} is` : 'Their birth date is'} already filled in — just add your own birth date.`
               : isKo
                 ? '로그인 없이 두 사람 생년월일만 넣으면 바로 결과가 나와요.'
                 : 'No sign-up — just two birth dates and you get the result.'}

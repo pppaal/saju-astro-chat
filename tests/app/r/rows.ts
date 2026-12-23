@@ -90,3 +90,17 @@ export const SHARED_ROWS = {
 } satisfies Record<string, ShareLinkPayload>
 
 export type SharedRow = keyof typeof SHARED_ROWS
+
+/** One of the two is under 18, which is why the link has no score and nothing about love in it. */
+export const FRIENDS_ROW: ShareLinkPayload & { friends: true } = {
+  v: 1,
+  kind: 'compatibility',
+  isKo: false,
+  friends: true,
+  nameA: 'Leo',
+  nameB: 'Ava',
+  verdict: 'Two of a kind. You get each other without many words.',
+  verdictTone: 'neutral',
+  headline: 'Leo is like the sun, and Ava is like a candle.',
+  inviter: { name: 'A', birthDate: '1984-08-17', gender: 'male' },
+}

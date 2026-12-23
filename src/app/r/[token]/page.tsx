@@ -18,7 +18,7 @@ import {
 } from '@/lib/tarot/shareLink'
 import { recordCounter } from '@/lib/metrics/index'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
-import { CoupleView } from './CoupleView'
+import { CoupleView, type CoupleReading } from './CoupleView'
 import { DayView } from './DayView'
 import { LifeView } from './LifeView'
 import { MonthView } from './MonthView'
@@ -53,7 +53,8 @@ async function shareMetadata(token: string): Promise<Metadata> {
   const isKo = KO_ENABLED && reading.isKo
   if (isCompatShare(reading)) {
     const headline = reading.verdict || (isKo ? 'DestinyPal 궁합' : 'DestinyPal Compatibility')
-    const compatTitle = `${reading.nameA} \u2665 ${reading.nameB} — DestinyPal`
+    const between = (reading as CoupleReading).friends ? '&' : '\u2665'
+    const compatTitle = `${reading.nameA} ${between} ${reading.nameB} — DestinyPal`
     const compatDesc = (reading.verdict || reading.headline || '').slice(0, 160)
     return {
       title: headline.length > 60 ? compatTitle : `${headline} — DestinyPal`,
