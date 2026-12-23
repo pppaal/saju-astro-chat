@@ -479,7 +479,14 @@ export function CompatChartModal({
                 {isKo ? '두 사람의 궁합을 분석하고 있어요…' : 'Analyzing your compatibility…'}
               </div>
             ) : (
-              <ScoreBreakdown breakdown={ssotBand} lang={lang} variant="band" theme="light" />
+              // 판정 총점 = 무료 궁합 페이지 큰 숫자와 같은 headlineScore — 페이지·팝업·상담이 한 판정.
+              <ScoreBreakdown
+                total={report?.headlineScore ?? undefined}
+                breakdown={ssotBand}
+                lang={lang}
+                variant="band"
+                theme="light"
+              />
             )}
             {/* 동·서 교차 종합 — 사주와 별자리가 한 방향인지 먼저(목록보다 위) */}
             {report?.crossVerdict && (

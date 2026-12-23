@@ -1,11 +1,14 @@
 /**
- * 판정 일치(parity) — 궁합 상담 데이터 맨 앞 '== Reading (decided in code) ==' 의 총평이 궁합 차트
- * 팝업(CompatChartModal → /api/compatibility/report)과 같은지 실제 천체력으로 잠근다.
+ * 판정 일치(parity) — 무료 궁합 페이지(/compatibility/free) · 궁합 차트 팝업(CompatChartModal →
+ * /api/compatibility/report) · 궁합 상담 데이터 맨 앞 '== Reading (decided in code) ==' 의 총평이 같은
+ * 숫자·같은 판정 말인지 실제 천체력으로 잠근다.
  *
  * 페이지 경로를 그대로 흉내 낸다: 페이지가 /api/saju · /api/astrology 에 보내는 값(정오 앵커·출생 tz·
- * 좌표 없으면 tz 기준점) → 그 라우트들이 부르는 calculateSajuData · calculateNatalChart → 모달의
- * sajuToPillars(시간 미상이면 시주 칸이 빈 문자열) → buildCompatReport → 차트의 막대 평균과 판정 말.
- * 상담 쪽은 라우트가 부르는 buildCompatCounselorContext 그대로.
+ * 좌표 없으면 tz 기준점) → 그 라우트들이 부르는 calculateSajuData · calculateNatalChart → sajuToPillars
+ * (시간 미상이면 시주 칸이 빈 문자열) → buildCompatReport → JSON 으로 내려간 리포트를 무료 페이지가
+ * buildFreeCompatNarrative 로 그린 큰 숫자·등급 + 두 화면의 ScoreBreakdown 판정 말. 상담 쪽은 라우트가
+ * 부르는 buildCompatCounselorContext 그대로. (무료 페이지는 도시를 골라야 넘어가서 cityUnknown 을 보내지
+ * 않는다 — 여기 쌍은 모두 좌표가 있어 두 화면의 리포트 입력이 같다.)
  *
  * @vitest-environment node
  */
@@ -20,7 +23,11 @@ const { resolveCounselorSources } = await import('@/lib/destiny/counselorRequest
 const { buildPersonSeed } = await import('@/app/api/compatibility/counselor/routeSupport')
 const { buildCompatCounselorContext } = await import('@/lib/compatibility/compatCounselorContext')
 const { buildCompatReport } = await import('@/lib/compatibility/compatReport')
-const { compatBandTotal, compatVerdictText } = await import('@/lib/compatibility/compatBandVerdict')
+const { compatVerdictText } = await import('@/lib/compatibility/compatBandVerdict')
+const { buildFreeCompatNarrative } = await import('@/lib/compatibility/freeReport/buildNarrative')
+const { ScoreBreakdown } = await import('@/components/report/atoms/ScoreBreakdown')
+const { createElement } = await import('react')
+const { renderToStaticMarkup } = await import('react-dom/server')
 const { calculateSajuData } = await import('@/lib/saju/saju')
 const { calculateNatalChart } = await import('@/lib/astrology/foundation/astrologyService')
 const { resolveBirthTimeAnchor, isBirthTimeUnknown } = await import('@/lib/saju/birthTimeAnchor')
@@ -40,7 +47,35 @@ type Person = {
   timeZone: string
   relation?: string
 }
+const ANN: Person = {
+  date: '1990-05-15',
+  time: '14:30',
+  timeUnknown: false,
+  gender: 'F',
+  city: 'New York',
+  latitude: 40.7128,
+  longitude: -74.006,
+  timeZone: 'America/New_York',
+}
+const BEN: Person = {
+  date: '1988-11-02',
+  time: '08:10',
+  timeUnknown: false,
+  gender: 'M',
+  city: 'Chicago',
+  latitude: 41.8781,
+  longitude: -87.6298,
+  timeZone: 'America/Chicago',
+  relation: 'lover',
+}
 const PAIRS: Record<string, { userTimezone: string; persons: [Person, Person] }> = {
+  // 데모 쌍 — 예전엔 페이지 77 '잘 맞는 사이' · 상담 52 '쉽지 않음'(두 규칙)이었다.
+  ANN_BEN: { userTimezone: 'America/New_York', persons: [ANN, BEN] },
+  // 같은 쌍, Ben 출생 시각 미상(피커가 00:00 + timeUnknown 전송) — 예전엔 페이지 68 · 상담 35.
+  ANN_BEN_TU: {
+    userTimezone: 'America/New_York',
+    persons: [ANN, { ...BEN, time: '00:00', timeUnknown: true }],
+  },
   // 둘 다 시각·도시 앎.
   P1: {
     userTimezone: 'Asia/Seoul',
@@ -182,32 +217,55 @@ async function chatStable(pair: (typeof PAIRS)['P1'], lang: 'en' | 'ko') {
   return stable
 }
 
-describeRealEphemeris('compat code verdict — same verdict as the couple chart pop-up', () => {
-  for (const name of ['P1', 'P2'] as const) {
-    it(`${name}: chat [VERDICT] = chart band mean + band label + cross tone (en)`, async () => {
-      const pair = PAIRS[name]
-      const report = await pageReport(pair.persons, 'en')
-      const total = compatBandTotal(report.band)
-      expect(total).not.toBeNull()
-      const stable = await chatStable(pair, 'en')
-      // 데이터 맨 앞이 코드 판정 블록.
-      expect(stable.startsWith('== Reading (decided in code) ==\n')).toBe(true)
-      const line = stable.split('\n')[1]
-      expect(line).toBe(
-        `[VERDICT] ${compatVerdictText(total as number, 'en')} (score ${total}/100, the same as the couple chart; never say the number) · tone ${report.crossVerdict?.tone}: ${report.crossVerdict?.text}`
-      )
+/** 두 화면이 그리는 판정 카드(ScoreBreakdown 밴드 모드) — 같은 props 면 같은 HTML. */
+function bandCard(total: number | null | undefined, band: unknown, lang: 'en' | 'ko') {
+  return renderToStaticMarkup(
+    createElement(ScoreBreakdown, {
+      total: total ?? undefined,
+      breakdown: band as never,
+      lang,
+      variant: 'band',
+      theme: 'light',
     })
+  )
+}
 
-    it(`${name}: KO data carries the same score and the KO band label`, async () => {
-      const pair = PAIRS[name]
-      const report = await pageReport(pair.persons, 'ko')
-      const total = compatBandTotal(report.band) as number
-      const stable = await chatStable(pair, 'ko')
-      expect(stable.startsWith('== 판정 (코드가 내림) ==\n')).toBe(true)
-      expect(stable.split('\n')[1]).toContain(
-        `[총평] ${compatVerdictText(total, 'ko')} (점수 ${total}/100`
-      )
-    })
+const PINNED: Partial<Record<keyof typeof PAIRS, number>> = { ANN_BEN: 77, ANN_BEN_TU: 68 }
+
+describeRealEphemeris('compat verdict — free page = couple chart pop-up = chat', () => {
+  for (const name of ['P1', 'P2', 'ANN_BEN', 'ANN_BEN_TU'] as const) {
+    for (const lang of ['en', 'ko'] as const) {
+      it(`${name} (${lang}): one score, one band label, one grade on all three surfaces`, async () => {
+        const pair = PAIRS[name]
+        const report = await pageReport(pair.persons, lang)
+        // 무료 페이지 — 라우트 JSON 을 받아 큰 숫자·등급을 그린다.
+        const wire = JSON.parse(JSON.stringify(report))
+        const page = buildFreeCompatNarrative(wire, {
+          labelA: pair.persons[0].city,
+          labelB: pair.persons[1].city,
+          lang,
+        })
+        const score = page.overallScore as number
+        expect(typeof score).toBe('number')
+        if (PINNED[name] !== undefined) expect(score).toBe(PINNED[name])
+        // 팝업 — 리포트의 headlineScore 로 판정. 페이지 카드와 HTML 까지 같다.
+        expect(report.headlineScore).toBe(score)
+        const popupCard = bandCard(report.headlineScore, report.band, lang)
+        expect(popupCard).toBe(bandCard(page.overallScore, wire.band, lang))
+        expect(popupCard).toContain(compatVerdictText(score, lang))
+        // 상담 — 같은 숫자·같은 판정 말·같은 등급.
+        const stable = await chatStable(pair, lang)
+        const head =
+          lang === 'en' ? '== Reading (decided in code) ==\n' : '== 판정 (코드가 내림) ==\n'
+        expect(stable.startsWith(head)).toBe(true)
+        const line = stable.split('\n')[1]
+        expect(line).toBe(
+          lang === 'en'
+            ? `[VERDICT] ${compatVerdictText(score, 'en')} · ${page.overallGrade} (score ${score}/100, the same as the compatibility page and the couple chart; never say the number) · tone ${report.crossVerdict?.tone}: ${report.crossVerdict?.text}`
+            : `[총평] ${compatVerdictText(score, 'ko')} · ${page.overallGrade} (점수 ${score}/100 — 궁합 페이지·궁합 차트와 같은 값, 숫자는 말하지 않음) · 결: ${report.crossVerdict?.text}`
+        )
+      })
+    }
   }
 
   it('P1: top bonds/frictions are 3 numbered lines each, strongest first, with a system tag', async () => {

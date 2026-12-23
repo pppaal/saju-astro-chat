@@ -1,8 +1,9 @@
 /**
- * 궁합 밴드 판정(SSOT) — 차트 팝업(ScoreBreakdown)과 궁합 상담 데이터(compatCodeVerdict)가
+ * 궁합 판정(SSOT) — 무료 궁합 페이지, 차트 팝업(ScoreBreakdown), 궁합 상담 데이터(compatCodeVerdict)가
  * 같은 숫자·같은 말로 판정하게 하는 순수 함수. 밴드 값(0~100)은 buildCompatReport 가 만든다.
  *
- * 총점 = 있는 밴드 값의 반올림 평균(명시 total 이 없을 때 차트가 쓰는 값). 판정 말 = 총점 구간.
+ * 판정 총점 = 궁합 페이지 헤드라인 점수(compatHeadlineScore, 리포트의 headlineScore)가 있으면 그 값,
+ * 없으면(신호가 마찰뿐) 막대 평균 — compatVerdictTotal. 판정 말 = 총점 구간(compatVerdictText).
  * 클라이언트 번들에서도 쓰므로 서버 전용 모듈을 import 하지 않는다.
  */
 
@@ -34,6 +35,19 @@ export function compatBandTotal(band: CompatBandScores | null | undefined): numb
     (v): v is number => typeof v === 'number'
   )
   return vals.length ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : null
+}
+
+/**
+ * 판정 총점 — 헤드라인 점수(궁합 페이지 큰 숫자)가 있으면 그 값(0~100 로 자름), 없으면 막대 평균.
+ * 페이지(ScoreBreakdown total=overallScore)·팝업(total=headlineScore)·상담([VERDICT])이 모두 이 규칙.
+ */
+export function compatVerdictTotal(
+  headline: number | null | undefined,
+  band: CompatBandScores | null | undefined
+): number | null {
+  if (typeof headline === 'number' && Number.isFinite(headline))
+    return Math.max(0, Math.min(100, Math.round(headline)))
+  return compatBandTotal(band)
 }
 
 export type CompatVerdictTier = 'profound' | 'complementary' | 'moderate' | 'challenging' | 'apart'

@@ -1,9 +1,10 @@
 /**
  * 궁합 상담 데이터 맨 앞 '== Reading (decided in code) ==' — 판정을 코드가 내린다(엔진이 판단, LLM 은 표현).
  *
- *   - 총평: 차트 팝업(CompatChartModal)과 *같은* buildCompatReport 밴드 → compatBandTotal(막대 평균) →
- *     compatVerdictText(밴드 라벨), 그리고 같은 리포트의 crossVerdict(동·서 한 방향인지). 그래서
- *     페이지 차트와 상담 답이 총평에서 어긋날 수 없다.
+ *   - 총평: 무료 궁합 페이지·차트 팝업(CompatChartModal)과 *같은* buildCompatReport 의 판정 총점 →
+ *     compatVerdictTotal(헤드라인 점수 = 페이지 큰 숫자, 없으면 막대 평균) → compatVerdictText(밴드 라벨)
+ *     + 페이지 등급 말(compatHeadlineGrade), 그리고 같은 리포트의 crossVerdict(동·서 한 방향인지).
+ *     그래서 페이지·팝업·상담 답이 총평에서 어긋날 수 없다.
  *   - 끌림 상위 3 · 마찰 상위 3: 코드 무게로 고른다(일간 · 일지 · 용신/오행 보완 · 배우자 별 · 도화/홍염 ·
  *     태양/달/금성/화성/ASC 접촉 · 하우스 오버레이). 각 줄은 쉬운 말 한 줄 + 근거(괄호) + 체계.
  *   - 두 체계가 같은 말을 하는 주제 한 줄(같은 주제·같은 방향의 사주·점성 근거가 둘 다 있을 때).
@@ -19,7 +20,8 @@ import {
   type SajuPillarInput,
   type SpouseStarGender,
 } from './sajuSynastryData'
-import { compatBandTotal, compatVerdictText } from './compatBandVerdict'
+import { compatVerdictText, compatVerdictTotal } from './compatBandVerdict'
+import { compatHeadlineGrade, compatHeadlineScore } from './freeReport/buildNarrative'
 import { josa } from '@/lib/utils/josa'
 import { DOHWA_BY_DAY_BRANCH } from '@/lib/saju/shinsal'
 import { ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
@@ -42,10 +44,12 @@ export interface CodeVerdictItem {
 export interface CompatCodeVerdict {
   /** 어떤 체계로 판정했나 — 한쪽만 켜졌으면 그 체계의 밴드만. */
   scope: 'both' | 'saju' | 'astro'
-  /** 막대 평균(0~100) — 밴드가 하나도 없으면 null. */
+  /** 판정 총점(0~100) — 궁합 페이지 큰 숫자와 같은 값(없으면 막대 평균). 판정할 재료가 없으면 null. */
   total: number | null
-  /** 차트 히어로와 같은 밴드 라벨. */
+  /** 페이지·차트 히어로와 같은 밴드 라벨. */
   verdict: string | null
+  /** 페이지 점수 링 옆 등급 말 — 헤드라인 점수가 있을 때만. */
+  grade: string | null
   tone: NonNullable<CompatReport['crossVerdict']>['tone'] | null
   toneText: string | null
   bonds: CodeVerdictItem[]
@@ -603,11 +607,15 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
     }
   }
 
-  const total = compatBandTotal(report.band)
+  // 판정 총점 — 리포트가 실어 온 헤드라인 점수(페이지 큰 숫자). 손으로 만든 리포트엔 같은 빌더로 계산.
+  const headline =
+    report.headlineScore !== undefined ? report.headlineScore : compatHeadlineScore(report)
+  const total = compatVerdictTotal(headline, report.band)
   return {
     scope,
     total,
     verdict: total === null ? null : compatVerdictText(total, lang),
+    grade: typeof headline === 'number' ? compatHeadlineGrade(headline, lang) : null,
     tone: report.crossVerdict?.tone ?? null,
     toneText: report.crossVerdict?.text ?? null,
     bonds,
@@ -631,10 +639,19 @@ export function formatCompatCodeVerdict(v: CompatCodeVerdict, lang: Lang): strin
   if (v.total !== null && v.verdict) {
     const tone =
       v.tone && v.toneText ? L(` · 결: ${v.toneText}`, ` · tone ${v.tone}: ${v.toneText}`) : ''
+    const grade = v.grade ? ` · ${v.grade}` : ''
+    // 두 체계를 다 본 판정만 궁합 페이지·차트와 같은 값 — 한쪽만 켰으면 그 쪽만 본 점수라고 밝힌다.
+    const same =
+      v.scope === 'both'
+        ? L(
+            '궁합 페이지·궁합 차트와 같은 값',
+            'the same as the compatibility page and the couple chart'
+          )
+        : L('이 쪽만 본 값', 'from this side only')
     out.push(
       L(
-        `[총평${scope}] ${v.verdict} (점수 ${v.total}/100 — 궁합 차트와 같은 값, 숫자는 말하지 않음)${tone}`,
-        `[VERDICT${scope}] ${v.verdict} (score ${v.total}/100, the same as the couple chart; never say the number)${tone}`
+        `[총평${scope}] ${v.verdict}${grade} (점수 ${v.total}/100 — ${same}, 숫자는 말하지 않음)${tone}`,
+        `[VERDICT${scope}] ${v.verdict}${grade} (score ${v.total}/100, ${same}; never say the number)${tone}`
       )
     )
   }

@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { compatBandTotal, compatVerdictText } from '@/lib/compatibility/compatBandVerdict'
+import { compatVerdictText, compatVerdictTotal } from '@/lib/compatibility/compatBandVerdict'
 
 /**
  * 궁합 점수 분해 카드 — verdict 밴드 + 5 카테고리 시각 바.
@@ -24,7 +24,7 @@ interface BreakdownScores {
 }
 
 export interface ScoreBreakdownProps {
-  /** 총합 점수 0-100. 미제공 시 breakdown 평균으로 도출. */
+  /** 총합 점수 0-100(궁합 페이지 헤드라인 점수). 미제공 시 breakdown 평균으로 도출. */
   total?: number
   /** 카테고리별 0-100 (서버에서 계산해 전달). */
   breakdown?: BreakdownScores
@@ -175,14 +175,9 @@ export function ScoreBreakdown({
 
   const availableRows = ROWS.filter((r) => computed[r.key] !== undefined)
 
-  // 총합: 명시 total > breakdown 평균 > 0
-  let totalScore: number
-  if (typeof total === 'number') {
-    totalScore = Math.max(0, Math.min(100, total))
-  } else {
-    // 막대 평균 — 상담 데이터의 판정과 같은 SSOT(compatBandTotal).
-    totalScore = compatBandTotal(computed) ?? 0
-  }
+  // 총합: 명시 total(궁합 페이지 헤드라인 점수) > breakdown 평균 > 0 — 상담 데이터의 판정과 같은
+  // SSOT(compatVerdictTotal). 페이지는 overallScore, 차트 팝업은 리포트의 headlineScore 를 넘긴다.
+  const totalScore = compatVerdictTotal(total, computed) ?? 0
 
   if (availableRows.length === 0 && total === undefined) {
     return null
