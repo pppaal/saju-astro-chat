@@ -6,7 +6,7 @@ function mod(n: number, size: number): number {
 
 export const mod12 = (n: number): number => mod(n, 12)
 export const mod10 = (n: number): number => mod(n, 10)
-export const mod60 = (n: number): number => mod(n, 60)
+const mod60 = (n: number): number => mod(n, 60)
 
 /** Position in the sexagenary cycle (甲子 = 0) of a lunar or Ipchun year number. */
 export const sexagenaryOfYear = (year: number): number => mod60(year - 4)

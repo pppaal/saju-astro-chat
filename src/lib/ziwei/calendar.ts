@@ -19,8 +19,8 @@ export const isoDate = (year: number, month: number, day: number): string =>
   `${String(year).padStart(4, '0')}-${pad(month)}-${pad(day)}`
 
 /** Whole days since 1970-01-01. */
-export const dayNumberOf = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / DAY_MS
-export const isoOfDayNumber = (n: number): string => new Date(n * DAY_MS).toISOString().slice(0, 10)
+const dayNumberOf = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / DAY_MS
+const isoOfDayNumber = (n: number): string => new Date(n * DAY_MS).toISOString().slice(0, 10)
 export const shiftDate = (iso: string, days: number): string =>
   isoOfDayNumber(dayNumberOf(iso) + days)
 

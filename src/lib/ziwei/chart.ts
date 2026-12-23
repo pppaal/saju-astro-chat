@@ -29,9 +29,9 @@ import type {
 } from './types'
 
 /** Life palace: 寅 + (month − 1) − hour. */
-export const lifeBranchOf = (month: number, hour: number): number => mod12(2 + (month - 1) - hour)
+const lifeBranchOf = (month: number, hour: number): number => mod12(2 + (month - 1) - hour)
 /** Body palace: 寅 + (month − 1) + hour. */
-export const bodyBranchOf = (month: number, hour: number): number => mod12(2 + (month - 1) + hour)
+const bodyBranchOf = (month: number, hour: number): number => mod12(2 + (month - 1) + hour)
 
 const LIFE_MASTER_BY_BRANCH: readonly StarId[] = [
   'tanlang',

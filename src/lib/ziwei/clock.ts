@@ -13,7 +13,7 @@ import { isoDate, shiftDate } from './calendar'
 import { equationOfTimeMinutes } from './equationOfTime'
 import type { ZiweiOptions } from './options'
 
-export interface ClockReading {
+interface ClockReading {
   /** Solar date the reading belongs to for counting days. */
   readonly date: string
   /** Minute of the day on the chosen basis, 0-1439. */

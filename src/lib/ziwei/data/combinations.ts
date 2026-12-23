@@ -61,7 +61,7 @@ export const COMBINATION_EVIDENCE: { readonly [K in EvidenceId]: ZiweiCombinatio
   ),
 }
 
-export interface CombinationRule {
+interface CombinationRule {
   readonly name: ZiweiName
   readonly kind: KindId
   readonly evidence: EvidenceId

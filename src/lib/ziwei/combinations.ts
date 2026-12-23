@@ -18,7 +18,7 @@ import { MAIN_STAR_IDS, STARS, type StarId } from './data/stars'
 import { JI, LU, TRANSFORMATIONS } from './data/transformations'
 import type { ZiweiCombination, ZiweiCombinationFact, ZiweiPlace } from './types'
 
-export interface CombinationInput {
+interface CombinationInput {
   lifeBranch: number
   branches: ReadonlyMap<StarId, number>
   /** Stars that carry 祿 權 科 忌 from the birth year. */

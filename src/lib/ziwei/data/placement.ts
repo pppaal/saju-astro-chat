@@ -28,14 +28,14 @@ export interface PlacementInput {
 type Rule = (c: PlacementInput) => number | null
 
 /** 紫微: smallest x ≥ 0 that makes day + x a multiple of the bureau, then the 寅 count. */
-export function ziweiBranchOf(bureau: number, day: number): number {
+function ziweiBranchOf(bureau: number, day: number): number {
   const add = (bureau - (day % bureau)) % bureau
   const quotient = (day + add) / bureau
   return mod12(2 + quotient - 1 + (add % 2 === 1 ? -add : add))
 }
 
 /** 天府 mirrors 紫微 across the 寅-申 line. */
-export const tianfuBranchOf = (ziweiBranch: number): number => mod12(4 - ziweiBranch)
+const tianfuBranchOf = (ziweiBranch: number): number => mod12(4 - ziweiBranch)
 
 const fromZiwei =
   (offset: number): Rule =>
