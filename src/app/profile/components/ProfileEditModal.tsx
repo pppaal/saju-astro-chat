@@ -32,8 +32,8 @@ const lightFieldClasses: Required<BirthFieldsClasses> = {
 }
 
 interface ProfileEditModalProps {
-  open: boolean
   onClose: () => void
+  /** 저장된 값 — 창이 만들어질 때 한 번만 읽는다. 그래서 창은 열려 있는 동안만 존재한다. */
   initial: {
     name?: string | null
     birthDate?: string | null
@@ -55,15 +55,9 @@ interface ProfileEditModalProps {
  * 옛 UnifiedBirthForm은 라이트 base + .module.css라 다크 모달과 안 맞았음.
  * 자체 markup으로 새로 작성하고 도시 검색만 useCitySearch 훅 재사용.
  */
-export function ProfileEditModal({
-  open,
-  onClose,
-  initial,
-  locale,
-  onSaved,
-}: ProfileEditModalProps) {
+export function ProfileEditModal({ onClose, initial, locale, onSaved }: ProfileEditModalProps) {
   const t = (ko: string, en: string) => (locale === 'ko' ? ko : en)
-  const trapRef = useFocusTrap(open)
+  const trapRef = useFocusTrap(true)
 
   const [name, setName] = useState(initial.name ?? '')
   const [birthDate, setBirthDate] = useState(initial.birthDate ?? '')
@@ -75,13 +69,14 @@ export function ProfileEditModal({
   const [birthTime, setBirthTime] = useState(
     isBirthTimeUnknown(initial.birthTime, initial.birthTimeUnknown) ? '' : (initial.birthTime ?? '')
   )
-  const [gender, setGender] = useState<'M' | 'F'>(
+  const savedGender = normalizeGender(initial.gender)
+  const [gender, setGender] = useState<'M' | 'F' | ''>(
     // The server may return any of 'M' / 'F' / 'Male' / 'Female' / 'male' /
     // 'female' depending on when the row was last written, so route every
     // shape through the central normalizer instead of hand-matching two
     // forms — the old check silently picked 'M' for women whose profile
-    // had been written in the new 'female' form.
-    normalizeGender(initial.gender) === 'female' ? 'F' : 'M'
+    // had been written in the new 'female' form. Nothing saved: nothing picked.
+    savedGender === 'female' ? 'F' : savedGender === 'male' ? 'M' : ''
   )
   const [birthCity, setBirthCity] = useState(localizeStoredCity(initial.birthCity, locale) ?? '')
   const [cityData, setCityData] = useState<{
@@ -98,11 +93,10 @@ export function ProfileEditModal({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (!open) return null
-
   const canSubmit = !!birthDate && (timeUnknown || !!birthTime) && !saving
 
   const onBirthChange = (patch: BirthFieldsPatch) => {
+    setError(null)
     if (patch.birthDate !== undefined) setBirthDate(patch.birthDate)
     if (patch.birthTime !== undefined) setBirthTime(patch.birthTime)
     if (patch.timeUnknown !== undefined) setTimeUnknown(patch.timeUnknown)
@@ -124,6 +118,10 @@ export function ProfileEditModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!canSubmit) return
+    if (!gender) {
+      setError(t('성별을 골라 주세요.', 'Please choose a gender.'))
+      return
+    }
     setSaving(true)
     setError(null)
     try {
@@ -138,7 +136,8 @@ export function ProfileEditModal({
         // 다시 선택" 이 떠서 메인페이지에서 도시 미설정으로 보였다.
         latitude: cityData.latitude ?? null,
         longitude: cityData.longitude ?? null,
-        tzId: cityData.timezone || initial.tzId || null,
+        // 도시를 새로 적기만 하고 목록에서 안 골랐으면 옛 도시의 시간대도 같이 비운다.
+        tzId: cityData.timezone ?? null,
       }
       const trimmed = name.trim()
       if (trimmed && trimmed !== (initial.name ?? '')) body.name = trimmed
@@ -213,7 +212,7 @@ export function ProfileEditModal({
               birthDate={birthDate}
               birthTime={birthTime}
               timeUnknown={timeUnknown}
-              gender={gender === 'F' ? 'female' : 'male'}
+              gender={gender === 'F' ? 'female' : gender === 'M' ? 'male' : ''}
               city={birthCity}
               onChange={onBirthChange}
               classes={lightFieldClasses}

@@ -288,23 +288,16 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <ProfileEditModal
-          open={editOpen}
-          onClose={() => setEditOpen(false)}
-          initial={{
-            name: profile?.name ?? null,
-            birthDate: profile?.birthDate ?? null,
-            birthTime: profile?.birthTime ?? null,
-            birthTimeUnknown: profile?.birthTimeUnknown ?? null,
-            gender: profile?.gender ?? null,
-            birthCity: profile?.birthCity ?? null,
-            latitude: profile?.latitude ?? null,
-            longitude: profile?.longitude ?? null,
-            tzId: profile?.tzId ?? null,
-          }}
-          locale={locale}
-          onSaved={() => void loadAll()}
-        />
+        {/* 저장된 정보가 도착한 뒤, 창이 열려 있는 동안만 만든다. 창은 처음 받은 값으로 칸을
+            채우므로 미리 만들어 두면 빈 칸으로 열린다. */}
+        {editOpen && profile && !loading && (
+          <ProfileEditModal
+            onClose={() => setEditOpen(false)}
+            initial={profile}
+            locale={locale}
+            onSaved={() => void loadAll()}
+          />
+        )}
 
         <CircleAddModal
           open={circleOpen}
