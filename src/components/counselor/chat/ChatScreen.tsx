@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { IconButton } from '@/components/site/Button'
-import { siteFonts } from '@/components/site/fonts'
+import { preloadSiteFonts, siteFonts } from '@/components/site/fonts'
 import { MenuMark } from '@/components/site/icons'
 import type { SiteLocale } from '@/components/site/links'
 import { SiteMain } from '@/components/site/SiteMain'
@@ -31,6 +31,7 @@ export interface ChatScreenProps {
  */
 export function ChatScreen({ locale, title, about, onMenu, menuOpen, children }: ChatScreenProps) {
   const screen = useRef<HTMLDivElement>(null)
+  preloadSiteFonts()
   useVisibleScreen(screen)
   return (
     <>
@@ -50,6 +51,7 @@ export function ChatScreen({ locale, title, about, onMenu, menuOpen, children }:
               label={CHAT_WORDS[locale].menu}
               aria-haspopup="dialog"
               aria-expanded={menuOpen ?? false}
+              aria-disabled={onMenu ? undefined : true}
               onClick={onMenu}
             >
               <MenuMark />
