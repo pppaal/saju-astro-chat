@@ -29,11 +29,10 @@ export const compat: CompatShareCardData = {
 export const life: LifeShareData = {
   isKo: false,
   typeName: 'Late bloomer',
-  rangeLabel: '1991–2071',
   headline: 'The real game starts at 42.',
   subline: 'Right now at 34, you are climbing.',
   curve: [40, 55, 70, 62],
-  axisLabels: ['1991', '2018', '2044', '2071'],
+  axisLabels: ['0', '27', '53', '80'],
   markerIndex: 1,
   peakIndex: 2,
 }

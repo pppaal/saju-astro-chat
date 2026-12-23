@@ -1,10 +1,11 @@
 // src/app/api/life/share/route.ts
 //
-// 인생/대운 곡선 공유 링크 생성 — 한 줄 + 인생 흐름 곡선(숫자 배열 + 연도
+// 인생/대운 곡선 공유 링크 생성 — 한 줄 + 인생 흐름 곡선(숫자 배열 + 나이
 // 라벨)을 추측 불가 토큰으로 Redis 에 저장하고 공개 URL(/r/{token})을 돌려준다.
 // 캘린더 공유와 동일 저장소(shareLink)·공개 페이지(/r)를 kind='life' 로 분기.
 //
-// 개인 생년월일/원국은 저장하지 않는다 — 요약 텍스트·곡선 숫자·연도 라벨만.
+// 개인 생년월일/원국은 저장하지 않는다 — 요약 텍스트·곡선 숫자·나이 라벨만. 옛 탭이 아직 보내는
+// rangeLabel(태어난 해–수명)은 읽지 않고 버린다.
 
 import { NextRequest } from 'next/server'
 import { z } from 'zod'
@@ -27,7 +28,6 @@ export const runtime = 'nodejs'
 const bodySchema = z.object({
   isKo: z.boolean(),
   typeName: z.string().trim().min(1).max(40).optional(),
-  rangeLabel: z.string().trim().min(1).max(40).optional(),
   headline: z.string().trim().min(1).max(160),
   subline: z.string().trim().min(1).max(160).optional(),
   curve: z.array(z.number().min(0).max(100)).min(2).max(120),
@@ -56,7 +56,6 @@ export const POST = withApiMiddleware(
       kind: 'life',
       isKo: d.isKo,
       typeName: d.typeName,
-      rangeLabel: d.rangeLabel,
       headline: d.headline,
       subline: d.subline,
       curve: d.curve.map((n) => Math.round(n)),

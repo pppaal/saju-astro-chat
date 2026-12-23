@@ -23,6 +23,7 @@ import {
 } from '@/lib/tarot/shareLink'
 import { buildCurveSvg, curveSvgDataUri, buildGaugeSvg } from '@/lib/share/curveSvg'
 import { loadOgFonts } from '@/lib/share/ogFont'
+import { lifeAges } from '@/lib/share/lifeAges'
 import { DARK_MARKS, MARK_WORDS, decodeMarks, markDataUri } from '@/lib/share/dayMarks'
 import { MonthMarksOg } from '@/lib/share/monthMarksOg'
 import { dowHeads } from '@/lib/calendar-engine/plain/plainWords'
@@ -36,6 +37,9 @@ function clamp(text: string, max: number): string {
   const s = (text || '').trim()
   return s.length > max ? `${s.slice(0, max - 1).trim()}…` : s
 }
+
+// In a chat the picture is about 260 points wide. The line with our address must still be readable there.
+const LAST_LINE = 38
 
 const BG = 'linear-gradient(155deg, #14101c 0%, #0b0812 56%, #120a14 100%)'
 
@@ -204,12 +208,12 @@ export default async function Image({ params }: { params: Promise<{ token: strin
         </div>
 
         {curve ? (
-          <img src={curve} alt="" width={1056} height={176} style={{ objectFit: 'contain' }} />
+          <img src={curve} alt="" width={1056} height={150} style={{ objectFit: 'contain' }} />
         ) : (
           <div style={{ display: 'flex' }} />
         )}
 
-        <div style={{ fontSize: 26, color: '#8a8398' }}>{cta}</div>
+        <div style={{ fontSize: LAST_LINE, color: '#c9c2d4' }}>{cta}</div>
       </div>,
       { ...size, fonts: fonts.length ? fonts : undefined }
     )
@@ -227,16 +231,14 @@ export default async function Image({ params }: { params: Promise<{ token: strin
       ? isKo
         ? '사주 × 별자리 · 인생유형'
         : 'Korean Astrology × Zodiac · Life type'
-      : reading.rangeLabel
-        ? clamp(reading.rangeLabel, 32)
-        : isKo
-          ? '사주 × 별자리'
-          : 'Korean Astrology × Zodiac'
+      : isKo
+        ? '사주 × 별자리'
+        : 'Korean Astrology × Zodiac'
     const cta = isKo
       ? `내 인생유형도 무료로 · ${displayDomain}`
       : `See your life type free · ${displayDomain}`
     const curve = lifeCurveImg(reading.curve, reading.markerIndex ?? -1, reading.peakIndex ?? -1)
-    const axis = (reading.axisLabels ?? []).slice(0, 4)
+    const axis = lifeAges(reading.axisLabels, isKo)
     const fonts = await loadOgFonts(eyebrow, typeName, headline, subline, cta, axis.join(' '))
     return new ImageResponse(
       <div
@@ -308,7 +310,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
 
         {curve ? (
           <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <img src={curve} alt="" width={1056} height={210} style={{ objectFit: 'contain' }} />
+            <img src={curve} alt="" width={1056} height={140} style={{ objectFit: 'contain' }} />
             {axis.length ? (
               <div
                 style={{
@@ -320,7 +322,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
               >
                 {axis.map((a, i) => (
                   <div key={i} style={{ fontSize: 22, color: '#c79a7a' }}>
-                    {clamp(a, 14)}
+                    {a}
                   </div>
                 ))}
               </div>
@@ -330,7 +332,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
           <div style={{ display: 'flex' }} />
         )}
 
-        <div style={{ fontSize: 26, color: '#a98c74' }}>{cta}</div>
+        <div style={{ fontSize: LAST_LINE, color: '#dcbfa3' }}>{cta}</div>
       </div>,
       { ...size, fonts: fonts.length ? fonts : undefined }
     )
@@ -395,7 +397,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div style={{ display: 'flex', fontSize: 26, color: '#8a8398' }}>DestinyPal</div>
-            <div style={{ display: 'flex', fontSize: 24, color: '#8a8398' }}>{cta}</div>
+            <div style={{ display: 'flex', fontSize: 34, color: '#c9c2d4' }}>{cta}</div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center' }}>
@@ -462,12 +464,12 @@ export default async function Image({ params }: { params: Promise<{ token: strin
         </div>
 
         {curve ? (
-          <img src={curve} alt="" width={1056} height={196} style={{ objectFit: 'contain' }} />
+          <img src={curve} alt="" width={1056} height={160} style={{ objectFit: 'contain' }} />
         ) : (
           <div style={{ display: 'flex' }} />
         )}
 
-        <div style={{ fontSize: 26, color: '#8a8398' }}>{cta}</div>
+        <div style={{ fontSize: LAST_LINE, color: '#c9c2d4' }}>{cta}</div>
       </div>,
       { ...size, fonts: fonts.length ? fonts : undefined }
     )
@@ -662,30 +664,34 @@ export default async function Image({ params }: { params: Promise<{ token: strin
     eyebrow =
       rc >= 2
         ? isKo
-          ? `🔮 사주 × 별자리가 ${rc}가지에서 일치`
-          : `🔮 Korean astrology × zodiac agree on ${rc} things`
-        : `${reading.emoji}  ${isKo ? '사주 × 별자리 유형' : 'KOREAN ASTROLOGY × ZODIAC'}`
+          ? `사주 × 별자리가 ${rc}가지에서 일치`
+          : `Korean astrology × zodiac agree on ${rc} things`
+        : isKo
+          ? '사주 × 별자리 유형'
+          : 'KOREAN ASTROLOGY × ZODIAC'
     headline = clamp(reading.typeName, 40)
     // 엇갈림(clash)이 있으면 그게 가장 차트-고유한 클릭 훅 — oneLiner 보다 우선.
     context = reading.clash
       ? clamp(
           isKo
-            ? `⚡ ${reading.clash.category}에선 갈렸어 — 사주 "${reading.clash.saju}" vs 별자리 "${reading.clash.astro}"`
-            : `⚡ Split on ${reading.clash.category} — Saju "${reading.clash.saju}" vs stars "${reading.clash.astro}"`,
+            ? `${reading.clash.category}에선 갈렸어 — 사주 "${reading.clash.saju}" vs 별자리 "${reading.clash.astro}"`
+            : `Split on ${reading.clash.category} — Saju "${reading.clash.saju}" vs stars "${reading.clash.astro}"`,
           80
         )
       : clamp(reading.oneLiner, 72)
     cta = isKo ? `내 유형도 무료로 · ${displayDomain}` : `See your own type free · ${displayDomain}`
+  } else if (!reading) {
+    // The link ran out or was cut short. We can't know what it held, so we don't call it a tarot reading.
+    eyebrow = isKo ? '사주 · 별자리 · 타로' : 'SAJU · ASTROLOGY · TAROT'
+    headline = isKo ? '이 공유 링크는 열 수 없어요' : 'We can’t open this shared link'
+    context = ''
+    cta = isKo
+      ? `무료로 볼 수 있는 것 · ${displayDomain}/free`
+      : `See what’s free · ${displayDomain}/free`
   } else {
     eyebrow = isKo ? '타로 리딩' : 'TAROT READING'
-    headline = reading?.keyMessage
-      ? clamp(reading.keyMessage, 64)
-      : reading
-        ? clamp(reading.question, 64)
-        : isKo
-          ? '타로 리딩'
-          : 'Tarot Reading'
-    context = reading?.keyMessage ? clamp(reading.question, 70) : ''
+    headline = clamp(reading.keyMessage || reading.question, 64)
+    context = reading.keyMessage ? clamp(reading.question, 70) : ''
     cta = isKo ? `나도 카드 뽑아보기 · ${displayDomain}` : `Pull your own cards · ${displayDomain}`
   }
 
@@ -735,7 +741,7 @@ export default async function Image({ params }: { params: Promise<{ token: strin
         ) : null}
       </div>
 
-      <div style={{ fontSize: 28, color: '#9aa3b8' }}>{cta}</div>
+      <div style={{ fontSize: LAST_LINE, color: '#c3cadb' }}>{cta}</div>
     </div>,
     { ...size, fonts: fonts.length ? fonts : undefined }
   )

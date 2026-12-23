@@ -84,6 +84,14 @@ describe('loadOgFontsWithHeavyHan', () => {
     expect(decode(fonts[2].data)).toContain(':')
   })
 
+  it('loadOgFonts always asks for the letters of our name, so that it is drawn in one font', async () => {
+    fakeGoogleFonts()
+    const { loadOgFonts } = await import('@/lib/share/ogFont')
+    await loadOgFonts('We')
+    const body = cssRequests().find((r) => r.family.startsWith('Noto Sans KR'))!
+    for (const letter of 'DestinyPal') expect(body.text).toContain(letter)
+  })
+
   it('loadOgFonts keeps the colon in the Black Han Sans subset (other OG images unchanged)', async () => {
     fakeGoogleFonts()
     const { loadOgFonts } = await import('@/lib/share/ogFont')

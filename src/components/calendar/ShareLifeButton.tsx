@@ -29,7 +29,6 @@ export interface LifeShareData {
   isKo: boolean
   /** 인생유형 별명(대기만성형 등) — 공유카드 주인공 배지 + 친구 도전 문구. */
   typeName?: string
-  rangeLabel?: string
   headline: string
   subline?: string
   curve: number[]
@@ -86,7 +85,6 @@ export function ShareLifeButton({ data }: { data: LifeShareData }) {
           body: JSON.stringify({
             isKo,
             typeName: data.typeName || undefined,
-            rangeLabel: data.rangeLabel || undefined,
             headline: data.headline,
             subline: data.subline || undefined,
             curve: data.curve.map((n) => Math.round(n)),
@@ -141,7 +139,7 @@ export function ShareLifeButton({ data }: { data: LifeShareData }) {
   const onPlain = () => {
     trackFunnel('destiny.share_link')
     const title = isKo ? 'DestinyPal 인생 곡선' : 'DestinyPal — Life Curve'
-    void shareWith('plain', title, data.headline || data.rangeLabel || '')
+    void shareWith('plain', title, data.headline || '')
   }
 
   // ── 이미지 카드 캡처 (ShareReportButton 과 동일 메커니즘) ──────────────

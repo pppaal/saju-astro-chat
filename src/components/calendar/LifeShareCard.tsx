@@ -17,6 +17,7 @@
 
 import React from 'react'
 import { buildCurveSvg } from '@/lib/share/curveSvg'
+import { lifeAges } from '@/lib/share/lifeAges'
 import type { LifeShareData } from './ShareLifeButton'
 
 export const LIFE_CARD_SIZE = 1080
@@ -69,7 +70,7 @@ export const LifeShareCard = React.forwardRef<HTMLDivElement, { data: LifeShareD
       data.markerIndex ?? -1,
       data.peakIndex ?? -1
     )
-    const axis = (data.axisLabels ?? []).slice(0, 4)
+    const axis = lifeAges(data.axisLabels, isKo)
 
     return (
       <div
@@ -103,7 +104,7 @@ export const LifeShareCard = React.forwardRef<HTMLDivElement, { data: LifeShareD
           }}
         />
 
-        {/* 상단 — eyebrow + 구간 라벨 */}
+        {/* 상단 — eyebrow */}
         <div
           style={{
             zIndex: 1,
@@ -124,11 +125,6 @@ export const LifeShareCard = React.forwardRef<HTMLDivElement, { data: LifeShareD
           >
             {isKo ? '사주 × 별자리 · 인생유형' : 'Korean Astrology × Zodiac · Life type'}
           </span>
-          {data.rangeLabel ? (
-            <span style={{ fontSize: 22, color: TEXT_MUTE, letterSpacing: '0.04em' }}>
-              {data.rangeLabel}
-            </span>
-          ) : null}
         </div>
 
         {/* 본체 — 유형 배지(주인공) + 헤드라인 */}

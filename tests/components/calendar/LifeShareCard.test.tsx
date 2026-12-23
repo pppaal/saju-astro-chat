@@ -14,11 +14,10 @@ import type { LifeShareData } from '@/components/calendar/ShareLifeButton'
 const BASE: LifeShareData = {
   isKo: true,
   typeName: '대기만성형',
-  rangeLabel: '1990–2070',
   headline: '40대부터 크게 피는 흐름',
   subline: '초년 고생, 중년 이후 상승',
   curve: [42, 48, 55, 61, 70, 78, 74, 66],
-  axisLabels: ['10대', '30대', '50대', '70대'],
+  axisLabels: ['0', '28', '56', '84'],
   markerIndex: 3,
   peakIndex: 5,
 }
@@ -26,11 +25,10 @@ const BASE: LifeShareData = {
 afterEach(cleanup)
 
 describe('LifeShareCard', () => {
-  it('유형 배지·헤드라인·구간 라벨을 렌더한다', () => {
+  it('유형 배지·헤드라인을 렌더한다', () => {
     render(<LifeShareCard data={BASE} />)
     expect(screen.getByText('대기만성형')).toBeTruthy()
     expect(screen.getByText('40대부터 크게 피는 흐름')).toBeTruthy()
-    expect(screen.getByText('1990–2070')).toBeTruthy()
     expect(screen.getByText('사주 × 별자리 · 인생유형')).toBeTruthy()
   })
 
@@ -47,9 +45,11 @@ describe('LifeShareCard', () => {
     expect(src).toContain('<circle')
   })
 
-  it('축 라벨(최대 4개)을 곡선 아래에 렌더한다', () => {
+  it('곡선 아래에는 나이가 있고, 태어난 해는 없다', () => {
     render(<LifeShareCard data={BASE} />)
-    for (const a of BASE.axisLabels!) expect(screen.getByText(a)).toBeTruthy()
+    for (const age of ['태어난 때', '28세', '56세', '84세']) {
+      expect(screen.getByText(age)).toBeTruthy()
+    }
   })
 
   it('복귀 경로(도메인)와 브랜드를 항상 찍는다', () => {

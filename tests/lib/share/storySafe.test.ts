@@ -27,12 +27,11 @@ describe('storySafe — no names or birth data on story images', () => {
     expect(storySafeCompat({ ...compat, isKo: true })).toMatchObject({ nameA: '나', nameB: '너' })
   })
 
-  it('life curve: drops the birth-year range, year axis and age-bearing subline', () => {
+  it('life curve: drops the ages and the age-bearing subline', () => {
     const out = storySafeLife(life)
-    expect(out.rangeLabel).toBeUndefined()
     expect(out.axisLabels).toBeUndefined()
     expect(out.subline).toBeUndefined()
-    expect(JSON.stringify(out)).not.toMatch(/1991|2071|34/)
+    expect(JSON.stringify(out)).not.toMatch(/27|53|34/)
     expect(out.curve).toEqual(life.curve)
     // A subline without digits is kept.
     expect(storySafeLife({ ...life, subline: 'You are climbing.' }).subline).toBe(

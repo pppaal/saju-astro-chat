@@ -108,10 +108,9 @@ const validDay = {
 
 const validLife = {
   isKo: true,
-  rangeLabel: '1994–2078',
   headline: '마흔에, 판이 한 번 뒤집힌다.',
   curve: [30, 45, 40, 70, 88.2, 60],
-  axisLabels: ['1994', '2022', '2050', '2078'],
+  axisLabels: ['0', '28', '56', '84'],
   markerIndex: 2,
   peakIndex: 4,
 }
@@ -206,7 +205,12 @@ describe('POST /api/life/share', () => {
     const payload = createShareLink.mock.calls[0][0] as any
     expect(payload.kind).toBe('life')
     expect(payload.curve).toEqual([30, 45, 40, 70, 88, 60]) // 88.2 → 88
-    expect(payload.axisLabels).toEqual(['1994', '2022', '2050', '2078'])
+    expect(payload.axisLabels).toEqual(['0', '28', '56', '84'])
+  })
+
+  it('옛 탭이 보내는 태어난 해–수명 구간은 저장하지 않는다', async () => {
+    await POST_LIFE(makeReq(LIFE_URL, { ...validLife, rangeLabel: '1994–2078' }))
+    expect(JSON.stringify(createShareLink.mock.calls[0][0])).not.toContain('1994')
   })
 
   it('로그인 사용자 → source:user', async () => {

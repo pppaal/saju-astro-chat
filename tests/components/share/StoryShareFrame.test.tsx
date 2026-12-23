@@ -53,7 +53,7 @@ describe('StoryShareFrame (1080x1920)', () => {
       <CompatShareCard key="c" data={storySafeCompat(compat)} />,
       /Jessica|Michael/,
     ],
-    ['life', <LifeShareCard key="l" data={storySafeLife(life)} />, /1991|2071|at 34/],
+    ['life', <LifeShareCard key="l" data={storySafeLife(life)} />, /Age \d|at 34/],
     ['report', <ReportShareCard key="r" data={storySafeReport(report)} />, /Jessica|1991-03-14/],
   ]
   it.each(cases)(

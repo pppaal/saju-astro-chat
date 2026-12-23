@@ -22,6 +22,9 @@ export interface OgFont {
 
 const cache = new Map<string, ArrayBuffer | null>()
 
+// 거의 모든 그림이 우리 이름을 그린다. 이 글자들을 빼고 받으면 이름의 'D' · 'P' 만 다른 글꼴로 나온다.
+const BRAND = 'DestinyPal'
+
 // satori 는 woff2 를 못 읽으므로 truetype 서브셋이 필요하다. 구글 폰트는 UA 로
 // 포맷을 고르는데, woff2 지원을 광고하지 않는 "수수한" UA 에는 truetype 을 준다
 // (Chrome/AppleWebKit 토큰이 들어간 최신 UA 는 woff2 를 줘서 못 쓴다).
@@ -97,7 +100,7 @@ async function buildFonts(text: string, heavyText: string): Promise<OgFont[]> {
 export async function loadOgFonts(...texts: Array<string | undefined>): Promise<OgFont[]> {
   const text = texts.filter(Boolean).join(' ').trim()
   if (!text) return []
-  return buildFonts(text, text)
+  return buildFonts(`${text} ${BRAND}`, text)
 }
 
 /** 굵은 헤드라인 보조 폰트(Noto Sans KR 900) 이름 — 헤드라인 fontFamily 를 'HeavyKR, HeavyHan, …' 순으로. */

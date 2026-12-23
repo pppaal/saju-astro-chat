@@ -320,7 +320,7 @@ export function LifetimeTier({ user, lifetime, onDive }: LifetimeTierProps) {
     return { pts, maxAge, x, y, line, area, valAt }
   })()
 
-  // ── 공유용 인생 곡선 데이터(숫자·연도 라벨만 — 원국/생년월일은 안 보냄) ──
+  // ── 공유용 인생 곡선 데이터(숫자·나이만 — 원국/생년월일/태어난 해는 안 보냄) ──
   const lifeShare = (() => {
     const pts = lifeCurve?.points ?? []
     if (pts.length < 2) return null
@@ -337,11 +337,10 @@ export function LifetimeTier({ user, lifetime, onDive }: LifetimeTierProps) {
     // 피크 = value 최댓값 인덱스.
     let peakIndex = 0
     for (let i = 1; i < pts.length; i++) if (pts[i].value > pts[peakIndex].value) peakIndex = i
-    // 축 라벨 — 곡선 양 끝과 1/3·2/3 지점의 실제 연도 4개.
-    const at = (f: number) => pts[Math.round(f * (pts.length - 1))]?.year
-    const axisLabels = [at(0), at(1 / 3), at(2 / 3), at(1)]
-      .filter((y): y is number => typeof y === 'number')
-      .map((y) => `${y}`)
+    // 축 라벨 — 곡선 양 끝과 1/3·2/3 지점의 나이 4개. 연도면 첫 값이 태어난 해가 된다.
+    const axisLabels = [0, 1 / 3, 2 / 3, 1].map(
+      (f) => `${pts[Math.round(f * (pts.length - 1))].age}`
+    )
     // 공유 카드는 더 센 후크(피크/추세 기반). 인앱 결론(patternLine)은 그대로.
     const hook = lifeShareHook({
       slope: lifeCurve?.now?.slope ?? 'plateau',
@@ -355,7 +354,6 @@ export function LifetimeTier({ user, lifetime, onDive }: LifetimeTierProps) {
       isKo: ko,
       // 인생유형 별명을 카드 주인공 배지로(대기만성형 등) — MBTI 풍 공유 훅.
       typeName: lifePattern ? patternKo : undefined,
-      rangeLabel: `${birthYear}–${lifeSpanTo}`,
       headline: hook.headline,
       subline: hook.subline || youAreHere || undefined,
       curve: curveScores,
