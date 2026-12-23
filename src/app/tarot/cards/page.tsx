@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
       en: {
         title: 'Tarot Card Meanings — All 78 Cards, Upright & Reversed',
         description:
-          'Complete tarot card meanings for all 78 Rider-Waite cards. Major Arcana, Wands, Cups, Swords, and Pentacles — upright and reversed meanings, keywords, and advice.',
+          'Complete tarot card meanings for all 78 cards. Major Arcana, Wands, Cups, Swords, and Pentacles — upright and reversed meanings, keywords, and advice.',
         keywords: [
           'tarot card meanings',
           'all 78 tarot cards',
@@ -37,13 +37,12 @@ export async function generateMetadata(): Promise<Metadata> {
           'minor arcana meanings',
           'tarot cards list',
           'upright and reversed tarot meanings',
-          'rider waite tarot meanings',
         ],
       },
       ko: {
         title: '타로 카드 의미 사전 — 78장 정방향·역방향 해석',
         description:
-          '라이더-웨이트 타로 78장 전체 의미 사전. 메이저 아르카나부터 완드·컵·소드·펜타클까지, 정방향·역방향 의미와 키워드, 조언을 카드별로 정리했습니다.',
+          '타로 카드 78장 전체 의미 사전. 메이저 아르카나부터 완드·컵·소드·펜타클까지, 정방향·역방향 의미와 키워드, 조언을 카드별로 정리했습니다.',
         keywords: [
           '타로 카드 의미',
           '타로 78장',
@@ -103,8 +102,8 @@ export default async function TarotCardsIndexPage() {
         </h1>
         <p style={{ fontSize: 15, lineHeight: 1.7, color: '#55503f', margin: '0 0 14px' }}>
           {isKo
-            ? '라이더-웨이트 타로 78장의 정방향·역방향 의미, 키워드, 조언을 카드별로 정리했습니다. 카드를 눌러 자세한 해석을 확인하세요.'
-            : 'Upright and reversed meanings, keywords, and advice for every card in the Rider-Waite deck. Tap a card for its full interpretation.'}
+            ? '타로 카드 78장의 정방향·역방향 의미, 키워드, 조언을 카드별로 정리했습니다. 카드를 눌러 자세한 해석을 확인하세요.'
+            : 'Upright and reversed meanings, keywords, and advice for all 78 tarot cards. Tap a card for its full interpretation.'}
         </p>
 
         {/* 전환 훅 — 사전 방문자를 무료 데일리 → AI 리딩 퍼널로 */}
