@@ -149,6 +149,11 @@
   margin: calc(-1 * var(--site-gap-4)) -16px 0;
 }
 
+/* Their words stand in line with the text above, whatever margin a quiet button brings along. */
+.notYou.notYou.notYou.notYou > button {
+  margin-inline: 0;
+}
+
 .notYou > div {
   display: grid;
   gap: var(--site-gap-3);
