@@ -73,8 +73,8 @@ describeRealEphemeris('the days of a named month (real calculation, pinned now)'
       '2027-03-06~2027-04-04 癸卯',
     ])
     for (const m of months) {
-      const from = m.slice(6, 16)
-      const ahead = daily.split('\n').find((l) => l.startsWith(`${from} `))!
+      const span = m.slice(6, 27)
+      const ahead = daily.split('\n').find((l) => l.startsWith(`${span} `))!
       expect(facts(m)).toBe(facts(ahead).replace(/ \(Ipchun: [^)]*\)/, ''))
     }
   })

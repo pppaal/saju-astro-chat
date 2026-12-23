@@ -127,11 +127,13 @@ describe('the saju year turn and late December', () => {
       'saju year turns at Ipchun 2027-02-04 (not Lunar New Year, which is 2027-02-07 on the Korean calendar)'
     )
     expect(en).toMatch(
-      /^2027-02-04 壬寅 \([^)]*\) \(Ipchun: the saju year turns; not Lunar New Year\): /m
+      /^2027-02-04~2027-03-05 壬寅 \([^)]*\) \(Ipchun: the saju year turns; not Lunar New Year\): /m
     )
     const ko = (await buildDestinyContext(A, DEC17, 'ko', undefined, SAJU_ONLY)).daily
     expect(ko).toContain('사주 해는 입춘 2027-02-04에 바뀜 (설날 2027-02-07이 아님)')
-    expect(ko).toMatch(/^2027-02-04 壬寅 \([^)]*\) \(입춘 — 사주 해 바뀜, 설날 아님\): /m)
+    expect(ko).toMatch(
+      /^2027-02-04~2027-03-05 壬寅 \([^)]*\) \(입춘 — 사주 해 바뀜, 설날 아님\): /m
+    )
   })
 
   it('from mid-December the # Today line says "this year" usually means the year ahead', async () => {

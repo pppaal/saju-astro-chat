@@ -204,6 +204,7 @@ describe('row parsers', () => {
     )!
     expect(m).toMatchObject({
       ymd: '2027-10-08',
+      through: null,
       pillar: '庚戌',
       tenGods: 'Rob Wealth/Direct Resource',
       voids: ['戌'],
@@ -219,12 +220,14 @@ describe('row parsers', () => {
       B: '辰戌 clash day · void 辰',
     })
     expect(cm.voidSides).toEqual({ A: true, B: true })
-    // facts rows: elements with their role, relations, love signs; the Ipchun tag is read apart
+    // facts rows: first and last day, elements with their role, relations, love signs; the Ipchun
+    // tag is read apart
     const v = monthRow(
-      '2027-02-04 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): Water balancing/Wood neither · 寅午 half-trine year (戌 absent) · partner star, seat union'
+      '2027-02-04~2027-03-05 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): Water balancing/Wood neither · 寅午 half-trine year (戌 absent) · partner star, seat union'
     )!
     expect(v).toMatchObject({
       ymd: '2027-02-04',
+      through: '2027-03-05',
       pillar: '壬寅',
       tenGods: 'Hurting Officer/Direct Wealth',
       elements: 'Water balancing/Wood neither',
@@ -470,9 +473,14 @@ describe('parseDestiny on the captured v16 contexts', () => {
 describe('couple rows: one half of facts per person', () => {
   it('a month row: ten gods, elements, relations, love signs, slow planets, the pair column', () => {
     const r = coupleRow(
-      '2027-03-05 癸卯 (now) | A (Hurting Officer/Direct Wealth): Water balancing/Wood rival · 卯午 break year · 卯辰 harm day · sky Jupiter [sextile] MC 2027-03-21 R, Saturn [square] Moon 2027-03-28 | B (Eating God/Indirect Wealth): Water helper/Wood balancing · 卯酉 clash day · partner star, seat clash | pair: 卯酉 clash on the 辰酉 union'
+      '2027-03-05~2027-04-04 癸卯 (now) | A (Hurting Officer/Direct Wealth): Water balancing/Wood rival · 卯午 break year · 卯辰 harm day · sky Jupiter [sextile] MC 2027-03-21 R, Saturn [square] Moon 2027-03-28 | B (Eating God/Indirect Wealth): Water helper/Wood balancing · 卯酉 clash day · partner star, seat clash | pair: 卯酉 clash on the 辰酉 union'
     )!
-    expect(r).toMatchObject({ key: '2027-03-05', pillar: '癸卯', now: true })
+    expect(r).toMatchObject({
+      key: '2027-03-05',
+      through: '2027-04-04',
+      pillar: '癸卯',
+      now: true,
+    })
     expect(r.A).toEqual({
       age: null,
       tenGods: 'Hurting Officer/Direct Wealth',
@@ -495,7 +503,7 @@ describe('couple rows: one half of facts per person', () => {
     const r = coupleRow(
       '2028 戊申 | A 38 (Indirect Resource/Companion): Earth helper/Metal neither · 戊癸 combine hour · void 申 · J12→1→2 S8 | B 40 (Direct Resource/Rob Wealth): Earth burdening/Metal rival · no natal relation · J10→11 S5→6 · Neptune square 2028-05-12'
     )!
-    expect(r).toMatchObject({ key: '2028', pillar: '戊申', now: false, pair: null })
+    expect(r).toMatchObject({ key: '2028', through: null, pillar: '戊申', now: false, pair: null })
     expect(r.A).toMatchObject({
       age: 38,
       relations: '戊癸 combine hour · void 申',

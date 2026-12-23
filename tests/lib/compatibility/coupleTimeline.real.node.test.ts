@@ -134,7 +134,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     expect(t.rows.map((y) => y.year)).toEqual(Array.from({ length: 41 }, (_, i) => 2016 + i))
     const en = formatCoupleYears(t, 'en', { love: true }).split('\n')
     expect(en.find((l) => l.startsWith('2023 '))).toBe(
-      '2023 癸卯 | A 33 (Hurting Officer/Direct Wealth): Water balancing/Wood rival · 卯午 break year · 卯辰 harm day · 卯未 half-trine hour · J7→8→9 S6 | B 35 (Eating God/Indirect Wealth): Water helper/Wood balancing · 癸戊 combine year · 卯辰 harm year,hour · 卯戌 union month · 卯酉 clash day · partner star, seat clash · J4→5→6 S3 | pair: 卯酉 clash on the 辰酉 union'
+      '2023 癸卯 | A 33 (Hurting Officer/Direct Wealth): Water balancing/Wood rival · 卯午 break year · 卯辰 harm day · 卯未 half-trine hour · J7→8→9→8 S6 | B 35 (Eating God/Indirect Wealth): Water helper/Wood balancing · 癸戊 combine year · 卯辰 harm year,hour · 卯戌 union month · 卯酉 clash day · partner star, seat clash · J4→5→6→5 S3 | pair: 卯酉 clash on the 辰酉 union'
     )
     // 한 사람의 칸은 그 사람 혼자의 평생 지도(운명 상담사가 받는 줄)와 글자까지 같다.
     for (const [who, person] of [
@@ -286,7 +286,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     const y2023 = await detail(['Why did 2023 feel so rough between us?'])
     expect(y2023.split('\n')[0]).toBe('## COUPLE YEAR DETAIL 2023')
     expect(y2023.split('\n')[2]).toMatch(/^annual 癸卯 from 2023-02-0\d \| A \(.+ \| B \(/)
-    const rows2023 = y2023.split('\n').filter((l) => /^2023-\d\d-\d\d /.test(l))
+    const rows2023 = y2023.split('\n').filter((l) => /^2023-\d\d-\d\d~202[34]-\d\d-\d\d /.test(l))
     expect(rows2023).toHaveLength(12)
     // 두 사람 다 자기 차트의 느린 행성 날짜를 받는다.
     expect(rows2023.some((l) => / \| A [^|]*sky /.test(l))).toBe(true)

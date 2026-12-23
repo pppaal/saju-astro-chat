@@ -646,7 +646,9 @@ function monthRows(
     const half = (who: Who, n: PeriodNatal | null | undefined, sky?: readonly ExactHit[]) =>
       halfText(who, n, m, lang, { love: o.love, tail: [skyText(sky, m, lang)] })
     const name =
-      m.stem && m.branch ? `${m.from} ${m.stem}${m.branch}${isNow ? now : ''}` : m.from.slice(0, 7)
+      m.stem && m.branch
+        ? `${m.from}~${m.through} ${m.stem}${m.branch}${isNow ? now : ''}`
+        : m.from.slice(0, 7)
     const pair = t.a && t.b ? pairText(m.branch, t.a, t.b, lang) : ''
     out.push(joinCells([name, half('A', t.a, t.skyA), half('B', t.b, t.skyB), pair]))
   }
@@ -666,8 +668,8 @@ export function formatCoupleMonths(
     [
       ko ? '== 커플 달마다 ==' : '== COUPLE MONTHS ==',
       ko
-        ? `(지금 달과 다음 12개월: 절입 시작일, 월주 | A 의 칸 | B 의 칸; 칸은 커플 해마다와 같음${skyLegend(t, lang)})`
-        : `(this month and the next 12: start date, month pillar | A's part | B's part; parts as in COUPLE YEARS${skyLegend(t, lang)})`,
+        ? `(지금 달과 다음 12개월: 절입일~끝날 월주 | A 의 칸 | B 의 칸; 칸은 커플 해마다와 같음${skyLegend(t, lang)})`
+        : `(this month and the next 12: from~through, month pillar | A's part | B's part; parts as in COUPLE YEARS${skyLegend(t, lang)})`,
     ],
     t,
     lang,

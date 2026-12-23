@@ -454,10 +454,10 @@ describe('COUPLE MONTHS / COUPLE YEAR DETAIL', () => {
       "parts as in COUPLE YEARS. sky = slow planets exact that month to that person's Sun"
     )
     expect(lines[2]).toBe(
-      '2026-12-06 庚子 (now) | A (Companion/Hurting Officer): Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day · 子未 harm,resentment hour | B (Rob Wealth/Eating God): Metal rival/Water helper · 子辰 half-trine year,hour · 子酉 break day · void 子'
+      '2026-12-06~2027-01-04 庚子 (now) | A (Companion/Hurting Officer): Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day · 子未 harm,resentment hour | B (Rob Wealth/Eating God): Metal rival/Water helper · 子辰 half-trine year,hour · 子酉 break day · void 子'
     )
     expect(lines[4]).toMatch(
-      /^2027-02-04 壬寅 \| A .+ · sky Saturn \[conjunction\] Venus 2027-03-01 \| B .+ · partner star · sky Saturn \[conjunction\] Venus 2027-03-01 R$/
+      /^2027-02-04~2027-03-05 壬寅 \| A .+ · sky Saturn \[conjunction\] Venus 2027-03-01 \| B .+ · partner star · sky Saturn \[conjunction\] Venus 2027-03-01 R$/
     )
     expect(lines[5]).toMatch(/ \| pair: 卯酉 clash on the 辰酉 union$/)
     expect(lines).toContain(
@@ -490,7 +490,7 @@ describe('COUPLE MONTHS / COUPLE YEAR DETAIL', () => {
     expect(lines[2]).toMatch(
       /^annual 丁未 from 2027-02-0\d \| A \(Direct Officer\/Direct Resource\): Fire burdening\/Earth helper · /
     )
-    expect(lines[3]).toMatch(/^2026-12-06 庚子 \| A /)
+    expect(lines[3]).toMatch(/^2026-12-06~2027-01-04 庚子 \| A /)
     expect(en).not.toMatch(JUDGED)
     const ko = formatCoupleYearDetail(2027, { rows: MONTHS, a: ANN, b: BEN }, 'ko', opts)
     expect(ko.split('\n')[0]).toBe('## 커플 그해 달마다 2027')

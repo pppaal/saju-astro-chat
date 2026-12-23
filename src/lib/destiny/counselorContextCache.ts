@@ -87,8 +87,10 @@ export interface CounselorBirthInput {
  * 포인트 줄의 카이런·릴리스·남교점도 같다.
  * v26: v24(사실만)와 v25(계산 수정)는 서로 다른 브랜치의 포맷이었다 — 둘이 함께 든 첫 포맷이라 둘보다
  * 큰 새 값. 생애 마디에 네 번째 목성 회귀(만 47세), 점성만 KO 해마다 표의 하우스 앞에 목성·토성.
+ * v27: 생애 마디는 날짜와 이름만(누구에게나 같던 한 줄 뜻을 뺐다), 해마다의 목성·토성 하우스는 지나는
+ * 순서대로(역행이면 4→3), ## MONTHS AHEAD 의 달 줄은 첫날~끝날.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v26'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v27'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -456,6 +458,7 @@ export async function ensureCounselorContext(
   // 새로 빌드한다.
   // v23→v24: 시기 줄이 판정 대신 계산된 사실만 싣는다(위 COUNSELOR_CTX_FORMAT_VERSION 주석).
   // v24→v26(v25 는 계산 수정 브랜치의 값): 사실만 싣는 줄과 계산 수정이 함께 든 첫 포맷(위 주석).
+  // v26→v27: 생애 마디의 뜻풀이 삭제, 하우스 지나는 순서, 달 줄의 끝날(위 주석).
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:y${localNow.year}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 

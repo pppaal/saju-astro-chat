@@ -30,7 +30,7 @@ Rules:
 - **One constant per cached computation.** A cache that bundles several engine results (the
   counselor context bakes saju, calendar, natal, transit and hellenistic facts) folds in
   `ENGINE_VERSION_TAG`, so a bump in any engine invalidates it too. The counselor key's own `vN`
-  (`COUNSELOR_CTX_FORMAT_VERSION`, `v26` today) only versions the context _format_ — see the table
+  (`COUNSELOR_CTX_FORMAT_VERSION`, `v27` today) only versions the context _format_ — see the table
   below.
 - **One bump per release.** Several unreleased engine changes can ride the same bump; the comment
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
@@ -64,6 +64,7 @@ one computed at cache time.
 | v24     | Facts only: decade, year, month, day and year-detail rows drop the engine verdict and part-of-life marks for the element each period brings with its role in the chart (balancing / helper / burdening / rival / neither), natal relations and love signs. `## AT A GLANCE` (both sources only) is a neutral index by part of life, `slow runs` renames the slow-planet block, `## LOVE YEARS` ranks marriage and meeting years in code.                                                |
 | v25     | Calculation fixes: the `today's sky` line names a new, first-quarter, full or last-quarter moon only on the viewer's local date of the exact moment, with its time (`full moon at 20:28`); other days say waxing/waning crescent/gibbous. Without a birth time, a planet, node, Chiron or Lilith that changed sign on the birth day shows both signs and the time. A short double pass around a station, a node contact within one day and an aspect at 4.995–5° are no longer skipped. |
 | v26     | `v24` (facts only) and `v25` (calculation fixes) were built on separate branches; this is the first format that holds both, so it takes a value above both. It also adds the fourth Jupiter return (age 47) to the life milestones and writes `목성`/`토성` instead of `J`/`S` before the house numbers of the Korean astrology-only year table.                                                                                                                                        |
+| v27     | A life milestone is its date and its name; the one-line meanings, the same for everybody, are gone. The houses Jupiter and Saturn pass through in a year are in the order they are passed (`S4→3` when Saturn moves back). `## MONTHS AHEAD` and the per-turn year detail give each month's first and last day (`2027-02-04~2027-03-05`). Couple blocks: `COMPAT_TIMING_FORMAT_VERSION` v4→v5, `COMPAT_YEARS_FORMAT_VERSION` v1→v2 for the same changes.                                |
 
 `v22` also carries, in the same unreleased version (one bump per release), verdict tails on the
 DAILY rows (reasons on the viewer's today/tomorrow rows only) and a `## AT A GLANCE` block (runs of

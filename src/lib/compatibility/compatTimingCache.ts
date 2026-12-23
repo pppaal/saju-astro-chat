@@ -22,8 +22,10 @@ import type { CompatTimingResult } from './compatTiming'
 // v2→v3: 향후 월운 원국 관계 줄 → 맨 끝 == COUPLE MONTHS (decided in code) ==(커플 태그·배우자 자리).
 // v3→v4: COUPLE MONTHS 가 판정 태그 대신 두 사람의 사실 칸(오는 기운과 역할·십성·원국 관계·연애 신호·
 //        그달의 느린 행성). 키에 연애 신호를 싣는 사이인지가 들어간다.
-export const COMPAT_TIMING_FORMAT_VERSION = 'v4'
-export const COMPAT_YEARS_FORMAT_VERSION = 'v1'
+// v4→v5: 커플 달마다의 달 줄이 첫날~끝날을 적는다.
+export const COMPAT_TIMING_FORMAT_VERSION = 'v5'
+// v1→v2: 해마다의 목성·토성 하우스를 지나는 순서대로 적는다.
+export const COMPAT_YEARS_FORMAT_VERSION = 'v2'
 const NEGATIVE_TTL_SEC = 60
 
 export interface CompatTimingKeyPerson {

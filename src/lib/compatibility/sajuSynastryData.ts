@@ -125,7 +125,6 @@ export const BANG_HAP = [
   { branches: ['亥', '子', '丑'], element: '수' },
 ]
 
-// 천간(한자) → 오행 한글 — 정본 파생 표 STEM_ELEMENT_KO(saju/constants) 재노출. 표 중복 금지.
 /** 홍염살 — 일간별 끌림 자리(지지). 궁합 신살 cross(포매터)와 상담 판정(compatCodeVerdict)이 같이 쓴다. */
 export const HONGYEOM_BY_DAY_STEM: Readonly<Record<string, string>> = {
   甲: '午',
@@ -140,6 +139,7 @@ export const HONGYEOM_BY_DAY_STEM: Readonly<Record<string, string>> = {
   癸: '申',
 }
 
+// 천간(한자) → 오행 한글 — 정본 파생 표 STEM_ELEMENT_KO(saju/constants) 재노출. 표 중복 금지.
 export const STEM_EL: Record<string, string> = STEM_ELEMENT_KO
 
 // 지지 본기 천간 (지지를 천간 시각으로 보는 매핑) — 지지 십성 계산용.

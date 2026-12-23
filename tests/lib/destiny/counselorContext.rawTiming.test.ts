@@ -118,11 +118,12 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
     expect(daily).toContain(
       'Monthly 庚子 (Companion/Hurting Officer) from 2026-12-07 (began today) · next 辛丑 from 2027-01-05'
     )
-    // 연도 없는 MM-DD 는 어디에도 없고, 사주만이면 포함 끝(~)도 없다('## AT A GLANCE' 색인은 하늘을 영역별로
-    // 얹는 둘 다 모드에만 — 사주만은 달 줄이 이미 기둥으로 갈려 있다). 기간 줄은 'from' · 'next … from'.
+    // 연도 없는 MM-DD 는 어디에도 없다('## AT A GLANCE' 색인은 하늘을 영역별로 얹는 둘 다 모드에만 —
+    // 사주만은 달 줄이 이미 기둥으로 갈려 있다). 기간 줄은 'from' · 'next … from', 끝날(~)을 적는 것은 머리가
+    // 그렇게 정한 달 줄뿐이다.
     expect(daily).not.toMatch(/(^|[^\d-])\d\d-\d\d(?![\d-])/m)
     expect(daily).not.toContain('## AT A GLANCE')
-    expect(daily).not.toMatch(/\d~\d{4}-|\d~\d\d-/m)
+    expect(daily.replace(section(daily, '## MONTHS AHEAD'), '')).not.toMatch(/\d~\d{4}-|\d~\d\d-/m)
   })
 
   it('A on 2026-12-06: the monthly window still 己亥, next 庚子 from 12-07 (no "began today")', async () => {
@@ -134,7 +135,7 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
     expect(line).not.toContain('began today')
     // 다음 월주가 ## MONTHS AHEAD 첫 줄.
     expect(section(daily, '## MONTHS AHEAD').split('\n')[1]).toBe(
-      '2026-12-07 庚子 (Companion/Hurting Officer): Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour'
+      '2026-12-07~2027-01-04 庚子 (Companion/Hurting Officer): Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour'
     )
   })
 
@@ -358,34 +359,35 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
     )
     const block = section(daily, '## MONTHS AHEAD').trim().split('\n')
     expect(block[0]).toBe(
-      '## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master 辛): the rest as in LIFE MAP)'
+      '## MONTHS AHEAD (from~through, solar-term month pillar (ten-gods rel. to day master 辛): the rest as in LIFE MAP)'
     )
     const rows = block.slice(1)
     expect(rows).toHaveLength(11)
     expect(rows[0]).toBe(
-      '2027-01-05 辛丑 (Companion/Indirect Resource): Metal neither/Earth balancing · 丑午 harm,resentment year · 丑子 union month,hour · 丑未 clash day · seat clash'
+      '2027-01-05~2027-02-03 辛丑 (Companion/Indirect Resource): Metal neither/Earth balancing · 丑午 harm,resentment year · 丑子 union month,hour · 丑未 clash day · seat clash'
     )
     // 다음 세운이 시작되는 달 = 입춘 — 설날이 아니라고 그 줄에 적는다.
     expect(rows[1]).toBe(
-      '2027-02-04 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): Water neither/Wood rival · 寅午 half-trine year (戌 absent) · partner star'
+      '2027-02-04~2027-03-05 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): Water neither/Wood rival · 寅午 half-trine year (戌 absent) · partner star'
     )
     expect(rows.filter((r) => r.includes('Ipchun'))).toHaveLength(1)
-    expect(rows.map((r) => r.slice(0, 13))).toEqual([
-      '2027-01-05 辛丑',
-      '2027-02-04 壬寅',
-      '2027-03-06 癸卯',
-      '2027-04-05 甲辰',
-      '2027-05-06 乙巳',
-      '2027-06-06 丙午',
-      '2027-07-07 丁未',
-      '2027-08-08 戊申',
-      '2027-09-08 己酉',
-      '2027-10-08 庚戌',
-      '2027-11-08 辛亥',
+    // 첫날~끝날 — 끝날은 다음 달이 드는 날의 전날.
+    expect(rows.map((r) => r.slice(0, 24))).toEqual([
+      '2027-01-05~2027-02-03 辛丑',
+      '2027-02-04~2027-03-05 壬寅',
+      '2027-03-06~2027-04-04 癸卯',
+      '2027-04-05~2027-05-05 甲辰',
+      '2027-05-06~2027-06-05 乙巳',
+      '2027-06-06~2027-07-06 丙午',
+      '2027-07-07~2027-08-07 丁未',
+      '2027-08-08~2027-09-07 戊申',
+      '2027-09-08~2027-10-07 己酉',
+      '2027-10-08~2027-11-07 庚戌',
+      '2027-11-08~2027-12-06 辛亥',
     ])
     expect(rows[9]).toContain('· void 戌')
     expect(rows[10]).toBe(
-      '2027-11-08 辛亥 (Companion/Hurting Officer): Metal neither/Water neither · void 亥'
+      '2027-11-08~2027-12-06 辛亥 (Companion/Hurting Officer): Metal neither/Water neither · void 亥'
     )
     expect(block.join('\n')).not.toMatch(VERDICT)
   })
@@ -397,27 +399,27 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
     )
     expect(en).not.toMatch(/\bhour\b/)
     expect(en).toContain(
-      '2027-08-08 戊申 (Direct Wealth/Direct Officer): Earth rival/Metal burdening · no natal relation · partner star'
+      '2027-08-08~2027-09-07 戊申 (Direct Wealth/Direct Officer): Earth rival/Metal burdening · no natal relation · partner star'
     )
     // 다음 세운(丁未)과 같은 월주는 관계를 되풀이하지 않고 세운 줄을 가리킨다.
     expect(en).toContain(
-      '2027-07-07 丁未 (Eating God/Indirect Wealth): Fire balancing/Earth rival · same natal relations as next annual 丁未 above'
+      '2027-07-07~2027-08-07 丁未 (Eating God/Indirect Wealth): Fire balancing/Earth rival · same natal relations as next annual 丁未 above'
     )
     const ko = section(
       (await buildDestinyContext(C, DEC7, 'ko', undefined, SAJU_ONLY)).daily,
       '## 향후 월운'
     )
     expect(ko.split('\n')[0]).toBe(
-      '## 향후 월운 (절입일 월주 (십성, 일간 乙 기준): 나머지 칸은 평생 흐름과 같음)'
+      '## 향후 월운 (절입일~끝날 월주 (십성, 일간 乙 기준): 나머지 칸은 평생 흐름과 같음)'
     )
     expect(ko).toContain(
-      '2027-08-08 戊申 (정재/정관): 토(구신)/금(기신) · 원국 관계 없음 · 배우자 별'
+      '2027-08-08~2027-09-07 戊申 (정재/정관): 토(구신)/금(기신) · 원국 관계 없음 · 배우자 별'
     )
     expect(ko).toContain(
-      '2027-07-07 丁未 (식신/편재): 화(용신)/토(구신) · 위 다음 세운 丁未 원국 관계와 같음'
+      '2027-07-07~2027-08-07 丁未 (식신/편재): 화(용신)/토(구신) · 위 다음 세운 丁未 원국 관계와 같음'
     )
     expect(ko).toContain(
-      '2027-04-05 甲辰 (겁재/정재): 목(한신)/토(구신) · 辰辰 형 년 · 甲庚 충 월 · 공망 辰'
+      '2027-04-05~2027-05-05 甲辰 (겁재/정재): 목(한신)/토(구신) · 辰辰 형 년 · 甲庚 충 월 · 공망 辰'
     )
   })
 

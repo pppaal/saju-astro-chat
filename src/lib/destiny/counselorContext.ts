@@ -1659,7 +1659,8 @@ function buildSajuSection(
     : ''
 
   // ## 향후 월운(D8, 첫 줄 = 다음 월운 D5) — 다음 달부터 오늘+365일 안에 시작하는 월주마다 한 줄:
-  // 시작일(節 순간의 출생 tz 날짜) · 십성 · 오는 기운 · 본명 관계 토큰(공망이면 void) · 연애 신호.
+  // 시작일~끝날(節 순간의 출생 tz 날짜, 다음 節 전날까지 — 끝을 스스로 셈하다 하루 어긋난 답이 있었다) ·
+  // 십성 · 오는 기운 · 본명 관계 토큰(공망이면 void) · 연애 신호.
   // 이번 달은 TIMING 에만(R8).
   const timelineWindows = monthTimelineWindows(todayIso, tz, 365)
   const monthRows = timelineWindows
@@ -1681,7 +1682,7 @@ function buildSajuSection(
               ' (Ipchun: the saju year turns; not Lunar New Year)'
             )
           : ''
-      return `${w.startDate} ${gz} (${tenGodsPair(day, w.stem, w.branch, locale)})${ipchun}: ${factsOf(w.stem, w.branch, rel)}`
+      return `${w.startDate}~${w.endDate} ${gz} (${tenGodsPair(day, w.stem, w.branch, locale)})${ipchun}: ${factsOf(w.stem, w.branch, rel)}`
     })
   // ## AT A GLANCE — 위 해·달 줄을 삶의 영역(연애·일·집)별로 다시 찾아보게 한 색인(periodFacts). 지금
   // 세운은 다음 세운까지 90일 넘게 남았을 때만(12월에 끝나 가는 해를 '올해'로 읽지 않게).
@@ -1706,8 +1707,8 @@ function buildSajuSection(
     const index = sky ? formatAreaIndex(indexRows, period0, locale, sky) : []
     return [
       L(
-        `## 향후 월운 (절입일 월주 (십성, 일간 ${day} 기준): 나머지 칸은 평생 흐름과 같음)`,
-        `## MONTHS AHEAD (solar-term start date, month pillar (ten-gods rel. to day master ${day}): the rest as in LIFE MAP)`
+        `## 향후 월운 (절입일~끝날 월주 (십성, 일간 ${day} 기준): 나머지 칸은 평생 흐름과 같음)`,
+        `## MONTHS AHEAD (from~through, solar-term month pillar (ten-gods rel. to day master ${day}): the rest as in LIFE MAP)`
       ),
       ...monthRows,
       ...(index.length

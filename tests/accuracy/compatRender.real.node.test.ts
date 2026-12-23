@@ -373,17 +373,17 @@ run('compat render: natal core and saju timing (C1-C4, C7-C9)', () => {
           expect(r.key > today).toBe(true)
           prev = r.pillar
         }
+        // 줄마다 끝날도 적는다 — 다음 달이 드는 날의 전날.
+        for (const [k, r] of rows.entries())
+          if (rows[k + 1]) expect(r.through, r.raw).toBe(sky.addDaysYmd(rows[k + 1].key, -1))
         expect(rowIssues(c, rows)).toEqual([])
         // 느린 행성의 정확각은 그달 안의 날짜다.
-        rows.forEach((r, k) => {
+        for (const r of rows)
           for (const s of SIDES)
             for (const x of r[s].sky) {
               const d = /\d{4}-\d{2}-\d{2}/.exec(x)![0]
-              expect(r.key <= d && (!rows[k + 1] || d < rows[k + 1].key), `${x} <- ${r.raw}`).toBe(
-                true
-              )
+              expect(r.key <= d && d <= r.through!, `${x} <- ${r.raw}`).toBe(true)
             }
-        })
       })
 
       it('C8: COUPLE YEARS — 41 saju years and both ten-year cycles, facts per person', async () => {

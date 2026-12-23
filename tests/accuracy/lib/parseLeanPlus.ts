@@ -23,7 +23,7 @@
  *   progression: P-Sun Aquarius 16° / P-Moon~ Scorpio 2°–15°
  *   Profection: age 35 H12 Virgo (…), lord Mercury (Sagittarius H3) from <d> · next age 36 H1 Libra, lord Venus (Capricorn H4) from <d>
  *   ZR Spirit: L1 Gemini from <d> (peak) · next L1 Cancer from <d> · L2 … · next L2 Cancer from <d>
- *   ## MONTHS AHEAD (…)           `<d> 辛丑 (Companion/Indirect Resource): <facts>`
+ *   ## MONTHS AHEAD (…)           `<d>~<d> 辛丑 (Companion/Indirect Resource): <facts>`
  *     (the 寅 row adds ` (Ipchun: the saju year turns; not Lunar New Year)` after the ten gods)
  *   <facts> = `<elements with their role> · <relation tokens>[ · void 戌][ · <love signs>]`
  *     (src/lib/destiny/periodFacts.ts); `periodFacts` splits it. No row carries an engine verdict
@@ -46,7 +46,7 @@
  *   == COUPLE YEARS ==    `2027 丁未 | A 37 (<gods>): <facts>[ · J11→12 S7][ · first Saturn return <d>] |
  *                         B 39 (…): …[ | pair: 卯酉 clash on the 辰酉 union]`, before it each person's
  *                         ten-year cycles `A 23~32 <d>~<d> 戊寅 (…): <facts>[ · to B 寅酉 resentment day]`
- *   == COUPLE MONTHS ==   `<d> <干支>[ (now)] | A (…): <facts>[ · sky Saturn [square] Venus <d>, …] | B …`
+ *   == COUPLE MONTHS ==   `<d>~<d> <干支>[ (now)] | A (…): <facts>[ · sky Saturn [square] Venus <d>, …] | B …`
  *   both end with `at a glance · <fact>: A <spans> · B <spans>[ · both <spans>]` lines (`coupleGlance`).
  *   == COUPLE LOVE YEARS == `rank 1 (tie): 2027 丁未 (A 37 partner star; B 39 none)[ · …]`
  * Only `== Reading (decided in code) ==` is a verdict: the pair's one score, as the page shows it.
@@ -211,9 +211,9 @@ export function inclusiveEnds(s: string): string[] {
 
 /**
  * The text without the blocks whose header defines its own `A~B` range: `## AT A GLANCE` / `##
- * 한눈에`, `## LIFE MAP` / `## 평생 흐름` (`from~through`), the couple tables (cycles and glance lines)
- * and the slow-runs lines (header + indented rows). R2 (no inclusive ends, no `~date`) still holds
- * everywhere else.
+ * 한눈에`, `## LIFE MAP` / `## 평생 흐름` and `## MONTHS AHEAD` / `## 향후 월운` (`from~through`), the
+ * couple tables (cycles, months and glance lines) and the slow-runs lines (header + indented rows).
+ * R2 (no inclusive ends, no `~date`) still holds everywhere else.
  */
 export function withoutRangeBlocks(s: string): string {
   const out: string[] = []
@@ -221,7 +221,10 @@ export function withoutRangeBlocks(s: string): string {
   let inHeavy = false
   for (const line of s.split('\n')) {
     if (/^(##|==)\s/.test(line))
-      inGlance = /^(##|==)\s+(AT A GLANCE|한눈에|LIFE MAP|평생 흐름|COUPLE |커플 )/.test(line)
+      inGlance =
+        /^(##|==)\s+(AT A GLANCE|한눈에|LIFE MAP|평생 흐름|MONTHS AHEAD|향후 월운|COUPLE |커플 )/.test(
+          line
+        )
     if (inHeavy && !/^\s/.test(line)) inHeavy = false
     if (/^(slow runs|느린 구간) \(A~B = /.test(line)) inHeavy = true
     if (inGlance || inHeavy) continue
@@ -507,6 +510,8 @@ export function eclipseRow(line: string): EclipseRow | null {
 
 export interface MonthRow {
   ymd: string
+  /** The month's last day (`2027-01-05~2027-02-03 辛丑 …`); null on a row that gives the start only. */
+  through: string | null
   pillar: string
   tenGods: string | null
   /** Destiny: the relation tokens. Compat: per side. */
@@ -550,6 +555,8 @@ export interface CoupleHalf extends PeriodFactsCell {
 export interface CoupleRow {
   /** The saju year (`2027`) or the month's first day. */
   key: string
+  /** Month rows: the month's last day. */
+  through: string | null
   pillar: string
   now: boolean
   A: CoupleHalf
@@ -580,13 +587,14 @@ function coupleHalf(cell: string, who: 'A' | 'B'): CoupleHalf | null {
 
 export function coupleRow(line: string): CoupleRow | null {
   const [head, a, b, pair] = line.trim().split(' | ')
-  const m = new RegExp(`^(${D}|\\d{4}) (${P})( \\(now\\))?$`).exec(head)
+  const m = new RegExp(`^(?:(${D})~(${D})|(\\d{4})) (${P})( \\(now\\))?$`).exec(head)
   const [A, B] = [coupleHalf(a ?? '', 'A'), coupleHalf(b ?? '', 'B')]
   if (!m || !A || !B) return null
   return {
-    key: m[1],
-    pillar: m[2],
-    now: !!m[3],
+    key: m[1] ?? m[3],
+    through: m[2] ?? null,
+    pillar: m[4],
+    now: !!m[5],
     A,
     B,
     pair: pair?.replace(/^pair: /, '') ?? null,
@@ -650,16 +658,17 @@ export function coupleGlance(line: string): CoupleGlance | null {
 }
 
 export function monthRow(line: string): MonthRow | null {
-  const m = new RegExp(`^\\s*(${D}) (${P})(?: \\(([^)]*)\\))?:? ?(.*)$`).exec(
+  const m = new RegExp(`^\\s*(${D})(?:~(${D}))? (${P})(?: \\(([^)]*)\\))?:? ?(.*)$`).exec(
     line.replace(IPCHUN_TAG_RE, '')
   )
   if (!m) return null
-  const rest = m[4]
+  const rest = m[5]
   const facts = periodFacts(rest)
   const row: MonthRow = {
     ymd: m[1],
-    pillar: m[2],
-    tenGods: m[3] ?? null,
+    through: m[2] ?? null,
+    pillar: m[3],
+    tenGods: m[4] ?? null,
     relations: facts.elements ? facts.relations : rest,
     voids: [...rest.matchAll(new RegExp(`\\bvoid ([${BRANCHES}])`, 'g'))].map((v) => v[1]),
     elements: facts.elements,

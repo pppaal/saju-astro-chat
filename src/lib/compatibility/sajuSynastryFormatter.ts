@@ -18,6 +18,7 @@ import { ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
 import { DOHWA_BY_DAY_BRANCH } from '@/lib/saju/shinsal'
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 import { shinsalNameEn } from '@/lib/calendar-engine/derivers/signalI18n'
+import { josa } from '@/lib/utils/josa'
 import {
   type SajuPillarInput,
   type SajuSynastryInput,
@@ -181,7 +182,7 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     if (aSeesB && bSeesA) {
       critical.push(
         L(
-          `십성 cross — ${labelA} 입장에서 ${labelB}는 ${aSeesB}(${SIBSIN_GLOSS[aSeesB] ?? ''}), ${labelB} 입장에서 ${labelA}는 ${bSeesA}(${SIBSIN_GLOSS[bSeesA] ?? ''})`,
+          `십성 cross — ${labelA} 입장에서 ${josa(labelB, '은/는')} ${aSeesB}(${SIBSIN_GLOSS[aSeesB] ?? ''}), ${labelB} 입장에서 ${josa(labelA, '은/는')} ${bSeesA}(${SIBSIN_GLOSS[bSeesA] ?? ''})`,
           `ten-gods cross — from ${labelA}'s view ${labelB} is ${sibD(aSeesB)}(${glossD(aSeesB)}), from ${labelB}'s view ${labelA} is ${sibD(bSeesA)}(${glossD(bSeesA)})`
         )
       )

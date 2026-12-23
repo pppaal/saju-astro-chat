@@ -110,7 +110,7 @@ export interface LifeYear {
   branch?: string
   /** 그해의 연애 신호(배우자 별 · 일지 합 · 일지 충 · 도화) — 사주가 있을 때만. */
   love?: LoveSign[]
-  /** 출생 시각·장소를 알 때만 — 그해 목성·토성이 지나는 본명 하우스(진행 순). */
+  /** 출생 시각·장소를 알 때만 — 그해 목성·토성이 지나는 본명 하우스(지나는 순서, 역행이면 4→3). */
   jupiter?: number[]
   saturn?: number[]
 }
@@ -183,18 +183,10 @@ async function milestonesOf(
 const HOUSE_STEP_DAYS = 5
 const jdOfMs = (ms: number) => ms / 86_400_000 + 2440587.5
 
-/** 하우스 묶음을 진행 순으로 — 연속한 칸이면 앞 칸이 목록에 없는 칸부터(역행 왕복도 한 번씩). */
-function forwardOrder(set: Set<number>): number[] {
-  const hs = [...set]
-  if (hs.length <= 1) return hs
-  const start = hs.find((h) => !set.has(h === 1 ? 12 : h - 1)) ?? Math.min(...hs)
-  const out: number[] = []
-  for (let k = 0, h = start; k < 12 && out.length < hs.length; k++, h = h === 12 ? 1 : h + 1)
-    if (set.has(h)) out.push(h)
-  return out
-}
-
-/** [from, through] 동안 목성·토성이 지나는 본명 하우스(5일 표본 + 끝날). */
+/**
+ * [from, through] 동안 목성·토성이 지나는 본명 하우스 — 지나는 순서 그대로(5일 표본 + 끝날). 역행으로
+ * 되돌아가면 4→3, 갔다 오면 3→4→3 이다(번호 순으로 적으면 뒤로 간 해가 앞으로 간 해로 읽힌다).
+ */
 function planetHouses(
   chart: Chart,
   from: string,
@@ -205,18 +197,18 @@ function planetHouses(
   const ids = getPlanetList()
   const fromMs = Date.parse(`${from}T12:00:00Z`)
   const toMs = Date.parse(`${through}T12:00:00Z`)
-  const seen = { Jupiter: new Set<number>(), Saturn: new Set<number>() }
+  const passed: Record<'Jupiter' | 'Saturn', number[]> = { Jupiter: [], Saturn: [] }
   const sample = (ms: number) => {
     for (const name of ['Jupiter', 'Saturn'] as const) {
       const res = swe.swe_calc_ut(jdOfMs(ms), ids[name], flags)
       throwIfSwissEphError(res, `${name} longitude`)
       const h = findHouseForLongitude(extractSwissLongitude(res), chart.houses)
-      if (h > 0) seen[name].add(h)
+      if (h > 0 && passed[name].at(-1) !== h) passed[name].push(h)
     }
   }
   for (let ms = fromMs; ms < toMs; ms += HOUSE_STEP_DAYS * 86_400_000) sample(ms)
   sample(toMs)
-  return { jupiter: forwardOrder(seen.Jupiter), saturn: forwardOrder(seen.Saturn) }
+  return { jupiter: passed.Jupiter, saturn: passed.Saturn }
 }
 
 // ─── 빌더 ──────────────────────────────────────────────────────────────────────────────
@@ -348,76 +340,39 @@ export async function buildLifeMap(
 
 // ─── 포맷 ──────────────────────────────────────────────────────────────────────────────
 
-/** 생애 마디 이름과 한 줄 뜻(쉬운 말). */
-const MILESTONE_WORD: Record<LifeMilestoneKind, { en: [string, string]; ko: [string, string] }> = {
-  jupiter_return_1: {
-    en: ['first Jupiter return', 'a wider world opens up'],
-    ko: ['첫 목성 회귀', '세상이 한 뼘 넓어짐'],
-  },
-  jupiter_return_2: {
-    en: ['second Jupiter return', 'a first grip on the bigger picture of your path'],
-    ko: ['두 번째 목성 회귀', '내 길의 큰 그림을 처음 손에 쥠'],
-  },
-  jupiter_return_3: {
-    en: ['third Jupiter return', 'a last big widening before midlife'],
-    ko: ['세 번째 목성 회귀', '중년 전 마지막 큰 확장'],
-  },
-  jupiter_return_4: {
-    en: ['fourth Jupiter return', 'a fresh stretch of growth in midlife'],
-    ko: ['네 번째 목성 회귀', '중년에 다시 한 번 넓어짐'],
-  },
-  jupiter_return_5: {
-    en: ['fifth Jupiter return', 'the second half of life opens'],
-    ko: ['다섯 번째 목성 회귀', '후반 인생의 첫 장이 열림'],
-  },
-  saturn_return_1: {
-    en: ['first Saturn return', 'adult weight; what you build now has to hold'],
-    ko: ['첫 토성 회귀', '어른의 무게, 지금 짓는 것이 버텨야 함'],
-  },
-  saturn_return_2: {
-    en: ['second Saturn return', 'deciding what to keep and what to leave behind'],
-    ko: ['두 번째 토성 회귀', '남길 것과 내려놓을 것을 정함'],
-  },
-  progressed_lunar_1: {
-    en: ['progressed Moon return', 'one emotional chapter closes and a new one starts'],
-    ko: ['진행 달 회귀', '감정의 한 장이 닫히고 새 장이 열림'],
-  },
-  pluto_square_pluto: {
-    en: ['Pluto square Pluto', 'deep change in who you are'],
-    ko: ['명왕성 사각', '깊은 곳의 나를 다시 짬'],
-  },
-  uranus_opposition: {
-    en: ['Uranus opposition', 'a midlife wake-up; what is not really you breaks open'],
-    ko: ['천왕성 대립', '중년의 각성, 나답지 않은 길이 깨짐'],
-  },
-  neptune_square: {
-    en: ['Neptune square', 'meaning and illusions get tested'],
-    ko: ['해왕성 사각', '의미와 환상이 시험받음'],
-  },
-  chiron_return: {
-    en: ['Chiron return', 'an old hurt turns into the power to help'],
-    ko: ['카이런 회귀', '오랜 상처가 돌보는 힘으로 바뀜'],
-  },
-  uranus_return: {
-    en: ['Uranus return', 'a lifetime of going your own way comes full circle'],
-    ko: ['천왕성 회귀', '평생의 자유가 한 바퀴를 돎'],
-  },
+/**
+ * 생애 마디 이름. 뜻은 싣지 않는다 — 누구나 비슷한 나이에 겪는 마디라, 한 줄 뜻을 함께 주면 남남인 두 사람이
+ * 같은 문장을 받았다('어른의 무게' …). 그 마디가 이 삶에서 무엇인지는 상담사가 차트로 말한다.
+ */
+const MILESTONE_NAME: Record<LifeMilestoneKind, { en: string; ko: string }> = {
+  jupiter_return_1: { en: 'first Jupiter return', ko: '첫 목성 회귀' },
+  jupiter_return_2: { en: 'second Jupiter return', ko: '두 번째 목성 회귀' },
+  jupiter_return_3: { en: 'third Jupiter return', ko: '세 번째 목성 회귀' },
+  jupiter_return_4: { en: 'fourth Jupiter return', ko: '네 번째 목성 회귀' },
+  jupiter_return_5: { en: 'fifth Jupiter return', ko: '다섯 번째 목성 회귀' },
+  saturn_return_1: { en: 'first Saturn return', ko: '첫 토성 회귀' },
+  saturn_return_2: { en: 'second Saturn return', ko: '두 번째 토성 회귀' },
+  progressed_lunar_1: { en: 'progressed Moon return', ko: '진행 달 회귀' },
+  pluto_square_pluto: { en: 'Pluto square Pluto', ko: '명왕성 사각' },
+  uranus_opposition: { en: 'Uranus opposition', ko: '천왕성 대립' },
+  neptune_square: { en: 'Neptune square', ko: '해왕성 사각' },
+  chiron_return: { en: 'Chiron return', ko: '카이런 회귀' },
+  uranus_return: { en: 'Uranus return', ko: '천왕성 회귀' },
 }
 
-/** 생애 마디의 이름만 — 'first Saturn return' / '첫 토성 회귀'(궁합 커플 표가 날짜와 함께 쓴다). */
+/** 생애 마디의 이름 — 'first Saturn return' / '첫 토성 회귀'(궁합 커플 표도 날짜와 함께 쓴다). */
 export const milestoneName = (m: Pick<LifeMilestone, 'kind'>, locale: Locale): string =>
-  MILESTONE_WORD[m.kind][locale][0]
+  MILESTONE_NAME[m.kind][locale]
 
-/** '2022-01-21 first Saturn return (last pass …): <뜻>'. */
+/** '2022-01-21 first Saturn return (last pass …)'. */
 function milestoneText(m: LifeMilestone, locale: Locale): string {
-  const [name, meaning] = MILESTONE_WORD[m.kind][locale]
   const last =
     m.lastExact !== m.exact
       ? locale === 'ko'
         ? ` (마지막 통과 ${m.lastExact})`
         : ` (last pass ${m.lastExact})`
       : ''
-  return `${m.exact} ${name}${last}: ${meaning}`
+  return `${m.exact} ${milestoneName(m, locale)}${last}`
 }
 
 /**
@@ -458,8 +413,8 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
   if (period && map.cycles.length) {
     const ms = map.sources.astro
       ? ko
-        ? '; > = 생애 마디(정확한 날짜: 뜻)'
-        : '; > = a life milestone (exact date: meaning)'
+        ? '; > = 생애 마디(정확한 날짜; 누구나 비슷한 나이에 겪음)'
+        : '; > = a life milestone (exact date; everyone meets these at about the same age)'
       : ''
     const pillars = natalPillarsLabel(period.includeHour, locale)
     out.push(
@@ -484,8 +439,8 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
   } else if (!map.sources.saju && map.milestones.length) {
     out.push(
       ko
-        ? '## 생애 마디 (큰 지나감마다 정확한 날짜와 뜻)'
-        : '## LIFE MILESTONES (each big passage on its exact date, with what it means)'
+        ? '## 생애 마디 (큰 지나감마다 정확한 날짜; 누구나 비슷한 나이에 겪음)'
+        : '## LIFE MILESTONES (each big passage on its exact date; everyone meets these at about the same age)'
     )
     for (const m of map.milestones) out.push(milestoneText(m, locale))
   }
@@ -531,7 +486,7 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
 // ─── 그해 달마다(질문이 12개월 창 밖의 해를 물을 때) ────────────────────────────────────────
 
 /**
- * 그해(달력 해)에 시작하는 월주 12줄 — ## MONTHS AHEAD 와 같은 칸: 시작일 · 월주 (십성): 오는 기운 ·
+ * 그해(달력 해)에 시작하는 월주 12줄 — ## MONTHS AHEAD 와 같은 칸: 시작일~끝날 · 월주 (십성): 오는 기운 ·
  * 원국 관계 · 연애 신호. 앞에 그 사주 해(세운) 한 줄.
  */
 export function buildYearDetail(
@@ -571,7 +526,7 @@ export function buildYearDetail(
           : ' (Ipchun: the saju year turns; not Lunar New Year)'
         : ''
     lines.push(
-      `${w.startDate} ${w.stem}${w.branch} (${gods(w.stem, w.branch)})${ipchun}: ${facts(w.stem, w.branch)}`
+      `${w.startDate}~${w.endDate} ${w.stem}${w.branch} (${gods(w.stem, w.branch)})${ipchun}: ${facts(w.stem, w.branch)}`
     )
   }
   return lines.join('\n')

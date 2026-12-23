@@ -53,11 +53,14 @@ describeRealEphemeris('life map (real ephemeris)', () => {
       next.setUTCDate(next.getUTCDate() + 1)
       expect(map.cycles[i].from).toBe(next.toISOString().slice(0, 10))
     }
-    // 생애 마디 — 정확 날짜, 그 날짜가 든 대운 칸 아래.
-    expect(en).toContain(
-      '  > 2022-01-21 first Saturn return: adult weight; what you build now has to hold'
-    )
-    expect(en).toMatch(/ {2}> 2036-08-11 Uranus opposition \(last pass 2037-05-29\): /)
+    // 생애 마디 — 정확 날짜와 이름, 그 날짜가 든 대운 칸 아래. 뜻은 싣지 않는다: 누구나 비슷한 나이에 겪는
+    // 마디라, 한 줄 뜻을 주면 남남인 두 사람의 답에 같은 문장이 실렸다.
+    expect(en).toContain('\n  > 2022-01-21 first Saturn return\n')
+    expect(en).toContain('\n  > 2036-08-11 Uranus opposition (last pass 2037-05-29)\n')
+    const marks = en.split('\n').filter((l) => l.startsWith('  > '))
+    expect(marks.length).toBeGreaterThanOrEqual(8)
+    for (const l of marks)
+      expect(l).toMatch(/^ {2}> \d{4}-\d\d-\d\d [A-Za-z ]+(?: \(last pass \d{4}-\d\d-\d\d\))?$/)
     const saturn = map.milestones.find((m) => m.kind === 'saturn_return_1')!
     const holder = map.cycles.find((c) => c.milestones.includes(saturn))!
     expect(holder.stem + holder.branch).toBe('庚子')
@@ -83,7 +86,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     const map = await buildLifeMap(MAYA, { now: NOW, sources: BOTH })
     const en = formatLifeMap(map, 'en')
     expect(en.split('\n')[0]).toBe(
-      '## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods): elements it brings (stem/branch, each with its role in this chart) · relations to natal year/month/day/hour · love signs; > = a life milestone (exact date: meaning))'
+      '## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods): elements it brings (stem/branch, each with its role in this chart) · relations to natal year/month/day/hour · love signs; > = a life milestone (exact date; everyone meets these at about the same age))'
     )
     expect(en).toContain(
       '\n23~32 2015-04-17~2025-04-16 庚子 (Hurting Officer/Indirect Wealth): Metal balancing/Water rival · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · seat union\n'
@@ -195,7 +198,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     expect(a).toBe(b)
     expect(a).toContain('## 평생 흐름')
     expect(a).toContain('## 해마다')
-    expect(a).toContain('  > 2022-01-21 첫 토성 회귀: 어른의 무게, 지금 짓는 것이 버텨야 함')
+    expect(a).toContain('\n  > 2022-01-21 첫 토성 회귀\n')
     // 다음 해로 옮기면 표의 창도 한 해 움직인다.
     const later = await buildLifeMap(MAYA, {
       now: counselorDayAnchor({ year: 2027, month: 1, day: 2 }, 'America/Chicago'),
@@ -216,12 +219,19 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     )
     const rows = lines.slice(2)
     expect(rows).toHaveLength(12)
-    for (const r of rows) expect(r).toMatch(/^2019-\d{2}-\d{2} \S{2} \(.+\): [A-Z][a-z]+ [a-z]+/)
+    for (const r of rows)
+      expect(r).toMatch(/^2019-\d\d-\d\d~20\d\d-\d\d-\d\d \S{2} \(.+\): [A-Z][a-z]+ [a-z]+/)
+    // 달마다 끝날도 적는다 — 다음 달이 드는 날의 전날(끝을 스스로 셈한 답이 하루 어긋났다).
+    for (let i = 1; i < rows.length; i++) {
+      const end = new Date(`${rows[i - 1].slice(11, 21)}T00:00:00Z`)
+      end.setUTCDate(end.getUTCDate() + 1)
+      expect(rows[i].slice(0, 10)).toBe(end.toISOString().slice(0, 10))
+    }
     expect(rows).toContain(
-      '2019-05-05 己巳 (Companion/Direct Resource): Earth neither/Fire helper · 巳申 union,punishment,break year'
+      '2019-05-05~2019-06-04 己巳 (Companion/Direct Resource): Earth neither/Fire helper · 巳申 union,punishment,break year'
     )
     expect(rows).toContain(
-      '2019-12-07 丙子 (Direct Resource/Indirect Wealth): Fire helper/Water rival · 丙壬 clash year · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · seat union'
+      '2019-12-07~2020-01-04 丙子 (Direct Resource/Indirect Wealth): Fire helper/Water rival · 丙壬 clash year · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · seat union'
     )
     expect(en).not.toMatch(/\[|supportive|mixed|pressing|steady/)
     expect(
@@ -232,7 +242,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
       '## 그해 달마다 2032 (2032년에 시작하는 달; 칸은 향후 월운과 같음)'
     )
     expect(buildYearDetail(MAYA, 2019, 'ko', NOW)).toContain(
-      '\n2019-06-05 庚午 (상관/편인): 금(용신)/화(희신) · 午卯 파 월 · 午丑 해,원진 일 · 공망 午 · 도화\n'
+      '\n2019-06-05~2019-07-06 庚午 (상관/편인): 금(용신)/화(희신) · 午卯 파 월 · 午丑 해,원진 일 · 공망 午 · 도화\n'
     )
     // 12개월 창: 2026-12-23 에서 2027 은 이미 다 들고, 2026·2019·2031 은 아니다.
     expect(yearCoveredByMonthsAhead(2027, '2026-12-23', 'America/Chicago')).toBe(true)
