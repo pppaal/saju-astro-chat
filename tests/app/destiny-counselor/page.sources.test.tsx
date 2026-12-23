@@ -116,6 +116,7 @@ vi.mock('@/components/destiny-map/Chat', async () => {
   }
 })
 vi.mock('@/components/counselor/chat/BirthWindow', () => ({
+  savedPeopleReady: async () => {},
   default: ({ onSaved }: { onSaved: (info: Record<string, unknown>) => void }) => (
     <button
       type="button"
@@ -182,6 +183,8 @@ describe('destiny counselor page — the source choice sticks', () => {
     render(<CounselorPage />)
     fireEvent.click(screen.getByText('pick-saju-only'))
     fireEvent.click(screen.getByRole('button', { name: 'Test, born May 15, 1990' }))
+    // 시트가 열릴 때 창을 미리 받는다 — 가짜 모듈은 같은 순간에 두 번 부르면 두 번째가 끝나지 않는다.
+    await act(async () => {})
     fireEvent.click(screen.getByRole('button', { name: 'Ask about someone else' }))
     fireEvent.click(await screen.findByText('save-birth'))
     expect(h.push).toHaveBeenCalledTimes(1)

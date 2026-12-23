@@ -21,7 +21,6 @@ import type { DestinySources } from '@/components/destiny-map/chat-types'
 import { useFileUpload } from '@/components/destiny-map/hooks/useFileUpload'
 import type { TarotResultSummary } from '@/components/destiny-map/InlineTarotModal'
 import { lazyWindow, LoadPageAgain } from '@/components/site/lazyWindow'
-import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
 import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { useI18n } from '@/i18n/I18nProvider'
 import { apiFetch } from '@/lib/api'
@@ -136,7 +135,6 @@ function CompatibilityCounselorContent() {
     setNotice: setFileNotice,
   })
 
-  const messagesEndRef = useRef<HTMLDivElement>(null)
   const chartFetchRef = useRef(false)
   // Track mount lifecycle so the post-await setStates inside the chat hook
   // and fetchPersonData below bail out cleanly when the user navigates
@@ -243,6 +241,7 @@ function CompatibilityCounselorContent() {
         // ?session= resume 은 이 가드와 무관하게 항상 동작한다.
         const isFirstEntry = !autoResumeAttemptedRef.current
         autoResumeAttemptedRef.current = true
+        setPairPromptPending(false)
         if (sessionParam && !isFirstEntry) setOpening(true)
 
         // 게스트 진행 드래프트 복원 — 비로그인/크레딧 소진 상태로 채팅하다 한도에
@@ -292,9 +291,6 @@ function CompatibilityCounselorContent() {
               setMessages(restoredMsgs)
             }
             if (draft.chatTitle) setChatTitle(draft.chatTitle)
-            // 복원한 대화는 맨 아래(최신)부터 보여줘야 함 — 기본은 TOP 정렬이라
-            // 사용자가 직접 스크롤해야 했던 회귀. destiny Chat.tsx 와 동일 패턴.
-            scrollToBottomImmediate()
             return // 서버 자동 resume / 두 사람 정보 창 건너뜀
           }
         }
@@ -345,9 +341,6 @@ function CompatibilityCounselorContent() {
                 if (s.meta?.person2Saju !== undefined) setPerson2Saju(s.meta.person2Saju ?? null)
                 if (s.meta?.person1Astro !== undefined) setPerson1Astro(s.meta.person1Astro ?? null)
                 if (s.meta?.person2Astro !== undefined) setPerson2Astro(s.meta.person2Astro ?? null)
-                // 과거 세션 resume — 최신 메시지(맨 아래)로 즉시 스크롤. destiny
-                // Chat.tsx 의 scrollToLatest() 와 동일 (기본 TOP 정렬 회귀 방지).
-                scrollToBottomImmediate()
                 return // skip fresh-start path
               }
             }
@@ -517,11 +510,26 @@ function CompatibilityCounselorContent() {
   useEffect(() => {
     if (!pairPromptPending) return
     // 비로그인도 첫 전송에 이 창이 필요하다 — 누를 때 기다리지 않게 미리 받아 둔다(실패하면 열 때 다시).
-    void loadPairWindow().catch(() => {})
-    if (authStatus === 'loading') return
-    setPairPromptPending(false)
-    if (authStatus === 'authenticated') setPairWindow({})
-  }, [pairPromptPending, authStatus])
+    const ready = loadPairWindow()
+    if (authStatus !== 'authenticated') {
+      void ready.catch(() => {})
+      if (authStatus !== 'loading') setPairPromptPending(false)
+      return
+    }
+    // 저장해 둔 사람들까지 받은 뒤 연다 — 늦게 들어온 목록이 입력 칸을 밀어내지 않게.
+    let left = false
+    void ready
+      .then((pair) => pair.savedPeopleReady(locale))
+      .catch(() => {})
+      .then(() => {
+        if (left) return
+        setPairPromptPending(false)
+        setPairWindow({})
+      })
+    return () => {
+      left = true
+    }
+  }, [pairPromptPending, authStatus, locale])
 
   // 두 사람 정보가 없어 막혔던 질문 — 두 사람이 정해지면 이어 보낸다. 비로그인이면
   // 그 전송이 beforeSend 에서 두 사람 + 질문 저장 → '질문은 저장해 뒀어요' 가입 안내로 이어진다.
@@ -543,13 +551,6 @@ function CompatibilityCounselorContent() {
     if (chartFetchRef.current) return
     fetchPersonData(persons)
   }, [isInitializing, persons, person1Saju, person2Saju, person1Astro, person2Astro])
-
-  // 불러온 대화를 맨 아래(최신)부터 보여 준다. 새 질문과 답을 따라가는 건 Thread 가 한다.
-  const { scrollToBottomImmediate } = useChatAutoScroll({
-    messages,
-    enabled: false,
-    externalRef: messagesEndRef,
-  })
 
   // 🃏 클래리파이어 — 공통 hook (운명상담사 / followup 동일).
   const clarifier = useClarifierCard({
@@ -677,14 +678,15 @@ function CompatibilityCounselorContent() {
           <AboutYou
             kind="compat"
             locale={locale}
-            people={persons.map((p) => ({
+            people={persons.map((p, i) => ({
               name: p.name,
               date: p.date,
               time: p.time,
               timeUnknown: isBirthTimeUnknown(p.time, p.timeUnknown),
               city: p.city,
               sex: normalizeGender(p.gender),
-              relation: w.relations[p.relation as Relation],
+              // Who the second one is to the first: it stands once.
+              relation: i === 1 ? w.relations[p.relation as Relation] : undefined,
             }))}
             open={aboutOpen}
             onOpen={() => setAboutOpen(true)}
@@ -733,7 +735,6 @@ function CompatibilityCounselorContent() {
                 ? undefined
                 : clarifier.buttonProps.onClick
             }
-            endRef={messagesEndRef}
           />
           <Composer
             kind="compat"

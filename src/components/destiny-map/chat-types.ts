@@ -194,7 +194,6 @@ export interface ChatProps {
   userContext?: UserContext
   chatSessionId?: string
   onSaveMessage?: (userMsg: string, assistantMsg: string) => void
-  autoScroll?: boolean
   // RAG session ID from /counselor/init prefetch
   ragSessionId?: string
   // Auto-send initial seeded question

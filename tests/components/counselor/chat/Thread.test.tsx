@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { createRef } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Thread, type ThreadMessage, type ThreadProps } from '@/components/counselor/chat/Thread'
 
@@ -20,7 +19,6 @@ function thread(props: Partial<ThreadProps> = {}) {
     next: [],
     onNext: vi.fn(),
     onTryAgain: vi.fn(),
-    endRef: createRef(),
     ...props,
   }
   const view = render(<Thread {...all} />)
@@ -52,6 +50,11 @@ describe('Thread', () => {
     expect(question.textContent).toContain('Will I move?')
     expect(answer.textContent).toContain('You are ready.')
     expect(log().getAttribute('aria-busy')).toBe('false')
+  })
+
+  it('can be moved with the arrow keys', () => {
+    thread({ messages: [ask('Will I move?'), say('Spring fits.')] })
+    expect(log().tabIndex).toBe(0)
   })
 
   it('keeps the text of a question as it was typed', () => {
@@ -92,7 +95,7 @@ describe('Thread', () => {
     const { onTryAgain } = thread({
       messages: [ask('Will I move?'), say('Spring fi', { incomplete: true })],
     })
-    expect(screen.getByText('This answer stopped early.')).toBeTruthy()
+    expect(screen.getByText('This answer stopped early. You won’t pay for it twice.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(onTryAgain).toHaveBeenCalledTimes(1)
   })
@@ -135,34 +138,66 @@ describe('Thread', () => {
 
 describe('where the reader is', () => {
   const moved = vi.fn()
+  const smooth = expect.objectContaining({ block: 'start', behavior: 'smooth' })
   beforeEach(() => {
     moved.mockClear()
-    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
-      moved(this.querySelector('[data-question]')?.textContent ?? this.textContent)
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element, how) {
+      moved(this.querySelector('[data-question]')?.textContent ?? this.textContent, how)
     }
+  })
+
+  it('opens an earlier chat with its last question at the top, without a ride through the rest', () => {
+    const chat = [ask('First?'), say('One.'), ask('Second?'), say('Two.')]
+    const { again } = thread({ messages: chat })
+    expect(moved).toHaveBeenCalledTimes(1)
+    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('Second?'), { block: 'start' })
+
+    again({ messages: [ask('Another chat?'), say('Yes.')] })
+    expect(moved).toHaveBeenCalledTimes(2)
+    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('Another chat?'), {
+      block: 'start',
+    })
+  })
+
+  it('stays where it is when the chat that is open is saved or read again', () => {
+    const chat = [ask('First?'), say('One.')]
+    const { again } = thread({ messages: chat })
+    moved.mockClear()
+    again({ messages: chat.map((message) => ({ ...message, id: 'from-the-server' })) })
+    expect(moved).not.toHaveBeenCalled()
   })
 
   it('brings a new question to the top once, and never moves while the answer grows', () => {
     const before = [ask('First?'), say('One.')]
     const { again } = thread({ messages: before })
-    // An old chat: the page that opens it decides where to stand.
-    expect(moved).not.toHaveBeenCalled()
+    moved.mockClear()
 
     const messages = [...before, ask('Second?')]
     again({ messages, loading: true })
     expect(moved).toHaveBeenCalledTimes(1)
-    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('Second?'))
+    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('Second?'), smooth)
     again({ messages: [...messages, say('A')], loading: true })
     again({ messages: [...messages, say('A long')], loading: true })
     again({ messages: [...messages, say('A long answer.')], loading: false })
     expect(moved).toHaveBeenCalledTimes(1)
   })
 
+  it('does the same for the very first question of a chat', () => {
+    const { again } = thread()
+    const messages = [ask('First?')]
+    again({ messages, loading: true })
+    again({ messages: [...messages, say('One.')], loading: true })
+    again({ messages: [...messages, say('One. And two.')], loading: false })
+    expect(moved).toHaveBeenCalledTimes(1)
+    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('First?'), smooth)
+  })
+
   it('brings a card reading that comes in by itself to the top', () => {
     const before = [ask('First?'), say('One.')]
     const { again } = thread({ messages: before })
+    moved.mockClear()
     again({ messages: [...before, say('Your three cards.')] })
     expect(moved).toHaveBeenCalledTimes(1)
-    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('Your three cards.'))
+    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('Your three cards.'), smooth)
   })
 })

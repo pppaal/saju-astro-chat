@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode, RefObject } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/site/Button'
 import { Loading } from '@/components/site/Loading'
 import type { SiteLocale } from '@/components/site/links'
@@ -39,8 +39,6 @@ export interface ThreadProps {
   onTryAgain: () => void
   /** Given while one more tarot card may be drawn. It is offered right after the cards were read. */
   onOneMoreCard?: () => void
-  /** The end of the thread, for useChatAutoScroll. */
-  endRef: RefObject<HTMLDivElement | null>
 }
 
 const RETRIES = 3
@@ -57,7 +55,6 @@ export function Thread({
   onNext,
   onTryAgain,
   onOneMoreCard,
-  endRef,
 }: ThreadProps) {
   const w = CHAT_WORDS[locale]
   const turns = turnsOf(messages)
@@ -70,6 +67,8 @@ export function Thread({
       aria-label={w.thread}
       aria-live="polite"
       aria-busy={loading}
+      // A long answer may have nothing in it that takes the keyboard, and still has to move with it.
+      tabIndex={0}
     >
       {turns.length === 0 && !loading && start}
       {turns.map((turn, t) => {
@@ -146,7 +145,6 @@ export function Thread({
         )
       })}
       {turns.length === 0 && loading && <Loading locale={locale} label={w.reading[kind]} />}
-      <div ref={endRef} />
     </div>
   )
 }

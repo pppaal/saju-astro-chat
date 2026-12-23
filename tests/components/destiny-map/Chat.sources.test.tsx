@@ -10,13 +10,12 @@
  * 무거운 훅(세션·API·업로드·스크롤·저장)은 가짜로 두고, 입력창(Composer)은 진짜로 렌더한다.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react'
 import type { Message } from '@/components/destiny-map/chat-constants'
 
 const h = vi.hoisted(() => ({
   loadSession: vi.fn(),
   loadSessionHistory: vi.fn(async () => {}),
-  scrollToBottomImmediate: vi.fn(),
   outerSendRef: { current: null as unknown },
   tarotResult: {
     question: 'Will this relationship last?',
@@ -90,9 +89,6 @@ vi.mock('@/components/destiny-map/hooks/useFileUpload', () => ({
 
 vi.mock('@/components/chat', () => ({ useSeedEvent: () => {} }))
 vi.mock('@/hooks/useChatAutoSave', () => ({ useChatAutoSave: () => {} }))
-vi.mock('@/hooks/useChatAutoScroll', () => ({
-  useChatAutoScroll: () => ({ scrollToBottomImmediate: h.scrollToBottomImmediate }),
-}))
 vi.mock('@/hooks/useClarifierCard', () => ({
   useClarifierCard: () => ({
     buttonProps: { onClick: vi.fn() },
@@ -167,7 +163,8 @@ describe('Chat — source choice wiring', () => {
         onSourcesChange={onSourcesChange}
       />
     )
-    await waitFor(() => expect(h.scrollToBottomImmediate).toHaveBeenCalled())
+    await waitFor(() => expect(h.loadSession).toHaveBeenCalledWith('sess-old'))
+    await act(async () => {})
     expect(onSourcesChange).not.toHaveBeenCalled()
     expect(chosen()).toBe('Birth chart only')
   })

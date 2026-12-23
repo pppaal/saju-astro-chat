@@ -202,9 +202,17 @@ export default function CounselorPage() {
   // useCounselorNewChat 으로 통일 — 두 상담사의 '새 채팅' 동작이 어긋나지 않게
   // 한 곳에서 처리한다.
   const startNewChat = useCounselorNewChat(PLACE, 'destiny')
-  const handleChatReset = useCallback(() => {
-    startNewChat(() => setChatResetKey((k) => k + 1))
-  }, [startNewChat])
+  // 방금 떠난 채팅. 주소의 ?session= 은 화면보다 늦게 빠진다 — 그때까지 이 id 를 Chat 에 넘기지
+  // 않는다. 안 그러면 새로 마운트된 Chat 이 떠난 대화를 다시 불러와 새 채팅을 덮는다.
+  const [leftSessionId, setLeftSessionId] = useState<string>()
+  if (leftSessionId && leftSessionId !== initialSessionId) setLeftSessionId(undefined)
+  const leaveChat = useCallback(() => {
+    // 주소가 맨몸이 돼도 '마지막 채팅 이어서 띄우기'로 되돌아가지 않는다.
+    autoResumeAttemptedRef.current = true
+    setLeftSessionId(initialSessionId)
+    setChatResetKey((k) => k + 1)
+  }, [initialSessionId])
+  const handleChatReset = useCallback(() => startNewChat(leaveChat), [startNewChat, leaveChat])
 
   // 생년월일 창. own 이면 방문자 본인 — 기기와 계정에 저장한다. 아니면 이 채팅에서만 쓰고
   // 본인 정보는 건드리지 않는다. 저장하면 그 사주로 URL 을 바꿔 새 대화를 띄운다 — 어느 쪽도
@@ -247,14 +255,14 @@ export default function CounselorPage() {
   const handleBirthSaved = useCallback(
     (info: StoredBirthInfo) => {
       setBirthWindow(null)
-      setChatResetKey((k) => k + 1) // 정보 바뀜 → 새 대화로 시작
+      leaveChat() // 정보 바뀜 → 새 대화로 시작
       // 보내려다 막힌 질문이 있으면 ?q= 로 실어 새 대화에서 바로 이어 보낸다 — 비로그인이면
       // 그 전송이 onSendBlocked 에서 질문 저장 + '질문은 저장해 뒀어요' 로그인 안내로 이어진다.
       const question = blockedQuestionRef.current
       blockedQuestionRef.current = ''
       router.push(buildCounselorHref(info, question, lang, chosenSources))
     },
-    [router, lang, chosenSources]
+    [router, lang, chosenSources, leaveChat]
   )
 
   // 생년월일·출생시간이 없으면 진입하자마자 입력 폼을 띄운다(사용자 요청:
@@ -278,6 +286,15 @@ export default function CounselorPage() {
     setBirthWindow({ own: true })
   }, [waiting, needsBirthInfo, authStatus, initialSessionId])
 
+  // 시트에서 "다른 사람에 대해 묻기"를 누르기 전에 창과 저장해 둔 사람들을 미리 받아 둔다.
+  const openAbout = useCallback(() => {
+    setAboutOpen(true)
+    if (authStatus !== 'authenticated') return
+    void loadBirthWindow()
+      .then((form) => form.savedPeopleReady(lang))
+      .catch(() => {})
+  }, [authStatus, lang])
+
   const startAgain = useCallback(() => {
     router.replace(PLACE)
     handleChatReset()
@@ -285,8 +302,7 @@ export default function CounselorPage() {
   }, [router, handleChatReset])
 
   const handleBirthDeleted = () => {
-    // 본인 정보가 없는 빈 채팅으로 — 직전 채팅을 다시 불러오거나 바로 또 묻지 않는다.
-    autoResumeAttemptedRef.current = true
+    // 본인 정보가 없는 빈 채팅으로 — 바로 또 묻지 않는다.
     autoBirthPromptedRef.current = true
     closeBirthWindow()
     forgetBirth()
@@ -344,7 +360,7 @@ export default function CounselorPage() {
                 : []
             }
             open={aboutOpen}
-            onOpen={() => setAboutOpen(true)}
+            onOpen={openAbout}
             onClose={() => setAboutOpen(false)}
             onCorrect={correctPerson}
             onSomeoneElse={() => setBirthWindow({ own: false })}
@@ -360,16 +376,7 @@ export default function CounselorPage() {
         <ErrorBoundary
           // A new chat, or another one from the list, gets a fresh try after a crash.
           resetKey={`${chatResetKey}/${initialSessionId ?? ''}`}
-          fallback={
-            <ChatErrorFallback
-              locale={lang}
-              onNewChat={() => {
-                // The chat that just broke must not come back by itself.
-                autoResumeAttemptedRef.current = true
-                handleChatReset()
-              }}
-            />
-          }
+          fallback={<ChatErrorFallback locale={lang} onNewChat={handleChatReset} />}
           onError={(error) => {
             logger.error('[Counselor] Chat error', { error: error.message, stack: error.stack })
           }}
@@ -395,11 +402,10 @@ export default function CounselorPage() {
             astro={chartData?.astro}
             advancedAstro={chartData?.advancedAstro}
             userContext={userContext}
-            autoScroll={false}
             autoSendSeed
             // 첫 마운트에만 — '새 채팅'(chatResetKey 증가)으로 다시 만든 Chat 엔 채우지 않는다.
             initialInput={chatResetKey === 0 && initialDraft ? initialDraft : undefined}
-            initialSessionId={initialSessionId}
+            initialSessionId={initialSessionId === leftSessionId ? undefined : initialSessionId}
             initialSources={chosenSources}
             onSourcesChange={setChosenSources}
             onSessionChange={handleSessionChange}
@@ -458,7 +464,7 @@ export default function CounselorPage() {
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
         onNewChat={handleChatReset}
-        onAbout={() => setAboutOpen(true)}
+        onAbout={openAbout}
         active={sessionId && title ? { id: sessionId, title } : null}
         onRenameActive={chatActions.openRenameModal}
         onDeleteActive={chatActions.openDeleteModal}

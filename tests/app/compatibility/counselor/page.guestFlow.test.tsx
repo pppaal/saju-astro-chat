@@ -55,10 +55,6 @@ vi.mock('@/hooks/useClarifierCard', () => {
   const v = { reset: vi.fn(), modalProps: {}, buttonProps: {}, buttonLabel: '' }
   return { useClarifierCard: () => v }
 })
-vi.mock('@/hooks/useChatAutoScroll', () => {
-  const v = { scrollToBottomImmediate: vi.fn() }
-  return { useChatAutoScroll: () => v }
-})
 vi.mock('@/components/destiny-map/hooks/useFileUpload', () => {
   const v = {
     cvText: '',

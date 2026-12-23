@@ -95,7 +95,7 @@ describe('what a question costs', () => {
   it('tells a guest about the free start', () => {
     session('unauthenticated')
     composer()
-    expect(screen.getByText(/^1 credit per question\. New accounts get \d+ free\.$/)).toBeTruthy()
+    expect(screen.getByText(/^1 credit per question\. First \d+ free\.$/)).toBeTruthy()
   })
 
   it('still says so when the connection was lost, until the next question is on its way', () => {

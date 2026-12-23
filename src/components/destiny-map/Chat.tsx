@@ -11,7 +11,6 @@ import { CHAT_WORDS } from '@/components/counselor/chat/words'
 import LastFreeQuestionNotice from '@/components/counselor/LastFreeQuestionNotice'
 import { useSeedEvent } from '@/components/chat'
 import { useChatAutoSave } from '@/hooks/useChatAutoSave'
-import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
 import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
@@ -46,7 +45,6 @@ const Chat = memo(function Chat({
   userContext,
   chatSessionId: _chatSessionId,
   onSaveMessage,
-  autoScroll = true,
   ragSessionId,
   autoSendSeed = false,
   initialInput,
@@ -103,10 +101,8 @@ const Chat = memo(function Chat({
   const [showTarotModal, setShowTarotModal] = React.useState(false)
   const [activeSessionId, setActiveSessionId] = React.useState<string | null>(null)
 
+  // 비어 있는 ref — 화면은 답을 따라 내려가지 않는다. 어디를 보여 줄지는 Thread 가 정한다.
   const messagesEndRef = React.useRef<HTMLDivElement | null>(null)
-  // 클래리파이어 직후 자동 스크롤 hijack 끄기 — 자세한 정책은
-  // useClarifierCard 참조. 3 화면 공통.
-  const suspendAutoScrollRef = React.useRef(false)
 
   const { cvText, cvName, parsingPdf, handleFileUpload, clearFile } = useFileUpload({
     lang,
@@ -139,7 +135,7 @@ const Chat = memo(function Chat({
     sources,
     cvText,
     ragSessionId,
-    autoScroll,
+    autoScroll: false,
     messagesEndRef,
     onSaveMessage,
     setNotice,
@@ -285,16 +281,6 @@ const Chat = memo(function Chat({
     },
   })
 
-  // 자동 스크롤 — 공통 hook (3 화면 통합). messagesEndRef 는 위에서
-  // 이미 만들어 useChatApi prop 으로 전달 중이라 externalRef 로 그대로 활용.
-  const { scrollToBottomImmediate: scrollToLatest } = useChatAutoScroll({
-    messages,
-    loading,
-    enabled: autoScroll,
-    suspendRef: suspendAutoScrollRef,
-    externalRef: messagesEndRef,
-  })
-
   React.useEffect(() => {
     void loadSessionHistory()
   }, [loadSessionHistory])
@@ -313,9 +299,8 @@ const Chat = memo(function Chat({
       setActiveSessionId(initialSessionId)
       setOpening(false)
       if (!loaded) setNotice(CHAT_WORDS[effectiveLang].openFailed)
-      scrollToLatest()
     })
-  }, [initialSessionId, loadSession, scrollToLatest, restoreSourcesFrom, effectiveLang])
+  }, [initialSessionId, loadSession, restoreSourcesFrom, effectiveLang])
 
   const router = useRouter()
   // '내 차트' — 통합 명식 리포트(/integrated-report)로 진입. 프로필 출생정보를
@@ -348,7 +333,6 @@ const Chat = memo(function Chat({
       void handleSendRef.current?.(text)
     },
     onLockedNotice: setNotice,
-    suspendAutoScrollRef,
   })
 
   const handleTarotComplete = (result: TarotResultSummary) => {
@@ -385,7 +369,6 @@ const Chat = memo(function Chat({
         onNext={handleFollowUp}
         onTryAgain={retryLastAnswer}
         onOneMoreCard={clarifier.isLocked ? undefined : clarifier.buttonProps.onClick}
-        endRef={messagesEndRef}
       />
       <Composer
         kind="destiny"
