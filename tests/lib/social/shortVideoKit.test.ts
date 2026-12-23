@@ -109,14 +109,14 @@ describe('deriveBeats (deterministic, no LLM)', () => {
     )!
     const texts = beats.map((x) => x.text).join(' | ')
     expect(texts).not.toMatch(/tiktok/i)
-    expect(texts).not.toMatch(/destinypal\.com/i)
+    expect(texts.replace(SHORT_VIDEO_CTA, '')).not.toMatch(/destinypal\.com/i)
     expect(texts).toContain('Rat opens the twelve branches')
   })
 
-  it('ends on the platform-neutral CTA (TikTok and Shorts both have a profile link), shown longest', () => {
-    expect(SHORT_VIDEO_CTA).toBe('free reading — link on profile')
-    expect(SHORT_VIDEO_CTA).not.toMatch(/\bbio\b/)
-    expect(textProblem(SHORT_VIDEO_CTA)).toBeNull()
+  it('ends on an address one can type (a small TikTok account has no profile link), shown longest', () => {
+    expect(SHORT_VIDEO_CTA).toBe('free reading — destinypal.com/free')
+    // The rule against addresses stays as it is. Only this fixed line of ours is let through.
+    expect(textProblem(SHORT_VIDEO_CTA)).toBe('url')
     const b = deriveBeats(draft('cta'))!
     const cta = b[b.length - 1]
     expect(cta.text).toBe(SHORT_VIDEO_CTA)
@@ -196,7 +196,7 @@ describe('planShortVideo', () => {
     expect(plan).toMatchObject({ kind: 'kinetic', beatsSource: 'draft' })
   })
 
-  it('swaps the stored IG CTA ("link in bio") for the profile CTA and makes it the longest line', () => {
+  it('swaps the stored IG CTA ("link in bio") for our address and makes it the longest line', () => {
     const beats = [
       { text: 'Your 2027 starts at Ipchun', seconds: 2.2 },
       { text: 'Feb 4 in Korea', seconds: 2 },
@@ -213,7 +213,9 @@ describe('planShortVideo', () => {
     ])
     const cta = plan.beats[3].seconds
     for (const b of plan.beats.slice(0, 3)) expect(cta).toBeGreaterThan(b.seconds)
-    expect(validateBeats(plan.beats)).toEqual(plan.beats)
+    const total = plan.beats.reduce((sum, b) => sum + b.seconds, 0)
+    expect(total).toBeGreaterThanOrEqual(8)
+    expect(total).toBeLessThanOrEqual(12)
   })
 
   it('leaves stored beats without a CTA as they are', () => {
@@ -260,7 +262,7 @@ describe('kitItemsFromDrafts', () => {
     })
     expect(items[1].renderKind).toBe('kinetic')
     expect(items[1].fileName).toMatch(/^destinypal-2026-12-10-saju-a-high\.mp4$/)
-    expect(items[1].copy.tiktokCaption.endsWith('free reading: link in bio')).toBe(true)
+    expect(items[1].copy.tiktokCaption.endsWith('free reading: destinypal.com/free')).toBe(true)
   })
 
   it('loadShortVideoKit reads that date from the draft store', async () => {

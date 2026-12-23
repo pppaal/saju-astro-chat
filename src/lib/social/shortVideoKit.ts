@@ -14,9 +14,10 @@
 //     검증(validateBeats — 8단어·60자·금지어·브랜드·URL 등)을 통과하면 키네틱 릴스
 //  3) 그것도 안 되면 카드 이미지 Ken Burns 릴스
 // 새 LLM 호출은 없다. 렌더는 저장하지 않는다(초안 videoUrl 을 바꾸면 IG 발행이 릴스로 바뀐다).
-// 키트 영상의 마지막 줄은 SHORT_VIDEO_CTA('link on profile') — 같은 파일이 틱톡·쇼츠 둘 다로
-// 가는데 유튜브엔 'bio' 가 없다. 저장 비트의 IG CTA('link in bio')도 키트 렌더에선 이 문구로
-// 바꾸고, 그 줄을 가장 길게 보여 준다(루프 직전 마지막 장면이자 유입을 만드는 유일한 줄).
+// 키트 영상의 마지막 줄은 SHORT_VIDEO_CTA(직접 칠 수 있는 주소) — 틱톡 프로필은 팔로워 1,000명이나
+// 확인된 사업자 계정부터 링크를 걸 수 있어, 'link on profile' 은 그 전까지 사실이 아니다. 저장 비트의
+// IG CTA('link in bio')도 키트 렌더에선 이 문구로 바꾸고, 그 줄을 가장 길게 보여 준다(루프 직전 마지막
+// 장면이자 유입을 만드는 유일한 줄).
 
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 import { publishableCardImage, socialBeatImageUrl } from './cardImageUrl'
@@ -49,8 +50,8 @@ export const KIT_KINETIC_TIMEOUT_MS = 120_000
 /** Ken Burns 렌더 제한 — 초안 크론과 같은 값. */
 export const KIT_KENBURNS_TIMEOUT_MS = 90_000
 
-/** 키트 영상(틱톡·쇼츠 공용)의 마지막 줄 — 두 플랫폼 모두 프로필에 링크가 있다. */
-export const SHORT_VIDEO_CTA = 'free reading — link on profile'
+/** 키트 영상(틱톡·쇼츠 공용)의 마지막 줄 — 링크를 걸 수 없는 계정에서도 맞는 말. */
+export const SHORT_VIDEO_CTA = 'free reading — destinypal.com/free'
 /** CTA 줄 최소 노출(초) — 다른 줄보다 짧으면 안 된다(검증이 8~12초로 비례 조정할 수 있다). */
 const SHORT_VIDEO_CTA_SECONDS = 2.4
 
@@ -178,7 +179,18 @@ export function deriveBeats(d: SocialPostDraft): SocialReelBeat[] | null {
   }
   if (lines.length < BEATS_MIN - 1) return null
   const content = lines.map((text) => ({ text, seconds: beatSeconds(text) }))
-  return validateBeats([...content, { text: SHORT_VIDEO_CTA, seconds: ctaSeconds(content) }])
+  return withShortVideoCta(content, ctaSeconds(content))
+}
+
+/**
+ * 줄들 + SHORT_VIDEO_CTA, 초안 크론과 같은 검증을 지난 것만. 검증은 주소가 든 줄을 막는다 — 그 규칙은 그대로
+ * 두고 우리 고정 줄만 예외다. IG CTA 를 대신 넣어 검사하고 나서 우리 줄로 바꾼다.
+ */
+function withShortVideoCta(content: SocialReelBeat[], seconds: number): SocialReelBeat[] | null {
+  const checked = validateBeats([...content, { text: CAROUSEL_CTA_HEADING, seconds }])
+  return (
+    checked?.map((b, i) => (i === content.length ? { ...b, text: SHORT_VIDEO_CTA } : b)) ?? null
+  )
 }
 
 /** CTA 줄 노출(초) — 2.4초 이상, 다른 줄 중 가장 긴 것보다 0.2초 길게(3초 상한). */
@@ -193,11 +205,11 @@ function ctaSeconds(content: readonly SocialReelBeat[]): number {
  */
 function forShortVideo(beats: SocialReelBeat[]): SocialReelBeat[] {
   const last = beats[beats.length - 1]
-  if (!last || (last.text !== CAROUSEL_CTA_HEADING && last.text !== SHORT_VIDEO_CTA)) return beats
+  if (last?.text !== CAROUSEL_CTA_HEADING) return beats
   const content = beats.slice(0, -1)
   return (
-    validateBeats([...content, { text: SHORT_VIDEO_CTA, seconds: ctaSeconds(content) }]) ??
-    validateBeats([...content, { text: SHORT_VIDEO_CTA, seconds: last.seconds }]) ??
+    withShortVideoCta(content, ctaSeconds(content)) ??
+    withShortVideoCta(content, last.seconds) ??
     beats
   )
 }

@@ -68,7 +68,7 @@ describe('buildShortVideoCopy — TikTok caption', () => {
   it('ends with the fixed CTA line, stays under 2,200 chars and carries 3-5 hashtags', () => {
     const c = buildShortVideoCopy(draft())
     expect(c.tiktokCaption.endsWith(TIKTOK_CTA_LINE)).toBe(true)
-    expect(TIKTOK_CTA_LINE).toBe('free reading: link in bio')
+    expect(TIKTOK_CTA_LINE).toBe('free reading: destinypal.com/free')
     expect(len(c.tiktokCaption)).toBeLessThanOrEqual(TIKTOK_CAPTION_MAX)
     const tags = tagsIn(c.tiktokCaption)
     expect(tags.length).toBeGreaterThanOrEqual(TIKTOK_HASHTAGS_MIN)
@@ -82,7 +82,7 @@ describe('buildShortVideoCopy — TikTok caption', () => {
     expect(c.tiktokCaption).not.toMatch(/save this/i)
     expect(c.tiktokCaption).not.toMatch(/tag a friend/i)
     expect(c.tiktokCaption).not.toMatch(/no sign-up — link in bio/i)
-    expect(c.tiktokCaption).not.toMatch(/https?:|destinypal\.com/i)
+    expect(c.tiktokCaption.replace(TIKTOK_CTA_LINE, '')).not.toMatch(/https?:|destinypal\.com/i)
     for (const text of [c.tiktokCaption, c.shortsTitle, c.shortsDescription]) {
       expect(shortCopyProblems(text)).toEqual([])
     }

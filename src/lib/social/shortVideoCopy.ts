@@ -7,7 +7,8 @@
 // 올린다. 여기서는 그때 붙여 넣을 글만 만든다:
 //  · 틱톡 캡션 — 본문(초안 IG 캡션에서 링크·해시태그·"link in bio"·참여 유도 문장 제거) +
 //    해시태그 3~5개(IG 발행 태그 규칙 instagramPublishHashtags 재사용, 모자라면 카테고리
-//    앵커로 채움) + 마지막 줄 "free reading: link in bio". 2,200자 이하.
+//    앵커로 채움) + 마지막 줄에 직접 칠 수 있는 주소(틱톡 프로필은 팔로워 1,000명이나 확인된 사업자
+//    계정부터 링크를 걸 수 있다). 2,200자 이하.
 //  · 쇼츠 제목 — 초안의 쇼츠 제목(유튜브 변형 캡션)이 깨끗하면 그것, 아니면 후크. "#Shorts"
 //    포함 100자 이하.
 //  · 쇼츠 설명 — 같은 본문 + "free reading: link on our channel page" + 해시태그 3개.
@@ -25,7 +26,7 @@ export const TIKTOK_CAPTION_MAX = 2200
 export const TIKTOK_HASHTAGS_MIN = 3
 export const TIKTOK_HASHTAGS_MAX = 5
 /** 틱톡 캡션 마지막 줄 — 고정 문구. */
-export const TIKTOK_CTA_LINE = 'free reading: link in bio'
+export const TIKTOK_CTA_LINE = 'free reading: destinypal.com/free'
 /** 쇼츠 제목 상한(유튜브 기준, "#Shorts" 포함). */
 export const SHORTS_TITLE_MAX = 100
 export const SHORTS_TAG = '#Shorts'
@@ -74,11 +75,11 @@ function droppable(sentence: string): boolean {
   )
 }
 
-/** 숏폼 문구에 금지어·미끼·링크가 있나 — 테스트·검증용(최종 출력은 항상 false 여야 한다). */
+/** 숏폼 문구에 금지어·미끼·링크(우리 마지막 줄은 빼고)가 있나 — 테스트·검증용(최종 출력은 항상 false 여야 한다). */
 export function shortCopyProblems(text: string): string[] {
   const out = new Set<string>(bannedHits(text))
   for (const re of SHORT_FORM_BAIT_RES) if (re.test(text)) out.add(`bait:${re.source}`)
-  if (URL_OR_DOMAIN_RE.test(text)) out.add('url')
+  if (URL_OR_DOMAIN_RE.test(text.replace(TIKTOK_CTA_LINE, ''))) out.add('url')
   return [...out]
 }
 

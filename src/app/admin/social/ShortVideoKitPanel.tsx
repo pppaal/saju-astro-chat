@@ -146,13 +146,13 @@ function KitItemCard({
           </a>
         ) : null}
         {item.storedVideo && item.renderKind ? (
-          // 만든 릴스는 IG 용이라 마지막 줄이 'link in bio' 일 수 있다(유튜브엔 bio 가 없다) — 키트
-          // 렌더는 마지막 줄을 'link on profile' 로 바꿔 새로 만든다.
+          // 만든 릴스는 IG 용이라 마지막 줄이 'link in bio' 일 수 있다(틱톡엔 링크를 못 거는 계정이 많다) —
+          // 키트 렌더는 마지막 줄을 우리 주소로 바꿔 새로 만든다.
           <button
             type="button"
             disabled={busy || disabled}
             onClick={() => onRender(item)}
-            title="마지막 줄을 'free reading — link on profile' 로 바꿔 새로 만들어요"
+            title="마지막 줄을 'free reading — destinypal.com/free' 로 바꿔 새로 만들어요"
             className="rounded-full border border-stone-300 px-3 py-1.5 text-xs text-stone-700 hover:bg-stone-50 disabled:opacity-50"
           >
             {busy ? '렌더 중… (최대 2~4분)' : '↻ 틱톡·쇼츠용으로 새로 렌더'}

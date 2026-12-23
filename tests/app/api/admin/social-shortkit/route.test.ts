@@ -156,7 +156,9 @@ describe('GET /api/admin/social/shortkit — admin guard', () => {
     })
     // 반려 초안은 빠진다.
     expect(data.items.map((i: { draftId: string }) => i.draftId)).toEqual(['draft-1'])
-    expect(data.items[0].copy.tiktokCaption.endsWith('free reading: link in bio')).toBe(true)
+    expect(data.items[0].copy.tiktokCaption.endsWith('free reading: destinypal.com/free')).toBe(
+      true
+    )
   })
 
   it('a malformed date falls back to today (ET)', async () => {
