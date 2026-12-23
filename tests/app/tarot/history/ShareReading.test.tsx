@@ -76,7 +76,7 @@ describe('sharing a saved reading', () => {
     expect(lastPicture()).toMatchObject({
       spread: 'Two Cards',
       line: 'Give it one quiet week.',
-      names: 'Six of Cups (reversed) · The Star',
+      names: 'Six of Cups (reversed), The Star',
       question: undefined,
       shape: 'post',
     })
@@ -184,6 +184,6 @@ describe('sharing a saved reading', () => {
   it('speaks Korean when the site does', async () => {
     open('ko')
     expect(await screen.findByRole('dialog', { name: '이 리딩 공유하기' })).toBeVisible()
-    await waitFor(() => expect(lastPicture().names).toBe('컵 6 (역방향) · 별'))
+    await waitFor(() => expect(lastPicture().names).toBe('컵 6 (역방향), 별'))
   })
 })

@@ -93,7 +93,7 @@ export default function ShareReading({ reading, locale, onClose }: ShareReadingP
   const sentence = sentenceToShare(reading.interpretation.overallMessage, session?.user?.name)
 
   const content = useMemo<PictureContent>(() => {
-    const names = reading.cards.map((card) => cardName(card, locale)).join(' · ')
+    const names = reading.cards.map((card) => cardName(card, locale)).join(', ')
     return {
       cards: reading.cards.map((card) => ({ id: cardIdOf(card), reversed: card.isReversed })),
       spread,
