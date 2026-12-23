@@ -270,7 +270,7 @@ export const POST = withApiMiddleware(
         if (!creditResult.allowed) {
           // 차감 실패 → 선점 해제 후 에러 (재시도가 다시 차감 가능).
           if (scopedIdemKey) await idemStore.release(scopedIdemKey)
-          return creditErrorResponse(creditResult)
+          return creditErrorResponse(creditResult, CREDIT_COSTS.tarotFollowup)
         }
       }
 

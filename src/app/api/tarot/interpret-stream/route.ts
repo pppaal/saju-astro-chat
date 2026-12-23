@@ -397,7 +397,7 @@ export async function POST(req: NextRequest) {
       if (!creditResult.allowed) {
         // 잔액 부족 등 — nonce 복구 후 402. 충전하고 오면 'first' 로 재과금.
         await releaseNonceOnChargeFailure()
-        return creditErrorResponse(creditResult)
+        return creditErrorResponse(creditResult, creditCost)
       }
     }
 

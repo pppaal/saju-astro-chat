@@ -218,6 +218,7 @@ async function handleCredits(
         {
           error: creditResult.error,
           code: creditResult.errorCode,
+          required: options.credits.amount || 1,
           remaining: creditResult.remaining,
           upgradeUrl: '/pricing',
         },

@@ -299,8 +299,14 @@ export async function POST(req: NextRequest) {
 
   const credit = await canUseCredits(userId, 'reading', CREDIT_COSTS.counselorTurn)
   if (!credit.allowed) {
+    // 드는 크레딧과 방금 읽은 잔액을 함께 — 화면이 짐작하지 않고 그대로 말한다.
     return NextResponse.json(
-      { error: 'insufficient_credits', message: credit.reason ?? 'credits required' },
+      {
+        error: 'insufficient_credits',
+        message: credit.reason ?? 'credits required',
+        required: CREDIT_COSTS.counselorTurn,
+        remaining: credit.remaining,
+      },
       { status: 402 }
     )
   }
@@ -375,8 +381,13 @@ export async function POST(req: NextRequest) {
         // 예전엔 이 경우 그대로 스트림 → 잔액 1로 동시요청을 쏘면 프리미엄
         // 답변이 무제한 무료로 나가던 수익 누수. compat 라우트처럼 402 로 막는다.
         if (scopedIdemKey) await idemStore.release(scopedIdemKey)
+        // 잔액은 다시 읽지 않았으니 답에 싣지 않는다(드는 크레딧만).
         return NextResponse.json(
-          { error: 'insufficient_credits', message: 'Not enough credits.' },
+          {
+            error: 'insufficient_credits',
+            message: 'Not enough credits.',
+            required: CREDIT_COSTS.counselorTurn,
+          },
           { status: 402 }
         )
       }

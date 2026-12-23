@@ -295,7 +295,7 @@ export async function POST(req: NextRequest) {
         if (!res.success) {
           // 차감 실패 → 선점 해제 후 결제 요구 응답(재시도가 다시 차감 가능).
           if (scopedIdemKey) await idemStore.release(scopedIdemKey)
-          return createErrorResponse({
+          const refusal = createErrorResponse({
             code: ErrorCodes.PAYMENT_REQUIRED,
             message:
               lang === 'ko'
@@ -304,6 +304,11 @@ export async function POST(req: NextRequest) {
             locale: lang,
             route: 'compatibility/counselor',
           })
+          // 화면이 말할 수 있게 드는 크레딧만 더한다. 잔액은 읽지 않았으니 싣지 않는다.
+          return NextResponse.json(
+            { ...(await refusal.json()), required: CREDIT_COSTS.compatibilityTurn },
+            { status: refusal.status, headers: refusal.headers }
+          )
         }
         chargedUserId = context.userId
         // 환불 키는 차감과 1:1 이어야 한다. turnId 가 비어도 null(시간버킷 합성키 →

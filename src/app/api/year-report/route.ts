@@ -272,10 +272,8 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
     if (!consumed.success) {
       await deletePending(rid).catch(() => {})
       await idemStore.release(scopedKey)
-      return json(
-        { error: 'insufficient_credits', required: YEAR_REPORT_PRICE_CREDITS, remaining: 0 },
-        402
-      )
+      // 잔액은 다시 읽지 않았다(다른 탭이 일부만 썼을 수 있다) — 0 이라고 적지 않고 비워 둔다.
+      return json({ error: 'insufficient_credits', required: YEAR_REPORT_PRICE_CREDITS }, 402)
     }
     charged = YEAR_REPORT_PRICE_CREDITS
     // 상태를 못 옮기면(행이 pending 이 아니다) 생성하지 않고 환불 길(아래 catch)로 간다.
