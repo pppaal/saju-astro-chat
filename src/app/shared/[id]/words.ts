@@ -43,7 +43,7 @@ export const SHARED_WORDS: Record<SiteLocale, SharedWords> = {
       },
       failed: {
         title: 'We couldn’t load this reading',
-        text: 'Either your connection dropped or something went wrong on our side. The link may still be good, so please try again in a minute.',
+        text: 'Something went wrong on our side. The link may still be good, so please try again in a minute.',
       },
     },
   },
@@ -74,7 +74,7 @@ export const SHARED_WORDS: Record<SiteLocale, SharedWords> = {
       },
       failed: {
         title: '결과를 불러오지 못했어요',
-        text: '인터넷이 끊겼거나 저희 쪽에 문제가 있어요. 링크는 괜찮을 수 있으니 1분쯤 뒤에 다시 시도해 주세요.',
+        text: '저희 쪽에 문제가 있어요. 링크는 괜찮을 수 있으니 1분쯤 뒤에 다시 시도해 주세요.',
       },
     },
   },

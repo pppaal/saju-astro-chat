@@ -1,104 +1,126 @@
 /** /shared/[id]: what somebody sees who opens a link they were sent, whatever became of it. */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SharedReading } from '@/app/shared/[id]/SharedReading'
+
+const find = vi.hoisted(() => vi.fn())
+const rateLimit = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/db/prisma', () => ({ prisma: { sharedResult: { findUnique: find } } }))
+vi.mock('@/lib/rateLimit', () => ({ rateLimit }))
+vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
+vi.mock('next/navigation', () => ({ usePathname: () => '/shared/abc123' }))
+
+import SharedResultPage from '@/app/shared/[id]/page'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { axe } from '../../a11y/axe-helper'
 
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/shared/abc123',
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
-}))
-
 const REPORT = {
-  type: 'year-report',
+  resultType: 'year-report',
   title: 'My 2027 year report',
-  description: 'A year to build.\nMy focus for 2027: rest',
-  ctaOpen: true,
+  description: 'A year to build.\nMy focus for 2027: rest' as string | null,
+  expiresAt: null as Date | null,
 }
 
-const answers = (...list: Array<Partial<Response> | Error>) => {
-  const fetchMock = vi.fn()
-  for (const answer of list) {
-    if (answer instanceof Error) fetchMock.mockRejectedValueOnce(answer)
-    else fetchMock.mockResolvedValueOnce(answer)
-  }
-  vi.stubGlobal('fetch', fetchMock)
-  return fetchMock
+async function page(id = 'abc123') {
+  const shared = await SharedResultPage({ params: Promise.resolve({ id }) })
+  return <I18nProvider initialLocale="en">{shared}</I18nProvider>
 }
-const reading = (data: object) => ({ ok: true, status: 200, json: async () => data })
-const refused = (status: number) => ({ ok: false, status, json: async () => ({}) })
+const open = async (id?: string) => render(await page(id))
+const heading = () => screen.getByRole('heading', { level: 1 })
+const places = () =>
+  within(screen.getByRole('main'))
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('href'))
 
-const open = () =>
-  render(
-    <I18nProvider initialLocale="en">
-      <SharedReading id="abc123" first={null} />
-    </I18nProvider>
-  )
-const heading = () => screen.findByRole('heading', { level: 1 })
-
-beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()))
+beforeEach(() => {
+  find.mockReset().mockResolvedValue(REPORT)
+  rateLimit.mockReset().mockResolvedValue({ allowed: true })
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}')))
+})
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
 })
 
 describe('a link that works', () => {
   it('shows what was shared and that it is somebody else’s, with its own line breaks', async () => {
-    const fetchMock = answers(reading(REPORT))
-    const { container } = open()
-
-    expect(await heading()).toHaveTextContent('2027 Year Report')
+    const { container } = await open()
+    expect(heading()).toHaveTextContent('2027 Year Report')
     expect(screen.getByText(/^Someone shared their 2027 with you/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'My 2027 year report' })).toBeInTheDocument()
     expect(screen.getByText(/A year to build\./).textContent).toBe(REPORT.description)
-    expect(fetchMock).toHaveBeenCalledWith('/api/share/abc123')
     expect((await axe(container)).violations).toEqual([])
   })
 
+  it('has all of it in the first answer, before any script', async () => {
+    const html = renderToStaticMarkup(await page())
+    for (const words of ['Someone shared their 2027', 'My 2027 year report', 'A year to build.'])
+      expect(html).toContain(words)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it.each([
-    ['the report while it is sold', REPORT, '/2027'],
-    ['the report when it is not', { ...REPORT, ctaOpen: false }, '/calendar'],
-    ['tarot', { type: 'tarot', title: 'Three cards' }, '/tarot'],
-    ['a couple', { type: 'compatibility', title: 'Us' }, '/compatibility/free'],
-    ['something from long ago', { type: 'iching', title: 'Old' }, '/calendar'],
-  ])('leads on to a place that fits: %s', async (_what, data, place) => {
-    answers(reading(data))
-    open()
-    await heading()
-    const main = screen.getByRole('main')
-    const places = Array.from(main.querySelectorAll('a'), (link) => link.getAttribute('href') ?? '')
-    expect(places).toContain(place)
+    ['the report while it is sold', 'on', 'year-report', '/2027'],
+    ['the report when it is not', 'off', 'year-report', '/calendar'],
+    ['tarot', 'on', 'tarot', '/tarot'],
+    ['a couple', 'on', 'compatibility', '/compatibility/free'],
+    ['something from long ago', 'on', 'iching', '/calendar'],
+  ])('leads on to a place that fits: %s', async (_what, sold, resultType, place) => {
+    vi.stubEnv('YEAR_REPORT_2027', sold)
+    find.mockResolvedValue({ ...REPORT, resultType, description: null })
+    await open()
+    expect(places()).toEqual([place, '/free'])
     // One clear way on: no second button in the header.
     expect(screen.queryByRole('link', { name: 'Try it free' })).not.toBeInTheDocument()
-    if (place !== '/2027') expect(places.join(' ')).not.toContain('/2027')
+  })
+
+  it.each([
+    ['answers', async () => new Response('{}')],
+    ['is busy', async () => new Response('{}', { status: 429 })],
+    ['is out of reach', async () => Promise.reject(new Error('offline'))],
+  ])('is counted once, and stays as it is when the counter %s', async (_how, answer) => {
+    vi.mocked(fetch).mockImplementation(answer)
+    await open()
+    await act(async () => {})
+    expect(vi.mocked(fetch).mock.calls).toEqual([['/api/share/abc123']])
+    expect(heading()).toHaveTextContent('2027 Year Report')
   })
 })
 
 describe('a link that does not', () => {
-  it.each([404, 410, 400])('says that the link is the matter (%i)', async (status) => {
-    answers(refused(status))
-    open()
-    expect(await heading()).toHaveTextContent('We can’t open this shared link')
-    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'See what’s free' })).toHaveAttribute('href', '/free')
-    expect(screen.getByRole('link', { name: 'Home page' })).toHaveAttribute('href', '/')
+  it.each([
+    ['nobody knows it', () => find.mockResolvedValue(null), 'abc123'],
+    [
+      'its time is over',
+      () => find.mockResolvedValue({ ...REPORT, expiresAt: new Date(Date.now() - 1000) }),
+      'abc123',
+    ],
+    ['no such address was ever sent', () => find.mockRejectedValue('not asked'), 'x'.repeat(101)],
+  ])('says that the link is the matter when %s', async (_why, make, id) => {
+    make()
+    await open(id)
+    expect(heading()).toHaveTextContent('We can’t open this shared link')
+    expect(places()).toEqual(['/free', '/'])
   })
 
   it.each([
-    ['our server fails', refused(503), 'We couldn’t load this reading'],
-    ['the network is gone', new Error('offline'), 'We couldn’t load this reading'],
-    ['there were too many tries', refused(429), 'Too many tries at once'],
-  ])('does not blame the link when %s, and tries again in place', async (_why, first, words) => {
-    const fetchMock = answers(first, reading(REPORT))
-    open()
-    expect(await heading()).toHaveTextContent(words)
-    expect(document.body.textContent).not.toContain('run out')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-    await waitFor(() =>
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2027 Year Report')
+    ['the database is away', () => find.mockRejectedValue(new Error('down')), 'We couldn’t load'],
+    [
+      'there were too many tries',
+      () => rateLimit.mockResolvedValue({ allowed: false }),
+      'Too many tries at once',
+    ],
+  ])('does not blame the link when %s, and offers to try again', async (_why, make, words) => {
+    make()
+    const { container } = await open()
+    expect(heading()).toHaveTextContent(words)
+    expect(container).not.toHaveTextContent('run out')
+    const again = screen.getByRole('link', { name: 'Try again' }) as HTMLAnchorElement
+    expect(new URL(again.getAttribute('href')!, 'https://x.test/shared/abc123').pathname).toBe(
+      '/shared/abc123'
     )
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    // Nothing was read, so nothing is counted.
+    expect(fetch).not.toHaveBeenCalled()
   })
 })
