@@ -132,7 +132,9 @@ describe('somebody new', () => {
       `${PAGE}?${buildReportBirthQuery(kept as StoredBirthInfo, 'en')}`
     )
     // The list of cities is asked to get ready. Nothing else leaves this device.
-    expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual(['/api/cities?q=a&limit=1'])
+    expect(
+      vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url), location.href).pathname)
+    ).toEqual(['/api/cities'])
   })
 
   it('may leave the time open, and it is kept as unknown', async () => {

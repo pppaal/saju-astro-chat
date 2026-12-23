@@ -1,5 +1,14 @@
 /** Birth date, time, gender and city on paper: what the form around them gets to hear, and when. */
-import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BirthFields, EMPTY_BIRTH, type BirthDraft } from '@/components/birth/paper/BirthFields'
@@ -52,7 +61,7 @@ configure({ asyncUtilTimeout: 5000 })
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
-  searchCities.mockResolvedValue(SPRINGFIELDS)
+  searchCities.mockReset().mockResolvedValue(SPRINGFIELDS)
   Element.prototype.scrollIntoView = vi.fn()
 })
 afterEach(() => {
@@ -179,7 +188,44 @@ describe('the city', () => {
     searchCities.mockResolvedValue([])
     show()
     typeCity('Qwertz')
-    expect(await screen.findByRole('alert')).toHaveTextContent('City not found')
+    expect(await screen.findByRole('alert')).toHaveTextContent('We don’t have that city')
+  })
+
+  it('says so when the list did not come, and tries again with the next letter', async () => {
+    show()
+    searchCities.mockRejectedValue(new Error('offline'))
+    typeCity('Springf')
+    expect(await screen.findByRole('alert')).toHaveTextContent('didn’t load')
+    searchCities.mockResolvedValue(SPRINGFIELDS)
+    typeCity('Springfi')
+    await screen.findByRole('listbox')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('does not show the answer to letters that are not there any more', async () => {
+    let late: (cities: unknown[]) => void = () => {}
+    show()
+    searchCities.mockReturnValue(new Promise((done) => (late = done)))
+    typeCity('Aust')
+    await waitFor(() => expect(searchCities).toHaveBeenCalledWith('Aust', { limit: 20 }))
+    typeCity('')
+    await act(async () => late(SPRINGFIELDS))
+    expect(screen.queryByRole('listbox')).toBeNull()
+  })
+
+  it('never looks for a stored city by itself', async () => {
+    show({ city: 'Austin, United States', latitude: 30.27, longitude: -97.74 })
+    fireEvent.focus(city())
+    await act(async () => new Promise((done) => setTimeout(done, 150)))
+    expect(searchCities.mock.calls).toEqual([['a', { limit: 1 }]])
+  })
+
+  it('has its Korean name on a Korean page', async () => {
+    // Loaded on demand. A busy machine needs seconds for the big table, so it comes before the clock runs.
+    await import('@/lib/cities/formatter')
+    show({ city: 'Seoul, South Korea', latitude: 37.57, longitude: 126.98 }, 'ko')
+    await waitFor(() => expect(draft.city).toBe('서울'))
+    expect(draft.latitude).toBe(37.57)
   })
 })
 

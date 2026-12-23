@@ -21,6 +21,8 @@ interface BirthWords {
   cityNote: string
   /** Under the city, when it was typed but not picked. */
   cityPick: string
+  /** When the list has no such city, or didn't come. */
+  cityProblem: Record<'none' | 'failed', string>
   /** What the list of cities is called, for a screen reader. */
   cities: string
 }
@@ -42,6 +44,10 @@ export const BIRTH_WORDS: Record<SiteLocale, BirthWords> = {
     cityExample: 'e.g. Chicago',
     cityNote: 'You can leave this out. It gives us the right time zone.',
     cityPick: 'Pick the city from the list, so we get the right time zone.',
+    cityProblem: {
+      none: 'We don’t have that city. Try a bigger one nearby.',
+      failed: 'The list of cities didn’t load. Please type it again.',
+    },
     cities: 'Cities',
   },
   ko: {
@@ -60,6 +66,10 @@ export const BIRTH_WORDS: Record<SiteLocale, BirthWords> = {
     cityExample: '예: 서울',
     cityNote: '비워 두어도 돼요. 시간대를 맞추는 데 써요.',
     cityPick: '목록에서 도시를 골라 주세요. 그래야 시간대가 맞아요.',
+    cityProblem: {
+      none: '목록에 없는 도시예요. 가까운 큰 도시를 골라 주세요.',
+      failed: '도시 목록을 불러오지 못했어요. 다시 입력해 주세요.',
+    },
     cities: '도시 목록',
   },
 }

@@ -2,10 +2,10 @@
 
 import { useId, useState, type FormEvent } from 'react'
 import { BirthFields, type BirthDraft } from '@/components/birth/paper/BirthFields'
+import { storedCity } from '@/components/birth/paper/cityName'
 import { Button } from '@/components/site/Button'
 import { Dialog } from '@/components/site/Dialog'
 import type { SiteLocale } from '@/components/site/links'
-import { localizeStoredCity } from '@/lib/cities/formatter'
 import { logger } from '@/lib/logger'
 import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import { PROFILE_WORDS } from '../words'
@@ -18,7 +18,7 @@ interface BirthWindowProps {
   onSaved: () => void
 }
 
-function draftOf(profile: MeProfile, locale: SiteLocale): BirthDraft {
+function draftOf(profile: MeProfile): BirthDraft {
   const { birthDate, birthTime, birthTimeUnknown } = profile
   const timeUnknown = isBirthTimeUnknown(birthTime, birthTimeUnknown)
   return {
@@ -27,7 +27,7 @@ function draftOf(profile: MeProfile, locale: SiteLocale): BirthDraft {
     // Somebody who hasn't told us anything yet isn't somebody who doesn't know the time.
     timeUnknown: timeUnknown && Boolean(birthDate),
     gender: genderOf(profile.gender),
-    city: localizeStoredCity(profile.birthCity, locale),
+    city: storedCity(profile.birthCity, profile.latitude != null),
     // Without these a save would wipe the place, and other pages would ask for the city again.
     latitude: profile.latitude ?? null,
     longitude: profile.longitude ?? null,
@@ -39,7 +39,7 @@ function draftOf(profile: MeProfile, locale: SiteLocale): BirthDraft {
 export default function BirthWindow({ locale, profile, onClose, onSaved }: BirthWindowProps) {
   const w = PROFILE_WORDS[locale]
   const formId = useId()
-  const [draft, setDraft] = useState(() => draftOf(profile, locale))
+  const [draft, setDraft] = useState(() => draftOf(profile))
   const [saving, setSaving] = useState(false)
   const [failed, setFailed] = useState(false)
 

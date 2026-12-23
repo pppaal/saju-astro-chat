@@ -4,9 +4,10 @@ import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import { splitCityDisplay, timeZoneLabel } from '@/components/birth/cityPickLabel'
 import { TextField } from '@/components/site/Field'
 import type { SiteLocale } from '@/components/site/links'
-import { useCitySearch } from '@/hooks/calendar/useCitySearch'
-import { formatCityForDropdown } from '@/lib/cities/formatter'
+import { timezoneFromCoordinates } from '@/lib/datetime/resolveTimezone'
 import styles from './birthFields.module.css'
+import { cityOf } from './cityName'
+import { useCities, type City } from './useCities'
 import { BIRTH_WORDS } from './words'
 
 export interface PickedCity {
@@ -21,56 +22,62 @@ export interface CityFieldProps {
   value: string
   /** null: there is a name, but no place on the map yet. */
   latitude?: number | null
-  onChange: (city: PickedCity) => void
+  onChange: (patch: Partial<PickedCity>) => void
 }
 
 /** Type a few letters, pick the city. Only a picked city has a time zone, and the field says so. */
 export function CityField({ locale, value, latitude, onChange }: CityFieldProps) {
   const w = BIRTH_WORDS[locale]
   const listId = useId()
-  const {
-    suggestions,
-    openSug: open,
-    setOpenSug: setOpen,
-    isUserTyping: typing,
-    cityErr,
-    handleCityInputChange,
-    handleCitySelect,
-  } = useCitySearch(locale)
+  /** Only what is typed now is searched for, never a stored city. */
+  const [typed, setTyped] = useState('')
+  const { cities, problem } = useCities(typed)
+  const [open, setOpen] = useState(false)
   const [marked, setMarked] = useState(-1)
-  const [focused, setFocused] = useState(false)
   /** Which one it was, with its state and time zone: Springfield is in Illinois and in Missouri. */
   const [picked, setPicked] = useState<string | null>(null)
 
-  // The last cities stay while the next ones are on their way, so nothing blinks between two letters.
-  const shown = focused && (open || typing) ? suggestions : []
-  type City = (typeof suggestions)[number]
+  const shown = open ? cities : []
   const nameOf = (hit: City) =>
-    (locale === 'ko' ? hit.displayKr : hit.displayEn) ||
-    formatCityForDropdown(hit.name, hit.country, locale)
+    (locale === 'ko' ? hit.displayKr : hit.displayEn) || cityOf(hit, locale)
 
   // There are more cities than fit: the arrow keys take the list along.
   useEffect(() => {
     document.getElementById(`${listId}-${marked}`)?.scrollIntoView({ block: 'nearest' })
   }, [listId, marked])
 
+  // Only a Korean page loads the Korean names, for a city that was stored in English.
+  useEffect(() => {
+    if (locale !== 'ko' || typeof latitude !== 'number' || /[가-힣]/.test(value)) return
+    let gone = false
+    import('@/lib/cities/formatter').then(
+      ({ localizeStoredCity }) => {
+        if (!gone) onChange({ city: localizeStoredCity(value, 'ko') })
+      },
+      () => undefined // The English name stays.
+    )
+    return () => {
+      gone = true
+    }
+    // The parent hands over a new function each time.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locale, latitude, value])
+
   const type = (city: string) => {
-    setPicked(null)
+    setTyped(city)
+    setOpen(true)
     setMarked(-1)
-    handleCityInputChange(city)
+    setPicked(null)
     onChange({ city, latitude: null, longitude: null, timeZone: null })
   }
 
   const pick = (hit: City) => {
-    const { name, country, lat, lon, timezone = null } = handleCitySelect(hit)
-    setPicked(nameOf(hit) + (timezone ? ` · ${timeZoneLabel(timezone, locale)}` : ''))
+    const timeZone = hit.timezone ?? timezoneFromCoordinates(hit.lat, hit.lon)
+    setTyped('')
+    setOpen(false)
     setMarked(-1)
-    onChange({
-      city: formatCityForDropdown(name, country, locale),
-      latitude: lat,
-      longitude: lon,
-      timeZone: timezone,
-    })
+    setPicked(nameOf(hit) + (timeZone ? ` · ${timeZoneLabel(timeZone, locale)}` : ''))
+    onChange({ city: cityOf(hit, locale), latitude: hit.lat, longitude: hit.lon, timeZone })
   }
 
   const onKeyDown = (event: KeyboardEvent) => {
@@ -97,7 +104,7 @@ export function CityField({ locale, value, latitude, onChange }: CityFieldProps)
       <TextField
         label={w.city}
         hint={picked ?? (notPicked ? w.cityPick : value ? undefined : w.cityNote)}
-        error={cityErr ?? undefined}
+        error={problem ? w.cityProblem[problem] : undefined}
         value={value}
         placeholder={w.cityExample}
         autoComplete="off"
@@ -107,11 +114,8 @@ export function CityField({ locale, value, latitude, onChange }: CityFieldProps)
         aria-controls={shown.length ? listId : undefined}
         aria-activedescendant={shown[marked] ? `${listId}-${marked}` : undefined}
         onChange={(event) => type(event.target.value)}
-        onFocus={() => {
-          setFocused(true)
-          setOpen(suggestions.length > 0)
-        }}
-        onBlur={() => setFocused(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
       />
       {shown.length > 0 && (

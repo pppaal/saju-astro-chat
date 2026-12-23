@@ -16,7 +16,6 @@ import { Button, buttonLook } from '@/components/site/Button'
 import { TextField } from '@/components/site/Field'
 import type { SiteLocale } from '@/components/site/links'
 import { Loading } from '@/components/site/Loading'
-import { localizeStoredCity } from '@/lib/cities/formatter'
 import { logger } from '@/lib/logger'
 import {
   birthInfoFromQuery,
@@ -26,6 +25,7 @@ import {
 } from '../birthRouteFailure'
 import { BirthFields, EMPTY_BIRTH, type BirthDraft } from './BirthFields'
 import styles from './birthStart.module.css'
+import { storedCity } from './cityName'
 import { START_WORDS } from './words'
 
 /** As /api/me/profile and /api/me/circle write down a birthday. */
@@ -60,11 +60,11 @@ const infoOf = (saved: SavedBirth): StoredBirthInfo | null => {
   }
 }
 
-const draftOf = (info: StoredBirthInfo, locale: SiteLocale): BirthDraft => ({
+const draftOf = (info: StoredBirthInfo): BirthDraft => ({
   birthDate: info.birthDate,
   ...timeToState(info.birthTime, info.birthTimeUnknown),
   gender: normGender(info.gender),
-  city: localizeStoredCity(info.city, locale),
+  city: storedCity(info.city, typeof info.latitude === 'number'),
   latitude: info.latitude ?? null,
   longitude: info.longitude ?? null,
   timeZone: info.timeZone ?? null,
@@ -126,7 +126,7 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
   const left = useRef('')
 
   const fill = (info: StoredBirthInfo) => {
-    setBirth(draftOf(info, locale))
+    setBirth(draftOf(info))
     setName(info.name ?? '')
   }
 
@@ -167,7 +167,6 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
     return () => {
       gone = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status])
 
   const submit = async (event: FormEvent) => {
