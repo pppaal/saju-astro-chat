@@ -1,0 +1,17 @@
+/* From 1024px the sheet with the same button stands beside the result, in the first screen. */
+@media (min-width: 1024px) {
+  .first {
+    display: none;
+  }
+}
+
+.result {
+  display: grid;
+  gap: var(--site-gap-5);
+  grid-template-columns: minmax(0, 1fr);
+  max-width: var(--site-width-text); /* as wide as the sheet below it */
+}
+
+.result > * {
+  margin: 0;
+}

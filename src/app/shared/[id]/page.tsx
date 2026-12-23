@@ -1,11 +1,12 @@
 import { headers } from 'next/headers'
+import { SharedFrame } from '@/components/personal/SharedFrame'
 import { getServerLocale } from '@/components/seo/SEO'
 import { ERROR_WORDS } from '@/components/site/errorWords'
-import { NextStep } from '@/components/site/NextStep'
-import type { NextStepTopic } from '@/components/site/nextSteps'
+import { NEXT_STEPS, type NextStepTopic } from '@/components/site/nextSteps'
 import { Notice } from '@/components/site/Notice'
 import { Section } from '@/components/site/Section'
 import { SitePage } from '@/components/site/SitePage'
+import { StepSheet } from '@/components/site/StepSheet'
 import { idParamSchema } from '@/lib/api/zodValidation'
 import { prisma } from '@/lib/db/prisma'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
@@ -13,7 +14,7 @@ import { logger } from '@/lib/logger'
 import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
 import { CountVisit } from './CountVisit'
-import styles from './shared.module.css'
+import { Told } from './Told'
 import { SHARED_WORDS, type SharedProblem } from './words'
 
 export const dynamic = 'force-dynamic'
@@ -77,24 +78,27 @@ export default async function SharedResultPage({ params }: { params: Promise<{ i
   }
 
   const { resultType, title, description } = shared
+  const topic = nextTopic(resultType)
+  const { href, [locale]: step } = NEXT_STEPS[topic]
+  const button = { href, label: topic === 'year' ? w.preview : step.button }
   return (
-    <SitePage
+    <SharedFrame
       locale={locale}
       title={w.kinds[resultType] ?? w.other}
       lead={resultType === 'year-report' ? w.fromReport : w.from}
-      width="text"
-      action={null}
+      button={button}
+      next={
+        <StepSheet
+          title={step.title}
+          text={step.text}
+          button={button}
+          note={step.note}
+          also={{ href: '/free', label: w.free }}
+        />
+      }
     >
-      <Section title={title}>
-        {description && <p className={styles.words}>{description}</p>}
-      </Section>
-      <NextStep
-        topic={nextTopic(resultType)}
-        locale={locale}
-        also={{ href: '/free', label: w.free }}
-        wide
-      />
+      <Section title={w.theirs(title)}>{description && <Told text={description} />}</Section>
       <CountVisit id={id} />
-    </SitePage>
+    </SharedFrame>
   )
 }

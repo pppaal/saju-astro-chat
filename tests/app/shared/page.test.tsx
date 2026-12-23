@@ -12,12 +12,18 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/shared/abc123' }))
 
 import SharedResultPage from '@/app/shared/[id]/page'
 import { I18nProvider } from '@/i18n/I18nProvider'
+import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
+import { buildYearReportShare } from '@/lib/destiny/yearReport/share'
 import { axe } from '../../a11y/axe-helper'
 
 const REPORT = {
   resultType: 'year-report',
-  title: 'My 2027 year report',
-  description: 'A year to build.\nMy focus for 2027: rest' as string | null,
+  title: 'Your 2027 Fire Goat Year',
+  description: `In 2027 the year meets your day master.
+
+Months to watch:
+• May 5 – Jun 4 — a union with your year pillar — a cooperative bond
+• Sep 7 – Oct 7 — a union with your month pillar` as string | null,
   expiresAt: null as Date | null,
 }
 
@@ -44,18 +50,66 @@ afterEach(() => {
 })
 
 describe('a link that works', () => {
-  it('shows what was shared and that it is somebody else’s, with its own line breaks', async () => {
+  it('says what it is and whose it is, and shows the way to one’s own before the reading', async () => {
+    vi.stubEnv('YEAR_REPORT_2027', 'on')
     const { container } = await open()
     expect(heading()).toHaveTextContent('2027 Year Report')
-    expect(screen.getByText(/^Someone shared their 2027 with you/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'My 2027 year report' })).toBeInTheDocument()
-    expect(screen.getByText(/A year to build\./).textContent).toBe(REPORT.description)
+    expect(
+      screen.getByText(/^Someone shared their 2027 with you.*the “you” in it is them/)
+    ).toBeInTheDocument()
+    const reading = screen.getByRole('region', { name: 'Their 2027 Fire Goat Year' })
+    const [button] = screen.getAllByRole('link', { name: 'Preview your 2027 free' })
+    expect(button.compareDocumentPosition(reading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect((await axe(container)).violations).toEqual([])
+  })
+
+  it('sets the months in rows', async () => {
+    await open()
+    expect(screen.getByText('In 2027 the year meets your day master.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Months to watch' })).toBeInTheDocument()
+    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual([
+      'May 5 – Jun 4',
+      'Sep 7 – Oct 7',
+    ])
+    expect(screen.getAllByRole('definition').map((why) => why.textContent)).toEqual([
+      'A union with your year pillar — a cooperative bond',
+      'A union with your month pillar',
+    ])
+  })
+
+  it('knows the shape of the reports that are shared today', async () => {
+    const facts = await buildYearReportFacts(
+      {
+        birthDate: '1992-04-08',
+        birthTime: '09:30',
+        gender: 'female',
+        timezone: 'America/Chicago',
+      },
+      { now: new Date('2026-12-23T18:00:00Z'), targetYear: 2027, astro: false }
+    )
+    find.mockResolvedValue({ ...REPORT, ...buildYearReportShare(facts, 'en') })
+    const { container } = await open()
+    expect(screen.getByRole('region', { name: /^Their 2027/ })).toBeInTheDocument()
+    expect(screen.getAllByRole('term').length).toBeGreaterThan(0)
+    expect(container).not.toHaveTextContent('•')
+  })
+
+  it('keeps the line breaks of anything else', async () => {
+    const description = 'The Star, upright.\nHope returns.\n• rest'
+    find.mockResolvedValue({
+      ...REPORT,
+      resultType: 'tarot',
+      title: 'My tarot reading',
+      description,
+    })
+    await open()
+    expect(screen.getByRole('region', { name: 'Their tarot reading' })).toBeInTheDocument()
+    expect(screen.getByText(/^The Star/).textContent).toBe(description)
   })
 
   it('has all of it in the first answer, before any script', async () => {
     const html = renderToStaticMarkup(await page())
-    for (const words of ['Someone shared their 2027', 'My 2027 year report', 'A year to build.'])
+    for (const words of ['Someone shared their 2027', 'Their 2027 Fire Goat Year', 'May 5 – Jun 4'])
       expect(html).toContain(words)
     expect(fetch).not.toHaveBeenCalled()
   })
@@ -70,7 +124,7 @@ describe('a link that works', () => {
     vi.stubEnv('YEAR_REPORT_2027', sold)
     find.mockResolvedValue({ ...REPORT, resultType, description: null })
     await open()
-    expect(places()).toEqual([place, '/free'])
+    expect(places()).toEqual([place, place, '/free'])
     // One clear way on: no second button in the header.
     expect(screen.queryByRole('link', { name: 'Try it free' })).not.toBeInTheDocument()
   })

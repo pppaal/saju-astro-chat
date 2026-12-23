@@ -1,4 +1,11 @@
-/* The words come as plain text with its own line breaks. */
+/* The words come as plain text with line breaks of their own. */
 .words {
   white-space: pre-line;
+}
+
+.heading {
+  margin: var(--site-gap-5) 0 var(--site-gap-3);
+  color: var(--site-ink);
+  font-family: var(--site-serif);
+  font-weight: 500;
 }
