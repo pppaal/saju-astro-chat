@@ -5,7 +5,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { generateJsonLd } from '@/components/seo/SEO'
+import { generateJsonLd, SERVICE_FAQS } from '@/components/seo/SEO'
+import { KO_ENABLED } from '@/i18n/localeSwitch'
 import {
   COMPANY_DESCRIPTION,
   HOME_DESCRIPTION,
@@ -111,6 +112,14 @@ describe('articles', () => {
       `${BASE}/blog`,
       `${BASE}/tarot/cards`,
     ])
+  })
+})
+
+describe('the questions about us', () => {
+  it('name Korean as a language of the site only while people can choose it', () => {
+    // "Korean saju" is what we read, not a language, so only the claim itself is looked for.
+    const saysKorean = /(in|and) Korean( and English)?\b(?! saju)/
+    expect(saysKorean.test(JSON.stringify(SERVICE_FAQS))).toBe(KO_ENABLED)
   })
 })
 

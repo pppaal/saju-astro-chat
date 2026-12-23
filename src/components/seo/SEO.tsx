@@ -437,7 +437,7 @@ export const SERVICE_FAQS = {
     {
       question: 'What is DestinyPal?',
       answer:
-        'DestinyPal is an AI self-understanding platform that combines Eastern Saju (Four Pillars), Western astrology, and tarot to give personalized, reflective readings in Korean and English.',
+        'DestinyPal is an AI self-understanding platform that combines Eastern Saju (Four Pillars), Western astrology, and tarot to give personalized, reflective readings.',
     },
     {
       question: 'Does DestinyPal predict the future?',
@@ -446,7 +446,10 @@ export const SERVICE_FAQS = {
     },
     {
       question: 'What languages does DestinyPal support?',
-      answer: 'DestinyPal is fully available in Korean and English.',
+      // The same answer as on /faq. Korean comes back with the switch.
+      answer: KO_ENABLED
+        ? 'DestinyPal is available in English and Korean.'
+        : 'DestinyPal is currently available in English.',
     },
     {
       question: 'Is my birth data kept private?',
