@@ -29,7 +29,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 
 const { calculateNatalChart, toChart } = await import('@/lib/astrology/foundation/astrologyService')
-const { calculateOuterPlanetMilestones } =
+const { calculateFourthJupiterReturn, calculateOuterPlanetMilestones } =
   await import('@/lib/calendar-engine/lifecycle/outerMilestones')
 const { currentManAge } = await import('@/lib/datetime/currentAge')
 
@@ -126,7 +126,14 @@ async function milestonesFor(date: string, time = '12:00', place = SEOUL) {
       location: { latitude: place.lat, longitude: place.lon, timeZone: place.tz },
     },
   } as unknown as NatalArg
-  return { birthMs, year, month, day, milestones: await calculateOuterPlanetMilestones(natal) }
+  return {
+    birthMs,
+    year,
+    month,
+    day,
+    milestones: await calculateOuterPlanetMilestones(natal),
+    fourthJupiter: await calculateFourthJupiterReturn(natal),
+  }
 }
 
 /** Every zero of wrap180(λ(t) − λ₀ − angle) in [fromMs, toMs] (5-day scan + bisection). */
@@ -216,6 +223,29 @@ describeRealEphemeris('calculateOuterPlanetMilestones — real ephemeris', () =>
       expect(misses).toEqual([])
     })
   }
+
+  // 네 번째 목성 회귀는 상담사의 평생 지도만 쓴다 — 캘린더가 읽는 목록에 들어가면 캘린더 신호·점수가 바뀐다.
+  it('fourth Jupiter return: the first exact pass at 47, and never in the list the calendar reads', async () => {
+    const misses: string[] = []
+    for (const date of BIRTHS) {
+      const { birthMs, milestones, fourthJupiter: m } = await milestonesFor(date)
+      expect(milestones.map((x) => x.kind as string)).not.toContain('jupiter_return_4')
+      const ref = firstExactPass(
+        'Jupiter',
+        lonAt('Jupiter', birthMs),
+        birthMs + 45 * YEAR_MS,
+        birthMs + 52 * YEAR_MS
+      )
+      if (m?.kind !== 'jupiter_return_4' || !m.exactDateISO) {
+        misses.push(`${date}: no milestone`)
+        continue
+      }
+      const errDays = Math.abs(Date.parse(`${m.exactDateISO}T12:00:00+09:00`) - ref) / DAY_MS
+      if (errDays > 2) misses.push(`${date}: ${m.exactDateISO} vs ${new Date(ref).toISOString()}`)
+      if (m.age !== 47) misses.push(`${date}: age ${m.age}`)
+    }
+    expect(misses).toEqual([])
+  })
 
   it('a short double pass around a station is the first pass, not the one months later', async () => {
     // Jupiter crosses the degree and turns back within one 5-day step. The old scan skipped both

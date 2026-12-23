@@ -48,8 +48,20 @@ import { logger } from '@/lib/logger'
 import type { NatalContext } from '../context/types'
 import type { AstroLifecycleEventKind, LifecycleMilestone } from './astroLifecycle'
 
-interface Target {
-  kind: AstroLifecycleEventKind
+/**
+ * 상담사의 평생 지도가 싣는 마디 — 캘린더의 마디 전부 + 네 번째 목성 회귀(만 47세). 캘린더 화면·
+ * 신호·점수는 네 번째 회귀를 쓰지 않으므로 kind 를 캘린더 union 에 넣지 않고 따로 잰다
+ * (calculateFourthJupiterReturn) — 캘린더 출력은 그대로다.
+ */
+export type LifeMilestoneKind = AstroLifecycleEventKind | 'jupiter_return_4'
+
+/** 한 마디의 실측 — LifecycleMilestone 과 같은 칸, kind 만 다르다. */
+export type MeasuredMilestone<K extends LifeMilestoneKind> = Omit<LifecycleMilestone, 'kind'> & {
+  kind: K
+}
+
+interface Target<K extends LifeMilestoneKind = AstroLifecycleEventKind> {
+  kind: K
   planet: string
   /** 목표각 (트랜짓 − 본명) — 0 회귀 · 90 상현 사각 · 180 마주봄. */
   angle: 0 | 90 | 180
@@ -176,6 +188,16 @@ const TARGETS: Target[] = [
     maxRate: 0.1,
   },
 ]
+
+// 47.1–47.8세(1900–2050 출생, 달마다 세 날 = 5,436건, 빠진 출생 없음) — 상담사 평생 지도 전용.
+const FOURTH_JUPITER_RETURN: Target<'jupiter_return_4'> = {
+  kind: 'jupiter_return_4',
+  planet: 'Jupiter',
+  angle: 0,
+  window: [45, 51],
+  stepDays: 5,
+  maxRate: 0.3,
+}
 
 const DAYS_PER_YEAR = 365.25
 /** 한 스캔 간격에 실제 0 교차라면 f 가 움직일 수 있는 최대 폭(°) — 목성 5일 ≈ 1.3°.
@@ -390,8 +412,10 @@ function localDateISO(ms: number, timeZone: string): string {
 }
 
 // 본명당 결과 메모 — 마일스톤은 본명 순수 함수(now 무관)라 프로세스 수명 동안 유효.
-const _memo = new Map<string, LifecycleMilestone[]>()
 const _MEMO_MAX = 256
+type Memo<K extends LifeMilestoneKind> = Map<string, MeasuredMilestone<K>[]>
+const _memo: Memo<AstroLifecycleEventKind> = new Map()
+const _memoFourth: Memo<'jupiter_return_4'> = new Map()
 
 /**
  * 본명 → 생애 마디 실측 목록(LifecycleMilestone — 첫 통과·마지막 통과·통과 창).
@@ -401,6 +425,25 @@ const _MEMO_MAX = 256
 export async function calculateOuterPlanetMilestones(
   natal: NatalContext
 ): Promise<LifecycleMilestone[]> {
+  return measureTargets(natal, TARGETS, _memo)
+}
+
+/**
+ * 네 번째 목성 회귀 — 다른 마디와 같은 방법·같은 규칙(못 재면 null). 상담사만 쓴다: 캘린더가 읽는
+ * calculateOuterPlanetMilestones 의 결과에는 넣지 않는다.
+ */
+export async function calculateFourthJupiterReturn(
+  natal: NatalContext
+): Promise<MeasuredMilestone<'jupiter_return_4'> | null> {
+  return measureTargets(natal, [FOURTH_JUPITER_RETURN], _memoFourth)[0] ?? null
+}
+
+/** 목표 목록 → 실측 마디(첫 통과·마지막 통과·통과 창). 본명당 한 번(memo). */
+function measureTargets<K extends LifeMilestoneKind>(
+  natal: NatalContext,
+  targets: readonly Target<K>[],
+  memo: Memo<K>
+): MeasuredMilestone<K>[] {
   const input = natal.input
   const birthYear = input?.year
   const loc = natal.astro?.location
@@ -412,7 +455,7 @@ export async function calculateOuterPlanetMilestones(
 
   const lonSig = chart.planets.map((p) => `${p.name}:${Math.round(p.longitude)}`).join(',')
   const memoKey = `${birthYear}-${birthMonth}-${birthDate} ${input.hour ?? ''}:${input.minute ?? ''}|${timeZone}|${loc.latitude},${loc.longitude}|${lonSig}`
-  const hit = _memo.get(memoKey)
+  const hit = memo.get(memoKey)
   if (hit) return hit
 
   // 출생 순간(UT JD) — 차트 meta 가 있으면 그것, 없으면 본명 입력에서 환산.
@@ -460,8 +503,8 @@ export async function calculateOuterPlanetMilestones(
   }
 
   const isoOf = (jd: number) => new Date(jdToMs(jd)).toISOString()
-  const out: LifecycleMilestone[] = []
-  for (const t of TARGETS) {
+  const out: MeasuredMilestone<K>[] = []
+  for (const t of targets) {
     const natalLon = natalLonByPlanet.get(t.planet)
     const planetId = planetIds[t.planet] ?? extraIds[t.planet]
     if (natalLon == null || planetId == null) continue
@@ -511,10 +554,10 @@ export async function calculateOuterPlanetMilestones(
     }
   }
 
-  if (_memo.size >= _MEMO_MAX) {
-    const oldest = _memo.keys().next().value
-    if (oldest !== undefined) _memo.delete(oldest)
+  if (memo.size >= _MEMO_MAX) {
+    const oldest = memo.keys().next().value
+    if (oldest !== undefined) memo.delete(oldest)
   }
-  _memo.set(memoKey, out)
+  memo.set(memoKey, out)
   return out
 }
