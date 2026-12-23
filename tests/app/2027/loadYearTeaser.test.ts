@@ -161,6 +161,27 @@ describe('loadYearTeaser', () => {
     expect(charge).not.toHaveBeenCalled()
   })
 
+  it('signed-in owner of a completed report for this birth → owned.reportId (open it, no second purchase)', async () => {
+    const first = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
+    if (first.kind !== 'ok') throw new Error(first.kind)
+    expect(first.owned).toEqual({ reportId: null, hasAny: false })
+    const hash = normalizeYearReportInput(first.birth, 'America/New_York', 2027).inputHash
+    owner.session = { user: { id: 'user-A' } }
+    owner.rows = [
+      { id: 'yr_other', inputHash: 'another-birth', status: 'completed' },
+      { id: 'yr_done', inputHash: hash, status: 'completed' },
+    ]
+    const r = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
+    if (r.kind !== 'ok') throw new Error(r.kind)
+    expect(r.owned).toEqual({ reportId: 'yr_done', hasAny: true })
+    // 실패·진행 중인 시도는 "산 리포트"가 아니다.
+    owner.rows = [{ id: 'yr_fail', inputHash: hash, status: 'failed' }]
+    const r2 = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
+    if (r2.kind !== 'ok') throw new Error(r2.kind)
+    expect(r2.owned).toEqual({ reportId: null, hasAny: false })
+    expect(charge).not.toHaveBeenCalled()
+  })
+
   it('a city name without its coordinates (accounts filled before) → the landing as today, not a second calendar to buy', async () => {
     const birth = {
       birthDate: '1988-11-02',
@@ -182,27 +203,6 @@ describe('loadYearTeaser', () => {
     // 도시를 정말 모르는 사람은 바로 연다.
     sessionBirth.current = { ...saved, place: null }
     expect((await loadYearTeaser({ vtz: 'America/New_York' }, NOW)).kind).toBe('ok')
-  })
-
-  it('signed-in owner of a completed report for this birth → owned.reportId (open it, no second purchase)', async () => {
-    const first = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
-    if (first.kind !== 'ok') throw new Error(first.kind)
-    expect(first.owned).toEqual({ reportId: null, hasAny: false })
-    const hash = normalizeYearReportInput(first.birth, 'America/New_York', 2027).inputHash
-    owner.session = { user: { id: 'user-A' } }
-    owner.rows = [
-      { id: 'yr_other', inputHash: 'another-birth', status: 'completed' },
-      { id: 'yr_done', inputHash: hash, status: 'completed' },
-    ]
-    const r = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
-    if (r.kind !== 'ok') throw new Error(r.kind)
-    expect(r.owned).toEqual({ reportId: 'yr_done', hasAny: true })
-    // 실패·진행 중인 시도는 "산 리포트"가 아니다.
-    owner.rows = [{ id: 'yr_fail', inputHash: hash, status: 'failed' }]
-    const r2 = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
-    if (r2.kind !== 'ok') throw new Error(r2.kind)
-    expect(r2.owned).toEqual({ reportId: null, hasAny: false })
-    expect(charge).not.toHaveBeenCalled()
   })
 
   it('anonymous query builds are IP rate limited', async () => {
