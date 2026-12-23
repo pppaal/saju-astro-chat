@@ -546,7 +546,7 @@ html:has(.screen) {
 
 .facts > div {
   display: grid;
-  grid-template-columns: 8.5rem minmax(0, 1fr);
+  grid-template-columns: clamp(6.25rem, 36%, 8.5rem) minmax(0, 1fr);
   gap: var(--site-gap-3);
   padding-block: 9px;
   border-top: var(--site-line-thin);
