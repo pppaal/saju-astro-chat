@@ -1,0 +1,74 @@
+/* The same sheet as StepSheet, with room for questions to start with. */
+.ask {
+  display: grid;
+  gap: var(--site-gap-4);
+  margin-top: var(--site-gap-7);
+  padding: var(--site-gap-5);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+}
+
+.ask h2,
+.ask p {
+  margin: 0;
+}
+
+.ask h2 + p,
+.ask .note {
+  margin-top: var(--site-gap-3);
+}
+
+.ask .note {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+.starts ul {
+  margin: var(--site-gap-2) 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--site-line-thin);
+}
+
+.starts li {
+  border-bottom: var(--site-line-thin);
+}
+
+.starts li:last-child {
+  border-bottom: 0;
+}
+
+.starts a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--site-gap-4);
+  min-height: 48px;
+  padding-block: 11px;
+  color: var(--site-ink);
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.starts a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.starts svg {
+  flex: none;
+}
+
+@media (min-width: 768px) {
+  .ask {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+    gap: var(--site-gap-5) var(--site-gap-7);
+    align-items: center;
+    padding: var(--site-gap-6);
+  }
+
+  .starts {
+    grid-column: 1 / -1;
+  }
+}

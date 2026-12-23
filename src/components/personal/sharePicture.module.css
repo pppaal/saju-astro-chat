@@ -1,0 +1,81 @@
+/* A picture, not a page: fixed sizes in the pixels of the file. */
+.sheet {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 40px;
+  box-sizing: border-box;
+  width: 1080px;
+  height: 1080px;
+  padding: 64px 72px;
+  background: var(--site-paper);
+  color: var(--site-ink-2);
+  font-size: 34px;
+  line-height: 1.4;
+  text-align: left;
+}
+
+/* Instagram lays its own buttons over the top and the bottom of a story. */
+.sheet[data-tall] {
+  height: 1920px;
+  padding: 250px 84px;
+  font-size: 40px;
+}
+
+.sheet p {
+  margin: 0;
+}
+
+.head,
+.foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 32px;
+  color: var(--site-ink);
+}
+
+.head {
+  padding-bottom: 24px;
+  border-bottom: 3px solid var(--site-ink);
+}
+
+.head span:first-child {
+  font-weight: 600;
+}
+
+.head span + span {
+  color: var(--site-ink-3);
+}
+
+.foot {
+  padding-top: 24px;
+  border-top: 3px solid var(--site-ink);
+}
+
+.foot b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.middle {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 20px;
+}
+
+.label {
+  color: var(--site-seal-deep);
+  font-weight: 600;
+}
+
+.title {
+  color: var(--site-ink);
+  font: 500 84px/1.05 var(--site-serif);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.sheet[data-tall] .title {
+  font-size: 104px;
+}
