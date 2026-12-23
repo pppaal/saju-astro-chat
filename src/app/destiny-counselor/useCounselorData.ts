@@ -88,6 +88,7 @@ export function useCounselorData(sp: SearchParams) {
       longitude: stored.longitude,
     }
   })
+  const forgetBirth = useCallback(() => setProfileFallback({}), [])
   const [profileLoading, setProfileLoading] = useState(!hasUrlBirthInfo)
 
   useEffect(() => {
@@ -620,6 +621,10 @@ export function useCounselorData(sp: SearchParams) {
     chatSessionId,
     handleSaveMessage,
     parsedParams,
+    /** 방문자 본인의 생년 정보(계정 > 이 기기) — 지금 보는 사람이 본인인지 가릴 때만. URL 생년 진입이면 비어 있다. */
+    ownBirth: profileFallback,
+    /** 본인 생년 정보를 지운 뒤 — 이 페이지에 남은 값도 비운다. */
+    forgetBirth,
     // 재개 subject 로딩 중에도 게이트(생일 폼)를 띄우지 않도록 loading 에 포함.
     profileLoading: profileLoading || resolvingSubject,
   }
