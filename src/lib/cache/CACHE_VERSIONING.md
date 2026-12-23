@@ -36,7 +36,8 @@ Rules:
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
 - **Write the reason next to the bump.** Every value has a dated history comment.
 - `dataRetention` deletes `NatalContextCache` rows whose `engineSignature` is not the current
-  `CALENDAR_ENGINE_VERSION`.
+  `CALENDAR_ENGINE_VERSION`, and `CalendarBuildCache` rows whose `monthKey` does not start with the
+  current `CALENDAR_ROW_PREFIX`. So a bump clears the old rows of both tables the next night.
 
 Keys that vary by request state carry that state too: `/api/saju` adds `:tu` for time-unknown
 requests, the calendar `birthKey` folds the time-unknown and city-unknown flags, and the in-process
@@ -137,6 +138,11 @@ Only what somebody reads again is stored:
 | day with its proofs | (not stored since December 2026)     |         | rebuilt on each visit of `/destiny` and the old screen                                                         |
 
 `NatalContextCache` rows are not packed: it would save about a fifth.
+
+The nightly `dataRetention` job keeps calendar rows for 35 days and deletes at once what today's code
+cannot read (another prefix). Deleting rows does not make a Postgres table smaller on disk, so rows from
+before the packing are cleared once by emptying the whole table (`src/lib/db/emptyCalendarTable.ts`);
+it only stores results that can be worked out again.
 
 ### Plain month rows (`CALENDAR_V2`, `src/app/calendar/plainMonthServer.ts`)
 

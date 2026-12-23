@@ -4,7 +4,8 @@
  * 계약: ① 보존기간이 지난 행만 대상으로 삼고(경계 where 검증) ② id 배치로
  * 지우며 배치 캡을 지키고 ③ 테이블별로 fail-soft(한 테이블 실패가 다른
  * 테이블 스윕을 막지 않음) ④ NatalContextCache 는 현행 엔진 버전을 지우지
- * 않는다(옛 버전 고아만).
+ * 않는다(옛 버전 고아만) ⑤ CalendarBuildCache 는 35일 지난 행과 이 코드가 읽지 못하는
+ * 행(옛 형식 · 옛 엔진)을 지운다.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
@@ -22,11 +23,11 @@ const mockDeleteMany = {
   sharedResult: vi.fn(),
   stripeEventLog: vi.fn(),
 }
-const mockQueryRawUnsafe = vi.fn()
+const emptyCalendarTable = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/db/emptyCalendarTable', () => ({ emptyCalendarTable }))
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
-    $queryRawUnsafe: (...a: unknown[]) => mockQueryRawUnsafe(...a),
     pageView: {
       findMany: (...a: unknown[]) => mockFindMany.pageView(...a),
       deleteMany: (...a: unknown[]) => mockDeleteMany.pageView(...a),
@@ -55,7 +56,8 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { sweepDataRetention, RETENTION } from '@/lib/db/dataRetention'
-import { CALENDAR_ENGINE_VERSION } from '@/lib/calendar-engine/persistence'
+import { CALENDAR_ENGINE_VERSION } from '@/lib/cache/engineVersions'
+import { CALENDAR_ROW_PREFIX } from '@/lib/calendar-engine/blobCodec'
 
 const NOW = new Date('2026-07-05T00:00:00Z')
 const DAY_MS = 86_400_000
@@ -67,7 +69,7 @@ function ids(n: number, prefix: string) {
 beforeEach(() => {
   for (const m of Object.values(mockFindMany)) m.mockReset().mockResolvedValue([])
   for (const m of Object.values(mockDeleteMany)) m.mockReset().mockResolvedValue({ count: 0 })
-  mockQueryRawUnsafe.mockReset().mockResolvedValue([])
+  emptyCalendarTable.mockReset().mockResolvedValue('not needed')
 })
 
 describe('sweepDataRetention', () => {
@@ -131,21 +133,51 @@ describe('sweepDataRetention', () => {
     expect(r.expiredSharesDeleted).toBe(1)
   })
 
-  it('연(year) 셀 블롭 — monthKey ~ ^\\d{4}: 인 대형 행을 정리(감사)', async () => {
-    mockQueryRawUnsafe.mockResolvedValueOnce(ids(2, 'y')).mockResolvedValue([])
-    mockDeleteMany.calendarBuildCache.mockResolvedValue({ count: 2 })
+  describe('CalendarBuildCache', () => {
+    const oldAge = { builtAt: { lt: new Date(NOW.getTime() - 35 * DAY_MS) } }
 
-    const r = await sweepDataRetention(NOW)
+    it('35일 지난 행과, 이 코드가 읽지 못하는 행(옛 형식 · 옛 엔진)을 지운다', async () => {
+      mockFindMany.calendarBuildCache.mockResolvedValueOnce(ids(2, 'c')).mockResolvedValue([])
+      mockDeleteMany.calendarBuildCache.mockResolvedValue({ count: 2 })
 
-    // 연 sentinel 정규식으로 골라 지운다(월 `YYYY-MM:`·일 `day:` 는 제외됨).
-    expect(mockQueryRawUnsafe).toHaveBeenCalled()
-    const sql = String(mockQueryRawUnsafe.mock.calls[0][0])
-    expect(sql).toContain('monthKey')
-    expect(sql).toContain('^[0-9]{4}:')
-    expect(mockDeleteMany.calendarBuildCache).toHaveBeenCalledWith({
-      where: { id: { in: ['y0', 'y1'] } },
+      const r = await sweepDataRetention(NOW)
+
+      expect(RETENTION.calendarCacheDays).toBe(35)
+      // 읽을 수 있는 키는 저장 형식 + 현행 엔진 버전으로 시작한다 — 'br1:v21:' 처럼.
+      expect(CALENDAR_ROW_PREFIX).toBe(`br1:${CALENDAR_ENGINE_VERSION}:`)
+      expect(mockFindMany.calendarBuildCache).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { OR: [oldAge, { NOT: { monthKey: { startsWith: CALENDAR_ROW_PREFIX } } }] },
+          select: { id: true },
+        })
+      )
+      expect(mockDeleteMany.calendarBuildCache).toHaveBeenCalledWith({
+        where: { id: { in: ['c0', 'c1'] } },
+      })
+      expect(r.calendarCacheDeleted).toBe(2)
+      expect(r.calendarCacheEmptied).toBe(false)
     })
-    expect(r.yearBlobsDeleted).toBe(2)
+
+    it('표를 한 번 비우는 일은 지우기보다 먼저 하고, 결과에 적는다', async () => {
+      emptyCalendarTable.mockResolvedValue('emptied')
+      const r = await sweepDataRetention(NOW)
+      expect(emptyCalendarTable.mock.invocationCallOrder[0]).toBeLessThan(
+        mockFindMany.calendarBuildCache.mock.invocationCallOrder[0]
+      )
+      expect(r.calendarCacheEmptied).toBe(true)
+    })
+
+    it('비우지 못한 밤엔 옛 행을 남겨 둔다 — 지워 버리면 다음 밤에 표를 비울 이유가 사라진다', async () => {
+      emptyCalendarTable.mockResolvedValue('failed')
+      const r = await sweepDataRetention(NOW)
+      expect(mockFindMany.calendarBuildCache).toHaveBeenCalledWith(
+        expect.objectContaining({ where: oldAge })
+      )
+      expect(r.calendarCacheEmptied).toBe(false)
+      // 나머지 정리는 그대로 한다.
+      expect(mockFindMany.sharedResult).toHaveBeenCalled()
+      expect(mockFindMany.stripeEventLog).toHaveBeenCalled()
+    })
   })
 
   it('StripeEventLog — 1년 지난 dedupe 로그만 정리', async () => {
