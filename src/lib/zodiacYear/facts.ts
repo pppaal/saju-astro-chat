@@ -173,7 +173,7 @@ export function addDays(day: Day, count: number): Day {
   return new Date(Date.parse(`${day}T12:00:00Z`) + count * 86_400_000).toISOString().slice(0, 10)
 }
 
-export function weekdayOf(day: Day): PickedDay['weekday'] {
+function weekdayOf(day: Day): PickedDay['weekday'] {
   return new Date(`${day}T12:00:00Z`).getUTCDay() as PickedDay['weekday']
 }
 

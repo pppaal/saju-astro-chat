@@ -281,18 +281,6 @@ export interface AnimalYearPage extends YearPage {
   links: AnimalYearLinks
 }
 
-/** Parts of an animal page in reading order. They are also the anchors (/korean-zodiac/ox#months). */
-export const ANIMAL_PAGE_PARTS = [
-  'the-year',
-  'months',
-  'days',
-  'birthdays',
-  'story',
-  'samjae',
-  'limits',
-  'sources',
-] as const
-
 // ── The hub ──
 
 /** The three borders of one year, for the check that runs in the browser. Days of that same year, 'MM-DD'. */
@@ -374,19 +362,6 @@ export interface ZodiacYearSheet extends YearPage {
   facts: ZodiacYearHubFacts
 }
 
-// ── The table of twelve (the picture people send) ──
+// ── The table of twelve (the picture people send), see table.ts ──
 
 export const TABLE_MAX_SEATS = 12
-
-/** Who sits at one table: animals only, in wheel order, repeats allowed. No names, no years, no birthdays. */
-export interface ZodiacTable {
-  seats: YearAnimal[]
-}
-
-/** What we count. Never which animal and never which year. */
-export type ZodiacTableEvent =
-  | 'zodiac.table_seen'
-  | 'zodiac.table_made'
-  | 'zodiac.table_sent'
-  | 'zodiac.table_opened'
-  | 'zodiac.table_joined'
