@@ -199,6 +199,7 @@ const UI = {
   makeYours: { en: 'Make yours', ko: '내 것 만들기' },
   makeYoursFree: { en: 'Make yours, free', ko: '내 것 만들기, 무료' },
   yourChart: { en: 'Your chart', ko: '내 차트' },
+  changeBirth: { en: 'Change your birth details', ko: '내 출생 정보 바꾸기' },
   tipHead: { en: 'Tip', ko: '한 끗' },
   // 출생시각 미상 — 달 카드 아래 한 줄 + 접힘(문구는 tuNoteText · tuNoteUnstable 그대로).
   tuMore: { en: 'What it leaves out', ko: '빠지는 것' },

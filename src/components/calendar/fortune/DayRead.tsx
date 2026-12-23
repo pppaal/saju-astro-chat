@@ -30,6 +30,7 @@ import {
 } from '@/lib/calendar-engine/plain/plainWords'
 import { googleCalendarLink } from '@/lib/calendar-engine/plain/ics'
 import { Icon, MarkIcon } from './icons'
+import { EditBirthLink } from './EditBirthLink'
 import { EvidenceCard } from './EvidenceCard'
 import { NextGoodButton } from './TodayCard'
 import {
@@ -45,9 +46,6 @@ import {
   type DayIndex,
 } from './calendarView'
 import styles from './FortuneCalendar.module.css'
-
-/** 출생 시각을 넣는 곳(프로필). */
-export const ADD_BIRTH_TIME_HREF = '/profile'
 
 /** 'For checking against an almanac' 줄의 data-dkey — 엔진 키(한자 · 한글이 섞인다)를 ASCII 로. */
 export const dkeyAttr = (key: string): string => encodeURIComponent(key)
@@ -113,6 +111,8 @@ export interface DayReadProps {
   onAsk: () => void
   onAddGoogle: (day: PlainDay) => void
   onAddIcs: (day: PlainDay) => void
+  /** 'Add your birth time' — 이 화면의 출생 정보 창을 연다. */
+  onAddTime?: () => void
   /** 'More about this day' 접힘이 열림(퍼널 calendar.why_open — 이름만). */
   onWhyOpen?: () => void
   /** 'Share this day'(성장 계획 #5) — 내 달력에서만(예시 달은 넘기지 않는다). */
@@ -302,9 +302,9 @@ export function DayRead(props: DayReadProps) {
                         {!day.hours && (
                           <>
                             {' · '}
-                            <a className={styles.addtime} href={ADD_BIRTH_TIME_HREF}>
+                            <EditBirthLink className={styles.addtime} onOpen={props.onAddTime}>
                               {ui('addIt', L)}
-                            </a>
+                            </EditBirthLink>
                           </>
                         )}
                         {day.hours && props.timeUnknown && (
@@ -383,9 +383,9 @@ export function DayRead(props: DayReadProps) {
                         {r.link === 'addTime' && (
                           <>
                             {' '}
-                            <a className={styles.addtime} href={ADD_BIRTH_TIME_HREF}>
+                            <EditBirthLink className={styles.addtime} onOpen={props.onAddTime}>
                               {ui('addBirthTime', L)}
-                            </a>
+                            </EditBirthLink>
                           </>
                         )}
                       </dd>
