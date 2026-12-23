@@ -1,5 +1,5 @@
 /* The pages people come to read: one article layout, one list layout, one next step.
-   Used by Article, NextStep, ReadList and NameList. */
+   Used by Article, StartHere, NextStep, ReadList and NameList. */
 
 .facts {
   color: var(--site-ink-3);
@@ -102,7 +102,14 @@ p + .facts {
   font-size: calc(var(--site-text-h3) * 1.15);
 }
 
-/* ---------- Next step ---------- */
+/* ---------- The main button at the top, and the next step at the end ---------- */
+
+.startHere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--site-gap-3) var(--site-gap-4);
+}
 
 .nextStep {
   display: grid;

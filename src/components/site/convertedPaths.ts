@@ -13,6 +13,7 @@ export const CONVERTED_PATHS: readonly `/${string}`[] = [
   '/contact',
   '/faq',
   '/fortune/*',
+  '/free',
 ]
 
 export function isConvertedPath(
