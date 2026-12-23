@@ -14,6 +14,7 @@ export interface CheckWords {
   february: string
   later: string
   wrongYear: (first: number, last: number) => string
+  shortYear: string
   /** One animal, whichever calendar counts. */
   sure: (animal: YearAnimal) => string
   likely: (animal: YearAnimal) => string
@@ -45,6 +46,7 @@ export const CHECK: Record<Locale, CheckWords> = {
     february: 'February',
     later: 'March or later',
     wrongYear: (first, last) => `Type a year from ${first} to ${last}.`,
+    shortYear: 'Type all four digits, like 1992.',
     sure: (animal) => `You’re ${withArticle(animal)}`,
     likely: (animal) => `Most likely ${withArticle(animal)}`,
     depends: 'It depends on the calendar',
@@ -71,6 +73,7 @@ export const CHECK: Record<Locale, CheckWords> = {
     february: '2월',
     later: '3월이나 그 뒤',
     wrongYear: (first, last) => `${first}년부터 ${last}년 사이의 해를 적으세요.`,
+    shortYear: '1992처럼 네 자리를 모두 적으세요.',
     sure: (animal) => `${ko(animal)}예요`,
     likely: (animal) => `아마 ${ko(animal)}예요`,
     depends: '달력에 따라 달라요',

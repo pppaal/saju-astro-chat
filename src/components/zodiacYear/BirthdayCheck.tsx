@@ -1,7 +1,7 @@
 'use client'
 
 /** "Which animal are you?" Works in the browser alone: the birthday is not sent and not kept. */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ButtonLink } from '@/components/site/Button'
 import { Card } from '@/components/site/Card'
 import { FieldRow, SelectField, TextField } from '@/components/site/Field'
@@ -14,6 +14,8 @@ import { animalPath } from '@/lib/zodiacYear/paths'
 import type { YearAnimal, YearBorder } from '@/lib/zodiacYear/types'
 import { CHECK } from '@/lib/zodiacYear/words/check'
 import styles from './zodiacYear.module.css'
+
+const digits = (typed: string) => typed.replace(/\D/g, '')
 
 export function BirthdayCheck({
   borders,
@@ -30,8 +32,18 @@ export function BirthdayCheck({
 }) {
   const w = CHECK[locale]
   const [year, setYear] = useState('')
+  const [leftYear, setLeftYear] = useState(false)
   const [month, setMonth] = useState('')
   const [day, setDay] = useState('')
+  const yearField = useRef<HTMLInputElement>(null)
+  const monthField = useRef<HTMLSelectElement>(null)
+
+  // On a slow line somebody fills in the fields before our scripts arrive, and after "Back" the browser fills them in
+  // itself. React hears neither, so we look once.
+  useEffect(() => {
+    setYear(digits(yearField.current?.value ?? ''))
+    setMonth(monthField.current?.value ?? '')
+  }, [])
 
   const born = /^\d{4}$/.test(year) ? Number(year) : null
   const border = borders.find((one) => one.year === born)
@@ -42,19 +54,27 @@ export function BirthdayCheck({
     <Section id="find" title={w.title} lead={w.lead}>
       <FieldRow>
         <TextField
+          ref={yearField}
           label={w.year}
           inputMode="numeric"
           autoComplete="bday-year"
           maxLength={4}
           value={year}
-          onChange={(e) => setYear(e.target.value.replace(/\D/g, ''))}
+          onChange={(e) => {
+            setYear(digits(e.target.value))
+            setLeftYear(false)
+          }}
+          onBlur={() => setLeftYear(true)}
           error={
             born && !border
               ? w.wrongYear(borders[0].year, borders[borders.length - 1].year)
-              : undefined
+              : leftYear && year && !born
+                ? w.shortYear
+                : undefined
           }
         />
         <SelectField
+          ref={monthField}
           label={w.month}
           value={month}
           onChange={(e) => {
