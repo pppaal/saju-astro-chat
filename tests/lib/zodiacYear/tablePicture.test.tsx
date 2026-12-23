@@ -33,7 +33,7 @@ afterAll(() => {
 })
 
 async function draw(slug: string): Promise<Buffer> {
-  const picture = new ImageResponse(tablePicture(readSeats(slug)!), {
+  const picture = new ImageResponse(tablePicture(slug ? readSeats(slug)! : []), {
     ...PICTURE_SIZE,
     fonts: pictureFonts(),
   })
@@ -69,7 +69,13 @@ describe('the picture of a table', () => {
     expect(asked).toEqual([])
   }, 30_000)
 
-  it.each(['rabbit', YEAR_ANIMALS.join('-'), 'ox-ox-ox-rabbit-rabbit-snake'])(
+  it('of an empty table shows all twelve: one of them is yours', async () => {
+    const png = await draw('')
+    expect(await redAt(png, 1, 0)).toBeGreaterThan(0.03)
+    expect(await redAt(png, 3, 2)).toBeGreaterThan(0.03)
+  }, 30_000)
+
+  it.each(['', 'rabbit', YEAR_ANIMALS.join('-'), 'ox-ox-ox-rabbit-rabbit-snake'])(
     'stays under 300 KB, or some chats leave it out: %s',
     async (slug) => {
       const png = await draw(slug)

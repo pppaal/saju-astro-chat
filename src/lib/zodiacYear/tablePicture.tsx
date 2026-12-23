@@ -7,7 +7,7 @@ import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
 import { groupSvg, svgUri, type Inks } from '@/lib/social/cardDesign/ink/art/svg'
 import { animalSvg } from '@/lib/social/cardDesign/ink/art/zodiac'
 import { FONT, INK, PAPER, SEAL } from '@/lib/social/cardDesign/ink/tokens'
-import { pictureWords, peopleOf, type Seats } from './table'
+import { peopleOf, topWords, type Seats } from './table'
 import { looksRight, TABLE_COLUMNS, TABLE_PLACES, TABLE_ROWS } from './tableLayout'
 import { YEAR_ANIMALS, type YearAnimal } from './types'
 
@@ -64,8 +64,11 @@ function animalAt(animal: YearAnimal, there: boolean): string {
 
 /** The picture as an element for next/og, together with pictureFonts() and PICTURE_SIZE. */
 export function tablePicture(seats: Seats) {
-  const { big, small } = pictureWords(seats)
-  const animals = YEAR_ANIMALS.map((animal) => animalAt(animal, seats.includes(animal)))
+  const { big, small } = topWords(seats)
+  // Before anybody sits down, all twelve are in ink: one of them is yours.
+  const animals = YEAR_ANIMALS.map((animal) =>
+    animalAt(animal, seats.length === 0 || seats.includes(animal))
+  )
   return (
     <div
       style={{
@@ -102,12 +105,14 @@ export function tablePicture(seats: Seats) {
           fontFamily: FONT.serif,
         }}
       >
-        {big.map((line) => (
+        {big.en.map((line) => (
           <div key={line} style={{ display: 'flex', fontSize: 100, lineHeight: 0.96, color: SEAL }}>
             {line}
           </div>
         ))}
-        <div style={{ display: 'flex', marginTop: 12, fontSize: 44, lineHeight: 1.1 }}>{small}</div>
+        <div style={{ display: 'flex', marginTop: 12, fontSize: 44, lineHeight: 1.1 }}>
+          {small.en}
+        </div>
       </div>
       {YEAR_ANIMALS.filter((animal) => peopleOf(seats, animal) > 1).map((animal) => {
         const [column, row] = TABLE_PLACES[animal]

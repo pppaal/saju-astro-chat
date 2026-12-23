@@ -136,15 +136,24 @@ export function tableNews(seats: Seats): Localized {
 
 export const TABLE_QUESTION: Localized = { en: 'Which one are you?', ko: '무슨 띠예요?' }
 
-/** On the table top in the picture. Few words, because a chat shows it small, and the twelve animals stand around it. */
-export function pictureWords(seats: Seats): { big: readonly string[]; small: string } {
+/**
+ * On the table top, on the page and in the picture. Few words in two short lines, because the twelve animals stand around
+ * it and a chat shows the picture small.
+ */
+export function topWords(seats: Seats): {
+  big: Record<keyof Localized, readonly [string, string]>
+  small: Localized
+} {
   const kinds = kindsOf(seats).length
   if (kinds === YEAR_ANIMALS.length)
-    return { big: ['All twelve', 'are here.'], small: 'The whole zodiac.' }
-  return {
-    big: ['Which one', 'are you?'],
-    small: kinds === 1 ? tableNews(seats).en : `We have ${kinds} of the 12.`,
-  }
+    return {
+      big: { en: ['All twelve', 'are here.'], ko: ['열두 띠가', '다 모였어요.'] },
+      small: { en: 'The whole zodiac.', ko: '한 바퀴를 채웠어요.' },
+    }
+  const big = { en: ['Which one', 'are you?'], ko: ['무슨', '띠예요?'] } as const
+  if (kinds === 0) return { big, small: { en: 'One of these is yours.', ko: '이 중 하나예요.' } }
+  if (kinds === 1) return { big, small: tableNews(seats) }
+  return { big, small: { en: `We have ${kinds} of the 12.`, ko: `열둘 중에 ${kinds}가지예요.` } }
 }
 
 /** The message somebody sends to people who have no seat yet. With all twelve there is nothing left to ask. */

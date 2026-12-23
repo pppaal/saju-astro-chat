@@ -9,11 +9,11 @@ import {
   leaveSeat,
   peopleOf,
   picturePath,
-  pictureWords,
   readSeats,
   seatsOfPath,
   tablePath,
   takeSeat,
+  topWords,
 } from '@/lib/zodiacYear/table'
 import { looksRight, TABLE_COLUMNS, TABLE_PLACES, TABLE_ROWS } from '@/lib/zodiacYear/tableLayout'
 import { TABLE_MAX_SEATS, YEAR_ANIMALS, type YearAnimal } from '@/lib/zodiacYear/types'
@@ -113,18 +113,25 @@ describe('the words that travel with a table', () => {
     })
   })
 
-  it('the picture says little', () => {
-    expect(pictureWords(['ox', 'rabbit', 'snake'])).toEqual({
-      big: ['Which one', 'are you?'],
-      small: 'We have 3 of the 12.',
+  it('the table top says little', () => {
+    expect(topWords([]).small.en).toBe('One of these is yours.')
+    expect(topWords(['rabbit']).small.en).toBe('I’m the Rabbit.')
+    expect(topWords(['ox', 'rabbit', 'snake'])).toMatchObject({
+      big: { en: ['Which one', 'are you?'] },
+      small: { en: 'We have 3 of the 12.' },
     })
-    expect(pictureWords(YEAR_ANIMALS).big).toEqual(['All twelve', 'are here.'])
+    expect(topWords(YEAR_ANIMALS).big.en).toEqual(['All twelve', 'are here.'])
   })
 
   it('every sentence has its Korean pair and keeps the languages apart', () => {
     const tables: YearAnimal[][] = [['goat'], ['ox', 'ox'], ['ox', 'pig'], [...YEAR_ANIMALS]]
     for (const seats of tables)
-      for (const words of [inviteText(seats), answerText(seats, seats[0]), guestList(seats)]) {
+      for (const words of [
+        inviteText(seats),
+        answerText(seats, seats[0]),
+        guestList(seats),
+        topWords(seats).small,
+      ]) {
         expect(words.en).not.toMatch(/[가-힣'!]/)
         expect(words.ko).toMatch(/[가-힣]/)
       }
