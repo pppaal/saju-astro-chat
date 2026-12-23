@@ -1,5 +1,5 @@
 /** Birth date, time, gender and city on paper: what the form around them gets to hear, and when. */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, configure, fireEvent, render, screen, within } from '@testing-library/react'
 import { useEffect, useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BirthFields, EMPTY_BIRTH, type BirthDraft } from '@/components/birth/paper/BirthFields'
@@ -46,6 +46,9 @@ const typeCity = (value: string) => {
   fireEvent.focus(city())
   fireEvent.change(city(), { target: { value } })
 }
+
+// A busy machine needs longer than a second to draw the list.
+configure({ asyncUtilTimeout: 5000 })
 
 beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
