@@ -31,6 +31,18 @@ export interface CoupleDraft {
 export const NOBODY: PersonDraft = { name: '', birthday: '', time: '', city: '', place: null }
 export const EMPTY_DRAFT: CoupleDraft = { me: NOBODY, them: NOBODY, kind: null }
 
+/** What one key or one tap changes. */
+export interface DraftChange {
+  me?: Partial<PersonDraft>
+  them?: Partial<PersonDraft>
+  kind?: CoupleKind | null
+}
+
+/** Several changes at once each keep what the others did. */
+export function changeDraft(now: CoupleDraft, { me, them, ...rest }: DraftChange): CoupleDraft {
+  return { ...now, ...rest, me: { ...now.me, ...me }, them: { ...now.them, ...them } }
+}
+
 export type DraftField = 'me' | 'them' | 'kind' | 'myCity' | 'theirCity'
 export type DraftErrors = Partial<Record<DraftField, string>>
 

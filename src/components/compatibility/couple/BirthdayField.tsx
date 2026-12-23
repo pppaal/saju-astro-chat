@@ -66,6 +66,8 @@ export function BirthdayField({
           inputMode="numeric"
           autoComplete={own ? 'bday' : 'off'}
           maxLength={24}
+          // Empty for the eye: it only tells the styles whether something stands in the field.
+          placeholder=" "
           value={value}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-order${hint || error ? ` ${id}-note` : ''}`}

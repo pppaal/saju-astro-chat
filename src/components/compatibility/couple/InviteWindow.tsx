@@ -9,7 +9,7 @@ import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { makeLink, takeLinkBack, type Trouble } from './api'
 import { BirthdayField } from './BirthdayField'
 import { Choices } from './Choices'
-import { readMe, type CoupleDraft, type DraftErrors } from './draft'
+import { readMe, type CoupleDraft, type DraftChange, type DraftErrors } from './draft'
 import css from './form.module.css'
 import { HandOver } from './HandOver'
 import type { InviteLink } from './storage'
@@ -19,7 +19,7 @@ import { COUPLE_WORDS } from './words'
 export interface InviteWindowProps {
   locale: SiteLocale
   draft: CoupleDraft
-  onChange: (part: Partial<CoupleDraft>) => void
+  onChange: (part: DraftChange) => void
   links: InviteLink[]
   onLinks: (links: InviteLink[]) => void
   onClose: () => void
@@ -112,7 +112,7 @@ export function InviteWindow({
             own
             value={me.birthday}
             onChange={(birthday) => {
-              onChange({ me: { ...me, birthday } })
+              onChange({ me: { birthday } })
               setErrors(({ me: _mended, ...rest }) => rest)
             }}
             error={errors.me}
@@ -125,7 +125,7 @@ export function InviteWindow({
             autoCapitalize="words"
             maxLength={40}
             value={me.name}
-            onChange={({ target }) => onChange({ me: { ...me, name: target.value } })}
+            onChange={({ target }) => onChange({ me: { name: target.value } })}
           />
         </div>
         <Choices

@@ -111,6 +111,11 @@ main:has(.looking:target) {
   visibility: hidden;
 }
 
+/* Digits typed before the scripts are there: nobody can say yet what is still to type. */
+.date > input:not(:placeholder-shown) + .mask:has(> span:empty) {
+  visibility: hidden;
+}
+
 /* ---------- One question, a few answers ---------- */
 
 .choices {

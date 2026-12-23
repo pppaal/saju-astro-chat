@@ -205,6 +205,51 @@ describe('the form', () => {
   })
 })
 
+describe('typing before the scripts are there', () => {
+  it('keeps what stands in the fields, and what the two are', async () => {
+    const page = wrap(
+      <CouplePage locale="en" example={null}>
+        {null}
+      </CouplePage>
+    )
+    const container = document.body.appendChild(document.createElement('div'))
+    container.innerHTML = renderToString(page)
+    // A slow phone: the page can be read and filled in, and nothing listens yet.
+    const early = within(container)
+    const write = (label: string, value: string) => {
+      ;(early.getByLabelText(label) as HTMLInputElement).value = value
+    }
+    write('Your birthday', '03141993')
+    write('Your first name, optional', 'Maya')
+    write('Their birthday', '1102')
+    ;(early.getByLabelText('Dating') as HTMLInputElement).checked = true
+
+    render(page, { container, hydrate: true })
+    const shown = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value
+    expect(shown('Your birthday')).toBe('03 / 14 / 1993')
+    expect(shown('Your first name, optional')).toBe('Maya')
+    expect(shown('Their birthday')).toBe('11 / 02 / ')
+    expect((screen.getByLabelText('Dating') as HTMLInputElement).checked).toBe(true)
+
+    // The page knows it, too: nothing but the rest of the date is missing.
+    fireEvent.change(screen.getByLabelText('Their birthday'), { target: { value: '11021991' } })
+    api.fetchReport.mockResolvedValue({ data: { report: DATING } })
+    await pressRead()
+    const [request] = api.fetchReport.mock.calls[0]
+    expect(request).toMatchObject({
+      kind: 'dating',
+      first: { name: 'Maya', birthDate: '1993-03-14' },
+      second: { birthDate: '1991-11-02' },
+    })
+  })
+
+  it('a press on the button before that neither leaves the page nor loses anything', () => {
+    // A form of a window that is not in a window sends nothing. The scripts take over later.
+    open()
+    expect(document.querySelector('form')?.getAttribute('method')).toBe('dialog')
+  })
+})
+
 describe('the report', () => {
   it('opens at its sentence, has its own step in the history and gets the dates afterwards', async () => {
     let arrive: (answer: unknown) => void = () => {}

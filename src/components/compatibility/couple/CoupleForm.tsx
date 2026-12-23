@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Accordion } from '@/components/site/Accordion'
 import { Button } from '@/components/site/Button'
 import { TextField } from '@/components/site/Field'
@@ -13,6 +13,7 @@ import { CityField } from './CityField'
 import {
   showTime,
   type CoupleDraft,
+  type DraftChange,
   type DraftErrors,
   type DraftField,
   type PersonDraft,
@@ -20,6 +21,7 @@ import {
 import css from './form.module.css'
 import type { SavedPerson } from './saved'
 import { SavedPeople } from './SavedPeople'
+import { takeOverTyped } from './typedEarly'
 import { COUPLE_WORDS } from './words'
 
 /** The friend's half of the form is on the server already. */
@@ -53,7 +55,7 @@ export function goToFirst(errors: DraftErrors): void {
 export interface CoupleFormProps {
   locale: SiteLocale
   draft: CoupleDraft
-  onChange: (part: Partial<CoupleDraft>, field: DraftField) => void
+  onChange: (part: DraftChange, field: DraftField) => void
   invited: Invited | null
   errors: DraftErrors
   busy: boolean
@@ -84,11 +86,16 @@ export function CoupleForm({
   const showsMore = opened || Boolean(errors.myCity || errors.theirCity)
   const asksKind = !invited?.kind
 
+  const form = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (form.current) takeOverTyped(form.current)
+  }, [])
+
   const person = (who: 'me' | 'them') => {
     const mine = who === 'me'
     const value = draft[who]
     const change = (part: Partial<PersonDraft>, field: DraftField = who) =>
-      onChange({ [who]: { ...value, ...part } }, field)
+      onChange({ [who]: part }, field)
     const more = [value.time && showTime(value.time, locale), value.place && value.city]
       .filter(Boolean)
       .join(', ')
@@ -151,6 +158,9 @@ export function CoupleForm({
 
   return (
     <form
+      ref={form}
+      // Outside a window this sends nothing. Pressed before the scripts are there, the page stays.
+      method="dialog"
       noValidate
       aria-labelledby={NAME_ID}
       className={css.form}

@@ -14,11 +14,13 @@ import { fetchDates, fetchInvite, fetchReport, type Trouble } from './api'
 import { CoupleForm, goToFirst, type Invited } from './CoupleForm'
 import { CoupleReportView } from './CoupleReportView'
 import {
+  changeDraft,
   EMPTY_DRAFT,
   fromKnown,
   NOBODY,
   readDraft,
   type CoupleDraft,
+  type DraftChange,
   type DraftErrors,
 } from './draft'
 import css from './form.module.css'
@@ -255,7 +257,7 @@ export function CouplePage({
     )
   }
 
-  const change = (part: Partial<CoupleDraft>) => setDraft((now) => ({ ...now, ...part }))
+  const change = (part: DraftChange) => setDraft((now) => changeDraft(now, part))
   const problem = refused ? (
     <div className={css.problem} role="alert">
       <p>{refused}</p>
