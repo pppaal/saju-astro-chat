@@ -90,6 +90,106 @@ describe('mentionedYears', () => {
   })
 })
 
+/** 사람들이 실제로 때를 말하는 방식 — 낱말로 쓴 나이, 햇수, 지난 일, 날이 먼저인 날짜. */
+describe('times named in plain words', () => {
+  const mon = (t: string, today = '2026-12-26') =>
+    mentionedMonths(t, { birthYear: BIRTH, today }).map((m) => `${m.year}-${m.month}`)
+
+  it('ages in words, EN and KO; counts of things are no age', () => {
+    expect(yrs('What changes when I turn forty?')).toEqual([2032])
+    expect(yrs('Will I be settled at thirty-eight?')).toEqual([2030])
+    expect(yrs('마흔에는 뭐가 바뀌어요?')).toEqual([2032])
+    expect(yrs('서른다섯 살은요?')).toEqual([2027])
+    expect(yrs('쉰 넘어서는 어때요?')).toEqual([2042])
+    for (const t of [
+      'Is a meeting at one ok?',
+      'We are thirty people',
+      '서른 명이 모여요',
+      '쉰 목소리가 나와요',
+    ])
+      expect(yrs(t), t).toEqual([])
+  })
+
+  it('so many years from now, or ago', () => {
+    for (const [t, want] of [
+      ['Where will I be in 3 years?', 2029],
+      ['What does ten years from now look like?', 2036],
+      ['Why did we split up two years ago?', 2024],
+      ['3년 뒤에는 어때요?', 2029],
+      ['십 년 후 제 모습은요?', 2036],
+      ['5년 전엔 왜 그렇게 힘들었어요?', 2021],
+    ] as const)
+      expect(yrs(t), t).toEqual([want])
+    for (const t of [
+      'Over the last 3 years I changed a lot',
+      'In three years of marriage we never fought',
+      '2년 전세 계약해도 돼요?',
+      '3년 후배랑 만나요',
+      '이십오 년 뒤',
+      '2~3년 뒤엔 자리 잡을까요?',
+    ])
+      expect(yrs(t), t).toEqual([])
+    expect(mon('2년 뒤 5월은요?')).toEqual(['2028-5'])
+  })
+
+  it('a birth year is not the year they ask about', () => {
+    expect(yrs('I was born in 1995. How is my career?')).toEqual([])
+    expect(yrs('1995년생이에요')).toEqual([])
+    expect(yrs('1995년 3월 5일에 태어났어요')).toEqual([])
+    expect(mon('I was born in 1995. How is March?')).toEqual(['2027-3'])
+    expect(yrs('Will my baby be born in 2028?')).toEqual([2028])
+    expect(yrs('2031년 생일은 어때요?')).toEqual([2031])
+  })
+
+  it('a question about the past looks back: a bare month, and "this year" in late December', () => {
+    for (const [t, want] of [
+      ['Why was March so hard?', '2026-3'],
+      ['How was March this year?', '2026-3'],
+      ['What happened in August?', '2026-8'],
+      ['올해 3월 어땠어요?', '2026-3'],
+      ['3월은 왜 그렇게 힘들었어요?', '2026-3'],
+      ['지난 8월은요?', '2026-8'],
+      ['3월이 힘들었던 이유가 뭐예요?', '2026-3'],
+      ['What went wrong in May?', '2026-5'],
+      // 앞날을 묻거나 상담사에게 묻는 말은 그대로 앞으로 오는 달.
+      ['올해 3월은 어때요?', '2027-3'],
+      ['3월에 이사하기로 했는데 괜찮아요?', '2027-3'],
+      ['What did you say about March 5?', '2027-3'],
+    ] as const)
+      expect(mon(t), t).toEqual([want])
+    expect(mon('How was March?', '2027-02-10')).toEqual(['2026-3'])
+    expect(yrs('올해는 왜 그렇게 힘들었어요?')).toEqual([2026])
+    expect(yrs('How was this year for me?')).toEqual([2026])
+  })
+
+  it('two questions at once: each month follows its own sentence', () => {
+    expect(mon('Why was this year so hard? Will March be better?')).toEqual(['2027-3'])
+    expect(mon('올해는 왜 그렇게 힘들었어요? 3월엔 나아질까요?')).toEqual(['2027-3'])
+    expect(mon('Why was last year so hard? Will March be better?')).toEqual(['2027-3'])
+    expect(mon('How was 2019? And March?')).toEqual(['2019-3'])
+    expect(mon('In 2026, how is March?')).toEqual(['2026-3'])
+    expect(yrs('How was your day? Is this year good for a move?')).toEqual([])
+    expect(yrs('올해 왜 그렇게 힘들었어요? 내년은 나아질까요?')).toEqual([2026, 2027])
+  })
+
+  it('a bare month in lower case, a month before "next year", and dates with the day first', () => {
+    for (const [t, want] of [
+      ['how about march?', '2027-3'],
+      ['june?', '2027-6'],
+      ['ok, and may?', '2027-5'],
+      ['March next year, will I change jobs?', '2027-3'],
+      ['Is 15/3/2027 a good day?', '2027-3'],
+      ['Wedding on 05.03.2027?', '2027-3'],
+    ] as const)
+      expect(mon(t), t).toEqual([want])
+    for (const t of ['We march on', 'I hope you may', 'version 1.2.2027 is out'])
+      expect(
+        mon(t).filter((m) => m !== '2027-2'),
+        t
+      ).toEqual([])
+  })
+})
+
 describe('pickDetailYears', () => {
   // 2026-12-23 기준: 12개월 창은 2027 을 다 든다.
   const opts = { birthYear: BIRTH, currentYear: NOW, isCovered: (y: number) => y === 2027 }
@@ -320,6 +420,30 @@ describe('a chat that goes on: each question keeps the time the chat is about', 
         { q: '7월은요?', month: '2031-7', year: 2031 },
         { q: '그럼 며칠이 좋아요?', month: '2031-7', year: 2031 },
         { q: '23일은요?', month: '2031-7', year: 2031 },
+      ],
+    ],
+    [
+      'years from now, then a month',
+      [
+        { q: 'Where will I be in 3 years?', year: 2029 },
+        { q: 'And in May?', month: '2029-5', year: 2029 },
+        { q: 'Why is May so strong?', month: '2029-5', year: 2029 },
+        { q: 'And June?', month: '2029-6', year: 2029 },
+      ],
+    ],
+    [
+      'looking back at the year that is ending, KO',
+      [
+        { q: '올해 3월은 왜 그렇게 힘들었어요?', month: '2026-3', year: 2026 },
+        { q: '4월은요?', month: '2026-4', year: 2026 },
+      ],
+    ],
+    [
+      'the coming year, then a look back at August',
+      [
+        { q: 'How is 2027 for me?' },
+        // 2027년은 달 줄이 이미 다 든다 — 지나온 8월의 날만 붙는다.
+        { q: 'Why was August so hard?', month: '2026-8' },
       ],
     ],
     [
