@@ -549,8 +549,8 @@ jobs:
               'Coverage': '${{ needs.coverage.result }}'
             };
 
-            const failed = Object.entries(jobs).filter(([_, status]) => status === 'failure');
-            const passed = Object.entries(jobs).filter(([_, status]) => status === 'success');
+            // Only "success" is a pass: a cancelled or skipped check has shown nothing.
+            const failed = Object.entries(jobs).filter(([_, status]) => status !== 'success');
 
             let summary = '## 🔍 PR Check Summary\n\n';
 
@@ -558,22 +558,22 @@ jobs:
               summary += '### ✅ All checks passed!\n\n';
               summary += 'This PR is ready for review.\n\n';
             } else {
-              summary += '### ❌ Some checks failed\n\n';
-              summary += 'Please fix the following before merging:\n\n';
-              failed.forEach(([name, _]) => {
-                summary += `- ❌ ${name}\n`;
+              summary += '### ❌ Some checks did not pass\n\n';
+              summary += 'Please fix them or run them again before merging:\n\n';
+              failed.forEach(([name, status]) => {
+                summary += `- ❌ ${name}: ${status}\n`;
               });
               summary += '\n';
             }
 
             summary += '#### Status Details:\n\n';
             Object.entries(jobs).forEach(([name, status]) => {
-              const emoji = status === 'success' ? '✅' : status === 'failure' ? '❌' : '⏭️';
+              const emoji = status === 'success' ? '✅' : '❌';
               summary += `- ${emoji} ${name}: ${status}\n`;
             });
 
             console.log(summary);
 
             if (failed.length > 0) {
-              core.setFailed(`${failed.length} check(s) failed`);
+              core.setFailed(`Not passed: ${failed.map((job) => job.join(': ')).join(', ')}`);
             }
