@@ -52,7 +52,7 @@ export default function ProfilePage() {
   }, [status, router, signInUrl])
 
   const [profile, setProfile] = useState<MeProfile | null>(null)
-  const [circle, setCircle] = useState<SavedPerson[]>([])
+  const [circle, setCircle] = useState<SavedPerson[] | null>(null)
   const [credits, setCredits] = useState<CreditsResponse | null>(null)
   const [purchases, setPurchases] = useState<PurchasesResponse | null>(null)
   const [referral, setReferral] = useState<ReferralResponse | null>(null)
@@ -110,8 +110,8 @@ export default function ProfilePage() {
     fetch('/api/me/circle')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        const people = data?.data?.people || data?.people || []
-        setCircle(Array.isArray(people) ? people : [])
+        const people = data?.data?.people || data?.people
+        if (Array.isArray(people)) setCircle(people)
       })
       .catch((err) => logger.warn('[profile] /me/circle failed', err))
       .finally(() => setCircleLoading(false))
@@ -263,7 +263,7 @@ export default function ProfilePage() {
               loading={circleLoading}
               locale={locale}
               onAdd={() => setCircleOpen(true)}
-              onRemoved={(id) => setCircle((prev) => prev.filter((p) => p.id !== id))}
+              onRemoved={(id) => setCircle((prev) => prev && prev.filter((p) => p.id !== id))}
             />
 
             <CreditsSection
