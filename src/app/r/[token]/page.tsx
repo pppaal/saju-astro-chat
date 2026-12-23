@@ -18,6 +18,7 @@ import {
   bumpShareViews,
 } from '@/lib/tarot/shareLink'
 import { buildCurveSvg, curveSvgDataUri } from '@/lib/share/curveSvg'
+import { lifeAges } from '@/lib/share/lifeAges'
 import { recordCounter } from '@/lib/metrics/index'
 import { withShareUtm } from '@/lib/share/shareUtm'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
@@ -1065,7 +1066,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
             })
           )
         : null
-    const axis = (reading.axisLabels ?? []).slice(0, 4)
+    const axis = lifeAges(reading.axisLabels, isKo)
     return (
       <main
         style={{
@@ -1114,7 +1115,11 @@ export default async function SharedReadingPage({ params }: PageProps) {
               color: MUTE,
             }}
           >
-            {reading.rangeLabel || (isKo ? '사주 × 별자리' : 'Korean Astrology × Zodiac')}
+            {reading.typeName
+              ? `${isKo ? '이 사람의 인생 유형' : 'Their life type'}: ${reading.typeName}`
+              : isKo
+                ? '사주 × 별자리'
+                : 'Korean Astrology × Zodiac'}
           </p>
 
           <h1
@@ -1176,7 +1181,7 @@ export default async function SharedReadingPage({ params }: PageProps) {
 
           <div style={{ marginTop: 40 }}>
             <Link
-              href={withShareUtm('/free', 'life')}
+              href={withShareUtm('/destiny', 'life')}
               style={{
                 display: 'inline-block',
                 padding: '15px 30px',

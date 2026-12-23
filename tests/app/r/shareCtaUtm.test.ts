@@ -24,12 +24,13 @@ describe('/r/[token] share page CTAs carry share UTM tags', () => {
   })
 
   // 성장 계획 #2 — 달력 · 하루 공유를 본 사람은 무료 달력(/calendar)으로 바로 간다(예전 /free 허브).
-  it('calendar and day share CTAs open the free calendar; life keeps /free', () => {
+  // 인생 곡선을 본 사람은 도구 목록(/free)이 아니라 자기 곡선이 있는 /destiny 로 간다.
+  it('calendar and day share CTAs open the free calendar; life opens /destiny', () => {
     expect(page).toContain("withShareUtm('/calendar', 'calendar')")
     expect(page).toContain("withShareUtm('/calendar', 'day')")
     expect(page).not.toContain("withShareUtm('/free', 'calendar')")
     expect(page).not.toContain("withShareUtm('/free', 'day')")
-    expect(page).toContain("withShareUtm('/free', 'life')")
+    expect(page).toContain("withShareUtm('/destiny', 'life')")
     expect(page).toContain('See your own calendar free')
     expect(page).not.toMatch(/score free|today’s score/)
   })
