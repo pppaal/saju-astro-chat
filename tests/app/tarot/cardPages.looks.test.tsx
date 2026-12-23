@@ -111,4 +111,9 @@ describe('what a card page says', () => {
     expect(html).toContain('href="/tarot/cards/the-magician"')
     expect(html).toContain('href="/tarot/cards#major"')
   })
+
+  it('does not ask whether Death will show up today, only whether the card will', async () => {
+    expect(text(await renderCard('the-fool'))).toContain('Will The Fool show up for you today?')
+    expect(text(await renderCard('death'))).toContain('Will the Death card show up for you today?')
+  })
 })

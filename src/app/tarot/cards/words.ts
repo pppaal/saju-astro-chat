@@ -71,7 +71,9 @@ export const CARD_WORDS: Record<SiteLocale, CardWords> = {
       reversed: 'Reversed Meaning',
       advice: 'Advice',
       motion: { play: 'See it move', wait: 'One moment', stop: 'Hold it still' },
-      today: ({ name }) => `Will ${name} show up for you today?`,
+      // Somebody who came to read about Death should not be asked whether Death will show up.
+      today: ({ name }) =>
+        `Will ${name === 'Death' ? 'the Death card' : name} show up for you today?`,
       more: 'More cards',
       before: 'The card before',
       after: 'The next card',
