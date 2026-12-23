@@ -368,8 +368,8 @@ export interface CoupleReportResponse {
  *
  * The server builds the report again from the births, so no text from a browser is ever stored.
  *  - result: stores the finished report as a StoredCoupleReport, no births
- *  - invite: stores the name and birth of one person, only with `agreed: true`. Refused when that
- *    person is under 18.
+ *  - invite: stores the name and birth of the visitor who presses the button, never of a person who
+ *    was typed in or came by link. Only with `agreed: true`, refused when under 18.
  */
 export type CoupleShareRequest =
   | ({ what: 'result' } & CoupleReportRequest)
@@ -386,6 +386,14 @@ export interface CoupleShareResponse {
   token: string
   /** Full address to send. */
   url: string
+  /** Only the browser that made the link gets this. With it the link can be taken back. */
+  undo: string
+}
+
+/** DELETE /api/compatibility/couple/share: takes a link back at once. */
+export interface CoupleUndoRequest {
+  token: string
+  undo: string
 }
 
 /** GET /api/compatibility/couple/share?token= : what a friend's browser may know. */
@@ -406,6 +414,8 @@ export interface CoupleSharePayload {
   v: 1
   kind: 'couple'
   report: StoredCoupleReport
+  /** Hash of CoupleShareResponse.undo. Never leaves the server. */
+  undoHash: string
 }
 
 /** Stored behind /compatibility/free?invite=[token] for 90 days. Read on the server only. */
@@ -414,4 +424,6 @@ export interface CoupleInvitePayload {
   kind: 'couple-invite'
   relation: Exclude<CoupleKind, 'crush'>
   person: CouplePersonInput
+  /** Hash of CoupleShareResponse.undo. Never leaves the server. */
+  undoHash: string
 }
