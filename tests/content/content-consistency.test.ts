@@ -48,9 +48,10 @@ describe('content consistency guardrails', () => {
     expect(koMisc.pricing.guaranteeDesc).not.toContain('구독')
   })
 
-  it('avoids unlimited-reading claim on FAQ page', () => {
-    const faqPage = readUtf8('src/app/faq/page.tsx').toLowerCase()
-    expect(faqPage).not.toContain('unlimited readings')
+  it('avoids unlimited-reading claim on the FAQ and About pages', () => {
+    for (const f of ['src/app/faq/words.ts', 'src/app/about/words.ts']) {
+      expect(readUtf8(f).toLowerCase(), f).not.toContain('unlimited readings')
+    }
   })
 
   // 없는 상품을 약속하지 않는다 — 캘린더엔 과금 코드가 없고(확장 기간 1크레딧 없음),
@@ -60,7 +61,8 @@ describe('content consistency guardrails', () => {
     const files = [
       'src/i18n/locales/en/misc.json',
       'src/i18n/locales/ko/misc.json',
-      'src/app/faq/page.tsx',
+      'src/app/faq/words.ts',
+      'src/app/about/words.ts',
       'src/app/(main)/page.tsx',
     ]
     for (const f of files) {
@@ -75,10 +77,11 @@ describe('content consistency guardrails', () => {
       expect(txt, f).not.toContain("'Forgot Password'")
       expect(txt, f).not.toContain('비밀번호 찾기')
     }
-    // 커플 리딩 언급은 주석 처리된(숨긴) 항목 밖에서는 없어야 한다.
-    const faqLive = readUtf8('src/app/faq/page.tsx').replace(/\/\*[\s\S]*?\*\//g, '')
-    expect(faqLive.toLowerCase()).not.toContain('couple reading')
-    expect(faqLive).not.toContain('커플 리딩')
+    // 커플 타로는 비활성 — FAQ·소개 어디에도 나오면 안 된다.
+    for (const f of ['src/app/faq/words.ts', 'src/app/about/words.ts']) {
+      expect(readUtf8(f).toLowerCase(), f).not.toContain('couple reading')
+      expect(readUtf8(f), f).not.toContain('커플 리딩')
+    }
   })
 
   it('policy pages do not contain personal gmail addresses', () => {
