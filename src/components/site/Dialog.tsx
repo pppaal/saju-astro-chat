@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Button, IconButton } from './Button'
+import { useId, type ReactNode } from 'react'
+import { IconButton } from './Button'
 import { CloseMark } from './icons'
-import type { SiteLocale } from './links'
 import { Overlay } from './Overlay'
 import styles from './site.module.css'
+
+export { useDialog, type Message, type Question } from './useDialog'
 
 export interface DialogProps {
   title: string
@@ -54,85 +55,4 @@ export function Dialog({ title, text, children, actions, onClose, cross }: Dialo
       <div className={styles.actions}>{actions}</div>
     </Overlay>
   )
-}
-
-export interface Question {
-  title: string
-  text?: string
-  /** The words on the button say what happens: "Delete", not "OK". */
-  yes: string
-  /** Default "Cancel". */
-  no?: string
-}
-
-export interface Message {
-  title: string
-  text?: string
-  /** Default "OK". */
-  ok?: string
-}
-
-type Pending = { ask: Question | Message; settle: (yes: boolean) => void }
-
-/**
- * Instead of window.confirm and window.alert:
- *
- *   const { ask, tell, dialog } = useDialog(locale)
- *   if (!(await ask({ title: 'Delete this reading?', yes: 'Delete' }))) return
- *   ...
- *   return <>{dialog}...</>
- */
-export function useDialog(locale: SiteLocale): {
-  ask: (question: Question) => Promise<boolean>
-  tell: (message: Message) => Promise<void>
-  /** Put this once in the component's output. */
-  dialog: ReactNode
-} {
-  const ko = locale === 'ko'
-  const [open, setOpen] = useState<Pending | null>(null)
-  const pending = useRef<Pending | null>(null)
-
-  const show = useCallback(
-    (ask: Pending['ask']) =>
-      new Promise<boolean>((resolve) => {
-        pending.current?.settle(false)
-        const next: Pending = {
-          ask,
-          settle: (yes) => {
-            pending.current = null
-            setOpen(null)
-            resolve(yes)
-          },
-        }
-        pending.current = next
-        setOpen(next)
-      }),
-    []
-  )
-
-  // The page went away while the question was open: that is a "no".
-  useEffect(() => () => pending.current?.settle(false), [])
-
-  const tell = useCallback((message: Message) => show(message).then(() => undefined), [show])
-
-  let dialog: ReactNode = null
-  if (open) {
-    const { ask, settle } = open
-    const actions =
-      'yes' in ask ? (
-        <>
-          <Button onClick={() => settle(true)}>{ask.yes}</Button>
-          <Button kind="second" onClick={() => settle(false)}>
-            {ask.no ?? (ko ? '취소' : 'Cancel')}
-          </Button>
-        </>
-      ) : (
-        <Button onClick={() => settle(true)}>{ask.ok ?? (ko ? '확인' : 'OK')}</Button>
-      )
-    dialog = (
-      <Dialog title={ask.title} text={ask.text} actions={actions} onClose={() => settle(false)} />
-    )
-  }
-
-  return { ask: show, tell, dialog }
 }

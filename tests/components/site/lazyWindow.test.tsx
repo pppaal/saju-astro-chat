@@ -9,11 +9,18 @@ vi.mock('@/lib/metrics/trackFunnelEvent', () => ({ trackFunnelEvent: vi.fn() }))
 vi.mock('@/components/auth/LoginRequiredModal', () => {
   throw new Error('Failed to load chunk')
 })
+vi.mock('@/components/site/QuestionWindow', () => {
+  throw new Error('Failed to load chunk')
+})
 
+import { useDialog } from '@/components/site/Dialog'
 import { lazyWindow } from '@/components/site/lazyWindow'
 import { LoginModalProvider, useLoginModal } from '@/contexts/LoginModalContext'
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  sessionStorage.clear()
+})
 
 describe('lazyWindow', () => {
   it('fetches the window when it opens, and the page around it stays', async () => {
@@ -67,5 +74,36 @@ describe('the sign-in window without its code', () => {
     const target = new URL(String(assign.mock.calls[0][0]), 'http://localhost')
     expect(target.pathname).toBe('/auth/signin')
     expect(target.searchParams.get('callbackUrl')).toContain('/2027?date=1992-03-14')
+  })
+})
+
+describe('a question without its code', () => {
+  const answers: boolean[] = []
+  function Asker() {
+    const { ask, dialog } = useDialog('en')
+    return (
+      <>
+        {dialog}
+        <button
+          onClick={async () => void answers.push(await ask({ title: 'Delete?', yes: 'Delete' }))}
+        >
+          ask
+        </button>
+      </>
+    )
+  }
+
+  it('loads the page again, once, and never answers yes by itself', async () => {
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => undefined)
+    const { unmount } = render(<Asker />)
+    fireEvent.click(screen.getByText('ask'))
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    unmount()
+
+    // The page is back and the file is still missing: no loop, the question just counts as "no".
+    render(<Asker />)
+    fireEvent.click(screen.getByText('ask'))
+    await waitFor(() => expect(answers).toEqual([false, false]))
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })
