@@ -397,8 +397,8 @@ const GLANCE = {
 }
 // 결혼·함께 살 해는 코드가 고른다(== COUPLE LOVE YEARS ==) — 물을 때마다 다른 해를 대지 않게.
 const BIG_STEP = bi(
-  `결혼, 함께 살기 같은 큰 걸음의 해는 '커플 연애의 해'가 매긴 순위로 말해요(그 표가 없으면 해 줄을 직접 저울질해요): 1위와 가장 가까운 해를, 동점은 함께, 좋은 점과 힘든 점, 누구에게 더 많은 걸 요구하는지까지 말하고, 약속하지는 않아요. 해를 직접 짚어 물으면 그 해를 먼저 읽고 1위 해 곁에서 어떤지 솔직하게 말해요. 달은 달 줄로 열두 달을 모두 놓아요: 가장 좋은 두세 달, 피할 달, 나머지는 몇 마디로.`,
-  `For the year of a big step (marrying, moving in together), go by the ranks in COUPLE LOVE YEARS (weigh the year rows yourself when that table is absent): the top rank and the soonest one, ties together, each with its good side, its hard side and which of them it asks more of, never as a promise. If they name a year themselves, read that year first and say honestly how it stands beside the top rank. Place all twelve months from the month rows: the best two or three, the ones to avoid, the rest in a few words.`
+  `결혼, 함께 살기 같은 큰 걸음의 해는 '커플 연애의 해'가 매긴 순위로 말해요(그 표가 없으면 해 줄을 직접 저울질해요): 1위와 가장 가까운 해를, 동점은 함께, 좋은 점과 힘든 점, 누구에게 더 많은 걸 요구하는지까지 말하고, 약속하지는 않아요. 해를 직접 짚어 물으면 그 해를 먼저 읽고 1위 해 곁에서 어떤지 솔직하게 말해요. 몇 월이 좋은지 물으면 달 줄로 열두 달을 모두 놓아요: 가장 좋은 두세 달, 피할 달, 나머지는 몇 마디로.`,
+  `For the year of a big step (marrying, moving in together), go by the ranks in COUPLE LOVE YEARS (weigh the year rows yourself when that table is absent): the top rank and the soonest one, ties together, each with its good side, its hard side and which of them it asks more of, never as a promise. If they name a year themselves, read that year first and say honestly how it stands beside the top rank. Asked for the month, place all twelve from the month rows: the best two or three, the ones to avoid, the rest in a few words.`
 )
 const NAMED_YEAR = bi(
   `지난 해("2023년은 왜 그렇게 힘들었을까요?")나 짚어 물은 해는 커플 해마다의 그 줄로 읽어요. 메시지에 ## 커플 그해 달마다가 붙어 있으면 그 달 줄이 그해의 모양이에요: 편한 달과 힘든 달을 달이나 계절로 말해요.`,

@@ -438,10 +438,10 @@ describe('compat prompt — shape, name, advice', () => {
   it('"which month": all twelve are placed, from the month rows', () => {
     for (const s of [undefined, SAJU]) {
       expect(buildCompatibilityCounselorPrompt('en', s)).toContain(
-        'Place all twelve months from the month rows: the best two or three, the ones to avoid, the rest in a few words.'
+        'Asked for the month, place all twelve from the month rows: the best two or three, the ones to avoid, the rest in a few words.'
       )
       expect(buildCompatibilityCounselorPrompt('ko', s)).toContain(
-        '달은 달 줄로 열두 달을 모두 놓아요: 가장 좋은 두세 달, 피할 달, 나머지는 몇 마디로.'
+        '몇 월이 좋은지 물으면 달 줄로 열두 달을 모두 놓아요: 가장 좋은 두세 달, 피할 달, 나머지는 몇 마디로.'
       )
     }
   })
