@@ -333,6 +333,12 @@ export default function CounselorPage() {
 
   const greeting = useMemo(() => pickGreeting({ lang, name }), [lang, name])
   const guest = authStatus === 'unauthenticated'
+  // What stands there until an earlier chat is back.
+  const whileOpening = picked ? (
+    <OpeningChat locale={lang} />
+  ) : (
+    <ChatStart kind="destiny" locale={lang} opening />
+  )
 
   return (
     <ChatScreen
@@ -371,7 +377,11 @@ export default function CounselorPage() {
       }
     >
       {waiting ? (
-        <WaitingChat kind="destiny" locale={lang} opening={picked} />
+        <WaitingChat
+          kind="destiny"
+          locale={lang}
+          start={initialSessionId ? whileOpening : undefined}
+        />
       ) : (
         <ErrorBoundary
           // A new chat, or another one from the list, gets a fresh try after a crash.
@@ -410,8 +420,8 @@ export default function CounselorPage() {
             onSourcesChange={setChosenSources}
             onSessionChange={handleSessionChange}
             start={(fillInput, opening) =>
-              opening && picked ? (
-                <OpeningChat locale={lang} />
+              opening ? (
+                whileOpening
               ) : (
                 <ChatStart
                   kind="destiny"

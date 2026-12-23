@@ -148,6 +148,16 @@ describe('Chat — source choice wiring', () => {
     expect(chosen()).toBe('Birth chart only')
   })
 
+  it('takes no question while a saved chat is on its way: what arrives would replace it', async () => {
+    let arrive: (messages: unknown) => void = () => {}
+    h.loadSession.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+    render(<Chat profile={{}} lang="en" initialSessionId="sess-slow" />)
+    const box = screen.getByPlaceholderText('Ask your question')
+    expect(box.closest('[inert]')).not.toBeNull()
+    await act(async () => arrive([{ role: 'user', content: 'How is my year?' }]))
+    expect(box.closest('[inert]')).toBeNull()
+  })
+
   it('an untagged (old) saved chat keeps the current choice', async () => {
     h.loadSession.mockResolvedValue([
       { role: 'user', content: 'How is my year?' },

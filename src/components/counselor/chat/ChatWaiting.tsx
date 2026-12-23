@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import type { SiteLocale } from '@/components/site/links'
 import { Loading } from '@/components/site/Loading'
 import { useI18n } from '@/i18n/I18nProvider'
@@ -31,17 +32,15 @@ export function OpeningChat({ locale }: { locale: SiteLocale }) {
 export function WaitingChat({
   kind,
   locale,
-  opening = false,
+  start = <ChatStart kind={kind} locale={locale} />,
 }: {
   kind: ChatKind
   locale: SiteLocale
-  opening?: boolean
+  start?: ReactNode
 }) {
   return (
     <>
-      <div className={styles.thread}>
-        {opening ? <OpeningChat locale={locale} /> : <ChatStart kind={kind} locale={locale} />}
-      </div>
+      <div className={styles.thread}>{start}</div>
       <Composer
         waiting
         kind={kind}

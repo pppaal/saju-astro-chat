@@ -377,6 +377,8 @@ const Chat = memo(function Chat({
         onChange={setInput}
         onSend={() => void handleSend()}
         busy={loading}
+        // 이전 대화가 오는 중에 보낸 질문은 그 대화가 도착하면서 덮인다(크레딧만 나간다).
+        waiting={opening}
         sources={sources}
         onSources={changeSources}
         file={{

@@ -390,6 +390,13 @@ describe('compatibility counselor — earlier chats', () => {
     expect(screen.queryByTestId('pair-window')).not.toBeInTheDocument()
   })
 
+  it('one named in the address that cannot be opened is not passed over in silence', async () => {
+    h.apiFetch.mockResolvedValue({ ok: false, status: 404 })
+    stable.searchParams = new URLSearchParams('session=gone')
+    render(<CompatibilityCounselorPage />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('We couldn’t open this chat.')
+  })
+
   it('a new chat asks for two people again, but not while an answer is being written', async () => {
     stable.searchParams = two()
     stable.chat = { ...stable.chat, loading: true }

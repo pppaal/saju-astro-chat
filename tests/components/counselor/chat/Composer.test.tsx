@@ -91,6 +91,15 @@ describe('writing and sending', () => {
     expect(document.activeElement).not.toBe(box())
   })
 
+  it('takes the keyboard only when it works: not while an earlier chat is on its way', () => {
+    const { rerender, ...props } = composer({ focusKey: 1, waiting: true })
+    expect(box().closest('[inert]')).not.toBeNull()
+    expect(document.activeElement).toBe(document.body)
+    rerender(<Composer {...props} waiting={false} />)
+    expect(box().closest('[inert]')).toBeNull()
+    expect(document.activeElement).toBe(box())
+  })
+
   it('makes room for the answer on a phone, and leaves the keyboard alone on a computer', () => {
     touch(true)
     const { onSend, unmount } = composer({ value: 'When?' })

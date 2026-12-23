@@ -12,7 +12,7 @@ import { cardsAsAnswer } from '@/components/counselor/chat/cardsAsAnswer'
 import { ChatMenu } from '@/components/counselor/chat/ChatMenu'
 import { ChatScreen } from '@/components/counselor/chat/ChatScreen'
 import { ChatStart } from '@/components/counselor/chat/ChatStart'
-import { ChatWaiting, WaitingChat } from '@/components/counselor/chat/ChatWaiting'
+import { ChatWaiting, OpeningChat, WaitingChat } from '@/components/counselor/chat/ChatWaiting'
 import { Composer } from '@/components/counselor/chat/Composer'
 import { Thread } from '@/components/counselor/chat/Thread'
 import { useActionFailure } from '@/components/counselor/chat/useActionFailure'
@@ -347,11 +347,9 @@ function CompatibilityCounselorContent() {
           } catch (loadErr) {
             logger.warn('[CompatCounselor] resume past chat failed', { error: loadErr })
           }
-          // 메뉴에서 고른 채팅을 못 열었으면 지금 대화를 그대로 두고 알린다.
-          if (!isFirstEntry) {
-            setError(w.openFailed)
-            return
-          }
+          // 주소나 메뉴로 고른 채팅을 못 열었으면 알린다. 메뉴에서 골랐으면 지금 대화를 그대로 둔다.
+          if (sessionParam) setError(w.openFailed)
+          if (!isFirstEntry) return
           // fall through to fresh-start path
         }
 
@@ -720,7 +718,17 @@ function CompatibilityCounselorContent() {
       }
     >
       {waiting ? (
-        <WaitingChat kind="compat" locale={locale} opening={opening} />
+        <WaitingChat
+          kind="compat"
+          locale={locale}
+          start={
+            opening ? (
+              <OpeningChat locale={locale} />
+            ) : (
+              <ChatStart kind="compat" locale={locale} opening={searchParams?.has('session')} />
+            )
+          }
+        />
       ) : (
         <>
           <Thread

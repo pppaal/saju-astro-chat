@@ -5,7 +5,8 @@ import { render, screen } from '@testing-library/react'
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { cardsAsAnswer } from '@/components/counselor/chat/cardsAsAnswer'
-import { ChatWaiting, WaitingChat } from '@/components/counselor/chat/ChatWaiting'
+import { ChatStart } from '@/components/counselor/chat/ChatStart'
+import { ChatWaiting, OpeningChat, WaitingChat } from '@/components/counselor/chat/ChatWaiting'
 
 vi.mock('@/i18n/I18nProvider', () => ({ useI18n: () => ({ locale: 'en' }) }))
 
@@ -30,9 +31,17 @@ describe('ChatWaiting', () => {
   })
 
   it('an earlier chat opens with a quiet line, without the start in between', () => {
-    render(<WaitingChat kind="destiny" locale="en" opening />)
+    render(<WaitingChat kind="destiny" locale="en" start={<OpeningChat locale="en" />} />)
     expect(screen.getByText('Opening your chat')).toBeInTheDocument()
     expect(screen.queryByRole('heading')).not.toBeInTheDocument()
+  })
+
+  it('the start the server sent stays until that chat is there, and says what it waits for', () => {
+    const { rerender } = render(<ChatStart kind="destiny" locale="en" opening />)
+    expect(screen.getByRole('heading')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Opening your chat')
+    rerender(<ChatStart kind="destiny" locale="en" />)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })
 

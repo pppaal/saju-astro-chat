@@ -104,8 +104,8 @@ export function Composer({
 
   // On a phone this would open the keyboard over the page.
   useEffect(() => {
-    if (focusKey !== undefined && !isTouch()) box.current?.focus()
-  }, [focusKey])
+    if (focusKey !== undefined && !waiting && !isTouch()) box.current?.focus()
+  }, [focusKey, waiting])
 
   const send = () => {
     if (busy || !value.trim()) return
