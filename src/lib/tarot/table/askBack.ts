@@ -6,7 +6,7 @@
 // 요청에는 id 만 실린다(문장은 서버가 이 표에서 찾는다). 직접 쓴 답만 글자가 가고, 질문과 똑같이
 // 위기 확인과 정리를 거친다. id 는 저장된 요청에도 남으므로 한 번 내보낸 값은 바꾸지 않는다.
 
-import { kindOf } from './topic'
+import { isHeavy, isLeaving, isLooking, isTwoWay, kindOf } from './topic'
 import {
   LIMITS,
   type AskAnswer,
@@ -151,6 +151,36 @@ const LIST = [
       ],
     ]
   ),
+  ask('love.someone', 'Is there someone in the picture?', '지금 마음에 있는 사람이 있어요?', [
+    [
+      'together',
+      'Yes, we’re together',
+      '네, 사귀는 중이에요',
+      'Together. Keep them in mind while you mix.',
+      '사귀는 중이군요. 그분을 떠올리면서 섞어 보세요.',
+    ],
+    [
+      'early',
+      'Sort of. It’s early',
+      '있긴 한데 아직 초반이에요',
+      'Early days, then. Take your time.',
+      '아직 초반이군요. 천천히 하세요.',
+    ],
+    [
+      'past',
+      'Someone from before',
+      '예전 그 사람이요',
+      'Then go gently. There’s no hurry here.',
+      '그렇군요. 살살 하세요. 서두를 것 없어요.',
+    ],
+    [
+      'nobody',
+      'No one yet',
+      '아직 없어요',
+      'No one yet. Keep the question in mind while you mix.',
+      '아직이군요. 질문만 마음에 두고 섞어 보세요.',
+    ],
+  ]),
   ask('single.hard', 'What’s been the hard part so far?', '지금까지 뭐가 제일 어려웠어요?', [
     [
       'meeting',
@@ -306,6 +336,42 @@ const LIST = [
       '그럼 카드도 같은 생각인지 볼까요?',
     ],
   ]),
+  // 떠난 사람 · 많이 아픈 사람 이야기. 카드가 답을 안다고 말하지 않는다.
+  ask(
+    'heavy.part',
+    'I’m sorry. What’s the heaviest part right now?',
+    '많이 힘들겠어요. 지금 뭐가 제일 무거워요?',
+    [
+      [
+        'missing',
+        'Missing them',
+        '보고 싶은 마음이요',
+        'Of course. There’s no hurry here.',
+        '그럼요. 서두를 것 없어요.',
+      ],
+      [
+        'enough',
+        'Whether I did enough',
+        '내가 할 만큼 했는지',
+        'That’s a hard one to carry. Take your time.',
+        '혼자 묻기엔 무거운 말이에요. 천천히 하세요.',
+      ],
+      [
+        'next',
+        'Not knowing what’s next',
+        '앞으로 어떻게 될지',
+        'Not knowing is heavy too. Go slowly here.',
+        '모른다는 것도 무거워요. 여기서는 천천히 해요.',
+      ],
+      [
+        'alone',
+        'Carrying it alone',
+        '혼자 감당하는 거',
+        'Thank you for telling me. Go as slowly as you like.',
+        '말해 줘서 고마워요. 편한 만큼 천천히 하세요.',
+      ],
+    ]
+  ),
   ask('open.today', 'What’s today been like?', '오늘은 어떤 하루였어요?', [
     [
       'lot',
@@ -354,31 +420,35 @@ export const OWN_ACK: Pair = {
 
 /** 두 사람이 어떤 사이인지 질문에 이미 나와 있는가. */
 const TOLD_STANDING =
-  /\b(my ex|exes|broke up|break ?up|broken up|divorced?|separated|boyfriend|girlfriend|husband|wife|spouse|fianc[eé]+|partner|married|crush|we(?:[’']re| are) (?:together|dating|talking))\b|헤어[지졌진]|전남친|전여친|이혼|남자 ?친구|여자 ?친구|남친|여친|남편|아내|와이프|짝사랑|사귀|재회/i
+  /\b(my ex|exes|broke up|break ?up|broken up|back together|come back|came back|get(?:ting)? over|divorced?|separated|boyfriend|girlfriend|husband|wife|spouse|fianc[eé]+|partner|married|marriage|crush|left me|leav(?:e|ing) (?:him|her|me)|we(?:[’']re| are|[’']ve been| have been) (?:together|dating|talking|seeing))\b|헤어[지졌진]|전남친|전여친|이혼|남자 ?친구|여자 ?친구|남친|여친|남편|아내|와이프|짝사랑|사귀|재회|돌아올/i
 const FEELS_TIGHT =
   /\b(tight|short|broke|stretched|never enough|always worr\w*|stress\w*|anxious|why)\b|빠듯|모자라|부족|쪼들|왜/i
 
-export function askBackFor(question: string): AskBack {
-  const pick = (id: string) => BY_ID.get(id) as AskBack
+function askIdFor(question: string): (typeof LIST)[number]['id'] {
+  if (isHeavy(question)) return 'heavy.part'
+  const lean = isLeaving(question) ? 'stayOrGo.lean' : 'choice.lean'
   switch (kindOf(question)) {
     case 'stayOrGo':
-      return pick('stayOrGo.lean')
+      return 'stayOrGo.lean'
     case 'choice':
-      return pick('choice.lean')
+      return lean
     case 'love':
-      return pick(TOLD_STANDING.test(question) ? 'love.want' : 'love.stand')
+      if (!TOLD_STANDING.test(question)) return 'love.stand'
+      return isTwoWay(question) ? lean : 'love.want'
     case 'single':
-      return pick('single.hard')
+      return isLooking(question) ? 'single.hard' : 'love.someone'
     case 'work':
-      return pick('work.now')
+      return 'work.now'
     case 'money':
-      return pick(FEELS_TIGHT.test(question) ? 'money.first' : 'money.about')
+      return FEELS_TIGHT.test(question) ? 'money.first' : 'money.about'
     case 'outcome':
-      return pick('outcome.feel')
+      return 'outcome.feel'
     default:
-      return pick('open.today')
+      return 'open.today'
   }
 }
+
+export const askBackFor = (question: string): AskBack => BY_ID.get(askIdFor(question)) as AskBack
 
 export function askBackById(id: string): AskBack | null {
   return BY_ID.get(id) ?? null

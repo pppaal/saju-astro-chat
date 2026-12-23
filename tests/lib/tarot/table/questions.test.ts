@@ -54,6 +54,32 @@ const KINDS: ReadonlyArray<readonly [string, QuestionKind]> = [
   ['My parents don’t like my girlfriend. Should I break up?', 'love'],
   ['남자친구랑 잘 될까요?', 'love'],
   ['오빠가 나를 좋아할까?', 'love'],
+  // 사랑 낱말처럼 보이지만 아닌 말
+  ['I’d love to know if I’ll get the job', 'work'],
+  ['I love my job but the pay is bad. Should I stay?', 'stayOrGo'],
+  ['Should I trust my business partner?', 'choice'],
+  ['What’s the best date to launch my shop?', 'open'],
+  ['How do I love myself more?', 'open'],
+  // 두 갈래처럼 보이지만 아닌 말
+  ['How do I tell my parents I’m gay?', 'open'],
+  ['Will I pass my driving test, yes or no?', 'outcome'],
+  ['Will I get the apartment or not?', 'outcome'],
+  ['Should I move? How do I even decide?', 'choice'],
+  // 상대가 없는 사랑 질문에는 "둘 사이" 자리를 쓰지 않는다.
+  ['When will I get married?', 'single'],
+  ['내년에 결혼할 수 있을까요?', 'single'],
+  ['Who is my soulmate?', 'single'],
+  ['Is he my soulmate?', 'love'],
+  ['Will I find love this year?', 'single'],
+  ['올해 연애할 수 있을까?', 'single'],
+  ['Is my marriage over?', 'love'],
+  ['I have a date on Friday. How will it go?', 'love'],
+  ['Will we get back together?', 'love'],
+  ['Why am I always broke?', 'money'],
+  // 떠난 사람, 많이 아픈 사람 이야기는 다른 낱말보다 먼저다.
+  ['I lost my dad this year. How do I go on?', 'open'],
+  ['My husband passed away in May. Will I love again?', 'open'],
+  ['Should I put my dog down?', 'open'],
 ]
 
 const SAMPLES = KINDS.map(([q]) => q)
@@ -192,6 +218,45 @@ describe('askBackFor', () => {
     expect(askBackFor('Why does money always feel tight?').id).toBe('money.first')
     expect(askBackFor('Should I take the loan or save?').id).not.toMatch(/^love/)
     expect(askBackFor('').id).toBe('open.today')
+  })
+
+  // "아빠가 돌아가셨어요"에 "어느 쪽으로 기울어요?"라고 되물으면 안 된다.
+  it.each([
+    'I lost my dad this year. How do I go on?',
+    'My grandma passed last month. Is she at peace?',
+    'Should I put my dog down?',
+    'My mom has cancer. Will she be okay?',
+    '엄마가 작년에 돌아가셨어요. 잘 계실까요?',
+    '강아지를 안락사 시켜야 할까요?',
+  ])('is gentle about loss and serious illness: %s', (q) => {
+    expect(askBackFor(q).id).toBe('heavy.part')
+  })
+
+  it.each([
+    'He’s a Cancer and I’m a Leo. Will it last?',
+    'She has a Cancer moon. What does she want?',
+    'I’m dying to know if he likes me',
+    'My phone died. Will he think I’m ignoring him?',
+    'She passed the bar. Should I congratulate her?',
+    'I was diagnosed with ADHD. Should I switch jobs?',
+  ])('does not mistake this for a loss: %s', (q) => {
+    expect(askBackFor(q).id).not.toBe('heavy.part')
+  })
+
+  it.each([
+    ['When will I get married?', 'love.someone'],
+    ['How’s my love life looking?', 'love.someone'],
+    ['Will I ever find someone?', 'single.hard'],
+    ['Should I text my ex on Christmas?', 'choice.lean'],
+    ['Should I move in with my boyfriend?', 'choice.lean'],
+    ['Should I leave my husband?', 'stayOrGo.lean'],
+    ['Should I stay? Or should I go?', 'stayOrGo.lean'],
+    ['Will we get back together?', 'love.want'],
+    ['How do I get over him?', 'love.want'],
+    ['We’ve been talking for 3 months. Is he serious?', 'love.want'],
+    ['Should I text him first?', 'love.stand'],
+  ])('%s → %s', (q, id) => {
+    expect(askBackFor(q).id).toBe(id)
   })
 
   it('turns the answer into words for the reader', () => {
