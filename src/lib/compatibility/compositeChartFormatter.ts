@@ -355,7 +355,7 @@ export function formatCompositeChart(input: CompositeInput): string {
   const out: string[] = []
   out.push(
     L(
-      `== Composite (관계 entity) — ${pairLabel} ==`,
+      `== Composite (관계 그 자체) — ${pairLabel} ==`,
       `== Composite (relationship entity) — ${pairLabel} ==`
     )
   )

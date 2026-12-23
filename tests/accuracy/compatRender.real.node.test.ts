@@ -16,8 +16,9 @@
  *  C4  `month`: 節 date in the viewer clock, `(began today)` iff it starts today.
  *  C5  eclipses: the 2027 canon dated in the viewer clock; per person every contact's orb
  *      vs the fresh eclipse point, no masked target, every contact ≤ 2.6° printed.
- *  C7  months ahead: 11 rows, consecutive month pillars, 節 dates in the viewer clock, per
- *      person relations and `void` flags (旬空 of that person's day pillar).
+ *  C7  COUPLE MONTHS: 13 rows (this month + 12), consecutive month pillars, 節 dates in the
+ *      viewer clock, what each month branch does to each spouse seat (union, clash, punishment,
+ *      harm by the textbook tables) and `tie shaken`, six code summary lines.
  *  P2-A day pillar note `辛丑 if born 22:53 or later`: the engine flips at that minute.
  *
  * Gated on the compat builder (track B). The parser reads the PLAN grammar; when the
@@ -39,7 +40,7 @@ const { CASES, COMPAT_IDS, PINNED_NOW } = await import('./lib/cases')
 const { natalRef, compatSpec } = await import('./lib/natal')
 const { parseCompat, parseDestiny, lonOfPoint, STEMS, BRANCHES } =
   await import('./lib/parseLeanPlus')
-const { relationIssues } = await import('./lib/relationRef')
+const rel = await import('./lib/relationRef')
 
 const ARCMIN = 1 / 60
 const SIDES = ['A', 'B'] as const
@@ -199,51 +200,57 @@ run('compat render: natal core and saju timing (C1-C4, C7)', () => {
           for (const s of SIDES) {
             // `daeun <干支>: <tokens>` is the annual-to-daeun sub-clause; check the natal part
             const natalTail = r[s].split(/ · daeun /)[0]
-            for (const i of relationIssues(r.pillar, natalPillarsOf(c, s), natalTail))
+            for (const i of rel.relationIssues(r.pillar, natalPillarsOf(c, s), natalTail))
               issues.push(`${s}: ${i} <- ${r.raw}`)
           }
         }
         expect(issues).toEqual([])
       })
 
-      it('C7: months ahead — 11 rows, 節 dates in the viewer clock, relations and void per person', async () => {
+      it('C7: COUPLE MONTHS — this month + 12, 節 dates in the viewer clock, spouse-seat relations per person', async () => {
         const { c, tz, today } = await load(id)
-        const rows = c.monthsAhead
-        expect(rows.length).toBe(11)
-        expect(rows[0].ymd).toBe(c.month!.next!.from)
-        let prev = c.month!.pillar
+        const rows = c.coupleMonths
+        expect(rows.length).toBe(13)
+        // 첫 줄 = 지금 달(== Timing == 의 month 줄과 같은 간지·시작일), 그 뒤 12개월.
+        expect(rows[0].now).toBe(true)
+        expect(rows.slice(1).every((r) => !r.now)).toBe(true)
+        expect(rows[0].pillar).toBe(c.month!.pillar)
+        expect(rows[0].ymd).toBe(c.month!.from)
+        expect(rows[1].ymd).toBe(c.month!.next!.from)
+        let prev = rows[0].pillar
         const issues: string[] = []
-        for (const r of rows) {
+        for (const r of rows.slice(1)) {
           expect(r.pillar, r.raw).toBe(sky.pillarOfIndex(sky.sexagenaryIndex(prev) + 1))
           expect(r.ymd, r.raw).toBe(sky.ymdIn(saju.termInstantFor(r.pillar[1], r.ymd), tz))
           expect(r.ymd > today).toBe(true)
           prev = r.pillar
-          if (r.sameAsAnnual) {
-            // R8 pointer row: same pillar as an annual row above, whose relations (void
-            // included) are checked in C3/C4 — it must point at a printed annual pillar.
-            expect(r.sameAsAnnual, r.raw).toBe(r.pillar)
-            expect([c.annual!.pillar, c.annual!.next?.pillar], r.raw).toContain(r.pillar)
-            expect(
-              c.pillarRelations.map((x) => x.pillar),
-              `${r.raw}: the annual relation row it points to`
-            ).toContain(r.pillar)
-            continue
-          }
-          expect(r.sides, `${r.raw}: A | B sides`).toBeTruthy()
-          for (const s of SIDES) {
-            const natal = natalPillarsOf(c, s)
-            for (const i of relationIssues(r.pillar, natal, r.sides![s]))
-              issues.push(`${s}: ${i} <- ${r.raw}`)
-            const isVoid = saju.voidPair(natal.day).includes(r.pillar[1])
-            expect(r.voidSides![s], `${r.raw}: ${s} void`).toBe(isVoid)
-          }
         }
-        // every month equal to a printed annual pillar is a pointer row (no repeated relations)
-        const annualPillars = [c.annual!.pillar, c.annual!.next?.pillar]
-        expect(
-          rows.filter((r) => !r.sameAsAnnual && annualPillars.includes(r.pillar)).map((r) => r.raw)
-        ).toEqual([])
+        // 배우자 자리(일지) 관계 — 교과서 표로 다시 계산: 육합·충·형·해.
+        const has = (pairs: string[], a: string, b: string) =>
+          pairs.includes(a + b) || pairs.includes(b + a)
+        for (const r of rows) {
+          for (const s of SIDES) {
+            const seat = natalPillarsOf(c, s).day[1]
+            const want = [
+              ...(has(rel.BRANCH_UNION, r.pillar[1], seat) ? ['union'] : []),
+              ...(has(rel.BRANCH_CLASH, r.pillar[1], seat) ? ['clash'] : []),
+              ...(rel.isPunishment(r.pillar[1], seat) ? ['punishment'] : []),
+              ...(has(rel.BRANCH_HARM, r.pillar[1], seat) ? ['harm'] : []),
+            ]
+            if (want.join() !== r.seats[s].join())
+              issues.push(`${s}: seat ${r.seats[s].join('+')} != ${want.join('+')} <- ${r.raw}`)
+          }
+          // 묶인 두 자리 흔들림 = 두 일지가 육합이고 그 달 지지가 그 하나를 충.
+          const [da, db] = [natalPillarsOf(c, 'A').day[1], natalPillarsOf(c, 'B').day[1]]
+          const tieShaken =
+            has(rel.BRANCH_UNION, da, db) &&
+            (has(rel.BRANCH_CLASH, r.pillar[1], da) || has(rel.BRANCH_CLASH, r.pillar[1], db))
+          if (tieShaken !== r.pair.includes('tieShaken')) issues.push(`tie shaken <- ${r.raw}`)
+        }
         expect(issues).toEqual([])
+        // 요약 줄은 코드가 낸다 — 가장 예민·둘 다 눌림·자리 흔들림·한 사람·아무도·자리 잡기.
+        const block = c.text.slice(c.text.indexOf('== COUPLE MONTHS'))
+        expect(block.match(/^summary \(code\) · /gm)).toHaveLength(6)
       })
     })
   }

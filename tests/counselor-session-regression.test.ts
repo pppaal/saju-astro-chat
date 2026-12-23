@@ -108,20 +108,21 @@ describe('궁합상담사 (route.ts) — system prompt + cachedUserContext', () 
     read('lib/prompts/compatibilityCounselorPrompt.ts') +
     read('lib/compatibility/compatCounselorContext.ts')
 
-  it('system prompt 에 "다정한 멘토" 톤 한 줄 (#306)', () => {
-    expect(route).toMatch(/다정.*공감.*따뜻한 멘토/)
-    expect(route).toMatch(/warm.*empathetic mentor/i)
+  it('system prompt 에 다정한 말투 한 줄 (#306 → 풍부한 궁합 풀이판)', () => {
+    // #306 의 "다정한 멘토" 한 줄은 풍부한 궁합 풀이판에서 "따뜻하고 솔직한 최고의 관계 상담가"로 바뀌었다.
+    expect(route).toMatch(/최고의 관계 상담가처럼, 따뜻하고 솔직하고 구체적이고 생생하게/)
+    expect(route).toMatch(/best relationship reader they could find: warm, honest, specific/i)
   })
 
-  it('system prompt 에 두 시스템 통합 디테일 (#306)', () => {
-    expect(route).toMatch(/같은 방향을 가리킬 때.*하나의 비유\/스토리/)
-    expect(route).toMatch(/same way for one side.*one metaphor\/story/i)
+  it('system prompt 에 두 시스템 통합 디테일 (#306 → 두 체계, 한 이야기)', () => {
+    expect(route).toMatch(/같은 끌림이나 마찰을 두 체계가 함께 가리키면 한 번, 분명히 말해요/)
+    expect(route).toMatch(/When both point to the same bond or friction, say it once, plainly/i)
   })
 
   it('system prompt 에 [Meta] 룰 (운명과 동일 패턴) (#306)', () => {
     // 필드명이 timeUnknown / cityUnknown 으로 단순화됨 (KO/EN 동일).
-    expect(route).toMatch(/\[Meta\] timeUnknown=true →.*시주/)
-    expect(route).toMatch(/\[Meta\] timeUnknown=true →.*hour pillar/i)
+    expect(route).toMatch(/\[Meta\] 줄의 timeUnknown=true인 사람은 시주/)
+    expect(route).toMatch(/\[Meta\] timeUnknown=true for a person: skip their hour pillar/i)
   })
 
   it('system prompt 에 ||FOLLOWUP|| 마커 룰 (#306)', () => {

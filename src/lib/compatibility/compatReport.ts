@@ -22,6 +22,8 @@ import {
 
 // 밴드 값 타입은 판정 SSOT(compatBandVerdict)와 같은 것 — 차트·상담이 같은 키를 읽는다.
 import type { CompatBandScores } from './compatBandVerdict'
+// 판정 총점 SSOT — 무료 궁합 페이지 큰 숫자와 같은 빌더(이름·언어 무관, 순수 함수).
+import { compatHeadlineScore } from './freeReport/buildNarrative'
 
 export interface CompatReport {
   synView: SynastryView | null
@@ -37,6 +39,12 @@ export interface CompatReport {
   crossVerdict?: { tone: 'aligned' | 'mixed' | 'tension' | 'neutral'; text: string }
   /** 두 사람 오행 합산·강약 — 무료 리포트가 "어느 기운이 넘치고 모자란지" 풀이용. */
   elementBalance?: SajuCompatElementBalance | null
+  /**
+   * 판정 총점(0~100) — 무료 궁합 페이지 큰 숫자(overallScore)와 같은 값(compatHeadlineScore).
+   * 차트 팝업과 궁합 상담 [VERDICT] 가 이 값으로 판정해 페이지와 같은 말을 한다. 신호가 마찰뿐이면
+   * null(그땐 모두 막대 평균 — compatVerdictTotal).
+   */
+  headlineScore?: number | null
 }
 
 // 사주(합/충)와 별자리(조화/긴장)의 net 을 교차해 "둘이 같은 말 하는지" 한 줄.
@@ -225,7 +233,7 @@ export function buildCompatReport(input: CompatReportInput): CompatReport {
   }
 
   const pillarRelations = sajuFacts?.pillarRelations ?? []
-  return {
+  const report: CompatReport = {
     synView,
     dayMaster: sajuFacts?.dayMaster ?? null,
     spouseStars,
@@ -235,4 +243,7 @@ export function buildCompatReport(input: CompatReportInput): CompatReport {
     crossVerdict: buildCrossVerdict(pillarRelations, synView, lang === 'ko'),
     elementBalance: sajuFacts?.elementBalance ?? null,
   }
+  // 판정 총점 — 페이지가 이 리포트로 그리는 큰 숫자와 같은 값을 실어, 팝업·상담이 다시 계산하지 않고 읽는다.
+  report.headlineScore = compatHeadlineScore(report)
+  return report
 }

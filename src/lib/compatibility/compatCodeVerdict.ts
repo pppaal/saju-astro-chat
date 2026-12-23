@@ -1,9 +1,10 @@
 /**
  * 궁합 상담 데이터 맨 앞 '== Reading (decided in code) ==' — 판정을 코드가 내린다(엔진이 판단, LLM 은 표현).
  *
- *   - 총평: 차트 팝업(CompatChartModal)과 *같은* buildCompatReport 밴드 → compatBandTotal(막대 평균) →
- *     compatVerdictText(밴드 라벨), 그리고 같은 리포트의 crossVerdict(동·서 한 방향인지). 그래서
- *     페이지 차트와 상담 답이 총평에서 어긋날 수 없다.
+ *   - 총평: 무료 궁합 페이지·차트 팝업(CompatChartModal)과 *같은* buildCompatReport 의 판정 총점 →
+ *     compatVerdictTotal(헤드라인 점수 = 페이지 큰 숫자, 없으면 막대 평균) → compatVerdictText(밴드 라벨)
+ *     + 페이지 등급 말(compatHeadlineGrade), 그리고 같은 리포트의 crossVerdict(동·서 한 방향인지).
+ *     그래서 페이지·팝업·상담 답이 총평에서 어긋날 수 없다.
  *   - 끌림 상위 3 · 마찰 상위 3: 코드 무게로 고른다(일간 · 일지 · 용신/오행 보완 · 배우자 별 · 도화/홍염 ·
  *     태양/달/금성/화성/ASC 접촉 · 하우스 오버레이). 각 줄은 쉬운 말 한 줄 + 근거(괄호) + 체계.
  *   - 두 체계가 같은 말을 하는 주제 한 줄(같은 주제·같은 방향의 사주·점성 근거가 둘 다 있을 때).
@@ -12,6 +13,7 @@
  * 읽어 무게만 매긴다. 순수 함수(시계 없음).
  */
 import type { CompatReport } from './compatReport'
+import type { SynAspectView } from './synastryView'
 import type { SajuCompatPillarRel } from './sajuSynastryFacts'
 import {
   HONGYEOM_BY_DAY_STEM,
@@ -19,7 +21,8 @@ import {
   type SajuPillarInput,
   type SpouseStarGender,
 } from './sajuSynastryData'
-import { compatBandTotal, compatVerdictText } from './compatBandVerdict'
+import { compatVerdictText, compatVerdictTotal } from './compatBandVerdict'
+import { compatHeadlineGrade, compatHeadlineScore } from './freeReport/buildNarrative'
 import { josa } from '@/lib/utils/josa'
 import { DOHWA_BY_DAY_BRANCH } from '@/lib/saju/shinsal'
 import { ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
@@ -42,10 +45,12 @@ export interface CodeVerdictItem {
 export interface CompatCodeVerdict {
   /** 어떤 체계로 판정했나 — 한쪽만 켜졌으면 그 체계의 밴드만. */
   scope: 'both' | 'saju' | 'astro'
-  /** 막대 평균(0~100) — 밴드가 하나도 없으면 null. */
+  /** 판정 총점(0~100) — 궁합 페이지 큰 숫자와 같은 값(없으면 막대 평균). 판정할 재료가 없으면 null. */
   total: number | null
-  /** 차트 히어로와 같은 밴드 라벨. */
+  /** 페이지·차트 히어로와 같은 밴드 라벨. */
   verdict: string | null
+  /** 페이지 점수 링 옆 등급 말 — 헤드라인 점수가 있을 때만. */
+  grade: string | null
   tone: NonNullable<CompatReport['crossVerdict']>['tone'] | null
   toneText: string | null
   bonds: CodeVerdictItem[]
@@ -69,6 +74,12 @@ export interface CompatCodeVerdictInput {
   timeUnknownB?: boolean
   yongsinA?: YongsinResult | null
   yongsinB?: YongsinResult | null
+  /**
+   * 두 사람 개인행성 접촉 전부(computeSynastryContacts — 리포트와 같은 natal·같은 마스크). 있으면 점성
+   * 끌림·마찰을 차트 뷰의 8개(report.synView.aspects)가 아니라 이 목록에서 고른다 — 8개 안에 외행성·
+   * 교점 접촉이 자리를 차지해 태양-달 사각 같은 무거운 접촉이 순위에서 빠지지 않게.
+   */
+  contacts?: SynAspectView[] | null
 }
 
 const TOP = 3
@@ -469,11 +480,18 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
       if (set.has('Mercury')) return 1.5
       return 1
     }
-    for (const a of syn.aspects) {
+    for (const a of input.contacts ?? syn.aspects) {
       if (a.tone === 'neutral') continue
+      // 시간 미상인 사람의 달은 하루에 12~15°를 움직여(정오 기준 ±6° 남짓) 어느 접촉이든 orb 를
+      // 장담할 수 없다 — 상위 끌림·마찰로 내세우지 않는다(밴드·페이지 점수는 그대로).
+      if ((input.timeUnknownA && a.aKey === 'Moon') || (input.timeUnknownB && a.bKey === 'Moon'))
+        continue
       const dir: CodeVerdictDir = a.tone === 'harmony' ? 'bond' : 'friction'
       const set = new Set([a.aKey, a.bKey])
       const orbF = a.orb <= 1 ? 1.2 : a.orb <= 3 ? 1 : 0.8
+      // 엇박(quincunx)은 보조 각 — 주요 각(합·충·사각·삼각·육각)보다 가볍게 둔다. 같은 무게면 넓은
+      // 목록에서 엇박 여럿이 사각·충이나 사주 배우자 자리 충돌보다 앞에 서 버린다.
+      const typeF = a.type === 'quincunx' ? 0.6 : 1
       const theme: CodeVerdictTheme =
         dir === 'friction' && set.has('Saturn')
           ? 'commit'
@@ -488,7 +506,7 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
                   : 'core'
       add({
         dir,
-        weight: Math.round(baseOf(a.aKey, a.bKey) * orbF * 10) / 10,
+        weight: Math.round(baseOf(a.aKey, a.bKey) * orbF * typeF * 10) / 10,
         theme,
         system: 'astro',
         text: L(
@@ -603,11 +621,15 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
     }
   }
 
-  const total = compatBandTotal(report.band)
+  // 판정 총점 — 리포트가 실어 온 헤드라인 점수(페이지 큰 숫자). 손으로 만든 리포트엔 같은 빌더로 계산.
+  const headline =
+    report.headlineScore !== undefined ? report.headlineScore : compatHeadlineScore(report)
+  const total = compatVerdictTotal(headline, report.band)
   return {
     scope,
     total,
     verdict: total === null ? null : compatVerdictText(total, lang),
+    grade: typeof headline === 'number' ? compatHeadlineGrade(headline, lang) : null,
     tone: report.crossVerdict?.tone ?? null,
     toneText: report.crossVerdict?.text ?? null,
     bonds,
@@ -631,10 +653,19 @@ export function formatCompatCodeVerdict(v: CompatCodeVerdict, lang: Lang): strin
   if (v.total !== null && v.verdict) {
     const tone =
       v.tone && v.toneText ? L(` · 결: ${v.toneText}`, ` · tone ${v.tone}: ${v.toneText}`) : ''
+    const grade = v.grade ? ` · ${v.grade}` : ''
+    // 두 체계를 다 본 판정만 궁합 페이지·차트와 같은 값 — 한쪽만 켰으면 그 쪽만 본 점수라고 밝힌다.
+    const same =
+      v.scope === 'both'
+        ? L(
+            '궁합 페이지·궁합 차트와 같은 값',
+            'the same as the compatibility page and the couple chart'
+          )
+        : L('이 쪽만 본 값', 'from this side only')
     out.push(
       L(
-        `[총평${scope}] ${v.verdict} (점수 ${v.total}/100 — 궁합 차트와 같은 값, 숫자는 말하지 않음)${tone}`,
-        `[VERDICT${scope}] ${v.verdict} (score ${v.total}/100, the same as the couple chart; never say the number)${tone}`
+        `[총평${scope}] ${v.verdict}${grade} (점수 ${v.total}/100 — ${same}, 숫자는 말하지 않음)${tone}`,
+        `[VERDICT${scope}] ${v.verdict}${grade} (score ${v.total}/100, ${same}; never say the number)${tone}`
       )
     )
   }

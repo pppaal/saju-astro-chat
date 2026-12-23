@@ -16,7 +16,8 @@ import { logger } from '@/lib/logger'
 import type { CompatTimingResult } from './compatTiming'
 
 // v1→v2: 다음 세운과 같은 월운 줄은 세운 줄을 가리킴, 시간 미상 쪽 ~달 범위 트랜짓 창 줄.
-export const COMPAT_TIMING_FORMAT_VERSION = 'v2'
+// v2→v3: 향후 월운 원국 관계 줄 → 맨 끝 == COUPLE MONTHS (decided in code) ==(커플 태그·배우자 자리).
+export const COMPAT_TIMING_FORMAT_VERSION = 'v3'
 const NEGATIVE_TTL_SEC = 60
 
 export interface CompatTimingKeyPerson {

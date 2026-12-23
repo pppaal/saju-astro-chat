@@ -61,7 +61,7 @@ describe('compatibilityCounselorPrompt — EN 개별 신살 규칙이 데이터 
     expect(en).toContain(
       '(Peach Blossom / Red Charm Star / White Tiger / Strong-Willed Star / Heavenly Benefactor)'
     )
-    expect(en).toContain('A Blade Edge → once locked in, all-in; B Spirit Gate →')
+    expect(en).toContain("[Personal sinsal (self)] holds each person's own temperament stars")
     expect(en).not.toMatch(ROMANIZED)
   })
 

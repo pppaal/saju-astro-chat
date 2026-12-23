@@ -47,6 +47,11 @@ describe('mentionedYears', () => {
     expect(yrs('언제 결혼해요?')).toEqual([])
     expect(yrs('Is the meeting at 5 pm a good idea?')).toEqual([])
     expect(yrs('call at 10:30')).toEqual([])
+    // 단위 없는 시각 — 맨 'at N' 은 13 이상만 나이(세 살 해의 달 표를 끌어오지 않게).
+    expect(yrs('Should I go to the meeting at 3?')).toEqual([])
+    expect(yrs('dinner at 7 tonight')).toEqual([])
+    expect(yrs('What changes at 13?')).toEqual([2005])
+    expect(yrs('What happened when I turned... age 3?')).toEqual([1995])
     expect(yrs('Should I spend $2000 on this?')).toEqual([])
     expect(yrs('I owe 2000 dollars')).toEqual([])
     expect(yrs('2000원 내기')).toEqual([])

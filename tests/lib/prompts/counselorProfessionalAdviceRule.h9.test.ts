@@ -18,9 +18,8 @@ const SOURCES = [
 // choice recorded on H9: no keyword block; both prompts instead carry a no-gambling-picks rule (ko/en).
 const GAMBLING_EN =
   'No gambling, lottery or betting picks or encouragement — don\'t answer gambling as a luck forecast (no numbers, no "lucky night to win").'
-const GAMBLING_KO = "도박·복권·베팅은 운으로 점치거나 권하지 않는다(번호·종목·'따는 날' 예측 금지)."
-// The destiny prompt (F+ voice) words the same rule in its care block; EN keeps the sentence verbatim,
-// KO is in the prompt's 해요체.
+// Both prompts (destiny and the rich compatibility prompt) word the rule in their care block; EN keeps
+// the sentence verbatim, KO is in the prompts' 해요체.
 const DESTINY_GAMBLING_EN = GAMBLING_EN
 const DESTINY_GAMBLING_KO =
   "도박·복권·베팅은 운으로 점치거나 권하지 않아요(번호, 종목, '따는 날' 없이)."
@@ -31,9 +30,10 @@ describe('counselor system prompts — no gambling/lottery/betting picks (H9 fol
     expect(buildDestinyCounselorPrompt('ko', sources)).toContain(DESTINY_GAMBLING_KO)
   })
 
+  // 궁합 풍부한 풀이판도 운명 상담사와 같은 돌봄 문장(EN 그대로, KO 해요체)을 쓴다.
   it.each(SOURCES)('compatibility saju=$saju astro=$astro: EN + KO', (sources) => {
-    expect(buildCompatibilityCounselorPrompt('en', sources)).toContain(GAMBLING_EN)
-    expect(buildCompatibilityCounselorPrompt('ko', sources)).toContain(GAMBLING_KO)
+    expect(buildCompatibilityCounselorPrompt('en', sources)).toContain(DESTINY_GAMBLING_EN)
+    expect(buildCompatibilityCounselorPrompt('ko', sources)).toContain(DESTINY_GAMBLING_KO)
   })
 })
 
@@ -50,11 +50,11 @@ describe('counselor system prompts — no specific medical/legal/investment advi
 
   it.each(SOURCES)('compatibility saju=$saju astro=$astro: EN + KO', (sources) => {
     const en = buildCompatibilityCounselorPrompt('en', sources)
-    expect(en).toContain('Medical, legal or investment questions: frame as timing and tendencies')
     expect(en).toContain('no diagnoses, prescriptions or buy/sell picks')
     expect(en).toContain('suggest a qualified professional when relevant')
+    expect(en).toMatch(/Health, legal and money questions get the tendency and the timing only/)
     const ko = buildCompatibilityCounselorPrompt('ko', sources)
-    expect(ko).toContain('의료·법률·투자 질문은 시기·경향으로만 다룬다')
-    expect(ko).toContain('전문가 상담을 권한다')
+    expect(ko).toContain('진단·처방·매수/매도 종목 같은 구체 조언과 법적 판단은 하지 않아요')
+    expect(ko).toContain('전문가 상담을 권해요')
   })
 })

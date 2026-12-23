@@ -163,15 +163,20 @@ interface SajuNatal {
 }
 
 function sajuNatalOf(p: LifeMapPerson, now: Date): SajuNatal {
-  const facts = collectSajuFacts({
-    birthDate: p.birthDate,
-    birthTime: p.birthTime,
-    birthTimeUnknown: p.birthTimeUnknown,
-    gender: p.gender,
-    timezone: p.timeZone,
-    longitude: p.longitude,
-    now,
-  })
+  return natalOfFacts(
+    collectSajuFacts({
+      birthDate: p.birthDate,
+      birthTime: p.birthTime,
+      birthTimeUnknown: p.birthTimeUnknown,
+      gender: p.gender,
+      timezone: p.timeZone,
+      longitude: p.longitude,
+      now,
+    })
+  )
+}
+
+function natalOfFacts(facts: SajuFacts): SajuNatal {
   const P = facts.pillars
   return {
     facts,
@@ -202,6 +207,22 @@ function verdictOf(n: SajuNatal, stem: string, branch: string, gender: string): 
   const j = judgeLuckRelations(rels, 'en')
   const love = loveSignsOf({ dayStem: n.day, dayBranch: n.dayBranch, gender }, stem, branch, rels)
   return { tone: j.tone, voidHit: j.voidHit, areas: areaTouches(rels), love }
+}
+
+/**
+ * 이미 모은 사주 facts 로 만든 운 판정기 — 평생 지도의 대운·세운 줄과 *같은* verdictOf. 궁합 커플 표
+ * (coupleTimeline)가 두 사람의 세운·월운에 같은 판정을 쓰도록 연다. 순수(시계 없음).
+ */
+export function lifeVerdictJudge(
+  facts: SajuFacts,
+  gender: 'male' | 'female'
+): { dayStem: string; dayBranch: string; judge: (stem: string, branch: string) => LifeVerdict } {
+  const n = natalOfFacts(facts)
+  return {
+    dayStem: n.day,
+    dayBranch: n.dayBranch,
+    judge: (stem, branch) => verdictOf(n, stem, branch, gender),
+  }
 }
 
 // ─── 점성: 생애 마디 · 목성/토성 하우스 ─────────────────────────────────────────────────────
@@ -422,15 +443,15 @@ export async function buildLifeMap(
 // ─── 포맷 ──────────────────────────────────────────────────────────────────────────────
 
 const AREA_ORDER: readonly Area[] = ['people', 'work', 'home', 'you', 'making']
-const AREA_SHORT: Record<Area, { en: string; ko: string }> = {
+export const AREA_SHORT: Record<Area, { en: string; ko: string }> = {
   people: { en: 'love', ko: '연애' },
   work: { en: 'work', ko: '일' },
   home: { en: 'home', ko: '집' },
   you: { en: 'self', ko: '나 자신' },
   making: { en: 'ideas', ko: '계획' },
 }
-const MARK_SIGN = { warmth: '+', friction: '-', mixed: '±' } as const
-const LOVE_WORD: Record<LoveSign, { en: string; ko: string }> = {
+export const MARK_SIGN = { warmth: '+', friction: '-', mixed: '±' } as const
+export const LOVE_WORD: Record<LoveSign, { en: string; ko: string }> = {
   partner: { en: 'partner', ko: '배우자 별' },
   tie: { en: 'tie', ko: '일지 합' },
   shake: { en: 'shake', ko: '일지 충' },

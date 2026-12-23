@@ -195,6 +195,42 @@ describe('CompatChartModal', () => {
   })
 
   describe('report-driven sections', () => {
+    it('labels the verdict from headlineScore (the free page number), not the bar mean', async () => {
+      // 막대 평균 = 52('쉽지 않음')지만 헤드라인 점수 77 — 팝업은 무료 궁합 페이지와 같은 77 판정.
+      mockFetchResolving({
+        ...fullReport,
+        band: {
+          eastern_hap: 40,
+          eastern_chung: 40,
+          elements_match: 40,
+          synastry_harmonic: 100,
+          synastry_tension: 40,
+        },
+        headlineScore: 77,
+      })
+      render(<CompatChartModal open {...baseProps} lang="en" />)
+      expect(
+        await screen.findByText('Complementary differences — deep harmony with gentle spark')
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Challenging — mind the friction zones')).toBeNull()
+    })
+
+    it('falls back to the bar mean when the report has no headline score', async () => {
+      mockFetchResolving({
+        ...fullReport,
+        band: {
+          eastern_hap: 40,
+          eastern_chung: 40,
+          elements_match: 40,
+          synastry_harmonic: 100,
+          synastry_tension: 40,
+        },
+        headlineScore: null,
+      })
+      render(<CompatChartModal open {...baseProps} lang="en" />)
+      expect(await screen.findByText('Challenging — mind the friction zones')).toBeInTheDocument()
+    })
+
     it('renders the cross verdict text', async () => {
       mockFetchResolving(fullReport)
       render(<CompatChartModal open {...baseProps} />)

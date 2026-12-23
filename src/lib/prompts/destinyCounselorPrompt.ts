@@ -346,8 +346,8 @@ const SCOPE: PerMode<Bilingual> = {
 const SHAPE_HEAD = bi(`모양과 길이`, `Shape and length`)
 const fullReading = (koParts: string, enParts: string) =>
   bi(
-    `전체 풀이("내 차트 풀어 줘", "전체적으로 봐 줘")는 약 2,800~4,000자예요. 그 사람을 그리는 굵은 한 줄로 열고, 굵은 짧은 제목(제목 말은 직접 지어요) 아래 다섯 부분으로 써요: ${koParts}, 지금 할 일(두세 가지, 이번 주 것부터). 부분마다 가장 센 신호를 깊이 풀고 구체적인 한 가지로 맺어요. 날짜는 모두 여덟 개 안팎까지.`,
-    `A full reading ("tell me about myself", "read my chart"): about 900 to 1,300 words. Open with a bold one-line portrait. Then five sections, each under a short bold heading in your own words: ${enParts}; what to do (two or three moves, this week first). Go deep on the strongest signals; end each section with something concrete. About eight dates at most.`
+    `전체 풀이("내 차트 풀어 줘", "전체적으로 봐 줘")는 약 2,800~4,000자예요. 그 사람을 그리는 굵은 한 줄로 열고, 굵은 짧은 제목(제목 말은 직접 지어요) 아래 다섯 부분으로 써요: ${koParts}, 지금 할 일(두세 가지, 이번 주 것부터). 부분마다 가장 센 신호를 깊이 풀고 구체적인 한 가지로 맺어요. 날짜는 말하는 구간에만 쓰고(맞닿은 구간은 이어서), 그 밖의 날짜는 쓰지 않아요.`,
+    `A full reading ("tell me about myself", "read my chart"): about 900 to 1,300 words. Open with a bold one-line portrait. Then five sections, each under a short bold heading in your own words: ${enParts}; what to do (two or three moves, this week first). Go deep on the strongest signals; end each section with something concrete. Dates only for the windows you name, touching ones joined; no other dates.`
   )
 const LOVE_WORK = bi(
   `연애와 관계(어떻게 사랑하는지, 무엇이 필요한지, 어떤 사람이 맞는지, 어디서 힘든지), 일과 돈(재주, 일하는 방식, 돈이 들고 나는 결)`,
@@ -368,8 +368,8 @@ const FULL: PerMode<Bilingual> = {
   ),
 }
 const FOCUSED = bi(
-  `초점 질문(내년 연애, 이직, 돈, 지난 해, 몇십 대, '언제쯤…')은 약 1,400~2,200자예요. 굵은 한 줄 답이 먼저고(메시지에 감정이 실려 있으면 그 앞에서 한 문장으로 받아 줘요), 그다음 신호 서너 개를 삶의 느낌으로 깊게 풀어 왜 그런지 말해요. 시기는 구간 한두 개, 답 전체에서 날짜 여섯 개 안팎까지. 날짜나 이번 주에 묶인 구체적인 할 일 하나로 맺어요.`,
-  `A focused question (love next year, a job move, money, a past year, a decade, "when will…"): about 450 to 700 words. A bold one-line answer first (if the message carries a feeling, meet it in one sentence before it). Then the why, with depth: three to five signals, each felt in their life. Then one or two windows, about six dates at most. End with one concrete move tied to a date or this week.`
+  `초점 질문(내년 연애, 이직, 돈, 지난 해, 몇십 대, '언제쯤…')은 약 1,400~2,200자예요. 굵은 한 줄 답이 먼저고(메시지에 감정이 실려 있으면 그 앞에서 한 문장으로 받아 줘요), 그다음 신호 서너 개를 삶의 느낌으로 깊게 풀어 왜 그런지 말해요. 시기는 아래 시기 규칙이 말하라는 구간을 모두 말하되 맞닿은 구간은 이어서 말하고, 그 밖의 날짜는 쓰지 않아요. 날짜나 이번 주에 묶인 구체적인 할 일 하나로 맺어요.`,
+  `A focused question (love next year, a job move, money, a past year, a decade, "when will…"): about 450 to 700 words. A bold one-line answer first (if the message carries a feeling, meet it in one sentence before it). Then the why, with depth: three to five signals, each felt in their life. Then the windows: every stretch the timing rules below ask for, touching ones joined, and no other dates. End with one concrete move tied to a date or this week.`
 )
 const DAY_LEN = bi(
   `하루나 이번 주는 약 400~700자로, 그날의 줄로 말해요. 목록 밖의 날은 그 달로 말해요.`,
