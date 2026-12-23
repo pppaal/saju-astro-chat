@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useSession } from 'next-auth/react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getStoredBirthInfo, saveBirthInfo } from '@/app/(main)/birthInfoStorage'
@@ -32,7 +32,8 @@ const fetched = vi.fn(async (url: string, _request?: RequestInit) => ({
 const session = (status: 'authenticated' | 'unauthenticated') =>
   vi.mocked(useSession).mockReturnValue({ status, data: null, update: vi.fn() } as never)
 
-// Fetched when it first opens; on a busy machine that can take longer than findBy waits.
+// A busy machine needs longer than a second to draw a list, or to fetch a window that first opens.
+configure({ asyncUtilTimeout: 5000 })
 beforeAll(() => import('@/components/site/QuestionWindow'))
 
 beforeEach(() => {
@@ -238,6 +239,29 @@ describe('BirthWindow, somebody else', () => {
       (within(window).getByLabelText('I don’t know the time') as HTMLInputElement).checked
     ).toBe(true)
   })
+
+  it('leaves nothing of the city that was picked before somebody saved took its place', async () => {
+    session('authenticated')
+    const place = { birthCity: 'Austin, US', latitude: 30.27, longitude: -97.74 }
+    server['/api/me/circle?limit=50'] = {
+      data: { people: [{ id: 'c1', name: 'Jun', birthDate: '1989-11-20', ...place }] },
+    }
+    const springfield = { name: 'Springfield', country: 'US', lat: 39.8, lon: -89.64 }
+    server[`${location.origin}/api/cities?q=springf&limit=20`] = {
+      results: [{ ...springfield, displayEn: 'Springfield, Illinois' }],
+    }
+    const { window } = open()
+    await within(window).findByRole('option', { name: 'Jun' })
+    fill(window, 'City of birth', 'Springf')
+    fireEvent.click(await within(window).findByRole('option', { name: /Springfield/ }))
+    expect(window).toHaveTextContent('Springfield, Illinois')
+
+    fireEvent.change(within(window).getByLabelText('Someone you saved'), {
+      target: { value: 'c1' },
+    })
+    expect(values(window, 'City of birth')).toEqual(['Austin, United States'])
+    expect(window).not.toHaveTextContent('Illinois')
+  })
 })
 
 describe('PairWindow', () => {
@@ -431,7 +455,7 @@ describe('PairWindow', () => {
     await within(first.other()).findByRole('option', { name: 'Jun' })
     first.unmount()
     // Waits for nothing any more.
-    await savedPeopleReady('en')
+    await savedPeopleReady()
 
     server['/api/me/circle?limit=50'] = people('Jun', 'Riley')
     const { other } = open()

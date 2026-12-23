@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { getStoredBirthInfo, normGender, timeToState } from '@/app/(main)/birthInfoStorage'
 import type { BirthDraft } from '@/components/birth/paper/BirthFields'
+import { storedCity } from '@/components/birth/paper/cityName'
 import { SelectField } from '@/components/site/Field'
 import type { SiteLocale } from '@/components/site/links'
-import { localizeStoredCity } from '@/lib/cities/formatter'
 import type { Relation } from '@/lib/compatibility/relationTypes'
 import { logger } from '@/lib/logger'
 import { CHAT_WORDS } from './words'
@@ -27,7 +27,7 @@ export interface KeptBirth {
 }
 
 /** A birthday as the fields of a form hold it. */
-export function draftOf(kept: KeptBirth, locale: SiteLocale): BirthDraft {
+export function draftOf(kept: KeptBirth): BirthDraft {
   const { birthTime, timeUnknown } = timeToState(kept.birthTime, kept.birthTimeUnknown)
   return {
     birthDate: kept.birthDate ?? '',
@@ -36,7 +36,7 @@ export function draftOf(kept: KeptBirth, locale: SiteLocale): BirthDraft {
     timeUnknown: timeUnknown && Boolean(kept.birthDate),
     // Never guessed: which way the 10-year cycles run depends on it.
     gender: normGender(kept.gender),
-    city: localizeStoredCity(kept.city, locale),
+    city: storedCity(kept.city, typeof kept.latitude === 'number'),
     latitude: kept.latitude ?? null,
     longitude: kept.longitude ?? null,
     timeZone: kept.timeZone ?? null,
@@ -71,22 +71,20 @@ let heard: SavedPerson[] | null = null
  * Whose birthdays this visitor has saved: first their own, then the people in their profile. The one
  * on this device is there at once; somebody without an account has no other.
  */
-export function useSavedPeople(locale: SiteLocale, wanted = true): SavedPerson[] {
+export function useSavedPeople(wanted = true): SavedPerson[] {
   const signedIn = useSession().status === 'authenticated'
-  const [people, setPeople] = useState(() =>
-    wanted ? (signedIn && heard) || onThisDevice(locale) : []
-  )
+  const [people, setPeople] = useState(() => (wanted ? (signedIn && heard) || onThisDevice() : []))
 
   useEffect(() => {
     if (!signedIn || !wanted) return
     let left = false
-    void askAccount(locale).then((all) => {
+    void askAccount().then((all) => {
       if (!left) setPeople(all)
     })
     return () => {
       left = true
     }
-  }, [signedIn, wanted, locale])
+  }, [signedIn, wanted])
 
   return people
 }
@@ -95,11 +93,11 @@ export function useSavedPeople(locale: SiteLocale, wanted = true): SavedPerson[]
  * For somebody with an account, before a form opens: a list that came in later would push the fields
  * down under a finger. It waits for a second at most.
  */
-export const savedPeopleReady = async (locale: SiteLocale): Promise<void> => {
-  if (!heard) await Promise.race([askAccount(locale), new Promise((go) => setTimeout(go, 1000))])
+export const savedPeopleReady = async (): Promise<void> => {
+  if (!heard) await Promise.race([askAccount(), new Promise((go) => setTimeout(go, 1000))])
 }
 
-async function askAccount(locale: SiteLocale): Promise<SavedPerson[]> {
+async function askAccount(): Promise<SavedPerson[]> {
   const [profile, circle] = await Promise.all([
     ask('/api/me/profile'),
     ask('/api/me/circle?limit=50'),
@@ -107,11 +105,11 @@ async function askAccount(locale: SiteLocale): Promise<SavedPerson[]> {
   const me = (profile as { user?: AccountBirth } | null)?.user
   const others = (circle as { data?: { people?: CircleRow[] } } | null)?.data?.people
   heard = [
-    ...(me?.birthDate ? [saved(ME, me, locale)] : onThisDevice(locale)),
+    ...(me?.birthDate ? [saved(ME, me)] : onThisDevice()),
     ...(Array.isArray(others) ? others : [])
       .filter((one) => one?.name)
       .map((one) => ({
-        ...saved(String(one.id), one, locale),
+        ...saved(String(one.id), one),
         relation: relationOf(one.relation),
       })),
   ]
@@ -126,15 +124,15 @@ interface AccountBirth extends Omit<KeptBirth, 'city' | 'timeZone'> {
 
 type CircleRow = AccountBirth & { id: string; relation?: string | null }
 
-const saved = (id: string, row: AccountBirth, locale: SiteLocale): SavedPerson => ({
+const saved = (id: string, row: AccountBirth): SavedPerson => ({
   id,
   name: row.name ?? '',
-  birth: draftOf({ ...row, city: row.birthCity, timeZone: row.tzId }, locale),
+  birth: draftOf({ ...row, city: row.birthCity, timeZone: row.tzId }),
 })
 
-function onThisDevice(locale: SiteLocale): SavedPerson[] {
+function onThisDevice(): SavedPerson[] {
   const mine = getStoredBirthInfo()
-  return mine ? [{ id: ME, name: mine.name ?? '', birth: draftOf(mine, locale) }] : []
+  return mine ? [{ id: ME, name: mine.name ?? '', birth: draftOf(mine) }] : []
 }
 
 /** null when it can't be had. The form works without. */

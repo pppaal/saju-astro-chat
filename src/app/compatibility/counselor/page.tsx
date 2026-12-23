@@ -517,7 +517,7 @@ function CompatibilityCounselorContent() {
     // 저장해 둔 사람들까지 받은 뒤 연다 — 늦게 들어온 목록이 입력 칸을 밀어내지 않게.
     let left = false
     void ready
-      .then((form) => form.savedPeopleReady(locale))
+      .then((form) => form.savedPeopleReady())
       .catch(() => {})
       .then(() => {
         if (left) return
@@ -527,13 +527,13 @@ function CompatibilityCounselorContent() {
     return () => {
       left = true
     }
-  }, [pairPromptPending, authStatus, locale])
+  }, [pairPromptPending, authStatus])
 
   // 메뉴와 시트에서도 그 창이 열린다("새 채팅" · "다른 두 사람 고르기") — 여는 동안 미리 받아 둔다.
   const prepareForm = () => {
     if (authStatus !== 'authenticated') return
     void loadPairWindow()
-      .then((form) => form.savedPeopleReady(locale))
+      .then((form) => form.savedPeopleReady())
       .catch(() => {})
   }
   const openMenu = () => {

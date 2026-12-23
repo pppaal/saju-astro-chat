@@ -53,11 +53,13 @@ export default function BirthWindow({
   const formId = useId()
   // While the session is still on its way, the account is asked too: a "no" from it does no harm.
   const account = useSession().status !== 'unauthenticated'
-  const people = useSavedPeople(locale, !own)
+  const people = useSavedPeople(!own)
   const { ask, dialog } = useDialog(locale)
   const [kept] = useState(() => start ?? (own ? getStoredBirthInfo() : null))
   const [name, setName] = useState(kept?.name ?? '')
-  const [birth, setBirth] = useState(() => (kept ? draftOf(kept, locale) : EMPTY_BIRTH))
+  const [birth, setBirth] = useState(() => (kept ? draftOf(kept) : EMPTY_BIRTH))
+  /** Which saved person the fields were filled with. They start afresh with each. */
+  const [from, setFrom] = useState<string>()
   const [problem, setProblem] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -143,8 +145,10 @@ export default function BirthWindow({
             locale={locale}
             people={people}
             onPick={(person) => {
+              setFrom(person.id)
               setName(person.name)
               setBirth(person.birth)
+              setProblem(null)
             }}
           />
         )}
@@ -157,6 +161,7 @@ export default function BirthWindow({
           onChange={(event) => setName(event.target.value)}
         />
         <BirthFields
+          key={from}
           locale={locale}
           value={birth}
           onChange={(patch) => {

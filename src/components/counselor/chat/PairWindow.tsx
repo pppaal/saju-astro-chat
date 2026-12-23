@@ -48,6 +48,8 @@ export interface PairWindowProps {
 }
 
 interface Draft {
+  /** Which saved person the fields were filled with. They start afresh with each. */
+  from?: string
   name: string
   relation: Relation | ''
   birth: BirthDraft
@@ -63,11 +65,9 @@ export default function PairWindow({
 }: PairWindowProps) {
   const w = CHAT_WORDS[locale]
   const formId = useId()
-  const saved = useSavedPeople(locale)
+  const saved = useSavedPeople()
   const correcting = start?.length === 2
-  const [people, setPeople] = useState(() =>
-    correcting ? start.map((one) => toDraft(one, locale)) : newPair(locale)
-  )
+  const [people, setPeople] = useState(() => (correcting ? start.map(toDraft) : newPair()))
   /** A list of saved people helps only when it has somebody who wasn't in the form from the start. */
   const [atFirst] = useState(people)
   const offered = saved.some((one) => !atFirst.some((person) => isSame(person, one))) ? saved : []
@@ -89,7 +89,7 @@ export default function PairWindow({
     onSubmit(people.map(toPerson))
   }
 
-  const fields = ({ name, relation, birth }: Draft, at: number) => (
+  const fields = ({ from, name, relation, birth }: Draft, at: number) => (
     <>
       <SavedPeople
         locale={locale}
@@ -107,6 +107,7 @@ export default function PairWindow({
         onChange={(event) => change(at, (before) => ({ ...before, name: event.target.value }))}
       />
       <BirthFields
+        key={from}
         locale={locale}
         value={birth}
         own={at === 0}
@@ -179,16 +180,18 @@ const isComplete = ({ name, birth }: Draft) =>
   Boolean(name.trim() && birth.birthDate && birth.gender) && !cityLeftOpen(birth)
 
 /** The visitor, as far as this device knows them, and somebody new. */
-function newPair(locale: SiteLocale): Draft[] {
+function newPair(): Draft[] {
   const mine = getStoredBirthInfo()
   const before = getLatestPair()?.persons[0]
   const me: Draft = mine
-    ? { name: mine.name ?? '', relation: '', birth: draftOf(mine, locale) }
+    ? { name: mine.name ?? '', relation: '', birth: draftOf(mine) }
     : before
-      ? toDraft(
-          { ...before, city: before.cityQuery, latitude: before.lat, longitude: before.lon },
-          locale
-        )
+      ? toDraft({
+          ...before,
+          city: before.cityQuery,
+          latitude: before.lat,
+          longitude: before.lon,
+        })
       : { name: '', relation: '', birth: EMPTY_BIRTH }
   return [me, { name: '', relation: 'lover', birth: EMPTY_BIRTH }]
 }
@@ -198,16 +201,19 @@ type Kept = Omit<PairPerson, 'latitude' | 'longitude'> & {
   longitude?: number | null
 }
 
-const toDraft = (one: Kept, locale: SiteLocale): Draft => ({
+const toDraft = (one: Kept): Draft => ({
   name: one.name,
   relation: (one.relation as Relation | undefined) ?? '',
-  birth: draftOf(
-    { ...one, birthDate: one.date, birthTime: one.time, birthTimeUnknown: one.timeUnknown },
-    locale
-  ),
+  birth: draftOf({
+    ...one,
+    birthDate: one.date,
+    birthTime: one.time,
+    birthTimeUnknown: one.timeUnknown,
+  }),
 })
 
-const pickedFrom = ({ name, relation, birth }: SavedPerson): Partial<Draft> => ({
+const pickedFrom = ({ id, name, relation, birth }: SavedPerson): Partial<Draft> => ({
+  from: id,
   name,
   birth,
   ...(relation && { relation }),

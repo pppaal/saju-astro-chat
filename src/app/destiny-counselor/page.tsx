@@ -291,9 +291,9 @@ export default function CounselorPage() {
     setAboutOpen(true)
     if (authStatus !== 'authenticated') return
     void loadBirthWindow()
-      .then((form) => form.savedPeopleReady(lang))
+      .then((form) => form.savedPeopleReady())
       .catch(() => {})
-  }, [authStatus, lang])
+  }, [authStatus])
 
   const startAgain = useCallback(() => {
     router.replace(PLACE)
