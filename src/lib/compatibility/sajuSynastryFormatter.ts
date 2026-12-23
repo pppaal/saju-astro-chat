@@ -21,6 +21,7 @@ import { shinsalNameEn } from '@/lib/calendar-engine/derivers/signalI18n'
 import {
   type SajuPillarInput,
   type SajuSynastryInput,
+  HONGYEOM_BY_DAY_STEM,
   STEM_HAP,
   STEM_CHUNG,
   BRANCH_HAP,
@@ -547,18 +548,7 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   //   - 백호일주: 둘 다 백호 또는 한쪽 백호 + 상대 일지가 그 백호 일지와 충 → 격정.
   //   - 괴강일주: 둘 다 괴강이면 강력 충돌·자극.
   const DOHWA = DOHWA_BY_DAY_BRANCH
-  const HONGYEOM: Record<string, string> = {
-    甲: '午',
-    乙: '午',
-    丙: '寅',
-    丁: '未',
-    戊: '辰',
-    己: '辰',
-    庚: '戌',
-    辛: '酉',
-    壬: '子',
-    癸: '申',
-  }
+  const HONGYEOM = HONGYEOM_BY_DAY_STEM
   const BAEKHO = new Set(['甲辰', '乙未', '丙戌', '丁丑', '戊辰', '壬戌', '癸丑'])
   const GOEGANG = new Set(['庚辰', '庚戌', '壬辰', '壬戌', '戊戌'])
   // BRANCH_CHUNG 은 파일 상단(line ~52) 에 이미 정의됨 — 재사용.

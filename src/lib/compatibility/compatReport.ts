@@ -20,13 +20,8 @@ import {
   type SpouseStarGender,
 } from './sajuSynastryFormatter'
 
-interface CompatBandScores {
-  eastern_hap?: number
-  eastern_chung?: number
-  elements_match?: number
-  synastry_harmonic?: number
-  synastry_tension?: number
-}
+// 밴드 값 타입은 판정 SSOT(compatBandVerdict)와 같은 것 — 차트·상담이 같은 키를 읽는다.
+import type { CompatBandScores } from './compatBandVerdict'
 
 export interface CompatReport {
   synView: SynastryView | null

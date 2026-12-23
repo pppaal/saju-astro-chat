@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { compatBandTotal, compatVerdictText } from '@/lib/compatibility/compatBandVerdict'
 
 /**
  * 궁합 점수 분해 카드 — verdict 밴드 + 5 카테고리 시각 바.
@@ -41,21 +42,8 @@ export interface ScoreBreakdownProps {
 }
 
 // ─── verdict ─────────────────────────────────────────────────────────
-
-function verdictText(total: number, lang: 'ko' | 'en'): string {
-  if (lang === 'en') {
-    if (total >= 90) return 'Profound bond — naturally aligned'
-    if (total >= 75) return 'Complementary differences — deep harmony with gentle spark'
-    if (total >= 60) return 'Moderate — grows with mutual effort'
-    if (total >= 45) return 'Challenging — mind the friction zones'
-    return 'Very different rhythms — approach with care'
-  }
-  if (total >= 90) return '매우 깊은 인연 — 자연스러운 합'
-  if (total >= 75) return '다른 결이 서로 보완 — 깊되 살짝 자극도'
-  if (total >= 60) return '보통 — 노력하면 좋아짐'
-  if (total >= 45) return '쉽지 않음 — 부딪히는 지점 조심'
-  return '결이 많이 달라 — 천천히 다가가기'
-}
+// 판정 말은 궁합 상담 데이터와 같은 SSOT(compatBandVerdict) — 차트와 상담이 어긋나지 않게.
+const verdictText = compatVerdictText
 
 // ─── 표시 ────────────────────────────────────────────────────────────
 
@@ -192,10 +180,8 @@ export function ScoreBreakdown({
   if (typeof total === 'number') {
     totalScore = Math.max(0, Math.min(100, total))
   } else {
-    const vals = availableRows
-      .map((r) => computed[r.key])
-      .filter((v): v is number => typeof v === 'number')
-    totalScore = vals.length > 0 ? Math.round(vals.reduce((s, v) => s + v, 0) / vals.length) : 0
+    // 막대 평균 — 상담 데이터의 판정과 같은 SSOT(compatBandTotal).
+    totalScore = compatBandTotal(computed) ?? 0
   }
 
   if (availableRows.length === 0 && total === undefined) {

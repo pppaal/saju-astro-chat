@@ -124,6 +124,10 @@ const section = (
   return header + (end < 0 ? rest : rest.slice(0, end))
 }
 
+/** '== … (decided in code) ==' / '== … (코드가 …) ==' 블록을 다음 '==' 머리줄 전까지 지운다. */
+const stripCodeDecided = (ctx: string) =>
+  ctx.replace(/^== [^\n]*(decided in code|코드가)[^\n]*==\n[\s\S]*?(?=^== |(?![\s\S]))/gm, '')
+
 describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, pinned now)', () => {
   it('P2 C1: natal core masks the time-unknown side; participants say "time unknown"; day-pillar alternative', async () => {
     const { stable } = await build(P2)
@@ -207,7 +211,9 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
         expect(again.cachedUserContext).toBe(r.cachedUserContext)
         expect(r.cachedUserContext).toBe(`${r.stable}\n${r.timing}`)
         expect(r.timing.startsWith(lang === 'en' ? '== Timing (' : '== 시기 (')).toBe(true)
-        const ctx = r.cachedUserContext
+        // 코드가 내린 판정 블록(헤더에 'decided in code' / '코드가')은 판정어가 일부러 있다 — 그 밖은 원자료만.
+        const ctx = stripCodeDecided(r.cachedUserContext)
+        expect(r.cachedUserContext.length - ctx.length).toBeGreaterThan(200)
         expect(ctx).not.toMatch(
           /\b(bond|friction|balanced|strongest|weakest|auspicious|favou?rable|lucky|magnetic pull|strong match)\b|\(this year:|current daeun:/i
         )
