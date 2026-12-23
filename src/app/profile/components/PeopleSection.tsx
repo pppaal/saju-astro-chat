@@ -2,21 +2,20 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/site/Button'
-import { useDialog } from '@/components/site/Dialog'
-import { lazyWindow } from '@/components/site/lazyWindow'
+import { lazyWindow, LoadPageAgain } from '@/components/site/lazyWindow'
 import type { SiteLocale } from '@/components/site/links'
 import { Section } from '@/components/site/Section'
 import { useToast } from '@/components/site/Toast'
+import { useDialog } from '@/components/site/useDialog'
 import { logger } from '@/lib/logger'
 import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import styles from '../profile.module.css'
 import type { Part } from '../useProfileData'
 import { PROFILE_WORDS } from '../words'
 import { Failed } from './Failed'
-import { NoWindow } from './NoWindow'
 import { birthDay, clock, type SavedPerson } from './profileShared'
 
-const PersonWindow = lazyWindow(() => import('./PersonWindow'), NoWindow)
+const PersonWindow = lazyWindow(() => import('./PersonWindow'), LoadPageAgain)
 
 interface PeopleSectionProps {
   locale: SiteLocale
@@ -28,7 +27,7 @@ interface PeopleSectionProps {
   onTryAgain: () => void
 }
 
-/** The people whose birth details are saved: the list, adding somebody, deleting somebody. */
+/** The people whose birth details are saved: the list, adding somebody, removing somebody. */
 export function PeopleSection({
   locale,
   people,
@@ -43,14 +42,14 @@ export function PeopleSection({
   const [adding, setAdding] = useState(false)
 
   const remove = async ({ id, name }: SavedPerson) => {
-    if (!(await ask(w.deleteAsk(name)))) return
+    if (!(await ask(w.removeAsk(name)))) return
     try {
       const res = await fetch(`/api/me/circle?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       onRemoved(id)
     } catch (err) {
       logger.warn('[profile/circle] delete failed', err)
-      void tell({ title: w.deleteFailed })
+      await tell(w.removeFailed(name))
     }
   }
 
@@ -82,10 +81,10 @@ export function PeopleSection({
                   </div>
                   <Button
                     kind="quiet"
-                    aria-label={w.deleteName(person.name)}
+                    aria-label={w.removeName(person.name)}
                     onClick={() => void remove(person)}
                   >
-                    {w.delete}
+                    {w.remove}
                   </Button>
                 </li>
               ))}

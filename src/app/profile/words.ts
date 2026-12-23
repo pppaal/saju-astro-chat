@@ -1,9 +1,8 @@
-import type { Message, Question } from '@/components/site/Dialog'
+import type { Message, Question } from '@/components/site/useDialog'
 import type { SiteLocale } from '@/components/site/links'
 import { BONUS_CREDIT_EXPIRATION_MONTHS } from '@/lib/config/pricing'
 
 const credits = (n: number) => (n === 1 ? 'credit' : 'credits')
-const won = (amount: number) => `₩${amount.toLocaleString()}`
 
 interface ProfileWords {
   /** While the name is on its way. */
@@ -16,8 +15,6 @@ interface ProfileWords {
   cancel: string
   again: string
   notSaved: string
-  /** When the code of a window can't be fetched. */
-  noWindow: Message
   top: {
     photo: string
     photoBusy: string
@@ -65,12 +62,6 @@ interface ProfileWords {
     more: (n: number) => string
     refund: string
     refunding: string
-    refundAsk: (amount: number) => Question
-    refundDone: (refunded: number, fee: number) => Message
-    refundFailed: string
-    /** What the server said: a sentence, or a short code that helps us help. */
-    refundRefused: (reason: string) => string
-    contact: string
   }
   people: {
     title: string
@@ -83,10 +74,10 @@ interface ProfileWords {
     name: string
     relation: string
     relations: Record<string, string>
-    delete: string
-    deleteName: (name: string) => string
-    deleteAsk: (name: string) => Question
-    deleteFailed: string
+    remove: string
+    removeName: (name: string) => string
+    removeAsk: (name: string) => Question
+    removeFailed: (name: string) => Message
   }
   readings: { title: string; items: { href: string; label: string; note: string }[] }
   invite: {
@@ -105,15 +96,6 @@ interface ProfileWords {
     title: string
     lead: string
     delete: string
-    ask: string
-    askText: string
-    creditsLeft: (n: number) => string
-    type: (words: string) => string
-    yes: string
-    busy: string
-    no: string
-    mismatch: string
-    failed: string
   }
 }
 
@@ -128,10 +110,6 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
     cancel: 'Cancel',
     again: 'Try again',
     notSaved: 'That didn’t save. Please try again in a moment.',
-    noWindow: {
-      title: 'This didn’t open',
-      text: 'Check your connection, reload the page, and try again.',
-    },
     top: {
       photo: 'Change photo',
       photoBusy: 'Uploading',
@@ -185,18 +163,6 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
       more: (n) => `Show ${n} more`,
       refund: 'Refund',
       refunding: 'Refunding',
-      refundAsk: (amount) => ({
-        title: `Refund this pack of ${amount} credits?`,
-        text: 'The payment processing fee (about 3.5% + ₩300) is withheld, and the credits left in this pack are taken back automatically.',
-        yes: 'Refund',
-      }),
-      refundDone: (refunded, fee) => ({
-        title: 'Refunded',
-        text: `Amount: ${won(refunded)}. Fee withheld: ${won(fee)}.`,
-      }),
-      refundFailed: 'The refund didn’t go through. Please try again later.',
-      refundRefused: (reason) => `The refund didn’t go through (${reason}).`,
-      contact: 'Write to us about it',
     },
     people: {
       title: 'People you saved',
@@ -217,14 +183,17 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
         colleague: 'Coworker',
         other: 'Someone else',
       },
-      delete: 'Delete',
-      deleteName: (name) => `Delete ${name}`,
-      deleteAsk: (name) => ({
-        title: `Delete ${name}?`,
-        text: 'Their birth details will be gone from your account.',
-        yes: 'Delete',
+      remove: 'Remove',
+      removeName: (name) => `Remove ${name}`,
+      removeAsk: (name) => ({
+        title: `Remove ${name}?`,
+        text: 'Their birth details are deleted from your account. Past readings stay where they are.',
+        yes: 'Remove',
       }),
-      deleteFailed: 'We couldn’t delete that. Please try again in a moment.',
+      removeFailed: (name) => ({
+        title: `We couldn’t remove ${name}`,
+        text: 'They’re still in your list. Please try again in a moment.',
+      }),
     },
     readings: {
       title: 'Your readings',
@@ -258,15 +227,6 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
       title: 'Delete your account',
       lead: 'Your profile, the people you saved, your readings, and your credits will be gone for good. We can’t bring them back.',
       delete: 'Delete my account',
-      ask: 'Delete your account?',
-      askText: 'This can’t be undone. Everything in it is deleted for good.',
-      creditsLeft: (n) => `You still have ${n} ${credits(n)}.`,
-      type: (words) => `To confirm, type ${words}`,
-      yes: 'Delete forever',
-      busy: 'Deleting',
-      no: 'Keep my account',
-      mismatch: 'That doesn’t match. Please type it exactly as it is shown.',
-      failed: 'We couldn’t delete your account. Please try again in a moment.',
     },
   },
   ko: {
@@ -279,10 +239,6 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
     cancel: '취소',
     again: '다시 시도',
     notSaved: '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
-    noWindow: {
-      title: '창을 열지 못했어요',
-      text: '인터넷 연결을 확인하고, 페이지를 새로고침한 뒤 다시 시도해 주세요.',
-    },
     top: {
       photo: '사진 바꾸기',
       photoBusy: '올리는 중이에요',
@@ -336,18 +292,6 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
       more: (n) => `${n}개 더 보기`,
       refund: '환불',
       refunding: '처리하는 중이에요',
-      refundAsk: (amount) => ({
-        title: `${amount}크레딧 팩을 환불할까요?`,
-        text: '결제 수수료(약 3.5% + ₩300)를 빼고 환불되고, 이 팩에 남은 크레딧은 자동으로 회수돼요.',
-        yes: '환불',
-      }),
-      refundDone: (refunded, fee) => ({
-        title: '환불했어요',
-        text: `실제 환불액: ${won(refunded)}. 차감 수수료: ${won(fee)}.`,
-      }),
-      refundFailed: '환불하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
-      refundRefused: (reason) => `환불하지 못했어요 (${reason}).`,
-      contact: '문의하기',
     },
     people: {
       title: '저장한 사람',
@@ -368,14 +312,17 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
         colleague: '동료',
         other: '기타',
       },
-      delete: '삭제',
-      deleteName: (name) => `${name} 삭제`,
-      deleteAsk: (name) => ({
-        title: `${name} 님을 삭제할까요?`,
-        text: '내 계정에서 이 사람의 출생 정보가 지워져요.',
+      remove: '삭제',
+      removeName: (name) => `${name} 삭제`,
+      removeAsk: (name) => ({
+        title: `${name} 님을 목록에서 삭제할까요?`,
+        text: '저장된 생년월일도 함께 지워져요. 지난 리딩은 그대로 남아요.',
         yes: '삭제',
       }),
-      deleteFailed: '삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+      removeFailed: (name) => ({
+        title: `${name} 님을 삭제하지 못했어요`,
+        text: '아직 목록에 있어요. 잠시 뒤 다시 시도해 주세요.',
+      }),
     },
     readings: {
       title: '내 리딩',
@@ -409,15 +356,6 @@ export const PROFILE_WORDS: Record<SiteLocale, ProfileWords> = {
       title: '계정 삭제',
       lead: '프로필, 저장한 사람, 리딩, 크레딧이 모두 영구히 지워지고 되돌릴 수 없어요.',
       delete: '내 계정 삭제',
-      ask: '정말 계정을 삭제할까요?',
-      askText: '되돌릴 수 없어요. 모든 데이터가 영구히 지워져요.',
-      creditsLeft: (n) => `아직 ${n}크레딧이 남아 있어요.`,
-      type: (words) => `확인을 위해 ${words}을(를) 입력해 주세요`,
-      yes: '영구 삭제',
-      busy: '삭제하는 중이에요',
-      no: '계정 유지',
-      mismatch: '확인 문구가 맞지 않아요. 보이는 그대로 입력해 주세요.',
-      failed: '계정을 삭제하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
     },
   },
 }

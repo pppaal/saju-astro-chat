@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { FactList } from '@/components/personal/FactList'
 import { Button } from '@/components/site/Button'
-import { lazyWindow } from '@/components/site/lazyWindow'
+import { lazyWindow, LoadPageAgain } from '@/components/site/lazyWindow'
 import type { SiteLocale } from '@/components/site/links'
 import { Section } from '@/components/site/Section'
 import { useToast } from '@/components/site/Toast'
@@ -12,10 +12,9 @@ import styles from '../profile.module.css'
 import type { Part } from '../useProfileData'
 import { PROFILE_WORDS } from '../words'
 import { Failed } from './Failed'
-import { NoWindow } from './NoWindow'
 import { birthDay, clock, genderOf, type MeProfile } from './profileShared'
 
-const BirthWindow = lazyWindow(() => import('./BirthWindow'), NoWindow)
+const BirthWindow = lazyWindow(() => import('./BirthWindow'), LoadPageAgain)
 
 interface BirthSectionProps {
   locale: SiteLocale

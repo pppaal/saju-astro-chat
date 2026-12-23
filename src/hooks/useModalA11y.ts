@@ -37,7 +37,8 @@ function holdPage(): () => void {
     style.left = ''
     style.right = ''
     style.width = ''
-    window.scrollTo(0, scrollY)
+    // 'instant': html 이 smooth 라 그냥 두면 맨 위에서부터 미끄러져 내려온다.
+    window.scrollTo({ top: scrollY, behavior: 'instant' })
   }
 }
 

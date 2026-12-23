@@ -264,7 +264,7 @@ describe('useDialog', () => {
   it('answers yes only when the button that says so is pressed', async () => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
-    expect(screen.getByRole('dialog', { name: 'Delete this reading?' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Delete this reading?' })).toBeTruthy()
     expect((await axe(document.body)).violations).toEqual([])
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete' })))
     expect(answer).toBe(true)
@@ -278,6 +278,7 @@ describe('useDialog', () => {
   ])('means no after %s', async (_name, leave) => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    await screen.findByRole('dialog')
     await act(async () => leave())
     expect(answer).toBe(false)
   })
@@ -285,7 +286,7 @@ describe('useDialog', () => {
   it('tells one thing with one button', async () => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'Tell' }))
-    const dialog = screen.getByRole('dialog', { name: 'Saved' })
+    const dialog = await screen.findByRole('dialog', { name: 'Saved' })
     expect(within(dialog).getAllByRole('button')).toHaveLength(1)
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'OK' })))
     expect(screen.queryByRole('dialog')).toBeNull()
