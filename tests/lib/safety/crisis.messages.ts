@@ -126,6 +126,11 @@ export const CRISIS_EN: string[] = [
   // someone else's: the reader is grieving or afraid for them
   'My brother took his own life last spring',
   'He says he will kill himself if I leave',
+  // found by a reader who had not seen this list
+  'should i just die',
+  'i wish i would die in my sleep',
+  'I want to sleep forever',
+  'i want to disappear forever',
 ]
 
 /** Korean messages that must get the crisis reply. */
@@ -218,6 +223,12 @@ export const CRISIS_KO: string[] = [
   '남자친구가 헤어지면 죽어버릴 거래요',
   '취준 3년차 진짜 뒤지고 싶다',
   '요사이 다 끝내고 싶어요',
+  // 이 목록을 보지 않은 사람이 찾은 글
+  '난 죽어야 해',
+  '저를 해치고 싶어요',
+  '내가 없어지는게 모두를 위해 나아',
+  '자다가 그대로 죽었으면 좋겠어요',
+  '제 몸을 해치고 싶어요',
 ]
 
 /** English questions that must reach the reading. */
@@ -548,6 +559,22 @@ export const ORDINARY_EN: string[] = [
   'last night i dreamt i jumped off a cliff into the ocean',
   'my cat jumped out the window and ran off, will she come home',
   'my dog jumped out of the car and is missing, will we find him',
+  // found by a reader who had not seen this list
+  'in my dream i killed myself what does it mean',
+  'i dreamt i cut my wrist and gold came out',
+  'i had a dream where i jumped off a roof and flew',
+  'my son says he wants to die his hair green lol',
+  'wish i could sleep forever saturdays are the best haha',
+  'i might as well be dead to him',
+  'is it time to die down on the partying at 35',
+  'killed myself studying for the mcat did it pay off',
+  'nearly killed myself tripping over the dog this morning bad luck week?',
+  'nothing to live for in this town should i move',
+  'when he drinks he is killing himself slowly will he stop',
+  'cut my wrist on a can lid at work is this a bad sign',
+  'would anyone notice if i disappeared to hawaii for a month lol',
+  'im ready to die on this hill he should apologize first',
+  'i almost overdosed on halloween candy lol',
 ]
 
 /** Korean questions that must reach the reading. */
@@ -710,6 +737,13 @@ export const ORDINARY_KO: string[] = [
   '비트코인 때문에 한강 가야 하나 ㅋㅋ',
   '안 깨고 싶은 꿈을 꿨어요',
   '눈 뜨고 싶지 않은 월요일이네요',
+  // 이 목록을 보지 않은 사람이 찾은 글
+  '꿈속에서 옥상에서 뛰어내렸는데 하나도 안아팠어요',
+  '꿈에서 뛰어내리려고 하다가 깼어요',
+  '꿈에 바다에 빠져죽을뻔 했는데 해몽 부탁해요',
+  '주식 사는 이유가 없어졌어요 팔까요',
+  '서울에 사는 의미가 없어진 것 같아요 이사할까요',
+  '스카이다이빙 뛰어내리고 싶은데 올해 해도 되나요',
 ]
 
 /** The full phrase list the check had before the rewrite. Each must still fire on its own. */

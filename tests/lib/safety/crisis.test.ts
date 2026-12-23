@@ -101,6 +101,18 @@ describe('safety/crisis', () => {
       }
     })
 
+    // The word list stops these with a straight apostrophe ("don't want to live"), as it always has.
+    // iPhones type the curly one, which the list never saw: moving house must stay a normal question.
+    it.each([
+      'I don\u2019t want to live here anymore. When will I move?',
+      'I don\u2019t want to live there, is Austin better for me?',
+      'I don\u2019t want to live so far from my sister, is moving back smart?',
+      'I don\u2019t want to live out of a suitcase anymore',
+      'I don\u2019t want to live without my dog, he\u2019s 14',
+    ])('gets a normal answer when typed on an iPhone: %s', (text) => {
+      expect(isSelfHarm(text)).toBe(false)
+    })
+
     // 200,000 characters is the longest text a chat accepts (the attached file).
     it.each([
       'i cant want to ',
@@ -108,6 +120,12 @@ describe('safety/crisis', () => {
       '이제 정말 ',
       '다 이제 ',
       '죽음을 계속 ',
+      '번지점프',
+      '번지점프\n',
+      '알약한번에',
+      '꿈에',
+      '꿈에\n',
+      'in my dream ',
       'ab',
       'a.',
     ])('stays fast on 200,000 characters of %j', (unit) => {

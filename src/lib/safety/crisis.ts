@@ -1,6 +1,6 @@
 // Single source for self-harm / crisis detection + the crisis response message
 // (suicide-prevention hotlines). Shared by the tarot readings, the destiny/compatibility
-// counselors, the text guard and the social reply filter, so a distressed user ALWAYS gets
+// counselors and the social reply filter, so a distressed user ALWAYS gets
 // the hotline — not a dry "restricted topic" refusal, and not (worse) a
 // normal reading. Bilingual (KO + EN). The phrase tables live in ./crisisPhrases.ts.
 
