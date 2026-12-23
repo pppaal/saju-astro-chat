@@ -79,7 +79,21 @@ export interface ReplyTurn {
   readonly said: string
   readonly status: 'sending' | 'done' | 'failed'
   readonly answer: string
+  /** 왜 못 보냈는지. 도움 안내(care)로 간 것이면 null — 화면은 아무 말도 하지 않는다. */
+  readonly problem: DealProblem | null
   readonly refund: RefundState | null
+  /** 서버의 답을 아예 못 받았다. 같은 말을 다시 보내면 같은 요청 이름(replyKey)이라 두 번 쓰이지 않는다. */
+  readonly lost: boolean
+  /** 서버가 실패라고 답한 횟수만큼 늘어난다 → 그때마다 새 요청 이름. */
+  readonly attempt: number
+}
+
+/** 도장을 찍은 페이지. */
+export interface Kept {
+  /** 다시 볼 날(YYYY-MM-DD). 안 정했으면 null. */
+  readonly on: string | null
+  /** "무엇을 보면 맞았다고 할까요?" 에 적은 말. 달력 메모에만 들어간다. */
+  readonly line: string
 }
 
 export interface TableState {
@@ -112,7 +126,8 @@ export interface TableState {
   readonly replies: readonly ReplyTurn[]
   /** 이 리딩이 저장되는 줄의 서버 id. */
   readonly readingId: string | null
-  readonly kept: boolean
+  /** 도장을 찍기 전에는 null. */
+  readonly kept: Kept | null
   /** care 에서 돌아갈 단계. */
   readonly careFrom: TableStep | null
 }
@@ -143,9 +158,15 @@ export type TableEvent =
   | { readonly type: 'LOOK_AT'; readonly card: number }
   | { readonly type: 'REPLY'; readonly text: string }
   | { readonly type: 'REPLY_DONE'; readonly answer: string }
-  | { readonly type: 'REPLY_FAILED'; readonly refund: RefundState }
+  | {
+      readonly type: 'REPLY_FAILED'
+      readonly refund: RefundState
+      readonly problem: DealProblem | null
+      readonly lost: boolean
+    }
   | { readonly type: 'READING_ID'; readonly readingId: string }
   | { readonly type: 'KEEP' }
+  | { readonly type: 'STAMP'; readonly on: string | null; readonly line: string }
   | { readonly type: 'CARE' }
   | { readonly type: 'BACK' }
   | { readonly type: 'RESTORE'; readonly state: TableState }
@@ -182,13 +203,15 @@ export const initialTable: TableState = {
   reading: NO_READING,
   replies: [],
   readingId: null,
-  kept: false,
+  kept: null,
   careFrom: null,
 }
 
 /** 뒤집어 놓은 카드의 자리 수. 덱 전체다. */
 export const DECK_PLACES = 78
 const MIN_QUESTION = 3
+/** 도장을 찍을 때 적는 한 줄. */
+export const KEEP_LINE_MAX = 160
 
 const oneLine = (s: string, max: number) => s.trim().replace(/\s+/g, ' ').slice(0, max)
 
@@ -411,8 +434,19 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
       if (isDangerousQuestion(event.text)) return care(state)
       const said = oneLine(event.text, LIMITS.reply)
       if (!said) return state
-      const kept = state.replies.filter((r) => r.status === 'done')
-      return { ...state, replies: [...kept, { said, status: 'sending', answer: '', refund: null }] }
+      const done = state.replies.filter((r) => r.status === 'done')
+      const failed = state.replies.find((r) => r.status === 'failed')
+      const sameAgain = failed?.lost && failed.said === said
+      const reply: ReplyTurn = {
+        said,
+        status: 'sending',
+        answer: '',
+        problem: null,
+        refund: null,
+        lost: false,
+        attempt: !failed ? 0 : sameAgain ? failed.attempt : failed.attempt + 1,
+      }
+      return { ...state, replies: [...done, reply] }
     }
     case 'REPLY_DONE':
     case 'REPLY_FAILED':
@@ -422,14 +456,24 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
           if (r.status !== 'sending') return r
           return event.type === 'REPLY_DONE'
             ? { ...r, status: 'done', answer: event.answer }
-            : { ...r, status: 'failed', refund: event.refund }
+            : {
+                ...r,
+                status: 'failed',
+                problem: event.problem,
+                refund: event.refund,
+                lost: event.lost,
+              }
         }),
       }
     case 'READING_ID':
       return event.readingId === state.readingId ? state : { ...state, readingId: event.readingId }
     case 'KEEP':
       if (state.step !== 'answer' || state.reading.status !== 'done') return state
-      return { ...state, step: 'keep', kept: true }
+      return { ...state, step: 'keep' }
+    case 'STAMP':
+      if (state.step !== 'keep' || state.kept) return state
+      if (isDangerousQuestion(event.line)) return care(state)
+      return { ...state, kept: { on: event.on, line: oneLine(event.line, KEEP_LINE_MAX) } }
     case 'CARE':
       return state.step === 'care' ? state : care(state)
     case 'BACK':
@@ -466,6 +510,15 @@ export function closingFor(state: TableState): string {
   const answer = state.reading.answer
   if (!answer) return ''
   return state.check === 'no' ? answer.ifNot || answer.ifYes : answer.ifYes
+}
+
+/**
+ * 지금 보내는 답의 요청 이름(x-idempotency-key). 상태만으로 정해지므로 새로고침한 뒤에도 같다 — 답을 못 받은
+ * 말을 그대로 다시 보내면 크레딧이 두 번 쓰이지 않는다. 서버가 실패라고 답했으면 attempt 가 늘어 새 이름이 된다.
+ */
+export function replyKey(state: TableState): string {
+  const nth = state.replies.filter((r) => r.status === 'done').length
+  return `${state.turnId}:reply:${nth}:${state.replies.at(-1)?.attempt ?? 0}`
 }
 
 /** "Not quite" 바로 뒤에 이어지는 말. */

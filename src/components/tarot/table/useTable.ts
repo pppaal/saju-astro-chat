@@ -10,6 +10,7 @@ import {
   closingFor,
   initialTable,
   notQuiteFor,
+  replyKey,
   tableReducer,
   type TableEvent,
   type TableState,
@@ -154,14 +155,11 @@ export function useTable({ api, lang, signedIn }: UseTableInput): UseTable {
   // 리더의 질문에 답하기.
   const last = state.replies.at(-1)
   const sending = last?.status === 'sending' ? last.said : null
-  const lostReply = useRef<{ said: string; key: string } | null>(null)
   useEffect(() => {
     if (!sending || !answer || !drawn || !turnId) return
     const before = state.replies.filter((r) => r.status === 'done')
     const place = `reply:${turnId}:${before.length}`
     if (!once(started.current, place)) return
-    // 답을 아예 못 받은 말을 그대로 다시 보내면 같은 key — 두 번 쓰이지 않는다. 그 밖에는 언제나 새 key.
-    const key = lostReply.current?.said === sending ? lostReply.current.key : newId()
     const texts = state.reading.cards.map((card, i) =>
       [card?.interpretation, i === 0 && notQuiteFor(state)].filter(Boolean).join('\n\n')
     )
@@ -181,16 +179,18 @@ export function useTable({ api, lang, signedIn }: UseTableInput): UseTable {
           said: sending,
           uiLang: lang,
         },
-        key
+        replyKey(state)
       )
       .then((result) => {
         started.current.delete(place)
-        lostReply.current = result.kind === 'failed' && result.lost ? { said: sending, key } : null
         if (latestTurn.current !== turnId) return
         if (result.kind === 'done') return send({ type: 'REPLY_DONE', answer: result.answer })
-        const refund = result.kind === 'care' ? 'notCharged' : result.refund
-        send({ type: 'REPLY_FAILED', refund })
-        if (result.kind === 'care') send({ type: 'CARE' })
+        if (result.kind === 'failed') {
+          const { refund, problem, lost } = result
+          return send({ type: 'REPLY_FAILED', refund, problem, lost })
+        }
+        send({ type: 'REPLY_FAILED', refund: 'notCharged', problem: null, lost: false })
+        send({ type: 'CARE' })
       })
   }, [api, sending, answer, drawn, turnId, question, told, count, lang, state])
 

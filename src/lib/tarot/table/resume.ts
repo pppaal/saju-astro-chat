@@ -4,10 +4,18 @@
 //
 // 이 탭의 sessionStorage 에만 두고 주소에는 절대 싣지 않는다 — 누가 보낸 링크로 리딩이 시작되면
 // 본인이 누르지 않은 크레딧이 쓰인다. 리딩 글은 저장하지 않는다: turnId 로 서버에서 다시 받고
-// (/interpret-stream/result), 없으면 같은 뽑기 열쇠로 다시 청해 무료로 받는다.
+// (/interpret-stream/result), 없으면 같은 뽑기 열쇠로 다시 청해 무료로 받는다. 되묻는 질문에 주고받은 말은
+// 다시 받을 길이 없으므로(값은 이미 쓰였다) 여기 함께 둔다.
 
 import { askBackById, askBackFor } from './askBack'
-import { DECK_PLACES, initialTable, type TableState } from './machine'
+import {
+  DECK_PLACES,
+  initialTable,
+  KEEP_LINE_MAX,
+  type Kept,
+  type ReplyTurn,
+  type TableState,
+} from './machine'
 import { seatsFor } from './seats'
 import { LIMITS, TABLE_COUNTS, type AskAnswer, type DrawnCard, type TableCount } from './types'
 
@@ -29,7 +37,17 @@ interface Resume {
   readonly turned: number
   readonly check: 'yes' | 'no' | null
   readonly readingId: string | null
+  /** 답까지 와 있었는가. */
+  readonly answered: boolean
+  readonly replies: readonly ReplyTurn[]
+  readonly kept: Kept | null
 }
+
+/** 답을 기다리던 말은 "못 받은 말"로 남긴다. 저절로 다시 보내지 않고, 손님이 다시 보내면 같은 요청이 된다. */
+const interrupted = (reply: ReplyTurn): ReplyTurn =>
+  reply.status === 'sending'
+    ? { ...reply, status: 'failed', problem: 'error', refund: 'checking', lost: true }
+    : reply
 
 /** 남겨 둘 것이 있으면 문자열, 없으면 null(→ 지운다). */
 export function toResume(state: TableState, now: number): string | null {
@@ -55,6 +73,9 @@ export function toResume(state: TableState, now: number): string | null {
     turned: unpaid ? 0 : state.turned,
     check: unpaid ? null : state.check,
     readingId: unpaid ? null : state.readingId,
+    answered: !unpaid && (state.step === 'answer' || state.step === 'keep'),
+    replies: state.replies.map(interrupted),
+    kept: state.kept,
   }
   return JSON.stringify(resume)
 }
@@ -86,6 +107,32 @@ function drawnFrom(v: unknown, count: number): DrawnCard[] | null {
       typeof d.isReversed === 'boolean'
   )
   return ok ? (v as DrawnCard[]) : null
+}
+
+/** 끝난 말들과, 있으면 마지막에 못 보낸 말 하나. 어긋난 것은 버린다. */
+function repliesFrom(v: unknown): ReplyTurn[] {
+  if (!Array.isArray(v)) return []
+  return v.flatMap((r: Partial<ReplyTurn> | null, i): ReplyTurn[] => {
+    const said = text(r?.said, LIMITS.reply)
+    const answer = text(r?.answer, 8000)
+    const attempt = isInt(r?.attempt, 0, 99) ? r.attempt : 0
+    if (!said) return []
+    if (r?.status === 'done' && answer) {
+      return [{ said, answer, status: 'done', problem: null, refund: null, lost: false, attempt }]
+    }
+    if (r?.status !== 'failed' || i !== v.length - 1 || !r.problem) return []
+    const lost = r.lost === true
+    // 이유는 다시 들어온 지금은 달라졌을 수 있다. 크레딧이 어떻게 됐는지만 남긴다.
+    const refund = r.refund === 'back' || r.refund === 'notCharged' ? r.refund : 'checking'
+    return [{ said, answer: '', status: 'failed', problem: 'error', refund, lost, attempt }]
+  })
+}
+
+function keptFrom(v: unknown): Kept | null {
+  const k = v as Partial<Record<keyof Kept, unknown>> | null
+  if (!k || typeof k !== 'object') return null
+  const on = typeof k.on === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(k.on) ? k.on : null
+  return { on, line: text(k.line, KEEP_LINE_MAX) ?? '' }
 }
 
 /** 남겨 둔 것을 상태로. 오래됐거나 어긋나면 null — 처음 화면으로 간다. */
@@ -126,14 +173,17 @@ export function fromResume(raw: string | null, now: number): TableState | null {
   if (r.turned === 0) return dealt
   const turnId = text(r.turnId, 80)
   if (!turnId) return null
+  const answered = r.answered === true && r.turned === count
   return {
     ...dealt,
-    step: 'read',
+    step: answered ? 'answer' : 'read',
     turnId,
     turned: r.turned,
     at: r.turned - 1,
     check: r.check === 'yes' || r.check === 'no' ? r.check : null,
     readingId: text(r.readingId, 80),
+    replies: repliesFrom(r.replies),
+    kept: keptFrom(r.kept),
     // 글은 다시 받아야 한다. 화면은 되찾기(recover)부터 하고, 없으면 같은 열쇠로 read 를 부른다.
     reading: {
       ...initialTable.reading,

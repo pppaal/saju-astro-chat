@@ -6,6 +6,7 @@ import {
   isWaiting,
   nextSeat,
   notQuiteFor,
+  replyKey,
   tableReducer,
   type RefundState,
   type TableEvent,
@@ -62,7 +63,11 @@ describe('the whole way through', () => {
     s = go([card(1), NEXT, TURN, DONE, NEXT], s)
     expect(s.step).toBe('answer')
     s = go([{ type: 'READING_ID', readingId: 'tr_1' }, { type: 'KEEP' }], s)
-    expect(s).toMatchObject({ step: 'keep', kept: true, readingId: 'tr_1' })
+    expect(s).toMatchObject({ step: 'keep', kept: null, readingId: 'tr_1' })
+    s = go([{ type: 'STAMP', on: '2027-01-06', line: ' I had one  real talk ' }], s)
+    expect(s.kept).toEqual({ on: '2027-01-06', line: 'I had one real talk' })
+    // 한 번 찍은 도장은 다시 찍히지 않는다.
+    expect(go([{ type: 'STAMP', on: null, line: '' }], s)).toBe(s)
     expect(go([{ type: 'START_OVER' }], s)).toBe(initialTable)
   })
 
@@ -239,9 +244,30 @@ describe('answering the reader', () => {
     expect(done.replies[0]).toMatchObject({ status: 'done', answer: 'Start there.' })
   })
 
+  const failed = (lost: boolean): TableEvent => ({
+    type: 'REPLY_FAILED',
+    refund: lost ? 'checking' : 'back',
+    problem: 'error',
+    lost,
+  })
+
   it('replaces a failed one instead of piling up', () => {
-    const s = go([REPLY, { type: 'REPLY_FAILED', refund: 'back' }, REPLY], answered)
+    const s = go([REPLY, failed(false), REPLY], answered)
     expect(s.replies.map((r) => r.status)).toEqual(['sending'])
+  })
+
+  it('names a request so that the same lost words never cost twice', () => {
+    const first = go([REPLY], answered)
+    // 답을 아예 못 받았다: 같은 말은 같은 이름으로, 다른 말은 새 이름으로.
+    const lost = go([failed(true)], first)
+    expect(replyKey(go([REPLY], lost))).toBe(replyKey(first))
+    expect(replyKey(go([{ type: 'REPLY', text: 'Not much' }], lost))).not.toBe(replyKey(first))
+    // 서버가 실패라고 답했다(환불도 이름 하나에 한 번이다): 같은 말이라도 새 이름으로.
+    const refunded = go([failed(false), REPLY], first)
+    expect(replyKey(refunded)).not.toBe(replyKey(first))
+    // 다음 말은 또 다른 이름.
+    const second = go([{ type: 'REPLY_DONE', answer: 'Start there.' }, REPLY], first)
+    expect(replyKey(second)).not.toBe(replyKey(first))
   })
 })
 
@@ -260,6 +286,8 @@ describe('people first', () => {
     expect(own).toMatchObject({ step: 'care', told: null })
     const reply = go([...ANSWERED, { type: 'REPLY', text: hurt }])
     expect(reply).toMatchObject({ step: 'care', replies: [] })
+    const stamp = go([...ANSWERED, { type: 'KEEP' }, { type: 'STAMP', on: null, line: hurt }])
+    expect(stamp).toMatchObject({ step: 'care', careFrom: 'keep', kept: null })
   })
 })
 
@@ -290,6 +318,47 @@ describe('coming back to the tab', () => {
     })
     expect(back(s)?.reading.status).toBe('asked')
     expect(back(go(DEALT))).toMatchObject({ step: 'turn', turned: 0 })
+  })
+
+  it('comes back to the answer with what was said and the stamp, and never sends anything again', () => {
+    const said: TableEvent = { type: 'REPLY', text: 'The people' }
+    const talked = go([...ANSWERED, said, { type: 'REPLY_DONE', answer: 'Start there.' }])
+    expect(back(talked)).toMatchObject({
+      step: 'answer',
+      replies: [{ said: 'The people', answer: 'Start there.', status: 'done' }],
+    })
+    // 답을 기다리다 새로고침: 못 받은 말로 돌아오고, 그대로 다시 보내면 같은 요청이다.
+    const waiting = go([{ type: 'REPLY', text: 'My team' }], talked)
+    const again = back(waiting) as TableState
+    expect(again.replies.at(-1)).toMatchObject({
+      said: 'My team',
+      status: 'failed',
+      problem: 'error',
+      refund: 'checking',
+      lost: true,
+    })
+    const resent = go([DONE, { type: 'REPLY', text: 'My team' }], again)
+    expect(replyKey(resent)).toBe(replyKey(waiting))
+
+    const stamp: TableEvent = { type: 'STAMP', on: '2027-01-06', line: 'One real talk' }
+    expect(back(go([{ type: 'KEEP' }, stamp], talked))).toMatchObject({
+      step: 'answer',
+      kept: { on: '2027-01-06', line: 'One real talk' },
+    })
+  })
+
+  it('drops what does not look like a reply or a stamp', () => {
+    const raw = JSON.parse(toResume(go(ANSWERED), now) as string)
+    const read = (over: object) => fromResume(JSON.stringify({ ...raw, ...over }), now + 1)
+    expect(read({ replies: 'x', kept: 7 })).toMatchObject({ replies: [], kept: null })
+    const replies = [
+      null,
+      { said: 5 },
+      { said: 'a', status: 'sending' },
+      { said: 'b', status: 'done' },
+    ]
+    expect(read({ replies })?.replies).toEqual([])
+    expect(read({ kept: { on: 'soon', line: 3 } })?.kept).toEqual({ on: null, line: '' })
   })
 
   it('closes the cards again when the credit came back, so that a reload costs nothing', () => {
