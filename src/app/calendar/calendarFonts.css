@@ -1,4 +1,4 @@
-/* 쉬운 달력의 두 글꼴 — 본문 Figtree · 제목 Fraunces(둘 다 SIL OFL 1.1).
+/* 쉬운 달력의 두 글꼴 — 본문 Figtree · 제목 Fraunces(둘 다 SIL OFL 1.1, ../fonts/*-OFL.txt).
 
    예전엔 fonts.googleapis.com 스타일시트를 걸었다. 스타일시트는 그리기를 막아서, 달력 글이 다 와
    있어도 남의 서버(새 접속 + 왕복)를 기다려야 첫 글자가 보였다. 같은 글꼴 파일(Google Fonts 가
