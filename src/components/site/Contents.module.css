@@ -21,31 +21,7 @@
   display: none;
 }
 
-.fold {
-  border-block: var(--site-line);
-}
-
-.fold summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--site-gap-4);
-  min-height: 60px;
-  color: var(--site-ink);
-  font-size: 1.1875rem;
-  font-weight: 500;
-  cursor: pointer;
-  list-style: none;
-}
-
-.fold summary::-webkit-details-marker {
-  display: none;
-}
-
-.fold details[open] svg {
-  transform: rotate(45deg);
-}
-
+/* The other form, on a phone, is a row of the accordion. */
 .fold li:last-child a {
   border-bottom: 0;
 }

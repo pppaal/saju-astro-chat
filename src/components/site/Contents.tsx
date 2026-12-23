@@ -1,6 +1,7 @@
 import { PlusMark } from './icons'
 import { SmartLink } from './SmartLink'
 import styles from './Contents.module.css'
+import site from './site.module.css'
 
 export interface ContentsProps {
   title: string
@@ -23,10 +24,10 @@ export function Contents({ title, items }: ContentsProps) {
       <nav aria-label={title} className={styles.side}>
         {list}
       </nav>
-      <nav aria-label={title} className={styles.fold}>
+      <nav aria-label={title} className={`${site.accordion} ${styles.fold}`}>
         <details>
           <summary>
-            {title}
+            <span>{title}</span>
             <PlusMark />
           </summary>
           {list}

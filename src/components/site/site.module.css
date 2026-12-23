@@ -337,11 +337,19 @@
 
 /* ---------- Links ---------- */
 
-.textLink {
+.textLink,
+.prose a {
   color: var(--site-ink);
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
+}
+
+/* The whole box around the link can be tapped. That box stands at position: relative. */
+.linkAll::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .linkList {
@@ -394,6 +402,7 @@
 
 @media (hover: hover) {
   .textLink:hover,
+  .prose a:hover,
   .linkRow:hover {
     color: var(--site-seal-deep);
   }
@@ -412,7 +421,9 @@
   margin-top: var(--site-gap-7);
 }
 
-.card {
+/* How every sheet of paper looks: a card, the next step, a notice, a window. */
+.card,
+.middle > .sheet {
   position: relative;
   padding: var(--site-gap-5);
   border: var(--site-line);
@@ -435,13 +446,6 @@
 .cardLink > * > a {
   color: inherit;
   text-decoration: none;
-}
-
-/* The whole sheet is the link. */
-.cardLink > * > a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
 }
 
 .cardLink:has(a:focus-visible) {
@@ -487,7 +491,7 @@
   display: none;
 }
 
-.accordion > details > summary > h3 {
+.accordion > details > summary > :is(h3, span) {
   flex: 1;
   margin: 0;
   font-size: 1.1875rem;
@@ -571,13 +575,6 @@
 
 .prose li::marker {
   color: var(--site-ink-3);
-}
-
-.prose a {
-  color: var(--site-ink);
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 4px;
 }
 
 .prose strong {
@@ -738,10 +735,6 @@ html:has([data-paper]):has(.middle) body::-webkit-scrollbar-track {
 .middle > .sheet {
   width: min(100%, 27rem);
   margin: auto;
-  padding: var(--site-gap-5);
-  border: var(--site-line);
-  border-radius: var(--site-corner);
-  background: var(--site-sheet);
 }
 
 /* A phone page zoomed in to 200 %: the words get the room of the edges. */

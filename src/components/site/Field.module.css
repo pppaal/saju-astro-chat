@@ -118,7 +118,7 @@
     background: CanvasText;
   }
 
-  .tick > svg {
+  .tick svg {
     color: Canvas;
   }
 }
