@@ -1,0 +1,428 @@
+/**
+ * How somebody texts, by the sign of Mercury. Two wordings per sign, so that two friends who both
+ * read their reports do not find the same line twice.
+ */
+import type { Sign } from '../facts/sky'
+import type { Row } from './fill'
+
+export interface Phone {
+  /** About {N}. {O} is the other person. */
+  line: Row
+  /** The same, said to that person in the message: "it says you ... . True?" */
+  you: Row
+  /** "How you can tell": what changes on the phone when something is wrong with {N}. */
+  tell: Row
+}
+
+export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
+  Aries: [
+    {
+      line: [
+        '{N} sends four words and means all four.',
+        '{N}은 네 마디를 보내고, 그 네 마디가 전부 진심이에요.',
+      ],
+      you: ['send four words and mean all four', '네 마디를 보내는데 그 네 마디가 전부 진심이래'],
+      tell: [
+        'Four words is {N} in a good mood. One word isn’t.',
+        '네 마디면 {N} 기분이 좋은 날이에요. 한 마디면 아니고요.',
+      ],
+    },
+    {
+      line: ['{N} answers before {O} finishes typing.', '{N}은 {O}이 다 쓰기도 전에 답해요.'],
+      you: ['answer before I finish typing', '내가 다 쓰기도 전에 답한대'],
+      tell: [
+        'If {N} lets you finish typing, ask what’s wrong.',
+        '{N}이 끝까지 기다려 주면, 무슨 일 있냐고 물어보세요.',
+      ],
+    },
+  ],
+  Taurus: [
+    {
+      line: [
+        '{N} answers tomorrow, and it’s a real answer.',
+        '{N}은 내일 답해요. 대신 제대로 된 답이에요.',
+      ],
+      you: [
+        'answer the next day, and it’s a real answer',
+        '다음 날 답하는데 대신 제대로 된 답이래',
+      ],
+      tell: [
+        'If {N} answers in the same minute, call.',
+        '{N}에게서 일 분 만에 답이 오면, 전화해 보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} reads it at breakfast and answers at dinner, in full sentences.',
+        '{N}은 아침에 읽고 저녁에 답해요. 그것도 온전한 문장으로요.',
+      ],
+      you: [
+        'read it at breakfast and answer at dinner, in full sentences',
+        '아침에 읽고 저녁에 답하는데, 그것도 온전한 문장이래',
+      ],
+      tell: [
+        'Full sentences mean {N} is fine. “K” means ask.',
+        '온전한 문장이면 {N}은 괜찮은 거예요. “ㅇ” 하나면 물어보세요.',
+      ],
+    },
+  ],
+  Gemini: [
+    {
+      line: [
+        '{N} sends nine messages and a video before {O} has answered one.',
+        '{O}이 하나에 답하기도 전에 {N}은 메시지 아홉 개와 영상 하나를 보내요.',
+      ],
+      you: [
+        'send nine messages and a video before I answer one',
+        '내가 하나에 답하기도 전에 메시지 아홉 개랑 영상 하나를 보낸대',
+      ],
+      tell: [
+        'Nine messages is {N} in a good mood. One with a period at the end isn’t.',
+        '아홉 통이면 {N} 기분이 좋은 날이에요. 마침표 찍힌 한 통이면 아니고요.',
+      ],
+    },
+    {
+      line: [
+        '{N} is in three chats at once and answers in the wrong one.',
+        '{N}은 대화방 세 개를 한꺼번에 쓰다가 엉뚱한 방에 답해요.',
+      ],
+      you: [
+        'are in three chats at once and answer in the wrong one',
+        '대화방 세 개를 한꺼번에 쓰다가 엉뚱한 방에 답한대',
+      ],
+      tell: [
+        'When {N} gets the chat right and sends one line, ask.',
+        '{N}이 방도 안 틀리고 한 줄만 보내면, 물어보세요.',
+      ],
+    },
+  ],
+  Cancer: [
+    {
+      line: [
+        '{N} reads it right away and answers after dinner, because it mattered.',
+        '{N}은 바로 읽고 저녁을 먹고 나서 답해요. 중요한 말이라서요.',
+      ],
+      you: [
+        'read it right away and answer after dinner, because it mattered',
+        '바로 읽고 저녁 먹고 나서 답하는데, 중요한 말이라서 그렇대',
+      ],
+      tell: [
+        'A quick “It’s fine” from {N} is the one to ask about.',
+        '{N}이 바로 “괜찮아”라고 답하면, 그때는 한 번 더 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} still has the first message {O} ever sent.',
+        '{N}은 {O}이 처음 보낸 메시지를 아직 갖고 있어요.',
+      ],
+      you: [
+        'still have the first message I ever sent you',
+        '내가 처음 보낸 메시지를 아직 갖고 있대',
+      ],
+      tell: [
+        'If {N} asks, “Did you mean that?” call.',
+        '{N}이 “그 말 진심이야?” 하고 물으면, 전화해 보세요.',
+      ],
+    },
+  ],
+  Leo: [
+    {
+      line: [
+        '{N} sends a voice memo, and it has a good ending.',
+        '{N}은 음성 메시지를 보내요. 마무리가 멋져요.',
+      ],
+      you: [
+        'send voice memos, and they have good endings',
+        '음성 메시지를 보내는데 마무리가 멋지대',
+      ],
+      tell: [
+        'If {N} types instead of sending a voice memo, call.',
+        '{N}이 음성 메시지 대신 글자로 보내면, 전화해 보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} tells it better than it happened, with photos.',
+        '{N}은 있었던 일보다 더 재밌게 얘기해요. 사진까지 붙여서요.',
+      ],
+      you: [
+        'tell it better than it happened, with photos',
+        '있었던 일보다 더 재밌게 얘기한대, 사진까지 붙여서',
+      ],
+      tell: [
+        'If {N} says, “Nothing much,” ask again.',
+        '{N}이 “별거 없었어” 하면, 한 번 더 물어보세요.',
+      ],
+    },
+  ],
+  Virgo: [
+    {
+      line: [
+        '{N} sends a second message to fix the typo in the first.',
+        '{N}은 오타를 고치는 메시지를 한 통 더 보내요.',
+      ],
+      you: [
+        'send a second message to fix the typo in the first',
+        '오타를 고치는 메시지를 한 통 더 보낸대',
+      ],
+      tell: [
+        'If {N} leaves a typo standing, ask what’s up.',
+        '{N}이 오타를 안 고치고 두면, 무슨 일 있냐고 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} answers all three questions, in order.',
+        '{N}은 질문 세 개에 차례대로 전부 답해요.',
+      ],
+      you: ['answer all three questions, in order', '질문 세 개에 차례대로 전부 답한대'],
+      tell: [
+        'If {N} skips one question, that’s the one to ask about.',
+        '{N}이 질문 하나를 건너뛰면, 물어볼 건 바로 그거예요.',
+      ],
+    },
+  ],
+  Libra: [
+    {
+      line: [
+        '{N} writes, “Totally.” Two minutes later: “But I get their side, too.”',
+        '{N}은 “완전 그렇지”라고 써요. 이 분 뒤에 한 통 더 와요. “근데 그쪽 마음도 알겠어.”',
+      ],
+      you: [
+        'text “totally” and then “but I get their side, too”',
+        '“완전 그렇지” 하고 나서 “근데 그쪽 마음도 알겠어”라고 보낸대',
+      ],
+      tell: [
+        '{N} always sends two answers. When only one comes, ask.',
+        '{N}은 늘 답장을 두 번 해요. 한 번만 오면 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} types, “Where do you want to eat?” and already has two places in mind.',
+        '{N}은 “어디서 먹을까?”라고 물어요. 생각해 둔 곳이 벌써 두 군데 있고요.',
+      ],
+      you: [
+        'ask me where I want to eat and already have two places in mind',
+        '어디서 먹을지 물어보면서 벌써 두 군데를 생각해 뒀대',
+      ],
+      tell: ['If {N} writes, “You decide,” call.', '{N}이 “네가 정해”라고 하면, 전화해 보세요.'],
+    },
+  ],
+  Scorpio: [
+    {
+      line: [
+        '{N} answers with one question, the one {O} was hoping to skip.',
+        '{N}은 질문 하나로 답해요. 하필 {O}이 넘어가고 싶던 그 질문으로요.',
+      ],
+      you: [
+        'answer with one question, the one I was hoping to skip',
+        '질문 하나로 답하는데, 하필 내가 넘어가고 싶던 그 질문이래',
+      ],
+      tell: [
+        'When {N} stops asking questions, ask one.',
+        '{N}이 질문을 안 하기 시작하면, 이번엔 먼저 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} reads the message, then reads it again for what’s missing.',
+        '{N}은 메시지를 읽고, 빠진 말이 뭔지 한 번 더 읽어요.',
+      ],
+      you: [
+        'read my message twice, the second time for what’s missing',
+        '내 메시지를 두 번 읽는데, 두 번째는 빠진 말을 찾느라 그렇대',
+      ],
+      tell: [
+        '“Okay” from {N} means there’s a second page. Ask for it.',
+        '{N}의 “알았어” 뒤에는 할 말이 한 장 더 있어요. 물어보세요.',
+      ],
+    },
+  ],
+  Sagittarius: [
+    {
+      line: [
+        '{N} sends five in a row. The fifth is the point.',
+        '{N}은 다섯 개를 연달아 보내요. 다섯 번째가 본론이에요.',
+      ],
+      you: [
+        'send five in a row and the fifth is the point',
+        '다섯 개를 연달아 보내는데 다섯 번째가 본론이래',
+      ],
+      tell: [
+        'Five in a row means {N} is fine. None until evening means ask.',
+        '다섯 개가 연달아 오면 {N}은 괜찮아요. 저녁까지 하나도 없으면 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} answers from somewhere else, with a photo of it.',
+        '{N}은 늘 어딘가 다른 데서 답해요. 거기 사진이랑 같이요.',
+      ],
+      you: [
+        'answer from somewhere else, with a photo of it',
+        '늘 어딘가 다른 데서 답한대, 거기 사진이랑 같이',
+      ],
+      tell: [
+        'No photo for two days? Ask {N} where the next trip goes.',
+        '이틀째 사진이 없으면, {N}에게 다음엔 어디 가냐고 물어보세요.',
+      ],
+    },
+  ],
+  Capricorn: [
+    {
+      line: [
+        '{N} writes “ok,” and it’s already done.',
+        '{N}은 “ㅇㅇ”이라고 써요. 일은 벌써 끝나 있고요.',
+      ],
+      you: ['write “ok” and it’s already done', '“ㅇㅇ”이라고 쓰는데 일은 벌써 끝나 있대'],
+      tell: [
+        '“ok” from {N} is good. “OK.” isn’t.',
+        '{N}의 “ㅇㅇ”은 좋은 거예요. “네.”는 아니고요.',
+      ],
+    },
+    {
+      line: [
+        '{N} answers in one line, with the time and the address.',
+        '{N}은 한 줄로 답해요. 시간과 주소까지 다 들어 있어요.',
+      ],
+      you: [
+        'answer in one line, with the time and the address',
+        '한 줄로 답하는데 시간이랑 주소까지 다 들어 있대',
+      ],
+      tell: ['If {N} writes, “We’ll see,” ask.', '{N}이 “상황 보고”라고 하면, 물어보세요.'],
+    },
+  ],
+  Aquarius: [
+    {
+      line: [
+        '{N} answers with an article instead of a yes.',
+        '{N}은 “그래” 대신 기사 링크로 답해요.',
+      ],
+      you: ['answer with an article instead of a yes', '“그래” 대신 기사 링크로 답한대'],
+      tell: [
+        'When the odd articles from {N} stop, call.',
+        '{N}이 보내던 엉뚱한 기사 링크가 끊기면, 전화해 보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} disappears for a day and comes back with a better idea.',
+        '{N}은 하루 사라졌다가 더 좋은 생각을 들고 돌아와요.',
+      ],
+      you: [
+        'disappear for a day and come back with a better idea',
+        '하루 사라졌다가 더 좋은 생각을 들고 돌아온대',
+      ],
+      tell: [
+        'One quiet day is normal for {N}. After three, ask.',
+        '{N}이 하루 조용한 건 보통이에요. 사흘이면 물어보세요.',
+      ],
+    },
+  ],
+  Pisces: [
+    {
+      line: [
+        '{N} types, deletes, types, and sends a song.',
+        '{N}은 썼다가 지우고, 다시 쓰다가 노래를 보내요.',
+      ],
+      you: ['type, delete, type and then send a song', '썼다가 지우고 다시 쓰다가 노래를 보낸대'],
+      tell: [
+        'If {N} sends a thumbs-up instead of a song, ask.',
+        '{N}이 노래 대신 엄지 하나만 보내면, 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} answers what {O} meant, not what {O} wrote.',
+        '{N}은 {O}이 쓴 말 말고 하려던 말에 답해요.',
+      ],
+      you: ['answer what I meant, not what I wrote', '내가 쓴 말 말고 하려던 말에 답한대'],
+      tell: ['If {N} answers word for word, ask.', '{N}이 쓴 말 그대로에만 답하면, 물어보세요.'],
+    },
+  ],
+}
+
+/** Two people with one kitchen do not answer each other after dinner by phone. */
+export const PHONES_MARRIED: Partial<Record<Sign, Phone>> = {
+  Cancer: {
+    line: [
+      '{N} reads it right away and answers in the kitchen that night, because it mattered.',
+      '{N}은 바로 읽고, 그날 밤 부엌에서 답해요. 중요한 말이라서요.',
+    ],
+    you: [
+      'read it right away and answer in the kitchen that night, because it mattered',
+      '바로 읽고 그날 밤 부엌에서 답하는데, 중요한 말이라서 그렇대',
+    ],
+    tell: PHONES.Cancer[0].tell,
+  },
+}
+
+/** When the report opens with "says nothing", a loud phone needs the bridge between the two. */
+export const LOUD_PHONES: Partial<Record<Sign, Row>> = {
+  Gemini: [
+    'On a normal day {N} sends nine messages and a video. In an argument, nothing.',
+    '보통 날 {N}은 메시지 아홉 개와 영상 하나를 보내요. 다툴 때는 하나도 안 보내고요.',
+  ],
+  Leo: [
+    'On a normal day {N} sends a voice memo with a good ending. In an argument, nothing.',
+    '보통 날 {N}은 마무리가 멋진 음성 메시지를 보내요. 다툴 때는 아무것도 없고요.',
+  ],
+  Sagittarius: [
+    'On a normal day {N} sends five in a row, and the fifth is the point. In an argument, nothing.',
+    '보통 날 {N}은 다섯 개를 연달아 보내고, 다섯 번째가 본론이에요. 다툴 때는 하나도 없고요.',
+  ],
+}
+
+/** Both have Mercury in the same sign: one line about the two of them. */
+export const PHONES_SAME: Readonly<Record<Sign, Row>> = {
+  Aries: [
+    'You two settle a weekend in six words. Anybody else would need a call.',
+    '두 분은 주말 계획을 여섯 마디로 끝내요. 남들 같으면 전화를 해야 하는데요.',
+  ],
+  Taurus: [
+    'You both answer the next day. Nobody minds, because the answer is real.',
+    '둘 다 다음 날 답해요. 제대로 된 답이라 아무도 서운해하지 않아요.',
+  ],
+  Gemini: [
+    'You both type at once. Forty messages later nobody has answered the question.',
+    '둘이 동시에 써요. 마흔 통이 오간 뒤에도 그 질문에는 아무도 답을 안 했어요.',
+  ],
+  Cancer: [
+    'You both read it right away, and both wait for the right moment to answer.',
+    '둘 다 바로 읽고, 둘 다 답하기 좋은 때를 기다려요.',
+  ],
+  Leo: [
+    'Two voice memos cross each other, and both have a good ending.',
+    '음성 메시지 두 개가 동시에 엇갈려요. 둘 다 마무리가 멋지고요.',
+  ],
+  Virgo: [
+    'You both send a second message to fix a typo. Nobody else would have seen it.',
+    '둘 다 오타를 고치는 메시지를 한 통 더 보내요. 남들은 봐도 몰랐을 오타예요.',
+  ],
+  Libra: [
+    '“Where do you want to eat?” “Wherever you like.” You two can do this until the kitchen closes.',
+    '“어디서 먹을까?” “너 좋은 데로.” 식당 문 닫을 때까지 이럴 수 있어요.',
+  ],
+  Scorpio: [
+    'You both answer a question with a question, and both know exactly why.',
+    '둘 다 질문에 질문으로 답해요. 왜 그러는지도 둘 다 알고요.',
+  ],
+  Sagittarius: [
+    'Five messages each, all at once. Both points are in there somewhere.',
+    '다섯 통씩 한꺼번에 오가요. 본론 두 개가 그 안 어딘가에 있어요.',
+  ],
+  Capricorn: [
+    '“ok.” “ok.” And the whole weekend is planned.',
+    '“ㅇㅇ.” “ㅇㅇ.” 이걸로 주말 계획이 끝나요.',
+  ],
+  Aquarius: [
+    'You send each other articles nobody else would finish.',
+    '남들은 끝까지 안 읽을 기사를 서로 보내요.',
+  ],
+  Pisces: [
+    'You both typed something long, deleted it, and sent the same song.',
+    '둘 다 길게 썼다가 지우고, 같은 노래를 보냈어요.',
+  ],
+}
