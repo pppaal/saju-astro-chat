@@ -1,0 +1,667 @@
+/**
+ * Finished reports in the shape of the contract, all people made up. The sentences are examples: what
+ * the machine really writes is tested with the machine, here the page is.
+ */
+import type {
+  Bi,
+  CoupleReport,
+  CoupleSharePayload,
+  Line,
+  SharedDates,
+  StoredCoupleReport,
+  WeekRow,
+  WeekTopic,
+  Why,
+} from '@/lib/compatibility/coupleReport/types'
+import { COUPLE_NOTICES } from '@/lib/compatibility/coupleReport/notices'
+
+const bi = (en: string, ko: string): Bi => ({ en, ko })
+
+function why(en: string, ko: string, oneIn?: number): Why {
+  return {
+    text: bi(en, ko),
+    from: 'saju',
+    ours: en.startsWith('Our rule:'),
+    ...(oneIn && {
+      odds: {
+        oneIn,
+        how: 'counted' as const,
+        text: bi(`About 1 in ${oneIn} pairs of birthdays.`, `생일 약 ${oneIn}쌍에 1쌍이에요.`),
+      },
+    }),
+  }
+}
+
+const line = (id: string, en: string, ko: string, reason: Why): Line => ({
+  id,
+  text: bi(en, ko),
+  why: reason,
+})
+
+const row = (topic: WeekTopic, title: Bi, said: Line): WeekRow => ({ ...said, topic, title })
+
+const TWO_PICTURES = {
+  oneIn: 50,
+  how: 'exact' as const,
+  text: bi('1 in 50 pairs of birthdays gets these two.', '생일 50쌍 중 1쌍만 이 두 그림이에요.'),
+}
+
+const METHOD = bi(
+  'Two old ways of reading a birthday. Korean saju turns the birth date and hour into eight letters. Western astrology looks at where the planets stood. We compare yours letter by letter and planet by planet.',
+  '생일을 읽는 오래된 방법 두 가지를 썼어요. 사주는 태어난 날짜와 시간을 여덟 글자로 바꾸고, 서양 점성술은 그때 별이 어디 있었는지 봐요.'
+)
+const PROMISE = bi(
+  'This report describes what two old traditions read in a chart. It doesn’t promise that anything will happen, and it is not medical, legal or financial advice.',
+  '이 글은 오래된 두 전통이 차트에서 읽는 것을 풀어 쓴 거예요. 어떤 일이 일어난다고 약속하지 않고, 의료·법률·금융 조언도 아니에요.'
+)
+const HOURS_RULE = bi(
+  'Best hours: the two hours that belong to the animal of your birth day.',
+  '기운 나는 시간: 태어난 날의 동물에게 주어진 두 시간이에요.'
+)
+
+/** Dating, both birth times. Maya filled in the form. */
+export const DATING: CoupleReport = {
+  v: 1,
+  kind: 'dating',
+  form: 'couple',
+  under18: false,
+  people: [
+    {
+      name: 'Ethan',
+      label: bi('Ethan', '이선 님'),
+      picture: 'flower',
+      pictureName: bi('The Flower', '꽃'),
+    },
+    {
+      name: 'Maya',
+      label: bi('Maya', '마야 님'),
+      picture: 'mountain',
+      pictureName: bi('The Mountain', '산'),
+    },
+  ],
+  you: 1,
+  lead: line(
+    'lead.sun-venus.1',
+    'Ethan has a type, and it’s Maya.',
+    '이선 님에게는 취향이 있어요. 마야 님이에요.',
+    why(
+      'Why: Maya’s Sun lines up with Ethan’s Venus, the planet of attraction, almost to the exact degree.',
+      '근거: 마야 님의 태양이 이선 님의 금성(끌리는 마음을 보는 별)과 거의 정확하게 좋은 각도로 이어져요.'
+    )
+  ),
+  underLead: null,
+  pairName: {
+    text: bi('The Flower and the Mountain', '꽃과 산'),
+    who: bi(
+      'In saju Ethan’s birth day is a flower, the kind that comes up through the sidewalk. Maya’s is a mountain, still there when the plan falls apart.',
+      '사주에서 이선 님의 태어난 날은 꽃이에요. 보도블록 틈에서도 피는 꽃이요. 마야 님은 산이에요. 계획이 틀어져도 그 자리에 있어요.'
+    ),
+    odds: TWO_PICTURES,
+  },
+  alsoRare: [],
+  week: [
+    row(
+      'decides',
+      bi('Who decides', '누가 정하나'),
+      line(
+        'week.decides.1',
+        'Maya looks like the one in charge. Then Friday comes and you’re at the restaurant Ethan mentioned on Monday.',
+        '겉으로는 마야 님이 정하는 것 같아요. 그런데 금요일이 되면 이선 님이 월요일에 말한 그 식당에 가 있어요.',
+        why(
+          'Why: Ethan’s day letter is wood, Maya’s is earth. In saju wood holds earth.',
+          '근거: 이선 님의 날 글자는 나무, 마야 님의 날 글자는 흙이에요. 사주에서는 나무가 흙을 붙잡아요.'
+        )
+      )
+    ),
+    row(
+      'texting',
+      bi('Your phones', '연락'),
+      line(
+        'week.texting.1',
+        'Ethan writes, “Totally.” Two minutes later: “But I get their side, too.” Maya sends four words and means all four.',
+        '이선 님은 “완전 그렇지”라고 써요. 이 분 뒤에 한 통 더 와요. “근데 그쪽 마음도 알겠어.” 마야 님은 네 마디를 보내고, 그 네 마디가 전부 진심이에요.',
+        why(
+          'Why: Mercury, the planet of messages. Ethan’s is in Libra, Maya’s in Aries.',
+          '근거: 말과 문자를 보는 별 수성이 이선 님은 천칭자리, 마야 님은 양자리에 있어요.'
+        )
+      )
+    ),
+    row(
+      'clocks',
+      bi('Your mornings', '아침'),
+      line(
+        'week.clocks.1',
+        'By eight on Saturday Maya is back from two errands. Ethan isn’t open for questions until nine.',
+        '토요일 아침 여덟 시면 마야 님은 볼일 두 개를 끝내고 들어와요. 이선 님은 아홉 시 전에는 질문을 안 받아요.',
+        why(
+          'Our rule: best hours by the animal of your birth day, not your birth year. Maya’s is the Dragon, 7 to 9. Ethan’s is the Snake, 9 to 11.',
+          '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. 마야 님은 용, 7~9시. 이선 님은 뱀, 9~11시.'
+        )
+      )
+    ),
+    row(
+      'money',
+      bi('Your money', '돈'),
+      line(
+        'week.money.1',
+        'Maya knows what the trip costs before it’s booked. Ethan is fine with the budget, except for that one dinner.',
+        '마야 님은 예약도 하기 전에 여행 경비를 다 알아요. 이선 님도 그 예산에 찬성이에요. 그 저녁 한 끼만 빼고요.',
+        why(
+          'Our rule: saju has a star for money that comes every month and one for money that comes in a rush. Maya has the first, Ethan has both.',
+          '저희 규칙: 사주에는 매달 들어오는 돈의 별과 한꺼번에 들어오는 돈의 별이 있어요. 마야 님은 앞의 것만, 이선 님은 둘 다 있어요.'
+        )
+      )
+    ),
+  ],
+  argument: {
+    title: bi('Your first real argument', '두 분의 첫 말다툼'),
+    starts: line(
+      'argument.starts.1',
+      'It starts when Sunday gets planned without Ethan, or Maya gets a flat “sure.”',
+      '이선 님만 빼고 일요일 약속이 정해지거나, 마야 님에게 시큰둥한 “그래”가 돌아올 때 시작돼요.',
+      why(
+        'Our rule: how each of you argues, read from Mars. Ethan’s is in Libra, Maya’s in Cancer.',
+        '저희 규칙: 다투는 방식은 화성으로 읽어요. 이선 님은 천칭자리, 마야 님은 게자리예요.'
+      )
+    ),
+    turns: [
+      {
+        speaker: 0,
+        says: bi('Let’s be fair about this.', '공평하게 얘기해 보자.'),
+        hears: bi('You’re being dramatic.', '네가 유난이야.'),
+      },
+      {
+        speaker: 1,
+        says: bi('It’s fine.', '괜찮아.'),
+        hears: bi('Guess what you did.', '뭘 잘못했는지 맞혀 봐.'),
+      },
+    ],
+    ends: [
+      {
+        listener: 0,
+        say: bi(
+          'I should have asked you first. What do you want to do Sunday?',
+          '너한테 먼저 물어볼걸 그랬어. 일요일에 뭐 하고 싶어?'
+        ),
+      },
+      {
+        listener: 1,
+        say: bi(
+          'That “sure” came out wrong. Tell me again.',
+          '아까 그 “그래”, 말이 잘못 나갔어. 다시 얘기해 줘.'
+        ),
+      },
+    ],
+    tells: {
+      title: bi('How you can tell', '이걸로 알 수 있어요'),
+      lines: [
+        bi(
+          'Ethan always sends two answers. When only one comes, ask.',
+          '이선 님은 늘 답장을 두 번 해요. 한 번만 오면 물어보세요.'
+        ),
+        bi(
+          'Four words is Maya in a good mood. One word isn’t.',
+          '네 마디면 마야 님 기분이 좋은 날이에요. 한 마디면 아니고요.'
+        ),
+      ],
+      why: why(
+        'Our rule: read from Mercury, like the phones above.',
+        '저희 규칙: 위의 연락처럼 수성으로 읽어요.'
+      ),
+    },
+    bestTime: line(
+      'argument.time.1',
+      'Not at midnight. Saturday at nine, once the coffee is poured.',
+      '밤 열두 시에는 하지 마세요. 토요일 아침 아홉 시, 커피부터 따라 놓고요.',
+      why(
+        'Our rule: the hour between the Snake’s and the Dragon’s.',
+        '저희 규칙: 뱀의 시간과 용의 시간 사이예요.'
+      )
+    ),
+  },
+  misread: null,
+  gives: [
+    line(
+      'gives.air.1',
+      'Maya already has the car in reverse. Ethan asks, “Did you bring the tickets?” They’re on the counter.',
+      '마야 님은 벌써 차를 빼고 있어요. 이선 님이 “표 챙겼어?” 하고 물어요. 표는 식탁 위에 있어요.',
+      why(
+        'Why: Ethan has three planets in air signs, the signs that ask questions. Maya has none.',
+        '근거: 이선 님은 질문을 좋아하는 공기 별자리에 별이 셋 있어요. 마야 님은 하나도 없고요.'
+      )
+    ),
+    line(
+      'gives.jupiter-moon.1',
+      'Ethan calls on a rotten Tuesday and says, “It was okay.” Ten minutes later Maya has Ethan laughing about it.',
+      '엉망인 화요일에 이선 님이 전화해서 “그냥 그랬어” 해요. 십 분 뒤 마야 님 덕분에 이선 님은 그 얘기를 하며 웃고 있어요.',
+      why(
+        'Why: Maya’s Jupiter, the planet that lifts things, lines up with Ethan’s Moon, which stands for mood.',
+        '근거: 마야 님의 목성(북돋아 주는 별)이 기분을 보는 이선 님의 달과 좋은 각도로 이어져요.'
+      )
+    ),
+  ],
+  notes: {
+    items: [
+      {
+        from: 0,
+        to: 1,
+        text: bi('Put your shoes on. I’m downstairs.', '신발 신어. 나 아래층이야.'),
+        tease: bi(
+          'Maya gets a different line. Ask what it says.',
+          '마야 님에게는 다른 문장이 가요. 뭐라고 쓰여 있는지 물어보세요.'
+        ),
+      },
+      {
+        from: 1,
+        to: 0,
+        text: bi('I bragged about you at lunch today.', '오늘 점심때 네 자랑했어.'),
+        tease: bi(
+          'Ethan gets a different line. Ask what it says.',
+          '이선 님에게는 다른 문장이 가요. 뭐라고 쓰여 있는지 물어보세요.'
+        ),
+      },
+    ],
+    why: why(
+      'Our rule: read from Venus, the planet of affection. Maya’s is in Aries, Ethan’s in Leo.',
+      '저희 규칙: 애정을 보는 별 금성으로 읽어요. 마야 님은 양자리, 이선 님은 사자자리예요.'
+    ),
+  },
+  closing: null,
+  dates: null,
+  picture: {
+    names: bi('Ethan & Maya', '이선 & 마야'),
+    pairName: bi('The Flower and the Mountain', '꽃과 산'),
+    pictures: ['flower', 'mountain'],
+    line: bi('Ethan has a type, and it’s Maya.', '이선 님에게는 취향이 있어요. 마야 님이에요.'),
+    why: bi(
+      'Maya’s Sun lines up with Ethan’s Venus, the planet of attraction.',
+      '마야 님의 태양과 이선 님의 금성이 좋은 각도로 이어져요.'
+    ),
+  },
+  messages: {
+    button: bi('Send this to Ethan', '이선 님에게 보내기'),
+    message: bi(
+      'This only had our birthdays and says you text “totally” and then “but I get their side, too.” True?',
+      '우리 생일만 넣었는데, 네가 “완전 그렇지” 하고 나서 “근데 그쪽 마음도 알겠어”라고 보낸대. 맞아?'
+    ),
+    messageWithTicks: bi(
+      'This only had our birthdays, and I ticked {n} of {m}. It says you text “totally” and then “but I get their side, too.” True?',
+      '우리 생일만 넣었는데 {m}개 중에 {n}개가 맞아. 네가 “완전 그렇지” 하고 나서 “근데 그쪽 마음도 알겠어”라고 보낸대. 맞아?'
+    ),
+    argument: bi(
+      'It says when I write “It’s fine,” you hear “Guess what you did.” Is that true?',
+      '내가 “괜찮아”라고 하면 너는 “뭘 잘못했는지 맞혀 봐”로 듣는대. 진짜야?'
+    ),
+    reply: bi('I read ours. {n} of {m} are true.', '우리 거 읽었어. {m}개 중에 {n}개가 맞아.'),
+    linkTop: bi('Maya made this from your two birthdays.', '마야 님이 두 분의 생일로 만들었어요.'),
+    linkTitle: bi('The Flower and the Mountain', '꽃과 산'),
+    linkText: bi('Ethan has a type, and it’s Maya.', '이선 님에게는 취향이 있어요. 마야 님이에요.'),
+  },
+  ask: bi(
+    'We’re planning a trip together. How do we settle the budget without an argument?',
+    '같이 여행을 준비하고 있어요. 다투지 않고 예산을 정하려면 어떻게 하면 좋을까요?'
+  ),
+  basis: {
+    method: METHOD,
+    leftOut: [],
+    ourRules: [
+      HOURS_RULE,
+      bi(
+        'Arguing: that Mars stands for temper is old. The scenes and sentences are ours.',
+        '다툼: 화성이 성미를 뜻한다는 건 오래된 말이에요. 장면과 문장은 저희가 썼어요.'
+      ),
+    ],
+    promise: PROMISE,
+  },
+}
+
+export const DATING_DATES: SharedDates = {
+  from: '2026-12-24',
+  to: '2027-02-17',
+  good: {
+    title: bi('Good for both', '두 분 모두에게 좋은 날'),
+    items: [
+      {
+        from: '2027-01-04',
+        to: '2027-01-04',
+        label: bi('Monday, January 4', '1월 4일 월요일'),
+        text: bi(
+          'Cook at home. Maya brings the numbers for the trip.',
+          '집에서 요리하세요. 여행 경비는 마야 님이 뽑아 와요.'
+        ),
+      },
+      {
+        from: '2027-02-12',
+        to: '2027-02-12',
+        label: bi('Friday, February 12', '2월 12일 금요일'),
+        text: bi(
+          'That one dinner Ethan left out of the budget.',
+          '이선 님이 예산에서 빼 둔 바로 그 저녁 한 끼예요.'
+        ),
+      },
+    ],
+    why: why(
+      'Why: our own calendar marks these days good or ordinary for both of you.',
+      '근거: 저희 달력에서 두 분 모두에게 좋거나 보통인 날이에요.'
+    ),
+  },
+  none: null,
+  easy: {
+    title: bi('Keep it light', '가볍게 지낼 날'),
+    items: [
+      {
+        from: '2027-01-30',
+        to: '2027-01-31',
+        label: bi('January 30 and 31', '1월 30일과 31일'),
+        text: bi(
+          'Takeout and a movie. The errands can wait.',
+          '배달 음식에 영화. 볼일은 다음에 봐도 돼요.'
+        ),
+      },
+    ],
+    why: why(
+      'Why: Saturday’s Earth is hard on both of you, and Sunday’s Dog sits across from the Dragon of Maya’s birth day.',
+      '근거: 토요일의 흙이 두 분 모두에게 무겁고, 일요일의 개는 마야 님 태어난 날의 용과 마주 앉아요.'
+    ),
+  },
+  months: {
+    title: bi('Your month', '두 분의 달'),
+    items: [
+      {
+        from: '2027-10-08',
+        to: '2027-11-06',
+        label: bi('October 8 to November 6', '10월 8일부터 11월 6일까지'),
+        text: bi(
+          'A month for small plans. Put the big one in June.',
+          '작은 약속만 잡으세요. 큰 건 유월에 넣으시고요.'
+        ),
+      },
+      {
+        from: '2027-06-05',
+        to: '2027-07-06',
+        label: bi('June 5 to July 6', '6월 5일부터 7월 6일까지'),
+        text: bi(
+          'Your easiest month of 2027. Put the trip here.',
+          '2027년에 두 분이 가장 편한 달. 여행은 여기에 넣으세요.'
+        ),
+      },
+    ],
+    why: why(
+      'Our rule: a month helps when its letters feed one of you and press on neither.',
+      '저희 규칙: 그 달의 글자가 한 분을 돕고 아무도 누르지 않으면 편한 달이에요.'
+    ),
+  },
+  together: {
+    date: '2027-10-09',
+    days: 30_000,
+    text: bi(
+      'Add up every day the two of you have been alive. On Saturday, October 9, 2027, it passes 30,000. Order the cake.',
+      '두 분이 살아온 날을 모두 더해 보세요. 2027년 10월 9일 토요일에 30,000일을 넘어요. 케이크 하나 시키세요.'
+    ),
+  },
+}
+
+/** Married, no birth times, long names. Guadalupe filled in the form. */
+export const MARRIED: CoupleReport = {
+  ...DATING,
+  kind: 'married',
+  people: [
+    {
+      name: 'Bartholomew',
+      label: bi('Bartholomew', '바르톨로뮤 님'),
+      picture: 'rain',
+      pictureName: bi('The Rain', '비'),
+    },
+    {
+      name: 'Maria-Guadalupe',
+      label: bi('Maria-Guadalupe', '마리아과달루페 님'),
+      picture: 'tree',
+      pictureName: bi('The Tall Tree', '큰 나무'),
+    },
+  ],
+  lead: line(
+    'lead.mars-water.1',
+    'Bartholomew says nothing. Maria-Guadalupe says nothing. Both remember everything.',
+    '바르톨로뮤 님도 말이 없고, 마리아과달루페 님도 말이 없어요. 그런데 둘 다 전부 기억해요.',
+    why(
+      'Why: in saju these two birth days are one of the five classic matches, and both of your Mars signs, the ones for temper, are water signs.',
+      '근거: 두 분의 태어난 날은 사주에서 다섯 가지 합 가운데 하나이고, 성미를 보는 화성이 두 분 모두 물 별자리에 있어요.',
+      150
+    )
+  ),
+  pairName: {
+    text: bi('The Rain and the Tall Tree', '비와 큰 나무'),
+    who: bi(
+      'In saju Bartholomew’s birth day is rain, the one who notices first. Maria-Guadalupe’s is a tall tree, the one everybody meets under.',
+      '사주에서 바르톨로뮤 님의 태어난 날은 비예요. 제일 먼저 알아채요. 마리아과달루페 님은 큰 나무예요. 다들 그 아래에서 만나요.'
+    ),
+    odds: TWO_PICTURES,
+  },
+  alsoRare: [
+    line(
+      'rare.moon-mercury.1',
+      'Maria-Guadalupe finishes the sentence Bartholomew didn’t want to start.',
+      '바르톨로뮤 님이 꺼내기 싫어하던 말을 마리아과달루페 님이 끝맺어요.',
+      why(
+        'Why: Maria-Guadalupe’s Mercury, the planet of words, lines up with Bartholomew’s Moon.',
+        '근거: 말을 보는 마리아과달루페 님의 수성이 바르톨로뮤 님의 달과 이어져요.',
+        45
+      )
+    ),
+  ],
+  picture: {
+    names: bi('Bartholomew & Maria-Guadalupe', '바르톨로뮤 & 마리아과달루페'),
+    pairName: bi('The Rain and the Tall Tree', '비와 큰 나무'),
+    pictures: ['rain', 'tree'],
+    line: bi(
+      'Bartholomew says nothing. Maria-Guadalupe says nothing. Both remember everything.',
+      '바르톨로뮤 님도 말이 없고, 마리아과달루페 님도 말이 없어요. 그런데 둘 다 전부 기억해요.'
+    ),
+    why: bi(
+      'Both of your Mars signs, the ones for temper, are water signs.',
+      '성미를 보는 화성이 두 분 모두 물 별자리에 있어요.'
+    ),
+  },
+  messages: {
+    ...DATING.messages,
+    button: bi('Send this to Bartholomew', '바르톨로뮤 님에게 보내기'),
+    linkTop: bi(
+      'Maria-Guadalupe made this from your two birthdays.',
+      '마리아과달루페 님이 두 분의 생일로 만들었어요.'
+    ),
+  },
+  basis: {
+    ...DATING.basis,
+    leftOut: [
+      {
+        person: 0,
+        missing: 'time',
+        text: bi(
+          'Without Bartholomew’s birth time we leave out money habits and the Moon sign.',
+          '바르톨로뮤 님의 태어난 시간을 몰라서 돈 습관과 달 별자리는 뺐어요.'
+        ),
+      },
+    ],
+    dayNote: bi(
+      'Born near midnight? If Maria-Guadalupe was born after 10:44 pm, the picture of that day changes. A birth time settles it.',
+      '자정 무렵에 태어났나요? 마리아과달루페 님이 밤 10시 44분 이후에 태어났다면 그날의 그림이 바뀌어요.'
+    ),
+  },
+}
+
+/** Friends, no romance. Nobody typed a name. */
+export const FRIENDS: CoupleReport = {
+  ...DATING,
+  kind: 'friends',
+  form: 'friends',
+  people: [
+    {
+      name: null,
+      label: bi('the Sun', '해 님'),
+      picture: 'sun',
+      pictureName: bi('The Sun', '해'),
+    },
+    {
+      name: null,
+      label: bi('the River', '강 님'),
+      picture: 'river',
+      pictureName: bi('The River', '강'),
+    },
+  ],
+  you: 0,
+  lead: line(
+    'lead.mars-mars.1',
+    'The Sun and the River could carry a couch up four floors and still be friends by dinner.',
+    '해 님과 강 님은 소파를 들고 네 층을 올라가도 저녁이면 여전히 친구예요.',
+    why(
+      'Why: your two Mars, the planet of energy and temper, line up almost to the exact degree.',
+      '근거: 힘과 성미를 보는 두 분의 화성이 거의 정확하게 좋은 각도로 이어져요.',
+      45
+    )
+  ),
+  pairName: {
+    text: bi('The Sun and the River', '해와 강'),
+    who: bi(
+      'In saju one birth day here is the sun, and the room knows when it’s in. The other is a river, always one more idea.',
+      '사주에서 한 분의 태어난 날은 해예요. 들어오면 방이 알아요. 다른 한 분은 강이에요. 생각이 늘 하나 더 있어요.'
+    ),
+    odds: TWO_PICTURES,
+  },
+  argument: {
+    ...(DATING.argument as NonNullable<CoupleReport['argument']>),
+    title: bi('How you two argue', '두 분이 다투는 방식'),
+  },
+  picture: {
+    names: bi('The Sun & the River', '해 & 강'),
+    pairName: bi('The Sun and the River', '해와 강'),
+    pictures: ['sun', 'river'],
+    line: bi(
+      'The Sun and the River could carry a couch up four floors and still be friends by dinner.',
+      '해 님과 강 님은 소파를 들고 네 층을 올라가도 저녁이면 여전히 친구예요.'
+    ),
+    why: bi(
+      'Your two Mars, the planet of energy, line up almost to the exact degree.',
+      '힘을 보는 두 분의 화성이 거의 정확하게 이어져요.'
+    ),
+  },
+  messages: {
+    ...DATING.messages,
+    button: bi('Send this to the River', '강 님에게 보내기'),
+    linkTop: bi('The Sun made this from your two birthdays.', '해 님이 두 분의 생일로 만들었어요.'),
+  },
+}
+
+/** A crush: Ethan asks about Maya. */
+export const CRUSH: CoupleReport = {
+  ...DATING,
+  kind: 'crush',
+  form: 'crush',
+  you: 0,
+  lead: line(
+    'crush.aries.1',
+    'Skip the hint. Maya reads the first four words.',
+    '돌려 말하지 마세요. 마야 님은 앞의 네 마디만 읽어요.',
+    why(
+      'Why: Maya’s Mercury, the planet of messages, is in Aries, the sign that starts first.',
+      '근거: 말과 문자를 보는 마야 님의 수성이 먼저 나서는 양자리에 있어요.'
+    )
+  ),
+  underLead: bi(
+    'This can’t tell you if Maya likes you. It can tell you how to ask.',
+    '이 글은 마야 님의 마음은 몰라요. 어떻게 물어보면 좋은지는 알려 드릴 수 있어요.'
+  ),
+  week: [DATING.week[1]],
+  argument: null,
+  misread: {
+    title: bi('Leave this one for later', '이 말은 아껴 두세요'),
+    line: line(
+      'crush.misread.1',
+      'You write, “Let’s be fair about this.” Maya reads, “You’re being dramatic.”',
+      '“공평하게 얘기해 보자”라고 쓰면 마야 님은 “네가 유난이야”로 읽어요.',
+      why('Our rule: read from the two Mars signs.', '저희 규칙: 두 분의 화성으로 읽어요.')
+    ),
+  },
+  gives: null,
+  notes: {
+    items: [
+      {
+        from: 0,
+        to: 1,
+        text: bi(
+          'Coffee, Friday at six? Yes or no, both are fine.',
+          '금요일 여섯 시에 커피 어때? 싫으면 싫다고 해도 돼.'
+        ),
+        tease: null,
+      },
+    ],
+    why: why(
+      'Our rule: read from Maya’s Venus in Aries.',
+      '저희 규칙: 양자리에 있는 마야 님의 금성으로 읽어요.'
+    ),
+  },
+  closing: bi(
+    'Ask once. If the answer is no, or nothing comes back, leave it there. You asked well.',
+    '한 번만 물어보세요. 아니라고 하거나 답이 없으면 거기까지예요. 잘 물어보신 거예요.'
+  ),
+  picture: {
+    names: bi('Ethan & the Mountain', '이선 & 산'),
+    pairName: bi('The Flower and the Mountain', '꽃과 산'),
+    pictures: ['flower', 'mountain'],
+    line: bi(
+      'Skip the hint. The Mountain reads the first four words.',
+      '돌려 말하지 마세요. 산 님은 앞의 네 마디만 읽어요.'
+    ),
+    why: bi(
+      'Mercury, the planet of messages, is in Aries.',
+      '말과 문자를 보는 수성이 양자리에 있어요.'
+    ),
+  },
+  messages: {
+    ...DATING.messages,
+    button: bi('Ask a friend first', '친구에게 먼저 물어보기'),
+    message: bi(
+      'It says I should skip the hint and just ask. Should I?',
+      '돌려 말하지 말고 그냥 물어보래. 나 물어볼까?'
+    ),
+    messageWithTicks: bi(
+      'It says I should skip the hint and just ask. Should I?',
+      '돌려 말하지 말고 그냥 물어보래. 나 물어볼까?'
+    ),
+    argument: null,
+    linkTop: bi(
+      'Ethan wants your advice about the Mountain.',
+      '이선 님이 산 님 일로 조언을 구해요.'
+    ),
+  },
+  ask: null,
+}
+
+/** One of the two is under 18: the friends version, and nothing leaves the phone. */
+export const UNDER18: CoupleReport = {
+  ...FRIENDS,
+  under18: true,
+  ask: null,
+  basis: { ...FRIENDS.basis, ageNote: COUPLE_NOTICES.under18 },
+}
+
+function stored(report: CoupleReport, dates: SharedDates | null): StoredCoupleReport {
+  const { dayNote: _dayNote, ageNote: _ageNote, ...basis } = report.basis
+  const { together: _together, ...kept } = dates ?? DATING_DATES
+  return { ...report, you: null, under18: false, dates: dates && kept, basis }
+}
+
+/** What lies behind a link that Maya sent to Ethan. */
+export const DATING_LINK: CoupleSharePayload = {
+  v: 1,
+  kind: 'couple',
+  report: stored(DATING, DATING_DATES),
+  from: 1,
+  undoHash: 'hash',
+}
+
+/** What lies behind a link that Ethan sent to a friend. */
+export const CRUSH_LINK: CoupleSharePayload = {
+  ...DATING_LINK,
+  report: stored(CRUSH, null),
+  from: 0,
+}

@@ -1,0 +1,45 @@
+/** What stands on the picture of a report, with or without the two first names. */
+import type { CoupleReport } from '../coupleReport/types'
+import type { PictureText } from './layout'
+import { reasonWithoutNames, withoutNames } from './withoutNames'
+
+const big = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
+export interface PictureWords {
+  locale: 'en' | 'ko'
+  /** Both people are fine with their names on it. Never for a crush. */
+  named: boolean
+  /** Above the sentence when there are no names: what this is, for people who see only the picture. */
+  kicker: string
+  /** The last words: our address. */
+  site: string
+}
+
+export function pictureText(
+  { picture, people, form }: Pick<CoupleReport, 'picture' | 'people' | 'form'>,
+  { locale, named, kicker, site }: PictureWords
+): PictureText {
+  const { pairName, pictures, line, why } = picture
+  if (named && form !== 'crush') {
+    return {
+      kicker: pairName[locale],
+      line: line[locale],
+      why: why[locale],
+      captions: [
+        big(people[0].name ?? people[0].pictureName[locale]),
+        big(people[1].name ?? people[1].pictureName[locale]),
+      ],
+      pictures,
+      site,
+    }
+  }
+  const nameless = withoutNames(line[locale], people, locale)
+  return {
+    kicker,
+    line: nameless ?? pairName[locale],
+    why: nameless && reasonWithoutNames(why[locale], people, locale),
+    captions: [big(people[0].pictureName[locale]), big(people[1].pictureName[locale])],
+    pictures,
+    site,
+  }
+}
