@@ -79,7 +79,8 @@ describe('Google Analytics, for visitors who said yes', () => {
     expect(JSON.stringify(gtag.mock.calls)).not.toMatch(ANIMALS)
   })
 
-  it('gets the one address on the first load too', () => {
+  /** What the script in the page sends when somebody arrives from `referrer`. */
+  function firstLoad(referrer: string) {
     const { getAllByTestId } = render(<GoogleAnalytics gaId="G-TEST123" />)
     const script = getAllByTestId('script')
       .map((el) => el.textContent)
@@ -87,11 +88,27 @@ describe('Google Analytics, for visitors who said yes', () => {
     const page = { dataLayer: [] as IArguments[], location: { href: '' } }
     page.location.href = 'https://example.com/korean-zodiac/table/ox-rabbit?utm_source=threads'
     // `dataLayer` stands alone in the script, because in a browser every property of window does.
-    new Function('window', 'dataLayer', script)(page, page.dataLayer)
-    const [, , config] = [...page.dataLayer].map((entry) => [...entry]).at(-1)!
-    expect(config).toEqual({
+    new Function('window', 'dataLayer', 'document', script)(page, page.dataLayer, { referrer })
+    return [...page.dataLayer].map((entry) => [...entry]).at(-1)![2]
+  }
+
+  it('gets the one address on the first load too', () => {
+    expect(firstLoad('https://l.instagram.com/')).toEqual({
       page_path: '/korean-zodiac/table?utm_source=threads',
       page_location: 'https://example.com/korean-zodiac/table?utm_source=threads',
+      page_referrer: 'https://l.instagram.com/',
     })
+  })
+
+  it('never learns the address of the page before, when that was one of ours', () => {
+    expect(firstLoad('https://example.com/korean-zodiac/table/ox-rabbit').page_referrer).toBe(
+      'https://example.com/'
+    )
+    const before = vi.spyOn(document, 'referrer', 'get')
+    before.mockReturnValue(`${window.location.origin}/calendar?date=1990-05-05`)
+    render(<GoogleAnalytics gaId="G-TEST123" />)
+    const [, , page] = gtag.mock.calls.findLast(([command]) => command === 'config')!
+    expect(page.page_referrer).toBe(`${window.location.origin}/`)
+    before.mockRestore()
   })
 })

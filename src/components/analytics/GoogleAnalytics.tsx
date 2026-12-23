@@ -42,9 +42,12 @@ export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string 
     // Send pageview with custom URL
     const gtag = getGtag()
     if (gtag) {
+      const home = `${window.location.origin}/`
       gtag('config', gaId, {
         page_path: url,
         page_location: `${window.location.origin}${url}`,
+        // The page before, when it was ours, can have a birth date or a family's animals in its address.
+        page_referrer: document.referrer.startsWith(home) ? home : document.referrer,
       })
     }
   }, [pathname, searchParams, gaId, consentGranted, isGaIdValid, onAdmin])
@@ -103,6 +106,9 @@ export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string 
             gtag('config', '${gaId}', {
               page_path: dpUrl.pathname + dpUrl.search,
               page_location: dpUrl.origin + dpUrl.pathname + dpUrl.search,
+              page_referrer: document.referrer.startsWith(dpUrl.origin + '/')
+                ? dpUrl.origin + '/'
+                : document.referrer,
             });
           `,
         }}
