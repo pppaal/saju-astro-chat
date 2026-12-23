@@ -60,8 +60,7 @@ const MAYBE_A_COUPLE = ['lover', 'crush', 'spouse', 'engaged', 'ex', 'other'] as
 /** 끌림 · 연애 · 결혼으로 읽을 말 — 고른 관계의 이름표만 빼고 어디에도 없어야 한다. */
 const ROMANCE: Record<Lang, RegExp> = {
   en: /spouse|wife|husband|marri|wedding|desire|attract|soulmate|\blov(?:e|es|ing|ers?)\b|romanc|romantic|chemistry|physical pull|partner star|partnership house|merging|peach.?blossom|red charm/i,
-  // 범례의 '서로 끌림'(합)과 '서로 밀어냄'(충)은 글자 사이의 관계다.
-  ko: /배우자|아내|남편|처성|부성|결혼|연애|욕망|천생|도화|년살|홍염|(?<!서로 )끌림|끌려|끌리|설렘|애정|사랑|동반자/,
+  ko: /배우자|아내|남편|처성|부성|결혼|연애|욕망|천생|도화|년살|홍염|끌림|끌려|끌리|설렘|애정|사랑|동반자/,
 }
 
 async function data(pair: [Person, Person], relation: string, lang: Lang): Promise<string> {

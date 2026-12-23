@@ -66,8 +66,7 @@ const TWO = { en: 'Both of them are under 18 today.', ko: '두 사람 모두 오
 /** 연애로 읽을 거리 — 고른 관계(참여자 줄의 이름표)만 빼고 어디에도 없어야 한다. */
 const ROMANCE: Record<Lang, RegExp> = {
   en: /VERDICT|TOP BONDS|score \d|spouse|wife|husband|marri|wedding|desire|attract|soulmate|love|peach.?blossom|red charm|partner star/i,
-  // 범례의 '합 = 서로 끌림, 충 = 서로 밀어냄'은 글자 사이의 관계다.
-  ko: /총평|판정|(?<!서로 )끌림|총점|배우자|아내|남편|처성|부성|결혼|연애|욕망|천생|도화|년살|홍염/,
+  ko: /총평|판정|끌림|총점|배우자|아내|남편|처성|부성|결혼|연애|욕망|천생|도화|년살|홍염/,
 }
 const withoutPicked = (text: string) => text.replace(/^(B \(Mia\): .*) - .*$/m, '$1')
 
