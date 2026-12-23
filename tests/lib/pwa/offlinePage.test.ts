@@ -110,8 +110,12 @@ describe('오프라인 문서 스크립트', () => {
     vi.stubGlobal('fetch', fetchMock)
     const { reload } = mountOfflineDocument()
     const btn = document.getElementById('offline-retry') as HTMLButtonElement
+    btn.focus()
     btn.click()
     expect(document.getElementById('offline-status')!.textContent).toBe(OFFLINE_COPY.en.checking)
+    // 확인하는 동안 흐려지기만 한다 — disabled 로 두면 키보드 포커스가 버튼에서 사라진다.
+    expect(btn.getAttribute('aria-disabled')).toBe('true')
+    expect(document.activeElement).toBe(btn)
     await vi.advanceTimersByTimeAsync(10)
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(String(fetchMock.mock.calls[0][0])).toMatch(/^\/manifest\.json\?online-check=/)
@@ -119,7 +123,7 @@ describe('오프라인 문서 스크립트', () => {
     expect(document.getElementById('offline-status')!.textContent).toBe(
       OFFLINE_COPY.en.stillOffline
     )
-    expect(btn.disabled).toBe(false)
+    expect(btn.getAttribute('aria-disabled')).toBe('false')
     await vi.advanceTimersByTimeAsync(1000)
     expect(reload).not.toHaveBeenCalled()
   })

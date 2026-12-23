@@ -111,20 +111,21 @@ var btn=document.getElementById('offline-retry');
 var msg=document.getElementById('offline-status');
 var busy=false,done=false;
 function say(t){if(msg){msg.textContent=t||'';}}
+function wait(on){if(btn){btn.setAttribute('aria-disabled',on?'true':'false');}}
 function go(){
   if(done)return;done=true;say(T.backOnline);
-  if(btn){btn.disabled=true;}
+  wait(true);
   setTimeout(function(){
     if(location.pathname==='/offline'){location.replace('/');}else{location.reload();}
   },400);
 }
 function probe(manual){
   if(busy||done)return;busy=true;
-  if(manual){say(T.checking);if(btn){btn.disabled=true;}}
+  if(manual){say(T.checking);wait(true);}
   var finished=false;
   function fail(){
     if(finished)return;finished=true;busy=false;
-    if(btn){btn.disabled=false;}
+    wait(false);
     if(manual){say(T.stillOffline);}
   }
   var timer=setTimeout(fail,5000);
