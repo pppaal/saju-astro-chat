@@ -1,0 +1,47 @@
+/* On a phone the drawing stands beside the title and the text runs the full width below them. */
+.points {
+  display: grid;
+  gap: var(--site-gap-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.points > li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--site-gap-3);
+}
+
+.points img {
+  width: auto;
+  height: 52px;
+  justify-self: center;
+}
+
+.points p {
+  grid-column: 1 / -1;
+  margin-top: var(--site-gap-2);
+}
+
+@media (min-width: 640px) {
+  .points {
+    gap: var(--site-gap-6);
+  }
+
+  .points > li {
+    grid-template-columns: 76px minmax(0, 1fr);
+    column-gap: var(--site-gap-5);
+  }
+
+  .points img {
+    grid-row: 1 / 3;
+    height: 76px;
+    align-self: start;
+  }
+
+  .points p {
+    grid-column: 2;
+  }
+}
