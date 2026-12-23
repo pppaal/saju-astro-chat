@@ -177,6 +177,7 @@ describe('the friend', () => {
     type('1989')
     expect(headline()).toHaveTextContent('You’re the Snake.')
     expect(window.location.pathname).toBe('/korean-zodiac/table/ox-rabbit-snake')
+    expect(screen.queryByRole('button', { name: 'Already at this table?' })).toBeNull()
     expect(counted).toEqual(['zodiac.table_opened', 'zodiac.table_joined'])
 
     await press('Send it back')
@@ -186,6 +187,20 @@ describe('the friend', () => {
     expect(screen.getByRole('link', { name: 'The Snake in 2027, month by month' })).toHaveAttribute(
       'href',
       '/korean-zodiac/snake'
+    )
+  })
+
+  it('may be the sender, back at her own table: one tap and she sits there once', async () => {
+    await open('rabbit-snake')
+    type('1987')
+    expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit-rabbit-snake')
+    await press('Already at this table?')
+    expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit-snake')
+    expect(headline()).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Already at this table?' })).toBeNull()
+    await press('Send it to family or friends')
+    expect(share.mock.calls[0][0].text).toBe(
+      'We have 2 of the 12 zodiac animals. Which one are you?'
     )
   })
 

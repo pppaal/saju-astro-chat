@@ -27,6 +27,8 @@ interface TableWords {
     check: string
   }
   notYou: string
+  /** Somebody with my animal sat here before me. */
+  sameSeat: string
   /** The sign on your own seat. */
   you: string
   picture: (seats: Seats) => string
@@ -80,6 +82,7 @@ export const TABLE: Record<SiteLocale, TableWords> = {
       check: 'Check your day',
     },
     notYou: 'Not you?',
+    sameSeat: 'Already at this table?',
     you: 'You',
     picture: (seats) =>
       seats.length > 0
@@ -148,6 +151,7 @@ export const TABLE: Record<SiteLocale, TableWords> = {
       check: '날짜로 확인하기',
     },
     notYou: '아닌가요?',
+    sameSeat: '이미 앉아 있었나요?',
     you: '나',
     picture: (seats) =>
       seats.length > 0

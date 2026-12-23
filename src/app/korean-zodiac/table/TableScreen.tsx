@@ -13,6 +13,7 @@ import { animalPath, HUB_PATH } from '@/lib/zodiacYear/paths'
 import {
   isFull,
   leaveSeat,
+  peopleOf,
   picturePath,
   seatsOfPath,
   takeSeat,
@@ -21,7 +22,7 @@ import {
 import type { YearAnimal } from '@/lib/zodiacYear/types'
 import { MoreSeats } from './MoreSeats'
 import { NotYou } from './NotYou'
-import { keepSeat, ownSeat, useOwnSeat } from './ownSeat'
+import { keepSeat, ownSeat, useOwnSeat, type OwnSeat } from './ownSeat'
 import { SendButton, SendMore, useSending } from './SendTable'
 import styles from './table.module.css'
 import { TwelveTable } from './TwelveTable'
@@ -101,6 +102,12 @@ export function TableScreen({
     answer()
   }
 
+  /** She sent a table, her friend sent it back, and she has typed her year again: that is still one person. */
+  function sameSeat({ me, sure }: OwnSeat) {
+    keepSeat(leaveSeat(seats, me), { me, guest: false, sure })
+    answer()
+  }
+
   const asks = !own || step === 'again'
   const adds = !asks && step === 'add'
   const head = asks
@@ -143,6 +150,9 @@ export function TableScreen({
               locale={locale}
               onAnimal={(animal) => sitDown(animal, true)}
               onAgain={() => setStep('again')}
+              onSameSeat={
+                own.guest && peopleOf(seats, own.me) > 1 ? () => sameSeat(own) : undefined
+              }
             />
             <SendButton sending={sending} locale={locale} />
           </>
