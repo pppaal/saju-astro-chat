@@ -1,0 +1,428 @@
+// Every word of the couple pages that the text machine does not write: the form, the windows, the
+// headlines of the parts. What must be true word for word is in coupleReport/notices.ts.
+import type { Question } from '@/components/site/Questions'
+import type { SiteLocale } from '@/components/site/links'
+import { COUPLE_NOTICES as N } from '@/lib/compatibility/coupleReport/notices'
+import type { CoupleKind } from '@/lib/compatibility/coupleReport/types'
+
+const en = {
+  /* ---------------------------------------------------------------- form -- */
+  title: 'Korean compatibility test by birthday',
+  lead: `${N.formLine.en} Free, no sign-up.`,
+  yourBirthday: 'Your birthday',
+  theirBirthday: 'Their birthday',
+  birthdayAria: 'Month, day, year',
+  mask: 'MM / DD / YYYY',
+  name: 'First name',
+  yourName: 'Your first name, optional',
+  theirName: 'Their first name, optional',
+  nameEmpty: 'optional',
+  /** Under a birthday when the fold below holds more: "With 10:34 PM, Boston." */
+  withMore: (more: string) => `With ${more}.`,
+  ask: 'What are you two?',
+  kinds: {
+    dating: 'Dating',
+    married: 'Married',
+    crush: 'A crush',
+    friends: 'Friends or family',
+  } satisfies Record<CoupleKind, string>,
+  read: 'Read the two of us',
+  reading: 'Reading the two of you',
+  /** Under the pen line, only when it takes longer than a moment. */
+  readingHow: 'Letters first, then planets',
+  notKept: N.notKept.en as string,
+  more: 'Add birth times or cities',
+  moreText:
+    'Two dates are enough. A birth time adds money habits and moods, so skip it if you’re only guessing. A city makes the time exact. It matters most for a birth outside the mainland US.',
+  yours: 'You',
+  theirs: 'The other one',
+  time: 'Birth time',
+  city: 'Birth city',
+  cityExample: 'Chicago',
+  cityPick: 'Pick the city from the list, so we get the time zone right.',
+  cities: 'Cities',
+  saved: 'Pick somebody you saved',
+  savedWho: 'People you saved',
+  savedChoose: 'Choose one',
+  savedNone: 'You haven’t saved anybody yet.',
+  letThemAdd: 'Don’t know their birthday? Let them add it.',
+  wrong: {
+    empty: 'Type your birthday first: month, day, year.',
+    emptyTheirs: 'Type their birthday: month, day, year.',
+    unfinished: 'Finish the birthday: month, day, year.',
+    month: (month: number) =>
+      `There’s no month ${month}. Start with the month, like 03 / 14 / 1992.`,
+    day: (month: string, days: number) => `${month} has ${days} days. Check the day.`,
+    old: 'We can read birthdays from 1900 on. Check the year.',
+    future: 'That day hasn’t happened yet. Check the year.',
+    kind: 'Tap one, so we know how to write it.',
+    city: 'Pick the city from the list, or leave the field empty.',
+  },
+  failed: {
+    title: 'That didn’t work',
+    text: 'We couldn’t read the two of you just now. Everything you typed is still here.',
+    offline: 'You’re offline. Everything you typed is still here, so try again once you’re back.',
+    busy: 'That was a lot of readings at once. Wait a few minutes, then try again.',
+    again: 'Try again',
+  },
+  asFriends: 'Read it as friends or family',
+
+  /* -------------------------------------------------- example and questions -- */
+  exampleTitle: 'What you get',
+  noScore: N.noScore.en as string,
+  exampleLabel: 'Example, two made-up people',
+  exampleRest:
+    'Yours also has what ends that argument, one text to send, and dates that are good for both of you.',
+  questionsTitle: 'Good to know',
+  questions: [
+    {
+      id: 'what',
+      title: 'What is a Korean compatibility test?',
+      answer: [
+        N.gunghap.en,
+        'Saju turns a birth date into letters for wood, fire, earth, metal and water. A reader looks at how two sets of letters get along. We do that by fixed rules in code, add the planets of both birth charts, and tell you where each line comes from.',
+      ],
+    },
+    {
+      id: 'last',
+      title: 'Will it tell us if we’ll last?',
+      answer: [
+        'No, and we don’t pretend it can. It describes how the two of you decide, text and argue. What you make of it is up to you.',
+      ],
+    },
+    {
+      id: 'time',
+      title: 'What if I don’t know the birth time?',
+      answer: [
+        'Leave it out. Two dates are enough. The report skips what only a birth time can tell, and says so at the end.',
+      ],
+    },
+    {
+      id: 'friends',
+      title: 'Is it only for couples?',
+      answer: [
+        'No. Tap “Friends or family” and there’s no romance in it. It works the same for two women, two men, sisters or a friend from school, and we never ask for anybody’s gender.',
+      ],
+    },
+    {
+      id: 'birthdays',
+      title: 'What happens to the birthdays?',
+      answer: [
+        'We use them to write the report and don’t keep them. When you make a link to send, we keep the finished text and your first names for 90 days. The window with your link also has a button to delete it.',
+        'If you let the other person add their own birthday, we keep yours for up to 90 days, because their page needs it.',
+      ],
+    },
+  ] as readonly Question[],
+
+  /* ------------------------------------------------------- came by invite -- */
+  invitedTitle: (name: string | null) =>
+    name ? `${name} is in. Add your birthday.` : 'They’re in. Add your birthday.',
+  invitedLead: 'Your birthday is the missing half. The report is free, and there’s no sign-up.',
+  invitedOpening: 'Opening your link',
+  inviteGone:
+    'That link no longer works. Links last 90 days, and the sender can delete them sooner. You can still type both birthdays here.',
+
+  /* ------------------------------------------------------- report -- */
+  alsoRare: 'Also rare',
+  week: 'A normal week',
+  tap: N.tap.en as string,
+  ticked: (n: number, m: number) => `You ticked ${n} of ${m}.`,
+  says: (name: string) => `${name} says`,
+  hears: (name: string) => `${name} hears`,
+  endsIt: 'What ends it',
+  whenToTalk: 'When to talk',
+  to: (name: string) => `To ${name}`,
+  gives: 'What you give each other',
+  note: 'One text to send',
+  noteTo: (name: string) => `From you to ${name}`,
+  copy: 'Copy it',
+  copied: 'Copied',
+  copyFailed: 'Your browser didn’t let us copy. Hold your finger on the text instead.',
+  dates: 'Dates for the two of you',
+  datesLoading: 'Comparing both your calendars, day by day',
+  datesFailed: 'The dates didn’t load.',
+  counselor: 'Ask about the two of you',
+  counselorButton: 'Ask this question',
+  counselorPrice: N.counselorPrice.en as string,
+  again: 'Read it with somebody else',
+  againFriends: N.restOfTheGroup.en as string,
+  change: 'Change the birthdays',
+  basis: 'Where this comes from',
+  ourRules: 'Our own rules',
+  leftOut: 'What we left out',
+
+  /* --------------------------------------------------------------- sending -- */
+  sendToFriend: N.sendToFriend.en as string,
+  linkKept: N.link.en as string,
+  linkKeptCrush: N.linkCrush.en as string,
+  friendMessage: 'This page only had our two birthdays. Does it sound like us?',
+  send: {
+    title: 'Ready to send',
+    /** The small button under what is said and heard. */
+    part: 'Send this part',
+    making: 'Making your link',
+    wait: 'One moment',
+    share: 'Send it',
+    copy: 'Copy the message and the link',
+    copied: 'Copied. Paste it in your chat.',
+    failed: 'We couldn’t make the link just now. Try again in a moment.',
+    remove: 'Delete this link',
+    removed: N.deleted.en as string,
+    removeFailed: 'We couldn’t delete the link just now. Try again in a moment.',
+    close: 'Done',
+    cancel: 'Not now',
+  },
+
+  /* ---------------------------------------------------------- let them add -- */
+  invite: {
+    title: 'Let them add their birthday',
+    text: 'You type yours now. They open your link and type theirs, and the report is there.',
+    kept: N.invite.en as string,
+    make: 'Make the link',
+    making: 'Making your link',
+    ready: 'Your link is ready',
+    message: 'I put my birthday in. Add yours and find out which of us picks the restaurant.',
+    under18:
+      'You need to be 18 or older to make this link. You can still type both birthdays here.',
+    failed: 'We couldn’t make the link just now. Try again in a moment.',
+  },
+
+  /* --------------------------------------------------------------- picture -- */
+  picture: {
+    title: 'Your picture',
+    lead: 'For your story or your feed. No birthday is on it.',
+    story: 'Story',
+    post: 'Post',
+    names: 'Put our first names on it',
+    namesNote: 'Only if you’re both fine with it.',
+    share: 'Share the picture',
+    save: 'Save the picture',
+    drawing: 'Drawing your picture',
+    failed:
+      'We couldn’t draw the picture on this phone. A screenshot of the top of the page works, too.',
+    alt: (line: string) => `A picture to share. It says: ${line}`,
+    /** On the picture itself, small, at the bottom. */
+    site: (address: string) => `Free at ${address}`,
+    /** On the picture, when the sentence can't stand there without names. */
+    kicker: 'Korean compatibility',
+  },
+
+  /* ----------------------------------------------------- behind a sent link -- */
+  shared: {
+    wrongDate: 'Wrong date?',
+    wrongDateLink: 'Put in the right one',
+    reply: 'Send it back',
+    replyPlain: 'I read ours.',
+    again: 'Read it with somebody else',
+    mine: 'Try it with your own two birthdays',
+    aboutYou: N.aboutYou.en as string,
+    aboutYouLink: 'Contact us',
+    free: 'Two birthdays, one minute. Free, no sign-up.',
+  },
+}
+
+export type CoupleWords = typeof en
+
+const ko: CoupleWords = {
+  title: '생일로 보는 무료 궁합',
+  lead: `${N.formLine.ko} 무료이고 가입도 없어요.`,
+  yourBirthday: '내 생일',
+  theirBirthday: '상대 생일',
+  birthdayAria: '연도, 월, 일',
+  mask: 'YYYY / MM / DD',
+  name: '이름',
+  yourName: '내 이름, 안 써도 돼요',
+  theirName: '상대 이름, 안 써도 돼요',
+  nameEmpty: '안 써도 돼요',
+  withMore: (more) => `${more}도 함께 봐요.`,
+  ask: '두 분은 어떤 사이예요?',
+  kinds: {
+    dating: '연애 중',
+    married: '부부',
+    crush: '짝사랑',
+    friends: '친구나 가족',
+  },
+  read: '우리 둘 풀이 보기',
+  reading: '두 분을 읽고 있어요',
+  readingHow: '사주 글자부터, 그다음은 별을 봐요',
+  notKept: N.notKept.ko,
+  more: '태어난 시간이나 도시 더하기',
+  moreText:
+    '생일 두 개면 충분해요. 태어난 시간이 있으면 돈 습관과 기분까지 볼 수 있어요. 짐작이라면 비워 두세요. 도시는 시간을 정확하게 해 줘요. 해외에서 태어났다면 꼭 넣어 주세요.',
+  yours: '나',
+  theirs: '상대',
+  time: '태어난 시간',
+  city: '태어난 도시',
+  cityExample: '서울',
+  cityPick: '목록에서 도시를 골라 주세요. 그래야 시간대가 맞아요.',
+  cities: '도시',
+  saved: '저장한 사람 고르기',
+  savedWho: '저장한 사람들',
+  savedChoose: '골라 주세요',
+  savedNone: '아직 저장한 사람이 없어요.',
+  letThemAdd: '상대 생일을 모르세요? 직접 넣게 해 주세요.',
+  wrong: {
+    empty: '먼저 내 생일을 적어 주세요. 연도, 월, 일 순서예요.',
+    emptyTheirs: '상대 생일을 적어 주세요. 연도, 월, 일 순서예요.',
+    unfinished: '생일을 끝까지 적어 주세요. 연도, 월, 일 순서예요.',
+    month: (month) => `${month}월은 없어요. 1992 / 03 / 14처럼 연도부터 적어 주세요.`,
+    day: (month, days) => `${month}은 ${days}일까지예요. 날짜를 확인해 주세요.`,
+    old: '1900년 이후 생일부터 볼 수 있어요. 연도를 확인해 주세요.',
+    future: '아직 오지 않은 날이에요. 연도를 확인해 주세요.',
+    kind: '하나를 골라 주세요. 그래야 맞는 말로 써 드려요.',
+    city: '목록에서 도시를 고르거나 칸을 비워 주세요.',
+  },
+  failed: {
+    title: '잘 안 됐어요',
+    text: '지금은 두 분의 풀이를 만들지 못했어요. 적은 내용은 그대로 있어요.',
+    offline: '인터넷이 끊겼어요. 적은 내용은 그대로 있으니 연결되면 다시 눌러 주세요.',
+    busy: '한꺼번에 너무 많이 만들었어요. 몇 분 뒤에 다시 눌러 주세요.',
+    again: '다시 하기',
+  },
+  asFriends: '친구나 가족으로 보기',
+
+  exampleTitle: '이런 글을 받아요',
+  noScore: N.noScore.ko,
+  exampleLabel: '예시, 지어낸 두 사람이에요',
+  exampleRest:
+    '실제 풀이에는 그 다툼을 끝내는 말, 보낼 문자 한 통, 두 분 모두에게 좋은 날짜도 있어요.',
+  questionsTitle: '알아 두면 좋아요',
+  questions: [
+    {
+      id: 'what',
+      title: '궁합은 어떻게 보나요?',
+      answer: [
+        N.gunghap.ko,
+        '사주는 태어난 날을 나무, 불, 흙, 쇠, 물의 글자로 바꿔요. 그리고 두 사람의 글자가 어떻게 어울리는지 봐요. 저희는 정해진 규칙대로 코드로 계산하고, 두 사람의 별자리도 함께 견줘요. 문장마다 어디서 나왔는지 적어 드려요.',
+      ],
+    },
+    {
+      id: 'last',
+      title: '오래갈지도 알 수 있나요?',
+      answer: [
+        '아니요. 알 수 있는 척도 하지 않아요. 두 분이 어떻게 정하고, 연락하고, 다투는지를 적어 드려요. 그다음은 두 분의 몫이에요.',
+      ],
+    },
+    {
+      id: 'time',
+      title: '태어난 시간을 모르면요?',
+      answer: [
+        '비워 두세요. 생일 두 개면 충분해요. 시간이 있어야만 알 수 있는 것은 빼고, 무엇을 뺐는지 끝에 적어 드려요.',
+      ],
+    },
+    {
+      id: 'friends',
+      title: '연인만 볼 수 있나요?',
+      answer: [
+        '아니요. “친구나 가족”을 누르면 연애 이야기가 하나도 없어요. 여자 둘, 남자 둘, 자매, 학교 친구 모두 똑같이 볼 수 있고, 성별은 묻지 않아요.',
+      ],
+    },
+    {
+      id: 'birthdays',
+      title: '생일은 어떻게 되나요?',
+      answer: [
+        '풀이를 만드는 데만 쓰고 저장하지 않아요. 보낼 링크를 만들면 완성된 글과 두 분의 이름을 90일 동안 보관해요. 링크가 나오는 창에 지우는 버튼도 있어요.',
+        '상대가 직접 생일을 넣게 하면 내 생일을 최대 90일 동안 보관해요. 상대의 화면에서 필요하기 때문이에요.',
+      ],
+    },
+  ],
+
+  invitedTitle: (name) =>
+    name
+      ? `${name} 님은 넣었어요. 이제 내 생일을 넣어 주세요.`
+      : '상대는 넣었어요. 이제 내 생일을 넣어 주세요.',
+  invitedLead: '내 생일만 넣으면 돼요. 풀이는 무료이고 가입도 없어요.',
+  invitedOpening: '링크를 여는 중이에요',
+  inviteGone:
+    '이 링크는 더 이상 쓸 수 없어요. 링크는 90일 동안 열리고, 보낸 사람이 먼저 지울 수도 있어요. 여기에 생일 두 개를 직접 넣어도 돼요.',
+
+  alsoRare: '이것도 드물어요',
+  week: '평범한 한 주',
+  tap: N.tap.ko,
+  ticked: (n, m) => `${m}개 중에 ${n}개를 골랐어요.`,
+  says: (name) => `${name}의 말`,
+  hears: (name) => `${name}에게 들리는 말`,
+  endsIt: '이 말이면 끝나요',
+  whenToTalk: '이때 얘기하세요',
+  to: (name) => `${name}에게`,
+  gives: '서로에게 주는 것',
+  note: '보낼 문자 한 통',
+  noteTo: (name) => `내가 ${name}에게`,
+  copy: '복사하기',
+  copied: '복사했어요',
+  copyFailed: '브라우저가 복사를 막았어요. 글자를 길게 눌러 주세요.',
+  dates: '두 분의 날짜',
+  datesLoading: '두 분의 달력을 하루씩 견주고 있어요',
+  datesFailed: '날짜를 불러오지 못했어요.',
+  counselor: '두 분에 대해 물어보기',
+  counselorButton: '이 질문 하기',
+  counselorPrice: N.counselorPrice.ko,
+  again: '다른 사람과도 보기',
+  againFriends: N.restOfTheGroup.ko,
+  change: '생일 고치기',
+  basis: '어디서 나온 말인가요',
+  ourRules: '저희가 정한 규칙',
+  leftOut: '빼놓은 것',
+
+  sendToFriend: N.sendToFriend.ko,
+  linkKept: N.link.ko,
+  linkKeptCrush: N.linkCrush.ko,
+  friendMessage: '생일 두 개만 넣었는데 이렇게 나왔어. 우리 같아?',
+  send: {
+    title: '보낼 준비가 됐어요',
+    part: '이 부분만 보내기',
+    making: '링크를 만들고 있어요',
+    wait: '잠시만요',
+    share: '보내기',
+    copy: '말과 링크 복사하기',
+    copied: '복사했어요. 채팅창에 붙여 넣으세요.',
+    failed: '지금은 링크를 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
+    remove: '이 링크 지우기',
+    removed: N.deleted.ko,
+    removeFailed: '지금은 링크를 지우지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
+    close: '다 했어요',
+    cancel: '나중에',
+  },
+
+  invite: {
+    title: '상대가 직접 생일 넣기',
+    text: '지금 내 생일을 넣어요. 상대가 링크를 열고 자기 생일을 넣으면 풀이가 나와요.',
+    kept: N.invite.ko,
+    make: '링크 만들기',
+    making: '링크를 만들고 있어요',
+    ready: '링크가 준비됐어요',
+    message: '내 생일은 넣어 놨어. 네 것도 넣어 봐. 식당을 누가 고르는지 나온대.',
+    under18: '이 링크는 만 18세부터 만들 수 있어요. 여기에 생일 두 개를 직접 넣는 건 괜찮아요.',
+    failed: '지금은 링크를 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
+  },
+
+  picture: {
+    title: '두 분의 그림',
+    lead: '스토리나 피드에 올려 보세요. 생일은 들어가지 않아요.',
+    story: '스토리',
+    post: '게시물',
+    names: '그림에 이름 넣기',
+    namesNote: '두 분 모두 괜찮을 때만 넣어 주세요.',
+    share: '그림 공유하기',
+    save: '그림 저장하기',
+    drawing: '그림을 그리고 있어요',
+    failed: '이 휴대폰에서는 그림을 그리지 못했어요. 화면 맨 위를 캡처해도 좋아요.',
+    alt: (line) => `공유할 그림이에요. 이렇게 쓰여 있어요: ${line}`,
+    site: (address) => `${address}에서 무료로`,
+    kicker: '생일로 보는 궁합',
+  },
+
+  shared: {
+    wrongDate: '생일이 틀렸나요?',
+    wrongDateLink: '맞는 생일 넣기',
+    reply: '답장하기',
+    replyPlain: '우리 거 읽었어.',
+    again: '다른 사람과도 보기',
+    mine: '내 생일로도 해 보기',
+    aboutYou: N.aboutYou.ko,
+    aboutYouLink: '문의하기',
+    free: '생일 두 개, 1분이면 돼요. 무료이고 가입도 없어요.',
+  },
+}
+
+export const COUPLE_WORDS: Record<SiteLocale, CoupleWords> = { en, ko }
