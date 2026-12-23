@@ -43,8 +43,8 @@ export function dayText(day: Day, locale: Locale, style: DayStyle = {}): string 
       .join(' ')
   const month = style.short ? MONTHS[m - 1].slice(0, 3) : MONTHS[m - 1]
   const name = style.weekday ? `${style.short ? weekday.slice(0, 3) : weekday}, ` : ''
-  // A space that doesn't break keeps "February" and "6" on one line.
-  return `${name}${month}\u00a0${d}${style.year ? `, ${y}` : ''}`
+  // Spaces that don't break keep "February", "6" and "2027" on one line.
+  return `${name}${month}\u00a0${d}${style.year ? `,\u00a0${y}` : ''}`
 }
 
 /** "8:46 p.m.", "오후 8시 46분". */

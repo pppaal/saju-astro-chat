@@ -152,6 +152,14 @@ export function AnimalYear({
             <strong>{w.bornOn(dayText(border.day, locale, { year: true }))}</strong>{' '}
             {words.border[locale]}
           </p>
+          {/* Here people look for their family. */}
+          <Facts
+            items={[
+              <TextLink key="table" href={links.table}>
+                {w.table}
+              </TextLink>,
+            ]}
+          />
         </Section>
 
         <Section id="story" title={words.story.title[locale]}>

@@ -168,6 +168,14 @@ describe('links', () => {
     }
   })
 
+  it('leads to the animal’s own place at the table, also under the birth years', () => {
+    for (const animal of YEAR_ANIMALS) {
+      const seats = [...mainOf(animal).querySelectorAll(`a[href="${TABLE_PATH}/${animal}#me"]`)]
+      expect(seats, animal).toHaveLength(2)
+      expect(seats.filter((link) => link.closest('#birthdays'))).toHaveLength(1)
+    }
+  })
+
   it('says Sheep in brackets where the older page behind a link says Sheep', () => {
     const labels = YEAR_ANIMALS.flatMap((animal) =>
       [...mainOf(animal).querySelectorAll('a[href*="sheep"]')].map((link) => link.textContent)
