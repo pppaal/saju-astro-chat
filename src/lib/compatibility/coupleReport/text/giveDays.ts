@@ -372,7 +372,7 @@ export const GIVE_BY_DAY: Readonly<Record<string, readonly [DayKind, Row]>> = {
     'steady',
     [
       'The picnic gets rained out. {A} finds the one dry bench and keeps half of it for {B}.',
-      '소풍날 비가 쏟아져요. {A}이 안 젖은 벤치 하나를 찾아내서 반은 {B}에게 내줘요.',
+      '소풍날 비가 쏟아져요. {A}이 안 젖은 벤치를 딱 하나 찾고, 반은 {B}에게 내줘요.',
     ],
   ],
   甲寅: [
