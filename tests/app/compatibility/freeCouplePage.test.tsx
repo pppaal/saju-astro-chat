@@ -1,7 +1,7 @@
 /** /compatibility/free as a whole: what stands there before anybody types, in both languages. */
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import FreeCompatibilityPage from '@/app/compatibility/free/page'
+import FreeCompatibilityPage, { generateMetadata } from '@/app/compatibility/free/page'
 import { EXAMPLE } from '@/components/compatibility/couple/example'
 import { COUPLE_WORDS } from '@/components/compatibility/couple/words'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
@@ -19,10 +19,16 @@ vi.mock('next-auth/react', () => ({
   getProviders: vi.fn(async () => ({})),
 }))
 
-const show = async () => showPage(await FreeCompatibilityPage())
+const readInviter = vi.hoisted(() => vi.fn())
+vi.mock('@/app/api/compatibility/couple/links', () => ({ readInviter }))
+
+const address = (invite?: string | string[]) => ({ searchParams: Promise.resolve({ invite }) })
+const show = async (invite?: string | string[]) =>
+  showPage(await FreeCompatibilityPage(address(invite)))
 
 beforeEach(() => {
   locale.now = 'en'
+  readInviter.mockReset()
 })
 afterEach(cleanup)
 
@@ -67,6 +73,50 @@ describe('/compatibility/free', () => {
     // Nothing but the brand and the date mask is left in Latin letters.
     const english = (main.textContent ?? '').match(/[A-Za-z]{3,}/g) ?? []
     expect(new Set(english)).toEqual(new Set(['YYYY']))
+  })
+})
+
+describe('/compatibility/free from an invite', () => {
+  const PERSON = {
+    name: 'Maya',
+    birthDate: '1993-03-14',
+    birthTime: '08:20',
+    place: { label: 'Boston', latitude: 42.36, longitude: -71.06, timeZone: 'America/New_York' },
+  }
+  const h1 = (page: HTMLElement) => page.querySelector('h1')?.textContent
+
+  it('names the sender at once, asks for one birthday and tells nothing else about the sender', async () => {
+    readInviter.mockResolvedValue({ person: PERSON, kind: 'dating' })
+    const props = (await FreeCompatibilityPage(address('abcd1234'))).props
+    expect(JSON.stringify(props.landing)).toBe(
+      '{"invited":{"token":"abcd1234","name":"Maya","kind":"dating"},"opening":null}'
+    )
+    const page = await show('abcd1234')
+    expect(h1(page)).toBe('Maya is in. Add your birthday.')
+    expect(page.textContent).not.toContain('Their birthday')
+    expect(page.innerHTML).not.toMatch(/1993|08:20|Boston/)
+  })
+
+  it('says that a link is gone, above the whole form', async () => {
+    readInviter.mockResolvedValue(null)
+    const page = await show('abcd1234')
+    expect(page.querySelector('[role=alert]')?.textContent).toMatch(/^That link no longer works\./)
+    expect(page.textContent).toContain('Their birthday')
+    // Something that was never a link of ours is not even looked up.
+    readInviter.mockClear()
+    expect((await show('a b')).querySelector('[role=alert]')).toBeTruthy()
+    expect(readInviter).not.toHaveBeenCalled()
+  })
+
+  it('leaves the question to the browser when the store does not answer', async () => {
+    readInviter.mockRejectedValue(new Error('no answer'))
+    const { landing } = (await FreeCompatibilityPage(address('abcd1234'))).props
+    expect(landing).toEqual({ invited: null, opening: 'open' })
+  })
+
+  it('stays out of search engines, unlike the page itself', async () => {
+    expect(await generateMetadata(address('abcd1234'))).toEqual({ robots: { index: false } })
+    expect(await generateMetadata(address())).toEqual({})
   })
 })
 

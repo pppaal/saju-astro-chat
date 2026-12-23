@@ -39,6 +39,15 @@ import {
 import { today } from './today'
 import { COUPLE_WORDS } from './words'
 
+/** The way in from an invite, as far as the server has come. */
+export interface Landing {
+  /** Who sent it. */
+  invited: Invited | null
+  /** open: nobody has looked yet, so this page asks. gone, failed: a note above the whole form. */
+  opening: 'open' | 'gone' | 'failed' | null
+}
+
+const NO_INVITE: Landing = { invited: null, opening: null }
 const HOME = '/compatibility/free'
 const inviteInAddress = () => new URLSearchParams(window.location.search).get('invite')
 /** The report has its own step in the browser's history, so "back" leads to the filled form. */
@@ -47,10 +56,12 @@ const REPORT_HASH = '#report'
 /** The free couple report, from two birthdays to the finished page. */
 export function CouplePage({
   locale,
+  landing = NO_INVITE,
   example,
   children,
 }: {
   locale: SiteLocale
+  landing?: Landing
   /** Beside the form, under it on a phone: a piece of a finished report. */
   example: ReactNode
   /** Below: the questions. Both are written on the server. */
@@ -66,8 +77,8 @@ export function CouplePage({
   /** The sentence of the server when somebody is under 18 and this kind of report is not for them. */
   const [refused, setRefused] = useState<string | null>(null)
 
-  const [invited, setInvited] = useState<Invited | null>(null)
-  const [opening, setOpening] = useState<'open' | 'gone' | 'failed' | null>(null)
+  const [invited, setInvited] = useState(landing.invited)
+  const [opening, setOpening] = useState(landing.opening)
   const [inviting, setInviting] = useState(false)
   const [inviteLinks, setInviteLinks] = useState<InviteLink[]>([])
 
@@ -82,7 +93,7 @@ export function CouplePage({
 
   /* ----------------------------------------------- memory and the way in -- */
 
-  /** The page was opened from an invite: who sent it? */
+  /** Who sent the invite? The server knows it in the first moment. This is for when it did not. */
   const openInvite = useCallback(async (token: string) => {
     setOpening('open')
     const { data } = await fetchInvite(token)
@@ -104,7 +115,8 @@ export function CouplePage({
     const token = inviteInAddress()
     if (token) {
       trackFunnel('compat_free.invite_landed')
-      void openInvite(token)
+      if (landing.invited) trackFunnel('compat_free.invite_prefilled')
+      else if (landing.opening !== 'gone') void openInvite(token)
     }
 
     const before = readShown()
@@ -114,7 +126,7 @@ export function CouplePage({
       else window.history.replaceState(null, '', window.location.pathname + window.location.search)
     }
     setLooked(true)
-  }, [openInvite])
+  }, [landing, openInvite])
 
   useEffect(() => {
     const onStep = () => {

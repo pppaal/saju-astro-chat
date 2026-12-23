@@ -25,7 +25,7 @@ vi.mock('@/lib/compatibility/couplePicture/draw', () => ({ drawPicture: vi.fn() 
 import { saveBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { parseCompatCounselorPersons } from '@/app/compatibility/lib/counselorHandoff'
 import { CoupleExample } from '@/components/compatibility/couple/CoupleExample'
-import { CouplePage } from '@/components/compatibility/couple/CouplePage'
+import { CouplePage, type Landing } from '@/components/compatibility/couple/CouplePage'
 import { NOBODY } from '@/components/compatibility/couple/draft'
 import { keepForm } from '@/components/compatibility/couple/storage'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -43,11 +43,11 @@ const wrap = (page: ReactNode) => (
     <ToastProvider>{page}</ToastProvider>
   </I18nProvider>
 )
-const open = (address = HOME) => {
+const open = (address = HOME, landing?: Landing) => {
   window.history.replaceState(null, '', address)
   return render(
     wrap(
-      <CouplePage locale="en" example={<CoupleExample locale="en" />}>
+      <CouplePage locale="en" landing={landing} example={<CoupleExample locale="en" />}>
         <p>Questions</p>
       </CouplePage>
     )
@@ -599,6 +599,25 @@ describe('coming by link', () => {
       'compat_free.report_viewed',
       'compat_free.invite_converted',
     ])
+  })
+
+  it('does not ask again what the server has found out already', async () => {
+    const link = `${HOME}?invite=abc`
+    const { unmount } = open(link, {
+      invited: { token: 'abc', name: 'Maya', kind: 'dating' },
+      opening: null,
+    })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'Maya is in. Add your birthday.'
+    )
+    expect(events()).toEqual(['compat_free.invite_landed', 'compat_free.invite_prefilled'])
+    unmount()
+
+    trackFunnel.mockClear()
+    open(link, { invited: null, opening: 'gone' })
+    expect(screen.getByRole('alert').textContent).toMatch(/^That link no longer works\./)
+    expect(events()).toEqual(['compat_free.invite_landed'])
+    expect(api.fetchInvite).not.toHaveBeenCalled()
   })
 
   it('never offers the counselor there: the other birthday is not on this phone', async () => {
