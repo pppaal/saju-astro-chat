@@ -30,7 +30,7 @@ import { YearLinks } from '@/components/zodiacYear/YearLinks'
 import { blogPosts } from '@/data/blog-posts'
 import { yearFacts } from '@/lib/zodiacYear/facts'
 import { dayText, timeText } from '@/lib/zodiacYear/format'
-import { HUB_PATH, IN_SEARCH, TABLE_PATH, animalPath } from '@/lib/zodiacYear/paths'
+import { HUB_PATH, IN_SEARCH, SHEET_PATH, TABLE_PATH, animalPath } from '@/lib/zodiacYear/paths'
 import { zodiacYearPages } from '@/lib/zodiacYear/sitemap'
 import { YEAR_ANIMALS } from '@/lib/zodiacYear/types'
 
@@ -87,9 +87,13 @@ describe('the list for search engines', () => {
   const base = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
   const listed = new Map(sitemap().map(({ url, lastModified }) => [url, lastModified]))
 
-  it('has the hub and the animals that may be found, with the day of their last change', () => {
+  it('has the hub, the sheet and the animals that may be found, with the day of their last change', () => {
     const pages = zodiacYearPages(new Date('2027-01-08T17:00:00Z'))
-    expect(pages.map(({ path }) => path)).toEqual([HUB_PATH, ...IN_SEARCH.map(animalPath)])
+    expect(pages.map(({ path }) => path)).toEqual([
+      HUB_PATH,
+      SHEET_PATH,
+      ...IN_SEARCH.map(animalPath),
+    ])
     for (const { path, day } of pages) expect(listed.get(`${base}${path}`)).toBe(day)
   })
 

@@ -1,10 +1,17 @@
 /** Whole pages as data: what a visitor reads and what search engines get, for one year. For the server only. */
 import { ANIMAL_KO, ANIMAL_NAMES } from './animals'
 import { animalYearFacts, animalYearLinks, hubFacts, yearFacts } from './facts'
-import { HUB_PATH, animalPath } from './paths'
-import type { AnimalYearPage, Localized, YearAnimal, ZodiacYearHubPage } from './types'
+import { HUB_PATH, SHEET_PATH, animalPath } from './paths'
+import type {
+  AnimalYearPage,
+  Localized,
+  YearAnimal,
+  ZodiacYearHubPage,
+  ZodiacYearSheet,
+} from './types'
 import { WORDS, type WordYear } from './words'
 import { SHARED } from './words/shared'
+import { SHEET } from './words/sheet'
 
 export function animalYearPage(animal: YearAnimal, year: WordYear): AnimalYearPage {
   const { published, checked, animals } = WORDS[year]
@@ -37,6 +44,23 @@ export function zodiacYearHubPage(year: WordYear): ZodiacYearHubPage {
     facts: hubFacts(year),
     words: hub,
     lines,
+    published,
+    checked,
+  }
+}
+
+export function zodiacYearSheet(year: WordYear): ZodiacYearSheet {
+  const { published, checked } = WORDS[year]
+  const facts = hubFacts(year)
+  const { en, ko } = SHEET
+  return {
+    meta: {
+      path: SHEET_PATH,
+      title: { en: en.title(facts), ko: ko.title(facts) },
+      description: { en: en.description(facts), ko: ko.description(facts) },
+      h1: { en: en.h1, ko: ko.h1 },
+    },
+    facts,
     published,
     checked,
   }

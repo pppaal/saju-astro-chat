@@ -24,7 +24,7 @@ import KoreanZodiacPage, { generateMetadata as hubMetadata } from '@/app/korean-
 import { blogPosts } from '@/data/blog-posts'
 import { allPairSlugs } from '@/lib/compatibility/zodiacCompat'
 import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
-import { HUB_PATH, IN_SEARCH, TABLE_PATH, animalPath } from '@/lib/zodiacYear/paths'
+import { HUB_PATH, IN_SEARCH, SHEET_PATH, TABLE_PATH, animalPath } from '@/lib/zodiacYear/paths'
 import { YEAR_ANIMALS, type YearAnimal } from '@/lib/zodiacYear/types'
 
 const params = (animal: string) => ({ params: Promise.resolve({ animal }) })
@@ -135,7 +135,7 @@ describe('links', () => {
     const [, first, second, third] = path.split('/')
     if (path.startsWith(`${TABLE_PATH}/`))
       return YEAR_ANIMALS.includes(third as never) ? null : href
-    if (path === TABLE_PATH) return null
+    if (path === TABLE_PATH || path === SHEET_PATH) return null
     if (path === HUB_PATH || YEAR_ANIMALS.some((animal) => animalPath(animal) === path)) {
       const target = mainOf(path === HUB_PATH ? 'hub' : (second as YearAnimal))
       return !anchor || target.querySelector(`#${anchor}`) ? null : href

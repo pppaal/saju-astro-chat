@@ -3,6 +3,8 @@ import type { YearAnimal } from './types'
 
 export const HUB_PATH = '/korean-zodiac'
 export const TABLE_PATH = `${HUB_PATH}/table`
+/** One page to print, for a class or a library. */
+export const SHEET_PATH = `${HUB_PATH}/sheet`
 
 export function animalPath(animal: YearAnimal): string {
   return `${HUB_PATH}/${animal}`
@@ -14,3 +16,6 @@ export function animalPath(animal: YearAnimal): string {
  * add the next group (ox, horse, tiger), then the rest. If not, stop here and look for links from other sites.
  */
 export const IN_SEARCH: readonly YearAnimal[] = ['rabbit', 'goat', 'pig']
+
+/** Open for search engines and in the sitemap. */
+export const SEARCH_PATHS: readonly string[] = [HUB_PATH, SHEET_PATH, ...IN_SEARCH.map(animalPath)]

@@ -266,14 +266,19 @@ export interface AnimalYearLinks {
   table: string
 }
 
-export interface AnimalYearPage {
+/** What every page of one year has: the hub, an animal, the sheet to print. */
+export interface YearPage {
   meta: PageMeta
-  facts: AnimalYearFacts
-  words: AnimalYearWords
-  links: AnimalYearLinks
+  facts: { year: YearFacts }
   /** True days, set by hand: the first day online and the last day somebody checked or changed the page. */
   published: Day
   checked: Day
+}
+
+export interface AnimalYearPage extends YearPage {
+  facts: AnimalYearFacts
+  words: AnimalYearWords
+  links: AnimalYearLinks
 }
 
 /** Parts of an animal page in reading order. They are also the anchors (/korean-zodiac/ox#months). */
@@ -357,14 +362,16 @@ export interface HubWords {
   seollal: Localized[]
 }
 
-export interface ZodiacYearHubPage {
-  meta: PageMeta
+export interface ZodiacYearHubPage extends YearPage {
   facts: ZodiacYearHubFacts
   words: HubWords
   /** One line per animal, from lines.ts. */
   lines: Record<YearAnimal, Localized>
-  published: Day
-  checked: Day
+}
+
+/** One page to print. Its words are in words/sheet.ts. */
+export interface ZodiacYearSheet extends YearPage {
+  facts: ZodiacYearHubFacts
 }
 
 // ── The table of twelve (the picture people send) ──

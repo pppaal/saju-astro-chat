@@ -8,7 +8,7 @@ import { SitePage } from '@/components/site/SitePage'
 import { TextLink } from '@/components/site/TextLink'
 import { ANIMAL_NAMES } from '@/lib/zodiacYear/animals'
 import { dayText, listText, timeText } from '@/lib/zodiacYear/format'
-import { TABLE_PATH, animalPath } from '@/lib/zodiacYear/paths'
+import { SHEET_PATH, TABLE_PATH, animalPath } from '@/lib/zodiacYear/paths'
 import {
   YEAR_ANIMALS,
   type Localized,
@@ -19,6 +19,7 @@ import {
 } from '@/lib/zodiacYear/types'
 import { HUB, type HubShared } from '@/lib/zodiacYear/words/hubShared'
 import { SHARED, SOURCES } from '@/lib/zodiacYear/words/shared'
+import { SHEET } from '@/lib/zodiacYear/words/sheet'
 import type { ShownYear } from '@/lib/zodiacYear/yearFor'
 import { BirthdayCheck } from './BirthdayCheck'
 import { Leaves } from './Leaves'
@@ -138,6 +139,13 @@ export function ZodiacYearHub({
             dayText(split.china, locale),
             dayText(split.korea, locale),
           ])}
+        />
+        <Facts
+          items={[
+            <TextLink key="sheet" href={SHEET_PATH}>
+              {SHEET[locale].link}
+            </TextLink>,
+          ]}
         />
       </Section>
 

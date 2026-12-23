@@ -22,7 +22,7 @@ const WEEKDAYS: Record<Locale, string[]> = {
   ko: ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'],
 }
 
-const weekdayName = (day: Day, locale: Locale) =>
+export const weekdayName = (day: Day, locale: Locale) =>
   WEEKDAYS[locale][new Date(`${day}T12:00:00Z`).getUTCDay()]
 
 interface DayStyle {
