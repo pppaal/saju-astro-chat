@@ -46,6 +46,7 @@ describe('sanitizeEventPath', () => {
     expect(sanitizeEventPath('/tarot/love-and-relationships/three_card.v2~x')).toBe(
       '/tarot/love-and-relationships/three_card.v2~x'
     )
+    expect(sanitizeEventPath('/korean-zodiac/table/ox-rabbit')).toBe('/korean-zodiac/table')
   })
 
   // 자유 텍스트(이름·이메일·생년월일)를 경로에 실어 보내도 저장하지 않는다.

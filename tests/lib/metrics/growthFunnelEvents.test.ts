@@ -57,6 +57,11 @@ const NEW_EVENTS = [
   'year.card_saved',
   'calendar.year_click',
   'year.calendar_click',
+  'zodiac.table_seen',
+  'zodiac.table_made',
+  'zodiac.table_sent',
+  'zodiac.table_opened',
+  'zodiac.table_joined',
 ] as const
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf-8')

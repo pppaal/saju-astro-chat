@@ -4,6 +4,7 @@ import Script from 'next/script'
 import { useEffect } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useConsent } from '@/contexts/ConsentContext'
+import { ONE_TABLE, countedPath } from '@/lib/analytics/countedPath'
 import { ANALYTICS_REDACTED_PARAMS, redactedPagePath } from '@/lib/analytics/redactPageUrl'
 import { isAdminPath } from './isAdminPath'
 
@@ -21,7 +22,7 @@ const getGtag = () => {
 const GA_ID_RE = /^[A-Z0-9-]+$/i
 
 export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string }) {
-  const pathname = usePathname()
+  const pathname = countedPath(usePathname())
   const searchParams = useSearchParams()
   const { status } = useConsent()
   const consentGranted = status === 'granted'
@@ -95,6 +96,7 @@ export function GoogleAnalytics({ gaId, nonce }: { gaId: string; nonce?: string 
             gtag('js', new Date());
 
             var dpUrl = new URL(window.location.href);
+            dpUrl.pathname = dpUrl.pathname.replace(${ONE_TABLE}, '$1');
             ${JSON.stringify(ANALYTICS_REDACTED_PARAMS)}.forEach(function (k) {
               dpUrl.searchParams.delete(k);
             });

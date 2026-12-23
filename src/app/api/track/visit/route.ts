@@ -27,6 +27,7 @@ import {
 } from '@/lib/api/middleware'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
+import { countedPath } from '@/lib/analytics/countedPath'
 import { sanitizeUtmFields, type UtmFields } from '@/lib/analytics/utm'
 import { detectSocialInApp, type SocialInAppFlag } from '@/lib/auth/detectInAppBrowser'
 import { isMissingColumnError } from '@/lib/admin/visitSourceBreakdown'
@@ -82,7 +83,7 @@ function sanitizePath(raw: unknown): string | null {
   const path = raw.split('?')[0].split('#')[0].slice(0, 200)
   if (path.startsWith('/api/') || path.startsWith('/admin')) return null
   if (/\.(png|jpg|jpeg|svg|ico|css|js|map|woff2?|txt|xml|json)$/i.test(path)) return null
-  return path
+  return countedPath(path)
 }
 
 function referrerHost(raw: unknown, selfHost: string | null): string | null {

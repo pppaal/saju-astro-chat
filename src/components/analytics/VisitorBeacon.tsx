@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation'
 import { isAdminPath } from './isAdminPath'
 import { readUtmParams } from '@/lib/analytics/utm'
 import { resultViewKey, resultViewPath } from '@/lib/analytics/resultView'
+import { countedPath } from '@/lib/analytics/countedPath'
 
 /**
  * 익명 방문 비콘 — 페이지 전환마다 /api/track/visit 로 pathname 을 보낸다.
@@ -38,7 +39,7 @@ function send(path: string): void {
 }
 
 export function VisitorBeacon() {
-  const pathname = usePathname()
+  const pathname = countedPath(usePathname())
   const searchKey = useSearchParams()?.toString() ?? ''
   const lastSent = useRef<string | null>(null)
   const lastResult = useRef<string | null>(null)

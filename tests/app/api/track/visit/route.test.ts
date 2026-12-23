@@ -97,6 +97,13 @@ describe('POST /api/track/visit', () => {
     expect(vi.mocked(prisma.pageView.create).mock.calls[0][0].data.path).toBe('/tarot')
   })
 
+  it('counts every table of the zodiac as one page, so nobody can read who sat there', async () => {
+    await POST(req({ path: '/korean-zodiac/table/ox-rabbit-snake' }))
+    expect(vi.mocked(prisma.pageView.create).mock.calls[0][0].data.path).toBe(
+      '/korean-zodiac/table'
+    )
+  })
+
   it('ignores same-origin referrer', async () => {
     await POST(req({ path: '/tarot', referrer: 'http://localhost/home' }))
     expect(vi.mocked(prisma.pageView.create).mock.calls[0][0].data.referrerHost).toBeNull()

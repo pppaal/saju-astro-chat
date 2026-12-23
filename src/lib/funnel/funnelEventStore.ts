@@ -17,6 +17,7 @@
  */
 
 import { Prisma } from '@prisma/client'
+import { countedPath } from '@/lib/analytics/countedPath'
 import { recentSocialDayKeys, socialDayKey, SOCIAL_DAY_TIMEZONE } from '@/lib/social/dayKey'
 import { logger } from '@/lib/logger'
 
@@ -110,7 +111,7 @@ export function sanitizeEventPath(raw: unknown): string | null {
   if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//')) return null
   const path = raw.split('?')[0].split('#')[0].slice(0, 200)
   if (!path || !EVENT_PATH_RE.test(path)) return null
-  return path
+  return countedPath(path)
 }
 
 /**

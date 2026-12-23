@@ -69,6 +69,11 @@ const FUNNEL_EVENTS = [
   'year.preview_view',
   'year.unlock_click',
   'year.card_saved',
+  'zodiac.table_seen',
+  'zodiac.table_made',
+  'zodiac.table_sent',
+  'zodiac.table_opened',
+  'zodiac.table_joined',
   'calendar.year_click',
   'year.calendar_click',
 ] as const

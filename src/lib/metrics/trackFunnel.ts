@@ -55,6 +55,12 @@ export type FunnelEvent =
   | 'year.preview_view' // /2027 무료 미리보기가 보임(한 화면에 한 번)
   | 'year.unlock_click' // 미리보기의 '열기'(구매) 버튼을 누름
   | 'year.card_saved' // 무료 My 2027 카드 — 공유 시트로 보냈거나 PNG 를 받았을 때 한 번
+  // 띠 식탁(/korean-zodiac/table) — 이벤트 이름만. 어떤 띠인지, 몇 년생인지는 보내지 않는다. 한 탭에 한 번씩.
+  | 'zodiac.table_seen' // 빈 식탁으로 시작 화면이 보임
+  | 'zodiac.table_made' // 태어난 해를 넣고 내 식탁에 앉음
+  | 'zodiac.table_sent' // 식탁 링크를 공유했거나 복사함
+  | 'zodiac.table_opened' // 남이 보낸 식탁이 열림
+  | 'zodiac.table_joined' // 남이 보낸 식탁에 앉음
   // 두 무료 도구 사이 건너가기 — '/calendar 에서 온 2027 미리보기' 비율을 재려고(링크엔 꼬리표 없음).
   | 'calendar.year_click' // 내 달력 → 'When does your 2027 start? Free'
   | 'year.calendar_click' // 2027 미리보기 → "See this month's days, free"
