@@ -6,8 +6,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { lazyWindow, LoadPageAgain } from '@/components/site/lazyWindow'
 import { logger } from '@/lib/logger'
 
-// 창의 코드를 못 받았으면(그 사이 배포) 조용히 건너뛰지 않고 새로 열어 다시 묻는다(LoadPageAgain).
-const ConsentWindow = lazyWindow(() => import('./LegalConsentWindow'), LoadPageAgain)
+// 창의 코드를 못 받았으면(그 사이 배포) 조용히 건너뛰지 않고 새로 열어 다시 묻는다.
+const ConsentWindow = lazyWindow(
+  () => import('./LegalConsentWindow'),
+  () => <LoadPageAgain />
+)
 
 // 첫 로그인 후 (또는 LEGAL_VERSION bump 후) 창을 띄워서
 // 약관·개인정보 동의 + 만 14세 이상 self-attest 를 강제로 받는다.
