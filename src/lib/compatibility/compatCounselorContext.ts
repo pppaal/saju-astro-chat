@@ -54,7 +54,7 @@ import {
   formatCoupleYears,
   slowExactsIn,
 } from '@/lib/compatibility/coupleTimeline'
-import { pickDetailMonths, pickDetailYears } from '@/lib/destiny/lifeYearQuery'
+import { pickDetailMonths, pickDetailYears, type TimeText } from '@/lib/destiny/lifeYearQuery'
 
 type Lang = 'ko' | 'en'
 
@@ -335,8 +335,8 @@ export interface CoupleTurnInput {
   withAstro: boolean
   /** 상대와의 사이(persons[1].relation) — 연애 신호를 실을지. */
   relation?: string
-  /** 질문 먼저, 그다음 바로 앞 user 턴. */
-  texts: readonly string[]
+  /** 이번 질문과 앞 대화(timeTexts). */
+  texts: readonly TimeText[]
 }
 
 /** 두 표가 함께 쓰는 두 사람의 재료 — 사주 칸(꺼졌으면 null)과 하늘 칸(꺼졌으면 null). */
@@ -373,8 +373,8 @@ function turnReadsLove({ relation, seeds, now, viewerTz }: CoupleTurnInput): boo
 }
 
 /**
- * 턴마다 커플 그해 달마다 — 질문(없으면 바로 앞 user 턴)이 짚은 해·나이(A 기준)·나이대 중 커플 달마다가
- * 아직 덮지 않은 해(최대 2개)의 달. 운명상담사 그해 달마다(buildCounselorYearDetail)와 같은 파서.
+ * 턴마다 커플 그해 달마다 — 질문(없으면 앞 대화)이 짚은 해·나이(A 기준)·나이대 중 커플 달마다가 아직
+ * 덮지 않은 해(최대 2개)의 달. 운명상담사 그해 달마다(buildCounselorYearDetail)와 같은 파서.
  * 사주가 있으면 월주 12줄 + 그달 두 사람의 느린 행성, 점성만이면 느린 행성의 정확각이 있는 달력 달.
  * 캐시 밖(질문마다 다름). 두 사람 seed 가 없으면 ''.
  */

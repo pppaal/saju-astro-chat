@@ -664,6 +664,51 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
     expect(arg.cachedUserContext).toBe(ASTRO_STABLE)
   })
 
+  // 세 번째 질문도 대화가 짚은 해를 묻는다 — 라우트가 넘긴 글을 실제 파서로 읽어 그 해의 달인지 본다.
+  it.each([
+    ['EN', 'en', ['How does May 2031 look for me?', 'And June?', 'And July?']],
+    ['KO', 'ko', ['2031년 5월은 어때요?', '6월은요?', '7월은요?']],
+  ])(
+    'three questions on: the tables stay with the year of the chat (%s)',
+    async (_, lang, asked) => {
+      const { pickDetailMonths, pickDetailYears } = await import('@/lib/destiny/lifeYearQuery')
+      const messages = asked.flatMap((content, i) => [
+        { role: 'user', content },
+        ...(i < asked.length - 1 ? [{ role: 'assistant', content: 'OK.' }] : []),
+      ])
+      await send({ lang, sources: { saju: true, astro: true }, messages })
+      const person = { birthYear: 1990, today: '2026-12-26' }
+      expect(pickDetailMonths(mockBuildCounselorMonthDays.mock.calls[0][3], person)).toEqual([
+        { year: 2031, month: 7 },
+      ])
+      expect(
+        pickDetailYears(mockBuildCounselorYearDetail.mock.calls[0][3], {
+          ...person,
+          currentYear: 2026,
+          isCovered: () => false,
+        })
+      ).toEqual([2031])
+    }
+  )
+
+  it('a when-question hands its answer on; other questions go alone', async () => {
+    await send({
+      sources: { saju: true, astro: true },
+      messages: [
+        { role: 'user', content: 'How is work?' },
+        { role: 'assistant', content: 'Busy until 2028.' },
+        { role: 'user', content: 'When will I meet someone?' },
+        { role: 'assistant', content: '**2029 stands out most.**' },
+        { role: 'user', content: 'Which month would be best?' },
+      ],
+    })
+    expect(mockBuildCounselorYearDetail.mock.calls[0][3]).toEqual([
+      'Which month would be best?',
+      { text: 'When will I meet someone?', answer: '**2029 stands out most.**' },
+      'How is work?',
+    ])
+  })
+
   it('year detail: nothing appended when the builder returns nothing', async () => {
     const arg = await send({ sources: { saju: true, astro: true } })
     expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)

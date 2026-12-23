@@ -51,6 +51,7 @@ import { getUserDisplayName, sanitizeDisplayName } from '@/lib/user/displayName'
 import { currentManAge } from '@/lib/datetime/currentAge'
 import { getNowInTimezone } from '@/lib/datetime'
 import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
+import { timeTexts } from '@/lib/destiny/lifeYearQuery'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
@@ -322,14 +323,14 @@ export async function POST(req: NextRequest) {
     logger.error('[counselor/realtime] context compute failed', { err })
     return NextResponse.json({ error: 'cross_failed' }, { status: 500 })
   }
-  // 질문(없으면 바로 앞 사용자 턴)이 짚은 때의 표를 이번 턴 데이터에 붙인다 — 12개월 창(## MONTHS AHEAD)
-  // 밖의 해·나이·나이대('2019', 'at 45', '40대')면 그해 달마다(## YEAR DETAIL), 달('2031년 5월', 'March
-  // 2027')이면 그 달의 날마다(## MONTH DAYS). 캐시 밖(질문마다 다름), 많아야 두 개씩. 실패해도 답은 간다.
+  // 질문(없으면 앞 대화 — timeTexts)이 짚은 때의 표를 이번 턴 데이터에 붙인다 — 12개월 창(## MONTHS
+  // AHEAD) 밖의 해·나이·나이대('2019', 'at 45', '40대')면 그해 달마다(## YEAR DETAIL), 달('2031년 5월',
+  // 'March 2027')이면 그 달의 날마다(## MONTH DAYS). 캐시 밖(질문마다 다름), 많아야 두 개씩. 실패해도 답은 간다.
   const turnSources = {
     saju: sources.saju && !unavailableSources?.includes('saju'),
     astro: sources.astro && !unavailableSources?.includes('astro'),
   }
-  const turnTexts = [userMessage, ...earlierUserTexts.slice(-1)]
+  const turnTexts = timeTexts(userMessage, body.messages.slice(0, -1))
   for (const [name, build] of [
     ['year detail', buildCounselorYearDetail],
     ['month days', buildCounselorMonthDays],

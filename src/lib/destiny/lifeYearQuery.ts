@@ -10,10 +10,21 @@
  *
  * 나이는 만 나이 — 그 나이가 되는 해 = 출생 연도 + 나이. 나이대는 그 10년의 해들(지금 그 나이대면
  * 올해부터), early/mid/late · 초반/중반/후반은 그 셋째 몫.
+ *
+ * 이어 묻는 말('6월은요?', 'Which days are best?')은 앞 대화가 짚은 때로 읽는다 — timeTexts 가 고른 글
+ * (이번 질문과 앞선 질문 넷)을 오래된 것부터 읽어, 새로 말한 때가 앞의 때를 밀어낸다.
  */
 
-/** 한 질문에서 뽑은 후보 해(글에 나온 순서, 중복 없음). */
-export function mentionedYears(text: string, birthYear: number, currentYear: number): number[] {
+/**
+ * 한 질문에서 뽑은 후보 해(글에 나온 순서, 중복 없음). lastYear 는 앞 대화가 짚은 한 해 — '그다음 해'를
+ * 여기서 센다.
+ */
+export function mentionedYears(
+  text: string,
+  birthYear: number,
+  currentYear: number,
+  lastYear?: number
+): number[] {
   if (!text || !Number.isFinite(birthYear)) return []
   const hits: Array<{ at: number; years: number[] }> = []
   const inLife = (y: number) => y >= birthYear && y <= birthYear + 100
@@ -107,6 +118,10 @@ export function mentionedYears(text: string, birthYear: number, currentYear: num
   for (const r of relativeYears(text))
     if (r.offset !== 0 && inLife(currentYear + r.offset))
       hits.push({ at: r.at, years: [currentYear + r.offset] })
+  if (lastYear !== undefined)
+    for (const [re, n] of YEARS_FROM_LAST)
+      for (const m of text.matchAll(re))
+        if (inLife(lastYear + n)) hits.push({ at: m.index ?? 0, years: [lastYear + n] })
 
   hits.sort((a, b) => a.at - b.at)
   const seen = new Set<number>()
@@ -120,13 +135,94 @@ export function mentionedYears(text: string, birthYear: number, currentYear: num
   return out
 }
 
+/** 앞 대화가 짚은 해에서 센 해 — '그다음 해', 'the year after'. */
+const YEARS_FROM_LAST: ReadonlyArray<readonly [RegExp, number]> = [
+  [
+    /그\s*다음\s*해|이듬해|\bthe\s+(?:following\s+year\b|year\s+after(?=\s*(?:that\b|[?.!,]|$)))/gi,
+    1,
+  ],
+  [
+    /그\s*(?:전|앞)\s*해|\bthe\s+(?:previous\s+year\b|year\s+before(?=\s*(?:that\b|[?.!,]|$)))/gi,
+    -1,
+  ],
+]
+
+// ─── 이어 묻는 말 ───────────────────────────────────────────────────────────────────────
+
+/** 앞선 질문을 몇 개까지 거슬러 읽나 — '2031년 5월은요?' 뒤의 '6월은요?' · '7월은요?'도 2031년이다. */
+const EARLIER_QUESTIONS = 4
+
+/** 때를 묻고 끝난 앞 질문('언제 결혼해요?')과 그 답 — 대화는 답이 첫머리에서 말한 때로 이어진다. */
+export interface AnsweredQuestion {
+  text: string
+  answer: string
+}
+
+/** 때를 찾아 읽을 글 — 이번 질문이 먼저, 그다음 앞선 질문들(최근 것부터). */
+export type TimeText = string | AnsweredQuestion
+
+/** 때를 묻는 말 — 'When will …', 'which month', '언제', '몇 월'. '언제나'·'몇 년째'는 아니다. */
+const ASKS_WHEN =
+  /\bwhen(?:['’]s|\s+(?:will|would|should|shall|can|could|might|may|is|are|am|do|does|did|was|were|exactly|else|then))\b|\bwhen\s*\?|\bhow\s+soon\b|\b(?:which|what)\s+(?:year|month|age|season)s?\b|\b(?:best|good|right|ideal|better|strongest|luckiest)\s+(?:year|month|time|season|moment)s?\b|언제(?!나|든)|몇\s*(?:월|살|년(?!\s*(?:째|동안|간|전|뒤|후|씩|이나)))|(?:어느|무슨)\s*(?:해|달|때|시기|계절)|(?:좋은|맞는|적당한|알맞은)\s*(?:해|달|때|시기|시점)/i
+
 /**
- * 그해 달마다를 붙일 해 — 이번 질문이 짚은 해가 있으면 그것, 없으면 바로 앞 사용자 턴의 것
- * ('그럼 그해 여름은?' 같은 이어 묻기). 12개월 창에 이미 든 해(isCovered)는 건너뛰고, 많아야
- * max 개 — 나이대('my 40s')는 그 나이대의 첫 두 해(지금 그 나이대면 올해부터)가 된다.
+ * 이번 질문과 앞선 질문들(최근 것부터 넷). 앞 질문이 때를 묻고 끝났거나 여러 해를 견줬으면 그 답도 함께
+ * 넘긴다 — '언제 결혼해요?' 뒤의 '그럼 몇 월이 좋아요?'는 답이 말한 해를 묻는 말이다.
+ */
+export function timeTexts(
+  question: string,
+  earlier: ReadonlyArray<{ role: string; content?: string | null }>
+): TimeText[] {
+  const asked: TimeText[] = []
+  let answer = ''
+  for (const turn of [...earlier].reverse()) {
+    if (asked.length === EARLIER_QUESTIONS) break
+    const text = turn.content ?? ''
+    if (turn.role === 'assistant') answer = text
+    if (turn.role !== 'user') continue
+    const open =
+      ASKS_WHEN.test(text) || new Set(singleYears(text).map((y) => y.year ?? y.offset)).size > 1
+    asked.push(open && answer ? { text, answer } : text)
+    answer = ''
+  }
+  return [question, ...asked]
+}
+
+const askedOf = (t: TimeText): AnsweredQuestion =>
+  typeof t === 'string' ? { text: t, answer: '' } : t
+
+/** 답의 첫머리 두 문단 — 시스템 프롬프트가 물은 것부터 답하게 하므로 때는 여기 있다. */
+const answerHead = (answer: string): string[] =>
+  answer
+    .trim()
+    .split(/\n\s*\n/)
+    .slice(0, 2)
+    .map((p) => p.slice(0, 600))
+
+/**
+ * 답이 먼저 말한 해 — 지나온 해('2024년부터 버텨 왔고')보다 앞으로의 해가 먼저고, 지난 해는 열다섯 해 안만
+ * 받는다(태어난 해를 집지 않게).
+ */
+function answerYear(answer: string, currentYear: number): number | undefined {
+  for (const p of answerHead(answer)) {
+    const years = singleYears(p)
+      .filter((y) => y.offset !== 0)
+      .sort((a, b) => a.at - b.at)
+      .map((y) => y.year ?? currentYear + (y.offset ?? 0))
+    const year = years.find((y) => y >= currentYear) ?? years.find((y) => y > currentYear - 15)
+    if (year !== undefined) return year
+  }
+  return undefined
+}
+
+/**
+ * 그해 달마다를 붙일 해 — 이번 질문이 짚은 해가 있으면 그것, 없으면 앞선 질문 가운데 가장 최근에 짚은
+ * 해('그럼 그해 여름은?' 같은 이어 묻기). 해를 짚지 않고 때를 물은 앞 질문은 그 답이 말한 해로 읽는다.
+ * 12개월 창에 이미 든 해(isCovered)는 건너뛰고, 많아야 max 개 — 나이대('my 40s')는 그 나이대의 첫 두 해
+ * (지금 그 나이대면 올해부터)가 된다.
  */
 export function pickDetailYears(
-  texts: readonly string[],
+  texts: readonly TimeText[],
   opts: {
     birthYear: number
     currentYear: number
@@ -134,13 +230,18 @@ export function pickDetailYears(
     max?: number
   }
 ): number[] {
-  const max = opts.max ?? 2
-  for (const t of texts) {
-    const named = mentionedYears(t, opts.birthYear, opts.currentYear)
-    // 이번 질문이 해를 짚었으면(창 안의 해뿐이어도) 그 질문으로 끝 — 앞 턴의 해를 끌어오지 않는다.
-    if (named.length) return named.filter((y) => !opts.isCovered(y)).slice(0, max)
+  let years: number[] = []
+  for (const { text, answer } of texts.map(askedOf).reverse()) {
+    const last = years.length === 1 ? years[0] : undefined
+    const named = mentionedYears(text, opts.birthYear, opts.currentYear, last)
+    // 해를 새로 짚었으면(창 안의 해나 '올해'뿐이어도) 앞의 해를 끌어오지 않는다.
+    if (named.length || relativeYears(text).length) years = named
+    else if (answer) {
+      const said = answerYear(answer, opts.currentYear)
+      if (said !== undefined) years = [said]
+    }
   }
-  return []
+  return years.filter((y) => !opts.isCovered(y)).slice(0, opts.max ?? 2)
 }
 
 // ─── 질문 속 달 ─────────────────────────────────────────────────────────────────────────
@@ -212,6 +313,8 @@ interface MonthHit {
   year?: number
   /** 'last March' — 가장 최근의 그 달, 'this March' — 올해의 그 달. */
   cue?: 'last' | 'this'
+  /** 오늘에서 센 달('다음 달') — 대화가 그 해에 머문다는 뜻은 아니다. */
+  fromToday?: boolean
 }
 
 const shiftMonth = (year: number, month: number, n: number): NamedMonth => {
@@ -226,14 +329,16 @@ const fullYear = (digits: string, thisYear: number): number => {
   return 2000 + n > thisYear + 30 ? 1900 + n : 2000 + n
 }
 
-/** 글에 나온 달 — 해가 붙지 않은 달은 year 없이. */
-function monthHits(text: string, today: NamedMonth): MonthHit[] {
+/** 글에 나온 달 — 해가 붙지 않은 달은 year 없이. last 는 앞 대화가 마지막으로 짚은 달. */
+function monthHits(text: string, today: NamedMonth, last?: NamedMonth): MonthHit[] {
   const hits: MonthHit[] = []
+  // 달로 읽을지는 바로 앞 낱말들로 갈린다 — 긴 글을 달마다 처음부터 훑지 않는다.
+  const beforeOf = (at: number) => text.slice(Math.max(0, at - 60), at)
   const add = (m: RegExpMatchArray, hit: Omit<MonthHit, 'at' | 'end'>) => {
     const at = m.index ?? 0
     const end = at + m[0].length
     if (hit.month < 1 || hit.month > 12) return
-    if (BIRTH_BEFORE.test(text.slice(0, at)) || BIRTH_AFTER.test(text.slice(end))) return
+    if (BIRTH_BEFORE.test(beforeOf(at)) || BIRTH_AFTER.test(text.slice(end))) return
     hits.push({ at, end, ...hit })
   }
 
@@ -241,7 +346,7 @@ function monthHits(text: string, today: NamedMonth): MonthHit[] {
   //    읽히는 자리(해·날짜가 붙거나 앞에 'in·next·until …')에서만 받는다.
   for (const m of text.matchAll(new RegExp(`(?<![a-z])(${EN_MONTH})\\.?(?![a-z])`, 'gi'))) {
     const at = m.index ?? 0
-    const before = text.slice(0, at)
+    const before = beforeOf(at)
     const after = text.slice(at + m[0].length)
     const year =
       EN_YEAR_AFTER.exec(after)?.[1] ?? new RegExp(`(?<!\\d)(${YEAR4})\\s+$`).exec(before)?.[1]
@@ -266,7 +371,7 @@ function monthHits(text: string, today: NamedMonth): MonthHit[] {
   for (const m of text.matchAll(
     /(?<!\d)(\d{1,2})\s*(?:월(?!\s*(?:급|세|생|령))|(?=[,·]\s*\d{1,2}\s*월))/g
   )) {
-    const y = new RegExp(`(${YEAR4})\\s*년(?:도)?\\s*$`).exec(text.slice(0, m.index ?? 0))
+    const y = new RegExp(`(${YEAR4})\\s*년(?:도)?\\s*$`).exec(beforeOf(m.index ?? 0))
     add(m, { month: Number(m[1]), ...(y ? { year: Number(y[1]) } : {}) })
   }
 
@@ -291,9 +396,7 @@ function monthHits(text: string, today: NamedMonth): MonthHit[] {
       (!SIZE_AFTER.test(after) &&
         (day > 12 ||
           (!SHARE_AFTER.test(after) &&
-            // 날짜 자리는 바로 앞 낱말로 갈린다 — 긴 글을 처음부터 훑지 않는다.
-            (DATE_SPOT_BEFORE.test(text.slice(Math.max(0, at - 40), at)) ||
-              DATE_SPOT_AFTER.test(after)))))
+            (DATE_SPOT_BEFORE.test(beforeOf(at)) || DATE_SPOT_AFTER.test(after)))))
     // 2월 30일 같은 날은 없다(2월 29일은 해를 모르니 받는다).
     if (!isDate || day > new Date(Date.UTC(2000, month, 0)).getUTCDate()) continue
     add(m, { month, ...(m[3] ? { year: fullYear(m[3], today.year) } : {}) })
@@ -305,14 +408,28 @@ function monthHits(text: string, today: NamedMonth): MonthHit[] {
     [/\bthis\s+month\b/gi, 0],
     [/\blast\s+month\b/gi, -1],
     [/다다음\s*달/g, 2],
-    [/(?<!다)다음\s*달/g, 1],
+    [last ? /(?<!다|그\s*)다음\s*달/g : /(?<!다)다음\s*달/g, 1],
     [/이번\s*달/g, 0],
     [/(?:지난|저번)\s*달/g, -1],
   ]
   for (const [re, n] of relative)
-    for (const m of text.matchAll(re)) add(m, shiftMonth(today.year, today.month, n))
+    for (const m of text.matchAll(re))
+      add(m, { ...shiftMonth(today.year, today.month, n), fromToday: true })
+
+  // 5) 앞에서 짚은 달에서 센 달 — '그다음 달은요?', 'And the month after?'.
+  if (last)
+    for (const [re, n] of MONTHS_FROM_LAST)
+      for (const m of text.matchAll(re)) add(m, shiftMonth(last.year, last.month, n))
   return hits.sort((a, b) => a.at - b.at)
 }
+
+const MONTHS_FROM_LAST: ReadonlyArray<readonly [RegExp, number]> = [
+  [/그\s*다음\s*달|\bthe\s+(?:following\s+month\b|month\s+after(?=\s*(?:that\b|[?.!,]|$)))/gi, 1],
+  [
+    /그\s*(?:전|앞)\s*달|\bthe\s+(?:previous\s+month\b|month\s+before(?=\s*(?:that\b|[?.!,]|$)))/gi,
+    -1,
+  ],
+]
 
 const RELATIVE_YEARS: ReadonlyArray<readonly [RegExp, number]> = [
   // 'the next year'·'the last year' 는 앞으로·지난 열두 달이지 달력의 한 해가 아니다.
@@ -349,58 +466,136 @@ const KO_RANGE = /(?<!\d)\d{1,2}\s*[~–-]\s*\d{1,2}\s*월/
 const sameMonth = (a: MonthHit, b: MonthHit): boolean =>
   a.month === b.month && (a.year ?? b.year) === (b.year ?? a.year)
 
-/**
- * 글이 짚은 달들(나온 순서, 중복 없음). 해가 붙지 않은 달은 — 같은 글에 해가 있으면 가장 가까운 그 해,
- * 없으면 이어 묻는 해(fallbackYear: 앞 턴이 짚은 한 해), 그것도 없으면 오늘부터 가장 먼저 오는 그 달
- * ('last March' 는 가장 최근의 그 달). 12월 하순의 '올해'는 다가오는 해다('# 오늘' 줄과 같은 규칙).
- * 구간으로 이어진 달은 달 줄이 답하므로 내지 않는다.
- */
-export function mentionedMonths(
-  text: string,
-  opts: { birthYear: number; today: string; fallbackYear?: number }
-): NamedMonth[] {
+interface MonthOptions {
+  birthYear: number
+  today: string
+  /** 앞 대화가 짚은 한 해 — 해 없이 말한 달은 그 해의 달이다. */
+  fallbackYear?: number
+  /** 앞 대화가 마지막으로 짚은 달 — '그다음 달'을 여기서 세고, 12월 뒤의 '1월은요?'는 다음 해로 읽는다. */
+  lastMonth?: NamedMonth
+}
+
+/** 해를 글이나 앞 대화에서 얻은 달인가(dated) — 아니면 오늘에서 센 달이다. */
+type DatedMonth = NamedMonth & { dated: boolean }
+
+/** 글이 짚은 달들. 구간은 달 줄이 답하므로 내지 않는다(ranges 면 낸다 — 답이 말한 '8월 초부터 9월 초'). */
+function datedMonths(text: string, opts: MonthOptions, ranges = false): DatedMonth[] {
   if (!text) return []
   const [ty, tm, td] = opts.today.split('-').map(Number)
-  const hits = monthHits(text, { year: ty, month: tm })
+  const hits = monthHits(text, { year: ty, month: tm }, opts.lastMonth)
   // 두 날이 한 달 안이면('3/15-3/20') 그 달의 날 줄이 답이다 — 달과 달 사이만 구간이다.
   const isRange = hits.some(
     (h, i) =>
       i > 0 && !sameMonth(hits[i - 1], h) && RANGE_JOIN.test(text.slice(hits[i - 1].end, h.at))
   )
-  if (isRange || KO_RANGE.test(text)) return []
+  if (!ranges && (isRange || KO_RANGE.test(text))) return []
   const oneMonth = hits.every((h) => sameMonth(hits[0], h))
-  if (!oneMonth && /\bbetween\b/i.test(text.slice(0, hits[0].at))) return []
+  if (!ranges && !oneMonth && /\bbetween\b/i.test(text.slice(0, hits[0].at))) return []
   const lateDecember = tm === 12 && td >= 15
   const thisYearOf = (month: number) => (lateDecember && month !== 12 ? ty + 1 : ty)
   const years = singleYears(text)
-  const yearFor = (h: MonthHit): number => {
-    if (h.year !== undefined) return h.year
-    if (h.cue === 'last') return h.month < tm ? ty : ty - 1
-    if (h.cue === 'this') return thisYearOf(h.month)
+  // 앞에서 짚은 달이 연말이면 두 달 안의 연초는 다음 해다('2031년 12월' 뒤의 '1월은요?').
+  const { fallbackYear, lastMonth: last } = opts
+  const followedYear = (month: number): number | undefined =>
+    fallbackYear !== undefined && last?.year === fallbackYear && month + 12 - last.month <= 2
+      ? fallbackYear + 1
+      : fallbackYear
+  const yearFor = (h: MonthHit): { year: number; dated: boolean } => {
+    if (h.year !== undefined) return { year: h.year, dated: !h.fromToday }
+    if (h.cue === 'last') return { year: h.month < tm ? ty : ty - 1, dated: true }
+    if (h.cue === 'this') return { year: thisYearOf(h.month), dated: true }
     const near = [...years].sort((a, b) => Math.abs(a.at - h.at) - Math.abs(b.at - h.at))[0]
-    if (near) return near.year ?? (near.offset === 0 ? thisYearOf(h.month) : ty + near.offset!)
-    return opts.fallbackYear ?? (h.month >= tm ? ty : ty + 1)
+    if (near)
+      return {
+        year: near.year ?? (near.offset === 0 ? thisYearOf(h.month) : ty + near.offset!),
+        dated: true,
+      }
+    const followed = followedYear(h.month)
+    if (followed !== undefined) return { year: followed, dated: true }
+    return { year: h.month >= tm ? ty : ty + 1, dated: false }
   }
-  const out: NamedMonth[] = []
+  const out: DatedMonth[] = []
   for (const h of hits) {
-    const year = yearFor(h)
+    const { year, dated } = yearFor(h)
     if (year < opts.birthYear || year > opts.birthYear + 100) continue
-    if (!out.some((x) => x.year === year && x.month === h.month)) out.push({ year, month: h.month })
+    if (!out.some((x) => x.year === year && x.month === h.month))
+      out.push({ year, month: h.month, dated })
   }
   return out
+}
+
+/**
+ * 글이 짚은 달들(나온 순서, 중복 없음). 해가 붙지 않은 달은 — 같은 글에 해가 있으면 가장 가까운 그 해,
+ * 없으면 이어 묻는 해(fallbackYear: 앞 대화가 짚은 한 해), 그것도 없으면 오늘부터 가장 먼저 오는 그 달
+ * ('last March' 는 가장 최근의 그 달). 12월 하순의 '올해'는 다가오는 해다('# 오늘' 줄과 같은 규칙).
+ * 구간으로 이어진 달은 달 줄이 답하므로 내지 않는다.
+ */
+export function mentionedMonths(text: string, opts: MonthOptions): NamedMonth[] {
+  return datedMonths(text, opts).map(({ year, month }) => ({ year, month }))
+}
+
+/** 대화가 지금 짚고 있는 때 — 한 해(모르면 없음)와 달들. */
+interface TimeFocus {
+  year?: number
+  months: NamedMonth[]
+}
+
+const focusOn = (months: DatedMonth[]): TimeFocus => ({
+  year: months.every((m) => m.dated && m.year === months[0].year) ? months[0].year : undefined,
+  months: months.map(({ year, month }) => ({ year, month })),
+})
+
+/** 앞선 질문들이 남긴 때 — 오래된 것부터 읽어, 새로 말한 때가 앞의 때를 밀어낸다. */
+function focusOf(earlier: readonly TimeText[], opts: MonthOptions): TimeFocus {
+  const thisYear = Number(opts.today.slice(0, 4))
+  let focus: TimeFocus = { months: [] }
+  for (const { text, answer } of earlier.map(askedOf).reverse()) {
+    const named = datedMonths(text, {
+      ...opts,
+      fallbackYear: focus.year,
+      lastMonth: focus.months.at(-1),
+    })
+    const years = mentionedYears(text, opts.birthYear, thisYear, focus.year)
+    if (named.length) {
+      focus = focusOn(named)
+      continue
+    }
+    const year = years.length === 1 ? years[0] : answer ? answerYear(answer, thisYear) : undefined
+    const said = answer
+      ? answerHead(answer)
+          .map((p) => datedMonths(p, { ...opts, fallbackYear: year ?? focus.year }, true))
+          .find((months) => months.length)
+      : undefined
+    const months = (said ?? []).filter((m) => year === undefined || m.year === year)
+    if (months.length) focus = focusOn(months)
+    else if (year !== undefined) focus = { year, months: [] }
+    else if (years.length || relativeYears(text).length) focus = { months: [] }
+  }
+  return focus
 }
 
 /** 달을 새로 짚지 않고 '며칠이 좋아요?'처럼 날을 이어 묻는 말. */
 const ASKS_FOR_DAYS =
   /\b(?:which|what|best|worst|good|bad|lucky|exact|specific)\b[^.?!]{0,24}\b(?:days?|dates?)\b|며칠|몇\s*일|날짜|무슨\s*날|어느\s*날|좋은\s*날|나쁜\s*날|피할\s*날|길일|택일/i
+/** 달 없이 말한 날 — 'the 15th', '23일은요?'. 차례('the 2nd house')와 기간('3일 뒤')은 아니다. */
+const DAY_ALONE =
+  /\bthe\s+([12]?\d|3[01])(?:st|nd|rd|th)\b(?!\s+(?:century|house|birthday|anniversary|grade|floor|street|avenue|time|child|kid|baby|son|daughter|marriage|wife|husband|date|job|person|place|year|month|week|day|one|card|sign|degree|half|quarter|round)\b)|(?<!\d)([12]?\d|3[01])\s*일(?=\s*(?:$|[?.!,~]|(?:은|는|에|이|날|쯤|까지|부터|엔|도|밤|낮|아침|저녁|오전|오후|어때|괜찮)))/i
+
+/** 오늘부터 처음 오는 그 날짜의 달('the 15th' → 이번 달이나 다음 달). */
+function nextMonthWithDay(day: number, today: string): NamedMonth {
+  const [y, m, d] = today.split('-').map(Number)
+  let n = day >= d ? 0 : 1
+  while (day > new Date(Date.UTC(y, m + n, 0)).getUTCDate()) n++
+  return shiftMonth(y, m, n)
+}
 
 /**
- * 그 달의 날마다를 붙일 달 — 이번 질문이 짚은 달, 없으면 바로 앞 사용자 턴이 짚은 달('그럼 며칠이
- * 좋아요?' 같은 이어 묻기; 이번 질문이 해를 새로 짚었으면 끌어오지 않는다). 많아야 max(2) 달 — 그보다
- * 많이 짚으면 달끼리 견주는 질문이라 달 줄이 답한다.
+ * 그 달의 날마다를 붙일 달 — 이번 질문이 짚은 달. 달 없이 날을 물으면('그럼 며칠이 좋아요?', '23일은요?')
+ * 앞 대화가 짚은 달(이번 질문이 해를 새로 짚었으면 끌어오지 않는다), 앞에서 짚은 때가 없으면 처음 오는
+ * 그 날의 달. 많아야 max(2) 달 — 그보다 많이 짚으면 달끼리 견주는 질문이라 달 줄이 답한다.
  */
 export function pickDetailMonths(
-  texts: readonly string[],
+  texts: readonly TimeText[],
   opts: {
     birthYear: number
     today: string
@@ -412,16 +607,18 @@ export function pickDetailMonths(
   const max = opts.max ?? 2
   const pick = (list: NamedMonth[]) =>
     list.length > max ? [] : list.filter((m) => !opts.isCovered?.(m))
-  const [question, previous] = texts
-  if (question === undefined) return []
-  const before = previous
-    ? mentionedYears(previous, opts.birthYear, Number(opts.today.slice(0, 4)))
-    : []
-  const named = mentionedMonths(question, {
+  if (!texts.length) return []
+  const { text } = askedOf(texts[0])
+  const focus = focusOf(texts.slice(1), opts)
+  const named = mentionedMonths(text, {
     ...opts,
-    fallbackYear: before.length === 1 ? before[0] : undefined,
+    fallbackYear: focus.year,
+    lastMonth: focus.months.at(-1),
   })
   if (named.length) return pick(named)
-  if (!previous || !ASKS_FOR_DAYS.test(question) || singleYears(question).length) return []
-  return pick(mentionedMonths(previous, opts))
+  if (singleYears(text).length) return []
+  const alone = DAY_ALONE.exec(text)
+  if (focus.months.length) return alone || ASKS_FOR_DAYS.test(text) ? pick(focus.months) : []
+  const day = Number(alone?.[1] ?? alone?.[2] ?? 0)
+  return day && focus.year === undefined ? pick([nextMonthWithDay(day, opts.today)]) : []
 }

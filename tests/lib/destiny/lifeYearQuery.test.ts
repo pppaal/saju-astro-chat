@@ -9,6 +9,7 @@ import {
   mentionedYears,
   pickDetailMonths,
   pickDetailYears,
+  timeTexts,
 } from '@/lib/destiny/lifeYearQuery'
 
 const BIRTH = 1992
@@ -268,5 +269,245 @@ describe('pickDetailMonths', () => {
     expect(pickDetailMonths(['Will he call me?', 'How is June 2027?'], opts)).toEqual([])
     expect(pickDetailMonths(['Best dates in 2029?', 'How is June 2027?'], opts)).toEqual([])
     expect(pickDetailMonths([], opts)).toEqual([])
+  })
+})
+
+/**
+ * 이어 묻는 대화 — 질문마다 그달의 날(MONTH DAYS)과 그해의 달(YEAR DETAIL)을 붙일 때를 앞 대화가 짚은
+ * 때로 읽는다. 세 번째 질문부터 2031년 7월 대신 2027년 7월의 날이 붙던 일을 막는다.
+ */
+describe('a chat that goes on: each question keeps the time the chat is about', () => {
+  type Turn = { q: string; a?: string; month?: string; year?: number | number[] }
+  /** 오늘 2026-12-26 — 12개월 창은 2027년을 다 든다. */
+  const read = (turns: Turn[]) =>
+    turns.map(({ q }, i) => {
+      const earlier = turns.slice(0, i).flatMap((t) => [
+        { role: 'user', content: t.q },
+        { role: 'assistant', content: t.a ?? 'It depends on the two of you.' },
+      ])
+      const texts = timeTexts(q, earlier)
+      return {
+        q,
+        month: pickDetailMonths(texts, { birthYear: BIRTH, today: '2026-12-26' })
+          .map((m) => `${m.year}-${m.month}`)
+          .join(' '),
+        year: pickDetailYears(texts, {
+          birthYear: BIRTH,
+          currentYear: NOW,
+          isCovered: (y) => y === 2027,
+        }).join(' '),
+      }
+    })
+  const expected = (turns: Turn[]) =>
+    turns.map(({ q, month = '', year = [] }) => ({ q, month, year: [year].flat().join(' ') }))
+
+  it.each<[string, Turn[]]>([
+    [
+      'month after month, EN',
+      [
+        { q: 'How does May 2031 look for me?', month: '2031-5', year: 2031 },
+        { q: 'And June?', month: '2031-6', year: 2031 },
+        { q: 'And July?', month: '2031-7', year: 2031 },
+        { q: 'And August?', month: '2031-8', year: 2031 },
+        { q: 'Which days are best?', month: '2031-8', year: 2031 },
+      ],
+    ],
+    [
+      'month after month, KO',
+      [
+        { q: '2031년 5월은 어때요?', month: '2031-5', year: 2031 },
+        { q: '6월은요?', month: '2031-6', year: 2031 },
+        { q: '7월은요?', month: '2031-7', year: 2031 },
+        { q: '그럼 며칠이 좋아요?', month: '2031-7', year: 2031 },
+        { q: '23일은요?', month: '2031-7', year: 2031 },
+      ],
+    ],
+    [
+      'a year, then a word, then a month',
+      [
+        { q: 'How is 2031?', year: 2031 },
+        { q: 'Why?', year: 2031 },
+        { q: 'And in March?', month: '2031-3', year: 2031 },
+      ],
+    ],
+    [
+      'the newest year wins',
+      [
+        { q: 'Tell me about 2031.', year: 2031 },
+        { q: 'And 2035?', year: 2035 },
+        { q: 'How is June?', month: '2035-6', year: 2035 },
+        { q: 'And the year after?', year: 2036 },
+        { q: 'And in June?', month: '2036-6', year: 2036 },
+      ],
+    ],
+    [
+      'the year and month after the one they were on, KO',
+      [
+        { q: '2031년 5월은 어때요?', month: '2031-5', year: 2031 },
+        { q: '그다음 달은요?', month: '2031-6', year: 2031 },
+        { q: '그 다음 해는요?', year: 2032 },
+        { q: '5월은요?', month: '2032-5', year: 2032 },
+      ],
+    ],
+    [
+      'over New Year: January after a December is the next year',
+      [
+        { q: 'How is November 2031?', month: '2031-11', year: 2031 },
+        { q: 'And December?', month: '2031-12', year: 2031 },
+        { q: 'And January?', month: '2032-1', year: 2031 },
+        { q: 'And February?', month: '2032-2', year: 2031 },
+        { q: 'And the month after that?', month: '2032-3', year: 2031 },
+      ],
+    ],
+    [
+      'no year named: the next such month, as before',
+      [
+        { q: 'How is my love life?' },
+        { q: 'And in December?', month: '2026-12' },
+        { q: 'And March?', month: '2027-3' },
+        { q: '다음 달은요?', month: '2027-1' },
+        { q: '3월은요?', month: '2027-3' },
+      ],
+    ],
+    [
+      'this year after a far year: the far year is over',
+      [{ q: '2031년 어때요?', year: 2031 }, { q: '올해는요?' }, { q: '3월은요?', month: '2027-3' }],
+    ],
+    [
+      'back to days of a month after another topic',
+      [
+        { q: 'Is June 2029 a good month to marry?', month: '2029-6', year: 2029 },
+        { q: 'Will his mother like me?', year: 2029 },
+        { q: 'What about the 12th?', month: '2029-6', year: 2029 },
+      ],
+    ],
+  ])('%s', (_, turns) => {
+    expect(read(turns)).toEqual(expected(turns))
+  })
+
+  // 'When will I …?' 처럼 때를 묻는 질문은 답이 말한 때로 이어진다.
+  it.each<[string, Turn[]]>([
+    [
+      'a when-question goes on with the year the answer named first',
+      [
+        {
+          q: 'When should we get married?',
+          a: '**2029 is the strongest year for the two of you, with 2032 next.**\n\nIt has been heavy since 2024.',
+        },
+        { q: 'Which month would be best?', year: 2029, a: '**October suits you both best.**' },
+        { q: 'Which days?', month: '2029-10', year: 2029 },
+      ],
+    ],
+    [
+      'the same in Korean, with a window of two months',
+      [
+        {
+          q: '저희 언제 결혼하면 좋을까요?',
+          a: '**2028년이 가장 좋아요.** 2024년부터 지나온 무게가 이때 풀려요.',
+        },
+        {
+          q: '몇 월이 좋아요?',
+          year: 2028,
+          a: '**달을 고른다면 8월 초부터 9월 초까지를 먼저 권해요.**\n\n6월과 11월은 피하세요.',
+        },
+        { q: '그럼 며칠이 좋아요?', month: '2028-8 2028-9', year: 2028 },
+      ],
+    ],
+    [
+      'years behind come after years ahead; ages are not years',
+      [
+        {
+          q: 'When will I meet someone?',
+          a: 'After a quiet stretch since 2023, 2030 stands out most, when you are 38.',
+        },
+        { q: 'And in June?', month: '2030-6', year: 2030 },
+      ],
+    ],
+    [
+      'a when-question about the past',
+      [
+        { q: 'When did my luck turn?', a: '**2019**, when the pressure let go.' },
+        { q: 'Which month?', year: 2019 },
+      ],
+    ],
+    [
+      'the year of birth in an answer is not a year to go on with',
+      [
+        { q: 'When will it get easier?', a: 'You were born in 1992 with a lot of Water.' },
+        { q: 'And in June?', month: '2027-6' },
+      ],
+    ],
+    [
+      'two years compared: both tables, and the answer decides the month',
+      [
+        {
+          q: 'Is 2029 or 2031 better for the wedding?',
+          a: '**2031 is the better one.**',
+          year: [2029, 2031],
+        },
+        { q: 'And June?', month: '2031-6', year: [2029, 2031] },
+      ],
+    ],
+    [
+      'the month the customer named stays, whatever the answer recommends',
+      [
+        {
+          q: 'Is June 2029 a good month to marry?',
+          a: '**June 2029 works, though September 2029 is stronger.**',
+          month: '2029-6',
+          year: 2029,
+        },
+        { q: 'Which days are best?', month: '2029-6', year: 2029 },
+      ],
+    ],
+    [
+      'a question that did not ask when: a year in the answer changes nothing',
+      [
+        { q: 'How is my career?', a: 'You have carried a lot since 2024, and 2031 opens a door.' },
+        { q: 'How is March?', month: '2027-3' },
+      ],
+    ],
+  ])('%s', (_, turns) => {
+    expect(read(turns)).toEqual(expected(turns))
+  })
+
+  it('a day without a month and without a chat before it: the next such day', () => {
+    const months = (q: string, today = '2026-12-26') =>
+      pickDetailMonths([q], { birthYear: BIRTH, today }).map((m) => `${m.year}-${m.month}`)
+    expect(months('Is the 15th a good day to sign?')).toEqual(['2027-1'])
+    expect(months('15일에 계약해도 돼요?')).toEqual(['2027-1'])
+    expect(months('Is the 31st ok?', '2027-04-05')).toEqual(['2027-5'])
+    for (const q of [
+      'What does the 7th house say?',
+      'Is it the 2nd marriage that lasts?',
+      '3일 뒤에 면접이에요',
+      '10일 동안 여행 가요',
+      '100일 기념일이에요',
+      'Which days are good this week?',
+    ])
+      expect(months(q), q).toEqual([])
+  })
+
+  it('reads four earlier questions, and an answer only where the question left the time open', () => {
+    const say = (role: string, content: string) => ({ role, content })
+    const earlier = [
+      say('user', 'one'),
+      say('user', 'When will I marry?'),
+      say('assistant', '2029.'),
+      say('user', 'How is 2031?'),
+      say('assistant', 'Good.'),
+      say('system', 'not a turn'),
+      say('user', '언제나 고마워요'),
+      say('assistant', '저도요.'),
+      say('user', 'five'),
+    ]
+    expect(timeTexts('now', earlier)).toEqual([
+      'now',
+      'five',
+      '언제나 고마워요',
+      'How is 2031?',
+      { text: 'When will I marry?', answer: '2029.' },
+    ])
+    expect(timeTexts('now', [])).toEqual(['now'])
   })
 })

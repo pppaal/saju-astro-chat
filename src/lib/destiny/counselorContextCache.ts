@@ -10,7 +10,7 @@
 import { buildDestinyContext, counselorDayAnchor, DAILY_WINDOW_DAYS } from './counselorContext'
 import { addDaysYmd, ymdInTz } from './fullDate'
 import { buildYearDetail, yearCoveredByMonthsAhead, type LifeMapPerson } from './lifeMap'
-import { pickDetailMonths, pickDetailYears } from './lifeYearQuery'
+import { pickDetailMonths, pickDetailYears, type TimeText } from './lifeYearQuery'
 import { buildMonthDays, monthLeftBy } from './monthDays'
 import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
 import { resolveUserTz, type DestinySources } from './counselorRequest'
@@ -642,16 +642,16 @@ function turnTablePerson(body: CounselorBirthInput, now: Date) {
 }
 
 /**
- * 이번 턴의 '그해 달마다'(## YEAR DETAIL) — 질문(없으면 바로 앞 사용자 턴)이 12개월 창(## MONTHS AHEAD)
- * 밖의 해·나이·나이대를 짚으면 그해의 달 12줄(향후 월운과 같은 칸)을 낸다. 많아야 2개 해. 사주가
+ * 이번 턴의 '그해 달마다'(## YEAR DETAIL) — 질문(없으면 앞 대화)이 12개월 창(## MONTHS AHEAD) 밖의
+ * 해·나이·나이대를 짚으면 그해의 달 12줄(향후 월운과 같은 칸)을 낸다. 많아야 2개 해. 사주가
  * 꺼졌거나 짚은 해가 없으면 ''. 캐시하지 않는다(질문마다 다르고 계산이 가볍다).
  */
 export function buildCounselorYearDetail(
   body: CounselorBirthInput,
   lang: 'ko' | 'en',
   sources: DestinySources,
-  // 질문 먼저, 그다음 바로 앞 사용자 턴.
-  texts: readonly string[],
+  // 이번 질문과 앞 대화(timeTexts).
+  texts: readonly TimeText[],
   now: Date = new Date()
 ): string {
   const who = sources.saju ? turnTablePerson(body, now) : null
@@ -678,7 +678,7 @@ export async function buildCounselorMonthDays(
   body: CounselorBirthInput,
   lang: 'ko' | 'en',
   sources: DestinySources,
-  texts: readonly string[],
+  texts: readonly TimeText[],
   now: Date = new Date()
 ): Promise<string> {
   const who = sources.saju || sources.astro ? turnTablePerson(body, now) : null
