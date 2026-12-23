@@ -7,7 +7,8 @@
  *      런던 남, 보는 사람 LA.
  *
  * 확인하는 것:
- *  - C1 == Natal core ==: 기둥·해·달·상승점, 시간 미상 쪽 달은 '~' 범위 + 정오 값, 상승점 미상,
+ *  - C1 == Natal core ==: 기둥·해·달·수성·금성·화성·상승점(사인만, 시각·장소를 알면 하우스),
+ *    시간 미상 쪽 달은 '~' 범위 + 정오 값, 상승점 미상,
  *    참여자 줄은 00:00 대신 'time unknown', [Meta] 일주 대안(22:53 이후면 辛丑), [FIXED] 음양.
  *  - C2~C7 == Timing ==: 한 시계 머리줄, 대운(시작일·다음), 세운·월운(지금·다음), 향후 월운 11줄과
  *    공망, 일·월식 5건, 느린 트랜짓·정확각, 정지 줄 1번.
@@ -132,10 +133,10 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
       '[Meta] A: timeUnknown=true, cityUnknown=true · day pillar 庚子 (辛丑 if born 22:53 or later)'
     )
     expect(stable).toMatch(
-      /^A: 乙亥\/己卯\/庚子\/hour unknown · Sun Pisces · Moon~ Gemini 29°\d\d'–Cancer 11°\d\d' \(noon Cancer 5°\d\d'; ~\d+% of the day in Cancer\) · ASC unknown$/m
+      /^A: 乙亥\/己卯\/庚子\/hour unknown · Sun Pisces · Moon~ Gemini 29°\d\d'–Cancer 11°\d\d' \(noon Cancer 5°\d\d'; ~\d+% of the day in Cancer\) · Mercury Aquarius · Venus Aquarius · Mars Leo · ASC unknown$/m
     )
     expect(stable).toMatch(
-      /^B: 壬申\/丁未\/戊戌\/辛酉 · Sun Cancer 29° · Moon Aries 16° · ASC Capricorn 7°$/m
+      /^B: 壬申\/丁未\/戊戌\/辛酉 · Sun Cancer 7H · Moon Aries 3H · Mercury Leo 7H · Venus Leo 7H · Mars Taurus 4H · ASC Capricorn$/m
     )
     expect(stable).toContain('[FIXED] A day-master 庚 yang Metal · B day-master 戊 yang Earth')
     // gap 4: 시간 미상 쪽 달은 범위 orb, 오버레이는 커스프를 넘는 범위, composite 달도 범위.
@@ -190,7 +191,7 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(stable).toContain('A: 1990-05-15 14:30 (age 36)')
     expect(stable).toContain('[Meta] A: timeUnknown=false, cityUnknown=false\n')
     expect(stable).toMatch(
-      /^A: 庚午\/辛巳\/庚辰\/癸未 · Sun Taurus 24° · Moon Capricorn 23° · ASC Virgo 23°$/m
+      /^A: 庚午\/辛巳\/庚辰\/癸未 · Sun Taurus 9H · Moon Capricorn 4H · Mercury Taurus 8H · Venus Aries 7H · Mars Pisces 6H · ASC Virgo$/m
     )
     expect(stable).not.toContain('~')
     expect(timing.split('\n')[0]).toBe('== Timing (one clock: Asia/Seoul; today 2026-12-07) ==')

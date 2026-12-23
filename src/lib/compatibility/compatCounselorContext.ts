@@ -127,8 +127,11 @@ function moonSpan(r: MoonDayRange, lang: Lang): string {
 }
 
 /**
- * == Natal core == 한 사람 한 줄(C1) — 사주 네 기둥(시간 미상이면 시주 미상) · 태양 · 달 · ASC.
- * 시간 미상: 태양은 사인만(하루 1° — 경계면 두 사인), 달은 '~' 범위, ASC 미상. 도시 미상: ASC 미상.
+ * == Natal core == 한 사람 한 줄(C1) — 사주 네 기둥(시간 미상이면 시주 미상) · 태양 · 달 · 수성 ·
+ * 금성 · 화성 · ASC. 사인만 싣는다(도수는 답에 옮기지 않는 소음 — 모델이 쓸 곳이 없다). 출생 시각과
+ * 장소를 다 알면 행성마다 본명 하우스('9H')를 붙인다.
+ * 시간 미상: 태양·수성·금성·화성은 사인만(하루 1~2° — 경계면 두 사인), 달은 '~' 범위, ASC 미상.
+ * 도시 미상: ASC·하우스 미상.
  */
 function natalCoreLine(o: {
   label: string
@@ -150,24 +153,34 @@ function natalCoreLine(o: {
   if (o.chart) {
     const pt = (n: string) => timingLabels.point(n, lang)
     const lab = (x: string) => timingLabels.sign(x, lang)
-    const sun = o.chart.planets.find((p) => p.name === 'Sun')
-    const moon = o.chart.planets.find((p) => p.name === 'Moon')
-    if (sun)
-      parts.push(
-        o.timeUnknown
-          ? `${pt('Sun')} ${signSpan(sun.longitude, sun.speed, lang)}`
-          : `${pt('Sun')} ${lab(sun.sign)} ${sun.degree}°`
-      )
+    const find = (n: string) => o.chart?.planets.find((p) => p.name === n)
+    // 본명 하우스 — 시각·장소를 다 알 때만(placeMask). 모르면 하우스는 날조라 싣지 않는다.
+    const house = (p: { house?: number }) =>
+      !o.placeUnreliable && p.house && p.house > 0 ? ` ${p.house}H` : ''
+    const planetPart = (n: string) => {
+      const p = find(n)
+      if (!p) return null
+      return o.timeUnknown
+        ? `${pt(n)} ${signSpan(p.longitude, p.speed, lang)}`
+        : `${pt(n)} ${lab(p.sign)}${house(p)}`
+    }
+    const sunPart = planetPart('Sun')
+    if (sunPart) parts.push(sunPart)
     if (o.timeUnknown) {
       if (o.moonRange) parts.push(`${pt('Moon')}~ ${moonSpan(o.moonRange, lang)}`)
       else parts.push(`${pt('Moon')}~ ${L('미상', 'unknown')}`)
-    } else if (moon) parts.push(`${pt('Moon')} ${lab(moon.sign)} ${moon.degree}°`)
+    } else {
+      const moonPart = planetPart('Moon')
+      if (moonPart) parts.push(moonPart)
+    }
+    for (const n of ['Mercury', 'Venus', 'Mars']) {
+      const part = planetPart(n)
+      if (part) parts.push(part)
+    }
     const asc = o.chart.ascendant
     const ascL = L('상승점', 'ASC')
     parts.push(
-      o.placeUnreliable || !asc
-        ? `${ascL} ${L('미상', 'unknown')}`
-        : `${ascL} ${lab(asc.sign)} ${asc.degree}°`
+      o.placeUnreliable || !asc ? `${ascL} ${L('미상', 'unknown')}` : `${ascL} ${lab(asc.sign)}`
     )
   }
   return parts.length ? `${o.label}: ${parts.join(' · ')}` : ''

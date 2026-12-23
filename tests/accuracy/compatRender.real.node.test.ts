@@ -5,7 +5,7 @@
  *
  *  C1  `== Natal core ==`: year/month pillars from the sexagenary formula with the 節 dates
  *      in each birth zone, day pillar from the published anchors, `hour unknown` iff the
- *      time is unknown; Sun / Moon / ASC from a fresh ephemeris (whole degrees ±1); P2-A
+ *      time is unknown; Sun / Moon / Mercury / Venus / Mars / ASC signs (no degrees) from a fresh ephemeris; P2-A
  *      `Moon~` endpoints = the fresh Moon at local 00:00 / 23:59 (1′), ASC `unknown`.
  *      P1-A is the destiny case A: the same four pillars on both surfaces.
  *  C2  `daeun:` from-dates on civil birthdays, next = +10 years, next pillar in the
@@ -127,16 +127,22 @@ run('compat render: natal core and saju timing (C1-C4, C7)', () => {
               }
             }
           } else {
-            expect(
-              Math.abs((core!.sun?.deg ?? -9) - Math.floor(sun % 30)),
-              `${s} Sun degree`
-            ).toBeLessThanOrEqual(1)
+            // Signs only — degrees are noise the answer never uses.
+            expect(core!.sun?.deg ?? null, `${s}: no Sun degree`).toBeNull()
             const moon = sky.lonAt('Moon', birthMs)
             expect(core!.moon.sign, `${s} Moon sign`).toBe(sky.signOf(moon))
-            expect(
-              Math.abs((core!.moon.deg ?? -9) - Math.floor(moon % 30)),
-              `${s} Moon degree`
-            ).toBeLessThanOrEqual(1)
+            expect(core!.moon.deg, `${s}: no Moon degree`).toBeNull()
+          }
+          for (const n of ['Mercury', 'Venus', 'Mars'] as const) {
+            const got = core!.inner[n]
+            expect(got, `${s} ${n} printed`).toBeTruthy()
+            const lon = sky.lonAt(n, birthMs)
+            if (p.timeUnknown)
+              expect(got!.sign.split('/'), `${s} ${n} sign`).toContain(sky.signOf(lon))
+            else expect(got!.sign, `${s} ${n} sign`).toBe(sky.signOf(lon))
+            // Houses only when the time and place are both known.
+            if (ref.placeUnreliable) expect(got!.house, `${s} ${n} house masked`).toBeNull()
+            else expect(got!.house, `${s} ${n} house`).toBeGreaterThan(0)
           }
           if (ref.placeUnreliable) {
             expect(core!.asc, `${s} ASC masked`).toBe('unknown')
@@ -145,9 +151,7 @@ run('compat render: natal core and saju timing (C1-C4, C7)', () => {
             expect(asc && asc !== 'unknown', `${s} ASC`).toBe(true)
             if (asc && asc !== 'unknown' && ref.ascendant !== null) {
               expect(asc.sign).toBe(sky.signOf(ref.ascendant))
-              expect(
-                Math.abs((asc.deg ?? -9) - Math.floor(ref.ascendant % 30))
-              ).toBeLessThanOrEqual(1)
+              expect(asc.deg, `${s}: no ASC degree`).toBeNull()
             }
           }
         }

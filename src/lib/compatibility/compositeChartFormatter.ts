@@ -342,9 +342,9 @@ export function formatCompositeChart(input: CompositeInput): string {
         : null
       where = sp ? `~ ${spanLabel(sp)}` : `~ ${L('미상', 'unknown')}`
     } else {
+      // 사인만 — 도수는 답에 옮기지 않는 소음이다.
       const mp = cyclicMidpoint(compSun.longitude, compMoon.longitude)
-      const { sign, degree } = signFromLongitude(mp)
-      where = `${zk(sign)} ${degree}°`
+      where = zk(signFromLongitude(mp).sign)
     }
     marriagePointLine = L(
       `[Sun-Moon midpoint = 결혼점·관계 핵점] ${where}`,

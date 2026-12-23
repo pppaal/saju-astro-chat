@@ -1081,6 +1081,8 @@ export interface NatalCoreSide {
     range: ReturnType<typeof moonRange>
   }
   asc: { sign: string; deg: number | null } | 'unknown' | null
+  /** Mercury/Venus/Mars — sign (or 'A/B' across a cusp when the time is unknown) and natal house. */
+  inner: Record<'Mercury' | 'Venus' | 'Mars', { sign: string; house: number | null } | null>
   raw: string
 }
 
@@ -1143,6 +1145,12 @@ function natalCoreSide(line: string): NatalCoreSide {
         ? 'unknown'
         : { sign: asc[2], deg: asc[3] ? Number(asc[3]) : null }
       : null,
+    inner: Object.fromEntries(
+      (['Mercury', 'Venus', 'Mars'] as const).map((n) => {
+        const m = new RegExp(`\\b${n} (${SIGN}(?:/${SIGN})?)(?: (\\d+)H)?`).exec(line)
+        return [n, m ? { sign: m[1], house: m[2] ? Number(m[2]) : null } : null]
+      })
+    ) as NatalCoreSide['inner'],
     raw: line.trim(),
   }
 }
