@@ -131,6 +131,23 @@ describe('a returning person (birthday in the link)', () => {
     expect(events).toContain('build')
   })
 
+  it('lets the page go out before it starts to calculate', async () => {
+    buildCalendar.mockRejectedValue(new Error('stop here'))
+    let pageIsOut: () => void = () => {}
+    const page = loadPlainCalendar(OVERRIDE, NOW, {
+      viewer: VIEWER,
+      beforeBuild: () => new Promise((resolve) => (pageIsOut = resolve)),
+    })
+    page.catch(() => undefined)
+    await settle()
+    releaseLimit({ allowed: true })
+    await settle()
+    expect(events).not.toContain('build')
+    pageIsOut()
+    await expect(page).rejects.toThrow('stop here')
+    expect(events).toContain('build')
+  })
+
   it('a failed database read is not an error page: the month is built instead', async () => {
     findRow.mockRejectedValueOnce(new Error('db down'))
     buildCalendar.mockRejectedValue(new Error('stop here'))

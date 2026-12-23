@@ -260,6 +260,11 @@ export interface LoadPlainMonthArgs {
    * resolveDayZone(...).timeZone 을 넘긴다.
    */
   dayZone?: string | null
+  /**
+   * 계산을 시작하기 직전에 한 번 기다린다(행이 있으면 부르지 않는다). 한 달 계산은 수백 ms 동안 이
+   * 프로세스의 한 줄을 차지한다 — 페이지는 여기서 이미 그린 화면을 먼저 내보낸다(letPageOut).
+   */
+  beforeBuild?: () => Promise<void>
   /** 이미 띄워 둔 캐시 행 읽기(readPlainMonthRow) — 다른 조회와 나란히 읽었을 때. */
   row?: PromiseLike<PlainMonth | null>
 }
@@ -291,6 +296,7 @@ export async function readPlainMonthRow(
 /** 셀(DB 캐시 우선) → 월 티어(일 티어 없음) → PlainMonth. */
 async function buildPlainMonthFresh(args: LoadPlainMonthArgs, now: Date): Promise<PlainMonth> {
   const [y, m] = args.ym.split('-').map(Number)
+  await args.beforeBuild?.()
   const natalP = args.natal()
   // 하루를 세는 곳 — 태어난 곳과 다를 때만 셀 위치(월 셀 키도 그때만 달라진다).
   const cell = cellLocationFor(args.birth.timeZone, args.dayZone)
@@ -482,6 +488,8 @@ export async function loadPlainCalendar(
   now: Date = new Date(),
   opts: {
     deferWrite?: DeferWrite
+    /** 계산 직전에 한 번(LoadPlainMonthArgs.beforeBuild) — 페이지가 틀을 먼저 내보낸다. */
+    beforeBuild?: () => Promise<void>
     /**
      * 요청의 날것 하루 기준 값(dp_tz · dp_basis 쿠키, x-vercel-ip-timezone) — 페이지가 next/headers 로
      * 읽어 넘긴다. 없으면 태어난 곳(예전 그대로). birthZone 은 여기서 채운다.
@@ -525,6 +533,7 @@ export async function loadPlainCalendar(
     timeUnknown: guard.timeUnknown,
     now,
     deferWrite: opts.deferWrite,
+    beforeBuild: opts.beforeBuild,
     dayZone: dayZone.timeZone,
     row,
   })

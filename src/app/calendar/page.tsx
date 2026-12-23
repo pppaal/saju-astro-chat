@@ -36,6 +36,7 @@ import type { AppLocale } from '@/i18n/localeSwitch'
 import { getServerSession } from '@/lib/auth/session'
 import { loadPlainCalendar, plainToday, plainWho, viewerTodayIso } from './plainMonthServer'
 import { deferToAfter } from './deferWrite'
+import { letPageOut } from './letPageOut'
 import { pageDayZoneInput, type RequestDayZoneInput } from './dayBasisRequest'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
@@ -67,7 +68,11 @@ async function PlainCalendar({
   viewer: RequestDayZoneInput
   now: Date
 }) {
-  const plain = await loadPlainCalendar(override, now, { deferWrite: deferToAfter, viewer })
+  const plain = await loadPlainCalendar(override, now, {
+    deferWrite: deferToAfter,
+    beforeBuild: letPageOut,
+    viewer,
+  })
   if (plain.kind === 'no-birth')
     return <BirthRequiredFallback reason="no-birth" locale={plain.lang} />
   if (plain.kind === 'rate-limited')

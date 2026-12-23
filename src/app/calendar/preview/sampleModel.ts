@@ -30,6 +30,7 @@ import {
   recalledSampleMonth,
 } from '../plainMonthServer'
 import { deferToAfter } from '../deferWrite'
+import { letPageOut } from '../letPageOut'
 import { pageDayZoneInput } from '../dayBasisRequest'
 import { SAMPLE_BIRTH, samplePlace, sampleWhoLine } from './sample'
 
@@ -55,6 +56,7 @@ export async function loadSampleCalendarModel(
         timeUnknown: false,
         now,
         deferWrite: deferToAfter,
+        beforeBuild: letPageOut,
         dayZone: zone,
         row,
       })
