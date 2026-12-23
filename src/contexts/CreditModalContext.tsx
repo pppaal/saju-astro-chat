@@ -2,34 +2,42 @@
 
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react'
 import CreditDepletedModal from '@/components/ui/CreditDepletedModal'
-import { CREDIT_MODAL_EVENT, type CreditModalKind } from '@/lib/api/ApiClient'
+import { CREDIT_MODAL_EVENT, type CreditModalDetail } from '@/lib/api/ApiClient'
+import { readCreditNumbers, type CreditNumbers } from '@/lib/credits/shortfall'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 
 interface CreditModalContextType {
-  showDepleted: () => void
+  /** 서버가 크레딧 부족으로 거절했다. 답에 있던 수를 넘기면 창이 말하고, 없으면 말하지 않는다. */
+  showDepleted: (numbers?: CreditNumbers) => void
   showLowCredits: (remaining: number) => void
   checkAndShowModal: (remaining: number, threshold?: number) => boolean
 }
 
 const CreditModalContext = createContext<CreditModalContextType | null>(null)
 
-export function CreditModalProvider({ children }: { children: ReactNode }) {
-  const [isOpen, setIsOpen] = useState(false)
-  const [modalType, setModalType] = useState<'depleted' | 'low'>('depleted')
-  const [remainingCredits, setRemainingCredits] = useState(0)
+interface CreditWindow extends CreditNumbers {
+  isOpen: boolean
+  type: 'depleted' | 'low'
+}
 
-  const showDepleted = useCallback(() => {
-    setModalType('depleted')
-    setRemainingCredits(0)
-    setIsOpen(true)
+export function CreditModalProvider({ children }: { children: ReactNode }) {
+  const [credit, setCredit] = useState<CreditWindow>({ isOpen: false, type: 'depleted' })
+
+  const showDepleted = useCallback((answer?: CreditNumbers) => {
+    const numbers = readCreditNumbers(answer)
+    // 같은 거절이 두 번 온다 — apiFetch 가 수를 실어 먼저, 그 화면이 수 없이 한 번 더. 두 번째가
+    // 첫 번째가 아는 수를 지우면 안 된다. 창을 닫은 뒤의 새 거절은 옛 수를 물려받지 않는다.
+    setCredit((shown) =>
+      shown.isOpen && shown.type === 'depleted' && Object.keys(numbers).length === 0
+        ? shown
+        : { isOpen: true, type: 'depleted', ...numbers }
+    )
     // 결제 길목 계측 — 크레딧 소진 안내가 뜬 순간(영구 저장).
     trackFunnelEvent('credits_depleted_shown')
   }, [])
 
   const showLowCredits = useCallback((remaining: number) => {
-    setModalType('low')
-    setRemainingCredits(remaining)
-    setIsOpen(true)
+    setCredit({ isOpen: true, type: 'low', remaining })
   }, [])
 
   // Utility: check remaining credits and show appropriate modal
@@ -37,7 +45,7 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
   const checkAndShowModal = useCallback(
     (remaining: number, threshold: number = 2): boolean => {
       if (remaining <= 0) {
-        showDepleted()
+        showDepleted({ remaining: 0 })
         return true
       }
       if (remaining <= threshold) {
@@ -49,8 +57,9 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
     [showDepleted, showLowCredits]
   )
 
+  // 닫히는 동안에도 같은 글이 보이도록 열림만 끈다.
   const close = useCallback(() => {
-    setIsOpen(false)
+    setCredit((shown) => ({ ...shown, isOpen: false }))
   }, [])
 
   // 단일 표시 지점 — apiFetch 가 크레딧(402)/게스트 한도(401) 응답을 감지해
@@ -59,11 +68,11 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onSignal = (e: Event) => {
-      const kind = (e as CustomEvent<{ kind?: CreditModalKind }>).detail?.kind
+      const detail = (e as CustomEvent<CreditModalDetail | undefined>).detail
       // 'guest'(비로그인 401)은 LoginModalContext 가 blur 로그인 모달로 처리한다.
       // 여기선 로그인 사용자의 크레딧 소진(402='depleted')만 담당. (게스트 폐지, audit 2026-06)
-      if (kind === 'guest') return
-      showDepleted()
+      if (detail?.kind === 'guest') return
+      showDepleted(detail)
     }
     window.addEventListener(CREDIT_MODAL_EVENT, onSignal)
     return () => window.removeEventListener(CREDIT_MODAL_EVENT, onSignal)
@@ -73,10 +82,11 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
     <CreditModalContext.Provider value={{ showDepleted, showLowCredits, checkAndShowModal }}>
       {children}
       <CreditDepletedModal
-        isOpen={isOpen}
+        isOpen={credit.isOpen}
         onClose={close}
-        type={modalType}
-        remainingCredits={remainingCredits}
+        type={credit.type}
+        requiredCredits={credit.required}
+        remainingCredits={credit.remaining}
       />
     </CreditModalContext.Provider>
   )

@@ -83,7 +83,7 @@ describe('CreditDepletedModal — no Korean under the default switch', () => {
   const starter = CREDIT_PACKS.starter
 
   async function renderModal(
-    props: { type: 'depleted' | 'low'; remainingCredits: number },
+    props: { type: 'depleted' | 'low'; requiredCredits?: number; remainingCredits: number },
     eligible: boolean
   ) {
     ;(global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
@@ -110,13 +110,11 @@ describe('CreditDepletedModal — no Korean under the default switch', () => {
         <CreditDepletedModal isOpen onClose={() => {}} {...props} />
       </I18nProvider>
     )
-    await waitFor(() =>
-      expect(screen.getByTestId('dict').textContent).toBe("You're out of credits")
-    )
+    await waitFor(() => expect(screen.getByTestId('dict').textContent).toBe('Not enough credits'))
   }
 
   it('depleted modal with the starter offer', async () => {
-    await renderModal({ type: 'depleted', remainingCredits: 0 }, true)
+    await renderModal({ type: 'depleted', requiredCredits: 1, remainingCredits: 0 }, true)
     await waitFor(() => expect(document.body.textContent).toContain('Starter pack'))
     const text = document.body.textContent ?? ''
     expect(text).toContain("You're out of credits")
