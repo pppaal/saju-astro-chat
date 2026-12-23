@@ -72,6 +72,8 @@ export function CouplePage({
   const [shown, setShown] = useState<Shown | null>(null)
   const [atReport, setAtReport] = useState(false)
   const [datesFailed, setDatesFailed] = useState(false)
+  /** The memory of this tab was read, so it is known whether a report belongs here. */
+  const [looked, setLooked] = useState(false)
   const headline = useRef<HTMLHeadingElement>(null)
   /** The filled form is one step back in the browser's history. After a reload nobody knows. */
   const formIsBehind = useRef(false)
@@ -109,6 +111,7 @@ export function CouplePage({
       if (before) setAtReport(true)
       else window.history.replaceState(null, '', window.location.pathname + window.location.search)
     }
+    setLooked(true)
   }, [openInvite])
 
   useEffect(() => {
@@ -271,7 +274,10 @@ export function CouplePage({
       lead={invited ? w.invitedLead : w.lead}
       action={null}
     >
-      <div className={css.columns}>
+      <div
+        className={looked ? css.columns : `${css.columns} ${css.looking}`}
+        id={looked ? undefined : REPORT_HASH.slice(1)}
+      >
         <div className={css.start}>
           {opening === 'open' ? (
             <Loading locale={locale} label={w.invitedOpening} />

@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/compatibility/free' }))
@@ -254,6 +255,21 @@ describe('the report', () => {
     open(`${HOME}#report`)
     expect(screen.getByLabelText('Your birthday')).toBeTruthy()
     expect(window.location.hash).toBe('')
+  })
+
+  it('keeps the empty form out of sight until it is known whether a report belongs here', () => {
+    // The style hides the page while the part with this name is what the address points to.
+    const fromServer = document.createElement('div')
+    fromServer.innerHTML = renderToString(
+      wrap(
+        <CouplePage locale="en" example={null}>
+          {null}
+        </CouplePage>
+      )
+    )
+    expect(fromServer.querySelector('#report input')).toBeTruthy()
+    open(`${HOME}#report`)
+    expect(document.getElementById('report')).toBeNull()
   })
 
   it('lets the visitor try again when the dates did not come', async () => {

@@ -5,6 +5,23 @@
   margin-top: var(--site-gap-5);
 }
 
+/* The phone threw the page away while the visitor was in the chat, and the address says that a report
+   was open. The empty form stays out of sight until the page has looked for it. */
+.looking {
+  scroll-margin-top: 100vh;
+}
+
+main:has(.looking:target) {
+  visibility: hidden;
+  animation: stop-waiting 0s linear 5s forwards;
+}
+
+@keyframes stop-waiting {
+  to {
+    visibility: visible;
+  }
+}
+
 .start {
   display: grid;
   gap: var(--site-gap-5);
