@@ -26,6 +26,11 @@ export const SITE_LINKS = {
   faq: { href: '/faq', en: 'FAQ', ko: 'FAQ' },
   blog: { href: '/blog', en: 'Blog', ko: '블로그' },
   contact: { href: '/contact', en: 'Contact', ko: '문의' },
+  free: { href: '/free', en: 'Free readings', ko: '무료로 보기' },
+  calendar: { href: '/calendar', en: 'Calendar', ko: '달력' },
+  fortune: { href: '/fortune', en: 'Zodiac today', ko: '오늘의 띠 운세' },
+  zodiacPairs: { href: '/compatibility/zodiac', en: 'Zodiac matches', ko: '띠 궁합' },
+  cards: { href: '/tarot/cards', en: 'Tarot card meanings', ko: '타로 카드 의미' },
 } as const satisfies Record<string, SiteLink>
 
 /** The small links at the end of a menu, in the order people know them. */

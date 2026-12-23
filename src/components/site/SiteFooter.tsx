@@ -2,6 +2,19 @@ import { SITE_LINKS, type SiteLink, type SiteLocale } from './links'
 import { SmartLink } from './SmartLink'
 import styles from './site.module.css'
 
+/**
+ * What anybody can read. The menu makes its links only after a tap, so this row is how search engines find these
+ * pages from every other page.
+ */
+const READING_LINKS: readonly SiteLink[] = [
+  SITE_LINKS.free,
+  SITE_LINKS.calendar,
+  SITE_LINKS.fortune,
+  SITE_LINKS.zodiacPairs,
+  SITE_LINKS.cards,
+  SITE_LINKS.blog,
+]
+
 const FOOTER_LINKS: readonly SiteLink[] = [
   SITE_LINKS.about,
   SITE_LINKS.faq,
@@ -27,13 +40,15 @@ export function SiteFooter({ locale, now = new Date() }: SiteFooterProps) {
   return (
     <footer className={styles.footer}>
       <div className={styles.footerInner}>
-        <ul className={styles.smallLinks}>
-          {FOOTER_LINKS.map((link) => (
-            <li key={link.href}>
-              <SmartLink href={link.href}>{link[locale]}</SmartLink>
-            </li>
-          ))}
-        </ul>
+        {[READING_LINKS, FOOTER_LINKS].map((links) => (
+          <ul key={links[0].href} className={styles.smallLinks}>
+            {links.map((link) => (
+              <li key={link.href}>
+                <SmartLink href={link.href}>{link[locale]}</SmartLink>
+              </li>
+            ))}
+          </ul>
+        ))}
         <p>{DISCLAIMER[locale]}</p>
         <p suppressHydrationWarning>© {now.getFullYear()} DestinyPal. All rights reserved.</p>
       </div>
