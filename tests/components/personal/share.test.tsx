@@ -29,7 +29,6 @@ const toBlob = vi.hoisted(() => vi.fn())
 const showLogin = vi.hoisted(() => vi.fn())
 vi.mock('next-auth/react', () => ({ useSession: () => session }))
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: track }))
-vi.mock('@/lib/metrics/trackFunnel.client', () => ({ trackFunnel: track }))
 vi.mock('html-to-image', () => ({ toBlob }))
 vi.mock('@/contexts/LoginModalContext', async (original) => ({
   ...(await original<object>()),
