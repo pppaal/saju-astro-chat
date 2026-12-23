@@ -169,13 +169,13 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
                   color: c.isReversed ? '#f3bcc6' : MUTED,
                   maxWidth: cardW + 8,
                   textAlign: 'center',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
+                  // 긴 이름은 두 줄로 — 자르면 뒤집힘 표시 (R) 까지 사라진다. 표시는 이름 끝 단어에 붙인다.
+                  lineHeight: 1.3,
+                  wordBreak: 'keep-all',
                 }}
               >
                 {c.name}
-                {c.isReversed ? (isKo ? ' (역)' : ' (R)') : ''}
+                {c.isReversed ? (isKo ? '\u00a0(역)' : '\u00a0(R)') : ''}
               </span>
             </div>
           ))}
