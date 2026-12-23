@@ -145,14 +145,19 @@ export function getRelation(key: Relation | string | undefined | null): Relation
 /**
  * 시스템 프롬프트에 붙일 [관계 유형별 상담 톤] 블록 생성.
  * relation 이 없거나 anchor 단독이면 빈 문자열(주입 안 함).
+ * 만 18세가 안 된 사람이 있으면(friendsOnly) 연인 · 부부 같은 사이와 '기타'도 친구 톤이다 — 가족 · 형제자매 ·
+ * 동료 · 동업자 톤에는 본래 연애가 없다.
  */
 export function buildRelationToneBlock(
   relation: Relation | string | undefined | null,
   locale: 'ko' | 'en',
-  note?: string
+  note?: string,
+  friendsOnly = false
 ): string {
   if (!relation) return ''
-  const opt = getRelation(relation)
+  const picked = getRelation(relation)
+  const opt =
+    friendsOnly && (picked.romantic || picked.key === 'other') ? RELATION_MAP.friend : picked
   const label = locale === 'ko' ? opt.labelKo : opt.labelEn
   const ctx = opt.key === 'other' && note?.trim() ? `${label} (${note.trim()})` : label
   return locale === 'ko'

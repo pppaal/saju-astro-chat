@@ -49,6 +49,7 @@ const MAX_QUESTION_CHARS = 2000
 import { resolveCounselorSources, buildDataNote } from '@/lib/destiny/counselorRequest'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
 import { buildRelationToneBlock } from '@/lib/compatibility/counselor/relationConfig'
+import { anyUnder18 } from '@/lib/compatibility/minors'
 import {
   buildCompatCounselorContext,
   buildCompatCoupleMonthDays,
@@ -430,7 +431,11 @@ export async function POST(req: NextRequest) {
     const relationToneBlock = buildRelationToneBlock(
       counterpart?.relation,
       counselorLang,
-      counterpart?.relationNote
+      counterpart?.relationNote,
+      anyUnder18(
+        persons.map((p) => p.date),
+        { now, timeZone: viewerTz }
+      )
     )
     const systemPrompt =
       buildCompatibilityCounselorPrompt(counselorLang, sources, {

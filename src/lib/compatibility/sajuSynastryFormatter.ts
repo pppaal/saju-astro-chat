@@ -95,6 +95,7 @@ const TWELVE_SINSAL_EN: Record<string, string> = {
 const YANG_STEMS = new Set(['甲', '丙', '戊', '庚', '壬'])
 
 export function formatSajuSynastry(input: SajuSynastryInput): string {
+  const { friends } = input
   // 최소 년·월·일 3기둥. 시각 미상이면 compatSajuFacts 가 시주를 아예 빼고 3기둥을
   // 넘긴다(삼주 판정 — 결정 9 / CONVENTIONS §5). 예전 가드는 4기둥을 요구해, 시간
   // 모르는 한 사람만 있어도 상담사 사주 블록이 통째로 비었다(재감사 CS-1).
@@ -197,8 +198,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       if (hap && hap.other === bS) {
         critical.push(
           L(
-            `A ${PILLAR_LABELS[i]}천간 ${aS} + B ${PILLAR_LABELS[j]}천간 ${bS} — ${aS}${bS}合化${hap.element} (천간합 — 화학적 끌림)`,
-            `A ${PL[i]}-stem ${aS} + B ${PL[j]}-stem ${bS} — ${aS}${bS} combine→${elD(hap.element)} (stem-combine — chemical attraction)`
+            `A ${PILLAR_LABELS[i]}천간 ${aS} + B ${PILLAR_LABELS[j]}천간 ${bS} — ${aS}${bS}合化${hap.element} (천간합${friends ? '' : ' — 화학적 끌림'})`,
+            `A ${PL[i]}-stem ${aS} + B ${PL[j]}-stem ${bS} — ${aS}${bS} combine→${elD(hap.element)} (stem-combine${friends ? '' : ' — chemical attraction'})`
           )
         )
       }
@@ -331,7 +332,11 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     }
   }
 
-  // 5. 12신살 → IMPORTANT (방향별 1줄 압축)
+  // 5. 12신살 → IMPORTANT (방향별 1줄 압축). 친구 · 가족으로만 읽을 땐 년살(도화)을 적지 않는다.
+  const twelveOf = (from: string, to: string) => {
+    const lbl = twelveShinsalLabel(from, to)
+    return friends && (lbl === '년살' || lbl === '도화') ? null : lbl
+  }
   // 각 항목을 `${pillar}지 ${branch}=${label}` 형태로 — 과거 `오육해`
   // 처럼 branch+label 을 붙여 쓰면 "오 육해" 인지 "오육해(한 단어)" 인지
   // 구분 안 돼 LLM 이 잘못 파싱. = 로 명확히 분리.
@@ -339,7 +344,7 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     const items: string[] = []
     for (let j = 0; j < B.length; j++) {
       if (!B[j].branch) continue
-      const lbl = twelveShinsalLabel(aDay.branch, B[j].branch)
+      const lbl = twelveOf(aDay.branch, B[j].branch)
       if (lbl) items.push(`${PL[j]}${L('지', '-branch')} ${B[j].branch}=${twD(lbl)}`)
     }
     if (items.length)
@@ -354,7 +359,7 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     const items: string[] = []
     for (let i = 0; i < A.length; i++) {
       if (!A[i].branch) continue
-      const lbl = twelveShinsalLabel(bDay.branch, A[i].branch)
+      const lbl = twelveOf(bDay.branch, A[i].branch)
       if (lbl) items.push(`${PL[i]}${L('지', '-branch')} ${A[i].branch}=${twD(lbl)}`)
     }
     if (items.length)
@@ -534,7 +539,7 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       )
     }
   }
-  if (aDay.stem && bDay.stem) {
+  if (aDay.stem && bDay.stem && !friends) {
     findSpouseSignals(labelA, aDay, B, labelB, input.genderA)
     findSpouseSignals(labelB, bDay, A, labelA, input.genderB)
   }
@@ -547,8 +552,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   //   - 홍염 (일간별 특정 지지): A 일간 홍염 지지가 B 지지에 있으면 색기·끌림.
   //   - 백호일주: 둘 다 백호 또는 한쪽 백호 + 상대 일지가 그 백호 일지와 충 → 격정.
   //   - 괴강일주: 둘 다 괴강이면 강력 충돌·자극.
-  const DOHWA = DOHWA_BY_DAY_BRANCH
-  const HONGYEOM = HONGYEOM_BY_DAY_STEM
+  const DOHWA: Record<string, string> = friends ? {} : DOHWA_BY_DAY_BRANCH
+  const HONGYEOM: Record<string, string> = friends ? {} : HONGYEOM_BY_DAY_STEM
   const BAEKHO = new Set(['甲辰', '乙未', '丙戌', '丁丑', '戊辰', '壬戌', '癸丑'])
   const GOEGANG = new Set(['庚辰', '庚戌', '壬辰', '壬戌', '戊戌'])
   // BRANCH_CHUNG 은 파일 상단(line ~52) 에 이미 정의됨 — 재사용.
@@ -762,8 +767,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   if (shinsalCrossLines.length) {
     out.push(
       L(
-        '[CRITICAL · 신살 (도화·홍염·백호·괴강)]',
-        `[CRITICAL · sinsal (${SINSAL_EN.dohwa}·${SINSAL_EN.hongyeom}·${SINSAL_EN.baekho}·${SINSAL_EN.goegang})]`
+        `[CRITICAL · 신살 (${friends ? '' : '도화·홍염·'}백호·괴강)]`,
+        `[CRITICAL · sinsal (${friends ? '' : `${SINSAL_EN.dohwa}·${SINSAL_EN.hongyeom}·`}${SINSAL_EN.baekho}·${SINSAL_EN.goegang})]`
       )
     )
     out.push(...shinsalCrossLines)

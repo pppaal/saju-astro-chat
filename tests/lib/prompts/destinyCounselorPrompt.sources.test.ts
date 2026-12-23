@@ -77,6 +77,7 @@ const HEADINGS: Record<PromptLang, string[]> = {
     'Shape and length',
     'Timing they can trust',
     'Birth time and place',
+    'Under 18',
     'Care and limits',
     'Product details',
   ],
@@ -89,6 +90,7 @@ const HEADINGS: Record<PromptLang, string[]> = {
     '모양과 길이',
     '믿을 수 있는 시기',
     '출생 시각과 장소',
+    '만 18세가 안 된 사람',
     '돌봄과 선',
     '제품 약속',
   ],
@@ -104,11 +106,11 @@ function sections(prompt: string, heads: string[]): string[] {
 }
 
 // 크기 상한(글자). 데모(둘 다 EN 9,168자) + 평생의 흐름 + '한눈에' 완결 + 한 타임라인 + H9 문장 그대로 +
-// 인생 전체를 걷는 모양(EN 약 550자) + 짚어 물은 달의 날들(EN 약 170자).
+// 인생 전체를 걷는 모양(EN 약 550자) + 짚어 물은 달의 날들(EN 약 170자) + 만 18세가 안 된 사람(EN 약 1,000자).
 // 옛 V2/스타일 C 판은 둘 다 EN 20,477 · 사주만 16,647 · 점성만 14,417 · KO 둘 다 10,137 이었다.
 const MAX_CHARS: Record<PromptLang, Record<ModeName, number>> = {
-  en: { both: 11400, 'saju-only': 10300, 'astro-only': 9800 },
-  ko: { both: 6050, 'saju-only': 5500, 'astro-only': 5200 },
+  en: { both: 12400, 'saju-only': 11300, 'astro-only': 10800 },
+  ko: { both: 6600, 'saju-only': 6050, 'astro-only': 5750 },
 }
 
 describe('destiny counselor prompt — each single-source mode stands on its own', () => {
@@ -161,7 +163,7 @@ describe('destiny counselor prompt — each single-source mode stands on its own
       expect(opener(ASTRO)).toMatch(/^You are a gifted reader of Western astrology, /)
       for (const s of [BOTH, SAJU, ASTRO])
         expect(opener(s)).toContain(
-          'Be the best human reader they could find: warm, honest, specific, a little poetic, never vague.'
+          'Be the best reader they could find: warm, honest, specific, a little poetic, never vague.'
         )
     } else {
       expect(opener(BOTH)).toMatch(

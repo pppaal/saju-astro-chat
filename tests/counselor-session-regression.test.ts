@@ -35,7 +35,7 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
     // #293 의 "다정한 멘토" 한 줄은 F+ 에서 "다정하고 솔직한 친구"로, V2 에서 "차트를 잘 읽는 따뜻하고
     // 솔직한 친구"로, 풍부한 풀이판에서 "따뜻하고 솔직하고 구체적인 최고의 상담가"로 바뀌었다.
     expect(route).toMatch(/최고의 상담가처럼, 따뜻하고 솔직하고 구체적으로/)
-    expect(route).toMatch(/Be the best human reader they could find: warm, honest, specific/i)
+    expect(route).toMatch(/Be the best reader they could find: warm, honest, specific/i)
   })
 
   it('system prompt 에 두 시스템 통합 디테일 (#293 → F+)', () => {

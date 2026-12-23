@@ -10,6 +10,7 @@
  * 모듈 하나로 모으면 호출부가 늘어도 같은 규칙을 공유해 어긋날 수가 없다.
  */
 import type { NextRequest } from 'next/server'
+import { ADULT_AGE } from '@/lib/compatibility/minors'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
 import { enabledLocale } from '@/i18n/localeSwitch'
 
@@ -150,11 +151,13 @@ export function buildDataNote(
  * 만나이 앵커 줄(ko/en 짝) — 매 턴 userPrompt 앞에 붙는다. 대운 단서("대운 시작 나이와 혼동 금지")는
  * 사주가 켜져 있을 때만 — 점성만 답변에 사주 낱말(대운)을 싣지 않는다. 라우트와 정확도 하네스가
  * 같은 문구를 쓰도록 여기 한 곳에 둔다.
+ * 만 18세 미만이면 그 사실을 한 마디 덧붙인다 — 시스템 프롬프트의 '만 18세가 안 된 사람' 규칙이 읽는 말이다.
  */
 export function buildAgeLine(age: number, sources: DestinySources, lang: CounselorLang): string {
+  const under18 = age < ADULT_AGE
   return lang === 'en'
-    ? `[Age today] ${age} (use as the 'current age' anchor${sources.saju ? '; do not confuse with daeun start ages' : ''}).`
-    : `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용${sources.saju ? ', 대운 시작 나이와 혼동 금지' : ''}.`
+    ? `[Age today] ${age} (use as the 'current age' anchor${sources.saju ? '; do not confuse with daeun start ages' : ''}).${under18 ? ' They are under 18 today.' : ''}`
+    : `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용${sources.saju ? ', 대운 시작 나이와 혼동 금지' : ''}.${under18 ? ' 오늘 만 18세 미만이다.' : ''}`
 }
 
 /**

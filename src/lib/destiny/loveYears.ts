@@ -16,12 +16,14 @@
  *   3) 무게 2 미만(도화나 5하우스뿐)인 해는 순위에 넣지 않는다.
  *   4) 무게가 같은 해는 같은 순위(가까운 해부터 적는다). 위에서부터 세 해가 찰 때까지 순위째로 넣고,
  *      동점은 자르지 않는다.
+ *   5) 오늘 만 18세 미만인 사람에게는 이 절을 싣지 않는다 — 어른이 된 뒤의 해라도 결혼·만남의 해를 말하지 않는다.
  * 신호가 없는 소스는 저절로 빠진다: 사주만이면 하우스 신호가, 점성만이면 사주 신호가, 출생 시각 미상
  * 이면 하우스 신호가 없다(점성만 + 시각 미상이면 매길 해가 없다고 적는다).
  *
  * 후보 고르기·무게·순위 묶기(loveYearPool · LOVE_YEAR_WEIGHT · rankByScore)는 궁합의 커플 연애의 해
  * (coupleTimeline)도 같은 것을 쓴다 — 같은 사람이 두 상담사에게 다른 잣대로 읽히지 않게.
  */
+import { isUnder18 } from '@/lib/compatibility/minors'
 import type { LifeMap, LifeYear } from '@/lib/destiny/lifeMap'
 import { LOVE_SIGN_FACT, type LoveSign } from '@/lib/destiny/periodFacts'
 
@@ -142,13 +144,14 @@ export const LOVE_YEAR_SIGN_WORD: Readonly<Record<LoveYearSign, { en: string; ko
 
 /**
  * 순위 → 상담 데이터 텍스트. 신호를 그대로 적고 점수는 적지 않는다. 매길 재료가 아예 없으면(점성만 +
- * 하우스 없음) 그 까닭 한 줄, 신호가 있는 해가 없으면 없다고 적는다.
+ * 하우스 없음) 그 까닭 한 줄, 신호가 있는 해가 없으면 없다고 적는다. 오늘 만 18세 미만이면 ''(규칙 5).
  */
 export function formatLoveYears(
-  map: Pick<LifeMap, 'sources' | 'years' | 'houses'>,
+  map: Pick<LifeMap, 'sources' | 'years' | 'houses' | 'birthDate'>,
   today: string,
   locale: Locale
 ): string {
+  if (isUnder18(map.birthDate, { now: new Date(`${today}T12:00:00Z`) })) return ''
   const ko = locale === 'ko'
   const name = ko ? '## 연애의 해' : '## LOVE YEARS'
   const houses = map.sources.astro && map.houses === 'ok'

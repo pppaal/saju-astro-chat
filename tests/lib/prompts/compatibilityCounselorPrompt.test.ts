@@ -77,6 +77,7 @@ const HEADINGS: Record<PromptLang, string[]> = {
     'Plain words',
     'Timing',
     'Birth time and place',
+    'Under 18',
     'Care and limits',
     'Product details',
   ],
@@ -90,6 +91,7 @@ const HEADINGS: Record<PromptLang, string[]> = {
     '쉬운 말',
     '시기',
     '출생 시각과 장소',
+    '만 18세가 안 된 사람',
     '돌봄과 선',
     '제품 약속',
   ],
@@ -149,11 +151,12 @@ describe('compat prompt — block order and KO pairing', () => {
   })
 
   // 상한이 12,000/6,500 에서 올랐다: 표가 판정을 내려 주지 않으니 저울질하는 순서와 두 사람을 고르게 보는
-  // 규칙, 결혼할 해의 순위, 앞날을 걷는 구역이 프롬프트에 있어야 한다(시스템 블록은 캐시된다).
-  it('size cap (EN under 14,000 chars, KO under 7,200)', () => {
+  // 규칙, 결혼할 해의 순위, 앞날을 걷는 구역이 프롬프트에 있어야 한다(시스템 블록은 캐시된다). 14,000/7,200
+  // 에서 오른 몫은 만 18세가 안 된 사람의 규칙이다.
+  it('size cap (EN under 15,000 chars, KO under 7,600)', () => {
     for (const [, s] of MODES) {
-      expect(buildCompatibilityCounselorPrompt('en', s).length).toBeLessThan(14000)
-      expect(buildCompatibilityCounselorPrompt('ko', s).length).toBeLessThan(7200)
+      expect(buildCompatibilityCounselorPrompt('en', s).length).toBeLessThan(15000)
+      expect(buildCompatibilityCounselorPrompt('ko', s).length).toBeLessThan(7600)
     }
   })
 })

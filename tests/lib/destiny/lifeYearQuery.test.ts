@@ -153,6 +153,61 @@ describe('mentionedMonths', () => {
     expect(at('2027-06-10')('올해 3월은요?')).toEqual(['2027-3'])
   })
 
+  it('a date in numbers is read the American way, month first; without a year it is the next one', () => {
+    for (const [t, want] of [
+      ['Is 3/15 a good day to sign?', '2027-3'],
+      ['How about 3/15/2027?', '2027-3'],
+      ['Signing on 3/15/27, good idea?', '2027-3'],
+      ['3/5 or 3/8 for the interview?', '2027-3'],
+      ['My exam is on 04/05', '2027-4'],
+      ['Is 12/30 ok?', '2026-12'],
+      ['Moving in (2/1). Good?', '2027-2'],
+      ['Flight 3/5 at 9am, will it go well?', '2027-3'],
+      ['Is 3/4 the right day for this?', '2027-3'],
+      ['Can I take 3/15 off?', '2027-3'],
+      ['Launch 3/5 of next year?', '2027-3'],
+      ['How was 8/3/19 for me?', '2019-8'],
+      // 한 달 안의 날들 — 그 달의 날 줄이 답이다.
+      ['Between 3/15 and 3/20, which day?', '2027-3'],
+      ['A trip 3/15-3/20?', '2027-3'],
+      ['March 15 to March 20 for a trip?', '2027-3'],
+      ['3/15에 계약해도 돼요?', '2027-3'],
+      ['3/5은 어때요?', '2027-3'],
+      ['3/15 정도에 이사해요', '2027-3'],
+      ['3/15의 운세는요?', '2027-3'],
+    ] as const)
+      expect(mon(t), t).toEqual([want])
+    expect(mon('Is 3/15 or 4/2 better?')).toEqual(['2027-3', '2027-4'])
+    expect(at('2027-06-10')('Is 3/15 next year good?')).toEqual(['2028-3'])
+    expect(at('2026-12-26', 2031)('And 3/15?')).toEqual(['2031-3'])
+  })
+
+  it('numbers with a slash that are no date: fractions, scores, a birthday, no such day', () => {
+    for (const t of [
+      'I work 24/7',
+      'We split it 50/50',
+      'He is a 7/10',
+      'I would give this week a 4/5',
+      'I saved about 1/3 of my salary',
+      'For 1/2 the price, should I?',
+      'Is it 3/4 done?',
+      'It took 1/2 an hour',
+      'a 3/16 inch gap',
+      'Everything is 1/2 off',
+      '2/3의 확률이에요',
+      'my birthday is 3/15',
+      'my bday is 3/15',
+      'DOB 3/15/1992',
+      'born 3/15/92',
+      '15/3 ok?',
+      'Is 2/30 good?',
+      'Somewhere from 3/15 to 4/20',
+      '2/3 정도 끝났어요',
+      'https://example.com/3/15',
+    ])
+      expect(mon(t), t).toEqual([])
+  })
+
   it('months counted from today', () => {
     expect(mon('How is next month?')).toEqual(['2027-1'])
     expect(mon('이번 달은요?')).toEqual(['2026-12'])

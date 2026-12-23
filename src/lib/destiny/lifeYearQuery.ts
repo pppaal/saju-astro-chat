@@ -181,8 +181,28 @@ const EN_MONTH_NEXT = new RegExp(
 )
 /** 태어난 날을 말하는 자리 — 그 달은 묻는 달이 아니다. */
 const BIRTH_BEFORE =
-  /\b(?:born|birthday|birth\s*date)\b[^.?!]{0,20}$|(?:생일|생년월일|출생)[^.?!]{0,12}$/i
+  /\b(?:born|birthday|b-?day|birth\s*date|dob)\b[^.?!]{0,20}$|(?:생일|생년월일|출생)[^.?!]{0,12}$/i
 const BIRTH_AFTER = /^\s*(?:\d{1,2}\s*일\s*)?(?:생|출생|에?\s*태어)/
+
+/**
+ * 숫자 날짜 — 미국식으로 달이 먼저다: '3/15', '3/15/27', '3/15/2027'. 주소·금액의 일부가 아닐 때만.
+ * 날이 13 이상이면 날짜고, 12 이하면 분수나 점수('1/2 of', '7/10')로도 읽히니 날짜 자리일 때만 받는다.
+ */
+const SLASH_DATE = new RegExp(
+  `(?<![\\d./$€£₩])(0?[1-9]|1[0-2])\\/(0?[1-9]|[12]\\d|3[01])(?:\\/(${YEAR4}|\\d{2}))?(?![\\d/]|\\.\\d)`,
+  'g'
+)
+/** 날이 몇이든 치수나 몫 — '3/16 inch', '1/3 of my salary'('3/5 of next year' 는 날짜다). */
+const SIZE_AFTER =
+  /^\s*(?:%|(?:an?\s+)?(?:cups?|inch(?:es)?|miles?|pounds?|lbs?)\b|of\b(?!\s+(?:next|this|last)\s+year|\s+(?:19|20|21)\d{2}))/i
+/** 날이 12 이하일 때만 분수·점수 — '1/2 the price', '3/4 done', '2/3 정도'. */
+const SHARE_AFTER =
+  /^\s*(?:"|″|(?:done|full|empty|way|off|odds|stars?|points?|hours?)\b|an?\s+(?:hour|day|week|month|year)\b(?!\s+to\b)|the\s+(?:price|cost|size|time|work|money|pay|rent|way|amount)\b|정도|만큼|이상|이하|씩|의)/i
+/** 날짜 자리 — 앞이 문장 처음·'on'·'until'·요일·다른 날짜거나, 뒤가 '?'·시각·다른 날짜·'에/은/까지'. */
+const DATE_SPOT_BEFORE =
+  /(?:^|[.?!:;(\n])\s*$|(?:^|[^a-z])(?:on|by|until|till|since|before|after|from|to|through|between|is|was|about|around|for|this|next|last|and|or|vs\.?|versus|(?:sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?|dates?|days?)[\s,]+(?:the\s+)?$|[-–~,&]\s*$/i
+const DATE_SPOT_AFTER =
+  /^\s*(?:\?|(?:at|or|to|through|until)\s+\d|of\s+(?:next|this|last|\d{4})\b|[-–~]\s*\d|(?:에|까지|부터|은|는|날|일)(?![가-힣])|(?:에|까지|부터|은|는|이후|이전|어때|괜찮))/i
 
 interface MonthHit {
   at: number
@@ -197,6 +217,13 @@ interface MonthHit {
 const shiftMonth = (year: number, month: number, n: number): NamedMonth => {
   const k = year * 12 + (month - 1) + n
   return { year: Math.floor(k / 12), month: (((k % 12) + 12) % 12) + 1 }
+}
+
+/** '27' → 2027. 해마다 표가 앞으로 30년이라, 그보다 먼 해로 읽히면 지난 세기의 해다('92' → 1992). */
+const fullYear = (digits: string, thisYear: number): number => {
+  const n = Number(digits)
+  if (digits.length === 4) return n
+  return 2000 + n > thisYear + 30 ? 1900 + n : 2000 + n
 }
 
 /** 글에 나온 달 — 해가 붙지 않은 달은 year 없이. */
@@ -243,7 +270,7 @@ function monthHits(text: string, today: NamedMonth): MonthHit[] {
     add(m, { month: Number(m[1]), ...(y ? { year: Number(y[1]) } : {}) })
   }
 
-  // 3) 숫자 날짜 — '2027-03', '2027.3.15', '2027/03/15', '3/15/2027'.
+  // 3) 숫자 날짜 — '2027-03', '2027.3.15', '2027/03/15', '3/2027', 그리고 달이 먼저인 '3/15'(SLASH_DATE).
   for (const m of text.matchAll(
     new RegExp(
       `(?<![\\d./-])(${YEAR4})\\s?[-./]\\s?(0?[1-9]|1[0-2])(?!\\d)(?:\\s?[-./]\\s?\\d{1,2}(?!\\d))?`,
@@ -252,9 +279,25 @@ function monthHits(text: string, today: NamedMonth): MonthHit[] {
   ))
     add(m, { year: Number(m[1]), month: Number(m[2]) })
   for (const m of text.matchAll(
-    new RegExp(`(?<![\\d./-])(0?[1-9]|1[0-2])\\/(?:\\d{1,2}\\/)?(${YEAR4})(?!\\d)`, 'g')
+    new RegExp(`(?<![\\d./-])(0?[1-9]|1[0-2])\\/(${YEAR4})(?!\\d)`, 'g')
   ))
     add(m, { year: Number(m[2]), month: Number(m[1]) })
+  for (const m of text.matchAll(SLASH_DATE)) {
+    const at = m.index ?? 0
+    const [month, day] = [Number(m[1]), Number(m[2])]
+    const after = text.slice(at + m[0].length)
+    const isDate =
+      !!m[3] ||
+      (!SIZE_AFTER.test(after) &&
+        (day > 12 ||
+          (!SHARE_AFTER.test(after) &&
+            // 날짜 자리는 바로 앞 낱말로 갈린다 — 긴 글을 처음부터 훑지 않는다.
+            (DATE_SPOT_BEFORE.test(text.slice(Math.max(0, at - 40), at)) ||
+              DATE_SPOT_AFTER.test(after)))))
+    // 2월 30일 같은 날은 없다(2월 29일은 해를 모르니 받는다).
+    if (!isDate || day > new Date(Date.UTC(2000, month, 0)).getUTCDate()) continue
+    add(m, { month, ...(m[3] ? { year: fullYear(m[3], today.year) } : {}) })
+  }
 
   // 4) 오늘에서 센 달 — 'next month', '다음 달', '이번 달', '지난달'.
   const relative: Array<[RegExp, number]> = [
@@ -303,6 +346,9 @@ const RANGE_JOIN =
   /^\s*(?:to|through|thru|until|till|[-–~]|부터|에서)\s*(?:early|mid|late)?[\s-]*$/i
 const KO_RANGE = /(?<!\d)\d{1,2}\s*[~–-]\s*\d{1,2}\s*월/
 
+const sameMonth = (a: MonthHit, b: MonthHit): boolean =>
+  a.month === b.month && (a.year ?? b.year) === (b.year ?? a.year)
+
 /**
  * 글이 짚은 달들(나온 순서, 중복 없음). 해가 붙지 않은 달은 — 같은 글에 해가 있으면 가장 가까운 그 해,
  * 없으면 이어 묻는 해(fallbackYear: 앞 턴이 짚은 한 해), 그것도 없으면 오늘부터 가장 먼저 오는 그 달
@@ -316,9 +362,14 @@ export function mentionedMonths(
   if (!text) return []
   const [ty, tm, td] = opts.today.split('-').map(Number)
   const hits = monthHits(text, { year: ty, month: tm })
-  const isRange = hits.some((h, i) => i > 0 && RANGE_JOIN.test(text.slice(hits[i - 1].end, h.at)))
+  // 두 날이 한 달 안이면('3/15-3/20') 그 달의 날 줄이 답이다 — 달과 달 사이만 구간이다.
+  const isRange = hits.some(
+    (h, i) =>
+      i > 0 && !sameMonth(hits[i - 1], h) && RANGE_JOIN.test(text.slice(hits[i - 1].end, h.at))
+  )
   if (isRange || KO_RANGE.test(text)) return []
-  if (hits.length > 1 && /\bbetween\b/i.test(text.slice(0, hits[0].at))) return []
+  const oneMonth = hits.every((h) => sameMonth(hits[0], h))
+  if (!oneMonth && /\bbetween\b/i.test(text.slice(0, hits[0].at))) return []
   const lateDecember = tm === 12 && td >= 15
   const thisYearOf = (month: number) => (lateDecember && month !== 12 ? ty + 1 : ty)
   const years = singleYears(text)

@@ -120,6 +120,8 @@ export type LifeHouseStatus = 'ok' | 'time-unknown' | 'place-unknown' | 'unavail
 
 export interface LifeMap {
   sources: { saju: boolean; astro: boolean }
+  /** 만 18세 미만에게 연애의 해를 싣지 않으려고 loveYears 가 읽는다. */
+  birthDate?: string
   /** 시기 줄이 읽는 본명 재료(일간·기둥·용신 역할) — 사주가 있을 때만. */
   period?: PeriodNatal
   /** 대운 칸(사주가 있을 때만). */
@@ -335,6 +337,7 @@ export async function buildLifeMap(
 
   return {
     sources,
+    birthDate: person.birthDate,
     ...(period ? { period } : {}),
     cycles,
     milestones,

@@ -23,8 +23,8 @@
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
  *      never reach the user text.
- *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 10900 per
- *      case) and system + cached pair block + first turn (compat <= 15000 per pair).
+ *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 11200 per
+ *      case) and system + cached pair block + first turn (compat <= 15300 per pair).
  *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
  *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
  *  X8  determinism: two different system clocks with the same injected `now` produce
@@ -618,8 +618,11 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * reading's shape, closed on the coming year and left whole decades out. The prompt now has that
  * shape (LIFE MAP cycle by cycle, with ages, years, what each gives and asks). A 10824,
  * D_seoul_late_zi 10776.
+ * 10900 → 11200: one paragraph for people under 18 (≈+265 tokens, the same in every source mode). It
+ * stays in for adults too, because an age can also come up in the chat. Context rows are unchanged and
+ * the system block is prompt-cached. A 11136, D_seoul_late_zi 11088.
  */
-const DESTINY_BUDGET = 10900
+const DESTINY_BUDGET = 11200
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {
@@ -650,8 +653,10 @@ run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, ()
  * ≈1,200 to ≈5,000–5,500 tokens (41 rows, two halves each) and COUPLE MONTHS from ≈480 to ≈1,600.
  * The system prompt gained the weighing order and the years-ahead shape (≈+420). P1 14845, P2 14108.
  * COUPLE YEARS sits in the part that changes only with the saju year, all of it prompt-cached.
+ * 15000 → 15300: the same paragraph for couples, friends and family only (≈+250 tokens). The rows of
+ * two adults are unchanged. P1 15160, P2 14423.
  */
-const COMPAT_BUDGET = 15000
+const COMPAT_BUDGET = 15300
 runCompat(
   `X6 compat token budget (system + cached pair block + first turn) <= ${COMPAT_BUDGET}`,
   () => {

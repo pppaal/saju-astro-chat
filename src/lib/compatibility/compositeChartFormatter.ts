@@ -98,6 +98,8 @@ interface CompositeInput {
   moonRangeB?: MoonDayRange | null
   /** 출력 언어. 'en' 이면 한국어 라벨이 영어 응답에 새지 않게 영어로 렌더. 기본 'ko'. */
   lang?: 'ko' | 'en'
+  /** 친구 · 가족으로만 읽는 두 사람(만 18세가 안 된 사람이 있음) — 해·달 중점을 '결혼점'이라 부르지 않는다. */
+  friends?: boolean
 }
 
 /** composite 내부 aspect 의 범위 줄용 — 메이저 5각. */
@@ -347,8 +349,8 @@ export function formatCompositeChart(input: CompositeInput): string {
       where = zk(signFromLongitude(mp).sign)
     }
     marriagePointLine = L(
-      `[Sun-Moon midpoint = 결혼점·관계 핵점] ${where}`,
-      `[Sun-Moon midpoint = marriage-point / relational core] ${where}`
+      `[Sun-Moon midpoint = ${input.friends ? '' : '결혼점·'}관계 핵점] ${where}`,
+      `[Sun-Moon midpoint = ${input.friends ? '' : 'marriage-point / '}relational core] ${where}`
     )
   }
 
