@@ -87,7 +87,7 @@ describe('EmailCollectionModal', () => {
 
   it('closes on Escape key', () => {
     const { onClose } = renderModal()
-    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(onClose).toHaveBeenCalled()
   })
 

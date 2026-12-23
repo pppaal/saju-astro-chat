@@ -15,6 +15,7 @@ export const CONVERTED_PATHS: readonly `/${string}`[] = [
   '/fortune/*',
   '/free',
   '/policy/*',
+  '/pricing',
 ]
 
 export function isConvertedPath(
