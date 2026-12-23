@@ -202,3 +202,33 @@ describe('birth window: this device keeps an older birthday than the account', (
     expect(shown()).toEqual(FILLED)
   })
 })
+
+describe('birth window: opened to add the birth time', () => {
+  // The way a page opens it that knows everything but the time: the field is empty and ready to type in.
+  const WITHOUT_TIME = { ...SAVED, birthTime: '', birthTimeUnknown: undefined }
+  const timeField = () => screen.getByLabelText<HTMLInputElement>('Birth time')
+
+  it('the account says "time unknown": the field stays ready, and the typed time is saved', async () => {
+    account = { ...ACCOUNT, birthDate: '1991-07-14', birthTime: null, birthTimeUnknown: true }
+    render(hold(true, { initial: WITHOUT_TIME }))
+    // The rest follows the account.
+    await waitFor(() => expect(value('Day')).toBe('14'))
+    expect(timeField().disabled).toBe(false)
+    expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(false)
+
+    fireEvent.change(timeField(), { target: { value: '07:15' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save & start' }))
+    await waitFor(() => expect(saved).toHaveLength(1))
+    expect(saved[0]).toMatchObject({
+      birthDate: '1991-07-14',
+      birthTime: '07:15',
+      birthTimeUnknown: false,
+    })
+  })
+
+  it('the account knows the time by now: it is shown', async () => {
+    account = ACCOUNT
+    render(hold(true, { initial: WITHOUT_TIME }))
+    await waitFor(() => expect(shown()).toEqual(FILLED))
+  })
+})

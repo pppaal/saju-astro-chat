@@ -233,7 +233,12 @@ function BirthInfoWindow({
                 // 저장본이 있으면, 계정의 생일이 빠진 칸 없이 그대로 저장할 수 있을 때만 바꾼다.
                 const complete =
                   me.gender && (me.birthTime || timeUnknown) && (!me.city || me.latitude != null)
-                if (complete || !seed?.birthDate) fill({ ...me, timeUnknown })
+                // 시각 칸만 빈 채로 열렸으면 시각을 넣으러 온 창 — 계정이 '모름'이어도 칸을 다시 잠그지 않는다.
+                const addingTime =
+                  Boolean(seed?.birthDate) && !seed?.birthTime && seed?.birthTimeUnknown !== true
+                if (complete || !seed?.birthDate) {
+                  fill({ ...me, timeUnknown: timeUnknown && !addingTime })
+                }
               }
             }
           }
