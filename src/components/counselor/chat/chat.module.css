@@ -35,14 +35,6 @@ html:has(.screen) {
   min-height: 0;
 }
 
-/* After a crash a notice stands here instead of the thread: as high as its words, and on a low screen it
-   moves by itself. */
-.main > :not(.bar, .thread, .composer) {
-  align-self: start;
-  max-height: calc(100% - 2 * var(--site-gap-5));
-  overflow-y: auto;
-}
-
 .unseen {
   position: absolute;
   width: 1px;
