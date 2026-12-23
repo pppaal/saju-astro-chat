@@ -129,6 +129,22 @@ describeRealEphemeris('POST /api/compatibility/couple', () => {
     expect(labels).toContain('Zoë b Ōno b')
   })
 
+  it.each([
+    ['maya', 'Maya'],
+    ['mary-ann lee', 'Mary-Ann Lee'],
+    ['o’neil', 'O’Neil'],
+    ["d'angelo", "D'Angelo"],
+    ['JJ', 'JJ'],
+    ['지우', '지우'],
+    ['j.', 'J.'],
+    ['...', null],
+    ['{&}', null],
+  ])('reads the typed name %s as %s', async (typed, name) => {
+    const { data } = await report(asks({ first: { ...MAYA, name: typed } }))
+    expect(data.report?.people.map((person) => person.name)).toContain(name)
+    expect(JSON.stringify(data.report)).not.toContain('..')
+  })
+
   it.each(['dating', 'married', 'crush'] as const)(
     'gives an adult no "%s" report about somebody under 18',
     async (kind) => {

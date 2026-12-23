@@ -18,13 +18,22 @@ const NAME_LENGTH = 40
 const FIRST_ZONE_MS = 14 * 60 * 60 * 1000
 const hasBegun = (date: string) => Date.parse(date) <= Date.now() + FIRST_ZONE_MS
 
+/** Whoever types "maya" or "o'neil" still reads a proper name in every sentence. "JJ" stays "JJ". */
+const withCapitals = (name: string) =>
+  name === name.toLowerCase()
+    ? name.replace(/(^[dlo]['’]|^|[ -])(?=\p{Script=Latin})\p{Ll}/gu, (start) =>
+        start.toUpperCase()
+      )
+    : name
+
 /** Letters of every script, digits and what stands inside a name. Drops line breaks and pictures. */
 const nameSchema = z
   .string()
   .max(200)
   .transform((name) => {
     const letters = name.replace(/[^\p{L}\p{M}\p{N} .,'’&-]+/gu, ' ').replace(/\s+/g, ' ')
-    return letters.trim().slice(0, NAME_LENGTH).trim() || null
+    const short = letters.trim().slice(0, NAME_LENGTH).trim()
+    return /[\p{L}\p{N}]/u.test(short) ? withCapitals(short) : null
   })
 
 export const personSchema = z.object({

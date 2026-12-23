@@ -33,8 +33,8 @@ function withParticle(word: string, particle: string): string {
   return word + (endsInVowel ? PARTICLES[particle] : particle)
 }
 
-/** A quote that ends its own sentence takes no second period: "... asks, “Is it done yet?”" */
-const oneStop = (text: string) => text.replace(/([.?!]”)[.,]/g, '$1')
+/** One period is enough after a name like "J." and after a quote that ends its own sentence. */
+const oneStop = (text: string) => text.replace(/\.{2,}/g, '.').replace(/([.?!]”)[.,]/g, '$1')
 
 function fillOne(text: string, holes: Holes, language: 'en' | 'ko', inside: boolean): string {
   let out = ''
