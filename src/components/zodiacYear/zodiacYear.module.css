@@ -266,7 +266,7 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--site-gap-2) var(--site-gap-4);
-  margin: 0;
+  margin: var(--site-gap-3) 0 0;
 }
 
 .calendars > div {
