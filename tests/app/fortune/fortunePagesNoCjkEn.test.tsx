@@ -154,7 +154,7 @@ describe('KO keeps the day hanja exactly as before', () => {
     const { container } = await renderIndex()
     const span = container.querySelector('span[title="오늘의 일진(한자)"]')
     expect(span?.textContent).toBe('(乙丑)')
-    expect(span?.parentElement?.textContent).toBe(
+    expect(span?.closest('p')?.textContent).toBe(
       '2026년 12월 17일 · 오늘은 음의 나무 소의 날 (乙丑)'
     )
   })
@@ -164,6 +164,6 @@ describe('KO keeps the day hanja exactly as before', () => {
     const { container } = await renderAnimal('ox')
     const span = container.querySelector('span[title="오늘의 일진(한자)"]')
     expect(span?.textContent).toBe('(乙丑)')
-    expect(span?.parentElement?.textContent).toMatch(/· 오늘은 .+의 날 \(乙丑\)$/)
+    expect(span?.closest('p')?.textContent).toMatch(/· 오늘은 .+의 날 \(乙丑\)$/)
   })
 })

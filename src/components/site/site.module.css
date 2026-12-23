@@ -43,7 +43,6 @@
   flex-direction: column;
   width: 100%;
   min-height: 100dvh;
-  padding-top: var(--inapp-notice-h, 0px);
 }
 
 .main {
@@ -732,11 +731,6 @@
   background-color: var(--site-shade);
 }
 
-/* Below the notice that some apps need above it (InAppBrowserNotice). */
-.overlay.overlay {
-  top: var(--inapp-notice-h, 0px);
-}
-
 .overlay:focus {
   outline: none !important;
 }
@@ -898,7 +892,7 @@
 
 .toasts {
   position: fixed;
-  top: calc(var(--site-gap-3) + var(--inapp-notice-h, 0px) + env(safe-area-inset-top));
+  top: calc(var(--site-gap-3) + env(safe-area-inset-top));
   right: 0;
   left: 0;
   z-index: var(--z-toast);
