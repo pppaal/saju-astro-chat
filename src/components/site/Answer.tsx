@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Prose } from './Prose'
 import { SmartLink } from './SmartLink'
+import styles from './Answer.module.css'
 
 /** A paragraph, or a list of short points. A link stands in the words: 'See the [prices](/pricing).' */
 export type AnswerBlock = string | readonly string[]
@@ -44,9 +45,9 @@ function line(text: string, mark: string): string {
 }
 
 function withLinks(text: string): ReactNode[] {
-  return pieces(text).map(({ words, href }) =>
+  return pieces(text).map(({ words, href }, _, all) =>
     href ? (
-      <SmartLink key={href} href={href}>
+      <SmartLink key={href} href={href} className={all.length === 1 ? styles.whole : undefined}>
         {words}
       </SmartLink>
     ) : (
