@@ -206,9 +206,9 @@ describe('bottom cards step aside while typing in the home composer', () => {
 
   // 두 안내는 같은 자리(화면 아래)에 뜬다 — 같이 뜨면 쿠키 배너가 설치 안내의
   // "나중에"/닫기 버튼을 덮었다. 동의 배너가 먼저, 설치 안내는 그동안 기다린다.
-  it('shows one bottom card at a time: the install card waits for the cookie banner', () => {
+  it('shows one bottom card at a time: every other card waits for the cookie banner', () => {
     expect(css).toMatch(
-      /html:has\(\[data-bottom-card='consent'\]\) \[data-bottom-card='install'\]\s*{\s*display:\s*none;/
+      /html:has\(\[data-bottom-card='consent'\]\) \[data-bottom-card\]:not\(\[data-bottom-card='consent'\]\)\s*{\s*display:\s*none;/
     )
   })
 })

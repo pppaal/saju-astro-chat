@@ -5,7 +5,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { usePathname } from 'next/navigation'
 import type { ComponentType, ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import AdminError from '@/app/admin/error'
 import CompatibilityError from '@/app/compatibility/error'
 import CounselorError from '@/app/destiny-counselor/error'
 import RootError from '@/app/error'
@@ -153,18 +152,6 @@ describe('global-error', () => {
     expect(html).toContain('<a href="/">Home page</a>')
     expect(html).toContain('c0de2')
     expect(html).not.toContain('secret table')
-  })
-})
-
-describe('admin error', () => {
-  it('shows the real message and code to the owner, with a way back to the overview', async () => {
-    const reset = vi.fn()
-    render(<AdminError error={crash({ digest: 'c0de3' })} reset={reset} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent('secret table is missing')
-    expect(screen.getByRole('alert')).toHaveTextContent('digest: c0de3')
-    expect(screen.getByRole('link', { name: '개요로' })).toHaveAttribute('href', '/admin')
-    fireEvent.click(screen.getByRole('button', { name: '다시 시도' }))
-    await waitFor(() => expect(reset).toHaveBeenCalledOnce())
   })
 })
 

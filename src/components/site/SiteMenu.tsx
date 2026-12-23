@@ -15,7 +15,7 @@ import styles from './site.module.css'
 const LOGIN_PANEL_ID = 'site-menu-login'
 
 /** The menu: our services, the visitor's own things, then the small links. */
-export function SiteMenu({ locale, onClose }: { locale: SiteLocale; onClose: () => void }) {
+export default function SiteMenu({ locale, onClose }: { locale: SiteLocale; onClose: () => void }) {
   const { isAuthed, userName, loginPanelOpen, openLoginPanel, accountLinks, signOutNow } =
     useMenuAccount(true, onClose)
   const { setLocale } = useI18n()
