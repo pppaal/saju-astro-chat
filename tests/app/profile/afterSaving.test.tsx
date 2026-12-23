@@ -4,7 +4,16 @@
  *
  * Like savedBirthDetails.test.tsx it knows nothing about the look. Made-up member.
  */
-import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  configure,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ProfilePage from '@/app/profile/page'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -82,8 +91,14 @@ const openWindow = () =>
         .forEach((button) => fireEvent.click(button))
     expect(time()).not.toBeNull()
   })
+/** The button that belongs to the birth time. A page may have other things to save. */
+const saveButton = () => {
+  let box: HTMLElement = time()!
+  while (!within(box).queryAllByRole('button', { name: /^save/i }).length) box = box.parentElement!
+  return within(box).getByRole('button', { name: /^save/i })
+}
 const save = async () => {
-  fireEvent.click(screen.getAllByRole('button', { name: /^save/i })[0])
+  fireEvent.click(saveButton())
   await waitFor(() => expect(time()).toBeNull())
 }
 
