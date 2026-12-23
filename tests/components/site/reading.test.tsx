@@ -91,7 +91,7 @@ describe('lists', () => {
     rerender(<ReadList items={items} as="h2" />)
     expect(row().closest('h2')).toBeTruthy()
     rerender(<NameList items={[{ href: '/blog/a', label: 'Gapja', note: 'Wood Rat' }]} />)
-    expect(screen.getByRole('link').textContent).toBe('GapjaWood Rat')
+    expect(screen.getByRole('link').textContent).toBe('Gapja Wood Rat')
   })
 })
 

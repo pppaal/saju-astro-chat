@@ -14,8 +14,7 @@ export function NameList({ items }: { items: readonly NameListItem[] }) {
       {items.map(({ href, label, note }) => (
         <li key={`${href} ${label}`}>
           <SmartLink href={href}>
-            {label}
-            {note && <span>{note}</span>}
+            {label} {note && <span>{note}</span>}
           </SmartLink>
         </li>
       ))}
