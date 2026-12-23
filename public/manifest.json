@@ -1,7 +1,7 @@
 {
   "name": "DestinyPal - AI Fortune & Astrology",
   "short_name": "DestinyPal",
-  "description": "Your good days and take-it-easy days from your birth date, by Korean saju and Western astrology.",
+  "description": "Your saju (Korean astrology) and your birth chart, read together. Ask a question, draw tarot cards, compare two people, and see your good days.",
   "start_url": "/",
   "id": "/",
   "display": "standalone",

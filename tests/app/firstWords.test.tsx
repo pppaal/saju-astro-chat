@@ -6,7 +6,7 @@
  *
  * @vitest-environment node
  */
-import type { ReactElement, ReactNode } from 'react'
+import { Suspense, type ReactElement, type ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -67,19 +67,25 @@ describe('the first answer of the server', () => {
     expect(html).toContain('A destiny timeline from your birth date')
   })
 
-  it('/destiny shows the waiting screen only when there is something to work out', async () => {
-    const { default: page } = await import('@/app/destiny/page')
-    const { default: DestinyShellSkeleton } =
-      await import('@/components/calendar/DestinyShellSkeleton')
-    const fallbackOf = async (sp: Record<string, string>) =>
-      (
-        (await (page as Page)({ searchParams: Promise.resolve(sp) })) as ReactElement<{
-          fallback?: ReactElement
-        }>
-      )?.props.fallback?.type
-    expect(await fallbackOf({})).toBeUndefined()
-    expect(await fallbackOf({ date: '1992-03-15' })).toBe(DestinyShellSkeleton)
+  /** Does the page put a waiting screen around its slow part? */
+  const waits = async (page: Page, sp: Record<string, string>) => {
+    const el = (await page({ searchParams: Promise.resolve(sp) })) as ReactElement<{
+      fallback?: ReactNode
+    }>
+    return el.type === Suspense && Boolean(el.props.fallback)
+  }
+
+  it('/integrated-report shows a waiting screen only when there is something to work out', async () => {
+    const page = (await import('@/app/(main)/integrated-report/page')).default as Page
+    expect(await waits(page, {})).toBe(false)
+    expect(await waits(page, { date: '1992-03-15' })).toBe(true)
+  })
+
+  it('/destiny shows a waiting screen only when there is something to work out', async () => {
+    const page = (await import('@/app/destiny/page')).default as Page
+    expect(await waits(page, {})).toBe(false)
+    expect(await waits(page, { date: '1992-03-15' })).toBe(true)
     visitor.session = { user: { id: 'test' } }
-    expect(await fallbackOf({})).toBe(DestinyShellSkeleton)
+    expect(await waits(page, {})).toBe(true)
   })
 })

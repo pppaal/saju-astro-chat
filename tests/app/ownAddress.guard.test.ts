@@ -156,7 +156,11 @@ const addressOf = (route: string, params: Record<string, string>) =>
     BASE
   ).href
 
-const PAGES = findPages().filter((page) => !page.route.startsWith('/admin'))
+const ALL_PAGES = findPages().filter((page) => !page.route.startsWith('/admin'))
+/** A new page with a changing part needs an example. The first test below says which one is missing. */
+const hasExample = ({ route }: Page) =>
+  !route.includes('[') || route in EXAMPLES || FORWARDS.includes(route)
+const PAGES = ALL_PAGES.filter(hasExample)
 const data = new Map<string, PageData>()
 
 beforeAll(async () => {
@@ -164,11 +168,10 @@ beforeAll(async () => {
 }, 120_000)
 
 describe('every public page names itself', () => {
-  it('finds the pages', () => {
-    expect(PAGES.length).toBeGreaterThan(35)
-    const changing = PAGES.map((page) => page.route).filter((route) => route.includes('['))
-    const known = [...Object.keys(EXAMPLES), ...FORWARDS]
-    expect(changing.filter((route) => !known.includes(route))).toEqual([])
+  it('finds the pages, and an example of every page with a changing part', () => {
+    expect(ALL_PAGES.length).toBeGreaterThan(35)
+    const missing = ALL_PAGES.filter((page) => !hasExample(page)).map((page) => page.route)
+    expect(missing, 'write one real address into EXAMPLES at the top').toEqual([])
   })
 
   it('has its own address, or a do-not-show tag and no address of another page', () => {
