@@ -1,6 +1,16 @@
 import { Metadata } from 'next'
-import BlogClient from './BlogClient'
+import { getServerLocale } from '@/components/seo/SEO'
+import { Accordion } from '@/components/site/Accordion'
+import { NameList } from '@/components/site/NameList'
+import { NextStep } from '@/components/site/NextStep'
+import { ReadList } from '@/components/site/ReadList'
+import { Section } from '@/components/site/Section'
+import { SitePage } from '@/components/site/SitePage'
+import { TextLink } from '@/components/site/TextLink'
+import { blogPosts } from '@/data/blog-posts'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
+import { groupPosts, postArt, shortName, type PostGroup } from './posts'
+import { BLOG_WORDS } from './words'
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -54,6 +64,59 @@ export const metadata: Metadata = {
   },
 }
 
-export default function BlogPage() {
-  return <BlogClient />
+export default async function BlogPage() {
+  const locale = await getServerLocale()
+  const w = BLOG_WORDS[locale]
+  const { guides, cards, pillars } = groupPosts(blogPosts)
+  const folds = (groups: PostGroup[]) => (
+    <Accordion
+      items={groups.map(({ id, posts }) => ({
+        title: `${w.groups[id]} (${posts.length})`,
+        body: (
+          <NameList
+            items={posts.map((post) => ({
+              href: `/blog/${post.slug}`,
+              ...shortName(post, locale),
+            }))}
+          />
+        ),
+      }))}
+    />
+  )
+
+  return (
+    <SitePage
+      locale={locale}
+      title={w.title}
+      lead={w.lead}
+      art="book"
+      intro={
+        <p>
+          {w.jump.before}
+          <TextLink href="#tarot-cards">{w.jump.cards}</TextLink>
+          {w.jump.between}
+          <TextLink href="#day-pillars">{w.jump.pillars}</TextLink>
+          {w.jump.after}
+        </p>
+      }
+    >
+      <ReadList
+        as="h2"
+        items={guides.map((post) => ({
+          href: `/blog/${post.slug}`,
+          title: locale === 'ko' ? post.titleKo : post.title,
+          facts: `${locale === 'ko' ? post.categoryKo : post.category} · ${w.minutes(post.readTime)}`,
+          text: locale === 'ko' ? post.excerptKo : post.excerpt,
+          art: postArt(post),
+        }))}
+      />
+      <Section title={w.cards.title} lead={w.cards.lead} id="tarot-cards">
+        {folds(cards)}
+      </Section>
+      <Section title={w.pillars.title} lead={w.pillars.lead} id="day-pillars">
+        {folds(pillars)}
+      </Section>
+      <NextStep topic="calendar" locale={locale} wide />
+    </SitePage>
+  )
 }
