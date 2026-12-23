@@ -69,8 +69,8 @@
   }
 }
 
-/* A page in this look. [data-paper] is in the <head> of every converted path (PaperMark) and on the
-   root of every SitePage, so paper reaches all four edges, scrollbar included, from the first paint.
+/* A page in this look. [data-paper] is in the <head> of every such page (PaperMark) and on the root
+   of every SitePage, so paper reaches all four edges, scrollbar included, from the first paint.
    !important: the root layout writes the old dark ground into <html style>. */
 html:has([data-paper]) {
   color-scheme: light !important;

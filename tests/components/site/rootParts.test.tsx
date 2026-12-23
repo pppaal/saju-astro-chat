@@ -2,7 +2,7 @@ import { cleanup, render } from '@testing-library/react'
 import { usePathname } from 'next/navigation'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isConvertedPath } from '@/components/site/convertedPaths'
-import { OldShell, PaperMark, RootMain } from '@/components/site/RootParts'
+import { OldShell, PaperHead, RootMain } from '@/components/site/RootParts'
 import { SiteMain } from '@/components/site/SiteMain'
 
 vi.mock('next/navigation', () => ({ usePathname: vi.fn() }))
@@ -38,13 +38,14 @@ describe('isConvertedPath', () => {
 /** The body of the root layout, in short. */
 const Layout = ({ children }: { children: React.ReactNode }) => (
   <>
-    <PaperMark />
+    <PaperHead />
     <OldShell>
       <div data-testid="old-header" />
     </OldShell>
     <RootMain>{children}</RootMain>
   </>
 )
+/** Browsers take the first one. */
 const mark = () => document.querySelector('meta[name="theme-color"]')
 
 describe('root layout', () => {
@@ -70,7 +71,7 @@ describe('root layout', () => {
     expect(document.querySelector('main#main-content')?.textContent).toBe('text')
   })
 
-  it('an error page in our look on an old path does not add a second main', () => {
+  it('an error page in our look on an old path: paper, and no second main', () => {
     vi.mocked(usePathname).mockReturnValue('/tarot')
     render(
       <Layout>
@@ -79,5 +80,7 @@ describe('root layout', () => {
     )
     expect(document.querySelectorAll('main')).toHaveLength(1)
     expect(document.querySelectorAll('#main-content')).toHaveLength(1)
+    expect(mark()?.getAttribute('content')).toBe('#f3ede1')
+    expect(mark()?.hasAttribute('data-paper')).toBe(true)
   })
 })

@@ -5,7 +5,10 @@
 // Every other path stays exactly as it was. Add a path in the same commit that converts its page.
 
 /** '/contact' is that page only. '/policy/*' is /policy and everything below it. */
-export const CONVERTED_PATHS: readonly `/${string}`[] = ['/contact']
+export const CONVERTED_PATHS: readonly `/${string}`[] = [
+  // One per line, in alphabetical order.
+  '/contact',
+]
 
 export function isConvertedPath(
   pathname: string | null | undefined,

@@ -16,18 +16,14 @@ export const MAIN_ID = 'main-content'
 const OLD_GROUND = '#07091a'
 
 /**
- * The browser bar colour, in the <head> of every page. On a converted path it also carries
- * [data-paper], which tokens.css reads to lay the paper ground before anything is painted.
+ * Paper for the browser bar, and the [data-paper] that tokens.css reads to lay the paper ground.
+ * React puts it in the <head> wherever it is rendered, so it is there before anything is painted.
  */
-export function PaperMark() {
-  const paper = isConvertedPath(usePathname())
-  return (
-    <meta
-      name="theme-color"
-      content={paper ? PAPER : OLD_GROUND}
-      data-paper={paper ? '' : undefined}
-    />
-  )
+export const PaperMark = () => <meta name="theme-color" content={PAPER} data-paper="" />
+
+/** In the <head> of the root layout. On an old path RootMain sets the old bar colour. */
+export function PaperHead() {
+  return isConvertedPath(usePathname()) ? <PaperMark /> : null
 }
 
 /** Holds the old header, footer, stars and back button: gone on a converted path, untouched elsewhere. */
@@ -51,6 +47,8 @@ export function RootMain({ children }: { children: ReactNode }) {
   return (
     <RootHasMain.Provider value={true}>
       <main id={MAIN_ID}>{children}</main>
+      {/* After the page: when the page is an error screen on paper, its PaperMark comes first and wins. */}
+      <meta name="theme-color" content={OLD_GROUND} />
     </RootHasMain.Provider>
   )
 }
