@@ -106,7 +106,8 @@
   margin-top: var(--site-gap-1);
 }
 
-.note > button {
+.note > button,
+.note > button + p {
   margin-top: var(--site-gap-3);
 }
 

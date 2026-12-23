@@ -113,9 +113,7 @@
   "auth": {
     "signInRequired": "로그인이 필요합니다",
     "signInDescription": "계속하려면 로그인해 주세요.",
-    "signIn": "로그인",
-    "inAppBrowserBlockedTitle": "이 앱 안에서는 Google 로그인이 안 돼요.",
-    "inAppBrowserBlockedGuide": "이 페이지를 Chrome이나 Safari에서 열면 Google로 로그인할 수 있어요."
+    "signIn": "로그인"
   },
   "consent": {
     "title": "서비스 사용 분석 동의",

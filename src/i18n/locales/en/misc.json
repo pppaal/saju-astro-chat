@@ -113,9 +113,7 @@
   "auth": {
     "signInRequired": "Sign in required",
     "signInDescription": "Please sign in to continue.",
-    "signIn": "Sign in",
-    "inAppBrowserBlockedTitle": "Google sign-in doesn’t work inside this app.",
-    "inAppBrowserBlockedGuide": "Open this page in Chrome or Safari to sign in with Google."
+    "signIn": "Sign in"
   },
   "consent": {
     "title": "Help us improve",
