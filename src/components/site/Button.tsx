@@ -22,7 +22,8 @@ const KIND: Record<ButtonKind, string> = {
   quiet: styles.buttonQuiet,
 }
 
-function look({ kind = 'main', wide, compact }: Omit<ButtonLook, 'children'>): string {
+/** The class names alone, for the sign-in panel, which the old screens dress in their own way. */
+export function buttonLook({ kind = 'main', wide, compact }: Omit<ButtonLook, 'children'>): string {
   return [styles.button, KIND[kind], wide && styles.buttonWide, compact && styles.buttonCompact]
     .filter(Boolean)
     .join(' ')
@@ -54,7 +55,7 @@ export function Button({
       type={type}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
-      className={look({ kind, wide, compact })}
+      className={buttonLook({ kind, wide, compact })}
     >
       {busy && busyLabel ? busyLabel : children}
     </button>
@@ -103,7 +104,7 @@ export interface ButtonLinkProps extends ButtonLook {
 /** Looks like a button, goes somewhere. */
 export function ButtonLink({ kind, wide, compact, children, ...link }: ButtonLinkProps) {
   return (
-    <SmartLink {...link} className={look({ kind, wide, compact })}>
+    <SmartLink {...link} className={buttonLook({ kind, wide, compact })}>
       {children}
     </SmartLink>
   )

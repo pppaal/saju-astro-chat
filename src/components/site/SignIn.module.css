@@ -1,0 +1,131 @@
+/* The sign-in panel on paper. Buttons come from Button.tsx, fields from Field.module.css. */
+
+.panel {
+  display: grid;
+  gap: var(--site-gap-4);
+  max-width: 27rem;
+}
+
+/* The terms: the whole line can be tapped. */
+.terms {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: var(--site-gap-3);
+  align-items: center;
+  min-height: 48px;
+  color: var(--site-ink-2);
+  font-size: var(--site-text-small);
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+/* The real box stays where the drawn one is, so a screen reader finds it by touch, too. */
+.tick {
+  position: absolute;
+  top: calc(50% - 13px);
+  left: 0;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.box {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--site-ink);
+  border-radius: var(--site-corner);
+  color: var(--site-paper);
+}
+
+.box > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.ticked {
+  background: var(--site-ink);
+}
+
+.tick:focus-visible + .box {
+  outline: 3px solid var(--site-seal);
+  outline-offset: 3px;
+}
+
+.missed > .box {
+  border-color: var(--site-seal-deep);
+}
+
+.termsNote {
+  margin-top: calc(-1 * var(--site-gap-2));
+  color: var(--site-seal-deep);
+  font-size: var(--site-text-small);
+}
+
+.provider {
+  gap: 10px;
+}
+
+.provider > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.or {
+  display: flex;
+  align-items: center;
+  gap: var(--site-gap-3);
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+.line {
+  flex: 1;
+  border-top: var(--site-line-thin);
+}
+
+.note {
+  padding: var(--site-gap-4);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  font-size: var(--site-text-small);
+}
+
+.noteTitle {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.noteText {
+  margin-top: var(--site-gap-1);
+}
+
+.note > button {
+  margin-top: var(--site-gap-3);
+}
+
+.hint {
+  font-size: var(--site-text-small);
+}
+
+.problem {
+  color: var(--site-seal-deep);
+  font-size: var(--site-text-small);
+}
+
+.code {
+  letter-spacing: 0.35em;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--site-gap-4);
+}

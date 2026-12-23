@@ -9,6 +9,9 @@ import styles from './site.module.css'
 
 export interface DialogProps {
   title: string
+  /** What happened or what is asked. A screen reader reads it out together with the title. */
+  text?: ReactNode
+  /** Anything more: fields, boxes to tick, a list. Read out as a whole only when there is no `text`. */
   children?: ReactNode
   /** One or two <Button>s. The safe choice comes last and is 'second' or 'quiet'. */
   actions: ReactNode
@@ -19,13 +22,13 @@ export interface DialogProps {
 }
 
 /** A small sheet that asks or tells one thing. Render it only while it is open. */
-export function Dialog({ title, children, actions, onClose, cross }: DialogProps) {
+export function Dialog({ title, text, children, actions, onClose, cross }: DialogProps) {
   const id = useId()
   return (
     <Overlay
       place="middle"
       labelledBy={`${id}-title`}
-      describedBy={children ? `${id}-text` : undefined}
+      describedBy={text || children ? `${id}-text` : undefined}
       onClose={onClose}
     >
       {cross && (
@@ -38,8 +41,13 @@ export function Dialog({ title, children, actions, onClose, cross }: DialogProps
       <h2 id={`${id}-title`} className={styles.h3}>
         {title}
       </h2>
+      {text && (
+        <p id={`${id}-text`} className={styles.dialogText}>
+          {text}
+        </p>
+      )}
       {children && (
-        <div id={`${id}-text`} className={styles.dialogText}>
+        <div id={text ? undefined : `${id}-text`} className={styles.dialogText}>
           {children}
         </div>
       )}
@@ -122,9 +130,7 @@ export function useDialog(locale: SiteLocale): {
         <Button onClick={() => settle(true)}>{ask.ok ?? (ko ? '확인' : 'OK')}</Button>
       )
     dialog = (
-      <Dialog title={ask.title} actions={actions} onClose={() => settle(false)}>
-        {ask.text && <p>{ask.text}</p>}
-      </Dialog>
+      <Dialog title={ask.title} text={ask.text} actions={actions} onClose={() => settle(false)} />
     )
   }
 

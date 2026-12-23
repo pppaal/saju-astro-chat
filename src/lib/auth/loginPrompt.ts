@@ -69,12 +69,39 @@ export interface LoginPromptCopy {
   note: string
 }
 
+/**
+ * 쓰는 도중 로그인이 끝난 사람(기한 만료, 다른 탭에서 로그아웃) — 이미 계정이 있으니 가입 보너스
+ * 이야기는 하지 않는다. 저장·이어짐 약속은 아래 loginPromptCopy 와 같은 자리에서만 한다.
+ */
+function sessionEndedCopy(context: LoginPromptContext, ko: boolean): LoginPromptCopy {
+  const body =
+    context === 'counselor' || context === 'compatibility'
+      ? ko
+        ? '질문은 저장해 뒀어요. 다시 로그인하면 바로 보내 드려요.'
+        : 'Your question is saved. Sign in again and we’ll send it for you.'
+      : context === 'tarot' || context === 'tarot_cards'
+        ? ko
+          ? '다시 로그인하면 바로 리딩으로 돌아가요.'
+          : 'Sign in again and we’ll take you right back to your reading.'
+        : ko
+          ? '계속하려면 다시 로그인해 주세요.'
+          : 'Please sign in again to go on.'
+  return {
+    title: ko ? '로그아웃됐어요' : 'You’ve been signed out',
+    body,
+    note: ko
+      ? '크레딧과 저장된 리딩은 계정에 그대로 있어요.'
+      : 'Your credits and saved readings stay with your account.',
+  }
+}
+
 export function loginPromptCopy(
   context: LoginPromptContext,
   locale: 'ko' | 'en',
-  opts: { inApp?: boolean } = {}
+  opts: { inApp?: boolean; ended?: boolean } = {}
 ): LoginPromptCopy {
   const ko = locale === 'ko'
+  if (opts.ended) return sessionEndedCopy(opts.inApp ? 'generic' : context, ko)
   const n = SIGNUP_BONUS_CREDITS
   const note = ko
     ? `가입 크레딧은 ${SIGNUP_BONUS_VALID_DAYS}일간 유효해요.`

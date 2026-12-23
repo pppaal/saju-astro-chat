@@ -114,8 +114,8 @@
     "signInRequired": "로그인이 필요합니다",
     "signInDescription": "계속하려면 로그인해 주세요.",
     "signIn": "로그인",
-    "inAppBrowserBlockedTitle": "이 화면에서는 Google 로그인이 차단됩니다.",
-    "inAppBrowserBlockedGuide": "오른쪽 위 메뉴(⋮ 또는 ⋯)에서 \"다른 브라우저로 열기\"를 선택해 Chrome 또는 Safari로 열어 주세요."
+    "inAppBrowserBlockedTitle": "이 앱 안에서는 Google 로그인이 안 돼요.",
+    "inAppBrowserBlockedGuide": "이 페이지를 Chrome이나 Safari에서 열면 Google로 로그인할 수 있어요."
   },
   "consent": {
     "title": "서비스 사용 분석 동의",
@@ -152,7 +152,7 @@
     "installDescription": "브라우저보다 빠르게 열리고, 알림으로 새 답변을 받아볼 수 있어요.",
     "installButton": "설치",
     "iosGuide": "하단 공유 버튼(↑) → \"홈 화면에 추가\" 를 눌러 주세요.",
-    "loginWarningTitle": "앱에서 Google 로그인 후 돌아오지 못할 수 있어요.",
-    "loginWarningGuide": "로그인이 안 되면 링크를 복사해 Chrome / Safari 브라우저에서 열고 로그인해 주세요. 한 번 로그인하면 앱에서도 그대로 유지됩니다."
+    "loginWarningTitle": "Google 로그인 뒤 이 앱으로 돌아오지 못할 수 있어요.",
+    "loginWarningGuide": "그럴 땐 이 링크를 복사해 Chrome이나 Safari에서 로그인해 주세요."
   }
 }

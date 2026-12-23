@@ -732,6 +732,11 @@
   background-color: var(--site-shade);
 }
 
+/* Below the notice that some apps need above it (InAppBrowserNotice). */
+.overlay.overlay {
+  top: var(--inapp-notice-h, 0px);
+}
+
 .overlay:focus {
   outline: none !important;
 }
@@ -757,14 +762,15 @@
   margin-top: var(--site-gap-3);
 }
 
+/* What went wrong with the answer, said inside the window. */
+.dialogText > [role='alert'] {
+  color: var(--site-seal-deep);
+}
+
 /* The title runs around it. */
 .dialogCross {
   float: right;
   margin: -11px -11px 0 var(--site-gap-2);
-}
-
-.overlay.side {
-  top: var(--inapp-notice-h, 0px);
 }
 
 .side > .sheet {
@@ -838,41 +844,6 @@
   .smallLinks a:hover {
     color: var(--site-seal-deep);
   }
-}
-
-/* The sign-in panel is still shared with the old screens. Here it only gets our sizes and colours;
-   what it says and what it asks for stay as they are. */
-.menuSignIn > .loginPanel {
-  gap: var(--site-gap-4);
-  padding: var(--site-gap-4);
-  border: var(--site-line);
-  border-radius: var(--site-corner);
-  background: var(--site-sheet);
-}
-
-.menuSignIn > .loginPanel :is(p, label, label > span, a, button) {
-  font-size: var(--site-text-small);
-  line-height: 1.45;
-}
-
-.menuSignIn > .loginPanel a {
-  color: var(--site-ink);
-}
-
-.menuSignIn > .loginPanel label > span[aria-hidden] {
-  width: 24px;
-  height: 24px;
-  border: 2px solid var(--site-ink);
-  border-radius: 3px;
-}
-
-.menuSignIn > .loginPanel > button {
-  min-height: 54px;
-  border: 2px solid var(--site-ink);
-  border-radius: var(--site-corner);
-  background: var(--site-sheet);
-  color: var(--site-ink);
-  font-weight: 600;
 }
 
 /* ---------- Loading ---------- */

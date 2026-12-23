@@ -114,8 +114,8 @@
     "signInRequired": "Sign in required",
     "signInDescription": "Please sign in to continue.",
     "signIn": "Sign in",
-    "inAppBrowserBlockedTitle": "Google sign-in is blocked in this view.",
-    "inAppBrowserBlockedGuide": "Open this page in Chrome or Safari (via the top-right menu → \"Open in browser\") to continue."
+    "inAppBrowserBlockedTitle": "Google sign-in doesn’t work inside this app.",
+    "inAppBrowserBlockedGuide": "Open this page in Chrome or Safari to sign in with Google."
   },
   "consent": {
     "title": "Help us improve",
@@ -152,7 +152,7 @@
     "installDescription": "Opens faster than the browser, and you can get answer notifications.",
     "installButton": "Install",
     "iosGuide": "Tap the share icon (↑) below → \"Add to Home Screen\".",
-    "loginWarningTitle": "Google sign-in from the installed app may not return correctly.",
-    "loginWarningGuide": "If sign-in fails, copy this link and open it in Chrome / Safari to log in. The session will carry back into the app."
+    "loginWarningTitle": "Google may not bring you back to this app.",
+    "loginWarningGuide": "If that happens, copy this link and sign in with Chrome or Safari instead."
   }
 }

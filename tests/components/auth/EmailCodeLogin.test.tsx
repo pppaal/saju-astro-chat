@@ -39,6 +39,7 @@ vi.mock('@/i18n/I18nProvider', () => ({
 import { signIn } from 'next-auth/react'
 import GoogleLoginPanel from '@/components/auth/GoogleLoginPanel'
 import EmailCodeLogin from '@/components/auth/EmailCodeLogin'
+import { OLD_LOGIN_LOOK } from '@/components/auth/loginLooks'
 import { LOGIN_INTENT_EVENT } from '@/lib/auth/loginIntent'
 
 const INSTAGRAM_IOS_UA =
@@ -182,7 +183,7 @@ describe('EmailCodeLogin flow', () => {
         <EmailCodeLogin
           locale="en"
           callbackUrl={callbackUrl}
-          variant="light"
+          look={OLD_LOGIN_LOOK.light}
           primary={primary}
           requireConsent={requireConsent}
         />
