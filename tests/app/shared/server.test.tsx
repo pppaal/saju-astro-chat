@@ -1,6 +1,7 @@
 /** /shared/[id] as the server sends it: somebody on a slow phone reads it before any script runs. */
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const find = vi.hoisted(() => vi.fn())
 const rateLimit = vi.hoisted(() => vi.fn())
@@ -25,11 +26,12 @@ const ROW = {
   expiresAt: null as Date | null,
 }
 
-async function sent(id = 'abc123') {
+async function pageOf(id: string) {
   const page = await SharedResultPage({ params: Promise.resolve({ id }) })
-  document.body.innerHTML = renderToStaticMarkup(
-    <I18nProvider initialLocale="en">{page}</I18nProvider>
-  )
+  return <I18nProvider initialLocale="en">{page}</I18nProvider>
+}
+async function sent(id = 'abc123') {
+  document.body.innerHTML = renderToStaticMarkup(await pageOf(id))
   return document.body
 }
 const h1 = () => document.querySelector('h1')?.textContent
@@ -82,5 +84,28 @@ describe('the first answer of the server', () => {
     const page = await sent()
     expect(page).not.toHaveTextContent('My 2027 year report')
     expect(page).not.toHaveTextContent('We can’t open')
+  })
+})
+
+describe('the same page in the browser', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it.each([
+    ['answers', async () => new Response(JSON.stringify({ type: 'tarot', title: 'x' }))],
+    ['is busy', async () => new Response('{}', { status: 429 })],
+    ['is out of reach', async () => Promise.reject(new Error('offline'))],
+  ])('counts the visit once and stays as it is when the server %s', async (_how, answer) => {
+    document.body.innerHTML = ''
+    const fetchMock = vi.fn(answer)
+    vi.stubGlobal('fetch', fetchMock)
+    render(await pageOf('abc123'))
+    await act(async () => {})
+    expect(fetchMock.mock.calls).toEqual([['/api/share/abc123']])
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2027 Year Report')
+    expect(screen.getByRole('heading', { level: 2, name: 'My 2027 year report' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
   })
 })

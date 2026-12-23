@@ -1,7 +1,7 @@
 /** /shared/[id]: what somebody sees who opens a link they were sent, whatever became of it. */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SharedReading, type Shared } from '@/app/shared/[id]/SharedReading'
+import { SharedReading } from '@/app/shared/[id]/SharedReading'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { axe } from '../../a11y/axe-helper'
 
@@ -29,10 +29,10 @@ const answers = (...list: Array<Partial<Response> | Error>) => {
 const reading = (data: object) => ({ ok: true, status: 200, json: async () => data })
 const refused = (status: number) => ({ ok: false, status, json: async () => ({}) })
 
-const open = (first: Shared | null = null) =>
+const open = () =>
   render(
     <I18nProvider initialLocale="en">
-      <SharedReading id="abc123" first={first} />
+      <SharedReading id="abc123" first={null} />
     </I18nProvider>
   )
 const heading = () => screen.findByRole('heading', { level: 1 })
@@ -73,28 +73,6 @@ describe('a link that works', () => {
     expect(screen.queryByRole('link', { name: 'Try it free' })).not.toBeInTheDocument()
     if (place !== '/2027') expect(places.join(' ')).not.toContain('/2027')
   })
-})
-
-describe('a reading that came with the page', () => {
-  it('is there at once, and the visit is still counted, once', async () => {
-    const fetchMock = answers(reading(REPORT))
-    open(REPORT)
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2027 Year Report')
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/share/abc123'))
-    expect(fetchMock).toHaveBeenCalledOnce()
-  })
-
-  it.each([refused(429), refused(503), new Error('offline')])(
-    'stays when the count does not get through (%#)',
-    async (answer) => {
-      const fetchMock = answers(answer)
-      open(REPORT)
-      await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-      await act(async () => {})
-      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('2027 Year Report')
-      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
-    }
-  )
 })
 
 describe('a link that does not', () => {

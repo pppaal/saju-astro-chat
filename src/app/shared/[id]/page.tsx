@@ -1,19 +1,19 @@
 import { headers } from 'next/headers'
+import { getServerLocale } from '@/components/seo/SEO'
 import { idParamSchema } from '@/lib/api/zodValidation'
 import { prisma } from '@/lib/db/prisma'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { logger } from '@/lib/logger'
 import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
-import { SharedReading, type Shared } from './SharedReading'
+import { CountVisit } from './CountVisit'
+import { Reading, type Shared } from './Reading'
+import { SharedReading } from './SharedReading'
 import type { SharedProblem } from './words'
 
 export const dynamic = 'force-dynamic'
 
-/**
- * What was shared, so that it stands there before any script runs. The rules are those of
- * /api/share/[id], which the page asks as well: it counts the visit, and it answers when this can't.
- */
+/** What was shared, by the same rules as /api/share/[id]. null: we can't look now. */
 async function readShared(id: string): Promise<Shared | SharedProblem | null> {
   const ip = getClientIp(await headers())
   try {
@@ -34,7 +34,18 @@ async function readShared(id: string): Promise<Shared | SharedProblem | null> {
   }
 }
 
+/**
+ * The reading stands in the page before any script runs. The browser still asks /api/share/[id] once, because
+ * that counts the visit. It also takes over when there is nothing to show or the server couldn't look.
+ */
 export default async function SharedResultPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return <SharedReading id={id} first={await readShared(id)} />
+  const [locale, shared] = await Promise.all([getServerLocale(), readShared(id)])
+  if (!shared || typeof shared === 'string') return <SharedReading id={id} first={shared} />
+  return (
+    <>
+      <Reading locale={locale} shared={shared} />
+      <CountVisit id={id} />
+    </>
+  )
 }
