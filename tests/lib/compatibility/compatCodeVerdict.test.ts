@@ -19,7 +19,11 @@ import {
   compatHeadlineGrade,
   compatHeadlineScore,
 } from '@/lib/compatibility/freeReport/buildNarrative'
-import type { SynAspectView } from '@/lib/compatibility/synastryView'
+import {
+  synastryAspectMeaning,
+  type SynAspectView,
+  type SynOverlayView,
+} from '@/lib/compatibility/synastryView'
 
 const P = (s: string) => s.split(' ').map((x) => ({ stem: x[0], branch: x[1] }))
 
@@ -328,5 +332,133 @@ describe('compatCodeVerdict (saju side)', () => {
       scope: 'both',
     })
     expect(formatCompatCodeVerdict(v, 'en')).toBe('')
+  })
+})
+
+describe('two people who are not a couple (love: false)', () => {
+  const COUPLE = {
+    en: /spouse|wife|husband|marri|wedding|desire|attract|affection|obsession|\blov(?:e|es|ing|ers?)\b|romanc|romantic|chemistry|physical|partner|merging|peach|red charm|strong mutual pull/i,
+    ko: /배우자|아내|남편|결혼|연애|욕망|집착|케미|도화|홍염|끌림|끌려|끌리|끌어당|설렘|낭만|애정|사랑|동반자|짝/,
+  }
+  const LANGS = ['en', 'ko'] as const
+  const PLANETS = [
+    'Sun',
+    'Moon',
+    'Mercury',
+    'Venus',
+    'Mars',
+    'Jupiter',
+    'Saturn',
+    'Uranus',
+    'Neptune',
+    'Pluto',
+    'Ascendant',
+    'True Node',
+  ]
+
+  it('no meaning of two planets speaks of love', () => {
+    for (const lang of LANGS)
+      for (const a of PLANETS)
+        for (const b of PLANETS)
+          for (const tone of ['harmony', 'tension', 'neutral'] as const) {
+            const text = synastryAspectMeaning(a, b, tone, lang === 'ko', false)
+            expect(text.match(COUPLE[lang])?.[0] ?? null, `${a} ${b}: ${text}`).toBeNull()
+          }
+    // 고르지 않으면(궁합 페이지 · 연인) 예전 문장 그대로다.
+    expect(synastryAspectMeaning('Mars', 'Venus', 'harmony', false)).toBe(
+      'the heart of attraction and chemistry — here you flow together'
+    )
+  })
+
+  it('no line of the reading does, whatever the two charts hold; score and label stay', () => {
+    const [stems, branches] = ['甲乙丙丁戊己庚辛壬癸', '子丑寅卯辰巳午未申酉戌亥']
+    let seed = 20261226
+    const next = (n: number) => (seed = (seed * 48271) % 2147483647) % n
+    const chart = () =>
+      Array.from({ length: 4 }, () => next(60)).map((n) => ({
+        stem: stems[n % 10],
+        branch: branches[n % 12],
+      }))
+    const type = { harmony: 'trine', tension: 'square' } as const
+    const kinds = { en: new Set<string>(), ko: new Set<string>() }
+    for (let i = 0; i < 400; i++) {
+      const [pillarsA, pillarsB] = [chart(), chart()]
+      const genders = next(2) ? (['female', 'male'] as const) : (['male', 'female'] as const)
+      const contact = () => ({
+        a: PLANETS[next(PLANETS.length)],
+        b: PLANETS[next(PLANETS.length)],
+        tone: next(2) ? ('harmony' as const) : ('tension' as const),
+      })
+      const contacts = Array.from({ length: 5 }, contact)
+      const overlay = (): SynOverlayView[] => [
+        { planet: 'Venus', planetKey: 'Venus', house: 1 + next(12), meaning: '' },
+        { planet: 'Mars', planetKey: 'Mars', house: 1 + next(12), meaning: '' },
+      ]
+      const [overlaysAtoB, overlaysBtoA] = [overlay(), overlay()]
+      for (const lang of LANGS) {
+        const base = {
+          report: {
+            ...buildCompatReport({
+              astroA: null,
+              astroB: null,
+              pillarsA,
+              pillarsB,
+              genderA: genders[0],
+              genderB: genders[1],
+              lang,
+            }),
+            synView: { aspects: [], overlaysAtoB, overlaysBtoA, harmony: 0, tension: 0 },
+            crossVerdict: {
+              tone: (['aligned', 'mixed', 'neutral', 'tension'] as const)[i % 4],
+              // '긴장' 문장에는 끌림이 없다 — 나머지 셋은 바꿔 적는다.
+              text: lang === 'en' ? 'tone' : i % 4 === 3 ? '긴장' : '서로 끌리는 결',
+            },
+          } as CompatReport,
+          contacts: contacts.map(({ a, b, tone }) => ({
+            a,
+            b,
+            aKey: a,
+            bKey: b,
+            type: type[tone],
+            label: type[tone],
+            tone,
+            meaning: synastryAspectMeaning(a, b, tone, lang === 'ko'),
+            orb: 1,
+            strength: 'strong',
+          })),
+          lang,
+          scope: 'both' as const,
+          nameA: 'Ann',
+          nameB: 'Ben',
+          genderA: genders[0],
+          genderB: genders[1],
+          pillarsA,
+          pillarsB,
+        }
+        const couple = buildCompatCodeVerdict(base)
+        expect(buildCompatCodeVerdict({ ...base, love: true })).toEqual(couple)
+        const plain = buildCompatCodeVerdict({ ...base, love: false })
+        expect([plain.total, plain.verdict, plain.grade, plain.tone]).toEqual([
+          couple.total,
+          couple.verdict,
+          couple.grade,
+          couple.tone,
+        ])
+        const lines = [...plain.bonds, ...plain.frictions].map((x) => x.text)
+        for (const text of [...lines, plain.agree ?? '', plain.toneText ?? ''])
+          expect(text.match(COUPLE[lang])?.[0] ?? null, text).toBeNull()
+        for (const text of [...couple.bonds, ...couple.frictions].map((x) => x.text))
+          for (const hit of text.match(new RegExp(COUPLE[lang], 'gi')) ?? [])
+            kinds[lang].add(hit.toLowerCase())
+      }
+    }
+    // 같은 두 차트를 연인으로 읽으면 이 말들이 실제로 나온다 — 빈 검사가 아니다.
+    for (const word of ['spouse', 'marri', 'partner', 'attract', 'physical', 'peach', 'desire'])
+      expect(
+        [...kinds.en].some((k) => k.startsWith(word)),
+        word
+      ).toBe(true)
+    for (const word of ['배우자', '결혼', '도화', '홍염', '끌리', '연애', '욕망', '애정'])
+      expect(kinds.ko.has(word), word).toBe(true)
   })
 })

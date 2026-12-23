@@ -5,15 +5,17 @@
  *     compatVerdictTotal(헤드라인 점수 = 페이지 큰 숫자, 없으면 막대 평균) → compatVerdictText(밴드 라벨)
  *     + 페이지 등급 말(compatHeadlineGrade), 그리고 같은 리포트의 crossVerdict(동·서 한 방향인지).
  *     그래서 페이지·팝업·상담 답이 총평에서 어긋날 수 없다.
- *   - 끌림 상위 3 · 마찰 상위 3: 코드 무게로 고른다(일간 · 일지 · 용신/오행 보완 · 배우자 별 · 도화/홍염 ·
+ *   - 통하는 점 상위 3 · 마찰 상위 3: 코드 무게로 고른다(일간 · 일지 · 용신/오행 보완 · 배우자 별 · 도화/홍염 ·
  *     태양/달/금성/화성/ASC 접촉 · 하우스 오버레이). 각 줄은 쉬운 말 한 줄 + 근거(괄호) + 체계.
  *   - 두 체계가 같은 말을 하는 주제 한 줄(같은 주제·같은 방향의 사주·점성 근거가 둘 다 있을 때).
+ *   - 연인 · 부부로 읽을 사이가 아니면(love = false: 친구 · 가족 · 동료) 배우자 별 · 결혼 신호 · 도화 · 홍염을 빼고
+ *     나머지 줄도 사랑 말 없이 적는다. 총점과 판정 말은 같은 값이다.
  *
  * 새 점성·사주 계산은 없다 — 리포트(시너스트리 뷰·기둥 관계·삼합/방합·배우자 별·오행 균형)와 용신을
  * 읽어 무게만 매긴다. 순수 함수(시계 없음).
  */
 import type { CompatReport } from './compatReport'
-import type { SynAspectView } from './synastryView'
+import { synastryAspectMeaning, type SynAspectView } from './synastryView'
 import type { SajuCompatPillarRel } from './sajuSynastryFacts'
 import {
   HONGYEOM_BY_DAY_STEM,
@@ -80,6 +82,11 @@ export interface CompatCodeVerdictInput {
    * 교점 접촉이 자리를 차지해 태양-달 사각 같은 무거운 접촉이 순위에서 빠지지 않게.
    */
   contacts?: SynAspectView[] | null
+  /**
+   * 연애 · 결혼으로 읽을 사이인가(기본 true). false(친구 · 가족 · 형제자매 · 동료 · 동업자)면 배우자 별 · 결혼
+   * 신호 · 도화 · 홍염을 싣지 않고, 일지 · 하우스 · 행성의 뜻을 사랑 말 없이 적는다.
+   */
+  love?: boolean
 }
 
 const TOP = 3
@@ -87,12 +94,20 @@ const TOP = 3
 const AGREE_MIN = 2
 const GEN: Record<string, string> = { 목: '화', 화: '토', 토: '금', 금: '수', 수: '목' }
 const PILLAR_EN: Record<string, string> = { 년: 'year', 월: 'month', 일: 'day', 시: 'hour' }
+/** 연인이 아닌 두 사람의 '결' — crossVerdict 문장에서 '끌림'을 뺀 것(EN 문장에는 없다). */
+const TONE_PLAIN_KO: Partial<Record<NonNullable<CompatCodeVerdict['tone']>, string>> = {
+  aligned: '사주도 별자리도 같은 쪽을 가리켜요 — 자연스럽게 통하는 사이예요.',
+  mixed:
+    '한쪽은 통하고 한쪽은 부딪혀요 — 겉과 속(동·서)이 다른 입체적인 관계. 어디서 통하고 어디서 조율할지가 핵심이에요.',
+  neutral: '통하는 점과 부딪히는 점이 고르게 섞인 균형형 — 극적이진 않아도 오래가는 사이예요.',
+}
 
 /** 근거 묶음 무게 — 가장 센 것 + 같은 종류가 더 있으면 하나당 0.5. */
 const groupWeight = (ws: number[]) => Math.max(...ws) + 0.5 * (ws.length - 1)
 
 export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCodeVerdict {
   const { report, lang, scope } = input
+  const love = input.love !== false
   const en = lang === 'en'
   const L = (ko: string, e: string) => (en ? e : ko)
   const A = (input.nameA || '').trim() || 'A'
@@ -127,8 +142,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
           theme: 'pull',
           system: 'saju',
           text: L(
-            `두 사람의 본바탕(일간)이 서로 합해요(${dm.aStem}·${dm.bStem} 천간합) — 서로를 강하게 끌어당기는 전통적인 인연 표시예요`,
-            `Your core selves combine (day masters ${dm.aStem} and ${dm.bStem} combine): a classic sign of a strong mutual pull`
+            `두 사람의 본바탕(일간)이 서로 합해요(${dm.aStem}·${dm.bStem} 천간합) — ${love ? '서로를 강하게 끌어당기는 전통적인 인연 표시예요' : '서로에게 자연스럽게 정이 가는 전통적인 표시예요'}`,
+            `Your core selves combine (day masters ${dm.aStem} and ${dm.bStem} combine): a classic sign of ${love ? 'a strong mutual pull' : 'two people who take to each other'}`
           ),
         })
       } else if (dm.relation === 'generate') {
@@ -164,7 +179,7 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         })
       } else {
         const ctrl = dm.relation === 'aControlsB' ? 'A' : 'B'
-        const partner = partnerForA || partnerForB
+        const partner = love && (partnerForA || partnerForB)
         const eC = ctrl === 'A' ? eA : eB
         const eO = ctrl === 'A' ? eB : eA
         if (partner) {
@@ -226,6 +241,11 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
       g.rels.push(r)
       groups.set(key, g)
     }
+    // 일지 — 연인 · 부부에게는 배우자 자리, 아닌 사이에게는 그냥 일지(가장 가까이 지낼 때의 모습).
+    const seatKo = love ? '배우자 자리' : '일지'
+    const seatsKo = love ? '배우자 자리(일지)' : '일지'
+    const seatEn = love ? 'spouse seat' : 'day branch'
+    const seatsEn = love ? 'spouse seats' : 'day branches'
     const TAG_EN: Record<string, string> = {
       천간합: 'combine',
       천간충: 'clash',
@@ -270,13 +290,13 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         text =
           g.kind === 'union'
             ? L(
-                `두 사람의 배우자 자리(일지)가 합으로 묶여요 ${ev} — 곁에서 함께 사는 리듬이 자연스럽게 맞아요`,
-                `Your spouse seats tie together ${ev}: living side by side comes naturally`
+                `두 사람의 ${seatsKo}가 합으로 묶여요 ${ev} — ${love ? '곁에서 함께 사는 리듬이' : '곁에 있을 때의 호흡이'} 자연스럽게 맞아요`,
+                `Your ${seatsEn} tie together ${ev}: ${love ? 'living side by side' : 'being around each other'} comes naturally`
               )
             : g.kind === 'hard'
               ? L(
-                  `두 사람의 배우자 자리(일지)가 부딪혀요 ${ev} — 생활 습관과 바라는 것이 자주 엇갈려요`,
-                  `Your spouse seats collide ${ev}: daily habits and needs pull in different directions`
+                  `두 사람의 ${seatsKo}가 부딪혀요 ${ev} — 생활 습관과 바라는 것이 자주 엇갈려요`,
+                  `Your ${seatsEn} collide ${ev}: daily habits and needs pull in different directions`
                 )
               : g.kind === 'stemclash'
                 ? L(
@@ -285,12 +305,12 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
                   )
                 : g.kind === 'grudge'
                   ? L(
-                      `배우자 자리(일지) 사이에 조용한 서운함의 선이 있어요 ${ev} — 작은 상처가 말없이 쌓이기 쉬워요`,
-                      `A quiet grudge line runs between your spouse seats ${ev}: small hurts can pile up unsaid`
+                      `두 사람의 ${seatsKo}가 서로 서먹해요 ${ev} — 작은 상처가 말없이 쌓이기 쉬워요`,
+                      `A quiet grudge line runs between your ${seatsEn} ${ev}: small hurts can pile up unsaid`
                     )
                   : L(
-                      `배우자 자리(일지)가 서로를 조금씩 깎아요 ${ev} — 함께 세운 계획이 중간에 끊기기 쉬워요`,
-                      `Your spouse seats nick each other ${ev}: shared plans can break off midway`
+                      `두 사람의 ${seatsKo}가 서로를 조금씩 깎아요 ${ev} — 함께 세운 계획이 중간에 끊기기 쉬워요`,
+                      `Your ${seatsEn} nick each other ${ev}: shared plans can break off midway`
                     )
       } else if (g.level === 1) {
         theme =
@@ -304,17 +324,17 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         text =
           dir === 'bond'
             ? L(
-                `${seat}의 배우자 자리가 ${seatOther}의 사주와 합으로 이어져요 ${ev} — 함께 있으면 집처럼 편한 느낌이 들어요`,
-                `${seat}'s spouse seat ties into ${seatOther}'s chart ${ev}: being together feels like home`
+                `${seat}의 ${seatKo}가 ${seatOther}의 사주와 합으로 이어져요 ${ev} — 함께 있으면 ${love ? '집처럼 ' : ''}편한 느낌이 들어요`,
+                `${seat}'s ${seatEn} ties into ${seatOther}'s chart ${ev}: being together feels ${love ? 'like home' : 'easy'}`
               )
             : g.kind === 'grudge'
               ? L(
-                  `${seat}의 배우자 자리에 ${seatOther} 쪽에서 서운함의 선이 닿아요 ${ev} — 말하지 않은 불만이 쌓이기 쉬워요`,
-                  `${seatOther}'s chart draws a grudge line to ${seat}'s spouse seat ${ev}: unspoken complaints can build up`
+                  `${seat}의 ${seatKo}가 ${seatOther}의 사주와 서먹해요 ${ev} — 말하지 않은 불만이 쌓이기 쉬워요`,
+                  `${seatOther}'s chart draws a grudge line to ${seat}'s ${seatEn} ${ev}: unspoken complaints can build up`
                 )
               : L(
-                  `${seat}의 배우자 자리가 ${seatOther}의 사주에 부딪혀요 ${ev} — 가까움과 생활 방식에서 마찰이 생기기 쉬워요`,
-                  `${seat}'s spouse seat takes hits from ${seatOther}'s chart ${ev}: friction around closeness and home life`
+                  `${seat}의 ${seatKo}가 ${seatOther}의 사주에 부딪혀요 ${ev} — ${love ? '가까움과 생활 방식에서' : '가까이 오래 지낼수록'} 마찰이 생기기 쉬워요`,
+                  `${seat}'s ${seatEn} takes hits from ${seatOther}'s chart ${ev}: ${love ? 'friction around closeness and home life' : 'friction at close range, over habits and pace'}`
                 )
       } else {
         theme = dir === 'bond' ? 'pull' : 'clash'
@@ -325,7 +345,7 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
                 `Your charts link up in the outer pillars ${ev}: you work well together in family and social life`
               )
             : L(
-                `두 사주가 바깥 기둥끼리 부딪혀요 ${ev} — 가족·일정 같은 바깥일에서 엇박이 나요`,
+                `두 사주가 바깥 기둥끼리 부딪혀요 ${ev} — 가족·일정 같은 바깥일에서 손발이 어긋나기 쉬워요`,
                 `Your charts bump in the outer pillars ${ev}: outside matters like family and schedules can clash`
               )
       }
@@ -341,14 +361,14 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         theme: 'pull',
         system: 'saju',
         text: L(
-          `두 사주가 함께 ${el(c.element)}의 ${josa(c.type, '을/를')} 완성해요(${c.branches.join('')}) — 둘이 모여야 비로소 하나가 되는 짝이에요`,
+          `두 사주가 함께 ${el(c.element)}의 ${josa(c.type, '을/를')} 완성해요(${c.branches.join('')}) — ${love ? '둘이 모여야 비로소 하나가 되는 짝이에요' : '둘이 모일 때 비로소 완성돼요'}`,
           `Together your charts complete a ${el(c.element)} ${c.type === '삼합' ? 'trine' : 'directional'} set (${c.branches.join('')}): as a pair you form a whole neither has alone`
         ),
       })
     }
 
     // 배우자 별이 상대 일지(배우자 자리) 정기에 — 일간끼리의 배우자 별은 위 일간 줄이 실었다.
-    for (const s of report.spouseStars) {
+    for (const s of love ? report.spouseStars : []) {
       if (!s.isDayPillar || s.source !== 'branch') continue
       const who = s.from === 'A' ? A : B
       const partner = s.from === 'A' ? B : A
@@ -403,7 +423,7 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
     // 끌림 별 — 도화(일지 기준)·홍염(일간 기준)이 상대 지지에.
     const pa = (input.timeUnknownA ? input.pillarsA?.slice(0, 3) : input.pillarsA) ?? []
     const pb = (input.timeUnknownB ? input.pillarsB?.slice(0, 3) : input.pillarsB) ?? []
-    if (pa[2]?.branch && pb[2]?.branch) {
+    if (love && pa[2]?.branch && pb[2]?.branch) {
       const hits: { w: number; ev: string }[] = []
       const PL = ['년', '월', '일', '시']
       const star = (side: 'A' | 'B', mine: SajuPillarInput[], theirs: SajuPillarInput[]) => {
@@ -437,7 +457,7 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
           theme: 'pull',
           system: 'saju',
           text: L(
-            `끌림의 별이 서로에게 켜져 있어요(${hits.map((h) => h.ev).join('; ')}) — 몸과 마음이 끌리는 힘이 커요`,
+            `서로에게 끌리는 별이 있어요(${hits.map((h) => h.ev).join('; ')}) — 몸과 마음이 끌리는 힘이 커요`,
             `Attraction stars light up between you (${hits.map((h) => h.ev).join('; ')}): a strong romantic and physical pull`
           ),
         })
@@ -504,22 +524,29 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
                 : set.has('Saturn')
                   ? 'commit'
                   : 'core'
+      const meaning = love ? a.meaning : synastryAspectMeaning(a.aKey, a.bKey, a.tone, !en, false)
       add({
         dir,
         weight: Math.round(baseOf(a.aKey, a.bKey) * orbF * typeF * 10) / 10,
         theme,
         system: 'astro',
         text: L(
-          `${A}의 ${josa(a.a, '과/와')} ${B}의 ${a.b}(${a.label}, ${a.strength}): ${a.meaning}`,
-          `${A}'s ${a.a} and ${B}'s ${a.b} (${a.label}, ${a.strength}): ${a.meaning}`
+          `${A}의 ${josa(a.a, '과/와')} ${B}의 ${a.b}(${a.label}, ${a.strength}): ${meaning}`,
+          `${A}'s ${a.a} and ${B}'s ${a.b} (${a.label}, ${a.strength}): ${meaning}`
         ),
       })
     }
     // 하우스 오버레이 — 태양·달·금성·화성이 상대의 1·4·5·7·8 하우스에.
     const OV: Record<number, { w: number; theme: CodeVerdictTheme; ko: string; en: string }> = {
-      7: { w: 3, theme: 'commit', ko: '동반자 자리', en: 'partnership house' },
-      5: { w: 2, theme: 'pull', ko: '연애 자리', en: 'romance house' },
-      8: { w: 2, theme: 'pull', ko: '깊은 결합 자리', en: 'house of deep merging' },
+      7: love
+        ? { w: 3, theme: 'commit', ko: '동반자 자리', en: 'partnership house' }
+        : { w: 3, theme: 'commit', ko: '일대일 관계 자리', en: 'house of one-to-one ties' },
+      5: love
+        ? { w: 2, theme: 'pull', ko: '연애 자리', en: 'romance house' }
+        : { w: 2, theme: 'pull', ko: '즐거움의 자리', en: 'house of play' },
+      8: love
+        ? { w: 2, theme: 'pull', ko: '깊은 결합 자리', en: 'house of deep merging' }
+        : { w: 2, theme: 'pull', ko: '깊은 신뢰 자리', en: 'house of deep trust' },
       1: { w: 2, theme: 'core', ko: '자아 자리', en: 'house of self' },
       4: { w: 1.5, theme: 'feel', ko: '집 자리', en: 'home house' },
     }
@@ -572,11 +599,15 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         if (w >= AGREE_MIN && (!best || w > best.w)) best = { t, d, w }
       }
     const PHRASE: Record<string, { ko: string; en: string }> = {
-      'pull:bond': { ko: '둘 사이의 끌림이 진짜예요', en: 'the attraction between you is real' },
-      'pull:friction': {
-        ko: '끌림이 있지만 긴장도 함께 와요',
-        en: 'the attraction comes with strain',
-      },
+      'pull:bond': love
+        ? { ko: '둘 사이의 끌림이 진짜예요', en: 'the attraction between you is real' }
+        : { ko: '서로에게 자연스럽게 정이 가요', en: 'you two take to each other easily' },
+      'pull:friction': love
+        ? { ko: '끌림이 있지만 긴장도 함께 와요', en: 'the attraction comes with strain' }
+        : {
+            ko: '정은 가지만 긴장도 함께 와요',
+            en: 'you like each other, and strain comes with it',
+          },
       'feel:bond': {
         ko: '일상에서 마음이 편하게 맞아요',
         en: 'you feel at ease with each other day to day',
@@ -586,7 +617,10 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         en: 'your emotional rhythms need tuning',
       },
       'commit:bond': { ko: '오래 함께 갈 힘이 있어요', en: 'there is real staying power here' },
-      'commit:friction': { ko: '약속과 책임이 시험받기 쉬워요', en: 'commitment will be tested' },
+      'commit:friction': {
+        ko: '약속과 책임이 시험받기 쉬워요',
+        en: love ? 'commitment will be tested' : 'promises and shared duties will be tested',
+      },
       'core:bond': {
         ko: '타고난 성향이 서로를 받쳐 줘요',
         en: 'your basic natures support each other',
@@ -625,13 +659,15 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
   const headline =
     report.headlineScore !== undefined ? report.headlineScore : compatHeadlineScore(report)
   const total = compatVerdictTotal(headline, report.band)
+  const cross = report.crossVerdict
   return {
     scope,
     total,
     verdict: total === null ? null : compatVerdictText(total, lang),
     grade: typeof headline === 'number' ? compatHeadlineGrade(headline, lang) : null,
-    tone: report.crossVerdict?.tone ?? null,
-    toneText: report.crossVerdict?.text ?? null,
+    tone: cross?.tone ?? null,
+    toneText:
+      (!love && !en && cross ? TONE_PLAIN_KO[cross.tone] : undefined) ?? cross?.text ?? null,
     bonds,
     frictions,
     agree,
@@ -678,8 +714,8 @@ export function formatCompatCodeVerdict(v: CompatCodeVerdict, lang: Lang): strin
       )
     )
   }
-  list(L('[끌림 상위 3 · 센 순서]', '[TOP BONDS · strongest first]'), v.bonds)
-  list(L('[마찰 상위 3 · 센 순서]', '[TOP FRICTIONS · strongest first]'), v.frictions)
+  list(L('[통하는 점 상위 3 · 무게 순]', '[TOP BONDS · heaviest first]'), v.bonds)
+  list(L('[마찰 상위 3 · 무게 순]', '[TOP FRICTIONS · heaviest first]'), v.frictions)
   if (v.agree) out.push(`${L('[두 체계가 같은 말]', '[BOTH SYSTEMS AGREE ON]')} ${v.agree}`)
   return out.join('\n')
 }

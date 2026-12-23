@@ -12,7 +12,7 @@ import { getNowInTimezone } from '@/lib/datetime/timezone'
 import { resolveBirthTimezoneStrict } from '@/lib/datetime/resolveTimezone'
 import { currentManAge } from '@/lib/datetime/currentAge'
 import type { DestinySources } from '@/lib/destiny/counselorRequest'
-import { getRelation } from '@/lib/compatibility/counselor/relationConfig'
+import { getRelation, mayBeACouple } from '@/lib/compatibility/counselor/relationConfig'
 import { formatSajuSynastry } from '@/lib/compatibility/sajuSynastryFormatter'
 import { formatAstroSynastry } from '@/lib/compatibility/astroSynastryFormatter'
 import { formatCompositeChart } from '@/lib/compatibility/compositeChartFormatter'
@@ -228,15 +228,6 @@ function relationLabel(locale: Lang, relation?: string, note?: string): string {
 }
 
 /**
- * 연애 신호(배우자 별·일지 합 …)와 연애의 해를 실을 사이인가 — 연인·부부 같은 사이와, 무슨 사이인지
- * 모르는 '기타'(안 고름 포함). 친구·가족·형제자매·동료·동업자에겐 싣지 않는다(배우자 별이 뜻이 없다).
- */
-function readsLove(relation?: string): boolean {
-  const r = getRelation(relation)
-  return r.romantic || r.key === 'other'
-}
-
-/**
  * 참여자 줄 아래의 사실 한 줄 — 오늘 만 18세가 안 된 사람이 있을 때만. 시스템 프롬프트의 '만 18세가 안 된
  * 사람' 규칙이 읽는 말이다.
  */
@@ -369,7 +360,7 @@ async function coupleTurnMaterials(
 /** 턴마다의 표에 연애 신호를 실을까 — 본문(buildCompatCounselorContext)과 같은 기준. */
 function turnReadsLove({ relation, seeds, now, viewerTz }: CoupleTurnInput): boolean {
   const dates = seeds.map((seed) => seed?.date)
-  return readsLove(relation) && !anyUnder18(dates, { now, timeZone: viewerTz })
+  return mayBeACouple(relation) && !anyUnder18(dates, { now, timeZone: viewerTz })
 }
 
 /**
@@ -476,7 +467,9 @@ export async function buildCompatCounselorContext(
   // 만 18세가 안 된 사람이 있으면 친구 · 가족으로만 읽는다(시스템 프롬프트의 '만 18세가 안 된 사람').
   // 그래서 판정과 총점 · 배우자성 · 도화 · 홍염 · 연애 신호 · 연애의 해를 아예 싣지 않는다. 날짜는 나이와 같은 D.
   const young = persons.filter((p) => isUnder18(p.date, { now, timeZone: viewerTz })).length
-  const friends = young > 0
+  // 어른끼리도 연애로 읽을 사이일 때만 그 신호를 싣는다 — 형제자매 · 친구 · 동료에게 '배우자 자리'나 끌림이
+  // 나가지 않게. 판정과 총점은 어른이면 누구에게나 싣는다(말만 바뀐다).
+  const love = young === 0 && mayBeACouple(persons[1]?.relation)
 
   // 참여자 줄 — 라벨 A/B(+이름), 만 나이(각자 출생 tz 의 D 정오 기준), 관계.
   const normalizedLang: Lang = lang === 'ko' ? 'ko' : 'en'
@@ -534,7 +527,7 @@ export async function buildCompatCounselorContext(
         // 용신 보완 cross — collectCompatSajuFacts 가 이미 계산해 둔 격국용신(추가 연산 0).
         yongsinA: compatSaju.a.base.yongsin,
         yongsinB: compatSaju.b.base.yongsin,
-        friends,
+        friends: !love,
       })
     }
   } catch (err) {
@@ -583,7 +576,7 @@ export async function buildCompatCounselorContext(
         cityUnknownB,
         moonRangeA: compatAstro.a.moonRange,
         moonRangeB: compatAstro.b.moonRange,
-        friends,
+        friends: !love,
       })
     } catch (err) {
       astroFailed = true
@@ -639,7 +632,7 @@ export async function buildCompatCounselorContext(
     [safeNameOf(0) ? `A(${safeNameOf(0)})` : 'A', compatSaju?.a.shinsal] as const,
     [safeNameOf(1) ? `B(${safeNameOf(1)})` : 'B', compatSaju?.b.shinsal] as const,
   ]
-    .map(([label, shinsal]) => formatPersonalShinsal(label, shinsal, lang, friends))
+    .map(([label, shinsal]) => formatPersonalShinsal(label, shinsal, lang, !love))
     .filter(Boolean)
   const personalShinsalBlock = personalShinsalLines.length
     ? `${lang === 'en' ? '[Personal sinsal (self)]' : '[개별 신살 (self)]'}\n${personalShinsalLines.join('\n')}`
@@ -673,9 +666,9 @@ export async function buildCompatCounselorContext(
   // natal(같은 calculateNatalChart·같은 캐시 키) + 년·월·일(·시) 기둥 + 시간/도시 미상 + 성별. 그래서 판정
   // 총점(페이지 큰 숫자 = headlineScore)과 판정 말이 페이지와 같다(compatVerdictTotal SSOT). 끄거나 실패한
   // 체계는 빠진다(scope). 점성 끌림·마찰 순위는 같은 natal·같은 마스크의 접촉 전부에서 고른다.
-  // 친구 · 가족으로만 읽을 땐 싣지 않는다 — 무료 궁합의 친구 · 가족 풀이에도 점수가 없다.
+  // 만 18세가 안 된 사람이 있으면 싣지 않는다 — 무료 궁합의 친구 · 가족 풀이에도 점수가 없다.
   let codeVerdictBlock = ''
-  if (!friends && person1Seed && person2Seed && (compatSaju || compatAstro)) {
+  if (!young && person1Seed && person2Seed && (compatSaju || compatAstro)) {
     try {
       const sajuSide = compatSaju && !sajuFailed ? compatSaju : null
       const astroSide = compatAstro && !astroFailed ? compatAstro : null
@@ -716,6 +709,7 @@ export async function buildCompatCounselorContext(
         timeUnknownB,
         yongsinA: sajuSide?.a.base.yongsin ?? null,
         yongsinB: sajuSide?.b.base.yongsin ?? null,
+        love,
       })
       codeVerdictBlock = formatCompatCodeVerdict(verdict, normalizedLang)
     } catch (err) {
@@ -727,7 +721,6 @@ export async function buildCompatCounselorContext(
 
   // 두 시기 블록(커플 해마다 · Timing)의 하루 캐시 키 — 출생 입력 · 보는 사람 tz 의 '오늘' · 어떤 사이인지.
   const today = ymdInTz(now, viewerTz)
-  const love = !friends && readsLove(persons[1]?.relation)
   const blockKeyInput = (saju: boolean, astro: boolean) => {
     const seedOf = (seed: CompatContextSeed, timeUnknown: boolean, cityUnknown: boolean) => ({
       date: seed.date,

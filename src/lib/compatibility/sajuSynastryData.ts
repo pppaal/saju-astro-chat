@@ -303,7 +303,7 @@ export interface SajuPillarInput {
 }
 
 export interface SajuSynastryInput {
-  /** 친구 · 가족으로만 읽는 두 사람(만 18세가 안 된 사람이 있음) — 배우자성 · 도화 · 홍염 · 끌림을 싣지 않는다. */
+  /** 연인으로 읽지 않는 두 사람(친구 · 가족 · 동료, 만 18세가 안 된 사람이 있는 두 사람) — 배우자성 · 도화 · 홍염 · 끌림을 싣지 않는다. */
   friends?: boolean
   /** 년/월/일/시 순서 4 pillars — 시각 미상이면 년/월/일 3 pillars(시주 없음)도 받는다. */
   pillarsA: SajuPillarInput[]

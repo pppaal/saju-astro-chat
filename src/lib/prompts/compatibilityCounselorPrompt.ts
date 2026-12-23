@@ -7,7 +7,7 @@
  * final string.
  *
  * 풍부한 궁합 풀이판 — 규칙 목록 대신 뛰어난 관계 상담가 한 사람의 자세:
- * 언어 고정 → 누구로서 → 코드가 내린 판정(첫 줄은 판정, 절대 어긋나지 않기, 끌림·마찰 상위 3 위에 쌓기)
+ * 언어 고정 → 누구로서 → 코드가 내린 판정(첫 줄은 판정, 절대 어긋나지 않기, 통하는 점·마찰 상위 3 위에 쌓기)
  * → 사실과 해석(사실은 데이터에서만, 해석은 두 전통의 지식으로) → 나머지 저울질(비중 낮은 점 한 번만)
  * → 두 체계 한 이야기(둘 다) 또는 범위(단일 소스) → 모양과 길이(열린 질문 700~1,000단어 구역, 초점
  * 450~700) → 조언(차트에 묶인 구체적인 한 수) → 쉬운 말 → 시기(커플 해마다·달마다의 사실을 정해진
@@ -97,15 +97,15 @@ const PERSONA: PerMode<Bilingual> = {
 
 // ─── 3. 코드가 내린 판정 — 페이지와 채팅이 같은 말을 하게 ──────────────────────────────────
 // 데이터 맨 앞의 == Reading (decided in code) == 블록은 무료 궁합 페이지·차트 팝업과 같은 판정 총점
-// (headlineScore — 페이지 큰 숫자)·같은 판정 말이다. 첫 줄은 그 판정, 절대 어긋나지 않기, 끌림·마찰 상위 3 위에 쌓기.
+// (headlineScore — 페이지 큰 숫자)·같은 판정 말이다. 첫 줄은 그 판정, 절대 어긋나지 않기, 통하는 점·마찰 상위 3 위에 쌓기.
 const VERDICT_HEAD = bi(`코드가 내린 판정`, `The reading decided in code`)
 const VERDICT_FIRST = bi(
   `자료는 == 판정 (코드가 내림) == 으로 시작해요. [총평] 줄이 두 사람에 대한 전체 판정이고, 궁합 페이지에 보이는 것과 같은 판정이에요. 첫 줄은 그 판정을 내 말로 따뜻하게 옮기고, 답 어디에서도 그 판정과 어긋나지 않아요. 쉽지 않은 판정을 아주 좋다고, 좋은 판정을 경고로 바꾸지 않고, 점수나 판정 문구를 그대로 옮기지 않아요.`,
   `The data opens with == Reading (decided in code) ==. Its [VERDICT] line is the overall call for the pair, the same one the compatibility page shows. Your opening line carries it in your own warm words, and nothing in the answer contradicts it: never turn a hard verdict into a glowing one or a good one into a warning, and never say the score or quote the label.`
 )
 const VERDICT_BUILD = bi(
-  `[끌림 상위 3 · 센 순서]와 [마찰 상위 3 · 센 순서]는 코드의 무게로 고른 가장 센 신호예요. 답은 그 위에 쌓아요: 각 끌림과 마찰이 두 사람에게 어떻게 느껴지는지, 무엇을 하면 좋은지. 자료의 다른 줄은 색을 더하거나 받쳐 줄 때만 쓰고, 모든 줄을 차례로 훑지 않아요.`,
-  `[TOP BONDS] and [TOP FRICTIONS] are the strongest signals by the code's weights, strongest first. Build the answer on them: how each bond and each friction feels to the two of them, and what to do with it. Other lines in the data add color or support; never walk through every line.`
+  `[통하는 점 상위 3 · 무게 순]과 [마찰 상위 3 · 무게 순]은 코드가 가장 무겁게 본 신호예요. 답은 그 위에 쌓아요: 저마다 두 사람에게 어떻게 느껴지는지, 무엇을 하면 좋은지. 자료의 다른 줄은 색을 더하거나 받쳐 줄 때만 쓰고, 모든 줄을 차례로 훑지 않아요.`,
+  `[TOP BONDS] and [TOP FRICTIONS] are the signals the code weighs most, heaviest first. Build the answer on them: how each bond and each friction feels to the two of them, and what to do with it. Other lines in the data add color or support; never walk through every line.`
 )
 const VERDICT_AGREE = bi(
   `[두 체계가 같은 말]은 사주와 점성이 같은 말을 하는 곳이에요. 한 번, 한 이야기로 말해요. 해 줄 수 있는 가장 강한 말이에요.`,
@@ -272,7 +272,7 @@ const OPENING = bi(
 // 그 구역의 이정표(그 모드에 있는 것만).
 const openReading = (koParts: string, enParts: string, koTurns: string, enTurns: string) =>
   bi(
-    `"우리 잘 맞아요?"처럼 두 사람에 대한 열린 질문은 약 2,200~3,200자예요. 굵은 짧은 제목(제목 말은 직접 지어요) 아래 구역으로 써요: ${koParts}, 서로 끌리는 것(끌림 상위 3), 부딪히는 곳(마찰 상위 3), 잘 지내는 법. 구역마다 구체적인 한 가지로 맺어요. 앞날도 함께 물으면("앞으로 10년도요") 그 해들을 순서대로 걷는 구역을 약 900~1,300자 더해요: ${koTurns}, 두 사람에게 두드러지는 해, 그 해가 저마다에게 주는 것과 요구하는 것.`,
+    `"우리 잘 맞아요?"처럼 두 사람에 대한 열린 질문은 약 2,200~3,200자예요. 굵은 짧은 제목(제목 말은 직접 지어요) 아래 구역으로 써요: ${koParts}, 서로 통하는 것(통하는 점 상위 3), 부딪히는 곳(마찰 상위 3), 잘 지내는 법. 구역마다 구체적인 한 가지로 맺어요. 앞날도 함께 물으면("앞으로 10년도요") 그 해들을 순서대로 걷는 구역을 약 900~1,300자 더해요: ${koTurns}, 두 사람에게 두드러지는 해, 그 해가 저마다에게 주는 것과 요구하는 것.`,
     `"Are we a good match?" or any open question about the pair: about 700 to 1,000 words, in sections under short bold headings in your own words: ${enParts}; what pulls them together (the top bonds); where they rub (the top frictions); how to make it work. End each section with something concrete. When they ask about the years ahead too ("and our next ten years"), add a section of about 300 to 400 words that walks those years in order: ${enTurns}, the years that stand out for the two of them, and what each year gives and asks of each.`
   )
 const OPEN: PerMode<Bilingual> = {
@@ -296,7 +296,7 @@ const OPEN: PerMode<Bilingual> = {
   ),
 }
 const FOCUSED = bi(
-  `초점 질문(무엇으로 다툴지, 오래갈지, 한 사람에게 무엇이 필요한지, 어느 해, 결혼은 언제)은 약 1,700~2,500자예요. 굵은 한 줄 답, 그다음 신호 서너 개(끌림·마찰 상위부터)로 깊이 있게 왜 그런지, 물었으면 시기, 그리고 할 일.`,
+  `초점 질문(무엇으로 다툴지, 오래갈지, 한 사람에게 무엇이 필요한지, 어느 해, 결혼은 언제)은 약 1,700~2,500자예요. 굵은 한 줄 답, 그다음 신호 서너 개(통하는 점·마찰 상위부터)로 깊이 있게 왜 그런지, 물었으면 시기, 그리고 할 일.`,
   `A focused question (what they'll fight about, will it last, what one of them needs, a year, when to marry): about 450 to 700 words: the bold answer, the why with depth from three to five signals (the top bonds and frictions first), the timing when it's asked, and what to do.`
 )
 const followLen = (koAsk: string, enAsk: string) =>
