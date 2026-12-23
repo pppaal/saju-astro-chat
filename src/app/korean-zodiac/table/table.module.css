@@ -129,7 +129,12 @@
   margin-top: var(--site-gap-5);
 }
 
+.own {
+  margin-top: var(--site-gap-4);
+}
+
 /* A link that stands alone gets the height of a thumb, and nothing moves. */
+.own > a,
 .after > a,
 .row > a {
   display: inline-block;
@@ -158,6 +163,18 @@
   display: grid;
   gap: var(--site-gap-3);
   padding: 0 16px var(--site-gap-4);
+}
+
+/* ---------- Already at this table? ---------- */
+
+.wasHere {
+  display: grid;
+  gap: var(--site-gap-2);
+  justify-items: start;
+}
+
+.wasHere.wasHere.wasHere.wasHere > button {
+  margin-inline: -16px 0;
 }
 
 /* ---------- Add someone ---------- */

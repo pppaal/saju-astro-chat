@@ -20,20 +20,24 @@ interface TableWords {
     wrong: (first: number, last: number) => string
   }
   youAre: (me: YearAnimal) => string
+  /** On a button, for somebody who names the animal instead of typing a year. */
+  iAm: (animal: YearAnimal) => string
   early: {
     open: string
     text: (before: YearAnimal) => string
-    yes: (before: YearAnimal) => string
     check: string
   }
   notYou: string
-  /** Somebody with my animal sat here before me. */
+  /** The sender, back at her own table. */
   sameSeat: string
   /** The sign on your own seat. */
   you: string
   picture: (seats: Seats) => string
   send: { own: string; back: string; note: string }
-  copy: { button: string; done: string; byHand: string }
+  /** own and back: the sentence with the link, for browsers without a share window. */
+  copy: { own: string; back: string; link: string; done: string; byHand: string }
+  /** For a guest: the next table is his own. */
+  startOwn: string
   addSomeone: string
   done: string
   satDown: (year: number, animal: YearAnimal) => string
@@ -74,11 +78,11 @@ export const TABLE: Record<SiteLocale, TableWords> = {
       wrong: (first, last) => `Type a year from ${first} to ${last}.`,
     },
     youAre: (me) => `You’re the ${ANIMAL_NAMES[me].en}.`,
+    iAm: (animal) => `I’m the ${ANIMAL_NAMES[animal].en}`,
     early: {
       open: 'Born in January or February?',
       text: (before) =>
         `The zodiac year begins between late January and mid-February. Were you born before it began? Then you’re the ${ANIMAL_NAMES[before].en}.`,
-      yes: (before) => `I’m the ${ANIMAL_NAMES[before].en}`,
       check: 'Check your day',
     },
     notYou: 'Not you?',
@@ -91,13 +95,16 @@ export const TABLE: Record<SiteLocale, TableWords> = {
     send: {
       own: 'Send it to family or friends',
       back: 'Send it back',
-      note: 'You pick who gets it. The link holds only the animals, no names and no birth years.',
+      note: 'You pick who gets it. The link holds only the animals, no names and no birth years. Every new seat makes a new link.',
     },
     copy: {
-      button: 'Copy link',
-      done: 'Link copied. Paste it into a message.',
+      own: 'Copy it for family or friends',
+      back: 'Copy it to send back',
+      link: 'Copy link',
+      done: 'Copied. Paste it into a message.',
       byHand: 'Press and hold the link to copy it',
     },
+    startOwn: 'Start your own table',
     addSomeone: 'Add someone',
     done: 'Done',
     satDown: (year, animal) => `${year} is the ${ANIMAL_NAMES[animal].en}.`,
@@ -143,11 +150,11 @@ export const TABLE: Record<SiteLocale, TableWords> = {
       wrong: (first, last) => `${first}년부터 ${last}년 사이의 해를 넣어 주세요.`,
     },
     youAre: (me) => `${ANIMAL_NAMES[me].ko}예요.`,
+    iAm: (animal) => `${ANIMAL_NAMES[animal].ko}예요`,
     early: {
       open: '1월이나 2월에 태어났나요?',
       text: (before) =>
         `띠는 1월 말에서 2월 중순 사이에 바뀌어요. 바뀌기 전에 태어났다면 ${ANIMAL_NAMES[before].ko}예요.`,
-      yes: (before) => `${ANIMAL_NAMES[before].ko}예요`,
       check: '날짜로 확인하기',
     },
     notYou: '아닌가요?',
@@ -160,13 +167,16 @@ export const TABLE: Record<SiteLocale, TableWords> = {
     send: {
       own: '가족이나 친구에게 보내기',
       back: '답장으로 보내기',
-      note: '받을 사람은 직접 골라요. 링크에는 동물만 들어 있고, 이름이나 태어난 해는 없어요.',
+      note: '받을 사람은 직접 골라요. 링크에는 동물만 들어 있고, 이름이나 태어난 해는 없어요. 한 사람이 앉을 때마다 새 링크가 생겨요.',
     },
     copy: {
-      button: '링크 복사',
-      done: '링크를 복사했어요. 메시지에 붙여 넣어 주세요.',
+      own: '가족이나 친구에게 보낼 글 복사',
+      back: '답장으로 보낼 글 복사',
+      link: '링크 복사',
+      done: '복사했어요. 메시지에 붙여 넣어 주세요.',
       byHand: '링크를 길게 눌러 복사해 주세요',
     },
+    startOwn: '내 자리 새로 시작하기',
     addSomeone: '한 사람 더 앉히기',
     done: '다 앉았어요',
     satDown: (year, animal) => `${year}년생은 ${ANIMAL_NAMES[animal].ko}예요.`,

@@ -2,8 +2,7 @@
  * 무료 달력 · 무료 2027 미리보기 단계(성장 계획 #3) — 어드민 무료 퍼널의 고정 표 순서와 라벨.
  * 기록이 0 이어도 줄을 보여, 새 이벤트가 배포 뒤 하루 안에 들어오는지 바로 본다.
  * 'calendar.share'(달력 Share my month · Share this day) · 'year.card_saved'(무료 My 2027 카드) — 성장 계획 #5.
- * 'zodiac.table_*'(띠 식탁, /korean-zodiac/table) — '내 자리에 앉음'이 40 이 되면 '보냄'을 본다. 8 이상이면 계속하고,
- * 2 이하면 그림과 문장을 한 번 바꾼다. 그 사이면 아직 모른다.
+ * 'zodiac.table_*'(띠 식탁, /korean-zodiac/table) — 언제 무엇을 바꾸는지는 docs/social/GROWTH_MONTH.md §12 한 곳에만 있다.
  */
 import type { FunnelEvent } from './trackFunnel'
 

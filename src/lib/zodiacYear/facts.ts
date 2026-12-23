@@ -31,7 +31,7 @@ import {
 import { holidayNameEn, koreanSeollal } from '@/lib/social/holidays'
 import { oldSlug } from './animals'
 import { checkAnimal } from './checkAnimal'
-import { TABLE_PATH } from './paths'
+import { ownTablePath } from './paths'
 import {
   YEAR_ANIMALS,
   type AnimalMonth,
@@ -519,7 +519,7 @@ export function animalYearLinks(animal: YearAnimal): AnimalYearLinks {
       ...trio.map((other) => ({ href: to(other), animal: other, tone: 'trio' as const })),
       ...across.map((other) => ({ href: to(other), animal: other, tone: 'across' as const })),
     ],
-    table: `${TABLE_PATH}/${animal}#me`,
+    table: ownTablePath(animal),
   }
 }
 

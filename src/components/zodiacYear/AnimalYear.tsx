@@ -34,6 +34,11 @@ export function AnimalYear({
   const marks = marksOf(facts)
   const monthName = (place: number) => monthText(months[place].starts.newYork.day, locale, year)
   const checkedOn = dayText(checked, locale, { year: true })
+  const table = (
+    <TextLink key="table" href={links.table}>
+      {w.table}
+    </TextLink>
+  )
 
   return (
     <SitePage
@@ -113,6 +118,7 @@ export function AnimalYear({
         <Section id="the-year" title={w.parts.theYear(animal, year, animal === yearAnimal)}>
           <p>{words.meeting[0][locale]}</p>
           <p>{words.meeting[1][locale]}</p>
+          <Facts items={[table]} />
         </Section>
 
         <Section id="months" title={w.parts.months(animal)}>
@@ -125,6 +131,7 @@ export function AnimalYear({
             year={year}
           />
           <Facts items={[w.monthNote]} />
+          {months.some(({ kind }) => kind === 'feeds-you') && <Facts items={[w.feeds]} />}
         </Section>
 
         <Section id="days" title={w.parts.days}>
@@ -153,13 +160,7 @@ export function AnimalYear({
             {words.border[locale]}
           </p>
           {/* Here people look for their family. */}
-          <Facts
-            items={[
-              <TextLink key="table" href={links.table}>
-                {w.table}
-              </TextLink>,
-            ]}
-          />
+          <Facts items={[table]} />
         </Section>
 
         <Section id="story" title={words.story.title[locale]}>

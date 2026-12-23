@@ -7,10 +7,11 @@ import { Card } from '@/components/site/Card'
 import { FieldRow, SelectField, TextField } from '@/components/site/Field'
 import type { SiteLocale } from '@/components/site/links'
 import { Section } from '@/components/site/Section'
+import { TextLink } from '@/components/site/TextLink'
 import { ANIMAL_NAMES, animalOfYear } from '@/lib/zodiacYear/animals'
 import { checkAnimal } from '@/lib/zodiacYear/checkAnimal'
 import { dayText } from '@/lib/zodiacYear/format'
-import { animalPath } from '@/lib/zodiacYear/paths'
+import { animalPath, ownTablePath } from '@/lib/zodiacYear/paths'
 import type { YearAnimal, YearBorder } from '@/lib/zodiacYear/types'
 import { CHECK } from '@/lib/zodiacYear/words/check'
 import styles from './zodiacYear.module.css'
@@ -176,12 +177,14 @@ function Answer({
           ))}
         </dl>
       )}
+      {monthDay >= '02-03' && monthDay <= '02-05' && <p>{w.abroad}</p>}
       <div className={styles.ways}>
         {animals.map((animal) => (
           <ButtonLink key={animal} kind={only ? 'main' : 'second'} href={animalPath(animal)}>
             {w.open(animal, pageYear)}
           </ButtonLink>
         ))}
+        {only && <TextLink href={ownTablePath(only)}>{w.seat}</TextLink>}
       </div>
     </Card>
   )

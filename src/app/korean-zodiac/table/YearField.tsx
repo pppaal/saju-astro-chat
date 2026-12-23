@@ -9,6 +9,19 @@ import { TABLE } from './words'
 /** Great-grandparents may sit down too. */
 const FIRST_YEAR = 1900
 
+/** Every number that is complete enough to be the year, also in a whole birthday: 03/14/1987, 1987-03-14, 03141987. */
+const complete = (text: string) =>
+  text
+    .split(/\D+/)
+    .flatMap((digits) =>
+      digits.length === 8
+        ? [digits.slice(0, 4), digits.slice(4)]
+        : digits.length === 4
+          ? digits
+          : []
+    )
+    .map(Number)
+
 /**
  * Four digits, and the animal is there: no button to press. The year goes to onYear and nowhere else.
  * While the field is on the page, the cookie notice waits (data-bottom-cards-aside in globals.css).
@@ -33,16 +46,15 @@ export function YearField({
   const input = useRef<HTMLInputElement>(null)
   const [typed, setTyped] = useState('')
   const [left, setLeft] = useState(false)
-  const isWrong = typed.length === 4
+  const isWrong = complete(typed).length > 0
   const isShort = left && typed.length > 0
 
   function change(value: string) {
-    const digits = value.replace(/\D/g, '').slice(0, 4)
-    const year = Number(digits)
-    const found = digits.length === 4 && year >= FIRST_YEAR && year <= lastYear
-    setTyped(found ? '' : digits)
+    const text = value.replace(/[^\d/. -]/g, '').slice(0, 14)
+    const year = complete(text).find((one) => one >= FIRST_YEAR && one <= lastYear)
+    setTyped(year ? '' : text)
     setLeft(false)
-    if (found) onYear(year)
+    if (year) onYear(year)
   }
 
   // On a slow line somebody types before our scripts arrive. The year stands in the field, and nobody has heard it yet.

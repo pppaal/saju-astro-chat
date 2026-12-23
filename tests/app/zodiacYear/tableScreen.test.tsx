@@ -141,15 +141,15 @@ describe('the first person', () => {
     expect(counted).not.toContain('zodiac.table_sent')
   })
 
-  it('copies the link when the browser refuses to share, and shows it when it cannot copy either', async () => {
+  it('copies the sentence with the link when the browser refuses to share, and shows the link when it cannot copy', async () => {
     share.mockRejectedValue(new DOMException('', 'NotAllowedError'))
     await open()
     type('1987')
     await press('Send it to family or friends')
     expect(copyToClipboard).toHaveBeenCalledWith(
-      `${window.location.origin}/korean-zodiac/table/rabbit`
+      `I’m the Rabbit. ${TABLE_QUESTION.en} ${window.location.origin}/korean-zodiac/table/rabbit`
     )
-    expect(toast.success).toHaveBeenCalledWith('Link copied. Paste it into a message.')
+    expect(toast.success).toHaveBeenCalledWith('Copied. Paste it into a message.')
     expect(counted.at(-1)).toBe('zodiac.table_sent')
 
     copyToClipboard.mockResolvedValue(false)
@@ -157,14 +157,17 @@ describe('the first person', () => {
     expect(field()).toHaveValue(`${window.location.origin}/korean-zodiac/table/rabbit`)
   })
 
-  it('without a share window "Copy link" is the button', async () => {
+  it('without a share window the button copies the sentence with the link, and "Copy link" the link alone', async () => {
     Object.defineProperty(navigator, 'share', { value: undefined, configurable: true })
     await open()
     type('1987')
     expect(screen.queryByRole('button', { name: /Send it/ })).toBeNull()
-    await press('Copy link')
-    expect(copyToClipboard).toHaveBeenCalledOnce()
+    const link = `${window.location.origin}/korean-zodiac/table/rabbit`
+    await press('Copy it for family or friends')
+    expect(copyToClipboard).toHaveBeenLastCalledWith(`I’m the Rabbit. ${TABLE_QUESTION.en} ${link}`)
     expect(counted.at(-1)).toBe('zodiac.table_sent')
+    await press('Copy link')
+    expect(copyToClipboard).toHaveBeenLastCalledWith(link)
   })
 })
 
@@ -190,19 +193,41 @@ describe('the friend', () => {
     )
   })
 
-  it('may be the sender, back at her own table: one tap and she sits there once', async () => {
-    await open('rabbit-snake')
-    type('1987')
-    expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit-rabbit-snake')
-    await press('Already at this table?')
-    expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit-snake')
-    expect(headline()).toHaveFocus()
-    expect(screen.queryByRole('button', { name: 'Already at this table?' })).toBeNull()
-    await press('Send it to family or friends')
-    expect(share.mock.calls[0][0].text).toBe(
-      'We have 2 of the 12 zodiac animals. Which one are you?'
+  it('can ask the next people at a table of his own, and only his animal goes along', async () => {
+    const { unmount } = await open('ox-rabbit')
+    type('1989')
+    expect(screen.getByRole('link', { name: 'Start your own table' })).toHaveAttribute(
+      'href',
+      '/korean-zodiac/table/snake#me'
     )
+    unmount()
+    await open('snake', '#me')
+    expect(headline()).toHaveTextContent('You’re the Snake.')
+    expect(counted.at(-1)).toBe('zodiac.table_made')
+    expect(screen.queryByRole('link', { name: 'Start your own table' })).toBeNull()
   })
+
+  it('has a seat at both tables, so the way back does not ask him again', async () => {
+    const first = await open('ox-rabbit')
+    type('1989')
+    first.unmount()
+    const second = await open('snake', '#me')
+    second.unmount()
+    await open('ox-rabbit-snake')
+    expect(headline()).toHaveTextContent('You’re the Snake.')
+    expect(screen.getByRole('button', { name: 'Send it back' })).toBeInTheDocument()
+  })
+
+  it.each(['null', '{"me":"ox"}', '[null,{"me":"cat"},3]', '{'])(
+    'is simply asked when the browser hands back nonsense: %s',
+    async (nonsense) => {
+      window.sessionStorage.setItem('dp-zodiac-seat', nonsense)
+      await open('ox')
+      expect(headline()).toHaveTextContent('Which one are you?')
+      type('1989')
+      expect(headline()).toHaveTextContent('You’re the Snake.')
+    }
+  )
 
   it('starts a table of his own when all twelve seats are taken', async () => {
     await open(Array.from({ length: 12 }, () => 'ox').join('-'))
@@ -222,6 +247,53 @@ describe('the friend', () => {
     again.unmount()
     await open('pig')
     expect(headline()).toHaveTextContent('Which one are you?')
+  })
+})
+
+describe('the sender, when her table comes back', () => {
+  it('says which animal she is instead of typing her year again', async () => {
+    await open('rabbit-snake')
+    expect(screen.queryByRole('button', { name: 'I’m the Rabbit' })).toBeNull()
+    await press('Already at this table?')
+    expect(screen.getAllByRole('button', { name: /^I’m the/ })).toHaveLength(2)
+    await press('I’m the Rabbit')
+    expect(headline()).toHaveTextContent('You’re the Rabbit.')
+    expect(headline()).toHaveFocus()
+    expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit-snake')
+    expect(screen.queryByRole('button', { name: 'Born in January or February?' })).toBeNull()
+
+    await press('Send it to family or friends')
+    expect(share.mock.calls[0][0].text).toBe(
+      'We have 2 of the 12 zodiac animals. Which one are you?'
+    )
+    expect(counted).toEqual(['zodiac.table_opened', 'zodiac.table_sent'])
+  })
+
+  it('may type her year all the same: one tap and she sits there once, and nobody new is counted', async () => {
+    await open('rabbit-snake')
+    type('1987')
+    expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit-rabbit-snake')
+    expect(counted).toEqual(['zodiac.table_opened'])
+    await press('Already at this table?')
+    expect(window.location.pathname).toBe('/korean-zodiac/table/rabbit-snake')
+    expect(headline()).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Already at this table?' })).toBeNull()
+    await press('Send it to family or friends')
+    expect(counted).toEqual(['zodiac.table_opened', 'zodiac.table_sent'])
+  })
+
+  it('a friend with the same animal counts when he sends it back', async () => {
+    await open('rabbit')
+    type('1999')
+    expect(counted).toEqual(['zodiac.table_opened'])
+    await press('Send it back')
+    expect(share.mock.calls[0][0].text).toBe('I’m the Rabbit too.')
+    expect(counted).toEqual(['zodiac.table_opened', 'zodiac.table_joined', 'zodiac.table_sent'])
+  })
+
+  it('nobody has sat at an empty table before', async () => {
+    await open()
+    expect(screen.queryByRole('button', { name: 'Already at this table?' })).toBeNull()
   })
 })
 
@@ -261,6 +333,24 @@ describe('a wrong answer', () => {
     type(year)
     expect(screen.getByRole('alert')).toHaveTextContent('Type a year from 1900 to 2026.')
     expect(window.location.pathname).toBe(TABLE_PATH)
+  })
+
+  it.each([
+    ['03/14/1987', '03/14'],
+    ['1987-03-14', '19'],
+    ['03141987', '031419'],
+    ['3 14 1987', '3 14 19'],
+  ])('a whole birthday is fine too: %s', async (birthday, halfway) => {
+    await open()
+    type(halfway)
+    expect(headline()).toHaveTextContent('Which animals sit at your table?')
+    expect(field()).toHaveValue(halfway)
+    expect(screen.queryByRole('alert')).toBeNull()
+    type(birthday)
+    expect(headline()).toHaveTextContent('You’re the Rabbit.')
+    expect(JSON.stringify({ ...window.sessionStorage }) + window.location.href).not.toMatch(
+      /1987|03/
+    )
   })
 
   it('two digits are not enough, and letters never arrive', async () => {
@@ -305,10 +395,14 @@ it('two people of one animal share its seat, and mine has a sign', async () => {
   expect(within(table()).getByText('×2')).toBeInTheDocument()
 })
 
-it('no link leads to a further table, or a robot could follow millions of them', async () => {
+it('no link leads to a fuller table, or a robot could follow millions of them', async () => {
   const { container } = await open('ox-rabbit')
+  const tables = () =>
+    [...container.querySelectorAll('a')]
+      .map((a) => a.getAttribute('href'))
+      .filter((href) => href?.startsWith(TABLE_PATH))
+  expect(container.querySelectorAll('a').length).toBeGreaterThan(5)
+  expect(tables()).toEqual([])
   type('1989')
-  const addresses = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
-  expect(addresses.length).toBeGreaterThan(5)
-  expect(addresses.filter((href) => href?.startsWith(TABLE_PATH))).toEqual([])
+  expect(tables()).toEqual(['/korean-zodiac/table/snake#me'])
 })

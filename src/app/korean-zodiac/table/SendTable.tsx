@@ -18,35 +18,41 @@ const NOT_A_FAILURE = ['AbortError', 'InvalidStateError']
 type Sending = ReturnType<typeof useSending>
 
 /**
- * The phone's own share window with a ready sentence. Browsers without one, like Instagram's on Android, copy the link.
- * Nothing may happen between the tap and the share window: an iPhone doesn't open it after a wait.
+ * The phone's own share window with a ready sentence. Browsers without one, like Instagram's on Android, copy the sentence
+ * with the link. Nothing may happen between the tap and the share window: an iPhone doesn't open it after a wait.
  */
 export function useSending(seats: Seats, own: OwnSeat | null, locale: SiteLocale) {
   const w = TABLE[locale]
   const toast = useToast()
   const [byHand, setByHand] = useState(false)
   const link = () => window.location.origin + tablePath(seats)
-  const isSent = () => trackFunnelOnce('zodiac.table_sent', 'table')
+  const text = () => (own?.guest ? answerText(seats, own.me) : inviteText(seats))[locale]
 
-  async function copy() {
-    if (!(await copyToClipboard(link()))) return setByHand(true)
+  function isSent() {
+    if (own?.guest) trackFunnelOnce('zodiac.table_joined', 'table') // Unless it was counted when he sat down.
+    trackFunnelOnce('zodiac.table_sent', 'table')
+  }
+
+  async function copy(words: string) {
+    if (!(await copyToClipboard(words))) return setByHand(true)
     toast.success(w.copy.done)
     isSent()
   }
+  const copyMessage = () => copy(`${text()} ${link()}`)
 
   async function send() {
-    const text = (own?.guest ? answerText(seats, own.me) : inviteText(seats))[locale]
     try {
-      await navigator.share({ title: w.meta.title, text, url: link() })
+      await navigator.share({ title: w.meta.title, text: text(), url: link() })
       isSent()
     } catch (error) {
-      if (!(error instanceof Error && NOT_A_FAILURE.includes(error.name))) await copy()
+      if (!(error instanceof Error && NOT_A_FAILURE.includes(error.name))) await copyMessage()
     }
   }
 
   return {
     send,
-    copy,
+    copyMessage,
+    copyLink: () => copy(link()),
     guest: own?.guest,
     canShare: typeof navigator !== 'undefined' && typeof navigator.share === 'function',
     /** The link in plain sight, when the browser refuses everything else. */
@@ -57,17 +63,12 @@ export function useSending(seats: Seats, own: OwnSeat | null, locale: SiteLocale
 /** The one main button. It stands above the picture, so that no phone hides it below the fold or the cookie notice. */
 export function SendButton({ sending, locale }: { sending: Sending; locale: SiteLocale }) {
   const w = TABLE[locale]
+  const label = sending.canShare ? w.send : w.copy
   return (
     <div className={styles.send}>
-      {sending.canShare ? (
-        <Button wide onClick={sending.send}>
-          {sending.guest ? w.send.back : w.send.own}
-        </Button>
-      ) : (
-        <Button wide onClick={sending.copy}>
-          {w.copy.button}
-        </Button>
-      )}
+      <Button wide onClick={sending.canShare ? sending.send : sending.copyMessage}>
+        {sending.guest ? label.back : label.own}
+      </Button>
       {sending.byHand && (
         <TextField
           label={w.copy.byHand}
@@ -97,11 +98,9 @@ export function SendMore({
     <div className={styles.more}>
       <p>{w.send.note}</p>
       <div className={styles.row}>
-        {sending.canShare && (
-          <Button kind="second" compact onClick={sending.copy}>
-            {w.copy.button}
-          </Button>
-        )}
+        <Button kind="second" compact onClick={sending.copyLink}>
+          {w.copy.link}
+        </Button>
         {children}
       </div>
     </div>

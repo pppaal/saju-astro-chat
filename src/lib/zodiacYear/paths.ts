@@ -10,6 +10,11 @@ export function animalPath(animal: YearAnimal): string {
   return `${HUB_PATH}/${animal}`
 }
 
+/** A table with one seat taken. #me tells the page that the reader is this animal, not a friend of theirs. */
+export function ownTablePath(animal: YearAnimal): string {
+  return `${TABLE_PATH}/${animal}#me`
+}
+
 /**
  * Every animal has its page for visitors. Search engines get them in groups of three, because nobody knows yet how many
  * of our pages they keep: on 24 December look at "Pages" in Search Console. If more than half of our pages are in,

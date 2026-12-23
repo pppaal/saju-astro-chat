@@ -53,13 +53,15 @@ describe('the birthday check', () => {
     type('Birth year', '1992')
     expect(answer()).toHaveTextContent('Most likely a Monkey')
     expect(answer()).toHaveTextContent('because you may be a Goat.')
-    expect(links()).toEqual(['/korean-zodiac/monkey'])
+    expect(links()).toEqual(['/korean-zodiac/monkey', '/korean-zodiac/table/monkey#me'])
   })
 
-  it('is sure once the month is March or later', () => {
+  it('is sure once the month is neither January nor February', () => {
     render(check)
     type('Birth year', '1992')
-    type('Month', '03')
+    fireEvent.change(field('Month'), {
+      target: { value: within(field('Month')).getByText<HTMLOptionElement>('Any other').value },
+    })
     expect(answer()).toHaveTextContent('You’re a Monkey')
     expect(answer()).toHaveTextContent('Every calendar agrees.')
     expect(answer()).toHaveTextContent(lines.monkey.en)
@@ -74,7 +76,7 @@ describe('the birthday check', () => {
     type('Day', '20')
     expect(answer()).toHaveTextContent('You’re a Goat')
     expect(answer()).toHaveTextContent('A plain list of years would tell you Monkey.')
-    expect(links()).toEqual(['/korean-zodiac/goat'])
+    expect(links()).toEqual(['/korean-zodiac/goat', '/korean-zodiac/table/goat#me'])
   })
 
   it('shows all three calendars when they don’t agree', () => {
@@ -96,6 +98,19 @@ describe('the birthday check', () => {
     type('Day', '04')
     expect(answer()).toHaveTextContent('Before that moment you’re a Goat, after it a Monkey.')
     expect(links()).toEqual(['/korean-zodiac/goat', '/korean-zodiac/monkey'])
+  })
+
+  it.each([
+    ['02', '02', false],
+    ['02', '03', true],
+    ['02', '05', true],
+    ['02', '06', false],
+  ])('%s-%s: says that other clocks count abroad: %s', (month, day, says) => {
+    render(check)
+    type('Birth year', '1992')
+    type('Month', month)
+    type('Day', day)
+    expect(within(answer()).queryByText(/^This is for births in the US\./) !== null).toBe(says)
   })
 
   it('offers only days that exist, and forgets the day when the month changes', () => {

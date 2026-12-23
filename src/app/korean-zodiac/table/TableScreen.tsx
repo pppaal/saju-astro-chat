@@ -9,7 +9,7 @@ import { TextLink } from '@/components/site/TextLink'
 import { trackFunnelOnce } from '@/lib/metrics/funnelOnce'
 import { animalOfYear } from '@/lib/zodiacYear/animals'
 import { YEAR_LINES, type LineYear } from '@/lib/zodiacYear/lines'
-import { animalPath, HUB_PATH } from '@/lib/zodiacYear/paths'
+import { animalPath, HUB_PATH, ownTablePath } from '@/lib/zodiacYear/paths'
 import {
   isFull,
   leaveSeat,
@@ -22,10 +22,11 @@ import {
 import type { YearAnimal } from '@/lib/zodiacYear/types'
 import { MoreSeats } from './MoreSeats'
 import { NotYou } from './NotYou'
-import { keepSeat, ownSeat, useOwnSeat, type OwnSeat } from './ownSeat'
+import { keepSeat, ownSeat, useOwnSeat } from './ownSeat'
 import { SendButton, SendMore, useSending } from './SendTable'
 import styles from './table.module.css'
 import { TwelveTable } from './TwelveTable'
+import { WasHere } from './WasHere'
 import { TABLE } from './words'
 import { YearField } from './YearField'
 
@@ -98,13 +99,15 @@ export function TableScreen({
     const others = own ? leaveSeat(seats, own.me) : isFull(seats) ? [] : seats
     const guest = own ? own.guest : others.length > 0
     keepSeat(takeSeat(others, me), { me, guest, sure })
-    trackFunnelOnce(guest ? 'zodiac.table_joined' : 'zodiac.table_made', 'table')
+    if (!guest) trackFunnelOnce('zodiac.table_made', 'table')
+    // Somebody with this animal sat here before: it may be the sender herself. Then only sending counts (SendTable.tsx).
+    else if (!others.includes(me)) trackFunnelOnce('zodiac.table_joined', 'table')
     answer()
   }
 
-  /** She sent a table, her friend sent it back, and she has typed her year again: that is still one person. */
-  function sameSeat({ me, sure }: OwnSeat) {
-    keepSeat(leaveSeat(seats, me), { me, guest: false, sure })
+  /** She sent a table and her friend sent it back: that is still one person, and nobody new has joined. */
+  function sitBack(table: Seats, me: YearAnimal, sure: boolean) {
+    keepSeat(table, { me, guest: false, sure })
     answer()
   }
 
@@ -128,14 +131,23 @@ export function TableScreen({
       lead={head.lead}
       intro={
         asks ? (
-          <YearField
-            label={w.year.label}
-            hint={w.year.hint}
-            lastYear={lastYear}
-            locale={locale}
-            autoFocus={step === 'again'}
-            onYear={(born) => sitDown(animalOfYear(born), false)}
-          />
+          <>
+            <YearField
+              label={w.year.label}
+              hint={w.year.hint}
+              lastYear={lastYear}
+              locale={locale}
+              autoFocus={step === 'again'}
+              onYear={(born) => sitDown(animalOfYear(born), false)}
+            />
+            {!own && seats.length > 0 && (
+              <WasHere
+                seats={seats}
+                locale={locale}
+                onAnimal={(animal) => sitBack(seats, animal, true)}
+              />
+            )}
+          </>
         ) : adds ? (
           <MoreSeats
             seats={seats}
@@ -151,10 +163,17 @@ export function TableScreen({
               onAnimal={(animal) => sitDown(animal, true)}
               onAgain={() => setStep('again')}
               onSameSeat={
-                own.guest && peopleOf(seats, own.me) > 1 ? () => sameSeat(own) : undefined
+                own.guest && peopleOf(seats, own.me) > 1
+                  ? () => sitBack(leaveSeat(seats, own.me), own.me, own.sure)
+                  : undefined
               }
             />
             <SendButton sending={sending} locale={locale} />
+            {own.guest && (
+              <p className={styles.own}>
+                <TextLink href={ownTablePath(own.me)}>{w.startOwn}</TextLink>
+              </p>
+            )}
           </>
         )
       }

@@ -528,6 +528,19 @@ date, so from about 10 am ET they show the next day's reading.
    bring visits. Turn it off (`SOCIAL_SELF_LINK_REPLY=off`) if reach drops clearly or the
    links bring next to no visits. Either way nothing else changes.
 
+**How to judge the table of twelve** (`/korean-zodiac/table`, five rows "띠 식탁" on
+`/admin/visitors`; each person is counted once per tab, never which animal):
+
+1. Do people send it? Look once 40 people have sat down (내 자리에 앉음 + 받은 사람이 앉음). 보냄 at 8 or
+   more: go on. At 2 or fewer: change the picture and the sentence once. In between: wait until 100 people.
+   Still 2 or fewer of the next 40 after the change: the idea does not work, say so.
+2. Do the friends join? Look once 40 sent links have been opened (받은 링크 열림). 받은 사람이 앉음 at 8 or
+   more: good. At 2 or fewer: the first screen behind the link is wrong, repair that before anything else.
+   A friend whose animal already sat there counts as joined only when he sends the table on, because it may
+   be the sender herself looking at her table again.
+3. Fewer than 300 openings of the empty table (빈 식탁 보임) by Feb 9: the idea was not tested. That is
+   neither a success nor a failure.
+
 ## 13. Where site visits come from (attribution)
 
 The visit beacon (`/api/track/visit`) now keeps three link tags — `utm_source`, `utm_medium`,

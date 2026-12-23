@@ -48,7 +48,7 @@ export function NotYou({
           <p>{w.early.text(before)}</p>
           <div className={styles.row}>
             <Button kind="second" compact onClick={() => onAnimal(before)}>
-              {w.early.yes(before)}
+              {w.iAm(before)}
             </Button>
             <TextLink href={`${HUB_PATH}#find`}>{w.early.check}</TextLink>
           </div>

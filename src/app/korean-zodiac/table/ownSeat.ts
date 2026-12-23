@@ -2,8 +2,8 @@
 
 /**
  * Which seat is mine? The address knows who sits at the table, but not who is reading. This tab remembers it, so that a
- * reload or the way back from another page doesn't ask again. It keeps an animal, never a birth year, and only until the
- * tab is closed.
+ * reload or the way back from another page doesn't ask again. It keeps an animal per table, never a birth year, and only
+ * until the tab is closed.
  */
 import { useSyncExternalStore } from 'react'
 import { isYearAnimal } from '@/lib/zodiacYear/animals'
@@ -21,36 +21,40 @@ export interface OwnSeat {
 }
 
 const KEY = 'dp-zodiac-seat'
+/** So many tables of one evening. */
+const MOST = 12
 const listeners = new Set<() => void>()
-/** undefined: this page hasn't looked yet. */
-let kept: OwnSeat | null | undefined
+/** One seat per table, the newest last. undefined: this page hasn't looked yet. */
+let kept: OwnSeat[] | undefined
 
-function stored(): OwnSeat | null {
+function stored(): OwnSeat[] {
   try {
-    const seat = JSON.parse(window.sessionStorage.getItem(KEY) ?? 'null')
-    return seat && isYearAnimal(seat.me) ? seat : null
+    const seats: unknown = JSON.parse(window.sessionStorage.getItem(KEY) ?? '[]')
+    return Array.isArray(seats) ? seats.filter((seat) => isYearAnimal(seat?.me)) : []
   } catch {
-    return null
+    return []
   }
 }
 
 /** Null when the table in the address isn't mine. */
 export function ownSeat(): OwnSeat | null {
-  if (kept === undefined) kept = stored()
-  return kept?.path === window.location.pathname ? kept : null
+  kept ??= stored()
+  return kept.find(({ path }) => path === window.location.pathname) ?? null
 }
 
 /** The address becomes this table, and the tab knows which seat is mine. */
 export function keepSeat(seats: Seats, seat: Omit<OwnSeat, 'path'>): void {
-  const isHere = tablePath(seats) === window.location.pathname
-  kept = { path: tablePath(seats), me: seat.me, guest: seat.guest, sure: seat.sure }
+  const path = tablePath(seats)
+  const isHere = path === window.location.pathname
+  const others = (kept ?? stored()).filter((one) => one.path !== path)
+  kept = [...others, { path, me: seat.me, guest: seat.guest, sure: seat.sure }].slice(-MOST)
   try {
     window.sessionStorage.setItem(KEY, JSON.stringify(kept))
   } catch {
     // Storage is blocked. This page still knows.
   }
   // null: Next follows the new address. The same address only loses its #me, and that may come before Next listens.
-  window.history.replaceState(isHere ? window.history.state : null, '', kept.path)
+  window.history.replaceState(isHere ? window.history.state : null, '', path)
   listeners.forEach((tell) => tell())
 }
 

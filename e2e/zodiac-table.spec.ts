@@ -58,7 +58,24 @@ test('she sends her table, he sits down at it and has an answer of his own', asy
   await expect(his).toHaveURL(/\/korean-zodiac\/snake$/)
   await his.goBack()
   await expect(headline(his)).toHaveText('You’re the Snake.')
+
+  // Without a table of his own, a chat of two would end the round with him.
+  await his.getByRole('link', { name: 'Start your own table' }).tap()
+  await expect(his).toHaveURL(/\/korean-zodiac\/table\/snake(#me)?$/)
+  await his.getByRole('button', { name: 'Send it to family or friends' }).tap()
+  await expect.poll(() => answers).toHaveLength(2)
+  expect(answers[1].text).toBe('I’m the Snake. Which one are you?')
+  expect(answers[1].url).toMatch(/\/korean-zodiac\/table\/snake$/)
+  await his.goBack()
+  await expect(his.getByRole('button', { name: 'Send it back' })).toBeVisible()
   await his.context().close()
+
+  // She opens what came back. One tap says who she is, and she doesn't sit there twice.
+  await hers.goto(answers[0].url!)
+  await hers.getByRole('button', { name: 'Already at this table?' }).tap()
+  await hers.getByRole('button', { name: 'I’m the Rabbit' }).tap()
+  await expect(headline(hers)).toHaveText('You’re the Rabbit.')
+  await expect(hers).toHaveURL(/\/korean-zodiac\/table\/rabbit-snake$/)
 })
 
 test('a link that was cut off still leads to a table', async ({ page }) => {
