@@ -1,7 +1,8 @@
-// Keeps the site looking like one site. It reads the shared parts and every converted page, with the
-// components those pages bring along, and fails when one of them makes up its own colour, font,
-// header, footer or button. Failing here? Use a part from src/components/site or a variable from
-// tokens.css (what is there: docs in each file). Exceptions are in ALLOWED, and stay few.
+// Keeps the site looking like one site. It reads the shared parts, every converted page and every
+// error, "not found" and loading screen that stands in a SitePage, with the components they bring
+// along, and fails when one of them makes up its own colour, font, header, footer or button.
+// Failing here? Use a part from src/components/site or a variable from tokens.css (what is there:
+// the comments in each file). Exceptions are in ALLOWED, and stay few.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
@@ -105,6 +106,11 @@ function withImports(files: string[]): string[] {
   return [...seen]
 }
 
+/** Error, "not found" and loading screens are in no list of paths: standing in a SitePage is enough. */
+const screens = codeFiles(join(ROOT, 'src/app')).filter((file) =>
+  /components\/site\/(?:SitePage|PageLoading)['"]/.test(readFileSync(file, 'utf8'))
+)
+
 function breaks(file: string, rule: Rule): string | null {
   const code = withoutComments(file)
   for (const pattern of RULES[rule]) {
@@ -117,7 +123,10 @@ function breaks(file: string, rule: Rule): string | null {
   return null
 }
 
-const checked = [...codeFiles(SITE), ...withImports(CONVERTED_PATHS.flatMap(filesOfPath))]
+const checked = [
+  ...codeFiles(SITE),
+  ...withImports([...CONVERTED_PATHS.flatMap(filesOfPath), ...screens]),
+]
 
 describe('one look', () => {
   it.each(Object.keys(RULES) as Rule[])('nobody makes up their own: %s', (rule) => {
