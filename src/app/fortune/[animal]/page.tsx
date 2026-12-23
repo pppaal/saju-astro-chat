@@ -116,6 +116,7 @@ export default async function ZodiacFortunePage({ params }: Props) {
     <SitePage
       locale={locale}
       title={w.title(name)}
+      lead={w.alsoCalled[slug]}
       art={animalArt(slug)}
       intro={
         <DayFacts

@@ -18,6 +18,8 @@ interface FortuneWords {
   }
   animal: {
     title: (animal: string) => string
+    /** Other names for the same animal, by the name in its address. */
+    alsoCalled: Record<string, string | undefined>
     notSure: string
     today: string
     advice: string
@@ -53,6 +55,7 @@ export const FORTUNE_WORDS: Record<SiteLocale, FortuneWords> = {
     },
     animal: {
       title: (animal) => `${animal} Daily Fortune`,
+      alsoCalled: { sheep: 'Also called the Goat or the Ram.' },
       notSure: 'Not sure this is your animal?',
       today: 'Today',
       advice: 'Today’s advice',
@@ -89,6 +92,7 @@ export const FORTUNE_WORDS: Record<SiteLocale, FortuneWords> = {
     },
     animal: {
       title: (animal) => `${animal} 오늘의 운세`,
+      alsoCalled: {},
       notSure: '내 띠가 맞는지 확인하기',
       today: '오늘의 흐름',
       advice: '오늘의 조언',
