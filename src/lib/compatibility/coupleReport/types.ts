@@ -12,8 +12,10 @@
  *  - It does not matter who is entered first (except for a crush, where the text speaks to the
  *    person who filled in the form).
  *  - The page prints what is in here and never writes its own sentence about the two people.
- *  - A CoupleReport carries no birth date, birth time or city. Behind a link lies only a
- *    StoredCoupleReport: without the two parts from which one birthday could be worked out.
+ *  - A CoupleReport carries no birth date, birth time or city. That is no secret kept, though: the
+ *    signs and animals in the reasons leave one or two possible birth dates, so nobody may promise
+ *    "your birthday can't be found out". The true sentences are in ./notices.ts.
+ *  - Nothing about a person under 18 leaves the phone it was made on.
  *  - Every visible string is an English and Korean pair.
  */
 
@@ -74,24 +76,34 @@ export interface CoupleReportOptions {
   timeZone: string
 }
 
-/** The one door into the text machine (src/lib/compatibility/coupleReport/index.ts). */
+/** The one door into the text machine (src/lib/compatibility/coupleReport/index.ts). Fast. */
 export type BuildCoupleReport = (
   input: CoupleReportInput,
   options: CoupleReportOptions
 ) => Promise<CoupleReport>
 
+/**
+ * The second door: the dates. They come from the marks of our own calendar, day by day for both
+ * people, and take a few seconds. So the page asks for them after the report is on the screen.
+ */
+export type BuildCoupleDates = (
+  input: CoupleReportInput,
+  options: CoupleReportOptions
+) => Promise<SharedDates>
+
 /* ----------------------------------------------------------------- pieces -- */
 
 /**
  * How often a fact turns up. It belongs to that one fact, never to the two people as a whole.
- * Left out when the fact is more common than 1 in 10, or when fewer than 40 counted pairs had it.
+ * Left out when the fact is more common than 1 in 40 (readers find 1 in 20 ordinary), or when fewer
+ * than 40 counted pairs had it.
  */
 export interface Odds {
-  /** 20 means about 1 in 20 pairs of birthdays */
+  /** 50 means about 1 in 50 pairs of birthdays */
   oneIn: number
   /** exact: follows from the calendar alone. counted: counted on random pairs of birthdays. */
   how: 'exact' | 'counted'
-  /** "About 1 in 20 pairs of birthdays." Printed right after the reason. */
+  /** "About 1 in 45 pairs of birthdays." Printed right after the reason. */
   text: Bi
 }
 
@@ -148,31 +160,54 @@ export interface CoupleReport {
   v: typeof COUPLE_REPORT_VERSION
   kind: CoupleKind
   form: CoupleForm
-  /** True when the friends wording was used although another answer was given (under 18). */
-  friendsOnly: boolean
+  /**
+   * One of the two is under 18 on the day of the report. Then the friends wording is used whatever
+   * was tapped, with its own lines, and nothing leaves this phone: no link, no invite, no picture to
+   * send, no counselor. The page prints `basis.ageNote` where the send button would be.
+   */
+  under18: boolean
   /** Older person first. For a crush: the person who filled in the form first. */
   people: [CouplePersonView, CouplePersonView]
   /** Which entry of `people` filled in the form. Null once the report sits behind a link. */
   you: Who | null
 
-  /** First screen: the sentence people quote. At most 15 English words, both names in it. */
+  /** First screen: the sentence people quote. At most 15 English words, both people in it. */
   lead: Line
+  /**
+   * Only for a crush, right under the reason, always: "This can't tell you if Maya likes you. It
+   * can tell you how to ask."
+   */
+  underLead: Bi | null
   /** First screen, above the sentence: "The Mountain and the Flower". Never better or worse. */
   pairName: PairName
-  /** Up to two more facts that at most 1 in 20 pairs has. Empty: the page leaves the part out. */
+  /** Up to two more rare facts. Empty: the page leaves the part out. */
   alsoRare: Line[]
 
-  /** Four rows for nearly every couple. Two for a crush, sometimes three when times are missing. */
+  /**
+   * Three or four rows. "Who decides" is left out when its fact already opens the report.
+   * One or two rows for a crush.
+   */
   week: WeekRow[]
-  argument: Argument
+  /** Null for a crush, who gets `misread` instead. */
+  argument: Argument | null
+  /** Only for a crush: one sentence to leave for later, and how the other person would read it. */
+  misread: { title: Bi; line: Line } | null
   /** gives[0]: what people[0] gives. gives[1]: what people[1] gives. Null for a crush. */
   gives: [Line, Line] | null
   /** One text message each. For a crush only the message the visitor can send. */
   notes: { items: NoteToSend[]; why: Why }
-  dates: SharedDates
+  /** Only for a crush, the last line of the report, always: "Ask once. If the answer is no, ..." */
+  closing: Bi | null
+  /**
+   * Null in the answer of the first request. The page puts in what the second one brings. Behind a
+   * link the dates are there when the sender had them on the screen, else null: leave the part out.
+   */
+  dates: SharedDates | null
 
   picture: SharePicture
   messages: ShareMessages
+  /** A question for the counselor's box, at most 200 characters. Null under 18 and for a crush. */
+  ask: Bi | null
   /** "Where this comes from": what was left out and why, our rules, the promise we do not make. */
   basis: Basis
 }
@@ -180,17 +215,20 @@ export interface CoupleReport {
 export interface PairName {
   /** "The Mountain and the Flower" */
   text: Bi
-  /** Right under the send button: what the pictures are and whose is which. */
+  /**
+   * Right under the send button, one proud half sentence each: "In saju Ethan's birth day is a
+   * flower, the kind that comes up through the sidewalk. Maya's is a mountain, ..."
+   */
   who: Bi
   /** Exact: two different pictures 1 in 50, the same picture twice 1 in 100. */
   odds: Odds
 }
 
 /**
- * decides (how the two day letters meet) and clocks are always there, texting nearly always. The
- * fourth row is the rarest of who goes first, money (needs both birth times) and family.
- * Friends never get family: the same answer covers brothers and mothers.
- * A crush has texting and clocks only.
+ * decides (how the two day letters meet) and clocks are nearly always there, texting whenever both
+ * Mercury signs are sure. The last row is the rarest of who goes first, money (needs both birth
+ * times) and family. Friends never get family: the same answer covers brothers and mothers.
+ * A crush has texting, and clocks only when the hours lie between 9 am and 9 pm.
  */
 export type WeekTopic = 'decides' | 'texting' | 'clocks' | 'start' | 'money' | 'family'
 
@@ -201,18 +239,25 @@ export interface WeekRow extends Line {
 }
 
 export interface Argument {
-  /** "The argument you keep having". For a crush: "Where you'd misread each other". */
+  /** Dating: "Your first real argument". Married: "The argument you keep having". */
   title: Bi
-  /** The small thing that sets it off. */
+  /**
+   * The small thing that sets it off. Its reason covers the whole part (what sets it off, what is
+   * said and heard, what ends it), because all of it is read from the two Mars signs by our rule.
+   */
   starts: Line
   /** One entry per speaker, people[0] first. */
   turns: [ArgumentTurn, ArgumentTurn]
   /**
-   * One entry per listener, people[0] first: the sentence that ends it for that person.
-   * For a crush the page prints only the entry of the other person.
+   * One entry per listener, people[0] first: the sentence that ends it for that person. It answers
+   * what set it off for that same person.
    */
   ends: [ArgumentEnd, ArgumentEnd]
-  endsWhy: Why
+  /**
+   * "How you can tell": what the phone looks like when something is wrong, one line per person whose
+   * Mercury sign is sure. Picks up the phone row of the week. Null when neither is sure.
+   */
+  tells: { title: Bi; lines: Bi[]; why: Why } | null
   /** When to talk instead, from the hours of the two day animals. */
   bestTime: Line
 }
@@ -229,8 +274,6 @@ export interface ArgumentEnd {
   listener: Who
   /** The sentence to say to the listener, without quotation marks. */
   say: Bi
-  /** moon: sure from the birth date. venus: used when the Moon sign cannot be told. */
-  source: 'moon' | 'venus'
 }
 
 export interface NoteToSend {
@@ -238,22 +281,32 @@ export interface NoteToSend {
   to: Who
   /** The message itself, ready to copy, without quotation marks. */
   text: Bi
+  /**
+   * Printed under it: "Luis gets a different line. Ask what it says." The page shows each reader
+   * only the line that reader can send (`from`), never both. Null for a crush.
+   */
+  tease: Bi | null
 }
 
 /* ------------------------------------------------------------------ dates -- */
 
+/**
+ * Three small groups in this order: "Good for both", "Keep it light", "Your month". Each has one to
+ * three entries in calendar order and one reason. A missing group is null, and the page leaves it
+ * out. Entries that are over are hidden by the page, and a group without entries goes with them.
+ */
 export interface SharedDates {
-  /** The eight weeks that were searched. */
+  /** The eight weeks that were searched, beginning tomorrow. */
   from: IsoDate
   to: IsoDate
-  /** Zero to three, in calendar order. The page hides days that are over. */
-  good: GoodDay[]
-  /** Two or three days in a row. Missing for about 1 in 13 pairs. */
-  easy?: DateSpan
-  /** The one best month of the coming year. Missing when nothing stands out. */
-  best?: DateSpan
-  /** At most one month to go slow, and only when it is hard for both. */
-  slow?: DateSpan
+  /** Up to three days our own calendar marks good or ordinary for both, good for both first. */
+  good: DateGroup | null
+  /** Set when `good` is null: "No day in the next eight weeks is marked good for both of you." */
+  none: Bi | null
+  /** Two or three days in a row that our calendar marks good for neither of the two. */
+  easy: DateGroup | null
+  /** At most one slow month, then the best one: the last line of the dates is a kind one. */
+  months: DateGroup | null
   /**
    * A round number of days the two have lived, added together. Never one person's number.
    * Only for a visitor who typed both birthdays: whoever knows one of the two can work out the
@@ -262,31 +315,33 @@ export interface SharedDates {
   together?: { date: IsoDate; days: number; text: Bi }
 }
 
-export interface GoodDay {
-  date: IsoDate
-  /** "Friday, January 15" */
-  label: Bi
-  /** What to use it for, as something to do. */
-  goodFor: Bi
+export interface DateGroup {
+  /** "Good for both" */
+  title: Bi
+  items: DateItem[]
+  /** One reason for the whole group. It names letters and animals, never a date of the list. */
   why: Why
 }
 
-/** A few days or one saju month. */
-export interface DateSpan {
+/** One day, a few days in a row, or one saju month. */
+export interface DateItem {
   from: IsoDate
+  /** Same as `from` for a single day. */
   to: IsoDate
-  /** "January 22 to 24" or "June 5 to July 6, 2027" */
+  /** "Friday, January 15" or "January 22 to 24" or "June 5 to July 6" */
   label: Bi
-  /** One thing to do or to leave out. Never a warning about something bad. */
-  advice: Bi
-  why: Why
+  /** One thing to do or to leave for later. Never a warning about something bad. */
+  text: Bi
 }
 
 /* ---------------------------------------------------------------- sharing -- */
 
-/** Everything the picture and the link preview print. No number and no birth data. */
+/**
+ * Everything the picture and the link preview print. No number and no birth data. For a crush the
+ * other person stands in it as the picture of the birth day ("the Mountain"), never by name.
+ */
 export interface SharePicture {
-  /** "Maya & Ethan" */
+  /** "Ethan & Maya" */
   names: Bi
   pairName: Bi
   pictures: [DayPicture, DayPicture]
@@ -297,14 +352,21 @@ export interface SharePicture {
 }
 
 export interface ShareMessages {
-  /** Label of the main button: "Send this to Ethan" */
+  /** Label of the main button: "Send this to Ethan". For a crush: "Ask a friend first". */
   button: Bi
   /** About the person who gets it, ends with a question. The link is added by the page. */
   message: Bi
-  /** Used after ticking lines: "{n} of {m}" is filled in by the page with its own count. */
+  /**
+   * The same with the visitor's own count: "{n} of {m}" is filled in by the page. Only when more
+   * than half of the lines are ticked, never "I ticked 0 of 5".
+   */
   messageWithTicks: Bi
+  /** For the small send button under what is said and heard. Null for a crush. */
+  argument: Bi | null
   /** Sent back from the shared page: "I read ours. {n} of {m} are true." */
   reply: Bi
+  /** First line of the shared page: "Maya made this from your two birthdays." */
+  linkTop: Bi
   /** Title and text of the link preview. */
   linkTitle: Bi
   linkText: Bi
@@ -332,7 +394,7 @@ export interface Basis {
    * follows the same rule as `together`: only for a visitor who typed both birthdays.
    */
   dayNote?: Bi
-  /** Set when the friends wording was forced. */
+  /** Set when one of the two is under 18. Printed where the send button would be. Never stored. */
   ageNote?: Bi
   /** "This report describes what two old traditions read in a chart. ..." */
   promise: Bi
@@ -359,20 +421,37 @@ export interface InviteRef {
   invite: string
 }
 
-export interface CoupleReportResponse {
-  report: CoupleReport
+/**
+ * `refused` is no error: it is the answer to "dating", "married" or "a crush" when one of the two is
+ * under 18 and the other is not. The page prints the sentence and offers "Friends or family".
+ */
+export type CoupleReportResponse =
+  | { report: CoupleReport; refused?: undefined }
+  | { report?: undefined; refused: { why: 'under18'; text: Bi } }
+
+/**
+ * POST /api/compatibility/couple/dates, same body as the report. Takes a few seconds.
+ *
+ * `sealed` is the same block as one string with our signature, without `together`. The page hands it
+ * back when it makes a link, so the server neither works for seconds again nor stores a text that a
+ * browser could have changed. Null when no link may be made (under 18).
+ */
+export interface CoupleDatesResponse {
+  dates: SharedDates
+  sealed: string | null
 }
 
 /**
  * POST /api/compatibility/couple/share
  *
  * The server builds the report again from the births, so no text from a browser is ever stored.
- *  - result: stores the finished report as a StoredCoupleReport, no births
+ *  - result: stores the finished report as a StoredCoupleReport, no births. Refused (403) when one
+ *    of the two is under 18.
  *  - invite: stores the name and birth of the visitor who presses the button, never of a person who
- *    was typed in or came by link. Only with `agreed: true`, refused when under 18.
+ *    was typed in or came by link. Only with `agreed: true`, refused (403) when under 18.
  */
 export type CoupleShareRequest =
-  | ({ what: 'result' } & CoupleReportRequest)
+  | ({ what: 'result'; sealedDates?: string | null } & CoupleReportRequest)
   | {
       what: 'invite'
       /** A crush is never put into an invite. */
@@ -402,11 +481,16 @@ export interface CoupleInviteView {
   invite: { name: string | null; kind: Exclude<CoupleKind, 'crush'> } | null
 }
 
-/** The report as it may lie behind a link: nobody is "you", and nothing leads to a birthday. */
+/**
+ * The report as it may lie behind a link: nobody is "you", nobody is under 18, and the two parts are
+ * gone that would give a birthday away at once (`together`, `dayNote`). For a crush the other
+ * person's name is gone, too: the picture of the birth day stands in everywhere.
+ */
 export interface StoredCoupleReport extends CoupleReport {
   you: null
-  dates: SharedDates & { together?: undefined }
-  basis: Basis & { dayNote?: undefined }
+  under18: false
+  dates: (SharedDates & { together?: undefined }) | null
+  basis: Basis & { dayNote?: undefined; ageNote?: undefined }
 }
 
 /** Stored behind /r/[token] for 90 days. */
@@ -414,6 +498,8 @@ export interface CoupleSharePayload {
   v: 1
   kind: 'couple'
   report: StoredCoupleReport
+  /** Who made the link. The reader is the other one, except for a crush, where a friend reads. */
+  from: Who
   /** Hash of CoupleShareResponse.undo. Never leaves the server. */
   undoHash: string
 }
