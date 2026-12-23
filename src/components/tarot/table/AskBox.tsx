@@ -162,6 +162,7 @@ function Form({ send, lang, chips, unsent, again, readerLang }: FormProps) {
         <textarea
           ref={field}
           rows={1}
+          enterKeyHint="send"
           maxLength={LIMITS.reply}
           value={said}
           aria-label={say(again ? SAY_MORE : YOUR_ANSWER, lang)}

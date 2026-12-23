@@ -74,11 +74,13 @@ type When = 'weeks' | 'month' | 'day' | 'none'
 interface StampFormProps {
   readonly now: Date
   readonly lang: TableLang
+  /** 떠난 사람이나 많이 아픈 사람 이야기. 날을 권하지 않고, 맞았는지도 묻지 않는다. */
+  readonly heavy: boolean
   readonly onStamp: (kept: Kept) => void
 }
 
-function StampForm({ now, lang, onStamp }: StampFormProps) {
-  const [when, setWhen] = useState<When>('weeks')
+function StampForm({ now, lang, heavy, onStamp }: StampFormProps) {
+  const [when, setWhen] = useState<When>(heavy ? 'none' : 'weeks')
   const [picked, setPicked] = useState(() => ymdOf(daysAfter(now, 21)))
   const [line, setLine] = useState('')
   const days: Record<When, Date | null> = {
@@ -130,7 +132,7 @@ function StampForm({ now, lang, onStamp }: StampFormProps) {
         </div>
         {option('none', NO_NEED, null)}
       </fieldset>
-      {when !== 'none' && (
+      {when !== 'none' && !heavy && (
         <label className={styles.proof}>
           {say(PROOF, lang)}
           <textarea
@@ -272,7 +274,7 @@ function Page({ state, send, lang, size, calm, answer, drawn }: PageProps) {
         {kept ? (
           <Stamped state={state} kept={kept} lang={lang} fresh={!before} />
         ) : (
-          <StampForm now={now} lang={lang} onStamp={stamp} />
+          <StampForm now={now} lang={lang} heavy={heavy} onStamp={stamp} />
         )}
       </div>
       {kept && (

@@ -114,7 +114,9 @@ function drawCard(
 ): void {
   const w = h * 0.6
   const card = new Path2D()
-  card.roundRect(-w / 2, -h / 2, w, h, w * 0.045)
+  // iOS 15 에는 roundRect 가 없다. 그때는 모서리가 각진 카드가 된다.
+  if (typeof card.roundRect === 'function') card.roundRect(-w / 2, -h / 2, w, h, w * 0.045)
+  else card.rect(-w / 2, -h / 2, w, h)
   ctx.save()
   ctx.translate(x, y)
   ctx.rotate(0.05)

@@ -6,9 +6,12 @@
 //   읽는 중     카드는 위(옆)에 그대로 있고 말이 한 문단씩 나온다.
 
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { inkIdOf } from '@/lib/tarot/inkDeck/ids'
+import { findSpot } from '@/lib/tarot/inkDeck/spots'
 import { paragraphsOf, piecesWithLooks, type TextPiece } from '@/lib/tarot/table/looks'
 import { cardReady, costOf, isWaiting, notQuiteFor } from '@/lib/tarot/table/machine'
 import { say, type CardReading, type Pair } from '@/lib/tarot/table/types'
+import { useInkCard } from './InkFace'
 import { nextWords } from './nextWords'
 import { aroundCard, isBeside, isDesk, PHONE, placeOf } from './places'
 import type { ScreenProps } from './props'
@@ -95,15 +98,21 @@ function CardWords(props: CardWordsProps) {
   const { at } = state
   const [arrive] = useState(fresh && !calm)
   const notQuite = at === 0 ? notQuiteFor(state) : ''
-  const parts = useMemo<Part[]>(
-    () => [
+  const drawn = state.drawn?.[at]
+  const drawing = useInkCard(drawn ? inkIdOf(drawn.card.id) : null)
+  const parts = useMemo<Part[]>(() => {
+    // 이 그림에 없는 자리를 가리킨 말은 누를 수 없는 보통 글이다. 눌러도 동그라미가 없을 테니까.
+    const looks =
+      drawing === undefined
+        ? card.looks
+        : card.looks.filter(({ spot }) => drawing && findSpot(drawing, spot))
+    return [
       ...paragraphsOf(card.interpretation).map((text) => ({
-        pieces: piecesWithLooks(text, card.looks),
+        pieces: piecesWithLooks(text, looks),
       })),
       ...paragraphsOf(notQuite).map((text) => ({ pieces: [{ text }], jump: true })),
-    ],
-    [card, notQuite]
-  )
+    ]
+  }, [card, notQuite, drawing])
   const onLook = useCallback(({ spot }: TextPiece) => pointAt(spot ?? null), [pointAt])
   const onTold = useCallback(() => onHeard(at), [onHeard, at])
   /** 같은 곳을 다시 누르면 동그라미를 처음부터 다시 그린다. */

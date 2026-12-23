@@ -114,6 +114,28 @@ describe('turning the cards', () => {
   })
 })
 
+describe('the red pencil', () => {
+  it('makes words pressable only where this drawing has that spot', async () => {
+    const [first, ...others] = READING.cards
+    const made: TableReading = {
+      ...READING,
+      cards: [
+        { ...first, looks: [...first.looks, { spot: 'left-shoe', words: 'the next few feet' }] },
+        ...others,
+      ],
+    }
+    at({ step: 'read', turnId: 'turn-1', turned: 1 }, fakeApi({ recover: async () => made }))
+    await screen.findByText(first.title)
+    const circle = () => document.querySelector('[role="img"] svg')
+    await waitFor(() => expect(circle()).toBeTruthy())
+    expect(button('Look at his head.')).toBeTruthy()
+    expect(page()).toContain('the next few feet')
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'the next few feet' })).toBeNull()
+    )
+  })
+})
+
 describe('when the reading does not come', () => {
   const failed = async (over: Partial<Awaited<ReturnType<TableApi['read']>>>) => {
     at(
@@ -171,6 +193,14 @@ describe('the answer', () => {
   it('goes quiet for a heavy question', async () => {
     await atAnswer({ question: 'My mother died last week. How do I get through this?' })
     expect(page()).toContain('Keep this page, if you’d like it later.')
+    expect(screen.queryByRole('button', { name: 'Make a picture to share' })).toBeNull()
+    // 간직하는 쪽에서도 날을 권하지 않고, 맞았는지 묻지 않는다.
+    tap('Keep this page')
+    expect((document.querySelector('input:checked') as HTMLInputElement).value).toBe('none')
+    fireEvent.click(screen.getByRole('radio', { name: /^In a month/ }))
+    expect(page()).not.toContain('What would tell you this was right?')
+    tap('Stamp it and keep it')
+    expect(button(/^Put .* in my calendar$/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Make a picture to share' })).toBeNull()
   })
 
