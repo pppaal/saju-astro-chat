@@ -12,7 +12,8 @@
  *  - It does not matter who is entered first (except for a crush, where the text speaks to the
  *    person who filled in the form).
  *  - The page prints what is in here and never writes its own sentence about the two people.
- *  - A CoupleReport carries no birth date, birth time or city. It may be stored behind a link.
+ *  - A CoupleReport carries no birth date, birth time or city. Behind a link lies only a
+ *    StoredCoupleReport: without the two parts from which one birthday could be worked out.
  *  - Every visible string is an English and Korean pair.
  */
 
@@ -35,7 +36,8 @@ export type CoupleKind = 'dating' | 'married' | 'crush' | 'friends'
 /**
  * Which set of sentences is used.
  *  - couple: dating and married
- *  - crush: talks to one person and never claims anything about the two together
+ *  - crush: speaks to the person who filled in the form. It says how the other one texts and when
+ *    to ask, and never how the other one feels.
  *  - friends: friends and family, and always when somebody is under 18. No romance at all.
  */
 export type CoupleForm = 'couple' | 'crush' | 'friends'
@@ -160,11 +162,11 @@ export interface CoupleReport {
   /** Up to two more facts that at most 1 in 20 pairs has. Empty: the page leaves the part out. */
   alsoRare: Line[]
 
-  /** Three or four rows, in this order. */
+  /** Four rows for nearly every couple. Two for a crush, sometimes three when times are missing. */
   week: WeekRow[]
   argument: Argument
-  /** gives[0]: what people[0] gives. gives[1]: what people[1] gives. */
-  gives: [Line, Line]
+  /** gives[0]: what people[0] gives. gives[1]: what people[1] gives. Null for a crush. */
+  gives: [Line, Line] | null
   /** One text message each. For a crush only the message the visitor can send. */
   notes: { items: NoteToSend[]; why: Why }
   dates: SharedDates
@@ -185,8 +187,10 @@ export interface PairName {
 }
 
 /**
- * decides (how the two day letters meet), texting and clocks are always there. The fourth row is
- * the rarest of who goes first, money (needs both birth times) and family.
+ * decides (how the two day letters meet) and clocks are always there, texting nearly always. The
+ * fourth row is the rarest of who goes first, money (needs both birth times) and family.
+ * Friends never get family: the same answer covers brothers and mothers.
+ * A crush has texting and clocks only.
  */
 export type WeekTopic = 'decides' | 'texting' | 'clocks' | 'start' | 'money' | 'family'
 
@@ -197,12 +201,16 @@ export interface WeekRow extends Line {
 }
 
 export interface Argument {
+  /** "The argument you keep having". For a crush: "Where you'd misread each other". */
   title: Bi
   /** The small thing that sets it off. */
   starts: Line
   /** One entry per speaker, people[0] first. */
   turns: [ArgumentTurn, ArgumentTurn]
-  /** One entry per listener, people[0] first: the sentence that ends it for that person. */
+  /**
+   * One entry per listener, people[0] first: the sentence that ends it for that person.
+   * For a crush the page prints only the entry of the other person.
+   */
   ends: [ArgumentEnd, ArgumentEnd]
   endsWhy: Why
   /** When to talk instead, from the hours of the two day animals. */
@@ -246,7 +254,11 @@ export interface SharedDates {
   best?: DateSpan
   /** At most one month to go slow, and only when it is hard for both. */
   slow?: DateSpan
-  /** A round number of days the two have lived, added together. Never one person's number. */
+  /**
+   * A round number of days the two have lived, added together. Never one person's number.
+   * Only for a visitor who typed both birthdays: whoever knows one of the two can work out the
+   * other from it. So never behind a link, and never when the other person came by invite.
+   */
   together?: { date: IsoDate; days: number; text: Bi }
 }
 
@@ -291,6 +303,8 @@ export interface ShareMessages {
   message: Bi
   /** Used after ticking lines: "{n} of {m}" is filled in by the page with its own count. */
   messageWithTicks: Bi
+  /** Sent back from the shared page: "I read ours. {n} of {m} are true." */
+  reply: Bi
   /** Title and text of the link preview. */
   linkTitle: Bi
   linkText: Bi
@@ -313,7 +327,10 @@ export interface Basis {
   leftOut: LeftOut[]
   /** The rules in this report that are ours and not in any old book. */
   ourRules: Bi[]
-  /** Set when the birth day changes near the given or unknown time. */
+  /**
+   * Set when the birth day changes near the given or unknown time. It hints at a birth time, so it
+   * follows the same rule as `together`: only for a visitor who typed both birthdays.
+   */
   dayNote?: Bi
   /** Set when the friends wording was forced. */
   ageNote?: Bi
@@ -326,13 +343,14 @@ export interface Basis {
 /**
  * POST /api/compatibility/couple
  *
- * One request with both births. The visitor's entry can be the token of an invite link: then the
- * server reads the stored birth itself and never sends it to the browser.
+ * One request with both births. `first` is always the visitor. `second` can be the token of the
+ * invite link the visitor came with: then the server reads that person's birth itself, never sends
+ * it to the browser, and leaves out `dates.together` and `basis.dayNote`.
  */
 export interface CoupleReportRequest {
   kind: CoupleKind
-  first: CouplePersonInput | InviteRef
-  second: CouplePersonInput
+  first: CouplePersonInput
+  second: CouplePersonInput | InviteRef
   timeZone: string
 }
 
@@ -349,8 +367,9 @@ export interface CoupleReportResponse {
  * POST /api/compatibility/couple/share
  *
  * The server builds the report again from the births, so no text from a browser is ever stored.
- *  - result: stores the finished report, no births
- *  - invite: stores the name and birth of one person, only with `agreed: true`
+ *  - result: stores the finished report as a StoredCoupleReport, no births
+ *  - invite: stores the name and birth of one person, only with `agreed: true`. Refused when that
+ *    person is under 18.
  */
 export type CoupleShareRequest =
   | ({ what: 'result' } & CoupleReportRequest)
@@ -375,11 +394,18 @@ export interface CoupleInviteView {
   invite: { name: string | null; kind: Exclude<CoupleKind, 'crush'> } | null
 }
 
+/** The report as it may lie behind a link: nobody is "you", and nothing leads to a birthday. */
+export interface StoredCoupleReport extends CoupleReport {
+  you: null
+  dates: SharedDates & { together?: undefined }
+  basis: Basis & { dayNote?: undefined }
+}
+
 /** Stored behind /r/[token] for 90 days. */
 export interface CoupleSharePayload {
   v: 1
   kind: 'couple'
-  report: CoupleReport
+  report: StoredCoupleReport
 }
 
 /** Stored behind /compatibility/free?invite=[token] for 90 days. Read on the server only. */
