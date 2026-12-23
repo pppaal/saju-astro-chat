@@ -21,8 +21,7 @@ const PersonWindow = lazyWindow(() => import('./PersonWindow'), LoadPageAgain)
 interface PeopleSectionProps {
   locale: SiteLocale
   people: Part<SavedPerson[]>
-  /** Somebody was added: ask the server for the list. */
-  onAdded: () => void
+  onAdded: (person?: SavedPerson) => void
   /** Somebody is gone: take the row out. */
   onRemoved: (id: string) => void
   onTryAgain: () => void
@@ -108,10 +107,10 @@ export function PeopleSection({
         <PersonWindow
           locale={locale}
           onClose={() => setAdding(false)}
-          onSaved={() => {
+          onSaved={(person) => {
             setAdding(false)
             toast.success(words.saved)
-            onAdded()
+            onAdded(person)
           }}
         />
       )}

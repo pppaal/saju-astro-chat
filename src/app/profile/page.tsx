@@ -78,7 +78,7 @@ function Profile() {
           <BirthSection
             locale={locale}
             profile={profile}
-            onSaved={() => void data.loadProfile()}
+            onSaved={data.birthSaved}
             onTryAgain={tryAgain}
           />
         </div>
@@ -101,7 +101,7 @@ function Profile() {
           <PeopleSection
             locale={locale}
             people={data.people}
-            onAdded={() => void data.loadPeople()}
+            onAdded={data.personAdded}
             onRemoved={data.removePerson}
             onTryAgain={tryAgain}
           />

@@ -15,7 +15,7 @@ interface BirthWindowProps {
   locale: SiteLocale
   profile: MeProfile
   onClose: () => void
-  onSaved: () => void
+  onSaved: (saved: Partial<MeProfile>) => void
 }
 
 function draftOf(profile: MeProfile): BirthDraft {
@@ -47,25 +47,28 @@ export default function BirthWindow({ locale, profile, onClose, onSaved }: Birth
     event.preventDefault()
     setSaving(true)
     setFailed(false)
+    const details: Partial<MeProfile> = {
+      birthDate: draft.birthDate,
+      birthTime: draft.timeUnknown ? null : draft.birthTime,
+      // '00:00' can be a real midnight, so the flag says it.
+      birthTimeUnknown: draft.timeUnknown,
+      gender: draft.gender === 'female' ? 'F' : 'M',
+      birthCity: draft.city || null,
+      latitude: draft.latitude,
+      longitude: draft.longitude,
+      // A new city that was only typed has no time zone yet, and the old one isn't its own.
+      tzId: draft.timeZone,
+    }
     try {
       const res = await fetch('/api/me/profile', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          birthDate: draft.birthDate,
-          birthTime: draft.timeUnknown ? null : draft.birthTime,
-          // '00:00' can be a real midnight, so the flag says it.
-          birthTimeUnknown: draft.timeUnknown,
-          gender: draft.gender === 'female' ? 'F' : 'M',
-          birthCity: draft.city || null,
-          latitude: draft.latitude,
-          longitude: draft.longitude,
-          // A new city that was only typed has no time zone yet, and the old one isn't its own.
-          tzId: draft.timeZone,
-        }),
+        body: JSON.stringify(details),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      onSaved()
+      // What the server keeps now. When its answer can't be read: what we sent.
+      const answer = (await res.json().catch(() => null)) as { user?: MeProfile | null } | null
+      onSaved(answer?.user ?? details)
     } catch (err) {
       logger.warn('[profile/edit] save failed', err)
       setFailed(true)

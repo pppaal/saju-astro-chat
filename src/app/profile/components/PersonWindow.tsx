@@ -9,13 +9,15 @@ import type { SiteLocale } from '@/components/site/links'
 import { logger } from '@/lib/logger'
 import styles from '../profile.module.css'
 import { PROFILE_WORDS } from '../words'
+import type { SavedPerson } from './profileShared'
 
 const LONGEST_NAME = 100
 
 interface PersonWindowProps {
   locale: SiteLocale
   onClose: () => void
-  onSaved: () => void
+  /** With the new entry, unless the server's answer can't be read. */
+  onSaved: (person?: SavedPerson) => void
 }
 
 /** Somebody whose birth details are worth keeping. A name is enough: the rest can stay empty. */
@@ -52,7 +54,10 @@ export default function PersonWindow({ locale, onClose, onSaved }: PersonWindowP
         }),
       })
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      onSaved()
+      const answer = (await res.json().catch(() => null)) as {
+        data?: { person?: SavedPerson }
+      } | null
+      onSaved(answer?.data?.person)
     } catch (err) {
       logger.warn('[profile/circle] add failed', err)
       setFailed(true)

@@ -346,6 +346,26 @@ describe('birth details', () => {
     expect(await message('Saved')).toBeInTheDocument()
   })
 
+  it.each([
+    ['the server says what it has', () => ok({ user: { ...USER, birthTime: '07:15' } })],
+    ['nobody can read its answer', () => ({ ...ok({}), json: async () => JSON.parse('') })],
+  ])('keeps what was saved when loading it again fails and %s', async (_how, answer) => {
+    server['PATCH /api/me/profile'] = answer
+    await open()
+    await screen.findByText('April 8, 1992')
+    press('Change birth details')
+    const sheet = await window_()
+    type('Birth time', '07:15')
+    server['GET /api/me/profile'] = () => no(503)
+    press('Save', sheet)
+
+    expect(await screen.findByText('7:15 AM')).toBeInTheDocument()
+    // The next save would write whatever the window opens with.
+    press('Change birth details')
+    await window_('Your birth details')
+    expect(screen.getByLabelText('Birth time')).toHaveValue('07:15')
+  })
+
   it('sends no time when somebody does not know it', async () => {
     server['PATCH /api/me/profile'] = () => ok({})
     await open()
@@ -405,6 +425,20 @@ describe('people', () => {
         tzId: null,
       },
     ])
+  })
+
+  it('shows somebody new even when the list can’t be loaded again', async () => {
+    const ana = { id: 'p2', name: 'Ana', relation: 'friend' }
+    server['POST /api/me/circle'] = () => ok({ success: true, data: { person: ana } })
+    await open()
+    press('Add someone', await part('People you saved'))
+    const sheet = await window_('Add someone')
+    fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: 'Ana' } })
+    server['GET /api/me/circle'] = () => no(503)
+    press('Save', sheet)
+
+    const people = await part('People you saved')
+    await waitFor(() => expect(people).toHaveTextContent(/Jo.*Ana\s*Friend/))
   })
 
   it.each([

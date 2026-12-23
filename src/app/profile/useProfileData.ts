@@ -82,6 +82,11 @@ export function useProfileData() {
     loadAll()
   }, [setProfile, setPeople, setCredits, setPurchases, setReferral, loadAll])
 
+  const changeProfile = useCallback(
+    (patch: Partial<MeProfile>) => setProfile((before) => before && { ...before, ...patch }),
+    [setProfile]
+  )
+
   return {
     profile,
     people,
@@ -89,17 +94,27 @@ export function useProfileData() {
     purchases,
     referral,
     tryAgain,
-    loadProfile,
-    loadPeople,
+    /** After a save: what was saved, at once, and then the server's list once more. */
+    birthSaved: useCallback(
+      (saved: Partial<MeProfile>) => {
+        changeProfile(saved)
+        void loadProfile()
+      },
+      [changeProfile, loadProfile]
+    ),
+    personAdded: useCallback(
+      (person?: SavedPerson) => {
+        if (person) setPeople((before) => before && [...before, person])
+        void loadPeople()
+      },
+      [setPeople, loadPeople]
+    ),
     /** After a refund: what is left, and what was bought. */
     loadMoney: useCallback(
       () => Promise.all([loadPurchases(), loadCredits()]).then(() => undefined),
       [loadPurchases, loadCredits]
     ),
-    changeProfile: useCallback(
-      (patch: Partial<MeProfile>) => setProfile((before) => before && { ...before, ...patch }),
-      [setProfile]
-    ),
+    changeProfile,
     removePerson: useCallback(
       (id: string) => setPeople((before) => before && before.filter((person) => person.id !== id)),
       [setPeople]

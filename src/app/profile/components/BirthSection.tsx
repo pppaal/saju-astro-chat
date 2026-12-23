@@ -20,8 +20,7 @@ const BirthWindow = lazyWindow(() => import('./BirthWindow'), LoadPageAgain)
 interface BirthSectionProps {
   locale: SiteLocale
   profile: Part<MeProfile>
-  /** Saved: ask the server for the new details. */
-  onSaved: () => void
+  onSaved: (saved: Partial<MeProfile>) => void
   onTryAgain: () => void
 }
 
@@ -71,10 +70,10 @@ export function BirthSection({ locale, profile, onSaved, onTryAgain }: BirthSect
           locale={locale}
           profile={profile}
           onClose={() => setEditing(false)}
-          onSaved={() => {
+          onSaved={(saved) => {
             setEditing(false)
             toast.success(words.saved)
-            onSaved()
+            onSaved(saved)
           }}
         />
       )}
