@@ -1,0 +1,117 @@
+/**
+ * Every printed number, counted again. The exact ones over all 60 x 60 pairs of saju days, the others
+ * on 700 made-up people the table has never seen.
+ *
+ * @vitest-environment node
+ */
+import { expect, it, vi } from 'vitest'
+
+vi.unmock('swisseph')
+vi.unmock('@/lib/astrology/foundation/ephe')
+import { readPerson, type PersonFacts } from '@/lib/compatibility/coupleReport/facts/person'
+import { rareFacts, type RareId } from '@/lib/compatibility/coupleReport/facts/rare'
+import { isRare, oddsOf, percentOf } from '@/lib/compatibility/coupleReport/odds'
+import { readCouple } from '@/lib/compatibility/coupleReport/write/couple'
+import { writePairName } from '@/lib/compatibility/coupleReport/write/pairName'
+import { describeRealEphemeris } from '../../../helpers/realEphemeris'
+import { CITIES, dice, OPTIONS, person, placeOf } from './people'
+
+const DAY = 86_400_000
+const iso = (time: number) => new Date(time).toISOString().slice(0, 10)
+
+/** Every pair once: how many have the fact. */
+function count(groups: [PersonFacts[], PersonFacts[]]) {
+  const hits = new Map<RareId, number>()
+  let pairs = 0
+  const [first, second] = groups
+  first.forEach((a, i) =>
+    second.slice(first === second ? i + 1 : 0).forEach((b) => {
+      pairs += 1
+      for (const id of new Set(rareFacts(a, b).map((fact) => fact.id))) {
+        hits.set(id, (hits.get(id) ?? 0) + 1)
+      }
+    })
+  )
+  return { pairs, hits }
+}
+
+describeRealEphemeris('numbers that follow from the calendar', () => {
+  // Sixty days in a row are all sixty saju days.
+  const sixty = (from: string) =>
+    Array.from({ length: 60 }, (_, i) =>
+      readPerson(person(null, iso(Date.parse(from) + i * DAY)), OPTIONS)
+    )
+
+  it('are exact', () => {
+    const { pairs, hits } = count([sixty('1971-03-01'), sixty('1994-09-10')])
+    expect(pairs).toBe(3_600)
+    const oneIn = (id: RareId) => pairs / hits.get(id)!
+    expect(oneIn('same-day-sign')).toBe(60)
+    expect(oneIn('double-match')).toBe(60)
+    expect(oneIn('push-and-pull')).toBe(56.25)
+    expect(oneIn('in-each-seat')).toBe(90)
+    expect(oneIn('match-each-seat')).toBe(90)
+    for (const id of [
+      'same-day-sign',
+      'double-match',
+      'in-each-seat',
+      'match-each-seat',
+    ] as const) {
+      expect(oddsOf(id)).toMatchObject({ how: 'exact', oneIn: oneIn(id) })
+    }
+    expect(oddsOf('push-and-pull')).toMatchObject({ how: 'exact', oneIn: 56 })
+  })
+
+  it('say how many pairs get the same two pictures', () => {
+    const name = (a: string, b: string) => {
+      const couple = readCouple(
+        { kind: 'dating', people: [person(null, a), person(null, b)] },
+        OPTIONS
+      )
+      const { text, odds } = writePairName(couple)
+      return { text: text.en, oneIn: odds.oneIn }
+    }
+    const ten = Array.from({ length: 10 }, (_, i) => iso(Date.parse('1980-05-01') + i * DAY))
+    const all = ten.flatMap((a) => ten.map((b) => name(a, b)))
+    for (const { text, oneIn } of all) {
+      expect(all.filter((other) => other.text === text)).toHaveLength(100 / oneIn)
+    }
+  })
+})
+
+describeRealEphemeris('numbers that were counted', () => {
+  it('come out again with other people', () => {
+    const next = dice(4711)
+    const cities = CITIES.map(([name]) => name).filter((_, i) => i < 10)
+    const from = Date.UTC(1950, 0, 1)
+    const days = (Date.UTC(2009, 0, 1) - from) / DAY
+    const crowd = Array.from({ length: 700 }, () => {
+      const minute = Math.floor(next() * 1440)
+      const two = (part: number) => String(part).padStart(2, '0')
+      return readPerson(
+        {
+          birthDate: iso(from + Math.floor(next() * days) * DAY),
+          birthTime: `${two(Math.floor(minute / 60))}:${two(minute % 60)}`,
+          place: placeOf(cities[Math.floor(next() * cities.length)]),
+        },
+        OPTIONS
+      )
+    })
+    const { pairs, hits } = count([crowd, crowd])
+    expect(pairs).toBe(244_650)
+    expect(hits.size).toBe(51)
+    // Born on the very same date: a dozen pairs, too few to compare.
+    hits.delete('same-date')
+    const far = [...hits]
+      .map(([id, found]) => ({ id, times: (100 * found) / pairs / percentOf(id) }))
+      .filter(({ times }) => times < 0.8 || times > 1.2)
+    expect(far).toEqual([])
+  })
+
+  it('are never printed when the fact is ordinary, or depends on how old the two may be', () => {
+    expect(oddsOf('Sun-Venus.easy')).toBeUndefined()
+    expect(isRare('Sun-Venus.easy')).toBe(false)
+    expect(oddsOf('same-date')).toBeUndefined()
+    expect(isRare('same-date')).toBe(true)
+  })
+})
