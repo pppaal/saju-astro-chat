@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import TarotHistoryClient from '@/app/tarot/history/TarotHistoryClient'
 import { Toasts } from '@/components/site/Toast'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -97,6 +97,11 @@ const openIt = async (question: string) => {
 const goBack = () => fireEvent.click(screen.getAllByRole('button', { name: 'All readings' })[0])
 const requests = () =>
   apiFetch.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${String(url)}`)
+
+// Its code comes when it opens. On a busy machine that takes longer than findBy waits.
+beforeAll(async () => {
+  await import('@/components/site/QuestionWindow')
+})
 
 beforeEach(() => {
   localStorage.clear()
