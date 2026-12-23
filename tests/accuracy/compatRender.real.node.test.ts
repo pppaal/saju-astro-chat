@@ -8,7 +8,8 @@
  *      time is unknown; Sun / Moon / Mercury / Venus / Mars / ASC signs (no degrees) from a fresh ephemeris; P2-A
  *      `Moon~` endpoints = the fresh Moon at local 00:00 / 23:59 (1′), ASC `unknown`.
  *      P1-A is the destiny case A: the same four pillars on both surfaces.
- *  C2  `daeun:` from-dates on civil birthdays, next = +10 years, next pillar in the
+ *  C2  `daeun:` from-dates = the precise turn (birth instant + the distance to the nearest 節 in
+ *      the run direction, 3 days = 1 year), next = 10 tropical years later, next pillar in the
  *      polarity/sex direction.
  *  C3  `annual`: pillar formula, from-dates = 立春 in the viewer clock; each relation line
  *      (current, next annual, current month) = textbook tables per person, hour tokens
@@ -17,8 +18,13 @@
  *  C5  eclipses: the 2027 canon dated in the viewer clock; per person every contact's orb
  *      vs the fresh eclipse point, no masked target, every contact ≤ 2.6° printed.
  *  C7  COUPLE MONTHS: 13 rows (this month + 12), consecutive month pillars, 節 dates in the
- *      viewer clock, what each month branch does to each spouse seat (union, clash, punishment,
- *      harm by the textbook tables) and `tie shaken`, six code summary lines.
+ *      viewer clock; per person the ten gods, the elements with their role (the balancing one =
+ *      the yongsin the Synastry block names) and every natal relation by the textbook tables;
+ *      `pair` = a clash on the tie between the two day branches, or a trine with both.
+ *  C8  COUPLE YEARS: 41 saju years (ten back to thirty ahead), the same checks per row, ages by
+ *      year; each person's ten-year cycles run on without a gap in the polarity/sex direction,
+ *      turn on the precise dates and say what they do to the partner's day pillar.
+ *  C9  the `at a glance` lines list exactly the rows where the fact holds, per person and for both.
  *  P2-A day pillar note `辛丑 if born 22:53 or later`: the engine flips at that minute.
  *
  * Gated on the compat builder (track B). The parser reads the PLAN grammar; when the
@@ -38,7 +44,7 @@ const scan = await import('./lib/scan')
 const saju = await import('./lib/sajuRef')
 const { CASES, COMPAT_IDS, PINNED_NOW } = await import('./lib/cases')
 const { natalRef, compatSpec } = await import('./lib/natal')
-const { parseCompat, parseDestiny, lonOfPoint, STEMS, BRANCHES } =
+const { parseCompat, parseDestiny, elementPair, lonOfPoint, STEMS, BRANCHES } =
   await import('./lib/parseLeanPlus')
 const rel = await import('./lib/relationRef')
 
@@ -80,6 +86,149 @@ function natalPillarsOf(c: ReturnType<typeof parseCompat>, s: Side) {
   }
 }
 
+/** The pillar one step on in the run direction. */
+const step = (pillar: string, forward: boolean) =>
+  sky.pillarOfIndex(sky.sexagenaryIndex(pillar) + (forward ? 1 : -1))
+
+/** One person's daeun turns: run direction (year stem polarity × sex) and the precise turn dates. */
+function turnsOf(
+  c: ReturnType<typeof parseCompat>,
+  s: Side,
+  p: { date: string; time: string; timeUnknown: boolean; timeZone: string; gender: string }
+) {
+  const forward = (STEMS.indexOf(c.natalCore[s]!.pillars[0][0]) % 2 === 0) === (p.gender === 'M')
+  // time unknown: the noon anchor (SSOT TIME_UNKNOWN_ANCHOR), as the engine computes it
+  const birthMs = sky.wallToMs(p.date, p.timeUnknown ? '12:00' : p.time, p.timeZone)
+  const startMs = saju.daeunStartMs(birthMs, forward)
+  const turns = Array.from({ length: 13 }, (_, k) =>
+    sky.ymdIn(startMs + k * 10 * saju.TROPICAL_YEAR_DAYS * sky.DAY_MS, p.timeZone)
+  )
+  // ±1 day: the 節 instant here and in the engine may straddle a civil midnight
+  const nearTurn = (ymd: string) =>
+    turns.some((t) => Math.abs(Date.parse(t) - Date.parse(ymd)) <= sky.DAY_MS)
+  return { forward, nearTurn }
+}
+
+/** The yongsin and gisin the Synastry block names for each person — `A·Ann yongsin Water / gisin Fire`. */
+function namedElements(text: string, s: Side): { balancing: string; burdening: string } {
+  const m = new RegExp(`^${s}(?:·\\S+)? yongsin (\\w+) / gisin (\\w+)`, 'm').exec(text)
+  expect(m, `${s} yongsin line`).toBeTruthy()
+  return { balancing: m![1], burdening: m![2] }
+}
+
+/** Ten gods of a pillar for a day master, stem then branch (its main hidden stem). */
+const MAIN_STEM: Record<string, string> = {
+  子: '癸',
+  丑: '己',
+  寅: '甲',
+  卯: '乙',
+  辰: '戊',
+  巳: '丙',
+  午: '丁',
+  未: '己',
+  申: '庚',
+  酉: '辛',
+  戌: '戊',
+  亥: '壬',
+}
+const TEN_GODS = [
+  ['Companion', 'Rob Wealth'],
+  ['Eating God', 'Hurting Officer'],
+  ['Indirect Wealth', 'Direct Wealth'],
+  ['Seven Killings', 'Direct Officer'],
+  ['Indirect Resource', 'Direct Resource'],
+]
+function tenGods(dayStem: string, pillar: string): string {
+  const god = (stem: string) => {
+    const [a, b] = [STEMS.indexOf(dayStem), STEMS.indexOf(stem)]
+    // steps along 木火土金水 from the day master, then same or other polarity
+    return TEN_GODS[(Math.floor(b / 2) - Math.floor(a / 2) + 5) % 5][a % 2 === b % 2 ? 0 : 1]
+  }
+  return `${god(pillar[0])}/${god(MAIN_STEM[pillar[1]])}`
+}
+
+type Row = ReturnType<typeof parseCompat>['coupleMonths']['rows'][number]
+
+/** Every fact on the couple rows recomputed: ten gods, elements with their role, natal relations, pair. */
+function rowIssues(c: ReturnType<typeof parseCompat>, rows: readonly Row[]): string[] {
+  const issues: string[] = []
+  const natal = { A: natalPillarsOf(c, 'A'), B: natalPillarsOf(c, 'B') }
+  for (const s of SIDES) {
+    const named = namedElements(c.text, s)
+    const roles = new Map<string, Set<string>>()
+    for (const r of rows) {
+      const half = r[s]
+      const gods = tenGods(natal[s].day[0], r.pillar)
+      if (half.tenGods !== gods)
+        issues.push(`${s}: ten gods ${half.tenGods}, want ${gods} <- ${r.raw}`)
+      for (const i of rel.relationIssues(r.pillar, natal[s], half.relations))
+        issues.push(`${s}: ${i} <- ${r.raw}`)
+      if (!half.elements) {
+        issues.push(`${s}: no elements <- ${r.raw}`)
+        continue
+      }
+      const pair = elementPair(half.elements)
+      const want = [saju.ELEMENT_OF_STEM[r.pillar[0]], saju.ELEMENT_OF_BRANCH[r.pillar[1]]]
+      if (pair.map((x) => x.element).join() !== want.join())
+        issues.push(`${s}: elements ${half.elements}, want ${want.join('/')} <- ${r.raw}`)
+      for (const x of pair) roles.set(x.element, (roles.get(x.element) ?? new Set()).add(x.role))
+    }
+    for (const [element, seen] of roles) {
+      if (seen.size !== 1) issues.push(`${s}: ${element} has roles ${[...seen].join(', ')}`)
+      for (const role of ['balancing', 'burdening'] as const)
+        if (seen.has(role) !== (element === named[role]))
+          issues.push(`${s}: ${element} is ${[...seen].join()}, ${role} is ${named[role]}`)
+    }
+  }
+  // 두 일지에 함께 하는 일 — 육합으로 묶인 두 일지 중 하나를 충, 또는 두 일지와 삼합.
+  const [da, db] = [natal.A.day[1], natal.B.day[1]]
+  const has = (pairs: string[], a: string, b: string) =>
+    pairs.includes(a + b) || pairs.includes(b + a)
+  for (const r of rows) {
+    const b = r.pillar[1]
+    const trio = rel.TRINES.find(
+      (t) => new Set([b, da, db]).size === 3 && [b, da, db].every((x) => t.group.includes(x))
+    )
+    const hit = has(rel.BRANCH_UNION, da, db)
+      ? [da, db].find((x) => has(rel.BRANCH_CLASH, b, x))
+      : undefined
+    const want = [
+      ...(trio ? [`${trio.group} trine (${trio.element})`] : []),
+      ...(hit ? [`${b}${hit} clash on the ${da}${db} union`] : []),
+    ].join(' · ')
+    if ((r.pair ?? '') !== want) issues.push(`pair "${r.pair ?? ''}", want "${want}" <- ${r.raw}`)
+  }
+  return issues
+}
+
+/** The rows a glance fact holds for, as spans `first~last` (one row = `first`), from the parsed rows. */
+const GLANCE_FACTS: Record<string, (half: Row['A']) => boolean> = {
+  'the balancing element comes': (h) =>
+    elementPair(h.elements!).some((x) => x.role === 'balancing'),
+  'the burdening element comes': (h) =>
+    elementPair(h.elements!).some((x) => x.role === 'burdening'),
+  'day branch joined (union or trine)': (h) => onSeat(h, ['union', 'trine']),
+  'day branch clashed': (h) => onSeat(h, ['clash']),
+}
+const onSeat = (h: Row['A'], kinds: string[]) =>
+  rel
+    .parseRelationTokens(h.relations)
+    .tokens.some(
+      (t) =>
+        BRANCHES.includes(t.chars[0]) &&
+        t.pillars.includes('day') &&
+        t.kinds.some((k) => kinds.includes(k))
+    )
+function glanceSpans(rows: readonly Row[], test: (r: Row) => boolean): string[][] {
+  const out: Row[][] = []
+  rows.forEach((r, i) => {
+    if (!test(r)) return
+    if (i > 0 && test(rows[i - 1])) out[out.length - 1].push(r)
+    else out.push([r])
+  })
+  return out.map((g) => g.map((r) => r.key))
+}
+
 /** Saju year/month pillars of a civil birth date (no birth date in P1/P2 sits on a 節 day). */
 function birthYearMonth(date: string, tz: string) {
   const y = Number(date.slice(0, 4))
@@ -89,7 +238,7 @@ function birthYearMonth(date: string, tz: string) {
 
 const run = gates.LEAN_PLUS_COMPAT ? describeRealEphemeris : describe.skip
 
-run('compat render: natal core and saju timing (C1-C4, C7)', () => {
+run('compat render: natal core and saju timing (C1-C4, C7-C9)', () => {
   for (const id of COMPAT_IDS) {
     describe(id, () => {
       it('C1: natal core pillars, Sun/Moon/ASC per person, masks', async () => {
@@ -158,21 +307,21 @@ run('compat render: natal core and saju timing (C1-C4, C7)', () => {
         }
       })
 
-      it('C2: daeun per person — civil-birthday from-dates, next pillar by polarity and sex', async () => {
+      it('C2: daeun per person — precise-turn from-dates, next pillar by polarity and sex', async () => {
         const { c, person, today } = await load(id)
         for (const s of SIDES) {
-          const dn = c.daeun[s]
+          const dn = c.daeun[s]!
           expect(dn, `daeun ${s}`).toBeTruthy()
-          const p = person(s)
-          expect(dn!.from.slice(5), `${s} from = birthday`).toBe(p.date.slice(5))
-          expect(dn!.from <= today).toBe(true)
-          expect(dn!.next!.from).toBe(`${Number(dn!.from.slice(0, 4)) + 10}${dn!.from.slice(4)}`)
-          expect(today < dn!.next!.from).toBe(true)
-          const yearStem = c.natalCore[s]!.pillars[0][0]
-          const forward = (STEMS.indexOf(yearStem) % 2 === 0) === (p.gender === 'M')
-          expect(dn!.next!.pillar, `${s} next daeun`).toBe(
-            sky.pillarOfIndex(sky.sexagenaryIndex(dn!.pillar) + (forward ? 1 : -1))
+          const { forward, nearTurn } = turnsOf(c, s, person(s))
+          const turn = dn.exactTurn ?? dn.from
+          expect(nearTurn(turn), `${s} ${turn}`).toBe(true)
+          expect(dn.around, `${s}: the whole-age date is named only before the precise turn`).toBe(
+            !dn.exactTurn
           )
+          if (dn.exactTurn) expect(today < dn.exactTurn).toBe(true)
+          expect(dn.from <= today && today < dn.next!.from).toBe(true)
+          expect(nearTurn(dn.next!.from), `${s} next ${dn.next!.from}`).toBe(true)
+          expect(dn.next!.pillar, `${s} next daeun`).toBe(step(dn.pillar, forward))
         }
       })
 
@@ -207,50 +356,114 @@ run('compat render: natal core and saju timing (C1-C4, C7)', () => {
         expect(issues).toEqual([])
       })
 
-      it('C7: COUPLE MONTHS — this month + 12, 節 dates in the viewer clock, spouse-seat relations per person', async () => {
+      it('C7: COUPLE MONTHS — this month + 12, 節 dates in the viewer clock, facts per person', async () => {
         const { c, tz, today } = await load(id)
-        const rows = c.coupleMonths
+        const { rows } = c.coupleMonths
         expect(rows.length).toBe(13)
         // 첫 줄 = 지금 달(== Timing == 의 month 줄과 같은 간지·시작일), 그 뒤 12개월.
         expect(rows[0].now).toBe(true)
         expect(rows.slice(1).every((r) => !r.now)).toBe(true)
         expect(rows[0].pillar).toBe(c.month!.pillar)
-        expect(rows[0].ymd).toBe(c.month!.from)
-        expect(rows[1].ymd).toBe(c.month!.next!.from)
+        expect(rows[0].key).toBe(c.month!.from)
+        expect(rows[1].key).toBe(c.month!.next!.from)
         let prev = rows[0].pillar
-        const issues: string[] = []
         for (const r of rows.slice(1)) {
-          expect(r.pillar, r.raw).toBe(sky.pillarOfIndex(sky.sexagenaryIndex(prev) + 1))
-          expect(r.ymd, r.raw).toBe(sky.ymdIn(saju.termInstantFor(r.pillar[1], r.ymd), tz))
-          expect(r.ymd > today).toBe(true)
+          expect(r.pillar, r.raw).toBe(step(prev, true))
+          expect(r.key, r.raw).toBe(sky.ymdIn(saju.termInstantFor(r.pillar[1], r.key), tz))
+          expect(r.key > today).toBe(true)
           prev = r.pillar
         }
-        // 배우자 자리(일지) 관계 — 교과서 표로 다시 계산: 육합·충·형·해.
-        const has = (pairs: string[], a: string, b: string) =>
-          pairs.includes(a + b) || pairs.includes(b + a)
+        expect(rowIssues(c, rows)).toEqual([])
+        // 느린 행성의 정확각은 그달 안의 날짜다.
+        rows.forEach((r, k) => {
+          for (const s of SIDES)
+            for (const x of r[s].sky) {
+              const d = /\d{4}-\d{2}-\d{2}/.exec(x)![0]
+              expect(r.key <= d && (!rows[k + 1] || d < rows[k + 1].key), `${x} <- ${r.raw}`).toBe(
+                true
+              )
+            }
+        })
+      })
+
+      it('C8: COUPLE YEARS — 41 saju years and both ten-year cycles, facts per person', async () => {
+        const { c, person } = await load(id)
+        const { rows, cycles } = c.coupleYears
+        const now = c.annual!.year
+        expect(rows.map((r) => Number(r.key))).toEqual(
+          Array.from({ length: 41 }, (_, k) => now - 10 + k)
+        )
         for (const r of rows) {
-          for (const s of SIDES) {
-            const seat = natalPillarsOf(c, s).day[1]
-            const want = [
-              ...(has(rel.BRANCH_UNION, r.pillar[1], seat) ? ['union'] : []),
-              ...(has(rel.BRANCH_CLASH, r.pillar[1], seat) ? ['clash'] : []),
-              ...(rel.isPunishment(r.pillar[1], seat) ? ['punishment'] : []),
-              ...(has(rel.BRANCH_HARM, r.pillar[1], seat) ? ['harm'] : []),
-            ]
-            if (want.join() !== r.seats[s].join())
-              issues.push(`${s}: seat ${r.seats[s].join('+')} != ${want.join('+')} <- ${r.raw}`)
-          }
-          // 묶인 두 자리 흔들림 = 두 일지가 육합이고 그 달 지지가 그 하나를 충.
-          const [da, db] = [natalPillarsOf(c, 'A').day[1], natalPillarsOf(c, 'B').day[1]]
-          const tieShaken =
-            has(rel.BRANCH_UNION, da, db) &&
-            (has(rel.BRANCH_CLASH, r.pillar[1], da) || has(rel.BRANCH_CLASH, r.pillar[1], db))
-          if (tieShaken !== r.pair.includes('tieShaken')) issues.push(`tie shaken <- ${r.raw}`)
+          expect(r.pillar, r.raw).toBe(saju.yearPillar(Number(r.key)))
+          for (const s of SIDES)
+            expect(r[s].age, r.raw).toBe(Number(r.key) - Number(person(s).date.slice(0, 4)))
+        }
+        expect(rowIssues(c, rows)).toEqual([])
+
+        const issues: string[] = []
+        for (const s of SIDES) {
+          const mine = cycles.filter((x) => x.who === s)
+          expect(mine.length, `${s} cycles`).toBeGreaterThanOrEqual(4)
+          const { forward, nearTurn } = turnsOf(c, s, person(s))
+          const natal = natalPillarsOf(c, s)
+          const partnerDay = natalPillarsOf(c, s === 'A' ? 'B' : 'A').day
+          // 지금 대운 = == Timing == 의 daeun 줄과 같은 간지·같은 날.
+          const dn = c.daeun[s]!
+          expect(mine.find((x) => x.pillar === dn.pillar)?.from).toBe(dn.exactTurn ?? dn.from)
+          mine.forEach((x, k) => {
+            if (!nearTurn(x.from)) issues.push(`${s}: ${x.from} is no daeun turn <- ${x.raw}`)
+            if (x.endAge !== x.startAge + 9) issues.push(`${s}: ages <- ${x.raw}`)
+            const next = mine[k + 1]
+            if (next) {
+              if (next.pillar !== step(x.pillar, forward)) issues.push(`${s}: order <- ${next.raw}`)
+              if (next.from !== sky.addDaysYmd(x.through, 1))
+                issues.push(`${s}: gap <- ${next.raw}`)
+              if (next.startAge !== x.startAge + 10) issues.push(`${s}: ages <- ${next.raw}`)
+            }
+            if (x.tenGods !== tenGods(natal.day[0], x.pillar)) issues.push(`${s}: gods <- ${x.raw}`)
+            for (const i of rel.relationIssues(x.pillar, natal, x.facts.relations))
+              issues.push(`${s}: ${i} <- ${x.raw}`)
+            for (const i of rel.relationIssues(
+              x.pillar,
+              { day: partnerDay },
+              x.toPartner.join(' · ')
+            ))
+              issues.push(`${s} to partner: ${i} <- ${x.raw}`)
+          })
         }
         expect(issues).toEqual([])
-        // 요약 줄은 코드가 낸다 — 가장 예민·둘 다 눌림·자리 흔들림·한 사람·아무도·자리 잡기.
-        const block = c.text.slice(c.text.indexOf('== COUPLE MONTHS'))
-        expect(block.match(/^summary \(code\) · /gm)).toHaveLength(6)
+      })
+
+      it('C9: the at-a-glance lines list exactly the rows where the fact holds', async () => {
+        const { c } = await load(id)
+        for (const { rows, glance } of [c.coupleYears, c.coupleMonths]) {
+          const line = (fact: string) => glance.find((g) => g.fact === fact)
+          expect(glance.map((g) => g.fact).filter((f) => !GLANCE_FACTS[f])).toEqual([])
+          for (const [fact, test] of Object.entries(GLANCE_FACTS)) {
+            const g = line(fact)
+            const want = {
+              A: glanceSpans(rows, (r) => test(r.A)),
+              B: glanceSpans(rows, (r) => test(r.B)),
+              both: glanceSpans(rows, (r) => test(r.A) && test(r.B)),
+            }
+            expect(!!g, fact).toBe(want.A.length + want.B.length > 0)
+            for (const who of ['A', 'B', 'both'] as const) {
+              const got = g?.[who] ?? []
+              expect(
+                got.map((x) => x.split('~')[0]),
+                `${fact} · ${who}`
+              ).toEqual(want[who].map((x) => x[0]))
+              got.forEach((x, k) => {
+                const span = want[who][k]
+                const next = rows[rows.findIndex((r) => r.key === span.at(-1)) + 1]
+                // 해는 마지막 해까지, 달은 다음 달이 시작하기 전날까지(마지막 줄의 끝은 표에 없다).
+                const end = x.split('~')[1] ?? x
+                if (/^\d{4}$/.test(span[0])) expect(end, x).toBe(span.at(-1))
+                else if (next) expect(end, x).toBe(sky.addDaysYmd(next.key, -1))
+              })
+            }
+          }
+        }
       })
     })
   }

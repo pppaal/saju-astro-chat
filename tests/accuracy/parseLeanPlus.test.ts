@@ -30,6 +30,9 @@ import {
   parseCompat,
   parseDestiny,
   periodFacts,
+  coupleRow,
+  coupleCycle,
+  coupleGlance,
   pillarAltNotes,
   progressedRange,
   slowByBodyItems,
@@ -464,6 +467,73 @@ describe('parseDestiny on the captured v16 contexts', () => {
   })
 })
 
+describe('couple rows: one half of facts per person', () => {
+  it('a month row: ten gods, elements, relations, love signs, slow planets, the pair column', () => {
+    const r = coupleRow(
+      '2027-03-05 癸卯 (now) | A (Hurting Officer/Direct Wealth): Water balancing/Wood rival · 卯午 break year · 卯辰 harm day · sky Jupiter [sextile] MC 2027-03-21 R, Saturn [square] Moon 2027-03-28 | B (Eating God/Indirect Wealth): Water helper/Wood balancing · 卯酉 clash day · partner star, seat clash | pair: 卯酉 clash on the 辰酉 union'
+    )!
+    expect(r).toMatchObject({ key: '2027-03-05', pillar: '癸卯', now: true })
+    expect(r.A).toEqual({
+      age: null,
+      tenGods: 'Hurting Officer/Direct Wealth',
+      elements: 'Water balancing/Wood rival',
+      relations: '卯午 break year · 卯辰 harm day',
+      loveSigns: [],
+      houses: null,
+      sky: ['Jupiter [sextile] MC 2027-03-21 R', 'Saturn [square] Moon 2027-03-28'],
+      milestones: [],
+    })
+    expect(r.B).toMatchObject({
+      relations: '卯酉 clash day',
+      loveSigns: ['partner star', 'seat clash'],
+      sky: [],
+    })
+    expect(r.pair).toBe('卯酉 clash on the 辰酉 union')
+  })
+
+  it('a year row and a ten-year cycle', () => {
+    const r = coupleRow(
+      '2028 戊申 | A 38 (Indirect Resource/Companion): Earth helper/Metal neither · 戊癸 combine hour · void 申 · J12→1→2 S8 | B 40 (Direct Resource/Rob Wealth): Earth burdening/Metal rival · no natal relation · J10→11 S5→6 · Neptune square 2028-05-12'
+    )!
+    expect(r).toMatchObject({ key: '2028', pillar: '戊申', now: false, pair: null })
+    expect(r.A).toMatchObject({
+      age: 38,
+      relations: '戊癸 combine hour · void 申',
+      houses: 'J12→1→2 S8',
+    })
+    expect(r.B).toMatchObject({
+      relations: 'no natal relation',
+      milestones: ['Neptune square 2028-05-12'],
+    })
+    expect(
+      coupleCycle(
+        'A 43~52 2033-09-13~2043-09-12 丙子 (Seven Killings/Hurting Officer): Fire burdening/Water balancing · 子午 clash year · partner star · to B 丙辛 combine day, 子酉 break day'
+      )
+    ).toMatchObject({
+      who: 'A',
+      startAge: 43,
+      endAge: 52,
+      from: '2033-09-13',
+      through: '2043-09-12',
+      pillar: '丙子',
+      toPartner: ['丙辛 combine day', '子酉 break day'],
+      facts: { relations: '子午 clash year', loveSigns: ['partner star'] },
+    })
+  })
+
+  it('an at-a-glance line, and an old tagged row that is no longer a couple row', () => {
+    expect(
+      coupleGlance('at a glance · day branch clashed: A 2018, 2030~2031 · B none · both 2030')
+    ).toEqual({
+      fact: 'day branch clashed',
+      A: ['2018', '2030~2031'],
+      B: [],
+      both: ['2030'],
+    })
+    expect(coupleRow('2027-03-05 癸卯 B- · seat A harm, B clash · tie shaken')).toBeNull()
+  })
+})
+
 describe('parseCompat on the captured P2 context', () => {
   const c = parseCompat(read('compat.P2.txt'))
 
@@ -488,12 +558,15 @@ describe('parseCompat on the captured P2 context', () => {
   })
 
   it('daeun, annual, month and the per-person relation lines', () => {
+    // 이 갈무리는 생일로 적던 때의 글이다 — 지금은 정밀 전환일('from around …')을 적는다.
     expect(c.daeun.A).toEqual({
       pillar: '壬午',
       from: '2023-03-10',
+      around: false,
+      exactTurn: null,
       next: { pillar: '癸未', from: '2033-03-10' },
     })
-    expect(c.daeun.B).toEqual({
+    expect(c.daeun.B).toMatchObject({
       pillar: '庚戌',
       from: '2017-07-21',
       next: { pillar: '辛亥', from: '2027-07-21' },

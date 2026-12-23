@@ -36,13 +36,20 @@
  *
  * Compat (cachedUserContext): `== Participants ==` … `== Natal core ==` (`A: 乙亥/己卯/庚子/hour unknown
  * · Sun Pisces · Moon~ … · ASC unknown`) … `== Timing (one clock: <tz>; today <d>) ==` with
- * `daeun: A … | B …`, `annual …`, `month …`, per-pillar relation lines `  <干支> A (…): … | B (…): …`,
+ * `daeun: A … | B …` (the precise turn, as on the destiny side), `annual …`, `month …`, per-pillar
+ * relation lines `  <干支> A (…): … | B (…): …`,
  * (older text: `months ahead …` rows `  <d> <干支> A: … | B: …`), eclipses
  * `  <d> <kind> <Sign> <deg>°: A … | B …`, per person `A slow transits (orb≤3° today):` (in-orb rows,
  * destiny grammar) and `A slow exacts (12 months, by body; …):` rows (same grammar as destiny slow
- * exacts), then one shared `stations …` line. After it `== COUPLE MONTHS (decided in code) ==`:
- * `<d> <干支>[ (now)] <tag>[ · A …][ · B …][ · seat A clash+harm, B union][ · pair trine][ · tie
- * shaken][ · commit]` rows (`coupleMonthRow`) and `summary (code) · …` lines.
+ * exacts), then one shared `stations …` line. The couple tables put the same facts side by side, one
+ * half per person (`coupleRow` splits them):
+ *   == COUPLE YEARS ==    `2027 丁未 | A 37 (<gods>): <facts>[ · J11→12 S7][ · first Saturn return <d>] |
+ *                         B 39 (…): …[ | pair: 卯酉 clash on the 辰酉 union]`, before it each person's
+ *                         ten-year cycles `A 23~32 <d>~<d> 戊寅 (…): <facts>[ · to B 寅酉 resentment day]`
+ *   == COUPLE MONTHS ==   `<d> <干支>[ (now)] | A (…): <facts>[ · sky Saturn [square] Venus <d>, …] | B …`
+ *   both end with `at a glance · <fact>: A <spans> · B <spans>[ · both <spans>]` lines (`coupleGlance`).
+ *   == COUPLE LOVE YEARS == `rank 1 (tie): 2027 丁未 (A 37 partner star; B 39 none)[ · …]`
+ * Only `== Reading (decided in code) ==` is a verdict: the pair's one score, as the page shows it.
  *
  * The grammar is matched loosely (optional ten-god groups, either side order) so that row
  * text the tracks polish does not silently drop values; every check also asserts that the
@@ -74,6 +81,16 @@ const EL = '(?:Wood|Fire|Earth|Metal|Water)(?: (?:balancing|helper|burdening|riv
 const ELEMENTS_RE = new RegExp(`^${EL}(?:/${EL}| x2)$`)
 const LOVE_SIGNS_RE =
   /^(?:partner star|seat union|seat clash|peach blossom)(?:, (?:partner star|seat union|seat clash|peach blossom))*$/
+
+/** `Metal balancing/Water rival` · `Fire helper x2` → the stem's and the branch's element with its role. */
+export const elementPair = (cell: string): Array<{ element: string; role: string }> =>
+  cell
+    .replace(/^(.*) x2$/, '$1/$1')
+    .split('/')
+    .map((x) => {
+      const [element, role] = x.split(' ')
+      return { element, role }
+    })
 
 export function periodFacts(tail: string): PeriodFactsCell {
   const parts = tail
@@ -194,15 +211,17 @@ export function inclusiveEnds(s: string): string[] {
 
 /**
  * The text without the blocks whose header defines its own `A~B` range: `## AT A GLANCE` / `##
- * 한눈에`, `## LIFE MAP` / `## 평생 흐름` (`from~through`) and the slow-runs lines (header + indented
- * rows). R2 (no inclusive ends, no `~date`) still holds everywhere else.
+ * 한눈에`, `## LIFE MAP` / `## 평생 흐름` (`from~through`), the couple tables (cycles and glance lines)
+ * and the slow-runs lines (header + indented rows). R2 (no inclusive ends, no `~date`) still holds
+ * everywhere else.
  */
 export function withoutRangeBlocks(s: string): string {
   const out: string[] = []
   let inGlance = false
   let inHeavy = false
   for (const line of s.split('\n')) {
-    if (/^##\s/.test(line)) inGlance = /^##\s+(AT A GLANCE|한눈에|LIFE MAP|평생 흐름)/.test(line)
+    if (/^(##|==)\s/.test(line))
+      inGlance = /^(##|==)\s+(AT A GLANCE|한눈에|LIFE MAP|평생 흐름|COUPLE |커플 )/.test(line)
     if (inHeavy && !/^\s/.test(line)) inHeavy = false
     if (/^(slow runs|느린 구간) \(A~B = /.test(line)) inHeavy = true
     if (inGlance || inHeavy) continue
@@ -212,14 +231,10 @@ export function withoutRangeBlocks(s: string): string {
 }
 
 /**
- * The engine's own verdict blocks (rich counselor). Destiny: `## LIFE MAP` / `## YEAR TABLE`
- * (KO `## 평생 흐름` / `## 해마다`). Compat: every `== … (decided in code) ==` block (KO
- * `== … (코드가 …) ==`) and the per-turn `## COUPLE YEAR DETAIL` / `## 커플 그해 달마다`. Their
- * rows are verdicts graded in code, like the MONTHS AHEAD tails, and their headers define
- * `from~through` ranges, so R2 and the no-verdict-words rule do not apply to them.
+ * The one block graded in code: the pair's reading (`== Reading (decided in code) ==`, KO `== 판정
+ * (코드가 내림) ==`), the score line the compatibility page shows. Every timing table carries facts.
  */
-const CODE_DECIDED_HEAD =
-  /^(## (LIFE MAP|YEAR TABLE|평생 흐름|해마다|COUPLE YEAR DETAIL|커플 그해 달마다)(?= |$)|== .*\((decided in code|코드가 [^)]*)\) ==$)/
+const CODE_DECIDED_HEAD = /^== .*\((decided in code|코드가 [^)]*)\) ==$/
 
 function splitCodeDecided(s: string): { rest: string[]; blocks: string[] } {
   const rest: string[] = []
@@ -232,10 +247,10 @@ function splitCodeDecided(s: string): { rest: string[]; blocks: string[] } {
   return { rest, blocks }
 }
 
-/** The text without the code-decided verdict blocks (see `CODE_DECIDED_HEAD`). */
+/** The text without the pair's reading (see `CODE_DECIDED_HEAD`). */
 export const withoutCodeDecided = (s: string): string => splitCodeDecided(s).rest.join('\n')
 
-/** Only the code-decided verdict blocks (see `CODE_DECIDED_HEAD`). */
+/** Only the pair's reading (see `CODE_DECIDED_HEAD`). */
 export const codeDecidedBlocks = (s: string): string => splitCodeDecided(s).blocks.join('\n')
 
 /** The A~B ranges inside the `withoutRangeBlocks` blocks — each one a full date (or `now`/`지금`) to a full date. */
@@ -518,47 +533,114 @@ const SAME_AS_ANNUAL = new RegExp(
   `same natal relations as (?:the )?(?:next )?annual (${P})(?: row)? above`
 )
 
-/** A `== COUPLE MONTHS (decided in code) ==` row (compat). */
-export interface CoupleMonthRow {
-  ymd: string
+/** One person's half of a couple row: the period's facts, then what the slow planets do there. */
+export interface CoupleHalf extends PeriodFactsCell {
+  /** Year rows: the age reached that year. */
+  age: number | null
+  tenGods: string | null
+  /** Year rows: `J11→12→1 S7→8`. */
+  houses: string | null
+  /** Month rows: `Saturn [square] Venus 2027-03-01`, one per exact date. */
+  sky: string[]
+  /** Year rows: dated life milestones. */
+  milestones: string[]
+}
+
+/** A `== COUPLE YEARS ==` / `== COUPLE MONTHS ==` / `## COUPLE YEAR DETAIL` row. */
+export interface CoupleRow {
+  /** The saju year (`2027`) or the month's first day. */
+  key: string
   pillar: string
   now: boolean
-  /** both+ · clear · A- · B- · both- */
-  tag: string
-  /** What the month branch does to each spouse seat: union, clash, punishment, harm. */
-  seats: { A: string[]; B: string[] }
-  /** 'trine' (completes a trine with both day branches) · 'tieShaken'. */
-  pair: string[]
-  commit: boolean
+  A: CoupleHalf
+  B: CoupleHalf
+  /** What the branch does to the two day branches together. */
+  pair: string | null
   raw: string
 }
 
-export function coupleMonthRow(line: string): CoupleMonthRow | null {
-  const m = new RegExp(`^(${D}) (${P})( \\(now\\))? (both\\+|clear|A-|B-|both-)(.*)$`).exec(
-    line.trim()
-  )
+function coupleHalf(cell: string, who: 'A' | 'B'): CoupleHalf | null {
+  const m = new RegExp(`^${who}(?: (\\d+))?(?: \\(([^)]*)\\))?: (.+)$`).exec(cell)
   if (!m) return null
-  const parts = m[5].split(' · ').slice(1)
-  const seats: CoupleMonthRow['seats'] = { A: [], B: [] }
-  const seat = parts.find((x) => x.startsWith('seat '))
-  if (seat)
-    for (const side of seat.slice(5).split(', ')) {
-      const [who, kinds] = side.split(' ')
-      if (who === 'A' || who === 'B') seats[who] = kinds.split('+')
-    }
+  const facts: string[] = []
+  const half = { houses: null as string | null, sky: [] as string[], milestones: [] as string[] }
+  for (const part of m[3].split(' · ')) {
+    if (part.startsWith('sky ')) half.sky.push(...part.slice(4).split(', '))
+    else if (/^[JS]\d+(?:→\d+)*(?: S\d+(?:→\d+)*)?$/.test(part)) half.houses = part
+    else if (new RegExp(` ${D}$`).test(part)) half.milestones.push(part)
+    else facts.push(part)
+  }
   return {
-    ymd: m[1],
+    ...periodFacts(facts.join(' · ')),
+    age: m[1] ? Number(m[1]) : null,
+    tenGods: m[2] ?? null,
+    ...half,
+  }
+}
+
+export function coupleRow(line: string): CoupleRow | null {
+  const [head, a, b, pair] = line.trim().split(' | ')
+  const m = new RegExp(`^(${D}|\\d{4}) (${P})( \\(now\\))?$`).exec(head)
+  const [A, B] = [coupleHalf(a ?? '', 'A'), coupleHalf(b ?? '', 'B')]
+  if (!m || !A || !B) return null
+  return {
+    key: m[1],
     pillar: m[2],
     now: !!m[3],
-    tag: m[4],
-    seats,
-    pair: [
-      ...(parts.includes('pair trine') ? ['trine'] : []),
-      ...(parts.includes('tie shaken') ? ['tieShaken'] : []),
-    ],
-    commit: parts.includes('commit'),
+    A,
+    B,
+    pair: pair?.replace(/^pair: /, '') ?? null,
     raw: line.trim(),
   }
+}
+
+/** One person's ten-year cycle above the COUPLE YEARS rows. */
+export interface CoupleCycle {
+  who: 'A' | 'B'
+  startAge: number
+  endAge: number
+  from: string
+  through: string
+  pillar: string
+  tenGods: string
+  /** What it does to the partner's day pillar (`寅酉 resentment day`), one token per relation. */
+  toPartner: string[]
+  facts: PeriodFactsCell
+  raw: string
+}
+
+export function coupleCycle(line: string): CoupleCycle | null {
+  const m = new RegExp(
+    `^([AB]) (\\d+)~(\\d+) (${D})~(${D}) (${P}) \\(([^)]*)\\): (.*?)(?: · to [AB] (.*))?$`
+  ).exec(line.trim())
+  if (!m) return null
+  return {
+    who: m[1] as 'A' | 'B',
+    startAge: Number(m[2]),
+    endAge: Number(m[3]),
+    from: m[4],
+    through: m[5],
+    pillar: m[6],
+    tenGods: m[7],
+    toPartner: m[9]?.split(', ') ?? [],
+    facts: periodFacts(m[8]),
+    raw: line.trim(),
+  }
+}
+
+/** `at a glance · <fact>: A <spans> · B <spans>[ · both <spans>]` — the rows a fact holds for. */
+export interface CoupleGlance {
+  fact: string
+  A: string[]
+  B: string[]
+  both: string[]
+}
+
+export function coupleGlance(line: string): CoupleGlance | null {
+  const m = /^at a glance · ([^:]+): A (.+?) · B (.+?)(?: · both (.+))?$/.exec(line.trim())
+  if (!m) return null
+  const spans = (x: string | undefined) => (!x || x === 'none' ? [] : x.split(', '))
+  return { fact: m[1], A: spans(m[2]), B: spans(m[3]), both: spans(m[4]) }
 }
 
 export function monthRow(line: string): MonthRow | null {
@@ -1064,11 +1146,7 @@ export interface CompatParsed {
   clockTz: string | null
   today: string | null
   timing: string[]
-  daeun: {
-    A: { pillar: string; from: string; next: { pillar: string; from: string } | null } | null
-    B: { pillar: string; from: string; next: { pillar: string; from: string } | null } | null
-    raw: string | null
-  }
+  daeun: { A: CoupleDaeun | null; B: CoupleDaeun | null; raw: string | null }
   annual: {
     year: number
     pillar: string
@@ -1087,14 +1165,27 @@ export interface CompatParsed {
   pillarRelations: Array<{ pillar: string; A: string; B: string; raw: string }>
   /** Older text only — the raw `months ahead` rows (now `coupleMonths`). */
   monthsAhead: MonthRow[]
-  /** `== COUPLE MONTHS (decided in code) ==`: this month and the next 12. */
-  coupleMonths: CoupleMonthRow[]
+  /** `== COUPLE YEARS ==`: ten saju years back to thirty ahead, and the cycles over them. */
+  coupleYears: { cycles: CoupleCycle[]; rows: CoupleRow[]; glance: CoupleGlance[] }
+  /** `== COUPLE MONTHS ==`: this month and the next 12. */
+  coupleMonths: { rows: CoupleRow[]; glance: CoupleGlance[] }
   eclipses: EclipseRow[]
   stations: StationItem[]
   stationLines: number
   slow: { A: TransitItem[]; B: TransitItem[] }
   /** Per person: time-unknown `~Moon` range windows (`A slow transits to ~Moon (…):`). */
   moonArc: { A: MoonArcRow[]; B: MoonArcRow[] }
+}
+
+/** One side of the couple `daeun:` line. */
+export interface CoupleDaeun {
+  pillar: string
+  from: string
+  /** `from around <d>`: the precise turn, not a birthday. */
+  around: boolean
+  /** `from <d> (exact turn around <d>)`: the whole-age date passed, the precise turn not yet. */
+  exactTurn: string | null
+  next: { pillar: string; from: string } | null
 }
 
 function natalCoreSide(line: string): NatalCoreSide {
@@ -1128,6 +1219,8 @@ function natalCoreSide(line: string): NatalCoreSide {
   }
 }
 
+const found = <T>(rows: Array<T | null>): T[] => rows.filter((r): r is NonNullable<typeof r> => !!r)
+
 export function parseCompat(text: string): CompatParsed {
   const sections = sectionsOf(text)
   const sec = (prefix: string) => {
@@ -1151,9 +1244,16 @@ export function parseCompat(text: string): CompatParsed {
   const daeunSide = (k: 'A' | 'B') => {
     if (!dl) return null
     const m = new RegExp(
-      `\\b${k} (?:\\d+~\\d+ )?(${P}) from (${D})(?: · next (${P}) from (${D}))?`
+      `\\b${k} (?:\\d+~\\d+ )?(${P}) from (around )?(${D})(?: \\(exact turn around (${D})[^)]*\\))?(?: · next (${P}) from (?:around )?(${D}))?`
     ).exec(dl)
-    return m ? { pillar: m[1], from: m[2], next: m[3] ? { pillar: m[3], from: m[4] } : null } : null
+    if (!m) return null
+    return {
+      pillar: m[1],
+      from: m[3],
+      around: !!m[2],
+      exactTurn: m[4] ?? null,
+      next: m[5] ? { pillar: m[5], from: m[6] } : null,
+    }
   }
 
   const al = tl(/^annual /)
@@ -1222,9 +1322,15 @@ export function parseCompat(text: string): CompatParsed {
       : null,
     pillarRelations,
     monthsAhead,
-    coupleMonths: sec('COUPLE MONTHS')
-      .lines.map(coupleMonthRow)
-      .filter((r): r is CoupleMonthRow => !!r),
+    coupleYears: {
+      cycles: found(sec('COUPLE YEARS').lines.map(coupleCycle)),
+      rows: found(sec('COUPLE YEARS').lines.map(coupleRow)),
+      glance: found(sec('COUPLE YEARS').lines.map(coupleGlance)),
+    },
+    coupleMonths: {
+      rows: found(sec('COUPLE MONTHS').lines.map(coupleRow)),
+      glance: found(sec('COUPLE MONTHS').lines.map(coupleGlance)),
+    },
     eclipses,
     stations: stationLinesAll.flatMap(stationItems),
     stationLines: stationLinesAll.length,

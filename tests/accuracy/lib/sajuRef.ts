@@ -54,6 +54,28 @@ export function voidPair(dayPillar: string): string[] {
   return [BRANCHES[(b0 + 10) % 12], BRANCHES[(b0 + 11) % 12]]
 }
 
+/** Textbook elements: stems pair up 木火土金水, branches by season. */
+export const ELEMENT_OF_STEM: Record<string, string> = Object.fromEntries(
+  [...'甲乙丙丁戊己庚辛壬癸'].map((s, i) => [
+    s,
+    ['Wood', 'Fire', 'Earth', 'Metal', 'Water'][Math.floor(i / 2)],
+  ])
+)
+export const ELEMENT_OF_BRANCH: Record<string, string> = {
+  寅: 'Wood',
+  卯: 'Wood',
+  巳: 'Fire',
+  午: 'Fire',
+  申: 'Metal',
+  酉: 'Metal',
+  亥: 'Water',
+  子: 'Water',
+  辰: 'Earth',
+  未: 'Earth',
+  戌: 'Earth',
+  丑: 'Earth',
+}
+
 /** Civil birthday of age N (Feb 29 → Mar 1 in common years, the engine's documented rule). */
 export function civilBirthday(birthDate: string, age: number): string {
   const [y, m, d] = birthDate.split('-').map(Number)

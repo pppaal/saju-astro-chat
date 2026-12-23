@@ -15,15 +15,16 @@
  *      element always in the same role, one balancing element). `## AT A GLANCE` is the year and
  *      month rows indexed by part of life, so each item is checked against its row; `## LOVE YEARS`
  *      lists the engine's ranked years with signs the year table shows.
- *      The compat `== … (decided in code) ==` blocks are verdicts graded in code with
- *      `from~through` ranges their headers define, so X2's R2 and X4 skip them
- *      (`P.withoutCodeDecided`); X2 still requires full dates there.
+ *      The compat timing tables carry the same facts per person. The one compat verdict is the
+ *      pair's reading (`== Reading (decided in code) ==`: the score line the compatibility page
+ *      shows, with the ranked bonds and frictions), so X4 skips that block alone
+ *      (`P.withoutCodeDecided`).
  *  X5  the counselor request the routes send: model, no sampling params, effort inside
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
  *      never reach the user text.
- *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 10800 per
- *      case) and system + cached pair block + first turn (compat <= 9000 per pair).
+ *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 10900 per
+ *      case) and system + cached pair block + first turn (compat <= 15000 per pair).
  *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
  *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
  *  X8  determinism: two different system clocks with the same injected `now` produce
@@ -39,6 +40,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 const { describeRealEphemeris } = await import('../helpers/realEphemeris')
 const gates = await import('./lib/gates')
 const sky = await import('./lib/sky')
+const { ELEMENT_OF_STEM, ELEMENT_OF_BRANCH } = await import('./lib/sajuRef')
 const { CASES, DESTINY_IDS, COMPAT_IDS, PINNED_NOW } = await import('./lib/cases')
 const ctxLib = await import('./lib/contexts')
 const P = await import('./lib/parseLeanPlus')
@@ -48,24 +50,6 @@ const runCompat = gates.LEAN_PLUS_COMPAT ? describeRealEphemeris : describe.skip
 
 const DAY_MS = 86_400_000
 const STEMS = P.STEMS
-/** Textbook elements: stems pair up 木火土金水, branches by season. */
-const ELEMENT_OF_STEM = Object.fromEntries(
-  [...STEMS].map((s, i) => [s, ['Wood', 'Fire', 'Earth', 'Metal', 'Water'][Math.floor(i / 2)]])
-)
-const ELEMENT_OF_BRANCH: Record<string, string> = {
-  寅: 'Wood',
-  卯: 'Wood',
-  巳: 'Fire',
-  午: 'Fire',
-  申: 'Metal',
-  酉: 'Metal',
-  亥: 'Water',
-  子: 'Water',
-  辰: 'Earth',
-  未: 'Earth',
-  戌: 'Earth',
-  丑: 'Earth',
-}
 const LICHUN_2027_NEAR = Date.parse('2027-02-04T00:00:00Z')
 const ANNULAR_2027 = Date.parse('2027-02-06T15:59:35Z')
 
@@ -147,12 +131,6 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         // rest keep 'from' · 'next … from'.
         const rest = P.withoutRangeBlocks(all)
         expect(P.inclusiveEnds(rest)).toEqual([])
-        expect(
-          P.inclusiveEnds(P.codeDecidedBlocks(all)).filter(
-            (x) => !/^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/.test(x)
-          ),
-          'code-decided ranges are full dates'
-        ).toEqual([])
         expect(rest.match(/~\s?\d{4}-\d{2}-\d{2}/g) ?? [], 'approximate (~) dates').toEqual([])
         const spans = P.rangeBlockSpans(all)
         // (LIFE MAP rows open with the cycle's ages, `33~42`)
@@ -209,15 +187,13 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         const roles = new Map<string, Set<string>>()
         for (const r of [...d.monthsAhead, ...d.daily]) {
           expect(r.elements, r.raw).not.toBeNull()
-          const [stem, branch] = r.elements!.replace(/^(.*) x2$/, '$1/$1').split('/')
+          const pair = P.elementPair(r.elements!)
           expect(
-            [stem, branch].map((x) => x.split(' ')[0]),
+            pair.map((x) => x.element),
             r.raw
           ).toEqual([ELEMENT_OF_STEM[r.pillar[0]], ELEMENT_OF_BRANCH[r.pillar[1]]])
-          for (const x of [stem, branch]) {
-            const [el, role] = x.split(' ')
-            roles.set(el, (roles.get(el) ?? new Set()).add(role))
-          }
+          for (const { element, role } of pair)
+            roles.set(element, (roles.get(element) ?? new Set()).add(role))
         }
         for (const [el, seen] of roles) expect([...seen], el).toHaveLength(1)
         const balancing = [...roles].filter(([, seen]) => seen.has('balancing')).map(([el]) => el)
@@ -638,8 +614,12 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * stretch from first to last date, a to-do's date from act or a good day, this week's month said in
  * the same sentence, a relation tag on the month whose row has it: ≈+155 tokens on both-sources EN).
  * A 10501, B3 10419, D_seoul_late_zi 10746.
+ * 10800 → 10900: "walk me through my whole life" had no answer shape of its own, so it took the full
+ * reading's shape, closed on the coming year and left whole decades out. The prompt now has that
+ * shape (LIFE MAP cycle by cycle, with ages, years, what each gives and asks). A 10824,
+ * D_seoul_late_zi 10776.
  */
-const DESTINY_BUDGET = 10800
+const DESTINY_BUDGET = 10900
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {
@@ -663,8 +643,15 @@ run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, ()
  * ≈1,190–1,250), and the raw months-ahead rows became COUPLE MONTHS with the couple tags (≈480,
  * about what they replaced). The both-sources EN system prompt is the rich prompt (≈3,180 tokens,
  * close to the old rule sheet). P1 8817, P2 8558. The pair block is prompt-cached.
+ * 9000 → 15000: the couple tables carry facts instead of tags. A row used to say `both-` or `clear`;
+ * now each person has a half with ten gods, the elements it brings and their role in that chart, the
+ * natal relations, love signs and slow planets, the row form of the destiny side, plus the legend for
+ * it, both people's ten-year cycles over the table and the ranked love years. COUPLE YEARS went from
+ * ≈1,200 to ≈5,000–5,500 tokens (41 rows, two halves each) and COUPLE MONTHS from ≈480 to ≈1,600.
+ * The system prompt gained the weighing order and the years-ahead shape (≈+420). P1 14845, P2 14108.
+ * COUPLE YEARS sits in the part that changes only with the saju year, all of it prompt-cached.
  */
-const COMPAT_BUDGET = 9000
+const COMPAT_BUDGET = 15000
 runCompat(
   `X6 compat token budget (system + cached pair block + first turn) <= ${COMPAT_BUDGET}`,
   () => {
@@ -766,9 +753,9 @@ runCompat('X1-X4, X7, X8 compat', () => {
         expect(c.clockTz).toBe(ctx.viewerTz)
         expect(c.today).toBe(sky.ymdIn(PINNED_NOW.getTime(), ctx.viewerTz))
         const lichunYmd = sky.ymdIn(sky.crossingMs('Sun', 315, LICHUN_2027_NEAR, 3), ctx.viewerTz)
-        const yin = c.coupleMonths.find((r) => r.pillar[1] === '寅')
+        const yin = c.coupleMonths.rows.find((r) => r.pillar[1] === '寅')
         expect(yin, 'COUPLE MONTHS 寅 row').toBeTruthy()
-        expect(yin!.ymd).toBe(lichunYmd)
+        expect(yin!.key).toBe(lichunYmd)
         if (c.annual?.next) expect(c.annual.next.from).toBe(lichunYmd)
         const ecl = c.eclipses.find((e) => e.kind === 'annular solar')
         expect(ecl, 'annular eclipse row').toBeTruthy()
@@ -779,26 +766,36 @@ runCompat('X1-X4, X7, X8 compat', () => {
         const ctx = await ctxLib.buildPairContext(id)
         const c = P.parseCompat(ctx.cachedUserContext)
         expect(P.bareShortDates(ctx.cachedUserContext)).toEqual([])
-        expect(P.inclusiveEnds(P.withoutCodeDecided(ctx.cachedUserContext))).toEqual([])
+        expect(P.inclusiveEnds(P.withoutRangeBlocks(ctx.cachedUserContext))).toEqual([])
+        // in the couple tables: full dates (cycles, month spans), saju years (year spans) or ages
         expect(
-          P.inclusiveEnds(P.codeDecidedBlocks(ctx.cachedUserContext)).filter(
-            (x) => !/^\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}$/.test(x)
+          P.rangeBlockSpans(ctx.cachedUserContext).filter(
+            (x) => !/^(?:\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}|\d{4}~\d{4}|\d{1,2}~\d{1,3})$/.test(x)
           ),
-          'code-decided ranges are full dates'
+          'ranges in the couple tables'
         ).toEqual([])
         expect(P.duplicates(P.exactKeys(c.slow.A)), 'A slow').toEqual([])
         expect(P.duplicates(P.exactKeys(c.slow.B)), 'B slow').toEqual([])
-        expect(P.duplicates(c.coupleMonths.map((r) => r.ymd))).toEqual([])
+        expect(P.duplicates(c.coupleMonths.rows.map((r) => r.key))).toEqual([])
+        expect(P.duplicates(c.coupleYears.rows.map((r) => r.key))).toEqual([])
         expect(P.duplicates(c.eclipses.map((e) => `${e.ymd}|${e.kind}`))).toEqual([])
         expect(c.stationLines).toBeLessThanOrEqual(1)
       })
 
-      it('X4: no verdict words (R7 + gap 16) in the pair data', async () => {
+      it('X4: no verdict words (R7 + gap 16) and no engine verdict tail in the pair data', async () => {
         const ctx = await ctxLib.buildPairContext(id)
-        const hits = dataLines(P.withoutCodeDecided(ctx.cachedUserContext))
+        const lines = dataLines(P.withoutCodeDecided(ctx.cachedUserContext))
+        // the couple tables are part of what is scanned
+        expect(lines.some((l) => l.startsWith('== COUPLE YEARS'))).toBe(true)
+        expect(lines.some((l) => l.startsWith('== COUPLE MONTHS'))).toBe(true)
+        const hits = lines
+          // the couple tables open with their own legend (destiny keeps it under ## LEGEND): it says
+          // what a role is ("helper = … does it good"), which grades no period
+          .filter((l) => !/^- (?:ten gods|elements|relations|love signs): /.test(l))
           .map((l) => stripTechnical(l))
           .filter((l) => VERDICT_R7.test(l) || VERDICT_GAP16.test(l))
         expect(hits).toEqual([])
+        expect(lines.map((l) => P.verdictOf(l)).filter(Boolean)).toEqual([])
       })
 
       it('X8: two system clocks, same now, byte-identical pair context', async () => {
