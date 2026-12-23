@@ -5,7 +5,9 @@ import type { SiteLocale } from '@/components/site/links'
 export type SharedProblem = 'gone' | 'tooMany' | 'failed'
 
 interface SharedWords {
+  /** Under the title: that this is somebody else's. The report says what it is made from, too. */
   from: string
+  fromReport: string
   /** The h1, by what was shared. Only "year-report" is still made today; the others are older links. */
   kinds: Record<string, string>
   other: string
@@ -15,7 +17,9 @@ interface SharedWords {
 
 export const SHARED_WORDS: Record<SiteLocale, SharedWords> = {
   en: {
-    from: 'Shared from DestinyPal',
+    from: 'Someone shared this with you from DestinyPal.',
+    fromReport:
+      'Someone shared their 2027 with you. It’s worked out from their birth date, so yours can look quite different.',
     kinds: {
       saju: 'Saju Analysis',
       tarot: 'Tarot Reading',
@@ -44,7 +48,9 @@ export const SHARED_WORDS: Record<SiteLocale, SharedWords> = {
     },
   },
   ko: {
-    from: 'DestinyPal에서 공유된 결과예요',
+    from: '누군가 DestinyPal에서 공유한 결과예요.',
+    fromReport:
+      '누군가 자신의 2027년을 공유했어요. 그 사람의 생년월일로 계산한 거라, 내 2027년은 많이 다를 수 있어요.',
     kinds: {
       saju: '사주 분석',
       tarot: '타로 리딩',

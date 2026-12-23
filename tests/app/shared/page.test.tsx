@@ -45,12 +45,12 @@ afterEach(() => {
 })
 
 describe('a link that works', () => {
-  it('shows what was shared and where it came from, with its own line breaks', async () => {
+  it('shows what was shared and that it is somebody else’s, with its own line breaks', async () => {
     const fetchMock = answers(reading(REPORT))
     const { container } = open()
 
     expect(await heading()).toHaveTextContent('2027 Year Report')
-    expect(screen.getByText('Shared from DestinyPal')).toBeInTheDocument()
+    expect(screen.getByText(/^Someone shared their 2027 with you/)).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'My 2027 year report' })).toBeInTheDocument()
     expect(screen.getByText(/A year to build\./).textContent).toBe(REPORT.description)
     expect(fetchMock).toHaveBeenCalledWith('/api/share/abc123')
@@ -70,6 +70,8 @@ describe('a link that works', () => {
     const main = screen.getByRole('main')
     const places = Array.from(main.querySelectorAll('a'), (link) => link.getAttribute('href') ?? '')
     expect(places).toContain(place)
+    // One clear way on: no second button in the header.
+    expect(screen.queryByRole('link', { name: 'Try it free' })).not.toBeInTheDocument()
     if (place !== '/2027') expect(places.join(' ')).not.toContain('/2027')
   })
 })

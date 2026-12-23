@@ -80,7 +80,13 @@ export default function SharedResultPage() {
   }
 
   return (
-    <SitePage locale={locale} title={w.kinds[shared.type] ?? w.other} lead={w.from} width="text">
+    <SitePage
+      locale={locale}
+      title={w.kinds[shared.type] ?? w.other}
+      lead={shared.type === 'year-report' ? w.fromReport : w.from}
+      width="text"
+      action={null}
+    >
       <Section title={shared.title}>
         {shared.description && <p className={styles.words}>{shared.description}</p>}
       </Section>
