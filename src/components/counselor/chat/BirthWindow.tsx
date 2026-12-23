@@ -74,8 +74,8 @@ export default function BirthWindow({
       birthTimeUnknown: timeUnknown,
       gender,
       city,
-      latitude: (city && latitude) ?? undefined,
-      longitude: (city && longitude) ?? undefined,
+      latitude: city ? (latitude ?? undefined) : undefined,
+      longitude: city ? (longitude ?? undefined) : undefined,
       timeZone: (city && timeZone) || undefined,
     }
     if (own) {

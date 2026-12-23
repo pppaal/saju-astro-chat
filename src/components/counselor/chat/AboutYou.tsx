@@ -18,7 +18,8 @@ export interface KnownPerson {
   time?: string
   timeUnknown?: boolean
   city?: string
-  sex?: 'female' | 'male'
+  /** 'female' or 'male'. Anything else counts as not told. */
+  sex?: string
   /** Two people: who the second one is to the first. */
   relation?: string
 }
@@ -149,7 +150,7 @@ function Facts({
     [w.date, person.date && dayWords(person.date, locale)],
     [w.time, person.timeUnknown || !person.time ? w.timeUnknown : clockWords(person.time, locale)],
     [w.city, person.city],
-    [w.sex, person.sex && w[person.sex]],
+    [w.sex, person.sex === 'female' ? w.female : person.sex === 'male' && w.male],
   ]
   if (withName) rows.unshift([w.name, person.name])
   if (person.relation) rows.push([w.relation, person.relation])

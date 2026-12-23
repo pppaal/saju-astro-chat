@@ -83,7 +83,8 @@ export function useSavedChats({ kind, open, active, onError }: SavedChatsOptions
 
   useEffect(() => onSessionDeleted((id) => setGone((before) => new Set(before).add(id))), [])
 
-  const { id: activeId, title: activeTitle } = active ?? {}
+  const activeId = active?.id
+  const activeTitle = active?.title
   const chats = useMemo(() => {
     const list = stored.filter((chat) => !gone.has(chat.id))
     if (activeId && !gone.has(activeId)) {
