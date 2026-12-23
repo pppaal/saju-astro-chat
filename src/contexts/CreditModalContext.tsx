@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react'
 import CreditDepletedModal from '@/components/ui/CreditDepletedModal'
+import { useFocusBack } from '@/hooks/useFocusBack'
 import { CREDIT_MODAL_EVENT, type CreditModalDetail } from '@/lib/api/ApiClient'
 import { readCreditNumbers, type CreditNumbers } from '@/lib/credits/shortfall'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
@@ -56,6 +57,8 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
     },
     [showDepleted, showLowCredits]
   )
+
+  useFocusBack(credit.isOpen)
 
   // 닫히는 동안에도 같은 글이 보이도록 열림만 끈다.
   const close = useCallback(() => {

@@ -1,14 +1,15 @@
 /**
  * The window for too few credits, for people who use the page without a mouse.
  *
- * The focus stays where they put it when the answer about the first-purchase pack comes late.
+ * The focus stays where they put it when the answer about the first-purchase pack comes late, and after the window
+ * is closed they are back at the button or the text box from which it came, not at the top of the page.
  *
  * Real provider and real window; only the network and the router are played.
  */
 
-import React from 'react'
+import React, { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, cleanup, configure, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { CREDIT_PACKS } from '@/lib/config/pricing'
 
 vi.mock('next/navigation', () => ({
@@ -17,7 +18,7 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
-import { CreditModalProvider } from '@/contexts/CreditModalContext'
+import { CreditModalProvider, useCreditModal } from '@/contexts/CreditModalContext'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { apiFetch } from '@/lib/api/ApiClient'
 
@@ -31,6 +32,7 @@ const BUY_STARTER = `$${pricing.usd.toFixed(2)} Start now`
 /** Gives the server's answer to "may this account buy the first-purchase pack?". */
 let answer: (mayBuy: boolean) => void
 let refusal: Record<string, unknown>
+let touch: boolean
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -39,8 +41,31 @@ function json(body: unknown, status = 200): Response {
   })
 }
 
+/** A page like ours: what sends the request is switched off while it runs, and a browser then takes the focus off it. */
 function Page() {
-  return <button onClick={() => void apiFetch('/api/anything', { method: 'POST' })}>Unlock</button>
+  const credit = useCreditModal()
+  const [busy, setBusy] = useState(false)
+  const send = async (from: HTMLElement) => {
+    from.blur()
+    setBusy(true)
+    await apiFetch('/api/anything', { method: 'POST' })
+    setBusy(false)
+  }
+  return (
+    <>
+      <button disabled={busy} onClick={(e) => void send(e.currentTarget)}>
+        Unlock
+      </button>
+      <textarea
+        aria-label="Question"
+        disabled={busy}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') void send(e.currentTarget)
+        }}
+      />
+      <button onClick={() => credit.showLowCredits(1)}>See options</button>
+    </>
+  )
 }
 
 function page() {
@@ -55,8 +80,18 @@ function page() {
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
+async function closeWithEscape() {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+}
+
 beforeEach(() => {
+  touch = false
   refusal = { error: 'x', required: 25, remaining: 5 }
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({ matches: query.includes('coarse') && touch, media: query }))
+  )
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
@@ -106,5 +141,42 @@ describe('the answer about the first-purchase pack comes while somebody uses the
     act(() => button(/Mini Pack/).focus())
     await act(async () => answer(true))
     expect(document.activeElement).toBe(await screen.findByRole('button', { name: BUY_STARTER }))
+  })
+})
+
+describe('after the window is closed', () => {
+  it('the focus is back on the button that was switched off while its request ran', async () => {
+    page()
+    act(() => button('Unlock').focus())
+    fireEvent.click(button('Unlock'))
+    await screen.findByRole('dialog')
+    expect(document.activeElement).toBe(button(/Buy credits/))
+    await closeWithEscape()
+    expect(document.activeElement).toBe(button('Unlock'))
+  })
+
+  it.each([
+    ['with a keyboard, the focus is back in the text box', false],
+    ['on a touch screen the text box stays alone, or the keyboard would jump up', true],
+  ])('%s', async (_, touchScreen) => {
+    touch = touchScreen
+    page()
+    const box = screen.getByRole('textbox')
+    act(() => box.focus())
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await screen.findByRole('dialog')
+    await closeWithEscape()
+    if (touchScreen) expect(document.activeElement).not.toBe(box)
+    else expect(document.activeElement).toBe(box)
+  })
+
+  it('a button that stayed switched on gets it back as always', async () => {
+    page()
+    act(() => button('Unlock').focus())
+    act(() => button('See options').focus())
+    fireEvent.click(button('See options'))
+    await screen.findByRole('dialog', { name: 'You have 1 credit left' })
+    await closeWithEscape()
+    expect(document.activeElement).toBe(button('See options'))
   })
 })
