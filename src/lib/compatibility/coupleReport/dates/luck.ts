@@ -2,10 +2,10 @@
 import {
   areaTouches,
   judgeLuckRelations,
-  type Area,
   type AreaMark,
   type LuckTone,
 } from '@/lib/destiny/monthJudgment'
+import type { Area } from '@/lib/destiny/yearReport/areas'
 import { detectLuckRelationsAll } from '@/lib/saju/currentUnse'
 import { animalTie, type AnimalTie } from '../facts/letters'
 import type { PersonFacts, Pillar } from '../facts/person'

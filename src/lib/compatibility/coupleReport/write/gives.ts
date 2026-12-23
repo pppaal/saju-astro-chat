@@ -106,8 +106,8 @@ function whyGives(couple: Couple, give: Give, giver: Who): Why {
         x: { en: xEn && `, ${xEn},`, ko: xKo && `(${xKo})` },
         y: { en: yEn && `, ${yEn}`, ko: yKo && `(${yKo})` },
       }
-      const row = WHY_MEETING[give.off <= EXACT ? `${give.angle}Exact` : give.angle]
-      return reason(row, holes, 'sky')
+      const exact = give.off <= EXACT ? (`${give.angle}Exact` as const) : give.angle
+      return reason(WHY_MEETING[exact], holes, 'sky')
     }
     case 'lack': {
       const C = bi(COUNT[give.count])

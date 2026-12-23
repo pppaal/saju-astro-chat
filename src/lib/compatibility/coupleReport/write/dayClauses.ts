@@ -1,5 +1,5 @@
 /** What the two letters of a calendar day do for or against each of the two, as half sentences. */
-import type { Area } from '@/lib/destiny/monthJudgment'
+import type { Area } from '@/lib/destiny/yearReport/areas'
 import { CHEONULGWIIN } from '../../sajuSynastryData'
 import type { DayLetters } from '../dates/letters'
 import { weekdayName } from '../dates/labels'
