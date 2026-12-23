@@ -20,7 +20,7 @@ const WORDS = {
     mismatch: 'That doesn’t match. Type it exactly as it’s shown above.',
     failed: 'Your account wasn’t deleted. Wait a minute, then try again.',
     noAnswer:
-      'We lost the connection, so we can’t tell whether your account was deleted. Reload this page to check.',
+      'We lost the connection, so we can’t tell whether your account was deleted. Try again. If it’s already gone, you’ll just be signed out.',
   },
   ko: {
     title: '정말 계정을 삭제할까요?',
@@ -31,7 +31,8 @@ const WORDS = {
     no: '계정 그대로 두기',
     mismatch: '확인 문구가 맞지 않아요. 위에 보이는 그대로 입력해 주세요.',
     failed: '계정을 삭제하지 못했어요. 1분 뒤에 다시 시도해 주세요.',
-    noAnswer: '연결이 끊겨서 계정이 삭제됐는지 알 수 없어요. 페이지를 새로고침해서 확인해 주세요.',
+    noAnswer:
+      '연결이 끊겨서 계정이 삭제됐는지 알 수 없어요. 다시 시도해 주세요. 이미 삭제됐다면 로그아웃만 돼요.',
   },
 } as const
 
@@ -65,10 +66,13 @@ export default function DeleteAccountWindow({
         body: JSON.stringify({ confirm }),
       })
       if (!res.ok) {
-        const answer = await res.json().catch(() => null)
-        setError(answer?.error?.code === 'VALIDATION_ERROR' ? words.mismatch : words.failed)
-        setBusy(false)
-        return
+        const code = (await res.json().catch(() => null))?.error?.code
+        // NOT_FOUND: no such account any more. An earlier try got through, only its answer was lost.
+        if (code !== 'NOT_FOUND') {
+          setError(code === 'VALIDATION_ERROR' ? words.mismatch : words.failed)
+          setBusy(false)
+          return
+        }
       }
     } catch (err) {
       logger.warn('[profile] account delete failed', err)

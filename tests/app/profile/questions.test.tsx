@@ -229,6 +229,8 @@ describe('deleting the account', () => {
   it.each([
     [answer(400, { error: { code: 'VALIDATION_ERROR' } }), /doesn’t match/],
     [answer(500, {}), /wasn’t deleted/],
+    // Not from our server: it says nothing about the account.
+    [answer(404, {}), /wasn’t deleted/],
     [new TypeError('Failed to fetch'), /can’t tell whether your account was deleted/],
   ])('stays open and says why when it did not work (%#)', async (result, sentence) => {
     if (result instanceof Error) vi.mocked(fetch).mockRejectedValue(result)
@@ -241,12 +243,27 @@ describe('deleting the account', () => {
     expect(screen.getByRole('dialog')).toBeVisible()
   })
 
+  it('signs out on the next try when only the answer of the first one was lost', async () => {
+    vi.mocked(fetch)
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce(answer(404, { error: { code: 'NOT_FOUND' } }) as Response)
+    vi.mocked(signOut).mockResolvedValue(undefined as never)
+    const { field } = await open(null)
+    type(field, 'DELETE')
+    tap('Delete forever')
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Try again.*signed out/)
+    tap('Delete forever')
+    await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/' }))
+  })
+
   it('cannot be closed while it is deleting', async () => {
     vi.mocked(fetch).mockReturnValue(new Promise(() => {}))
     const { field } = await open(null)
     type(field, 'DELETE')
     tap('Delete forever')
-    expect(await screen.findByRole('button', { name: 'Deleting…' })).toBeDisabled()
+    const waiting = await screen.findByRole('button', { name: 'Deleting…' })
+    fireEvent.click(waiting)
+    expect(fetch).toHaveBeenCalledTimes(1)
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.getByRole('dialog')).toBeVisible()
   })
