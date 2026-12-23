@@ -22,8 +22,6 @@ export const ZIWEI_OPTION_VALUES = {
   transformations: ['common', 'zhongzhou', 'gengTongYin'],
   /** §3 天馬 by birth-year branch or by birth month. */
   tianmaBy: ['birth-year', 'birth-month'],
-  /** §3 天魁 and 天鉞: today's table, or the reading of the 全書 e-text for 丙 丁 辛. */
-  kuiYue: ['modern', 'quanshu'],
   /** §3 天傷 and 天使 fixed, or swapped for yang-year women and yin-year men (中州派). */
   tianshangTianshi: ['fixed', 'zhongzhou'],
   /** §2 Life master by the life-palace branch or by the birth-year branch (中州派). */
@@ -46,7 +44,6 @@ export const DEFAULT_ZIWEI_OPTIONS: ZiweiOptions = Object.freeze({
   leapMonth: 'split',
   transformations: 'common',
   tianmaBy: 'birth-year',
-  kuiYue: 'modern',
   tianshangTianshi: 'fixed',
   lifeMasterBy: 'life-palace',
   decadeStart: 'life-palace',

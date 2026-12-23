@@ -1,10 +1,10 @@
 /**
- * Brightness 廟旺. The least settled table (docs/doctrine/ziwei.md §4): show it, never judge by it
- * alone. One character per branch, 子 … 亥; "-" means the source gives no level.
+ * Brightness 廟旺 from the table in 全書 卷二. Schools differ on it (docs/doctrine/ziwei.md §4): show
+ * it, never judge by it alone. One character per branch, 子 … 亥; "-" where the star cannot sit.
  */
 import { named } from './named'
 import type { StarId } from './stars'
-import type { ZiweiBrightness } from '../types'
+import type { ZiweiName } from '../types'
 
 const LEVELS = {
   廟: named('miao', '廟', '묘', 'Miao', 'Temple (brightest)'),
@@ -18,8 +18,7 @@ const LEVELS = {
 
 const isLevel = (c: string): c is keyof typeof LEVELS => c in LEVELS
 
-/** 全書 卷二. */
-const MAIN: Partial<Record<StarId, string>> = {
+const TABLE: Partial<Record<StarId, string>> = {
   ziwei: '平廟旺旺得旺廟廟旺旺得旺',
   tianji: '廟陷得旺利平廟陷得旺利平',
   taiyang: '陷不旺廟旺旺旺得得平不陷',
@@ -34,9 +33,6 @@ const MAIN: Partial<Record<StarId, string>> = {
   tianliang: '廟旺廟廟廟陷廟旺陷得廟陷',
   qisha: '旺廟廟旺廟平旺廟廟旺廟平',
   pojun: '廟旺得陷旺平廟旺得陷旺平',
-}
-/** Found in one program only, so each level is marked as such. */
-const HELPERS: Partial<Record<StarId, string>> = {
   wenchang: '得廟陷利得廟陷利得廟陷利',
   wenqu: '得廟平旺得廟陷旺得廟陷旺',
   huoxing: '陷得廟利陷得廟利陷得廟利',
@@ -45,16 +41,7 @@ const HELPERS: Partial<Record<StarId, string>> = {
   tuoluo: '-廟陷-廟陷-廟陷-廟陷',
 }
 
-const withSource = (source: ZiweiBrightness['source']): Record<string, ZiweiBrightness> =>
-  Object.fromEntries(
-    Object.entries(LEVELS).map(([key, level]) => [key, Object.freeze({ ...level, source })])
-  )
-const FROM_TEXT = withSource('quanshu')
-const FROM_ONE_PROGRAM = withSource('one-program')
-
-export function brightnessOf(id: StarId, branch: number): ZiweiBrightness | null {
-  const main = MAIN[id]?.[branch]
-  if (main && isLevel(main)) return FROM_TEXT[main]
-  const helper = HELPERS[id]?.[branch]
-  return helper && isLevel(helper) ? FROM_ONE_PROGRAM[helper] : null
+export function brightnessOf(id: StarId, branch: number): ZiweiName | null {
+  const level = TABLE[id]?.[branch]
+  return level && isLevel(level) ? LEVELS[level] : null
 }

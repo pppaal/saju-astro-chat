@@ -1,11 +1,22 @@
 /**
- * The engine against stored charts of another program (iztro 2.7.1), which it does not use. The
- * fixture holds 36 synthetic births with leap months, lunar new year and 23:30 births among them.
+ * The engine against stored charts that it did not make (docs/doctrine/ziwei.md §11):
+ * - iztro 2.7.1: 36 synthetic births with every natal item and the five period charts,
+ * - ziwei-lite 1.3.1: 26 synthetic births with the default options, from clock time to star,
+ * - 30 charts printed in the 全書, the only source here that is not a program.
  */
 import { describe, expect, it } from 'vitest'
-import { ziweiHourAt, ziweiLayersAt, type ZiweiLayer, type ZiweiRing } from '@/lib/ziwei'
+import {
+  ziweiHourAt,
+  ziweiLayersAt,
+  type ZiweiChart,
+  type ZiweiLayer,
+  type ZiweiRing,
+} from '@/lib/ziwei'
+import type { StarId } from '@/lib/ziwei/data/stars'
+import book from './fixtures/book-charts.json'
 import reference from './fixtures/iztro-charts.json'
-import { B, chartOf, known } from './support'
+import lite from './fixtures/ziwei-lite-charts.json'
+import { B, castFrom, chartOf, known, S, starAt } from './support'
 
 /** Names that differ between the two programs, or that two of our stars share. */
 const SAME: Record<string, string> = {
@@ -18,7 +29,7 @@ const SAME: Record<string, string> = {
 const layerRow = (l: ZiweiLayer): string =>
   `${l.lifeBranch.hanja} ${l.pillar.hanja} ${l.transformations.map((t) => t.star.hanja).join(' ')}`
 
-describe('36 stored charts', () => {
+describe('iztro: 36 charts', () => {
   it.each(reference.charts.map((c) => [`${c.date} ${c.time} ${c.gender}`, c] as const))(
     '%s',
     (_name, want) => {
@@ -84,4 +95,109 @@ describe('36 stored charts', () => {
       }
     }
   )
+})
+
+const MAIN: readonly StarId[] = [
+  'ziwei',
+  'tianji',
+  'taiyang',
+  'wuqu',
+  'tiantong',
+  'lianzhen',
+  'tianfu',
+  'taiyin',
+  'tanlang',
+  'jumen',
+  'tianxiang',
+  'tianliang',
+  'qisha',
+  'pojun',
+]
+const HELPERS: readonly StarId[] = [
+  'zuofu',
+  'youbi',
+  'wenchang',
+  'wenqu',
+  'tiankui',
+  'tianyue_noble',
+  'lucun',
+  'tianma',
+  'qingyang',
+  'tuoluo',
+  'huoxing',
+  'lingxing',
+  'dikong',
+  'dijie',
+]
+const places = (chart: ZiweiChart, ids: readonly StarId[]) =>
+  ids.map((id) => starAt(chart, id)).join('')
+const changes = (chart: ZiweiChart) => chart.transformations.map((t) => t.star.hanja).join(' ')
+
+describe('ziwei-lite: 26 charts with the default options', () => {
+  it.each(lite.charts.map((c) => [c.row.split(' | ')[0], c.why, c.row] as const))(
+    '%s (%s)',
+    (_birth, _why, row) => {
+      const [birth, ...want] = row.split(' | ')
+      const [birthDate, birthTime, timezone, longitude, gender] = birth.split(' ')
+      const chart = chartOf({
+        birthDate,
+        birthTime,
+        timezone,
+        longitude: Number(longitude),
+        gender,
+      })
+      const { lunar, hour, yearPillar } = chart.birth
+      const life = chart.palaces[0]
+      const decades = known(chart.decades)
+      const swap = ([...text]: string) => {
+        // 辛 years: this program has 魁 寅 鉞 午 (§3). Every other cell must be equal.
+        if (yearPillar.stem.hanja === '辛') [text[4], text[5]] = [text[5], text[4]]
+        return text.join('')
+      }
+      want[3] = swap(want[3])
+      expect([
+        `${lunar.year}-${lunar.month}-${lunar.day}${lunar.leap ? ' leap' : ''} ${hour.hanja}`,
+        `${life.stem.hanja}${life.branch.hanja} ${chart.bodyBranch.hanja} ${chart.bureau.number}`,
+        places(chart, MAIN),
+        places(chart, HELPERS),
+        changes(chart),
+        [0, 1, 11]
+          .map((i) => decades[i])
+          .map((d) => `${d.ages.from}-${d.ages.to} ${d.stem.hanja}${d.branch.hanja}`)
+          .join(' '),
+      ]).toEqual(want)
+    }
+  )
+})
+
+describe('全書 卷六: 30 printed charts', () => {
+  /**
+   * The school disputes of §5: the book has 天同 科 and 天相 忌 for 庚, 天府 科 for 壬. There the
+   * engine keeps its own default, written out here.
+   */
+  const OWN_DEFAULT: Record<string, string> = {
+    庚: '太陽 武曲 太陰 天同',
+    壬: '天梁 紫微 左輔 武曲',
+  }
+
+  it.each(book.charts)('%s', (row) => {
+    const [birth, want] = row.split(' | ')
+    const [, year, month, day, hour, gender] = birth.split(' ')
+    const [life, body, bureau, ziwei, ...changed] = want.split(' ')
+    const chart = castFrom({
+      yearStem: S.indexOf(year[0]),
+      yearBranch: B.indexOf(year[1]),
+      month: Number(month),
+      day: Number(day),
+      hour: B.indexOf(hour),
+      gender: gender === 'male' ? 'male' : 'female',
+    })
+    expect([
+      chart.palaces[0].branch.hanja,
+      chart.bodyBranch.hanja,
+      String(chart.bureau.number),
+      starAt(chart, 'ziwei'),
+    ]).toEqual([life, body, bureau, ziwei])
+    expect(changes(chart)).toBe(OWN_DEFAULT[year[0]] ?? changed.join(' '))
+  })
 })

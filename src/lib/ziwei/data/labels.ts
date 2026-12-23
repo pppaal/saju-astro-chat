@@ -36,6 +36,18 @@ const NOTICES = {
     '진태양시로 보면 태어난 시나 날이 달라집니다. 이 결과는 평균태양시 기준입니다.',
     'True solar time would change the birth hour or day. This result uses mean solar time.'
   ),
+  zoneReplaced: label(
+    'time-zone-replaced',
+    '時區代替',
+    '시간대를 읽을 수 없어 사주와 같이 서울 시간대로 계산했습니다.',
+    'The time zone could not be read. Seoul time was used instead, as in saju.'
+  ),
+  longitudeReplaced: label(
+    'longitude-replaced',
+    '經度代替',
+    '경도가 시간대와 맞지 않아 쓰지 않았습니다. 시간대의 기준 경도로 계산했습니다.',
+    'The longitude does not fit the time zone. The reference longitude of the zone was used.'
+  ),
   calendars: label(
     'lunar-calendars-differ',
     '韓中陰曆差',
@@ -53,6 +65,18 @@ const NOTICES = {
     '換日',
     '달력 날짜와 다른 날로 셉니다. 하루는 해 기준 23시에 바뀝니다.',
     'Counted on a different day from the calendar date. The day turns at 23:00 by the sun.'
+  ),
+  dayMovedMidnight: label(
+    'chart-day-moved-midnight',
+    '換日',
+    '달력 날짜와 다른 날로 셉니다. 고른 방식에서는 하루가 해 기준 자정에 바뀝니다.',
+    'Counted on a different day from the calendar date. With this option the day turns at midnight by the sun.'
+  ),
+  dayMovedClock: label(
+    'chart-day-moved-clock',
+    '換日',
+    '달력 날짜와 다른 날로 셉니다. 고른 방식에서는 하루가 시계로 23시에 바뀝니다.',
+    'Counted on a different day from the calendar date. With this option the day turns at 23:00 on the clock.'
   ),
   sajuYear: label(
     'saju-year-differs',

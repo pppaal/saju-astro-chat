@@ -45,7 +45,7 @@ export const RINGS = {
       named('suiqian_guansuo', '貫索', '관삭', 'Guan Suo', 'Fetters'),
       named('suiqian_guanfu', '官符', '관부', 'Guan Fu', 'Lawsuit Tally'),
       named('suiqian_xiaohao', '小耗', '소모', 'Xiao Hao', 'Small Loss'),
-      named('suiqian_dahao', '大耗', '대모', 'Da Hao', 'Great Loss (Year Breaker 歲破)'),
+      named('suiqian_dahao', '大耗', '대모', 'Da Hao', 'Great Loss (Year Breaker)'),
       named('suiqian_longde', '龍德', '용덕', 'Long De', 'Dragon Virtue'),
       named('suiqian_baihu', '白虎', '백호', 'Bai Hu', 'White Tiger'),
       named('suiqian_tiande', '天德', '천덕', 'Tian De', 'Heavenly Virtue'),

@@ -49,9 +49,6 @@ const fromTianfu =
 const LUCUN_BY_STEM = [2, 3, 5, 6, 5, 6, 8, 9, 11, 0] as const
 const TIANKUI_BY_STEM = [1, 0, 11, 11, 1, 0, 1, 6, 3, 3] as const
 const TIANYUE_BY_STEM = [7, 8, 9, 9, 7, 8, 7, 2, 5, 5] as const
-/** 全書 e-text: 丙丁 亥戌, 辛 寅午. The other stems are the same. */
-const TIANKUI_QUANSHU: Readonly<Record<number, number>> = { 7: 2 }
-const TIANYUE_QUANSHU: Readonly<Record<number, number>> = { 2: 10, 3: 10, 7: 6 }
 const TIANGUAN_BY_STEM = [7, 4, 5, 2, 3, 9, 11, 9, 10, 6] as const
 const TIANFU_LUCK_BY_STEM = [9, 8, 0, 11, 3, 2, 6, 5, 6, 5] as const
 const TIANCHU_BY_STEM = [5, 6, 0, 5, 6, 8, 2, 6, 9, 11] as const
@@ -73,10 +70,8 @@ const seasonOf = (branch: number): number => Math.floor(mod12(branch + 1) / 3)
 export const lucunBranch = (stem: number): number => LUCUN_BY_STEM[stem]
 export const qingyangBranch = (stem: number): number => mod12(LUCUN_BY_STEM[stem] + 1)
 export const tuoluoBranch = (stem: number): number => mod12(LUCUN_BY_STEM[stem] - 1)
-export const tiankuiBranch = (stem: number, table: ZiweiOptions['kuiYue']): number =>
-  (table === 'quanshu' ? TIANKUI_QUANSHU[stem] : undefined) ?? TIANKUI_BY_STEM[stem]
-export const tianyueBranch = (stem: number, table: ZiweiOptions['kuiYue']): number =>
-  (table === 'quanshu' ? TIANYUE_QUANSHU[stem] : undefined) ?? TIANYUE_BY_STEM[stem]
+export const tiankuiBranch = (stem: number): number => TIANKUI_BY_STEM[stem]
+export const tianyueBranch = (stem: number): number => TIANYUE_BY_STEM[stem]
 export const tianmaBranch = (branch: number): number => TIANMA_BY_GROUP[branch % 4]
 export const hongluanBranch = (branch: number): number => mod12(3 - branch)
 export const tianxiBranch = (branch: number): number => mod12(9 - branch)
@@ -123,8 +118,8 @@ const RULES: Readonly<Record<StarId, Rule>> = {
   youbi,
   wenchang,
   wenqu,
-  tiankui: (c) => tiankuiBranch(c.yearStem, c.options.kuiYue),
-  tianyue_noble: (c) => tianyueBranch(c.yearStem, c.options.kuiYue),
+  tiankui: (c) => tiankuiBranch(c.yearStem),
+  tianyue_noble: (c) => tianyueBranch(c.yearStem),
   lucun: (c) => lucunBranch(c.yearStem),
   // Month 1 is 寅, so the month's branch is month + 1.
   tianma: (c) =>

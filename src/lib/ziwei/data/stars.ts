@@ -1,6 +1,6 @@
 /**
- * Star names. `id` is the stable key: several stars share one Korean reading (天鉞·天月 천월,
- * 天相·天傷 천상, 解神·年解), so code compares ids and a screen always shows the hanja.
+ * Star names. `id` is the stable key: several names share one Korean reading (天鉞·天月 천월,
+ * 天相·天傷 천상, 飛廉·蜚廉 비렴), so code compares ids and a screen always shows the hanja.
  * Rules: docs/doctrine/ziwei.md §3.
  */
 import type { ZiweiStarName, ZiweiStarGroup } from '../types'

@@ -160,6 +160,13 @@ describe('gender not given', () => {
     }
   })
 
+  it('reads the letters a stored profile holds: M and F, not U', () => {
+    const male = chartOf({ gender: 'male' })
+    for (const gender of ['M', 'm', 'Male', ' male ']) expect(chartOf({ gender })).toEqual(male)
+    expect(chartOf({ gender: 'F' })).toEqual(chartOf({ gender: 'female' }))
+    for (const gender of ['U', '', 'x']) expect(chartOf({ gender }).gender).toBeNull()
+  })
+
   it('palaces, stars, transformations and period charts do not change', () => {
     const none = chartOf({ gender: null })
     for (const gender of ['male', 'female'] as const) {

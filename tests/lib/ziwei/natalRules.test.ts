@@ -336,28 +336,69 @@ describe('rings of twelve (§3)', () => {
 })
 
 describe('brightness (§4)', () => {
-  it('main stars carry the 全書 level, helper stars are marked as found in one program', () => {
-    const levels: Partial<Record<StarId, string>> = {
-      ziwei: '平廟旺旺得旺廟廟旺旺得旺',
-      taiyang: '陷不旺廟旺旺旺得得平不陷',
-      taiyin: '廟廟旺陷陷陷不不利旺旺廟',
-      pojun: '廟旺得陷旺平廟旺得陷旺平',
-    }
+  /** 全書 卷二, as printed: per branch the stars at 廟, 旺, 得, 利, 平, 不, 陷. 祿 is always 廟. */
+  const PRINTED = [
+    '機府月相梁破 武同貪巨殺 昌曲 - 紫廉 - 日羊火鈴',
+    '紫武府月貪相殺昌曲羊陀 梁破 火鈴 廉 - 日同巨 機',
+    '廉府巨相梁殺火鈴 紫日月 機武破 同 貪曲 - 昌陀',
+    '日巨梁 紫機殺曲 府 武貪昌火鈴 同廉 - 月相破羊',
+    '武府貪梁殺羊陀 日破 紫相昌曲 機廉 同 - 月巨火鈴',
+    '同昌曲 紫日巨 府相火鈴 - 機武殺破 - 廉月貪梁陀',
+    '紫機相梁破火鈴 日武府貪巨殺 - - 廉 月 同昌曲羊',
+    '紫武府貪殺羊陀 梁破曲 日相 廉昌火鈴 - 同月巨 機',
+    '廉巨相殺 紫同 機日武府破昌曲 月 貪 - 梁陀火鈴',
+    '巨昌曲 紫機府月殺 梁火鈴 武貪 日同廉 - 相破羊',
+    '武府貪梁殺羊陀火鈴 月破 紫相 機廉 同 日 巨昌曲',
+    '同月 紫巨曲 府相 昌火鈴 機武殺破 - 日廉貪梁陀',
+  ]
+  const SHORT: Record<string, StarId> = {
+    紫: 'ziwei',
+    機: 'tianji',
+    日: 'taiyang',
+    武: 'wuqu',
+    同: 'tiantong',
+    廉: 'lianzhen',
+    府: 'tianfu',
+    月: 'taiyin',
+    貪: 'tanlang',
+    巨: 'jumen',
+    相: 'tianxiang',
+    梁: 'tianliang',
+    殺: 'qisha',
+    破: 'pojun',
+    昌: 'wenchang',
+    曲: 'wenqu',
+    火: 'huoxing',
+    鈴: 'lingxing',
+    羊: 'qingyang',
+    陀: 'tuoluo',
+  }
+
+  it('equals the printed table in all 232 cells a star can reach', () => {
+    const printed = new Map<string, string>()
+    PRINTED.forEach((line, branch) =>
+      line.split(' ').forEach((stars, level) => {
+        for (const c of stars)
+          if (c !== '-') printed.set(`${SHORT[c]}${branch}`, '廟旺得利平不陷'[level])
+      })
+    )
+    expect(printed.size).toBe(232)
     const seen = new Set<string>()
-    for (let day = 1; day <= 30; day++) {
-      const chart = castFrom({ ...BASE, day, month: (day % 12) + 1, hour: (day * 5) % 12 })
+    for (let i = 0; i < 1440; i++) {
+      const chart = castFrom({
+        yearStem: i % 10,
+        yearBranch: i % 12,
+        month: (Math.floor(i / 12) % 12) + 1,
+        day: (i % 30) + 1,
+        hour: (i + Math.floor(i / 60)) % 12,
+      })
       for (const star of chart.palaces.flatMap((p) => p.stars)) {
-        const expected = levels[star.id]
-        if (expected) {
-          expect(star.brightness?.hanja).toBe(expected[star.branch.index])
-          seen.add(`${star.id}${star.branch.index}`)
-        }
-        if (star.group === 'major') expect(star.brightness?.source).toBe('quanshu')
-        else if (star.brightness) expect(star.brightness.source).toBe('one-program')
-        if (star.group === 'minor') expect(star.brightness).toBeNull()
+        const cell = `${star.id}${star.branch.index}`
+        expect(star.brightness?.hanja, cell).toBe(printed.get(cell))
+        if (star.brightness) seen.add(cell)
       }
     }
-    expect(seen.size).toBe(48)
+    expect(seen.size).toBe(232)
   })
 })
 

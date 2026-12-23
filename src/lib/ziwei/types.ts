@@ -37,14 +37,8 @@ export interface ZiweiBureau extends ZiweiName {
   /** Also the count age at which the first ten-year period starts. */
   readonly number: 2 | 3 | 4 | 5 | 6
 }
-export interface ZiweiBrightness extends ZiweiName {
-  /** `quanshu` = the 全書 table; `one-program` = found in a single program, treat as weak. */
-  readonly source: 'quanshu' | 'one-program'
-}
 
 /* ---------- Birth ---------- */
-
-export type ZiweiGenderInput = 'male' | 'female' | 'other' | 'prefer_not'
 
 /** Same fields, meanings and defaults as the arguments of `calculateSajuData`. */
 export interface ZiweiBirthInput {
@@ -54,14 +48,18 @@ export interface ZiweiBirthInput {
   readonly birthTime: string | null | undefined
   /** True when the time is not known, even if `birthTime` still holds a value. */
   readonly timeUnknown?: boolean | null
-  readonly gender: ZiweiGenderInput | null | undefined
+  /** 'male' or 'female', also as 'M' or 'F'. Anything else means it is not given. */
+  readonly gender: string | null | undefined
   /** Default 'solar'. */
   readonly calendarType?: 'solar' | 'lunar'
   /** Lunar input only: the month is a leap month. */
   readonly lunarLeap?: boolean
-  /** IANA zone of the birthplace. An unusable name falls back to the saju base zone. */
+  /** IANA zone of the birthplace. An unusable name becomes the saju base zone, with a notice. */
   readonly timezone: string
-  /** Birthplace longitude, east positive. Missing = the zone's reference longitude. */
+  /**
+   * Birthplace longitude, east positive. Missing = the zone's reference longitude. One that cannot
+   * belong to the zone is replaced by it, with a notice.
+   */
   readonly longitude?: number | null
 }
 
@@ -122,7 +120,7 @@ export type ZiweiByDirection<T> =
 export interface ZiweiStar extends ZiweiStarName {
   readonly branch: ZiweiCycleItem
   readonly palace: ZiweiPalaceName
-  readonly brightness: ZiweiBrightness | null
+  readonly brightness: ZiweiName | null
   /** Birth-year transformation this star carries, if any. */
   readonly transformation: ZiweiName | null
 }
@@ -295,6 +293,7 @@ export interface ZiweiNeedsBirthHour {
   readonly chart: null
   readonly reason: ZiweiLabel
   readonly trueForAllHours: ZiweiTrueForAllHours
+  readonly notices: readonly ZiweiNotice[]
 }
 
 export type ZiweiResult =
@@ -399,4 +398,6 @@ export interface ZiweiLayers {
 export interface ZiweiLayersNow extends ZiweiLayers {
   /** Taken from the sun over the reader, so late in the evening it belongs to the next day. */
   readonly hour: ZiweiHourLayer
+  /** What was replaced to read the reader's place. */
+  readonly notices: readonly ZiweiNotice[]
 }

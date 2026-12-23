@@ -6,7 +6,12 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { InvalidLunarDateError } from '@/lib/saju/lunarDate'
 import { calculateSajuData } from '@/lib/saju/saju'
-import { calculateZiweiChart, ZiweiInputError, type ZiweiBirthInput } from '@/lib/ziwei'
+import {
+  calculateZiweiChart,
+  ZiweiInputError,
+  ziweiLayersNow,
+  type ZiweiBirthInput,
+} from '@/lib/ziwei'
 import { lunarDateOf, shiftDate } from '@/lib/ziwei/calendar'
 import { CHINESE_MONTHS_THAT_DIFFER } from '@/lib/ziwei/data/chineseCalendar'
 import { equationOfTimeMinutes } from '@/lib/ziwei/equationOfTime'
@@ -142,6 +147,89 @@ describe('true solar time is reported, not applied', () => {
   })
 })
 
+describe('a notice says what the chosen options really did', () => {
+  const noticeOf = (chart: { notices: readonly { id: string; en: string; ko: string }[] }) =>
+    chart.notices.find((n) => n.id.startsWith('chart-day-moved'))
+
+  it('the day moved: 23:00 by the sun, midnight by the sun, or 23:00 on the clock', () => {
+    const sun = noticeOf(chartOf({ birthTime: '23:40' }))
+    expect(sun?.id).toBe('chart-day-moved')
+    expect(sun?.en).toMatch(/23:00 by the sun/)
+    // 00:31 in Seoul is 23:59 by the sun: the midnight rule gives the evening before.
+    const early = { birthDate: '1990-05-15', birthTime: '00:31' }
+    const midnight = noticeOf(chartOf(early, { dayBoundary: 'midnight' }))
+    expect(midnight).toMatchObject({
+      id: 'chart-day-moved-midnight',
+      facts: { civilDate: '1990-05-15', chartDate: '1990-05-14' },
+    })
+    expect(midnight?.en).toMatch(/midnight/)
+    expect(`${midnight?.en}${midnight?.ko}`).not.toContain('23')
+    const clock = noticeOf(chartOf({ birthTime: '23:10' }, { timeBasis: 'clock' }))
+    expect(clock?.id).toBe('chart-day-moved-clock')
+    expect(clock?.en).not.toMatch(/by the sun/)
+  })
+
+  it('option ipchun uses the saju year, so it does not claim that the years differ', () => {
+    const born = { birthDate: '2024-02-06' }
+    const chart = chartOf(born, { yearBoundary: 'ipchun' })
+    expect(chart.birth.yearPillar.hanja).toBe('甲辰')
+    expect(noticeIds(chart)).not.toContain('saju-year-differs')
+    expect(noticeIds(chartOf(born))).toContain('saju-year-differs')
+  })
+})
+
+describe('a birthplace that cannot be used is replaced as in saju, and the result says so', () => {
+  const replaced = (chart: { notices: readonly { id: string }[] }) =>
+    chart.notices.filter((n) => /-replaced$/.test(n.id))
+
+  it('time zone: the Seoul chart, with a notice', () => {
+    const seoul = chartOf()
+    expect(replaced(seoul)).toEqual([])
+    for (const timezone of ['Asia/Soul', '']) {
+      const chart = chartOf({ timezone })
+      expect(replaced(chart)).toMatchObject([
+        { id: 'time-zone-replaced', facts: { given: timezone, used: 'Asia/Seoul' } },
+      ])
+      expect({ ...chart, notices: [] }).toEqual({ ...seoul, notices: [] })
+    }
+  })
+
+  it('longitude: too far from the zone, or not a number', () => {
+    const seoul = chartOf()
+    // Latitude typed as longitude, a western sign, not a number.
+    for (const longitude of [37.57, -126.978, NaN]) {
+      const chart = chartOf({ longitude })
+      expect(replaced(chart), String(longitude)).toMatchObject([
+        { id: 'longitude-replaced', facts: { given: String(longitude), used: 126.978 } },
+      ])
+      expect({ ...chart, notices: [] }).toEqual({ ...seoul, notices: [] })
+      expect(replaced(chartOf({ longitude }, { timeBasis: 'clock' }))).toEqual([])
+    }
+  })
+
+  it('a missing longitude and a real one far from the meridian are not flagged', () => {
+    for (const longitude of [undefined, null]) expect(replaced(chartOf({ longitude }))).toEqual([])
+    for (const [timezone, longitude, birthDate] of [
+      ['Asia/Shanghai', 75.99, '1990-06-15'],
+      ['Europe/Madrid', -8.65, '1990-06-15'],
+      ['America/Argentina/Buenos_Aires', -58.38, '1913-07-03'],
+      ['Asia/Seoul', 126.978, '1908-01-10'],
+      ['Pacific/Auckland', 174.76, '1941-06-15'],
+    ] as const) {
+      expect(replaced(chartOf({ timezone, longitude, birthDate })), timezone).toEqual([])
+    }
+  })
+
+  it('also without a birth time, and for the reader of today', () => {
+    const unknown = calculateZiweiChart({ ...EXAMPLE, birthTime: null, timezone: 'Asia/Soul' })
+    if (unknown.status !== 'needs-birth-hour') throw new Error('a chart was cast without a time')
+    expect(unknown.notices.map((n) => n.id)).toEqual(['time-zone-replaced'])
+    const now = (timezone: string) => ziweiLayersNow(chartOf(), { timezone }, NOW).notices
+    expect(now('Nowhere/Here').map((n) => n.id)).toEqual(['time-zone-replaced'])
+    expect(now('Asia/Tokyo')).toEqual([])
+  })
+})
+
 describe('clock changes', () => {
   it('a skipped clock time is read on the old clock and flagged (Seoul 1987-05-10 02:30)', () => {
     const chart = chartOf({ birthDate: '1987-05-10', birthTime: '02:30' })
@@ -225,6 +313,32 @@ describe('lunar new year is the year boundary', () => {
 describe('Korean and Chinese calendars', () => {
   /** Days checked in a month of `days`: both ends and the two sides of the leap-month split. */
   const checked = (days: number) => [1, 15, 16, days]
+
+  it.each([1955, 1990, 2020, 2023])(
+    'the Korean table equals Intl dangi on every day of %i',
+    (y) => {
+      const dangi = new Intl.DateTimeFormat('en-u-ca-dangi', {
+        timeZone: 'UTC',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+      })
+      for (let at = Date.UTC(y, 0, 1); at < Date.UTC(y + 1, 0, 1); at += 86_400_000) {
+        const date = new Date(at).toISOString().slice(0, 10)
+        const part = Object.fromEntries(
+          dangi.formatToParts(new Date(at)).map((p) => [p.type as string, p.value])
+        )
+        const got = lunarDateOf(date, 'korean')
+        const month = `${got.month}${got.leap ? 'bis' : ''}`
+        expect([date, got.year, month, got.day]).toEqual([
+          date,
+          Number(part.relatedYear),
+          part.month,
+          Number(part.day),
+        ])
+      }
+    }
+  )
 
   it('the Chinese table equals lunar-javascript in every month from 1900 to 2050', () => {
     let first = Date.UTC(1900, 0, 1)

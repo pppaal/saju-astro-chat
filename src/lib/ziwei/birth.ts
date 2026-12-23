@@ -2,15 +2,14 @@
  * Birth input to birth moment: instant, 時辰, day, lunar date, year pillar, and what the reader
  * should know about them. Rules: docs/doctrine/ziwei.md §1.
  */
-import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
 import {
   resolveBirthInstantFromDate,
   type ResolvedBirthInstant,
 } from '@/lib/datetime/resolveBirthInstant'
-import { normalizeTimeZone } from '@/lib/datetime/timezone'
 import { getSajuYearForDate } from '@/lib/saju/datePillars'
 import { lunarDateToSolarString } from '@/lib/saju/lunarDate'
 import { parseHourMinute } from '@/lib/saju/timeParse'
+import { normalizeGender } from '@/lib/utils/gender'
 import { assertSolarDate, effectiveMonth, lunarDateOf } from './calendar'
 import { formatMinute, readClock } from './clock'
 import { sexagenaryOfYear } from './cycle'
@@ -18,6 +17,7 @@ import { branchAt, pillarOf } from './data/ganzhi'
 import { GENDERS, notice } from './data/labels'
 import { ZiweiInputError } from './errors'
 import type { ZiweiOptions } from './options'
+import { placeNotices, zoneOf } from './place'
 import type { ZiweiBirthInput, ZiweiBirthMoment, ZiweiChart, ZiweiNotice } from './types'
 
 /** Saju's supported birth years. The solar-term and offset tables are checked for this range. */
@@ -28,11 +28,11 @@ const LAST_BIRTH_YEAR = 2050
 export const isTimeUnknown = (input: ZiweiBirthInput): boolean =>
   input.timeUnknown === true || !String(input.birthTime ?? '').trim()
 
-export const genderOf = (input: ZiweiBirthInput): ZiweiChart['gender'] =>
-  input.gender === 'male' || input.gender === 'female' ? GENDERS[input.gender] : null
-
-export const zoneOf = (input: ZiweiBirthInput): string =>
-  normalizeTimeZone(input.timezone, CALCULATION_STANDARDS.saju.baseTimezone)
+/** Null when no gender is given: `other`, `prefer_not`, 'U', blank or anything else. */
+export function genderOf(input: ZiweiBirthInput): ZiweiChart['gender'] {
+  const gender = normalizeGender(input.gender)
+  return gender === 'male' || gender === 'female' ? GENDERS[gender] : null
+}
 
 /** Solar civil birth date. A lunar birthday is read with the Korean table, as saju reads it. */
 export function civilDateOf(input: ZiweiBirthInput): string {
@@ -90,11 +90,17 @@ function noticesFor(
   options: ZiweiOptions
 ): ZiweiNotice[] {
   const { lunar } = moment
-  const notices: ZiweiNotice[] = []
+  const notices = placeNotices(input, resolved.utc, options.timeBasis)
   if (resolved.kind === 'gap') notices.push(notice('clockSkipped'))
   if (resolved.kind === 'overlap') notices.push(notice('clockRepeated'))
   if (moment.chartDate !== moment.civilDate) {
-    notices.push(notice('dayMoved', { civilDate: moment.civilDate, chartDate: moment.chartDate }))
+    const rule =
+      options.timeBasis === 'clock'
+        ? 'dayMovedClock'
+        : options.dayBoundary === 'midnight'
+          ? 'dayMovedMidnight'
+          : 'dayMoved'
+    notices.push(notice(rule, { civilDate: moment.civilDate, chartDate: moment.chartDate }))
   }
   if (options.timeBasis === 'mean-solar') {
     const other = readClock(resolved.utc, moment.timezone, input.longitude, {
@@ -115,7 +121,7 @@ function noticesFor(
     notices.push(notice('leapBirth', { leapMonth: lunar.month, countedAs: moment.month }))
   }
   const sajuYear = getSajuYearForDate(resolved.utc)
-  if (sajuYear !== lunar.year) {
+  if (options.yearBoundary === 'lunar-new-year' && sajuYear !== lunar.year) {
     notices.push(notice('sajuYear', { lunarYear: lunar.year, sajuYear }))
   }
   return notices

@@ -30,13 +30,13 @@ Last audited: 2026-06-15 (Asia/Hong_Kong)
 
 ## Cross-Layer / Fortune Engine Docs
 
-| Document                                        | Covers                                                                                  | Audience             | Last audited |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------- | ------------ |
-| `docs/DESTINY_ENGINE_ARCHITECTURE.md`           | End-to-end pipeline (input → saju → astro → facts → cross → surface)                    | Backend/AI engineers | 2026-12-06   |
-| `docs/AUDIT_SAJU.md`                            | Saju calculation audit                                                                  | Backend engineers    | 2026-03-11   |
-| `docs/AUDIT_ASTRO.md`                           | Astrology calculation audit                                                             | Backend engineers    | 2026-03-11   |
-| `docs/SOLAR_TIME_CONVENTION.md`                 | Solar time policy (mean solar time; no equation-of-time) and boundary handling          | Backend engineers    | 2026-06-06   |
-| [`docs/doctrine/ziwei.md`](./doctrine/ziwei.md) | Zi Wei Dou Shu (자미두수) calculation rules, defaults, school disputes, evidence limits | Backend engineers    | 2026-12-23   |
+| Document                              | Covers                                                                         | Audience             | Last audited |
+| ------------------------------------- | ------------------------------------------------------------------------------ | -------------------- | ------------ |
+| `docs/DESTINY_ENGINE_ARCHITECTURE.md` | End-to-end pipeline (input → saju → astro → facts → cross → surface)           | Backend/AI engineers | 2026-12-06   |
+| `docs/AUDIT_SAJU.md`                  | Saju calculation audit                                                         | Backend engineers    | 2026-03-11   |
+| `docs/AUDIT_ASTRO.md`                 | Astrology calculation audit                                                    | Backend engineers    | 2026-03-11   |
+| `docs/SOLAR_TIME_CONVENTION.md`       | Solar time policy (mean solar time; no equation-of-time) and boundary handling | Backend engineers    | 2026-06-06   |
+| `docs/doctrine/ziwei.md`              | Zi Wei Dou Shu (자미두수) calculation rules, defaults and school disputes      | Backend engineers    | 2026-12-23   |
 
 ## Generated And Audit Docs
 

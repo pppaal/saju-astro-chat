@@ -4,7 +4,7 @@
  * Rules: docs/doctrine/ziwei.md §9.
  */
 import { resolveBirthInstantFromDate } from '@/lib/datetime/resolveBirthInstant'
-import { civilDateOf, genderOf, momentAt, parseClockTime, zoneOf } from './birth'
+import { civilDateOf, genderOf, momentAt, parseClockTime } from './birth'
 import { shiftDate } from './calendar'
 import { castChart } from './chart'
 import { formatMinute, wallClock } from './clock'
@@ -13,6 +13,7 @@ import { STAR_IDS } from './data/stars'
 import { ZiweiInputError } from './errors'
 import { ZIWEI_ENGINE_VERSION } from './engineVersion'
 import { resolveZiweiOptions, type ZiweiOptions } from './options'
+import { placeNotices, zoneOf } from './place'
 import type {
   ZiweiBirthInput,
   ZiweiCandidate,
@@ -171,5 +172,6 @@ export function needsBirthHour(input: ZiweiBirthInput, options: ZiweiOptions): Z
     chart: null,
     reason: BIRTH_TIME_UNKNOWN,
     trueForAllHours: trueForAllHours(charts),
+    notices: placeNotices(input, new Date(charts[0].birth.instant), options.timeBasis),
   }
 }

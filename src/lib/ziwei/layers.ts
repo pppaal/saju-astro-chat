@@ -2,8 +2,6 @@
  * Period charts laid over a natal chart: ten years, year, month, day, hour. They read only the
  * chart object, so a stored chart works too. Rules: docs/doctrine/ziwei.md §6, §7.
  */
-import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
-import { normalizeTimeZone } from '@/lib/datetime/timezone'
 import { getSolarTermKST } from '@/lib/saju/constants'
 import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
 import {
@@ -22,6 +20,7 @@ import { palaceNameAt } from './data/palaces'
 import { byDirection, minorYearStep } from './direction'
 import { ZiweiInputError } from './errors'
 import { buildLayer } from './layerBuilder'
+import { placeNotices, zoneOf, type ZiweiLocation } from './place'
 import type {
   ZiweiByDirection,
   ZiweiChart,
@@ -300,13 +299,14 @@ export function ziweiLayersAt(chart: ZiweiChart, date: string): ZiweiLayers {
  */
 export function ziweiLayersNow(
   chart: ZiweiChart,
-  place: { readonly timezone: string; readonly longitude?: number | null },
+  place: ZiweiLocation,
   now: Date = new Date()
 ): ZiweiLayersNow {
-  const timezone = normalizeTimeZone(place.timezone, CALCULATION_STANDARDS.saju.baseTimezone)
+  const timezone = zoneOf(place)
   const clock = readClock(now, timezone, place.longitude, chart.options)
   return {
     ...ziweiLayersAt(chart, wallClock(now, timezone).date),
     hour: ziweiHourAt(chart, clock.date, clock.hour),
+    notices: placeNotices(place, now, chart.options.timeBasis),
   }
 }

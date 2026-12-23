@@ -1,9 +1,10 @@
 /**
- * Solar dates, lunar dates and the leap-month rule. The Korean table is the repo's own
- * (`lunarDate.ts`); the Chinese one is that table plus the months that differ.
+ * Solar dates, lunar dates and the leap-month rule. The Korean table is the one saju reads lunar
+ * birthdays with (`lunarDate.ts`); the Chinese one is that table plus the months that differ.
  * Rules: docs/doctrine/ziwei.md §1.
  */
-import { lunarToSolar, solarToLunar } from '@/lib/saju/lunarDate'
+import KoreanLunarCalendar from 'korean-lunar-calendar'
+import { lunarToSolar } from '@/lib/saju/lunarDate'
 import { mod12 } from './cycle'
 import { CHINESE_MONTHS_THAT_DIFFER } from './data/chineseCalendar'
 import { ZiweiInputError } from './errors'
@@ -46,7 +47,22 @@ interface LunarParts {
   leap: boolean
 }
 
-/** Null when the date lies past the end of the lunar table (solar 2050-12-31). */
+/** Solar to lunar in the Korean table. Null past its end (solar 2050-12-31). */
+function koreanLunarParts(solar: string): LunarParts | null {
+  const [year, month, day] = solar.split('-').map(Number)
+  const table = new KoreanLunarCalendar()
+  if (!table.setSolarDate(year, month, day)) return null
+  const lunar = table.getLunarCalendar()
+  if (!lunar.year) return null
+  return {
+    year: lunar.year,
+    month: lunar.month,
+    day: lunar.day,
+    leap: Boolean(lunar.intercalation),
+  }
+}
+
+/** Null past the end of the lunar table. */
 function lunarParts(dayNumber: number, calendar: LunarCalendar): LunarParts | null {
   if (calendar === 'chinese') {
     const row = CHINESE_ROWS.find((r) => r.start <= dayNumber && dayNumber <= r.end)
@@ -55,8 +71,7 @@ function lunarParts(dayNumber: number, calendar: LunarCalendar): LunarParts | nu
       return { year, month, day: dayNumber - start + 1, leap }
     }
   }
-  const [y, m, d] = isoOfDayNumber(dayNumber).split('-').map(Number)
-  return solarToLunar(y, m, d)
+  return koreanLunarParts(isoOfDayNumber(dayNumber))
 }
 
 function lunarDate(parts: LunarParts, calendar: LunarCalendar): ZiweiLunarDate {

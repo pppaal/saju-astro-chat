@@ -52,7 +52,7 @@ export function buildLayer<S extends ZiweiScope>(
   )
   const stem = pillar.stem.index
   const branch = pillar.branch.index
-  const { kuiYue, transformations } = chart.options
+  const { transformations } = chart.options
 
   const moving = (
     id: string,
@@ -101,8 +101,8 @@ export function buildLayer<S extends ZiweiScope>(
       moving('lu', '祿', '록', 'Stored Wealth', lucunBranch(stem)),
       moving('yang', '羊', '양', 'Ram Blade', qingyangBranch(stem)),
       moving('tuo', '陀', '타', 'Spinning Top', tuoluoBranch(stem)),
-      moving('kui', '魁', '괴', 'Day Noble', tiankuiBranch(stem, kuiYue)),
-      moving('yue', '鉞', '월', 'Night Noble', tianyueBranch(stem, kuiYue)),
+      moving('kui', '魁', '괴', 'Day Noble', tiankuiBranch(stem)),
+      moving('yue', '鉞', '월', 'Night Noble', tianyueBranch(stem)),
       moving('chang', '昌', '창', 'Literary Brilliance', MOVING_CHANG_BY_STEM[stem]),
       moving('qu', '曲', '곡', 'Literary Song', MOVING_QU_BY_STEM[stem]),
       moving('ma', '馬', '마', 'Sky Horse', tianmaBranch(branch)),

@@ -99,14 +99,14 @@ describe('every item has an id and three names', () => {
     listZiweiCandidates({ ...EXAMPLE, birthTime: null }),
   ]
 
-  it('Korean in Hangul, English without Korean, hanja filled in, stable ids', () => {
+  it('Korean in Hangul, English without Hangul or hanja, hanja filled in, stable ids', () => {
     let count = 0
     for (const item of named(results)) {
       count++
       expect(item.id).toMatch(/^[\w:+.-]+$/)
       expect(item.ko, item.id).toMatch(/[가-힣]/)
       expect(item.en, item.id).toMatch(/[A-Za-z]/)
-      expect(item.en, item.id).not.toMatch(/[가-힣]/)
+      expect(item.en, item.id).not.toMatch(/[가-힣]|\p{Script=Han}/u)
       expect(item.hanja, item.id).toMatch(/\p{Script=Han}/u)
       expect(item.hanja, item.id).not.toMatch(/[가-힣]/)
     }
@@ -168,6 +168,11 @@ describe('options', () => {
     expect(chartOf({}, { leapMonth: undefined }).options).toEqual(DEFAULT_ZIWEI_OPTIONS)
   })
 
+  it('offers no table that rests on a misprint (天魁 天鉞 of the 全書 e-text, §3)', () => {
+    expect(Object.keys(ZIWEI_OPTION_VALUES)).not.toContain('kuiYue')
+    expect(() => resolveZiweiOptions({ kuiYue: 'quanshu' } as never)).toThrow(/unknown option/)
+  })
+
   it('refuses an unknown option or value', () => {
     expect(() => resolveZiweiOptions({ leapMonth: 'maybe' as never })).toThrow(/invalid/)
     expect(() => resolveZiweiOptions({ leap: 'split' } as never)).toThrow(/invalid/)
@@ -204,14 +209,6 @@ describe('options', () => {
     const xin = { birthDate: '1991-06-20' }
     expect(starAt(chartOf(xin), 'tianma')).toBe('巳')
     expect(starAt(chartOf(xin, { tianmaBy: 'birth-month' }), 'tianma')).toBe('申')
-    // 辛: 魁 午 鉞 寅 today, the other way round in the 全書 e-text.
-    const at = (chart: ZiweiChart) => [starAt(chart, 'tiankui'), starAt(chart, 'tianyue_noble')]
-    expect(at(chartOf(xin))).toEqual(['午', '寅'])
-    expect(at(chartOf(xin, { kuiYue: 'quanshu' }))).toEqual(['寅', '午'])
-    // 丙 and 丁: 亥酉 today, 亥戌 in the e-text.
-    const bing = { birthDate: '1986-06-20' }
-    expect(at(chartOf(bing))).toEqual(['亥', '酉'])
-    expect(at(chartOf(bing, { kuiYue: 'quanshu' }))).toEqual(['亥', '戌'])
     // 中州派: life master by birth-year branch (未 武曲), 天傷 and 天使 swapped for yin-year men.
     const zhongzhou = chartOf(xin, { lifeMasterBy: 'birth-year', tianshangTianshi: 'zhongzhou' })
     expect(zhongzhou.lifeMaster.hanja).toBe('武曲')
