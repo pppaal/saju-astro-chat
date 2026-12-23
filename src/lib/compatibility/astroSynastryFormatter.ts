@@ -579,7 +579,7 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
   if (minorShown.length) {
     out.push(
       L(
-        '[MINOR · 교점·특수점·외행성끼리, orb≤5° — 비중 낮음]',
+        '[비중 낮음 · 교점·특수점·외행성끼리, orb≤5°]',
         '[MINOR · nodes, special points, outer pairs, orb≤5° — low weight]'
       )
     )
