@@ -1,0 +1,53 @@
+.start {
+  position: relative;
+  max-width: var(--site-width-text);
+}
+
+.start form {
+  display: grid;
+  gap: var(--site-gap-4);
+}
+
+/* On the way to the result. The form keeps its place, so nothing below it moves. */
+.start[data-leaving] > form {
+  visibility: hidden;
+}
+
+.start > [role='status']:first-child {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.start > .notice:first-child {
+  position: static;
+}
+
+.notice {
+  margin: 0 0 var(--site-gap-5);
+  padding-left: var(--site-gap-4);
+  border-left: 3px solid var(--site-seal);
+  color: var(--site-ink);
+}
+
+.note {
+  margin: var(--site-gap-3) 0 0;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+.people {
+  margin-top: var(--site-gap-6);
+}
+
+.people p {
+  margin: 0;
+}
+
+.people ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-2);
+  margin: var(--site-gap-3) 0 0;
+  padding: 0;
+  list-style: none;
+}

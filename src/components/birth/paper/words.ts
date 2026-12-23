@@ -63,3 +63,53 @@ export const BIRTH_WORDS: Record<SiteLocale, BirthWords> = {
     cities: '도시 목록',
   },
 }
+
+interface StartWords {
+  /** While the result is on its way. */
+  opening: string
+  name: string
+  nameNote: string
+  /** Under the button: what happens to the birthday. */
+  kept: string
+  /** Before the names of the people somebody saved. */
+  people: string
+  /** The heading of what comes out of it. */
+  get: string
+  edit: { title: string; lead: string }
+  failed: string
+  link: string
+}
+
+/** The page that asks for a birthday before it can show anything. */
+export const START_WORDS: Record<SiteLocale, StartWords> = {
+  en: {
+    opening: 'Opening your reading',
+    name: 'Name',
+    nameNote: 'You can leave this out.',
+    kept: 'We keep your birthday on this device, so you won’t have to type it again.',
+    people: 'Or open it for somebody you saved:',
+    get: 'What you’ll get',
+    edit: {
+      title: 'Correct your birth details',
+      lead: 'Change what’s wrong, and open your reading again.',
+    },
+    failed:
+      'Last time we couldn’t build this page with your saved details. That was a problem on our side. Check them and try again.',
+    link: 'We couldn’t read the birth details in this link. Please check them below.',
+  },
+  ko: {
+    opening: '풀이를 여는 중이에요',
+    name: '이름',
+    nameNote: '비워 두어도 돼요.',
+    kept: '다시 입력하지 않아도 되게 이 기기에 저장해 둬요.',
+    people: '저장해 둔 사람으로 볼 수도 있어요.',
+    get: '이런 걸 볼 수 있어요',
+    edit: {
+      title: '출생 정보 고치기',
+      lead: '틀린 곳을 고치고 풀이를 다시 열어 보세요.',
+    },
+    failed:
+      '지난번엔 저장된 정보로 이 화면을 만들지 못했어요. 저희 쪽 문제였어요. 정보를 확인하고 다시 보내 주세요.',
+    link: '이 링크의 생년월일 정보를 읽지 못했어요. 아래에서 확인해 주세요.',
+  },
+}
