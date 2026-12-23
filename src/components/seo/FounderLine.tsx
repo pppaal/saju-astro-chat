@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { founder } from '@/lib/config/founder'
+import { SITE_NAME } from '@/lib/seo/siteText'
 import { JsonLd } from './JsonLd'
 import { FOUNDER_PLACE, articleWriter, founderJsonLd } from './SEO'
 
@@ -71,13 +72,17 @@ export function FounderLine({
   )
 }
 
-/** "By <name>" at an article. Draws nothing while the company is the author. */
+/**
+ * Who wrote an article: "By DestinyPal", or "By <name>" once the founder writes them. The page data names the
+ * same author (generateJsonLd, type Article).
+ */
 export function ArticleByline({ locale, className }: { locale: Locale; className?: string }) {
-  if (!articleWriter) return null
   return (
-    <p className={className}>
+    <span className={className}>
       {locale === 'ko' ? '글 ' : 'By '}
-      <Link href={FOUNDER_PLACE}>{articleWriter.name}</Link>
-    </p>
+      <Link href={articleWriter ? FOUNDER_PLACE : '/about'}>
+        {articleWriter?.name ?? SITE_NAME}
+      </Link>
+    </span>
   )
 }

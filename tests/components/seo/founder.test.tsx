@@ -48,7 +48,7 @@ describe('while nobody is named', () => {
     const { FounderLine, ArticleByline, generateJsonLd } = await load(null)
     expect(renderToStaticMarkup(<FounderLine locale="en" />)).toBe('')
     expect(renderToStaticMarkup(<FounderLine locale="en" full />)).toBe('')
-    expect(renderToStaticMarkup(<ArticleByline locale="en" />)).toBe('')
+    expect(parts(renderToStaticMarkup(<ArticleByline locale="en" />)).text).toBe('By DestinyPal')
     for (const type of ['WebSite', 'Organization', 'AboutPage', 'Article'] as const) {
       expect(JSON.stringify(generateJsonLd({ type, name: 'x' }))).not.toMatch(/founder|Person/)
     }
@@ -106,7 +106,9 @@ describe('once a person is named', () => {
     expect(off.generateJsonLd({ type: 'Article', name: 'x' })).toMatchObject({
       author: { '@type': 'Organization' },
     })
-    expect(renderToStaticMarkup(<off.ArticleByline locale="en" />)).toBe('')
+    expect(parts(renderToStaticMarkup(<off.ArticleByline locale="en" />)).text).toBe(
+      'By DestinyPal'
+    )
 
     const on = await load({ ...TEST_PERSON, writesArticles: true })
     expect(on.generateJsonLd({ type: 'Article', name: 'x' })).toMatchObject({
