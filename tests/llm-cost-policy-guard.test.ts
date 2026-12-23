@@ -78,10 +78,10 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
     expect(p.thinking).toBe('off')
   })
 
-  it('상담 정책: 생각 끔 + effort low + 출력 cap (운명 3500 · 궁합 6500)', () => {
+  it('상담 정책: 생각 끔 + effort low + 출력 cap (운명 6000 · 궁합 6500)', () => {
     expect(resolveLlmPolicy('counselor.realtime')).toEqual({
       model: 'claude-sonnet-5-5',
-      maxOutputTokens: 3500,
+      maxOutputTokens: 6000,
       maxContinuations: 2,
       maxTotalOutputChars: 24000,
       effort: 'low',

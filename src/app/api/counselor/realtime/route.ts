@@ -609,11 +609,10 @@ export async function POST(req: NextRequest) {
       priorTurns,
       // 모델·effort·thinking 은 비용 정책(SSOT, llm-policy 의 counselor.realtime)이
       // 정한다 — 여기서 모델을 고르지 않는다. 사주+점성 통합 reasoning 과 자연스러운
-      // 톤이 핵심. maxTokens 3500 이면 40~55s 안에 완료 — 기존 120s timeout 안에 여유.
-      // cap 은 2500→3500(정책 cap 도 3500) — 이어쓰기 round-trip 을 줄인다. 쉬운 말 규칙으로
-      // 답 자체는 짧아졌지만(120~220단어), thinking 여유를 위해 cap 은 그대로 둔다.
+      // 톤이 핵심. cap 은 2500→3500→6000(정책 cap 도 6000) — 풍부한 풀이판의 전체 풀이(EN 약
+      // 1,300단어 · KO 약 4,000자)가 이어쓰기 없이 한 요청에 끝나게. 짧은 질문은 그만큼 짧게 끝난다.
       feature: 'counselor.realtime',
-      maxTokens: 3500,
+      maxTokens: 6000,
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
       // 운명상담사도 본문 깊게 답할 때 종종 cap 도달.
       enableContinuation: true,

@@ -273,11 +273,11 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
   // 운명 실시간 상담사 — 사주+점성 통합 추론이 핵심인 간판 채널. SONNET_55.
   // 생각 끔(between_tools) + effort 'low': 직전(생각 없는 채팅)과 같은 지연·비용 형태.
   // 답이 얕아지면 effort 'medium' 이나 thinking 'adaptive' 로 한 줄 올린다 (그 전에
-  // 첫 토큰 지연 p50/p95 측정). cap 2500→3500: 새 토크나이저(~30% 더 많은 토큰) 여유,
-  // 라우트도 3500 을 요청한다.
+  // 첫 토큰 지연 p50/p95 측정). cap 2500→3500→6000: 풍부한 풀이판의 전체 풀이(KO 약 4,000자 + 이어지는
+  // 질문 버튼 줄)가 새 토크나이저에서도 한 요청에 잘리지 않게. 라우트도 6000 을 요청한다.
   'counselor.realtime': {
     model: SONNET_55,
-    maxOutputTokens: 3500,
+    maxOutputTokens: 6000,
     maxContinuations: 2,
     maxTotalOutputChars: 24000,
     effort: 'low',

@@ -775,7 +775,7 @@ describe('counselor model switch — request bodies and SSE handling', () => {
     }
   })
 
-  it('destiny counselor: an output request above the policy cap is clamped to 3500', async () => {
+  it('destiny counselor: an output request above the policy cap is clamped to 6000', async () => {
     const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
     global.fetch = fetchMock as unknown as typeof fetch
 
@@ -788,7 +788,7 @@ describe('counselor model switch — request bodies and SSE handling', () => {
         maxTokens: 9999,
       })
     )
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).max_tokens).toBe(3500)
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).max_tokens).toBe(6000)
   })
 
   it('an explicit legacy-model override keeps the pre-switch body byte-for-byte', async () => {
