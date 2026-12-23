@@ -26,6 +26,8 @@ import { saveBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { parseCompatCounselorPersons } from '@/app/compatibility/lib/counselorHandoff'
 import { CoupleExample } from '@/components/compatibility/couple/CoupleExample'
 import { CouplePage } from '@/components/compatibility/couple/CouplePage'
+import { NOBODY } from '@/components/compatibility/couple/draft'
+import { keepForm } from '@/components/compatibility/couple/storage'
 import { ToastProvider } from '@/components/ui/Toast'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
@@ -561,6 +563,31 @@ describe('coming by link', () => {
     await pressRead()
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(DATING.lead.text.en)
     expect(screen.queryByText('Ask our AI counselor about you two')).toBeNull()
+  })
+
+  it('reads the two as the link says, whatever this tab was asked for before', async () => {
+    keepForm({ me: NOBODY, them: NOBODY, kind: 'crush' })
+    await invited({ name: 'Maya', kind: 'married' })
+    api.fetchReport.mockResolvedValue({ data: { report: DATING } })
+    write('Your birthday', '11021991')
+    await pressRead()
+    expect(api.fetchReport.mock.lastCall?.[0].kind).toBe('married')
+  })
+
+  it('stays with the friends version once somebody under 18 has chosen it', async () => {
+    await invited({ name: 'Maya', kind: 'dating' })
+    const text = { en: 'One of you is under 18, so we only read friends and family here.', ko: '' }
+    api.fetchReport.mockResolvedValueOnce({ data: { refused: { why: 'under18', text } } })
+    api.fetchReport.mockResolvedValue({ trouble: 'offline' })
+    write('Your birthday', '11021991')
+    await pressRead()
+    await press('Read it as friends or family')
+    await pressRead()
+    expect(api.fetchReport.mock.calls.map(([{ kind }]) => kind)).toEqual([
+      'dating',
+      'friends',
+      'friends',
+    ])
   })
 
   it('asks what the two are when an old link did not say it', async () => {

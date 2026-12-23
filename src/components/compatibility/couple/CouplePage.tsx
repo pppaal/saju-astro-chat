@@ -164,11 +164,16 @@ export function CouplePage({
     void loadDates(waiting)
   }, [waiting, loadDates])
 
-  const submit = async (kind: CoupleKind | null = draft.kind) => {
-    const from = invited && { ...invited, kind: kind ?? invited.kind }
+  // What the two are stands in the invite. An answer from before, for somebody else, does not count.
+  const submit = async (kind: CoupleKind | null = invited?.kind ?? draft.kind) => {
     const read = readDraft(
       { ...draft, kind },
-      { locale, today: today(), timeZone: getUserTimezone(), invite: from }
+      {
+        locale,
+        today: today(),
+        timeZone: getUserTimezone(),
+        invite: invited && { ...invited, kind },
+      }
     )
     setTrouble(null)
     setRefused(null)
@@ -211,6 +216,7 @@ export function CouplePage({
 
   const readAsFriends = () => {
     setDraft((now) => ({ ...now, kind: 'friends' }))
+    setInvited((now) => now && { ...now, kind: 'friends' })
     void submit('friends')
   }
 
