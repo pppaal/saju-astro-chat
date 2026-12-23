@@ -24,6 +24,9 @@ const PUBLIC_ROUTES = [
   '/free',
   '/fortune',
   '/fortune/horse',
+  '/korean-zodiac',
+  '/korean-zodiac/horse',
+  '/korean-zodiac/table',
   '/tarot/cards',
   '/tarot/cards/the-fool',
 ]

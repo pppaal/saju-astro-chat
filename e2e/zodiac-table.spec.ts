@@ -54,7 +54,7 @@ test('she sends her table, he sits down at it and has an answer of his own', asy
   await expect.poll(() => answers).toHaveLength(1)
   expect(answers[0].text).toBe('I’m the Snake. That makes 2 of the 12 zodiac animals.')
 
-  await his.getByRole('link', { name: 'The Snake in 2027, month by month' }).tap()
+  await his.getByRole('link', { name: /^The Snake in \d{4}, month by month$/ }).tap()
   await expect(his).toHaveURL(/\/korean-zodiac\/snake$/)
   await his.goBack()
   await expect(headline(his)).toHaveText('You’re the Snake.')
