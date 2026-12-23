@@ -66,17 +66,22 @@
     margin: 0;
   }
 
+  /* In columns: no word can jump to another line when the font comes a moment after the text. */
   .words {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    justify-content: start;
+    gap: var(--site-gap-1) var(--site-gap-6);
     font-size: var(--site-text-lead);
   }
 
   .words > li {
-    display: inline;
+    margin: 0;
   }
+}
 
-  /* Stays at the end of the line when the words need two. */
-  .words > li:not(:last-child)::after {
-    content: '\a0\a0·\2002';
-    color: var(--site-ink-3);
+@media (min-width: 1024px) {
+  .words {
+    grid-template-columns: repeat(3, auto);
   }
 }
