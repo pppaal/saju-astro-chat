@@ -2,23 +2,13 @@
 // Lookup tables extracted to ./lookups.ts for tree-shaking and code splitting
 
 import { CITY_NAME_KR, COUNTRY_NAME_KR, COUNTRY_FULL_NAME } from './lookups';
+import { capitalizeWords, cityLabel } from './cityLabel';
 
 export {   COUNTRY_FULL_NAME };
 
 export interface CityFormatOptions {
   locale?: 'ko' | 'en';
   style?: 'short' | 'full';
-}
-
-/**
- * Capitalize each word in a string
- */
-function capitalizeWords(str: string): string {
-  return str
-    .toLowerCase()
-    .split(' ')
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ');
 }
 
 /**
@@ -56,16 +46,7 @@ export function formatCityName(
 }
 
 /**
- * Format city for dropdown display.
- *
- * Display rules:
- *   KO locale, Korean city (country code KR) → just the city name
- *     (e.g. "서울", "부산", "대전") — country is redundant for the
- *     Korean reader
- *   KO locale, foreign city → "{cityKr}, {countryKr}"
- *     (e.g. "도쿄, 일본", "파리, 프랑스")
- *   EN locale → "{City}, {Country full}" for every city
- *     (e.g. "Seoul, Korea", "Tokyo, Japan", "Paris, France")
+ * Format city for dropdown display (rules: cityLabel.ts).
  */
 export function formatCityForDropdown(
   cityName: string,
@@ -73,28 +54,7 @@ export function formatCityForDropdown(
   locale: 'ko' | 'en' = 'en'
 ): string {
   const city = capitalizeWords(cityName);
-  const country = countryCode.toUpperCase();
-
-  if (locale === 'ko') {
-    const cityKr = CITY_NAME_KR[city];
-    const countryKr = COUNTRY_NAME_KR[country];
-
-    // Korean city for a Korean reader — show city only.
-    if (country === 'KR') {
-      return cityKr || city;
-    }
-
-    if (cityKr && countryKr) {
-      return `${cityKr}, ${countryKr}`;
-    } else if (cityKr) {
-      return `${cityKr}, ${country}`;
-    } else if (countryKr) {
-      return `${city}, ${countryKr}`;
-    }
-  }
-
-  const countryDisplay = COUNTRY_FULL_NAME[country] || country;
-  return `${city}, ${countryDisplay}`;
+  return cityLabel(city, countryCode, locale, CITY_NAME_KR[city]);
 }
 
 function hasHangul(value: string): boolean {

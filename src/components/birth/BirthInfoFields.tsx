@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { useCitySearch } from '@/hooks/calendar/useCitySearch'
-import { formatCityForDropdown } from '@/lib/cities/formatter'
+import { formatPickedCity } from '@/lib/cities/cityLabel'
 import { splitCityDisplay, timeZoneLabel } from './cityPickLabel'
 
 /**
@@ -135,8 +135,7 @@ export function BirthInfoFields({
   )
 
   const cityLabel = (s: (typeof suggestions)[number]) =>
-    (locale === 'ko' ? s.displayKr : s.displayEn) ||
-    formatCityForDropdown(s.name, s.country, locale)
+    (locale === 'ko' ? s.displayKr : s.displayEn) || formatPickedCity(s, locale)
 
   const onCityInput = (val: string) => {
     onChange({ city: val, latitude: null, longitude: null, timeZone: null })
@@ -147,7 +146,7 @@ export function BirthInfoFields({
     const enriched = handleCitySelect(hit)
     setPicked({ label: cityLabel(hit), timeZone: enriched.timezone ?? null })
     onChange({
-      city: formatCityForDropdown(enriched.name, enriched.country, locale),
+      city: formatPickedCity(enriched, locale),
       latitude: enriched.lat,
       longitude: enriched.lon,
       timeZone: enriched.timezone ?? null,
