@@ -16,6 +16,7 @@ import type {
   SharedDates,
   Who,
 } from '@/lib/compatibility/coupleReport/types'
+import { shareBrandDomain } from '@/lib/share/storyBrand'
 import { Tick } from './Choices'
 import { copy } from './outbox'
 import css from './report.module.css'
@@ -136,6 +137,10 @@ export function Arguing({
             <p className={css.heard}>{hears[locale]}</p>
           </div>
         ))}
+        {/* People take a screenshot of this part, so our address stands in it. */}
+        <p aria-hidden className={css.signed}>
+          {shareBrandDomain()}
+        </p>
       </div>
       {send}
 

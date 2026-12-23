@@ -28,6 +28,7 @@ import { CouplePage } from '@/components/compatibility/couple/CouplePage'
 import { ToastProvider } from '@/components/ui/Toast'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
+import { shareBrandDomain } from '@/lib/share/storyBrand'
 import { axe } from '../../../a11y/axe-helper'
 import { CRUSH, DATING, DATING_DATES, FRIENDS, UNDER18 } from './fixtures'
 
@@ -268,6 +269,14 @@ describe('the report', () => {
     await read()
     await screen.findByText('Friday, February 12')
     expect(screen.queryByText('Monday, January 4')).toBeNull()
+  })
+
+  it('has our address in the part people take a screenshot of', async () => {
+    await read()
+    const address = screen.getByText(shareBrandDomain())
+    expect(address.parentElement?.textContent).toContain('Guess what you did.')
+    // For the picture only: whoever listens to the page is there already.
+    expect(address.getAttribute('aria-hidden')).toBe('true')
   })
 
   it('names everything that was left out, also two things for one missing birth time', async () => {

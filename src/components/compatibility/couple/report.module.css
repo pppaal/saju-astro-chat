@@ -283,6 +283,14 @@
   color: var(--site-ink);
 }
 
+.signed {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-top: calc(-1 * var(--site-gap-3));
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
 .after {
   display: grid;
 }
