@@ -49,7 +49,7 @@ export const FORTUNE_WORDS: Record<SiteLocale, FortuneWords> = {
           'Your animal year starts at Ipchun, the “start of spring” around February 4, not on January 1. Born in January or early February? You count as the year before.',
       },
       list: 'Today for all 12 animals',
-      next: 'Your zodiac sign is one of eight characters in a full Saju chart. The Fortune Calendar reads each day from your complete birth chart.',
+      next: 'Your zodiac sign is one of eight characters in a full saju chart. The Fortune Calendar reads each day from your complete birth chart.',
     },
     animal: {
       title: (animal) => `${animal} Daily Fortune`,

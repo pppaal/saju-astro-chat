@@ -39,7 +39,8 @@ p:not(.facts) + .facts {
 }
 
 /* As tall as a fingertip, without pushing the lines apart, and above the line below it. */
-.facts a {
+.facts a,
+.nextStep p a {
   position: relative;
   z-index: 1;
   padding-block: 13px;

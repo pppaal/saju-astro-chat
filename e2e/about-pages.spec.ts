@@ -144,6 +144,27 @@ test.describe('About Pages', () => {
     })
   })
 
+  // 390 x 664 is what an iPhone shows of a page while the browser's bars are there.
+  test.describe('The cookie question leaves the main button free', () => {
+    for (const [width, height] of [
+      [390, 664],
+      [844, 390],
+    ]) {
+      test(`on /about, at ${width} x ${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await page.goto('/about', { waitUntil: 'domcontentloaded' })
+        const card = page.locator('[data-bottom-card="consent"]')
+        await expect(card).toBeVisible({ timeout: 30_000 })
+        const button = await page.locator('main a[href="/calendar"]').first().boundingBox()
+        const over = await card.boundingBox()
+        expect(button!.y + button!.height).toBeLessThanOrEqual(height)
+        expect(button!.y + button!.height <= over!.y || button!.x + button!.width <= over!.x).toBe(
+          true
+        )
+      })
+    }
+  })
+
   test.describe('About Page Load Performance', () => {
     test('should load about page within acceptable time', async ({ page }) => {
       const startTime = Date.now()

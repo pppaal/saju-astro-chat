@@ -67,10 +67,13 @@
   gap: var(--site-gap-5);
 }
 
+/* With its bars showing, a browser on a phone has room for about 660px: there the drawing gets smaller,
+   so that the button under the title is on the first screen. svh stays the same when the bars go away. */
 .top > img {
   order: -1;
   width: auto;
   height: 148px;
+  height: clamp(88px, 100svh - 576px, 148px);
 }
 
 .topSmall > img {
