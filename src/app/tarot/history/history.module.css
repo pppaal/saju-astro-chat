@@ -1,0 +1,219 @@
+/* The saved readings. Layout only: colours, letters and gaps come from tokens.css. */
+
+.list,
+.open {
+  margin-top: var(--site-gap-6);
+}
+
+.waiting {
+  min-height: 100dvh;
+}
+
+/* ---------- The list ---------- */
+
+.find {
+  display: grid;
+  gap: var(--site-gap-2);
+  max-width: var(--site-width-text);
+}
+
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--site-gap-4);
+  min-height: 48px;
+}
+
+.more {
+  margin-top: var(--site-gap-6);
+}
+
+.more > p {
+  margin-top: var(--site-gap-3);
+  color: var(--site-seal-deep);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  border-top: var(--site-line);
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  padding-block: var(--site-gap-4);
+  border-bottom: var(--site-line);
+}
+
+.row > h3 {
+  margin: 0;
+  padding-right: 46px;
+  color: var(--site-ink);
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.row a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The whole row opens the reading. */
+.row a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.row p,
+.facts,
+.most p {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.45;
+}
+
+.row > p {
+  margin-top: var(--site-gap-1);
+}
+
+.delete {
+  position: absolute;
+  top: var(--site-gap-2);
+  right: -11px;
+}
+
+.cards {
+  display: flex;
+  align-items: center;
+  gap: var(--site-gap-4);
+  margin-top: var(--site-gap-3);
+}
+
+/* Each card lies half under the next one. */
+.hand {
+  display: flex;
+  flex: none;
+}
+
+.hand > span {
+  width: 44px;
+}
+
+.hand > * + * {
+  margin-left: -22px;
+}
+
+@media (hover: hover) {
+  .row:hover a {
+    color: var(--site-seal-deep);
+  }
+}
+
+.most {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--site-gap-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.most > li {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: var(--site-gap-4);
+}
+
+/* ---------- One reading ---------- */
+
+.open {
+  scroll-margin-top: var(--site-gap-4);
+}
+
+.open > * + * {
+  margin-top: var(--site-gap-5);
+}
+
+.back {
+  display: inline-flex;
+  margin-right: var(--site-gap-2);
+  transform: scaleX(-1);
+}
+
+.spread {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 9rem));
+  gap: var(--site-gap-4) var(--site-gap-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.spread[data-cards='1'] {
+  grid-template-columns: minmax(0, 11rem);
+}
+
+.spread[data-cards='many'] {
+  grid-template-columns: repeat(5, minmax(0, 6rem));
+}
+
+.spread p {
+  margin-top: var(--site-gap-2);
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  line-height: 1.35;
+}
+
+.spread p > span {
+  display: block;
+  color: var(--site-ink-3);
+}
+
+.later {
+  display: grid;
+  gap: var(--site-gap-5);
+}
+
+.asked {
+  padding-left: var(--site-gap-4);
+  border-left: var(--site-line);
+}
+
+.extra {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--site-gap-4);
+  max-width: var(--site-width-text);
+  margin: 0;
+  color: var(--site-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-3) var(--site-gap-5);
+}
+
+/* ---------- The picture to share ---------- */
+
+.preview {
+  display: grid;
+  height: min(44dvh, 24rem);
+  place-items: center;
+}
+
+.preview > img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(44dvh, 24rem);
+  border: var(--site-line-thin);
+}
