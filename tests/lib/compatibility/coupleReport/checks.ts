@@ -15,7 +15,7 @@ const NEVER_KO =
 const ROMANCE_EN =
   /\b(love you|in love|falling for|kiss\w*|romance|romantic|attraction|flirt\w*|valentine\w*|date night|crush|dating|anniversary|wedding|marry|married|engaged|honey|darling|partner in life|hold(ing)? hands|cuddl\w*|snuggl\w*|sexy|hot)\b/i
 const ROMANCE_KO = /사랑|키스|데이트|연애|연인|부부|결혼|애인|발렌타인|밸런타인|설레|기념일/
-const LEFTOVER = /undefined|\bnull\b|NaN|\[object| {2}|\.\.| ,| \.|the the/
+const LEFTOVER = /undefined|\bnull\b|NaN|\[object| {2}|\.\.| ,| \.|the the|[.,?!]”[.,]/
 
 const HOUR = 'one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|noon|midnight'
 const CLOCK = new RegExp(

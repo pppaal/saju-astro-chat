@@ -33,12 +33,15 @@ function withParticle(word: string, particle: string): string {
   return word + (endsInVowel ? PARTICLES[particle] : particle)
 }
 
+/** A quote that ends its own sentence takes no second period: "... asks, “Is it done yet?”" */
+const oneStop = (text: string) => text.replace(/([.?!]”)[.,]/g, '$1')
+
 function fillOne(text: string, holes: Holes, language: 'en' | 'ko', inside: boolean): string {
   let out = ''
   let rest = text
   for (;;) {
     const hole = /\{(\w+)(?:\|([가-힣]+))?\}/.exec(rest)
-    if (!hole) return out + rest
+    if (!hole) return oneStop(out + rest)
     out += rest.slice(0, hole.index)
     const value = holes[hole[1]]?.[language]
     if (value === undefined) throw new Error(`couple text: no value for {${hole[1]}} in "${text}"`)

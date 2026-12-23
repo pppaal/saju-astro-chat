@@ -137,8 +137,8 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
         '음성 메시지를 보내는데 마무리가 멋지대',
       ],
       tell: [
-        'If {N} types instead of sending a voice memo, call.',
-        '{N}이 음성 메시지 대신 글자로 보내면, 전화해 보세요.',
+        'If {N} types instead of sending a voice memo, ask what happened.',
+        '{N}이 음성 메시지 대신 글자로 보내면, 무슨 일이냐고 물어보세요.',
       ],
     },
     {
