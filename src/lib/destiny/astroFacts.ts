@@ -384,7 +384,7 @@ export async function collectAstroFacts(
           longitude: input.longitude,
           timeZone: safeTz,
         },
-        planets.map((p) => p.name)
+        [...planets.map((p) => p.name), 'Chiron', 'Lilith']
       )
     : null
 

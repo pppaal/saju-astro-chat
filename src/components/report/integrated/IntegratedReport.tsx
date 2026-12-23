@@ -509,7 +509,7 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
   const isMinor = !!extras.isMinor
   const t = (k: keyof typeof UI): string => UI[k][lang]
   // 시간 미상 + 그날 사인을 넘은 행성 이름 — 안내 문장이 이 행성만 콕 집어 말한다.
-  const signChanged = data.astro.planets
+  const signChanged = [...data.astro.planets, ...data.astro.extraPoints]
     .filter((p) => p.signs)
     .map((p) => (lang === 'en' ? p.name : p.ko))
   // KO 가시 텍스트 라틴 0 — 하우스 시스템·표준시를 한글/숫자로 현지화.
@@ -1397,7 +1397,6 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
                             ...e,
                             retro: false,
                             speed: 0,
-                            signs: undefined,
                           })),
                         ].map((p) => (
                           <tr

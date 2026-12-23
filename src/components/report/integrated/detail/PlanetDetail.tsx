@@ -142,6 +142,7 @@ export default function PlanetDetail({
       sign: e.sign,
       deg: e.deg,
       house: e.house,
+      signs: e.signs,
     })),
   ].filter((b) => !skip.has(b.name))
 

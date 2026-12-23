@@ -31,6 +31,7 @@ import {
   moonRangeOverBirthDay,
   variesOverBirthDay,
 } from '@/lib/destiny/natalMoonRange'
+import { oppositeSignChange, type NatalSignChange } from '@/lib/destiny/natalSignChange'
 import { DAEUN_SPAN_YEARS, DAEUN_TROPICAL_YEAR_DAYS } from '@/lib/saju/daeunAge'
 import { lunarToSolar } from '@/lib/saju/lunarDate'
 import {
@@ -792,17 +793,28 @@ export async function buildDestinyContext(
           })
         }
       }
+      // 시간 미상이고 그날 사인을 넘은 점(카이런·릴리스·교점)도 행성 줄처럼 두 사인.
+      const changes = aFacts.natal.signChanges
+      const pointSign = (sign: string, c?: NatalSignChange) =>
+        c
+          ? L(
+              `${sgn(c.from)} 또는 ${sgn(c.to)} (출생일 ${c.at}쯤 넘어감)`,
+              `${sgn(c.from)} or ${sgn(c.to)} (changed about ${c.at} on the birth day)`
+            )
+          : sgn(sign)
       const pointItems = extraPoints
         .filter((p) => !(placeUnreliable && isPlaceDependentPoint(p.name)))
         .map(
           (p) =>
-            `${POINT_NAME[p.name]?.[locale === 'ko' ? 0 : 1] ?? p.name} ${sgn(p.sign)}${!placeUnreliable && p.house > 0 ? ` H${p.house}` : ''}`
+            `${POINT_NAME[p.name]?.[locale === 'ko' ? 0 : 1] ?? p.name} ${pointSign(p.sign, changes?.[p.name])}${!placeUnreliable && p.house > 0 ? ` H${p.house}` : ''}`
         )
       const northNode = chart.planets.find((p) => p.name === 'True Node')
-      if (northNode)
+      if (northNode) {
+        const c = changes?.['True Node']
         pointItems.push(
-          `${L('남교점', 'South Node')} ${sgn(formatLongitude(northNode.longitude + 180).sign)}`
+          `${L('남교점', 'South Node')} ${pointSign(formatLongitude(northNode.longitude + 180).sign, c && oppositeSignChange(c))}`
         )
+      }
       if (pointItems.length) posLines.push(`  ${L('포인트', 'points')}: ${pointItems.join(' · ')}`)
 
       const aspMap = locale === 'en' ? ASP_EN : ASP_SYM

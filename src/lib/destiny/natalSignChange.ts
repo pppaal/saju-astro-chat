@@ -8,7 +8,7 @@
  */
 import { getSwisseph } from '@/lib/astrology/foundation/ephe'
 import { extractSwissLongitude, getPlanetList, natalToJD } from '@/lib/astrology/foundation/shared'
-import { formatLongitude } from '@/lib/astrology/foundation/utils'
+import { formatLongitude, ZODIAC_SIGNS } from '@/lib/astrology/foundation/utils'
 import type { MoonRangeInput } from './natalMoonRange'
 
 export interface NatalSignChange {
@@ -23,11 +23,19 @@ export interface NatalSignChange {
 /** 행성 이름 → 그날의 사인 변화. 바뀌지 않은 행성은 없다. */
 export type NatalSignChanges = Readonly<Record<string, NatalSignChange>>
 
+/** 남교점 = 북교점 + 180° — 같은 순간에 맞은편 사인으로 넘는다. */
+export function oppositeSignChange(c: NatalSignChange): NatalSignChange {
+  const opposite = (sign: string) =>
+    ZODIAC_SIGNS[(ZODIAC_SIGNS.findIndex((s) => s === sign) + 6) % ZODIAC_SIGNS.length]
+  return { from: opposite(c.from), to: opposite(c.to), at: c.at }
+}
+
 const LAST_MINUTE = 23 * 60 + 59
 
 /**
- * 출생일(현지) 하루 동안 사인을 넘는 행성. 없으면 null — 호출자는 필드를 아예 만들지 않는다.
- * 천체력 실패도 null(정오 사인 표시로 돌아간다).
+ * 출생일(현지) 하루 동안 사인을 넘는 행성(과 카이런·릴리스 — extraPoints 와 같은 천체 id).
+ * 없으면 null — 호출자는 필드를 아예 만들지 않는다.
+ * 천체력을 못 읽은 천체는 정오 사인 표시로 돌아간다.
  */
 export function natalSignChangesOverBirthDay(
   input: MoonRangeInput,
@@ -36,7 +44,11 @@ export function natalSignChangesOverBirthDay(
   const out: Record<string, NatalSignChange> = {}
   try {
     const sw = getSwisseph()
-    const ids = getPlanetList()
+    const ids: Record<string, number> = {
+      ...getPlanetList(),
+      Chiron: sw.SE_CHIRON,
+      Lilith: sw.SE_MEAN_APOG,
+    }
     for (const name of planets) {
       const id = ids[name]
       if (typeof id !== 'number') continue
@@ -67,7 +79,7 @@ export function natalSignChangesOverBirthDay(
       }
     }
   } catch {
-    return null
+    // 앞서 찾은 변화까지만 쓴다 — 행성이 먼저라 카이런 천체력이 없어도 태양 등은 남는다.
   }
   return Object.keys(out).length ? out : null
 }

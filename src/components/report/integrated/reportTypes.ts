@@ -95,6 +95,8 @@ export interface ReportData {
       sign: string
       deg: string
       house: number
+      /** planets 의 `signs` 와 같은 뜻(시간 미상 + 그날 사인을 넘은 카이런·릴리스). */
+      signs?: { from: string; to: string; at: string }
     }>
     houses: Array<{ i: number; cusp: number; sign: string }>
     aspects: Array<{ a: string; b: string; type: string; orb: number; applying: boolean }>

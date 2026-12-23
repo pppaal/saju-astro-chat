@@ -166,6 +166,56 @@ describeRealEphemeris('unknown birth time — signs that change during the birth
     )
   })
 
+  // Independent times: Lilith from Meeus' mean lunar apogee (09:26), the True Node from the DE421
+  // lunar orbit (11:15). The South Node is the point opposite, so it changes at the same minute.
+  it('Lilith, Chiron and the lunar nodes: both signs in the counselor context and the full report', async () => {
+    const birth = {
+      birthDate: '1952-03-28',
+      birthTime: '',
+      birthTimeUnknown: true,
+      gender: 'female' as const,
+      timezone: TZ,
+      ...BERLIN,
+    }
+    const src = { saju: false, astro: true }
+    const en = (await buildDestinyContext(birth, NOW, 'en', undefined, src)).stable
+    expect(en).toMatch(/^ {2}True Node~ Pisces or Aquarius \(entered Aquarius about 11:1\d /m)
+    expect(en).toMatch(
+      /^ {2}points: Chiron \w+ · Lilith Cancer or Leo \(changed about 09:2\d on the birth day\) · South Node Virgo or Leo \(changed about 11:1\d on the birth day\)$/m
+    )
+    const ko = (await buildDestinyContext(birth, NOW, 'ko', undefined, src)).stable
+    expect(ko).toMatch(/릴리스 게 또는 사자 \(출생일 09:2\d쯤 넘어감\) · 남교점 처녀 또는 사자 \(/)
+
+    const chiron = await factsOf('1951-06-18', TZ, 52.52, 13.405)
+    expect(chiron!.natal.signChanges).toMatchObject({
+      Chiron: { from: 'Capricorn', to: 'Sagittarius' },
+    })
+
+    const ctx = (await buildReportContext({
+      ...birth,
+      birthTime: '12:00',
+      timeZone: TZ,
+      now: NOW,
+    })) as unknown as Record<string, unknown>
+    ctx.input = { ...(ctx.input as object), birthTimeUnknown: true, name: 'X', timeZone: TZ }
+    const data = natalToReportData(ctx, 'en', NOW)
+    expect(data.astro.extraPoints.find((p) => p.name === 'Lilith')!.signs).toMatchObject({
+      from: 'Can',
+      to: 'Leo',
+    })
+    const html = text(
+      renderToStaticMarkup(
+        React.createElement(IntegratedReport, {
+          data,
+          cross: buildCrossRows(ctx, 'en', NOW),
+          lang: 'en',
+        })
+      )
+    )
+    expect(html).toMatch(/Lilith Cancer \/ Leo/)
+    expect(html).toMatch(/True Node, Lilith changed sign on the day you were born/)
+  })
+
   it('calendar page: the chart in plain words and the life intro name both Sun signs', async () => {
     const birth = {
       birthDate: DATE,

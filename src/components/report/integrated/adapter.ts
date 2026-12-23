@@ -354,6 +354,10 @@ export function natalToReportData(
   const placeUnreliable = !!A.placeUnreliable
   // 점성 행성 — 시간 미상이고 그날 사인을 넘은 행성은 두 사인을 함께 싣는다(natalSignChange).
   const signChanges = signChangesOf(A)
+  const signsOf = (name: string) => {
+    const c = signChanges[name]
+    return c ? { signs: { from: toAbbr(c.from), to: toAbbr(c.to), at: c.at } } : {}
+  }
   const planets = (A.chart?.planets ?? A.planets ?? []).map((p: any) => ({
     name: p.name,
     ko: PLANET_KO[p.name] ?? p.name,
@@ -364,15 +368,7 @@ export function natalToReportData(
     house: placeUnreliable ? 0 : (p.house ?? 0),
     retro: typeof p.speed === 'number' ? p.speed < 0 : !!p.retrograde,
     speed: p.speed ?? 0,
-    ...(signChanges[p.name]
-      ? {
-          signs: {
-            from: toAbbr(signChanges[p.name].from),
-            to: toAbbr(signChanges[p.name].to),
-            at: signChanges[p.name].at,
-          },
-        }
-      : {}),
+    ...signsOf(p.name),
   }))
   const extraPoints = (A.extraPoints ?? []).map((p: any) => ({
     name: p.name,
@@ -383,6 +379,7 @@ export function natalToReportData(
     deg: fmtDeg(p.longitude ?? p.lon),
     // Chiron·Lilith 도 하우스는 ASC 의존 — astroFacts 가 이미 0 으로 가리지만 행성과 같은 규칙으로.
     house: placeUnreliable ? 0 : (p.house ?? 0),
+    ...signsOf(p.name),
   }))
   const houses = placeUnreliable
     ? []

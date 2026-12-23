@@ -72,7 +72,7 @@ export interface CounselorBirthInput {
  * v25: '오늘 하늘'의 삭·상현·망·하현은 정확한 순간이 있는 보는 사람의 날짜 하루만(시각과 함께),
  * 다른 날은 초승·차오름·기움·그믐 — 달력의 ● ○ 와 같은 날. 출생시각 미상이고 그날 사인을 넘은
  * 행성은 정오 사인 대신 두 사인과 넘은 시각('Sun~ Aries or Taurus (entered Taurus about 02:28 …)').
- * v23·v24 는 건너뛴다: 미병합 브랜치
+ * 포인트 줄의 카이런·릴리스·남교점도 같다. v23·v24 는 건너뛴다: 미병합 브랜치
  * claude/counselor-rich-life · claude/counselor-facts-only 가 쓴다(위와 같은 이유).
  */
 export const COUNSELOR_CTX_FORMAT_VERSION = 'v25'
