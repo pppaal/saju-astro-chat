@@ -53,6 +53,7 @@ const UI = {
   nextMonth: { en: 'Next month', ko: '다음 달' },
   today: { en: 'Today', ko: '오늘' },
   month: { en: 'Month', ko: '달' },
+  loadingCalendar: { en: 'Loading…', ko: '불러오는 중…' },
   loadingMonth: { en: 'Reading that month…', ko: '그 달을 읽고 있어요…' },
   monthFailed: {
     en: "Couldn't load that month. Try again.",
