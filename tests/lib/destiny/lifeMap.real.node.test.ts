@@ -1,8 +1,9 @@
 /**
  * 평생 지도(LIFE MAP · YEAR TABLE) — 실제 천체력으로 한 사람의 대운 열 칸·생애 마디·해마다 표를
- * 고정한다(골든). 대운·세운 판정이 상담사의 'daeun now'·세운 줄과 같은 판정인지(같은 함수),
- * 10년 전~30년 뒤 표가 과거와 미래를 다 싣는지, 시간 미상이면 하우스가 빠지고 그렇다고 적는지,
- * 사주만·점성만이 서로의 낱말을 싣지 않는지 본다.
+ * 고정한다(골든). 두 꼴이 있다: 기본은 판정·영역 표시, { facts: true } 는 계산된 사실만(운명 상담사가
+ * 쓴다). 사실 꼴의 대운·세운 칸이 상담사의 '지금과 다음 시기' 줄과 같은 사실인지(같은 함수), 10년
+ * 전~30년 뒤 표가 과거와 미래를 다 싣는지, 시간 미상이면 하우스가 빠지고 그렇다고 적는지, 사주만·
+ * 점성만이 서로의 낱말을 싣지 않는지 본다.
  *
  * 전역 setup 이 swisseph 를 모킹하므로 이 파일은 unmock 하고 node 에서 돈다. native swisseph 가
  * 없으면 로컬에선 skip, CI·destiny release 게이트에선 실패(tests/helpers/realEphemeris.ts).
@@ -88,7 +89,55 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     expect(/[가-힣]/.test(en)).toBe(false)
   })
 
-  it('same verdicts as the counselor daeun-now and annual lines (one judgment)', async () => {
+  it('facts form: elements with their role, relations with their pillar, love signs; no verdict', async () => {
+    const map = await buildLifeMap(MAYA, { now: NOW, sources: BOTH })
+    const en = formatLifeMap(map, 'en', { facts: true })
+    expect(en.split('\n')[0]).toBe(
+      '## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods): elements it brings (stem/branch, each with its role in this chart) · relations to natal year/month/day/hour · love signs; > = a life milestone (exact date: meaning))'
+    )
+    expect(en).toContain(
+      '\n23~32 2015-04-17~2025-04-16 庚子 (Hurting Officer/Indirect Wealth): Metal balancing/Water rival · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · seat union\n'
+    )
+    expect(en).toContain(
+      '\n33~42 2025-04-17~2035-04-16 己亥 (Companion/Direct Wealth): Earth neither/Water rival · 亥申 harm year · 亥卯 half-trine month · 亥辰 resentment hour\n'
+    )
+    // 마디는 그대로 — 두 꼴의 다른 점은 줄의 사실뿐.
+    expect(en).toContain(
+      '  > 2022-01-21 first Saturn return: adult weight; what you build now has to hold'
+    )
+    expect(en).toContain(
+      '\n## YEAR TABLE (saju years from Ipchun, early February; pillar, age reached that year, (ten gods); the rest as in LIFE MAP; J/S = natal houses Jupiter/Saturn pass through)\n'
+    )
+    expect(en).toContain(
+      '\n2027 丁未 35 (Indirect Resource/Companion): Fire helper/Earth neither · 丁壬 combine year · 丁癸 clash month · 未卯 half-trine month · 未丑 clash day · void 未 · seat clash · J5→6 S12\n'
+    )
+    expect(en).toContain(
+      '\n2034 甲寅 42 (Direct Officer/Direct Officer): Wood burdening x2 · 寅申 clash year · 甲己 combine day · partner star · J11→12 S3→4\n'
+    )
+    expect(en).toContain(
+      '\n2044 甲子 52 (Direct Officer/Indirect Wealth): Wood burdening/Water rival · 子卯 punishment month · 甲己 combine day · 子丑 union day · 子申辰 trine year,hour (Water) · partner star, seat union · J10→11 S7→8\n'
+    )
+    expect(en.split('\n').filter((l) => /^\d{4} /.test(l))).toHaveLength(41)
+    const VERDICT =
+      /supportive|mixed|pressing|steady|love[+±-]|work[+±-]|home[+±-]|ideas[+±-]|weak start/
+    expect(en).not.toMatch(VERDICT)
+    expect(/[가-힣]/.test(en)).toBe(false)
+
+    const ko = formatLifeMap(map, 'ko', { facts: true })
+    expect(ko).toContain(
+      '\n23~32세 2015-04-17~2025-04-16 庚子 (상관/편재): 금(용신)/수(구신) · 子卯 형 월 · 子丑 육합 일 · 子申辰 삼합 년,시 (수) · 일지 합\n'
+    )
+    expect(ko).toContain(
+      '\n2027 丁未 35세 (편인/비견): 화(희신)/토(한신) · 丁壬 합 년 · 丁癸 충 월 · 未卯 반합 월 · 未丑 충 일 · 공망 未 · 일지 충 · 목성5→6 토성12\n'
+    )
+    expect(ko).not.toMatch(/순함|섞임|버거움|잔잔함|(연애|일|집|계획)[+±-]/)
+
+    // 기본 꼴은 그대로(궁합이 쓴다) — 옵션을 안 주면 판정이 실린다.
+    expect(formatLifeMap(map, 'en', {})).toBe(formatLifeMap(map, 'en'))
+    expect(formatLifeMap(map, 'en')).toMatch(VERDICT)
+  })
+
+  it('same facts on the counselor "now and next" rows as in the life map (one source)', async () => {
     const birth = {
       birthDate: MAYA.birthDate,
       birthTime: MAYA.birthTime,
@@ -107,13 +156,16 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     expect(iMap).toBeGreaterThan(iAstro)
     expect(iTable).toBeGreaterThan(iMap)
     expect(iLegend).toBeGreaterThan(iTable)
-    // daily 의 지금 대운 판정 톤 = 평생 지도의 같은 칸 톤.
-    const now = ctx.daily.match(/daeun now (\S{2}) .*? to natal: \[(\w+)/)
-    expect(now).not.toBeNull()
-    const row = ctx.stable
-      .split('\n')
-      .find((l) => /^\d+~\d+ \d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2} /.test(l) && l.includes(now![1]))
-    expect(row).toContain(`): ${now![2]}`)
+    const map = await buildLifeMap(MAYA, { now: NOW, sources: BOTH })
+    expect(ctx.stable).toContain(formatLifeMap(map, 'en', { facts: true }))
+    // 긴 표는 반합의 빠진 글자 꼬리만 뺀다 — 나머지 사실은 글자까지 같다.
+    const noAbsent = (t: string) => t.replace(/ \(\S absent\)/g, '')
+    const nowRow = (head: string) =>
+      noAbsent(ctx.daily.match(new RegExp(`^  ${head} \\S{2}: (.+)$`, 'm'))?.[1] ?? '-')
+    const mapRow = (start: string) => ctx.stable.split('\n').find((l) => l.startsWith(start)) ?? ''
+    expect(mapRow('33~42 ')).toContain(`): ${nowRow('decade')}`)
+    expect(mapRow('2026 丙午 34 ')).toContain(`): ${nowRow('annual 2026')} · J`)
+    expect(mapRow('2027 丁未 35 ')).toContain(`): ${nowRow('next annual 2027')} · J`)
   })
 
   it('birth time unknown: no houses (said so), no progressed Moon return; daeun and table still there', async () => {
@@ -191,6 +243,23 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     const ko = buildYearDetail(MAYA, 2032, 'ko', NOW)
     expect(ko.split('\n')[0]).toBe(
       '## 그해 달마다 2032 (2032년에 시작하는 달; 칸은 향후 월운과 같음)'
+    )
+    // 사실 꼴 — 같은 달·같은 날짜에 판정 대신 사실(향후 월운 줄과 같은 칸).
+    const facts = buildYearDetail(MAYA, 2019, 'en', NOW, { facts: true }).split('\n')
+    expect(facts[0]).toBe(lines[0])
+    expect(facts[1]).toBe(
+      'annual 己亥 (Companion/Direct Wealth) from 2019-02-03: Earth neither/Water rival · 亥申 harm year · 亥卯 half-trine month (未 absent) · 亥辰 resentment hour'
+    )
+    expect(facts.slice(2).map((r) => r.slice(0, 13))).toEqual(rows.map((r) => r.slice(0, 13)))
+    expect(facts).toContain(
+      '2019-05-05 己巳 (Companion/Direct Resource): Earth neither/Fire helper · 巳申 union,punishment,break year'
+    )
+    expect(facts).toContain(
+      '2019-12-07 丙子 (Direct Resource/Indirect Wealth): Fire helper/Water rival · 丙壬 clash year · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · seat union'
+    )
+    expect(facts.join('\n')).not.toMatch(/\[|supportive|mixed|pressing|steady/)
+    expect(buildYearDetail(MAYA, 2019, 'ko', NOW, { facts: true })).toContain(
+      '\n2019-06-05 庚午 (상관/편인): 금(용신)/화(희신) · 午卯 파 월 · 午丑 해,원진 일 · 공망 午 · 도화\n'
     )
     // 12개월 창: 2026-12-23 에서 2027 은 이미 다 들고, 2026·2019·2031 은 아니다.
     expect(yearCoveredByMonthsAhead(2027, '2026-12-23', 'America/Chicago')).toBe(true)

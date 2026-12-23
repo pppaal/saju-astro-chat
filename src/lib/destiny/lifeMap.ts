@@ -11,6 +11,9 @@
  * 새 판정은 없다 — 대운·세운·월운 줄과 같은 monthRelations → judgeLuckRelations · areaTouches ·
  * isPartnerSign(monthJudgment). 상담사(운명)는 stable 블록에, 궁합은 두 사람 각각에 같은 함수를
  * 쓴다(buildLifeMap 은 한 사람 단위).
+ *
+ * 글로 옮길 때 { facts: true } 면 판정·영역 표시 대신 계산된 사실(오는 기운과 역할 · 원국 관계 ·
+ * 연애 신호 — periodFacts)만 적는다. 운명 상담사가 이 꼴을 쓴다: 저울질은 모델의 몫이다.
  */
 import { collectSajuFacts, type SajuFacts } from '@/lib/destiny/sajuFacts'
 import { daeunWindows, monthWindows, yearWindows } from '@/lib/calendar-engine/periodPillars'
@@ -19,13 +22,19 @@ import {
   TONE_WORD,
   areaTouches,
   formatLuckJudgment,
-  isPartnerSign,
   judgeLuckRelations,
   type AreaTouch,
   type LuckTone,
 } from '@/lib/destiny/monthJudgment'
 import { formatRelationTokens, noRelationLabel, tenGodsPair } from '@/lib/destiny/relationTokens'
-import { DOHWA_BY_DAY_BRANCH } from '@/lib/saju/shinsal'
+import {
+  formatPeriodFacts,
+  loveSignsOf,
+  natalPillarsLabel,
+  periodNatalOf,
+  type LoveSign,
+  type PeriodNatal,
+} from '@/lib/destiny/periodFacts'
 import { DAEUN_SPAN_YEARS, DAEUN_TROPICAL_YEAR_DAYS } from '@/lib/saju/daeunAge'
 import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
 import { buildNatalContext } from '@/lib/calendar-engine/context/build'
@@ -75,13 +84,13 @@ export interface LifeMapOptions {
 }
 
 /** 연애 신호 — partner 배우자 별 · tie 일지 합(육합·삼합) · shake 일지 충 · charm 도화. */
-export type LoveSign = 'partner' | 'tie' | 'shake' | 'charm'
+export type { LoveSign }
 
 export interface LifeVerdict {
   tone: LuckTone
   /** 운 지지가 일주 공망 — 시작보다 이어 가기. */
   voidHit: boolean
-  /** 영역별 표시(monthJudgment.areaTouches — '한눈에'와 같은 무게). */
+  /** 영역별 표시(monthJudgment.areaTouches). */
   areas: Partial<Record<Area, AreaTouch>>
   love: LoveSign[]
 }
@@ -132,6 +141,8 @@ export interface LifeMap {
   sources: { saju: boolean; astro: boolean }
   /** 일간(십성 기준) — 사주가 없으면 null. */
   dayStem: string | null
+  /** 사실만 적는 꼴({ facts: true })이 읽는 본명 재료 — 사주가 있을 때만. */
+  period?: PeriodNatal
   /** 대운 칸(사주가 있을 때만). */
   cycles: LifeCycle[]
   /** 생애 마디 전부(점성이 있을 때만) — 대운 칸 밖(첫 대운 전 등)의 것도 여기엔 남는다. */
@@ -189,12 +200,7 @@ const relsOf = (n: SajuNatal, stem: string, branch: string) =>
 function verdictOf(n: SajuNatal, stem: string, branch: string, gender: string): LifeVerdict {
   const rels = relsOf(n, stem, branch)
   const j = judgeLuckRelations(rels, 'en')
-  const love: LoveSign[] = []
-  if (isPartnerSign(n.day, stem, branch, gender)) love.push('partner')
-  const onDay = rels.filter((r) => r.natalPillar === 'day')
-  if (onDay.some((r) => r.kind === '지지육합' || r.kind === '지지삼합')) love.push('tie')
-  if (onDay.some((r) => r.kind === '지지충')) love.push('shake')
-  if (DOHWA_BY_DAY_BRANCH[n.dayBranch] === branch) love.push('charm')
+  const love = loveSignsOf({ dayStem: n.day, dayBranch: n.dayBranch, gender }, stem, branch, rels)
   return { tone: j.tone, voidHit: j.voidHit, areas: areaTouches(rels), love }
 }
 
@@ -402,7 +408,15 @@ export async function buildLifeMap(
   // 점성만인데 하우스를 못 실으면 해마다 표는 비운다(줄마다 나이만 남는 표는 뜻이 없다).
   const keptYears = saju || houses === 'ok' ? years : []
 
-  return { sources, dayStem: saju?.day ?? null, cycles, milestones, years: keptYears, houses }
+  return {
+    sources,
+    dayStem: saju?.day ?? null,
+    ...(saju ? { period: periodNatalOf(saju.facts, person.gender) } : {}),
+    cycles,
+    milestones,
+    years: keptYears,
+    houses,
+  }
 }
 
 // ─── 포맷 ──────────────────────────────────────────────────────────────────────────────
@@ -500,9 +514,10 @@ function milestoneText(m: LifeMilestone, locale: Locale): string {
   return `${m.exact} ${name}${last}: ${meaning}`
 }
 
-const housesText = (y: LifeYear, locale: Locale): string => {
+/** spelled — KO 를 '목성5 토성12'로 적는다('목·토'가 같은 줄의 오행 이름과 섞이지 않게). */
+const housesText = (y: LifeYear, locale: Locale, spelled: boolean): string => {
   if (!y.jupiter?.length && !y.saturn?.length) return ''
-  const [j, s] = locale === 'ko' ? ['목', '토'] : ['J', 'S']
+  const [j, s] = locale === 'ko' ? (spelled ? ['목성', '토성'] : ['목', '토']) : ['J', 'S']
   const part = (lab: string, hs?: number[]) => (hs?.length ? `${lab}${hs.join('→')}` : '')
   return [part(j, y.jupiter), part(s, y.saturn)].filter(Boolean).join(' ')
 }
@@ -517,12 +532,23 @@ function houseNote(status: LifeHouseStatus, locale: Locale): string {
   return ''
 }
 
+/** 글 꼴 — facts 면 판정·영역 표시 없이 계산된 사실만(periodFacts). 기본은 판정이 있는 꼴. */
+export interface LifeMapFormatOptions {
+  facts?: boolean
+}
+
 /**
  * 평생 지도 → 상담 데이터 텍스트. 둘 다: '## LIFE MAP'(대운 + 마디) + '## YEAR TABLE'. 사주만: 마디
  * 없이. 점성만: '## LIFE MILESTONES' + 하우스만의 '## YEAR TABLE'(하우스를 못 실으면 표 없음).
  */
-export function formatLifeMap(map: LifeMap, locale: Locale): string {
+export function formatLifeMap(
+  map: LifeMap,
+  locale: Locale,
+  opts: LifeMapFormatOptions = {}
+): string {
   const ko = locale === 'ko'
+  // 사실만 꼴 — 사주 줄이 있을 때만 다르다(점성 줄엔 원래 판정이 없다).
+  const period = opts.facts ? map.period : undefined
   const out: string[] = []
   const astroMarks = map.sources.astro && map.houses === 'ok'
   if (map.sources.saju && map.cycles.length) {
@@ -531,15 +557,25 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
         ? '; > = 생애 마디(정확한 날짜: 뜻)'
         : '; > = a life milestone (exact date: meaning)'
       : ''
-    out.push(
-      ko
-        ? `## 평생 흐름 (대운마다: 나이, 시작~끝, 간지(십성), 판정; + 온기 - 마찰 ± 섞임: 연애(와 인간관계), 일, 집(과 가족), 나 자신, 계획(과 창작); 연애 신호는 해마다 표와 같음${ms})`
-        : `## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods), verdict; + warmth - friction ± mixed in love (and people), work, home (and family), self (your own pace), ideas (and creative work); love signs as in YEAR TABLE${ms})`
-    )
+    if (period)
+      out.push(
+        ko
+          ? `## 평생 흐름 (대운마다: 나이, 시작~끝, 간지(십성): 오는 기운(천간/지지, 이 차트에서의 역할) · 원국 ${natalPillarsLabel(period.includeHour, locale)} 관계 · 연애 신호${ms})`
+          : `## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods): elements it brings (stem/branch, each with its role in this chart) · relations to natal ${natalPillarsLabel(period.includeHour, locale)} · love signs${ms})`
+      )
+    else
+      out.push(
+        ko
+          ? `## 평생 흐름 (대운마다: 나이, 시작~끝, 간지(십성), 판정; + 온기 - 마찰 ± 섞임: 연애(와 인간관계), 일, 집(과 가족), 나 자신, 계획(과 창작); 연애 신호는 해마다 표와 같음${ms})`
+          : `## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods), verdict; + warmth - friction ± mixed in love (and people), work, home (and family), self (your own pace), ideas (and creative work); love signs as in YEAR TABLE${ms})`
+      )
     for (const c of map.cycles) {
       const ages = ko ? `${c.startAge}~${c.endAge}세` : `${c.startAge}~${c.endAge}`
+      const text = period
+        ? formatPeriodFacts(period, c.stem, c.branch, locale, { brief: true })
+        : verdictText(c.verdict, locale)
       out.push(
-        `${ages} ${c.from}~${c.through} ${c.stem}${c.branch} (${tenGodsPair(map.dayStem ?? '', c.stem, c.branch, locale)}): ${verdictText(c.verdict, locale)}`
+        `${ages} ${c.from}~${c.through} ${c.stem}${c.branch} (${tenGodsPair(map.dayStem ?? '', c.stem, c.branch, locale)}): ${text}`
       )
       for (const m of c.milestones) out.push(`  > ${milestoneText(m, locale)}`)
     }
@@ -563,10 +599,16 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
     if (out.length) out.push('')
     const js = astroMarks
       ? ko
-        ? '; 목/토 = 목성·토성이 지나는 본명 하우스'
+        ? `; ${period ? '목성/토성 숫자 = 그 행성이' : '목/토 = 목성·토성이'} 지나는 본명 하우스`
         : '; J/S = natal houses Jupiter/Saturn pass through'
       : ''
-    if (map.sources.saju) {
+    if (period) {
+      out.push(
+        ko
+          ? `## 해마다 (사주 해, 입춘(2월 초)부터; 간지, 그해 되는 만 나이, (십성); 나머지 칸은 평생 흐름과 같음${js})`
+          : `## YEAR TABLE (saju years from Ipchun, early February; pillar, age reached that year, (ten gods); the rest as in LIFE MAP${js})`
+      )
+    } else if (map.sources.saju) {
       out.push(
         ko
           ? `## 해마다 (사주 해, 입춘(2월 초)부터; 그해 되는 만 나이; 판정은 평생 흐름과 같음; 연애 신호: 배우자 별, 일지 합 = 배우자 자리를 묶음, 일지 충 = 그 자리를 흔듦, 도화 = 끌림${js})`
@@ -584,8 +626,13 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
     for (const y of map.years) {
       const age = ko ? `${y.age}세` : String(y.age)
       const gz = y.stem && y.branch ? ` ${y.stem}${y.branch}` : ''
-      const v = y.verdict ? ` ${verdictText(y.verdict, locale)}` : ''
-      const h = housesText(y, locale)
+      const v =
+        period && y.stem && y.branch
+          ? ` (${tenGodsPair(period.dayStem, y.stem, y.branch, locale)}): ${formatPeriodFacts(period, y.stem, y.branch, locale, { brief: true })}`
+          : y.verdict
+            ? ` ${verdictText(y.verdict, locale)}`
+            : ''
+      const h = housesText(y, locale, !!period)
       out.push(`${y.year}${gz} ${age}${v}${h ? `${v ? ' ·' : ''} ${h}` : ''}`)
     }
   } else if (map.sources.astro && !map.sources.saju) {
@@ -599,23 +646,32 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
 
 /**
  * 그해(달력 해)에 시작하는 월주 12줄 — ## MONTHS AHEAD 와 같은 칸: 시작일 · 월주 (십성): [판정]
- * 원국 관계. 앞에 그 사주 해 한 줄(세운 판정). 사주가 없으면 ''.
+ * 원국 관계. 앞에 그 사주 해 한 줄(세운 판정). 사주가 없으면 ''. opts.facts 면 판정 대신 사실만
+ * (오는 기운 · 원국 관계 · 연애 신호 — 상담사 월운 줄과 같은 칸).
  */
 export function buildYearDetail(
   person: LifeMapPerson,
   year: number,
   locale: Locale,
-  now: Date = new Date()
+  now: Date = new Date(),
+  opts: LifeMapFormatOptions = {}
 ): string {
   const n = sajuNatalOf(person, now)
   const tz = person.timeZone
   const ko = locale === 'ko'
+  const period = opts.facts ? periodNatalOf(n.facts, person.gender) : null
   const judge = (stem: string, branch: string) =>
     formatLuckJudgment(judgeLuckRelations(relsOf(n, stem, branch), locale), locale)
   const relTail = (stem: string, branch: string) => {
     const toks = formatRelationTokens(relsOf(n, stem, branch), locale, n.includeHour)
     return toks.length ? toks.join(' · ') : noRelationLabel(locale)
   }
+  const yearText = (stem: string, branch: string) =>
+    period ? formatPeriodFacts(period, stem, branch, locale) : judge(stem, branch)
+  const monthText = (stem: string, branch: string) =>
+    period
+      ? formatPeriodFacts(period, stem, branch, locale)
+      : `${judge(stem, branch)} ${relTail(stem, branch)}`
   const months = monthWindows({ start: `${year}-01-01`, end: `${year}-12-31` }, tz)
     .filter((w) => w.startDate.slice(0, 4) === String(year))
     .sort((a, b) => a.startDate.localeCompare(b.startDate))
@@ -631,8 +687,8 @@ export function buildYearDetail(
   if (yw)
     lines.push(
       ko
-        ? `세운 ${yw.stem}${yw.branch} (${tenGodsPair(n.day, yw.stem, yw.branch, locale)}) ${yw.startDate}부터: ${judge(yw.stem, yw.branch)}`
-        : `annual ${yw.stem}${yw.branch} (${tenGodsPair(n.day, yw.stem, yw.branch, locale)}) from ${yw.startDate}: ${judge(yw.stem, yw.branch)}`
+        ? `세운 ${yw.stem}${yw.branch} (${tenGodsPair(n.day, yw.stem, yw.branch, locale)}) ${yw.startDate}부터: ${yearText(yw.stem, yw.branch)}`
+        : `annual ${yw.stem}${yw.branch} (${tenGodsPair(n.day, yw.stem, yw.branch, locale)}) from ${yw.startDate}: ${yearText(yw.stem, yw.branch)}`
     )
   for (const w of months) {
     const ipchun =
@@ -642,7 +698,7 @@ export function buildYearDetail(
           : ' (Ipchun: the saju year turns; not Lunar New Year)'
         : ''
     lines.push(
-      `${w.startDate} ${w.stem}${w.branch} (${tenGodsPair(n.day, w.stem, w.branch, locale)})${ipchun}: ${judge(w.stem, w.branch)} ${relTail(w.stem, w.branch)}`
+      `${w.startDate} ${w.stem}${w.branch} (${tenGodsPair(n.day, w.stem, w.branch, locale)})${ipchun}: ${monthText(w.stem, w.branch)}`
     )
   }
   return lines.join('\n')
