@@ -28,7 +28,7 @@ export function ChatStart({ kind, locale, greeting, onExample, onAddPeople }: Ch
       <InkArt name={kind === 'compat' ? 'cups' : 'lantern'} height={132} first />
       <h2 className={site.h2}>{copy.headline}</h2>
       <p>{copy.how}</p>
-      {greeting && <p className={styles.greeting}>{greeting}</p>}
+      {greeting && <p className={site.h3}>{greeting}</p>}
       {onAddPeople && (
         <Button kind="second" onClick={onAddPeople}>
           {copy.action}
