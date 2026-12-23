@@ -49,7 +49,7 @@ export { SAJU_ENGINE_VERSION }
 //     점성 타이밍 교정(엔진 감사 E5 — 프로펙션 whole-sign, 진짜 Solar Arc·자기각
 //     제외, 토성·목성 회귀 정확 일시; profection·solar-arc 신호와 lifecycle 마디가
 //     셀·인생 흐름에 구워짐)도 같은 미출시 릴리스라 v8 에 함께 실린다. E5 만 따로
-//     출시되면 그때 +1. (트랜짓 차트 Redis 캐시는 TRANSIT_CHART_CACHE_VERSION 으로 별도 무효화.)
+//     출시되면 그때 +1. (트랜짓 차트는 TRANSIT_CHART_CACHE_VERSION 으로 따로 센다.)
 //     시간 미상 삼주 분석(엔진 감사 E7 — 미상이면 시주 없이 강약·용신·격국·신살·관계·
 //     오행, placeUnreliable 이면 ASC·MC·하우스 의존 신호 제외)도 같은 미출시 릴리스라
 //     v8 에 함께 실린다. 미상·출생지 미상 플래그는 birthKey 에도 접는다 — 정오 앵커
@@ -146,7 +146,7 @@ export { SAJU_ENGINE_VERSION }
 export const CALENDAR_ENGINE_VERSION = 'v21'
 
 /**
- * 본명 차트 Redis 캐시(CacheKeys.natalChart, `natal:v${N}:…`).
+ * 본명 차트 캐시(CacheKeys.natalChart, `natal:v${N}:…` — 인스턴스 안에서만, Redis 없음).
  *   v2: timeZone 을 키에 추가.
  *   v3: natalToJD 가 사주와 같은 RFC 5545 resolver 를 쓴다(엔진 감사 E8) — 서머타임
  *       공백·겹침 시각의 차트가 1시간 옮겨 가므로 옛 차트를 버린다.
@@ -154,7 +154,8 @@ export const CALENDAR_ENGINE_VERSION = 'v21'
 export const NATAL_CHART_CACHE_VERSION = 3
 
 /**
- * 트랜짓 차트 Redis 캐시(calendar-engine/ephe-cache, `ephe:transit:v${N}:…`).
+ * 트랜짓 차트 버전. 차트는 이제 한 빌드 안에서만 나눠 쓰고 Redis 에 두지 않는다
+ * (calendar-engine/ephe-cache) — 값은 ENGINE_VERSION_TAG 로 상담사 컨텍스트 키에만 접힌다.
  *   v2: timeZone 을 키에 추가.
  *   v3: isoToJD 가 'Z'·±hh:mm 접미사를 절대 순간으로 존중(엔진 감사 E5, ASTRO-4).
  *       접미사 없는 벽시계 경로도 natalToJD 와 같은 RFC 5545 resolver 로(F2 — 겹침 시각이
@@ -163,7 +164,7 @@ export const NATAL_CHART_CACHE_VERSION = 3
 export const TRANSIT_CHART_CACHE_VERSION = 3
 
 /**
- * Hellenistic 정적 분석 Redis 캐시(destiny/astroFacts, `hellenistic:v${N}:…`).
+ * Hellenistic 정적 분석 캐시(destiny/astroFacts, `hellenistic:v${N}:…` — 인스턴스 안에서만).
  *   v2: 섹트를 태양 고도로(엔진 감사 E13, ASTRO-10) — 섹트가 lot·ZR 시작·삼분성을 정하므로
  *       극권 출생의 옛 결과를 버린다. ZR L3/L4 단위(OD-11)도 함께.
  */
