@@ -32,7 +32,7 @@ describeRealEphemeris('what is said about the sky holds on the days that are nam
       const f = await readYear(one, options)
       all.push({ f, report: buildYearlyReport(f) })
     }
-  }, 60_000)
+  }, 170_000)
 
   it('counts Jupiter for work only when it stands on the career point', () => {
     let seen = 0

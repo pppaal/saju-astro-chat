@@ -339,6 +339,9 @@ import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { YEAR_REPORT_PRICE_CREDITS as PRICE } from '@/lib/destiny/yearReport/config'
 import { settleStaleYearReports } from '@/lib/destiny/yearReport/service'
 
+// What /2027 sells while TWO_REPORTS is off, whatever the shell says.
+delete process.env.TWO_REPORTS
+
 const BIRTH = {
   birthDate: '1994-03-12',
   birthTime: '2:20 PM',

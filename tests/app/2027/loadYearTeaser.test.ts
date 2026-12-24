@@ -8,6 +8,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
+// What /2027 sells while TWO_REPORTS is off, whatever the shell says.
+delete process.env.TWO_REPORTS
+
 vi.mock('next/headers', () => ({ headers: vi.fn(async () => new Headers()) }))
 vi.mock('@/i18n/server', () => ({ detectServerLocale: vi.fn(async () => 'en') }))
 const rl = { allowed: true }

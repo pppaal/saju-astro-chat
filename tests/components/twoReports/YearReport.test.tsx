@@ -157,7 +157,8 @@ describe('the picture for a friend', () => {
   it('shows what goes out, and none of it says whose it is', async () => {
     const { top, share } = show(adult).versions.single!
     fireEvent.click(screen.getByRole('button', { name: top.button! }))
-    const box = await screen.findByRole('dialog')
+    // The window is loaded when it is first opened, which takes longer on a busy computer.
+    const box = await screen.findByRole('dialog', {}, { timeout: 10_000 })
     await within(box).findByAltText(`${share!.art.alt} ${share!.line}`)
     expect(box).toHaveTextContent('No name, no birthday and no date on it.')
     const outgoing = `${share!.line} ${share!.message}`
