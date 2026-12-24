@@ -119,9 +119,12 @@ const WHICH_WEEK =
   /\b(?:which|what|best|good)\b[^.?!]{0,24}\bweek(?:end)?s?\b|(?:어느|무슨|몇\s*째|몇\s*번째|좋은)\s*주/i
 /** '괜찮은 날로 골라 주세요' — 좋은 날(ASKS_FOR_DAYS)과 같은 말. */
 const FIT_DAY = /(?:괜찮은|맞는|적당한|편한)\s*날(?!씨)/
+/** 어느 날이 좋은지 고르라고 하나. */
+const asksToPick = (said: string): boolean =>
+  [ASKS_FOR_DAYS, FIT_DAY, WHICH_WEEK].some((r) => r.test(said))
 /** 짚은 달의 날을 묻나 — 달이 답인 질문('언제 말할까요?')과 지나가는 말('주말여행')은 아니다. */
 const asksWhichDay = (said: string): boolean =>
-  [ASKS_FOR_DAYS, FIT_DAY, WHICH_WEEK, WEEKDAY, DATE, DAY_ALONE].some((r) => r.test(said))
+  asksToPick(said) || [WEEKDAY, DATE, DAY_ALONE].some((r) => r.test(said))
 /** 곧 올 날을 묻나 — 물음 문장이나 마지막 문장이 날을 말할 때. 사정을 말하는 '하루가 길어요'는 아니다. */
 const asksSoon = (said: string): boolean =>
   said
@@ -168,7 +171,15 @@ export function askedTimes(
   const wishBefore = asksWhichDay(before) ? wishedWeekdays(before) : []
   const wishNow = wishedWeekdays(said)
   const wish = wishNow.length ? wishNow : wishBefore
-  const forDays = asksWhichDay(said) || ASKS_FOR_DAYS.test(before) || wishBefore.length > 0
+  // 마감을 말한 것('1월 29일까지 답을 달래요. 받을까요?')만으로는 날을 묻는 것이 아니다.
+  const due = deadlineOf([said], today)
+  const onlyDue =
+    due !== null &&
+    !asksToPick(said) &&
+    !WEEKDAY.test(said) &&
+    namedDates(said, today).every((d) => d === due)
+  const forDays =
+    (asksWhichDay(said) && !onlyDue) || ASKS_FOR_DAYS.test(before) || wishBefore.length > 0
 
   const span = askedSpan(said, today)
   const own = span.length
@@ -189,9 +200,7 @@ export function askedTimes(
     hasYearRow: () => true,
   }
   const deadline =
-    asksWhichDay(said) || asksOfSoonAct(said)
-      ? deadlineOf(own.length ? [said] : words, today)
-      : null
+    asksToPick(said) || asksOfSoonAct(said) ? deadlineOf(own.length ? [said] : words, today) : null
   /**
    * 달을 짚은 질문에는 그 달들이 답이다 — 그해 열두 달은 '월별로'라고 물을 때만. 앞 질문의 해는 그 질문이 한 해를
    * 통째로 물었고(달 하나가 아니라) 이번 질문이 곧 할 일의 날을 묻지 않을 때만 이어진다.
@@ -245,10 +254,9 @@ function askedDates(
   today: string
 ): string[] {
   const all = days.flatMap((m) => daysOfMonth(m).map((d) => d.ymd))
-  const exact =
-    ASKS_FOR_DAYS.test(said) || FIT_DAY.test(said) || WHICH_WEEK.test(said)
-      ? []
-      : namedDates(said, today).flatMap((d) => all.filter((x) => x.slice(5) === d.slice(5)))
+  const exact = asksToPick(said)
+    ? []
+    : namedDates(said, today).flatMap((d) => all.filter((x) => x.slice(5) === d.slice(5)))
   const near = exact.flatMap((d) =>
     datesOf({ from: addDaysYmd(d, -AROUND.before), through: addDaysYmd(d, AROUND.after) })
   )

@@ -266,6 +266,9 @@ describeRealEphemeris('rows added for one question', () => {
       25,
     ])
     expect(await ask(texts)).not.toMatch(/2033/)
+    // To name the deadline is not to ask for a day.
+    expect(asked([texts[2]]).dates).toEqual([])
+    expect(await ask([texts[2]])).toBe('')
     // Without a deadline: the next two weeks. The year stays for a question that goes on about it.
     expect(asked([texts[0], texts[1]])).toMatchObject({ yearMonths: [], dates: [], soon: true })
     expect(asked(['And for my health?', texts[1]])).toMatchObject({ yearMonths: [2033] })
