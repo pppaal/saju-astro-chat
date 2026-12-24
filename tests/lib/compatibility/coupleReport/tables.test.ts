@@ -41,6 +41,14 @@ describe('how two people argue', () => {
     }
   })
 
+  it('lets the one it hurt say what it was about, and never take the blame for it', () => {
+    for (const { end } of scenes) {
+      const [[en, ko]] = end
+      expect(en).not.toMatch(/sorry|my fault|touchy|overreact|maybe I got it wrong|it can wait/i)
+      expect(ko).not.toMatch(/미안|내 잘못|예민|내가 잘못/)
+    }
+  })
+
   it('ends with one sentence from each, about oneself and never a reproach', () => {
     for (const [en] of scenes.flatMap(({ end }) => end)) {
       expect(en).not.toMatch(/\byou (always|never)\b/i)

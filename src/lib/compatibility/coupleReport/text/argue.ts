@@ -184,8 +184,14 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         heard: ['You should have said so.', '미리 말을 했어야지.'],
       },
       end: [
-        ['Next time I’ll put my name on it.', '다음엔 이름을 써 놓을게.'],
-        ['And I’ll ask first. The next one is yours.', '나도 먼저 물어볼게. 다음 건 네 거야.'],
+        [
+          'I’d been thinking about that slice since lunch.',
+          '점심때부터 그거 먹을 생각만 했단 말이야.',
+        ],
+        [
+          'Next time I’ll ask first. The next one is yours.',
+          '다음엔 먼저 물어볼게. 다음 건 네 거야.',
+        ],
       ],
     },
     {
@@ -228,10 +234,10 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       },
       end: [
         [
-          'Leave it there. I’ll try it when nobody’s watching.',
-          '거기 둬. 아무도 안 볼 때 먹어 볼게.',
+          'I try things when I want to, not when I’m pushed.',
+          '먹고 싶으면 내가 먹을게. 떠밀면 더 싫어.',
         ],
-        ['Deal. I’m looking out the window.', '좋아. 난 창밖 보고 있을게.'],
+        ['Fair. It’s right here if you want it.', '알았어. 여기 둘게, 마음 내키면 먹어.'],
       ],
     },
   ],
@@ -464,10 +470,10 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       },
       end: [
         [
-          'I cooked all afternoon, so I got touchy. Take the salt.',
-          '오후 내내 만들어서 예민했어. 소금 쳐도 돼.',
+          'I cooked all afternoon. One bite first, then the salt.',
+          '오후 내내 만든 거야. 한 입만 먹어 보고 소금 쳐.',
         ],
-        ['I’ll taste it first. What did you put in it?', '먼저 먹어 볼게. 뭐 넣고 만들었어?'],
+        ['One bite first. What did you put in it?', '한 입 먼저. 뭐 넣고 만들었어?'],
       ],
     },
     {
@@ -827,11 +833,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         heard: ['Don’t come crying to me.', '나중에 딴소리하지 마.'],
       },
       end: [
-        [
-          'I’ll take it along. I just don’t want to be told.',
-          '가져는 갈게. 시켜서 하는 게 싫을 뿐이야.',
-        ],
-        ['Then I’ll say it once and drop it.', '그럼 난 한 번만 말하고 끝낼게.'],
+        ['You pick your jacket, and I pick mine.', '네 옷은 네가, 내 옷은 내가 정하자.'],
+        ['Okay. I’ll say it once and drop it.', '그래. 한 번만 말하고 그만할게.'],
       ],
     },
     {
@@ -944,8 +947,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       },
       end: [
         [
-          'Maybe I got it wrong. Which day works for you?',
-          '내가 잘못 적었을 수도 있어. 넌 언제가 좋아?',
+          'One of us got it wrong. Which day works for you?',
+          '둘 중 하나가 헷갈린 거야. 넌 언제가 좋아?',
         ],
         ['Both do. This time we’ll write it down together.', '둘 다 돼. 이번엔 같이 적어 놓자.'],
       ],
@@ -1128,13 +1131,10 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         heard: ['You’re holding me up.', '너 때문에 늦겠어.'],
       },
       end: [
+        ['I’m not okay. Do you have a minute?', '안 괜찮아. 잠깐 시간 돼?'],
         [
-          'I’m not okay. But it can wait until you’re back.',
-          '안 괜찮아. 그래도 다녀와서 얘기해도 돼.',
-        ],
-        [
-          'I have five minutes now, and the whole evening after.',
-          '지금 오 분 있어. 갔다 와선 저녁 내내 있고.',
+          'Five now, and the whole evening when I’m back.',
+          '지금 오 분 돼. 갔다 와선 저녁 내내 있을게.',
         ],
       ],
     },
