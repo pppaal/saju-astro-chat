@@ -295,6 +295,32 @@ describe('proxy — /ko 경로 프리픽스 (한국어 고유 URL)', () => {
   })
 })
 
+describe('proxy — addresses with a broken % sign', () => {
+  const html = { headers: { accept: 'text/html' } }
+
+  it.each([
+    ['/blog/100%', '/blog/100~/~/~/~'],
+    ['/shared/%E0', '/shared/~E0/~/~/~'],
+    ['/blog/a%zz?utm=1', '/blog/a~zz/~/~/~?utm=1'],
+  ])('%s leads to an address that no page has, so "not found" shows', (path, served) => {
+    const res = proxy(req(path, html))
+    expect(res.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}${served}`)
+    expect(res.headers.get('location')).toBeNull()
+    expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'self'")
+  })
+
+  it('also for a caller that does not ask for a web page, such as a link checker', () => {
+    const res = proxy(req('/blog/100%', { headers: { accept: '*/*' } }))
+    expect(res.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/blog/100~/~/~/~`)
+    const readable = proxy(req('/blog/what-is-saju', { headers: { accept: '*/*' } }))
+    expect(readable.headers.get('x-middleware-rewrite')).toBeNull()
+  })
+
+  it.each(['/blog/caf%C3%A9', '/blog/100%25', '/fortune/rat', '/'])('%s stays as it is', (path) => {
+    expect(proxy(req(path, html)).headers.get('x-middleware-rewrite')).toBeNull()
+  })
+})
+
 describe('proxy config', () => {
   it('matcher 는 앱/API 경로는 잡고 정적 자산은 제외한다', async () => {
     const { config } = await import('@/proxy')

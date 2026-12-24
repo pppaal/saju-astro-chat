@@ -180,7 +180,6 @@ test.describe('Compatibility Pages', () => {
   })
 })
 
-
 test.describe('User Account Pages', () => {
   test('should load profile page', async ({ page }) => {
     await page.goto('/profile', { waitUntil: 'domcontentloaded' })

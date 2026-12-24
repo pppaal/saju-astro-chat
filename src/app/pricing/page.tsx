@@ -3,6 +3,7 @@ import { Points } from '@/components/site/Points'
 import { Section } from '@/components/site/Section'
 import { SitePage } from '@/components/site/SitePage'
 import { getServerI18n, getServerTranslation } from '@/i18n/server'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import PricingPageClient from './PricingPageClient'
 import { SSR_PRICING_KEYS } from './pricingCopyKeys'
 import { PRICING_WORDS } from './words'
@@ -14,6 +15,8 @@ export default async function PricingPage() {
   const { locale, messages } = await getServerI18n()
   const say = (key: string) => getServerTranslation(messages, `pricing.${key}`)
   const { credits, why } = PRICING_WORDS[locale]
+  // What a credit buys is said twice. Both places name the 2027 calendar, and only while it is on sale.
+  const uses = (key: string) => (isYearReportEnabled() ? `${say(key)} ${credits.year}` : say(key))
 
   return (
     <SitePage
@@ -27,7 +30,7 @@ export default async function PricingPage() {
         <Section title={credits.title}>
           <Points
             items={[
-              { art: 'lantern', title: credits.uses, text: say('oneReadingDesc') },
+              { art: 'lantern', title: credits.uses, text: uses('oneReadingDesc') },
               { art: 'book', title: credits.free, text: say('freeFeatureDesc') },
               { art: 'moon', title: credits.lasting, text: say('validityDesc') },
             ]}
@@ -40,7 +43,7 @@ export default async function PricingPage() {
           <Accordion
             items={QUESTIONS.map((n) => ({
               title: say(`faqs.q${n}`),
-              body: <p>{say(`faqs.a${n}`)}</p>,
+              body: <p>{n === 1 ? uses('faqs.a1') : say(`faqs.a${n}`)}</p>,
             }))}
           />
         </Section>

@@ -49,7 +49,7 @@ const POLICIES = {
   refund: {
     page: RefundPage,
     layout: refundLayout,
-    titles: { en: 'Refunds and Billing Policy', ko: '환불 및 결제 정책' },
+    titles: { en: 'Refund and Payment Policy', ko: '환불 및 결제 정책' },
     ids: 'overview credit-pack-purchases ai-reading-no-refunds exceptions chargebacks termination price-changes consumer-rights contact',
   },
 }
