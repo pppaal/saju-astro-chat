@@ -613,6 +613,47 @@ export interface HeavyRun {
   startsIn: boolean
   open: boolean
   targets: string[]
+  /** 닿는 점마다의 제 기간(들어온 순). 구간의 시작과 끝은 여러 점을 이은 것이라 한 점의 기간이 아니다. */
+  parts?: ContactSpan[]
+}
+
+/** 한 점(라벨)에 닿아 있는 동안 — 같은 점의 창은 틈 HEAVY_GAP_DAYS 일 이하면 잇는다. */
+export interface ContactSpan {
+  label: string
+  startMs: number
+  endMs: number
+  startsIn: boolean
+  open: boolean
+}
+
+function addContact(parts: ContactSpan[], label: string, w: HardWindow): void {
+  const last = [...parts].reverse().find((p) => p.label === label)
+  if (last && w.enterMs <= last.endMs + HEAVY_GAP_DAYS * DAY_MS) {
+    if (w.leaveMs >= last.endMs) {
+      last.endMs = w.leaveMs
+      last.open = w.open
+    }
+    return
+  }
+  parts.push({
+    label,
+    startMs: w.enterMs,
+    endMs: w.leaveMs,
+    startsIn: w.startsIn,
+    open: w.open,
+  })
+}
+
+/** 'now~2027-04-05' / '지금~2027-04-05' — 창 끝까지 열려 있으면 '2027-12-16 이후까지'. */
+function spanText(
+  s: Pick<ContactSpan, 'startMs' | 'endMs' | 'startsIn' | 'open'>,
+  ko: boolean,
+  timeZone: string,
+  lastDay: string
+): string {
+  const from = s.startsIn ? (ko ? '지금' : 'now') : ymdInTz(s.startMs, timeZone)
+  const to = s.open ? (ko ? `${lastDay} 이후까지` : `past ${lastDay}`) : ymdInTz(s.endMs, timeZone)
+  return `${from}~${to}`
 }
 
 /** 창 → 천체별 구간(순수). 창은 아무 순서여도 된다. */
@@ -629,6 +670,7 @@ export function heavyRunsOf(windows: readonly HardWindow[], locale: Locale): Hea
           cur.open = w.open
         }
         if (!cur.targets.includes(label)) cur.targets.push(label)
+        addContact((cur.parts ??= []), label, w)
         continue
       }
       cur = {
@@ -638,7 +680,9 @@ export function heavyRunsOf(windows: readonly HardWindow[], locale: Locale): Hea
         startsIn: w.startsIn,
         open: w.open,
         targets: [label],
+        parts: [],
       }
+      addContact(cur.parts!, label, w)
       out.push(cur)
     }
   }
@@ -672,7 +716,9 @@ function firstPeakIn(
  * 4차(r5): 한 구간에 대상이 여럿이면 모델이 첫 대상의 정점(1/17·1/22)을 금성(사랑, 정점 2/24)에도
  * 붙였다 — peaks(느린 행성 정확각)를 주면 대상마다 그 구간 안의 첫 정확 날짜를 옆에 적는다.
  * 데이터의 이름은 '느린 구간 / slow runs' — '무거운'은 계산이 아니라 해석이라 줄에 적지 않는다.
- *   '  Saturn(t): now~2027-04-05 (Uranus 2027-01-17, Jupiter 2027-01-22, Venus 2027-02-24)'
+ * 답이 구간 전체의 날짜를 접촉 하나의 기간으로 읽어서(contest 3), 닿는 점이 둘 이상이면 점마다 제
+ * 기간을 적는다.
+ *   '  Saturn(t): now~2027-04-05 (Jupiter now~2027-02-24 exact 2027-01-22, Venus 2027-01-22~2027-04-05 exact 2027-02-24)'
  */
 export function formatHeavyRunLines(
   runs: readonly HeavyRun[],
@@ -684,16 +730,18 @@ export function formatHeavyRunLines(
   if (!runs.length) return []
   const ko = locale === 'ko'
   const byBody = new Map<string, string[]>()
-  const peakOf = (r: HeavyRun, label: string): string => firstPeakIn(peaks, r, label, locale)
+  const contact = (r: HeavyRun, label: string): string => {
+    const peak = firstPeakIn(peaks, r, label, locale)
+    const parts = (r.parts ?? []).filter((p) => p.label === label)
+    if (r.targets.length < 2 || !parts.length) return `${label}${peak}`
+    const own = parts.map((p) => spanText(p, ko, timeZone, lastDay)).join(ko ? ', ' : ' and ')
+    return `${label} ${own}${peak ? `${ko ? ' 정확' : ' exact'}${peak}` : ''}`
+  }
   for (const r of runs) {
-    const from = r.startsIn ? (ko ? '지금' : 'now') : ymdInTz(r.startMs, timeZone)
-    const to = r.open
-      ? ko
-        ? `${lastDay} 이후까지`
-        : `past ${lastDay}`
-      : ymdInTz(r.endMs, timeZone)
     const items = byBody.get(r.body) ?? []
-    items.push(`${from}~${to} (${r.targets.map((t) => `${t}${peakOf(r, t)}`).join(', ')})`)
+    items.push(
+      `${spanText(r, ko, timeZone, lastDay)} (${r.targets.map((t) => contact(r, t)).join(', ')})`
+    )
     byBody.set(r.body, items)
   }
   return [
@@ -735,8 +783,9 @@ export function skyAreaOf(target: string, aspect: string): SkyArea | null {
 }
 
 /**
- * 영역별 하늘 항목(순수) — 영역·천체마다 창을 3주 안의 틈으로 이어 'Saturn 2027-10-06~past 2027-12-16
- * (MC)' / '토성 2027-10-06~2027-12-16 이후까지 (중천점)'. 맞은편 앵글은 쉬운 이름만('짝의 자리').
+ * 영역별 하늘 항목(순수) — 영역·천체·닿는 점마다 창을 3주 안의 틈으로 이어 'Saturn 2027-10-06~past
+ * 2027-12-16 (MC)' / '토성 2027-10-06~2027-12-16 이후까지 (중천점)'. 맞은편 앵글은 쉬운 이름만('짝의
+ * 자리'). 같은 행성이 두 점에 닿으면 항목도 둘이다 — 이어 붙인 기간을 답이 한 접촉의 기간으로 읽었다.
  * 스타일 C 사실 점검: 일의 하늘(토성-목성, 지금~2/24)을 말하며 토성 느린 구간 전체의 끝(4/5)과
  * 다른 줄의 정점을 끌어왔다 — peaks 를 주면 점마다 그 영역 구간 안의 첫 정확 날짜를 옆에 적어
  * ('토성 지금~2027-02-24 (목성 2027-01-22)') 그 영역의 시작·끝·정점이 한 항목에 있게 한다.
@@ -749,57 +798,29 @@ export function skyByArea(
   peaks: readonly ExactHit[] = []
 ): Partial<Record<SkyArea, string[]>> {
   const ko = locale === 'ko'
-  type Run = {
-    body: string
-    startMs: number
-    endMs: number
-    startsIn: boolean
-    open: boolean
-    targets: string[]
-  }
-  const byArea = new Map<SkyArea, Run[]>()
+  const byArea = new Map<SkyArea, Array<ContactSpan & { body: string }>>()
   const sorted = [...windows].sort((a, b) => a.enterMs - b.enterMs)
   for (const body of HEAVY_BODIES) {
+    const parts = new Map<SkyArea, ContactSpan[]>()
     for (const w of sorted) {
-      if (w.body !== body) continue
-      const area = skyAreaOf(w.target, w.aspect)
+      const area = w.body === body ? skyAreaOf(w.target, w.aspect) : null
       if (!area) continue
-      const label = skyTargetLabel(w.target, w.varies, w.aspect, locale)
-      const runs = byArea.get(area) ?? []
-      const cur = [...runs].reverse().find((r) => r.body === body)
-      if (cur && w.enterMs <= cur.endMs + HEAVY_GAP_DAYS * DAY_MS) {
-        if (w.leaveMs >= cur.endMs) {
-          cur.endMs = w.leaveMs
-          cur.open = w.open
-        }
-        if (!cur.targets.includes(label)) cur.targets.push(label)
-      } else {
-        runs.push({
-          body,
-          startMs: w.enterMs,
-          endMs: w.leaveMs,
-          startsIn: w.startsIn,
-          open: w.open,
-          targets: [label],
-        })
-      }
-      byArea.set(area, runs)
+      const own = parts.get(area) ?? []
+      addContact(own, skyTargetLabel(w.target, w.varies, w.aspect, locale), w)
+      parts.set(area, own)
+    }
+    for (const [area, own] of parts) {
+      byArea.set(area, [...(byArea.get(area) ?? []), ...own.map((p) => ({ ...p, body }))])
     }
   }
   const out: Partial<Record<SkyArea, string[]>> = {}
-  for (const [area, runs] of byArea) {
-    out[area] = [...runs]
+  for (const [area, contacts] of byArea) {
+    out[area] = contacts
       .sort((a, b) => a.startMs - b.startMs)
-      .map((r) => {
-        const from = r.startsIn ? (ko ? '지금' : 'now') : ymdInTz(r.startMs, timeZone)
-        const to = r.open
-          ? ko
-            ? `${lastDay} 이후까지`
-            : `past ${lastDay}`
-          : ymdInTz(r.endMs, timeZone)
-        const who = r.targets.map((t) => `${t}${firstPeakIn(peaks, r, t, locale)}`)
-        return `${point(r.body, locale)} ${from}~${to} (${who.join(', ')})`
-      })
+      .map(
+        (c) =>
+          `${point(c.body, locale)} ${spanText(c, ko, timeZone, lastDay)} (${c.label}${firstPeakIn(peaks, c, c.label, locale)})`
+      )
   }
   return out
 }
@@ -1278,7 +1299,9 @@ export function formatTodaySkyLine(a: {
     if (runEndMs - leaveMs > HEAVY_GAP_DAYS * DAY_MS) {
       const end = ymdInTz(run.endMs, a.timeZone)
       const body = point(top.transit, a.locale)
-      const who = run.targets.join(', ')
+      // 구간의 끝까지 가는 점만 — 먼저 끝나는 점의 이름을 그 끝과 붙이지 않는다.
+      const last = (run.parts ?? []).filter((p) => p.endMs === run.endMs).map((p) => p.label)
+      const who = (last.length ? last : run.targets).join(', ')
       runNote = ko
         ? ` · ${body}의 느린 구간(${who})은 ${run.open ? `${a.lastDay} 이후까지` : `${end}까지`} 이어짐`
         : ` · ${body}'s slow run (${who}) lasts ${run.open ? `past ${a.lastDay}` : `through ${end}`}`

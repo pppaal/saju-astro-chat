@@ -66,7 +66,7 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
     const both = legendOf(bothCtx.stable, '## LEGEND')
     // 스타일 C 사실 점검(KO): 관계어 없는 '(금성)'을 합으로, '(짝의 자리)'를 맞은편으로 읽었다.
     expect(both).toContain(
-      `- slow runs: a slow planet's contact lasts from its run's start to its end, not to one peak or one "leaves orb"; "[square] Venus" = at a square to their Venus, "on the partnership point" = on it, not across from it; the date after a point is when it is first exact. "planets" in ## AT A GLANCE = these runs on that part of life.`
+      `- slow runs: a slow planet's contact lasts from its run's start to its end, not to one peak or one "leaves orb"; "[square] Venus" = at a square to their Venus, "on the partnership point" = on it, not across from it; the dates before and after a point are that contact's own span, "exact" or a single date is when it is first exact. "planets" in ## AT A GLANCE = these runs on that part of life.`
     )
     // 트라인을 '상승점을 지난다'고 쓴 답이 있었다 — 결합만 그 점 위다.
     expect(both).toContain(
@@ -99,7 +99,7 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
     expect(legend).not.toMatch(/느린 구간|한눈에/)
     const bothCtx = await buildDestinyContext(A, DEC7, 'ko')
     expect(legendOf(bothCtx.stable, '## 데이터 범례')).toContain(
-      "- 느린 구간: 느린 행성의 접촉은 그 구간이 시작할 때부터 끝날 때까지다. 정점 하나나 오브 이탈 하나로 끝나지 않는다; '[긴장] 금성' = 금성과 긴장각, '짝의 자리 위' = 그 자리 위(맞은편이 아님), 그 뒤 날짜는 처음 정확해지는 날. ## 한눈에의 '행성' = 그 영역에 걸린 이 구간들."
+      "- 느린 구간: 느린 행성의 접촉은 그 구간이 시작할 때부터 끝날 때까지다. 정점 하나나 오브 이탈 하나로 끝나지 않는다; '[긴장] 금성' = 금성과 긴장각, '짝의 자리 위' = 그 자리 위(맞은편이 아님), 점 옆의 A~B는 그 접촉만의 기간, '정확'이나 날짜 하나는 처음 정확해지는 날. ## 한눈에의 '행성' = 그 영역에 걸린 이 구간들."
     )
     expect(legendOf(bothCtx.stable, '## 데이터 범례')).toContain(
       '([결합]만 그 점 위, 나머지는 떨어져서 이루는 각)'

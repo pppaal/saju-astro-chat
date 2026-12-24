@@ -468,7 +468,7 @@ function buildInstructions(
       lines.push(
         `- astro symbols: R retrograde / (t) current transit / P-Sun, P-Moon = secondary progression / [domicile]/[exaltation]/[detriment]/[fall] = essential dignity / [conjunction] = on the point; any other aspect = at an angle to it, not on it${moonVaries ? ' / ~ = varies over the birth day (time unknown; its orbs and exact dates use the noon value)' : ''}`,
         '- transits: "exact D" / "station D" / "leaves orb D" = the day it happens (orb 3°); fast/slow exacts = every other exact transit-to-natal aspect in the window.',
-        `- slow runs: a slow planet's contact lasts from its run's start to its end, not to one peak or one "leaves orb"; "[square] Venus" = at a square to their Venus, "on the partnership point" = on it, not across from it; the date after a point is when it is first exact.${sources.saju ? ' "planets" in ## AT A GLANCE = these runs on that part of life.' : ''}`
+        `- slow runs: a slow planet's contact lasts from its run's start to its end, not to one peak or one "leaves orb"; "[square] Venus" = at a square to their Venus, "on the partnership point" = on it, not across from it; the dates before and after a point are that contact's own span, "exact" or a single date is when it is first exact.${sources.saju ? ' "planets" in ## AT A GLANCE = these runs on that part of life.' : ''}`
       )
     }
     // 날짜 규칙 — 'A~B' 는 끝날까지, 'from' 만 있는 기간은 'next … from' 전날까지.
@@ -493,7 +493,7 @@ function buildInstructions(
     lines.push(
       `- 점성 기호: 관계어는 [결합]/[협력]/[긴장]/[조화]/[대립] 그대로([결합]만 그 점 위, 나머지는 떨어져서 이루는 각) / R 역행 / (t) 현재 트랜짓 / 진행 태양·진행 달 = 2차 진행 / [본궁]/[고양]/[손상]/[추락] = 본질적 위계${moonVaries ? ' / ~ = 출생일 중 변동(시간 미상; 그 점의 오브·정확 날짜는 정오 값 기준)' : ''}`,
       '- 트랜짓: "정확 D" / "정지 D" / "D 오브 이탈" = 그 일이 일어나는 날(오브 3°); 빠른/느린 행성 정확각 = 창 안의 나머지 트랜짓-본명 정확각 전부.',
-      `- 느린 구간: 느린 행성의 접촉은 그 구간이 시작할 때부터 끝날 때까지다. 정점 하나나 오브 이탈 하나로 끝나지 않는다; '[긴장] 금성' = 금성과 긴장각, '짝의 자리 위' = 그 자리 위(맞은편이 아님), 그 뒤 날짜는 처음 정확해지는 날.${sources.saju ? " ## 한눈에의 '행성' = 그 영역에 걸린 이 구간들." : ''}`
+      `- 느린 구간: 느린 행성의 접촉은 그 구간이 시작할 때부터 끝날 때까지다. 정점 하나나 오브 이탈 하나로 끝나지 않는다; '[긴장] 금성' = 금성과 긴장각, '짝의 자리 위' = 그 자리 위(맞은편이 아님), 점 옆의 A~B는 그 접촉만의 기간, '정확'이나 날짜 하나는 처음 정확해지는 날.${sources.saju ? " ## 한눈에의 '행성' = 그 영역에 걸린 이 구간들." : ''}`
     )
   }
   lines.push(

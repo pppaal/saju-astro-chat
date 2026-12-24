@@ -328,9 +328,11 @@ describeRealEphemeris('counselor astro timing — dated raw facts on one timelin
     expect(daily).toMatch(
       /^stations \(12 months; R\/D = turns retrograde\/direct\): Saturn D 2026-12-11 · Neptune D 2026-12-13 · Jupiter R 2026-12-13 · Mars R 2027-01-10 · /m
     )
-    // 연도 없는 MM-DD·포함 끝 '~' 날짜도, 판정하는 말도 없다(코드가 고른 때는 그 말이 일이라 따로 본다).
+    // 연도 없는 MM-DD·포함 끝 '~' 날짜도, 판정하는 말도 없다(코드가 고른 때는 그 말이 일이라 따로 보고,
+    // 느린 구간 줄의 A~B 는 그 머리가 뜻을 적는다).
     const { rest } = cutPicked(daily, 'en')
-    expect(rest).not.toMatch(/(^|[^\d-])\d\d-\d\d(?![\d-])|\d~\d{4}-/m)
+    const dated = rest.replace(/^ {2}(?:Saturn|Uranus|Neptune|Pluto)\(t\): .*~.*$/gm, '')
+    expect(dated).not.toMatch(/(^|[^\d-])\d\d-\d\d(?![\d-])|\d~\d{4}-/m)
     expect(rest).not.toMatch(VERDICT_EN)
   }, 60_000)
 
@@ -368,16 +370,19 @@ describeRealEphemeris('counselor astro timing — dated raw facts on one timelin
     // 토성은 2/24(목성 square 이탈)에 풀리지 않는다 — 금성·카이런·해왕성을 지나 4월 초까지, 5월 초부터 다시.
     // 4차(r5): 점마다 그 구간 안의 첫 정확 날짜 — 금성(사랑)의 정점은 1월이 아니라 2월 말.
     // 스타일 C 사실 점검(KO): 점마다 관계어 — 사각을 '금성 위에'로 읽지 않게.
+    // 접촉이 둘 이상이면 저마다 제 기간 — 구간 전체를 접촉 하나의 기간으로 옮긴 답이 있었다.
     expect(runs).toContainEqual(
       expect.stringMatching(
-        /^ {2}Saturn\(t\): now~2027-04-0\d \(\[square\] Jupiter 2027-01-2\d, \[square\] Uranus 2027-01-1\d, \[conjunction\] Venus 2027-02-2\d, \[square\] Chiron 2027-03-0\d, \[square\] Neptune 2027-03-1\d\) · 2027-05-0\d~past 2027-12-1\d \(\[square\] Moon 2027-05-\d\d, \[square\] Saturn 2027-06-1\d\)$/
+        /^ {2}Saturn\(t\): now~2027-04-0\d \(\[square\] Jupiter now~2027-02-2\d exact 2027-01-2\d, \[square\] Uranus now~2027-02-2\d exact 2027-01-1\d, \[conjunction\] Venus 2027-01-2\d~2027-03-2\d exact 2027-02-2\d, \[square\] Chiron [^,]* exact 2027-03-0\d, \[square\] Neptune 2027-02-1\d~2027-04-0\d exact 2027-03-1\d\) · 2027-05-0\d~past 2027-12-1\d \(\[square\] Moon 2027-05-0\d~2027-07-0\d and 2027-09-1\d~past 2027-12-1\d exact 2027-05-\d\d, \[square\] Saturn 2027-05-1\d~2027-11-1\d exact 2027-06-1\d\)$/
       )
     )
     expect(runs.every((l) => /^ {2}(Saturn|Uranus|Neptune|Pluto)\(t\): /.test(l))).toBe(true)
     expect(runs.join('\n')).not.toMatch(/Node|Lilith|Fortune|Vertex/)
 
     const ko = await ctx(A, '2026-12-17', 'ko')
-    expect(ko.daily).toMatch(/^ {2}토성\(현재\): 지금~2027-04-0\d \(\[긴장\] 목성 2027-01-2\d, /m)
+    expect(ko.daily).toMatch(
+      /^ {2}토성\(현재\): 지금~2027-04-0\d \(\[긴장\] 목성 지금~2027-02-2\d 정확 2027-01-2\d, /m
+    )
     expect(ko.daily).toMatch(/2027-05-0\d~2027-12-1\d 이후까지 \(/)
   }, 60_000)
 

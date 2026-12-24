@@ -130,6 +130,20 @@ describe('formatHeavyRunLines', () => {
     ).toMatch(/: 2027-01-23~2027-12-16 이후까지 \(/)
   })
 
+  it('gives a point that is touched twice both of its own spans, never the span of the run', () => {
+    const twice = heavyRunsOf(
+      [
+        win('Saturn', 'Sun', '2027-01-01', '2027-02-01'),
+        win('Saturn', 'Moon', '2027-01-20', '2027-05-01'),
+        win('Saturn', 'Sun', '2027-04-20', '2027-06-01'),
+      ],
+      'ko'
+    )
+    expect(formatHeavyRunLines(twice, 'ko', 'Asia/Seoul', '2027-12-16')[1]).toBe(
+      '  토성(t): 2027-01-01~2027-06-01 ([긴장] 태양 2027-01-01~2027-02-01, 2027-04-20~2027-06-01, [긴장] 달 2027-01-20~2027-05-01)'
+    )
+  })
+
   it('no runs, no block', () => {
     expect(formatHeavyRunLines([], 'en', 'Asia/Seoul', '2027-12-16')).toEqual([])
   })
@@ -162,7 +176,9 @@ describe('formatHeavyRunLines', () => {
         hit('Jupiter', '2027-06-01'), // after the run
         hit('Venus', '2027-02-01', 'trine'), // not a hard contact
       ])[1]
-    ).toBe('  Saturn(t): now~2027-04-05 ([square] Jupiter 2027-01-22, [square] Venus 2027-02-24)')
+    ).toBe(
+      '  Saturn(t): now~2027-04-05 ([square] Jupiter now~2027-02-24 exact 2027-01-22, [square] Venus 2027-01-22~2027-04-05 exact 2027-02-24)'
+    )
   })
 })
 
@@ -195,7 +211,7 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
     expect(skyAreaOf('Chiron', 'square')).toBeNull()
   })
 
-  it('groups the heavy windows by part of life, one run per body, open ends past the last day', () => {
+  it('groups the heavy windows by part of life, one item per contact with its own span, open ends past the last day', () => {
     const sky = skyByArea(
       [
         win('Saturn', 'Venus', '2027-01-22', '2027-03-21'),
@@ -219,7 +235,8 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
         'Saturn 2027-01-22~2027-03-21 ([square] Venus)',
       ],
       work: [
-        'Saturn 2027-04-14~2027-07-01 ([conjunction] MC, [square] Jupiter)',
+        'Saturn 2027-04-14~2027-06-06 ([conjunction] MC)',
+        'Saturn 2027-05-20~2027-07-01 ([square] Jupiter)',
         'Saturn 2027-10-15~past 2027-12-16 ([conjunction] MC)',
       ],
     })
