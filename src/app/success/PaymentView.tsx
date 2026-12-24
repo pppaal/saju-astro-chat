@@ -108,7 +108,7 @@ export function NoPaymentView({ locale }: { locale: SiteLocale }) {
     <SitePage
       locale={locale}
       action={null}
-      art="coin"
+      art="lantern"
       title={w.noPayment.title}
       lead={w.noPayment.text}
       intro={

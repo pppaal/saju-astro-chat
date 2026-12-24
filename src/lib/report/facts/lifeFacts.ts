@@ -349,7 +349,11 @@ export function lifeFacts(user: LifeUser, lifetime: DestinyLifetime, lang: Lang)
       colors: (en ? lucky?.colorsEn : lucky?.colors) ?? [],
       direction: (en ? lucky?.directionEn : lucky?.direction) ?? '',
       numbers: lucky?.numbers ?? [],
-      animals: (en ? guin?.animalsEn : guin?.animals) ?? [],
+      // Every other page of ours calls the year of 2027 the year of the Goat.
+      animals:
+        (en
+          ? guin?.animalsEn.map((animal) => (animal === 'Sheep' ? 'Goat' : animal))
+          : guin?.animals) ?? [],
       money: wealth ? (en ? wealth.styleEn : wealth.styleKo) : '',
       watch: (caution?.years ?? []).map(when),
     },

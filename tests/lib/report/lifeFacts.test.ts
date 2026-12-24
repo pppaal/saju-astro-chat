@@ -94,6 +94,14 @@ describe('lifeFacts', () => {
     expect(ko.help.colors).toEqual(['빨강', '주황'])
   })
 
+  it('calls the year of 2027 the year of the Goat, as every other page does', () => {
+    const { lifeStrategy } = aLife()
+    const guin = { animals: ['소띠', '양띠'], animalsEn: ['Ox', 'Sheep'] }
+    const people = aLife({ lifeStrategy: { ...lifeStrategy, guin } })
+    expect(en(people).help.animals).toEqual(['Ox', 'Goat'])
+    expect(lifeFacts(aUser(), people, 'ko').help.animals).toEqual(['소띠', '양띠'])
+  })
+
   it('knows a child', () => {
     expect(en().day?.young).toBe(false)
     expect(en(aLife({ nowAge: 13 })).day?.young).toBe(true)

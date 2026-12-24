@@ -45,6 +45,8 @@ export default function BirthWindow({ locale, profile, onClose, onSaved }: Birth
 
   const submit = async (event: FormEvent) => {
     event.preventDefault()
+    // Never made up: an older account may not have one.
+    if (!draft.gender) return
     setSaving(true)
     setFailed(false)
     const details: Partial<MeProfile> = {

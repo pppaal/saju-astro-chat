@@ -72,8 +72,10 @@
 .days th {
   padding: 0 0 var(--site-gap-1);
   color: var(--site-ink-3);
-  font-size: var(--site-text-small);
+  /* Seven words share the width of a phone, also when somebody reads with very large letters. */
+  font-size: min(var(--site-text-small), 4.5vw);
   font-weight: 400;
+  white-space: nowrap;
 }
 
 .days td {

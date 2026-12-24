@@ -86,7 +86,7 @@ describe('a life on one page', () => {
     const rows = within(part(/Right now/)).getAllByRole('term')
     expect(rows.slice(0, 4).map((row) => row.textContent)).toEqual([
       'Your age',
-      'Next low',
+      'Next dip',
       'Next high',
       'Next big turn',
     ])
@@ -113,7 +113,7 @@ describe('a life on one page', () => {
     const { container } = show()
     const folds = [...container.querySelectorAll('details')]
     expect(folds.map((fold) => [fold.querySelector('summary')?.textContent, fold.open])).toEqual([
-      ['Every high and low', false],
+      ['Every high and every dip', false],
       ['What the line is made of', false],
       ['Later in life', false],
       ['The years behind you', false],
