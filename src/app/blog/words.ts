@@ -51,7 +51,7 @@ export const BLOG_WORDS: Record<SiteLocale, BlogWords> = {
     related: 'Related articles',
     also: {
       '/destiny-counselor': 'Or ask a question about your chart',
-      '/compatibility': 'Or ask a question about the two of you',
+      '/compatibility/counselor': 'Or ask a question about the two of you',
     },
   },
   ko: {
@@ -89,7 +89,7 @@ export const BLOG_WORDS: Record<SiteLocale, BlogWords> = {
     related: '관련 글',
     also: {
       '/destiny-counselor': '또는 내 차트에 대해 질문하기',
-      '/compatibility': '또는 우리 둘에 대해 질문하기',
+      '/compatibility/counselor': '또는 우리 둘에 대해 질문하기',
     },
   },
 }
