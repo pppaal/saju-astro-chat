@@ -16,27 +16,12 @@
 export * from './hyeongchung/types'
 
 // 지지 관계 도그마는 relationTables.ts(SSOT)에서 파생. 로컬 복제 금지.
-import {
-  SIX_HARMONY,
-  THREE_HARMONY,
-  DIRECTIONAL_HARMONY,
-  BRANCH_CLASH,
-  HARM_PAIRS,
-  BREAK_PAIRS,
-  RESENTMENT_PAIRS,
-  PUNISHMENT_TRIOS,
-  PUNISHMENT_PAIR,
-  SELF_PUNISHMENT_STRICT,
-  ELEMENT_HANJA,
-  toBidiRecord,
-} from './relationTables'
+import { SIX_HARMONY, ELEMENT_HANJA } from './relationTables'
 
 // Import types for internal use
 import type {
-  Pillar,
   PillarPosition,
   InteractionType,
-  HyeongType,
   MergedElement,
   InteractionResult,
   HyeongchungAnalysis,
@@ -54,46 +39,6 @@ const YUKAP: Record<string, { partner: string; element: MergedElement }> = (() =
   }
   return r
 })()
-
-/** 삼합 (三合) — canon 파생. 키 = 합화오행국(수국/목국/화국/금국). */
-const SAMHAP: Record<string, { members: string[]; element: MergedElement }> = Object.fromEntries(
-  THREE_HARMONY.map((t) => [
-    `${t.element}국`,
-    { members: [...t.members], element: ELEMENT_HANJA[t.element] },
-  ])
-)
-
-/** 방합 (方合) — canon 파생. 키 = 방위. */
-const BANGHAP: Record<string, { members: string[]; element: MergedElement }> = Object.fromEntries(
-  DIRECTIONAL_HARMONY.map((d) => [
-    d.direction,
-    { members: [...d.members], element: ELEMENT_HANJA[d.element] },
-  ])
-)
-
-/** 충 (沖) */
-const CHUNG: Record<string, string> = toBidiRecord(BRANCH_CLASH)
-
-/** 형 (刑) - 삼형 */
-const SAMHYEONG: Record<string, string[]> = {
-  인사신형: [...PUNISHMENT_TRIOS[0]],
-  축술미형: [...PUNISHMENT_TRIOS[1]],
-}
-
-/** 형 (刑) - 자형 */
-const JAHYEONG = [...SELF_PUNISHMENT_STRICT]
-
-/** 형 (刑) - 상형 */
-const SANGHYEONG: Record<string, string> = toBidiRecord([PUNISHMENT_PAIR])
-
-/** 해 (害) */
-const HAE: Record<string, string> = toBidiRecord(HARM_PAIRS)
-
-/** 파 (破) */
-const PA: Record<string, string> = toBidiRecord(BREAK_PAIRS)
-
-/** 원진 (怨嗔) — 표준 6쌍(canon). 과거 해(害) 표로 잘못 복제되던 버그를 SSOT로 제거. */
-const WONJIN: Record<string, string> = toBidiRecord(RESENTMENT_PAIRS)
 
 // ============ 유틸리티 함수 ============
 
@@ -113,16 +58,6 @@ function getDistanceMultiplier(distance: number): number {
     return 0.5
   }
   return 0.3
-}
-
-function getBasePillarStrength(pillar: PillarPosition): number {
-  const strength: Record<PillarPosition, number> = {
-    year: 0.7,
-    month: 0.9,
-    day: 1.0,
-    hour: 0.8,
-  }
-  return strength[pillar]
 }
 
 // ============ 개별 작용 검사 함수 ============
@@ -214,48 +149,5 @@ export function analyzeHyeongchung(pillars: SajuPillarsInput): HyeongchungAnalys
       netEffect,
     },
     warnings,
-  }
-}
-
-// 기타 export 함수들 (간략화된 구현)
-export function analyzeUnseInteraction(
-  sajuBranches: string[],
-  unseBranches: string[]
-): InteractionResult[] {
-  return []
-}
-
-function checkHapHwa(branch1: string, branch2: string): MergedElement {
-  const yukap = YUKAP[branch1]
-  if (yukap && yukap.partner === branch2) {
-    return yukap.element
-  }
-  return null
-}
-
-export function calculateInteractionScore(analysis: HyeongchungAnalysis): {
-  overall: number
-  positive: number
-  negative: number
-  balance: string
-} {
-  const { totalPositive, totalNegative } = analysis.summary
-  const overall = totalPositive - totalNegative
-  const balance =
-    overall > 20
-      ? '매우 길함'
-      : overall > 0
-        ? '길함'
-        : overall < -20
-          ? '매우 흉함'
-          : overall < 0
-            ? '흉함'
-            : '중립'
-
-  return {
-    overall,
-    positive: totalPositive,
-    negative: totalNegative,
-    balance,
   }
 }

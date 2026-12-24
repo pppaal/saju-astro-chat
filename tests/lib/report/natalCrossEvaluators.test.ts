@@ -26,7 +26,6 @@ import {
   evalWealth,
   evalExpression,
   evalYinYang,
-  dominantSajuElement,
   dominantAstroElement,
   dominantSibsinGroup,
   signToSajuElement,
@@ -548,11 +547,6 @@ describe('evalYinYang — 불일치 arm', () => {
 
 // ── 분포 추출 헬퍼 — 동률/음수/미정의 ─────────────────────────────────────
 describe('분포 추출 헬퍼 edge', () => {
-  it('dominantSajuElement: 비숫자 값 무시 + undefined counts', () => {
-    expect(dominantSajuElement(undefined)).toBeUndefined()
-    // 모두 0 이면 undefined
-    expect(dominantSajuElement({ wood: 0, fire: 0 })).toBeUndefined()
-  })
   it('dominantAstroElement: 미매핑 sign 무시 + undefined', () => {
     expect(dominantAstroElement(undefined)).toBeUndefined()
     expect(dominantAstroElement(['???'])).toBeUndefined()

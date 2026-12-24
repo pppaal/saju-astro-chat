@@ -9,14 +9,7 @@ import {
   getRetrogradePlanets,
   classifyAspects,
   analyzeElection,
-  findBestDates,
-  getElectionalGuidelines,
-  type MoonPhase,
   type ElectionalEventType,
-  type VoidOfCourseInfo,
-  type PlanetaryHour,
-  type ElectionalScore,
-  type ElectionalAnalysis,
 } from '@/lib/astrology/foundation/electional'
 import type { Chart } from '@/lib/astrology/foundation/types'
 
@@ -625,113 +618,6 @@ describe('analyzeElection', () => {
     const chart = createRetrogradeMercuryChart()
     const result = analyzeElection(chart, 'signing_contracts', new Date())
     expect(result.retrogradePlanets).toContain('Mercury')
-  })
-})
-
-// ============================================================
-// Test Suite: findBestDates
-// ============================================================
-
-describe('findBestDates', () => {
-  it('should find best dates from multiple chart options', () => {
-    const charts = [
-      { date: new Date('2025-01-15'), chart: createMockChart() },
-      { date: new Date('2025-01-16'), chart: createMockChart() },
-      { date: new Date('2025-01-17'), chart: createMockChart() },
-    ]
-    const result = findBestDates('marriage', new Date('2025-01-15'), new Date('2025-01-20'), charts)
-    expect(result.length).toBe(3)
-  })
-
-  it('should sort dates by score descending', () => {
-    const charts = [
-      { date: new Date('2025-01-15'), chart: createMockChart() },
-      { date: new Date('2025-01-16'), chart: createMockChart() },
-    ]
-    const result = findBestDates('marriage', new Date('2025-01-15'), new Date('2025-01-20'), charts)
-    for (let i = 1; i < result.length; i++) {
-      expect(result[i - 1].score).toBeGreaterThanOrEqual(result[i].score)
-    }
-  })
-
-  it('should include date, score, and interpretation for each result', () => {
-    const charts = [{ date: new Date('2025-01-15'), chart: createMockChart() }]
-    const result = findBestDates('marriage', new Date('2025-01-15'), new Date('2025-01-20'), charts)
-    expect(result[0]).toHaveProperty('date')
-    expect(result[0]).toHaveProperty('score')
-    expect(result[0]).toHaveProperty('interpretation')
-  })
-
-  it('should handle empty charts array', () => {
-    const result = findBestDates('marriage', new Date('2025-01-15'), new Date('2025-01-20'), [])
-    expect(result).toEqual([])
-  })
-})
-
-// ============================================================
-// Test Suite: getElectionalGuidelines
-// ============================================================
-
-describe('getElectionalGuidelines', () => {
-  const eventTypes: ElectionalEventType[] = [
-    'business_start',
-    'signing_contracts',
-    'marriage',
-    'surgery',
-    'investment',
-    'buying_property',
-    'creative_start',
-    'exam',
-  ]
-
-  eventTypes.forEach((eventType) => {
-    it(`should provide guidelines for ${eventType}`, () => {
-      const result = getElectionalGuidelines(eventType)
-      expect(result).toHaveProperty('bestMoonPhases')
-      expect(result).toHaveProperty('bestMoonSigns')
-      expect(result).toHaveProperty('avoidRetrogrades')
-      expect(result).toHaveProperty('tips')
-    })
-  })
-
-  it('should provide Korean moon phase names', () => {
-    const result = getElectionalGuidelines('marriage')
-    expect(Array.isArray(result.bestMoonPhases)).toBe(true)
-    expect(result.bestMoonPhases.length).toBeGreaterThan(0)
-  })
-
-  it('should include surgery-specific tips', () => {
-    const result = getElectionalGuidelines('surgery')
-    expect(result.tips.length).toBeGreaterThan(0)
-    expect(result.tips.some((tip) => tip.includes('수술'))).toBe(true)
-  })
-
-  it('should include marriage-specific tips', () => {
-    const result = getElectionalGuidelines('marriage')
-    expect(result.tips.length).toBeGreaterThan(0)
-    expect(result.tips.some((tip) => tip.includes('금성'))).toBe(true)
-  })
-
-  it('should include contract-specific tips', () => {
-    const result = getElectionalGuidelines('signing_contracts')
-    expect(result.tips.length).toBeGreaterThan(0)
-    expect(result.tips.some((tip) => tip.includes('수성'))).toBe(true)
-  })
-
-  it('should list planets to avoid retrograde', () => {
-    const result = getElectionalGuidelines('signing_contracts')
-    expect(result.avoidRetrogrades).toContain('Mercury')
-  })
-
-  it('should list best days of week if specified', () => {
-    const result = getElectionalGuidelines('business_start')
-    expect(result.bestDays).toBeDefined()
-  })
-
-  it('should list signs to avoid for surgery', () => {
-    const result = getElectionalGuidelines('surgery')
-    expect(result.avoidMoonSigns).toBeDefined()
-    expect(result.avoidMoonSigns!.length).toBeGreaterThan(0)
   })
 })
 

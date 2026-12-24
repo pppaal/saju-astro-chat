@@ -6,7 +6,6 @@
  */
 
 import { logger } from '@/lib/logger'
-import { toLongGender } from '@/lib/utils/gender'
 
 const USER_PROFILE_KEY = 'destinypal_user_profile'
 
@@ -42,57 +41,6 @@ export function getUserProfile(): UserProfile {
 }
 
 /**
- * Fetch user profile from API (for authenticated users)
- * and sync to localStorage
- */
-export async function fetchAndSyncUserProfile(): Promise<UserProfile> {
-  if (typeof window === 'undefined') {
-    return {}
-  }
-
-  try {
-    const res = await fetch('/api/me/profile', { cache: 'no-store' })
-    if (!res.ok) {
-      return getUserProfile()
-    }
-
-    const { user } = await res.json()
-    if (!user) {
-      return getUserProfile()
-    }
-
-    // Convert API response to UserProfile format
-    const profile: UserProfile = {
-      name: user.name || undefined,
-      birthDate: user.birthDate || undefined,
-      birthTime: user.birthTime || undefined,
-      // DB 플래그(boolean)만 반영 — null(레거시 행)은 undefined 로 두어
-      // 소비처의 '00:00'=미상 휴리스틱 폴백을 유지.
-      birthTimeUnknown:
-        typeof user.birthTimeUnknown === 'boolean' ? user.birthTimeUnknown : undefined,
-      birthCity: user.birthCity || undefined,
-      // The DB column has accumulated both legacy 'M'/'F' and current
-      // 'male'/'female' (the zod schema normalizes inputs to the long
-      // lowercase form before save). Without the helper, post-normalization
-      // values land here as `undefined` and women see "Male" the next time
-      // they open the profile.
-      gender: toLongGender(user.gender),
-      timezone: user.tzId || undefined,
-      updatedAt: new Date().toISOString(),
-    }
-
-    // Sync to localStorage
-    if (profile.birthDate || profile.birthTime || profile.name) {
-      saveUserProfile(profile)
-    }
-
-    return profile
-  } catch {
-    return getUserProfile()
-  }
-}
-
-/**
  * Save user profile to localStorage (merges with existing)
  */
 export function saveUserProfile(profile: Partial<UserProfile>): void {
@@ -111,21 +59,6 @@ export function saveUserProfile(profile: Partial<UserProfile>): void {
   } catch (error) {
     logger.warn('Failed to save user profile:', error)
   }
-}
-
-/**
- * Get only the birthdate from stored profile
- */
-export function getStoredBirthDate(): string | undefined {
-  return getUserProfile().birthDate
-}
-
-/**
- * Check if user has a complete profile for fortune services
- */
-export function hasCompleteProfile(): boolean {
-  const profile = getUserProfile()
-  return !!(profile.birthDate && profile.birthTime)
 }
 
 /**

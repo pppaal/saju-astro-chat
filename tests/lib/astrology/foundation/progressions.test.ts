@@ -1,22 +1,13 @@
 // @vitest-environment node
 // tests/lib/astrology/foundation/progressions.test.ts
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
   calculateSecondaryProgressions,
   calculateSolarArcDirections,
   getProgressedMoonPhase,
   getProgressionSummary,
-  findProgressedToNatalAspects,
-  findProgressedInternalAspects,
-  findProgressedMoonAspects,
 } from '@/lib/astrology/foundation/progressions'
-import type {
-  NatalInput,
-  ProgressionInput,
-  Chart,
-  PlanetBase,
-  ZodiacKo,
-} from '@/lib/astrology/foundation/types'
+import type { NatalInput, ProgressionInput } from '@/lib/astrology/foundation/types'
 
 // Helper function to create test natal input
 function createNatalInput(overrides?: Partial<NatalInput>): NatalInput {
@@ -30,47 +21,6 @@ function createNatalInput(overrides?: Partial<NatalInput>): NatalInput {
     longitude: 126.978,
     timeZone: 'Asia/Seoul',
     ...overrides,
-  }
-}
-
-// Helper function to create test chart
-function createTestChart(): Chart {
-  const signs: ZodiacKo[] = [
-    'Aries',
-    'Taurus',
-    'Gemini',
-    'Cancer',
-    'Leo',
-    'Virgo',
-    'Libra',
-    'Scorpio',
-    'Sagittarius',
-    'Capricorn',
-    'Aquarius',
-    'Pisces',
-  ]
-
-  const createPlanet = (name: string, longitude: number): PlanetBase => ({
-    name,
-    longitude,
-    sign: signs[Math.floor(longitude / 30)],
-    degree: Math.floor(longitude % 30),
-    minute: 0,
-    formatted: `${signs[Math.floor(longitude / 30)]} ${Math.floor(longitude % 30)}deg`,
-    house: 1,
-    speed: 1,
-  })
-
-  return {
-    planets: [createPlanet('Sun', 85), createPlanet('Moon', 120), createPlanet('Mercury', 95)],
-    ascendant: createPlanet('Ascendant', 0),
-    mc: createPlanet('MC', 90),
-    houses: Array.from({ length: 12 }, (_, i) => ({
-      index: i + 1,
-      cusp: i * 30,
-      sign: signs[i],
-      formatted: `${i * 30}deg`,
-    })),
   }
 }
 
@@ -296,133 +246,6 @@ describe('progressions', () => {
       expect(typeof summary.mc).toBe('string')
       expect(summary.asc.length).toBeGreaterThan(0)
       expect(summary.mc.length).toBeGreaterThan(0)
-    })
-  })
-
-  describe('findProgressedToNatalAspects', () => {
-    it('should find aspects between progressed and natal planets', () => {
-      const progressed = createTestChart()
-      const natal = createTestChart()
-
-      const aspects = findProgressedToNatalAspects(progressed, natal)
-
-      expect(Array.isArray(aspects)).toBe(true)
-      expect(aspects.length).toBeGreaterThan(0)
-      expect(aspects[0].planet).toBeDefined()
-      expect(aspects[0].aspects).toBeDefined()
-    })
-
-    it('should return close aspects only', () => {
-      const progressed = createTestChart()
-      const natal = createTestChart()
-
-      const aspects = findProgressedToNatalAspects(progressed, natal)
-
-      for (const planetAspects of aspects) {
-        for (const aspect of planetAspects.aspects) {
-          expect(aspect.angle).toBeLessThanOrEqual(3)
-        }
-      }
-    })
-
-    it('should handle charts with no close aspects', () => {
-      const progressed = createTestChart()
-      const natal = createTestChart()
-      // Modify natal planets to be far from progressed
-      natal.planets = natal.planets.map((p, i) => ({
-        ...p,
-        longitude: (p.longitude + 180) % 360,
-      }))
-
-      const aspects = findProgressedToNatalAspects(progressed, natal)
-
-      expect(Array.isArray(aspects)).toBe(true)
-    })
-  })
-
-  describe('findProgressedInternalAspects', () => {
-    it('should find aspects between progressed planets', () => {
-      const progressed = createTestChart()
-
-      const aspects = findProgressedInternalAspects(progressed)
-
-      expect(Array.isArray(aspects)).toBe(true)
-      expect(aspects.length).toBeGreaterThan(0)
-    })
-
-    it('should return aspect pairs with angles', () => {
-      const progressed = createTestChart()
-
-      const aspects = findProgressedInternalAspects(progressed)
-
-      for (const aspect of aspects) {
-        expect(aspect.pair).toBeDefined()
-        expect(aspect.pair).toContain('-')
-        expect(aspect.angle).toBeGreaterThanOrEqual(0)
-        expect(aspect.angle).toBeLessThanOrEqual(180)
-      }
-    })
-
-    it('should not create duplicate pairs', () => {
-      const progressed = createTestChart()
-
-      const aspects = findProgressedInternalAspects(progressed)
-
-      const pairs = aspects.map((a) => a.pair)
-      const reversePairs = pairs.map((p) => {
-        const [a, b] = p.split('-')
-        return `${b}-${a}`
-      })
-
-      // Check no reverse pairs exist
-      for (const pair of pairs) {
-        expect(reversePairs.includes(pair)).toBe(false)
-      }
-    })
-  })
-
-  describe('findProgressedMoonAspects', () => {
-    it('should find aspects from progressed moon to natal planets', () => {
-      const progressed = createTestChart()
-      const natal = createTestChart()
-
-      const aspects = findProgressedMoonAspects(progressed, natal)
-
-      expect(Array.isArray(aspects)).toBe(true)
-    })
-
-    it('should return aspects within 3 degree orb', () => {
-      const progressed = createTestChart()
-      const natal = createTestChart()
-
-      const aspects = findProgressedMoonAspects(progressed, natal)
-
-      for (const aspect of aspects) {
-        expect(aspect.angle).toBeLessThanOrEqual(3)
-        expect(aspect.target).toBeDefined()
-      }
-    })
-
-    it('should return empty array if no moon in progressed chart', () => {
-      const progressed = createTestChart()
-      progressed.planets = progressed.planets.filter((p) => p.name !== 'Moon')
-      const natal = createTestChart()
-
-      const aspects = findProgressedMoonAspects(progressed, natal)
-
-      expect(aspects).toHaveLength(0)
-    })
-
-    it('should include all natal planets as potential targets', () => {
-      const progressed = createTestChart()
-      const natal = createTestChart()
-
-      const aspects = findProgressedMoonAspects(progressed, natal)
-
-      // Should check against all natal planets
-      const targets = aspects.map((a) => a.target)
-      const uniqueTargets = new Set(targets)
-      expect(uniqueTargets.size).toBeGreaterThan(0)
     })
   })
 

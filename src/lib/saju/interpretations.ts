@@ -107,10 +107,7 @@ export const SIBSIN_INTERPRETATIONS = interpretationsData.sibsin as Record<
   SibsinKind,
   SibsinInterpretation
 >
-const SHINSAL_INTERPRETATIONS = interpretationsData.shinsal as Record<
-  string,
-  ShinsalInterpretation
->
+const SHINSAL_INTERPRETATIONS = interpretationsData.shinsal as Record<string, ShinsalInterpretation>
 export const ELEMENT_INTERPRETATIONS = interpretationsData.fiveElements as Record<
   FiveElement,
   ElementInterpretation
@@ -187,67 +184,4 @@ export function shinsalDisplayText(
  */
 export function getElementInterpretation(element: FiveElement): ElementInterpretation | null {
   return ELEMENT_INTERPRETATIONS[element] || null
-}
-
-/**
- * 12운성 기둥별 요약 생성
- */
-export function summarizeTwelveStages(
-  stages: { pillar: string; stage: TwelveStageType }[]
-): string {
-  const summaries = stages.map(({ pillar, stage }) => {
-    const interp = TWELVE_STAGE_INTERPRETATIONS[stage]
-    const fortune = interp?.fortune === '길' ? '(吉)' : interp?.fortune === '흉' ? '(凶)' : ''
-    return `${pillar}: ${stage}${fortune}`
-  })
-  return summaries.join(' | ')
-}
-
-/**
- * 오행 균형 분석
- */
-export function analyzeElementBalance(counts: Record<FiveElement, number>): {
-  dominant: FiveElement | null
-  deficient: FiveElement | null
-  balance: '균형' | '편중' | '결핍'
-  balance_en: 'balanced' | 'imbalanced' | 'deficient'
-  interpretation: string
-  interpretation_en: string
-} {
-  const elements: FiveElement[] = ['목', '화', '토', '금', '수']
-  const values = elements.map((e) => counts[e] || 0)
-  const max = Math.max(...values)
-  const min = Math.min(...values)
-
-  const dominant = max >= 3 ? elements[values.indexOf(max)] : null
-  const deficient = min === 0 ? elements[values.indexOf(min)] : null
-
-  let balance: '균형' | '편중' | '결핍'
-  let balance_en: 'balanced' | 'imbalanced' | 'deficient'
-  let interpretation: string
-  let interpretation_en: string
-
-  if (max - min <= 1 && min >= 1) {
-    balance = '균형'
-    balance_en = 'balanced'
-    interpretation = '오행이 고루 분포하여 안정적인 구조입니다.'
-    interpretation_en =
-      'The five elements are spread evenly — a stable, well-balanced structure.'
-  } else if (min === 0) {
-    balance = '결핍'
-    balance_en = 'deficient'
-    const defEl = elements[values.indexOf(min)]
-    const defInterp = ELEMENT_INTERPRETATIONS[defEl]
-    interpretation = `${defEl}(${defInterp.hanja})이 없어 ${defInterp.deficiency} 경향이 있을 수 있습니다.`
-    interpretation_en = `Without ${defInterp.element_en}, you may notice tendencies of ${defInterp.deficiency_en.toLowerCase()}`
-  } else {
-    balance = '편중'
-    balance_en = 'imbalanced'
-    const domEl = elements[values.indexOf(max)]
-    const domInterp = ELEMENT_INTERPRETATIONS[domEl]
-    interpretation = `${domEl}(${domInterp.hanja})이 강하여 ${domInterp.excess} 경향이 있을 수 있습니다.`
-    interpretation_en = `With a strong concentration of ${domInterp.element_en}, you may notice tendencies of ${domInterp.excess_en.toLowerCase()}`
-  }
-
-  return { dominant, deficient, balance, balance_en, interpretation, interpretation_en }
 }

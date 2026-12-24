@@ -7,7 +7,6 @@ import {
   localizeSignLabel,
   localizePlanetLabel,
   parseHM,
-  getOriginalPlanetName,
 } from '@/lib/astrology/localization'
 
 describe('Astrology Localization', () => {
@@ -402,59 +401,12 @@ describe('Astrology Localization', () => {
     })
   })
 
-  describe('getOriginalPlanetName()', () => {
-    it('should get original English name from Korean', () => {
-      const original = getOriginalPlanetName('태양')
-      expect(original).toBe('Sun')
-    })
-
-    it('should return original if already English', () => {
-      const original = getOriginalPlanetName('Sun')
-      expect(original).toBe('Sun')
-    })
-
-    it('should return original for unknown planet', () => {
-      const original = getOriginalPlanetName('UnknownPlanet')
-      expect(original).toBe('UnknownPlanet')
-    })
-
-    it('should handle all major planets in Korean', () => {
-      const koToEn: Record<string, string> = {
-        태양: 'Sun',
-        달: 'Moon',
-        수성: 'Mercury',
-        금성: 'Venus',
-        화성: 'Mars',
-        목성: 'Jupiter',
-        토성: 'Saturn',
-      }
-
-      Object.entries(koToEn).forEach(([ko, en]) => {
-        const result = getOriginalPlanetName(ko)
-        expect(result).toBe(en)
-      })
-    })
-
-    it('should be case-sensitive', () => {
-      const original = getOriginalPlanetName('sun')
-      // If not found, returns original
-      expect(original).toBe('sun')
-    })
-  })
-
   describe('Integration tests', () => {
     it('should round-trip sign localization', () => {
       const enSign = 'Aries'
       const koSign = localizeSignLabel(enSign, 'ko')
       const backToEn = localizeSignLabel(koSign, 'en')
       expect(backToEn).toBe(enSign)
-    })
-
-    it('should round-trip planet localization', () => {
-      const enPlanet = 'Sun'
-      const koPlanet = localizePlanetLabel(enPlanet, 'ko')
-      const original = getOriginalPlanetName(koPlanet)
-      expect(original).toBe(enPlanet)
     })
 
     it('should handle AM/PM time correctly', () => {

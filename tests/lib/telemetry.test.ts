@@ -9,7 +9,7 @@
  * JSON payload 를 파싱해 수행한다.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { captureServerError, captureException, trackMetric } from '@/lib/telemetry'
+import { captureServerError, captureException } from '@/lib/telemetry'
 
 // Mock logger
 vi.mock('@/lib/logger', () => ({
@@ -131,24 +131,6 @@ describe('Telemetry', () => {
         (c) => c[0] === '[telemetry] Exception captured:'
       )
       expect(call).toBeDefined()
-    })
-  })
-
-  describe('trackMetric', () => {
-    it('should log metric with value', async () => {
-      trackMetric('api.latency', 150)
-
-      const { logger } = await import('@/lib/logger')
-      expect(logger.debug).toHaveBeenCalledWith('[Metric] api.latency: 150', '')
-    })
-
-    it('should log metric with tags', async () => {
-      trackMetric('api.latency', 150, { endpoint: '/api/tarot' })
-
-      const { logger } = await import('@/lib/logger')
-      expect(logger.debug).toHaveBeenCalledWith('[Metric] api.latency: 150', {
-        endpoint: '/api/tarot',
-      })
     })
   })
 

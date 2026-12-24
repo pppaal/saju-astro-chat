@@ -28,7 +28,7 @@ import {
   elementRelation,
   type CrossVerdict,
 } from './natalCrossShared'
-import { elementVerdict, ELEMENT_TRAIT, type DomainCtx } from './natalCrossVerdict'
+import { elementVerdict, ELEMENT_TRAIT } from './natalCrossVerdict'
 
 // ── 판정 헤지(경고 꼬리표) ──────────────────────────────────────────────────
 // 엔진이 단정조로 말하면 안 되는 두 경우에 reason 끝에 한 줄 덧붙인다:
@@ -570,13 +570,6 @@ function dominantSajuElementTied(
   return top && top.value > 0 ? { key: top.key, tied: top.tied } : undefined
 }
 
-/** 오행 카운트(한/영 키 혼용)에서 가장 강한 원소. */
-export function dominantSajuElement(
-  counts: Record<string, number> | undefined
-): SajuElement | undefined {
-  return dominantSajuElementTied(counts)?.key
-}
-
 /**
  * 점성 sign 배열에서 가장 강한 원소.
  *
@@ -702,29 +695,6 @@ export function evalEnergyDirection(
         }
   // 우세 십신 그룹이 동률이면 단정 대신 헤지.
   return top.tied ? withHedge(v, SIBSIN_TIE_HEDGE) : v
-}
-
-/** 드러나는 나: 일간(본질) ↔ ASC(첫인상·외적 자아). */
-export function evalPersona(
-  dayMasterEl: string | undefined,
-  ascSign: string | undefined
-): CrossVerdict | null {
-  const a = normSajuElement(dayMasterEl)
-  const b = signToSajuElement(ascSign)
-  if (!a || !b) return null
-  return elementVerdict(a, b, {
-    aKo: '속 모습',
-    aEn: 'inner self',
-    bKo: '남에게 비치는 첫인상',
-    bEn: 'first impression',
-    bTrait: signTraitOverride(ascSign),
-    bLabel: signElementLabel(ascSign),
-    airApprox: isAirSign(ascSign),
-    tailKo:
-      '첫인상과 진짜 속이 다른 만큼, 처음엔 가볍게 다가가되 시간을 두고 진짜 결을 보여주면 신뢰가 더 깊어져요.',
-    tailEn:
-      'Since your first impression differs from your true self, let people in gradually — the deeper grain earns lasting trust.',
-  })
 }
 
 /** 추진력: 신강약(사주) ↔ 자기주장 행성(태양·화성) 강조 여부. */

@@ -1,62 +1,9 @@
 // src/lib/Saju/stemBranchUtils.ts
 // 중복된 천간/지지 헬퍼 함수들을 통합한 유틸리티 모듈
 
-import {
-  STEMS,
-  BRANCHES,
-  STEM_TO_ELEMENT_EN,
-  BRANCH_TO_ELEMENT_EN,
-  CHEONEUL_GWIIN_MAP,
-} from './constants'
+import { STEMS, BRANCHES, CHEONEUL_GWIIN_MAP } from './constants'
 import type { FiveElement, YinYang, StemBranchInfo } from './types'
 import { STEM_KO_TO_HAN, BRANCH_KO_TO_HAN } from './ganjiKo'
-
-// ============================================================
-// English Element Types and Colors (from element-utils.ts)
-// ============================================================
-
-export type ElementEN = 'Wood' | 'Fire' | 'Earth' | 'Metal' | 'Water'
-
-export const ELEMENT_COLORS: Record<ElementEN, string> = {
-  Wood: '#2dbd7f',
-  Fire: '#ff6b6b',
-  Earth: '#f3a73f',
-  Metal: '#4a90e2',
-  Water: '#5b6bfa',
-}
-
-// Convert lowercase element to PascalCase ElementEN
-function toPascalCase(element: string): ElementEN {
-  return (element.charAt(0).toUpperCase() + element.slice(1)) as ElementEN
-}
-
-/**
- * 천간/지지 문자의 영어 오행 조회
- * @param ch - 천간 또는 지지 문자
- * @returns ElementEN 또는 null
- */
-export function getElementOfChar(ch: string): ElementEN | null {
-  const stemEl = STEM_TO_ELEMENT_EN[ch]
-  if (stemEl) return toPascalCase(stemEl)
-  const branchEl = BRANCH_TO_ELEMENT_EN[ch]
-  if (branchEl) return toPascalCase(branchEl)
-  return null
-}
-
-/**
- * 간지 이름 추출 헬퍼
- * @param val - 문자열 또는 { name: string } 객체
- * @returns 간지 이름 문자열
- */
-export function getGanjiName(val: string | { name: string } | null | undefined): string {
-  if (typeof val === 'string') {
-    return val
-  }
-  if (val && typeof val === 'object' && 'name' in val) {
-    return val.name
-  }
-  return ''
-}
 
 // Map으로 O(1) 조회 - 배열 순회 대신 효율적인 검색
 const STEM_MAP = new Map<string, StemBranchInfo>(STEMS.map((s) => [s.name, s]))
@@ -127,73 +74,6 @@ export function getBranchElement(branch: string): FiveElement {
  */
 export function getStemYinYang(stem: string): YinYang {
   return getStemInfo(stem)?.yin_yang ?? '양'
-}
-
-/**
- * 지지의 음양 조회
- * @param branch - 지지 이름
- * @returns 음양 (기본값: '양')
- */
-export function getBranchYinYang(branch: string): YinYang {
-  return getBranchInfo(branch)?.yin_yang ?? '양'
-}
-
-/**
- * 천간이 유효한지 확인
- * @param stem - 천간 이름
- * @returns boolean
- */
-export function isValidStem(stem: string): boolean {
-  return STEM_MAP.has(normalizeStem(stem))
-}
-
-/**
- * 지지가 유효한지 확인
- * @param branch - 지지 이름
- * @returns boolean
- */
-export function isValidBranch(branch: string): boolean {
-  return BRANCH_MAP.has(normalizeBranch(branch))
-}
-
-/**
- * 천간 인덱스 조회 (0-9)
- * @param stem - 천간 이름
- * @returns 인덱스 또는 -1
- */
-export function getStemIndex(stem: string): number {
-  const normalized = normalizeStem(stem)
-  return STEMS.findIndex((s) => s.name === normalized)
-}
-
-/**
- * 지지 인덱스 조회 (0-11)
- * @param branch - 지지 이름
- * @returns 인덱스 또는 -1
- */
-export function getBranchIndex(branch: string): number {
-  const normalized = normalizeBranch(branch)
-  return BRANCHES.findIndex((b) => b.name === normalized)
-}
-
-/**
- * 인덱스로 천간 조회
- * @param index - 인덱스 (0-9, 순환)
- * @returns StemBranchInfo
- */
-export function getStemByIndex(index: number): StemBranchInfo {
-  const normalizedIndex = ((index % 10) + 10) % 10
-  return STEMS[normalizedIndex]
-}
-
-/**
- * 인덱스로 지지 조회
- * @param index - 인덱스 (0-11, 순환)
- * @returns StemBranchInfo
- */
-export function getBranchByIndex(index: number): StemBranchInfo {
-  const normalizedIndex = ((index % 12) + 12) % 12
-  return BRANCHES[normalizedIndex]
 }
 
 /**

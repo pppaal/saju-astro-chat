@@ -2,4 +2,3 @@
 // DateTime utilities
 
 export { getNowInTimezone, getDateComponentsInTimezone, getWeekdayInTimezone } from './timezone'
-export { buildBirthInstant } from './birthInstant'

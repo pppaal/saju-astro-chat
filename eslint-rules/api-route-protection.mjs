@@ -47,9 +47,6 @@ const ALLOWLIST = new Set([
   // requirePublicToken (public, token-gated, rate-limited by design — see
   // SECURITY_AUDIT_REPORT "public calculators"). They predate the wrapper and
   // share one hand-rolled guard shape.
-  'src/app/api/astrology/advanced/draconic/route.ts',
-  'src/app/api/astrology/advanced/harmonics/route.ts',
-  'src/app/api/astrology/advanced/asteroids/route.ts',
   'src/app/api/astrology/advanced/progressions/route.ts',
   'src/app/api/astrology/advanced/solar-return/route.ts',
 

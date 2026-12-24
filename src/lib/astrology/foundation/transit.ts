@@ -3,13 +3,7 @@ import { Chart, TransitInput, HouseSystem } from './types'
 import { formatLongitude } from './utils'
 import { calcHouses, inferHouseOf, mapHouseCupsFormatted } from './houses'
 import { getSwisseph } from './ephe'
-import {
-  getPlanetList,
-  isoToJD,
-  throwIfSwissEphError,
-  extractLongitudeSpeed,
-  extractSwissLongitude,
-} from './shared'
+import { getPlanetList, isoToJD, extractLongitudeSpeed, extractSwissLongitude } from './shared'
 import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
 
 export async function calculateTransitChart(
@@ -61,7 +55,7 @@ export async function calculateTransitChart(
 // Transit Aspects 계산
 // ======================================================
 
-import { ASPECT_ANGLES, AspectHit, AspectType, PlanetBase } from './types'
+import { ASPECT_ANGLES, AspectHit, AspectType } from './types'
 import { angleDiff } from './utils'
 import { evaluateAspect, AspectEngineConfig } from './aspectCore'
 
@@ -257,38 +251,4 @@ export function determineApplying(
 
   // applying = transit speed 방향이 target 방향과 일치.
   return (d > 0 && transitSpeed > 0) || (d < 0 && transitSpeed < 0)
-}
-
-/**
- * 중요한 트랜짓만 필터링
- * 외행성(Jupiter~Pluto)의 내행성(Sun~Mars, ASC, MC) 트랜짓
- */
-export function findMajorTransits(
-  transitChart: Chart,
-  natalChart: Chart,
-  orbMultiplier: number = 1.0
-): TransitAspect[] {
-  const outerPlanets = ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']
-  const innerPoints = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Ascendant', 'MC']
-
-  const allAspects = findTransitAspects(
-    transitChart,
-    natalChart,
-    ['conjunction', 'square', 'opposition', 'trine', 'sextile'],
-    orbMultiplier
-  )
-
-  return allAspects.filter(
-    (a) => outerPlanets.includes(a.transitPlanet) && innerPoints.includes(a.natalPoint)
-  )
-}
-
-/**
- * 특정 날짜 범위의 트랜짓 이벤트 예측
- * (간단 버전 - 외부에서 여러 날짜의 차트를 생성해서 사용)
- */
-export interface TransitEvent {
-  date: string
-  aspect: TransitAspect
-  exactDate?: string // 정확한 애스펙트 날짜 (계산 가능 시)
 }

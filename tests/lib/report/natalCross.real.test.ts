@@ -15,7 +15,6 @@ import {
   evalStrength,
   evalTemperament,
   evalEnergyDirection,
-  evalPersona,
   evalDrive,
   evalKeyAspect,
   dominantSibsinGroup,
@@ -115,7 +114,6 @@ describe('운세 차트 — 실제 엔진 통합', () => {
       { cat: '강점     ', v: evalStrength(twelveStage, topDignity) },
       { cat: '기질     ', v: evalTemperament(fiveElements, planetSigns) },
       { cat: '에너지   ', v: evalEnergyDirection(details, emphasized) },
-      { cat: '드러나는나', v: evalPersona(dmEl, ascSign) },
       {
         cat: '추진력   ',
         v: evalDrive(

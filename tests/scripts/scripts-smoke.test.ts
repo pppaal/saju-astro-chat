@@ -1,70 +1,44 @@
-// tests/scripts/scripts-smoke.test.ts
+// @vitest-environment node
 /**
- * Smoke tests for script files
- * Validates that all script files exist
+ * Every npm command can run: the files and the other commands it names exist.
+ * (Whether the scripts themselves load is the business of `npm run typecheck`.)
  */
-import { describe, it, expect } from 'vitest'
-import { existsSync } from 'fs'
-import { resolve } from 'path'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
 
-describe('Scripts Smoke Tests', () => {
-  const scriptsDir = resolve(process.cwd(), 'scripts')
+const root = process.cwd()
+const { scripts } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as {
+  scripts: Record<string, string>
+}
 
-  describe('Code Quality Scripts', () => {
-    it('should have migrate console to logger script', () => {
-      const filePath = resolve(scriptsDir, 'migrate-console-to-logger.js')
-      expect(existsSync(filePath)).toBe(true)
-    })
+/** Paths of the repository in a command line; of a pattern the part before the first star. */
+const filesIn = (command: string) =>
+  command
+    .split(/[\s"'=]+/)
+    .map((word) => word.split('*')[0])
+    .filter((word) => /^(scripts|src|tests|e2e|prisma)\/|^[\w.-]+\.(m?[jt]s|json)$/.test(word))
+
+const commandsIn = (command: string) =>
+  [...command.matchAll(/npm run (?:-\S+ )*([a-z][\w:.-]*)/g)].map(([, name]) => name)
+
+describe('npm commands', () => {
+  it('name only files and commands that exist', () => {
+    const problems = Object.entries(scripts).flatMap(([name, command]) => [
+      ...filesIn(command)
+        .filter((file) => !existsSync(path.join(root, file)))
+        .map((file) => `npm run ${name} needs ${file}, which does not exist`),
+      ...commandsIn(command)
+        .filter((other) => !scripts[other])
+        .map((other) => `npm run ${name} calls npm run ${other}, which does not exist`),
+    ])
+    expect(problems, problems.join('\n')).toEqual([])
   })
 
-  describe('Setup Scripts', () => {
-    it('should have wait for server script', () => {
-      const filePath = resolve(scriptsDir, 'wait-for-server.mjs')
-      expect(existsSync(filePath)).toBe(true)
-    })
-
-    it('should have owasp zap baseline script', () => {
-      const filePath = resolve(scriptsDir, 'owasp-zap-baseline.mjs')
-      expect(existsSync(filePath)).toBe(true)
-    })
-
-    it('should have validate env script', () => {
-      const filePath = resolve(scriptsDir, 'validate-env.js')
-      expect(existsSync(filePath)).toBe(true)
-    })
-  })
-
-  describe('Cleanup Scripts', () => {
-    it('should have clear oauth tokens script', () => {
-      const filePath = resolve(scriptsDir, 'cleanup/clear-oauth-tokens.js')
-      expect(existsSync(filePath)).toBe(true)
-    })
-  })
-
-  describe('Dev Scripts', () => {
-    it('should have dev-astro script', () => {
-      const filePath = resolve(scriptsDir, 'dev-astro.ts')
-      expect(existsSync(filePath)).toBe(true)
-    })
-  })
-
-  describe('Scripts Summary', () => {
-    it('should have all essential script files', () => {
-      const scripts = [
-        'migrate-console-to-logger.js',
-        'wait-for-server.mjs',
-        'owasp-zap-baseline.mjs',
-        'validate-env.js',
-        'dev-astro.ts',
-        'cleanup/clear-oauth-tokens.js',
-      ]
-
-      scripts.forEach((script) => {
-        const filePath = resolve(scriptsDir, script)
-        expect(existsSync(filePath)).toBe(true)
-      })
-
-      expect(scripts.length).toBe(6)
-    })
+  it('are read correctly by this test', () => {
+    const command =
+      'npm run -s lint && cross-env A=1 vitest run --config=vitest.config.ts tests/lib'
+    expect(filesIn(command)).toEqual(['vitest.config.ts', 'tests/lib'])
+    expect(commandsIn(command)).toEqual(['lint'])
   })
 })

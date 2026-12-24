@@ -6,7 +6,7 @@
  * every exported function so the engine can't silently drift.
  */
 
-import { getSibsinKo, wolwoonFromPillar } from '@/lib/saju/cycleRelations'
+import { getSibsinKo } from '@/lib/saju/cycleRelations'
 
 describe('getSibsinKo (십성)', () => {
   it('maps every stem against a 甲 day master to the canonical 십성', () => {
@@ -26,13 +26,5 @@ describe('getSibsinKo (십성)', () => {
   it('returns empty string for unknown stems', () => {
     expect(getSibsinKo('X', '甲')).toBe('')
     expect(getSibsinKo('甲', 'Z')).toBe('')
-  })
-})
-
-describe('wolwoonFromPillar (월운)', () => {
-  it('assembles ganji and 십성 from the month pillar', () => {
-    const w = wolwoonFromPillar('丙', '寅', '甲')
-    expect(w.ganji).toBe('丙寅')
-    expect(w.sibsinStem).toBe('식신') // 甲 vs 丙
   })
 })

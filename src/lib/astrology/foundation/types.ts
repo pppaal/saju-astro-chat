@@ -204,24 +204,3 @@ export type ExtendedChart = Chart & {
   partOfFortune?: ExtraPoint
   vertex?: ExtraPoint
 }
-
-// Narrative facts carrier
-export interface AstrologyChartFacts {
-  sun: PlanetBase
-  moon: PlanetBase
-  mercury?: PlanetBase
-  venus?: PlanetBase
-  mars?: PlanetBase
-  jupiter?: PlanetBase
-  saturn?: PlanetBase
-  uranus?: PlanetBase
-  neptune?: PlanetBase
-  pluto?: PlanetBase
-  asc?: PlanetBase
-  chiron?: ExtraPoint
-  lilith?: ExtraPoint
-  partOfFortune?: ExtraPoint
-  vertex?: ExtraPoint
-  aspects?: Record<string, unknown>
-  elementRatios?: Record<string, number>
-}

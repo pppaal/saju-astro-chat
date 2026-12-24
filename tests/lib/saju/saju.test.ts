@@ -1,12 +1,7 @@
 // tests/lib/saju/saju.test.ts
 // 사주 핵심 계산 모듈 테스트
 
-import {
-  calculateSajuData,
-  getAnnualCycles,
-  getMonthlyCycles,
-  getIljinCalendar,
-} from '@/lib/saju/saju'
+import { calculateSajuData, getAnnualCycles, getIljinCalendar } from '@/lib/saju/saju'
 
 describe('saju - Core Calculation', () => {
   describe('calculateSajuData', () => {
@@ -277,41 +272,6 @@ describe('saju - Core Calculation', () => {
       // 2024년은 갑진년
       expect(result[0].heavenlyStem).toBe('甲')
       expect(result[0].earthlyBranch).toBe('辰')
-    })
-  })
-
-  describe('getMonthlyCycles', () => {
-    const dayMaster = { name: '丙', element: '화' as const, yin_yang: '양' as const }
-
-    it('should return 12 monthly cycles', () => {
-      const result = getMonthlyCycles(2024, dayMaster)
-      expect(result.length).toBe(12)
-    })
-
-    it('should have months 1-12', () => {
-      const result = getMonthlyCycles(2024, dayMaster)
-      const months = result.map((c) => c.month)
-
-      for (let i = 1; i <= 12; i++) {
-        expect(months).toContain(i)
-      }
-    })
-
-    it('should include sibsin for each month', () => {
-      const result = getMonthlyCycles(2024, dayMaster)
-
-      for (const cycle of result) {
-        expect(cycle.sibsin).toHaveProperty('cheon')
-        expect(cycle.sibsin).toHaveProperty('ji')
-      }
-    })
-
-    it('should be sorted by month', () => {
-      const result = getMonthlyCycles(2024, dayMaster)
-
-      for (let i = 1; i < result.length; i++) {
-        expect(result[i].month).toBeGreaterThan(result[i - 1].month!)
-      }
     })
   })
 

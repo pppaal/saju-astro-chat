@@ -377,28 +377,6 @@ const nextConfig = {
         maxInitialRequests: 18,
         maxAsyncRequests: 30,
         cacheGroups: {
-          // Separate large data files
-          iching: {
-            test: /[\\/]src[\\/]lib[\\/]iChing[\\/]/,
-            name: 'iching-lib',
-            priority: 10,
-            minChunks: 2,
-            reuseExistingChunk: true,
-          },
-          tarot: {
-            test: /[\\/]src[\\/]lib[\\/]Tarot[\\/]/,
-            name: 'tarot-lib',
-            priority: 10,
-            minChunks: 2,
-            reuseExistingChunk: true,
-          },
-          saju: {
-            test: /[\\/]src[\\/]lib[\\/]Saju[\\/]/,
-            name: 'saju-lib',
-            priority: 10,
-            minChunks: 2,
-            reuseExistingChunk: true,
-          },
           // Vendor libraries
           react: {
             test: /[\\/]node_modules[\\/](react|react-dom)[\\/]/,

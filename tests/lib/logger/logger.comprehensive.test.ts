@@ -15,56 +15,12 @@ vi.mock('@/lib/telemetry', () => ({
   captureServerError: vi.fn(),
 }))
 
-import {
-  logger,
-  authLogger,
-  paymentLogger,
-  apiLogger,
-  dbLogger,
-  sajuLogger,
-  astroLogger,
-  tarotLogger,
-} from '@/lib/logger'
+import { logger, tarotLogger } from '@/lib/logger'
 
 let consoleDebugSpy: ReturnType<typeof vi.spyOn>
 let consoleInfoSpy: ReturnType<typeof vi.spyOn>
 let consoleWarnSpy: ReturnType<typeof vi.spyOn>
 let consoleErrorSpy: ReturnType<typeof vi.spyOn>
-
-/**
- * Helper: create a fresh Logger with a specific NODE_ENV by directly
- * instantiating the class from the internal module.
- */
-async function createLoggerForEnv(env: string) {
-  // We import the logger/index module which exports the Logger class as default
-  // and also via named exports. The singleton is created at import-time.
-  // For tests that need a different env, we directly construct the class.
-  const origEnv = process.env.NODE_ENV
-  process.env.NODE_ENV = env
-  // Dynamic import always returns the cached module in vitest, but the
-  // logger/index module exports a `Logger` class through the default export.
-  // We can just create a temporary logger that behaves like dev/prod by
-  // directly using the internal module's class.
-  // Since vitest caches modules, we rely on the constructor reading NODE_ENV.
-  // The simplest approach: import the internal module and construct a new Logger.
-  const mod = await import('@/lib/logger/index')
-  // The module exports logger as a singleton. We cannot re-construct easily
-  // because the class is not exported. Instead, we create a domain logger
-  // or use the fact that the module re-reads env on construction.
-  // Actually the class IS the default export. Let's check:
-  const LoggerDefault = (mod as any).default
-  let newLogger: any
-  if (LoggerDefault && typeof LoggerDefault === 'object' && LoggerDefault.error) {
-    // It's already the singleton instance
-    newLogger = LoggerDefault
-  } else if (typeof LoggerDefault === 'function') {
-    newLogger = new LoggerDefault()
-  } else {
-    newLogger = mod.logger
-  }
-  process.env.NODE_ENV = origEnv
-  return newLogger
-}
 
 describe('Logger - Basic Functionality', () => {
   beforeEach(() => {
@@ -306,85 +262,12 @@ describe('Domain Loggers', () => {
   })
 
   describe('Domain Prefixes', () => {
-    it('should prefix auth logger messages with [auth]', () => {
-      authLogger.error('Login failed')
-
-      const output = consoleErrorSpy.mock.calls[0][0]
-      expect(output).toContain('[auth]')
-      expect(output).toContain('Login failed')
-    })
-
-    it('should prefix payment logger messages with [payment]', () => {
-      paymentLogger.error('Payment declined')
-
-      const output = consoleErrorSpy.mock.calls[0][0]
-      expect(output).toContain('[payment]')
-      expect(output).toContain('Payment declined')
-    })
-
-    it('should prefix api logger messages with [api]', () => {
-      apiLogger.error('API error')
-
-      const output = consoleErrorSpy.mock.calls[0][0]
-      expect(output).toContain('[api]')
-      expect(output).toContain('API error')
-    })
-
-    it('should prefix db logger messages with [db]', () => {
-      dbLogger.error('Database error')
-
-      const output = consoleErrorSpy.mock.calls[0][0]
-      expect(output).toContain('[db]')
-      expect(output).toContain('Database error')
-    })
-
-    it('should prefix saju logger messages with [saju]', () => {
-      sajuLogger.error('Saju calculation error')
-
-      const output = consoleErrorSpy.mock.calls[0][0]
-      expect(output).toContain('[saju]')
-      expect(output).toContain('Saju calculation error')
-    })
-
-    it('should prefix astro logger messages with [astro]', () => {
-      astroLogger.error('Astrology error')
-
-      const output = consoleErrorSpy.mock.calls[0][0]
-      expect(output).toContain('[astro]')
-      expect(output).toContain('Astrology error')
-    })
-
     it('should prefix tarot logger messages with [tarot]', () => {
       tarotLogger.error('Tarot reading error')
 
       const output = consoleErrorSpy.mock.calls[0][0]
       expect(output).toContain('[tarot]')
       expect(output).toContain('Tarot reading error')
-    })
-  })
-
-  describe('Domain Logger Methods', () => {
-    it('should support error in domain logger', () => {
-      dbLogger.error('Database error')
-
-      expect(consoleErrorSpy).toHaveBeenCalled()
-      const output = consoleErrorSpy.mock.calls[0][0]
-      expect(output).toContain('[db]')
-    })
-
-    it('should accept Error object in domain logger', () => {
-      const error = new Error('Domain error')
-      authLogger.error('Auth failed', error)
-
-      const output = consoleErrorSpy.mock.calls[0][0]
-      expect(output).toContain('[auth]')
-      expect(output).toContain('Domain error')
-    })
-
-    it('should accept context in domain logger', () => {
-      paymentLogger.error('Payment failed', { amount: 50000, userId: 'user_123' })
-
-      expect(consoleErrorSpy).toHaveBeenCalled()
     })
   })
 
@@ -432,29 +315,6 @@ describe('Domain Loggers', () => {
 
       const output = consoleErrorSpy.mock.calls[0][0]
       expect(output).toContain('[domain-with_special.chars]')
-    })
-  })
-
-  describe('Domain Logger Inheritance', () => {
-    it('should respect parent logger filtering', () => {
-      // In test env, only errors should log
-      authLogger.debug('Should not log')
-      authLogger.info('Should not log')
-      authLogger.warn('Should not log')
-      authLogger.error('Should log')
-
-      expect(consoleDebugSpy).not.toHaveBeenCalled()
-      expect(consoleInfoSpy).not.toHaveBeenCalled()
-      expect(consoleWarnSpy).not.toHaveBeenCalled()
-      expect(consoleErrorSpy).toHaveBeenCalledTimes(1)
-    })
-
-    it('should use parent logger formatting', () => {
-      paymentLogger.error('Payment error', { amount: 1000 })
-
-      const output = consoleErrorSpy.mock.calls[0][0]
-      expect(output).toContain('[payment]')
-      expect(output).toContain('Payment error')
     })
   })
 })
@@ -555,15 +415,6 @@ describe('Edge Cases', () => {
     }
 
     expect(consoleErrorSpy).toHaveBeenCalledTimes(100)
-  })
-
-  it('should handle concurrent calls from different domains', () => {
-    authLogger.error('Auth error')
-    paymentLogger.error('Payment error')
-    apiLogger.error('API error')
-    dbLogger.error('DB error')
-
-    expect(consoleErrorSpy).toHaveBeenCalledTimes(4)
   })
 })
 

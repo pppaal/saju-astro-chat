@@ -1,0 +1,2289 @@
+{
+  "wants": [
+    {
+      "group": "Money",
+      "items": [
+        {
+          "want": "What one use costs in credits",
+          "go": "`src/lib/config/creditCosts.ts`. The screens and the server read the same number."
+        },
+        {
+          "want": "What a pack holds or costs",
+          "go": "`src/lib/config/pricing.ts`, plus the price at Stripe behind `STRIPE_PRICE_CREDIT_*`. A pack whose price is not set disappears from the shop without a message."
+        },
+        {
+          "want": "The free credits at sign-up",
+          "go": "`SIGNUP_BONUS` in `src/lib/credits/creditService.ts` and its copy for the screens, `src/lib/config/signupBonus.ts`"
+        },
+        {
+          "want": "The reward for inviting a friend",
+          "go": "`src/lib/referral/rewards.ts`"
+        },
+        {
+          "want": "What happens when Stripe says \"paid\" or \"refunded\"",
+          "go": "`src/app/api/webhook/stripe/route.ts`"
+        },
+        {
+          "want": "Somebody paid and got no credits",
+          "go": "/admin/reconcile looks first and then gives them: `src/app/api/admin/reconcile-purchase/route.ts`; the same on the command line: `npm run reconcile:stripe`"
+        },
+        {
+          "want": "The rule for giving real money back",
+          "go": "it stands twice, change both: `src/app/api/me/refund-credit-pack/route.ts` and `src/app/api/admin/refund-credit-pack/route.ts`"
+        },
+        {
+          "want": "A new route that costs credits",
+          "go": "copy the order in the header of `src/app/api/year-report/route.ts`, then add the route to `CREDIT_MUTATING_ROUTES` in `src/lib/api/ApiClient.ts` and to the lists in `tests/paid-routes-money-guards.test.ts`"
+        }
+      ]
+    },
+    {
+      "group": "What the AI writes",
+      "items": [
+        {
+          "want": "How the destiny counselor talks",
+          "go": "`src/lib/prompts/destinyCounselorPrompt.ts`; which facts it gets: `src/lib/destiny/counselorContext.ts`"
+        },
+        {
+          "want": "How the couple counselor talks",
+          "go": "`src/lib/prompts/compatibilityCounselorPrompt.ts`; its facts: `src/lib/compatibility/compatCounselorContext.ts`"
+        },
+        {
+          "want": "How a tarot reading is written",
+          "go": "`src/lib/tarot/promptShared.ts` (rules) and `src/lib/tarot/promptBuild.ts`; the daily card has its prompt in `src/app/api/tarot/daily/route.ts`"
+        },
+        {
+          "want": "How the 2027 report is written",
+          "go": "`src/lib/prompts/yearReportPrompt.ts`; what is refused: `src/lib/destiny/yearReport/validate.ts`"
+        },
+        {
+          "want": "Which Claude model, how many words, which effort",
+          "go": "`src/lib/config/llm-policy.ts`, one entry per feature. Never name a model in a route."
+        },
+        {
+          "want": "In which language it answers",
+          "go": "`chatReplyLang` in `src/i18n/localeSwitch.ts`, `src/lib/prompts/replyLanguage.ts`"
+        },
+        {
+          "want": "What happens when someone writes about self-harm",
+          "go": "`src/lib/safety/crisis.ts` decides, `src/lib/safety/crisisPhrases.ts` holds the words; comments on social posts add their own in `src/lib/social/replies/classify.ts`"
+        },
+        {
+          "want": "The text of an error in a chat",
+          "go": "`src/lib/counselor/errorMessage.ts`"
+        }
+      ]
+    },
+    {
+      "group": "Calculations and calendar",
+      "items": [
+        {
+          "want": "A pillar, the change of day at 23:00, solar time",
+          "go": "`src/lib/saju/saju.ts` and `src/lib/saju/timezone.ts`"
+        },
+        {
+          "want": "A planet, a house, an aspect",
+          "go": "`src/lib/astrology/foundation`, one file per subject"
+        },
+        {
+          "want": "Birth time or city not known",
+          "go": "`src/lib/saju/birthTimeAnchor.ts`, `src/lib/astrology/foundation/placeMask.ts`"
+        },
+        {
+          "want": "The exact moment of a birth",
+          "go": "`src/lib/datetime/resolveBirthInstant.ts`, the only way"
+        },
+        {
+          "want": "Which day is \"today\" for the visitor",
+          "go": "calendar: `src/lib/datetime/dayBasis.ts`; zodiac fortune: `src/lib/fortune/viewerZone.ts`"
+        },
+        {
+          "want": "City search",
+          "go": "`src/lib/cities/searchEngine.ts`"
+        },
+        {
+          "want": "Why a day is good or hard in the calendar",
+          "go": "`src/lib/calendar-engine/derivers/reconcile.ts`, the one verdict; `assembleMonthTiers` in `src/app/calendar/assembleTiers.ts` writes it with its sentence and reasons into each day"
+        },
+        {
+          "want": "The words on /calendar",
+          "go": "`src/lib/calendar-engine/plain/plainWords.ts`; engine words made simpler: `src/lib/calendar-engine/plain/plainGloss.ts`"
+        },
+        {
+          "want": "A result changed but people still see the old one",
+          "go": "`src/lib/cache/engineVersions.ts`: raise the version of what you changed"
+        }
+      ]
+    },
+    {
+      "group": "Pages (address → first file)",
+      "items": [
+        {
+          "want": "`/`",
+          "go": "`src/app/(main)/MainPageClient.tsx`; birth data in the browser: `src/app/(main)/birthInfoStorage.ts`"
+        },
+        {
+          "want": "`/calendar`",
+          "go": "`src/app/calendar/plainMonthServer.ts` builds it out of `src/app/calendar/assembleTiers.ts`, `src/components/calendar/fortune/FortuneCalendar.tsx` shows it"
+        },
+        {
+          "want": "`/destiny` (life flow)",
+          "go": "`src/app/calendar/assembleLifetime.ts` builds it, `src/components/calendar/tiers/LifetimeTier.tsx` shows it"
+        },
+        {
+          "want": "`/destiny-counselor`",
+          "go": "`src/app/destiny-counselor/page.tsx`, the chat itself in `src/components/destiny-map/Chat.tsx`"
+        },
+        {
+          "want": "`/compatibility/counselor`",
+          "go": "`src/app/compatibility/counselor/page.tsx`"
+        },
+        {
+          "want": "`/compatibility/free`",
+          "go": "`src/app/compatibility/free/page.tsx`; numbers: `src/lib/compatibility/compatReport.ts`; sentences: `src/lib/compatibility/freeReport/buildNarrative.ts`"
+        },
+        {
+          "want": "`/integrated-report`",
+          "go": "`src/app/(main)/integrated-report/buildReportContext.ts`, then `src/components/report/integrated/adapter.ts`"
+        },
+        {
+          "want": "`/tarot` and the reading",
+          "go": "`src/components/tarot/TarotChatScreen.tsx`, then `src/app/tarot/[categoryName]/[spreadId]/hooks/useTarotGame.ts`"
+        },
+        {
+          "want": "`/2027` and `/year-report/[id]`",
+          "go": "`src/app/2027/page.tsx`, `src/lib/destiny/yearReport/calendarView.ts`"
+        },
+        {
+          "want": "`/fortune`",
+          "go": "`src/app/fortune/fortuneToday.ts`, `src/lib/fortune/zodiacDaily.ts`"
+        },
+        {
+          "want": "`/pricing`, `/success`",
+          "go": "`src/app/pricing/PricingPageClient.tsx`, `src/app/success/page.tsx`"
+        },
+        {
+          "want": "`/about`, `/faq`, `/contact`",
+          "go": "the folder of that name in `src/app`: `src/app/about`, `src/app/faq`, `src/app/contact`"
+        },
+        {
+          "want": "`/r/[token]` (shared links)",
+          "go": "`src/app/r/[token]/page.tsx`; the links are made in `src/lib/tarot/shareLink.ts` for every product"
+        },
+        {
+          "want": "The frame of every page",
+          "go": "`src/app/layout.tsx`, `src/app/ClientProviders.tsx`, `src/components/ui/GlobalHeader.tsx`"
+        }
+      ]
+    },
+    {
+      "group": "Sign-in, messages, links",
+      "items": [
+        {
+          "want": "The ways to sign in",
+          "go": "`src/lib/auth/authOptions.ts`; the panel with the buttons: `src/components/auth/GoogleLoginPanel.tsx`; the sentence above it: `src/lib/auth/loginPrompt.ts`"
+        },
+        {
+          "want": "What goes when somebody deletes the account",
+          "go": "`src/app/api/me/account/route.ts`"
+        },
+        {
+          "want": "The menu, the links at the bottom",
+          "go": "`src/components/ui/MenuDrawerPanel.tsx`, `src/components/ui/Footer.tsx`"
+        },
+        {
+          "want": "The window \"no credits left\"",
+          "go": "`src/contexts/CreditModalContext.tsx` opens it, `src/components/ui/CreditDepletedModal.tsx` shows it"
+        },
+        {
+          "want": "The cookie question",
+          "go": "`src/components/consent/ConsentBanner.tsx`"
+        },
+        {
+          "want": "A push message",
+          "go": "words: `src/lib/push/keyDay.ts` (a big day) and `src/app/api/cron/winback-push/route.ts` (come back); sending: `src/lib/push/sender.ts`; times: `vercel.json`"
+        },
+        {
+          "want": "The page without a network",
+          "go": "`src/app/offline/route.ts`, then raise `OFFLINE_CACHE` in `public/push-sw.js`"
+        },
+        {
+          "want": "The picture a friend sees for a shared link",
+          "go": "`src/app/r/[token]/opengraph-image.tsx`; pictures for stories leave out what `src/lib/share/storySafe.ts` names"
+        },
+        {
+          "want": "Count a new step",
+          "go": "on the way to paying: `FUNNEL_EVENT_TYPES` in `src/lib/metrics/funnelEventTypes.ts`; on the free pages: `src/lib/metrics/trackFunnel.ts` and `FUNNEL_EVENTS` in `src/app/api/track/funnel/route.ts`"
+        }
+      ]
+    },
+    {
+      "group": "Words, language, search engines",
+      "items": [
+        {
+          "want": "A text on a page",
+          "go": "mostly beside the part itself as a Korean/English pair; shared words: `src/i18n/locales`"
+        },
+        {
+          "want": "Korean on or off",
+          "go": "`KO_SWITCH` in `src/i18n/localeSwitch.ts`"
+        },
+        {
+          "want": "Title and description of a page",
+          "go": "`layout.tsx` or `page.tsx` of that page; shared builders in `src/components/seo/SEO.tsx`; list of addresses: `src/app/sitemap.ts`"
+        },
+        {
+          "want": "A blog article",
+          "go": "`src/data/blog/posts`, then `npm run blog:index` and commit both"
+        },
+        {
+          "want": "Terms, privacy, refund rules",
+          "go": "`src/app/policy`; raise `LEGAL_VERSION` in `src/lib/legal/consentVersion.ts` when people must agree again"
+        }
+      ]
+    },
+    {
+      "group": "Routes, jobs, data",
+      "items": [
+        {
+          "want": "A new API route",
+          "go": "copy `src/app/api/me/purchases/route.ts` (signed in) or `src/app/api/cities/route.ts` (open), then `npm run docs:sync`"
+        },
+        {
+          "want": "A new scheduled job",
+          "go": "copy `src/app/api/cron/ig-token-refresh/route.ts`; add it to `vercel.json` (UTC), to `eslint-rules/api-route-protection.mjs`, to `tests/route-protection-guard.test.ts` and to `jobs` in `docs/code-map/areas.json`"
+        },
+        {
+          "want": "An outside service that calls us",
+          "go": "both lists: `CSRF_SKIP_ROUTES` in `src/proxy.ts` and `skipCsrf` in the route"
+        },
+        {
+          "want": "A page or route that needs the star files",
+          "go": "`ENGINE_TRACE_ROUTES` in `next.config.ts`, or it works here and fails in production"
+        },
+        {
+          "want": "A table or column",
+          "go": "`prisma/schema.prisma`, a new migration, and `scripts/prisma-schema-verify.js`; never edit a migration that has run"
+        },
+        {
+          "want": "How many requests are allowed",
+          "go": "`rateLimit` in the options of the route; presets in `src/lib/api/middleware/guards.ts`"
+        },
+        {
+          "want": "An address that is gone",
+          "go": "`src/config/enabledServices.ts` (goes to the home page), or `redirects` in `next.config.ts`"
+        },
+        {
+          "want": "A setting from the environment",
+          "go": "`.env.example`; the switches are listed below"
+        }
+      ]
+    },
+    {
+      "group": "Social posts and the owner's console",
+      "items": [
+        {
+          "want": "What the daily posts say",
+          "go": "`src/lib/social/generateDrafts.ts`, subjects in `src/lib/social/topicPlan.ts`"
+        },
+        {
+          "want": "Which words may never be posted",
+          "go": "`src/lib/social/publicTextRules.ts`"
+        },
+        {
+          "want": "When posts go out",
+          "go": "`src/lib/social/schedule.ts` together with `vercel.json`"
+        },
+        {
+          "want": "How much Claude may cost for social",
+          "go": "`src/lib/social/spend.ts`"
+        },
+        {
+          "want": "The pictures",
+          "go": "`src/lib/social/cardDesign/ink/layouts.tsx`"
+        },
+        {
+          "want": "Answers to comments",
+          "go": "`src/lib/social/replies/runReplies.ts`"
+        },
+        {
+          "want": "A new admin page",
+          "go": "a folder in `src/app/admin` and one line in `NAV_GROUPS` in `src/app/admin/AdminNav.tsx`; its route needs `createAdminGuard`"
+        },
+        {
+          "want": "Who is an admin",
+          "go": "`isAdminUser` in `src/lib/auth/admin.ts`"
+        },
+        {
+          "want": "A number in the admin looks wrong",
+          "go": "`src/lib/admin/realUser.ts` (who counts), `src/lib/admin/businessDay.ts` (when a day begins)"
+        }
+      ]
+    }
+  ],
+  "misleading": [
+    {
+      "name": "`src/components/destiny-map`",
+      "is": "the chat of the destiny counselor. There is no map any more."
+    },
+    {
+      "name": "`src/lib/calendar`",
+      "is": "leftovers of the first calendar. The calendar is `src/lib/calendar-engine`."
+    },
+    {
+      "name": "`src/lib/tarot/shareLink.ts`",
+      "is": "every shared link of the site (`/r/[token]`), not only tarot."
+    },
+    {
+      "name": "`src/lib/report`",
+      "is": "the free report and the life page. The paid 2027 report is `src/lib/destiny/yearReport`."
+    },
+    {
+      "name": "`src/components/report`",
+      "is": "three things in one folder. The charts belong to the couple counselor. `CounselorCTA.tsx` is the button to the counselor on /calendar, /destiny and /integrated-report. The free report is the folder `integrated` and one file outside it, `src/components/report/atoms/interpretations.ts`."
+    },
+    {
+      "name": "`src/components/calendar/adapters`",
+      "is": "server code without React, and not only for the old calendar: `toDay.ts` gives the live one the sentence and tone of a day, `toMonth.ts` its best day. The push job uses it too."
+    },
+    {
+      "name": "`src/app/calendar/assembleTiers.ts`",
+      "is": "an old name on a living file: `assembleMonthTiers` in it builds every month of /calendar. Only the function `assembleTiers` belongs to the old calendar."
+    },
+    {
+      "name": "`src/components/calendar/tiers/DayTier.tsx`, `src/components/calendar/tiers/MonthTier.tsx`",
+      "is": "the old calendar. Nobody sees it unless `CALENDAR_V2` is off."
+    },
+    {
+      "name": "`@/lib/logger`, `@/lib/metrics`, `@/lib/utils`",
+      "is": "the FILES `src/lib/logger.ts`, `src/lib/metrics.ts`, `src/lib/utils.ts`. The folders of the same name are something else: a test that fakes one does not fake the other."
+    },
+    {
+      "name": "`/api/cron/reset-credits`",
+      "is": "resets nothing. It ends credits that are too old and cleans old rows."
+    },
+    {
+      "name": "`src/components/ui/ScrollRestoration.tsx`",
+      "is": "jumps to the top on every page change. It restores nothing."
+    },
+    {
+      "name": "`src/components/ui/ErrorBoundary.tsx` and `src/components/ErrorBoundary.tsx`",
+      "is": "two different parts with one name."
+    },
+    {
+      "name": "`src/app/admin/refunds` and `src/app/admin/grant-credits`",
+      "is": "the pages only send on to /admin/credits, but their `*Client.tsx` files are the living money forms."
+    },
+    {
+      "name": "The spread ids `celtic-cross`, `general-cross` ...",
+      "is": "old names on purpose (celtic-cross has 7 cards). Saved readings and links use them."
+    },
+    {
+      "name": "`isValidTimeZone` and `isValidTimezone`",
+      "is": "two checks in `src/lib/datetime/timezone.ts`; the second is stricter."
+    },
+    {
+      "name": "`CREDITS_BYPASS` and `BYPASS_CREDITS`",
+      "is": "two switches for free use while developing. Both do nothing in production."
+    },
+    {
+      "name": "`tests/lib/tarot` and `tests/lib/Tarot`",
+      "is": "two folders for one subject. vitest does not look at capital letters and runs both."
+    },
+    {
+      "name": "`public/openapi.json`",
+      "is": "names many addresses that do not exist. The true list is `docs/reference/api-routes.md`."
+    }
+  ],
+  "switches": [
+    {
+      "name": "KO_SWITCH",
+      "readIn": "src/i18n/localeSwitch.ts#KO_SWITCH",
+      "normally": "false, in the code",
+      "does": "the site is English only; `/ko` goes to the English page. The rest of the code reads it as `KO_ENABLED`."
+    },
+    {
+      "name": "CALENDAR_V2",
+      "readIn": "src/lib/config/calendarV2.ts#calendarV2Enabled",
+      "normally": "on",
+      "does": "off = the old calendar, as an emergency exit."
+    },
+    {
+      "name": "YEAR_REPORT_2027",
+      "readIn": "src/lib/destiny/yearReport/config.ts#isYearReportEnabled",
+      "normally": "on",
+      "does": "off = the 2027 report is not sold and `/2027` is gone; reports already sold still open."
+    },
+    {
+      "name": "AUTH_EMAIL_CODE",
+      "readIn": "src/lib/auth/emailCode/config.ts#isEmailCodeLoginEnabled",
+      "normally": "off",
+      "does": "on = sign-in with a code by e-mail; needs the Resend key, the sender and Redis too."
+    },
+    {
+      "name": "HIDE_KAKAO_LOGIN",
+      "readIn": "src/components/auth/GoogleLoginPanel.tsx#HIDE_KAKAO_LOGIN",
+      "normally": "true, in the code",
+      "does": "hides the Kakao button; the sign-in itself works when its keys are set."
+    },
+    {
+      "name": "SOCIAL_AUTO_PUBLISH",
+      "readIn": "src/lib/social/publish/index.ts#autoPublishLocales",
+      "normally": "off when not set",
+      "does": "posts the approved drafts to Threads and Instagram."
+    },
+    {
+      "name": "SOCIAL_LLM",
+      "readIn": "src/lib/social/spend.ts#socialLlmEnabled",
+      "normally": "on, but only with Redis",
+      "does": "off = no social text is written by Claude."
+    },
+    {
+      "name": "SOCIAL_AUTO_REPLY",
+      "readIn": "src/lib/social/replies/runReplies.ts#autoReplyEnabled",
+      "normally": "off when not set",
+      "does": "answers comments. The search for people in danger runs anyway."
+    },
+    {
+      "name": "SOCIAL_AUTO_HIDE",
+      "readIn": "src/lib/social/replies/autoHide.ts",
+      "normally": "shadow",
+      "does": "shadow = only writes down what it would hide."
+    },
+    {
+      "name": "SOCIAL_IG_STORIES",
+      "readIn": "src/lib/social/schedule.ts#igStoriesEnabled",
+      "normally": "on",
+      "does": "off = no Instagram Stories; the posts go on. `SOCIAL_IG_STORIES_PER_DAY` says how many (0 to 3)."
+    },
+    {
+      "name": "SOCIAL_AI_IMAGES",
+      "readIn": "src/lib/social/aiImage.ts",
+      "normally": "off, owner decision",
+      "does": "pictures made by a model."
+    },
+    {
+      "name": "RATE_LIMIT_FAIL_CLOSED",
+      "readIn": "src/lib/cache/redis-rate-limit.ts",
+      "normally": "see `.env.example`",
+      "does": "on = no Redis means \"no\" for every route. The meaning of each value stands in `.env.example`."
+    }
+  ],
+  "jobs": [
+    {
+      "route": "/api/cron/social-publish",
+      "does": "takes the best approved draft and posts it, plus Stories.",
+      "ifItFails": "nothing is posted."
+    },
+    {
+      "route": "/api/cron/social-insights",
+      "does": "reads how the posts did.",
+      "ifItFails": "no new numbers."
+    },
+    {
+      "route": "/api/cron/year-report-settle",
+      "does": "gives the credits back for 2027 reports that never finished.",
+      "ifItFails": "someone paid and has nothing."
+    },
+    {
+      "route": "/api/cron/anomaly-check",
+      "does": "looks for strange credit use and opens a GitHub issue (no names, no mail addresses in it).",
+      "ifItFails": "nobody is warned."
+    },
+    {
+      "route": "/api/cron/social-drafts",
+      "does": "writes and judges the posts of the day, several runs because one is too short.",
+      "ifItFails": "empty slots."
+    },
+    {
+      "route": "/api/cron/social-learn",
+      "does": "writes a short playbook from the results.",
+      "ifItFails": "the old playbook stays."
+    },
+    {
+      "route": "/api/cron/daily-fortune",
+      "does": "web push with the fortune of the day.",
+      "ifItFails": "no message."
+    },
+    {
+      "route": "/api/cron/keyday-push",
+      "does": "web push when today is a big day for this person.",
+      "ifItFails": "no message."
+    },
+    {
+      "route": "/api/cron/social-replies",
+      "does": "reads comments, answers the harmless ones, warns the owner about people in danger.",
+      "ifItFails": "a cry for help is not seen."
+    },
+    {
+      "route": "/api/cron/reset-credits",
+      "does": "ends credits that are too old, cleans old locks and old rows.",
+      "ifItFails": "old rows pile up; the balance people see stays right."
+    },
+    {
+      "route": "/api/cron/reconcile-activity",
+      "does": "looks for charges without a result and reports them to Sentry.",
+      "ifItFails": "nobody is warned."
+    },
+    {
+      "route": "/api/cron/winback-push",
+      "does": "web push to people who stayed away.",
+      "ifItFails": "no message."
+    },
+    {
+      "route": "/api/cron/threads-token-refresh",
+      "does": "renews the Threads login.",
+      "ifItFails": "posting stops within 60 days."
+    },
+    {
+      "route": "/api/cron/ig-token-refresh",
+      "does": "renews the Instagram login.",
+      "ifItFails": "posting stops within 60 days."
+    },
+    {
+      "route": "/api/cron/indexnow",
+      "does": "tells search engines about new pages; does nothing without `INDEXNOW_KEY`.",
+      "ifItFails": "pages are found later."
+    }
+  ],
+  "areas": [
+    {
+      "group": "How a request travels",
+      "title": "The way in: proxy, redirects, deployment settings",
+      "paths": [
+        "src/proxy.ts",
+        "src/config",
+        "src/app/api/csp-report",
+        "next.config.ts",
+        "vercel.json"
+      ],
+      "purpose": "The first code every request meets (language, removed pages, cross-site check for /api, content security policy), and the settings of the build and the server.",
+      "start": [
+        "src/proxy.ts#proxy,CSRF_SKIP_ROUTES Next 16 calls the old middleware file \"proxy\"",
+        "next.config.ts#ENGINE_TRACE_ROUTES pages and routes that get the star files in production",
+        "vercel.json jobs (times in UTC), region, headers, build command",
+        "src/config/enabledServices.ts#REMOVED_PUBLIC_SERVICE_PREFIXES addresses that are gone and lead to the home page"
+      ],
+      "mustNotBreak": [
+        "A page or route that reaches the star library stands in `ENGINE_TRACE_ROUTES` as an address (`/calendar`), never as `/app/calendar`. A wrong key is ignored without a word: in December 2026 the calendar and the reports were down in production only (#1730).",
+        "Stripe, Auth.js, the jobs and the CSP reports stay in `CSRF_SKIP_ROUTES`.",
+        "Every decision about language goes through `enabledLocale` in `src/i18n/localeSwitch.ts`."
+      ],
+      "check": [
+        "`npx vitest run tests/proxy tests/middleware tests/config tests/route-protection-guard` (20 s)",
+        "After a build: `node scripts/verify-engine-traces.mjs`. After a deployment: /api/health/engine answers 200."
+      ],
+      "traps": [
+        "A new outside caller needs both: its address in `CSRF_SKIP_ROUTES` here and `skipCsrf` in its route. With only one of them it gets 403.",
+        "A job that runs more often than the Vercel plan allows stops the whole deployment, not only the job (#1700).",
+        "src/app/layout.tsx reads request headers, so every page is built on each visit; the long cache times in `next.config.ts` do not work on the live site."
+      ]
+    },
+    {
+      "group": "How a request travels",
+      "title": "The API wrapper: guards, limits, answers, \"do it once\"",
+      "paths": ["src/lib/api"],
+      "purpose": "One wrapper guards the API routes; jobs and webhooks ask for their own secret or signature instead. Also here: the input rules, the locks against charging twice, and the fetch of the browser.",
+      "start": [
+        "src/lib/api/middleware/index.ts#withApiMiddleware,apiSuccess,apiError wrap a route with it",
+        "src/lib/api/middleware/guards.ts#createSimpleGuard,createAuthenticatedGuard,createAdminGuard,createPublicStreamGuard ready-made options",
+        "src/lib/api/middleware/context.ts#initializeApiContext the checks in their order, also called by hand from the chat routes",
+        "src/lib/api/zodValidation input rules, one file per subject",
+        "src/lib/api/idempotency.ts#createIdempotencyStore,idemContentTag claim before a charge, release when the charge failed",
+        "src/lib/api/ApiClient.ts#apiFetch the fetch for our own pages"
+      ],
+      "mustNotBreak": [
+        "Order: size, cross-site check, limit per address, site token, session, admin, limit per person, credits, handler.",
+        "Routes that cost us money use `failClosed: true`: no Redis means no answer.",
+        "Pages call our API with `apiFetch`. It opens the \"no credits\" and \"please sign in\" windows on 402 and 401, and tells the credit badge to look again."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/api tests/apiMiddleware tests/route-protection-guard tests/paid-routes-money-guards` (50 s)"
+      ],
+      "traps": [
+        "`apiSuccess` and `apiError` give plain objects that only the wrapper turns into an answer. A route without the wrapper uses `createErrorResponse`.",
+        "When a handler throws, the status is guessed from words in the message (\"auth\" = 401, \"invalid\" = 422, \"not found\" = 404).",
+        "The cross-site check is off in tests: try a new outside caller against a running server.",
+        "`credits.checkOnly` is left over and does nothing: a route that sets it charges all the same."
+      ],
+      "guide": "docs/code-map/guides/money.md"
+    },
+    {
+      "group": "How a request travels",
+      "title": "Security helpers",
+      "paths": ["src/lib/security"],
+      "purpose": "Origin check, encryption of sign-in tokens, secrets kept out of logs, comparing secrets safely.",
+      "start": [
+        "src/lib/security/csrf.ts#validateOrigin who may change something",
+        "src/lib/security/tokenCrypto.ts#encryptToken,decryptToken",
+        "src/lib/security/logRedaction.ts#redactSecrets",
+        "src/lib/security/timingSafe.ts#timingSafeCompare"
+      ],
+      "mustNotBreak": [
+        "`encryptToken` throws in production when `TOKEN_ENCRYPTION_KEY` is missing. Never store a token in plain text instead.",
+        "A request without Origin and without Referer is refused."
+      ],
+      "check": ["`npx vitest run tests/lib/security` (18 s)"],
+      "traps": [
+        "While developing, only a few ports may call the API without an Origin; on another port set `ALLOWED_ORIGINS`."
+      ]
+    },
+    {
+      "group": "Money",
+      "title": "The credit ledger",
+      "paths": ["src/lib/credits"],
+      "purpose": "Gives, takes, gives back and ends credits. Every purchase or gift is one lot (BonusCreditPurchase) with an end date; the balance is what can really be spent.",
+      "start": [
+        "src/lib/credits/creditService.ts#getCreditBalance,consumeCredits,addBonusCredits",
+        "src/lib/credits/refundOnce.ts#refundCreditsOnce give back after a failed answer",
+        "docs/architecture/credits.md the whole story"
+      ],
+      "mustNotBreak": [
+        "One transaction per charge. A database error is thrown; \"not enough\" is returned.",
+        "A route gives credits back only through `refundCreditsOnce`, with the same key for every try.",
+        "One lot per Stripe payment (`stripePaymentId` is unique)."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/credits tests/paid-routes-money-guards tests/idempotency-owner-key-consistency` (30 s)"
+      ],
+      "traps": [
+        "The free credits are made when the balance is read for the first time, not at sign-up: GET /api/me/credits writes.",
+        "`addBonusCredits` calls every gift a \"purchase\" unless told otherwise; only a `stripePaymentId` proves real money.",
+        "`consumeCredits` ignores its `type`. The columns monthlyCredits, usedCredits and the like are left over from old plans.",
+        "How long credits last is typed in `creditService.ts`. `BONUS_CREDIT_EXPIRATION_MONTHS` and `src/lib/config/signupBonus.ts` are only the copies for the texts; a test compares them."
+      ],
+      "guide": "docs/code-map/guides/money.md"
+    },
+    {
+      "group": "Money",
+      "title": "Packs, prices and the Stripe client",
+      "paths": ["src/lib/payments", "src/lib/stripe", "src/lib/config"],
+      "purpose": "What we sell and what each use costs. The folder src/lib/config also holds the choice of Claude models, two feature switches and the support address.",
+      "start": [
+        "src/lib/config/pricing.ts#CREDIT_PACKS the only place with pack sizes and prices",
+        "src/lib/config/creditCosts.ts#CREDIT_COSTS what one use costs",
+        "src/lib/payments/prices.ts#getCreditPackPriceId,allowedCreditPackIds Stripe price numbers from the environment",
+        "src/lib/config/llm-policy.ts#LLM_POLICY,resolveLlmPolicy model, length and effort per feature",
+        "src/lib/config/calculationStandards.ts what the doctrine pages print"
+      ],
+      "mustNotBreak": [
+        "Never write a pack size or a price anywhere else, not even in a text.",
+        "Charge and refund read the same number."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/config tests/lib/payments tests/lib/stripe tests/llm-cost-policy-guard` (15 s)"
+      ],
+      "traps": [
+        "A pack without its `STRIPE_PRICE_CREDIT_*` value disappears from the shop without a message.",
+        "A model that Anthropic had retired once made every answer fail and refund for days (#1710). A test names the retired ones."
+      ],
+      "guide": "docs/code-map/guides/money.md"
+    },
+    {
+      "group": "Money",
+      "title": "Checkout and the Stripe webhook",
+      "paths": ["src/app/api/checkout", "src/app/api/webhook"],
+      "purpose": "Checkout opens the payment page of Stripe. The webhook gives the bought credits and takes them back after a refund at Stripe. When it missed a payment, the owner gives them by hand on /admin/reconcile.",
+      "start": [
+        "src/app/api/webhook/stripe/route.ts#handleCheckoutCompleted,handleChargeRefunded",
+        "src/app/api/admin/reconcile-purchase/route.ts the second door for bought credits, by hand; its twin for the command line is `scripts/reconcile-stripe-purchases.ts` (`npm run reconcile:stripe`)",
+        "src/app/api/checkout/route.ts",
+        "src/app/api/webhook/sentry/route.ts an error at Sentry becomes a GitHub issue"
+      ],
+      "mustNotBreak": [
+        "The signature is checked on the raw body.",
+        "One event is handled once (StripeEventLog).",
+        "An error of the database is thrown on, so that Stripe sends the event again. Never turn it into \"success\".",
+        "The starter pack is checked again on the server.",
+        "Whoever gives bought credits hands `addBonusCredits` the payment number of Stripe. The database takes each number once, so both doors together pay once."
+      ],
+      "check": [
+        "`npx vitest run tests/app/api/webhook tests/app/api/checkout tests/app/api/me tests/app/api/admin/reconcile-purchase` (25 s)"
+      ],
+      "traps": [
+        "A refund may arrive before the payment; it waits in PendingCreditRevocation.",
+        "The door by hand does less than the webhook: it skips a payment that was refunded, even in part, and gives no reward for an invited friend.",
+        "A new kind of event needs its branch here and its name in `HANDLED_STRIPE_EVENT_TYPES` (`src/lib/admin/stripeEvents.ts`).",
+        "Stripe and Sentry send no Origin: see `CSRF_SKIP_ROUTES` in \"The way in\"."
+      ],
+      "guide": "docs/code-map/guides/money.md"
+    },
+    {
+      "group": "Money",
+      "title": "Pages: prices and after the payment",
+      "paths": [
+        "src/app/pricing",
+        "src/app/success",
+        "src/components/pricing",
+        "src/components/marketing"
+      ],
+      "purpose": "The shop window with the consent before paying, and the page people see after Stripe.",
+      "start": [
+        "src/app/pricing/PricingPageClient.tsx",
+        "src/components/pricing/RefundConsentModal.tsx the tick about refunds, before every payment",
+        "src/app/success/page.tsx waits until the webhook has done its work; it gives nothing itself"
+      ],
+      "mustNotBreak": [
+        "Packs and prices come from `src/lib/config/pricing.ts`.",
+        "The success page never says \"done\" before the balance has risen."
+      ],
+      "check": [
+        "`npx vitest run tests/app/pricing tests/app/success tests/components/pricing` (15 s)"
+      ],
+      "traps": [
+        "The server hands the texts over by position: `src/app/pricing/pricingCopyKeys.ts` is a contract."
+      ],
+      "guide": "docs/code-map/guides/money.md"
+    },
+    {
+      "group": "Money",
+      "title": "Invite a friend",
+      "paths": ["src/lib/referral", "src/app/api/referral", "src/components/referral"],
+      "purpose": "A code, a cookie, and credits for both people after the first purchase of the friend.",
+      "start": [
+        "src/lib/referral/referralService.ts#linkReferrer,grantReferralRewardOnFirstPurchase",
+        "src/lib/referral/rewards.ts#REFERRER_CREDITS,REFEREE_CREDITS",
+        "src/components/referral/ReferralLinker.tsx runs on every page and keeps the code of the inviter"
+      ],
+      "mustNotBreak": [
+        "The reward comes once, at the first purchase, and goes back when that purchase is refunded."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/referral tests/app/api/referral tests/components/referral` (10 s)"
+      ],
+      "traps": [
+        "When giving the reward fails after the claim, nobody gets it and nothing tries again.",
+        "`claimReferralReward` and /api/referral/claim belong to an older kind of reward that nothing creates any more."
+      ],
+      "guide": "docs/code-map/guides/money.md"
+    },
+    {
+      "group": "Sign-in and the person",
+      "title": "Sign-in",
+      "paths": [
+        "src/lib/auth",
+        "src/app/api/auth",
+        "src/app/auth",
+        "src/components/auth",
+        "src/components/AuthProvider.tsx",
+        "src/types/next-auth.d.ts"
+      ],
+      "purpose": "Who somebody is and whether they are the admin. Google sign-in; Kakao works but its button is hidden; a code by e-mail is built and switched off.",
+      "start": [
+        "src/lib/auth/session.ts#getServerSession the only way to read a session on the server",
+        "src/lib/auth/authOptions.ts the ways to sign in, cookies, events",
+        "src/lib/auth/admin.ts#isAdminUser",
+        "src/lib/auth/createAuthUser.ts the only place that makes a user row",
+        "src/lib/auth/emailCode/config.ts#isEmailCodeLoginEnabled the e-mail code; read docs/architecture/email-code-login.md first",
+        "src/components/auth/GoogleLoginPanel.tsx the sign-in panel of every page",
+        "src/lib/auth/loginPrompt.ts which text stands in the \"please sign in\" window"
+      ],
+      "mustNotBreak": [
+        "`isAdminUser` says no when the database fails.",
+        "The tick for the terms comes before any sign-in.",
+        "The e-mail code gives the same answer whether the address exists or not, and gives no codes without Redis.",
+        "Google refuses sign-in inside the browsers of Instagram and the like: people must be sent to a real browser."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/auth tests/app/api/auth tests/publicToken tests/components/auth` (35 s)"
+      ],
+      "traps": [
+        "A session that cannot be read looks like \"not signed in\": the error is swallowed in `src/lib/api/middleware/context.ts`.",
+        "`src/components/auth/SessionSync.tsx` tells the other tabs only about a real sign-in or sign-out; it once sent tabs into an endless loop.",
+        "Something personal that a page keeps in the browser also goes into `LOCAL_USER_DATA_KEYS` (`src/lib/auth/clearClientCache.ts`), so that signing out removes it."
+      ]
+    },
+    {
+      "group": "Sign-in and the person",
+      "title": "My account: profile, people, purchases, delete",
+      "paths": ["src/app/api/me", "src/app/profile", "src/lib/user", "src/lib/userProfile.ts"],
+      "purpose": "Everything about the signed-in person: birth data, saved people, credits, purchases, refund, photo, push, consent, deletion.",
+      "start": [
+        "src/app/profile/page.tsx",
+        "src/app/api/me/profile/route.ts",
+        "src/app/api/me/refund-credit-pack/route.ts real money back",
+        "src/app/api/me/account/route.ts deletes the account",
+        "src/lib/user/displayName.ts cleans a name before it goes into a prompt"
+      ],
+      "mustNotBreak": [
+        "`birthTimeUnknown` travels together with the birth time; without it midnight and \"I do not know\" are the same.",
+        "Deleting an account keeps the purchase rows for the books.",
+        "Refund and deletion ask first."
+      ],
+      "check": [
+        "`npx vitest run tests/app/api/me tests/lib/user tests/userProfile` (25 s). The page itself has no test: open it."
+      ],
+      "traps": [
+        "Five of these routes (profile, streak, purchases, legal-consent, credit-rewards) answer \"success\" when a table or column is missing in the database (codes P2021, P2022).",
+        "The form \"Edit\" saves gender, birth time and place together: it must be filled with the stored values first."
+      ]
+    },
+    {
+      "group": "Sign-in and the person",
+      "title": "Consent and legal texts",
+      "paths": [
+        "src/app/policy",
+        "src/components/consent",
+        "src/components/legal",
+        "src/lib/legal",
+        "src/contexts/ConsentContext.tsx",
+        "src/contexts/consentStorage.ts"
+      ],
+      "purpose": "Terms, privacy and refund pages, the cookie banner, and the window that asks people to agree again.",
+      "start": [
+        "src/app/policy/_components/PolicyDocument.tsx",
+        "src/lib/legal/consentVersion.ts#LEGAL_VERSION",
+        "src/components/consent/ConsentBanner.tsx"
+      ],
+      "mustNotBreak": [
+        "Google Analytics and Clarity start only after a yes.",
+        "The banner is a bottom card (`data-bottom-card`): it steps aside while someone types or a window is open.",
+        "Raise `LEGAL_VERSION` together with the date on the pages, never for a typing error: everybody is asked again."
+      ],
+      "check": [
+        "`npx vitest run tests/app/policy tests/components/consent tests/components/legal tests/contexts` (15 s)"
+      ],
+      "traps": [
+        "Names of people stand only on the policy pages: never in code, tests or documents."
+      ]
+    },
+    {
+      "group": "Calculations",
+      "title": "Saju: the four pillars",
+      "paths": ["src/lib/saju", "src/app/api/saju"],
+      "purpose": "Pure mathematics on a birth: pillars, luck cycles, strength, helpful element, clashes and stars. It feeds the calendar, the reports, both counselors, the pushes and /api/saju.",
+      "start": [
+        "src/lib/saju/saju.ts#calculateSajuData the whole calculation; `now` can be handed in",
+        "src/lib/saju/timezone.ts#sajuDayOfInstant which day a birth belongs to",
+        "src/lib/saju/birthTimeAnchor.ts birth time not known",
+        "src/lib/saju/strengthScore.ts#computeStrengthScore,strengthBandOf the one strength score",
+        "src/lib/saju/relationTables.ts the one table of clashes and pairs",
+        "src/lib/saju/constants.ts solar terms 1900 to 2050 and the element tables",
+        "src/lib/saju/CONVENTIONS.md the decisions and their reasons"
+      ],
+      "mustNotBreak": [
+        "The day changes at 23:00 mean solar time, not at midnight.",
+        "Nothing here reads the clock: take `now` as an argument (a test looks for it).",
+        "No birth time means three pillars, never a guessed fourth.",
+        "Raise `SAJU_ENGINE_VERSION` in `src/lib/saju/engineVersion.ts` when a result changes."
+      ],
+      "check": [
+        "`npx vitest run tests/golden tests/determinism-guard tests/lib/saju/pillars tests/lib/saju/conventions` (30 s) after every step",
+        "`npx vitest run tests/lib/saju` (1 minute): all tests of the folder"
+      ],
+      "traps": [
+        "`tests/golden/engine-golden.json` is made from other sources with `npm run golden:build`. Never change it by hand to make a test green.",
+        "`getSolarTermKST` gives a moment in UTC in spite of its name.",
+        "The fields `graphId` are left over from a search that is gone, but they stand in stored results: leave them."
+      ],
+      "guide": "docs/code-map/guides/calculations.md"
+    },
+    {
+      "group": "Calculations",
+      "title": "Astrology: planets, houses, aspects",
+      "paths": [
+        "src/lib/astrology",
+        "src/app/api/astrology",
+        "src/components/astrology",
+        "src/swisseph.d.ts"
+      ],
+      "purpose": "Birth chart, transits, returns, progressions, eclipses and lots, computed with the Swiss Ephemeris.",
+      "start": [
+        "src/lib/astrology/foundation/ephe.ts#getSwisseph,swissEphemerisHealth the only door to the star library",
+        "src/lib/astrology/foundation/astrologyService.ts#calculateNatalChart,toChart",
+        "src/lib/astrology/cached.ts#cachedCalculateNatalChart the same with a 30-day cache",
+        "src/lib/astrology/foundation/aspectCore.ts the one aspect rule",
+        "src/lib/astrology/foundation/placeMask.ts#isPlaceUnreliable what may not be shown without time or city",
+        "src/lib/astrology/foundation/shared.ts#UNKNOWN_HOUSE"
+      ],
+      "mustNotBreak": [
+        "Birth time or city not known: no ascendant, no houses, no lots; the house is `UNKNOWN_HOUSE` (0).",
+        "Server only. A page that reaches this code stands in `ENGINE_TRACE_ROUTES` (`next.config.ts`).",
+        "Raise `NATAL_CHART_CACHE_VERSION` in `src/lib/cache/engineVersions.ts` when a chart changes."
+      ],
+      "check": ["`npx vitest run tests/lib/astrology tests/golden` (20 s)"],
+      "traps": [
+        "When the star files are missing, the library quietly uses a rougher model and Chiron disappears; only the log and /api/health/engine tell.",
+        "Ordinary tests get a false star library from `tests/setup.ts`. Real numbers only in files that use `tests/helpers/realEphemeris.ts`.",
+        "Above 66.5 degrees latitude houses switch to Whole Sign.",
+        "The five routes in src/app/api/astrology/advanced have no caller in this repository."
+      ],
+      "guide": "docs/code-map/guides/calculations.md"
+    },
+    {
+      "group": "Calculations",
+      "title": "Dates, clocks and time zones",
+      "paths": ["src/lib/datetime"],
+      "purpose": "Whose clock counts: the moment of a birth, the zone of the visitor, the age.",
+      "start": [
+        "src/lib/datetime/resolveBirthInstant.ts#resolveBirthInstant local time and zone to a real moment",
+        "src/lib/datetime/resolveTimezone.ts#resolveBirthTimezone,resolveViewerTimezone",
+        "src/lib/datetime/dayBasis.ts#resolveDayZone,strictIanaZone on whose clock the calendar counts",
+        "src/lib/datetime/currentAge.ts#currentManAge the one rule for age"
+      ],
+      "mustNotBreak": [
+        "A zone that comes from a cookie goes through `strictIanaZone`: it ends up in cache keys.",
+        "An hour that exists twice means the first one."
+      ],
+      "check": ["`npx vitest run tests/lib/datetime` (7 s)"],
+      "traps": [
+        "When no zone is known, Seoul is used and the log says so. `resolveBirthTimezoneStrict` answers null instead."
+      ],
+      "guide": "docs/code-map/guides/calculations.md"
+    },
+    {
+      "group": "Calculations",
+      "title": "Cities",
+      "paths": ["src/lib/cities", "src/app/api/cities"],
+      "purpose": "The city field: search on the server, names and countries in the browser.",
+      "start": [
+        "src/lib/cities/searchEngine.ts#CitySearchIndex",
+        "src/lib/cities/index.ts#searchCities",
+        "src/app/api/cities/route.ts"
+      ],
+      "mustNotBreak": [
+        "The order: how well the name fits, then population, the own country first."
+      ],
+      "check": ["`npx vitest run tests/lib/cities tests/app/api/cities` (25 s)"],
+      "traps": [
+        "`public/data/cities.min.json` is made by Python: `scripts/build-cities-min.py`, then `scripts/augment-cities-population.py`, always in this order. Do not edit it by hand.",
+        "The workflow build-city-names-kr.yml would undo a later step (population); read the scripts before you run it."
+      ]
+    },
+    {
+      "group": "Calculations",
+      "title": "Words for chart signs, and old calendar tables",
+      "paths": ["src/lib/chart-dictionary", "src/lib/calendar"],
+      "purpose": "Names and meanings of signs, planets and pillars for the screens. src/lib/calendar holds a few tables of the first calendar that others still read.",
+      "start": [
+        "src/lib/chart-dictionary",
+        "src/lib/calendar/constants.ts#SIPSIN_RELATIONS,ELEMENT_RELATIONS",
+        "src/lib/calendar/utils.ts#normalizeElement",
+        "src/lib/calendar/streak.ts days in a row"
+      ],
+      "check": [
+        "`npx vitest run tests/lib/calendar/ tests/app/api/me/streak tests/lib/push` (10 s)"
+      ],
+      "traps": ["Nothing in src/lib/calendar draws the calendar. Go to `src/lib/calendar-engine`."]
+    },
+    {
+      "group": "Calculations",
+      "title": "Zi Wei: the purple star chart",
+      "paths": ["src/lib/ziwei"],
+      "arrivesWith": "claude/ziwei-engine",
+      "purpose": "A second Eastern chart system, engine only.",
+      "start": ["docs/doctrine/ziwei.md"],
+      "check": ["`npx vitest run tests/lib/ziwei`"],
+      "guide": "docs/code-map/guides/calculations.md"
+    },
+    {
+      "group": "Calendar and life flow",
+      "title": "Calendar engine: signals, cells, verdict",
+      "paths": ["src/lib/calendar-engine"],
+      "purpose": "Turns a birth and a range of days into cells. Each file in extractors/ finds one kind of signal; derivers/ say what the signals mean together.",
+      "start": [
+        "src/lib/calendar-engine/index.ts#buildCalendar,makeOptionsKey the whole order of work",
+        "src/lib/calendar-engine/context/build.ts#buildNatalContext the birth",
+        "src/lib/calendar-engine/persistence.ts#getOrBuildMonthCells,getFocusDayCell stored months and days",
+        "src/lib/calendar-engine/derivers/reconcile.ts#reconcileDayTone,reconcileMonthTone the one verdict",
+        "src/lib/calendar-engine/derivers/constants.ts#CALENDAR_BANDS the cut points",
+        "src/lib/calendar-engine/signalTaxonomy.ts#STATIC_NATAL_KINDS signals that never count for a day"
+      ],
+      "mustNotBreak": [
+        "The same birth and day give the same signals and patterns, whatever range was asked. Only the score depends on the range.",
+        "Colour and tone of a day come only from `CALENDAR_BANDS` through `reconcileDayTone`.",
+        "A new option that changes cells goes into `makeOptionsKey`, or two people share a stored month.",
+        "Raise `CALENDAR_ENGINE_VERSION` in `src/lib/cache/engineVersions.ts` when cells change.",
+        "A birth without time or city drops every signal that needs it."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/calendar-engine` (2 minutes); while working: `npx vitest run tests/lib/calendar-engine/rangeInvariance tests/golden/calendar`"
+      ],
+      "traps": [
+        "The score of a range of one day is worthless: rarity is measured inside the range.",
+        "The times of day signals are local time with a \"Z\" glued on, not UTC.",
+        "`scoreToGrade` is another scale and must never colour a day.",
+        "A broken cache shows up as slowness, never as an error."
+      ],
+      "guide": "docs/code-map/guides/calendar.md"
+    },
+    {
+      "group": "Calendar and life flow",
+      "title": "Calendar in plain words",
+      "paths": ["src/lib/calendar-engine/plain"],
+      "purpose": "Makes from the cells what a visitor reads on /calendar: marks, the one line of a day, \"Why this mark\", the file for a phone calendar.",
+      "start": [
+        "src/lib/calendar-engine/plain/buildPlainMonth.ts#buildPlainMonth",
+        "src/lib/calendar-engine/plain/plainWords.ts every label of the screen",
+        "src/lib/calendar-engine/plain/dayCross.ts the rule for the one line; the sentences are in `src/lib/calendar-engine/plain/dayCrossWords.ts`",
+        "src/lib/calendar-engine/plain/dayEvidence.ts the reasons shown for a mark",
+        "src/lib/calendar-engine/plain/plainGloss.ts last step: engine words into simple English"
+      ],
+      "mustNotBreak": [
+        "This folder adds no judgement of its own.",
+        "No Korean or Chinese letters and no engine numbers on the English page.",
+        "Saju and sky agreeing on a day is never called proof: random skies agree on about 39 percent of days."
+      ],
+      "check": ["`npx vitest run tests/lib/calendar-engine/plain` (50 s)"],
+      "traps": [
+        "A new engine wording fails a test until its simple pair stands in `tests/lib/calendar-engine/plain/plainGloss.pairs.json`.",
+        "A change of words needs no new version: finished months are kept per deployment."
+      ],
+      "guide": "docs/code-map/guides/calendar.md"
+    },
+    {
+      "group": "Calendar and life flow",
+      "title": "The page /calendar",
+      "paths": [
+        "src/app/calendar",
+        "src/app/api/calendar",
+        "src/components/calendar/fortune",
+        "src/types/calendar"
+      ],
+      "purpose": "The month calendar with a verdict for each day, the example without own data (/calendar/preview), the explanation (/calendar/how), sharing.",
+      "start": [
+        "src/app/calendar/plainMonthServer.ts#loadPlainMonth builds or fetches a month",
+        "src/app/calendar/assembleTiers.ts#assembleMonthTiers writes tone, sentence and reasons into each day",
+        "src/app/calendar/page.tsx",
+        "src/components/calendar/fortune/FortuneCalendar.tsx the screen; `src/components/calendar/fortune/calendarView.ts` holds its rules",
+        "src/app/api/calendar/month/route.ts other months",
+        "src/app/calendar/dayBasisRequest.ts whose day it is"
+      ],
+      "mustNotBreak": [
+        "\"Today\" is the day of the visitor (cookies dp_tz and dp_basis, else the zone of the address).",
+        "Two births never share a cache key.",
+        "Good and hard days come from the engine; the screen only words them."
+      ],
+      "check": [
+        "`npx vitest run tests/app/calendar tests/app/api/calendar tests/components/calendar` (3.5 minutes; run one file while working)",
+        "In a browser: `npm run test:e2e:calendar`"
+      ],
+      "traps": [
+        "With `CALENDAR_V2` off, the old screen comes back. `src/app/calendar/preview/PreviewClient.tsx`, `src/app/calendar/assembleDayTier.ts` and `src/app/api/calendar/day/route.ts` serve only that: a change there changes nothing people see. The folder share beside that route is alive (\"Share this day\")."
+      ],
+      "guide": "docs/code-map/guides/calendar.md"
+    },
+    {
+      "group": "Calendar and life flow",
+      "title": "The life flow page /destiny, and the old calendar",
+      "paths": ["src/app/destiny", "src/components/calendar"],
+      "purpose": "Long periods of a life as a curve, free. The folders tiers, shell and adapters come from the old five-level calendar. Of its screens only the life level is still shown, but adapters also works for the live calendar.",
+      "start": [
+        "src/app/calendar/loadTierData.ts#loadLifetimeData",
+        "src/app/calendar/assembleLifetime.ts#assembleLifetime",
+        "src/lib/calendar-engine/derivers/lifeCurve.ts the curve",
+        "src/components/calendar/tiers/LifetimeTier.tsx the screen"
+      ],
+      "mustNotBreak": [
+        "The files in src/components/calendar/adapters run on the server and get the date handed in: no clock, no React. `reconcileCellOneLine` in toDay.ts and toMonth.ts also decide what the live /calendar says about a day."
+      ],
+      "check": [
+        "`npx vitest run tests/components/calendar tests/lib/calendar-engine/lifetime` (2 minutes), then open /destiny: the page has no test of its own."
+      ],
+      "traps": [
+        "The page takes its layout from src/app/calendar/layout.tsx.",
+        "DayTier.tsx and MonthTier.tsx and their helpers live only behind `CALENDAR_V2` off (about 7,200 lines with the engine part)."
+      ],
+      "guide": "docs/code-map/guides/calendar.md"
+    },
+    {
+      "group": "Counselors",
+      "title": "Facts for the counselors and reports",
+      "paths": ["src/lib/destiny"],
+      "purpose": "Collects all facts of a birth once (saju and sky) and forms the text block that the destiny counselor's model reads.",
+      "start": [
+        "src/lib/destiny/sajuFacts.ts#collectSajuFacts and `src/lib/destiny/astroFacts.ts`: used by every product",
+        "src/lib/destiny/counselorContext.ts#buildDestinyContext the text for the model",
+        "src/lib/destiny/counselorContextCache.ts#ensureCounselorContext,COUNSELOR_CTX_FORMAT_VERSION",
+        "src/lib/destiny/counselorRequest.ts language, zone and sources of a request",
+        "src/lib/destiny/monthJudgment.ts#judgeLuckRelations supportive, mixed, pressing, steady",
+        "src/lib/destiny/counselorTiming.ts dated sky rows, also for the couple counselor"
+      ],
+      "mustNotBreak": [
+        "The part called `stable` holds nothing that depends on today, on the age or on the sky of now: it is kept for 30 days.",
+        "Dates for the model are always YYYY-MM-DD, never an inclusive \"until\".",
+        "Raise `COUNSELOR_CTX_FORMAT_VERSION` when the text changes, and look at the open branches first: numbers were taken twice before."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/destiny` (1 minute), `npx vitest run tests/lib/counselor tests/lib/prompts` (25 s)"
+      ],
+      "traps": [
+        "The names in `COUNSELOR_SHINSAL_LABEL` must equal the star names of the engine; a wrong one drops the star without an error.",
+        "Calendar and counselor must not contradict each other: `tests/lib/destiny/counselorCalendarParity.test.ts` compares them."
+      ],
+      "guide": "docs/code-map/guides/counselors.md"
+    },
+    {
+      "group": "Counselors",
+      "title": "The destiny chat: route and page",
+      "paths": [
+        "src/app/api/counselor",
+        "src/app/destiny-counselor",
+        "src/components/destiny-map",
+        "src/types/chat.ts"
+      ],
+      "purpose": "The paid chat about one birth: answer as a stream, the kept answer after a lost connection, saved conversations.",
+      "start": [
+        "src/app/api/counselor/realtime/route.ts the header tells the order of the steps",
+        "src/app/destiny-counselor/page.tsx",
+        "src/app/destiny-counselor/useCounselorData.ts the birth data of the page",
+        "src/components/destiny-map/Chat.tsx and `src/components/destiny-map/hooks/useChatApi.ts`",
+        "src/components/destiny-map/chat-panels/ChatInputArea.tsx the input field, also on home, in the couple chat and at the tarot start"
+      ],
+      "mustNotBreak": [
+        "Order: crisis words, credits, claim, charge, stream. The answer goes on when the browser is gone.",
+        "Birth data first, then sign-in, then the question. A blocked question is kept and sent after sign-in.",
+        "`?q=` is taken out of the address, or a reload pays again.",
+        "The browser gives up only when nothing comes for a while (`CHUNK_IDLE_TIMEOUT` in `src/components/destiny-map/chat-constants.ts`): a long answer that keeps coming is not cut off."
+      ],
+      "check": [
+        "`npx vitest run tests/app/api/counselor tests/components/destiny-map tests/app/destiny tests/counselor` (1 minute)"
+      ],
+      "traps": [
+        "The page still sends saju, astro and other blocks with each question; the route reads none of them.",
+        "The history list inside `src/components/destiny-map/Chat.tsx` is never visible; people see CounselorSidebar."
+      ],
+      "guide": "docs/code-map/guides/counselors.md"
+    },
+    {
+      "group": "Counselors",
+      "title": "Shared parts of both chats",
+      "paths": [
+        "src/lib/counselor",
+        "src/lib/chat",
+        "src/components/chat",
+        "src/components/counselor",
+        "src/lib/streaming",
+        "src/lib/text"
+      ],
+      "purpose": "The hook that runs a chat, saving the conversation, error texts, a kept question, reading the stream, cleaning the answer.",
+      "start": [
+        "src/lib/counselor/useCounselorChat.ts#useCounselorChat",
+        "src/lib/counselor/ensureSessionRecord.ts#ensureCounselorSessionRecord the server saves the conversation",
+        "src/lib/counselor/errorMessage.ts#getErrorMessage",
+        "src/lib/chat/pendingChat.ts a question kept over the sign-in",
+        "src/lib/streaming/StreamProcessor.ts reads our stream in the browser",
+        "src/components/chat/ChatBubbleContent.tsx the inside of a bubble",
+        "src/lib/text/stripReportMarkdown.ts one of four cleaning steps"
+      ],
+      "mustNotBreak": [
+        "`?draft=` only fills the field; `?q=` sends by itself and costs a credit.",
+        "The `||FOLLOWUP||` mark stands between an answer and the questions offered after it. Prompt, route and browser share it: change it in all three.",
+        "The order of the cleaning steps in ChatBubbleContent.tsx."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/counselor tests/lib/chat tests/lib/streaming tests/lib/text tests/components/chat tests/components/counselor` (45 s)"
+      ],
+      "traps": [
+        "Two saves at the same moment once made double rows: read docs/COUNSELOR_SESSION_SAVE_RACE_RUNBOOK.md before you change saving."
+      ],
+      "guide": "docs/code-map/guides/counselors.md"
+    },
+    {
+      "group": "Counselors",
+      "title": "Prompts of the chats and the 2027 report",
+      "paths": ["src/lib/prompts"],
+      "purpose": "The instructions for Claude, Korean and English side by side. Tarot has its own in src/lib/tarot.",
+      "start": [
+        "src/lib/prompts/destinyCounselorPrompt.ts#buildDestinyCounselorPrompt",
+        "src/lib/prompts/compatibilityCounselorPrompt.ts#buildCompatibilityCounselorPrompt",
+        "src/lib/prompts/yearReportPrompt.ts#buildYearReportSystemPrompt",
+        "src/lib/prompts/replyLanguage.ts#replyLanguageTurnLine"
+      ],
+      "mustNotBreak": [
+        "Korean and English say the same.",
+        "The model invents nothing: every fact comes from the data block.",
+        "The stable part comes first, or the prompt cache of Anthropic does not work and each answer costs more."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/prompts tests/i18n` (15 s). Then read a real answer: no test can judge the tone."
+      ],
+      "traps": [
+        "The answer follows the language of the question, although the site is English only."
+      ],
+      "guide": "docs/code-map/guides/counselors.md"
+    },
+    {
+      "group": "Counselors",
+      "title": "The door to Claude",
+      "paths": ["src/lib/llm"],
+      "purpose": "Everything that talks to the Anthropic API, by plain HTTP. No other file does.",
+      "start": [
+        "src/lib/llm/claudeSSE.ts#streamClaudeAsSSE what the chat routes use",
+        "src/lib/llm/claude.ts#callClaude,callClaudeStream,callClaudeMessages",
+        "src/lib/config/llm-policy.ts#LLM_POLICY model, length and effort per feature"
+      ],
+      "mustNotBreak": [
+        "Pass `feature`, never a model.",
+        "Either `onComplete` or `onFailure` runs, never both: the refund hangs on it.",
+        "The first message is always one of the visitor. A history that began with an answer gave an error on every fifth question (#1719)."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/llm tests/lib/streaming tests/llm-cost-policy-guard` (25 s, no network)"
+      ],
+      "traps": [
+        "Newer models refuse an answer that is begun for them; long answers go on in another way (`src/lib/llm/continuationSeam.ts`).",
+        "The time limit in a route must be shorter than its `maxDuration`."
+      ],
+      "guide": "docs/code-map/guides/counselors.md"
+    },
+    {
+      "group": "Counselors",
+      "title": "Safety: words of self-harm",
+      "paths": ["src/lib/safety", "src/lib/textGuards.ts"],
+      "purpose": "Finds a cry for help before anything is charged, and answers with telephone numbers instead of the model.",
+      "start": [
+        "src/lib/safety/crisis.ts#isSelfHarm,crisisMessage",
+        "src/lib/safety/crisisPhrases.ts#SELF_HARM_KEYWORDS the words, with the rules for editing at the top",
+        "src/lib/tarot/safety.ts the same for tarot",
+        "src/lib/social/replies/classify.ts comments on social media"
+      ],
+      "mustNotBreak": [
+        "A question like this is never charged and never answered by the model.",
+        "One check for all products. Do not write a second one, and never take a word out of `SELF_HARM_KEYWORDS`."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/safety tests/lib/textGuards tests/app/api/counselor tests/app/api/compatibility tests/app/api/tarot` (1.5 minutes)"
+      ],
+      "traps": [
+        "A word that is too wide stops harmless questions, one that is too narrow misses a person: add examples of both to `tests/lib/safety/crisis.messages.ts` first."
+      ],
+      "guide": "docs/code-map/guides/counselors.md"
+    },
+    {
+      "group": "Two people",
+      "title": "Compatibility: the engine",
+      "paths": ["src/lib/compatibility"],
+      "purpose": "Compares two births in saju and in the sky. Three products use it and share little: the paid chat, the free report, the 78 public zodiac pair pages.",
+      "start": [
+        "src/lib/compatibility/compatCounselorContext.ts#buildCompatCounselorContext the text block for the paid chat",
+        "src/lib/compatibility/compatReport.ts#buildCompatReport numbers of the free report and of the chart window",
+        "src/lib/compatibility/freeReport/buildNarrative.ts#buildFreeCompatNarrative numbers into sentences, in the browser, without a model",
+        "src/lib/compatibility/zodiacCompat.ts#computeZodiacCompat,canonicalPair the pair pages"
+      ],
+      "mustNotBreak": [
+        "Person A and person B are never swapped.",
+        "In saju lines nothing important stands inside parentheses: `stripAux` deletes them before the text goes to the model (#1714).",
+        "The saju half and the sky half may not contradict each other; no score is shown without its reasons."
+      ],
+      "check": ["`npx vitest run tests/lib/compatibility` (16 s)"],
+      "traps": [
+        "`src/lib/compatibility/freeReport/generated.ts` replaces the same entries of `content.ts`: a change in content.ts alone may change nothing on the screen.",
+        "The chat route leaves the sky half out while tests run, so a route test never proves it. `tests/lib/compatibility/compatCounselorContext.real.node.test.ts` does."
+      ],
+      "guide": "docs/code-map/guides/counselors.md"
+    },
+    {
+      "group": "Two people",
+      "title": "Compatibility: pages and routes",
+      "paths": [
+        "src/app/compatibility",
+        "src/app/api/compatibility",
+        "src/components/compatibility"
+      ],
+      "purpose": "The paid couple chat, the free couple report, and a public page for each pair of zodiac animals.",
+      "start": [
+        "src/app/api/compatibility/counselor/route.ts the paid answer",
+        "src/app/compatibility/counselor/page.tsx and `src/app/compatibility/counselor/useCompatCounselorChat.ts`",
+        "src/app/compatibility/free/page.tsx",
+        "src/app/compatibility/zodiac/[pair]/page.tsx"
+      ],
+      "mustNotBreak": [
+        "Same order of money as the destiny chat: crisis words, credits, claim, charge, stream."
+      ],
+      "check": [
+        "`npx vitest run tests/app/compatibility tests/app/api/compatibility tests/components/compatibility` (1.5 minutes)"
+      ],
+      "traps": [
+        "Two people travel in `?persons=`, encoded twice: build that address only with `buildCompatCounselorHref` (`src/app/compatibility/lib/counselorHandoff.ts`).",
+        "The list of recent couples lives only in the browser (compat_recent_pairs_v1)."
+      ],
+      "guide": "docs/code-map/guides/counselors.md"
+    },
+    {
+      "group": "Tarot",
+      "title": "Tarot: cards, draws, prompts, records",
+      "paths": ["src/lib/tarot"],
+      "purpose": "The 78 cards, four spreads, the prompt of a reading, and the saved reading. shareLink.ts serves all products.",
+      "start": [
+        "src/lib/tarot/tarot-spreads-data.ts#tarotThemes,tarotCreditCostFor spreads and the one price rule",
+        "src/lib/tarot/promptShared.ts#TAROT_RULES_EN and `src/lib/tarot/promptBuild.ts`",
+        "src/lib/tarot/drawCardsCache.ts#storeDrawCards the server remembers what it drew",
+        "src/lib/tarot/ensureReadingRecord.ts#ensureTarotReadingRecord the paid reading in the history",
+        "src/lib/tarot/shareLink.ts#createShareLink,getShareLink every /r/ link of the site"
+      ],
+      "mustNotBreak": [
+        "Draw and reading share one number (nonce), and the cards of the server count, not those of the browser.",
+        "The price on the screen is the price charged.",
+        "When no reading can be made, the answer says so. It never invents a meaning.",
+        "The ids of the spreads stay as they are."
+      ],
+      "check": ["`npx vitest run tests/lib/tarot tests/lib/Tarot tests/tarot` (15 s)"],
+      "traps": [
+        "Shared links live only in Redis, for 90 days. If Redis is emptied they are gone.",
+        "In the browser use `src/lib/tarot/cardNameIndex.ts`; `src/lib/tarot/data` weighs about 400 KB."
+      ]
+    },
+    {
+      "group": "Tarot",
+      "title": "Tarot: routes",
+      "paths": ["src/app/api/tarot"],
+      "purpose": "Draw cards, write the reading as a stream (this one is charged), talk on about it, the free card of the day, save and share.",
+      "start": [
+        "src/app/api/tarot/route.ts draws",
+        "src/app/api/tarot/interpret-stream/route.ts the paid reading",
+        "src/app/api/tarot/followup/route.ts",
+        "src/app/api/tarot/daily/route.ts the card of the day, with its own prompt"
+      ],
+      "mustNotBreak": [
+        "Crisis words are looked for before anything is charged.",
+        "The reading is charged once per draw, whatever the browser repeats."
+      ],
+      "check": ["`npx vitest run tests/app/api/tarot tests/paid-routes-money-guards` (30 s)"],
+      "traps": [
+        "A question about a reading costs a credit of its own; the card of the day is free and has its own prompt."
+      ]
+    },
+    {
+      "group": "Tarot",
+      "title": "Tarot: pages",
+      "paths": ["src/app/tarot", "src/components/tarot"],
+      "purpose": "The question chat, choosing cards, the reading, the history, and one public page per card.",
+      "start": [
+        "src/components/tarot/TarotChatScreen.tsx the start screen",
+        "src/app/tarot/[categoryName]/[spreadId]/hooks/useTarotGame.ts the whole reading page",
+        "src/app/tarot/[categoryName]/[spreadId]/hooks/useTarotInterpretation.ts reads the stream",
+        "src/app/tarot/cards/[slug]/page.tsx a public card page"
+      ],
+      "mustNotBreak": [
+        "Chosen cards survive the sign-in.",
+        "The time limit of the browser (70 s) stays longer than the one of the server (60 s)."
+      ],
+      "check": ["`npx vitest run tests/app/tarot tests/components/tarot` (1.5 minutes)"],
+      "traps": [
+        "A reading that broke off is not refunded by the page but by the route: do not add a second refund here."
+      ]
+    },
+    {
+      "group": "Reports and free pages",
+      "title": "The free report /integrated-report",
+      "paths": [
+        "src/app/(main)/integrated-report",
+        "src/components/report",
+        "src/lib/report",
+        "src/app/api/report",
+        "src/app/api/life"
+      ],
+      "purpose": "Saju and birth chart of one person side by side, free. src/lib/report also serves the life page and the chart window of the couple counselor.",
+      "start": [
+        "src/app/(main)/integrated-report/buildReportContext.ts#buildReportContext",
+        "src/components/report/integrated/adapter.ts#natalToReportData,buildCrossRows",
+        "src/lib/report/natalCross.ts#synthesize compares one saju fact with one sky fact",
+        "src/components/report/integrated/IntegratedReport.tsx"
+      ],
+      "mustNotBreak": [
+        "A missing fact gives no row, never a guess.",
+        "Readers under 14 get other words, and some rows are left out (`MINOR_AGE_THRESHOLD`).",
+        "Air signs count as wood in one place only, and the screen still says \"Air\"."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/report tests/app/integrated-report tests/components/report` (25 s)"
+      ],
+      "traps": [
+        "`src/lib/report/local-report-generator.ts` feeds only the chart window of the couple counselor, in spite of its header.",
+        "Every visit computes a whole chart on the server: what is added here is felt at once."
+      ]
+    },
+    {
+      "group": "Reports and free pages",
+      "title": "The paid report \"Your 2027 Calendar\"",
+      "paths": [
+        "src/lib/destiny/yearReport",
+        "src/app/2027",
+        "src/app/year-report",
+        "src/app/api/year-report",
+        "src/components/yearReport"
+      ],
+      "purpose": "The landing page /2027, the free preview, the purchase with credits, and the finished report.",
+      "start": [
+        "src/app/api/year-report/route.ts its header is the best description of a paid route",
+        "src/lib/destiny/yearReport/facts.ts#buildYearReportFacts",
+        "src/lib/destiny/yearReport/calendarModel.ts#buildYearCalendar and `src/lib/destiny/yearReport/calendarView.ts`",
+        "src/lib/destiny/yearReport/validate.ts what a text may not say",
+        "src/lib/destiny/yearReport/service.ts#failYearReportAttempt,settleStaleYearReports",
+        "docs/architecture/year-report.md"
+      ],
+      "mustNotBreak": [
+        "`YEAR_REPORT_STALE_MS` stays longer than the `maxDuration` of the route, or a report is refunded while it is being written.",
+        "One refund per report row. Sold reports stay readable, also with an old schema version and with the sale switched off.",
+        "A field that Claude wrote badly is replaced by our own sentence; the customer never sees an error in the text."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/destiny/yearReport tests/app/api/year-report tests/app/2027 tests/app/year-report tests/components/yearReport` (1.5 minutes)"
+      ],
+      "traps": [
+        "A new reason for failing needs a label in `src/lib/admin/ledgerLabels.ts`; a test looks for it.",
+        "`src/lib/destiny/yearReport/areas.ts` is read by the calendar too.",
+        "The price is one number in the code (`yearReport` in `src/lib/config/creditCosts.ts`), but three tests, a comment in `.env.example` and `docs/architecture/year-report.md` repeat it: search for \"25 credits\" and \"yearReport\" in `tests`."
+      ],
+      "guide": "docs/code-map/guides/money.md"
+    },
+    {
+      "group": "Reports and free pages",
+      "title": "Zodiac fortune of the day, and the page /free",
+      "paths": [
+        "src/lib/fortune",
+        "src/app/fortune",
+        "src/components/fortune",
+        "src/lib/free",
+        "src/app/free"
+      ],
+      "purpose": "One free page per animal and day, the search for one's own animal, and the list of free tools.",
+      "start": [
+        "src/lib/fortune/zodiacDaily.ts#computeZodiacDailyForDate",
+        "src/lib/fortune/viewerZone.ts#resolveFortuneZone whose day it is",
+        "src/lib/fortune/findAnimal.ts#findAnimal",
+        "src/lib/free/freeToolPaths.ts#FREE_TOOL_PATHS"
+      ],
+      "mustNotBreak": [
+        "The animal year begins at Ipchun (about 4 February), not on 1 January.",
+        "The page and the animal picker use the same zone."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/fortune tests/app/fortune tests/components/fortune tests/app/free tests/lib/free` (15 s)"
+      ],
+      "traps": [
+        "The order of `ANIMAL_SLUG_ORDER` and `ZODIAC_ANIMALS` must stay the same. The social posts use this calculation too."
+      ]
+    },
+    {
+      "group": "Reports and free pages",
+      "title": "Blog",
+      "paths": ["src/app/blog", "src/data"],
+      "purpose": "About 150 articles, most of them made by scripts, for search engines.",
+      "start": [
+        "src/data/blog-posts-sync.ts#blogPosts all articles, for the server",
+        "src/data/blog/posts one file per article",
+        "src/app/blog/[slug]/page.tsx",
+        "scripts/blog the generators"
+      ],
+      "mustNotBreak": [
+        "An address that search engines know stays.",
+        "`npm run blog:index` after every change of an article, and commit the result."
+      ],
+      "check": ["`npx vitest run tests/data tests/app/pages-smoke` (10 s)"],
+      "traps": [
+        "`src/data/yearly-fortune-generator.ts` builds the address of the yearly article from the clock of the server: on 1 January it changes, while `public/data/blog/index.json` still names the old one.",
+        "`src/data/blogPostLoader.ts` is for the list in the browser and reads `public/data/blog/index.json`; the server takes all articles from blog-posts-sync.ts."
+      ]
+    },
+    {
+      "group": "Reports and free pages",
+      "title": "Shared links and share pictures",
+      "paths": [
+        "src/app/r",
+        "src/app/shared",
+        "src/app/api/share",
+        "src/lib/share",
+        "src/components/share"
+      ],
+      "purpose": "What a friend sees when somebody shares a result, and the pictures for stories.",
+      "start": [
+        "src/app/r/[token]/page.tsx every shared link",
+        "src/app/r/[token]/opengraph-image.tsx its picture",
+        "src/lib/share/storySafe.ts what may stand on a public picture",
+        "src/lib/share/ogFont.ts#loadOgFonts"
+      ],
+      "mustNotBreak": ["No birth date, birth time, city or full name in a shared link or picture."],
+      "check": [
+        "`npx vitest run tests/lib/share tests/app/r tests/app/api/share tests/components/share` (40 s)"
+      ],
+      "traps": [
+        "The pictures load their fonts from Google while they are drawn; without a network the letters are missing.",
+        "Six routes create links with nearly the same code (calendar day, calendar month, compatibility, life, report, tarot)."
+      ]
+    },
+    {
+      "group": "Social posting",
+      "title": "Social: what the posts say",
+      "paths": ["src/lib/social"],
+      "purpose": "Writes the posts of the day for Threads and Instagram from engine facts, keeps the best of several tries, and throws out what is unsafe or repeated. Everything in this folder that the areas below do not name.",
+      "start": [
+        "docs/social/GROWTH_MONTH.md settings and times; read this first",
+        "src/lib/social/generateDrafts.ts#fillDailyDrafts",
+        "src/lib/social/draftJudge.ts#validateCandidate rules in code, then a judge, then a safety check",
+        "src/lib/social/topicPlan.ts#CALENDAR_ANGLES",
+        "src/lib/social/publicTextRules.ts#copySafetyHits words that may never go out"
+      ],
+      "mustNotBreak": [
+        "Facts come only from the engine. The same day gives the same subject.",
+        "An answer of the judge that cannot be read means \"no\".",
+        "The positions in `CALENDAR_ANGLES` are ids: never delete an entry, mark it `retired: true`.",
+        "Add good and bad sentences to `tests/lib/social/copySafety.golden.test.ts` before you change a word rule."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/social/copySafety tests/lib/social/generateDrafts tests/lib/social/draftJudge tests/lib/social/series tests/lib/social/repeatGuard` (1 minute). All of social: `npx vitest run tests/lib/social` (4.5 minutes)."
+      ],
+      "traps": [
+        "\"No post\" can be right: a repeated subject (3 days) or text (7 days) is skipped on purpose.",
+        "`src/lib/social/holidays.ts` knows the Lunar New Year only for 2027 and 2028. `src/lib/social/series.ts` has fixed dates."
+      ],
+      "guide": "docs/code-map/guides/social.md"
+    },
+    {
+      "group": "Social posting",
+      "title": "Social: schedule, posting once, pause",
+      "paths": [
+        "src/lib/social/publish",
+        "src/lib/social/schedule.ts",
+        "src/lib/social/draftStore.ts",
+        "src/lib/social/dayKey.ts",
+        "src/lib/social/pause.ts",
+        "src/lib/social/status.ts",
+        "src/lib/social/selfLinkReply.ts",
+        "src/lib/social/types.ts"
+      ],
+      "purpose": "Which draft goes out in which run, posted exactly once, and a way for the owner to stop everything.",
+      "start": [
+        "src/lib/social/publish/index.ts#publishAndRecord the only door for posts; Stories (`src/lib/social/stories.ts`) and answers have their own",
+        "src/lib/social/schedule.ts#PUBLISH_SLOT_HOURS_UTC",
+        "src/lib/social/draftStore.ts#mutateDrafts",
+        "src/lib/social/dayKey.ts#SOCIAL_DAY_TIMEZONE the day of New York counts",
+        "src/lib/social/pause.ts#isPaused"
+      ],
+      "mustNotBreak": [
+        "Lock, read again, look for the mark, post, write the mark first, then the draft.",
+        "When it is not certain that a post went out, it is never tried again by itself.",
+        "The hours here equal those in `vercel.json` (a test compares them).",
+        "No Korean letter goes out: `englishOnlyProblem` runs on every way.",
+        "Every change of a draft goes through `mutateDrafts`."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/social/publish tests/lib/social/schedule tests/lib/social/draftStore tests/lib/social/pause tests/config/vercelCrons` (15 s)"
+      ],
+      "traps": ["When Redis cannot be read, posting counts as paused; writing drafts does not."],
+      "guide": "docs/code-map/guides/social.md"
+    },
+    {
+      "group": "Social posting",
+      "title": "Social: what Claude may cost",
+      "paths": ["src/lib/social/spend.ts", "src/lib/social/llm.ts"],
+      "purpose": "A ledger per month in Redis that keeps social text under 200 dollars.",
+      "start": [
+        "src/lib/social/spend.ts#SOCIAL_BUDGET_CAP_USD the header explains every number",
+        "src/lib/social/llm.ts#callSocialClaude"
+      ],
+      "mustNotBreak": [
+        "Reserve before the call, settle after it.",
+        "A setting can only lower a limit. Without Redis the answer is \"off\", never \"no limit\".",
+        "Every social call to Claude goes through `src/lib/social/llm.ts` (a test looks for others)."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/social/spend tests/lib/social/llm tests/llm-cost-policy-guard` (10 s)"
+      ],
+      "traps": [
+        "\"boost\" means three things: permission to think longer (spend.ts), the model for that (llm.ts), and \"this post deserves a paid ad\" (boost.ts)."
+      ],
+      "guide": "docs/code-map/guides/social.md"
+    },
+    {
+      "group": "Social posting",
+      "title": "Social: comments and people in danger",
+      "paths": ["src/lib/social/replies", "src/lib/social/crisisReplyTemplate.ts"],
+      "purpose": "Reads comments, answers harmless ones, hides spam, and tells the owner at once when somebody sounds in danger.",
+      "start": [
+        "src/lib/social/replies/runReplies.ts#runReplies",
+        "src/lib/social/replies/classify.ts#deterministicVerdict",
+        "src/lib/social/replies/crisisAlert.ts#sendCrisisAlert"
+      ],
+      "mustNotBreak": [
+        "The bot never answers a comment about self-harm. A person does, with `src/lib/social/crisisReplyTemplate.ts`.",
+        "That search runs also while answers are switched off.",
+        "No comment text is stored or sent in the alert."
+      ],
+      "check": ["`npx vitest run tests/lib/social/replies` (10 s)"],
+      "traps": [
+        "Compare the field names marked UNVERIFIED in the code with a real answer of Meta before you build on them."
+      ],
+      "guide": "docs/code-map/guides/social.md"
+    },
+    {
+      "group": "Social posting",
+      "title": "Social: the assistant in the admin",
+      "paths": ["src/lib/social/agent"],
+      "purpose": "The chat in /admin/agent. It reads the state, drafts texts and prepares actions; a person confirms every post.",
+      "start": [
+        "docs/social/AGENT.md",
+        "src/lib/social/agent/loop.ts#runAgentTurn",
+        "src/lib/social/agent/tools.ts#PROMPT_HASH",
+        "src/lib/social/agent/cards.ts#confirmCard"
+      ],
+      "mustNotBreak": [
+        "Posting happens only in `confirmCard`, after a click.",
+        "Text from outside is marked as untrusted, and after it the assistant may do less.",
+        "A change in tools.ts or systemPrompt.ts changes `PROMPT_HASH` and closes all open conversations. That is allowed, but do it on purpose."
+      ],
+      "check": ["`npx vitest run tests/lib/social/agent tests/app/api/admin/social` (20 s)"],
+      "traps": [
+        "`src/lib/social/agent/contract.ts` imports nothing, because the browser reads it too."
+      ],
+      "guide": "docs/code-map/guides/social.md"
+    },
+    {
+      "group": "Social posting",
+      "title": "Social: pictures, stories, short videos",
+      "paths": [
+        "src/lib/social/cardDesign",
+        "src/lib/social/cardImageUrl.ts",
+        "src/lib/social/inkArt.ts",
+        "src/lib/social/aiImage.ts",
+        "src/lib/social/drawnText.ts",
+        "src/lib/social/visualText.ts",
+        "src/lib/social/visuals.ts",
+        "src/lib/social/video.ts",
+        "src/lib/social/shortVideoKit.ts",
+        "src/lib/social/shortVideoCopy.ts",
+        "src/lib/social/stories.ts",
+        "src/app/api/social"
+      ],
+      "purpose": "Draws the ink cards for posts and stories, builds carousels and moving clips, and a kit for videos the owner uploads by hand.",
+      "start": [
+        "src/app/api/social/card/route.tsx the address of every picture",
+        "src/lib/social/cardDesign/ink/request.tsx address to card",
+        "src/lib/social/cardDesign/ink/layouts.tsx read the rules in its header first",
+        "src/lib/social/visuals.ts carousels and clips",
+        "src/lib/social/stories.ts#runIgStories"
+      ],
+      "mustNotBreak": [
+        "The text is checked exactly as it is drawn (`src/lib/social/cardDesign/ink/drawnCopy.ts`).",
+        "One animal per zodiac picture. Instagram needs JPEG.",
+        "The picture route loads pictures only from our own store (`isAllowedCardBg`)."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/social/cardDesign tests/lib/social/visuals tests/lib/social/video tests/lib/social/stories tests/app/api/social` (1 minute). Then look at a picture: /api/social/card with a local server."
+      ],
+      "traps": [
+        "Fonts, widths and the small tarot signs are made by `scripts/social`. Do not edit them.",
+        "Without `BLOB_READ_WRITE_TOKEN` a clip is skipped without an error."
+      ],
+      "guide": "docs/code-map/guides/social.md"
+    },
+    {
+      "group": "Social posting",
+      "title": "Social: results and learning",
+      "paths": [
+        "src/lib/social/insights.ts",
+        "src/lib/social/threadsAccount.ts",
+        "src/lib/social/clicks.ts",
+        "src/lib/social/learn.ts",
+        "src/lib/social/weeklyBrief.ts",
+        "src/lib/social/boost.ts",
+        "src/lib/social/direction.ts"
+      ],
+      "purpose": "Reads the numbers back, writes a short playbook for the next posts, and a weekly summary for the owner.",
+      "start": [
+        "src/lib/social/learn.ts#learningEnabled",
+        "src/lib/social/insights.ts#refreshMetricsForDate",
+        "src/lib/social/weeklyBrief.ts#buildWeeklyBrief"
+      ],
+      "mustNotBreak": [
+        "The playbook needs ten posts with numbers, and every line names its evidence.",
+        "New numbers are added to old ones, never put in their place."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/social/learn tests/lib/social/insights tests/lib/social/weeklyBrief tests/lib/social/threadsAccount tests/lib/social/boost` (10 s)"
+      ],
+      "traps": ["When Meta renames a number, it looks like \"no data\", not like an error."],
+      "guide": "docs/code-map/guides/social.md"
+    },
+    {
+      "group": "Social posting",
+      "title": "Social: the two logins",
+      "paths": ["src/lib/social/igToken.ts", "src/lib/social/threadsToken.ts"],
+      "purpose": "Keeps the logins for Instagram and Threads alive and encrypted in Redis.",
+      "start": [
+        "src/lib/social/threadsToken.ts#refreshThreadsToken",
+        "src/lib/social/igToken.ts#refreshIgToken"
+      ],
+      "mustNotBreak": ["A login that is not renewed for 60 days dies, and all posting stops."],
+      "check": [
+        "No test covers these two files. After a change, look at the last run in /admin/automation."
+      ],
+      "traps": ["The two files are twins: a repair in one belongs into the other too."],
+      "guide": "docs/code-map/guides/social.md"
+    },
+    {
+      "group": "Owner's console, jobs, numbers",
+      "title": "Admin: pages and routes",
+      "paths": ["src/app/admin", "src/app/api/admin", "src/lib/admin"],
+      "purpose": "The console of the owner, in Korean on purpose: customers, money, visitors, social posts, jobs.",
+      "start": [
+        "src/app/admin/AdminNav.tsx#NAV_GROUPS the menu",
+        "src/app/admin/layout.tsx the lock of every admin page",
+        "src/app/admin/reconcile/ReconcileClient.tsx somebody paid and got no credits: look, then give",
+        "src/lib/admin/realUser.ts#realUserWhere who counts as a customer",
+        "src/lib/admin/businessDay.ts#BUSINESS_TIME_ZONE when a day begins (Seoul)",
+        "src/lib/admin/ledgerLabels.ts#TX_REASON_LABEL words for the reasons in the ledger"
+      ],
+      "mustNotBreak": [
+        "Every route here calls `createAdminGuard`.",
+        "Every count of customers uses `realUserWhere`: the user table holds tens of thousands of empty rows.",
+        "Money actions write a line into the audit log.",
+        "`HANDLED_STRIPE_EVENT_TYPES` in `src/lib/admin/stripeEvents.ts` equals what the Stripe webhook handles."
+      ],
+      "check": [
+        "`npx vitest run tests/app/admin tests/app/api/admin tests/lib/admin` (2 to 3 minutes; run one file while working)"
+      ],
+      "traps": [
+        "`src/app/admin/refunds/RefundClient.tsx` and `src/app/admin/grant-credits/GrantCreditsClient.tsx` are the living forms, although their pages only send on.",
+        "Amounts from Stripe are in the smallest unit: use `src/app/admin/stripeAmount.ts` ($9.99 once showed as 999 won).",
+        "Opening /admin/visitors can change the database: the route adds missing columns."
+      ],
+      "guide": "docs/code-map/guides/money.md"
+    },
+    {
+      "group": "Owner's console, jobs, numbers",
+      "title": "Scheduled jobs",
+      "paths": ["src/app/api/cron"],
+      "purpose": "What runs without anybody pressing a button. The list with times stands above.",
+      "start": [
+        "vercel.json the times",
+        "src/app/api/cron/ig-token-refresh/route.ts the shortest one, good to copy",
+        "src/app/admin/automation shows the last runs"
+      ],
+      "mustNotBreak": [
+        "Every job compares `CRON_SECRET` with `timingSafeCompare` and refuses without it.",
+        "A job that sends or pays must bear being called twice: see `publishAndRecord` and `settleStaleYearReports`."
+      ],
+      "check": [
+        "`npx vitest run tests/app/api/cron tests/config/vercelCrons tests/route-protection-guard` (40 s)"
+      ],
+      "traps": [
+        "A job more often than the plan of Vercel allows blocks every deployment.",
+        "The settlement of the 2027 report runs also while the sale is off: people have paid."
+      ]
+    },
+    {
+      "group": "Owner's console, jobs, numbers",
+      "title": "Web push, offline page, install hint",
+      "paths": [
+        "src/lib/push",
+        "src/lib/pwa",
+        "src/components/push",
+        "src/components/pwa",
+        "src/app/offline"
+      ],
+      "purpose": "Messages to phones and browsers, and what the site shows without a network.",
+      "start": [
+        "public/push-sw.js the only service worker",
+        "src/lib/push/sender.ts#sendPushToTargets",
+        "src/lib/push/keyDay.ts#buildKeyDayPayload \"a big day for you\"",
+        "src/app/offline/route.ts the page without a network"
+      ],
+      "mustNotBreak": [
+        "/push-sw.js keeps its address.",
+        "Raise `OFFLINE_CACHE` in public/push-sw.js when the offline page changes, or phones keep the old one."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/push tests/lib/pwa tests/components/push tests/components/pwa tests/app/offline` (12 s)"
+      ],
+      "traps": [
+        "Without the VAPID keys the push jobs answer 503.",
+        "While developing, every service worker is removed at each visit."
+      ]
+    },
+    {
+      "group": "Owner's console, jobs, numbers",
+      "title": "Counting visitors and steps",
+      "paths": [
+        "src/lib/metrics",
+        "src/lib/metrics.ts",
+        "src/lib/analytics",
+        "src/lib/funnel",
+        "src/lib/performance",
+        "src/components/analytics",
+        "src/components/performance",
+        "src/app/api/track",
+        "src/types/analytics.d.ts"
+      ],
+      "purpose": "How many people come, from where, and where they stop. Google Analytics and Clarity only after a yes; our own counter always.",
+      "start": [
+        "src/components/analytics/VisitorBeacon.tsx our own counter",
+        "src/lib/metrics/trackFunnelEvent.ts sends a step from the browser",
+        "src/lib/metrics/funnelEventTypes.ts names of the steps",
+        "src/lib/analytics/redactPageUrl.ts takes personal parts out of an address",
+        "src/lib/funnel/counselorSuggestions.ts"
+      ],
+      "mustNotBreak": [
+        "No birth data, name or question in a counted address: a new personal query word goes into `src/lib/analytics/redactPageUrl.ts`.",
+        "A new step stands in the list of names and in the allow list of its route."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/metrics tests/lib/analytics tests/lib/funnel tests/app/api/track tests/components/analytics` (15 s)"
+      ],
+      "traps": [
+        "`@/lib/metrics` is the file (counters in memory, gone at every restart). The folder is `@/lib/metrics/index` or a file in it.",
+        "\"Not available\" is not zero: `src/lib/metrics/shareCounts.ts` says which of the two it is."
+      ]
+    },
+    {
+      "group": "Owner's console, jobs, numbers",
+      "title": "Errors, logs, health checks",
+      "paths": [
+        "src/lib/telemetry.ts",
+        "src/lib/logger.ts",
+        "src/lib/logger",
+        "src/lib/ops",
+        "src/instrumentation.ts",
+        "src/instrumentation-client.ts",
+        "src/app/api/health",
+        "src/app/api/db-ping"
+      ],
+      "purpose": "Log lines, errors to Sentry, GitHub issues made from them, and two addresses that say whether the star library and the database work.",
+      "start": [
+        "src/lib/logger.ts#logger instead of console",
+        "src/lib/telemetry.ts#captureException",
+        "src/lib/ops/githubIssue.ts"
+      ],
+      "mustNotBreak": [
+        "Never call `logger.error` inside `captureException` or `captureServerError`: that endless loop once froze the server.",
+        "No birth data, question, mail address or token in a log line."
+      ],
+      "check": ["`npx vitest run tests/lib/logger tests/lib/telemetry tests/lib/ops` (10 s)"],
+      "traps": [
+        "Without `AUTOFIX_GITHUB_REPO` and `AUTOFIX_GITHUB_TOKEN` no issue is made and nothing says so."
+      ]
+    },
+    {
+      "group": "Frame, looks and words",
+      "title": "The frame of every page",
+      "paths": [
+        "src/app/layout.tsx",
+        "src/app/ClientProviders.tsx",
+        "src/app/error.tsx",
+        "src/app/global-error.tsx",
+        "src/app/not-found.tsx",
+        "src/contexts",
+        "src/components/ui",
+        "src/components/providers",
+        "src/components/ErrorBoundary.tsx",
+        "src/components/PrefetchLinks.tsx",
+        "src/components/common"
+      ],
+      "purpose": "Header, menu, footer, sky, windows for \"no credits\" and \"please sign in\", error pages, small shared parts.",
+      "start": [
+        "src/app/layout.tsx and `src/app/ClientProviders.tsx`",
+        "src/components/ui/GlobalHeader.tsx and `src/components/ui/headerTheme.ts`",
+        "src/contexts/CreditModalContext.tsx",
+        "src/components/ui/ErrorScreen.tsx the one error page"
+      ],
+      "mustNotBreak": [
+        "A new page is looked up in three lists: `GlobalHeader.tsx` (no header), `headerTheme.ts` (light pages), `Footer.tsx` (no footer).",
+        "State that is set right after loading stays inside a transition, or the loading screen flashes (#1738, #1741).",
+        "After buying, people come back to the page they left."
+      ],
+      "check": [
+        "`npx vitest run tests/components/ui tests/contexts tests/app/ClientProviders tests/a11y` (1.5 minutes)"
+      ],
+      "traps": [
+        "A paid call made with plain `fetch` opens no window. Use `apiFetch`.",
+        "src/components/ui/BackButton.tsx shows nothing, on purpose.",
+        "No test looks at the looks: compare pictures at 390 and 1440 pixels."
+      ]
+    },
+    {
+      "group": "Frame, looks and words",
+      "title": "New shared parts of the site",
+      "paths": ["src/components/site"],
+      "arrivesWith": "claude/site-unify",
+      "purpose": "The one set of parts, colours and fonts for all pages.",
+      "start": ["src/components/site"],
+      "check": ["`npx vitest run tests/components/site`"]
+    },
+    {
+      "group": "Frame, looks and words",
+      "title": "Styles and fonts",
+      "paths": ["src/app/globals.css", "src/styles", "src/app/fonts"],
+      "purpose": "Rules that reach every page. Most parts have their own `*.module.css` beside them.",
+      "start": ["src/app/globals.css", "src/styles/z-index.css what lies above what"],
+      "mustNotBreak": [
+        "The rule for buttons on phones, with its three `:not()` parts, belongs together with the blocks that undo it and with `tests/app/2027/yearLandingCss.test.ts`.",
+        "Cards at the bottom step aside through `data-bottom-card`, `data-composer-typing` and `data-bottom-overlay`.",
+        "Fonts stay in the repository: a build must not need Google."
+      ],
+      "check": [
+        "`npx vitest run tests/app/2027/yearLandingCss tests/components/consent tests/hooks` (15 s), then look at a phone width"
+      ],
+      "traps": [
+        "On phones a class name that contains fade, slide or scale gets a transform; a fixed part inside it then stands in the wrong place.",
+        "Tailwind reads only src/app and src/components: class names written in src/lib get no style."
+      ]
+    },
+    {
+      "group": "Frame, looks and words",
+      "title": "Home and the birth form",
+      "paths": ["src/app/(main)", "src/components/birth"],
+      "purpose": "The start page, and the form that asks for a birth before a personal page.",
+      "start": [
+        "src/app/(main)/MainPageClient.tsx",
+        "src/app/(main)/birthInfoStorage.ts the one place for birth data in the browser",
+        "src/components/birth/BirthGate.tsx asks before a personal page"
+      ],
+      "mustNotBreak": [
+        "`birthInfoFromQuery` and `buildReportBirthQuery` stay exact opposites.",
+        "A page that failed is remembered for 30 minutes, or the gate sends people round in a circle."
+      ],
+      "check": [
+        "`npx vitest run tests/app/MainPageClient tests/app/birthInfoStorage tests/components/birth` (15 s)"
+      ],
+      "traps": [
+        "Some words must not be visible on the home page in CI: read `scripts/check-ssr-placeholders.mjs` before you change its text."
+      ]
+    },
+    {
+      "group": "Frame, looks and words",
+      "title": "Information pages",
+      "paths": ["src/app/about", "src/app/faq", "src/app/contact", "src/app/api-docs"],
+      "purpose": "About, questions and answers, contact. /api-docs shows a list of routes.",
+      "start": [
+        "src/app/about/page.tsx",
+        "src/app/faq/page.tsx",
+        "src/lib/config/contact.ts#SUPPORT_EMAIL the only mail address to show"
+      ],
+      "mustNotBreak": [
+        "A claim on these pages is true in the code. Look it up before you write it."
+      ],
+      "check": [
+        "`npx vitest run tests/app/faq tests/components/seo tests/app/pages-smoke` (10 s). No test opens /about or /contact."
+      ],
+      "traps": [
+        "`public/openapi.json`, shown on /api-docs, names addresses that do not exist.",
+        "The questions stand twice: on the page, and as a short list for search engines in `src/app/faq/layout.tsx`. No test compares the two."
+      ]
+    },
+    {
+      "group": "Frame, looks and words",
+      "title": "Languages",
+      "paths": ["src/i18n", "src/lib/i18n"],
+      "purpose": "Korean and English, and the switch that keeps the site English only.",
+      "start": [
+        "src/i18n/localeSwitch.ts#KO_SWITCH,enabledLocale,chatReplyLang `KO_SWITCH` is the line to change; the rest of the code reads it as `KO_ENABLED`",
+        "src/i18n/I18nProvider.tsx",
+        "src/i18n/locales"
+      ],
+      "mustNotBreak": [
+        "Every choice of language goes through `enabledLocale`. Only the answer in a chat may differ (`chatReplyLang`).",
+        "The Korean and the English file hold the same keys."
+      ],
+      "check": [
+        "`npx vitest run tests/i18n tests/proxy.enOnly` (10 s) and `npm run lint:mojibake`"
+      ],
+      "traps": [
+        "Most of the keys are asked for by nobody, and a key that does not exist shows its English fallback: a wrong key is not seen while the site is English.",
+        "On the server only some of the files are loaded; any other key turns into a made-up label."
+      ]
+    },
+    {
+      "group": "Frame, looks and words",
+      "title": "Search engines",
+      "paths": [
+        "src/components/seo",
+        "src/lib/seo",
+        "src/app/sitemap.ts",
+        "src/app/robots.ts",
+        "src/app/indexnow.txt"
+      ],
+      "purpose": "Titles, descriptions, data for search engines, the list of addresses.",
+      "start": ["src/components/seo/SEO.tsx", "src/app/sitemap.ts"],
+      "mustNotBreak": [
+        "/logo.png, /og-image.png and /og-card-v2.png keep their names.",
+        "Each page has one canonical address."
+      ],
+      "check": ["`npx vitest run tests/components/seo tests/lib/seo tests/app/sitemap` (10 s)"],
+      "traps": [
+        "The questions and answers for /about in SEO.tsx go to search engines but stand nowhere on the page."
+      ]
+    },
+    {
+      "group": "Frame, looks and words",
+      "title": "Shared browser behaviour",
+      "paths": ["src/hooks"],
+      "purpose": "Focus in windows, the keyboard on phones, scrolling, a reload after a deployment, the city field.",
+      "start": [
+        "src/hooks/useFocusTrap.ts",
+        "src/hooks/useKeyboardInset.ts",
+        "src/hooks/useStaleChunkReload.ts",
+        "src/hooks/useCityAutocomplete.ts"
+      ],
+      "mustNotBreak": [
+        "`useStaleChunkReload` reloads a broken page once, never twice within 30 seconds."
+      ],
+      "check": ["`npx vitest run tests/hooks` (10 s)"],
+      "traps": [
+        "`useMyCircle.ts` is only a type.",
+        "`useLowEndDevice` hides effects on weak devices: two computers may show different pages."
+      ]
+    },
+    {
+      "group": "Frame, looks and words",
+      "title": "Logo and loading screens",
+      "paths": ["src/components/branding"],
+      "purpose": "The logo and what people see while a page loads.",
+      "start": [
+        "src/components/branding/BrandSplash.tsx",
+        "src/components/branding/CounselorLoading.tsx"
+      ],
+      "mustNotBreak": ["A loading screen is as light or dark as the page after it."],
+      "check": ["No test: open the page with a slow network."]
+    },
+    {
+      "group": "Ground",
+      "title": "Database",
+      "paths": ["prisma", "prisma.config.ts", "src/lib/db"],
+      "purpose": "The tables, their history, and the one database client.",
+      "start": [
+        "prisma/schema.prisma",
+        "src/lib/db/prisma.ts#prisma",
+        "src/lib/db/retry.ts#withDbRetry",
+        "src/lib/db/dataRetention.ts#RETENTION how long rows are kept",
+        "scripts/prisma-schema-verify.js looks at the real database at every deployment"
+      ],
+      "mustNotBreak": [
+        "Never edit a migration that has run. A new column is optional or has a default, because old code runs beside new code for a while.",
+        "A big index is made by hand with CONCURRENTLY first (docs/DEPLOYMENT.md).",
+        "No column is removed while a stored row or an open branch may need it."
+      ],
+      "check": ["`npx vitest run tests/lib/db tests/database` (10 s) and `npx prisma validate`"],
+      "traps": [
+        "Migrations run by themselves at every deployment (`npm run vercel-build`).",
+        "Many columns are left over from old plans (monthly, used, compatibility, followUp)."
+      ]
+    },
+    {
+      "group": "Ground",
+      "title": "Cache, limits, calls to the outside",
+      "paths": [
+        "src/lib/cache",
+        "src/lib/rateLimit.ts",
+        "src/lib/request-ip.ts",
+        "src/lib/http.ts"
+      ],
+      "purpose": "Redis with its keys and versions, limits per visitor, the address of a visitor, fetch with a time limit.",
+      "start": [
+        "src/lib/cache/redis-cache.ts#cacheGet,cacheSet",
+        "src/lib/cache/engineVersions.ts all version numbers of stored results",
+        "src/lib/rateLimit.ts#rateLimit",
+        "src/lib/request-ip.ts#getClientIp",
+        "src/lib/http.ts#fetchWithRetry"
+      ],
+      "mustNotBreak": [
+        "A changed result needs a new version number, or people see the old one for up to 30 days."
+      ],
+      "check": [
+        "`npx vitest run tests/lib/cache tests/redisCache tests/lib/redis-cache tests/lib/rateLimit tests/lib/request-ip tests/lib/http` (20 s)"
+      ],
+      "traps": [
+        "Without Redis nothing is kept and nothing complains: pages are only slow.",
+        "`fetchWithRetry` repeats a POST too."
+      ]
+    },
+    {
+      "group": "Ground",
+      "title": "Small helpers and shared types",
+      "paths": [
+        "src/lib/utils",
+        "src/lib/utils.ts",
+        "src/lib/constants",
+        "src/lib/validation",
+        "src/types"
+      ],
+      "purpose": "Small functions without a home elsewhere. Look here before you write a new one.",
+      "start": [
+        "src/lib/utils",
+        "src/lib/constants/api-limits.ts",
+        "src/lib/validation/patterns.ts"
+      ],
+      "check": ["`npx vitest run tests/lib/utils tests/lib/constants tests/lib/validation` (10 s)"],
+      "traps": [
+        "`@/lib/utils` is the file src/lib/utils.ts, not the folder.",
+        "src/types/saju-api.ts describes the answer of /api/saju, which outside callers may read."
+      ]
+    },
+    {
+      "group": "Around the code",
+      "title": "Tests",
+      "paths": ["tests", "vitest.config.ts", "tsconfig.test.json"],
+      "purpose": "Unit tests, the golden files, and guards that read the source.",
+      "start": [
+        "tests/setup.ts what is false in every test",
+        "tests/helpers/realEphemeris.ts real star files",
+        "tests/route-protection-guard.test.ts and `tests/paid-routes-money-guards.test.ts`: two of the guards",
+        "docs/TESTING_AND_GUARDRAILS.md"
+      ],
+      "mustNotBreak": [
+        "A golden file changes only together with a reason and a new version number."
+      ],
+      "check": ["`npm run check:changed` finds the tests of your change (3 to 8 minutes)"],
+      "traps": [
+        "Files in tests are not type-checked.",
+        "vitest looks for a part of a path: a wrong name among several is silently ignored."
+      ],
+      "guide": "docs/code-map/guides/tests.md"
+    },
+    {
+      "group": "Around the code",
+      "title": "Browser tests",
+      "paths": [
+        "e2e",
+        "playwright.config.ts",
+        "playwright.ci.config.ts",
+        "playwright.calendar.config.ts"
+      ],
+      "purpose": "Playwright. The folder critical-flows holds the ways to money.",
+      "start": ["e2e/critical-flows", "playwright.ci.config.ts what runs on a pull request"],
+      "check": [
+        "`npm run test:e2e:calendar` for the calendar; `npx playwright test -c playwright.ci.config.ts` after a build"
+      ],
+      "traps": [
+        "On a pull request only the smoke file and the Stripe checkout file can stop the merge; three sets about layout run too but only warn. All others run by hand."
+      ],
+      "guide": "docs/code-map/guides/tests.md"
+    },
+    {
+      "group": "Around the code",
+      "title": "Scripts",
+      "paths": ["scripts"],
+      "purpose": "Checks, generators, and tools for the database and for money.",
+      "start": [
+        "package.json which name runs which script",
+        "scripts/README.md the tools that are started by hand, and what they need",
+        "scripts/check-changed.ts the check for daily work",
+        "scripts/docs/generate.ts fills the generated parts of docs",
+        "scripts/validate-env.js are the settings complete? (`npm run check:env`)"
+      ],
+      "mustNotBreak": ["`npm run vercel-build` runs on every deployment and changes the database."],
+      "check": ["`npx vitest run tests/scripts tests/docs` (30 s)"],
+      "traps": [
+        "Scripts are not type-checked in CI.",
+        "Files with \"generated\" in the name or header are made by a script: change the script."
+      ]
+    },
+    {
+      "group": "Around the code",
+      "title": "Checks on GitHub and before a commit",
+      "paths": [".github", ".husky", "eslint-rules", "eslint.config.mjs", "knip.json"],
+      "purpose": "What must be green before a pull request is merged.",
+      "start": [
+        ".github/workflows/pr-checks.yml the only full proof for a pull request",
+        ".husky/pre-commit",
+        "eslint-rules/api-route-protection.mjs every route needs a guard"
+      ],
+      "mustNotBreak": ["Merging to main deploys to production."],
+      "check": ["`npx vitest run tests/workflows` (5 s)"],
+      "traps": [
+        "The title of a pull request must look like `feat(calendar): ...`, or the check fails.",
+        "A changed file outside scripts may not hold `console.log` anywhere, also not in an old line.",
+        "deploy-production.yml, slo-report.yml and the load tests prove nothing about a change."
+      ]
+    },
+    {
+      "group": "Around the code",
+      "title": "Files served as they are",
+      "paths": ["public"],
+      "purpose": "Pictures of the cards, icons, the list of cities, star files, the service worker.",
+      "start": ["public/manifest.json", "public/ephe the star files", "public/push-sw.js"],
+      "mustNotBreak": [
+        "Browsers keep these files for a year: a changed picture needs a new name.",
+        "public/ephe is needed on the server in production."
+      ],
+      "check": ["`npx vitest run tests/lib/pwa`, then open the file in a browser"],
+      "traps": [
+        "`public/data/cities.min.json` and `public/pdf.worker.min.mjs` are made by scripts."
+      ]
+    },
+    {
+      "group": "Around the code",
+      "title": "Documents",
+      "paths": ["docs"],
+      "purpose": "docs/archive is history: do not work from it.",
+      "start": [
+        "docs/DOCS_INDEX.md",
+        "docs/REFACTOR_PLAN.md what is still double or confusing, and the order to repair it",
+        "docs/reference/api-routes.md every route, made by a script"
+      ],
+      "check": [
+        "`npm run docs:sync` after a change of routes, prices, orbs or this map; `npx vitest run tests/docs`"
+      ],
+      "traps": [
+        "Text between `gen:` marks is made by `scripts/docs/generate.ts`. Your change there is lost."
+      ]
+    },
+    {
+      "group": "Around the code",
+      "title": "Phone app shell",
+      "paths": ["android", "capacitor.config.ts"],
+      "purpose": "An Android shell that opens the live site. Not in a store.",
+      "start": ["capacitor.config.ts"],
+      "check": ["It cannot be built here."]
+    }
+  ],
+  "unreached": [
+    {
+      "path": "src/components/common/ErrorBoundary/ErrorBoundary.module.css",
+      "why": "left over; the looks belong to the branch that rebuilds them",
+      "goesWith": "claude/site-unify"
+    },
+    {
+      "path": "src/components/ui/Card.module.css",
+      "why": "left over; the looks belong to the branch that rebuilds them",
+      "goesWith": "claude/site-unify"
+    },
+    {
+      "path": "src/lib/ziwei",
+      "why": "a finished engine that no page uses yet",
+      "goesWith": "claude/ziwei-engine"
+    }
+  ],
+  "envNotInExample": [
+    {
+      "name": "NODE_ENV",
+      "why": "set by Node and Next.js"
+    },
+    {
+      "name": "NEXT_RUNTIME",
+      "why": "set by Next.js"
+    },
+    {
+      "name": "NEXT_DIST_DIR",
+      "why": "only for a second build beside a running server"
+    },
+    {
+      "name": "ANALYZE",
+      "why": "set by npm run build:analyze"
+    },
+    {
+      "name": "CI",
+      "why": "set by GitHub"
+    },
+    {
+      "name": "VITEST",
+      "why": "set by vitest"
+    },
+    {
+      "name": "TZ",
+      "why": "set by the machine"
+    },
+    {
+      "name": "VERCEL",
+      "why": "set by Vercel"
+    },
+    {
+      "name": "VERCEL_URL",
+      "why": "set by Vercel"
+    },
+    {
+      "name": "VERCEL_GIT_COMMIT_SHA",
+      "why": "set by Vercel"
+    }
+  ]
+}

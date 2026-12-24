@@ -1,11 +1,9 @@
 /**
  * calendarType 을 받는 *모든* zod 스키마 — 달력 종류별 날짜 실재 검사 (G12).
  *
- * G1 은 /api/saju 의 sajuCalculationRequestSchema 만 고쳤다: 음력은 엔진과 같은 변환기
- * (isExistingLunarDate), 양력은 그레고리력 검사. 나머지 스키마(birthInfoSchema ·
- * sajuRequestSchema · destinyMapRequestSchema · compatibilityAnalysisSchema person1/2)는
- * 음력 입력에도 그레고리력 dateSchema 를 써서, 있는 음력 날짜(1990-02-30)를 막고 없는 음력
- * 날짜(작은달 30일·없는 윤달)는 통과시켰다. 이제 전부 refineCalendarBirthDate 하나를 쓴다.
+ * 음력은 엔진과 같은 변환기(isExistingLunarDate), 양력은 그레고리력 검사. 음력 입력에
+ * 그레고리력 dateSchema 를 쓰면 있는 음력 날짜(1990-02-30)를 막고 없는 음력 날짜(작은달
+ * 30일·없는 윤달)는 통과시킨다. 그래서 전부 refineCalendarBirthDate 하나를 쓴다.
  *
  * 맨 아래 가드: 바렐(@/lib/api/zodValidation)이 내보내는 스키마 중 calendarType 을 받는 것
  * (중첩 lazy 객체 포함)은 모두 이 파일의 표에 있어야 한다 — 새 스키마가 검사 없이 붙지 않게.
@@ -14,11 +12,9 @@ import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
 import * as zv from '@/lib/api/zodValidation'
 import {
-  birthInfoSchema,
-  sajuRequestSchema,
+  calendarDateStringSchema,
+  refineCalendarBirthDate,
   sajuCalculationRequestSchema,
-  destinyMapRequestSchema,
-  compatibilityAnalysisSchema,
 } from '@/lib/api/zodValidation'
 
 type Cal = 'solar' | 'lunar' | undefined
@@ -32,30 +28,13 @@ interface Case {
   calendarRequired?: boolean
 }
 
-const seoul = { latitude: 37.5665, longitude: 126.978, timezone: 'Asia/Seoul' }
 const withCal = (o: Record<string, unknown>, calendarType: Cal, lunarLeap?: boolean) => ({
   ...o,
   ...(calendarType ? { calendarType } : {}),
   ...(lunarLeap !== undefined ? { lunarLeap } : {}),
 })
-const person = (birthDate: string, calendarType: Cal, lunarLeap?: boolean) =>
-  withCal({ birthDate, birthTime: '10:00', gender: 'male', ...seoul }, calendarType, lunarLeap)
 
 const CASES: Case[] = [
-  {
-    name: 'birthInfoSchema',
-    schema: birthInfoSchema,
-    build: (d, c, l) => withCal({ birthDate: d, birthTime: '10:00', ...seoul }, c, l),
-    prefix: [],
-  },
-  {
-    name: 'sajuRequestSchema',
-    schema: sajuRequestSchema,
-    build: (d, c, l) =>
-      withCal({ birthDate: d, birthTime: '10:00', gender: 'male', timezone: 'Asia/Seoul' }, c, l),
-    prefix: [],
-    calendarRequired: true,
-  },
   {
     name: 'sajuCalculationRequestSchema',
     schema: sajuCalculationRequestSchema,
@@ -65,23 +44,17 @@ const CASES: Case[] = [
     calendarRequired: true,
   },
   {
-    name: 'destinyMapRequestSchema',
-    schema: destinyMapRequestSchema,
-    build: (d, c, l) =>
-      withCal({ birthDate: d, birthTime: '10:00', gender: 'male', timezone: 'Asia/Seoul' }, c, l),
+    // 스키마가 아니라 규칙 자체 — calendarType 을 생략할 수 있는 입력은 양력으로 검사한다.
+    name: 'refineCalendarBirthDate',
+    schema: z
+      .object({
+        birthDate: calendarDateStringSchema,
+        calendarType: z.enum(['solar', 'lunar']).optional(),
+        lunarLeap: z.boolean().optional(),
+      })
+      .superRefine(refineCalendarBirthDate),
+    build: (d, c, l) => withCal({ birthDate: d }, c, l),
     prefix: [],
-  },
-  {
-    name: 'compatibilityAnalysisSchema.person1',
-    schema: compatibilityAnalysisSchema,
-    build: (d, c, l) => ({ person1: person(d, c, l), person2: person('1992-08-20', 'solar') }),
-    prefix: ['person1'],
-  },
-  {
-    name: 'compatibilityAnalysisSchema.person2',
-    schema: compatibilityAnalysisSchema,
-    build: (d, c, l) => ({ person1: person('1992-08-20', 'solar'), person2: person(d, c, l) }),
-    prefix: ['person2'],
   },
 ]
 
@@ -148,7 +121,9 @@ describe('가드 — calendarType 을 받는 바렐 스키마는 모두 위 표�
       .filter(([, v]) => v instanceof z.ZodType && acceptsCalendarType(v))
       .map(([k]) => k)
       .sort()
-    const covered = [...new Set(CASES.map((c) => c.name.split('.')[0]))].sort()
+    const covered = [...new Set(CASES.map((c) => c.name.split('.')[0]))]
+      .filter((name) => (zv as Record<string, unknown>)[name] instanceof z.ZodType)
+      .sort()
     expect(found).toEqual(covered)
   })
 })

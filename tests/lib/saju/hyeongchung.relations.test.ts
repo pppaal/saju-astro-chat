@@ -6,14 +6,11 @@
 
 import {
   analyzeHyeongchung,
-  analyzeUnseInteraction,
-  calculateInteractionScore,
   type SajuPillarsInput,
   type InteractionType,
   type PillarPosition,
   type HyeongType,
   type InteractionResult,
-  type HyeongchungAnalysis,
 } from '@/lib/saju/hyeongchung'
 
 describe('analyzeHyeongchung', () => {
@@ -153,156 +150,6 @@ describe('analyzeHyeongchung', () => {
       // May have warnings about hap being affected by chung
       expect(result).toHaveProperty('warnings')
     })
-  })
-})
-
-describe('analyzeUnseInteraction', () => {
-  it('accepts (sajuBranches, unseBranches) and returns InteractionResult[]', () => {
-    const sajuBranches = ['子', '寅', '辰', '午']
-    const unseBranches = ['午']
-    const results = analyzeUnseInteraction(sajuBranches, unseBranches)
-
-    expect(Array.isArray(results)).toBe(true)
-  })
-
-  it('returns empty array (stub implementation)', () => {
-    const sajuBranches = ['子', '寅', '辰', '午']
-    const unseBranches = ['丑']
-    const results = analyzeUnseInteraction(sajuBranches, unseBranches)
-
-    // Current implementation returns empty array
-    expect(results).toHaveLength(0)
-  })
-})
-
-describe('calculateInteractionScore', () => {
-  it('returns overall, positive, negative, and balance', () => {
-    const analysis: HyeongchungAnalysis = {
-      interactions: [],
-      summary: {
-        totalPositive: 100,
-        totalNegative: 50,
-        dominantInteraction: '육합',
-        netEffect: '길',
-      },
-      warnings: [],
-    }
-
-    const result = calculateInteractionScore(analysis)
-    expect(result.overall).toBe(50)
-    expect(result.positive).toBe(100)
-    expect(result.negative).toBe(50)
-    expect(typeof result.balance).toBe('string')
-  })
-
-  it("returns '매우 길함' balance for high positive", () => {
-    const analysis: HyeongchungAnalysis = {
-      interactions: [],
-      summary: {
-        totalPositive: 200,
-        totalNegative: 0,
-        dominantInteraction: '삼합',
-        netEffect: '길',
-      },
-      warnings: [],
-    }
-
-    const result = calculateInteractionScore(analysis)
-    expect(result.balance).toBe('매우 길함')
-  })
-
-  it("returns '매우 흉함' balance for high negative", () => {
-    const analysis: HyeongchungAnalysis = {
-      interactions: [],
-      summary: {
-        totalPositive: 0,
-        totalNegative: 200,
-        dominantInteraction: '충',
-        netEffect: '흉',
-      },
-      warnings: [],
-    }
-
-    const result = calculateInteractionScore(analysis)
-    expect(result.balance).toBe('매우 흉함')
-  })
-
-  it("returns '중립' balance when positive equals negative", () => {
-    const analysis: HyeongchungAnalysis = {
-      interactions: [],
-      summary: {
-        totalPositive: 100,
-        totalNegative: 100,
-        dominantInteraction: null,
-        netEffect: '중립',
-      },
-      warnings: [],
-    }
-
-    const result = calculateInteractionScore(analysis)
-    expect(result.balance).toBe('중립')
-  })
-
-  // ============ 추가: 미커버 분기 ============
-
-  it("returns '길함' for small positive overall (0 < overall <= 20)", () => {
-    const analysis: HyeongchungAnalysis = {
-      interactions: [],
-      summary: {
-        totalPositive: 110,
-        totalNegative: 100, // overall = 10
-        dominantInteraction: '육합',
-        netEffect: '길',
-      },
-      warnings: [],
-    }
-    const result = calculateInteractionScore(analysis)
-    expect(result.overall).toBe(10)
-    expect(result.balance).toBe('길함')
-  })
-
-  it("returns '흉함' for small negative overall (-20 <= overall < 0)", () => {
-    const analysis: HyeongchungAnalysis = {
-      interactions: [],
-      summary: {
-        totalPositive: 100,
-        totalNegative: 110, // overall = -10
-        dominantInteraction: '충',
-        netEffect: '흉',
-      },
-      warnings: [],
-    }
-    const result = calculateInteractionScore(analysis)
-    expect(result.overall).toBe(-10)
-    expect(result.balance).toBe('흉함')
-  })
-
-  it('exact +20 boundary stays in 길함 (not 매우 길함)', () => {
-    const analysis: HyeongchungAnalysis = {
-      interactions: [],
-      summary: {
-        totalPositive: 20,
-        totalNegative: 0, // overall = 20, not > 20
-        dominantInteraction: '육합',
-        netEffect: '길',
-      },
-      warnings: [],
-    }
-    expect(calculateInteractionScore(analysis).balance).toBe('길함')
-  })
-
-  it('exact -20 boundary stays in 흉함 (not 매우 흉함)', () => {
-    const analysis: HyeongchungAnalysis = {
-      interactions: [],
-      summary: {
-        totalPositive: 0,
-        totalNegative: 20, // overall = -20, not < -20
-        dominantInteraction: '충',
-        netEffect: '흉',
-      },
-      warnings: [],
-    }
-    expect(calculateInteractionScore(analysis).balance).toBe('흉함')
   })
 })
 

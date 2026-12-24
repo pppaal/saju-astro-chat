@@ -15,41 +15,10 @@ import {
   localeSchema,
   chatMessageSchema,
 } from './common'
-import {
-  sajuChatContextSchema,
-  sajuResultSchema,
-  fiveElementSchema,
-  sibsinDistributionSchema,
-  twelveStagesRecordSchema,
-  ganjiSchema,
-  advancedSajuAnalysisSchema,
-} from './domains/saju-domain'
-import {
-  astroChatContextSchema,
-  planetHousesSchema,
-  planetSignsSchema,
-  aspectHitSchema,
-  transitAspectSchema,
-  extraPointSchema,
-} from './domains/astro-domain'
+import { sajuChatContextSchema } from './domains/saju-domain'
+import { astroChatContextSchema } from './domains/astro-domain'
 
 // ============ Saju API Schema ============
-
-export const sajuRequestSchema = z
-  .object({
-    // 형식·연도만 — 날짜 실재는 calendarType 별로 refineCalendarBirthDate 가 본다.
-    birthDate: calendarDateStringSchema,
-    birthTime: timeSchema,
-    gender: genderSchema,
-    calendarType: z.enum(['solar', 'lunar']),
-    lunarLeap: z.boolean().optional(),
-    timezone: timezoneSchema,
-    userTimezone: timezoneSchema.optional(),
-    locale: localeSchema.optional(),
-  })
-  .superRefine(refineCalendarBirthDate)
-
-export type SajuRequest = z.infer<typeof sajuRequestSchema>
 
 export const sajuCalculationRequestSchema = z
   .object({
@@ -73,17 +42,6 @@ export const sajuCalculationRequestSchema = z
   // 날짜(작은달 30일·그해에 없는 윤달·음력 2050-11-18 이후)는 엔진의 500 대신 여기서
   // VALIDATION_ERROR 로 막는다(재감사 SP-3). calendarType 을 받는 모든 스키마가 같은 검사.
   .superRefine(refineCalendarBirthDate)
-
-export type SajuCalculationRequestValidated = z.infer<typeof sajuCalculationRequestSchema>
-
-export const sajuChatStreamSchema = z.object({
-  messages: z.array(chatMessageSchema).min(1).max(100),
-  saju: sajuChatContextSchema.optional(),
-  locale: z.enum(['ko', 'en']).optional(),
-  context: sajuChatContextSchema.optional(),
-})
-
-export type SajuChatStreamValidated = z.infer<typeof sajuChatStreamSchema>
 
 // ============ Astrology Schemas ============
 
@@ -121,408 +79,14 @@ export const astrologyRequestSchema = z.object({
   options: astrologyOptionsSchema.optional(),
 })
 
-export type AstrologyRequest = z.infer<typeof astrologyRequestSchema>
-
-export const advancedAstrologyOptionsSchema = z.object({
-  harmonicNumber: z.number().int().min(1).max(360).optional(),
-  progressionType: z.enum(['secondary', 'solarArc']).optional(),
-  eclipseType: z.enum(['solar', 'lunar', 'both']).optional(),
-  midpointStyle: z.enum(['direct', 'modulus90']).optional(),
-  aspectsToInclude: z.array(z.string().max(20)).optional(),
-})
-
-export const advancedAstrologyRequestSchema = z.object({
-  birthDate: dateSchema,
-  birthTime: timeSchema,
-  latitude: latitudeSchema,
-  longitude: longitudeSchema,
-  timezone: timezoneSchema,
-  calculationType: z.enum([
-    'asteroids',
-    'draconic',
-    'eclipses',
-    'electional',
-    'fixed-stars',
-    'harmonics',
-    'lunar-return',
-    'midpoints',
-    'progressions',
-  ]),
-  targetDate: dateSchema.optional(),
-  options: advancedAstrologyOptionsSchema.optional(),
-  locale: localeSchema.optional(),
-})
-
-export type AdvancedAstrologyRequestValidated = z.infer<typeof advancedAstrologyRequestSchema>
-
-export const astroBirthDataSchema = z.object({
-  birthDate: dateSchema.optional(),
-  birthTime: timeSchema.optional(),
-  latitude: latitudeSchema.optional(),
-  longitude: longitudeSchema.optional(),
-  timezone: timezoneSchema.optional(),
-})
-
-export const astroChartDataSchema = z.object({
-  sunSign: z.string().max(30).optional(),
-  moonSign: z.string().max(30).optional(),
-  ascendant: z.string().max(30).optional(),
-  planetHouses: planetHousesSchema.optional(),
-  planetSigns: planetSignsSchema.optional(),
-  aspects: z.array(aspectHitSchema).optional(),
-})
-
-export const astrologyChatStreamSchema = z.object({
-  messages: z.array(chatMessageSchema).min(1).max(100),
-  birthData: astroBirthDataSchema.optional(),
-  chartData: astroChartDataSchema.optional(),
-  locale: z.enum(['ko', 'en']).optional(),
-})
-
-export type AstrologyChatStreamValidated = z.infer<typeof astrologyChatStreamSchema>
-
-export const astrologyDetailsSchema = z.object({
-  birthDate: dateSchema,
-  birthTime: timeSchema.optional(),
-  latitude: latitudeSchema,
-  longitude: longitudeSchema,
-  timezone: timezoneSchema.optional(),
-  locale: localeSchema.optional(),
-})
-
-export type AstrologyDetailsValidated = z.infer<typeof astrologyDetailsSchema>
-
-export const precomputeChartRequestSchema = z.object({
-  birthDate: dateSchema,
-  birthTime: timeSchema,
-  latitude: latitudeSchema,
-  longitude: longitudeSchema,
-  gender: z.string().max(20).optional(),
-  timezone: timezoneSchema.optional(),
-})
-
-export type PrecomputeChartRequestValidated = z.infer<typeof precomputeChartRequestSchema>
-
 // ============ Destiny Map Schemas ============
-
-export const destinyMapRequestSchema = z
-  .object({
-    // 형식·연도만 — 날짜 실재는 calendarType 별로 refineCalendarBirthDate 가 본다.
-    birthDate: calendarDateStringSchema,
-    birthTime: timeSchema,
-    gender: genderSchema,
-    calendarType: z.enum(['solar', 'lunar']).optional().default('solar'),
-    lunarLeap: z.boolean().optional(),
-    timezone: timezoneSchema,
-    locale: localeSchema.optional(),
-    latitude: latitudeSchema.optional(),
-    longitude: longitudeSchema.optional(),
-  })
-  .superRefine(refineCalendarBirthDate)
-
-export type DestinyMapRequestValidated = z.infer<typeof destinyMapRequestSchema>
-
-export const destinyMapContextSchema = z.object({
-  sessionId: z.string().max(100).optional(),
-  previousTopics: z.array(z.string().max(100)).optional(),
-  userPreferences: z
-    .object({
-      detailLevel: z.enum(['brief', 'moderate', 'detailed']).optional(),
-      focusArea: z.enum(['career', 'love', 'health', 'wealth', 'general']).optional(),
-    })
-    .optional(),
-})
-
-export const destinyMapChatSchema = z.object({
-  messages: z.array(chatMessageSchema).min(1).max(100),
-  saju: sajuChatContextSchema.optional(),
-  astro: astroChatContextSchema.optional(),
-  locale: z.enum(['ko', 'en']).optional(),
-  context: destinyMapContextSchema.optional(),
-})
-
-export type DestinyMapChatValidated = z.infer<typeof destinyMapChatSchema>
 
 // Destiny Matrix 영역 schemas — 코드 + Prisma 모델 통째 폐기로 같이 제거
 // (2026-06-06). 옛 "AI 프리미엄 리포트" timing/themed score/grade 가짜 등급
 // 시스템. 차트 페이지는 raw + 분석 데이터 + 12 교차 카드만 노출, 테마별
 // 해석은 운명상담사 LLM 으로.
 
-// ============ Calendar Schemas ============
-
-export const sajuFactorsSchema = z.object({
-  dayMaster: z.string().max(10).optional(),
-  currentDaeun: z.string().max(20).optional(),
-  currentSaeun: z.string().max(20).optional(),
-  dailyGanji: z.string().max(10).optional(),
-  favorableElements: z.array(fiveElementSchema).optional(),
-  unfavorableElements: z.array(fiveElementSchema).optional(),
-  activeRelations: z.array(z.string().max(30)).optional(),
-  activeShinsal: z.array(z.string().max(30)).optional(),
-})
-
-export const astroFactorsSchema = z.object({
-  sunSign: z.string().max(30).optional(),
-  moonPhase: z.string().max(30).optional(),
-  mercuryRetrograde: z.boolean().optional(),
-  activeTransits: z.array(z.string().max(100)).optional(),
-  majorAspects: z.array(z.string().max(100)).optional(),
-  voidOfCourseMoon: z.boolean().optional(),
-})
-
-export const calendarSaveRequestSchema = z.object({
-  date: dateSchema,
-  year: z.number().int().min(1900).max(2100).optional(),
-  grade: z.number().int().min(0).max(4),
-  score: z.number().min(0).max(100),
-  title: z.string().min(1).max(200).trim(),
-  description: z.string().max(2000).trim().optional(),
-  summary: z.string().max(1000).trim().optional(),
-  categories: z.array(z.string().max(50)).optional(),
-  bestTimes: z.array(z.string().max(100)).optional(),
-  sajuFactors: z.union([sajuFactorsSchema, z.array(z.string().max(300))]).optional(),
-  astroFactors: z.union([astroFactorsSchema, z.array(z.string().max(300))]).optional(),
-  recommendations: z.array(z.string().max(500)).optional(),
-  warnings: z.array(z.string().max(500)).optional(),
-  birthDate: dateSchema.optional(),
-  birthTime: timeSchema.optional(),
-  birthPlace: z.string().max(200).optional(),
-  locale: localeSchema.optional(),
-})
-
-export type CalendarSaveRequestValidated = z.infer<typeof calendarSaveRequestSchema>
-
-export const calendarQuerySchema = z.object({
-  date: dateSchema.optional(),
-  year: z
-    .string()
-    .regex(/^\d{4}$/)
-    .transform(Number)
-    .optional(),
-  limit: z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .pipe(z.number().int().min(1).max(365))
-    .optional()
-    .default(50),
-})
-
-export type CalendarQueryValidated = z.infer<typeof calendarQuerySchema>
-
-// year 범위 — UI 가 navigates 가능한 현재 ±5년만. 1900-2100 풀 범위는 attacker
-// 가 cell-cache 를 무한히 채우는 DoS 표면 (200 yrs × 12 mo × ~150ms = ~6분 CPU
-// per birthKey). UI 가 의미 있게 보여줄 윈도우만 허용.
-const CURRENT_YEAR = new Date().getFullYear()
-export const calendarMainQuerySchema = z.object({
-  birthDate: dateSchema,
-  birthTime: timeSchema.optional().default('00:00'),
-  birthPlace: z.string().max(100).trim().optional().default('Seoul'),
-  year: z.coerce
-    .number()
-    .int()
-    .min(CURRENT_YEAR - 5)
-    .max(CURRENT_YEAR + 5)
-    .optional(),
-  gender: genderSchema.optional().default('male'),
-  locale: localeSchema.optional().default('ko'),
-  category: z.enum(['wealth', 'career', 'love', 'health', 'travel', 'study', 'general']).optional(),
-})
-
-export const calendarPageQuerySchema = z.object({
-  year: z.coerce.number().int().min(1900).max(2100),
-  month: z.coerce.number().int().min(1).max(12),
-  birthDate: dateSchema,
-  birthTime: timeSchema.optional(),
-  latitude: z.coerce.number().min(-90).max(90).optional(),
-  longitude: z.coerce.number().min(-180).max(180).optional(),
-  timezone: timezoneSchema.optional(),
-  locale: localeSchema.optional(),
-})
-
-// ============ Cache Chart Schemas ============
-
-export const cacheChartSchema = z.object({
-  birthDate: dateSchema,
-  birthTime: timeSchema.optional(),
-  latitude: latitudeSchema,
-  longitude: longitudeSchema,
-  timezone: timezoneSchema.optional(),
-})
-
-export type CacheChartValidated = z.infer<typeof cacheChartSchema>
-
-export const cachedChartDataSchema = z.object({
-  saju: sajuResultSchema.optional(),
-  astro: z
-    .object({
-      sunSign: z.string().max(30).optional(),
-      moonSign: z.string().max(30).optional(),
-      ascendant: z.string().max(30).optional(),
-      houses: z.array(z.number().int().min(1).max(12)).optional(),
-      aspects: z.array(aspectHitSchema).optional(),
-    })
-    .optional(),
-  calculatedAt: z.string().max(50),
-  version: z.string().max(20).optional(),
-})
-
-export const cacheChartSaveSchema = cacheChartSchema.extend({
-  birthTime: timeSchema,
-  data: cachedChartDataSchema,
-})
-
-export type CacheChartSaveValidated = z.infer<typeof cacheChartSaveSchema>
-
-export const cacheChartDeleteSchema = z.object({
-  birthDate: dateSchema,
-  birthTime: timeSchema,
-})
-
-export type CacheChartDeleteValidated = z.infer<typeof cacheChartDeleteSchema>
-
-export const cacheChartGetQuerySchema = z.object({
-  birthDate: dateSchema,
-  birthTime: timeSchema,
-  latitude: z.coerce.number().min(-90).max(90),
-  longitude: z.coerce.number().min(-180).max(180),
-})
-
 // ============ Compatibility Schemas ============
-
-export const personDataSchema = z.object({
-  name: z.string().min(1).max(120).trim(),
-  birthDate: dateSchema,
-  birthTime: timeSchema,
-  latitude: latitudeSchema,
-  longitude: longitudeSchema,
-  timezone: timezoneSchema,
-  gender: genderSchema.optional(),
-})
-
-export const relationTypeSchema = z.enum([
-  'lover',
-  'crush',
-  'spouse',
-  'engaged',
-  'ex',
-  'family',
-  'sibling',
-  'friend',
-  'colleague',
-  'business',
-  'other',
-])
-
-export const compatibilityPersonInputSchema = z
-  .object({
-    name: z.string().max(120).optional(),
-    date: dateSchema,
-    time: timeSchema,
-    gender: genderSchema.optional(),
-    latitude: z
-      .number()
-      .refine((val) => val >= -90 && val <= 90, { message: 'Latitude must be between -90 and 90' }),
-    longitude: z.number().refine((val) => val >= -180 && val <= 180, {
-      message: 'Longitude must be between -180 and 180',
-    }),
-    timeZone: z.string().min(1).max(80).trim(),
-    city: z.string().max(200).optional(),
-    relationToP1: relationTypeSchema.optional(),
-    relationNoteToP1: z.string().max(500).optional(),
-  })
-  .refine(
-    (data) => {
-      if (data.relationToP1 === 'other') {
-        return !!data.relationNoteToP1?.trim()
-      }
-      return true
-    },
-    {
-      message: 'relationNoteToP1 required when relationToP1 is "other"',
-      path: ['relationNoteToP1'],
-    }
-  )
-
-export const compatibilityRequestSchema = z
-  .object({
-    persons: z.array(compatibilityPersonInputSchema).min(2).max(4),
-    locale: localeSchema.optional(),
-  })
-  .refine(
-    (data) => {
-      for (let i = 1; i < data.persons.length; i++) {
-        if (!data.persons[i].relationToP1) {
-          return false
-        }
-      }
-      return true
-    },
-    {
-      message: 'All persons after first must have relationToP1',
-      path: ['persons'],
-    }
-  )
-
-export type CompatibilityRequestValidated = z.infer<typeof compatibilityRequestSchema>
-
-export const compatibilitySaveRequestSchema = z.object({
-  people: z.array(personDataSchema).min(2).max(4),
-  analysisType: z.string().max(50).optional(),
-  compatibilityScore: z.number().min(0).max(100).optional(),
-  report: z.string().max(15000),
-  insights: z.array(z.string().max(1000)).optional(),
-  locale: localeSchema.optional(),
-})
-
-export type CompatibilitySaveRequestValidated = z.infer<typeof compatibilitySaveRequestSchema>
-
-export const compatibilityChatRequestSchema = z.object({
-  persons: z
-    .array(
-      z.object({
-        name: z.string().max(120).optional(),
-        date: dateSchema.optional(),
-        time: timeSchema.optional(),
-        relation: z.string().max(50).optional(),
-      })
-    )
-    .min(2)
-    .max(4),
-  compatibilityResult: z.string().max(10000).optional(),
-  fullContext: z.record(z.string(), z.unknown()).optional(),
-  useRag: z.boolean().optional(),
-  theme: z.enum(['general', 'love', 'business', 'family']).optional(),
-  messages: z.array(chatMessageSchema).max(20),
-  lang: localeSchema.optional(),
-  locale: localeSchema.optional(),
-})
-
-export type CompatibilityChatRequestValidated = z.infer<typeof compatibilityChatRequestSchema>
-
-// 궁합 한 사람 — 형식·연도만 필드에서, 날짜 실재는 calendarType 별로(refineCalendarBirthDate).
-const compatibilityPersonSchema = z
-  .object({
-    birthDate: calendarDateStringSchema,
-    birthTime: timeSchema,
-    latitude: latitudeSchema,
-    longitude: longitudeSchema,
-    timezone: timezoneSchema,
-    gender: genderSchema.optional(),
-    calendarType: z.enum(['solar', 'lunar']).optional(),
-    lunarLeap: z.boolean().optional(),
-    userTimezone: timezoneSchema.optional(),
-  })
-  .superRefine(refineCalendarBirthDate)
-
-export const compatibilityAnalysisSchema = z.object({
-  person1: z.lazy(() => compatibilityPersonSchema),
-  person2: z.lazy(() => compatibilityPersonSchema),
-  analysisType: z.enum(['romantic', 'friendship', 'business', 'family']).optional(),
-  locale: localeSchema.optional(),
-})
-
-export type CompatibilityAnalysis = z.infer<typeof compatibilityAnalysisSchema>
 
 export const counselorPersonSchema = z.object({
   name: z.string().max(120).optional(),
@@ -590,10 +154,6 @@ export const compatibilityCounselorRequestSchema = z.object({
   userTimezone: timezoneSchema.optional().catch(undefined),
 })
 
-export type CompatibilityCounselorRequestValidated = z.infer<
-  typeof compatibilityCounselorRequestSchema
->
-
 // ============ Realtime (운명) Counselor Schemas ============
 
 // 핵심 매출 라우트(/api/counselor/realtime POST)라 "코어만 엄격 + passthrough"
@@ -657,8 +217,6 @@ export const counselorRealtimeRequestSchema = z
   })
   .passthrough()
 
-export type CounselorRealtimeRequestValidated = z.infer<typeof counselorRealtimeRequestSchema>
-
 // 워밍 라우트(/api/counselor/warm) — realtime 과 동일한 CounselorBirthInput
 // 을 받지만 LLM 호출·과금이 없어 잠그는 코어는 birthDate + 지오 경계.
 export const counselorWarmRequestSchema = z
@@ -671,13 +229,6 @@ export const counselorWarmRequestSchema = z
   .passthrough()
 
 // ============ Utility Schemas ============
-
-export const latlonToTimezoneSchema = z.object({
-  latitude: latitudeSchema,
-  longitude: longitudeSchema,
-})
-
-export type LatlonToTimezoneValidated = z.infer<typeof latlonToTimezoneSchema>
 
 export const citiesSearchQuerySchema = z.object({
   q: z.string().min(1).max(100),

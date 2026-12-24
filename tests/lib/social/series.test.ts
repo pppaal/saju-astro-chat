@@ -19,7 +19,6 @@ import {
   animalTagEn,
   daysBetween,
   seriesCampaign,
-  seriesSubject,
   seriesTopic,
   seriesYearFacts,
   socialSeriesEnabled,
@@ -500,7 +499,6 @@ describe('every series subject Dec 2026 – Mar 2027 is safe to hand to the writ
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2030-07-01T03:00:00Z'))
     expect(JSON.stringify(seriesTopic('2027-01-15'))).toBe(a)
-    expect(seriesSubject('2027-01-15')).toEqual(JSON.parse(a).subject)
   })
 
   it('helpers: daysBetween / addDays / seriesCampaign', () => {

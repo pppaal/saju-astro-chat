@@ -4,7 +4,6 @@ import { describe, it, expect } from 'vitest'
 // SDR-07 가드는 원 모듈 쪽 tests/lib/saju/tonggeun.test.ts 에 있다.
 import { calculateSajuData } from '@/lib/saju/saju'
 import { STEMS, BRANCHES, STEM_LABELS, BRANCH_LABELS } from '@/lib/saju/constants'
-import { getPillarInfo } from '@/lib/saju/pillarLookup'
 import { analyzeSibsinPositions } from '@/lib/saju/sibsinAnalysis'
 
 describe('saju core modules', () => {
@@ -142,32 +141,6 @@ describe('saju core modules', () => {
     it('should have elements assigned to branches', () => {
       BRANCHES.forEach((branch) => {
         expect(['목', '화', '토', '금', '수']).toContain(branch.element)
-      })
-    })
-  })
-
-  describe('getPillarInfo', () => {
-    it('should be a function', () => {
-      expect(typeof getPillarInfo).toBe('function')
-    })
-
-    it('should return pillar info for valid stem and branch', () => {
-      const info = getPillarInfo('甲', '子')
-
-      expect(info).toBeDefined()
-    })
-
-    it('should return info for different stem-branch combinations', () => {
-      const combinations = [
-        { stem: '甲', branch: '子' },
-        { stem: '乙', branch: '丑' },
-        { stem: '丙', branch: '寅' },
-        { stem: '庚', branch: '午' },
-      ]
-
-      combinations.forEach(({ stem, branch }) => {
-        const info = getPillarInfo(stem, branch)
-        expect(info).toBeDefined()
       })
     })
   })

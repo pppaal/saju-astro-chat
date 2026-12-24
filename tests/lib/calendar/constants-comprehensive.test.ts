@@ -4,13 +4,12 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
-  STEMS,
-  BRANCHES,
   STEM_TO_ELEMENT,
   BRANCH_TO_ELEMENT,
   SIPSIN_RELATIONS,
   ELEMENT_RELATIONS,
 } from '@/lib/calendar/constants'
+import { BRANCH_NAMES as BRANCHES, STEM_NAMES as STEMS } from '@/lib/saju/constants'
 
 describe('calendar constants - comprehensive validation', () => {
   describe('SIPSIN_RELATIONS - all combinations', () => {

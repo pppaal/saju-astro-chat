@@ -55,7 +55,7 @@ export default defineConfig({
   ],
   ...(process.env.PLAYWRIGHT_SKIP_WEBSERVER !== 'true' && {
     webServer: {
-      command: `cross-env NEXT_DIST_DIR=${distDir} NEXT_FONT_GOOGLE_MOCKED_RESPONSES="${mockedFontResponses}" DEMO_TOKEN=demo-test-token SUPPORT_EMAIL=support@destinypal.com npx next dev --webpack --port ${port}`,
+      command: `cross-env NEXT_DIST_DIR=${distDir} NEXT_FONT_GOOGLE_MOCKED_RESPONSES="${mockedFontResponses}" SUPPORT_EMAIL=support@destinypal.com npx next dev --webpack --port ${port}`,
       url: baseURL,
       reuseExistingServer: true,
       timeout: 600 * 1000,

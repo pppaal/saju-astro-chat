@@ -2,9 +2,8 @@
 // Shared utilities for astrology calculations - prevents code duplication
 
 import { getSwisseph } from './ephe'
-import { NatalInput, PlanetBase, House } from './types'
-import { formatLongitude, normalize360 } from './utils'
-import { toAstroPlanetId, toAstroPointId } from '../graphIds'
+import { NatalInput, House } from './types'
+import { normalize360 } from './utils'
 import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
 import { logger } from '@/lib/logger'
 import { resolveBirthInstant } from '@/lib/datetime/resolveBirthInstant'
@@ -256,29 +255,6 @@ export function throwIfSwissEphError<T>(
 // Midpoint Calculation
 // ============================================================
 
-/**
- * Calculate the midpoint between two longitudes (shorter arc)
- * @param lon1 - First longitude
- * @param lon2 - Second longitude
- * @returns Midpoint longitude (0-360)
- */
-export function getMidpoint(lon1: number, lon2: number): number {
-  const a = normalize360(lon1)
-  const b = normalize360(lon2)
-
-  let diff = b - a
-  if (diff < 0) {
-    diff += 360
-  }
-
-  // Choose shorter arc
-  if (diff > 180) {
-    // Longer arc, use opposite midpoint
-    return normalize360(a + diff / 2 + 180)
-  }
-  return normalize360(a + diff / 2)
-}
-
 // ============================================================
 // House Utilities
 // ============================================================
@@ -357,36 +333,6 @@ export function resolveHouseOrWarn(longitude: number, cusps: number[], context: 
 export function findHouseForLongitude(longitude: number, houses: House[]): number {
   const cusps = Array.isArray(houses) ? houses.map((h) => h?.cusp) : []
   return resolveHouseOrWarn(longitude, cusps, 'findHouseForLongitude')
-}
-
-/**
- * Create a planet data object with house placement
- */
-export function createPlanetData(
-  name: string,
-  longitude: number,
-  houses: House[],
-  speed?: number
-): PlanetBase {
-  const fmt = formatLongitude(longitude)
-  const house = findHouseForLongitude(longitude, houses)
-  const retrograde = typeof speed === 'number' ? speed < 0 : undefined
-
-  return {
-    name,
-    longitude,
-    sign: fmt.sign,
-    degree: fmt.degree,
-    minute: fmt.minute,
-    formatted: fmt.formatted,
-    house,
-    speed,
-    retrograde,
-    graphId:
-      name === 'True Node' || name === 'Mean Node' || name === 'North Node'
-        ? (toAstroPointId('NorthNode') ?? undefined)
-        : (toAstroPlanetId(name) ?? undefined),
-  }
 }
 
 /**

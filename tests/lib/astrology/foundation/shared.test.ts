@@ -8,9 +8,7 @@ import {
   isoToJD,
   isSwissEphError,
   throwIfSwissEphError,
-  getMidpoint,
   findHouseForLongitude,
-  createPlanetData,
   getSwissEphFlags,
 } from '@/lib/astrology/foundation/shared'
 import type { NatalInput, House } from '@/lib/astrology/foundation/types'
@@ -76,7 +74,7 @@ describe('astrology/foundation/shared', () => {
     it('should return numeric IDs for all planets', () => {
       const planets = getPlanetList()
 
-      for (const [name, id] of Object.entries(planets)) {
+      for (const id of Object.values(planets)) {
         expect(typeof id).toBe('number')
         expect(id).toBeGreaterThanOrEqual(0)
       }
@@ -260,55 +258,6 @@ describe('astrology/foundation/shared', () => {
     })
   })
 
-  describe('getMidpoint', () => {
-    it('should calculate midpoint for nearby longitudes', () => {
-      const mid = getMidpoint(10, 20)
-
-      expect(mid).toBe(15)
-    })
-
-    it('should calculate midpoint for opposite longitudes', () => {
-      const mid = getMidpoint(0, 180)
-
-      expect(mid).toBe(90)
-    })
-
-    it('should handle wrapping around 0 degrees', () => {
-      const mid = getMidpoint(350, 10)
-
-      expect(mid).toBe(0)
-    })
-
-    it('should choose shorter arc', () => {
-      const mid = getMidpoint(10, 350)
-
-      expect(mid).toBe(0)
-    })
-
-    it('should handle 90 degree separation', () => {
-      const mid = getMidpoint(0, 90)
-
-      expect(mid).toBe(45)
-    })
-
-    it('should handle 270 degree separation (longer arc)', () => {
-      const mid = getMidpoint(0, 270)
-
-      // Should use shorter arc: 0 -> 270 (going backwards) = 90 degrees / 2 = 45 degrees backwards from 0 = 315
-      expect(mid).toBeCloseTo(315, 1)
-    })
-
-    it('should return value between 0 and 360', () => {
-      const mid1 = getMidpoint(350, 10)
-      const mid2 = getMidpoint(100, 200)
-
-      expect(mid1).toBeGreaterThanOrEqual(0)
-      expect(mid1).toBeLessThan(360)
-      expect(mid2).toBeGreaterThanOrEqual(0)
-      expect(mid2).toBeLessThan(360)
-    })
-  })
-
   describe('findHouseForLongitude', () => {
     it('should find correct house for planet at cusp', () => {
       const houses = createMockHouses()
@@ -350,55 +299,6 @@ describe('astrology/foundation/shared', () => {
     })
   })
 
-  describe('createPlanetData', () => {
-    it('should create planet data with all required fields', () => {
-      const houses = createMockHouses()
-      const planet = createPlanetData('Sun', 100, houses)
-
-      expect(planet.name).toBe('Sun')
-      expect(planet.longitude).toBe(100)
-      expect(planet.sign).toBeDefined()
-      expect(planet.degree).toBeDefined()
-      expect(planet.minute).toBeDefined()
-      expect(planet.formatted).toBeDefined()
-      expect(planet.house).toBeGreaterThanOrEqual(1)
-      expect(planet.house).toBeLessThanOrEqual(12)
-    })
-
-    it('should calculate correct sign for longitude', () => {
-      const houses = createMockHouses()
-      const planet1 = createPlanetData('Sun', 0, houses)
-      const planet2 = createPlanetData('Moon', 90, houses)
-      const planet3 = createPlanetData('Mercury', 180, houses)
-
-      expect(planet1.sign).toBe('Aries')
-      expect(planet2.sign).toBe('Cancer')
-      expect(planet3.sign).toBe('Libra')
-    })
-
-    it('should mark retrograde when speed is negative', () => {
-      const houses = createMockHouses()
-      const retrograde = createPlanetData('Mercury', 100, houses, -0.5)
-
-      expect(retrograde.retrograde).toBe(true)
-    })
-
-    it('should mark direct when speed is positive', () => {
-      const houses = createMockHouses()
-      const direct = createPlanetData('Mercury', 100, houses, 1.2)
-
-      expect(direct.retrograde).toBe(false)
-    })
-
-    it('should handle undefined speed', () => {
-      const houses = createMockHouses()
-      const planet = createPlanetData('Sun', 100, houses)
-
-      expect(planet.speed).toBeUndefined()
-      expect(planet.retrograde).toBeUndefined()
-    })
-  })
-
   describe('getSwissEphFlags', () => {
     it('should return numeric flags', () => {
       const flags = getSwissEphFlags()
@@ -416,12 +316,6 @@ describe('astrology/foundation/shared', () => {
   })
 
   describe('edge cases', () => {
-    it('should handle midpoint across year boundary', () => {
-      const mid = getMidpoint(355, 5)
-
-      expect(mid).toBe(0)
-    })
-
     it('should handle planet at exact degree boundaries', () => {
       const houses = createMockHouses()
       const house1 = findHouseForLongitude(30, houses)
@@ -431,17 +325,6 @@ describe('astrology/foundation/shared', () => {
       expect(house1).toBeLessThanOrEqual(12)
       expect(house2).toBeGreaterThanOrEqual(1)
       expect(house2).toBeLessThanOrEqual(12)
-    })
-
-    it('should handle very precise longitudes', () => {
-      const houses = createMockHouses()
-      const planet = createPlanetData('Sun', 123.456789, houses)
-
-      expect(planet.longitude).toBe(123.456789)
-      expect(planet.degree).toBeGreaterThanOrEqual(0)
-      expect(planet.degree).toBeLessThan(30)
-      expect(planet.minute).toBeGreaterThanOrEqual(0)
-      expect(planet.minute).toBeLessThan(60)
     })
   })
 })

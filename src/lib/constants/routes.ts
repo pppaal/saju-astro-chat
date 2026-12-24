@@ -24,22 +24,6 @@ const CATEGORY_ROUTES: Record<string, string> = {
 } as const
 
 /**
- * Main app routes
- */
-const ROUTES = {
-  HOME: '/',
-  BLOG: '/blog',
-  SAJU: '/saju',
-  ASTROLOGY: '/astrology',
-  TAROT: '/tarot',
-  COMPATIBILITY: '/compatibility',
-  DESTINY_MAP: '/destiny-counselor',
-  COUNSELOR: '/counselor',
-  PROFILE: '/profile',
-  SETTINGS: '/settings',
-} as const
-
-/**
  * Get route for a given category
  * @param category - Blog post category
  * @param fallback - Fallback route if category not found

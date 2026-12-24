@@ -5,7 +5,7 @@ import { resolveBirthInstant, utcOffsetMinutesAt } from '@/lib/datetime/resolveB
 import { CALCULATION_STANDARDS } from '@/lib/config/calculationStandards'
 import { computeDayStem } from './saju-shinsal'
 import type { ActiveSignal, ExtractorContext, SignalExtractor, Polarity } from '../types'
-import type { FiveElement, SibsinKind, YinYang } from '@/lib/saju/types'
+import type { FiveElement, YinYang } from '@/lib/saju/types'
 import { HOUR_BRANCH_NARRATIVE, pickHourNarrative } from '../data/hourBranchNarrative'
 import { getSibsinFromStemInfo as getSibsin } from './shared/sibsin'
 

@@ -42,11 +42,6 @@ export function getCreditPackPriceId(pack: CreditPackKey): string | null {
   return found?.id ?? null
 }
 
-export function getCreditPackFromPriceId(priceId: string): { pack: CreditPackKey } | null {
-  const found = creditPackEntries.find((p) => p.id === priceId)
-  return found ? { pack: found.pack } : null
-}
-
 export function allowedCreditPackIds(): string[] {
   return creditPackEntries.map((p) => p.id)
 }

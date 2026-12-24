@@ -149,8 +149,6 @@ const leaf = (x: number, y: number, len: number, ang: number, w = 0.36): string 
 const W = 400
 const H = 640
 const LABEL_RULE_Y = 540
-/** the motif area every drawing keeps to (inside the frame, between numeral and label) */
-export const MOTIF = { x0: 66, x1: 334, y0: 112, y1: 524, cx: 200, cy: 318 }
 
 /** Hand-drawn Roman numeral: plain pen strokes (I, V, X; an oval for the Fool's 0), centred on cx. */
 function numeralStrokes(s: string, cx: number, top: number, h: number): string {

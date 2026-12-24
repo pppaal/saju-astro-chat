@@ -11,10 +11,8 @@ import {
   evalStrength,
   evalTemperament,
   evalEnergyDirection,
-  evalPersona,
   evalDrive,
   evalKeyAspect,
-  dominantSajuElement,
   dominantAstroElement,
   dominantSibsinGroup,
   synthesize,
@@ -84,11 +82,6 @@ describe('natalCross — 단일 포인트 교차', () => {
 })
 
 describe('natalCross — 분포 우세 추출', () => {
-  it('dominantSajuElement', () => {
-    expect(dominantSajuElement({ wood: 1, fire: 3, earth: 1 })).toBe('fire')
-    expect(dominantSajuElement({ 목: 2, 화: 1 })).toBe('wood')
-    expect(dominantSajuElement({})).toBeUndefined()
-  })
   it('dominantAstroElement', () => {
     expect(dominantAstroElement(['Leo', 'Aries', 'Cancer'])).toBe('fire')
     expect(dominantAstroElement([])).toBeUndefined()
@@ -107,10 +100,6 @@ describe('natalCross — 분포·전체급 교차', () => {
   it('에너지: 대표 행성 강조 동조 / 없으면 보완', () => {
     expect(evalEnergyDirection({ 관성: 4 }, new Set(['Saturn']))?.tone).toBe('resonant')
     expect(evalEnergyDirection({ 관성: 4 }, new Set(['Venus']))?.tone).toBe('complement')
-  })
-  it('드러나는 나: 같은 원소 동조 / 상극 긴장', () => {
-    expect(evalPersona('화', 'Leo')?.tone).toBe('resonant')
-    expect(evalPersona('목', 'Capricorn')?.tone).toBe('tension')
   })
 })
 

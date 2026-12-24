@@ -6,8 +6,6 @@
  * instead of re-declaring it.
  */
 
-export type SignLang = 'ko' | 'en'
-
 export const SIGN_KO: Record<string, string> = {
   Aries: '양자리',
   Taurus: '황소자리',

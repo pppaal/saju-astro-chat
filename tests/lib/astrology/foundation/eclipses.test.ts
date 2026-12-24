@@ -16,8 +16,6 @@ import {
   findEclipseImpact,
   getEclipsesBetween,
   getUpcomingEclipses,
-  getEclipsesInSign,
-  getEclipseAxis,
   checkEclipseSensitivity,
   getAllEclipses,
   type Eclipse,
@@ -167,61 +165,6 @@ describeRealEphemeris('eclipses', () => {
       eclipses.forEach((e) => {
         expect(new Date(e.date) >= from).toBe(true)
       })
-    })
-  })
-
-  describe('getEclipsesInSign', () => {
-    it('should return eclipses in Aries', () => {
-      const eclipses = getEclipsesInSign('Aries')
-      eclipses.forEach((e) => {
-        expect(e.sign).toBe('Aries')
-      })
-    })
-
-    it('should return eclipses in Taurus', () => {
-      const eclipses = getEclipsesInSign('Taurus')
-      eclipses.forEach((e) => {
-        expect(e.sign).toBe('Taurus')
-      })
-    })
-
-    it('should return empty array for signs with no eclipses', () => {
-      const eclipses = getEclipsesInSign('Leo')
-      expect(Array.isArray(eclipses)).toBe(true)
-    })
-  })
-
-  describe('getEclipseAxis', () => {
-    it('should return primary and opposite signs', () => {
-      const eclipse: Eclipse = {
-        type: 'solar',
-        date: '2020-01-01',
-        longitude: 0,
-        sign: 'Aries',
-        degree: 0,
-        description: 'Test',
-      }
-
-      const axis = getEclipseAxis(eclipse)
-      expect(axis).toHaveProperty('primary')
-      expect(axis).toHaveProperty('opposite')
-      expect(axis.primary).toBe('Aries')
-      expect(axis.opposite).toBe('Libra')
-    })
-
-    it('should handle Taurus-Scorpio axis', () => {
-      const eclipse: Eclipse = {
-        type: 'lunar',
-        date: '2020-01-01',
-        longitude: 40,
-        sign: 'Taurus',
-        degree: 10,
-        description: 'Test',
-      }
-
-      const axis = getEclipseAxis(eclipse)
-      expect(axis.primary).toBe('Taurus')
-      expect(axis.opposite).toBe('Scorpio')
     })
   })
 
@@ -380,13 +323,6 @@ describeRealEphemeris('eclipses', () => {
     })
   })
 
-  describe('getEclipsesInSign — explicit range', () => {
-    it('honors an explicit start/end window', () => {
-      const result = getEclipsesInSign('Aries', new Date('2024-01-01'), new Date('2026-12-31'))
-      result.forEach((e) => expect(e.sign).toBe('Aries'))
-    })
-  })
-
   describe('findEclipseImpact — aspect branches (pure math)', () => {
     it('detects a square impact (90° from a natal planet)', () => {
       const eclipse: Eclipse = {
@@ -517,30 +453,6 @@ describeRealEphemeris('eclipses', () => {
       ])
       const result = checkEclipseSensitivity(chart)
       expect(result.sensitivePoints).not.toContain('Saturn')
-    })
-  })
-
-  describe('getEclipseAxis — full sign wheel coverage', () => {
-    const pairs: Array<[string, string]> = [
-      ['Gemini', 'Sagittarius'],
-      ['Cancer', 'Capricorn'],
-      ['Leo', 'Aquarius'],
-      ['Virgo', 'Pisces'],
-    ]
-    pairs.forEach(([sign, opposite]) => {
-      it(`maps ${sign} to ${opposite}`, () => {
-        const eclipse: Eclipse = {
-          type: 'solar',
-          date: '2020-01-01',
-          longitude: 0,
-          sign: sign as Eclipse['sign'],
-          degree: 0,
-          description: 'Test',
-        }
-        const axis = getEclipseAxis(eclipse)
-        expect(axis.primary).toBe(sign)
-        expect(axis.opposite).toBe(opposite)
-      })
     })
   })
 })

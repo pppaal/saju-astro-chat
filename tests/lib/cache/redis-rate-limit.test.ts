@@ -8,12 +8,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import {
-  rateLimit,
-  resetRateLimit,
-  getRateLimitStatus,
-  rateLimitHealthCheck,
-} from '@/lib/cache/redis-rate-limit'
+import { rateLimit, resetRateLimit } from '@/lib/cache/redis-rate-limit'
 
 vi.mock('@/lib/metrics', () => ({
   recordCounter: vi.fn(),
@@ -135,41 +130,6 @@ describe('Redis Rate Limiting', () => {
 
     // Cleanup
     await resetRateLimit(key)
-  })
-
-  it('should get rate limit status (when backend available)', async () => {
-    const key = testKey + '-status-' + Date.now()
-    const limit = 10
-
-    // Make some requests
-    const first = await rateLimit(key, { limit, windowSeconds: 60 })
-
-    // Get status
-    const status = await getRateLimitStatus(key)
-
-    // Status behavior varies by backend
-    if (first.backend === 'disabled') {
-      // In disabled mode, status might be null or zero
-      expect(status === null || status.count === 0).toBe(true)
-    } else {
-      expect(status).not.toBeNull()
-      if (status) {
-        expect(status.count).toBeGreaterThanOrEqual(1)
-      }
-    }
-
-    // Cleanup
-    await resetRateLimit(key)
-  })
-
-  it('should perform health check', async () => {
-    const health = await rateLimitHealthCheck()
-
-    expect(health).toHaveProperty('upstash')
-    expect(health).toHaveProperty('memory')
-
-    expect(typeof health.upstash).toBe('boolean')
-    expect(typeof health.memory).toBe('boolean')
   })
 
   it('should handle different window sizes (when backend available)', async () => {

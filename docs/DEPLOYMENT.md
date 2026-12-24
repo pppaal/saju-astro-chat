@@ -15,7 +15,6 @@
 ```bash
 # Vercel / 호스팅 환경에 추가
 ANTHROPIC_API_KEY=sk-ant-...      # 필수 — Claude polish + counselor streaming
-OPENAI_API_KEY=sk-...              # 선택 — fallback (Claude 실패 시)
 DATABASE_URL=postgresql://...      # Prisma DB
 NEXTAUTH_URL=https://destinypal.com
 NEXTAUTH_SECRET=...

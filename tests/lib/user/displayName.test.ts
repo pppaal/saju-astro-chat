@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { getUserDisplayName, buildCallerDirective } from '@/lib/user/displayName'
+import { getUserDisplayName } from '@/lib/user/displayName'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 
@@ -112,25 +112,5 @@ describe('getUserDisplayName', () => {
       '[getUserDisplayName] lookup failed',
       expect.objectContaining({ userId: 'user-1' })
     )
-  })
-})
-
-describe('buildCallerDirective', () => {
-  it('name 이 null 이면 빈 문자열 (디렉티브 생략)', () => {
-    expect(buildCallerDirective(null, 'ko')).toBe('')
-    expect(buildCallerDirective(null, 'en')).toBe('')
-  })
-
-  it('한국어 디렉티브는 "<이름>님" 호명 지시를 포함한다', () => {
-    const directive = buildCallerDirective('준영', 'ko')
-    expect(directive).toContain('# 호출자')
-    expect(directive).toContain('준영')
-    expect(directive).toContain("'준영님'")
-  })
-
-  it('영어 디렉티브는 "Hi <name>," 호명 지시를 포함한다', () => {
-    const directive = buildCallerDirective('June', 'en')
-    expect(directive).toContain('# Caller')
-    expect(directive).toContain("'Hi June,'")
   })
 })

@@ -5,71 +5,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { PerformanceMonitor } from '@/lib/performance/web-vitals-reporter'
 
 describe('Performance Monitoring', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-  })
-
-  describe('PerformanceMonitor', () => {
-    it('should mark performance start', () => {
-      const markSpy = vi.spyOn(performance, 'mark')
-
-      PerformanceMonitor.mark('test-operation')
-
-      expect(markSpy).toHaveBeenCalledWith('test-operation-start')
-    })
-
-    it('should measure performance duration', () => {
-      PerformanceMonitor.mark('test-measure')
-
-      // Simulate some work
-      const start = Date.now()
-      while (Date.now() - start < 10) {
-        // Wait 10ms
-      }
-
-      const duration = PerformanceMonitor.measure('test-measure', false)
-
-      expect(duration).toBeGreaterThanOrEqual(10)
-      expect(duration).toBeLessThan(100)
-    })
-
-    it('should get current duration without ending measurement', () => {
-      PerformanceMonitor.mark('ongoing-operation')
-
-      // Simulate some work
-      const start = Date.now()
-      while (Date.now() - start < 5) {
-        // Wait 5ms
-      }
-
-      const duration = PerformanceMonitor.getDuration('ongoing-operation')
-
-      expect(duration).toBeGreaterThanOrEqual(5)
-
-      // Measurement should still be active
-      const finalDuration = PerformanceMonitor.measure('ongoing-operation', false)
-      expect(finalDuration).toBeGreaterThanOrEqual(duration!)
-    })
-
-    it('should handle missing measurements gracefully', () => {
-      const duration = PerformanceMonitor.getDuration('non-existent')
-      expect(duration).toBeNull()
-    })
-
-    it('should cleanup after measurement', () => {
-      const clearMarksSpy = vi.spyOn(performance, 'clearMarks')
-      const clearMeasuresSpy = vi.spyOn(performance, 'clearMeasures')
-
-      PerformanceMonitor.mark('cleanup-test')
-      PerformanceMonitor.measure('cleanup-test', false)
-
-      expect(clearMarksSpy).toHaveBeenCalledWith('cleanup-test-start')
-      expect(clearMarksSpy).toHaveBeenCalledWith('cleanup-test-end')
-      expect(clearMeasuresSpy).toHaveBeenCalledWith('cleanup-test')
-    })
   })
 
   describe('Performance Thresholds', () => {

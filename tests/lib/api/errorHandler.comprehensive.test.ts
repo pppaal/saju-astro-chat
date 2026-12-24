@@ -3,13 +3,7 @@
  * Tests error codes, multi-language messages, status code mapping, and response formatting
  */
 
-import {
-  ErrorCodes,
-  createErrorResponse,
-  createSuccessResponse,
-  jsonErrorResponse,
-  type APIErrorOptions,
-} from '@/lib/api/errorHandler'
+import { ErrorCodes, createErrorResponse, createSuccessResponse } from '@/lib/api/errorHandler'
 
 describe('API Error Handler', () => {
   describe('ErrorCodes', () => {
@@ -575,29 +569,6 @@ describe('API Error Handler', () => {
         expect(body.success).toBe(true)
         expect(body.data).toEqual(payload)
       })
-    })
-  })
-
-  describe('jsonErrorResponse', () => {
-    it('should create a plain Response with error message', async () => {
-      const response = jsonErrorResponse('Something went wrong', 500)
-
-      expect(response.status).toBe(500)
-      expect(response.headers.get('Content-Type')).toBe('application/json')
-
-      const data = await response.json()
-      expect(data.error).toBe('Something went wrong')
-    })
-
-    it('should default to 400 status', async () => {
-      const response = jsonErrorResponse('Bad input')
-
-      expect(response.status).toBe(400)
-    })
-
-    it('should return a plain Response, not NextResponse', () => {
-      const response = jsonErrorResponse('error')
-      expect(response).toBeInstanceOf(Response)
     })
   })
 

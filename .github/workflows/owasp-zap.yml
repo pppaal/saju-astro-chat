@@ -34,7 +34,6 @@ jobs:
           NEXTAUTH_URL: http://127.0.0.1:3000
           NEXT_PUBLIC_BASE_URL: http://127.0.0.1:3000
           CRON_SECRET: ci-cron-secret
-          PUBLIC_METRICS_TOKEN: ci-metrics-token
 
       - name: Wait for server
         run: |

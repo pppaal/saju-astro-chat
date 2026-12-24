@@ -2,17 +2,7 @@
 // Saju API utility functions
 
 import { STEMS } from '@/lib/saju/constants'
-import { TWELVE_STAGE_INTERPRETATIONS, type TwelveStageType } from '@/lib/saju/interpretations'
 import type { FiveElement, YinYang } from '@/lib/saju/types'
-
-// Five Element conversion
-const FIVE_ELEMENT_KEYS: FiveElement[] = ['목', '화', '토', '금', '수']
-
-export const isFiveElement = (value: string): value is FiveElement =>
-  FIVE_ELEMENT_KEYS.includes(value as FiveElement)
-
-export const isTwelveStageType = (value: string): value is TwelveStageType =>
-  Object.prototype.hasOwnProperty.call(TWELVE_STAGE_INTERPRETATIONS, value)
 
 export const asFiveElement = (e: string): FiveElement => {
   switch (e) {

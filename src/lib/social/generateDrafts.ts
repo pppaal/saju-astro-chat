@@ -26,7 +26,6 @@ import { socialCardImageUrl } from './cardImageUrl'
 import { draftCardFields } from './inkArt'
 import { ensureDailyBackgrounds } from './aiImage'
 import { logger } from '@/lib/logger'
-import { socialDayKey } from './dayKey'
 import { appendDrafts, getDrafts, publishedDraftIds, replaceSlotDraft } from './draftStore'
 import {
   STEM_BRANCH_RELATION_PREFIX,
@@ -91,18 +90,6 @@ import {
   type SocialSeries,
   type SocialVariant,
 } from './types'
-
-// KST 기준 "오늘" — 데일리 타로와 동일. (호환용으로만 남김 — 소셜 라우트는 전부
-// dayKey.ts 의 socialDayKey()(America/New_York) 를 쓴다.)
-export function todayKeyKST(now: Date = new Date()): string {
-  const kst = new Date(now.getTime() + 9 * 60 * 60 * 1000)
-  return kst.toISOString().slice(0, 10)
-}
-
-// 날짜+카테고리 시드 해시 — 같은 날 같은 소재(결정론).
-function seedHash(date: string, category: string): Buffer {
-  return createHash('sha256').update(`social:${category}:${date}`).digest()
-}
 
 /* ===================== 카테고리별 소재 (결정론) ===================== */
 
@@ -1855,15 +1842,4 @@ export async function generateExtraDrafts(
     usd: Math.round(usd * 1e6) / 1e6,
   })
   return { date, created, failed, usd, mode, remainingToday: remainingAfter() }
-}
-
-/**
- * Back-compat wrapper used by tests/admin: fills missing slots for the social day
- * (America/New_York) and returns the drafts after fill.
- */
-export async function generateDailyDrafts(
-  date: string = socialDayKey()
-): Promise<SocialPostDraft[]> {
-  await fillDailyDrafts(date, { deadlineMs: Date.now() + 240_000 })
-  return getDrafts(date)
 }

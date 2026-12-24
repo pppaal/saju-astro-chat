@@ -4,15 +4,11 @@
 import {
   determineYongsin,
   getYongsinDescription,
-  getStrengthDescription,
-  getKibsinDescription,
   getLuckyColors,
   getLuckyDirection,
   getLuckyNumbers,
-  type YongsinResult,
   type YongsinType,
   type DaymasterStrength,
-  type ElementStats,
   type SajuPillarsInput,
 } from '@/lib/saju/yongsin'
 import { calculateSajuData } from '@/lib/saju/saju'
@@ -374,50 +370,6 @@ describe('yongsin - 용신 선정 모듈', () => {
     it('includes career recommendations', () => {
       const desc = getYongsinDescription('목')
       expect(desc).toContain('교육')
-    })
-  })
-
-  describe('getStrengthDescription', () => {
-    it('returns description for 극신강', () => {
-      const desc = getStrengthDescription('극신강')
-      expect(desc).toContain('매우 강')
-      expect(desc).toContain('식상')
-    })
-
-    it('returns description for 신강', () => {
-      const desc = getStrengthDescription('신강')
-      expect(desc).toContain('강')
-      expect(desc).toContain('리더십')
-    })
-
-    it('returns description for 중화', () => {
-      const desc = getStrengthDescription('중화')
-      expect(desc).toContain('균형')
-      expect(desc).toContain('안정')
-    })
-
-    it('returns description for 신약', () => {
-      const desc = getStrengthDescription('신약')
-      expect(desc).toContain('약')
-      expect(desc).toContain('인성')
-    })
-
-    it('returns description for 극신약', () => {
-      const desc = getStrengthDescription('극신약')
-      expect(desc).toContain('매우 약')
-    })
-  })
-
-  describe('getKibsinDescription', () => {
-    it('returns warning for kibsin element', () => {
-      const desc = getKibsinDescription('화')
-      expect(desc).toContain('화')
-      expect(desc).toContain('피하는')
-    })
-
-    it('mentions directions and colors', () => {
-      const desc = getKibsinDescription('수')
-      expect(desc).toContain('방향')
     })
   })
 

@@ -15,8 +15,6 @@ import {
   extractLocale,
   initializeApiContext,
   withApiMiddleware,
-  parseJsonBody,
-  validateRequired,
   apiError,
   apiSuccess,
   ErrorCodes,
@@ -226,21 +224,6 @@ describe('API Middleware', () => {
         expect(context.userId).toBe('admin-1')
         expect(isAdminUser).toHaveBeenCalledWith('admin-1', 'admin@example.com')
       })
-    })
-  })
-
-  describe('validateRequired', () => {
-    it('validates present fields', () => {
-      const result = validateRequired({ name: 'test' }, ['name'])
-      expect(result.valid).toBe(true)
-    })
-
-    it('detects missing fields', () => {
-      const result = validateRequired({}, ['name'])
-      expect(result.valid).toBe(false)
-      if (!result.valid) {
-        expect(result.missing).toContain('name')
-      }
     })
   })
 

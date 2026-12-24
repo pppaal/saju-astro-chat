@@ -389,11 +389,6 @@ export function draftPlatformText(d: SocialPostDraft, platform: SocialPlatform):
   return repeatText(d.hook, draftCaption(d, platform))
 }
 
-/** 초안의 Threads 비교 문구. */
-export function draftThreadsText(d: SocialPostDraft): string {
-  return draftPlatformText(d, 'threads')
-}
-
 function dayDiff(from: string, to: string): number {
   const ms = (s: string) => {
     const [y, m, d] = s.split('-').map(Number)

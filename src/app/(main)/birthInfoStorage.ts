@@ -139,33 +139,10 @@ export function clearBirthInfo(): void {
   }
 }
 
-/** Build a query string with birth info to deep-link a service prefilled. */
-export function buildBirthQuery(info: StoredBirthInfo | null): string {
-  if (!info) return ''
-  const params = new URLSearchParams()
-  if (info.name) params.set('name', info.name)
-  params.set('birthDate', info.birthDate)
-  params.set('birthTime', info.birthTime)
-  params.set('gender', info.gender === 'male' ? 'M' : 'F')
-  if (info.city) params.set('birthCity', info.city)
-  // tri-state 보존: 명시 boolean 이면 '1'/'0' 로 싣는다 — '0'(앎)이 빠지면
-  // 실제 자정 출생('00:00')이 수신측 휴리스틱에서 "시간 모름"으로 오분류된다.
-  // 레거시(undefined)는 생략 → 수신측이 휴리스틱으로 판정.
-  if (typeof info.birthTimeUnknown === 'boolean')
-    params.set('birthTimeUnknown', info.birthTimeUnknown ? '1' : '0')
-  // useCounselorData reads sp.lat/sp.lon/sp.timeZone — without these it
-  // falls back to Seoul coords + the browser's current tz, so the hour
-  // pillar and houses come out wrong for anyone not in Asia/Seoul.
-  if (typeof info.latitude === 'number') params.set('lat', String(info.latitude))
-  if (typeof info.longitude === 'number') params.set('lon', String(info.longitude))
-  if (info.timeZone) params.set('timeZone', info.timeZone)
-  return params.toString()
-}
-
 /**
  * Birth query for the report/calendar/destiny pages. These read a DIFFERENT
  * param schema than the counselor (`date`/`time`/`lat`/`lng`/`tz` +
- * `gender=male|female`), so buildBirthQuery (counselor schema) must NOT be
+ * `gender=male|female`), so the query of buildCounselorHref must NOT be
  * reused here. Single source for MainPageClient's deep-links AND the
  * BirthGate redirect so the two can't drift. Empty info → just `lang`.
  */
@@ -226,7 +203,7 @@ export function buildCounselorHref(
   params.set('gender', info.gender === 'male' ? 'M' : 'F')
   // useCounselorData reads `city` (the redirect used to translate birthCity→city).
   if (info.city) params.set('city', info.city)
-  // tri-state 보존 — buildBirthQuery 와 동일('0' 이 실제 자정 출생을 지킨다).
+  // tri-state 보존('0' 이 실제 자정 출생을 지킨다).
   if (typeof info.birthTimeUnknown === 'boolean')
     params.set('birthTimeUnknown', info.birthTimeUnknown ? '1' : '0')
   if (typeof info.latitude === 'number') params.set('lat', String(info.latitude))

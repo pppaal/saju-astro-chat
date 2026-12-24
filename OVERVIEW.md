@@ -1,6 +1,7 @@
 # System Overview
 
-Last audited: 2026-06-15 (Asia/Hong_Kong)
+To find the file for a change, use [`docs/CODE_MAP.md`](docs/CODE_MAP.md). This page explains how the
+parts fit together.
 
 ## Current Stack
 
@@ -42,8 +43,9 @@ Main entry points:
 - Saju ↔ astrology fusion: `src/lib/calendar-engine/extractors/cross-activation.ts` over `src/lib/calendar-engine/data/saju-astro-mapping.ts`
 - Calendar engine: `src/lib/calendar-engine/index.ts` (`buildCalendar`) over `src/lib/calendar-engine/context/build.ts` (`buildNatalContext`)
 - Destiny counselor context: `src/lib/destiny/counselorContext.ts` (`buildDestinyContext`), cached by `src/lib/destiny/counselorContextCache.ts` (`ensureCounselorContext`)
-- Compatibility report: `src/lib/compatibility/compatReport.ts` (`buildCompatReport`)
-- Report summary: `src/lib/report/local-report-generator.ts` (`generateChartSummary`)
+- Couple counselor context: `src/lib/compatibility/compatCounselorContext.ts` (`buildCompatCounselorContext`)
+- Free couple report: `src/lib/compatibility/compatReport.ts` (`buildCompatReport`)
+- Free report: `src/app/(main)/integrated-report/buildReportContext.ts` (`buildReportContext`)
 - LLM streaming: `src/lib/llm/claude.ts` (`callClaude`, `callClaudeStream`) and `src/lib/llm/claudeSSE.ts` (`streamClaudeAsSSE`)
 
 ## Role Split
@@ -63,11 +65,12 @@ birth data yields the same deterministic facts everywhere.
 ### Calendar
 
 - Server page: `src/app/calendar/page.tsx`
-- Tier assembly: `src/app/calendar/assembleTiers.ts`
+- Screen: `src/components/calendar/fortune/FortuneCalendar.tsx`
 - Engine: `src/lib/calendar-engine/index.ts` (`buildCalendar`)
 
-The calendar is rendered server-side from `buildCalendar` output (day/month/hour
-tiers). There is no dedicated `/api/calendar` route.
+The first view is rendered on the server from `buildCalendar` output. Other months
+come from `src/app/api/calendar/month/route.ts`; the words on the page are made in
+`src/lib/calendar-engine/plain`. `CALENDAR_V2=off` brings the first calendar back.
 
 ### Destiny counselor
 
@@ -98,9 +101,10 @@ auto-continue when the model hits `max_tokens`.
 
 ## LLM Models
 
-- Default: `claude-haiku-4-5-20251001` (fast, cheap path)
-- Premium / long-form: `claude-sonnet-4-6` (Sonnet 4.5 retired 2026-11-30)
-- Prompt caching: system prompt + stable user context are cached (ephemeral, ~1h TTL)
+Which feature uses which model, how long its answers may be and how hard it thinks
+stands in one table: `src/lib/config/llm-policy.ts`. A route passes the name of the
+feature, never a model. The system prompt and the facts that do not change with the
+day are cached at Anthropic for about an hour.
 
 ## Verifying The Current State
 
@@ -114,9 +118,7 @@ npm test            # vitest run (full suite)
 
 The destiny release gate is `npm run ops:destiny:release`
 (`typecheck` + `test:destiny:release`). See `docs/TESTING_AND_GUARDRAILS.md`
-for the full set of CI gates and determinism goldens. (Note: some older
-`scripts/ops/qa-*.ts` scripts that imported the removed destiny-matrix engine
-were removed in this cleanup — they were never part of any gate.)
+for the full set of CI gates and determinism goldens.
 
 ## Key Runtime Flags
 
@@ -136,11 +138,12 @@ Docs that referenced them have been rewritten or archived:
   `adapters`, `nextGenPipeline`, `counselorEvidence`, etc.)
 - GraphRAG evidence (`graphRagEvidence`)
 - Premium/themed AI report service (`ai-report/aiReportService`) and PDF report generation
-- Routes `/api/calendar`, `/api/destiny-map`, `/api/destiny-matrix`
+- Routes `/api/destiny-map`, `/api/destiny-matrix`
 
 ## Reading Order For Engineers
 
 1. `README.md`
-2. `docs/DESTINY_ENGINE_ARCHITECTURE.md`
-3. `docs/CALCULATION_SPEC.md`
-4. `docs/TESTING_AND_GUARDRAILS.md`
+2. `docs/CODE_MAP.md`, and the guide of the part you change (`docs/code-map/guides`)
+3. `docs/DESTINY_ENGINE_ARCHITECTURE.md`
+4. `docs/CALCULATION_SPEC.md`
+5. `docs/TESTING_AND_GUARDRAILS.md`

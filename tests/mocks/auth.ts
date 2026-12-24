@@ -40,24 +40,3 @@ export function mockNextAuth(
     getServerSession: vi.fn().mockResolvedValue(sessionHolder.session),
   }
 }
-
-/**
- * Mock next-auth with no session (unauthenticated)
- */
-export function mockUnauthenticated() {
-  return mockNextAuth(null)
-}
-
-/**
- * Mock next-auth with authenticated premium user
- */
-export function mockPremiumUser() {
-  return mockNextAuth({
-    user: {
-      name: 'Premium User',
-      email: 'premium@example.com',
-      id: 'premium-user-id',
-    },
-    expires: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-  })
-}

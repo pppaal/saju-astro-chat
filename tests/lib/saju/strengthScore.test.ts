@@ -1,16 +1,10 @@
 import {
-  calculateElementScores,
   calculateStrengthScore,
-  calculateGeokgukScore,
-  calculateYongsinFitScore,
   computeStrengthScore,
   toStrengthCoreInput,
   strengthBandOf,
   strengthClassOf,
   STRENGTH_CENTER_OFFSET,
-  type ScoreItem,
-  type ElementScore,
-  type StrengthScore,
 } from '@/lib/saju/strengthScore'
 import type { SajuPillars, PillarData, SajuPillarsInput } from '@/lib/saju/types'
 import { calculateSajuData } from '@/lib/saju/saju'
@@ -41,57 +35,6 @@ function createMockPillars(
 }
 
 describe('strengthScore', () => {
-  describe('calculateElementScores', () => {
-    it('calculates element scores for all five elements', () => {
-      const pillars = createMockPillars(
-        ['甲', '子'], // 갑자 (목, 수)
-        ['丙', '寅'], // 병인 (화, 목)
-        ['戊', '午'], // 무오 (토, 화)
-        ['庚', '申'] // 경신 (금, 금)
-      )
-
-      const scores = calculateElementScores(pillars)
-
-      expect(scores).toHaveLength(5)
-      expect(scores.map((s) => s.element)).toEqual(['목', '화', '토', '금', '수'])
-    })
-
-    it('returns valid ratios that sum to approximately 1', () => {
-      const pillars = createMockPillars(['甲', '寅'], ['甲', '卯'], ['甲', '寅'], ['甲', '卯'])
-
-      const scores = calculateElementScores(pillars)
-      const totalRatio = scores.reduce((sum, s) => sum + s.ratio, 0)
-
-      expect(totalRatio).toBeCloseTo(1, 1)
-    })
-
-    it('gives higher scores to dominant elements', () => {
-      // All wood (목) pillars
-      const pillars = createMockPillars(
-        ['甲', '寅'], // 갑인 (목, 목)
-        ['乙', '卯'], // 을묘 (목, 목)
-        ['甲', '寅'], // 갑인 (목, 목)
-        ['乙', '卯'] // 을묘 (목, 목)
-      )
-
-      const scores = calculateElementScores(pillars)
-      const woodScore = scores.find((s) => s.element === '목')
-
-      expect(woodScore).toBeDefined()
-      expect(woodScore!.ratio).toBeGreaterThan(0.5)
-    })
-
-    it('returns positive raw scores', () => {
-      const pillars = createMockPillars(['甲', '子'], ['丙', '寅'], ['戊', '午'], ['庚', '申'])
-
-      const scores = calculateElementScores(pillars)
-
-      scores.forEach((score) => {
-        expect(score.raw).toBeGreaterThanOrEqual(0)
-      })
-    })
-  })
-
   describe('calculateStrengthScore', () => {
     it('returns strength score with all required properties', () => {
       const pillars = createMockPillars(['甲', '子'], ['丙', '寅'], ['戊', '午'], ['庚', '申'])
@@ -157,122 +100,6 @@ describe('strengthScore', () => {
 
       // 목 일간이 목월에서는 득령, 금월에서는 실령
       expect(scoreWithMao.supportScore).toBeGreaterThan(scoreWithYou.supportScore)
-    })
-  })
-
-  describe('calculateGeokgukScore', () => {
-    it('returns geokguk score with purity and stability', () => {
-      const pillars = createMockPillars(['甲', '子'], ['丙', '寅'], ['戊', '午'], ['庚', '申'])
-
-      const score = calculateGeokgukScore(pillars, '식신격')
-
-      expect(score.type).toBe('식신격')
-      expect(score.purity).toBeGreaterThanOrEqual(0)
-      expect(score.purity).toBeLessThanOrEqual(100)
-      expect(score.stability).toBeGreaterThanOrEqual(0)
-      expect(score.stability).toBeLessThanOrEqual(100)
-    })
-
-    it('detects 충 (clash) and marks it in items', () => {
-      // 子午충 포함
-      const pillarsWithChung = createMockPillars(
-        ['甲', '子'], // 자
-        ['丙', '午'], // 오 (자오충)
-        ['戊', '辰'],
-        ['庚', '申']
-      )
-
-      const scoreWithChung = calculateGeokgukScore(pillarsWithChung, 'test')
-      const hasChungItem = scoreWithChung.items.some((item) => item.category === '충')
-
-      expect(hasChungItem).toBe(true)
-    })
-
-    it('detects 합 (combination) and increases stability', () => {
-      // 子丑합 포함
-      const pillarsWithHap = createMockPillars(
-        ['甲', '子'], // 자
-        ['丙', '丑'], // 축 (자축합)
-        ['戊', '辰'],
-        ['庚', '申']
-      )
-
-      const score = calculateGeokgukScore(pillarsWithHap, 'test')
-      const hasHapItem = score.items.some((item) => item.category === '합')
-
-      expect(hasHapItem).toBe(true)
-    })
-
-    it('includes score items explaining the calculation', () => {
-      const pillars = createMockPillars(['甲', '子'], ['丙', '寅'], ['戊', '午'], ['庚', '申'])
-
-      const score = calculateGeokgukScore(pillars, '편관격')
-
-      expect(score.items).toBeInstanceOf(Array)
-      score.items.forEach((item) => {
-        expect(item.category).toBeDefined()
-        expect(item.description).toBeDefined()
-      })
-    })
-  })
-
-  describe('calculateYongsinFitScore', () => {
-    it('returns yongsin fit score with all properties', () => {
-      const pillars = createMockPillars(['甲', '子'], ['丙', '寅'], ['戊', '午'], ['庚', '申'])
-
-      const score = calculateYongsinFitScore(pillars, '수', '중강')
-
-      expect(score.yongsin).toBe('수')
-      expect(score.fitScore).toBeGreaterThanOrEqual(0)
-      expect(score.fitScore).toBeLessThanOrEqual(100)
-      expect(score.presenceScore).toBeGreaterThanOrEqual(0)
-      expect(score.effectiveScore).toBeGreaterThanOrEqual(0)
-    })
-
-    it('gives higher presence score when yongsin element is abundant', () => {
-      // 수(水) 많은 사주
-      const waterPillars = createMockPillars(
-        ['壬', '子'], // 임자 (수, 수)
-        ['癸', '亥'], // 계해 (수, 수)
-        ['壬', '子'],
-        ['癸', '亥']
-      )
-
-      // 수 없는 사주
-      const noWaterPillars = createMockPillars(
-        ['甲', '寅'],
-        ['丙', '午'],
-        ['戊', '辰'],
-        ['庚', '申']
-      )
-
-      const waterScore = calculateYongsinFitScore(waterPillars, '수', '중강')
-      const noWaterScore = calculateYongsinFitScore(noWaterPillars, '수', '중강')
-
-      expect(waterScore.presenceScore).toBeGreaterThan(noWaterScore.presenceScore)
-    })
-
-    it('increases effective score when yongsin is visible in stems', () => {
-      // 용신(금)이 천간에 투출
-      const visibleYongsin = createMockPillars(
-        ['庚', '子'], // 경(금) 천간에 있음
-        ['辛', '寅'], // 신(금) 천간에 있음
-        ['戊', '午'],
-        ['甲', '申']
-      )
-
-      // 용신(금)이 천간에 없음
-      const hiddenYongsin = createMockPillars(
-        ['甲', '申'], // 금은 지지에만
-        ['丙', '酉'],
-        ['戊', '午'],
-        ['壬', '申']
-      )
-
-      const visibleScore = calculateYongsinFitScore(visibleYongsin, '금', '중강')
-      const hiddenScore = calculateYongsinFitScore(hiddenYongsin, '금', '중강')
-
-      expect(visibleScore.effectiveScore).toBeGreaterThan(hiddenScore.effectiveScore)
     })
   })
 })

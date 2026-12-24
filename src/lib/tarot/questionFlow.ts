@@ -1,15 +1,3 @@
-export interface RecommendedSpreadOption {
-  themeId: string
-  themeTitle: string
-  spreadId: string
-  spreadTitle: string
-  cardCount: number
-  reason: string
-  matchScore?: number | null
-  path: string
-  recommended?: boolean
-}
-
 export interface QuestionProfileField {
   code: string
   label: string
@@ -23,28 +11,6 @@ export interface QuestionProfile {
   tone: QuestionProfileField
 }
 
-export interface TarotQuestionAnalysisResult {
-  isDangerous?: boolean
-  message?: string
-  themeId: string
-  spreadId: string
-  spreadTitle: string
-  cardCount: number
-  userFriendlyExplanation: string
-  question_summary?: string
-  question_profile?: QuestionProfile
-  direct_answer?: string
-  intent?: string
-  intent_label?: string
-  recommended_spreads?: RecommendedSpreadOption[]
-  path: string
-  source?: 'pattern' | 'llm' | 'heuristic' | 'fallback'
-  fallback_reason?: string | null
-  confidence?: 'high' | 'medium' | 'low'
-  assumption?: string | null
-  requires_confirmation?: boolean
-}
-
 export interface TarotQuestionAnalysisSnapshot {
   question_summary?: string
   question_profile?: QuestionProfile
@@ -53,67 +19,10 @@ export interface TarotQuestionAnalysisSnapshot {
   intent_label?: string
 }
 
-type StableEntry = {
-  themeId: string
-  spreadId: string
-}
-
 const ANALYSIS_STORAGE_PREFIX = 'tarot-question-analysis:'
 
 function normalizeQuestion(text: string): string {
   return (text || '').trim()
-}
-
-export function resolveStableTarotEntry(
-  question: string,
-  analysis?: TarotQuestionAnalysisSnapshot | null
-): StableEntry {
-  // 4 스프레드만 남은 뒤로는 도메인이 아닌 *깊이* 만 본다.
-  // 도메인은 LLM 이 해석 단계에서 알아서 추출 (분리된 라우팅 불필요).
-  const profile = analysis?.question_profile
-  const typeCode = profile?.type?.code
-  const subjectCode = profile?.subject?.code
-  const timeframeCode = profile?.timeframe?.code
-  const toneCode = profile?.tone?.code
-
-  // 흐름 질문 = 3장
-  if (
-    typeCode === 'broad_flow' ||
-    timeframeCode === 'current_phase' ||
-    toneCode === 'flow' ||
-    subjectCode === 'overall_flow'
-  ) {
-    return { themeId: 'general-insight', spreadId: 'past-present-future' }
-  }
-
-  const q = (question || '').trim()
-  // 인생급 질문 = 10장
-  if (/(인생|평생|운명|진로|소명|왜 ?사|어떻게 ?살|삶의 ?의미)/i.test(q) || q.length >= 80) {
-    return { themeId: 'general-insight', spreadId: 'celtic-cross' }
-  }
-  // 본격 결정·관계·재정 등 = 5장
-  if (q.length >= 40 || /(어떻게|왜|이직|결혼|헤어|선택|결정|투자)/i.test(q)) {
-    return { themeId: 'general-insight', spreadId: 'general-cross' }
-  }
-  // 가벼운 단답 = 1장
-  if (q.length <= 10) {
-    return { themeId: 'general-insight', spreadId: 'quick-reading' }
-  }
-  // 기본 = 3장
-  return { themeId: 'general-insight', spreadId: 'past-present-future' }
-}
-
-export function toAnalysisSnapshot(
-  analysis?: TarotQuestionAnalysisResult | null
-): TarotQuestionAnalysisSnapshot | null {
-  if (!analysis) return null
-  return {
-    question_summary: analysis.question_summary,
-    question_profile: analysis.question_profile,
-    direct_answer: analysis.direct_answer,
-    intent: analysis.intent,
-    intent_label: analysis.intent_label,
-  }
 }
 
 export function loadQuestionAnalysisSnapshot(
@@ -143,16 +52,4 @@ export function loadQuestionAnalysisSnapshot(
   } catch {
     return null
   }
-}
-
-export function buildQuestionContextPrompt(
-  question: string,
-  _analysis: TarotQuestionAnalysisSnapshot | null | undefined,
-  _language: 'ko' | 'en'
-): string {
-  // 시스템 프롬프트의 0단계 (silent extraction) 가 동일 정보를 LLM 이 직접 추출하므로
-  // 질문 메타 라벨 (type/subject/focus/timeframe/tone/...) 은 토큰 낭비 + 중복. 질문만 전달.
-  void _analysis
-  void _language
-  return normalizeQuestion(question)
 }

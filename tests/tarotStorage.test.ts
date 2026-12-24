@@ -5,16 +5,14 @@
  * - 상대 시간 포맷
  */
 
-import { vi, beforeEach, afterEach } from 'vitest'
+import { beforeEach } from 'vitest'
 import {
   formatReadingForSave,
   getSavedReadings,
   saveReading,
-  deleteReading,
   storeReadingRestorePayload,
   loadReadingRestorePayload,
   updateRestorePayloadFollowup,
-  mapServerReadingToSavedReading,
   type SavedTarotReading,
 } from '@/lib/tarot/tarot-storage'
 import type { Spread, DrawnCard } from '@/lib/tarot/tarot.types'
@@ -352,22 +350,6 @@ describe('getSavedReadings / saveReading / deleteReading', () => {
     expect(readings[0].question).toBe('질문 50') // 최신 유지
     expect(readings.some((r) => r.question === '질문 0')).toBe(false) // 최고(最古) 탈락
   })
-
-  it('deleteReading 은 해당 id 만 지우고 true 를 반환한다', () => {
-    const first = saveReading(makeReadingInput({ question: 'keep' }))
-    const second = saveReading(makeReadingInput({ question: 'remove' }))
-
-    expect(deleteReading(second.id)).toBe(true)
-    const remaining = getSavedReadings()
-    expect(remaining).toHaveLength(1)
-    expect(remaining[0].id).toBe(first.id)
-  })
-
-  it('존재하지 않는 id 삭제는 false 를 반환하고 목록을 건드리지 않는다', () => {
-    saveReading(makeReadingInput())
-    expect(deleteReading('no-such-id')).toBe(false)
-    expect(getSavedReadings()).toHaveLength(1)
-  })
 })
 
 // ───────────────────── sessionStorage 복원 페이로드 ─────────────────────
@@ -449,87 +431,6 @@ describe('reading restore payload (sessionStorage)', () => {
       })
     ).not.toThrow()
     expect(loadReadingRestorePayload('ghost')).toBeNull()
-  })
-})
-
-// ───────────────────── 서버 리딩 → SavedTarotReading 매핑 ─────────────────────
-
-describe('mapServerReadingToSavedReading', () => {
-  it('서버 row 의 모든 필드를 클라이언트 포맷으로 매핑한다', () => {
-    const mapped = mapServerReadingToSavedReading({
-      id: 'srv-1',
-      createdAt: '2026-01-02T03:04:05.000Z',
-      question: ' 연애운 봐줘 ',
-      theme: 'love',
-      spreadId: 'three-card',
-      spreadTitle: 'Three Card',
-      cards: [
-        { name: 'The Fool', isReversed: false, position: 'Past' },
-        { name: 'The Magician', isReversed: true, position: 'Present' },
-      ],
-      overallMessage: 'overall',
-      guidance: 'guide',
-      cardInsights: [{ position: 'Past', card_name: 'The Fool', interpretation: 'insight' }],
-      clarifierCard: { name: 'The Star', isReversed: false },
-      followupTurns: [{ role: 'user', content: 'q' }],
-    })
-
-    expect(mapped.id).toBe('srv-1')
-    expect(mapped.timestamp).toBe(new Date('2026-01-02T03:04:05.000Z').getTime())
-    expect(mapped.question).toBe('연애운 봐줘')
-    expect(mapped.storageOrigin).toBe('server')
-    expect(mapped.spread).toEqual({ title: 'Three Card', cardCount: 2 })
-    expect(mapped.cards).toEqual([
-      { name: 'The Fool', isReversed: false, position: 'Past' },
-      { name: 'The Magician', isReversed: true, position: 'Present' },
-    ])
-    expect(mapped.interpretation).toEqual({
-      overallMessage: 'overall',
-      guidance: 'guide',
-      cardInsights: [{ position: 'Past', cardName: 'The Fool', interpretation: 'insight' }],
-    })
-    expect(mapped.categoryId).toBe('love')
-    expect(mapped.spreadId).toBe('three-card')
-    expect(mapped.clarifierCard).toEqual({ name: 'The Star', isReversed: false })
-    expect(mapped.followupTurns).toEqual([{ role: 'user', content: 'q' }])
-  })
-
-  it('빈 질문은 spreadTitle 로, 그것도 없으면 "Tarot reading" 으로 폴백한다', () => {
-    const base = { id: 's', createdAt: '2026-01-01T00:00:00Z' }
-    expect(
-      mapServerReadingToSavedReading({ ...base, question: '  ', spreadTitle: 'Celtic Cross' })
-        .question
-    ).toBe('Celtic Cross')
-    expect(mapServerReadingToSavedReading({ ...base, question: null }).question).toBe(
-      'Tarot reading'
-    )
-  })
-
-  it('잘못된 createdAt 은 현재 시각으로 폴백한다', () => {
-    const before = Date.now()
-    const mapped = mapServerReadingToSavedReading({ id: 's', createdAt: 'not-a-date' })
-    expect(mapped.timestamp).toBeGreaterThanOrEqual(before)
-    expect(Number.isFinite(mapped.timestamp)).toBe(true)
-  })
-
-  it('Date 객체 createdAt 도 지원한다', () => {
-    const d = new Date('2025-12-25T00:00:00Z')
-    expect(mapServerReadingToSavedReading({ id: 's', createdAt: d }).timestamp).toBe(d.getTime())
-  })
-
-  it('누락 필드들은 안전한 기본값으로 채운다', () => {
-    const mapped = mapServerReadingToSavedReading({
-      id: 's',
-      createdAt: '2026-01-01T00:00:00Z',
-      cards: [{}],
-    })
-    expect(mapped.spread.title).toBe('Tarot Reading')
-    expect(mapped.cards).toEqual([{ name: 'Card 1', isReversed: false, position: 'Card 1' }])
-    expect(mapped.interpretation.overallMessage).toBe('')
-    expect(mapped.categoryId).toBe('general')
-    expect(mapped.spreadId).toBe('')
-    expect(mapped.clarifierCard).toBeNull()
-    expect(mapped.followupTurns).toBeNull()
   })
 })
 

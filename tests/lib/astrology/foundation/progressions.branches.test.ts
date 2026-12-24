@@ -5,7 +5,6 @@
 //  - calculateSecondaryProgressions 폴백 (null/undefined, natal 누락,
 //    targetDate 누락, 유효하지 않은 natal) → createFallbackProgressedChart
 //  - getProgressedMoonPhase 8개 위상 arm 전부
-//  - findProgressedToNatalAspects / Internal / Moon(없음 분기)
 //  - calculateSolarArcChart (주어진 아크만큼 평행 이동) + findSolarArcAspects (break/orb/자기각 제외)
 // swisseph 는 전역 mock(@/lib/astrology/foundation/ephe)로 결정적.
 import { describe, it, expect } from 'vitest'
@@ -13,10 +12,6 @@ import {
   calculateSecondaryProgressions,
   getProgressedMoonPhase,
   getProgressionSummary,
-  findProgressedToNatalAspects,
-  findProgressedInternalAspects,
-  findProgressedMoonAspects,
-  findProgressedAspectKeywords,
   calculateSolarArcChart,
   findSolarArcAspects,
 } from '@/lib/astrology/foundation/progressions'
@@ -192,53 +187,6 @@ describe('getProgressionSummary / keywords', () => {
     expect(s.mc).toBe('MC-FMT')
     expect(s.type).toBe('secondary')
     expect(s.progressedDate).toBe('2020-01-01')
-  })
-
-  it('returns aspect keyword map / 어스펙트 키워드 맵', () => {
-    const k = findProgressedAspectKeywords()
-    expect(k.conjunction).toBe('강력한 합')
-    expect(k.trine).toBe('조화')
-  })
-})
-
-describe('findProgressedToNatalAspects / Internal / Moon', () => {
-  const progressed = {
-    ...baseChart([planet('Sun', 100), planet('Moon', 200)]),
-    progressionType: 'secondary',
-    yearsProgressed: 1,
-    progressedDate: '2020-01-01',
-  } as ProgressedChart
-
-  it('finds aspects within 3° / 3도 이내', () => {
-    const natal = baseChart([planet('Sun', 102), planet('Venus', 250)])
-    const res = findProgressedToNatalAspects(progressed, natal)
-    const sunRow = res.find((r) => r.planet === 'Sun')!
-    expect(sunRow.aspects.some((a) => a.target === 'Sun' && a.angle <= 3)).toBe(true)
-    const moonRow = res.find((r) => r.planet === 'Moon')!
-    // Moon(200) vs Venus(250) = 50° → filtered out
-    expect(moonRow.aspects.length).toBe(0)
-  })
-
-  it('finds internal aspects between progressed planets / 진행 내부 어스펙트', () => {
-    const res = findProgressedInternalAspects(progressed)
-    const pair = res.find((r) => r.pair === 'Sun-Moon')!
-    expect(pair.angle).toBeCloseTo(100, 5)
-  })
-
-  it('findProgressedMoonAspects returns moon-natal hits / 진행 달 어스펙트', () => {
-    const natal = baseChart([planet('Mars', 201)])
-    const res = findProgressedMoonAspects(progressed, natal)
-    expect(res.some((a) => a.target === 'Mars' && a.angle <= 3)).toBe(true)
-  })
-
-  it('findProgressedMoonAspects returns [] when no Moon / 달 없으면 빈 배열', () => {
-    const noMoon = {
-      ...baseChart([planet('Sun', 100)]),
-      progressionType: 'secondary',
-      yearsProgressed: 1,
-      progressedDate: '2020-01-01',
-    } as ProgressedChart
-    expect(findProgressedMoonAspects(noMoon, baseChart([planet('Mars', 100)]))).toEqual([])
   })
 })
 

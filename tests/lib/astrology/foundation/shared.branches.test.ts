@@ -2,11 +2,11 @@
 // tests/lib/astrology/foundation/shared.branches.test.ts
 //
 // shared.ts 의 *유틸 헬퍼* 미커버 분기 집중 테스트. 기존
-// tests/lib/astrology/shared.test.ts 는 isSwissEphError/getMidpoint/
-// findHouseForLongitude/createPlanetData 만 덮으므로, 여기서는
+// tests/lib/astrology/shared.test.ts 는 isSwissEphError/
+// findHouseForLongitude 만 덮으므로, 여기서는
 // throwIfSwissEphError, matchHouseForCusps(malformed/NaN/wrap),
 // resolveHouseOrWarn(UNKNOWN_HOUSE), extractLongitudeSpeed,
-// extractSwissLongitude, getMidpoint(longer-arc), targetDateToJD 의
+// extractSwissLongitude, targetDateToJD 의
 // 각 분기 arm 을 다룬다. (swisseph 는 tests/setup.ts 에서 전역 모킹됨.)
 import { describe, it, expect, vi } from 'vitest'
 import {
@@ -17,7 +17,6 @@ import {
   UNKNOWN_HOUSE,
   extractLongitudeSpeed,
   extractSwissLongitude,
-  getMidpoint,
   isSwissEphError,
   targetDateToJD,
 } from '@/lib/astrology/foundation/shared'
@@ -174,26 +173,6 @@ describe('shared.ts 미커버 분기 — utility helpers', () => {
     it('throws for non-object / 비객체면 throw', () => {
       expect(() => extractSwissLongitude(null)).toThrow()
       expect(() => extractSwissLongitude(5)).toThrow()
-    })
-  })
-
-  describe('getMidpoint — shorter vs longer arc 분기', () => {
-    it('uses shorter arc within a quadrant / 같은 사분면 짧은 호', () => {
-      expect(getMidpoint(10, 50)).toBe(30)
-    })
-
-    it('handles diff < 0 wrap (b before a) / b<a wrap', () => {
-      // a=350, b=10 → diff=-340→20 → midpoint 0 (=360)
-      expect(getMidpoint(350, 10)).toBe(0)
-    })
-
-    it('uses opposite midpoint when arc > 180 / 호>180 이면 반대편', () => {
-      // a=10, b=200 → diff=190 (>180) → return a+95+180 = 285
-      expect(getMidpoint(10, 200)).toBe(285)
-    })
-
-    it('exactly 180 apart uses shorter-arc branch / 정확히 180', () => {
-      expect(getMidpoint(0, 180)).toBe(90)
     })
   })
 

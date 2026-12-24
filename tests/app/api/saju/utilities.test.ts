@@ -1,43 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import {
-  isFiveElement,
-  isTwelveStageType,
-  asFiveElement,
-  withYY,
-  toBranch,
-  pickLucky,
-} from '@/app/api/saju/services/utilities'
+import { asFiveElement, withYY, toBranch, pickLucky } from '@/app/api/saju/services/utilities'
 
 describe('saju utilities', () => {
-  describe('isFiveElement', () => {
-    it('오행 한글이면 true', () => {
-      expect(isFiveElement('목')).toBe(true)
-      expect(isFiveElement('화')).toBe(true)
-      expect(isFiveElement('토')).toBe(true)
-      expect(isFiveElement('금')).toBe(true)
-      expect(isFiveElement('수')).toBe(true)
-    })
-
-    it('아니면 false', () => {
-      expect(isFiveElement('wood')).toBe(false)
-      expect(isFiveElement('木')).toBe(false)
-      expect(isFiveElement('')).toBe(false)
-    })
-  })
-
-  describe('isTwelveStageType', () => {
-    it('유효한 12운성 단계면 true', () => {
-      expect(isTwelveStageType('장생')).toBe(true)
-      expect(isTwelveStageType('제왕')).toBe(true)
-      expect(isTwelveStageType('절')).toBe(true)
-    })
-
-    it('아니면 false', () => {
-      expect(isTwelveStageType('xxx')).toBe(false)
-      expect(isTwelveStageType('')).toBe(false)
-    })
-  })
-
   describe('asFiveElement', () => {
     it('목 계열', () => {
       expect(asFiveElement('목')).toBe('목')

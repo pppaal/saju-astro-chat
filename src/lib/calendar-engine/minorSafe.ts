@@ -212,11 +212,6 @@ export function deepMinorSafe<T>(v: T, en: boolean): T {
   return v
 }
 
-/** isMinor 면 deepMinorSafe(KO 기본, `...En` 키는 EN), 아니면 원본 그대로. */
-export function minorSafeAll<T>(o: T, isMinor: boolean): T {
-  return isMinor ? deepMinorSafe(o, false) : o
-}
-
 /** {ko,en} 두 필드를 한 번에 정화하는 헬퍼 — 객체 in-place 수정. */
 export function sanitizeCrossEntry(
   e: Record<string, unknown>,

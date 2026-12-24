@@ -18,13 +18,7 @@ import { ZONE_LINKS, ZONE_REFERENCE_POINTS } from '@/lib/saju/zoneReference.gene
 import { isValidTimeZone } from './timezone'
 import { parseDayBasis, type DayBasis } from './dayBasisShared'
 
-export {
-  VIEWER_TZ_COOKIE,
-  DAY_BASIS_COOKIE,
-  DAY_BASIS_COOKIE_MAX_AGE,
-  parseDayBasis,
-  type DayBasis,
-} from './dayBasisShared'
+export { VIEWER_TZ_COOKIE, DAY_BASIS_COOKIE, parseDayBasis } from './dayBasisShared'
 
 /** IANA 이름 모양 — 'UTC' · 'Area/City' · 'Area/Sub/City'. 콜론 · 공백 · 점 · 앞 기호 없음. */
 const IANA_SHAPE = /^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+){0,2}$/

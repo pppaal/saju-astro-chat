@@ -1,5 +1,5 @@
 /**
- * 데모 — 샘플 한 명의 사주+점성을 평가기에 넣어 운세 차트 교차표(9행)와
+ * 데모 — 샘플 한 명의 사주+점성을 평가기에 넣어 운세 차트 교차표(8행)와
  * 종합 문장을 콘솔에 그대로 출력한다 (UI 가 보여주는 쉬운 말 그대로).
  */
 import { describe, it, expect } from 'vitest'
@@ -12,13 +12,12 @@ import {
   evalStrength,
   evalTemperament,
   evalEnergyDirection,
-  evalPersona,
   synthesize,
   type CrossVerdict,
 } from '@/lib/report/natalCross'
 
 describe('운세 차트 교차표 — 데모 출력', () => {
-  it('샘플 한 명의 9영역 교차 + 종합', () => {
+  it('샘플 한 명의 8영역 교차 + 종합', () => {
     const saju = {
       dayMaster: { name: '甲', element: '목' },
       fiveElements: { wood: 2, fire: 1, earth: 2, metal: 2, water: 1 },
@@ -34,7 +33,6 @@ describe('운세 차트 교차표 — 데모 출력', () => {
       sun: 'Leo',
       moon: 'Sagittarius',
       mcSign: 'Capricorn',
-      asc: 'Aries',
       planetSigns: ['Leo', 'Sagittarius', 'Virgo', 'Libra', 'Aries', 'Pisces', 'Capricorn'],
       emphasized: new Set(['Saturn', 'Mars', 'Jupiter']),
       topDignity: { planet: 'Saturn', status: 'domicile' },
@@ -52,7 +50,6 @@ describe('운세 차트 교차표 — 데모 출력', () => {
       { cat: '강점     ', v: evalStrength(saju.dayStage, astro.topDignity) },
       { cat: '기질     ', v: evalTemperament(saju.fiveElements, astro.planetSigns) },
       { cat: '에너지   ', v: evalEnergyDirection(saju.strengthDetails, astro.emphasized) },
-      { cat: '드러나는나', v: evalPersona(saju.dayMaster.element, astro.asc) },
     ]
     const TONE: Record<string, string> = {
       resonant: '잘 맞아요 ✓',
@@ -77,7 +74,7 @@ describe('운세 차트 교차표 — 데모 출력', () => {
     out.push('  ' + '─'.repeat(60))
     console.info(out.join('\n'))
 
-    expect(verdicts.length).toBe(9)
+    expect(verdicts.length).toBe(8)
     expect(synth).not.toBeNull()
   })
 })

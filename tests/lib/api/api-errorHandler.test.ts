@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 
 describe('API Error Handler Module', () => {
   it('should export ErrorCodes object', async () => {
-    const { ErrorCodes } = await import('@/lib/api')
+    const { ErrorCodes } = await import('@/lib/api/errorHandler')
     expect(ErrorCodes).toBeDefined()
     expect(ErrorCodes.BAD_REQUEST).toBe('BAD_REQUEST')
     expect(ErrorCodes.UNAUTHORIZED).toBe('UNAUTHORIZED')
@@ -14,20 +14,19 @@ describe('API Error Handler Module', () => {
   })
 
   it('should export createErrorResponse function', async () => {
-    const { createErrorResponse } = await import('@/lib/api')
+    const { createErrorResponse } = await import('@/lib/api/errorHandler')
     expect(typeof createErrorResponse).toBe('function')
   })
 
   it('should export createSuccessResponse function', async () => {
-    const { createSuccessResponse } = await import('@/lib/api')
+    const { createSuccessResponse } = await import('@/lib/api/errorHandler')
     expect(typeof createSuccessResponse).toBe('function')
   })
-
 })
 
 describe('ErrorCodes', () => {
   it('should have all client error codes', async () => {
-    const { ErrorCodes } = await import('@/lib/api')
+    const { ErrorCodes } = await import('@/lib/api/errorHandler')
 
     expect(ErrorCodes.BAD_REQUEST).toBe('BAD_REQUEST')
     expect(ErrorCodes.UNAUTHORIZED).toBe('UNAUTHORIZED')
@@ -39,7 +38,7 @@ describe('ErrorCodes', () => {
   })
 
   it('should have all server error codes', async () => {
-    const { ErrorCodes } = await import('@/lib/api')
+    const { ErrorCodes } = await import('@/lib/api/errorHandler')
 
     expect(ErrorCodes.INTERNAL_ERROR).toBe('INTERNAL_ERROR')
     expect(ErrorCodes.SERVICE_UNAVAILABLE).toBe('SERVICE_UNAVAILABLE')
@@ -51,7 +50,7 @@ describe('ErrorCodes', () => {
 
 describe('createErrorResponse', () => {
   it('should create error response with correct status', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const response = createErrorResponse({
       code: ErrorCodes.BAD_REQUEST,
@@ -61,7 +60,7 @@ describe('createErrorResponse', () => {
   })
 
   it('should create 401 for unauthorized', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const response = createErrorResponse({
       code: ErrorCodes.UNAUTHORIZED,
@@ -71,7 +70,7 @@ describe('createErrorResponse', () => {
   })
 
   it('should create 403 for forbidden', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const response = createErrorResponse({
       code: ErrorCodes.FORBIDDEN,
@@ -81,7 +80,7 @@ describe('createErrorResponse', () => {
   })
 
   it('should create 404 for not found', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const response = createErrorResponse({
       code: ErrorCodes.NOT_FOUND,
@@ -91,7 +90,7 @@ describe('createErrorResponse', () => {
   })
 
   it('should create 429 for rate limited', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const response = createErrorResponse({
       code: ErrorCodes.RATE_LIMITED,
@@ -101,7 +100,7 @@ describe('createErrorResponse', () => {
   })
 
   it('should create 500 for internal error', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const response = createErrorResponse({
       code: ErrorCodes.INTERNAL_ERROR,
@@ -111,7 +110,7 @@ describe('createErrorResponse', () => {
   })
 
   it('should include error code in response body', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const response = createErrorResponse({
       code: ErrorCodes.BAD_REQUEST,
@@ -123,7 +122,7 @@ describe('createErrorResponse', () => {
   })
 
   it('should use custom message when provided', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const response = createErrorResponse({
       code: ErrorCodes.BAD_REQUEST,
@@ -135,7 +134,7 @@ describe('createErrorResponse', () => {
   })
 
   it('should use localized message based on locale', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const responseKo = createErrorResponse({
       code: ErrorCodes.BAD_REQUEST,
@@ -147,7 +146,7 @@ describe('createErrorResponse', () => {
   })
 
   it('should include custom headers', async () => {
-    const { createErrorResponse, ErrorCodes } = await import('@/lib/api')
+    const { createErrorResponse, ErrorCodes } = await import('@/lib/api/errorHandler')
 
     const response = createErrorResponse({
       code: ErrorCodes.RATE_LIMITED,
@@ -160,7 +159,7 @@ describe('createErrorResponse', () => {
 
 describe('createSuccessResponse', () => {
   it('should create success response with data', async () => {
-    const { createSuccessResponse } = await import('@/lib/api')
+    const { createSuccessResponse } = await import('@/lib/api/errorHandler')
 
     const response = createSuccessResponse({ id: 1, name: 'Test' })
     const body = await response.json()
@@ -170,21 +169,21 @@ describe('createSuccessResponse', () => {
   })
 
   it('should use default 200 status', async () => {
-    const { createSuccessResponse } = await import('@/lib/api')
+    const { createSuccessResponse } = await import('@/lib/api/errorHandler')
 
     const response = createSuccessResponse({ message: 'ok' })
     expect(response.status).toBe(200)
   })
 
   it('should allow custom status', async () => {
-    const { createSuccessResponse } = await import('@/lib/api')
+    const { createSuccessResponse } = await import('@/lib/api/errorHandler')
 
     const response = createSuccessResponse({ id: 1 }, { status: 201 })
     expect(response.status).toBe(201)
   })
 
   it('should include meta when provided', async () => {
-    const { createSuccessResponse } = await import('@/lib/api')
+    const { createSuccessResponse } = await import('@/lib/api/errorHandler')
 
     const response = createSuccessResponse({ items: [] }, { meta: { page: 1, total: 100 } })
 
@@ -193,11 +192,10 @@ describe('createSuccessResponse', () => {
   })
 
   it('should include custom headers', async () => {
-    const { createSuccessResponse } = await import('@/lib/api')
+    const { createSuccessResponse } = await import('@/lib/api/errorHandler')
 
     const response = createSuccessResponse({ data: 'test' }, { headers: { 'X-Custom': 'value' } })
 
     expect(response.headers.get('X-Custom')).toBe('value')
   })
 })
-

@@ -1012,11 +1012,6 @@ export function seriesTopicFor(date: string, series: SocialSeries): SeriesTopic 
   return null
 }
 
-/** 설계 문서 이름 — seriesTopic(date)?.subject. */
-export function seriesSubject(date: string): Subject | null {
-  return seriesTopic(date)?.subject ?? null
-}
-
 /** 셀프 링크 utm_campaign — y27_<slug> · wk_<slug>. */
 export function seriesCampaign(series: SocialSeries, slug: string): string {
   const s = (slug || 'all').toLowerCase().replace(/[^a-z0-9]/g, '') || 'all'

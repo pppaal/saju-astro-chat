@@ -1,9 +1,9 @@
 // src/lib/Saju/shinsal.ts
-import { BRANCHES, STEMS, BRANCH_NAMES, JIJANGGAN, CHEONEUL_GWIIN_MAP } from './constants'
+import { BRANCHES, STEMS, BRANCH_NAMES, CHEONEUL_GWIIN_MAP } from './constants'
 import type { FiveElement, YinYang, PillarKind, TwelveStage, MaybeTimeless } from './types'
 import { RESENTMENT_PAIRS, SIX_HARMONY, toBidiRecord } from './relationTables'
 import { getGongmang as getGongmangByPillar } from './pillarLookup'
-import { STEM_KO, STEM_KO_TO_HAN, BRANCH_KO_TO_HAN } from './ganjiKo'
+import { STEM_KO_TO_HAN, BRANCH_KO_TO_HAN } from './ganjiKo'
 import { presentPillars } from './stemBranchUtils'
 
 export type { PillarKind, TwelveStage }
@@ -112,9 +112,6 @@ export const DEFAULT_ANNOTATE_OPTIONS: Required<AnnotateOptions> = {
   includeGeneralShinsal: true,
   includeLuckyDetails: true,
 }
-
-const _stemByName = (name: string) => STEMS.find((s) => s.name === name)
-const _branchByName = (name: string) => BRANCHES.find((b) => b.name === name)
 
 /* ===== 정규화 ===== (한글 음 → 한자 표는 정본 ganjiKo 에서) */
 function normalizeBranchName(n: string): string {
@@ -687,47 +684,6 @@ const WOLDEOK_BY_MONTH_BRANCH: Record<string, string> = {
 }
 function isWoldeokGwiin(monthBranch: string, targetStem: string): boolean {
   return WOLDEOK_BY_MONTH_BRANCH[monthBranch] === targetStem
-}
-
-/* ===== 12신살 단일 선택 우선순위 ===== */
-const TWELVE_PRIORITY: ShinsalHit['kind'][] = [
-  '장성',
-  '화개',
-  '망신',
-  '역마',
-  '반안',
-  '지살',
-  '재살',
-  '천살',
-  '년살',
-  '월살',
-  '육해',
-]
-
-function mapK(k: keyof TwelveMap): ShinsalHit['kind'] {
-  return k === '겁살'
-    ? '겁살'
-    : k === '재살'
-      ? '재살'
-      : k === '천살'
-        ? '천살'
-        : k === '지살'
-          ? '지살'
-          : k === '년살'
-            ? '년살'
-            : k === '월살'
-              ? '월살'
-              : k === '망신'
-                ? '망신'
-                : k === '장성'
-                  ? '장성'
-                  : k === '반안'
-                    ? '반안'
-                    : k === '역마'
-                      ? '역마'
-                      : k === '육해'
-                        ? '육해'
-                        : '화개'
 }
 
 // 12신살: 三合 將星 기준 offset으로 계산 (정통 표)
@@ -1344,77 +1300,4 @@ export function getTwelveShinsalSingleByPillar(
     month: pick(p.month.earthlyBranch.name),
     year: pick(p.year.earthlyBranch.name),
   }
-}
-
-export function getLuckySingleByPillar(p: SajuPillarsLike): {
-  year: string
-  month: string
-  day: string
-  time: string
-} {
-  const hits = getShinsalHits(
-    {
-      year: {
-        heavenlyStem: p.year.heavenlyStem,
-        earthlyBranch: {
-          ...p.year.earthlyBranch,
-          name: normalizeBranchName(p.year.earthlyBranch.name),
-        },
-      },
-      month: {
-        heavenlyStem: p.month.heavenlyStem,
-        earthlyBranch: {
-          ...p.month.earthlyBranch,
-          name: normalizeBranchName(p.month.earthlyBranch.name),
-        },
-      },
-      day: {
-        heavenlyStem: p.day.heavenlyStem,
-        earthlyBranch: {
-          ...p.day.earthlyBranch,
-          name: normalizeBranchName(p.day.earthlyBranch.name),
-        },
-      },
-      time: {
-        heavenlyStem: p.time.heavenlyStem,
-        earthlyBranch: {
-          ...p.time.earthlyBranch,
-          name: normalizeBranchName(p.time.earthlyBranch.name),
-        },
-      },
-    },
-    { includeLuckyDetails: true, includeGeneralShinsal: false, includeTwelveAll: false }
-  )
-  const anyLuckyOn = (k: PillarKind) =>
-    hits.some(
-      (h) =>
-        ['천을귀인', '태극귀인', '금여성', '천문성', '문창', '문곡'].includes(h.kind) &&
-        h.pillars.includes(k)
-    )
-  const pick = (k: PillarKind) => (anyLuckyOn(k) ? '길성' : '')
-  return {
-    time: pick('time'),
-    day: pick('day'),
-    month: pick('month'),
-    year: pick('year'),
-  }
-}
-
-/* ===== 지장간 텍스트 ===== */
-// 순서: 여기 → 중기 → 정기 (정기만 있는 지지는 하나만).
-// 정본 JIJANGGAN(constants, 한자)에서 한글 독음으로 파생 — 로컬 복제 금지.
-// (과거 손으로 적다가 午='기정'(丙 누락)·亥='무임'(甲 누락) 으로 드리프트했던 버그를
-//  SSOT 파생으로 제거. 이제 午=병기정, 亥=무갑임.)
-export const JIJANGGAN_TEXT_BY_BRANCH: Record<string, string> = Object.fromEntries(
-  Object.entries(JIJANGGAN).map(([branch, j]) => [
-    branch,
-    [j['여기'], j['중기'], j['정기']]
-      .filter((s): s is string => Boolean(s))
-      .map((s) => STEM_KO[s])
-      .join(''),
-  ])
-)
-export function getJijangganText(branchNameRaw: string): string {
-  const b = normalizeBranchName(branchNameRaw)
-  return JIJANGGAN_TEXT_BY_BRANCH[b] || ''
 }

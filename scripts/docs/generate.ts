@@ -29,6 +29,7 @@ import {
   CROSS_LAYER_BAND,
   SAJU_ASTRO_MAPPINGS,
 } from '@/lib/calendar-engine/data/saju-astro-mapping'
+import { codeMapGenerators } from './codeMap'
 
 const ROOT = process.cwd()
 const DOCS_DIR = path.join(ROOT, 'docs')
@@ -373,6 +374,9 @@ const GENERATORS: Record<string, () => string> = {
       ),
     ].join('\n')
   },
+
+  // 코드 지도 — 손으로 쓴 docs/code-map/areas.json + 실제 import 그래프
+  ...codeMapGenerators(ROOT),
 }
 
 // ── 마커 치환 엔진 ──────────────────────────────────────────────────

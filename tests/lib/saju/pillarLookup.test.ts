@@ -4,7 +4,7 @@
  * Tests for 60 Jiazi (60갑자) lookup module
  */
 
-import { SIXTY_PILLARS, type SixtyPillarInfo, type IljuInfo } from '@/lib/saju/pillarLookup'
+import { SIXTY_PILLARS } from '@/lib/saju/pillarLookup'
 
 describe('SIXTY_PILLARS constant', () => {
   it('has exactly 60 pillars', () => {
@@ -85,117 +85,6 @@ describe('Pillar structure', () => {
       const branch = SIXTY_PILLARS[i][1]
       expect(branch).toBe(branches[i % 12])
     }
-  })
-})
-
-describe('SixtyPillarInfo interface', () => {
-  it('has all required properties', () => {
-    const info: SixtyPillarInfo = {
-      index: 1,
-      pillar: '甲子',
-      stem: '甲',
-      branch: '子',
-      stemKorean: '갑',
-      branchKorean: '자',
-      koreanName: '갑자',
-      stemElement: '목',
-      branchElement: '수',
-      stemYinYang: '양',
-      branchYinYang: '양',
-      naeum: '해중금(海中金)',
-    }
-
-    expect(info.index).toBe(1)
-    expect(info.pillar).toBe('甲子')
-    expect(info.stem).toBe('甲')
-    expect(info.branch).toBe('子')
-    expect(info.stemKorean).toBe('갑')
-    expect(info.branchKorean).toBe('자')
-    expect(info.koreanName).toBe('갑자')
-    expect(info.stemElement).toBe('목')
-    expect(info.branchElement).toBe('수')
-    expect(info.stemYinYang).toBe('양')
-    expect(info.branchYinYang).toBe('양')
-    expect(info.naeum).toBe('해중금(海中金)')
-  })
-
-  it('index ranges from 1 to 60', () => {
-    const firstPillar: SixtyPillarInfo = {
-      index: 1,
-      pillar: '甲子',
-      stem: '甲',
-      branch: '子',
-      stemKorean: '갑',
-      branchKorean: '자',
-      koreanName: '갑자',
-      stemElement: '목',
-      branchElement: '수',
-      stemYinYang: '양',
-      branchYinYang: '양',
-      naeum: '해중금',
-    }
-
-    const lastPillar: SixtyPillarInfo = {
-      index: 60,
-      pillar: '癸亥',
-      stem: '癸',
-      branch: '亥',
-      stemKorean: '계',
-      branchKorean: '해',
-      koreanName: '계해',
-      stemElement: '수',
-      branchElement: '수',
-      stemYinYang: '음',
-      branchYinYang: '음',
-      naeum: '대해수',
-    }
-
-    expect(firstPillar.index).toBe(1)
-    expect(lastPillar.index).toBe(60)
-  })
-})
-
-describe('IljuInfo interface (Day Pillar Analysis)', () => {
-  it('has all required properties', () => {
-    const ilju: IljuInfo = {
-      pillar: '甲子',
-      personality: '리더십이 강하고 진취적',
-      career: '경영, 정치, 교육 분야에 적합',
-      love: '열정적이지만 독립성 중시',
-      wealth: '재물운이 양호하나 투기는 주의',
-      health: '간, 담에 주의 필요',
-    }
-
-    expect(ilju.pillar).toBe('甲子')
-    expect(ilju.personality).toBeDefined()
-    expect(ilju.career).toBeDefined()
-    expect(ilju.love).toBeDefined()
-    expect(ilju.wealth).toBeDefined()
-    expect(ilju.health).toBeDefined()
-  })
-
-  it('famousPeople is optional', () => {
-    const iljuWithFamous: IljuInfo = {
-      pillar: '甲子',
-      personality: '테스트',
-      career: '테스트',
-      love: '테스트',
-      wealth: '테스트',
-      health: '테스트',
-      famousPeople: '유명인 A, 유명인 B',
-    }
-
-    const iljuWithoutFamous: IljuInfo = {
-      pillar: '乙丑',
-      personality: '테스트',
-      career: '테스트',
-      love: '테스트',
-      wealth: '테스트',
-      health: '테스트',
-    }
-
-    expect(iljuWithFamous.famousPeople).toBeDefined()
-    expect(iljuWithoutFamous.famousPeople).toBeUndefined()
   })
 })
 
@@ -292,7 +181,7 @@ describe('Naeum (납음오행) patterns', () => {
   })
 
   it('naeum pairs are consecutive pillars', () => {
-    for (const [naeum, [pillar1, pillar2]] of Object.entries(naeumPairs)) {
+    for (const [pillar1, pillar2] of Object.values(naeumPairs)) {
       const idx1 = SIXTY_PILLARS.indexOf(pillar1)
       const idx2 = SIXTY_PILLARS.indexOf(pillar2)
       expect(idx2 - idx1).toBe(1)

@@ -64,41 +64,6 @@ const STORAGE_KEY = 'tarot_saved_readings'
 const MAX_SAVED_READINGS = 50
 const RESTORE_STORAGE_PREFIX = 'tarot_restore_reading:'
 
-type ServerSavedCard = {
-  name?: string
-  isReversed?: boolean
-  position?: string
-}
-
-type ServerSavedInsight = {
-  position?: string
-  card_name?: string
-  interpretation?: string
-}
-
-type ServerSavedReading = {
-  id: string
-  createdAt: string | Date
-  question?: string | null
-  theme?: string | null
-  spreadId?: string | null
-  spreadTitle?: string | null
-  cards?: ServerSavedCard[] | null
-  questionContext?: TarotQuestionAnalysisSnapshot | null
-  overallMessage?: string | null
-  guidance?: string | null
-  cardInsights?: ServerSavedInsight[] | null
-  clarifierCard?: {
-    name: string
-    nameKo?: string
-    isReversed: boolean
-  } | null
-  followupTurns?: Array<{
-    role: 'user' | 'assistant'
-    content: string
-  }> | null
-}
-
 function normalizeQuestionText(
   question: string,
   spread: Pick<Spread, 'title' | 'titleKo'>
@@ -148,24 +113,6 @@ export function saveReading(
   }
 
   return savedReading
-}
-
-// 리딩 삭제하기
-export function deleteReading(id: string): boolean {
-  const readings = getSavedReadings()
-  const filtered = readings.filter((r) => r.id !== id)
-
-  if (filtered.length === readings.length) {
-    return false
-  }
-
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered))
-    return true
-  } catch (e) {
-    logger.error('Failed to delete reading:', e)
-    return false
-  }
 }
 
 export function storeReadingRestorePayload(
@@ -300,45 +247,6 @@ export function formatReadingForSave(
     categoryId,
     spreadId,
     deckStyle,
-  }
-}
-
-export function mapServerReadingToSavedReading(reading: ServerSavedReading): SavedTarotReading {
-  const cards = Array.isArray(reading.cards) ? reading.cards : []
-  const cardInsights = Array.isArray(reading.cardInsights) ? reading.cardInsights : []
-  const createdAt =
-    reading.createdAt instanceof Date
-      ? reading.createdAt.getTime()
-      : new Date(reading.createdAt).getTime()
-
-  return {
-    id: reading.id,
-    timestamp: Number.isFinite(createdAt) ? createdAt : Date.now(),
-    question: (reading.question || '').trim() || reading.spreadTitle || 'Tarot reading',
-    questionAnalysis: reading.questionContext || null,
-    storageOrigin: 'server',
-    spread: {
-      title: reading.spreadTitle || 'Tarot Reading',
-      cardCount: cards.length,
-    },
-    cards: cards.map((card, index) => ({
-      name: card.name || `Card ${index + 1}`,
-      isReversed: Boolean(card.isReversed),
-      position: card.position || `Card ${index + 1}`,
-    })),
-    interpretation: {
-      overallMessage: reading.overallMessage || '',
-      guidance: reading.guidance || '',
-      cardInsights: cardInsights.map((insight) => ({
-        position: insight.position || '',
-        cardName: insight.card_name || '',
-        interpretation: insight.interpretation || '',
-      })),
-    },
-    categoryId: reading.theme || 'general',
-    spreadId: reading.spreadId || '',
-    clarifierCard: reading.clarifierCard ?? null,
-    followupTurns: reading.followupTurns ?? null,
   }
 }
 

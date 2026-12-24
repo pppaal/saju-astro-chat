@@ -1,14 +1,7 @@
 // src/lib/Saju/yongsin.ts
 // 용신(用神) 선정 모듈 - 사주명리학 핵심 기능
 
-import {
-  FiveElement,
-  YinYang,
-  SajuPillars,
-  PillarData,
-  SajuPillarsInput,
-  MaybeTimeless,
-} from './types'
+import { FiveElement, SajuPillarsInput, MaybeTimeless } from './types'
 import { STEMS, BRANCHES, FIVE_ELEMENT_RELATIONS } from './constants'
 import { presentPillars } from './stemBranchUtils'
 import {
@@ -80,14 +73,6 @@ function getElement(char: string): FiveElement | null {
   }
 
   return null
-}
-
-/**
- * 천간에서 음양 가져오기
- */
-function getYinYang(stem: string): YinYang | null {
-  const found = STEMS.find((s) => s.name === stem)
-  return found ? found.yin_yang : null
 }
 
 /**
@@ -530,28 +515,6 @@ export function getYongsinDescription(yongsin: FiveElement): string {
   }
 
   return descriptions[yongsin]
-}
-
-/**
- * 일간 강약 설명 조회
- */
-export function getStrengthDescription(strength: DaymasterStrength): string {
-  const descriptions: Record<DaymasterStrength, string> = {
-    극신강: '일간이 매우 강함. 자기주장이 강하고 독립적. 식상/재성으로 발산 필요.',
-    신강: '일간이 강함. 리더십이 있고 추진력 좋음. 적절한 극제로 균형 유지.',
-    중화: '일간이 균형됨. 안정적이고 조화로움. 현상 유지에 강점.',
-    신약: '일간이 약함. 협력적이고 겸손함. 인성/비겁의 도움 필요.',
-    극신약: '일간이 매우 약함. 순응적이고 유연함. 강한 보조 운이 필요.',
-  }
-
-  return descriptions[strength]
-}
-
-/**
- * 기신 설명 조회
- */
-export function getKibsinDescription(kibsin: FiveElement): string {
-  return `${kibsin}(${kibsin}) 기신: 이 오행이 강해지는 시기나 방향을 피하는 것이 좋습니다. 관련 직업이나 색상도 주의가 필요합니다.`
 }
 
 /**

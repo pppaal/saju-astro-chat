@@ -16,7 +16,6 @@ import {
   initializeApiContext,
   withApiMiddleware,
   parseJsonBody,
-  validateRequired,
   apiError,
   apiSuccess,
   createPublicStreamGuard,
@@ -438,71 +437,6 @@ describe('middleware MEGA - parseJsonBody', () => {
     type NestedBody = { nested: { deep: { value: number } } }
     const body = await parseJsonBody<NestedBody>(req)
     expect(body.nested.deep.value).toBe(123)
-  })
-})
-
-describe('middleware MEGA - validateRequired', () => {
-  it('should pass with all required fields', () => {
-    const body = { name: 'John', age: 30 }
-    const result = validateRequired(body, ['name', 'age'])
-
-    expect(result.valid).toBe(true)
-  })
-
-  it('should fail with missing field', () => {
-    const body = { name: 'John' }
-    const result = validateRequired(body, ['name', 'age'])
-
-    expect(result.valid).toBe(false)
-    if (!result.valid) {
-      expect(result.missing).toContain('age')
-    }
-  })
-
-  it('should fail with null field', () => {
-    const body = { name: 'John', age: null }
-    const result = validateRequired(body, ['name', 'age'])
-
-    expect(result.valid).toBe(false)
-  })
-
-  it('should fail with empty string', () => {
-    const body = { name: '' }
-    const result = validateRequired(body, ['name'])
-
-    expect(result.valid).toBe(false)
-  })
-
-  it('should pass with zero value', () => {
-    const body = { count: 0 }
-    const result = validateRequired(body, ['count'])
-
-    expect(result.valid).toBe(true)
-  })
-
-  it('should pass with false value', () => {
-    const body = { enabled: false }
-    const result = validateRequired(body, ['enabled'])
-
-    expect(result.valid).toBe(true)
-  })
-
-  it('should handle multiple missing fields', () => {
-    const body = { name: 'John' }
-    const result = validateRequired(body, ['name', 'age', 'email'])
-
-    if (!result.valid) {
-      expect(result.missing).toHaveLength(2)
-      expect(result.missing).toContain('age')
-      expect(result.missing).toContain('email')
-    }
-  })
-
-  it('should pass with no required fields', () => {
-    const body = { name: 'John' }
-    const result = validateRequired(body, [])
-
-    expect(result.valid).toBe(true)
   })
 })
 

@@ -1,7 +1,6 @@
 /**
  * API Middleware 테스트
  * - extractLocale
- * - validateRequired
  * - apiError / apiSuccess
  * - 컨텍스트 초기화
  */
@@ -14,13 +13,7 @@ vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
   const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
   return { ...m, ...m.createLocalePolicy(true) }
 })
-import {
-  extractLocale,
-  validateRequired,
-  apiError,
-  apiSuccess,
-  ErrorCodes,
-} from '@/lib/api/middleware'
+import { extractLocale, apiError, apiSuccess, ErrorCodes } from '@/lib/api/middleware'
 
 // Mock dependencies
 vi.mock('@/lib/rateLimit', () => ({
@@ -102,77 +95,6 @@ describe('extractLocale', () => {
   it('falls back to en for unknown URL locale', () => {
     const req = new Request('http://localhost/api/test?locale=unknown')
     expect(extractLocale(req)).toBe('en')
-  })
-})
-
-describe('validateRequired', () => {
-  it('returns valid true when all fields present', () => {
-    const body = { name: 'test', email: 'test@test.com', age: 25 }
-    const result = validateRequired(body, ['name', 'email'])
-
-    expect(result.valid).toBe(true)
-  })
-
-  it('returns invalid with missing fields', () => {
-    const body = { name: 'test' }
-    const result = validateRequired(body, ['name', 'email', 'age'])
-
-    expect(result.valid).toBe(false)
-    if (!result.valid) {
-      expect(result.missing).toContain('email')
-      expect(result.missing).toContain('age')
-    }
-  })
-
-  it('treats empty string as missing', () => {
-    const body = { name: '', email: 'test@test.com' }
-    const result = validateRequired(body, ['name', 'email'])
-
-    expect(result.valid).toBe(false)
-    if (!result.valid) {
-      expect(result.missing).toContain('name')
-    }
-  })
-
-  it('treats null as missing', () => {
-    const body = { name: null, email: 'test@test.com' }
-    const result = validateRequired(body, ['name', 'email'])
-
-    expect(result.valid).toBe(false)
-    if (!result.valid) {
-      expect(result.missing).toContain('name')
-    }
-  })
-
-  it('treats undefined as missing', () => {
-    const body = { email: 'test@test.com' }
-    const result = validateRequired(body, ['name', 'email'])
-
-    expect(result.valid).toBe(false)
-    if (!result.valid) {
-      expect(result.missing).toContain('name')
-    }
-  })
-
-  it('accepts 0 as valid', () => {
-    const body = { count: 0 }
-    const result = validateRequired(body, ['count'])
-
-    expect(result.valid).toBe(true)
-  })
-
-  it('accepts false as valid', () => {
-    const body = { active: false }
-    const result = validateRequired(body, ['active'])
-
-    expect(result.valid).toBe(true)
-  })
-
-  it('returns empty missing array when no required fields', () => {
-    const body = { anything: 'value' }
-    const result = validateRequired(body, [])
-
-    expect(result.valid).toBe(true)
   })
 })
 

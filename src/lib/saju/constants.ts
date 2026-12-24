@@ -70,17 +70,6 @@ export const JIJANGGAN: { [branchName: string]: { [key: string]: string } } = {
   亥: { 여기: '戊', 중기: '甲', 정기: '壬' },
 }
 
-// 지장간을 "강도 순서" 배열(정기 → 중기 → 여기)로 펼친 형태. calendar-engine 의
-// 타이밍/초정밀 레이어가 hiddenStems[0]=정기(본기, 100) · [1]=중기(70) · [2]=여기(40)
-// 로 강도를 매기는 데 쓴다. JIJANGGAN(dict) 에서 파생하므로 글자·구성은 단일 소스이고,
-// 순서도 강도 규약과 항상 일치한다(예전 일부 지지의 여기↔중기 자리 뒤바뀜 교정).
-const JIJANGGAN_ORDERED: Record<string, string[]> = Object.fromEntries(
-  Object.entries(JIJANGGAN).map(([branch, j]) => [
-    branch,
-    [j['정기'], j['중기'], j['여기']].filter((s): s is string => Boolean(s)),
-  ])
-)
-
 export const MONTH_STEM_LOOKUP: { [key: string]: string } = {
   甲: '丙',
   己: '丙',
@@ -2400,64 +2389,6 @@ export const BRANCH_LABELS: Record<string, { hangul: string; roman: string }> = 
 }
 
 // ============================================
-// 천간 → 오행 매핑 (한글/한자 모두 지원)
-// ============================================
-export const STEM_TO_ELEMENT: Record<string, FiveElement> = {
-  // 한자
-  甲: '목',
-  乙: '목',
-  丙: '화',
-  丁: '화',
-  戊: '토',
-  己: '토',
-  庚: '금',
-  辛: '금',
-  壬: '수',
-  癸: '수',
-  // 한글
-  갑: '목',
-  을: '목',
-  병: '화',
-  정: '화',
-  무: '토',
-  기: '토',
-  경: '금',
-  신: '금',
-  임: '수',
-  계: '수',
-}
-
-// 지지 → 오행 매핑
-export const BRANCH_TO_ELEMENT: Record<string, FiveElement> = {
-  // 한자
-  子: '수',
-  丑: '토',
-  寅: '목',
-  卯: '목',
-  辰: '토',
-  巳: '화',
-  午: '화',
-  未: '토',
-  申: '금',
-  酉: '금',
-  戌: '토',
-  亥: '수',
-  // 한글
-  자: '수',
-  축: '토',
-  인: '목',
-  묘: '목',
-  진: '토',
-  사: '화',
-  오: '화',
-  미: '토',
-  신: '금',
-  유: '금',
-  술: '토',
-  해: '수',
-}
-
-// ============================================
 // 오행 한/영 변환 — 정본은 saju/elementNames(클라이언트 안전, 런타임 import 없음).
 // 여기서는 그대로 재export 한다(ELEMENT_KO_TO_EN · ELEMENT_KO_TO_KEY · ELEMENT_KEY_TO_EN).
 // ============================================
@@ -2467,7 +2398,7 @@ export { ELEMENT_KO_TO_EN, ELEMENT_KO_TO_KEY, ELEMENT_KEY_TO_EN } from './elemen
 // 파생 표 — 정본 STEMS/BRANCHES · ELEMENT_KO_TO_EN 에서만 만든다 (plan D8)
 // ============================================
 // 소비처마다 리터럴로 복사해 두던 천간/지지 → 오행 표를 여기서 한 번만 파생한다.
-// 키는 한자만(甲…癸 / 子…亥) — 한글 키(갑·자)도 받는 STEM_TO_ELEMENT 류와는 다른 표다.
+// 키는 한자만(甲…癸 / 子…亥) — 한글 키(갑·자)도 받는 STEM_TO_ELEMENT_EN 류와는 다른 표다.
 // 오행 표기는 두 벌: 정본 ELEMENT_KO_TO_EN 은 'Wood', 캘린더·리포트 계층은 소문자 키 'wood'.
 // 정합 잠금: tests/lib/saju/tableSsot.consistency.test.ts.
 
@@ -2546,14 +2477,4 @@ export const BRANCH_TO_ELEMENT_EN: Record<string, string> = {
   유: 'metal',
   술: 'earth',
   해: 'water',
-}
-
-/** 천간에서 영어 오행 추출 */
-export function getElementEnFromStem(stem: string): string | null {
-  return STEM_TO_ELEMENT_EN[stem] || null
-}
-
-/** 지지에서 영어 오행 추출 */
-function getElementEnFromBranch(branch: string): string | null {
-  return BRANCH_TO_ELEMENT_EN[branch] || null
 }

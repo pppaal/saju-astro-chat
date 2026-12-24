@@ -2,22 +2,14 @@
 
 Last audited: 2026-12-06 (engine release gate, external four-pillar cross-check)
 
-## Status
-
-The `src/lib/destiny-matrix` engine was removed in the early-June 2026
-restructure. Earlier versions of this doc pointed at destiny QA scripts and
-paths that no longer exist. This doc describes the checks and CI gates that are
-verified against the current `package.json`, `.github/workflows/`, and
-`vitest.config.ts`.
-
-Note: `scripts/ops/qa-destiny-three-services.ts` and
-`scripts/ops/qa-counselor-questions.ts` were **removed** in this cleanup. They
-imported the deleted `src/lib/destiny-matrix` engine, so they could no longer
-load or run, and they were not wired into any npm script or CI workflow.
+How to write and trust a test here: `docs/code-map/guides/tests.md`.
 
 ## Required Local Checks
 
-Run from repo root before opening a PR:
+Before every commit, `npm run check:changed` runs only the checks that belong to
+your change (3 to 8 minutes) and says which bigger ones are still open. A quicker
+command for the step in between stands under "Check" in each area of
+`docs/CODE_MAP.md`. Before opening a PR, run from the repo root:
 
 ```bash
 npm run lint
@@ -103,10 +95,8 @@ Without native swisseph they skip on a developer machine but **fail** in CI
 run tests build and load native swisseph right after `npm ci` ("Build and verify
 native swisseph" step) and fail when it does not load.
 
-The gate does **not** run the old `qa-destiny-three-services.ts` script (it was
-removed, see Status). This gate is enforced in CI on every non-draft PR (the
-`destiny-release-gate` job in `pr-checks.yml` and the `Destiny release gate` step
-in `ci.yml`).
+This gate is enforced in CI on every non-draft PR (the `destiny-release-gate` job
+in `pr-checks.yml` and the `Destiny release gate` step in `ci.yml`).
 
 ## Destiny Quality Gate
 
@@ -173,6 +163,13 @@ catching one instance at a time:
   matched nothing under Turbopack, the native addon was left out of every function,
   and the calendar, life-flow, integrated and year reports failed only on deploy.
 
+- `tests/docs` — the generated documents and the code map fit the code: every
+  folder of `src` has an entry, no source file is used by nobody, every setting
+  that is read stands in `.env.example`, and living documents name only files that
+  exist. `npm run docs:sync` renews the generated parts.
+- `tests/app/api/shareRoutes.same.test.ts`, `refundRoutes.same.test.ts` and
+  `cron/allJobs.secret.test.ts` — routes that are copies of each other stay alike.
+
 When a fix lands for a duplicated/opt-in class, prefer adding (or extending) a
 guard here so the _class_ closes, not just the instance.
 
@@ -183,7 +180,7 @@ guard here so the _class_ closes, not just the instance.
 Single `build-and-test` job: native swisseph build and load check, token-encryption
 verify, `check:env`, `lint`,
 `lint:mojibake`, `typecheck`, `ops:typecheck:gate`, `ops:destiny:gate:quick`,
-`ops:destiny:release`, `test:destiny-map` (critical smoke), `test:a11y`,
+`ops:destiny:release`, `test:smoke` (critical smoke), `test:a11y`,
 coverage upload + threshold check (read from `vitest.config.ts`), `build`, SSR
 placeholder + mojibake smoke against a running server, bundle-size check, and an
 E2E API run (`test:e2e:api`).
@@ -206,13 +203,15 @@ E2E API run (`test:e2e:api`).
 
 ### `security.yml` (PRs, weekly, manual)
 
-Production-only `npm audit` (fails on critical) plus a secret scan.
+Production-only `npm audit` (fails on a high or critical advisory that is not on its
+list of accepted ones) plus a secret scan.
 
 ### `e2e-browser.yml` (PRs, push to main, manual)
 
-Builds and runs the public smoke suite via Playwright
-(`playwright.ci.config.ts e2e/public-pages-smoke.spec.ts`) across `chromium`
-and `mobile-chrome`.
+Builds the app and runs `e2e/public-pages-smoke.spec.ts` and
+`e2e/critical-flows/09-stripe-checkout-flow.spec.ts` with `playwright.ci.config.ts`
+in `chromium` and `mobile-chrome`. A second job looks at the layout on phones; it may
+fail without stopping the merge.
 
 ### `performance-tests.yml` (PRs touching `src/**`, weekly, manual)
 
@@ -232,11 +231,10 @@ category and top files.
 ## Coverage Floors
 
 Coverage thresholds are enforced **only** on `npm run test:coverage`
-(`vitest.config.ts`, gated on `npm_lifecycle_event === 'test:coverage'`). Current
-global floors: lines 61, statements 61, branches 77, functions 85. Per-path
-floors: `src/lib/auth/**`, `src/lib/credits/**`, `src/lib/payments/**`,
-`src/lib/security/**`, and `src/app/api/**` (50/45/50). CI reads these same
-values from `vitest.config.ts` so the gate never drifts from the config.
+(`vitest.config.ts`, gated on `npm_lifecycle_event === 'test:coverage'`). There is
+one floor for everything and a higher one for each of `src/lib/auth`,
+`src/lib/credits`, `src/lib/payments`, `src/lib/security` and `src/app/api`. The
+numbers stand under `thresholds` in that file, and CI reads them from there.
 
 ## Other Real Test/QA Scripts
 
@@ -245,14 +243,10 @@ These exist and run:
 - `npm run test`, `test:fast`, `test:coverage`, `test:a11y`, `test:integration`
 - `npm run test:e2e:browser`, `test:e2e:smoke:public`, `test:e2e:critical`,
   and the per-flow `test:e2e:*` Playwright specs
-- `npm run test:tarot*` (incl. `test:tarot:question-golden`,
-  `test:tarot:fallback-quality`, `test:tarot:interpret-quality`)
-- `npm run test:destiny-map` (destiny-map API/sanitize/calendar smoke)
+- `npm run test:tarot`
+- `npm run test:smoke` (the "Critical smoke tests" step of `ci.yml`)
 - `npm run test:ephemeris-golden`
-- `npm run qa:tarot:engine`, `qa:tarot:full`, `qa:counselor-calendar:report`
-- `npm run eval:strategy:batch`, `eval:deterministic:batch`, `eval:tarot:export`
-- `scripts/ops/qa-counselor-questions.ts` — **removed** (imported the removed
-  destiny-matrix engine); was not wired to any npm script.
+- `npm run check:changed`: the checks that belong to what you changed
 
 ## Failure Triage Order
 

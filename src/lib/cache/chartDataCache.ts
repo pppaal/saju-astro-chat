@@ -66,46 +66,6 @@ function manageCacheKeys(newKey: string): void {
 }
 
 /**
- * 만료된 캐시 항목 정리
- */
-export function cleanupExpiredCache(): number {
-  let removedCount = 0
-  try {
-    const keysJson = sessionStorage.getItem(CACHE_KEYS_LIST)
-    if (!keysJson) {
-      return 0
-    }
-
-    const keys: string[] = JSON.parse(keysJson)
-    const now = Date.now()
-    const validKeys: string[] = []
-
-    for (const key of keys) {
-      const stored = sessionStorage.getItem(key)
-      if (stored) {
-        try {
-          const cached = JSON.parse(stored)
-          if (now - cached.timestamp > CACHE_DURATION) {
-            sessionStorage.removeItem(key)
-            removedCount++
-          } else {
-            validKeys.push(key)
-          }
-        } catch {
-          sessionStorage.removeItem(key)
-          removedCount++
-        }
-      }
-    }
-
-    sessionStorage.setItem(CACHE_KEYS_LIST, JSON.stringify(validKeys))
-  } catch (error) {
-    logger.warn('[ChartCache] Failed to cleanup expired cache:', error)
-  }
-  return removedCount
-}
-
-/**
  * Save chart data to cache
  */
 export function saveChartData(
@@ -201,38 +161,4 @@ export function loadChartData(
     logger.warn('[ChartCache] Failed to load cache:', error)
     return null
   }
-}
-
-/**
- * Clear chart data cache
- */
-export function clearChartCache(): void {
-  try {
-    // 모든 추적된 캐시 키 삭제
-    const keysJson = sessionStorage.getItem(CACHE_KEYS_LIST)
-    if (keysJson) {
-      const keys: string[] = JSON.parse(keysJson)
-      for (const key of keys) {
-        sessionStorage.removeItem(key)
-      }
-    }
-    sessionStorage.removeItem(CACHE_KEYS_LIST)
-    sessionStorage.removeItem(CACHE_KEY_INDEX)
-    sessionStorage.removeItem(LEGACY_CACHE_KEY)
-  } catch (error) {
-    logger.warn('[ChartCache] Failed to clear cache:', error)
-  }
-}
-
-/**
- * Check if cache exists and is valid
- */
-export function hasCachedData(
-  birthDate: string,
-  birthTime: string,
-  latitude: number,
-  longitude: number
-): boolean {
-  const cached = loadChartData(birthDate, birthTime, latitude, longitude)
-  return cached !== null && (!!cached.saju || !!cached.astro)
 }

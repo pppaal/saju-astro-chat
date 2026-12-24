@@ -301,40 +301,6 @@ describe('Redis Rate Limiting', () => {
     })
   })
 
-  describe('getRateLimitStatus', () => {
-    it('should get current status without incrementing', async () => {
-      // getRateLimitStatus uses pipeline with get and ttl
-      const statusPipeline = {
-        get: vi.fn().mockReturnThis(),
-        ttl: vi.fn().mockReturnThis(),
-        exec: vi.fn().mockResolvedValue(['5', 55]),
-      }
-      mockRedisInstance.pipeline.mockReturnValueOnce(statusPipeline)
-
-      const { getRateLimitStatus } = await import('@/lib/cache/redis-rate-limit')
-      const status = await getRateLimitStatus('test-key')
-
-      expect(status).not.toBeNull()
-      expect(status!.count).toBe(5)
-      expect(status!.ttl).toBe(55)
-    })
-
-    it('should handle non-existent key', async () => {
-      const statusPipeline = {
-        get: vi.fn().mockReturnThis(),
-        ttl: vi.fn().mockReturnThis(),
-        exec: vi.fn().mockResolvedValue([null, -2]),
-      }
-      mockRedisInstance.pipeline.mockReturnValueOnce(statusPipeline)
-
-      const { getRateLimitStatus } = await import('@/lib/cache/redis-rate-limit')
-      const status = await getRateLimitStatus('new-key')
-
-      expect(status).not.toBeNull()
-      expect(status!.count).toBe(0)
-    })
-  })
-
   describe('Error Handling', () => {
     it('should handle Upstash pipeline errors gracefully in development', async () => {
       process.env.NODE_ENV = 'development'

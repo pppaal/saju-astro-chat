@@ -4,7 +4,7 @@
  * (transiting) Moon is the real sky and stays.
  */
 import { describe, it, expect } from 'vitest'
-import { isNatalMoonDependentSignal, isTransitToNatalMoon } from '@/lib/calendar-engine/index'
+import { isNatalMoonDependentSignal } from '@/lib/calendar-engine/index'
 import type { ActiveSignal } from '@/lib/calendar-engine/types'
 
 const transit = (planets: string[], kind: ActiveSignal['kind'] = 'transit') =>
@@ -20,21 +20,10 @@ const transit = (planets: string[], kind: ActiveSignal['kind'] = 'transit') =>
     evidence: { module: 'astro-transit', planets, detail: {} },
   }) as unknown as ActiveSignal
 
-describe('isTransitToNatalMoon', () => {
-  it('matches a transit whose natal point is the Moon', () => {
-    expect(isTransitToNatalMoon(transit(['Mars', 'Moon']))).toBe(true)
-    expect(isTransitToNatalMoon(transit(['Moon', 'Moon']))).toBe(true)
-  })
-
-  it('keeps the transiting Moon to other points, and other kinds', () => {
-    expect(isTransitToNatalMoon(transit(['Moon', 'Venus']))).toBe(false)
-    expect(isTransitToNatalMoon(transit(['Mars', 'Moon'], 'moon-phase'))).toBe(false)
-  })
-})
-
 describe('isNatalMoonDependentSignal (time unknown drops every natal-Moon signal)', () => {
   it('drops transits, eclipses, progressions and solar arcs that touch the natal Moon', () => {
     expect(isNatalMoonDependentSignal(transit(['Mars', 'Moon']))).toBe(true)
+    expect(isNatalMoonDependentSignal(transit(['Moon', 'Moon']))).toBe(true)
     expect(isNatalMoonDependentSignal(transit(['NorthNode', 'Moon']))).toBe(true)
     expect(isNatalMoonDependentSignal(transit(['Moon'], 'eclipse'))).toBe(true)
     expect(isNatalMoonDependentSignal(transit(['Venus', 'Moon'], 'progression'))).toBe(true)

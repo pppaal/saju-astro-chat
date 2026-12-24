@@ -6,8 +6,7 @@
  * - 오행 분석
  */
 
-import { calculateSajuData, getAnnualCycles, getMonthlyCycles } from '../src/lib/saju/saju'
-import type { CalculateSajuDataResult } from '../src/lib/saju/types'
+import { calculateSajuData, getAnnualCycles } from '../src/lib/saju/saju'
 
 describe('Saju Calculation: Basic Pillar Calculation', () => {
   it('calculates correct pillars for a known date', () => {
@@ -263,7 +262,7 @@ describe('Saju Calculation: Unse (운세)', () => {
     })
   })
 
-  it('raw unse.monthly 는 없다 — 월운은 절기 기준 getMonthPillarForDate (재감사 TP-10)', () => {
+  it('raw unse.monthly 는 없다 — 월운은 절기 기준 pillarsForLocalDate (재감사 TP-10)', () => {
     // 옛 unse.monthly 는 양력월 m 을 사주월 m(寅=1)으로 퉁쳐 12칸 모두 한 달 앞 간지였다
     // (2026-11 → 庚子, 실제 己亥). 읽는 곳이 없어 삭제했다.
     const result = calculateSajuData('1990-05-15', '10:30', 'male', 'solar', 'Asia/Seoul')
@@ -279,16 +278,6 @@ describe('Saju Calculation: Helper Functions', () => {
     expect(cycles).toHaveLength(10)
     cycles.forEach((cycle, i) => {
       expect(cycle.year).toBe(2024 + i)
-    })
-  })
-
-  it('getMonthlyCycles generates 12 months', () => {
-    const dayMaster = { name: '甲', element: '목' as const, yin_yang: '양' as const }
-    const cycles = getMonthlyCycles(2024, dayMaster)
-
-    expect(cycles).toHaveLength(12)
-    cycles.forEach((cycle, i) => {
-      expect(cycle.month).toBe(i + 1)
     })
   })
 })

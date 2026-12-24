@@ -44,7 +44,7 @@ describe('Astrology Integration', () => {
     assertNamedExports('lib/astrology/foundation/astrologyService', ['calculateNatalChart'])
     assertNamedExports('lib/astrology/foundation/aspects', ['findAspects'])
     assertNamedExports('lib/astrology/foundation/houses', ['calcHouses'])
-    assertNamedExports('lib/astrology/foundation/transit', ['findMajorTransits'])
+    assertNamedExports('lib/astrology/foundation/transit', ['findTransitAspects'])
     assertNamedExports('lib/astrology/foundation/progressions', ['calculateSecondaryProgressions'])
     assertNamedExports('lib/astrology/foundation/synastry', ['calculateSynastry'])
   })
@@ -53,7 +53,7 @@ describe('Astrology Integration', () => {
     assertNamedExports('lib/astrology/foundation/returns', ['calculateSolarReturn'])
     assertNamedExports('lib/astrology/foundation/eclipses', ['getUpcomingEclipses'])
     assertNamedExports('lib/astrology/foundation/fixedStars', ['findFixedStarConjunctions'])
-    assertNamedExports('lib/astrology/foundation/electional', ['findBestDates'])
+    assertNamedExports('lib/astrology/foundation/electional', ['analyzeElection'])
     // rectification (generateRectificationGuide) 모듈 제거됨 — export 검증 삭제.
     // harmonics/midpoints/asteroids/draconic — 소비처 0 으로 모듈째 삭제됨 (2026-07).
   })

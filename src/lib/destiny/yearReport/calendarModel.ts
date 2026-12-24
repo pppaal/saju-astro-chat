@@ -1394,12 +1394,3 @@ export function buildYearCalendar(
     nextUp: findNextUp({ stretches, calls }, todayIn(now, tz)),
   }
 }
-
-/** 날짜가 든 구간 · your call ref(없으면 null). */
-export function stretchAt(cal: Pick<YearCalendar, 'stretches' | 'calls'>, d: Ymd): string | null {
-  return (
-    cal.stretches.find((s) => s.from <= d && d <= s.to)?.ref ??
-    cal.calls.find((s) => s.from <= d && d <= s.to)?.ref ??
-    null
-  )
-}

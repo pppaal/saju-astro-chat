@@ -143,21 +143,6 @@ export function parseHM(input: string): { h: number; m: number } {
 }
 
 /**
- * Get original English planet name from localized name
- * @example getOriginalPlanetName("태양") => "Sun"
- */
-export function getOriginalPlanetName(localizedName: string): string {
-  for (const [_locale, labels] of Object.entries(PLANET_LABELS)) {
-    for (const [key, value] of Object.entries(labels)) {
-      if (value === localizedName) {
-        return key
-      }
-    }
-  }
-  return localizedName
-}
-
-/**
  * Re-export types for convenience
  */
 export type { LocaleKey }

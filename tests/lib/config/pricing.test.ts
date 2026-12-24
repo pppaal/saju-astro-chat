@@ -7,15 +7,20 @@ import { describe, it, expect } from 'vitest'
 import {
   CREDIT_PACKS,
   getCreditPackDiscount,
-  getAllCreditPackIds,
   formatPrice,
   BASE_CREDIT_PRICE_KRW,
   BONUS_CREDIT_EXPIRATION_MONTHS,
   type CreditPackType,
 } from '@/lib/config/pricing'
 
+const PACK_IDS = Object.keys(CREDIT_PACKS) as CreditPackType[]
+
 describe('PricingConfig', () => {
   describe('CREDIT_PACKS configuration', () => {
+    it('sells exactly these six packs', () => {
+      expect(PACK_IDS).toEqual(['starter', 'mini', 'standard', 'plus', 'mega', 'ultimate'])
+    })
+
     it('should have mini pack config', () => {
       const mini = CREDIT_PACKS.mini
       expect(mini.id).toBe('mini')
@@ -33,7 +38,7 @@ describe('PricingConfig', () => {
     })
 
     it('should mark only starter as firstPurchaseOnly', () => {
-      const flagged = getAllCreditPackIds().filter((id) => CREDIT_PACKS[id].firstPurchaseOnly)
+      const flagged = PACK_IDS.filter((id) => CREDIT_PACKS[id].firstPurchaseOnly)
       expect(flagged).toEqual(['starter'])
     })
 
@@ -82,26 +87,10 @@ describe('PricingConfig', () => {
     })
 
     it('should return rounded percentage', () => {
-      for (const packId of getAllCreditPackIds()) {
+      for (const packId of PACK_IDS) {
         const discount = getCreditPackDiscount(packId)
         expect(Number.isInteger(discount)).toBe(true)
       }
-    })
-  })
-
-  describe('getAllCreditPackIds', () => {
-    it('should return all credit pack types', () => {
-      const ids = getAllCreditPackIds()
-      expect(ids).toContain('starter')
-      expect(ids).toContain('mini')
-      expect(ids).toContain('standard')
-      expect(ids).toContain('plus')
-      expect(ids).toContain('mega')
-      expect(ids).toContain('ultimate')
-    })
-
-    it('should return 6 packs', () => {
-      expect(getAllCreditPackIds().length).toBe(6)
     })
   })
 

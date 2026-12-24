@@ -3,7 +3,6 @@
 
 import { JIJANGGAN, FIVE_ELEMENT_RELATIONS } from './constants'
 import { getSibseong } from './core/sibsin'
-import { STEM_KO } from './ganjiKo'
 import type { FiveElement, SajuPillarsInput, MaybeTimeless } from './types'
 import {
   getStemElement,
@@ -80,11 +79,6 @@ function stemsOf(pillars: GeokgukPillars, includeDay = true): string[] {
 /** 있는 기둥의 지지(정규화). */
 function branchesOf(pillars: GeokgukPillars): string[] {
   return presentPillars(pillars).map(([, p]) => normalizeBranch(p.branch))
-}
-
-// 천간 한자→한글 음 — 정본(saju/ganjiKo) 재사용.
-function stemToKo(s: string): string {
-  return STEM_KO[s] || s
 }
 
 // 십성 계산
@@ -723,10 +717,6 @@ export function evaluateGeokgukStatus(
 ): GeokgukStatusResult {
   const positive: string[] = []
   const negative: string[] = []
-
-  const dayS = normalizeStem(pillars.day.stem)
-  const dayElement = getStemElement(dayS)
-  const dayYinYang = getStemYinYang(dayS)
 
   // 십성별 판정 기준
   const sipsungCounts = countSipsung(pillars)

@@ -132,7 +132,6 @@ export const longitudeSchema = z
 
 // Supported genders - 'prefer_not' for users who prefer not to disclose
 export const genderValues = ['male', 'female', 'other', 'prefer_not'] as const
-export type Gender = (typeof genderValues)[number]
 
 const normalizeGender = (value: unknown) => {
   if (typeof value !== 'string') return value
@@ -150,31 +149,8 @@ export const genderSchema = z.preprocess(normalizeGender, z.enum(genderValues))
 
 // Supported locales — 앱은 en/ko 만 서빙(SUPPORTED_LOCALES). 그 외 locale 은 폐기.
 export const localeValues = ['ko', 'en'] as const
-export type Locale = (typeof localeValues)[number]
 
 export const localeSchema = z.enum(localeValues)
-
-export const calendarTypeSchema = z.enum(['solar', 'lunar'])
-
-// ============ Birth Information Schema ============
-
-export const birthInfoSchema = z
-  .object({
-    // 형식·연도만 — 날짜 실재는 calendarType 별로 refineCalendarBirthDate 가 본다.
-    birthDate: calendarDateStringSchema,
-    birthTime: timeSchema,
-    latitude: latitudeSchema,
-    longitude: longitudeSchema,
-    timezone: timezoneSchema,
-    gender: genderSchema.optional(),
-    calendarType: calendarTypeSchema.optional(),
-    // 음력 윤달 여부 — calendarType==='lunar' 일 때만 의미 있음.
-    lunarLeap: z.boolean().optional(),
-    userTimezone: timezoneSchema.optional(),
-  })
-  .superRefine(refineCalendarBirthDate)
-
-export type BirthInfoValidated = z.infer<typeof birthInfoSchema>
 
 // ============ Chat Message Schema ============
 
@@ -187,38 +163,10 @@ export const chatMessageSchema = z.object({
   timestamp: z.union([z.number(), z.string()]).optional(),
 })
 
-export const chatMessageRequestSchema = z.object({
-  message: z
-    .string()
-    .min(1)
-    .max(5000)
-    .transform((str) => str.trim()),
-  conversationId: z.string().uuid().optional(),
-  context: z.object({}).passthrough().optional(),
-  locale: localeSchema.optional(),
-})
-
-export type ChatMessageRequestValidated = z.infer<typeof chatMessageRequestSchema>
-
-// ============ Pagination Schemas ============
-
-export const paginationQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).optional().default(20),
-  offset: z.coerce.number().int().min(0).optional().default(0),
-  sortBy: z.string().max(50).optional(),
-  sortOrder: z.enum(['asc', 'desc']).optional(),
-})
-
-export type PaginationQueryValidated = z.infer<typeof paginationQuerySchema>
-
 // ============ Common Param Schemas ============
 
 export const idParamSchema = z.object({
   id: z.string().min(1).max(100),
-})
-
-const readingIdParamSchema = z.object({
-  readingId: z.string().min(1).max(100),
 })
 
 // 끊긴 스트림 복원(result 폴링) 라우트들의 turnId 쿼리 — 클라가 UUID 를
@@ -259,59 +207,6 @@ export async function validateRequestBody<T extends z.ZodTypeAny>(
       ],
     }
   }
-}
-
-function validateQueryParams<T extends z.ZodTypeAny>(
-  request: Request,
-  schema: T
-):
-  | { success: true; data: z.infer<T> }
-  | { success: false; errors: Array<{ path: string; message: string }> } {
-  try {
-    const url = new URL(request.url)
-    const params = Object.fromEntries(url.searchParams.entries())
-
-    const converted = Object.entries(params).reduce(
-      (acc, [key, value]) => {
-        const numValue = Number(value)
-        acc[key] = !isNaN(numValue) && value !== '' ? numValue : value
-        return acc
-      },
-      {} as Record<string, unknown>
-    )
-
-    const result = schema.safeParse(converted)
-
-    if (!result.success) {
-      const errors = result.error.issues.map((err) => ({
-        path: err.path.join('.'),
-        message: err.message,
-      }))
-
-      return { success: false, errors }
-    }
-
-    return { success: true, data: result.data }
-  } catch (error) {
-    return {
-      success: false,
-      errors: [
-        {
-          path: 'query',
-          message: error instanceof Error ? error.message : 'Invalid query parameters',
-        },
-      ],
-    }
-  }
-}
-
-export function sanitizeInput(input: string, maxLength = 10000): string {
-  return input
-    .trim()
-    .replace(/[<>]/g, '')
-    .replace(/javascript:/gi, '')
-    .replace(/on\w+=/gi, '')
-    .slice(0, maxLength)
 }
 
 // ============ Zod Error to API Error Mapping ============
@@ -398,27 +293,4 @@ export function createValidationErrorResponse(
     locale: options.locale || 'en',
     route: options.route,
   })
-}
-
-/**
- * Zod safeParse 결과를 처리하는 헬퍼
- * 성공 시 데이터 반환, 실패 시 표준화된 에러 응답 반환
- */
-function handleZodValidation<T>(
-  result: { success: true; data: T } | { success: false; error: z.ZodError },
-  options: {
-    locale?: string
-    route?: string
-  } = {}
-):
-  | { success: true; data: T }
-  | { success: false; response: ReturnType<typeof createErrorResponse> } {
-  if (result.success) {
-    return { success: true, data: result.data }
-  }
-
-  return {
-    success: false,
-    response: createValidationErrorResponse(result.error, options),
-  }
 }

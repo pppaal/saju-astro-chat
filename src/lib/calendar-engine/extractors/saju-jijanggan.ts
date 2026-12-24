@@ -8,7 +8,7 @@ import {
 } from '../periodPillars'
 import { cellTimeZoneOf } from '../cellLocation'
 import { hiddenStemRelations, type HiddenStemNatal } from '@/lib/saju/hiddenStemRelations'
-import { computeDayBranch, computeDayStem } from './saju-shinsal'
+import { computeDayBranch } from './saju-shinsal'
 import { getSibsinFromStemInfo as getSibsin } from './shared/sibsin'
 import { iga, eulReul, waGwa } from '@/lib/i18n/koParticle'
 import type {

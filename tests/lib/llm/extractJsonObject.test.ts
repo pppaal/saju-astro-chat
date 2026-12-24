@@ -1,5 +1,5 @@
 /**
- * extractJsonObject — robust JSON extraction used by callClaudeJson.
+ * extractJsonObject — robust JSON extraction from a model answer (daily tarot, social posts).
  *
  * Guards against the old greedy `text.match(/\{[\s\S]*\}/)` which grabbed the
  * outermost braces and could capture the wrong span when prose contained

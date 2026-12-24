@@ -230,7 +230,7 @@ class Logger {
 }
 
 /**
- * 도메인별 로거 (예: authLogger, paymentLogger)
+ * 도메인별 로거 (예: tarotLogger)
  */
 class DomainLogger {
   constructor(
@@ -262,13 +262,4 @@ class DomainLogger {
 // 싱글톤 인스턴스
 export const logger = new Logger()
 
-// 도메인별 로거들
-export const authLogger = logger.domain('auth')
-export const paymentLogger = logger.domain('payment')
-export const apiLogger = logger.domain('api')
-export const dbLogger = logger.domain('db')
-export const sajuLogger = logger.domain('saju')
-export const astroLogger = logger.domain('astro')
 export const tarotLogger = logger.domain('tarot')
-
-export default logger

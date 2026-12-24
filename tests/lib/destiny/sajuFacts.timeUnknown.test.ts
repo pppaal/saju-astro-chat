@@ -5,14 +5,13 @@ import { determineYongsin } from '@/lib/saju/yongsin'
 import { determineGeokguk, evaluateHwagiGeokguk } from '@/lib/saju/geokguk'
 import { analyzeRelations } from '@/lib/saju/relations'
 import { getShinsalHits, getTwelveStagesForPillars, toSajuPillarsLike } from '@/lib/saju/shinsal'
-import { calculateElementScores } from '@/lib/saju/strengthScore'
 import { buildNatalContext } from '@/lib/calendar-engine/context/build'
 import { buildCalendar, isPlaceDependentSignal } from '@/lib/calendar-engine'
 import { buildReportContext } from '@/app/(main)/integrated-report/buildReportContext'
 import { natalToReportData } from '@/components/report/integrated/adapter'
 import { buildDestinyContext } from '@/lib/destiny/counselorContext'
 import type { ActiveSignal } from '@/lib/calendar-engine/types'
-import type { SajuPillars, PillarData } from '@/lib/saju/types'
+import type { PillarData } from '@/lib/saju/types'
 
 /**
  * 시간 미상 = 삼주(년·월·일) 분석 — CONVENTIONS §5, OD-5, 엔진 감사 E7
@@ -185,24 +184,6 @@ describe('엔진 — 시주 null 입력을 삼주로 처리', () => {
     const stages = getTwelveStagesForPillars(like)
     expect(stages.time).toBeUndefined()
     expect(stages.day).toBeTruthy()
-  })
-
-  it('오행 점수 위치 가중은 있는 기둥 합(0.80)으로 재정규화된다', () => {
-    const pd = (stem: string, branch: string): PillarData =>
-      ({
-        heavenlyStem: { name: stem, element: '목', yin_yang: '양', sibsin: '' },
-        earthlyBranch: { name: branch, element: '목', yin_yang: '양', sibsin: '' },
-        jijanggan: {},
-      }) as PillarData
-    const p = pd('甲', '寅')
-    const full: SajuPillars = { year: p, month: p, day: p, time: p }
-    // 네 기둥이 같으면 4주 합과 삼주(÷0.80) 합이 같아야 한다 — 가중 합이 둘 다 1.0.
-    const a = calculateElementScores(full)
-    const b = calculateElementScores({ year: p, month: p, day: p, time: null })
-    for (let i = 0; i < 5; i++) {
-      expect(b[i].raw).toBeCloseTo(a[i].raw, 9)
-      expect(b[i].ratio).toBeCloseTo(a[i].ratio, 9)
-    }
   })
 })
 

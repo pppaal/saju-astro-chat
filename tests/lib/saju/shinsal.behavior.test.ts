@@ -20,8 +20,6 @@ import {
   annotateShinsal,
   toSajuPillarsLike,
   getTwelveShinsalSingleByPillar,
-  getLuckySingleByPillar,
-  getJijangganText,
   type SajuPillarsLike,
   type PillarBase,
   type SajuPillarsAdapterInput,
@@ -281,35 +279,5 @@ describe('getTwelveShinsalSingleByPillar', () => {
     // 일지 寅(寅午戌, 장성 午) → 申 = 역마; 子 = 재살(이미 '살' 로 끝나 그대로)
     expect(single.time).toBe('역마살')
     expect(single.year).toBe('재살')
-  })
-})
-
-describe('getLuckySingleByPillar', () => {
-  it("marks a pillar '길성' when a 길성 lands there, '' otherwise", () => {
-    // day stem 甲: 午 → 태극귀인 (길성, 甲乙 태극귀인=子午), 寅 → none.
-    // (천문성은 戌亥 라 이 차트엔 안 뜸 — 길성 판정은 태극귀인이 단독으로.)
-    const c = chart('甲', '午', '丙', '寅', '甲', '寅', '庚', '寅')
-    const lucky = getLuckySingleByPillar(c)
-    expect(lucky.year).toBe('길성')
-    expect(lucky.month).toBe('')
-    expect(lucky.day).toBe('')
-    expect(lucky.time).toBe('')
-  })
-})
-
-describe('getJijangganText (지장간)', () => {
-  it('derives hidden-stem readings from the canonical table', () => {
-    // doctrine: 午 = 병기정, 亥 = 무갑임 (SSOT-derived, drift-proof)
-    expect(getJijangganText('午')).toBe('병기정')
-    expect(getJijangganText('亥')).toBe('무갑임')
-  })
-
-  it('normalizes Korean branch input', () => {
-    expect(getJijangganText('자')).toBe(getJijangganText('子'))
-    expect(getJijangganText('子')).toBe('계')
-  })
-
-  it('returns empty string for unknown branches', () => {
-    expect(getJijangganText('Q')).toBe('')
   })
 })

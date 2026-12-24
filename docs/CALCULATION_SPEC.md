@@ -3,13 +3,13 @@
 Last audited: 2026-12-06 (子初換日 day boundary, ST-1/ST-2; saju rules in
 `src/lib/saju/CONVENTIONS.md`, time rules in `SOLAR_TIME_CONVENTION.md`)
 
-> Historical note: the `src/lib/destiny-matrix`
+> Historical note: the destiny-matrix engine, a
 > "Raw Input -> Feature -> Rule -> Pattern -> Scenario -> Verdict -> Evaluation"
 > matrix core and its GraphRAG sidecar were removed around 2026-06-05. The
 > `tokenCompiler` / `ontology` / `activationEngine` / `ruleEngine` /
 > `scenarioEngine` / `decisionEngine` / `evaluationSuite` / `inputVerdictAudit`
-> layers, the snapshot input contract, and the `/api/calendar`,
-> `/api/destiny-map`, `/api/destiny-matrix` routes no longer exist. This spec
+> layers, the snapshot input contract, and the `/api/destiny-map` and
+> `/api/destiny-matrix` routes no longer exist. This spec
 > is code-derived from the calculation pipeline that actually ships.
 
 This document describes the deterministic calculation layers only: the Saju
@@ -103,8 +103,8 @@ Pillar rules (`src/lib/saju/CONVENTIONS.md` is the canonical text):
   `null` before the first 대운.
 - `unse: { daeun[], annual[] }`. (The raw `unse.monthly` array was removed:
   it labelled every Gregorian month with the following 節-month. 월운 comes from
-  `datePillars.getMonthPillarForDate` / `currentUnse`, and `/api/saju` returns
-  `wolun` from `unse.getMonthlyCycles`.)
+  `periodPillars.pillarsForLocalDate` (calendar engine, `currentUnse`), and
+  `/api/saju` returns `wolun` from `unse.getMonthlyCycles`.)
 - `fiveElements: { wood, fire, earth, metal, water }` (sums to 8, or 6 when the
   time is unknown).
 - `timeUnknown?: boolean`.
@@ -488,8 +488,7 @@ also never a cross parent (docs/운흐름.md §0.5.8).
 **Unknown birth time = three-pillar (삼주) saju** (OD-5, CONVENTIONS §5). The
 calculation anchors at 12:00 (`resolveBirthTimeAnchor`) only to fix the year,
 month and day pillars. Counts, strength, 용신, 격국, relations, shinsal, 12
-stages and luck-cycle relations read the three known pillars; position weights
-are renormalised over the present pillars. `collectSajuFacts` returns
+stages and luck-cycle relations read the three known pillars. `collectSajuFacts` returns
 `pillars.time = null` and `timeUnknown = true`. `/api/saju` accepts
 `birthTimeUnknown: true` or a blank time and then returns `timePillar: null`,
 `table.byPillar.time: null`, `timeUnknown: true` and `fiveElements` summing to 6;

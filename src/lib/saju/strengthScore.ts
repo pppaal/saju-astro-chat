@@ -1,9 +1,8 @@
 // src/lib/Saju/strengthScore.ts
 // 사주 강약 종합 점수화 시스템 (200% 급 모듈)
 
-import { FiveElement, SajuPillars, SibsinKind, SajuPillarsInput, MaybeTimeless } from './types'
+import { FiveElement, SajuPillars, SajuPillarsInput, MaybeTimeless } from './types'
 import { JIJANGGAN, FIVE_ELEMENT_RELATIONS } from './constants'
-import { BRANCH_CLASH, SIX_HARMONY, toBidiRecord } from './relationTables'
 import {
   getStemElement,
   getBranchElement,
@@ -26,14 +25,6 @@ export interface ScoreItem {
   score: number // 점수 (-100 ~ +100)
   weight: number // 가중치 (0.0 ~ 1.0)
   description: string // 설명
-}
-
-/** 오행별 점수 */
-export interface ElementScore {
-  element: FiveElement
-  raw: number // 원시 점수
-  weighted: number // 가중 점수
-  ratio: number // 비율 (0.0 ~ 1.0)
 }
 
 /**
@@ -77,117 +68,19 @@ export interface StrengthScore {
   items: ScoreItem[] // 세부 항목
 }
 
-/** 격국 점수 */
-export interface GeokgukScore {
-  type: string // 격국 유형
-  purity: number // 순수도 (0 ~ 100)
-  stability: number // 안정도 (0 ~ 100)
-  items: ScoreItem[]
-}
-
-/** 용신 적합도 */
-export interface YongsinFitScore {
-  yongsin: FiveElement
-  fitScore: number // 적합도 (0 ~ 100)
-  presenceScore: number // 존재감 (0 ~ 100)
-  effectiveScore: number // 유효도 (0 ~ 100)
-  items: ScoreItem[]
-}
-
-/** 운세 조화도 */
-
 // ============================================================
 // 점수 상수
 // ============================================================
 
 /**
- * 위치별 가중치 — 합 1.0. 시간 미상(삼주)이면 있는 기둥의 합(0.80)으로 나눠
- * 다시 1.0 으로 맞춘다(0.15/0.30/0.35 ÷ 0.80, OD-5).
- */
-const POSITION_WEIGHTS = {
-  year: 0.15, // 년주
-  month: 0.3, // 월주 (가장 중요)
-  day: 0.35, // 일주 (일간 기준)
-  time: 0.2, // 시주
-}
-
-/** 천간/지지 가중치 */
-const STEM_BRANCH_WEIGHTS = {
-  stem: 0.4, // 천간
-  branch: 0.6, // 지지 (지장간 포함)
-}
-
-/**
- * 지장간 가중치 — CONVENTIONS §6 의 '강약·통근' 행. calculateElementScores 와
- * tonggeun.calculateTonggeun(통근력) 이 공유한다. 다른 곳에서 복제 금지.
+ * 지장간 가중치 — CONVENTIONS §6 의 '통근' 행. tonggeun.calculateTonggeun(통근력) 이 쓴다.
+ * 다른 곳에서 복제 금지.
  */
 export const JIJANGGAN_WEIGHTS = {
   정기: 0.6,
   중기: 0.25,
   여기: 0.15,
 } as const
-
-/** 십성 카테고리별 가중치 */
-const SIBSIN_CATEGORY_WEIGHTS: Record<string, number> = {
-  비겁: 1.0, // 비견, 겁재
-  인성: 0.8, // 편인, 정인
-  식상: 0.6, // 식신, 상관
-  재성: 0.7, // 편재, 정재
-  관성: 0.9, // 편관, 정관
-}
-
-// ============================================================
-// 오행 점수 계산
-// ============================================================
-
-/**
- * 사주 팔자의 오행 점수 계산. 시간 미상이면 삼주로, 위치 가중치는 있는 기둥 합으로 재정규화.
- */
-export function calculateElementScores(pillars: FullPillars): ElementScore[] {
-  const rawScores: Record<FiveElement, number> = {
-    목: 0,
-    화: 0,
-    토: 0,
-    금: 0,
-    수: 0,
-  }
-
-  const pillarEntries = presentPillars(pillars)
-  const weightSum = pillarEntries.reduce((sum, [key]) => sum + POSITION_WEIGHTS[key], 0)
-
-  for (const [key, data] of pillarEntries) {
-    const weight = POSITION_WEIGHTS[key] / weightSum
-
-    // 천간 점수
-    const stemElement = getStemElement(data.heavenlyStem.name)
-    rawScores[stemElement] += weight * STEM_BRANCH_WEIGHTS.stem * 10
-
-    // 지지 본기 점수
-    const branchElement = getBranchElement(data.earthlyBranch.name)
-    rawScores[branchElement] += weight * STEM_BRANCH_WEIGHTS.branch * 0.4 * 10
-
-    // 지장간 점수
-    const branchName = data.earthlyBranch.name
-    const jijanggan = JIJANGGAN[branchName]
-    if (jijanggan) {
-      for (const [qi, stem] of Object.entries(jijanggan)) {
-        const qiWeight = JIJANGGAN_WEIGHTS[qi as keyof typeof JIJANGGAN_WEIGHTS] || 0.2
-        const element = getStemElement(stem)
-        rawScores[element] += weight * STEM_BRANCH_WEIGHTS.branch * 0.6 * qiWeight * 10
-      }
-    }
-  }
-
-  // 총합 계산
-  const total = Object.values(rawScores).reduce((sum, v) => sum + v, 0)
-
-  return (['목', '화', '토', '금', '수'] as FiveElement[]).map((element) => ({
-    element,
-    raw: rawScores[element],
-    weighted: rawScores[element],
-    ratio: total > 0 ? rawScores[element] / total : 0.2,
-  }))
-}
 
 // ============================================================
 // 신강/신약 점수 계산 — SSOT 코어
@@ -466,159 +359,4 @@ export function calculateStrengthScore(pillars: FullPillars, monthBranch?: strin
     dayStem: stems[2],
     monthBranch: monthBranch ? normalizeBranch(monthBranch) : undefined,
   })
-}
-
-// ============================================================
-// 격국 점수 계산
-// ============================================================
-
-/**
- * 격국 순수도 및 안정도 점수 계산
- */
-export function calculateGeokgukScore(pillars: FullPillars, geokgukType: string): GeokgukScore {
-  const items: ScoreItem[] = []
-  let purity = 50
-  let stability = 50
-
-  const dayMaster = pillars.day.heavenlyStem.name
-  const monthBranch = pillars.month.earthlyBranch.name
-  const jijanggan = JIJANGGAN[monthBranch]
-
-  // 월지 정기 투출 여부
-  if (jijanggan?.['정기']) {
-    const jeonggi = jijanggan['정기']
-    const stems = presentPillars(pillars)
-      .filter(([k]) => k !== 'day')
-      .map(([, p]) => p.heavenlyStem.name)
-
-    if (stems.includes(jeonggi)) {
-      purity += 20
-      items.push({
-        category: '투출',
-        name: '월지 정기 투출',
-        score: 20,
-        weight: 0.3,
-        description: `${jeonggi}이 천간에 투출`,
-      })
-    }
-  }
-
-  // 격국 파괴 요소 체크
-  const hasChung = checkChungPresence(pillars)
-  if (hasChung) {
-    purity -= 15
-    stability -= 20
-    items.push({
-      category: '충',
-      name: '충 존재',
-      score: -15,
-      weight: 0.2,
-      description: '충으로 인한 불안정',
-    })
-  }
-
-  // 격국 보호 요소
-  const hasHap = checkHapPresence(pillars)
-  if (hasHap) {
-    stability += 15
-    items.push({
-      category: '합',
-      name: '합 존재',
-      score: 15,
-      weight: 0.2,
-      description: '합으로 인한 안정',
-    })
-  }
-
-  return {
-    type: geokgukType,
-    purity: Math.max(0, Math.min(100, purity)),
-    stability: Math.max(0, Math.min(100, stability)),
-    items,
-  }
-}
-
-function checkChungPresence(pillars: FullPillars): boolean {
-  const CHUNG_PAIRS: [string, string][] = BRANCH_CLASH.map((p) => [p[0], p[1]])
-
-  const branches = presentPillars(pillars).map(([, p]) => p.earthlyBranch.name)
-
-  for (const [a, b] of CHUNG_PAIRS) {
-    if (branches.includes(a) && branches.includes(b)) {
-      return true
-    }
-  }
-  return false
-}
-
-function checkHapPresence(pillars: FullPillars): boolean {
-  const YUKHAP_PAIRS: [string, string][] = SIX_HARMONY.map((h) => [h.pair[0], h.pair[1]])
-
-  const branches = presentPillars(pillars).map(([, p]) => p.earthlyBranch.name)
-
-  for (const [a, b] of YUKHAP_PAIRS) {
-    if (branches.includes(a) && branches.includes(b)) {
-      return true
-    }
-  }
-  return false
-}
-
-// ============================================================
-// 용신 적합도 점수 계산
-// ============================================================
-
-/**
- * 용신 적합도 점수 계산
- */
-export function calculateYongsinFitScore(
-  pillars: FullPillars,
-  yongsin: FiveElement,
-  strengthLevel: string
-): YongsinFitScore {
-  const items: ScoreItem[] = []
-
-  // 용신 존재감 점수 — SSOT 코어와 동일한 elementPresenceScore 헬퍼 재사용
-  const fitPillars = presentPillars(pillars)
-  const fitStems = fitPillars.map(([, p]) => p.heavenlyStem.name)
-  const fitBranches = fitPillars.map(([, p]) => p.earthlyBranch.name)
-  const presenceScore = elementPresenceScore(fitStems, fitBranches, yongsin, 50) * 2
-  items.push({
-    category: '존재감',
-    name: `${yongsin} 현존`,
-    score: presenceScore,
-    weight: 0.4,
-    description: '사주 내 용신 오행의 존재',
-  })
-
-  // 용신 유효도 (통근, 투출 여부)
-  let effectiveScore = 30 // 기본 점수
-
-  // 용신이 천간에 투출되었는지 확인 (일간 제외)
-  const stems = fitPillars.filter(([k]) => k !== 'day').map(([, p]) => p.heavenlyStem.name)
-
-  for (const stem of stems) {
-    if (getStemElement(stem) === yongsin) {
-      effectiveScore += 20
-      items.push({
-        category: '투출',
-        name: '용신 투출',
-        score: 20,
-        weight: 0.3,
-        description: '용신이 천간에 드러남',
-      })
-      break
-    }
-  }
-
-  // 적합도 종합
-  const fitScore = Math.round((presenceScore + effectiveScore) / 2)
-
-  return {
-    yongsin,
-    fitScore: Math.min(100, fitScore),
-    presenceScore: Math.min(100, presenceScore),
-    effectiveScore: Math.min(100, effectiveScore),
-    items,
-  }
 }

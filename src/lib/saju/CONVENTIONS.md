@@ -168,7 +168,6 @@ const sajuYear = birthDateTime.getTime() < ipchunUTC.getTime() ? year - 1 : year
 - **시간 미상(`birthTimeUnknown=true`) = 삼주(三柱) 분석** (OD-5, 엔진 감사 E7 · SAJU-4 · SD-10). 시주는 판정에 넣지 않는다:
   - `collectSajuFacts({ birthTimeUnknown })` → `facts.pillars.time = null`, `facts.timeUnknown = true`. `calculateSajuData(…, now, { timeUnknown })` 의 `fiveElements` 는 년·월·일 **6글자**이고, `timePillar` 는 정오 앵커로 채운 *자리표시*다(`result.timeUnknown = true`) — 판정·표시에 쓰지 말 것.
   - 오행 개수·강약·용신·격국·관계(합충형파해·원진·공망 hit)·신살·12운성·관살혼잡·통근·십성 개수 모두 **년·월·일 세 기둥**만 본다. 엔진 입력 타입 `MaybeTimeless<…>`(time 이 null/생략)과 순회 헬퍼 `presentPillars`(stemBranchUtils) 하나로 통일.
-  - 위치 가중(`strengthScore.POSITION_WEIGHTS`, 오행 점수)은 있는 기둥 합으로 재정규화한다: 0.15/0.30/0.35 ÷ 0.80.
   - 글자 _수_ 합산(강약 코어 §11, 통근력, 병약·통관·종격·특수격·화신 우세 임계)은 재분배하지 않는다. 강약은 시드 고정 실제 생일 1000건에서 무보정 삼주 점수가 같은 날 12시진 평균에 가장 가깝다(평균절대오차 1.6, ×1.25 는 2.6). 개수 임계는 시주를 더해야 늘 뿐이라 삼주에서 성립한 외격은 어느 시주로도 성립한다(모르는 시주로 외격을 만들지 않는 보수 규칙).
   - 화기격국의 인접 합 상대는 월간만 본다(시간 미상).
   - 운(대운·세운·월운·일진)과 본명의 충·합·형 교차도 시주를 뺀다(`currentUnse`·상담사 교차·캘린더 `saju-hyeongchung`·`saju-jijanggan`). 4주 패턴표(`saju-pattern`)는 판정하지 않는다.
@@ -203,17 +202,17 @@ const sajuYear = birthDateTime.getTime() < ipchunUTC.getTime() ? year - 1 : year
 | 戌   | 辛   | 丁   | 戊   | 3    |
 | 亥   | 戊   | 甲   | 壬   | 3    |
 
-**구성·정기 lookup:** [`constants.ts:JIJANGGAN, JIJANGGAN_ORDERED`](./constants.ts) — 어느 지지가 어떤 천간들을 품는지(정기/중기/여기 라벨)는 _전체 코드 공유 단일 출처_.
+**구성·정기 lookup:** [`constants.ts:JIJANGGAN`](./constants.ts) — 어느 지지가 어떤 천간들을 품는지(정기/중기/여기 라벨)는 _전체 코드 공유 단일 출처_.
 
 **가중치 — 용도별로 의도적으로 다름:**
 
-| 용도                                                                                                                    | 정기 | 중기 | 여기 | 위치                                                                                                                       |
-| ----------------------------------------------------------------------------------------------------------------------- | ---- | ---- | ---- | -------------------------------------------------------------------------------------------------------------------------- |
-| 캘린더 시그널 (`saju-jijanggan` extractor)                                                                              | 0.70 | 0.50 | 0.35 | [`calendar-engine/extractors/saju-jijanggan.ts`](../calendar-engine/extractors/saju-jijanggan.ts) `JIJANGGAN_LAYER_WEIGHT` |
-| 강약·통근 비율 — `calculateElementScores`(오행 비율), `tonggeun.calculateTonggeun`(통근력, 정기=100 정규화 → 100·42·25) | 0.60 | 0.25 | 0.15 | [`strengthScore.ts`](./strengthScore.ts) `JIJANGGAN_WEIGHTS` (export, 복제 금지)                                           |
-| 강약 점수 SSOT 통근 항목 — `computeStrengthScore` 의 `tonggeunScore` (점수 단위, 상한 25)                               | 8점  | 5점  | 3점  | [`strengthScore.ts`](./strengthScore.ts) `tonggeunScore`                                                                   |
+| 용도                                                                                      | 정기 | 중기 | 여기 | 위치                                                                                                                       |
+| ----------------------------------------------------------------------------------------- | ---- | ---- | ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| 캘린더 시그널 (`saju-jijanggan` extractor)                                                | 0.70 | 0.50 | 0.35 | [`calendar-engine/extractors/saju-jijanggan.ts`](../calendar-engine/extractors/saju-jijanggan.ts) `JIJANGGAN_LAYER_WEIGHT` |
+| 통근 비율 — `tonggeun.calculateTonggeun`(통근력, 정기=100 정규화 → 100·42·25)             | 0.60 | 0.25 | 0.15 | [`strengthScore.ts`](./strengthScore.ts) `JIJANGGAN_WEIGHTS` (export, 복제 금지)                                           |
+| 강약 점수 SSOT 통근 항목 — `computeStrengthScore` 의 `tonggeunScore` (점수 단위, 상한 25) | 8점  | 5점  | 3점  | [`strengthScore.ts`](./strengthScore.ts) `tonggeunScore`                                                                   |
 
-**왜 다른가:** _의도된 분리_. 캘린더 시그널은 _부드러운 비율_ (정기 ~2× 여기) — 본명-시기 매트릭스에서 본기 뿐 아니라 중기·여기까지 폭넓게 잡아내야 일진 색채가 풍부해진다. 강약·통근 비율은 _가파른 비율_ (정기 ~4× 여기) — 일간 강약 판정은 본기 위주가 정통이고 잔기는 미세 보정 정도로만. 강약 점수 SSOT 의 통근 항목은 비율이 아니라 _점수_(득령 30·통근 25·인성 20… 의 한 칸)라 정수 8/5/3 으로 둔다. 같은 SSOT 의 존재감 항목(인성·비겁·식상·재성·관성)은 지장간 글자를 층과 무관하게 1점씩 센다.
+**왜 다른가:** _의도된 분리_. 캘린더 시그널은 _부드러운 비율_ (정기 ~2× 여기) — 본명-시기 매트릭스에서 본기 뿐 아니라 중기·여기까지 폭넓게 잡아내야 일진 색채가 풍부해진다. 통근 비율은 _가파른 비율_ (정기 ~4× 여기) — 일간 강약 판정은 본기 위주가 정통이고 잔기는 미세 보정 정도로만. 강약 점수 SSOT 의 통근 항목은 비율이 아니라 _점수_(득령 30·통근 25·인성 20… 의 한 칸)라 정수 8/5/3 으로 둔다. 같은 SSOT 의 존재감 항목(인성·비겁·식상·재성·관성)은 지장간 글자를 층과 무관하게 1점씩 센다.
 
 **지장간을 세지 않는 곳:** 용신 병약·통관 판정(`yongsin.countElements`)은 드러난 8글자(천간 4 + 지지 4)만 센다 — 지장간은 강약 점수가 이미 반영한다. 예전의 '정기 +0.5' 는 이 표에 없는 제3의 가중치였다(엔진 감사 F8, 2026-11 제거).
 
@@ -363,9 +362,6 @@ const sajuYear = birthDateTime.getTime() < ipchunUTC.getTime() ? year - 1 : year
 주석과 달리 시드 4000 실제 생일(1941–2048, 서울) 모집단의 평균이 64.1·중앙값 62.5 였다(극신강 27% · 극신약 0.75%).
 일간 자기 비겁(+3)을 뺀 뒤의 중앙값 59.5 를 하나의 가산 상수로 50 에 맞췄다. 결과 분포: 극신강 13.7% · 신강 23.4% · 중화 29.5% ·
 신약 27.2% · 극신약 6.2%. 상수를 바꾸면 이 모집단 중앙값이 50±2 를 지켜야 한다 — 가드: `tests/lib/saju/strengthScore.test.ts`.
-
-**위치·간지 가중치는 강약 점수가 아니다.** `POSITION_WEIGHTS`(년 0.15 · 월 0.30 · 일 0.35 · 시 0.20)·`STEM_BRANCH_WEIGHTS`
-(천간 0.40 · 지지 0.60)는 오행 비율 표시용 `calculateElementScores` 전용이다.
 
 **SSOT 코어:** `computeStrengthScore(StrengthCoreInput)` — 강약 점수 알고리즘의
 _유일한_ 출처. 입력 형태가 다른 두 경로가 모두 이 코어로 위임한다:

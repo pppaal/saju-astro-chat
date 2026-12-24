@@ -54,7 +54,6 @@ import {
   mutateDrafts,
   publishMarkerKey,
   publishedDraftIds,
-  regenerateDrafts,
   replaceSlotDraft,
   updateDraft,
 } from '@/lib/social/draftStore'
@@ -309,21 +308,6 @@ describe('publish-aware regeneration', () => {
       false
     )
     expect((store.get(KEY) as SocialPostDraft[]).map((d) => d.id)).toEqual(['markedB'])
-  })
-
-  it('regenerateDrafts keeps published and marker-protected drafts', async () => {
-    store.set(KEY, [draft('pub', { status: 'published' }), draft('marked'), draft('drop')])
-    store.set(publishMarkerKey('marked', 'threads'), { externalId: 'x' })
-    const { drafts, created } = await regenerateDrafts(DATE, async () => [draft('fresh')])
-    expect(created).toBe(true)
-    expect(drafts.map((d) => d.id)).toEqual(['pub', 'marked', 'fresh'])
-  })
-
-  it('regenerateDrafts keeps everything when generation is empty', async () => {
-    store.set(KEY, [draft('a')])
-    const { drafts, created } = await regenerateDrafts(DATE, async () => [])
-    expect(created).toBe(false)
-    expect(drafts.map((d) => d.id)).toEqual(['a'])
   })
 })
 

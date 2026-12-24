@@ -15,7 +15,6 @@ const CSRF_SKIP_ROUTES = new Set([
   '/api/csp-report', // CSP violation reports from browser
   '/api/auth', // NextAuth handles its own CSRF
   '/api/cron', // Cron jobs authenticated via API key
-  '/api/metrics/track', // Anonymous metrics endpoint (no sensitive mutation)
 ])
 
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])

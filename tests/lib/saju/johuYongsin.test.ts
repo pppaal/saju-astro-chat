@@ -6,13 +6,7 @@
 // 회귀를 골든으로 잠근다.
 
 import { describe, it, expect } from 'vitest'
-import {
-  MONTH_CLIMATE,
-  JOHU_YONGSIN_DB,
-  getJohuYongsin,
-  evaluateJohuNeed,
-  harmonizeYongsin,
-} from '@/lib/saju/johuYongsin'
+import { JOHU_YONGSIN_DB, getJohuYongsin } from '@/lib/saju/johuYongsin'
 
 const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸']
 const BRANCHES = ['寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥', '子', '丑']
@@ -49,19 +43,6 @@ describe('JOHU_YONGSIN_DB 무결성', () => {
       ).toBeGreaterThan(0)
     }
   })
-
-  it('MONTH_CLIMATE 는 12지지 전부에 한/영 필드를 가진다', () => {
-    for (const b of BRANCHES) {
-      const c = MONTH_CLIMATE[b]
-      expect(c, `월지 ${b} 누락`).toBeDefined()
-      expect(c.season.length).toBeGreaterThan(0)
-      expect(c.season_en.length).toBeGreaterThan(0)
-      expect(c.climate.length).toBeGreaterThan(0)
-      expect(c.climate_en.length).toBeGreaterThan(0)
-      expect(c.temperature.length).toBeGreaterThan(0)
-      expect(c.temperature_en.length).toBeGreaterThan(0)
-    }
-  })
 })
 
 describe('getJohuYongsin', () => {
@@ -93,46 +74,5 @@ describe('getJohuYongsin', () => {
   it('없는 조합(잘못된 글자)은 null', () => {
     expect(getJohuYongsin('X', '寅')).toBeNull()
     expect(getJohuYongsin('甲', '?')).toBeNull()
-  })
-})
-
-describe('evaluateJohuNeed', () => {
-  it('rating 을 DB 그대로 반영하고 4 이상이면 urgent', () => {
-    for (const e of JOHU_YONGSIN_DB) {
-      const need = evaluateJohuNeed(e.daymaster, e.month)
-      expect(need.rating).toBe(e.rating)
-      expect(need.urgent).toBe(e.rating >= 4)
-      expect(need.description.length).toBeGreaterThan(0)
-      expect(need.description_en.length).toBeGreaterThan(0)
-    }
-  })
-
-  it('정보 없는 조합은 rating 0 / urgent false', () => {
-    const need = evaluateJohuNeed('X', 'Y')
-    expect(need.rating).toBe(0)
-    expect(need.urgent).toBe(false)
-  })
-})
-
-describe('harmonizeYongsin', () => {
-  it('조후·억부가 같으면 excellent, 그 오행이 primary', () => {
-    const r = harmonizeYongsin('화', '화', 3)
-    expect(r.harmony).toBe('excellent')
-    expect(r.primary).toBe('화')
-    expect(r.secondary).toBe('화')
-  })
-
-  it('조후 필요도 4 이상이면 조후용신 우선', () => {
-    const r = harmonizeYongsin('화', '수', 4)
-    expect(r.harmony).toBe('good')
-    expect(r.primary).toBe('화')
-    expect(r.secondary).toBe('수')
-  })
-
-  it('조후 필요도 낮으면 억부용신 우선', () => {
-    const r = harmonizeYongsin('화', '수', 2)
-    expect(r.harmony).toBe('good')
-    expect(r.primary).toBe('수')
-    expect(r.secondary).toBe('화')
   })
 })

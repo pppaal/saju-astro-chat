@@ -3,28 +3,8 @@
 
 export { checkPremiumStatus } from './premiumCheck'
 
-export {
-  asFiveElement,
-  withYY,
-  toBranch,
-  pickLucky,
-  isFiveElement,
-  isTwelveStageType,
-} from './utilities'
+export { withYY, toBranch, pickLucky } from './utilities'
 
-export {
-  isRecord,
-  toJGItem,
-  normalizeStemName,
-  toHangulStem,
-  coerceJijanggan,
-  enrichSibsin,
-  buildJijangganRaw,
-} from './jijangganFormatter'
+export { coerceJijanggan, enrichSibsin, buildJijangganRaw } from './jijangganFormatter'
 
-export {
-  performAnalyses,
-  type SimplePillars,
-  type PillarsWithHour,
-  type AnalysesResult,
-} from './analyses'
+export { performAnalyses } from './analyses'

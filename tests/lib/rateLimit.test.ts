@@ -293,16 +293,6 @@ describe('rateLimit exports', () => {
     expect(typeof mod.resetRateLimit).toBe('function')
   })
 
-  it('exports getRateLimitStatus function', async () => {
-    const mod = await import('@/lib/rateLimit')
-    expect(typeof mod.getRateLimitStatus).toBe('function')
-  })
-
-  it('exports rateLimitHealthCheck function', async () => {
-    const mod = await import('@/lib/rateLimit')
-    expect(typeof mod.rateLimitHealthCheck).toBe('function')
-  })
-
   it('returns RateLimitResult with all required fields', async () => {
     const mod = await import('@/lib/rateLimit')
     const result = await mod.rateLimit('export-test-key')

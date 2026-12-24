@@ -8,7 +8,6 @@ import {
   calculateVertex,
   isNightChart,
   extendChartWithExtraPoints,
-  calculateExtraPoints,
 } from '../../../../src/lib/astrology/foundation/extraPoints'
 import {
   calculateNatalChart,
@@ -362,92 +361,6 @@ describe('extraPoints', () => {
       expect(() =>
         extendChartWithExtraPoints(chartWithoutSun, testJd, testInput.latitude, testInput.longitude)
       ).toThrow()
-    })
-  })
-
-  describe('calculateExtraPoints', () => {
-    it('should calculate all extra points', async () => {
-      const houseCusps = testChart.houses.map((h) => h.cusp)
-      const sun = testChart.planets.find((p) => p.name === 'Sun')!
-      const moon = testChart.planets.find((p) => p.name === 'Moon')!
-
-      const points = await calculateExtraPoints(
-        testJd,
-        testInput.latitude,
-        testInput.longitude,
-        testChart.ascendant.longitude,
-        sun.longitude,
-        moon.longitude,
-        sun.house,
-        houseCusps
-      )
-
-      expect(points.chiron).toBeDefined()
-      expect(points.lilith).toBeDefined()
-      expect(points.partOfFortune).toBeDefined()
-      expect(points.vertex).toBeDefined()
-    })
-
-    it('should return valid extra points', async () => {
-      const houseCusps = testChart.houses.map((h) => h.cusp)
-      const sun = testChart.planets.find((p) => p.name === 'Sun')!
-      const moon = testChart.planets.find((p) => p.name === 'Moon')!
-
-      const points = await calculateExtraPoints(
-        testJd,
-        testInput.latitude,
-        testInput.longitude,
-        testChart.ascendant.longitude,
-        sun.longitude,
-        moon.longitude,
-        sun.house,
-        houseCusps
-      )
-
-      expect(points.chiron.longitude).toBeGreaterThanOrEqual(0)
-      expect(points.chiron.longitude).toBeLessThan(360)
-      expect(points.lilith.longitude).toBeGreaterThanOrEqual(0)
-      expect(points.lilith.longitude).toBeLessThan(360)
-      expect(points.partOfFortune.longitude).toBeGreaterThanOrEqual(0)
-      expect(points.partOfFortune.longitude).toBeLessThan(360)
-      expect(points.vertex.longitude).toBeGreaterThanOrEqual(0)
-      expect(points.vertex.longitude).toBeLessThan(360)
-    })
-
-    it('should apply night chart formula correctly', async () => {
-      const houseCusps = testChart.houses.map((h) => h.cusp)
-      const sun = testChart.planets.find((p) => p.name === 'Sun')!
-      const moon = testChart.planets.find((p) => p.name === 'Moon')!
-
-      const nightPoints = await calculateExtraPoints(
-        testJd,
-        testInput.latitude,
-        testInput.longitude,
-        testChart.ascendant.longitude,
-        sun.longitude,
-        moon.longitude,
-        3, // Night chart (house 1-6)
-        houseCusps
-      )
-
-      const dayPoints = await calculateExtraPoints(
-        testJd,
-        testInput.latitude,
-        testInput.longitude,
-        testChart.ascendant.longitude,
-        sun.longitude,
-        moon.longitude,
-        10, // Day chart (house 7-12)
-        houseCusps
-      )
-
-      // Part of Fortune should differ between day and night charts
-      if (Math.abs(sun.longitude - moon.longitude) > 1) {
-        expect(nightPoints.partOfFortune.longitude).not.toBeCloseTo(
-          dayPoints.partOfFortune.longitude,
-          1
-        )
-      }
     })
   })
 

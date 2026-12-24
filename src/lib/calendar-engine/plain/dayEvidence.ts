@@ -143,7 +143,6 @@ type Sign = -1 | 0 | 1
 const sgn = (x: number): Sign => (x > 0 ? 1 : x < 0 ? -1 : 0)
 const round2 = (x: number) => Math.round(x * 100) / 100
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s)
-const tr = <T extends { en: string; ko: string }>(x: T, L: AppLocale) => x[L]
 
 const GEN: Readonly<Record<FiveElement, FiveElement>> = {
   목: '화',
@@ -352,7 +351,6 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
   const { drivers, facts, cross, natal, locale: L } = input
   const tu = natal.timeUnknown
   const sigById = new Map(input.signals.map((s) => [s.id, s]))
-  const city = zoneCity(input.timeZone, L)
   const el = (e: FiveElement | undefined) => (e ? ELEMENT_WORD[e][L] : '')
   const animal = (b: string | undefined) => (b ? (ANIMAL[b]?.[L] ?? b) : '')
   const DMel = natal.dayMasterElement

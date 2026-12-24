@@ -139,13 +139,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 
-import {
-  fillDailyDrafts,
-  generateDailyDrafts,
-  subjectFor,
-  ctaUrlFor,
-  formatFor,
-} from '@/lib/social/generateDrafts'
+import { fillDailyDrafts, subjectFor, ctaUrlFor, formatFor } from '@/lib/social/generateDrafts'
 import { buildTemplateCopy } from '@/lib/social/draftTemplates'
 import { validateCandidate } from '@/lib/social/draftJudge'
 import { holidayJudgeLineEn } from '@/lib/social/holidays'
@@ -621,16 +615,6 @@ describe('fillDailyDrafts — idempotency, deadline, force', () => {
     expect(ids.has(failing.id)).toBe(true)
     const replaced = before.filter((d) => ![pub.id, marked.id, failing.id].includes(d.id))
     for (const d of replaced) expect(ids.has(d.id)).toBe(false)
-  })
-
-  it('generateDailyDrafts returns the drafts after fill', async () => {
-    const out = await generateDailyDrafts(DATE)
-    expect(out).toHaveLength(12)
-    expect(out.map((d) => d.id).sort()).toEqual(
-      drafts()
-        .map((d) => d.id)
-        .sort()
-    )
   })
 })
 

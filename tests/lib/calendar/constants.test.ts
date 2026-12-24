@@ -4,25 +4,21 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
-  STEMS,
-  BRANCHES,
   STEM_TO_ELEMENT,
   BRANCH_TO_ELEMENT,
   CHEONEUL_GWIIN_MAP,
   JIJANGGAN,
-  SAMHAP,
   YUKHAP,
   CHUNG,
   XING,
   HAI,
   SAMJAE_BY_YEAR_BRANCH,
-  YEOKMA_BY_YEAR_BRANCH,
   DOHWA_BY_YEAR_BRANCH,
-  GEONROK_BY_DAY_STEM,
   SIPSIN_RELATIONS,
   ELEMENT_RELATIONS,
   ZODIAC_TO_ELEMENT,
 } from '@/lib/calendar/constants'
+import { BRANCH_NAMES as BRANCHES, STEM_NAMES as STEMS } from '@/lib/saju/constants'
 
 describe('destiny-map/calendar/constants', () => {
   describe('STEMS', () => {
@@ -228,34 +224,6 @@ describe('destiny-map/calendar/constants', () => {
     })
   })
 
-  describe('SAMHAP', () => {
-    it('should have 4 element groups', () => {
-      expect(Object.keys(SAMHAP)).toHaveLength(4)
-    })
-
-    it('should have 3 branches per element', () => {
-      Object.values(SAMHAP).forEach((branches) => {
-        expect(branches).toHaveLength(3)
-      })
-    })
-
-    it('should map water to 申子辰', () => {
-      expect(SAMHAP.water).toEqual(['申', '子', '辰'])
-    })
-
-    it('should map wood to 亥卯未', () => {
-      expect(SAMHAP.wood).toEqual(['亥', '卯', '未'])
-    })
-
-    it('should map fire to 寅午戌', () => {
-      expect(SAMHAP.fire).toEqual(['寅', '午', '戌'])
-    })
-
-    it('should map metal to 巳酉丑', () => {
-      expect(SAMHAP.metal).toEqual(['巳', '酉', '丑'])
-    })
-  })
-
   describe('YUKHAP', () => {
     it('should have 12 entries', () => {
       expect(Object.keys(YUKHAP)).toHaveLength(12)
@@ -362,26 +330,6 @@ describe('destiny-map/calendar/constants', () => {
     })
   })
 
-  describe('YEOKMA_BY_YEAR_BRANCH', () => {
-    it('should have entries for all branches', () => {
-      expect(Object.keys(YEOKMA_BY_YEAR_BRANCH)).toHaveLength(12)
-    })
-
-    it('should map 寅 to 申', () => {
-      expect(YEOKMA_BY_YEAR_BRANCH['寅']).toBe('申')
-    })
-
-    it('should map 午 to 申', () => {
-      expect(YEOKMA_BY_YEAR_BRANCH['午']).toBe('申')
-    })
-
-    it('should have valid branch values', () => {
-      Object.values(YEOKMA_BY_YEAR_BRANCH).forEach((br) => {
-        expect(BRANCHES).toContain(br)
-      })
-    })
-  })
-
   describe('DOHWA_BY_YEAR_BRANCH', () => {
     it('should have entries for all branches', () => {
       expect(Object.keys(DOHWA_BY_YEAR_BRANCH)).toHaveLength(12)
@@ -393,22 +341,6 @@ describe('destiny-map/calendar/constants', () => {
 
     it('should have valid branch values', () => {
       Object.values(DOHWA_BY_YEAR_BRANCH).forEach((br) => {
-        expect(BRANCHES).toContain(br)
-      })
-    })
-  })
-
-  describe('GEONROK_BY_DAY_STEM', () => {
-    it('should have entries for all stems', () => {
-      expect(Object.keys(GEONROK_BY_DAY_STEM)).toHaveLength(10)
-    })
-
-    it('should map 甲 to 寅', () => {
-      expect(GEONROK_BY_DAY_STEM['甲']).toBe('寅')
-    })
-
-    it('should have valid branch values', () => {
-      Object.values(GEONROK_BY_DAY_STEM).forEach((br) => {
         expect(BRANCHES).toContain(br)
       })
     })

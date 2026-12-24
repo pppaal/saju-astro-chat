@@ -9,13 +9,7 @@
 // just (date) → pillar values. The caller can layer profile-specific
 // computations (sibsin, sinsals, johu, yongsin alignment) on top.
 
-import {
-  getSolarTermKST,
-  MONTH_STEM_LOOKUP,
-  STEM_NAMES,
-  BRANCH_NAMES,
-  BRANCH_ELEMENT_KEY,
-} from './constants'
+import { getSolarTermKST, MONTH_STEM_LOOKUP, STEM_NAMES, BRANCH_NAMES } from './constants'
 
 // 천간/지지 이름 배열은 constants SSOT 에서 파생(복사 금지) — 예전엔 여기·cycleRelations·
 // shinsal 이 같은 배열을 따로 들고 있어 한쪽만 바뀌면 조용히 어긋났다.
@@ -120,7 +114,7 @@ export function yearPillarOfSajuYear(sajuYear: number): { stem: string; branch: 
 /**
  * 사주년 + 그 달을 연 절(節) 번호(1=소한 … 12=대설) → 월주 간지. 寅월 천간은 연간에서
  * 五虎遁(MONTH_STEM_LOOKUP)으로, 이후 달은 한 칸씩. 소한(丑월)은 사주년의 마지막 달이다
- * (sajuYear 는 소한이 든 양력 연도 − 1). getMonthPillarForDate 와 periodPillars 가 공유.
+ * (sajuYear 는 소한이 든 양력 연도 − 1). calendar-engine/periodPillars 가 쓴다.
  */
 export function monthPillarOfTerm(
   sajuYear: number,
@@ -132,31 +126,4 @@ export function monthPillarOfTerm(
   const sajuMonthIndex = termIndex === 1 ? 12 : termIndex - 1
   const monthStemIdx = (firstStemIdx + sajuMonthIndex - 1 + 10) % 10
   return { stem: STEMS[monthStemIdx], branch: MONTH_BRANCHES_BY_TERM[termIndex] }
-}
-
-/**
- * The month-pillar (stem + branch) for `date`, computed via the same
- * MONTH_STEM_LOOKUP table the main engine uses. The 寅月 stem depends on
- * the year stem; subsequent months walk forward 1 stem per branch.
- */
-export function getMonthPillarForDate(date: Date): { stem: string; branch: string } {
-  const ref = getMonthRefForDate(date)
-  const yearPillar = getYearPillarForDate(date)
-  const firstMonthStem = MONTH_STEM_LOOKUP[yearPillar.stem]
-  const firstStemIdx = STEMS.indexOf(firstMonthStem)
-  // sajuMonthIndex 1=寅 → offset 0; 2=卯 → offset 1; … 12=丑 → offset 11.
-  // (표 밖 폴백의 양력 근사 branch 를 그대로 쓰려고 monthPillarOfTerm 대신 직접 센다.)
-  const offsetFromTiger = ref.sajuMonthIndex - 1
-  const monthStemIdx = (firstStemIdx + offsetFromTiger + 10) % 10
-  return { stem: STEMS[monthStemIdx], branch: ref.branch }
-}
-
-/**
- * Branch → 오행. 寅卯=목, 巳午=화, 申酉=금, 亥子=수, 辰未戌丑=토.
- * Avoids the Gregorian-month aliasing where May 1 (still 辰月/봄/목)
- * and May 31 (巳月/초여름/화) were both treated as 'wood' by month-based
- * mapping. 표는 정본 파생 BRANCH_ELEMENT_KEY(constants) — 리터럴 복사본 금지(plan D8).
- */
-function elementOfBranch(branch: string): 'wood' | 'fire' | 'earth' | 'metal' | 'water' {
-  return BRANCH_ELEMENT_KEY[branch] || 'earth'
 }

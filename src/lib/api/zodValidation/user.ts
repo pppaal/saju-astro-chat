@@ -10,7 +10,6 @@ import {
   genderSchema,
   localeSchema,
   chatMessageSchema,
-  paginationQuerySchema,
 } from './common'
 import { isAllowedPhotoHost } from '../photoHostAllowlist'
 
@@ -28,15 +27,6 @@ const profileImageUrlSchema = z
   .refine((url) => isAllowedPhotoHost(url), {
     message: 'Image URL host not allowed',
   })
-
-// ============ Auth Schemas ============
-
-export const userRegistrationRequestSchema = z.object({
-  email: z.string().email().max(254).trim(),
-  password: z.string().min(8).max(128),
-  name: z.string().min(1).max(100).trim().optional(),
-  referralCode: z.string().max(50).trim().optional(),
-})
 
 // ============ User Email Schemas ============
 
@@ -70,26 +60,7 @@ export const userProfileUpdateSchema = z.object({
   tzId: timezoneSchema.optional().nullable(),
 })
 
-export const userBirthInfoUpdateSchema = z.object({
-  birthDate: dateSchema,
-  birthTime: timeSchema.optional().nullable(),
-  gender: genderSchema.optional().nullable(),
-  birthCity: z.string().max(200).trim().optional().nullable(),
-  latitude: z.number().min(-90).max(90).optional().nullable(),
-  longitude: z.number().min(-180).max(180).optional().nullable(),
-  tzId: timezoneSchema.optional().nullable(),
-})
-
 // ============ Chat History & Counselor Schemas ============
-
-export const chatHistorySaveRequestSchema = z.object({
-  sessionId: z.string().max(100),
-  theme: z.string().max(100).optional(),
-  messages: z.array(chatMessageSchema).min(1).max(100),
-  summary: z.string().max(1000).optional(),
-  keyTopics: z.array(z.string().max(100)).max(20).optional(),
-  locale: localeSchema.optional(),
-})
 
 /**
  * 운명상담사 저장 메시지 — 공용 chatMessageSchema 에 턴별 데이터 소스 태그(sources)를 더한다.
@@ -146,128 +117,12 @@ export const counselorSessionRenameRequestSchema = z.object({
   title: z.string().trim().min(1).max(80),
 })
 
-// ============ Content Access & Share Schemas ============
-
-const contentAccessMetadataSchema = z.object({
-  source: z.enum(['web', 'mobile', 'api']).optional(),
-  referrer: z.string().max(500).optional(),
-  sessionId: z.string().max(100).optional(),
-  deviceType: z.enum(['desktop', 'tablet', 'mobile']).optional(),
-  feature: z.string().max(100).optional(),
-})
-
-export const contentAccessSchema = z.object({
-  service: z.string().min(1).max(100).trim(),
-  contentType: z.string().min(1).max(100).trim(),
-  contentId: z.string().max(200).trim().optional().nullable(),
-  locale: localeSchema.optional(),
-  metadata: contentAccessMetadataSchema.optional(),
-  creditUsed: z.number().int().min(0).max(100).optional(),
-})
-
-const contentAccessGetQuerySchema = paginationQuerySchema.extend({
-  service: z.string().max(50).optional(),
-})
-
-export const shareImageRequestSchema = z.object({
-  type: z.enum(['tarot', 'astrology', 'saju', 'compatibility']),
-  title: z.string().min(1).max(200).trim(),
-  content: z.string().max(2000).trim(),
-  theme: z.enum(['light', 'dark']).optional(),
-  locale: localeSchema.optional(),
-})
-
-const shareResultDataSchema = z.object({
-  score: z.number().min(0).max(100).optional(),
-  grade: z.string().max(10).optional(),
-  highlights: z.array(z.string().max(500)).optional(),
-  imageUrl: z.string().url().max(500).optional(),
-  shareableText: z.string().max(1000).optional(),
-})
-
-export const shareResultRequestSchema = z.object({
-  title: z.string().min(1).max(200).trim(),
-  description: z.string().max(2000).trim().optional(),
-  resultType: z.enum(['tarot', 'astrology', 'saju', 'compatibility', 'numerology', 'iching']),
-  resultData: shareResultDataSchema.optional(),
-})
-
-// ============ Readings Schemas ============
-
-const readingsMetadataSchema = z.object({
-  spread: z.string().max(50).optional(),
-  question: z.string().max(1000).optional(),
-  cards: z.array(z.string().max(100)).optional(),
-  hexagram: z.number().int().min(1).max(64).optional(),
-  birthDate: dateSchema.optional(),
-  score: z.number().min(0).max(100).optional(),
-})
-
-export const readingsSaveSchema = z.object({
-  type: z.enum(['tarot', 'iching', 'numerology', 'daily-fortune', 'compatibility']),
-  title: z.string().max(200).trim().optional(),
-  content: z.string().min(1).max(50000),
-  metadata: readingsMetadataSchema.optional(),
-})
-
-export const readingsGetQuerySchema = z.object({
-  type: z.string().max(50).optional(),
-  limit: z.coerce.number().int().min(1).max(50).optional().default(20),
-})
-
 // ============ Fortune Schemas ============
-
-export const fortuneSaveSchema = z.object({
-  date: z.string().min(1).max(30),
-  kind: z.enum(['daily', 'weekly', 'monthly', 'yearly']).optional().default('daily'),
-  title: z.string().max(200).trim().optional().nullable(),
-  content: z.string().min(1).max(10000),
-})
 
 // DailyFortune (옛 일일 운세 score 모델) — DB 모델 + zod schema 같이
 // 2026-06-06 제거. 페이지 코드 0, row 0.
 
-const fortuneGetQuerySchema = z.object({
-  date: dateSchema,
-  kind: z.string().max(50).optional().default('daily'),
-})
-
-const weeklyFortuneQuerySchema = z.object({
-  locale: localeSchema.optional(),
-  birthDate: dateSchema.optional(),
-})
-
-// ============ Referral Schemas ============
-
-export const referralClaimRequestSchema = z.object({
-  code: z.string().min(1).max(50).trim(),
-})
-
-export const referralLinkRequestSchema = z.object({
-  customCode: z
-    .string()
-    .min(3)
-    .max(50)
-    .regex(/^[a-zA-Z0-9_-]+$/)
-    .optional(),
-})
-
-export const referralValidateQuerySchema = z.object({
-  code: z.string().min(1).max(50),
-})
-
-// ============ Me (User Dashboard) Schemas ============
-
-export const meHistoryQuerySchema = paginationQuerySchema.extend({
-  type: z.string().max(50).optional(),
-  theme: z.string().max(50).optional(),
-})
-
 // ============ Cron & System Schemas ============
-
-export const cronAuthSchema = z.object({
-  token: z.string().min(1),
-})
 
 export const cspReportSchema = z.object({
   'csp-report': z
@@ -286,10 +141,6 @@ export const cspReportSchema = z.object({
       'script-sample': z.string().optional(),
     })
     .optional(),
-})
-
-const metricsTokenSchema = z.object({
-  'x-metrics-token': z.string().optional(),
 })
 
 // ============ Web Push Subscription Schemas ============

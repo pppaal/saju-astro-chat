@@ -1,9 +1,12 @@
 # Documentation Hub
 
-Last audited: 2026-05-06 (Asia/Hong_Kong)
-
 This is the canonical documentation hub for the active codebase.
 (Obsidian vault 로 `docs/` 를 열면 아래 구조가 그래프로 보입니다.)
+
+## 🗺️ Looking for the code?
+
+[CODE_MAP.md](CODE_MAP.md) ⚙️: which file to open for which change, what must not break there, and
+how to check it. Short guides for the dangerous parts are in [code-map/guides](code-map/guides).
 
 ## 📚 Documentation Map (교리 → 서비스 → 아키텍처 → 레퍼런스)
 
@@ -40,8 +43,7 @@ SSOT 기반 신규 구조. ⚙️ 표시는 코드에서 자동 생성(`npm run 
 
 - `DESTINY_MATRIX.md`: current deterministic destiny engine, adapters, and service role split
 - `CALCULATION_SPEC.md`: code-derived current calculation spec for the modern pipeline
-- `CALENDAR_LANGUAGE_GUIDE.md`: canonical calendar wording, labels, and user-facing copy rules
-- `DESTINY_LOGGING.md`: runtime event schema and logging strategy for destiny surfaces
+- `DESTINY_LOGGING.md`: log lines, counters and the two tables that count visitors and steps
 
 ## Operations And QA
 

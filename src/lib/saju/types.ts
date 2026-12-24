@@ -3,7 +3,6 @@
 // --- 기본 타입 ---
 export type FiveElement = '목' | '화' | '토' | '금' | '수'
 export type YinYang = '양' | '음'
-export type CalendarType = 'solar' | 'lunar'
 
 // 십성(예시 목록: 실제 프로젝트 정의에 맞게 보강 가능)
 export type SibsinKind =
@@ -282,40 +281,4 @@ export interface IljinData extends UnseData {
   month: number
   day: number
   isCheoneulGwiin: boolean // 천을귀인 여부
-}
-
-// --- 요약 분석 결과 타입 (AI Narrative / 분석용) ---
-export interface SajuFacts {
-  /** 일간 (예: 갑목, 을목...) */
-  dayMaster: string
-
-  /** 십신 리스트 (중복 가능, ex: ["비견","편재","정재"]) */
-  sibsin: SibsinKind[] | string[]
-
-  /** 주요 신살 리스트 (표현형) */
-  shinsal: string[]
-
-  /** 오행 비율 (목화토금수 값 비율, 0~1 합계=1) */
-  elementStats?: Record<FiveElement, number>
-
-  /** 음양 비율 */
-  yinYangRatio?: { yin: number; yang: number }
-
-  /** 대운/세운 등 (필요 최소치만) */
-  unse?: {
-    대운?: string
-    세운?: string
-    월운?: string
-    일운?: string
-  }
-
-  /** 관계 해석 결과 (optional) */
-  relations?: {
-    합충형?: string
-    관성관계?: string
-    기타?: string
-  }
-
-  /** 요약 점수 혹은 분석 지수 */
-  fateIndex?: number
 }

@@ -79,7 +79,6 @@ const HEAD: P[] = [
   [80, 180],
   [58, 178],
 ]
-const leg = (pts: P[]) => sm(pts)
 const FORE: P[] = [
   [236, 296],
   [208, 318],

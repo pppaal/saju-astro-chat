@@ -13,7 +13,6 @@ import {
   computeAllZodiacDaily,
   computeZodiacDaily,
   getAnimalBySlug,
-  kstDateParts,
   relationForDay,
   ZODIAC_ANIMALS,
 } from '@/lib/fortune/zodiacDaily'
@@ -54,12 +53,6 @@ describe('결정론', () => {
     const a = computeZodiacDaily(ZODIAC_ANIMALS[6], GAPJA_DAY)
     const b = computeZodiacDaily(ZODIAC_ANIMALS[6], new Date('1984-01-31T23:59:00+09:00'))
     expect(a).toEqual(b)
-  })
-
-  it('KST 기준 날짜 — UTC 저녁은 한국의 다음날이다', () => {
-    // 2026-07-08 20:00 UTC = 2026-07-09 05:00 KST
-    expect(kstDateParts(new Date('2026-07-08T20:00:00Z'))).toEqual({ y: 2026, m: 7, d: 9 })
-    expect(kstDateParts(new Date('2026-07-08T14:00:00Z'))).toEqual({ y: 2026, m: 7, d: 8 })
   })
 })
 

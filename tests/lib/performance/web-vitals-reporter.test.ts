@@ -24,7 +24,7 @@ vi.mock('web-vitals', () => ({
   onINP: vi.fn(),
 }))
 
-import { reportWebVitals, PerformanceMonitor } from '@/lib/performance/web-vitals-reporter'
+import { reportWebVitals } from '@/lib/performance/web-vitals-reporter'
 import { logger } from '@/lib/logger'
 
 describe('web-vitals-reporter', () => {
@@ -144,67 +144,6 @@ describe('web-vitals-reporter', () => {
       } finally {
         delete (window as any).gtag
       }
-    })
-  })
-
-  describe('PerformanceMonitor', () => {
-    it('should return null for getDuration with unknown mark', () => {
-      const result = PerformanceMonitor.getDuration('nonexistent')
-      expect(result).toBeNull()
-    })
-
-    it('should handle mark when performance is undefined', () => {
-      const origPerf = globalThis.performance
-      // @ts-expect-error - temporarily remove performance
-      delete globalThis.performance
-      expect(() => PerformanceMonitor.mark('test')).not.toThrow()
-      globalThis.performance = origPerf
-    })
-
-    it('should handle measure when performance is undefined', () => {
-      const origPerf = globalThis.performance
-      // @ts-expect-error - temporarily remove performance
-      delete globalThis.performance
-      const result = PerformanceMonitor.measure('test')
-      expect(result).toBeNull()
-      globalThis.performance = origPerf
-    })
-
-    it('should handle reportResourceTiming when performance is undefined', () => {
-      const origPerf = globalThis.performance
-      // @ts-expect-error - temporarily remove performance
-      delete globalThis.performance
-      expect(() => PerformanceMonitor.reportResourceTiming()).not.toThrow()
-      globalThis.performance = origPerf
-    })
-
-    it('mark + getDuration tracks elapsed time for a known mark', () => {
-      PerformanceMonitor.mark('op-a')
-      const duration = PerformanceMonitor.getDuration('op-a')
-      expect(typeof duration).toBe('number')
-      expect(duration).toBeGreaterThanOrEqual(0)
-    })
-
-    it('measure returns a numeric duration for a started mark', () => {
-      PerformanceMonitor.mark('op-b')
-      const duration = PerformanceMonitor.measure('op-b', false)
-      expect(typeof duration).toBe('number')
-      // After measuring, the mark is cleared so getDuration returns null.
-      expect(PerformanceMonitor.getDuration('op-b')).toBeNull()
-    })
-
-    it('measure returns null when the start mark does not exist', () => {
-      // No matching start mark → performance.measure throws → caught → null.
-      const result = PerformanceMonitor.measure('never-started')
-      expect(result).toBeNull()
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining('never-started'),
-        expect.any(Error)
-      )
-    })
-
-    it('reportResourceTiming runs without throwing when performance exists', () => {
-      expect(() => PerformanceMonitor.reportResourceTiming()).not.toThrow()
     })
   })
 })

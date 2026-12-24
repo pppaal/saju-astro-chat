@@ -59,7 +59,6 @@ export const yearReportRequestSchema = z
   })
   .strict()
 
-export type YearReportRequest = z.infer<typeof yearReportRequestSchema>
 export type YearReportBirthBody = z.infer<typeof yearReportBirthSchema>
 
 /** DB(YearReport.birthSnapshot)에 남기는 출생 값 — 다시 보여주기·계산에 필요한 것만. */

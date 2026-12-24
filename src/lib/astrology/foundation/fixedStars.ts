@@ -1,7 +1,7 @@
 // src/lib/astrology/foundation/fixedStars.ts
 // 항성 (Fixed Stars) 계산
 
-import { Chart, PlanetBase, ZodiacKo } from './types'
+import { Chart } from './types'
 import { normalize360, shortestAngle } from './utils'
 
 export interface FixedStar {
@@ -577,37 +577,8 @@ export function findFixedStarConjunctions(
 }
 
 /**
- * 특정 항성 정보 가져오기
- */
-export function getFixedStar(name: string): FixedStar | undefined {
-  return FIXED_STARS.find((s) => s.name.toLowerCase() === name.toLowerCase())
-}
-
-/**
  * 모든 항성 목록 가져오기
  */
 export function getAllFixedStars(): FixedStar[] {
   return [...FIXED_STARS]
-}
-
-/**
- * 특정 경도 근처의 항성 찾기
- */
-export function findStarsNearLongitude(
-  longitude: number,
-  year: number = new Date().getFullYear(),
-  orb: number = 2.0
-): FixedStar[] {
-  return FIXED_STARS.filter((star) => {
-    const correctedLon = correctForPrecession(star.longitude, year)
-    const diff = shortestAngle(longitude, correctedLon)
-    return diff <= orb
-  })
-}
-
-/**
- * 가장 밝은 항성들 가져오기
- */
-export function getBrightestStars(count: number = 5): FixedStar[] {
-  return [...FIXED_STARS].sort((a, b) => a.magnitude - b.magnitude).slice(0, count)
 }

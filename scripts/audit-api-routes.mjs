@@ -59,7 +59,7 @@ const patterns = {
   middlewareImport: /from ['"]@\/lib\/api\/middleware['"]|from ['"].*\/lib\/api\/middleware['"]/,
   guard: /\bcreate[A-Za-z]+Guard\b/,
   validation:
-    /\b(parseAndValidate|validateAndParse|parseQueryParams|validateQueryParams|validateRequestBody|validateReportRequest)\b|\bsafeParse\b|from ['"]zod['"]|from ['"]@\/lib\/api\/validator['"]|from ['"]@\/lib\/api\/zodValidation['"]|\bcreateStreamRoute\b|\bErrorCodes\.VALIDATION_ERROR\b/,
+    /\bvalidateRequestBody\b|\bsafeParse\b|from ['"]zod['"]|from ['"]@\/lib\/api\/validator['"]|from ['"]@\/lib\/api\/zodValidation['"]|\bErrorCodes\.VALIDATION_ERROR\b/,
   rateLimit: /\brateLimit\s*[:(]/,
   credits: /\bcredits\s*:/,
   requireCredits: /\brequireCredits\b/,

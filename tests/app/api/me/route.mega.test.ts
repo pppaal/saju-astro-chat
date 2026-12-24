@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // ✨ REFACTORED: Use centralized mocks
-import { mockNextAuth } from '../../../mocks'
+import { mockNextAuth } from '../../../mocks/auth'
 
 // Initialize auth mock
 mockNextAuth()

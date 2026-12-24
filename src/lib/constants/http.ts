@@ -35,29 +35,3 @@ export const HTTP_STATUS = {
   /** Service unavailable */
   SERVICE_UNAVAILABLE: 503,
 } as const
-
-/**
- * HTTP Timeout Durations (milliseconds)
- * Used for fetch requests and API calls
- */
-export const HTTP_TIMEOUTS = {
-  /** Standard API request timeout */
-  API_REQUEST: 5000,
-  /** Extended timeout for long-running operations */
-  LONG_OPERATION: 120000,
-  /** Health check timeout */
-  HEALTH_CHECK: 5000,
-} as const
-
-/**
- * Cache Control Headers (seconds)
- * Used for HTTP Cache-Control max-age directives
- */
-export const CACHE_MAX_AGE = {
-  /** Static assets (1 year) */
-  STATIC_ASSETS: 31536000,
-  /** City data (1 day) */
-  CITY_DATA: 86400,
-  /** Public API data (1 hour) */
-  PUBLIC_API: 3600,
-} as const

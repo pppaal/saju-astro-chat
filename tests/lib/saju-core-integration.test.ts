@@ -43,24 +43,11 @@ describe('Saju Core Integration', () => {
   describe('Core Saju Module Exports', () => {
     it('should expose core saju exports', () => {
       assertNamedExports('lib/saju/saju', ['calculateSajuData'])
-      assertNamedExports('lib/saju/pillarLookup', [
-        'getYearPillar',
-        'getPillarInfo',
-        'getPillarByIndex',
-        'getGongmang',
-      ])
+      assertNamedExports('lib/saju/pillarLookup', ['getGongmang'])
       assertNamedExports('lib/saju/relations', ['analyzeRelations', 'toAnalyzeInputFromSaju'])
       assertNamedExports('lib/saju/strengthScore', ['calculateStrengthScore'])
       assertNamedExports('lib/saju/sibsinAnalysis', ['analyzeSibsinComprehensive'])
       assertNamedExports('lib/saju/unse', ['getAnnualCycles', 'getMonthlyCycles'])
-    })
-
-    it('should expose pillar lookup utilities', () => {
-      assertNamedExports('lib/saju/pillarLookup', [
-        'getYearPillar',
-        'getPillarInfo',
-        'getPillarByIndex',
-      ])
     })
   })
 
@@ -84,7 +71,7 @@ describe('Saju Core Integration', () => {
     // healthCareer (analyzeHealthCareer) 모듈 제거됨 — 해당 export 검증 삭제.
 
     it('should expose pattern matcher', () => {
-      assertNamedExports('lib/saju/patternMatcher', ['matchAllPatterns', 'analyzePatterns'])
+      assertNamedExports('lib/saju/patternMatcher', ['matchAllPatterns'])
     })
 
     // aiPromptGenerator — 미사용으로 삭제됨 (2025 정리)

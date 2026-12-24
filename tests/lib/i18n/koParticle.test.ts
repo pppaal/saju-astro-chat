@@ -6,7 +6,6 @@ import { iga, eulReul, eunNeun, waGwa, iyeyo } from '@/lib/i18n/koParticle'
  * 받침(종성) 유무에 따라 올바른 조사가 선택되는지 검증한다.
  *   - 받침 있음(예: '강', '담', '문') → 이/을/은/과
  *   - 받침 없음(예: '나', '비', '도') → 가/를/는/와
- * euroRo 는 export 되지 않으므로(모듈 내부 함수) 테스트 대상이 아니다.
  */
 
 describe('i18n/koParticle', () => {

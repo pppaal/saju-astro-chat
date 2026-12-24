@@ -1384,33 +1384,3 @@ export function extractJsonObject<T = unknown>(input: string): T | null {
 
   return null
 }
-
-/**
- * JSON 응답 보장형 호출. 응답에서 첫 번째 JSON 객체만 파싱해 반환.
- */
-async function callClaudeJson<T = unknown>(
-  opts: CallClaudeOptions
-): Promise<{ data: T | null; raw: string; usage: Omit<CallClaudeResult, 'text'> }> {
-  const jsonInstruction =
-    '\n\n반드시 단일 JSON 객체만 출력하세요. 마크다운 코드 펜스, 주석, 설명 텍스트 절대 금지. 응답은 { 로 시작해 } 로 끝나야 합니다.'
-  const result = await callClaude({
-    ...opts,
-    systemPrompt: opts.systemPrompt + jsonInstruction,
-  })
-
-  const parsed = extractJsonObject<T>(result.text)
-
-  return {
-    data: parsed,
-    raw: result.text,
-    usage: {
-      inputTokens: result.inputTokens,
-      outputTokens: result.outputTokens,
-      cacheReadTokens: result.cacheReadTokens,
-      cacheCreateTokens: result.cacheCreateTokens,
-      usd: result.usd,
-      model: result.model,
-      stopReason: result.stopReason,
-    },
-  }
-}

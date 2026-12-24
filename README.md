@@ -17,7 +17,7 @@
 ![Claude](https://img.shields.io/badge/AI-Claude-D97757?logo=anthropic&logoColor=white)
 ![Prisma](https://img.shields.io/badge/Prisma-7-2D3748?logo=prisma&logoColor=white)
 
-[**Live demo → destinypal.com**](https://destinypal.com) &nbsp;·&nbsp; [Documentation](docs/README.md) &nbsp;·&nbsp; [Architecture](docs/DESTINY_MATRIX.md)
+[**Live demo → destinypal.com**](https://destinypal.com) &nbsp;·&nbsp; [Code map](docs/CODE_MAP.md) &nbsp;·&nbsp; [Documentation](docs/README.md) &nbsp;·&nbsp; [Architecture](docs/DESTINY_MATRIX.md)
 
 </div>
 
@@ -55,11 +55,11 @@ That split is the whole point:
 | ------------------ | ------------------------------------------------------------ |
 | Framework          | Next.js 16 (App Router) · React 19 · TypeScript              |
 | AI                 | Claude (Anthropic Messages API over HTTP), streamed over SSE |
-| Auth               | Auth.js v5 (NextAuth) — Google OAuth only (JWT sessions)     |
+| Auth               | Auth.js v5 (NextAuth) — Google sign‑in (JWT sessions)        |
 | Payments           | Stripe one‑time **credit packs** (no subscriptions)          |
-| Data               | Prisma 7 (24 models)                                         |
+| Data               | Prisma 7 + PostgreSQL                                        |
 | Cache / rate limit | Upstash Redis + in‑memory fallback                           |
-| Tests              | Vitest (~11,700 test cases) · Playwright E2E · k6 load tests |
+| Tests              | Vitest · Playwright E2E · k6 load tests                      |
 
 ## Architecture
 
@@ -77,12 +77,12 @@ flowchart LR
     ASTRO --> FACTS
     subgraph FACTS["Deterministic facts + fusion"]
       direction LR
-      SF[sajuFacts / astroFacts] --> CR[cross / crossInterpret]
+      SF[sajuFacts / astroFacts] --> CR[cross-activation]
     end
     FACTS --> CAL[Calendar · buildCalendar]
     FACTS --> CNS[Destiny counselor · buildDestinyContext]
-    FACTS --> CMP[Compatibility · buildCompatReport]
-    FACTS --> REP[Report · generateChartSummary]
+    FACTS --> CMP[Couple counselor · buildCompatCounselorContext]
+    FACTS --> REP[Free reports · buildReportContext, buildCompatReport]
     CNS --> LLM[Claude · SSE]
     CMP --> LLM
 ```
@@ -95,8 +95,9 @@ flowchart LR
 | Saju ↔ astrology fusion   | `src/lib/calendar-engine/extractors/cross-activation.ts` (+ `data/saju-astro-mapping.ts`)              |
 | Calendar engine           | `src/lib/calendar-engine/index.ts` — `buildCalendar()` over `buildNatalContext()`                      |
 | Destiny counselor context | `src/lib/destiny/counselorContext.ts` — `buildDestinyContext()` (cached by `counselorContextCache.ts`) |
-| Compatibility             | `src/lib/compatibility/compatReport.ts` — `buildCompatReport()`                                        |
-| Report summary            | `src/lib/report/local-report-generator.ts` — `generateChartSummary()`                                  |
+| Couple counselor context  | `src/lib/compatibility/compatCounselorContext.ts` — `buildCompatCounselorContext()`                    |
+| Free couple report        | `src/lib/compatibility/compatReport.ts` — `buildCompatReport()`                                        |
+| Free report               | `src/app/(main)/integrated-report/buildReportContext.ts` — `buildReportContext()`                      |
 | Claude streaming          | `src/lib/llm/claude.ts` + `src/lib/llm/claudeSSE.ts` — `streamClaudeAsSSE()`                           |
 
 The cores decide the judgment deterministically; calendar, counselor,
@@ -115,7 +116,7 @@ npm run dev                  # start the app at http://localhost:3000
 
 ### Required environment variables
 
-Minimum for local development:
+Minimum for local development (`npm run check:env` says what is missing):
 
 ```
 DATABASE_URL
@@ -133,47 +134,41 @@ Production additionally needs Stripe (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRE
 
 ## Auth & credits
 
-- **Sign‑in:** Google OAuth only — there is no password/credentials login.
-- **Credits:** one‑time packs via Stripe Checkout — `mini` (10) · `standard` (40) · `plus` (100) · `mega` (240) · `ultimate` (500). Defined once in `src/lib/config/pricing.ts` (also used by the Stripe webhook).
+- **Sign‑in:** Google. There is no password login.
+- **Credits:** one‑time packs via Stripe Checkout. What a pack holds and costs is defined once, in [`src/lib/config/pricing.ts`](src/lib/config/pricing.ts) (also used by the Stripe webhook); what one use costs in [`src/lib/config/creditCosts.ts`](src/lib/config/creditCosts.ts).
 - **Paid surfaces:**
-  - **Tarot** — `POST /api/tarot/interpret-stream` (spreads of 5+ cards cost 2 credits, smaller spreads 1)
-  - **Destiny counselor** — `POST /api/counselor/realtime`, billed **per message** (1 credit per turn)
-  - **Compatibility counselor** — `POST /api/compatibility/counselor`
-- **Refunds:** a counselor stream that fails or returns empty auto‑refunds the charged credit.
+  - **Tarot** — `POST /api/tarot/interpret-stream` and `POST /api/tarot/followup`
+  - **Destiny counselor** — `POST /api/counselor/realtime`, billed **per message**
+  - **Compatibility counselor** — `POST /api/compatibility/counselor`, billed **per message**
+  - **2027 report** — `POST /api/year-report`, once per report
+- **Refunds:** an answer that fails or comes back empty refunds the charged credits by itself.
 
-## Repository snapshot
+## Numbers
 
-Measured with `npm run docs:stats` on 2026-06-15:
+They change every week, so they stand in documents that are made from the code (`npm run docs:sync`):
 
-| Metric          | Count |
-| --------------- | ----: |
-| API routes      |    76 |
-| App pages       |    41 |
-| Component files |   128 |
-| Prisma models   |    24 |
-| Test files      |   548 |
-| Markdown docs   |   161 |
-
-API route audit (`npm run audit:api`, 2026-06-15): **69 / 76** use middleware guards (90.8%), **68** are rate‑limited (89.5%), **57** have validation signals (75.0%). Full per‑route table: [`docs/API_AUDIT_REPORT.md`](docs/API_AUDIT_REPORT.md).
+- [`docs/CODE_MAP.md`](docs/CODE_MAP.md) — every part of the code: where to start, how big it is, which pages and routes use it, how to check a change
+- [`docs/reference/health-dashboard.md`](docs/reference/health-dashboard.md) — routes, tests, services
+- [`docs/reference/api-routes.md`](docs/reference/api-routes.md) — the list of all API routes
 
 ## Quality engineering
 
 The deterministic-engine claim is enforced, not aspirational:
 
-- **~11,700+ test cases** across 540+ files run on every PR — including **determinism goldens** that lock the Saju/astrology verdicts (same birth data ⇒ byte-identical judgment).
-- **27 CI checks per PR**: unit + integration + Playwright E2E (desktop/mobile), coverage gates with per-domain floors (auth/credits/payments/security), OWASP ZAP baseline, SAST, secret scan, dependency audit, Lighthouse accessibility, k6 performance smoke.
-- **Money paths are locked**: Stripe webhook idempotency & replay-attack tests, refund eligibility matrix, stream-failure auto-refund, race-condition suites for credit consumption.
-- **Docs drift gate**: generated reference docs (routes, costs, calculation standards) fail CI when they diverge from code.
+- **Determinism goldens** lock the Saju and astrology verdicts (same birth data ⇒ the same judgment), and four pillars are compared with an independent library.
+- **Every pull request** runs types, lint, all unit tests with coverage floors (auth, credits, payments and security have their own), the production build, the engine release gate, a few Playwright files, an accessibility check, a scan for secrets and a check of the packages. What runs when: [`.github/workflows/README.md`](.github/workflows/README.md).
+- **Money paths are locked**: Stripe webhook idempotency and replay tests, refund rules, refund after a failed answer, races between two tabs.
+- **Docs drift gate**: the generated documents and the code map fail the tests when they no longer fit the code.
 
 ```bash
-npm run typecheck   # tsc --noEmit (strict)
-npm run lint        # eslint
-npm test            # vitest run (~2.5 min for the full suite)
+npm run check:changed   # only the checks that belong to your change
+npm run check:all       # lint, encoding, types, all tests: run before a pull request
 ```
 
 ## Documentation
 
 - [`CLAUDE.md`](CLAUDE.md) — start here: orientation for contributors and AI agents
+- [`docs/CODE_MAP.md`](docs/CODE_MAP.md) — which file to open for which change, what must not break, how to check it
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — setup, branch/PR workflow, required checks
 - [`docs/README.md`](docs/README.md) — documentation hub
 - [`docs/DESTINY_MATRIX.md`](docs/DESTINY_MATRIX.md) — destiny engine architecture

@@ -1146,9 +1146,6 @@ function Chip(p: { el: Element; size?: number; ink?: string }) {
   )
 }
 
-/** Chart height for a cell height: caps header (~50) + two cells. */
-const chartH = (cellH: number) => 50 + cellH * 2 + 8
-
 function PillarChart(p: { highlight?: number; t: Theme; only?: number; cellH?: number }) {
   const ch = p.cellH ?? 236
   return (

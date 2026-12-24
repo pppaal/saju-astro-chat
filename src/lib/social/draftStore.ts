@@ -304,41 +304,6 @@ export async function replaceSlotDraft(date: string, draft: SocialPostDraft): Pr
   return Boolean(saved?.some((d) => d.id === draft.id))
 }
 
-/**
- * 이미 그 날짜 초안이 있으면 건너뛰고(중복 생성 방지) 기존 걸 돌려준다.
- * 없으면 generate() 결과를 슬롯 단위로 추가한다. (호환용 — 새 코드는 fillDailyDrafts.)
- */
-export async function ensureDrafts(
-  date: string,
-  generate: () => Promise<SocialPostDraft[]>
-): Promise<{ drafts: SocialPostDraft[]; created: boolean }> {
-  const existing = await getDrafts(date)
-  if (existing.length > 0) return { drafts: existing, created: false }
-  const drafts = await generate()
-  if (drafts.length === 0) return { drafts: existing, created: false }
-  const saved = await appendDrafts(date, drafts)
-  return { drafts: saved, created: true }
-}
-
-/**
- * 강제 재생성(호환용) — 이미 *발행된* 초안(상태/기록/마커)은 보존하고 나머지만
- * 새 생성분으로 교체. 생성 실패(빈 배열)면 기존 초안을 그대로 둔다.
- */
-export async function regenerateDrafts(
-  date: string,
-  generate: () => Promise<SocialPostDraft[]>
-): Promise<{ drafts: SocialPostDraft[]; created: boolean }> {
-  const fresh = await generate()
-  if (fresh.length === 0) return { drafts: await getDrafts(date), created: false }
-  const markers = await publishedDraftIds(await getDrafts(date))
-  const saved = await mutateDrafts(date, (existing) => {
-    const kept = existing.filter((d) => markers.has(d.id) || hasPublishRecord(d))
-    return [...kept, ...fresh]
-  })
-  if (!saved) return { drafts: await getDrafts(date), created: false }
-  return { drafts: saved, created: true }
-}
-
 /** 상태만 바꾸는 헬퍼(승인/반려/발행). */
 export async function setDraftStatus(
   date: string,

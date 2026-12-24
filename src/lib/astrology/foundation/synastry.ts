@@ -2,7 +2,7 @@
 // 시너스트리 (두 차트 비교) 계산
 
 import { Chart, PlanetBase, AspectHit, AspectType, ZodiacKo } from './types'
-import { shortestAngle, normalize360 } from './utils'
+import { shortestAngle } from './utils'
 import { evaluateAspect, AspectEngineConfig } from './aspectCore'
 import { matchHouseForCusps, UNKNOWN_HOUSE } from './shared'
 import { logger } from '@/lib/logger'
@@ -260,19 +260,4 @@ export function calculateSynastry(input: SynastryInput): SynastryResult {
       total: Math.round((harmony - tension * 0.5 + 10) * 10) / 10,
     },
   }
-}
-
-/**
- * 시너스트리 애스펙트만 찾기 (간단 버전)
- */
-export function findSynastryAspects(
-  chartA: Chart,
-  chartB: Chart,
-  aspectTypes?: AspectType[]
-): AspectHit[] {
-  const result = calculateSynastry({ chartA, chartB })
-  if (aspectTypes) {
-    return result.aspects.filter((a) => aspectTypes.includes(a.type))
-  }
-  return result.aspects
 }

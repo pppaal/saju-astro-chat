@@ -73,42 +73,6 @@ function variantPublished(v: SocialVariant | undefined): boolean {
 }
 
 /**
- * 초안을 발행만 한다(락·마커·기록 없음 — 새 코드는 publishAndRecord 를 쓸 것).
- * platforms 미지정 시 설정된 모든 플랫폼. 이미 발행 기록이 있는 variant 는 스킵.
- */
-export async function publishDraft(
-  draft: SocialPostDraft,
-  platforms?: SocialPlatform[]
-): Promise<PublishResult[]> {
-  const targets =
-    platforms && platforms.length > 0 ? platforms : (Object.keys(ADAPTERS) as SocialPlatform[])
-  const results: PublishResult[] = []
-  for (const platform of targets) {
-    const adapter = ADAPTERS[platform]
-    if (!adapter.isConfigured()) {
-      results.push({ ok: false, platform, skipped: 'not_configured' })
-      continue
-    }
-    const variant = draft.variants.find((v) => v.platform === platform)
-    if (!variant || !variant.caption) {
-      results.push({ ok: false, platform, error: 'no caption' })
-      continue
-    }
-    if (variantPublished(variant)) {
-      results.push({ ok: false, platform, skipped: 'already_published' })
-      continue
-    }
-    const language = englishOnlyProblem(draft, variant)
-    if (language) {
-      results.push({ ok: false, platform, error: language })
-      continue
-    }
-    results.push(await adapter.publish(buildPublishInput(draft, variant, platform)))
-  }
-  return results
-}
-
-/**
  * 완전 자동 발행 모드 — SOCIAL_AUTO_PUBLISH env 로 켠다. 소셜은 영어 전용(미국 독자)이라
  * 켜지면 언제나 EN 초안만 자동 발행한다:
  *   'en' | 'true' | '1' | 'all' | 'ko,en' : EN 초안 자동 발행

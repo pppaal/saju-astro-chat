@@ -12,8 +12,6 @@ vi.mock('@/lib/logger', () => ({
 
 import {
   sanitizeErrorMessage,
-  getGenericError,
-  createSafeErrorResponse,
   sanitizeError,
   type ErrorCategory,
 } from '@/lib/security/errorSanitizer'
@@ -182,119 +180,6 @@ describe('errorSanitizer', () => {
 
       expect(sanitized).toContain('Network timeout')
       expect(sanitized).toContain('30 seconds')
-    })
-  })
-
-  describe('getGenericError', () => {
-    it('should return correct generic message for database errors', () => {
-      const message = getGenericError('database')
-      expect(message).toBe('Database operation failed')
-    })
-
-    it('should return correct generic message for authentication errors', () => {
-      const message = getGenericError('authentication')
-      expect(message).toBe('Authentication failed')
-    })
-
-    it('should return correct generic message for authorization errors', () => {
-      const message = getGenericError('authorization')
-      expect(message).toBe('Access denied')
-    })
-
-    it('should return correct generic message for validation errors', () => {
-      const message = getGenericError('validation')
-      expect(message).toBe('Invalid input')
-    })
-
-    it('should return correct generic message for external API errors', () => {
-      const message = getGenericError('external_api')
-      expect(message).toBe('External service unavailable')
-    })
-
-    it('should return correct generic message for internal errors', () => {
-      const message = getGenericError('internal')
-      expect(message).toBe('Internal server error')
-    })
-
-    it('should return correct generic message for rate limit errors', () => {
-      const message = getGenericError('rate_limit')
-      expect(message).toBe('Too many requests')
-    })
-
-    it('should return correct generic message for not found errors', () => {
-      const message = getGenericError('not_found')
-      expect(message).toBe('Resource not found')
-    })
-
-    it('should log original error when provided', () => {
-      const originalError = new Error('Detailed DB connection failed')
-      getGenericError('database', originalError)
-
-      expect(logger.error).toHaveBeenCalledWith('[database] Original error:', originalError)
-    })
-
-    it('should not log when original error not provided', () => {
-      getGenericError('database')
-
-      expect(logger.error).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('createSafeErrorResponse', () => {
-    it('should return basic error response in production', () => {
-      process.env.NODE_ENV = 'production'
-
-      const response = createSafeErrorResponse('database')
-
-      expect(response).toEqual({
-        error: 'Database operation failed',
-      })
-      expect(response.hint).toBeUndefined()
-    })
-
-    it('should return error with hint in development when requested', () => {
-      process.env.NODE_ENV = 'development'
-
-      const originalError = new Error('Connection to postgres failed')
-      const response = createSafeErrorResponse('database', originalError, true)
-
-      expect(response.error).toBe('Database operation failed')
-      expect(response.hint).toBeDefined()
-      expect(response.hint).toContain('Connection')
-    })
-
-    it('should not include hint when not requested', () => {
-      process.env.NODE_ENV = 'development'
-
-      const originalError = new Error('Some error')
-      const response = createSafeErrorResponse('database', originalError, false)
-
-      expect(response.hint).toBeUndefined()
-    })
-
-    it('should log original error when provided', () => {
-      const originalError = new Error('Test error')
-      createSafeErrorResponse('internal', originalError)
-
-      expect(logger.error).toHaveBeenCalledWith('[internal] Original error:', originalError)
-    })
-
-    it('should handle non-Error objects in development', () => {
-      process.env.NODE_ENV = 'development'
-
-      const response = createSafeErrorResponse('internal', 'String error', true)
-
-      expect(response.hint).toBeDefined()
-    })
-
-    it('should sanitize hints in development mode', () => {
-      process.env.NODE_ENV = 'development'
-
-      const originalError = new Error('Failed with key sk-test_abcdef1234567890123456789012')
-      const response = createSafeErrorResponse('external_api', originalError, true)
-
-      expect(response.hint).toContain('[REDACTED]')
-      expect(response.hint).not.toMatch(/sk-test_[a-zA-Z0-9]{24,}/)
     })
   })
 

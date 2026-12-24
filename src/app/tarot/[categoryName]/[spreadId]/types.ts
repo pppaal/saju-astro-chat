@@ -57,6 +57,3 @@ export type GameState =
   | 'interpreting'
   | 'results'
   | 'error'
-
-// Re-export types for convenience
-export type { Spread, CardColor, DeckStyle } from '@/lib/tarot/tarot.types'

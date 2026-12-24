@@ -6,12 +6,11 @@
  * - 성공 응답 생성
  */
 
-import { vi, beforeEach } from 'vitest'
+import { vi } from 'vitest'
 import {
   ErrorCodes,
   createErrorResponse,
   createSuccessResponse,
-  jsonErrorResponse,
   type ErrorCode,
 } from '@/lib/api/errorHandler'
 
@@ -311,27 +310,6 @@ describe('createSuccessResponse', () => {
     const body = await response.json()
 
     expect(body.meta).toBeUndefined()
-  })
-})
-
-describe('jsonErrorResponse', () => {
-  it('returns a plain Response with JSON error body', async () => {
-    const response = jsonErrorResponse('Something went wrong', 500)
-    const body = await response.json()
-
-    expect(response.status).toBe(500)
-    expect(body.error).toBe('Something went wrong')
-    expect(response.headers.get('Content-Type')).toBe('application/json')
-  })
-
-  it('defaults to status 400 when not specified', async () => {
-    const response = jsonErrorResponse('Bad input')
-    expect(response.status).toBe(400)
-  })
-
-  it('returns bare Response, not NextResponse', () => {
-    const response = jsonErrorResponse('Error')
-    expect(response).toBeInstanceOf(Response)
   })
 })
 

@@ -37,19 +37,3 @@ export function getSibsinKo(dayStem: string, targetStem: string): string {
     { element: tEl, yin_yang: STEM_YIN[targetStem] ? '음' : '양' }
   )
 }
-
-// ── 운별 갑자 컨텍스트 ──
-export interface GanjiSibsin {
-  ganji: string
-  sibsinStem: string
-}
-
-/** 월운 — 절기 기반 월주(stem/branch)에서 조립. */
-export function wolwoonFromPillar(
-  monthStem: string,
-  monthBranch: string,
-  natalDayMaster: string
-): GanjiSibsin {
-  const sibsinStem = natalDayMaster && monthStem ? getSibsinKo(natalDayMaster, monthStem) : ''
-  return { ganji: `${monthStem}${monthBranch}`, sibsinStem }
-}

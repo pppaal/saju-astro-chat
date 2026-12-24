@@ -5,20 +5,12 @@
  * 천간/지지·오행·지장간·합충형해(合冲刑害) 등 사주 공용 상수는 saju/constants
  * 정본에서 재export/파생한다 — 복사본을 두지 않아 정본과 갈라지지 않는다.
  * (예전 이 파일의 午/亥 지장간이 정본 수정과 어긋나 운명 캘린더만 옛 값을 쓰던
- *  회귀를 차단.) 도화도 saju/shinsal 정본을 재export 한다. 아래 캘린더 고유 상수
- *  (삼재·역마·건록·십신표·오행관계·황도 12궁·영역 설정)만 로컬로 둔다.
+ *  회귀를 차단.) 도화도 saju/shinsal 정본을 재export 한다. 아래 고유 상수
+ *  (십신표·오행관계·황도 12궁)만 로컬로 둔다.
  */
-
-import { STEM_NAMES, BRANCH_NAMES, SAMHAP as SAJU_SAMHAP } from '@/lib/saju/constants'
 
 // 합충형해·천을귀인·지장간은 정본을 그대로 재export (동일 객체 → 갈라질 수 없음).
 export { CHEONEUL_GWIIN_MAP, JIJANGGAN, YUKHAP, CHUNG, XING, HAI } from '@/lib/saju/constants'
-
-// ============================================================
-// 천간/지지 기본 데이터 (정본 이름 배열에서 복사 — 소비처 변형이 정본에 새지 않게)
-// ============================================================
-export const STEMS = [...STEM_NAMES]
-export const BRANCHES = [...BRANCH_NAMES]
 
 // 오행 영문 표기 — 캘린더 레이어는 wood/fire/earth/metal/water 를 쓴다. 정본 파생 표
 // (saju/constants STEM_ELEMENT_KEY / BRANCH_ELEMENT_KEY = 한글 오행 → ELEMENT_KO_TO_KEY)를
@@ -28,14 +20,6 @@ export {
   BRANCH_ELEMENT_KEY as BRANCH_TO_ELEMENT,
 } from '@/lib/saju/constants'
 
-// 삼합(三合) — 정본은 한글 오행 키(수/목/화/금), 캘린더는 영문 키. 키만 매핑(값 동일).
-export const SAMHAP: Record<string, string[]> = {
-  water: SAJU_SAMHAP['수'],
-  wood: SAJU_SAMHAP['목'],
-  fire: SAJU_SAMHAP['화'],
-  metal: SAJU_SAMHAP['금'],
-}
-
 // ============================================================
 // 삼재 (三災) — 정본(relationTables) 재export. 예전 이 파일의 로컬 복제본이
 // 4개 삼합국 중 3개를 엉뚱한 연지로 매핑(巳酉丑·申子辰·亥卯未)해 해당 띠 전원의
@@ -44,45 +28,11 @@ export const SAMHAP: Record<string, string[]> = {
 export { SAMJAE_BY_YEAR_BRANCH } from '@/lib/saju/relationTables'
 
 // ============================================================
-// 역마살 (驛馬殺)
-// ============================================================
-export const YEOKMA_BY_YEAR_BRANCH: Record<string, string> = {
-  寅: '申',
-  午: '申',
-  戌: '申',
-  巳: '亥',
-  酉: '亥',
-  丑: '亥',
-  申: '寅',
-  子: '寅',
-  辰: '寅',
-  亥: '巳',
-  卯: '巳',
-  未: '巳',
-}
-
-// ============================================================
 // 도화살 (桃花殺) — 삼합국의 年殺 자리(寅午戌→卯, 申子辰→酉, 巳酉丑→午, 亥卯未→子).
 // 정본 saju/shinsal DOHWA_BY_DAY_BRANCH(12신살 표 파생)를 그대로 재export — 같은 객체라
 // 갈라질 수 없다(엔진 감사 SD-06, F2). 기준 지지(년지·일지)가 달라도 표는 같다.
 // ============================================================
 export { DOHWA_BY_DAY_BRANCH as DOHWA_BY_YEAR_BRANCH } from '@/lib/saju/shinsal'
-
-// ============================================================
-// 건록 (建祿)
-// ============================================================
-export const GEONROK_BY_DAY_STEM: Record<string, string> = {
-  甲: '寅',
-  乙: '卯',
-  丙: '巳',
-  丁: '午',
-  戊: '巳',
-  己: '午',
-  庚: '申',
-  辛: '酉',
-  壬: '亥',
-  癸: '子',
-}
 
 // ============================================================
 // 십신 (十神)

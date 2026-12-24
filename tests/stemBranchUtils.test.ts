@@ -14,13 +14,6 @@ import {
   getStemElement,
   getBranchElement,
   getStemYinYang,
-  getBranchYinYang,
-  isValidStem,
-  isValidBranch,
-  getStemIndex,
-  getBranchIndex,
-  getStemByIndex,
-  getBranchByIndex,
 } from '@/lib/saju/stemBranchUtils'
 
 describe('normalizeStem', () => {
@@ -235,139 +228,6 @@ describe('getStemYinYang', () => {
   })
 })
 
-describe('getBranchYinYang', () => {
-  it('returns 양 for yang branches', () => {
-    expect(getBranchYinYang('子')).toBe('양')
-    expect(getBranchYinYang('寅')).toBe('양')
-    expect(getBranchYinYang('辰')).toBe('양')
-    expect(getBranchYinYang('午')).toBe('양')
-    expect(getBranchYinYang('申')).toBe('양')
-    expect(getBranchYinYang('戌')).toBe('양')
-  })
-
-  it('returns 음 for yin branches', () => {
-    expect(getBranchYinYang('丑')).toBe('음')
-    expect(getBranchYinYang('卯')).toBe('음')
-    expect(getBranchYinYang('巳')).toBe('음')
-    expect(getBranchYinYang('未')).toBe('음')
-    expect(getBranchYinYang('酉')).toBe('음')
-    expect(getBranchYinYang('亥')).toBe('음')
-  })
-
-  it('returns default 양 for invalid branch', () => {
-    expect(getBranchYinYang('xyz')).toBe('양')
-  })
-})
-
-describe('isValidStem', () => {
-  it('returns true for valid Chinese stems', () => {
-    const stems = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸']
-    stems.forEach((stem) => {
-      expect(isValidStem(stem)).toBe(true)
-    })
-  })
-
-  it('returns true for valid Korean stems', () => {
-    const stems = ['갑', '을', '병', '정', '무', '기', '경', '신', '임', '계']
-    stems.forEach((stem) => {
-      expect(isValidStem(stem)).toBe(true)
-    })
-  })
-
-  it('returns false for invalid stems', () => {
-    expect(isValidStem('xyz')).toBe(false)
-    expect(isValidStem('')).toBe(false)
-    expect(isValidStem('子')).toBe(false)
-  })
-})
-
-describe('isValidBranch', () => {
-  it('returns true for valid Chinese branches', () => {
-    const branches = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥']
-    branches.forEach((branch) => {
-      expect(isValidBranch(branch)).toBe(true)
-    })
-  })
-
-  it('returns true for valid Korean branches', () => {
-    const branches = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해']
-    branches.forEach((branch) => {
-      expect(isValidBranch(branch)).toBe(true)
-    })
-  })
-
-  it('returns false for invalid branches', () => {
-    expect(isValidBranch('xyz')).toBe(false)
-    expect(isValidBranch('')).toBe(false)
-    expect(isValidBranch('甲')).toBe(false)
-  })
-})
-
-describe('getStemIndex', () => {
-  it('returns correct index for Chinese stems', () => {
-    expect(getStemIndex('甲')).toBe(0)
-    expect(getStemIndex('乙')).toBe(1)
-    expect(getStemIndex('丙')).toBe(2)
-    expect(getStemIndex('癸')).toBe(9)
-  })
-
-  it('returns correct index for Korean stems', () => {
-    expect(getStemIndex('갑')).toBe(0)
-    expect(getStemIndex('계')).toBe(9)
-  })
-
-  it('returns -1 for invalid stems', () => {
-    expect(getStemIndex('xyz')).toBe(-1)
-    expect(getStemIndex('')).toBe(-1)
-  })
-})
-
-describe('getBranchIndex', () => {
-  it('returns correct index for Chinese branches', () => {
-    expect(getBranchIndex('子')).toBe(0)
-    expect(getBranchIndex('丑')).toBe(1)
-    expect(getBranchIndex('亥')).toBe(11)
-  })
-
-  it('returns correct index for Korean branches', () => {
-    expect(getBranchIndex('자')).toBe(0)
-    expect(getBranchIndex('해')).toBe(11)
-  })
-
-  it('returns -1 for invalid branches', () => {
-    expect(getBranchIndex('xyz')).toBe(-1)
-    expect(getBranchIndex('')).toBe(-1)
-  })
-})
-
-describe('getStemByIndex', () => {
-  it('returns correct stem for index 0-9', () => {
-    const expected = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸']
-    for (let i = 0; i < 10; i++) {
-      expect(getStemByIndex(i).name).toBe(expected[i])
-    }
-  })
-
-  it('wraps around for overflow', () => {
-    expect(getStemByIndex(10).name).toBe('甲')
-    expect(getStemByIndex(-1).name).toBe('癸')
-  })
-})
-
-describe('getBranchByIndex', () => {
-  it('returns correct branch for index 0-11', () => {
-    const expected = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥']
-    for (let i = 0; i < 12; i++) {
-      expect(getBranchByIndex(i).name).toBe(expected[i])
-    }
-  })
-
-  it('wraps around for overflow', () => {
-    expect(getBranchByIndex(12).name).toBe('子')
-    expect(getBranchByIndex(-1).name).toBe('亥')
-  })
-})
-
 describe('Element pairing', () => {
   it('甲乙 are both 목', () => {
     expect(getStemElement('甲')).toBe('목')
@@ -377,18 +237,5 @@ describe('Element pairing', () => {
   it('丙丁 are both 화', () => {
     expect(getStemElement('丙')).toBe('화')
     expect(getStemElement('丁')).toBe('화')
-  })
-})
-
-describe('60 Gapja cycle', () => {
-  it('generates valid 60 Gapja combinations', () => {
-    const gapjaList: string[] = []
-    for (let i = 0; i < 60; i++) {
-      const stem = getStemByIndex(i)
-      const branch = getBranchByIndex(i)
-      gapjaList.push(`${stem.name}${branch.name}`)
-    }
-    expect(gapjaList[0]).toBe('甲子')
-    expect(gapjaList[59]).toBe('癸亥')
   })
 })

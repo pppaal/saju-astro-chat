@@ -106,7 +106,6 @@ export const MAX_PUBLISH_PER_RUN = 3
  * (duePublishCount·publishedPlatformCount)도 스토리를 세지 않는다. 발행은 stories.ts.
  */
 export type IgStoryFrame = 'morning' | 'newpost' | 'tarot' | 'countdown'
-export const IG_STORY_FRAMES: readonly IgStoryFrame[] = ['morning', 'newpost', 'tarot', 'countdown']
 
 /**
  * 스토리 슬롯 — 발행 크론 시각(PUBLISH_SLOT_HOURS_UTC) 중 [first, last]. first 에 올리고, 놓치거나

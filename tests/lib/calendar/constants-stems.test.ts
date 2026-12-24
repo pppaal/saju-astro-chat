@@ -5,25 +5,21 @@
  */
 
 import {
-  STEMS,
-  BRANCHES,
   STEM_TO_ELEMENT,
   BRANCH_TO_ELEMENT,
   CHEONEUL_GWIIN_MAP,
   JIJANGGAN,
-  SAMHAP,
   YUKHAP,
   CHUNG,
   XING,
   HAI,
   SAMJAE_BY_YEAR_BRANCH,
-  YEOKMA_BY_YEAR_BRANCH,
   DOHWA_BY_YEAR_BRANCH,
-  GEONROK_BY_DAY_STEM,
   SIPSIN_RELATIONS,
   ELEMENT_RELATIONS,
   ZODIAC_TO_ELEMENT,
 } from '@/lib/calendar/constants'
+import { BRANCH_NAMES as BRANCHES, STEM_NAMES as STEMS } from '@/lib/saju/constants'
 
 describe('STEMS (천간)', () => {
   it('has 10 heavenly stems', () => {
@@ -160,27 +156,6 @@ describe('JIJANGGAN (지장간)', () => {
   })
 })
 
-describe('SAMHAP (삼합)', () => {
-  it('has 4 element combinations', () => {
-    expect(Object.keys(SAMHAP)).toHaveLength(4)
-  })
-
-  it('each element has 3 branches', () => {
-    expect(SAMHAP.water).toHaveLength(3)
-    expect(SAMHAP.wood).toHaveLength(3)
-    expect(SAMHAP.fire).toHaveLength(3)
-    expect(SAMHAP.metal).toHaveLength(3)
-  })
-
-  it('water samhap is 申子辰', () => {
-    expect(SAMHAP.water).toEqual(['申', '子', '辰'])
-  })
-
-  it('fire samhap is 寅午戌', () => {
-    expect(SAMHAP.fire).toEqual(['寅', '午', '戌'])
-  })
-})
-
 describe('YUKHAP (육합)', () => {
   it('has 12 pairings', () => {
     expect(Object.keys(YUKHAP)).toHaveLength(12)
@@ -274,18 +249,6 @@ describe('SAMJAE_BY_YEAR_BRANCH (삼재)', () => {
   })
 })
 
-describe('YEOKMA_BY_YEAR_BRANCH (역마살)', () => {
-  it('has 12 mappings', () => {
-    expect(Object.keys(YEOKMA_BY_YEAR_BRANCH)).toHaveLength(12)
-  })
-
-  it('寅午戌 share same yeokma', () => {
-    expect(YEOKMA_BY_YEAR_BRANCH['寅']).toBe('申')
-    expect(YEOKMA_BY_YEAR_BRANCH['午']).toBe('申')
-    expect(YEOKMA_BY_YEAR_BRANCH['戌']).toBe('申')
-  })
-})
-
 describe('DOHWA_BY_YEAR_BRANCH (도화살)', () => {
   it('has 12 mappings', () => {
     expect(Object.keys(DOHWA_BY_YEAR_BRANCH)).toHaveLength(12)
@@ -295,18 +258,6 @@ describe('DOHWA_BY_YEAR_BRANCH (도화살)', () => {
     expect(DOHWA_BY_YEAR_BRANCH['寅']).toBe('卯')
     expect(DOHWA_BY_YEAR_BRANCH['午']).toBe('卯')
     expect(DOHWA_BY_YEAR_BRANCH['戌']).toBe('卯')
-  })
-})
-
-describe('GEONROK_BY_DAY_STEM (건록)', () => {
-  it('has 10 stem mappings', () => {
-    expect(Object.keys(GEONROK_BY_DAY_STEM)).toHaveLength(10)
-  })
-
-  it('maps stems to branches', () => {
-    expect(GEONROK_BY_DAY_STEM['甲']).toBe('寅')
-    expect(GEONROK_BY_DAY_STEM['乙']).toBe('卯')
-    expect(GEONROK_BY_DAY_STEM['丙']).toBe('巳')
   })
 })
 

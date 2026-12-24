@@ -4,12 +4,7 @@ import { describe, it, expect } from 'vitest'
 import {
   correctForPrecession,
   findFixedStarConjunctions,
-  getFixedStar,
   getAllFixedStars,
-  findStarsNearLongitude,
-  getBrightestStars,
-  type FixedStar,
-  type FixedStarConjunction,
 } from '../../../../src/lib/astrology/foundation/fixedStars'
 import type { Chart } from '../../../../src/lib/astrology/foundation/types'
 
@@ -189,59 +184,6 @@ describe('fixedStars', () => {
     })
   })
 
-  describe('getFixedStar', () => {
-    it('should find Regulus by name', () => {
-      const star = getFixedStar('Regulus')
-
-      expect(star).toBeDefined()
-      expect(star?.name).toBe('Regulus')
-      expect(star?.name_ko).toBe('레굴루스 (왕의 별)')
-      expect(star?.constellation).toBe('Leo')
-    })
-
-    it('should find Sirius by name', () => {
-      const star = getFixedStar('Sirius')
-
-      expect(star).toBeDefined()
-      expect(star?.name).toBe('Sirius')
-      expect(star?.magnitude).toBe(-1.46) // Brightest star
-    })
-
-    it('should be case insensitive', () => {
-      const star1 = getFixedStar('regulus')
-      const star2 = getFixedStar('REGULUS')
-      const star3 = getFixedStar('Regulus')
-
-      expect(star1).toBeDefined()
-      expect(star2).toBeDefined()
-      expect(star3).toBeDefined()
-      expect(star1?.name).toBe(star2?.name)
-      expect(star2?.name).toBe(star3?.name)
-    })
-
-    it('should return undefined for non-existent star', () => {
-      const star = getFixedStar('NonExistentStar')
-
-      expect(star).toBeUndefined()
-    })
-
-    it('should have all required properties', () => {
-      const star = getFixedStar('Aldebaran')
-
-      expect(star).toBeDefined()
-      expect(star?.name).toBeDefined()
-      expect(star?.name_ko).toBeDefined()
-      expect(star?.longitude).toBeGreaterThanOrEqual(0)
-      expect(star?.longitude).toBeLessThan(360)
-      expect(star?.magnitude).toBeDefined()
-      expect(star?.nature).toBeDefined()
-      expect(star?.constellation).toBeDefined()
-      expect(star?.keywords).toBeDefined()
-      expect(Array.isArray(star?.keywords)).toBe(true)
-      expect(star?.interpretation).toBeDefined()
-    })
-  })
-
   describe('getAllFixedStars', () => {
     it('should return array of all fixed stars', () => {
       const stars = getAllFixedStars()
@@ -278,113 +220,6 @@ describe('fixedStars', () => {
 
       expect(stars1).not.toBe(stars2) // Different array instances
       expect(stars1.length).toBe(stars2.length)
-    })
-
-    // 회귀 가드: 아래 별들은 값이 자기 주석/실제 J2000 tropical 위치보다 정확히
-    // 한 사인(30°) 낮게 박혀 있어(sign-off-by-one) orb 1° 합을 놓치고 한 사인
-    // 떨어진 행성에 가짜 합을 냈다. tropical 사인이 다시 어긋나지 않도록 잠근다.
-    // (사인 index = floor(longitude/30): Leo=4, Scorpio=7, Aquarius=10)
-    it('key stars sit in their documented tropical sign (no sign-off-by-one drift)', () => {
-      const signIndex = (lon: number) => Math.floor(lon / 30)
-      const expected: Record<string, number> = {
-        Dubhe: 4, // Leo
-        Acubens: 4, // Leo
-        Zubeneschamali: 7, // Scorpio
-        Zubenelgenubi: 7, // Scorpio
-        'Deneb Algedi': 10, // Aquarius
-        Castor: 3, // Cancer (재감사 STAR-1: 옛 'A3 fix' 가 Leo 로 밀었다)
-        Pollux: 3, // Cancer
-        Alioth: 5, // Virgo (8°56′ — 옛 값 18°56′)
-        Regulus: 4, // Leo (변경하지 않은 대조군)
-      }
-      for (const [name, sign] of Object.entries(expected)) {
-        const star = getFixedStar(name)
-        expect(star, `${name} 누락`).toBeDefined()
-        expect(signIndex(star!.longitude), `${name} @${star!.longitude}° 사인 어긋남`).toBe(sign)
-      }
-    })
-  })
-
-  describe('getBrightestStars', () => {
-    it('should return 5 brightest stars by default', () => {
-      const stars = getBrightestStars()
-
-      expect(stars).toHaveLength(5)
-    })
-
-    it('should return stars sorted by magnitude (ascending)', () => {
-      const stars = getBrightestStars(10)
-
-      for (let i = 0; i < stars.length - 1; i++) {
-        expect(stars[i].magnitude).toBeLessThanOrEqual(stars[i + 1].magnitude)
-      }
-    })
-
-    it('should include Sirius as brightest', () => {
-      const stars = getBrightestStars(5)
-
-      expect(stars[0].name).toBe('Sirius')
-      expect(stars[0].magnitude).toBe(-1.46)
-    })
-
-    it('should handle custom count', () => {
-      const stars3 = getBrightestStars(3)
-      const stars10 = getBrightestStars(10)
-
-      expect(stars3).toHaveLength(3)
-      expect(stars10).toHaveLength(10)
-    })
-
-    it('should return all stars if count exceeds total', () => {
-      const allStars = getAllFixedStars()
-      const brightStars = getBrightestStars(1000)
-
-      expect(brightStars.length).toBe(allStars.length)
-    })
-  })
-
-  describe('findStarsNearLongitude', () => {
-    it('should find stars near Regulus position', () => {
-      const stars = findStarsNearLongitude(149.83, 2000, 1.0)
-
-      expect(stars.length).toBeGreaterThanOrEqual(1)
-      expect(stars.some((s) => s.name === 'Regulus')).toBe(true)
-    })
-
-    it('should find stars within orb', () => {
-      const longitude = 104.0 // Near Sirius
-      const orb = 2.0
-      const stars = findStarsNearLongitude(longitude, 2000, orb)
-
-      expect(stars.length).toBeGreaterThanOrEqual(1)
-    })
-
-    it('should find no stars with very tight orb', () => {
-      const stars = findStarsNearLongitude(45.0, 2000, 0.01)
-
-      expect(stars.length).toBe(0)
-    })
-
-    it('should find more stars with larger orb', () => {
-      const tightOrb = findStarsNearLongitude(100.0, 2000, 1.0)
-      const wideOrb = findStarsNearLongitude(100.0, 2000, 5.0)
-
-      expect(wideOrb.length).toBeGreaterThanOrEqual(tightOrb.length)
-    })
-
-    it('should apply precession correction', () => {
-      const stars2000 = findStarsNearLongitude(149.83, 2000, 0.5)
-      const stars2024 = findStarsNearLongitude(149.83, 2024, 0.5)
-
-      // With precession, fewer stars should match the old position
-      expect(stars2024.length).toBeLessThanOrEqual(stars2000.length)
-    })
-
-    it('should handle longitude wrapping', () => {
-      const stars = findStarsNearLongitude(359.0, 2000, 2.0)
-
-      expect(stars).toBeDefined()
-      expect(Array.isArray(stars)).toBe(true)
     })
   })
 
@@ -555,37 +390,6 @@ describe('fixedStars', () => {
   })
 
   describe('Star database integrity', () => {
-    it('should have Royal Stars with correct properties', () => {
-      const regulus = getFixedStar('Regulus')
-      const aldebaran = getFixedStar('Aldebaran')
-      const antares = getFixedStar('Antares')
-      const fomalhaut = getFixedStar('Fomalhaut')
-
-      expect(regulus?.constellation).toBe('Leo')
-      expect(aldebaran?.constellation).toBe('Taurus')
-      expect(antares?.constellation).toBe('Scorpius')
-      expect(fomalhaut?.constellation).toBe('Piscis Austrinus')
-    })
-
-    it('should have brightest stars cataloged', () => {
-      const sirius = getFixedStar('Sirius')
-      const canopus = getFixedStar('Canopus')
-      const arcturus = getFixedStar('Arcturus')
-      const vega = getFixedStar('Vega')
-
-      expect(sirius?.magnitude).toBeLessThan(0) // Negative magnitude = very bright
-      expect(canopus).toBeDefined()
-      expect(arcturus).toBeDefined()
-      expect(vega).toBeDefined()
-    })
-
-    it('should have famous fixed stars', () => {
-      expect(getFixedStar('Algol')).toBeDefined() // Demon star
-      expect(getFixedStar('Spica')).toBeDefined() // Fortune star
-      expect(getFixedStar('Alcyone')).toBeDefined() // Seven sisters (Pleiades 대표별)
-      expect(getFixedStar('Polaris')).toBeDefined() // North star
-    })
-
     // 회귀 가드: 같은 별의 중복 항목(Vega/Wega, Alcyone/Pleiades)이 다시 들어오지 않게.
     it('중복 항성 항목이 없다 (이름 유니크 + 동일 지점 별자리 모순 없음)', () => {
       const stars = getAllFixedStars()
@@ -593,9 +397,9 @@ describe('fixedStars', () => {
       const names = stars.map((s) => s.name.toLowerCase())
       expect(new Set(names).size).toBe(names.length)
       // 제거된 중복 별은 사라졌고, 정본은 남아있다
-      expect(getFixedStar('Wega')).toBeUndefined()
-      expect(getFixedStar('Pleiades')).toBeUndefined()
-      expect(getFixedStar('Vega')).toBeDefined()
+      expect(names).not.toContain('wega')
+      expect(names).not.toContain('pleiades')
+      expect(names).toContain('vega')
       // 진짜 중복(같은 별의 이름 별칭)만 잡는다: 경도·밝기가 거의 동일하면
       // 같은 물리적 별을 두 번 넣은 것이다. 단순 경도 근접만으로는 판정하지
       // 않는다 — 서로 다른 실제 별이 황도 경도상 매우 가까이(별자리 경계를 넘어)

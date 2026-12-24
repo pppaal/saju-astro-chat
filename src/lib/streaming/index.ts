@@ -7,10 +7,4 @@
 export { streamProcessor, type StreamResult, type StreamProcessorOptions } from './StreamProcessor'
 
 // Server-side stream proxying
-export {
-  createSSEEvent,
-  createSSEDoneEvent,
-  createFallbackSSEStream,
-  type StreamProxyOptions,
-  type StreamTransformOptions,
-} from './serverStreamProxy'
+export { createSSEEvent, createSSEDoneEvent, createFallbackSSEStream } from './serverStreamProxy'

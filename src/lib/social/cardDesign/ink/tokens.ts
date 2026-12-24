@@ -8,7 +8,6 @@ export const PAPER_SHADE = '#e9e1d1' // panels / pillar cells
 export const INK = '#1e1a16'
 export const INK_2 = '#3a332b' // body copy
 export const INK_3 = '#6a6055' // folio, small caps meta (>= 4.5:1 on PAPER)
-export const RULE = '#1e1a16'
 
 /** Night page (tarot, moon): deep blue-black ink as the "paper", cream as the "ink". */
 export const NIGHT = '#1b2030'

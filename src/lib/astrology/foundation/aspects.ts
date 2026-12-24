@@ -5,23 +5,6 @@ import { shortestAngle } from './utils'
 import { clamp } from '@/lib/utils/math'
 import { evaluateAspect, AspectEngineConfig } from './aspectCore'
 
-// ===== Hellenistic whole-sign regard helpers =====
-// 사인 0=Aries..11=Pisces. 두 점이 같은 사인 = 0, 6번째 차이 = opposition 등.
-// (영문 사인 이름만 인덱스가 살아있으면 OK. ZodiacKo 도 영문 12개.)
-const SIGN_IDX: Record<string, number> = {
-  Aries: 0,
-  Taurus: 1,
-  Gemini: 2,
-  Cancer: 3,
-  Leo: 4,
-  Virgo: 5,
-  Libra: 6,
-  Scorpio: 7,
-  Sagittarius: 8,
-  Capricorn: 9,
-  Aquarius: 10,
-  Pisces: 11,
-}
 function lonToSignIdx(lon: number): number {
   const norm = ((lon % 360) + 360) % 360
   return Math.floor(norm / 30)

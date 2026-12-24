@@ -52,54 +52,9 @@ describe('Logger Module', () => {
   })
 
   describe('Domain Loggers', () => {
-    it('should export authLogger', async () => {
-      const { authLogger } = await import('@/lib/logger')
-      expect(authLogger).toBeDefined()
-      expect(typeof authLogger.debug).toBe('function')
-      expect(typeof authLogger.info).toBe('function')
-      expect(typeof authLogger.warn).toBe('function')
-      expect(typeof authLogger.error).toBe('function')
-    })
-
-    it('should export paymentLogger', async () => {
-      const { paymentLogger } = await import('@/lib/logger')
-      expect(paymentLogger).toBeDefined()
-    })
-
-    it('should export apiLogger', async () => {
-      const { apiLogger } = await import('@/lib/logger')
-      expect(apiLogger).toBeDefined()
-    })
-
-    it('should export dbLogger', async () => {
-      const { dbLogger } = await import('@/lib/logger')
-      expect(dbLogger).toBeDefined()
-    })
-
-    it('should export sajuLogger', async () => {
-      const { sajuLogger } = await import('@/lib/logger')
-      expect(sajuLogger).toBeDefined()
-    })
-
-    it('should export astroLogger', async () => {
-      const { astroLogger } = await import('@/lib/logger')
-      expect(astroLogger).toBeDefined()
-    })
-
     it('should export tarotLogger', async () => {
       const { tarotLogger } = await import('@/lib/logger')
       expect(tarotLogger).toBeDefined()
-    })
-  })
-
-  describe('Logger domain support', () => {
-    it('should have pre-defined domain loggers', async () => {
-      const { authLogger, paymentLogger, apiLogger } = await import('@/lib/logger')
-
-      // Each domain logger should have all core methods
-      expect(authLogger).toBeDefined()
-      expect(paymentLogger).toBeDefined()
-      expect(apiLogger).toBeDefined()
     })
   })
 
@@ -196,55 +151,6 @@ describe('Logger Module', () => {
       const testError = new Error('Test error')
       logger.error('Error with context', testError, { userId: '123' })
       expect(errorSpy).toHaveBeenCalled()
-      errorSpy.mockRestore()
-    })
-  })
-
-  describe('Domain Logger methods', () => {
-    it('should call domain logger debug', async () => {
-      const { authLogger } = await import('@/lib/logger')
-      const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {})
-
-      authLogger.debug('Test auth debug')
-      expect(authLogger.debug).toBeDefined()
-      debugSpy.mockRestore()
-    })
-
-    it('should call domain logger info', async () => {
-      const { authLogger } = await import('@/lib/logger')
-      const infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {})
-
-      authLogger.info('Test auth info')
-      expect(authLogger.info).toBeDefined()
-      infoSpy.mockRestore()
-    })
-
-    it('should call domain logger warn', async () => {
-      const { authLogger } = await import('@/lib/logger')
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-
-      authLogger.warn('Test auth warn')
-      expect(authLogger.warn).toBeDefined()
-      warnSpy.mockRestore()
-    })
-
-    it('should call domain logger error', async () => {
-      const { authLogger } = await import('@/lib/logger')
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-      authLogger.error('Test auth error')
-      expect(errorSpy).toHaveBeenCalled()
-      errorSpy.mockRestore()
-    })
-
-    it('should format domain logger messages with prefix', async () => {
-      const { authLogger } = await import('@/lib/logger')
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-
-      authLogger.error('Login failed')
-      expect(errorSpy).toHaveBeenCalled()
-      const callArg = errorSpy.mock.calls[0][0]
-      expect(callArg).toContain('[auth]')
       errorSpy.mockRestore()
     })
   })

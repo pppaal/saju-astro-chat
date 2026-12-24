@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  repairMojibakeText,
-  normalizeMojibakePayload,
-  repairMojibakeDeep,
-} from '@/lib/text/mojibake'
+import { repairMojibakeText } from '@/lib/text/mojibake'
 
 /** UTF-8 → latin1 재해석으로 실제 mojibake 문자열을 만든다 (이중 인코딩 재현). */
 function mojibakeOf(text: string): string {
@@ -69,40 +65,5 @@ describe('repairMojibakeText', () => {
   it('복원 결과는 멱등이다 (한 번 고친 텍스트를 다시 넣어도 동일)', () => {
     const repaired = repairMojibakeText(mojibakeOf('안녕하세요'))
     expect(repairMojibakeText(repaired)).toBe(repaired)
-  })
-})
-
-describe('normalizeMojibakePayload', () => {
-  it('문자열 leaf 를 복원한다', () => {
-    expect(normalizeMojibakePayload(mojibakeOf('안녕'))).toBe('안녕')
-  })
-
-  it('중첩 객체/배열을 재귀적으로 복원한다', () => {
-    const input = {
-      title: mojibakeOf('타로'),
-      items: [mojibakeOf('카드'), 'plain'],
-      nested: { msg: mojibakeOf('해석') },
-    }
-    expect(normalizeMojibakePayload(input)).toEqual({
-      title: '타로',
-      items: ['카드', 'plain'],
-      nested: { msg: '해석' },
-    })
-  })
-
-  it('문자열이 아닌 값(숫자/불리언/null)은 그대로 통과시킨다', () => {
-    expect(normalizeMojibakePayload(42)).toBe(42)
-    expect(normalizeMojibakePayload(true)).toBe(true)
-    expect(normalizeMojibakePayload(null)).toBeNull()
-    expect(normalizeMojibakePayload(undefined)).toBeUndefined()
-  })
-
-  it('빈 배열/객체도 안전하게 처리한다', () => {
-    expect(normalizeMojibakePayload([])).toEqual([])
-    expect(normalizeMojibakePayload({})).toEqual({})
-  })
-
-  it('repairMojibakeDeep 은 normalizeMojibakePayload 의 alias 다', () => {
-    expect(repairMojibakeDeep).toBe(normalizeMojibakePayload)
   })
 })

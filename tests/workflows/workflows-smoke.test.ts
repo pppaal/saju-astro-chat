@@ -1,84 +1,48 @@
-// tests/workflows/workflows-smoke.test.ts
+// @vitest-environment node
 /**
- * Smoke tests for GitHub Actions workflows
- * Validates that all workflow files exist
+ * GitHub runs the workflows only after a push or at night, so a renamed command or file is
+ * noticed late. Here: every npm command and file that a workflow names exists.
  */
-import { describe, it, expect } from 'vitest';
-import { existsSync } from 'fs';
-import { resolve } from 'path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { describe, expect, it } from 'vitest'
 
-describe('GitHub Workflows Smoke Tests', () => {
-  const workflowsDir = resolve(process.cwd(), '.github/workflows');
+const root = process.cwd()
+const folder = path.join(root, '.github/workflows')
+const workflows = readdirSync(folder).filter((file) => file.endsWith('.yml'))
+const { scripts } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as {
+  scripts: Record<string, string>
+}
 
-  describe('CI/CD Workflows (3)', () => {
-    it('should have ci workflow', () => {
-      const filePath = resolve(workflowsDir, 'ci.yml');
-      expect(existsSync(filePath)).toBe(true);
-    });
+/** The checks before a merge, the release, and the regular ones. */
+const NEEDED = [
+  'ci.yml',
+  'deploy-production.yml',
+  'e2e-browser.yml',
+  'owasp-zap.yml',
+  'performance-tests.yml',
+  'pr-checks.yml',
+  'security.yml',
+]
 
-    // deploy-preview.yml removed — preview deploys handled by Vercel directly.
+describe('GitHub workflows', () => {
+  it('are all there', () => {
+    expect(workflows).toEqual(expect.arrayContaining(NEEDED))
+  })
 
-    it('should have deploy production workflow', () => {
-      const filePath = resolve(workflowsDir, 'deploy-production.yml');
-      expect(existsSync(filePath)).toBe(true);
-    });
-  });
-
-  describe('Testing Workflows (3)', () => {
-    it('should have e2e browser workflow', () => {
-      const filePath = resolve(workflowsDir, 'e2e-browser.yml');
-      expect(existsSync(filePath)).toBe(true);
-    });
-
-    it('should have performance tests workflow', () => {
-      const filePath = resolve(workflowsDir, 'performance-tests.yml');
-      expect(existsSync(filePath)).toBe(true);
-    });
-
-    it('should have pr checks workflow', () => {
-      const filePath = resolve(workflowsDir, 'pr-checks.yml');
-      expect(existsSync(filePath)).toBe(true);
-    });
-  });
-
-  describe('Quality & Security Workflows (2)', () => {
-    // quality.yml removed - now integrated into ci.yml
-    it.skip('should have quality workflow', () => {
-      const filePath = resolve(workflowsDir, 'quality.yml');
-      expect(existsSync(filePath)).toBe(true);
-    });
-
-    it('should have security workflow', () => {
-      const filePath = resolve(workflowsDir, 'security.yml');
-      expect(existsSync(filePath)).toBe(true);
-    });
-
-    it('should have owasp zap workflow', () => {
-      const filePath = resolve(workflowsDir, 'owasp-zap.yml');
-      expect(existsSync(filePath)).toBe(true);
-    });
-  });
-
-  describe('Workflows Summary', () => {
-    it('should have all essential workflow files', () => {
-      const workflows = [
-        'ci.yml',
-        // 'deploy-preview.yml' removed - Vercel handles preview deploys
-        'deploy-production.yml',
-        'e2e-browser.yml',
-        'performance-tests.yml',
-        'pr-checks.yml',
-        // 'quality.yml' removed - integrated into ci.yml
-        'security.yml',
-        'owasp-zap.yml',
-      ];
-
-      workflows.forEach((workflow) => {
-        const filePath = resolve(workflowsDir, workflow);
-        expect(existsSync(filePath)).toBe(true);
-      });
-
-      expect(workflows.length).toBe(7);
-    });
-  });
-});
+  it.each(workflows)('%s names only commands and files that exist', (file) => {
+    const text = readFileSync(path.join(folder, file), 'utf8')
+    const commands = [...text.matchAll(/npm run (?:-\S+ )*([a-z][\w:.-]*)/g)].map((m) => m[1])
+    const files = [
+      ...text.matchAll(/\b(?:scripts|e2e|tests|prisma|docs|src)\/[\w./[\]-]+\.\w+\b/g),
+      ...text.matchAll(/\b[\w.-]+\.config\.m?[jt]s\b/g),
+    ].map((m) => m[0])
+    const problems = [
+      ...commands.filter((name) => !scripts[name]).map((name) => `npm run ${name} does not exist`),
+      ...files
+        .filter((name) => !existsSync(path.join(root, name)))
+        .map((name) => `${name} is gone`),
+    ]
+    expect(problems, problems.join('\n')).toEqual([])
+  })
+})

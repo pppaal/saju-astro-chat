@@ -1,7 +1,7 @@
 // src/lib/astrology/foundation/electional.ts
 // 택일 점성학 - 최적의 시간 선택을 위한 규칙 엔진
 
-import { Chart, PlanetBase, ZodiacKo, AspectType } from './types'
+import { Chart, ZodiacKo, AspectType } from './types'
 import { normalize360, shortestAngle } from './utils'
 import { findNatalAspects } from './aspects'
 import { getSwisseph } from './ephe'
@@ -978,64 +978,5 @@ export function analyzeElection(
     maleficAspects: malefic,
     recommendations,
     warnings,
-  }
-}
-
-/**
- * 특정 기간 내 최적의 날짜 찾기 (간소화된 버전)
- */
-export function findBestDates(
-  eventType: ElectionalEventType,
-  startDate: Date,
-  endDate: Date,
-  charts: { date: Date; chart: Chart }[]
-): { date: Date; score: number; interpretation: string }[] {
-  const results = charts.map(({ date, chart }) => {
-    const analysis = analyzeElection(chart, eventType, date)
-    return {
-      date,
-      score: analysis.score.total,
-      interpretation: analysis.score.interpretation,
-    }
-  })
-
-  return results.sort((a, b) => b.score - a.score)
-}
-
-/**
- * 이벤트 유형에 대한 일반 가이드라인
- */
-export function getElectionalGuidelines(eventType: ElectionalEventType): {
-  bestMoonPhases: string[]
-  bestMoonSigns: string[]
-  avoidMoonSigns?: string[]
-  avoidRetrogrades: string[]
-  bestDays?: string[]
-  tips: string[]
-} {
-  const req = EVENT_REQUIREMENTS[eventType]
-
-  const tips: string[] = []
-
-  if (eventType === 'surgery') {
-    tips.push('달이 수술 부위에 해당하는 사인에 있을 때 피하세요')
-    tips.push('하현달 이후가 출혈과 부기 감소에 유리합니다')
-  }
-  if (eventType === 'marriage') {
-    tips.push('금성 역행 기간은 반드시 피하세요')
-    tips.push('달과 금성의 좋은 애스펙트를 확인하세요')
-  }
-  if (eventType === 'signing_contracts') {
-    tips.push('수성 역행 기간은 계약 오류가 발생할 수 있습니다')
-    tips.push('달이 공전 중(Void of Course)일 때 피하세요')
-  }
-
-  return {
-    bestMoonPhases: req.bestMoonPhases.map(getMoonPhaseName),
-    bestMoonSigns: req.bestMoonSigns,
-    avoidMoonSigns: req.avoidMoonSigns,
-    avoidRetrogrades: req.avoidRetrogrades,
-    bestDays: req.bestDays,
-    tips,
   }
 }

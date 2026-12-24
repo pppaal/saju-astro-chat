@@ -6,7 +6,6 @@
 //
 // 백엔드 → adapter → 이 shape 으로 정규화되며, UI 컴포넌트는 이 모듈만 import.
 
-import type { ZodiacKo } from '@/lib/astrology/foundation/types'
 import type { FiveElement, SibsinKind, YinYang } from '@/lib/saju/types'
 import type { SignalKind, SignalLayer, Polarity } from '@/lib/calendar-engine/types'
 
@@ -24,41 +23,10 @@ export interface Ganji {
 }
 
 // ============================================================================
-// 시간대 / 레이어 태그 — destinypal 5-tier (life → decade → year → month → day).
-// ============================================================================
-
-/**
- * destinypal 5-tier 페이지의 레이어 키.
- *  - life     : 본명 한 줄 (사주 + 별자리)
- *  - decade   : 10년 대운 (+ ZR L1)
- *  - year     : 세운 + Profection
- *  - month    : 월운 + Lunar Return
- *  - day      : 일진 + 일별 트랜짓
- */
-export type LayerTag = 'life' | 'decade' | 'year' | 'month' | 'day'
-
-/**
- * 한 신호가 활성 상태일 때 UI 가 붙이는 시간 스코프 태그.
- * SignalLayer (lib/calendar-engine) 와 별개로, 5-tier UI 안에서
- * "이 신호가 어느 카드에 속하는가" 결정용.
- */
-export type SignalScopeTag = LayerTag
-
-// ============================================================================
 // Polarity / 톤 — destinypal data.js signals[].polarity = -3..+3 와 동일.
 // ============================================================================
 
 export type { Polarity }
-
-/**
- * Polarity 를 UI 색상 토큰으로 매핑하기 위한 거친 분류.
- *  - boon   : +2 / +3  (우호 강)
- *  - lift   : +1       (우호 약)
- *  - neutral: 0
- *  - dip    : -1       (주의 약)
- *  - bane   : -2 / -3  (주의 강)
- */
-export type PolarityTone = 'boon' | 'lift' | 'neutral' | 'dip' | 'bane'
 
 // ============================================================================
 // 음양·오행 (data.js elements / dayMaster)
@@ -83,9 +51,6 @@ export interface ElementCounts {
 // 백엔드 ActiveSignal 의 5-tier UI 용 narrow projection.
 // kind 으로 discriminated union — 사주 / 점성 / cross.
 // ============================================================================
-
-/** signal 의 출처 큰 분류. */
-export type SignalSourceTag = 'saju' | 'astro' | 'cross'
 
 export interface SignalBase {
   /** 백엔드 ActiveSignal.id (고유 키 — React key 로 사용). */
@@ -138,19 +103,6 @@ export interface CrossSignal extends SignalBase {
 
 /** 5-tier UI 가 그리는 모든 신호의 discriminated union. */
 export type DestinySignal = SajuSignal | AstroSignal | CrossSignal
-
-// ============================================================================
-// 자리 (Position) — 점성 객체의 sign/degree/house 묶음.
-// ============================================================================
-
-export interface AstroPosition {
-  sign: ZodiacKo
-  /** within-sign degree, 0..30. */
-  degree: number
-  house: number
-  /** 영문 sign — UI 가 한·영 토글 가능 (data.js sunEn 등). */
-  signEn?: ZodiacKo
-}
 
 // ============================================================================
 // 헬퍼 — UI 가 자주 쓰는 narrative chip.

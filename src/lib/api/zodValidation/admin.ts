@@ -24,5 +24,3 @@ export const adminWebhookEventsQuerySchema = createAdminDaysQuerySchema({
   maxDays: 90,
   defaultDays: 7,
 })
-
-export type AdminDaysQueryValidated = z.infer<typeof adminDaysQuerySchema>

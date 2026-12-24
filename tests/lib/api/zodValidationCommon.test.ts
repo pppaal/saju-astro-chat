@@ -1,12 +1,11 @@
 // tests/lib/api/zodValidationCommon.test.ts
 //
-// zodValidation/common — 요청 검증 헬퍼(순수). sanitizeInput·formatZodErrors·
-// validateRequestBody·createValidationErrorResponse(+ mapZodErrorToCode 분기)를 커버.
+// zodValidation/common — 요청 검증 헬퍼(순수). formatZodErrors·validateRequestBody·
+// createValidationErrorResponse(+ mapZodErrorToCode 분기)를 커버.
 
 import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
 import {
-  sanitizeInput,
   formatZodErrors,
   validateRequestBody,
   createValidationErrorResponse,
@@ -18,18 +17,6 @@ function zodErrorFor(schema: z.ZodTypeAny, value: unknown): z.ZodError {
   if (r.success) throw new Error('expected parse failure')
   return r.error
 }
-
-describe('sanitizeInput', () => {
-  it('앞뒤 공백 제거 + 꺾쇠·javascript:·이벤트 핸들러 제거', () => {
-    expect(sanitizeInput('  <b>hi</b>  ')).toBe('bhi/b')
-    expect(sanitizeInput('javascript:alert(1)')).toBe('alert(1)')
-    expect(sanitizeInput('onclick=doThing')).toBe('doThing')
-  })
-
-  it('maxLength 로 자른다', () => {
-    expect(sanitizeInput('abcdef', 3)).toBe('abc')
-  })
-})
 
 describe('formatZodErrors', () => {
   it('이슈를 path·message·code 로 평탄화', () => {

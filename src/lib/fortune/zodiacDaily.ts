@@ -153,11 +153,6 @@ export function relationGrade(relation: DailyRelation): DailyGrade {
   return RELATION_GRADE[relation]
 }
 
-/** 등급 → 라벨 (ko/en). */
-export function gradeLabelOf(grade: number): LocalizedText {
-  return GRADE_LABELS[Math.min(5, Math.max(1, Math.round(grade))) as DailyGrade]
-}
-
 // ── 문구 템플릿 ──
 // 관계마다 3개 변주 — (JDN + 띠 인덱스) % 3 으로 결정론적으로 선택돼
 // 같은 관계라도 날짜가 다르면 문구가 순환한다(중복 콘텐츠 완화).
@@ -582,11 +577,6 @@ export function zonedDateParts(now: Date, timeZone: string): { y: number; m: num
   const s = dateFmt(timeZone).format(now) // YYYY-MM-DD
   const [y, m, d] = s.split('-').map(Number)
   return { y, m, d }
-}
-
-/** now → KST 달력 날짜 { y, m, d }. 서버가 어느 TZ 에 있어도 한국 날짜 기준. */
-export function kstDateParts(now: Date): { y: number; m: number; d: number } {
-  return zonedDateParts(now, 'Asia/Seoul')
 }
 
 /** 달력일 + n 일 — 존 · 서머타임과 무관한 순수 달력 산술. */

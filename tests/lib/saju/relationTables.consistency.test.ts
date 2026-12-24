@@ -14,7 +14,6 @@ import { analyzeRelations, DEFAULT_RELATION_OPTIONS, type PillarInput } from '@/
 import { detectUnseRelations } from '@/lib/saju/currentUnse'
 import type { SajuPillars } from '@/lib/saju/types'
 import hyeongchungExtractor from '@/lib/calendar-engine/extractors/saju-hyeongchung'
-import { isXing } from '@/lib/calendar/utils'
 import { relationForDay } from '@/lib/fortune/zodiacDaily'
 import type { ActiveSignal, ExtractorContext } from '@/lib/calendar-engine/types'
 
@@ -281,7 +280,6 @@ describe('형(刑) — relations · hyeong · saju-hyeongchung 추출기 78쌍 �
       expect(extractorHyeong.get(`${x}${y}`) ?? false).toBe(want)
       // 옛 XING 표(삼형 세트의 임의 두 지지 = 형)도 이제 isHyeong 파생 (F2).
       expect(XING[x].includes(y)).toBe(want)
-      expect(isXing(x, y)).toBe(want)
       // 띠 운세: 충이 먼저, 같은 지지는 'same' — 그 밖의 형 판정은 isHyeong 과 같다.
       if (x !== y && CHUNG[x] !== y) {
         expect(relationForDay(x, y) === 'xing').toBe(want)

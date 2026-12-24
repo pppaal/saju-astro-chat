@@ -3,7 +3,6 @@ import {
   getStoredBirthInfo,
   saveBirthInfo,
   clearBirthInfo,
-  buildBirthQuery,
   buildCounselorHref,
   normGender,
   timeToState,
@@ -181,73 +180,6 @@ describe('birthInfoStorage', () => {
     it('is safe to call when nothing is stored', () => {
       expect(() => clearBirthInfo()).not.toThrow()
       expect(getStoredBirthInfo()).toBeNull()
-    })
-  })
-
-  describe('buildBirthQuery', () => {
-    it('returns empty string for null', () => {
-      expect(buildBirthQuery(null)).toBe('')
-    })
-
-    it('builds a full query with all fields', () => {
-      const info: StoredBirthInfo = { ...base(), savedAt: '2020-01-01T00:00:00.000Z' }
-      const qs = buildBirthQuery(info)
-      const p = new URLSearchParams(qs)
-      expect(p.get('name')).toBe('Alice')
-      expect(p.get('birthDate')).toBe('1990-05-21')
-      expect(p.get('birthTime')).toBe('14:30')
-      expect(p.get('gender')).toBe('F')
-      expect(p.get('birthCity')).toBe('Seoul, KR')
-      expect(p.get('lat')).toBe('37.5665')
-      expect(p.get('lon')).toBe('126.978')
-      expect(p.get('timeZone')).toBe('Asia/Seoul')
-      // birthTimeUnknown not set → absent
-      expect(p.get('birthTimeUnknown')).toBeNull()
-    })
-
-    it('maps male gender to M', () => {
-      const info: StoredBirthInfo = {
-        ...base({ gender: 'male' }),
-        savedAt: '2020-01-01T00:00:00.000Z',
-      }
-      const p = new URLSearchParams(buildBirthQuery(info))
-      expect(p.get('gender')).toBe('M')
-    })
-
-    it('sets birthTimeUnknown=1 only when flag is true', () => {
-      const info: StoredBirthInfo = {
-        ...base({ birthTimeUnknown: true }),
-        savedAt: '2020-01-01T00:00:00.000Z',
-      }
-      const p = new URLSearchParams(buildBirthQuery(info))
-      expect(p.get('birthTimeUnknown')).toBe('1')
-    })
-
-    it('omits optional fields when absent', () => {
-      const info: StoredBirthInfo = {
-        birthDate: '1990-05-21',
-        birthTime: '14:30',
-        gender: 'female',
-        savedAt: '2020-01-01T00:00:00.000Z',
-      }
-      const p = new URLSearchParams(buildBirthQuery(info))
-      expect(p.get('name')).toBeNull()
-      expect(p.get('birthCity')).toBeNull()
-      expect(p.get('lat')).toBeNull()
-      expect(p.get('lon')).toBeNull()
-      expect(p.get('timeZone')).toBeNull()
-      // required fields still present
-      expect(p.get('birthDate')).toBe('1990-05-21')
-    })
-
-    it('emits lat/lon when coordinates are 0 (typeof number, not falsy)', () => {
-      const info: StoredBirthInfo = {
-        ...base({ latitude: 0, longitude: 0 }),
-        savedAt: '2020-01-01T00:00:00.000Z',
-      }
-      const p = new URLSearchParams(buildBirthQuery(info))
-      expect(p.get('lat')).toBe('0')
-      expect(p.get('lon')).toBe('0')
     })
   })
 

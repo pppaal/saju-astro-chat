@@ -196,24 +196,6 @@ export async function parseJsonBody<T>(req: NextRequest): Promise<T> {
 }
 
 /**
- * Validate required fields in request body
- */
-export function validateRequired<T extends Record<string, unknown>>(
-  body: T,
-  fields: (keyof T)[]
-): { valid: true } | { valid: false; missing: string[] } {
-  const missing = fields.filter(
-    (field) => body[field] === undefined || body[field] === null || body[field] === ''
-  )
-
-  if (missing.length > 0) {
-    return { valid: false, missing: missing.map(String) }
-  }
-
-  return { valid: true }
-}
-
-/**
  * Create a typed API error
  */
 export function apiError(
@@ -243,15 +225,7 @@ export function apiSuccess<T>(
 // ============ Re-exports ============
 
 // Types
-export type {
-  ApiContext,
-  ApiHandler,
-  ApiHandlerResult,
-  MiddlewareOptions,
-  RateLimitOptions,
-  CreditOptions,
-  CreditType,
-} from './types'
+export type { ApiContext, MiddlewareOptions } from './types'
 
 // Context utilities
 export { initializeApiContext, extractLocale } from './context'
@@ -269,4 +243,3 @@ export {
 
 // Error handling
 export { ErrorCodes } from '../errorHandler'
-export type { ErrorCode } from '../errorHandler'

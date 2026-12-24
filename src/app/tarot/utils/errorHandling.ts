@@ -1,30 +1,3 @@
-type AnalyzeFallbackReason =
-  | 'auth_failed'
-  | 'rate_limited'
-  | 'parse_failed'
-  | 'no_candidate'
-  | 'invalid_spread'
-  | 'server_error'
-  | 'network_error'
-
-export function isAnalyzeFallbackReason(value: unknown): value is AnalyzeFallbackReason {
-  return (
-    value === 'auth_failed' ||
-    value === 'rate_limited' ||
-    value === 'parse_failed' ||
-    value === 'no_candidate' ||
-    value === 'invalid_spread' ||
-    value === 'server_error' ||
-    value === 'network_error'
-  )
-}
-
-export function classifyAnalyzeFallbackReason(status?: number): AnalyzeFallbackReason {
-  if (status === 401 || status === 403) return 'auth_failed'
-  if (status === 429) return 'rate_limited'
-  return 'server_error'
-}
-
 type TarotDrawErrorCode = 'credit_exhausted' | 'auth_failed' | 'server_error'
 
 export interface TarotDrawError {

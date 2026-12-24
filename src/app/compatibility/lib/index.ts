@@ -3,41 +3,15 @@
  *
  * This directory contains supporting modules for the compatibility page:
  * - types.ts: Type definitions
- * - constants.ts: Constants (icons, translation keys, patterns)
  * - helpers.ts: Utility functions
  */
 
 // Re-export types
-export type {
-  SavedPerson,
-  Relation,
-  CityItem,
-  PersonForm,
-  TimingData,
-  GroupAnalysisData,
-  SynergyBreakdown,
-  ParsedSection,
-} from './types';
-
-// Re-export constants
-export {
-  relationIcons,
-  sectionTitleKeys,
-  sectionPatterns,
-} from './constants';
+export type { SavedPerson, Relation, CityItem, PersonForm } from './types'
 
 // Re-export helpers
-export {
-  makeEmptyPerson,
-  parseResultSections,
-  extractScore,
-} from './helpers';
+export { makeEmptyPerson } from './helpers'
 
 // Recent pair localStorage helpers
-export type { RecentPair, RecentPairPerson } from './recentPairs';
-export {
-  getRecentPairs,
-  getLatestPair,
-  pushRecentPair,
-  removeRecentPair,
-} from './recentPairs';
+export type { RecentPair } from './recentPairs'
+export { getRecentPairs, getLatestPair, pushRecentPair } from './recentPairs'

@@ -1,7 +1,7 @@
 // src/lib/astrology/foundation/extraPoints.ts
 // Chiron, Part of Fortune, Vertex, Lilith 계산
 
-import { ExtraPoint, ExtendedChart, Chart, NatalInput } from './types'
+import { ExtraPoint, ExtendedChart, Chart } from './types'
 import { formatLongitude, normalize360 } from './utils'
 import { inferHouseOf } from './houses'
 import { getSwisseph } from './ephe'
@@ -319,41 +319,6 @@ export function extendChartWithExtraPoints(
       nightChart,
       houseCusps
     ),
-    vertex: calculateVertex(ut_jd, latitude, longitude, houseCusps),
-  }
-}
-
-/**
- * 개별 추가 포인트만 계산 (기존 차트 없이)
- */
-export async function calculateExtraPoints(
-  ut_jd: number,
-  latitude: number,
-  longitude: number,
-  ascLon: number,
-  sunLon: number,
-  moonLon: number,
-  sunHouse: number,
-  houseCusps: number[]
-): Promise<{
-  chiron: ExtraPoint
-  lilith: ExtraPoint
-  partOfFortune: ExtraPoint
-  vertex: ExtraPoint
-}> {
-  const nightChart = !isDiurnalChart({
-    jdUT: ut_jd,
-    latitude,
-    longitude,
-    sunHouse,
-    sunLongitude: sunLon,
-    ascLongitude: ascLon,
-  })
-
-  return {
-    chiron: calculateChiron(ut_jd, houseCusps),
-    lilith: calculateLilith(ut_jd, houseCusps),
-    partOfFortune: calculatePartOfFortune(ascLon, sunLon, moonLon, nightChart, houseCusps),
     vertex: calculateVertex(ut_jd, latitude, longitude, houseCusps),
   }
 }

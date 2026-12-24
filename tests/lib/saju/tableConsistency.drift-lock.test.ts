@@ -8,8 +8,8 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
-  STEM_TO_ELEMENT,
-  BRANCH_TO_ELEMENT,
+  STEM_ELEMENT_KO,
+  BRANCH_ELEMENT_KO,
   JIJANGGAN,
   ELEMENT_KO_TO_EN,
   FIVE_ELEMENT_RELATIONS,
@@ -31,17 +31,17 @@ const STEMS_HANJA = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '�
 const BRANCHES_HANJA = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥']
 
 describe('drift-lock: compat saju tables derive from the engine SSOT', () => {
-  it('STEM_EL (compat) === STEM_TO_ELEMENT (engine) for every stem', () => {
+  it('STEM_EL (compat) === STEM_ELEMENT_KO (engine) for every stem', () => {
     expect(Object.keys(STEM_EL).sort()).toEqual([...STEMS_HANJA].sort())
     for (const stem of STEMS_HANJA) {
-      expect(STEM_EL[stem], `stem ${stem}`).toBe(STEM_TO_ELEMENT[stem])
+      expect(STEM_EL[stem], `stem ${stem}`).toBe(STEM_ELEMENT_KO[stem])
     }
   })
 
-  it('BRANCH_EL (compat) === BRANCH_TO_ELEMENT (engine) for every branch', () => {
+  it('BRANCH_EL (compat) === BRANCH_ELEMENT_KO (engine) for every branch', () => {
     expect(Object.keys(BRANCH_EL).sort()).toEqual([...BRANCHES_HANJA].sort())
     for (const br of BRANCHES_HANJA) {
-      expect(BRANCH_EL[br], `branch ${br}`).toBe(BRANCH_TO_ELEMENT[br])
+      expect(BRANCH_EL[br], `branch ${br}`).toBe(BRANCH_ELEMENT_KO[br])
     }
   })
 

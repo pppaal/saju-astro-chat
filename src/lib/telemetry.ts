@@ -1,7 +1,6 @@
 // Minimal telemetry helper with basic PII/token scrubbing
 
 import * as Sentry from '@sentry/nextjs'
-import { logger } from '@/lib/logger'
 import { redactSecrets } from '@/lib/security/logRedaction'
 
 /**
@@ -36,8 +35,7 @@ const SENSITIVE_KEYS = [
   'apikey',
   'access_key',
   'refresh_token',
-  // 출생/위치 PII — 이 제품의 실제 민감 데이터 클래스. (DataRedactor 가 같은
-  // 필드를 마스킹하도록 만들어졌지만 로거에 연결돼 있지 않았다.)
+  // 출생/위치 PII — 이 제품의 실제 민감 데이터 클래스.
   'birthdate',
   'birthtime',
   'birthday',
@@ -145,19 +143,4 @@ export function captureException(error: unknown, context?: Record<string, unknow
       })
       .catch(() => {})
   }
-}
-
-/**
- * Track a custom metric
- */
-export function trackMetric(name: string, value: number, tags?: Record<string, string>) {
-  // Log locally
-  logger.debug(`[Metric] ${name}: ${value}`, tags || '')
-
-  // Send to Sentry as a custom metric (requires Sentry performance monitoring)
-  import('@sentry/nextjs')
-    .then((Sentry) => {
-      Sentry.setMeasurement(name, value, 'none')
-    })
-    .catch(() => {})
 }

@@ -3,13 +3,7 @@
  * src/lib/chartDataCache.ts
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import {
-  saveChartData,
-  loadChartData,
-  clearChartCache,
-  hasCachedData,
-  cleanupExpiredCache,
-} from '@/lib/cache/chartDataCache'
+import { saveChartData, loadChartData } from '@/lib/cache/chartDataCache'
 import { SAJU_ENGINE_VERSION } from '@/lib/saju/engineVersion'
 
 // birthKey 꼬리 — 사주 엔진 버전(CRITIQUE M4).
@@ -201,111 +195,6 @@ describe('chartDataCache', () => {
       const result = loadChartData('1990-01-15', '10:30', 37.5665, 126.978)
 
       expect(result?.saju).toEqual({ legacy: true })
-    })
-  })
-
-  describe('clearChartCache', () => {
-    it('should clear all cached data', () => {
-      mockSessionStorage['destinyChartDataKeys'] = JSON.stringify([
-        'destinyChartData_1990-01-15_10:30',
-        'destinyChartData_1995-05-20_14:00',
-      ])
-      mockSessionStorage['destinyChartData_1990-01-15_10:30'] = '{}'
-      mockSessionStorage['destinyChartData_1995-05-20_14:00'] = '{}'
-      mockSessionStorage['destinyChartDataKey'] = 'test'
-      mockSessionStorage['destinyChartData'] = '{}'
-
-      clearChartCache()
-
-      expect(sessionStorageMock.removeItem).toHaveBeenCalled()
-    })
-  })
-
-  describe('hasCachedData', () => {
-    it('should return true when valid cache exists', () => {
-      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
-
-      mockSessionStorage[`destinyChartData_${birthKey}`] = JSON.stringify({
-        saju: { test: true },
-        timestamp: Date.now(),
-        birthKey,
-      })
-
-      const result = hasCachedData('1990-01-15', '10:30', 37.5665, 126.978)
-
-      expect(result).toBe(true)
-    })
-
-    it('should return false when no cache exists', () => {
-      const result = hasCachedData('1990-01-15', '10:30', 37.5665, 126.978)
-
-      expect(result).toBe(false)
-    })
-
-    it('should return false when cache has no saju or astro', () => {
-      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
-
-      mockSessionStorage['destinyChartData_1990-01-15_10:30'] = JSON.stringify({
-        timestamp: Date.now(),
-        birthKey,
-      })
-
-      const result = hasCachedData('1990-01-15', '10:30', 37.5665, 126.978)
-
-      expect(result).toBe(false)
-    })
-
-    it('should return true when only astro data exists', () => {
-      const birthKey = `1990-01-15_10:30_37.5665_126.9780${V}`
-
-      mockSessionStorage[`destinyChartData_${birthKey}`] = JSON.stringify({
-        astro: { sun: 'Aries' },
-        timestamp: Date.now(),
-        birthKey,
-      })
-
-      const result = hasCachedData('1990-01-15', '10:30', 37.5665, 126.978)
-
-      expect(result).toBe(true)
-    })
-  })
-
-  describe('cleanupExpiredCache', () => {
-    it('should remove expired entries', () => {
-      const expiredTimestamp = Date.now() - 4000000
-      const validTimestamp = Date.now()
-
-      mockSessionStorage['destinyChartDataKeys'] = JSON.stringify([
-        'destinyChartData_old',
-        'destinyChartData_new',
-      ])
-      mockSessionStorage['destinyChartData_old'] = JSON.stringify({
-        saju: {},
-        timestamp: expiredTimestamp,
-      })
-      mockSessionStorage['destinyChartData_new'] = JSON.stringify({
-        saju: {},
-        timestamp: validTimestamp,
-      })
-
-      const removed = cleanupExpiredCache()
-
-      expect(removed).toBe(1)
-    })
-
-    it('should return 0 when no cache keys exist', () => {
-      const removed = cleanupExpiredCache()
-
-      expect(removed).toBe(0)
-    })
-
-    it('should remove malformed entries', () => {
-      mockSessionStorage['destinyChartDataKeys'] = JSON.stringify(['destinyChartData_malformed'])
-      mockSessionStorage['destinyChartData_malformed'] = 'invalid json{'
-
-      const removed = cleanupExpiredCache()
-
-      expect(removed).toBe(1)
     })
   })
 

@@ -1,5 +1,4 @@
 import { normalizeGender } from '@/lib/utils/gender'
-import { currentManAge } from '@/lib/datetime/currentAge'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { defaultLatitudeFor, defaultLongitudeFor } from '@/lib/saju/timezone'
 import { resolveBirthTimezoneStrict } from '@/lib/datetime/resolveTimezone'
@@ -111,22 +110,4 @@ function buildPersonSeed(person: Record<string, unknown> | null | undefined): Pe
   }
 }
 
-// 만 나이는 currentManAge(SSOT)에 위임. 예전엔 `new Date(date)`(=UTC 자정)와
-// 서버-로컬 `new Date()` 필드를 섞어, 생일·연말 경계에서 ±1 어긋날 수 있었고
-// 상담사/대운 화면이 쓰는 만나이와 기준이 갈렸다. birthTimeZone 기준으로 계산한다 —
-// 출생 tz 를 모르는 사람(3번째 이후 인원)은 UTC 날짜로 센다(서울 기본값 없음, G13).
-// now 는 라우트가 요청 경계에서 한 번 읽어 넘긴다(미지정이면 호출 시각).
-function getAgeFromBirthDate(date?: string, birthTimeZone?: string, now?: Date): number {
-  const parsed = parseDateString(date)
-  if (!parsed) return 30
-  const [y, m, d] = parsed.split('-').map(Number)
-  return currentManAge({
-    birthYear: y,
-    birthMonth: m,
-    birthDate: d,
-    birthTimeZone: birthTimeZone || 'UTC',
-    now,
-  })
-}
-
-export { clampMessages, buildPersonSeed, getAgeFromBirthDate }
+export { clampMessages, buildPersonSeed }

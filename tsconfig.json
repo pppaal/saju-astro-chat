@@ -50,7 +50,6 @@
   ],
   "exclude": [
     "node_modules",
-    "src/lib/api/openapi/**/*",
     "tmp/**/*",
     "tmp/.next-playwright-calendar/**/*",
     "tmp/.next-playwright-tarot/**/*"

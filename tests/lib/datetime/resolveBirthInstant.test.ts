@@ -16,7 +16,6 @@ import {
   resolveBirthInstant,
   resolveBirthInstantFromDate,
 } from '@/lib/datetime/resolveBirthInstant'
-import { buildBirthInstant } from '@/lib/datetime'
 import { calculateSajuData } from '@/lib/saju/saju'
 import {
   natalToJD,
@@ -95,13 +94,6 @@ describe('resolveBirthInstant — RFC 5545 공백·겹침 규칙', () => {
       resolveBirthInstant({ year: 2021, month: 1, day: 1, hour: 24, minute: 0 }, 'UTC')
     ).toThrow(RangeError)
     expect(() => iso('2021-02-10', 1, 0, 'Bad/Zone')).toThrow(RangeError)
-  })
-
-  it('buildBirthInstant 도 같은 resolver (공백 시각 포함), 잘못된 입력은 Invalid Date', () => {
-    expect(buildBirthInstant('2021-03-14', '02:30', 'America/New_York').toISOString()).toBe(
-      '2021-03-14T07:30:00.000Z'
-    )
-    expect(Number.isNaN(buildBirthInstant('2021-02-30', '01:00', 'UTC').getTime())).toBe(true)
   })
 })
 

@@ -1,7 +1,7 @@
 // src/lib/astrology/foundation/returns.ts
 // Solar Return & Lunar Return 계산
 
-import { ReturnChart, SolarReturnInput, LunarReturnInput, NatalInput, PlanetBase } from './types'
+import { ReturnChart, SolarReturnInput, LunarReturnInput, PlanetBase } from './types'
 import { formatLongitude, normalize360 } from './utils'
 import { calcHouses, inferHouseOf, mapHouseCupsFormatted } from './houses'
 import { getSwisseph } from './ephe'

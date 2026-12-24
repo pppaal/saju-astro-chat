@@ -381,7 +381,6 @@ export const yearReportOutputSchema = z.object({
 })
 
 export type YearReportOutput = z.infer<typeof yearReportOutputSchema>
-export type YearReportChapter = YearReportOutput['chapters'][number]
 
 // ── 저장본 읽기 ──
 

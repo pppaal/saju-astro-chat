@@ -34,25 +34,3 @@ export function normalizeGender(value?: string | null): NormalizedGender | undef
 
   return undefined
 }
-
-function toShortGender(value?: string | null): 'M' | 'F' | undefined {
-  const normalized = normalizeGender(value)
-  if (normalized === 'male') {
-    return 'M'
-  }
-  if (normalized === 'female') {
-    return 'F'
-  }
-  return undefined
-}
-
-export function toLongGender(value?: string | null): 'Male' | 'Female' | undefined {
-  const normalized = normalizeGender(value)
-  if (normalized === 'male') {
-    return 'Male'
-  }
-  if (normalized === 'female') {
-    return 'Female'
-  }
-  return undefined
-}

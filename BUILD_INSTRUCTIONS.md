@@ -1,12 +1,10 @@
 # Build Instructions
 
-Last audited: 2026-05-06 (Asia/Hong_Kong)
-
 This document is the canonical setup and build guide for the current repository state.
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22 (`.nvmrc`)
 - npm 10+
 - PostgreSQL (or Supabase Postgres)
 - Optional: Redis/Upstash, Stripe CLI, Playwright browsers, k6
@@ -90,9 +88,8 @@ npm run test:e2e:smoke:public
 ## Deployment Notes (Vercel)
 
 - Vercel deploys Next.js app (`npm run vercel-build`).
-- AI calls go through `@anthropic-ai/sdk` directly — no separate backend service.
+- AI calls go straight to the Anthropic Messages API over HTTP (`src/lib/llm`); there is no separate backend.
 - Ensure Stripe webhook endpoint points to `/api/webhook/stripe` with `STRIPE_WEBHOOK_SECRET` configured.
-- Demo routes require `DEMO_TOKEN`.
 
 ## Troubleshooting
 
@@ -121,7 +118,7 @@ Symptoms:
 
 Fix:
 
-- Verify `DATABASE_URL` and `DIRECT_DATABASE_URL`
+- Verify `DATABASE_URL` (migrations use the same one, see `prisma.config.ts`)
 - Confirm DB is reachable
 - Re-run `npm run db:status` and `npm run db:migrate`
 
@@ -149,22 +146,3 @@ Fix:
 - confirm `ANTHROPIC_API_KEY` is set and valid
 - check Next.js server logs for Claude API errors
 - verify auth/token headers for protected routes
-
-### Demo routes return 404
-
-Expected behavior when token is missing or invalid.
-
-Fix:
-
-- set `DEMO_TOKEN`
-- pass `?token=...` or header `x-demo-token`
-
-## Verification Snapshot (2026-05-06)
-
-Commands executed during the current documentation audit:
-
-- `npm run docs:check-links` -> pass (8 files)
-- `npx tsc -p tsconfig.json --noEmit` -> 0 errors
-- `npm run lint` -> 0 errors
-- `npx tsx scripts/ops/qa-destiny-three-services.ts --lang=both` -> `PASS=10 WARN=0 FAIL=0`
-- `npx tsx scripts/ops/qa-counselor-questions.ts --lang=both` -> `PASS=42 WARN=0 FAIL=0`

@@ -38,18 +38,6 @@ describe('Payments Prices Module', () => {
     }
   })
 
-  it('should export getCreditPackFromPriceId function', async () => {
-    const { getCreditPackFromPriceId } = await import('@/lib/payments/prices')
-    expect(typeof getCreditPackFromPriceId).toBe('function')
-  })
-
-  it('should return null for unknown credit pack price ID', async () => {
-    const { getCreditPackFromPriceId } = await import('@/lib/payments/prices')
-    const result = getCreditPackFromPriceId('unknown_credit_pack_id')
-
-    expect(result).toBe(null)
-  })
-
   it('should export allowedCreditPackIds function', async () => {
     const { allowedCreditPackIds } = await import('@/lib/payments/prices')
     expect(typeof allowedCreditPackIds).toBe('function')

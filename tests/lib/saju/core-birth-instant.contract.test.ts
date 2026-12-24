@@ -13,22 +13,7 @@
  */
 
 import { describe, it, expect, afterEach, beforeEach } from 'vitest'
-import { buildBirthInstant } from '@/lib/datetime'
 import { calculateSajuData } from '@/lib/saju/saju'
-
-describe('core/birthInstant.buildBirthInstant — UTC instant 빌더', () => {
-  it('KST 출생자 → UTC instant (서버 timezone 무관)', () => {
-    // KST 1990-02-04 07:30 → UTC 1990-02-03 22:30.
-    const instant = buildBirthInstant('1990-02-04', '07:30', 'Asia/Seoul')
-    expect(instant.toISOString()).toBe('1990-02-03T22:30:00.000Z')
-  })
-
-  it('LA 출생자 → UTC instant', () => {
-    // PST = UTC-8 (1990-02 비-DST).
-    const instant = buildBirthInstant('1990-02-03', '22:30', 'America/Los_Angeles')
-    expect(instant.toISOString()).toBe('1990-02-04T06:30:00.000Z')
-  })
-})
 
 describe('서버 timezone 무관 결과 동일성 (S1 회귀)', () => {
   const ORIGINAL_TZ = process.env.TZ

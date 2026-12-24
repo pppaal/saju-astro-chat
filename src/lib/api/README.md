@@ -1,37 +1,13 @@
-# API Library
+# What every API route uses
 
-Last audited: 2026-02-15 (Asia/Seoul)
+- `middleware/`: `withApiMiddleware` wraps a route; `guards.ts` has ready-made rules for who may call
+  it and how often. `context.ts` holds the checks in their order.
+- `errorHandler.ts`: `createErrorResponse`, for routes without the wrapper.
+- `zodValidation/`: input rules, one file per topic. `astrology-validation.ts` and `validator.ts` are
+  older and only kept for the routes that use them. New rules go to `zodValidation/`.
+- `idempotency.ts`, `chargedRefund.ts`: charge once, give back once.
+- `counselorReplayCache.ts`: the same question again gets the stored answer without a new charge.
+- `photoHostAllowlist.ts`: which addresses a stored picture may have.
+- `ApiClient.ts`: `apiFetch`, with which pages call our own routes. `index.ts` is only for pages.
 
-This directory contains shared API infrastructure for Next.js route handlers.
-
-## What This Package Provides
-
-- Guarded route wrappers (`middleware.ts`)
-- Request parsing and validation helpers (`requestParser.ts`, `validation.ts`, `zodValidation/`)
-- Standardized error handling (`errorHandler.ts`)
-- Typed API client for backend calls (`ApiClient.ts`)
-- Response schema helpers (`response-schemas.ts`)
-
-## Core Entry Points
-
-- `middleware.ts`
-- `ApiClient.ts`
-- `validator.ts`
-- `zodValidation/` (`index.ts` re-exports the per-domain schema files)
-- `response-schemas.ts`
-
-## Policy And Usage Docs
-
-- `API_POLICY.md`
-- `ERROR_RESPONSE_GUIDE.md`
-- `USAGE_EXAMPLES.md`
-
-## Current Notes
-
-- Prefer `withApiMiddleware(...)` plus guard presets over manual auth/rate-limit code.
-- Prefer schema-based validation (`@/lib/api/zodValidation`) over ad hoc parsing.
-- Use `ApiClient` helpers for backend calls and SSE proxy workflows.
-
-## Link Fixes
-
-This README no longer references `response-builders.ts` because that file is not present in the current codebase.
+What must not break and how to check it: `docs/CODE_MAP.md` and `docs/code-map/guides/money.md`.

@@ -9,15 +9,11 @@ import {
   getSibsinInterpretation,
   getShinsalInterpretation,
   getElementInterpretation,
-  summarizeTwelveStages,
-  analyzeElementBalance,
   TWELVE_STAGE_INTERPRETATIONS,
   SIBSIN_INTERPRETATIONS,
   ELEMENT_INTERPRETATIONS,
   type TwelveStageType,
   type TwelveStageInterpretation,
-  type SibsinInterpretation,
-  type ShinsalInterpretation,
   type ElementInterpretation,
 } from '@/lib/saju/interpretations'
 
@@ -154,91 +150,6 @@ describe('getElementInterpretation', () => {
   it('화 has 火 hanja', () => {
     const result = getElementInterpretation('화')
     expect(result?.hanja).toBe('火')
-  })
-})
-
-describe('summarizeTwelveStages', () => {
-  it('creates summary from stages', () => {
-    const stages = [
-      { pillar: '년주', stage: '장생' as TwelveStageType },
-      { pillar: '월주', stage: '건록' as TwelveStageType },
-    ]
-    const result = summarizeTwelveStages(stages)
-
-    expect(result).toContain('년주')
-    expect(result).toContain('장생')
-    expect(result).toContain('월주')
-    expect(result).toContain('건록')
-  })
-
-  it('adds 吉 for auspicious stages', () => {
-    const stages = [{ pillar: '일주', stage: '장생' as TwelveStageType }]
-    const result = summarizeTwelveStages(stages)
-
-    expect(result).toContain('(吉)')
-  })
-
-  it('adds 凶 for inauspicious stages', () => {
-    const stages = [{ pillar: '시주', stage: '사' as TwelveStageType }]
-    const result = summarizeTwelveStages(stages)
-
-    expect(result).toContain('(凶)')
-  })
-
-  it('uses | separator between pillars', () => {
-    const stages = [
-      { pillar: '년주', stage: '장생' as TwelveStageType },
-      { pillar: '월주', stage: '목욕' as TwelveStageType },
-    ]
-    const result = summarizeTwelveStages(stages)
-
-    expect(result).toContain('|')
-  })
-
-  it('handles empty array', () => {
-    const result = summarizeTwelveStages([])
-    expect(result).toBe('')
-  })
-})
-
-describe('analyzeElementBalance', () => {
-  it('returns balanced for even distribution', () => {
-    const counts = { 목: 2, 화: 2, 토: 2, 금: 1, 수: 1 }
-    const result = analyzeElementBalance(counts)
-
-    expect(result.balance).toBe('균형')
-    expect(result.interpretation).toContain('고루')
-  })
-
-  it('returns deficient when element is 0', () => {
-    const counts = { 목: 2, 화: 2, 토: 2, 금: 2, 수: 0 }
-    const result = analyzeElementBalance(counts)
-
-    expect(result.balance).toBe('결핍')
-    expect(result.deficient).toBe('수')
-  })
-
-  it('returns dominant when element is high', () => {
-    const counts = { 목: 4, 화: 1, 토: 1, 금: 1, 수: 1 }
-    const result = analyzeElementBalance(counts)
-
-    expect(result.dominant).toBe('목')
-  })
-
-  it('identifies deficient element correctly', () => {
-    const counts = { 목: 0, 화: 2, 토: 2, 금: 2, 수: 2 }
-    const result = analyzeElementBalance(counts)
-
-    expect(result.deficient).toBe('목')
-    expect(result.interpretation).toContain('목')
-  })
-
-  it('returns appropriate interpretation for excess', () => {
-    const counts = { 목: 1, 화: 5, 토: 1, 금: 1, 수: 0 }
-    const result = analyzeElementBalance(counts)
-
-    expect(result.interpretation).toBeDefined()
-    expect(typeof result.interpretation).toBe('string')
   })
 })
 

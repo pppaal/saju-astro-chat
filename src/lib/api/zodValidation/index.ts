@@ -1,20 +1,12 @@
 /**
- * Zod Validation Schemas - Barrel Export
- *
- * All schemas are organized by domain:
- * - common.ts    : Shared primitives (date, time, locale, pagination, helpers)
- *                  + Zod error mapping utilities (createValidationErrorResponse, etc.)
- * - saju.ts      : Saju, Astrology, Destiny Map, Calendar, Compatibility
- * - tarot.ts     : Tarot card and reading schemas
- * - payment.ts   : Checkout, Credits, Stripe webhooks
- * - user.ts      : Auth, Profile, Notification, Feedback, Personality
- * - admin.ts     : Admin stats/monitoring query params (days range)
- *
- * Error Handling Utilities (from common.ts):
- * - formatZodErrors()              : Convert ZodError to ValidationErrorDetail[]
- * - mapZodErrorToCode()            : Map ZodError to appropriate ErrorCode
- * - createValidationErrorResponse(): Create standardized API error response from ZodError
- * - handleZodValidation()          : Helper to process safeParse results
+ * Input rules (zod) for the API routes, one file per topic:
+ * - common.ts  : date, time, time zone, place, gender, language, plus
+ *                createValidationErrorResponse() for the answer when input is wrong
+ * - saju.ts    : saju, astrology, both counselors, city search
+ * - tarot.ts   : draw, read, save and change a tarot reading
+ * - payment.ts : credit packs, checkout, credit check
+ * - user.ts    : profile, saved counselor sessions, push, daily streak, CSP reports
+ * - admin.ts   : number of days shown on admin pages
  */
 
 export * from './common'

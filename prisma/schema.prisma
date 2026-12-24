@@ -697,9 +697,8 @@ model NatalContextCache {
 //   sum(amount where userId=X) ==
 //     UserCredits.bonusCredits + (UserCredits.monthlyCredits - UserCredits.usedCredits)
 //     - 0  (CreditTransaction 가 도입된 시점부터의 변화량만 추적)
-// 백필 스크립트가 deploy 시점까지의 historical GRANT/REFUND 를 채워 넣고,
-// CONSUME 은 deploy 이후만 정확. 자세한 사항은
-// scripts/backfill-credit-transactions.ts 헤더 참조.
+// CONSUME 은 deploy 이후만 정확하다. 그 이전에는 누적 카운터(usedCredits 등)만
+// 있어서 언제 얼마씩 차감됐는지 복원할 수 없고, GRANT/REFUND 만 백필할 수 있었다.
 enum CreditTxnType {
   GRANT
   CONSUME

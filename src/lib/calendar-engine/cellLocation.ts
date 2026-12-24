@@ -26,11 +26,6 @@ export interface CellLocation {
   longitude: number
 }
 
-/** 출생지 셀 위치 — 옵션이 없을 때의 기본(예전 동작). */
-export function birthCellLocation(natal: Pick<NatalContext, 'astro'>): CellLocation {
-  return natal.astro.location
-}
-
 /**
  * 존만 아는 보는 사람(기기 존 · IP 존)의 셀 위치 — 좌표는 그 존의 대표 도시(tzdata zone1970.tab).
  * 넓은 존에서는 시진 경계가 최대 ~40분 어긋날 수 있다(시트는 '대략' 시각만 말한다).

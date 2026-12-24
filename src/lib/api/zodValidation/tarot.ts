@@ -3,7 +3,7 @@
  */
 
 import { z } from 'zod'
-import { dateSchema, localeSchema, chatMessageSchema } from './common'
+import { localeSchema } from './common'
 
 // ============ Tarot Card Schemas ============
 
@@ -23,34 +23,6 @@ export const tarotCardInsightSchema = z.object({
   // 카드별 해석. 장문(특히 한국어) 리딩이 5000 자를 넘어 저장이 통째로
   // 검증 실패(400)하던 회귀 → 넉넉히 상향.
   interpretation: z.string().max(12000),
-})
-
-export const tarotCardSchema = z.object({
-  name: z.string().min(1).max(120),
-  nameKo: z.string().min(1).max(120).optional(),
-  isReversed: z.boolean(),
-  // position은 LLM이 사용자 질문 맥락에 맞춰 직접 명명. 클라이언트는
-  // 더 이상 보내지 않는다 (useTarotInterpretation.ts cardPayload 참고).
-  position: z.string().min(1).max(80).optional(),
-  positionKo: z.string().max(80).optional(),
-  positionMeaning: z.string().max(300).optional(),
-  positionMeaningKo: z.string().max(300).optional(),
-  meaning: z.string().max(500).optional(),
-  meaningKo: z.string().max(500).optional(),
-  keywords: z.array(z.string()).max(8).optional(),
-  keywordsKo: z.array(z.string()).max(8).optional(),
-})
-
-export const tarotCardDetailedSchema = z.object({
-  name: z.string().min(1).max(120).trim(),
-  nameKo: z.string().max(120).trim().optional(),
-  isReversed: z.boolean(),
-  position: z.string().min(1).max(80).trim(),
-  positionKo: z.string().max(80).trim().optional(),
-  meaning: z.string().max(120).optional(),
-  meaningKo: z.string().max(120).optional(),
-  keywords: z.array(z.string().max(50)).max(8).optional(),
-  keywordsKo: z.array(z.string().max(50)).max(8).optional(),
 })
 
 const tarotQuestionProfileFieldSchema = z.object({
@@ -120,10 +92,6 @@ export const tarotSaveRequestSchema = z.object({
   followupTurns: z.array(tarotFollowupTurnSchema).max(20).optional(),
 })
 
-// 보충 카드 (클래리파이어) — 결과 후 "한 장 더 뽑기" 한 장. 저장 후
-// 늦게 채워질 수 있어 PATCH 에서도 동일 schema 사용.
-const tarotClarifierCardSchemaExport = tarotClarifierCardSchema
-
 // PATCH /api/tarot/save/[id] — 저장된 리딩의 보충 카드(clarifierCard)만 부분
 // 업데이트. followupTurns 는 의도적으로 제외 — 그 컬럼의 유일 writer 는 서버의
 // 원자적 append(appendTarotFollowupTurns, /api/tarot/followup)다. PATCH 의
@@ -136,40 +104,6 @@ export const tarotSavePatchSchema = z.object({
 export const tarotQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional().default(10),
   offset: z.coerce.number().int().min(0).optional().default(0),
-})
-
-// 분석 단계에서 추출된 메타데이터 — interpret 단계에 직접 전달해 재추론 비용 절감
-const tarotQuestionMetaSchema = z.object({
-  intent: z.string().max(60).optional(),
-  subject: z.string().max(60).optional(),
-  focus: z.string().max(120).optional(),
-  timeframe: z.string().max(60).optional(),
-  tone: z.string().max(60).optional(),
-  questionType: z.string().max(60).optional(),
-})
-
-export const tarotInterpretRequestSchema = z.object({
-  categoryId: z.string().min(1).max(120),
-  spreadId: z.string().min(1).max(120),
-  spreadTitle: z.string().min(1).max(120),
-  cards: z.array(tarotCardSchema).min(1).max(15),
-  userQuestion: z.string().max(600).optional(),
-  language: z.enum(['ko', 'en']).default('ko'),
-  questionContext: tarotQuestionContextSchema.optional(),
-  questionMeta: tarotQuestionMetaSchema.optional(),
-})
-
-export type TarotInterpretRequest = z.infer<typeof tarotInterpretRequestSchema>
-
-export const tarotInterpretEnhancedRequestSchema = z.object({
-  categoryId: z.string().min(1).max(120).trim(),
-  spreadId: z.string().min(1).max(120).trim(),
-  spreadTitle: z.string().min(1).max(120).trim(),
-  cards: z.array(tarotCardDetailedSchema).min(1).max(15),
-  userQuestion: z.string().max(600).trim().optional(),
-  language: z.enum(['ko', 'en']).optional(),
-  birthdate: dateSchema.optional(),
-  moonPhase: z.string().min(2).max(40).trim().optional(),
 })
 
 export const tarotDrawSchema = z.object({
@@ -210,62 +144,4 @@ export const tarotInterpretStreamSchema = z.object({
   // 완성 리딩을 이 키로 캐시에 저장해 두면, 사용자가 돌아왔을 때 result
   // 엔드포인트로 복원한다. 로그인 사용자만 캐시(게스트는 보관 안 함).
   turnId: z.string().max(80).optional(),
-})
-
-export const tarotChatRequestSchema = z.object({
-  messages: z.array(chatMessageSchema).min(1).max(50),
-  context: z.object({
-    spread_title: z.string().max(200).trim(),
-    category: z.string().max(100).trim(),
-    cards: z
-      .array(
-        z.object({
-          position: z.string().max(200).trim(),
-          name: z.string().max(200).trim(),
-          isReversed: z.boolean().optional(),
-          is_reversed: z.boolean().optional(),
-          meaning: z.string().max(2000).trim(),
-          keywords: z.array(z.string().max(100)).max(20).optional(),
-        })
-      )
-      .min(1)
-      .max(15),
-    overall_message: z.string().max(10000),
-    guidance: z.string().max(5000),
-  }),
-  language: z.enum(['ko', 'en']).optional(),
-})
-
-export const tarotChatStreamRequestSchema = tarotChatRequestSchema.extend({
-  counselor_id: z.string().max(200).trim().optional(),
-  counselor_style: z.string().max(200).trim().optional(),
-})
-
-export const tarotAnalyzeQuestionSchema = z.object({
-  question: z.string().min(1, 'Question is required').max(500, 'Question too long (max 500)'),
-  language: z.enum(['ko', 'en']).default('ko'),
-})
-
-// ============ Couple Tarot Reading Schemas ============
-
-export const coupleTarotReadingPostSchema = z.object({
-  connectionId: z.string().min(1).max(200).trim(),
-  spreadId: z.string().min(1).max(120).trim(),
-  spreadTitle: z.string().max(120).trim().optional(),
-  // 표준 저장(line 100)과 동일하게 1~20 장으로 제한 — 직전엔 상한이 없어
-  // 임의 크기 배열을 커플 리딩으로 영속화할 수 있었다(방어).
-  cards: z.array(tarotCardSaveSchema).min(1).max(20),
-  question: z.string().max(600).trim().optional(),
-  overallMessage: z.string().max(10000).optional(),
-  cardInsights: z.array(tarotCardInsightSchema).optional(),
-  guidance: z.string().max(5000).optional(),
-  affirmation: z.string().max(500).optional(),
-})
-
-export const coupleTarotReadingDeleteSchema = z.object({
-  readingId: z.string().min(1).max(200).trim(),
-})
-
-export const coupleTarotReadingQuerySchema = z.object({
-  connectionId: z.string().min(1).max(200).trim().optional(),
 })

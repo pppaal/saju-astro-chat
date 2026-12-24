@@ -68,43 +68,6 @@ vi.mock('@/lib/request-ip', () => ({
   getClientIp: vi.fn().mockReturnValue('127.0.0.1'),
 }))
 
-vi.mock('@/lib/api/zodValidation', () => ({
-  referralClaimRequestSchema: {
-    safeParse: vi.fn((data: any) => {
-      if (!data.code || typeof data.code !== 'string' || data.code.trim().length === 0) {
-        return {
-          success: false,
-          error: { issues: [{ message: 'Code is required', path: ['code'] }] },
-        }
-      }
-      if (data.code.length > 50) {
-        return {
-          success: false,
-          error: { issues: [{ message: 'Code too long', path: ['code'] }] },
-        }
-      }
-      return { success: true, data: { code: data.code.trim() } }
-    }),
-  },
-  referralValidateQuerySchema: {
-    safeParse: vi.fn((data: any) => {
-      if (!data.code || typeof data.code !== 'string' || data.code.trim().length === 0) {
-        return {
-          success: false,
-          error: { issues: [{ message: 'Code is required', path: ['code'] }] },
-        }
-      }
-      if (data.code.length > 50) {
-        return {
-          success: false,
-          error: { issues: [{ message: 'Code too long', path: ['code'] }] },
-        }
-      }
-      return { success: true, data: { code: data.code } }
-    }),
-  },
-}))
-
 // Mock middleware with passthrough pattern
 vi.mock('@/lib/api/middleware', () => ({
   withApiMiddleware: vi.fn((handler: any, _options: any) => {

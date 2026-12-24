@@ -8,7 +8,6 @@ import {
   getRecentPairs,
   getLatestPair,
   pushRecentPair,
-  removeRecentPair,
   type RecentPairPerson,
 } from '@/app/compatibility/lib/recentPairs'
 
@@ -64,15 +63,6 @@ describe('recentPairs', () => {
     const list = getRecentPairs()
     expect(list).toHaveLength(5)
     expect(list[0].persons[0].name).toBe('g') // 가장 최근
-  })
-
-  it('removeRecentPair 로 특정 페어 제거', () => {
-    pushRecentPair(pair('A', 'B'))
-    pushRecentPair(pair('C', 'D'))
-    removeRecentPair(pair('A', 'B'))
-    const list = getRecentPairs()
-    expect(list).toHaveLength(1)
-    expect(list[0].persons[0].name).toBe('C')
   })
 
   it('손상된 JSON / 배열 아님 / 스키마 불일치는 걸러냄', () => {

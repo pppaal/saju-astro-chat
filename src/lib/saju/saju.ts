@@ -603,7 +603,7 @@ export function calculateSajuData(
 
     // unse 구조 (baseAllDataPrompt.ts가 기대하는 형식). 옛 unse.monthly(양력월 라벨 12칸)는
     // 2026-11 삭제 — 양력월 m 을 사주월 m(寅=1)으로 퉁쳐 12칸 모두 한 달 앞 간지였고
-    // (재감사 TP-10) 읽는 곳도 없었다. 월운은 절기 기준 getMonthPillarForDate(currentUnse,
+    // (재감사 TP-10) 읽는 곳도 없었다. 월운은 절기 기준 periodPillars.pillarsForLocalDate(currentUnse,
     // 캘린더) 또는 /api/saju 의 wolun(unse.getMonthlyCycles)을 쓴다.
     const unse = {
       daeun: daeWoonList.map((d) => ({
@@ -675,8 +675,4 @@ export function calculateSajuData(
  * 산술은 cycles.ts(single source) 로 위임. 아래 export 는 BC(테스트·옛 호출자)
  * 유지를 위한 thin re-export — 출력 byte 동일.
  */
-export {
-  getAnnualCycles,
-  getSajuMonthlyCycles as getMonthlyCycles,
-  getIljinCalendar,
-} from './cycles'
+export { getAnnualCycles, getIljinCalendar } from './cycles'

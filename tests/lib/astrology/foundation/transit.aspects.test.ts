@@ -2,11 +2,11 @@
 // tests/lib/astrology/foundation/transit.aspects.test.ts
 //
 // 기존 transit.test.ts 는 calculateTransitChart 만 덮는다. 여기서는
-// findTransitAspects / findMajorTransits / determineApplying(간접) 의
+// findTransitAspects / determineApplying(간접) 의
 // 미커버 분기를 *순수 함수* 로 직접 단정한다. swisseph 불필요 —
 // Chart 객체를 고정 숫자로 만들어 넣는다. (전역 ephe mock 은 영향 없음.)
 import { describe, it, expect } from 'vitest'
-import { findTransitAspects, findMajorTransits } from '@/lib/astrology/foundation/transit'
+import { findTransitAspects } from '@/lib/astrology/foundation/transit'
 import type { Chart, PlanetBase } from '@/lib/astrology/foundation/types'
 
 function planet(name: string, longitude: number, speed: number, house = 1): PlanetBase {
@@ -169,37 +169,5 @@ describe('findTransitAspects — 분기 커버', () => {
       (a) => a.type === 'conjunction'
     )!
     expect(hit.isApplying).toBe(false)
-  })
-})
-
-describe('findMajorTransits — 외행성→내행성 필터', () => {
-  it('keeps outer-planet transits to inner points / 외행성→내행성만 유지', () => {
-    const transit = chart([
-      planet('Saturn', 100, 0.03), // outer → natal Sun (inner) : kept
-      planet('Mercury', 200, 1.0), // inner → natal Mars (inner): dropped (not outer)
-    ])
-    const natal = chart([planet('Sun', 100, 1.0), planet('Mars', 200, 1.0)])
-    const majors = findMajorTransits(transit, natal)
-    expect(majors.length).toBeGreaterThan(0)
-    expect(
-      majors.every((a) =>
-        ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'].includes(a.transitPlanet)
-      )
-    ).toBe(true)
-    expect(majors.some((a) => a.transitPlanet === 'Mercury')).toBe(false)
-  })
-
-  it('drops outer-to-outer transits (natal point not inner) / 외행성→외행성 제외', () => {
-    const transit = chart([planet('Saturn', 100, 0.03)])
-    const natal = chart([planet('Jupiter', 100, 0.08)]) // Jupiter is not in innerPoints
-    const majors = findMajorTransits(transit, natal)
-    expect(majors.length).toBe(0)
-  })
-
-  it('passes orbMultiplier through / orbMultiplier 전달', () => {
-    const transit = chart([planet('Pluto', 104, 0.01)])
-    const natal = chart([planet('Sun', 100, 1.0)])
-    expect(findMajorTransits(transit, natal, 1.0).length).toBeGreaterThan(0)
-    expect(findMajorTransits(transit, natal, 0.3).length).toBe(0)
   })
 })

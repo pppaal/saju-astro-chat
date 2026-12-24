@@ -116,13 +116,6 @@ export function getCreditPackDiscount(packId: CreditPackType): number {
 }
 
 /**
- * Get all credit pack IDs
- */
-export function getAllCreditPackIds(): CreditPackType[] {
-  return Object.keys(CREDIT_PACKS) as CreditPackType[]
-}
-
-/**
  * Format price for display
  */
 export function formatPrice(

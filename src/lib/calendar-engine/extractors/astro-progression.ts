@@ -22,10 +22,8 @@ import { aspectFlowLine, pointKo } from '../data/astroFlow'
  * 활성 윈도우: 진행 달은 1달에 약 1° 움직이므로 한 어스펙트가 ±2~3개월 활성.
  * 진행 태양/수성/금성/화성은 1년에 약 1° → 한 어스펙트가 수개월~1년 이상 활성.
  *
- * 주: foundation 의 `findProgressedMoonAspects` 는 angle ≤ 3° 으로만 필터해
- * conjunction 만 정상 동작 → 마이너 어스펙트는 절대 노출되지 않는다. 따라서
- * 진행 달은 다른 호출자 영향 없이 이 추출기에서 inline 으로 진행달 → 본명 행성
- * 각도를 직접 계산해 메이저+마이너로 분류한다.
+ * 주: 진행 달은 이 추출기에서 inline 으로 진행달 → 본명 행성 각도를 직접 계산해
+ * 메이저+마이너로 분류한다.
  */
 
 // 진행 달은 기존 orb 유지 — 변별력 보존 (이전 동작 호환)
@@ -115,8 +113,7 @@ const astroProgressionExtractor: SignalExtractor = {
       const monthKey = cursor.toISOString().slice(0, 7)
 
       // 1) 진행 달 → 본명 어스펙트 (메이저 5종 + 마이너 5종)
-      // foundation 의 findProgressedMoonAspects 는 angle ≤ 3° 만 필터해 conjunction
-      // 만 노출 → 마이너가 절대 surface 되지 않으므로 여기서 inline 으로 계산한다.
+      // 진행달 → 본명 행성 각도를 여기서 직접 계산한다.
       const progressedMoon = progressed.planets.find((p) => p.name === 'Moon')
       const natalPlanets = natal.astro.chart.planets ?? []
       if (progressedMoon) {
@@ -198,8 +195,7 @@ const astroProgressionExtractor: SignalExtractor = {
 /**
  * 진행 차트의 한 행성과 본명 차트(행성 + ASC + MC) 사이의 메이저 어스펙트 검사.
  *
- * `findProgressedMoonAspects` 가 raw 각도만 돌려주는 것과 달리, 여기서는 5개의
- * 메이저 어스펙트(conjunction/sextile/square/trine/opposition) 를 직접 분류하여
+ * 5개의 메이저 어스펙트(conjunction/sextile/square/trine/opposition) 를 직접 분류하여
  * 행성별 orb 안의 어스펙트만 반환한다.
  */
 function findProgressedPlanetAspects(

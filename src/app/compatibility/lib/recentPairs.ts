@@ -85,14 +85,3 @@ export function pushRecentPair(persons: [RecentPairPerson, RecentPairPerson]): v
     // localStorage quota / private mode — silently skip.
   }
 }
-
-export function removeRecentPair(persons: [RecentPairPerson, RecentPairPerson]): void {
-  if (!isBrowser()) return
-  try {
-    const key = pairKey({ persons, lastUsedAt: 0 })
-    const filtered = getRecentPairs().filter((p) => pairKey(p) !== key)
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered))
-  } catch {
-    /* ignore */
-  }
-}

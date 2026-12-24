@@ -20,7 +20,7 @@ Keep the repository readable by separating long-lived source from disposable exe
 
 Root should contain only:
 
-- project entry docs such as `README.md`, `BUILD_INSTRUCTIONS.md`, `OVERVIEW.md`, `ROADMAP.md`
+- project entry docs such as `README.md`, `BUILD_INSTRUCTIONS.md`, `OVERVIEW.md`, `CONTRIBUTING.md`
 - platform and toolchain config
 - deployment manifests
 

@@ -69,7 +69,6 @@ export interface PublishAdapter {
 }
 
 // Threads 게시글 문자 상한(공식 500). 안전 여백으로 480 을 실사용 상한으로.
-export const THREADS_MAX_CHARS = 500
 const THREADS_SAFE_CHARS = 480
 // 쓰레드는 해시태그 도배가 스팸처럼 보인다(인스타 문법). 태그는 최대 1개만
 // 남긴다 — 인스타는 발행 시점에 3~5개로 정리된 태그(publish/tags.ts)를 composeText 가

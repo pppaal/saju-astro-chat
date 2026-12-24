@@ -14,7 +14,6 @@ import {
   calDate,
   calRange,
   findNextUp,
-  stretchAt,
   type YearCalendar,
   type YearCalendarFacts,
 } from '@/lib/destiny/yearReport/calendarModel'
@@ -302,13 +301,11 @@ describe('buildYearCalendar — viewer time zone and now', () => {
     expect({ ...a, asOf: null, nextUp: null }).toEqual({ ...cal('A'), asOf: null, nextUp: null })
   })
 
-  it('findNextUp / stretchAt', () => {
+  it('findNextUp', () => {
     const c = cal('A')
     expect(findNextUp(c, '2027-01-20')).toMatchObject({ ref: 'cv1', now: false })
     expect(findNextUp(c, '2027-09-20')).toMatchObject({ kind: 'call', ref: 'dv1', now: false })
     expect(findNextUp(c, '2028-02-10')).toBeNull()
-    expect(stretchAt(c, '2027-10-10')).toBe('dv1')
-    expect(stretchAt(c, '2027-05-20')).toBeNull()
   })
 })
 

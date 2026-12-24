@@ -7,17 +7,12 @@
 import type {
   FiveElement,
   YinYang,
-  CalendarType,
   SibsinKind,
   StemBranchInfo,
-  DayMaster,
-  PillarGanjiData,
-  JijangganSlot,
   JijangganData,
   PillarData,
   SajuPillars,
   SimplePillar,
-  SajuPillarsInput,
   PillarKind,
   RelationHit,
   TwelveStage,
@@ -28,7 +23,6 @@ import type {
   YeonunData,
   WolunData,
   IljinData,
-  SajuFacts,
 } from '@/lib/saju/types'
 
 describe('FiveElement type', () => {
@@ -77,13 +71,6 @@ describe('YinYang type', () => {
   it('음 represents yin (passive/negative)', () => {
     const yin: YinYang = '음'
     expect(yin).toBe('음')
-  })
-})
-
-describe('CalendarType type', () => {
-  it('has solar and lunar', () => {
-    const types: CalendarType[] = ['solar', 'lunar']
-    expect(types).toHaveLength(2)
   })
 })
 
@@ -491,77 +478,6 @@ describe('IljinData interface (Daily fortune)', () => {
     expect(iljin.month).toBe(1)
     expect(iljin.day).toBe(15)
     expect(iljin.isCheoneulGwiin).toBe(true)
-  })
-})
-
-describe('SajuFacts interface', () => {
-  it('has required dayMaster, sibsin, shinsal', () => {
-    const facts: SajuFacts = {
-      dayMaster: '갑목',
-      sibsin: ['비견', '식신', '정재'],
-      shinsal: ['역마', '화개'],
-    }
-
-    expect(facts.dayMaster).toBe('갑목')
-    expect(facts.sibsin).toContain('비견')
-    expect(facts.shinsal).toContain('역마')
-  })
-
-  it('can have optional elementStats', () => {
-    const facts: SajuFacts = {
-      dayMaster: '갑목',
-      sibsin: [],
-      shinsal: [],
-      elementStats: {
-        목: 0.3,
-        화: 0.2,
-        토: 0.1,
-        금: 0.2,
-        수: 0.2,
-      },
-    }
-
-    expect(facts.elementStats?.['목']).toBe(0.3)
-  })
-
-  it('can have optional yinYangRatio', () => {
-    const facts: SajuFacts = {
-      dayMaster: '갑목',
-      sibsin: [],
-      shinsal: [],
-      yinYangRatio: { yin: 0.4, yang: 0.6 },
-    }
-
-    expect(facts.yinYangRatio?.yin).toBe(0.4)
-    expect(facts.yinYangRatio?.yang).toBe(0.6)
-  })
-
-  it('can have optional unse data', () => {
-    const facts: SajuFacts = {
-      dayMaster: '갑목',
-      sibsin: [],
-      shinsal: [],
-      unse: {
-        대운: '을축',
-        세운: '갑진',
-        월운: '병인',
-        일운: '경오',
-      },
-    }
-
-    expect(facts.unse?.대운).toBe('을축')
-    expect(facts.unse?.세운).toBe('갑진')
-  })
-
-  it('can have optional fateIndex', () => {
-    const facts: SajuFacts = {
-      dayMaster: '갑목',
-      sibsin: [],
-      shinsal: [],
-      fateIndex: 75,
-    }
-
-    expect(facts.fateIndex).toBe(75)
   })
 })
 

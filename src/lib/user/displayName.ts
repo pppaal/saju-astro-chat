@@ -59,11 +59,3 @@ export async function getUserDisplayName(
     return null
   }
 }
-
-// AI 시스템 컨텍스트에 주입할 표준 호명 디렉티브 (한/영 공용 폼).
-export function buildCallerDirective(name: string | null, language: 'ko' | 'en'): string {
-  if (!name) return ''
-  return language === 'ko'
-    ? `# 호출자\n${name} — 한국어로 답할 때 '${name}님'으로 정중히 호명하라.\n`
-    : `# Caller\n${name} — address as 'Hi ${name},' naturally.\n`
-}

@@ -13,7 +13,7 @@
 // 본명 차트 평생 계산 시 최초 1회만 발생, 이후 캐시 hit.
 
 import { Chart, ZodiacKo } from './types'
-import { shortestAngle, formatLongitude, ZODIAC_SIGNS } from './utils'
+import { shortestAngle, formatLongitude } from './utils'
 import { getSwisseph } from './ephe'
 import { extractSwissLongitude, getSwissEphFlags, findHouseForLongitude } from './shared'
 import { logger } from '@/lib/logger'
@@ -335,16 +335,6 @@ export function getUpcomingEclipses(fromDate: Date = new Date(), count: number =
 }
 
 /**
- * 특정 사인의 이클립스 가져오기 (기본 수명 윈도우 기준).
- */
-export function getEclipsesInSign(sign: ZodiacKo, startDate?: Date, endDate?: Date): Eclipse[] {
-  const range = !startDate || !endDate ? defaultLifespanRange() : null
-  const start = startDate ?? range!.start
-  const end = endDate ?? range!.end
-  return getEclipsesBetween(start, end).filter((eclipse) => eclipse.sign === sign)
-}
-
-/**
  * 모든 이클립스 데이터 가져오기 (기본 수명 윈도우 기준).
  * 이전 동기 시그니처 유지 — 캐시 hit 시 즉시 반환, miss 시 ~500 swisseph 콜.
  */
@@ -454,23 +444,6 @@ function getEclipseInterpretation(
   const meaning = planetMeanings[planet] || '중요한 변화의 시기'
 
   return `${baseInterpretation} ${meaning}.`
-}
-
-/**
- * 이클립스 축(Eclipse Axis) 분석
- * 이클립스는 항상 반대 사인 축에서 발생합니다.
- */
-export function getEclipseAxis(eclipse: Eclipse): {
-  primary: ZodiacKo
-  opposite: ZodiacKo
-} {
-  const signIndex = ZODIAC_SIGNS.indexOf(eclipse.sign)
-  const oppositeIndex = (signIndex + 6) % 12
-
-  return {
-    primary: eclipse.sign,
-    opposite: ZODIAC_SIGNS[oppositeIndex],
-  }
 }
 
 /**

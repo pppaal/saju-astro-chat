@@ -10,11 +10,11 @@
 // This suite proves the migration is BYTE-IDENTICAL: a brute-force grid of
 // two-chart planet pairs is run through (a) a faithful re-implementation of the
 // OLD inline findAspectBetween and (b) the NEW synastry engine (exercised via
-// the public calculateSynastry / findSynastryAspects). For every accepted pair
+// the public calculateSynastry). For every accepted pair
 // the reported aspect type, orb and score must match exactly, and the synastry
 // output must NOT carry an `applying` field (synastry never reported one).
 import { describe, it, expect } from 'vitest'
-import { calculateSynastry, findSynastryAspects } from '@/lib/astrology/foundation/synastry'
+import { calculateSynastry } from '@/lib/astrology/foundation/synastry'
 import { shortestAngle } from '@/lib/astrology/foundation/utils'
 import type {
   AspectHit,
@@ -159,55 +159,6 @@ function oldSynastryAspects(chartA: Chart, chartB: Chart): AspectHit[] {
 }
 
 describe('synastry-aspect-unify: NEW engine is byte-identical to the OLD inline logic', () => {
-  // Brute-force a dense grid of A/B longitudes. Single-planet charts keep the
-  // mapping trivial and exercise every aspect window + reject region.
-  it('brute-force grid: type, orb and score match exactly across all pairs', () => {
-    let comparedAccepted = 0
-    let comparedNull = 0
-
-    for (let la = 0; la < 360; la += 3) {
-      for (let lb = 0; lb < 360; lb += 7) {
-        const pA = planet('A', la)
-        const pB = planet('B', lb)
-
-        const oldHit = oldFindAspectBetween(pA, pB)
-
-        // Drive the NEW engine through the public API with single-planet charts
-        // and read back the one A->B aspect (if any).
-        const chartA = chart([pA])
-        const chartB = chart([pB])
-        const newHits = findSynastryAspects(chartA, chartB).filter(
-          (h) => h.from.name === 'A' && h.to.name === 'B'
-        )
-
-        if (oldHit === null) {
-          comparedNull++
-          expect(newHits).toHaveLength(0)
-          continue
-        }
-
-        comparedAccepted++
-        expect(newHits).toHaveLength(1)
-        const newHit = newHits[0]
-        // Aspect type identical.
-        expect(newHit.type).toBe(oldHit.type)
-        // Orb identical to full float precision (NOT just close).
-        expect(newHit.orb).toBe(oldHit.orb)
-        // Score identical to full float precision.
-        expect(newHit.score).toBe(oldHit.score)
-        // Synastry never reported an `applying` flag — it must stay absent.
-        expect('applying' in newHit).toBe(false)
-        // from/to payload identical.
-        expect(newHit.from).toEqual(oldHit.from)
-        expect(newHit.to).toEqual(oldHit.to)
-      }
-    }
-
-    // Sanity: the grid actually covered both branches.
-    expect(comparedAccepted).toBeGreaterThan(0)
-    expect(comparedNull).toBeGreaterThan(0)
-  })
-
   it('full calculateSynastry aspect array is byte-identical (multi-planet charts)', () => {
     const chartA = chart([
       planet('Sun', 10),
@@ -238,26 +189,6 @@ describe('synastry-aspect-unify: NEW engine is byte-identical to the OLD inline 
     for (const a of result.aspects) {
       expect('applying' in a).toBe(false)
     }
-  })
-
-  it('orb-boundary cases score 0 exactly, like the old engine', () => {
-    // conjunction at exactly 8deg (maxOrb 8) -> orb 8, score 1 - 8/8 = 0.
-    const chartA = chart([planet('A', 0)])
-    const chartB = chart([planet('B', 8)])
-    const hits = findSynastryAspects(chartA, chartB).filter(
-      (h) => h.from.name === 'A' && h.to.name === 'B'
-    )
-    expect(hits).toHaveLength(1)
-    expect(hits[0].type).toBe('conjunction')
-    expect(hits[0].orb).toBe(8)
-    expect(hits[0].score).toBe(0)
-
-    // Just past the boundary -> no aspect (8.0001deg > 8).
-    const chartB2 = chart([planet('B', 8.0001)])
-    const none = findSynastryAspects(chartA, chartB2).filter(
-      (h) => h.from.name === 'A' && h.to.name === 'B'
-    )
-    expect(none).toHaveLength(0)
   })
 
   it('synastry score totals are unchanged (harmony/tension/total derived from same scores)', () => {

@@ -137,11 +137,6 @@ const ANGLE_POINTS: ReadonlySet<string> = new Set([
   'IC',
 ])
 
-/** 본명 달로 가는 트랜짓인가(트랜짓 행성 → 본명 점 순서의 evidence.planets). */
-export function isTransitToNatalMoon(s: ActiveSignal): boolean {
-  return s.source === 'astro' && s.kind === 'transit' && s.evidence?.planets?.[1] === 'Moon'
-}
-
 /**
  * 본명 달 위치에 기대는 점성 신호인가 — 출생시각 미상이면 뺀다(본명 달이 ~6.5° 불확실).
  *  · transit(트랜짓 · 월교점): 본명 점 = planets[1]
@@ -534,9 +529,6 @@ export function makeOptionsKey(options: CalendarBuildOptions = {}): string {
   const json = JSON.stringify(canonical, keys)
   return createHash('sha1').update(json).digest('hex').slice(0, 16)
 }
-
-export type { ActiveSignal, CalendarCell, CalendarRange, CalendarBuildOptions } from './types'
-export type { NatalContext } from './context/types'
 
 /**
  * Test-only surface for the pure, deterministic day/hour bucketing.

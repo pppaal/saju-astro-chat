@@ -12,7 +12,6 @@ export const DECK_STYLES = [
   'minimal',
 ] as const
 export type DeckStyle = (typeof DECK_STYLES)[number]
-export type CardColor = DeckStyle // Alias for backward compatibility
 
 export interface DeckStyleInfo {
   id: DeckStyle
@@ -279,38 +278,6 @@ export interface TarotTheme {
 
 // Premium Interpretation Types (Tier 4-6)
 
-export interface BirthCardInfo {
-  primary_card: string
-  korean: string
-  life_path: number
-  traits: string[]
-  shadow: string
-}
-
-export interface YearCardInfo {
-  year_card: string
-  year_card_korean: string
-  personal_year: number
-  theme: string
-}
-
-export interface PersonalizationData {
-  birth_card?: BirthCardInfo
-  year_card?: YearCardInfo
-  personal_connections: string[]
-}
-
-export interface NarrativeData {
-  opening_hook: string
-  resolution: string
-  card_transitions: string[]
-  arc_structure: string
-  tone: {
-    mood: string
-    keywords: string[]
-  }
-}
-
 export interface CardInsight {
   position: string
   card_name: string
@@ -327,17 +294,4 @@ export interface CardInsight {
     spiritual: string
     action: string
   }
-}
-
-export interface TarotInterpretationResult {
-  overall_message: string
-  card_insights: CardInsight[]
-  guidance: string
-  affirmation: string
-  combinations: string[]
-  followup_questions: string[]
-  fallback?: boolean
-  // Premium fields (Tier 4-6)
-  personalization?: PersonalizationData
-  narrative?: NarrativeData
 }

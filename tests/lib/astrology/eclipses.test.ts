@@ -25,8 +25,6 @@ import {
   getAllEclipses,
   getEclipsesBetween,
   getUpcomingEclipses,
-  getEclipsesInSign,
-  getEclipseAxis,
 } from '@/lib/astrology/foundation/eclipses'
 import type { Eclipse, EclipseImpact } from '@/lib/astrology/foundation/eclipses'
 
@@ -115,77 +113,6 @@ describeRealEphemeris('getUpcomingEclipses', () => {
   it('defaults to 4 eclipses if count not specified', () => {
     const eclipses = getUpcomingEclipses(new Date('2020-01-01'))
     expect(eclipses.length).toBeLessThanOrEqual(4)
-  })
-})
-
-describeRealEphemeris('getEclipsesInSign', () => {
-  it('filters eclipses by zodiac sign', () => {
-    const ariesEclipses = getEclipsesInSign('Aries')
-
-    ariesEclipses.forEach((eclipse) => {
-      expect(eclipse.sign).toBe('Aries')
-    })
-  })
-
-  it('returns empty array for signs with no eclipses in data', () => {
-    // Note: This might not be truly empty depending on data
-    const result = getEclipsesInSign('Aries')
-    expect(Array.isArray(result)).toBe(true)
-  })
-
-  it('can find Taurus eclipses', () => {
-    const taurusEclipses = getEclipsesInSign('Taurus')
-    expect(taurusEclipses.length).toBeGreaterThan(0)
-  })
-})
-
-describeRealEphemeris('getEclipseAxis', () => {
-  it('returns primary and opposite signs', () => {
-    const eclipse: Eclipse = {
-      type: 'solar',
-      date: '2025-04-08',
-      longitude: 19.22,
-      sign: 'Aries',
-      degree: 19,
-      description: 'Test eclipse',
-    }
-
-    const axis = getEclipseAxis(eclipse)
-
-    expect(axis).toHaveProperty('primary')
-    expect(axis).toHaveProperty('opposite')
-    expect(axis.primary).toBe('Aries')
-    expect(axis.opposite).toBe('Libra')
-  })
-
-  it('correctly calculates opposite for Taurus', () => {
-    const eclipse: Eclipse = {
-      type: 'lunar',
-      date: '2022-11-08',
-      longitude: 46.02,
-      sign: 'Taurus',
-      degree: 16,
-      description: 'Test eclipse',
-    }
-
-    const axis = getEclipseAxis(eclipse)
-    expect(axis.primary).toBe('Taurus')
-    expect(axis.opposite).toBe('Scorpio')
-  })
-
-  it('correctly calculates opposite for Scorpio', () => {
-    const eclipse: Eclipse = {
-      type: 'lunar',
-      date: '2022-05-16',
-      longitude: 235.7,
-      sign: 'Scorpio',
-      degree: 25,
-      description: 'Test eclipse',
-    }
-
-    const axis = getEclipseAxis(eclipse)
-    expect(axis.primary).toBe('Scorpio')
-    expect(axis.opposite).toBe('Taurus')
   })
 })
 

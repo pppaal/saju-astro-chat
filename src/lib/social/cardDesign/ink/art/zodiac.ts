@@ -62,20 +62,6 @@ export const ANIMAL_ELEMENT: Record<Animal, Element> = {
   dog: 'earth',
   pig: 'water',
 }
-export const ANIMAL_LABEL: Record<Animal, string> = {
-  rat: 'Rat',
-  ox: 'Ox',
-  tiger: 'Tiger',
-  rabbit: 'Rabbit',
-  dragon: 'Dragon',
-  snake: 'Snake',
-  horse: 'Horse',
-  goat: 'Goat',
-  monkey: 'Monkey',
-  rooster: 'Rooster',
-  dog: 'Dog',
-  pig: 'Pig',
-}
 
 const ART: Record<Animal, AnimalArt> = {
   rat: RAT,

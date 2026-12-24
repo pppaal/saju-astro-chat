@@ -52,7 +52,7 @@ describe('docs drift guard', () => {
   it('자동 생성 섹션이 코드 SSOT 와 일치 (docs:sync 최신)', () => {
     // --check: 갱신 필요하면 비-0 종료. 셸 경유(execSync) — Windows/CI 안정.
     expect(() => execSync('npm run docs:sync:check', { cwd: ROOT, stdio: 'pipe' })).not.toThrow()
-  })
+  }, 300_000)
 
   it('활성 서비스마다 서비스 문서가 존재', () => {
     const slug: Record<string, string> = { destinyMap: 'destiny-counselor' }

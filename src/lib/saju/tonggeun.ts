@@ -1,10 +1,9 @@
 // src/lib/Saju/tonggeun.ts
-// 통근(通根), 투출(透出), 회국(會局) 계산 모듈
+// 통근(通根)·득령(得令) 계산 모듈
 // 일간 및 오행의 실제 힘을 정밀하게 계산
 
 import { FiveElement, SajuPillarsInput, MaybeTimeless } from './types'
 import { JIJANGGAN, BRANCH_ELEMENT_KO } from './constants' // 월지 → 오행: 정본 파생 표(D8)
-import { THREE_HARMONY, DIRECTIONAL_HARMONY } from './relationTables'
 import { getStemElement } from './stemBranchUtils'
 import { JIJANGGAN_WEIGHTS } from './strengthScore'
 
@@ -28,31 +27,6 @@ export interface TonggeunResult {
 }
 
 /**
- * 투출 결과
- */
-export interface TuechulResult {
-  branch: string
-  pillar: 'year' | 'month' | 'day' | 'time'
-  hiddenStems: Array<{
-    stem: string
-    type: '정기' | '중기' | '여기'
-    transparent: boolean // 천간에 투출되었는지
-    transparentPillar?: 'year' | 'month' | 'day' | 'time'
-  }>
-}
-
-/**
- * 회국 결과
- */
-export interface HoegukResult {
-  type: '삼합' | '방합' | '반합'
-  branches: string[]
-  resultElement: FiveElement
-  complete: boolean // 완전한 합인지
-  strength: number // 회국 강도 (0-100)
-}
-
-/**
  * 득령 결과
  */
 export interface DeukryeongResult {
@@ -67,7 +41,7 @@ export interface DeukryeongResult {
 
 /**
  * 지장간 강도 — 정기 > 중기 > 여기.
- * CONVENTIONS §6 의 강약·통근 행(strengthScore.JIJANGGAN_WEIGHTS 0.60/0.25/0.15)을
+ * CONVENTIONS §6 의 통근 행(strengthScore.JIJANGGAN_WEIGHTS 0.60/0.25/0.15)을
  * 정기 = 100 으로 정규화해 쓴다(정기 100 · 중기 42 · 여기 25) — 통근력 0~200 스케일과
  * 그 임계(100 단단 / 50 뚜렷)는 그대로. 예전 100/60/30 은 §6 이 금지한 *제3의
  * 가중치*였다(엔진 감사 F8).
@@ -159,187 +133,6 @@ export function calculateTonggeun(
   }
 }
 
-// ============ 투출 계산 ============
-
-/**
- * 지지의 지장간이 천간에 투출되었는지 확인
- */
-export function calculateTuechul(pillars: SajuPillarsInput): TuechulResult[] {
-  const results: TuechulResult[] = []
-  const allStems = [
-    { stem: pillars.year.stem, pillar: 'year' as const },
-    { stem: pillars.month.stem, pillar: 'month' as const },
-    { stem: pillars.day.stem, pillar: 'day' as const },
-    { stem: pillars.time.stem, pillar: 'time' as const },
-  ]
-
-  const pillarEntries: Array<{ key: 'year' | 'month' | 'day' | 'time'; branch: string }> = [
-    { key: 'year', branch: pillars.year.branch },
-    { key: 'month', branch: pillars.month.branch },
-    { key: 'day', branch: pillars.day.branch },
-    { key: 'time', branch: pillars.time.branch },
-  ]
-
-  for (const { key, branch } of pillarEntries) {
-    const jijanggan = JIJANGGAN[branch]
-    if (!jijanggan) {
-      continue
-    }
-
-    const hiddenStems: TuechulResult['hiddenStems'] = []
-
-    for (const [type, hiddenStem] of Object.entries(jijanggan)) {
-      const transparentInfo = allStems.find((s) => s.stem === hiddenStem)
-
-      hiddenStems.push({
-        stem: hiddenStem,
-        type: type as '정기' | '중기' | '여기',
-        transparent: !!transparentInfo,
-        transparentPillar: transparentInfo?.pillar,
-      })
-    }
-
-    results.push({
-      branch,
-      pillar: key,
-      hiddenStems,
-    })
-  }
-
-  return results
-}
-
-/**
- * 월지 지장간 투출 우선순위 확인 (격국 판정용)
- */
-export function getMonthBranchTransparency(pillars: SajuPillarsInput): {
-  transparentStem: string | null
-  transparentType: '정기' | '중기' | '여기' | null
-  priority: number
-} {
-  const monthBranch = pillars.month.branch
-  const jijanggan = JIJANGGAN[monthBranch]
-  if (!jijanggan) {
-    return { transparentStem: null, transparentType: null, priority: 0 }
-  }
-
-  const allStems = [pillars.year.stem, pillars.month.stem, pillars.time.stem]
-
-  // 정기 > 중기 > 여기 순서로 투출 확인
-  const order: Array<'정기' | '중기' | '여기'> = ['정기', '중기', '여기']
-  const priorities: Record<string, number> = { 정기: 3, 중기: 2, 여기: 1 }
-
-  for (const type of order) {
-    const hiddenStem = jijanggan[type]
-    if (hiddenStem && allStems.includes(hiddenStem)) {
-      return {
-        transparentStem: hiddenStem,
-        transparentType: type,
-        priority: priorities[type],
-      }
-    }
-  }
-
-  return { transparentStem: null, transparentType: null, priority: 0 }
-}
-
-// ============ 회국 계산 ============
-
-/**
- * 삼합 정의
- */
-// canon 파생. 표시 순서(수·화·금·목) 보존.
-const SAMHAP: Array<{ branches: string[]; result: FiveElement }> = (
-  ['수', '화', '금', '목'] as const
-).map((el) => {
-  const t = THREE_HARMONY.find((x) => x.element === el)!
-  return { branches: [...t.members], result: el }
-})
-
-/**
- * 방합 정의 — canon 파생
- */
-const BANGHAP: Array<{ branches: string[]; result: FiveElement }> = DIRECTIONAL_HARMONY.map(
-  (d) => ({
-    branches: [...d.members],
-    result: d.element,
-  })
-)
-
-/**
- * 반합(半合) 정의 - 삼합의 왕지 포함 인접 2지지. canon 파생, center=왕지(가운데).
- */
-const BANHAP: Array<{ branches: string[]; result: FiveElement; center: string }> = (
-  ['수', '화', '금', '목'] as const
-).flatMap((el) => {
-  const t = THREE_HARMONY.find((x) => x.element === el)!
-  const [first, center, last] = t.members
-  return [
-    { branches: [first, center], result: el, center },
-    { branches: [center, last], result: el, center },
-  ]
-})
-
-/**
- * 회국 계산
- */
-export function calculateHoeguk(pillars: MaybeTimeless<SajuPillarsInput>): HoegukResult[] {
-  // 시간 미상(삼주)이면 시지 없이 년·월·일 세 지지만 본다(CONVENTIONS §5).
-  const branches = [
-    pillars.year.branch,
-    pillars.month.branch,
-    pillars.day.branch,
-    ...(pillars.time ? [pillars.time.branch] : []),
-  ]
-  const results: HoegukResult[] = []
-
-  // 삼합 체크
-  for (const samhap of SAMHAP) {
-    const matchCount = samhap.branches.filter((b) => branches.includes(b)).length
-    if (matchCount === 3) {
-      results.push({
-        type: '삼합',
-        branches: samhap.branches,
-        resultElement: samhap.result,
-        complete: true,
-        strength: 100,
-      })
-    }
-  }
-
-  // 방합 체크
-  for (const banghap of BANGHAP) {
-    const matchCount = banghap.branches.filter((b) => branches.includes(b)).length
-    if (matchCount === 3) {
-      results.push({
-        type: '방합',
-        branches: banghap.branches,
-        resultElement: banghap.result,
-        complete: true,
-        strength: 90,
-      })
-    }
-  }
-
-  // 반합 체크 (삼합이 없을 때만)
-  if (results.filter((r) => r.type === '삼합').length === 0) {
-    for (const banhap of BANHAP) {
-      const hasAll = banhap.branches.every((b) => branches.includes(b))
-      if (hasAll) {
-        results.push({
-          type: '반합',
-          branches: banhap.branches,
-          resultElement: banhap.result,
-          complete: false,
-          strength: 50,
-        })
-      }
-    }
-  }
-
-  return results
-}
-
 // ============ 득령 계산 ============
 
 /**
@@ -421,56 +214,3 @@ export function calculateDeukryeong(daymaster: string, monthBranch: string): Deu
 // 붙였다. 강약 SSOT(computeStrengthScore → strengthBandOf, CONVENTIONS §10·§11)와 3분류로
 // 약 22% 차트에서 갈렸고, 시주가 없으면 throw 했다. 프로덕션 호출자가 없어 2026-11 에
 // 지웠다(재감사 SDR-07). 일간 강약은 strengthScore.ts 하나만 쓴다.
-
-/**
- * 특정 천간의 힘 평가 (격국 판정용)
- */
-export function evaluateStemPower(
-  stem: string,
-  pillars: SajuPillarsInput
-): {
-  tonggeunScore: number
-  transparentScore: number
-  hoegukBonus: number
-  total: number
-  description: string
-} {
-  const tonggeun = calculateTonggeun(stem, pillars)
-  const stemElement = getStemElement(stem)
-
-  // 투출 점수 (월지 기준)
-  const monthTuechul = getMonthBranchTransparency(pillars)
-  const transparentScore = monthTuechul.transparentStem === stem ? monthTuechul.priority * 20 : 0
-
-  // 회국 보너스
-  const hoeguk = calculateHoeguk(pillars)
-  let hoegukBonus = 0
-  for (const hg of hoeguk) {
-    if (hg.resultElement === stemElement) {
-      hoegukBonus += hg.complete ? 30 : 15
-    }
-  }
-
-  const total = tonggeun.totalStrength + transparentScore + hoegukBonus
-
-  let description = ''
-  if (total >= 100) {
-    description = '매우 강함'
-  } else if (total >= 60) {
-    description = '강함'
-  } else if (total >= 30) {
-    description = '보통'
-  } else if (total > 0) {
-    description = '약함'
-  } else {
-    description = '무력'
-  }
-
-  return {
-    tonggeunScore: tonggeun.totalStrength,
-    transparentScore,
-    hoegukBonus,
-    total,
-    description,
-  }
-}

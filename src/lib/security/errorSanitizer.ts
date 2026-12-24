@@ -3,7 +3,7 @@
  * Prevents sensitive information leakage through error messages
  */
 
-import { logger } from "@/lib/logger";
+import { logger } from '@/lib/logger'
 
 /**
  * Sensitive patterns that should be removed from error messages
@@ -48,23 +48,23 @@ const SENSITIVE_PATTERNS = [
 
   // JWT tokens (three base64 segments separated by dots)
   /eyJ[a-zA-Z0-9_-]*\.eyJ[a-zA-Z0-9_-]*\.[a-zA-Z0-9_-]*/g,
-];
+]
 
 /**
  * Generic error messages to use instead of exposing details
  */
 const GENERIC_MESSAGES = {
-  database: "Database operation failed",
-  authentication: "Authentication failed",
-  authorization: "Access denied",
-  validation: "Invalid input",
-  external_api: "External service unavailable",
-  internal: "Internal server error",
-  rate_limit: "Too many requests",
-  not_found: "Resource not found",
-} as const;
+  database: 'Database operation failed',
+  authentication: 'Authentication failed',
+  authorization: 'Access denied',
+  validation: 'Invalid input',
+  external_api: 'External service unavailable',
+  internal: 'Internal server error',
+  rate_limit: 'Too many requests',
+  not_found: 'Resource not found',
+} as const
 
-export type ErrorCategory = keyof typeof GENERIC_MESSAGES;
+export type ErrorCategory = keyof typeof GENERIC_MESSAGES
 
 /**
  * Sanitize error message by removing sensitive information
@@ -73,92 +73,22 @@ export type ErrorCategory = keyof typeof GENERIC_MESSAGES;
  */
 export function sanitizeErrorMessage(message: string): string {
   if (!message || typeof message !== 'string') {
-    return GENERIC_MESSAGES.internal;
+    return GENERIC_MESSAGES.internal
   }
 
-  let sanitized = message;
+  let sanitized = message
 
   // Remove sensitive patterns
   for (const pattern of SENSITIVE_PATTERNS) {
-    sanitized = sanitized.replace(pattern, '[REDACTED]');
+    sanitized = sanitized.replace(pattern, '[REDACTED]')
   }
 
   // Truncate very long messages
   if (sanitized.length > 200) {
-    sanitized = sanitized.substring(0, 200) + '...';
+    sanitized = sanitized.substring(0, 200) + '...'
   }
 
-  return sanitized;
-}
-
-/**
- * Get generic error message for a category
- * @param category - Error category
- * @param logOriginal - Original error to log (optional)
- * @returns Generic user-facing error message
- */
-export function getGenericError(
-  category: ErrorCategory,
-  logOriginal?: unknown
-): string {
-  if (logOriginal) {
-    // Log the original error for debugging
-    logger.error(`[${category}] Original error:`, logOriginal);
-  }
-
-  return GENERIC_MESSAGES[category];
-}
-
-/**
- * Create a safe error response object
- * @param category - Error category
- * @param originalError - Original error object (for logging)
- * @param includeHint - Whether to include a hint in development mode
- * @returns Safe error response object
- */
-export function createSafeErrorResponse(
-  category: ErrorCategory,
-  originalError?: unknown,
-  includeHint = false
-) {
-  const isDev = process.env.NODE_ENV === 'development';
-  const message = getGenericError(category, originalError);
-
-  const response: {
-    error: string;
-    hint?: string;
-  } = {
-    error: message,
-  };
-
-  // In development, include a sanitized hint (but still be cautious)
-  if (isDev && includeHint && originalError) {
-    const originalMessage = originalError instanceof Error
-      ? originalError.message
-      : String(originalError);
-    // Double-check that sanitization worked - if still contains sensitive patterns, don't include
-    const sanitized = sanitizeErrorMessage(originalMessage);
-    if (!containsSensitivePatterns(sanitized)) {
-      response.hint = sanitized;
-    }
-  }
-
-  return response;
-}
-
-/**
- * Check if a string still contains potential sensitive patterns after sanitization
- * Used as a secondary safety check
- */
-function containsSensitivePatterns(text: string): boolean {
-  const dangerousIndicators = [
-    /secret/i,
-    /password/i,
-    /token.*[a-zA-Z0-9]{16,}/i,
-    /key.*[a-zA-Z0-9]{16,}/i,
-    /@.*:.*@/i, // connection strings with credentials
-  ];
-  return dangerousIndicators.some(pattern => pattern.test(text));
+  return sanitized
 }
 
 /**
@@ -171,23 +101,21 @@ export function sanitizeError(
   error: unknown,
   category: ErrorCategory = 'internal'
 ): { error: string; hint?: string } {
-  const isDev = process.env.NODE_ENV === 'development';
+  const isDev = process.env.NODE_ENV === 'development'
 
   // Log the original error
-  logger.error(`[${category}] Error occurred:`, error);
+  logger.error(`[${category}] Error occurred:`, error)
 
   // In production, only return generic message
   if (!isDev) {
-    return { error: GENERIC_MESSAGES[category] };
+    return { error: GENERIC_MESSAGES[category] }
   }
 
   // In development, include sanitized hint
-  const originalMessage = error instanceof Error
-    ? error.message
-    : String(error);
+  const originalMessage = error instanceof Error ? error.message : String(error)
 
   return {
     error: GENERIC_MESSAGES[category],
     hint: sanitizeErrorMessage(originalMessage),
-  };
+  }
 }

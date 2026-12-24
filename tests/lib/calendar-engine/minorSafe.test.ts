@@ -4,7 +4,6 @@ import {
   minorSafeText,
   sanitizeCrossEntry,
   deepMinorSafe,
-  minorSafeAll,
 } from '@/lib/calendar-engine/minorSafe'
 
 describe('minorSafe', () => {
@@ -97,11 +96,5 @@ describe('minorSafe', () => {
     expect(out.tipEn.body).toBe('big plans ahead')
     expect(out.tipEn.bodyKo).toBe('계획 기회')
     expect(out.plain).toBe('plans')
-  })
-
-  it('minorSafeAll — isMinor=false 면 같은 참조 그대로, true 면 KO 기본으로 정화', () => {
-    const src = { line: '결혼 이야기', lineEn: 'marriage talk' }
-    expect(minorSafeAll(src, false)).toBe(src)
-    expect(minorSafeAll(src, true)).toEqual({ line: '약속 이야기', lineEn: 'a promise talk' })
   })
 })

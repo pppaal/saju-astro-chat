@@ -149,44 +149,12 @@ describe('Redis Rate Limiting (Mocked)', () => {
     })
   })
 
-  describe('Rate limit status', () => {
-    it('should get rate limit status', async () => {
-      const { getRateLimitStatus } = await import('@/lib/cache/redis-rate-limit')
-
-      const status = await getRateLimitStatus('test-status-key')
-
-      // Returns { count, ttl } or null
-      if (status !== null) {
-        expect(status).toHaveProperty('count')
-        expect(status).toHaveProperty('ttl')
-        expect(typeof status.count).toBe('number')
-        expect(typeof status.ttl).toBe('number')
-      } else {
-        expect(status).toBeNull()
-      }
-    })
-  })
-
   describe('Reset rate limit', () => {
     it('should reset rate limit for a key', async () => {
       const { resetRateLimit } = await import('@/lib/cache/redis-rate-limit')
 
       // Should not throw
       await expect(resetRateLimit('test-reset-key')).resolves.not.toThrow()
-    })
-  })
-
-  describe('Health check', () => {
-    it('should perform health check', async () => {
-      const { rateLimitHealthCheck } = await import('@/lib/cache/redis-rate-limit')
-
-      const health = await rateLimitHealthCheck()
-
-      // Returns { upstash, memory }
-      expect(health).toHaveProperty('upstash')
-      expect(health).toHaveProperty('memory')
-      expect(typeof health.upstash).toBe('boolean')
-      expect(typeof health.memory).toBe('boolean')
     })
   })
 
@@ -273,88 +241,6 @@ describe('Redis Rate Limiting (Mocked)', () => {
       // Policy: in-memory fallback when backends unavailable (was deny).
       expect(result.allowed).toBe(true)
       expect(result.backend).toBe('memory')
-    })
-  })
-
-  describe('getRateLimitStatus', () => {
-    it('should get status from Upstash via pipeline', async () => {
-      process.env.UPSTASH_REDIS_REST_URL = 'https://test.upstash.io'
-      process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token'
-
-      // Reset modules so the module re-captures env vars at load time
-      vi.resetModules()
-
-      const statusPipeline = {
-        get: vi.fn().mockReturnThis(),
-        ttl: vi.fn().mockReturnThis(),
-        exec: vi.fn().mockResolvedValue(['5', 55]),
-      }
-      mockRedisInstance.pipeline.mockReturnValueOnce(statusPipeline)
-
-      const { getRateLimitStatus } = await import('@/lib/cache/redis-rate-limit')
-
-      const status = await getRateLimitStatus('status-test')
-      expect(status).not.toBeNull()
-      expect(status?.count).toBe(5)
-      expect(status?.ttl).toBe(55)
-    })
-
-    it('should return zero status for non-existent key', async () => {
-      delete process.env.UPSTASH_REDIS_REST_URL
-      delete process.env.UPSTASH_REDIS_REST_TOKEN
-
-      vi.resetModules()
-
-      const { getRateLimitStatus } = await import('@/lib/cache/redis-rate-limit')
-
-      const status = await getRateLimitStatus('non-existent-' + Date.now())
-      expect(status).toEqual({ count: 0, ttl: 0 })
-    })
-  })
-
-  describe('rateLimitHealthCheck', () => {
-    it('should report Upstash health', async () => {
-      process.env.UPSTASH_REDIS_REST_URL = 'https://test.upstash.io'
-      process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token'
-
-      // Reset modules so the module re-captures env vars at load time
-      vi.resetModules()
-
-      mockRedisInstance.ping.mockResolvedValueOnce('PONG')
-
-      const { rateLimitHealthCheck } = await import('@/lib/cache/redis-rate-limit')
-
-      const health = await rateLimitHealthCheck()
-      expect(health.upstash).toBe(true)
-    })
-
-    it('should report Upstash unhealthy on ping failure', async () => {
-      process.env.UPSTASH_REDIS_REST_URL = 'https://test.upstash.io'
-      process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token'
-
-      // Reset modules so the module re-captures env vars at load time
-      vi.resetModules()
-
-      mockRedisInstance.ping.mockRejectedValueOnce(new Error('Ping failed'))
-
-      const { rateLimitHealthCheck } = await import('@/lib/cache/redis-rate-limit')
-
-      const health = await rateLimitHealthCheck()
-      expect(health.upstash).toBe(false)
-    })
-
-    it('should report Upstash unhealthy when ping returns wrong response', async () => {
-      process.env.UPSTASH_REDIS_REST_URL = 'https://test.upstash.io'
-      process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token'
-
-      vi.resetModules()
-
-      mockRedisInstance.ping.mockResolvedValueOnce('NOT-PONG')
-
-      const { rateLimitHealthCheck } = await import('@/lib/cache/redis-rate-limit')
-
-      const health = await rateLimitHealthCheck()
-      expect(health.upstash).toBe(false)
     })
   })
 
@@ -452,28 +338,6 @@ describe('Redis Rate Limiting (Mocked)', () => {
 
       // Should still return true (falls back to in-memory clear)
       expect(result).toBe(true)
-    })
-  })
-
-  describe('Get status error handling', () => {
-    it('should handle Upstash get status failure gracefully', async () => {
-      process.env.UPSTASH_REDIS_REST_URL = 'https://test.upstash.io'
-      process.env.UPSTASH_REDIS_REST_TOKEN = 'test-token'
-
-      vi.resetModules()
-
-      const statusPipeline = {
-        get: vi.fn().mockReturnThis(),
-        ttl: vi.fn().mockReturnThis(),
-        exec: vi.fn().mockRejectedValue(new Error('Get status failed')),
-      }
-      mockRedisInstance.pipeline.mockReturnValueOnce(statusPipeline)
-
-      const { getRateLimitStatus } = await import('@/lib/cache/redis-rate-limit')
-      const result = await getRateLimitStatus('status-error-test')
-
-      // Should return default status from in-memory
-      expect(result).toEqual({ count: 0, ttl: 0 })
     })
   })
 

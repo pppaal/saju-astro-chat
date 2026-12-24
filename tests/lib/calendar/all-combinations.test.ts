@@ -3,13 +3,8 @@
  * Testing every stem-branch pairing and relationship
  */
 import { describe, it, expect } from 'vitest'
-import {
-  STEMS,
-  BRANCHES,
-  STEM_TO_ELEMENT,
-  BRANCH_TO_ELEMENT,
-  SIPSIN_RELATIONS,
-} from '@/lib/calendar/constants'
+import { STEM_TO_ELEMENT, BRANCH_TO_ELEMENT, SIPSIN_RELATIONS } from '@/lib/calendar/constants'
+import { BRANCH_NAMES as BRANCHES, STEM_NAMES as STEMS } from '@/lib/saju/constants'
 
 describe('All combinations - comprehensive validation', () => {
   describe('Every stem with every branch - stem element validation', () => {

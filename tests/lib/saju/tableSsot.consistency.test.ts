@@ -48,7 +48,6 @@ import {
   BRANCH_ELEMENT_KO as CANON_BRANCH_ELEMENT_KO,
   STEM_ELEMENT_KEY as CANON_STEM_ELEMENT_KEY,
   BRANCH_ELEMENT_KEY as CANON_BRANCH_ELEMENT_KEY,
-  STEM_TO_ELEMENT,
 } from '@/lib/saju/constants'
 import {
   STEM_KO,
@@ -237,13 +236,6 @@ const CASES: Case[] = [
     via: 'BRANCH_ELEMENT_KO',
   },
   // 지지 → 오행 (영문 키)
-  {
-    files: ['src/lib/saju/datePillars.ts'],
-    name: 'BRANCH_TO_ELEMENT',
-    kind: 'record',
-    expected: BRANCH_ELEMENT_KEY,
-    via: 'BRANCH_ELEMENT_KEY',
-  },
   {
     files: ['src/lib/report/natalCrossEvaluators.ts'],
     name: 'BRANCH_TO_ELEMENT',
@@ -617,13 +609,12 @@ describe('table SSOT — 정본 파생 export (D8 2단계)', () => {
     })
   })
 
-  it('파생 오행 표는 한자 키만 — 한글 키(갑)도 받는 STEM_TO_ELEMENT 와 다른 표', () => {
+  it('파생 오행 표는 한자 키만 — 한글 키(갑)는 받지 않는다', () => {
     expect(Object.keys(CANON_STEM_ELEMENT_KO)).toEqual(STEM_NAMES)
     expect(Object.keys(CANON_BRANCH_ELEMENT_KO)).toEqual(BRANCH_NAMES)
     expect(Object.keys(CANON_STEM_ELEMENT_KEY)).toEqual(STEM_NAMES)
     expect(Object.keys(CANON_BRANCH_ELEMENT_KEY)).toEqual(BRANCH_NAMES)
     expect(CANON_STEM_ELEMENT_KO['갑']).toBeUndefined()
-    expect(STEM_TO_ELEMENT['갑']).toBe('목')
   })
 })
 

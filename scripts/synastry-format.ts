@@ -16,36 +16,81 @@
 import { calculateNatalChart } from '../src/lib/astrology/foundation/astrologyService'
 import { extendChartWithExtraPoints } from '../src/lib/astrology/foundation/extraPoints'
 import { calculateSynastry } from '../src/lib/astrology/foundation/synastry'
-import type { ExtendedChart, ExtraPoint, PlanetBase, Chart, AspectType } from '../src/lib/astrology/foundation/types'
+import type {
+  ExtraPoint,
+  PlanetBase,
+  Chart,
+  AspectType,
+} from '../src/lib/astrology/foundation/types'
 
 const PERSON_A = {
-  year: 1995, month: 2, date: 9, hour: 6, minute: 40,
-  latitude: 37.5665, longitude: 126.978, timeZone: 'Asia/Seoul' as const,
+  year: 1995,
+  month: 2,
+  date: 9,
+  hour: 6,
+  minute: 40,
+  latitude: 37.5665,
+  longitude: 126.978,
+  timeZone: 'Asia/Seoul' as const,
 }
 const PERSON_B = {
-  year: 1991, month: 2, date: 3, hour: 0, minute: 35,
-  latitude: 37.5665, longitude: 126.978, timeZone: 'Asia/Seoul' as const,
+  year: 1991,
+  month: 2,
+  date: 3,
+  hour: 0,
+  minute: 35,
+  latitude: 37.5665,
+  longitude: 126.978,
+  timeZone: 'Asia/Seoul' as const,
 }
 
 // ── 한국어 사인 → 영문 ────────────────────────────────────────
 const SIGN_KO_TO_EN: Record<string, string> = {
-  '양자리': 'Aries', '황소자리': 'Taurus', '쌍둥이자리': 'Gemini', '게자리': 'Cancer',
-  '사자자리': 'Leo', '처녀자리': 'Virgo', '천칭자리': 'Libra', '전갈자리': 'Scorpio',
-  '사수자리': 'Sagittarius', '염소자리': 'Capricorn', '물병자리': 'Aquarius', '물고기자리': 'Pisces',
+  양자리: 'Aries',
+  황소자리: 'Taurus',
+  쌍둥이자리: 'Gemini',
+  게자리: 'Cancer',
+  사자자리: 'Leo',
+  처녀자리: 'Virgo',
+  천칭자리: 'Libra',
+  전갈자리: 'Scorpio',
+  사수자리: 'Sagittarius',
+  염소자리: 'Capricorn',
+  물병자리: 'Aquarius',
+  물고기자리: 'Pisces',
 }
 const sign = (ko: string) => SIGN_KO_TO_EN[ko] ?? ko
 
 const ASPECT_TITLE: Record<AspectType, string> = {
-  conjunction: 'Conjunction', opposition: 'Opposition', trine: 'Trine',
-  square: 'Square', sextile: 'Sextile', quincunx: 'Quincunx',
-  semisextile: 'Semisextile', quintile: 'Quintile', biquintile: 'Biquintile',
+  conjunction: 'Conjunction',
+  opposition: 'Opposition',
+  trine: 'Trine',
+  square: 'Square',
+  sextile: 'Sextile',
+  quincunx: 'Quincunx',
+  semisextile: 'Semisextile',
+  quintile: 'Quintile',
+  biquintile: 'Biquintile',
 }
 
 const PLANET_LABEL: Record<string, string> = {
-  Sun: 'Sun', Moon: 'Moon', Mercury: 'Mercury', Venus: 'Venus', Mars: 'Mars',
-  Jupiter: 'Jupiter', Saturn: 'Saturn', Uranus: 'Uranus', Neptune: 'Neptune',
-  Pluto: 'Pluto', 'True Node': 'Node', Ascendant: 'Ascendant', MC: 'MC',
-  Chiron: 'Chiron', Lilith: 'Lilith', PartOfFortune: 'Fortune', Vertex: 'Vertex',
+  Sun: 'Sun',
+  Moon: 'Moon',
+  Mercury: 'Mercury',
+  Venus: 'Venus',
+  Mars: 'Mars',
+  Jupiter: 'Jupiter',
+  Saturn: 'Saturn',
+  Uranus: 'Uranus',
+  Neptune: 'Neptune',
+  Pluto: 'Pluto',
+  'True Node': 'Node',
+  Ascendant: 'Ascendant',
+  MC: 'MC',
+  Chiron: 'Chiron',
+  Lilith: 'Lilith',
+  PartOfFortune: 'Fortune',
+  Vertex: 'Vertex',
 }
 const label = (name: string) => PLANET_LABEL[name] ?? name
 
@@ -90,7 +135,20 @@ async function buildExtended(p: typeof PERSON_A): Promise<Chart> {
   if (trueNode) {
     const southLon = (trueNode.longitude + 180) % 360
     const signIdx = Math.floor(southLon / 30)
-    const SIGNS_KO = ['양자리','황소자리','쌍둥이자리','게자리','사자자리','처녀자리','천칭자리','전갈자리','사수자리','염소자리','물병자리','물고기자리']
+    const SIGNS_KO = [
+      '양자리',
+      '황소자리',
+      '쌍둥이자리',
+      '게자리',
+      '사자자리',
+      '처녀자리',
+      '천칭자리',
+      '전갈자리',
+      '사수자리',
+      '염소자리',
+      '물병자리',
+      '물고기자리',
+    ]
     extraPlanets.push({
       name: 'South Node',
       longitude: southLon,
@@ -121,7 +179,9 @@ async function main() {
     const fromSign = sign(asp.from.sign)
     const toSign = sign(asp.to.sign)
     const aspectName = ASPECT_TITLE[asp.type] ?? asp.type
-    console.log(`${fromName} in ${fromSign} ${aspectName} ${toName} in ${toSign} (Orb: ${orbToDegMin(asp.orb)})`)
+    console.log(
+      `${fromName} in ${fromSign} ${aspectName} ${toName} in ${toSign} (Orb: ${orbToDegMin(asp.orb)})`
+    )
   }
 
   // ── house overlay A → B ────────────────────────────────────

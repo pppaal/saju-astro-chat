@@ -1,11 +1,7 @@
 // @vitest-environment node
 // tests/lib/astrology/foundation/synastry.test.ts
 import { describe, it, expect } from 'vitest'
-import {
-  calculateSynastry,
-  findSynastryAspects,
-  type SynastryInput,
-} from '@/lib/astrology/foundation/synastry'
+import { calculateSynastry } from '@/lib/astrology/foundation/synastry'
 import type { Chart, PlanetBase, ZodiacKo } from '@/lib/astrology/foundation/types'
 
 // Helper function to create test planets
@@ -337,51 +333,6 @@ describe('synastry', () => {
         expect(result.aspects[0].from.kind).toBe('natal')
         expect(result.aspects[0].to.kind).toBe('natal')
       }
-    })
-  })
-
-  describe('findSynastryAspects', () => {
-    it('should find all synastry aspects', () => {
-      const chartA = createChart([createPlanet('Sun', 0), createPlanet('Moon', 60)])
-      const chartB = createChart([createPlanet('Venus', 120), createPlanet('Mars', 180)])
-
-      const aspects = findSynastryAspects(chartA, chartB)
-
-      expect(Array.isArray(aspects)).toBe(true)
-      expect(aspects.length).toBeGreaterThan(0)
-    })
-
-    it('should filter by aspect types when provided', () => {
-      const chartA = createChart([createPlanet('Sun', 0)])
-      const chartB = createChart([createPlanet('Moon', 120), createPlanet('Venus', 180)])
-
-      const trineOnly = findSynastryAspects(chartA, chartB, ['trine'])
-
-      for (const aspect of trineOnly) {
-        expect(aspect.type).toBe('trine')
-      }
-    })
-
-    it('should return sorted aspects', () => {
-      const chartA = createChart([createPlanet('Sun', 0), createPlanet('Moon', 60)])
-      const chartB = createChart([createPlanet('Venus', 5), createPlanet('Mars', 63)])
-
-      const aspects = findSynastryAspects(chartA, chartB)
-
-      for (let i = 1; i < aspects.length; i++) {
-        const prevScore = aspects[i - 1].score ?? 0
-        const currScore = aspects[i].score ?? 0
-        expect(prevScore).toBeGreaterThanOrEqual(currScore)
-      }
-    })
-
-    it('should handle no matching aspects', () => {
-      const chartA = createChart([createPlanet('Sun', 0)])
-      const chartB = createChart([createPlanet('Moon', 45)])
-
-      const aspects = findSynastryAspects(chartA, chartB, ['trine'])
-
-      expect(aspects).toHaveLength(0)
     })
   })
 

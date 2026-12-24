@@ -44,12 +44,7 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 // Import after mocking
-import {
-  saveChartData,
-  loadChartData,
-  clearChartCache,
-  hasCachedData,
-} from '@/lib/cache/chartDataCache'
+import { saveChartData, loadChartData } from '@/lib/cache/chartDataCache'
 import { SAJU_ENGINE_VERSION } from '@/lib/saju/engineVersion'
 
 // birthKey 꼬리 — 사주 엔진 버전(CRITIQUE M4).
@@ -249,94 +244,6 @@ describe('chartDataCache', () => {
       const result = loadChartData('1990-01-15', '14:30', 37.5665, 126.978)
 
       expect(result).toBeNull()
-    })
-  })
-
-  describe('clearChartCache', () => {
-    it('removes cache data', () => {
-      saveChartData('1990-01-15', '14:30', 37.5665, 126.978, {
-        saju: { test: true },
-      })
-
-      clearChartCache()
-
-      expect(sessionStorageMock.removeItem).toHaveBeenCalled()
-    })
-
-    it('removes cache key index', () => {
-      saveChartData('1990-01-15', '14:30', 37.5665, 126.978, {
-        saju: { test: true },
-      })
-
-      clearChartCache()
-
-      const indexRemoveCall = sessionStorageMock.removeItem.mock.calls.find(
-        (c: string[]) => c[0] === 'destinyChartDataKey'
-      )
-      expect(indexRemoveCall).toBeTruthy()
-    })
-
-    it('removes legacy cache key', () => {
-      sessionStorageMock.setItem('destinyChartData', JSON.stringify({ test: true }))
-
-      clearChartCache()
-
-      const legacyRemoveCall = sessionStorageMock.removeItem.mock.calls.find(
-        (c: string[]) => c[0] === 'destinyChartData'
-      )
-      expect(legacyRemoveCall).toBeTruthy()
-    })
-  })
-
-  describe('hasCachedData', () => {
-    it('returns false when no cache exists', () => {
-      const result = hasCachedData('1990-01-15', '14:30', 37.5665, 126.978)
-      expect(result).toBe(false)
-    })
-
-    it('returns true when valid saju cache exists', () => {
-      saveChartData('1990-01-15', '14:30', 37.5665, 126.978, {
-        saju: { pillars: {} },
-      })
-
-      const result = hasCachedData('1990-01-15', '14:30', 37.5665, 126.978)
-
-      expect(result).toBe(true)
-    })
-
-    it('returns true when valid astro cache exists', () => {
-      saveChartData('1990-01-15', '14:30', 37.5665, 126.978, {
-        astro: { planets: {} },
-      })
-
-      const result = hasCachedData('1990-01-15', '14:30', 37.5665, 126.978)
-
-      expect(result).toBe(true)
-    })
-
-    it('returns false when cache is expired', () => {
-      const now = new Date('2024-01-15T12:00:00Z').getTime()
-      vi.setSystemTime(now)
-
-      saveChartData('1990-01-15', '14:30', 37.5665, 126.978, {
-        saju: { test: true },
-      })
-
-      vi.advanceTimersByTime(3600001)
-
-      const result = hasCachedData('1990-01-15', '14:30', 37.5665, 126.978)
-
-      expect(result).toBe(false)
-    })
-
-    it('returns false when birthKey does not match', () => {
-      saveChartData('1990-01-15', '14:30', 37.5665, 126.978, {
-        saju: { test: true },
-      })
-
-      const result = hasCachedData('1990-01-15', '14:30', 35.0, 127.0)
-
-      expect(result).toBe(false)
     })
   })
 
