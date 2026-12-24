@@ -623,7 +623,7 @@ describe('counselor sheet: the birth time is not known', () => {
         expect(same, about).toBe(!lines.length)
         if (lines.length) changed++
         const changes = lines.map((l) => {
-          const before = /^Born before|전에 태어났으면/.test(l)
+          const before = /^Born (?:before|just after)|(?:쯤 전에|바로 뒤에) 태어났으면/.test(l)
           const names = { en: ['year', 'month', 'day'], ko: ['연의', '월의', '일의'] }[lang]
           const place =
             PLACES[
@@ -643,7 +643,10 @@ describe('counselor sheet: the birth time is not known', () => {
           return { place, before, clock: read.clockIn(l, lang), other: lang === 'en' ? x : y }
         })
         const noon = pillarsRef(c, '12:00')
+        const minutes = (hm: string) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3))
         for (const hm of clocks) {
+          // The border is said in round words ("about 11:30 PM"): right to five minutes, ten at midnight.
+          if (changes.some((x) => Math.abs(minutes(x.clock) - minutes(hm)) <= 5)) continue
           const there = pillarsRef(c, hm)
           for (const p of ['year', 'month', 'day'] as const) {
             const hit = changes.find(

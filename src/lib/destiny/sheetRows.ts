@@ -312,7 +312,7 @@ export function meetWords(
   const said = [...groups.values()].map(({ kinds, at }) => {
     const all = kinds.flatMap((k) => relationWords(k) ?? [])
     if (lang === 'ko') return `${[...new Set(all.map((r) => r.ko))].join(', ')} → ${at.join(', ')}`
-    const also = [...new Set(all.slice(1).map((r) => r.short))].filter((x) => x !== all[0].short)
+    const also = [...new Set(all.slice(1).map((r) => r.is))].filter((x) => x !== all[0].is)
     return `${all[0].do} ${at.join(', ')}${also.length ? ` (also ${also.join(', ')})` : ''}`
   })
   return upperFirst(said.join('; '))
@@ -810,6 +810,41 @@ export function planetSteps(v: SheetView, body: string, range: DateRange): Plane
     from = to
   }
   return steps
+}
+
+const HOUSE_SIGN = {
+  jupiter7: { body: 'Jupiter', house: 7 },
+  saturn7: { body: 'Saturn', house: 7 },
+  jupiter5: { body: 'Jupiter', house: 5 },
+} as const
+/**
+ * 한 해의 까닭이 된 하우스에 행성이 그해 내내 있지 않으면 있는 동안을 적는다 — 'until Mar 12' / '3월 12일까지'.
+ * 해만 적으면 3월에 나간 토성으로 가을을 권했다. 내내 있거나 세 번 넘게 드나들면 ''.
+ */
+export function houseTimeWords(
+  v: SheetView,
+  sign: string,
+  { from, through }: DateRange,
+  lang: SheetLang
+): string {
+  const at = HOUSE_SIGN[sign as keyof typeof HOUSE_SIGN]
+  if (!at || !v.sky) return ''
+  const steps = planetSteps(v, at.body, { from, through })
+  const stays = steps.flatMap((s, i) =>
+    s.house === at.house
+      ? [{ from: s.from, through: steps[i + 1] ? addDaysYmd(steps[i + 1].from, -1) : through }]
+      : []
+  )
+  if (!stays.length || stays.length > 2) return ''
+  const day = (d: string) => dateWords(d, lang, d.slice(0, 4) === from.slice(0, 4))
+  const said = stays.map((s) => {
+    const [a, b] = [s.from > from, s.through < through]
+    if (a && b)
+      return L(lang, `${day(s.from)} to ${day(s.through)}`, `${day(s.from)}~${day(s.through)}`)
+    if (a) return L(lang, `from ${day(s.from)}`, `${day(s.from)}부터`)
+    return b ? L(lang, `until ${day(s.through)}`, `${day(s.through)}까지`) : ''
+  })
+  return said.filter(Boolean).join(L(lang, ' and ', ', '))
 }
 /** 'Jupiter now in house 9, house 10 from Aug 3, 2027' — 해는 바뀔 때만 다시 적는다. */
 export function passageWords(

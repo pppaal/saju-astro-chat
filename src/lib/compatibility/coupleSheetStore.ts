@@ -16,7 +16,7 @@ import { askedTimes, eclipseLine, extrasBlock } from '@/lib/destiny/sheetExtras'
 import { sheetLine, type SheetPerson, type SheetSource } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 import { sheetFingerprint, sheetKeys, storedSheet, withSomeData } from '@/lib/destiny/sheetStore'
-import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
+import { asksAboutEclipses } from '@/lib/destiny/turnNeeds'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 
 /** 라우트의 언어는 ko 나 en 이다. */
@@ -87,15 +87,15 @@ export async function buildCoupleSheetExtras(turn: Turn): Promise<string> {
   const { lang, texts, viewerTz: timeZone, names } = turn
   // 둘 다 태어난 뒤의 해만.
   const from = [input.a.birthDate, input.b.birthDate].sort()[1]
-  const { months, days, yearMonths, stretch } = askedTimes(texts, {
+  const { months, dates, yearMonths, stretch } = askedTimes(texts, {
     birthYear: Number(from.slice(0, 4)),
     today: ymdInTz(turn.now, timeZone),
     timeZone,
     names,
     fortnight: false,
   })
-  const planets = opts.sources.astro && asksAboutPlanets(texts.slice(0, 1))
-  if (![months, days, yearMonths, stretch].some((x) => x.length) && !planets) return ''
+  const eclipses = opts.sources.astro && asksAboutEclipses(texts.slice(0, 1))
+  if (![months, dates, yearMonths, stretch].some((x) => x.length) && !eclipses) return ''
 
   const v = await loadCoupleView(input, opts)
   // 사주의 해는 2월 초에 바뀐다.
@@ -104,8 +104,8 @@ export async function buildCoupleSheetExtras(turn: Turn): Promise<string> {
     ...yearMonths,
     ...months.map((x) => (x.month === 1 ? x.year - 1 : x.year)),
   ]
-  const rows = coupleExtraRows(v, { months, days, yearMonths, years: [...new Set(years)] }, lang)
-  if (planets && v.sky)
+  const rows = coupleExtraRows(v, { months, dates, yearMonths, years: [...new Set(years)] }, lang)
+  if (eclipses && v.sky)
     for (const [who, one] of [
       ['{A}', v.a],
       ['{B}', v.b],

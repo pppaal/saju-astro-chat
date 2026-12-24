@@ -18,6 +18,7 @@ import {
   meetWords,
   pairWords,
   passageWords,
+  houseTimeWords,
   periodRow,
   returnsLine,
   sajuNatalLines,
@@ -53,7 +54,7 @@ import {
 import {
   headLine,
   holidayLine,
-  LOVE_REASON,
+  loveReason,
   missingTimeLines,
   type CounselorSheet,
 } from '@/lib/destiny/counselorSheet'
@@ -64,6 +65,7 @@ import {
   weekdayOf,
   ymdInTz,
 } from '@/lib/destiny/fullDate'
+import { daysOfMonth } from '@/lib/destiny/monthDays'
 import { dayPillarOf } from '@/lib/calendar-engine/dayFacts'
 import { monthWindows, yearWindows, type PeriodWindow } from '@/lib/calendar-engine/periodPillars'
 import type { NamedMonth } from '@/lib/destiny/lifeYearQuery'
@@ -271,13 +273,10 @@ const MAX_PAIRS = 8
 
 /** 두 사람 사이에서는 글자의 일로만 — '서로 싫어함'이나 '둘 사이의 마찰'은 두 사람의 일로 읽힌다. */
 const meetsAs = (kind: string) =>
-  kind === '원진'
-    ? 'mild friction'
-    : (relationWords(kind)?.short ?? relationWords(kind)?.is ?? kind)
+  kind === '원진' ? 'mild friction' : (relationWords(kind)?.is ?? kind)
 
-/** 한 사람의 차트 안의 줄도 같은 낱말로 — '이 둘 사이'는 두 사람으로 읽힌다. */
-const ownLetters = (line: string) =>
-  line.replace(/friction between these two/g, 'friction').replace(/quiet dislike/g, meetsAs('원진'))
+/** 한 사람의 차트 안의 줄도 같은 낱말로. */
+const ownLetters = (line: string) => line.replace(/quiet dislike/g, meetsAs('원진'))
 
 /** 두 차트의 글자가 만나는 일 — 같은 두 글자는 자리를 모아 한 번. */
 function meetingPairs(v: CoupleView, lang: SheetLang): string[] {
@@ -608,10 +607,14 @@ const TRIO = { en: "a full trio with both partners' places", ko: '두 배우자 
 /** 공망 — 무엇을 뜻하는지로 적는다. */
 const EMPTY = { en: 'an animal that counts for less', ko: '힘이 덜한 글자' }
 
-const signReasons = (signs: readonly LoveYearSign[], lang: SheetLang) =>
+const signReasons = (
+  signs: readonly LoveYearSign[],
+  lang: SheetLang,
+  when = (_: LoveYearSign) => ''
+) =>
   signs
     .filter((s) => s !== 'shake')
-    .map((s) => LOVE_REASON[s][lang].replace(/: (.+)$/, L(lang, ' ($1)', '($1)')))
+    .map((s) => loveReason(s, lang, when(s)).replace(/: (.+)$/, L(lang, ' ($1)', '($1)')))
 const paren = (parts: readonly string[], lang: SheetLang) => {
   const said = parts.filter(Boolean)
   return said.length ? `${L(lang, ' ', '')}(${said.join('; ')})` : ''
@@ -698,16 +701,22 @@ function weddingLine(
 }
 
 /** 결혼할 해 — 살펴본 해와, 그 가운데 뚜렷한 해. */
-function yearsLine({ picks: p }: SheetPicks, lang: SheetLang): string {
+function yearsLine(v: CoupleView, { picks: p }: SheetPicks, lang: SheetLang): string {
   if (!p.years.length) return ''
   const word = (y: CoupleYearPick) => {
     const say = (signs: readonly LoveYearSign[], empty: boolean) => [
-      ...(signs.includes('shake') ? [LOVE_REASON.shake[lang]] : []),
+      ...(signs.includes('shake') ? [loveReason('shake', lang)] : []),
       ...(empty ? [EMPTY[lang]] : []),
     ]
     const but = perPerson({ A: say(y.a, y.voidA), B: say(y.b, y.voidB) }, lang)
     const why = [
-      perPerson({ A: signReasons(y.a, lang), B: signReasons(y.b, lang) }, lang),
+      perPerson(
+        {
+          A: signReasons(y.a, lang, (s) => houseTimeWords(v.a, s, y.row.a, lang)),
+          B: signReasons(y.b, lang, (s) => houseTimeWords(v.b, s, y.row.b, lang)),
+        },
+        lang
+      ),
       y.trine ? TRIO[lang] : '',
       but ? L(lang, `but ${but}`, `다만 ${but}`) : '',
     ]
@@ -743,7 +752,7 @@ function pickLines(v: CoupleView, lang: SheetLang): string[] {
         ? `- ${L(lang, 'The two together, next 12 months', '둘 사이, 앞으로 열두 달')}: ${monthWords(p.picks.months, p, care, lang, told)}`
         : ''
     ),
-    ...sheetLine('picks years', () => yearsLine(p, lang)),
+    ...sheetLine('picks years', () => yearsLine(v, p, lang)),
     ...p.picks.weddings.flatMap((w) =>
       sheetLine('picks wedding', () => weddingLine(w, p, lang, told))
     ),
@@ -873,14 +882,118 @@ export async function buildCoupleSheet(
   return writeCoupleSheet(await loadCoupleView(input, opts), opts.lang)
 }
 
+// ─── 물은 날 가운데 고른 날 ──────────────────────────────────────────────────────────────────
+
+/** 이보다 많은 날을 물으면 줄마다 적지 않고 고른 날만 적는다('가을부터 봄 사이 토요일'은 서른아홉 날이다). */
+const MOST_DAYS = 14
+const BEST_DAYS = 5
+/** 날을 묻지 않고 달만 말했을 때('계약은 2월에 하려고요') — 답이 날짜 하나를 말할 수 있게. */
+const PLAN_DAYS = 3
+const JOINS = new Set(['천간합', '지지육합', '지지삼합', '반합'])
+
+interface PickedDay {
+  ymd: string
+  score: number
+  /** 두 사람에게 왜 맞는지 — 없으면 ''. */
+  why: string
+  /** 일지가 부딪히는 사람. */
+  clash: Who[]
+  /** 그날이 든 달이 두 사람에게 조심할 때인가. */
+  hardMonth: boolean
+}
+
+/**
+ * 날마다의 셈은 달의 셈(scoreCoupleMonths) 그대로고, 그날이 든 달의 점수를 더한다 — 결혼식 줄이 피하라고 한 달의
+ * 날을 권하지 않게. 짝이 아닌 두 사람은 저마다의 일주와 만나는 일만 센다.
+ */
+function scoreDays(v: CoupleView, dates: readonly string[], lang: SheetLang): PickedDay[] {
+  const natal = { A: v.a.saju!.natal, B: v.b.saju!.natal }
+  const score = (x: { from: string; through: string; stem: string; branch: string }) =>
+    scoreCoupleMonths([x], natal.A, natal.B)[0]
+  const monthOf = new Map<string, PickedMonth>()
+  return dates.map((ymd) => {
+    const { stem, branch } = dayPillarOf(ymd)
+    const day = score({ from: ymd, through: ymd, stem, branch })
+    const clash = (['A', 'B'] as const).filter((w) => (w === 'A' ? day.a : day.b).seat === 'clash')
+    if (!v.love) {
+      const joined = (w: Who) =>
+        periodRelations(natal[w], stem, branch).filter(
+          (r) => r.natalPillar === 'day' && JOINS.has(r.kind)
+        ).length
+      const own = { A: joined('A'), B: joined('B') }
+      const word = (n: number) => (n ? [L(lang, 'a join with the day letters', '일주와 합')] : [])
+      const self = [day.a, day.b].filter((h) => h.self || h.seat === 'light').length
+      const why = perPerson({ A: word(own.A), B: word(own.B) }, lang)
+      return { ymd, score: own.A + own.B - self, why, clash, hardMonth: false }
+    }
+    const [w] = monthWindows({ start: ymd, end: ymd }, v.timeZone)
+    const month = monthOf.get(w.startDate) ?? score({ ...w, from: w.startDate, through: w.endDate })
+    monthOf.set(w.startDate, month)
+    const why = [
+      perPerson({ A: signReasons(day.a.love, lang), B: signReasons(day.b.love, lang) }, lang),
+      day.trine ? TRIO[lang] : '',
+    ]
+    // 띠(연지)와 부딪히는 날도 식을 올리는 날로는 덜 좋다.
+    const home = [day.a, day.b].filter((h) => h.home).length
+    return {
+      ymd,
+      score: day.score + month.score - home,
+      why: why.filter(Boolean).join('; '),
+      clash,
+      hardMonth: strains(month),
+    }
+  })
+}
+
+/** 고른 날과 뺄 날 한 줄씩, 그다음 날마다의 줄 — 많이 물었으면 고른 날의 줄만. */
+function dayLines(
+  v: CoupleView,
+  dates: readonly string[],
+  lang: SheetLang,
+  opts: { best: number; rows: boolean }
+): string[] {
+  const all = scoreDays(v, dates, lang)
+  const open = all.filter((d) => !d.clash.length && d.why)
+  const calm = open.filter((d) => !d.hardMonth)
+  const best = [...(calm.length ? calm : open)]
+    .sort((x, y) => y.score - x.score || x.ymd.localeCompare(y.ymd))
+    .slice(0, opts.best)
+  const day = (ymd: string) => {
+    const [wd, date] = [weekdayOf(ymd, lang), dateWords(ymd, lang)]
+    return L(lang, `${wd}, ${date}`, `${date}(${wd})`)
+  }
+  const out = all.filter((d) => d.clash.length)
+  const rows = opts.rows ? (dates.length > MOST_DAYS ? best.map((d) => d.ymd).sort() : dates) : []
+  const seat = v.love
+    ? L(lang, "a clash with the partner's place", '배우자 자리와 충')
+    : L(lang, 'a clash with the day letter', '일지와 충')
+  return [
+    ...(best.length
+      ? [
+          `- ${L(lang, 'Days that fit both best in the time asked about, the best first', '물은 때 가운데 두 사람에게 가장 맞는 날, 좋은 것부터')}: ${best
+            .map((d) => `${day(d.ymd)}${paren([d.why], lang)}`)
+            .join('; ')}`,
+        ]
+      : []),
+    ...(out.length && out.length < all.length
+      ? [
+          `- ${L(lang, 'Days to leave out in that time', '그 가운데 뺄 날')} (${seat}): ${out
+            .map((d) => `${day(d.ymd)}${paren([d.clash.map((w) => NAME[w]).join(', ')], lang)}`)
+            .join('; ')}`,
+        ]
+      : []),
+    ...rows.flatMap((d) => sheetLine('extra day', () => coupleDayRow(v, d, lang))),
+  ]
+}
+
 // ─── 질문에 따라 덧붙는 줄 ────────────────────────────────────────────────────────────────
 
-/** 질문이 짚은 때 — 달력의 달과 해. yearMonths 는 그 해의 달마다, days 는 그 달의 날마다. */
+/** 질문이 짚은 때 — 달력의 달과 해. yearMonths 는 그 해의 달마다, dates 는 물은 날들(sheetExtras.askedTimes). */
 export interface CoupleWanted {
   months?: readonly NamedMonth[]
   years?: readonly number[]
   yearMonths?: readonly number[]
-  days?: readonly NamedMonth[]
+  dates?: readonly string[]
 }
 
 const monthRange = ({ year, month }: NamedMonth) => {
@@ -920,12 +1033,13 @@ export function coupleExtraRows(v: CoupleView, wanted: CoupleWanted, lang: Sheet
         (w) => w.sajuYear === y
       )
     )
-  const days = (wanted.days ?? []).flatMap((m) => {
-    const { from, through } = monthRange(m)
-    const out: string[] = []
-    for (let d = from; d <= through; d = addDaysYmd(d, 1)) if (d >= v.today) out.push(d)
-    return out
-  })
+  const asked = wanted.dates ?? []
+  // 달을 한둘만 말했으면 그 달의 고른 날을 — 날을 묻지 않았어도 할 일의 날짜 하나는 말할 수 있다.
+  const named = wanted.months ?? []
+  const plan =
+    asked.length || named.length > 2
+      ? []
+      : named.flatMap((m) => daysOfMonth(m).flatMap((d) => (d.ymd > v.today ? [d.ymd] : [])))
   return [
     ...years.flatMap((w) => sheetLine('extra year', () => coupleYearRow(v, w, lang))),
     ...[...months.values()]
@@ -943,7 +1057,8 @@ export function coupleExtraRows(v: CoupleView, wanted: CoupleWanted, lang: Sheet
       ],
       lang
     ),
-    ...days.flatMap((d) => sheetLine('extra day', () => coupleDayRow(v, d, lang))),
+    ...sheetLine('extra days', () => dayLines(v, asked, lang, { best: BEST_DAYS, rows: true })),
+    ...sheetLine('plan days', () => dayLines(v, plan, lang, { best: PLAN_DAYS, rows: false })),
     ...sky,
   ]
 }

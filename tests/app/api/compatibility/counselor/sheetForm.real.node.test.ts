@@ -150,7 +150,10 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     expect(data).not.toMatch(/\benerg(?:y|ies)\b|\bflows?\b/i)
     expect(whole(sent)).not.toMatch(/[가-힣㐀-鿿]/)
     expect(sent.userPrompt).toContain('\n- Wedding in saju year 2030: ')
-    expect(sent.userPrompt).toMatch(/\n- June, eclipses in the next 12 months: /)
+    // Eclipses come along only when the question names them, not for every planet.
+    expect(sent.userPrompt).not.toContain('eclipses in the next 12 months')
+    const eclipse = await send('Do the eclipses touch us?')
+    expect(eclipse.userPrompt).toMatch(/\n- June, eclipses in the next 12 months: /)
   })
 
   it('a follow-up: the same stored start, the dates given, one row for both people', async () => {
@@ -170,7 +173,14 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     // The days of a month are longer than the whole sheet: only when a day is asked for.
     expect(userPrompt).not.toMatch(/\n- Sun, Oct 1, 2028: /)
     const day = await send(['Yes, July.', 'Go on.', 'Which day in October 2028 is best?'])
-    expect(day.userPrompt).toMatch(/\n- Sun, Oct 1, 2028: [^\n]*Leo: [^\n]* \/ June: /)
+    // The best days of the time asked about, chosen by code, each with its own row; no whole month.
+    expect(day.userPrompt).toMatch(
+      /\n- Days that fit both best in the time asked about, the best first: [^\n]*Oct \d+, 2028/
+    )
+    const rows = day.userPrompt.match(
+      /\n- [A-Z][a-z]{2}, Oct \d+, 2028: [^\n]*Leo: [^\n]* \/ June: /g
+    )
+    expect(rows).toHaveLength(5)
     expect(userPrompt.indexOf('More of the data')).toBeLessThan(userPrompt.indexOf('October 2028?'))
     // Both systems are on: nothing to say about the range.
     expect(userPrompt).not.toContain('[Scope for THIS answer]')

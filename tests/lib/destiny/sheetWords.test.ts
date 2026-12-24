@@ -4,6 +4,7 @@ import {
   aspectWords,
   bodyWords,
   branchWords,
+  bornWords,
   clockWords,
   dateList,
   everydayWords,
@@ -40,6 +41,19 @@ const everybody: SheetWho[] = (['female', 'male', null] as const).flatMap((sex) 
 ])
 const HANJA = /[\u2e80-\u9fff\uf900-\ufaff]/
 const HANGUL = /[\uac00-\ud7a3]/
+
+describe('a birth time at which the letters change', () => {
+  it.each([
+    ['23:29', false, 'at about 11:30 PM or later', '오후 11시 30분쯤부터'],
+    ['00:32', true, 'before about 12:30 AM', '오전 12시 30분쯤 전에'],
+    ['14:04', true, 'before about 2:00 PM', '오후 2시쯤 전에'],
+    ['23:59', false, 'just before midnight', '자정 바로 전에'],
+    ['00:04', true, 'just after midnight', '자정 바로 뒤에'],
+  ] as const)('%s', (hm, before, en, ko) => {
+    expect(bornWords(hm, before, 'en')).toBe(en)
+    expect(bornWords(hm, before, 'ko')).toBe(ko)
+  })
+})
 
 describe('sheet words', () => {
   it('has clean words for every letter, role, house, sign and planet', () => {

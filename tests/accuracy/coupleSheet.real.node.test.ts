@@ -363,6 +363,9 @@ const pickLine = (lines: readonly string[] | undefined, ...starts: string[]) =>
   read.lineOf(lines, ...starts)
 const seatsOf = (c: CoupleCase) => [natalOf(c, 'A').day![1], natalOf(c, 'B').day![1]]
 
+/** Lines in our own words, not rows of letters. */
+const OWN_WORDS = /^- (Wedding|사주의|Days |물은 때|그 가운데)/
+
 describe('couple sheet: our count', () => {
   const adults = coupleCases(420, 909)
   it('says the times of pickCoupleTimes, and no month on both sides', async () => {
@@ -531,7 +534,7 @@ describe('couple sheet: our count', () => {
         },
         lang
       )
-      const rows = extra.filter((l) => / \/ \{B\}: /.test(l) && !/^- (Wedding|사주의)/.test(l))
+      const rows = extra.filter((l) => / \/ \{B\}: /.test(l) && !OWN_WORDS.test(l))
       const all = [...b.months, ...rows].map((l) => duo.coupleRow(l, lang).A)
       for (const day of ['2027-10-01', '2027-10-31', '2028-03-01', '2028-03-31']) {
         const row = all.filter((r) => r.dates[0] <= day && day <= r.dates[1])
@@ -548,29 +551,49 @@ describe('couple sheet: our count', () => {
     }
   })
 
+  it('picks days out of a long stretch: none that clashes with either day letter, and names those', async () => {
+    const v = await loadCoupleView(pair, { now, sources: SAJU })
+    // Every Saturday from September 2027 to May 2028.
+    const dates = Array.from({ length: 39 }, (_, i) => sky.addDaysYmd('2027-09-04', i * 7))
+    const branches = '子丑寅卯辰巳午未申酉戌亥'
+    const clash = (a: string, b: string) =>
+      Math.abs(branches.indexOf(a) - branches.indexOf(b)) === 6
+    const seats = [v.a, v.b].map((p) => p.saju!.natal.dayBranch)
+    const bad = dates.filter((d) => seats.some((s) => clash(sky.dayPillarByAnchor(d)[1], s)))
+    for (const lang of LANGS) {
+      const extra = coupleExtraRows(v, { dates }, lang)
+      const line = (start: RegExp) => extra.find((l) => start.test(l))!
+      const best = read.datesIn(line(/^- (Days that fit|물은 때 가운데)/), lang)
+      expect(best).toHaveLength(5)
+      expect(best.filter((d) => bad.includes(d) || !dates.includes(d))).toEqual([])
+      expect(read.datesIn(line(/^- (Days to leave out|그 가운데 뺄)/), lang)).toEqual(bad)
+      // Only the picked days have a row of their own, in the order of the calendar.
+      const rows = extra.filter((l) => !OWN_WORDS.test(l)).map((l) => duo.coupleRow(l, lang).A)
+      expect(rows.map((r) => r.dates[0])).toEqual([...best].sort())
+      for (const r of rows) expect(r.pillar).toBe(sky.dayPillarByAnchor(r.dates[0]))
+    }
+  })
+
   it('brings the rows of any other time that is asked for, once', async () => {
+    const tenDays = Array.from({ length: 10 }, (_, i) => sky.addDaysYmd('2027-01-05', i))
     const v = await loadCoupleView(pair, { now, sources: SAJU })
     for (const lang of LANGS) {
       const sheet = writeCoupleSheet(v, lang).today
       const rows = coupleExtraRows(
         v,
-        { years: [2027, 2031], yearMonths: [2031], days: [{ year: 2027, month: 1 }] },
+        { years: [2027, 2031], yearMonths: [2031], dates: tenDays },
         lang
       )
       expect(new Set(rows).size).toBe(rows.length)
       for (const l of rows) expect(sheet).not.toContain(l)
-      const own = rows
-        .filter((l) => !/^- (Wedding|사주의)/.test(l))
-        .map((l) => duo.coupleRow(l, lang).A)
+      const own = rows.filter((l) => !OWN_WORDS.test(l)).map((l) => duo.coupleRow(l, lang).A)
       const year = own.filter((r) => /^\d{4}(년\(| \()/.test(r.label))
       expect(year.map((r) => r.pillar)).toEqual([ref.yearPillar(2031)])
       const months = own.filter((r) => r.dates.length === 2)
       expect(months).toHaveLength(13)
       for (const r of months) expect(r.pillar).toBe(ref.monthPillarOn(r.dates[0], 'Asia/Seoul'))
       const days = own.filter((r) => r.dates.length === 1 && !year.includes(r))
-      expect(days.map((r) => r.dates[0])).toEqual(
-        Array.from({ length: 31 }, (_, i) => sky.addDaysYmd('2027-01-01', i))
-      )
+      expect(days.map((r) => r.dates[0])).toEqual(tenDays)
       for (const r of days) expect(r.pillar).toBe(sky.dayPillarByAnchor(r.dates[0]))
       expect(rows.filter((l) => /^- (Wedding|사주의)/.test(l))).toHaveLength(1)
     }

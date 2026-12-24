@@ -149,7 +149,9 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
   store both parts (`sheetStore.ts`: birth 30 days, today one day; the couple part
   without names) and add the rows a question about another time calls for
   (`sheetExtras.ts`): months, a year month by month and, when a day is asked for,
-  the days of at most two months. A sheet without any chosen system is never sent.
+  the days of at most two months. `askedSpan.ts` reads stretches and seasons, a weekday
+  they wish for, one date and a deadline; two people asking for days get the best five
+  and the ones to leave out, counted like the picked months. A sheet without any chosen system is never sent.
 - `tests/accuracy/counselorSheet.real.node.test.ts` and
   `tests/accuracy/coupleSheet.real.node.test.ts` read the sheets back and compare
   them with an independent calculation.

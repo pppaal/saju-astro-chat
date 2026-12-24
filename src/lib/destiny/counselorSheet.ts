@@ -13,6 +13,7 @@ import {
   astroNatalLines,
   backwardLine,
   houseLines,
+  houseTimeWords,
   loadSheetView,
   monthRow,
   pairWords,
@@ -37,6 +38,7 @@ import {
 } from '@/lib/destiny/sheetRows'
 import {
   branchWords,
+  bornWords,
   clockWords,
   dateWords,
   elementOf,
@@ -188,10 +190,8 @@ function dayEndLines(v: SheetView, lang: SheetLang): string[] {
     ]
   const pair = (gz: string) => pairWords(gz[0], gz[1], lang)
   return pillars.map((p) => {
-    const clock = clockWords(p.switchHm, lang)
-    const when = p.altBefore
-      ? L(lang, `Born before ${clock}`, `${clock} 전에 태어났으면`)
-      : L(lang, `Born at ${clock} or later`, `${clock}부터 태어났으면`)
+    const born = bornWords(p.switchHm, p.altBefore, lang)
+    const when = L(lang, `Born ${born}`, `${born} 태어났으면`)
     const name = pillarWords(p.pillar, lang)
     const what = L(
       lang,
@@ -360,7 +360,7 @@ const PLACE = {
   people: { en: 'with those closest', ko: '가까운 사람' },
   you: { en: 'with the self', ko: '본인' },
 } as const
-export const LOVE_REASON: Readonly<Record<LoveYearSign, { en: string; ko: string }>> = {
+const LOVE_REASON: Readonly<Record<LoveYearSign, { en: string; ko: string }>> = {
   partner: { en: "a partner's letter", ko: '짝의 글자' },
   tie: { en: "a join with the partner's place", ko: '배우자 자리와 합' },
   shake: { en: "a clash with the partner's place", ko: '배우자 자리와 충' },
@@ -368,6 +368,12 @@ export const LOVE_REASON: Readonly<Record<LoveYearSign, { en: string; ko: string
   jupiter7: { en: 'Jupiter in house 7', ko: '목성 7하우스' },
   saturn7: { en: 'Saturn in house 7', ko: '토성 7하우스' },
   jupiter5: { en: 'Jupiter in house 5', ko: '목성 5하우스' },
+}
+/** 그 까닭의 말. when = 그해 내내가 아니면 있는 동안(sheetRows.houseTimeWords). */
+export function loveReason(sign: LoveYearSign, lang: SheetLang, when = ''): string {
+  const said = LOVE_REASON[sign][lang]
+  if (!when) return said
+  return lang === 'ko' ? said.replace(' ', ` ${when} `) : `${said} ${when}`
 }
 
 /**
@@ -446,13 +452,14 @@ export function pickLines(v: SheetView, lang: SheetLang, year?: number): string[
   const line = (label: string, parts: readonly string[]) =>
     parts.length ? `- ${label}: ${parts.join('; ')}` : ''
   /** 충은 까닭이 아니라 걸리는 점이다 — '좋은 때' 안에서는 그렇게 말한다. */
-  const loveWhy = (signs: readonly LoveYearSign[]) => {
+  const loveWhy = (signs: readonly LoveYearSign[], y?: { from: string; through: string }) => {
+    const say = (s: LoveYearSign) => loveReason(s, lang, y ? houseTimeWords(v, s, y, lang) : '')
     const why = signs.filter((s) => s !== 'shake').slice(0, 3)
     const but = why.length && signs.includes('shake')
     return paren([
-      ...why.map((s) => LOVE_REASON[s][lang]),
+      ...why.map(say),
       ...(but ? [L(lang, "but a clash with the partner's place", '다만 배우자 자리와 충')] : []),
-      ...(why.length ? [] : signs.map((s) => LOVE_REASON[s][lang])),
+      ...(why.length ? [] : signs.map(say)),
     ])
   }
   // 지나간 10년은 고르지 않고, 해와 같은 문턱을 넘은 것만 '가장'이라고 말한다.
@@ -499,7 +506,7 @@ export function pickLines(v: SheetView, lang: SheetLang, year?: number): string[
       const rows = (xs: readonly RankedLoveYear[]) => {
         const by = new Map<string, string[]>()
         for (const { year: y, signs } of xs) {
-          const why = loveWhy(signs)
+          const why = loveWhy(signs, y)
           by.set(why, [...(by.get(why) ?? []), `${y.year}${L(lang, '', '년')}`])
         }
         return [...by].map(([why, ys]) => `${ys.join(', ')}${why}`).join(or)

@@ -201,7 +201,6 @@ const EN_NOUNS: Record<string, MeetKind> = {
   join: 'join',
   clash: 'clash',
   friction: 'friction',
-  'friction between these two': 'friction',
   'same letter': 'same',
   'quiet dislike': 'dislike',
 }
@@ -500,8 +499,10 @@ export function planetsOf(line: string, lang: Lang): SkyPlace[] {
     }
   })
 }
-/** '10:32 PM' / '오후 10시 32분' → '22:32'. */
+/** '10:32 PM' / '오후 10시 32분' → '22:32'; a border beside midnight has no clock time. */
 export function clockIn(text: string, lang: Lang): string {
+  if (/just after midnight|자정 바로 뒤에/.test(text)) return '00:10'
+  if (/just before midnight|자정 바로 전에/.test(text)) return '23:50'
   const m =
     lang === 'ko'
       ? /(오전|오후) (\d{1,2})시(?: (\d{1,2})분)?/.exec(text)

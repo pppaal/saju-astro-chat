@@ -13,7 +13,9 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 const { sheetCases, describeCase } = await import('../../accuracy/lib/sheetPeople')
-const { loadSheetView } = await import('@/lib/destiny/sheetRows')
+const { houseTimeWords, loadSheetView } = await import('@/lib/destiny/sheetRows')
+const { bodyAt, msToJd } = await import('@/lib/destiny/skyScan')
+const { findHouseForLongitude } = await import('@/lib/astrology/foundation/shared')
 const { buildCounselorSheet, holidayLine, sheetBirthStamp, writeCounselorSheet } =
   await import('@/lib/destiny/counselorSheet')
 const { logger } = await import('@/lib/logger')
@@ -77,6 +79,38 @@ describeRealEphemeris('counselor sheet: 200 made-up births', () => {
       }
     }
   }, 300_000)
+
+  it('a year that is good because of a planet in a house says for how long it is there', async () => {
+    let partly = 0
+    for (const c of sheetCases(60, 4096)) {
+      if (c.person.birthTimeUnknown || c.person.birthCityUnknown) continue
+      const v = await loadSheetView(c.person, { ...c, sources: MODES.both })
+      const houseOn = (body: string, day: string, plus = 0) =>
+        findHouseForLongitude(
+          bodyAt(body, msToJd(Date.parse(`${day}T12:00:00Z`) + plus * 86_400_000))!.lon,
+          v.sky!._chart!.houses
+        )
+      for (const y of v.map!.years.filter((x) => x.through > v.today).slice(0, 12))
+        for (const [sign, body, house] of [
+          ['saturn7', 'Saturn', 7],
+          ['jupiter7', 'Jupiter', 7],
+          ['jupiter5', 'Jupiter', 5],
+        ] as const) {
+          const words = houseTimeWords(v, sign, y, 'en')
+          const until = /^until (\w{3} \d+)(?:, (\d{4}))?$/.exec(words)
+          if (!until) continue
+          partly++
+          const day = new Date(`${until[1]}, ${until[2] ?? y.from.slice(0, 4)} UTC`)
+            .toISOString()
+            .slice(0, 10)
+          // A day on either side: noon where this person was born is not noon in Greenwich.
+          expect(houseOn(body, y.from, 1), describeCase(c)).toBe(house)
+          expect(houseOn(body, day, -1), describeCase(c)).toBe(house)
+          expect(houseOn(body, day, 2), describeCase(c)).not.toBe(house)
+        }
+    }
+    expect(partly).toBeGreaterThan(10)
+  })
 
   it('drops no line and reports no trouble', () => {
     expect(made).toHaveLength(COUNT * 6)

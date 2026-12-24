@@ -305,15 +305,12 @@ interface Relation {
   rank: number
   do: string
   is: string
-  /** 한 글자에 두 일이 겹칠 때의 둘째 — '(also friction)'. */
-  short: string
   ko: string
 }
-const rel = (rank: number, does: string, is: string, ko: string, short = is): Relation => ({
+const rel = (rank: number, does: string, is: string, ko: string): Relation => ({
   rank,
   do: does,
   is,
-  short,
   ko,
 })
 const RELATION: Readonly<Record<string, Relation | null>> = {
@@ -324,7 +321,7 @@ const RELATION: Readonly<Record<string, Relation | null>> = {
   지지방합: rel(4, 'fills the season with', 'full season', '방합'),
   천간충: rel(5, 'clashes with', 'clash', '충'),
   지지충: rel(6, 'clashes with', 'clash', '충'),
-  지지형: rel(7, 'friction with', 'friction between these two', '마찰(형)', 'friction'),
+  지지형: rel(7, 'friction with', 'friction', '마찰(형)'),
   원진: rel(8, 'quiet dislike with', 'quiet dislike', '원진'),
   동일지지: rel(9, 'same letter as', 'same letter', '같은 글자'),
   // 싣지 않는 것 — 가장 약한 마찰 둘, 본명 줄에 한 번만 적는 공망, 겹치는 표시.
@@ -488,6 +485,20 @@ export const spanList = (spans: ReadonlyArray<readonly [string, string]>, lang: 
       return lang === 'ko' ? `${a}~${b}` : `${a} to ${b}`
     })
     .join(', ')
+/**
+ * 태어난 때의 경계를 사람이 말하듯 — 'before about 11:30 PM' / '오후 11시 30분쯤부터'. 분까지 적으면 답이
+ * '밤 11시 29분부터'라고 옮긴다. 자정에서 10분 안의 경계는 시각이 아니라 자정의 말로.
+ */
+export function bornWords(hm: string, before: boolean, lang: SheetLang): string {
+  const [h, m] = hm.split(':').map(Number)
+  const min = h * 60 + m
+  if (!before && min >= 1430) return lang === 'ko' ? '자정 바로 전에' : 'just before midnight'
+  if (before && min <= 10) return lang === 'ko' ? '자정 바로 뒤에' : 'just after midnight'
+  const near = Math.min(1430, Math.max(10, Math.round(min / 10) * 10))
+  const clock = clockWords(`${Math.floor(near / 60)}:${near % 60}`, lang)
+  if (lang === 'ko') return `${clock}쯤${before ? ' 전에' : '부터'}`
+  return before ? `before about ${clock}` : `at about ${clock} or later`
+}
 /** '22:32' → '10:32 PM' / '오후 10시 32분'. */
 export function clockWords(hm: string, lang: SheetLang): string {
   const [h, m] = hm.split(':').map(Number)
