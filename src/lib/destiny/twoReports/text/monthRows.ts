@@ -15,6 +15,8 @@ export interface OrderRow {
   order: Bi
   say: Bi | null
   detail: Bi
+  /** For readers under 19: only while school is on. */
+  inClass?: true
 }
 const row = (order: Bi, say: Bi, detail: Bi): OrderRow => ({ order, say, detail })
 

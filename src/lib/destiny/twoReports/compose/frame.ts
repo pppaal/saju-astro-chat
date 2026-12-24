@@ -35,12 +35,13 @@ export interface Frame {
 }
 
 /**
- * The first day that is not over on the day the report is made. Late in the year, when all of them are
- * over, the best one stays: the report still explains the year.
+ * The first day to come in which saju and the planets agree; without one, the first day to come. Late in
+ * the year, when all of them are over, the best one stays: the report still explains the year.
  */
 function mainDay(f: ReportFacts, v: VersionFacts): GoodDay | null {
-  const open = v.dates.find((d) => d.day.date >= f.context.today)
-  if (open) return open.day
+  const open = v.dates.filter((d) => d.day.date >= f.context.today)
+  const first = open.find((d) => f.windows[d.window].strength === 'strong') ?? open[0]
+  if (first) return first.day
   const best = v.dates.find((d) => d.window === f.bestWindow) ?? v.dates[v.dates.length - 1]
   return best?.day ?? null
 }

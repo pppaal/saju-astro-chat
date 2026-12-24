@@ -1,8 +1,8 @@
 /** The twelve orders and the days circled on the year grid. Both come from the same steps. */
 import type { Bi, CircledDay, MonthRow, YearVersion } from '../types'
 import type { PathStep } from '../facts/path'
-import { addDays, spanDays } from '../facts/dates'
-import { GROUP_OF } from '../facts/months'
+import { addDays, inLongBreak, spanDays } from '../facts/dates'
+import { GROUP_OF, type RoleId } from '../facts/months'
 import {
   ASK_ROWS,
   DO_ROWS,
@@ -22,7 +22,7 @@ import {
 } from '../text/monthRows'
 import { ASK_ROWS_MORE, DO_ROWS_MORE } from '../text/monthRowsMore'
 import { YOUNG_ASK, YOUNG_DO, YOUNG_SLOW, YOUNG_WAIT, YOUNG_WAIT_AGAIN } from '../text/young'
-import { YOUNG_ASK_MORE, YOUNG_DO_MORE } from '../text/youngMore'
+import { YOUNG_ASK_BREAK, YOUNG_ASK_MORE, YOUNG_DO_MORE } from '../text/youngMore'
 import { b, dateWords, fill, join, monthShort } from '../words'
 import { placeText, type Frame } from './frame'
 import { pickOf } from './pick'
@@ -47,7 +47,7 @@ const TAG: Readonly<Record<'go' | 'together' | 'ask' | 'wait' | 'slow', Tag>> = 
 /** Names on the year grid: short, so the orders are not printed twice. */
 const MARK: Readonly<
   Record<
-    'go' | 'together' | 'ask' | 'wait' | 'waitYoung' | 'less',
+    'go' | 'together' | 'ask' | 'wait' | 'waitYoung' | 'waitAway' | 'less',
     { title: Bi; tone: CircledDay['tone'] }
   >
 > = {
@@ -56,7 +56,8 @@ const MARK: Readonly<
   ask: { title: b('Good days to ask', '부탁하기 좋은 때'), tone: 'ask' },
   wait: { title: b('No big requests at work', '회사에 큰 부탁은 미루기'), tone: 'wait' },
   waitYoung: { title: b('No big requests at school', '학교에 큰 부탁은 미루기'), tone: 'wait' },
-  less: { title: b('The one evening out', '이번 달 약속 하루'), tone: 'slow' },
+  waitAway: { title: b('No big requests', '큰 부탁은 미루기'), tone: 'wait' },
+  less: { title: b('The one plan of the month', '이번 달 약속 하루'), tone: 'slow' },
 }
 
 /** Which steps print a date. A year with more than seven of them loses "less" first, then "ask". */
@@ -75,16 +76,27 @@ function datedSteps(path: readonly PathStep[]): Set<PathStep> {
 
 /** Takes the rows of a table in turn, starting where the birth day says. No row twice in a year. */
 function dealer(start: number) {
-  const taken = new Map<readonly unknown[], number>()
-  return <T>(table: readonly T[]): T => {
-    const n = taken.get(table) ?? 0
-    taken.set(table, n + 1)
-    return table[(start + n) % table.length]
+  const taken = new Set<unknown>()
+  return <T>(table: readonly T[], ok: (row: T) => boolean = () => true): T => {
+    const inTurn = table.map((_, i) => table[(start + i) % table.length])
+    const row = inTurn.find((r) => !taken.has(r) && ok(r)) ?? inTurn.find((r) => ok(r))
+    const out = row ?? inTurn[0]
+    taken.add(out)
+    return out
   }
 }
 
-const askTable = (young: boolean, more: boolean) =>
-  young ? (more ? YOUNG_ASK_MORE : YOUNG_ASK) : more ? ASK_ROWS_MORE : ASK_ROWS
+/** Rows about lessons and teachers stay out of the long break. */
+const fits = (r: OrderRow, away: boolean): boolean => !(away && r.inClass)
+
+function askRow(role: RoleId, more: boolean, young: boolean, away: boolean): OrderRow {
+  if (!young) return (more ? ASK_ROWS_MORE : ASK_ROWS)[role]
+  const [first, second] = more ? [YOUNG_ASK_MORE, YOUNG_ASK] : [YOUNG_ASK, YOUNG_ASK_MORE]
+  return (
+    [first[role], second[role], YOUNG_ASK_BREAK[role]].find((r) => r && fits(r, away)) ??
+    first[role]
+  )
+}
 
 const withRange = (order: Bi, s: { from: string; to: string }): Bi =>
   fill(b(`${order.en.replace(/\.$/, '')}, {range}.`, `{range}, ${order.ko}.`), {
@@ -103,7 +115,15 @@ export function buildMonths(x: Frame): MonthPart {
   const deal = dealer(pickOf(f, 'rows', 12))
   let letterTurn = pickOf(f, 'letters', 4)
   const topics = new Set<string>()
-  let lessTurn = 0
+  const heavySeen: string[] = []
+  /** Two rows of one table first, then the two of the other one. */
+  const youngDo = (role: RoleId, ok: (r: OrderRow) => boolean): OrderRow => {
+    const tables = pickOf(f, `do${role}`, 2)
+      ? [YOUNG_DO_MORE[role], YOUNG_DO[role]]
+      : [YOUNG_DO[role], YOUNG_DO_MORE[role]]
+    const [table] = tables.filter((t) => t.some((r) => ok(r)))
+    return deal(table ?? tables[0], ok)
+  }
   const circled: CircledDay[] = []
   const circle = (
     s: PathStep,
@@ -121,6 +141,8 @@ export function buildMonths(x: Frame): MonthPart {
     })
 
   const rowOf = (s: PathStep): MonthRow => {
+    const away = young && inLongBreak(s)
+    const inSeason = (r: OrderRow) => fits(r, away)
     const base = {
       month: s.month,
       name: monthShort(s.month),
@@ -157,7 +179,7 @@ export function buildMonths(x: Frame): MonthPart {
     }
 
     if (s.rule === 'ask') {
-      const t = text(askTable(young, pickOf(f, `ask${s.month}`, 2) === 1)[s.ask.role])
+      const t = text(askRow(s.ask.role, pickOf(f, `ask${s.month}`, 2) === 1, young, away))
       const order = dated.has(s) ? withRange(t.order, s) : b(`${t.order.en}.`, `${t.order.ko}.`)
       circle(s, MARK.ask, { date: s.from, to: s.to }, order, t.say)
       return { ...base, ...t, tag: TAG.ask, order, why: askWhy(f, s, letterTurn++) }
@@ -171,14 +193,14 @@ export function buildMonths(x: Frame): MonthPart {
         : s.again
           ? WAIT_AGAIN
           : WAIT_ROWS
-      const t = text(deal(table), {
+      const t = text(deal(table, inSeason), {
         to: dateWords.plain(s.hold.to),
         after: dateWords.plain(addDays(s.hold.to, 1)),
       })
       if (!s.again)
         circle(
           s,
-          young ? MARK.waitYoung : MARK.wait,
+          away ? MARK.waitAway : young ? MARK.waitYoung : MARK.wait,
           { date: s.hold.from, to: s.hold.to },
           t.order,
           t.say
@@ -200,7 +222,7 @@ export function buildMonths(x: Frame): MonthPart {
         ...t,
         date: day?.date ?? null,
         tag: TAG.slow,
-        why: lessWhy(f, s.month, lessTurn++, day),
+        why: lessWhy(f, s.month, heavySeen, day),
       }
     }
 
@@ -214,11 +236,11 @@ export function buildMonths(x: Frame): MonthPart {
             : version === 'with' && area === 'day'
               ? SLOW_TOGETHER[how]
               : SLOW_ROWS[area][how]
-      return { ...base, ...text(deal(table)), tag: TAG.slow, why: slowWhy(f, s) }
+      return { ...base, ...text(deal(table, inSeason)), tag: TAG.slow, why: slowWhy(f, s) }
     }
 
     const row = young
-      ? deal((pickOf(f, `do${s.segment.role}`, 2) ? YOUNG_DO_MORE : YOUNG_DO)[s.segment.role])
+      ? youngDo(s.segment.role, inSeason)
       : (pickOf(f, `do${s.month}`, 2) ? DO_ROWS_MORE : DO_ROWS)[s.segment.role][
           GROUP_OF[s.segment.topic]
         ]

@@ -24,12 +24,12 @@
         },
         "why": {
           "plain": {
-            "en": "Astrology reads Venus as the planet for being liked. In March it walks through the part of your chart for school and plans.",
-            "ko": "점성술에서 금성은 호감을 뜻해요. 3월에는 내 차트에서 학교와 계획의 자리를 지나가요."
+            "en": "Astrology reads Venus as the planet for being liked. In March it is in the part of your chart for school and plans.",
+            "ko": "점성술에서 금성은 호감을 뜻해요. 3월에는 내 차트에서 학교와 계획의 자리에 있어요."
           },
           "exact": {
-            "en": "Upper letter of the month: Seven Killings.",
-            "ko": "월간: 편관."
+            "en": "Venus in house 6 (whole signs).",
+            "ko": "금성이 6하우스에 있어요(홀사인)."
           }
         },
         "art": {
@@ -87,7 +87,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "The letter of January means new contacts and quick chances for you. Its lower letter adds making and showing.",
+                "en": "For you the letter of January means new contacts and quick chances. Its lower letter adds making and showing.",
                 "ko": "1월의 글자는 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 아래 글자는 만들고 보여 주는 일이에요."
               },
               "exact": {
@@ -279,7 +279,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "The letter of June means friends who also compete with you for you. Its lower letter adds friends and sharing.",
+                "en": "For you the letter of June means friends who also compete with you. Its lower letter adds friends and sharing.",
                 "ko": "6월의 글자는 친구이면서 경쟁하는 사람을 뜻해요. 아래 글자는 친구와 나누는 일이에요."
               },
               "exact": {
@@ -417,8 +417,8 @@
               "ko": "“이거 먼저 끝내고 싶어.”"
             },
             "detail": {
-              "en": "Group work goes slowly in these weeks.",
-              "ko": "모둠 활동은 이때 더뎌요."
+              "en": "Group plans go slowly in these weeks.",
+              "ko": "여럿이 하는 일은 이때 더뎌요."
             },
             "tag": {
               "text": {
@@ -465,7 +465,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "The letter of November means new contacts and quick chances for you. Its lower letter adds work and rules.",
+                "en": "For you the letter of November means new contacts and quick chances. Its lower letter adds work and rules.",
                 "ko": "11월의 글자는 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 아래 글자는 일과 규칙이에요."
               },
               "exact": {
@@ -670,8 +670,8 @@
               "ko": "올해 내 차트를 제일 세게 누르는 느린 행성은 토성이에요. 태어날 때의 태양을 건드려요."
             },
             "exact": {
-              "en": "Saturn conjunction natal Sun. Exact dates in the stretch: May 22.",
-              "ko": "토성과 태어날 때의 태양의 합(0도). 이 기간의 정확한 날짜: 5월 22일."
+              "en": "Exact dates: Saturn conjunction natal Sun, May 22.",
+              "ko": "정확히 맞는 날: 토성과 태어날 때의 태양의 합(0도) 5월 22일."
             }
           }
         }

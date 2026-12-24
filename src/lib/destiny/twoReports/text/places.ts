@@ -522,7 +522,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       holiday: scene(
         b('Most people have gone home.', '다들 집에 가고 없어요.'),
         b(
-          'A year-end get-together with people from work. Somebody brought a friend, {who}, and the two of you are still there.',
+          'The year-end party at work. Somebody brought a friend, {who}, and the two of you are still there.',
           '일로 아는 사람들과 송년 모임이에요. 누가 데려온 친구가 {who:인데}, 끝까지 남은 건 둘뿐이에요.'
         )
       ),
@@ -558,8 +558,11 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       ],
       holiday: [
         row(
-          b('Go to the year-end get-together on {d}.', '{d}, 송년 모임에 가세요.'),
-          b('The last work party of the year.', '올해 마지막 회사 모임이요.')
+          b('Go to the year-end party on {d}.', '{d}, 송년 모임에 가세요.'),
+          b(
+            'The last evening with everybody from work.',
+            '일로 아는 사람들과 하는 올해 마지막 모임이요.'
+          )
         ),
       ],
     },
@@ -723,7 +726,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       weekend: scene(
         b('Your aunt gave out your number.', '이모가 내 번호를 줬어요.'),
         b(
-          'To somebody "very nice," she said. You agreed to one coffee. This is the coffee, with {who}.',
+          'To somebody "very nice." You agreed to one coffee. This is the coffee, with {who}.',
           '"아주 괜찮은 사람"이라면서요. 커피 한 번만 마시기로 했고, 지금 {who:과} 마주 앉아 있어요.'
         )
       ),
@@ -1021,7 +1024,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
         ),
         row(
           b('Ask a friend who they know, for {d}.', '{d}에 볼 사람이 있는지 친구에게 물으세요.'),
-          b('Drinks with a friend and one new person.', '친구와, 처음 보는 한 사람이요.')
+          b('Coffee with a friend and one new person.', '친구와, 처음 보는 한 사람이요.')
         ),
       ],
       weekend: [

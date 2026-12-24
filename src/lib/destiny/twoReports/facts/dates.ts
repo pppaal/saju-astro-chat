@@ -97,3 +97,20 @@ export function dayKindOf(d: string): DayKind {
   const w = weekdayOf(d)
   return w === 0 || w === 6 || isDayOff(d) ? 'weekend' : 'weekday'
 }
+
+/** The long breaks of US schools, a little shorter than the longest ones. */
+const BREAKS: ReadonlyArray<readonly [string, string]> = [
+  ['01-01', '01-01'],
+  ['06-15', '08-20'],
+  ['12-20', '12-31'],
+]
+
+/** Most days of the stretch have no school: then nothing is said about lessons and teachers. */
+export function inLongBreak(s: Span): boolean {
+  const year = s.from.slice(0, 4)
+  const free = BREAKS.reduce(
+    (sum, [from, to]) => sum + overlapDays(s, { from: `${year}-${from}`, to: `${year}-${to}` }),
+    0
+  )
+  return free * 2 > spanDays(s)
+}

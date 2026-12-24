@@ -25,6 +25,8 @@ export interface YearFacts {
   stem: string
   branch: string
   seat: SeatLink
+  /** The old names of that tie, for the technical line. */
+  seatKinds: string[]
   /** What the year letter does to the family, work and side-project pillars. */
   touches: Array<{ area: 'year' | 'month' | 'time'; how: LinkHow }>
   /** A new ten-year chapter that starts inside this year. */
@@ -43,6 +45,9 @@ export function yearFacts(c: ReportContext): YearFacts {
     stem,
     branch,
     seat: seatLinkOf(relations),
+    seatKinds: relations
+      .filter((r) => r.natalPillar === 'day' && !r.kind.startsWith('천간'))
+      .map((r) => r.kind as string),
     touches: linksOf(relations).flatMap((l) =>
       l.area === 'year' || l.area === 'month' || l.area === 'time'
         ? [{ area: l.area, how: l.how }]

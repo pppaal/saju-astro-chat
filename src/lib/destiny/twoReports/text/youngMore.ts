@@ -6,9 +6,15 @@ import type { OrderRow } from './monthRows'
 
 const row = (order: Bi, say: Bi, detail: Bi): OrderRow => ({ order, say, detail })
 
+/** A row that only makes sense while school is on. */
+const inClass = (order: Bi, say: Bi, detail: Bi): OrderRow => ({
+  ...row(order, say, detail),
+  inClass: true,
+})
+
 export const YOUNG_DO_MORE: Readonly<Record<RoleId, readonly [OrderRow, OrderRow]>> = {
   비견: [
-    row(
+    inClass(
       b('Split a big task with one classmate.', '큰 과제를 반 친구 한 명과 나누세요.'),
       b('"You find the pictures, I write the text?"', '"그림은 네가 찾고, 글은 내가 쓸까?"'),
       b('Send each other a photo when your half is done.', '자기 몫이 끝나면 사진을 보내 주세요.')
@@ -74,7 +80,7 @@ export const YOUNG_DO_MORE: Readonly<Record<RoleId, readonly [OrderRow, OrderRow
     ),
   ],
   정재: [
-    row(
+    inClass(
       b('Pack your things on Sunday evening.', '일요일 저녁에 한 주 준비물을 챙기세요.'),
       b('"What do I need by Wednesday?"', '"수요일까지 뭐가 필요하지?"'),
       b('Look at the whole week, not only at Monday.', '월요일만 말고 한 주를 다 보세요.')
@@ -134,17 +140,36 @@ export const YOUNG_DO_MORE: Readonly<Record<RoleId, readonly [OrderRow, OrderRow
     ),
   ],
   정인: [
-    row(
+    inClass(
       b('Thank a teacher for one exact thing.', '선생님께 한 가지를 콕 집어 고맙다고 하세요.'),
       b('"That example with the bridge helped me."', '"그 다리 얘기 덕분에 이해했어요."'),
       b('After class, in one sentence.', '수업이 끝나고 한 문장이면 돼요.')
     ),
-    row(
+    inClass(
       b('Let somebody read your text before you hand it in.', '내기 전에 한 사람에게 읽혀 보세요.'),
       b('"Does this make sense to you?"', '"이거 읽으면 이해돼?"'),
       b('Not your best friend. Someone who tells you.', '제일 친한 친구 말고, 말해 줄 사람으로요.')
     ),
   ],
+}
+
+/** For the three roles whose rows of both tables need a teacher or a class. */
+export const YOUNG_ASK_BREAK: Partial<Readonly<Record<RoleId, OrderRow>>> = {
+  식신: row(
+    b('Ask for a place to work on your project', '만들 자리를 하나 달라고 하세요'),
+    b('"Could I use the kitchen table this week?"', '"이번 주에 식탁 좀 써도 돼요?"'),
+    b('Say how long you need it, and clear it after.', '얼마나 쓸지 말하고, 다 쓰면 치우세요.')
+  ),
+  상관: row(
+    b('Say which plan you would like better', '더 하고 싶은 계획이 있다고 말하세요'),
+    b('"Could we do it this way instead?"', '"이렇게 하면 어때요?"'),
+    b('One idea works better than five complaints.', '불평 다섯 개보다 생각 하나가 나아요.')
+  ),
+  편관: row(
+    b('Ask someone to practice the hard thing with you', '어려운 걸 같이 연습해 달라고 하세요'),
+    b('"Can we do it three times, slowly?"', '"천천히 세 번만 같이 해 줄래요?"'),
+    b('Three slow rounds are better than ten fast ones.', '빨리 열 번보다 천천히 세 번이 나아요.')
+  ),
 }
 
 export const YOUNG_ASK_MORE: Readonly<Record<RoleId, OrderRow>> = {
@@ -161,7 +186,7 @@ export const YOUNG_ASK_MORE: Readonly<Record<RoleId, OrderRow>> = {
       '친구들 말고 정하는 사람에게 말하세요.'
     )
   ),
-  식신: row(
+  식신: inClass(
     b('Ask for time to do it properly', '제대로 할 시간을 더 달라고 하세요'),
     b(
       '"Can I have two more days? I want to finish it well."',
@@ -169,7 +194,7 @@ export const YOUNG_ASK_MORE: Readonly<Record<RoleId, OrderRow>> = {
     ),
     b('Show how far you are when you ask.', '어디까지 했는지 보여 주면서 말하세요.')
   ),
-  상관: row(
+  상관: inClass(
     b('Suggest one change to your class', '반에 한 가지를 바꾸자고 제안하세요'),
     b('"What if we did it this way for a week?"', '"일주일만 이렇게 해 보면 어때요?"'),
     b('A test week is easier to say yes to.', '한 주만 해 보자고 하면 받아 주기 쉬워요.')
@@ -184,7 +209,7 @@ export const YOUNG_ASK_MORE: Readonly<Record<RoleId, OrderRow>> = {
     b('"What would you pay me to do every week?"', '"매주 하면 용돈 주실 일 있어요?"'),
     b('Agree on the day and the amount before you start.', '시작하기 전에 요일과 금액을 정하세요.')
   ),
-  편관: row(
+  편관: inClass(
     b('Ask for one deadline to be moved', '마감 하나를 옮겨 달라고 하세요'),
     b(
       '"I have two tests that day. Could I hand it in on Monday?"',

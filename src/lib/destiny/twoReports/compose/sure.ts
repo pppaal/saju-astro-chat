@@ -66,6 +66,16 @@ export function buildSure(x: Frame): SurePart {
               ),
         ]
       : []),
+    ...(f.context.asc === null
+      ? [
+          version === 'young'
+            ? b(
+                'Two of the four signs of a change at school.',
+                '학교에서 바뀐다는 신호 넷 가운데 둘.'
+              )
+            : b('Two of the four signs of a change at work.', '일이 바뀐다는 신호 넷 가운데 둘.'),
+        ]
+      : []),
     ...(f.timeEdge
       ? [
           b(

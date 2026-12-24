@@ -61,6 +61,9 @@ const HOW_NAMES: Readonly<Record<string, Bi>> = {
   지지해: b('harm', '해'),
   원진: b('dislike', '원진'),
 }
+/** Technical names in a row. "The Sun" at the front of a sentence is "the Sun" inside a list. */
+const listOf = (items: readonly Bi[], sep = ', '): Bi =>
+  b(items.map((x) => x.en.replace(/^The /, 'the ')).join(sep), items.map((x) => x.ko).join(', '))
 const kindsText = (kinds: readonly string[]): Bi => {
   const known = [...new Set(kinds)].map((k) => HOW_NAMES[k]).filter(Boolean)
   return b(known.map((k) => k.en).join(', '), known.map((k) => k.ko).join(', '))
@@ -96,7 +99,7 @@ export function yearWhy(f: ReportFacts, together = false): Why {
     join: b('pair', '육합'),
     half: b('half trio', '반합'),
     clash: b('clash', '충'),
-    rub: b('friction', '형·파·해·원진'),
+    rub: kindsText(f.year.seatKinds),
     same: b('same letter', '같은 글자'),
     none: b('no relation', '관계 없음'),
   }
@@ -424,7 +427,7 @@ export function dayWhys(f: ReportFacts): (day: GoodDay, best: boolean) => Why {
       fill(b('{date}, day pillar {pillar}: {rest}.', '{date} 일진 {pillar}: {rest}.'), {
         date: v.date,
         pillar: pillarName(p.stem, p.branch),
-        rest: b(exact.map((e) => e.en).join('; '), exact.map((e) => e.ko).join(', ')),
+        rest: listOf(exact, '; '),
       })
     )
   }
@@ -570,13 +573,23 @@ export function windowWhy(f: ReportFacts, w: MeetingWindow, together = false): W
         ? fill(
             earlier.some((x) => x.sky.some((k) => k.id === 'contact' && k.date === contact.date))
               ? b(
-                  'That day with {body}, {date}, falls close to these days too.',
-                  '{body:이} 만나는 {date:은} 이때와도 가까워요.'
+                  'The good day for {body}, {date}, falls close to these days too.',
+                  '{body:이} 좋은 {date:은} 이때와도 가까워요.'
                 )
-              : b(
-                  'Around {date} {body} meets {target}.',
-                  '{date} 무렵 {body:이} {target:과} 만나요.'
-                ),
+              : contact.aspect === 'conjunction'
+                ? b(
+                    'Around {date} {body} meets {target}.',
+                    '{date} 무렵 {body:이} {target:과} 만나요.'
+                  )
+                : contact.aspect === 'opposition'
+                  ? b(
+                      'Around {date} {body} stands across from {target}.',
+                      '{date} 무렵 {body:이} {target}의 맞은편에 와요.'
+                    )
+                  : b(
+                      'Around {date} {body} makes a good angle to {target}.',
+                      '{date} 무렵 {body:이} {target:과} 이루는 각도도 좋아요.'
+                    ),
             {
               date: dateWords.plain(contact.date),
               body: PLANET[contact.body],
@@ -595,10 +608,12 @@ export function windowWhy(f: ReportFacts, w: MeetingWindow, together = false): W
     fill(b('{range}, month pillar {pillar}: {signs}.', '{range}, 월주 {pillar}: {signs}.'), {
       ...v,
       pillar: pillarName(w.pillar.charAt(0), branch),
-      signs: b(
-        w.love.map((x) => LOVE[x].exact.en).join(', '),
-        w.love.map((x) => LOVE[x].exact.ko).join(', ')
-      ),
+      signs: listOf([
+        ...w.love.map((x) => LOVE[x].exact),
+        ...(!house && contact && contact.id === 'contact'
+          ? [contactName(contact.body, contact.aspect, contact.target)]
+          : []),
+      ]),
     })
   )
 }
@@ -609,7 +624,7 @@ const MEANS: readonly Bi[] = [
     '{stem}일에 태어난 사람에게 {month:은} {role:을} 뜻해요.'
   ),
   b('In your saju {month} is about {role}.', '내 사주에서 {month:은} {role}의 달이에요.'),
-  b('The letter of {month} means {role} for you.', '{month}의 글자는 {role:을} 뜻해요.'),
+  b('For you the letter of {month} means {role}.', '{month}의 글자는 {role:을} 뜻해요.'),
   b('{month} is your month for {role}.', '{month:은} {role:을} 만나는 달이에요.'),
 ]
 const TOPIC: readonly Bi[] = [
@@ -693,12 +708,12 @@ const ASK_SKY: Readonly<Record<AskSky, { adult: Bi; young: Bi }>> = {
   },
   jupiterCareer: {
     adult: b(
-      'Jupiter, the planet for good luck, reaches your career point {range}.',
-      '{range} 무렵 행운을 뜻하는 목성이 직업을 뜻하는 지점에 닿아요.'
+      'Jupiter, the planet for good luck, is close to your career point {range}.',
+      '{range}에 행운을 뜻하는 목성이 직업을 뜻하는 지점 가까이에 있어요.'
     ),
     young: b(
-      'Jupiter, the planet for good luck, reaches the point for your plans {range}.',
-      '{range} 무렵 행운을 뜻하는 목성이 계획을 뜻하는 지점에 닿아요.'
+      'Jupiter, the planet for good luck, is close to the point for your plans {range}.',
+      '{range}에 행운을 뜻하는 목성이 계획을 뜻하는 지점 가까이에 있어요.'
     ),
   },
 }
@@ -827,11 +842,52 @@ export function waitWhy(f: ReportFacts, step: Extract<PathStep, { rule: 'wait' }
   )
 }
 
-/** A month in which the heavy planet is exact. The count keeps the sentences apart. */
-export function lessWhy(f: ReportFacts, month: number, turn: number, day: GoodDay | null): Why {
+/** The ways to tell a heavy month: the first one, a new contact, the same contact again, and once more. */
+const HEAVY_ROWS: Readonly<Record<'on' | 'angle', readonly [Bi, Bi, Bi, Bi]>> = {
+  on: [
+    b(
+      '{body} stands right on {point} on {date}. Old books read that as {means}.',
+      '{date}에 {body:이} {point}에 딱 와요. 옛 책은 {means:으로} 읽어요.'
+    ),
+    b(
+      'On {date} {body} stands right on {point} as well, so keep this month short, too.',
+      '{date}엔 {body:이} {point}에도 딱 와서, 이번 달도 천천히 가야 해요.'
+    ),
+    b(
+      '{body} comes back to {point} on {date}, so keep the month short.',
+      '{date}에 {body:이} 다시 {point}에 와서, 이번 달도 가볍게 가는 게 좋아요.'
+    ),
+    b(
+      'On {date} {body} is on {point} one more time.',
+      '{date}에 {body:이} 한 번 더 {point}에 와요.'
+    ),
+  ],
+  angle: [
+    b(
+      '{body} makes a hard angle to {point} on {date}. Old books read that as {means}.',
+      '{date}에 {body:이} {point:과} 어려운 각도가 돼요. 옛 책은 {means:으로} 읽어요.'
+    ),
+    b(
+      'On {date} {body} makes a hard angle to {point} as well, so keep this month short, too.',
+      '{date}엔 {body:이} {point:과}도 어려운 각도라, 이번 달도 천천히 가야 해요.'
+    ),
+    b(
+      '{body} is back at a hard angle to {point} on {date}, so keep the month short.',
+      '{date}에 {body:이} 다시 {point:과} 어려운 각도라, 이번 달도 가볍게 가는 게 좋아요.'
+    ),
+    b(
+      'On {date} {body} makes that angle to {point} one more time.',
+      '{date}에 {body:이} {point:과} 한 번 더 그 각도가 돼요.'
+    ),
+  ],
+}
+
+/** A month in which the heavy planet is exact. `seen` holds the contacts of the months before. */
+export function lessWhy(f: ReportFacts, month: number, seen: string[], day: GoodDay | null): Why {
   const { heavy } = f
   if (!heavy) throw new Error('no heavy stretch')
   const hit = heavy.hits.find((h) => monthOf(h.date) === month) ?? heavy.hits[0]
+  const contact = contactName(heavy.body, hit.aspect, hit.point)
   const v = {
     date: dateWords.plain(hit.date),
     body: capBi(PLANET[heavy.body]),
@@ -839,42 +895,13 @@ export function lessWhy(f: ReportFacts, month: number, turn: number, day: GoodDa
     means: HEAVY_BODY[heavy.body].means,
   }
   const on = hit.aspect === 'conjunction' || hit.point === 'Descendant' || hit.point === 'IC'
-  const rows = on
-    ? [
-        b(
-          '{body} stands right on {point} on {date}. Old books read that as {means}.',
-          '{date}에 {body:이} {point}에 딱 와요. 옛 책은 {means:으로} 읽어요.'
-        ),
-        b(
-          '{body} comes back to {point} on {date}, so keep the month short.',
-          '{date}에 {body:이} 다시 {point}에 와요. 그러니 이번 달도 가볍게 가세요.'
-        ),
-        b(
-          'On {date} {body} is on {point} one more time.',
-          '{date}에 {body:이} 한 번 더 {point}에 와요.'
-        ),
-      ]
-    : [
-        b(
-          '{body} makes a hard angle to {point} on {date}. Old books read that as {means}.',
-          '{date}에 {body:이} {point:과} 어려운 각도가 돼요. 옛 책은 {means:으로} 읽어요.'
-        ),
-        b(
-          '{body} is back at a hard angle to {point} on {date}, so keep the month short.',
-          '{date}에 {body:이} 다시 {point:과} 어려운 각도예요. 그러니 이번 달도 가볍게 가세요.'
-        ),
-        b(
-          'On {date} {body} makes that angle to {point} one more time.',
-          '{date}에 {body:이} {point:과} 한 번 더 그 각도가 돼요.'
-        ),
-      ]
+  const before = seen.filter((x) => x === contact.en).length
+  const row = seen.length ? Math.min(1 + before, 3) : 0
+  seen.push(contact.en)
   const dayLine = day ? shortDayWhy(f, day) : null
   return why(
-    join(fill(rows[Math.min(turn, 2)], v), dayLine),
-    fill(b('{contact}, exact on {date}.', '{contact}, {date}에 정확히 맞아요.'), {
-      ...v,
-      contact: contactName(heavy.body, hit.aspect, hit.point),
-    })
+    join(fill(HEAVY_ROWS[on ? 'on' : 'angle'][row], v), dayLine),
+    fill(b('{contact}, exact on {date}.', '{contact}, {date}에 정확히 맞아요.'), { ...v, contact })
   )
 }
 
@@ -1014,11 +1041,17 @@ export function heavyWhy(f: ReportFacts): Why {
   const { heavy } = f
   if (!heavy) throw new Error('no heavy stretch')
   const body = capBi(PLANET[heavy.body])
-  const dates = {
-    en: heavy.hits.map((h) => dateWords.short(h.date).en).join(', '),
-    ko: heavy.hits.map((h) => dateWords.short(h.date).ko).join(', '),
+  // Each contact with its own dates, the one that is named above first.
+  const contacts = new Map<string, { name: Bi; dates: Bi[] }>()
+  const inOrder = [...heavy.hits].sort(
+    (a, z) => Number(z.point === heavy.point) - Number(a.point === heavy.point)
+  )
+  for (const h of inOrder) {
+    const name = contactName(heavy.body, h.aspect, h.point)
+    const row = contacts.get(name.en) ?? { name, dates: [] }
+    row.dates.push(dateWords.short(h.date))
+    contacts.set(name.en, row)
   }
-  const top = heavy.hits.find((h) => h.point === heavy.point) ?? heavy.hits[0]
   return why(
     fill(
       b(
@@ -1027,16 +1060,16 @@ export function heavyWhy(f: ReportFacts): Why {
       ),
       { body, point: target(f, heavy.point) }
     ),
-    fill(
-      b(
-        '{contact}. Exact dates in the stretch: {dates}.',
-        '{contact}. 이 기간의 정확한 날짜: {dates}.'
+    fill(b('Exact dates: {rows}.', '정확히 맞는 날: {rows}.'), {
+      rows: b(
+        [...contacts.values()]
+          .map((c) => `${c.name.en}, ${c.dates.map((d) => d.en).join(' and ')}`)
+          .join('; '),
+        [...contacts.values()]
+          .map((c) => `${c.name.ko} ${c.dates.map((d) => d.ko).join(', ')}`)
+          .join(' / ')
       ),
-      {
-        contact: contactName(heavy.body, top.aspect, heavy.point),
-        dates,
-      }
-    )
+    })
   )
 }
 

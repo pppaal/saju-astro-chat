@@ -2,7 +2,7 @@
 import type { Bi, ReportTop, SharePicture, TopArt, Why, YearFree } from '../types'
 
 import type { ReportFacts } from '../facts'
-import { monthOf, monthSpan, overlapDays } from '../facts/dates'
+import { inLongBreak, monthOf, monthSpan, overlapDays } from '../facts/dates'
 import { ROLE_MEANS } from '../text/monthRows'
 import { FACES, SEATS } from '../text/person'
 import { PLACES } from '../text/places'
@@ -167,10 +167,10 @@ export function mostOf(year: number, s: { from: string; to: string }): number {
 
 function youngText(x: Frame, reach: Reach): TopText {
   const { f, v } = x
-  const step =
-    v.path.find((s) => s.rule === 'ask' && s.to >= f.context.today) ??
-    v.path.find((s) => s.rule === 'ask')
-  if (!step || step.rule !== 'ask')
+  const asks = v.path.filter((s) => s.rule === 'ask')
+  const open = asks.filter((s) => s.to >= f.context.today)
+  const step = open.find((s) => !inLongBreak(s)) ?? open[0] ?? asks[0]
+  if (!step)
     return {
       label: yearLabel(x),
       headline: YOUNG_TOP.quietHeadline,
@@ -178,10 +178,14 @@ function youngText(x: Frame, reach: Reach): TopText {
       why: why(YOUNG_TOP.whyQuiet, YOUNG_TOP.whyQuiet),
       ...artOf(x),
     }
+  const away = inLongBreak(step)
+  const { sky } = step.ask
   const headline =
     reach === 'day'
-      ? fill(YOUNG_TOP.headline, { range: dateWords.range(step.ask) })
-      : fill(YOUNG_TOP.headlineFree, {
+      ? fill(away ? YOUNG_TOP.headlineBreak : YOUNG_TOP.headline, {
+          range: dateWords.range(step.ask),
+        })
+      : fill(away ? YOUNG_TOP.headlineBreakFree : YOUNG_TOP.headlineFree, {
           on: b(`in ${monthWord(step.month).en}`, monthWord(step.month).ko),
         })
   return {
@@ -189,14 +193,21 @@ function youngText(x: Frame, reach: Reach): TopText {
     headline,
     sentence: pickOf(f, 'youngTop', 2) ? YOUNG_TOP.sentenceMore : YOUNG_TOP.sentence,
     why: why(
-      fill(step.ask.sky?.startsWith('venus') ? YOUNG_TOP.whyVenus : YOUNG_TOP.why, {
+      fill(sky?.startsWith('venus') ? YOUNG_TOP.whyVenus : YOUNG_TOP.why, {
         stem: b(`a ${STEM[f.context.natal.dayStem].en}`, STEM[f.context.natal.dayStem].ko),
         month: monthWord(step.month),
         means: ROLE_MEANS[step.ask.role],
       }),
-      fill(b('Upper letter of the month: {role}.', '월간: {role}.'), {
-        role: ROLE_NAME[step.ask.role],
-      })
+      sky === 'venusCareer' || sky === 'venusDaily'
+        ? fill(
+            b('Venus in house {house} (whole signs).', '금성이 {house}하우스에 있어요(홀사인).'),
+            {
+              house: sky === 'venusCareer' ? b('10', '10') : b('6', '6'),
+            }
+          )
+        : fill(b('Upper letter of the month: {role}.', '월간: {role}.'), {
+            role: ROLE_NAME[step.ask.role],
+          })
     ),
     ...artOf(x),
   }

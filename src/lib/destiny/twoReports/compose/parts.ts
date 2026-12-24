@@ -1,5 +1,5 @@
 /** The parts under the twelve months. A part without a fact behind it is left out. */
-import type { PlaceId, ReportPart } from '../types'
+import type { Bi, PlaceId, ReportPart } from '../types'
 import type { ReportFacts } from '../facts'
 import type { PillarId } from '../facts/partner'
 import { HABITS, VENUS_STYLE } from '../text/habits'
@@ -18,6 +18,7 @@ import { ROLE_MEANS } from '../text/monthRows'
 import { AGE, DISTANCE, FACES, INTRODUCER, WORK_OF_PLANET } from '../text/person'
 import { ANIMAL, b, cap, capBi, dateWords, fill, join, PLANET, why } from '../words'
 import { ADULT_AGE } from '../config'
+import { spanDays } from '../facts/dates'
 import { signIndex, signOf } from '../facts/context'
 import type { Frame } from './frame'
 import { coupleWords, personWords, pickOf } from './pick'
@@ -112,7 +113,8 @@ function workPart({ f, v: { path } }: Frame): ReportPart {
   const signs = shape.signs.map((s) => fill((minor ? MOVE_SIGNS_YOUNG : MOVE_SIGNS)[s], v))
   // The same weeks as in the twelve orders, so the two never disagree.
   const best = path.filter((s) => s.rule === 'ask' && s.to >= today)
-  const waits = hold.filter((h) => h.to >= today)
+  // Four days left over from December are no advice.
+  const waits = hold.filter((h) => h.to >= today && spanDays(h) >= 7)
   const facts: ReportPart['facts'] = []
   if (best.length && !minor)
     facts.push({
@@ -129,28 +131,46 @@ function workPart({ f, v: { path } }: Frame): ReportPart {
     facts,
     say: null,
     question: null,
-    why: signs.length
-      ? why(
-          b(
-            `${signs.length === 1 ? 'One sign out of four' : `${COUNT[signs.length]} signs out of four`}: ${signs.map((s) => s.en).join('; ')}.`,
-            `네 가지 신호 가운데 ${COUNT_KO[signs.length]}. ${signs.map((s) => s.ko).join('. ')}.`
-          ),
-          b(
-            'We count four signs: a letter of the year combined with the birth month, a clash between them, a tenth-house profection year, Jupiter at the MC. Two or more read as "move".',
-            '신호 네 가지를 세요. 올해 글자와 태어난 달의 합, 둘의 충, 10하우스의 해(프로펙션), 중천점(MC)의 목성. 둘 이상이면 "옮기기"로 봐요.'
-          )
-        )
-      : why(
-          b(
-            'We look for four signs of a change. None of them is there this year.',
-            '바뀐다는 신호 네 가지를 봐요. 올해는 하나도 없어요.'
-          ),
-          b(
-            'The four: a letter of the year combined with the birth month, a clash between them, a tenth-house profection year, Jupiter at the MC.',
-            '네 가지: 올해 글자와 태어난 달의 합, 둘의 충, 10하우스의 해(프로펙션), 중천점(MC)의 목성.'
-          )
-        ),
+    why: why(movePlain(f, signs), signs.length ? MOVE_EXACT : MOVE_EXACT_NONE),
   }
+}
+
+const MOVE_EXACT = b(
+  'We count four signs: a letter of the year combined with the birth month, a clash between them, a tenth-house profection year, Jupiter at the MC. Two or more read as "move".',
+  '신호 네 가지를 세요. 올해 글자와 태어난 달의 합, 둘의 충, 10하우스의 해(프로펙션), 중천점(MC)의 목성. 둘 이상이면 "옮기기"로 봐요.'
+)
+const MOVE_EXACT_NONE = b(
+  'The four: a letter of the year combined with the birth month, a clash between them, a tenth-house profection year, Jupiter at the MC.',
+  '네 가지: 올해 글자와 태어난 달의 합, 둘의 충, 10하우스의 해(프로펙션), 중천점(MC)의 목성.'
+)
+
+/** Two of the four signs turn with the hour. Without a time or a city they are open, not absent. */
+function movePlain(f: ReportFacts, signs: Bi[]): Bi {
+  const { asc, facts } = f.context
+  const list = { en: signs.map((s) => s.en).join('; '), ko: signs.map((s) => s.ko).join('. ') }
+  const n = signs.length
+  if (asc !== null)
+    return n
+      ? b(`${COUNT[n]}: ${list.en}.`, `네 가지 신호 가운데 ${COUNT_KO[n]}. ${list.ko}.`)
+      : b(
+          'We look for four signs of a change. None of them is there this year.',
+          '바뀐다는 신호 네 가지를 봐요. 올해는 하나도 없어요.'
+        )
+  const need = facts.meta.timeUnknown
+    ? b('the time you were born', '태어난 시간')
+    : b('the city you were born in', '태어난 도시')
+  return fill(
+    n
+      ? b(
+          `We look for four signs of a change. Two of them need {need}. Of the other two, ${n === 1 ? 'one is' : 'both are'} there: ${list.en}.`,
+          `바뀐다는 신호 네 가지 가운데 둘은 {need:이} 있어야 알 수 있어요. 나머지 둘${n === 1 ? ' 가운데 하나가 있어요' : '은 다 있어요'}. ${list.ko}.`
+        )
+      : b(
+          'We look for four signs of a change. Two of them need {need}, and the other two are not there this year.',
+          '바뀐다는 신호 네 가지 가운데 둘은 {need:이} 있어야 알 수 있어요. 나머지 둘은 올해 없어요.'
+        ),
+    { need }
+  )
 }
 const rangeList = (spans: ReadonlyArray<{ from: string; to: string }>) =>
   b(
@@ -158,7 +178,13 @@ const rangeList = (spans: ReadonlyArray<{ from: string; to: string }>) =>
     `${spans.map((s) => dateWords.range(s).ko).join(', ')}.`
   )
 const COUNT_KO = ['', '하나예요', '둘이에요', '셋이에요', '넷이 다 있어요'] as const
-const COUNT = ['', 'One', 'Two', 'Three', 'All four'] as const
+const COUNT = [
+  '',
+  'One sign out of four',
+  'Two signs out of four',
+  'Three signs out of four',
+  'All four signs',
+] as const
 
 function youPart(f: ReportFacts): ReportPart {
   const { natal, longitudes, facts, minor } = f.context
