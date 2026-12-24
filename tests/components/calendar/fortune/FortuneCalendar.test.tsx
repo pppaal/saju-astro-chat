@@ -130,7 +130,6 @@ describe('month grid', () => {
       'panel',
       'scrim',
       'mhead',
-      'mname',
       'yr',
       'mGood',
       'mBest',
@@ -141,11 +140,10 @@ describe('month grid', () => {
       'chev',
       'more',
       'grade',
-      'evCard',
       'pfoot',
-      'howFold',
+      'fold',
       'monthActions',
-      'page',
+      'root',
     ]) {
       expect(typeof (styles as Record<string, string>)[k], k).toBe('string')
       expect((styles as Record<string, string>)[k].length, k).toBeGreaterThan(0)
@@ -307,7 +305,7 @@ describe('month grid', () => {
     expect(more.open).toBe(false)
     expect(more.textContent).toContain('We read each day from your birth date and place')
     expect(document.body.textContent).not.toMatch(/depends on your birth hour, so treat/)
-    expect(document.querySelector('header')!.textContent).toContain(
+    expect(document.querySelector(`.${styles.root}`)!.textContent).toContain(
       'Your good days, read from your birth date by Korean and Western astrology.'
     )
     r.unmount()
@@ -322,8 +320,8 @@ describe('month grid', () => {
 describe('header', () => {
   it('names an own chart plainly, with the birth line', () => {
     render(<FortuneCalendar model={makeModel()} />)
-    const top = document.querySelector('header')!
-    const who = top.querySelector(`.${styles.who}`)!
+    const who = document.querySelector(`.${styles.who}`)!
+    const top = who.parentElement!
     expect(who.querySelector('b')!.textContent).toBe('Your chart')
     expect(who.textContent).toContain('Born Seoul · Feb 9, 1995 · 6:40 AM')
     expect(top.textContent).toContain(
@@ -334,7 +332,7 @@ describe('header', () => {
 
   it('says plainly that the example is a sample birthday, with Make yours next to it (owner T5)', () => {
     render(<FortuneCalendar model={makeModel({ sample: true })} />)
-    const who = document.querySelector(`header .${styles.who}`)!
+    const who = document.querySelector(`.${styles.who}`)!
     expect(who.querySelector('b')!.textContent).toBe('Example: a sample birthday')
     const mine = screen.getByTestId('make-mine')
     expect(mine.closest(`.${styles.who}`)).toBe(who)
@@ -467,10 +465,10 @@ describe('day sheet (mobile)', () => {
     await flushFrames()
     const close = within(dialog()).getByRole('button', { name: 'Close' })
     expect(document.activeElement).toBe(close)
-    // 뒤 화면(달력 머리 · 본문 · 꼬리를 담은 .page, 사이트의 건너뛰기 링크)은 inert, 시트 · 스크림은 아니다.
-    const page = document.querySelector<HTMLElement>(`.${styles.page}`)!
+    // 뒤 화면(달력 머리 · 본문 · 꼬리를 담은 첫 상자, 사이트의 건너뛰기 링크)은 inert, 시트 · 스크림은 아니다.
+    const page = document.querySelector<HTMLElement>(`.${styles.root} > div`)!
     expect(page.inert).toBe(true)
-    for (const sel of ['header', `.${styles.main}`, 'footer']) {
+    for (const sel of [`.${styles.who}`, `.${styles.main}`, `.${styles.foot}`]) {
       expect(page.contains(document.querySelector(sel)), sel).toBe(true)
     }
     expect(skip.inert).toBe(true)
@@ -678,9 +676,9 @@ describe('day sheet (mobile)', () => {
     fireEvent.click(cell('2026-12-20'))
     await flushFrames()
     openFold()
-    const card = dialog().querySelector<HTMLElement>(`.${styles.evCard}`)!
+    const card = dialog().querySelector<HTMLElement>('[data-evidence]')!
     const c = within(card)
-    expect(card.querySelector(`.${styles.verdictText}`)!.textContent).toBe(
+    expect(card.querySelector(`.${styles.sumUp}`)!.textContent).toBe(
       // 엔진 'More lifted the day than pulled it down.' 의 화면 풀이(뜻은 같다).
       'More lifted the day than slowed it.'
     )
@@ -712,7 +710,7 @@ describe('day sheet (mobile)', () => {
     fireEvent.click(cell('2026-12-21'))
     await flushFrames()
     openFold()
-    const card = dialog().querySelector<HTMLElement>(`.${styles.evCard}`)!
+    const card = dialog().querySelector<HTMLElement>('[data-evidence]')!
     expect(card.textContent).toContain(
       'Nothing from Western astrology counted. Its contacts with your birth chart were too small to move the mark.'
     )
@@ -1274,7 +1272,8 @@ describe('month action row (own calendar only)', () => {
 })
 
 describe('footer', () => {
-  const how = () => document.querySelector<HTMLDetailsElement>(`footer details.${styles.howFold}`)!
+  const how = () =>
+    document.querySelector<HTMLDetailsElement>(`.${styles.foot} details.${styles.fold}`)!
 
   it('folds how it works, the clock line and the bigger picture into one closed fold', () => {
     render(<FortuneCalendar model={makeModel()} />)
@@ -1327,7 +1326,7 @@ describe('date basis (where you are now)', () => {
     expect(
       screen.queryByRole('dialog', { name: 'Which clock should your calendar use?' })
     ).toBeNull()
-    expect(document.querySelector('footer')!.textContent).toContain(
+    expect(screen.getByTestId('calendar-foot').textContent).toContain(
       'Days follow Seoul time, where you were born.'
     )
   })
@@ -1335,12 +1334,12 @@ describe('date basis (where you are now)', () => {
   it('a Seoul-born viewer in Los Angeles reads US Pacific time, with the birth chart from Seoul', async () => {
     deviceTz = 'America/Los_Angeles'
     render(<FortuneCalendar model={makeLaViewerModel()} />)
-    const foot = document.querySelector('footer')!.textContent ?? ''
+    const foot = screen.getByTestId('calendar-foot').textContent ?? ''
     expect(foot).toContain(
       'Days follow US Pacific time, where you are now. Your birth chart uses Seoul, where you were born.'
     )
     // 'Change' 는 꼬리 접힘 'How this calendar works' 안.
-    expect(changeBtn().closest(`details.${styles.howFold}`)).toBeTruthy()
+    expect(changeBtn().closest(`.${styles.foot} details.${styles.fold}`)).toBeTruthy()
     expect(changeBtn().textContent).toBe('Change')
     // 오늘은 LA 날짜.
     expect(cell('2026-12-10').getAttribute('aria-current')).toBe('date')
@@ -1529,7 +1528,7 @@ describe('date basis (where you are now)', () => {
     })
     model.dayBasis = { ...model.dayBasis, basis: 'birth', role: 'born' }
     render(<FortuneCalendar model={model} />)
-    expect(document.querySelector('footer')!.textContent).toContain(
+    expect(screen.getByTestId('calendar-foot').textContent).toContain(
       'Days follow Seoul time, where you were born.'
     )
     // 태어난 곳을 골랐으면 기기 존이 달라도 새로 받지 않는다.
@@ -1620,7 +1619,7 @@ describe('growth: 2027 cross-link and funnel events', () => {
 
   it('the footer links to the free 2027 preview, outside the fold, only when the server passes yearHref', async () => {
     const { unmount } = render(<FortuneCalendar model={makeModel()} yearHref="/2027" />)
-    const footerLink = document.querySelector('footer a[data-cross="year"]')
+    const footerLink = document.querySelector(`.${styles.foot} a[data-cross="year"]`)
     expect(footerLink?.getAttribute('href')).toBe('/2027')
     expect(footerLink?.textContent).toBe('When does your 2027 start? Free')
     // 접힘 밖 — 보이는 한 줄.
@@ -1640,7 +1639,9 @@ describe('growth: 2027 cross-link and funnel events', () => {
     document.addEventListener('click', stop, true)
     try {
       const { unmount } = render(<FortuneCalendar model={makeModel()} yearHref="/2027" />)
-      const footerLink = document.querySelector('footer a[data-cross="year"]') as HTMLElement
+      const footerLink = document.querySelector(
+        `.${styles.foot} a[data-cross="year"]`
+      ) as HTMLElement
       // 출생 쿼리가 담긴 이 주소가 다음 페이지의 referrer 로 가지 않게.
       expect(footerLink.getAttribute('referrerpolicy')).toBe('origin')
       fireEvent.click(footerLink)
@@ -1650,7 +1651,7 @@ describe('growth: 2027 cross-link and funnel events', () => {
       unmount()
       trackFunnel.mockClear()
       render(<FortuneCalendar model={makeModel({ sample: true })} yearHref="/2027" />)
-      fireEvent.click(document.querySelector('footer a[data-cross="year"]') as HTMLElement)
+      fireEvent.click(document.querySelector(`.${styles.foot} a[data-cross="year"]`) as HTMLElement)
       expect(trackFunnel).not.toHaveBeenCalledWith('calendar.year_click')
     } finally {
       document.removeEventListener('click', stop, true)

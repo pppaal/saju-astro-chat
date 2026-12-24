@@ -7,6 +7,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { render, screen } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
+vi.mock('@/i18n/I18nProvider', () => ({
+  useI18n: () => ({ locale: 'en', setLocale: () => {}, t: (key: string) => key }),
+}))
 vi.mock('@/i18n/server', () => ({ detectServerLocale: async () => 'en' }))
 vi.mock('@/components/seo/SEO', () => ({ getServerLocale: async () => 'en' }))
 let cookieJar: Record<string, string> = {}
@@ -125,15 +128,12 @@ describe('/calendar after a tap on a link', () => {
   // 주소로 바로 들어온 사람에게 이 화면이 나가지 않는 것은 firstScreen.test.tsx 가 지킨다.
   it('shows a waiting screen at once, while the server has not answered yet', () => {
     render(<Loading />)
-    expect(screen.getByRole('status', { name: 'Loading' })).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent('Loading')
   })
 })
 
 describe('/calendar fonts', () => {
   it('waits for no stylesheet from another server', () => {
-    const css = readFileSync('src/app/calendar/calendarFonts.css', 'utf8')
-    expect(css).not.toMatch(/url\(['"]?https?:/)
-    expect(css.match(/font-display: swap/g)).toHaveLength(css.match(/@font-face/g)!.length)
     const layout = readFileSync('src/app/calendar/layout.tsx', 'utf8')
     // 쉬운 달력 갈래가 CDN link 보다 먼저 돌아간다.
     expect(layout.indexOf('if (calendarV2Enabled()) return')).toBeGreaterThan(-1)

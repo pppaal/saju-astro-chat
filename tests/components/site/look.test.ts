@@ -54,9 +54,29 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/site/SiteHeader.tsx': ['header'],
   'src/components/site/SiteFooter.tsx': ['footer'],
   'src/components/site/Button.tsx': ['button'],
+  // A day of the month, today's card: whole boxes to tap, which Button does not have.
+  'src/components/calendar/fortune/Press.tsx': ['button'],
+  // The picture a messenger shows for a link. It is a picture of its own, not a page.
+  'src/app/calendar/opengraph-image.tsx': ['colour', 'font', 'glow'],
 }
 
 const name = (file: string) => relative(ROOT, file)
+
+/**
+ * Neither these nor what they bring is checked: the calendar of before, behind its switch
+ * (CALENDAR_V2=off), and at the end the birthday window, which is still to be redrawn.
+ */
+const STILL_OLD = [
+  'src/app/calendar/assembleDayTier.ts',
+  'src/app/calendar/assembleTiers.ts',
+  'src/app/calendar/loadTierData.ts',
+  'src/app/calendar/preview/PreviewClient.tsx',
+  'src/app/calendar/preview/tierView.tsx',
+  'src/components/calendar/DestinyShellSkeleton.tsx',
+  'src/components/calendar/adapters/index.ts',
+  'src/components/report/CounselorCTA.tsx',
+  'src/app/(main)/components/BirthInfoModal.tsx',
+]
 
 function codeFiles(dir: string, skip: (sub: string) => boolean = () => false): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -89,7 +109,7 @@ function withImports(files: string[]): string[] {
   const queue = [...files]
   while (queue.length) {
     const file = queue.pop() as string
-    if (seen.has(file) || file.startsWith(SITE)) continue
+    if (seen.has(file) || file.startsWith(SITE) || STILL_OLD.includes(name(file))) continue
     seen.add(file)
     for (const [, spec] of withoutComments(file).matchAll(
       /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g

@@ -437,7 +437,7 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
       )
       const fixed = await page.evaluate(() => {
         let r = document.querySelector('#fc-mtitle') as HTMLElement | null
-        while (r && !r.querySelector('footer')) r = r.parentElement
+        while (r && !r.querySelector('[data-testid="calendar-foot"]')) r = r.parentElement
         if (!r) return ['no page root']
         return Array.from(r.querySelectorAll<HTMLElement>('*'))
           .filter((e) => /fixed|sticky/.test(getComputedStyle(e).position))

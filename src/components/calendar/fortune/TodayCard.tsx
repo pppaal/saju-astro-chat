@@ -15,6 +15,7 @@ import type { PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainType
 import { gloss, say, shortDate, ui } from '@/lib/calendar-engine/plain/plainWords'
 import { Icon, MarkIcon } from './icons'
 import { DateChip, WhyLine } from './DayRead'
+import { Press } from './Press'
 import {
   cx,
   drawnState,
@@ -42,16 +43,17 @@ export function NextGoodButton({
   chevron?: boolean
 }) {
   return (
-    <button
-      type="button"
+    <Press
       className={cx(styles.ng, className)}
       data-next-good={iso}
       onClick={(e) => onOpen(iso, e.currentTarget)}
     >
       <Icon id="good" className={cx(styles.ic, iconClass('good'))} />
-      {say.nextGoodLead(L)} <b>{shortDate(iso, L)}</b>
-      {chevron && <Icon id="right" className={cx(styles.ic, styles.chev)} />}
-    </button>
+      <span>
+        {say.nextGoodLead(L)} <b>{shortDate(iso, L)}</b>
+      </span>
+      {chevron && <Icon id="right" className={cx(styles.arrow, styles.chev)} />}
+    </Press>
   )
 }
 
@@ -79,26 +81,27 @@ export function TodayCard({
   const why = day.ev ? (day.ev.because.short ?? day.ev.because.text) : null
   return (
     <section className={cx(styles.card, styles.todayCard)} aria-label={ui('today', L)}>
-      <button
-        type="button"
+      <Press
         className={styles.tbtn}
         aria-label={say.todayAria(day.iso, title, L)}
         onClick={(e) => onOpen(day.iso, e.currentTarget)}
       >
         <span className={styles.thead}>
           <DateChip day={day} isToday locale={L} />
-          <span className={styles.vline}>
-            <span className={styles.verdict}>{title}</span>
-            <MarkIcon mark={mark} className={cx(styles.ic, styles.vicon, iconClass(mark))} />
+          <span>
+            <span className={styles.vline}>
+              <span className={styles.verdict}>{title}</span>
+              <MarkIcon mark={mark} className={cx(styles.ic, styles.vicon, iconClass(mark))} />
+            </span>
+            {day.k === 'mixed' && <span className={styles.tnote}>{ui('canSwing', L)}</span>}
           </span>
-          <Icon id="right" className={cx(styles.ic, styles.chev)} />
+          <Icon id="right" className={cx(styles.arrow, styles.chev)} />
         </span>
-        {day.k === 'mixed' && <span className={styles.tnote}>{ui('canSwing', L)}</span>}
         <span className={styles.say} data-engine-text="">
           {g(say1)}
         </span>
         {why && <WhyLine text={g(why)} locale={L} as="span" />}
-      </button>
+      </Press>
       {ng && <NextGoodButton iso={ng} locale={L} onOpen={onOpen} chevron={false} />}
     </section>
   )

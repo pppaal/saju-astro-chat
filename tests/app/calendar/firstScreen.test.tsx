@@ -23,6 +23,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
   usePathname: () => '/calendar',
 }))
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ status: 'unauthenticated', data: null }),
+}))
+vi.mock('@/i18n/I18nProvider', () => ({
+  useI18n: () => ({ locale: 'en', setLocale: () => {}, t: (key: string) => key }),
+}))
 vi.mock('next/headers', () => ({
   headers: async () => new Headers({ 'x-vercel-ip-timezone': 'America/New_York' }),
   cookies: async () => ({ get: () => undefined }),
@@ -90,7 +96,8 @@ function visit(page: ReactNode, header = 0) {
 const turns = async () => {
   for (let i = 0; i < 50; i++) await new Promise((resolve) => setImmediate(resolve))
 }
-const GREY = 'aria-label="Loading"'
+/** 대기 화면(components/site/PageLoading)의 자리 이름 — 예시 달의 자리도 같은 붓선을 쓴다. */
+const GREY = 'loadingPage'
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
@@ -122,7 +129,7 @@ describe('a direct visit gets the first screen at once', () => {
     </Suspense>
   )
   const FIRST: [string, () => ReactNode, string][] = [
-    ['/calendar without a birthday: the welcome', () => calendar({}), 'data-gate="showcase"'],
+    ['/calendar without a birthday: the welcome', () => calendar({}), 'data-testid="sample-peek"'],
     ['/calendar with a birthday: the frame', () => calendar(LINK), 'data-testid="calendar-frame"'],
     ['/calendar/preview: the frame', preview, 'data-testid="calendar-frame"'],
     ['/calendar/how: the text', () => <HowPage />, 'href="/calendar"'],
@@ -156,7 +163,7 @@ describe('a direct visit gets the first screen at once', () => {
       const v = visit(page)
       await turns()
       // 예전 화면의 첫 화면은 회색 화면 그대로다.
-      expect(v.html()).toContain(GREY)
+      expect(v.html()).toContain('aria-label="Loading"')
     }
   })
 })

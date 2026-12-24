@@ -1,0 +1,31 @@
+/* The first visit to /calendar: the example month, and the form below it or beside it. */
+
+.cold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--site-gap-7);
+  margin-top: var(--site-gap-6);
+}
+
+/* Down to the form. On a wide screen the form is already there. */
+@media (min-width: 960px) {
+  .cold {
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .jump {
+    display: none;
+  }
+}
+
+/* The text of /calendar/how, under its first sentences. */
+.how {
+  margin-top: var(--site-gap-6);
+}
+
+/* A second sentence in a notice (birth-required.tsx). */
+.more {
+  max-width: 34rem;
+  margin-top: var(--site-gap-3);
+}

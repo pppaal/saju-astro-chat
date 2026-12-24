@@ -1,4 +1,4 @@
-import DestinyShellSkeleton from '@/components/calendar/DestinyShellSkeleton'
+import { PageLoading } from '@/components/site/PageLoading'
 import { HoldForFirstScreen } from './firstScreen'
 
 // 다른 페이지에서 달력 링크를 누르면 서버가 답할 때까지 보이는 화면(Next 가 미리 받아 두어 바로 뜬다). 없으면
@@ -7,7 +7,7 @@ import { HoldForFirstScreen } from './firstScreen'
 export default function Loading() {
   return (
     <HoldForFirstScreen>
-      <DestinyShellSkeleton />
+      <PageLoading action={null} />
     </HoldForFirstScreen>
   )
 }

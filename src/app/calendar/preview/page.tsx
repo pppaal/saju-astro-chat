@@ -15,8 +15,8 @@ import type { Metadata } from 'next'
 import { detectServerLocale } from '@/i18n/server'
 import { generateLocalizedMetadata } from '@/components/seo/SEO'
 import { CALENDAR_OG_IMAGE } from '../birthPageMeta'
-import { PreviewClient } from './tierView'
-import { SAMPLE_BIRTH, previewTarget, samplePlace, sampleWhoLine, sampleNote } from './sample'
+import { PreviewClient, SampleFooter } from './tierView'
+import { SAMPLE_BIRTH, previewTarget, samplePlace, sampleWhoLine } from './sample'
 
 import {
   getOrBuildNatalContext,
@@ -26,6 +26,8 @@ import {
 import { assembleTiers } from '../assembleTiers'
 import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
+import { MAIN_ID } from '@/components/site/RootParts'
+import { SitePage } from '@/components/site/SitePage'
 import { loadSampleCalendarModel } from './sampleModel'
 
 // Server component: 빌드 비용(Swiss Ephemeris) 을 서버에서 한 번만 치름.
@@ -91,7 +93,11 @@ export default async function DestinypalPreview() {
     const model = await loadSampleCalendarModel(lang, now)
     // 성장 계획 #4 — 내 달력으로 가는 길은 머리글의 'Make yours >'(data-testid="make-mine")와
     // 'How this calendar works' 접힘 안 한 줄(makeMine.ts). 떠 있던 막대는 격자를 가려 걷었다.
-    return <FortuneCalendar key={model.timeZone} model={model} fetchParams={sampleQuery} />
+    return (
+      <SitePage locale={lang} action={null}>
+        <FortuneCalendar key={model.timeZone} model={model} fetchParams={sampleQuery} />
+      </SitePage>
+    )
   }
 
   // ─── NatalContext + 그 달 cells (DB 캐시 우선) ────────────────────────
@@ -129,31 +135,18 @@ export default async function DestinypalPreview() {
   })
 
   return (
-    <PreviewClient
-      topbar={topbar}
-      user={user}
-      lifetime={lifetime}
-      month={month}
-      day={day}
-      // preview 는 세션이 아닌 고정 본명 — 일 티어 재빌드 fetch 도 같은 본명으로
-      // (override 쿼리 규약). 없으면 세션 본명/401 로 새서 다른 사람 하루가 뜬다.
-      dayFetchParams={sampleQuery}
-      footer={
-        <p
-          style={{
-            margin: '24px 16px',
-            fontSize: 13,
-            lineHeight: 1.5,
-            color: '#54585f',
-            textAlign: 'center',
-          }}
-        >
-          {sampleNote(lang)}{' '}
-          <a href="/calendar" style={{ color: '#6f592a', fontWeight: 700 }}>
-            {lang === 'ko' ? '내 달력 보기' : 'See my calendar'}
-          </a>
-        </p>
-      }
-    />
+    <main id={MAIN_ID}>
+      <PreviewClient
+        topbar={topbar}
+        user={user}
+        lifetime={lifetime}
+        month={month}
+        day={day}
+        // preview 는 세션이 아닌 고정 본명 — 일 티어 재빌드 fetch 도 같은 본명으로
+        // (override 쿼리 규약). 없으면 세션 본명/401 로 새서 다른 사람 하루가 뜬다.
+        dayFetchParams={sampleQuery}
+        footer={<SampleFooter lang={lang} />}
+      />
+    </main>
   )
 }

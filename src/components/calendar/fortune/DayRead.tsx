@@ -29,8 +29,12 @@ import {
   zoneLabel,
 } from '@/lib/calendar-engine/plain/plainWords'
 import { googleCalendarLink } from '@/lib/calendar-engine/plain/ics'
+import { Button, IconButton, buttonLook } from '@/components/site/Button'
+import { CloseMark } from '@/components/site/icons'
 import { Icon, MarkIcon } from './icons'
 import { EvidenceCard } from './EvidenceCard'
+import { Fold } from './Fold'
+import { Press } from './Press'
 import { NextGoodButton } from './TodayCard'
 import {
   cx,
@@ -48,6 +52,9 @@ import styles from './FortuneCalendar.module.css'
 
 /** 출생 시각을 넣는 곳(프로필). */
 export const ADD_BIRTH_TIME_HREF = '/profile'
+
+/** A plain link in the look of a button: it leaves the calendar for the counselor or Google. */
+const LINK_BUTTON = buttonLook({ kind: 'second', compact: true })
 
 /** 'For checking against an almanac' 줄의 data-dkey — 엔진 키(한자 · 한글이 섞인다)를 ASCII 로. */
 export const dkeyAttr = (key: string): string => encodeURIComponent(key)
@@ -159,34 +166,24 @@ export function DayRead(props: DayReadProps) {
           <MarkIcon mark={mark} className={cx(styles.ic, styles.vicon, iconClass(mark))} />
         </div>
         <div className={styles.dctl}>
-          <button
-            type="button"
-            className={styles.iconbtn}
-            aria-label={ui('prevDay', L)}
+          <IconButton
+            label={ui('prevDay', L)}
             disabled={!hasPrev}
             onClick={() => hasPrev && props.onOpen(prevIso)}
           >
-            <Icon id="left" className={styles.ic} />
-          </button>
-          <button
-            type="button"
-            className={styles.iconbtn}
-            aria-label={ui('nextDay', L)}
+            <Icon id="left" className={styles.arrow} />
+          </IconButton>
+          <IconButton
+            label={ui('nextDay', L)}
             disabled={!hasNext}
             onClick={() => hasNext && props.onOpen(nextIso)}
           >
-            <Icon id="right" className={styles.ic} />
-          </button>
+            <Icon id="right" className={styles.arrow} />
+          </IconButton>
           {where === 'sheet' && props.onClose && (
-            <button
-              type="button"
-              className={styles.iconbtn}
-              aria-label={ui('close', L)}
-              data-close=""
-              onClick={props.onClose}
-            >
-              <Icon id="close" className={styles.ic} />
-            </button>
+            <IconButton label={ui('close', L)} data-close="" onClick={props.onClose}>
+              <CloseMark />
+            </IconButton>
           )}
         </div>
         <p className={styles.grade}>{gradeLine(day, month, L)}</p>
@@ -204,22 +201,18 @@ export function DayRead(props: DayReadProps) {
         {(day.good.length > 0 || day.tryNot.length > 0) && (
           <dl className={styles.dolist}>
             {day.good.length > 0 && (
-              <div className={styles.yes}>
+              <div>
                 <dt>
-                  <i>
-                    <Icon id="yes" className={styles.ic} />
-                  </i>
+                  <Icon id="yes" className={styles.ic} />
                   {ui('goodFor', L)}
                 </dt>
                 <dd data-engine-text="">{day.good[0].t}</dd>
               </div>
             )}
             {day.tryNot.length > 0 && (
-              <div className={styles.no}>
+              <div>
                 <dt>
-                  <i>
-                    <Icon id="no" className={styles.ic} />
-                  </i>
+                  <Icon id="no" className={styles.ic} />
                   {ui('tryNot', L)}
                 </dt>
                 <dd data-engine-text="">{day.tryNot[0]}</dd>
@@ -229,17 +222,18 @@ export function DayRead(props: DayReadProps) {
         )}
 
         {props.onShare && (
-          <button
-            type="button"
-            className={cx(styles.pill, styles.shareBtn)}
-            data-share="day"
-            disabled={props.sharingIso === day.iso}
-            aria-busy={props.sharingIso === day.iso || undefined}
-            onClick={() => props.onShare?.(day)}
-          >
-            <Icon id="share" className={styles.ic} />
-            {props.sharingIso === day.iso ? ui('shareMaking', L) : ui('shareDay', L)}
-          </button>
+          <div className={styles.shareBtn}>
+            <Button
+              kind="second"
+              compact
+              data-share="day"
+              busy={props.sharingIso === day.iso}
+              onClick={() => props.onShare?.(day)}
+            >
+              <Icon id="share" className={styles.mark} />
+              {props.sharingIso === day.iso ? ui('shareMaking', L) : ui('shareDay', L)}
+            </Button>
+          </div>
         )}
 
         {where === 'panel' && (ng || !isToday) && (
@@ -247,27 +241,21 @@ export function DayRead(props: DayReadProps) {
             {ng ? (
               <NextGoodButton iso={ng} locale={L} onOpen={props.onOpen} />
             ) : (
-              <button
-                type="button"
-                className={styles.ng}
-                onClick={(e) => props.onOpen(todayIso, e.currentTarget)}
-              >
-                <Icon id="left" className={cx(styles.ic, styles.chev)} />
+              <Press className={styles.ng} onClick={(e) => props.onOpen(todayIso, e.currentTarget)}>
+                <Icon id="left" className={styles.arrow} />
                 <b>{ui('backToday', L)}</b>
-              </button>
+              </Press>
             )}
           </div>
         )}
 
-        <details
+        <Fold
+          title={ui('moreAbout', L)}
           className={styles.more}
           onToggle={(e) => {
             if (e.currentTarget.open) props.onWhyOpen?.()
           }}
         >
-          <summary>
-            {ui('moreAbout', L)} <Icon id="right" className={styles.ic} />
-          </summary>
           <section className={styles.mbody} aria-label={ui('everyReason', L)}>
             {moreGood.length > 0 && (
               <>
@@ -329,17 +317,17 @@ export function DayRead(props: DayReadProps) {
               </>
             )}
             <div className={styles.dacts}>
-              <button
-                type="button"
-                className={styles.pill}
+              <Button
+                kind="second"
+                compact
                 aria-expanded={addOpen}
                 onClick={() => setAddOpen((v) => !v)}
               >
-                <Icon id="cal" className={styles.ic} />
+                <Icon id="cal" className={styles.mark} />
                 {ui('addDay', L)}
-              </button>
-              <a className={styles.pill} href={props.askHref} onClick={props.onAsk}>
-                <Icon id="chat" className={styles.ic} />
+              </Button>
+              <a className={LINK_BUTTON} href={props.askHref} onClick={props.onAsk}>
+                <Icon id="chat" className={styles.mark} />
                 {ui('askAbout', L)}
               </a>
             </div>
@@ -347,7 +335,7 @@ export function DayRead(props: DayReadProps) {
               <div className={styles.addmenu}>
                 <div className={styles.two}>
                   <a
-                    className={styles.pill}
+                    className={LINK_BUTTON}
                     href={googleCalendarLink({ iso: day.iso, ...day.note }, L)}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -355,9 +343,9 @@ export function DayRead(props: DayReadProps) {
                   >
                     {ui('googleCal', L)}
                   </a>
-                  <button type="button" className={styles.pill} onClick={() => props.onAddIcs(day)}>
+                  <Button kind="second" compact onClick={() => props.onAddIcs(day)}>
                     {ui('appleOutlook', L)}
-                  </button>
+                  </Button>
                 </div>
                 <p className={styles.small}>{ui('addNote', L)}</p>
               </div>
@@ -365,10 +353,7 @@ export function DayRead(props: DayReadProps) {
             <p className={styles.askcap}>{props.askCaption}</p>
             <p className={styles.fine}>{ui('promise', L)}</p>
             {w.details.length > 0 && (
-              <details className={styles.readers}>
-                <summary>
-                  {ui('chartDetails', L)} <Icon id="right" className={styles.ic} />
-                </summary>
+              <Fold title={ui('chartDetails', L)} className={styles.readers}>
                 <dl>
                   {w.details.map((r, i) => (
                     <div key={`${r.key ?? r.label}-${i}`} style={{ display: 'contents' }}>
@@ -392,15 +377,13 @@ export function DayRead(props: DayReadProps) {
                     </div>
                   ))}
                 </dl>
-              </details>
+              </Fold>
             )}
             <p className={styles.small}>
-              <a className={styles.foldLink} href="/calendar/how">
-                {ui('howDecides', L)}
-              </a>
+              <a href="/calendar/how">{ui('howDecides', L)}</a>
             </p>
           </section>
-        </details>
+        </Fold>
       </div>
     </>
   )

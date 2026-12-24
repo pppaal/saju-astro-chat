@@ -1,134 +1,20 @@
-/* 쉬운 달력 — 압축 달력 K1r2r3('Compact card on top', 오너 고름) 스타일.
-   루트 html 은 항상 data-theme="dark" 라 [data-theme] 대신 OS 설정(prefers-color-scheme)만 본다.
-   토큰은 .root 에 두고, .root 가 화면 전체 배경을 칠한다.
+/* The fortune calendar on paper: today card, month, day reading, clock window.
+   Colours, type, gaps and lines come from components/site/tokens.css, the inks of the day marks from
+   markInk.ts. Header, footer and fonts belong to the SitePage around it.
 
-   표시 색은 셋: 좋음(따뜻한 칠 + 해) · 최고(따로 된 진한 금빛 칠 + 별 + 얇은 테 — owner T1, 색만이
-   아니라 모양으로도 다르다) · 쉬어 가기(차가운 칠 + 구름). mixed · ordinary 는 칠 · 표시 없음.
-   지난 날은 칠을 빼고 숫자 · 표시를 목업보다 더 흐린 회색으로(owner T2, 표시는 남긴다). */
+   What the owner chose stays: three marks only (sun, star, cloud), different in shape and not just in
+   colour; the best day clearly deeper than a good one (T1); past days without a tint and paler, their
+   marks kept (T2); the key on one line, on a phone of 360px too (T6). */
 
 .root {
-  color-scheme: light;
-  --bg: #f4f1ea;
-  --surface: #fffefb;
-  --surface-2: #f8f5ee;
-  --ink: #1d1b18;
-  --ink-2: #4a463f;
-  --ink-3: #6f685d;
-  --ink-4: #b3ab9d;
-  --line: #e4ded2;
-  --line-2: #eeeae1;
-  --sun: #c26a00;
-  /* 작은 글자용 해 색 — 흰 바탕 6.5:1(WCAG AA 4.5:1). */
-  --sun-ink: #8f4c00;
-  --good: #fcefd7;
-  --good-line: #f1d9ad;
-  /* 최고의 날(owner T1) — 좋은 날과 다른 진한 금빛 칠 · 별 · 테. 숫자(잉크) 11.3:1, 별 5.6:1. */
-  --best: #f6cd6a;
-  --best-ink: #7a3d00;
-  --best-line: #d9a63a;
-  --slate: #6a8096;
-  --slate-ink: #44607a;
-  --easy: #e5ebf1;
-  --easy-line: #d3dce5;
-  /* 지난 날(owner T2) — 목업(#b3ab9d)보다 한 단계 흐리게. 표시는 같은 회색에 더 옅게. */
-  --past: #c6bfb2;
-  --today: #1d1b18;
-  --on-today: #ffffff;
-  --btn: #1d1b18;
-  --on-btn: #ffffff;
-  --hl: #fff0d4;
-  --scrim: rgba(24, 20, 14, 0.36);
-  --shadow: 0 1px 2px rgba(30, 25, 15, 0.05), 0 4px 18px rgba(30, 25, 15, 0.05);
-  --sheet-shadow: 0 -8px 36px rgba(30, 25, 15, 0.18);
-
-  min-height: 100vh;
-  min-height: 100dvh;
-  background: var(--bg);
-  color: var(--ink);
-  font:
-    400 16px/1.45 Figtree,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -webkit-text-size-adjust: 100%;
-  overflow-x: hidden;
+  /* Close under the header, so that the whole month stands on the first screen of a phone. */
+  margin-top: -30px;
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  line-height: 1.4;
 }
 
-@media (prefers-color-scheme: dark) {
-  .root {
-    color-scheme: dark;
-    --bg: #121110;
-    --surface: #1b1a18;
-    --surface-2: #222120;
-    --ink: #eeeae3;
-    --ink-2: #c3bdb2;
-    --ink-3: #9a9488;
-    --ink-4: #5f5a52;
-    --line: #2f2d29;
-    --line-2: #262421;
-    --sun: #f2ae45;
-    --sun-ink: #f2ae45;
-    --good: #33291a;
-    --good-line: #4a3c24;
-    /* 숫자(잉크) 6.7:1, 별 5.7:1 — 좋은 날 칠보다 눈에 띄게 밝다. */
-    --best: #6a4a12;
-    --best-ink: #ffd27a;
-    --best-line: #a77a2a;
-    --slate: #97aec6;
-    --slate-ink: #a9bdd2;
-    --easy: #222c38;
-    --easy-line: #34414f;
-    --past: #4f4b45;
-    --today: #eeeae3;
-    --on-today: #141312;
-    --btn: #eeeae3;
-    --on-btn: #141312;
-    --hl: #3a2e1c;
-    --scrim: rgba(0, 0, 0, 0.58);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-    --sheet-shadow: 0 -10px 40px rgba(0, 0, 0, 0.55);
-  }
-}
-
-.root *,
-.root *::before,
-.root *::after {
-  box-sizing: border-box;
-}
-/* 버튼 기본값(브라우저 글꼴 · 색 · 테두리) 풀기 — 개별 클래스보다 앞에 둬 같은 특이도에서 뒤 규칙이 이긴다. */
-.tbtn,
-.ng,
-.cell,
-.iconbtn,
-.todaybtn,
-.pill,
-.btn,
-.footBtn {
-  font-family: inherit;
-  font-size: inherit;
-  line-height: inherit;
-  color: inherit;
-  background: none;
-  border: 0;
-  margin: 0;
-  padding: 0;
-  text-align: inherit;
-  -webkit-tap-highlight-color: transparent;
-}
-.ic {
-  width: 1em;
-  height: 1em;
-  display: inline-block;
-  vertical-align: middle;
-  flex: none;
-}
-.serif {
-  font-family: Fraunces, Georgia, 'Times New Roman', serif;
-  font-optical-sizing: auto;
-}
+/* Read out, not shown. */
 .vh {
   position: absolute !important;
   width: 1px;
@@ -138,1432 +24,1124 @@
   white-space: nowrap;
 }
 
-/* ---------- page + header ---------- */
-.page {
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: 10px 16px 28px;
+/* src/app/globals.css gives every button on a phone 44 x 44px and a padding of its own. A day, a card
+   and a line of words say their size themselves; the name four times wins against that rule. */
+.press.press.press.press {
+  min-width: 0;
+  min-height: 0;
+  padding: var(--room, 0);
 }
-.top {
+
+/* ---------- Pen marks ---------- */
+
+.ic {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.arrow {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+/* In front of the words on a button. */
+.mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-right: var(--site-gap-2);
+}
+
+.icGood {
+  --mark: var(--fc-sun);
+}
+
+.icBest {
+  --mark: var(--fc-star);
+}
+
+.icEasy {
+  --mark: var(--fc-cloud);
+}
+
+.mGood {
+  background-color: var(--fc-good);
+}
+
+.mBest {
+  background-color: var(--fc-best);
+}
+
+.mEasy {
+  background-color: var(--fc-easy);
+}
+
+/* ---------- Whose calendar ---------- */
+
+.who {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0 12px;
-  padding: 0 2px 10px;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.logo {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--surface);
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.logo .ic {
-  width: 16px;
-  height: 16px;
-}
-.bname {
-  font-weight: 700;
-  font-size: 16px;
-  line-height: 1.15;
-  letter-spacing: -0.01em;
-}
-.who {
+  column-gap: 10px;
   margin: 0;
-  text-align: right;
-  font-size: 12.5px;
-  color: var(--ink-3);
-  line-height: 1.3;
+  color: var(--site-ink-3);
+  line-height: 22px;
 }
+
 .who b {
-  display: block;
-  color: var(--ink);
+  color: var(--site-ink);
   font-weight: 600;
 }
-/* 'Make yours >' — 글자는 작아도 누르는 곳은 38px(같은 자리, 음수 여백). */
+
+/* The words keep their line; the place to tap is 46px high. */
 .mine {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  font-weight: 700;
-  color: var(--sun-ink);
-  text-decoration: none;
-  padding: 12px 0 10px 12px;
-  margin: -12px 0 -10px -12px;
-  border-radius: 8px;
-}
-.mine .ic {
-  width: 12px;
-  height: 12px;
-}
-.lede {
-  flex: 1 0 100%;
-  margin: 8px 0 0;
-  font-size: 15px;
-  line-height: 1.38;
-  color: var(--ink);
-  font-weight: 500;
+  margin: -12px -8px -12px auto;
+  padding: 12px 0 12px 8px;
+  color: var(--site-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
 }
 
-/* ---------- layout ---------- */
+.lede {
+  margin: 4px 0 0;
+  color: var(--site-ink-2);
+  line-height: 1.35;
+}
+
+/* ---------- Layout ---------- */
+
 .main {
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--site-gap-2);
+  margin-top: var(--site-gap-2);
 }
+
 .col {
-  min-width: 0;
   display: grid;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
+  gap: var(--site-gap-2);
+  min-width: 0;
 }
+
 .card {
-  background: var(--surface);
-  border: 1px solid var(--line-2);
-  border-radius: 18px;
-  box-shadow: var(--shadow);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
 }
 
-/* ---------- marks (엔진 표시에서만 — calendarView.markClass / iconClass) ---------- */
-.mGood {
-  background: var(--good);
-}
-.mBest {
-  background: var(--best);
-}
-.mEasy {
-  background: var(--easy);
-}
-.icGood {
-  color: var(--sun);
-}
-.icBest {
-  color: var(--best-ink);
-}
-.icEasy {
-  color: var(--slate);
-}
+/* ---------- Date: a leaf of a tear-off calendar ---------- */
 
-/* ---------- date chip ---------- */
 .chip {
-  width: 38px;
-  height: 42px;
-  border-radius: 9px;
-  border: 1.5px solid var(--line);
-  background: var(--surface);
   display: flex;
+  flex: none;
   flex-direction: column;
   align-items: center;
-  flex: none;
+  width: 54px;
+  height: 50px;
   overflow: hidden;
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  color: var(--site-ink);
 }
-.chip.mGood {
-  background: var(--good);
-  border-color: var(--good-line);
-}
-.chip.mBest {
-  background: var(--best);
-  border-color: var(--best-line);
-}
-.chip.mEasy {
-  background: var(--easy);
-  border-color: var(--easy-line);
-}
+
 .cb {
   width: 100%;
+  background: var(--site-ink);
+  color: var(--site-paper);
+  font-size: var(--site-text-legal);
+  font-weight: 500;
+  line-height: 18px;
   text-align: center;
-  background: var(--ink);
-  color: var(--surface);
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 2px 0 1px;
-  text-transform: uppercase;
-  line-height: 1.3;
 }
+
 .cn {
-  font:
-    600 17px/1 Fraunces,
-    Georgia,
-    serif;
-  margin-top: 5px;
+  font: 500 1.5rem / 30px var(--site-serif);
+  font-variant-numeric: lining-nums;
 }
 
-/* ---------- verdict line ---------- */
-.vline {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  flex: 1;
-}
-.verdict {
-  margin: 0;
-  font:
-    600 21px/1.1 Fraunces,
-    Georgia,
-    serif;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-}
-.vicon {
-  width: 18px;
-  height: 18px;
-}
-.chev {
-  color: var(--ink-3);
-}
+/* ---------- Today card: one button, then the next good day ---------- */
 
-/* ---------- today card (phone) — 위 전체가 버튼 하나(owner T4: 화살표 하나), 마지막 줄은 다음 좋은 날 ---------- */
-.todayCard {
-  padding: 0;
-  overflow: hidden;
-}
 .tbtn {
+  --room: 9px 12px 8px;
+
   display: block;
   width: 100%;
-  padding: 11px 14px 9px;
-  cursor: pointer;
+  text-align: left;
 }
+
 .thead {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: var(--site-gap-3);
 }
+
 .thead > .chev {
-  width: 16px;
-  height: 16px;
-  margin-left: auto;
+  margin: 0 -4px 0 auto;
 }
+
+.vline {
+  display: flex;
+  align-items: center;
+  gap: var(--site-gap-2);
+  min-width: 0;
+}
+
+.verdict {
+  margin: 0;
+  color: var(--site-ink);
+  font: 500 1.5rem / 1.15 var(--site-serif);
+  letter-spacing: -0.01em;
+}
+
+.vicon {
+  width: 22px;
+  height: 22px;
+}
+
+.tnote {
+  display: block;
+  color: var(--site-ink-3);
+  line-height: 1.25;
+}
+
 .say {
   display: block;
-  margin: 8px 0 0;
-  font-size: 16px;
-  line-height: 1.35;
+  margin: var(--site-gap-2) 0 0;
+  color: var(--site-ink);
+  font-size: var(--site-text-body);
   font-weight: 500;
-  color: var(--ink);
+  line-height: 1.35;
 }
+
 .why {
   display: block;
   margin: 3px 0 0;
-  font-size: 14.5px;
-  line-height: 1.42;
-  color: var(--ink-2);
+  color: var(--site-ink-2);
+  line-height: 1.35;
 }
+
 .why b {
-  color: var(--ink);
-  font-weight: 700;
+  color: var(--site-ink);
+  font-weight: 600;
 }
-.tnote {
-  display: block;
-  margin: 2px 0 0;
-  font-size: 13.5px;
-  color: var(--ink-3);
-}
+
 .ng {
   display: flex;
   align-items: center;
-  gap: 6px;
-  width: 100%;
-  padding: 8px 14px 9px;
-  border-top: 1px solid var(--line-2);
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--ink-3);
-}
-.ng b {
-  color: var(--sun-ink);
-  font-weight: 700;
-}
-.ng .ic {
-  width: 15px;
-  height: 15px;
-}
-.ng > .chev {
-  margin-left: auto;
-}
-.tbtn:focus-visible,
-.ng:focus-visible,
-.cell:focus-visible,
-.mine:focus-visible,
-.pill:focus-visible,
-.iconbtn:focus-visible,
-.todaybtn:focus-visible,
-.footBtn:focus-visible {
-  outline: 2.5px solid var(--ink);
-  outline-offset: -2px;
-  border-radius: 10px;
+  gap: var(--site-gap-2);
+  color: var(--site-ink-2);
+  text-align: left;
 }
 
-/* ---------- month card ---------- */
+.ng b {
+  color: var(--site-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.ng > .ic {
+  width: 20px;
+  height: 20px;
+}
+
+.todayCard > .ng {
+  --room: 9px 12px 11px;
+
+  width: calc(100% - 24px);
+  margin-inline: 12px;
+  padding-inline: 0;
+  border-top: var(--site-line-thin);
+}
+
+/* ---------- Month ---------- */
+
 .monthCard {
   position: relative;
-  padding: 9px 8px 8px;
+  padding: 6px 5px 8px;
 }
+
 .mhead {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 2px 0 8px;
+  gap: var(--site-gap-2);
+  height: 36px;
+  padding-left: 7px;
 }
+
 .mtitle {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font:
-    600 19px/1.15 Fraunces,
-    Georgia,
-    serif;
+  color: var(--site-ink);
+  font: 500 1.5rem / 1.2 var(--site-serif);
+  font-variant-numeric: lining-nums;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }
+
 .yr {
-  color: var(--ink-3);
-  font-weight: 500;
+  color: var(--site-ink-3);
 }
-.iconbtn {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 1.5px solid var(--line);
+
+.arrows {
+  display: flex;
+}
+
+.arrows > * {
   display: grid;
   place-items: center;
-  cursor: pointer;
-  flex: none;
-  color: var(--ink-2);
-  background: var(--surface);
+  width: 46px;
+  height: 46px;
 }
-.iconbtn .ic {
-  width: 14px;
-  height: 14px;
-}
-.iconbtn[disabled],
-.iconbtn[aria-disabled='true'] {
+
+.arrows > [aria-disabled='true'] {
   opacity: 0.35;
-  cursor: default;
 }
-.iconbtn[aria-busy='true'] .ic {
-  animation: fc-pulse 0.9s ease-in-out infinite;
+
+.arrows > [aria-busy='true'] > svg {
+  animation: fc-wait 0.9s ease-in-out infinite;
 }
-@keyframes fc-pulse {
+
+@keyframes fc-wait {
   50% {
     opacity: 0.35;
   }
 }
-.todaybtn {
-  height: 32px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1.5px solid var(--line);
-  background: var(--surface-2);
-  font-weight: 600;
-  font-size: 13.5px;
-  cursor: pointer;
-  flex: none;
-}
 
-/* 열쇠 줄 — 4 항목 한 줄(owner T6: 360px 에서도 줄바꿈 · 가로 스크롤 없음). 칸의 작은 사본. */
 .keyLine {
   display: flex;
-  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
-  margin: 6px 0 4px 8px;
-  font-size: 12.5px;
-  color: var(--ink-2);
-  font-weight: 500;
-  white-space: nowrap;
+  gap: 0.45em;
   min-width: 0;
+  margin: 1px 3px 0;
+  color: var(--site-ink-2);
+  font-size: clamp(12.3px, 3.42vw, 1rem);
+  line-height: 24px;
+  white-space: nowrap;
 }
+
 .ki {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-.sw {
-  width: 17px;
-  height: 17px;
-  border-radius: 5px;
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-}
-.sw .ic {
-  width: 11px;
-  height: 11px;
-}
-.sw.mBest {
-  box-shadow: inset 0 0 0 1px var(--best-line);
+  gap: 0.25em;
 }
 
-/* 달을 읽는 중 · 실패 안내는 격자 위에 떠 있다 — 줄을 끼워 넣어 격자를 밀어내지 않게. */
+/* Every day is still empty while the marks are on their way: the words for "no mark" wait too. */
+.later {
+  visibility: hidden;
+}
+
+.sw {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1.35em;
+  height: 1.35em;
+  border-radius: 3px;
+}
+
+.sw > .ic {
+  width: 1.1em;
+  height: 1.1em;
+}
+
+/* Lies over the days, so that they don't move when it comes and goes. */
 .status {
   position: absolute;
-  left: 50%;
   top: 120px;
-  transform: translateX(-50%);
+  left: 50%;
   z-index: 2;
-  margin: 0;
+  width: max-content;
   max-width: calc(100% - 24px);
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  font-size: 13.5px;
-  color: var(--ink);
+  margin: 0;
+  padding: 10px 16px;
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-paper);
+  color: var(--site-ink);
   text-align: center;
+  transform: translateX(-50%);
 }
+
 .grid {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 3px;
 }
+
 .grid[aria-busy='true'] {
   opacity: 0.45;
 }
+
 .wd {
+  color: var(--site-ink-3);
+  line-height: 20px;
   text-align: center;
-  font-size: 11px;
-  color: var(--ink-3);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  padding: 1px 0;
 }
+
 .blank {
   min-height: 1px;
 }
+
+/* The line around a day is empty: it keeps the tints of two days apart, the whole square is tapped.
+   Taller days only where the screen has room for them; svh, because it stays the same when the bars
+   of a phone's browser come and go. */
 .cell {
-  height: 44px;
-  border-radius: 10px;
+  --room: 1px 0 0;
+
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  padding-top: 3px;
-  cursor: pointer;
-  position: relative;
   min-width: 0;
+  height: 44px;
+  height: clamp(44px, calc((100svh - 480px) / 6), 50px);
+  border: 1.5px solid transparent;
+  border-radius: 9px 7px 10px 7px / 7px 10px 7px 9px;
+  background-clip: padding-box;
+  color: var(--site-ink);
 }
+
 .num {
-  font-size: 15px;
-  font-weight: 500;
+  display: grid;
+  place-items: center;
   width: 25px;
   height: 25px;
-  display: grid;
-  place-items: center;
   border-radius: 50%;
-  font-variant-numeric: tabular-nums;
+  font-size: var(--site-text-small);
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 500;
+  line-height: 1;
 }
+
 .ci {
-  width: 13px;
-  height: 13px;
-  margin-top: 1px;
+  width: 16px;
+  height: 16px;
+  margin-top: -1px;
 }
-.cell.mBest {
-  box-shadow: inset 0 0 0 1px var(--best-line);
-}
-/* 지난 날: 칠 없음, 숫자 · 표시는 흐린 회색(표시는 남겨 달이 그대로 읽힌다) — owner T2. */
+
 .cell.isPast {
   background: none;
-  box-shadow: none;
 }
+
 .isPast .num {
-  color: var(--past);
+  color: var(--site-ink-3);
+  font-weight: 400;
 }
+
 .isPast .ci {
-  color: var(--past);
-  opacity: 0.75;
+  opacity: 0.55;
 }
+
 .isToday .num {
-  background: var(--today);
-  color: var(--on-today);
-  font-weight: 700;
+  background: var(--site-ink);
+  color: var(--site-paper);
+  font-weight: 600;
 }
-.cell.isSel {
-  box-shadow: inset 0 0 0 1.5px var(--ink-2);
+
+/* The chosen day has a ring around it, like the one in the drawing on the home page. */
+.cell.isSel::after {
+  content: '';
+  position: absolute;
+  inset: -2px -1px;
+  border: 2px solid var(--site-seal);
+  border-radius: 54% 46% 51% 49% / 47% 54% 46% 53%;
+  transform: rotate(-4deg);
 }
-.cell.isToday.isSel {
-  box-shadow: none;
+
+/* Today says itself with its dark number. */
+.cell.isToday.isSel::after {
+  content: none;
 }
+
 .mnote {
-  margin: 5px 8px 0;
-  font-size: 13px;
-  color: var(--ink-3);
+  margin: 5px 7px 0;
+  color: var(--site-ink-3);
 }
 
-/* ---------- month action row (own calendar only) ---------- */
+/* ---------- Under the month ---------- */
+
 .monthActions {
-  padding: 0 4px;
-}
-.maRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1.5px solid var(--line);
-  background: var(--surface);
-  color: var(--ink-2);
-  font-weight: 600;
-  font-size: 13px;
-  line-height: 1.25;
-  cursor: pointer;
-  text-decoration: none;
-}
-.pill .ic {
-  width: 15px;
-  height: 15px;
-}
-.pill[disabled] {
-  opacity: 0.45;
-  cursor: default;
-}
-.small {
-  font-size: 13px;
-  color: var(--ink-3);
-  margin: 6px 0 0;
-  line-height: 1.45;
+  margin-top: var(--site-gap-2);
 }
 
-/* ---------- unknown birth time: one line + fold ---------- */
-.tu {
-  padding: 0 4px;
-  font-size: 13.5px;
-  line-height: 1.45;
-  color: var(--ink-2);
-}
-.tuLine {
-  margin: 0;
-}
-.tuLine b {
-  color: var(--ink);
-}
-.addtime {
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  text-decoration-color: var(--line);
-  white-space: nowrap;
-}
-
-/* ---------- footer ---------- */
-.foot {
-  margin: 30px 6px 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--ink-3);
-}
-.foot p {
-  margin: 0 0 8px;
-}
-.foot a {
-  color: var(--ink-2);
-  font-weight: 600;
-}
-.howFold > summary,
-.tuMore > summary {
-  list-style: none;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
-  color: var(--ink-2);
-  padding: 4px 0 8px;
-}
-.tuMore > summary {
-  padding: 2px 0 4px;
-}
-.howFold > summary::-webkit-details-marker,
-.tuMore > summary::-webkit-details-marker {
-  display: none;
-}
-.howFold > summary .ic,
-.tuMore > summary .ic {
-  width: 13px;
-  height: 13px;
-  transform: rotate(90deg);
-  transition: transform 0.2s;
-}
-.howFold[open] > summary .ic,
-.tuMore[open] > summary .ic {
-  transform: rotate(-90deg);
-}
-.tuMore p {
-  margin: 0;
-  color: var(--ink-2);
-}
-.footBtn {
-  display: inline-block;
-  padding: 12px 0;
-  margin: -12px 0;
-  font-weight: 700;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.yearLine a {
-  display: inline-block;
-  padding: 10px 0;
-  margin: -10px 0;
-}
-
-/* ---------- day reading (phone sheet + laptop panel share this markup) ---------- */
-.dhead {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  column-gap: 11px;
-  align-items: center;
-}
-.dhead > .chip {
-  grid-row: 1 / span 2;
-}
-.grade {
-  grid-column: 2 / 4;
-  margin: 2px 0 0;
-  font-size: 13.5px;
-  color: var(--ink-3);
-  line-height: 1.3;
-}
-.dctl {
-  display: flex;
-  gap: 6px;
-  align-self: start;
-}
-.dbody .say {
-  margin-top: 12px;
-}
-.dbody .why {
-  margin-top: 4px;
-}
-.dolist {
-  margin: 11px 0 0;
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 7px 12px;
-  align-items: baseline;
-  font-size: 15px;
-  line-height: 1.35;
-}
-.dolist > div {
-  display: contents;
-}
-.dolist dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-.dolist dd {
-  margin: 0;
-}
-.dolist dt i {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  transform: translateY(3px);
-}
-.dolist dt i .ic {
-  width: 11px;
-  height: 11px;
-}
-.yes dt i {
-  background: var(--good);
-  color: var(--sun-ink);
-}
-.no dt i {
-  background: var(--easy);
-  color: var(--slate-ink);
-}
-.shareBtn {
-  margin-top: 12px;
-}
-.pfoot {
-  margin-top: 12px;
-}
-
-/* 'More about this day'(owner T3) — 모든 이유 · 더 많은 할 일 · 시간과 날 · 넣기 · 묻기. */
-.more {
-  margin-top: 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.more > summary {
-  list-style: none;
-  cursor: pointer;
-  min-height: 44px;
-  padding: 10px 12px;
-  font-weight: 600;
-  font-size: 14.5px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  border-radius: 12px;
-}
-.more > summary::-webkit-details-marker {
-  display: none;
-}
-.more > summary .ic {
-  width: 15px;
-  height: 15px;
-  transition: transform 0.2s;
-  color: var(--ink-3);
-  transform: rotate(90deg);
-}
-.more[open] > summary .ic {
-  transform: rotate(-90deg);
-}
-.more > summary:focus-visible,
-.howFold > summary:focus-visible,
-.tuMore > summary:focus-visible,
-.readers > summary:focus-visible {
-  outline: 2.5px solid var(--ink);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-.mbody {
-  padding: 0 12px 12px;
-  font-size: 14px;
-  color: var(--ink-2);
-  line-height: 1.45;
-}
-.mbody h4 {
-  margin: 12px 0 4px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
-}
-.mbody h5 {
-  margin: 6px 0 3px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-3);
-}
-.mbody > :first-child {
-  margin-top: 0;
-}
-.mbody p {
-  margin: 0 0 6px;
-}
-.mbody b {
-  color: var(--ink);
-}
-.evCard {
-  margin: 0;
-}
-.verdictText {
-  color: var(--ink);
-}
-.reasons {
-  margin: 0 0 6px;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 6px;
-}
-.reasons li {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-.reasons li em {
-  font-style: normal;
-  color: var(--ink-3);
-  white-space: nowrap;
-  font-size: 12.5px;
-  padding-top: 1px;
-}
-.tLift em {
-  color: var(--sun-ink);
-}
-.tPull em {
-  color: var(--slate-ink);
-}
-.mean {
-  color: var(--ink-2);
-}
-.facts p {
-  display: flex;
-  gap: 7px;
-  align-items: flex-start;
-}
-.facts p > .ic {
-  width: 15px;
-  height: 15px;
-  margin-top: 2px;
-  color: var(--ink-3);
-}
-.dacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-.addmenu {
-  margin-top: 8px;
-}
+.maRow,
+.dacts,
 .two {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
+  text-wrap: balance;
 }
-.askcap {
-  margin: 8px 0 0;
-  font-size: 12.5px;
-  color: var(--ink-3);
+
+.small {
+  display: block;
+  margin: var(--site-gap-2) 0 0;
+  color: var(--site-ink-3);
 }
-.fine {
-  margin: 10px 0 0;
-  font-size: 12.5px;
-  color: var(--ink-3);
+
+.tu {
+  margin-top: var(--site-gap-3);
+  color: var(--site-ink-2);
 }
-.readers {
-  margin-top: 12px;
-  background: var(--surface-2);
-  border-radius: 12px;
-  padding: 0 12px;
-  border: 1px solid var(--line-2);
+
+.tuLine {
+  margin: 0;
 }
-.readers > summary {
-  list-style: none;
-  cursor: pointer;
-  min-height: 44px;
+
+.tuLine b {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+/* A link in a line of words. The place to tap is higher than the words. */
+.addtime,
+.footBtn,
+.foot a,
+.mbody .small a {
+  display: inline-block;
+  margin-block: -11px;
+  padding-block: 11px;
+  color: var(--site-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
+}
+
+.footBtn {
+  --room: 11px 0;
+}
+
+.tuMore {
+  margin-top: var(--site-gap-3);
+}
+
+.foot {
+  margin-top: var(--site-gap-5);
+  color: var(--site-ink-2);
+}
+
+.yearLine {
+  margin: var(--site-gap-5) 0 0;
+}
+
+/* ---------- A line that folds open: the look of the site's Accordion ---------- */
+
+.fold {
+  border-block: var(--site-line);
+}
+
+.fold > summary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--ink-2);
+  gap: var(--site-gap-4);
+  min-height: 54px;
+  color: var(--site-ink);
+  font-size: var(--site-text-body);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
 }
-.readers > summary::-webkit-details-marker {
+
+.fold > summary::-webkit-details-marker {
   display: none;
 }
-.readers > summary .ic {
-  width: 13px;
-  height: 13px;
-  transform: rotate(90deg);
-  transition: transform 0.2s;
+
+.fold > summary > svg {
+  flex: none;
 }
-.readers[open] > summary .ic {
-  transform: rotate(-90deg);
+
+.fold[open] > summary > svg {
+  transform: rotate(45deg);
 }
-.readers dl {
-  margin: 0 0 12px;
+
+.fold > p {
+  max-width: var(--site-width-text);
+  margin: 0 0 var(--site-gap-3);
+  line-height: 1.5;
+}
+
+/* ---------- The reading of one day: the window on a phone, the sheet beside the month on a laptop ---------- */
+
+.dhead {
   display: grid;
-  grid-template-columns: 112px 1fr;
-  gap: 6px 10px;
-  font-size: 13px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--site-gap-3);
 }
+
+.dhead > .chip {
+  grid-row: 1 / span 2;
+  align-self: start;
+}
+
+.grade {
+  grid-column: 2 / 4;
+  margin: 2px 0 0;
+  color: var(--site-ink-3);
+  line-height: 1.3;
+}
+
+.dctl {
+  display: flex;
+  margin: -8px -11px -8px -6px;
+}
+
+.dctl > :disabled {
+  opacity: 0.35;
+}
+
+.dbody .say {
+  margin-top: 14px;
+}
+
+.dbody .why {
+  margin-top: 6px;
+}
+
+.dolist {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px 14px;
+  margin: 14px 0 0;
+}
+
+.dolist > div {
+  display: contents;
+}
+
+.dolist dt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--site-ink-3);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.dolist dt > .ic {
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  color: var(--site-ink);
+}
+
+.dolist dd {
+  margin: 0;
+  color: var(--site-ink);
+}
+
+.shareBtn {
+  margin-top: var(--site-gap-4);
+}
+
+.pfoot {
+  margin-top: var(--site-gap-4);
+}
+
+.pfoot > .ng {
+  --room: 10px 0;
+}
+
+.more {
+  margin-top: var(--site-gap-4);
+}
+
+.mbody {
+  padding-bottom: var(--site-gap-4);
+  color: var(--site-ink-2);
+  line-height: 1.5;
+}
+
+.mbody h4 {
+  margin: 20px 0 6px;
+  color: var(--site-ink);
+  font-size: var(--site-text-body);
+  font-weight: 600;
+}
+
+.mbody h5 {
+  margin: var(--site-gap-3) 0 4px;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  font-weight: 500;
+}
+
+.mbody > :first-child {
+  margin-top: 0;
+}
+
+.mbody p {
+  margin: 0 0 var(--site-gap-2);
+}
+
+.mbody b {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.sumUp {
+  color: var(--site-ink);
+}
+
+.reasons {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 var(--site-gap-2);
+  padding: 0;
+  list-style: none;
+}
+
+.reasons li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--site-gap-4);
+}
+
+.reasons em {
+  color: var(--site-ink-3);
+  font-style: normal;
+  text-align: right;
+}
+
+.tLift em,
+.tPull em {
+  color: var(--site-ink);
+  font-weight: 500;
+}
+
+.mean {
+  color: var(--site-ink-2);
+}
+
+.facts p {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--site-gap-2);
+}
+
+.facts p > .ic {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+
+.dacts {
+  margin-top: 20px;
+}
+
+.addmenu {
+  margin-top: var(--site-gap-3);
+}
+
+.mbody .askcap,
+.mbody .fine {
+  margin: var(--site-gap-3) 0 0;
+  color: var(--site-ink-3);
+}
+
+.readers {
+  margin-top: 20px;
+}
+
+.readers dl {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
+  gap: var(--site-gap-2) var(--site-gap-3);
+  margin: 0 0 var(--site-gap-4);
+}
+
 .readers dt {
-  color: var(--ink-3);
+  color: var(--site-ink-3);
 }
+
 .readers dd {
   margin: 0;
-  color: var(--ink);
+  color: var(--site-ink);
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
-.foldLink {
-  font-weight: 600;
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-color: var(--line);
+
+.mbody > .small:last-child {
+  margin-top: var(--site-gap-4);
 }
 
-/* ---------- sheet (phone) ---------- */
+/* ---------- Window of a day, at the lower edge of a phone ---------- */
+
 .scrim {
   position: fixed;
   inset: 0;
-  background: var(--scrim);
+  z-index: 60;
+  background: var(--site-shade);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.22s;
-  z-index: 60;
 }
+
 .scrimOn {
   opacity: 1;
   pointer-events: auto;
 }
-.sheet {
+
+/* Twice the name: globals.css pins every dialog on a phone to all four edges. */
+.sheet.sheet {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: auto 0 0;
   z-index: 61;
+  max-width: 42rem;
   max-height: 88vh;
   max-height: 88dvh;
+  margin-inline: auto;
+  padding: var(--site-gap-2) var(--site-edge) calc(var(--site-gap-5) + env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: var(--surface);
-  border-radius: 22px 22px 0 0;
-  box-shadow: var(--sheet-shadow);
-  padding: 6px 18px calc(22px + env(safe-area-inset-bottom));
+  border-top: 2px solid var(--site-ink);
+  background: var(--site-sheet);
   transform: translateY(102%);
   transition: transform 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.sheetOn {
+
+.sheet.sheetOn {
   transform: none;
 }
+
 .grab {
-  width: 38px;
-  height: 5px;
-  border-radius: 3px;
-  background: var(--line);
-  margin: 2px auto 8px;
+  width: 44px;
+  height: 3px;
+  margin: 2px auto 14px;
+  border-radius: 50% / 2px;
+  background: var(--site-ink);
 }
+
 .panel {
   display: none;
 }
 
-/* ---------- clock choice (date basis) ----------
-   시계 고르기 — 시트 위에도 뜨는 작은 창(모바일 바닥 · 700px 이상 가운데). [hidden] 은 display 를
-   이기지 못하므로 따로 끈다. */
+/* ---------- Which clock: the look of the site's Dialog. It can lie over the window of a day ---------- */
+
 .pop {
   position: fixed;
   inset: 0;
   z-index: 65;
-  display: grid;
-  align-items: end;
-  justify-items: center;
-  background: var(--scrim);
+  display: flex;
+  padding: var(--site-edge);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--site-shade);
 }
+
 .pop[hidden] {
   display: none;
 }
-.popc {
-  width: 100%;
-  max-width: 520px;
-  max-height: 92vh;
-  max-height: 92dvh;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: 22px 22px 0 0;
-  box-shadow: var(--sheet-shadow);
-  padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+
+.popc.popc {
+  position: static;
+  width: min(100%, 27rem);
+  margin: auto;
+  padding: var(--site-gap-5);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink-2);
 }
+
 .popt {
-  margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 700;
-  line-height: 1.3;
+  margin: 0 0 var(--site-gap-3);
+  color: var(--site-ink);
+  font: 500 var(--site-text-h3) / 1.2 var(--site-serif);
+  letter-spacing: -0.01em;
 }
+
 .opt {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 6px 0;
-  border-top: 1px solid var(--line-2);
-  font-size: 15px;
-  line-height: 1.35;
+  gap: var(--site-gap-3);
+  min-height: 52px;
+  padding-block: var(--site-gap-2);
+  color: var(--site-ink);
   cursor: pointer;
-}
-.opt:first-child {
-  border-top: 0;
-}
-.opt input {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--btn);
-}
-.popn {
-  margin: 10px 0 0;
-  font-size: 13px;
-  color: var(--ink-3);
-  line-height: 1.45;
-}
-.popActions {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 16px;
-}
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  min-width: 104px;
-  padding: 0 18px;
-  border-radius: 14px;
-  border: 1px solid var(--btn);
-  background: var(--btn);
-  color: var(--on-btn);
-  font-weight: 600;
-  font-size: 15px;
-  cursor: pointer;
-  text-decoration: none;
-}
-.ghost {
-  background: var(--surface);
-  color: var(--ink);
-  border-color: var(--line);
-}
-.btn[disabled] {
-  opacity: 0.45;
-  cursor: default;
-}
-@media (min-width: 700px) {
-  .pop {
-    align-items: center;
-    padding: 24px;
-  }
-  .popc {
-    border-radius: 20px;
-    padding-bottom: 18px;
-  }
 }
 
-/* ---------- toast ----------
-   알림은 화면 아래 떠 있는 안내(쿠키 배너 등, useBottomOverlay 의 --bottom-overlay-h) 위에 선다 —
-   배너에 아직 답하지 않은 첫 방문에서 링크 알림의 주소 · 'Copy link' 가 배너 밑에 깔리지 않게.
-   배너가 비켜 서거나(날짜 시트) 닫히면 변수가 지워져 원래 자리(24px)로 돌아온다. */
+.opt + .opt {
+  border-top: var(--site-line-thin);
+}
+
+.opt input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--site-ink);
+}
+
+.popn {
+  margin: var(--site-gap-3) 0 0;
+}
+
+.popActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-3);
+  margin-top: var(--site-gap-5);
+}
+
+/* ---------- Short news at the lower edge ----------
+   Above whatever lies on that edge (the cookie notice), so that a first visitor can use the link. */
+
 .toast {
   position: fixed;
-  left: 50%;
   bottom: calc(24px + var(--bottom-overlay-h, 0px));
-  transform: translate(-50%, 20px);
-  background: var(--ink);
-  color: var(--surface);
-  padding: 10px 16px;
-  border-radius: 12px;
-  font-size: 14px;
-  opacity: 0;
-  transition: 0.2s;
+  left: 50%;
   z-index: 70;
+  width: max-content;
+  max-width: min(27rem, calc(100% - 2 * var(--site-edge)));
+  padding: 12px 18px;
+  outline: 1px solid var(--site-paper);
+  border-radius: var(--site-corner);
+  background: var(--site-ink);
+  color: var(--site-paper);
+  opacity: 0;
   pointer-events: none;
-  max-width: calc(100% - 32px);
+  transform: translate(-50%, 20px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
 }
+
 .toastOn {
   opacity: 1;
   transform: translate(-50%, 0);
 }
-/* 링크 알림(공유 · 복사가 막혔을 때) — 링크 글 + 'Copy link'. 누를 수 있어야 해서 이때만 클릭을 받는다. */
+
+/* When the browser neither shares nor copies, the link stands here with its own button. */
 .toastOn.toastLink {
+  width: 100%;
+  border: var(--site-line);
+  background: var(--site-sheet);
+  color: var(--site-ink);
   pointer-events: auto;
-  width: min(420px, calc(100% - 32px));
-  line-height: 1.4;
 }
+
 .toastUrl {
   display: block;
   margin-top: 4px;
-  font-size: 13px;
+  color: var(--site-ink-2);
   overflow-wrap: anywhere;
   user-select: all;
   -webkit-user-select: all;
-  opacity: 0.85;
 }
+
 .toastActs {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-top: 8px;
-}
-.toastBtn {
-  min-height: 40px;
-  padding: 8px 16px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.toastClose {
-  min-width: 40px;
-  min-height: 40px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--surface);
-  font-size: 20px;
-  line-height: 1;
-  cursor: pointer;
+  margin: var(--site-gap-3) -11px -6px 0;
 }
 
-/* ---------- /calendar/how ---------- */
-.how {
-  max-width: 680px;
-  margin: 0 auto;
-  padding: 24px 16px 40px;
-}
-.how > .card {
-  padding: 18px 18px 20px;
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--ink-2);
-}
-.how h1 {
-  margin: 0 0 8px;
-  font-size: 24px;
-  line-height: 1.2;
-  color: var(--ink);
-}
-.how h2 {
-  margin: 18px 0 4px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-.how p,
-.how li {
-  margin: 0 0 8px;
-}
-.how ul {
-  margin: 0 0 8px;
-  padding-left: 18px;
-}
-.how b {
-  color: var(--ink);
-}
-.howBack a {
-  font-weight: 600;
-  color: var(--ink);
+/* On a phone both cards reach a little past the lines of text: wider days to tap, and the key keeps to
+   its one line. */
+@media (max-width: 671px) {
+  .todayCard,
+  .monthCard {
+    margin-inline: -6px;
+  }
+
+  .monthCard {
+    padding-inline: 4px;
+  }
+
+  .sheet .verdict {
+    font-size: 1.375rem;
+  }
 }
 
-/* ---------- narrow phones: the key line stays one row (owner T6) ----------
-   단계마다 열쇠 줄이 달 카드 안(좌우 16px 여백)에 들어가는 가장 좁은 폭에서 끊는다 —
-   글자가 큰 채로 남으면 카드가 열쇠 줄 폭만큼 늘어나 여백 밖으로 삐져나온다(375 · 390). */
-@media (max-width: 400px) {
-  .keyLine {
-    font-size: 12px;
-    gap: 6px;
+@media (max-width: 379px) {
+  .sheet .dhead {
+    column-gap: var(--site-gap-2);
+  }
+
+  .sheet .chip {
+    width: 46px;
+  }
+
+  .sheet .verdict {
+    font-size: 1.28rem;
   }
 }
-@media (max-width: 384px) {
-  .keyLine {
-    font-size: 11.5px;
-    gap: 5px;
-    margin-left: 5px;
-  }
-  .ki {
-    gap: 3px;
-  }
-  .keyLine .sw {
-    width: 15px;
-    height: 15px;
-  }
-  .keyLine .sw .ic {
-    width: 10px;
-    height: 10px;
-  }
-}
-@media (max-width: 359px) {
-  .keyLine {
-    font-size: 10.5px;
-    gap: 4px;
-  }
-}
-/* 336px 보다 좁으면 한 줄이 카드에 들어가지 않는다 — 넘치게 두지 않고 두 줄로 접는다. */
+
+/* ---------- A phone narrower than any on sale, or a page zoomed in: the key takes two lines ---------- */
+
 @media (max-width: 335px) {
   .keyLine {
     flex-wrap: wrap;
-    row-gap: 2px;
-  }
-}
-@media (max-width: 359px) {
-  .who {
-    flex-basis: 100%;
-    text-align: left;
-    margin-top: 6px;
-  }
-  .who b {
-    display: inline;
-  }
-  .who b::after {
-    content: ' · ';
-    font-weight: 400;
-    color: var(--ink-3);
   }
 }
 
-/* ---------- laptop (960px+): panel left, month right ---------- */
+/* The window of a day is a sheet with an edge all around where it doesn't fill the screen. */
+@media (min-width: 672px) {
+  .sheet.sheet {
+    border: var(--site-line);
+    border-bottom: 0;
+    border-radius: 5px 3px 0 0;
+  }
+}
+
+/* ---------- Laptop: the day at the left, the month at the right ---------- */
+
 @media (min-width: 960px) {
-  .page {
-    padding: 24px 40px 44px;
+  .root {
+    margin-top: -28px;
   }
-  .top {
-    padding-bottom: 18px;
-  }
-  .logo {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-  }
-  .logo .ic {
-    width: 20px;
-    height: 20px;
-  }
-  .bname {
-    font-size: 19px;
-  }
+
   .lede {
-    font-size: 17px;
-    margin-top: 10px;
+    font-size: var(--site-text-body);
   }
-  .who {
-    font-size: 14px;
-  }
+
   .main {
-    grid-template-columns: 420px minmax(0, 1fr);
-    gap: 24px;
+    grid-template-columns: 25rem minmax(0, 1fr);
     align-items: start;
+    gap: var(--site-gap-5);
+    margin-top: var(--site-gap-4);
   }
-  .todayCard {
-    display: none;
-  }
-  .panel {
-    display: block;
-    position: sticky;
-    top: 24px;
-    max-height: calc(100vh - 48px);
-    overflow-y: auto;
-    padding: 20px 22px 18px;
-    /* 아래에 더 있다는 그림자(스크롤 그림자) — 끝까지 내리면 사라진다. */
-    background:
-      linear-gradient(transparent, var(--surface) 70%) bottom / 100% 44px no-repeat local,
-      radial-gradient(farthest-side at 50% 100%, rgba(0, 0, 0, 0.16), transparent) bottom / 100%
-        14px no-repeat scroll,
-      var(--surface);
-  }
-  .panel .chip {
-    width: 50px;
-    height: 56px;
-    border-radius: 12px;
-  }
-  .panel .cb {
-    font-size: 9.5px;
-    padding-top: 3px;
-  }
-  .panel .cn {
-    font-size: 24px;
-    margin-top: 6px;
-  }
-  .panel .verdict {
-    font-size: 28px;
-  }
-  .panel .vicon {
-    width: 24px;
-    height: 24px;
-  }
-  .panel .grade {
-    font-size: 14.5px;
-  }
-  .panel .say {
-    font-size: 20px;
-  }
-  .panel .why {
-    font-size: 15.5px;
-  }
-  .panel .dolist {
-    font-size: 15.5px;
-  }
-  .panel .ng {
-    border-top: 0;
-    padding: 4px 0;
-    width: auto;
-    display: inline-flex;
-    font-size: 15px;
-  }
-  .panel .ng > .chev {
-    margin-left: 2px;
-  }
-  .monthCard {
-    padding: 18px 18px 14px;
-  }
-  .mhead {
-    padding: 0 0 2px 6px;
-  }
-  .mtitle {
-    font-size: 28px;
-  }
-  .iconbtn {
-    width: 36px;
-    height: 36px;
-  }
-  .todaybtn {
-    height: 36px;
-  }
-  .keyLine {
-    margin: 10px 6px 12px;
-    font-size: 14px;
-    gap: 18px;
-  }
-  .ki {
-    gap: 6px;
-  }
-  .sw {
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
-  }
-  .sw .ic {
-    width: 14px;
-    height: 14px;
-  }
-  .grid {
-    gap: 5px;
-  }
-  .wd {
-    font-size: 12px;
-    padding-bottom: 6px;
-  }
-  .cell {
-    height: 78px;
-    border-radius: 12px;
-    padding-top: 8px;
-  }
-  .num {
-    width: 32px;
-    height: 32px;
-    font-size: 17px;
-  }
-  .ci {
-    width: 20px;
-    height: 20px;
-    margin-top: 4px;
-  }
-  .cell:hover:not(.isSel) {
-    filter: brightness(0.98);
-  }
-  .mnote {
-    font-size: 14px;
-    margin-top: 10px;
-  }
-  .foot {
-    margin-top: 22px;
-    font-size: 13.5px;
-    max-width: 900px;
-  }
-  .sheet,
+
+  .todayCard,
+  .sheet.sheet,
   .scrim {
     display: none;
   }
-}
-/* 휴대폰: 고른 적 없는 기본 선택(오늘)은 테두리를 그리지 않는다 — 넓은 화면은 패널 짝이라 보인다. */
-@media (max-width: 959px) {
-  .cell.selQuiet {
-    box-shadow: none;
+
+  .panel {
+    position: sticky;
+    top: var(--site-gap-5);
+    display: block;
+    max-height: calc(100vh - 2 * var(--site-gap-5));
+    padding: 20px;
+    overflow-y: auto;
   }
-  .cell.mBest.selQuiet:not(.isPast) {
-    box-shadow: inset 0 0 0 1px var(--best-line);
+
+  .panel .chip {
+    width: 66px;
+    height: 66px;
+  }
+
+  .panel .cb {
+    font-size: var(--site-text-small);
+    line-height: 22px;
+  }
+
+  .panel .cn {
+    font-size: 2rem;
+    line-height: 42px;
+  }
+
+  .panel .verdict {
+    font-size: 1.75rem;
+  }
+
+  .panel .vicon {
+    width: 26px;
+    height: 26px;
+  }
+
+  .panel .say {
+    font-size: 1.1875rem;
+  }
+
+  .monthCard {
+    padding: 14px 16px;
+  }
+
+  .mhead {
+    height: 46px;
+  }
+
+  .mtitle {
+    font-size: 1.875rem;
+  }
+
+  .keyLine {
+    gap: 18px;
+    margin-block: 4px 10px;
+  }
+
+  .ki {
+    gap: 6px;
+  }
+
+  .wd {
+    line-height: 28px;
+  }
+
+  .cell {
+    --room: 7px 0 0;
+
+    height: 78px;
+    border-width: 2.5px;
+  }
+
+  .num {
+    width: 32px;
+    height: 32px;
+    font-size: 1.125rem;
+  }
+
+  .ci {
+    width: 24px;
+    height: 24px;
+    margin-top: 1px;
+  }
+
+  .cell.isSel::after {
+    inset: -1px 5px;
+  }
+
+  .mnote {
+    margin-top: 10px;
+  }
+}
+
+/* On a phone nobody has chosen a day yet, so no day has a ring. On a laptop it belongs to the sheet. */
+@media (max-width: 959px) {
+  .cell.selQuiet::after {
+    content: none;
+  }
+}
+
+@media (min-width: 960px) and (hover: hover) {
+  .cell:hover {
+    border-color: var(--site-ink-3);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sheet,
+  .sheet.sheet,
   .scrim,
-  .toast,
-  .more > summary .ic,
-  .howFold > summary .ic,
-  .tuMore > summary .ic,
-  .readers > summary .ic {
+  .toast {
     transition: none;
   }
-}
-/* 강제 색(고대비) 모드: 칠은 사라져도 표시 모양(해 · 별 · 구름)과 읽기 이름이 뜻을 싣는다. */
-@media (forced-colors: active) {
-  .cell.mBest,
-  .sw.mBest {
-    box-shadow: none;
-    outline: 1px solid CanvasText;
-    outline-offset: -1px;
+
+  .arrows > [aria-busy='true'] > svg {
+    animation: none;
   }
 }
 
-/* ---------- 전역 모바일 규칙 되돌리기 ----------
-   globals.css 의 (max-width: 768px) 규칙 두 개가 이 화면을 덮는다:
-   · [role='dialog'] { position: fixed; inset: 0 } — 바텀 시트가 화면 위에 붙어 위가 비었다.
-   · button:not(.btn-primary)… { min-width: 44px; min-height: 44px; padding: 10px 16px } (특이도 0,3,1)
-     — 격자 칸 · 오늘 카드 버튼 · 작은 버튼이 부푼다.
-   같은 폭 조건에서 같은 속성만, 더 높은 특이도(.root ×3)로 이 모듈의 값으로 되돌린다. */
-@media (max-width: 768px) {
-  .root.root.root .sheet {
-    top: auto;
-    inset: auto 0 0 0;
-  }
-  .root.root.root .popc {
-    position: static;
-    inset: auto;
-  }
-  .root.root.root .tbtn {
-    padding: 11px 14px 9px;
-    min-width: 0;
-    min-height: 0;
-  }
-  .root.root.root .ng {
-    padding: 8px 14px 9px;
-    min-width: 0;
-    min-height: 0;
-  }
-  .root.root.root .pfoot .ng {
-    padding: 4px 0;
-  }
-  .root.root.root .cell {
-    padding: 3px 0 0;
-    min-width: 0;
-    min-height: 0;
-  }
-  .root.root.root .iconbtn {
-    padding: 0;
-    min-width: 0;
-    min-height: 0;
-  }
-  .root.root.root .todaybtn {
-    padding: 0 12px;
-    min-width: 0;
-    min-height: 0;
-  }
-  .root.root.root .pill {
-    padding: 7px 12px;
-    min-width: 0;
-    min-height: 36px;
-  }
-  .root.root.root .btn {
-    padding: 0 18px;
-    min-width: 104px;
-    min-height: 48px;
-  }
-  .root.root.root .footBtn {
-    padding: 12px 0;
-    min-width: 0;
-    min-height: 0;
+/* Where the system sets all colours, the tints are gone: the shapes and the spoken names carry it. */
+@media (forced-colors: active) {
+  .cell.mBest,
+  .sw.mBest {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
   }
 }

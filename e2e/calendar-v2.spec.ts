@@ -678,7 +678,7 @@ test.describe('Fortune calendar v2', () => {
       await expect.poll(() => count('calendar.month_switch')).toBe(1)
 
       // The 2027 link lives in the footer only, outside the fold → year_click.
-      const year = page.locator('footer:visible a[data-cross="year"]')
+      const year = page.locator('[data-testid="calendar-foot"] a[data-cross="year"]')
       if (await year.count()) {
         expect(await year.evaluate((el) => !!el.closest('details'))).toBe(false)
         await page.route('**/2027', (route) =>
@@ -700,7 +700,7 @@ test.describe('Fortune calendar v2', () => {
       const t = todayIn('America/Chicago')
       await expect(title(page)).toHaveText(new RegExp(`^${t.name}\\s`))
       // The zone line lives in the closed 'How this calendar works' fold of the footer.
-      await expect(page.locator('footer:visible')).toContainText(
+      await expect(page.getByTestId('calendar-foot')).toContainText(
         'Days follow US Central time, where you were born.'
       )
       // Same place as the birthplace: nothing to switch.
@@ -725,7 +725,7 @@ test.describe('Fortune calendar v2', () => {
     await expect(page.locator('[data-share="month"], [data-add="month"]')).toHaveCount(0)
     const fixed = await page.evaluate(() => {
       let r = document.querySelector('#fc-mtitle') as HTMLElement | null
-      while (r && !r.querySelector('footer')) r = r.parentElement
+      while (r && !r.querySelector('[data-testid="calendar-foot"]')) r = r.parentElement
       if (!r) return ['no page root']
       return Array.from(r.querySelectorAll<HTMLElement>('*'))
         .filter((e) => /fixed|sticky/.test(getComputedStyle(e).position))
@@ -794,7 +794,7 @@ test.describe('Fortune calendar v2', () => {
   test.describe('date basis: the Seoul-born sample viewed from Los Angeles', () => {
     test.use({ timezoneId: 'America/Los_Angeles' })
 
-    const footer = (page: Page) => page.locator('footer:visible')
+    const footer = (page: Page) => page.getByTestId('calendar-foot')
     const change = (page: Page) => page.getByRole('button', { name: /Change which clock/ })
     /** The zone line and 'Change' live in the footer's 'How this calendar works' fold. */
     const openHow = async (page: Page) => {

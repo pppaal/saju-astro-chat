@@ -14,7 +14,9 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
 import { dowHeads, longDate, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { Button, IconButton } from '@/components/site/Button'
 import { Icon, MarkIcon } from './icons'
+import { Press } from './Press'
 import { cx, drawnState, drawnTitle, holidayOf, iconClass, markClass } from './calendarView'
 import { KeyLine } from './KeyLine'
 import styles from './FortuneCalendar.module.css'
@@ -60,35 +62,33 @@ export function MonthGrid(p: MonthGridProps) {
     <section className={cx(styles.card, styles.monthCard)} aria-labelledby="fc-mtitle">
       <div className={styles.mhead}>
         <h1 id="fc-mtitle" className={styles.mtitle} aria-live="polite">
-          <span className={styles.mname}>{m.name}</span> <span className={styles.yr}>{m.y}</span>
+          <span>{m.name}</span> <span className={styles.yr}>{m.y}</span>
         </h1>
         {!inMonth && (
-          <button type="button" className={styles.todaybtn} onClick={p.onToday}>
+          <Button kind="second" compact onClick={p.onToday}>
             {ui('today', L)}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className={styles.iconbtn}
-          aria-label={ui('prevMonth', L)}
-          aria-disabled={!p.canPrev}
-          aria-busy={p.loading || undefined}
-          onClick={p.onPrev}
-        >
-          <Icon id="left" className={styles.ic} />
-        </button>
-        <button
-          type="button"
-          className={styles.iconbtn}
-          aria-label={ui('nextMonth', L)}
-          aria-disabled={!p.canNext}
-          aria-busy={p.loading || undefined}
-          onClick={p.onNext}
-          onPointerEnter={p.onNextIntent}
-          onFocus={p.onNextIntent}
-        >
-          <Icon id="right" className={styles.ic} />
-        </button>
+        <div className={styles.arrows}>
+          <IconButton
+            label={ui('prevMonth', L)}
+            aria-disabled={!p.canPrev}
+            aria-busy={p.loading || undefined}
+            onClick={p.onPrev}
+          >
+            <Icon id="left" className={styles.arrow} />
+          </IconButton>
+          <IconButton
+            label={ui('nextMonth', L)}
+            aria-disabled={!p.canNext}
+            aria-busy={p.loading || undefined}
+            onClick={p.onNext}
+            onPointerEnter={p.onNextIntent}
+            onFocus={p.onNextIntent}
+          >
+            <Icon id="right" className={styles.arrow} />
+          </IconButton>
+        </div>
       </div>
       <KeyLine locale={L} />
       {p.status && (
@@ -117,8 +117,7 @@ export function MonthGrid(p: MonthGridProps) {
           const mark = drawnState(d.k)
           const sel = p.selected === d.iso
           return (
-            <button
-              type="button"
+            <Press
               key={d.iso}
               data-iso={d.iso}
               data-k={d.k}
@@ -137,7 +136,7 @@ export function MonthGrid(p: MonthGridProps) {
             >
               <span className={styles.num}>{d.d}</span>
               <MarkIcon mark={mark} className={cx(styles.ic, styles.ci, iconClass(mark))} />
-            </button>
+            </Press>
           )
         })}
       </div>

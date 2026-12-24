@@ -6,14 +6,17 @@
    4-in-10 기준율)은 엔진 · dayEvidence 와 같은 말이다.
    ============================================================ */
 
+import { Fragment } from 'react'
 import type { Metadata } from 'next'
 import { detectServerLocale } from '@/i18n/server'
 import { generateLocalizedMetadata } from '@/components/seo/SEO'
 import { CALENDAR_OG_IMAGE } from '../birthPageMeta'
+import styles from '../calendar.module.css'
 import { FirstScreenReady } from '../firstScreen'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 import { HOW_DECIDES } from '@/lib/calendar-engine/plain/plainWords'
-import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
+import { Prose } from '@/components/site/Prose'
+import { SitePage } from '@/components/site/SitePage'
 
 // 성장 계획 #5 — 예전엔 정적 metadata 에 canonical 이 없어 루트 canonical('/')을 물려받았고, 제목도
 // '· DestinyPal' 을 손으로 붙여 루트 템플릿('%s | DestinyPal')과 모양이 달랐다. 이제 제 경로 canonical,
@@ -43,36 +46,42 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function CalendarHowPage() {
   const L = plainLocale(await detectServerLocale())
-  const H = HOW_DECIDES
+  const { title, intro, sections, back } = HOW_DECIDES
   return (
-    <div className={styles.root}>
+    <SitePage
+      locale={L}
+      title={title[L]}
+      lead={intro[L]}
+      art={['sun', 'star']}
+      action={null}
+      width="text"
+    >
       <div className={styles.how}>
-        <article className={styles.card}>
-          <h1>{H.title[L]}</h1>
-          <p>{H.intro[L]}</p>
-          {H.sections.map((s) => (
-            <section key={s.title.en}>
-              <h2>{s.title[L]}</h2>
-              {s.items && (
+        <Prose>
+          {sections.map((section) => (
+            <Fragment key={section.title.en}>
+              <h2>{section.title[L]}</h2>
+              {section.items && (
                 <ul>
-                  {s.items.map((it) => (
-                    <li key={it.lead.en}>
-                      <b>{it.lead[L]}</b> {it.text[L]}
+                  {section.items.map(({ lead, text }) => (
+                    <li key={lead.en}>
+                      <strong>{lead[L]}</strong> {text[L]}
                     </li>
                   ))}
                 </ul>
               )}
-              {s.paras.map((p) => (
-                <p key={p.en.slice(0, 24)}>{p[L]}</p>
+              {section.paras.map((para) => (
+                <p key={para.en}>{para[L]}</p>
               ))}
-            </section>
+            </Fragment>
           ))}
-          <p className={styles.howBack}>
-            <a href="/calendar">{H.back[L]}</a>
+          <p>
+            {/* 달력은 새로 연다 — 보던 사람의 출생 쿼리를 이 페이지가 모른다(기기에 남은 생일로 다시 열린다). */}
+            <a href="/calendar">{back[L]}</a>
           </p>
-        </article>
+        </Prose>
       </div>
       <FirstScreenReady />
-    </div>
+    </SitePage>
   )
 }

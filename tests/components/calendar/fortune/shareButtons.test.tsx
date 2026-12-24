@@ -115,9 +115,10 @@ describe('placement (compact calendar)', () => {
     expect(row!.querySelector('[data-add="month"]')).not.toBeNull()
     const day = btn('day')
     expect(day.closest('details')).toBeNull()
-    const fold = day.parentElement!.querySelector(`details.${styles.more}`)!
+    const read = day.closest('aside')!
+    const fold = read.querySelector(`details.${styles.more}`)!
     expect(day.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const list = day.parentElement!.querySelector(`dl.${styles.dolist}`)!
+    const list = read.querySelector(`dl.${styles.dolist}`)!
     expect(list.compareDocumentPosition(day) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })
