@@ -384,6 +384,50 @@ export async function cacheDel(key: string): Promise<boolean> {
   return result.ok
 }
 
+/** 회원 번호처럼 길고 유일한 조각만 — 짧은 조각이나 glob 문자는 남의 키까지 잡는다. */
+const KEY_FRAGMENT_RE = /^[A-Za-z0-9_-]{16,64}$/
+
+/**
+ * 이름에 `fragment`(회원 번호)가 들어 있는 키 전부 — 계정 삭제용. 이 인스턴스의 L1 키도 포함한다.
+ * null = 읽지 못했다(오류·잘못된 조각). Redis 미설정이면 L1 키만 돌려준다(남아 있을 곳이 없다).
+ */
+export async function cacheKeysHolding(fragment: string): Promise<string[] | null> {
+  if (!KEY_FRAGMENT_RE.test(fragment)) return null
+  try {
+    const found = new Set([...l1Store.keys()].filter((key) => key.includes(fragment)))
+    const client = getRedisClient()
+    if (client) {
+      let cursor: string | number = '0'
+      do {
+        const page: [string | number, string[]] = await client.scan(cursor, {
+          match: `*${fragment}*`,
+          count: 1000,
+        })
+        cursor = page[0]
+        for (const key of page[1]) found.add(key)
+      } while (String(cursor) !== '0')
+    }
+    return [...found]
+  } catch {
+    logger.warn('[cache] key scan failed')
+    return null
+  }
+}
+
+/** 여러 키를 지운다(L1 포함). false = 다 지웠는지 알 수 없다. Redis 미설정이면 L1 만 비우고 true. */
+export async function cacheDelMany(keys: string[]): Promise<boolean> {
+  for (const key of keys) l1Del(key)
+  const client = getRedisClient()
+  if (!client) return true
+  try {
+    for (let i = 0; i < keys.length; i += 200) await client.del(...keys.slice(i, i + 200))
+    return true
+  } catch {
+    logger.warn('[cache] bulk delete failed')
+    return false
+  }
+}
+
 // 값이 그대로일 때만 지운다 — GET 과 DEL 을 한 번에(Lua) 해서 그 사이에 남이 잡은 락을 지우지 않는다.
 const DEL_IF_VALUE_LUA =
   "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end"
