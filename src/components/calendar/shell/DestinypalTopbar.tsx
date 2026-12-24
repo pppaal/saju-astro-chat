@@ -29,7 +29,7 @@ export function DestinypalTopbar({ whoBirthLine, place, ilganHanja }: Destinypal
   const ko = locale === 'ko'
   const [drawerOpen, setDrawerOpen] = useState(false)
   return (
-    <div className={styles.topbar}>
+    <div className={styles.topbar} data-own-header="">
       <div className={styles.brand}>
         {/* 메뉴 — 캘린더는 몰입형이라 글로벌 헤더를 숨겨, 햄버거를 자체 제공한다. */}
         <button

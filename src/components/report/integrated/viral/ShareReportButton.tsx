@@ -17,6 +17,7 @@ import { apiFetch } from '@/lib/api'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { logger } from '@/lib/logger'
 import { storySafeReport } from '@/lib/share/storySafe'
+import { SHARE_BUTTON_TEXT, SHARE_ERROR_TEXT } from '@/components/calendar/shareColors'
 import { StoryShareButton } from '@/components/share/StoryShareButton'
 import { STORY_THEME_NIGHT } from '@/components/share/StoryShareFrame'
 import { ReportShareCard, SHARE_CARD_SIZE, type ReportShareData } from './ReportShareCard'
@@ -231,8 +232,8 @@ export function ShareReportButton({ summary, name, dateLabel, isKo }: ShareRepor
           className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
           style={{
             background: 'rgba(212,181,114,0.14)',
-            border: '1px solid rgba(212,181,114,0.4)',
-            color: '#e8cc8a',
+            border: `1px solid ${SHARE_BUTTON_TEXT}`,
+            color: SHARE_BUTTON_TEXT,
           }}
         >
           {phase === 'rendering' ? (
@@ -249,7 +250,9 @@ export function ShareReportButton({ summary, name, dateLabel, isKo }: ShareRepor
               : 'Share my type card'}
         </button>
         {error && (
-          <span className="text-[11px] text-rose-300/80 text-center max-w-xs">{error}</span>
+          <span className="text-sm text-center max-w-xs" style={{ color: SHARE_ERROR_TEXT }}>
+            {error}
+          </span>
         )}
 
         {/* 링크로 공유 — 클릭 가능한 /r 링크(카톡·DM 처럼 전환되는 채널용) */}
@@ -258,7 +261,7 @@ export function ShareReportButton({ summary, name, dateLabel, isKo }: ShareRepor
           onClick={() => void shareLink()}
           disabled={linkPhase === 'creating'}
           className="inline-flex items-center justify-center gap-2 text-sm font-medium transition-colors disabled:opacity-60"
-          style={{ color: '#d4b572' }}
+          style={{ color: SHARE_BUTTON_TEXT }}
         >
           {linkPhase === 'creating' ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -276,7 +279,9 @@ export function ShareReportButton({ summary, name, dateLabel, isKo }: ShareRepor
               : 'Share as link'}
         </button>
         {linkError && (
-          <span className="text-[11px] text-rose-300/80 text-center max-w-xs">{linkError}</span>
+          <span className="text-sm text-center max-w-xs" style={{ color: SHARE_ERROR_TEXT }}>
+            {linkError}
+          </span>
         )}
       </div>
 

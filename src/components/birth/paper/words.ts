@@ -84,6 +84,8 @@ interface StartWords {
   kept: string
   /** The same for somebody signed in. */
   keptInProfile: string
+  /** The same when the birthday to correct may be somebody else's. */
+  notKept: string
   /** Before the names of the people somebody saved. */
   people: string
   /** The heading of what comes out of it. */
@@ -103,6 +105,7 @@ export const START_WORDS: Record<SiteLocale, StartWords> = {
     kept: 'We keep your birthday on this device, so you won’t have to type it again.',
     keptInProfile:
       'We keep your birthday on this device and in your profile, so you won’t have to type it again.',
+    notKept: 'These details won’t be saved as your own.',
     people: 'Or open it for somebody you saved:',
     get: 'What you’ll get',
     edit: {
@@ -120,6 +123,7 @@ export const START_WORDS: Record<SiteLocale, StartWords> = {
     soon: '몇 초면 열려요.',
     kept: '다시 입력하지 않아도 되게 이 기기에 저장해 둬요.',
     keptInProfile: '다시 입력하지 않아도 되게 이 기기와 내 프로필에 저장해 둬요.',
+    notKept: '이 정보는 내 정보로 저장하지 않아요.',
     people: '저장해 둔 사람으로 볼 수도 있어요.',
     get: '이런 걸 볼 수 있어요',
     edit: {

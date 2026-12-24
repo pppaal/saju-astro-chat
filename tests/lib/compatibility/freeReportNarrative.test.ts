@@ -194,6 +194,16 @@ describe('buildFreeCompatNarrative', () => {
     expect(joined).not.toMatch(/[가-힣]/)
   })
 
+  it('English has a space before a bracket ("Venus (love and taste)"), Korean has none', () => {
+    const report = fullReport()
+    report.synView!.overlaysAtoB = [{ planet: 'Venus', planetKey: 'Venus', house: 7, meaning: '' }]
+    const text = (lang: 'ko' | 'en') =>
+      JSON.stringify(buildFreeCompatNarrative(report, { labelA: 'Alex', labelB: 'Sam', lang }))
+    expect(text('en')).toContain('Venus (')
+    expect(text('en')).not.toMatch(/[A-Za-z]\(/)
+    expect(text('ko')).toContain('Venus(')
+  })
+
   it('applies correct Korean particles after vowel-ending elements/flavors', () => {
     const r: CompatReport = {
       synView: {

@@ -161,8 +161,8 @@ const UI = {
     ko: '출생 시각이 없어도 달력은 그대로 쓸 수 있어요.',
   },
   tuNoteText: {
-    en: "We read each day from your birth date and place: 3 of your 4 saju pillars, and where the planets were on your birthday. What needs the exact clock is left out: your rising sign, houses, the Moon's exact spot and your saju hour pillar. A few days could move one step (say, Good to Uneven) once you add your time.",
-    ko: '출생 날짜와 장소로 매일을 읽어요: 사주 네 기둥 중 셋, 그리고 태어난 날의 행성 자리. 정확한 시각이 필요한 것은 빼요: 상승궁, 하우스, 달의 정확한 자리, 사주의 시주. 시각을 넣으면 며칠은 한 단계(예: 좋음에서 들쭉날쭉으로) 바뀔 수 있어요.',
+    en: "We read each day from your birth date and place: 3 of your 4 saju pillars, and where the planets were on your birthday. What needs the exact clock is left out: your rising sign, houses, the Moon's exact spot and your saju hour pillar. A few days could move one step (say, from Good to no mark) once you add your time.",
+    ko: '출생 날짜와 장소로 매일을 읽어요: 사주 네 기둥 중 셋, 그리고 태어난 날의 행성 자리. 정확한 시각이 필요한 것은 빼요: 상승궁, 하우스, 달의 정확한 자리, 사주의 시주. 시각을 넣으면 며칠은 한 단계(예: 좋음에서 표시 없음으로) 바뀔 수 있어요.',
   },
   tuNoteUnstable: {
     en: "Your chart's balance depends on your birth hour, so treat the marks as a rough guide until you add your time.",
@@ -200,6 +200,7 @@ const UI = {
   makeYours: { en: 'Make yours', ko: '내 것 만들기' },
   makeYoursFree: { en: 'Make yours, free', ko: '내 것 만들기, 무료' },
   yourChart: { en: 'Your chart', ko: '내 차트' },
+  changeBirth: { en: 'Change your birth details', ko: '내 출생 정보 바꾸기' },
   tipHead: { en: 'Tip', ko: '한 끗' },
   // 출생시각 미상 — 달 카드 아래 한 줄 + 접힘(문구는 tuNoteText · tuNoteUnstable 그대로).
   tuMore: { en: 'What it leaves out', ko: '빠지는 것' },
@@ -349,24 +350,18 @@ export const HOW_DECIDES: {
           },
         },
         {
-          lead: { en: 'Uneven (sun and cloud):', ko: '들쭉날쭉(해와 구름):' },
-          text: {
-            en: 'lifts and pulls both showed up, so the day can swing.',
-            ko: '올림과 내림이 함께 있어서, 하루가 오르내릴 수 있어요.',
-          },
-        },
-        {
-          lead: { en: 'Ordinary (dash):', ko: '보통(줄):' },
-          text: {
-            en: 'lifts and pulls came out about even, or one side was bigger but not enough to stand out.',
-            ko: '올림과 내림이 거의 비슷했거나, 한쪽이 컸지만 두드러질 만큼은 아니었어요.',
-          },
-        },
-        {
           lead: { en: 'Take it easy (cloud):', ko: '쉬어 가기(구름):' },
           text: {
             en: 'the day came out lower than most of your days that month; usually more pulled it down than lifted it.',
             ko: '그달 대부분의 날보다 낮았어요. 보통은 끌어올린 것보다 끌어내린 게 많아요.',
+          },
+        },
+        {
+          // 칸에 그리지 않는 두 종류(drawnState 'none') — 열쇠 줄(keyNone)과 같은 말.
+          lead: { en: 'No mark (in-between):', ko: '표시 없음(중간):' },
+          text: {
+            en: 'lifts and pulls came out about even, or one side was bigger but not enough to stand out. Some of these days also say “The day can swing”: lifts and pulls both showed up.',
+            ko: '올림과 내림이 거의 비슷했거나, 한쪽이 컸지만 두드러질 만큼은 아니었어요. 그중 ‘하루가 오르내릴 수 있어요’라고 적힌 날은 올림과 내림이 함께 있던 날이에요.',
           },
         },
       ],

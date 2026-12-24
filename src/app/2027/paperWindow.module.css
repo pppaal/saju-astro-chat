@@ -1,6 +1,6 @@
-/* The shared birthday window (BirthInfoModal) on paper, for /2027 only. The window belongs to other pages
-   too and is still drawn in the old look there, so this dresses it from outside: fields and buttons as in
-   components/site, nothing about what it does. Take this file out when the window itself is on paper. */
+/* The shared birthday window (BirthInfoModal) on paper, for /2027 and the calendar. The window belongs to
+   other pages too and is still drawn in the old look there, so this dresses it from outside: fields and
+   buttons as in components/site, nothing about what it does. Take this file out when the window itself is on paper. */
 
 .paper {
   color: var(--site-ink-2);

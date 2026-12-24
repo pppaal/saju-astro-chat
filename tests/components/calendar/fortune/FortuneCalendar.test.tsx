@@ -300,7 +300,8 @@ describe('month grid', () => {
     const r = render(<FortuneCalendar model={makeModel({ timeUnknown: true })} />)
     expect(screen.getByText('No birth time? Your calendar still works.')).toBeTruthy()
     const add = screen.getByRole('link', { name: 'Add your birth time' })
-    expect(add.getAttribute('href')).toBe('/profile')
+    // Not '/profile': a guest would meet a sign-in wall there (editBirth.test.tsx opens the window).
+    expect(add.getAttribute('href')).toBe('/?openBirth=1')
     const more = screen.getByText('What it leaves out').closest('details')!
     expect(more.open).toBe(false)
     expect(more.textContent).toContain('We read each day from your birth date and place')
@@ -807,7 +808,7 @@ describe('day sheet (mobile)', () => {
     openFold()
     expect(within(dialog()).getByText(/Depends on your birth hour/)).toBeTruthy()
     expect(within(dialog()).getByRole('link', { name: 'Add it' }).getAttribute('href')).toBe(
-      '/profile'
+      '/?openBirth=1'
     )
   })
 

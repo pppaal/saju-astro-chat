@@ -405,13 +405,13 @@
 
 .sendButton {
   margin-left: auto;
-  /* 전송 버튼 추가 축소(24 → 18px) — 글 쓰는 영역 최대화(사용자: "엔터 버튼
-     크기 줄여줘"). 안의 화살표 SVG 도 12px 로 축소(아래 svg 룰 참조). */
-  min-width: 18px;
-  width: 18px;
-  height: 18px;
+  /* 폰과 같은 44px 정사각형. 18px 로 줄였을 때는 전역 button 최소 높이(44px) 때문에 컴퓨터에서
+     폭 18 × 높이 44 의 띠가 됐다. 입력칸 아래 줄이라 글 쓰는 자리는 줄지 않는다. */
+  min-width: 44px;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: 12px;
   background: linear-gradient(135deg, var(--ds-gold-on-dark) 0%, var(--ds-gold-on-dark) 100%);
   border: none;
   color: #fff;
@@ -426,6 +426,11 @@
   box-shadow: 0 4px 16px rgba(212, 181, 114, 0.4);
   flex-shrink: 0;
   overflow: hidden;
+}
+
+.sendButton svg {
+  width: 18px;
+  height: 18px;
 }
 
 .sendButton:hover:not(:disabled) {

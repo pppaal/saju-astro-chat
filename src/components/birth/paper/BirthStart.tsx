@@ -42,16 +42,18 @@ interface SavedBirth {
   tzId?: string | null
 }
 
-const infoOf = (saved: SavedBirth): StoredBirthInfo | null => {
-  const gender = normGender(saved.gender)
-  if (!saved.birthDate || !gender) return null
+/** A birthday for the form. An older account may not know the gender. */
+type FormBirth = Omit<StoredBirthInfo, 'gender'> & { gender: BirthDraft['gender'] }
+
+const birthOf = (saved: SavedBirth): FormBirth | null => {
+  if (!saved.birthDate) return null
   const { birthTime, timeUnknown } = timeToState(saved.birthTime, saved.birthTimeUnknown)
   return {
     name: saved.name ?? undefined,
     birthDate: saved.birthDate,
     birthTime: timeUnknown ? '00:00' : birthTime,
     birthTimeUnknown: timeUnknown,
-    gender,
+    gender: normGender(saved.gender),
     city: saved.birthCity ?? undefined,
     latitude: saved.latitude ?? undefined,
     longitude: saved.longitude ?? undefined,
@@ -60,7 +62,13 @@ const infoOf = (saved: SavedBirth): StoredBirthInfo | null => {
   }
 }
 
-const draftOf = (info: StoredBirthInfo): BirthDraft => ({
+/** The same, when it is complete enough for a page. */
+const infoOf = (saved: SavedBirth): StoredBirthInfo | null => {
+  const birth = birthOf(saved)
+  return birth?.gender ? { ...birth, gender: birth.gender } : null
+}
+
+const draftOf = (info: FormBirth): BirthDraft => ({
   birthDate: info.birthDate,
   ...timeToState(info.birthTime, info.birthTimeUnknown),
   gender: normGender(info.gender),
@@ -75,15 +83,15 @@ const answerOf = async (path: string) => {
   return response.ok ? response.json() : null
 }
 
-/** What somebody signed in has kept with us: their own birthday and those of their people. */
-async function savedBirths(): Promise<{ own: StoredBirthInfo | null; people: Person[] }> {
+/** What somebody signed in has kept with us: their account (undefined: no answer) and their people. */
+async function savedBirths(): Promise<{ account?: SavedBirth; people: Person[] }> {
   const [profile, circle] = await Promise.all([
     answerOf('/api/me/profile'),
     answerOf('/api/me/circle?limit=50'),
   ])
   const people: SavedBirth[] = circle?.data?.people ?? []
   return {
-    own: profile?.user ? infoOf(profile.user) : null,
+    account: profile?.user ?? undefined,
     people: people.flatMap((person) => {
       const info = infoOf(person)
       return info && person.id && person.name ? [{ id: person.id, name: person.name, info }] : []
@@ -120,23 +128,43 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
   const [notice, setNotice] = useState<'failed' | 'link' | null>(null)
   /** 'back': known on this device, the form isn't needed. 'sent': the form was filled in. */
   const [leaving, setLeaving] = useState<'back' | 'sent' | null>(null)
-  /** Somebody else's birthday is looked at and never kept as the visitor's own. */
-  const [own, setOwn] = useState(true)
+  /** The address holds a birthday to correct. It can be a friend's. */
+  const [shown, setShown] = useState(false)
+  /** The visitor's own birthday, on this device and in the account (undefined: no answer yet). */
+  const [kept, setKept] = useState<StoredBirthInfo | null>(null)
+  const [account, setAccount] = useState<SavedBirth>()
+  /** The form was filled in with what the account holds. */
+  const [fromAccount, setFromAccount] = useState(false)
   const touched = useRef(false)
   const left = useRef('')
+  // The account may answer much later than the address was read.
+  const shownNow = useRef(false)
 
-  const fill = (info: StoredBirthInfo) => {
+  const fill = (info: FormBirth) => {
     setBirth(draftOf(info))
     setName(info.name ?? '')
   }
 
+  const isShown = (info: StoredBirthInfo | null) =>
+    info !== null && sameBirthQuery(address, buildReportBirthQuery(info, locale))
+  // A birthday from the address is the visitor's own only when we know it as theirs. Anybody else's
+  // is looked at and never kept.
+  const own = !shown || isShown(kept) || isShown(account ? infoOf(account) : null)
+  // Nothing goes over a birthday of the account that the visitor hasn't seen here.
+  const inProfile =
+    status !== 'unauthenticated' &&
+    own &&
+    (shown || kept !== null || fromAccount || (account !== undefined && !account.birthDate))
+
   useEffect(() => {
-    const kept = getStoredBirthInfo()
-    const target = kept ? buildReportBirthQuery(kept, locale) : ''
+    const mine = getStoredBirthInfo()
+    const target = mine ? buildReportBirthQuery(mine, locale) : ''
     const editing = new URLSearchParams(address).has('edit')
-    const shown = editing ? birthInfoFromQuery(address) : null
-    setOwn(!shown || !kept || sameBirthQuery(address, target))
-    if (kept && !editing) {
+    const toCorrect = editing ? birthInfoFromQuery(address) : null
+    setKept(mine)
+    setShown(toCorrect !== null)
+    shownNow.current = toCorrect !== null
+    if (mine && !editing) {
       if (birthRouteFailedRecently(base, target)) setNotice('failed')
       else if (sameBirthQuery(address, target)) setNotice('link')
       else {
@@ -148,7 +176,8 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
       }
     }
     setLeaving(null)
-    if (shown ?? kept) fill((shown ?? kept) as StoredBirthInfo)
+    const known = toCorrect ?? mine
+    if (known) fill(known)
     // Only on arrival and when the address changes; the rest stays the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [address])
@@ -160,8 +189,13 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
       .then((saved) => {
         if (gone) return
         setPeople(saved.people)
+        setAccount(saved.account)
+        const mine = saved.account && birthOf(saved.account)
         // On a new device: what we already know doesn't have to be typed again.
-        if (saved.own && !touched.current && !getStoredBirthInfo()) fill(saved.own)
+        if (mine && !touched.current && !shownNow.current && !getStoredBirthInfo()) {
+          fill(mine)
+          setFromAccount(true)
+        }
       })
       .catch((error) => logger.warn('[BirthStart] saved birthdays not loaded', error))
     return () => {
@@ -190,7 +224,7 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
     }
     if (own) {
       saveBirthInfo(info)
-      if (status !== 'unauthenticated') {
+      if (inProfile) {
         // The counselor reads the birthday from the account. This page goes on without it.
         await fetch('/api/me/profile', {
           method: 'PATCH',
@@ -241,7 +275,8 @@ export function BirthStart({ base, locale, button }: BirthStartProps) {
             {button}
           </Button>
           <p className={styles.note}>
-            {w.soon} {own && (status === 'authenticated' ? w.keptInProfile : w.kept)}
+            {w.soon}{' '}
+            {!own ? w.notKept : status === 'authenticated' && inProfile ? w.keptInProfile : w.kept}
           </p>
         </div>
       </form>

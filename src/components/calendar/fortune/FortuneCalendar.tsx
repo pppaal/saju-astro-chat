@@ -33,6 +33,8 @@
  * 고른 값은 dp_basis 쿠키에 남는다. 다른 달 fetch 는 `vtz` 로 같은 존을 싣는다. 출생 차트는 늘 태어난 곳.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import type {
@@ -73,11 +75,15 @@ import { Fold } from './Fold'
 import { Press } from './Press'
 import { MonthGrid } from './MonthGrid'
 import { TodayCard } from './TodayCard'
-import { ADD_BIRTH_TIME_HREF, DayRead } from './DayRead'
+import { DayRead } from './DayRead'
+import { EditBirthLink } from './EditBirthLink'
 import { ClockChoice } from './ClockChoice'
 import { DAY_SHARE_API, MONTH_SHARE_API, createShareUrl, handOff } from './shareLink'
 import { cx, indexMonths, isGood, shouldIdlePrefetch, whoParts } from './calendarView'
 import styles from './FortuneCalendar.module.css'
+
+// 출생 정보 창은 누를 때만 받는다 — 달력 첫 그림의 자바스크립트는 그대로.
+const EditBirth = dynamic(() => import('./EditBirth'), { ssr: false })
 
 const DESKTOP_QUERY = '(min-width: 960px)'
 const SHEET_MS = 260
@@ -329,6 +335,8 @@ export default function FortuneCalendar({
   const clockRef = useRef<HTMLDivElement | null>(null)
   const clockTrigger = useRef<HTMLElement | null>(null)
   const tzChecked = useRef(false)
+  /** 출생 정보 창 — 'change' = 고치기, 'time' = 태어난 시각 넣기. */
+  const [editBirth, setEditBirth] = useState<'change' | 'time' | null>(null)
 
   // ── 상담사 링크 · 크레딧 안내(실제 상수에서) ─────────────────────────
   const { status: authStatus } = useSession()
@@ -606,11 +614,21 @@ export default function FortuneCalendar({
     const t = clockTrigger.current
     if (t && document.body.contains(t)) t.focus({ preventScroll: true })
   }, [sheetIso, setBackgroundInert])
+  // ── 출생 정보 창 — 시트에서 열면 시트를 먼저 닫는다. 닫을 때는 inert 를 먼저 풀어야 연 자리로
+  // 포커스가 돌아간다(포커스는 창의 useFocusTrap 이 되돌린다).
+  const openBirthTime = useCallback(() => {
+    closeSheet()
+    setEditBirth('time')
+  }, [closeSheet])
+  const closeEditBirth = useCallback(() => {
+    setBackgroundInert(false)
+    setEditBirth(null)
+  }, [setBackgroundInert])
   // 열려 있는 동안 뒤 화면 inert(시트가 열려 있으면 이미 inert — 시트가 닫혀 있을 때만 푼다).
   useEffect(() => {
-    if (clockOpen) setBackgroundInert(true)
+    if (clockOpen || editBirth) setBackgroundInert(true)
     else if (!sheetIso) setBackgroundInert(false)
-  }, [clockOpen, sheetIso, setBackgroundInert])
+  }, [clockOpen, editBirth, sheetIso, setBackgroundInert])
   // 고른 뒤 새로 받기가 끝나면 닫는다(존이 바뀌면 page 의 key 로 화면이 새로 뜬다).
   useEffect(() => {
     if (clockApplying && !refreshing) {
@@ -888,6 +906,7 @@ export default function FortuneCalendar({
     onAddGoogle,
     onAddIcs,
     onWhyOpen,
+    onAddTime: counselorBirth ? openBirthTime : undefined,
     // 예시 달(모두에게 같은 견본)은 '내' 것이 아니라 공유 버튼을 두지 않는다.
     onShare: model.sample ? undefined : onShareDay,
     sharingIso: sharingKey,
@@ -913,6 +932,15 @@ export default function FortuneCalendar({
                 {who.city
                   ? say.bornLine(who.city, who.date, who.time, L)
                   : [who.date, who.time].filter(Boolean).join(' · ')}
+                {counselorBirth && (
+                  <EditBirthLink
+                    className={styles.mine}
+                    label={ui('changeBirth', L)}
+                    onOpen={() => setEditBirth('change')}
+                  >
+                    {ui('clockChange', L)}
+                  </EditBirthLink>
+                )}
               </p>
             )
           )}
@@ -1002,9 +1030,9 @@ export default function FortuneCalendar({
               <div className={styles.tu}>
                 <p className={styles.tuLine}>
                   <b>{ui('tuNoteTitle', L)}</b>{' '}
-                  <a className={styles.addtime} href={ADD_BIRTH_TIME_HREF}>
+                  <EditBirthLink className={styles.addtime} onOpen={readProps.onAddTime}>
                     {ui('addBirthTime', L)}
-                  </a>
+                  </EditBirthLink>
                 </p>
                 <Fold title={ui('tuMore', L)} className={styles.tuMore}>
                   <p>
@@ -1101,6 +1129,24 @@ export default function FortuneCalendar({
           onClose={closeClock}
           onApply={applyClock}
         />
+      )}
+
+      {editBirth && counselorBirth && (
+        <div data-inert-keep="1">
+          <EditBirth
+            locale={L}
+            birth={counselorBirth}
+            addTime={editBirth === 'time'}
+            signedIn={
+              authStatus === 'authenticated'
+                ? true
+                : authStatus === 'unauthenticated'
+                  ? false
+                  : undefined
+            }
+            onClose={closeEditBirth}
+          />
+        </div>
       )}
 
       <div

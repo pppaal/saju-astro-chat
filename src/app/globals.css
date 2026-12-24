@@ -1010,6 +1010,13 @@ body {
   }
 }
 
+/* ============ The site header steps aside for a page's own bar ============
+   맨 위에 자기 막대나 이름표를 단 화면([data-own-header] — /destiny 결과 · /r/<token>)에서는
+   떠 있는 공용 머리글을 감춘다. 둘이 겹치면 서로 읽히지 않는다. */
+body:has([data-own-header]) [data-header-theme] {
+  display: none;
+}
+
 /* ============ One bottom card at a time — cookie consent first ============
    쿠키 배너와 앱 설치 · 매일 운세 알림 안내(EdgeCard)는 같은 자리(화면 아래)에 뜬다. 같이 뜨면
    배너가 안내의 버튼을 덮었다. 동의 배너가 떠 있는 동안 다른 안내는 기다렸다가,
