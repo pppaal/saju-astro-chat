@@ -37,14 +37,10 @@
   min-height: 358px;
 }
 
-/* Words that only hold the place: bars where their lines are. */
+/* Words that only hold the place: a thick line through each line of text stands for the words. */
 .ghost {
   color: transparent;
-  background: linear-gradient(var(--site-paper-deep), var(--site-paper-deep)) 0 50% / 100% 0.7em
-    no-repeat;
-  border-radius: 3px;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  text-decoration: line-through 0.7em var(--site-paper-deep);
   user-select: none;
 }
 
