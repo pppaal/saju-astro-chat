@@ -2,7 +2,7 @@
  * The switch of the new reports (one per year, later one per month).
  *
  * TWO_REPORTS is OFF unless it says 'on', '1' or 'true'. While it is off, every page, route, price
- * and text behaves exactly as before; nothing outside src/lib/destiny/twoReports reads the new parts.
+ * and text behaves exactly as before. Reports already bought stay readable in both positions.
  * Price and order of the money steps do not belong here: they stay in yearReport/config.ts.
  */
 const ON_VALUES = new Set(['on', '1', 'true'])

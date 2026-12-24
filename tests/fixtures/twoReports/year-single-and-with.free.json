@@ -1,0 +1,114 @@
+{
+  "single": {
+    "version": "single",
+    "label": {
+      "en": "Your 2027",
+      "ko": "나의 2027년"
+    },
+    "headline": {
+      "en": "Look for this face in August.",
+      "ko": "8월, 이 얼굴을 찾아보세요."
+    },
+    "sentence": {
+      "en": "Quiet, with a strong brow and chin. Most likely at a work event.",
+      "ko": "조용하고, 눈썹뼈와 턱이 또렷해요. 일로 간 행사에서 만나기 쉬워요."
+    },
+    "why": {
+      "plain": {
+        "en": "You were born on an Ox day. In saju, the Korean way to read a birthday, that is a quiet partner. 2027 is a Goat year, and the two clash. That reads as a sudden start.",
+        "ko": "소의 날에 태어났어요. 사주에서는 조용한 짝을 뜻해요. 2027년은 양의 해라 소와 부딪혀요. 그래서 갑자기 시작되는 해로 읽어요."
+      },
+      "exact": {
+        "en": "Partner seat Ox (lower letter of the birth day) and Goat, the lower letter of 2027: clash.",
+        "ko": "짝 자리인 일지 축(丑)과 2027년의 지지 미(未): 충."
+      }
+    },
+    "art": {
+      "kind": "face",
+      "sign": "aries",
+      "prop": "h10",
+      "alt": {
+        "en": "A portrait with a strong brow and chin, wearing a name tag.",
+        "ko": "눈썹뼈와 턱이 또렷하고 이름표를 단 사람의 초상."
+      }
+    },
+    "artNote": null,
+    "promise": {
+      "en": "A reading, not a promise.",
+      "ko": "약속이 아니라 풀이예요."
+    },
+    "share": {
+      "art": {
+        "kind": "face",
+        "sign": "aries",
+        "prop": "h10",
+        "alt": {
+          "en": "A portrait with a strong brow and chin, wearing a name tag.",
+          "ko": "눈썹뼈와 턱이 또렷하고 이름표를 단 사람의 초상."
+        }
+      },
+      "line": {
+        "en": "My 2027 chart drew this person. Who do I know?",
+        "ko": "2027년 내 차트가 그린 사람이에요. 아는 사람 있어요?"
+      },
+      "message": {
+        "en": "Do we know anyone who looks like this?",
+        "ko": "이렇게 생긴 사람, 우리 주변에 있어?"
+      }
+    },
+    "days": 3,
+    "parts": [
+      "person",
+      "work",
+      "you",
+      "hard",
+      "before"
+    ]
+  },
+  "with": {
+    "version": "with",
+    "label": {
+      "en": "Your 2027, the two of you",
+      "ko": "둘의 2027년"
+    },
+    "headline": {
+      "en": "Plan your night out for September.",
+      "ko": "9월에 둘이 저녁을 잡으세요."
+    },
+    "sentence": {
+      "en": "July is the touchy time. Take turns choosing, and talk in the daytime.",
+      "ko": "7월은 부딪히기 쉬운 때예요. 번갈아 고르고, 얘기는 낮에 하세요."
+    },
+    "why": {
+      "plain": {
+        "en": "July is mostly a Goat month. It clashes with the partner spot in your chart. Old books read that as movement, not as an ending.",
+        "ko": "7월은 거의 양의 달이라 차트의 짝 자리와 부딪혀요. 옛 책은 이걸 끝이 아니라 변화로 읽어요."
+      },
+      "exact": {
+        "en": "Partner seat Ox and month letter Goat: clash.",
+        "ko": "짝 자리인 일지 축(丑)과 월지 미(未): 충."
+      }
+    },
+    "art": {
+      "kind": "cups",
+      "alt": {
+        "en": "Two cups on one table.",
+        "ko": "한 탁자 위의 컵 두 개."
+      }
+    },
+    "artNote": null,
+    "promise": {
+      "en": "A reading, not a promise.",
+      "ko": "약속이 아니라 풀이예요."
+    },
+    "share": null,
+    "days": 2,
+    "parts": [
+      "together",
+      "work",
+      "you",
+      "hard",
+      "before"
+    ]
+  }
+}

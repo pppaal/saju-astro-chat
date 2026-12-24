@@ -235,6 +235,25 @@
   }
 }
 
+/* All twelve faces of the new report: above the headline on a phone, beside it on a wide screen. */
+.withFaces {
+  display: grid;
+  gap: var(--site-gap-5);
+}
+
+@media (min-width: 768px) {
+  .withFaces {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    align-items: center;
+    gap: var(--site-gap-6);
+    margin-top: 30px;
+  }
+
+  .withFaces > :first-child {
+    order: 1;
+  }
+}
+
 /* The year on a red seal, and its name beside it. */
 .yearrow {
   display: flex;

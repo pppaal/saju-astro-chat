@@ -1,0 +1,113 @@
+{
+  "single": {
+    "version": "single",
+    "label": {
+      "en": "Your 2027",
+      "ko": "나의 2027년"
+    },
+    "headline": {
+      "en": "Say yes to one coffee in March.",
+      "ko": "3월, 커피 한 번은 받아 보세요."
+    },
+    "sentence": {
+      "en": "Gentle and loyal. Medium height, sturdy. Most likely through someone older than you.",
+      "ko": "순하고 의리 있는 짝이에요. 보통 키에 듬직해요. 손위 사람이 이어 줘서 만나기 쉬워요."
+    },
+    "why": {
+      "plain": {
+        "en": "You were born on a Dog day. In saju, the Korean way to read a birthday, that is a gentle, loyal partner. 2027 is a Goat year, and the Goat and the Dog don’t get along well. Old books read that as a slow start, so give a first evening a second one.",
+        "ko": "개의 날에 태어났어요. 사주에서는 순하고 의리 있는 짝을 뜻해요. 2027년은 양의 해인데, 양과 개는 사이가 썩 좋지 않아요. 옛 책은 시작이 느린 해로 읽어요. 첫날만 보고 정하지 말고 한 번 더 만나 보세요."
+      },
+      "exact": {
+        "en": "Partner seat Dog (lower letter of the birth day) and Goat, the lower letter of 2027: friction, break.",
+        "ko": "짝 자리인 일지 술(戌)과 2027년의 지지 미(未): 형, 파."
+      }
+    },
+    "art": {
+      "kind": "thing",
+      "place": "older",
+      "alt": {
+        "en": "An old telephone.",
+        "ko": "옛날 전화기."
+      }
+    },
+    "artNote": {
+      "en": "Add your birth time and we can draw the face.",
+      "ko": "태어난 시간을 넣으면 얼굴도 그려 드려요."
+    },
+    "promise": {
+      "en": "A reading, not a promise.",
+      "ko": "약속이 아니라 풀이예요."
+    },
+    "share": {
+      "art": {
+        "kind": "thing",
+        "place": "older",
+        "alt": {
+          "en": "An old telephone.",
+          "ko": "옛날 전화기."
+        }
+      },
+      "line": {
+        "en": "My 2027 chart says you may know the person. Who is it?",
+        "ko": "2027년 내 차트를 보니 네가 아는 사람일 수도 있대. 누굴까?"
+      },
+      "message": {
+        "en": "Do we know anyone I should meet?",
+        "ko": "내가 만나 볼 만한 사람 있어?"
+      }
+    },
+    "days": 3,
+    "parts": [
+      "person",
+      "work",
+      "you",
+      "hard"
+    ]
+  },
+  "with": {
+    "version": "with",
+    "label": {
+      "en": "Your 2027, the two of you",
+      "ko": "둘의 2027년"
+    },
+    "headline": {
+      "en": "Plan your night out for March.",
+      "ko": "3월에 둘이 저녁을 잡으세요."
+    },
+    "sentence": {
+      "en": "April is when a small thing turns into an argument. Never talk about money on an empty stomach.",
+      "ko": "4월은 작은 일로 다투기 쉬운 때예요. 배고플 때 돈 얘기는 꺼내지 마세요."
+    },
+    "why": {
+      "plain": {
+        "en": "April is mostly a Dragon month. It clashes with the partner spot in your chart. Old books read that as movement, not as an ending.",
+        "ko": "4월은 거의 용의 달이라 차트의 짝 자리와 부딪혀요. 옛 책은 이걸 끝이 아니라 변화로 읽어요."
+      },
+      "exact": {
+        "en": "Partner seat Dog and month letter Dragon: clash.",
+        "ko": "짝 자리인 일지 술(戌)과 월지 진(辰): 충."
+      }
+    },
+    "art": {
+      "kind": "cups",
+      "alt": {
+        "en": "Two cups on one table.",
+        "ko": "한 탁자 위의 컵 두 개."
+      }
+    },
+    "artNote": null,
+    "promise": {
+      "en": "A reading, not a promise.",
+      "ko": "약속이 아니라 풀이예요."
+    },
+    "share": null,
+    "days": 3,
+    "parts": [
+      "together",
+      "work",
+      "you",
+      "hard"
+    ]
+  }
+}

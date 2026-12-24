@@ -10,8 +10,10 @@ import { PLACES } from '../text/places'
 import { YOUNG_TOP } from '../text/young'
 import { b, dateWords, fill, join, monthWord, ROLE_NAME, STEM, why } from '../words'
 import { LABELS, type Frame } from './frame'
+import { buildParts } from './parts'
 import { pickOf } from './pick'
 import { seatOf, touchyWhy, yearWhy } from './reasons'
+import { buildScene } from './scene'
 
 /** "on August 3" / "in August", for the paid and the free part. */
 type Reach = 'day' | 'month'
@@ -154,9 +156,11 @@ export function mostOf(year: number, s: { from: string; to: string }): number {
   return best
 }
 
+const asksOf = (x: Frame) => x.v.path.filter((s) => s.rule === 'ask')
+
 function youngText(x: Frame, reach: Reach): TopText {
-  const { f, v } = x
-  const asks = v.path.filter((s) => s.rule === 'ask')
+  const { f } = x
+  const asks = asksOf(x)
   const open = asks.filter((s) => s.to >= f.context.today)
   const step = open.find((s) => !inLongBreak(s)) ?? open[0] ?? asks[0]
   if (!step)
@@ -245,7 +249,17 @@ export function buildTop(x: Frame): ReportTop {
 }
 
 export function buildFree(x: Frame): YearFree {
-  return { version: x.version, ...textOf(x, 'month'), promise: LABELS.promise }
+  const scene = buildScene(x)
+  const days = x.version === 'young' ? asksOf(x).length : scene ? 1 + scene.more.length : 0
+  return {
+    version: x.version,
+    ...textOf(x, 'month'),
+    promise: LABELS.promise,
+    // The one for a partner speaks of a night that only the bought report has picked.
+    share: x.version === 'single' ? buildShare(x) : null,
+    days,
+    parts: buildParts(x).map((part) => part.id),
+  }
 }
 
 /** No birthday, no name, no exact date: only the drawing and one line. */

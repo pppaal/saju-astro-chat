@@ -19,4 +19,12 @@ export const QUESTION: QuestionWords = {
     add: b('Add my birth time', '태어난 시간 넣기'),
     skip: b("I don't know it", '몰라요'),
   },
+  city: {
+    title: b(
+      'The face and the place need the city you were born in. Do you know it?',
+      '얼굴과 장소는 태어난 도시가 있어야 나와요. 아세요?'
+    ),
+    add: b('Add the city', '태어난 도시 넣기'),
+    skip: b("I don't know it", '몰라요'),
+  },
 }

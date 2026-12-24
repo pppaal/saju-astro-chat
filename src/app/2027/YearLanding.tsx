@@ -24,12 +24,14 @@ import { siteFonts } from '@/components/site/fonts'
 import { Button } from '@/components/site/Button'
 import { CheckMark } from '@/components/site/icons'
 import { InkArt } from '@/components/site/InkArt'
+import { TwelveFaces } from '@/components/twoReports/TwelveFaces'
 import { WhoseYear, cx, pick } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import { deviceTimeZone } from '@/lib/datetime/dayBasisShared'
 import { cityZoneOrNull, newYearClockIn } from '@/lib/destiny/yearReport/newYearClock'
 import paperWindow from './paperWindow.module.css'
 import { ipchunLine, yearLandingCopy } from './yearLandingCopy'
+import { yearReportLandingCopy } from './yearReportCopy'
 import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
 
 type Lang = 'ko' | 'en'
@@ -41,6 +43,7 @@ export default function YearLanding({
   signedIn,
   newYear,
   mode = 'landing',
+  report = false,
 }: {
   lang: Lang
   year: number
@@ -54,10 +57,13 @@ export default function YearLanding({
    */
   newYear?: { utc: string; serverZone: string } | null
   mode?: 'landing' | 'error'
+  /** The new yearly report is on sale (TWO_REPORTS): its words, and the twelve faces in place of the goat. */
+  report?: boolean
 }) {
   const router = useRouter()
   const L = (ko: string, en: string) => pick(lang, ko, en)
-  const copy = yearLandingCopy(lang, year, price)
+  const news = report ? yearReportLandingCopy(lang, year, price) : null
+  const copy = news ?? yearLandingCopy(lang, year, price)
   const [formOpen, setFormOpen] = useState(false)
   // 이 기기에 저장된 출생 정보 — 마운트 뒤에만 읽는다(서버 렌더와 어긋나지 않게).
   const [stored, setStored] = useState<StoredBirthInfo | null>(null)
@@ -106,7 +112,7 @@ export default function YearLanding({
     <>
       <div className={styles.root} data-testid={mode === 'error' ? 'year-error' : 'year-landing'}>
         <div className={styles.app}>
-          <WhoseYear lang={lang} year={year} />
+          {news ? null : <WhoseYear lang={lang} year={year} />}
           <div>
             {mode === 'error' && (
               <section aria-labelledby="yr-error" role="alert">
@@ -136,10 +142,17 @@ export default function YearLanding({
             )}
 
             {mode === 'landing' && (
-              <section className={cx(styles.hero, styles.withArt)} aria-labelledby="yr-landing">
-                <span className={styles.goat}>
-                  <InkArt name="goat" height={232} first />
-                </span>
+              <section
+                className={cx(styles.hero, news ? styles.withFaces : styles.withArt)}
+                aria-labelledby="yr-landing"
+              >
+                {news ? (
+                  <TwelveFaces label={news.facesAlt} />
+                ) : (
+                  <span className={styles.goat}>
+                    <InkArt name="goat" height={232} first />
+                  </span>
+                )}
                 <div>
                   <p className={styles.kicker}>{copy.kicker}</p>
                   <h1 id="yr-landing">{copy.headline}</h1>
@@ -167,6 +180,7 @@ export default function YearLanding({
                       </Button>
                     )}
                     <p className={styles.fine}>{copy.ctaNote}</p>
+                    {news ? <p className={styles.fine}>{news.others}</p> : null}
                   </div>
                 </div>
               </section>

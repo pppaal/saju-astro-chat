@@ -24,10 +24,15 @@ import {
   YEAR_REPORT_TARGET_YEAR,
 } from '@/lib/destiny/yearReport/config'
 import { ipchunUtcOf } from '@/lib/destiny/yearReport/newYearInstant'
+import { twoReportsEnabled } from '@/lib/destiny/twoReports/config'
+import { inLanguage } from '@/lib/destiny/twoReports/inLanguage'
+import { QUESTION } from '@/lib/destiny/twoReports/question'
 import { resolveFortuneZone } from '@/lib/fortune/viewerZone'
 import { pageDayZoneInput } from '../calendar/dayBasisRequest'
 import { loadYearTeaser } from './loadYearTeaser'
 import { yearInsideList } from './yearLandingCopy'
+import { yearReportMeta } from './yearReportCopy'
+import FreeYear from './FreeYear'
 import ViewerTzBridge from './ViewerTzBridge'
 import UnlockYearReport from './UnlockYearReport'
 import YearLanding from './YearLanding'
@@ -58,6 +63,7 @@ export async function generateMetadata({
           '사주와 내 출생 차트가 같은 삶의 쪽에 닿는 몇 주를 진짜 달력으로. 첫 중요한 몇 주는 무료로 봐요.',
         keywords: ['2027 운세', '정미년', '2027 사주', '입춘', 'DestinyPal'],
       },
+      ...(twoReportsEnabled() ? yearReportMeta(YEAR_REPORT_TARGET_YEAR) : {}),
       canonicalUrl: `${baseUrl}/2027`,
       // 링크 미리보기 — 입춘 순간을 이름 붙은 존으로(opengraph-image.tsx, 출생 정보 없음). 파일 OG 는 이 단계
       // 메타가 images 를 주면 안 붙으므로 경로를 직접 넘긴다.
@@ -85,6 +91,8 @@ async function landingNewYear(
 export default async function YearTeaserPage({ searchParams }: { searchParams: Promise<SP> }) {
   const data = await loadYearTeaser(await searchParams)
   if (data.kind === 'off') notFound()
+  // The new yearly report (TWO_REPORTS). Off: this page is the one of before, word for word.
+  const twoReports = twoReportsEnabled()
   const L = (ko: string, en: string) => (data.lang === 'ko' ? ko : en)
 
   // 출생 입력이 없으면 생년 모달만 띄우던 게이트 대신, 무엇을 받는지 · 무료 미리보기 · 가격(표시만)을
@@ -97,7 +105,8 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
           year={YEAR_REPORT_TARGET_YEAR}
           price={YEAR_REPORT_PRICE_CREDITS}
           signedIn={data.signedIn}
-          newYear={await landingNewYear(data.lang)}
+          newYear={twoReports ? null : await landingNewYear(data.lang)}
+          report={twoReports}
         />
       </SitePage>
     )
@@ -126,6 +135,24 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
           price={YEAR_REPORT_PRICE_CREDITS}
           signedIn={data.signedIn}
           mode="error"
+          report={twoReports}
+        />
+      </SitePage>
+    )
+  }
+
+  if (data.kind === 'free') {
+    const { kind: _kind, lang: locale, ...rest } = data
+    return (
+      <SitePage locale={locale} action={null}>
+        <FreeYear
+          // Another birthday starts anew: no answer and no open window is carried over.
+          key={JSON.stringify(data.birth)}
+          {...rest}
+          lang={locale}
+          year={YEAR_REPORT_TARGET_YEAR}
+          price={YEAR_REPORT_PRICE_CREDITS}
+          question={inLanguage(QUESTION, locale)}
         />
       </SitePage>
     )

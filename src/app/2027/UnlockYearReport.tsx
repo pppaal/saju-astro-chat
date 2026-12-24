@@ -16,30 +16,22 @@
      폼을 카드가 말한 값으로 채워 열고, 저장하면 미리보기가 그 생일로 다시 열린다. 화면의 말과 이동만
      더한다 — 구매 요청(본문 · 키)은 그대로고, 새 미리보기가 열리는 동안 구매 버튼은 쉰다. */
 
-import { useRef, useState, useTransition } from 'react'
-import { createPortal } from 'react-dom'
+import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { apiFetch } from '@/lib/api/ApiClient'
 import { useLoginModal } from '@/contexts/LoginModalContext'
-import BirthInfoModal from '@/app/(main)/components/BirthInfoModal'
-import {
-  buildReportBirthQuery,
-  getStoredBirthInfo,
-  type StoredBirthInfo,
-} from '@/app/(main)/birthInfoStorage'
-import { birthQueryKey, sameBirthQuery } from '@/components/birth/birthRouteFailure'
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
 import { previewYearReportStream } from '@/lib/destiny/yearReport/streamPreview'
 import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
-import { siteFonts } from '@/components/site/fonts'
+import type { Answer } from '@/lib/destiny/twoReports/types'
 import { Button } from '@/components/site/Button'
 import { CheckMark } from '@/components/site/icons'
 import { Press, cx } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
-import { birthForForm, birthInWords } from './birthInWords'
+import { birthInWords } from './birthInWords'
 import { packCoverLine } from './packCover'
-import paperWindow from './paperWindow.module.css'
+import { useChangeBirthday, type ChangeBirthday } from './useChangeBirthday'
 import { yearLandingCopy } from './yearLandingCopy'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
@@ -87,16 +79,6 @@ function forgetKey(slot: string): void {
   }
 }
 
-/** 카드가 내 생일로 열렸는가 — 주소에 생일이 없거나(계정의 생일) 이 기기의 내 정보와 같다. 아니면(남의 링크)
-    폼에서 고쳐도 내 정보는 그대로 둔다 — BirthPageError 의 editingMine 과 같은 규칙. */
-function isMyBirthday(lang: Lang): boolean {
-  const search = window.location.search
-  return (
-    birthQueryKey(search) === null ||
-    sameBirthQuery(search, buildReportBirthQuery(getStoredBirthInfo(), lang))
-  )
-}
-
 export default function UnlockYearReport({
   lang,
   price,
@@ -105,6 +87,8 @@ export default function UnlockYearReport({
   birth,
   place,
   viewerTz,
+  report,
+  change,
 }: {
   lang: Lang
   price: number
@@ -115,6 +99,10 @@ export default function UnlockYearReport({
   /** 출생지를 화면에서 부르는 말(도시 이름) — 표시 · 폼 채우기에만, 요청에는 싣지 않는다. */
   place: string | null
   viewerTz: string | null
+  /** The new report (TWO_REPORTS): its words, and what was answered before the purchase. */
+  report?: { answer: Answer; title: string; working: string }
+  /** The page has a "Change" of its own; this card then opens the same window. */
+  change?: ChangeBirthday
 }) {
   const L = (ko: string, en: string) => (lang === 'ko' ? ko : en)
   const router = useRouter()
@@ -122,18 +110,15 @@ export default function UnlockYearReport({
   const { showLogin } = useLoginModal()
   const [phase, setPhase] = useState<Phase>({ k: 'idle' })
   const busy = useRef(false)
-  const [formOpen, setFormOpen] = useState(false)
-  const formBirth = formOpen ? birthForForm(birth, place, getStoredBirthInfo()) : null
-  const [moving, startMove] = useTransition()
-
-  /** 고친 생일로 미리보기를 다시 연다 — 첫 화면의 폼과 같은 주소(보는 사람 tz 는 지금 것 그대로). */
-  function openPreview(info: StoredBirthInfo) {
-    setFormOpen(false)
-    setPhase({ k: 'idle' })
-    const q = new URLSearchParams(buildReportBirthQuery(info, lang))
-    if (viewerTz) q.set('vtz', viewerTz)
-    startMove(() => router.push(`/2027?${q}`))
-  }
+  const own = useChangeBirthday({
+    lang,
+    title: yearLandingCopy(lang, year, price).formTitle,
+    birth,
+    place,
+    viewerTz,
+    onChange: () => setPhase({ k: 'idle' }),
+  })
+  const { open: openForm, moving } = change ?? own
 
   async function unlock() {
     if (busy.current) return
@@ -146,7 +131,11 @@ export default function UnlockYearReport({
     }
     busy.current = true
     setPhase({ k: 'working' })
-    const payload = JSON.stringify({ birth, ...(viewerTz ? { userTimezone: viewerTz } : {}) })
+    const payload = JSON.stringify({
+      birth,
+      ...(viewerTz ? { userTimezone: viewerTz } : {}),
+      ...(report ? { answer: report.answer } : {}),
+    })
     const slot = slotFor(JSON.stringify(birth))
     try {
       const res = await apiFetch('/api/year-report', {
@@ -284,11 +273,12 @@ export default function UnlockYearReport({
   const working = phase.k === 'working' || phase.k === 'writing'
   const cover = packCoverLine(lang, price)
   const who = birthInWords(birth, place, lang)
-  const form = yearLandingCopy(lang, year, price)
 
   return (
     <section className={styles.pay} aria-live="polite" aria-labelledby="yr-pay">
-      <h2 id="yr-pay">{L(`나의 ${year} 달력 전체 받기`, `Get your whole ${year} calendar`)}</h2>
+      <h2 id="yr-pay">
+        {report?.title ?? L(`나의 ${year} 달력 전체 받기`, `Get your whole ${year} calendar`)}
+      </h2>
       <ul>
         {inside.map((x) => (
           <li key={x}>
@@ -308,7 +298,7 @@ export default function UnlockYearReport({
               <Press
                 className={styles.payLink}
                 aria-label={L('생일 바꾸기', 'Change birthday')}
-                onClick={() => setFormOpen(true)}
+                onClick={openForm}
                 disabled={working}
               >
                 {L('바꾸기', 'Change')}
@@ -328,7 +318,7 @@ export default function UnlockYearReport({
         disabled={working || moving}
       >
         {working
-          ? L('달력을 만드는 중…', 'Making your calendar…')
+          ? (report?.working ?? L('달력을 만드는 중…', 'Making your calendar…'))
           : L(`${price}크레딧으로 열기`, `Unlock for ${price} credits`)}
       </Button>
       {/* 크레딧이 실제로 얼마인지 — pricing.ts 의 팩 값(표시만, 결제 흐름과 무관). */}
@@ -355,31 +345,7 @@ export default function UnlockYearReport({
           <StreamProgress text={phase.text} lang={lang} />
         </div>
       )}
-      {/* 화면 스타일(.root)의 제목 · 문단 규칙이 창까지 덮지 않게 body 에 그린다(YearLanding 과 같은 이유).
-          열 때마다 새로 만든다 — 폼은 처음 그릴 때의 값으로 채워진다. */}
-      {formBirth &&
-        createPortal(
-          <div className={`${siteFonts} ${paperWindow.paper}`}>
-            <BirthInfoModal
-              open
-              initial={formBirth}
-              persist={isMyBirthday(lang)}
-              // 좌표로만 아는 출생지는 도시 칸을 비우고, 그 좌표를 연한 글씨로 보여 준다.
-              cityPlaceholder={formBirth.city ? undefined : (place ?? undefined)}
-              locale={lang}
-              onClose={() => setFormOpen(false)}
-              onSaved={openPreview}
-              onDeleted={() => {
-                setFormOpen(false)
-                startMove(() => router.push('/2027'))
-              }}
-              title={form.formTitle}
-              submitLabel={L('바꾸기', 'Update')}
-              signedIn={status !== 'unauthenticated'}
-            />
-          </div>,
-          document.body
-        )}
+      {own.form}
     </section>
   )
 }

@@ -72,7 +72,7 @@ export interface YearTeaserKeyParts {
  */
 export function yearTeaserCacheKey(
   parts: YearTeaserKeyParts,
-  opts: { tag?: string | null; secret?: string | null } = {}
+  opts: { tag?: string | null; secret?: string | null; prefix?: string } = {}
 ): string | null {
   const tag = opts.tag === undefined ? yearTeaserDeployTag() : opts.tag
   const secret = opts.secret === undefined ? yearTeaserCacheSecret() : opts.secret
@@ -95,7 +95,7 @@ export function yearTeaserCacheKey(
     s.datesTz,
   ])
   return (
-    KEY_PREFIX +
+    (opts.prefix ?? KEY_PREFIX) +
     createHmac('sha256', purposeKey(secret)).update(material).digest('hex').slice(0, 40)
   )
 }
@@ -112,21 +112,23 @@ function isCached(v: unknown): v is YearTeaserCached {
 }
 
 // 같은 인스턴스에서 같은 키를 동시에 계산하지 않는다(같은 링크를 여러 명이 동시에 열 때).
-const inflight = new Map<string, Promise<YearTeaserCached | null>>()
+const inflight = new Map<string, Promise<unknown>>()
 
 /**
  * 캐시에 있으면 그 값, 없으면 build() 로 계산해 저장. build 가 null(degraded)이면 저장하지 않는다.
  * build 의 예외는 그대로 던진다(호출자가 정직한 실패 화면으로 바꾼다). key 가 null 이면 캐시 없이 계산.
+ * valid 는 저장된 값의 모양 확인 — 새 연간 리포트의 무료 부분(loadFreeYear)은 자기 접두사와 모양을 쓴다.
  */
-export async function cachedYearTeaser(
+export async function cachedYearTeaser<T = YearTeaserCached>(
   key: string | null,
-  build: () => Promise<YearTeaserCached | null>
-): Promise<{ value: YearTeaserCached | null; hit: boolean }> {
+  build: () => Promise<T | null>,
+  valid: (value: unknown) => boolean = isCached
+): Promise<{ value: T | null; hit: boolean }> {
   if (!key) return { value: await build(), hit: false }
-  const got = await cacheGetResult<YearTeaserCached>(key)
-  if (got.hit && isCached(got.data)) return { value: got.data, hit: true }
+  const got = await cacheGetResult<T>(key)
+  if (got.hit && valid(got.data)) return { value: got.data, hit: true }
 
-  let running = inflight.get(key)
+  let running = inflight.get(key) as Promise<T | null> | undefined
   if (!running) {
     running = (async () => {
       const v = await build()

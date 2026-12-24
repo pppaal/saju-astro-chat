@@ -9,8 +9,9 @@
   overflow-wrap: break-word;
 }
 
+/* The card with the price brings its own gaps (yearCalendar.module.css). */
 .report :where(p, h1, h2, h3, ul, dl, dd),
-.free :where(p, h1, h2, h3, ul, dl, dd) {
+.free :where(p, h1, h2):where(:not([data-card] *)) {
   margin: 0;
 }
 
@@ -546,6 +547,147 @@
   white-space: pre-line;
 }
 
+/* ---------- The free page: a question, the price, and all twelve faces ---------- */
+
+.fromFree {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--site-gap-1) var(--site-gap-5);
+  margin-top: var(--site-gap-4);
+}
+
+.unlock {
+  display: grid;
+  gap: var(--site-gap-6);
+  margin-top: var(--site-gap-8);
+  scroll-margin-top: var(--site-gap-5);
+}
+
+.unlock > div {
+  display: grid;
+  align-content: start;
+  gap: var(--site-gap-5);
+  min-width: 0;
+}
+
+.unlock [data-card] > section {
+  margin-top: 0;
+}
+
+.ask {
+  display: grid;
+  gap: var(--site-gap-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ask h2 {
+  margin-bottom: var(--site-gap-4);
+  color: var(--site-ink);
+  font: 500 var(--site-text-h2) / 1.12 var(--site-serif);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* A ring that fills. It must not look like the button below, so it stays a light sheet. */
+.ask > label {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--site-gap-3);
+  min-height: 52px;
+  padding: var(--site-gap-3) var(--site-gap-4);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink);
+  font-size: var(--site-text-body);
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.ask input {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 2px solid var(--site-ink);
+  border-radius: 50%;
+  background: var(--site-paper);
+  cursor: inherit;
+}
+
+.ask input:checked {
+  border: 7px solid var(--site-seal);
+}
+
+.ask > label:has(:checked) {
+  border-width: 2.5px;
+  padding: calc(var(--site-gap-3) - 1px) calc(var(--site-gap-4) - 1px);
+  font-weight: 600;
+}
+
+.ask > label:has(:focus-visible) {
+  outline: 3px solid var(--site-seal);
+  outline-offset: 3px;
+}
+
+.ask input:focus-visible {
+  outline: none;
+}
+
+.askNote {
+  color: var(--site-ink-3);
+  line-height: 1.45;
+}
+
+.askNote > strong {
+  display: block;
+  margin-top: var(--site-gap-3);
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.missing {
+  display: grid;
+  gap: var(--site-gap-3);
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-5);
+  padding-left: var(--site-gap-4);
+  border-left: 2px solid var(--site-seal);
+  color: var(--site-ink);
+  line-height: 1.45;
+}
+
+.missing > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-2) var(--site-gap-4);
+}
+
+.twelve {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  isolation: isolate;
+  overflow: hidden;
+  border: var(--site-line);
+}
+
+.twelve > span {
+  background: var(--site-paper-deep);
+  mix-blend-mode: multiply;
+  outline: 1px solid var(--site-ink);
+}
+
+.twelve img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 /* ---------- Wider screens ---------- */
 
 @media (min-width: 768px) {
@@ -570,6 +712,19 @@
   .year {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--site-gap-5) var(--site-gap-6);
+  }
+}
+
+/* The question stands beside what is bought. */
+@media (min-width: 900px) {
+  .unlock {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--site-gap-7);
+  }
+
+  .unlock > :only-child {
+    grid-column: 1 / -1;
+    max-width: var(--site-width-text);
   }
 }
 

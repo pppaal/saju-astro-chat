@@ -205,7 +205,10 @@ export interface YearVersion {
   calendar: { title: Bi; lead: Bi; days: CircledDay[] }
 }
 
-/** What stays free on /2027: the drawing, the sentence and the month. No day, no words to say. */
+/**
+ * What stays free on /2027: the drawing, the sentence and the month. No day, no words to say. The
+ * picture for a friend is free as well: it never had a day on it.
+ */
 export interface YearFree {
   version: VersionId
   label: Bi
@@ -215,6 +218,14 @@ export interface YearFree {
   art: TopArt
   artNote: Bi | null
   promise: Bi
+  share: SharePicture | null
+  /**
+   * How many days the bought report names for this headline: those of the scene, or under 19 the months
+   * with days to speak up. A number, never a date. 0: the headline has no day.
+   */
+  days: number
+  /** The parts this person's report has under the twelve months: names only. */
+  parts: PartId[]
 }
 
 export const TWO_REPORTS_YEAR_KIND = 'two-reports-year' as const
@@ -234,6 +245,12 @@ export interface YearlyReport {
   versions: Partial<Record<VersionId, YearVersion>>
 }
 
+interface MissingWords {
+  title: Bi
+  add: Bi
+  skip: Bi
+}
+
 /** Fixed words of the question before the report. */
 export interface QuestionWords {
   title: Bi
@@ -243,7 +260,9 @@ export interface QuestionWords {
   /** Under the buttons. */
   note: Bi
   /** Asked only when the birth time is missing. */
-  time: { title: Bi; add: Bi; skip: Bi }
+  time: MissingWords
+  /** Asked only when the time is there and the city is not. */
+  city: MissingWords
 }
 
 /** The version for an answer. Null only for a damaged row. */

@@ -1,0 +1,46 @@
+{
+  "young": {
+    "version": "young",
+    "label": {
+      "en": "Your 2027",
+      "ko": "나의 2027년"
+    },
+    "headline": {
+      "en": "Speak up at school in March.",
+      "ko": "3월, 학교에서 먼저 말해 보세요."
+    },
+    "sentence": {
+      "en": "Ask for the help, the spot or the project you want. You are more likely to get a yes in those days.",
+      "ko": "도움이든 자리든 과제든, 원하는 걸 말해 보세요. 그 무렵엔 좋다는 답이 나오기 쉬워요."
+    },
+    "why": {
+      "plain": {
+        "en": "Astrology reads Venus as the planet for being liked. In March it is in the part of your chart for school and plans.",
+        "ko": "점성술에서 금성은 호감을 뜻해요. 3월에는 내 차트에서 학교와 계획의 자리에 있어요."
+      },
+      "exact": {
+        "en": "Venus in house 6 (whole signs).",
+        "ko": "금성이 6하우스에 있어요(홀사인)."
+      }
+    },
+    "art": {
+      "kind": "desk",
+      "alt": {
+        "en": "A letter and a pen on a desk.",
+        "ko": "책상 위의 편지와 펜."
+      }
+    },
+    "artNote": null,
+    "promise": {
+      "en": "A reading, not a promise.",
+      "ko": "약속이 아니라 풀이예요."
+    },
+    "share": null,
+    "days": 2,
+    "parts": [
+      "work",
+      "you",
+      "hard"
+    ]
+  }
+}

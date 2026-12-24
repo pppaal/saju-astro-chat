@@ -4,7 +4,10 @@ export const REPORT_WORDS = {
     why: 'Why:',
     whyFold: 'Why we say this',
     exact: 'The technical reason',
-    noFace: 'A face needs a birth time, and this report was made without one.',
+    noFace: {
+      time: 'A face needs a birth time, and this report was made without one.',
+      city: 'A face needs the city you were born in, and this report was made without one.',
+    },
     promise: 'A reading, not a promise.',
     download: 'The file opens in your calendar app. No birthday inside.',
     print: 'Print it or save it as a PDF',
@@ -27,7 +30,10 @@ export const REPORT_WORDS = {
     why: '이유:',
     whyFold: '이렇게 말하는 이유',
     exact: '전문 용어로 보기',
-    noFace: '얼굴은 태어난 시간이 있어야 그릴 수 있어요. 이 리포트는 시간 없이 만들었어요.',
+    noFace: {
+      time: '얼굴은 태어난 시간이 있어야 그릴 수 있어요. 이 리포트는 시간 없이 만들었어요.',
+      city: '얼굴은 태어난 도시가 있어야 그릴 수 있어요. 이 리포트는 도시 없이 만들었어요.',
+    },
     promise: '약속이 아니라 풀이예요.',
     download: '파일을 열면 캘린더 앱에 들어가요. 생일은 들어 있지 않아요.',
     print: '인쇄하거나 PDF로 저장하기',

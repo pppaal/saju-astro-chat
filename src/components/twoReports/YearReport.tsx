@@ -61,7 +61,7 @@ export function YearReport({ report, reportId, answer, opens, locale }: YearRepo
         top={top}
         locale={locale}
         headlineRef={headline}
-        artNote={top.artNote && w.noFace}
+        artNote={top.artNote && w.noFace[report.timeKnown ? 'city' : 'time']}
         button={
           top.button &&
           share && (

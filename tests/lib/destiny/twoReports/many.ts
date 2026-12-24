@@ -144,8 +144,8 @@ function freeFaults(c: Case): string[] {
   return Object.values(buildYearFree(c.facts)).flatMap((free) =>
     textsOf(free)
       .filter(({ text }) =>
-        /\b(January|February|March|April|May|June|July|August|September|October|November|December) \d|\d+일/.test(
-          `${text.en} ${text.ko}`
+        /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d|\d+일/.test(
+          `${text.en} / ${text.ko}`
         )
       )
       .map(({ where, text }) => `${c.who} ${where}: ${text.en}`)

@@ -38,6 +38,8 @@ import { buildCrossTimeline } from '@/lib/destiny/yearReport/crossTimeline'
 import { buildYearCalendar, todayIn } from '@/lib/destiny/yearReport/calendarModel'
 import { buildYearPreviewView } from '@/lib/destiny/yearReport/calendarView'
 import type { YearPreviewView } from '@/lib/destiny/yearReport/calendarViewTypes'
+import { twoReportsEnabled } from '@/lib/destiny/twoReports/config'
+import { loadFreeYear, type FreeYearVersions } from './loadFreeYear'
 import { cachedYearTeaser, yearTeaserCacheKey } from './yearTeaserCache'
 
 type SP = Record<string, string | string[] | undefined>
@@ -54,6 +56,16 @@ export type YearTeaserLoad =
   /** 엔진 계산 실패 — 지어낸 미리보기 대신 정직한 안내(다시 시도 · 생년 정보 고치기). signedIn 은
    *  저장된 본명으로 계산했을 때만 true(쿼리 입력이면 모른다 — 폼이 알아서 확인한다). */
   | { kind: 'error'; lang: Lang; signedIn?: boolean }
+  /** The free part of the new yearly report (TWO_REPORTS on). It holds months, never a day. */
+  | {
+      kind: 'free'
+      lang: Lang
+      free: FreeYearVersions
+      birth: YearReportBirthBody
+      place: string | null
+      viewerTz: string | null
+      owned: { reportId: string | null; hasAny: boolean }
+    }
   | {
       kind: 'ok'
       lang: Lang
@@ -138,11 +150,19 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
   const body = birthInputToBody(birth)
   try {
     const n = normalizeYearReportInput(body, viewerTz ?? undefined, YEAR_REPORT_TARGET_YEAR)
+    const asOf = todayIn(now, n.snapshot.datesTz)
+    const placeName =
+      city ?? (birth.birthCityUnknown ? null : placeFallbackLabel(false, birth, lang))
+    if (twoReportsEnabled()) {
+      const free = await loadFreeYear(n, { lang, year: YEAR_REPORT_TARGET_YEAR, asOf, now })
+      const owned = await ownedReports(n.inputHash)
+      return { kind: 'free', lang, free, birth: body, place: placeName, viewerTz, owned }
+    }
     const key = yearTeaserCacheKey({
       snapshot: n.snapshot,
       targetYear: YEAR_REPORT_TARGET_YEAR,
       lang,
-      asOf: todayIn(now, n.snapshot.datesTz),
+      asOf,
     })
     const { value: built } = await cachedYearTeaser(key, async () => {
       // 사주 + 점성 — 만나는 구간은 두 체계가 다 있어야 나온다. 점성이 빠지면 미리보기를 열지 않는다.
@@ -173,7 +193,7 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
       tz: built.tz,
       serverToday: built.serverToday,
       birth: body,
-      place: city ?? (birth.birthCityUnknown ? null : placeFallbackLabel(false, birth, lang)),
+      place: placeName,
       viewerTz,
       owned,
     }
