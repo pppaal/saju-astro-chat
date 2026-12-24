@@ -648,7 +648,8 @@ function CompatibilityCounselorContent() {
           // tri-state 플래그 보존 — 실제 자정 출생('00:00' + false)이
           // "시간 모름"으로 오분류되지 않게 페어 전환에도 함께 싣는다.
           timeUnknown: p.timeUnknown,
-          gender: p.gender || 'M',
+          // 모르는 성별은 모르는 채로 — 'M' 으로 채우면 서버가 받은 값으로 읽는다.
+          gender: p.gender,
           city: p.cityQuery,
           latitude: p.lat ?? undefined,
           longitude: p.lon ?? undefined,

@@ -347,7 +347,8 @@ describe('compatibility counselor — the two people of the chat', () => {
       })),
       updatedAt: 1,
     })
-    h.pairs = [recent(ALEX, SAM), recent(ALEX, { ...SAM, name: 'Robin', date: '1992-01-09' })]
+    const robin = { ...SAM, name: 'Robin', date: '1992-01-09', gender: undefined }
+    h.pairs = [recent(ALEX, SAM), recent(ALEX, robin)]
     stable.searchParams = two()
     render(<CompatibilityCounselorPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Alex and Sam' }))
@@ -359,6 +360,8 @@ describe('compatibility counselor — the two people of the chat', () => {
     const [first, second] = JSON.parse(new URLSearchParams(query).get('persons') ?? '')
     expect(first).toMatchObject({ name: 'Alex', time: '14:30', timeUnknown: false, gender: 'F' })
     expect(second).toMatchObject({ name: 'Robin', timeUnknown: true, city: 'Los Angeles' })
+    // Nobody said it, so nobody is told it.
+    expect(second).not.toHaveProperty('gender')
   })
 
   it('without them there is nothing for the cards and the chart to work with', async () => {
