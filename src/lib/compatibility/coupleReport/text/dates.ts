@@ -532,11 +532,8 @@ export const HARD_ON = {
 } as const satisfies Record<string, Row>
 
 export const WHY_MONTHS = {
-  best: ['Our rule: months have animals, too. {c}.', '저희 규칙: 달에도 동물이 있어요. {c}.'],
-  both: [
-    'Our rule: months have animals, too. {c}, and {d}.',
-    '저희 규칙: 달에도 동물이 있어요. {c}. {d}.',
-  ],
+  best: ['Why: months have animals, too. {c}.', '근거: 달에도 동물이 있어요. {c}.'],
+  both: ['Why: months have animals, too. {c}, and {d}.', '근거: 달에도 동물이 있어요. {c}. {d}.'],
   helpsBoth: ['the {X} month helps you both', '{X}의 달은 두 분을 모두 도와요'],
   helpsOne: [
     'the {X} month helps {N} and presses on neither of you',

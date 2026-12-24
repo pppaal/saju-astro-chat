@@ -1,6 +1,7 @@
 /**
- * The small line under every sentence. "Why:" when an old book says so, "Our rule:" when the reading
- * is ours; fill() copies that into the report. At most 25 English words, hours a little more.
+ * The small line under every sentence, always "Why:" and always in everyday words, at most 27 of them
+ * in English. The names of signs and planets, and whether the rule is an old one or ours, stand one
+ * tap away under "How we know": the rows of HOW.
  *
  * Planets that stand 60 or 120 degrees apart "line up with" each other. Up to three degrees apart
  * they "sit close to" each other, and only within half a degree they "sit right on" each other.
@@ -8,6 +9,7 @@
 import type { SajuElement } from '../facts/letters'
 import type { MoneyType } from '../facts/habits'
 import type { SharedFact } from '../facts/rare'
+import type { Sign } from '../facts/sky'
 import type { DayPicture } from '../types'
 import type { Row } from './fill'
 
@@ -114,17 +116,17 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
   'most-helpful-each': {
     why: [
       'Why: in saju one element helps each chart most. Each of you has plenty of the other one’s.',
-      '근거: 사주에는 사람마다 가장 도움이 되는 기운이 있어요. 두 분은 서로에게 그 기운이 넉넉해요.',
+      '근거: 사주는 나무, 불, 흙, 쇠, 물로 봐요. 그중 나를 가장 돕는 하나를 두 분은 서로 넉넉히 갖고 있어요.',
     ],
     short: [
       'In Korean birthday reading each has plenty of what helps the other.',
-      '사주에서 서로에게 도움이 되는 기운이 넉넉해요.',
+      '사주에서 서로를 가장 돕는 것을 넉넉히 갖고 있어요.',
     ],
   },
   'helpful-day-each': {
     why: [
       'Why: in saju one element helps each chart most. Each of you was born on a day of the other one’s.',
-      '근거: 사주에는 사람마다 가장 도움이 되는 기운이 있어요. 두 분은 서로에게 그 기운의 날에 태어났어요.',
+      '근거: 사주는 나무, 불, 흙, 쇠, 물로 봐요. 두 분은 그중 서로를 가장 돕는 하나의 날에 태어났어요.',
     ],
     short: [
       'In Korean birthday reading each one’s day helps the other most.',
@@ -134,11 +136,11 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
   'missing-each': {
     why: [
       'Why: saju sorts your letters into five elements. Each of you has plenty of one the other has none of.',
-      '근거: 사주는 글자를 다섯 기운으로 나눠요. 두 분은 서로에게 하나도 없는 기운을 넉넉히 갖고 있어요.',
+      '근거: 사주는 글자를 나무, 불, 흙, 쇠, 물로 나눠요. 두 분은 서로에게 하나도 없는 것을 넉넉히 갖고 있어요.',
     ],
     short: [
       'In Korean birthday reading each has the element the other lacks.',
-      '사주에서 서로에게 없는 기운을 갖고 있어요.',
+      '사주에서 서로에게 없는 것을 갖고 있어요.',
     ],
   },
   'missing-sky-each': {
@@ -203,22 +205,22 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
   },
   'four-warm': {
     why: [
-      'Our rule: we look for six kind meetings between your planets. You have four or more of them.',
-      '저희 규칙: 두 분의 별 사이에서 다정한 만남 여섯 가지를 찾아요. 그중 네 가지 이상이 있어요.',
+      'Why: two people’s planets can match in six good ways. You have at least four of them.',
+      '근거: 두 사람의 별이 잘 맞는 방법이 여섯 가지 있어요. 두 분은 그중 네 가지 이상이 맞아요.',
     ],
     short: [
-      'Our rule: four of six kind meetings between the planets.',
-      '저희 규칙: 별들의 다정한 만남 여섯 가운데 넷이 있어요.',
+      'At least four of six good matches between the planets.',
+      '별끼리 잘 맞는 여섯 가지 가운데 네 가지 이상이 맞아요.',
     ],
   },
   'three-warm': {
     why: [
-      'Our rule: we look for six kind meetings between your planets. You have three of them.',
-      '저희 규칙: 두 분의 별 사이에서 다정한 만남 여섯 가지를 찾아요. 그중 세 가지가 있어요.',
+      'Why: two people’s planets can match in six good ways. You have three of them.',
+      '근거: 두 사람의 별이 잘 맞는 방법이 여섯 가지 있어요. 두 분은 그중 세 가지가 맞아요.',
     ],
     short: [
-      'Our rule: three of six kind meetings between the planets.',
-      '저희 규칙: 별들의 다정한 만남 여섯 가운데 셋이 있어요.',
+      'Three of six good matches between the planets.',
+      '별끼리 잘 맞는 여섯 가지 가운데 세 가지가 맞아요.',
     ],
   },
 }
@@ -276,8 +278,8 @@ export const SHORT_MEETING = {
 /** Only for "Married", when both argue the same way. {E} is fire, earth, air or water. */
 export const WHY_ARGUE_ALIKE: { why: Row; short: Row } = {
   why: [
-    'Our rule: how you argue, read from Mars, the planet of temper. Yours are both in {E} signs.',
-    '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 봐요. 두 분 다 {E}의 별자리에 있어요.',
+    'Why: Mars, the planet of temper, was in {E} signs for both of you.',
+    '근거: 욱하는 마음의 별 화성이 두 분 다 {E}의 별자리에 있었어요.',
   ],
   short: [
     'Mars, the planet of temper, is in {E} signs for both.',
@@ -290,7 +292,7 @@ export const WHY_ARGUE_ALIKE: { why: Row; short: Row } = {
 /** "Wood feeds fire", by the element that feeds. */
 export const FEEDS_LINE: Readonly<Record<SajuElement, Row>> = {
   목: ['Wood feeds fire.', '나무는 불을 키워요.'],
-  화: ['Fire warms the earth.', '불은 흙을 데워요.'],
+  화: ['Fire feeds earth.', '불은 흙을 키워요.'],
   토: ['Metal comes out of the earth.', '쇠는 흙에서 나와요.'],
   금: ['Metal brings water.', '쇠는 물을 불러요.'],
   수: ['Water feeds wood.', '물은 나무를 키워요.'],
@@ -305,27 +307,28 @@ export const HOLDS_LINE: Readonly<Record<SajuElement, Row>> = {
   수: ['Water keeps fire in check.', '물은 불을 다스려요.'],
 }
 
+/** {s} is the ending of the row itself (`so` in text/decides.ts). */
 export const WHY_DECIDES = {
   /** {G} feeds or holds {R}. */
   oneWay: [
-    'Why: in saju {G}’s birth day is {E} and {R}’s is {F}. {L}',
-    '근거: 사주에서 {G}의 태어난 날은 {E}, {R}의 태어난 날은 {F|이에요}. {L}',
+    'Why: in saju {G}’s birth day is {E} and {R}’s is {F}. {L} {s}',
+    '근거: 사주에서 {G}의 태어난 날은 {E}, {R}은 {F|이에요}. {L} {s}',
   ],
   match: [
-    'Why: in saju {P} and {Q} are one of the five classic matches.',
-    '근거: 두 분의 그림({P}, {Q})은 사주에서 말하는 다섯 짝 가운데 하나예요.',
+    'Why: in saju {P} and {Q} are one of the five classic matches. {s}',
+    '근거: 두 분의 그림({P}, {Q})은 사주에서 말하는 다섯 짝 가운데 하나예요. {s}',
   ],
   push: [
-    'Why: in saju {P} and {Q} push each other.',
-    '근거: 두 분의 그림({P}, {Q})은 사주에서 서로 미는 글자예요.',
+    'Why: in saju {P} and {Q} push each other. {s}',
+    '근거: 두 분의 그림({P}, {Q})은 사주에서 서로 미는 사이예요. {s}',
   ],
   family: [
-    'Why: in saju both your birth days are {E}, one big, one small.',
-    '근거: 사주에서 두 분의 태어난 날은 둘 다 {E|이에요}. 하나는 크고 하나는 작아요.',
+    'Why: in saju both your birth days are {E}, one big, one small. {s}',
+    '근거: 사주에서 두 분의 태어난 날은 둘 다 {E|이에요}. 하나는 크고 하나는 작아요. {s}',
   ],
   same: [
-    'Why: in saju you were both born on a {P} day. It comes around every ten days.',
-    '근거: 사주에서 두 분 다 {P}의 날에 태어났어요. 이 날은 열흘마다 돌아와요.',
+    'Why: in saju you were both born on a {P} day. {s}',
+    '근거: 사주에서 두 분 다 {P}의 날에 태어났어요. {s}',
   ],
 } as const satisfies Record<string, Row>
 
@@ -338,7 +341,7 @@ export const SHORT_DECIDES = {
     'In Korean birthday reading this is one of five classic matches.',
     '사주에서 말하는 다섯 짝 가운데 하나예요.',
   ],
-  push: ['In Korean birthday reading these two push each other.', '사주에서 서로 미는 글자예요.'],
+  push: ['In Korean birthday reading these two push each other.', '사주에서 서로 미는 사이예요.'],
   family: [
     'In Korean birthday reading both are {E}, one big, one small.',
     '사주에서 둘 다 {E|이에요}. 하나는 크고 하나는 작아요.',
@@ -365,64 +368,106 @@ export const PICTURE_DAY: Readonly<Record<DayPicture, Row>> = {
 
 /* --------------------------------------------------------- a normal week -- */
 
+/** {g} and {h}: what the sign of the first and of the second one is like, from PHONE_GLOSS. */
 export const WHY_PHONES = {
   /** The other one was born on a day on which Mercury changed signs. */
   one: [
-    'Why: {N}’s Mercury, the planet of messages, is in {S}.',
-    '근거: 연락의 별 수성이 {N}은 {S}에 있어요.',
+    'Why: the planet of messages was in {S} for {N}, the sign that {g}.',
+    '근거: 연락의 별이 {N}은 {g} {S}에 있었어요.',
   ],
   two: [
-    'Why: Mercury, the planet of messages, is in {S} for {A} and in {T} for {B}.',
-    '근거: 연락의 별 수성이 {A}은 {S}, {B}은 {T}에 있어요.',
+    'Why: the planet of messages was in {S} for {A}, the sign that {g}. For {B} it was in {T}, the one that {h}.',
+    '근거: 연락의 별이 {A}은 {g} {S}, {B}은 {h} {T}에 있었어요.',
   ],
   same: [
-    'Why: Mercury, the planet of messages, is in {S} for both of you.',
-    '근거: 연락의 별 수성이 두 분 다 {S}에 있어요.',
+    'Why: the planet of messages was in {S} for both of you, the sign that {g}.',
+    '근거: 연락의 별이 두 분 다 {g} {S}에 있었어요.',
   ],
   again: [
-    'Our rule: Mercury again, as with your phones.',
-    '저희 규칙: 연락처럼 이것도 수성으로 봐요.',
+    'Why: it’s the planet of messages again, as with your phones.',
+    '근거: 연락할 때처럼 이것도 연락의 별로 봤어요.',
   ],
 } as const satisfies Record<string, Row>
+
+/** Fits both lines and the shared line of that sign in text/phones.ts. */
+export const PHONE_GLOSS: Readonly<Record<Sign, Row>> = {
+  Aries: ['keeps it quick', '뭐든 빨리 끝내는'],
+  Taurus: ['takes its time', '서두르지 않는'],
+  Gemini: ['loves to talk', '수다를 좋아하는'],
+  Cancer: ['remembers every word', '한마디도 안 잊는'],
+  Leo: ['tells good stories', '얘기를 재밌게 하는'],
+  Virgo: ['gets it right', '꼼꼼한'],
+  Libra: ['weighs both sides', '양쪽을 다 보는'],
+  Scorpio: ['digs deeper', '끝까지 캐묻는'],
+  Sagittarius: ['can’t sit still', '가만히 못 있는'],
+  Capricorn: ['gets things done', '할 일부터 끝내는'],
+  Aquarius: ['is always curious', '궁금한 게 많은'],
+  Pisces: ['goes by feeling', '느낌으로 말하는'],
+}
 
 export const WHY_HOURS = {
   two: [
-    'Our rule: best hours by your birth day’s animal, not the year’s. {A}’s {X} has {H}, {B}’s {Y} {I}.',
-    '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. {A}은 {X}, {H}. {B}은 {Y}, {I}.',
+    'Why: {A} was born on {x} day and {B} on {y} day. The {X}’s time is {H}, the {Y}’s {I}.',
+    '근거: {A}은 {X}의 날, {B}은 {Y}의 날에 태어났어요. {X}의 시간은 {H}, {Y}의 시간은 {I}예요.',
   ],
   same: [
-    'Our rule: best hours by your birth day’s animal, not the year’s. You both have the {X}: {H}.',
-    '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. 두 분 다 {X}, {H}예요.',
+    'Why: you were both born on {x} day, and {H} is the {X}’s time.',
+    '근거: 두 분 다 {X}의 날에 태어났고, {H}가 {X}의 시간이에요.',
   ],
   between: [
-    'Our rule: halfway between {A}’s best hours and {B}’s.',
-    '저희 규칙: {A}의 기운 나는 시간과 {B}의 시간 사이예요.',
+    'Why: it’s halfway between {A}’s best hours and {B}’s.',
+    '근거: {A}의 좋은 시간과 {B}의 좋은 시간 사이예요.',
   ],
   inside: [
-    'Our rule: one of the hours you both like best.',
-    '저희 규칙: 두 분 다 기운이 나는 시간이에요.',
+    'Why: it’s one of the hours you both like best.',
+    '근거: 두 분 다 제일 좋은 시간이에요.',
   ],
   near: [
-    'Our rule: as close to your best hours as a normal day allows.',
-    '저희 규칙: 두 분의 기운 나는 시간에 제일 가까운 낮 시간이에요.',
+    'Why: it’s as close to your best hours as a normal day allows.',
+    '근거: 두 분의 좋은 시간에 제일 가까운 낮 시간이에요.',
   ],
 } as const satisfies Record<string, Row>
 
-const GO_FIRST: Row = [
-  'Our rule: a quick Mars, the planet of temper, goes first, and so does a big picture like a tree.',
-  '저희 규칙: 욱하는 마음의 별 화성이 빠른 별자리에 있고 태어난 날의 그림이 크면 먼저 나서요.',
-]
-const goFirst = (en: string, ko: string): Row => [`${GO_FIRST[0]} ${en}`, `${GO_FIRST[1]} ${ko}`]
-
+/**
+ * Who goes first: the reason names what decided it. {G} goes, {W} waits, {S} goes sometimes. {L} is
+ * the pair of birth days, from BOTH_DAYS.
+ */
 export const WHY_START = {
-  goBoth: goFirst('Each of you has both.', '두 분 다 둘 다 맞아요.'),
-  waitBoth: goFirst('Neither of you has either.', '두 분 다 하나도 안 맞아요.'),
-  goWait: goFirst('{G} has both, {W} neither.', '{G}은 둘 다 맞고, {W}은 하나도 안 맞아요.'),
-  goSometimes: goFirst('{G} has both, {S} only one.', '{G}은 둘 다 맞고, {S}은 하나만 맞아요.'),
-  waitSometimes: goFirst(
-    '{S} has only one, {W} neither.',
-    '{S}은 하나만 맞고, {W}은 하나도 안 맞아요.'
-  ),
+  goBoth: [
+    'Why: the planet of drive was in a quick sign for both of you. In saju both birth days are big ones, {L}.',
+    '근거: 밀고 나가는 별이 두 분 다 빠른 별자리에 있었어요. 사주에서 태어난 날도 둘 다 커요({L}).',
+  ],
+  waitBoth: [
+    'Why: the planet of drive was in a slow sign for both of you. In saju both birth days are small ones, {L}.',
+    '근거: 밀고 나가는 별이 두 분 다 느린 별자리에 있었어요. 사주에서 태어난 날도 둘 다 작아요({L}).',
+  ],
+  goWait: [
+    'Why: the planet of drive was in a quick sign for {G} and in a slow one for {W}. In saju {G}’s birth day is big, {W}’s small.',
+    '근거: 밀고 나가는 별이 {G}은 빠른 별자리, {W}은 느린 별자리에 있었어요. 사주에서 태어난 날도 {G}은 크고 {W}은 작아요.',
+  ],
+  /** {S} has the quick sign, but a small day. */
+  goSometimesQuick: [
+    'Why: the planet of drive was in a quick sign for both of you. But in saju {G}’s birth day is big, {S}’s small.',
+    '근거: 밀고 나가는 별은 두 분 다 빠른 별자리에 있었어요. 그런데 사주에서 태어난 날이 {G}은 크고 {S}은 작아요.',
+  ],
+  /** {S} has a big day, but a slow sign. */
+  goSometimesBig: [
+    'Why: in saju both birth days are big ones. But the planet of drive was in a quick sign for {G} and in a slow one for {S}.',
+    '근거: 사주에서 태어난 날은 둘 다 커요. 그런데 밀고 나가는 별이 {G}은 빠른 별자리, {S}은 느린 별자리에 있었어요.',
+  ],
+  waitSometimesQuick: [
+    'Why: the planet of drive was in a quick sign for {S} and in a slow one for {W}.',
+    '근거: 밀고 나가는 별이 {S}은 빠른 별자리, {W}은 느린 별자리에 있었어요.',
+  ],
+  waitSometimesBig: [
+    'Why: in saju {S}’s birth day is a big one, {P}. {W}’s is a small one, {Q}.',
+    '근거: 사주에서 {S}의 태어난 날은 큰 날, {P|이에요}. {W}은 작은 날, {Q|이에요}.',
+  ],
+} as const satisfies Record<string, Row>
+
+export const BOTH_DAYS = {
+  two: ['{P} and {Q}', '{P|과} {Q}'],
+  same: ['{P} both times', '둘 다 {P}'],
 } as const satisfies Record<string, Row>
 
 /**
@@ -431,13 +476,10 @@ export const WHY_START = {
  */
 export const WHY_MONEY = {
   two: [
-    'Our rule: saju finds {x} in {A}’s chart and {y} in {B}’s.',
-    '저희 규칙: 사주로 보면 {A}에게는 {x}, {B}에게는 {y}.',
+    'Why: saju finds {x} in {A}’s chart and {y} in {B}’s.',
+    '근거: 사주로 보면 {A}에게는 {x}, {B}에게는 {y}.',
   ],
-  same: [
-    'Our rule: saju finds {x} in each of your charts.',
-    '저희 규칙: 사주로 보면 두 분 다 {x}.',
-  ],
+  same: ['Why: saju finds {x} in each of your charts.', '근거: 사주로 보면 두 분 다 {x}.'],
 } as const satisfies Record<string, Row>
 
 /**
@@ -525,21 +567,12 @@ export const WHY_FAMILY = {
 
 export const WHY_ARGUMENT = {
   two: [
-    'Our rule: how you argue, read from Mars, the planet of temper, in {S} for {A} and in {T} for {B}.',
-    '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 보는데, {A}은 {S}, {B}은 {T}예요.',
+    'Why: the planet of temper was in {S} for {A} and in {T} for {B}.',
+    '근거: 욱하는 마음의 별이 {A}은 {S}, {B}은 {T}에 있었어요.',
   ],
   same: [
-    'Our rule: how you argue, read from Mars, the planet of temper, in {S} for both of you.',
-    '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 보는데, 두 분 다 {S}예요.',
-  ],
-  /** When Mars opened the report. */
-  againTwo: [
-    'Our rule: Mars again, in {S} for {A} and in {T} for {B}.',
-    '저희 규칙: 이번에도 화성인데, {A}은 {S}, {B}은 {T}예요.',
-  ],
-  againSame: [
-    'Our rule: Mars again, in {S} for both of you.',
-    '저희 규칙: 이번에도 화성인데, 두 분 다 {S}예요.',
+    'Why: the planet of temper was in {S} for both of you.',
+    '근거: 욱하는 마음의 별이 두 분 다 {S}에 있었어요.',
   ],
 } as const satisfies Record<string, Row>
 
@@ -552,7 +585,7 @@ export const WHY_GIVES = {
   ],
   lackSaju: [
     'Why: saju sorts your letters into five elements. {A} has {C} in {E}, {B} has none.',
-    '근거: 사주는 글자를 다섯 기운으로 나눠요. {A}은 {E}의 글자가 {C}개, {B}은 하나도 없어요.',
+    '근거: 사주는 글자를 나무, 불, 흙, 쇠, 물로 나눠요. {A}은 {E}의 글자가 {C}개, {B}은 하나도 없어요.',
   ],
   helper: [
     'Why: saju names two animals that help {B} most. One is the {X}, and {A} was born on its day.',
@@ -569,7 +602,7 @@ export const WHY_GIVES = {
   ],
   helpful: [
     'Why: in saju one element helps {B} most. It’s {E}, and {A} was born on its day.',
-    '근거: 사주에서 {B}에게 가장 도움이 되는 기운은 {E|이고}, {A}은 바로 그 기운의 날에 태어났어요.',
+    '근거: 사주에서 {B}에게 가장 도움이 되는 건 {E|이고}, {A}은 바로 {E}의 날에 태어났어요.',
   ],
   day: [
     'Why: in saju {A} was born on the day of {P} and {X}, {k}.',
@@ -609,5 +642,58 @@ export const WHY_NOTES = {
   friendsOne: [
     'Why: {N}’s Venus, the planet of what we like, is in {S}.',
     '근거: 좋아하는 것의 별 금성이 {N}은 {S}에 있어요.',
+  ],
+} as const satisfies Record<string, Row>
+
+/* ----------------------------------------------------------- how we know -- */
+
+/** Ends every "How we know" of a reading that is ours and in no old book. */
+export const OWN_RULE: Row = [
+  'This part is our own rule, not an old one.',
+  '이 부분은 옛 책이 아니라 저희가 만든 규칙이에요.',
+]
+
+/** One tap away: the real names behind the everyday words of a reason. */
+export const HOW = {
+  decides: [
+    'In saju {A}’s birth day is {P} and {B}’s is {Q}. How two days meet is an old rule. The scene is ours.',
+    '사주에서 {A}의 태어난 날은 {P}, {B}은 {Q|이에요}. 두 날이 어떻게 만나는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+  ],
+  decidesSame: [
+    'In saju both birth days are {P}. How two days meet is an old rule. The scene is ours.',
+    '사주에서 두 분의 태어난 날은 둘 다 {P|이에요}. 두 날이 어떻게 만나는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+  ],
+  phones: [
+    'That planet is Mercury. Reading how somebody talks from it is old. The scenes are ours.',
+    '그 별은 수성이에요. 수성으로 말하는 모습을 보는 건 오래된 방법이고, 장면은 저희가 썼어요.',
+  ],
+  phonesAgain: ['That planet is Mercury.', '그 별은 수성이에요.'],
+  hours: [
+    'In the old Korean day every animal has two hours. We take the animal of the birth day, not of the birth year.',
+    '옛날 시간으로는 동물마다 자기 시간이 두 시간씩 있어요. 저희는 띠가 아니라 태어난 날의 동물로 봐요.',
+  ],
+  start: [
+    'That planet is Mars, in {S} for {A} and in {T} for {B}. Quick signs are fire and air. Big days are the Tree, the Sun, the Mountain, the Steel and the River.',
+    '그 별은 화성이고, {A}은 {S}, {B}은 {T}에 있었어요. 빠른 별자리는 불과 공기예요. 큰 날은 큰 나무, 해, 산, 쇠, 강이에요.',
+  ],
+  money: [
+    'Saju has letters for money that comes every month and for money that comes in a rush. We count them.',
+    '사주에는 다달이 들어오는 돈의 글자와 한꺼번에 들어오는 돈의 글자가 있어요. 저희는 그 수를 세요.',
+  ],
+  argument: [
+    'That planet is Mars. We read from it what sets somebody off, what they say and what they hear.',
+    '그 별은 화성이에요. 무엇에 욱하는지, 뭐라고 말하고 어떻게 듣는지를 화성으로 봐요.',
+  ],
+  warm: [
+    'The six: Sun and Moon, Venus and Mars, Moon and Venus, Sun and Venus, Venus and Venus, Moon and Moon.',
+    '여섯 가지는 태양과 달, 금성과 화성, 달과 금성, 태양과 금성, 금성과 금성, 달과 달이에요.',
+  ],
+  alike: [
+    'Mars was in {S} for {A} and in {T} for {B}. We read from it how somebody argues.',
+    '화성이 {A}은 {S}, {B}은 {T}에 있었어요. 저희는 다투는 모습을 화성으로 봐요.',
+  ],
+  months: [
+    'In saju every month has two letters. We add up what they help and what they press on in your two charts.',
+    '사주에서는 달마다 글자가 두 개 있어요. 두 분의 사주에서 그 글자가 돕는 것과 누르는 것을 더해요.',
   ],
 } as const satisfies Record<string, Row>

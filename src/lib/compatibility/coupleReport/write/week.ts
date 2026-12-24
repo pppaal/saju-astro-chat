@@ -1,13 +1,14 @@
 /** "A normal week": three or four rows, each a small scene with its reason. */
-import { ANIMAL_NAME, animalTie } from '../facts/letters'
-import { moneyHabit, starter, type MoneyType, type Starter } from '../facts/habits'
+import { ANIMAL_NAME, animalTie, PICTURE_NAME } from '../facts/letters'
+import { BIG_PICTURES, moneyHabit, starter, type MoneyType, type Starter } from '../facts/habits'
 import { yearIsSure } from '../facts/person'
-import { bi, fill, joined, pickRow, type Holes, type Row } from '../text/fill'
+import { bi, fill, fillPart, joined, pickRow, type Holes, type Row } from '../text/fill'
 import { WEEK_TITLE } from '../text/fixed'
 import { FAMILY, MONEY, START, START_BESIDE, type StartKind } from '../text/habits'
-import { MONEY_CLAUSE, WHY_FAMILY, WHY_MONEY, WHY_START } from '../text/why'
+import { BOTH_DAYS, HOW, MONEY_CLAUSE, WHY_FAMILY, WHY_MONEY, WHY_START } from '../text/why'
+import { SIGN_NAME } from '../text/words'
 import { PICKED_UP, type WeekPart } from '../text/dates'
-import type { Line, WeekRow, Who } from '../types'
+import type { Line, WeekRow, Who, Why } from '../types'
 import { moverOf } from './acts'
 import { hold, otherOf, type Couple } from './couple'
 import { decidesAsRow, whyDecides } from './decides'
@@ -115,13 +116,39 @@ function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | nul
     line: {
       id: `week.start.${kind}.${index}`,
       text: fill(row, holes),
-      why: reason(WHY_START[kind], holes, 'both'),
+      why: whyStart(couple, kind, front),
     },
     pickUps: kind in START_PICK_UP ? [{ id: START_PICK_UP[kind]!, holes, on: ANY_DAY }] : [],
   }
 }
 
+/** Names what decided it: the sign of Mars, the size of the birth day, or both. */
+function whyStart(couple: Couple, kind: StartKind, front: Who): Why {
+  const back = otherOf(front)
+  const picture = (who: Who) => PICTURE_NAME[couple.people[who].picture]
+  /** The one who has only one of the two. */
+  const half = kind === 'waitSometimes' ? front : back
+  const what = BIG_PICTURES.has(couple.people[half].picture) ? 'Big' : 'Quick'
+  const row =
+    kind === 'goSometimes' || kind === 'waitSometimes'
+      ? WHY_START[`${kind}${what}` as const]
+      : WHY_START[kind]
+  const [P, Q] = [picture(front), picture(back)]
+  const holes: Holes = {
+    ...hold(couple, { G: front, W: back, S: half, A: 0, B: 1 }),
+    P,
+    Q,
+    L: fillPart(P === Q ? BOTH_DAYS.same : BOTH_DAYS.two, { P, Q }),
+  }
+  const why = reason(row, holes, 'both', { ours: true })
+  const mars = (who: Who) => bi(SIGN_NAME[couple.people[who].sky.Mars.sign])
+  const how = fill(HOW.start, { ...hold(couple, { A: 0, B: 1 }), S: mars(0), T: mars(1) })
+  return { ...why, how: joined(how, why.how!) }
+}
+
 /* ---------------------------------------------------------------- money -- */
+
+const HOW_MONEY = { how: HOW.money, ours: true }
 
 function moneyRow(couple: Couple): LastRow | null {
   const [a, b] = couple.people.map(moneyHabit)
@@ -136,7 +163,7 @@ function moneyRow(couple: Couple): LastRow | null {
       line: {
         id: `week.money.${a.type}.both`,
         text: fill(MONEY[a.type].both),
-        why: reason(WHY_MONEY.same, { x: { en: x.en, ko: x.end } }, 'saju'),
+        why: reason(WHY_MONEY.same, { x: { en: x.en, ko: x.end } }, 'saju', HOW_MONEY),
       },
       pickUps: [],
     }
@@ -157,7 +184,8 @@ function moneyRow(couple: Couple): LastRow | null {
           x: { en: x.en, ko: x.mid },
           y: { en: y.en, ko: y.end },
         },
-        'saju'
+        'saju',
+        HOW_MONEY
       ),
     },
     pickUps: [...moneyPickUp(couple, 0, a.type, i), ...moneyPickUp(couple, 1, b.type, j)],

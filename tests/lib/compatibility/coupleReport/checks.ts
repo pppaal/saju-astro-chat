@@ -1,7 +1,12 @@
 /** What every finished report must keep to. Each check gives back what is wrong, best nothing. */
 import { FIRST_HOUR, type Animal } from '@/lib/compatibility/coupleReport/facts/letters'
 import type { PersonFacts } from '@/lib/compatibility/coupleReport/facts/person'
-import { SIGNS, type Planet, type Sign } from '@/lib/compatibility/coupleReport/facts/sky'
+import {
+  elementOfSign,
+  SIGNS,
+  type Planet,
+  type Sign,
+} from '@/lib/compatibility/coupleReport/facts/sky'
 import type { CoupleReport, SharedDates, Who } from '@/lib/compatibility/coupleReport/types'
 import type { Couple } from '@/lib/compatibility/coupleReport/write/couple'
 import { allOf, bodyOf, sentences, words, type ReportText } from './texts'
@@ -27,7 +32,7 @@ const OPENS_SENTENCE = /(?:^|[.?!][”’)]?\s+|[.?!:,]\s*“)$|^“$/
 /** The best hours, the hour to talk, and the messages with which somebody asks a crush out. */
 const MAY_NAME_AN_HOUR = /^(week\.clocks|argument\.bestTime|notes|messages|basis\.dayNote)/
 
-const EXPLAINED = 'saju, the Korean way of reading a birthday'
+const EXPLAINED = 'saju, Korean birthday reading'
 
 export function faultsInWords(report: CoupleReport): string[] {
   const faults: string[] = []
@@ -86,13 +91,23 @@ const GROWN_UP =
 export const notForTheYoung = (report: CoupleReport): string[] =>
   allOf(report).flatMap(({ part, text: { en } }) => (GROWN_UP.test(en) ? [`${part} | ${en}`] : []))
 
-/** A report that says the same sentence twice sounds like a form letter. "Ok." may come back. */
+/**
+ * A report that says the same sentence twice sounds like a form letter. "Ok." may come back, and
+ * "How we know" is folded: each one says for itself whose rule it is.
+ */
 export function saidTwice(report: CoupleReport): string[] {
   const seen = new Set<string>()
   return bodyOf(report, 'both')
-    .filter(({ part }) => !/(title|label|tease|odds)$/.test(part))
+    .filter(({ part }) => !/(title|label|tease|odds|how)$/.test(part))
     .flatMap(({ text }) => sentences(text.en))
     .filter((sentence) => words(sentence) > 1 && seen.size === seen.add(sentence).size)
+}
+
+const PLANET_OF: Readonly<Record<string, Planet>> = {
+  messages: 'Mercury',
+  temper: 'Mars',
+  drive: 'Mars',
+  affection: 'Venus',
 }
 
 /** Every sign, animal and hour that a reason names must be the one of that person. */
@@ -107,14 +122,31 @@ export function untrueReasons(couple: Couple, texts: ReportText[]): string[] {
   } of texts) {
     const bad = (what: string) => faults.push(`${what} | ${part} | ${en}`)
     let planet: Planet | null = null
-    for (const [found, named, sign, of] of en.matchAll(
-      new RegExp(`(Sun|Moon|Mercury|Venus|Mars)|(${SIGNS.join('|')}) for (${names})`, 'g')
+    for (const [found, named, gloss, sign, of] of en.matchAll(
+      new RegExp(
+        `(Sun|Moon|Mercury|Venus|Mars)|planet of (messages|temper|drive|affection)|` +
+          `(${SIGNS.join('|')}) for (${names}|both of you)`,
+        'g'
+      )
     )) {
       if (named) planet = named as Planet
+      else if (gloss) planet = PLANET_OF[gloss]
       else if (!planet) bad(`no planet before "${found}"`)
       else {
-        const point = who(of).sky[planet]
-        if (!point.signSure || point.sign !== (sign as Sign)) bad(`${planet} in ${sign}`)
+        for (const person of of === 'both of you' ? couple.people : [who(of)]) {
+          const point = person.sky[planet]
+          if (!point.signSure || point.sign !== (sign as Sign)) bad(`${planet} in ${sign}`)
+        }
+      }
+    }
+    // "in a quick sign for Alma and in a slow one for Bruno"
+    for (const [, speed, of] of en.matchAll(
+      new RegExp(`in a (quick|slow) (?:sign|one) for (${names}|both of you)`, 'g')
+    )) {
+      for (const person of of === 'both of you' ? couple.people : [who(of)]) {
+        const { sign, signSure } = person.sky.Mars
+        const quick = ['fire', 'air'].includes(elementOfSign(sign))
+        if (!signSure || quick !== (speed === 'quick')) bad(`Mars is not ${speed}`)
       }
     }
     for (const [, animal, name, of] of en.matchAll(
@@ -137,16 +169,23 @@ export function untrueReasons(couple: Couple, texts: ReportText[]): string[] {
       if (own.some((one) => one !== animal.toLowerCase())) bad(`the ${animal} ${of}`)
     }
     if (part === 'week.clocks.why') {
-      for (const [, name, animal, from, to] of en.matchAll(
-        new RegExp(
-          `(?:(${names})’s |You both have the )(${animals})(?: has|:)? (\\d+)(?: [ap]m)? to (\\d+)`,
-          'g'
-        )
+      const twelve = (hour: number) => ((hour + 11) % 12) + 1
+      const hours = [
+        `the (${animals})’s(?: time is)? (?<a>\\d+)(?: [ap]m)? to (?<b>\\d+)`,
+        `(\\d+)(?: [ap]m)? to (\\d+) [ap]m is the (${animals})’s time`,
+      ]
+      for (const pattern of hours) {
+        for (const found of en.matchAll(new RegExp(pattern, 'gi'))) {
+          const [from, to] = found.slice(1).filter((word) => /^\d/.test(word))
+          const animal = found.slice(1).find((word) => !/^\d/.test(word))!
+          const first = FIRST_HOUR[animal.toLowerCase() as Animal]
+          if (Number(from) !== twelve(first) || Number(to) !== twelve(first + 2)) bad('hours')
+        }
+      }
+      for (const [, one, name, animal] of en.matchAll(
+        new RegExp(`(you were both|(${names})(?: was)?) (?:born )?on an? (${animals}) day`, 'g')
       )) {
-        const first = FIRST_HOUR[animal.toLowerCase() as Animal]
-        const twelve = (hour: number) => ((hour + 11) % 12) + 1
-        if (Number(from) !== twelve(first) || Number(to) !== twelve(first + 2)) bad('hours')
-        const owners = name ? [who(name)] : [...couple.people]
+        const owners = name ? [who(name)] : one ? [...couple.people] : []
         if (owners.some((person) => person.animal !== animal.toLowerCase())) bad('animal')
       }
     }
@@ -181,10 +220,13 @@ export function faultsInDates(dates: SharedDates): string[] {
   return faults
 }
 
+/** What stands on the page without a tap. */
+const openOf = (report: CoupleReport) => bodyOf(report).filter(({ part }) => !part.endsWith('.how'))
+
 /** Of all sentences in one report, how many of 100 stand in another one word for word? */
 export function sharedSentences(reports: CoupleReport[]): number {
   const lists = reports.map((report) =>
-    bodyOf(report).flatMap(({ text }) => sentences(text.en.replace(/Alma|Bruno/g, 'N')))
+    openOf(report).flatMap(({ text }) => sentences(text.en.replace(/Alma|Bruno/g, 'N')))
   )
   const sets = lists.map((list) => new Set(list))
   let sum = 0

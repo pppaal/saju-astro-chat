@@ -3,9 +3,9 @@
  * of the report names a clock time.
  */
 import { ANIMAL_NAME, FIRST_HOUR, type Animal } from '../facts/letters'
-import { bi, fill, joined, pickRow, type Row } from '../text/fill'
+import { bi, fill, joined, pickRow, withArticle, type Row } from '../text/fill'
 import { ASLEEP, HOURS, HOURS_TITLE, TALK } from '../text/hours'
-import { WHY_HOURS } from '../text/why'
+import { HOW, WHY_HOURS } from '../text/why'
 import type { Bi, Line, Who } from '../types'
 import { hold, otherOf, versionFor, type Couple } from './couple'
 import { reason } from './reason'
@@ -47,17 +47,24 @@ function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
     return {
       id: `week.clocks.${x}.both`,
       text: fill(couple.minors.every(Boolean) ? (young ?? any) : any),
-      why: reason(WHY_HOURS.same, { X: ANIMAL_NAME[x], H: bi(when) }, 'saju'),
+      why: reason(
+        WHY_HOURS.same,
+        { X: ANIMAL_NAME[x], x: withArticle(ANIMAL_NAME[x]), H: bi(when) },
+        'saju',
+        { how: HOW.hours, ours: true }
+      ),
     }
   }
   const holes = {
     ...hold(couple, { A: 0, B: 1 }),
     X: ANIMAL_NAME[x],
     Y: ANIMAL_NAME[y],
+    x: withArticle(ANIMAL_NAME[x]),
+    y: withArticle(ANIMAL_NAME[y]),
     H: bi(HOURS[x].when),
     I: bi(HOURS[y].when),
   }
-  const why = reason(WHY_HOURS.two, holes, 'saju')
+  const why = reason(WHY_HOURS.two, holes, 'saju', { how: HOW.hours, ours: true })
   const say = (row: Row, who: Who) => fill(row, hold(couple, { N: who }))
   /** An adult and somebody under 18: nothing that sounds like the two are up at night together. */
   const mixed = couple.minors[0] !== couple.minors[1]
@@ -110,6 +117,6 @@ export function writeTalkTime(couple: Couple): Line {
   return {
     id: `argument.talk.${hour}`,
     text: fill(versionFor(couple.voice, TALK[hour])),
-    why: reason(WHY_HOURS[how], hold(couple, { A: 0, B: 1 }), 'saju'),
+    why: reason(WHY_HOURS[how], hold(couple, { A: 0, B: 1 }), 'saju', { ours: true }),
   }
 }

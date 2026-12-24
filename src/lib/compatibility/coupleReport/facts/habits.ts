@@ -1,6 +1,6 @@
 /**
  * How somebody acts, by two rules of our own. No old book says it this way, so every sentence made
- * from this file is introduced with "Our rule:".
+ * from this file says so where it tells how we know (`Why.ours`).
  */
 import { BRANCH_MAIN_STEM, sibseongFor } from '../../sajuSynastryData'
 import type { DayPicture } from '../types'

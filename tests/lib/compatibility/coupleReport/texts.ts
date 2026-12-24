@@ -9,6 +9,7 @@ export interface ReportText {
 const whyOf = (part: string, why: Why): ReportText[] => [
   { part: `${part}.why`, text: why.text },
   ...(why.odds ? [{ part: `${part}.odds`, text: why.odds.text }] : []),
+  ...(why.how ? [{ part: `${part}.how`, text: why.how }] : []),
 ]
 
 /**

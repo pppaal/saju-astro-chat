@@ -16,13 +16,14 @@ import { elementOfSign, type Planet } from '../facts/sky'
 import { bi, fill, pickRow, type Holes, type Row } from '../text/fill'
 import { ARGUE_ALIKE, leadRowsOf } from '../text/lead'
 import {
+  HOW,
   SHORT_MEETING,
   WHY_ARGUE_ALIKE,
   WHY_MEETING,
   WHY_SHARED,
   WHY_TWIN_MEETING,
 } from '../text/why'
-import { PLANET_GLOSS, PLANET_NAME, SKY_ELEMENT } from '../text/words'
+import { PLANET_GLOSS, PLANET_NAME, SIGN_NAME, SKY_ELEMENT } from '../text/words'
 import type { Bi, Line, Why } from '../types'
 import { actorOfFact, fitsDecides } from './acts'
 import { hold, versionFor, type Couple } from './couple'
@@ -143,7 +144,7 @@ function whyMeeting(couple: Couple, fact: RareFact): { why: Why; short: Bi } {
   const fits = wordsIn(full.en) <= MOST_WORDS_ON_PICTURE
   const none = { en: '', ko: '' }
   return {
-    why: reason(row, holes, 'sky', oddsOf(fact.id)),
+    why: reason(row, holes, 'sky', { odds: oddsOf(fact.id) }),
     short: fits ? full : fill(shortRow, { ...plainX, y: none }),
   }
 }
@@ -153,7 +154,10 @@ function whyFact(couple: Couple, fact: RareFact): { why: Why; short: Bi } {
   const { why, short } = WHY_SHARED[fact.id as SharedFact]
   const holes = hold(couple, { A: fact.a, B: fact.b })
   const from = FROM_BOTH.has(fact.id) ? 'both' : FROM_SAJU.has(fact.id) ? 'saju' : 'sky'
-  return { why: reason(why, holes, from, oddsOf(fact.id)), short: fill(short, holes) }
+  /** Looking for these six is our own idea. The other shared facts are old ones. */
+  const ours = themeOf(fact.id) === 'warm'
+  const more = { odds: oddsOf(fact.id), ...(ours && { ours, how: HOW.warm }) }
+  return { why: reason(why, holes, from, more), short: fill(short, holes) }
 }
 
 function lineOf(couple: Couple, fact: RareFact, part: 'lead' | 'also'): Line {
@@ -185,12 +189,17 @@ function argueAlike(couple: Couple): Pick<Opening, 'line' | 'short'> | null {
   if (couple.voice !== 'married' || !a.signSure || !b.signSure) return null
   if (elementOfSign(b.sign) !== element) return null
   const [row, index] = pickRow(ARGUE_ALIKE[element], couple.turn)
-  const holes = { E: bi(SKY_ELEMENT[element].name) }
+  const holes = {
+    ...hold(couple, { A: 0, B: 1 }),
+    E: bi(SKY_ELEMENT[element].name),
+    S: bi(SIGN_NAME[a.sign]),
+    T: bi(SIGN_NAME[b.sign]),
+  }
   return {
     line: {
       id: `lead.alike-${element}.${index}`,
       text: fill(row, hold(couple, { A: 0, B: 1 })),
-      why: reason(WHY_ARGUE_ALIKE.why, holes, 'sky'),
+      why: reason(WHY_ARGUE_ALIKE.why, holes, 'sky', { how: HOW.alike, ours: true }),
     },
     short: fill(WHY_ARGUE_ALIKE.short, holes),
   }

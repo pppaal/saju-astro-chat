@@ -61,7 +61,7 @@ const HOURS_RULE = bi(
 
 /** Dating, both birth times. Maya filled in the form. */
 export const DATING: CoupleReport = {
-  v: 1,
+  v: 2,
   kind: 'dating',
   form: 'couple',
   under18: false,

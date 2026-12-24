@@ -11,9 +11,13 @@ import {
   WHY_MONTHS,
 } from '../text/dates'
 import { bi, fill, joined, pickRow } from '../text/fill'
+import { HOW } from '../text/why'
 import type { Bi, DateGroup, DateItem, Who } from '../types'
 import { hold, versionFor, type Couple } from './couple'
 import { reason } from './reason'
+
+/** Adding up what a month does for two people is our own idea. */
+const more = { how: HOW.months, ours: true }
 
 const animalOf = ({ branch }: MonthForTwo) => ({ X: ANIMAL_NAME[ANIMAL_OF_BRANCH[branch]] })
 const itemOf = ({ from, to }: MonthForTwo, text: Bi): DateItem => ({
@@ -50,10 +54,18 @@ export function writeMonths(
   ]
   const c = whyBest(couple, best)
   if (!slow)
-    return { title: bi(DATES_TITLE.months), items, why: reason(WHY_MONTHS.best, { c }, 'saju') }
+    return {
+      title: bi(DATES_TITLE.months),
+      items,
+      why: reason(WHY_MONTHS.best, { c }, 'saju', more),
+    }
 
   const [row] = pickRow(SLOW_MONTH, couple.turn)
   items.unshift(itemOf(slow, fill(versionFor(couple.voice, row), { M: monthName(best.from) })))
   const d = fill(WHY_MONTHS.presses, animalOf(slow))
-  return { title: bi(DATES_TITLE.months), items, why: reason(WHY_MONTHS.both, { c, d }, 'saju') }
+  return {
+    title: bi(DATES_TITLE.months),
+    items,
+    why: reason(WHY_MONTHS.both, { c, d }, 'saju', more),
+  }
 }

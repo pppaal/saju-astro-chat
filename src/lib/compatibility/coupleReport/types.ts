@@ -19,7 +19,8 @@
  *  - Every visible string is an English and Korean pair.
  */
 
-export const COUPLE_REPORT_VERSION = 1 as const
+/** Grows when a report has other parts than before. A stored report of an older version still opens. */
+export const COUPLE_REPORT_VERSION = 2 as const
 
 /** One visible string in both languages. */
 export interface Bi {
@@ -108,15 +109,17 @@ export interface Odds {
 }
 
 /**
- * The small line under a sentence. Starts with "Why:", or with "Our rule:" when the reading is
- * ours and in no old book. At most 25 English words, the odds not counted.
+ * The small line under a sentence. Always starts with "Why:" and stays in everyday words, at most 27
+ * of them in English, the odds not counted.
  */
 export interface Why {
   text: Bi
   /** saju: letters of the birth date. sky: planets. both: one of each. */
   from: 'saju' | 'sky' | 'both'
-  /** True when the text starts with "Our rule:" */
+  /** True when the reading is ours and in no old book. Then `how` ends with saying so. */
   ours: boolean
+  /** One tap away, under "How we know": the names of the planets, signs and days, and whose rule it is. */
+  how?: Bi
   odds?: Odds
 }
 

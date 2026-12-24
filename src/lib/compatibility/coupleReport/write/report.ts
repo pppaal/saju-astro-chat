@@ -34,7 +34,7 @@ function writeForTwo(couple: Couple): CoupleReport {
     pairName,
     alsoRare,
     week,
-    argument: writeArgument(couple, opening),
+    argument: writeArgument(couple),
     misread: null,
     gives: gives.lines,
     notes: writeNotes(couple),

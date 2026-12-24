@@ -14,9 +14,10 @@ import {
   WRITE_AT,
   WRITE_BY_DAY,
 } from '../text/crush'
-import { bi, fill, type Holes, type Row } from '../text/fill'
+import { bi, fill, withArticle, type Holes, type Row } from '../text/fill'
 import { SEND } from '../text/fixed'
 import { PICTURE_THING } from '../text/pictures'
+import { HOW } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import {
   COUPLE_REPORT_VERSION,
@@ -52,7 +53,9 @@ export function writeCrush(couple: Couple): CoupleReport {
   const lead: Line = {
     id: `crush.lead.${ask ? Mercury.sign : picture}`,
     text: fill((ask ?? ASK_BY_PICTURE[picture]).lead, names),
-    why: ask ? reason(CRUSH.whyLead, sky, 'sky') : reason(CRUSH.whyLeadPicture, pictured, 'saju'),
+    why: ask
+      ? reason(CRUSH.whyLead, sky, 'sky')
+      : reason(CRUSH.whyLeadPicture, pictured, 'saju', { how: CRUSH.howPicture, ours: true }),
   }
   const short = ask ? fill(CRUSH.shortWhy, sky) : fill(CRUSH.shortWhyPicture, pictured)
   const pairName = writePairName(couple)
@@ -110,7 +113,7 @@ export function writeCrush(couple: Couple): CoupleReport {
             { ...names, S: bi(SIGN_NAME[Venus.sign]), g: bi(note.gloss) },
             'sky'
           )
-        : reason(CRUSH.whyMessagePlain, {}, 'both'),
+        : reason(CRUSH.whyMessagePlain, {}, 'both', { ours: true }),
     },
     closing: bi(CRUSH.closing),
     dates: null,
@@ -142,19 +145,24 @@ function shortLabel(couple: Couple): Bi {
 /** A clock time only between 9 am and 9 pm. */
 function whenToWrite(animal: Animal, names: Holes): Line {
   const at: Row | undefined = WRITE_AT[animal]
-  const holes = { ...names, X: ANIMAL_NAME[animal], H: bi(HOURS[animal].when) }
+  const holes = {
+    ...names,
+    X: ANIMAL_NAME[animal],
+    x: withArticle(ANIMAL_NAME[animal]),
+    H: bi(HOURS[animal].when),
+  }
   if (at) {
     return {
       id: `crush.hours.${animal}`,
       text: fill(at, names),
-      why: reason(CRUSH.whyHours, holes, 'saju'),
+      why: reason(CRUSH.whyHours, holes, 'saju', { how: HOW.hours, ours: true }),
     }
   }
   const side = EARLY.has(animal) ? 'early' : 'late'
   return {
     id: `crush.hours.${side}`,
     text: fill(WRITE_BY_DAY[side], names),
-    why: reason(CRUSH.whyByDay, holes, 'saju'),
+    why: reason(CRUSH.whyByDay, holes, 'saju', { how: HOW.hours, ours: true }),
   }
 }
 
@@ -169,7 +177,10 @@ function writeMisread(couple: Couple): CoupleReport['misread'] {
     line: {
       id: `crush.misread.${turn.row}`,
       text: fill(CRUSH.misread, { ...names, s: turn.says, h: turn.hears }),
-      why: reason(CRUSH.whyMisread, { ...names, S: mine, T: theirs }, 'sky'),
+      why: reason(CRUSH.whyMisread, { ...names, S: mine, T: theirs }, 'sky', {
+        how: HOW.argument,
+        ours: true,
+      }),
     },
   }
 }

@@ -140,6 +140,8 @@ const en = {
   week: 'A normal week',
   weekCrush: 'Before you write',
   tap: N.tap.en as string,
+  /** Under a reason: opens the old names and the rule. */
+  how: 'How we know',
   ticked: (n: number, m: number) => `You ticked ${n} of ${m}.`,
   says: (name: string) => `${name} says`,
   hears: (name: string) => `${name} hears`,
@@ -400,6 +402,7 @@ const ko: CoupleWords = {
   week: '평범한 한 주',
   weekCrush: '연락하기 전에',
   tap: N.tap.ko,
+  how: '어떻게 아나요',
   ticked: (n, m) => `${m}개 중에 ${n}개를 골랐어요.`,
   says: (name) => `${name}의 말`,
   hears: (name) => `${name}에게 들리는 말`,

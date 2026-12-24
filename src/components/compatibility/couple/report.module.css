@@ -99,6 +99,22 @@
   font-weight: 600;
 }
 
+/* The old names behind a reason, one tap away. */
+.how {
+  max-width: 36rem;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.45;
+}
+
+.how > summary {
+  width: fit-content;
+  padding-block: 10px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
 .under {
   margin-top: var(--site-gap-3);
   color: var(--site-ink);
@@ -231,7 +247,8 @@
 }
 
 /* The reason stands under the sentence, not under the box. */
-.tickLine > .reason {
+.tickLine > .reason,
+.tickLine > .how {
   margin-left: 40px;
 }
 
@@ -328,6 +345,7 @@
 
 .gives .sentence,
 .gives .reason.reason,
+.gives .how,
 .gives strong {
   color: var(--couple-pen);
 }

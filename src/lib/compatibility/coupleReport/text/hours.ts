@@ -272,7 +272,7 @@ export const ASLEEP: Readonly<Record<'home' | 'apart' | 'young', readonly Row[]>
 export const HOURS_TITLE: Readonly<Record<'morning' | 'evening' | 'any', Row>> = {
   morning: ['Your mornings', '두 분의 아침'],
   evening: ['Your evenings', '두 분의 저녁'],
-  any: ['Your best hours', '기운 나는 시간'],
+  any: ['Your best hours', '제일 좋은 시간'],
 }
 
 export interface TalkScene {

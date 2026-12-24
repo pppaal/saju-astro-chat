@@ -68,8 +68,12 @@ export const EXAMPLE: {
     },
     why: {
       text: {
-        en: 'Why: in saju Ethan’s birth day is wood and Maya’s is earth. Roots hold the earth.',
-        ko: '근거: 사주에서 이선 님의 태어난 날은 나무, 마야 님의 태어난 날은 흙이에요. 나무뿌리는 흙을 붙잡아요.',
+        en: 'Why: in saju Ethan’s birth day is wood and Maya’s is earth. Roots hold the earth. So Ethan quietly steers Maya.',
+        ko: '근거: 사주에서 이선 님의 태어난 날은 나무, 마야 님은 흙이에요. 나무뿌리는 흙을 붙잡아요. 그래서 이선 님이 티 안 나게 마야 님을 움직여요.',
+      },
+      how: {
+        en: 'In saju Ethan’s birth day is the Flower and Maya’s is the Mountain. How two days meet is an old rule. The scene is ours.',
+        ko: '사주에서 이선 님의 태어난 날은 꽃, 마야 님은 산이에요. 두 날이 어떻게 만나는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
       },
       from: 'saju',
       ours: false,

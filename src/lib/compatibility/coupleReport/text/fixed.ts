@@ -91,7 +91,7 @@ export const OUR_RULES = {
   ],
   hours: [
     'Best hours: the two hours that belong to the animal of your birth day.',
-    '기운 나는 시간: 태어난 날의 동물에게 주어진 두 시간이에요.',
+    '좋은 시간: 태어난 날의 동물에게 주어진 두 시간이에요.',
   ],
   start: [
     'Who goes first: Mars in a quick sign (fire or air), and a big picture (tree, sun, mountain, steel or river).',

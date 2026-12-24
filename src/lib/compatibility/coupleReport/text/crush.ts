@@ -390,29 +390,34 @@ export const CRUSH = {
     '근거: 연락의 별 수성이 {N}은 {g} {S}에 있어요.',
   ],
   whyLeadPicture: [
-    'Our rule: how to ask, by the picture of a birth day in saju. {N}’s is {P}.',
-    '저희 규칙: 어떻게 물어볼지는 태어난 날의 그림으로 봐요. {N}은 {P|이에요}.',
+    'Why: in saju {N}’s birth day is {P}.',
+    '근거: 사주에서 {N}의 태어난 날은 {P|이에요}.',
   ],
   whyPhone: ['Why: Mercury in {S} again.', '근거: 이번에도 {S}의 수성이에요.'],
   whyHours: [
-    'Our rule: {N}’s best hours are {H}, by the {X} of the birth day, not the animal of the year.',
-    '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 보는데, {N}은 {X}, {H}예요.',
+    'Why: {N} was born on {x} day, and {H} is the {X}’s time.',
+    '근거: {N}은 {X}의 날에 태어났고, {H}가 {X}의 시간이에요.',
   ],
   whyByDay: [
-    'Our rule: best hours by the {X} of {N}’s birth day, not by the animal of the year.',
-    '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 보는데, {N}은 {X|이에요}.',
+    'Why: {N} was born on {x} day, and the {X} has its time while most people sleep.',
+    '근거: {N}은 {X}의 날에 태어났고, {X}의 시간은 남들이 자는 때예요.',
   ],
   whyMisread: [
-    'Our rule: how people argue, read from Mars, the planet of temper, in {S} for you and in {T} for {N}.',
-    '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 보는데, 내 화성은 {S}, {N}은 {T}예요.',
+    'Why: the planet of temper was in {S} for you and in {T} for {N}.',
+    '근거: 욱하는 마음의 별이 나는 {S}, {N}은 {T}에 있었어요.',
   ],
   whyMessage: [
     'Why: {N}’s Venus, the planet of affection, is in {S}, {g}.',
     '근거: 애정의 별 금성이 {N}은 {g} {S}에 있어요.',
   ],
   whyMessagePlain: [
-    'Our rule: a short question with a day in it, and a no is fine.',
-    '저희 규칙: 날짜가 들어간 짧은 질문, 싫다고 해도 괜찮은 질문이에요.',
+    'Why: a short question with a day in it is easy to answer, and a no is fine.',
+    '근거: 날짜가 들어간 짧은 질문은 답하기 쉬워요. 싫다고 해도 괜찮고요.',
+  ],
+  /** Under "How we know", when the first line comes from the picture. */
+  howPicture: [
+    'Saju gives every birth day one of ten pictures. What it says about asking is ours.',
+    '사주는 태어난 날마다 열 가지 그림 가운데 하나를 줘요. 물어보는 방법은 거기서 저희가 읽었어요.',
   ],
   shortWhy: ['Mercury in {S}, {g}.', '연락의 별 수성이 {g} {S}에 있어요.'],
   shortWhyPicture: [

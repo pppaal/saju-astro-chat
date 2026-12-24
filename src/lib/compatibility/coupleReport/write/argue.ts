@@ -3,12 +3,11 @@ import { elementOfSign, type Sign } from '../facts/sky'
 import { TEMPER } from '../text/argue'
 import { bi, fill, fillPart, type Row } from '../text/fill'
 import { ARGUMENT_TITLE, STARTS, TELLS_TITLE } from '../text/fixed'
-import { WHY_ARGUMENT, WHY_PHONES } from '../text/why'
+import { HOW, WHY_ARGUMENT, WHY_PHONES } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import type { Argument, ArgumentEnd, ArgumentTurn, Bi, Line, Who } from '../types'
 import { hold, otherOf, versionFor, type Couple } from './couple'
 import { writeTalkTime } from './hours'
-import type { Opening } from './lead'
 import { phoneOf } from './phones'
 import { reason, wordsIn } from './reason'
 
@@ -33,15 +32,14 @@ export function turnOfArgument(
   }
 }
 
-function writeStart(couple: Couple, signs: readonly [Sign, Sign], opening: Opening): Line {
+function writeStart(couple: Couple, signs: readonly [Sign, Sign]): Line {
+  const how = { how: HOW.argument, ours: true }
   const names = hold(couple, { A: 0, B: 1 })
-  const again = opening.from === 'alike'
   if (signs[0] === signs[1]) {
-    const why = again ? WHY_ARGUMENT.againSame : WHY_ARGUMENT.same
     return {
       id: `argument.starts.${signs[0]}.both`,
       text: fill(STARTS.same, { b: bi(TEMPER[signs[0]].startBoth) }),
-      why: reason(why, { S: bi(SIGN_NAME[signs[0]]) }, 'sky'),
+      why: reason(WHY_ARGUMENT.same, { S: bi(SIGN_NAME[signs[0]]) }, 'sky', how),
     }
   }
   const trigger = (who: Who, korean: 0 | 1): Bi => {
@@ -55,7 +53,7 @@ function writeStart(couple: Couple, signs: readonly [Sign, Sign], opening: Openi
   return {
     id: `argument.starts.${signs.join('+')}`,
     text: wordsIn(inOne.en) <= MOST_WORDS_IN_ONE_SENTENCE ? inOne : fill(STARTS.twoLong, halves),
-    why: reason(again ? WHY_ARGUMENT.againTwo : WHY_ARGUMENT.two, holes, 'sky'),
+    why: reason(WHY_ARGUMENT.two, holes, 'sky', how),
   }
 }
 
@@ -66,11 +64,15 @@ function writeTells(couple: Couple): Argument['tells'] {
     return found ? [fill(found.phone.tell, hold(couple, { N: who, O: otherOf(who) }))] : []
   })
   if (!lines.length) return null
-  return { title: bi(TELLS_TITLE), lines, why: reason(WHY_PHONES.again, {}, 'sky') }
+  return {
+    title: bi(TELLS_TITLE),
+    lines,
+    why: reason(WHY_PHONES.again, {}, 'sky', { how: HOW.phonesAgain, ours: true }),
+  }
 }
 
 /** Null when Mars changed signs on one of the two birthdays and the time is missing. */
-export function writeArgument(couple: Couple, opening: Opening): Argument | null {
+export function writeArgument(couple: Couple): Argument | null {
   const turns = [turnOfArgument(couple, 0), turnOfArgument(couple, 1)] as const
   if (!turns[0] || !turns[1]) return null
   const signs = [couple.people[0].sky.Mars.sign, couple.people[1].sky.Mars.sign] as const
@@ -83,7 +85,7 @@ export function writeArgument(couple: Couple, opening: Opening): Argument | null
   const plain = ({ speaker, says, hears }: ArgumentTurn): ArgumentTurn => ({ speaker, says, hears })
   return {
     title: bi(ARGUMENT_TITLE[title]),
-    starts: writeStart(couple, signs, opening),
+    starts: writeStart(couple, signs),
     turns: [plain(turns[0]), plain(turns[1])],
     ends: [endFor(0), endFor(1)],
     tells: writeTells(couple),

@@ -3,6 +3,7 @@ import type { SiteLocale } from '@/components/site/links'
 import { DAY_FIELDS, dayArtSrc } from '@/lib/compatibility/couplePicture/fields'
 import type { CouplePersonView, CoupleReport, Why } from '@/lib/compatibility/coupleReport/types'
 import css from './report.module.css'
+import { COUPLE_WORDS } from './words'
 
 /** The two colours of a person's picture, for everything on the page that belongs to that person. */
 export function inColoursOf({ picture }: CouplePersonView): CSSProperties {
@@ -16,15 +17,23 @@ export const atStart = (text: string) => text.charAt(0).toUpperCase() + text.sli
 /** In quotation marks, and what is quoted inside gets the small ones. */
 export const quoted = (text: string) => `“${text.replace(/“/g, '‘').replace(/”/g, '’')}”`
 
-/** The small line under a sentence. "Why:" and "Our rule:" stand out, so nobody mixes them up. */
+/** The small line under a sentence, "Why:" in front. The old names wait one tap away. */
 export function Reason({ why, locale }: { why: Why; locale: SiteLocale }) {
   const text = [why.text[locale], why.odds?.text[locale]].filter(Boolean).join(' ')
   const end = text.slice(0, 14).indexOf(':') + 1
   return (
-    <p className={css.reason}>
-      <strong>{text.slice(0, end)}</strong>
-      {text.slice(end)}
-    </p>
+    <>
+      <p className={css.reason}>
+        <strong>{text.slice(0, end)}</strong>
+        {text.slice(end)}
+      </p>
+      {why.how && (
+        <details className={css.how}>
+          <summary>{COUPLE_WORDS[locale].how}</summary>
+          <p>{why.how[locale]}</p>
+        </details>
+      )}
+    </>
   )
 }
 
