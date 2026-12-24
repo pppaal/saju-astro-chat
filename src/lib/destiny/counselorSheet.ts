@@ -98,8 +98,8 @@ export function sheetBirthStamp(
 
 // ─── 태어난 부분 ───────────────────────────────────────────────────────────────────────
 
-/** 이름과 나이는 턴이 싣는다 — 여기는 태어난 날만. */
-function headLine(v: SheetView, lang: SheetLang): string {
+/** 이름과 나이는 턴이 싣는다 — 여기는 태어난 날만. 두 사람 사실지도 쓴다. */
+export function headLine(v: SheetView, lang: SheetLang): string {
   const { sex, birthDate, birthTime, birthTimeUnknown, birthCityUnknown } = v.person
   const who =
     sex === 'female'
@@ -349,7 +349,7 @@ const PLACE = {
   people: { en: 'with those closest', ko: '가까운 사람' },
   you: { en: 'with the self', ko: '본인' },
 } as const
-const LOVE_REASON: Readonly<Record<LoveYearSign, { en: string; ko: string }>> = {
+export const LOVE_REASON: Readonly<Record<LoveYearSign, { en: string; ko: string }>> = {
   partner: { en: "a partner's letter", ko: '짝의 글자' },
   tie: { en: "a join with the partner's place", ko: '배우자 자리와 합' },
   shake: { en: "a clash with the partner's place", ko: '배우자 자리와 충' },

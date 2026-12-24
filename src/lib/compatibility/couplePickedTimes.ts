@@ -226,7 +226,14 @@ export interface CouplePicks {
   /** 가장 좋은 해가 두 사람 모두 공망이고 sooner 도 없을 때, 공망이 아닌 다음으로 좋은 해. */
   instead: CoupleYearPick | null
   /** 두 해까지, 그 해 안에서 결혼식에 좋은 때와 피할 때. */
-  weddings: Array<{ year: number; best: PickedMonth[]; why: BestWhy; hard: PickedMonth[] }>
+  weddings: WeddingMonths[]
+}
+
+export interface WeddingMonths {
+  year: number
+  best: PickedMonth[]
+  why: BestWhy
+  hard: PickedMonth[]
 }
 
 /** 성별을 모르는 사람 — 배우자 십성은 성별로 정해지므로 세지 않는다. */
@@ -250,6 +257,37 @@ function withoutPartnerStar(t: CoupleYears, unknown: CouplePickOptions['sexUnkno
   }
 }
 
+/** 오늘 뒤에 시작하는 달만. */
+const monthsAhead = (
+  rows: readonly CoupleMonth[],
+  na: PeriodNatal,
+  nb: PeriodNatal,
+  today: string
+) =>
+  scoreCoupleMonths(
+    rows.filter((m) => m.from > today),
+    na,
+    nb
+  )
+
+/** 한 사주 해 안에서 결혼식에 좋은 때와 피할 때 — 적을 달이 없으면 null. */
+export function pickWeddingMonths(
+  year: number,
+  na: PeriodNatal,
+  nb: PeriodNatal,
+  today: string,
+  timeZone: string
+): WeddingMonths | null {
+  const months = monthsAhead(sajuYearMonths(year, timeZone), na, nb, today)
+  // 둘 다 공망인 달은 새 약속의 날로 권하지 않는다.
+  const usable = months.filter((m) => !(m.a.isVoid && m.b.isVoid))
+  const { best, why } = pickBestMonths(usable)
+  const all = pickBestMonths(months)
+  const skipped = all.why !== why || all.best.length !== best.length || all.best[0] !== best[0]
+  const hard = hardMonths(months)
+  return best.length || hard.length ? { year, best, why: skipped ? 'noVoid' : why, hard } : null
+}
+
 export function pickCoupleTimes(
   table: CoupleYears,
   today: string,
@@ -258,15 +296,7 @@ export function pickCoupleTimes(
 ): CouplePicks {
   const t = withoutPartnerStar(table, opts.sexUnknown)
   const [na, nb] = [t.a.period, t.b.period]
-  const ahead = (rows: readonly CoupleMonth[]) =>
-    na && nb
-      ? scoreCoupleMonths(
-          rows.filter((m) => m.from > today),
-          na,
-          nb
-        )
-      : []
-  const next = ahead(buildCoupleMonths(today, timeZone))
+  const next = na && nb ? monthsAhead(buildCoupleMonths(today, timeZone), na, nb, today) : []
 
   const isVoid = (n: PeriodNatal | undefined, branch?: string) =>
     !!n && !!branch && n.voidBranches.includes(branch)
@@ -298,16 +328,8 @@ export function pickCoupleTimes(
     ? [strongest[0], instead]
     : [...(sooner ? [sooner] : []), ...strongest].slice(0, 2)
   const weddings = focus.flatMap(({ row }) => {
-    const months = ahead(na && nb ? sajuYearMonths(row.year, timeZone) : [])
-    // 둘 다 공망인 달은 새 약속의 날로 권하지 않는다.
-    const usable = months.filter((m) => !(m.a.isVoid && m.b.isVoid))
-    const { best, why } = pickBestMonths(usable)
-    const all = pickBestMonths(months)
-    const skipped = all.why !== why || all.best.length !== best.length || all.best[0] !== best[0]
-    const hard = hardMonths(months)
-    return best.length || hard.length
-      ? [{ year: row.year, best, why: skipped ? 'noVoid' : why, hard }]
-      : []
+    const wedding = na && nb ? pickWeddingMonths(row.year, na, nb, today, timeZone) : null
+    return wedding ? [wedding] : []
   })
   return {
     months: {

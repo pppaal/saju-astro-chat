@@ -129,10 +129,7 @@ const sidesOf = (t: CoupleYears): ReadonlyArray<readonly [Who, LifeMap]> => [
   ['B', t.b],
 ]
 
-/**
- * 해마다 — 두 사람의 평생 지도(buildLifeMap 그대로)를 같은 해끼리 맞댄다. 점성만이고 한쪽의 하우스를 못
- * 실으면(출생 시각·장소 미상) 그쪽 칸은 나이와 생애 마디만 남는다.
- */
+/** 두 사람의 평생 지도(buildLifeMap 그대로) → 같은 해끼리 맞댄 표. */
 export async function buildCoupleYears(input: CoupleYearsInput): Promise<CoupleYears> {
   const mapOf = ({ chart, ...person }: CoupleYearsInput['a']) =>
     buildLifeMap(person, {
@@ -143,11 +140,22 @@ export async function buildCoupleYears(input: CoupleYearsInput): Promise<CoupleY
       chart,
     })
   const [a, b] = await Promise.all([mapOf(input.a), mapOf(input.b)])
+  return joinCoupleYears([a, input.a.birthDate], [b, input.b.birthDate])
+}
+
+/**
+ * 해마다 — 이미 만든 두 사람의 평생 지도와 생일을 같은 해끼리 맞댄다. 점성만이고 한쪽의 하우스를 못 실으면
+ * (출생 시각·장소 미상) 그쪽 칸은 나이와 생애 마디만 남는다.
+ */
+export function joinCoupleYears(
+  [a, birthA]: readonly [LifeMap, string],
+  [b, birthB]: readonly [LifeMap, string]
+): CoupleYears {
   const byA = new Map(a.years.map((y) => [y.year, y]))
   const byB = new Map(b.years.map((y) => [y.year, y]))
-  const blank = (person: LifeMapPerson, year: number): LifeYear => ({
+  const blank = (birthDate: string, year: number): LifeYear => ({
     year,
-    age: year - Number(person.birthDate.slice(0, 4)),
+    age: year - Number(birthDate.slice(0, 4)),
     from: `${year}-01-01`,
     through: `${year}-12-31`,
   })
@@ -158,8 +166,8 @@ export async function buildCoupleYears(input: CoupleYearsInput): Promise<CoupleY
   const rows = years
     .sort((x, y) => x - y)
     .map((year): CoupleYear => {
-      const ya = byA.get(year) ?? blank(input.a, year)
-      const yb = byB.get(year) ?? blank(input.b, year)
+      const ya = byA.get(year) ?? blank(birthA, year)
+      const yb = byB.get(year) ?? blank(birthB, year)
       return { year, stem: ya.stem, branch: ya.branch, a: ya, b: yb }
     })
     // 두 사람이 다 태어난 해부터.
