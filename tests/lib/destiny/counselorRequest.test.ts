@@ -87,8 +87,18 @@ describe('buildNextDaysLine — today and the seven days after it, ready to copy
       '[The next seven days] today Saturday, December 26 · tomorrow Sunday, December 27 · Monday, December 28 · Tuesday, December 29 · Wednesday, December 30 · Thursday, December 31 · Friday, January 1, 2027 · Saturday, January 2, 2027. From January 1, "next year" means 2028\n\n'
     )
     expect(buildNextDaysLine('2026-12-26', 'ko')).toBe(
-      "[다가올 7일] 오늘 12월 26일 토요일 · 내일 12월 27일 일요일 · 12월 28일 월요일 · 12월 29일 화요일 · 12월 30일 수요일 · 12월 31일 목요일 · 2027년 1월 1일 금요일 · 2027년 1월 2일 토요일. 1월 1일부터 '내년'은 2028년\n\n"
+      "[다가올 7일] 오늘 12월 26일 토요일 · 내일 12월 27일 일요일 · 12월 28일 월요일 · 12월 29일 화요일 · 12월 30일 수요일 · 12월 31일 목요일 · 2027년 1월 1일 금요일 · 2027년 1월 2일 토요일. 1월 1일부터 '내년'은 2028년. 다가오는 설날은 2027년 2월 7일 일요일\n\n"
     )
+  })
+  it('in Korean, the next Seollal or Chuseok within about ten weeks; never in English', () => {
+    const feast = (today: string) =>
+      /다가오는 (.+)\n\n$/.exec(buildNextDaysLine(today, 'ko'))?.[1] ?? ''
+    expect(feast('2027-02-07')).toBe('설날은 2월 7일 일요일')
+    expect(feast('2027-02-08')).toBe('')
+    expect(feast('2027-07-01')).toBe('')
+    expect(feast('2027-08-01')).toBe('추석은 9월 15일 수요일')
+    expect(feast('2027-11-20')).toBe('설날은 2028년 1월 27일 목요일')
+    expect(buildNextDaysLine('2027-02-01', 'en')).not.toMatch(/Seollal|Chuseok|[가-힣]/)
   })
   it('no year inside one year, and February ends on its own last day', () => {
     expect(buildNextDaysLine('2027-02-24', 'en')).toMatch(
