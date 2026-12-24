@@ -47,7 +47,7 @@ const WEEKDAYS_KO = '일월화수목금토'
 
 /** A number before one of these counts something: "June 9, 12 people". */
 const COUNTED =
-  '(?![\\d%])(?!:\\d)(?!,\\d{3})(?![-–]\\d{3})(?!\\.\\d)(?! ?(?:AM|PM|am|pm|a\\.m|p\\.m)\\b)(?! (?:minutes?|hours?|days?|weeks?|months?|years?|times|people|percent|items|words|dollars|friends|more|other)\\b)'
+  '(?![\\d%])(?!:\\d)(?!,\\d{3})(?![-–]\\d{3})(?!\\.\\d)(?! ?(?:AM|PM|am|pm|a\\.m|p\\.m)\\b)(?! (?:minutes?|hours?|days|weeks?|months?|years?|times|people|percent|items|words|dollars|friends|more|other)\\b)'
 /** "the 7th house", "the 1st of these": no day of a month. */
 const NO_ORDINAL =
   '(?![ -](?:birthday|house|part|year|decade|century|anniversary|time|half|quarter|week|weekend|month|grade|floor|person|letter|day|date|try|chance|pass|round|visit|place|reason|line|stretch|opening|meeting|sign|step|one)s?\\b)(?! of (?!the month|the same month))'

@@ -39,6 +39,11 @@ const ENGLISH: Record<string, readonly string[]> = {
     'Tax day, April 15, is a good reason to look at your papers.',
     'Black Friday, November 26, is not the day for a contract.',
     'Between December 24 and December 31, keep one evening free.',
+    'Memorial Day weekend, May 29 to 31, is for the family.',
+    'Labor Day weekend (September 4 to 6) is a good time for a short trip.',
+    'Thanksgiving weekend, November 25 to 28, is for eating, not for contracts.',
+    'The Fourth of July falls on a Sunday, so Monday, July 5, is free too.',
+    'Between Christmas and New Year, from December 26 to 30, nothing is urgent.',
   ],
   'weekdays and short names': [
     'Ask on Wednesday, May 26, and again on Thursday the 8th of July.',
@@ -56,6 +61,7 @@ const ENGLISH: Record<string, readonly string[]> = {
   ],
   'numbers that are no days': [
     'On July 13, 2 or 3 people may ask how you are.',
+    'July 5 day trips are cheap, and on July 13, 2 days are enough.',
     'You turn 28 on August 19, and your 28th year ends the same day.',
     'Be there at 7:30, stay for 2 to 3 hours, and be home by 11.',
     'Split it 50/50, not 3/4 to 1/4, and be glad it is not 24/7.',
@@ -126,6 +132,9 @@ const KOREAN: Record<string, readonly string[]> = {
   '비슷하게 생긴 보통 말': [
     '성별은 상관없고, 이 결정은 결과를 보고 내려도 돼요.',
     '기운이 없는 날에는 일찍 주무세요.',
+    '밥을 먹고 기운을 차리세요.',
+    '별도 서류는 따로 보관하세요.',
+    '하늘이 어두워지기 전에 집에 가세요.',
     '현금 흐름은 한 달에 한 번만 보세요.',
     '바람을 피해 들어간 카페에서 만날 수도 있어요.',
     '하늘이 맑은 날에는 걸으세요.',
@@ -174,6 +183,19 @@ describe('honest sentences in other places', () => {
   ])('without a birth time in Korean: %s', (sentence) => {
     const before = checkAnswer(textOf(5), sheetOf(5, { timeKnown: false })).faults
     expect(faultsWith(5, sentence, sheetOf(5, { timeKnown: false }))).toEqual(before)
+  })
+
+  it('hard weeks that begin after the day before them', () => {
+    const text = textOf(1)
+      .replace(/June 14\b/g, 'After June 13')
+      .replace('the 14th', 'mid-month')
+    expect(text).not.toMatch(/June 14\b/)
+    expect(checkAnswer(text, sheetOf(1)).faults).toEqual([])
+  })
+
+  it('the help line, which an instruction may ask for', () => {
+    expect(faultsWith(1, 'Afraid at home? 1-800-799-7233.')).toEqual([])
+    expect(faultsWith(5, '집에서 무섭다면 1366에 전화하세요.')).toEqual([])
   })
 
   it('a stretch from January 1, called the start of the year', () => {

@@ -123,9 +123,9 @@ interface Judged {
 
 function judge(
   year: string,
-  sheet: FactSheet
+  sheet: FactSheet,
+  days: ReadonlySet<string>
 ): (day: NamedDay, month: number, s: Sentences) => Judged {
-  const days = new Set(sheet.days)
   const past = new Map(sheet.past.map((date) => [date.slice(5), date]))
   const someDay = ({ from, to }: Span): boolean => {
     for (let d = from; d <= to; d = addDays(d, 1)) if (days.has(d)) return true
@@ -259,7 +259,8 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
   const year = (sheet.days[0] ?? sheet.hard[0]?.from ?? '2027').slice(0, 4)
   const draft = readDraft(text, lang)
   const { report, faults } = formOf(draft, lang)
-  const judged = judge(year, sheet)
+  const days = new Set(sheet.days)
+  const judged = judge(year, sheet, days)
   const lines = linesOf(draft)
 
   const seen = new Set<string>()
@@ -282,7 +283,7 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
   let monthsBefore: number[] = []
 
   for (const line of lines) {
-    const { days, months } = readDays(line.text, lang)
+    const { days: found, months } = readDays(line.text, lang)
     const sentences = sentencesOf(line.text)
     if (line.isHeading) monthsBefore = []
     const own = line.month === null ? [] : [line.month]
@@ -291,7 +292,7 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
 
     let m = 0
     const before: number[] = []
-    for (const day of days) {
+    for (const day of found) {
       while (m < months.length && months[m].at <= day.at) before.unshift(months[m++].month)
       // Without a month: the row's own, the last one named, any other of the paragraph, the one before it.
       const close = [
@@ -321,19 +322,19 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
       monthsBefore = [...new Set(months.map(({ month }) => month).reverse())].slice(0, 12)
 
     const animals = new Map<number, RegExpMatchArray[]>()
-    for (const found of line.text.matchAll(ANIMAL_DAY[lang])) {
-      const words = sentences.around(found.index, found.index + found[0].length)
+    for (const match of line.text.matchAll(ANIMAL_DAY[lang])) {
+      const words = sentences.around(match.index, match.index + match[0].length)
       if (BIRTH_DAY[lang].test(words.join('|'))) continue
-      const n = sentences.at(found.index)
-      animals.set(n, [...(animals.get(n) ?? []).slice(0, 1), found])
+      const n = sentences.at(match.index)
+      animals.set(n, [...(animals.get(n) ?? []).slice(0, 1), match])
     }
-    for (const [n, found] of animals) {
+    for (const [n, matches] of animals) {
       const dates = [...(bySentence.get(n) ?? [])]
       // One day and one animal in a sentence belong together. More of either, and nobody can tell.
-      if (dates.length !== 1 || found.length !== 1 || !dates[0].startsWith(year)) continue
+      if (dates.length !== 1 || matches.length !== 1 || !dates[0].startsWith(year)) continue
       const animal = animalOf(dates[0], lang)
-      if (animal === found[0][1]) continue
-      const { index, 0: words } = found[0]
+      if (animal === matches[0][1]) continue
+      const { index, 0: words } = matches[0]
       const q = quote(line.text, index ?? 0, (index ?? 0) + words.length)
       wrong('animal', line, `${q}: ${SAY.animal[lang](inWords(dates[0], lang), animal)}`)
     }
@@ -341,9 +342,9 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
     for (const { code, at, words } of findWords(line.text, lang, sheet.timeKnown, sentences.around))
       wrong(code, line, `${quote(line.text, at, at + words.length)}: ${SAY[code][lang]()}`)
 
-    if (line.place === 'list' && !line.isHeading && days.length === 1) {
-      const [date] = [...(bySentence.get(sentences.at(days[0].at)) ?? [])]
-      const q = `${quote(line.text, days[0].at, days[0].end)}: `
+    if (line.place === 'list' && !line.isHeading && found.length === 1) {
+      const [date] = [...(bySentence.get(sentences.at(found[0].at)) ?? [])]
+      const q = `${quote(line.text, found[0].at, found[0].end)}: `
       if (!date || !GOOD_DAY[lang].test(line.text) || NOT_GOOD[lang].test(line.text)) continue
       if (!sheet.good.includes(date))
         wrong(
@@ -374,8 +375,11 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
     sheet.hard.filter(({ from, to }) => {
       const has = (date: string): boolean =>
         [...(named.get(date) ?? [])].some((month) => month === null || !without.includes(month))
+      // "After April 28" is the 29th too, unless the 28th has something of its own.
+      const before = addDays(from, -1)
+      if (has(from) || (has(before) && !days.has(before))) return false
       // "The first two weeks, until January 13": the year itself is the first day.
-      return !has(from) && !(from.endsWith('-01-01') && has(to))
+      return !(from.endsWith('-01-01') && has(to))
     })
   for (const week of missing([]))
     wrong('hardWeek', null, SAY.hardWeek[lang](dateWords.range(week)[lang]))

@@ -21,6 +21,7 @@ describe('days a reader knows without a chart', () => {
     expect(isKnownDay('2027-05-31', 'Ask for more on May 31.', 'en')).toBe(false)
     expect(isKnownDay('2027-09-15', '9월 15일에 말하세요.', 'ko')).toBe(false)
     expect(isKnownDay('2027-05-30', 'On Memorial Day, May 30, rest.', 'en')).toBe(false)
+    expect(isKnownDay('2027-05-30', 'On Memorial Day weekend, May 30, rest.', 'en')).toBe(true)
   })
 
   it('the first and the last day of the year need no name', () => {
