@@ -168,6 +168,23 @@ describe('GET /api/admin/overview', () => {
       expect((await res.json()).error.code).toBe('FORBIDDEN')
     })
 
+    it('counts unused bought credits with the filter that spending uses', async () => {
+      setupHappyPath()
+      await GET(createRequest())
+      const wheres = vi
+        .mocked(prisma.bonusCreditPurchase.aggregate)
+        .mock.calls.map((c) => (c[0] as { where?: unknown }).where)
+      expect(wheres).toContainEqual({
+        stripePaymentId: { not: null },
+        remaining: { gt: 0 },
+        expired: false,
+        OR: [
+          { expiresAt: { gt: expect.any(Date) } },
+          { stripePaymentId: { not: null }, createdAt: { gt: expect.any(Date) } },
+        ],
+      })
+    })
+
     it('allows admin users', async () => {
       setupHappyPath()
       const res = await GET(createRequest())

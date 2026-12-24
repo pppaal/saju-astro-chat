@@ -29,6 +29,7 @@ import {
   kstStartOfDay,
   kstWindowStart,
 } from '@/lib/admin/businessDay'
+import { liveLotWhere } from '@/lib/credits/lotValidity'
 import { findPackRefunds } from '@/lib/admin/packRefunds'
 import { loadActiveToday } from '@/lib/admin/activeToday'
 
@@ -89,9 +90,8 @@ export const GET = withApiMiddleware(
           .aggregate({
             where: {
               stripePaymentId: { not: null },
-              expired: false,
-              expiresAt: { gt: now },
               remaining: { gt: 0 },
+              ...liveLotWhere(now),
             },
             _sum: { remaining: true },
           })

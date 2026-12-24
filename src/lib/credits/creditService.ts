@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { runWithConcurrency } from '@/lib/utils/concurrency'
+import { creditExpiresAt } from '@/lib/config/creditValidity'
+import { boughtPackCutoff, endedLotWhere, liveLotWhere } from './lotValidity'
 import type { Prisma } from '@prisma/client'
 
 // 크레딧 전용 모델 — 구독 플랜은 폐지됨. 신규 유저는 월간 무료 0,
@@ -78,8 +80,7 @@ export async function initializeUserCredits(userId: string) {
           userId,
           amount: SIGNUP_BONUS,
           remaining: SIGNUP_BONUS,
-          // 90일 만료 — addBonusCredits 의 기본과 동일.
-          expiresAt: new Date(now.getTime() + 90 * 86_400_000),
+          expiresAt: creditExpiresAt('signup', now),
           expired: false,
           source: 'signup',
           stripePaymentId: null,
@@ -316,9 +317,8 @@ export async function consumeBonusCreditsFromPurchasesInTx(
   const purchases = await tx.bonusCreditPurchase.findMany({
     where: {
       userId,
-      expired: false,
       remaining: { gt: 0 },
-      expiresAt: { gt: now },
+      ...liveLotWhere(now),
     },
     orderBy: { expiresAt: 'asc' },
     select: { id: true, remaining: true },
@@ -348,8 +348,7 @@ export async function consumeBonusCreditsFromPurchasesInTx(
       where: {
         id: purchase.id,
         remaining: { gte: toConsume },
-        expired: false,
-        expiresAt: { gt: now },
+        ...liveLotWhere(now),
       },
       data: { remaining: { decrement: toConsume } },
     })
@@ -421,9 +420,8 @@ export async function consumeBonusCreditOnceInTx(
   const purchase = await tx.bonusCreditPurchase.findFirst({
     where: {
       userId,
-      expired: false,
       remaining: { gt: 0 },
-      expiresAt: { gt: now },
+      ...liveLotWhere(now),
     },
     orderBy: [{ expiresAt: 'asc' }, { createdAt: 'asc' }],
     select: { id: true },
@@ -441,7 +439,7 @@ export async function consumeBonusCreditOnceInTx(
   // select 와 update 사이에 cron 이 끼어들면 remaining 가드만으로는 만료된
   // lot 을 또 차감(카운터 이중 차감)하게 된다. 두 update 모두 같은 트랜잭션 안.
   const purchaseUpdate = await tx.bonusCreditPurchase.updateMany({
-    where: { id: purchase.id, remaining: { gt: 0 }, expired: false, expiresAt: { gt: now } },
+    where: { id: purchase.id, remaining: { gt: 0 }, ...liveLotWhere(now) },
     data: { remaining: { decrement: 1 } },
   })
 
@@ -480,7 +478,7 @@ export async function consumeBonusCreditOnceInTx(
 }
 
 // 기간 갱신 (cron / 만료 진입 시) — 크레딧 전용이라 월간 충전은 없다.
-// 구매 크레딧(bonusCredits)은 자체 3개월 만료로 별도 관리되므로 여기서는
+// 구매 크레딧(bonusCredits)은 lot 별 expiresAt 으로 별도 관리되므로 여기서는
 // 기간만 다음 달로 넘겨 getUserCredits 의 리셋 루프만 방지한다(잔액 보존).
 // 보너스 크레딧 추가 (크레딧팩 구매 등)
 export async function addBonusCredits(
@@ -492,8 +490,8 @@ export async function addBonusCredits(
   await getUserCredits(userId)
 
   const now = new Date()
-  const expiresAt = new Date(now)
-  expiresAt.setMonth(expiresAt.getMonth() + 3) // 3개월 후 만료
+  // 유효기간은 지급 경로별 — SSOT: src/lib/config/creditValidity.ts.
+  const expiresAt = creditExpiresAt(source, now)
 
   // BonusCreditPurchase + UserCredits 업데이트를 하나의 transaction 으로.
   // 이전엔 두 op 사이에 실패하면 구매 기록은 있는데 잔액은 안 늘거나(반대)
@@ -596,9 +594,8 @@ export async function getValidBonusCredits(userId: string): Promise<number> {
   const validPurchases = await prisma.bonusCreditPurchase.findMany({
     where: {
       userId,
-      expired: false,
-      expiresAt: { gt: now },
       remaining: { gt: 0 },
+      ...liveLotWhere(now),
     },
     select: { remaining: true },
   })
@@ -622,9 +619,8 @@ export async function expireBonusCredits(retryBackoffMs: number = EXPIRY_RETRY_B
   // 차감하면 동시 cron 실행이 같은 stale 값을 둘 다 빼는 이중차감이 난다.
   const expirableUsers = await prisma.bonusCreditPurchase.findMany({
     where: {
-      expired: false,
-      expiresAt: { lte: now },
       remaining: { gt: 0 },
+      ...endedLotWhere(now),
     },
     select: { userId: true },
     distinct: ['userId'],
@@ -642,6 +638,7 @@ export async function expireBonusCredits(retryBackoffMs: number = EXPIRY_RETRY_B
         WHERE "userId" = ${uid}
           AND "expired" = false
           AND "expiresAt" <= ${now}
+          AND ("stripePaymentId" IS NULL OR "createdAt" <= ${boughtPackCutoff(now)})
           AND "remaining" > 0
         FOR UPDATE
       `

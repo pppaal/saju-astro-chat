@@ -11,6 +11,9 @@ vi.mock('@/lib/credits/creditService', () => ({
   resetAllExpiredCredits: vi.fn(),
   expireBonusCredits: vi.fn(),
 }))
+vi.mock('@/lib/credits/lotValidity', () => ({
+  writeFullEndOfBoughtPacks: vi.fn(async () => ({ extended: 0, endedEarly: 0 })),
+}))
 
 // 라우트는 시크릿 검증 전에 IP rate limit(5/min)을 건다. 실제 인메모리
 // 리미터를 그대로 두면 같은 IP 키를 쓰는 이 파일의 테스트 23개가 5회 이후
@@ -31,6 +34,8 @@ vi.mock('@/lib/logger', () => ({
 
 import { GET, POST } from '@/app/api/cron/reset-credits/route'
 import { resetAllExpiredCredits, expireBonusCredits } from '@/lib/credits/creditService'
+import { writeFullEndOfBoughtPacks } from '@/lib/credits/lotValidity'
+import { logger } from '@/lib/logger'
 import { rateLimit } from '@/lib/rateLimit'
 
 describe('/api/cron/reset-credits', () => {
@@ -62,6 +67,57 @@ describe('/api/cron/reset-credits', () => {
       // 한도 초과면 올바른 시크릿이어도 크레딧 작업이 실행되지 않는다.
       expect(expireBonusCredits).not.toHaveBeenCalled()
       expect(resetAllExpiredCredits).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Bought packs get their full time before anything ends', () => {
+    const run = () =>
+      GET(
+        new NextRequest('http://localhost:3000/api/cron/reset-credits', {
+          method: 'GET',
+          headers: { authorization: 'Bearer my-secret-key' },
+        })
+      )
+    beforeEach(() => {
+      process.env.CRON_SECRET = 'my-secret-key'
+      vi.mocked(expireBonusCredits).mockResolvedValue({
+        totalUsers: 0,
+        totalCreditsExpired: 0,
+        succeeded: 0,
+        failed: 0,
+      })
+    })
+
+    it('writes the longer end dates first, then ends what is over', async () => {
+      const order: string[] = []
+      vi.mocked(writeFullEndOfBoughtPacks).mockImplementationOnce(async () => {
+        order.push('extend')
+        return { extended: 2, endedEarly: 1 }
+      })
+      vi.mocked(expireBonusCredits).mockImplementationOnce(async () => {
+        order.push('expire')
+        return { totalUsers: 0, totalCreditsExpired: 0, succeeded: 0, failed: 0 }
+      })
+
+      const res = await run()
+
+      expect(res.status).toBe(200)
+      expect(order).toEqual(['extend', 'expire'])
+      expect((await res.json()).boughtPacks).toEqual({ extended: 2, endedEarly: 1 })
+      // Counts only: nobody is named in the log line.
+      const line = vi.mocked(logger.warn).mock.calls.find((c) => String(c[0]).includes('Bought'))
+      expect(line?.[1]).toEqual({ extended: 2, endedEarly: 1 })
+    })
+
+    it('goes on with the rest of the job when that step fails', async () => {
+      vi.mocked(writeFullEndOfBoughtPacks).mockRejectedValueOnce(new Error('timeout'))
+
+      const res = await run()
+
+      expect(res.status).toBe(200)
+      expect((await res.json()).boughtPacks).toBeNull()
+      expect(expireBonusCredits).toHaveBeenCalledTimes(1)
+      expect(logger.error).toHaveBeenCalled()
     })
   })
 

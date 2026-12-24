@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { expireBonusCredits } from '@/lib/credits/creditService'
+import { writeFullEndOfBoughtPacks } from '@/lib/credits/lotValidity'
 import { sweepExpiredIdempotency } from '@/lib/credits/sweepExpiredIdempotency'
 import { sweepDataRetention } from '@/lib/db/dataRetention'
 import { logger } from '@/lib/logger'
@@ -51,8 +52,16 @@ export async function GET(request: Request) {
       })
     }
 
-    // 만료된 보너스 크레딧 정리 (구매일로부터 3개월). 월간 충전 모델이 없으므로
-    // 옛 "월간 크레딧 리셋" 단계는 제거됨 (크레딧 = 구매/보너스 풀 단일).
+    // Bought packs carry their full end date before anything is marked as over. When this step
+    // fails the rest goes on: expireBonusCredits spares packs inside their full time by itself.
+    const boughtPacks = await writeFullEndOfBoughtPacks().catch((err: unknown) => {
+      logger.error('[Cron] Writing the full end date of bought packs failed', err)
+      return null
+    })
+    logger.warn('[Cron] Bought packs, end dates written / ended early:', boughtPacks)
+
+    // 만료된 크레딧 정리 (유효기간은 지급 경로별 — src/lib/config/creditValidity.ts). 월간 충전
+    // 모델이 없으므로 옛 "월간 크레딧 리셋" 단계는 제거됨 (크레딧 = 구매/보너스 풀 단일).
     logger.warn('[Cron] Starting bonus credit expiration...')
     const bonusResult = await expireBonusCredits()
     logger.warn('[Cron] Bonus credit expiration completed:', bonusResult)
@@ -70,6 +79,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       success: true,
       message: 'Credit maintenance completed',
+      boughtPacks,
       bonusExpiration: bonusResult,
       idempotencySweep: sweep,
       dataRetention: retention,

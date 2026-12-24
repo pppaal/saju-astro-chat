@@ -1,6 +1,7 @@
 // 🔄 Credit Refund Service - API 실패 시 크레딧 자동 환불
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
+import { liveLotWhere } from './lotValidity'
 
 export interface CreditRefundParams {
   userId: string
@@ -11,6 +12,18 @@ export interface CreditRefundParams {
   errorMessage?: string
   transactionId?: string
   metadata?: Record<string, unknown>
+}
+
+/**
+ * The lots a failed charge most likely came from, first one first. `lots` comes latest end first.
+ * Credits are spent from the lot that ends soonest, so a started lot that still holds credits was
+ * the last one in use; after those come the emptied lots, the one that ends latest first. A free
+ * lot given after a pack ends before it, so the end date alone does not say which was used last.
+ */
+function giveBackOrder<L extends { amount: number; remaining: number }>(lots: L[]): L[] {
+  const started = lots.filter((l) => l.remaining > 0 && l.remaining < l.amount).reverse()
+  const emptied = lots.filter((l) => l.remaining <= 0)
+  return [...started, ...emptied]
 }
 
 /**
@@ -69,8 +82,7 @@ export async function refundCredits(params: CreditRefundParams): Promise<boolean
           const candidates = await tx.bonusCreditPurchase.findMany({
             where: {
               userId,
-              expired: false,
-              expiresAt: { gt: now },
+              ...liveLotWhere(now),
               // 구매 amount 만큼 다 차 있는 행은 복원할 여지가 없음.
               // Prisma 는 컬럼 간 비교를 직접 지원하지 않아 client-side 에서
               // 필터 — N 은 보통 한 자릿수라 비용 문제 없음.
@@ -79,7 +91,7 @@ export async function refundCredits(params: CreditRefundParams): Promise<boolean
             select: { id: true, amount: true, remaining: true },
           })
 
-          for (const purchase of candidates) {
+          for (const purchase of giveBackOrder(candidates)) {
             if (remaining <= 0) break
             const capacity = purchase.amount - purchase.remaining
             if (capacity <= 0) continue

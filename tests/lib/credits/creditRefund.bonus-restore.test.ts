@@ -204,9 +204,12 @@ describe('creditRefund — bonus pool restoration (B2)', () => {
       reason: 'test',
     })
 
-    // findMany where: expired=false + expiresAt > now
+    // The same filter that spending uses (src/lib/credits/lotValidity.ts).
     const call = mockBonusFindMany.mock.calls[0][0]
     expect(call.where.expired).toBe(false)
-    expect(call.where.expiresAt).toEqual({ gt: expect.any(Date) })
+    expect(call.where.OR).toEqual([
+      { expiresAt: { gt: expect.any(Date) } },
+      { stripePaymentId: { not: null }, createdAt: { gt: expect.any(Date) } },
+    ])
   })
 })

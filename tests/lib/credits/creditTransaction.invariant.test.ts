@@ -95,6 +95,10 @@ function matchUser(row: UserCreditsRow, where: Record<string, unknown>): boolean
 
 function matchPurchase(row: PurchaseRow, where: Record<string, unknown>): boolean {
   for (const [k, v] of Object.entries(where)) {
+    if (k === 'OR') {
+      if (!(v as Record<string, unknown>[]).some((w) => matchPurchase(row, w))) return false
+      continue
+    }
     if (v && typeof v === 'object' && 'gt' in (v as Record<string, unknown>)) {
       const val = (row as Record<string, unknown>)[k]
       const gt = (v as { gt: number | Date }).gt

@@ -35,6 +35,7 @@ import {
 } from '@/lib/api/middleware'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
+import { liveLotWhere } from '@/lib/credits/lotValidity'
 import { findPackRefunds, PACK_REFUND_REASON_LABEL } from '@/lib/admin/packRefunds'
 import { TX_REASON_LABEL } from '@/lib/admin/ledgerLabels'
 import { kstDayKey } from '@/lib/admin/businessDay'
@@ -231,9 +232,8 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
             _sum: { remaining: true },
             where: {
               userId: id,
-              expired: false,
-              expiresAt: { gt: new Date() },
               remaining: { gt: 0 },
+              ...liveLotWhere(new Date()),
             },
           }),
           prisma.bonusCreditPurchase.count({ where: { userId: id } }),

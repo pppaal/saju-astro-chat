@@ -24,6 +24,7 @@ import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 import { CREDIT_PACKS, BASE_CREDIT_PRICE_KRW } from '@/lib/config/pricing'
+import { liveLotWhere } from '@/lib/credits/lotValidity'
 import { findPackRefunds, PACK_REFUND_REASON_LABEL, type PackRefund } from '@/lib/admin/packRefunds'
 import {
   BUSINESS_TZ_LABEL,
@@ -122,16 +123,15 @@ export const GET = withApiMiddleware(
             where: { stripePaymentId: null },
             _sum: { amount: true },
           }),
-          // 미사용 잔여 = 실제로 쓸 수 있는 lot(만료 표시 전 + 만료시각 전)만.
+          // 미사용 잔여 = 실제로 쓸 수 있는 lot 만(소비와 같은 필터, liveLotWhere).
           // 유료(환불 위험 부채)와 무료(보너스·추천·지급)를 나눠 홈의
-          // "미사용 구매 크레딧"(유료) 과 같은 정의를 쓴다. expiresAt 을 안 보면
-          // 만료 크론(15:00 UTC) 전까지 이미 만료된 lot 이 잔여로 남았다.
+          // "미사용 구매 크레딧"(유료) 과 같은 정의를 쓴다.
           prisma.bonusCreditPurchase.aggregate({
-            where: { ...paidWhere, expired: false, expiresAt: { gt: now } },
+            where: { ...paidWhere, ...liveLotWhere(now) },
             _sum: { remaining: true },
           }),
           prisma.bonusCreditPurchase.aggregate({
-            where: { stripePaymentId: null, expired: false, expiresAt: { gt: now } },
+            where: { stripePaymentId: null, ...liveLotWhere(now) },
             _sum: { remaining: true },
           }),
           prisma.bonusCreditPurchase.aggregate({

@@ -73,6 +73,15 @@ function setupAdmin() {
   vi.mocked(findPackRefunds).mockResolvedValue(new Map())
 }
 
+// The filter that spending uses (src/lib/credits/lotValidity.ts).
+const LIVE_LOT = {
+  expired: false,
+  OR: [
+    { expiresAt: { gt: expect.any(Date) } },
+    { stripePaymentId: { not: null }, createdAt: { gt: expect.any(Date) } },
+  ],
+}
+
 describe('GET /api/admin/revenue', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -290,14 +299,9 @@ describe('GET /api/admin/revenue', () => {
       .mock.calls.map((c) => (c[0] as any).where)
     expect(aggCalls[2]).toMatchObject({
       stripePaymentId: { not: null },
-      expired: false,
-      expiresAt: { gt: expect.any(Date) },
+      ...LIVE_LOT,
     })
-    expect(aggCalls[3]).toMatchObject({
-      stripePaymentId: null,
-      expired: false,
-      expiresAt: { gt: expect.any(Date) },
-    })
+    expect(aggCalls[3]).toMatchObject({ stripePaymentId: null, ...LIVE_LOT })
     // refunds 통계는 @/lib/admin/packRefunds(Stripe·관리자·셀프 환불) 기준.
     expect(data.refunds).toEqual({
       count: 0,

@@ -236,8 +236,15 @@ describe('GET /api/admin/users/[id]', () => {
       .mocked(prisma.bonusCreditPurchase.aggregate)
       .mock.calls.map((c) => c[0] as any)
       .find((a) => a._sum.remaining)
-    expect(validWhere.where).toMatchObject({ userId: 'u1', expired: false })
-    expect(validWhere.where.expiresAt.gt).toBeInstanceOf(Date)
+    // The filter that spending uses (src/lib/credits/lotValidity.ts).
+    expect(validWhere.where).toMatchObject({
+      userId: 'u1',
+      expired: false,
+      OR: [
+        { expiresAt: { gt: expect.any(Date) } },
+        { stripePaymentId: { not: null }, createdAt: { gt: expect.any(Date) } },
+      ],
+    })
   })
 
   it('marks refunded packs and labels refund ledger rows as refunds, not accruals', async () => {

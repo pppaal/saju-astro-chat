@@ -102,7 +102,7 @@ describe('GET /api/me/purchases', () => {
         createdAt: new Date(),
         amount: 40,
         remaining: 40,
-        expiresAt: null,
+        expiresAt: new Date(),
         expired: false,
         source: 'purchase',
       },
@@ -119,6 +119,33 @@ describe('GET /api/me/purchases', () => {
     expect(arg.where.userId).toBe('user_123')
     expect(arg.take).toBe(30)
     expect(arg.orderBy).toEqual({ createdAt: 'desc' })
+  })
+
+  it('a pack bought before the longer time began shows the end of its 12 months', async () => {
+    const row = {
+      id: 'p1',
+      createdAt: new Date('2026-11-05T10:00:00Z'),
+      amount: 12,
+      remaining: 12,
+      expiresAt: new Date('2027-02-05T10:00:00Z'),
+      expired: false,
+      source: 'purchase',
+      stripePaymentId: 'pi_1',
+    }
+    const gift = { ...row, id: 'g1', source: 'gift', stripePaymentId: null }
+    const refunded = { ...row, id: 'r1', expired: true, remaining: 0 }
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([row, gift, refunded] as any)
+
+    const { purchases } = (await (await GET(getReq())).json()).data
+
+    expect(purchases.map((p: { expiresAt: string }) => p.expiresAt.slice(0, 10))).toEqual([
+      '2027-11-05',
+      '2027-02-05',
+      '2027-02-05',
+    ])
+    // The payment id stays on the server.
+    expect(JSON.stringify(purchases)).not.toContain('pi_1')
+    expect(purchases[0]).not.toHaveProperty('stripePaymentId')
   })
 
   it('빈 결과도 정상 반환', async () => {

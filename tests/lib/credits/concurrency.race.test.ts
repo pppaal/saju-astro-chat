@@ -104,6 +104,10 @@ function p2002(): Error {
 
 function matchPurchase(row: PurchaseRow, where: Record<string, unknown>): boolean {
   for (const [k, v] of Object.entries(where)) {
+    if (k === 'OR') {
+      if (!(v as Record<string, unknown>[]).some((w) => matchPurchase(row, w))) return false
+      continue
+    }
     const val = (row as Record<string, unknown>)[k]
     if (v && typeof v === 'object') {
       const cond = v as Record<string, unknown>
