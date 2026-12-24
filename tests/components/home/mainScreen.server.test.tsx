@@ -4,7 +4,10 @@
  * @vitest-environment node
  */
 import { renderToString } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => {} }) }))
+
 import { MainScreen } from '@/components/home/MainScreen'
 import { I18nProvider } from '@/i18n/I18nProvider'
 

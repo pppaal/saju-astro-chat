@@ -5,6 +5,7 @@ import {
   forgetOnThisDevice,
   PERSONAL_KEYS,
 } from '@/lib/auth/clearClientCache'
+import { markBirthRouteFailed } from '@/components/birth/birthRouteFailure'
 
 // Regression: shared-device sign-out used to leave the service-worker
 // Cache Storage populated with user A's API responses and profile
@@ -165,7 +166,10 @@ describe('forgetOnThisDevice', () => {
     for (const key of [...PERSONAL_KEYS, ...ofTheDevice]) localStorage.setItem(key, 'x')
     sessionStorage.setItem('destinyChartData_abc', 'x')
     sessionStorage.setItem('tarot:interp:1', 'x')
+    sessionStorage.setItem('tarot:pendingPicks', 'x')
     sessionStorage.setItem('home', 'x')
+    markBirthRouteFailed('/calendar', '?date=1990-05-15&time=14:30&gender=female')
+    expect(JSON.stringify(sessionStorage)).toContain('1990-05-15')
     forgetOnThisDevice()
     expect(Object.keys(localStorage).sort()).toEqual([...ofTheDevice].sort())
     expect(Object.keys(sessionStorage)).toEqual(['home'])
@@ -175,6 +179,38 @@ describe('forgetOnThisDevice', () => {
     for (const key of PERSONAL_KEYS) localStorage.setItem(key, 'x')
     forgetOnThisDevice({ keepReadings: true })
     expect(Object.keys(localStorage)).toEqual(['tarot_saved_readings'])
+  })
+})
+
+describe('an answer that is still on its way', () => {
+  it('comes too late once the person was forgotten', async () => {
+    vi.resetModules()
+    const fresh = await import('@/lib/auth/clearClientCache')
+    const samePerson = fresh.samePersonAsNow()
+    expect(samePerson()).toBe(true)
+    fresh.forgetOnThisDevice()
+    expect(samePerson()).toBe(false)
+    expect(fresh.samePersonAsNow()()).toBe(true)
+  })
+})
+
+describe('from the tap on "Sign out" on', () => {
+  it('nothing is written any more, not even an answer to a later question', async () => {
+    vi.resetModules()
+    const fresh = await import('@/lib/auth/clearClientCache')
+    const before = fresh.samePersonAsNow()
+    await fresh.clearClientCacheAndSignOut(() => {
+      expect(before()).toBe(false)
+    })
+    expect(fresh.samePersonAsNow()()).toBe(false)
+  })
+
+  it('a sign-out that fails does not stop the page from working', async () => {
+    vi.resetModules()
+    const fresh = await import('@/lib/auth/clearClientCache')
+    const failed = fresh.clearClientCacheAndSignOut(() => Promise.reject(new Error('offline')))
+    await expect(failed).rejects.toThrow('offline')
+    expect(fresh.samePersonAsNow()()).toBe(true)
   })
 })
 

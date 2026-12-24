@@ -18,6 +18,8 @@
  *   gap immediately while the new SW rolls out.
  */
 
+import { DAY_BASIS_COOKIE } from '@/lib/datetime/dayBasisShared'
+
 export type ClearClientCacheResult = {
   /** Whether the Cache Storage API was available in this environment. */
   supported: boolean
@@ -83,6 +85,7 @@ export const PERSONAL_KEYS: readonly string[] = [
   'pending_chat:compat',
   'pending_chat:tarot',
   'checkout_return_url', // the page before paying: its address can hold a birthday and a question
+  'personaResult', // an old quiz result, still told to the counselor (useCounselorData.ts)
 ]
 
 /** The same for sessionStorage, where the names go on after these beginnings. */
@@ -93,16 +96,31 @@ const PERSONAL_SESSION_KEYS = [
   'tarot_restore_reading:', // src/lib/tarot/tarot-storage.ts
   'tarot:interp:', // tarot/[categoryName]/[spreadId]/page.tsx
   'tarot:recoverTurn:', // useTarotInterpretation.ts
+  'tarot:pendingPicks', // src/lib/tarot/pendingPicks.ts
+  'dp_birth_page_failed', // src/components/birth/birthRouteFailure.ts: the birthday of a page that failed
 ]
 
+let timesForgotten = 0
+let signingOut = false
+
 /**
- * Forgets everything in the two lists above, now and for good. `keepReadings`: they could not be moved to
+ * A question to our server can still be on its way when the person is forgotten, and its late answer must
+ * not write them back. Take this before asking, and call what it gives before writing the answer.
+ */
+export function samePersonAsNow(): () => boolean {
+  const before = timesForgotten
+  return () => !signingOut && timesForgotten === before
+}
+
+/**
+ * Forgets everything in the two lists above and the chosen clock, now and for good. `keepReadings`: they could not be moved to
  * the account, and there is no other copy.
  */
 export function forgetOnThisDevice({
   keepReadings = false,
 }: { keepReadings?: boolean } = {}): void {
   if (typeof window === 'undefined') return
+  timesForgotten += 1
   for (const key of PERSONAL_KEYS) {
     if (keepReadings && key === TAROT_READINGS_KEY) continue
     try {
@@ -120,6 +138,8 @@ export function forgetOnThisDevice({
   } catch {
     // The same.
   }
+  // "Count days where I was born": without that birth the days belong to where the visitor is.
+  document.cookie = `${DAY_BASIS_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
 }
 
 /** A sign-out does not wait longer than this for the readings. */
@@ -153,11 +173,18 @@ async function moveReadingsToAccount(): Promise<boolean> {
 export async function clearClientCacheAndSignOut(
   signOutFn: () => Promise<unknown> | unknown
 ): Promise<void> {
+  // From the tap until the next page is there: nothing about this person is written any more.
+  signingOut = true
   try {
     await clearClientCache()
     forgetOnThisDevice({ keepReadings: !(await moveReadingsToAccount()) })
   } catch {
     // Never let cache clearing block sign-out.
   }
-  await signOutFn()
+  try {
+    await signOutFn()
+  } catch (error) {
+    signingOut = false
+    throw error
+  }
 }

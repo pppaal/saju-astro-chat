@@ -60,7 +60,10 @@ const OTHER: StoredBirthInfo = {
 }
 
 function Sync() {
-  useBirthSync(() => {})
+  useBirthSync(
+    () => {},
+    () => {}
+  )
   return null
 }
 

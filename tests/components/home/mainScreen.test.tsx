@@ -7,7 +7,14 @@ import { signOut, useSession } from 'next-auth/react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { tracked } = vi.hoisted(() => ({ tracked: [] as string[] }))
+const { tracked, router } = vi.hoisted(() => ({
+  tracked: [] as string[],
+  router: { refresh: vi.fn() },
+}))
+vi.mock('next/navigation', async (orig) => ({
+  ...(await orig<typeof import('next/navigation')>()),
+  useRouter: () => router,
+}))
 vi.mock('@/lib/metrics/trackFunnel', async (orig) => ({
   ...(await orig<typeof import('@/lib/metrics/trackFunnel')>()),
   trackFunnel: (event: string) => tracked.push(event),
@@ -34,10 +41,12 @@ vi.mock('@/components/counselor/chat/BirthWindow', () => ({
 import { MainScreen, type MainScreenProps } from '@/components/home/MainScreen'
 import { HOME_WORDS } from '@/components/home/words'
 import { I18nProvider } from '@/i18n/I18nProvider'
-import { PERSONAL_KEYS, TODAY_ANSWER_KEY } from '@/lib/auth/clearClientCache'
+import { forgetOnThisDevice, PERSONAL_KEYS, TODAY_ANSWER_KEY } from '@/lib/auth/clearClientCache'
+import { markBirthRouteFailed } from '@/components/birth/birthRouteFailure'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { CREDIT_PACKS } from '@/lib/config/pricing'
 import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { writeBrowserCookie } from '@/lib/datetime/dayBasisShared'
 
 const KEY = 'destinypal:birthInfo:v1'
 const BIRTH = {
@@ -67,6 +76,7 @@ const ANSWER = {
 
 let asked: string[]
 let today: () => Promise<Response>
+let account: () => Promise<Response>
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
 const page = (props: Partial<MainScreenProps> = {}) => (
@@ -87,12 +97,15 @@ beforeEach(() => {
   tracked.length = 0
   asked = []
   today = async () => json({ success: true, data: { today: ANSWER } })
+  account = async () => json({ user: {} })
+  router.refresh.mockClear()
   vi.useFakeTimers({ now: new Date(2027, 0, 5, 9, 0), toFake: ['Date'] })
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       asked.push(url)
       if (url.startsWith('/api/calendar/today')) return today()
+      if (url === '/api/me/profile') return account()
       return json({ user: {} })
     })
   )
@@ -207,13 +220,25 @@ describe('somebody whose birthday is on this device', () => {
     }
   })
 
-  it('waits quietly, and without an answer it asks the plain question instead of showing an error', async () => {
-    let fail = (_: Error) => {}
-    today = () => new Promise((_ok, no) => (fail = no))
+  it.each<[string, () => Promise<Response>]>([
+    ['no network', () => Promise.reject(new Error('offline'))],
+    ['an error of the server', async () => json({}, 500)],
+    ['no day', async () => json({ data: {} })],
+    [
+      'a day without a sentence',
+      async () => json({ data: { today: { ...ANSWER, line: undefined } } }),
+    ],
+  ])('waits quietly, and with %s only the sentence becomes the plain question', async (_l, end) => {
+    let go = () => {}
+    today = () => new Promise((ok, no) => (go = () => void end().then(ok, no)))
     show()
     expect(words(0, 'back')).toBe('Tuesday, Jan 5Your daySee my calendar')
-    await act(async () => fail(new Error('offline')))
-    expect(words(0, 'back')).toBe('Tuesday, Jan 5Is today a good day for\u00a0you?See my calendar')
+    await act(async () => go())
+    // The same three parts, so the band keeps its height.
+    expect(words(0, 'back')).toBe(
+      'Tuesday, Jan 5Your dayIs today a good day for\u00a0you?See my calendar'
+    )
+    expect(document.querySelector('[data-f="back"] [data-waiting]')).toBeNull()
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -221,12 +246,15 @@ describe('somebody whose birthday is on this device', () => {
     for (const key of PERSONAL_KEYS) if (key !== KEY) localStorage.setItem(key, '{"mine":1}')
     localStorage.setItem('destinypal-consent', 'granted')
     sessionStorage.setItem('destinyChartData_1', 'mine')
+    markBirthRouteFailed('/calendar', '?date=1990-05-15&time=14:30&gender=female')
+    writeBrowserCookie('dp_basis', 'birth')
     show()
     await waitFor(() => expect(face()).toBe('back'))
     fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
     expect(face()).toBe('new')
     expect(Object.keys(localStorage)).toEqual(['destinypal-consent'])
     expect(sessionStorage.length).toBe(0)
+    expect(document.cookie).not.toContain('birth')
     const said = screen.getByText('Your details are gone from this device.')
     expect(said).toHaveAttribute('role', 'status')
     expect(document.activeElement).toBe(said)
@@ -264,14 +292,6 @@ describe('a member with a birthday in the account', () => {
     expect(screen.getByText('Birthday from your account.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
   })
-
-  it('signs out through the same door as the menu, which also clears the device', async () => {
-    localStorage.setItem(KEY, JSON.stringify(BIRTH))
-    show(MEMBER)
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-    await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/' }))
-    expect(localStorage.getItem(KEY)).toBeNull()
-  })
 })
 
 describe('addresses that open the birthday window', () => {
@@ -283,6 +303,9 @@ describe('addresses that open the birthday window', () => {
 
   it.each([
     ['/calendar', ['/calendar']],
+    ['/calendar?lang=en#today', ['/calendar?lang=en#today']],
+    ['/\t/other.example', []],
+    ['/\n\\other.example', []],
     ['//other.example/x', []],
     ['/\\other.example', []],
     ['https://other.example', []],
@@ -311,5 +334,100 @@ describe('the words', () => {
     expect(flat(HOME_WORDS.ko)).toHaveLength(flat(HOME_WORDS.en).length)
     for (const line of flat(HOME_WORDS.ko)) expect(line).toMatch(/[가-힣]|^2027$/)
     for (const line of flat(HOME_WORDS.en)) expect(line).not.toMatch(/[가-힣]/)
+  })
+})
+
+describe('when what the server said about a member is not true any more', () => {
+  const MEMBER = { visitor: { signedIn: true, accountStamp: 'old' } }
+  const inAccount = { birthDate: '1985-11-03', birthTime: '08:15', gender: 'male' }
+  const sessionIs = (status: string) =>
+    vi.mocked(useSession).mockReturnValue({ data: null, status } as never)
+  beforeEach(() => sessionIs('authenticated'))
+
+  it('the birthday was changed on another page: the server is asked again, once', async () => {
+    account = async () => json({ user: inAccount })
+    show(MEMBER)
+    await waitFor(() => expect(localStorage.getItem(KEY)).toContain('1985-11-03'))
+    expect(router.refresh).not.toHaveBeenCalled()
+    cleanup()
+    // The Back button brings the old page, with the old stamp.
+    account = async () => json({ user: { ...inAccount, birthDate: '1986-12-04' } })
+    const { rerender } = show(MEMBER)
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1))
+    const before = asked.length
+    rerender(page({ visitor: { signedIn: true, accountStamp: 'new' } }))
+    await waitFor(() => expect(asked.length).toBe(before + 1))
+    expect(asked.at(-1)).toMatch(/^\/api\/calendar\/today/)
+    expect(router.refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('the birthday was deleted: the first face comes back', async () => {
+    const { rerender } = show(MEMBER)
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(1))
+    rerender(page({ visitor: { signedIn: true, accountStamp: '' } }))
+    expect(face()).toBe('new')
+  })
+
+  it('signed out in another tab: the server is asked again, and the first face comes back', async () => {
+    account = async () => json({ user: inAccount })
+    const { rerender } = show(MEMBER)
+    await waitFor(() => expect(localStorage.getItem(KEY)).toContain('1985-11-03'))
+    router.refresh.mockClear()
+    // The other tab emptied the device, and the session is gone.
+    localStorage.clear()
+    sessionIs('unauthenticated')
+    rerender(page(MEMBER))
+    expect(router.refresh).toHaveBeenCalledTimes(1)
+    rerender(page())
+    expect(face()).toBe('new')
+    expect(screen.getByText(HOME_WORDS.en.signIn)).toBeTruthy()
+  })
+})
+
+describe('answers that come after the person was forgotten', () => {
+  const late = () => {
+    let come = (_: Response) => {}
+    const answer = new Promise<Response>((ok) => (come = ok))
+    return { answer, come }
+  }
+
+  it('a day that was asked for before a sign-out in the menu is not kept', async () => {
+    localStorage.setItem(KEY, JSON.stringify(BIRTH))
+    const { answer, come } = late()
+    today = () => answer
+    show()
+    forgetOnThisDevice()
+    await act(async () => come(json({ data: { today: ANSWER } })))
+    expect(Object.keys(localStorage)).toEqual([])
+  })
+
+  // Last in this file: from here on this page is being left, as in a browser.
+  it('"Sign out" while the account is still being read leaves the device empty', async () => {
+    vi.mocked(useSession).mockReturnValue({ data: null, status: 'authenticated' } as never)
+    localStorage.setItem(KEY, JSON.stringify(BIRTH))
+    const [profile, day] = [late(), late()]
+    account = () => profile.answer
+    today = () => day.answer
+    show({ visitor: { signedIn: true, accountStamp: 'a1b2c3' } })
+    vi.mocked(signOut).mockClear()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await act(async () => {
+      profile.come(
+        json({
+          user: {
+            name: 'Sample One',
+            birthDate: '1990-05-15',
+            birthTime: '14:30',
+            gender: 'female',
+          },
+        })
+      )
+      day.come(json({ data: { today: ANSWER } }))
+    })
+    // The same door as in the menu.
+    await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/' }))
+    await act(async () => {})
+    expect(Object.keys(localStorage)).toEqual([])
+    expect(asked.filter((url) => url === '/api/me/profile')).toHaveLength(1)
   })
 })

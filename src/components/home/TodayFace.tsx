@@ -19,23 +19,16 @@ export function TodayFace() {
   return (
     <>
       <p className={styles.day}>{homeDate(known?.date ?? day, locale)}</p>
-      {today === 'none' ? (
-        <h2>{w.line}</h2>
-      ) : (
-        <>
-          <h2>{known?.title ?? w.waiting}</h2>
-          <p
-            className={
-              known && known.line.length > LONG_LINE
-                ? `${styles.line} ${styles.lineLong}`
-                : styles.line
-            }
-            data-waiting={known ? undefined : ''}
-          >
-            {known ? wholeDate(known.line) : null}
-          </p>
-        </>
-      )}
+      <h2>{known?.title ?? w.waiting}</h2>
+      <p
+        className={
+          known && known.line.length > LONG_LINE ? `${styles.line} ${styles.lineLong}` : styles.line
+        }
+        data-waiting={today ? undefined : ''}
+      >
+        {/* Without an answer the plain question takes the place of the sentence, and nothing moves. */}
+        {known ? wholeDate(known.line) : today && w.line}
+      </p>
       <p className={styles.go}>
         <Go>{w.see}</Go>
       </p>

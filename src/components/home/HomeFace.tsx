@@ -11,7 +11,10 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useSession } from 'next-auth/react'
+import { useRouter } from 'next/navigation'
 import { getStoredBirthInfo, type StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
+import { preloadSiteFonts } from '@/components/site/fonts'
 import { LoadPageAgain, lazyWindow } from '@/components/site/lazyWindow'
 import type { SiteLocale } from '@/components/site/links'
 import { clearClientCache, forgetOnThisDevice } from '@/lib/auth/clearClientCache'
@@ -54,10 +57,22 @@ export function useHome(): HomeState {
   return home
 }
 
-/** Our own addresses only: '//other.site' and '/\other.site' leave the site. */
+/**
+ * Our own addresses only. The browser decides, because it reads more than one spelling as another site:
+ * '//other.site', '/\other.site', and the same with a tab or a line break inside.
+ */
 function ownPath(next: string | null): string | null {
-  return next && next.startsWith('/') && !/^\/[/\\]/.test(next) ? next : null
+  if (!next?.startsWith('/')) return null
+  try {
+    const url = new URL(next, window.location.origin)
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : null
+  } catch {
+    return null
+  }
 }
+
+/** The birthday in the account that belongs to the last stamp of the server. */
+let told = { stamp: '', birth: '' }
 
 export interface HomeFaceProps {
   locale: SiteLocale
@@ -82,6 +97,9 @@ export function HomeFace({
   nonce,
   children,
 }: HomeFaceProps) {
+  // SitePage asks for the two fonts as well, but from a server component, and that wish reaches the browser
+  // only with the scripts. From here it stands at the top of the page, so the words are not drawn twice.
+  preloadSiteFonts()
   const [accountStamp, setAccountStamp] = useState(stamp)
   const [face, setFace] = useState<Face>(stamp ? 'back' : 'new')
   const [birth, setBirth] = useState<StoredBirthInfo | null>(null)
@@ -89,6 +107,21 @@ export function HomeFace({
   const [day, setDay] = useState(serverDay)
   const [removed, setRemoved] = useState(false)
   const [windowOpen, setWindowOpen] = useState(false)
+
+  // The Back button can bring an old page with what the server said then, and the visitor can have signed
+  // out in another tab. Then the server is asked again, and what it says now counts.
+  const { refresh } = useRouter()
+  useEffect(() => setAccountStamp(stamp), [stamp])
+  const session = useSession().status
+  const wasIn = useRef(false)
+  useEffect(() => {
+    if (session === 'authenticated') wasIn.current = true
+    // Without a network the session looks empty too, and asking would only lose the page.
+    else if (session === 'unauthenticated' && wasIn.current && navigator.onLine) {
+      wasIn.current = false
+      refresh()
+    }
+  }, [session, refresh])
 
   // On a shared phone the birthday on the device may be somebody else's. When the account has one, that of
   // the device counts only after the two were compared (useBirthSync).
@@ -130,7 +163,15 @@ export function HomeFace({
     useCallback((info) => {
       compared.current = true
       setBirth(info)
-    }, [])
+    }, []),
+    useCallback(
+      (account) => {
+        const changed = told.stamp === stamp && told.birth !== account
+        told = { stamp, birth: account }
+        if (stamp && (!account || changed)) refresh()
+      },
+      [stamp, refresh]
+    )
   )
 
   useEffect(() => {

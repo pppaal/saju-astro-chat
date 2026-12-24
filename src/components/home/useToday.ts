@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { buildReportBirthQuery } from '@/app/(main)/birthInfoStorage'
 import type { TodayAnswer } from '@/components/calendar/fortune/todayAnswer'
-import { TODAY_ANSWER_KEY } from '@/lib/auth/clearClientCache'
+import { samePersonAsNow, TODAY_ANSWER_KEY } from '@/lib/auth/clearClientCache'
 import { DAY_BASIS_COOKIE, deviceTimeZone, readBrowserCookie } from '@/lib/datetime/dayBasisShared'
 import { useHome } from './HomeFace'
 
@@ -56,6 +56,7 @@ export function useToday(): Today {
       return
     }
     setAnswer({ of, today: null })
+    const samePerson = samePersonAsNow()
     const stop = new AbortController()
     let left = false
     const clock = setTimeout(() => stop.abort(), WAIT_MS)
@@ -69,9 +70,9 @@ export function useToday(): Today {
         if (!res.ok) throw new Error(String(res.status))
         const body = (await res.json()) as { data?: { today?: TodayAnswer } }
         const today = body.data?.today
-        if (!today?.title) throw new Error('empty')
+        if (!today?.title || !today.line) throw new Error('empty')
         if (left) return
-        if (!bornClock && today.date === day) keep(of, today)
+        if (!bornClock && today.date === day && samePerson()) keep(of, today)
         setAnswer({ of, today })
       })
       .catch(() => {

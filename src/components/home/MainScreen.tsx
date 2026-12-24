@@ -95,7 +95,8 @@ export function MainScreen({ locale, visitor, day, yearOpen, nonce }: MainScreen
                 <Go>{w.calendar.start}</Go>
               </p>
             </div>
-            <div className={styles.words} data-f="back">
+            {/* The answer comes a moment later. A screen reader says it when it is there. */}
+            <div className={styles.words} data-f="back" aria-live="polite">
               <TodayFace />
             </div>
             <Drawing of="calendar" first />
