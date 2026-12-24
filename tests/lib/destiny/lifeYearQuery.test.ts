@@ -289,6 +289,48 @@ describe('mentionedMonths', () => {
     expect(at('2026-12-26', 2031)('And 3/15?')).toEqual(['2031-3'])
   })
 
+  it('a date right after the thing it belongs to, and with room around the slash', () => {
+    for (const [t, want] of [
+      ['Baby is due 6/7', '2027-6'],
+      ['Surgery 2/9, should I worry?', '2027-2'],
+      ['Wedding 10/10', '2027-10'],
+      ['Party 7/4', '2027-7'],
+      ['Wedding 5/1 or party 5/8, which is luckier?', '2027-5'],
+      ['Interview 1/5 then a flight 1/9', '2027-1'],
+      ['The movers come 1/2', '2027-1'],
+      ['Mom is coming 1/8', '2027-1'],
+      ['3 / 15', '2027-3'],
+      ['Is 3 / 5 good?', '2027-3'],
+      ['3 / 15 / 2027 ok?', '2027-3'],
+    ] as const)
+      expect(mon(t), t).toEqual([want])
+  })
+
+  it('9/11 is a date only where somebody looks ahead', () => {
+    for (const t of [
+      'Is 9/11 a good day to sign?',
+      'How about 9/11?',
+      'Will 9/11 work for the move?',
+      'Should we fly on 9/11',
+      '9/11은 어때요?',
+      'Party 9/11, is that ok?',
+    ])
+      expect(mon(t), t).toEqual(['2027-9'])
+    expect(mon('Signing on 9/11/2027')).toEqual(['2027-9'])
+    for (const t of [
+      'Since 9/11 my family changed',
+      'My dad was a firefighter on 9/11',
+      '9/11 happened when I was a kid',
+      '9/11 made me afraid of flying',
+      'I lost my uncle on 9/11. Will I find peace?',
+      'What happened on 9/11?',
+      'I still think about 9/11 every day',
+      'the 9/11 attacks',
+      '9/11 테러 이후로 힘들어요',
+    ])
+      expect(mon(t), t).toEqual([])
+  })
+
   it('numbers with a slash that are no date: fractions, scores, a birthday, no such day', () => {
     for (const t of [
       'I work 24/7',
@@ -310,6 +352,9 @@ describe('mentionedMonths', () => {
       'Is 2/30 good?',
       'Somewhere from 3/15 to 4/20',
       '2/3 정도 끝났어요',
+      '8/10 would recommend',
+      '3/4 time feels right for this song',
+      'The rooms are 3 / 4 full',
       'https://example.com/3/15',
     ])
       expect(mon(t), t).toEqual([])

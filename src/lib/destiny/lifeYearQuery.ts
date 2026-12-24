@@ -502,24 +502,35 @@ const BIRTH_BEFORE =
 const BIRTH_AFTER = /^\s*(?:\d{1,2}\s*일\s*)?(?:생|출생|에?\s*태어)/
 
 /**
- * 숫자 날짜 — 미국식으로 달이 먼저다: '3/15', '3/15/27', '3/15/2027'. 주소·금액의 일부가 아닐 때만.
+ * 숫자 날짜 — 미국식으로 달이 먼저다: '3/15', '3 / 15', '3/15/27', '3/15/2027'. 주소·금액의 일부가 아닐 때만.
  * 날이 13 이상이면 날짜고, 12 이하면 분수나 점수('1/2 of', '7/10')로도 읽히니 날짜 자리일 때만 받는다.
  */
 const SLASH_DATE = new RegExp(
-  `(?<![\\d./$€£₩])(0?[1-9]|1[0-2])\\/(0?[1-9]|[12]\\d|3[01])(?:\\/(${YEAR4}|\\d{2}))?(?![\\d/]|\\.\\d)`,
+  `(?<![\\d./$€£₩])(0?[1-9]|1[0-2])\\s?\\/\\s?(0?[1-9]|[12]\\d|3[01])(?:\\s?\\/\\s?(${YEAR4}|\\d{2}))?(?![\\d/]|\\.\\d)`,
   'g'
 )
 /** 날이 몇이든 치수나 몫 — '3/16 inch', '1/3 of my salary'('3/5 of next year' 는 날짜다). */
 const SIZE_AFTER =
   /^\s*(?:%|(?:an?\s+)?(?:cups?|inch(?:es)?|miles?|pounds?|lbs?)\b|of\b(?!\s+(?:next|this|last)\s+year|\s+(?:19|20|21)\d{2}))/i
-/** 날이 12 이하일 때만 분수·점수 — '1/2 the price', '3/4 done', '2/3 정도'. */
+/** 날이 12 이하일 때만 분수·점수 — '1/2 the price', '3/4 done', '8/10 would recommend', '2/3 정도'. */
 const SHARE_AFTER =
-  /^\s*(?:"|″|(?:done|full|empty|way|off|odds|stars?|points?|hours?)\b|an?\s+(?:hour|day|week|month|year)\b(?!\s+to\b)|the\s+(?:price|cost|size|time|work|money|pay|rent|way|amount)\b|정도|만큼|이상|이하|씩|의)/i
-/** 날짜 자리 — 앞이 문장 처음·'on'·'until'·요일·다른 날짜거나, 뒤가 '?'·시각·다른 날짜·'에/은/까지'. */
+  /^\s*(?:"|″|(?:done|full|empty|way|off|odds|stars?|points?|hours?|time|would\s+recommend)\b|an?\s+(?:hour|day|week|month|year)\b(?!\s+to\b)|the\s+(?:price|cost|size|time|work|money|pay|rent|way|amount)\b|정도|만큼|이상|이하|씩|의)/i
+/** 날짜 자리 — 앞이 문장 처음·'on'·'until'·'due'·'wedding'·요일·다른 날짜거나, 뒤가 '?'·시각·다른 날짜·'에/은/까지'. */
 const DATE_SPOT_BEFORE =
-  /(?:^|[.?!:;(\n])\s*$|(?:^|[^a-z])(?:on|by|until|till|since|before|after|from|to|through|between|is|was|about|around|for|this|next|last|and|or|vs\.?|versus|(?:sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?|dates?|days?)[\s,]+(?:the\s+)?$|[-–~,&]\s*$/i
+  /(?:^|[.?!:;(\n])\s*$|(?:^|[^a-z])(?:on|by|until|till|since|before|after|from|to|through|between|is|was|about|around|for|this|next|last|and|or|vs\.?|versus|due|wedding|party|surgery|interview|appointment|flight|trip|deadline|com(?:es?|ing)|(?:sun|mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?)(?:day)?|dates?|days?)[\s,]+(?:the\s+)?$|[-–~,&]\s*$/i
 const DATE_SPOT_AFTER =
   /^\s*(?:\?|(?:at|or|to|through|until)\s+\d|of\s+(?:next|this|last|\d{4})\b|[-–~]\s*\d|(?:에|까지|부터|은|는|날|일)(?![가-힣])|(?:에|까지|부터|은|는|이후|이전|어때|괜찮))/i
+
+/** 9/11 은 2001년의 그날일 때가 많다 — 앞날을 묻는 문장에서만 날짜다('Is 9/11 a good day to sign?'). */
+const THAT_DAY = /\b(?:since|made|attacks?|terror\w*|towers?|survivors?)\b|테러|사건|참사/i
+function asksOfSeptember11(text: string, at: number): boolean {
+  const own = sentenceAt(text, at)
+  const asks =
+    /^[^.?!\n]*\?/.test(text.slice(at)) ||
+    /\b(?:should|can|could)\b/i.test(own) ||
+    ASKS_AHEAD.test(own)
+  return asks && !THAT_DAY.test(own) && !ASKS_PAST.test(own) && own.search(PAST_VERB) < 0
+}
 
 interface MonthHit {
   at: number
@@ -641,10 +652,12 @@ function monthHits(
     const after = text.slice(at + m[0].length)
     const isDate =
       !!m[3] ||
-      (!SIZE_AFTER.test(after) &&
-        (day > 12 ||
-          (!SHARE_AFTER.test(after) &&
-            (DATE_SPOT_BEFORE.test(beforeOf(at)) || DATE_SPOT_AFTER.test(after)))))
+      (month === 9 && day === 11
+        ? asksOfSeptember11(text, at)
+        : !SIZE_AFTER.test(after) &&
+          (day > 12 ||
+            (!SHARE_AFTER.test(after) &&
+              (DATE_SPOT_BEFORE.test(beforeOf(at)) || DATE_SPOT_AFTER.test(after)))))
     // 2월 30일 같은 날은 없다(2월 29일은 해를 모르니 받는다).
     if (!isDate || day > new Date(Date.UTC(2000, month, 0)).getUTCDate()) continue
     add(m, { month, ...(m[3] ? { year: fullYear(m[3], today.year) } : {}) })
