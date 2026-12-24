@@ -34,8 +34,8 @@ vi.mock('@/i18n/I18nProvider', () => ({
 }))
 vi.mock('@/components/ErrorBoundary', () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  ChatErrorFallback: () => null,
 }))
+vi.mock('@/components/counselor/ChatErrorFallback', () => ({ ChatErrorFallback: () => null }))
 vi.mock('@/components/ui/CreditBadge', () => ({ default: () => null }))
 vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ error: vi.fn() }) }))
 vi.mock('@/components/destiny-map/CounselorSidebar', () => ({ default: () => null }))

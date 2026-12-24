@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react'
 import { useRef } from 'react'
 import fs from 'fs'
@@ -51,6 +51,17 @@ describe('useBottomOverlay', () => {
     unmount()
     expect(flag()).toBeNull()
     expect(height()).toBe('')
+  })
+
+  // The consent card is 93.17 px high at 1440 × 900 (three lines of 22.4 px). Rounded to the nearest
+  // pixel, the question box stood 0.17 px under it.
+  it('rounds a height with a fraction up, so that nothing ends under the card', () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockReturnValue(new DOMRect(0, 0, 720, 93.17))
+    render(<Overlay visible height={93} bottom={20} />)
+    expect(height()).toBe('114px')
+    expect(reserve()).toBe('114px')
+    rect.mockRestore()
   })
 
   it('publishes nothing while hidden and clears when it hides', () => {
@@ -206,9 +217,9 @@ describe('bottom cards step aside while typing in the home composer', () => {
 
   // 두 안내는 같은 자리(화면 아래)에 뜬다 — 같이 뜨면 쿠키 배너가 설치 안내의
   // "나중에"/닫기 버튼을 덮었다. 동의 배너가 먼저, 설치 안내는 그동안 기다린다.
-  it('shows one bottom card at a time: the install card waits for the cookie banner', () => {
+  it('shows one bottom card at a time: every other card waits for the cookie banner', () => {
     expect(css).toMatch(
-      /html:has\(\[data-bottom-card='consent'\]\) \[data-bottom-card='install'\]\s*{\s*display:\s*none;/
+      /html:has\(\[data-bottom-card='consent'\]\) \[data-bottom-card\]:not\(\[data-bottom-card='consent'\]\)\s*{\s*display:\s*none;/
     )
   })
 })

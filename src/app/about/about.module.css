@@ -1,7 +1,0 @@
-/* Layout only. The looks come from src/components/site. */
-.start {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--site-gap-3) var(--site-gap-4);
-}

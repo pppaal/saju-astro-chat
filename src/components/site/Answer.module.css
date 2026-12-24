@@ -1,0 +1,5 @@
+/* Used by Answer only. A line that is one link is as tall as a fingertip. */
+.whole {
+  display: inline-block;
+  padding-block: 8px;
+}

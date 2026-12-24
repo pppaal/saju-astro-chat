@@ -13,6 +13,7 @@ import { signIn } from 'next-auth/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { EMAIL_CODE_PROVIDER_ID } from '@/lib/auth/emailCode/config'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
+import type { LoginLook } from './loginLooks'
 
 const REQUEST_URL = '/api/auth/email-code/request'
 const DEFAULT_COOLDOWN_SECONDS = 30
@@ -23,7 +24,7 @@ const EMAIL_SHAPE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/
 interface EmailCodeLoginProps {
   locale: 'ko' | 'en'
   callbackUrl: string
-  variant: 'dark' | 'light'
+  look: LoginLook
   /** true = 인앱 브라우저 등에서 주 로그인 수단(처음부터 펼침·채운 버튼). */
   primary: boolean
   /** 약관 동의 확인 — 미동의면 패널이 동의 칸을 강조하고 false. */
@@ -116,12 +117,11 @@ function resolveTarget(url: string | null | undefined, fallback: string): string
 export default function EmailCodeLogin({
   locale,
   callbackUrl,
-  variant,
+  look,
   primary,
   requireConsent,
 }: EmailCodeLoginProps) {
   const isKo = locale === 'ko'
-  const isLight = variant === 'light'
   const c = copyFor(isKo)
   const idBase = useId()
   const emailId = `${idBase}-email`
@@ -243,39 +243,12 @@ export default function EmailCodeLogin({
     }
   }
 
-  const inputClass =
-    'w-full rounded-lg px-3 py-2.5 text-[16px] outline-none transition-shadow focus-visible:ring-2 ' +
-    (isLight
-      ? 'border border-stone-300 bg-white text-stone-900 placeholder:text-stone-400 focus-visible:ring-violet-500/60'
-      : 'border border-white/20 bg-white/[0.06] text-white placeholder:text-white/40 focus-visible:ring-white/50')
-  const primaryBtnClass =
-    'flex w-full items-center justify-center rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ' +
-    (isLight
-      ? 'bg-violet-600 text-white hover:bg-violet-700'
-      : 'bg-violet-500 text-white hover:bg-violet-400')
-  const secondaryBtnClass =
-    'flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ' +
-    (isLight
-      ? 'border border-stone-300 text-stone-800 hover:bg-black/[0.04]'
-      : 'border border-white/25 text-white/90 hover:bg-white/[0.06]')
-  const linkBtnClass =
-    'text-[12px] font-medium underline underline-offset-2 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-60 ' +
-    (isLight ? 'text-sky-700' : 'text-cyan-300')
-  const labelClass =
-    'mb-1 block text-[12px] font-medium ' + (isLight ? 'text-stone-700' : 'text-white/80')
-  const mutedClass = 'text-[12px] leading-relaxed ' + (isLight ? 'text-stone-600' : 'text-white/75')
-  const errorClass =
-    'rounded-md px-3 py-2 text-[12px] ' +
-    (isLight
-      ? 'border border-red-300 bg-red-50 text-red-700'
-      : 'border border-red-400/20 bg-red-500/10 text-red-200')
-
   if (!expanded) {
     return (
       <button
         type="button"
         onClick={() => setExpanded(true)}
-        className={secondaryBtnClass}
+        className={look.open}
         data-testid="email-code-open"
       >
         <svg viewBox="0 0 24 24" width={16} height={16} fill="none" aria-hidden="true">
@@ -288,8 +261,8 @@ export default function EmailCodeLogin({
   }
 
   return (
-    <div className="flex flex-col gap-2.5" data-testid="email-code-login">
-      {primary && step === 'email' && <p className={mutedClass}>{c.primaryHint}</p>}
+    <div className={look.form} data-testid="email-code-login">
+      {primary && step === 'email' && <p className={look.hint}>{c.primaryHint}</p>}
 
       {step === 'email' ? (
         <form
@@ -298,10 +271,10 @@ export default function EmailCodeLogin({
             e.preventDefault()
             void requestCode(email, false)
           }}
-          className="flex flex-col gap-2.5"
+          className={look.form}
         >
-          <div>
-            <label htmlFor={emailId} className={labelClass}>
+          <div className={look.field}>
+            <label htmlFor={emailId} className={look.label}>
               {c.emailLabel}
             </label>
             <input
@@ -321,10 +294,10 @@ export default function EmailCodeLogin({
               }}
               aria-invalid={error === c.invalidEmail}
               aria-describedby={error ? messageId : undefined}
-              className={inputClass}
+              className={look.input}
             />
           </div>
-          <button type="submit" disabled={busy !== 'idle'} className={primaryBtnClass}>
+          <button type="submit" disabled={busy !== 'idle'} className={look.send}>
             {busy === 'sending' ? c.sending : c.send}
           </button>
         </form>
@@ -335,15 +308,15 @@ export default function EmailCodeLogin({
             e.preventDefault()
             void verifyCode(code)
           }}
-          className="flex flex-col gap-2.5"
+          className={look.form}
         >
           {notice && (
-            <p className={mutedClass} aria-live="polite">
+            <p className={look.hint} aria-live="polite">
               {notice}
             </p>
           )}
-          <div>
-            <label htmlFor={codeId} className={labelClass}>
+          <div className={look.field}>
+            <label htmlFor={codeId} className={look.label}>
               {c.codeLabel}
             </label>
             <input
@@ -369,20 +342,20 @@ export default function EmailCodeLogin({
               }}
               aria-invalid={Boolean(error)}
               aria-describedby={error ? messageId : undefined}
-              className={inputClass + ' tracking-[0.4em]'}
+              className={look.codeInput}
             />
           </div>
           <button
             type="submit"
             disabled={busy !== 'idle' || code.length !== CODE_LENGTH}
-            className={primaryBtnClass}
+            className={look.send}
           >
             {busy === 'verifying' ? c.verifying : busy === 'redirecting' ? c.redirecting : c.verify}
           </button>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className={look.smallRow}>
             <button
               type="button"
-              className={linkBtnClass}
+              className={look.small}
               disabled={cooldown > 0 || busy !== 'idle'}
               onClick={() => void requestCode(sentEmail, true)}
             >
@@ -390,7 +363,7 @@ export default function EmailCodeLogin({
             </button>
             <button
               type="button"
-              className={linkBtnClass}
+              className={look.small}
               disabled={busy !== 'idle'}
               onClick={() => {
                 setStep('email')
@@ -406,7 +379,7 @@ export default function EmailCodeLogin({
       )}
 
       {error && (
-        <p id={messageId} role="alert" className={errorClass}>
+        <p id={messageId} role="alert" className={look.error}>
           {error}
         </p>
       )}

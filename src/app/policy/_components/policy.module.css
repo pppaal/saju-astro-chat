@@ -1,0 +1,4 @@
+/* Layout only. The looks come from src/components/site. */
+.summary {
+  margin-bottom: var(--site-gap-6);
+}

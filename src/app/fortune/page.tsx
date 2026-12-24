@@ -112,13 +112,16 @@ export default async function FortuneIndexPage() {
     >
       <JsonLd data={breadcrumbJsonLd} />
       <FortuneZoneSync serverDate={today.date} />
-      <FindYourAnimal
-        locale={locale}
-        table={buildIpchunTable(FIND_MIN_YEAR, ymd.y, zone.timeZone)}
-        minYear={FIND_MIN_YEAR}
-        maxYear={ymd.y}
-        animals={cards}
-      />
+      <Section id="find" title={w.index.find.title} lead={w.index.find.lead}>
+        <FindYourAnimal
+          locale={locale}
+          table={buildIpchunTable(FIND_MIN_YEAR, ymd.y, zone.timeZone)}
+          minYear={FIND_MIN_YEAR}
+          maxYear={ymd.y}
+          animals={cards}
+        />
+        <p>{w.index.find.ipchun}</p>
+      </Section>
       <Section title={w.index.list}>
         <ReadList
           items={all.map((f) => ({

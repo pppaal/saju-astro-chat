@@ -20,28 +20,8 @@
   border-bottom: var(--site-line);
 }
 
-.priceList a {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 4px;
-}
-
-/* The whole row is the link. */
-.priceList a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
 .priceList dd {
   flex: none;
   margin: 0;
   font-weight: 600;
-}
-
-@media (hover: hover) {
-  .priceList a:hover {
-    color: var(--site-seal-deep);
-  }
 }

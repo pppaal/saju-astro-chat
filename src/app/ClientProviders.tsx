@@ -9,7 +9,6 @@ import ServiceWorkerStabilityGuard from '@/components/pwa/ServiceWorkerStability
 import ReferralLinker from '@/components/referral/ReferralLinker'
 import LegalConsentModal from '@/components/legal/LegalConsentModal'
 import CreditRewardChecker from '@/components/ui/CreditRewardChecker'
-import { InAppBrowserNotice } from '@/components/ui/InAppBrowserNotice'
 import { useKeyboardInset } from '@/hooks/useKeyboardInset'
 
 /**
@@ -33,17 +32,11 @@ export function ClientProviders({
       <KeyboardInsetWatcher />
       <ServiceWorkerStabilityGuard />
       <ReferralLinker />
-      {/* 카톡·페북·인스타 등 in-app webview 감지 시 sticky 배너 — Google
-          OAuth disallowed_useragent 차단을 우회하도록 Chrome / Safari 안내.
-          감지 안 되면 즉시 null 반환이라 일반 브라우저에는 영향 없다. */}
-      <InAppBrowserNotice />
       <ToastProvider>
         <CreditModalProvider>
           {/* 유료 서비스(궁합·운명·타로)를 비로그인 상태로 사용하려 하면
               로그인 모달을 띄우는 컨텍스트. useRequireLogin() 으로 액션을 가드. */}
-          <LoginModalProvider>
-            {children}
-          </LoginModalProvider>
+          <LoginModalProvider>{children}</LoginModalProvider>
         </CreditModalProvider>
       </ToastProvider>
       {/* 첫 로그인 후 약관·개인정보·14세+ 동의 모달. 동의 안 받으면 backdrop

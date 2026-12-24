@@ -27,8 +27,6 @@ export interface AboutWords {
 /** In the order the page shows them. */
 export type AboutQuestion = 'future' | 'notFor' | 'privacy' | 'languages' | 'who'
 
-export const ABOUT_TITLE = { en: 'What is DestinyPal?', ko: 'DestinyPal은 어떤 곳인가요?' }
-
 const { mini } = CREDIT_PACKS
 
 /** `yearOpen`: /2027 is on sale. When it is not, that page is a 404 and nothing here may name it. */
@@ -37,7 +35,7 @@ export function aboutWords(locale: SiteLocale, yearOpen: boolean): AboutWords {
 }
 
 const en = (yearOpen: boolean): AboutWords => ({
-  title: ABOUT_TITLE.en,
+  title: 'What is DestinyPal?',
   lead: 'DestinyPal reads your birth date in two old ways: Korean saju and Western astrology. You see your good days, your take-it-easy days, and the reason for each.',
   start: 'See your free calendar',
   startNote: 'No sign-in needed.',
@@ -85,13 +83,13 @@ const en = (yearOpen: boolean): AboutWords => ({
         title: 'Who is it not for?',
         answer: [
           'Anyone who wants certainty, and anyone under 14, or under 16 in the EU. For health, legal or money questions, please ask a professional.',
-          'If you’re in a crisis, call or text 988 in the US, or 109 in Korea. It’s free, day and night.',
+          'If you’re in a crisis, call or text 988 in the US, or call 109 in Korea. It’s free, day and night.',
         ],
       },
       privacy: {
         title: 'Is my birth data kept private?',
         answer: [
-          'Yes. We don’t sell it, and it isn’t used to train AI. Without an account, we keep no profile of you.',
+          'Yes. We don’t sell it, and it isn’t used to train AI. Without an account, we keep it without your name, for six months at most.',
           'When you ask a question, it goes to the AI service that writes the answer, together with your chart. You can delete your account at any time. [Read the privacy policy](/policy/privacy)',
         ],
       },
@@ -113,7 +111,7 @@ const en = (yearOpen: boolean): AboutWords => ({
 })
 
 const ko = (yearOpen: boolean): AboutWords => ({
-  title: ABOUT_TITLE.ko,
+  title: 'DestinyPal은 어떤 곳인가요?',
   lead: '생년월일을 두 가지 오래된 방식, 한국의 사주와 서양의 점성술로 읽어요. 좋은 날과 쉬어 갈 날을, 그 이유와 함께 볼 수 있어요.',
   start: '무료 달력 보기',
   startNote: '로그인은 필요 없어요.',
@@ -161,13 +159,13 @@ const ko = (yearOpen: boolean): AboutWords => ({
         title: '어떤 분께는 맞지 않나요?',
         answer: [
           '확실한 답을 원하는 분, 그리고 만 14세 미만(EU는 만 16세 미만)인 분이에요. 건강, 법률, 돈 문제는 전문가에게 물어봐 주세요.',
-          '위기 상황이라면 한국은 109, 미국은 988로 전화하거나 문자해 주세요. 밤낮없이 무료예요.',
+          '위기 상황이라면 한국은 109로 전화하고, 미국은 988로 전화하거나 문자해 주세요. 밤낮없이 무료예요.',
         ],
       },
       privacy: {
         title: '내 출생 정보는 안전하게 지켜지나요?',
         answer: [
-          '네. 팔지 않고, AI 학습에도 쓰이지 않아요. 계정이 없으면 프로필을 보관하지 않아요.',
+          '네. 팔지 않고, AI 학습에도 쓰이지 않아요. 계정이 없으면 이름 없이, 길어야 6개월 동안 보관해요.',
           '질문을 하면 그 질문이 차트와 함께 답을 쓰는 AI 서비스로 전달돼요. 계정은 언제든 직접 삭제할 수 있어요. [개인정보처리방침 읽기](/policy/privacy)',
         ],
       },

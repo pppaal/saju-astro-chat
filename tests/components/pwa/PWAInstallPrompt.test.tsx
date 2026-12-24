@@ -20,7 +20,6 @@ vi.mock('@/app/(main)/birthInfoStorage', () => ({
 }))
 
 import PWAInstallPrompt from '@/components/pwa/PWAInstallPrompt'
-import { BOTTOM_TOAST_STYLE } from '@/components/ui/bottomToastStyle'
 
 const CHROME_UA =
   'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36'
@@ -83,27 +82,14 @@ describe('PWAInstallPrompt', () => {
     expect(screen.getByRole('button', { name: 'Install' })).toBeInTheDocument()
   })
 
-  // 폰에서 전역 [role='dialog'] { position: fixed; inset: 0 } 규칙이 이 카드를 화면 전체 흰 상자로
-  // 늘렸다. 위치를 인라인으로 박아(top: auto, bottom 여백) 아래 카드로 남게 한다.
-  it('pins the banner to the bottom with inline offsets (not stretched full screen)', async () => {
+  // 폰에서 글을 쓰는 동안 비켜 서고, 쿠키 동의 배너가 떠 있으면 그동안 기다리는 하단 카드
+  // (globals.css [data-bottom-card]). 자리는 tests/components/site/edgeCard.test.ts.
+  it('says in Safari on an iPhone how to do it, because no button can', async () => {
     setUA(IOS_SAFARI_UA)
     render(<PWAInstallPrompt locale="en" />)
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog.style.top).toBe('auto')
-    expect(dialog.style.overflowY).toBe('visible')
-    // 폰에서 글을 쓰는 동안 비켜 서고, 쿠키 동의 배너가 떠 있으면 그동안 기다리는 하단 카드
-    // (globals.css [data-bottom-card]).
-    expect(dialog).toHaveAttribute('data-bottom-card', 'install')
-    // max()/env() 값은 테스트 DOM 이 버리므로 공용 스타일 상수로 확인한다.
-    expect(BOTTOM_TOAST_STYLE.bottom).toContain('safe-area-inset-bottom')
-    expect(BOTTOM_TOAST_STYLE.left).toBeTruthy()
-    expect(BOTTOM_TOAST_STYLE.right).toBeTruthy()
-  })
-
-  it('shows the iOS guide variant (no install button) on iOS Safari', async () => {
-    setUA(IOS_SAFARI_UA)
-    render(<PWAInstallPrompt locale="en" />)
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    const card = await screen.findByRole('dialog', { name: 'Put DestinyPal on your home screen' })
+    expect(card).toHaveAttribute('data-bottom-card', 'install')
+    expect(card).toHaveAccessibleDescription('In Safari, tap Share, then “Add to Home Screen”.')
     expect(screen.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument()
   })
 
@@ -133,16 +119,6 @@ describe('PWAInstallPrompt', () => {
     expect(localStorage.getItem('destinypal:pwa:dismissed')).toBeNull()
   })
 
-  it('dismisses via the "Later" button and persists the flag', async () => {
-    render(<PWAInstallPrompt locale="en" />)
-    fireBeforeInstallPrompt()
-    await screen.findByRole('dialog')
-
-    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(localStorage.getItem('destinypal:pwa:dismissed')).toBe('1')
-  })
-
   // 사이트 데이터를 막은 브라우저 — localStorage 를 건드리기만 해도 SecurityError. 예전엔 effect 에서
   // 던져 홈 전체가 오류 화면이 됐다. 이제 조용히 안내를 띄우지 않는다(닫기를 저장할 수 없으니).
   it('renders nothing and does not throw when localStorage access throws', async () => {
@@ -165,10 +141,14 @@ describe('PWAInstallPrompt', () => {
     expect(() => window.localStorage.getItem('x')).not.toThrow()
   })
 
-  it('dismisses via the close (✕) button', async () => {
+  // The card never comes back after this, so the button is a cross and does not say "Later".
+  it('goes away for good with the cross', async () => {
     render(<PWAInstallPrompt locale="en" />)
     fireBeforeInstallPrompt()
     await screen.findByRole('dialog')
+    expect(
+      screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
+    ).toEqual(['Install', 'Close'])
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()

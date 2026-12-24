@@ -115,24 +115,31 @@
   "close": "Close",
   "credits": {
     "depleted": {
-      "title": "You're out of credits",
-      "description": "You've used all your credits. Top up to keep getting readings and counseling."
+      "title": "Not enough credits",
+      "description": "This needs more credits than you have, so it didn’t start. No credits were used."
     },
     "low": {
       "title": "You have {count} credits left",
       "titleOne": "You have 1 credit left",
       "description": "You can keep going with what you have. If you want more for later, the options are below."
     },
-    "remaining": "Credits left",
-    "unit": "credits",
-    "unitOne": "credit",
     "starter": {
-      "badge": "First purchase only",
       "title": "Starter pack",
-      "meta": "{credits} credits · the cheapest way to start",
-      "cta": "Start now"
+      "meta": "{credits} credits. Only for your first purchase.",
+      "cta": "Get it for {price}"
     },
     "seeAllPacks": "See all packs",
-    "purchase": "Buy credits"
+    "purchase": "Buy credits",
+    "arrived": {
+      "title": "You got {count} credits",
+      "titleOne": "You got 1 credit",
+      "description": "We added them to your account.",
+      "signup": "Welcome gift",
+      "referral": "Invite bonus",
+      "promotion": "Promotion",
+      "gift": "Gift",
+      "other": "Bonus",
+      "ok": "Got it"
+    }
   }
 }

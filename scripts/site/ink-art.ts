@@ -4,7 +4,8 @@
 //
 //   npx tsx scripts/site/ink-art.ts
 //
-// writes public/ink/<version>/<name>.svg and src/components/site/inkArtFiles.ts.
+// writes public/ink/<version>/<name>.svg, src/components/site/inkArtFiles.ts and
+// src/lib/pwa/offlineArt.ts.
 // To add a drawing: add one line to DRAWINGS, run the command, commit the result.
 // Files under /public are cached for a year: when a drawing CHANGES, raise INK_ART_VERSION.
 // tests/components/site/look.test.ts fails when the files and this recipe differ.
@@ -136,6 +137,16 @@ export function sizesModule(): string {
   ].join('\n')
 }
 
+/** The offline page can't load a file, so its drawing travels inside the page. */
+export function offlineArtModule(): string {
+  return [
+    '// Written by scripts/site/ink-art.ts. Do not edit by hand.',
+    'export const OFFLINE_ART =',
+    `  '${bakeDrawing('cliff')}'`,
+    '',
+  ].join('\n')
+}
+
 if (process.argv[1] && path.basename(process.argv[1]) === 'ink-art.ts') {
   const root = path.resolve(process.argv[1], '../../..')
   const folder = path.join(root, 'public/ink', INK_ART_VERSION)
@@ -144,4 +155,5 @@ if (process.argv[1] && path.basename(process.argv[1]) === 'ink-art.ts') {
     writeFileSync(path.join(folder, `${name}.svg`), bakeDrawing(name))
   }
   writeFileSync(path.join(root, 'src/components/site/inkArtFiles.ts'), sizesModule())
+  writeFileSync(path.join(root, 'src/lib/pwa/offlineArt.ts'), offlineArtModule())
 }

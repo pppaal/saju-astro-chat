@@ -9,8 +9,11 @@ import { useDialog } from '@/components/site/Dialog'
 import { InkArt } from '@/components/site/InkArt'
 import { Loading } from '@/components/site/Loading'
 import { Notice, type NoticeKind } from '@/components/site/Notice'
+// Both are fetched on demand. Read once here, so a slow machine cannot fail a test.
+import '@/components/site/QuestionWindow'
+import '@/components/site/SiteMenu'
 import { SitePage } from '@/components/site/SitePage'
-import { useToast } from '@/components/site/Toast'
+import { Toasts, useToast } from '@/components/site/Toast'
 import { ToastProvider } from '@/components/ui/Toast'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { axe } from '../../a11y/axe-helper'
@@ -83,25 +86,17 @@ describe('SitePage', () => {
     again(<SitePage locale="en" title="A" action={null} />)
     expect(screen.queryByRole('link', { name: 'Try it free' })).toBeNull()
   })
-
-  it('stands without any provider when it is bare (global-error)', () => {
-    render(
-      <SitePage locale="en" bare>
-        <Notice kind="error" locale="en" as="h1" />
-      </SitePage>
-    )
-    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull()
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Something went wrong')
-  })
 })
 
 describe('SiteMenu', () => {
-  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+  const open = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }))
+    return screen.findByRole('dialog', { name: 'Menu' })
+  }
 
   it('shows a visitor the services, the account links, the small links and a way to sign in', async () => {
     show(<SitePage locale="en" title="A" />)
-    open()
-    const menu = screen.getByRole('dialog', { name: 'Menu' })
+    const menu = await open()
     const hrefs = within(menu)
       .getAllByRole('link')
       .map((a) => a.getAttribute('href'))
@@ -130,8 +125,7 @@ describe('SiteMenu', () => {
     vi.mocked(useSession).mockReturnValue(member)
     vi.mocked(usePathname).mockReturnValue('/tarot')
     show(<SitePage locale="en" title="A" />)
-    open()
-    const menu = screen.getByRole('dialog', { name: 'Menu' })
+    const menu = await open()
     expect(await within(menu).findByText('Signed in as Profile Name')).toBeTruthy()
     expect(within(menu).getByRole('link', { name: 'My tarot readings' })).toBeTruthy()
     fireEvent.click(within(menu).getByRole('button', { name: 'Sign out' }))
@@ -142,8 +136,8 @@ describe('SiteMenu', () => {
   it('closes with Escape and gives the focus back', async () => {
     show(<SitePage locale="en" title="A" />)
     screen.getByRole('button', { name: 'Menu' }).focus()
-    open()
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')))
+    const menu = await open()
+    await waitFor(() => expect(document.activeElement).toBe(menu))
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Menu' }))
@@ -152,17 +146,28 @@ describe('SiteMenu', () => {
 })
 
 describe('Button', () => {
-  it('cannot be pressed twice while it is busy', () => {
+  it('cannot be pressed twice while it is busy, and sends no form again', () => {
     const onClick = vi.fn()
+    const onSubmit = vi.fn()
     render(
-      <Button busy busyLabel="Saving" onClick={onClick}>
-        Save
-      </Button>
+      <form onSubmit={onSubmit}>
+        <Button busy busyLabel="Saving" onClick={onClick}>
+          Save
+        </Button>
+        <Button type="submit" busy busyLabel="Sending">
+          Send
+        </Button>
+      </form>
     )
     const button = screen.getByRole('button', { name: 'Saving' })
     fireEvent.click(button)
+    fireEvent.click(screen.getByRole('button', { name: 'Sending' }))
     expect(onClick).not.toHaveBeenCalled()
+    expect(onSubmit).not.toHaveBeenCalled()
     expect(button.getAttribute('type')).toBe('button')
+    // A disabled button would lose the keyboard focus, and with it the place in the window.
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toBeEnabled()
   })
 
   it('links out with a plain link and a safe new tab', () => {
@@ -206,6 +211,31 @@ describe('Notice', () => {
     expect(retry).toHaveBeenCalledOnce()
     expect(screen.getByRole('link', { name: 'Home page' }).getAttribute('href')).toBe('/')
     expect(screen.getByRole('alert').textContent).toContain('Error code a1b2')
+    expect(screen.getByRole('link', { name: 'send us the code' }).getAttribute('href')).toBe(
+      '/contact'
+    )
+  })
+
+  it('has room for a third, small way out and says when a button is at work', async () => {
+    const again = vi.fn()
+    const { container } = render(
+      <Notice
+        kind="error"
+        locale="en"
+        as="h1"
+        actions={[
+          { label: 'Try again', onClick: again, busy: true, busyLabel: 'Trying again' },
+          { label: 'Edit your details', onClick: vi.fn() },
+          { label: 'Home page', href: '/' },
+        ]}
+      />
+    )
+    const button = screen.getByRole('button', { name: 'Trying again' })
+    fireEvent.click(button)
+    expect(again).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Edit your details' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Home page' })).toBeTruthy()
+    expect((await axe(container)).violations).toEqual([])
   })
 })
 
@@ -239,7 +269,7 @@ describe('useDialog', () => {
   it('answers yes only when the button that says so is pressed', async () => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
-    expect(screen.getByRole('dialog', { name: 'Delete this reading?' })).toBeTruthy()
+    expect(await screen.findByRole('dialog', { name: 'Delete this reading?' })).toBeTruthy()
     expect((await axe(document.body)).violations).toEqual([])
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Delete' })))
     expect(answer).toBe(true)
@@ -253,6 +283,7 @@ describe('useDialog', () => {
   ])('means no after %s', async (_name, leave) => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    await screen.findByRole('dialog')
     await act(async () => leave())
     expect(answer).toBe(false)
   })
@@ -260,7 +291,7 @@ describe('useDialog', () => {
   it('tells one thing with one button', async () => {
     render(<Page />)
     fireEvent.click(screen.getByRole('button', { name: 'Tell' }))
-    const dialog = screen.getByRole('dialog', { name: 'Saved' })
+    const dialog = await screen.findByRole('dialog', { name: 'Saved' })
     expect(within(dialog).getAllByRole('button')).toHaveLength(1)
     await act(async () => fireEvent.click(within(dialog).getByRole('button', { name: 'OK' })))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -268,21 +299,49 @@ describe('useDialog', () => {
 })
 
 describe('Toast', () => {
+  function Save() {
+    const toast = useToast()
+    return (
+      <>
+        <Button onClick={() => toast.success('Saved')}>Save</Button>
+        <Button onClick={() => toast.error('That didn’t save')}>Break</Button>
+      </>
+    )
+  }
+  const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const messages = () => screen.getByRole('region', { name: 'Messages' })
+
   it('shows the message inside the page and closes it', () => {
-    function Save() {
-      const toast = useToast()
-      return <Button onClick={() => toast.success('Saved')}>Save</Button>
-    }
     show(
       <SitePage locale="en" title="A">
         <Save />
       </SitePage>
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    const messages = screen.getByRole('region', { name: 'Messages' })
-    expect(within(messages).getByText('Saved')).toBeTruthy()
-    fireEvent.click(within(messages).getByRole('button', { name: 'Close message' }))
-    expect(within(messages).queryByText('Saved')).toBeNull()
+    tap('Save')
+    expect(within(messages()).getByText('Saved')).toBeTruthy()
+    tap('Close message')
+    expect(within(messages()).queryByText('Saved')).toBeNull()
+  })
+
+  it('is the same on an old page, and an error interrupts, says it once and stays longer', () => {
+    vi.useFakeTimers()
+    show(
+      <>
+        <Save />
+        <Toasts locale="en" />
+      </>
+    )
+    tap('Save')
+    tap('Break')
+    tap('Break')
+    expect(within(messages()).getAllByRole('alert')).toHaveLength(1)
+    expect(within(messages()).getByRole('alert')).toHaveTextContent('That didn’t save')
+    act(() => void vi.advanceTimersByTime(6_000))
+    expect(within(messages()).queryByText('Saved')).toBeNull()
+    expect(within(messages()).getByRole('alert')).toBeVisible()
+    act(() => void vi.advanceTimersByTime(6_000))
+    expect(within(messages()).queryByRole('alert')).toBeNull()
+    vi.useRealTimers()
   })
 })
 

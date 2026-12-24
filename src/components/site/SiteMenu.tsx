@@ -1,6 +1,5 @@
 'use client'
 
-import GoogleLoginPanel from '@/components/auth/GoogleLoginPanel'
 import { ENABLED_SERVICES } from '@/config/enabledServices'
 import { useI18n } from '@/i18n/I18nProvider'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
@@ -8,6 +7,7 @@ import { Button, IconButton } from './Button'
 import { ArrowMark, CloseMark } from './icons'
 import { SMALL_LINKS, type SiteLocale } from './links'
 import { Overlay } from './Overlay'
+import { SignIn } from './SignIn'
 import { SmartLink } from './SmartLink'
 import { useMenuAccount } from './useMenuAccount'
 import styles from './site.module.css'
@@ -15,7 +15,7 @@ import styles from './site.module.css'
 const LOGIN_PANEL_ID = 'site-menu-login'
 
 /** The menu: our services, the visitor's own things, then the small links. */
-export function SiteMenu({ locale, onClose }: { locale: SiteLocale; onClose: () => void }) {
+export default function SiteMenu({ locale, onClose }: { locale: SiteLocale; onClose: () => void }) {
   const { isAuthed, userName, loginPanelOpen, openLoginPanel, accountLinks, signOutNow } =
     useMenuAccount(true, onClose)
   const { setLocale } = useI18n()
@@ -63,14 +63,7 @@ export function SiteMenu({ locale, onClose }: { locale: SiteLocale; onClose: () 
               </Button>
             </>
           ) : loginPanelOpen ? (
-            <GoogleLoginPanel
-              locale={locale}
-              callbackUrl="/"
-              onLinkNavigate={onClose}
-              panelId={LOGIN_PANEL_ID}
-              variant="light"
-              className={styles.loginPanel}
-            />
+            <SignIn locale={locale} onLinkNavigate={onClose} panelId={LOGIN_PANEL_ID} />
           ) : (
             <Button
               wide

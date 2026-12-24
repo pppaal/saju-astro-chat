@@ -1,13 +1,14 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { startTransition, useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { logger } from '@/lib/logger'
 import { useStaleChunkReload } from '@/hooks/useStaleChunkReload'
 import { useI18n } from '@/i18n/I18nProvider'
-import { ErrorScreen } from '@/components/ui/ErrorScreen'
+import { NoticePage } from '@/components/site/NoticePage'
+import { useRetry } from '@/components/site/RouteError'
 import {
   buildReportBirthQuery,
   getStoredBirthInfo,
@@ -54,13 +55,13 @@ export const BIRTH_PAGE_ERROR_COPY = {
     secondary: { ko: '내 달력 보기', en: 'See my own calendar' },
   },
   message: {
-    ko: '저희 쪽 문제예요 — 입력하신 생년월일 탓이 아니에요. 잠시 뒤 다시 시도하거나, 잘못 들어간 정보가 보이면 고쳐 주세요.',
-    en: 'This one’s on us — it isn’t a problem with your birth details. Try again in a moment, or edit your details if something looks off.',
+    ko: '저희 쪽 문제예요. 입력하신 생년월일 탓이 아니에요. 이 페이지를 여는 데는 크레딧이 들지 않아요. 잠시 뒤 다시 시도하거나, 잘못 들어간 정보가 보이면 고쳐 주세요.',
+    en: 'This one’s on us, not your birth details. Opening this page never uses credits. Try again in a moment, or edit your details if something looks off.',
   },
   retry: { ko: '다시 시도', en: 'Try again' },
-  retrying: { ko: '다시 시도하는 중…', en: 'Trying again…' },
+  retrying: { ko: '다시 시도하는 중이에요', en: 'Trying again' },
   edit: { ko: '생년월일 고치기', en: 'Edit birth info' },
-  home: { ko: '홈으로', en: 'Back to home' },
+  home: { ko: '홈으로', en: 'Home page' },
   modalTitle: { ko: '생년월일 고치기', en: 'Edit birth info' },
   modalSubmit: { ko: '이 정보로 다시 보기', en: 'Try with these details' },
 } as const
@@ -91,7 +92,7 @@ export default function BirthPageError({
   const router = useRouter()
   const pathname = usePathname() ?? ''
   const { status } = useSession()
-  const [pending, startTransition] = useTransition()
+  const { retry, trying } = useRetry(reset)
   const [editing, setEditing] = useState(false)
   const [search, setSearch] = useState('')
 
@@ -116,11 +117,6 @@ export default function BirthPageError({
   }
 
   const C = BIRTH_PAGE_ERROR_COPY
-  const retry = () =>
-    startTransition(() => {
-      router.refresh()
-      reset()
-    })
 
   const onSaved = (info: StoredBirthInfo) => {
     clearBirthRouteFailure()
@@ -144,19 +140,17 @@ export default function BirthPageError({
 
   return (
     <>
-      <ErrorScreen
-        variant="dark"
+      <NoticePage
+        kind="error"
+        locale={lang}
         title={isPreview ? C.preview.title[lang] : C[page].title[lang]}
-        message={isPreview ? C.preview.message[lang] : C.message[lang]}
-        primaryAction={{
-          label: C.retry[lang],
-          busyLabel: C.retrying[lang],
-          busy: pending,
-          onClick: retry,
-        }}
-        secondaryAction={secondary}
-        tertiaryAction={{ label: C.home[lang], href: '/' }}
-        diagnosticId={error.digest}
+        text={isPreview ? C.preview.message[lang] : C.message[lang]}
+        code={error.digest}
+        actions={[
+          { label: C.retry[lang], onClick: retry, busy: trying, busyLabel: C.retrying[lang] },
+          secondary,
+          { label: C.home[lang], href: '/' },
+        ]}
       />
       {editing && (
         <BirthInfoModal

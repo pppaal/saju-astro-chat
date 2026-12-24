@@ -13,7 +13,7 @@ const FOOTER_LINKS: readonly SiteLink[] = [
 
 /** Says what a reading is and is not. Same meaning as the old footer. */
 const DISCLAIMER: Record<SiteLocale, string> = {
-  en: 'Our readings come from the traditions of Saju and astrology. They are something to think with, not a prediction of your fate. For big decisions, use your own judgment and ask a qualified professional.',
+  en: 'Our readings come from the traditions of saju and astrology. They are something to think with, not a prediction of your fate. For big decisions, use your own judgment and ask a qualified professional.',
   ko: '본 서비스의 모든 해석은 사주명리와 점성술 전통에 바탕을 둔 참고 자료이며, 미래를 단정하지 않습니다. 중요한 결정은 본인의 판단과 전문가 상담을 함께 활용하세요.',
 }
 

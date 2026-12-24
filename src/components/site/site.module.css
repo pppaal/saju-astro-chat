@@ -2,11 +2,14 @@
    Some class names stand four times in a row: src/app/globals.css sets the padding of every button on
    phones with a rule of that weight, and this is the one place that has to win against it. */
 
-/* ---------- The ground: on the root of SitePage, Dialog and the menu ---------- */
+/* ---------- The ground: on the root of SitePage, Dialog, the menu and EdgeCard ---------- */
+
+/* On a page in the old look a card at the lower edge does without our two fonts (fonts.ts), so it
+   costs nothing: the phone's own font stands in. */
 
 .ground {
-  --site-serif: var(--font-site-headline), var(--site-serif-fallback);
-  --site-sans: var(--font-site-text), var(--site-sans-fallback);
+  --site-serif: var(--font-site-headline, Georgia), var(--site-serif-fallback);
+  --site-sans: var(--font-site-text, system-ui), var(--site-sans-fallback);
   background-color: var(--site-paper);
   color: var(--site-ink-2);
   font-family: var(--site-sans);
@@ -43,7 +46,6 @@
   flex-direction: column;
   width: 100%;
   min-height: 100dvh;
-  padding-top: var(--inapp-notice-h, 0px);
 }
 
 .main {
@@ -65,14 +67,37 @@
   gap: var(--site-gap-5);
 }
 
+/* With its bars showing, a browser on a phone has room for about 660px: there the drawing gets smaller,
+   so that the button under the title is on the first screen. svh stays the same when the bars go away. */
 .top > img {
   order: -1;
   width: auto;
   height: 148px;
+  height: clamp(88px, 100svh - 576px, 148px);
 }
 
 .topSmall > img {
   height: 112px;
+}
+
+/* Two drawings face each other. The animals all look to the left, so the first one is turned. */
+.topPair {
+  display: flex;
+  order: -1;
+  align-items: flex-end;
+  gap: var(--site-gap-3);
+}
+
+.topPair > img {
+  width: auto;
+  max-width: calc(50% - var(--site-gap-3) / 2);
+  height: 96px;
+  object-fit: contain;
+  object-position: bottom;
+}
+
+.topPair > :first-child {
+  transform: scaleX(-1);
 }
 
 .lead {
@@ -97,13 +122,14 @@
 .code {
   margin-top: var(--site-gap-5);
   color: var(--site-ink-3);
-  font-size: var(--site-text-legal);
+  font-size: var(--site-text-small);
 }
 
 @media (min-width: 640px) {
+  /* From the top, so the title stands at the same height on every page, whatever is drawn beside it. */
   .top {
     grid-template-columns: minmax(0, 38rem) auto;
-    align-items: center;
+    align-items: start;
     justify-content: space-between;
     column-gap: var(--site-gap-7);
   }
@@ -115,6 +141,14 @@
 
   .topSmall > img {
     height: 148px;
+  }
+
+  .topPair {
+    order: 0;
+  }
+
+  .topPair > img {
+    max-width: none;
   }
 }
 
@@ -129,6 +163,10 @@
 
   .topSmall > img {
     height: 168px;
+  }
+
+  .topPair > img {
+    height: 152px;
   }
 }
 
@@ -154,6 +192,11 @@
 .h1Long {
   font-size: var(--site-text-h1-long);
   line-height: 1.1;
+}
+
+.h1 > span {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .h2 {
@@ -238,8 +281,10 @@
   border-radius: var(--site-corner);
 }
 
+/* Its words, not its tap area, line up with the text above. */
 .buttonQuiet.buttonQuiet.buttonQuiet.buttonQuiet {
   min-height: 48px;
+  margin-inline: -6px;
   padding-inline: 6px;
   font-weight: 500;
   text-decoration: underline;
@@ -249,28 +294,30 @@
 
 .buttonWide.buttonWide.buttonWide.buttonWide {
   width: 100%;
+  padding-inline: 14px; /* its words stand in the middle; on a narrow phone they stay on one line */
 }
 
 .buttonCompact.buttonCompact.buttonCompact.buttonCompact {
   min-height: 46px;
-  padding: 8px 16px;
+  padding: 8px var(--button-room, 16px); /* less in a small card (EdgeCard) */
   font-size: var(--site-text-small);
 }
 
-.button[aria-busy='true'] {
+.button.button.button.button[aria-busy='true'] {
+  opacity: 0.7;
   cursor: progress;
 }
 
 @media (hover: hover) {
-  .buttonMain:not(:disabled):hover::before {
+  .buttonMain:not(:disabled, [aria-busy='true']):hover::before {
     background: var(--site-seal-deep);
   }
 
-  .buttonSecond.buttonSecond.buttonSecond.buttonSecond:not(:disabled):hover {
+  .buttonSecond.buttonSecond.buttonSecond.buttonSecond:not(:disabled, [aria-busy='true']):hover {
     background: var(--site-paper-deep);
   }
 
-  .buttonQuiet.buttonQuiet.buttonQuiet.buttonQuiet:not(:disabled):hover {
+  .buttonQuiet.buttonQuiet.buttonQuiet.buttonQuiet:not(:disabled, [aria-busy='true']):hover {
     color: var(--site-seal-deep);
   }
 }
@@ -293,11 +340,19 @@
 
 /* ---------- Links ---------- */
 
-.textLink {
+.textLink,
+.prose a {
   color: var(--site-ink);
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
+}
+
+/* The whole box around the link can be tapped. That box stands at position: relative. */
+.linkAll::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .linkList {
@@ -350,6 +405,7 @@
 
 @media (hover: hover) {
   .textLink:hover,
+  .prose a:hover,
   .linkRow:hover {
     color: var(--site-seal-deep);
   }
@@ -363,7 +419,14 @@
   gap: var(--site-gap-4);
 }
 
-.card {
+/* Without a Section around it. */
+.main > .cardGrid {
+  margin-top: var(--site-gap-7);
+}
+
+/* How every sheet of paper looks: a card, the next step, a notice, a window. */
+.card,
+.middle > .sheet {
   position: relative;
   padding: var(--site-gap-5);
   border: var(--site-line);
@@ -388,13 +451,6 @@
   text-decoration: none;
 }
 
-/* The whole sheet is the link. */
-.cardLink > * > a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-
 .cardLink:has(a:focus-visible) {
   outline: 3px solid var(--site-seal);
   outline-offset: 3px;
@@ -417,7 +473,7 @@
   border-top: var(--site-line);
 }
 
-.accordion > details {
+.accordion > * {
   border-bottom: var(--site-line);
   scroll-margin-top: var(--site-gap-5);
 }
@@ -438,7 +494,8 @@
   display: none;
 }
 
-.accordion > details > summary > h3 {
+.accordion > details > summary > :is(h3, span) {
+  flex: 1;
   margin: 0;
   font-size: 1.1875rem;
   font-weight: 500;
@@ -447,6 +504,13 @@
 
 .accordion > details > summary > svg {
   flex: none;
+}
+
+/* Drawings of any width stand in one column. */
+.accordion > details > summary > img {
+  width: 56px;
+  height: 36px;
+  object-fit: contain;
 }
 
 .accordion > details[open] > summary > svg {
@@ -514,13 +578,6 @@
 
 .prose li::marker {
   color: var(--site-ink-3);
-}
-
-.prose a {
-  color: var(--site-ink);
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 4px;
 }
 
 .prose strong {
@@ -673,21 +730,44 @@
   padding: var(--site-edge);
 }
 
+/* The shade cannot cover the page's scrollbar, so that takes its colour. */
+html:has([data-paper]):has(.middle) body::-webkit-scrollbar-track {
+  background: var(--site-paper-shaded);
+}
+
 .middle > .sheet {
   width: min(100%, 27rem);
   margin: auto;
-  padding: var(--site-gap-5);
-  border: var(--site-line);
-  border-radius: var(--site-corner);
-  background: var(--site-sheet);
+}
+
+/* A phone page zoomed in to 200 %: the words get the room of the edges. */
+@media (max-width: 260px) {
+  .middle {
+    padding: 10px;
+  }
+
+  .middle > .sheet {
+    padding: var(--site-gap-4);
+  }
 }
 
 .dialogText {
   margin-top: var(--site-gap-3);
 }
 
-.overlay.side {
-  top: var(--inapp-notice-h, 0px);
+.dialogText > * + * {
+  margin-top: var(--site-gap-3);
+}
+
+/* What went wrong with the answer, said inside the window. */
+.dialogText > [role='alert'] {
+  color: var(--site-seal-deep);
+}
+
+/* The title runs around it. */
+.dialogCross {
+  float: right;
+  margin: -11px -11px 0 var(--site-gap-2);
 }
 
 .side > .sheet {
@@ -763,41 +843,6 @@
   }
 }
 
-/* The sign-in panel is still shared with the old screens. Here it only gets our sizes and colours;
-   what it says and what it asks for stay as they are. */
-.menuSignIn > .loginPanel {
-  gap: var(--site-gap-4);
-  padding: var(--site-gap-4);
-  border: var(--site-line);
-  border-radius: var(--site-corner);
-  background: var(--site-sheet);
-}
-
-.menuSignIn > .loginPanel :is(p, label, label > span, a, button) {
-  font-size: var(--site-text-small);
-  line-height: 1.45;
-}
-
-.menuSignIn > .loginPanel a {
-  color: var(--site-ink);
-}
-
-.menuSignIn > .loginPanel label > span[aria-hidden] {
-  width: 24px;
-  height: 24px;
-  border: 2px solid var(--site-ink);
-  border-radius: 3px;
-}
-
-.menuSignIn > .loginPanel > button {
-  min-height: 54px;
-  border: 2px solid var(--site-ink);
-  border-radius: var(--site-corner);
-  background: var(--site-sheet);
-  color: var(--site-ink);
-  font-weight: 600;
-}
-
 /* ---------- Loading ---------- */
 
 .loading {
@@ -850,29 +895,43 @@
 
 .toasts {
   position: fixed;
+  top: calc(var(--site-gap-3) + env(safe-area-inset-top));
   right: 0;
-  bottom: calc(var(--site-gap-4) + var(--bottom-overlay-h, 0px) + env(safe-area-inset-bottom));
   left: 0;
   z-index: var(--z-toast);
   display: grid;
   justify-items: center;
   gap: var(--site-gap-2);
-  padding-inline: var(--site-gap-4);
+  padding-inline: var(--site-gap-3);
   pointer-events: none;
 }
 
+/* On an old page it stands outside .ground: font, colours and focus ring are its own. The outline is
+   its edge on a dark page. */
 .toast {
   display: flex;
   align-items: center;
   gap: var(--site-gap-2);
-  max-width: 30rem;
+  max-width: 34rem;
   padding: 6px 6px 6px 18px;
+  outline: 1px solid var(--site-paper);
   border-radius: var(--site-corner);
   background: var(--site-ink);
   color: var(--site-paper);
+  font-family: var(--font-site-text, system-ui), var(--site-sans-fallback);
   font-size: var(--site-text-small);
   line-height: 1.4;
+  overflow-wrap: anywhere;
   pointer-events: auto;
+}
+
+.toast p {
+  margin: 0;
+}
+
+.toast button:focus-visible {
+  outline: 3px solid var(--site-paper) !important;
+  outline-offset: -5px !important;
 }
 
 @media print {

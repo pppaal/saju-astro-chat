@@ -142,9 +142,11 @@ test.describe('Credit-pack checkout — pricing page (UI)', () => {
     await expect(buyButton).toBeVisible({ timeout: 15000 })
     await buyButton.click()
 
-    // 비로그인 → LoginRequiredModal. aria-label 은 로케일별(ko '로그인 필요' /
-    // en 'Sign in required') — consent 배너도 role=dialog 라 이름으로 좁힌다.
-    await expect(page.getByRole('dialog', { name: /로그인 필요|Sign in required/ })).toBeVisible({
+    // 비로그인 → LoginRequiredModal. 이름은 창의 제목(loginPrompt.ts 의 generic) —
+    // consent 배너도 role=dialog 라 이름으로 좁힌다.
+    await expect(
+      page.getByRole('dialog', { name: /로그인은 무료예요|Sign in — it’s free/ })
+    ).toBeVisible({
       timeout: 10000,
     })
     expect(page.url()).not.toContain('stripe')

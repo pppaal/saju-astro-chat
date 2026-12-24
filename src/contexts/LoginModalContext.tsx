@@ -10,9 +10,11 @@ import {
   type ReactNode,
 } from 'react'
 import { useSession } from 'next-auth/react'
-import LoginRequiredModal from '@/components/auth/LoginRequiredModal'
+import type { LoginRequiredModalProps } from '@/components/auth/LoginRequiredModal'
+import { lazyWindow } from '@/components/site/lazyWindow'
 import { CREDIT_MODAL_EVENT, type CreditModalDetail } from '@/lib/api/ApiClient'
 import type { LoginPromptContext } from '@/lib/auth/loginPrompt'
+import { buildSignInUrl } from '@/lib/auth/signInUrl'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 
 interface LoginModalContextType {
@@ -24,6 +26,21 @@ interface LoginModalContextType {
 }
 
 const LoginModalContext = createContext<LoginModalContextType | null>(null)
+
+const loadLoginWindow = () => import('@/components/auth/LoginRequiredModal')
+
+/** 창의 코드를 못 받았을 때(오프라인, 그 사이 배포) — 로그인 페이지가 같은 일을 한다. */
+function ToSignInPage({ callbackUrl }: LoginRequiredModalProps) {
+  useEffect(() => {
+    window.location.assign(buildSignInUrl(callbackUrl))
+  }, [callbackUrl])
+  return null
+}
+
+const LoginWindow = lazyWindow(loadLoginWindow, ToSignInPage)
+
+/** 로그인 창을 띄울 수 있는 화면은 다 뜬 뒤 창의 코드를 미리 받아 둔다 — 누르면 바로 열리게. */
+const PREPARE_AFTER_MS = 3000
 
 export function LoginModalProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false)
@@ -73,18 +90,17 @@ export function LoginModalProvider({ children }: { children: ReactNode }) {
   return (
     <LoginModalContext.Provider value={{ showLogin, hideLogin }}>
       {children}
-      <LoginRequiredModal
-        isOpen={isOpen}
-        onClose={hideLogin}
-        callbackUrl={callbackUrl}
-        context={context}
-      />
+      {isOpen && <LoginWindow onClose={hideLogin} callbackUrl={callbackUrl} context={context} />}
     </LoginModalContext.Provider>
   )
 }
 
 export function useLoginModal() {
   const ctx = useContext(LoginModalContext)
+  useEffect(() => {
+    const timer = setTimeout(() => void loadLoginWindow().catch(() => undefined), PREPARE_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [])
   if (!ctx) {
     throw new Error('useLoginModal must be used within LoginModalProvider')
   }

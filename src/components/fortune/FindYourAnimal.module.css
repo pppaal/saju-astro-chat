@@ -10,3 +10,7 @@
   flex-wrap: wrap;
   gap: var(--site-gap-3);
 }
+
+.date {
+  white-space: nowrap;
+}

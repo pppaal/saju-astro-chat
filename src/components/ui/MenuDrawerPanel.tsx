@@ -90,8 +90,6 @@ export function MenuDrawerPanel({ open, onClose, locale, variant = 'dark' }: Men
         aria-label={isKo ? '메뉴' : 'Menu'}
         className={`fixed top-0 left-0 bottom-0 z-[var(--z-modal)] w-[min(320px,86vw)]
           flex flex-col ${panelClass}`}
-        // 인앱 브라우저 안내 배너가 떠 있으면 그 아래에서 시작(배너가 드로어 머리를 가리지 않게).
-        style={{ top: 'var(--inapp-notice-h, 0px)' }}
       >
         <div className={`flex items-center justify-between px-5 py-4 ${headerBorderClass}`}>
           <div className="flex items-center gap-2">
