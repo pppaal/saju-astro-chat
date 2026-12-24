@@ -77,7 +77,7 @@ export function YearReport({ report, reportId, answer, opens, locale }: YearRepo
       {report.timeEdge && <p className={css.edgeNote}>{report.timeEdge}</p>}
       {answer === 'unsaid' && other}
       {scene && <SceneScreen scene={scene} locale={locale} />}
-      <YearInShort year={year} locale={locale} />
+      <YearInShort year={year} locale={locale} folded />
       <MonthPath
         months={months}
         locale={locale}

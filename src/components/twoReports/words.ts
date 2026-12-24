@@ -3,6 +3,7 @@ export const REPORT_WORDS = {
   en: {
     why: 'Why:',
     whyFold: 'Why we say this',
+    yearFold: 'Why, and the year in three lines',
     exact: 'The technical reason',
     noFace: {
       time: 'A face needs a birth time, and this report was made without one.',
@@ -28,6 +29,7 @@ export const REPORT_WORDS = {
   ko: {
     why: '이유:',
     whyFold: '이렇게 말하는 이유',
+    yearFold: '이유, 그리고 세 줄로 보는 한 해',
     exact: '전문 용어로 보기',
     noFace: {
       time: '얼굴은 태어난 시간이 있어야 그릴 수 있어요. 이 리포트는 시간 없이 만들었어요.',

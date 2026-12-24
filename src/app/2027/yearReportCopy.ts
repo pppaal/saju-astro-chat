@@ -77,8 +77,7 @@ export function yearFreeWords(lang: Lang, year: number) {
     haveOwn: L('이 생일의 리포트가 이미 있어요.', 'You already have the report for this birthday.'),
     askFriend: L('친구에게 물어보기: 이 사람 누구야?', 'Ask a friend: who is this?'),
     askFriendWho: L('친구에게 물어보기: 누구 소개해 줄래?', 'Ask a friend: who should I meet?'),
-    sampleLabel: L('리포트에서 그대로', 'Straight from your report'),
-    sampleTitle: L('열두 달 가운데 한 달이에요.', 'One of your twelve months.'),
+    sampleTitle: L('열두 달 가운데 한 달, 눌러 보세요', 'One of your twelve months. Tap it.'),
     getAll: L(`나의 ${year} 리포트 전체 받기`, `Get your whole ${year} report`),
     working: L('리포트를 만드는 중…', 'Making your report…'),
     saved: L(`계정에 보관된 ${year} 리포트 보기`, `See the ${year} reports saved to your account`),
@@ -121,18 +120,12 @@ export function yearReportInside(
               ? L(`정확한 날짜, 그리고 좋은 날 ${more}일 더`, `The exact day, and ${more} more`)
               : L('정확한 날짜', 'The exact day'),
             version === 'with'
-              ? L('그날 저녁에 물어볼 말', 'What to ask that evening, and what to listen for')
-              : L(
-                  '장면 하나: 어디서 만나고, 무엇을 물어볼지',
-                  'The scene: where you meet, and one question to ask'
-                ),
+              ? L('그날 저녁에 물어볼 말', 'What to ask that evening')
+              : L('어디서 만나고, 무엇을 물어볼지', 'Where you meet, and what to ask'),
           ]),
-    L('달마다 할 일 하나, 할 말까지', 'One thing to do each month, with the words to say'),
+    L('달마다 할 일 하나, 할 말까지', 'One thing a month, and what to say'),
     L(`그리고: ${names.map((n) => n.ko).join(', ')}`, `Also: ${inOneLine(names.map((n) => n.en))}`),
-    L(
-      '모든 날짜를 캘린더에 넣기(Apple, Outlook, Google)',
-      'Every date for your calendar app (Apple, Outlook, Google)'
-    ),
+    L('모든 날짜를 내 캘린더 앱에', 'Every date for your calendar app'),
   ]
 }
 

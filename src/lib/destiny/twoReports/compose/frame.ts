@@ -46,7 +46,7 @@ export const MAYBE = {
     b('One more maybe.', '여기도 절반만 믿으면 돼요.'),
   ],
   oneDay: b(
-    'Count it as a maybe: a planet helps on this one day, not in the weeks around it.',
+    'Count it as a maybe: a planet helps on that one day only.',
     '행성이 도와주는 건 이날 하루뿐이라, 절반만 믿으세요.'
   ),
   range: b('(maybe)', '(절반만 믿으세요)'),

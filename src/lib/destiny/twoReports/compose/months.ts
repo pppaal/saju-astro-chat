@@ -348,10 +348,6 @@ export function buildMonths(x: Frame): MonthPart {
     },
     calendar: {
       title: b('Your year on one page.', '한 장으로 보는 한 해.'),
-      lead: b(
-        'The days with something to do, and the weeks to know about.',
-        '할 일이 있는 날과, 알아 둘 때예요.'
-      ),
       days: circled.sort((a, z) => a.date.localeCompare(z.date)),
       marks: marksOf(x),
     },

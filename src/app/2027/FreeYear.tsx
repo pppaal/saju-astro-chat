@@ -16,7 +16,6 @@ import Link from 'next/link'
 import { ButtonLink } from '@/components/site/Button'
 import { AskMissing, AskWho } from '@/components/twoReports/AskWho'
 import { MonthFold } from '@/components/twoReports/MonthPath'
-import { Part } from '@/components/twoReports/Part'
 import css from '@/components/twoReports/report.module.css'
 import { ReportTop } from '@/components/twoReports/ReportTop'
 import { ShareFace } from '@/components/twoReports/ShareFace'
@@ -133,13 +132,14 @@ export default function FreeYear({
           </ShareFace>
         </div>
       )}
-      <YearInShort year={shown.year} locale={lang} />
+      <YearInShort year={shown.year} locale={lang} folded={!adult} />
       {shown.sample && !owned.reportId && (
-        <Part label={w.sampleLabel} title={w.sampleTitle}>
+        <section className={css.sample}>
+          <h2 className={css.label}>{w.sampleTitle}</h2>
           <div className={css.months}>
-            <MonthFold row={shown.sample} locale={lang} open />
+            <MonthFold row={shown.sample} locale={lang} />
           </div>
-        </Part>
+        </section>
       )}
 
       {owned.reportId ? (

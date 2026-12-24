@@ -297,6 +297,8 @@ export interface HeavyText {
   on: Bi
   looks: Bi
   act: Bi
+  /** The words that carry out the act. None when it needs none, or has them already. */
+  say: Bi | null
 }
 export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young: HeavyText }>> = {
   Sun: {
@@ -310,6 +312,10 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Drop one commitment before it starts, not halfway through.',
         '약속 하나를 중간 말고 시작 전에 빼세요.'
       ),
+      say: b(
+        '"I said yes too soon. Can you find somebody else?"',
+        '"너무 빨리 하겠다고 했어요. 다른 분을 찾아 줄 수 있어요?"'
+      ),
     },
     young: {
       on: b('you and your plans', '나와 내 계획'),
@@ -321,6 +327,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Quit one club before the season starts, not in the middle.',
         '동아리 하나는 중간 말고 시작 전에 그만두세요.'
       ),
+      say: b('"I can\'t do both this term."', '"이번 학기에 둘 다는 못 하겠어요."'),
     },
   },
   Moon: {
@@ -331,6 +338,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         '싱크대의 접시 하나가 나한테 하는 말처럼 느껴져요.'
       ),
       act: b('Eat first, talk second.', '먼저 먹고, 얘기는 그다음에 하세요.'),
+      say: b('"Let\'s eat first. Then tell me."', '"먼저 먹자. 그다음에 얘기해 줘."'),
     },
     young: {
       on: b('home and your mood', '집과 기분'),
@@ -342,6 +350,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Tell one person how your day was, even in two sentences.',
         '두 문장이라도 오늘 하루를 한 사람에게 말하세요.'
       ),
+      say: b('"Want to hear about my day?"', '"오늘 어땠는지 들어 볼래?"'),
     },
   },
   Mercury: {
@@ -352,6 +361,10 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         '같은 메일을 읽고 또 읽고도 못 보내요.'
       ),
       act: b('Anything longer than five lines becomes a call.', '다섯 줄이 넘으면 전화로 하세요.'),
+      say: b(
+        '"This is quicker on the phone. Can I call you?"',
+        '"전화가 빠르겠어요. 지금 걸어도 돼요?"'
+      ),
     },
     young: {
       on: b('homework and messages', '숙제와 메시지'),
@@ -362,6 +375,10 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
       act: b(
         'Read it out loud once. Then close the book and tell it to somebody.',
         '소리 내어 한 번 읽고, 책을 덮고 누군가에게 말해 보세요.'
+      ),
+      say: b(
+        '"Can I explain this to you? Two minutes."',
+        '"이거 너한테 설명해 봐도 돼? 2분이면 돼."'
       ),
     },
   },
@@ -376,6 +393,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Say what you need in one sentence, without the story.',
         '설명은 빼고, 필요한 걸 한 문장으로 말하세요.'
       ),
+      say: b('"I don\'t need advice. I need you to listen."', '"해결해 주지 말고 그냥 들어 줘."'),
     },
     young: {
       on: b('friends', '친구'),
@@ -387,6 +405,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Ask them. Most of the time it had nothing to do with you.',
         '물어보세요. 대부분 나와 상관없는 일이에요.'
       ),
+      say: b('"Are you mad at me, or just tired?"', '"나한테 화났어, 아니면 그냥 피곤해?"'),
     },
   },
   Mars: {
@@ -397,6 +416,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         '뭐든 두 번씩 해야 되고, 두 번째에 짜증이 나요.'
       ),
       act: b('Do the annoying one in the morning, alone.', '짜증 나는 일은 아침에 혼자 하세요.'),
+      say: null,
     },
     young: {
       on: b('your patience', '참을성'),
@@ -408,6 +428,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Run, swim or ride first. Then have the talk.',
         '먼저 뛰거나 자전거를 타고, 얘기는 그다음에 하세요.'
       ),
+      say: b('"Give me half an hour. Then we talk."', '"30분만 있다가 얘기하자."'),
     },
   },
   Jupiter: {
@@ -421,6 +442,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Cut one plan in half and keep the date.',
         '계획 하나를 절반으로 줄이고 날짜는 지키세요.'
       ),
+      say: b('"Same date, half the size. Okay?"', '"날짜는 그대로, 규모는 절반. 괜찮죠?"'),
     },
     young: {
       on: b('plans that grew too big', '너무 커진 계획'),
@@ -429,6 +451,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         '작은 과제에 여섯 명과 단체방이 생겼어요.'
       ),
       act: b('Cut it to what two people can finish.', '두 사람이 끝낼 수 있는 만큼으로 줄이세요.'),
+      say: b('"Let\'s drop half of it and finish the rest."', '"절반은 빼고 나머지를 끝내자."'),
     },
   },
   Saturn: {
@@ -442,6 +465,10 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Close one old matter before you open a new one.',
         '새 일을 열기 전에 묵은 일 하나를 닫으세요.'
       ),
+      say: b(
+        '"I still owe you this. You\'ll have it by Friday."',
+        '"이거 아직 못 드렸죠. 금요일까지 드릴게요."'
+      ),
     },
     young: {
       on: b('duties', '맡은 일'),
@@ -452,6 +479,10 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
       act: b(
         'Write all of it on one page and show it to an adult.',
         '한 장에 다 적어서 어른에게 보여 주세요.'
+      ),
+      say: b(
+        '"This is everything I have to do. What goes first?"',
+        '"이게 제가 할 일 전부예요. 뭐부터 할까요?"'
       ),
     },
   },
@@ -466,6 +497,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         "Say no to one thing a week, and don't explain it.",
         '일주일에 하나는 거절하고, 이유는 설명하지 마세요.'
       ),
+      say: b('"No, that won\'t work for me."', '"아니요, 그건 어려워요."'),
     },
     young: {
       on: b('how you come across', '남에게 보이는 모습'),
@@ -474,6 +506,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         '생각하고 있을 뿐인데 화난 줄 알아요.'
       ),
       act: b('Say it: "I\'m not mad, I\'m thinking."', '말하세요. "화난 거 아니야. 생각 중이야."'),
+      say: null,
     },
   },
   Descendant: {
@@ -487,6 +520,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Ask for one exact thing: "Pick the place this time, please."',
         '딱 하나만 부탁하세요. "이번엔 네가 골라 줘."'
       ),
+      say: null,
     },
     young: {
       on: b('your closest friends', '제일 친한 친구들'),
@@ -498,6 +532,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Ask for one exact thing: "Save me a seat tomorrow?"',
         '딱 하나만 부탁하세요. "내일 자리 맡아 줄래?"'
       ),
+      say: null,
     },
   },
   MC: {
@@ -508,6 +543,10 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         '두 사람이 목요일까지 서로 다른 걸 해 달라고 해요.'
       ),
       act: b('Let them agree on which one comes first.', '뭐가 먼저인지는 그 둘이 정하게 하세요.'),
+      say: b(
+        '"You both need it by Thursday. Which one comes first?"',
+        '"두 분 다 목요일까지래요. 뭐가 먼저인지 정해 주세요."'
+      ),
     },
     young: {
       on: b('school and what you want to become', '학교와 되고 싶은 것'),
@@ -519,6 +558,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         '"I don\'t know yet" is a full answer. Say it once a week.',
         '"아직 몰라요"도 대답이에요. 일주일에 한 번 해 보세요.'
       ),
+      say: null,
     },
   },
   IC: {
@@ -532,6 +572,7 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Fix one thing at home before you plan a move.',
         '이사를 생각하기 전에 집에서 하나를 고치세요.'
       ),
+      say: b('"It drips. Can you come this week?"', '"물이 새요. 이번 주에 와 줄 수 있어요?"'),
     },
     young: {
       on: b('home', '집'),
@@ -543,11 +584,14 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
         'Ask for one dinner a week without phones.',
         '일주일에 한 번은 휴대폰 없이 저녁을 먹자고 하세요.'
       ),
+      say: null,
     },
   },
 }
 /** A second everyday example for every point, for a grown-up. The birth decides which one is read. */
-export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'looks' | 'act'>>> = {
+export const HEAVY_POINT_MORE: Readonly<
+  Record<HeavyPoint, Pick<HeavyText, 'looks' | 'act' | 'say'>>
+> = {
   Sun: {
     looks: b(
       'You keep saying "after this week", and then comes the next one.',
@@ -557,6 +601,7 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       'Keep one evening a week empty, and guard it.',
       '일주일에 저녁 하나는 비워 두고 지키세요.'
     ),
+    say: b('"That evening is taken."', '"그날 저녁은 안 돼요."'),
   },
   Moon: {
     looks: b(
@@ -564,6 +609,7 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       '피곤해서 집에 왔는데 할 일이 세 가지 더 있어요.'
     ),
     act: b('Sit down for ten minutes before you start.', '시작하기 전에 10분만 앉아 계세요.'),
+    say: b('"Ten minutes on the couch, then I\'ll help."', '"소파에 10분만 있다가 도와줄게."'),
   },
   Mercury: {
     looks: b(
@@ -571,6 +617,7 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       '사러 간 것 하나만 빼놓고 가게를 나와요.'
     ),
     act: b('Write it down, and decide tomorrow.', '적어 두고 결정은 내일 하세요.'),
+    say: b('"You\'ll have my answer tomorrow."', '"내일 답할게요."'),
   },
   Venus: {
     looks: b(
@@ -578,6 +625,7 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       '좋은 걸 준비했는데 아무도 한마디를 안 해요.'
     ),
     act: b('Tell them you would like to hear a thank you.', '고맙다는 말이 듣고 싶다고 말하세요.'),
+    say: b('"I planned this for you. Did you like it?"', '"너 주려고 준비했어. 어땠어?"'),
   },
   Mars: {
     looks: b(
@@ -585,6 +633,7 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       '늦은 날에만 프린터도 엘리베이터도 줄도 다 느려요.'
     ),
     act: b('Leave ten minutes earlier than you need to.', '필요한 시간보다 10분 먼저 나가세요.'),
+    say: null,
   },
   Jupiter: {
     looks: b(
@@ -592,6 +641,10 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       '한 달에 여행, 파티, 수업을 다 하겠다고 했어요.'
     ),
     act: b('Keep the one you would pay for twice.', '두 번 돈을 내도 갈 것 하나만 남기세요.'),
+    say: b(
+      '"I have to drop out. I said yes to too much."',
+      '"저는 빠질게요. 하겠다고 한 게 너무 많았어요."'
+    ),
   },
   Saturn: {
     looks: b(
@@ -599,6 +652,7 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       '계속 미루던 일이 갑자기 급해져요.'
     ),
     act: b('Do the first page today, only the first.', '오늘 첫 장만 하세요. 첫 장만요.'),
+    say: null,
   },
   Ascendant: {
     looks: b(
@@ -606,6 +660,10 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       '질문이 끝나기도 전에 "괜찮아요"라고 해요.'
     ),
     act: b('Tell one person the longer answer.', '한 사람에게는 긴 대답을 해 주세요.'),
+    say: b(
+      '"I said I was fine, and I\'m not. Can we talk?"',
+      '"괜찮다고 했는데 아니에요. 얘기 좀 할 수 있어요?"'
+    ),
   },
   Descendant: {
     looks: b(
@@ -616,10 +674,12 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       'Pick one of them for this week. The rest can wait.',
       '이번 주는 한 사람만 챙기세요. 나머지는 기다려 줘요.'
     ),
+    say: b('"Not this week. Next week I\'m all yours."', '"이번 주는 안 돼. 다음 주는 비워 둘게."'),
   },
   IC: {
     looks: b('Something at home needs fixing every weekend.', '주말마다 집에 손볼 일이 생겨요.'),
     act: b('Fix the one thing you see from your bed.', '침대에서 보이는 것 하나만 고치세요.'),
+    say: null,
   },
   MC: {
     looks: b(
@@ -627,40 +687,9 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
       '일은 내가 했는데 발표는 다른 사람이 해요.'
     ),
     act: b('Put your name on the first page.', '첫 장에 내 이름을 쓰세요.'),
+    say: null,
   },
 }
-/** What to say in the hard stretch, by the stem of the birth day. Our example, for every age. */
-export const HARD_SAY: Readonly<Record<string, Bi>> = {
-  甲: b(
-    '"I can\'t do all of it. I\'ll do the first part."',
-    '"다는 못 해요. 앞부분은 제가 할게요."'
-  ),
-  乙: b('"I need a hand with this one."', '"이건 도와주는 손이 필요해요."'),
-  丙: b('"Not today. Ask me tomorrow."', '"오늘은 안 되고, 내일 물어봐 주세요."'),
-  丁: b(
-    '"I did it the last three times. Can you take this one?"',
-    '"지난 세 번은 제가 했어요. 이번엔 맡아 줄래요?"'
-  ),
-  戊: b(
-    '"I want to talk about something. Do you have ten minutes?"',
-    '"할 얘기가 있어요. 10분만 시간 돼요?"'
-  ),
-  己: b(
-    '"This one isn\'t mine. Who else can take it?"',
-    '"이건 제 몫이 아닌데, 누가 맡을 수 있을까요?"'
-  ),
-  庚: b('"That came out too hard. What I mean is this."', '"말이 너무 셌네요. 제 말은 이거예요."'),
-  辛: b('"It\'s good enough. I\'m sending it now."', '"이 정도면 됐어요. 지금 보낼게요."'),
-  壬: b(
-    '"I said yes too fast. Can we change that?"',
-    '"너무 빨리 좋다고 했어요. 바꿀 수 있을까요?"'
-  ),
-  癸: b(
-    '"I said I was fine, and I\'m not. Can we talk?"',
-    '"괜찮다고 했는데 아니에요. 얘기 좀 할 수 있어요?"'
-  ),
-}
-
 // ── someone from before ────────────────────────────────────────────
 
 export interface BeforeText {

@@ -74,12 +74,15 @@ describe('the bought report', () => {
     }
   })
 
-  it('says what kind of year it is, with one line each for love, work and money', () => {
+  it('says what kind of year it is, and keeps the three lines behind a tap: each has its own part', () => {
     const { year } = show(adult).versions.single!
     const part = screen.getByRole('heading', { name: year.headline }).closest('section')!
     expect(year.lines.map(({ name }) => name)).toEqual(['Love', 'Work', 'Money'])
     for (const { name, text } of year.lines)
       expect(within(part).getByText(name).nextElementSibling).toHaveTextContent(text)
+    expect(within(part).getByText(year.lines[0].name).closest('details')).not.toHaveAttribute(
+      'open'
+    )
   })
 
   it('has one small drawing for each part, and never the first one again', () => {

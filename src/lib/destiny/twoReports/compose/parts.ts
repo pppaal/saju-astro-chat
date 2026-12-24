@@ -19,7 +19,6 @@ import { MONEY } from '../text/money'
 import {
   BEFORE,
   HEAVY_BODY,
-  HARD_SAY,
   HEAVY_REST,
   HEAVY_POINT,
   HEAVY_POINT_MORE,
@@ -360,7 +359,7 @@ function hardPart({ f }: Frame): ReportPart | null {
   const { heavy } = f
   if (!heavy?.weeks.length) return null
   const body = HEAVY_BODY[heavy.body]
-  const { minor, natal } = f.context
+  const { minor } = f.context
   const point = minor
     ? HEAVY_POINT[heavy.point].young
     : pickOf(f, 'heavy', 2)
@@ -374,9 +373,9 @@ function hardPart({ f }: Frame): ReportPart | null {
       dates: listBi(weeks.map((w) => dateWords.plain(w.date))),
     }),
     art: { kind: 'clock', alt: THING_WORDS.clock },
-    lines: [point.looks, point.act, HEAVY_REST[String(weeks.length) as '1' | '2' | '3']],
+    lines: [point.looks, join(point.act, HEAVY_REST[String(weeks.length) as '1' | '2' | '3'])],
     facts: [],
-    say: HARD_SAY[natal.dayStem],
+    say: point.say,
     why: heavyWhy(f),
   }
 }

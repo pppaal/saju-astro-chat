@@ -60,7 +60,7 @@
 
 /* Over a part further down: a strip as wide as the text. */
 .drawing[data-small] {
-  height: 10rem;
+  height: 8.25rem;
   max-height: none;
   margin: 0 0 var(--site-gap-4);
   aspect-ratio: auto;
@@ -325,6 +325,15 @@
   white-space: pre-line;
 }
 
+.days[data-wide] > div {
+  padding-block: var(--site-gap-3);
+}
+
+/* Short names: the lines get the room. */
+.days[data-short] > div {
+  grid-template-columns: 4.25rem minmax(0, 1fr);
+}
+
 .days[data-wide] dt {
   font: 600 var(--site-text-small) / 1.4 var(--site-sans);
 }
@@ -428,7 +437,7 @@
 /* ---------- The year on one page ---------- */
 
 .year {
-  --day: 1.625rem; /* the height of one day */
+  --day: 1.5rem; /* the height of one day */
 
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr));
@@ -534,13 +543,16 @@
 
 .key {
   display: grid;
-  gap: var(--site-gap-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr));
+  gap: var(--site-gap-3) var(--site-gap-4);
   padding: 0;
   list-style: none;
+  font-size: var(--site-text-small);
   line-height: 1.4;
 }
 
 .key > li {
+  position: relative;
   display: grid;
   grid-template-columns: 1.5rem minmax(0, 1fr);
   gap: var(--site-gap-3);
@@ -550,6 +562,17 @@
   display: block;
   color: var(--site-ink);
   font-weight: 600;
+}
+
+@media screen {
+  .key span > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .key i {
@@ -640,7 +663,25 @@
   white-space: pre-line;
 }
 
-/* ---------- The free page: a question, the price, and all twelve faces ---------- */
+/* ---------- The free page: a question, one month, the price, and all twelve faces ---------- */
+
+/* The way to the price is short. */
+.free > .part {
+  margin-top: var(--site-gap-6);
+}
+
+.free > .end {
+  margin-top: var(--site-gap-4);
+}
+
+.sample {
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-6);
+}
+
+.sample > h2 {
+  margin-bottom: var(--site-gap-2);
+}
 
 .fromFree {
   display: flex;
@@ -653,7 +694,7 @@
 .unlock {
   display: grid;
   gap: var(--site-gap-6);
-  margin-top: var(--site-gap-8);
+  margin-top: var(--site-gap-6);
   scroll-margin-top: var(--site-gap-5);
 }
 

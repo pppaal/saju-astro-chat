@@ -103,6 +103,18 @@ describe('text tables of the yearly report', () => {
     ).toEqual([])
   })
 
+  it('gives the heavy weeks words that carry out their order, and never two of them', () => {
+    const texts = [
+      ...Object.values(parts.HEAVY_POINT).flatMap((p) => [p.adult, p.young]),
+      ...Object.values(parts.HEAVY_POINT_MORE),
+    ]
+    for (const { act, say } of texts) {
+      for (const l of ['en', 'ko'] as const) {
+        if (/".+"/.test(act[l])) expect(say, act[l]).toBeNull()
+        if (say) expect(say[l]).toMatch(/^".+"$/)
+      }
+    }
+  })
   it('has the same blanks in both languages', () => {
     // "a Goat" and "양" are one blank; "the two" may stand for the seat in English.
     const blanks = (s: string, drop: RegExp) =>

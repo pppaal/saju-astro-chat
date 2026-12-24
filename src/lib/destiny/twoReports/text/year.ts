@@ -103,7 +103,7 @@ export const YEAR_LOVE: Readonly<Record<SeatLink | 'same', { single: Bi; with: B
   },
   rub: {
     single: b(
-      'A slow start, so meet twice before you decide.',
+      'A slow start. Meet twice before you decide.',
       '시작이 느려요. 두 번은 만나 보고 정하세요.'
     ),
     with: b(
@@ -122,8 +122,8 @@ export const YEAR_LOVE: Readonly<Record<SeatLink | 'same', { single: Bi; with: B
   none: null,
 }
 export const YEAR_LOVE_DAYS = {
-  single: b('Good for meeting someone: {when}.', '사람을 만나기 좋은 때는 {when:이에요}.'),
-  with: b('Good for the two of you: {when}.', '둘에게 좋은 때는 {when:이에요}.'),
+  single: b('Best for meeting: {when}.', '만나기 좋은 때는 {when:이에요}.'),
+  with: b('Best for you two: {when}.', '둘에게 좋은 때는 {when:이에요}.'),
 } as const
 
 export const YEAR_WORK: Readonly<Record<'move' | 'look' | 'stay', { adult: Bi; young: Bi }>> = {
@@ -141,8 +141,8 @@ export const YEAR_WORK: Readonly<Record<'move' | 'look' | 'stay', { adult: Bi; y
   },
 }
 export const YEAR_ASK = {
-  both: b('Ask for something in {good}, not in {bad}.', '부탁은 {good}에 하고, {bad}은 피하세요.'),
-  good: b('Ask for something in {good}.', '부탁은 {good}에 하세요.'),
+  both: b('Ask for things in {good}, not in {bad}.', '부탁은 {good}에 하고, {bad}은 피하세요.'),
+  good: b('Ask for things in {good}.', '부탁은 {good}에 하세요.'),
   bad: b('Ask for nothing big in {bad}.', '{bad}에는 큰 부탁을 하지 마세요.'),
 } as const
 

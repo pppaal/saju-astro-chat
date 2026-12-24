@@ -56,7 +56,11 @@ function Month({
   )
 }
 
-/** Twelve small months on one page, with the days of the twelve orders on the stretches to know about. The list says the same in words. */
+/**
+ * Twelve small months on one page, with the days of the twelve orders on the stretches to know about. The
+ * list above them names the colours. Its dates are for a screen reader and for the printed sheet: on the
+ * screen the months say them already.
+ */
 export function YearGrid({
   page,
   year,
@@ -85,13 +89,13 @@ export function YearGrid({
       .map((from) => dates.get(from))
       .join(locale === 'ko' ? ', ' : '; ')
   return (
-    <Part title={page.title} lead={page.lead}>
+    <Part title={page.title}>
       <ul className={css.key}>
         {[...key].map(([title, row]) => (
           <li key={title}>
             <i {...row.look} aria-hidden="true" data-print-keep="" />
             <span>
-              <strong>{title}</strong> {inOrder(row.when)}
+              <strong>{title}</strong> <span>{inOrder(row.when)}</span>
             </span>
           </li>
         ))}

@@ -219,8 +219,8 @@
               "ko": "사랑"
             },
             "text": {
-              "en": "A slow start, so meet twice before you decide. Good for meeting someone: March 13, June 13 and July 31.",
-              "ko": "시작이 느려요. 두 번은 만나 보고 정하세요. 사람을 만나기 좋은 때는 3월 13일, 6월 13일, 7월 31일이에요."
+              "en": "A slow start. Meet twice before you decide. Best for meeting: March 13, June 13 and July 31.",
+              "ko": "시작이 느려요. 두 번은 만나 보고 정하세요. 만나기 좋은 때는 3월 13일, 6월 13일, 7월 31일이에요."
             }
           },
           {
@@ -229,7 +229,7 @@
               "ko": "일"
             },
             "text": {
-              "en": "Look around, and take your time. Ask for something in January and August, not in April and June.",
+              "en": "Look around, and take your time. Ask for things in January and August, not in April and June.",
               "ko": "둘러보되 서두르지 마세요. 부탁은 1월, 8월에 하고, 4월, 6월은 피하세요."
             }
           },
@@ -750,10 +750,6 @@
           "en": "Your year on one page.",
           "ko": "한 장으로 보는 한 해."
         },
-        "lead": {
-          "en": "The days with something to do, and the weeks to know about.",
-          "ko": "할 일이 있는 날과, 알아 둘 때예요."
-        },
         "days": [
           {
             "date": "2027-01-05",
@@ -1108,18 +1104,14 @@
               "ko": "사러 간 것 하나만 빼놓고 가게를 나와요."
             },
             {
-              "en": "Write it down, and decide tomorrow.",
-              "ko": "적어 두고 결정은 내일 하세요."
-            },
-            {
-              "en": "Keep those two weeks light. In between it is normal life.",
-              "ko": "그 두 주만 가볍게 두세요. 그 사이는 평소와 같아요."
+              "en": "Write it down, and decide tomorrow. Keep those two weeks light. In between it is normal life.",
+              "ko": "적어 두고 결정은 내일 하세요. 그 두 주만 가볍게 두세요. 그 사이는 평소와 같아요."
             }
           ],
           "facts": [],
           "say": {
-            "en": "“I said yes too fast. Can we change that?”",
-            "ko": "“너무 빨리 좋다고 했어요. 바꿀 수 있을까요?”"
+            "en": "“You’ll have my answer tomorrow.”",
+            "ko": "“내일 답할게요.”"
           },
           "why": {
             "plain": {
@@ -1392,7 +1384,7 @@
               "ko": "사랑"
             },
             "text": {
-              "en": "Small mix-ups, so ask what the other one meant. Good for the two of you: March 13, June 13 and July 31.",
+              "en": "Small mix-ups, so ask what the other one meant. Best for you two: March 13, June 13 and July 31.",
               "ko": "작은 오해가 생겨요. 무슨 뜻인지 물어보세요. 둘에게 좋은 때는 3월 13일, 6월 13일, 7월 31일이에요."
             }
           },
@@ -1402,7 +1394,7 @@
               "ko": "일"
             },
             "text": {
-              "en": "Look around, and take your time. Ask for something in January and August, not in April and June.",
+              "en": "Look around, and take your time. Ask for things in January and August, not in April and June.",
               "ko": "둘러보되 서두르지 마세요. 부탁은 1월, 8월에 하고, 4월, 6월은 피하세요."
             }
           },
@@ -1923,10 +1915,6 @@
           "en": "Your year on one page.",
           "ko": "한 장으로 보는 한 해."
         },
-        "lead": {
-          "en": "The days with something to do, and the weeks to know about.",
-          "ko": "할 일이 있는 날과, 알아 둘 때예요."
-        },
         "days": [
           {
             "date": "2027-01-05",
@@ -2299,18 +2287,14 @@
               "ko": "사러 간 것 하나만 빼놓고 가게를 나와요."
             },
             {
-              "en": "Write it down, and decide tomorrow.",
-              "ko": "적어 두고 결정은 내일 하세요."
-            },
-            {
-              "en": "Keep those two weeks light. In between it is normal life.",
-              "ko": "그 두 주만 가볍게 두세요. 그 사이는 평소와 같아요."
+              "en": "Write it down, and decide tomorrow. Keep those two weeks light. In between it is normal life.",
+              "ko": "적어 두고 결정은 내일 하세요. 그 두 주만 가볍게 두세요. 그 사이는 평소와 같아요."
             }
           ],
           "facts": [],
           "say": {
-            "en": "“I said yes too fast. Can we change that?”",
-            "ko": "“너무 빨리 좋다고 했어요. 바꿀 수 있을까요?”"
+            "en": "“You’ll have my answer tomorrow.”",
+            "ko": "“내일 답할게요.”"
           },
           "why": {
             "plain": {

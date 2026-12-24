@@ -175,11 +175,13 @@ describe('the free page', () => {
     expect((container.textContent ?? '').replaceAll('\u00a0', ' ')).toContain(single.why.plain.en)
   })
 
-  it('shows one month of the report before the price, open and word for word', () => {
+  it('has one month of the report before the price, word for word behind its tap', () => {
     render(page())
     const { sample } = adultFree.single
     const row = screen.getByText(sample!.order.en).closest('details')!
-    expect(row).toHaveAttribute('open')
+    expect(row).not.toHaveAttribute('open')
+    expect(row).toHaveTextContent(sample!.detail.en)
+    expect(row).toHaveTextContent(sample!.why.plain.en)
     expect(row.compareDocumentPosition(pay())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     const bought = (adultReport as unknown as YearlyReport).versions.single!.months.rows
     expect(bought).toContainEqual(

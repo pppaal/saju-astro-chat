@@ -221,7 +221,7 @@ export interface YearVersion {
   months: { title: Bi; lead: Bi; rows: MonthRow[]; button: Bi }
   parts: ReportPart[]
   sure: SurePart
-  calendar: { title: Bi; lead: Bi; days: CircledDay[]; marks: YearMark[] }
+  calendar: { title: Bi; days: CircledDay[]; marks: YearMark[] }
 }
 
 /**

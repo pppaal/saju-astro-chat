@@ -220,8 +220,8 @@
               "ko": "사랑"
             },
             "text": {
-              "en": "It can start all of a sudden. Good for meeting someone: August 3, September 21 and December 8.",
-              "ko": "갑자기 시작될 수 있어요. 사람을 만나기 좋은 때는 8월 3일, 9월 21일, 12월 8일이에요."
+              "en": "It can start all of a sudden. Best for meeting: August 3, September 21 and December 8.",
+              "ko": "갑자기 시작될 수 있어요. 만나기 좋은 때는 8월 3일, 9월 21일, 12월 8일이에요."
             }
           },
           {
@@ -230,7 +230,7 @@
               "ko": "일"
             },
             "text": {
-              "en": "A year to change something. Ask for something in March and July, not in February and June.",
+              "en": "A year to change something. Ask for things in March and July, not in February and June.",
               "ko": "뭔가 바꿔 볼 해예요. 부탁은 3월, 7월에 하고, 2월, 6월은 피하세요."
             }
           },
@@ -763,10 +763,6 @@
           "en": "Your year on one page.",
           "ko": "한 장으로 보는 한 해."
         },
-        "lead": {
-          "en": "The days with something to do, and the weeks to know about.",
-          "ko": "할 일이 있는 날과, 알아 둘 때예요."
-        },
         "days": [
           {
             "date": "2027-01-30",
@@ -1200,19 +1196,12 @@
               "ko": "약속은 늘 내가 잡는데, 아무도 내 하루를 안 물어봐요."
             },
             {
-              "en": "Ask for one exact thing: “Pick the place this time, please.”",
-              "ko": "딱 하나만 부탁하세요. “이번엔 네가 골라 줘.”"
-            },
-            {
-              "en": "Keep those two weeks light. In between it is normal life.",
-              "ko": "그 두 주만 가볍게 두세요. 그 사이는 평소와 같아요."
+              "en": "Ask for one exact thing: “Pick the place this time, please.” Keep those two weeks light. In between it is normal life.",
+              "ko": "딱 하나만 부탁하세요. “이번엔 네가 골라 줘.” 그 두 주만 가볍게 두세요. 그 사이는 평소와 같아요."
             }
           ],
           "facts": [],
-          "say": {
-            "en": "“I did it the last three times. Can you take this one?”",
-            "ko": "“지난 세 번은 제가 했어요. 이번엔 맡아 줄래요?”"
-          },
+          "say": null,
           "why": {
             "plain": {
               "en": "Saturn moves so slowly that it stays near your partner point for months. It is exact only around these dates, so only those weeks are marked.",
@@ -1516,7 +1505,7 @@
               "ko": "사랑"
             },
             "text": {
-              "en": "Plans for two change fast. Good for the two of you: February 26, September 21 and December 8.",
+              "en": "Plans for two change fast. Best for you two: February 26, September 21 and December 8.",
               "ko": "둘의 계획이 빨리 바뀌어요. 둘에게 좋은 때는 2월 26일, 9월 21일, 12월 8일이에요."
             }
           },
@@ -1526,7 +1515,7 @@
               "ko": "일"
             },
             "text": {
-              "en": "A year to change something. Ask for something in March and July, not in February and June.",
+              "en": "A year to change something. Ask for things in March and July, not in February and June.",
               "ko": "뭔가 바꿔 볼 해예요. 부탁은 3월, 7월에 하고, 2월, 6월은 피하세요."
             }
           },
@@ -2059,10 +2048,6 @@
           "en": "Your year on one page.",
           "ko": "한 장으로 보는 한 해."
         },
-        "lead": {
-          "en": "The days with something to do, and the weeks to know about.",
-          "ko": "할 일이 있는 날과, 알아 둘 때예요."
-        },
         "days": [
           {
             "date": "2027-01-30",
@@ -2488,19 +2473,12 @@
               "ko": "약속은 늘 내가 잡는데, 아무도 내 하루를 안 물어봐요."
             },
             {
-              "en": "Ask for one exact thing: “Pick the place this time, please.”",
-              "ko": "딱 하나만 부탁하세요. “이번엔 네가 골라 줘.”"
-            },
-            {
-              "en": "Keep those two weeks light. In between it is normal life.",
-              "ko": "그 두 주만 가볍게 두세요. 그 사이는 평소와 같아요."
+              "en": "Ask for one exact thing: “Pick the place this time, please.” Keep those two weeks light. In between it is normal life.",
+              "ko": "딱 하나만 부탁하세요. “이번엔 네가 골라 줘.” 그 두 주만 가볍게 두세요. 그 사이는 평소와 같아요."
             }
           ],
           "facts": [],
-          "say": {
-            "en": "“I did it the last three times. Can you take this one?”",
-            "ko": "“지난 세 번은 제가 했어요. 이번엔 맡아 줄래요?”"
-          },
+          "say": null,
           "why": {
             "plain": {
               "en": "Saturn moves so slowly that it stays near your partner point for months. It is exact only around these dates, so only those weeks are marked.",

@@ -72,7 +72,7 @@
               "ko": "부탁"
             },
             "text": {
-              "en": "Ask for something in March and December, not in October.",
+              "en": "Ask for things in March and December, not in October.",
               "ko": "부탁은 3월, 12월에 하고, 10월은 피하세요."
             }
           },
@@ -575,10 +575,6 @@
           "en": "Your year on one page.",
           "ko": "한 장으로 보는 한 해."
         },
-        "lead": {
-          "en": "The days with something to do, and the weeks to know about.",
-          "ko": "할 일이 있는 날과, 알아 둘 때예요."
-        },
         "days": [
           {
             "date": "2027-03-05",
@@ -744,18 +740,14 @@
               "ko": "하루 종일 바빴는데 큰 일은 그대로예요."
             },
             {
-              "en": "Quit one club before the season starts, not in the middle.",
-              "ko": "동아리 하나는 중간 말고 시작 전에 그만두세요."
-            },
-            {
-              "en": "Keep that one week light. The rest of the year is normal life.",
-              "ko": "그 한 주만 가볍게 두세요. 나머지는 평소와 같아요."
+              "en": "Quit one club before the season starts, not in the middle. Keep that one week light. The rest of the year is normal life.",
+              "ko": "동아리 하나는 중간 말고 시작 전에 그만두세요. 그 한 주만 가볍게 두세요. 나머지는 평소와 같아요."
             }
           ],
           "facts": [],
           "say": {
-            "en": "“I did it the last three times. Can you take this one?”",
-            "ko": "“지난 세 번은 제가 했어요. 이번엔 맡아 줄래요?”"
+            "en": "“I can’t do both this term.”",
+            "ko": "“이번 학기에 둘 다는 못 하겠어요.”"
           },
           "why": {
             "plain": {
