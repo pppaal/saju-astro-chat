@@ -56,7 +56,7 @@ vi.mock('@/lib/db/prisma', () => ({
 import { POST } from '@/app/api/tarot/daily/route'
 import { POST as postFunnel } from '@/app/api/track/funnel/route'
 import { getServerSession } from '@/lib/auth/session'
-import { DAILY_CARD_EVENT } from '@/lib/analytics/countDailyCard'
+import { DAILY_CARD_EVENT } from '@/lib/analytics/resultView'
 import { TEST_BROWSER_HEADER } from '@/lib/analytics/countMark'
 
 const CHROME =

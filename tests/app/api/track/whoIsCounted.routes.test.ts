@@ -55,6 +55,12 @@ const CHROME =
 
 const ROUTES = [
   { url: '/api/track/visit', post: postVisit, body: { path: '/tarot' }, stored: h.visit },
+  {
+    url: '/api/track/visit',
+    post: postVisit,
+    body: { path: '/integrated-report/result' },
+    stored: h.visit,
+  },
   { url: '/api/track/event', post: postEvent, body: { type: 'checkout_started' }, stored: h.step },
   { url: '/api/track/funnel', post: postFunnel, body: { event: 'calendar.shown' }, stored: h.step },
 ] as const

@@ -13,10 +13,8 @@ import type { ApiContext } from '@/lib/api/middleware'
 import { prisma } from '@/lib/db/prisma'
 import { recordFunnelEvent } from '@/lib/funnel/funnelEventStore'
 import { isCountedVisitor } from './countedVisitor'
+import { DAILY_CARD_EVENT } from './resultView'
 import { dailyVisitorHash } from './visitorHash'
-
-/** FunnelEvent 의 이름 — 공개 비콘(/api/track/funnel) 목록에는 없어 밖에서 보낼 수 없다. */
-export const DAILY_CARD_EVENT = 'tarot.daily.drawn'
 
 export function countDailyCard(
   req: { headers: Headers },

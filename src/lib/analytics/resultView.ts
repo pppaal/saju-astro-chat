@@ -37,6 +37,12 @@ export const RESULT_VIEW_PATHS: Readonly<Record<string, string>> = Object.fromEn
 export const RESULT_VIEW_VIRTUAL_PATHS: readonly string[] = Object.values(RESULT_VIEW_PATHS)
 
 /**
+ * 새로 뽑은 오늘의 타로 카드 — 주소로는 결과인지 알 수 없어 서버가 이벤트로 남긴다(countDailyCard).
+ * 공개 비콘(/api/track/funnel) 목록에는 없어 밖에서 보낼 수 없다.
+ */
+export const DAILY_CARD_EVENT = 'tarot.daily.drawn'
+
+/**
  * "같은 결과"를 가르는 쿼리 — 계산에 쓰이는 출생 필드만(buildReportBirthQuery). lang · name ·
  * place · vtz · utm 은 바뀌어도 같은 결과다(다리의 vtz 붙이기로 또 세지 않는다).
  */
