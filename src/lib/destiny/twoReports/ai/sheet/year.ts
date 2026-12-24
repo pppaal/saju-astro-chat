@@ -197,10 +197,7 @@ export function yearPart(d: Desk): string[] {
       `You were born on ${withArticle(stem(letters.dayStem))} day. For you ${stem(facts.stem)}, the upper letter of ${y}, stands for: ${t(ROLE_MEANS[letters.role(facts.stem)])}. The ${animal(facts.branch)} stands for: ${t(ROLE_MEANS[letters.lowerRole(facts.branch)])}`,
       `${stem(letters.dayStem)}의 날에 태어남. ${y}년의 윗글자 ${stem(facts.stem)}는 나에게 ${t(ROLE_MEANS[letters.role(facts.stem)])}. 아랫글자 ${josa(animal(facts.branch), '은')} ${t(ROLE_MEANS[letters.lowerRole(facts.branch)])}`
     ),
-    l(
-      'The year in one sentence, as our free page says it: ',
-      '무료 페이지에 있는 올해의 한 문장: '
-    ) +
+    l('The year in one sentence: ', '올해의 한 문장: ') +
       t(fill(kind[pickOf(f, 'yearKind', 2)], { year: b(y, y) })) +
       (love ? l(` For love: ${love.en}`, ` 사랑은: ${love.ko}`) : ''),
     partnerYear.upper || partnerYear.lower

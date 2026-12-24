@@ -13,7 +13,7 @@ export const STANDS_FOR: Readonly<Record<string, Bi>> = {
   Mercury: b('talks, messages, papers', '말, 연락, 서류'),
   Venus: b('liking and being liked, nice things', '호감, 좋아하는 것'),
   Mars: b('push, first steps, a short temper', '밀어붙이기, 먼저 나서기, 급한 성미'),
-  Jupiter: b('more room, help, a yes', '여유, 도움, 허락'),
+  Jupiter: b('more room, help, goodwill', '여유, 도움, 호의'),
   Saturn: b('duties, limits, patience', '책임, 한계, 참을성'),
   Uranus: b('change without notice', '예고 없는 변화'),
   Neptune: b('unclear details, wishful thinking', '흐릿한 내용, 바라는 대로 믿기'),
@@ -30,7 +30,7 @@ export const NATAL: Readonly<Record<string, Bi>> = {
   Jupiter: b('your Jupiter (big plans)', '태어날 때의 목성(크게 벌이는 계획)'),
   Saturn: b('your Saturn (old duties and promises)', '태어날 때의 토성(오래된 책임과 약속)'),
   Ascendant: b('your rising point (how you come across)', '상승점(남에게 보이는 모습)'),
-  MC: b('your career point (your name at work)', '직업 지점(일에서의 이름)'),
+  MC: b('your career point (what people at work think of you)', '직업 지점(일에서 듣는 평)'),
 }
 
 /** The angle between two planets, in words that hold for the angle itself. */
@@ -59,7 +59,7 @@ export const PART: Readonly<Record<number, Bi>> = {
     '같이 쓰는 돈: 대출, 세금, 보험, 상대의 돈'
   ),
   9: b('travel, study, people from elsewhere', '여행, 공부, 먼 곳 사람'),
-  10: b('career and your name at work', '직업과 일에서의 이름'),
+  10: b('career and what people at work think of you', '직업과 일에서 듣는 평'),
   11: b('friends and groups', '친구와 모임'),
   12: b('quiet, private time, things not yet said', '조용한 혼자만의 시간, 아직 말하지 않은 일'),
 }

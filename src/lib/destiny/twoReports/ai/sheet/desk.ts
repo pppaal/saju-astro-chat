@@ -5,8 +5,8 @@ import type { ReportContext } from '../../facts/context'
 import { anglePlace, type EclipseFacts } from '../../facts/eclipses'
 import { dayGap, inside } from '../../facts/dates'
 import type { ExtraDay } from '../../facts/extraDays'
-import type { HeavyWeek } from '../../facts/heavy'
 import { GROUP_OF, partnerGroupOf, type SajuMonth } from '../../facts/months'
+import { HARD, type HeavyWeek } from '../../facts/heavy'
 import { extraPicksOf, picksOf, type VersionPicks } from '../../facts/picks'
 import { isLater } from '../../compose/reasons'
 import type { Answer, Bi, Span } from '../../types'
@@ -43,6 +43,8 @@ export interface Desk {
   meet: VersionPicks['meet']
   extra: ExtraDay[]
   heavy: HeavyWeek[]
+  /** "May 6 to May 12", with "around" when a missing birth time can move the week. */
+  weekOf: (w: HeavyWeek) => string
   /** The eclipses of the year, with the touches that hold for this chart. */
   eclipses: EclipseFacts[]
   /** ", directly opposite your Saturn (...)" for the nearest touch, or nothing. */
@@ -123,6 +125,17 @@ export function deskOf(f: ReportFacts, { answer, lang }: SheetOptions): Desk {
     ),
     extra: extraPicksOf(f, v),
     heavy: f.heavy?.weeks ?? [],
+    weekOf: (w) => {
+      const moves = sky.slow.some(
+        ({ body, aspect, date, between }) =>
+          body !== 'Jupiter' &&
+          HARD.has(aspect) &&
+          inside(date, w) &&
+          !!between &&
+          (between.from < w.from || between.to > w.to)
+      )
+      return moves ? l(`around ${pen.range(w)}`, `${pen.range(w)} 무렵`) : pen.range(w)
+    },
     eclipses: f.eclipses.map((e) => ({
       ...e,
       touches: e.touches.filter((x) => !x.varies && sky.points.some((p) => p.name === x.point)),

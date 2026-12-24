@@ -24,7 +24,7 @@ import { questionsOf, type Question } from './couple'
 import type { Desk } from './desk'
 import { row, section, withArticle } from './pen'
 import { partWords, type Contact } from './sky'
-import { AREA, ROLE_MEANS, SEAT_MANNER, STANDS_FOR, TRAIT } from './words'
+import { AREA, ASK_MEANS, ROLE_MEANS, SEAT_MANNER, STANDS_FOR, TRAIT } from './words'
 
 const AN = (d: Desk, branch: string) => withArticle(d.animal(branch))
 
@@ -304,11 +304,11 @@ function whyExtra(d: Desk, { kind, date }: ExtraDay, r: ExtraReason): string {
     case 'tie':
       return animalsAgree(d, date, r.area, r.animals)
     case 'role': {
-      if (kind !== 'talk')
-        return l(
-          `the day's upper letter = ${t(ROLE_MEANS[r.role])}`,
-          `그날의 윗글자 = ${t(ROLE_MEANS[r.role])}`
-        )
+      if (kind !== 'talk') {
+        // "Pressure and hard deadlines" is no reason to ask on that day, "people who decide" is.
+        const means = t((kind === 'work' && ASK_MEANS[r.role]) || ROLE_MEANS[r.role])
+        return l(`the day's upper letter = ${means}`, `그날의 윗글자 = ${means}`)
+      }
       const upper = r.letter === 'upper'
       const element = t(ELEMENT[letters.elementOf(upper ? stem : branch)])
       const mine = d.stem(letters.dayStem)
@@ -355,7 +355,10 @@ const kindName = (d: Desk, { kind }: ExtraDay): Bi =>
           'ASK FOR A YES (at work if there is a job, else at a club, an office or in the family)',
           '부탁하기(일이 있으면 일에서, 없으면 모임, 관공서, 가족에게)'
         )
-      : b('ASK AT WORK (raise, role, a yes)', '일에서 부탁하기(급여, 역할, 허락)'),
+      : b(
+          'ASK AT WORK (a raise or a new role; looking for a job: an application, a call; with a business of their own: a customer, a landlord)',
+          '일에서 부탁하기(급여나 역할; 일을 찾는 중이면 지원과 연락; 내 가게가 있으면 손님이나 건물주)'
+        ),
     money: b('MONEY PAPERS (compare, sign, ask for a price)', '돈 서류(비교, 서명, 가격 묻기)'),
     talk: b('A TALK THAT MATTERS', '중요한 얘기'),
   })[kind]

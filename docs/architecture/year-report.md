@@ -106,6 +106,9 @@ status: living
 - AI 가 받는 것은 지시문([`yearAiReportPrompt.ts`](../../src/lib/prompts/yearAiReportPrompt.ts))과 사실표뿐이다.
   사실표에 나이와 성별, 그리고 생일로 계산한 것(여덟 글자 · 행성 자리 · 날짜들)은 있고 생년월일 · 시각 ·
   도시 · 이름은 없다. 지시문에 규칙을 더하지 않는다 — 더할 때마다 글이 나빠졌다. 사실이 틀리면 사실표를, 못 잡으면 검사를 고친다.
+- 사실표는 같은 날들을 두 번 다르게 말하지 않는다: 고비와 겹치는 빡빡한 주는 한 구간으로 적고, 부탁하기
+  좋은 주가 수성 역행과 겹치면 그때는 묻기만 하고 서명은 앞뒤에 하라고 적는다. 독자의 직업은 모르므로
+  부탁할 날의 줄에 구직과 자기 가게의 뜻도 적는다.
 - 초안은 서버를 떠나지 않는다. 브라우저로는 살아 있다는 표시와 마지막 칸만 간다(`streamClaudeAsSSE` 의
   `sendText: false`). 로그에는 끝난 까닭의 코드 · 초 · 리포트 id 만 남는다(`[year-report] written`, 카운터
   `year_report.ai`, 저장한 뒤에 센다). 깨져서 온 응답도 길이만 적는다(`callClaude` 의 `privateText`). 코드 목록은 [`ai/types.ts`](../../src/lib/destiny/twoReports/ai/types.ts) 의 `AiOutcome`.

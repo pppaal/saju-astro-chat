@@ -1,12 +1,12 @@
 /** The tight weeks, work, money and rest. */
 import { SIGN_RULERS_BY_SIGN } from '@/lib/astrology/foundation/dignities'
 import { signIndex } from '../../facts/context'
-import { inside, overlap, overlapDays } from '../../facts/dates'
+import { dayGap, inside, overlap, overlapDays } from '../../facts/dates'
 import { SIGN_NAMES } from '../../facts/days'
 import { HARD, type HeavyWeek } from '../../facts/heavy'
 import { GROUP_OF } from '../../facts/months'
 import type { AskStretch, HoldStretch, MoveSign } from '../../facts/work'
-import { SIGN_IDS, type Bi } from '../../types'
+import { SIGN_IDS, type Bi, type Span } from '../../types'
 import { b, ELEMENT, josa, PLANET, SIGN } from '../../words'
 import { monthAt, type Desk } from './desk'
 import { BRANCH_ELEMENT, type LetterPillar } from './letters'
@@ -201,6 +201,22 @@ function whyWait(d: Desk, { reason }: HoldStretch, own: LetterPillar): string {
   )
 }
 
+/** Which of the two counts, or the reader is told to sign and not to sign in the same weeks. */
+const signLater = (d: Desk, weeks: Span): string =>
+  d.backward
+    .flatMap((s) => overlap(s, weeks) ?? [])
+    // A day or two at the edge moves nothing.
+    .filter((s) => dayGap(s.from, s.to) > 1)
+    .map((s) => {
+      const all = s.from === weeks.from && s.to === weeks.to
+      const when = d.pen.range(s)
+      return d.pen.l(
+        `. ${all ? 'All these weeks Mercury goes backward' : `Inside these weeks Mercury goes backward, ${when}`}: compare and ask then, sign before or after`,
+        `. ${all ? '이때는 내내 수성 역행:' : `이 가운데 ${when}은 수성 역행: 그때는`} 비교하고 묻기만, 서명은 그 전이나 뒤에`
+      )
+    })
+    .join('')
+
 export function workPart(d: Desk): string[] {
   const { c, f, letters, pen, sky } = d
   const { t, l, range } = pen
@@ -238,11 +254,12 @@ export function workPart(d: Desk): string[] {
             `. Two more signs need the ${d.missing.en}`,
             `. 나머지 신호 둘은 ${josa(d.missing.ko, '이')} 있어야 보임`
           )),
-    ...d.picks.asks.map(({ from, to, ask }) =>
-      l(
-        `Good weeks to ask: ${range({ from, to })}${d.past(to)} = ${whyAsk(d, ask, own)}`,
-        `부탁하기 좋은 때: ${range({ from, to })}${d.past(to)} = ${whyAsk(d, ask, own)}`
-      )
+    ...d.picks.asks.map(
+      ({ from, to, ask }) =>
+        l(
+          `Good weeks to ask: ${range({ from, to })}${d.past(to)} = ${whyAsk(d, ask, own)}`,
+          `부탁하기 좋은 때: ${range({ from, to })}${d.past(to)} = ${whyAsk(d, ask, own)}`
+        ) + signLater(d, { from, to })
     ),
     ...d.picks.holds.map((h) =>
       l(
@@ -275,7 +292,7 @@ const IN_MONEY_PART: Readonly<Record<'Venus' | 'Mars' | 'Jupiter' | 'Saturn', Bi
     '좋아하는 것에 돈이 나가고 제안은 부드러움'
   ),
   Mars: b('quick spending, arguments about bills', '빠른 지출, 돈 때문에 하는 말다툼'),
-  Jupiter: b('more room and a yes, also bigger spending', '여유와 허락, 씀씀이도 커짐'),
+  Jupiter: b('more room and goodwill, also bigger spending', '여유와 호의, 씀씀이도 커짐'),
   Saturn: b('less room, careful with every contract', '여유가 적고 계약마다 조심'),
 }
 const MONEY_PARTS = [2, 8] as const
@@ -391,16 +408,7 @@ export function moneyPart(d: Desk): string[] {
           `돈 일을 하기 가장 좋은 때: ${range(m)}${d.past(m.to)} = ${t(ROLE_MEANS[m.role])}`
         ) +
         (m.venus ? l('; Venus is in a money part of your chart', '; 금성이 돈 자리에 있음') : '') +
-        // Which of the two counts, or the reader is told to sign and not to sign in the same weeks.
-        d.backward
-          .flatMap((s) => overlap(s, m) ?? [])
-          .map((s) =>
-            l(
-              `. Inside these weeks Mercury goes backward, ${range(s)}: compare and ask then, sign before or after`,
-              `. 이 가운데 ${range(s)}은 수성 역행: 그때는 비교하고 묻기만, 서명은 그 전이나 뒤에`
-            )
-          )
-          .join('')
+        signLater(d, m)
     ),
     others.length
       ? l('Other months that carry it: ', '그 원소가 있는 다른 달: ') +

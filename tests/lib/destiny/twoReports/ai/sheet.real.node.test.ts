@@ -25,6 +25,7 @@ const { births, NOW, YEAR } = await import('../people')
 const read = (input: YearReportInput) => readYear(input, { year: YEAR, now: NOW })
 const LANGS: readonly AiLang[] = ['en', 'ko']
 const ANSWERS: readonly Answer[] = ['single', 'with', 'unsaid']
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
 
 interface Case {
   who: string
@@ -268,6 +269,66 @@ describeRealEphemeris('the fact sheet of made-up births', () => {
         .filter((x) => /^- (?:Best weeks for money matters|돈 일을 하기 가장 좋은 때): /.test(x))
     )
     expect(lines.some((x) => /Mercury goes backward|수성 역행/.test(x))).toBe(true)
+  })
+
+  it('tells the hard days once: a tight week that reaches into a turn is part of it', () => {
+    const DAY = { en: /([A-Z][a-z]{2}) (\d+)/g, ko: /(\d+)월 (\d+)일/g }
+    const stretch = (words: string, lang: AiLang) => {
+      const days = [...words.matchAll(DAY[lang])].map(([, month, day]) => {
+        const m = lang === 'ko' ? Number(month) : MONTHS.indexOf(month) + 1
+        return m * 100 + Number(day)
+      })
+      return { from: days[0], to: days[days.length - 1] }
+    }
+    let joined = 0
+    none(({ sheet: { text, lang } }) => {
+      const order =
+        text.split('\n').find((x) => /^- (?:All of it in order|차례대로): /.test(x)) ?? ''
+      const hard = order
+        .replace(/^[^:]*: |\.$/g, '')
+        .split('; ')
+        .filter((x) => /turn|tight week|고비|빡빡한 주/.test(x))
+      joined += hard.filter((x) => /with the tight week|and a tight week|안에|이자/.test(x)).length
+      const all = hard.map((x) => stretch(x.split(/, with|\(그/)[0], lang))
+      return [
+        ...(all.length ? [] : ['no hard days in the order of the year']),
+        ...all.flatMap((x, i) =>
+          all
+            .slice(i + 1)
+            .filter((y) => x.from <= y.to && y.from <= x.to)
+            .map((y) => `${x.from} to ${x.to} beside ${y.from} to ${y.to}`)
+        ),
+      ]
+    })
+    expect(joined).toBeGreaterThan(3)
+  })
+
+  it('never says to sign in weeks to ask in which Mercury goes backward', () => {
+    const lines = cases.flatMap(({ sheet: { text } }) =>
+      text.split('\n').filter((x) => /^- (?:Good weeks to ask|부탁하기 좋은 때): /.test(x))
+    )
+    const said = lines.filter((x) => /Mercury goes backward|수성 역행/.test(x))
+    expect(said.length).toBeGreaterThan(2)
+    expect(said.filter((x) => !/sign before or after|서명은 그 전이나 뒤에/.test(x))).toEqual([])
+    // Mercury goes backward June 10 to July 4 in 2027: nobody asks in these weeks without the note.
+    expect(lines.filter((x) => /Jun 1[5-9]|6월 1[5-9]일/.test(x) && !said.includes(x))).toEqual([])
+  })
+
+  it('knows no job of the reader, and gives a day to ask no reason that puts off', () => {
+    const asks = cases.flatMap(({ sheet: { text } }) =>
+      text.split('\n').filter((x) => /^- (?:ASK AT WORK|일에서 부탁하기)/.test(x))
+    )
+    expect(asks.length).toBeGreaterThan(10)
+    expect(asks.filter((x) => !/looking for a job|일을 찾는 중/.test(x))).toEqual([])
+    expect(asks.filter((x) => !/business of their own|내 가게/.test(x))).toEqual([])
+    expect(asks.filter((x) => /pressure|deadline|압박|마감/.test(x))).toEqual([])
+  })
+
+  it('names no page the reader may never have seen', () => {
+    none(
+      ({ sheet: { text } }) =>
+        text.match(/.{0,30}(?:free page|무료 페이지|평생 결론).{0,30}/g) ?? []
+    )
   })
 
   it('blames the birth place when only the place is missing', async () => {

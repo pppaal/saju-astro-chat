@@ -1,5 +1,5 @@
 /** The moments of the year at which most things change together, by both systems, and the row of all days. */
-import { dayGap } from '../../facts/dates'
+import { dayGap, overlap } from '../../facts/dates'
 import { HARD } from '../../facts/heavy'
 import { josa, PLANET, SIGN } from '../../words'
 import { SIGN_IDS } from '../../types'
@@ -167,26 +167,45 @@ const together = (d: Desk, items: readonly Event[]): string => {
 export function turnsPart(d: Desk): string[] {
   const { pen, meet, extra, heavy } = d
   const { l, short, range } = pen
-  const turns = turnsOf(d)
-  const spanOf = ({ items }: Turn) => ({
-    from: items[0].date,
-    to: items[items.length - 1].date,
+  /** With the tight weeks that reach into it: the same days told as two stretches read like two answers. */
+  const turns = turnsOf(d).map(({ items }) => {
+    const own = { from: items[0].date, to: items[items.length - 1].date }
+    const tight = heavy.filter((w) => overlap(w, own))
+    const all = [own, ...tight]
+    const span = {
+      from: all.map((x) => x.from).sort()[0],
+      to: all
+        .map((x) => x.to)
+        .sort()
+        .slice(-1)[0],
+    }
+    const whole = tight.some((w) => w.from <= own.from && w.to >= own.to)
+    return { items, tight, span, whole }
   })
+  const alone = heavy.filter((w) => !turns.some(({ tight }) => tight.includes(w)))
   const names = [
     l('THE BIGGEST TURN', '가장 큰 고비'),
     l('Second biggest', '두 번째'),
     l('Third', '세 번째'),
   ]
   const lines = turns
-    .map((x, k) => ({
-      from: x.items[0].date,
+    .map(({ items, tight, span, whole }, k) => ({
+      from: span.from,
       line:
-        `${names[k]}: ${range(spanOf(x))}${d.past(spanOf(x).to)}. ` +
-        x.items
+        `${names[k]}: ${range(span)}${d.past(span.to)}. ` +
+        (whole
+          ? l('It is a tight week from end to end. ', '처음부터 끝까지 빡빡한 주. ')
+          : tight.length
+            ? l(
+                `The tight week ${tight.map(d.weekOf).join(', ')} is part of it. `,
+                `빡빡한 주 ${tight.map(d.weekOf).join(', ')}도 이 안에 있음. `
+              )
+            : '') +
+        items
           .map((y) => l(`${short(y.date)}, ${y.text}`, `${short(y.date)} ${y.text}`))
           .join('; ') +
         l('. Together: ', '. 합치면: ') +
-        together(d, x.items),
+        together(d, items),
     }))
     .sort((a, z) => a.from.localeCompare(z.from))
     .map((x) => x.line)
@@ -199,11 +218,22 @@ export function turnsPart(d: Desk): string[] {
     talk: l('a talk that matters', '중요한 얘기'),
   }
   const all: Array<[string, string]> = [
-    ...turns.map((x, k): [string, string] => [
-      spanOf(x).from,
-      `${range(spanOf(x))} ${k ? l('a turn', '고비') : l('the biggest turn', '가장 큰 고비')}`,
+    ...turns.map(({ span, tight, whole }, k): [string, string] => [
+      span.from,
+      `${range(span)} ${k ? l('a turn', '고비') : l('the biggest turn', '가장 큰 고비')}` +
+        (whole
+          ? l(' and a tight week', '이자 빡빡한 주')
+          : tight.length
+            ? l(
+                `, with the tight week ${tight.map(d.weekOf).join(', ')}`,
+                `(그 안에 빡빡한 주 ${tight.map(d.weekOf).join(', ')})`
+              )
+            : ''),
     ]),
-    ...heavy.map((w): [string, string] => [w.from, `${range(w)} ${l('tight week', '빡빡한 주')}`]),
+    ...alone.map((w): [string, string] => [
+      w.from,
+      `${d.weekOf(w)} ${l('tight week', '빡빡한 주')}`,
+    ]),
     ...meet.map((x, k): [string, string] => [
       x.day.date,
       `${short(x.day.date)} ${d.together ? l('a day for the two of you', '둘을 위한 날') : l('a day for love', '사랑의 날')}${!k && d.picks.main ? l(' (first choice)', '(첫째)') : ''}`,

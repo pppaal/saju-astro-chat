@@ -183,7 +183,12 @@ const TRAIT_ROWS: ReadonlyArray<readonly [TraitId, string, Bi]> = [
   ['asc', 'Ascendant', b('Rising sign (first impression)', '상승 별자리(첫인상)')],
   ['sun', 'Sun', b('Sun (what drives you)', '태양(나를 움직이는 것)')],
   ['moon', 'Moon', b('Moon (when upset, at home)', '달(속상할 때, 집에서)')],
-  ['mercury', 'Mercury', b('Mercury (how you talk)', '수성(말하는 방식)')],
+  // The birth day says how somebody talks in love: "few words" there and "quick with words" here are both true.
+  [
+    'mercury',
+    'Mercury',
+    b('Mercury (how you talk about plans and facts)', '수성(일과 계획을 말하는 방식)'),
+  ],
   ['venus', 'Venus', b('Venus (how you like someone)', '금성(좋아하는 방식)')],
   ['mars', 'Mars', b('Mars (how you act and argue)', '화성(움직이고 다투는 방식)')],
 ]

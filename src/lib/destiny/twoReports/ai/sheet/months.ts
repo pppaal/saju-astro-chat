@@ -90,8 +90,8 @@ function eventsOf(d: Desk, month: Span, used: Set<string>): string[] {
         `${day(e.date)}: ${d.eclipseName(e)}` +
           (e.house
             ? l(
-                ` in ${partWords(e.house, pen)} = something there ends or starts new`,
-                `, ${partWords(e.house, pen)} = 그곳에서 하나가 끝나거나 새로 시작`
+                ` in ${partWords(e.house, pen)} = one open matter there gets settled or starts again`,
+                `, ${partWords(e.house, pen)} = 그 자리의 못 정한 일 하나가 정해지거나 다시 시작`
               )
             : '') +
           d.eclipseTouch(e)
@@ -236,7 +236,7 @@ function monthLines(d: Desk, number: number, used: Set<string>): string[] {
     .filter(([date]) => inside(date, month))
     .sort(([a], [z]) => a.localeCompare(z))
     .map(([date, words]) => `${day(date)} ${words.join(', ')}`)
-  const tight = d.heavy.filter((w) => overlap(w, month)).map(range)
+  const tight = d.heavy.filter((w) => overlap(w, month)).map(d.weekOf)
   const dates = d.holidays
     .filter((h) => inside(h.date, month))
     .map((h) => `${day(h.date)} ${h.name}`)
