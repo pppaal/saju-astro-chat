@@ -331,7 +331,8 @@
   font-weight: 600;
 }
 
-.cards .sentence + b {
+.cards .sentence + b,
+.cards .missing + b {
   margin-top: var(--site-gap-4);
 }
 

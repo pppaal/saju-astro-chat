@@ -107,9 +107,7 @@ export function ReportTop({ report, locale, before, children }: ReportTopProps) 
           <p className={css.pairName}>
             {report.pairName.text[locale]}
             {/* One number is enough here: a rare headline brings its own. */}
-            {!report.lead.why.odds && (
-              <span> · {COUPLE_WORDS[locale].oneIn(report.pairName.odds.oneIn)}</span>
-            )}
+            {!report.lead.why.odds && `, ${COUPLE_WORDS[locale].oneIn(report.pairName.odds.oneIn)}`}
           </p>
           <h1 data-long={lead.length > LONG_LEAD[locale] || undefined}>{lead}</h1>
           <Reason why={report.lead.why} locale={locale} first />
