@@ -123,6 +123,11 @@ describe('deterministicVerdict', () => {
     expect(deterministicVerdict(text)).toEqual({ kind: 'flag', category: 'crisis' })
   })
 
+  it('crisis check reads an acute accent typed for the apostrophe', () => {
+    expect(deterministicVerdict('I don\u00b4t want to be here anymore')?.kind).toBe('flag')
+    expect(hasDistressSignal('I don\u00b4t want to be here anymore')).toBe(true)
+  })
+
   it('crisis wins over link/spam so the admin still sees it', () => {
     expect(deterministicVerdict('want to die www.x.com dm me')).toEqual({
       kind: 'flag',
