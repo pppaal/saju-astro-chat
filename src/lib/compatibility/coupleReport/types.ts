@@ -239,7 +239,7 @@ export interface WeekRow extends Line {
 }
 
 export interface Argument {
-  /** Dating: "Your first real argument". Married: "The argument you keep having". */
+  /** Dating: "When you two argue". Married: "The argument you keep having". */
   title: Bi
   /**
    * The small thing that sets it off. Its reason covers the whole part (what sets it off, what is
@@ -254,7 +254,7 @@ export interface Argument {
    */
   ends: [ArgumentEnd, ArgumentEnd]
   /**
-   * "How you can tell": what the phone looks like when something is wrong, one line per person whose
+   * "How you can tell something is wrong": what the phone looks like when something is wrong, one line per person whose
    * Mercury sign is sure. Picks up the phone row of the week. Null when neither is sure.
    */
   tells: { title: Bi; lines: Bi[]; why: Why } | null
@@ -319,7 +319,7 @@ export interface DateGroup {
   /** "Good for both" */
   title: Bi
   items: DateItem[]
-  /** One reason for the whole group. It names letters and animals, never a date of the list. */
+  /** One reason for the whole group. A day in it can be over already, the reason stays true. */
   why: Why
 }
 
@@ -328,7 +328,7 @@ export interface DateItem {
   from: IsoDate
   /** Same as `from` for a single day. */
   to: IsoDate
-  /** "Friday, January 15" or "January 22 to 24" or "June 5 to July 6" */
+  /** "Friday, January 15" or "January 22 to 24". A month has its year: "June 5 to July 6, 2027" */
   label: Bi
   /** One thing to do or to leave for later. Never a warning about something bad. */
   text: Bi
@@ -451,7 +451,12 @@ export interface CoupleDatesResponse {
  *    was typed in or came by link. Only with `agreed: true`, refused (403) when under 18.
  */
 export type CoupleShareRequest =
-  | ({ what: 'result'; sealedDates?: string | null } & CoupleReportRequest)
+  | ({
+      what: 'result'
+      sealedDates?: string | null
+      /** Puts the dates behind a link that was made before they were there. No second link. */
+      again?: CoupleUndoRequest | null
+    } & CoupleReportRequest)
   | {
       what: 'invite'
       /** A crush is never put into an invite. */
@@ -469,7 +474,7 @@ export interface CoupleShareResponse {
   undo: string
 }
 
-/** DELETE /api/compatibility/couple/share: takes a link back at once. */
+/** DELETE /api/compatibility/couple/share takes a link back at once. Proves whose link it is. */
 export interface CoupleUndoRequest {
   token: string
   undo: string

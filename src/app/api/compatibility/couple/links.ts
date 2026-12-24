@@ -41,6 +41,19 @@ export async function saveLink(link: NewLink): Promise<{ token: string; undo: st
 }
 
 /**
+ * The same report again, now with its dates, behind the same address. False when the link is gone,
+ * is something else, or was made by another browser: a deleted link never comes back this way.
+ */
+export async function renewReport(
+  { token, undo }: { token: string; undo: string },
+  report: Omit<CoupleSharePayload, 'undoHash'>
+): Promise<boolean> {
+  const link = await readLinkNow(token)
+  if (link?.kind !== 'couple' || !timingSafeCompare(hashOf(undo), link.undoHash)) return false
+  return cacheSet(shareKey(token), { ...report, undoHash: link.undoHash }, SHARE_TTL_SECONDS)
+}
+
+/**
  * True when the link is gone afterwards, also when it was gone before. A wrong `undo` and a link of
  * another kind stay as they are.
  */

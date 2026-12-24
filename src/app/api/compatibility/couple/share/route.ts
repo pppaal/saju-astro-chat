@@ -1,6 +1,7 @@
 /**
  * /api/compatibility/couple/share
- *   POST    a link to the finished report, or an invite "add your birthday"
+ *   POST    a link to the finished report, or an invite "add your birthday". With `again` the dates
+ *           go behind a report link that was made before they were there
  *   GET     what a friend's browser may know about an invite: a first name and what the two are
  *   DELETE  takes a link back
  *
@@ -30,7 +31,7 @@ import { logger } from '@/lib/logger'
 import { recordCounter } from '@/lib/metrics/index'
 import { bumpShareCreated } from '@/lib/metrics/shareCounts'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
-import { deleteLink, readInviter, saveLink, type NewLink } from '../links'
+import { deleteLink, readInviter, renewReport, saveLink, type NewLink } from '../links'
 import { readPeople } from '../people'
 import { openToAll, readBody, shareRequestSchema, tokenSchema, undoRequestSchema } from '../request'
 import { openDates } from '../seal'
@@ -52,6 +53,13 @@ export const POST = withApiMiddleware<CoupleShareResponse>(
     if (link === TOO_YOUNG) return apiError(ErrorCodes.FORBIDDEN, TOO_YOUNG)
     if (link === GONE) return apiError(ErrorCodes.NOT_FOUND, GONE)
 
+    // No new link, so nothing is counted a second time.
+    if (request.what === 'result' && request.again && link.kind === 'couple') {
+      return (await renewReport(request.again, link))
+        ? apiSuccess({ ...request.again, url: addressOf(link, request.again.token) })
+        : apiError(ErrorCodes.NOT_FOUND, 'link_not_renewed')
+    }
+
     const saved = await saveLink(link)
     if (!saved) {
       logger.error('[compatibility/couple/share] link not stored')
@@ -60,12 +68,13 @@ export const POST = withApiMiddleware<CoupleShareResponse>(
     recordCounter('compatibility.share.created', 1, { source: context.userId ? 'user' : 'guest' })
     await bumpShareCreated('compatibility')
 
-    const { token, undo } = saved
-    const path = link.kind === 'couple' ? `/r/${token}` : `/compatibility/free?invite=${token}`
-    return apiSuccess({ token, url: `${siteBaseUrl()}${path}`, undo })
+    return apiSuccess({ ...saved, url: addressOf(link, saved.token) })
   },
   openToAll(ROUTE, 12)
 )
+
+const addressOf = ({ kind }: NewLink, token: string) =>
+  `${siteBaseUrl()}${kind === 'couple' ? '/r/' : '/compatibility/free?invite='}${token}`
 
 type InviteRequest = Extract<CoupleShareRequest, { what: 'invite' }>
 type ReportRequest = Extract<CoupleShareRequest, { what: 'result' }>
@@ -76,7 +85,7 @@ function inviteLink({ kind, person }: InviteRequest, now: Date): NewLink | typeo
 }
 
 async function reportLink(
-  { sealedDates, ...request }: ReportRequest,
+  { sealedDates, again: _again, ...request }: ReportRequest,
   now: Date
 ): Promise<NewLink | typeof TOO_YOUNG | typeof GONE> {
   const asked = await readPeople(request, now)

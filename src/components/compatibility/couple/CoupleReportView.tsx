@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/site/Button'
 import type { SiteLocale } from '@/components/site/links'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
@@ -64,6 +64,36 @@ export function CoupleReportView({
   /** The window that is open now. A link that comes after it was closed opens nothing. */
   const current = useRef<object | null>(null)
 
+  /**
+   * The dates come some seconds after the report. A link from before gets them quietly afterwards:
+   * the address that was sent already stays the only one.
+   */
+  const last = links.at(-1)
+  const late = sealed && last && !last.dated ? last : null
+  const renewal = useRef<{ token: string; done: Promise<unknown> } | null>(null)
+  useEffect(() => {
+    if (!late || renewal.current?.token === late.token) return
+    const { token, undo } = late
+    const done = makeLink({
+      what: 'result',
+      sealedDates: sealed,
+      again: { token, undo },
+      ...request,
+    }).then(({ data }) => {
+      if (!data) return
+      onShown(
+        (now) =>
+          now && {
+            ...now,
+            links: now.links.map((link) =>
+              link.token === token ? { ...link, dated: true } : link
+            ),
+          }
+      )
+    })
+    renewal.current = { token, done }
+  }, [late, sealed, request, onShown])
+
   const all = tickable(report)
   const ticks = {
     ids: ticked,
@@ -84,8 +114,7 @@ export function CoupleReportView({
     const mine = {}
     current.current = mine
     let link = links.at(-1) ?? null
-    // The dates come some seconds after the report. A link from before does not have them.
-    if (!link || (sealed && !link.dated)) {
+    if (!link) {
       setSending({ message, toFriend, link: null, trouble: null })
       const made = await makeLink({ what: 'result', sealedDates: sealed, ...request })
       if (!made.data) {
@@ -113,7 +142,10 @@ export function CoupleReportView({
       {report.messages.button[locale]}
     </Button>
   )
-  const kept = <p>{crush ? w.linkKeptCrush : w.linkKept}</p>
+  const named = report.people.filter(({ name }) => name).length
+  const kept = crush
+    ? w.linkKept[report.people[report.you ?? 0].name ? 'crush' : 'crushNoName']
+    : w.linkKept[named === 2 ? 'twoNames' : named === 1 ? 'oneName' : 'noName']
 
   return (
     <>
@@ -128,7 +160,7 @@ export function CoupleReportView({
                 {w.sendToFriend}
               </Button>
             )}
-            {kept}
+            <p>{kept}</p>
           </>
         )}
       </ReportTop>
@@ -153,7 +185,7 @@ export function CoupleReportView({
               >
                 {w.send.part}
               </Button>
-              {links.length === 0 && kept}
+              {links.length === 0 && <p>{w.linkKept.again}</p>}
             </div>
           )
         }
@@ -179,7 +211,7 @@ export function CoupleReportView({
           <PicturePart report={report} locale={locale} />
           <div className={`${css.send} ${css.again}`}>
             {button}
-            {kept}
+            <p>{w.linkKept.again}</p>
           </div>
         </>
       )}
@@ -208,6 +240,8 @@ export function CoupleReportView({
           trouble={sending.trouble}
           onRetry={() => void send(sending.message, sending.toFriend)}
           onRemove={async () => {
+            // Nothing may be written behind an address after it was deleted.
+            await renewal.current?.done
             const gone = await Promise.all(links.map((link) => takeLinkBack(link)))
             if (gone.some(({ trouble }) => trouble)) return false
             onShown((now) => now && { ...now, links: [] })

@@ -195,6 +195,33 @@ describeRealEphemeris('a link to the report', () => {
     expect((await undo({ token, undo: secret })).status).toBe(200)
   })
 
+  it('gets its dates later behind the same address, only from the one who made it', async () => {
+    const { data } = await dates(asks())
+    const made = (await share({ what: 'result', ...asks() })).data
+    const { report: undated, undoHash } = kept(made.token)
+    expect(undated.dates).toBeNull()
+    const again = { token: made.token, undo: made.undo }
+    const renew = (one: object) =>
+      share({ what: 'result', ...asks(), sealedDates: data.sealed, again: one })
+
+    expect((await renew({ ...again, undo: 'x'.repeat(24) })).status).toBe(404)
+    expect(kept(made.token).report.dates).toBeNull()
+
+    expect((await renew(again)).data).toEqual(made)
+    expect(kept(made.token)).toMatchObject({ undoHash, report: { ...undated, dates: {} } })
+    expect(store.size).toBe(1)
+
+    // Deleted is deleted: nothing brings it back.
+    await undo(again)
+    expect((await renew(again)).status).toBe(404)
+    expect(store.size).toBe(0)
+    // And an invite is no report.
+    const invited = await share({ what: 'invite', kind: 'friends', person: MAYA, agreed: true })
+    const { token, undo: secret } = invited.data
+    expect((await renew({ token, undo: secret })).status).toBe(404)
+    expect(kept(token).kind).not.toBe('couple')
+  }, 120_000)
+
   it('leaves links of other kinds alone', async () => {
     const old = { v: 1, kind: 'calendar', isKo: false, periodLabel: 'May', headline: 'x' }
     store.set('tarot:share:calendar1', JSON.stringify(old))
@@ -262,6 +289,17 @@ describeRealEphemeris('"I add mine, they add theirs"', () => {
     expect((await report(asked)).status).toBe(404)
   })
 
+  it.each([
+    ['dating', 'married', 'dating'],
+    ['dating', 'crush', 'dating'],
+    ['dating', 'friends', 'friends'],
+    ['friends', 'dating', 'friends'],
+  ] as const)('sent as %s and asked for as %s is read as %s', async (sent, asked, read) => {
+    const { token } = (await invites(MAYA, { kind: sent })).data
+    const { data } = await report(asks({ kind: asked, first: ETHAN, second: { invite: token } }))
+    expect(data.report).toMatchObject({ kind: read })
+  })
+
   it('opens an invite of the old report, without handing out the birthday', async () => {
     const inviter = {
       name: 'Maya',
@@ -280,6 +318,9 @@ describeRealEphemeris('"I add mine, they add theirs"', () => {
     expect(seen.text).not.toMatch(BIRTH)
     const { data } = await report(asks({ first: ETHAN, second: { invite: 'old_link_1' } }))
     expect(data.report?.lead.text.en).toBe('Ethan has a type, and it’s Maya.')
+    // It does not say what the two are, so the friend does. Only a crush it never was.
+    const crush = asks({ kind: 'crush', first: ETHAN, second: { invite: 'old_link_1' } })
+    expect((await report(crush)).data.report).toMatchObject({ kind: 'friends' })
 
     // "A" stood for a missing name, and a birthday of somebody under 18 is not used any more.
     const nameless = { ...old, inviter: { birthDate: MAYA.birthDate, name: 'A' } }

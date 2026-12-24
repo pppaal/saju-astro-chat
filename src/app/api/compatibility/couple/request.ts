@@ -70,6 +70,9 @@ const oneInvite = z.object({
   agreed: z.literal(true),
 })
 
+/** Which link, and the proof that this browser made it. */
+const ownLink = z.object({ token: tokenSchema, undo: z.string().min(16).max(64) })
+
 export const reportRequestSchema: z.ZodType<CoupleReportRequest, unknown> = twoPeople
 
 export const shareRequestSchema: z.ZodType<CoupleShareRequest, unknown> = z.discriminatedUnion(
@@ -78,15 +81,13 @@ export const shareRequestSchema: z.ZodType<CoupleShareRequest, unknown> = z.disc
     twoPeople.extend({
       what: z.literal('result'),
       sealedDates: z.string().max(60_000).nullish(),
+      again: ownLink.nullish(),
     }),
     oneInvite,
   ]
 )
 
-export const undoRequestSchema: z.ZodType<CoupleUndoRequest, unknown> = z.object({
-  token: tokenSchema,
-  undo: z.string().min(16).max(64),
-})
+export const undoRequestSchema: z.ZodType<CoupleUndoRequest, unknown> = ownLink
 
 /** A free page: anybody may ask, so often a minute from one address, and never with a huge body. */
 export const openToAll = (route: string, limit: number): MiddlewareOptions => ({
