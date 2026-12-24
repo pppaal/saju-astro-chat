@@ -271,11 +271,9 @@ export function meetWords(
     if (!relationWords(r.kind) || r.kind === '원진') continue
     put(r.natalChar, r.natalPillar, r.kind)
   }
-  for (const k of opts.long ? SHEET_PILLARS : []) {
-    const natal = n.pillars[k]
-    // 같은 글자끼리의 마찰(자형)은 같은 글자라는 말이 이미 들어 있다.
-    if (natal?.branch === branch && !letters.has(branch)) put(branch, k, '동일지지')
-  }
+  // 같은 글자끼리의 마찰(자형)은 같은 글자라는 말이 이미 들어 있다.
+  for (const k of opts.long && !letters.has(branch) ? SHEET_PILLARS : [])
+    if (n.pillars[k]?.branch === branch) put(branch, k, '동일지지')
   const rank = (kind: string) => relationWords(kind)?.rank ?? 99
   // 같은 일이 일어나는 글자끼리 묶는다.
   const groups = new Map<string, { kinds: string[]; at: string[] }>()
