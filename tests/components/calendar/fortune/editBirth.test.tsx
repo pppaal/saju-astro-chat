@@ -14,6 +14,7 @@ import {
   saveBirthInfo,
   type StoredBirthInfo,
 } from '@/app/(main)/birthInfoStorage'
+import { BIRTH_WORDS } from '@/components/birth/paper/words'
 import { makeModel, makeMonth } from './fixture'
 
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: vi.fn() }))
@@ -90,6 +91,8 @@ describe('a visitor corrects the birthday on the calendar', () => {
     const day = box.querySelector<HTMLSelectElement>('select[id$="date-day"]')!
     expect(day.value).toBe('8')
     expect(box.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('09:30')
+    // The window says why it asks for the gender, in the words of the birthday form.
+    expect(within(box).getByText(BIRTH_WORDS.en.genderNote)).toBeTruthy()
 
     fireEvent.change(day, { target: { value: '18' } })
     await act(async () => {

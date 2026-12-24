@@ -18,6 +18,7 @@ import {
   clearBirthRouteFailure,
   sameBirthQuery,
 } from '@/components/birth/birthRouteFailure'
+import { BIRTH_WORDS } from '@/components/birth/paper/words'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import paperWindow from '@/app/2027/paperWindow.module.css'
 
@@ -60,6 +61,7 @@ export default function EditBirth({
   onClose: () => void
 }) {
   const copy = coldCalendarCopy(locale).form
+  const words = BIRTH_WORDS[locale]
   const [opening, setOpening] = useState(false)
   const [own] = useState(() =>
     isOwnCalendar(window.location.search, getStoredBirthInfo(), signedIn, locale)
@@ -91,9 +93,9 @@ export default function EditBirth({
           own ? (signedIn === false ? copy.subtitle : undefined) : OTHER_PERSON_NOTE[locale]
         }
         submitLabel={opening ? OPENING[locale] : copy.submitLabel}
-        nameLast={copy.nameLast}
-        cityPlaceholder={copy.cityPlaceholder}
-        genderNote={copy.genderNote}
+        nameLast
+        cityPlaceholder={words.cityExample}
+        genderNote={words.genderNote}
         onClose={onClose}
         onDeleted={() => window.location.assign('/calendar')}
         onSaved={(info) => {
