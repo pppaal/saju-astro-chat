@@ -38,7 +38,7 @@ export const CONTACT_WORDS: Record<SiteLocale, ContactWords> = {
     replies: [
       {
         title: 'Within 2 business days',
-        text: 'If you write on a weekend or a holiday, we answer on the next business day.',
+        text: 'If you write on a weekend or a holiday, the two days start with the next business day.',
       },
       {
         title: 'Privacy requests: within 10 days',
@@ -72,7 +72,7 @@ export const CONTACT_WORDS: Record<SiteLocale, ContactWords> = {
     replies: [
       {
         title: '영업일 2일 안에',
-        text: '주말이나 공휴일에 보내신 문의는 다음 영업일에 답해 드려요.',
+        text: '주말이나 공휴일에 보내신 문의는 다음 영업일부터 2일을 세요.',
       },
       {
         title: '개인정보 요청은 10일 안에',

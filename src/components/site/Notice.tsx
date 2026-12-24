@@ -16,7 +16,7 @@ export type NoticeAction = { label: string } & (
 /** The drawing and the plain words of each kind. A page gives its own words when it knows more. */
 const KINDS: Record<NoticeKind, { art: InkArtName } & Record<SiteLocale, ErrorWords>> = {
   error: { art: 'tower', en: ERROR_WORDS.en, ko: ERROR_WORDS.ko },
-  notFound: { art: 'lantern', en: ERROR_WORDS.en.notFound, ko: ERROR_WORDS.ko.notFound },
+  notFound: { art: 'moon', en: ERROR_WORDS.en.notFound, ko: ERROR_WORDS.ko.notFound },
   empty: {
     art: 'book',
     en: { title: 'Nothing here yet', text: 'Your readings will show up here once you have one.' },
