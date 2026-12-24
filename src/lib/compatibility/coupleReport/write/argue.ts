@@ -86,10 +86,12 @@ interface Picked {
 
 /**
  * Both birthdays say who it sets off and by what, so that two friends who compare their reports with
- * the same visitor don't read one and the same argument.
+ * the same visitor don't read one and the same argument. Somebody who "takes a plan seriously" in the
+ * reason below doesn't change it an hour before, as long as another scene fits.
  */
 function pickScene(couple: Couple, shown: ShownSoFar): Picked | null {
   const first: Who = couple.turn % 2 === 0 ? 0 : 1
+  const fitting: Picked[] = []
   for (const who of [first, otherOf(first)]) {
     const sign = marsOf(couple, who)
     if (!sign) return null
@@ -98,9 +100,14 @@ function pickScene(couple: Couple, shown: ShownSoFar): Picked | null {
     for (let step = 0; step < scenes.length; step += 1) {
       const index = (from + step) % scenes.length
       const scene = scenes[index]
-      if (fits(couple, who, scene, shown)) return { who, scene, id: `${sign}.${index}` }
+      if (!fits(couple, who, scene, shown)) continue
+      const picked = { who, scene, id: `${sign}.${index}` }
+      const { sign: others } = couple.people[otherOf(who)].sky.Mars
+      if (!scene.unlike?.includes(others)) return picked
+      fitting.push(picked)
     }
   }
+  if (fitting.length) return fitting[0]
   throw new Error('couple report: every sign has two scenes that fit everywhere')
 }
 

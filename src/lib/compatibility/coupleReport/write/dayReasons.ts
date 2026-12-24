@@ -20,6 +20,7 @@ import {
 } from '../facts/letters'
 import { rubsBirthday, yearIsSure, type PersonFacts } from '../facts/person'
 import {
+  AGAIN_TOO,
   CALENDAR_BOTH,
   CALENDAR_ONE,
   CALENDAR_OPEN,
@@ -34,6 +35,7 @@ import {
   NOTHING_FIRST,
   NOTHING_FOR_BOTH,
   NOTHING_TOO,
+  OPPOSITE_TOO,
   SAME_ANIMAL_TOO,
   WHY_DAY,
   YOU_BOTH,
@@ -298,13 +300,23 @@ function sayFact(couple: Couple, fact: DayFact, told: Told): Bi {
 const tieOf = ({ kind }: DayFact) => kind.replace(/Day$|Year$/, '')
 
 /** The other one's own fact about the day that `before` just spoke of. */
-function sayFactToo(couple: Couple, fact: DayFact, before: DayFact): Bi {
+function sayFactToo(couple: Couple, fact: DayFact, before: DayFact, told: Told): Bi {
+  const which = nameOf(fact).en === nameOf(before).en ? 'same' : 'also'
+  if (told.timesOf(fact) > 0) {
+    return fill(AGAIN_TOO[isHard(fact.kind) ? 'hard' : 'kind'][which], holesOf(couple, fact))
+  }
   if (tieOf(fact) !== fact.kind && tieOf(fact) === tieOf(before) && fact.Y.en === before.Y.en) {
     const row = SAME_ANIMAL_TOO[fact.kind.endsWith('Day') ? 'day' : 'year']
     return fill(row, holesOf(couple, fact))
   }
-  const which = nameOf(fact).en === nameOf(before).en ? 'same' : 'also'
-  return fill(DAY_FACT_TOO[fact.kind][which], holesOf(couple, fact))
+  if (fact.kind === 'favors' && before.kind === 'weighs') {
+    return fill(OPPOSITE_TOO.favors, holesOf(couple, fact))
+  }
+  if (fact.kind === 'weighs' && before.kind === 'favors') {
+    return fill(OPPOSITE_TOO.weighs, holesOf(couple, fact))
+  }
+  const J: Bi = { en: '', ko: tieOf(fact) === tieOf(before) ? '도' : '는' }
+  return fill(DAY_FACT_TOO[fact.kind][which], { ...holesOf(couple, fact), J })
 }
 
 /** "Good for Ana, fine for Ben" is explained by what the day does for Ana alone. */
@@ -365,7 +377,8 @@ export function whyDay(couple: Couple, day: DayLetters, sides: Sides, told: Told
     const N = hold(couple, { N: who })
     const side = sides[who]
     if (side === null) return fill(told.next('open', CALENDAR_OPEN), N)
-    if (clear(who)) {
+    /** "Nothing against" would be too little for an animal that is on somebody's side. */
+    if (clear(who) && !facts.some((one) => one.who === who)) {
       const row = before && BY_ELEMENT.includes(before.kind) ? 'also' : 'same'
       const nothing = fill(NOTHING_TOO[which(who)][row], { ...animal, ...N, Y: birthAnimal(who) })
       if (told.isNewSentence(nothing)) {
@@ -376,21 +389,31 @@ export function whyDay(couple: Couple, day: DayLetters, sides: Sides, told: Told
     return fill(told.next(`one.${side}`, CALENDAR_ONE[side]), N)
   }
 
+  const tell = (one: DayFact): Why => {
+    const sentence = sayFact(couple, one, told)
+    told.add(one)
+    return why(sentence)
+  }
+
   const [fact] = facts.filter(({ who }) => must === null || who === must).sort(byWorth)
   if (fact) {
+    if (fact.who === 'both') return tell(fact)
     const first = sayFact(couple, fact, told)
-    told.add(fact)
-    if (fact.who === 'both') return why(first)
     const other = otherOf(fact.who)
+    /** The new ones come first: `byWorth` puts what was told already behind them. */
     for (const more of facts.filter(({ who }) => who === other).sort(byWorth)) {
-      if (told.timesOf(more)) continue
-      const second = sayFactToo(couple, more, fact)
+      const second = sayFactToo(couple, more, fact, told)
       if (!told.isNewSentence(second)) continue
       if (wordsIn(`${first.en} ${second.en}`) >= MOST_WORDS) continue
+      told.add(fact)
       told.add(more)
       told.addSentence(second)
       return why(first, second)
     }
+    /** True of both and told before: better once more than a weaker word for one of the two. */
+    const shared = facts.find(({ who }) => who === 'both')
+    if (shared) return tell(shared)
+    told.add(fact)
     return why(first, theOther(other, fact))
   }
 

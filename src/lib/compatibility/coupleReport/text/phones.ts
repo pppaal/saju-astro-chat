@@ -48,9 +48,9 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
     {
       line: [
         '{N} answers with one word, and it’s usually “Now?”',
-        '{N}은 한 마디로 답해요. 보통 “지금?”이에요.',
+        '{N}은 한 단어로 답해요. 보통 “지금?”이에요.',
       ],
-      you: ['answer with one word, and it’s usually “now?”', '한 마디로 답하는데 보통 “지금?”이래'],
+      you: ['answer with one word, and it’s usually “now?”', '한 단어로 답하는데 보통 “지금?”이래'],
       tell: [
         'If {N} writes, “Maybe later,” ask why.',
         '{N}이 “나중에 봐서”라고 하면, 왜냐고 물어보세요.',

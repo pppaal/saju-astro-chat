@@ -21,6 +21,8 @@ export interface PickedMonths {
   /** True when part of that year is over already. */
   rest: boolean
   best: MonthForTwo | null
+  /** True when every other month is hard on one of the two. */
+  only: boolean
   /** Null when no month is hard on the two together. */
   slow: MonthForTwo | null
 }
@@ -52,12 +54,12 @@ export function pickMonths(
   const sum = (m: MonthForTwo) => m.luck[0].points + m.luck[1].points
   const inOrder = (x: MonthForTwo, y: MonthForTwo) => (x.from < y.from ? -1 : 1)
 
-  const [best = null] = months
+  const kind = months
     .filter((m) => m.luck.every((l) => l.tone !== 'pressing'))
     .filter((m) => ![a, b].some((person) => rubsBirthday(person, m.branch)))
-    .sort((x, y) => sum(y) - sum(x) || worse(y) - worse(x) || inOrder(x, y))
+  const [best = null] = kind.sort((x, y) => sum(y) - sum(x) || worse(y) - worse(x) || inOrder(x, y))
   const [slow = null] = months
     .filter((m) => sum(m) < 0)
     .sort((x, y) => sum(x) - sum(y) || worse(x) - worse(y) || inOrder(x, y))
-  return { year, rest: !next, best, slow }
+  return { year, rest: !next, best, only: kind.length === 1, slow }
 }

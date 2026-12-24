@@ -18,6 +18,17 @@ describe('how two people argue', () => {
     }
   })
 
+  it('has a scene in character for every sign of the other one', () => {
+    const signs = Object.keys(ARGUE_SCENES) as Array<keyof typeof ARGUE_SCENES>
+    for (const sign of signs) {
+      const plain = ARGUE_SCENES[sign].filter(({ ahead, careless }) => !ahead && !careless)
+      for (const other of signs) {
+        const fitting = plain.filter(({ unlike }) => !unlike?.includes(other))
+        expect(fitting.length, `${sign} and ${other}`).toBeGreaterThanOrEqual(1)
+      }
+    }
+  })
+
   it('has its own words for every sign: nothing said, heard or done stands there twice', () => {
     const said = [...scenes, ...replies].map(({ says }) => says)
     const heard = [...scenes, ...replies].flatMap(({ hears }) => [hears.quick, hears.slow])

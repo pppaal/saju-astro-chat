@@ -322,12 +322,12 @@ export const SHORT_MEETING = {
 /** Only for "Married", when both argue the same way. {E} is fire, earth, air or water. */
 export const WHY_ARGUE_ALIKE = {
   two: [
-    'Why: {A}’s Mars, the planet of temper, is in {S}, {B}’s in {T}. Both are {E} signs.',
-    '근거: 욱하는 마음의 별 화성이 {A}은 {S}, {B}은 {T}에 있어요. 둘 다 {E}의 별자리예요.',
+    'Why: {A}’s Mars, the planet of temper, is in {S}, {B}’s in {T}. {E} signs {r}.',
+    '근거: 욱하는 마음의 별 화성이 {A}은 {S}, {B}은 {T}에 있어요. {E}의 별자리는 {r}.',
   ],
   same: [
-    'Why: Mars, the planet of temper, is in {S} for both of you.',
-    '근거: 욱하는 마음의 별 화성이 두 분 다 {S}에 있어요.',
+    'Why: Mars, the planet of temper, is in {S} for both of you. {E} signs {r}.',
+    '근거: 욱하는 마음의 별 화성이 두 분 다 {S}에 있어요. {E}의 별자리는 {r}.',
   ],
   short: [
     'Mars, the planet of temper, is in {E} signs for both.',
@@ -622,7 +622,7 @@ export const MONEY_CLAUSE: Readonly<
 /** {B}'s family, {A}'s birth day. */
 export const WHY_FAMILY = {
   partner: [
-    'Why: in saju your birth year stands for your family. {B}’s is the {Y}, and {A}’s birth day is its classic partner, the {X}.',
+    'Why: in saju your birth year stands for your family. {B}’s is the {Y}, and {A}’s birth day is its old partner, the {X}.',
     '근거: 사주에서 태어난 해는 가족의 자리예요. {B}은 {Y}띠이고, {A}은 {Y}의 짝인 {X}의 날에 태어났어요.',
   ],
   team: [

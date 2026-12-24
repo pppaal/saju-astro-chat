@@ -14,6 +14,7 @@ import { moverOf } from './acts'
 import { hold, otherOf, type Couple } from './couple'
 import { decidesAsRow, whyDecides } from './decides'
 import { writeHours } from './hours'
+import { startsInShort } from './easy'
 import type { Opening } from './lead'
 import { writePhones } from './phones'
 import { reason } from './reason'
@@ -51,7 +52,8 @@ export function writeWeek(couple: Couple, opening: Opening): Week {
   if (phones) rows.push({ topic: 'texting', title: bi(WEEK_TITLE.texting), ...phones })
   rows.push({ topic: 'clocks', ...writeHours(couple) })
 
-  const [last] = [startRow(couple, opening), moneyRow(couple), familyRow(couple)]
+  const start = startsInShort(couple, opening) ? null : startRow(couple, opening)
+  const [last] = [start, moneyRow(couple), familyRow(couple)]
     .filter((row) => row !== null)
     .sort((p, q) => p.common - q.common)
   if (last) rows.push({ topic: last.topic, title: bi(WEEK_TITLE[last.topic]), ...last.line })

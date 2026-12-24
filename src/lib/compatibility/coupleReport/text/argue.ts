@@ -30,6 +30,8 @@ export interface ArgueScene {
   ahead?: 'N' | 'O'
   /** Doesn't ask, or doesn't notice. */
   careless?: 'O'
+  /** Signs of Mars whose own words, in the reason below, say the opposite of what {O} does here. */
+  unlike?: readonly Sign[]
 }
 
 /** What {O} answers, whatever it was about, and what {N} hears. */
@@ -50,6 +52,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N} is at the door and {O} is still looking for a shoe',
         '{N}은 문 앞에 서 있는데 {O}은 아직 신발 한 짝을 찾고 있을 때',
       ],
+      unlike: ['Aries'],
       ahead: 'N',
       alone: true,
       says: ['Are you coming or not?', '갈 거야, 말 거야?'],
@@ -64,6 +67,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N} asks, “Pizza?” and {O} says, “Let me think.”',
         '{N}이 “피자?” 하고 묻는데 {O}이 “생각 좀 해 보고” 할 때',
       ],
+      unlike: ['Aries'],
       alone: true,
       says: ['It’s pizza, not a tattoo.', '피자잖아. 문신이 아니라.'],
       hears: {
@@ -108,6 +112,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} asks {N}, “Is it done yet?” for the third time',
         '{O}이 {N}에게 “아직이야?”를 세 번째 물을 때',
       ],
+      unlike: ['Taurus'],
       ahead: 'O',
       alone: true,
       says: ['It’s done when it’s done.', '다 되면 다 되는 거야.'],
@@ -133,6 +138,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     },
     {
       when: ['{O} changes the plan an hour before', '{O}이 한 시간 전에 계획을 바꾸자고 할 때'],
+      unlike: ['Capricorn'],
       alone: true,
       says: ['But we had a plan.', '우리 계획 있었잖아.'],
       hears: {
@@ -309,12 +315,16 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       end: ['I put the salt away. Can I have seconds?', '소금 치웠어. 한 그릇 더 먹어도 돼?'],
     },
     {
-      when: ['{O} tells the story and leaves out {N}', '{O}이 그 얘기를 하면서 {N}을 쏙 빼놓을 때'],
+      when: [
+        '{O} tells the story and leaves out {N}',
+        '{O}이 사람들한테 얘기하면서 {N} 얘기만 쏙 뺄 때',
+      ],
+      unlike: ['Libra'],
       alone: true,
       says: ['And whose idea was that?', '그거 누구 생각이었더라?'],
       hears: {
         quick: ['You stole it.', '네가 가로챘어.'],
-        slow: ['I don’t count.', '난 안중에도 없구나.'],
+        slow: ['You left me out.', '나는 왜 빼.'],
       },
       end: [
         'It was yours. I went back and told them.',
@@ -355,6 +365,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} says, “Good enough,” and {N} can see that it isn’t',
         '{O}은 “이 정도면 됐어” 하는데 {N}이 보기엔 아닐 때',
       ],
+      unlike: ['Virgo'],
       alone: true,
       says: ['It’s crooked.', '삐뚤어졌잖아.'],
       hears: {
@@ -396,6 +407,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
   Libra: [
     {
       when: ['{O} plans Sunday without {N}', '{O}이 {N}에게 묻지 않고 일요일 약속을 잡을 때'],
+      unlike: ['Libra'],
       ahead: 'O',
       careless: 'O',
       alone: true,
@@ -414,6 +426,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} cuts the cake and takes the bigger half',
         '{O}이 케이크를 자르더니 큰 쪽을 집을 때',
       ],
+      unlike: ['Libra'],
       alone: true,
       says: ['Is that the bigger half?', '그거 큰 쪽 아니야?'],
       hears: {
@@ -566,6 +579,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
   Capricorn: [
     {
       when: ['{O} shows up ten minutes late', '{O}이 십 분 늦게 나타날 때'],
+      unlike: ['Capricorn'],
       ahead: 'N',
       alone: true,
       says: ['We said seven.', '일곱 시라고 했잖아.'],
@@ -613,6 +627,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     },
     {
       when: ['{O} laughs at {N}’s calendar', '{O}이 {N}의 달력을 보고 웃을 때'],
+      unlike: ['Capricorn'],
       says: ['At least one of us has one.', '둘 중 하나는 있어야지.'],
       hears: {
         quick: ['You’re a mess.', '넌 엉망이야.'],
@@ -637,6 +652,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     },
     {
       when: ['{O} says, “Everybody does it that way.”', '{O}이 “다들 그렇게 해” 할 때'],
+      unlike: ['Aquarius'],
       alone: true,
       says: ['That’s not a reason.', '그건 이유가 안 돼.'],
       hears: {

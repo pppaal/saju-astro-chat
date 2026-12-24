@@ -107,6 +107,18 @@ function waysOf(animal: string, person: PersonFacts): Array<'kind' | 'hard'> {
   return [...(kind ? (['kind'] as const) : []), ...(hard ? (['hard'] as const) : [])]
 }
 
+/** "It helps Ben again": then this animal or this element is on his side, as his facts say. */
+const AGAIN: ReadonlyArray<[RegExp, 'kind' | 'hard']> = [
+  [/[Ii]t helps \S+ again|and that helps \S+ again/, 'kind'],
+  [/[Ii]t’s hard on \S+ again|and that’s hard on \S+ again/, 'hard'],
+]
+function sidesWith(name: string, person: PersonFacts, way: 'kind' | 'hard'): boolean {
+  if (ANIMALS.includes(name)) return waysOf(name, person).includes(way)
+  const weighed: readonly string[] = way === 'kind' ? person.helps : person.presses
+  const steps = way === 'kind' ? [0, 1] : [2, 4]
+  return weighed.includes(calendarName(name)) || steps.includes(step(name, elementOf(person)))
+}
+
 /** "The Goat has nothing against Alma's Snake day": then there must be nothing. */
 const NOTHING: ReadonlyArray<[RegExp, 'kind' | 'hard']> = [
   [/[Tt]he \w+ has nothing against|which is fine with/, 'hard'],
@@ -136,6 +148,8 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
   let day = days.length === 1 ? dayOf(days[0]) : null
   /** What the sentence before said of two animals: "Rat and Rabbit don't get along". */
   let before: { about: string[]; way: 'kind' | 'hard' } | null = null
+  /** The animal or the element that the last "it’s a … day" named. */
+  let dayName = ''
   for (const sentence of item.why.text.en.slice(5).split(/(?<=\.) /)) {
     /** "Friday and Saturday are both Metal days": the two named, and both have it. */
     const two = /(\w+day) and (\w+day) are both (\w+) days/.exec(sentence)
@@ -149,6 +163,7 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
     const opening = /(?:[Ii]t’s|(\w+day) is) (?:also )?(?:an?|another) (\w+) day/.exec(sentence)
     if (opening) {
       const [, weekday, name] = opening
+      dayName = name
       if (weekday) {
         const date = days.find((one) => weekdayName(one) === weekday)
         if (!date) bad('no such weekday')
@@ -158,6 +173,14 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
         if (!day || ![day.animal, day.element].includes(name)) bad(`not a ${name} day`)
         if (!item.why.text.ko.includes(`${KO[name]}의 날`)) bad('another day in Korean')
       }
+    }
+    const again = AGAIN.find(([words]) => words.test(sentence))
+    if (again && !/both of you again/.test(sentence)) {
+      const [, way] = again
+      const i = names.findIndex((name) => sentence.includes(name))
+      if (i < 0 || !sidesWith(dayName, couple.people[i], way)) bad(`${dayName} is not ${way}`)
+      else if (!sides[i] || (sides[i] === 'slow') !== (way === 'hard')) bad('against the mark')
+      continue
     }
     const nothing = NOTHING.find(([words]) => words.test(sentence))
     if (nothing && day) {

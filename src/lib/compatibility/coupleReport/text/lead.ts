@@ -479,8 +479,8 @@ const MEETING_LEADS: Readonly<Record<MeetingPair, LeadRows>> = {
   'Mars-Mars': {
     lines: [
       [
-        '{A} and {B} could move apartments together and still be talking by dinner.',
-        '{A}과 {B}은 같이 이사를 해도 저녁이면 여전히 웃으며 얘기해요.',
+        '{A} and {B} could move apartments together and still like each other by dinner.',
+        '{A}과 {B}은 같이 이사를 해도 저녁이면 여전히 사이가 좋아요.',
       ],
       [
         '{A} and {B} put the tent up in ten minutes. It even stands.',
@@ -566,8 +566,8 @@ export const ARGUE_ALIKE: Readonly<Record<'fire' | 'earth' | 'air' | 'water', re
   ],
   earth: [
     [
-      '{A} won’t move. {B} won’t move. The couch has been in the hallway since June.',
-      '{A}도 안 움직이고 {B}도 안 움직여요. 소파는 유월부터 복도에 있어요.',
+      '{A} knows where the couch goes. So does {B}. It’s still in the hallway.',
+      '소파를 어디 놓을지 {A}도 알고 {B}도 알아요. 그래서 소파는 아직 복도에 있어요.',
     ],
     [
       '{A} and {B} have one argument. They just keep having it.',

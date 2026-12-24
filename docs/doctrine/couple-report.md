@@ -100,7 +100,11 @@ what stands in quotation marks anywhere in a report is not said again in it.
 Everybody stays the same person from the first line to the last. A table row says what it claims
 about somebody: who goes ahead (`ahead`), who overlooks something (`careless`), who sees everything.
 `write/acts.ts` compares these before a row is taken, so nobody forgets the dentist in one part and
-keeps the calendar in another, or is quick here and slow there without a word about it.
+keeps the calendar in another, or is quick here and slow there without a word about it. An argument
+names the signs that would never do what sets it off (`unlike` in `text/argue.ts`): whoever "takes a
+plan seriously" in the reason does not change the plan an hour before in the scene. What "in short"
+says about getting up first is not told a second time in the week, and nobody is asleep yet at eight,
+in the hours of the Dog.
 
 A part that cannot be worked out says so where it would stand, and names what is missing ("Chris was
 born on a day when Venus changed signs. Add the birth time ..."), not only in the last fold.
@@ -110,9 +114,11 @@ born on a day when Venus changed signs. Add the birth time ..."), not only in th
 - Each date says what the day's animal or element does to a birthday (`write/dayReasons.ts`). "Our
   calendar marks it good" is no reason. So the list takes the days first that can be explained to
   both, a third day only with a real reason, and a holiday only when it has one for both.
-- Each of the two gets half a sentence: a fact that agrees with their mark, or else that the day has
-  nothing against them, which is checked. When neither is true the line says plainly that it is only
-  our calendar ("For Ana our calendar simply says good."), and a test keeps those few.
+- Each of the two gets half a sentence: a fact that agrees with their mark, a fact told on an earlier
+  date in few words ("It helps Ana again."), or else that the day has nothing against them, which is
+  checked and never said of an animal that is on that person's side. When none of these is true the
+  line says plainly that it is only our calendar ("For Ana our calendar simply says good."), and a
+  test keeps those few.
 - "Good for Ana, fine for Ben" is explained by what the day does for Ana. What would be just as true
   of Ben is not told, or he would ask why it isn't good for him.
 - An element counts for somebody only when our calendar counts it for that chart. Being born on a Fire
@@ -126,7 +132,9 @@ born on a day when Venus changed signs. Add the birth time ..."), not only in th
   would read as a word about the pair.
 - "Nothing in it helps" or "nothing in it goes against" is said only when that was checked against
   the day animal, the year animal, the teams of three, the helper animals and the element.
-- A month's animal is called a partner or on the team only when it is, for the person it names.
+- A month's animal is called a partner or on the team only when it is, for the person it names. "The
+  only one that's hard on neither of you" is said only when it is the only one. An easiest month with
+  no reason of its own is left out: "nothing against you" does not say why it beats the others.
 - New Year's Eve and the other holidays have several plans each (`SPECIAL_DAYS` in `text/dates.ts`),
   picked by the two birthdays, because every report of the season has that date.
 - An advice about a month stays inside that month, and never speaks of money.

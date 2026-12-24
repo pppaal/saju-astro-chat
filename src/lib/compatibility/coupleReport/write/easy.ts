@@ -87,7 +87,7 @@ export function writeInShort(couple: Couple, before: Before): ShortAnswer {
   const easy = gift
     ? byPlanet(couple, gift, 'easy')
     : byDays(couple, before.opening.from === 'decides')
-  const work = effort ? byPlanet(couple, effort, 'work') : byStart(couple, before)
+  const work = effort ? byPlanet(couple, effort, 'work') : byStart(couple, before.opening)
   const [first, second] = pickTwo(couple, easy, work, before)
   const pull = writePull(couple, before)
   return {
@@ -153,6 +153,10 @@ function mixesOf(couple: Couple, opening: Opening) {
   const others = planets.filter((planet) => planet !== 'Mars')
   return { easy: easiestAndHardest(others, ...couple.people).easy, work }
 }
+
+/** True when "takes work" is about who gets up first. No other part says so a second time. */
+export const startsInShort = (couple: Couple, opening: Opening): boolean =>
+  !mixesOf(couple, opening).work && byStart(couple, opening) !== null
 
 /* ---------------------------------------------------------- one scene -- */
 
@@ -318,12 +322,11 @@ function byDays(couple: Couple, told: boolean): Half<LetterTie['kind']> {
 const RANK: Readonly<Record<Starter, number>> = { first: 2, sometimes: 1, waits: 0 }
 
 /** Null when Mars is unsure, or when the rest of the report shows the two the other way round. */
-function byStart(couple: Couple, before: Before): Half<WorkByStart> | null {
+function byStart(couple: Couple, { actors }: Opening): Half<WorkByStart> | null {
   const habits = couple.people.map(starter)
   const [x, y] = habits
   if (!x || !y) return null
   const { mover } = couple.decides
-  const { actors } = before.opening
   const quick = ([0, 1] as const).map((who) =>
     ['fire', 'air'].includes(elementOfSign(couple.people[who].sky.Mars.sign))
   )

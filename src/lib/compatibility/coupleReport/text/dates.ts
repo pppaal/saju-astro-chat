@@ -1316,15 +1316,15 @@ export const FEEDS_PICTURE: Readonly<Record<SajuElement, Row>> = {
 /** {X} is the animal of the time, {Y} the animal it meets in {N}'s chart. */
 export const TIE_CLAUSE = {
   partnerDay: [
-    'the {X} is the classic partner of the {Y} of {N}’s birth day',
+    'the {X} is the old partner of the {Y} of {N}’s birth day',
     '{X|은} {N}이 태어난 날의 {Y|과} 오래된 짝이에요',
   ],
   partnerBoth: [
-    'the {X} is the classic partner of the {Y}, the animal of both your birth days',
+    'the {X} is the old partner of the {Y}, the animal of both your birth days',
     '{X|은} 두 분이 태어난 날의 {Y|과} 오래된 짝이에요',
   ],
   partnerYear: [
-    'the {X} is the classic partner of the {Y}, {N}’s birth year',
+    'the {X} is the old partner of the {Y}, {N}’s birth year',
     '{X|은} {N}의 {Y}띠와 오래된 짝이에요',
   ],
   teamDay: [
@@ -1365,9 +1365,10 @@ export const WHY_MONTHS = {
     'the easiest is the month of the {X}, {p} and {q}',
     '제일 편한 달은 {X}의 달이에요. {p|이고}, {q|이에요}',
   ],
-  light: [
-    'the easiest is the month of the {X}, which has nothing against either of you',
-    '제일 편한 달은 {X}의 달이에요. 두 분 누구와도 부딪히지 않아요',
+  /** No tie speaks for it, and all the other months are hard on somebody. */
+  only: [
+    'the easiest is the month of the {X}, the only one that’s hard on neither of you',
+    '제일 편한 달은 {X}의 달이에요. 두 분 누구에게도 힘들지 않은 달은 이 달뿐이에요',
   ],
   opposite: [
     'the hardest is the month of the {X}, the opposite of {p}',

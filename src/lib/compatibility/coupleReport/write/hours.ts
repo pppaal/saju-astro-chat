@@ -10,6 +10,8 @@ import { reason } from './reason'
 
 const EARLY: ReadonlySet<Animal> = new Set(['tiger', 'rabbit', 'dragon', 'snake'])
 const LATE: ReadonlySet<Animal> = new Set(['dog', 'pig', 'rat', 'ox'])
+/** Nobody is asleep yet at eight, when the Dog has its hours. */
+const AT_NIGHT: ReadonlySet<Animal> = new Set(['pig', 'rat', 'ox'])
 /** From this many hours apart, one of the two is asleep when the other one wakes up. */
 const FAR_APART = 8
 
@@ -32,7 +34,8 @@ export function writeHours(couple: Couple): Line & { title: Bi } {
 }
 
 const isFar = (a: Animal, b: Animal) =>
-  hoursApart(a, b) >= FAR_APART && ((EARLY.has(a) && LATE.has(b)) || (LATE.has(a) && EARLY.has(b)))
+  hoursApart(a, b) >= FAR_APART &&
+  ((EARLY.has(a) && AT_NIGHT.has(b)) || (AT_NIGHT.has(a) && EARLY.has(b)))
 
 function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
   const [x, y] = animals

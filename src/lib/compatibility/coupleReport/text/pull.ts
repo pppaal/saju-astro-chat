@@ -320,7 +320,10 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
         note: ['Bet you can’t finish it this week.', '이번 주 안에는 못 끝낼걸?'],
       },
       {
-        line: ['Every point, counted out loud.', '점수를 소리 내서 셀 때.'],
+        line: [
+          'A board game, with every point counted out loud.',
+          '보드게임 하면서 점수를 소리 내서 셀 때.',
+        ],
         note: [
           'That’s four to three for me. Just saying.',
           '지금 사 대 삼으로 내가 이기고 있어. 그냥 그렇다고.',

@@ -333,7 +333,7 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
       },
       {
         any: [
-          'You two have your own word for everything. Nobody else knows them.',
+          'You two have your own words for things. Nobody else knows them.',
           '둘만 쓰는 말이 잔뜩 있어요. 남들은 하나도 못 알아듣고요.',
         ],
       },

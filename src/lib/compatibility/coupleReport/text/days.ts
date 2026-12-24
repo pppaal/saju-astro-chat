@@ -47,7 +47,7 @@ interface FactRows {
 interface AlsoRows {
   /** The day has this animal or element as well: {z}. */
   also: Row
-  /** The sentence before has named it already. */
+  /** The sentence before has named it already. {J} is 도 when it told the same tie, otherwise 는. */
   same: Row
 }
 
@@ -106,7 +106,7 @@ export const DAY_FACT: Readonly<Record<DayFactKind, FactRows>> = {
       '{i}, and the {X} is a helper animal for both of you.',
       '{i}. {X|은} 두 분을 모두 돕는 동물이에요.',
     ],
-    again: ['{i}, the helper animal again.', '{i}. 이번에도 돕는 동물이에요.'],
+    again: ['{i}, a helper animal for {N} again.', '{i}. 이번에도 {N}을 돕는 동물이에요.'],
   },
   /** {F} from FEEDS_DAY, {w} is the element of the birthday with its article. */
   feeds: {
@@ -203,7 +203,7 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
     ],
     same: [
       '{N} was born on {y} day, the {X}’s old partner.',
-      '{N}이 태어난 {Y}의 날과는 오래된 짝이에요.',
+      '{N}이 태어난 {Y}의 날과{J} 오래된 짝이에요.',
     ],
   },
   teamDay: {
@@ -211,21 +211,21 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
       'It’s also {z} day, on the team of {N}’s {Y} day.',
       '{Z}의 날이기도 해요. {N}이 태어난 {Y}의 날과 한편이에요.',
     ],
-    same: ['{N} was born on {y} day, on the {X}’s team.', '{N}이 태어난 {Y}의 날과는 한편이에요.'],
+    same: ['{N} was born on {y} day, on the {X}’s team.', '{N}이 태어난 {Y}의 날과{J} 한편이에요.'],
   },
   partnerYear: {
     also: [
       'It’s also {z} day, the old partner of {N}’s {Y} year.',
       '{Z}의 날이기도 해요. {N}의 {Y}띠와 오래된 짝이에요.',
     ],
-    same: ['{N} was born in {y} year, the {X}’s old partner.', '{N}의 {Y}띠와는 오래된 짝이에요.'],
+    same: ['{N} was born in {y} year, the {X}’s old partner.', '{N}의 {Y}띠와{J} 오래된 짝이에요.'],
   },
   teamYear: {
     also: [
       'It’s also {z} day, on the team of {N}’s {Y} year.',
       '{Z}의 날이기도 해요. {N}의 {Y}띠와 한편이에요.',
     ],
-    same: ['{N} was born in {y} year, on the {X}’s team.', '{N}의 {Y}띠와는 한편이에요.'],
+    same: ['{N} was born in {y} year, on the {X}’s team.', '{N}의 {Y}띠와{J} 한편이에요.'],
   },
   helper: {
     also: [
@@ -253,28 +253,31 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
       'It’s also {z} day, the opposite of {N}’s {Y} day.',
       '{Z}의 날이기도 해요. {N}이 태어난 {Y}의 날과 정반대예요.',
     ],
-    same: ['{N} was born on {y} day, the {X}’s opposite.', '{N}이 태어난 {Y}의 날과는 정반대예요.'],
+    same: [
+      '{N} was born on {y} day, the {X}’s opposite.',
+      '{N}이 태어난 {Y}의 날과{J} 정반대예요.',
+    ],
   },
   acrossYear: {
     also: [
       'It’s also {z} day, the opposite of {N}’s {Y} year.',
       '{Z}의 날이기도 해요. {N}의 {Y}띠와 정반대예요.',
     ],
-    same: ['{N} was born in {y} year, the {X}’s opposite.', '{N}의 {Y}띠와는 정반대예요.'],
+    same: ['{N} was born in {y} year, the {X}’s opposite.', '{N}의 {Y}띠와{J} 정반대예요.'],
   },
   oddsDay: {
     also: [
       'It’s also {z} day, no friend of {N}’s {Y} day.',
       '{Z}의 날이기도 해요. {N}이 태어난 {Y}의 날과는 사이가 나빠요.',
     ],
-    same: ['It doesn’t get along with {N}’s {Y} day.', '{N}이 태어난 {Y}의 날과는 사이가 나빠요.'],
+    same: ['It doesn’t get along with {N}’s {Y} day.', '{N}이 태어난 {Y}의 날과{J} 사이가 나빠요.'],
   },
   oddsYear: {
     also: [
       'It’s also {z} day, no friend of {N}’s {Y} year.',
       '{Z}의 날이기도 해요. {N}의 {Y}띠와는 사이가 나빠요.',
     ],
-    same: ['It doesn’t get along with {N}’s {Y} year.', '{N}의 {Y}띠와는 사이가 나빠요.'],
+    same: ['It doesn’t get along with {N}’s {Y} year.', '{N}의 {Y}띠와{J} 사이가 나빠요.'],
   },
   holds: {
     also: [
@@ -298,6 +301,30 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
     same: ['{Z} counts against {N}.', '{Z|은} {N}에게 버거운 원소예요.'],
   },
 }
+
+/** The element of the day counts for the first one and against the second one, or the other way round. */
+export const OPPOSITE_TOO = {
+  favors: ['It counts in {N}’s favor.', '{N}에게는 이로운 원소고요.'],
+  weighs: ['It counts against {N}.', '{N}에게는 버거운 원소고요.'],
+} as const satisfies Partial<Record<DayFactKind, Row>>
+
+/** The other person's own fact, on the second day with the same thing to say. */
+export const AGAIN_TOO = {
+  kind: {
+    also: [
+      'It’s also another {Z} day, and that helps {N} again.',
+      '{Z}의 날이기도 해요. {N}에게는 이번에도 도움이 돼요.',
+    ],
+    same: ['It helps {N} again.', '{N}에게는 이번에도 도움이 돼요.'],
+  },
+  hard: {
+    also: [
+      'It’s also another {Z} day, and that’s hard on {N} again.',
+      '{Z}의 날이기도 해요. {N}에게는 이번에도 힘들어요.',
+    ],
+    same: ['It’s hard on {N} again.', '{N}에게는 이번에도 힘들어요.'],
+  },
+} as const satisfies Record<'kind' | 'hard', AlsoRows>
 
 /** {N} for the two of them together, in the rows of `again`. */
 export const YOU_BOTH: Row = ['both of you', '두 분']

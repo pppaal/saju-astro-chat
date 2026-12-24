@@ -78,7 +78,8 @@ export function writeCrush(couple: Couple): CoupleReport {
             title: bi(CRUSH.phoneTitle),
             id: `crush.phone.${Mercury.sign}`,
             text: fill(ask.phone, names),
-            why: reason(CRUSH.whyPhone, sky, 'sky'),
+            /** The planet and the sign of the first line, which has just given that reason. */
+            why: null,
           },
         ]
       : []),
@@ -188,9 +189,17 @@ function writeMisread(couple: Couple): CoupleReport['misread'] {
     line: {
       id: `crush.misread.${turn.row}`,
       text: fill(CRUSH.misread, { ...names, s: turn.says, h: turn.hears }),
-      why: reason(why, { ...names, S: mine, T: theirs }, 'sky', {
-        ours: true,
-      }),
+      why: reason(
+        why,
+        {
+          ...names,
+          ...{ S: mine, T: theirs },
+          g: signLike(couple.people[0], 'Mars'),
+          h: signLike(couple.people[OTHER], 'Mars'),
+        },
+        'sky',
+        { ours: true }
+      ),
     },
   }
 }

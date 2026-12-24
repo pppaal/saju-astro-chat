@@ -18,6 +18,7 @@ import {
 } from '../facts/rare'
 import { elementOfSign, type Planet, type SkyElement } from '../facts/sky'
 import { bi, fill, pickRow, rowOf, withArticle, type Holes, type Row } from '../text/fill'
+import { KIND_RULE } from '../text/easy'
 import { ARGUE_ALIKE, leadRowsOf } from '../text/lead'
 import {
   HOW,
@@ -259,6 +260,7 @@ function argueAlike(couple: Couple): Pick<Opening, 'line' | 'short'> | null {
     E: bi(SKY_ELEMENT[element].name),
     S: bi(SIGN_NAME[a.sign]),
     T: bi(SIGN_NAME[b.sign]),
+    r: { en: KIND_RULE.Mars[element].en, ko: KIND_RULE.Mars[element].end },
   }
   return {
     line: {

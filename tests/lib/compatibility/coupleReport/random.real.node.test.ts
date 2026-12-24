@@ -224,6 +224,46 @@ describeRealEphemeris('five hundred reports', () => {
     }
   })
 
+  it('let nobody start an argument with what the reason says that person never does', () => {
+    let seen = 0
+    for (const { report, couple } of made) {
+      const [, , sign, index] = report.argument?.starts.id.split('.') ?? []
+      if (!sign) continue
+      const scene = ARGUE_SCENES[sign as keyof typeof ARGUE_SCENES][Number(index)]
+      const signs = couple.people.map(({ sky }) => sky.Mars.sign)
+      const upset = signs.findIndex((one) => one === sign)
+      const other = signs[0] === signs[1] ? signs[0] : signs[1 - upset]
+      if (scene.unlike?.includes(other)) seen += 1
+    }
+    expect(seen).toBe(0)
+  })
+
+  it('call somebody asleep only when the other one has the hours after nine', () => {
+    const asleep = (words: string) =>
+      /asleep since|was asleep by|has been asleep|stopped answering an hour ago|asleep with the phone/.test(
+        words
+      )
+    let seen = 0
+    for (const { report, couple } of made) {
+      const hours = report.week?.find(({ title }) => /hours|evenings|mornings/.test(title.en))
+      if (!hours || !asleep(hours.text.en)) continue
+      seen += 1
+      const animals = couple.people.map(({ animal }) => animal)
+      expect(animals.some((animal) => ['pig', 'rat', 'ox'].includes(animal))).toBe(true)
+    }
+    expect(seen).toBeGreaterThan(10)
+  })
+
+  it('tell once who gets up first', () => {
+    const starts = made.filter(({ report }) =>
+      report.inShort?.work?.id.startsWith('short.work.start.')
+    )
+    expect(starts.length).toBeGreaterThan(20)
+    for (const { report } of starts) {
+      expect(report.week!.some(({ id }) => id.startsWith('week.start.'))).toBe(false)
+    }
+  })
+
   it('speak of two people without names as of anybody else', async () => {
     const faults: string[] = []
     for (let i = 0; i < 80; i++) {

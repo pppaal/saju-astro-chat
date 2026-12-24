@@ -40,8 +40,8 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
   },
   'tree+candle': {
     opener: [
-      '{B} decided an hour ago. {A} asks, “So are we going?” and gets the coats.',
-      '{B}은 한 시간 전에 정했어요. {A}이 “그래서 가는 거야?” 하면서 외투를 가져와요.',
+      '{B} had the idea. {A} asks, “So are we going?” and gets the coats.',
+      '가자는 생각은 {B}이 했어요. {A}이 “그래서 가는 거야?” 하면서 외투를 가져와요.',
     ],
     so: ['So {A} gets {B} out the door.', '그래서 {A}이 {B}을 데리고 나가요.'],
     row: [

@@ -59,8 +59,11 @@ function birthAnimal(couple: Couple, { kind, who, Y }: AnimalFact): Bi {
   return fillPart(BIRTH_ANIMAL[half], { ...hold(couple, { N: who }), Y })
 }
 
-/** The best months nearly always belong to a partner of somebody's birthday, and that is a reason. */
-function whyBest(couple: Couple, best: MonthForTwo): Bi[] {
+/**
+ * The best months nearly always belong to a partner of somebody's birthday, and that is a reason.
+ * Empty when nothing says why it is easier than the others. Then the part stays out.
+ */
+function whyBest(couple: Couple, best: MonthForTwo, only: boolean): Bi[] {
   const X = animalOf(best)
   const said = tiesOf(couple, best, false).map((fact) => {
     if (fact.kind === 'helper' && fact.who !== 'both') {
@@ -69,7 +72,7 @@ function whyBest(couple: Couple, best: MonthForTwo): Bi[] {
     const row = fact.kind.startsWith('partner') ? MONTH_TIE.partner : MONTH_TIE.team
     return fillPart(row, { o: birthAnimal(couple, fact) })
   })
-  if (said.length === 0) return [fill(WHY_MONTHS.light, X)]
+  if (said.length === 0) return only ? [fill(WHY_MONTHS.only, X)] : []
   const one = fill(WHY_MONTHS.best, { ...X, p: said[0] })
   if (said.length === 1) return [one]
   return [fill(WHY_MONTHS.bestBoth, { ...X, p: said[0], q: said[1] }), one]
@@ -89,19 +92,18 @@ function whySlow(couple: Couple, slow: MonthForTwo): Bi | null {
 /** `good`: the days of the list above that are good for both. One of them may be in the hard month. */
 export function writeMonths(
   couple: Couple,
-  { year, rest, best, slow }: PickedMonths,
+  { year, rest, best, only, slow }: PickedMonths,
   proposed: Proposed,
   good: IsoDate[]
 ): DateGroup | null {
-  if (!best) return null
+  const whys = best ? whyBest(couple, best, only) : []
+  if (!best || !whys.length) return null
   const Y: Bi = { en: String(year), ko: String(year) }
   const when = rest ? 'rest' : 'year'
   const withTaxes =
     couple.voice === 'married' && best.from <= `${year}-04-15` && best.to >= `${year}-04-15`
   const idea = withTaxes ? bi(BEST_MONTH_APRIL) : proposed.first(couple, BEST_MONTH, couple.turn)!
   const items = [itemOf(best, joined(fill(BEST_MONTH_FRAME[when], { Y }), idea))]
-  const whys = whyBest(couple, best)
-
   const d = slow && whySlow(couple, slow)
   if (!d) {
     const why = reason(WHY_MONTHS.one, { c: whys[0] }, 'saju', more)

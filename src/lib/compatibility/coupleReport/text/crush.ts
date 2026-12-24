@@ -365,7 +365,6 @@ export const CRUSH = {
     'Why: in saju {N}’s birth day is {P}.',
     '근거: 사주에서 {N}의 태어난 날은 {P|이에요}.',
   ],
-  whyPhone: ['Why: Mercury in {S} again.', '근거: 이번에도 {S}의 수성이에요.'],
   whyHours: [
     'Why: {N} was born on {x} day, and {H} is the {X}’s time.',
     '근거: {N}은 {X}의 날에 태어났고, {H}가 {X}의 시간이에요.',
@@ -379,12 +378,12 @@ export const CRUSH = {
     '근거: {N}은 {X}의 날에 태어났고, {X}의 시간은 아주 늦은 밤이에요.',
   ],
   whyMisread: [
-    'Why: your Mars, the planet of temper, is in {S}, {N}’s in {T}.',
-    '근거: 욱하는 마음의 별 화성이 나는 {S}, {N}은 {T}에 있어요.',
+    'Why: your Mars, the planet of temper, is in {S}{g}. {N}’s is in {T}{h}.',
+    '근거: 욱하는 마음의 별 화성이 나는 {g} {S}, {N}은 {h} {T}에 있어요.',
   ],
   whyMisreadSame: [
-    'Why: Mars, the planet of temper, is in {S} for you and {N} alike.',
-    '근거: 욱하는 마음의 별 화성이 나도 {N}도 {S}에 있어요.',
+    'Why: Mars, the planet of temper, is in {S}{g}, for you and {N} alike.',
+    '근거: 욱하는 마음의 별 화성이 나도 {N}도 {g} {S}에 있어요.',
   ],
   whyMessage: [
     'Why: {N}’s Venus, the planet of affection, is in {S}{g}.',

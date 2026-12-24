@@ -179,7 +179,7 @@ describeRealEphemeris('the months we name', () => {
     for (let i = 0; i < 200; i++) {
       const people = randomPair(i).map(read)
       const options = { today: '2026-12-23', timeZone: OPTIONS.timeZone }
-      const { best, slow } = pickMonths(people[0], people[1], options)
+      const { best, only, slow } = pickMonths(people[0], people[1], options)
       /** The page says we add up, so it is added up here once more. */
       const all = monthWindows({ start: '2027-01-01', end: '2027-12-31' }, options.timeZone)
         .filter(({ startDate }) => startDate.startsWith('2027-'))
@@ -196,6 +196,7 @@ describeRealEphemeris('the months we name', () => {
       const sumOf = (from: string) => all.find((month) => month.from === from)!.sum
       const kind = all.filter((month) => month.kind).map(({ sum }) => sum)
       expect(best === null).toBe(kind.length === 0)
+      expect(only).toBe(kind.length === 1)
       if (best) expect(sumOf(best.from)).toBe(Math.max(...kind))
       const lowest = Math.min(...all.map(({ sum }) => sum))
       expect(slow === null).toBe(lowest >= 0)
