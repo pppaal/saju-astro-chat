@@ -89,9 +89,10 @@ export function plainCacheTag(
 }
 
 /**
- * 캐시 행 monthKey — 'plain:2026-12:en:p2:<배포>'. 월 셀 'YYYY-MM:' · 일 'day:' 키와 형태가 다르다.
+ * 캐시 행 monthKey 의 뒷부분 — 'plain:2026-12:en:p5:<배포>'(앞에는 CALENDAR_ROW_PREFIX 가 붙는다). 월 셀
+ * 'YYYY-MM:' 과 형태가 다르다.
  * 하루를 세는 존이 태어난 곳과 다를 때만(`cellZone`, 검사를 통과한 정식 IANA) 앞에 존을 접는다:
- * 'plain@America/Los_Angeles:2026-12:en:p2:<배포>' — 태어난 곳의 키는 예전과 같다.
+ * 'plain@America/Los_Angeles:2026-12:en:p5:<배포>' — 태어난 곳의 키는 예전과 같다.
  */
 export function plainRowKey(
   ym: string,
