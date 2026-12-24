@@ -372,8 +372,11 @@ describe('packed rows under their own key form', () => {
     expect(buildCalendar).toHaveBeenCalledTimes(1)
   })
 
-  it('a damaged row counts as a miss: the result is worked out again and the row replaced', async () => {
-    cellsFindUnique.mockResolvedValue({ data: { __c: 'br1', d: 'bm90IGJyb3RsaQ==' } })
+  it.each([
+    ['text that cannot be unpacked', { __c: 'br1', d: 'bm90IGJyb3RsaQ==' }],
+    ['the mark but no text', { __c: 'br1' }],
+  ])('a damaged row (%s) counts as a miss and is replaced', async (_label, data) => {
+    cellsFindUnique.mockResolvedValue({ data })
     buildCalendar.mockResolvedValue(CELLS)
     cellsUpsert.mockResolvedValue({})
     expect(await getOrBuildMonthCells(INPUT, FAKE_NATAL, 2026, 12)).toBe(CELLS)

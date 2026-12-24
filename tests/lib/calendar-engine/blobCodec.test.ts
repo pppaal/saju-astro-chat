@@ -45,6 +45,14 @@ describe('blobCodec', () => {
     expect(() => decodeBlob({ ...good, d: '' })).toThrow()
   })
 
+  it.each([
+    ['no text', { __c: 'br1' }],
+    ['a text that is not a string', { __c: 'br1', d: null }],
+    ['another form', { __c: 'br0', d: 'iwGAAwM=' }],
+  ])('throws on a wrapper with %s instead of passing it on as the value', (_label, stored) => {
+    expect(() => decodeBlob(stored)).toThrow()
+  })
+
   it('packs redundant data far below the raw JSON size', () => {
     const cells = Array.from({ length: 31 }, () => ({
       datetime: '2026-07-01T00:00:00.000Z',
