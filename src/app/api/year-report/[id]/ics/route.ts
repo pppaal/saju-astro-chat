@@ -1,6 +1,6 @@
 /**
  * GET /api/year-report/[id]/ics?ref=<ref>|all — 내 v3 신년 리포트의 달력 파일(.ics).
- * GET /api/year-report/[id]/ics?ref=all&for=<single|with|young> — 새 리포트(v4)의 표시한 날 전부.
+ * GET /api/year-report/[id]/ics?ref=all&for=<single|with|young> — 새 리포트(v4 · v5)의 표시한 날 전부.
  *
  * - ref: 'all'(표시한 날 전부 — 생일 빼고 — + 만나는 구간 + your call 구간, 파일 하나) 또는 엔진
  *   ref 하나(kdNN · end · cvN · dvN). 일정은 화면 모델(buildYearCalendarView)이 만든 그대로 —
@@ -68,13 +68,15 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
       // 쓰였으면 템플릿 글(화면과 같은 규칙).
       const lang = enabledLocale(context.locale)
       if (parsed.kind === 'v4') {
-        const { report, answer } = parsed
+        const { report, answer, ai } = parsed
         const shown = versionToOpen(report, answer, searchParams.get('for'))
         const version = shown && report.versions[shown]
         if (ref !== 'all' || !version) return json({ error: 'not_found' }, 404)
+        // AI 가 쓴 글이 화면에 열리는 언어 · 버전이면, 그 글만 부르는 날도 파일에 넣는다(달력 칸과 같다).
+        const more = ai && ai.lang === lang && ai.version === shown ? ai.days : []
         const stamp = `${report.madeOn.replace(/-/g, '')}T000000Z`
         return calendarFile(
-          buildIcs(calendarEvents(rec.id, version, lang), stamp),
+          buildIcs(calendarEvents(rec.id, version, lang, more), stamp),
           `destinypal-${report.year}.ics`
         )
       }

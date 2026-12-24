@@ -8,6 +8,7 @@ import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { serializeYearly } from '@/lib/destiny/twoReports/stored'
 import type { YearlyReport } from '@/lib/destiny/twoReports/types'
+import { aiSample } from '../../../../components/twoReports/aiSample'
 import adult from '../../../../fixtures/twoReports/year-single-and-with.json'
 
 const session = vi.hoisted(() => ({ current: null as { user: { id: string } } | null }))
@@ -82,5 +83,21 @@ describe('the calendar file of the new report', () => {
     expect((await get('ref=all')).status).toBe(404)
     session.current = null
     expect((await get('ref=all')).status).toBe(401)
+  })
+
+  it('has the days only the text of the AI names, for its version and its language', async () => {
+    const plain = await (await get('ref=all')).text()
+    const other = await (await get('ref=all&for=with')).text()
+    const withText = (lang: 'en' | 'ko') => {
+      ROW.content = serializeYearly({ answer: 'single', report: REPORT, ai: aiSample({ lang }) })
+    }
+    withText('en')
+    const file = await (await get('ref=all')).text()
+    expect(daysIn(file)).toHaveLength(daysIn(plain).length + 1)
+    expect(file).toContain(`UID:${ROW.id}-20270316-work@destinypal.com`)
+    expect(file).toContain('SUMMARY:Ask at work')
+    expect(await (await get('ref=all&for=with')).text()).toBe(other)
+    withText('ko')
+    expect(await (await get('ref=all')).text()).toBe(plain)
   })
 })

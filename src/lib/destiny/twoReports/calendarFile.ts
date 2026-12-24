@@ -1,5 +1,6 @@
 /** The circled days of a report as entries of a calendar file. One entry each, all day, no birth data. */
 import { icsDate, type IcsEvent } from '@/lib/destiny/yearReport/ics'
+import type { TextDay } from './ai/types'
 import type { CircledDay, YearVersion } from './types'
 import { b } from './words'
 
@@ -12,15 +13,17 @@ const nextDay = (date: string): string => {
 }
 
 /** The same id for the same day and order, so adding the file again changes nothing. */
-const uidOf = (reportId: string, { date, tone }: CircledDay) =>
-  `${reportId}-${icsDate(date)}-${tone}@destinypal.com`
+const uidOf = (reportId: string, day: CircledDay | TextDay) =>
+  `${reportId}-${icsDate(day.date)}-${'kind' in day ? day.kind : day.tone}@destinypal.com`
 
 export function calendarEvents(
   reportId: string,
   version: Pick<YearVersion, 'calendar'>,
-  locale: 'en' | 'ko'
+  locale: 'en' | 'ko',
+  /** The days only the longer text names. */
+  more: readonly TextDay[] = []
 ): IcsEvent[] {
-  return version.calendar.days.map((day) => ({
+  return [...version.calendar.days, ...more].map((day) => ({
     uid: uidOf(reportId, day),
     title: day.title[locale],
     desc: `${day.note[locale]}\n\n${LAST_LINE[locale]}`,
