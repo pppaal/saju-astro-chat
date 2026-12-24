@@ -973,6 +973,8 @@ describe('askedYearView — a question about a whole year or its months', () => 
     ['Which months are best?', 'ahead'],
     ['한 해를 통째로 보고 싶어요', 'ahead'],
     ['Show me the whole year please', 'ahead'],
+    ['월별로 알고 싶어요. 언제가 힘들까요?', 'ahead'],
+    ['I got laid off in October. Can you walk me through all of 2027, month by month?', 2027],
   ])('%s', (q, expected) => {
     expect(view(q)).toBe(expected)
   })
@@ -982,6 +984,10 @@ describe('askedYearView — a question about a whole year or its months', () => 
     ['the past', '2019년에는 왜 힘들었을까요?'],
     ['the past', 'I moved in 2019. Was it a mistake?'],
     ['the past', '1년 전에 헤어졌어요'],
+    ['the past', '진단을 받은 지 1년이 됐어요. 모셔도 될까요?'],
+    ['a length', '1년 더 해 보고 싶어요'],
+    ['told, not asked', '올해 시험을 망쳤어요. 한 번 더 봐도 될까요?'],
+    ['told, not asked', 'I lost my job this year. Should I change field?'],
     ['a habit', '매달 적자예요'],
     ['a habit', 'We fight every month'],
     ['when, not how the months compare', '언제 결혼해요?'],

@@ -938,9 +938,14 @@ export function pickDetailMonths(
 /** 달을 견주어 묻는 말 — '월별로', '몇 월이', '어느 달', 'month by month', 'which month'. */
 const ASKS_MONTHS =
   /월별|달별|달마다|다달이|한\s*달씩|몇\s*월|(?:어느|어떤|무슨|좋은|나쁜|힘든|조심할)\s*달(?![라력리랐])|\bmonth[\s-]+by[\s-]+month\b|\b(?:which|what|best|worst|good|bad|hard(?:est)?)\s+months?\b|\bby\s+month\b|\bmonths?\s+(?:ahead|to\s+(?:avoid|watch))\b/i
-/** 한 해 전체를 묻는 말. 지나간 동안('1년 전', '1년째')은 아니다. */
+/** 한 해 전체를 묻는 말. 지나간 동안('1년 전', '한 지 1년이 됐어요')이나 길이('1년 더')는 아니다. */
 const ASKS_WHOLE_YEAR =
-  /(?:한\s*해|일\s*년|(?<!\d)1년)(?!\s*(?:전|동안|째|간|반|넘|만에|정도|이상|내내|가\s*지))|12\s*개월|열두\s*달|상반기|하반기|\b(?:whole|entire|full|coming|rest\s+of\s+the)\s+year\b|\byear\s+ahead\b|\bnext\s+(?:12|twelve)\s+months\b/i
+  /(?<!지\s*)(?:한\s*해|일\s*년|(?<!\d)1년)(?!\s*(?:전|동안|째|간|반|넘|만에|정도|이상|내내|가\s*지|더|차|만\s*더|이?\s*(?:됐|된|되|돼|지났|지나|흘)))|12\s*개월|열두\s*달|상반기|하반기|\b(?:whole|entire|full|coming|rest\s+of\s+the)\s+year\b|\byear\s+ahead\b|\bnext\s+(?:12|twelve)\s+months\b/i
+/** 묻는 문장만 — 물음표가 하나도 없으면 글 전체. '올해 시험을 망쳤어요. 더 해도 될까요?'의 올해는 묻는 해가 아니다. */
+const askingPart = (text: string): string => {
+  const asking = text.split(/(?<=[.!?。？！\n])\s+/).filter((s) => /[?？]/.test(s))
+  return asking.length ? asking.join(' ') : text
+}
 /** 올해가 이만큼도 남지 않았으면 다가올 열두 달로 본다. */
 const YEAR_MIN_DAYS_LEFT = 90
 
@@ -954,8 +959,9 @@ export function askedYearView(
 ): number | 'ahead' | null {
   if (!texts.length) return null
   const thisYear = Number(opts.today.slice(0, 4))
-  const { text } = askedOf(texts[0], thisYear)
-  const whole = ASKS_MONTHS.test(text) || ASKS_WHOLE_YEAR.test(text)
+  const said = askedOf(texts[0], thisYear).text
+  const text = askingPart(said)
+  const whole = ASKS_MONTHS.test(said) || ASKS_WHOLE_YEAR.test(text)
   const relative = askedRelativeYears(text).map((y) => thisYear + y.offset)
   const named = [...new Set([...mentionedYears(text, opts.birthYear, thisYear), ...relative])]
   const ahead = named.filter((y) => y >= thisYear)
