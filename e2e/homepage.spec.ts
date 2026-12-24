@@ -31,33 +31,22 @@ test.describe('Homepage & Navigation', () => {
     expect(linkCount).toBeGreaterThan(0)
   })
 
-  test('should navigate to key pages', async ({ page }) => {
-    // Navigate to saju page
-    await page.goto('/saju', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-    expect(page.url()).toContain('/saju')
+  test('old addresses still lead to a page that lives', async ({ request }) => {
+    // Without a browser: the pages behind them have tests of their own.
+    for (const [old, now] of [
+      ['/saju', '/integrated-report'],
+      ['/destiny-map', '/destiny-counselor'],
+    ]) {
+      const answer = await request.get(old, { maxRedirects: 0 })
+      expect(answer.status()).toBe(308)
+      expect(new URL(answer.headers().location, answer.url()).pathname).toBe(now)
+    }
+  })
 
-    // Verify saju page has content
-    const sajuText = await page.locator('body').textContent()
-    expect(sajuText!.includes('사주') || sajuText!.includes('Saju') || sajuText!.length > 100).toBe(
-      true
-    )
-
-    // Navigate to tarot page
+  test('should open the tarot page', async ({ page }) => {
     await page.goto('/tarot', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-    expect(page.url()).toContain('/tarot')
-
-    // Verify tarot page has content
-    const tarotText = await page.locator('body').textContent()
-    expect(
-      tarotText!.includes('타로') || tarotText!.includes('Tarot') || tarotText!.length > 100
-    ).toBe(true)
-
-    // Navigate to destiny-map page
-    await page.goto('/destiny-map', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-    expect(page.url()).toContain('/destiny-map')
+    await expect(page).toHaveURL(/\/tarot/)
+    await expect(page.locator('body')).toContainText(/tarot|타로/i)
   })
 
   test('should be responsive on mobile', async ({ page }) => {
