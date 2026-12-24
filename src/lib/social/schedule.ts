@@ -15,6 +15,7 @@ import { logger } from '@/lib/logger'
 import { socialDayHourOrdinal } from './dayKey'
 import { getDrafts } from './draftStore'
 import { holidayNameEn } from './holidays'
+import { promiseHits } from './promiseRules'
 import { bannedHits, copySafetyHits } from './publicTextRules'
 import {
   DAY_PILLAR_FAMILY,
@@ -278,19 +279,24 @@ export function draftVisualKind(d: SocialPostDraft): 'reel' | 'carousel' | null 
 }
 
 /**
- * 공개 문구(후크 + 그 플랫폼 캡션)의 금지 패턴(참여 유도·말버릇 등, publicTextRules)과 안전
+ * 공개 문구(후크 + 그 플랫폼 캡션·해시태그)의 금지 패턴(참여 유도·말버릇 등, publicTextRules)과 안전
  * 패턴(두려움·돈/건강/안전 약속·띠 짝짓기, 'unsafe:' 접두) — 저장된
  * 초안이 예전 규칙으로 만들어졌거나 어드민이 직접 고친 경우에도 자동 발행이 금지 문구를
  * 내보내지 않게. 초안 날짜가 공휴일이면(holidayNameEn — 초안 생성과 같은 판정) 인사가 없어도
  * 공휴일 당일 규칙("Today is a careful day for …")을 건다. 없으면 빈 배열.
  */
 export function bannedCopyHits(draft: SocialPostDraft, platform: SocialPlatform): string[] {
-  const caption = draft.variants.find((v) => v.platform === platform)?.caption ?? ''
+  const variant = draft.variants.find((v) => v.platform === platform)
+  const caption = variant?.caption ?? ''
   const hook = draft.hook ?? ''
   const text = [hook, caption].join('\n')
   const onHoliday = typeof draft.date === 'string' && holidayNameEn(draft.date) !== null
   // 후크는 이미지에 한 줄로 그려진다 — 그 꼴(field)도 본다.
-  const banned = new Set([...bannedHits(text), ...bannedHits(hook, { field: true })])
+  const banned = new Set([
+    ...bannedHits(text),
+    ...bannedHits(hook, { field: true }),
+    ...promiseHits([(variant?.hashtags ?? []).join(' ')]),
+  ])
   const unsafe = new Set([
     ...copySafetyHits(text, { onHoliday }),
     ...copySafetyHits(hook, { onHoliday, field: true }),

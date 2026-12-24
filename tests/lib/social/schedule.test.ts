@@ -705,6 +705,18 @@ describe('pickNextPlatformDraft — 금지 문구(참여 유도·말버릇)는 �
     expect((await pickNextPlatformDraft('2026-12-10', ['en'], 'instagram', NOW))?.id).toBe('bait')
     expect(bannedCopyHits(bait, 'threads')).toEqual(['send_this_to'])
     expect(bannedCopyHits(clean, 'instagram').sort()).toEqual(['save_this', 'tag_ask'])
+    // 해시태그도 공개 문구다: 어드민이 나중에 고친 태그까지 발행 직전에 본다
+    const tagged = draft({
+      id: 'tagged',
+      locale: 'en',
+      category: 'saju',
+      variants: [
+        variant('threads', { caption: 'earth-horse day.', hashtags: ['#saju', '#halfprice'] }),
+        variant('instagram', { caption: 'Earth-horse day.', hashtags: ['#saju'] }),
+      ],
+    })
+    expect(bannedCopyHits(tagged, 'threads')).toEqual(['offer_tag'])
+    expect(bannedCopyHits(tagged, 'instagram')).toEqual([])
     expect(vi.mocked(logger.info)).toHaveBeenCalledWith(
       '[social/schedule] skipped drafts with banned copy',
       expect.objectContaining({
