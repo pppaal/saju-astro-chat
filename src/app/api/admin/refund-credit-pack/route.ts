@@ -1,5 +1,4 @@
 import { NextRequest } from 'next/server'
-import Stripe from 'stripe'
 import {
   withApiMiddleware,
   createAdminGuard,
@@ -15,33 +14,28 @@ import {
   claimBonusPurchaseForRefund,
   rollbackBonusPurchaseRefundClaim,
 } from '@/lib/credits/creditService'
+import { findOpenRefundClaim, sendPackRefund } from '@/lib/credits/packRefund'
 import { reverseReferralRewardOnRefund } from '@/lib/referral'
 import { getStripeOrNull } from '@/lib/stripe/client'
 
 export const dynamic = 'force-dynamic'
 
-// Stripe 한국 표준 수수료 — balance_transaction 을 못 가져왔을 때 폴백.
-// (실제 청구된 수수료가 우선이며, 폴백은 보수적으로 환불액을 약간 적게)
-const STRIPE_FEE_PERCENT = Number(process.env.STRIPE_FEE_PERCENT || '3.5')
-const STRIPE_FEE_FIXED_KRW = Number(process.env.STRIPE_FEE_FIXED_KRW || '300')
-
 const REFUND_WINDOW_DAYS = 7
-
-function formulaFee(amount: number): number {
-  return Math.round(amount * (STRIPE_FEE_PERCENT / 100)) + STRIPE_FEE_FIXED_KRW
-}
 
 interface RefundResult {
   success: boolean
-  refundedKrw: number
-  feeWithheld: number
+  /** 이번 환불과 원래 결제 — 결제 통화의 가장 작은 단위. */
+  refundAmount: number
   originalAmount: number
+  /** 결제 통화(소문자 ISO). */
+  currency: string
   stripeRefundId: string
   creditsRevoked: number
   alreadyUsedCredits: number
-  feeSource: 'balance_transaction' | 'formula'
 }
 
+// 결제 전액을 결제 통화 그대로 돌려주고 남은 크레딧을 거둔다. 기본은 완전 미사용 + 7일
+// 이내. force 는 두 조건을 건너뛴다 — 이미 쓴 만큼 깎지 않고 전액을 돌려준다.
 export const POST = withApiMiddleware(
   async (req: NextRequest, context: ApiContext) => {
     const adminUserId = context.userId!
@@ -77,7 +71,12 @@ export const POST = withApiMiddleware(
       return apiError(ErrorCodes.NOT_FOUND, 'purchase_not_found')
     }
 
-    if (purchase.expired) {
+    // 앞선 환불이 크레딧은 거뒀는데 돈이 나갔는지 확인하지 못했으면, 이어서 끝낸다.
+    const heldCredits = purchase.expired
+      ? await findOpenRefundClaim(purchase.userId, stripePaymentId)
+      : null
+    const resuming = heldCredits !== null
+    if (purchase.expired && !resuming) {
       return apiError(ErrorCodes.BAD_REQUEST, 'already_refunded')
     }
 
@@ -103,7 +102,7 @@ export const POST = withApiMiddleware(
     }
 
     // 2) 자격 검사 (force 시 우회)
-    if (!force) {
+    if (!force && !resuming) {
       const used = purchase.amount - purchase.remaining
       if (used > 0) {
         return apiError(ErrorCodes.BAD_REQUEST, `partially_used (used=${used}/${purchase.amount})`)
@@ -115,128 +114,91 @@ export const POST = withApiMiddleware(
       }
     }
 
-    // 3) Stripe 에서 정확한 결제 금액 + 수수료 조회
-    let originalAmount = 0
-    let feeWithheld = 0
-    let feeSource: 'balance_transaction' | 'formula' = 'formula'
-
-    try {
-      const pi = await stripe.paymentIntents.retrieve(stripePaymentId, {
-        expand: ['latest_charge.balance_transaction'],
-      })
-      const charge = pi.latest_charge as Stripe.Charge | null
-      const balanceTx = charge?.balance_transaction as Stripe.BalanceTransaction | null
-
-      if (balanceTx && typeof balanceTx === 'object') {
-        // balance_transaction.amount/fee 는 결제 통화의 최소 단위 (KRW 는 1원).
-        originalAmount = balanceTx.amount
-        feeWithheld = balanceTx.fee
-        feeSource = 'balance_transaction'
-      } else if (pi.amount_received) {
-        originalAmount = pi.amount_received
-        feeWithheld = formulaFee(originalAmount)
-      } else {
-        return apiError(ErrorCodes.INTERNAL_ERROR, 'payment_amount_unavailable')
-      }
-    } catch (err) {
-      logger.error('[admin/refund-credit-pack] failed to fetch payment intent', {
-        stripePaymentId,
-        err,
-      })
-      return apiError(ErrorCodes.INTERNAL_ERROR, 'stripe_lookup_failed')
-    }
-
-    const refundAmount = Math.max(0, originalAmount - feeWithheld)
-    if (refundAmount <= 0) {
-      return apiError(ErrorCodes.BAD_REQUEST, 'refund_amount_zero')
-    }
-
-    // 4) 원자적 claim + 회수 — Stripe 환불 *전에*. me/refund-credit-pack 과
-    // 동일한 TOCTOU 방어: 직전엔 자격검사(L102)가 stale read 였고 Stripe 왕복
-    // (수초) 동안 사용자가 크레딧을 쓰면 L179 revoke 가 줄어든 remaining 만 회수해
-    // 현금 전액 환불 + 크레딧 일부 잔존 누수가 났다. 여기서 조건부 updateMany 로
-    // "기대한 remaining 그대로"일 때만 원자적으로 pack 을 만료시켜 이후 소비를
-    // 막고 같은 트랜잭션에서 회수한다. non-force 는 완전 미사용(remaining===amount)
-    // 만, force 는 현재 remaining 을 그대로 회수 대상으로(부분 사용 pack 도 환불).
-    // count!==1 이면 그 사이 소비/이미 환불 → 현금 미이동 거부.
-    // claim+reclaim/rollback 은 me/refund-credit-pack 과 공유하는 단일 출처
-    // (creditService). non-force 는 완전 미사용(expectedRemaining=amount)만, force
-    // 는 현재 remaining 을 그대로 회수 대상으로(부분 사용 pack 도 환불). admin 은
-    // source 가드 없음(어떤 pack 이든 환불 도구).
+    // 3) 원자적 claim + 회수 — Stripe 환불 *전에*. me/refund-credit-pack 과 공유하는 단일
+    // 출처(creditService). 조건부 updateMany 로 "기대한 remaining 그대로"일 때만 pack 을
+    // 만료시키고 같은 트랜잭션에서 회수한다. non-force 는 완전 미사용(expectedRemaining=
+    // amount)만, force 는 현재 remaining 을 그대로 회수 대상으로(부분 사용 pack 도 환불).
+    // count!==1 이면 그 사이 소비/이미 환불 → 현금 미이동 거부. admin 은 source 가드 없음.
     const amount = purchase.amount
     const expectedRemaining = force ? purchase.remaining : amount
-    const reclaimed = expectedRemaining
-    const alreadyUsed = amount - expectedRemaining
-    let claimed = false
-    try {
-      const res = await claimBonusPurchaseForRefund({
-        purchaseId: purchase.id,
-        ownerUserId: purchase.userId,
-        amount,
-        expectedRemaining,
-        reason: 'admin_refund',
-        initiatedBy: 'admin',
-        sourceRef: stripePaymentId,
-        actorUserId: adminUserId,
-      })
-      claimed = res.claimed
-    } catch (err) {
-      logger.error('[admin/refund-credit-pack] claim+reclaim failed', { stripePaymentId, err })
-      return apiError(ErrorCodes.INTERNAL_ERROR, 'refund_claim_failed')
-    }
-    if (!claimed) {
-      return apiError(ErrorCodes.BAD_REQUEST, 'partially_used_or_already_refunded')
-    }
-
-    // 5) Stripe 부분 환불. 회수를 이미 원자적으로 끝냈으므로 환불액-회수량이
-    // 항상 일치(누수 없음). 환불 실패 시 claim 을 롤백해 "크레딧만 뺏기는" 상태
-    // 방지(pack 복원 + 잔액 재지급).
-    let stripeRefundId = ''
-    try {
-      const refund = await stripe.refunds.create(
-        {
-          payment_intent: stripePaymentId,
-          amount: refundAmount,
-          reason: 'requested_by_customer',
-          metadata: {
-            type: 'credit_pack',
-            purchaseId: purchase.id,
-            feeWithheldKrw: String(feeWithheld),
-            feeSource,
-            adminUserId,
-          },
-        },
-        {
-          idempotencyKey: `refund_pack_${purchase.id}`,
-        }
-      )
-      stripeRefundId = refund.id
-    } catch (err) {
-      logger.error('[admin/refund-credit-pack] stripe refund failed — rolling back claim', {
-        stripePaymentId,
-        err,
-      })
+    const reclaimed = heldCredits ?? expectedRemaining
+    const alreadyUsed = amount - reclaimed
+    if (!resuming) {
+      let claimed = false
       try {
-        await rollbackBonusPurchaseRefundClaim({
+        const res = await claimBonusPurchaseForRefund({
           purchaseId: purchase.id,
           ownerUserId: purchase.userId,
-          reclaimed,
-          restoreRemaining: expectedRemaining,
-          restoreExpiresAt: purchase.expiresAt,
-          reason: 'admin_refund_rollback',
+          amount,
+          expectedRemaining,
+          reason: 'admin_refund',
           initiatedBy: 'admin',
           sourceRef: stripePaymentId,
           actorUserId: adminUserId,
         })
-      } catch (rollbackErr) {
-        logger.error('[admin/refund-credit-pack] CRITICAL: claim rollback failed', {
-          stripePaymentId,
-          purchaseUserId: purchase.userId,
-          reclaimed,
-          rollbackErr,
-        })
+        claimed = res.claimed
+      } catch (err) {
+        logger.error('[admin/refund-credit-pack] claim+reclaim failed', { stripePaymentId, err })
+        return apiError(ErrorCodes.INTERNAL_ERROR, 'refund_claim_failed')
       }
-      return apiError(ErrorCodes.INTERNAL_ERROR, 'stripe_refund_failed')
+      if (!claimed) {
+        return apiError(ErrorCodes.BAD_REQUEST, 'partially_used_or_already_refunded')
+      }
+    }
+
+    // 4) Stripe 전액 환불. claim 은 거절이 확실할 때만 되돌린다. 모르면 거둔 채로 두고
+    // 다시 누르면 위에서 이어서 끝낸다. 거둔 크레딧이 없는(다 쓴) 팩은 원장에 이어 갈
+    // 흔적이 없으므로, 모를 때도 팩을 다시 열어 둔다 — 돌려줄 크레딧이 없어 안전하다.
+    const outcome = await sendPackRefund(
+      stripe,
+      { purchaseId: purchase.id, paymentId: stripePaymentId },
+      { lookFirst: resuming }
+    )
+    if (outcome.status !== 'refunded') {
+      if (outcome.status === 'refused' || reclaimed === 0) {
+        try {
+          await rollbackBonusPurchaseRefundClaim({
+            purchaseId: purchase.id,
+            ownerUserId: purchase.userId,
+            reclaimed,
+            restoreRemaining: expectedRemaining,
+            restoreExpiresAt: purchase.expiresAt,
+            reason: 'admin_refund_rollback',
+            initiatedBy: 'admin',
+            sourceRef: stripePaymentId,
+            actorUserId: adminUserId,
+          })
+        } catch (rollbackErr) {
+          logger.error('[admin/refund-credit-pack] CRITICAL: claim rollback failed', {
+            stripePaymentId,
+            purchaseUserId: purchase.userId,
+            reclaimed,
+            rollbackErr,
+          })
+        }
+      }
+      if (outcome.status === 'refused') {
+        logger.error('[admin/refund-credit-pack] Stripe refused the refund', { stripePaymentId })
+        return apiError(ErrorCodes.INTERNAL_ERROR, 'stripe_refund_failed')
+      }
+      await logAdminAction({
+        adminEmail: context.session?.user?.email || '',
+        adminUserId,
+        action: 'refund_credit_pack',
+        targetType: 'bonus_credit_purchase',
+        targetId: stripePaymentId,
+        metadata: { creditsRevoked: reclaimed, alreadyUsedCredits: alreadyUsed },
+        success: false,
+        errorMessage: 'refund_unconfirmed',
+        ipAddress: context.ip,
+        userAgent: req.headers.get('user-agent') || undefined,
+      })
+      return apiError(ErrorCodes.EXTERNAL_API_ERROR, 'refund_unconfirmed')
+    }
+    const money = {
+      refundAmount: outcome.refunded.amount,
+      originalAmount: outcome.charged.amount,
+      currency: outcome.refunded.currency,
     }
 
     // 추천 보상 역전 — 이 구매(purchase.userId 소유)가 트리거한 first_purchase
@@ -255,12 +217,10 @@ export const POST = withApiMiddleware(
     logger.info('[admin/refund-credit-pack] success', {
       stripePaymentId,
       adminUserId,
-      originalAmount,
-      refundAmount,
-      feeWithheld,
-      feeSource,
+      ...money,
       creditsRevoked: reclaimed,
       alreadyUsedCredits: alreadyUsed,
+      resuming,
     })
 
     // Persistent audit trail. Failures here are swallowed inside
@@ -272,11 +232,9 @@ export const POST = withApiMiddleware(
       targetType: 'bonus_credit_purchase',
       targetId: stripePaymentId,
       metadata: {
-        originalAmount,
-        refundAmount,
-        feeWithheld,
-        feeSource,
-        stripeRefundId,
+        ...money,
+        feeWithheld: 0,
+        stripeRefundId: outcome.refundId,
         creditsRevoked: reclaimed,
         alreadyUsedCredits: alreadyUsed,
       },
@@ -287,13 +245,10 @@ export const POST = withApiMiddleware(
 
     const result: RefundResult = {
       success: true,
-      refundedKrw: refundAmount,
-      feeWithheld,
-      originalAmount,
-      stripeRefundId,
+      ...money,
+      stripeRefundId: outcome.refundId,
       creditsRevoked: reclaimed,
       alreadyUsedCredits: alreadyUsed,
-      feeSource,
     }
     return apiSuccess(result as unknown as Record<string, unknown>)
   },

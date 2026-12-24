@@ -1,11 +1,12 @@
 /**
  * Tests for Admin Refund Credit Pack API
- * POST /api/admin/refund-credit-pack — refund a Stripe credit-pack purchase
- * (minus fees) and revoke the granted bonus credits.
+ * POST /api/admin/refund-credit-pack — refund the whole charge of a credit-pack
+ * purchase and revoke the granted bonus credits.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import Stripe from 'stripe'
 
 vi.mock('@/lib/auth/session', () => ({ getServerSession: vi.fn() }))
 vi.mock('@/lib/auth/authOptions', () => ({ authOptions: {} }))
@@ -28,6 +29,7 @@ vi.mock('@/lib/db/prisma', () => ({
   prisma: {
     bonusCreditPurchase: { findFirst: vi.fn() },
     userCredits: { findUnique: vi.fn() },
+    creditTransaction: { findMany: vi.fn() },
     $transaction: vi.fn(),
   },
 }))
@@ -80,9 +82,31 @@ function makeRequest(body: unknown): NextRequest {
 }
 
 let stripeMock: {
-  paymentIntents: { retrieve: ReturnType<typeof vi.fn> }
-  refunds: { create: ReturnType<typeof vi.fn> }
+  refunds: { create: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn> }
 }
+
+function stripeRefund(over: Record<string, unknown> = {}) {
+  return {
+    id: 're_test_123',
+    status: 'succeeded',
+    amount: 999,
+    currency: 'usd',
+    charge: { id: 'ch_1', amount: 999, currency: 'usd' },
+    metadata: { type: 'credit_pack', purchaseId: 'purchase-1' },
+    ...over,
+  }
+}
+
+type RawError = ConstructorParameters<typeof Stripe.errors.StripeError>[0]
+const refusedByStripe = () =>
+  new Stripe.errors.StripeInvalidRequestError({
+    message: 'charge disputed',
+    type: 'invalid_request_error',
+    statusCode: 400,
+    code: 'charge_disputed',
+  } as RawError)
+const connectionLost = () =>
+  new Stripe.errors.StripeConnectionError({ message: 'hang up', type: 'api_error' } as RawError)
 
 function setupHappyPath(overrides?: { used?: number; ageDays?: number }) {
   const { used = 0, ageDays = 1 } = overrides ?? {}
@@ -104,16 +128,13 @@ function setupHappyPath(overrides?: { used?: number; ageDays?: number }) {
   // 기본: claim 성공(count 1). TOCTOU 테스트에서 setupTx(0) 로 덮어쓴다.
   setupTx(1)
 
+  vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([])
+
   stripeMock = {
-    paymentIntents: {
-      retrieve: vi.fn().mockResolvedValue({
-        latest_charge: {
-          balance_transaction: { amount: 10000, fee: 350, object: 'balance_transaction' },
-        },
-        amount_received: 10000,
-      }),
+    refunds: {
+      create: vi.fn().mockResolvedValue(stripeRefund()),
+      list: vi.fn().mockResolvedValue({ data: [] }),
     },
-    refunds: { create: vi.fn().mockResolvedValue({ id: 're_test_123' }) },
   }
   vi.mocked(getStripeOrNull).mockReturnValue(stripeMock as any)
 }
@@ -210,25 +231,24 @@ describe('POST /api/admin/refund-credit-pack', () => {
   describe('Refund execution', () => {
     beforeEach(() => setupHappyPath())
 
-    it('refunds amount minus fee from the balance transaction and revokes credits', async () => {
+    it('refunds the whole charge, reports Stripe amount and currency, and revokes credits', async () => {
       const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
       const data = (await res.json()).data
 
       expect(res.status).toBe(200)
-      // originalAmount 10000 - fee 350 = 9650
       expect(data).toMatchObject({
         success: true,
-        refundedKrw: 9650,
-        feeWithheld: 350,
-        originalAmount: 10000,
+        refundAmount: 999,
+        originalAmount: 999,
+        currency: 'usd',
         stripeRefundId: 're_test_123',
         creditsRevoked: 100,
-        feeSource: 'balance_transaction',
+        alreadyUsedCredits: 0,
       })
-      expect(stripeMock.refunds.create).toHaveBeenCalledWith(
-        expect.objectContaining({ payment_intent: 'pi_1', amount: 9650 }),
-        expect.objectContaining({ idempotencyKey: 'refund_pack_purchase-1' })
-      )
+      const [params, options] = stripeMock.refunds.create.mock.calls[0]
+      expect(params).toMatchObject({ payment_intent: 'pi_1' })
+      expect(params).not.toHaveProperty('amount')
+      expect(options).toEqual({ idempotencyKey: 'refund_pack_purchase-1' })
       // 회수는 Stripe 환불 *전에* 원자적 claim 으로(비-force → remaining===amount 가드).
       expect(txMock.bonusCreditPurchase.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -239,31 +259,24 @@ describe('POST /api/admin/refund-credit-pack', () => {
       expect(prisma.$transaction).toHaveBeenCalledTimes(1)
     })
 
-    it('falls back to the fee formula when no balance transaction is present', async () => {
-      stripeMock.paymentIntents.retrieve.mockResolvedValue({
-        latest_charge: { balance_transaction: null },
-        amount_received: 10000,
+    it('answers in the currency that was charged', async () => {
+      stripeMock.refunds.create.mockResolvedValue(
+        stripeRefund({
+          amount: 5900,
+          currency: 'krw',
+          charge: { id: 'ch_1', amount: 5900, currency: 'krw' },
+        })
+      )
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
+      expect((await res.json()).data).toMatchObject({
+        refundAmount: 5900,
+        originalAmount: 5900,
+        currency: 'krw',
       })
-      const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
-      const data = (await res.json()).data
-      expect(res.status).toBe(200)
-      expect(data.feeSource).toBe('formula')
-      // formula fee = round(10000 * 3.5%) + 300 = 350 + 300 = 650 → refund 9350
-      expect(data.feeWithheld).toBe(650)
-      expect(data.refundedKrw).toBe(9350)
     })
 
-    it('returns 500 when the Stripe lookup fails', async () => {
-      stripeMock.paymentIntents.retrieve.mockRejectedValue(new Error('stripe down'))
-      const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
-      expect(res.status).toBe(500)
-      expect((await res.json()).error.message).toBe('stripe_lookup_failed')
-      // 조회는 claim 이전 단계 — 크레딧을 건드리지 않는다.
-      expect(prisma.$transaction).not.toHaveBeenCalled()
-    })
-
-    it('Stripe 환불 실패는 500 — claim 을 롤백해 크레딧을 복원한다', async () => {
-      stripeMock.refunds.create.mockRejectedValue(new Error('refund failed'))
+    it('Stripe 가 거절하면 500 — claim 을 롤백해 크레딧을 복원한다', async () => {
+      stripeMock.refunds.create.mockRejectedValue(refusedByStripe())
       const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
       expect(res.status).toBe(500)
       expect((await res.json()).error.message).toBe('stripe_refund_failed')
@@ -275,6 +288,47 @@ describe('POST /api/admin/refund-credit-pack', () => {
           data: expect.objectContaining({ remaining: 100, expired: false }),
         })
       )
+    })
+
+    it('답이 애매하고 찾아볼 수도 없으면 502 — 크레딧은 거둔 채로, 감사 로그엔 실패로', async () => {
+      stripeMock.refunds.create.mockRejectedValue(connectionLost())
+      stripeMock.refunds.list.mockRejectedValue(connectionLost())
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
+      expect(res.status).toBe(502)
+      expect((await res.json()).error.message).toBe('refund_unconfirmed')
+      expect(txMock.bonusCreditPurchase.update).not.toHaveBeenCalled()
+      expect(logAdminAction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'refund_credit_pack',
+          targetId: 'pi_1',
+          success: false,
+          errorMessage: 'refund_unconfirmed',
+        })
+      )
+    })
+
+    it('끝나지 않은 환불을 다시 누르면 이어서 끝낸다 — 크레딧을 두 번 거두지 않는다', async () => {
+      vi.mocked(prisma.bonusCreditPurchase.findFirst).mockResolvedValue({
+        id: 'purchase-1',
+        userId: 'user-1',
+        amount: 100,
+        remaining: 0,
+        expired: true,
+        expiresAt: new Date(),
+        createdAt: new Date(),
+      } as any)
+      vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
+        { type: 'REVOKE', amount: -70 },
+      ] as any)
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
+      expect(res.status).toBe(200)
+      expect((await res.json()).data).toMatchObject({
+        refundAmount: 999,
+        creditsRevoked: 70,
+        alreadyUsedCredits: 30,
+      })
+      expect(prisma.$transaction).not.toHaveBeenCalled()
+      expect(stripeMock.refunds.create).toHaveBeenCalledTimes(1)
     })
 
     it('TOCTOU 방어 — claim 직전 사용되면(count 0) 400, Stripe 미호출', async () => {
@@ -293,13 +347,36 @@ describe('POST /api/admin/refund-credit-pack', () => {
       expect(txMock.bonusCreditPurchase.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: expect.objectContaining({ remaining: 70 }) })
       )
-      expect((await res.json()).data.creditsRevoked).toBe(70)
+      const data = (await res.json()).data
+      expect(data).toMatchObject({ creditsRevoked: 70, alreadyUsedCredits: 30 })
+      // 일부 쓴 팩도 결제 전액을 돌려준다.
+      expect(stripeMock.refunds.create.mock.calls[0][0]).not.toHaveProperty('amount')
+    })
+
+    it('다 쓴 팩의 강제 환불이 애매하면 팩을 열어 둔다 — 다시 누를 수 있다', async () => {
+      setupHappyPath({ used: 100 })
+      stripeMock.refunds.create.mockRejectedValue(connectionLost())
+      stripeMock.refunds.list.mockRejectedValue(connectionLost())
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1', force: true }))
+      expect((await res.json()).error.message).toBe('refund_unconfirmed')
+      expect(txMock.bonusCreditPurchase.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ remaining: 0, expired: false }) })
+      )
     })
 
     it('writes a successful audit log entry', async () => {
       await POST(makeRequest({ stripePaymentId: 'pi_1' }))
       expect(logAdminAction).toHaveBeenCalledWith(
-        expect.objectContaining({ action: 'refund_credit_pack', success: true })
+        expect.objectContaining({
+          action: 'refund_credit_pack',
+          success: true,
+          metadata: expect.objectContaining({
+            originalAmount: 999,
+            refundAmount: 999,
+            currency: 'usd',
+            feeWithheld: 0,
+          }),
+        })
       )
     })
   })
