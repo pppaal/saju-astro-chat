@@ -69,7 +69,9 @@ const LETTER: Readonly<Record<SkyElement, string>> = { fire: 'F', earth: 'E', ai
 
 export function writeInShort(couple: Couple, before: Before): ShortAnswer {
   const { easy: gift, work: effort } = mixesOf(couple, before.opening)
-  const easy = gift ? byPlanet(couple, gift, 'easy', true) : byDays(couple)
+  const easy = gift
+    ? byPlanet(couple, gift, 'easy', true)
+    : byDays(couple, before.opening.from === 'decides')
   const work = effort ? byPlanet(couple, effort, 'work', gift !== null) : byStart(couple, before)
   const [first, second] = pickTwo(couple, easy, work, before)
   const halves = [easy, ...(work ? [work] : [])]
@@ -209,7 +211,8 @@ function howPlanet(couple: Couple, planet: Everyday): Bi {
 
 /* ------------------------------------------------------- by birth days -- */
 
-function byDays(couple: Couple): Half {
+/** `told`: the headline is about how the two days meet, and has just given that reason. */
+function byDays(couple: Couple, told: boolean): Half {
   const [a, b] = couple.people
   const tie = letterTie(a, b)
   const { title, scenes, why } = EASY_BY_DAYS[tie.kind]
@@ -225,7 +228,7 @@ function byDays(couple: Couple): Half {
     title,
     scenes,
     seats,
-    why: fill(why, hold(couple, seats)),
+    why: fill(told ? WHY_EASY.daysAgain : why, hold(couple, seats)),
     how: fill(P === Q ? HOW_EASY.daysSame : HOW_EASY.days, {
       ...hold(couple, { A: 0, B: 1 }),
       P,

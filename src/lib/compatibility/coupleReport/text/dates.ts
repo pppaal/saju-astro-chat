@@ -453,7 +453,7 @@ export const BEST_MONTH: readonly ToDo[] = [
   {
     about: 'moving',
     any: ['Move the couch, or the apartment.', '소파를 옮기세요. 집을 옮겨도 좋고요.'],
-    friends: ['Get the whole group together.', '친구들을 전부 모으세요.'],
+    friends: ['Get the whole group together.', '날을 잡아서 다 같이 모이세요.'],
   },
   { any: ['Finish the thing from last year.', '작년에 하다 만 걸 끝내세요.'] },
 ]

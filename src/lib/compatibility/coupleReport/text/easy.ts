@@ -154,8 +154,8 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
       },
       {
         any: [
-          '{F} says it and forgets it. {W} can still quote it on Sunday.',
-          '{F}은 말하고 잊어버려요. {W}은 일요일에도 그 말을 그대로 기억해요.',
+          '{F} says, “Just say it.” {W} says, “I just did.”',
+          '{F}은 “그냥 말로 해” 해요. {W}은 “방금 했는데” 해요.',
         ],
       },
     ],
@@ -729,6 +729,11 @@ export const WHY_EASY = {
   friendly: [
     'Why: {J} was in two signs that get along.',
     '근거: {J|은} 서로 잘 맞는 두 별자리에 있었어요.',
+  ],
+  /** The headline has just told how these two days meet. The same fact is not told twice. */
+  daysAgain: [
+    'Why: your two birth days again, as in the headline.',
+    '근거: 제목에서 본 두 분의 태어난 날이 여기서도 이유예요.',
   ],
 } as const satisfies Record<string, Row>
 

@@ -115,7 +115,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
   },
   'most-helpful-each': {
     why: [
-      'Why: in saju one element helps each chart most. Each of you has plenty of the other one’s.',
+      'Why: in saju one element helps each of you most. The other one has plenty of it.',
       '근거: 사주는 나무, 불, 흙, 쇠, 물로 봐요. 그중 나를 가장 돕는 하나를 두 분은 서로 넉넉히 갖고 있어요.',
     ],
     short: [
@@ -125,7 +125,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
   },
   'helpful-day-each': {
     why: [
-      'Why: in saju one element helps each chart most. Each of you was born on a day of the other one’s.',
+      'Why: in saju one element helps each of you most. The other one was born on its day.',
       '근거: 사주는 나무, 불, 흙, 쇠, 물로 봐요. 두 분은 그중 서로를 가장 돕는 하나의 날에 태어났어요.',
     ],
     short: [
