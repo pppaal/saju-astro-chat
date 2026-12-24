@@ -98,8 +98,9 @@ describe('궁합상담사 (route.ts) — system prompt + cachedUserContext', () 
 
   it('system prompt 는 운명 상담사와 같은 규칙 글을 쓴다 (#306)', () => {
     expect(route).toMatch(/buildCounselorRules\(COUPLE,/)
-    expect(route).toMatch(/사주와 점성술은 한 이야기로/)
-    expect(route).toMatch(/Tell saju and astrology as one story/)
+    // 두 사람의 문장(누구로서 말하나)만 이 파일에 있고, 말하는 법은 규칙 글 한 곳에 있다.
+    expect(route).toMatch(/manner: twoPeople/)
+    expect(route).not.toMatch(/사주와 점성술을 번갈아|Don't take saju and astrology in turns/)
   })
 
   it('[Meta] cachedUserContext 안에 A/B 각자 emit (#306)', () => {

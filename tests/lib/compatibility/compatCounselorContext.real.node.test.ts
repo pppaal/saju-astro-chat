@@ -306,7 +306,12 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     for (const lang of ['en', 'ko'] as const) {
       const ctx =
         (await build(P1, lang)).cachedUserContext + (await build(P2, lang)).cachedUserContext
-      const prompt = buildCompatibilityCounselorPrompt(lang, { saju: true, astro: true })
+      // 예시는 자료의 이름을 부르지 않는다 — 규칙만 본다.
+      const prompt = buildCompatibilityCounselorPrompt(
+        lang,
+        { saju: true, astro: true },
+        { couple: false }
+      )
       const labels = (prompt.match(/\[[^\]\n"]{1,40}\]|== [^=\n]+ ==/g) ?? []) as string[]
       expect(labels).toEqual([lang === 'ko' ? '[총평]' : '[VERDICT]'])
       for (const l of labels) expect(ctx, `prompt label ${l}`).toContain(l)

@@ -11,15 +11,23 @@ import {
   ALL_SOURCES,
   bi,
   buildCounselorRules,
-  TWO_PEOPLE,
+  modeOf,
+  twoPeople,
   type CounselorPart,
   type CounselorPromptOptions,
   type DestinySources,
   type PromptLang,
 } from './counselorRules'
+import { COUPLE_EXAMPLE } from './counselorExample'
 
 export type { PromptLang } from './counselorRules'
-export type CompatPromptOptions = CounselorPromptOptions
+export interface CompatPromptOptions extends CounselorPromptOptions {
+  /**
+   * 예시(함께 사는 두 사람)를 실을지. 친구 · 가족 · 동료거나 한 사람이라도 18세 미만이면 false — 예시가 두 사람을
+   * 연인으로 읽게 한다. 비워 두면 싣는다.
+   */
+  couple?: boolean
+}
 
 const COUPLE: CounselorPart = {
   who: {
@@ -36,23 +44,7 @@ const COUPLE: CounselorPart = {
       `You know Western astrology charts well and are reading two people's together.`
     ),
   },
-  whose: bi(`두 사람의`, `their daily life`),
-  manner: TWO_PEOPLE,
-  own: {
-    both: [bi(`사주와 점성술은 한 이야기로 말해요.`, `Tell saju and astrology as one story.`)],
-    saju: [
-      bi(
-        `앞에 무엇이 나왔든 이번에는 사주만 써요.`,
-        `Use saju alone this time, whatever came up earlier.`
-      ),
-    ],
-    astro: [
-      bi(
-        `앞에 무엇이 나왔든 이번에는 점성술만 써요.`,
-        `Use astrology alone this time, whatever came up earlier.`
-      ),
-    ],
-  },
+  manner: twoPeople,
 }
 
 /** sources 로 사주만/점성만/둘 다 시너스트리를 정한다(기본: 둘 다). */
@@ -61,5 +53,7 @@ export function buildCompatibilityCounselorPrompt(
   sources: DestinySources = ALL_SOURCES,
   opts: CompatPromptOptions = {}
 ): string {
-  return buildCounselorRules(COUPLE, lang, sources, opts)
+  const { couple = true, ...options } = opts
+  const rules = buildCounselorRules(COUPLE, lang, sources, options)
+  return couple ? `${rules}\n\n${COUPLE_EXAMPLE[modeOf(sources)][lang]}` : rules
 }

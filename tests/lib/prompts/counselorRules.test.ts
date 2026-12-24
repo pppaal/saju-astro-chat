@@ -1,8 +1,9 @@
 /**
  * 두 상담사의 규칙 글(counselorRules.ts) — 짧은가, 꼭 있어야 할 줄이 다 있는가.
  *
- *  - 상한: 규칙 글은 KO 1,500자 · EN 3,000자를 넘지 않는다. 답의 흠을 줄 하나 더해서 고치지 말라는 뜻이다 — 있는
- *    줄이나 자료의 라벨을 고치거나 코드가 맡는다. 숫자를 올리기 전에 눈 가린 비교로 더 나은지 먼저 본다.
+ *  - 상한: 규칙 글은 KO 2,250자 · EN 4,400자를 넘지 않는다. 답의 흠을 줄 하나 더해서 고치지 말라는 뜻이다 — 있는
+ *    줄이나 자료의 라벨을 고치거나 코드가 맡는다. 숫자를 올리기 전에 눈 가린 비교로 더 나은지 먼저 본다(지금 값은
+ *    까닭을 말하는 글이 감추는 글을 이긴 비교에서 왔다).
  *  - 꼭 있어야 할 줄: 두 상담사 × 세 모드 × 두 언어 × 질문 언어 따라가기 켬 · 끔. 첫 턴과 뒤따르는 턴은 같은 글을
  *    쓴다(아래 마지막 묶음이 두 라우트를 본다).
  *  - 고르지 않은 쪽의 낱말은 그 모드의 글에 없다.
@@ -17,15 +18,23 @@ import {
   type PromptLang,
 } from '@/lib/prompts/counselorRules'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
-import { ONE_PERSON_EXAMPLE } from '@/lib/prompts/counselorExample'
+import { COUPLE_EXAMPLE, ONE_PERSON_EXAMPLE } from '@/lib/prompts/counselorExample'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 import { StreamProcessor } from '@/lib/streaming/StreamProcessor'
+import { poeticHit } from '../../helpers/poeticWords'
 
-const LIMIT: Record<PromptLang, number> = { ko: 1500, en: 3000 }
+const LIMIT: Record<PromptLang, number> = { ko: 2250, en: 4400 }
 /** 본보기 답은 규칙이 아니다 — 글자 수를 따로 잠근다(counselorExample.ts). */
-const EXAMPLE_LIMIT: Record<PromptLang, number> = { ko: 850, en: 1500 }
-const rulesOf = (text: string, lang: PromptLang) =>
-  text.replace(`\n\n${ONE_PERSON_EXAMPLE[lang]}`, '')
+const EXAMPLE_LIMIT: Record<PromptLang, number> = { ko: 1150, en: 2200 }
+const EXAMPLE = { destiny: ONE_PERSON_EXAMPLE, couple: COUPLE_EXAMPLE }
+type Case = { who: keyof typeof EXAMPLE; mode: CounselorMode; lang: PromptLang; text: string }
+const rulesOf = ({ who, mode, lang, text }: Case) =>
+  text.replace(`\n\n${EXAMPLE[who][mode][lang]}`, '')
+const EXAMPLES = (['destiny', 'couple'] as const).flatMap((who) =>
+  (['both', 'saju', 'astro'] as const).flatMap((mode) =>
+    (['ko', 'en'] as const).map((lang) => ({ who, mode, lang, text: EXAMPLE[who][mode][lang] }))
+  )
+)
 
 const SOURCES: Record<CounselorMode, DestinySources> = {
   both: { saju: true, astro: true },
@@ -151,27 +160,112 @@ const LANGUAGE = {
 
 describe('the rule text stays short', () => {
   // '태어난 시간을 모르면' 줄은 모르는 사람에게만 붙으므로, 상한은 그 줄이 없는 글에 건다.
-  it.each(CASES.filter((c) => c.birthTimeKnown))(NAME, ({ lang, text }) => {
-    expect(rulesOf(text, lang).length).toBeLessThanOrEqual(LIMIT[lang])
+  it.each(CASES.filter((c) => c.birthTimeKnown))(NAME, (c) => {
+    expect(rulesOf(c).length).toBeLessThanOrEqual(LIMIT[c.lang])
   })
-  it('one worked example, for one person only', () => {
-    for (const { who, lang, text } of CASES)
-      expect(text.split(ONE_PERSON_EXAMPLE[lang])).toHaveLength(who === 'destiny' ? 2 : 1)
+  it('one worked example of its own for each counselor and mode', () => {
+    for (const { who, mode, lang, text } of CASES)
+      expect(text.split(EXAMPLE[who][mode][lang])).toHaveLength(2)
+    for (const { lang, text } of EXAMPLES)
+      expect(text.length).toBeLessThanOrEqual(EXAMPLE_LIMIT[lang])
+    expect(new Set(EXAMPLES.map((e) => e.text)).size).toBe(EXAMPLES.length)
+  })
+  it('friends, family and anyone under 18 do not get the example of two people who live together', () => {
     for (const lang of ['ko', 'en'] as const)
-      expect(ONE_PERSON_EXAMPLE[lang].length).toBeLessThanOrEqual(EXAMPLE_LIMIT[lang])
+      for (const mode of ['both', 'saju', 'astro'] as const) {
+        const without = buildCompatibilityCounselorPrompt(lang, SOURCES[mode], { couple: false })
+        expect(without).not.toContain(COUPLE_EXAMPLE[mode][lang])
+        expect(buildCompatibilityCounselorPrompt(lang, SOURCES[mode])).toBe(
+          `${without}\n\n${COUPLE_EXAMPLE[mode][lang]}`
+        )
+      }
   })
   it('the example has no opening or heading that would fit any question', () => {
     // 이런 제목은 본보기에서 답으로 글자 그대로 옮겨졌다.
     const ANY_QUESTION =
       /your best (?:shot|time|window)|won't like hearing|hard truth|how you'll know|why (?:now|then)|what to do|the bottom line|듣기 싫은 말|어떻게 알아|이유\*\*|할 일\*\*/i
-    for (const lang of ['ko', 'en'] as const) {
-      const text = ONE_PERSON_EXAMPLE[lang]
+    for (const { who, mode, lang, text } of EXAMPLES) {
       const heads = text.match(/^\*\*.+\*\*$/gm)!
-      expect(heads.length, lang).toBeGreaterThanOrEqual(3)
+      expect(heads.length, `${who} ${mode} ${lang}`).toBeGreaterThanOrEqual(3)
       const opening = text.split('\n\n')[1]
-      // 한국어 '좋은 자리를 놓치는 이유'처럼 그 이야기의 말이 든 제목은 괜찮다.
-      for (const line of [opening, ...heads.map((h) => h.replace(/^\*\*좋은 자리.*/, ''))])
-        expect(line, lang).not.toMatch(ANY_QUESTION)
+      for (const line of [opening, ...heads])
+        expect(line, `${who} ${mode} ${lang}`).not.toMatch(ANY_QUESTION)
+    }
+  })
+  it('the example keeps the rules it stands next to', () => {
+    // 글자 이름은 많아야 둘, 끝에 날짜 세 줄, 지난 해를 확인하는 말, 비유 없음.
+    const LETTER = {
+      ko: /[갑을병정무기경신임계][목화토금수]|[자축인묘진사오미신유술해][목화토금수]/g,
+      en: /\b(?:yin|yang) (?:wood|fire|earth|metal|water)\b|\bthe (?:Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/g,
+    }
+    const MEMORY = { ko: /기억이 먼저/, en: /your memor(?:y|ies) outranks?/ }
+    for (const { who, mode, lang, text } of EXAMPLES) {
+      const name = `${who} ${mode} ${lang}`
+      expect(new Set(text.match(LETTER[lang]) ?? []).size, name).toBeLessThanOrEqual(2)
+      expect(text.match(/^- .*\d.*: /gm), name).toHaveLength(3)
+      expect(text, name).toMatch(MEMORY[lang])
+      expect(poeticHit(text, lang), name).toBeNull()
+      expect(text, name).not.toMatch(/이번 주|this week|[一-龥☌□△]/)
+    }
+  })
+})
+
+describe('what an answer must do', () => {
+  /** 눈 가린 비교에서 읽는 사람들이 빠졌다고 한 것 — 줄이 있는지와 어느 상담사의 것인지. */
+  const ALL: Record<PromptLang, Record<string, RegExp>> = {
+    ko: {
+      'the reason, in plain words':
+        /중요한 말에는 차트의 근거 하나를 그 자리에서 대되, 뜻으로 말해요/,
+      'the date of a near day': /'다가올 7일'에 적힌 날짜로 말해요.*"이번 주"는 안 써요/,
+      'picked times only if they are there': /'계산이 고른 때'가 있으면 거기서/,
+      'three dated lines at the end': /날짜를 셋 이상 말했으면 맨 끝에 날짜만 세 줄로/,
+      'a past year to check': /아니었다면 말해 주세요, 차트보다 기억이 먼저예요/,
+      'length of a follow-up':
+        /이어지는 질문에는 첫 답의 3분의 2쯤.*자료에서 아직 안 한 이야기를 하나 이상/,
+      'every month of the year': /'한 해 한눈에'의 모든 칸을 한 줄씩.*좋은 때와 조심할 때를 표시/,
+      'reactions and what to say': /나올 법한 반응 두세 가지와 그때 할 말/,
+    },
+    en: {
+      'the reason, in plain words': /Give each main point one chart reason, said by what it means/,
+      'the date of a near day': /copy the date from the next seven days .*never "this week/,
+      'picked times only if they are there': /from PICKED BY THE CALCULATION if it is there/,
+      'three dated lines at the end': /more than two dates, close with the three that matter/,
+      'a past year to check': /if not, tell me; your memory outranks the chart/,
+      'length of a follow-up':
+        /Follow-ups: about two thirds of a first answer.*something new from the notes/,
+      'every month of the year':
+        /every row of THE YEAR AT A GLANCE once, good and careful ones marked/,
+      'reactions and what to say': /two or three likely reactions and what to say to each/,
+    },
+  }
+  const COUPLE: Record<PromptLang, Record<string, RegExp>> = {
+    ko: {
+      'a plain verdict first':
+        /궁합이 어떤지 물으면 첫 두 문장에서 잘 맞는지, 무엇을 맞춰 가야 하는지 딱 잘라 말해요/,
+      'no wedding year for somebody who waits': /대답을 기다리는 사람에게는 결혼할 해가 아니라/,
+    },
+    en: {
+      'a plain verdict first': /how good the match is[^.]*first two sentences/,
+      'no wedding year for somebody who waits':
+        /No wedding years for somebody still waiting for an answer/,
+    },
+  }
+  it.each(CASES)(NAME, (c) => {
+    const rules = rulesOf(c)
+    const lines = rules.split('\n')
+    for (const [name, re] of Object.entries(ALL[c.lang]))
+      expect(
+        lines.filter((l) => re.test(l)),
+        name
+      ).toHaveLength(1)
+    for (const [name, re] of Object.entries(COUPLE[c.lang]))
+      expect(re.test(rules), name).toBe(c.who === 'couple')
+  })
+  it('at most two letter names; without saju, planets and signs are counted instead', () => {
+    for (const c of CASES) {
+      const letters =
+        c.lang === 'ko' ? /글자 이름은 답 전체에 두 개까지/ : /at most two letters or animals/
+      expect(letters.test(rulesOf(c)), `${c.who} ${c.mode} ${c.lang}`).toBe(c.mode !== 'astro')
     }
   })
 })
@@ -213,8 +307,9 @@ describe('every line that must stay is there, once', () => {
 })
 
 describe('the last line of the rules is the one the app reads', () => {
-  it.each(CASES)(NAME, ({ lang, text }) => {
-    const last = rulesOf(text, lang).split('\n').at(-1)!
+  it.each(CASES)(NAME, (c) => {
+    const { lang } = c
+    const last = rulesOf(c).split('\n').at(-1)!
     expect(last.startsWith('||FOLLOWUP||[')).toBe(true)
     const read = new StreamProcessor().extractFollowUpQuestions(`Answer.\n\n${last}`)
     expect(read).toEqual({

@@ -9,7 +9,8 @@ import {
   ALL_SOURCES,
   bi,
   buildCounselorRules,
-  ONE_PERSON,
+  modeOf,
+  onePerson,
   type CounselorPart,
   type CounselorPromptOptions,
   type DestinySources,
@@ -29,8 +30,7 @@ const DESTINY: CounselorPart = {
     saju: bi(`사주를 잘 아는 상담가예요.`, `You know Korean saju charts well.`),
     astro: bi(`서양 점성술을 잘 아는 상담가예요.`, `You know Western astrology charts well.`),
   },
-  whose: bi(`이 사람의`, `this person's life`),
-  manner: ONE_PERSON,
+  manner: onePerson,
 }
 
 /** sources 로 사주만/점성만/둘 다를 정한다(기본: 둘 다). */
@@ -39,5 +39,5 @@ export function buildDestinyCounselorPrompt(
   sources: DestinySources = ALL_SOURCES,
   opts: DestinyPromptOptions = {}
 ): string {
-  return `${buildCounselorRules(DESTINY, lang, sources, opts)}\n\n${ONE_PERSON_EXAMPLE[lang]}`
+  return `${buildCounselorRules(DESTINY, lang, sources, opts)}\n\n${ONE_PERSON_EXAMPLE[modeOf(sources)][lang]}`
 }

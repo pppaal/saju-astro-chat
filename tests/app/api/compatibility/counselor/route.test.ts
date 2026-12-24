@@ -950,7 +950,7 @@ describe('Compatibility Counselor API - POST', () => {
         expect(callArg.systemPrompt).not.toMatch(/saju/i)
       })
 
-      it('no sources field → both domains; one-story line present, no single-source scope', async () => {
+      it('no sources field → both domains; one line joins them, no single-source scope', async () => {
         const req = createRequest({
           persons: validPersons,
           messages: [{ role: 'user', content: 'are we good?' }],
@@ -960,7 +960,9 @@ describe('Compatibility Counselor API - POST', () => {
 
         const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
         expect(callArg.systemPrompt).not.toMatch(/Use (saju|astrology) alone/)
-        expect(callArg.systemPrompt).toContain('Tell saju and astrology as one story')
+        expect(callArg.systemPrompt).toContain(
+          'say in one sentence what only the two together show'
+        )
       })
 
       it('both sources false → falls back to both (never an empty context)', async () => {

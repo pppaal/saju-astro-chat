@@ -23,8 +23,8 @@
  *      output_config, `thinking: {type: 'between_tools'}`, last message from the user, the
  *      cached stable block byte-identical across turns and across two days; thinking deltas
  *      never reach the user text.
- *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 11200 per
- *      case) and system + cached pair block + first turn (compat <= 15300 per pair).
+ *  X6  token budget (ctx-raw/tok.py formula) of system + stable + daily (destiny <= 11600 per
+ *      case) and system + cached pair block + first turn (compat <= 15450 per pair).
  *  X7  masking: C (time unknown) prints no ASC/MC/house/hour tokens and no Moon degree
  *      without `~`; B3 (city unknown) prints no houses, angles, Profection or ZR.
  *  X8  determinism: two different system clocks with the same injected `now` produce
@@ -629,8 +629,12 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * the system block is prompt-cached. A 11136, D_seoul_late_zi 11088.
  * 11200 → 11300: a year asked about is split with no month left out, each part with its reason and
  * hard side, and the void is weighed with the rest. A 11220.
+ * 11300 → 11600: the rules say the chart's reason beside each main point again, in plain words (they
+ * had hidden it), with the date, length and whole-year rules, and the worked example shows them
+ * (≈+580 tokens of system prompt; before it A 10845, D_seoul_late_zi 10883). Each contact of a slow
+ * run prints its own span (≈+30–100). A 11485, D_seoul_late_zi 11561.
  */
-const DESTINY_BUDGET = 11300
+const DESTINY_BUDGET = 11600
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {
@@ -665,6 +669,8 @@ run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, ()
  * two adults are unchanged. P1 15160, P2 14423.
  * 15300 → 15450: the ten-gods cross line says who does what to whom (an answer had it the wrong way
  * round), and a month that is hard for one of the two is named by itself. P1 15377.
+ * (No change since: a shorter prompt had brought P1 to 13726; the reasons and the couple's own worked
+ * example bring it to 14657, P2 13716.)
  */
 const COMPAT_BUDGET = 15450
 runCompat(
