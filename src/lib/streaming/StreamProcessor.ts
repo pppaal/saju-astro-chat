@@ -1,6 +1,15 @@
 // src/lib/streaming/StreamProcessor.ts
 // Unified SSE stream processing utility
 
+/** What the last frame of the server says about the answer. */
+export interface ServerEnd {
+  /** The answer did not reach its end. */
+  incomplete: boolean
+  /** No credit is gone for it. */
+  noCreditUsed: boolean
+  error?: string
+}
+
 export interface StreamResult {
   /** Cleaned content without markers */
   content: string
@@ -9,13 +18,12 @@ export interface StreamResult {
   /** Whether stream completed successfully */
   success: boolean
   /**
-   * Stream produced some content but did not reach the `||FOLLOWUP||` end
-   * marker the LLM is instructed to always append. Signals the upstream
-   * SSE stream was cut mid-response (mobile network drop, Claude
-   * disconnect, server idle abort). Callers should surface a retry
-   * affordance on the affected message.
+   * Some content came, but not all of it: the last frame of the server says so,
+   * or there was no last frame and the `||FOLLOWUP||` marker is missing.
    */
   truncated: boolean
+  /** Missing when the connection ended before the last frame: the server may still be writing. */
+  serverEnd?: ServerEnd
   /** Error message if failed */
   error?: string
   /**
@@ -55,6 +63,7 @@ export class StreamProcessor {
   private sseBuffer = ''
   /** Error text of a server `{done:true,error}` frame seen while parsing (see serverError). */
   private serverErrorFrame: string | null = null
+  private serverEnd: ServerEnd | undefined
 
   /**
    * Process a fetch Response with SSE stream
@@ -82,6 +91,7 @@ export class StreamProcessor {
     let accumulated = ''
     this.sseBuffer = ''
     this.serverErrorFrame = null
+    this.serverEnd = undefined
 
     // One consumer for every parsed batch (live chunk, decoder flush, buffer tail). Empty
     // payloads (heartbeat-only / `{content:''}` frames) add nothing and fire no onChunk.
@@ -130,6 +140,12 @@ export class StreamProcessor {
       return result
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err))
+      if (this.serverEnd && !(err instanceof ServerStreamError)) {
+        // The last frame is here; what happens on the line afterwards does not matter.
+        const result = this.parseResult(accumulated)
+        onDone?.(result)
+        return result
+      }
       onError?.(error)
       return {
         content: this.cleanFollowupMarkers(accumulated),
@@ -138,6 +154,7 @@ export class StreamProcessor {
         truncated: accumulated.length > 0,
         error: error.message,
         ...(err instanceof ServerStreamError ? { serverError: error.message } : {}),
+        ...(this.serverEnd ? { serverEnd: this.serverEnd } : {}),
       }
     } finally {
       // 정상/에러 어느 경로로 나가든 reader 를 풀어 body 스트림이 잠긴 채(미취소)
@@ -217,13 +234,25 @@ export class StreamProcessor {
     }
 
     try {
-      const parsed = JSON.parse(trimmed) as { content?: unknown; error?: unknown }
+      const parsed = JSON.parse(trimmed) as {
+        content?: unknown
+        error?: unknown
+        done?: unknown
+        incomplete?: unknown
+        noCreditUsed?: unknown
+      }
       if (parsed && typeof parsed === 'object' && typeof parsed.content === 'string') {
+        const error = typeof parsed.error === 'string' && parsed.error ? parsed.error : undefined
+        if (parsed.done === true) {
+          this.serverEnd = {
+            incomplete: parsed.incomplete === true || error !== undefined,
+            noCreditUsed: parsed.noCreditUsed === true,
+            ...(error ? { error } : {}),
+          }
+        }
         // claudeSSE ends a failed turn with {content:'', done:true, error}. Remember it —
         // process() turns it into a failure when no content has arrived (H2).
-        if (!parsed.content && typeof parsed.error === 'string' && parsed.error) {
-          this.serverErrorFrame = parsed.error
-        }
+        if (!parsed.content && error) this.serverErrorFrame = error
         return parsed.content
       }
     } catch {
@@ -248,27 +277,30 @@ export class StreamProcessor {
    * Parse accumulated content into final result
    */
   private parseResult(accumulated: string): StreamResult {
+    const serverEnd = this.serverEnd ? { serverEnd: this.serverEnd } : {}
     if (!accumulated) {
       return {
         content: '',
         followUps: [],
         success: true,
         truncated: false,
+        ...serverEnd,
       }
     }
 
     const { cleanContent, followUps } = this.extractFollowUpQuestions(accumulated)
-    // The counselor prompts instruct Claude to always append `||FOLLOWUP||`
-    // at the very end. Absence of the marker on a non-empty stream means
-    // the upstream cut us off mid-response (network drop, server idle
-    // abort, Claude disconnect).
-    const truncated = !accumulated.includes('||FOLLOWUP||')
+    // The server knows how the answer ended. Without its last frame the marker
+    // that closes every answer is the only sign that all of it came.
+    const truncated = this.serverEnd
+      ? this.serverEnd.incomplete
+      : !accumulated.includes('||FOLLOWUP||')
 
     return {
       content: cleanContent,
       followUps,
       success: true,
       truncated,
+      ...serverEnd,
     }
   }
 
