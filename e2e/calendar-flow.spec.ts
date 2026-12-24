@@ -45,7 +45,7 @@ test.describe('Fortune calendar (CALENDAR_V2 off)', () => {
     await prepare(page)
     await page.goto('/calendar', { waitUntil: 'domcontentloaded' })
     await expect(
-      page.getByRole('heading', { name: 'Enter your birth info to see your reading' })
+      page.getByRole('heading', { name: 'Your good and take-it-easy days this month' })
     ).toBeVisible({ timeout: 60_000 })
     await expect(dayButtons(page)).toHaveCount(0)
   })
