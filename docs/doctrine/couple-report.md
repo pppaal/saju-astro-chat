@@ -16,7 +16,12 @@ invention. So every reason has two layers:
   the birth day is, never an angle or a Korean term. At most 27 words.
 - "How we know", one tap away, has the names: planets, signs, day letters. When the reading is ours
   and in no old book (`ours: true`), it says "This part is our own rule, not an old one." The words
-  "our rule" never stand in the line itself.
+  "our rule" never stand in the line itself. "How we know" is written out only under the headline;
+  everywhere else the underlined "Why:" is what opens it.
+
+A reason says what the fact is like, not only that it is there: "in a quiet sign, Dana's in an eager
+one", never "in two signs that get along. The other wasn't." The adjectives per kind of sign stand in
+one table (`SIGN_LIKE` in `text/easy.ts`), so a planet never gets two characters in one report.
 
 This table is where the line between old and ours is drawn. Change a rule here and in the code
 together.
@@ -57,7 +62,26 @@ people; in Korean no 결, 기운, 흐름, and no 하늘은 or 별은 that does s
 A line about one person is picked by that person's own birth day (`turnOfPerson` in `labels.ts`), a
 line about both by the two days together (`turnOf`). So somebody reads the same about herself in each
 of her reports, and two friends who compare rarely read the same. Friends of
-one age share many signs, so a table by sign needs three wordings for them.
+one age share many signs, so a table by sign needs at least three wordings, better five.
+
+A line takes a side. "Some days Chris goes first, other days Dana" fits everybody, so nobody can tick
+it: say one scene that can be wrong, or leave the line out. A joke appears in one place only: when the
+summary has it, the argument starts with something else.
+
+A part that cannot be worked out says so where it would stand, and names what is missing ("Chris was
+born on a day when Venus changed signs. Add the birth time ..."), not only in the last fold.
+
+## The reasons of the dates
+
+- Each person gets their own reason, from their own birthday (`write/dayReasons.ts`): the day's animal
+  or element and what it does to that person's day. The mark of our calendar is only the
+  last resort: it stands alone where nothing in the letters agrees with it, and a test keeps those
+  dates few.
+- "Nothing in it helps" or "nothing in it goes against" is said only when that was checked against the
+  day animal, the year animal, the teams of three, the helper animals and the element.
+- A month's animal is called a partner or on the team only when it is, for the person it names.
+- New Year's Eve and the other holidays have several plans each (`SPECIAL_DAYS` in `text/dates.ts`),
+  picked by the two birthdays, because every report of the season has that date.
 
 ## What a report may never do
 
@@ -113,10 +137,10 @@ a friend has no ticks in it.
 
 `tests/lib/compatibility/coupleReport`: four whole samples; five hundred random pairs read from the
 finished text (nothing said twice, no two parts that disagree, no reason that isn't true); the easy
-and the hard half, the cards and the reason of every date worked out a second time from the births;
-attraction never outside a couple; sixty groups of friends of one age (at most 10 % of the lines say the
-same about two of them); and the days compared with the calendar page. Changed a table? Read the whole
-difference of the samples by eye, in both languages.
+and the hard half, the cards and the reason of every date and month worked out a second time from the
+births; attraction never outside a couple; sixty groups of friends of one age (at most 10 % of the
+lines say the same about two of them); and the days compared with the calendar page. Changed a table?
+Read the whole difference of the samples by eye, in both languages.
 
 `tests/lib/compatibility/couplePicture`: the picture of the argument is laid out with every pair of
 sentences of the tables, in both formats and both languages.
