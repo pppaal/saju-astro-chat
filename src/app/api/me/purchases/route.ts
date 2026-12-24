@@ -10,6 +10,7 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { creditEndsAt } from '@/lib/config/creditValidity'
+import { readRefundClaims } from '@/lib/credits/packRefund'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +24,9 @@ export const dynamic = 'force-dynamic'
  * `subscription` 필드는 client UI 가 안 읽었음 (purchases 만 사용).
  *
  * `expiresAt` 은 실제로 쓸 수 있는 마지막 시각이다(구매 팩은 구매일부터 전체 기간,
- * creditEndsAt). Stripe 결제 id 는 그 판단에만 쓰고 응답에 싣지 않는다.
+ * creditEndsAt). `refund` 는 닫힌 구매 팩의 환불 상태다: 'done' 은 환불됨, 'open' 은 크레딧을
+ * 거뒀는데 돈이 나갔는지 아직 모름(다시 누르면 이어서 끝낸다), null 은 환불이 아님. Stripe 결제
+ * id 는 이 판단에만 쓰고 응답에 싣지 않는다.
  *
  * Stripe 가 full billing history 의 source of truth. 본 엔드포인트는 우리가
  * 로컬에 저장하는 것만 — "남은 크레딧 + 어떻게 받았나" 표시용.
@@ -47,9 +50,14 @@ export const GET = withApiMiddleware(
           stripePaymentId: true,
         },
       })
+      const refunds = await readRefundClaims(
+        userId,
+        rows.flatMap((r) => (r.expired && r.stripePaymentId ? [r.stripePaymentId] : []))
+      )
       const purchases = rows.map(({ stripePaymentId, ...row }) => ({
         ...row,
         expiresAt: creditEndsAt({ ...row, stripePaymentId }),
+        refund: (stripePaymentId && refunds.get(stripePaymentId)?.state) || null,
       }))
 
       return apiSuccess({ purchases })

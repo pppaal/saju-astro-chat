@@ -69,6 +69,7 @@ vi.mock('@/lib/db/prisma', () => ({
     bonusCreditPurchase: {
       findMany: vi.fn(),
     },
+    creditTransaction: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 
@@ -146,6 +147,59 @@ describe('GET /api/me/purchases', () => {
     // The payment id stays on the server.
     expect(JSON.stringify(purchases)).not.toContain('pi_1')
     expect(purchases[0]).not.toHaveProperty('stripePaymentId')
+  })
+
+  // The refund button and its sentence come from here, so they survive a reload and another device.
+  it('says which packs have an open refund and which were refunded', async () => {
+    const closed = (id: string) => ({
+      id,
+      createdAt: new Date(),
+      amount: 30,
+      remaining: 0,
+      expiresAt: new Date(),
+      expired: true,
+      source: 'purchase',
+      stripePaymentId: `pi_${id}`,
+    })
+    const packs = [
+      { ...closed('fresh'), expired: false, remaining: 30 },
+      closed('held'),
+      closed('refunded'),
+      closed('ended'),
+      { ...closed('gift'), source: 'gift', stripePaymentId: null },
+    ]
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue(packs as any)
+    vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
+      {
+        id: 't1',
+        type: 'REVOKE',
+        amount: -30,
+        sourceRef: 'pi_held',
+        metadata: { stripeRefund: 'open' },
+      },
+      { id: 't2', type: 'REVOKE', amount: -30, sourceRef: 'pi_refunded', metadata: null },
+    ] as any)
+
+    const { purchases } = (await (await GET(getReq())).json()).data
+
+    expect(purchases.map((p: { refund: unknown }) => p.refund)).toEqual([
+      null,
+      'open',
+      'done',
+      null,
+      null,
+    ])
+    const [{ where }] = vi.mocked(prisma.creditTransaction.findMany).mock.calls[0] as any
+    expect(where).toMatchObject({
+      userId: 'user_123',
+      sourceRef: { in: ['pi_held', 'pi_refunded', 'pi_ended'] },
+    })
+  })
+
+  it('does not read the ledger when no bought pack is closed', async () => {
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([] as any)
+    await GET(getReq())
+    expect(prisma.creditTransaction.findMany).not.toHaveBeenCalled()
   })
 
   it('빈 결과도 정상 반환', async () => {

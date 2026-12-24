@@ -56,7 +56,7 @@ describe('RefundClient', () => {
     })
     render(<RefundClient initialPaymentId="pi_test_1" />)
     fireEvent.click(screen.getByRole('button', { name: '환불 처리' }))
-    await waitFor(() => expect(screen.getByText(/한 번 더 누르면/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/다시 누르면 이어서 끝냅니다/)).toBeInTheDocument())
   })
 
   it('names the payment and the force flag in the confirm, and unticks force after submit', async () => {

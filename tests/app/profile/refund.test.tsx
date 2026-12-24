@@ -31,7 +31,7 @@ const answer = (status: number, body: unknown) =>
   mockFetch.mockResolvedValueOnce({ ok: status < 400, status, json: async () => body })
 const refuse = (status: number, message: string) => answer(status, { error: { message } })
 
-function show(locale: 'en' | 'ko' = 'en', p = pack) {
+function show(locale: 'en' | 'ko' = 'en', p: typeof pack & { refund?: string } = pack) {
   return render(
     <PurchasesSection
       purchases={{ purchases: [p] } as never}
@@ -79,32 +79,82 @@ describe('환불 창', () => {
     expect(onRefunded).toHaveBeenCalledTimes(1)
   })
 
-  it('확인되지 않은 환불은 다시 누를 수 있다 — 이어서 끝낸다', async () => {
-    refuse(502, 'refund_unconfirmed')
+  /** 크레딧은 거뒀고 돈이 나갔는지는 모르는 팩 — 서버가 목록에 적어 준다. */
+  const held = { ...pack, remaining: 0, expired: true, refund: 'open' }
+
+  it.each(['en', 'ko'] as const)(
+    '%s: 확인되지 않은 환불은 새로 연 화면에서도 상태와 문장과 버튼이 있다',
+    async (locale) => {
+      const words = REFUND_WORDS[locale]
+      show(locale, held)
+      expect(screen.getByRole('status')).toHaveTextContent(words.unconfirmed.text)
+      expect(
+        screen.getByText(locale === 'ko' ? /· 환불 확인 중/ : /· checking your refund/)
+      ).toBeVisible()
+      expect(screen.queryByText(/expired|만료됨/)).toBeNull()
+
+      // 이미 거둔 환불이다 — 다시 묻지 않는다.
+      answer(200, { data: { refundAmount: 999, currency: 'usd' } })
+      press(locale === 'ko' ? /다시 확인/ : /Check again/)
+      await waitFor(() => expect(window.alert).toHaveBeenCalled())
+      expect(window.confirm).not.toHaveBeenCalled()
+      expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({ purchaseId: 'pack-1' })
+    }
+  )
+
+  it('답이 화면(HTML)으로 와도 목록이 열린 환불을 알려 준다', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 504,
+      json: async () => {
+        throw new SyntaxError('Unexpected token <')
+      },
+    })
     const { rerender } = show()
     press(/Refund/)
-    await screen.findByText(new RegExp(REFUND_WORDS.en.unconfirmed.title))
-    // 다시 읽은 목록에서는 크레딧이 빠져 있다.
+    await screen.findByText(new RegExp(REFUND_WORDS.en.noAnswer.title))
+    expect(onRefunded).toHaveBeenCalledTimes(1)
     rerender(
       <PurchasesSection
-        purchases={{ purchases: [{ ...pack, remaining: 0, expired: true }] } as never}
+        purchases={{ purchases: [held] } as never}
         loading={false}
         locale="en"
         onRefunded={onRefunded}
       />
     )
-    answer(200, { data: { refundAmount: 999, currency: 'usd' } })
+    expect(screen.getByRole('button', { name: /Check again/ })).toBeEnabled()
+  })
+
+  it('같은 문장을 두 번 말하지 않는다', async () => {
+    refuse(502, 'refund_unconfirmed')
+    show('en', held)
     press(/Check again/)
-    await waitFor(() => expect(window.alert).toHaveBeenCalled())
-    expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({ purchaseId: 'pack-1' })
-    expect(screen.queryByRole('button', { name: /Check again/ })).toBeNull()
+    await waitFor(() => expect(onRefunded).toHaveBeenCalled())
+    expect(screen.getAllByText(new RegExp(REFUND_WORDS.en.unconfirmed.title))).toHaveLength(1)
+  })
+
+  it.each([
+    ['en', 'refunded'],
+    ['ko', '환불됨'],
+  ] as const)('%s: 끝난 환불은 만료가 아니라 환불로 보이고 버튼이 없다', (locale, label) => {
+    show(locale, { ...pack, remaining: 0, expired: true, refund: 'done' })
+    expect(screen.getByText(new RegExp(label))).toBeVisible()
+    expect(screen.queryByText(/expired|만료됨/)).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('기다릴 시간을 지어내지 않는다', () => {
+    expect(REFUND_WORDS.en.unconfirmed.text).not.toMatch(/minute|hour/)
+    expect(REFUND_WORDS.ko.unconfirmed.text).not.toMatch(/분 뒤|시간/)
   })
 })
 
 describe('refundProblem — 서버 코드를 쉬운 말로', () => {
   const CODES: Array<[number, string, keyof (typeof REFUND_WORDS)['en']]> = [
     [400, 'partially_used (used=3/12)', 'used'],
-    [400, 'partially_used_or_already_refunded', 'used'],
+    [400, 'partially_used_or_already_refunded', 'changed'],
+    [400, 'refund_in_progress', 'changed'],
     [400, 'referral_bonus_used', 'bonusUsed'],
     [400, 'refund_window_expired', 'tooLate'],
     [400, 'already_refunded_or_expired', 'alreadyDone'],

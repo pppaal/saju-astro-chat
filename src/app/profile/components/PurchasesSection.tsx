@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { Coins, Gift, Receipt } from 'lucide-react'
 import { logger } from '@/lib/logger'
 import { formatStripeMoney } from '@/lib/payments/stripeMoney'
-import { REFUND_WORDS, refundProblem } from '../refundWords'
+import { REFUND_WORDS, refundProblem, type RefundMessage } from '../refundWords'
 import {
   GOLD,
   type Locale,
+  type PurchaseRow,
   type PurchasesResponse,
   SectionSkeleton,
   cardCls,
@@ -26,20 +27,24 @@ interface Props {
   onRefunded: () => Promise<void>
 }
 
+const isOpen = (p: PurchaseRow) => p.refund === 'open'
+
 // 구매 내역 — 크레딧 팩 구매/보상 목록 + 7일 내 미사용 팩 환불.
 export function PurchasesSection({ purchases, loading, locale, onRefunded }: Props) {
   const [refundingId, setRefundingId] = useState<string | null>(null)
-  const [refundError, setRefundError] = useState<string | null>(null)
-  // 돈이 나갔는지 아직 모르는 팩 — 다시 누르면 서버가 이어서 끝낸다.
-  const [unconfirmedId, setUnconfirmedId] = useState<string | null>(null)
+  const [problem, setProblem] = useState<RefundMessage | null>(null)
   const words = REFUND_WORDS[locale]
+  // 돈이 나갔는지 아직 모르는 환불은 서버가 목록에 적어 준다 — 새로 연 화면에서도 같은 말이 보인다.
+  const note = problem ?? (purchases?.purchases.some(isOpen) ? words.unconfirmed : null)
+  const quiet = note === words.unconfirmed
 
-  const handleRefundPurchase = async (purchaseId: string, packAmount: number) => {
-    const ask = words.ask(packAmount)
-    const say = (m: { title: string; text: string }) => setRefundError(`${m.title}. ${m.text}`)
-    if (purchaseId !== unconfirmedId && !window.confirm(`${ask.title}\n\n${ask.text}`)) return
+  const handleRefundPurchase = async (purchase: PurchaseRow) => {
+    const purchaseId = purchase.id
+    const ask = words.ask(purchase.amount)
+    // 이미 거둔 환불을 이어서 끝낼 때는 다시 묻지 않는다.
+    if (!isOpen(purchase) && !window.confirm(`${ask.title}\n\n${ask.text}`)) return
 
-    setRefundError(null)
+    setProblem(null)
     setRefundingId(purchaseId)
     try {
       const res = await fetch('/api/me/refund-credit-pack', {
@@ -54,17 +59,14 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
           currency: string
         }
         const done = words.done(formatStripeMoney(refundAmount, currency, locale))
-        setUnconfirmedId(null)
         window.alert(`${done.title}\n\n${done.text}`)
         return
       }
       logger.warn('[profile/refund] refused', { status: res.status, error: data?.error })
-      const problem = refundProblem(words, res.status, data?.error?.message)
-      if (problem === words.unconfirmed) setUnconfirmedId(purchaseId)
-      say(problem)
+      setProblem(refundProblem(words, res.status, data?.error?.message))
     } catch (err) {
       logger.warn('[profile/refund] failed', err)
-      say(words.noAnswer)
+      setProblem(words.noAnswer)
     } finally {
       await onRefunded()
       setRefundingId(null)
@@ -98,6 +100,7 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
             const within7Days =
               Date.now() - new Date(p.createdAt).getTime() <= 7 * 24 * 60 * 60 * 1000
             const isUnused = p.remaining === p.amount
+            const open = isOpen(p)
             const canRefund = isPaid && !p.expired && isUnused && within7Days
             return (
               <li key={p.id} className={rowCls}>
@@ -121,9 +124,7 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
                   <p className="mt-0.5 truncate text-[11.5px] text-[#a8a29e]">
                     {formatDateOnly(p.createdAt, locale)} ·{' '}
                     {p.expired
-                      ? locale === 'ko'
-                        ? '만료됨'
-                        : 'expired'
+                      ? words.closed[p.refund ?? 'ended']
                       : `${locale === 'ko' ? '남은' : 'remaining'} ${p.remaining}`}
                   </p>
                 </div>
@@ -132,10 +133,10 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
                     {locale === 'ko' ? '만료' : 'exp'} {formatDateOnly(p.expiresAt, locale)}
                   </span>
                 )}
-                {(canRefund || p.id === unconfirmedId) && (
+                {(canRefund || open) && (
                   <button
                     type="button"
-                    onClick={() => void handleRefundPurchase(p.id, p.amount)}
+                    onClick={() => void handleRefundPurchase(p)}
                     disabled={refundingId === p.id}
                     className="ml-1 flex-shrink-0 rounded-full border border-[#e7e5e4] px-2.5 py-1 text-[11px] font-medium text-[#57534e] hover:border-[#a8a29e] hover:text-[#1c1917] disabled:cursor-not-allowed disabled:opacity-50"
                   >
@@ -143,7 +144,7 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
                       ? locale === 'ko'
                         ? '처리 중…'
                         : 'Refunding…'
-                      : p.id === unconfirmedId
+                      : open
                         ? locale === 'ko'
                           ? '다시 확인'
                           : 'Check again'
@@ -157,7 +158,14 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
           })}
         </ul>
       )}
-      {refundError && <p className="mt-3 text-[12px] text-red-600">{refundError}</p>}
+      {note && (
+        <p
+          role="status"
+          className={`mt-3 text-[12px] ${quiet ? 'text-[#57534e]' : 'text-red-600'}`}
+        >
+          {note.title}. {note.text}
+        </p>
+      )}
     </section>
   )
 }

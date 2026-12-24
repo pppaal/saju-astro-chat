@@ -63,6 +63,8 @@ export interface PurchaseRow {
   expiresAt: string
   expired: boolean
   source: string
+  /** 'done' 은 환불됨, 'open' 은 돈이 나갔는지 아직 모르는 환불. */
+  refund?: 'open' | 'done' | null
 }
 
 export interface PurchasesResponse {
