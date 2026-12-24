@@ -10,6 +10,7 @@
  * Now the tags follow the viewer's local date when it differs (12-06 today, 12-07 tomorrow), the
  * rows and header stay on the birth-tz clock, and the '# Today' line of the data says so (ko/en).
  */
+import '../../helpers/rulesForm'
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('@/lib/cache/redis-cache', async (importOriginal) => {

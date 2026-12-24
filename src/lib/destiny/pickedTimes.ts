@@ -1157,7 +1157,7 @@ export function pickDays(
 }
 
 /** 달력의 한마디를 이 줄의 말로 — 끝의 점을 떼고, 상담 자료에 쓰지 않는 말 하나를 바꾼다. */
-const dayReason = (d: MarkedDay) =>
+export const dayReason = (d: MarkedDay) =>
   (d.lineParts?.rest ?? '').replace(/\.$/, '').replace('tend to flow', 'tend to go well')
 
 /** 고른 날의 줄 — 그날의 한마디와 쓸모 하나, 점수가 같은 다른 날은 동점으로 적는다. 고를 날이 없으면 ''. */

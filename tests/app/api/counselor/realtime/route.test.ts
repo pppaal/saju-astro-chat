@@ -384,7 +384,9 @@ describe('/api/counselor/realtime POST — 검증', () => {
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual({ saju: true, astro: true })
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
     expect(arg.systemPrompt).toContain(`\n사주와 서양 점성술을 ${who}`)
-    expect(arg.userPrompt).toContain('[이번 답변 범위] 사주·점성 둘 다, 한 이야기로.')
+    // 짧은 부탁은 첫 줄이 둘 다라고 말한다 — 범위 줄은 앞의 답이 다른 쪽을 봤을 때만.
+    const scope = '[이번 답변 범위] 사주·점성 둘 다, 한 이야기로.'
+    expect(arg.userPrompt.includes(scope)).toBe(form === 'rules')
     expect(arg.userPrompt).not.toContain('최소 하나씩')
   })
 
@@ -631,7 +633,7 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
   const ASTRO_DAILY =
     '# Today 2026-12-12\ntransits (orb ≤ 3°): Saturn(t) [square] Venus\nfast exacts (14 days): 2026-12-15 Mars(t) [trine] Sun'
 
-  // 옛 모양(COUNSELOR_FORM=rules)의 턴 — 짧은 사실표의 턴은 sheetForm.test.ts 가 본다.
+  // 옛 모양(COUNSELOR_FORM=rules)의 턴 — 짧은 사실표의 턴은 sheetForm.real.node.test.ts 가 본다.
   afterEach(() => vi.unstubAllEnvs())
   beforeEach(() => {
     vi.clearAllMocks()

@@ -1,3 +1,4 @@
+import '../../helpers/rulesForm'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 
 const mockCacheGet = vi.fn()

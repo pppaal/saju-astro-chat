@@ -18,6 +18,7 @@
  * 과금 경로는 그대로 — 언어와 무관하게 한 턴 한 번 차감.
  */
 
+import '../helpers/rulesForm'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 

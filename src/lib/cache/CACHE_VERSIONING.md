@@ -23,7 +23,7 @@ leaf [`src/lib/saju/engineVersion.ts`](../saju/engineVersion.ts), which `engineV
 | `NATAL_CHART_CACHE_VERSION`   | `natal:v{N}:…` (`CacheKeys.natalChart`)                                               | the natal chart for the same input changes                                                                  |
 | `TRANSIT_CHART_CACHE_VERSION` | `ephe:transit:v{N}:…` (`calendar-engine/ephe-cache.ts`)                               | the transit chart behind an ISO key changes (e.g. `isoToJD` instant rules)                                  |
 | `HELLENISTIC_CACHE_VERSION`   | `hellenistic:v{N}:…` (`destiny/astroFacts.ts`)                                        | lots, ZR, sect, almuten or other hellenistic output changes                                                 |
-| `ENGINE_VERSION_TAG`          | `counselor:ctx:stable` / `counselor:ctx:daily` (`destiny/counselorContextCache.ts`)   | never by hand: it is built from the five values above, e.g. `s7.cv22.n4.t3.h3`                              |
+| `ENGINE_VERSION_TAG`          | `counselor:ctx:stable` / `counselor:ctx:daily` / `counselor:sheet`                    | never by hand: it is built from the five values above, e.g. `s7.cv22.n4.t3.h3`                              |
 
 Rules:
 
@@ -105,6 +105,19 @@ both and one table row that describes both changes.
 `v20` is skipped too: this note used to name `v20` as that merge-resolution value, so a branch
 following it could write `v20` with yet another format. Resolve a later conflict with a value above
 every value in the table.
+
+### Counselor sheet versions (`SHEET_STORE_VERSION`)
+
+With `COUNSELOR_FORM=sheet` (the default) both counselors read a short sheet of facts instead of the
+blocks above. It is kept in a store of its own, so neither form ever reads the text of the other one:
+`counselor:sheet:{one|two}:{birth|today}:{vN}:{ENGINE_VERSION_TAG}:{lang}:s{saju}{astro}:…`
+(`src/lib/destiny/sheetStore.ts`). The birth part (30 days) also carries the saju year and an under-18
+mark, the part of the day (1 day) the viewer's date; a sheet that misses a side is kept 60 seconds. Bump
+`vN` when a line of either sheet changes for the same engine output.
+
+| Version | Change                                     |
+| ------- | ------------------------------------------ |
+| v1      | First version, for one person and for two. |
 
 ### Compat block format versions (`COMPAT_TIMING_FORMAT_VERSION`, `COMPAT_YEARS_FORMAT_VERSION`)
 

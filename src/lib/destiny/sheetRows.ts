@@ -684,8 +684,17 @@ export function slowPlanetLines(
     // 달은 하루에 열두 도 넘게 움직인다 — 시간을 모르면 날짜를 말할 수 없다.
     .filter((h) => !(v.person.birthTimeUnknown && h.target === 'Moon'))
     .filter(keep)
-  return SLOW_PLANETS.flatMap((body) =>
-    sheetLine(`slow ${body}`, () => {
+  return exactLines(v, SLOW_PLANETS, hits, lang)
+}
+/** 행성마다 한 줄 — 어디에 무슨 각도로 며칠에 닿는지. */
+export const exactLines = (
+  v: SheetView,
+  bodies: readonly string[],
+  hits: readonly ExactHit[],
+  lang: SheetLang
+): string[] =>
+  bodies.flatMap((body) =>
+    sheetLine(`exact ${body}`, () => {
       const by = new Map<string, { first: ExactHit; days: string[] }>()
       for (const h of hits.filter((x) => x.body === body)) {
         const key = `${h.aspect}|${h.target}`
@@ -703,7 +712,6 @@ export function slowPlanetLines(
       return `- ${bodyWords(body, lang)}: ${rows.join('; ')}`
     })
   )
-}
 
 /** 느린 행성이 태어난 자리로 돌아오거나 맞서는 때 — 평생 지도의 마디 가운데 이 구간의 것. */
 export function returnsLine(v: SheetView, range: DateRange, lang: SheetLang): string {

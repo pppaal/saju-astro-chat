@@ -11,6 +11,7 @@
  */
 import type { NextRequest } from 'next/server'
 import { ADULT_AGE } from '@/lib/compatibility/minors'
+import { counselorForm } from '@/lib/config/counselorForm'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
 import { addDaysYmd, dayInWords } from '@/lib/destiny/fullDate'
 import { lunarToSolar } from '@/lib/saju/lunarDate'
@@ -161,7 +162,9 @@ export function buildNextDaysLine(today: string, lang: CounselorLang): string {
       : ko
         ? `. 1월 1일부터 '내년'은 ${year + 1}년`
         : `. From January 1, "next year" means ${year + 1}`
-  return `[${ko ? '다가올 7일' : 'The next seven days'}] ${days.join(' · ')}${turn}${ko ? nextFeast(today) : ''}\n\n`
+  // 사실지에는 쉬는 날의 줄이 있다.
+  const feast = ko && counselorForm() === 'rules' ? nextFeast(today) : ''
+  return `[${ko ? '다가올 7일' : 'The next seven days'}] ${days.join(' · ')}${turn}${feast}\n\n`
 }
 
 /**
@@ -202,9 +205,11 @@ export function buildDataNote(
  */
 export function buildAgeLine(age: number, sources: DestinySources, lang: CounselorLang): string {
   const under18 = age < ADULT_AGE
+  // 사실지는 대운이라는 낱말을 쓰지 않는다.
+  const daeun = sources.saju && counselorForm() === 'rules'
   return lang === 'en'
-    ? `[Age today] ${age} (use as the 'current age' anchor${sources.saju ? '; do not confuse with daeun start ages' : ''}).${under18 ? ' They are under 18 today.' : ''}`
-    : `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용${sources.saju ? ', 대운 시작 나이와 혼동 금지' : ''}.${under18 ? ' 오늘 만 18세 미만이다.' : ''}`
+    ? `[Age today] ${age} (use as the 'current age' anchor${daeun ? '; do not confuse with daeun start ages' : ''}).${under18 ? ' They are under 18 today.' : ''}`
+    : `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용${daeun ? ', 대운 시작 나이와 혼동 금지' : ''}.${under18 ? ' 오늘 만 18세 미만이다.' : ''}`
 }
 
 /**
@@ -220,6 +225,18 @@ export function turnUsedOffSource(turn: TurnSources, sources: DestinySources): b
   const usedAstro = turn ? turn.astro !== false : true
   return (usedSaju && !sources.saju) || (usedAstro && !sources.astro)
 }
+
+/** 앞의 답 가운데 지금과 다른 쪽을 보고 쓴 것이 있는가 — 사실지에서는 이때만 범위 줄을 싣는다. */
+export const switchedSources = (
+  prior: ReadonlyArray<{ role: string; content: unknown; sources?: TurnSources }>,
+  sources: DestinySources
+): boolean =>
+  prior.some((m) => {
+    if (m.role !== 'assistant' || typeof m.content !== 'string' || !m.content.trim()) return false
+    const [saju, astro] = [m.sources?.saju !== false, m.sources?.astro !== false]
+    // 차트를 보지 않은 답(타로 결과 요약)은 세지 않는다.
+    return (saju || astro) && (saju !== sources.saju || astro !== sources.astro)
+  })
 
 /**
  * 꺼진 소스를 썼을 수 있는 과거 *답변* 자리에 넣는 한 줄(ko/en 짝). 그 답변 본문엔 지금 꺼진 시스템의

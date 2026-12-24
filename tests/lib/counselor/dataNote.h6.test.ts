@@ -6,6 +6,7 @@
  * 60 s negative-TTL cache hit). Compat: buildCompatCounselorContext reports a saju-synastry throw
  * or a null astro collection. buildDataNote turns that into one [Data note] line (ko/en).
  */
+import '../../helpers/rulesForm'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const store = new Map<string, unknown>()

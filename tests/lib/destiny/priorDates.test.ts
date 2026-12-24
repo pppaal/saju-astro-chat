@@ -1,8 +1,8 @@
 /**
  * [앞 답에서 이미 말한 때] — 이어 묻는 턴의 질문 앞에, 앞 답이 말한 좋은 때 · 조심할 때 · 할 일의 날을 다시 둔다.
- * [이어지는 질문] — 그 바로 뒤, 질문에 가장 가까운 자리에 이어지는 답을 쓰는 법이 온다.
+ * [이어지는 질문] — 옛 모양(COUNSELOR_FORM=rules)에서는 그 바로 뒤에 이어지는 답을 쓰는 법이 온다.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { FOLLOW_UP } from '@/lib/prompts/counselorRules'
 import { MAX_PRIOR_TURN_CHARS, sanitizePriorTurns } from '@/lib/llm/promptSafety'
@@ -31,6 +31,8 @@ const KO = `**봄까지는 지금 자리에 있어요.** 말수가 적은 사람
 12월 29일 화요일까지 세 가지를 적어 봐요.
 
 ||FOLLOWUP||["5월은 어때요?", "2030년은요?"]`
+
+afterEach(() => vi.unstubAllEnvs())
 
 describe('buildPriorDatesLine', () => {
   it('shows the good time, the careful time and the task date of the answer before', () => {
@@ -91,7 +93,20 @@ describe('buildPriorDatesLine', () => {
     expect(buildPriorDatesLine([user('5월은요?'), answer('  ')], 'ko')).toBe('')
   })
 
-  it('ends with how to answer a follow-up, right before the question', () => {
+  it('the short form gives the dates alone, and nothing when no date was said', () => {
+    for (const [lang, text] of [
+      ['en', EN],
+      ['ko', KO],
+    ] as const) {
+      const line = buildPriorDatesLine([answer(text)], lang)
+      expect(line).toMatch(/^\[(?:Dates you already gave|앞 답에서 이미 말한 때)\]/)
+      expect(line).not.toContain(FOLLOW_UP[lang])
+    }
+    expect(buildPriorDatesLine([user('Hi'), answer('You may be tired. I am here.')], 'en')).toBe('')
+  })
+
+  it('the old form ends with how to answer a follow-up, right before the question', () => {
+    vi.stubEnv('COUNSELOR_FORM', 'rules')
     for (const [lang, text] of [
       ['en', EN],
       ['ko', KO],

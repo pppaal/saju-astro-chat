@@ -392,10 +392,12 @@ function countReason(
   return (all.length || side > 0 ? all : said(light, 'small friction', '작은 마찰')).slice(0, 3)
 }
 
-function pickLines(v: SheetView, lang: SheetLang): string[] {
+/** year 를 주면 그 해 열두 달의 일과 돈, 사랑만 — 질문이 사실지에 없는 해를 물을 때(sheetExtras). */
+export function pickLines(v: SheetView, lang: SheetLang, year?: number): string[] {
   if (!v.map) return []
   const known = v.person.sex ? v.map : withoutSexFacts(v.map)
-  const picked = pickTimes(known, v.today, v.person.timeZone)
+  const picked = pickTimes(known, year ? `${year}-01-01` : v.today, v.person.timeZone)
+  const span = year ? L(lang, `${year}`, `${year}년`) : L(lang, 'next 12 months', '앞으로 열두 달')
   const { love, money } = v.who.young ? { love: null, money: null } : picked
   const or = L(lang, ' and ', ', ')
   const [by, bm, bd] = v.person.birthDate.split('-').map(Number)
@@ -454,10 +456,10 @@ function pickLines(v: SheetView, lang: SheetLang): string[] {
   // 남은 10년이 하나뿐이면 그것이 '가장 좋은' 것도 '가장 힘든' 것도 된다 — 정말 그쪽인 것만.
   const ahead = (cs: typeof picked.best, dir: 1 | -1) => cs.filter((c) => c.c.all * dir > 0)
 
-  return [
+  const months = [
     ...sheetLine('picks money', () =>
       money
-        ? line(L(lang, 'Work and pay, next 12 months', '일과 돈, 앞으로 열두 달'), [
+        ? line(`${L(lang, 'Work and pay', '일과 돈')}, ${span}`, [
             ...side(money.good, 1, 'money', monthWhy),
             ...side(money.hard, -1, 'money', monthWhy),
           ])
@@ -467,7 +469,7 @@ function pickLines(v: SheetView, lang: SheetLang): string[] {
       if (!love || !v.saju) return ''
       const good = love.months.picks.map((m) => `${month(m)}${loveWhy(m.c.love)}`)
       const careful = love.goEasy
-      return line(L(lang, 'Love, next 12 months', '사랑, 앞으로 열두 달'), [
+      return line(`${L(lang, 'Love', '사랑')}, ${span}`, [
         good.length
           ? `${L(lang, 'better', '좋은 때')} ${good.join(or)}`
           : L(lang, 'no month stands out', '뚜렷한 달은 없음'),
@@ -476,6 +478,10 @@ function pickLines(v: SheetView, lang: SheetLang): string[] {
           : []),
       ])
     }),
+  ]
+  if (year) return months
+  return [
+    ...months,
     ...sheetLine('picks love years', () => {
       // 까닭이 같은 해는 한데 묶는다 — '2028, 2029, 2030 (Saturn in house 7)'.
       const rows = (xs: readonly RankedLoveYear[]) => {

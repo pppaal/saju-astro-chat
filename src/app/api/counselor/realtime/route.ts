@@ -60,6 +60,9 @@ import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
 import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
+import { sheetPersonOf } from '@/lib/destiny/sheetContext'
+import { buildSheetExtras } from '@/lib/destiny/sheetExtras'
+import { counselorForm } from '@/lib/config/counselorForm'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
@@ -69,6 +72,7 @@ import {
   buildDataNote,
   buildAgeLine,
   scopePriorTurns,
+  switchedSources,
 } from '@/lib/destiny/counselorRequest'
 
 export const dynamic = 'force-dynamic'
@@ -323,6 +327,8 @@ export async function POST(req: NextRequest) {
 
   let stableContext: string
   let dailyContext: string
+  // 보내는 글의 모양 — 짧은 사실지(sheet)나 옛 표(rules). 이 요청 안에서는 하나다.
+  const sheet = counselorForm() === 'sheet'
   // 이번 질문이 부른 표들 — 질문마다 달라 캐시 밖, 질문 바로 앞에 싣는다.
   const turnTables: string[] = []
   let dayTables: string | undefined
@@ -355,21 +361,34 @@ export async function POST(req: NextRequest) {
     astro: sources.astro && !unavailableSources?.includes('astro'),
   }
   const turnArgs = [body, lang, turnSources, turnTexts, now] as const
-  for (const [name, build] of [
-    ['year glance', () => buildCounselorYearGlance(...turnArgs)],
-    ['far years', () => buildCounselorFarYears(...turnArgs)],
-    ['year detail', () => buildCounselorYearDetail(...turnArgs)],
-    ['month days', () => buildCounselorMonthDays(...turnArgs)],
-    [
-      'picked days',
-      () =>
-        buildCounselorPickedDays(...turnArgs, async (person, ym) => {
-          // 달을 짚은 질문에서만 달력 모듈을 부른다.
-          const { storedCalendarMonth } = await import('./storedMonth')
-          return storedCalendarMonth(req, person, ym, lang, now)
-        }),
-    ],
-  ] as const) {
+  const loadMonth: Parameters<typeof buildCounselorPickedDays>[5] = async (person, ym) => {
+    // 달을 짚은 질문에서만 달력 모듈을 부른다.
+    const { storedCalendarMonth } = await import('./storedMonth')
+    return storedCalendarMonth(req, person, ym, lang, now)
+  }
+  const turnTableBuilders: ReadonlyArray<readonly [string, () => string | Promise<string>]> = sheet
+    ? [
+        [
+          'sheet extras',
+          () =>
+            buildSheetExtras(sheetPersonOf(body), {
+              texts: turnTexts,
+              now,
+              viewerTimeZone: resolveUserTz(body),
+              lang,
+              sources: turnSources,
+              loadMonth,
+            }),
+        ],
+      ]
+    : [
+        ['year glance', () => buildCounselorYearGlance(...turnArgs)],
+        ['far years', () => buildCounselorFarYears(...turnArgs)],
+        ['year detail', () => buildCounselorYearDetail(...turnArgs)],
+        ['month days', () => buildCounselorMonthDays(...turnArgs)],
+        ['picked days', () => buildCounselorPickedDays(...turnArgs, loadMonth)],
+      ]
+  for (const [name, build] of turnTableBuilders) {
     try {
       const table = await build()
       if (table) turnTables.push(table)
@@ -487,9 +506,12 @@ export async function POST(req: NextRequest) {
     })
     // 하루치 자료(오늘 · 타이밍 · 달마다 · 고른 때)는 하루 안에서 같은 바이트라 본명 자료 뒤에 이어 함께
     // 캐시한다 — 이어 묻는 턴은 그 값을 캐시에서 읽는다. 질문마다 다른 표만 현재 턴에 싣는다.
-    const cachedUserContext = dailyContext.trim()
-      ? `${stableContext}\n\n<daily_context>\n${dailyContext.trim()}\n</daily_context>`
-      : stableContext
+    const daily = dailyContext.trim()
+    const cachedUserContext = !daily
+      ? stableContext
+      : sheet
+        ? `${stableContext}\n\n${daily}`
+        : `${stableContext}\n\n<daily_context>\n${daily}\n</daily_context>`
     const dialogTurns = body.messages.filter(
       (m): m is ChatMessage => m.role === 'user' || m.role === 'assistant'
     )
@@ -578,9 +600,11 @@ export async function POST(req: NextRequest) {
     }
     const metaLine = metaParts.length ? `${metaParts.join('\n')}\n\n` : ''
     // 이번 질문이 부른 표들 — 태그로 감싸 LLM 이 background data 로 인식.
-    const turnBlock = turnTables.length
-      ? `<question_context>\n${turnTables.map((t) => t.trim()).join('\n\n')}\n</question_context>\n\n`
-      : ''
+    const turnBlock = !turnTables.length
+      ? ''
+      : sheet
+        ? `${turnTables.join('\n\n')}\n\n`
+        : `<question_context>\n${turnTables.map((t) => t.trim()).join('\n\n')}\n</question_context>\n\n`
     const userPromptBody = attachmentText
       ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${rawUserPrompt}`
       : rawUserPrompt
@@ -589,7 +613,11 @@ export async function POST(req: NextRequest) {
     // 그걸 이어가기 쉽다(도중 토글 전환 시). 가장 가중치 높은 현재 user 턴에서 재차단.
     // 단일 소스든 둘 다든 현재 턴에 범위를 명시한다. 특히 "둘 다"는 직전 단일
     // 소스 답변을 recency 로 이어가지 않게 반드시 양시스템 지시를 박는다(시퀀스 버그).
-    const scopeLine = buildScopeLine(sources, lang === 'en' ? 'en' : 'ko')
+    // 사실지에는 켠 쪽만 있고 부탁도 그쪽만 말하므로, 앞의 답이 다른 쪽을 봤을 때만 싣는다.
+    const scopeLine =
+      sheet && !switchedSources(dialogTurns.slice(0, -1), sources)
+        ? ''
+        : buildScopeLine(sources, lang === 'en' ? 'en' : 'ko')
     // 점성/사주 절이 빌드에 실패했으면 범위 줄 바로 뒤에 한 줄로 알린다 — 범위 줄은 여전히
     // "둘 다"라 이게 없으면 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''.
     const dataNote = buildDataNote(sources, unavailableSources, lang === 'en' ? 'en' : 'ko')
