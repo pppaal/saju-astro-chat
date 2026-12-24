@@ -316,14 +316,15 @@ describe('any text at all', () => {
     ]
     for (const person of [1, 5] as const)
       for (const line of lines) {
-        // The faster of two runs, other programs may be busy at the same time.
+        // Processor time and the fastest of three runs: other programs may be busy at the same time.
         const time = (length: number): number =>
           Math.min(
-            ...[1, 2].map(() => {
+            ...[1, 2, 3].map(() => {
               const text = `# a\n\nb\n\n## c\n${line.repeat(Math.ceil(length / line.length))}`
-              const start = performance.now()
+              const before = process.cpuUsage()
               checkAnswer(text, sheetOf(person))
-              return performance.now() - start
+              const { user, system } = process.cpuUsage(before)
+              return (user + system) / 1000
             })
           )
         time(20_000)
