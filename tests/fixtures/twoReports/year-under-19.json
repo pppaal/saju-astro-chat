@@ -73,22 +73,22 @@
             },
             "date": null,
             "order": {
-              "en": "Say hi to somebody outside your group.",
-              "ko": "우리 무리 밖의 한 사람에게 인사하세요."
+              "en": "Trade something you don’t use anymore.",
+              "ko": "안 쓰는 물건을 친구와 바꿔 보세요."
             },
             "say": {
-              "en": "“Is this seat free?”",
-              "ko": "“여기 앉아도 돼?”"
+              "en": "“I don’t need this. Do you have something to swap?”",
+              "ko": "“이거 이제 안 써. 바꿀 거 있어?”"
             },
             "detail": {
-              "en": "Lunch is the easiest moment for it.",
-              "ko": "점심시간이 제일 쉬워요."
+              "en": "Ask at home before anything valuable leaves the house.",
+              "ko": "비싼 건 집에 먼저 물어보세요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "January is your month for new contacts and quick chances. It also brings in making and showing.",
-                "ko": "1월은 새로 아는 사람과 금방 지나가는 기회를 만나는 달이에요. 만들고 보여 주는 일도 같이 걸려 있어요."
+                "en": "The letter of January means new contacts and quick chances for you. Its lower letter adds making and showing.",
+                "ko": "1월의 글자는 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 아래 글자는 만들고 보여 주는 일이에요."
               },
               "exact": {
                 "en": "January, month pillar Yin Metal Ox: upper letter Indirect Wealth, lower letter Eating God.",
@@ -123,8 +123,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For someone born on a Yin Fire day, February stands for rules and people in charge. The topic is learning, papers and rest.",
-                "ko": "정화일에 태어난 사람에게 2월은 규칙과 윗사람을 뜻해요. 주제는 배움과 서류, 휴식이에요."
+                "en": "February is your month for rules and people in charge. It also brings in learning, papers and rest.",
+                "ko": "2월은 규칙과 윗사람을 만나는 달이에요. 배움과 서류, 휴식도 같이 걸려 있어요."
               },
               "exact": {
                 "en": "February, month pillar Yang Water Tiger: upper letter Direct Officer, lower letter Direct Resource.",
@@ -145,16 +145,16 @@
             },
             "date": null,
             "order": {
-              "en": "Ask for extra help in the hard subject.",
-              "ko": "어려운 과목은 더 도와 달라고 하세요."
+              "en": "Ask for one deadline to be moved.",
+              "ko": "마감 하나를 옮겨 달라고 하세요."
             },
             "say": {
-              "en": "“Could you explain this once more after class?”",
-              "ko": "“수업 끝나고 한 번만 더 설명해 주실래요?”"
+              "en": "“I have two tests that day. Could I hand it in on Monday?”",
+              "ko": "“그날 시험이 두 개예요. 월요일에 내도 될까요?”"
             },
             "detail": {
-              "en": "Bring the exact exercise you got stuck on.",
-              "ko": "막힌 문제를 그대로 가져가세요."
+              "en": "Ask a week before, not the evening before.",
+              "ko": "전날 저녁 말고 일주일 전에 말하세요."
             },
             "tag": {
               "text": {
@@ -165,8 +165,8 @@
             },
             "why": {
               "plain": {
-                "en": "In your saju March is about pressure and hard deadlines. Venus, the planet for being liked, is in the part for school days from March 5 to 25.",
-                "ko": "내 사주에서 3월은 압박과 빡빡한 마감의 달이에요. 3월 5일~25일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
+                "en": "For someone born on a Yin Fire day, March stands for pressure and hard deadlines. Venus, the planet for being liked, is in the part for school days from March 5 to 25.",
+                "ko": "정화일에 태어난 사람에게 3월은 압박과 빡빡한 마감을 뜻해요. 3월 5일~25일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
               },
               "exact": {
                 "en": "March, month pillar Yin Water Rabbit: upper letter Seven Killings, lower letter Indirect Resource.",
@@ -187,22 +187,22 @@
             },
             "date": null,
             "order": {
-              "en": "Learn one thing from a grandparent.",
-              "ko": "할머니나 할아버지께 하나를 배우세요."
+              "en": "Let somebody read your text before you hand it in.",
+              "ko": "내기 전에 한 사람에게 읽혀 보세요."
             },
             "say": {
-              "en": "“How did you do that without a phone?”",
-              "ko": "“휴대폰 없을 땐 어떻게 했어요?”"
+              "en": "“Does this make sense to you?”",
+              "ko": "“이거 읽으면 이해돼?”"
             },
             "detail": {
-              "en": "Or from the oldest person you like talking to.",
-              "ko": "또는 얘기하기 좋은 제일 나이 많은 분께요."
+              "en": "Not your best friend. Someone who tells you.",
+              "ko": "제일 친한 친구 말고, 말해 줄 사람으로요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "The letter of April means people who help and teach you for you. Its lower letter adds making and showing.",
-                "ko": "4월의 글자는 도와주고 가르쳐 주는 사람을 뜻해요. 아래 글자는 만들고 보여 주는 일이에요."
+                "en": "In your saju April is about people who help and teach you. This time it touches making and showing.",
+                "ko": "내 사주에서 4월은 도와주고 가르쳐 주는 사람의 달이에요. 이번에는 만들고 보여 주는 일과 이어져요."
               },
               "exact": {
                 "en": "April, month pillar Yang Wood Dragon: upper letter Direct Resource, lower letter Hurting Officer.",
@@ -265,22 +265,22 @@
             },
             "date": null,
             "order": {
-              "en": "Lend only what you can live without.",
-              "ko": "없어도 되는 것만 빌려주세요."
+              "en": "Pay your share before anybody asks.",
+              "ko": "말하기 전에 내 몫부터 내세요."
             },
             "say": {
-              "en": "“You can have it until Friday.”",
-              "ko": "“금요일까지 빌려줄게.”"
+              "en": "“Here is mine for the pizza.”",
+              "ko": "“여기, 피자 값 내 거.”"
             },
             "detail": {
-              "en": "Put your name on it first.",
-              "ko": "먼저 이름을 적어 두세요."
+              "en": "Small money is what friends argue about.",
+              "ko": "친구끼리는 작은 돈 때문에 다퉈요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "June is your month for friends who also compete with you. It also brings in friends and sharing.",
-                "ko": "6월은 친구이면서 경쟁하는 사람을 만나는 달이에요. 친구와 나누는 일도 같이 걸려 있어요."
+                "en": "The letter of June means friends who also compete with you for you. Its lower letter adds friends and sharing.",
+                "ko": "6월의 글자는 친구이면서 경쟁하는 사람을 뜻해요. 아래 글자는 친구와 나누는 일이에요."
               },
               "exact": {
                 "en": "June, month pillar Yang Fire Horse: upper letter Rob Wealth, lower letter Friend.",
@@ -315,8 +315,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For someone born on a Yin Fire day, July stands for people on your level. The topic is making and showing.",
-                "ko": "정화일에 태어난 사람에게 7월은 나와 비슷한 위치의 사람을 뜻해요. 주제는 만들고 보여 주는 일이에요."
+                "en": "July is your month for people on your level. It also brings in making and showing.",
+                "ko": "7월은 나와 비슷한 위치의 사람을 만나는 달이에요. 만들고 보여 주는 일도 같이 걸려 있어요."
               },
               "exact": {
                 "en": "July, month pillar Yin Fire Goat: upper letter Friend, lower letter Eating God.",
@@ -351,8 +351,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "In your saju August is about saying what you think. This time it touches money and practical things.",
-                "ko": "내 사주에서 8월은 생각을 말로 꺼내는 일의 달이에요. 이번에는 돈과 생활과 이어져요."
+                "en": "For someone born on a Yin Fire day, August stands for saying what you think. The topic is money and practical things.",
+                "ko": "정화일에 태어난 사람에게 8월은 생각을 말로 꺼내는 일을 뜻해요. 주제는 돈과 생활이에요."
               },
               "exact": {
                 "en": "August, month pillar Yang Earth Monkey: upper letter Hurting Officer, lower letter Direct Wealth.",
@@ -387,8 +387,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "The letter of September means making things without hurry for you. Its lower letter adds money and practical things.",
-                "ko": "9월의 글자는 서두르지 않고 뭔가를 만드는 일을 뜻해요. 아래 글자는 돈과 생활이에요."
+                "en": "In your saju September is about making things without hurry. This time it touches money and practical things.",
+                "ko": "내 사주에서 9월은 서두르지 않고 뭔가를 만드는 일의 달이에요. 이번에는 돈과 생활과 이어져요."
               },
               "exact": {
                 "en": "September, month pillar Yin Earth Rooster: upper letter Eating God, lower letter Indirect Wealth.",
@@ -409,16 +409,16 @@
             },
             "date": null,
             "order": {
-              "en": "Listen first in class until November 6.",
-              "ko": "11월 6일까지는 수업에서 먼저 들으세요."
+              "en": "Work on your own stuff until November 6.",
+              "ko": "11월 6일까지는 내 할 일에 집중하세요."
             },
             "say": {
-              "en": "“What do you think?”",
-              "ko": "“넌 어떻게 생각해?”"
+              "en": "“I want to finish this first.”",
+              "ko": "“이거 먼저 끝내고 싶어.”"
             },
             "detail": {
-              "en": "You find out what they really want from the task.",
-              "ko": "과제에서 뭘 원하는지 알게 돼요."
+              "en": "Group work goes slowly in these weeks.",
+              "ko": "모둠 활동은 이때 더뎌요."
             },
             "tag": {
               "text": {
@@ -451,22 +451,22 @@
             },
             "date": null,
             "order": {
-              "en": "Try one new place with a friend.",
-              "ko": "친구와 안 가 본 곳에 가 보세요."
+              "en": "Go to one event you would normally skip.",
+              "ko": "평소라면 안 갈 행사에 하나 가 보세요."
             },
             "say": {
-              "en": "“I’ve never been there. Have you?”",
-              "ko": "“나 거기 안 가 봤는데, 넌?”"
+              "en": "“I’ll go if you go.”",
+              "ko": "“네가 가면 나도 갈게.”"
             },
             "detail": {
-              "en": "Tell someone at home where you are going.",
-              "ko": "어디 가는지 집에 말해 두세요."
+              "en": "Stay for thirty minutes. Then decide.",
+              "ko": "30분만 있어 보고 정하세요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "November is your month for new contacts and quick chances. It also brings in work and rules.",
-                "ko": "11월은 새로 아는 사람과 금방 지나가는 기회를 만나는 달이에요. 일과 규칙도 같이 걸려 있어요."
+                "en": "The letter of November means new contacts and quick chances for you. Its lower letter adds work and rules.",
+                "ko": "11월의 글자는 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 아래 글자는 일과 규칙이에요."
               },
               "exact": {
                 "en": "November, month pillar Yin Metal Pig: upper letter Indirect Wealth, lower letter Direct Officer.",
@@ -487,16 +487,16 @@
             },
             "date": null,
             "order": {
-              "en": "Ask to be captain, or to lead the group, December 20 to 31.",
-              "ko": "12월 20일~31일, 주장이나 조장을 하겠다고 하세요."
+              "en": "Ask for the job nobody has taken, December 20 to 31.",
+              "ko": "12월 20일~31일, 아무도 안 맡은 일을 하겠다고 하세요."
             },
             "say": {
-              "en": "“I’d like to lead this one.”",
-              "ko": "“이번엔 제가 이끌어 보고 싶어요.”"
+              "en": "“Is somebody doing that already?”",
+              "ko": "“그거 하는 사람 있어요?”"
             },
             "detail": {
-              "en": "Have one idea ready for the first meeting.",
-              "ko": "첫 모임에 쓸 생각 하나를 준비하세요."
+              "en": "You get it, and people remember.",
+              "ko": "바로 맡게 되고, 다들 기억해요."
             },
             "tag": {
               "text": {
@@ -507,8 +507,8 @@
             },
             "why": {
               "plain": {
-                "en": "For someone born on a Yin Fire day, December stands for rules and people in charge. Venus, the planet for being liked, is in the part for school days from December 20 to 31.",
-                "ko": "정화일에 태어난 사람에게 12월은 규칙과 윗사람을 뜻해요. 12월 20일~31일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
+                "en": "December is your month for rules and people in charge. Venus, the planet for being liked, is in the part for school days from December 20 to 31.",
+                "ko": "12월은 규칙과 윗사람을 만나는 달이에요. 12월 20일~31일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
               },
               "exact": {
                 "en": "December, month pillar Yang Water Rat: upper letter Direct Officer, lower letter Seven Killings.",
@@ -542,8 +542,8 @@
               "ko": "부탁하기 좋은 때"
             },
             "note": {
-              "en": "Ask for extra help in the hard subject. “Could you explain this once more after class?”",
-              "ko": "어려운 과목은 더 도와 달라고 하세요. “수업 끝나고 한 번만 더 설명해 주실래요?”"
+              "en": "Ask for one deadline to be moved. “I have two tests that day. Could I hand it in on Monday?”",
+              "ko": "마감 하나를 옮겨 달라고 하세요. “그날 시험이 두 개예요. 월요일에 내도 될까요?”"
             }
           },
           {
@@ -556,8 +556,8 @@
               "ko": "학교에 큰 부탁은 미루기"
             },
             "note": {
-              "en": "Listen first in class until November 6. “What do you think?”",
-              "ko": "11월 6일까지는 수업에서 먼저 들으세요. “넌 어떻게 생각해?”"
+              "en": "Work on your own stuff until November 6. “I want to finish this first.”",
+              "ko": "11월 6일까지는 내 할 일에 집중하세요. “이거 먼저 끝내고 싶어.”"
             }
           },
           {
@@ -570,8 +570,8 @@
               "ko": "부탁하기 좋은 때"
             },
             "note": {
-              "en": "Ask to be captain, or to lead the group, December 20 to 31. “I’d like to lead this one.”",
-              "ko": "12월 20일~31일, 주장이나 조장을 하겠다고 하세요. “이번엔 제가 이끌어 보고 싶어요.”"
+              "en": "Ask for the job nobody has taken, December 20 to 31. “Is somebody doing that already?”",
+              "ko": "12월 20일~31일, 아무도 안 맡은 일을 하겠다고 하세요. “그거 하는 사람 있어요?”"
             }
           }
         ]

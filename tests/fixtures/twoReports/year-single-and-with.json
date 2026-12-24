@@ -133,8 +133,8 @@
               "ko": "12월 29일"
             },
             "line": {
-              "en": "Wednesday, in your best stretch of the year: Year-end drinks with people from work.",
-              "ko": "수요일, 올해 제일 좋은 시기: 일로 아는 사람들과 하는 송년 모임이요."
+              "en": "Wednesday, in your best stretch of the year: The last work party of the year.",
+              "ko": "수요일, 올해 제일 좋은 시기: 올해 마지막 회사 모임이요."
             }
           }
         ],
@@ -248,16 +248,16 @@
             },
             "date": "2027-01-15",
             "order": {
-              "en": "Make one plan, for Friday the 15th. Skip the rest.",
-              "ko": "약속은 15일 금요일 하나만 잡으세요."
+              "en": "Dinner, yes. Tonight, no. Offer the 15th.",
+              "ko": "저녁은 좋지만 오늘은 말고, 15일로 하세요."
             },
             "say": {
-              "en": "“I’m only doing one thing this month, and it’s you.”",
-              "ko": "“이번 달 약속은 하나인데, 그게 너야.”"
+              "en": "“Not tonight. How about Friday the 15th, at seven?”",
+              "ko": "“오늘은 말고 15일 금요일 7시 어때요?”"
             },
             "detail": {
-              "en": "Say no to the others the same day they ask.",
-              "ko": "다른 약속은 물어본 그날 거절하세요."
+              "en": "One good evening instead of three tired ones.",
+              "ko": "피곤한 저녁 세 번보다 좋은 저녁 한 번이요."
             },
             "tag": {
               "text": {
@@ -290,16 +290,16 @@
             },
             "date": null,
             "order": {
-              "en": "Work on your own project until March 4.",
-              "ko": "3월 4일까지는 내 일만 하세요."
+              "en": "Ask for nothing at work until March 5.",
+              "ko": "3월 5일까지 회사에 부탁하지 마세요."
             },
             "say": {
-              "en": "“I’d like to finish this first.”",
-              "ko": "“이것부터 끝내고 싶어요.”"
+              "en": "“Let me think about it and come back to you.”",
+              "ko": "“생각해 보고 다시 말씀드릴게요.”"
             },
             "detail": {
-              "en": "Big requests get a slow answer in these weeks.",
-              "ko": "큰 부탁은 이때 답이 늦어요."
+              "en": "Write the request now and send it later.",
+              "ko": "부탁은 지금 써 두고 나중에 보내세요."
             },
             "tag": {
               "text": {
@@ -352,8 +352,8 @@
             },
             "why": {
               "plain": {
-                "en": "In your saju March is about pressure and hard deadlines. Venus, the planet for being liked, is in the part for daily work from March 26 to April 3.",
-                "ko": "내 사주에서 3월은 압박과 빡빡한 마감의 달이에요. 3월 26일~4월 3일에 호감을 뜻하는 금성이 매일 하는 일의 자리에 있어요."
+                "en": "March is your month for pressure and hard deadlines. Venus, the planet for being liked, is in the part for daily work from March 26 to April 3.",
+                "ko": "3월은 압박과 빡빡한 마감을 만나는 달이에요. 3월 26일~4월 3일에 호감을 뜻하는 금성이 매일 하는 일의 자리에 있어요."
               },
               "exact": {
                 "en": "March, month pillar Yin Water Rabbit: upper letter Seven Killings, lower letter Indirect Resource.",
@@ -374,16 +374,16 @@
             },
             "date": null,
             "order": {
-              "en": "Book only what you can change.",
-              "ko": "바꿀 수 있는 것만 예약하세요."
+              "en": "Let the family argument pass.",
+              "ko": "가족 말다툼은 그냥 넘기세요."
             },
             "say": {
-              "en": "“Can I cancel this without paying?”",
-              "ko": "“무료로 취소돼요?”"
+              "en": "“Let’s not do this now. Let’s eat.”",
+              "ko": "“지금은 그만하고 밥 먹자.”"
             },
             "detail": {
-              "en": "A family plan moves this month, and yours moves with it.",
-              "ko": "가족 일정이 바뀌면서 내 일정도 같이 바뀌기 쉬워요."
+              "en": "Go home while it is still nice.",
+              "ko": "분위기가 좋을 때 일어나세요."
             },
             "tag": {
               "text": {
@@ -416,22 +416,22 @@
             },
             "date": null,
             "order": {
-              "en": "Ask an expert one small question.",
-              "ko": "잘 아는 사람에게 작은 질문 하나만 하세요."
+              "en": "Spend an afternoon with your oddest friend.",
+              "ko": "제일 엉뚱한 친구와 오후를 보내세요."
             },
             "say": {
-              "en": "“Could I ask you one quick question?”",
-              "ko": "“하나만 여쭤봐도 될까요?”"
+              "en": "“Show me the thing you’re into.”",
+              "ko": "“요즘 빠진 거 보여 줘.”"
             },
             "detail": {
-              "en": "Choose somebody a friend can introduce.",
-              "ko": "친구가 소개해 줄 수 있는 사람으로 고르세요."
+              "en": "Don’t give advice. Just watch.",
+              "ko": "조언하지 말고 보기만 하세요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "The letter of May means experts and unusual ideas for you. Its lower letter adds friends and sharing.",
-                "ko": "5월의 글자는 전문가와 색다른 생각을 뜻해요. 아래 글자는 친구와 나누는 일이에요."
+                "en": "For someone born on a Yin Fire day, May stands for experts and unusual ideas. The topic is friends and sharing.",
+                "ko": "정화일에 태어난 사람에게 5월은 전문가와 색다른 생각을 뜻해요. 주제는 친구와 나누는 일이에요."
               },
               "exact": {
                 "en": "May, month pillar Yin Wood Snake: upper letter Indirect Resource, lower letter Rob Wealth.",
@@ -452,16 +452,16 @@
             },
             "date": null,
             "order": {
-              "en": "Collect your numbers until July 6. Ask later.",
-              "ko": "7월 6일까지는 자료만 모으고, 부탁은 나중에 하세요."
+              "en": "Work on your own project until July 6.",
+              "ko": "7월 6일까지는 내 일만 하세요."
             },
             "say": {
-              "en": "“What would you need to see from me?”",
-              "ko": "“제가 뭘 보여 드리면 될까요?”"
+              "en": "“I’d like to finish this first.”",
+              "ko": "“이것부터 끝내고 싶어요.”"
             },
             "detail": {
-              "en": "Three results, each with a number, on one page.",
-              "ko": "한 장에 결과 세 가지, 숫자와 함께요."
+              "en": "Big requests get a slow answer in these weeks.",
+              "ko": "큰 부탁은 이때 답이 늦어요."
             },
             "tag": {
               "text": {
@@ -514,8 +514,8 @@
             },
             "why": {
               "plain": {
-                "en": "July is your month for people on your level. Venus, the planet for being liked, is in the career part of your chart from July 7 to 26.",
-                "ko": "7월은 나와 비슷한 위치의 사람을 만나는 달이에요. 7월 7일~26일에 호감을 뜻하는 금성이 차트의 직업 자리에 있어요."
+                "en": "In your saju July is about people on your level. Venus, the planet for being liked, is in the career part of your chart from July 7 to 26.",
+                "ko": "내 사주에서 7월은 나와 비슷한 위치의 사람의 달이에요. 7월 7일~26일에 호감을 뜻하는 금성이 차트의 직업 자리에 있어요."
               },
               "exact": {
                 "en": "July, month pillar Yin Fire Goat: upper letter Friend, lower letter Eating God.",
@@ -547,12 +547,12 @@
               "ko": "3일 화요일, 일로 가는 행사에 가세요."
             },
             "say": {
-              "en": "“I’m glad I came. Are you free next week?”",
-              "ko": "“오길 잘했네요. 다음 주에 시간 돼요?”"
+              "en": "“Same time next week?”",
+              "ko": "“다음 주 이 시간 어때요?”"
             },
             "detail": {
-              "en": "Go alone or with one friend, not with five.",
-              "ko": "혼자 가거나 친구 한 명과 가세요. 다섯 명은 말고요."
+              "en": "Short and clear is better than clever.",
+              "ko": "재치보다 짧고 분명한 게 나아요."
             },
             "why": {
               "plain": {
@@ -589,12 +589,12 @@
               "ko": "21일 화요일 회의에 들어가세요."
             },
             "say": {
-              "en": "“What would you recommend?”",
-              "ko": "“뭐가 좋아요?”"
+              "en": "“I’ve been putting this off for months.”",
+              "ko": "“몇 달을 미루다가 왔어요.”"
             },
             "detail": {
-              "en": "Ask a person, not your phone.",
-              "ko": "휴대폰 말고 사람에게 물어보세요."
+              "en": "Something small and true is easy to answer.",
+              "ko": "작고 솔직한 말에는 대답하기 쉬워요."
             },
             "why": {
               "plain": {
@@ -620,22 +620,22 @@
             },
             "date": null,
             "order": {
-              "en": "Keep one small promise, to the minute.",
-              "ko": "작은 약속 하나를 시간까지 지키세요."
+              "en": "Finish the repair you promised.",
+              "ko": "고쳐 주기로 한 걸 고치세요."
             },
             "say": {
-              "en": "“I said six o’clock. Here I am.”",
-              "ko": "“6시라고 했잖아. 왔어.”"
+              "en": "“It’s fixed. I tested it twice.”",
+              "ko": "“고쳤어. 두 번 확인했어.”"
             },
             "detail": {
-              "en": "Choose a small one. The minute is the point.",
-              "ko": "작은 약속이면 돼요. 중요한 건 시간이에요."
+              "en": "Start with the one somebody walks past every day.",
+              "ko": "누가 매일 보면서 지나가는 것부터요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "For someone born on a Yin Fire day, October stands for steady money and kept promises. The topic is making and showing.",
-                "ko": "정화일에 태어난 사람에게 10월은 꾸준한 돈과 지킨 약속을 뜻해요. 주제는 만들고 보여 주는 일이에요."
+                "en": "The letter of October means steady money and kept promises for you. Its lower letter adds making and showing.",
+                "ko": "10월의 글자는 꾸준한 돈과 지킨 약속을 뜻해요. 아래 글자는 만들고 보여 주는 일이에요."
               },
               "exact": {
                 "en": "October, month pillar Yang Metal Dog: upper letter Direct Wealth, lower letter Hurting Officer.",
@@ -656,22 +656,22 @@
             },
             "date": null,
             "order": {
-              "en": "Answer job leads the same day.",
-              "ko": "일자리 연락은 그날 답하세요."
+              "en": "Go to one event in your field.",
+              "ko": "내 분야 행사에 한 번 가세요."
             },
             "say": {
-              "en": "“Thanks, I’m interested. Can we talk on Thursday?”",
-              "ko": "“관심 있어요. 목요일에 통화 가능하세요?”"
+              "en": "“What are you working on right now?”",
+              "ko": "“요즘 무슨 일 하세요?”"
             },
             "detail": {
-              "en": "A short answer today beats a perfect one next week.",
-              "ko": "다음 주의 완벽한 답보다 오늘의 짧은 답이 나아요."
+              "en": "Three short talks, and you may go home.",
+              "ko": "세 사람과 짧게 얘기했으면 집에 가도 돼요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "In your saju November is about new contacts and quick chances. This time it touches work and rules.",
-                "ko": "내 사주에서 11월은 새로 아는 사람과 금방 지나가는 기회의 달이에요. 이번에는 일과 규칙과 이어져요."
+                "en": "November is your month for new contacts and quick chances. It also brings in work and rules.",
+                "ko": "11월은 새로 아는 사람과 금방 지나가는 기회를 만나는 달이에요. 일과 규칙도 같이 걸려 있어요."
               },
               "exact": {
                 "en": "November, month pillar Yin Metal Pig: upper letter Indirect Wealth, lower letter Direct Officer.",
@@ -699,16 +699,16 @@
               "tone": "meet"
             },
             "order": {
-              "en": "Go to year-end drinks on Wednesday the 29th.",
+              "en": "Go to the year-end get-together on Wednesday the 29th.",
               "ko": "29일 수요일, 송년 모임에 가세요."
             },
             "say": {
-              "en": "“I’m bad with names. Tell me yours again?”",
-              "ko": "“이름을 잘 못 외워요. 다시 한번만요?”"
+              "en": "“Can I ask you something?”",
+              "ko": "“뭐 하나 물어봐도 돼요?”"
             },
             "detail": {
-              "en": "Use the name once in the next five minutes.",
-              "ko": "5분 안에 그 이름을 한 번 불러 보세요."
+              "en": "Leave your phone in your bag until you are home.",
+              "ko": "집에 올 때까지 휴대폰은 가방에 두세요."
             },
             "why": {
               "plain": {
@@ -747,8 +747,8 @@
               "ko": "이번 달 약속 하루"
             },
             "note": {
-              "en": "Make one plan, for Friday the 15th. Skip the rest. “I’m only doing one thing this month, and it’s you.”",
-              "ko": "약속은 15일 금요일 하나만 잡으세요. “이번 달 약속은 하나인데, 그게 너야.”"
+              "en": "Dinner, yes. Tonight, no. Offer the 15th. “Not tonight. How about Friday the 15th, at seven?”",
+              "ko": "저녁은 좋지만 오늘은 말고, 15일로 하세요. “오늘은 말고 15일 금요일 7시 어때요?”"
             }
           },
           {
@@ -761,8 +761,8 @@
               "ko": "회사에 큰 부탁은 미루기"
             },
             "note": {
-              "en": "Work on your own project until March 4. “I’d like to finish this first.”",
-              "ko": "3월 4일까지는 내 일만 하세요. “이것부터 끝내고 싶어요.”"
+              "en": "Ask for nothing at work until March 5. “Let me think about it and come back to you.”",
+              "ko": "3월 5일까지 회사에 부탁하지 마세요. “생각해 보고 다시 말씀드릴게요.”"
             }
           },
           {
@@ -789,8 +789,8 @@
               "ko": "회사에 큰 부탁은 미루기"
             },
             "note": {
-              "en": "Collect your numbers until July 6. Ask later. “What would you need to see from me?”",
-              "ko": "7월 6일까지는 자료만 모으고, 부탁은 나중에 하세요. “제가 뭘 보여 드리면 될까요?”"
+              "en": "Work on your own project until July 6. “I’d like to finish this first.”",
+              "ko": "7월 6일까지는 내 일만 하세요. “이것부터 끝내고 싶어요.”"
             }
           },
           {
@@ -817,8 +817,8 @@
               "ko": "새로운 사람 만나기"
             },
             "note": {
-              "en": "Go to the work event on Tuesday the 3rd. “I’m glad I came. Are you free next week?”",
-              "ko": "3일 화요일, 일로 가는 행사에 가세요. “오길 잘했네요. 다음 주에 시간 돼요?”"
+              "en": "Go to the work event on Tuesday the 3rd. “Same time next week?”",
+              "ko": "3일 화요일, 일로 가는 행사에 가세요. “다음 주 이 시간 어때요?”"
             }
           },
           {
@@ -831,8 +831,8 @@
               "ko": "새로운 사람 만나기"
             },
             "note": {
-              "en": "Say yes to the meeting on Tuesday the 21st. “What would you recommend?”",
-              "ko": "21일 화요일 회의에 들어가세요. “뭐가 좋아요?”"
+              "en": "Say yes to the meeting on Tuesday the 21st. “I’ve been putting this off for months.”",
+              "ko": "21일 화요일 회의에 들어가세요. “몇 달을 미루다가 왔어요.”"
             }
           },
           {
@@ -845,8 +845,8 @@
               "ko": "새로운 사람 만나기"
             },
             "note": {
-              "en": "Go to year-end drinks on Wednesday the 29th. “I’m bad with names. Tell me yours again?”",
-              "ko": "29일 수요일, 송년 모임에 가세요. “이름을 잘 못 외워요. 다시 한번만요?”"
+              "en": "Go to the year-end get-together on Wednesday the 29th. “Can I ask you something?”",
+              "ko": "29일 수요일, 송년 모임에 가세요. “뭐 하나 물어봐도 돼요?”"
             }
           }
         ]
@@ -925,17 +925,17 @@
             "ko": "일"
           },
           "headline": {
-            "en": "This year the work side moves.",
-            "ko": "올해는 일 쪽이 움직여요."
+            "en": "A good year to change jobs, or the job itself.",
+            "ko": "일을 옮기거나 바꾸기 좋은 해예요."
           },
           "lines": [
             {
-              "en": "A new role, a new team or a new place: it counts as a move even in the same building.",
-              "ko": "새 역할이든 새 팀이든 새 장소든, 같은 건물 안이어도 변화는 변화예요."
+              "en": "More than one sign in your chart points the same way this year.",
+              "ko": "올해는 차트에서 한 가지 이상이 같은 쪽을 가리켜요."
             },
             {
-              "en": "Update your résumé before you need it. One quiet evening does it.",
-              "ko": "필요해지기 전에 이력서를 고쳐 두세요. 조용한 저녁 하나면 돼요."
+              "en": "Start with one call to somebody who already works where you want to be.",
+              "ko": "가고 싶은 곳에서 이미 일하는 사람에게 전화 한 통부터 하세요."
             }
           ],
           "facts": [
@@ -1218,8 +1218,8 @@
           }
         },
         "line": {
-          "en": "Our 2027 starts with one night out. When are you free?",
-          "ko": "우리 2027년은 저녁 한 번부터래. 언제 시간 돼?"
+          "en": "One night of 2027 is already ours. When are you free?",
+          "ko": "2027년의 하룻저녁은 벌써 우리 거래. 언제 시간 돼?"
         },
         "message": {
           "en": "My report picked a night for the two of us.",
@@ -1266,8 +1266,8 @@
               "ko": "12월 29일"
             },
             "line": {
-              "en": "Wednesday, in your best stretch of the year: The photos of this year, on the couch.",
-              "ko": "수요일, 올해 제일 좋은 시기: 소파에서 올해 사진을 보는 저녁이요."
+              "en": "Wednesday, in your best stretch of the year: One evening without family.",
+              "ko": "수요일, 올해 제일 좋은 시기: 가족 없이 보내는 하룻저녁이요."
             }
           }
         ],
@@ -1333,16 +1333,16 @@
             },
             "date": "2027-01-15",
             "order": {
-              "en": "One evening together this month: the 15th.",
-              "ko": "이번 달 둘이 볼 저녁은 15일이에요."
+              "en": "Keep Friday the 15th for the two of you.",
+              "ko": "15일 금요일은 둘만의 날로 비워 두세요."
             },
             "say": {
-              "en": "“I’m tired this month. I don’t want to skip us.”",
-              "ko": "“이번 달은 피곤해. 그래도 우리 시간은 안 빼고 싶어.”"
+              "en": "“That evening is ours. Phones in the drawer.”",
+              "ko": "“그날 저녁은 우리 거야. 휴대폰은 서랍에.”"
             },
             "detail": {
-              "en": "Order in. Nobody has to cook or drive.",
-              "ko": "시켜 드세요. 요리도 운전도 하지 말고요."
+              "en": "Write it in both calendars today.",
+              "ko": "오늘 두 사람 달력에 다 적으세요."
             },
             "tag": {
               "text": {
@@ -1375,16 +1375,16 @@
             },
             "date": null,
             "order": {
-              "en": "Work on your own project until March 4.",
-              "ko": "3월 4일까지는 내 일만 하세요."
+              "en": "Ask for nothing at work until March 5.",
+              "ko": "3월 5일까지 회사에 부탁하지 마세요."
             },
             "say": {
-              "en": "“I’d like to finish this first.”",
-              "ko": "“이것부터 끝내고 싶어요.”"
+              "en": "“Let me think about it and come back to you.”",
+              "ko": "“생각해 보고 다시 말씀드릴게요.”"
             },
             "detail": {
-              "en": "Big requests get a slow answer in these weeks.",
-              "ko": "큰 부탁은 이때 답이 늦어요."
+              "en": "Write the request now and send it later.",
+              "ko": "부탁은 지금 써 두고 나중에 보내세요."
             },
             "tag": {
               "text": {
@@ -1437,8 +1437,8 @@
             },
             "why": {
               "plain": {
-                "en": "In your saju March is about pressure and hard deadlines. Venus, the planet for being liked, is in the part for daily work from March 26 to April 3.",
-                "ko": "내 사주에서 3월은 압박과 빡빡한 마감의 달이에요. 3월 26일~4월 3일에 호감을 뜻하는 금성이 매일 하는 일의 자리에 있어요."
+                "en": "March is your month for pressure and hard deadlines. Venus, the planet for being liked, is in the part for daily work from March 26 to April 3.",
+                "ko": "3월은 압박과 빡빡한 마감을 만나는 달이에요. 3월 26일~4월 3일에 호감을 뜻하는 금성이 매일 하는 일의 자리에 있어요."
               },
               "exact": {
                 "en": "March, month pillar Yin Water Rabbit: upper letter Seven Killings, lower letter Indirect Resource.",
@@ -1459,16 +1459,16 @@
             },
             "date": null,
             "order": {
-              "en": "Book only what you can change.",
-              "ko": "바꿀 수 있는 것만 예약하세요."
+              "en": "Let the family argument pass.",
+              "ko": "가족 말다툼은 그냥 넘기세요."
             },
             "say": {
-              "en": "“Can I cancel this without paying?”",
-              "ko": "“무료로 취소돼요?”"
+              "en": "“Let’s not do this now. Let’s eat.”",
+              "ko": "“지금은 그만하고 밥 먹자.”"
             },
             "detail": {
-              "en": "A family plan moves this month, and yours moves with it.",
-              "ko": "가족 일정이 바뀌면서 내 일정도 같이 바뀌기 쉬워요."
+              "en": "Go home while it is still nice.",
+              "ko": "분위기가 좋을 때 일어나세요."
             },
             "tag": {
               "text": {
@@ -1501,22 +1501,22 @@
             },
             "date": null,
             "order": {
-              "en": "Ask an expert one small question.",
-              "ko": "잘 아는 사람에게 작은 질문 하나만 하세요."
+              "en": "Spend an afternoon with your oddest friend.",
+              "ko": "제일 엉뚱한 친구와 오후를 보내세요."
             },
             "say": {
-              "en": "“Could I ask you one quick question?”",
-              "ko": "“하나만 여쭤봐도 될까요?”"
+              "en": "“Show me the thing you’re into.”",
+              "ko": "“요즘 빠진 거 보여 줘.”"
             },
             "detail": {
-              "en": "Choose somebody a friend can introduce.",
-              "ko": "친구가 소개해 줄 수 있는 사람으로 고르세요."
+              "en": "Don’t give advice. Just watch.",
+              "ko": "조언하지 말고 보기만 하세요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "The letter of May means experts and unusual ideas for you. Its lower letter adds friends and sharing.",
-                "ko": "5월의 글자는 전문가와 색다른 생각을 뜻해요. 아래 글자는 친구와 나누는 일이에요."
+                "en": "For someone born on a Yin Fire day, May stands for experts and unusual ideas. The topic is friends and sharing.",
+                "ko": "정화일에 태어난 사람에게 5월은 전문가와 색다른 생각을 뜻해요. 주제는 친구와 나누는 일이에요."
               },
               "exact": {
                 "en": "May, month pillar Yin Wood Snake: upper letter Indirect Resource, lower letter Rob Wealth.",
@@ -1537,16 +1537,16 @@
             },
             "date": null,
             "order": {
-              "en": "Collect your numbers until July 6. Ask later.",
-              "ko": "7월 6일까지는 자료만 모으고, 부탁은 나중에 하세요."
+              "en": "Work on your own project until July 6.",
+              "ko": "7월 6일까지는 내 일만 하세요."
             },
             "say": {
-              "en": "“What would you need to see from me?”",
-              "ko": "“제가 뭘 보여 드리면 될까요?”"
+              "en": "“I’d like to finish this first.”",
+              "ko": "“이것부터 끝내고 싶어요.”"
             },
             "detail": {
-              "en": "Three results, each with a number, on one page.",
-              "ko": "한 장에 결과 세 가지, 숫자와 함께요."
+              "en": "Big requests get a slow answer in these weeks.",
+              "ko": "큰 부탁은 이때 답이 늦어요."
             },
             "tag": {
               "text": {
@@ -1599,8 +1599,8 @@
             },
             "why": {
               "plain": {
-                "en": "July is your month for people on your level. Venus, the planet for being liked, is in the career part of your chart from July 7 to 26.",
-                "ko": "7월은 나와 비슷한 위치의 사람을 만나는 달이에요. 7월 7일~26일에 호감을 뜻하는 금성이 차트의 직업 자리에 있어요."
+                "en": "In your saju July is about people on your level. Venus, the planet for being liked, is in the career part of your chart from July 7 to 26.",
+                "ko": "내 사주에서 7월은 나와 비슷한 위치의 사람의 달이에요. 7월 7일~26일에 호감을 뜻하는 금성이 차트의 직업 자리에 있어요."
               },
               "exact": {
                 "en": "July, month pillar Yin Fire Goat: upper letter Friend, lower letter Eating God.",
@@ -1635,8 +1635,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For someone born on a Yin Fire day, August stands for saying what you think. The topic is money and practical things.",
-                "ko": "정화일에 태어난 사람에게 8월은 생각을 말로 꺼내는 일을 뜻해요. 주제는 돈과 생활이에요."
+                "en": "The letter of August means saying what you think for you. Its lower letter adds money and practical things.",
+                "ko": "8월의 글자는 생각을 말로 꺼내는 일을 뜻해요. 아래 글자는 돈과 생활이에요."
               },
               "exact": {
                 "en": "August, month pillar Yang Earth Monkey: upper letter Hurting Officer, lower letter Direct Wealth.",
@@ -1664,16 +1664,16 @@
               "tone": "meet"
             },
             "order": {
-              "en": "Keep Tuesday the 21st free for dinner, both of you.",
-              "ko": "21일 화요일 저녁은 둘 다 비워 두세요."
+              "en": "Book the table for Tuesday the 21st today.",
+              "ko": "21일 화요일 저녁 자리를 오늘 예약하세요."
             },
             "say": {
-              "en": "“I took the evening off. You too?”",
-              "ko": "“나 그날 저녁 뺐어. 너도 될까?”"
+              "en": "“Keep the evening free. It’s just us.”",
+              "ko": "“그날 저녁 비워 둬. 우리 둘만이야.”"
             },
             "detail": {
-              "en": "If work calls, the answer is tomorrow.",
-              "ko": "회사에서 연락이 오면 답은 내일이에요."
+              "en": "Two seats, nobody else invited.",
+              "ko": "두 자리만요. 다른 사람은 부르지 마세요."
             },
             "why": {
               "plain": {
@@ -1699,22 +1699,22 @@
             },
             "date": null,
             "order": {
-              "en": "Keep one small promise, to the minute.",
-              "ko": "작은 약속 하나를 시간까지 지키세요."
+              "en": "Finish the repair you promised.",
+              "ko": "고쳐 주기로 한 걸 고치세요."
             },
             "say": {
-              "en": "“I said six o’clock. Here I am.”",
-              "ko": "“6시라고 했잖아. 왔어.”"
+              "en": "“It’s fixed. I tested it twice.”",
+              "ko": "“고쳤어. 두 번 확인했어.”"
             },
             "detail": {
-              "en": "Choose a small one. The minute is the point.",
-              "ko": "작은 약속이면 돼요. 중요한 건 시간이에요."
+              "en": "Start with the one somebody walks past every day.",
+              "ko": "누가 매일 보면서 지나가는 것부터요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "In your saju October is about steady money and kept promises. This time it touches making and showing.",
-                "ko": "내 사주에서 10월은 꾸준한 돈과 지킨 약속의 달이에요. 이번에는 만들고 보여 주는 일과 이어져요."
+                "en": "October is your month for steady money and kept promises. It also brings in making and showing.",
+                "ko": "10월은 꾸준한 돈과 지킨 약속을 만나는 달이에요. 만들고 보여 주는 일도 같이 걸려 있어요."
               },
               "exact": {
                 "en": "October, month pillar Yang Metal Dog: upper letter Direct Wealth, lower letter Hurting Officer.",
@@ -1735,22 +1735,22 @@
             },
             "date": null,
             "order": {
-              "en": "Answer job leads the same day.",
-              "ko": "일자리 연락은 그날 답하세요."
+              "en": "Go to one event in your field.",
+              "ko": "내 분야 행사에 한 번 가세요."
             },
             "say": {
-              "en": "“Thanks, I’m interested. Can we talk on Thursday?”",
-              "ko": "“관심 있어요. 목요일에 통화 가능하세요?”"
+              "en": "“What are you working on right now?”",
+              "ko": "“요즘 무슨 일 하세요?”"
             },
             "detail": {
-              "en": "A short answer today beats a perfect one next week.",
-              "ko": "다음 주의 완벽한 답보다 오늘의 짧은 답이 나아요."
+              "en": "Three short talks, and you may go home.",
+              "ko": "세 사람과 짧게 얘기했으면 집에 가도 돼요."
             },
             "tag": null,
             "why": {
               "plain": {
-                "en": "The letter of November means new contacts and quick chances for you. Its lower letter adds work and rules.",
-                "ko": "11월의 글자는 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 아래 글자는 일과 규칙이에요."
+                "en": "For someone born on a Yin Fire day, November stands for new contacts and quick chances. The topic is work and rules.",
+                "ko": "정화일에 태어난 사람에게 11월은 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 주제는 일과 규칙이에요."
               },
               "exact": {
                 "en": "November, month pillar Yin Metal Pig: upper letter Indirect Wealth, lower letter Direct Officer.",
@@ -1778,16 +1778,16 @@
               "tone": "meet"
             },
             "order": {
-              "en": "Look at this year’s photos together on Wednesday the 29th.",
-              "ko": "29일 수요일, 올해 사진을 같이 보세요."
+              "en": "Keep Wednesday the 29th for just the two of you.",
+              "ko": "29일 수요일은 둘만의 날로 하세요."
             },
             "say": {
-              "en": "“No phones until we’re home.”",
-              "ko": "“집에 갈 때까지 휴대폰 금지.”"
+              "en": "“I’m not in a hurry today.”",
+              "ko": "“나 오늘 안 바빠.”"
             },
             "detail": {
-              "en": "Put both of them in one bag.",
-              "ko": "두 대 다 한 가방에 넣으세요."
+              "en": "Plan nothing for the evening after it.",
+              "ko": "그날 저녁엔 다른 일을 잡지 마세요."
             },
             "why": {
               "plain": {
@@ -1826,8 +1826,8 @@
               "ko": "이번 달 약속 하루"
             },
             "note": {
-              "en": "One evening together this month: the 15th. “I’m tired this month. I don’t want to skip us.”",
-              "ko": "이번 달 둘이 볼 저녁은 15일이에요. “이번 달은 피곤해. 그래도 우리 시간은 안 빼고 싶어.”"
+              "en": "Keep Friday the 15th for the two of you. “That evening is ours. Phones in the drawer.”",
+              "ko": "15일 금요일은 둘만의 날로 비워 두세요. “그날 저녁은 우리 거야. 휴대폰은 서랍에.”"
             }
           },
           {
@@ -1840,8 +1840,8 @@
               "ko": "회사에 큰 부탁은 미루기"
             },
             "note": {
-              "en": "Work on your own project until March 4. “I’d like to finish this first.”",
-              "ko": "3월 4일까지는 내 일만 하세요. “이것부터 끝내고 싶어요.”"
+              "en": "Ask for nothing at work until March 5. “Let me think about it and come back to you.”",
+              "ko": "3월 5일까지 회사에 부탁하지 마세요. “생각해 보고 다시 말씀드릴게요.”"
             }
           },
           {
@@ -1868,8 +1868,8 @@
               "ko": "회사에 큰 부탁은 미루기"
             },
             "note": {
-              "en": "Collect your numbers until July 6. Ask later. “What would you need to see from me?”",
-              "ko": "7월 6일까지는 자료만 모으고, 부탁은 나중에 하세요. “제가 뭘 보여 드리면 될까요?”"
+              "en": "Work on your own project until July 6. “I’d like to finish this first.”",
+              "ko": "7월 6일까지는 내 일만 하세요. “이것부터 끝내고 싶어요.”"
             }
           },
           {
@@ -1896,8 +1896,8 @@
               "ko": "둘만의 날"
             },
             "note": {
-              "en": "Keep Tuesday the 21st free for dinner, both of you. “I took the evening off. You too?”",
-              "ko": "21일 화요일 저녁은 둘 다 비워 두세요. “나 그날 저녁 뺐어. 너도 될까?”"
+              "en": "Book the table for Tuesday the 21st today. “Keep the evening free. It’s just us.”",
+              "ko": "21일 화요일 저녁 자리를 오늘 예약하세요. “그날 저녁 비워 둬. 우리 둘만이야.”"
             }
           },
           {
@@ -1910,8 +1910,8 @@
               "ko": "둘만의 날"
             },
             "note": {
-              "en": "Look at this year’s photos together on Wednesday the 29th. “No phones until we’re home.”",
-              "ko": "29일 수요일, 올해 사진을 같이 보세요. “집에 갈 때까지 휴대폰 금지.”"
+              "en": "Keep Wednesday the 29th for just the two of you. “I’m not in a hurry today.”",
+              "ko": "29일 수요일은 둘만의 날로 하세요. “나 오늘 안 바빠.”"
             }
           }
         ]
@@ -1958,17 +1958,17 @@
             "ko": "일"
           },
           "headline": {
-            "en": "This year the work side moves.",
-            "ko": "올해는 일 쪽이 움직여요."
+            "en": "A good year to change jobs, or the job itself.",
+            "ko": "일을 옮기거나 바꾸기 좋은 해예요."
           },
           "lines": [
             {
-              "en": "A new role, a new team or a new place: it counts as a move even in the same building.",
-              "ko": "새 역할이든 새 팀이든 새 장소든, 같은 건물 안이어도 변화는 변화예요."
+              "en": "More than one sign in your chart points the same way this year.",
+              "ko": "올해는 차트에서 한 가지 이상이 같은 쪽을 가리켜요."
             },
             {
-              "en": "Update your résumé before you need it. One quiet evening does it.",
-              "ko": "필요해지기 전에 이력서를 고쳐 두세요. 조용한 저녁 하나면 돼요."
+              "en": "Start with one call to somebody who already works where you want to be.",
+              "ko": "가고 싶은 곳에서 이미 일하는 사람에게 전화 한 통부터 하세요."
             }
           ],
           "facts": [
