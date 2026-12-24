@@ -38,7 +38,11 @@ const open = () =>
   )
 const heading = () => screen.findByRole('heading', { level: 1 })
 
-beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()))
+beforeEach(() => {
+  vi.stubGlobal('scrollTo', vi.fn())
+  // The page runs in the browser, which never sees the switch: the answer of the server says it.
+  delete process.env.TWO_REPORTS
+})
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
