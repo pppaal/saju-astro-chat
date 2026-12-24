@@ -1,0 +1,396 @@
+/**
+ * The text of the AI held against its sheet. Strict about facts: a day that the sheet does not name, a
+ * weekday that does not fit, heavy weeks left out. Tolerant about how people write them: "until July 25",
+ * "the weekend of the 17th", "the day before Thanksgiving".
+ *
+ * What happens with the faults is decided here once, by `months`:
+ *   no fault            the text is stored
+ *   any fault           one second try, if there is time (writeYearly)
+ *   then `months`       faults only in the rows of a few months: those rows come from the table report
+ *   and `months` empty  the table report
+ *
+ * It cannot tell whether a reason is right, or whether a tone promises too much.
+ */
+import { computeDayPillarIndices } from '@/lib/saju/dayPillar'
+import { addDays, inside, weekdayOf } from '../facts/dates'
+import type { Span } from '../types'
+import { ANIMAL, dateWords, listBi } from '../words'
+import { readDays, type NamedDay } from './dates'
+import { isKnownDay } from './knownDays'
+import { formOf, readDraft, type Draft } from './parse'
+import { repeatsOf } from './repeats'
+import { sentencesOf, type Sentences } from './sentences'
+import type { AiLang, CheckAnswer, CheckResult, FactSheet, Fault, FaultCode } from './types'
+import { findWords } from './words'
+
+/** Words in English, characters in Korean: what the instruction asks for, with ten percent of room. */
+const LENGTH: Readonly<Record<AiLang, { least: number; most: number }>> = {
+  en: { least: 1350, most: 2200 },
+  ko: { least: 3800, most: 5900 },
+}
+/** With more rows than this from the table report, the text around them is no whole any more. */
+const MOST_TABLE_MONTHS = 4
+
+// ── the lines ──────────────────────────────────────────────────────
+
+type Place = 'headline' | 'opening' | 'list' | 'part' | 'month'
+
+interface Line {
+  text: string
+  place: Place
+  /** The heading of its part. */
+  heading: string
+  /** Only in the row of a month. */
+  month: number | null
+  isHeading: boolean
+}
+
+function linesOf({ titles, opening, sections, monthsAt, lead, rows }: Draft): Line[] {
+  const line = (place: Place, text: string, more: Partial<Line> = {}): Line => ({
+    text,
+    place,
+    heading: '',
+    month: null,
+    isHeading: false,
+    ...more,
+  })
+  return [
+    ...titles.map((text) => line('headline', text, { isHeading: true })),
+    ...opening.map((text) => line('opening', text)),
+    ...sections.flatMap(({ heading, lines }, i) => {
+      const place = i === 0 && monthsAt !== 0 ? 'list' : 'part'
+      return [
+        line(place, heading, { heading, isHeading: true }),
+        ...(i === monthsAt ? lead : lines.map(({ text }) => text)).map((text) =>
+          line(place, text, { heading })
+        ),
+        ...(i === monthsAt ? rows.map(({ month, text }) => line('month', text, { month })) : []),
+      ]
+    }),
+  ]
+}
+
+const PLACE: Readonly<Record<AiLang, (line: Line) => string>> = {
+  en: ({ place, heading }) =>
+    ({
+      headline: 'In the headline, ',
+      opening: 'In the opening, ',
+      list: 'In the list of dates on top, ',
+      part: `In "${heading}", `,
+      month: '',
+    })[place],
+  ko: ({ place, heading }) =>
+    ({
+      headline: '제목, ',
+      opening: '첫 문장들, ',
+      list: '맨 위 날짜 목록, ',
+      part: `"${heading}" 부분, `,
+      month: '',
+    })[place],
+}
+
+/** The words with a little of what stands around them, so that the place can be found again. */
+function quote(text: string, at: number, end: number): string {
+  const [from, to] = [Math.max(0, at - 30), Math.min(text.length, end + 30)]
+  const cut = text.slice(from, to)
+  const start = from && cut.includes(' ') ? cut.indexOf(' ') + 1 : 0
+  const stop =
+    to < text.length && cut.lastIndexOf(' ') > end - from ? cut.lastIndexOf(' ') : to - from
+  return `"${from ? '… ' : ''}${cut.slice(Math.min(start, at - from), stop)}${to < text.length ? ' …' : ''}"`
+}
+
+// ── one day ────────────────────────────────────────────────────────
+
+const pad = (n: number): string => String(n).padStart(2, '0')
+const isDate = (date: string): boolean => {
+  const time = Date.parse(`${date}T00:00:00Z`)
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(date)
+}
+
+/** A sentence that looks back to the year before or ahead to the year after. */
+const OTHER_YEAR: Readonly<Record<AiLang, RegExp>> = {
+  en: /\b(?:began|begun|started|passed|opened|came|stood|stands?|was|were|had|happened|touched|ago|since|last (?:year|fall|autumn|summer|winter|spring|november|december|october)|next (?:year|winter|spring|january|february)|(?:in|of|back to|late|early) (?:november|december|october)|2026|2028)\b/i,
+  ko: /2026|2028|작년|지난|내년|다음 해|이듬해|[했였었았]/,
+}
+
+/** How well a day fits: 3 in every way, 2 with another weekday, 1 not in the facts, 0 not in a calendar. */
+type Fit = 0 | 1 | 2 | 3
+
+interface Judged {
+  date: string
+  fit: Fit
+}
+
+function judge(
+  year: string,
+  sheet: FactSheet
+): (day: NamedDay, month: number, s: Sentences) => Judged {
+  const days = new Set(sheet.days)
+  const past = new Map(sheet.past.map((date) => [date.slice(5), date]))
+  const someDay = ({ from, to }: Span): boolean => {
+    for (let d = from; d <= to; d = addDays(d, 1)) if (days.has(d)) return true
+    return sheet.hard.some((week) => week.from <= to && week.to >= from)
+  }
+  const stretch = (date: string, before: number, behind: number): Span => ({
+    from: addDays(date, -before),
+    to: addDays(date, behind),
+  })
+  /** The days a phrase stands for. Null: just the day itself. */
+  const meant = ({ slack }: NamedDay, date: string): Span | null => {
+    const weekday = weekdayOf(date)
+    if (slack === 'edge') return stretch(date, 1, 1)
+    if (slack === 'near') return stretch(date, 2, 2)
+    // From the Monday before it to six days later.
+    if (slack === 'week') return stretch(date, (weekday + 6) % 7, 6)
+    if (slack !== 'weekend') return null
+    // Friday to Monday around it.
+    const friday = addDays(date, weekday <= 1 ? -2 - weekday : 5 - weekday)
+    return { from: friday, to: addDays(friday, 3) }
+  }
+  return (day, month, sentences) => {
+    const md = `${pad(month)}-${pad(day.day)}`
+    const date = `${day.year ?? year}-${md}`
+    if (!isDate(date)) return { date, fit: 0 }
+    const known = past.get(md)
+    const rightDay = (d: string): boolean => day.weekday === null || weekdayOf(d) === day.weekday
+    if (day.year !== null && String(day.year) !== year)
+      return { date, fit: known !== date ? 1 : rightDay(date) ? 3 : 2 }
+    const span = meant(day, date)
+    const [before, after] = sentences.around(day.at, day.end)
+    const fits =
+      days.has(date) ||
+      (span !== null && someDay(span)) ||
+      isKnownDay(date, before + day.words + after, sheet.lang)
+    if (fits && rightDay(date)) return { date, fit: 3 }
+    if (
+      known &&
+      rightDay(known) &&
+      OTHER_YEAR[sheet.lang].test(sentences.withPrevious(day.at, day.end))
+    )
+      return { date: known, fit: 3 }
+    return { date, fit: fits ? 2 : 1 }
+  }
+}
+
+// ── what the faults say ────────────────────────────────────────────
+
+/** In the order of the twelve letters, the Rat first. */
+const ANIMALS = Object.values(ANIMAL)
+const animalOf = (date: string, lang: AiLang): string => {
+  const [y, m, d] = date.split('-').map(Number)
+  return ANIMALS[computeDayPillarIndices(y, m, d).branchIndex][lang]
+}
+const inWords = (date: string, lang: AiLang): string => dateWords.plain(date)[lang]
+
+const SAY = {
+  date: {
+    en: (d: string) => `the facts do not name ${d}.`,
+    ko: (d: string) => `${d}은 계산한 사실에 없는 날짜예요.`,
+  },
+  noDate: {
+    en: (d: string) => `no calendar has ${d}.`,
+    ko: (d: string) => `${d}은 달력에 없는 날짜예요.`,
+  },
+  weekday: {
+    en: (d: string, weekday: string) => `${d} is a ${weekday}.`,
+    ko: (d: string, weekday: string) => `${d}은 ${weekday}이에요.`,
+  },
+  animal: {
+    en: (d: string, animal: string) => `${d} is not that day. Its animal is the ${animal}.`,
+    ko: (d: string, animal: string) => `${d}은 그 날이 아니에요. 이날의 동물은 ${animal}예요.`,
+  },
+  goodDay: {
+    en: (d: string, good: string) => `${d} is none of the good days. They are ${good}.`,
+    ko: (d: string, good: string) => `${d}은 고른 좋은 날이 아니에요. 고른 날: ${good}.`,
+  },
+  main: {
+    en: (d: string) => `the best day for love is ${d}.`,
+    ko: (d: string) => `사랑에 가장 좋은 날은 ${d}이에요.`,
+  },
+  hardWeek: {
+    en: (span: string) =>
+      `The hard weeks from ${span} are missing, or not named with their first day.`,
+    ko: (span: string) => `힘든 때 ${span}이 빠졌거나, 첫날 날짜가 없어요.`,
+  },
+  word: { en: () => 'these words may not be used.', ko: () => '쓰지 않는 말이에요.' },
+  needsTime: {
+    en: () => 'this can only be read with a birth time, and there is none.',
+    ko: () => '태어난 시간이 있어야 읽을 수 있는데, 시간이 없어요.',
+  },
+  repeat: {
+    en: (other: string) => `this stands in the text twice, the other time as ${other}.`,
+    ko: (other: string) => `같은 말이 글에 두 번 있어요. 다른 곳: ${other}.`,
+  },
+  length: {
+    en: (n: number) => `The text has ${n} words. It needs 1,500 to 2,000.`,
+    ko: (n: number) => `글이 ${n}자예요. 4,200~5,500자여야 해요.`,
+  },
+} as const
+
+// ── the check ──────────────────────────────────────────────────────
+
+const GOOD_DAY: Readonly<Record<AiLang, RegExp>> = {
+  en: /\b(?:best|good|strong|strongest|great|perfect|ideal) (?:[a-z]+ ){0,2}day\b/i,
+  ko: /좋은 날/,
+}
+const NOT_GOOD: Readonly<Record<AiLang, RegExp>> = {
+  en: /\b(?:not|no|never|isn['’]t)\b/i,
+  ko: /좋은 날[이은]? ?아니/,
+}
+const BEST_FOR_LOVE: Readonly<Record<AiLang, readonly RegExp[]>> = {
+  en: [
+    /(?<!\b(?:next|second|third|other)[ -])\bbest (?:[a-z]+ )?day\b/i,
+    /\b(?:love|romance|couple|dating|the two of you|you two|to meet)\b/i,
+  ],
+  ko: [/가장 좋은 날/, /사랑|연애|둘|만나|짝/],
+}
+const ANIMAL_DAY: Readonly<Record<AiLang, RegExp>> = {
+  en: new RegExp(`\\b(?:an?|the) (${ANIMALS.map(({ en }) => en).join('|')}) day\\b`, 'g'),
+  ko: new RegExp(`(?<![가-힣])(${ANIMALS.map(({ ko }) => ko).join('|')})의 날`, 'g'),
+}
+/** The day of birth is no day of the year. */
+const BIRTH_DAY: Readonly<Record<AiLang, RegExp>> = {
+  en: /\bborn on $|\bbirth ?day (?:is|as|was) $/i,
+  ko: /태어난 (?:날[은이]? )?$/,
+}
+
+export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
+  const { lang } = sheet
+  const year = (sheet.days[0] ?? sheet.hard[0]?.from ?? '2027').slice(0, 4)
+  const draft = readDraft(text, lang)
+  const { report, faults } = formOf(draft, lang)
+  const judged = judge(year, sheet)
+  const lines = linesOf(draft)
+
+  const seen = new Set<string>()
+  const wrong = (code: FaultCode, line: Line | null, detail: string): void => {
+    const month = line?.month ?? null
+    const full = `${line ? PLACE[lang](line) : ''}${detail}`
+    const key = `${code} ${month} ${full}`
+    if (seen.has(key)) return
+    seen.add(key)
+    faults.push({ code, month, detail: full })
+  }
+
+  const { least, most } = LENGTH[lang]
+  const length = lang === 'ko' ? text.trim().length : text.trim().split(/\s+/).length
+  if (length < least || length > most) wrong('length', null, SAY.length[lang](length))
+
+  /** Every day of the report year, with the rows that name it. Null: named outside the months. */
+  const named = new Map<string, Set<number | null>>()
+  /** The months of the lines before, for "on the 5th" in a paragraph of its own. */
+  let monthsBefore: number[] = []
+
+  for (const line of lines) {
+    const { days, months } = readDays(line.text, lang)
+    const sentences = sentencesOf(line.text)
+    if (line.isHeading) monthsBefore = []
+    const own = line.month === null ? [] : [line.month]
+    /** The days of each sentence, for "a Rat day". */
+    const bySentence = new Map<number, Set<string>>()
+
+    let m = 0
+    const before: number[] = []
+    for (const day of days) {
+      while (m < months.length && months[m].at <= day.at) before.unshift(months[m++].month)
+      // Without a month: the row's own, the last one named, any other of the paragraph, the one before it.
+      const close = [
+        ...new Set([...before.slice(0, 12), ...months.slice(m, m + 12).map((x) => x.month)]),
+      ]
+      const candidates =
+        day.month !== null
+          ? [day.month]
+          : [...own, ...(close.length ? close : own.length ? [] : monthsBefore)]
+      const best = candidates
+        .map((month) => judged(day, month, sentences))
+        .reduce<Judged | null>((a, b) => (a && a.fit >= b.fit ? a : b), null)
+      if (!best || (day.loose && best.fit < 3)) continue
+      const { date, fit } = best
+      if (date.startsWith(year) && fit > 0)
+        named.set(date, (named.get(date) ?? new Set()).add(line.month))
+      const n = sentences.at(day.at)
+      bySentence.set(n, (bySentence.get(n) ?? new Set()).add(date))
+      if (fit === 3) continue
+      const q = `${quote(line.text, day.at, day.end)}: `
+      const words = fit ? inWords(date, lang) : day.words
+      if (fit === 2)
+        wrong('weekday', line, q + SAY.weekday[lang](words, dateWords.weekday(date)[lang]))
+      else wrong('date', line, q + SAY[fit ? 'date' : 'noDate'][lang](words))
+    }
+    if (months.length)
+      monthsBefore = [...new Set(months.map(({ month }) => month).reverse())].slice(0, 12)
+
+    const animals = new Map<number, RegExpMatchArray[]>()
+    for (const found of line.text.matchAll(ANIMAL_DAY[lang])) {
+      if (BIRTH_DAY[lang].test(sentences.around(found.index, found.index)[0])) continue
+      const n = sentences.at(found.index)
+      animals.set(n, [...(animals.get(n) ?? []).slice(0, 1), found])
+    }
+    for (const [n, found] of animals) {
+      const dates = [...(bySentence.get(n) ?? [])]
+      // One day and one animal in a sentence belong together. More of either, and nobody can tell.
+      if (dates.length !== 1 || found.length !== 1 || !dates[0].startsWith(year)) continue
+      const animal = animalOf(dates[0], lang)
+      if (animal === found[0][1]) continue
+      const { index, 0: words } = found[0]
+      const q = quote(line.text, index ?? 0, (index ?? 0) + words.length)
+      wrong('animal', line, `${q}: ${SAY.animal[lang](inWords(dates[0], lang), animal)}`)
+    }
+
+    for (const { code, at, words } of findWords(line.text, lang, sheet.timeKnown, sentences.around))
+      wrong(code, line, `${quote(line.text, at, at + words.length)}: ${SAY[code][lang]()}`)
+
+    if (line.place === 'list' && !line.isHeading && days.length === 1) {
+      const [date] = [...(bySentence.get(sentences.at(days[0].at)) ?? [])]
+      const q = `${quote(line.text, days[0].at, days[0].end)}: `
+      if (!date || !GOOD_DAY[lang].test(line.text) || NOT_GOOD[lang].test(line.text)) continue
+      if (!sheet.good.includes(date))
+        wrong(
+          'goodDay',
+          line,
+          q + SAY.goodDay[lang](inWords(date, lang), listBi(sheet.good.map(dateWords.plain))[lang])
+        )
+      else if (
+        sheet.main &&
+        date !== sheet.main &&
+        BEST_FOR_LOVE[lang].every((re) => re.test(line.text))
+      )
+        wrong('goodDay', line, q + SAY.main[lang](inWords(sheet.main, lang)))
+    }
+  }
+
+  // The list on top says shortly what the parts tell in full: a day of its own may stand in both.
+  const told = lines.filter(({ isHeading, place }) => !isHeading && place !== 'list')
+  for (const { first, second } of repeatsOf(told, lang)) {
+    // The row of a month can be replaced, so the fault belongs to it wherever the other sentence is.
+    const [at, other] =
+      second.line.month === null && first.line.month !== null ? [first, second] : [second, first]
+    wrong('repeat', at.line, `"${at.text}": ${SAY.repeat[lang](`"${other.text}"`)}`)
+  }
+
+  /** Not named at all, or only in the rows that are about to go. */
+  const missing = (without: readonly number[]): Span[] =>
+    sheet.hard.filter(({ from, to }) => {
+      const has = (date: string): boolean =>
+        [...(named.get(date) ?? [])].some((month) => month === null || !without.includes(month))
+      // "The first two weeks, until January 13": the year itself is the first day.
+      return !has(from) && !(from.endsWith('-01-01') && has(to))
+    })
+  for (const week of missing([]))
+    wrong('hardWeek', null, SAY.hardWeek[lang](dateWords.range(week)[lang]))
+
+  const rows = [...new Set(faults.map(({ month }) => month))]
+  const months = rows.filter((month): month is number => month !== null).sort((a, b) => a - b)
+  const onlyRows = !!report && months.length === rows.length && months.length <= MOST_TABLE_MONTHS
+  const replaced = onlyRows && !missing(months).length ? months : []
+  return {
+    report,
+    faults,
+    months: replaced,
+    named: [...named.keys()]
+      .filter((date) =>
+        [...(named.get(date) ?? [])].some((m) => m === null || !replaced.includes(m))
+      )
+      .sort(),
+  }
+}
