@@ -960,9 +960,7 @@ describe('Compatibility Counselor API - POST', () => {
 
         const callArg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0]
         expect(callArg.systemPrompt).not.toMatch(/Use (saju|astrology) alone/)
-        expect(callArg.systemPrompt).toContain(
-          'say in one sentence, unannounced, what only the two together show'
-        )
+        expect(callArg.systemPrompt).toContain('what only both together show is one plain sentence')
       })
 
       it('both sources false → falls back to both (never an empty context)', async () => {

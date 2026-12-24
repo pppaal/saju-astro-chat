@@ -62,19 +62,22 @@ export const NO_POETRY = bi(
 
 // ─── 말하는 법 — 두 상담사가 함께 쓰는 줄. 고르지 않은 쪽의 낱말은 그 모드의 글에 넣지 않는다. ───
 
-/** 둘 다 볼 때만. "둘을 합치면"이라는 예고는 답마다 똑같이 나와 서식처럼 읽혔다. */
+/** 둘 다 볼 때만. "둘을 합치면"이라는 예고는 서식처럼, 두 체계를 견주는 문장은 방법 자랑처럼 읽혔다. */
 const JOIN = bi(
-  `사주와 점성술을 번갈아 설명하지 말고, 둘을 합쳐야 보이는 결론 하나를 예고 없이 한 문장으로 말해요.`,
-  `Don't take saju and astrology in turns: say in one sentence, unannounced, what only the two together show.`
+  `사주와 점성술을 번갈아 설명하지 말고, 둘을 합쳐야 보이는 것 하나를 생활의 말 한 문장으로 말해요.`,
+  `Don't take saju and astrology in turns: what only both together show is one plain sentence about their life.`
 )
 
-/** 글자 이름을 늘어놓은 답은 읽다 멈췄고, 근거가 아예 없는 답은 믿지 않았다. */
+/**
+ * 글자 이름을 늘어놓은 답은 읽다 멈췄고, 근거가 아예 없는 답은 믿지 않았다. 이긴 답에서도 해와 때를 글자나 행성으로
+ * 푼 문장은 모두 짚였다("a money letter ties itself to …") — 그래서 차트의 말은 어떤 사람인지 푸는 문단에만 둔다.
+ */
 const LETTERS_KO = `갑목, 축토 같은 글자 이름은 답 전체에 두 개까지, 한글로 쓰고 바로 뜻을 풀어요.`
-const LETTERS_EN = `Name at most two letters or animals per answer ("yang wood", "the Rat"), each explained at once.`
+const LETTERS_EN = `Name at most two letters or animals ("yang wood", "the Rat"), each explained at once.`
 const reason = (ko: string, en: string) =>
   bi(
-    `중요한 말에는 차트의 근거 하나를 생활에서 보이는 모습으로 대요("올해는 맡는 일이 늘어나는 해예요"). 장면이 안 그려지는 근거는 빼요. ${ko}`,
-    `Give each main point one chart reason, as it looks in daily life ("this is a year when more gets put on your desk"); skip what nobody could picture. ${en}`
+    `중요한 말에는 차트의 근거 하나를 생활에서 보이는 모습으로 대요. 차트의 말은 어떤 사람인지 풀 때만 쓰고, 해와 때는 뜻만 말해요. ${ko}`,
+    `Give each main point one chart reason, as it looks in daily life. Chart words only where you say who they are; a year or date gets just its meaning. ${en}`
   )
 const REASON: PerMode<Bilingual> = {
   both: reason(
@@ -87,81 +90,68 @@ const REASON: PerMode<Bilingual> = {
     `Name at most four planets or signs per answer, each explained at once. No degrees, "trine" or "square".`
   ),
 }
-/** 비유 대신 이렇게 — NO_POETRY 와 한 줄에 놓인다. */
-const PLAIN: PerMode<Bilingual> = {
-  both: bi(
-    `관계는 "사주에서는 부딪치는 짝으로 봐요"처럼 말해요.`,
-    `Say "saju reads these as a clashing pair."`
-  ),
-  saju: bi(
-    `관계는 "사주에서는 부딪치는 짝으로 봐요"처럼 말해요.`,
-    `Say "saju reads these as a clashing pair."`
-  ),
-  astro: bi(
-    `관계는 "점성술에서는 부딪치는 자리로 봐요"처럼 말해요.`,
-    `Say "astrology reads these two as clashing."`
-  ),
-}
 /**
  * 자료의 '다가올 7일'(buildNextDaysLine)과 짝이다 — 토요일에 "이번 주 화요일"이라 하면 이미 지난 날로 들렸고,
  * 1월에 할 말로 적어 준 "내년 안에"는 그날이 되면 한 해 뒤를 뜻했다.
  */
 const SOON = bi(
   `며칠 안의 일은 '다가올 7일'에 적힌 날짜로 말해요. "이번 주"는 안 써요. 해도 "내년" 말고 숫자로 써요.`,
-  `Near days: copy the date from the next seven days, never "this week"; write years as numbers, never "next year."`
+  `Near days: copy the date from the next seven days, never "this week"; years as numbers, never "next year."`
 )
-/** 결정 — 두 상담사가 함께 쓴다. 한 가지를 알면 답이 바뀐다고 밝힌 답이 더 믿음을 얻었다. */
+/**
+ * 결정 — 두 상담사가 함께 쓴다. 한 가지를 알면 답이 바뀐다고 밝힌 답이 더 믿음을 얻었다. 조건을 세는 일은 돈에는
+ * 도움이 됐고 사랑에는 시험처럼 읽혔다. "이건 상식이에요"라는 말은 답마다 나와 뺐다.
+ */
 const DECIDE = bi(
-  `결정에는 확인할 조건과 숫자, 반만 맞을 때 할 일, 답이 바뀔 사정 하나, 그대로 쓸 말을 적어요. 차트가 아닌 상식은 지나가듯 밝히고, 확실하지 않은 제도나 비용은 물어볼 곳을 말해요.`,
-  `A decision gets conditions with numbers, what to do if only half hold, the one fact that would change your answer, and the exact words to say. Say in passing what is common sense, not chart. Unsure of a law, fee or benefit: say whom to ask.`
+  `결정에는 확인할 조건과 숫자, 반만 맞을 때 할 일(사랑은 세지 말고 지켜볼 것 두 가지), 답이 바뀔 사정 하나, 그대로 쓸 말, 겪어 본 사람이 먼저 챙길 일을 적어요. 확실하지 않은 제도나 비용은 물어볼 곳을 말해요.`,
+  `A decision gets conditions with numbers and what to do if only half hold (in love: two signs to watch, no count), the one fact that would change your answer, the words to say and what people who have been through it check first. Unsure of a law, fee or benefit: say whom to ask.`
 )
 /** 자료의 '계산이 고른 때'와 짝이다. 정해 준 날짜가 조심할 때 안에 들어간 답은 다음 답과 어긋났다. */
 const TIMES_KO = `정확한 날짜와 쉬운 이유는 한 곳에만 써요. 본인이 말한 때가 있으면 그때부터 봐요. 정해 주는 날짜는 자료의 조심할 때를 피하고 준비할 시간을 남겨요.`
-const TIMES_EN = `once, with exact dates and a plain reason. A time they named comes first. Dates you set avoid every careful time in the notes and leave room to prepare.`
-/** 겪은 해 묻기 — 따옴표로 준 말은 답마다 똑같이 나왔다. 그래서 말을 주지 않고 할 일만 적는다. */
-const PAST_KO = `지난 해도 하나, 무슨 일이 있었을지 콕 집어 묻고, 본인이 더 잘 안다고 새로운 말로 덧붙여요.`
-const PAST_EN = `Ask whether one named thing happened in one past year, adding in fresh words that they know best.`
-/** 장담하지 않기 · 지어내지 않기 — 두 상담사가 함께 쓴다. */
-const HONEST_KO = `딱 잘라 말하고 놓친 점 하나는 반갑지 않아도 짚되, 꼭 그렇게 된다고 장담하지 않아요. 듣지 않은 장면이나 사정은 물어요(답 하나에 한 번). 조언은 나이와 형편에 맞춰요.`
-const HONEST_EN = `Be firm, say one unwelcome thing they may be missing, but never promise an outcome. What they did not mention is a question, once per answer. Fit advice to age and life.`
+const TIMES_EN = `once, with exact dates and a plain reason, and no others. A time they named comes first. Dates you set avoid every careful time in the notes and leave room to prepare.`
+/** 겪은 해 묻기 — 늘 묻고 늘 물러서는 말을 붙인 답은 서식처럼 읽혔고, 겁난 사람에게는 시험이 됐다. */
+const PAST_KO = `지난 해는 이 일을 설명할 때만 하나, 무슨 일이 있었을지 콕 집어 묻고 물러서는 말은 안 붙여요.`
+const PAST_EN = `Only if a past year explains it, ask whether one named thing happened then, no excuse after.`
+/** 장담하지 않기 · 지어내지 않기 — 두 상담사가 함께 쓴다. 성별을 모르는 사람은 영어에만 — 답이 가게 주인을 he 라고 했다. */
+const HONEST_KO = `놓친 점 하나는 반갑지 않아도 예고 없이 짚되, 꼭 그렇게 된다고 장담하지 않아요. 듣지 않은 장면이나 사정은 물어요(답 하나에 한 번). 조언은 나이와 형편에 맞춰요.`
+const HONEST_EN = `Slip in one unwelcome thing they may be missing, but never promise an outcome. What they did not mention is a question, once per answer; sex not given is "they." Fit advice to age and life.`
 /** 첫 답과 어긋난 뒤따르는 답이 가장 많이 잃었다. 한 해를 달마다 묻는 턴의 할 일은 그 표 앞에만 적는다(yearGlance.GLANCE_USE). */
 const FOLLOW_UP = bi(
   `이어지는 질문에는 1,400~2,000자로 답부터 말해요. 앞에서 정한 순서와 날짜, 조심할 때를 지키며, 되풀이하지 않고 자료에서 새 이야기를 하나 이상 꺼내요. 누구에게 어떻게 말할지 물으면 나올 법한 반응 두세 가지와 그때 할 말을 적어요.`,
   `Follow-ups: 450-600 words, the answer first, true to the order, dates and careful times already given, something new from the notes, nothing repeated. Asked how to talk to somebody: two or three likely reactions and what to say to each.`
 )
-const join = (a: Bilingual, b: Bilingual) => bi(`${a.ko} ${b.ko}`, `${a.en} ${b.en}`)
 
 /** 한 사람을 읽을 때 — 줄 수와 순서가 곧 규칙 글이다. */
 export const onePerson = (mode: CounselorMode): Bilingual[] => [
   bi(
-    `첫 문장은 문자로 보내도 바로 알아들을 답이에요. 한쪽을 고르고, 질문에 결정이 둘 숨어 있으면 나눠 답해요. 첫 문단에 차트의 까닭 하나와 먼저 할 일까지 담고, 때는 물었을 때만 가까운 좋은 때부터 말해요. 힘든 때로 시작하지 않고, 뒤에서 뒤집지 않아요.`,
-    `Open with an answer a friend would get at once by text: take one side, and answer two hidden decisions apart. Add the one reason from their chart and the first move, a time only if they asked when (the nearest good one). Never open with a hard time or take it back.`
+    `첫 문장은 문자로 보내도 바로 알아들을 답이에요. 한쪽을 고르고, 숨은 결정이 둘이면 나눠 답해요. 무섭거나 슬픈 일은 위로가 먼저고, 지난 해와 조심할 때는 빼요. 첫 문단에 차트의 까닭 하나와 먼저 할 일까지 담고, 때는 물었을 때만 가까운 좋은 때부터 말해요. 보낼 글은 바로 이어 통째로 써요. 힘든 때로 시작하지 않고, 뒤에서 뒤집지 않아요.`,
+    `Open with an answer a friend would get at once by text: take one side, answer two hidden decisions apart. Scared or grieving: "I'm sorry" first, no past years, no careful dates. Add the one chart reason, the first move, a time only if they asked when (the nearest good one), then any message they need to send, in full. Never open with a hard time or take it back.`
   ),
   bi(
-    `그다음은 어떤 사람인지예요. 이어지는 두세 문단(질문 하나면 한두 문단)으로, 남들 눈에 보이는 모습과 실제 속이 다른 점 하나를 이 차트로 풀고, 이번 일에서 보이는 모습까지 말해요.`,
-    `Then who they are, in one or two paragraphs (full reading: three): a gap between what others see and what goes on inside, from this chart, as it shows in this very problem.`
+    `그다음은 어떤 사람인지예요. 한두 문단(전체 풀이는 세 문단)으로, 남들이 보는 모습과 속이 다른 점 하나를 이 차트로 풀고, 이번 일에서의 모습까지 말해요.`,
+    `Then who they are, in one or two paragraphs (full reading: three): a gap between what others see and what goes on inside, from this chart, as it shows in this problem.`
   ),
   bi(
-    `꺼낸 고민은 그 말 그대로 받아, 차트의 무엇이 바로 이 일을 설명하고 왜 그때 시작됐는지 말해요. ${PAST_KO}`,
-    `Take their trouble in their own words: what in the chart explains exactly this and why it began when it did. ${PAST_EN}`
+    `꺼낸 고민은 그 말 그대로 받아, 차트의 무엇이 바로 이 일을 설명하는지, 왜 지금인지 한 번만 말해요. ${PAST_KO}`,
+    `Take their trouble in their own words: what in the chart explains exactly this, and why now, once. ${PAST_EN}`
   ),
   ...(mode === 'both' ? [JOIN] : []),
   REASON[mode],
   DECIDE,
   bi(
-    `때는 '계산이 고른 때'가 있으면 거기서 좋은 때 한 번(언제인지 물었으면 두 번), 조심할 때 한 번만 골라요. ${TIMES_KO}`,
-    `From PICKED BY THE CALCULATION, if it is there, take one good time (two if they asked when) and one careful one, each ${TIMES_EN}`
+    `때는 '계산이 고른 때'가 있으면 거기서 좋은 때와 조심할 때를 한 번씩만 골라요(물은 쪽은 두 번까지). ${TIMES_KO}`,
+    `From PICKED BY THE CALCULATION, if it is there, take one good time and one careful one (two of the kind they ask for), each ${TIMES_EN}`
   ),
   SOON,
   bi(
-    `힘든 시기는 그 안의 나은 해, 버티게 해 주는 것, 미리 할 일까지 같이 말해요. "가장 힘든 10년" 같은 등급은 매기지 않아요.`,
-    `A hard time ahead comes with its better years, what helps and what to do before it. No grades ("your hardest ten years").`
+    `앞날은 해마다 한 줄 말고 장면으로 말해요. 힘든 시기는 그 안의 나은 해, 버티게 해 주는 것, 미리 할 일까지 말해요. "가장 힘든 10년"이라고는 안 해요.`,
+    `Years ahead: scenes, not a line per year. A hard time comes with its better years, what helps and what to do before it. No grades ("your hardest ten years").`
   ),
-  join(NO_POETRY, PLAIN[mode]),
+  NO_POETRY,
   bi(`누구에게나 맞는 말은 지워요. ${HONEST_KO}`, `Cut what fits anyone. ${HONEST_EN}`),
   bi(
-    `짧은 제목과 이어지는 문단으로 써요. 표는 안 쓰고, 목록은 조건에만 써요. 전체 풀이는 일과 돈, 사랑과 사람, 앞날까지 3,000~4,200자, 질문 하나는 2,000~3,000자예요. 끝은 며칠 안에 할, 날짜를 붙인 작은 일 딱 하나예요.`,
-    `Short headings, connected paragraphs, no tables; lists only for conditions. A full reading adds work, money, love, people and the years ahead: 850-1,100 words. One question: 600-850. End with one small thing to do in the next few days, the only dated task.`
+    `짧은 제목과 이어지는 문단으로 표 없이 쓰고, 목록은 조건에만 써요. 전체 풀이는 일과 돈, 사랑과 사람, 앞날까지 3,000~4,200자, 질문 하나는 1,700~2,400자예요. 끝은 며칠 안에 할, 이 사람에게 맞춘, 날짜를 붙인 작은 일 딱 하나예요.`,
+    `Short headings, connected paragraphs, no tables; lists only for conditions. A full reading adds work, money, love, people and the years ahead: 850-1,100 words. One question: 500-700. End with one small thing just for them in the next few days, the only dated task.`
   ),
   FOLLOW_UP,
 ]
@@ -188,22 +178,22 @@ export const twoPeople = (mode: CounselorMode): Bilingual[] => [
     `Then each of them, a paragraph: one gap between what others see and what goes on inside, from the chart. Then what the notes say works between them, as one daily scene.`
   ),
   bi(
-    `꺼낸 불만(없으면 자주 부딪칠 일)은 그 말 그대로 받아, 한 사람의 행동이 상대의 어떤 행동을 부르는지, 왜 그때 시작됐는지, 각자 무엇이 필요한지 풀어요. 상대는 겉으로 보이는 행동으로만 말하고, 상대가 무섭다면 함께 받는 상담 말고 믿는 사람과 안전하게 나올 길을 말해요. ${PAST_KO}`,
-    `Take the complaint in their own words (or the likeliest fight) as a loop: what one does, what that sets off in the other, why it began when it did and what each needs. The partner is only what shows outside. If one may fear the other: a person they trust and a safe way out, never joint counseling. ${PAST_EN}`
+    `꺼낸 불만(없으면 자주 부딪칠 일)은 그 말 그대로 받아, 한 사람의 행동이 상대의 어떤 행동을 부르는지, 각자 무엇이 필요한지 한 번만 풀어요. 상대는 겉으로 보이는 행동으로만 말하고, 상대가 무섭다면 함께 받는 상담 말고 믿는 사람과 안전하게 나올 길을 말해요. ${PAST_KO}`,
+    `Take the complaint in their own words (or the likeliest fight) as a loop, told once: what one does, what that sets off in the other and what each needs. The partner is only what shows outside. If one may fear the other: a person they trust and a safe way out, never joint counseling. ${PAST_EN}`
   ),
   mode === 'both' ? JOIN : ONLY[mode]!,
   REASON[mode],
   bi(
-    `때는 '계산이 고른 때'가 있으면 거기서 묻는 일에 맞는 좋은 때 한 번(언제인지 물었으면 두 번), 조심할 때 한 번만 골라요. ${TIMES_KO} 대답을 기다리는 사람에게는 결혼할 해가 아니라 이야기하기 좋은 때를 말해요.`,
-    `From PICKED BY THE CALCULATION, if it is there, take one good time for what they asked (two if they asked when) and one careful one, each ${TIMES_EN} No wedding years for somebody still waiting for an answer, only a good time to talk.`
+    `때는 '계산이 고른 때'가 있으면 거기서 묻는 일에 맞는 좋은 때와 조심할 때를 한 번씩만 골라요(물은 쪽은 두 번까지). ${TIMES_KO} 대답을 기다리는 사람에게는 결혼할 해가 아니라 이야기하기 좋은 때를 말해요.`,
+    `From PICKED BY THE CALCULATION, if it is there, take one good time and one careful one for what they asked (two of the kind they ask for), each ${TIMES_EN} No wedding years for somebody still waiting for an answer, only a good time to talk.`
   ),
   SOON,
   DECIDE,
-  join(NO_POETRY, PLAIN[mode]),
+  NO_POETRY,
   bi(`어느 커플에게나 맞는 말은 지워요. ${HONEST_KO}`, `Cut what fits any couple. ${HONEST_EN}`),
   bi(
-    `제목과 이어지는 문단으로 표 없이 2,000~3,000자, 자세히는 3,500자예요. 목록은 조건에만 써요. 끝은 며칠 안에 할, 날짜를 붙인 작은 일 딱 하나예요.`,
-    `Short headings, connected paragraphs, no tables; lists only for conditions. 600-850 words (1,000 for detail). End with one small thing to do alone in the next few days, the only dated task.`
+    `제목과 이어지는 문단으로 표 없이 1,700~2,400자, 자세히는 3,000자예요. 목록은 조건에만 써요. 끝은 며칠 안에 할, 날짜를 붙인 작은 일 딱 하나예요.`,
+    `Short headings, connected paragraphs, no tables; lists only for conditions. 500-700 words (900 for detail). End with one small thing to do alone in the next few days, the only dated task.`
   ),
   FOLLOW_UP,
 ]

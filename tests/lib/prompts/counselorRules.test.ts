@@ -193,20 +193,28 @@ describe('the rule text stays short', () => {
     }
   })
   it('the example keeps the rules it stands next to', () => {
-    // 글자 이름은 많아야 둘, 때를 되풀이하는 맺음 목록 없음, 지난 해를 하나 물음, 비유 없음.
+    // 글자 이름은 많아야 둘이고 어떤 사람인지 푸는 문단에만, 때를 되풀이하는 맺음 목록 없음, 지난 해는 물음으로
+    // 끝남(물러서는 말 없음), 비유 없음.
     const LETTER = {
       ko: /[갑을병정무기경신임계][목화토금수]|[자축인묘진사오미신유술해][목화토금수]/g,
       en: /\b(?:yin|yang) (?:wood|fire|earth|metal|water)\b|\bthe (?:Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/g,
     }
     const PAST = {
-      ko: /그때[^.?]*나요\?.*(?:기억을 믿으세요|두 분 말이 맞아요)/,
-      en: /Did you[^?]*then\?.*(?:trust that and not me|you're right and I'm not)/,
+      ko: /그때[^.?]*나요\?$/m,
+      en: /Did you[^?]*then\?$/m,
+    }
+    const CHART = {
+      ko: /[갑을병정무기경신임계][목화토금수]|배우자 자리|태양|토성|금성|목성|화성|자리에 있/,
+      en: /\b(?:yin|yang) |\bseat\b|Saturn|Jupiter|Venus|Mars|\bSun\b|\bMoon\b/,
     }
     for (const { who, mode, lang, text } of EXAMPLES) {
       const name = `${who} ${mode} ${lang}`
       expect(new Set(text.match(LETTER[lang]) ?? []).size, name).toBeLessThanOrEqual(2)
       expect(text, name).not.toMatch(/^- /m)
       expect(text, name).toMatch(PAST[lang])
+      // 해와 때는 뜻만 말한다 — 날짜가 든 줄에 글자도 행성도 없다.
+      for (const line of text.split('\n').filter((l) => /\b(?:19|20)\d\d/.test(l)))
+        expect(line, name).not.toMatch(CHART[lang])
       expect(poeticHit(text, lang), name).toBeNull()
       expect(text, name).not.toMatch(/이번 주|this week|내년|next year|[一-龥☌□△]/)
     }
@@ -214,7 +222,7 @@ describe('the rule text stays short', () => {
   it('neither the rules nor the examples hand out a phrase that would come back in every answer', () => {
     // 이 말들은 규칙과 본보기에서 답으로 글자 그대로 옮겨져, 두 번째 답부터 서식처럼 읽혔다.
     const STOCK =
-      /기억이 먼저|둘을 합치면|차트가 아니라 [^ ]*상식|적 없으세요|memor(?:y|ies) outranks?|put (?:the two |them )?together[,:]|common sense, not your chart/i
+      /기억이 먼저|기억을 믿|둘을 합치면|상식이|적 없으세요|memor(?:y|ies) outranks?|trust that and not me|put (?:the two |them )?together[,:]|common sense/i
     for (const { who, mode, lang, text } of CASES)
       expect(text, `${who} ${mode} ${lang}`).not.toMatch(STOCK)
   })
@@ -231,7 +239,10 @@ describe('what an answer must do', () => {
       'picked times only if they are there': /'계산이 고른 때'가 있으면 거기서/,
       'own dates stay out of careful times': /정해 주는 날짜는 자료의 조심할 때를 피하고/,
       'one fact that would change the answer': /답이 바뀔 사정 하나/,
-      'one past year to check': /지난 해도 하나, 무슨 일이 있었을지 콕 집어 묻고/,
+      'a past year only when it explains the trouble, with no excuse after it':
+        /지난 해는 이 일을 설명할 때만 하나, 무슨 일이 있었을지 콕 집어 묻고 물러서는 말은 안 붙여요/,
+      'chart words only where the person is described': /차트의 말은 어떤 사람인지 풀 때만 쓰고/,
+      'no count in matters of the heart': /사랑은 세지 말고 지켜볼 것 두 가지/,
       'one dated task at the end': /날짜를 붙인 작은 일 딱 하나/,
       'a follow-up keeps the plan and adds something':
         /이어지는 질문에는 .*앞에서 정한 순서와 날짜, 조심할 때를 지키며.*새 이야기를 하나 이상/,
@@ -245,11 +256,28 @@ describe('what an answer must do', () => {
       'picked times only if they are there': /from PICKED BY THE CALCULATION,? if it is there/i,
       'own dates stay out of careful times': /Dates you set avoid every careful time in the notes/,
       'one fact that would change the answer': /the one fact that would change your answer/,
-      'one past year to check': /Ask whether one named thing happened in one past year/,
+      'a past year only when it explains the trouble, with no excuse after it':
+        /Only if a past year explains it, ask whether one named thing happened then, no excuse after/,
+      'chart words only where the person is described':
+        /Chart words only where you say who they are/,
+      'no count in matters of the heart': /in love: two signs to watch, no count/,
       'one dated task at the end': /the only dated task/,
       'a follow-up keeps the plan and adds something':
         /Follow-ups: .*true to the order, dates and careful times already given.*something new from the notes/,
       'reactions and what to say': /two or three likely reactions and what to say to each/,
+    },
+  }
+  /** 혼자 묻는 사람에게만 — 무서운 일은 위로가 먼저고, 보낼 글은 맨 위에 온다. */
+  const ALONE: Record<PromptLang, Record<string, RegExp>> = {
+    ko: {
+      'somebody scared: comfort first, no quiz, no careful date':
+        /무섭거나 슬픈 일은 위로가 먼저고, 지난 해와 조심할 때는 빼요/,
+      'a message to send right after the answer': /보낼 글은 바로 이어 통째로 써요/,
+    },
+    en: {
+      'somebody scared: comfort first, no quiz, no careful date':
+        /Scared or grieving: "I'm sorry" first, no past years, no careful dates/,
+      'a message to send right after the answer': /then any message they need to send, in full/,
     },
   }
   const COUPLE: Record<PromptLang, Record<string, RegExp>> = {
@@ -280,6 +308,8 @@ describe('what an answer must do', () => {
       ).toHaveLength(1)
     for (const [name, re] of Object.entries(COUPLE[c.lang]))
       expect(re.test(rules), name).toBe(c.who === 'couple')
+    for (const [name, re] of Object.entries(ALONE[c.lang]))
+      expect(re.test(rules), name).toBe(c.who === 'destiny')
   })
   it('at most two letter names; without saju, planets and signs are counted instead', () => {
     for (const c of CASES) {
