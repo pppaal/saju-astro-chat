@@ -1264,6 +1264,11 @@
   color: rgba(229, 231, 240, 0.78);
 }
 
+.homeAboutLine p {
+  margin: 0 0 0.3rem;
+  text-wrap: pretty;
+}
+
 .homeAboutLine a {
   color: inherit;
   text-decoration: underline;

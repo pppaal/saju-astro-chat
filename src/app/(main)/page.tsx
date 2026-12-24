@@ -6,7 +6,7 @@ import { FounderLine } from '@/components/seo/FounderLine'
 import { generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import { founder } from '@/lib/config/founder'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
-import { ABOUT_LINK, HOME_DESCRIPTION, HOME_TITLE } from '@/lib/seo/siteText'
+import { ABOUT_LINK, COMPANY_DESCRIPTION, HOME_DESCRIPTION, HOME_TITLE } from '@/lib/seo/siteText'
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -68,13 +68,17 @@ export default async function MainPage() {
       initialMessages={messages}
       yearOpen={isYearReportEnabled()}
       aboutLine={
-        founder ? (
-          <FounderLine locale={locale} />
-        ) : (
-          <Link href="/about" prefetch={false}>
-            {ABOUT_LINK[locale]}
-          </Link>
-        )
+        <>
+          {/* The headline above doesn't say what the site is. This sentence does, with the name both ways. */}
+          <p>{COMPANY_DESCRIPTION[locale]}</p>
+          {founder ? (
+            <FounderLine locale={locale} />
+          ) : (
+            <Link href="/about" prefetch={false}>
+              {ABOUT_LINK[locale]}
+            </Link>
+          )}
+        </>
       }
     />
   )

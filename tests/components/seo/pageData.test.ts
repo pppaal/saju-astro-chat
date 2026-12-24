@@ -43,6 +43,11 @@ describe('the name', () => {
     }
   })
 
+  it('comes with the sentence about us once, though both blocks stand on every page', () => {
+    expect(company.description).toBe(COMPANY_DESCRIPTION.en)
+    expect(site).not.toHaveProperty('description')
+  })
+
   it('fits the space that search results give', () => {
     expect(HOME_TITLE.en.length).toBeLessThanOrEqual(60)
     expect(HOME_DESCRIPTION.en.length).toBeLessThanOrEqual(155)

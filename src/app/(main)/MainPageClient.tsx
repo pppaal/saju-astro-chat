@@ -43,7 +43,7 @@ interface MainPageClientProps {
   /** /2027 무료 미리보기 항목 노출 — 서버(page.tsx)가 판매 플래그(isYearReportEnabled)를 읽어 넘긴다.
    *  꺼지면 그 페이지가 404 라 항목도 뺀다. 기본 false(플래그를 모르면 숨김). */
   yearOpen?: boolean
-  /** 우리가 누구인지 한 줄. 서버(page.tsx)가 넘긴다 — 창업자 이름이 채워지면 FounderLine, 그 전엔 /about 링크.
+  /** 이 사이트가 무엇인지 한 문장과 그 아래 한 줄(창업자 이름이 채워지면 FounderLine, 그 전엔 /about 링크). 서버(page.tsx)가 넘긴다.
    *  목록의 마지막 줄로 그린다: 이 컴포넌트 밖에 두면 데스크톱 한 화면(고정 레이아웃) 뒤에 가려 못 읽는다. */
   aboutLine?: ReactNode
 }

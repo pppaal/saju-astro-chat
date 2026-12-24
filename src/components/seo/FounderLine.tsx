@@ -16,6 +16,8 @@ const siteOf = (href: string) => href.replace(/^https?:\/\/(www\.)?/, '').split(
  * Without `full`: one line with a link to /about, for the home page.
  * With `full`: also the line about the person, the photo and the links. For /about, inside the part that has
  * the id "founder".
+ *
+ * Both pages say our name both ways in a sentence before this one, so this one doesn't repeat it.
  */
 export function FounderLine({
   locale,
@@ -53,10 +55,7 @@ export function FounderLine({
           </>
         ) : (
           <>
-            {/* The first sentence of /about already has the name both ways. */}
-            {full
-              ? 'DestinyPal was founded by '
-              : 'DestinyPal (also written Destiny Pal) was founded by '}
+            {'DestinyPal was founded by '}
             {name}
             {'.'}
           </>

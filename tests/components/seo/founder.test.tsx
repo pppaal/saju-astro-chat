@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Founder } from '@/lib/config/founder'
+import { COMPANY_DESCRIPTION } from '@/lib/seo/siteText'
 
 const TEST_PERSON: Founder = {
   name: 'Test Person',
@@ -71,10 +72,11 @@ describe('while nobody is named', () => {
     }
   })
 
-  it('the home page shows a plain link to /about instead, with our name both ways', async () => {
+  it('the home page says what the site is, with our name both ways, and links to /about', async () => {
     expect(await homePage(null)).toBe(
-      '<main><a href="/about">About DestinyPal (also written Destiny Pal)</a></main>'
+      `<main><p>${COMPANY_DESCRIPTION.en}</p><a href="/about">About DestinyPal</a></main>`
     )
+    expect(COMPANY_DESCRIPTION.en).toMatch(/^DestinyPal \(also written Destiny Pal\) /)
   })
 })
 
@@ -83,7 +85,7 @@ describe('once a person is named', () => {
     const { FounderLine } = await load(TEST_PERSON)
     const html = renderToStaticMarkup(<FounderLine locale="en" />)
     const { text, data } = parts(html)
-    expect(text).toBe('DestinyPal (also written Destiny Pal) was founded by Test Person.')
+    expect(text).toBe('DestinyPal was founded by Test Person.')
     expect(html).toContain('href="/about#founder"')
     expect(data['@type']).toBe('Organization')
     expect(data['@id']).toMatch(/\/#organization$/)
@@ -98,7 +100,7 @@ describe('once a person is named', () => {
     const html = await homePage(TEST_PERSON)
     expect(html).toMatch(/^<main>.*<\/main>$/)
     expect(parts(html).text).toBe(
-      'DestinyPal (also written Destiny Pal) was founded by Test Person.'
+      `${COMPANY_DESCRIPTION.en} DestinyPal was founded by Test Person.`
     )
   })
 

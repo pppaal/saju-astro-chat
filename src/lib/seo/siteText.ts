@@ -14,9 +14,12 @@ export const SITE_NAME = 'DestinyPal'
 /** Other ways to write the name. Google wants the same list in the site data and in the company data. */
 export const SITE_OTHER_NAMES: readonly string[] = ['Destiny Pal', 'destinypal.com']
 
+/** What the two plain share pictures show (public/og-card-v2.png, public/og-image.png): the logo and the name. */
+export const LOGO_PICTURE_ALT = `${SITE_NAME} logo`
+
 export const HOME_TITLE: Pair = {
-  en: 'DestinyPal: Free Calendar from Korean & Western Astrology',
-  ko: 'DestinyPal: 사주와 서양 점성술로 보는 무료 운세 달력',
+  en: 'DestinyPal: Free Calendar of Your Good Days, by Birth Date',
+  ko: 'DestinyPal: 생년월일로 보는 좋은 날 달력, 무료',
 }
 
 export const HOME_DESCRIPTION: Pair = {
@@ -24,13 +27,13 @@ export const HOME_DESCRIPTION: Pair = {
   ko: 'Destiny Pal은 생년월일로 좋은 날과 쉬어 갈 날을 짚어 드려요. 한국 사주와 서양 점성술로 봐요. 달력은 무료이고 로그인은 필요 없어요.',
 }
 
-/** The one line on the home page that shows the name both ways. It leads to /about. */
+/** The link to /about under that sentence on the home page. */
 export const ABOUT_LINK: Pair = {
-  en: 'About DestinyPal (also written Destiny Pal)',
-  ko: 'DestinyPal 소개 (Destiny Pal로도 써요)',
+  en: 'About DestinyPal',
+  ko: 'DestinyPal 소개',
 }
 
-/** What DestinyPal is, in one sentence. */
+/** What DestinyPal is, in one sentence, with the name both ways. People read it on the home page. */
 export const COMPANY_DESCRIPTION: Pair = {
   en: 'DestinyPal (also written Destiny Pal) works out your good days and take-it-easy days from your birth date, by Korean saju and Western astrology.',
   ko: 'DestinyPal(Destiny Pal로도 써요)은 생년월일로 좋은 날과 쉬어 갈 날을 찾아 드려요. 한국 사주와 서양 점성술로 봐요.',

@@ -12,7 +12,7 @@ import { ConsentBanner } from '@/components/consent/ConsentBanner'
 
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd } from '@/components/seo/SEO'
-import { HOME_DESCRIPTION, HOME_TITLE } from '@/lib/seo/siteText'
+import { HOME_DESCRIPTION, HOME_TITLE, LOGO_PICTURE_ALT } from '@/lib/seo/siteText'
 import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics'
 import { MicrosoftClarity } from '@/components/analytics/MicrosoftClarity'
 import { VisitorBeacon } from '@/components/analytics/VisitorBeacon'
@@ -170,7 +170,7 @@ export const metadata: Metadata = {
         url: '/og-card-v2.png',
         width: 1200,
         height: 630,
-        alt: HOME_TITLE.en,
+        alt: LOGO_PICTURE_ALT,
       },
     ],
   },
@@ -213,7 +213,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // 로케일 스위치를 거친다 — 영어 전용(KO_ENABLED=false) 중엔 x-locale 과 무관하게 'en'.
   const serverLocale = enabledLocale(headersList.get('x-locale'))
 
-  const websiteJsonLd = generateJsonLd({ type: 'WebSite', locale: serverLocale })
+  const websiteJsonLd = generateJsonLd({ type: 'WebSite' })
   const organizationJsonLd = generateJsonLd({ type: 'Organization', locale: serverLocale })
 
   return (
