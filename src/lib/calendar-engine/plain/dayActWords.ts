@@ -164,7 +164,7 @@ export const DO_LINES: Table<ActTopic> = {
       ['Say yes when somebody offers a hand.', '누가 도와준다고 하면 그러라고 하세요.'],
       ['Ask a friend, “Who do you know who…?”', '“혹시 아는 사람 있어?” 하고 물어보세요.'],
       ['Tell someone what you’re looking for.', '무엇을 찾고 있는지 누군가에게 말하세요.'],
-      ['Let someone else carry half of it.', '절반은 다른 사람에게 맡기세요.'],
+      ['Hand half of your list to someone else.', '할 일 절반은 다른 사람에게 맡기세요.'],
     ],
     free: [
       ['Get someone to help you with the heavy thing.', '무거운 건 같이 들자고 하세요.'],
@@ -215,9 +215,12 @@ export const DO_LINES: Table<ActTopic> = {
   learn: {
     week: [
       ['Read ten pages, phone in another room.', '휴대폰은 딴 방에 두고 열 쪽만 읽으세요.'],
-      ['Ask somebody older how they did it.', '어떻게 했는지 나이 많은 분께 물어보세요.'],
+      [
+        'Ask somebody older how they got started.',
+        '처음에 어떻게 시작했는지 나이 많은 분께 물어보세요.',
+      ],
       ['Let somebody make you dinner.', '누가 차려 주는 저녁을 드세요.'],
-      ['Watch someone do it, then try it once.', '누가 하는 걸 한 번 보고 따라 해 보세요.'],
+      ['Watch a how-to video, then try it once.', '방법 영상을 하나 보고 따라 해 보세요.'],
       ['Look up the word you always pretend to know.', '아는 척하던 그 말을 찾아보세요.'],
       ['Write down one thing you didn’t know.', '몰랐던 것 하나를 적어 두세요.'],
     ],
@@ -410,7 +413,7 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
       ['Don’t ask five people the same question.', '같은 질문을 다섯 사람에게 하지 마세요.'],
       ['Don’t read one more review. Pick one.', '후기는 그만 읽고 하나 고르세요.'],
       ['Don’t wait until you feel ready.', '준비됐다고 느낄 때까지 기다리지 마세요.'],
-      ['Don’t go over it again in bed.', '누워서 같은 생각을 또 하지 마세요.'],
+      ['Don’t lie in bed going over the same thing.', '누워서 같은 생각을 또 하지 마세요.'],
       ['Don’t reread what you already sent.', '이미 보낸 글을 다시 읽지 마세요.'],
       ['Don’t write another list of pros and cons.', '장단점 목록을 또 만들지 마세요.'],
     ],
@@ -431,7 +434,7 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
   // "…can mean rivals."
   friends: {
     week: [
-      ['Don’t turn it into a contest.', '경쟁으로 만들지 마세요.'],
+      ['Don’t turn a chat into a contest.', '얘기를 경쟁으로 만들지 마세요.'],
       ['Don’t say yes just to keep up with others.', '남들 따라서 하겠다고 하지 마세요.'],
       ['Don’t answer a friend’s story with a bigger one.', '친구 얘기에 더 센 얘기로 받지 마세요.'],
       ['Don’t compare. Close the app.', '비교하지 마세요. 앱을 닫으세요.'],
@@ -517,7 +520,7 @@ export const BEST_LINES: Table<ActTopic> = {
   },
   making: {
     week: [
-      ['Start the big one you keep talking about.', '말로만 하던 그 큰 걸 시작하세요.'],
+      ['Start the big project you keep talking about.', '말로만 하던 그 큰 프로젝트를 시작하세요.'],
       [
         'Put your work out there, with your name on it.',
         '내가 만든 걸 내 이름을 걸고 내놓으세요.',
@@ -526,7 +529,7 @@ export const BEST_LINES: Table<ActTopic> = {
       ['Enter your project for something real.', '내가 만든 걸로 진짜 무대에 지원하세요.'],
     ],
     free: [
-      ['Start the big one you keep talking about.', '말로만 하던 그 큰 걸 시작하세요.'],
+      ['Start the big project you keep talking about.', '말로만 하던 그 큰 프로젝트를 시작하세요.'],
       ['Show your project to the whole room.', '모인 사람 모두에게 내 프로젝트를 보여 주세요.'],
       [
         'Give the whole day to the thing you love making.',

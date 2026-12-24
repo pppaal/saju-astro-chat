@@ -94,7 +94,7 @@
           "topic": "work"
         },
         "2 do": {
-          "text": "Let someone else carry half of it.",
+          "text": "Hand half of your list to someone else.",
           "why": "The Rooster is one of your two helper animals.",
           "topic": "help"
         }
@@ -596,7 +596,7 @@
           "topic": "work"
         },
         "2 do": {
-          "text": "절반은 다른 사람에게 맡기세요.",
+          "text": "할 일 절반은 다른 사람에게 맡기세요.",
           "why": "닭은 나를 돕는 동물 둘 가운데 하나예요.",
           "topic": "help"
         }
