@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import type { SiteLocale } from '@/components/site/links'
 import type { CoupleReport, Who } from '@/lib/compatibility/coupleReport/types'
-import { lineAbout } from './lineAbout'
 import css from './report.module.css'
 import { tickable } from './ReportBody'
 import { COUPLE_WORDS } from './words'
@@ -30,7 +29,7 @@ export function TicksBox({
   )
 }
 
-/** Side by side what both ticked and what only one did, in the words of the lines about the reader. */
+/** Side by side what both ticked and what only one did: the whole lines, as they were ticked. */
 export function BothTicks({
   report,
   locale,
@@ -46,7 +45,6 @@ export function BothTicks({
 }) {
   const w = COUPLE_WORDS[locale].shared
   const sender = report.people[reader === 0 ? 1 : 0].label[locale]
-  const me = report.people[reader].label[locale]
   const groups = [
     { who: w.both, has: (id: string) => mine.includes(id) && theirs.includes(id) },
     { who: w.onlyOne(sender), has: (id: string) => !mine.includes(id) && theirs.includes(id) },
@@ -61,7 +59,7 @@ export function BothTicks({
               <div key={who}>
                 <dt>{who}</dt>
                 {lines.map(({ id, text }) => (
-                  <dd key={id}>{lineAbout(text[locale], me)}</dd>
+                  <dd key={id}>{text[locale]}</dd>
                 ))}
               </div>
             )

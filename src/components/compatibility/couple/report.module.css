@@ -156,8 +156,7 @@
   margin-left: -16px;
 }
 
-.send > p,
-.small {
+.send > p {
   color: var(--site-ink-3);
   font-size: var(--site-text-small);
   line-height: 1.45;
@@ -268,7 +267,7 @@
 }
 
 .rows > * {
-  padding-block: var(--site-gap-5);
+  padding-block: var(--site-gap-4);
   border-top: var(--site-line-thin);
 }
 
@@ -404,12 +403,6 @@
   font-size: var(--site-text-small);
 }
 
-.end > p:first-of-type {
-  color: var(--site-ink-2);
-  font-size: var(--site-text-small);
-  font-weight: 600;
-}
-
 /* What is said and heard as a picture, small enough to see all of it with its button. */
 .argumentPicture {
   display: grid;
@@ -447,6 +440,18 @@
 
 .argumentPicture p {
   margin-top: var(--site-gap-2);
+}
+
+/* The headline takes the same place as the argument did. */
+.report .headlinePicture {
+  margin-top: var(--site-gap-5);
+}
+
+/* The other size and the other picture, side by side where there is room. */
+.others {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 /* How many are right, and what to do with it. */
@@ -496,7 +501,7 @@
   max-width: 30rem;
 }
 
-.note > p:first-child {
+.note > p:first-child:not(.outgoing) {
   color: var(--site-ink-2);
   font-size: var(--site-text-small);
 }
@@ -798,7 +803,7 @@
   }
 
   .rows > :first-child {
-    padding-top: var(--site-gap-5);
+    padding-top: var(--site-gap-4);
     border-top: var(--site-line-thin);
   }
 }

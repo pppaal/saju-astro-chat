@@ -275,6 +275,10 @@ export const DATING: CoupleReport = {
           'Ethan says, “No worries,” and thinks about it for a week.',
           '이선 님은 “괜찮아” 해 놓고 일주일 동안 생각해요.'
         ),
+        tell: bi(
+          'If Ethan answers with a full stop, call.',
+          '이선 님이 마침표만 찍어 보내면 전화해 보세요.'
+        ),
         say: bi('I said no worries. I had one.', '괜찮다고 했는데, 사실 하나 있었어.'),
       },
       {
@@ -283,6 +287,7 @@ export const DATING: CoupleReport = {
           'Maya goes quiet and hopes you’ll ask.',
           '마야 님은 조용해져요. 물어봐 주길 바라면서요.'
         ),
+        tell: bi('No photo of lunch? Ask.', '점심 사진이 안 오면 물어보세요.'),
         say: bi('That one hurt. Can I tell you why?', '그 말은 서운했어. 왜 그런지 말해도 돼?'),
       },
     ],

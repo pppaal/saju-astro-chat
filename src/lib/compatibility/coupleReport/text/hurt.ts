@@ -173,20 +173,34 @@ export const HURT: Readonly<
   },
 }
 
-/** One reason for both, in everyday words. The signs stand one tap away. */
-export const WHY_HURT: Row = [
-  'Why: Mars is how somebody gets mad, Mercury is how they say it.',
-  '근거: 화성은 어떻게 화내는지, 수성은 그걸 어떻게 말하는지예요.',
-]
+/** {K} and {L}: the kind of sign Mars stands in, from SIGN_KIND. The signs themselves are one tap away. */
+export const WHY_HURT = {
+  two: [
+    'Why: Mars, the planet of temper, is in {K} for {A} and in {L} for {B}.',
+    '근거: 욱하는 마음의 별 화성이 {A}은 {K}, {B}은 {L}에 있어요.',
+  ],
+  same: [
+    'Why: Mars, the planet of temper, is in {K} for both of you.',
+    '근거: 욱하는 마음의 별 화성이 두 사람 다 {K}에 있어요.',
+  ],
+} as const satisfies Record<string, Row>
+
+export const SIGN_KIND: Readonly<Record<SkyElement, Row>> = {
+  fire: ['a fire sign', '불의 별자리'],
+  earth: ['an earth sign', '흙의 별자리'],
+  air: ['an air sign', '공기의 별자리'],
+  water: ['a water sign', '물의 별자리'],
+}
+
 export const HOW_HURT = {
   /** {S} and {T}: Mars and Mercury of {A}. {U} and {V}: of {B}. */
   both: [
-    '{A} has Mars in {S} and Mercury in {T}. {B} has Mars in {U} and Mercury in {V}. Fire and air signs are quick, earth and water signs take longer.',
-    '{A}은 화성이 {S}, 수성이 {T}예요. {B}은 화성이 {U}, 수성이 {V}예요. 불과 공기의 별자리는 빠르고, 흙과 물의 별자리는 오래 걸려요.',
+    'Mars is how somebody gets mad, Mercury is how they say it. {A} has Mars in {S} and Mercury in {T}. {B} has Mars in {U} and Mercury in {V}. Fire and air signs are quick, earth and water signs take longer.',
+    '화성은 화내는 법, 수성은 말하는 법이에요. {A}은 화성이 {S}, 수성이 {T}예요. {B}은 화성이 {U}, 수성이 {V}예요. 불과 공기의 별자리는 빠르고, 흙과 물의 별자리는 오래 걸려요.',
   ],
   /** Mercury changed signs on one of the birthdays. */
   mars: [
-    '{A} has Mars in {S}, {B} in {U}. Fire and air signs are quick, earth and water signs take longer.',
-    '화성이 {A}은 {S}, {B}은 {U}예요. 불과 공기의 별자리는 빠르고, 흙과 물의 별자리는 오래 걸려요.',
+    'Mars is how somebody gets mad. {A} has Mars in {S}. {B} has Mars in {U}. Fire and air signs are quick, earth and water signs take longer.',
+    '화성은 화내는 법이에요. {A}은 화성이 {S}, {B}은 화성이 {U}예요. 불과 공기의 별자리는 빠르고, 흙과 물의 별자리는 오래 걸려요.',
   ],
 } as const satisfies Record<string, Row>

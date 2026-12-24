@@ -60,11 +60,6 @@ export const COUPLE_NOTICES = {
     en: 'Anyone with the link can read this for 90 days. No name is in it.',
     ko: '링크가 있는 사람은 누구나 90일 동안 이 글을 읽을 수 있어요. 이름은 들어가지 않아요.',
   },
-  /** Under the other buttons of the same page, after one of the sentences above. */
-  linkAgain: {
-    en: 'Anyone with the link can read it for 90 days.',
-    ko: '링크가 있는 사람은 누구나 90일 동안 읽을 수 있어요.',
-  },
   /** Invite window, right above "Make the link". Pressing the button is the yes. */
   invite: {
     en: 'We keep your first name, birthday and anything else you typed for 90 days, so they only add theirs. They see your name and the reading. We don’t show your birthday, but it can be worked out from the reading.',

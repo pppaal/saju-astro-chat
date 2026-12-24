@@ -65,8 +65,9 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
     ...(hurt
       ? [
           { part: 'hurt.title', text: hurt.title },
-          ...hurt.cards.flatMap(({ text, say }) => [
+          ...hurt.cards.flatMap(({ text, tell, say }) => [
             { part: 'hurt', text },
+            ...(tell ? [{ part: 'hurt.tell', text: tell }] : []),
             { part: 'hurt.say', text: say },
           ]),
           ...whyOf('hurt', hurt.why),

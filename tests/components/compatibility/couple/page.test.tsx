@@ -391,14 +391,24 @@ describe('the report', () => {
       const part = screen.getByText(text).closest('details:not([class*="reason"])')
       return part ? part.querySelector('summary')?.textContent : null
     }
-    expect(folded(DATING_DATES.months!.items[0].text.en)).toBe(DATING_DATES.months!.title.en)
+    expect(folded(DATING_DATES.months!.items[0].text.en)).toBe('Later dates')
     expect(folded(DATING.basis.method.en)).toBe('Where this comes from')
     expect(folded(DATING.week[0].text.en)).toBeNull()
-    expect(folded('What ends it')).toBeNull()
-    expect(folded(DATING.hurt!.cards[0].text.en)).toBeNull()
+    expect(
+      folded(COUPLE_WORDS.en.endsIt(DATING.people[DATING.argument!.end!.speaker].label.en))
+    ).toBeNull()
+    expect(folded(DATING.hurt!.cards[1].text.en)).toBeNull()
   })
 
-  it('has three dates at once and the rest under “Later dates”', async () => {
+  it('says how one can tell only about the other one', async () => {
+    const page = await read()
+    const [ethan, maya] = DATING.hurt!.cards
+    expect(page.container.textContent).toContain(`${ethan.text.en} ${ethan.tell!.en}`)
+    expect(page.container.textContent).toContain(maya.text.en)
+    expect(page.container.textContent).not.toContain(maya.tell!.en)
+  })
+
+  it('has two dates at once and the rest under “Later dates”', async () => {
     const [day] = DATING_DATES.days!
     const days = [4, 5, 6, 7, 8].map((date) => ({
       ...day,
@@ -414,7 +424,7 @@ describe('the report', () => {
     expect(days.map(({ label }) => later(label.en))).toEqual([
       null,
       null,
-      null,
+      'Later dates',
       'Later dates',
       'Later dates',
     ])
@@ -551,22 +561,20 @@ describe('sending it', () => {
     expect(api.takeLinkBack).toHaveBeenCalledTimes(1)
   })
 
-  it('says once and exactly what the link shows, and shortly everywhere else', async () => {
+  it('says once and exactly what the link shows, with the rest one tap away', async () => {
     const says = (text: string | RegExp) => screen.queryAllByText(text).length
     const { linkKept } = COUPLE_WORDS.en
     const page = await read()
-    expect(says(linkKept.twoNames)).toBe(1)
-    expect(says(linkKept.again)).toBe(1)
-    // Everything else about the link is one tap away, and stands there.
     const more = screen.getByText(COUPLE_WORDS.en.linkMore).closest('details')!
+    const kept = more.querySelector('summary')!
+    expect(kept.textContent).toBe(`${linkKept.twoNames} ${COUPLE_WORDS.en.birthdaysInLink}`)
+    expect(page.container.textContent!.split('90 days').length - 1).toBe(1)
+    // Everything else about the link is one tap away, and stands there.
     expect(more.open).toBe(false)
-    expect(more.querySelector('summary')?.textContent).toBe(COUPLE_WORDS.en.birthdaysInLink)
-    fireEvent.click(lines()[0])
-    expect(says(linkKept.again)).toBe(1)
     page.unmount()
     sessionStorage.clear()
     await read({ ...DATING, people: DATING.people.map((one) => ({ ...one, name: null })) as never })
-    expect(says(linkKept.noName)).toBe(1)
+    expect(page.container.ownerDocument.body.textContent).toContain(linkKept.noName)
     expect(linkKept.noName).not.toMatch(/name/)
     expect(says(/first name|the name you typed/)).toBe(0)
   })
@@ -590,12 +598,13 @@ describe('sending it', () => {
     await read()
     expect(lines()).toHaveLength(5)
     expect(screen.queryByText(/of 5 right/)).toBeNull()
-    expect(screen.getByText(COUPLE_WORDS.en.sameList('Ethan'))).toBeTruthy()
+    expect(screen.queryByText(COUPLE_WORDS.en.sameList('Ethan'))).toBeNull()
     expect(await sends('Send this to Ethan')).toBe(`${DATING.messages.message.en}\n${LINK.url}`)
 
     fireEvent.click(lines()[0])
     fireEvent.click(lines()[3])
     expect(screen.getByText('2 of 5 right.')).toBeTruthy()
+    expect(screen.getByText(COUPLE_WORDS.en.sameList('Ethan'))).toBeTruthy()
     const [message, url] = (await sends('Ask Ethan how many')).split('\n')
     expect(message).toMatch(/^I ticked 2 of 5\. This has never met us/)
     // Behind the "#", where no server sees it.

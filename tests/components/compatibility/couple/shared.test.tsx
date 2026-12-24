@@ -7,7 +7,6 @@ vi.mock('next-auth/react', () => ({
   signIn: vi.fn(),
 }))
 
-import { lineAbout } from '@/components/compatibility/couple/lineAbout'
 import { tickable } from '@/components/compatibility/couple/ReportBody'
 import { asCoupleShare } from '@/components/compatibility/couple/shared'
 import { replyFor, SharedCoupleReport } from '@/components/compatibility/couple/SharedCoupleReport'
@@ -55,7 +54,7 @@ describe('what goes back into the chat', () => {
   it('quotes a line about the reader that only the sender ticked, once both have been seen', () => {
     const texting = report.week.findIndex(({ topic }) => topic === 'texting')
     const reply = replyFor(report, [ids[0]], { ...other, theirs: [ids[0], ids[texting]] }, 'en')
-    expect(reply).toMatch(/^I say 1 of 5\. You ticked “Ethan writes, .+” Explain\.$/)
+    expect(reply).toMatch(/^I say 1 of 5\. You ticked this one:\n.*Ethan writes, .+\nExplain\.$/)
     // Nothing to argue about: the count, as before.
     const same = replyFor(report, [ids[0]], { ...other, theirs: [ids[0]] }, 'en')
     expect(same).toBe('I read ours. 1 of 5 are true.')
@@ -141,8 +140,7 @@ describe('the ticks of the one who sent the link', () => {
     window.history.replaceState(null, '', address + ticks)
     return open(link, toFriend)
   }
-  /** What each line says about Ethan, who reads it. */
-  const about = tickable(DATING_LINK.report).map(({ text }) => lineAbout(text.en, 'Ethan'))
+  const about = tickable(DATING_LINK.report).map(({ text }) => text.en)
   const look = () => screen.queryByRole('button', { name: 'Show me Maya’s' })
 
   beforeEach(() => sessionStorage.clear())

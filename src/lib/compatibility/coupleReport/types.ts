@@ -325,8 +325,12 @@ export interface ArgumentEnd {
 /** How one person is when something hurts. Never that the other one hurts them. */
 export interface HurtCard {
   who: Who
-  /** The scene, and what it looks like on the phone when the sign of Mercury is sure. */
   text: Bi
+  /**
+   * What it looks like on this person's phone, for the other one. The page leaves it out on the card
+   * of the reader. Null when the sign of Mercury is not sure.
+   */
+  tell: Bi | null
   /** What this person can say then, without quotation marks. */
   say: Bi
 }

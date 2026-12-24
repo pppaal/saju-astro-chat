@@ -155,10 +155,10 @@ const en = {
   askHowMany: (other: string) => `Ask ${other} how many`,
   says: (name: string) => `${name} says`,
   hears: (name: string) => `${name} hears`,
-  endsIt: 'What ends it',
+  endsIt: (name: string) => `${name} can end it with`,
   canSay: (name: string) => `${name} can say`,
   note: 'One text to send',
-  noteTo: (name: string) => `From you to ${name}`,
+  noteTo: (name: string) => `One text for ${name}`,
   /** A friend reads it and is asked what to do. */
   noteBetween: (from: string, to: string) => `From ${from} to ${to}`,
   copy: 'Copy it',
@@ -195,7 +195,6 @@ const en = {
     noName: N.linkNoName.en as string,
     crush: N.linkCrush.en as string,
     crushNoName: N.linkCrushNoName.en as string,
-    again: N.linkAgain.en as string,
   },
   /** One tap away under it, and the question says what for. */
   birthdaysInLink: 'Can somebody work out our birthdays?',
@@ -255,9 +254,9 @@ const en = {
     share: 'Share this picture',
     save: 'Save this picture',
     note: 'No names, no birthdays on it.',
-    toStory: 'Make it story size',
-    toPost: 'Make it post size',
-    toHeadline: 'Use your headline instead',
+    toStory: 'Story size',
+    toPost: 'Post size',
+    toHeadline: 'Use your headline',
     failed: 'We couldn’t draw the picture on this phone. A screenshot of this part works, too.',
     alt: (says: string, hears: string) =>
       `A picture to share. One of us says: ${says} The other hears: ${hears}`,
@@ -266,7 +265,7 @@ const en = {
   /* ----------------------------------------------- the picture of the headline -- */
   picture: {
     title: 'Your picture',
-    toArgument: 'Use the argument instead',
+    toArgument: 'Use the argument',
     lead: 'For your story or feed. No birthdays on it.',
     story: 'Story',
     post: 'Post',
@@ -294,7 +293,7 @@ const en = {
     reply: 'Send it back',
     replyPlain: 'I read ours. Which ones did you tick?',
     replyDisputed: (n: number, m: number, line: string) =>
-      `I say ${n} of ${m}. You ticked “${line}” Explain.`,
+      `I say ${n} of ${m}. You ticked this one:\n${line}\nExplain.`,
     /** The sender's ticks came along behind the "#" of the address. */
     theirs: (sender: string) =>
       `${sender} went through the same list. Tick yours first, then look.`,
@@ -452,10 +451,10 @@ const ko: CoupleWords = {
   askHowMany: (other) => `${other}에게도 물어보기`,
   says: (name) => `${name}의 말`,
   hears: (name) => `${name}에게 들리는 말`,
-  endsIt: '이 말이면 끝나요',
+  endsIt: (name) => `${name}이 이 말을 하면 끝나요`,
   canSay: (name) => `${name}이 할 말`,
   note: '보낼 문자 한 통',
-  noteTo: (name) => `내가 ${name}에게`,
+  noteTo: (name) => `${name}에게 보낼 문자 한 통`,
   noteBetween: (from, to) => `${from}이 ${to}에게`,
   copy: '복사하기',
   copied: '복사했어요',
@@ -489,7 +488,6 @@ const ko: CoupleWords = {
     noName: N.linkNoName.ko,
     crush: N.linkCrush.ko,
     crushNoName: N.linkCrushNoName.ko,
-    again: N.linkAgain.ko,
   },
   birthdaysInLink: '생일을 알아낼 수도 있나요?',
   linkMore: N.linkMore.ko,
@@ -540,8 +538,8 @@ const ko: CoupleWords = {
     share: '이 그림 보내기',
     save: '이 그림 저장하기',
     note: '이름도 생일도 없어요.',
-    toStory: '스토리 크기로 바꾸기',
-    toPost: '게시물 크기로 바꾸기',
+    toStory: '스토리 크기',
+    toPost: '게시물 크기',
     toHeadline: '제목으로 만들기',
     failed: '이 휴대폰에서는 그림을 그리지 못했어요. 이 부분을 캡처해도 좋아요.',
     alt: (says, hears) =>
@@ -572,7 +570,7 @@ const ko: CoupleWords = {
     wrongDateLink: '맞는 생일 넣기',
     reply: '답장하기',
     replyPlain: '우리 거 읽었어. 넌 뭐 골랐어?',
-    replyDisputed: (n, m, line) => `난 ${m}개 중에 ${n}개. 너 “${line}” 이거 골랐더라. 설명해 봐.`,
+    replyDisputed: (n, m, line) => `난 ${m}개 중에 ${n}개. 너 이거 골랐더라.\n${line}\n설명해 봐.`,
     theirs: (sender) => `${sender}도 같은 목록을 봤어요. 먼저 내 것을 고르고, 그다음에 보세요.`,
     showTheirs: (sender) => `${sender} 것 보기`,
     both: '둘 다 고른 것',

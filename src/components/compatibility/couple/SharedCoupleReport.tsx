@@ -8,7 +8,6 @@ import { TextLink } from '@/components/site/TextLink'
 import { useToast } from '@/components/site/Toast'
 import type { StoredCoupleReport, Who } from '@/lib/compatibility/coupleReport/types'
 import { withShareUtm } from '@/lib/share/shareUtm'
-import { lineAbout } from './lineAbout'
 import { copy, hasShareSheet, share } from './outbox'
 import css from './report.module.css'
 import {
@@ -63,7 +62,7 @@ export function replyFor(
   if (!theirs || !name) return count
   const disputed = lines
     .filter(({ id }) => theirs.includes(id) && !mine.includes(id))
-    .map(({ text }) => lineAbout(text[locale], label[locale]))
+    .map(({ text }) => text[locale])
     .find((line) => line.includes(label[locale]))
   return disputed ? w.replyDisputed(mine.length, lines.length, disputed) : count
 }
@@ -157,7 +156,7 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
           ticks={ticks}
           tap={toFriend ? w.shared.friendTap : undefined}
         />
-        <WhereItHurts report={report} locale={locale} />
+        <WhereItHurts report={report} locale={locale} reader={reader} />
         <Arguing report={report} locale={locale} ticks={ticks} />
         {(ids.length > 0 || theirs) && (
           <TicksBox right={ids.length} of={lines.length} locale={locale}>

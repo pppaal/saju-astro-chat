@@ -48,16 +48,18 @@ export function ArgumentPicture({
             {picture.sheet ? w.share : w.save}
           </Button>
           <p>{w.note}</p>
-          <Button
-            kind="quiet"
-            compact
-            onClick={() => setFormat(format === 'post' ? 'story' : 'post')}
-          >
-            {format === 'post' ? w.toStory : w.toPost}
-          </Button>
-          <Button kind="quiet" compact onClick={onOther}>
-            {w.toHeadline}
-          </Button>
+          <div className={css.others}>
+            <Button
+              kind="quiet"
+              compact
+              onClick={() => setFormat(format === 'post' ? 'story' : 'post')}
+            >
+              {format === 'post' ? w.toStory : w.toPost}
+            </Button>
+            <Button kind="quiet" compact onClick={onOther}>
+              {w.toHeadline}
+            </Button>
+          </div>
         </div>
       )}
     </div>

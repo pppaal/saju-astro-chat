@@ -173,6 +173,15 @@ export function untrueReasons(couple: Couple, texts: ReportText[]): string[] {
       if (mercury && (!Mercury.signSure || Mercury.sign !== mercury)) bad(`Mercury in ${mercury}`)
       if (other && who(other).sky.Mars.sign !== theirs) bad(`Mars in ${theirs}`)
     }
+    // "Mars, the planet of temper, is in a fire sign for Alma and in an earth sign for Bruno"
+    for (const [, kind, of] of en.matchAll(
+      new RegExp(`in an? (fire|earth|air|water) sign for (${names}|both of you)`, 'g')
+    )) {
+      for (const person of of === 'both of you' ? couple.people : [who(of)]) {
+        const { sign, signSure } = person.sky.Mars
+        if (!signSure || elementOfSign(sign) !== kind) bad(`Mars is not in ${kind}`)
+      }
+    }
     // "Mars is in a quick sign for Alma and in a slow one for Bruno"
     for (const [, speed, of] of en.matchAll(
       new RegExp(`in a (quick|slow) (?:sign|one) for (${names}|both of you)`, 'g')

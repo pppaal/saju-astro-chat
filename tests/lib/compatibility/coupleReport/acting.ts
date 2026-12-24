@@ -128,22 +128,16 @@ export interface Shown extends Shows {
   text: string
 }
 
-/**
- * "It starts when ... .": what is inside, without the period. "Where it can hurt" has a scene and then
- * a line about the phone, so there every beginning of the text counts.
- */
-function scenesIn({ part, text: { en } }: ReportText): string[] {
+/** "It starts when ... .": what is inside, without the period. */
+function sceneIn({ text: { en } }: ReportText): string {
   const start = /^It starts when (.+)$/.exec(en)
-  if (start) return [start[1].replace(/([^”?])\.$/, '$1')]
-  if (part !== 'hurt') return [en]
-  const sentences = en.split(/(?<=[.?!]”?) /)
-  return sentences.map((_, i) => sentences.slice(0, i + 1).join(' '))
+  return start ? start[1].replace(/([^”?])\.$/, '$1') : en
 }
 
 /** What the report shows, one entry for each scene in which somebody is ahead or behind. */
 export function whoActs(report: CoupleReport): Shown[] {
   const shown = bodyOf(report)
-    .flatMap(scenesIn)
+    .map(sceneIn)
     .flatMap((text) =>
       SCENES.flatMap(({ about, sentence, holes, ...shows }) => {
         const { acts, waits, even, asks = [], careless, hopes, quiet, unsaid } = shows

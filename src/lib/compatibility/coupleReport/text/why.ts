@@ -653,8 +653,8 @@ export const WHY_ARGUMENT = {
 
 export const WHY_NOTES = {
   two: [
-    'Why: each text follows the other one’s Venus, the planet of what we like, {S} for {A} and {T} for {B}.',
-    '근거: 받는 사람의 금성, 좋아하는 것의 별로 골랐는데, {A}은 {S}, {B}은 {T}예요.',
+    'Why: Venus, the planet of what we like, is in {S} for {A} and in {T} for {B}.',
+    '근거: 좋아하는 것의 별 금성이 {A}은 {S}, {B}은 {T}에 있어요.',
   ],
   same: [
     'Why: Venus, the planet of what we like, is in {S} for both of you.',

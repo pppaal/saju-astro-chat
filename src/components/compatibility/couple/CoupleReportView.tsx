@@ -192,10 +192,9 @@ export function CoupleReportView({
                 {w.sendToFriend}
               </Button>
             )}
-            <p>{kept}</p>
             <details className={css.reason}>
               <summary>
-                <u>{w.birthdaysInLink}</u>
+                {kept} <u>{w.birthdaysInLink}</u>
               </summary>
               <p>{w.linkMore}</p>
             </details>
@@ -207,24 +206,25 @@ export function CoupleReportView({
         <InShortPart report={report} locale={locale} />
         <Pulls report={report} locale={locale} reader={report.you} />
         <Week report={report} locale={locale} ticks={crush ? null : ticks} />
-        <WhereItHurts report={report} locale={locale} />
+        <WhereItHurts report={report} locale={locale} reader={report.you} />
         <Arguing
           report={report}
           locale={locale}
           ticks={crush ? null : ticks}
           picture={argued && <PictureChoice report={report} argued={argued} locale={locale} />}
         />
-        {/* The only place after the first screen that sends it: where there is something to compare. */}
-        {!crush && (ticked.length > 0 || !under18) && (
+        {/* The only place after the first screen that sends it. With ticks there is something to compare. */}
+        {ticked.length > 0 ? (
           <TicksBox right={ticked.length} of={lines.length} locale={locale}>
             {!under18 && (
               <>
                 <p>{w.sameList(atStart(other))}</p>
-                {ticked.length > 0 ? sendTo(w.askHowMany(other)) : button}
-                {links.length === 0 && <p className={css.small}>{w.linkKept.again}</p>}
+                {sendTo(w.askHowMany(other))}
               </>
             )}
           </TicksBox>
+        ) : (
+          !crush && !under18 && <div className={css.send}>{button}</div>
         )}
         <Note report={report} locale={locale} reader={report.you} />
         <Dates
@@ -241,12 +241,7 @@ export function CoupleReportView({
             <PicturePart report={report} locale={locale} />
           </Section>
         )}
-        {crush && !under18 && (
-          <div className={`${css.send} ${css.again}`}>
-            {button}
-            <p>{w.linkKept.again}</p>
-          </div>
-        )}
+        {crush && !under18 && <div className={`${css.send} ${css.again}`}>{button}</div>}
 
         {/* Whoever came by a link does not have the other birthday, so there is no pair to hand over. */}
         {!('invite' in request.second) && (

@@ -88,7 +88,7 @@ export function PicturePart({
                 {w.save}
               </Button>
               {onOther && (
-                <Button kind="quiet" compact onClick={onOther}>
+                <Button kind="quiet" onClick={onOther}>
                   {w.toArgument}
                 </Button>
               )}

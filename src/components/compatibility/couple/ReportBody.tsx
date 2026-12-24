@@ -230,11 +230,10 @@ export function Arguing({
       </div>
       {/* A report stored before version 3 has two of them, for an argument that was told in another way. */}
       {argument.end && (
-        <div className={css.end}>
-          <h3 className={css.h3}>{w.endsIt}</h3>
-          <p>{w.canSay(name(argument.end.speaker))}</p>
+        <>
+          <h3 className={css.h3}>{w.endsIt(name(argument.end.speaker))}</h3>
           <p className={css.sentence}>{quoted(argument.end.say[locale])}</p>
-        </div>
+        </>
       )}
       <Reason why={argument.starts.why} locale={locale} />
       {picture}
@@ -243,16 +242,24 @@ export function Arguing({
 }
 
 /** How each of the two is when something hurts, and one sentence to say then. */
-export function WhereItHurts({ report: { hurt, people }, locale }: PartProps) {
+export function WhereItHurts({
+  report: { hurt, people },
+  locale,
+  reader,
+}: PartProps & { reader: Who | null }) {
   const w = COUPLE_WORDS[locale]
   // A report stored before this part existed has none.
   if (!hurt) return null
   return (
     <Section title={hurt.title[locale]}>
       <div className={css.cards}>
-        {hurt.cards.map(({ who, text, say }) => (
+        {hurt.cards.map(({ who, text, tell, say }) => (
           <div key={who} style={inColoursOf(people[who])}>
-            <p className={css.sentence}>{text[locale]}</p>
+            <p className={css.sentence}>
+              {text[locale]}
+              {/* How one can tell is for the other one. Nobody needs it about themselves. */}
+              {tell && who !== reader && ` ${tell[locale]}`}
+            </p>
             <b>{w.canSay(atStart(people[who].label[locale]))}</b>
             <p className={css.sentence}>{quoted(say[locale])}</p>
           </div>
@@ -275,9 +282,9 @@ export function Note({ report, locale, reader }: PartProps & { reader: Who | nul
   const text = note.text[locale]
   const [from, to] = [note.from, note.to].map((who) => report.people[who].label[locale])
   return (
-    <Section title={w.note}>
+    <Section title={asked ? w.note : w.noteTo(to)}>
       <div className={css.note}>
-        <p>{asked ? w.noteBetween(from, to) : w.noteTo(to)}</p>
+        {asked && <p>{w.noteBetween(from, to)}</p>}
         {asked ? <p className={css.outgoing}>{text}</p> : <Outgoing text={text} locale={locale} />}
       </div>
       {note.tease && <p>{note.tease[locale]}</p>}
@@ -292,7 +299,7 @@ const isAhead =
     to >= today
 
 /** So many days stand open. The rest waits under "Later dates". */
-const DAYS_AT_ONCE = 3
+const DAYS_AT_ONCE = 2
 
 /** The dates that are not over yet. A group without any is left out. */
 function ahead(group: DateGroup | null, today: IsoDate): DateGroup | null {
@@ -319,7 +326,7 @@ function Days({ days, locale }: { days: readonly MarkedDate[]; locale: SiteLocal
   )
 }
 
-/** Days or months with one reason for all. `quiet`: its title stands on the fold already. */
+/** Days or months with one reason for all. `quiet`: its title stands above it already. */
 function Group({
   group: { title, items, why },
   locale,
@@ -387,7 +394,8 @@ export function Dates({
   return (
     <Section title={title} lead={dates.none?.[locale]}>
       {days.length > 0 && <Days days={days.slice(0, DAYS_AT_ONCE)} locale={locale} />}
-      {good && <Group group={good} locale={locale} />}
+      {/* For a crush the headline of the part says it already. */}
+      {good && <Group group={good} locale={locale} quiet={crush} />}
       {months && days.length === 0 && <Group group={months} locale={locale} />}
       {days.length > 0 && (months || later.length > 0) && (
         <div className={css.folded}>

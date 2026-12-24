@@ -65,7 +65,7 @@ describe('the picture of the argument on the page', () => {
     expect(alt).toContain('Guess what you did.')
     expect(alt).not.toMatch(/Maya|Ethan|\d/)
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Make it story size' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Story size' }))
     })
     expect(drawPicture.mock.calls.at(-1)?.[0]).toBe('story')
   })
