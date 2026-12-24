@@ -200,7 +200,7 @@
         "name": "Water Dragon day",
         "mark": null,
         "1 leave": {
-          "text": "Don’t promise your family a date yet.",
+          "text": "Don’t rush into a promise to your family.",
           "why": "It’s a Dragon day. Your family sign is the Dog, and those two are opposites.",
           "short": "Your family sign is the Dog, and Dragon and Dog are opposites.",
           "topic": "home"
@@ -408,7 +408,7 @@
         "name": "Wood Snake day",
         "mark": null,
         "1 leave": {
-          "text": "Don’t make all the family plans alone.",
+          "text": "Don’t take things at home without asking.",
           "why": "It’s a Snake day. Your family sign is the Dog, and those two don’t get along.",
           "short": "Your family sign is the Dog, and Snake and Dog don’t get along.",
           "topic": "home"
@@ -702,7 +702,7 @@
         "name": "물 용의 날(壬辰)",
         "mark": null,
         "1 leave": {
-          "text": "가족에게 날짜를 벌써 약속하지 마세요.",
+          "text": "가족에게 급하게 약속부터 하지 마세요.",
           "why": "용의 날이에요. 내 사주에서 가족은 개 자리인데, 용과 개는 정반대예요.",
           "short": "내 사주에서 가족은 개 자리인데, 용과 개는 정반대예요.",
           "topic": "home"
@@ -910,7 +910,7 @@
         "name": "나무 뱀의 날(乙巳)",
         "mark": null,
         "1 leave": {
-          "text": "집안 계획을 혼자 다 떠안지 마세요.",
+          "text": "집에 있는 물건을 말없이 가져가지 마세요.",
           "why": "뱀의 날이에요. 내 사주에서 가족은 개 자리인데, 뱀과 개는 사이가 나빠요.",
           "short": "내 사주에서 가족은 개 자리인데, 뱀과 개는 사이가 나빠요.",
           "topic": "home"
