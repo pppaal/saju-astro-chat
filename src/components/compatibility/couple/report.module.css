@@ -168,7 +168,7 @@
 /* A pen line before every headline: the eye sees where one idea ends. */
 .report.report > section {
   margin-top: var(--site-gap-6);
-  padding-top: var(--site-gap-5);
+  padding-top: var(--site-gap-4);
   border-top: var(--site-line);
 }
 
@@ -427,18 +427,18 @@
   display: grid;
   justify-items: center;
   gap: var(--site-gap-4);
-  margin-top: var(--site-gap-5);
+  margin-top: var(--site-gap-4);
 }
 
 /* As high as it will be, so that nothing jumps when it is drawn. */
 .argumentPicture > [data-format] {
-  width: min(100%, 17rem);
+  width: min(100%, 12rem);
   aspect-ratio: 4 / 5;
   border: var(--site-line);
 }
 
 .argumentPicture > [data-format='story'] {
-  width: min(100%, 14rem);
+  width: min(100%, 11rem);
   aspect-ratio: 9 / 16;
 }
 
@@ -770,6 +770,14 @@
   .report.report > section {
     margin-top: var(--site-gap-7);
     padding-top: var(--site-gap-6);
+  }
+
+  .argumentPicture > [data-format] {
+    width: 17rem;
+  }
+
+  .argumentPicture > [data-format='story'] {
+    width: 14rem;
   }
 
   .picture {

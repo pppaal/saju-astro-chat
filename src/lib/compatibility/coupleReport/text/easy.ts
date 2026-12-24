@@ -1183,8 +1183,8 @@ export const WHY_ATTRACTION: Readonly<Record<Attraction, Row>> = {
     '근거: {V}이 끌리는 것(금성)과 {M}이 다가가는 방식(화성)이 잘 맞아요. 반대쪽은 아니고요.',
   ],
   slow: [
-    'Why: what each of you likes (Venus) and how the other one flirts (Mars) don’t match right away.',
-    '근거: 한쪽이 끌리는 것(금성)과 다른 쪽이 다가가는 방식(화성)이 처음부터 맞지는 않아요. 두 분 다 그래요.',
+    'Why: what one of you likes (Venus) isn’t how the other one flirts (Mars).',
+    '근거: 한쪽이 끌리는 것(금성)과 다른 쪽이 다가가는 방식(화성)이 달라요. 두 분 다 그래요.',
   ],
 }
 export const HOW_ATTRACTION: Row = [
@@ -1229,11 +1229,7 @@ export const KIND_RULE: Readonly<
       mid: '확 끓었다가 금방 잊고',
       end: '확 끓었다가 금방 잊어요',
     },
-    earth: {
-      en: 'stay calm and take their time',
-      mid: '차분하게 시간을 두고',
-      end: '차분하게 시간을 둬요',
-    },
+    earth: { en: 'take their time', mid: '서두르지 않고', end: '서두르지 않아요' },
     air: { en: 'keep talking', mid: '끝까지 말로 풀려 하고', end: '끝까지 말로 풀려고 해요' },
     water: {
       en: 'feel every word',

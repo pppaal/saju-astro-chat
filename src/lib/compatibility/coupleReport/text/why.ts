@@ -601,12 +601,12 @@ export const MONEY_CLAUSE: Readonly<
   },
   mixed: {
     sure: {
-      en: 'money of both kinds, monthly and in bursts',
+      en: 'monthly money and money in bursts',
       mid: '매달 들어오는 돈과 한꺼번에 들어오는 돈의 글자가 다 있고',
       end: '매달 들어오는 돈과 한꺼번에 들어오는 돈의 글자가 다 있어요',
     },
     mostly: {
-      en: 'money of both kinds, monthly and in bursts',
+      en: 'monthly money and money in bursts',
       mid: '매달 들어오는 돈과 한꺼번에 들어오는 돈의 글자가 다 있고',
       end: '매달 들어오는 돈과 한꺼번에 들어오는 돈의 글자가 다 있어요',
     },

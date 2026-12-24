@@ -121,8 +121,8 @@ export const DATING: CoupleReport = {
         '처음엔 웃기만 했는데, 유월엔 사랑이었어요.'
       ),
       why: why(
-        'Why: what each of you likes (Venus) and how the other one flirts (Mars) don’t match right away.',
-        '근거: 서로 좋아하는 것(금성)과 다가가는 방식(화성)이 처음부터 맞지는 않아요.'
+        'Why: what one of you likes (Venus) isn’t how the other one flirts (Mars).',
+        '근거: 한쪽이 끌리는 것(금성)과 다른 쪽이 다가가는 방식(화성)이 달라요. 두 분 다 그래요.'
       ),
     },
     easy: {
