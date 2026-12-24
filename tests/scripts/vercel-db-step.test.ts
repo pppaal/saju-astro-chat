@@ -103,12 +103,15 @@ describe('the build line of the host', () => {
   })
 
   // The host may keep the variable to itself. A live site must not start without its new tables.
-  it.each([undefined, ''])('without the variable (%j): runs the database step and warns', (word) => {
-    const { status, stderr, called } = run(BUILD_LINE, word)
-    expect(called).toEqual([...BEFORE, ...DATABASE, ...AFTER])
-    expect(status).toBe(0)
-    expect(stderr).toContain('VERCEL_ENV is not set')
-  })
+  it.each([undefined, ''])(
+    'without the variable (%j): runs the database step and warns',
+    (word) => {
+      const { status, stderr, called } = run(BUILD_LINE, word)
+      expect(called).toEqual([...BEFORE, ...DATABASE, ...AFTER])
+      expect(status).toBe(0)
+      expect(stderr).toContain('VERCEL_ENV is not set')
+    }
+  )
 
   it.each(DATABASE)('stops with the exit code of the command that fails: %s', (command) => {
     const { status, called } = run(BUILD_LINE, 'production', command)
