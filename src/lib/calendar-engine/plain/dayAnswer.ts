@@ -13,7 +13,8 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { gloss } from './plainGloss'
-import type { DayAct, PlainDay, PlainReason } from './plainTypes'
+import { SIGN_TIES, ui } from './plainWords'
+import type { DayAct, MonthKey, PlainDay, PlainReason } from './plainTypes'
 
 export interface DayAnswer {
   line: string
@@ -42,6 +43,35 @@ export function actRows(
     const act = a[side]
     return act ? [{ ...act, side, because: becauseOf(act) }] : []
   })
+}
+
+export interface SignTableRow {
+  part: string
+  name: string
+  text: string
+  /** The counted reason behind this row; missing when it was too small to count. */
+  reason?: PlainReason
+}
+
+/** The day beside the reader's own element and their animals, one row each. Empty on a month saved before. */
+export function signTable(day: PlainDay, key: MonthKey | undefined, L: AppLocale): SignTableRow[] {
+  const { acts, ev } = day
+  if (!acts?.ties || !key) return []
+  const groups = ev?.groups ?? []
+  const rows: SignTableRow[] = key.signs.map((s, i) => ({
+    part: s.part,
+    name: s.animal,
+    text: SIGN_TIES[acts.ties?.[i] ?? 'none'][L],
+    reason: groups.find((g) => /^rel:/.test(g.key) && g.key.endsWith(`|${s.at}|b`)),
+  }))
+  if (acts.own && key.own)
+    rows.unshift({
+      part: ui('you', L),
+      name: key.own,
+      text: acts.own,
+      reason: groups.find((g) => g.key === 'stem'),
+    })
+  return rows
 }
 
 /**

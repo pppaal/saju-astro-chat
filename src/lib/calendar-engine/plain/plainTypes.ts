@@ -41,10 +41,6 @@ export interface PlainEvent {
 export interface PlainRow {
   label: string
   text: string
-  /** almanac 접힘 — 'Why this mark' 칩이 스크롤해 강조하는 줄의 키(PlainReason.key). */
-  key?: string
-  /** 굵게 앞에 붙는 쉬운 이름(almanac 접힘의 이유 줄). */
-  head?: string
   /** 줄 끝 링크 — 'Add your birth time'. */
   link?: 'addTime'
 }
@@ -57,7 +53,7 @@ export type ReasonTag = { size: 'big' | 'medium' | 'small' | null; dir: 'lift' |
  * 쉬운 말만 — 한자 · 한글 용어는 details 에만.
  */
 export interface PlainReason {
-  /** 안정 키 — almanac 접힘 줄의 키이기도 하다. */
+  /** 안정 키 — 화면이 같은 이유를 두 번 그리지 않게. */
   key: string
   system: 'saju' | 'astrology'
   /** 카드 글(첫 줄 · 점성 줄은 짧은 이름, 둘째 줄은 이름 + 영역). */
@@ -102,8 +98,6 @@ export interface PlainEvidence {
   saju: PlainReason[]
   /** 카드 '점성에서' — 위 8 안의 가장 높은 점성 항목. 없으면 null. */
   astro: PlainReason | null
-  /** 'Two more Moon contacts also pulled the day down.' */
-  astroMore?: string
   /** astro 가 null 일 때 — 그날 접촉이 작아서인지(small), 접촉이 아예 없어서인지(none). */
   astroNone?: 'small' | 'none'
   /**
@@ -181,9 +175,28 @@ export interface DayActs {
   keys?: string[]
   /** 'Earth Rooster day' · '흙 닭의 날(己酉)'. */
   name: string
+  /** What a day without a mark is called: 'A day for friends'. Missing: 'In-between day'. */
+  title?: string
+  /** What the day's animal does with each of `MonthKey.signs`, in the same order. */
+  ties?: SignTie[]
+  /** What the day's element does with the reader's own one (`MonthKey.own`): 'held back by Metal'. */
+  own?: string
 }
+/** A day's animal and one of the reader's: the old names of these pairs stand in plainWords.SIGN_TIES. */
+export type SignTie =
+  | 'pair'
+  | 'team'
+  | 'costly'
+  | 'opposite'
+  | 'bad'
+  | 'awkward'
+  | 'both'
+  | 'same'
+  | 'none'
 /** One of 'Your four signs': 'Work' · 'Rabbit' · 'birth month'. */
 export interface SignRow {
+  /** Which of the four pillars: finds the counted reason of this animal in PlainEvidence.groups. */
+  at?: 'year' | 'month' | 'day' | 'time'
   part: string
   animal: string
   from: string
@@ -202,8 +215,16 @@ export interface MonthKey {
   /** 'All 6 good days are Earth or Metal days.' null: not true or not strong enough. */
   under: string | null
   signs: SignRow[]
+  /** The element of the birth day ('Wood'). Missing when the unknown hour could change it. */
+  own?: string
+  /** Birth time unknown: when the saju day turns on the birth date, and what to do about it. */
+  turn?: string
+  /** Born near the start of a year: why the animal of the birth year is not the one the reader may know. */
+  year?: string
   /** The two helper animals; empty when the unknown hour could change them. */
   helpers: string[]
+  /** 'Sun in Taurus, Moon in Aquarius and Cancer rising'. Without a birth time only what is sure. */
+  west?: string
 }
 
 export interface PlainDay {
@@ -238,6 +259,8 @@ export interface PlainDay {
    * hour' 를 쓴다).
    */
   hours: string | null
+  /** The elements of each stretch in `hours`, in the same order: [['Water', 'Wood']]. */
+  hoursOf?: string[][]
   why: PlainWhy
   /** 달력에 넣을 종일 메모(.ics · Google) — 출생 정보는 들어가지 않는다. */
   note: { title: string; lines: string[] }

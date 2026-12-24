@@ -9,10 +9,15 @@
  * 로케일은 호출부가 enabledLocale() 로 정한 값을 넘긴다(plainFor 참고) — 이 모듈은 고르지 않는다.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
-import type { DayKind, PlainEvidence, ReasonTag } from './plainTypes'
+import { josa } from '@/lib/utils/josa'
+import { ordinalEn } from '../ordinal'
+import type { DayKind, PlainEvidence, ReasonTag, SignTie } from './plainTypes'
 
 // 화면 풀이(압축 달력) — 그리는 곳이 plainWords 하나만 가져오게 다시 내보낸다.
-export { gloss, glossEn, glossKo, tagGlossEn, zoneLabel, GLOSS_RULES } from './plainGloss'
+import { zoneLabel } from './plainGloss'
+
+export { gloss, glossEn, glossKo, tagGlossEn, GLOSS_RULES } from './plainGloss'
+export { zoneLabel }
 
 type Pair = { ko: string; en: string }
 
@@ -74,12 +79,11 @@ const UI = {
   tryNot: { en: 'Try not to', ko: '덜 하면 좋은 일' },
   tip: { en: 'Tip:', ko: '한 끗:' },
   // 출생시각 미상 + 도움 되는 오행이 시각에 따라 바뀐다 — 시간을 '숨긴' 게 아니라 정할 수 없다.
-  hoursDepends: { en: 'Depends on your birth hour', ko: '출생 시각에 따라 달라요' },
-  addIt: { en: 'Add it', ko: '추가하기' },
-  hoursStableNote: {
-    en: 'Your helpful element comes out the same at every birth hour, so these hours hold without your birth time.',
-    ko: '도움 되는 오행이 어느 출생 시각이든 같아서, 출생 시각 없이도 이 시간은 그대로예요.',
+  hoursDepends: {
+    en: 'The best hours depend on your birth hour.',
+    ko: '좋은 시간은 출생 시각에 따라 달라요.',
   },
+  addIt: { en: 'Add it', ko: '추가하기' },
   askAbout: { en: 'Ask about this day', ko: '이날 물어보기' },
   googleCal: { en: 'Google Calendar', ko: 'Google 캘린더' },
   appleOutlook: { en: 'Apple or Outlook', ko: 'Apple · Outlook' },
@@ -95,10 +99,6 @@ const UI = {
   shareMonth: { en: 'Share my month', ko: '이달 공유하기' },
   shareDay: { en: 'Share this day', ko: '이날 공유하기' },
   shareMaking: { en: 'Making a link…', ko: '링크를 만드는 중…' },
-  shareNote: {
-    en: 'The link shows the marks and short lines only. No name or birth details.',
-    ko: '링크에는 표시와 짧은 글만 있어요. 이름 · 출생 정보는 없어요.',
-  },
   shareCopied: { en: 'Link copied.', ko: '링크를 복사했어요.' },
   shareFailed: {
     en: "Couldn't make a link. Try again.",
@@ -153,7 +153,6 @@ const UI = {
     en: 'A reading is a tendency, not a promise.',
     ko: '읽기는 경향이지 약속이 아니에요.',
   },
-  biggerPicture: { en: 'Your bigger picture', ko: '내 인생 흐름 보기' },
   // 출생시각 미상 — 페이지에 차분한 메모 하나(시트마다 상자를 달지 않는다, cal4 plan §5).
   // 시각이 없다고 날이 나빠지지 않는다 — 덜 정확할 뿐이라고만 말한다.
   tuNoteTitle: {
@@ -161,7 +160,7 @@ const UI = {
     ko: '출생 시각이 없어도 달력은 그대로 쓸 수 있어요.',
   },
   tuNoteText: {
-    en: "We read each day from your birth date and place: 3 of your 4 saju pillars, and where the planets were on your birthday. What needs the exact clock is left out: your rising sign, houses, the Moon's exact spot and your saju hour pillar. A few days could move one step (say, from Good to no mark) once you add your time.",
+    en: "We read each day from your birth date and place: the signs of your birth year, month and day, and where the planets were on your birthday. What needs the exact clock is left out: your rising sign, houses, the Moon's exact spot and the sign of your birth hour. A few days could move one step (say, from Good to no mark) once you add your time.",
     ko: '출생 날짜와 장소로 매일을 읽어요: 사주 네 기둥 중 셋, 그리고 태어난 날의 행성 자리. 정확한 시각이 필요한 것은 빼요: 상승궁, 하우스, 달의 정확한 자리, 사주의 시주. 시각을 넣으면 며칠은 한 단계(예: 좋음에서 표시 없음으로) 바뀔 수 있어요.',
   },
   tuNoteUnstable: {
@@ -174,7 +173,10 @@ const UI = {
     ko: '읽는 방식: DestinyPal 은 정해진 규칙으로 매일의 사주(네 기둥)와 점성 차트를 읽고, 같은 달의 다른 날과 비교해요. 그래서 어느 달이든 좋은 날과 쉬어 갈 날이 있어요. 읽기는 경향이지 약속이 아니에요.',
   },
   // 성장 계획 #2 — 달력 → 무료 2027 미리보기(달력 아래 · 하루 시트). 판매 플래그가 켜졌을 때만.
-  yearLink: { en: 'When does your 2027 start? Free', ko: '나의 2027은 언제 시작할까? 무료' },
+  yearLink: {
+    en: 'See your 2027. The first part is free.',
+    ko: '나의 2027년 보기. 앞부분은 무료예요.',
+  },
   // ── 압축 달력(K1r2r3) ──
   // 표시 없는 두 종류(mixed · ordinary)의 이름 — 엔진 등급 'an in-between day for you in {M}' 이
   // 둘 다에 같은 말이다. mixed 는 시트가 'The day can swing.' 을 덧붙인다(엔진 판정 swing 의 꼬리).
@@ -193,16 +195,22 @@ const UI = {
     ko: '사주에서는 해, 달, 날, 시마다 동물이 하나씩 있어요. 내가 태어난 때의 동물들이 내 삶의 부분을 하나씩 맡아요.',
   },
   signsHow: {
-    en: 'Each day has an animal too. When it is a good match for one of yours, or a bad one, that part of your life comes up.',
-    ko: '하루하루에도 동물이 있어요. 그 동물이 내 동물 하나와 잘 맞거나 안 맞으면, 그 부분 얘기가 나와요.',
+    en: 'Each day has an animal too. Good match or bad match, that part of your life comes up.',
+    ko: '하루하루에도 동물이 있어요. 내 동물 하나와 잘 맞거나 안 맞으면, 그 부분 얘기가 나와요.',
   },
   everyReason: { en: 'Reasons in detail', ko: '이유 자세히' },
   moreAbout: { en: 'More about this day', ko: '이 날 더 보기' },
   alsoGood: { en: 'Also good for', ko: '이것도 하기 좋아요' },
   alsoNot: { en: 'Also try not to', ko: '이것도 덜 하면 좋아요' },
   markSet: { en: 'How the mark was set:', ko: '표시를 매긴 방식:' },
+  /** A day whose hours are all alike for this birthday. */
+  /** The reader's own row in the table of the fold: 'You · Wood · held back by Metal'. */
+  you: { en: 'You', ko: '나' },
+  hoursNone: {
+    en: 'No hours stand out on this day.',
+    ko: '이날은 특별히 좋은 시간이 따로 없어요.',
+  },
   hoursDates: { en: 'Hours and dates', ko: '시간과 날짜' },
-  smootherHoursDay: { en: 'Smoother hours of the day', ko: '하루 중 수월한 시간' },
   groupSaju: { en: 'Korean astrology (saju)', ko: '사주' },
   groupAstro: { en: 'Western astrology', ko: '서양 점성' },
   addDay: { en: 'Add this day to my calendar', ko: '이날을 내 캘린더에 넣기' },
@@ -398,8 +406,8 @@ export const HOW_DECIDES: {
       title: { en: 'What counts', ko: '무엇을 세나요' },
       paras: [
         {
-          en: 'Each day, the 8 strongest signals set the mark. Some lift the day, some slow it. A signal counts more when it is rare that month. At most one saju marker (such as a Helper day) counts per day.',
-          ko: '하루마다 가장 강한 신호 8개가 표시를 정해요. 어떤 것은 그날을 끌어올리고, 어떤 것은 끌어내려요. 그달에 드문 신호일수록 더 크게 쳐요. 사주 표시(예: 도움받는 날)는 하루에 하나까지만 세요.',
+          en: 'Each day, the 8 strongest signals set the mark. Some lift the day, some slow it. A signal counts more when it is rare that month. Of the old named days (a helper day, for one: its animal is one of your two helper animals), one at most counts per day.',
+          ko: '하루마다 가장 강한 신호 8개가 표시를 정해요. 어떤 것은 그날을 끌어올리고, 어떤 것은 끌어내려요. 그달에 드문 신호일수록 더 크게 쳐요. 옛사람들이 이름 붙인 날(예: 도움 받는 날, 나를 돕는 동물 둘 가운데 하나의 날)은 하루에 하나까지만 세요.',
         },
         {
           en: 'The words “a lot,” “somewhat” and “a little” under “Reasons in detail” stand for fixed sizes, the same every day.',
@@ -509,16 +517,63 @@ export function monthDay(iso: string, locale: AppLocale): string {
 }
 
 // ── 문장 조각(숫자 · 이름을 받는 크롬) ───────────────────────────────
+/** What the day's animal does with one of the reader's (DayActs.ties). */
+export const SIGN_TIES: Readonly<Record<SignTie, Pair>> = {
+  pair: { en: 'a classic match', ko: '오래된 짝이에요' },
+  team: { en: 'a good match', ko: '한편이에요' },
+  costly: { en: 'a match, but not a helpful one', ko: '짝이지만 도움은 안 돼요' },
+  opposite: { en: 'opposites', ko: '정반대예요' },
+  bad: { en: 'don’t get along', ko: '사이가 나빠요' },
+  awkward: { en: 'an awkward match', ko: '잘 안 맞아요' },
+  both: { en: 'good and awkward at once', ko: '맞기도 하고 안 맞기도 해요' },
+  same: { en: 'the same animal', ko: '같은 동물이에요' },
+  none: { en: 'nothing special', ko: '별일 없어요' },
+}
+const lowerFirst = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1)
 /** 받침으로 끝나나 — '닭이에요' · '돼지예요'. */
 const endsInConsonant = (word: string) => (word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0
 
 export const say = {
   zoneTime: (zone: string, locale: AppLocale) =>
-    locale === 'ko' ? `${zone} 시간` : `${zone} time`,
+    locale === 'ko' ? `${zoneLabel(zone, locale)} 시간` : `${zoneLabel(zone, locale)} time`,
+  monthYear: (y: number, m: number, locale: AppLocale) =>
+    locale === 'ko' ? `${y}년 ${m}월` : `${monthName(m, locale)} ${y}`,
   addMonth: (month: string, locale: AppLocale) =>
     locale === 'ko'
       ? `${month}의 좋은 날을 내 캘린더에`
       : `Add ${month}'s good days to my calendar`,
+  /** The same button when one or two are left: it names them ('Add December 28 to my calendar'). */
+  addDays: ([a, b]: string[], locale: AppLocale) => {
+    const day = (iso: string) => String(Number(iso.slice(8)))
+    if (locale === 'ko') return `${monthDay(a, locale)}${b ? `, ${day(b)}일` : ''}을 내 캘린더에`
+    const month = monthName(Number(a.slice(5, 7)), locale)
+    return `Add ${month} ${day(a)}${b ? ` and ${day(b)}` : ''} to my calendar`
+  },
+  /** Under the share button: what goes out, word for word. */
+  shareNote: (words: string, locale: AppLocale) =>
+    locale === 'ko'
+      ? `이달의 표시와 이 말이 나가요: “${words}” 이름과 생일은 나가지 않아요.`
+      : `It sends your marks and these words: “${words}” Not your name or birthday.`,
+  /** The month in one sentence, from its marks: 'Save the big thing for Monday the 4th. Take it easy …' */
+  monthPlan: (best: string | null, rest: [string, string] | null, locale: AppLocale) => {
+    const day = (iso: string) =>
+      locale === 'ko' ? `${Number(iso.slice(8))}일` : `the ${ordinalEn(Number(iso.slice(8)))}`
+    const two = !!rest && diffDays(rest[0], rest[1]) === 1
+    if (locale === 'ko') {
+      const save = best && `큰일은 ${day(best)} ${DOWS_KO[dowOf(best)]}요일에`
+      const slow =
+        rest &&
+        `${day(rest[0])}${two ? '과 ' : '부터 '}${day(rest[1])}${two ? '에는' : '까지는'} 쉬엄쉬엄`
+      if (save && slow) return `${save} 하고, ${slow} 가세요.`
+      return save ? `${save} 하세요.` : slow ? `${slow} 가세요.` : ''
+    }
+    const save = best && `Save the big thing for ${DOWS_EN[dowOf(best)]} ${day(best)}`
+    const slow =
+      rest &&
+      `ake it easy ${two ? 'on' : 'from'} ${day(rest[0])} ${two ? 'and' : 'to'} ${day(rest[1])}`
+    if (save && slow) return `${save}, and t${slow}.`
+    return save ? `${save}.` : slow ? `T${slow}.` : ''
+  },
   /** The same button when there is nothing left to add: a grey button says why it is grey. */
   noGoodLeft: (month: string, locale: AppLocale) =>
     locale === 'ko' ? `${month}에는 남은 좋은 날이 없어요` : `No good days left in ${month}`,
@@ -526,15 +581,15 @@ export const say = {
     locale === 'ko'
       ? `좋은 날 ${n}일을 캘린더 파일로 저장했어요.`
       : `Saved ${n} good day${n === 1 ? '' : 's'} as a calendar file.`,
-  clockOptHere: (city: string, locale: AppLocale) =>
-    locale === 'ko' ? `지금 있는 곳 (${city})` : `Where I am now (${city})`,
-  clockOptBirth: (city: string, locale: AppLocale) =>
-    locale === 'ko' ? `태어난 곳 (${city})` : `Where I was born (${city})`,
+  clockOptHere: (zone: string, locale: AppLocale) =>
+    locale === 'ko' ? `지금 있는 곳 (${zone} 시간)` : `Where I am now (${zone} time)`,
+  clockOptBirth: (zone: string, locale: AppLocale) =>
+    locale === 'ko' ? `태어난 곳 (${zone} 시간)` : `Where I was born (${zone} time)`,
   /** 시계 고르기 아래 한 줄 — 무엇이 바뀌고 무엇이 그대로인지. */
-  clockNote: (birthCity: string, locale: AppLocale) =>
+  clockNote: (birthZone: string, locale: AppLocale) =>
     locale === 'ko'
-      ? `시계는 '오늘', 날짜, 수월한 시간, 달의 날짜를 바꿔요. 그곳 날짜로 하루를 읽기 때문에 표시도 바뀔 수 있어요. 출생 차트는 늘 태어난 곳(${birthCity}) 기준이에요. 옮기거나 여행하면 날짜와 시각은 새 곳을 따르고, 출생 차트는 그대로예요.`
-      : `The clock sets 'today', the dates, the smoother hours and the Moon dates. The marks can change too, because each day is read for that place's date. Your birth chart always uses ${birthCity}, where you were born. If you move or travel, days and hours follow your new place; your birth chart stays the same.`,
+      ? `시계는 '오늘', 날짜, 수월한 시간, 달의 날짜를 바꿔요. 그곳 날짜로 하루를 읽기 때문에 표시도 바뀔 수 있어요. 출생 차트는 늘 태어난 곳의 시계(${birthZone} 시간) 기준이에요. 옮기거나 여행하면 날짜와 시각은 새 곳을 따르고, 출생 차트는 그대로예요.`
+      : `The clock sets 'today', the dates, the smoother hours and the Moon dates. The marks can change too, because each day is read for that place's date. Your birth chart always uses the clock where you were born (${birthZone} time). If you move or travel, days and hours follow your new place; your birth chart stays the same.`,
   /** Today 카드의 읽기 이름 — 'Today, Friday December 18: In-between day. Open the full reading'. */
   todayAria: (iso: string, title: string, locale: AppLocale) =>
     locale === 'ko'
@@ -542,10 +597,8 @@ export const say = {
       : `Today, ${longDate(iso, locale).replace(',', '')}: ${title}. Open the full reading`,
   /** 'Next good day: Sun, Dec 20' — 굵은 날짜는 화면이 따로 그린다. */
   nextGoodLead: (locale: AppLocale) => (locale === 'ko' ? '다음 좋은 날:' : 'Next good day:'),
-  /** 'Top day in January' · 'One of 4 good days in January' · 'One of 6 slower days in January'. */
-  placeInMonth: (kind: 'best' | 'good' | 'easy', n: number, month: string, locale: AppLocale) => {
-    if (kind === 'best')
-      return locale === 'ko' ? `${month}에서 가장 좋은 날` : `Top day in ${month}`
+  /** 'One of 4 good days in January' · 'One of 6 slower days in January'. The best day says it by its name. */
+  placeInMonth: (kind: 'good' | 'easy', n: number, month: string, locale: AppLocale) => {
     const what = kind === 'good' ? 'good' : 'slower'
     const of = kind === 'good' ? '좋은' : '쉬어 갈'
     if (locale === 'ko')
@@ -564,16 +617,45 @@ export const say = {
     locale === 'ko'
       ? `나를 돕는 동물 둘은 ${a} · ${b}${endsInConsonant(b) ? '이에요' : '예요'}. 태어난 날에서 나와요.`
       : `Your two helper animals are the ${a} and the ${b}. They come from your birth day.`,
-  /** 'January 30: Earth Rooster day' */
-  dayIs: (iso: string, name: string, locale: AppLocale) =>
+  /** 'Your Western signs count a little too: Sun in Taurus, Moon in Aquarius and Cancer rising.' */
+  westSigns: (west: string, locale: AppLocale) =>
     locale === 'ko'
-      ? `${monthDay(iso, locale)}: ${name}`
-      : `${longDate(iso, locale).replace(/^[^,]+, /, '')}: ${name}`,
-  /** 'best 9 am–3 pm' · 'easiest 3–11 pm' — 짧은 시간(shortHours) 앞의 한 낱말. */
-  bestHours: (hours: string, good: boolean, locale: AppLocale) =>
+      ? `서양 별자리도 조금 들어가요: ${west}.`
+      : `Your Western signs count a little too: ${west}.`,
+  /** Birth time unknown. A saju day turns near midnight, so one end of the date is another birth day. */
+  dayTurn: (time: string, before: boolean, locale: AppLocale) =>
     locale === 'ko'
-      ? `${hours}${hours.endsWith('시') ? '가' : '이'} ${good ? '가장 좋아요' : '편해요'}`
-      : `${good ? 'best' : 'easiest'} ${hours}`,
+      ? `${time} ${before ? '전' : '이후'}에 태어났다면 사주에서는 ${before ? '하루 전날' : '다음 날'}에 태어난 거라서, 시각을 넣으면 달력이 달라져요.`
+      : `Born ${before ? 'before' : 'after'} ${time}? Add your birth time: in Korean astrology you were born ${before ? 'the day before' : 'the next day'}.`,
+  /** Born between January 1 and the turn of the saju year, or between that and the Lunar New Year. */
+  yearAnimal: (own: string, other: string, locale: AppLocale) =>
+    locale === 'ko'
+      ? `사주에서는 2월 초에 해가 바뀌어서, 태어난 해의 동물은 ${josa(other, '이/가')} 아니라 ${own}${endsInConsonant(own) ? '이에요' : '예요'}.`
+      : `In Korean astrology a year starts in early February, so your birth-year animal is the ${own}, not the ${other}.`,
+  /** 'Earth Rooster day and your four signs' */
+  daySigns: (name: string, n: number, locale: AppLocale) =>
+    locale === 'ko'
+      ? `${josa(name, '과/와')} ${say.signsTitle(n, locale)}`
+      : `${name} and ${lowerFirst(say.signsTitle(n, locale))}`,
+  /**
+   * 'best 9 am–3 pm (Water hours)' · 'easiest 3–11 pm'. The element is the reason: two people with the same
+   * helping element have the same hours. Missing on months saved before.
+   */
+  bestHours: (
+    hours: string,
+    of: readonly string[] | undefined,
+    good: boolean,
+    locale: AppLocale
+  ) => {
+    if (locale === 'ko') {
+      const why = of ? `(${of.join(' · ')}의 시간)` : ''
+      const last = hours.endsWith('시') && !why ? '가' : '이'
+      return `${hours}${why}${last} ${good ? '가장 좋아요' : '편해요'}`
+    }
+    // The bracket stays in one piece when the line breaks.
+    const why = of ? ` (${of.join(' and ')} hours)`.replace(/(?<=\S) /g, '\u00a0') : ''
+    return `${good ? 'best' : 'easiest'} ${hours}${why}`
+  },
   /** 머리 오른쪽 — 'Born Austin · Mar 14, 1992 · 8:30 AM'. */
   bornLine: (city: string, date: string, time: string | null, locale: AppLocale) =>
     locale === 'ko'
@@ -584,33 +666,41 @@ export const say = {
     locale === 'ko'
       ? `이 예시는 ${date} ${time}, ${city}에서 태어난 가상의 인물이에요.`
       : `This example is a made-up person born ${date}, ${time} in ${city}.`,
-  /** 꼬리의 하루 기준 한 줄(압축 달력) — 예시 · 태어난 곳 · 지금 있는 곳. */
+  /**
+   * 꼬리의 하루 기준 한 줄(압축 달력) — 예시 · 태어난 곳 · 지금 있는 곳. A place is named by its time zone
+   * only: that is all we keep of it, and 'New York' would be a wrong birthplace for somebody from Atlanta.
+   */
   zoneLine: (
     zone: string,
     role: 'here' | 'born',
-    birthCity: string,
+    birthZone: string,
     sample: boolean,
     locale: AppLocale
-  ) =>
-    sample
-      ? role === 'here'
-        ? locale === 'ko'
-          ? `날짜는 지금 있는 곳인 ${zone} 시간을 따라요. 예시의 출생 차트는 태어난 곳(${birthCity}) 기준이에요.`
-          : `Days follow ${zone} time, where you are now. The example's birth chart uses ${birthCity}, its birth city.`
-        : // 하루를 예시가 태어난 곳 시계로 센다 — 보는 사람이 거기 있는지는 모른다(그곳 시계를 골랐을 수 있다).
-          locale === 'ko'
-          ? `날짜는 예시가 태어난 곳인 ${zone} 시간을 따라요.`
-          : `Days follow ${zone} time, the example's birth city.`
-      : role === 'here'
-        ? locale === 'ko'
-          ? `날짜는 지금 있는 곳인 ${zone} 시간을 따라요. 출생 차트는 태어난 곳(${birthCity}) 기준이에요.`
-          : `Days follow ${zone} time, where you are now. Your birth chart uses ${birthCity}, where you were born.`
-        : locale === 'ko'
-          ? `날짜는 태어난 곳인 ${zone} 시간을 따라요.`
-          : `Days follow ${zone} time, where you were born.`,
-  /** 'around 7:30 am – 11:30 am (US Central time)'. */
-  hoursAround: (hours: string, zone: string, locale: AppLocale) =>
-    locale === 'ko' ? `${hours} 무렵 (${zone} 시간)` : `around ${hours} (${zone} time)`,
+  ) => {
+    const ko = locale === 'ko'
+    const whose = sample ? (ko ? '예시의 ' : 'The example’s') : ko ? '' : 'Your'
+    if (role === 'here')
+      return ko
+        ? `날짜는 지금 있는 곳인 ${zone} 시간을 따라요. ${whose}출생 차트는 태어난 곳의 시계(${birthZone} 시간) 기준이에요.`
+        : `Days follow ${zone} time, where you are now. ${whose} birth chart uses the clock at the birthplace (${birthZone} time).`
+    // 하루를 태어난 곳 시계로 센다 — 보는 사람이 거기 있는지는 모른다(그곳 시계를 골랐을 수 있다).
+    const who = sample ? (ko ? '예시가' : 'the example person was') : ko ? '내가' : 'you were'
+    return ko
+      ? `날짜는 ${who} 태어난 곳인 ${zone} 시간을 따라요.`
+      : `Days follow ${zone} time, where ${who} born.`
+  },
+  /** 'Best hours: 7:30 pm – 11:30 pm (US Central time).' */
+  hoursAround: (hours: string, zone: string, good: boolean, locale: AppLocale) =>
+    locale === 'ko'
+      ? `${good ? '가장 좋은' : '편한'} 시간: ${hours} (${zone} 시간).`
+      : `${good ? 'Best' : 'Easiest'} hours: ${hours} (${zone} time).`,
+  /** Why these hours. `of`: the elements of the hours above. */
+  hoursWhy: (names: readonly string[], locale: AppLocale) => {
+    const of = names.join(locale === 'ko' ? ' · ' : ' and ')
+    return locale === 'ko'
+      ? `날처럼 두 시간마다 오행이 있어요. 이때는 ${of}의 시간이라 나에게 잘 맞아요. ${josa(of, '이/가')} 맞는 사람에게는 같은 시간이 나와요.`
+      : `Every two hours have an element, like the days. These are ${of} hours, and ${of} ${names.length > 1 ? 'suit' : 'suits'} you. Somebody else with the same ${names.length > 1 ? 'elements' : 'element'} gets the same hours.`
+  },
   askCaption: (credits: number, locale: AppLocale) =>
     locale === 'ko'
       ? `상담 채팅이 이 질문을 채운 채 열려요. 보내기 전에 고칠 수 있어요. 질문 하나에 ${credits}크레딧을 써요.`

@@ -13,7 +13,7 @@
  *  하루 한 줄(lineParts.rest, 없으면 line · 지난 날은 'that day'), 'Why:'(because.short),
  *  등급 첫 문장, 판정 문장(verdictWords), 근거 줄(saju · astro 의 long)과 뜻 줄(mean),
  *  몫 문장(share.text), Good for · Try not to · Tip, 그날의 달력 메모(events), 'For checking against an
- *  almanac' 접힘의 줄(why.details 의 label · head · text).
+ *  almanac' 접힘의 줄(why.details 의 label · text).
  *
  * 표를 새로 쓰려면(검토 뒤에만): UPDATE_GLOSS_PAIRS=1 로 이 파일을 돌린다.
  *
@@ -133,8 +133,8 @@ function drawn(pm: Plain, L: 'en' | 'ko'): string[] {
       out.push(ev.share.text)
     }
     for (const e of pm.events.filter((x) => x.d === d.d)) out.push(e.text)
-    // 'For checking against an almanac' 접힘의 줄(이름 · 굵은 이름 · 글).
-    for (const r of d.why.details) out.push(r.label, r.head ?? '', r.text)
+    // 'For checking against an almanac' 접힘의 줄(이름 · 글).
+    for (const r of d.why.details) out.push(r.label, r.text)
   }
   return out.filter(Boolean)
 }
@@ -247,7 +247,7 @@ describeRealEphemeris('plain gloss: reviewed engine -> shown pairs (3 births x 3
     expect(row('sample-1995', 4)).toEqual([
       'good',
       'Your own plans tend to move more easily.',
-      'In astrology, the Moon passing the star Arcturus adds a big lift.',
+      'In astrology, the Moon level with the star Arcturus adds a big lift.',
     ])
     expect(row('sample-1995', 14)).toEqual([
       'mixed',
@@ -267,7 +267,7 @@ describeRealEphemeris('plain gloss: reviewed engine -> shown pairs (3 births x 3
       "In saju, the day's Earth, which helps your chart, is a big lift.",
     ])
     expect(row('austin-1992', 4)[2]).toBe(
-      'In astrology, the Moon passing the star Arcturus adds a big lift.'
+      'In astrology, the Moon at a bright star adds a big lift.'
     )
     expect(row('austin-1992', 5)[2]).toBe(
       'In astrology, the Moon touching your Jupiter adds a medium lift.'

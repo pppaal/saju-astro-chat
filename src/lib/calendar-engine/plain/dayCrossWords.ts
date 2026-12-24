@@ -613,7 +613,7 @@ function themeMechanism(c: SajuSide, locale: Locale, core: boolean): string {
       case 'resource':
         return `${josa(today, '이', '가')} ${josa(mine, '을', '를')} 북돋아요`
       case 'peer':
-        return `${josa(today, '이', '가')} ${josa(mine, '과', '와')} 같은 기운이에요`
+        return `${josa(today, '이', '가')} ${josa(mine, '과', '와')} 같아요`
       case 'output':
         return `${josa(mine, '이', '가')} ${josa(today, '을', '를')} 북돋아요`
       case 'wealth':
@@ -689,9 +689,9 @@ function sajuPlain(c: SajuSide, locale: Locale): string {
     if (locale === 'ko') {
       const role =
         sign > 0
-          ? ` ${josa(st, '은', '는')} 내 차트에 도움이 되는 기운이에요.`
+          ? ` ${josa(st, '은', '는')} 내 차트에 도움이 돼요.`
           : sign < 0
-            ? ` ${josa(st, '은', '는')} 내 차트가 다루기 어려워하는 기운이에요.`
+            ? ` ${josa(st, '은', '는')} 내 차트에는 다루기 어려워요.`
             : ''
       return `${themeMechanism(c, locale, true)}. 오늘의 주제: ${theme}.${role}`
     }
@@ -732,8 +732,8 @@ function sajuPlain(c: SajuSide, locale: Locale): string {
     if (locale === 'ko') {
       built =
         c.elementRole === 'useful'
-          ? ` 둘이 모여 ${josa(e, '을', '를')} 만들어요 — 내 차트에 도움이 되는 기운이에요.`
-          : ` 둘이 모여 ${josa(e, '을', '를')} 만들어요 — 내 차트가 다루기 어려워하는 기운이에요.`
+          ? ` 둘이 모여 ${josa(e, '을', '를')} 만들어요 — 내 차트에 도움이 돼요.`
+          : ` 둘이 모여 ${josa(e, '을', '를')} 만들어요 — 내 차트에는 다루기 어려워요.`
     } else {
       built =
         c.elementRole === 'useful'

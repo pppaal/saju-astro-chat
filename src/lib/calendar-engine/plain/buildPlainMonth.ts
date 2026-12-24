@@ -55,8 +55,8 @@ import {
 } from './plainCalendar'
 import { holidaysInMonth, knownDaysInMonth } from './publicHolidays'
 import { lunarYearAnimal } from './lunarYearAnimal'
-import { smootherHours, type SmootherHoursMode } from './smootherHours'
-import { KIND_WORDS, dowOf, monthName, monthShort, ui } from './plainWords'
+import { smootherHourElements, smootherHours, type SmootherHoursMode } from './smootherHours'
+import { KIND_WORDS, dowOf, monthName, monthShort, say, ui, zoneLabel } from './plainWords'
 import type {
   DayActs,
   DayKind,
@@ -81,6 +81,8 @@ export interface PlainNatal {
   pillars: { year: string; month: string; day: string; time?: string }
   /** 본명 태양 · 달 별자리(영어 이름), 상승궁(하우스를 모르면 null). */
   sun: string
+  /** false: the birth time is unknown and the Sun changed signs on that day. */
+  sunSure?: boolean
   moon: { sign: string; degree: number; speed: number }
   asc: string | null
   /** 출생 날짜 'YYYY-MM-DD' · 시각 'HH:MM'(미상이면 null) — 'Read from Feb 9, 1995, 6:40 AM, Seoul'. */
@@ -303,7 +305,7 @@ function eclipseNote(cell: CalendarCell | undefined, iso: string, ctx: Ctx): str
   const [, pm, pd] = peak.split('-').map(Number)
   const when = L === 'ko' ? `${pm}월 ${pd}일` : `${monthShort(pm, L)} ${pd}`
   const kindWord = L === 'ko' ? (solar ? '일식' : '월식') : solar ? 'solar' : 'lunar'
-  const z = L === 'ko' ? `${ctx.zone} 시간` : `${ctx.zone} time`
+  const z = say.zoneTime(ctx.zone, L)
   if (L === 'ko') {
     if (peak > iso)
       return `${when}(${z})에 ${kindWord}이 다가와요. 이날엔 작은 배경 메모 정도로만 들어가요.`
@@ -344,14 +346,13 @@ function askQuestion(k: DayKind, iso: string, locale: AppLocale): string {
 /** 'Feb 9, 1995, 6:40 AM, Seoul' · 'Aug 30, 1999, Los Angeles, birth time unknown'. */
 function readFromWords(n: PlainNatal, L: AppLocale): string {
   const [y, mo, d] = n.birthDate.split('-').map(Number)
-  const city = zoneCity(n.birthZone, L)
-  if (L === 'ko') {
-    const t = n.birthTime ? ` ${clock(n.birthTime, L)}` : ''
-    return `${y}년 ${mo}월 ${d}일${t}, ${city}${n.birthTime ? '' : ', 출생 시각 모름'}`
-  }
+  // The zone is all that is kept of the place: 'New York' would read as a birthplace to somebody from Atlanta.
+  const zone = `(${say.zoneTime(zoneCity(n.birthZone, L), L)})`
+  if (L === 'ko')
+    return `${y}년 ${mo}월 ${d}일${n.birthTime ? ` ${clock(n.birthTime, L)}` : ', 출생 시각 모름'} ${zone}`
   const date = `${monthShort(mo, L)} ${d}, ${y}`
-  if (!n.birthTime) return `${date}, ${city}, birth time unknown`
-  return `${date}, ${clock(n.birthTime, L).replace(/ (am|pm)$/, (_m, x: string) => ` ${x.toUpperCase()}`)}, ${city}`
+  if (!n.birthTime) return `${date}, birth time unknown ${zone}`
+  return `${date}, ${clock(n.birthTime, L).replace(/ (am|pm)$/, (_m, x: string) => ` ${x.toUpperCase()}`)} ${zone}`
 }
 
 const PILLAR_AREA_OF: Readonly<Record<NatalPillarKey, keyof typeof AREA_WORD>> = {
@@ -431,6 +432,18 @@ function chartPlain(n: PlainNatal, L: AppLocale): NonNullable<PlainMonth['chart'
         ? `${from} 기준으로 읽었어요. 날마다 같고, 이유마다 내 차트의 어느 부분에 닿는지 적었어요.`
         : `Read from ${from}. These stay the same every day; each reason names the part of your chart it touches.`,
   }
+}
+
+/** The reader's own Western signs in one line. Without a birth time only the sign of the Sun is sure. */
+function westWords(n: PlainNatal, L: AppLocale): string | undefined {
+  if (n.sunSure === false) return undefined
+  const sun = signWord(n.sun, L)
+  if (n.evidence.timeUnknown) return L === 'ko' ? `태양 ${sun}` : `Sun in ${sun}`
+  const moon = signWord(n.moon.sign, L)
+  if (!n.asc) return L === 'ko' ? `태양 ${sun}, 달 ${moon}` : `Sun in ${sun} and Moon in ${moon}`
+  return L === 'ko'
+    ? `태양 ${sun}, 달 ${moon}, 상승궁 ${signWord(n.asc, L)}`
+    : `Sun in ${sun}, Moon in ${moon} and ${n.asc} rising`
 }
 
 /** 별자리 안 도수 → 초반 · 중반 · 후반. */
@@ -557,7 +570,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   const tenGod = getSibsinKo(ctx.dayMasterStem, dp.stem)
   const theme = themeOf(tenGod, L)
 
-  // ── 'Why this mark' — 점수 상위 8 을 묶은 근거(카드 · 접힘 · almanac 접힘) ──
+  // ── 'Why this mark' — 점수 상위 8 을 묶은 근거(카드 · 접힘) ──
   const evr =
     ctx.natal && cell.drivers?.length
       ? buildDayEvidence({
@@ -568,7 +581,6 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
           natal: ctx.natal.evidence,
           mark: k,
           locale: L,
-          timeZone: ctx.timeZone,
           hoursMode: ctx.hoursMode,
         })
       : null
@@ -618,6 +630,11 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
 
   // ── 시간 · 메모 ──
   const hours = smootherHours(engineCell?.signals ?? [], ctx.hoursMode, L)
+  const hoursOf = hours
+    ? smootherHourElements(engineCell?.signals ?? [], ctx.hoursMode).map((es) =>
+        es.map((e) => ELEMENT_WORD[e][L])
+      )
+    : []
   const dayEvents = ctx.events.filter((e) => e.d === cell.d)
   const notes = dayEvents.filter((e) => e.kind !== 'holiday' && e.kind !== 'day').map((e) => e.text)
   const ecl = eclipseNote(engineCell, iso, ctx)
@@ -640,10 +657,8 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   const details: PlainRow[] = []
   if (L === 'en') {
     details.push({ label: 'Day pillar', text: pillarWords(g.hanja, 'en') })
-    if (theme) details.push({ label: "Day's theme", text: cap(theme) })
     details.push({ label: 'Your core element', text: stemWords(ctx.dayMasterStem, 'en') })
     if (seg) details.push({ label: 'Saju month', text: sajuMonthEn(seg, ctx) })
-    if (evr) details.push(...evr.details)
   } else {
     details.push({ label: '일주', text: `${g.hanja} (${g.en}) · ${pillarPlain(g.hanja, L)}` })
     if (tenGod) details.push({ label: '그날 십성', text: `${tenGodTerm(tenGod, L)} · ${theme}` })
@@ -658,14 +673,12 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
       })
   }
   if (evr && L === 'ko') {
-    details.push(...evr.details)
     details.push({
-      label: L === 'ko' ? '점수에 든 신호' : 'Signals in the mark',
+      label: '점수에 든 신호',
       text: (cell.drivers ?? [])
         .map((d, i) => {
           const v = Math.sign(d.polarity) * d.importance
-          const dir = v > 0 ? (L === 'ko' ? '올림' : 'lift') : L === 'ko' ? '내림' : 'pull'
-          return `${i + 1}. ${d.name} · ${dir} ${Math.abs(v).toFixed(1)}`
+          return `${i + 1}. ${d.name} · ${v > 0 ? '올림' : '내림'} ${Math.abs(v).toFixed(1)}`
         })
         .join('\n'),
     })
@@ -696,10 +709,10 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
       label: L === 'ko' ? '시계' : 'Clock',
       text: here
         ? L === 'ko'
-          ? `날짜와 시각: 지금 있는 곳인 ${ctx.zone} 시간. 출생 차트: ${from}. 출생 차트는 늘 태어난 곳을 써요.`
+          ? `날짜와 시각: 지금 있는 곳인 ${zoneLabel(ctx.zone, L)} 시간. 출생 차트: ${from}. 출생 차트는 늘 태어난 곳을 써요.`
           : `Days and hours: ${ctx.zone} time, where you are now. Birth chart: ${from}. Your birth chart always uses where you were born.`
         : L === 'ko'
-          ? `날짜와 시각: 태어난 곳인 ${ctx.zone} 시간. 출생 차트: ${from}.`
+          ? `날짜와 시각: 태어난 곳인 ${zoneLabel(ctx.zone, L)} 시간. 출생 차트: ${from}.`
           : `Days and hours: ${ctx.zone} time, where you were born. Birth chart: ${from}.`,
     })
   }
@@ -746,6 +759,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
     tryNot: tryNot.slice(0, 3),
     tip,
     hours,
+    ...(hoursOf.length > 0 && hoursOf.every((x) => x.length > 0) ? { hoursOf } : {}),
     why: {
       grade,
       theme: themeLines(theme, L),
@@ -816,7 +830,7 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
 
   // 달력 메모 — 달 위상(정확한 순간의 출생지 날짜) · 절기 · 공휴일.
   const events: PlainEvent[] = []
-  const z = L === 'ko' ? `${zone} 시간` : `${zone} time`
+  const z = say.zoneTime(zone, L)
   for (const b of input.lunations) {
     if (b.phase !== 'new_moon' && b.phase !== 'full_moon') continue
     if (!b.date.startsWith(`${ym}-`)) continue
@@ -937,7 +951,7 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
       d.acts = a
       d.note = { ...d.note, lines: noteWithActs(d.note.lines, a, L) }
     }
-    key = monthKey(actsInput, minorInMonth(n.birthDate, ym))
+    key = { ...monthKey(actsInput, minorInMonth(n.birthDate, ym)), west: westWords(n, L) }
   }
   const counts = { good: 0, mixed: 0, ordinary: 0, easy: 0 }
   for (const dd of days) {

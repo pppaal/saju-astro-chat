@@ -149,7 +149,7 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
             .map((t) => [`${d.iso} ev`, t] as [string, string])
         ),
         [`${d.iso} share`, ev.share.text],
-        ...[...ev.agree, ...ev.also, ev.astroMore ?? '', ev.astroNone ?? '']
+        ...[...ev.agree, ...ev.also, ev.astroNone ?? '']
           .filter(Boolean)
           .map((t) => [`${d.iso} ev fold`, t] as [string, string])
       )
@@ -171,7 +171,7 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
       ...plain.details.map((r) => ['month', r] as const),
     ]
     for (const [at, r] of fold) {
-      const t = `${r.label} ${r.head ?? ''} ${r.text}`
+      const t = `${r.label} ${r.text}`
       expect(HANGUL.test(t), `${at}: ${t}`).toBe(false)
       expect(HANJA.test(t), `${at}: ${t}`).toBe(false)
       expect(t, `${at}: ${t}`).not.toMatch(/\b(lift|pull) \d|\d+ of 100|ten god|day master/i)
@@ -193,11 +193,16 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
       for (const r of d.why.details) {
         expect(r.text, `${d.iso} ${r.label}`).not.toMatch(/polarity|point row/)
       }
-      // Every reason on the card has its own Chart details row to open.
-      const keys = new Set(d.why.details.map((r) => r.key).filter(Boolean))
-      for (const r of [...ev.saju, ...(ev.astro ? [ev.astro] : [])]) {
-        expect(keys.has(r.key), `${d.iso} ${r.key}`).toBe(true)
-      }
+      // The almanac fold is for checking (pillars, moon, time zone): a reason is never said there again.
+      const said = new Set(
+        [...ev.saju, ...(ev.astro ? [ev.astro] : []), ...ev.groups].map((r) => r.text)
+      )
+      expect(
+        d.why.details.filter((r) => said.has(r.text)),
+        d.iso
+      ).toEqual([])
+      const rows = d.why.details.map((r) => `${r.label}|${r.text}`)
+      expect(new Set(rows).size, d.iso).toBe(rows.length)
     }
   })
 

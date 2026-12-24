@@ -10,6 +10,7 @@
  *    a holiday can be a Monday);
  *  - no job title, partner or child is assumed; nothing about money or health (honestyViolations);
  *  - two lines that can meet in one month never say nearly the same thing;
+ *  - "they" and "them" only after the person has been named in the same line: nobody lives with "them";
  *  - at most 54 letters, so the bold line stays within two lines on a phone.
  */
 export type ActTopic =
@@ -31,7 +32,30 @@ export type ActTopic =
 export type ActNeed = 'open' | 'grown' | 'early' | 'late'
 export type ActRow = readonly [en: string, ko: string, ...needs: ActNeed[]]
 export type ActPart = 'week' | 'free'
+/** The same name on working days and days off. */
+function both(en: string, ko: string): Readonly<Record<ActPart, readonly [string, string]>> {
+  return { week: [en, ko], free: [en, ko] }
+}
 type Table<T extends ActTopic> = Readonly<Record<T, Readonly<Record<ActPart, readonly ActRow[]>>>>
+
+/** What a day without a mark is called: the part of life of its "do" row, [English, Korean]. */
+export const TITLES: Readonly<
+  Record<ActTopic, Readonly<Record<ActPart, readonly [string, string]>>>
+> = {
+  work: {
+    week: ['A day for work', '일하기 좋은 날'],
+    free: ['A day for work plans', '일 계획을 세우는 날'],
+  },
+  people: both('A day for someone close', '가까운 사람과 보내는 날'),
+  home: both('A day for family', '가족의 날'),
+  making: both('A day for your own project', '내 프로젝트를 하는 날'),
+  help: both('A day to ask for help', '도움을 청하는 날'),
+  things: both('A day to get things done', '일을 해치우는 날'),
+  duty: both('A day to keep a promise', '약속을 지키는 날'),
+  learn: both('A day to learn something', '배우는 날'),
+  friends: both('A day for friends', '친구와 보내는 날'),
+  talk: both('A day to speak up', '하고 싶은 말을 하는 날'),
+}
 
 export const DO_LINES: Table<ActTopic> = {
   // The work sign and the day's animal go together.
@@ -70,7 +94,7 @@ export const DO_LINES: Table<ActTopic> = {
       ['Lay out your things for the next work day.', '다음에 일하러 갈 때 쓸 걸 미리 챙겨 두세요.'],
       [
         'Tell your family what you do all day at work.',
-        '일하러 가서 뭘 하는지 가족에게 얘기해 주세요.',
+        '요즘 무슨 일을 하는지 가족에게 얘기해 주세요.',
       ],
     ],
   },
@@ -82,17 +106,30 @@ export const DO_LINES: Table<ActTopic> = {
         'Call the person you like best. Don’t text.',
         '제일 좋아하는 사람에게 문자 말고 전화하세요.',
       ],
-      ['Say the nice thing out loud at dinner.', '저녁 먹으면서 칭찬을 소리 내서 하세요.', 'late'],
+      [
+        'Give someone a compliment out loud at dinner.',
+        '저녁 먹으면서 한 사람을 소리 내서 칭찬하세요.',
+        'late',
+      ],
       [
         'Take a walk with someone, phones in pockets.',
         '누군가와 같이 걸으세요. 휴대폰은 주머니에 넣고요.',
       ],
-      ['Leave a nice note where they’ll find it.', '그 사람이 볼 곳에 쪽지를 남기세요.'],
-      ['Ask how their day was, and really listen.', '하루가 어땠는지 묻고, 끝까지 들으세요.'],
-      ['Do the chore they always end up doing.', '늘 그 사람이 하던 집안일을 대신 하세요.'],
       [
-        'Watch the movie they wanted. No sighing.',
-        '그 사람이 보자던 영화를 보세요. 한숨은 쉬지 말고요.',
+        'Put a nice note in your favorite person’s bag.',
+        '제일 좋아하는 사람 가방에 다정한 쪽지를 넣어 두세요.',
+      ],
+      [
+        'Ask a friend about their day, and really listen.',
+        '친구에게 하루가 어땠는지 묻고, 끝까지 들으세요.',
+      ],
+      [
+        'Do the chore someone else always ends up doing.',
+        '늘 다른 사람이 하던 집안일을 대신 하세요.',
+      ],
+      [
+        'Watch the movie a friend picked. No sighing.',
+        '친구가 고른 영화를 보세요. 한숨은 쉬지 말고요.',
       ],
     ],
     free: [
@@ -103,9 +140,19 @@ export const DO_LINES: Table<ActTopic> = {
       ],
       ['Go out for coffee, just the two of you.', '둘이서 커피 한잔하러 가세요.', 'open'],
       ['Cook one person their favorite dish.', '한 사람이 제일 좋아하는 요리를 해 주세요.'],
-      ['Ask them the question you never have time for.', '시간이 없어 못 했던 질문을 하세요.'],
-      ['Go somewhere together without a plan.', '계획 없이 둘이서 어디든 가 보세요.', 'grown'],
-      ['Do nothing together for an hour.', '둘이 한 시간 동안 아무것도 하지 마세요.'],
+      [
+        'Ask someone close the question you always put off.',
+        '가까운 사람에게 늘 미뤄 온 질문을 하세요.',
+      ],
+      [
+        'Take someone you like somewhere, without a plan.',
+        '좋아하는 사람과 계획 없이 어디든 가 보세요.',
+        'grown',
+      ],
+      [
+        'Do nothing for an hour with someone you like.',
+        '좋아하는 사람과 한 시간 동안 그냥 쉬세요.',
+      ],
     ],
   },
   // The family sign and the day's animal go together.
@@ -283,7 +330,7 @@ export const DO_LINES: Table<ActTopic> = {
       ['Say what you really think of the plan.', '그 계획을 어떻게 생각하는지 솔직히 말하세요.'],
     ],
     free: [
-      ['Tell the story they always ask for.', '다들 해 달라는 그 얘기를 하세요.'],
+      ['Tell the story your friends always ask for.', '친구들이 늘 해 달라는 그 얘기를 하세요.'],
       ['Sing in the car. Loud.', '차에서 노래하세요. 크게요.'],
       ['Teach somebody the thing you’re good at.', '잘하는 것 하나를 누군가에게 가르쳐 주세요.'],
       ['Give the speech you practice in the shower.', '샤워하면서 연습하던 그 말을 진짜로 하세요.'],
@@ -321,15 +368,18 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
       ['Don’t ask “Are you mad at me?” twice.', '“나한테 화났어?”를 두 번 묻지 마세요.'],
       ['Don’t say “I’m fine” if you’re not.', '괜찮지 않으면서 “괜찮아” 하지 마세요.'],
       ['Don’t text back while you’re annoyed.', '짜증 난 채로 답장하지 마세요.'],
-      ['Don’t fix it when they just want to talk.', '들어 달라는 얘기에 해결책부터 내지 마세요.'],
-      ['Don’t expect them to guess what’s wrong.', '말 안 해도 알아주기를 바라지 마세요.'],
+      [
+        'Don’t give advice when a friend just wants to talk.',
+        '친구가 그냥 들어 달라고 할 때 해결책부터 내지 마세요.',
+      ],
+      ['Don’t expect anyone to guess what’s wrong.', '말 안 해도 누가 알아주기를 바라지 마세요.'],
     ],
     free: [
-      ['Don’t count who did more.', '누가 더 했는지 따지지 마세요.'],
-      ['Don’t plan the whole day for both of you.', '둘의 하루를 혼자 다 정하지 마세요.'],
+      ['Don’t count who did more.', '누가 더 했는지 세지 마세요.'],
+      ['Don’t plan somebody else’s whole day.', '남의 하루까지 다 정하지 마세요.'],
       ['Don’t start the big talk at bedtime.', '잘 시간에 큰 얘기를 시작하지 마세요.'],
       ['Don’t cancel at the last minute.', '직전에 약속을 깨지 마세요.'],
-      ['Don’t look at your phone while they talk.', '그 사람이 말할 때 휴대폰을 보지 마세요.'],
+      ['Don’t look at your phone while someone’s talking.', '누가 말할 때 휴대폰을 보지 마세요.'],
       ['Don’t say “you always” or “you never.”', '“너는 맨날”이라는 말은 하지 마세요.'],
     ],
   },
@@ -368,17 +418,17 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
         '내 아이디어가 어떤지 열 사람에게 묻지 마세요.',
       ],
       ['Don’t add one more thing to your project.', '내 프로젝트에 하나 더 붙이지 마세요.'],
-      ['Don’t polish one corner all evening.', '저녁 내내 한 군데만 다듬지 마세요.'],
+      [
+        'Don’t fuss over one small detail all evening.',
+        '저녁 내내 작은 것 하나만 붙잡고 있지 마세요.',
+      ],
       ['Don’t give yourself a new deadline.', '나에게 새 마감을 정하지 마세요.'],
     ],
     free: [
       ['Leave your own project alone for one day.', '내 프로젝트는 하루 쉬세요.'],
       ['Don’t judge what you made last week.', '지난주에 만든 걸 평가하지 마세요.'],
       ['Don’t turn your hobby into homework.', '취미를 숙제로 만들지 마세요.'],
-      [
-        'Don’t compare your work with a stranger’s.',
-        '내가 만든 걸 모르는 사람 것과 비교하지 마세요.',
-      ],
+      ['Don’t get more supplies for your project yet.', '내 프로젝트 재료를 벌써 더 사지 마세요.'],
       ['Don’t explain your project at dinner.', '저녁 먹으면서 내 프로젝트를 설명하지 마세요.'],
       ['Don’t stay up late over your project.', '내 프로젝트 하느라 늦게까지 깨어 있지 마세요.'],
     ],
@@ -412,7 +462,7 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
       ['Don’t raise your hand just because it’s quiet.', '조용하다고 먼저 손들지 마세요.'],
       ['Don’t skip lunch to get it done.', '끝내겠다고 점심을 거르지 마세요.'],
       ['Don’t do what somebody else promised.', '남이 하기로 한 일까지 하지 마세요.'],
-      ['Don’t argue over a small rule.', '사소한 규칙을 두고 다투지 마세요.'],
+      ['Don’t take on a task that isn’t yours.', '내 일이 아닌 일을 맡지 마세요.'],
       ['Take one “I really should” off your list.', '“해야 하는데” 하나는 목록에서 빼세요.'],
     ],
     free: [
@@ -439,7 +489,7 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
         'Don’t scroll until you find a better idea.',
         '더 좋은 게 나올 때까지 휴대폰만 넘기지 마세요.',
       ],
-      ['Don’t wonder what they meant. Ask.', '무슨 뜻이었을까 고민하지 말고 물어보세요.'],
+      ['Don’t guess what a text meant. Ask.', '문자가 무슨 뜻일까 고민하지 말고 물어보세요.'],
       [
         'Don’t replay last week’s talk in your head.',
         '지난주에 한 얘기를 머릿속에서 되풀이하지 마세요.',
@@ -458,9 +508,9 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
       ['Don’t reply just to be right.', '내가 맞다는 걸 보이려고 답하지 마세요.'],
     ],
     free: [
-      ['Don’t play to win every round.', '매번 이기려고 하지 마세요.'],
+      ['Let somebody else win the game.', '게임 한 판은 져 주세요.'],
       ['Don’t split the bill down to the cent.', '동전까지 나눠 계산하지 마세요.', 'grown'],
-      ['Don’t compare your plans with theirs.', '내 계획을 남의 계획과 비교하지 마세요.'],
+      ['Don’t compare your weekend with a friend’s.', '내 주말을 친구의 주말과 비교하지 마세요.'],
       ['Don’t argue about the rules of the game.', '게임 규칙을 두고 다투지 마세요.'],
       ['Don’t say you did it first.', '“내가 먼저 해 봤어” 하지 마세요.'],
     ],
@@ -505,15 +555,18 @@ export const BEST_LINES: Table<ActTopic> = {
   people: {
     week: [
       ['Make the plan with the person you like best.', '제일 좋아하는 사람과 약속을 잡으세요.'],
-      ['Tell them what they mean to you.', '그 사람이 나에게 어떤 사람인지 말해 주세요.'],
+      ['Tell one person what they mean to you.', '한 사람에게, 나에게 어떤 사람인지 말해 주세요.'],
       ['Give the whole evening to one person.', '저녁 시간을 통째로 한 사람에게 쓰세요.', 'late'],
     ],
     free: [
       ['Give the whole day to one person.', '하루를 통째로 한 사람에게 쓰세요.'],
-      ['Say the thing you’ve wanted to tell them.', '그 사람에게 하고 싶던 말을 하세요.'],
       [
-        'Take them to the place you always mention.',
-        '늘 말하던 그곳에 그 사람을 데려가세요.',
+        'Tell someone you love the thing you never say.',
+        '사랑하는 사람에게 늘 못 하던 말을 하세요.',
+      ],
+      [
+        'Take someone to the place you always talk about.',
+        '늘 말하던 그곳에 한 사람을 데려가세요.',
         'grown',
       ],
     ],
@@ -556,7 +609,11 @@ export const BEST_LINES: Table<ActTopic> = {
   help: {
     week: [
       ['Ask for the big favor, the one you keep putting off.', '계속 미뤄 온 그 큰 부탁을 하세요.'],
-      ['Write to the person you look up to.', '존경하는 그분께 연락하세요.', 'grown'],
+      [
+        'Ask someone with your dream job how they got it.',
+        '내가 꿈꾸는 일을 하는 사람에게 어떻게 시작했는지 물어보세요.',
+        'grown',
+      ],
       [
         'Say yes to the offer you’ve been too shy to take.',
         '미안해서 못 받던 그 제안을 받으세요.',
@@ -565,7 +622,11 @@ export const BEST_LINES: Table<ActTopic> = {
     ],
     free: [
       ['Ask for the big favor, the one you keep putting off.', '계속 미뤄 온 그 큰 부탁을 하세요.'],
-      ['Write to the person you look up to.', '존경하는 그분께 연락하세요.', 'grown'],
+      [
+        'Ask someone with your dream job how they got it.',
+        '내가 꿈꾸는 일을 하는 사람에게 어떻게 시작했는지 물어보세요.',
+        'grown',
+      ],
       ['Get three people to help with the big thing.', '세 사람을 불러 그 큰일을 같이 하세요.'],
     ],
   },
@@ -627,15 +688,21 @@ export const BEST_LINES: Table<ActTopic> = {
         'Say it out loud, to the one who should hear it.',
         '들어야 할 그 사람에게 소리 내서 말하세요.',
       ],
-      ['Tell the story you’ve never told them.', '한 번도 안 한 그 얘기를 들려주세요.'],
+      [
+        'Tell one person the story you’ve never told.',
+        '한 번도 안 한 그 얘기를 한 사람에게 들려주세요.',
+      ],
     ],
     free: [
       [
         'Say it out loud, to the one who should hear it.',
         '들어야 할 그 사람에게 소리 내서 말하세요.',
       ],
-      ['Tell the story you’ve never told them.', '한 번도 안 한 그 얘기를 들려주세요.'],
-      ['Give the speech. Stand up for it.', '한마디 하세요. 일어서서요.'],
+      [
+        'Tell one person the story you’ve never told.',
+        '한 번도 안 한 그 얘기를 한 사람에게 들려주세요.',
+      ],
+      ['Raise a glass and say a few words.', '잔을 들고 한마디 하세요.'],
     ],
   },
 }

@@ -16,7 +16,7 @@
  */
 import { createHash } from 'node:crypto'
 import { it, expect, vi } from 'vitest'
-import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
+import type { PlainMonth, PlainReason } from '@/lib/calendar-engine/plain/plainTypes'
 import golden from './calendar-date-basis-golden.json'
 
 vi.unmock('swisseph')
@@ -135,27 +135,36 @@ const PEOPLE: Record<keyof typeof golden.people, Birth> = {
 }
 
 /**
- * The month as it was before the plain rows p6: without the added fields (`acts`, `key`), the added dates
- * everybody knows, and the lines of the calendar-file note. Its hash comes from the code before p6, so the
- * marks, the scores, the reasons and every older sentence are proven to be the same.
+ * Everything the engine decides about the month and none of our words: the marks, the points, the counts, the
+ * best day, the hours, and every reason with its side and size. Its hash comes from the code before the words
+ * of p6 changed, so it proves that new words moved no mark. `plain` is the whole month, words included.
  */
-const beforeP6 = (pm: PlainMonth): unknown => {
-  const { key: _key, ...month } = pm
-  return withOldNames({
-    ...month,
-    events: pm.events.filter((e) => e.kind !== 'day'),
-    days: pm.days.map(({ acts: _acts, ...d }) => ({ ...d, note: d.note.title })),
-  })
-}
-
-/** Two points of the sky got plainer names with p6. Only these words differ from the older sentences. */
-const RENAMED = [
-  ['Lilith (the Moon’s far point)', 'Black Moon Lilith'],
-  ['the Moon’s far point (Lilith)', 'your Lilith point'],
-  ['stands for who you are.', 'stands for you and your energy.'],
-] as const
-const withOldNames = (x: unknown): unknown =>
-  JSON.parse(RENAMED.reduce((s, [now, old]) => s.replaceAll(now, old), JSON.stringify(x)))
+const reason = (r: PlainReason) => [r.key, r.tag, r.lift, r.pull]
+const marksOf = (pm: PlainMonth): unknown => ({
+  ym: pm.ym,
+  counts: pm.counts,
+  best: pm.best,
+  shift: pm.shift?.d ?? null,
+  segs: pm.segs.map((s) => [s.from, s.to]),
+  events: pm.events.map((e) => [e.d, e.kind]),
+  days: pm.days.map((d) => ({
+    iso: d.iso,
+    k: d.k,
+    score: d.score,
+    hours: d.hours,
+    area: d.lineParts?.area ?? null,
+    good: d.good.map((g) => g.g),
+    ev: d.ev && {
+      verdict: d.ev.verdict,
+      balance: d.ev.balance,
+      parts: d.ev.share.sajuParts,
+      saju: d.ev.saju.map(reason),
+      astro: d.ev.astro && reason(d.ev.astro),
+      groups: d.ev.groups.map(reason),
+    },
+    title: d.note.title,
+  })),
+})
 
 describeRealEphemeris('calendar date basis on the real engine', () => {
   it('birth-zone outputs stay byte-identical (goldens from before the date basis)', async () => {
@@ -201,7 +210,7 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
         natal: srv.plainNatalOf(natal, birth, tu),
       })
       check(pm, want.plain, `${id}.plain`)
-      check(beforeP6(pm), want.plainBeforeP6, `${id}.plainBeforeP6`)
+      check(marksOf(pm), want.marks, `${id}.marks`)
       // 서버 길 — 하루 존 = 태어난 곳(또는 그 링크 이름)이면 같은 PlainMonth.
       for (const dayZone of [undefined, birth.timeZone]) {
         const viaServer = await srv.loadPlainMonth({
@@ -248,8 +257,8 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
     ])
     expect(events(la)).toEqual([
       [6, 'season', expect.stringContaining('Major Snow')],
-      [8, 'new', 'New moon at 4:52 pm (Los Angeles time)'],
-      [23, 'full', 'Full moon at 5:28 pm (Los Angeles time)'],
+      [8, 'new', 'New moon at 4:52 pm (US Pacific time)'],
+      [23, 'full', 'Full moon at 5:28 pm (US Pacific time)'],
     ])
 
     // 수월한 시간은 LA 시계(LA 의 시진 경계).

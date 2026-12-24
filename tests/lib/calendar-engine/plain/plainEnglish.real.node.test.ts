@@ -213,10 +213,14 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
           expect(labels, `${id} ${d.iso}`).toContain('Saju month')
           expect(labels, `${id} ${d.iso}`).not.toContain('Signals in the mark')
           expect(labels, `${id} ${d.iso}`).not.toContain('Month score')
-          // Every reason on the card still has its own row to open.
-          const keys = new Set(d.why.details.map((r) => r.key).filter(Boolean))
-          for (const r of [...(d.ev?.saju ?? []), ...(d.ev?.astro ? [d.ev.astro] : [])])
-            expect(keys.has(r.key), `${id} ${d.iso} ${r.key}`).toBe(true)
+          // Rows for checking only: no reason of the card is said here a second time.
+          const card = [...(d.ev?.saju ?? []), ...(d.ev?.astro ? [d.ev.astro] : [])].map(
+            (r) => r.text
+          )
+          expect(
+            d.why.details.filter((r) => card.includes(r.text)),
+            `${id} ${d.iso}`
+          ).toEqual([])
         }
       }
   })

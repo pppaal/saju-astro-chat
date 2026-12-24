@@ -21,15 +21,23 @@ function minutesOf(s: string): number | null {
   return (en ? en[3] === 'pm' : ko?.[1] === '오후') ? (h + 12) * 60 + m : h * 60 + m
 }
 
-/** The longest stretch. null: nothing to show, or a form we don't know. */
-export function longestSpan(hours: string | null): ClockSpan | null {
-  if (!hours) return null
+function spansOf(hours: string | null): ClockSpan[] {
   const spans: ClockSpan[] = []
-  for (const part of hours.split(/ and |, /)) {
+  for (const part of hours?.split(/ and |, /) ?? []) {
     const [a, b] = part.split(' – ').map(minutesOf)
-    if (a == null || b == null) return null
+    if (a == null || b == null) return []
     spans.push({ from: a, to: b })
   }
-  const long = (s: ClockSpan) => (s.to > s.from ? s.to : s.to + 1440) - s.from
-  return spans.reduce((best, x) => (long(x) > long(best) ? x : best))
+  return spans
 }
+
+/** Which of the stretches is the longest: the first one when two are equal, -1 when there is none. */
+export function longestSpanAt(hours: string | null): number {
+  const long = (s: ClockSpan) => (s.to > s.from ? s.to : s.to + 1440) - s.from
+  const all = spansOf(hours).map(long)
+  return all.indexOf(Math.max(...all))
+}
+
+/** The longest stretch. null: nothing to show, or a form we don't know. */
+export const longestSpan = (hours: string | null): ClockSpan | null =>
+  spansOf(hours)[longestSpanAt(hours)] ?? null

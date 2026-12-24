@@ -11,6 +11,7 @@
  *
  * 순수 · 결정론(시계 없음) · 서버/클라 공용. 문장은 ko/en 쌍.
  */
+import { ordinalEn } from '../ordinal'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { encodeMarks } from '@/lib/share/dayMarks'
@@ -176,7 +177,7 @@ export function monthShareText(m: PlainMonth, todayIso: string, L: AppLocale): s
   const [weekday] = longDate(best, 'en').split(',')
   return L === 'ko'
     ? `내 ${m.name} 최고의 날은 ${longDate(best, L).replace(/^\d+월 /, '')}${over ? '이었대요' : '이래요'}. 너는 언제야?`
-    : `My best day in ${m.name} ${over ? 'was' : 'is'} ${weekday} the ${ordinal(m.best as number)}. When is yours?`
+    : `My best day in ${m.name} ${over ? 'was' : 'is'} ${weekday} the ${ordinalEn(m.best as number)}. When is yours?`
 }
 
 /** The same for one day: 'My calendar for Sat, Jan 30: “…” What does yours say?' */
@@ -185,9 +186,4 @@ export function dayShareText(day: PlainDay, L: AppLocale): string {
   return L === 'ko'
     ? `내 달력의 ${longDate(day.iso, L)}: “${line}” 네 달력은 뭐래?`
     : `My calendar for ${shortDate(day.iso, L)}: “${line}” What does yours say?`
-}
-
-const ordinal = (n: number): string => {
-  const teen = n % 100 >= 11 && n % 100 <= 13
-  return `${n}${teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
 }
