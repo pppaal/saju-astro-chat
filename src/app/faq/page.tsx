@@ -198,8 +198,8 @@ const faqs: FaqItem[] = [
     icon: '🗑️',
     q: 'How do I delete my account?',
     qKo: '계정을 삭제하려면 어떻게 하나요?',
-    a: `Open your Profile page and use Delete Account. You'll be asked to confirm. ${ACCOUNT_DELETION_TEXT.en.gone} Any remaining credits are forfeited and cannot be refunded. ${ACCOUNT_DELETION_TEXT.en.links} ${ACCOUNT_DELETION_TEXT.en.kept}`,
-    aKo: `프로필 페이지에서 계정 삭제를 진행하세요. 확인이 요청됩니다. ${ACCOUNT_DELETION_TEXT.ko.gone} 남은 크레딧은 소멸되며 환불되지 않습니다. ${ACCOUNT_DELETION_TEXT.ko.links} ${ACCOUNT_DELETION_TEXT.ko.kept}`,
+    a: `Open your Profile page and use Delete Account. You'll be asked to confirm. ${ACCOUNT_DELETION_TEXT.en.gone} Any remaining credits are forfeited and cannot be refunded. ${ACCOUNT_DELETION_TEXT.en.links} ${ACCOUNT_DELETION_TEXT.en.copies} ${ACCOUNT_DELETION_TEXT.en.kept}`,
+    aKo: `프로필 페이지에서 계정 삭제를 진행하세요. 확인이 요청됩니다. ${ACCOUNT_DELETION_TEXT.ko.gone} 남은 크레딧은 소멸되며 환불되지 않습니다. ${ACCOUNT_DELETION_TEXT.ko.links} ${ACCOUNT_DELETION_TEXT.ko.copies} ${ACCOUNT_DELETION_TEXT.ko.kept}`,
   },
   // Payment
   {

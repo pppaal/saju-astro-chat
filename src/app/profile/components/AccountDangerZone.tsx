@@ -111,8 +111,9 @@ export function AccountDangerZone({ locale, email }: Props) {
               </p>
               <p className="mt-2 text-[13px] leading-relaxed text-[#57534e]">{text.kept}</p>
               <p className="mt-2 text-[13px] leading-relaxed text-[#57534e]">
-                {text.links} {text.device}
+                {text.links} {text.copies}
               </p>
+              <p className="mt-2 text-[13px] leading-relaxed text-[#57534e]">{text.device}</p>
               <p className="mt-3 text-[12px] text-[#78716c]">
                 {locale === 'ko' ? (
                   <>

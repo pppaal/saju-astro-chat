@@ -89,8 +89,24 @@ function clearLocalUserData(): void {
   }
 }
 
-/** Choices of the device, not of the person. Everything else on our site can hold something personal. */
+/**
+ * Choices of the device, not of the person (localStorage keys and cookies). Everything else on our
+ * site can hold something personal.
+ */
 const DEVICE_CHOICES: readonly string[] = [CONSENT_STORAGE_KEY, 'locale']
+
+/** Cookies a script can see; the session cookies are not among them, sign-out removes those. */
+function clearCookies(): void {
+  const parent = window.location.hostname.replace(/^www\./, '')
+  for (const part of document.cookie.split(';')) {
+    const name = part.split('=')[0].trim()
+    if (!name || DEVICE_CHOICES.includes(name)) continue
+    const gone = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
+    document.cookie = gone
+    // The visitor statistics set theirs for the whole domain.
+    document.cookie = `${gone}; domain=${parent}`
+  }
+}
 
 /** Ends the browser's own notice subscription, without starting a service worker for it. */
 async function endPushOnDevice(): Promise<void> {
@@ -102,8 +118,8 @@ async function endPushOnDevice(): Promise<void> {
 
 /**
  * After an account was deleted: this browser forgets the member — cached pages, everything our site
- * stored here except the language and the cookie choice, and the notice subscription. Never throws and
- * never waits longer than 3 seconds.
+ * stored here (also in cookies) except the language and the cookie choice, and the notice
+ * subscription. Never throws and never waits longer than 3 seconds.
  */
 export async function forgetMemberOnDevice(): Promise<void> {
   if (typeof window === 'undefined') return
@@ -112,6 +128,7 @@ export async function forgetMemberOnDevice(): Promise<void> {
       if (!DEVICE_CHOICES.includes(key)) window.localStorage.removeItem(key)
     }
     window.sessionStorage.clear()
+    clearCookies()
   } catch {
     // Storage switched off: then there is nothing in it.
   }

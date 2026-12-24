@@ -81,6 +81,7 @@ describe('before pressing the button', () => {
     )
     expect(ACCOUNT_DELETION_TEXT.en.kept.match(/\.(\s|$)/g)).toHaveLength(1)
     expect(text).toContain('90 days')
+    expect(text).toContain(ACCOUNT_DELETION_TEXT.en.copies)
     expect(text).not.toMatch(/all (of )?your data/i)
   })
 
@@ -90,6 +91,7 @@ describe('before pressing the button', () => {
       expect(text).toContain(word)
     }
     expect(text).toContain(ACCOUNT_DELETION_TEXT.ko.kept)
+    expect(text).toContain(ACCOUNT_DELETION_TEXT.ko.copies)
     expect(text).not.toContain('모든 데이터')
   })
 
@@ -113,10 +115,15 @@ describe('after the account is gone', () => {
     localStorage.setItem('destinypal-consent', 'denied')
     localStorage.setItem('locale', 'en')
     sessionStorage.setItem('tarotContext', 'a question')
+    for (const cookie of ['dp_ref=FRIEND1', 'dp_tz=America%2FChicago', 'dp_basis=birth']) {
+      document.cookie = `${cookie}; path=/`
+    }
+    document.cookie = 'locale=en; path=/'
     press()
     await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: '/' }))
     expect(Object.keys(localStorage).sort()).toEqual(['destinypal-consent', 'locale'])
     expect(sessionStorage.length).toBe(0)
+    expect(document.cookie).toBe('locale=en')
     expect(unsubscribe).toHaveBeenCalledTimes(1)
     expect(window.caches.delete).toHaveBeenCalledWith('old-pages')
   })
@@ -137,7 +144,7 @@ describe('when it does not work', () => {
     localStorage.setItem('destinypal:birthInfo:v1', 'x')
     press()
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'We could not finish, so your account is still here. Please try again in a few minutes.'
+      'We could not finish, so your account is still here, but some of your things may already be gone. Please try again in a few minutes.'
     )
     expect(signOut).not.toHaveBeenCalled()
     expect(localStorage.getItem('destinypal:birthInfo:v1')).toBe('x')
@@ -184,6 +191,33 @@ describe('the other places that speak about it', () => {
     expect(ko).toMatch(/구매 기록.*이름과 이메일/)
     expect(ko).toMatch(/Stripe/)
     expect(ko).toMatch(/90일/)
+    // Rows that keep the old number: bought packs, admin entries, the reward of a friend.
+    expect(en).toMatch(/old account number.*purchase records.*admin.*friend/)
+    expect(ko).toMatch(/이전 회원 번호.*구매 기록.*관리.*친구/)
+  })
+
+  it('stored calculations of a birthday are named with a time that is long enough', () => {
+    const days = (file: string, name: string) =>
+      Number(new RegExp(`${name}: (?:60 \\* 60 \\* 24 \\* )?(\\d+)`).exec(page(file))?.[1])
+    const longest = Math.max(
+      days('src/lib/db/dataRetention.ts', 'natalCacheDays'),
+      days('src/lib/db/dataRetention.ts', 'calendarCacheDays'),
+      days('src/lib/cache/redis-cache.ts', 'NATAL_CHART')
+    )
+    expect(longest).toBeGreaterThanOrEqual(30)
+    const source = page('src/app/policy/privacy/page.tsx')
+    const said = [
+      /calculations for a birthday, with no name, email or account number.*?about (\d+) days/,
+      /생일로 미리 계산해 둔 값은 이름, 이메일, 회원 번호 없이.*?약 (\d+)일/,
+    ]
+    for (const [text, sentence] of [
+      [source, said[0]],
+      [source, said[1]],
+      [ACCOUNT_DELETION_TEXT.en.copies, said[0]],
+      [ACCOUNT_DELETION_TEXT.ko.copies, said[1]],
+    ] as const) {
+      expect(Number(sentence.exec(text)?.[1])).toBeGreaterThanOrEqual(longest)
+    }
   })
 
   it('the FAQ answer says the same as the window, in both languages', () => {
@@ -195,7 +229,7 @@ describe('the other places that speak about it', () => {
     expect(at).toBeGreaterThan(0)
     expect(source.slice(at)).not.toMatch(/all your data|모든 데이터/)
     for (const locale of ['en', 'ko']) {
-      for (const part of ['gone', 'kept', 'links']) {
+      for (const part of ['gone', 'kept', 'links', 'copies']) {
         expect(source).toContain(`ACCOUNT_DELETION_TEXT.${locale}.${part}`)
       }
     }
