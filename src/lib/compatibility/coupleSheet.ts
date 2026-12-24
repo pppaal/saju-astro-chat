@@ -293,7 +293,12 @@ function meetingPairs(v: CoupleView, lang: SheetLang): string[] {
     }
   }
   const rank = (kind: string) => relationWords(kind)?.rank ?? 99
-  return [...pairs.values()]
+  // 가장 약한 마찰은 본인 기둥이 낀 것만 — 그것밖에 없으면 그대로 적는다.
+  const all = [...pairs.values()]
+  const heavier = all.filter(
+    (x) => [...x.kinds].some((k) => k !== '원진') || x.at.some((at) => at.has('day'))
+  )
+  return (heavier.length ? heavier : all)
     .map((x) => ({ ...x, all: [...x.kinds].sort((p, q) => rank(p) - rank(q)) }))
     .sort(
       (x, y) =>

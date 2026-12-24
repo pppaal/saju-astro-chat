@@ -9,10 +9,13 @@
  *
  * @vitest-environment node
  */
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
+
+// Every test counts the months or planet days of all pairs a second time: slow on a busy machine.
+vi.setConfig({ testTimeout: 240_000, hookTimeout: 600_000 })
 
 const { describeRealEphemeris } = await import('../helpers/realEphemeris')
 const sky = await import('./lib/sky')
@@ -63,6 +66,10 @@ const clashes = (x: string, y: string) =>
   BRANCH_CLASH.some((pair) => pair === x + y || pair === y + x)
 
 describeRealEphemeris('couple sheet: saju', () => {
+  beforeAll(async () => {
+    for (const c of cases) await viewOf(c)
+  })
+
   it('has the birth letters and elements of each of the two', async () => {
     for (const c of cases)
       for (const lang of LANGS) {
@@ -134,7 +141,7 @@ describeRealEphemeris('couple sheet: saju', () => {
         return x.length && y.length && new Set([...x, ...y]).size === 3
       })
       // kind + letters → the places on either side, and how near to the two selves.
-      const want = new Map<string, { near: number; said: string }>()
+      const want = new Map<string, { near: number; said: string; weak?: boolean }>()
       const at = (n: typeof a, layer: 0 | 1, ch: string) =>
         (Object.entries(n) as Array<[Place, string]>).flatMap(([p, gz]) =>
           gz[layer] === ch ? [p] : []
@@ -156,14 +163,19 @@ describeRealEphemeris('couple sheet: saju', () => {
               kinds.push('half')
             if (layer && a.day![1] === x && z.day![1] === x && x === y) kinds.push('same')
             const [pa, pz] = [at(a, layer, x), at(z, layer, y)]
+            // The weakest kind is said only where the day of one of the two is part of it.
+            const weak = kinds.join() === 'dislike' && ![...pa, ...pz].includes('day')
             const near = Math.min(...pa.map((p) => NEAR[p])) + Math.min(...pz.map((p) => NEAR[p]))
             for (const k of kinds)
               want.set(`${k} ${x}${y}`, {
                 near,
+                weak,
                 // The same letter is said of the two days only.
                 said: `${k} ${x}${y} ${k === 'same' && kinds.length === 1 ? 'day | day' : `${pa.join(',')} | ${pz.join(',')}`}`,
               })
           }
+      if ([...want.values()].some((w) => !w.weak))
+        for (const [k, w] of [...want]) if (w.weak) want.delete(k)
       for (const lang of LANGS) {
         const { b } = await sheetOf(c, lang)
         const about = `${lang} ${describeCouple(c)}\n${b.letters.join('\n')}`
@@ -412,7 +424,7 @@ describe('couple sheet: our count', () => {
     expect(couples).toBeGreaterThan(200)
     expect(weddings).toBeGreaterThan(100)
     expect(avoided).toBeGreaterThan(200)
-  }, 240_000)
+  })
 
   it('counts from the same table as the couple report', async () => {
     const some = [
@@ -440,7 +452,7 @@ describe('couple sheet: our count', () => {
       expect(said(v.years!), describeCouple(c)).toBe(said(table))
     }
     expect(counted).toBeGreaterThan(25)
-  }, 120_000)
+  })
 
   // The case that went wrong in a contest: the answer recommended a month our own list says to avoid.
   const korea = { birthTimeUnknown: false, birthCityUnknown: false, timeZone: 'Asia/Seoul' }
