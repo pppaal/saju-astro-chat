@@ -24,33 +24,48 @@ const MONTHS =
 const digits = (text: string) => text.replace(/\D/g, '')
 const two = (text: string) => text.padStart(2, '0')
 
+type Parts = [year: string, month: string, day: string]
+
 /**
- * "July 4, 1990", "4 Jul 1990", "1990-07-04" (the browser's own fill) and "1990년 7월 4일" as year,
- * month, day. In Korean a date with the year first is what the field shows anyway.
+ * "1992-03-14", "1992/3/14" and "19920314", as computers and half the world write it. No month begins
+ * with 19 or 20. While somebody is still `typing`, "1992-03-1" can become the 14th, so it waits.
  */
-function wholeDate(text: string, locale: SiteLocale): [string, string, string] | null {
-  const yearFirst =
-    text.match(/^\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?\s*$/) ??
-    (locale === 'en' ? text.match(/^\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\s*$/) : null)
-  if (yearFirst) return [yearFirst[1], yearFirst[2], yearFirst[3]]
+function yearFirst(text: string, typing: boolean): Parts | null {
+  const [, y, m, d] =
+    text.match(/^\s*(\d{4})[\s/.-]+(\d{1,2})[\s/.-]+(\d{1,2})\s*$/) ??
+    text.match(/^\s*((?:19|20)\d\d)(\d\d)(\d\d)\s*$/) ??
+    []
+  return y && !(typing && /^[0-3]$/.test(d)) ? [y, m, d] : null
+}
+const YEAR_FIRST_BEGUN = /^\s*(?:19|20)(?:\d{0,5}|\d\d[\s/.-][\d\s/.-]*)$/
+
+/**
+ * "July 4, 1990", "4 Jul 1990", "1990-07-04" (also the browser's own fill) and "1990년 7월 4일". In
+ * Korean a date with the year first is what the field shows anyway.
+ */
+function wholeDate(text: string, locale: SiteLocale, typing: boolean): Parts | null {
+  const korean = text.match(/^\s*(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?\s*$/)
+  if (korean) return [korean[1], korean[2], korean[3]]
+  const numbers = locale === 'en' && yearFirst(text, typing)
+  if (numbers) return numbers
   const named =
     text.match(/^\s*([a-z]{3,})\.?\s*(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\s*$/i) ??
-    text.match(/^\s*(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,})\.?,?\s+(\d{4})\s*$/i)
+    text.match(/^\s*(\d{1,2})(?:st|nd|rd|th)?[\s/.-]+([a-z]{3,})[\s/.,-]+(\d{4})\s*$/i)
   if (!named) return null
   const [name, day] = /^\d/.test(named[1]) ? [named[2], named[1]] : [named[1], named[2]]
   const month = MONTHS.findIndex((m) => m.toLowerCase().startsWith(name.toLowerCase().slice(0, 3)))
   return month < 0 ? null : [named[3], String(month + 1), day]
 }
 
+const inOrder = ([y, m, d]: Parts, locale: SiteLocale) =>
+  (locale === 'ko' ? [y, two(m), two(d)] : [two(m), two(d), y]).join(' / ')
+
 /** What the field shows after a key, a paste or the browser's own fill. */
 export function typeBirthday(before: string, typed: string, locale: SiteLocale): string {
-  const whole = wholeDate(typed, locale)
-  if (whole) {
-    const [y, m, d] = [whole[0], two(whole[1]), two(whole[2])]
-    return (locale === 'ko' ? [y, m, d] : [m, d, y]).join(' / ')
-  }
-  // Letters: somebody is typing "July 4, 1990". Wait until it is a date.
-  if (/[a-z]/i.test(typed)) return typed
+  const whole = wholeDate(typed, locale, typed.length <= before.length + 1)
+  if (whole) return inOrder(whole, locale)
+  // Letters or the year first: somebody is typing "July 4, 1990" or "1990-07-04". Wait for the rest.
+  if (/[a-z]/i.test(typed) || (locale === 'en' && YEAR_FIRST_BEGUN.test(typed))) return typed
 
   const deleting = typed.length < before.length
   let text = typed
@@ -98,13 +113,15 @@ export function typeBirthday(before: string, typed: string, locale: SiteLocale):
   return out + third
 }
 
-/** When somebody leaves the field: "3 / 4 / 92" becomes "03 / 04 / 1992". */
+/** When somebody leaves the field: "3 / 4 / 92" and "1992-3-4" become "03 / 04 / 1992". */
 export function settleBirthday(text: string, locale: SiteLocale, today: Day): string {
+  const whole = wholeDate(text, locale, false)
+  if (whole) return inOrder(whole, locale)
   const typed = text.split(' / ')
   if (typed.length !== 3 || typed.some((part) => !/^\d+$/.test(part))) return text
   const [y, m, d] = locale === 'ko' ? typed : [typed[2], typed[0], typed[1]]
   const year = y.length === 2 ? `${Number(y) > today.y % 100 ? 19 : 20}${y}` : y
-  return (locale === 'ko' ? [year, two(m), two(d)] : [two(m), two(d), year]).join(' / ')
+  return inOrder([year, m, d], locale)
 }
 
 /** The date in the field, or what is wrong with it. */
@@ -133,7 +150,8 @@ export function showBirthday(iso: string, locale: SiteLocale): string {
   return typeBirthday('', iso, locale)
 }
 
-/** What is still to type, in grey behind the digits: " / DD / YYYY". */
+/** What is still to type, in grey behind the digits: " / DD / YYYY". Not for another way to write it. */
 export function restOfMask(text: string, mask: string): string {
-  return /[^\d /]/.test(text) ? '' : mask.slice(text.length)
+  const otherOrder = !mask.startsWith('Y') && YEAR_FIRST_BEGUN.test(text)
+  return otherOrder || /[^\d /]/.test(text) ? '' : mask.slice(text.length)
 }

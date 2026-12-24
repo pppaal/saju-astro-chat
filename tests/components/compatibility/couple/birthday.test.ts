@@ -51,6 +51,29 @@ describe('typing a birthday', () => {
     expect(readBirthday(field, 'en', TODAY).kind).toBe('ok')
   })
 
+  it.each([
+    '1992-03-14',
+    '1992/03/14',
+    '1992 3 14',
+    '19920314',
+    '14 Mar 1992',
+    '14-Mar-1992',
+    'Mar 14, 1992',
+  ])('understands %s, key by key', (typed) => {
+    expect(readBirthday(keys(typed), 'en', TODAY)).toEqual({ kind: 'ok', iso: '1992-03-14' })
+  })
+
+  it('waits with the year first until the day is whole, and hides the other order', () => {
+    expect(keys('1992-03-1')).toBe('1992-03-1')
+    expect(settleBirthday('1992-03-1', 'en', TODAY)).toBe('03 / 01 / 1992')
+    expect(keys('1992-3-4')).toBe('03 / 04 / 1992')
+    expect(restOfMask('1992-0', 'MM / DD / YYYY')).toBe('')
+    expect(restOfMask('1992 / ', 'YYYY / MM / DD')).toBe('MM / DD')
+    // The day first is no order we can guess: that one still gets its sentence.
+    expect(readBirthday(keys('19/03/1992'), 'en', TODAY)).toEqual({ kind: 'month', month: 19 })
+    expect(readBirthday(keys('1992-14-03'), 'en', TODAY)).toEqual({ kind: 'month', month: 14 })
+  })
+
   it('keeps letters until they are a date, and says that the date is not finished', () => {
     expect(typeBirthday('Marc', 'March', 'en')).toBe('March')
     expect(readBirthday('March', 'en', TODAY)).toEqual({ kind: 'unfinished' })
