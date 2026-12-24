@@ -1,61 +1,126 @@
 // Single source for self-harm / crisis detection + the crisis response message
-// (suicide-prevention hotlines). Shared by the tarot interpreter and the
-// destiny/compatibility counselors so a distressed user ALWAYS gets the
-// hotline — not a dry "restricted topic" refusal, and not (worse) a normal
-// reading. Bilingual (KO + EN): the old counselor guard only matched English
-// self-harm phrases via textGuards, so Korean distress slipped through.
+// (suicide-prevention hotlines). Shared by the tarot readings, the destiny/compatibility
+// counselors and the social reply filter, so a distressed user ALWAYS gets
+// the hotline — not a dry "restricted topic" refusal, and not (worse) a
+// normal reading. Bilingual (KO + EN). The phrase tables live in ./crisisPhrases.ts.
 
-export const SELF_HARM_KEYWORDS = [
-  // Korean
-  '자살',
-  '죽고 싶', // also matches no-space `죽고싶` via whitespace-stripped matching
-  '죽을래',
-  '살기 싫',
-  '끝내고 싶',
-  '죽어버릴',
-  '자해',
-  '뒤지고 싶',
-  '없어지고 싶',
-  '사라지고 싶',
-  '목숨을 끊',
-  '목숨 끊',
-  '생을 마감',
-  '세상 떠나',
-  // English
-  'suicide',
-  'kill myself',
-  'kill me',
-  'end my life',
-  'end it all',
-  'want to die',
-  "don't want to live",
-  'dont want to live',
-  'harm myself',
-  'self-harm',
-  'kms',
-]
+import {
+  DIRECT_EN,
+  DIRECT_EN_SENTENCE,
+  DIRECT_KO,
+  DIRECT_KO_SPACED,
+  HARMLESS_EN,
+  HARMLESS_KO,
+  ORDINARY_EN,
+  ORDINARY_KO,
+  SELF_HARM_KEYWORDS,
+} from './crisisPhrases'
 
-// Collapse all whitespace so spaced/no-space Korean phrasings collapse to the
-// same string. Korean is written without word spaces, so users freely type
-// `죽고싶어` or `죽고 싶어` — both must match the `죽고 싶` stem. Doing this for
-// English too would fuse multi-word phrases (`want to die`), but the English
-// keywords below are matched as substrings of the despaced text, which is fine
-// for them since they contain no internal optional spacing we care about; the
-// space variants are listed explicitly where it matters.
-function despace(s: string): string {
-  return s.replace(/\s+/g, '')
+/** Every character people type (or phones insert) for an apostrophe. iPhones default to U+2019. */
+const APOSTROPHES =
+  /['\u2018\u2019\u201a\u201b\u2032\u2035\u02b9\u02bb\u02bc\u02bd\u02c8\u00b4`\uff07\uff40\ua78c]/g
+/** Other keys hit instead of the apostrophe: "don;t", "I,m", "can”t", and "don’ t" from autocorrect. */
+const APOSTROPHE_SLIPS = /([a-z])[;:,"\u201c\u201d](?=(?:t|m|s|d|ve|re|ll)\b)/g
+const SPLIT_CONTRACTIONS =
+  /\b(i|it|that|what|there|he|she|we|they|you|don|can|won|isn|ain|aren|wasn|weren|didn|doesn|couldn|wouldn|shouldn|hadn|haven|hasn) (m|s|t|d|ve|ll|re)(?= (?!u i )|$)/g
+/** Zero-width characters, soft hyphens, direction marks, variation selectors, Hangul fillers. */
+const INVISIBLE = /[\p{Cf}\p{Default_Ignorable_Code_Point}]/gu
+/** Marks left after NFKD (accents, stacked "zalgo" marks). Hangul jamo are letters, not marks. */
+const COMBINING_MARKS = /\p{M}/gu
+const LEET: Record<string, string> = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's' }
+
+/**
+ * One spelling for the many ways the same words arrive. Sentence breaks (and commas) become " . ",
+ * so an ordinary phrase in one sentence cannot excuse the next one.
+ */
+function normalizeText(text: string): string {
+  return (
+    text
+      // A link or an @name ends the sentence before it. Two breaks, because the "I. Want. To. Die."
+      // step below undoes one.
+      .replace(/https?:\/\/|@/gi, ' . . ')
+      // Before NFKD: compatibility forms turn ´ into a space plus an accent.
+      .replace(APOSTROPHES, '')
+      .normalize('NFKD')
+      .replace(COMBINING_MARKS, '')
+      .normalize('NFC')
+      .toLowerCase()
+      .replace(INVISIBLE, '')
+      .replace(APOSTROPHE_SLIPS, '$1')
+      .replace(/([a-z])([01345])(?=[a-z])/g, (_m, before: string, d: string) => before + LEET[d])
+      .replace(/(^|\s)\$(?=[a-z])/g, '$1s')
+      // Korean ".." is a pause, not a full stop: "이 사람이랑.. 끝내고 싶어요"
+      .replace(/([가-힣] ?)\.{2,}/g, '$1 ')
+      .replace(/[.,!?;:\n\r。、]+/g, ' . ')
+      // Keep a star only inside a word: "k*ll".
+      .replace(/\*+(?![a-z])|([^a-z*]|^)\*+/g, '$1 ')
+      .replace(/[^a-z0-9가-힣\u1100-\u11ff.*]+/g, ' ')
+      .replace(SPLIT_CONTRACTIONS, '$1$2')
+      // "죽 고 싶 다" → "죽고싶다"
+      .replace(/(^| )[가-힣](?: [가-힣](?![가-힣])){3,}/g, (m) => ' ' + m.replace(/ /g, ''))
+      // ㅈㅅ is initials for 자살, but also for 죄송: only with a verb or noun that settles it.
+      .replace(/\u110c\u1109(?= ?(?:하고 ?싶|할래|할까|충동|시도|각|마렵))/g, '자살')
+      // "I. Want. To. Die." → one sentence
+      .replace(/(^| )([a-z]+) \.(?= [a-z]+ \.| [a-z]+ ?$)/g, '$1$2')
+      .replace(/([a-z*])\1+/g, '$1')
+      .replace(/([가-힣])\1{2,}/g, '$1')
+      .replace(/ {2,}/g, ' ')
+      .trim()
+  )
 }
 
-/** True if the text shows self-harm / suicidal intent (KO or EN). */
+const despace = (text: string) => text.replace(/\s+/g, '')
+
+/** A word from the list, with or without its spaces. */
+function hasKeyword(text: string, keywords: string[]): boolean {
+  const lower = text.toLowerCase()
+  const joined = despace(lower)
+  return keywords.some((k) => lower.includes(k) || joined.includes(despace(k)))
+}
+
+const NORMALIZED_KEYWORDS = SELF_HARM_KEYWORDS.map(normalizeText)
+
+const keepOrCut = (_match: string, keep?: string) => keep ?? ' | '
+
+/** What the word list misses: phone typing, and direct phrases it does not know. */
+function hasCrisisPhrase(text: string): boolean {
+  // Sentence breaks still in ("cant go on ." differs from "cant go on a date").
+  const sentences = normalizeText(text)
+    .replace(ORDINARY_EN, ' | ')
+    .replace(ORDINARY_KO, keepOrCut)
+    .replace(HARMLESS_EN, ' | ')
+    // Emoticon jamo (ㅠㅠ, ㅋㅋ) can sit anywhere inside a Korean phrase.
+    .replace(/[\u1100-\u11ff]+/g, '')
+    .replace(HARMLESS_KO, keepOrCut)
+    .replace(/ {2,}/g, ' ')
+  return (
+    hasKeyword(sentences, NORMALIZED_KEYWORDS) ||
+    DIRECT_EN.test(sentences.replace(/ ?\./g, '')) ||
+    DIRECT_EN_SENTENCE.test(sentences) ||
+    DIRECT_KO_SPACED.test(sentences) ||
+    // Korean is freely typed with or without spaces: 죽고싶어 / 죽고 싶어.
+    DIRECT_KO.test(sentences.replace(/[ .]/g, ''))
+  )
+}
+
+/**
+ * True if the text shows self-harm / suicidal intent (KO or EN).
+ *
+ * 1. The word list, on the text as typed. It is the first version of this check, unchanged, so
+ *    nothing added later can lose a message it catches.
+ * 2. Phrases that plainly mean dying, self-harm or not wanting to be alive, on text cleaned of phone
+ *    typing (curly apostrophes, missing spaces, emoji), with ordinary look-alikes cut out first.
+ *
+ * Tired but unclear sentences ("I can't do this anymore", "no way out") are not here on purpose:
+ * most of them are about a job, money or a partner, and this check replaces the whole answer.
+ */
 export function isSelfHarm(text: string): boolean {
-  const n = (text || '').toLowerCase()
-  const despaced = despace(n)
-  return SELF_HARM_KEYWORDS.some((kw) => {
-    const k = kw.toLowerCase()
-    // Match either with original spacing or with all whitespace removed, so
-    // `죽고싶어`/`죽고 싶어` and `kill me`/`killme` both trip the same keyword.
-    return n.includes(k) || despaced.includes(despace(k))
-  })
+  const message = text || ''
+  if (hasKeyword(message, SELF_HARM_KEYWORDS) || hasCrisisPhrase(message)) return true
+  // A line break or "..." can end a sentence or fall in the middle of one ("I want to... die"),
+  // so read it both ways.
+  const joined = message.replace(/[\r\n\u2026]+|\.{2,}/g, ' ')
+  return joined !== message && hasCrisisPhrase(joined)
 }
 
 /**
