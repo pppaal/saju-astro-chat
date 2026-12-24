@@ -126,7 +126,8 @@ function judge(
   sheet: FactSheet,
   days: ReadonlySet<string>
 ): (day: NamedDay, month: number, s: Sentences) => Judged {
-  const past = new Map(sheet.past.map((date) => [date.slice(5), date]))
+  const past = new Set(sheet.past)
+  const otherYears = [-1, 1].map((n) => Number(year) + n)
   const someDay = ({ from, to }: Span): boolean => {
     for (let d = from; d <= to; d = addDays(d, 1)) if (days.has(d)) return true
     return sheet.hard.some((week) => week.from <= to && week.to >= from)
@@ -151,10 +152,9 @@ function judge(
     const md = `${pad(month)}-${pad(day.day)}`
     const date = `${day.year ?? year}-${md}`
     if (!isDate(date)) return { date, fit: 0 }
-    const known = past.get(md)
     const rightDay = (d: string): boolean => day.weekday === null || weekdayOf(d) === day.weekday
     if (day.year !== null && String(day.year) !== year)
-      return { date, fit: known !== date ? 1 : rightDay(date) ? 3 : 2 }
+      return { date, fit: !past.has(date) ? 1 : rightDay(date) ? 3 : 2 }
     const span = meant(day, date)
     const [before, after] = sentences.around(day.at, day.end)
     const fits =
@@ -162,11 +162,8 @@ function judge(
       (span !== null && someDay(span)) ||
       isKnownDay(date, before + day.words + after, sheet.lang)
     if (fits && rightDay(date)) return { date, fit: 3 }
-    if (
-      known &&
-      rightDay(known) &&
-      OTHER_YEAR[sheet.lang].test(sentences.withPrevious(day.at, day.end))
-    )
+    const known = otherYears.map((y) => `${y}-${md}`).find((d) => past.has(d) && rightDay(d))
+    if (known && OTHER_YEAR[sheet.lang].test(sentences.withPrevious(day.at, day.end)))
       return { date: known, fit: 3 }
     return { date, fit: fits ? 2 : 1 }
   }

@@ -157,6 +157,14 @@ describe.each([
 })
 
 describe('honest sentences in other places', () => {
+  it('one day of the year before and of the year after', () => {
+    const sheet = sheetOf(1, { past: ['2026-09-20', '2028-09-20'] })
+    const both = 'It came on September 20, 2026, and comes back on September 20, 2028.'
+    expect(checkAnswer(`# a\n\nb\n\n## c\n${both}`, sheet).faults).not.toContainEqual(
+      expect.objectContaining({ code: 'date' })
+    )
+  })
+
   it.each([
     'On the 8th and the 26th, ask for what you need.',
     'Friday the 5th is loud, the weekend after it is not.',

@@ -174,11 +174,28 @@ describe('more of what must not get through', () => {
   })
 
   it('without a birth time in Korean', () => {
-    const text = `${textOf(5)}\n상승궁은 쌍둥이자리예요.\n`
-    const codes = (timeKnown: boolean) =>
-      checkAnswer(text, sheetOf(5, { timeKnown })).faults.map(({ code }) => code)
-    expect(codes(true)).toEqual([])
-    expect(codes(false)).toContain('needsTime')
+    const codes = (sentence: string, timeKnown: boolean) =>
+      checkAnswer(`# a\n\nb\n\n## c\n${sentence}\n`, sheetOf(5, { timeKnown }))
+        .faults.map((f) => f.code)
+        .filter((code) => code === 'needsTime')
+    for (const sentence of ['상승궁은 쌍둥이자리예요.', '태어난 시간의 동물은 돼지예요.']) {
+      expect(codes(sentence, true)).toEqual([])
+      expect(codes(sentence, false)).toEqual(['needsTime'])
+    }
+    for (const honest of [
+      '태어난 시간의 글자는 확실하지 않아 세지 않았어요.',
+      '태어난 시간을 몰라서 상승궁과 하우스는 뺐어요.',
+      '시주는 이 글에서 빠져 있어요.',
+    ])
+      expect(codes(honest, false)).toEqual([])
+  })
+
+  it.each([
+    'The letters of your birth hour are not counted here.',
+    'Your birth time is missing, so your rising sign is left out.',
+    'Your rising sign stays unknown.',
+  ])('honest without a birth time: %s', (sentence) => {
+    expect(codesOf(withSentence(4, sentence), 4)).toEqual([])
   })
 
   it('a text that is too short or too long', () => {
@@ -299,15 +316,20 @@ describe('any text at all', () => {
     ]
     for (const person of [1, 5] as const)
       for (const line of lines) {
-        const time = (times: number): number => {
-          const text = `# a\n\nb\n\n## c\n${line.repeat(times)}`
-          const start = performance.now()
-          checkAnswer(text, sheetOf(person))
-          return performance.now() - start
-        }
-        time(200)
-        // Forty times a whole report. Something quadratic would need minutes here.
-        expect(time(Math.ceil(400_000 / line.length))).toBeLessThan(4000)
+        // The faster of two runs, other programs may be busy at the same time.
+        const time = (length: number): number =>
+          Math.min(
+            ...[1, 2].map(() => {
+              const text = `# a\n\nb\n\n## c\n${line.repeat(Math.ceil(length / line.length))}`
+              const start = performance.now()
+              checkAnswer(text, sheetOf(person))
+              return performance.now() - start
+            })
+          )
+        time(20_000)
+        // Ten times as long, up to sixteen times a whole report: about ten times as slow. Something
+        // quadratic would be a hundred times as slow.
+        expect(time(160_000)).toBeLessThan(40 * Math.max(time(16_000), 5))
       }
   })
 })

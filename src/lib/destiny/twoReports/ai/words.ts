@@ -113,8 +113,8 @@ const FOREIGN: Readonly<Record<AiLang, RegExp>> = {
 
 /** It says that the birth time is missing, or what cannot be read because of that. */
 const LEFT_OUT_EN =
-  /\bwithout\b|\bbirth time\b|\btime of (?:your )?birth\b|\bleft out\b|\bleave\b|\bunknown\b|\bnot known\b|\b(?:can|could|do|does|did|is|are|wo)(?:n['’]t|not| not)\b/i
-const LEFT_OUT_KO = /없|못|빼|뺐|모르|몰라|않|태어난 시(?:간|각)/
+  /\bwithout\b|\bbirth time\b|\btime of (?:your )?birth\b|\bleft out\b|\bleave\b|\bmissing\b|\bun(?:known|certain|clear)\b|\bnot known\b|\b(?:can|could|do|does|did|is|are|wo)(?:n['’]t|not| not)\b/i
+const LEFT_OUT_KO = /없|못|빼|뺐|빠[져졌지진]|제외|불확실|모르|몰라|않|태어난 시(?:간|각)/
 
 const NEEDS_TIME_EN: readonly Rule[] = [
   { re: /\brising sign\b|\bascendant\b|\bmidheaven\b/gi, before: LEFT_OUT_EN, after: LEFT_OUT_EN },
@@ -151,7 +151,11 @@ const NEEDS_TIME_KO: readonly Rule[] = [
     before: LEFT_OUT_KO,
     after: LEFT_OUT_KO,
   },
-  { re: /태어난 시(?:간|각)?의 (?:글자|동물|띠)|시주(?=[는가의에 ])|시간 기둥/g },
+  {
+    re: /태어난 시(?:간|각)?의 (?:글자|동물|띠)|시주(?=[는가의에 ])|시간 기둥/g,
+    before: LEFT_OUT_KO,
+    after: LEFT_OUT_KO,
+  },
   {
     re: /(?:계란형|둥근|동그란|갸름한|각진|네모난|길쭉한) (?:얼굴|턱)|(?:쌍꺼풀|짙은 눈썹|곱슬머리|넓은 이마|높은 코)|(?:큰|동그란|가는) 눈(?=[이을에과, .])/g,
     before: LEFT_OUT_KO,
