@@ -3,7 +3,8 @@
  * sentence is laid over the table rows that show such a scene. So this knows nothing about how a
  * report is put together, and can say when two of its parts disagree.
  */
-import { DECIDES, MOVES_FIRST } from '@/lib/compatibility/coupleReport/text/decides'
+import { TEMPER } from '@/lib/compatibility/coupleReport/text/argue'
+import { DECIDES, LOOKS_OUT, MOVES_FIRST } from '@/lib/compatibility/coupleReport/text/decides'
 import type { Row } from '@/lib/compatibility/coupleReport/text/fill'
 import { GIVE_BY_DAY, GIVE_BY_DAY_BESIDE } from '@/lib/compatibility/coupleReport/text/giveDays'
 import {
@@ -20,9 +21,10 @@ import { bodyOf } from './texts'
 
 /**
  * What a scene is about. "deciding": who picks. "beside": who is out the door first, written to stand
- * next to any row about who picks. "helping": one gets going what the other one put off.
+ * next to any row about who picks. "helping": one gets going what the other one put off. "arguing":
+ * what sets one of them off.
  */
-type About = 'deciding' | 'beside' | 'helping'
+type About = 'deciding' | 'beside' | 'helping' | 'arguing'
 
 /** A table row, and which of its holes is the one who acts or the one who waits. */
 interface Shows {
@@ -30,6 +32,10 @@ interface Shows {
   waits?: string
   /** Both act or both wait. */
   even?: true
+  /** Asks what the other one wants, or sees it. */
+  asks?: string[]
+  /** Doesn't ask, or doesn't see it. */
+  careless?: string
 }
 interface Scene extends Shows {
   about: About
@@ -61,13 +67,20 @@ const START_SHOWS: Readonly<Record<keyof typeof START, Shows>> = {
 const SCENES: Scene[] = [
   ...Object.entries(DECIDES).flatMap(([key, rows]) => {
     const mover = MOVES_FIRST[key]
-    if (!['A', 'onlyA', 'B', 'both'].includes(mover)) return []
-    const shows: Shows = mover === 'both' ? { even: true } : { acts: mover === 'B' ? 'B' : 'A' }
-    return rowsOf(rows).map((row) => sceneOf('deciding', row, shows))
+    const looks = LOOKS_OUT[key]
+    const shows: Shows = {
+      ...(mover === 'both' && { even: true }),
+      ...(['A', 'onlyA', 'B'].includes(mover) && { acts: mover === 'B' ? 'B' : 'A' }),
+      ...(looks && { asks: looks === 'both' ? ['A', 'B'] : [looks] }),
+    }
+    const { so: _reason, ...scenes } = rows
+    return Object.keys(shows).length
+      ? rowsOf(scenes).map((row) => sceneOf('deciding', row, shows))
+      : []
   }),
   ...(Object.keys(START) as (keyof typeof START)[]).flatMap((kind) => [
     ...START[kind].map((row) => sceneOf('deciding', row, START_SHOWS[kind])),
-    sceneOf('beside', START_BESIDE[kind], START_SHOWS[kind]),
+    ...START_BESIDE[kind].map((row) => sceneOf('beside', row, START_SHOWS[kind])),
   ]),
   ...[
     ...Object.values(GIVE_BY_MEETING).flat(),
@@ -82,6 +95,12 @@ const SCENES: Scene[] = [
   ...Object.keys(GIVE_BY_DAY_BESIDE).map((day) =>
     sceneOf('helping', GIVE_BY_DAY[day][1], { acts: 'A' })
   ),
+  // Each one stands in a sentence of its own: "It starts when ...", "Or when ...".
+  ...Object.values(TEMPER).flatMap(({ beginnings }) =>
+    beginnings.flatMap(({ when, ahead, careless }) =>
+      ahead || careless ? [sceneOf('arguing', when, { acts: ahead, careless })] : []
+    )
+  ),
   ...leadRowsOf('Sun-Mars.same').lines.map((row) => sceneOf('helping', row, { acts: 'B' })),
 ]
 
@@ -90,17 +109,38 @@ export interface Shown extends Shows {
   text: string
 }
 
+/** The two halves of "It starts when ... . Or when ... .", each without its period. */
+function halvesOf(text: string): string[] {
+  const halves = /^It starts when (.+?[.”?]) Or when (.+)$/.exec(text)
+  return halves ? halves.slice(1).map((half) => half.replace(/([^”?])\.$/, '$1')) : [text]
+}
+
 /** What the report shows, one entry for each scene in which somebody is ahead or behind. */
 export function whoActs(report: CoupleReport): Shown[] {
-  return bodyOf(report).flatMap(({ text }) =>
-    SCENES.flatMap(({ about, sentence, holes, acts, waits, even }) => {
-      const names = sentence.exec(text.en)
-      if (!names) return []
-      const nameIn = (hole?: string) =>
-        hole && holes.includes(hole) ? names[holes.indexOf(hole) + 1] : undefined
-      return [{ about, text: text.en, acts: nameIn(acts), waits: nameIn(waits), even }]
-    })
-  )
+  const shown = bodyOf(report)
+    .flatMap(({ text }) => halvesOf(text.en))
+    .flatMap((text) =>
+      SCENES.flatMap(({ about, sentence, holes, acts, waits, even, asks = [], careless }) => {
+        const names = sentence.exec(text)
+        if (!names) return []
+        const nameIn = (hole?: string) =>
+          hole && holes.includes(hole) ? names[holes.indexOf(hole) + 1].toLowerCase() : undefined
+        const both = asks.length === 2 ? report.people.map(({ label }) => label.en) : []
+        const asking = [...asks.map(nameIn), ...both.map((name) => name.toLowerCase())]
+        return [
+          {
+            about,
+            text,
+            acts: nameIn(acts),
+            waits: nameIn(waits),
+            even,
+            asks: asking.filter((name) => name !== undefined),
+            careless: nameIn(careless),
+          },
+        ]
+      })
+    )
+  return shown
 }
 
 /** "Alma has already left" and, two lines later, "Alma waits": one of them would be wrong. */
@@ -108,7 +148,9 @@ const disagree = (one: Shown, other: Shown) =>
   Boolean(
     (one.acts && other.acts && one.acts !== other.acts) ||
     (one.acts && (one.acts === other.waits || other.even)) ||
-    (other.acts && (other.acts === one.waits || one.even))
+    (other.acts && (other.acts === one.waits || one.even)) ||
+    (one.careless && other.asks?.includes(one.careless)) ||
+    (other.careless && one.asks?.includes(other.careless))
   )
 
 export function disagreements(report: CoupleReport): string[] {

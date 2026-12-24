@@ -18,21 +18,21 @@ Your phones. Omar sends nine messages and a video before Ruth has answered one. 
 Your evenings. You both wake up after dinner. By eight you’re in the car getting fries.
 (Why: you were both born on a Dog day, and 7 to 9 pm is the Dog’s time.)
 
-Who goes first. Ruth is at the door. Omar is already holding the elevator.
+Who goes first. Nobody says, “After you.” You’re both already inside.
 (Why: the planet of drive was in a quick sign for both of you. In saju both birth days are big ones, the Sun and the Tree.)
 
 ## How you two argue
 
-It starts when Omar shows Ruth how to do it, or when Omar tells a story and Ruth looks at a phone.
-(Why: the planet of temper was in Aquarius for Ruth and in Gemini for Omar.)
+It starts when Omar says, “Everybody does it that way.” Or when Omar asks why and Ruth says, “Because.”
+(Why: the planet of temper was in Aquarius for Ruth, the sign that does it its own way. For Omar it was in Gemini, the one that wants to be heard.)
 
-Ruth says, “That makes no sense.” Omar hears, “I stopped listening.”
+Ruth says, “That makes no sense.” Omar hears, “Try again, with facts.”
 
-Omar says, “That’s not what I said.” Ruth hears, “Let’s go again from the top.”
+Omar says, “That’s not what I said.” Ruth hears, “One of us has a bad memory.”
 
 What ends it
-→ Ruth: “You do it your way. I’ll hold the flashlight.”
-→ Omar: “I wasn’t listening. Say it again, I am now.”
+Omar can say: “Forget everybody. How would you do it?”
+Ruth can say: “That wasn’t an answer. Here’s the real one.”
 
 When to talk
 Not in the group chat. Around eight, in the car.
@@ -85,7 +85,7 @@ Ruth’s Mars lines up with Omar’s Mars, the planet of drive.
 button: Send this to Omar
 message: This has never met us and says you send nine messages and a video before I answer one. True?
 messageWithTicks: I ticked {n} of {m}. This has never met us and says you send nine messages and a video before I answer one. True?
-argument: It says when I say, “That makes no sense,” you hear, “I stopped listening.” Is that what happens?
+argument: It says when I say, “That makes no sense,” you hear, “Try again, with facts.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Ruth made this from your two birthdays.
 linkTitle: Ruth & Omar: The Sun and the Tree
@@ -93,7 +93,7 @@ linkText: Ruth and Omar could carry a couch up four floors and still be friends.
 Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.
 
 Question for the counselor
-When I say, “That makes no sense,” Omar hears, “I stopped listening.” How do we get past that?
+When I say, “That makes no sense,” Omar hears, “Try again, with facts.” How do we get past that?
 
 ## Where this comes from
 

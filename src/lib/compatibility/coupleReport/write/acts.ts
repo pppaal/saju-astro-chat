@@ -3,6 +3,7 @@
  * fact, so this is the one place that keeps them from saying opposite things.
  */
 import type { RareFact } from '../facts/rare'
+import { LOOKS_OUT } from '../text/decides'
 import type { Who } from '../types'
 import { otherOf, type Couple } from './couple'
 
@@ -21,6 +22,12 @@ export function fitsDecides(couple: Couple, actor: Who | null): boolean {
   if (actor === null) return true
   if (couple.decides.mover === 'both' || couple.decides.mover === 'nobody') return false
   return moverOf(couple) !== otherOf(actor)
+}
+
+/** True when "Who decides" shows this one asking what the other one wants, or seeing it. */
+export function looksOut({ decides }: Couple, who: Who): boolean {
+  const shown = LOOKS_OUT[decides.key]
+  return shown === 'both' || (shown !== undefined && decides[shown] === who)
 }
 
 /** True when the report already shows it the other way round: `actors` are all it has shown so far. */

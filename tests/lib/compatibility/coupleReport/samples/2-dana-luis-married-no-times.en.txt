@@ -12,10 +12,10 @@ In saju, Korean birthday reading, Luis’s birth day is rain, the one who notice
 Who decides. Nobody, mostly. One of you says, “Should we just stay in?” and the other already has the blanket.
 (Why: in saju the Rain and the Mountain are one of the five classic matches. So you often want the same thing.)
 
-Your phones. Dana answers from somewhere else, with a photo of it. Luis still has the first message Dana ever sent.
+Your phones. Dana sends five in a row. The fifth is the point. Luis still has the first message Dana ever sent.
 (Why: the planet of messages was in Sagittarius for Dana, the sign that can’t sit still. For Luis it was in Cancer, the one that remembers every word.)
 
-Your evenings. Dana has the best ideas after eleven at night, usually with the fridge open. Luis was asleep by the second episode.
+Your evenings. At eleven at night Dana starts on the closet. Luis was asleep by the second episode.
 (Why: Luis was born on a Snake day and Dana on a Rat day. The Snake’s time is 9 to 11 am, the Rat’s 11 pm to 1 am.)
 
 Your families. Luis’s family asks about Dana before they ask about Luis.
@@ -23,16 +23,16 @@ Your families. Luis’s family asks about Dana before they ask about Luis.
 
 ## The argument you keep having
 
-It starts when Luis gets a flat “sure” from Dana, or when Dana hears Luis’s news from somebody else.
-(Why: the planet of temper was in Cancer for Luis and in Scorpio for Dana.)
+It starts when Luis saves a seat and Dana sits somewhere else. Or when Dana hears Luis’s news from somebody else.
+(Why: the planet of temper was in Cancer for Luis, the sign that notices every slight. For Dana it was in Scorpio, the one that can’t stand secrets.)
 
 Luis says, “Really, it’s fine.” Dana hears, “It isn’t, and I’m keeping count.”
 
-Dana says, “Nothing’s wrong.” Luis hears, “You should know.”
+Dana says, “Nothing. Why?” Luis hears, “Something is, and it’s you.”
 
 What ends it
-→ Luis: “I said sure and didn’t really listen. Try me again.”
-→ Dana: “From now on you hear it first. Starting with this.”
+Dana can say: “I didn’t see that you saved it. Is it still free?”
+Luis can say: “You should have heard it from me. Here’s all of it.”
 
 When to talk
 Not on the phone. Sunday at five, on a walk around the block.
@@ -40,7 +40,7 @@ Not on the phone. Sunday at five, on a walk around the block.
 
 How you can tell something is wrong
 If Luis asks, “Did you mean that?” call.
-No photo for two days? Ask Dana where the next trip goes.
+Five in a row means Dana is fine. None until evening means ask.
 (Why: it’s the planet of messages again, as with your phones.)
 
 ## What you give each other
@@ -87,7 +87,7 @@ Mars, the planet of temper, is in water signs for both.
 button: Send this to Luis
 message: This has never met us and says you still have the first message I ever sent you. True?
 messageWithTicks: I ticked {n} of {m}. This has never met us and says you still have the first message I ever sent you. True?
-argument: It says when I say, “Nothing’s wrong,” you hear, “You should know.” Is that what happens?
+argument: It says when I say, “Nothing. Why?” you hear, “Something is, and it’s you.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Dana made this from your two birthdays.
 linkTitle: Luis & Dana: The Rain and the Mountain
@@ -95,7 +95,7 @@ linkText: Luis knows Dana is upset from the way the keys hit the table. Read all
 Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.
 
 Question for the counselor
-When I say, “Nothing’s wrong,” Luis hears, “You should know.” What can I say instead?
+When I say, “Nothing. Why?” Luis hears, “Something is, and it’s you.” What can I say instead?
 
 ## Where this comes from
 

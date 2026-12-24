@@ -24,13 +24,8 @@ export const TELLS_TITLE: Row = [
   '뭔가 있을 때 이렇게 알아채요',
 ]
 
-/** Two people with one trigger each, and one trigger they share. {a} and {b} are the scenes. */
-export const STARTS = {
-  two: ['It starts when {a}, or when {b}.', '{a}, {b} 시작돼요.'],
-  /** The same in two breaths, for two long halves. */
-  twoLong: ['It starts when {a}. Or when {b}.', '{a}, {b} 시작돼요.'],
-  same: ['It starts when {b}.', '{b} 시작돼요.'],
-} as const satisfies Record<string, Row>
+/** {a} is what sets off the first one, {b} what sets off the second. */
+export const STARTS: Row = ['It starts when {a}. Or when {b}.', '{a} 시작돼요. {b}도요.']
 
 /** Right after a reason. It belongs to that one fact, never to the two people. */
 export const ODDS = {

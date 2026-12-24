@@ -4,6 +4,7 @@
  * together.
  */
 import type { Sign } from '../facts/sky'
+import { turnOfPerson } from '../labels'
 import type { Row } from '../text/fill'
 import { LOUD_PHONES, PHONES, PHONES_MARRIED, PHONES_SAME, type Phone } from '../text/phones'
 import { HOW, PHONE_GLOSS, WHY_PHONES } from '../text/why'
@@ -36,7 +37,11 @@ export function phoneOf(couple: Couple, who: Who): { phone: Phone; row: string }
   if (!signSure) return null
   const twin = couple.people[otherOf(who)].sky.Mercury
   const shared = twin.signSure && twin.sign === sign
-  const index = (couple.turn + (shared ? who : 0)) % 2
+  /** Two people with one sign never get the same words. */
+  const index =
+    shared && who === 1
+      ? 1 - turnOfPerson(couple.people[0], 2)
+      : turnOfPerson(couple.people[who], 2)
   const atHome = couple.voice === 'married' && index === 0 ? PHONES_MARRIED[sign] : undefined
   return { phone: atHome ?? PHONES[sign][index], row: `${sign}.${atHome ? 'home' : index}` }
 }

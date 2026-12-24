@@ -565,16 +565,33 @@ export const WHY_FAMILY = {
 
 /* ----------------------------------------------------------- the argument -- */
 
+/** {g} and {h}: what the sign of the first and of the second one is like, from TEMPER_GLOSS. */
 export const WHY_ARGUMENT = {
   two: [
-    'Why: the planet of temper was in {S} for {A} and in {T} for {B}.',
-    '근거: 욱하는 마음의 별이 {A}은 {S}, {B}은 {T}에 있었어요.',
+    'Why: the planet of temper was in {S} for {A}, the sign that {g}. For {B} it was in {T}, the one that {h}.',
+    '근거: 욱하는 마음의 별이 {A}은 {g} {S}, {B}은 {h} {T}에 있었어요.',
   ],
   same: [
-    'Why: the planet of temper was in {S} for both of you.',
-    '근거: 욱하는 마음의 별이 두 분 다 {S}에 있었어요.',
+    'Why: the planet of temper was in {S} for both of you, the sign that {g}.',
+    '근거: 욱하는 마음의 별이 두 분 다 {g} {S}에 있었어요.',
   ],
 } as const satisfies Record<string, Row>
+
+/** Explains every beginning of that sign in text/argue.ts. */
+export const TEMPER_GLOSS: Readonly<Record<Sign, Row>> = {
+  Aries: ['hates to wait', '기다리기 싫어하는'],
+  Taurus: ['won’t be pushed', '떠밀리기 싫어하는'],
+  Gemini: ['wants to be heard', '들어 주길 바라는'],
+  Cancer: ['notices every slight', '작은 일에도 서운해하는'],
+  Leo: ['likes to look good', '멋져 보이고 싶은'],
+  Virgo: ['sees every detail', '작은 것까지 보는'],
+  Libra: ['wants it fair', '공평한 걸 좋아하는'],
+  Scorpio: ['can’t stand secrets', '비밀을 못 참는'],
+  Sagittarius: ['hates being told what to do', '간섭을 싫어하는'],
+  Capricorn: ['does its share', '맡은 일을 다 하는'],
+  Aquarius: ['does it its own way', '자기 방식대로 하는'],
+  Pisces: ['hopes you’ll notice', '알아채 주길 바라는'],
+}
 
 /* -------------------------------------------------- what each one gives -- */
 

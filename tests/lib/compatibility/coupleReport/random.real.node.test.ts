@@ -118,6 +118,10 @@ describeRealEphemeris('five hundred reports', () => {
     // With a changed table the check could go blind, so it has to find such scenes at all.
     const seen = made.filter(({ report }) => whoActs(report).length > 1)
     expect(seen.length).toBeGreaterThan(50)
+    const arguing = made.filter(({ report }) =>
+      whoActs(report).some(({ about }) => about === 'arguing')
+    )
+    expect(arguing.length).toBeGreaterThan(50)
   })
 
   it('say only what is true at every hour when a birth time is missing', () => {

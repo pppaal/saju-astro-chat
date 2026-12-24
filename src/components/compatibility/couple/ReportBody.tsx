@@ -150,7 +150,7 @@ export function Arguing({
           <dl className={css.ends}>
             {argument.ends.map(({ listener, say }) => (
               <div key={listener}>
-                <dt>{w.to(people[listener].label[locale])}</dt>
+                <dt>{w.canSay(name(listener === 0 ? 1 : 0))}</dt>
                 <dd className={css.sentence}>{quoted(say[locale])}</dd>
               </div>
             ))}

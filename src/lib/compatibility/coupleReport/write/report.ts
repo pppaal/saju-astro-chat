@@ -18,8 +18,9 @@ export const writeReport = (couple: Couple): CoupleReport =>
 function writeForTwo(couple: Couple): CoupleReport {
   const opening = writeOpening(couple)
   const gives = writeGives(couple, opening)
-  const { rows: week } = writeWeek(couple, opening, gives)
+  const { rows: week, front } = writeWeek(couple, opening, gives)
   const pairName = writePairName(couple)
+  const quotes = [opening.line, ...week].map(({ text }) => text.en).join(' ')
   const { line: lead, short, alsoRare } = opening
   const picture = writePicture(couple, { pairName, line: lead.text, short })
   return {
@@ -34,7 +35,7 @@ function writeForTwo(couple: Couple): CoupleReport {
     pairName,
     alsoRare,
     week,
-    argument: writeArgument(couple),
+    argument: writeArgument(couple, { actors: gives.actors, front, quotes }),
     misread: null,
     gives: gives.lines,
     notes: writeNotes(couple),

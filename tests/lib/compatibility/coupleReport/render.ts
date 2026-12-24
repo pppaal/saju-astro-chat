@@ -65,7 +65,10 @@ export function renderReport(report: CoupleReport, language: Language): string {
     }
     add(
       t(HEADINGS.ends),
-      ...argument.ends.map(({ listener, say }) => `→ ${name(listener)}: ${quote(say)}`)
+      ...argument.ends.map(({ listener, say }) => {
+        const speaker = name(listener === 0 ? 1 : 0)
+        return `${speaker}${language === 'en' ? ' can say' : '이 할 말'}: ${quote(say)}`
+      })
     )
     const { bestTime, tells } = argument
     add(t(HEADINGS.talk), t(bestTime.text), why(bestTime.why))

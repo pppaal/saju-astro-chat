@@ -788,6 +788,25 @@ export const MOVES_FIRST: Readonly<Record<string, Mover>> = {
   'rain+rain': 'both',
 }
 
+/**
+ * Whom the scene shows asking or noticing what the other one wants. Nothing else in the report may
+ * say that this one didn't ask or didn't see it.
+ */
+export const LOOKS_OUT: Readonly<Record<string, 'A' | 'B' | 'both'>> = {
+  'tree+candle': 'A',
+  'candle+mountain': 'A',
+  'candle+garden': 'both',
+  'jewel+rain': 'A',
+  'rain+flower': 'B',
+  'garden+rain': 'A',
+  'candle+jewel': 'A',
+  'candle+steel': 'A',
+  'sun+candle': 'B',
+  'candle+candle': 'both',
+  'garden+garden': 'both',
+  'rain+rain': 'both',
+}
+
 /** The row of two pictures, and whether the first person has the first picture of the key. */
 export function decidesOf(
   a: DayPicture,

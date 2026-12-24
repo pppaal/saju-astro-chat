@@ -81,7 +81,7 @@ export const EXAMPLE: {
   },
   turn: {
     speaker: 1,
-    says: { en: 'I’m only trying to be fair.', ko: '난 그냥 공평하려는 거야.' },
+    says: { en: 'Let’s be fair about this.', ko: '공평하게 얘기해 보자.' },
     hears: { en: 'You’re wrong, but politely.', ko: '네가 틀렸어, 예의 바르게 말하면.' },
   },
 }

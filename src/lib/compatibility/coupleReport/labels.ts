@@ -93,3 +93,11 @@ export const cycleIndex = ({ stem, branch }: Pillar) =>
  * for either order.
  */
 export const turnOf = (a: PersonFacts, b: PersonFacts) => cycleIndex(a.day) + cycleIndex(b.day)
+
+/**
+ * Which of `versions` wordings a line about one person gets. From that person's own birth day alone:
+ * so Dana reads the same line about Dana in each of her reports, and most of her friends get another
+ * one. An animal is every twelfth day, so a table by day animal counts in steps of twelve.
+ */
+export const turnOfPerson = ({ day }: PersonFacts, versions: number, step: 1 | 12 = 1) =>
+  Math.floor(cycleIndex(day) / step) % versions

@@ -3,6 +3,7 @@
  * of the report names a clock time.
  */
 import { ANIMAL_NAME, FIRST_HOUR, type Animal } from '../facts/letters'
+import { turnOfPerson } from '../labels'
 import { bi, fill, joined, pickRow, withArticle, type Row } from '../text/fill'
 import { ASLEEP, HOURS, HOURS_TITLE, TALK } from '../text/hours'
 import { HOW, WHY_HOURS } from '../text/why'
@@ -73,14 +74,16 @@ function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
     const minor = couple.minors[who]
     if (mixed && minor && child) return [child, 'child']
     if (mixed && !minor && adult) return [adult, 'adult']
-    return minor && young ? [young, 'young'] : pickRow(lines, couple.turn)
+    return minor && young
+      ? [young, 'young']
+      : pickRow(lines, turnOfPerson(couple.people[who], 2, 12))
   }
 
   if (isFar(x, y)) {
     const late: Who = LATE.has(x) ? 0 : 1
     const [awake, i] = lineOf(late)
     const place = mixed ? 'young' : couple.voice === 'married' ? 'home' : 'apart'
-    const [asleep, j] = pickRow(ASLEEP[place], couple.turn)
+    const [asleep, j] = pickRow(ASLEEP[place], turnOfPerson(couple.people[otherOf(late)], 2, 12))
     return {
       id: `week.clocks.${animals[late]}.${i}+asleep.${place}.${j}`,
       text: joined(say(awake, late), say(asleep, otherOf(late))),

@@ -115,8 +115,10 @@ export const FAMILY: Readonly<Record<'partner' | 'team' | 'same', readonly [Row,
 
 export type StartKind = 'goBoth' | 'waitBoth' | 'goWait' | 'goSometimes' | 'waitSometimes'
 
+type StartRows = Readonly<Record<StartKind, readonly [Row, Row, Row]>>
+
 /** Who goes first. {G} goes, {W} waits, {S} sometimes goes. */
-export const START: Readonly<Record<StartKind, readonly [Row, Row]>> = {
+export const START: StartRows = {
   goBoth: [
     [
       '{A} booked it. So did {B}. One of you calls to cancel.',
@@ -125,6 +127,10 @@ export const START: Readonly<Record<StartKind, readonly [Row, Row]>> = {
     [
       'Two people are holding the map, and it’s you two.',
       '지도를 든 사람이 둘이에요. 바로 두 분이요.',
+    ],
+    [
+      'You both said yes before anybody asked where.',
+      '어디 가는지 묻기도 전에 둘 다 간다고 했어요.',
     ],
   ],
   waitBoth: [
@@ -136,6 +142,10 @@ export const START: Readonly<Record<StartKind, readonly [Row, Row]>> = {
       'You both typed the message, and you both deleted it.',
       '둘 다 메시지를 썼다가, 둘 다 지웠어요.',
     ],
+    [
+      'Dinner is on the table. You’re each waiting for the other one to start eating.',
+      '밥이 식어 가요. 서로 상대가 먼저 먹기를 기다려요.',
+    ],
   ],
   goWait: [
     [
@@ -145,6 +155,10 @@ export const START: Readonly<Record<StartKind, readonly [Row, Row]>> = {
     [
       '{G} asks. {W} had the answer ready for a week.',
       '{G}이 물어요. {W}의 답은 일주일 전부터 준비돼 있었어요.',
+    ],
+    [
+      'At a party {G} says hello to everybody first. {W} is glad somebody does.',
+      '모임에 가면 {G}이 먼저 다 인사하고 다녀요. {W}은 그래 줘서 다행이래요.',
     ],
   ],
   goSometimes: [
@@ -156,6 +170,10 @@ export const START: Readonly<Record<StartKind, readonly [Row, Row]>> = {
       '{G} is already at the door. {S} asks where you’re going.',
       '{G}은 벌써 문 앞이에요. {S}은 어디 가는지부터 물어요.',
     ],
+    [
+      '{G} jumps in the pool first. Some days {S} jumps, too. Other days {S} holds the towels.',
+      '수영장에는 {G}이 먼저 뛰어들어요. 어떤 날은 {S}도 뛰고, 어떤 날은 수건을 들고 있어요.',
+    ],
   ],
   waitSometimes: [
     [
@@ -166,29 +184,83 @@ export const START: Readonly<Record<StartKind, readonly [Row, Row]>> = {
       '{W} leaves the tab open for a week. One evening {S} presses the button.',
       '{W}은 일주일 동안 창을 열어 둬요. 어느 저녁 {S}이 버튼을 눌러요.',
     ],
+    [
+      'Some Saturdays {S} says, “Let’s go.” The other Saturdays you’re both still on the couch at lunchtime.',
+      '어떤 토요일엔 {S}이 “나가자” 해요. 다른 토요일엔 점심때까지 둘 다 소파에 있어요.',
+    ],
   ],
 }
 
 /** For pairs whose row about who decides has its own order: these say nothing about deciding. */
-export const START_BESIDE: Readonly<Record<StartKind, Row>> = {
+export const START_BESIDE: StartRows = {
   goBoth: [
-    '{A} is at the door. {B} is already holding the elevator.',
-    '{A}은 벌써 문 앞이에요. {B}은 엘리베이터를 잡고 있고요.',
+    [
+      '{A} is at the door. {B} is already holding the elevator.',
+      '{A}은 벌써 문 앞이에요. {B}은 엘리베이터를 잡고 있고요.',
+    ],
+    [
+      'Two fingers on one doorbell. Neither of you likes to wait.',
+      '초인종 하나에 손가락이 둘이에요. 둘 다 기다리는 걸 싫어해요.',
+    ],
+    [
+      'Nobody says, “After you.” You’re both already inside.',
+      '“먼저 들어가”라는 말은 아무도 안 해요. 둘 다 벌써 들어가 있어요.',
+    ],
   ],
   waitBoth: [
-    'You both hold the door for each other. A line is forming behind you.',
-    '서로 먼저 들어가라고 문을 잡고 있어요. 뒤에는 줄이 생겼고요.',
+    [
+      'You both hold the door for each other. A line is forming behind you.',
+      '서로 먼저 들어가라고 문을 잡고 있어요. 뒤에는 줄이 생겼고요.',
+    ],
+    [
+      'The doorbell rang. You’re each waiting for the other one to get up.',
+      '초인종이 울렸어요. 서로 상대가 일어나기를 기다려요.',
+    ],
+    [
+      '“You first.” “No, you first.” The elevator leaves without you.',
+      '“먼저 타.” “아니, 먼저 타.” 엘리베이터는 두 분을 두고 가 버려요.',
+    ],
   ],
   goWait: [
-    '{W} says where. {G} has already called them.',
-    '{W}이 어디로 갈지 말해요. {G}은 벌써 그 집에 전화했고요.',
+    [
+      '{W} says where. {G} has already called them.',
+      '{W}이 어디로 갈지 말해요. {G}은 벌써 그 집에 전화했고요.',
+    ],
+    [
+      '{G} rings the bell. {W} stands behind {G} and holds the cake.',
+      '{G}이 벨을 눌러요. {W}은 케이크를 들고 뒤에 서 있어요.',
+    ],
+    [
+      '{G} tries the cold water first. {W} watches {G}’s face.',
+      '찬물에는 {G}이 먼저 들어가 봐요. {W}은 {G}의 표정부터 봐요.',
+    ],
   ],
   goSometimes: [
-    '{G} is out the door first. {S} finishes the last bite and catches up.',
-    '{G}이 먼저 나서요. {S}은 마지막 한 입을 먹고 따라잡아요.',
+    [
+      '{G} is out the door first. {S} finishes the last bite and catches up.',
+      '{G}이 먼저 나서요. {S}은 마지막 한 입을 먹고 따라잡아요.',
+    ],
+    [
+      '{G} tries the new dish first. Some days {S} does, too. Other days {S} asks how it is.',
+      '새 음식은 {G}이 먼저 먹어 봐요. 어떤 날은 {S}도 같이 먹고, 어떤 날은 맛이 어떤지부터 물어요.',
+    ],
+    [
+      '{G} is on the dance floor first. {S} needs one more song.',
+      '춤은 {G}이 먼저 춰요. {S}은 노래 한 곡이 더 필요해요.',
+    ],
   ],
   waitSometimes: [
-    'Some days {S} rings the bell. Other days you both stand there and check the address.',
-    '어떤 날은 {S}이 벨을 눌러요. 어떤 날은 둘 다 문 앞에서 주소를 다시 확인하고요.',
+    [
+      'Some days {S} rings the bell. Other days you both stand there and check the address.',
+      '어떤 날은 {S}이 벨을 눌러요. 어떤 날은 둘 다 문 앞에서 주소를 다시 확인하고요.',
+    ],
+    [
+      'Some nights {S} talks to the next table first. Other nights you both just listen in.',
+      '어떤 날은 {S}이 옆자리에 먼저 말을 걸어요. 어떤 날은 둘 다 듣기만 해요.',
+    ],
+    [
+      'Some days {S} is the first one in the water. Other days you’re both still on the towel.',
+      '어떤 날은 {S}이 먼저 물에 들어가요. 어떤 날은 둘 다 수건 위에 누워 있어요.',
+    ],
   ],
 }

@@ -2,7 +2,8 @@
 import { ANIMAL_NAME, animalTie, PICTURE_NAME } from '../facts/letters'
 import { BIG_PICTURES, moneyHabit, starter, type MoneyType, type Starter } from '../facts/habits'
 import { yearIsSure } from '../facts/person'
-import { bi, fill, fillPart, joined, pickRow, type Holes, type Row } from '../text/fill'
+import { turnOfPerson } from '../labels'
+import { bi, fill, fillPart, joined, pickRow, type Holes } from '../text/fill'
 import { WEEK_TITLE } from '../text/fixed'
 import { FAMILY, MONEY, START, START_BESIDE, type StartKind } from '../text/habits'
 import { BOTH_DAYS, HOW, MONEY_CLAUSE, WHY_FAMILY, WHY_MONEY, WHY_START } from '../text/why'
@@ -30,11 +31,14 @@ interface LastRow {
   topic: 'start' | 'money' | 'family'
   common: number
   line: Line
+  front?: Who | 'even'
   pickUps: PickUp[]
 }
 
 export interface Week {
   rows: WeekRow[]
+  /** Whom the row "Who goes first" shows ahead. Null when there is no such row. */
+  front: Who | 'even' | null
   pickUps: PickUp[]
 }
 
@@ -52,7 +56,7 @@ export function writeWeek(couple: Couple, opening: Opening, gives: Gives): Week 
     .filter((row) => row !== null)
     .sort((p, q) => p.common - q.common)
   if (last) rows.push({ topic: last.topic, title: bi(WEEK_TITLE[last.topic]), ...last.line })
-  return { rows, pickUps: last?.pickUps ?? [] }
+  return { rows, front: last?.front ?? null, pickUps: last?.pickUps ?? [] }
 }
 
 /* ------------------------------------------------------- who goes first -- */
@@ -100,9 +104,7 @@ function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | nul
   if (mover === 'nobody' || (mover === 'onlyA' && (alike || moverOf(couple) !== front))) return null
   const fits =
     mover === 'both' ? alike : !alike && (mover === 'either' || moverOf(couple) === front)
-  const [row, index]: [Row, number | 'beside'] = fits
-    ? pickRow(START[kind], couple.turn)
-    : [START_BESIDE[kind], 'beside']
+  const [row, index] = pickRow((fits ? START : START_BESIDE)[kind], couple.turn)
 
   const back = otherOf(front)
   const holes = {
@@ -114,10 +116,11 @@ function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | nul
     topic: 'start',
     common: START_COMMON[kind],
     line: {
-      id: `week.start.${kind}.${index}`,
+      id: `week.start.${kind}.${fits ? '' : 'beside.'}${index}`,
       text: fill(row, holes),
       why: whyStart(couple, kind, front),
     },
+    front: alike ? 'even' : front,
     pickUps: kind in START_PICK_UP ? [{ id: START_PICK_UP[kind]!, holes, on: ANY_DAY }] : [],
   }
 }
@@ -169,8 +172,8 @@ function moneyRow(couple: Couple): LastRow | null {
     }
   }
   const [x, y] = [clause(a), clause(b)]
-  const [rowA, i] = pickRow(MONEY[a.type].lines, couple.turn)
-  const [rowB, j] = pickRow(MONEY[b.type].lines, couple.turn)
+  const [rowA, i] = pickRow(MONEY[a.type].lines, turnOfPerson(couple.people[0], 2))
+  const [rowB, j] = pickRow(MONEY[b.type].lines, turnOfPerson(couple.people[1], 2))
   return {
     topic: 'money',
     common: 9,
