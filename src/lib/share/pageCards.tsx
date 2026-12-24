@@ -97,7 +97,7 @@ export const PAGE_CARDS = {
     },
     ko: {
       headline: '두 사람에 대해 물어보세요',
-      sub: '두 사람의 차트를 함께 보고 AI가 글로 답해요.',
+      sub: '두 사람의 차트를 보고 AI가 글로 답해요.',
       price: `새 계정은 무료 크레딧 ${SIGNUP_BONUS_CREDITS}개`,
     },
   },
@@ -167,6 +167,7 @@ export async function pageCardImage(id: PageCardId, locale: 'en' | 'ko'): Promis
           justifyContent: 'space-between',
           width: 660,
           padding: '64px 0 60px 72px',
+          wordBreak: 'keep-all', // Korean words stay whole at the end of a line
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
