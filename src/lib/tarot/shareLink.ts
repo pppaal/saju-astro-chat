@@ -14,6 +14,8 @@ import { randomBytes } from 'crypto'
 import { enabledLocale } from '@/i18n/localeSwitch'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
+import { dropLink, noteLinkOwner } from '@/lib/share/linkOwner'
+import { memberExists } from '@/lib/user/memberExists'
 
 // 공유 링크 보존 기간 — 90일. 바이럴 링크는 단발성이라 영구일 필요 없다.
 export const SHARE_TTL_SECONDS = 90 * 24 * 60 * 60
@@ -226,9 +228,19 @@ function newToken(): string {
  * 하루 · 인생 · 리포트)가 여기를 거치므로 한 곳에서 막는다. 영어 전용(KO_ENABLED=false) 중엔
  * 클라이언트가 isKo:true 를 보내도 false 로 저장되고, KO 를 다시 켜면 보낸 값 그대로다.
  * 읽는 쪽(/r/[token] · OG)도 KO_ENABLED 로 한 번 더 거른다. 이미 저장된 옛 행은 건드리지 않는다.
+ *
+ * ownerId = 만든 회원(로그인했을 때). 링크 내용에는 넣지 않고 따로 적어 두어(share/linkOwner)
+ * 계정을 지울 때 이 링크도 지운다. 적지 못하면 링크도 만들지 않는다.
  */
-export async function createShareLink(payload: ShareLinkPayload): Promise<string | null> {
+export async function createShareLink(
+  payload: ShareLinkPayload,
+  ownerId?: string | null
+): Promise<string | null> {
   const token = newToken()
+  if (ownerId && !(await noteLinkOwner(ownerId, token, SHARE_TTL_SECONDS))) {
+    logger.warn('[shareLink] owner note failed — share link not created')
+    return null
+  }
   const stored: ShareLinkPayload = {
     ...payload,
     isKo: enabledLocale(payload.isKo ? 'ko' : 'en') === 'ko',
@@ -236,6 +248,11 @@ export async function createShareLink(payload: ShareLinkPayload): Promise<string
   const ok = await cacheSet(shareKey(token), stored, SHARE_TTL_SECONDS)
   if (!ok) {
     logger.warn('[shareLink] cacheSet failed — share link not created')
+    return null
+  }
+  // 다른 기기에서 계정을 막 지운 사람의 링크는 남기지 않는다.
+  if (ownerId && (await memberExists(ownerId)) === false) {
+    await dropLink(token, ownerId)
     return null
   }
   return token

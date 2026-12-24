@@ -65,7 +65,7 @@ export const POST = withApiMiddleware(
       peakIndex: d.peakIndex,
     }
 
-    const token = await createShareLink(payload)
+    const token = await createShareLink(payload, context.userId)
     if (!token) {
       logger.error('[life/share] failed to persist share link')
       return apiError(ErrorCodes.INTERNAL_ERROR, 'share_create_failed')

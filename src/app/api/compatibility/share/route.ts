@@ -93,7 +93,7 @@ export const POST = withApiMiddleware(
       ...(parsed.data.inviter ? { inviter: parsed.data.inviter } : {}),
     }
 
-    const token = await createShareLink(payload)
+    const token = await createShareLink(payload, context.userId)
     if (!token) {
       logger.error('[compatibility/share] failed to persist share link')
       return apiError(ErrorCodes.INTERNAL_ERROR, 'share_create_failed')

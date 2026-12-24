@@ -67,7 +67,7 @@ export const POST = withApiMiddleware(
       mark: d.mark,
     }
 
-    const token = await createShareLink(payload)
+    const token = await createShareLink(payload, context.userId)
     if (!token) {
       logger.error('[calendar/day/share] failed to persist share link')
       return apiError(ErrorCodes.INTERNAL_ERROR, 'share_create_failed')

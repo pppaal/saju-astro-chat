@@ -70,7 +70,7 @@ export const POST = withApiMiddleware(
       clash: parsed.data.clash,
     }
 
-    const token = await createShareLink(payload)
+    const token = await createShareLink(payload, context.userId)
     if (!token) {
       logger.error('[report/share] failed to persist share link')
       return apiError(ErrorCodes.INTERNAL_ERROR, 'share_create_failed')
