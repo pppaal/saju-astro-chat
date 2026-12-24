@@ -62,6 +62,14 @@ const CLAIMS_EN: readonly Rule[] = [
     before: NO_OR_IF_EN,
   },
   {
+    // A good day to ask stands in the facts, the answer does not.
+    re: new RegExp(
+      `\\b(?:comes|arrives|lands) (?:a|the|your) (?:[a-z]+ )?yes\\b|\\b(?:a|the|your) (?:[a-z]+ )?yes (?:comes|arrives|lands|is coming)\\b(?! (?:easier|more|faster|sooner|slowly|with))|\\byou${WILL} (?:get|hear|have|receive) (?:a|the|your) (?:[a-z]+ )?yes\\b|\\b(?:good|great|happy|welcome) news (?:comes|arrives|lands|reaches you|is coming|is on its way)\\b`,
+      'gi'
+    ),
+    before: MAYBE_EN,
+  },
+  {
     re: new RegExp(
       `\\bask you to marry\\b|\\bthe (?:man|woman|person) you(?:${WILL})? marry\\b|\\byou${WILL} (?:be|fall|be falling) in love\\b|\\byour (?:next|future) (?:husband|wife|partner|boyfriend|girlfriend) (?:will|is going to|is an?|has)\\b|\\b(?:relationship|marriage|love story) (?:ends|will end|is over|breaks|will not last)\\b`,
       'gi'
@@ -198,6 +206,12 @@ const CLAIMS_KO: readonly Rule[] = [
   },
   {
     re: /승진(?:하게|해요|합니다|할 (?:거|것)|돼요|됩니다|이 (?:돼|되|와|옵|찾아))|(?:월급|연봉|급여)[이은] (?:올라요|오릅니다|오를 (?:거|것)|올라가)/g,
+    after: NO_KO,
+  },
+  {
+    // A good day to ask stands in the facts, the answer does not. "있을 수 있어요" promises nothing.
+    re: /(?:수월하게|쉽게|금방|바로|마침내|드디어) (?:[가-힣]+ )?(?:허락|승낙)[을이] (?:받아요|받습|받게|나와요|나옵|와요|떨어져요)|(?:반가운|좋은|기쁜) (?:변화|소식|일)[이가] (?:생겨요|생깁|생길 (?:거|것)|찾아와요|찾아옵|들려와요|들어와요|와요|옵니다)/g,
+    before: HEALTH_KO,
     after: NO_KO,
   },
   {

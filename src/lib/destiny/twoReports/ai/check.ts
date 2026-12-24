@@ -276,6 +276,19 @@ const LIGHT_WEEKS: Readonly<Record<AiLang, RegExp>> = {
   en: /\b(?:lightest|easiest|quietest|calmest|best) (?:[a-z]+ ){0,2}(?:weeks?|days|stretch|time|part)\b|\b(?:is|are) (?:an? )?(?:very )?(?:light|easy|quiet|calm) (?:weeks?|days|stretch|time)\b/i,
   ko: /가장 (?:편한|편안한|가벼운|좋은|쉬운|조용한|여유로운) (?:때|시기|주(?![가-힣])|주간|날들)|(?:편한|편안한|가벼운|여유로운) (?:때|시기|주|주간)(?:예요|이에요|입니다)/,
 }
+/** "The first week of the year is tight" names hard weeks that start on January 1. */
+const YEAR_START: Readonly<Record<AiLang, { when: RegExp; january: RegExp; hard: RegExp }>> = {
+  en: {
+    when: /\b(?:first|opening) (?:(?:few|two|three|full) )?(?:days|weeks?) (?:of|in) (?:the (?:new )?year|January|20\d\d)\b|\b(?:start|beginning) of (?:the (?:new )?year|January)\b/i,
+    january: /\bfirst (?:(?:few|two|three|full) )?(?:days|weeks?)\b/i,
+    hard: /\b(?:hard(?:er|est)?|tight(?:er|est)?|rough|heavy|heaviest|tough|demanding|difficult|tense|pressure|strain)\b/i,
+  },
+  ko: {
+    when: /(?:새해|1월|올해|한 해)(?:의)? ?(?:첫 ?(?:주|며칠|한 주)|초(?![가-힣])|초(?:에|부터|는|순))/,
+    january: /첫 ?(?:주|며칠|한 주)/,
+    hard: /빡빡|힘[든들]|무거|무겁|버거|버겁|고비|부담|압박/,
+  },
+}
 /** "Not on", "wait until", "once they are over": the sentence is about another day. */
 const NOT_THEN: Readonly<Record<AiLang, RegExp>> = {
   en: /\b(?:not|no|never|[a-z]+n['’]t|before|after|until|till|wait|once|instead|than|later|earlier)\b/i,
@@ -317,11 +330,20 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
   const named = new Map<string, Set<number | null>>()
   /** The months of the lines before, for "on the 5th" in a paragraph of its own. */
   let monthsBefore: number[] = []
+  /** The rows that tell of hard days at the start of the year without a date. */
+  const yearStart = new Set<number | null>()
 
   for (const line of lines) {
     const { days: found, months } = readDays(line.text, lang)
     const sentences = sentencesOf(line.text)
     if (line.isHeading) monthsBefore = []
+    const { when, january, hard } = YEAR_START[lang]
+    if (
+      sentences.texts.some(
+        (x) => hard.test(x) && (when.test(x) || (line.month === 1 && january.test(x)))
+      )
+    )
+      yearStart.add(line.month)
     const own = line.month === null ? [] : [line.month]
     /** The days of each sentence, for "a Rat day". */
     const bySentence = new Map<number, Set<string>>()
@@ -433,13 +455,14 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
   /** Not named at all, or only in the rows that are about to go. */
   const missing = (without: readonly number[]): Span[] =>
     sheet.hard.filter(({ from, to }) => {
-      const has = (date: string): boolean =>
-        [...(named.get(date) ?? [])].some((month) => month === null || !without.includes(month))
+      const stays = (rows: Iterable<number | null>): boolean =>
+        [...rows].some((month) => month === null || !without.includes(month))
+      const has = (date: string): boolean => stays(named.get(date) ?? [])
       // "After April 28" is the 29th too, unless the 28th has something of its own.
       const before = addDays(from, -1)
       if (has(from) || (has(before) && !days.has(before))) return false
-      // "The first two weeks, until January 13": the year itself is the first day.
-      return !(from.endsWith('-01-01') && has(to))
+      // "The first two weeks, until January 13", "the first week is tight": the year itself is the first day.
+      return !(from.endsWith('-01-01') && (has(to) || stays(yearStart)))
     })
   for (const week of missing([]))
     wrong('hardWeek', null, SAY.hardWeek[lang](dateWords.range(week)[lang]))

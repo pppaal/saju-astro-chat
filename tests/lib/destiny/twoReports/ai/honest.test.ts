@@ -212,6 +212,21 @@ describe('honest sentences in other places', () => {
     expect(text).not.toBe(textOf(2))
     expect(checkAnswer(text, sheetOf(2)).faults).toEqual([])
   })
+
+  it.each([
+    ['The first week of the year is a tight one.', true],
+    ['The year opens hard: the beginning of January is the heaviest stretch.', true],
+    // The first week is there, but nothing hard is said of it.
+    ['The first week of the year is for unpacking.', false],
+    ['There is one tight week, and it passes.', false],
+  ])('hard days from January 1 without a date: %s', (sentence, said) => {
+    // Every way of naming the stretch by its dates is gone, only this sentence is left.
+    const text = textOf(2)
+      .replaceAll('January 1 to 13', 'The start')
+      .replace('Heavy until the 13th, then clearer', 'Heavy, then clearer')
+    const faults = checkAnswer(`${text}\n${sentence}\n`, sheetOf(2)).faults
+    expect(faults.map((x) => x.code)).toEqual(said ? [] : ['hardWeek'])
+  })
 })
 
 describe('every day of the facts, in every common form', () => {
