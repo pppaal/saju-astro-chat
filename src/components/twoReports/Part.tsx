@@ -14,7 +14,7 @@ export function Part({
 }: {
   label?: string
   title: string
-  lead?: string
+  lead?: ReactNode
   art?: InLanguage<TopArt> | null
   children: ReactNode
 }) {

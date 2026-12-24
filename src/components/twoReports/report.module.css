@@ -58,6 +58,11 @@
   height: clamp(10rem, 27svh, 16rem);
 }
 
+/* Without a drawing the words may not touch the header. */
+.top > .opening:first-child {
+  padding-top: var(--site-gap-6);
+}
+
 /* Over a part further down: a strip as wide as the text. */
 .drawing[data-small] {
   height: 8.25rem;

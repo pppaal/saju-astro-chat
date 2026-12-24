@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { aiText } from '@/components/twoReports/aiText'
 import { WaitingReport } from '@/components/twoReports/WaitingReport'
 import { YearReport } from '@/components/twoReports/YearReport'
+import { withTableMonths } from '@/lib/destiny/twoReports/ai/tableMonths'
 import type { StoredAi } from '@/lib/destiny/twoReports/ai/types'
 import { inLanguage } from '@/lib/destiny/twoReports/inLanguage'
 import type { Answer, VersionId, YearlyReport } from '@/lib/destiny/twoReports/types'
@@ -100,6 +101,16 @@ describe('the text of the AI', () => {
       if (at) expect(fold).toHaveTextContent(aiSample().text.months.rows[at].text)
     })
     expect(screen.getByText('“I would like to talk on Sunday.”').closest('details')).not.toBeNull()
+  })
+
+  it('says the order once in a month that comes from the tables', () => {
+    const table = ADULT.versions.single!
+    const ai = aiSample()
+    show({ ai: { ...ai, text: withTableMonths(ai.text, [4], table, 'en'), tableMonths: [4] } })
+    const { order, detail } = inLanguage(table.months.rows[3], 'en')
+    const fold = screen.getByText(order.replaceAll('\u00a0', ' ')).closest('details')!
+    expect((fold.textContent ?? '').split(order)).toHaveLength(2)
+    expect(fold).toHaveTextContent(detail.replaceAll('\u00a0', ' '))
   })
 
   it('has no text of the tables beside its own', () => {

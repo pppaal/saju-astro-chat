@@ -75,6 +75,10 @@ export function AiTop({
   )
 }
 
+/** A month of the tables begins with its order, and that already stands on the closed row. */
+const withoutOrder = (text: string, order: string): string =>
+  text.startsWith(order) ? text.slice(order.length).trim() || text : text
+
 /** Everything under it, in the order of the text. The path of the twelve months is that of the tables. */
 export function AiBody({
   text: { overview, parts, months, after },
@@ -103,14 +107,19 @@ export function AiBody({
       <Parts parts={parts} />
       <MonthPath
         title={months.heading}
-        lead={[...months.lead, w.ai.months].join(' ')}
+        lead={
+          <>
+            {months.lead.map((line) => `${line} `)}
+            <span data-print-hide="">{w.ai.months}</span>
+          </>
+        }
         art={deskOf(version)}
         button={button}
         note={w.download}
       >
         {version.months.rows.map((row, at) => (
           <MonthLine key={row.month} row={row}>
-            <Paragraphs of={[months.rows[at].text]} />
+            <Paragraphs of={[withoutOrder(months.rows[at].text, row.order)]} />
           </MonthLine>
         ))}
       </MonthPath>
