@@ -124,7 +124,7 @@ export function YearReport({ report, reportId, answer, opens, locale, ai }: Year
             top={top}
             locale={locale}
             headlineRef={headline}
-            artNote={top.artNote && missing && w.noFace[missing]}
+            artNote={missing && (top.artNote ? w.noFace : w.ai.without)[missing]}
             button={send}
             low
           />

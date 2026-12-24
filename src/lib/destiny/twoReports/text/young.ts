@@ -222,7 +222,7 @@ export const YOUNG_ASK: Readonly<Record<RoleId, OrderRow>> = {
 
 export const YOUNG_WAIT: readonly OrderRow[] = [
   inClass(
-    b('Save the big ask at school until {after}.', '학교에 큰 부탁은 {after}까지 아껴 두세요.'),
+    b('Save the big ask at school until {to}.', '학교에 큰 부탁은 {to}까지 아껴 두세요.'),
     b('"I\'ll think about it and tell you."', '"생각해 보고 말할게요."'),
     b("Write it down now, so you don't forget it.", '잊지 않게 지금 적어 두세요.')
   ),

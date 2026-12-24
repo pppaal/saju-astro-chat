@@ -91,12 +91,12 @@ export const LATER_ASK: Readonly<Record<RoleId, OrderRow>> = {
 
 export const LATER_WAIT: readonly OrderRow[] = [
   row(
-    b('Sign nothing new until {after}.', '{after}까지 새로 서명하지 마세요.'),
+    b('Sign nothing new until {to}.', '{to}까지 새로 서명하지 마세요.'),
     b('"I\'ll read it at home and call you."', '"집에 가서 읽어 보고 전화할게요."'),
     b('A good offer is still good next month.', '좋은 제안은 다음 달에도 좋아요.')
   ),
   row(
-    b('Ask for no big favor until {after}.', '{after}까지 큰 부탁은 미루세요.'),
+    b('Ask for no big favor until {to}.', '{to}까지 큰 부탁은 미루세요.'),
     b('"It can wait. I\'ll ask you later."', '"급한 건 아니야. 나중에 부탁할게."'),
     b('Write it down now, so that it is ready.', '지금 적어 두면 그때 바로 꺼낼 수 있어요.')
   ),

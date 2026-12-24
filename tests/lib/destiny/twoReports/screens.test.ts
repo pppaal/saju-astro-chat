@@ -54,6 +54,12 @@ describe('one language for the browser', () => {
       '7월\u00a07일\u2060~\u206026일에 만나요.'
     )
   })
+
+  it('keeps a Korean ending with the quotation in front of it', () => {
+    expect(inLanguage({ en: '', ko: '“아무거나 괜찮아”를 그만두는 해' }, 'ko')).toBe(
+      '“아무거나 괜찮아”\u2060를 그만두는 해'
+    )
+  })
 })
 
 describe('which version opens', () => {

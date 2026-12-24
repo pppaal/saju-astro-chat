@@ -477,7 +477,7 @@ export const ASK_ROWS: Readonly<Record<RoleId, OrderRow>> = {
 /** A waiting stretch at work. It never forbids going out, meeting people or saying yes to a dinner. */
 export const WAIT_ROWS: readonly OrderRow[] = [
   row(
-    b('Ask for nothing at work until {after}.', '{after}까지 회사에 부탁하지 마세요.'),
+    b('Ask for nothing at work until {to}.', '{to}까지 회사에 부탁하지 마세요.'),
     b('"Let me think about it and come back to you."', '"생각해 보고 다시 말씀드릴게요."'),
     b('Write the request now and send it later.', '부탁은 지금 써 두고 나중에 보내세요.')
   ),
@@ -500,7 +500,7 @@ export const WAIT_ROWS: readonly OrderRow[] = [
     b('You learn what they want before you ask.', '부탁하기 전에 상대가 원하는 걸 알게 돼요.')
   ),
   row(
-    b('Take on nothing new at work until {after}.', '{after}까지 새 일은 맡지 마세요.'),
+    b('Take on nothing new at work until {to}.', '{to}까지 새 일은 맡지 마세요.'),
     b(
       '"I\'m full until then. Can you ask me again after that?"',
       '"그때까지는 꽉 찼어요. 그 뒤에 다시 물어봐 주세요."'

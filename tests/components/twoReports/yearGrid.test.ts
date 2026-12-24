@@ -32,4 +32,19 @@ describe('the days of the year on one page', () => {
     const lightest = Math.min(...days.map(({ weight }) => weight))
     expect(stretches.filter(({ weight }) => weight > lightest)).toEqual([])
   })
+
+  it('draws each kind of picked day in its own way, on the months and in the list', () => {
+    const look = (kind: string, where: string) =>
+      [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+        .filter(
+          ([, selector]) => selector.includes(`[data-day='${kind}']`) && selector.includes(where)
+        )
+        .map(([, , body]) => body.trim())
+        .join()
+    for (const where of ['.year', '.key']) {
+      const looks = ['work', 'money', 'talk'].map((kind) => look(kind, where))
+      expect(looks.every(Boolean)).toBe(true)
+      expect(new Set(looks).size).toBe(3)
+    }
+  })
 })

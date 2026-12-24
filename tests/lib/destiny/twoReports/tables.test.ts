@@ -115,6 +115,15 @@ describe('text tables of the yearly report', () => {
       }
     }
   })
+
+  it('names the last day of a stretch after "until", like the marks of the year', () => {
+    const orders = [...monthRows.WAIT_ROWS, ...later.LATER_WAIT, ...young.YOUNG_WAIT]
+    for (const { en, ko } of orders.map((row) => row.order)) {
+      expect(en).not.toMatch(/until \{after\}/i)
+      expect(ko).not.toContain('{after}까지')
+    }
+  })
+
   it('has the same blanks in both languages', () => {
     // "a Goat" and "양" are one blank; "the two" may stand for the seat in English.
     const blanks = (s: string, drop: RegExp) =>

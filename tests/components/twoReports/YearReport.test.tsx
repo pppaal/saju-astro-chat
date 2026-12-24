@@ -138,6 +138,34 @@ describe('the bought report', () => {
     ])
   })
 
+  it('tells apart the days that share a colour, and says in the list which day is which', () => {
+    const page = inLanguage((adult as unknown as YearlyReport).versions.single!, 'en').calendar
+    const [first] = page.days
+    const day = { ...first, tone: 'ask' as const, to: null }
+    const days = [
+      { ...day, date: '2027-03-05', to: '2027-04-03', title: 'Good days to ask' },
+      { ...day, date: '2027-03-09', title: 'Ask at work', kind: 'work' as const },
+      { ...day, date: '2027-03-11', title: 'Money papers', kind: 'money' as const },
+      { ...day, date: '2027-09-14', title: 'A talk that matters', kind: 'talk' as const },
+    ]
+    const { container } = render(<YearGrid page={{ ...page, days }} year={2027} locale="en" />)
+    const march = container.querySelectorAll('ul + div > div')[2].querySelectorAll('span')
+    expect([4, 8, 10].map((at) => march[at].dataset.day)).toEqual([undefined, 'work', 'money'])
+    const line = (title: string) => within(container).getByText(title).closest('li')!
+    for (const [title, kind, date] of [
+      ['Ask at work', 'work', 'March 9'],
+      ['Money papers', 'money', 'March 11'],
+      ['A talk that matters', 'talk', 'September 14'],
+    ]) {
+      expect(line(title).querySelector('i')!.dataset.day).toBe(kind)
+      // On the screen as well: the month alone does not name the day.
+      const shown = line(title).querySelector('[data-shown]')!
+      expect(shown.textContent!.replaceAll('\u00a0', ' ')).toBe(date)
+    }
+    // A stretch is seen in the months; its dates are for a screen reader and for paper.
+    expect(line('Good days to ask').querySelector('[data-shown]')).toBeNull()
+  })
+
   it('ends with one fold for all doubts', () => {
     const { sure } = show(adult).versions.single!
     const fold = screen.getByText(sure.title).closest('details')!
@@ -167,6 +195,12 @@ describe('the bought report', () => {
     const { top } = show(noTime).versions.single!
     expect(top.art.kind).toBe('thing')
     expect(words()).toContain('A face needs a birth time')
+  })
+
+  it('without a birth time: the version for two draws no face, and still says what is missing', () => {
+    const { top } = show(noTime, { answer: 'with', opens: 'with' }).versions.with!
+    expect(top.artNote).toBeNull()
+    expect(words()).toContain('Made without a birth time.')
   })
 
   it('under 19: one version, nothing about love, no picture for a friend', () => {

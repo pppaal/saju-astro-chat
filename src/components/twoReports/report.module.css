@@ -564,6 +564,25 @@
   background: var(--warm);
 }
 
+/* Three kinds of day on the same yellow: a frame, a thick line, a dark round. A stretch has none of them,
+   so a single day is seen in the middle of the weeks for asking. */
+.year span[data-day='work'] {
+  border: 2px solid var(--site-ink);
+  border-radius: 3px;
+  line-height: calc(var(--day) - 4px);
+}
+
+.year span[data-day='money'] {
+  border-bottom: 4px solid var(--site-ink);
+  line-height: calc(var(--day) - 1px);
+}
+
+.year span[data-day='talk'] {
+  border-radius: 999px;
+  background: var(--site-ink);
+  color: var(--site-sheet);
+}
+
 .year span[data-tone='wait'] {
   border-block: 1.5px dashed var(--site-ink);
   line-height: calc(var(--day) - 3px);
@@ -599,7 +618,7 @@
 }
 
 @media screen {
-  .key span > span {
+  .key span > span:not([data-shown]) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -620,6 +639,20 @@
 
 .key i[data-tone='ask'] {
   background: var(--warm);
+}
+
+.key i[data-day='work'] {
+  border: 2px solid var(--site-ink);
+}
+
+.key i[data-day='money'] {
+  border-bottom: 4px solid var(--site-ink);
+  border-radius: 0;
+}
+
+.key i[data-day='talk'] {
+  border-radius: 999px;
+  background: var(--site-ink);
 }
 
 .key i:is([data-tone='wait'], [data-tone='slow']) {
@@ -912,13 +945,34 @@
 /* ---------- On paper ---------- */
 
 @media print {
-  .part {
+  /* A long part goes on where the page ends (globals.css keeps every section in one piece, and that leaves
+     half a sheet empty before it). A note, a month and a line of a list stay whole. */
+  .report .part {
     margin-top: var(--site-gap-6);
+    break-inside: auto;
+  }
+
+  .report .part:has(.year),
+  .partTop,
+  .drawing,
+  .say,
+  .months > details,
+  .partBody li {
+    break-inside: avoid;
+  }
+
+  .drawing {
+    break-after: avoid;
+  }
+
+  .partBody > p {
+    orphans: 3;
+    widows: 3;
   }
 
   /* globals.css prints every letter dark: on a red day it would be lost. */
   .months i[data-tone='meet'],
-  .year span[data-tone='meet'] {
+  .year span:is([data-tone='meet'], [data-day='talk']) {
     color: var(--site-sheet) !important;
     -webkit-text-fill-color: var(--site-sheet) !important;
   }
@@ -934,8 +988,8 @@
   .year {
     --day: 1.25rem;
 
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    row-gap: var(--site-gap-3);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--site-gap-3);
     break-inside: avoid;
   }
 

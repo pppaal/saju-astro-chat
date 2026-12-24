@@ -20,9 +20,12 @@ const DATE =
 /** So does "7월 7일~26일". */
 const SPAN = /(\d일)~(?=\d)/g
 
-/** No line ends inside a date. */
+/** And a Korean ending stays with the quotation in front of it: "“괜찮아”를". */
+const ENDING = /([”’])(?=[가-힣])/g
+
+/** No line ends inside a date, or between a quotation and its ending. */
 export const wholeDates = (text: string): string =>
-  text.replace(DATE, '$1\u00a0').replace(SPAN, '$1\u2060~\u2060')
+  text.replace(DATE, '$1\u00a0').replace(SPAN, '$1\u2060~\u2060').replace(ENDING, '$1\u2060')
 
 /** For the way to the browser: half the size, and a page never has to choose a language again. */
 export function inLanguage<T>(value: T, locale: 'en' | 'ko'): InLanguage<T> {

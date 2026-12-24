@@ -1,4 +1,5 @@
 import type { SiteLocale } from '@/components/site/links'
+import type { TextDay } from '@/lib/destiny/twoReports/ai/types'
 import { inLanguage, type InLanguage } from '@/lib/destiny/twoReports/inLanguage'
 import type { YearVersion } from '@/lib/destiny/twoReports/types'
 import { dateWords, monthShort } from '@/lib/destiny/twoReports/words'
@@ -6,7 +7,8 @@ import { Part } from './Part'
 import css from './report.module.css'
 
 type YearPage = InLanguage<YearVersion['calendar']>
-type Marked = YearPage['days'][number]
+/** The days that only the longer text names say what they are for: they share the colour of the asks. */
+type Marked = YearPage['days'][number] & { kind?: TextDay['kind'] }
 type Behind = YearPage['marks'][number]
 
 const WEEK: Record<SiteLocale, string> = { en: 'SMTWTFS', ko: '일월화수목금토' }
@@ -46,6 +48,7 @@ function Month({
             <span
               key={date}
               data-tone={mark?.tone}
+              data-day={mark?.kind}
               data-in={behind.map(({ tone }) => tone).join(' ') || undefined}
               style={at ? undefined : { gridColumnStart: before + 1 }}
             >
@@ -58,33 +61,35 @@ function Month({
   )
 }
 
+type Look = Partial<Record<'data-tone' | 'data-day' | 'data-in', string>>
+
 /**
  * Twelve small months on one page, with the days of the twelve orders on the stretches to know about. The
- * list above them names the colours. Its dates are for a screen reader and for the printed sheet: on the
- * screen the months say them already.
+ * list above them names the colours, and the date of a single day. The dates of the stretches are for a
+ * screen reader and for the printed sheet: on the screen the months say them already.
  */
 export function YearGrid({
   page,
   year,
   locale,
 }: {
-  page: YearPage
+  page: Omit<YearPage, 'days'> & { days: readonly Marked[] }
   year: number
   locale: SiteLocale
 }) {
   const when = (from: string, to: string | null) =>
     inLanguage(to && to !== from ? dateWords.range({ from, to }) : dateWords.plain(from), locale)
   // One line for each name, the days with something to do first, and the dates of a line in their order.
-  const key = new Map<string, { look: Record<string, string>; when: Map<string, string> }>()
-  const add = (title: string, look: Record<string, string>, from: string, words: string) => {
-    const row = key.get(title) ?? { look, when: new Map<string, string>() }
-    row.when.set(from, words)
+  const key = new Map<string, { look: Look; when: Map<string, string>; single: boolean }>()
+  const add = (title: string, look: Look, from: string, to: string | null) => {
+    const row = key.get(title) ?? { look, when: new Map<string, string>(), single: true }
+    row.when.set(from, when(from, to))
+    row.single &&= !to || to === from
     key.set(title, row)
   }
-  for (const { title, tone, date, to } of page.days)
-    add(title, { 'data-tone': tone }, date, when(date, to))
-  for (const { title, tone, from, to } of page.marks)
-    add(title, { 'data-in': tone }, from, when(from, to))
+  for (const { title, tone, kind, date, to } of page.days)
+    add(title, { 'data-tone': tone, 'data-day': kind }, date, to)
+  for (const { title, tone, from, to } of page.marks) add(title, { 'data-in': tone }, from, to)
   const inOrder = (dates: ReadonlyMap<string, string>) =>
     [...dates.keys()]
       .sort()
@@ -97,7 +102,8 @@ export function YearGrid({
           <li key={title}>
             <i {...row.look} aria-hidden="true" data-print-keep="" />
             <span>
-              <strong>{title}</strong> <span>{inOrder(row.when)}</span>
+              <strong>{title}</strong>{' '}
+              <span data-shown={row.single ? '' : undefined}>{inOrder(row.when)}</span>
             </span>
           </li>
         ))}
