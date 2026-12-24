@@ -173,10 +173,10 @@ const PLAIN: Readonly<Record<string, Partial<Record<AiLang, Partial<IljuText>>>>
 }
 
 /** The three lines about a birth day, in the words of this product. */
-export const birthDayText = (pillar: string, lang: AiLang): IljuText => ({
-  ...ILJU[pillar][lang],
-  ...PLAIN[pillar]?.[lang],
-})
+export const birthDayText = (pillar: string, lang: AiLang): IljuText => {
+  const { strength, weakness, love } = ILJU[pillar][lang]
+  return { strength, weakness, love, ...PLAIN[pillar]?.[lang] }
+}
 
 const TRAIT_ROWS: ReadonlyArray<readonly [TraitId, string, Bi]> = [
   ['asc', 'Ascendant', b('Rising sign (first impression)', '상승 별자리(첫인상)')],

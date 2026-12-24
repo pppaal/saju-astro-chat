@@ -62,6 +62,12 @@ export const row = (
   between = '; '
 ): string => parts.filter(Boolean).join(between)
 
+/** "work", "work and family", "work, family and you yourself". */
+export const listOf = (words: readonly string[], { l }: Pen): string =>
+  words.length < 3
+    ? words.join(l(' and ', ', '))
+    : `${words.slice(0, -1).join(', ')}${l(' and ', ', ')}${words.at(-1)}`
+
 /** "an Ox day", "a Goat day". */
 export const withArticle = (word: string): string => (/^[AEIOU]/i.test(word) ? 'an ' : 'a ') + word
 
@@ -92,6 +98,11 @@ export function finish(lines: readonly string[], pen: Pen): Written {
     .replace(/\.(?:\s*\.)+/g, '.')
     .replace(/\.;/g, ';')
     .replace(/ {2,}/g, ' ')
+    // A sentence put together out of parts can start with a word of the middle.
+    .replace(
+      /(^- |\. )([a-z])/gm,
+      (_, before: string, letter: string) => before + letter.toUpperCase()
+    )
     .trim()
   const inYear = (d: string) => d.startsWith(`${pen.year}-`)
   const all = [...seen].sort()

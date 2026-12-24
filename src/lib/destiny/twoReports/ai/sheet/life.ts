@@ -323,7 +323,7 @@ export function moneyPart(d: Desk): string[] {
     all.length < 8
       ? l(
           ' (the hour letters are not certain and not counted, so never write that the chart has none)',
-          '(태어난 시간의 글자는 확실하지 않아 세지 않음. "하나도 없다"고 쓰지 말 것)'
+          '(확실하지 않은 글자 둘은 세지 않음. "하나도 없다"고 쓰지 말 것)'
         )
       : ''
   const mine = d.stem(letters.dayStem)

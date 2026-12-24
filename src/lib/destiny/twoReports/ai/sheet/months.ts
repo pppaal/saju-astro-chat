@@ -6,8 +6,8 @@ import type { LinkArea, SajuMonth } from '../../facts/months'
 import type { Span } from '../../types'
 import { josa, monthWord, PLANET } from '../../words'
 import type { Desk } from './desk'
-import type { Touch } from './letters'
-import { row, section } from './pen'
+import { weightOf, type Touch } from './letters'
+import { listOf, row, section } from './pen'
 import { partWords, type Contact } from './sky'
 import { AREA, PART, ROLE_MEANS, STANDS_FOR } from './words'
 
@@ -167,39 +167,45 @@ function eventsOf(d: Desk, month: Span, used: Set<string>): string[] {
     .map((x) => x.text)
 }
 
-const isLight = (x: Touch) => x.how === 'pair' || x.how === 'three'
 const LOUD: ReadonlySet<LinkArea> = new Set<LinkArea>(['day', 'month', 'self', 'year'])
+const isLight = (x: Touch) => x.how === 'pair' || x.how === 'three'
+const isShort = (x: Touch) => x.how === 'clash' && LOUD.has(x.area)
+/** The two strongest touches; when the month is easy with one part and short-tempered with another, one of each. */
+function shown(d: Desk, touches: readonly Touch[]): string[] {
+  const { lines } = d.letters
+  const two = lines(touches, 2)
+  /** The strongest touch of a kind, in its whole line: two letters can touch several places. */
+  const best = (kind: (x: Touch) => boolean): string | null => {
+    const top = touches.filter(kind).sort((a, z) => weightOf(z) - weightOf(a))[0]
+    if (!top) return null
+    const same = (x: Touch) =>
+      x.how === top.how && x.upper === top.upper && x.theirs === top.theirs && x.yours === top.yours
+    return lines(touches.filter(same))[0]
+  }
+  const missing = [best(isShort), best(isLight)].find((x) => x && !two.includes(x))
+  return missing ? [two[0], missing] : two
+}
 
 /**
  * A month can be easy with one part of life and short-tempered with another. Without this line a reader
  * gets "a light month" and "a month of arguments" about the same weeks.
  */
 function lightAndShort(d: Desk, month: Span, touches: readonly Touch[]): string | null {
-  const { l, short } = d.pen
-  const clash = touches.filter((x) => x.how === 'clash' && LOUD.has(x.area))
+  const { l, short, t } = d.pen
+  const clash = touches.filter(isShort)
   const light = touches.filter(isLight)
   const meet = d.meet.filter((x) => inside(x.day.date, month))
   if (!clash.length || (!light.length && !meet.length)) return null
-  const names = (all: readonly Touch[]) => [...new Set(all.map((x) => AREA[x.area]))]
+  const names = (all: readonly Touch[]) => [...new Set(all.map((x) => t(AREA[x.area])))]
   const shortTempered = names(clash)
-  const easy = names(light).filter((x) => !shortTempered.includes(x))
-  const day = meet
-    .map((x) => l(`${short(x.day.date)} itself`, `${short(x.day.date)} 하루`))
-    .join(l(' and ', ', '))
-  const easyWords = row(
-    [
-      row(
-        easy.map((x) => d.pen.t(x)),
-        l(' and ', ', ')
-      ),
-      day,
-    ],
-    l('; ', ', ')
-  )
-  if (!easyWords) return null
+  const easy = [
+    ...names(light).filter((x) => !shortTempered.includes(x)),
+    ...meet.map((x) => l(`${short(x.day.date)} itself`, `${short(x.day.date)} 하루`)),
+  ]
+  if (!easy.length) return null
   return l(
-    `Both in one month. Light: ${easyWords}. Short-tempered: ${shortTempered.map((x) => x.en).join(' and ')}. Say which is which`,
-    `한 달에 둘 다 있음. 가벼운 쪽: ${easyWords}. 예민한 쪽: ${shortTempered.map((x) => x.ko).join(', ')}. 어느 쪽 얘기인지 밝힐 것`
+    `Both in one month. Light: ${listOf(easy, d.pen)}. Short-tempered: ${listOf(shortTempered, d.pen)}. Say which is which`,
+    `한 달에 둘 다 있음. 가벼운 쪽: ${listOf(easy, d.pen)}. 예민한 쪽: ${listOf(shortTempered, d.pen)}. 어느 쪽 얘기인지 밝힐 것`
   )
 }
 
@@ -244,7 +250,7 @@ function monthLines(d: Desk, number: number, used: Set<string>): string[] {
       l('below it: ', '아랫글자는 ') +
       `${t(ROLE_MEANS[letters.lowerRole(home.branch)])}. ` +
       (touches.length
-        ? letters.lines(touches, 2).join('; ')
+        ? shown(d, touches).join('; ')
         : l('It touches none of your letters = a quiet month', '내 글자에 닿지 않음 = 조용한 달')),
     lightAndShort(d, month, touches),
     ...eventsOf(d, month, used),

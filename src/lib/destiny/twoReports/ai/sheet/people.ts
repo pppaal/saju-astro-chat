@@ -161,12 +161,10 @@ export function twoPart(d: Desk): string[] {
       'The reader is with someone, so nobody new is to be met. Not known: whether they live together, share money, are married or want children',
       '만나는 사람이 있으니 새로 만날 사람은 없음. 모르는 것: 같이 사는지, 돈을 같이 쓰는지, 결혼했는지, 아이를 원하는지'
     ),
-    ...d.months.flatMap((m) =>
-      letters
-        .touches(m.stem, m.branch)
-        .filter((x) => x.area === 'day' && x.how !== 'three')
-        .map((x) => `${range(m)}: ${letters.lines([x])[0]}`)
-    ),
+    ...d.months.map((m) => {
+      const mine = letters.touches(m.stem, m.branch).filter((x) => x.area === 'day')
+      return mine.length ? `${range(m)}: ${letters.lines(mine).join('; ')}` : null
+    }),
   ])
 }
 
