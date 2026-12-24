@@ -15,8 +15,8 @@ export const COUPLE_NOTICES = {
   },
   /** Form. The only place that talks about a score. */
   noScore: {
-    en: 'There’s no score here. Two birthdays can’t tell you if you belong together. They can tell you who really decides.',
-    ko: '여기에는 점수가 없어요. 생일 두 개로 둘이 맞는 사람인지는 알 수 없어요. 둘 중에 누가 정하는지는 알 수 있어요.',
+    en: 'There’s no score here. Two birthdays can’t tell you if you belong together. They can tell you what’s easy and what takes work.',
+    ko: '여기에는 점수가 없어요. 생일 두 개로 둘이 맞는 사람인지는 알 수 없어요. 뭐가 쉽고 뭐에 노력이 필요한지는 알 수 있어요.',
   },
   /** Form, under the button. */
   notKept: {

@@ -1,87 +1,119 @@
 /**
  * The example on the form page: a piece of a finished report about two made-up people. It is word for
- * word what the text machine writes for EXAMPLE_BIRTHDAYS, and a test compares the two. So nobody is
- * shown something here that the report does not do.
+ * word what the text machine writes for EXAMPLE_BIRTHDAYS, and a test compares the two. It has only
+ * parts that every pair gets, so nobody is shown something here that is missing later.
  */
 import type {
   ArgumentTurn,
   Bi,
   CouplePersonView,
+  InShort,
   Line,
-  WeekRow,
 } from '@/lib/compatibility/coupleReport/types'
 
-export const EXAMPLE_BIRTHDAYS = { ethan: '1991-07-14', maya: '1995-08-25' }
+export const EXAMPLE_BIRTHDAYS = { paula: '1987-12-05', sam: '1990-08-23' }
 
 export const EXAMPLE: {
   people: [CouplePersonView, CouplePersonView]
   pairName: Bi
   lead: Line
-  week: WeekRow
+  inShort: InShort
   turn: ArgumentTurn
 } = {
   people: [
     {
-      name: 'Ethan',
-      label: { en: 'Ethan', ko: '이선 님' },
-      picture: 'flower',
-      pictureName: { en: 'The Flower', ko: '꽃' },
+      name: 'Paula',
+      label: {
+        en: 'Paula',
+        ko: '폴라 님',
+      },
+      picture: 'mountain',
+      pictureName: {
+        en: 'The Mountain',
+        ko: '산',
+      },
     },
     {
-      name: 'Maya',
-      label: { en: 'Maya', ko: '마야 님' },
-      picture: 'mountain',
-      pictureName: { en: 'The Mountain', ko: '산' },
+      name: 'Sam',
+      label: {
+        en: 'Sam',
+        ko: '샘 님',
+      },
+      picture: 'steel',
+      pictureName: {
+        en: 'The Steel',
+        ko: '쇠',
+      },
     },
   ],
-  pairName: { en: 'The Flower and the Mountain', ko: '꽃과 산' },
-  lead: {
-    id: 'lead.Sun-Venus.same.0',
-    text: {
-      en: 'Ethan has a type, and it’s Maya.',
-      ko: '이선 님에게는 취향이 있어요. 마야 님이에요.',
-    },
-    why: {
-      text: {
-        en: 'Why: Maya’s Sun sits close to Ethan’s Venus, the planet of attraction.',
-        ko: '근거: 마야 님의 태양과 이선 님의 금성(끌리는 마음의 별)이 가까이 있어요.',
-      },
-      from: 'sky',
-      ours: false,
-      odds: {
-        oneIn: 90,
-        how: 'counted',
-        text: {
-          en: 'About 1 in 90 pairs of birthdays.',
-          ko: '생일 약 90쌍에 1쌍이에요.',
-        },
-      },
-    },
+  pairName: {
+    en: 'The Mountain and the Steel',
+    ko: '산과 쇠',
   },
-  week: {
-    topic: 'decides',
-    title: { en: 'Who decides', ko: '누가 정하나' },
-    id: 'week.decides.flower+mountain',
+  lead: {
+    id: 'lead.decides.mountain+steel',
     text: {
-      en: 'Maya looks like the one in charge. Then Friday comes and you’re at the restaurant Ethan mentioned on Monday.',
-      ko: '겉으로는 마야 님이 정하는 것 같아요. 그런데 금요일이 되면 이선 님이 월요일에 말한 그 식당에 가 있어요.',
+      en: 'Sam orders in ten seconds. Paula says, “Same for me.”',
+      ko: '샘 님은 십 초면 주문해요. 폴라 님은 “나도 같은 걸로” 해요.',
     },
     why: {
       text: {
-        en: 'Why: in saju Ethan’s birth day is wood and Maya’s is earth. Roots hold the earth. So Ethan quietly steers Maya.',
-        ko: '근거: 사주에서 이선 님의 태어난 날은 나무, 마야 님은 흙이에요. 나무뿌리는 흙을 붙잡아요. 그래서 이선 님이 티 안 나게 마야 님을 움직여요.',
-      },
-      how: {
-        en: 'In saju Ethan’s birth day is the Flower and Maya’s is the Mountain. How two days meet is an old rule. The scene is ours.',
-        ko: '사주에서 이선 님의 태어난 날은 꽃, 마야 님은 산이에요. 두 날이 어떻게 만나는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+        en: 'Why: in saju, Korean birthday reading, Paula’s birth day is earth and Sam’s is metal. Metal comes out of the earth. So Paula lets Sam go first.',
+        ko: '근거: 사주에서 폴라 님의 태어난 날은 흙, 샘 님은 쇠예요. 쇠는 흙에서 나와요. 그래서 폴라 님은 샘 님이 먼저 하게 둬요.',
       },
       from: 'saju',
       ours: false,
+      how: {
+        en: 'In saju Paula’s birth day is the Mountain and Sam’s is the Steel. How two days meet is an old rule. The scene is ours.',
+        ko: '사주에서 폴라 님의 태어난 날은 산, 샘 님은 쇠예요. 두 날이 어떻게 만나는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+      },
+    },
+  },
+  inShort: {
+    easy: {
+      id: 'short.easy.Mars.earth+water.0',
+      title: {
+        en: 'Easy: making up',
+        ko: '쉬운 것: 화해',
+      },
+      text: {
+        en: 'Sam is still sitting there. Paula comes back with two ice creams.',
+        ko: '샘 님은 아직 그 자리에 앉아 있어요. 폴라 님이 아이스크림 두 개를 들고 돌아와요.',
+      },
+    },
+    work: {
+      id: 'short.work.Mercury.fire+earth.1',
+      title: {
+        en: 'Takes work: talking',
+        ko: '노력이 필요한 것: 대화',
+      },
+      text: {
+        en: 'Paula says, “It’ll be great.” Sam asks, “When exactly?”',
+        ko: '폴라 님은 “진짜 재밌을 거야” 해요. 샘 님은 “정확히 몇 시?” 하고 물어요.',
+      },
+    },
+    why: {
+      text: {
+        en: 'Why: the planet of temper was in two signs that get along. The planet of messages wasn’t.',
+        ko: '근거: 욱하는 마음의 별은 서로 잘 맞는 두 별자리에 있었어요. 연락의 별은 아니었고요.',
+      },
+      from: 'sky',
+      ours: false,
+      how: {
+        en: 'Temper (Mars): Scorpio, a water sign, for Paula, and Taurus, an earth sign, for Sam. Messages (Mercury): Sagittarius, a fire sign, for Paula, and Virgo, an earth sign, for Sam. Which kinds of signs get along is an old rule. The scenes are ours.',
+        ko: '욱하는 마음(화성): 폴라 님은 물의 별자리 전갈자리, 샘 님은 흙의 별자리 황소자리. 연락(수성): 폴라 님은 불의 별자리 사수자리, 샘 님은 흙의 별자리 처녀자리. 어떤 별자리끼리 잘 맞는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+      },
     },
   },
   turn: {
     speaker: 1,
-    says: { en: 'Let’s be fair about this.', ko: '공평하게 얘기해 보자.' },
-    hears: { en: 'You’re wrong, but politely.', ko: '네가 틀렸어, 예의 바르게 말하면.' },
+    says: {
+      en: 'I said what I said.',
+      ko: '난 분명히 말했어.',
+    },
+    hears: {
+      en: 'Your feelings don’t change it.',
+      ko: '네 기분이 어떻든 안 바뀌어.',
+    },
   },
 }

@@ -11,13 +11,13 @@ import { EXAMPLE, EXAMPLE_BIRTHDAYS } from '@/components/compatibility/couple/ex
 import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
 
-const read = (ethan: string, maya: string) =>
+const read = (paula: string, sam: string) =>
   buildCoupleReport(
     {
       kind: 'dating',
       people: [
-        { name: maya, birthDate: EXAMPLE_BIRTHDAYS.maya },
-        { name: ethan, birthDate: EXAMPLE_BIRTHDAYS.ethan },
+        { name: paula, birthDate: EXAMPLE_BIRTHDAYS.paula },
+        { name: sam, birthDate: EXAMPLE_BIRTHDAYS.sam },
       ],
     },
     { now: new Date('2026-12-23T18:00:00Z'), timeZone: 'America/New_York' }
@@ -31,11 +31,11 @@ const inOne = (language: 'en' | 'ko', piece: unknown): unknown =>
 
 describeRealEphemeris('the example on the form page', () => {
   it.each([
-    ['en', 'Ethan', 'Maya'],
-    ['ko', '이선', '마야'],
-  ] as const)('is a piece of a real report (%s)', async (language, ethan, maya) => {
-    const report = await read(ethan, maya)
-    const { people, pairName, lead, week, turn } = EXAMPLE
+    ['en', 'Paula', 'Sam'],
+    ['ko', '폴라', '샘'],
+  ] as const)('is a piece of a real report (%s)', async (language, paula, sam) => {
+    const report = await read(paula, sam)
+    const { people, pairName, lead, inShort, turn } = EXAMPLE
     const real = {
       people: report.people.map(({ label, picture, pictureName }) => ({
         label,
@@ -44,14 +44,14 @@ describeRealEphemeris('the example on the form page', () => {
       })),
       pairName: report.pairName.text,
       lead: report.lead,
-      week: report.week.find(({ topic }) => topic === week.topic),
+      inShort: report.inShort,
       turn: report.argument?.turns[turn.speaker],
     }
     const shown = {
       people: people.map(({ label, picture, pictureName }) => ({ label, picture, pictureName })),
       pairName,
       lead,
-      week,
+      inShort,
       turn,
     }
     // Different? The tables were changed. Copy the new sentences into example.ts.
