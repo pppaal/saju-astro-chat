@@ -358,15 +358,21 @@ describe('completeTurn', () => {
         result: { success: false, truncated: true, followUps: [] },
         finalContent: 'partial answer',
         response: makeResponse(),
-        turn: { text: 'q' },
+        turn: { text: 'q', turnId: 'turn-1' },
       },
       helpers
     )
     expect(helpers.markRecoverable).toHaveBeenCalled()
     expect(helpers.kickRecover).toHaveBeenCalled()
     expect(helpers.finishTurnClean).not.toHaveBeenCalled()
-    // truncated 턴은 chat-history 저장을 건너뛴다.
-    expect(mockApiFetch).not.toHaveBeenCalled()
+    // 온 부분은 열린 질문과 함께 저장된다 — 다른 기기에서도 같은 턴으로 이어진다.
+    const body = JSON.parse(mockApiFetch.mock.calls[0][1].body)
+    expect(body).toMatchObject({
+      userMessage: 'q',
+      assistantMessage: 'partial answer',
+      incomplete: true,
+      openTurn: { id: 'turn-1' },
+    })
   })
 
   it('treats x-counselor-fallback responses as complete (not truncated)', () => {
@@ -419,7 +425,7 @@ describe('completeTurn', () => {
     expect(body.meta.persons).toHaveLength(2)
   })
 
-  it('does not save anything when finalContent is empty', () => {
+  it('saves the question alone, still open, when no word of the answer has come', () => {
     const { config } = setup()
     const helpers = makeHelpers()
     config.completeTurn(
@@ -427,12 +433,14 @@ describe('completeTurn', () => {
         result: { success: true, truncated: false, followUps: [] },
         finalContent: '',
         response: makeResponse(),
-        turn: { text: 'q' },
+        turn: { text: 'q', turnId: 'turn-1' },
       },
       helpers
     )
     expect(helpers.finishTurnClean).not.toHaveBeenCalled()
-    expect(mockApiFetch).not.toHaveBeenCalledWith('/api/counselor/chat-history', expect.anything())
+    const body = JSON.parse(mockApiFetch.mock.calls[0][1].body)
+    expect(body).toMatchObject({ userMessage: 'q', openTurn: { id: 'turn-1' } })
+    expect(body).not.toHaveProperty('assistantMessage')
   })
 })
 

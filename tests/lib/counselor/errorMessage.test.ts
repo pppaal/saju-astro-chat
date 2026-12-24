@@ -23,7 +23,7 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
       })
       it(`en: "${msg}"`, () => {
         expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toBe(
-          'Security validation failed. Refresh the page and try again.'
+          'Security validation failed. No credit was used. Refresh the page and try again.'
         )
       })
     }
@@ -103,6 +103,40 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
       expect(getErrorMessage(new Error('API_ERROR:418'), 'en', FALLBACK)).toContain(
         'The counselor server returned an error'
       )
+    })
+  })
+
+  describe('다시 시도해 달라는 말에는 값이 함께 있다', () => {
+    const paidNothing = [
+      'API_ERROR:stream:empty_response|NO_CREDIT_USED',
+      'API_ERROR:500:counselor_failed | NO_CREDIT_USED',
+      'Failed (500): Internal server error | NO_CREDIT_USED',
+      'API_ERROR:429:slow down',
+      'Failed (429): slow down',
+      'API_ERROR:403',
+      'Failed (400): counselor_failed | NO_CREDIT_USED',
+      'API_ERROR:503:charge_failed | NO_CREDIT_USED',
+    ]
+    const notKnown = ['Request timeout', '500 Internal', 'Failed (504): x', 'API_ERROR:stream:x']
+    it.each(paidNothing)('"%s" → nothing was paid', (msg) => {
+      expect(getErrorMessage(new Error(msg), 'en', FALLBACK)).toContain('No credit was used.')
+      expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('크레딧은 쓰지 않았어요.')
+    })
+    it.each(notKnown)('"%s" → only what is always true', (msg) => {
+      const en = getErrorMessage(new Error(msg), 'en', FALLBACK)
+      expect(en).toContain('You only pay for a full answer.')
+      expect(en).not.toContain('No credit was used')
+      expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('끝까지 온 답변에만')
+    })
+    it('a counselor that rests for the day does not ask to try again now', () => {
+      for (const msg of [
+        'API_ERROR:429:counselor_paused | NO_CREDIT_USED',
+        'Failed (429): counselor_paused | NO_CREDIT_USED',
+      ]) {
+        const en = getErrorMessage(new Error(msg), 'en', FALLBACK)
+        expect(en).toMatch(/No credit was used .*come back tomorrow/)
+        expect(en).not.toMatch(/try again/i)
+      }
     })
   })
 

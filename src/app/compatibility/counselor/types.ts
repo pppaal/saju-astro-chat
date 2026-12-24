@@ -1,11 +1,17 @@
 // 궁합 상담사 화면 공용 타입 — page.tsx 분해(채팅 영역/모달 묶음/어댑터 훅)로
 // 여러 파일이 같은 모양을 쓰게 되어 한 곳으로 추출.
 
+import type { OpenTurn } from '@/lib/counselor/cutOffAnswer'
+
 export type ChatMessage = {
   role: 'user' | 'assistant'
   content: string
   /** Stream cut mid-response → bubble shows a "다시 시도" retry button. */
   incomplete?: boolean
+  /** The server has said that this unfinished answer cost nothing. */
+  noCreditUsed?: boolean
+  /** On a question whose answer the server may still be writing. */
+  openTurn?: OpenTurn
 }
 
 export type PersonData = {

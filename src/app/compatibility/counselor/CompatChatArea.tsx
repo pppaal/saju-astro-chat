@@ -6,6 +6,7 @@
 
 import React from 'react'
 import ChatBubbleContent from '@/components/chat/ChatBubbleContent'
+import CutOffNote from '@/components/counselor/CutOffNote'
 import { FollowUpChips } from '@/components/chat/FollowUpChips'
 import { ChatInputArea, DataSourceToggles } from '@/components/destiny-map/chat-panels'
 import type { DestinySources } from '@/components/destiny-map/chat-types'
@@ -131,16 +132,13 @@ export function CompatChatArea({
                   }
                   theme="light"
                 />
-                {showRetry && (
-                  <button
-                    type="button"
-                    className={styles.retryButton}
-                    onClick={retryLastAnswer}
-                    aria-label={isKo ? '다시 시도' : 'Retry'}
-                  >
-                    <span aria-hidden="true">{'↻'}</span>
-                    {isKo ? '답변이 끊겼어요 · 다시 시도' : 'Cut off · Retry'}
-                  </button>
+                {!isUser && msg.incomplete && (
+                  <CutOffNote
+                    lang={isKo ? 'ko' : 'en'}
+                    message={msg}
+                    onRetry={showRetry ? retryLastAnswer : undefined}
+                    buttonClassName={styles.retryButton}
+                  />
                 )}
               </div>
             </div>

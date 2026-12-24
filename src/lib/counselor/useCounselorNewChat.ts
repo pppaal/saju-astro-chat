@@ -2,14 +2,16 @@
 
 import { useCallback } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { clearPendingChat, type PendingChatKind } from '@/lib/chat/pendingChat'
+import { clearPendingChat } from '@/lib/chat/pendingChat'
+import { clearPendingTurn, type PendingTurnKind } from '@/lib/chat/pendingTurn'
 
 /**
  * 운명·궁합 상담사가 공유하는 "새 채팅" 세션 처리.
  *
  * 두 페이지는 화면/AI/저장 엔드포인트가 서로 다르지만, '새 채팅'을 누를 때
  * 해야 하는 세션 정리는 동일해야 한다:
- *   1) 게스트 진행 드래프트(localStorage) 정리.
+ *   1) 게스트 진행 드래프트(localStorage)와 답을 기다리던 질문 정리 — 그 답은 앞
+ *      대화의 것이라 새 대화에 끼어들지 않는다(서버가 앞 대화에 저장한다).
  *   2) URL 의 `?session=` 제거 — 안 떼면 같은 라우트에서 직전 세션을 다시
  *      resume 해 새 채팅이 빈 화면으로 안 보인다(운명에서 났던 버그, 궁합도
  *      동일 잠재 버그). 생년월일·인물 등 다른 컨텍스트 파라미터는 보존.
@@ -29,7 +31,7 @@ import { clearPendingChat, type PendingChatKind } from '@/lib/chat/pendingChat'
  */
 export function useCounselorNewChat(
   basePath: string,
-  draftKey: PendingChatKind,
+  draftKey: PendingTurnKind,
   options?: { stripSessionParam?: boolean }
 ) {
   const router = useRouter()
@@ -39,6 +41,7 @@ export function useCounselorNewChat(
   return useCallback(
     (onReset?: () => void) => {
       clearPendingChat(draftKey)
+      clearPendingTurn(draftKey)
 
       if (stripSessionParam) {
         const params = new URLSearchParams(Array.from(searchParams?.entries() ?? []))

@@ -272,8 +272,9 @@ describe('궁합 follow-up UI — chip render + sendMessage refactor (#306, 공�
     expect(hook).toMatch(/historyOverride\?: TMsg\[\]/)
   })
 
-  it('isRetry 시 직전 turn 의 idempotencyKey 재사용 (credit 중복 차감 방지)', () => {
-    expect(hook).toMatch(/options\?\.isRetry \? lastTurnIdemKeyRef\.current : null/)
+  it('답을 다 못 받은 같은 질문은 그 턴의 idempotencyKey 재사용 (credit 중복 차감 방지)', () => {
+    // 동작은 tests/lib/counselor/cutOffAnswer.journey.test.tsx 가 본다.
+    expect(hook).toMatch(/const idempotencyKey =\s*open\?\.turnId \|\|/)
   })
 
   it('streamProcessor result 에서 followUps 받음 (compat 어댑터)', () => {
@@ -296,30 +297,27 @@ describe('궁합 follow-up UI — chip render + sendMessage refactor (#306, 공�
   })
 })
 
-describe('궁합 truncated 턴 — 중복 append 방지', () => {
-  // 버그: truncated(모바일 끊김) 턴에서 completeTurn 이 부분 답을 append 하고,
-  // 복원 성공 시 applyRecovered 가 완성본을 또 append → 같은 턴이 두 번(user 줄
-  // 중복 + 부분/완성 두 답) 저장. chat-history append 는 dedupe 가 없다. fix:
-  // completeTurn 의 저장을 !wasTruncated 로 게이트해 applyRecovered 를 단독
-  // 저장자로 두되, session id 동기화는 항상 하고 meta 는 복원 저장이 챙긴다.
+describe('궁합 끊긴 턴 — 중복 append 방지', () => {
+  // 연결만 끊긴 턴은 열린 질문(openTurn)으로, 서버에서 끊긴 답은 표시(incomplete)와 함께
+  // 저장되고, 같은 질문의 답이 그 자리를 대신한다
+  // (tests/app/api/counselor/chat-history/cutOffAnswer.test.ts).
   const compatAdapter = read('app/compatibility/counselor/useCompatCounselorChat.ts')
 
-  it('completeTurn 의 chat-history 저장이 !wasTruncated 로 게이트된다', () => {
-    expect(compatAdapter).toMatch(/if \(!wasTruncated\) \{/)
+  it('끝을 모르는 턴은 열린 질문으로 저장한다', () => {
+    expect(compatAdapter).toMatch(
+      /if \(end === 'unknown'\) \{[^}]*saveExchange\(\{[\s\S]*?openTurn: \{ id: turn\.turnId/
+    )
   })
 
-  it('truncated 여도 session id 동기화는 게이트 밖(항상 수행)', () => {
-    // setChatSessionId 동기화가 if (!wasTruncated) 블록보다 먼저 와야 한다 —
-    // applyRecovered 가 같은 존재 보장 행에 append 하도록.
+  it('끝을 몰라도 session id 동기화는 한다(게이트 밖)', () => {
     const syncIdx = compatAdapter.indexOf('if (sid && sid !== chatSessionId) setChatSessionId(sid)')
-    const gateIdx = compatAdapter.indexOf('if (!wasTruncated) {')
+    const gateIdx = compatAdapter.indexOf("if (end === 'unknown') {")
     expect(syncIdx).toBeGreaterThan(0)
     expect(gateIdx).toBeGreaterThan(syncIdx)
   })
 
-  it('applyRecovered 가 meta(커플 차트)를 챙긴다 — 첫 턴 끊겨도 컨텍스트 보존', () => {
-    // 복원 저장 블록 안에 includeMeta 분기가 있어야 한다.
-    expect(compatAdapter).toMatch(/recover chat-history save failed/)
+  it('모든 저장이 meta(커플 차트)를 챙긴다 — 첫 턴 끊겨도 컨텍스트 보존', () => {
+    expect(compatAdapter.match(/\/api\/counselor\/chat-history/g)).toHaveLength(1)
     expect(compatAdapter).toMatch(/body\.meta = \{ persons, person1Saju, person2Saju/)
   })
 })

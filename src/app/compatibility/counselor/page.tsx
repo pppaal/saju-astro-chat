@@ -24,6 +24,7 @@ import { fetchLatestSessionId } from '@/lib/counselor/latestSession'
 import { useChatActions } from '@/lib/counselor/useChatActions'
 import { useCounselorNewChat } from '@/lib/counselor/useCounselorNewChat'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
+import { clearPendingTurn } from '@/lib/chat/pendingTurn'
 import {
   COUNSELOR_DRAFT_PARAM,
   counselorPathWithoutDraft,
@@ -566,6 +567,7 @@ function CompatibilityCounselorContent() {
       setChatTitle(nextTitle || null)
     }, []),
     onDeleted: useCallback(() => {
+      clearPendingTurn('compat')
       setMessages([])
       setChatSessionId(undefined)
       setChatTitle(null)

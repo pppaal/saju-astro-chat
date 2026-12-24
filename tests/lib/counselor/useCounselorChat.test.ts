@@ -985,16 +985,15 @@ describe('useCounselorChat', () => {
       expect(result.current.loading).toBe(false)
     })
 
-    it('clears pendingTurn when last message is not recoverable', async () => {
+    it('clears pendingTurn when its answer is there already', async () => {
       turnStore['destiny'] = { turnId: 't1', userText: 'u', ts: Date.now() }
-      const spies = makeSpies()
-      spies.isRecoverableLastMessage = vi.fn(() => false)
       renderChat({
-        spies,
-        initialMessages: [{ role: 'assistant', content: 'done', id: 'a1' }],
+        initialMessages: [
+          { role: 'user', content: 'u' },
+          { role: 'assistant', content: 'done', id: 'a1' },
+        ],
       })
-      await waitFor(() => expect(spies.isRecoverableLastMessage).toHaveBeenCalled())
-      expect(clearPendingTurn).toHaveBeenCalledWith('destiny')
+      await waitFor(() => expect(clearPendingTurn).toHaveBeenCalledWith('destiny'))
     })
 
     it('triggers recovery + applyRecovered when last message is recoverable and result is ready', async () => {

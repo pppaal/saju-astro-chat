@@ -7,11 +7,13 @@
 // 한 곳으로 모은 공용 훅. 훅이 소유하는 것은 두 화면에서 *의미가 동일한*
 // 골격이다:
 //
-//   - 전송 파이프라인: 가드 → user 메시지 반영 → idempotency 키 할당(재시도면
-//     직전 키 재사용) → pendingTurn 영속화 → 요청 → assistant placeholder →
+//   - 전송 파이프라인: 가드 → user 메시지 반영 → idempotency 키 할당(답을 다 못 받은
+//     같은 질문이면 그 키 재사용) → pendingTurn 영속화 → 요청 → assistant placeholder →
 //     스트림 소비(chunk idle 타이머) → 턴 마무리 위임
-//   - "다시 시도"(retryLastAnswer): 잘린 assistant + 직전 user pop 후
-//     isRetry: true 재전송 — 서버 idempotent replay 로 credit 중복 차감 방지
+//   - "다시 시도"(retryLastAnswer): 같은 질문을 isRetry 로 다시 보낸다. 버튼이든 직접
+//     다시 쓰든 한 턴이다 — 완성된 답은 다시 받고, 끊긴 답은 새 답이 된다. 값은
+//     서버가 정한다(lib/api/counselorTurn).
+//   - 답이 못 온 재시도: 앞서 온 부분과 버튼을 제자리에 되돌린다
 //   - 끊긴 턴 복원: recoverableTurnRef + localStorage pendingTurn(TTL) +
 //     result 캐시 폴링(attemptRecover) + visibility/online/focus 재개
 //   - 로그인/구매 왕복 후 "직전 질문 이어서 답변"(queueResumeText)
@@ -32,11 +34,22 @@ import {
   writePendingTurn,
   clearPendingTurn,
   PENDING_TURN_TTL_MS,
+  type PendingTurn,
   type PendingTurnKind,
 } from '@/lib/chat/pendingTurn'
 import { savePendingChat, clearPendingChat } from '@/lib/chat/pendingChat'
 import { chatReplyLang } from '@/i18n/localeSwitch'
 import { useRecoverOnResume } from '@/hooks/useRecoverOnResume'
+import {
+  NO_CREDIT_USED,
+  nothingWasPaid,
+  markOpenTurn,
+  patchUnfinishedAnswer,
+  unfinishedTurnAtEnd,
+  withoutOpenTurn,
+  withoutEmptyTurns,
+  type OpenTurn,
+} from '@/lib/counselor/cutOffAnswer'
 import {
   generateFollowUpQuestions,
   isGenericFollowUp,
@@ -50,21 +63,22 @@ export interface CounselorChatMessageBase {
   streaming?: boolean
   /** 스트림이 중간에 끊긴 답변 — 버블에 "다시 시도" 노출. */
   incomplete?: boolean
+  /** The server has said that this unfinished answer cost nothing. */
+  noCreditUsed?: boolean
+  /** On a question whose answer the server may still be writing. */
+  openTurn?: OpenTurn
 }
 
 export interface CounselorSendOptions<TMsg> {
   isRetry?: boolean
-  /**
-   * "다시 시도"가 잘린 답+직전 user 를 막 pop 한 직후에는 state 가 아직 옛
-   * 값이라, 호출자가 정리한 히스토리를 정본으로 넘긴다(궁합 상담사 경로).
-   */
+  /** 잘린 쌍을 뺀 히스토리 — 있으면 이걸 정본으로 쓴다(궁합 상담사 경로). */
   historyOverride?: TMsg[]
 }
 
 export interface CounselorTurn {
   /** user 발화 (trim/가공 후) */
   text: string
-  /** 이번 턴 idempotency 키 — isRetry 면 직전 턴 키 재사용 */
+  /** 이번 턴 idempotency 키 — 답을 다 못 받은 같은 질문이면 그 턴의 키 */
   idempotencyKey: string
   /** 서버 result 캐시 키 — idempotencyKey 와 동일 값 (재시도도 같은 키로 모임) */
   turnId: string
@@ -92,7 +106,7 @@ export interface CounselorTurnHelpers {
   markRecoverable: (assistantMsgId?: string) => void
   /** result 캐시 폴링 시작 (visibility/중복 가드는 내부에서). */
   kickRecover: () => void
-  /** 정상 완료 — 복원 단서(메모리 ref + localStorage) 정리. */
+  /** The whole answer is here: the turn is closed, asking again is a new turn. */
   finishTurnClean: () => void
   setFollowUpQuestions: React.Dispatch<React.SetStateAction<string[]>>
 }
@@ -117,6 +131,10 @@ export interface UseCounselorChatConfig<TMsg extends CounselorChatMessageBase> {
    * (destiny 는 useChatSession 이, compat 은 어댑터가 소유.)
    */
   messagesState: [TMsg[], React.Dispatch<React.SetStateAction<TMsg[]>>]
+  /** Whom the chat is about (aboutKey) — the same question about somebody else is another turn. */
+  about?: string
+  /** The saved chat is on the screen: an open first question may be put into an empty chat. */
+  restored?: boolean
   /** trim 후 추가 가공 (destiny: 8000자 클램프). */
   prepareText?: (trimmed: string) => string
   /**
@@ -173,6 +191,10 @@ export interface UseCounselorChatConfig<TMsg extends CounselorChatMessageBase> {
   ) => void | Promise<void>
   /** 전송 파이프라인의 catch — 에러 카피/크레딧 모달 등 화면별 처리. */
   onSendFailure: (e: unknown) => void
+  /** The question goes back into an input that the consumer owns (destiny: Chat.tsx). */
+  onQuestionBack?: (text: string) => void
+  /** The result route says that the answer broke off after the connection was lost. */
+  onCutOff?: (cut: { userText: string; content: string; noCreditUsed: boolean }) => void
   /**
    * true 면 언마운트 후 placeholder push / 턴 마무리를 중단한다(compat).
    * destiny 는 기존처럼 중단하지 않는다(언마운트 후에도 부분 저장·복원
@@ -217,7 +239,7 @@ export interface UseCounselorChatReturn<TMsg extends CounselorChatMessageBase> {
   followUpQuestions: string[]
   setFollowUpQuestions: React.Dispatch<React.SetStateAction<string[]>>
   sendMessage: (textOverride?: string, options?: CounselorSendOptions<TMsg>) => Promise<void>
-  /** 잘린 마지막 답변 재요청 — 직전 turn idempotencyKey 재사용. */
+  /** 잘린 마지막 답변 재요청 — 같은 턴으로 다시 보낸다. */
   retryLastAnswer: () => void
   attemptRecover: () => Promise<void>
   /**
@@ -258,6 +280,37 @@ export function dropFailedTurn<TMsg extends CounselorChatMessageBase>(
   if (prev && prev.role === 'user' && prev.content === userText) out.pop()
   return out
 }
+
+/** The question and its answer at the end of the chat, whatever state the answer is in. */
+function lastPair<TMsg extends CounselorChatMessageBase>(messages: TMsg[], text: string): TMsg[] {
+  const pair = messages.slice(-2)
+  return pair.length === 2 &&
+    pair[0].role === 'user' &&
+    pair[0].content.trim() === text &&
+    pair[1].role === 'assistant'
+    ? pair
+    : []
+}
+
+/** The open turn that was saved with this chat, when the chat still ends with it. */
+function openTurnInChat(messages: CounselorChatMessageBase[]): PendingTurn | null {
+  const asked = messages.map((m) => m.role).lastIndexOf('user')
+  const question = messages[asked]
+  if (!question?.openTurn) return null
+  const userText = question.content
+  if (unfinishedTurnAtEnd(messages, userText).length === 0) return null
+  const { id, about, at } = question.openTurn
+  const before = messages.slice(0, asked).filter((m) => m.role === 'user')
+  return { turnId: id, userText, ts: at, about, before: before.pop()?.content ?? '' }
+}
+
+/** Not signed in, or no credit left: the member acts first, then the question goes on. */
+const isAccountError = (message: string): boolean =>
+  /INSUFFICIENT_CREDITS|API_ERROR:40[12]|payment_required|login_required/.test(message)
+
+/** Rounds of the result poll: 30 s every 2 s, then every 4 s — longer than an answer may take. */
+const POLL_FAST_ROUNDS = 15
+const POLL_ROUNDS = 50
 
 /**
  * 이번 턴(userText) 앞의 사용자 메시지들(오래된 것 → 최근). history 끝의 사용자 메시지가 이번 질문이면
@@ -390,6 +443,23 @@ export async function requestCounselorStream(
   }
 }
 
+interface ResultReply {
+  ready?: boolean
+  broken?: boolean
+  content?: string
+  noCreditUsed?: boolean
+}
+
+/** One question to the result route; null when the network does not answer. */
+async function askResult(endpoint: string): Promise<ResultReply | null> {
+  try {
+    const res = await fetch(endpoint, { credentials: 'include' })
+    return res.ok ? ((await res.json()) as ResultReply) : null
+  } catch {
+    return null
+  }
+}
+
 export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
   config: UseCounselorChatConfig<TMsg>
 ): UseCounselorChatReturn<TMsg> {
@@ -414,9 +484,9 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
     inputRef.current = input
   })
 
-  // 직전 user turn 의 idempotencyKey 보관 — "다시 시도" 시 같은 키 재사용으로
-  // 서버가 idempotent replay 분기를 타게 해 credit 추가 차감 방지.
-  const lastTurnIdemKeyRef = React.useRef<string | null>(null)
+  // The turn of this page whose whole answer has not come yet. The browser storage
+  // holds the same record for a reload; two tabs share that one, so this comes first.
+  const openTurnRef = React.useRef<PendingTurn | null>(null)
   // 끊긴 턴 복원 대상 — 서버는 연결이 끊겨도 끝까지 생성해 turnId 로 캐시에
   // 저장한다(claudeSSE keepGeneratingOnDisconnect). 이 정보로 result 를 폴링.
   const recoverableTurnRef = React.useRef<{
@@ -468,69 +538,110 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
     }
   }, [])
 
+  /** The turn is closed — in this page, and in the storage unless another tab wrote there. */
+  const closeTurn = React.useCallback(
+    (turnId: string) => {
+      if (openTurnRef.current?.turnId === turnId) openTurnRef.current = null
+      if (recoverableTurnRef.current?.turnId === turnId) recoverableTurnRef.current = null
+      const ns = configRef.current.namespace
+      if (readPendingTurn(ns)?.turnId === turnId) clearPendingTurn(ns)
+      setMessages((prev) => withoutOpenTurn(prev, turnId))
+    },
+    [setMessages]
+  )
+
   // ---- 끊긴 턴 복원 (result 캐시 폴링) ------------------------------------
   const attemptRecover = React.useCallback(async () => {
-    const info = recoverableTurnRef.current
-    if (!info || recoveringRef.current) return
-    if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+    if (!recoverableTurnRef.current || recoveringRef.current) return
+    const hidden = () => typeof document !== 'undefined' && document.visibilityState !== 'visible'
+    if (hidden()) return
     recoveringRef.current = true
     try {
-      // 서버가 아직 생성 중이면 ready=false → 2초 간격 재시도 (보이는 동안만).
-      for (let i = 0; i < 30; i++) {
-        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') break
-        if (recoverableTurnRef.current?.turnId !== info.turnId) break // 새 턴이 덮어씀
-        try {
-          const res = await fetch(configRef.current.resultEndpoint(info.turnId), {
-            credentials: 'include',
-          })
-          if (res.ok) {
-            const data = (await res.json()) as { ready?: boolean; content?: string }
-            if (data.ready && typeof data.content === 'string' && data.content.length > 0) {
-              // 복원 답안에도 정상 스트림과 동일한 후처리 — ||FOLLOWUP|| 마커를
-              // 떼어내고(안 그러면 본문에 그대로 노출됨) 후속질문 칩으로 변환.
-              const { cleanContent, followUps } = streamProcessor.extractFollowUpQuestions(
-                data.content
-              )
-              const applied = configRef.current.applyRecovered(
-                {
-                  turnId: info.turnId,
-                  userText: info.userText,
-                  assistantMsgId: info.assistantMsgId,
-                  cleanContent,
-                  followUps,
-                  earlierUserTexts: userTextsBefore(messagesRef.current, info.userText),
-                },
-                { setFollowUpQuestions }
-              )
-              if (applied === false) return // 언마운트 등 — 단서 정리 없이 중단
-              recoverableTurnRef.current = null
-              clearPendingTurn(configRef.current.namespace)
-              return
-            }
-          }
-        } catch {
-          /* 네트워크 흔들림 — 다음 루프에서 재시도 */
+      let info = recoverableTurnRef.current
+      let notOnScreen = 0
+      // 서버가 아직 생성 중이면 ready=false → 보이는 동안만 다시 묻는다.
+      for (let round = 0; round < POLL_ROUNDS; round += 1) {
+        const now = recoverableTurnRef.current
+        if (!now || !mountedRef.current || hidden()) return
+        if (now !== info) {
+          info = now
+          round = 0
+          notOnScreen = 0
         }
-        await new Promise((r) => setTimeout(r, 2000))
+        const data = await askResult(configRef.current.resultEndpoint(info.turnId))
+        if (recoverableTurnRef.current !== info) continue // 그 사이 새 턴
+        const whole = data?.ready && typeof data.content === 'string' && data.content.length > 0
+        if (whole || data?.broken) {
+          const shown = unfinishedTurnAtEnd(messagesRef.current, info.userText)
+          if (shown.length < 2) {
+            // 다른 대화로 옮겨 갔다 — 그 화면은 건드리지 않는다. 단서는 남겨 둔다.
+            notOnScreen += 1
+            if (notOnScreen > 1) return
+          } else if (whole) {
+            // 복원 답안에도 정상 스트림과 동일한 후처리 — ||FOLLOWUP|| 마커를
+            // 떼어내고(안 그러면 본문에 그대로 노출됨) 후속질문 칩으로 변환.
+            const { cleanContent, followUps } = streamProcessor.extractFollowUpQuestions(
+              data.content as string
+            )
+            const applied = configRef.current.applyRecovered(
+              {
+                turnId: info.turnId,
+                userText: info.userText,
+                assistantMsgId: info.assistantMsgId,
+                cleanContent,
+                followUps,
+                earlierUserTexts: userTextsBefore(messagesRef.current, info.userText),
+              },
+              { setFollowUpQuestions }
+            )
+            if (applied === false) return // 언마운트 등 — 단서 정리 없이 중단
+            closeTurn(info.turnId)
+            return
+          } else {
+            // 서버에서도 끊긴 답이다. 온 부분은 두고, 쓴 크레딧이 없다는 말만 더한다.
+            recoverableTurnRef.current = null
+            const noCreditUsed = data?.noCreditUsed === true
+            const before = shown[1]
+            if (before.incomplete && before.noCreditUsed === true) return
+            const content =
+              before.content.trim() ||
+              streamProcessor.extractFollowUpQuestions(data?.content ?? '').cleanContent
+            const { userText } = info
+            setMessages((prev) =>
+              withoutOpenTurn(
+                patchUnfinishedAnswer(prev, userText, (m) => ({
+                  ...m,
+                  content,
+                  incomplete: true,
+                  noCreditUsed,
+                })),
+                info.turnId
+              )
+            )
+            configRef.current.onCutOff?.({ userText, content, noCreditUsed })
+            return
+          }
+        }
+        await new Promise((r) => setTimeout(r, round < POLL_FAST_ROUNDS ? 2000 : 4000))
       }
     } finally {
       recoveringRef.current = false
     }
-  }, [setFollowUpQuestions])
+  }, [setMessages, setFollowUpQuestions, closeTurn])
 
   useRecoverOnResume(attemptRecover)
 
-  // 새로고침/페이지 이탈 후 복원 — remount 로 recoverableTurnRef(메모리)는
-  // 사라져도, localStorage 의 turnId 가 아직 살아 있고(서버 캐시 TTL 내)
-  // 복원된 대화의 마지막이 미완성 assistant 면 result 캐시를 폴링해 완성본으로
-  // 갈아끼운다. 마운트당 1회, 새 전송이 시작되면 sendMessage 가 무효화.
+  // 새로고침/페이지 이탈 후 복원 — localStorage 의 열린 턴이 이 대화의 끝에 이어지면
+  // 그 답을 result 캐시에서 가져온다. 새 전송이 시작되면 sendMessage 가 무효화.
   React.useEffect(() => {
     if (mountRecoverDoneRef.current) return
     if (loading) return
-    const ns = configRef.current.namespace
-    const pending = readPendingTurn(ns)
+    const cfg = configRef.current
+    const ns = cfg.namespace
+    const pending = openTurnInChat(messages) ?? readPendingTurn(ns)
     if (!pending) {
-      mountRecoverDoneRef.current = true
+      // 다른 기기에서 묻던 대화면 단서가 대화 안에 있다 — 대화가 채워진 뒤에 판단한다.
+      if (messages.length > 0 || cfg.restored !== false) mountRecoverDoneRef.current = true
       return
     }
     if (Date.now() - pending.ts > PENDING_TURN_TTL_MS) {
@@ -538,25 +649,45 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
       mountRecoverDoneRef.current = true
       return
     }
-    // 대화가 아직 복원되는 중일 수 있다(드래프트/서버 resume 은 비동기) —
-    // 메시지가 채워질 때까지 기다렸다가 마지막이 미완성일 때만 복원한다.
+    // 로그인/구매 뒤에 다시 보내질 질문은 그 전송이 맡는다.
+    if (pendingResumeTextRef.current) return
+
+    const { userText } = pending
     const last = messages[messages.length - 1]
-    if (!last) return
-    if (!configRef.current.isRecoverableLastMessage(last)) {
-      // 복원된 대화가 미완성으로 끝나지 않음 → 살릴 게 없음.
+    const unfinished = unfinishedTurnAtEnd(messages, userText)
+    const lastQuestion = messages.filter((m) => m.role === 'user').pop()?.content ?? ''
+    if (last?.role === 'assistant' && unfinished.length === 0 && lastQuestion.trim() === userText) {
+      // 답이 이미 다 와 있다(서버가 저장했거나 다른 탭에서 받았다).
       clearPendingTurn(ns)
       mountRecoverDoneRef.current = true
       return
     }
+    // 저장되지 못한 질문 — 같은 사람에 대한, 같은 질문 다음의 대화에만 되살린다.
+    // 대화·프로필은 늦게 채워질 수 있으므로 안 맞으면 다음 렌더에서 다시 본다.
+    const follows =
+      unfinished.length === 0 &&
+      (messages.length > 0 || cfg.restored === true) &&
+      pending.about !== undefined &&
+      pending.about === cfg.about &&
+      pending.before === lastQuestion
+    if (unfinished.length === 0 && !follows) return
+    if (unfinished.length === 2 && !cfg.isRecoverableLastMessage(last)) return
+
     mountRecoverDoneRef.current = true
-    recoverableTurnRef.current = {
-      turnId: pending.turnId,
-      userText: pending.userText,
-      // id 가 없으면 applyRecovered 의 폴백(끝의 미완성 assistant 탐색)이 처리.
-      assistantMsgId: last.id ?? '',
+    openTurnRef.current = pending
+    let assistantMsgId = last?.id ?? ''
+    if (unfinished.length < 2) {
+      const placeholder = { ...cfg.makeAssistantMessage(), incomplete: true, streaming: false }
+      assistantMsgId = placeholder.id ?? ''
+      setMessages((prev) => [
+        ...prev,
+        ...(follows ? [cfg.makeUserMessage(userText)] : []),
+        placeholder,
+      ])
     }
+    recoverableTurnRef.current = { turnId: pending.turnId, userText, assistantMsgId }
     void attemptRecover()
-  }, [messages, loading, attemptRecover])
+  }, [messages, loading, attemptRecover, setMessages, config.about, config.restored])
 
   // ---- 전송 파이프라인 -----------------------------------------------------
   const sendMessage = React.useCallback(
@@ -572,32 +703,51 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
         return
       }
 
-      // 새 전송 시작 → 마운트 복원 경로 무효화. 직전 미완성 턴의 영속 turnId 는
-      // 아래 writePendingTurn 이 이 턴의 키로 즉시 덮어쓴다.
+      // 새 전송 시작 → 마운트 복원 경로와 옛 턴의 폴링 무효화. 직전 미완성 턴의 영속
+      // turnId 는 아래 writePendingTurn 이 이 턴의 키로 즉시 덮어쓴다.
       mountRecoverDoneRef.current = true
+      recoverableTurnRef.current = null
 
       setFollowUpQuestions([])
       const userMessage = cfg.makeUserMessage(text)
-      // "다시 시도"는 pop 직후라 state 가 아직 옛 값일 수 있음 — 호출자가 정리한
-      // historyOverride 가 있으면 그걸 정본으로 쓴다(궁합 경로).
-      const baseHistory = options?.historyOverride ?? messagesRef.current
-      const historyWithUser = [...baseHistory, userMessage]
+      // 끝에 같은 질문의 못 끝낸 턴이 있으면 이 전송이 그 자리를 대신한다 — 버튼을 눌러도,
+      // 질문을 다시 써도. 이번에도 답이 안 오면 아래 putBack 이 되돌린다.
+      const atEnd = (list: TMsg[]) =>
+        options?.isRetry ? lastPair(list, text) : unfinishedTurnAtEnd(list, text)
+      const shown = messagesRef.current
+      const replaced = atEnd(shown)
+      const cutPair = replaced.length === 2 ? replaced : []
+      const baseHistory = options?.historyOverride ?? shown.slice(0, shown.length - replaced.length)
+      const historyWithUser = [...withoutEmptyTurns(baseHistory), userMessage]
+      if (replaced.length > 0) {
+        setMessages((prev) => prev.slice(0, prev.length - atEnd(prev).length))
+      }
       cfg.applyUserMessage({ setMessages, userMessage, baseHistory })
       if (!textOverride) setInput('')
       setLoading(true)
       cfg.onSendStart?.(text)
 
-      // 새로고침/탭 복제 등 같은 turn 재진입 시 서버가 중복 차감 안 하도록
-      // 매 user 메시지마다 UUID 생성. "다시 시도"는 직전 turn 키 재사용 —
-      // 서버가 idempotent replay 로 인식해 credit 추가 차감 없이 Claude 만
-      // 다시 호출한다(부분 응답 후 끊긴 케이스도 첫 호출에서 이미 차감됨).
-      const reusedKey = options?.isRetry ? lastTurnIdemKeyRef.current : null
+      // 답을 다 못 받은 같은 질문(같은 사람, 같은 자리)은 같은 키 — 서버가 다 쓴 답은 다시
+      // 주고, 끊긴 답은 새로 쓴다. 그 밖의 질문은 새 키.
+      const before = baseHistory.filter((m) => m.role === 'user').pop()?.content ?? ''
+      const candidates = [
+        openTurnRef.current,
+        readPendingTurn(cfg.namespace),
+        openTurnInChat(shown),
+      ]
+      const open = candidates.find(
+        (t) =>
+          t &&
+          t.userText === text &&
+          (t.about ?? '') === (cfg.about ?? '') &&
+          (t.before ?? '') === before &&
+          Date.now() - t.ts <= PENDING_TURN_TTL_MS
+      )
       const idempotencyKey =
-        reusedKey ||
+        open?.turnId ||
         (typeof crypto !== 'undefined' && crypto.randomUUID
           ? crypto.randomUUID()
           : `t${Date.now()}-${Math.random().toString(36).slice(2)}`)
-      lastTurnIdemKeyRef.current = idempotencyKey
       const turn: CounselorTurn = {
         text,
         idempotencyKey,
@@ -608,8 +758,19 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
 
       // 전송 시점에 곧바로 pendingTurn 영속화 — 어떤 식으로 끊겨도(백그라운드
       // abort/stall 포함) result 캐시 복원 단서가 남는다. 정상 완료 시
-      // finishTurnClean 으로 지움. retry 도 같은 turnId 라 덮어써 무방.
-      writePendingTurn(cfg.namespace, { turnId: idempotencyKey, userText: text, ts: Date.now() })
+      // finishTurnClean 으로 지움.
+      const keepOpen = () => {
+        const record: PendingTurn = {
+          turnId: idempotencyKey,
+          userText: text,
+          ts: Date.now(),
+          about: cfg.about ?? '',
+          before,
+        }
+        openTurnRef.current = record
+        writePendingTurn(cfg.namespace, record)
+      }
+      keepOpen()
 
       const helpers: CounselorTurnHelpers = {
         markRecoverable: (assistantMsgId?: string) => {
@@ -618,20 +779,32 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
             userText: turn.text,
             assistantMsgId: assistantMsgId ?? '',
           }
-          writePendingTurn(cfg.namespace, {
-            turnId: turn.turnId,
-            userText: turn.text,
-            ts: Date.now(),
-          })
+          keepOpen()
+          const openTurn = { id: turn.turnId, about: cfg.about ?? '', at: Date.now() }
+          setMessages((prev) => markOpenTurn(prev, turn.text, openTurn))
         },
         kickRecover: () => {
           void attemptRecover()
         },
-        finishTurnClean: () => {
-          recoverableTurnRef.current = null
-          clearPendingTurn(cfg.namespace)
-        },
+        finishTurnClean: () => closeTurn(turn.turnId),
         setFollowUpQuestions,
+      }
+
+      let assistantMsgId: string | undefined
+      let assistantPushed = false
+      /** No answer has come: this turn leaves the screen, an earlier part and its button return. */
+      const putBack = (rest: TMsg[]) =>
+        setMessages((prev) => [
+          ...dropFailedTurn(prev, assistantMsgId, text),
+          ...(cutPair.length > 0 ? cutPair : rest),
+        ])
+      /** Nothing was made and nothing was paid: the question can be sent again. */
+      const giveQuestionBack = () => {
+        putBack([])
+        closeTurn(turn.turnId)
+        if (cutPair.length > 0) return
+        setInput((cur) => (cur.trim() ? cur : text))
+        cfg.onQuestionBack?.(text)
       }
 
       try {
@@ -645,9 +818,18 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
 
         cfg.onResponse?.(res)
         if (cfg.haltOnUnmount && !mountedRef.current) return
+        const noAnswer = res.headers?.get('x-counselor-no-answer')
+        if (noAnswer) {
+          // 답 대신 안내문만 온 응답 — 말풍선으로 남기지 않는다.
+          void res.body?.cancel().catch(() => undefined)
+          throw new Error(
+            `API_ERROR:stream:no_answer${noAnswer === 'no-credit-used' ? `|${NO_CREDIT_USED}` : ''}`
+          )
+        }
 
         const assistantMessage = cfg.makeAssistantMessage()
-        const assistantMsgId = assistantMessage.id
+        assistantMsgId = assistantMessage.id
+        assistantPushed = true
         setMessages((prev) => [...prev, assistantMessage])
 
         inFlightTurnRef.current = { userText: text, controller }
@@ -678,16 +860,18 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
           if (idleTimer) clearTimeout(idleTimer)
           if (cfg.haltOnUnmount && !mountedRef.current) return
 
-          if (result.serverError && !finalContent.trim() && !result.content.trim()) {
+          if (
+            result.serverError &&
+            result.serverEnd?.error !== 'still_running' &&
+            !finalContent.trim() &&
+            !result.content.trim()
+          ) {
             // 서버가 '이 턴은 아무것도 못 만들었다'고 닫았다 — 첫 토큰 전 업스트림 에러(529 등)
-            // 또는 빈 완료. 서버가 이미 환불했고 복원할 답도 없다. 예전엔 빈 assistant 말풍선이
-            // 남아 다음 요청 히스토리에 빈 턴으로 실렸고, 궁합 상담사는 이후 모든 질문이 400 이었다
-            // (H2). 이 턴의 빈 말풍선과 질문을 걷어내고, 질문을 입력창에 되돌려(비어 있을 때만)
-            // 바로 다시 보낼 수 있게 한 뒤 에러 안내를 띄운다.
-            setMessages((prev) => dropFailedTurn(prev, assistantMsgId, text))
-            helpers.finishTurnClean()
-            setInput((cur) => (cur.trim() ? cur : text))
-            cfg.onSendFailure(new Error(`API_ERROR:stream:${result.serverError}`))
+            // 또는 빈 완료. 빈 말풍선을 남기면 다음 요청 히스토리에 빈 턴으로 실린다(H2):
+            // 이 턴을 걷어내고 질문을 입력창에 되돌린 뒤(비어 있을 때만) 에러 안내를 띄운다.
+            giveQuestionBack()
+            const free = result.serverEnd?.noCreditUsed ? `|${NO_CREDIT_USED}` : ''
+            cfg.onSendFailure(new Error(`API_ERROR:stream:${result.serverError}${free}`))
             return
           }
 
@@ -699,6 +883,22 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
           inFlightTurnRef.current = null
         }
       } catch (e) {
+        const message = e instanceof Error ? e.message : String(e)
+        if (assistantPushed || (cfg.haltOnUnmount && !mountedRef.current)) {
+          // 답이 오던 중이거나 화면이 없다 — 턴은 열린 채로 남고, 다음 방문이 이어받는다.
+        } else if (isAccountError(message)) {
+          // 질문은 화면(과 드래프트)에 남는다 — 로그인·충전 뒤에 이어서 보낸다.
+          putBack([userMessage])
+          closeTurn(turn.turnId)
+        } else if (nothingWasPaid(message)) {
+          giveQuestionBack()
+        } else {
+          // 서버가 답을 쓰고 있을 수도 있다(연결 끊김·시간 초과) — 자리를 두고 물어본다.
+          const placeholder = { ...cfg.makeAssistantMessage(), incomplete: true, streaming: false }
+          putBack([userMessage, placeholder])
+          helpers.markRecoverable((cutPair[1] ?? placeholder).id)
+          helpers.kickRecover()
+        }
         cfg.onSendFailure(e)
       } finally {
         // 이 호출의 controller 가 아직 in-flight 슬롯에 남아 있으면 정리
@@ -709,35 +909,26 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
         if (!cfg.haltOnUnmount || mountedRef.current) setLoading(false)
       }
     },
-    [setMessages, setFollowUpQuestions, attemptRecover]
+    [setMessages, setFollowUpQuestions, attemptRecover, closeTurn]
   )
 
   // ---- "다시 시도" ---------------------------------------------------------
-  // 잘린 assistant 답변과 직전 user 메시지를 함께 pop 한 뒤 isRetry: true 로
-  // 재요청 — 직전 turn 의 idempotencyKey 를 재사용해 서버 idempotent replay
-  // 분기로 credit 중복 차감을 막는다.
+  // 같은 질문을 다시 보낸다. 잘린 답은 sendMessage 가 자리를 바꿀 때까지 화면에 남는다 —
+  // 바깥 가드(생년 정보·로그인)에 막히면 부분 답과 버튼이 그대로다.
   const retryLastAnswer = React.useCallback(() => {
     const cfg = configRef.current
     if (loadingRef.current) return
     const msgs = messagesRef.current
-    const len = msgs.length
-    if (len < 2) return
-    if (msgs[len - 1].role !== 'assistant') return
-    if (msgs[len - 2].role !== 'user') return
-    const lastUserText = msgs[len - 2].content
-    // setMessages 는 비동기라 sendMessage 가 읽는 히스토리는 아직 옛 값 —
-    // compat 은 정리된 히스토리를 historyOverride 로 명시해 정본으로 쓴다.
-    const trimmedHistory = msgs.slice(0, -2)
-    setMessages((prev) => prev.slice(0, -2))
-    setFollowUpQuestions([])
+    const question = msgs[msgs.length - 2]
+    if (question?.role !== 'user' || msgs[msgs.length - 1].role !== 'assistant') return
     const send = outerSendRef.current ?? sendMessage
     void send(
-      lastUserText,
+      question.content,
       cfg.retryUsesHistoryOverride
-        ? { isRetry: true, historyOverride: trimmedHistory }
+        ? { isRetry: true, historyOverride: msgs.slice(0, -2) }
         : { isRetry: true }
     )
-  }, [setMessages, setFollowUpQuestions, sendMessage])
+  }, [sendMessage])
 
   // ---- 로그인 후 "직전 질문 이어서 답변" ------------------------------------
   const queueResumeText = React.useCallback((text: string) => {

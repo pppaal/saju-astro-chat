@@ -2,6 +2,7 @@
 
 import React from 'react'
 import ChatBubbleContent from '@/components/chat/ChatBubbleContent'
+import CutOffNote from '@/components/counselor/CutOffNote'
 import type { Message } from './chat-constants'
 
 interface MessageRowProps {
@@ -11,8 +12,6 @@ interface MessageRowProps {
   styles: Record<string, string>
   /** 잘림 감지된 마지막 assistant 메시지에 한해 부모가 핸들러 주입. */
   onRetry?: () => void
-  /** "다시 시도" 칩 라벨 — 부모가 lang 분기. */
-  retryLabel?: string
 }
 
 // 한쪽 소스만으로 만든 답 밑에 다는 작은 표시(ko/en) — 사용자가 이 답이 무엇을 보고 나온 건지
@@ -38,7 +37,6 @@ const MessageRow = React.memo(function MessageRow({
   lang,
   styles: s,
   onRetry,
-  retryLabel,
 }: MessageRowProps) {
   const isAssistant = message.role === 'assistant'
   const rowClass = `${s.messageRow} ${isAssistant ? s.assistantRow : s.userRow}`
@@ -63,11 +61,13 @@ const MessageRow = React.memo(function MessageRow({
             {badge}
           </span>
         )}
-        {onRetry && (
-          <button type="button" className={s.retryButton} onClick={onRetry} aria-label={retryLabel}>
-            <span aria-hidden="true">{'↻'}</span>
-            {retryLabel}
-          </button>
+        {isAssistant && message.incomplete && (
+          <CutOffNote
+            lang={lang === 'ko' ? 'ko' : 'en'}
+            message={message}
+            onRetry={onRetry}
+            buttonClassName={s.retryButton}
+          />
         )}
       </div>
 

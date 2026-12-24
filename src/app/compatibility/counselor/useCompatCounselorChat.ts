@@ -2,7 +2,7 @@
 
 // 궁합 상담사 어댑터 훅 — 공용 채팅 오케스트레이션(@/lib/counselor/useCounselorChat)
 // 에 궁합 전용 동작만 주입한다: 엔드포인트/요청 body(두 사람 + 사주·점성 스냅샷),
-// 로그인 게이트(유료), x-counselor-fallback 헤더 기반 잘림 판정, 인라인
+// 로그인 게이트(유료), 인라인
 // chat-history 저장(첫 저장에 meta 스냅샷 첨부), 에러 카피.
 //
 // 전송 파이프라인 / idempotency 키 재사용 / 끊긴 턴 복원(pendingTurn TTL +
@@ -14,6 +14,13 @@ import { logger } from '@/lib/logger'
 import { apiFetch } from '@/lib/api'
 import { getErrorMessage as getCounselorErrorMessage } from '@/lib/counselor/errorMessage'
 import { savePendingChat } from '@/lib/chat/pendingChat'
+import { aboutKey } from '@/lib/chat/pendingTurn'
+import {
+  NO_CREDIT_USED,
+  answerEnd,
+  patchUnfinishedAnswer,
+  type OpenTurn,
+} from '@/lib/counselor/cutOffAnswer'
 import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useRequireLogin } from '@/contexts/LoginModalContext'
 import {
@@ -49,6 +56,7 @@ const HEADER_TIMEOUT_MS = 30_000
 const CHUNK_IDLE_TIMEOUT_MS = 45_000
 const MAX_RETRY_ATTEMPTS = 2
 const RETRY_BASE_DELAY_MS = 1_000
+const SAVE_WAIT_MS = 10_000
 
 export interface UseCompatCounselorChatArgs {
   locale: 'ko' | 'en'
@@ -114,9 +122,71 @@ export function useCompatCounselorChat(
     if (!chatSessionId) metaSentRef.current = false
   }, [chatSessionId])
 
+  const savingRef = useRef<Promise<void> | null>(null)
+
+  /** One question and its answer (or the part that came) into the list of past chats. */
+  const saveExchange = (exchange: {
+    sessionId: string | undefined
+    userMessage: string
+    assistantMessage?: string
+    incomplete?: true
+    noCreditUsed?: true
+    openTurn?: OpenTurn
+  }) => {
+    // meta(커플 차트 스냅샷)는 아직 못 실었을 때만 첨부 — 서버 존재 보장 행은 meta 없이
+    // 생성되므로 클라 첫 저장이 차트 컨텍스트를 채운다.
+    const includeMeta = !metaSentRef.current && persons.length >= 2
+    const body: Record<string, unknown> = {
+      ...exchange,
+      locale: lang,
+      type: 'compat',
+      create: true,
+    }
+    if (includeMeta) {
+      body.meta = { persons, person1Saju, person2Saju, person1Astro, person2Astro }
+    }
+    // apiFetch — 세션 쿠키를 항상 실어 모바일 인앱 브라우저에서도 저장이
+    // 성공하도록. 저장이 실패하면 이어 띄울 "최신 채팅"이 없어 매번 폼이
+    // 떴다(#1037 와 동일한 native-fetch 쿠키 누락 이슈).
+    const send = () =>
+      apiFetch('/api/counselor/chat-history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+    // 앞의 저장이 끝난 다음에 — 같은 턴의 뒤 저장이 앞 저장의 자리를 대신한다(chat-history
+    // route). 멈춘 연결을 끝없이 기다리지는 않는다.
+    const before = savingRef.current
+    const saving = (
+      before
+        ? Promise.race([before, new Promise((r) => setTimeout(r, SAVE_WAIT_MS))]).then(send)
+        : send()
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { success?: boolean; session?: { id: string } } | null) => {
+        if (!mountedRef.current) return
+        if (data?.success) {
+          if (includeMeta) metaSentRef.current = true
+          if (data.session?.id && !chatSessionId) setChatSessionId(data.session.id)
+        }
+      })
+      .catch((err) => logger.warn('[CompatCounselor] chat-history save failed', { error: err }))
+      .finally(() => {
+        if (savingRef.current === saving) savingRef.current = null
+      })
+    savingRef.current = saving
+  }
+
+  const about =
+    persons.length >= 2
+      ? aboutKey(persons.map((p) => [p.date, p.time, p.gender, p.city, p.relation]))
+      : undefined
+
   return useCounselorChat<ChatMessage>({
     namespace: 'compat',
     messagesState: [messages, setMessages],
+    about,
+    restored: !isInitializing,
     // 궁합 상담은 유료 서비스 — 비로그인이면 전송 대신 로그인 모달.
     // (게스트 무료 체험 제거: 로그인해야만 사용 가능.)
     beforeSend: (text) => {
@@ -214,8 +284,17 @@ export function useCompatCounselorChat(
           // The route returns { error, errorTag } as JSON for non-2xx.
           let detail = ''
           try {
-            const body = (await res.clone().json()) as { errorTag?: string; error?: string }
-            detail = body.errorTag || body.error || ''
+            const body = (await res.clone().json()) as {
+              errorTag?: string
+              error?: string
+              noCreditUsed?: boolean
+            }
+            detail = [
+              body.errorTag || body.error || '',
+              body.noCreditUsed === true ? NO_CREDIT_USED : '',
+            ]
+              .filter(Boolean)
+              .join(' | ')
           } catch {
             /* response wasn't JSON — fall through to plain status */
           }
@@ -244,32 +323,18 @@ export function useCompatCounselorChat(
       logger.warn('[CompatCounselor] stream error', { error: err })
     },
     completeTurn: ({ result, finalContent, response, turn }, helpers) => {
-      // 스트림이 ||FOLLOWUP|| 마커 전에 끊겼다면(모바일 LTE drop / 서버 idle
-      // abort / Claude disconnect) 메시지를 "다시 시도" 버튼이 붙는 incomplete
-      // 상태로 마킹. 단, 서버가 X-Counselor-Fallback: 1 을 달아 보낸 응답
-      // (안전 차단 / 완결성 부족 / Claude 에러 시 generic 안내문) 은 *완결된*
-      // 메시지지만 마커가 없을 뿐이라 truncated 로 보면 안 됨 → 헤더로 분기.
-      const isServerFallback = response.headers.get('x-counselor-fallback') === '1'
-      const wasTruncated = !isServerFallback && (!result.success || result.truncated)
-      if (wasTruncated && finalContent) {
-        setMessages((prev) => {
-          const updated = [...prev]
-          const lastIdx = updated.length - 1
-          if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
-            updated[lastIdx] = { ...updated[lastIdx], incomplete: true }
-          }
-          return updated
-        })
-        // 끊김/미완 — 서버는 keepGeneratingOnDisconnect 로 끝까지 생성해 turnId
-        // 캐시에 저장한다. 복원 대상에 등록하고 즉시(이미 돌아와 있으면) 폴링
-        // 시작 — 아니면 visibility 시 재개. 게스트는 turnId 캐시가 없어 result
-        // 가 항상 ready=false → 폴링이 자연히 만료되므로 별도 가드 불필요.
-        helpers.markRecoverable()
-        helpers.kickRecover()
-      } else if (finalContent) {
-        // 정상 완료 — 더 이상 복원할 게 없으니 영속 단서 정리. (truncate/에러
-        // 가 아닌, 실제 완결 답이 도착한 경우만.)
+      const end = answerEnd({ ...result, content: result.content || finalContent }, response)
+      const noCreditUsed = result.serverEnd?.noCreditUsed === true
+      if (end === 'whole') {
         helpers.finishTurnClean()
+      } else {
+        // 끝까지 못 온 답 — 온 부분은 두고 안내와 "다시 시도"를 붙인다(CompatChatArea).
+        setMessages((prev) => {
+          const last = prev[prev.length - 1]
+          return last?.role === 'assistant'
+            ? [...prev.slice(0, -1), { ...last, incomplete: true, noCreditUsed }]
+            : prev
+        })
       }
       // 운명 상담사와 동일 패턴 — LLM generic followup 필터 + 부족분 폴백
       // (공용 mergeCounselorFollowUps 헬퍼).
@@ -283,66 +348,45 @@ export function useCompatCounselorChat(
         })
       )
 
-      // Persist the exchange so it shows up in the past-chats sidebar
-      // next visit. Fire-and-forget; save failure must not block UX.
-      if (finalContent) {
-        // 세션 id 는 서버가 정한다(응답 헤더). 차감 시점에 onComplete 가 같은
-        // id 로 존재 보장 행을 이미 만들어 두므로, 여기 저장은 같은 행에 내용을
-        // append 한다(create:true — 혹시 행이 아직 없으면 그 id 로 생성). 헤더가
-        // 없으면(구버전/게스트) 기존처럼 chatSessionId 폴백.
-        const serverSessionId = response.headers.get('x-session-id') || undefined
-        const sid = serverSessionId || chatSessionId || undefined
-        // 다음 턴이 같은 id 를 echo 하고 ⋮ 메뉴/사이드바가 이 세션을 가리키도록
-        // 동기화(존재 보장 행이 서버에 이미 있으므로 메뉴가 빈 세션을 가리킬
-        // 위험 없음). truncated 턴이어도 id 동기화는 항상 해, 아래 복원 저장
-        // (applyRecovered)이 같은(서버 존재 보장) 행에 append 하게 한다.
-        if (sid && sid !== chatSessionId) setChatSessionId(sid)
-        // truncated 턴은 여기서 저장하지 않는다 — 부분 답을 append 하면, 복원
-        // 성공 시 applyRecovered 가 완성본을 또 append 해 같은 턴이 두 번(부분+
-        // 완성, user 줄까지 중복) 저장되는 중복 버그가 난다(chat-history append 는
-        // dedupe 없음). 복원 경로(applyRecovered)를 truncated 턴의 단독 저장자로 둔다.
-        if (!wasTruncated) {
-          // meta(커플 차트 스냅샷)는 아직 못 실었을 때만 첨부 — 서버 존재 보장
-          // 행은 meta 없이 생성되므로 클라 첫 저장이 차트 컨텍스트를 채운다.
-          const includeMeta = !metaSentRef.current && persons.length >= 2
-          const body: Record<string, unknown> = {
-            sessionId: sid,
-            locale: lang,
-            userMessage: turn.text,
-            assistantMessage: finalContent,
-            type: 'compat',
-            create: true,
-          }
-          if (includeMeta) {
-            body.meta = {
-              persons,
-              person1Saju,
-              person2Saju,
-              person1Astro,
-              person2Astro,
-            }
-          }
-          // apiFetch — 세션 쿠키를 항상 실어 모바일 인앱 브라우저에서도 저장이
-          // 성공하도록. 저장이 실패하면 이어 띄울 "최신 채팅"이 없어 매번 폼이
-          // 떴다(#1037 와 동일한 native-fetch 쿠키 누락 이슈).
-          apiFetch('/api/counselor/chat-history', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((data: { success?: boolean; session?: { id: string } } | null) => {
-              if (!mountedRef.current) return
-              if (data?.success) {
-                if (includeMeta) metaSentRef.current = true
-                if (data.session?.id && !chatSessionId) setChatSessionId(data.session.id)
-              }
-            })
-            .catch((err) =>
-              logger.warn('[CompatCounselor] chat-history save failed', { error: err })
-            )
-        }
+      // 세션 id 는 서버가 정한다(응답 헤더). 헤더가 없으면(구버전/게스트) 기존처럼
+      // chatSessionId 폴백. 다음 턴이 같은 id 를 echo 하고 ⋮ 메뉴/사이드바가 이 세션을
+      // 가리키도록 동기화 — 끝까지 못 온 턴도 복원 저장이 같은 행에 가게 항상 한다.
+      const serverSessionId = response.headers.get('x-session-id') || undefined
+      const sid = serverSessionId || chatSessionId || undefined
+      if (sid && sid !== chatSessionId) setChatSessionId(sid)
+
+      if (end === 'unknown') {
+        // 연결만 끊겼다 — 서버는 끝까지 써서 turnId 로 둔다. 다른 기기에서도 이어받게 질문을
+        // 열린 채로 저장하고, 결과를 알면 applyRecovered / onCutOff 의 저장이 그 자리를 대신한다.
+        saveExchange({
+          sessionId: sid,
+          userMessage: turn.text,
+          ...(finalContent ? { assistantMessage: finalContent, incomplete: true } : {}),
+          openTurn: { id: turn.turnId, about: about ?? '', at: Date.now() },
+        })
+        helpers.markRecoverable()
+        helpers.kickRecover()
+      } else if (finalContent) {
+        // Persist the exchange so it shows up in the past-chats sidebar
+        // next visit. Fire-and-forget; save failure must not block UX.
+        saveExchange({
+          sessionId: sid,
+          userMessage: turn.text,
+          assistantMessage: finalContent,
+          ...(end === 'cut' ? { incomplete: true } : {}),
+          ...(end === 'cut' && noCreditUsed ? { noCreditUsed } : {}),
+        })
       }
+    },
+    onCutOff: ({ userText, content, noCreditUsed }) => {
+      if (!mountedRef.current || !content) return
+      saveExchange({
+        sessionId: chatSessionId,
+        userMessage: userText,
+        assistantMessage: content,
+        incomplete: true,
+        ...(noCreditUsed ? { noCreditUsed } : {}),
+      })
     },
     onSendFailure: (e) => {
       // Aborted via unmount — silent bail; nothing to setState into.
@@ -365,8 +409,8 @@ export function useCompatCounselorChat(
         // branches as 운명상담사. raw `[Failed (500): …]` 태그는 사용자에게
         // 노출하지 않는다 (위에서 디버깅용으로만 로깅).
         const fallback = isKo
-          ? '오류가 발생했습니다. 다시 시도해 주세요.'
-          : 'An error occurred. Please try again.'
+          ? '오류가 발생했습니다. 크레딧은 끝까지 온 답변에만 들어요. 다시 시도해 주세요.'
+          : 'An error occurred. You only pay for a full answer. Please try again.'
         setError(getCounselorErrorMessage(e, isKo ? 'ko' : 'en', fallback))
       }
     },
@@ -375,17 +419,14 @@ export function useCompatCounselorChat(
       `/api/compatibility/counselor/result?turnId=${encodeURIComponent(turnId)}`,
     applyRecovered: ({ userText, cleanContent, followUps, earlierUserTexts }, recoverHelpers) => {
       if (!mountedRef.current) return false
-      setMessages((prev) => {
-        const updated = [...prev]
-        // 마지막 assistant 메시지를 완성본으로 교체 + incomplete 해제.
-        for (let idx = updated.length - 1; idx >= 0; idx--) {
-          if (updated[idx].role === 'assistant') {
-            updated[idx] = { ...updated[idx], content: cleanContent, incomplete: false }
-            break
-          }
-        }
-        return updated
-      })
+      setMessages((prev) =>
+        patchUnfinishedAnswer(prev, userText, (m) => ({
+          ...m,
+          content: cleanContent,
+          incomplete: false,
+          noCreditUsed: false,
+        }))
+      )
       // 후속질문 칩 — 정상 경로와 동일하게 generic 필터 + 부족분 폴백.
       recoverHelpers.setFollowUpQuestions(
         mergeCounselorFollowUps({
@@ -396,46 +437,19 @@ export function useCompatCounselorChat(
           earlierUserTexts,
         })
       )
-      // 복원 답안도 정상 경로와 동일하게 past-chats 사이드바에 저장. chatSessionId
-      // 는 원래 턴의 completeTurn 에서 서버 헤더로 이미 맞춰져 있다(존재 보장 행과
-      // 동일 id). create:true — 혹시 행이 아직 없으면 그 id 로 생성.
-      // truncated 턴은 completeTurn 이 저장을 건너뛰므로(중복 방지) 여기가 단독
-      // 저장자다. 따라서 아직 안 실린 meta(커플 차트 스냅샷)도 여기서 첨부해야
-      // 첫 턴이 끊겨도 차트 컨텍스트가 세션에 남는다.
-      const includeMeta = !metaSentRef.current && persons.length >= 2
-      const body: Record<string, unknown> = {
+      // 복원 답안도 정상 경로와 동일하게 past-chats 사이드바에 저장. chatSessionId 는
+      // completeTurn 에서 서버 헤더로 이미 맞춰져 있다(존재 보장 행과 동일 id).
+      saveExchange({
         sessionId: chatSessionId,
-        locale: lang,
         userMessage: userText,
         assistantMessage: cleanContent,
-        type: 'compat',
-        create: true,
-      }
-      if (includeMeta) {
-        body.meta = { persons, person1Saju, person2Saju, person1Astro, person2Astro }
-      }
-      apiFetch('/api/counselor/chat-history', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
       })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: { success?: boolean; session?: { id: string } } | null) => {
-          if (!mountedRef.current) return
-          if (d?.success) {
-            if (includeMeta) metaSentRef.current = true
-            if (d.session?.id && !chatSessionId) setChatSessionId(d.session.id)
-          }
-        })
-        .catch((err) =>
-          logger.warn('[CompatCounselor] recover chat-history save failed', { error: err })
-        )
       setError(null)
     },
     // 마운트 복원 — 마지막이 미완성(또는 빈) assistant 일 때만 살린다.
     isRecoverableLastMessage: (last) =>
       last.role === 'assistant' && (!!last.incomplete || !last.content),
-    // "다시 시도"는 잘린 쌍을 pop 한 정리된 히스토리를 historyOverride 로 명시.
+    // "다시 시도"는 잘린 쌍을 뺀 히스토리를 historyOverride 로 명시.
     retryUsesHistoryOverride: true,
     // 게스트(서버 저장 전) 진행 채팅을 localStorage 드래프트로 보존 — 한도→
     // 로그인/구매 왕복 후 마운트에서 복원하기 위함. 서버 세션이 생기면

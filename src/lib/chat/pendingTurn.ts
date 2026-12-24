@@ -1,22 +1,40 @@
 /**
- * pendingTurn — 끊긴 턴 복원용 영속 식별자.
+ * pendingTurn — the question whose full answer has not come yet, kept in the
+ * browser from the moment it is sent.
  *
- * 서버는 연결이 끊겨도 keepGeneratingOnDisconnect 로 끝까지 생성해 turnId 로
- * result 캐시에 저장한다. 클라이언트는 마운트 시 이 turnId 를 다시 꺼내 result
- * 를 폴링해 잘린 답을 완성본으로 갈아끼운다(ChatGPT 식). 메모리(recoverableTurnRef)
- * 만으로는 크레딧 구매 등으로 페이지를 떠났다 돌아오는 풀 네비게이션을 못 견디므로
- * localStorage 에 같이 남긴다.
+ * The server goes on writing when the connection drops and keeps the answer
+ * under `turnId`. With it a reloaded page finds that answer, and the same
+ * question asked once more is the same turn instead of a second one.
  *
- * TTL 은 서버 result 캐시(10분)와 맞춘다 — 그 뒤엔 캐시가 비어 복원 불가.
+ * It lives as long as the server keeps the answer.
  */
 
 export type PendingTurnKind = 'compat' | 'destiny'
 
-export type PendingTurn = { turnId: string; userText: string; ts: number }
+export type PendingTurn = {
+  turnId: string
+  userText: string
+  ts: number
+  /** Whom the question is about (aboutKey); another person is another turn. */
+  about?: string
+  /** The question before it in the same chat, '' for the first one. */
+  before?: string
+}
 
 const KEY = (kind: PendingTurnKind) =>
   kind === 'destiny' ? 'destinyCounselor:pendingTurn' : 'compatCounselor:pendingTurn'
-const TTL_MS = 10 * 60 * 1000
+
+/** REPLAY_RESULT_TTL_SEC of the server, in milliseconds. */
+export const PENDING_TURN_TTL_MS = 6 * 60 * 60 * 1000
+
+/** A short mark for the people of a question. Birth data cannot be read from it. */
+export function aboutKey(parts: readonly unknown[]): string {
+  let hash = 0x811c9dc5
+  for (const ch of JSON.stringify(parts)) {
+    hash = Math.imul(hash ^ ch.codePointAt(0)!, 0x01000193)
+  }
+  return (hash >>> 0).toString(36)
+}
 
 export function readPendingTurn(kind: PendingTurnKind): PendingTurn | null {
   if (typeof window === 'undefined') return null
@@ -36,7 +54,7 @@ export function writePendingTurn(kind: PendingTurnKind, t: PendingTurn): void {
   try {
     window.localStorage.setItem(KEY(kind), JSON.stringify(t))
   } catch {
-    /* 저장 실패(quota/private mode) — 영속 복원만 포기, 인메모리 경로는 유지 */
+    /* no room or private mode: the open page still knows the turn */
   }
 }
 
@@ -48,5 +66,3 @@ export function clearPendingTurn(kind: PendingTurnKind): void {
     /* noop */
   }
 }
-
-export const PENDING_TURN_TTL_MS = TTL_MS

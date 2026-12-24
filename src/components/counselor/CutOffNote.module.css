@@ -1,0 +1,10 @@
+.note {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
+.note:first-child {
+  margin-top: 0;
+}

@@ -18,6 +18,8 @@ import { CHAT_TIMINGS, CHAT_LIMITS, type Message, type ConnectionStatus } from '
 import { generateMessageId, getConnectionStatus, getErrorMessage } from '../chat-utils'
 import type { ChatProps, ChatPayload, DestinySources } from '../chat-types'
 import { normalizeCounselorResponse } from '@/lib/counselor/responseContract'
+import { aboutKey } from '@/lib/chat/pendingTurn'
+import { NO_CREDIT_USED, answerEnd, patchUnfinishedAnswer } from '@/lib/counselor/cutOffAnswer'
 import {
   useCounselorChat,
   requestCounselorStream,
@@ -44,6 +46,10 @@ interface UseChatApiOptions {
   messagesEndRef: React.RefObject<HTMLDivElement | null>
   onSaveMessage?: (userMsg: string, assistantMsg: string) => void
   setNotice: React.Dispatch<React.SetStateAction<string | null>>
+  /** The input of the chat: a question without an answer goes back there. */
+  setInput?: React.Dispatch<React.SetStateAction<string>>
+  /** The saved chat (or the draft) is on the screen. */
+  chatRestored?: boolean
   /**
    * 서버 채팅 세션 id (있으면 서버가 정본) — 게스트 진행 드래프트
    * (pendingChat 'destiny') 의 저장/정리 판단에 사용.
@@ -94,6 +100,8 @@ export function useChatApi({
   messagesEndRef,
   onSaveMessage,
   setNotice,
+  setInput,
+  chatRestored,
   chatSessionId,
 }: UseChatApiOptions): UseChatApiReturn {
   // 기본값 — 둘 다(기존 동작). 최소 하나 보장은 토글 UI 쪽 책임. useMemo 로
@@ -274,6 +282,10 @@ export function useChatApi({
   const chat = useCounselorChat<Message>({
     namespace: 'destiny',
     messagesState: [messages, setMessages],
+    about: profile?.birthDate
+      ? aboutKey([profile.birthDate, profile.birthTime, profile.gender, profile.city])
+      : undefined,
+    restored: chatRestored,
     // 과도하게 긴 입력은 운명 상담사만 클램프 (기존 동작).
     prepareText: (trimmed) =>
       trimmed.length > MAX_CHAT_MESSAGE_CHARS ? trimmed.slice(0, MAX_CHAT_MESSAGE_CHARS) : trimmed,
@@ -403,8 +415,16 @@ export function useChatApi({
                 message?: string
                 error?: string
                 code?: string
+                noCreditUsed?: boolean
               }
-              detail = [errJson.code, errJson.message, errJson.error].filter(Boolean).join(' | ')
+              detail = [
+                errJson.code,
+                errJson.message,
+                errJson.error,
+                errJson.noCreditUsed === true ? NO_CREDIT_USED : '',
+              ]
+                .filter(Boolean)
+                .join(' | ')
             } else {
               detail = (await res.clone().text()).trim()
             }
@@ -461,69 +481,53 @@ export function useChatApi({
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
       }
     },
-    onStreamError: () => {
-      setNotice(tr.error)
+    onStreamError: (err) => {
+      // 온 부분 아래의 안내(cutOffNote)가 사용자에게 말한다 — 같은 일을 배너로 또 띄우지 않는다.
+      logger.warn('[Chat] stream error', { error: err })
     },
     completeTurn: ({ result, response, turn, assistantMsgId }, helpers) => {
-      // 서버가 X-Counselor-Fallback: 1 로 보낸 위기·안전 안내는 ||FOLLOWUP|| 마커만 없는 *완결된*
-      // 메시지다 — 잘린 답으로 보고 "다시 시도"·복원 폴링을 걸면 안 된다(궁합 상담과 같은 규칙).
-      const isServerFallback = response?.headers?.get('x-counselor-fallback') === '1'
-      const truncated = !isServerFallback && (!result.success || result.truncated)
+      const end = answerEnd(result, response)
+      const content = result.content
+        ? normalizeCounselorResponse(result.content, effectiveLang)
+        : ''
       // Flush final content immediately (bypass throttle)
-      if (!result.content) {
-        flushFinalMessage(tr.noResponse)
-      } else {
-        const normalizedContent = normalizeCounselorResponse(result.content, effectiveLang)
-        flushFinalMessage(normalizedContent)
-        // 스트림이 ||FOLLOWUP|| 마커 전에 끊겼다면(모바일 LTE drop / 서버 idle
-        // abort) 이 메시지에 incomplete 마킹 — MessageRow 가 "다시 시도" 칩을
-        // 노출. truncated 는 finalMessage flush 직후 같은 lastAssistant 에 덧씌움.
-        if (truncated) {
-          setMessages((prev) => {
-            const updated = [...prev]
-            const lastIdx = updated.length - 1
-            if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
-              updated[lastIdx] = { ...updated[lastIdx], incomplete: true }
-            }
-            return updated
-          })
-        }
-
+      flushFinalMessage(content)
+      if (content) {
         // followUp 칩 — generic 필터 + 부족분 폴백 (공용 헬퍼).
         helpers.setFollowUpQuestions(
           mergeCounselorFollowUps({
             aiFollowUps: result.followUps,
             userText: turn.text,
-            assistantContent: normalizedContent,
+            assistantContent: content,
             lang,
             count: CHAT_LIMITS.FOLLOWUP_DISPLAY_COUNT,
             earlierUserTexts: turn.earlierUserTexts,
           })
         )
-
         if (onSaveMessage) {
-          onSaveMessage(turn.text, normalizedContent)
+          onSaveMessage(turn.text, content)
         }
       }
-
-      // 끊김/미완 처리 — 클라가 답을 끝까지 못 받았어도(빈 응답 or
-      // ||FOLLOWUP|| 마커 전 truncated) 서버는 keepGeneratingOnDisconnect 로
-      // 끝까지 생성해 turnId 캐시에 저장한다. 완성 전이면 복원 대상에 등록하고
-      // 즉시(이미 돌아와 있으면) 폴링 시작 — 아니면 visibility 시 재개.
-      const completedOk = !!result.content && !truncated
-      if (!completedOk) {
-        helpers.markRecoverable(assistantMsgId)
-        setMessages((prev) => {
-          const updated = [...prev]
-          const idx = updated.findIndex((m) => m.id === assistantMsgId)
-          if (idx >= 0) updated[idx] = { ...updated[idx], incomplete: true }
-          return updated
-        })
-        helpers.kickRecover()
-      } else {
+      if (end === 'whole') {
         helpers.finishTurnClean()
+        return
+      }
+      // 끝까지 못 온 답 — 온 부분은 두고 안내와 "다시 시도"를 붙인다(MessageRow).
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === assistantMsgId
+            ? { ...m, incomplete: true, noCreditUsed: result.serverEnd?.noCreditUsed === true }
+            : m
+        )
+      )
+      if (end === 'unknown') {
+        // 연결만 끊겼다 — 서버는 끝까지 써서 turnId 로 둔다. 즉시(이미 돌아와 있으면)
+        // 폴링하고, 아니면 visibility 시 재개.
+        helpers.markRecoverable(assistantMsgId)
+        helpers.kickRecover()
       }
     },
+    onQuestionBack: (text) => setInput?.((cur) => (cur.trim() ? cur : text)),
     onSendFailure: (e) => {
       logger.error('[Chat] send error:', e)
       const err = e as Error
@@ -572,30 +576,20 @@ export function useChatApi({
       recoverHelpers
     ) => {
       const normalized = normalizeCounselorResponse(cleanContent, effectiveLang)
-      setMessages((prev) => {
-        const updated = [...prev]
-        // 정상 경로는 assistantMsgId 로 매칭. 새로고침 후 복원이면 그 id 가
-        // 이번 마운트의 메시지에 없을 수 있어, 끝에 남은 미완성 assistant
-        // 메시지를 폴백 대상으로 잡는다.
-        let idx = updated.findIndex((m) => m.id === assistantMsgId)
-        if (idx < 0) {
-          for (let i = updated.length - 1; i >= 0; i--) {
-            if (updated[i].role === 'assistant') {
-              idx = i
-              break
-            }
-          }
-        }
-        if (idx >= 0) {
-          updated[idx] = {
-            ...updated[idx],
-            content: normalized,
-            incomplete: false,
-            streaming: false,
-          }
-        }
-        return updated
+      const whole = (m: Message): Message => ({
+        ...m,
+        content: normalized,
+        incomplete: false,
+        noCreditUsed: false,
+        streaming: false,
       })
+      // 정상 경로는 assistantMsgId 로 매칭. 새로고침 후 복원이면 그 id 가 이번 마운트의
+      // 메시지에 없을 수 있어, 이 질문의 끝나지 않은 답을 대상으로 잡는다.
+      setMessages((prev) =>
+        assistantMsgId && prev.some((m) => m.id === assistantMsgId)
+          ? prev.map((m) => (m.id === assistantMsgId ? whole(m) : m))
+          : patchUnfinishedAnswer(prev, userText, whole)
+      )
       // 후속질문 칩 — 정상 경로와 동일하게 generic 필터 + 부족분 폴백.
       recoverHelpers.setFollowUpQuestions(
         mergeCounselorFollowUps({

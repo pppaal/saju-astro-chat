@@ -115,7 +115,6 @@ export const MessagesPanel = React.memo(function MessagesPanel({
             lang={effectiveLang}
             styles={styles}
             onRetry={showRetry ? onRetryLastAnswer : undefined}
-            retryLabel={effectiveLang === 'ko' ? '답변이 끊겼어요 · 다시 시도' : 'Cut off · Retry'}
           />
         )
       })}

@@ -86,6 +86,8 @@ const Chat = memo(function Chat({
 
   // initialInput(?draft=) 은 마운트 때 한 번만 — 사용자가 직접 보낸다(자동 전송 없음).
   const [input, setInput] = React.useState(initialInput ?? '')
+  // 저장된 대화(또는 드래프트)가 화면에 올라왔는가 — 열린 질문 복원의 기준.
+  const [chatRestored, setChatRestored] = React.useState(false)
   const [notice, setNotice] = React.useState<string | null>(null)
   // 이번 상담에 넣을 데이터 소스(사주/점성). 메인에서 고른 값(initialSources)으로
   // 시작하고, 없으면 둘 다. 이후 입력창 선택 칩으로 언제든 전환. (사람 전환·새 채팅 시
@@ -153,6 +155,9 @@ const Chat = memo(function Chat({
     messagesEndRef,
     onSaveMessage,
     setNotice,
+    setInput,
+    // 첫 질문을 들고 온 새 대화(initialContext)에는 앞 대화의 열린 질문을 되살리지 않는다.
+    chatRestored: chatRestored && !initialContext,
     // 게스트 진행 드래프트 보존/정리는 공용 훅(useCounselorChat)으로 이동 —
     // 서버 세션이 생기면(_chatSessionId) 서버가 정본이라 드래프트 제거.
     chatSessionId: _chatSessionId,
@@ -166,6 +171,7 @@ const Chat = memo(function Chat({
     if (draftHandledRef.current) return
     draftHandledRef.current = true
     if (initialSessionId) return // 서버 세션 resume 중 — 드래프트보다 우선
+    setChatRestored(true)
     const draft = loadPendingChat<{ messages: typeof messages }>('destiny')
     const restored = (draft?.messages ?? []).filter(
       (m) => !!m && (m.role === 'user' || m.role === 'assistant')
@@ -329,6 +335,7 @@ const Chat = memo(function Chat({
     void loadSession(initialSessionId).then((loaded) => {
       restoreSourcesFrom(loaded)
       setActiveSessionId(initialSessionId)
+      setChatRestored(true)
       scrollToLatest()
     })
   }, [initialSessionId, loadSession, scrollToLatest, restoreSourcesFrom])

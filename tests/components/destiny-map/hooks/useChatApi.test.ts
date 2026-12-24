@@ -438,11 +438,11 @@ describe('useChatApi', () => {
   })
 
   describe('onStreamError', () => {
-    it('sets the localized error notice', () => {
+    it('says nothing: the line below the answer does, once its end is known', () => {
       const setNotice = vi.fn()
       renderHook(() => useChatApi(makeOptions({ setNotice })))
       act(() => capturedConfig.onStreamError(new Error('x')))
-      expect(setNotice).toHaveBeenCalledWith('An error occurred. Please try again.')
+      expect(setNotice).not.toHaveBeenCalled()
     })
   })
 
