@@ -343,7 +343,7 @@ describeRealEphemeris('the dates', () => {
   it('come sealed, go into the link, and only for the same two people', async () => {
     const { status, data, text } = await dates(asks())
     expect(status).toBe(200)
-    expect(data.dates.good?.items.length ?? data.dates.none).toBeTruthy()
+    expect(data.dates.days?.length ?? data.dates.none).toBeTruthy()
     expect(text).not.toMatch(BIRTH)
 
     const made = await share({ what: 'result', ...asks(), sealedDates: data.sealed })

@@ -11,6 +11,7 @@ import type {
   Bi,
   CoupleReport,
   DateGroup,
+  DateItem,
   IsoDate,
   Line,
   SharedDates,
@@ -290,9 +291,14 @@ export function Note({ report, locale, reader }: PartProps & { reader: Who | nul
   )
 }
 
+const isAhead =
+  (today: IsoDate) =>
+  ({ to }: DateItem) =>
+    to >= today
+
 /** The dates that are not over yet. A group without any is left out. */
 function ahead(group: DateGroup | null, today: IsoDate): DateGroup | null {
-  const items = group?.items.filter(({ to }) => to >= today) ?? []
+  const items = group?.items.filter(isAhead(today)) ?? []
   return group && items.length > 0 ? { ...group, items } : null
 }
 
@@ -331,13 +337,28 @@ export function Dates({
       </Section>
     )
   }
-  const good = ahead(dates.good, today)
-  const groups = [good, ahead(dates.easy, today), ahead(dates.months, today)].filter(
+  const days = dates.days?.filter(isAhead(today)) ?? []
+  const groups = [ahead(dates.good, today), ahead(dates.months, today)].filter(
     (group) => group !== null
   )
-  if (groups.length === 0 && !dates.none) return null
+  if (days.length + groups.length === 0 && !dates.none) return null
   return (
-    <Section title={title} lead={good ? undefined : dates.none?.[locale]}>
+    <Section title={title} lead={dates.none?.[locale]}>
+      {days.length > 0 && (
+        <dl className={css.days}>
+          {days.map(({ from, label, mark, text, why }) => (
+            <div key={from}>
+              <dt>
+                {label[locale]} <span>{mark[locale]}</span>
+              </dt>
+              <dd>
+                <p>{text[locale]}</p>
+                <Reason why={why} locale={locale} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className={css.dates}>
         {groups.map((group) => (
           <div key={group.title.en}>

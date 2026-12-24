@@ -1,22 +1,15 @@
 /** The dates for two, from the marks of both calendars. */
 import { getNowInTimezone } from '@/lib/datetime/timezone'
 import { markDays } from '../dates/dayMarks'
-import {
-  pickEasyDays,
-  pickGoodDays,
-  plusDays,
-  weekdayOf,
-  type DayForTwo,
-  type DaysOf,
-} from '../dates/pickDays'
+import { pickGoodDays, plusDays, weekdayOf, type DayForTwo, type DaysOf } from '../dates/pickDays'
 import { pickMonths } from '../dates/pickMonths'
 import { NO_GOOD_DAY } from '../text/dates'
 import { bi } from '../text/fill'
 import type { CoupleReportOptions, IsoDate, SharedDates } from '../types'
+import { writeDaysToAsk } from './askDays'
 import type { Couple } from './couple'
-import { writeEasyDays } from './easyDays'
+import { Proposed, specialDay, writeDayList } from './dayList'
 import { writeGives } from './gives'
-import { specialDay, writeDaysToAsk, writeGoodDays } from './goodDays'
 import { writeOpening } from './lead'
 import { writeMonths } from './months'
 import { writeTogether } from './together'
@@ -87,22 +80,24 @@ export function writeDates(couple: Couple, marked: MarkedDays): SharedDates {
 
   if (couple.form === 'crush') {
     const good = writeDaysToAsk(couple, daysToAsk(a, b, today))
-    return { from, to, good, none: good ? null : none, easy: null, months: null }
+    return { from, to, days: null, good, none: good ? null : none, months: null }
   }
 
   const opening = writeOpening(couple)
   const { pickUps } = writeWeek(couple, opening, writeGives(couple, opening))
-  const good = writeGoodDays(couple, pickGoodDays(a, b), pickUps)
+  const proposed = new Proposed()
+  const { days, anyGood } = writeDayList(couple, marked, pickUps, proposed)
   const together = writeTogether(couple, today)
   return {
     from,
     to,
-    good,
-    none: good ? null : none,
-    easy: writeEasyDays(couple, pickEasyDays(a, b)),
+    days,
+    good: null,
+    none: anyGood ? null : none,
     months: writeMonths(
       couple,
-      pickMonths(couple.people[0], couple.people[1], { today, timeZone })
+      pickMonths(couple.people[0], couple.people[1], { today, timeZone }),
+      proposed
     ),
     ...(together && { together }),
   }

@@ -94,7 +94,13 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
 
 export function datesOf(dates: SharedDates): ReportText[] {
   return [
-    ...[dates.good, dates.easy, dates.months].flatMap((group) =>
+    ...(dates.days ?? []).flatMap(({ label, mark, text, why }) => [
+      { part: 'dates.label', text: label },
+      { part: 'dates.mark.label', text: mark },
+      { part: 'dates', text },
+      ...whyOf('dates', why),
+    ]),
+    ...[dates.good, dates.months].flatMap((group) =>
       group
         ? [
             { part: 'dates.title', text: group.title },

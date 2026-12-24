@@ -203,27 +203,27 @@ export function untrueReasons(couple: Couple, texts: ReportText[]): string[] {
 const weekday = (date: string) =>
   new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(date))
 
-/** Labels say the right weekday, everything stands in order, no day is good and hard at once. */
+/** Labels say the right day, everything stands in order, no day is there twice. */
 export function faultsInDates(dates: SharedDates): string[] {
   const faults: string[] = []
+  const days = dates.days ?? []
   const good = dates.good?.items ?? []
-  const easy = dates.easy?.items ?? []
-  for (const { from, to, label } of [...good, ...easy]) {
+  for (const { from, to, label } of [...days, ...good]) {
     if (from < dates.from || to > dates.to) faults.push(`outside | ${label.en}`)
     const day = String(Number(from.slice(8)))
     if (!label.en.split(/\D+/).includes(day)) faults.push(`label | ${from} ${label.en}`)
+    const named = /^(\w+day), \w+ \d+$/.exec(label.en)
+    if (named && named[1] !== weekday(from) && !/^(Christmas|New Year)/.test(label.en)) {
+      faults.push(`weekday | ${label.en}`)
+    }
   }
-  for (const { from, to, label } of good) {
-    if (from !== to || !label.en.startsWith(`${weekday(from)}, `)) faults.push(`day | ${label.en}`)
-    if (easy.some((days) => from >= days.from && from <= days.to)) faults.push(`both | ${from}`)
-  }
-  for (const items of [good, dates.months?.items ?? []]) {
+  for (const items of [days, good, dates.months?.items ?? []]) {
     items.forEach(({ from }, i) => {
       if (i && from <= items[i - 1].to) faults.push(`order | ${from}`)
     })
   }
-  if (Boolean(dates.good) === Boolean(dates.none))
-    faults.push('good days or the sentence, not both')
+  if (days.length > 5) faults.push('more than five')
+  if (dates.days && dates.good) faults.push('two lists')
   return faults
 }
 

@@ -10,8 +10,6 @@ vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 /** Some of these read the sky at every hour of a day, and a busy machine takes its time for that. */
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 })
-import type { DayFor } from '@/lib/compatibility/coupleReport/dates/dayMarks'
-import { plusDays, type DaysOf } from '@/lib/compatibility/coupleReport/dates/pickDays'
 import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
 import type {
   CoupleKind,
@@ -33,6 +31,7 @@ import {
   untrueReasons,
   wrongCapitals,
 } from './checks'
+import { madeUpMarks } from './marks'
 import { dice, inputOf, OPTIONS, randomPair } from './people'
 import { allOf, datesOf } from './texts'
 
@@ -63,22 +62,13 @@ const of = (group: Group) => made.filter((one) => one.group === group)
 const everywhere = (check: (one: Made) => string[], from = made) =>
   from.flatMap((one, i) => check(one).map((fault) => `${one.group} ${i}: ${fault}`))
 
-/** The marks of eight weeks, made up: the real ones take seconds a pair. */
 const FROM = '2026-12-24'
 const TO = '2027-02-17'
-function madeUpMarks(next: () => number): DaysOf {
-  const days = new Map<string, DayFor>()
-  for (let date = FROM; date <= TO; date = plusDays(date, 1)) {
-    const kind = Math.floor(next() * 4)
-    const mark = { good: kind === 0, usable: kind < 2, uneasy: kind > 1 }
-    days.set(date, { ...mark, score: Math.round(next() * 100) })
-  }
-  return days
-}
 
+/** The dates from made-up marks: the real ones take seconds a pair. */
 function madeUpDates(input: CoupleReportInput, seed: number): SharedDates {
   const next = dice(seed)
-  const marks = [madeUpMarks(next), madeUpMarks(next)] as const
+  const marks = [madeUpMarks(next, FROM, TO), madeUpMarks(next, FROM, TO)] as const
   const { timeZone } = OPTIONS
   const couple = readCouple(input, OPTIONS)
   return writeDates(couple, { today: '2026-12-23', from: FROM, to: TO, timeZone, marks })
@@ -129,7 +119,7 @@ describeRealEphemeris('five hundred reports', () => {
     expect(everywhere(({ input, report }) => notTrueAllDay(input, report), open)).toEqual([])
   })
 
-  it('never name a month without its year, nor the same reason twice for the light days', () => {
+  it('never name a month without its year', () => {
     expect(
       everywhere(({ dates }) =>
         (dates.months?.items ?? []).flatMap(({ label: { en, ko } }) =>
@@ -137,13 +127,6 @@ describeRealEphemeris('five hundred reports', () => {
         )
       )
     ).toEqual([])
-    const easy = made.flatMap(({ dates }) => dates.easy?.why.text.en ?? [])
-    expect(easy.length).toBeGreaterThan(100)
-    // "Sunday is an Ox day ..., and Sunday is an Ox day ..." was one of them.
-    const twice = easy.filter((text) =>
-      /\b(\w+day) is .*\b\1 is |(hard on [^.]+)\. .*\2/.test(text)
-    )
-    expect(twice).toEqual([])
   })
 
   it('read the same, whoever of the two fills in the form', async () => {

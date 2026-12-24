@@ -123,9 +123,11 @@ export function renderReport(report: CoupleReport, language: Language): string {
       )
     }
     heading(crush ? HEADINGS.datesCrush : HEADINGS.dates)
-    group(dates.good)
     if (dates.none) add(t(dates.none))
-    group(dates.easy)
+    group(dates.good)
+    dates.days?.forEach((day) =>
+      add(`${t(day.label)} (${t(day.mark)}). ${t(day.text)}`, why(day.why))
+    )
     group(dates.months)
     if (dates.together) add(t(dates.together.text))
   }

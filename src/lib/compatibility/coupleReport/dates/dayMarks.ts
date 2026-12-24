@@ -25,6 +25,8 @@ export interface DayFor {
   usable: boolean
   /** Marked uneven or take it easy either way. */
   uneasy: boolean
+  /** Marked take it easy either way. */
+  easy: boolean
   /** The lower of the two scores, 0 to 100. Only for sorting, never printed. */
   score: number
 }
@@ -112,6 +114,7 @@ export async function markDays(
       good: both('good'),
       usable: both('good', 'ordinary'),
       uneasy: both('mixed', 'easy'),
+      easy: both('easy'),
       score: Math.min(x.score, y.score),
     })
   }

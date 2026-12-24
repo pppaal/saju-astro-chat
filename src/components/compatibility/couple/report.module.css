@@ -378,6 +378,29 @@
   gap: var(--site-gap-6);
 }
 
+/* Every day has its mark beside its name, and its own reason under it. */
+.days {
+  display: grid;
+  gap: var(--site-gap-5);
+  max-width: var(--site-width-text);
+  margin: 0 0 var(--site-gap-6);
+}
+
+.days dt {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.days dt span {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  font-weight: 400;
+}
+
+.days dd {
+  margin: 0;
+}
+
 .dates .h3 {
   margin-top: 0;
   padding-top: var(--site-gap-3);

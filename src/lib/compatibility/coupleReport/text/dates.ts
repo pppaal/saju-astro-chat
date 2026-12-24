@@ -7,6 +7,17 @@ import type { Animal } from '../facts/letters'
 import type { Row } from './fill'
 
 export interface ToDo {
+  /** What it is about, where another table has something like it. Never twice in one report. */
+  about?:
+    | 'cooking'
+    | 'dinnerOut'
+    | 'dishes'
+    | 'moving'
+    | 'party'
+    | 'phones'
+    | 'sleepIn'
+    | 'sofa'
+    | 'start'
   any: Row
   /** It needs a home they share. */
   married?: Row
@@ -22,6 +33,7 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
   people: {
     week: [
       {
+        about: 'phones',
         any: [
           'Phones in a drawer tonight. Ask the question you keep saving.',
           '오늘 저녁 휴대폰은 서랍에. 아껴 둔 질문을 하세요.',
@@ -36,6 +48,7 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
     ],
     friday: [
       {
+        about: 'dinnerOut',
         any: [
           'Date night. The good shoes, the place with cloth napkins.',
           '둘만의 저녁. 좋은 신발 신고, 천 냅킨 있는 집으로요.',
@@ -50,6 +63,7 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
         ],
       },
       {
+        about: 'dinnerOut',
         any: [
           'Go back to the first place you ate together. Same table, if it’s free.',
           '처음 같이 먹었던 집에 다시 가세요. 비었으면 같은 자리로요.',
@@ -73,6 +87,7 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
   home: {
     week: [
       {
+        about: 'cooking',
         any: [
           'Cook at home and pick the summer trip.',
           '집에서 요리하면서 여름 여행지를 고르세요.',
@@ -88,6 +103,7 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
     friday: [
       { any: ['Order in and finally hang the shelf.', '배달시키고 그 선반을 드디어 다세요.'] },
       {
+        about: 'sofa',
         any: [
           'Soup, thick socks, and the show you stopped halfway.',
           '따뜻한 국물, 두꺼운 양말, 그리고 보다 만 그 드라마.',
@@ -96,10 +112,12 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
     ],
     weekend: [
       {
+        about: 'party',
         any: ['Have people over. Six, not twelve.', '사람들을 부르세요. 열둘 말고 여섯.'],
         young: ['Have people over. Four, not ten.', '친구들을 부르세요. 열 말고 넷.'],
       },
       {
+        about: 'moving',
         any: [
           'Move the furniture. Wait a week before you move it back.',
           '가구를 옮겨 보세요. 되돌릴지는 일주일 뒤에 정하고요.',
@@ -173,6 +191,7 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
   making: {
     week: [
       {
+        about: 'start',
         any: [
           'Start the thing you keep saying you should do together.',
           '같이 하자고 말만 하던 그걸 시작하세요.',
@@ -188,6 +207,7 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
     friday: [
       { any: ['See the show nobody else wanted to see.', '아무도 안 보겠다던 그 공연을 보세요.'] },
       {
+        about: 'cooking',
         any: [
           'Cook something neither of you can spell.',
           '둘 다 이름도 제대로 못 쓰는 요리를 해 보세요.',
@@ -213,6 +233,7 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
   you: {
     week: [
       {
+        about: 'sofa',
         any: ['Same couch, two books.', '소파는 하나, 책은 두 권.'],
         friends: ['Same table, two books.', '탁자는 하나, 책은 두 권.'],
       },
@@ -228,7 +249,7 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
       },
     ],
     weekend: [
-      { any: ['Sleep in, then a long walk.', '늦잠 자고 길게 걸으세요.'] },
+      { about: 'sleepIn', any: ['Sleep in, then a long walk.', '늦잠 자고 길게 걸으세요.'] },
       { any: ['Breakfast twice. Nothing else.', '아침밥을 두 번 드세요. 그게 다예요.'] },
     ],
   },
@@ -266,23 +287,51 @@ export const PICKED_UP = {
   ],
 } as const satisfies Record<string, Row>
 
-/** Days that everybody plans around. "02-14-2027" has the big game on the same night. */
-export const SPECIAL_DAYS: Readonly<Record<string, ToDo>> = {
+export const PICKED_UP_ABOUT: Partial<Record<keyof typeof PICKED_UP, ToDo['about']>> = {
+  dinner: 'dinnerOut',
+  numbers: 'cooking',
+}
+
+/** A day that everybody plans around. It stands in the list with its name instead of the weekday. */
+export interface SpecialDay extends ToDo {
+  name: Row
+  /** Friends and family: null when the day is only a date for them. */
+  nameForFriends?: Row | null
+}
+
+/**
+ * By month and day, by the week of the month, or for one year only: on February 14, 2027 the big
+ * game is on the same night.
+ */
+export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
   '12-24': {
+    about: 'phones',
+    name: ['Christmas Eve', '크리스마스이브'],
     any: [
       'One table, the good plates, and nobody checks a phone.',
       '식탁 하나에 좋은 접시. 휴대폰은 아무도 안 봐요.',
     ],
   },
   '12-25': {
+    name: ['Christmas Day', '크리스마스'],
     any: [
       'Pajamas until lunch. Nobody has to be anywhere.',
       '점심때까지 잠옷. 아무 데도 안 가도 돼요.',
     ],
   },
-  '12-31': { any: ['One place, not three.', '세 군데 말고 한 군데에서 보내세요.'] },
-  '01-01': { any: ['Sleep in, then a walk. Nothing else.', '늦잠 자고 산책. 그게 다예요.'] },
+  '12-31': {
+    name: ['New Year’s Eve', '한 해의 마지막 날'],
+    any: ['One place, not three.', '세 군데 말고 한 군데에서 보내세요.'],
+  },
+  '01-01': {
+    about: 'sleepIn',
+    name: ['New Year’s Day', '새해 첫날'],
+    any: ['Sleep in, then a walk. Nothing else.', '늦잠 자고 산책. 그게 다예요.'],
+  },
   '02-14': {
+    about: 'cooking',
+    name: ['Valentine’s Day', '밸런타인데이'],
+    nameForFriends: null,
     any: [
       'Stay in. Cook something slow and skip the restaurant line.',
       '집에서 보내세요. 천천히 끓이는 걸 하고 식당 줄은 건너뛰어요.',
@@ -290,22 +339,46 @@ export const SPECIAL_DAYS: Readonly<Record<string, ToDo>> = {
     friends: ['Dinner with the friend who says yes.', '가자고 하면 가는 그 친구와 저녁 드세요.'],
   },
   '02-14-2027': {
+    about: 'cooking',
+    name: ['Valentine’s Day', '밸런타인데이'],
+    nameForFriends: ['The big game', '미식축구 결승'],
     any: [
-      'Valentine’s Day and the big game on the same night. Stay in and make chili.',
-      '밸런타인데이와 미식축구 결승이 같은 밤이에요. 집에서 칠리를 끓이세요.',
+      'The big game is on the same night. Stay in and make chili.',
+      '미식축구 결승이 같은 밤이에요. 집에서 칠리를 끓이세요.',
     ],
-    friends: [
-      'The big game tonight. Make chili for whoever shows up.',
-      '오늘 밤은 미식축구 결승이에요. 오는 사람 수만큼 칠리를 끓이세요.',
+    friends: ['Make chili for whoever shows up.', '오는 사람 수만큼 칠리를 끓이세요.'],
+  },
+  memorial: {
+    name: ['Memorial Day', '메모리얼 데이'],
+    any: [
+      'First grill of the year. One of you flips, the other one brings the ice.',
+      '올해 첫 바비큐. 한 사람은 굽고, 한 사람은 얼음을 가져와요.',
     ],
   },
   '07-04': {
+    name: ['Independence Day', '미국 독립기념일'],
     any: [
       'Fireworks from a blanket. Bring a second one.',
       '담요 깔고 불꽃놀이. 한 장 더 가져가세요.',
     ],
   },
+  labor: {
+    name: ['Labor Day', '노동절'],
+    any: [
+      'Last cookout of the summer. Finish the good mustard.',
+      '여름 마지막 바비큐. 아껴 둔 소스를 다 쓰세요.',
+    ],
+  },
+  '10-31': {
+    name: ['Halloween', '핼러윈'],
+    any: [
+      'Buy twice the candy. Half of it won’t make it to the door.',
+      '사탕은 두 배로 사세요. 절반은 문 앞까지 못 가요.',
+    ],
+  },
   thanksgiving: {
+    about: 'dishes',
+    name: ['Thanksgiving', '추수감사절'],
     any: [
       'Bring one dish and stay to wash them all.',
       '요리 하나 들고 가서, 설거지까지 하고 오세요.',
@@ -313,10 +386,10 @@ export const SPECIAL_DAYS: Readonly<Record<string, ToDo>> = {
   },
 }
 
+/** "New Year's Eve, December 31". {M} is the name of the day, {D} the date. */
+export const SPECIAL_LABEL: Row = ['{M}, {D}', '{D}, {M}']
+
 export const DATES_TITLE = {
-  goodBoth: ['Good for both', '둘 다 좋은 날'],
-  fineBoth: ['Fine for both', '둘 다 괜찮은 날'],
-  easy: ['Keep it light', '가볍게 보낼 날'],
   months: ['Your month', '두 분의 달'],
   ask: ['Days to ask', '물어보기 좋은 날'],
 } as const satisfies Record<string, Row>
@@ -326,37 +399,42 @@ export const NO_GOOD_DAY: Row = [
   '앞으로 8주 안에는 두 분 모두에게 좋은 날로 나온 날이 없어요.',
 ]
 
-/** First half by the kind of days, second half by the animal of one of the two. */
-export const EASY_FIRST: Readonly<Record<'weekend' | 'week', readonly Row[]>> = {
+/** The light stretch. First half by the kind of days, second half by the animal of one of the two. */
+export const EASY_FIRST: Readonly<Record<'weekend' | 'week', readonly ToDo[]>> = {
   weekend: [
-    ['Takeout and a movie.', '배달 음식에 영화 한 편.'],
-    ['Leftovers and laundry.', '남은 음식 먹고 빨래하세요.'],
-    ['One errand, then the couch.', '볼일은 하나만, 그다음은 소파.'],
+    { about: 'sofa', any: ['Takeout and a movie.', '배달 음식에 영화 한 편.'] },
+    { any: ['Leftovers and laundry.', '남은 음식 먹고 빨래하세요.'] },
+    { about: 'sofa', any: ['One errand, then the couch.', '볼일은 하나만, 그다음은 소파.'] },
   ],
   week: [
-    ['Answer texts, don’t start debates.', '답장은 하되 토론은 시작하지 마세요.'],
-    ['Let the small stuff go.', '작은 일은 그냥 넘어가세요.'],
-    ['Eat early, decide later.', '일찍 먹고, 결정은 나중에요.'],
-    [
-      'Keep the texts short and save the rest for later.',
-      '문자로는 짧게, 나머지는 나중에 얘기하세요.',
-    ],
+    { any: ['Answer texts, don’t start debates.', '답장은 하되 토론은 시작하지 마세요.'] },
+    { any: ['Let the small stuff go.', '작은 일은 그냥 넘어가세요.'] },
+    { any: ['Eat early, decide later.', '일찍 먹고, 결정은 나중에요.'] },
+    {
+      any: [
+        'Keep the texts short and save the rest for later.',
+        '문자로는 짧게, 나머지는 나중에 얘기하세요.',
+      ],
+    },
   ],
 }
 
-export const EASY_SECOND: Readonly<Record<Animal, Row>> = {
-  rat: ['The closet can wait.', '옷장은 다음에 해도 돼요.'],
-  ox: ['The project can wait.', '만들던 건 다음에 해도 돼요.'],
-  tiger: ['Turn off the alarm.', '알람은 꺼 두세요.'],
-  rabbit: ['Let {N} have the quiet morning.', '조용한 아침은 {N}에게 맡겨 두세요.'],
-  dragon: ['The errands can wait.', '볼일은 다음에 봐도 돼요.'],
-  snake: ['No big questions before breakfast.', '아침밥 전에는 큰 질문을 하지 마세요.'],
-  horse: ['Make lunch the big meal.', '점심을 제일 든든하게 드세요.'],
-  goat: ['Leave room for {N}’s nap.', '{N}의 낮잠 시간은 비워 두세요.'],
-  monkey: ['Nothing big in the evening.', '저녁에는 큰일을 잡지 마세요.'],
-  rooster: ['Dishes done, lights low, nothing else.', '설거지하고, 불 낮추고, 그걸로 끝.'],
-  dog: ['Fries count as dinner.', '감자튀김도 저녁이에요.'],
-  pig: ['Leave something good in the fridge.', '냉장고에 맛있는 걸 남겨 두세요.'],
+export const EASY_SECOND: Readonly<Record<Animal, ToDo>> = {
+  rat: { any: ['The closet can wait.', '옷장은 다음에 해도 돼요.'] },
+  ox: { any: ['The project can wait.', '만들던 건 다음에 해도 돼요.'] },
+  tiger: { about: 'sleepIn', any: ['Turn off the alarm.', '알람은 꺼 두세요.'] },
+  rabbit: { any: ['Let {N} have the quiet morning.', '조용한 아침은 {N}에게 맡겨 두세요.'] },
+  dragon: { any: ['The errands can wait.', '볼일은 다음에 봐도 돼요.'] },
+  snake: { any: ['No big questions before breakfast.', '아침밥 전에는 큰 질문을 하지 마세요.'] },
+  horse: { any: ['Make lunch the big meal.', '점심을 제일 든든하게 드세요.'] },
+  goat: { any: ['Leave room for {N}’s nap.', '{N}의 낮잠 시간은 비워 두세요.'] },
+  monkey: { any: ['Nothing big in the evening.', '저녁에는 큰일을 잡지 마세요.'] },
+  rooster: {
+    about: 'dishes',
+    any: ['Dishes done, lights low, nothing else.', '설거지하고, 불 낮추고, 그걸로 끝.'],
+  },
+  dog: { any: ['Fries count as dinner.', '감자튀김도 저녁이에요.'] },
+  pig: { any: ['Leave something good in the fridge.', '냉장고에 맛있는 걸 남겨 두세요.'] },
 }
 
 /** {Y} is the year. */
@@ -368,10 +446,12 @@ export const BEST_MONTH_FRAME = {
 export const BEST_MONTH: readonly ToDo[] = [
   { any: ['Put the trip here.', '여행은 여기에 넣으세요.'] },
   {
+    about: 'start',
     any: ['Start the thing that needs both of you.', '둘이 같이 해야 하는 일을 시작하세요.'],
   },
-  { any: ['Have the big dinner.', '큰 저녁 모임은 이때 하세요.'] },
+  { about: 'party', any: ['Have the big dinner.', '큰 저녁 모임은 이때 하세요.'] },
   {
+    about: 'moving',
     any: ['Move the couch, or the apartment.', '소파를 옮기세요. 집을 옮겨도 좋고요.'],
     friends: ['Get the whole group together.', '친구들을 전부 모으세요.'],
   },
@@ -412,6 +492,8 @@ export const TOGETHER = {
 } as const satisfies Record<string, Row>
 
 /* ----------------------------------------------------------------- reasons -- */
+
+/* What follows is for a crush: two or three days to ask for, with one reason for all of them. */
 
 /** {W} below: whose picture it is. Without a name the picture itself stands for the person. */
 export const PICTURE_OF: Readonly<Record<'named' | 'unnamed', Row>> = {
@@ -469,66 +551,6 @@ export const WHY_GOOD = {
     'Why: our own calendar marks them good or ordinary for both of you.',
     '근거: 저희 달력에서 두 분 모두에게 좋은 날이거나 보통 날이에요.',
   ],
-} as const satisfies Record<string, Row>
-
-/**
- * One or two whole sentences about days with something hard in them, told by their names: "Sunday is
- * an Ox day, the opposite of the Goat day Ethan was born on." The rows with `Both` are for one day
- * that is hard on the two of them in the same way, and `also` is for a second thing on one day.
- */
-export const WHY_EASY = {
-  two: ['Why: {s}. {t}.', '근거: {s}. {t}.'],
-  one: ['Why: {s}.', '근거: {s}.'],
-  /** Two days in a row often share an element, and it is hard on the same one of the two. */
-  sameElement: ['Why: {D} and {E} are {Z} days, {r}.', '근거: {D}과 {E}은 {Z}의 날이라 {r}.'],
-  mark: [
-    'Why: our own calendar marks these days good for neither of you.',
-    '근거: 저희 달력에서 두 분 누구에게도 좋은 날이 아니에요.',
-  ],
-} as const satisfies Record<string, Row>
-
-export type HardKind = 'day' | 'element' | 'year'
-
-export const HARD_DAY: Readonly<Record<HardKind, Readonly<Record<'one' | 'both' | 'also', Row>>>> =
-  {
-    /** {X} is the animal of the day with its article, {Y} the animal of the birth day. */
-    day: {
-      one: [
-        '{D} is {X} day, the opposite of the {Y} day {N} was born on',
-        '{D}은 {N}이 태어난 {Y}의 날과 정반대인 {Z}의 날이에요',
-      ],
-      both: [
-        '{D} is {X} day, the opposite of the {Y} day you were both born on',
-        '{D}은 두 분이 태어난 {Y}의 날과 정반대인 {Z}의 날이에요',
-      ],
-      also: [
-        'It’s also the opposite of the {Y} day {N} was born on',
-        '{N}이 태어난 {Y}의 날과도 정반대예요',
-      ],
-    },
-    /** {X} is the element of the day with its article, {r} one of the two lines below. */
-    element: {
-      one: ['{D} is {X} day, {r}', '{D}은 {Z}의 날이라 {r}'],
-      both: ['{D} is {X} day, {r}', '{D}은 {Z}의 날이라 {r}'],
-      also: ['It’s also {X} day, {r}', '{Z}의 날이기도 해서 {r}'],
-    },
-    year: {
-      one: [
-        '{D} is {X} day, the opposite of {N}’s birth year, the {Y}',
-        '{D}은 {N}의 {Y}띠와 정반대인 {Z}의 날이에요',
-      ],
-      both: [
-        '{D} is {X} day, the opposite of the {Y} year you were both born in',
-        '{D}은 두 분의 {Y}띠와 정반대인 {Z}의 날이에요',
-      ],
-      also: ['It’s also the opposite of {N}’s birth year, the {Y}', '{N}의 {Y}띠와도 정반대예요'],
-    },
-  }
-
-/** {W} and {V} are "Ethan's flower" and "Maya's mountain". */
-export const HARD_ON = {
-  one: ['hard on {W}', '{W}에게 버거워요'],
-  both: ['hard on {W} and on {V}', '{W}에게도, {V}에게도 버거워요'],
 } as const satisfies Record<string, Row>
 
 export const WHY_MONTHS = {

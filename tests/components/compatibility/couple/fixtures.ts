@@ -375,52 +375,52 @@ export const DATING: CoupleReport = {
 export const DATING_DATES: SharedDates = {
   from: '2026-12-24',
   to: '2027-02-17',
-  good: {
-    title: bi('Good for both', '두 분 모두에게 좋은 날'),
-    items: [
-      {
-        from: '2027-01-04',
-        to: '2027-01-04',
-        label: bi('Monday, January 4', '1월 4일 월요일'),
-        text: bi(
-          'Cook at home. Maya brings the numbers for the trip.',
-          '집에서 요리하세요. 여행 경비는 마야 님이 뽑아 와요.'
-        ),
-      },
-      {
-        from: '2027-02-12',
-        to: '2027-02-12',
-        label: bi('Friday, February 12', '2월 12일 금요일'),
-        text: bi(
-          'That one dinner Ethan left out of the budget.',
-          '이선 님이 예산에서 빼 둔 바로 그 저녁 한 끼예요.'
-        ),
-      },
-    ],
-    why: why(
-      'Why: our own calendar marks these days good or ordinary for both of you.',
-      '근거: 저희 달력에서 두 분 모두에게 좋거나 보통인 날이에요.'
-    ),
-  },
+  days: [
+    {
+      from: '2027-01-04',
+      to: '2027-01-04',
+      label: bi('Monday, January 4', '1월 4일 월요일'),
+      mark: bi('Good for both', '둘 다 좋은 날'),
+      text: bi(
+        'Cook at home. Maya brings the numbers for the trip.',
+        '집에서 요리하세요. 여행 경비는 마야 님이 뽑아 와요.'
+      ),
+      why: why(
+        'Why: it’s a Water day. Water feeds wood, and Ethan was born on a wood day. Our calendar marks it good for Maya, too.',
+        '근거: 물의 날이에요. 물은 나무를 키우고, 이선 님은 나무의 날에 태어났어요. 저희 달력에는 마야 님에게도 좋은 날이에요.'
+      ),
+    },
+    {
+      from: '2027-01-30',
+      to: '2027-01-31',
+      label: bi('January 30 and 31', '1월 30일과 31일'),
+      mark: bi('Take it easy, both of you', '둘 다 쉬어 가는 날'),
+      text: bi(
+        'Takeout and a movie. The errands can wait.',
+        '배달 음식에 영화 한 편. 볼일은 다음에 봐도 돼요.'
+      ),
+      why: why(
+        'Why: Sunday is a Dog day, the opposite of the Dragon day Maya was born on.',
+        '근거: 일요일은 개의 날이에요. 마야 님이 태어난 용의 날과 정반대예요.'
+      ),
+    },
+    {
+      from: '2027-02-12',
+      to: '2027-02-12',
+      label: bi('Friday, February 12', '2월 12일 금요일'),
+      mark: bi('Fine for both', '둘 다 괜찮은 날'),
+      text: bi(
+        'That one dinner Ethan left out of the budget.',
+        '이선 님이 예산에서 빼 둔 바로 그 저녁 한 끼예요.'
+      ),
+      why: why(
+        'Why: For Ethan our calendar has nothing against it. It’s a fine day on Maya’s calendar.',
+        '근거: 이선 님의 달력에는 걸리는 게 없어요. 마야 님의 달력으로는 괜찮은 날이에요.'
+      ),
+    },
+  ],
+  good: null,
   none: null,
-  easy: {
-    title: bi('Keep it light', '가볍게 지낼 날'),
-    items: [
-      {
-        from: '2027-01-30',
-        to: '2027-01-31',
-        label: bi('January 30 and 31', '1월 30일과 31일'),
-        text: bi(
-          'Takeout and a movie. The errands can wait.',
-          '배달 음식에 영화. 볼일은 다음에 봐도 돼요.'
-        ),
-      },
-    ],
-    why: why(
-      'Why: Saturday’s Earth is hard on both of you, and Sunday’s Dog sits across from the Dragon of Maya’s birth day.',
-      '근거: 토요일의 흙이 두 분 모두에게 무겁고, 일요일의 개는 마야 님 태어난 날의 용과 마주 앉아요.'
-    ),
-  },
   months: {
     title: bi('Your month', '두 분의 달'),
     items: [

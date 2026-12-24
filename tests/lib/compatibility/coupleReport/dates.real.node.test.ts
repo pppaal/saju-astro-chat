@@ -15,11 +15,7 @@ vi.mock('@/lib/db/prisma', () => {
 })
 
 import { loadPlainMonth, natalLoader } from '@/app/calendar/plainMonthServer'
-import {
-  markDays,
-  monthsBetween,
-  type DayFor,
-} from '@/lib/compatibility/coupleReport/dates/dayMarks'
+import { markDays, monthsBetween } from '@/lib/compatibility/coupleReport/dates/dayMarks'
 import {
   pickEasyDays,
   pickGoodDays,
@@ -31,6 +27,7 @@ import { readPerson, type PersonFacts } from '@/lib/compatibility/coupleReport/f
 import type { CouplePersonInput } from '@/lib/compatibility/coupleReport/types'
 import { todayIn } from '@/lib/compatibility/coupleReport/write/dates'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
+import { madeUpMarks } from './marks'
 import { DANA, dice, MAYA, NOW, OPTIONS, person, randomPair, SAMPLES } from './people'
 
 const read = (input: CouplePersonInput) => readPerson(input, OPTIONS)
@@ -72,19 +69,21 @@ describeRealEphemeris('the marks of a day', () => {
       const ours = await markDays(who, { from, to, ...OPTIONS })
       const pages = [await onTheCalendar(who, ym, 'female'), await onTheCalendar(who, ym, 'male')]
       expect(ours.size).toBe(28)
-      const seen = { good: 0, usable: 0, uneasy: 0 }
-      for (const [date, { good, usable, uneasy }] of ours) {
+      const seen = { good: 0, usable: 0, uneasy: 0, slow: 0 }
+      for (const [date, { good, usable, uneasy, easy }] of ours) {
         const marks = pages.map((page) => page.get(date)!)
         const all = (...kinds: string[]) => marks.every((mark) => kinds.includes(mark))
-        expect({ date, good, usable, uneasy }).toEqual({
+        expect({ date, good, usable, uneasy, easy }).toEqual({
           date,
           good: all('good', 'best'),
           usable: all('good', 'best', 'ordinary'),
           uneasy: all('mixed', 'easy'),
+          easy: all('easy'),
         })
         seen.good += Number(good)
         seen.usable += Number(usable)
         seen.uneasy += Number(uneasy)
+        seen.slow += Number(easy)
       }
       expect(Math.min(...Object.values(seen))).toBeGreaterThan(0)
     },
@@ -103,17 +102,7 @@ describeRealEphemeris('working out the marks', () => {
   }, 180_000)
 })
 
-/** Made-up marks for eight weeks. */
-function marks(next: () => number): DaysOf {
-  const days = new Map<string, DayFor>()
-  for (let i = 1; i <= 56; i++) {
-    const date = new Date(NOW.getTime() + i * 86_400_000).toISOString().slice(0, 10)
-    const kind = Math.floor(next() * 4)
-    const mark = { good: kind === 0, usable: kind < 2, uneasy: kind === 3 }
-    days.set(date, { ...mark, score: Math.round(next() * 100) })
-  }
-  return days
-}
+const marks = (next: () => number): DaysOf => madeUpMarks(next, '2026-12-24', '2027-02-17')
 const gap = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86_400_000
 
 describeRealEphemeris('the days we name', () => {

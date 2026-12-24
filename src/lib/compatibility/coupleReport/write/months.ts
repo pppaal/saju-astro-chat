@@ -14,6 +14,7 @@ import { bi, fill, joined, pickRow } from '../text/fill'
 import { HOW } from '../text/why'
 import type { Bi, DateGroup, DateItem, Who } from '../types'
 import { hold, versionFor, type Couple } from './couple'
+import type { Proposed } from './dayList'
 import { reason } from './reason'
 
 /** Adding up what a month does for two people is our own idea. */
@@ -37,20 +38,16 @@ function whyBest(couple: Couple, best: MonthForTwo): Bi {
 
 export function writeMonths(
   couple: Couple,
-  { year, rest, best, slow }: PickedMonths
+  { year, rest, best, slow }: PickedMonths,
+  proposed: Proposed
 ): DateGroup | null {
   if (!best) return null
   const Y: Bi = { en: String(year), ko: String(year) }
   const withTaxes =
     couple.voice === 'married' && best.from <= `${year}-04-15` && best.to >= `${year}-04-15`
-  const idea = withTaxes
-    ? BEST_MONTH_APRIL
-    : versionFor(couple.voice, pickRow(BEST_MONTH, couple.turn)[0])
+  const idea = withTaxes ? bi(BEST_MONTH_APRIL) : proposed.first(couple, BEST_MONTH, couple.turn)!
   const items = [
-    itemOf(
-      best,
-      joined(fill(rest ? BEST_MONTH_FRAME.rest : BEST_MONTH_FRAME.year, { Y }), bi(idea))
-    ),
+    itemOf(best, joined(fill(rest ? BEST_MONTH_FRAME.rest : BEST_MONTH_FRAME.year, { Y }), idea)),
   ]
   const c = whyBest(couple, best)
   if (!slow)

@@ -21,6 +21,13 @@ const daysBetween = (a: IsoDate, b: IsoDate) =>
 
 const isFreeDay = (date: IsoDate) => [5, 6, 0].includes(weekdayOf(date))
 
+/** Every day of a stretch. */
+export function daysFrom({ from, to }: { from: IsoDate; to: IsoDate }): IsoDate[] {
+  const days = [from]
+  while (days[days.length - 1] < to) days.push(plusDays(days[days.length - 1], 1))
+  return days
+}
+
 export interface DayForTwo {
   date: IsoDate
   goodForBoth: boolean

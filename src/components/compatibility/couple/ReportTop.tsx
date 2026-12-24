@@ -1,7 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { SiteLocale } from '@/components/site/links'
 import { DAY_FIELDS, dayArtSrc } from '@/lib/compatibility/couplePicture/fields'
-import type { CouplePersonView, CoupleReport, InShort, Why } from '@/lib/compatibility/coupleReport/types'
+import type {
+  CouplePersonView,
+  CoupleReport,
+  InShort,
+  Why,
+} from '@/lib/compatibility/coupleReport/types'
 import css from './report.module.css'
 import { COUPLE_WORDS } from './words'
 

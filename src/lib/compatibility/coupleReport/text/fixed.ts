@@ -101,8 +101,8 @@ export const OUR_RULES = {
     '돈: 꾸준한 돈과 빠른 돈은 사주의 오래된 별이에요. 거기서 읽은 습관은 저희 풀이예요.',
   ],
   days: [
-    'Days: we take only days our own calendar marks good or ordinary for both of you.',
-    '날: 저희 달력이 두 분 모두에게 좋은 날이나 보통 날로 표시한 날만 골라요.',
+    'Days: the marks are those of our own calendar for each of you. Good days are good or fine for both.',
+    '날: 표시는 저희 달력에서 두 분 각자에게 나온 그대로예요. 좋은 날은 두 분 모두에게 좋거나 괜찮은 날만 골라요.',
   ],
   months: [
     'Months: for both of you we add up what the letters of a month help and what they press on.',

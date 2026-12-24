@@ -334,20 +334,24 @@ export interface NoteToSend {
 /* ------------------------------------------------------------------ dates -- */
 
 /**
- * Three small groups in this order: "Good for both", "Keep it light", "Your month". Each has one to
- * three entries in calendar order and one reason. A missing group is null, and the page leaves it
- * out. Entries that are over are hidden by the page, and a group without entries goes with them.
+ * One list of days in calendar order, each with its own mark and its own reason, then "Your month".
+ * A crush has "Days to ask" instead of the list. What is missing is null, and the page leaves it out.
+ * Entries that are over are hidden by the page, and a group without entries goes with them.
  */
 export interface SharedDates {
   /** The eight weeks that were searched, beginning tomorrow. */
   from: IsoDate
   to: IsoDate
-  /** Up to three days our own calendar marks good or ordinary for both, good for both first. */
+  /**
+   * At most five: the next holiday that is three or more days away, up to three days our own calendar
+   * marks good or ordinary for both, and two or three days in a row it marks good for neither.
+   * Null for a crush.
+   */
+  days: MarkedDate[] | null
+  /** Only for a crush: up to three days to ask for, good or ordinary for both. */
   good: DateGroup | null
-  /** Set when `good` is null: "No day in the next eight weeks is marked good for both of you." */
+  /** Set when no day suits both: "No day in the next eight weeks is marked good for both of you." */
   none: Bi | null
-  /** Two or three days in a row that our calendar marks good for neither of the two. */
-  easy: DateGroup | null
   /** At most one slow month, then the best one: the last line of the dates is a kind one. */
   months: DateGroup | null
   /**
@@ -366,12 +370,23 @@ export interface DateGroup {
   why: Why
 }
 
+/** A day of the list, or a few in a row. */
+export interface MarkedDate extends DateItem {
+  /** What our calendar marks for the two: "Good for both", "Better for Chris than for Dana" */
+  mark: Bi
+  /** Never points the other way than the mark of the person it names. */
+  why: Why
+}
+
 /** One day, a few days in a row, or one saju month. */
 export interface DateItem {
   from: IsoDate
   /** Same as `from` for a single day. */
   to: IsoDate
-  /** "Friday, January 15" or "January 22 to 24". A month has its year: "June 5 to July 6, 2027" */
+  /**
+   * "Friday, January 15", "New Year's Eve, December 31" or "January 22 to 24". A month has its year:
+   * "June 5 to July 6, 2027"
+   */
   label: Bi
   /** One thing to do or to leave for later. Never a warning about something bad. */
   text: Bi
