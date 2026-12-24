@@ -1,0 +1,26 @@
+/* eslint-disable @next/next/no-img-element -- small drawings from our own site, nothing to shrink */
+import type { InLanguage } from '@/lib/destiny/twoReports/inLanguage'
+import { FACE_ART_SIZE, topArtLayers } from '@/lib/destiny/twoReports/faceArt'
+import { DRAWING_TINT } from '@/lib/destiny/twoReports/sharePicture'
+import type { TopArt } from '@/lib/destiny/twoReports/types'
+import css from './report.module.css'
+
+/** The face, or a thing when there is none, on its yellow field. Two files that lie on each other. */
+export function Drawing({ art }: { art: InLanguage<TopArt> }) {
+  return (
+    <div className={css.drawing} style={{ backgroundColor: DRAWING_TINT }}>
+      <div>
+        {topArtLayers(art).map((src, layer) => (
+          <img
+            key={src}
+            src={src}
+            alt={layer ? '' : art.alt}
+            {...FACE_ART_SIZE}
+            decoding="async"
+            fetchPriority={layer ? undefined : 'high'}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
