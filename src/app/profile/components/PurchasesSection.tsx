@@ -121,7 +121,9 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
                       {purchaseSourceLabel(p.source, locale)}
                     </span>
                   </p>
-                  <p className="mt-0.5 truncate text-[11.5px] text-[#a8a29e]">
+                  <p
+                    className={`mt-0.5 text-[11.5px] text-[#a8a29e] ${p.expired ? '' : 'truncate'}`}
+                  >
                     {formatDateOnly(p.createdAt, locale)} ·{' '}
                     {p.expired
                       ? words.closed[p.refund ?? 'ended']
