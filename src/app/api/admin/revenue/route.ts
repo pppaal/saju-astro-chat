@@ -25,7 +25,8 @@ import { logger } from '@/lib/logger'
 import { adminDaysQuerySchema, formatZodErrors } from '@/lib/api/zodValidation'
 import { CREDIT_PACKS, BASE_CREDIT_PRICE_KRW } from '@/lib/config/pricing'
 import { liveLotWhere } from '@/lib/credits/lotValidity'
-import { findPackRefunds, PACK_REFUND_REASON_LABEL, type PackRefund } from '@/lib/admin/packRefunds'
+import { packRefundNote } from '@/lib/admin/packRefundNote'
+import { findPackRefunds, type PackRefund } from '@/lib/admin/packRefunds'
 import {
   BUSINESS_TZ_LABEL,
   kstDayKey,
@@ -274,7 +275,7 @@ export const GET = withApiMiddleware(
             .map((r) => ({
               paymentId: r.paymentId,
               reason: r.reason,
-              reasonLabel: PACK_REFUND_REASON_LABEL[r.reason],
+              reasonLabel: packRefundNote(r),
               refundedAt: r.refundedAt.toISOString(),
               packCredits: r.packCredits,
               creditsRevoked: r.creditsRevoked,

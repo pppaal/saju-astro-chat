@@ -25,7 +25,8 @@ import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import type { Prisma } from '@prisma/client'
 import { BUSINESS_TZ_LABEL, kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
-import { findPackRefunds, PACK_REFUND_REASON_LABEL } from '@/lib/admin/packRefunds'
+import { packRefundNote } from '@/lib/admin/packRefundNote'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 
 export const dynamic = 'force-dynamic'
 
@@ -111,7 +112,7 @@ export const GET = withApiMiddleware(
             stripePaymentId: r.stripePaymentId,
             createdAt: r.createdAt.toISOString(),
             refunded: Boolean(refund),
-            refundReason: refund ? PACK_REFUND_REASON_LABEL[refund.reason] : null,
+            refundReason: refund ? packRefundNote(refund) : null,
           }
         }),
       } as Record<string, unknown>)

@@ -36,7 +36,8 @@ import {
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { liveLotWhere } from '@/lib/credits/lotValidity'
-import { findPackRefunds, PACK_REFUND_REASON_LABEL } from '@/lib/admin/packRefunds'
+import { packRefundNote } from '@/lib/admin/packRefundNote'
+import { findPackRefunds } from '@/lib/admin/packRefunds'
 import { TX_REASON_LABEL } from '@/lib/admin/ledgerLabels'
 import { kstDayKey } from '@/lib/admin/businessDay'
 
@@ -304,9 +305,7 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
               type: 'purchase',
               // 실결제 여부는 source 기본값('purchase') 대신 stripePaymentId 로 판별.
               label: p.stripePaymentId ? '구매' : `보너스(${p.source})`,
-              detail: `+${p.amount} 크레딧${
-                refund ? ` · 환불됨(${PACK_REFUND_REASON_LABEL[refund.reason]})` : ''
-              }`,
+              detail: `+${p.amount} 크레딧${refund ? ` · 환불됨(${packRefundNote(refund)})` : ''}`,
               at: p.createdAt.toISOString(),
             }
           }),
@@ -388,7 +387,7 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
                 createdAt: p.createdAt.toISOString(),
                 stripePaymentId: p.stripePaymentId,
                 refunded: Boolean(refund),
-                refundReason: refund ? PACK_REFUND_REASON_LABEL[refund.reason] : null,
+                refundReason: refund ? packRefundNote(refund) : null,
               }
             }),
           },

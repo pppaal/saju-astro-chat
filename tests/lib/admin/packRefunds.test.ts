@@ -156,6 +156,28 @@ describe('findPackRefunds', () => {
     })
   })
 
+  it('marks a refund that Stripe has not confirmed yet', async () => {
+    const revoke = (sourceRef: string, metadata: unknown, day: string) => ({
+      sourceRef,
+      type: 'REVOKE',
+      reason: 'self_refund',
+      amount: -30,
+      createdAt: at(day),
+      metadata,
+    })
+    vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
+      revoke('pi_wait', { stripeRefund: 'open' }, '2026-12-20T00:00:00Z'),
+      revoke('pi_done', { stripeRefund: 're_1' }, '2026-12-20T00:00:00Z'),
+      revoke('pi_old', null, '2026-12-01T00:00:00Z'),
+    ] as any)
+    vi.mocked(prisma.adminAuditLog.findMany).mockResolvedValue([])
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([])
+    const map = await findPackRefunds({})
+    expect(map.get('pi_wait')?.open).toBe(true)
+    expect(map.get('pi_done')?.open).toBe(false)
+    expect(map.get('pi_old')?.open).toBe(false)
+  })
+
   it('short-circuits on an empty id list', async () => {
     const map = await findPackRefunds({ paymentIds: [] })
     expect(map.size).toBe(0)

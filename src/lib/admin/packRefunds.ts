@@ -56,6 +56,8 @@ export interface PackRefund {
   packCredits: number | null
   /** 원구매 유저. */
   userId: string | null
+  /** 크레딧은 거뒀고, 돈이 나갔는지는 Stripe 답을 기다린다. */
+  open: boolean
   /**
    * 어드민 환불만: 감사 로그에 남은 실제 Stripe 금액(통화의 최소 단위). 통화 칸이
    * 없는 옛 기록은 정산 금액이라 결제 통화와 다를 수 있다.
@@ -144,7 +146,14 @@ export async function findPackRefunds(
           { type: 'GRANT', reason: { in: [...PACK_REFUND_ROLLBACK_REASONS] } },
         ],
       },
-      select: { sourceRef: true, type: true, reason: true, amount: true, createdAt: true },
+      select: {
+        sourceRef: true,
+        type: true,
+        reason: true,
+        amount: true,
+        createdAt: true,
+        metadata: true,
+      },
       orderBy: { createdAt: 'asc' },
     }),
     prisma.bonusCreditPurchase.findMany({
@@ -156,7 +165,14 @@ export async function findPackRefunds(
 
   const tally = new Map<
     string,
-    { revokes: number; rollbacks: number; credits: number; reason?: PackRefundReason; at?: Date }
+    {
+      revokes: number
+      rollbacks: number
+      credits: number
+      reason?: PackRefundReason
+      at?: Date
+      open?: boolean
+    }
   >()
   for (const t of history) {
     if (!t.sourceRef) continue
@@ -166,6 +182,7 @@ export async function findPackRefunds(
       cur.credits += Math.abs(t.amount)
       cur.reason = t.reason
       cur.at = t.createdAt
+      cur.open = field(t.metadata, 'stripeRefund') === 'open'
     } else if (t.type === 'GRANT') {
       cur.rollbacks += 1
       cur.credits -= Math.abs(t.amount)
@@ -184,6 +201,7 @@ export async function findPackRefunds(
       creditsRevoked: Math.max(0, t.credits),
       packCredits: p?.amount ?? null,
       userId: p?.userId ?? null,
+      open: t.open ?? false,
     })
   }
 
@@ -216,6 +234,7 @@ export async function findPackRefunds(
       creditsRevoked: numField(a.metadata, 'creditsRevoked') ?? 0,
       packCredits: p?.amount ?? null,
       userId: p?.userId ?? null,
+      open: false,
       ...(actual ? { actual } : {}),
     })
   }

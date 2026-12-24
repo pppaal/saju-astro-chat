@@ -148,6 +148,15 @@ describe('GET /api/admin/purchases', () => {
     expect(refundedWhere.where.createdAt).toBeDefined()
   })
 
+  it('says that a refund is still being confirmed', async () => {
+    setupAdmin()
+    vi.mocked(findPackRefunds).mockResolvedValueOnce(
+      new Map([['pi_2', { paymentId: 'pi_2', reason: 'admin_refund', open: true }]]) as any
+    )
+    const data = (await (await GET(req('7d'))).json()).data
+    expect(data.purchases[1].refundReason).toBe('관리자 환불, 돈이 나갔는지 확인 중')
+  })
+
   it('applies a createdAt window for 7d', async () => {
     setupAdmin()
     await GET(req('7d'))
