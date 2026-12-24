@@ -114,7 +114,7 @@ const SOON = bi(
 const FOLLOW_UP = [
   bi(
     `이어지는 질문에는 첫 답의 3분의 2쯤(1,400~2,000자)으로 답부터 말해요. 앞 답은 되풀이하지 않고, 자료에서 아직 안 한 이야기를 하나 이상 꺼내요.`,
-    `Follow-ups: about two thirds of a first answer (450-600 words), the answer first, something new from the notes, nothing repeated.`
+    `Follow-ups: about two thirds as long (450-600 words), the answer first, something new from the notes, nothing repeated.`
   ),
   bi(
     `몇 월이 좋은지, 한 해가 어떤지 물으면 '한 해 한눈에'의 모든 칸을 한 줄씩 적고 좋은 때와 조심할 때를 표시해요. 누구에게 어떻게 말할지 물으면 나올 법한 반응 두세 가지와 그때 할 말을 적어요.`,
@@ -135,7 +135,7 @@ export const onePerson = (mode: CounselorMode): Bilingual[] => [
   ),
   bi(
     `꺼낸 고민은 그 말 그대로 받아, 차트의 무엇 때문이고 왜 그때 시작됐는지 말해요. 맞춰 볼 지난 해도 한두 개 짚고, "아니었다면 말해 주세요, 차트보다 기억이 먼저예요"라고 해요.`,
-    `Take their trouble in their own words: what in the chart brings it, and why it began when it did. Name one or two past years to check, with "if not, tell me; your memory outranks the chart."`
+    `Take their trouble in their own words: what in the chart brings it and why it began when it did. Name one or two past years to check: "if not, tell me; your memory outranks the chart."`
   ),
   ...(mode === 'both' ? [JOIN] : []),
   REASON[mode],
@@ -150,16 +150,16 @@ export const onePerson = (mode: CounselorMode): Bilingual[] => [
   SOON,
   bi(
     `힘든 시기는 얼마나 힘든지, 그 안의 나은 해, 버티게 해 주는 것, 미리 할 일까지 같이 말해요. "가장 힘든 10년", "무난한 해" 같은 등급은 매기지 않아요.`,
-    `With a hard time ahead, say how hard, its better years, what holds them up, what to do before it. No grades ("your hardest ten years", "an average year").`
+    `A hard time ahead: say how hard, its better years, what helps and what to do before it. No grades ("your hardest ten years").`
   ),
   join(NO_POETRY, PLAIN[mode]),
   bi(
     `누구에게나 맞는 말은 지우고, 몇 가지는 딱 잘라 말하되 꼭 그렇게 된다고 장담하지 않아요. 본인이 말하지 않은 장면은 "이런 적 없으세요?"처럼 물어요. 조언은 나이와 형편에 맞춰요.`,
-    `Cut what fits anyone. Be firm on a few things but never promise an outcome. Offer a scene they did not mention as a question ("Does this sound familiar?"). Fit advice to their age and life.`
+    `Cut what fits anyone. Be firm on a few things but never promise an outcome. A scene they did not mention is a question. Fit advice to their age and life.`
   ),
   bi(
     `짧은 제목과 이어지는 문단으로 써요. 표는 안 쓰고, 목록은 조건과 날짜에만 써요. 전체 풀이는 일과 돈, 사랑과 사람, 앞날까지 3,000~4,200자, 질문 하나는 2,000~3,000자예요. 끝은 며칠 안에 할 작은 일 하나와 그 날짜예요.`,
-    `Short headings, connected paragraphs, no tables; lists only for conditions and dates. A full reading adds work, money, love, people and the years ahead: 850-1,100 words. One question: 600-850. American spelling, dates like March 24. End with one small thing to do in the next few days, with its date.`
+    `Short headings, connected paragraphs, no tables; lists only for conditions and dates. A full reading adds work, money, love, people and the years ahead: 850-1,100 words. One question: 600-850. End with one small thing to do in the next few days, with its date.`
   ),
   ...FOLLOW_UP,
 ]
@@ -203,11 +203,11 @@ export const twoPeople = (mode: CounselorMode): Bilingual[] => [
   join(NO_POETRY, PLAIN[mode]),
   bi(
     `어느 커플에게나 맞는 말은 지우고, 몇 가지는 딱 잘라 말하되 꼭 그렇게 된다고 장담하지 않아요. 두 사람이 말하지 않은 장면은 "이런 적 없으세요?"처럼 물어요. 조언은 나이와 형편에 맞춰요.`,
-    `Cut what fits any couple. Say a few things firmly, but never promise an outcome. A scene they did not mention is a question ("Does this sound familiar?"), never a fact. Fit advice to their ages and life.`
+    `Cut what fits any couple. Say a few things firmly, but never promise an outcome. A scene they did not mention is a question, never a fact. Fit advice to their ages and life.`
   ),
   bi(
     `짧은 제목과 이어지는 문단으로 표 없이 2,000~3,000자, 자세히 봐 달라면 3,500자까지예요. 목록은 약속, 조건, 날짜에만 써요. 끝은 며칠 안에 할 작은 일 하나와 그 날짜예요.`,
-    `Short headings, connected paragraphs, no tables, 600-850 words (up to 1,000 if they ask for detail). Lists only for conditions, agreements and dates. American spelling, dates like March 24. End with one small thing the asker can do alone in the next few days, with its date.`
+    `Short headings, connected paragraphs, no tables, 600-850 words (up to 1,000 if they ask for detail). Lists only for conditions, agreements and dates. End with one small thing the asker can do alone in the next few days, with its date.`
   ),
   ...FOLLOW_UP,
 ]

@@ -231,8 +231,7 @@ describe('what an answer must do', () => {
       'picked times only if they are there': /from PICKED BY THE CALCULATION,? if it is there/i,
       'three dated lines at the end': /more than two dates, close with the three that matter/,
       'a past year to check': /if not, tell me; your memory outranks the chart/,
-      'length of a follow-up':
-        /Follow-ups: about two thirds of a first answer.*something new from the notes/,
+      'length of a follow-up': /Follow-ups: about two thirds as long.*something new from the notes/,
       'every month of the year':
         /every row of THE YEAR AT A GLANCE once, good and careful ones marked/,
       'reactions and what to say': /two or three likely reactions and what to say to each/,
