@@ -202,14 +202,19 @@ export function buildDataNote(
  * 사주가 켜져 있을 때만 — 점성만 답변에 사주 낱말(대운)을 싣지 않는다. 라우트와 정확도 하네스가
  * 같은 문구를 쓰도록 여기 한 곳에 둔다.
  * 만 18세 미만이면 그 사실을 한 마디 덧붙인다 — 시스템 프롬프트의 '만 18세 미만' 줄이 읽는 말이다.
+ * 세는나이는 적지 않는다: 생일 전과 후에 셈이 다르고, 답은 만 나이로 말한다.
  */
-export function buildAgeLine(age: number, sources: DestinySources, lang: CounselorLang): string {
-  const under18 = age < ADULT_AGE
+export function buildAgeLine(
+  age: number,
+  sources: DestinySources,
+  lang: CounselorLang,
+  under18 = age < ADULT_AGE
+): string {
   // 사실지는 대운이라는 낱말을 쓰지 않는다.
   const daeun = sources.saju && counselorForm() === 'rules'
   return lang === 'en'
     ? `[Age today] ${age} (use as the 'current age' anchor${daeun ? '; do not confuse with daeun start ages' : ''}).${under18 ? ' They are under 18 today.' : ''}`
-    : `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용${daeun ? ', 대운 시작 나이와 혼동 금지' : ''}.${under18 ? ' 오늘 만 18세 미만이다.' : ''}`
+    : `[오늘 기준 만나이] ${age}세 — 현재 나이 앵커로 사용${daeun ? ', 대운 시작 나이와 혼동 금지' : ''}.${under18 ? ' 오늘 만 18세 미만이다.' : ''}`
 }
 
 /**

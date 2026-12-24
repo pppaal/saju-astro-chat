@@ -407,6 +407,7 @@ describe('/api/counselor/realtime POST — 검증', () => {
 describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubEnv('COUNSELOR_FORM', 'rules')
     mockGetServerSession.mockResolvedValue({ user: { id: 'user-A' } })
     mockRateLimit.mockResolvedValue({ allowed: true, headers: new Headers() })
     mockCanUseCredits.mockResolvedValue({ allowed: true })
@@ -423,6 +424,7 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
   })
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllEnvs()
   })
 
   const agePrompt = async (body: Record<string, unknown>) => {
@@ -434,12 +436,12 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
 
   it('서울 출생, LA 에서 봄 → D = 서울 05-15(생일) → 36 (보는 사람 날짜 05-14 는 나이를 안 바꾼다)', async () => {
     const p = await agePrompt({ userTimezone: 'America/Los_Angeles' })
-    expect(p).toContain('[오늘 기준 만나이] 36세 (한국 37세)')
+    expect(p).toContain('[오늘 기준 만나이] 36세 —')
   })
 
   it('서울 출생, 서울에서 봄(D = 05-15, 생일) → 36', async () => {
     const p = await agePrompt({ userTimezone: 'Asia/Seoul' })
-    expect(p).toContain('[오늘 기준 만나이] 36세 (한국 37세)')
+    expect(p).toContain('[오늘 기준 만나이] 36세 —')
   })
 
   it('LA 출생, 서울에서 봄 → D = LA 05-14(생일 전날) → 35 — en', async () => {
@@ -455,7 +457,14 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
 
   it("기기 tz 가 'Etc/Unknown' 이면 무시 → 출생 tz(서울) 기준 → 36 (H7)", async () => {
     const p = await agePrompt({ userTimezone: 'Etc/Unknown' })
-    expect(p).toContain('[오늘 기준 만나이] 36세 (한국 37세)')
+    expect(p).toContain('[오늘 기준 만나이] 36세 —')
+  })
+
+  // 짧은 사실지는 보는 사람의 날짜로 쓴다 — '다음 생일' 줄과 나이가 어긋나지 않게 이 줄도 같은 날을 읽는다.
+  it('짧은 사실지: 서울 출생, LA 에서 봄 → LA 05-14(생일 전날) → 35', async () => {
+    vi.stubEnv('COUNSELOR_FORM', 'sheet')
+    const p = await agePrompt({ userTimezone: 'America/Los_Angeles' })
+    expect(p).toContain('[오늘 기준 만나이] 35세 —')
   })
 
   it('시계는 한 번 — ensureCounselorContext 에 같은 now 를 5번째 인자로 넘긴다', async () => {

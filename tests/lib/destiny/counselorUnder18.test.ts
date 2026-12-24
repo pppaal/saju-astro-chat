@@ -25,7 +25,7 @@ describe('the age line', () => {
       `[Age today] ${age} (use as the 'current age' anchor; do not confuse with daeun start ages).`
     )
     expect(buildAgeLine(age, ASTRO, 'ko')).toBe(
-      `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용.`
+      `[오늘 기준 만나이] ${age}세 — 현재 나이 앵커로 사용.`
     )
   })
 })

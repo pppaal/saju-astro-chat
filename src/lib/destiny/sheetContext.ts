@@ -8,8 +8,8 @@ import type {
 } from '@/lib/destiny/counselorContextCache'
 import { resolveUserTz, type DestinySources } from '@/lib/destiny/counselorRequest'
 import { buildCounselorSheet, sheetBirthStamp } from '@/lib/destiny/counselorSheet'
-import { ymdInTz } from '@/lib/destiny/fullDate'
-import type { SheetPerson } from '@/lib/destiny/sheetRows'
+import { lastAndNextCivilBirthday, ymdInTz } from '@/lib/destiny/fullDate'
+import { sheetYoung, type SheetPerson } from '@/lib/destiny/sheetRows'
 import { sheetFingerprint, sheetKeys, storedSheet } from '@/lib/destiny/sheetStore'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
@@ -39,6 +39,17 @@ export function sheetPersonOf(body: CounselorBirthInput): SheetPerson {
     timeZone,
     latitude: latitude ?? defaultLatitudeFor(timeZone),
     longitude: longitude ?? defaultLongitudeFor(timeZone),
+  }
+}
+
+/** 턴의 나이 줄이 읽는 값 — 사실지의 '다음 생일' 줄과 같은 사람, 같은 오늘(보는 사람의 날짜)에서. */
+export function sheetAge(body: CounselorBirthInput, now: Date): { age: number; under18: boolean } {
+  const person = sheetPersonOf(body)
+  const viewerTimeZone = resolveUserTz(body)
+  const { last } = lastAndNextCivilBirthday(person.birthDate, ymdInTz(now, viewerTimeZone))
+  return {
+    age: Number(last.slice(0, 4)) - Number(person.birthDate.slice(0, 4)),
+    under18: sheetYoung(person, { now, viewerTimeZone }),
   }
 }
 

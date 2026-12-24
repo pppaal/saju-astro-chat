@@ -166,10 +166,10 @@ describe('buildAgeLine', () => {
     expect(buildAgeLine(36, SAJU, 'en')).toContain('daeun')
     expect(buildAgeLine(36, ASTRO, 'en')).toBe("[Age today] 36 (use as the 'current age' anchor).")
     expect(buildAgeLine(36, BOTH, 'ko')).toBe(
-      '[오늘 기준 만나이] 36세 (한국 37세) — 현재 나이 앵커로 사용, 대운 시작 나이와 혼동 금지.'
+      '[오늘 기준 만나이] 36세 — 현재 나이 앵커로 사용, 대운 시작 나이와 혼동 금지.'
     )
     expect(buildAgeLine(36, ASTRO, 'ko')).toBe(
-      '[오늘 기준 만나이] 36세 (한국 37세) — 현재 나이 앵커로 사용.'
+      '[오늘 기준 만나이] 36세 — 현재 나이 앵커로 사용.'
     )
   })
 

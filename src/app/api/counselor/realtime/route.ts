@@ -60,7 +60,7 @@ import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
 import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
-import { sheetPersonOf } from '@/lib/destiny/sheetContext'
+import { sheetAge, sheetPersonOf } from '@/lib/destiny/sheetContext'
 import { buildSheetExtras } from '@/lib/destiny/sheetExtras'
 import { counselorForm } from '@/lib/config/counselorForm'
 import {
@@ -562,10 +562,12 @@ export async function POST(req: NextRequest) {
     // 만나이 앵커 — 상담사 컨텍스트가 보는 그 날짜 D(위에서 한 번 읽은 now 의 출생 tz 민용
     // 날짜)의 기준 순간(counselorDayAnchor — 출생 tz 의 D 정오)에서 출생 tz 기준 만 나이를 잰다.
     // 대운 '(now)' 표시·프로펙션 나이가 같은 순간을 읽으므로 셋이 늘 같은 나이다(G12). tz 해석은
-    // ensureCounselorContext 와 같은 resolver·같은 순서.
+    // ensureCounselorContext 와 같은 resolver·같은 순서. 짧은 사실지는 보는 사람의 날짜로 쓰므로 나이도 그날에서.
     const [aby, abm, abd] = (body.birthDate ?? '').split('-').map(Number)
-    let ageYearsFromBirth: number | null = null
-    if (Number.isFinite(aby) && Number.isFinite(abm) && Number.isFinite(abd)) {
+    const birthKnown = Number.isFinite(aby) && Number.isFinite(abm) && Number.isFinite(abd)
+    const onSheet = sheet && birthKnown ? sheetAge(body, now) : null
+    let ageYearsFromBirth: number | null = onSheet?.age ?? null
+    if (birthKnown && !onSheet) {
       // 상담사 컨텍스트와 같은 출생 타임존 resolver(명시 tz → 출생 좌표의 tz → 기준 존).
       const ageBirthTz = resolveBirthTimezone(
         {
@@ -596,7 +598,9 @@ export async function POST(req: NextRequest) {
     }
     if (typeof ageYearsFromBirth === 'number') {
       // 대운 단서는 사주가 켜져 있을 때만 — 점성만 답변에 사주 낱말(대운)을 싣지 않는다.
-      metaParts.push(buildAgeLine(ageYearsFromBirth, sources, lang === 'en' ? 'en' : 'ko'))
+      metaParts.push(
+        buildAgeLine(ageYearsFromBirth, sources, lang === 'en' ? 'en' : 'ko', onSheet?.under18)
+      )
     }
     const metaLine = metaParts.length ? `${metaParts.join('\n')}\n\n` : ''
     // 이번 질문이 부른 표들 — 태그로 감싸 LLM 이 background data 로 인식.

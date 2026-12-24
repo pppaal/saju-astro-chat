@@ -205,6 +205,25 @@ describeRealEphemeris('the short form of the counselor for one person', () => {
     expect(cachedUserContext).not.toMatch(/husband|wife|\blove\b|marri/i)
   })
 
+  // Born in Seoul, asked from Los Angeles: there it is still the day before the birthday.
+  it.each([
+    ['2000-02-29', '2027-02-28T17:00:00Z', 26, 27],
+    ['2009-01-20', '2027-01-19T17:00:00Z', 17, 18],
+  ])('born %s: the age line and the sheet read the same day', async (birthDate, now, age, next) => {
+    vi.setSystemTime(new Date(now))
+    const { cachedUserContext, userPrompt } = await send('How is my year?', {
+      birthDate,
+      city: 'Seoul',
+      latitude: 37.57,
+      longitude: 126.98,
+      timezone: 'Asia/Seoul',
+      userTimezone: 'America/Los_Angeles',
+    })
+    expect(cachedUserContext).toContain(`turning ${next}.`)
+    expect(userPrompt).toContain(`[Age today] ${age} `)
+    expect(userPrompt.includes('They are under 18 today.')).toBe(age < 18)
+  })
+
   it('a Korean question gets Korean data and a Korean instruction', async () => {
     const sent = await send('이직해도 될까요?', { lang: 'ko' })
     expect(sent.systemPrompt).toContain('사주와 서양 점성술')
