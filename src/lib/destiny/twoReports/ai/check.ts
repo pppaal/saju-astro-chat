@@ -248,10 +248,10 @@ const ANIMAL_DAY: Readonly<Record<AiLang, RegExp>> = {
   en: new RegExp(`\\b(?:an?|the) (${ANIMALS.map(({ en }) => en).join('|')}) day\\b`, 'g'),
   ko: new RegExp(`(?<![가-힣])(${ANIMALS.map(({ ko }) => ko).join('|')})의 날`, 'g'),
 }
-/** The day of birth is no day of the year. */
+/** The day of birth is no day of the year. The words before the animal, `|`, and the words after it. */
 const BIRTH_DAY: Readonly<Record<AiLang, RegExp>> = {
-  en: /\bborn on $|\bbirth ?day (?:is|as|was) $/i,
-  ko: /태어난 (?:날[은이]? )?$/,
+  en: /\bborn (?:on|under) \||\bbirth ?day (?:is|as|was) \||\| (?:person|people|birth)\b/i,
+  ko: /태어난 (?:날[은이]? )?\||\|에? ?태어/,
 }
 
 export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
@@ -322,7 +322,8 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
 
     const animals = new Map<number, RegExpMatchArray[]>()
     for (const found of line.text.matchAll(ANIMAL_DAY[lang])) {
-      if (BIRTH_DAY[lang].test(sentences.around(found.index, found.index)[0])) continue
+      const words = sentences.around(found.index, found.index + found[0].length)
+      if (BIRTH_DAY[lang].test(words.join('|'))) continue
       const n = sentences.at(found.index)
       animals.set(n, [...(animals.get(n) ?? []).slice(0, 1), found])
     }
