@@ -96,8 +96,11 @@ export interface CounselorBirthInput {
  * 합과 충이 어떤 일인지('서로 묶임'이라고만 적었더니 답이 '묶이는 상대'라고 옮겼다),
  * 일지 = 연인 사이를 보는 글자('배우자 자리'였다), 연애의 해 나이는 '만 N세가 되는 해'/'turns N'. 값·날짜·
  * 순서는 v28 과 같다.
+ * v30: 시기 줄마다 원국 관계 뒤에 삶의 영역별 한마디('work: joined x2, close ties: opposed' — 범례의 뜻을
+ * 코드가 옮긴 것)와 그 범례. '해마다' 줄은 관계 글자를 빼고 이 한마디만 적는다. 값·날짜·순서는 v29 와
+ * 같다.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v29'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v30'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -466,7 +469,7 @@ export async function ensureCounselorContext(
   // v23→v24: 시기 줄이 판정 대신 계산된 사실만 싣는다(위 COUNSELOR_CTX_FORMAT_VERSION 주석).
   // v24→v26(v25 는 계산 수정 브랜치의 값): 사실만 싣는 줄과 계산 수정이 함께 든 첫 포맷(위 주석).
   // v26→v27: 생애 마디의 뜻풀이 삭제, 하우스 지나는 순서, 달 줄의 끝날(위 주석).
-  // v27→v28→v29: 이름표만(위 주석).
+  // v27→v28→v29: 이름표만, v29→v30: 삶의 영역별 한마디(위 주석).
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:y${localNow.year}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 

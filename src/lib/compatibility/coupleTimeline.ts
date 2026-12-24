@@ -296,12 +296,16 @@ function halfText(
   n: PeriodNatal | null | undefined,
   p: CouplePillar,
   lang: Lang,
-  o: { age?: string; love: boolean; tail?: readonly string[] }
+  o: { age?: string; love: boolean; wordsOnly?: boolean; tail?: readonly string[] }
 ): string {
   const head = [who, o.age].filter(Boolean).join(' ')
   const tail = (o.tail ?? []).filter(Boolean)
   if (!n || !p.stem || !p.branch) return tail.length ? `${head}: ${tail.join(' · ')}` : head
-  const facts = formatPeriodFacts(n, p.stem, p.branch, lang, { brief: true, love: o.love })
+  const facts = formatPeriodFacts(n, p.stem, p.branch, lang, {
+    brief: true,
+    love: o.love,
+    wordsOnly: o.wordsOnly,
+  })
   const gods = tenGodsPair(n.dayStem, p.stem, p.branch, lang)
   return `${head} (${gods}): ${[facts, ...tail].join(' · ')}`
 }
@@ -355,8 +359,8 @@ const seat =
 
 const INDEX: ReadonlyArray<{ en: string; ko: string; hit: Hit; role?: ElementRole }> = [
   {
-    en: 'with the balancing element (a clash, punishment or break in the same stretch is in its row)',
-    ko: '용신 오행이 든 때(그 안의 충·형·파는 그 줄에)',
+    en: 'with the balancing element (anything opposed in that stretch is in its row)',
+    ko: '용신 오행이 든 때(그 안의 부딪힘은 그 줄에)',
     hit: brings('balancing'),
     role: 'balancing',
   },
@@ -423,6 +427,7 @@ function yearRow(t: CoupleYears, r: CoupleYear, lang: Lang, o: CoupleFormatOptio
     halfText(who, map.period, r, lang, {
       age: lang === 'ko' ? `${y.age}세` : `${y.age}`,
       love: o.love,
+      wordsOnly: true,
       tail: [housesText(y, lang), ...milestonesIn(map, y, lang)],
     })
   const pair = t.a.period && t.b.period ? pairText(r.branch, t.a.period, t.b.period, lang) : ''
@@ -470,8 +475,8 @@ export function formatCoupleYears(t: CoupleYears, lang: Lang, o: CoupleFormatOpt
     const love = o.love ? (ko ? ' · 연애 신호' : ' · love signs') : ''
     out.push(
       ko
-        ? `(사주 해마다 한 줄, 입춘(2월 초)에 바뀜: 간지 | A 의 칸 | B 의 칸. 칸 = 그해 생일에 되는 만 나이 (십성): 그 시기의 오행(천간/지지, 그 사람 차트에서의 역할) · 그 사람 원국 관계${love}${js}${marks}. 그해가 상대의 일주에 하는 일 = 상대 칸의 '일' 관계. 두 일지 = 그해 지지가 두 사람 일지에 함께 하는 일)`
-        : `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = the age that person turns that year (ten gods): its elements (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars${love}${js}${marks}. What the year does to the partner's day pillar = the "day" relation in the partner's part. pair = what its branch does to the two day branches together)`,
+        ? `(사주 해마다 한 줄, 입춘(2월 초)에 바뀜: 간지 | A 의 칸 | B 의 칸. 칸 = 그해 생일에 되는 만 나이 (십성): 그 시기의 오행(천간/지지, 그 사람 차트에서의 역할) · 그 사람 원국 관계${love}${js}${marks}. 그해가 상대의 일주에 하는 일 = 상대 칸의 '가까운 사이'와 '자신'. 두 일지 = 그해 지지가 두 사람 일지에 함께 하는 일)`
+        : `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = the age that person turns that year (ten gods): its elements (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars${love}${js}${marks}. What the year does to the partner's day pillar = "close ties" and "self" in the partner's part. pair = what its branch does to the two day branches together)`,
       ...periodLegendLines(lang, { includeHour: pa.includeHour || pb.includeHour, love: o.love })
     )
     const first = rows[0].a.from

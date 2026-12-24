@@ -69,14 +69,17 @@ export const verdictOf = (line: string): string | null =>
   /\[(?:supportive|mixed|pressing|steady|순함|섞임|버거움|잔잔함)(?::[^\]]*)?\]/.exec(line)?.[0] ??
   null
 
-/** One period's facts (`<elements> · <relations>[ · <love signs>]`), split into its columns. */
+/** One period's facts (`<elements> · <relations>[ · <parts of life>][ · <love signs>]`), split into its columns. */
 export interface PeriodFactsCell {
   /** `Metal balancing/Water rival` · `Fire helper x2` (null when the row has no element column). */
   elements: string | null
   /** The relation tokens (void included), or `no natal relation`. */
   relations: string
+  /** The relations in words, by part of life: `home: lightly opposed, work: joined x2` ('' when none). */
+  areas: string
   loveSigns: string[]
 }
+const AREAS_RE = /^(?:home|work|close ties|self|plans): /
 const EL = '(?:Wood|Fire|Earth|Metal|Water)(?: (?:balancing|helper|burdening|rival|neither))?'
 const ELEMENTS_RE = new RegExp(`^${EL}(?:/${EL}| x2)$`)
 const LOVE_SIGNS_RE =
@@ -99,7 +102,8 @@ export function periodFacts(tail: string): PeriodFactsCell {
     .filter(Boolean)
   const elements = ELEMENTS_RE.test(parts[0] ?? '') ? parts.shift()! : null
   const loveSigns = LOVE_SIGNS_RE.test(parts.at(-1) ?? '') ? parts.pop()!.split(', ') : []
-  return { elements, relations: parts.join(' · '), loveSigns }
+  const areas = AREAS_RE.test(parts.at(-1) ?? '') ? parts.pop()! : ''
+  return { elements, relations: parts.join(' · '), areas, loveSigns }
 }
 const D = `\\d{4}-\\d{2}-\\d{2}`
 const SIGN =
@@ -528,6 +532,8 @@ export interface MonthRow {
   sameAsAnnual?: string
   /** `Metal balancing/Water rival` — the elements it brings with their roles (null on compat rows). */
   elements: string | null
+  /** The relations in words, by part of life. */
+  areas: string
   loveSigns: string[]
   /** The 寅 row's `(Ipchun: the saju year turns; not Lunar New Year)` tag. */
   ipchun: boolean
@@ -672,6 +678,7 @@ export function monthRow(line: string): MonthRow | null {
     relations: facts.elements ? facts.relations : rest,
     voids: [...rest.matchAll(new RegExp(`\\bvoid ([${BRANCHES}])`, 'g'))].map((v) => v[1]),
     elements: facts.elements,
+    areas: facts.areas,
     loveSigns: facts.loveSigns,
     ipchun: IPCHUN_TAG_RE.test(line),
     raw: line.trim(),
@@ -701,6 +708,8 @@ export interface DailyRow {
   relations: string
   voids: string[]
   elements: string | null
+  /** The relations in words, by part of life. */
+  areas: string
   raw: string
 }
 
@@ -723,6 +732,7 @@ export function dailyRow(line: string): DailyRow | null {
     relations: facts.relations,
     voids: [...rest.matchAll(new RegExp(`\\bvoid ([${BRANCHES}])`, 'g'))].map((v) => v[1]),
     elements: facts.elements,
+    areas: facts.areas,
     raw: line.trim(),
   }
 }

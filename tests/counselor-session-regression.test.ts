@@ -98,7 +98,7 @@ describe('궁합상담사 (route.ts) — system prompt + cachedUserContext', () 
 
   it('system prompt 는 운명 상담사와 같은 규칙 글을 쓴다 (#306)', () => {
     expect(route).toMatch(/buildCounselorRules\(COUPLE,/)
-    expect(route).toMatch(/사주와 점성술은 나누지 않고 한 이야기로/)
+    expect(route).toMatch(/사주와 점성술은 한 이야기로/)
     expect(route).toMatch(/Tell saju and astrology as one story/)
   })
 

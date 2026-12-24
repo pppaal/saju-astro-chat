@@ -89,22 +89,22 @@ describeRealEphemeris('life map (real ephemeris)', () => {
       '## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods): its elements (stem/branch, each with its role in this chart) · relations to natal year/month/day/hour · love signs; > = a life milestone (exact date; everyone meets these at about the same age))'
     )
     expect(en).toContain(
-      '\n23~32 2015-04-17~2025-04-16 庚子 (Hurting Officer/Indirect Wealth): Metal balancing/Water rival · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · seat union\n'
+      '\n23~32 2015-04-17~2025-04-16 庚子 (Hurting Officer/Indirect Wealth): Metal balancing/Water rival · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · home: joined, work: lightly opposed, close ties: joined, plans: joined · seat union\n'
     )
     expect(en).toContain(
-      '\n33~42 2025-04-17~2035-04-16 己亥 (Companion/Direct Wealth): Earth neither/Water rival · 亥申 harm year · 亥卯 half-trine month · 亥辰 resentment hour\n'
+      '\n33~42 2025-04-17~2035-04-16 己亥 (Companion/Direct Wealth): Earth neither/Water rival · 亥申 harm year · 亥卯 half-trine month · 亥辰 resentment hour · home: lightly opposed, work: lightly joined, plans: lightly opposed\n'
     )
     expect(en).toContain(
       '\n## YEAR TABLE (saju years from Ipchun, early February; pillar, the age they turn that year, (ten gods); the rest as in LIFE MAP; J/S = natal houses Jupiter/Saturn pass through)\n'
     )
     expect(en).toContain(
-      '\n2027 丁未 35 (Indirect Resource/Companion): Fire helper/Earth neither · 丁壬 combine year · 丁癸 clash month · 未卯 half-trine month · 未丑 clash day · void 未 · seat clash · J5→6 S12\n'
+      '\n2027 丁未 35 (Indirect Resource/Companion): Fire helper/Earth neither · void 未 · home: joined, work: lightly joined + opposed, close ties: opposed · seat clash · J5→6 S12\n'
     )
     expect(en).toContain(
-      '\n2034 甲寅 42 (Direct Officer/Direct Officer): Wood burdening x2 · 寅申 clash year · 甲己 combine day · partner star · J11→12 S3→4\n'
+      '\n2034 甲寅 42 (Direct Officer/Direct Officer): Wood burdening x2 · home: opposed, self: joined · partner star · J11→12 S3→4\n'
     )
     expect(en).toContain(
-      '\n2044 甲子 52 (Direct Officer/Indirect Wealth): Wood burdening/Water rival · 子卯 punishment month · 甲己 combine day · 子丑 union day · 子申辰 trine year,hour (Water) · partner star, seat union · J10→11 S7→8\n'
+      '\n2044 甲子 52 (Direct Officer/Indirect Wealth): Wood burdening/Water rival · home: joined, work: lightly opposed, close ties: joined, self: joined, plans: joined · partner star, seat union · J10→11 S7→8\n'
     )
     expect(en.split('\n').filter((l) => /^\d{4} /.test(l))).toHaveLength(41)
     const VERDICT =
@@ -114,10 +114,10 @@ describeRealEphemeris('life map (real ephemeris)', () => {
 
     const ko = formatLifeMap(map, 'ko')
     expect(ko).toContain(
-      '\n23~32세 2015-04-17~2025-04-16 庚子 (상관/편재): 금(용신)/수(구신) · 子卯 형 월 · 子丑 육합 일 · 子申辰 삼합 년,시 (수) · 일지 합\n'
+      '\n23~32세 2015-04-17~2025-04-16 庚子 (상관/편재): 금(용신)/수(구신) · 子卯 형 월 · 子丑 육합 일 · 子申辰 삼합 년,시 (수) · 집: 이어짐, 하는 일: 약한 부딪힘, 가까운 사이: 이어짐, 계획: 이어짐 · 일지 합\n'
     )
     expect(ko).toContain(
-      '\n2027 丁未 35세 (편인/비견): 화(희신)/토(한신) · 丁壬 합 년 · 丁癸 충 월 · 未卯 반합 월 · 未丑 충 일 · 공망 未 · 일지 충 · 목성5→6 토성12\n'
+      '\n2027 丁未 35세 (편인/비견): 화(희신)/토(한신) · 공망 未 · 집: 이어짐, 하는 일: 가볍게 이어짐 + 맞부딪침, 가까운 사이: 맞부딪침 · 일지 충 · 목성5→6 토성12\n'
     )
     expect(ko).not.toMatch(/순함|섞임|버거움|잔잔함|(연애|일|집|계획)[+±-]/)
   })
@@ -143,14 +143,18 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     expect(iLegend).toBeGreaterThan(iTable)
     const map = await buildLifeMap(MAYA, { now: NOW, sources: BOTH })
     expect(ctx.stable).toContain(formatLifeMap(map, 'en'))
-    // 긴 표는 반합의 빠진 글자 꼬리만 뺀다 — 나머지 사실은 글자까지 같다.
+    // 긴 표는 반합의 빠진 글자 꼬리만 뺀다. 해마다 표는 글자 관계도 빼고 영역별 한마디(와 공망)만 둔다 —
+    // 나머지 사실은 글자까지 같다.
     const noAbsent = (t: string) => t.replace(/ \(\S absent\)/g, '')
     const nowRow = (head: string) =>
       noAbsent(ctx.daily.match(new RegExp(`^  ${head} \\S{2}: (.+)$`, 'm'))?.[1] ?? '-')
     const mapRow = (start: string) => ctx.stable.split('\n').find((l) => l.startsWith(start)) ?? ''
     expect(mapRow('33~42 ')).toContain(`): ${nowRow('decade')}`)
-    expect(mapRow('2026 丙午 34 ')).toContain(`): ${nowRow('annual 2026')} · J`)
-    expect(mapRow('2027 丁未 35 ')).toContain(`): ${nowRow('next annual 2027')} · J`)
+    const words = (row: string) =>
+      row.replace(/ · \S{2,4} [a-z,-]+ (?:year|month|day|hour)\b[^·]*(?= ·)/g, '')
+    expect(mapRow('2026 丙午 34 ')).toContain(`): ${words(nowRow('annual 2026'))} · J`)
+    expect(mapRow('2027 丁未 35 ')).toContain(`): ${words(nowRow('next annual 2027'))} · J`)
+    expect(mapRow('2027 丁未 35 ')).not.toMatch(/combine|clash month|half-trine/)
   })
 
   it('birth time unknown: no houses (said so), no progressed Moon return; daeun and table still there', async () => {
@@ -215,7 +219,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
       '## YEAR DETAIL 2019 (the months that start in 2019; same columns as MONTHS AHEAD)'
     )
     expect(lines[1]).toBe(
-      'annual 己亥 (Companion/Direct Wealth) from 2019-02-03: Earth neither/Water rival · 亥申 harm year · 亥卯 half-trine month (未 absent) · 亥辰 resentment hour'
+      'annual 己亥 (Companion/Direct Wealth) from 2019-02-03: Earth neither/Water rival · 亥申 harm year · 亥卯 half-trine month (未 absent) · 亥辰 resentment hour · home: lightly opposed, work: lightly joined, plans: lightly opposed'
     )
     const rows = lines.slice(2)
     expect(rows).toHaveLength(12)
@@ -228,10 +232,10 @@ describeRealEphemeris('life map (real ephemeris)', () => {
       expect(rows[i].slice(0, 10)).toBe(end.toISOString().slice(0, 10))
     }
     expect(rows).toContain(
-      '2019-05-05~2019-06-04 己巳 (Companion/Direct Resource): Earth neither/Fire helper · 巳申 union,punishment,break year'
+      '2019-05-05~2019-06-04 己巳 (Companion/Direct Resource): Earth neither/Fire helper · 巳申 union,punishment,break year · home: joined + lightly opposed'
     )
     expect(rows).toContain(
-      '2019-12-07~2020-01-04 丙子 (Direct Resource/Indirect Wealth): Fire helper/Water rival · 丙壬 clash year · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · seat union'
+      '2019-12-07~2020-01-04 丙子 (Direct Resource/Indirect Wealth): Fire helper/Water rival · 丙壬 clash year · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · home: joined + opposed, work: lightly opposed, close ties: joined, plans: joined · seat union'
     )
     expect(en).not.toMatch(/\[|supportive|mixed|pressing|steady/)
     expect(
@@ -242,7 +246,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
       '## 그해 달마다 2032 (2032년에 시작하는 달; 칸은 향후 월운과 같음)'
     )
     expect(buildYearDetail(MAYA, 2019, 'ko', NOW)).toContain(
-      '\n2019-06-05~2019-07-06 庚午 (상관/편인): 금(용신)/화(희신) · 午卯 파 월 · 午丑 해,원진 일 · 공망 午 · 도화\n'
+      '\n2019-06-05~2019-07-06 庚午 (상관/편인): 금(용신)/화(희신) · 午卯 파 월 · 午丑 해,원진 일 · 공망 午 · 하는 일: 약한 부딪힘, 가까운 사이: 약한 부딪힘 · 도화\n'
     )
     // 12개월 창: 2026-12-23 에서 2027 은 이미 다 들고, 2026·2019·2031 은 아니다.
     expect(yearCoveredByMonthsAhead(2027, '2026-12-23', 'America/Chicago')).toBe(true)

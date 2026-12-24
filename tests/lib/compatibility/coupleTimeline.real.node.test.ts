@@ -134,7 +134,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     expect(t.rows.map((y) => y.year)).toEqual(Array.from({ length: 41 }, (_, i) => 2016 + i))
     const en = formatCoupleYears(t, 'en', { love: true }).split('\n')
     expect(en.find((l) => l.startsWith('2023 '))).toBe(
-      '2023 癸卯 | A 33 (Hurting Officer/Direct Wealth): Water balancing/Wood rival · 卯午 break year · 卯辰 harm day · 卯未 half-trine hour · J7→8→9→8 S6 | B 35 (Eating God/Indirect Wealth): Water helper/Wood balancing · 癸戊 combine year · 卯辰 harm year,hour · 卯戌 union month · 卯酉 clash day · partner star, seat clash · J4→5→6→5 S3 | pair: 卯酉 clash on the 辰酉 union'
+      '2023 癸卯 | A 33 (Hurting Officer/Direct Wealth): Water balancing/Wood rival · home: lightly opposed, close ties: lightly opposed, plans: lightly joined · J7→8→9→8 S6 | B 35 (Eating God/Indirect Wealth): Water helper/Wood balancing · home: joined + lightly opposed, work: joined, close ties: opposed, plans: lightly opposed · partner star, seat clash · J4→5→6→5 S3 | pair: 卯酉 clash on the 辰酉 union'
     )
     // 한 사람의 칸은 그 사람 혼자의 평생 지도(운명 상담사가 받는 줄)와 글자까지 같다.
     for (const [who, person] of [

@@ -41,7 +41,7 @@ const { natalRef, destinySpec } = await import('./lib/natal')
 const { parseDestiny, lonOfPoint, progressedRange, STEMS, BRANCHES } =
   await import('./lib/parseLeanPlus')
 const saju = await import('./lib/sajuRef')
-const { relationIssues } = await import('./lib/relationRef')
+const { areaIssues, relationIssues } = await import('./lib/relationRef')
 
 const RULER: Record<string, string> = {
   Aries: 'Mars',
@@ -214,6 +214,8 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
         const issues = rows.flatMap(([luck, tail, raw]) =>
           relationIssues(luck, natal, tail).map((i) => `${i}  <- ${raw}`)
         )
+        for (const r of [...d.monthsAhead.filter((x) => !x.sameAsAnnual), ...d.daily])
+          issues.push(...areaIssues(r.pillar, natal, r.areas).map((i) => `${i}  <- ${r.raw}`))
         expect(issues).toEqual([])
       })
 

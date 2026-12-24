@@ -479,8 +479,8 @@ export async function POST(req: NextRequest) {
     const callerName = await getUserDisplayName(context.userId)
     const callerLine = callerName
       ? lang === 'ko'
-        ? `[호출자(질문자)] ${callerName} — 묻는 사람이에요. 둘 중 한 사람이면 그 사람에게 말하고 상대는 이름으로 불러요. 인사로 열지 않아요.\n\n`
-        : `[Caller] ${callerName} — the asker. If they are one of the two, that person is "you" and the other goes by name. Never open with "Hi".\n\n`
+        ? `[호출자(질문자)] ${callerName} — 묻는 사람이에요. 이 사람에게만 말해요. 둘 중 한 사람이면 처음 한 번만 "${callerName} 님"이라고 부르고, 상대는 늘 이름에 "님"을 붙여요. 인사로 열지 않아요.\n\n`
+        : `[Caller] ${callerName} — the asker. Talk only to them. If they are one of the two, they are always "you"; the other always goes by name and is never spoken to. Never open with "Hi".\n\n`
       : ''
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
     // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.

@@ -161,7 +161,11 @@ function rowIssues(c: ReturnType<typeof parseCompat>, rows: readonly Row[]): str
       const gods = tenGods(natal[s].day[0], r.pillar)
       if (half.tenGods !== gods)
         issues.push(`${s}: ten gods ${half.tenGods}, want ${gods} <- ${r.raw}`)
-      for (const i of rel.relationIssues(r.pillar, natal[s], half.relations))
+      for (const i of [
+        // the 41 year rows say the relations only in words, by part of life
+        ...(r.through ? rel.relationIssues(r.pillar, natal[s], half.relations) : []),
+        ...rel.areaIssues(r.pillar, natal[s], half.areas),
+      ])
         issues.push(`${s}: ${i} <- ${r.raw}`)
       if (!half.elements) {
         issues.push(`${s}: no elements <- ${r.raw}`)
@@ -203,22 +207,12 @@ function rowIssues(c: ReturnType<typeof parseCompat>, rows: readonly Row[]): str
 
 /** The rows a glance fact holds for, as spans `first~last` (one row = `first`), from the parsed rows. */
 const GLANCE_FACTS: Record<string, (half: Row['A']) => boolean> = {
-  'with the balancing element (a clash, punishment or break in the same stretch is in its row)': (
-    h
-  ) => elementPair(h.elements!).some((x) => x.role === 'balancing'),
+  'with the balancing element (anything opposed in that stretch is in its row)': (h) =>
+    elementPair(h.elements!).some((x) => x.role === 'balancing'),
   'with the burdening element': (h) => elementPair(h.elements!).some((x) => x.role === 'burdening'),
-  'day branch joined (union or trine)': (h) => onSeat(h, ['union', 'trine']),
-  'day branch clashed': (h) => onSeat(h, ['clash']),
+  'day branch joined (union or trine)': (h) => /close ties: joined/.test(h.areas),
+  'day branch clashed': (h) => /close ties: (?:(?:lightly )?joined \+ )?opposed/.test(h.areas),
 }
-const onSeat = (h: Row['A'], kinds: string[]) =>
-  rel
-    .parseRelationTokens(h.relations)
-    .tokens.some(
-      (t) =>
-        BRANCHES.includes(t.chars[0]) &&
-        t.pillars.includes('day') &&
-        t.kinds.some((k) => kinds.includes(k))
-    )
 function glanceSpans(rows: readonly Row[], test: (r: Row) => boolean): string[][] {
   const out: Row[][] = []
   rows.forEach((r, i) => {
@@ -421,7 +415,10 @@ run('compat render: natal core and saju timing (C1-C4, C7-C9)', () => {
               if (next.startAge !== x.startAge + 10) issues.push(`${s}: ages <- ${next.raw}`)
             }
             if (x.tenGods !== tenGods(natal.day[0], x.pillar)) issues.push(`${s}: gods <- ${x.raw}`)
-            for (const i of rel.relationIssues(x.pillar, natal, x.facts.relations))
+            for (const i of [
+              ...rel.relationIssues(x.pillar, natal, x.facts.relations),
+              ...rel.areaIssues(x.pillar, natal, x.facts.areas),
+            ])
               issues.push(`${s}: ${i} <- ${x.raw}`)
             // 상대의 일주와 맺는 관계 — 일지까지 삼합을 다 이루면 그 삼합의 기둥을 모두 적는다.
             const [trines, pairs] = [true, false].map((want) =>

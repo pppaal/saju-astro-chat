@@ -112,7 +112,7 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
       'Annual 2026 丙午 (Seven Killings/Direct Officer = Officer-Killings Mix) from 2026-02-04 · next 2027 丁未 (Direct Officer/Direct Resource) from 2027-02-04\n'
     )
     expect(daily).toContain(
-      '\n  next annual 2027 丁未: Fire burdening/Earth helper · 未午 union year · 丁癸 clash hour · partner star\n'
+      '\n  next annual 2027 丁未: Fire burdening/Earth helper · 未午 union year · 丁癸 clash hour · home: joined, plans: opposed · partner star\n'
     )
     expect(daily).toContain(
       'saju year turns at Ipchun 2027-02-04 (not Lunar New Year, which is 2027-02-07 on the Korean calendar)'
@@ -137,7 +137,7 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
     expect(line).not.toContain('began today')
     // 다음 월주가 ## MONTHS AHEAD 첫 줄.
     expect(section(daily, '## MONTHS AHEAD').split('\n')[1]).toBe(
-      '2026-12-07~2027-01-04 庚子 (Companion/Hurting Officer): Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour'
+      '2026-12-07~2027-01-04 庚子 (Companion/Hurting Officer): Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour · home: opposed, close ties: lightly joined, plans: lightly opposed'
     )
   })
 
@@ -148,7 +148,7 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
       '세운 2026 丙午 (편관/정관 = 관살혼잡) 2026-02-04부터 · 다음 2027 丁未 (정관/정인) 2027-02-04부터\n'
     )
     expect(daily).toContain(
-      '\n  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 배우자 십성\n'
+      '\n  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 집: 이어짐, 계획: 맞부딪침 · 배우자 십성\n'
     )
     expect(daily).toContain('사주 해는 입춘 2027-02-04에 바뀜 (설날 2027-02-07이 아님)')
     expect(daily).toContain(
@@ -179,10 +179,10 @@ describe('S32 / S34 — now and next: every relation of the current cycle, year 
   it('A: harm · resentment, break, stem clash, half-trine with the absent branch', async () => {
     const { daily } = await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)
     expect(nowNext(daily, 'now and next (columns as in LIFE MAP):')).toEqual([
-      '  decade 丁丑: Fire burdening/Earth helper · 丑午 harm,resentment year · 丑辰 break day · 丁癸 clash hour · 丑未 clash hour · partner star',
-      '  annual 2026 丙午: Fire burdening x2 · 午午 punishment year · 丙辛 combine month · 午未 union hour · partner star',
-      '  next annual 2027 丁未: Fire burdening/Earth helper · 未午 union year · 丁癸 clash hour · partner star',
-      '  month 庚子: Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour',
+      '  decade 丁丑: Fire burdening/Earth helper · 丑午 harm,resentment year · 丑辰 break day · 丁癸 clash hour · 丑未 clash hour · home: lightly opposed, close ties: lightly opposed, plans: opposed x2 · partner star',
+      '  annual 2026 丙午: Fire burdening x2 · 午午 punishment year · 丙辛 combine month · 午未 union hour · home: lightly opposed, work: joined, plans: joined · partner star',
+      '  next annual 2027 丁未: Fire burdening/Earth helper · 未午 union year · 丁癸 clash hour · home: joined, plans: opposed · partner star',
+      '  month 庚子: Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour · home: opposed, close ties: lightly joined, plans: lightly opposed',
     ])
     // 화(化) 미완 같은 원소 개수 추론은 싣지 않는다(doctrine-F7).
     expect(daily).not.toMatch(/may not complete|化미완|미완/)
@@ -194,10 +194,10 @@ describe('S32 / S34 — now and next: every relation of the current cycle, year 
       'daeun now 丙辰 from around 2018-11-11 · next 乙卯 from around 2028-11-10'
     )
     expect(nowNext(daily, 'now and next (columns as in LIFE MAP):')).toEqual([
-      '  decade 丙辰: Fire balancing/Earth rival · 辰辰 punishment year · void 辰',
-      '  annual 2026 丙午: Fire balancing x2 · 午未 union day · seat union',
+      '  decade 丙辰: Fire balancing/Earth rival · 辰辰 punishment year · void 辰 · home: lightly opposed',
+      '  annual 2026 丙午: Fire balancing x2 · 午未 union day · close ties: joined · seat union',
       '  next annual 2027 丁未: Fire balancing/Earth rival · no natal relation',
-      '  month 庚子: Metal burdening/Water helper · 庚乙 combine day · 子未 harm,resentment day · 子辰申 trine year,month (Water) · partner star, peach blossom',
+      '  month 庚子: Metal burdening/Water helper · 庚乙 combine day · 子未 harm,resentment day · 子辰申 trine year,month (Water) · home: joined, work: joined, close ties: lightly opposed, self: joined · partner star, peach blossom',
     ])
     expect(daily).not.toMatch(/\bhour\b/)
   })
@@ -205,16 +205,16 @@ describe('S32 / S34 — now and next: every relation of the current cycle, year 
   it('KO: 해,원진 / 반합(申 없음) / 삼합 / 공망', async () => {
     const a = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
     expect(nowNext(a.daily, '지금과 다음 시기 (칸은 평생 표와 같음):')).toEqual([
-      '  대운 丁丑: 화(기신)/토(희신) · 丑午 해,원진 년 · 丑辰 파 일 · 丁癸 충 시 · 丑未 충 시 · 배우자 십성',
-      '  세운 2026 丙午: 화(기신) x2 · 午午 형 년 · 丙辛 합 월 · 午未 육합 시 · 배우자 십성',
-      '  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 배우자 십성',
-      '  월운 庚子: 금(한신)/수(용신) · 子午 충 년 · 子辰 반합 일 (申 없음) · 子未 해,원진 시',
+      '  대운 丁丑: 화(기신)/토(희신) · 丑午 해,원진 년 · 丑辰 파 일 · 丁癸 충 시 · 丑未 충 시 · 집: 약한 부딪힘, 가까운 사이: 약한 부딪힘, 계획: 맞부딪침 x2 · 배우자 십성',
+      '  세운 2026 丙午: 화(기신) x2 · 午午 형 년 · 丙辛 합 월 · 午未 육합 시 · 집: 약한 부딪힘, 하는 일: 이어짐, 계획: 이어짐 · 배우자 십성',
+      '  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 집: 이어짐, 계획: 맞부딪침 · 배우자 십성',
+      '  월운 庚子: 금(한신)/수(용신) · 子午 충 년 · 子辰 반합 일 (申 없음) · 子未 해,원진 시 · 집: 맞부딪침, 가까운 사이: 가볍게 이어짐, 계획: 약한 부딪힘',
     ])
     expect(a.daily).not.toMatch(/化미완|미완/)
     const c = await buildDestinyContext(C, DEC7, 'ko', undefined, SAJU_ONLY)
     expect(c.daily).toContain('  대운 丙辰: 화(용신)/토(구신) · 辰辰 형 년 · 공망 辰')
     expect(c.daily).toContain(
-      '  월운 庚子: 금(기신)/수(희신) · 庚乙 합 일 · 子未 해,원진 일 · 子辰申 삼합 년,월 (수) · 배우자 십성, 도화'
+      '  월운 庚子: 금(기신)/수(희신) · 庚乙 합 일 · 子未 해,원진 일 · 子辰申 삼합 년,월 (수) · 집: 이어짐, 하는 일: 이어짐, 가까운 사이: 약한 부딪힘, 자신: 이어짐 · 배우자 십성, 도화'
     )
   })
 })
@@ -227,13 +227,13 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
       '## DAILY (14 days · day pillar (ten-gods rel. to day master 庚): elements · relations to natal year/month/day/hour)'
     )
     expect(block).toContain(
-      '2026-12-07 Mon (today) 乙卯 (Direct Wealth/Direct Wealth): Wood rival x2 · 乙庚 combine year,day · 卯午 break year · 乙辛 clash month · 卯辰 harm day · 卯未 half-trine hour (亥 absent)'
+      '2026-12-07 Mon (today) 乙卯 (Direct Wealth/Direct Wealth): Wood rival x2 · 乙庚 combine year,day · 卯午 break year · 乙辛 clash month · 卯辰 harm day · 卯未 half-trine hour (亥 absent) · home: joined + lightly opposed, work: opposed, close ties: lightly opposed, self: joined, plans: lightly joined'
     )
     expect(block).toContain(
-      '2026-12-12 Sat 庚申 (Companion/Companion): Metal neither x2 · 申巳 union,punishment,break month · void 申'
+      '2026-12-12 Sat 庚申 (Companion/Companion): Metal neither x2 · 申巳 union,punishment,break month · void 申 · work: joined + lightly opposed'
     )
     expect(block).toContain(
-      '2026-12-08 Tue (tomorrow) 丙辰 (Seven Killings/Indirect Resource): Fire burdening/Earth helper · 丙辛 combine month · 辰辰 punishment day'
+      '2026-12-08 Tue (tomorrow) 丙辰 (Seven Killings/Indirect Resource): Fire burdening/Earth helper · 丙辛 combine month · 辰辰 punishment day · work: joined, close ties: lightly opposed'
     )
   })
 
@@ -248,11 +248,11 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
       '2026-12-08 Tue (tomorrow) 丙辰 (Hurting Officer/Direct Wealth): Fire balancing/Earth rival · 辰辰 punishment year · void 辰'
     )
     expect(block).toContain(
-      '2026-12-09 Wed 丁巳 (Eating God/Hurting Officer): Fire balancing x2 · 巳申 union,punishment,break month · void 巳'
+      '2026-12-09 Wed 丁巳 (Eating God/Hurting Officer): Fire balancing x2 · 巳申 union,punishment,break month · void 巳 · work: joined + lightly opposed'
     )
     // 시주를 모르면 빠진 지지가 시지에 있을 수도 있다 — "absent" 대신 년/월/일에 없다고만(doctrine-F9).
     expect(block).toContain(
-      '2026-12-07 Mon (today) 乙卯 (Companion/Companion): Wood neither x2 · 卯辰 harm year · 乙庚 combine month · 卯申 resentment month · 卯未 half-trine day (亥 not in year/month/day)'
+      '2026-12-07 Mon (today) 乙卯 (Companion/Companion): Wood neither x2 · 卯辰 harm year · 乙庚 combine month · 卯申 resentment month · 卯未 half-trine day (亥 not in year/month/day) · home: lightly opposed, work: joined + lightly opposed, close ties: lightly joined'
     )
     expect(block).not.toContain('absent')
     const ko = section(
@@ -288,7 +288,7 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
       '2026-12-12 토 庚申 (비견/비견): 금(한신) x2 · 申巳 육합,형,파 월 · 공망 申'
     )
     expect(daily).toContain(
-      '2026-12-13 일 辛酉 (겁재/겁재): 금(한신) x2 · 酉巳 반합 월 (丑 없음) · 酉辰 육합 일 · 공망 酉'
+      '2026-12-13 일 辛酉 (겁재/겁재): 금(한신) x2 · 酉巳 반합 월 (丑 없음) · 酉辰 육합 일 · 공망 酉 · 하는 일: 가볍게 이어짐, 가까운 사이: 이어짐'
     )
   })
 })
@@ -357,7 +357,7 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
     const { daily } = await buildDestinyContext(D, DEC7, 'en', undefined, SAJU_ONLY)
     expect(daily).toContain('· next 2027 丁未 (Seven Killings/Indirect Resource) from 2027-02-04\n')
     expect(daily).toContain(
-      '\n  next annual 2027 丁未: Fire burdening/Earth balancing · 未午 union year · 未子 harm,resentment month,hour\n'
+      '\n  next annual 2027 丁未: Fire burdening/Earth balancing · 未午 union year · 未子 harm,resentment month,hour · home: joined, work: lightly opposed, plans: lightly opposed\n'
     )
     const block = section(daily, '## MONTHS AHEAD').trim().split('\n')
     expect(block[0]).toBe(
@@ -366,11 +366,11 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
     const rows = block.slice(1)
     expect(rows).toHaveLength(11)
     expect(rows[0]).toBe(
-      '2027-01-05~2027-02-03 辛丑 (Companion/Indirect Resource): Metal neither/Earth balancing · 丑午 harm,resentment year · 丑子 union month,hour · 丑未 clash day · seat clash'
+      '2027-01-05~2027-02-03 辛丑 (Companion/Indirect Resource): Metal neither/Earth balancing · 丑午 harm,resentment year · 丑子 union month,hour · 丑未 clash day · home: lightly opposed, work: joined, close ties: opposed, plans: joined · seat clash'
     )
     // 다음 세운이 시작되는 달 = 입춘 — 설날이 아니라고 그 줄에 적는다.
     expect(rows[1]).toBe(
-      '2027-02-04~2027-03-05 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): Water neither/Wood rival · 寅午 half-trine year (戌 absent) · partner star'
+      '2027-02-04~2027-03-05 壬寅 (Hurting Officer/Direct Wealth) (Ipchun: the saju year turns; not Lunar New Year): Water neither/Wood rival · 寅午 half-trine year (戌 absent) · home: lightly joined · partner star'
     )
     expect(rows.filter((r) => r.includes('Ipchun'))).toHaveLength(1)
     // 첫날~끝날 — 끝날은 다음 달이 드는 날의 전날.
@@ -421,7 +421,7 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
       '2027-07-07~2027-08-07 丁未 (식신/편재): 화(용신)/토(구신) · 위 다음 세운 丁未 원국 관계와 같음'
     )
     expect(ko).toContain(
-      '2027-04-05~2027-05-05 甲辰 (겁재/정재): 목(한신)/토(구신) · 辰辰 형 년 · 甲庚 충 월 · 공망 辰'
+      '2027-04-05~2027-05-05 甲辰 (겁재/정재): 목(한신)/토(구신) · 辰辰 형 년 · 甲庚 충 월 · 공망 辰 · 집: 약한 부딪힘, 하는 일: 맞부딪침'
     )
   })
 

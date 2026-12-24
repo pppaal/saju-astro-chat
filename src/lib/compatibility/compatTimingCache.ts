@@ -26,11 +26,13 @@ import type { CompatTimingResult } from './compatTiming'
 // v5→v6: 이름표만 보통 말로('들어오는 오행', '행성'/'planets'); 값은 같다.
 // v6→v7: '들어오는 오행' → '그 시기의 오행', 공망·일지의 뜻, 합·충이 어떤 일인지, 용신·기신 색인 이름, 12월 하순의
 //        '올해'; 값은 같다.
-export const COMPAT_TIMING_FORMAT_VERSION = 'v7'
+// v7→v8: 커플 달마다의 칸에 삶의 영역별 한마디(periodFacts lifeAreaWords); 값은 같다.
+export const COMPAT_TIMING_FORMAT_VERSION = 'v8'
 // v1→v2: 해마다의 목성·토성 하우스를 지나는 순서대로 적는다.
 // v2→v3: 이름표만 보통 말로('들어오는 오행', '용신 오행이 들어옴'); 값은 같다.
 // v3→v4: v7 과 같은 이름표; 나이는 '그해 생일에 되는 나이'; 값은 같다.
-export const COMPAT_YEARS_FORMAT_VERSION = 'v4'
+// v4→v5: v8 과 같은 한마디를 관계 글자 대신 적는다; 값은 같다.
+export const COMPAT_YEARS_FORMAT_VERSION = 'v5'
 const NEGATIVE_TTL_SEC = 60
 
 export interface CompatTimingKeyPerson {

@@ -41,7 +41,13 @@ import {
   transitItems,
   verdictOf,
 } from './lib/parseLeanPlus'
-import { parseRelationTokens, relationIssues, pairKinds, isPunishment } from './lib/relationRef'
+import {
+  areaIssues,
+  parseRelationTokens,
+  relationIssues,
+  pairKinds,
+  isPunishment,
+} from './lib/relationRef'
 import { REPO_ROOT } from './lib/gates'
 
 const DIR = path.join(REPO_ROOT, 'tests/fixtures/counselor/leanplus-excerpts')
@@ -243,7 +249,18 @@ describe('row parsers', () => {
     expect(periodFacts('Fire burdening x2 · no natal relation')).toEqual({
       elements: 'Fire burdening x2',
       relations: 'no natal relation',
+      areas: '',
       loveSigns: [],
+    })
+    expect(
+      periodFacts(
+        'Wood neither x2 · 甲己 combine month · work: joined x2, plans: opposed · peach blossom'
+      )
+    ).toEqual({
+      elements: 'Wood neither x2',
+      relations: '甲己 combine month',
+      areas: 'work: joined x2, plans: opposed',
+      loveSigns: ['peach blossom'],
     })
     // an engine verdict tail is found, so the live checks can assert that no row has one
     expect(verdictOf('2027-01-05 辛丑 (…): [mixed: pressure in work] 丑午 harm year')).toBe(
@@ -326,6 +343,18 @@ describe('relationRef (textbook tables)', () => {
     expect(relationIssues('丁未', natal, '未午 union year')).toEqual([
       'missing 丁癸 clash hour (luck 丁未)',
     ])
+  })
+
+  it('writes the parts of life again from the pillars, and flags a joined pillar called opposed', () => {
+    const natal = { year: '甲戌', month: '庚午', day: '乙丑', hour: null }
+    const words = 'home: lightly opposed, work: joined x2, close ties: opposed'
+    expect(areaIssues('乙未', natal, words)).toEqual([])
+    expect(areaIssues('乙未', natal, words.replace('joined x2', 'opposed'))).toHaveLength(1)
+    // a full trine joins every pillar in it; two of the three only lightly
+    const trine = { year: '壬申', month: '癸卯', day: '己丑', hour: '戊辰' }
+    const day = 'work: lightly opposed, close ties: joined, self: joined'
+    expect(areaIssues('甲子', trine, `home: joined, ${day}, plans: joined`)).toEqual([])
+    expect(areaIssues('甲子', { ...trine, hour: null }, `home: lightly joined, ${day}`)).toEqual([])
   })
 })
 
@@ -483,6 +512,7 @@ describe('couple rows: one half of facts per person', () => {
     })
     expect(r.A).toEqual({
       age: null,
+      areas: '',
       tenGods: 'Hurting Officer/Direct Wealth',
       elements: 'Water balancing/Wood rival',
       relations: '卯午 break year · 卯辰 harm day',

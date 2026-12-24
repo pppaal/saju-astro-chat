@@ -147,7 +147,7 @@ describe('formatCoupleYears', () => {
     const lines = formatCoupleYears(table(2028, 2030), 'en', LOVE).split('\n')
     expect(lines[0]).toBe('== COUPLE YEARS ==')
     expect(lines[1]).toBe(
-      `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = the age that person turns that year (ten gods): its elements (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars · love signs. What the year does to the partner's day pillar = the "day" relation in the partner's part. pair = what its branch does to the two day branches together)`
+      `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = the age that person turns that year (ten gods): its elements (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars · love signs. What the year does to the partner's day pillar = "close ties" and "self" in the partner's part. pair = what its branch does to the two day branches together)`
     )
     expect(lines.slice(2, 6).map((l) => l.split(':')[0])).toEqual([
       '- ten gods',
@@ -156,9 +156,9 @@ describe('formatCoupleYears', () => {
       '- love signs',
     ])
     expect(lines.slice(6, 9)).toEqual([
-      '2028 戊申 | A 38 (Indirect Resource/Companion): Earth helper/Metal neither · 申巳 union,punishment,break month · 戊癸 combine hour · void 申 | B 40 (Direct Resource/Rob Wealth): Earth burdening/Metal rival · no natal relation',
-      '2029 己酉 | A 39 (Direct Resource/Rob Wealth): Earth helper/Metal neither · 酉巳 half-trine month · 酉辰 union day · void 酉 · seat union, peach blossom | B 41 (Indirect Resource/Companion): Earth burdening/Metal rival · 酉辰 union year,hour · 酉戌 harm month · 酉酉 punishment day',
-      '2030 庚戌 | A 40 (Companion/Indirect Resource): Metal neither/Earth helper · 戌午 half-trine year · 戌巳 resentment month · 戌辰 clash day · 戌未 punishment,break hour · seat clash | B 42 (Rob Wealth/Direct Resource): Metal rival/Earth burdening · 戌辰 clash year,hour · 戌酉 harm day | pair: 戌辰 clash on the 辰酉 union',
+      '2028 戊申 | A 38 (Indirect Resource/Companion): Earth helper/Metal neither · void 申 · work: joined + lightly opposed, plans: joined | B 40 (Direct Resource/Rob Wealth): Earth burdening/Metal rival · no natal relation',
+      '2029 己酉 | A 39 (Direct Resource/Rob Wealth): Earth helper/Metal neither · void 酉 · work: lightly joined, close ties: joined · seat union, peach blossom | B 41 (Indirect Resource/Companion): Earth burdening/Metal rival · home: joined, work: lightly opposed, close ties: lightly opposed, plans: joined',
+      '2030 庚戌 | A 40 (Companion/Indirect Resource): Metal neither/Earth helper · home: lightly joined, work: lightly opposed, close ties: opposed, plans: lightly opposed · seat clash | B 42 (Rob Wealth/Direct Resource): Metal rival/Earth burdening · home: opposed, close ties: lightly opposed, plans: opposed | pair: 戌辰 clash on the 辰酉 union',
     ])
   })
 
@@ -166,7 +166,7 @@ describe('formatCoupleYears', () => {
     const ko = formatCoupleYears(table(2028, 2030), 'ko', LOVE).split('\n')
     expect(ko[0]).toBe('== 커플 해마다 ==')
     expect(ko).toContain(
-      '2030 庚戌 | A 40세 (비견/편인): 금(한신)/토(희신) · 戌午 반합 년 · 戌巳 원진 월 · 戌辰 충 일 · 戌未 형,파 시 · 일지 충 | B 42세 (겁재/정인): 금(구신)/토(기신) · 戌辰 충 년,시 · 戌酉 해 일 | 두 일지: 辰酉 육합에 戌辰 충'
+      '2030 庚戌 | A 40세 (비견/편인): 금(한신)/토(희신) · 집: 가볍게 이어짐, 하는 일: 약한 부딪힘, 가까운 사이: 맞부딪침, 계획: 약한 부딪힘 · 일지 충 | B 42세 (겁재/정인): 금(구신)/토(기신) · 집: 맞부딪침, 가까운 사이: 약한 부딪힘, 계획: 맞부딪침 | 두 일지: 辰酉 육합에 戌辰 충'
     )
     expect(ko.join('\n')).not.toMatch(/\b(?:clash|union|helper|pair)\b/)
   })
@@ -180,7 +180,7 @@ describe('formatCoupleYears', () => {
     const lines = formatCoupleYears(table(2026, 2037), 'en', LOVE).split('\n')
     // 庚(A): 수 용신 · 화 기신, 辛(B): 목 용신 · 토 기신 — 병오·정미(화)·병진·정사(화), 무신~경술(토)…
     expect(lines.filter((l) => l.startsWith('at a glance'))).toEqual([
-      'at a glance · with the balancing element (a clash, punishment or break in the same stretch is in its row): A 2031~2033 · B 2034~2035',
+      'at a glance · with the balancing element (anything opposed in that stretch is in its row): A 2031~2033 · B 2034~2035',
       'at a glance · with the burdening element: A 2026~2027, 2036~2037 · B 2027~2030, 2033, 2036 · both 2027, 2036',
       'at a glance · day branch joined (union or trine): A 2029 · B 2036',
       'at a glance · day branch clashed: A 2030 · B 2035',
@@ -198,7 +198,7 @@ describe('formatCoupleYears', () => {
         .split('\n')
         .filter((l) => /^(?:at a glance|한눈에)/.test(l))
     expect(glance('en')).toEqual([
-      'at a glance · with the balancing element (a clash, punishment or break in the same stretch is in its row): A 2031~2033 · B 2034~2035',
+      'at a glance · with the balancing element (anything opposed in that stretch is in its row): A 2031~2033 · B 2034~2035',
       'at a glance · with the burdening element: A 2026~2027, 2036~2037 · B none (this chart has no burdening element)',
       'at a glance · day branch joined (union or trine): A 2029 · B 2036',
       'at a glance · day branch clashed: A 2030 · B 2035',
@@ -255,9 +255,9 @@ describe('formatCoupleYears', () => {
     const at = lines.findIndex((l) => l.startsWith('ten-year cycles'))
     // 표가 닿지 않는 옛 대운(戊寅)은 뺀다.
     expect(lines.slice(at + 1, at + 5)).toEqual([
-      'A 33~42 2023-09-13~2033-09-12 丁丑 (Direct Officer/Direct Resource): Fire burdening/Earth helper · 丑午 harm,resentment year · 丑辰 break day · 丁癸 clash hour · 丑未 clash hour · partner star · to B 丑酉 half-trine day',
-      'A 43~52 2033-09-13~2043-09-12 丙子 (Seven Killings/Hurting Officer): Fire burdening/Water balancing · 子午 clash year · 丙辛 combine month · 子辰 half-trine day · 子未 harm,resentment hour · partner star · to B 丙辛 combine day, 子酉 break day',
-      'B 31~40 2020-05-16~2030-05-16 丙寅 (Direct Officer/Direct Wealth): Fire neither/Wood balancing · 丙壬 clash month,hour · 丙辛 combine day · 寅酉 resentment day · partner star',
+      'A 33~42 2023-09-13~2033-09-12 丁丑 (Direct Officer/Direct Resource): Fire burdening/Earth helper · 丑午 harm,resentment year · 丑辰 break day · 丁癸 clash hour · 丑未 clash hour · home: lightly opposed, close ties: lightly opposed, plans: opposed x2 · partner star · to B 丑酉 half-trine day',
+      'A 43~52 2033-09-13~2043-09-12 丙子 (Seven Killings/Hurting Officer): Fire burdening/Water balancing · 子午 clash year · 丙辛 combine month · 子辰 half-trine day · 子未 harm,resentment hour · home: opposed, work: joined, close ties: lightly joined, plans: lightly opposed · partner star · to B 丙辛 combine day, 子酉 break day',
+      'B 31~40 2020-05-16~2030-05-16 丙寅 (Direct Officer/Direct Wealth): Fire neither/Wood balancing · 丙壬 clash month,hour · 丙辛 combine day · 寅酉 resentment day · work: opposed, close ties: lightly opposed, self: joined, plans: opposed · partner star',
       'years:',
     ])
     const ko = formatCoupleYears(t, 'ko', LOVE)
@@ -295,7 +295,7 @@ describe('formatCoupleYears', () => {
   it('friends and family: no love signs, no love-sign legend', () => {
     const en = formatCoupleYears(table(2028, 2030), 'en', { love: false })
     expect(en).not.toMatch(/partner star|seat union|seat clash|peach blossom|love signs/)
-    expect(en).toContain('酉辰 union day')
+    expect(en).toContain('close ties: joined')
   })
 
   it('no rows, no block', () => {
@@ -454,14 +454,14 @@ describe('COUPLE MONTHS / COUPLE YEAR DETAIL', () => {
       "parts as in COUPLE YEARS. planets = slow planets exact that month to that person's Sun"
     )
     expect(lines[2]).toBe(
-      '2026-12-06~2027-01-04 庚子 (now) | A (Companion/Hurting Officer): Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day · 子未 harm,resentment hour | B (Rob Wealth/Eating God): Metal rival/Water helper · 子辰 half-trine year,hour · 子酉 break day · void 子'
+      '2026-12-06~2027-01-04 庚子 (now) | A (Companion/Hurting Officer): Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day · 子未 harm,resentment hour · home: opposed, close ties: lightly joined, plans: lightly opposed | B (Rob Wealth/Eating God): Metal rival/Water helper · 子辰 half-trine year,hour · 子酉 break day · void 子 · home: lightly joined, close ties: lightly opposed, plans: lightly joined'
     )
     expect(lines[4]).toMatch(
       /^2027-02-04~2027-03-05 壬寅 \| A .+ · planets Saturn \[conjunction\] Venus 2027-03-01 \| B .+ · partner star · planets Saturn \[conjunction\] Venus 2027-03-01 R$/
     )
     expect(lines[5]).toMatch(/ \| pair: 卯酉 clash on the 辰酉 union$/)
     expect(lines).toContain(
-      'at a glance · with the balancing element (a clash, punishment or break in the same stretch is in its row): A 2026-12-06~2027-01-04, 2027-02-04~2027-04-04 · B 2027-02-04~2027-04-04 · both 2027-02-04~2027-04-04'
+      'at a glance · with the balancing element (anything opposed in that stretch is in its row): A 2026-12-06~2027-01-04, 2027-02-04~2027-04-04 · B 2027-02-04~2027-04-04 · both 2027-02-04~2027-04-04'
     )
     expect(lines).toContain('at a glance · day branch clashed: A none · B 2027-03-06~2027-04-04')
     expect(lines.join('\n')).not.toMatch(JUDGED)

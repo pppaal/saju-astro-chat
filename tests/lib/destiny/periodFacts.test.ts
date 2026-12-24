@@ -9,6 +9,7 @@ import {
   formatElements,
   formatPeriodFacts,
   isPartnerSign,
+  lifeAreaWords,
   loveSignsOf,
   natalPillarsLabel,
   periodRelations,
@@ -112,10 +113,10 @@ describe('loveSignsOf — partner star, seat union, seat clash, peach blossom', 
 describe('formatPeriodFacts — one row: elements · relations · love signs', () => {
   it('EN and KO', () => {
     expect(formatPeriodFacts(NATAL, '己', '酉', 'en')).toBe(
-      'Earth helper/Metal neither · 酉巳 half-trine month (丑 absent) · 酉辰 union day · void 酉 · seat union, peach blossom'
+      'Earth helper/Metal neither · 酉巳 half-trine month (丑 absent) · 酉辰 union day · void 酉 · work: lightly joined, close ties: joined · seat union, peach blossom'
     )
     expect(formatPeriodFacts(NATAL, '己', '酉', 'ko')).toBe(
-      '토(희신)/금(한신) · 酉巳 반합 월 (丑 없음) · 酉辰 육합 일 · 공망 酉 · 일지 합, 도화'
+      '토(희신)/금(한신) · 酉巳 반합 월 (丑 없음) · 酉辰 육합 일 · 공망 酉 · 하는 일: 가볍게 이어짐, 가까운 사이: 이어짐 · 일지 합, 도화'
     )
     expect(formatPeriodFacts(NATAL, '己', '巳', 'en', { love: false })).toBe(
       'Earth helper/Fire burdening · no natal relation'
@@ -123,10 +124,10 @@ describe('formatPeriodFacts — one row: elements · relations · love signs', (
   })
   it('options: brief drops the absent tail, love off drops the signs, relations are replaced', () => {
     expect(formatPeriodFacts(NATAL, '己', '酉', 'en', { brief: true, love: false })).toBe(
-      'Earth helper/Metal neither · 酉巳 half-trine month · 酉辰 union day · void 酉'
+      'Earth helper/Metal neither · 酉巳 half-trine month · 酉辰 union day · void 酉 · work: lightly joined, close ties: joined'
     )
     expect(formatPeriodFacts(NATAL, '丁', '未', 'en', { relations: 'same as above' })).toBe(
-      'Fire burdening/Earth helper · same as above · partner star'
+      'Fire burdening/Earth helper · same as above · home: joined, plans: opposed · partner star'
     )
   })
   it('birth time unknown: no hour relation, and the absent branch is not claimed', () => {
@@ -138,6 +139,42 @@ describe('formatPeriodFacts — one row: elements · relations · love signs', (
     )
     expect(natalPillarsLabel(false, 'en')).toBe('year/month/day')
     expect(natalPillarsLabel(true, 'ko')).toBe('년/월/일/시')
+  })
+})
+
+describe('lifeAreaWords — what a row does to each part of life, so nobody has to work it out from the letters', () => {
+  const words = (n: PeriodNatal, stem: string, branch: string, l: 'en' | 'ko' = 'en') =>
+    lifeAreaWords(periodRelations(n, stem, branch), l)
+  const natal = (year: string, month: string, day: string): PeriodNatal => {
+    const p = (x: string) => ({ stem: x[0], branch: x[1] })
+    return {
+      ...NO_HOUR,
+      dayStem: day[0],
+      dayBranch: day[1],
+      pillars: { year: p(year), month: p(month), day: p(day), time: null },
+      voidBranches: [],
+    }
+  }
+
+  it('a work pillar joined twice is never called hit; opposed twice says so', () => {
+    // 답이 '직장에서 부딪힌다'고 잘못 읽었던 두 줄 — 월주에는 합만 있다.
+    const a = natal('甲戌', '庚午', '乙丑')
+    expect(words(a, '乙', '未')).toBe('home: lightly opposed, work: joined x2, close ties: opposed')
+    const b = natal('丙寅', '己亥', '癸未')
+    expect(words(b, '甲', '寅')).toBe('work: joined x2 + lightly opposed')
+    expect(words(b, '甲', '寅', 'ko')).toBe('하는 일: 이어짐 x2 + 약한 부딪힘')
+    // 월주의 두 글자가 다 충 — 답이 빠뜨렸던 가장 힘든 달.
+    const c = natal('壬申', '庚戌', '丙子')
+    expect(words(c, '甲', '辰')).toContain('work: opposed x2')
+    expect(words(c, '甲', '辰', 'ko')).toContain('하는 일: 맞부딪침 x2')
+  })
+
+  it('the day stem is the person, the day branch the people close to them; nothing touched, nothing said', () => {
+    expect(words(NATAL, '甲', '戌')).toBe(
+      'home: lightly joined + opposed, work: lightly opposed, close ties: opposed, self: opposed, plans: lightly opposed'
+    )
+    expect(words(NATAL, '己', '巳')).toBe('')
+    expect(formatPeriodFacts(NATAL, '己', '巳', 'en')).not.toMatch(/: /)
   })
 })
 

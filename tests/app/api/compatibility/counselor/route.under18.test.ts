@@ -140,7 +140,9 @@ describe('couple counselor route with somebody under 18', () => {
     expect(data).not.toMatch(/VERDICT|spouse|LOVE YEARS|love signs/)
     expect(turn).toContain('COUPLE YEAR DETAIL 2029')
     expect(turn).not.toMatch(/partner star|seat union|peach blossom/)
-    expect(system).toContain('someone is under 18: no romance, marriage or looks')
+    expect(system).toContain(
+      'anyone is under 18: no romance, marriage, bodies or looks, no secret or private meetings'
+    )
     expect(system.endsWith(buildRelationToneBlock('friend', 'en'))).toBe(true)
   })
 

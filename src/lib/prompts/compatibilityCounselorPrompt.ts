@@ -44,10 +44,7 @@ const COUPLE: CounselorPart = {
   own: {
     both: [
       PAIR,
-      bi(
-        `사주와 점성술은 나누지 않고 한 이야기로 말해요.`,
-        `Tell saju and astrology as one story, not two halves.`
-      ),
+      bi(`사주와 점성술은 한 이야기로 말해요.`, `Tell saju and astrology as one story.`),
     ],
     saju: [
       PAIR,

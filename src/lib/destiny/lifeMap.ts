@@ -408,8 +408,8 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
   const out: string[] = []
   const astroMarks = map.sources.astro && map.houses === 'ok'
   // 대운·세운 한 칸 — '(십성): 그 시기의 오행 · 원국 관계 · 연애 신호'.
-  const facts = (n: PeriodNatal, stem: string, branch: string) =>
-    `(${tenGodsPair(n.dayStem, stem, branch, locale)}): ${formatPeriodFacts(n, stem, branch, locale, { brief: true })}`
+  const facts = (n: PeriodNatal, stem: string, branch: string, wordsOnly = false) =>
+    `(${tenGodsPair(n.dayStem, stem, branch, locale)}): ${formatPeriodFacts(n, stem, branch, locale, { brief: true, wordsOnly })}`
   if (period && map.cycles.length) {
     const ms = map.sources.astro
       ? ko
@@ -472,7 +472,7 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
       const h = housesText(y, locale)
       out.push(
         period && y.stem && y.branch
-          ? `${y.year} ${y.stem}${y.branch} ${age} ${facts(period, y.stem, y.branch)}${h ? ` · ${h}` : ''}`
+          ? `${y.year} ${y.stem}${y.branch} ${age} ${facts(period, y.stem, y.branch, true)}${h ? ` · ${h}` : ''}`
           : `${y.year} ${age}${h ? ` ${h}` : ''}`
       )
     }

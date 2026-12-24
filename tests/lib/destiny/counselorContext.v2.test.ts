@@ -55,7 +55,7 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       '- elements: "Metal balancing/Water rival" = the element of the stem, then of the branch ("x2" = both), with its role in this chart: balancing = the yongsin, the one element it needs most; helper = the second one that does it good; burdening = weighs on it; rival = adds to that weight; neither = no role.'
     )
     expect(legend).toContain(
-      '- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched (year = home and family, month = work, day = love and closest ties, or their own pace for the day stem, hour = plans and creative work). combine, union, trine, half-trine (two of a trine\'s three: lightly) = joined (doing something together, or being tied to it); clash = opposed (an argument, a change of plan); break, punishment, harm, resentment = a smaller clash; void = its branch is in the day pillar\'s void pair (for preparing and finishing, not for starting).'
+      '- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched. The words after them say it by part of life: home (year pillar: home and family), work (month), close ties (day branch, love too), self (day stem), plans (hour: plans and creative work). joined (combine, union, trine; half-trine only lightly) = doing something together, or being tied to it; opposed (clash) = an argument, a change of plan; lightly opposed (break, punishment, harm, resentment) = the same but smaller; x2 = stem and branch both. Year rows give only these words. void = its branch is in the day pillar\'s void pair (for preparing and finishing, not for starting).'
     )
     expect(legend).toContain(
       '- love signs: partner star = a ten god that stands for a partner; seat union/seat clash = the branch joins/clashes with the day branch, which is read for life with a partner; peach blossom = attraction. They count from age 18; skip them before that.'
@@ -91,7 +91,7 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       "- 그 시기의 오행: '금(용신)/수(구신)' = 그 시기 천간, 지지의 오행('x2' = 둘이 같음)과 이 차트에서의 역할: 용신 = 이 차트에 가장 필요한 오행 하나, 희신 = 그다음으로 이 차트를 돕는 오행, 기신 = 짐이 되는 오행, 구신 = 그 짐을 보태는 오행, 한신 = 어느 쪽도 아님."
     )
     expect(legend).toContain(
-      "- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥(년 = 집과 가족, 월 = 일, 일 = 연애와 가까운 사이, 일간이면 나 자신, 시 = 계획과 창작). 합·육합·삼합·반합(삼합 셋 중 둘: 가볍게) = 이어짐(무언가를 함께 하거나 거기에 매이는 일), 충 = 맞부딪침(말다툼, 계획이 바뀌는 일), 파·형·해·원진 = 충보다 약한 부딪힘, 공망 = 지지가 일주 공망에 듦(새로 시작하기보다 준비와 마무리)."
+      "- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥. 그 뒤의 말은 그것을 삶의 영역으로 적은 것: 집(년 — 집과 가족), 하는 일(월), 가까운 사이(일지 — 연애도), 자신(일간), 계획(시 — 계획과 창작). 이어짐(합·육합·삼합, 반합은 가볍게) = 무언가를 함께 하거나 거기에 매이는 일, 맞부딪침(충) = 말다툼, 계획이 바뀌는 일, 약한 부딪힘(파·형·해·원진) = 충보다 작은 것, x2 = 천간과 지지가 함께. 해마다 줄은 이 말로만 적음. 공망 = 지지가 일주 공망에 듦(새로 시작하기보다 준비와 마무리)."
     )
     expect(legend).toContain(
       '- 연애 신호: 배우자 십성 = 짝을 뜻하는 십성, 일지 합/일지 충 = 지지가 연인 사이를 보는 일지와 합/충, 도화 = 끌림. 만 18세부터 읽고, 그 전 나이에서는 건너뛴다.'
@@ -256,10 +256,10 @@ describe('the engine writes the facts of now and next, and an index by part of l
     expect(en.daily).toContain(
       [
         'now and next (columns as in LIFE MAP):',
-        '  decade 丁丑: Fire burdening/Earth helper · 丑午 harm,resentment year · 丑辰 break day · 丁癸 clash hour · 丑未 clash hour · partner star',
-        '  annual 2026 丙午: Fire burdening x2 · 午午 punishment year · 丙辛 combine month · 午未 union hour · partner star',
-        '  next annual 2027 丁未: Fire burdening/Earth helper · 未午 union year · 丁癸 clash hour · partner star',
-        '  month 庚子: Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour',
+        '  decade 丁丑: Fire burdening/Earth helper · 丑午 harm,resentment year · 丑辰 break day · 丁癸 clash hour · 丑未 clash hour · home: lightly opposed, close ties: lightly opposed, plans: opposed x2 · partner star',
+        '  annual 2026 丙午: Fire burdening x2 · 午午 punishment year · 丙辛 combine month · 午未 union hour · home: lightly opposed, work: joined, plans: joined · partner star',
+        '  next annual 2027 丁未: Fire burdening/Earth helper · 未午 union year · 丁癸 clash hour · home: joined, plans: opposed · partner star',
+        '  month 庚子: Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day (申 absent) · 子未 harm,resentment hour · home: opposed, close ties: lightly joined, plans: lightly opposed',
       ].join('\n')
     )
     expect(en.stable).toMatch(
@@ -269,10 +269,10 @@ describe('the engine writes the facts of now and next, and an index by part of l
     expect(ko.daily).toContain(
       [
         '지금과 다음 시기 (칸은 평생 표와 같음):',
-        '  대운 丁丑: 화(기신)/토(희신) · 丑午 해,원진 년 · 丑辰 파 일 · 丁癸 충 시 · 丑未 충 시 · 배우자 십성',
-        '  세운 2026 丙午: 화(기신) x2 · 午午 형 년 · 丙辛 합 월 · 午未 육합 시 · 배우자 십성',
-        '  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 배우자 십성',
-        '  월운 庚子: 금(한신)/수(용신) · 子午 충 년 · 子辰 반합 일 (申 없음) · 子未 해,원진 시',
+        '  대운 丁丑: 화(기신)/토(희신) · 丑午 해,원진 년 · 丑辰 파 일 · 丁癸 충 시 · 丑未 충 시 · 집: 약한 부딪힘, 가까운 사이: 약한 부딪힘, 계획: 맞부딪침 x2 · 배우자 십성',
+        '  세운 2026 丙午: 화(기신) x2 · 午午 형 년 · 丙辛 합 월 · 午未 육합 시 · 집: 약한 부딪힘, 하는 일: 이어짐, 계획: 이어짐 · 배우자 십성',
+        '  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 집: 이어짐, 계획: 맞부딪침 · 배우자 십성',
+        '  월운 庚子: 금(한신)/수(용신) · 子午 충 년 · 子辰 반합 일 (申 없음) · 子未 해,원진 시 · 집: 맞부딪침, 가까운 사이: 가볍게 이어짐, 계획: 약한 부딪힘',
       ].join('\n')
     )
     expect(ko.stable).toContain(' · 초여름생(월지 巳)')

@@ -165,10 +165,10 @@ describeRealEphemeris('couple data with somebody under 18', () => {
 
   it('the day pillar stands for love only between two adults who read love', async () => {
     const legend = async (b: string, relation: string) =>
-      (await data('1984-08-17', b, 'en', { relation })).match(/day = [a-z ]+/)?.[0]
-    expect(await legend('1986-05-02', 'lover')).toBe('day = love and closest ties')
-    expect(await legend('1986-05-02', 'family')).toBe('day = closest ties')
-    expect(await legend('2011-05-02', 'lover')).toBe('day = closest ties')
+      (await data('1984-08-17', b, 'en', { relation })).match(/close ties \([a-z, ]+\)/)?.[0]
+    expect(await legend('1986-05-02', 'lover')).toBe('close ties (day branch, love too)')
+    expect(await legend('1986-05-02', 'family')).toBe('close ties (day branch)')
+    expect(await legend('2011-05-02', 'lover')).toBe('close ties (day branch)')
   }, 60_000)
 
   it('the tables for a named year and a named month carry no love signs either', async () => {
