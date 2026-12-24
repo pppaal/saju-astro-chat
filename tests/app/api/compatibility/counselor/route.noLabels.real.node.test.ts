@@ -49,6 +49,13 @@ vi.mock('@/lib/api/idempotency', () => ({
   })),
   idemContentTag: (t: string) => `tag:${t.length}`,
 }))
+// 장부도 비어 있다 — 앞선 턴이 없는 첫 질문이다.
+vi.mock('@/lib/db/prisma', () => ({
+  prisma: {
+    requestIdempotencyLog: { findMany: vi.fn(async () => []), create: vi.fn(async () => ({})) },
+    creditTransaction: { findMany: vi.fn(async () => []) },
+  },
+}))
 vi.mock('@/lib/user/displayName', () => ({ getUserDisplayName: vi.fn(async () => 'Mina') }))
 vi.mock('@/lib/auth/session', () => ({ getServerSession: vi.fn() }))
 vi.mock('@/lib/auth/authOptions', () => ({ authOptions: {} }))

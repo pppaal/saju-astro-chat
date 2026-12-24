@@ -536,12 +536,16 @@ export async function POST(req: NextRequest) {
 
       const fallback =
         lang === 'ko'
-          ? `AI 서버 연결에 문제가 있어요.${noCreditUsed ? ' 크레딧은 쓰지 않았어요.' : ''} 잠시 후 다시 시도해주세요.`
-          : `AI server connection issue.${noCreditUsed ? ' No credit was used.' : ''} Please try again later.`
+          ? `AI 서버 연결에 문제가 있어요. ${noCreditUsed ? '크레딧은 쓰지 않았어요.' : '크레딧은 끝까지 온 답변에만 들어요.'} 잠시 후 다시 시도해주세요.`
+          : `AI server connection issue. ${noCreditUsed ? 'No credit was used.' : 'You only pay for a full answer.'} Please try again later.`
 
       return createFallbackSSEStream(
         { content: fallback, done: true },
-        { 'X-Counselor-Fallback': '1' }
+        // The text is about the fault: the chat does not keep it as an answer.
+        {
+          'X-Counselor-Fallback': '1',
+          'X-Counselor-No-Answer': noCreditUsed ? 'no-credit-used' : 'open',
+        }
       )
     }
   } catch (error) {

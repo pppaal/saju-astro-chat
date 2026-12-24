@@ -244,9 +244,11 @@ export function createCounselorTurns(config: {
         }
       }
       if (now - claimedAt > REPLAY_RESULT_TTL_SEC * 1000) continue
-      if (!at.has(finishedKey(key)) && now - claimedAt <= TURN_OVER_AFTER_MS) {
-        return { kind: 'answer', response: follow(key, turn.startedAt) }
-      }
+      const over =
+        at.has(finishedKey(key)) ||
+        now - claimedAt > TURN_OVER_AFTER_MS ||
+        (await read<BrokenRecord>(brokenKey(key))) !== null
+      if (!over) return { kind: 'answer', response: follow(key, turn.startedAt) }
       // Over, and no text to show for it: its credit goes back, the next try is a new one.
       const after = await settle(userId, key)
       if (!after || after.owed.has(key)) {

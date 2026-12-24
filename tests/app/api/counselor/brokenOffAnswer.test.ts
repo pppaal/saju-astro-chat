@@ -391,6 +391,20 @@ describe.each(COUNSELORS)('an answer that breaks off, counselor $name', (counsel
       expect(ledger()).toEqual(['CONSUME -1', 'REFUND +1', 'CONSUME -1'])
     }, 15_000)
 
+    it('a long one, and she tries again at once: her credit comes back, then one is charged', async () => {
+      play(brokenOff(), full())
+      const res = await post()
+      memoryDb().fail['userCredits.findUnique'] = 50
+      expect((await readAnswer(res)).last?.noCreditUsed).toBeUndefined()
+      expect(credits()).toBe(29)
+
+      memoryDb().fail['userCredits.findUnique'] = 0
+      expect((await ask()).text).toBe(WHOLE)
+      expect(asked).toBe(2)
+      expect(credits()).toBe(29)
+      expect(ledger()).toEqual(['CONSUME -1', 'REFUND +1', 'CONSUME -1'])
+    }, 15_000)
+
     it('the server dies during the answer: coming back gives the credit back', async () => {
       play([{ text: TEN_WORDS }, { hang: true }], full())
       const reader = (await post()).body!.getReader()
