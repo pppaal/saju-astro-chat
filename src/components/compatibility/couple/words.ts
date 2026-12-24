@@ -35,6 +35,8 @@ const en = {
   /** Under the pen line, only when it takes longer than a moment. */
   readingHow: 'Letters first, then planets',
   notKept: N.notKept.en as string,
+  /** For the friend. The sender's birthday is kept: this page needs it. */
+  notKeptInvited: 'We don’t keep your birthday.',
   more: 'Add birth times or cities',
   moreText:
     'Two dates are enough. A birth time adds money habits and moods, so skip it if you’re only guessing. A city makes the time exact. It matters most for a birth outside the mainland US.',
@@ -285,6 +287,7 @@ const ko: CoupleWords = {
   reading: '두 분을 읽고 있어요',
   readingHow: '사주 글자부터, 그다음은 별을 봐요',
   notKept: N.notKept.ko,
+  notKeptInvited: '여기에 넣은 생일은 저장하지 않아요.',
   more: '태어난 시간이나 도시 더하기',
   moreText:
     '생일 두 개면 충분해요. 태어난 시간이 있으면 돈 습관과 기분까지 볼 수 있어요. 짐작이라면 비워 두세요. 도시는 시간을 정확하게 해 줘요. 해외에서 태어났다면 꼭 넣어 주세요.',

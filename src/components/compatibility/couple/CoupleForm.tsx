@@ -238,7 +238,11 @@ export function CoupleForm({
         <Button type="submit" wide busy={busy} busyLabel={w.reading}>
           {w.read}
         </Button>
-        {busy ? <Loading locale={locale} label={w.readingHow} /> : <p>{w.notKept}</p>}
+        {busy ? (
+          <Loading locale={locale} label={w.readingHow} />
+        ) : (
+          <p>{invited ? w.notKeptInvited : w.notKept}</p>
+        )}
         {!busy && problem}
       </div>
       <div id={FOLD_ID}>

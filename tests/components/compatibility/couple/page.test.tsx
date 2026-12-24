@@ -628,6 +628,9 @@ describe('coming by link', () => {
     )
     expect(screen.queryByLabelText('Their birthday')).toBeNull()
     expect(screen.queryAllByRole('radio')).toHaveLength(0)
+    // Maya's birthday is kept for 90 days, so the sentence of the whole form would not be true here.
+    expect(screen.getByText('We don’t keep your birthday.')).toBeTruthy()
+    expect(screen.queryByText('We don’t keep the birthdays.')).toBeNull()
 
     api.fetchReport.mockResolvedValue({ data: { report: DATING } })
     write('Your birthday', '11021991')
