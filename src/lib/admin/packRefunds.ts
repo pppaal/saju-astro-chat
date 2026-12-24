@@ -37,6 +37,14 @@ export const PACK_REFUND_REASON_LABEL: Record<PackRefundReason, string> = {
   self_refund: '고객 셀프 환불',
 }
 
+export interface PackRefundActual {
+  originalAmount: number
+  refundAmount: number
+  feeWithheld: number
+  /** 소문자 ISO. */
+  currency?: string
+}
+
 export interface PackRefund {
   paymentId: string
   reason: PackRefundReason
@@ -49,10 +57,10 @@ export interface PackRefund {
   /** 원구매 유저. */
   userId: string | null
   /**
-   * 어드민 환불만: 감사 로그에 남은 실제 Stripe 금액(결제 통화의 최소 단위).
-   * 통화는 기록되지 않는다.
+   * 어드민 환불만: 감사 로그에 남은 실제 Stripe 금액(통화의 최소 단위). 통화 칸이
+   * 없는 옛 기록은 정산 금액이라 결제 통화와 다를 수 있다.
    */
-  actual?: { originalAmount: number; refundAmount: number; feeWithheld: number }
+  actual?: PackRefundActual
 }
 
 export interface FindPackRefundsOptions {
@@ -66,10 +74,19 @@ function isReason(r: string): r is PackRefundReason {
   return (PACK_REFUND_REASONS as readonly string[]).includes(r)
 }
 
+function field(meta: Prisma.JsonValue | null, key: string): unknown {
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return undefined
+  return (meta as Record<string, unknown>)[key]
+}
+
 function numField(meta: Prisma.JsonValue | null, key: string): number | null {
-  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null
-  const v = (meta as Record<string, unknown>)[key]
+  const v = field(meta, key)
   return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+function textField(meta: Prisma.JsonValue | null, key: string): string | null {
+  const v = field(meta, key)
+  return typeof v === 'string' && v ? v : null
 }
 
 /**
@@ -176,9 +193,15 @@ export async function findPackRefunds(
     const original = numField(a.metadata, 'originalAmount')
     const refunded = numField(a.metadata, 'refundAmount')
     const fee = numField(a.metadata, 'feeWithheld')
-    const actual =
+    const currency = textField(a.metadata, 'currency')
+    const actual: PackRefundActual | undefined =
       original !== null && refunded !== null
-        ? { originalAmount: original, refundAmount: refunded, feeWithheld: fee ?? 0 }
+        ? {
+            originalAmount: original,
+            refundAmount: refunded,
+            feeWithheld: fee ?? 0,
+            ...(currency ? { currency } : {}),
+          }
         : undefined
     const existing = out.get(a.targetId)
     if (existing) {

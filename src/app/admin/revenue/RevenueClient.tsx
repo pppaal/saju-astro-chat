@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import type { PackRefundActual } from '@/lib/admin/packRefunds'
+import { formatStripeAmount } from '../stripeAmount'
 import { useLatestRequest, isAbortError } from '../useLatestRequest'
 import YearReportPanel from './YearReportPanel'
 import PaymentsConfigCard from './PaymentsConfigCard'
@@ -51,7 +53,7 @@ interface RevenueData {
       usdCents?: number
       usdEstimated?: boolean
       listUsdCents?: number
-      actual: { originalAmount: number; refundAmount: number; feeWithheld: number } | null
+      actual: PackRefundActual | null
     }[]
   }
 }
@@ -380,7 +382,7 @@ export default function RevenueClient() {
                       ? ` · 정가 ${usd(r.listUsdCents)}`
                       : ''}
                     {r.actual &&
-                      ` · 실제 환불 ${num(r.actual.refundAmount)} / 결제 ${num(r.actual.originalAmount)} (Stripe 최소단위, 통화 미기록)`}
+                      ` · 실제 환불 ${formatStripeAmount(r.actual.refundAmount, r.actual.currency)} / 결제 ${formatStripeAmount(r.actual.originalAmount, r.actual.currency)}${r.actual.currency ? '' : ' (통화 미기록)'}`}
                   </li>
                 ))}
               </ul>

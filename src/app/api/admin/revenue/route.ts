@@ -50,9 +50,9 @@ function creditsToUsdCents(credits: number): number {
 /**
  * 환불 1건을 매출에서 뺄 금액(USD 센트·원화).
  *
- * 어드민 환불은 감사 로그에 실제 Stripe 금액(결제 통화 최소 단위, 통화 미기록)이
- * 남는다(actual). 원결제 금액이 그 팩의 USD 정가(센트)와 같으면 USD 결제로 보고
- * 실제 환불액을 그대로 쓴다(수수료를 뺀 부분 환불이라 정가보다 작다). 다르면(다른
+ * 어드민 환불은 감사 로그에 실제 Stripe 금액(통화 최소 단위)이 남는다(actual). 통화 칸은
+ * 옛 기록엔 없다. 원결제 금액이 그 팩의 USD 정가(센트)와 같으면 USD 결제로 보고 실제
+ * 환불액을 그대로 쓴다(옛 환불은 수수료를 뺀 금액이라 정가보다 작다). 다르면(다른
  * 통화·할인) 환불 비율(환불액 ÷ 원결제액)만 정가에 적용한다 — 추정. 원화도 같은
  * 규칙(원결제가 원화 정가와 같을 때만 실제 금액). 실제 금액이 없는 환불(Stripe
  * 대시보드·셀프 환불)은 정가 그대로 — 추정.
@@ -262,7 +262,7 @@ export const GET = withApiMiddleware(
         },
         // 기간 내 크레딧팩 환불 — count=환불 건수, usdCents·krw=순매출에서 뺀 환불액,
         // creditsRefunded=회수 크레딧. items 는 건별 상세(관리자 환불은 감사 로그의
-        // 실제 Stripe 금액(최소 단위, 통화 미기록)을 actual 로 함께 싣는다).
+        // 실제 Stripe 금액(최소 단위)을 actual 로 함께 싣는다).
         refunds: {
           count: refundList.length,
           krw: refundedKrw,

@@ -6,16 +6,14 @@ import { describeAdminError, type AdminErrorView } from '../adminErrorMessages'
 
 interface RefundResult {
   success: boolean
-  // 이름과 달리 원화가 아니라 Stripe 결제 통화의 최소 단위(USD 면 센트) 값이다.
-  refundedKrw: number
-  feeWithheld: number
+  /** 이번 환불과 원래 결제 — 통화의 최소 단위(USD 면 센트). */
+  refundAmount: number
   originalAmount: number
+  /** 결제 통화(소문자 ISO). */
+  currency: string
   stripeRefundId: string
   creditsRevoked: number
   alreadyUsedCredits: number
-  feeSource: 'balance_transaction' | 'formula'
-  /** 결제 통화(소문자 ISO). API 가 내려줄 때만 — 지금은 기록되지 않는다. */
-  currency?: string
 }
 
 export default function RefundClient({
@@ -36,13 +34,15 @@ export default function RefundClient({
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!canSubmit) return
-    // 실행 전 확인에 대상 결제와 강제 여부를 그대로 보여준다(금액·수수료 미리보기는
-    // 환불 라우트 변경이 필요해 여기선 하지 않음 — 유저 상세의 결제 행에서 팩·잔여 확인).
+    // 실행 전 확인에 대상 결제와 강제 여부를 그대로 보여준다(팩·잔여는 유저 상세의
+    // 결제 행에서 확인).
     const pid = paymentId.trim()
     if (
       !window.confirm(
-        `결제 ${pid} 를 환불할까요? 잔여 크레딧이 모두 회수됩니다.` +
-          (force ? '\n\n⚠ 강제 환불: 7일·미사용 정책을 무시합니다.' : '')
+        `결제 ${pid} 를 환불할까요? 결제 금액 전액을 돌려주고 잔여 크레딧을 모두 회수합니다.` +
+          (force
+            ? '\n\n⚠ 강제 환불: 7일·미사용 정책을 무시합니다. 크레딧을 이미 썼어도 전액을 돌려줍니다.'
+            : '')
       )
     )
       return
@@ -83,8 +83,8 @@ export default function RefundClient({
             크레딧팩 환불 처리
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-stone-600">
-            Stripe 결제수수료(약 3.5% + ₩300)를 차감해 부분 환불하고, 남은 크레딧을 자동 회수합니다.
-            기본: 미사용 + 7일 이내만 가능 (관리자 강제 옵션 있음).
+            결제 금액 전액을 고객이 낸 통화로 돌려주고, 남은 크레딧을 자동 회수합니다. 기본: 미사용
+            + 7일 이내만 가능 (관리자 강제 옵션 있음).
           </p>
         </header>
       )}
@@ -146,28 +146,14 @@ export default function RefundClient({
               <dd className="text-right font-mono">
                 {formatStripeAmount(result.originalAmount, result.currency)}
               </dd>
-              <dt className="text-emerald-700">차감(수수료)</dt>
-              <dd className="text-right font-mono">
-                - {formatStripeAmount(result.feeWithheld, result.currency)}
-              </dd>
               <dt className="text-emerald-700">실제 환불액</dt>
               <dd className="text-right font-mono font-semibold">
-                {formatStripeAmount(result.refundedKrw, result.currency)}
-              </dd>
-              <dt className="text-emerald-700">수수료 출처</dt>
-              <dd className="text-right">
-                {result.feeSource === 'balance_transaction' ? '정확값 (Stripe)' : '공식 폴백'}
+                {formatStripeAmount(result.refundAmount, result.currency)}
               </dd>
               <dt className="text-emerald-700">회수 크레딧</dt>
               <dd className="text-right">
                 {result.creditsRevoked} (이미 사용: {result.alreadyUsedCredits})
               </dd>
-              {!result.currency && (
-                <p className="col-span-2 text-[11px] text-emerald-700">
-                  금액은 Stripe 결제 통화의 최소 단위입니다(USD 면 센트: 999 = $9.99). 통화는 Stripe
-                  환불 상세에서 확인하세요.
-                </p>
-              )}
               <dt className="text-emerald-700">Stripe Refund ID</dt>
               <dd className="text-right break-all font-mono text-[11px]">
                 {result.stripeRefundId}
@@ -178,9 +164,8 @@ export default function RefundClient({
       </form>
 
       <p className="mt-6 text-[12px] leading-relaxed text-stone-500">
-        ※ Stripe 의 결제수수료는 환불 시 사장님께 돌려주지 않습니다. 그래서 환불액에서 미리 차감해
-        손익 ±0으로 정산합니다. (전자상거래법 7일 청약철회 — 디지털 미사용 한정, 부득이한 비용 차감
-        가능)
+        ※ Stripe 는 결제수수료를 우리에게 돌려주지 않습니다. 그 수수료는 우리가 내고, 고객에게는
+        전액을 돌려줍니다.
       </p>
     </div>
   )

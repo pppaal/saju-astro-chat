@@ -177,10 +177,15 @@ describe('RevenueClient', () => {
               packCredits: 30,
               creditsRevoked: 26,
               krw: 12138,
-              usdCents: 940,
+              usdCents: 999,
               usdEstimated: false,
               listUsdCents: 999,
-              actual: { originalAmount: 999, refundAmount: 940, feeWithheld: 59 },
+              actual: {
+                originalAmount: 999,
+                refundAmount: 999,
+                feeWithheld: 0,
+                currency: 'usd',
+              },
             },
             {
               paymentId: 'pi_test_mega',
@@ -206,9 +211,11 @@ describe('RevenueClient', () => {
     const items = container.querySelectorAll('li')
     const admin = Array.from(items).find((li) => li.textContent?.includes('관리자 환불'))
     const self = Array.from(items).find((li) => li.textContent?.includes('고객 셀프 환불'))
-    expect(admin?.textContent).toContain('환불 $9.40 /')
+    expect(admin?.textContent).toContain('환불 $9.99 /')
     expect(admin?.textContent).not.toContain('(추정)')
-    expect(admin?.textContent).toContain('정가 $9.99')
+    // 기록된 통화로 보인다.
+    expect(admin?.textContent).toContain('실제 환불 $9.99 / 결제 $9.99')
+    expect(admin?.textContent).not.toContain('통화 미기록')
     expect(self?.textContent).toContain('환불 $34.99 (추정)')
     expect(container.textContent).toContain('1건은 정가 기준 추정')
   })

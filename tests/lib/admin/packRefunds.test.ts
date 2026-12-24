@@ -124,6 +124,18 @@ describe('findPackRefunds', () => {
     })
   })
 
+  it('passes the recorded currency on', async () => {
+    setup([
+      {
+        targetId: 'pi_35',
+        createdAt: at('2026-12-28T00:00:00Z'),
+        metadata: { originalAmount: 5900, refundAmount: 5900, feeWithheld: 0, currency: 'krw' },
+      },
+    ])
+    const map = await findPackRefunds({ since: at('2026-11-10T00:00:00Z') })
+    expect(map.get('pi_35')?.actual).toMatchObject({ refundAmount: 5900, currency: 'krw' })
+  })
+
   it('adds an audited admin refund that reclaimed nothing (no REVOKE row)', async () => {
     vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([] as any)
     vi.mocked(prisma.adminAuditLog.findMany).mockResolvedValue([

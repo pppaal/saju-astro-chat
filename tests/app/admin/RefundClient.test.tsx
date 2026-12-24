@@ -1,5 +1,5 @@
 /**
- * 환불 화면 — 결과 금액은 Stripe 최소 단위라 통화를 모르면 ₩ 를 붙이지 않는다.
+ * 환불 화면 — 결제 전액을 돌려준다. 금액은 Stripe 가 말한 통화로 보인다.
  * 강제 환불 체크는 한 번 제출하면 풀린다(다음 환불에 실수로 남지 않게).
  */
 import React from 'react'
@@ -12,13 +12,12 @@ const mockFetch = global.fetch as ReturnType<typeof vi.fn>
 
 const result = {
   success: true,
-  refundedKrw: 940,
-  feeWithheld: 59,
+  refundAmount: 999,
   originalAmount: 999,
+  currency: 'usd',
   stripeRefundId: 're_test_1',
   creditsRevoked: 30,
   alreadyUsedCredits: 0,
-  feeSource: 'formula',
 }
 
 describe('RefundClient', () => {
@@ -34,27 +33,30 @@ describe('RefundClient', () => {
     expect(formatStripeAmount(999)).toBe('999 (최소 단위)')
   })
 
-  it('does not print a won sign on the refund result when the currency is unknown', async () => {
+  it('shows the amount in the currency that was charged, and no fee', async () => {
     mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: result }) })
     render(<RefundClient initialPaymentId="pi_test_1" />)
     fireEvent.click(screen.getByRole('button', { name: '환불 처리' }))
     await waitFor(() => expect(screen.getByText('환불 완료')).toBeInTheDocument())
-    expect(screen.getByText('999 (최소 단위)')).toBeInTheDocument()
-    expect(screen.getByText('940 (최소 단위)')).toBeInTheDocument()
-    expect(screen.queryByText(/₩999|₩940/)).toBeNull()
-    expect(screen.getByText(/USD 면 센트/)).toBeInTheDocument()
+    expect(screen.getAllByText('$9.99')).toHaveLength(2)
+    expect(screen.queryByText(/₩|최소 단위/)).toBeNull()
   })
 
-  it('uses the currency when the API provides one', async () => {
+  it('says the whole payment goes back, never minus a fee', () => {
+    const { container } = render(<RefundClient />)
+    expect(container.textContent).toContain('전액')
+    expect(container.textContent).not.toMatch(/3\.5%|₩300|차감/)
+  })
+
+  it('explains in plain words that an unconfirmed refund can be pressed again', async () => {
     mockFetch.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: { ...result, currency: 'usd' } }),
+      ok: false,
+      status: 502,
+      json: async () => ({ error: { message: 'refund_unconfirmed' } }),
     })
     render(<RefundClient initialPaymentId="pi_test_1" />)
     fireEvent.click(screen.getByRole('button', { name: '환불 처리' }))
-    await waitFor(() => expect(screen.getByText('$9.40')).toBeInTheDocument())
-    expect(screen.getByText('$9.99')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText(/한 번 더 누르면/)).toBeInTheDocument())
   })
 
   it('names the payment and the force flag in the confirm, and unticks force after submit', async () => {

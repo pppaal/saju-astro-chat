@@ -69,18 +69,14 @@ const RULES: Rule[] = [
       "결제 후 7일이 지나 정책상 환불 기간이 끝났습니다. 예외로 처리하려면 '강제 환불'을 체크하세요.",
   },
   {
-    match: /^payment_amount_unavailable$/,
+    match: /^refund_unconfirmed$/,
     text: () =>
-      'Stripe에서 결제 금액을 읽지 못했습니다. Stripe 대시보드에서 결제를 직접 확인하세요.',
+      '환불이 됐는지 Stripe에서 확인하지 못했습니다. 크레딧은 거둔 상태로 두었습니다. 몇 분 뒤 한 번 더 누르면 이어서 끝냅니다. 돈은 한 번만 나갑니다.',
   },
   {
     match: /^stripe_lookup_failed$/,
     text: () =>
       'Stripe 조회에 실패했습니다(일시 장애 또는 잘못된 ID). ID를 확인하고 잠시 후 다시 시도하세요.',
-  },
-  {
-    match: /^refund_amount_zero$/,
-    text: () => '수수료를 빼면 환불할 금액이 0입니다. 환불하지 않았습니다.',
   },
   {
     match: /^refund_claim_failed$/,
