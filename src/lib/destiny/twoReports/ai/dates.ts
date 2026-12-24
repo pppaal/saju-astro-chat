@@ -75,6 +75,8 @@ const EN_WEEKDAY_AFTER = new RegExp(
   `(?:, an? | \\((?:an? )?|,? (?:is|falls|lands|comes) (?:on )?an? )(${WEEKDAY_FULL})\\b`,
   'y'
 )
+/** "Friday and Wednesday, January 1 and 6": the weekday beside the first day belongs to the second. */
+const EN_WEEKDAYS_BEFORE = new RegExp(`\\b${WEEKDAY_FULL}(?:,|,? (?:and|or|to|through)) $`)
 /** Halves and quarters are no dates. */
 const FRACTIONS = new Set(['1/2', '1/3', '2/3', '1/4', '3/4', '1/5', '1/10', '9/10'])
 
@@ -113,6 +115,8 @@ const KO = new RegExp(
   'g'
 )
 const KO_WEEKDAY_AFTER = new RegExp(`[은이] ([${WEEKDAYS_KO}])요일(?=이|인|이에요|입)`, 'y')
+/** "금요일인 7월 2일". Not in "토요일과 일요일, 7월 3일과 4일". */
+const KO_WEEKDAY_BEFORE = new RegExp(`(?<![과와나,·~∼〜–-] ?)([${WEEKDAYS_KO}])요일(?:인|,)? $`)
 const KO_AFTER: ReadonlyArray<readonly [Slack, RegExp]> = [
   ['weekend', /^(?:이|가)? ?(?:있는 |낀 |든 |들어 있는 )?(?:그 )?주말/],
   ['week', /^(?:이|가)? ?(?:있는 |낀 |든 |들어 있는 )?(?:그 )?(?:주간|주(?=[에는가의, ]|$))/],
@@ -172,7 +176,7 @@ function readEnglish(line: string): DaysOfLine {
     if (!day) continue
     const before = line.slice(Math.max(0, day.at - LOOK), day.at)
     if (g.d3 && !g.w3 && OWNED.test(before)) continue
-    day.weekday = weekdayEn(g.w1 ?? g.w2 ?? g.w3)
+    if (!EN_WEEKDAYS_BEFORE.test(before)) day.weekday = weekdayEn(g.w1 ?? g.w2 ?? g.w3)
     EN_WEEKDAY_AFTER.lastIndex = day.end
     if (day.weekday === null) day.weekday = weekdayEn(EN_WEEKDAY_AFTER.exec(line)?.[1])
     const own = slackOf(EN_BEFORE, before)
@@ -226,6 +230,7 @@ function readKorean(line: string): DaysOfLine {
     day.weekday = weekdayKo(g.wa ?? g.wb ?? g.wc ?? g.wd)
     KO_WEEKDAY_AFTER.lastIndex = day.end
     if (day.weekday === null) day.weekday = weekdayKo(KO_WEEKDAY_AFTER.exec(line)?.[1])
+    if (day.weekday === null && g.m1) day.weekday = weekdayKo(KO_WEEKDAY_BEFORE.exec(before)?.[1])
     const after = line.slice(day.end, day.end + LOOK)
     day.slack = slackOf(KO_AFTER, after) ?? slackOf(KO_BEFORE, before) ?? 'none'
     day.loose = !!g.d3 && KO_EITHER.test(after)

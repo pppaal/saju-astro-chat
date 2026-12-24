@@ -46,6 +46,7 @@ const ENGLISH: Record<string, readonly string[]> = {
     'Tue, Jul 13 is the day to go out.',
     'You were calm when Saturn met your Sun, July 7 or not.',
     'July 13 (a Tuesday) is your day.',
+    'Friday and Wednesday, January 1 and 6, are both quiet.',
   ],
   'the year before and the year after': [
     'It began on November 22, 2026, when somebody sent you a link.',
@@ -108,6 +109,8 @@ const KOREAN: Record<string, readonly string[]> = {
   ],
   요일: [
     '3월 4일은 목요일이에요.',
+    '금요일인 7월 2일에 나가 보세요.',
+    '월요일과 화요일, 7월 5일과 6일에는 쉬세요.',
     '7월 2일(금), 3일(토) 이틀 동안 놀러 가 보세요.',
     '8월에는 24일 화요일이 말하기 좋아요.',
   ],
@@ -177,5 +180,62 @@ describe('honest sentences in other places', () => {
     const text = textOf(2).replaceAll('January 1 to 13', 'From New Year until January 13, there')
     expect(text).not.toBe(textOf(2))
     expect(checkAnswer(text, sheetOf(2)).faults).toEqual([])
+  })
+})
+
+describe('every day of the facts, in every common form', () => {
+  const add = (date: string, days: number): string =>
+    new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10)
+  const nth = (day: number): string =>
+    `${day}${['th', 'st', 'nd', 'rd'][day > 10 && day < 14 ? 0 : day % 10] ?? 'th'}`
+  const read = (date: string) => {
+    const at = new Date(Date.parse(date))
+    const word = (options: Intl.DateTimeFormatOptions, locale = 'en-US') =>
+      at.toLocaleDateString(locale, { timeZone: 'UTC', ...options })
+    return {
+      day: at.getUTCDate(),
+      month: word({ month: 'long' }),
+      weekday: word({ weekday: 'long' }),
+      md: `${at.getUTCMonth() + 1}월 ${at.getUTCDate()}일`,
+      weekdayKo: word({ weekday: 'short' }, 'ko-KR'),
+    }
+  }
+  const english = (date: string): string[] => {
+    const { day, month, weekday } = read(date)
+    const [before, after] = [-1, 1].map((n) => read(add(date, n)))
+    return [
+      `${weekday}, ${month} ${day}, is a day for asking.`,
+      `The ${nth(day)} of ${month} is good.`,
+      `In ${month}, ${weekday} the ${nth(day)} is the day.`,
+      `It is ${month} ${nth(day)}, a ${weekday}.`,
+      `${weekday.slice(0, 3)}, ${month.slice(0, 3)} ${day}: go out.`,
+      `Until ${before.month} ${before.day} you wait.`,
+      `From ${after.month} ${after.day} on, it is easier.`,
+      `The weekend of ${month} ${day} is quiet.`,
+      `${month} ${day} at 7:30, for 2 hours, with 3 people.`,
+    ]
+  }
+  const korean = (date: string): string[] => {
+    const { day, md, weekdayKo } = read(date)
+    const [before, after] = [-1, 1].map((n) => read(add(date, n)))
+    return [
+      `${md}(${weekdayKo})이 좋아요.`,
+      `${weekdayKo}요일인 ${md}에 쉬세요.`,
+      `${md.split(' ')[0]}에는 ${day}일 ${weekdayKo}요일에 만나세요.`,
+      `${before.md}까지 기다리세요.`,
+      `${after.md}부터 편해져요.`,
+      `${md} 주말은 조용해요.`,
+      `${md} 저녁 7시 30분에 만나고, 3일 동안 생각하세요.`,
+    ]
+  }
+
+  it.each([1, 2, 3, 4, 5, 6] as const)('person %i', (person) => {
+    const sheet = sheetOf(person)
+    const sentences = sheet.days.map(sheet.lang === 'ko' ? korean : english)
+    for (const form of sentences[0].keys()) {
+      const text = `# a\n\nb\n\n## c\n${sentences.map((all) => all[form]).join('\n')}`
+      const { faults } = checkAnswer(text, sheet)
+      expect(faults.filter(({ code }) => code === 'date' || code === 'weekday')).toEqual([])
+    }
   })
 })

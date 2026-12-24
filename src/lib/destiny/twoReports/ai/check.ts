@@ -109,7 +109,7 @@ const isDate = (date: string): boolean => {
 
 /** A sentence that looks back to the year before or ahead to the year after. */
 const OTHER_YEAR: Readonly<Record<AiLang, RegExp>> = {
-  en: /\b(?:began|begun|started|passed|opened|came|stood|stands?|was|were|had|happened|touched|ago|since|last (?:year|fall|autumn|summer|winter|spring|november|december|october)|next (?:year|winter|spring|january|february)|(?:in|of|back to|late|early) (?:november|december|october)|2026|2028)\b/i,
+  en: /\b(?:began|begun|started|passed|opened|came|stood|stands?|was|were|had|happened|touched|ago|since|last (?:year|fall|autumn|summer|winter|spring|november|december|october)|next (?:year|winter|spring|january|february)|back (?:in|to|on)|(?:late|early) (?:november|december|october)|2026|2028)\b/i,
   ko: /2026|2028|작년|지난|내년|다음 해|이듬해|[했였었았]/,
 }
 
