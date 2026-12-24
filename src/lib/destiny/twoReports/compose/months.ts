@@ -116,6 +116,7 @@ export function buildMonths(x: Frame): MonthPart {
   let letterTurn = pickOf(f, 'letters', 4)
   const topics = new Set<string>()
   const heavySeen: string[] = []
+  const venusSeen = new Set<string>()
   /** Two rows of one table first, then the two of the other one. */
   const youngDo = (role: RoleId, ok: (r: OrderRow) => boolean): OrderRow => {
     const tables = pickOf(f, `do${role}`, 2)
@@ -174,7 +175,7 @@ export function buildMonths(x: Frame): MonthPart {
         date,
         say,
         detail,
-        why: windowWhy(f, f.windows[s.window], together),
+        why: windowWhy(f, f.windows[s.window], date, venusSeen, together),
       }
     }
 

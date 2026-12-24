@@ -156,7 +156,8 @@ export const WORK_TEXT: Readonly<
     },
   ],
 }
-export const MOVE_SIGNS: Readonly<Record<MoveSign, Bi>> = {
+/** `careerRuns`: the year for career is on already in January and ends with the birthday. */
+export const MOVE_SIGNS: Readonly<Record<MoveSign | 'careerRuns', Bi>> = {
   yearJoinsWork: b(
     'a letter of {year} pairs up with your birth month, which stands for work',
     '{year}년의 글자가 일을 뜻하는 태어난 달의 글자와 짝이에요'
@@ -166,15 +167,19 @@ export const MOVE_SIGNS: Readonly<Record<MoveSign, Bi>> = {
     '{year}년의 글자가 일을 뜻하는 태어난 달의 글자와 부딪혀요'
   ),
   careerYear: b(
-    'from {careerFrom} the year of your life that starts then is the one for career',
-    '{careerFrom} 생일부터 시작되는 한 해가 직업의 해예요'
+    'your birthday on {careerFrom} starts your year for career',
+    '{careerFrom} 생일부터 1년이 직업의 해예요'
+  ),
+  careerRuns: b(
+    'until your birthday on {careerUntil} you are in your year for career',
+    '{careerUntil} 생일까지는 직업의 해예요'
   ),
   jupiterWork: b(
     'Jupiter reaches your career point on {jupiter}',
     '{jupiter}에 목성이 직업을 뜻하는 지점에 닿아요'
   ),
 }
-export const MOVE_SIGNS_YOUNG: Readonly<Record<MoveSign, Bi>> = {
+export const MOVE_SIGNS_YOUNG: typeof MOVE_SIGNS = {
   yearJoinsWork: b(
     'a letter of {year} pairs up with your birth month, which stands for school',
     '{year}년의 글자가 학교를 뜻하는 태어난 달의 글자와 짝이에요'
@@ -184,8 +189,12 @@ export const MOVE_SIGNS_YOUNG: Readonly<Record<MoveSign, Bi>> = {
     '{year}년의 글자가 학교를 뜻하는 태어난 달의 글자와 부딪혀요'
   ),
   careerYear: b(
-    'from {careerFrom} the year of your life that starts then is the one for plans',
-    '{careerFrom} 생일부터 시작되는 한 해가 계획의 해예요'
+    'your birthday on {careerFrom} starts your year for plans',
+    '{careerFrom} 생일부터 1년이 계획의 해예요'
+  ),
+  careerRuns: b(
+    'until your birthday on {careerUntil} you are in your year for plans',
+    '{careerUntil} 생일까지는 계획의 해예요'
   ),
   jupiterWork: b(
     'Jupiter reaches the point for school and plans on {jupiter}',
@@ -753,6 +762,20 @@ export const YEAR_SEAT: Readonly<Record<SeatLink | 'same', { how: Bi; reads: Bi;
         '그래서 예전에 하던 얘기가 다시 나오는 해로 읽어요.'
       ),
     },
+    apart: {
+      how: b(
+        '{year} is {anAnimal} year, and the {animal} is in one group of three with your {seat}, but the {middle} between them is missing in your chart.',
+        '{year}년은 {animal}의 해이고 내 {seat:과} 한 무리의 세 동물인데, 둘 사이의 {middle:이} 내 사주에 없어요.'
+      ),
+      reads: b(
+        'That reads as friendly but slow, so a date in the calendar helps.',
+        '그래서 사이는 좋은데 느린 해로 읽어요. 날짜를 잡아 두면 도움이 돼요.'
+      ),
+      together: b(
+        'That reads as kind to the two of you but slow, so put your plans in writing.',
+        '그래서 둘에게 나쁘지 않지만 느린 해로 읽어요. 계획은 적어 두세요.'
+      ),
+    },
     none: {
       how: b(
         '{year} is {anAnimal} year, and it leaves that spot alone.',
@@ -905,6 +928,20 @@ export const YEAR_SEAT_MORE: typeof YEAR_SEAT = {
     together: b(
       'Old books read that as a repeat: a talk you have had before.',
       '옛 책은 되풀이로 읽어요. 전에 했던 얘기를 또 하게 돼요.'
+    ),
+  },
+  apart: {
+    how: b(
+      '{year} is {anAnimal} year, and the {animal} likes your {seat}, but it takes the {middle} to bring them together, and your chart has none.',
+      '{year}년은 {animal}의 해이고 내 {seat:과} 친한데, 둘을 이어 줄 {middle:이} 내 사주에 없어요.'
+    ),
+    reads: b(
+      'Old books call that a weak tie, so somebody has to bring you two together.',
+      '옛 책은 약한 사이로 봐요. 그래서 누가 이어 주면 좋아요.'
+    ),
+    together: b(
+      'Old books call that a weak tie, so friends around the two of you help.',
+      '옛 책은 약한 사이로 봐요. 그래서 둘 곁의 친구들이 도움이 돼요.'
     ),
   },
   none: {

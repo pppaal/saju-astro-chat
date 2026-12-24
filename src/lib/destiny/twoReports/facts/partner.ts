@@ -42,6 +42,8 @@ export interface PartnerFacts {
     /** Planet that speaks for the job: one in the 7th house, else the ruler. */
     work: ClassicPlanet
     workFrom: 'seventh' | 'ruler'
+    /** Other planets in the 7th house, farther from the setting point. */
+    also: ClassicPlanet[]
   } | null
   /** The one place of the report. A house, or the introducer when no house names a place. */
   place: PlaceId
@@ -131,6 +133,7 @@ function westOf(c: ReportContext): PartnerFacts['west'] {
     house,
     work: inSeventh[0] ?? ruler,
     workFrom: inSeventh.length ? 'seventh' : 'ruler',
+    also: inSeventh.slice(1),
   }
 }
 

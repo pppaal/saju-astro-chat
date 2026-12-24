@@ -11,6 +11,15 @@ export const join = (...parts: Array<Bi | null | undefined>): Bi => {
   return b(use.map((p) => p.en).join(' '), use.map((p) => p.ko).join(' '))
 }
 
+/** "Venus, Mars and the Moon". */
+export const listBi = (all: readonly Bi[]): Bi =>
+  b(
+    all
+      .map((x) => x.en)
+      .join(', ')
+      .replace(/, ([^,]*)$/, ' and $1'),
+    all.map((x) => x.ko).join(', ')
+  )
 export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 export const capBi = (x: Bi): Bi => b(cap(x.en), x.ko)
 

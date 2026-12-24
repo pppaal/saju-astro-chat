@@ -108,9 +108,13 @@ function workPart({ f, v: { path } }: Frame): ReportPart {
   const v = {
     year: b(String(f.year.year), String(f.year.year)),
     careerFrom: shape.careerFrom ? dateWords.plain(shape.careerFrom) : b('', ''),
+    careerUntil: shape.careerUntil ? dateWords.plain(shape.careerUntil) : b('', ''),
     jupiter: shape.jupiterDate ? dateWords.plain(shape.jupiterDate) : b('', ''),
   }
-  const signs = shape.signs.map((s) => fill((minor ? MOVE_SIGNS_YOUNG : MOVE_SIGNS)[s], v))
+  const table = minor ? MOVE_SIGNS_YOUNG : MOVE_SIGNS
+  const signs = shape.signs.map((s) =>
+    fill(table[s === 'careerYear' && shape.careerUntil ? 'careerRuns' : s], v)
+  )
   // The same weeks as in the twelve orders, so the two never disagree.
   const best = path.filter((s) => s.rule === 'ask' && s.to >= today)
   // Four days left over from December are no advice.
@@ -235,7 +239,9 @@ function hardPart(f: ReportFacts): ReportPart | null {
   if (!heavy) return null
   const body = HEAVY_BODY[heavy.body]
   const point = HEAVY_POINT[heavy.point][f.context.minor ? 'young' : 'adult']
-  const range = dateWords.range(heavy)
+  const whole = dateWords.range(heavy)
+  const parted = heavy.pieces.length > 1
+  const range = parted ? b(`on and off from ${whole.en}`, `${whole.ko} 사이에 몇 번씩`) : whole
   return {
     id: 'hard',
     label: b('The hard stretch', '힘든 때'),
@@ -259,7 +265,9 @@ function hardPart(f: ReportFacts): ReportPart | null {
           ]
         : []),
     ],
-    facts: [],
+    facts: parted
+      ? [{ name: b('The weeks that count', '눌리는 때'), text: rangeList(heavy.pieces) }]
+      : [],
     say: null,
     question: null,
     why: heavyWhy(f),
@@ -294,7 +302,7 @@ function beforePart(f: ReportFacts, version: 'single' | 'with'): ReportPart | nu
     facts: [],
     say: t.say,
     question: null,
-    why: beforeWhy(f, first.who, t.means),
+    why: beforeWhy(f, first, t.means),
   }
 }
 

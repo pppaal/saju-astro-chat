@@ -6,11 +6,11 @@ import type { Span } from '../types'
 import type { ReportContext } from './context'
 import type { Contact, GoodDay } from './days'
 import { goodDays } from './days'
-import { addDays, monthOf, monthSpan, overlap, overlapDays, spanDays } from './dates'
+import { addDays, monthOf, monthSpan, overlap, overlapDays, spanDays, workDays } from './dates'
 import type { HeavyFacts, SlowMonth } from './heavy'
 import type { SajuMonth } from './months'
 import type { MeetingWindow } from './windows'
-import type { AskStretch, HoldStretch } from './work'
+import { ASK_WORK_DAYS, type AskStretch, type HoldStretch } from './work'
 
 interface Step extends Span {
   month: number
@@ -41,8 +41,11 @@ const SLOW_DAYS = 10
 const ASK_DAYS = 4
 const ASK_MONTHS = 2
 
+const enough = (s: Span, young: boolean): boolean =>
+  young ? spanDays(s) >= ASK_DAYS : workDays(s) >= ASK_WORK_DAYS
+
 /** What is left of a stretch for asking when the weeks of waiting are cut away. Null: too little. */
-function outside(s: AskStretch, hold: readonly HoldStretch[]): AskStretch | null {
+function outside(s: AskStretch, hold: readonly HoldStretch[], young: boolean): AskStretch | null {
   let { from, to } = s
   for (const h of hold) {
     if (h.to < from || h.from > to) continue
@@ -50,7 +53,7 @@ function outside(s: AskStretch, hold: readonly HoldStretch[]): AskStretch | null
     else to = addDays(h.from, -1)
     if (from > to) return null
   }
-  return spanDays({ from, to }) >= ASK_DAYS ? { ...s, from, to } : null
+  return enough({ from, to }, young) ? { ...s, from, to } : null
 }
 
 /** The month that holds most of a stretch; the earlier one wins a tie. */
@@ -77,7 +80,7 @@ export function yearPath(input: PathInput): PathStep[] {
   const ask = new Map<number, AskStretch>()
   for (const whole of [...input.ask].sort((x, y) => y.score - x.score)) {
     if (ask.size >= ASK_MONTHS) break
-    const a = outside(whole, hold)
+    const a = outside(whole, hold, c.minor)
     if (!a) continue
     const month = homeMonth(a, c.year)
     if (go.has(month) || ask.has(month)) continue
@@ -111,8 +114,8 @@ export function yearPath(input: PathInput): PathStep[] {
       return { rule: 'wait', month, ...o, hold: h, again }
     }
     if (heavy?.exact.some((d) => monthOf(d) === month)) {
-      const [best] = goodDays(c, own, input.contacts)
       const o = overlap(heavy, whole) ?? whole
+      const best = goodDays(c, own, input.contacts).find((d) => d.date >= o.from && d.date <= o.to)
       return { rule: 'less', month, ...o, day: c.minor ? null : (best ?? null), segment }
     }
     const s = slow.find((x) => overlapDays(x, whole) >= SLOW_DAYS && !seenSlow.has(x))

@@ -65,7 +65,8 @@ describeRealEphemeris('A: Denver, 1994, with a birth time', () => {
 
   it('has the year of the sample: the change of job, the hard weeks, the old friend, the past year', () => {
     expect(f.work.shape).toMatchObject({ verdict: 'move', careerFrom: '2027-08-19' })
-    expect(f.work.shape.signs).toHaveLength(3)
+    // Jupiter only makes an angle to the career point here, and that is no sign of a change.
+    expect(f.work.shape.signs).toEqual(['yearJoinsWork', 'careerYear'])
     expect(f.heavy).toMatchObject({ body: 'Saturn', from: '2027-01-01', to: '2027-03-20' })
     expect(f.returns.map(span)).toEqual(['2/9-3/3'])
     expect(f.year).toMatchObject({ seat: 'clash', chapter: { date: '2027-08-19' } })

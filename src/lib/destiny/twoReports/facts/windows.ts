@@ -5,11 +5,12 @@
 import type { Span } from '../types'
 import type { ReportContext } from './context'
 import { goodDays, type Contact, type GoodDay } from './days'
-import { addDays, overlap, overlapDays, spanDays } from './dates'
+import { addDays, dayGap, inside, overlap, overlapDays, spanDays } from './dates'
 import { houseSpans, type LoveSignId, type SajuMonth } from './months'
 
 export type SkySign =
-  | { id: 'venusHouse'; house: 5 | 7 | 11 }
+  /** With the days Venus really spends there, also where they reach into another year. */
+  | { id: 'venusHouse'; house: 5 | 7 | 11; from: string; to: string }
   | { id: 'contact'; body: string; aspect: string; target: string; date: string }
 
 export interface MeetingWindow extends Span {
@@ -24,6 +25,15 @@ export interface MeetingWindow extends Span {
   pillar: string
 }
 
+/** Venus stays in one house for four weeks as a rule, and for four months when it turns back. */
+const VENUS_REACH = 130
+/** Days around the exact one in which a contact counts. */
+const reachOf = (body: string): number => (body === 'Jupiter' ? 7 : 3)
+
+/** Does this sign hold on that day? */
+export const skyHolds = (s: SkySign, date: string): boolean =>
+  s.id === 'venusHouse' ? inside(date, s) : dayGap(s.date, date) <= reachOf(s.body)
+
 interface SkySpan extends Span {
   sign: SkySign
   weight: number
@@ -31,20 +41,27 @@ interface SkySpan extends Span {
 
 function skySpans(c: ReportContext, contacts: readonly Contact[]): SkySpan[] {
   const out: SkySpan[] = []
-  if (c.asc !== null)
-    for (const s of houseSpans(c, 'Venus', c.span))
-      if (s.house === 5 || s.house === 7 || s.house === 11)
+  if (c.asc !== null) {
+    const wide = {
+      from: addDays(c.span.from, -VENUS_REACH),
+      to: addDays(c.span.to, VENUS_REACH),
+    }
+    for (const { house, ...whole } of houseSpans(c, 'Venus', wide)) {
+      if (house !== 5 && house !== 7 && house !== 11) continue
+      const own = overlap(whole, c.span)
+      if (own)
         out.push({
-          from: s.from,
-          to: s.to,
-          sign: { id: 'venusHouse', house: s.house },
-          weight: s.house === 7 ? 3 : 2,
+          ...own,
+          sign: { id: 'venusHouse', house, ...whole },
+          weight: house === 7 ? 3 : 2,
         })
+    }
+  }
   for (const x of contacts) {
     if (!x.good || (x.body !== 'Venus' && x.body !== 'Jupiter')) continue
     const across = x.target === 'Ascendant' && x.aspect === 'opposition'
     if (!(c.asc === null || x.body === 'Jupiter' || x.aspect === 'conjunction' || across)) continue
-    const reach = x.body === 'Jupiter' ? 7 : 3
+    const reach = reachOf(x.body)
     out.push({
       from: addDays(x.date, -reach),
       to: addDays(x.date, reach),
@@ -127,11 +144,14 @@ export function meetingWindows(
       }
       days = goodDays(c, span, contacts)
     }
+    // Only a day on which a planet really helps carries its name; without one saju stands alone.
+    const backed = days.filter((d) => w.sky.some((s) => skyHolds(s, d.date)))
+    if (backed.length) days = backed
     out.push({
       ...span,
-      strength: w.strength,
+      strength: backed.length ? 'strong' : 'maybe',
       love: w.month.love,
-      sky: w.sky,
+      sky: backed.length ? w.sky : [],
       score: Math.round(w.score * 100) / 100,
       days,
       pillar,

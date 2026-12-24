@@ -1,7 +1,7 @@
 /** Asking and waiting at work, and whether the year says move or stay. */
 import type { Span } from '../types'
 import type { ReportContext } from './context'
-import { addDays, overlap, overlapDays, spanDays } from './dates'
+import { addDays, overlap, overlapDays, spanDays, workDays } from './dates'
 import { GROUP_OF, houseSpans, type RoleId, type SajuMonth } from './months'
 
 export interface AskStretch extends Span {
@@ -16,7 +16,7 @@ export interface AskStretch extends Span {
   sky: AskSky | null
 }
 
-export type AskSky = 'venusCareer' | 'sunCareer' | 'venusDaily' | 'jupiterCareer'
+export type AskSky = 'venusCareer' | 'sunCareer' | 'venusDaily' | 'jupiterCareer' | 'jupiterAngle'
 
 export type HoldReason =
   /** `lower`: the two animals clash. Else only the upper letters do. */
@@ -33,11 +33,18 @@ export interface WorkFacts {
   shape: {
     verdict: 'move' | 'look' | 'stay'
     signs: MoveSign[]
-    /** Start of the birthday year that is about work, inside this year. */
+    /** The birthday on which the year of life about work starts. */
     careerFrom: string | null
+    /** The birthday on which it ends, when it is running already on January 1. */
+    careerUntil: string | null
     jupiterDate: string | null
   }
 }
+
+/** Fewer working days than this, and nobody gets a talk on the calendar. */
+export const ASK_WORK_DAYS = 5
+/** A year of life that shares less than a month with the calendar year says nothing about it. */
+const CAREER_DAYS = 31
 
 /** More than the page needs: the month path leaves out those in a meeting month. */
 const ASK_TAKE = 6
@@ -115,10 +122,19 @@ function askStretches(
     at('Sun', 10, 1.5, 'sunCareer')
     at('Venus', 6, 1, 'venusDaily')
   }
-  for (const t of c.astro.transits)
-    if (t.body === 'Jupiter' && t.target === 'MC' && t.aspect !== 'square')
-      for (const d of exactDates(c, t))
-        sky.push({ from: addDays(d, -7), to: addDays(d, 7), weight: 3, id: 'jupiterCareer' })
+  for (const t of c.astro.transits) {
+    if (t.body !== 'Jupiter' || t.target !== 'MC') continue
+    const on = t.aspect === 'conjunction'
+    // Across from the point or at a hard angle Jupiter is no help here.
+    if (!on && t.aspect !== 'sextile' && t.aspect !== 'trine') continue
+    for (const d of exactDates(c, t))
+      sky.push({
+        from: addDays(d, -7),
+        to: addDays(d, 7),
+        weight: 3,
+        id: on ? 'jupiterCareer' : 'jupiterAngle',
+      })
+  }
 
   const all: AskStretch[] = []
   for (const m of months) {
@@ -159,7 +175,8 @@ function askStretches(
       })
   }
 
-  // Cut out what falls into a waiting stretch. Under five days left: gone.
+  const enough = (q: Span) => (c.minor ? spanDays(q) >= 5 : workDays(q) >= ASK_WORK_DAYS)
+  // Cut out what falls into a waiting stretch. Under five working days left: gone.
   const free = all
     .flatMap((a) => {
       let parts = [a]
@@ -170,9 +187,9 @@ function askStretches(
           return [
             { ...p, to: addDays(o.from, -1) },
             { ...p, from: addDays(o.to, 1) },
-          ].filter((q) => q.from <= q.to && spanDays(q) >= 5)
+          ].filter((q) => q.from <= q.to)
         })
-      return parts
+      return parts.filter(enough)
     })
     .sort((a, b) => b.score - a.score || a.from.localeCompare(b.from))
 
@@ -193,19 +210,22 @@ function moveOrStay(c: ReportContext): WorkFacts['shape'] {
   if (work.some((r) => JOINS.has(r.kind))) signs.push('yearJoinsWork')
   if (work.some((r) => r.kind === '지지충')) signs.push('yearClashesWork')
   const career = (c.astro.profection ?? []).find(
-    (p) => p.house === 10 && p.to >= `${c.year}-02-01` && p.from <= c.span.to
+    (p) => p.house === 10 && overlapDays(p, c.span) >= CAREER_DAYS
   )
   if (career) signs.push('careerYear')
   const jupiterDate =
     c.astro.transits
-      .filter((t) => t.body === 'Jupiter' && t.target === 'MC' && t.aspect !== 'square')
+      .filter((t) => t.body === 'Jupiter' && t.target === 'MC' && t.aspect === 'conjunction')
       .flatMap((t) => exactDates(c, t))
       .sort()[0] ?? null
   if (jupiterDate) signs.push('jupiterWork')
+  // Running since the last birthday: only its end lies in this year. Born on January 1: the whole year.
+  const runs = !!career && career.from <= c.span.from && career.to < c.span.to
   return {
     signs,
     verdict: signs.length >= 2 ? 'move' : signs.length === 1 ? 'look' : 'stay',
-    careerFrom: career ? (career.from < c.span.from ? c.span.from : career.from) : null,
+    careerFrom: career && !runs ? career.from : null,
+    careerUntil: career && runs ? addDays(career.to, 1) : null,
     jupiterDate,
   }
 }

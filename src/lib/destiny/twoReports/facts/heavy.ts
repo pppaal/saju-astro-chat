@@ -4,6 +4,7 @@ import type { HardWindow } from '@/lib/destiny/skyScan'
 import { targetWeight, transitWeight, yearSignals } from '@/lib/destiny/yearReport/signals'
 import type { Span } from '../types'
 import type { ReportContext } from './context'
+import { addDays, overlap } from './dates'
 import type { LinkArea, SajuMonth } from './months'
 
 export const HEAVY_BODIES = ['Saturn', 'Uranus', 'Neptune', 'Pluto'] as const
@@ -29,6 +30,8 @@ export interface HeavyFacts extends Span {
   body: HeavyBody
   /** The point of the chart that is touched most. */
   point: HeavyPoint
+  /** The weeks in which it really presses, inside the year. More than one: it comes and goes. */
+  pieces: Span[]
   /** Already there on January 1. */
   startsBefore: boolean
   /** Still there on December 31. */
@@ -85,6 +88,24 @@ function pointOf(target: string, aspect: string): string {
   return target
 }
 
+/** Fewer days between two pieces than this, and nobody feels a break. */
+const BREAK_DAYS = 14
+
+/** The windows of one run as weeks inside the year; what touches or nearly touches is one piece. */
+function piecesOf(windows: readonly HardWindow[], span: Span): Span[] {
+  const out: Span[] = []
+  const inOrder = windows
+    .map((w) => overlap({ from: iso(w.enterMs), to: iso(w.leaveMs) }, span))
+    .filter((s): s is Span => s !== null)
+    .sort((a, b) => a.from.localeCompare(b.from))
+  for (const s of inOrder) {
+    const last = out[out.length - 1]
+    if (last && s.from <= addDays(last.to, BREAK_DAYS)) last.to = s.to > last.to ? s.to : last.to
+    else out.push({ ...s })
+  }
+  return out
+}
+
 export function heavyStretch(c: ReportContext): HeavyFacts | null {
   const { from: y0, to: y1 } = c.span
   const windows = hardWindows(c)
@@ -111,19 +132,21 @@ export function heavyStretch(c: ReportContext): HeavyFacts | null {
       )
       .filter((e) => (HEAVY_POINTS as readonly string[]).includes(e.point))
       .sort((a, b) => a.date.localeCompare(b.date))
-    return { run, exacts, weight: exacts.reduce((sum, e) => sum + e.weight, 0) }
+    return { run, parts, exacts, weight: exacts.reduce((sum, e) => sum + e.weight, 0) }
   })
   const main = runs.filter((r) => r.exacts.length).sort((a, b) => b.weight - a.weight)[0]
   if (!main) return null
   const top = [...main.exacts].sort((a, b) => b.rank - a.rank)[0]
   const from = iso(main.run.startMs)
   const to = iso(main.run.endMs)
+  const pieces = piecesOf(main.parts, c.span)
   const dates = [...new Set(main.exacts.map((e) => e.date))]
   return {
     body: main.run.body as HeavyBody,
     point: top.point as HeavyPoint,
     from: from < y0 ? y0 : from,
     to: to > y1 ? y1 : to,
+    pieces,
     startsBefore: main.run.startsIn || from < y0,
     runsPast: main.run.open || to > y1,
     exact: dates,

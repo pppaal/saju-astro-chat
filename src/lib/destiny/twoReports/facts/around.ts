@@ -7,8 +7,19 @@ import type { ReportContext } from './context'
 import { eachDay, spanDays } from './dates'
 import { houseSpans, linksOf, roleOf, type LinkHow, type RoleId, type SajuMonth } from './months'
 
-/** How a year or a month meets the partner seat. */
-export type SeatLink = 'join' | 'half' | 'clash' | 'rub' | 'none'
+/**
+ * How a year or a month meets the partner seat. `apart`: two animals of one group of three whose middle
+ * one is missing in the chart, a tie the old books count as a weak one.
+ */
+export type SeatLink = 'join' | 'half' | 'apart' | 'clash' | 'rub' | 'none'
+
+/** The groups of three, the middle one in the middle. */
+const TRIOS = ['亥卯未', '寅午戌', '巳酉丑', '申子辰'] as const
+/** The animal that is missing between the two outer ones of a trio, or null. */
+export function middleOf(one: string, two: string): string | null {
+  const trio = TRIOS.find((t) => one !== two && t.includes(one) && t.includes(two))
+  return trio && trio.charAt(1) !== one && trio.charAt(1) !== two ? trio.charAt(1) : null
+}
 
 export function seatLinkOf(relations: readonly LuckRelation[]): SeatLink {
   const kinds = relations
@@ -39,12 +50,13 @@ export function yearFacts(c: ReportContext): YearFacts {
   const luck = c.facts.luck
   const start = luck.startsInYear
   const before = luck.inForce[0]
+  const plain = seatLinkOf(relations)
   const inYear = start && start.startDate >= c.span.from && start.startDate <= c.span.to
   return {
     year: c.year,
     stem,
     branch,
-    seat: seatLinkOf(relations),
+    seat: plain === 'none' && middleOf(c.natal.dayBranch, branch) ? 'apart' : plain,
     seatKinds: relations
       .filter((r) => r.natalPillar === 'day' && !r.kind.startsWith('천간'))
       .map((r) => r.kind as string),
@@ -92,15 +104,17 @@ export function pastYear(c: ReportContext): PastYear | null {
   return null
 }
 
+export interface TouchyMonth extends Span {
+  stem: string
+  branch: string
+}
+
 /** Months whose lower letter clashes with the partner seat. */
-export function touchyMonths(
-  c: ReportContext,
-  months: readonly SajuMonth[]
-): Array<Span & { branch: string }> {
+export function touchyMonths(c: ReportContext, months: readonly SajuMonth[]): TouchyMonth[] {
   if (c.minor) return []
   return months
     .filter((m) => m.links.some((l) => l.area === 'day' && l.how === 'clash') && spanDays(m) >= 7)
-    .map(({ from, to, branch }) => ({ from, to, branch }))
+    .map(({ from, to, stem, branch }) => ({ from, to, stem, branch }))
 }
 
 export interface ReturnFacts extends Span {

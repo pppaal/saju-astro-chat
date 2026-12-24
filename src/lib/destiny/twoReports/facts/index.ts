@@ -8,6 +8,7 @@ import {
   yearFacts,
   type PastYear,
   type ReturnFacts,
+  type TouchyMonth,
   type YearFacts,
 } from './around'
 import { readContext, signIndex, type ReadOptions, type ReportContext } from './context'
@@ -25,6 +26,8 @@ export interface VersionFacts {
   /** Index of the window and its day, for the scene and the other dates, in order of time. */
   dates: Array<{ window: number; day: GoodDay }>
   path: PathStep[]
+  /** The months to go slow in this version. */
+  slow: SlowMonth[]
 }
 
 export interface ReportFacts {
@@ -36,7 +39,7 @@ export interface ReportFacts {
   windows: MeetingWindow[]
   /** Index of the window with the highest score. */
   bestWindow: number | null
-  touchy: Array<{ from: string; to: string; branch: string }>
+  touchy: TouchyMonth[]
   work: WorkFacts
   heavy: HeavyFacts | null
   slow: SlowMonth[]
@@ -95,6 +98,14 @@ export function namedDays(facts: ReportFacts): string[] {
   )
 }
 
+const touchySlow = ({ from, to, stem, branch }: TouchyMonth): SlowMonth => ({
+  from,
+  to,
+  stem,
+  branch,
+  areas: [{ area: 'day', how: 'clash', kinds: ['지지충'] }],
+})
+
 /** The same without the slow first step. For tests that change one thing in the context. */
 export function yearFactsOf(c: ReportContext): ReportFacts {
   const months = sajuMonths(c)
@@ -109,6 +120,14 @@ export function yearFactsOf(c: ReportContext): ReportFacts {
     // With a partner, a night out is not planned inside the touchy month: the next best day counts.
     const calm = (d: GoodDay) =>
       version !== 'with' || !touchy.some((t) => overlapDays(t, { from: d.date, to: d.date }) > 0)
+    // The touchy month of two people is a month of its own on the path, before every other slow one.
+    const own =
+      version === 'with'
+        ? [
+            ...touchy.map(touchySlow),
+            ...slow.filter((s) => !touchy.some((t) => t.stem === s.stem && t.branch === s.branch)),
+          ]
+        : slow
     const picks = windows.map((w) => w.days.find(calm) ?? null)
     const path = yearPath({
       c,
@@ -119,10 +138,10 @@ export function yearFactsOf(c: ReportContext): ReportFacts {
       ask: work.ask,
       hold: work.hold,
       heavy,
-      slow,
+      slow: own,
     })
     const dates = path.flatMap((s) => (s.rule === 'go' ? [{ window: s.window, day: s.day }] : []))
-    return { version, dates, path }
+    return { version, dates, path, slow: own }
   }
 
   const best = windows.reduce<number | null>(

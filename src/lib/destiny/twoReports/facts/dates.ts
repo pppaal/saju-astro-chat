@@ -71,8 +71,9 @@ export function isFamilyDay(d: string): boolean {
 }
 
 /** Weekdays on which most US offices are closed. They take the rows of a weekend. */
-function isDayOff(d: string): boolean {
-  const year = Number(d.slice(0, 4))
+const isDayOff = (d: string): boolean => closedDays(Number(d.slice(0, 4))).includes(d)
+
+function closedDays(year: number): string[] {
   const observed = (day: string) => {
     const w = weekdayOf(day)
     return w === 6 ? addDays(day, -1) : w === 0 ? addDays(day, 1) : day
@@ -85,7 +86,7 @@ function isDayOff(d: string): boolean {
     observed(`${year}-07-04`),
     nthWeekday(year, 9, 1, 1),
     addDays(nthWeekday(year, 11, 4, 4), 1),
-  ].includes(d)
+  ]
 }
 
 export type DayKind = 'weekday' | 'weekend' | 'holiday'
@@ -97,6 +98,10 @@ export function dayKindOf(d: string): DayKind {
   const w = weekdayOf(d)
   return w === 0 || w === 6 || isDayOff(d) ? 'weekend' : 'weekday'
 }
+
+/** Days on which an office is open: no weekend, no holiday, not the last week of the year. */
+export const workDays = (s: Span): number =>
+  eachDay(s).filter((d) => dayKindOf(d) === 'weekday' && !isFamilyDay(d)).length
 
 /** The long breaks of US schools, a little shorter than the longest ones. */
 const BREAKS: ReadonlyArray<readonly [string, string]> = [

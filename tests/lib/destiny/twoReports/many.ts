@@ -57,7 +57,7 @@ function rankingFaults(c: Case): string[] {
       const meets = meetings.some((d) => monthOf(d) === s.month)
       const waits = facts.work.hold.some((h) => overlapDays(h, whole) >= 7)
       const heavy = !!facts.heavy?.exact.some((d) => monthOf(d) === s.month)
-      const slow = facts.slow.filter((x) => overlapDays(x, whole) >= 10 && !used.has(x))
+      const slow = v.slow.filter((x) => overlapDays(x, whole) >= 10 && !used.has(x))
       if (s.rule === 'slow') used.add(s.slow)
       const deserved = meets
         ? 'go'
