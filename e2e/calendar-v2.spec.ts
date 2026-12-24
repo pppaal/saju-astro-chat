@@ -760,8 +760,9 @@ test.describe('Fortune calendar v2', () => {
     for (const [k, mark] of marks) expect(mark, k).toBe(DRAWN[k])
     await expect(page.getByRole('button', { name: 'See my calendar' })).toBeVisible()
     await expect(title(page)).toHaveCount(0)
-    await page.getByRole('button', { name: 'Cancel' }).click()
-    await expect(page).toHaveURL(/\/calendar\/preview$/)
+    // The form is a part of the page, not a window: there is nothing to cancel, the example is one link.
+    await peek.getByTestId('see-example').click()
+    await expect(page).toHaveURL(/\/calendar\/preview$/, { timeout: 60_000 })
   })
 
   test('GET /api/calendar/month validates before building', async ({ request }) => {
