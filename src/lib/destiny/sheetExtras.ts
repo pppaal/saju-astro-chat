@@ -2,7 +2,8 @@
  * 질문에 따라 사실지에 덧붙는 줄(COUNSELOR_FORM=sheet) — 사실지에 없는 달 · 해 · 날만, 사실지와 같은 줄로.
  *
  * 어떤 때를 부르는 질문인지는 옛 표와 같은 잣대로 정한다(lifeYearQuery · turnNeeds). 달을 셋 넘게 짚어도 달 줄은
- * 모두 가고("10월이랑 3월 중에"), 날마다의 줄은 많아야 두 달이다. 저장하지 않는다 — 질문마다 다르다.
+ * 모두 가고("10월이랑 3월 중에"), 날마다의 줄은 날을 물을 때만, 많아야 두 달이다: 두 달의 날이 사실지보다 길다.
+ * 저장하지 않는다 — 질문마다 다르다.
  */
 import { monthWindows, yearWindows, type PeriodWindow } from '@/lib/calendar-engine/periodPillars'
 import { pickLines } from '@/lib/destiny/counselorSheet'
@@ -15,6 +16,7 @@ import {
 import { addDaysYmd, dayStartUtcMs, weekdayOf, ymdInTz } from '@/lib/destiny/fullDate'
 import { yearCoveredByMonthsAhead, type LifeMapPerson } from '@/lib/destiny/lifeMap'
 import {
+  ASKS_FOR_DAYS,
   askedYearView,
   pickDetailMonths,
   pickDetailYears,
@@ -29,11 +31,13 @@ import {
   exactLines,
   loadSheetView,
   monthRow,
+  periodAge,
   periodRow,
   planetSteps,
   returnsLine,
   sheetLine,
   sheetMonths,
+  sheetPeriods,
   sheetYears,
   slowPlanetLines,
   yearRow,
@@ -68,7 +72,7 @@ export const extrasBlock = (rows: readonly string[], lang: SheetLang): string =>
 export interface AskedTimes {
   /** 한 줄씩 적을 달. */
   months: NamedMonth[]
-  /** 날마다 적을 달 — 많아야 둘, 지난 달과 14일 줄이 다 싣는 달은 뺀다. */
+  /** 날마다 적을 달 — 날을 물을 때만, 많아야 둘, 지난 달과 14일 줄이 다 싣는 달은 뺀다. */
   days: NamedMonth[]
   /** 그해의 달마다 — 많아야 두 해. */
   yearMonths: number[]
@@ -76,9 +80,17 @@ export interface AskedTimes {
   stretch: number[]
   /** 오늘부터 14일. */
   soon: boolean
+  /** 어린 시절을 묻나 — 그때의 10년은 사실지에 글자만 있다. */
+  childhood: boolean
 }
 
 export const SOON_DAYS = 14
+/** 달이나 다른 해를 짚은 질문에서도 오늘부터의 날이 필요한 말. */
+const SOON =
+  /\b(?:today|tonight|tomorrow|(?:this|next)\s+week(?:end)?)\b|오늘|내일|모레|(?:이번|다음)\s*주/i
+const CHILDHOOD =
+  /\bchildhood\b|\b(?:as|when\s+i\s+was)\s+a\s+(?:kid|child|little)\b|어린\s*시절|어릴\s*(?:때|적)|어렸을|유년/i
+const wordsOf = (t: TimeText | undefined): string => (typeof t === 'string' ? t : (t?.text ?? ''))
 /** 한 해의 달보다 많이 짚은 것은 달을 묻는 말이 아니다. */
 const MOST_MONTHS = 12
 
@@ -111,16 +123,27 @@ export function askedTimes(
         isCovered: (y) => yearCoveredByMonthsAhead(y, today, timeZone),
         hasYearRow: () => true,
       })
+  const yearMonths = [...new Set([...(typeof view === 'number' ? [view] : []), ...detail])]
+    .slice(0, 2)
+    .sort((a, b) => a - b)
+  const stretch = pickStretchYears(texts, { birthYear, currentYear })
+  const said = wordsOf(texts[0])
+  // '10월 며칠이 좋아요?' 뒤의 '11월은요?'도 날을 묻는다.
+  const forDays = needsSingleDays(texts.slice(0, 1)) || ASKS_FOR_DAYS.test(wordsOf(texts[1]))
+  const elsewhere = [...months, ...stretch, ...yearMonths.filter((y) => y > currentYear)].length > 0
   return {
     months,
-    days: close.filter(
-      (m) => !covered(m) && `${m.year}-${String(m.month).padStart(2, '0')}` >= thisMonth
-    ),
-    yearMonths: [...new Set([...(typeof view === 'number' ? [view] : []), ...detail])]
-      .slice(0, 2)
-      .sort((a, b) => a - b),
-    stretch: pickStretchYears(texts, { birthYear, currentYear }),
-    soon: fortnight && (needsSingleDays(texts) || close.some(covered)),
+    days: forDays
+      ? close.filter(
+          (m) => !covered(m) && `${m.year}-${String(m.month).padStart(2, '0')}` >= thisMonth
+        )
+      : [],
+    yearMonths,
+    stretch,
+    soon:
+      fortnight &&
+      (elsewhere ? SOON.test(said) || (forDays && close.some(covered)) : needsSingleDays(texts)),
+    childhood: CHILDHOOD.test(said),
   }
 }
 
@@ -169,14 +192,18 @@ function yearRows(v: SheetView, asked: AskedTimes, lang: SheetLang): string[] {
     .flatMap((w) => sheetLine('extra year', () => yearRow(v, w, lang)))
 }
 
-/** 여러 해를 통째로 물을 때 그 해들에 걸친 10년 — 지금과 다음 것은 사실지에 있다. */
-function periodRows(v: SheetView, stretch: readonly number[], lang: SheetLang): string[] {
-  if (!v.saju || !v.person.sex || !stretch.length) return []
-  const cycles = v.map?.cycles ?? []
-  const shown = new Set(cycles.filter((c) => c.through >= v.today).slice(0, 2))
+/** 여러 해나 어린 시절을 통째로 물을 때 그 해들에 걸친 10년 — 지금과 다음 것은 사실지에 있다. */
+function periodRows(v: SheetView, { stretch, childhood }: AskedTimes, lang: SheetLang): string[] {
+  if (!v.saju || !v.person.sex || (!stretch.length && !childhood)) return []
+  const shown = new Set(sheetPeriods(v))
   const [from, through] = [`${stretch[0]}-01-01`, `${stretch[stretch.length - 1]}-12-31`]
-  return cycles
-    .filter((c) => !shown.has(c) && c.from <= through && c.through >= from)
+  return (v.map?.cycles ?? [])
+    .filter(
+      (c) =>
+        !shown.has(c) &&
+        ((stretch.length && c.from <= through && c.through >= from) ||
+          (childhood && periodAge(v, c) < 13))
+    )
     .flatMap((c) => sheetLine('extra period', () => periodRow(v, c, lang)))
 }
 
@@ -198,18 +225,24 @@ function monthRows(v: SheetView, asked: AskedTimes, lang: SheetLang): string[] {
     .flatMap((w) => sheetLine('extra month', () => monthRow(v, w, lang)))
 }
 
-/** 목성과 토성이 있는 곳 — '목성: 2035년 1월 1일에 9하우스, 8월 3일부터 10하우스'. */
+/**
+ * 목성과 토성이 있는 곳 — '목성: 2035년 1월 1일에 9하우스, 8월 3일부터 10하우스'. 앞부분이 사실지에 있는 해는
+ * '아직 10하우스'로 시작하고(옮긴 날로 읽히지 않게), 남은 날에 옮기지 않으면 뺀다.
+ */
 function placesLine(v: SheetView, bodies: readonly string[], r: Range, lang: SheetLang): string {
   return bodies
     .flatMap((body) => {
       const steps = planetSteps(v, body, r)
+      const cut = !r.from.endsWith('-01-01')
+      if (cut && steps.length < 2) return []
       const said = steps.map((s, i) => {
         const day = dateWords(s.from, lang)
         const at = s.house
           ? L(lang, `house ${s.house}`, `${s.house}하우스`)
           : signWords(s.sign ?? '', lang)
-        return i
-          ? L(lang, `${at} from ${day}`, `${day}부터 ${at}`)
+        if (i) return L(lang, `${at} from ${day}`, `${day}부터 ${at}`)
+        return cut
+          ? L(lang, `still ${s.house ? 'in ' : ''}${at}`, `아직 ${at}`)
           : L(lang, `${at} on ${day}`, `${day}에 ${at}`)
       })
       return said.length ? [`- ${bodyWords(body, lang)}: ${said.join(', ')}`] : []
@@ -369,24 +402,32 @@ export async function buildSheetExtras(
   const today = ymdInTz(now, opts.viewerTimeZone ?? timeZone)
   const birthYear = Number(person.birthDate.slice(0, 4))
   const asked = askedTimes(texts, { birthYear, today, timeZone })
-  const planets = sources.astro && asksAboutPlanets(texts)
-  const { months, days, yearMonths, stretch, soon } = asked
-  const none = !months.length && !days.length && !yearMonths.length && !stretch.length
+  // 식은 이번 질문이 행성을 물을 때만 — 앞 질문의 답에는 이미 갔다.
+  const planets = sources.astro && asksAboutPlanets(texts.slice(0, 1))
+  const { months, days, yearMonths, stretch, soon, childhood } = asked
+  const none = ![months, days, yearMonths, stretch].some((x) => x.length) && !childhood
   if ((none && !soon && !planets) || (!sources.saju && !sources.astro)) return ''
 
   const v = await loadSheetView(person, opts)
   const rows: string[] = []
   const parts: ReadonlyArray<readonly [string, () => string[] | Promise<string[]>]> = [
-    ['periods', () => periodRows(v, stretch, lang)],
+    ['periods', () => periodRows(v, asked, lang)],
     ['years', () => yearRows(v, asked, lang)],
     ['months', () => monthRows(v, asked, lang)],
-    // 사실지의 고른 때는 앞으로 열두 달이다 — 그 밖의 앞날은 그해의 것을.
+    // 사실지의 고른 때는 앞으로 열두 달이다 — 그 밖의 앞날은 그해의 것을. 달 하나를 짚어도 간다: 그 달을 이미
+    // 답한 뒤에 다른 말을 하는 셈이 오지 않게.
     [
       'picks',
-      () =>
-        yearMonths
-          .filter((y) => `${y}-01-01` > today && !yearCoveredByMonthsAhead(y, today, timeZone))
-          .flatMap((y) => pickLines(v, lang, y)),
+      () => {
+        const last = sheetMonths(v).at(-1)?.endDate ?? today
+        const years = [
+          ...yearMonths.filter(
+            (y) => `${y}-01-01` > today && !yearCoveredByMonthsAhead(y, today, timeZone)
+          ),
+          ...months.filter((m) => monthRange(m).through > last).map((m) => m.year),
+        ]
+        return [...new Set(years)].sort((a, b) => a - b).flatMap((y) => pickLines(v, lang, y))
+      },
     ],
     ['sky', () => skyRows(v, asked, lang)],
     ['marked days', () => markedRows(v, days, loadMonth, lang)],

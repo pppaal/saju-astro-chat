@@ -163,8 +163,9 @@ describeRealEphemeris('the short form of the counselor for one person', () => {
     // Only the dates: the sentences on follow-ups are in the instruction.
     expect(userPrompt).not.toContain('[Follow-up]')
     expect(count(userPrompt, 'More of the data, for this question:')).toBe(1)
-    expect(userPrompt).toContain('\n- Sat, Oct 9, 2027: ')
-    expect(userPrompt).toContain('\n- Wed, Mar 1, 2028: ')
+    expect(userPrompt).toContain('\n- Mar 4 to Apr 3, 2028: ')
+    expect(userPrompt).toContain('\n- Work and pay, 2028: ')
+    expect(userPrompt).not.toMatch(/\n- (?:Sat, Oct 9, 2027|Wed, Mar 1, 2028): /)
     expect(userPrompt).not.toContain('[Scope for THIS answer]')
     expect(userPrompt.indexOf('More of the data')).toBeLessThan(userPrompt.indexOf('for the move?'))
   })

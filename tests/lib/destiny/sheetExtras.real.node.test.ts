@@ -62,11 +62,23 @@ describeRealEphemeris('rows added for one question', () => {
     expect(sheet).toContain('- 2027년 10월 8일~11월 7일: ')
     expect(text).not.toMatch(/^- 2027년 10월 8일~/m)
     expect(text).toMatch(/^- 2028년 3월 5일~4월 3일: /m)
-    // The days of both.
-    const days = dayRows(text)
+    // The count of the later year comes with the answer, not one question later.
+    expect(text).toMatch(/^- 일과 돈, 2028년: /m)
+    expect(text).toMatch(/^- 사랑, 2028년: /m)
+    expect(text).not.toMatch(/2027년: /)
+    // Sixty days are longer than the sheet: only when a day is asked for.
+    expect(dayRows(text)).toEqual([])
+    expect(await ask(['Is October 2027 a good month to move?'])).toBe('')
+  })
+
+  it('the days of a month come when a day is asked for, also one question later', async () => {
+    const days = dayRows(await ask([WEDDING.replace('언제가', '며칠이')], { lang: 'ko' }))
     expect(days.length).toBe(31 + 31)
     expect(days.some((l) => /10월 9일\(토\)/.test(l))).toBe(true)
     expect(days.some((l) => /3월 11일\(토\)/.test(l))).toBe(true)
+    expect(dayRows(await ask(['그럼 며칠이 좋아요?', WEDDING], { lang: 'ko' }))).toHaveLength(62)
+    const next = ['What about November 2027?', 'Which day in October 2027 is best?']
+    expect(dayRows(await ask(next))).toHaveLength(30)
   })
 
   it('never repeats a row of the sheet', async () => {
@@ -117,6 +129,34 @@ describeRealEphemeris('rows added for one question', () => {
       await ask(['Can I tell him tomorrow?'], { viewerTimeZone: 'America/Chicago' })
     )
     expect(chicago[0]).toMatch(/^- Fri, Dec 25, 2026: /)
+  })
+
+  it('the fourteen days stay away when the question is about another time', async () => {
+    const first = (qs: string[]) => ask(qs).then((t) => dayRows(t)[0] ?? '')
+    expect(await first(['Which day in February 2027 is best to sign?'])).toMatch(/^- Mon, Feb 1, /)
+    expect(await first(['How is 2033?', 'Can I tell him tomorrow?'])).toBe('')
+    expect(await first(['Tomorrow, or a day in February 2027?'])).toMatch(/ Dec 26, 2026: /)
+    expect(await first(['And in the evening?', 'Can I tell him tomorrow?'])).toMatch(/ Dec 26, /)
+  })
+
+  it('a planet that stays where the sheet has it is no news', async () => {
+    // The sheet ends on Dec 25, 2028: the rest of that year is six days.
+    expect(await ask(['How is 2028 for me, month by month?'])).not.toMatch(/: house \d+ on /)
+    expect(await ask(['2028년 월별로 알려줘요'], { lang: 'ko' })).not.toMatch(/일에 \d+하우스/)
+    expect(await ask(['What will my thirties be like?'])).toMatch(
+      /^- Saturn: still in house \d+, house \d+ from /m
+    )
+  })
+
+  it('childhood brings its ten-year periods, and no eclipses of another question', async () => {
+    const text = await ask(['What was my childhood about?', 'What does Saturn mean for me?'])
+    expect(text).not.toMatch(/Eclipses/)
+    expect(rows(text).length).toBeGreaterThan(0)
+    for (const l of rows(text)) {
+      expect(l).toMatch(/\(about ages \d+ to \d+\)/)
+      expect(Number(/about ages (\d+)/.exec(l)![1])).toBeLessThan(13)
+      expect(sheet).not.toContain(l)
+    }
   })
 
   it('marked days of the calendar stand with one reason, and only with both systems', async () => {
@@ -199,8 +239,13 @@ describeRealEphemeris('rows added for one question', () => {
   })
 
   it('stays short: two months of days in two languages, a year month by month', async () => {
-    expect((await ask([WEDDING], { lang: 'ko' })).length).toBeLessThan(5_600)
-    expect((await ask(['October 2027 or March 2028 for the wedding?'])).length).toBeLessThan(9_500)
+    const days = 'Which days in October 2027 or March 2028 are good for the wedding?'
+    expect((await ask([days])).length).toBeLessThan(9_900)
+    expect((await ask([WEDDING.replace('언제가', '며칠이')], { lang: 'ko' })).length).toBeLessThan(
+      5_900
+    )
+    expect((await ask([WEDDING], { lang: 'ko' })).length).toBeLessThan(1_200)
+    expect((await ask(['October 2027 or March 2028 for the wedding?'])).length).toBeLessThan(2_000)
     expect((await ask(['How is 2030, month by month?'])).length).toBeLessThan(3_400)
   })
 
