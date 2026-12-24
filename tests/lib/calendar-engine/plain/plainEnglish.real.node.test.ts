@@ -135,8 +135,10 @@ function verdictOf(pm: Plain) {
     best: pm.best,
     counts: pm.counts,
     segs: pm.segs.map((s) => [s.from, s.to]),
-    // 공휴일은 로케일마다 다른 달력(미국 · 한국)이라 판정이 아니다 — 달 위상 · 절기만 비교한다.
-    events: pm.events.filter((e) => e.kind !== 'holiday').map((e) => [e.d, e.kind]),
+    // 공휴일 · 누구나 아는 날은 로케일마다 다른 달력(미국 · 한국)이라 판정이 아니다 — 달 위상 · 절기만 비교한다.
+    events: pm.events
+      .filter((e) => e.kind !== 'holiday' && e.kind !== 'day')
+      .map((e) => [e.d, e.kind]),
     days: pm.days.map((d) => ({
       iso: d.iso,
       k: d.k,

@@ -25,7 +25,8 @@ export interface PlainGood {
   band: boolean
 }
 
-export type PlainEventKind = 'new' | 'full' | 'season' | 'holiday'
+/** `day`: a date everybody knows that is no day off ('Christmas Eve'). Never called a public holiday. */
+export type PlainEventKind = 'new' | 'full' | 'season' | 'holiday' | 'day'
 
 export interface PlainEvent {
   /** 그 달 날짜 1..31. */

@@ -85,33 +85,91 @@ export function cx(...xs: Array<string | false | null | undefined>): string {
   return xs.filter(Boolean).join(' ')
 }
 
-/** 그날의 공휴일 이름(칸에는 쓰지 않는다 — 등급 줄 앞 · 읽기 이름에만). soft hyphen 은 뺀다. */
+/** 그날의 이름 — 공휴일 · 누구나 아는 날(칸에는 쓰지 않는다: 회색 줄 · 읽기 이름에만). soft hyphen 은 뺀다. */
 export function holidayOf(month: PlainMonth, d: number): string | null {
-  const e = month.events.find((x) => x.d === d && x.kind === 'holiday')
+  const e =
+    month.events.find((x) => x.d === d && x.kind === 'holiday') ??
+    month.events.find((x) => x.d === d && x.kind === 'day')
   return e ? e.label.replace(/\u00AD/g, '') : null
 }
 
-/** 엔진 등급 문장의 머리('Graded on a curve: ' · '이달 다른 날과 비교한 등급이에요: ' …). */
-const GRADE_HEAD = /^[^:]{0,60}:\s*/
+interface ClockSpan {
+  from: number
+  to: number
+}
+
+/** 'h:mm am' · '오전 h:mm' → minutes of the day. */
+function minutesOf(s: string): number | null {
+  const en = /^(\d{1,2}):(\d{2}) (am|pm)$/.exec(s)
+  const ko = en ? null : /^(오전|오후) (\d{1,2}):(\d{2})$/.exec(s)
+  if (!en && !ko) return null
+  const h = Number(en ? en[1] : ko?.[2]) % 12
+  const m = Number(en ? en[2] : ko?.[3])
+  return (en ? en[3] === 'pm' : ko?.[1] === '오후') ? (h + 12) * 60 + m : h * 60 + m
+}
 
 /**
- * 등급 줄(G1 · S1) — 표시가 있는 날은 엔진 등급의 첫 문장에서 머리('Graded on a curve:')를 뺀 것
- * ('One of your better days in December.'), 표시 없는 날은 'Between your good and take-it-easy
- * days in December.'. mixed 는 엔진 판정의 꼬리를 'The day can swing.' 으로 붙인다(S1). 공휴일이면
- * 앞에 'Christmas. '. 새 판단이 아니다 — 엔진 문장 · 종류에서만.
+ * The longest stretch of the day's smoother hours in the fewest letters: '3:00 pm – 11:00 pm' → '3–11 pm'.
+ * The whole list stays under 'More about this day'. null: nothing to show, or a form we don't know.
  */
-export function gradeLine(day: PlainDay, month: PlainMonth, locale: AppLocale): string {
-  let base: string
-  if (drawnState(day.k) === 'none') {
-    base = say.gradeBetween(month.name, locale)
-  } else {
-    const raw = (day.why.grade[0] ?? '').replace(GRADE_HEAD, '')
-    const first = raw.split(/(?<=[.!?])\s/)[0] ?? ''
-    base = first ? first.charAt(0).toUpperCase() + first.slice(1) : ''
+export function shortHours(hours: string | null, locale: AppLocale): string | null {
+  if (!hours) return null
+  const spans: ClockSpan[] = []
+  for (const part of hours.split(/ and |, /)) {
+    const [a, b] = part.split(' – ').map(minutesOf)
+    if (a == null || b == null) return null
+    spans.push({ from: a, to: b })
   }
-  if (day.k === 'mixed') base = `${base} ${ui('canSwing', locale)}`
-  const hol = holidayOf(month, day.d)
-  return hol ? `${hol}. ${base}` : base
+  const long = (s: ClockSpan) => (s.to > s.from ? s.to : s.to + 1440) - s.from
+  const s = spans.reduce((best, x) => (long(x) > long(best) ? x : best))
+  const pm = (t: number) => t % 1440 >= 720
+  const special = (t: number) => t % 720 === 0
+  const half = (t: number) => t % 60 !== 0
+  const h12 = (t: number) => Math.floor(t / 60) % 12 || 12
+  if (locale === 'ko') {
+    const word = (t: number) => (t % 1440 === 0 ? '밤' : t === 720 ? '낮' : pm(t) ? '오후' : '오전')
+    const clock = (t: number) => `${h12(t)}시${half(t) ? ' 반' : ''}`
+    const same = word(s.from) === word(s.to)
+    return `${word(s.from)} ${same && !half(s.from) ? h12(s.from) : clock(s.from)}–${same ? '' : `${word(s.to)} `}${clock(s.to)}`
+  }
+  const clock = (t: number) =>
+    special(t) ? (pm(t) ? 'noon' : 'midnight') : `${h12(t)}${half(t) ? ':30' : ''}`
+  const half12 = (t: number) => (special(t) ? '' : pm(t) ? ' pm' : ' am')
+  const same = pm(s.from) === pm(s.to) && !special(s.from) && !special(s.to)
+  return `${clock(s.from)}${same ? '' : half12(s.from)}–${clock(s.to)}${half12(s.to)}`
+}
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
+
+/**
+ * The grey words under a day's name, one after the other with a dot between them.
+ *
+ *  - Today card: the name of the day ('Christmas Eve') and the best hours. Nothing else.
+ *  - Day window: a day with a mark also says where it stands in the month ('One of 4 good days in
+ *    January'); the name of the day takes that place. A day that is over starts with 'Past day' and has no
+ *    hours, because nobody can use them any more.
+ *
+ * Only counted facts: the marks of the month, the calendar date, the engine's hours.
+ */
+export function dayNote(
+  day: PlainDay,
+  month: PlainMonth,
+  locale: AppLocale,
+  where: { window: boolean; todayIso: string }
+): string[] {
+  const past = day.iso < where.todayIso
+  const name = holidayOf(month, day.d)
+  const mark = drawnState(day.k)
+  const n = mark === 'easy' ? month.counts.easy : month.counts.good
+  const place =
+    name ?? (where.window && mark !== 'none' ? say.placeInMonth(mark, n, month.name, locale) : null)
+  const hours = past ? null : shortHours(day.hours, locale)
+  const parts = [place, hours && say.bestHours(hours, isGood(day), locale)].filter(
+    (x): x is string => !!x
+  )
+  if (!past || !where.window) return parts
+  const first = place && !name && locale === 'en' ? [lowerFirst(place)] : place ? [place] : []
+  return [ui('pastDay', locale), ...first]
 }
 
 /**

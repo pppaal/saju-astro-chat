@@ -8,8 +8,8 @@
      예시 달력 전체(/calendar/preview)로 간다.
    - 진짜 달력의 카드 · 격자 · 열쇠 줄을 그대로 쓴다(FortuneCalendar.module.css · KeyLine) — 두 달이
      다르게 보일 수 없다. 표시는 drawnState(엔진 PlainDay.k)뿐. 이 카드만의 것은 samplePeek.module.css.
-   - 이유 한 줄 = 오늘부터 다음 좋은 날의 'Why:' 짧은 문장(because.short, 없으면 그날 한 줄)을 화면
-     풀이(gloss, EN 만)에 넣어. 앞에 'For this person:' — 엔진 문장은 2인칭이라 내 이야기로 읽히지 않게.
+   - 이유 한 줄 = 오늘부터 다음 좋은 날의 할 일과 그 이유(dayAnswer — 달력의 오늘 카드와 같은 말).
+     앞에 'For this person:' — 문장이 2인칭이라 내 이야기로 읽히지 않게.
    - 예시 달을 못 만들면(model null) 이름표와 링크만 — 폼은 늘 뜬다.
    ============================================================ */
 
@@ -26,8 +26,7 @@ import {
   say,
   shortDate,
 } from '@/lib/calendar-engine/plain/plainWords'
-import { gloss } from '@/lib/calendar-engine/plain/plainGloss'
-import { undateText } from '@/lib/calendar-engine/derivers/datedText'
+import { dayAnswer } from '@/lib/calendar-engine/plain/dayAnswer'
 import { cx, iconClass, isGood, markClass } from '@/components/calendar/fortune/calendarView'
 import calendar from '@/components/calendar/fortune/FortuneCalendar.module.css'
 import { IconSprite, MarkIcon } from '@/components/calendar/fortune/icons'
@@ -102,8 +101,9 @@ export default function SamplePeek({
   const todayIso = model.todayIso
   const blanks = Array.from({ length: m.firstDow }, (_, i) => i)
   const why = peekReasonDay(m, todayIso)
-  const whyIsToday = why?.iso === todayIso
-  const whyText = why ? (why.ev?.because.short ?? why.line) : ''
+  const answer = why
+    ? dayAnswer(why, L, { isToday: why.iso === todayIso, lunarYearAnimal: model.lunarYearAnimal })
+    : null
   const gridLabel = samplePeekGridLabel(m.name, m.y, m.counts.good, m.counts.easy, L)
 
   return (
@@ -160,10 +160,8 @@ export default function SamplePeek({
             <b>{shortDate(why.iso, L)}</b> · {drawnTitle(why.k, L)}
           </p>
           <p>
-            <b>{samplePeekCopy(L).forWho}</b>{' '}
-            {gloss(whyIsToday ? whyText : undateText(whyText, L === 'ko'), L, {
-              lunarYearAnimal: model.lunarYearAnimal,
-            })}
+            <b>{samplePeekCopy(L).forWho}</b> {answer?.line}
+            {answer?.why && ` ${answer.why}`}
           </p>
         </div>
       ) : null}

@@ -3,12 +3,14 @@
 /**
  * 하루 읽기 — 휴대폰 바텀 시트와 넓은 화면 고정 패널이 같은 내용을 쓴다(압축 달력 K1r2r3).
  *
- * 닫힌 모습(순서 고정): 날짜 칩 · 이름(drawnTitle) + 표시 · 날 넘김 ‹ ›(시트는 × 도) → 등급 줄
- * (G1 · S1, 공휴일이면 앞에 이름) → 한 줄(lineParts.rest) → 'Why:' 한 문장(because.short) →
- * Good for · Try not to 첫 줄씩 → (내 달력만) 'Share this day' → (패널) 'Next good day' 또는
- * 'Back to today' → 접힘 'More about this day'(owner T3, 처음엔 닫힘 — 열면 calendar.why_open).
+ * 닫힌 모습(순서 고정): 날짜 칩 · 이름(drawnTitle) + 표시 · 날 넘김 ‹ ›(시트는 × 도) → 회색 줄
+ * (dayNote: 이달에서의 자리 또는 그날의 이름 · 편한 시간) → 'Why:' 왜 이 표시인가(acts.mark — 표시 없는
+ * 날이나 첫 줄의 이유가 이미 말하면 없음) → 할 일(체크) · 그만둘 일(줄표), 표시 쪽이 먼저, 저마다 이유 →
+ * (내 달력만) 'Share this day' → (패널) 'Next good day' 또는 'Back to today' → 접힘 'More about this
+ * day'(owner T3, 처음엔 닫힘 — 열면 calendar.why_open).
+ * acts 가 없는 날(옛 캐시 행 · 확실한 이유가 없는 날): 한 줄 → 'Why:' → Good for · Try not to 첫 줄씩.
  *
- * 접힘 안: Also good for / Also try not to(엔진 목록의 나머지) → 'Every reason'(판정 문장, 사주 ·
+ * 접힘 안: Good for / Try not to(acts 가 있으면 전부, 없으면 나머지) → 'Every reason'(판정 문장, 사주 ·
  * 서양 점성 근거 줄, 뜻 한 줄) → 'How the mark was set:' 몫 문장 → 'Hours and dates'(수월한 시간 ·
  * 달 · 공휴일 · 절기) → Tip → 내 캘린더에 넣기 · 이날 물어보기 → 약속 아님 → 만세력과 맞춰 보기(접힘) →
  * 달력이 정하는 방식.
@@ -19,6 +21,7 @@
 import { useState } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
+import { actRows, dayAnswer } from '@/lib/calendar-engine/plain/dayAnswer'
 import {
   diffDays,
   dow3,
@@ -39,9 +42,9 @@ import { Press } from './Press'
 import { NextGoodButton } from './TodayCard'
 import {
   cx,
+  dayNote,
   drawnState,
   drawnTitle,
-  gradeLine,
   iconClass,
   isGood,
   markClass,
@@ -76,7 +79,27 @@ export function DateChip({
 }
 
 /**
- * 'Why: In Korean astrology, …' — 한 문장(엔진 because.short, 화면 풀이를 거친 글을 받는다).
+ * 'Christmas Eve · easiest 3–11 pm' — 회색 줄(calendarView.dayNote). 조각은 저마다 한 덩어리로 다음 줄로
+ * 넘어가고, 줄 첫머리에는 점이 서지 않는다(CSS). 조각이 없으면 그리지 않는다.
+ */
+export function DayNote({ parts, className }: { parts: string[]; className: string }) {
+  if (parts.length === 0) return null
+  return (
+    <span className={cx(styles.note, className)}>
+      <span className={styles.parts}>
+        {parts.map((p, i) => (
+          <span key={p} className={styles.part}>
+            {i > 0 && <span className={styles.dot}> · </span>}
+            {p}
+          </span>
+        ))}
+      </span>
+    </span>
+  )
+}
+
+/**
+ * 'Why: It’s a Rooster day. …' — 한 문장(dayAnswer · acts.mark 의 글 그대로).
  * data-engine-text: 엔진이 낸 문장(화면 풀이만 거친 것) 표시 — e2e 낱말 예산이 날마다 바뀌는 이 글과
  * 화면 말(라벨)을 나눠 센다.
  */
@@ -142,11 +165,14 @@ export function DayRead(props: DayReadProps) {
   const mark = drawnState(day.k)
   const title = drawnTitle(day.k, L)
   const ev = day.ev
-  const why = ev ? (ev.because.short ?? ev.because.text) : null
+  const rows = actRows(day)
+  const acts = day.acts && rows.length > 0 ? day.acts : null
+  const old = acts ? null : dayAnswer(day, L, { isToday, lunarYearAnimal: props.lunarYearAnimal })
   const evs = month.events.filter((e) => e.d === day.d)
   const zone = zoneLabel(props.zone, L)
-  const moreGood = day.good.slice(1)
-  const moreNot = day.tryNot.slice(1)
+  // 위에 할 일 · 그만둘 일이 있으면 엔진 목록은 전부 접힘으로 간다.
+  const moreGood = acts ? day.good : day.good.slice(1)
+  const moreNot = acts ? day.tryNot : day.tryNot.slice(1)
   const w = day.why
   // 패널 꼬리 — 오늘이면 다음 좋은 날(오늘이 좋은 날이 아닐 때), 다른 날이면 오늘로.
   const ng =
@@ -186,7 +212,10 @@ export function DayRead(props: DayReadProps) {
             </IconButton>
           )}
         </div>
-        <p className={styles.grade}>{gradeLine(day, month, L)}</p>
+        <DayNote
+          parts={dayNote(day, month, L, { window: true, todayIso })}
+          className={styles.grade}
+        />
       </div>
       <span className={styles.vh}>
         {longDate(day.iso, L)}
@@ -194,31 +223,56 @@ export function DayRead(props: DayReadProps) {
       </span>
 
       <div className={styles.dbody}>
-        <p className={styles.say} data-engine-text="">
-          {g(t(day.lineParts?.rest ?? day.line))}
-        </p>
-        {why && <WhyLine text={g(t(why))} locale={L} />}
-        {(day.good.length > 0 || day.tryNot.length > 0) && (
-          <dl className={styles.dolist}>
-            {day.good.length > 0 && (
-              <div>
-                <dt>
-                  <Icon id="yes" className={styles.ic} />
-                  {ui('goodFor', L)}
-                </dt>
-                <dd data-engine-text="">{day.good[0].t}</dd>
-              </div>
+        {acts ? (
+          <>
+            {acts.mark && <WhyLine text={acts.mark} locale={L} />}
+            <ul className={styles.acts}>
+              {rows.map((r, i) => (
+                <li key={r.side}>
+                  <Icon id={r.side === 'do' ? 'yes' : 'no'} className={styles.ic} />
+                  <p>
+                    <span className={styles.vh}>
+                      {ui(r.side === 'do' ? 'rowDo' : 'rowLeave', L)}:{' '}
+                    </span>
+                    <b data-engine-text="">{r.text}</b>
+                    {/* 위 'Why:' 가 그날을 이미 불렀으면 첫 줄의 이유는 짧은 쪽('It’s a Rooster day' 없이). */}
+                    <span className={styles.because} data-engine-text="">
+                      {i === 0 && acts.mark ? (r.short ?? r.why) : r.why}
+                    </span>
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <>
+            <p className={styles.say} data-engine-text="">
+              {old?.line}
+            </p>
+            {old?.why && <WhyLine text={old.why} locale={L} />}
+            {(day.good.length > 0 || day.tryNot.length > 0) && (
+              <dl className={styles.dolist}>
+                {day.good.length > 0 && (
+                  <div>
+                    <dt>
+                      <Icon id="yes" className={styles.ic} />
+                      {ui('goodFor', L)}
+                    </dt>
+                    <dd data-engine-text="">{day.good[0].t}</dd>
+                  </div>
+                )}
+                {day.tryNot.length > 0 && (
+                  <div>
+                    <dt>
+                      <Icon id="no" className={styles.ic} />
+                      {ui('tryNot', L)}
+                    </dt>
+                    <dd data-engine-text="">{day.tryNot[0]}</dd>
+                  </div>
+                )}
+              </dl>
             )}
-            {day.tryNot.length > 0 && (
-              <div>
-                <dt>
-                  <Icon id="no" className={styles.ic} />
-                  {ui('tryNot', L)}
-                </dt>
-                <dd data-engine-text="">{day.tryNot[0]}</dd>
-              </div>
-            )}
-          </dl>
+          </>
         )}
 
         {props.onShare && (
@@ -259,13 +313,13 @@ export function DayRead(props: DayReadProps) {
           <section className={styles.mbody} aria-label={ui('everyReason', L)}>
             {moreGood.length > 0 && (
               <>
-                <h4>{ui('alsoGood', L)}</h4>
+                <h4>{ui(acts ? 'goodFor' : 'alsoGood', L)}</h4>
                 <p>{moreGood.map((x) => x.t).join(' · ')}</p>
               </>
             )}
             {moreNot.length > 0 && (
               <>
-                <h4>{ui('alsoNot', L)}</h4>
+                <h4>{ui(acts ? 'tryNot' : 'alsoNot', L)}</h4>
                 <p>{moreNot.join(' · ')}</p>
               </>
             )}

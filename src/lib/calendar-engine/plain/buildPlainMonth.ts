@@ -52,7 +52,7 @@ import {
   TRY_NOT_WORDS,
   gradeLine,
 } from './plainCalendar'
-import { holidaysInMonth } from './publicHolidays'
+import { holidaysInMonth, knownDaysInMonth } from './publicHolidays'
 import { smootherHours, type SmootherHoursMode } from './smootherHours'
 import { KIND_WORDS, dowOf, monthName, monthShort, ui } from './plainWords'
 import type {
@@ -616,7 +616,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   // ── 시간 · 메모 ──
   const hours = smootherHours(engineCell?.signals ?? [], ctx.hoursMode, L)
   const dayEvents = ctx.events.filter((e) => e.d === cell.d)
-  const notes = dayEvents.filter((e) => e.kind !== 'holiday').map((e) => e.text)
+  const notes = dayEvents.filter((e) => e.kind !== 'holiday' && e.kind !== 'day').map((e) => e.text)
   const ecl = eclipseNote(engineCell, iso, ctx)
   if (ecl) notes.push(ecl)
 
@@ -853,7 +853,12 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
       text: L === 'ko' ? `${w.full.ko} · 공휴일` : `${w.full.en} · US public holiday`,
     })
   }
-  const KIND_ORDER = { new: 0, full: 1, season: 2, holiday: 3 } as const
+  for (const h of knownDaysInMonth(y, m, L)) {
+    const w = HOLIDAY_WORDS[h.key]
+    if (!w) continue
+    events.push({ d: Number(h.iso.slice(8, 10)), kind: 'day', label: w.short[L], text: w.full[L] })
+  }
+  const KIND_ORDER = { new: 0, full: 1, season: 2, holiday: 3, day: 4 } as const
   events.sort((a, b) => a.d - b.d || KIND_ORDER[a.kind] - KIND_ORDER[b.kind])
 
   const engineCellByIso = new Map<string, CalendarCell>()

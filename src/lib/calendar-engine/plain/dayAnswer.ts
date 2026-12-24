@@ -1,0 +1,52 @@
+/**
+ * What a day says first, in one place: the line to act on and why it is true for this birthday. The
+ * Today card, the day window, the example month, the shared text and the calendar file all ask here, so
+ * the same day never gives two answers.
+ *
+ *  - A day with `acts` (dayActs.ts): the lead row and its because. Those lines are plain and never say
+ *    'today', so they go out as they are.
+ *  - A day without (a saved month from before, or no reason that is sure with an unknown birth time):
+ *    the older line of the day and the engine's short reason, in the plain words of plainGloss.
+ *
+ * Pure: whether the day is today comes in as an argument.
+ */
+import type { AppLocale } from '@/i18n/localeSwitch'
+import { undateText } from '@/lib/calendar-engine/derivers/datedText'
+import { gloss } from './plainGloss'
+import type { DayAct, PlainDay } from './plainTypes'
+
+export interface DayAnswer {
+  line: string
+  /** null: this day has no reason to show. */
+  why: string | null
+}
+
+export interface DayAnswerOptions {
+  /** true: the older line may say 'today'. */
+  isToday?: boolean
+  lunarYearAnimal?: string
+}
+
+/** The rows of a day with the one on the mark's side first. Empty without `acts`. */
+export function actRows(day: PlainDay): Array<DayAct & { side: 'do' | 'leave' }> {
+  const a = day.acts
+  if (!a) return []
+  const order = a.lead === 'do' ? (['do', 'leave'] as const) : (['leave', 'do'] as const)
+  return order.flatMap((side) => {
+    const act = a[side]
+    return act ? [{ ...act, side }] : []
+  })
+}
+
+export function dayAnswer(
+  day: PlainDay,
+  locale: AppLocale,
+  { isToday = false, lunarYearAnimal }: DayAnswerOptions = {}
+): DayAnswer {
+  const lead = actRows(day)[0]
+  if (lead) return { line: lead.text, why: lead.why }
+  const words = (s: string) =>
+    gloss(isToday ? s : undateText(s, locale === 'ko'), locale, { lunarYearAnimal })
+  const why = day.ev ? (day.ev.because.short ?? day.ev.because.text) : null
+  return { line: words(day.lineParts?.rest ?? day.line), why: why ? words(why) : null }
+}

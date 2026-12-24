@@ -184,7 +184,11 @@ const UI = {
   tapWhy: { en: 'Tap a day to see why.', ko: '날짜를 누르면 이유가 보여요.' },
   // 달 아래 줄의 둘째 문장 — 'All 6 good days are Earth or Metal days.' 뒤(dayActs.monthKey).
   tapOne: { en: 'Tap one to see why.', ko: '눌러서 이유를 보세요.' },
-  canSwing: { en: 'The day can swing.', ko: '하루가 오르내릴 수 있어요.' },
+  /** 지난 날을 열었을 때 등급 줄의 첫 말. */
+  pastDay: { en: 'Past day', ko: '지난 날' },
+  /** 할 일 · 그만둘 일 줄의 아이콘 이름(화면 읽기용). */
+  rowDo: { en: 'Do', ko: '할 일' },
+  rowLeave: { en: 'Leave', ko: '그만둘 일' },
   everyReason: { en: 'Every reason', ko: '모든 이유' },
   moreAbout: { en: 'More about this day', ko: '이 날 더 보기' },
   alsoGood: { en: 'Also good for', ko: '이것도 하기 좋아요' },
@@ -521,6 +525,21 @@ export const say = {
     locale === 'ko'
       ? `${month}의 좋은 날과 쉬어 갈 날 사이예요.`
       : `Between your good and take-it-easy days in ${month}.`,
+  /** 'Top day in January' · 'One of 4 good days in January' · 'One of 6 slower days in January'. */
+  placeInMonth: (kind: 'best' | 'good' | 'easy', n: number, month: string, locale: AppLocale) => {
+    if (kind === 'best')
+      return locale === 'ko' ? `${month}에서 가장 좋은 날` : `Top day in ${month}`
+    const what = kind === 'good' ? 'good' : 'slower'
+    const of = kind === 'good' ? '좋은' : '쉬어 갈'
+    if (locale === 'ko')
+      return n > 1 ? `${month}의 ${of} 날 ${n}일 중 하나` : `${month}의 하나뿐인 ${of} 날`
+    return n > 1 ? `One of ${n} ${what} days in ${month}` : `The one ${what} day in ${month}`
+  },
+  /** 'best 9 am–3 pm' · 'easiest 3–11 pm' — 짧은 시간(shortHours) 앞의 한 낱말. */
+  bestHours: (hours: string, good: boolean, locale: AppLocale) =>
+    locale === 'ko'
+      ? `${hours}${hours.endsWith('시') ? '가' : '이'} ${good ? '가장 좋아요' : '편해요'}`
+      : `${good ? 'best' : 'easiest'} ${hours}`,
   /** 머리 오른쪽 — 'Born Austin · Mar 14, 1992 · 8:30 AM'. */
   bornLine: (city: string, date: string, time: string | null, locale: AppLocale) =>
     locale === 'ko'

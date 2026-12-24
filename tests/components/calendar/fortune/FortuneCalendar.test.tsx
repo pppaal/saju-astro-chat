@@ -438,15 +438,29 @@ describe('Today card (phones)', () => {
     expect(trackFunnel).toHaveBeenCalledWith('calendar.day_open')
   })
 
-  it('drops Next good day on a good day and says the day can swing on an uneven day', () => {
+  it('drops Next good day on a good day; the grey note holds the name of the day and its hours', () => {
     const { unmount } = render(<FortuneCalendar model={makeModel({ todayIso: '2026-12-12' })} />)
     expect(within(todayCard()).queryByRole('button', { name: /^Next good day/ })).toBeNull()
     expect(within(todayCard()).getAllByRole('button')).toHaveLength(1)
     unmount()
+    const { unmount: gone } = render(
+      <FortuneCalendar model={makeModel({ todayIso: '2026-12-24' })} />
+    )
+    const note = () => todayCard().querySelector(`.${styles.tnote}`)?.textContent ?? null
+    expect(todayCard().textContent).toContain('In-between day')
+    expect(note()).toBe('easiest 7:30–11:30 am')
+    gone()
+    // No name and no hours: no note, and nothing in its place.
     render(<FortuneCalendar model={makeModel({ todayIso: '2026-12-02' })} />)
-    const card = todayCard()
-    expect(card.textContent).toContain('In-between day')
-    expect(card.textContent).toContain('The day can swing.')
+    expect(note()).toBeNull()
+  })
+
+  it('says one thing to do or to leave, and why, in the words of the day window', () => {
+    const months = [makeMonth('2026-12', { acts: true })]
+    render(<FortuneCalendar model={makeModel({ months, todayIso: '2026-12-24' })} />)
+    const { leave } = months[0].days[23].acts!
+    expect(todayCard().querySelector(`.${styles.say}`)!.textContent).toBe(leave!.text)
+    expect(todayCard().querySelector(`.${styles.why}`)!.textContent).toBe(`Why: ${leave!.why}`)
   })
 
   it('stays put while another month is shown', async () => {
@@ -594,20 +608,18 @@ describe('day sheet (mobile)', () => {
     expect(dialog().textContent).toContain('Friday, December 11, today')
   })
 
-  it('puts one grade line under the name: graded days, in-between days, swing and holidays', async () => {
+  it('puts one grey line under the name: the place in the month or the name of the day, and the hours', async () => {
     render(<FortuneCalendar model={makeModel()} />)
-    const grade = () => dialog().querySelector(`.${styles.grade}`)!.textContent
+    const grade = () => dialog().querySelector(`.${styles.grade}`)?.textContent ?? null
     const heading = () => within(dialog()).getByRole('heading', { level: 2 }).textContent
-    const cases: Array<[string, string, string]> = [
-      ['2026-12-20', 'Best day', 'One of your better days in December.'],
-      ['2026-12-22', 'Good day', 'One of your better days in December.'],
-      ['2026-12-24', 'In-between day', 'Between your good and take-it-easy days in December.'],
-      [
-        '2026-12-23',
-        'In-between day',
-        'Between your good and take-it-easy days in December. The day can swing.',
-      ],
-      ['2026-12-25', 'Take it easy', 'Christmas. One of your slower days in December.'],
+    const { good } = makeMonth('2026-12').counts
+    const cases: Array<[string, string, string | null]> = [
+      ['2026-12-20', 'Best day', 'Top day in December'],
+      ['2026-12-22', 'Good day', `One of ${good} good days in December`],
+      ['2026-12-24', 'In-between day', 'easiest 7:30–11:30 am'],
+      ['2026-12-23', 'In-between day', null],
+      ['2026-12-25', 'Take it easy', 'Christmas'],
+      ['2026-12-01', 'Good day', `Past day · one of ${good} good days in December`],
     ]
     for (const [iso, name, line] of cases) {
       fireEvent.click(cell(iso))
@@ -617,14 +629,46 @@ describe('day sheet (mobile)', () => {
     }
   })
 
-  it('keeps the closed sheet short: grade, line, Why, first Good for / Try not to, Share this day, then the fold', async () => {
+  it('says why the mark, then one thing to do and one to leave, the side of the mark first', async () => {
+    const months = [makeMonth('2026-12', { acts: true })]
+    render(<FortuneCalendar model={makeModel({ months })} />)
+    const read = async (iso: string) => {
+      fireEvent.click(cell(iso))
+      await flushFrames()
+      const list = dialog().querySelector(`ul.${styles.acts}`)!
+      return {
+        why: dialog().querySelector(`.${styles.dbody} .${styles.why}`)?.textContent ?? null,
+        rows: [...list.children].map((li) => li.textContent),
+      }
+    }
+    const best = await read('2026-12-20')
+    const a = months[0].days[19].acts!
+    expect(best.why).toBe(`Why: ${a.mark}`)
+    expect(best.rows).toEqual([
+      `Do: ${a.do!.text}${a.do!.short}`,
+      `Leave: ${a.leave!.text}${a.leave!.why}`,
+    ])
+    // A slow day starts with what to leave.
+    expect((await read('2026-12-25')).rows[0]).toMatch(/^Leave: /)
+    // An in-between day has no mark to explain; its first row names the day itself.
+    const plain = await read('2026-12-24')
+    expect(plain.why).toBeNull()
+    expect(plain.rows[0]).toContain('It’s a Rooster day.')
+    // The older lists are all under 'More about this day'.
+    expect(dialog().querySelector(`dl.${styles.dolist}`)).toBeNull()
+    const fold = dialog().querySelector(`.${styles.mbody}`)!.textContent!
+    expect(fold).toContain('Good for')
+    expect(fold).toContain('A task you can finish on your own')
+  })
+
+  it('keeps the closed sheet short on a day without acts: grey line, line, Why, first Good for / Try not to, Share, fold', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     fireEvent.click(cell('2026-12-20'))
     await flushFrames()
     const text = dialog().textContent ?? ''
     const at = (s: string) => text.indexOf(s)
     const order = [
-      'One of your better days in December.',
+      'Top day in December',
       'Tasks tend to move (day 20).',
       'Why:',
       'Good for',

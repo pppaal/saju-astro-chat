@@ -195,6 +195,7 @@ export function actsOf(d: number, k: DayKind): DayActs {
         lead === 'do'
           ? 'It’s a Rooster day. The Rooster is one of your two helper animals.'
           : 'The Rooster is one of your two helper animals.',
+      ...(lead === 'do' ? { short: 'The Rooster is one of your two helper animals.' } : {}),
       topic: 'help',
     },
     leave: {
@@ -203,6 +204,9 @@ export function actsOf(d: number, k: DayKind): DayActs {
         lead === 'leave'
           ? 'It’s a Rooster day. Your work sign is the Rabbit, and those two are opposites.'
           : 'Your work sign is the Rabbit, and Rooster and Rabbit are opposites.',
+      ...(lead === 'leave'
+        ? { short: 'Your work sign is the Rabbit, and Rooster and Rabbit are opposites.' }
+        : {}),
       topic: 'work',
     },
     mark: !marked

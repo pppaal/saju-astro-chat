@@ -226,6 +226,32 @@
   line-height: 1.25;
 }
 
+/* 'Christmas Eve · easiest 3–11 pm': a part that doesn't fit goes to the next line as one piece, and its
+   dot then lies outside the box, so no line starts or ends with a dot. */
+.note {
+  display: block;
+  overflow: hidden;
+}
+
+.parts {
+  display: block;
+  margin-left: -0.8em;
+}
+
+.part {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding-left: 0.8em;
+}
+
+.dot {
+  position: absolute;
+  left: 0;
+  width: 0.8em;
+  text-align: center;
+}
+
 .say {
   display: block;
   margin: var(--site-gap-2) 0 0;
@@ -636,6 +662,46 @@
 
 .dbody .why {
   margin-top: 6px;
+}
+
+/* One thing to do, one to leave, each with its own because. */
+.acts {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acts > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: var(--site-gap-2);
+}
+
+.acts > li > .ic {
+  width: 24px;
+  height: 24px;
+  color: var(--site-ink);
+}
+
+.acts p {
+  margin: 0;
+}
+
+.acts b {
+  display: block;
+  color: var(--site-ink);
+  font-size: var(--site-text-body);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.because {
+  display: block;
+  margin-top: 2px;
+  color: var(--site-ink-2);
+  line-height: 1.35;
 }
 
 .dolist {
@@ -1108,7 +1174,8 @@
     height: 26px;
   }
 
-  .panel .say {
+  .panel .say,
+  .panel .acts b {
     font-size: 1.1875rem;
   }
 

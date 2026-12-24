@@ -1,18 +1,19 @@
 /**
- * 쉬운 달력 화면 도우미(압축 달력 K1r2r3) — 그려지는 표시(drawnState) · 이름(drawnTitle), 등급 줄(G1 · S1 ·
- * 공휴일), 다음 좋은 날, 머리 출생 줄 나누기, 달의 때(지난 · 이번 · 앞).
+ * 쉬운 달력 화면 도우미(압축 달력 K1r2r3) — 그려지는 표시(drawnState) · 이름(drawnTitle), 회색 줄(이달에서의 자리 ·
+ * 그날의 이름 · 짧은 시간), 다음 좋은 날, 머리 출생 줄 나누기, 달의 때(지난 · 이번 · 앞).
  * 판정 · 점수는 PlainMonth 그대로 — 고르기 · 이름 붙이기만 한다.
  */
 import { describe, it, expect } from 'vitest'
 import {
+  dayNote,
   drawnState,
   drawnTitle,
-  gradeLine,
   holidayOf,
   indexMonths,
   markClass,
   monthPhase,
   nextGoodIso,
+  shortHours,
   whoParts,
 } from '@/components/calendar/fortune/calendarView'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
@@ -49,42 +50,96 @@ describe('drawnState / drawnTitle', () => {
   })
 })
 
-describe('gradeLine', () => {
+describe('shortHours', () => {
+  it('says the hours in the fewest letters', () => {
+    const en: Array<[string, string]> = [
+      ['3:00 pm – 11:00 pm', '3–11 pm'],
+      ['9:00 am – 3:00 pm', '9 am–3 pm'],
+      ['7:30 am – 11:30 am', '7:30–11:30 am'],
+      ['9:00 am – 12:00 pm', '9 am–noon'],
+      ['12:00 pm – 3:00 pm', 'noon–3 pm'],
+      ['9:00 pm – 12:00 am', '9 pm–midnight'],
+      ['9:00 pm – 1:00 am', '9 pm–1 am'],
+      ['12:30 pm – 3:00 pm', '12:30–3 pm'],
+    ]
+    for (const [long, short] of en) expect(shortHours(long, 'en'), long).toBe(short)
+    const ko: Array<[string, string]> = [
+      ['오후 3:00 – 오후 11:00', '오후 3–11시'],
+      ['오전 9:00 – 오후 3:00', '오전 9시–오후 3시'],
+      ['오전 7:30 – 오전 11:30', '오전 7시 반–11시 반'],
+      ['오전 9:00 – 오후 12:00', '오전 9시–낮 12시'],
+      ['오후 9:00 – 오전 12:00', '오후 9시–밤 12시'],
+    ]
+    for (const [long, short] of ko) expect(shortHours(long, 'ko'), long).toBe(short)
+  })
+
+  it('keeps the longest stretch when there are two, and invents nothing for a form it does not know', () => {
+    expect(shortHours('7:00 am – 9:00 am and 3:00 pm – 9:00 pm', 'en')).toBe('3–9 pm')
+    expect(shortHours('오전 7:00 – 오전 11:00, 오후 3:00 – 오후 5:00', 'ko')).toBe('오전 7–11시')
+    expect(shortHours(null, 'en')).toBeNull()
+    expect(shortHours('late morning', 'en')).toBeNull()
+  })
+})
+
+describe('dayNote', () => {
   const month = makeMonth('2026-12')
-  const day = (d: number) => month.days[d - 1]
+  const day = (d: number, hours: string | null = null) => ({ ...month.days[d - 1], hours })
+  const HOURS = '9:00 am – 3:00 pm'
+  const win = { window: true, todayIso: '2026-12-01' }
+  const card = { ...win, window: false }
 
-  it('marked days: the first engine grade sentence without its head', () => {
+  it('window: a day with a mark says where it stands in the month, then its hours', () => {
     expect(day(20).k).toBe('best')
-    expect(gradeLine(day(20), month, 'en')).toBe('One of your better days in December.')
+    expect(dayNote(day(20, HOURS), month, 'en', win)).toEqual([
+      'Top day in December',
+      'best 9 am–3 pm',
+    ])
+    expect(day(22).k).toBe('good')
+    expect(dayNote(day(22), month, 'en', win)).toEqual([
+      `One of ${month.counts.good} good days in December`,
+    ])
     expect(day(4).k).toBe('easy')
-    expect(gradeLine(day(4), month, 'en')).toBe('One of your slower days in December.')
+    expect(dayNote(day(4, HOURS), month, 'en', win)).toEqual([
+      `One of ${month.counts.easy} slower days in December`,
+      'easiest 9 am–3 pm',
+    ])
+    expect(dayNote(day(22), { ...month, counts: { ...month.counts, good: 1 } }, 'en', win)).toEqual(
+      ['The one good day in December']
+    )
   })
 
-  it('in-between days name the two ends; a mixed day adds that it can swing', () => {
+  it('an in-between day has only its name and its hours, or nothing', () => {
     expect(day(24).k).toBe('ordinary')
-    expect(gradeLine(day(24), month, 'en')).toBe(
-      'Between your good and take-it-easy days in December.'
-    )
-    expect(day(23).k).toBe('mixed')
-    expect(gradeLine(day(23), month, 'en')).toBe(
-      'Between your good and take-it-easy days in December. The day can swing.'
-    )
-    expect(gradeLine(day(23), month, 'ko')).toBe(
-      'December의 좋은 날과 쉬어 갈 날 사이예요. 하루가 오르내릴 수 있어요.'
-    )
+    expect(dayNote(day(24, HOURS), month, 'en', win)).toEqual(['easiest 9 am–3 pm'])
+    expect(dayNote(day(23), month, 'en', win)).toEqual([])
   })
 
-  it('a holiday goes first, without its soft hyphen', () => {
+  it('today card: the name of the day and its hours, never the place in the month', () => {
+    expect(dayNote(day(20, HOURS), month, 'en', card)).toEqual(['best 9 am–3 pm'])
+    expect(dayNote(day(20), month, 'en', card)).toEqual([])
+  })
+
+  it('the name of a day takes the first place, without its soft hyphen; known days count too', () => {
     const m: PlainMonth = {
       ...month,
-      events: month.events.map((e) =>
-        e.kind === 'holiday' ? { ...e, label: 'Christ\u00ADmas' } : e
-      ),
+      events: [
+        ...month.events.map((e) => (e.kind === 'holiday' ? { ...e, label: 'Christ\u00ADmas' } : e)),
+        { d: 24, kind: 'day', label: 'Christmas Eve', text: 'Christmas Eve' },
+      ],
     }
     expect(holidayOf(m, 25)).toBe('Christmas')
-    expect(holidayOf(m, 24)).toBeNull()
-    expect(m.days[24].k).toBe('easy')
-    expect(gradeLine(m.days[24], m, 'en')).toBe('Christmas. One of your slower days in December.')
+    expect(holidayOf(m, 24)).toBe('Christmas Eve')
+    expect(holidayOf(m, 9)).toBeNull()
+    expect(dayNote(day(25), m, 'en', win)).toEqual(['Christmas'])
+    expect(dayNote(day(24, HOURS), m, 'en', card)).toEqual(['Christmas Eve', 'easiest 9 am–3 pm'])
+  })
+
+  it('a day that is over says so and keeps its hours to itself', () => {
+    const later = { window: true, todayIso: '2026-12-26' }
+    expect(dayNote(day(20, HOURS), month, 'en', later)).toEqual(['Past day', 'top day in December'])
+    expect(dayNote(day(24, HOURS), month, 'en', later)).toEqual(['Past day'])
+    expect(dayNote(day(25, HOURS), month, 'en', later)).toEqual(['Past day', 'Christmas'])
+    expect(dayNote(day(23), month, 'ko', later)).toEqual(['지난 날'])
   })
 })
 

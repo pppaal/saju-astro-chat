@@ -16,6 +16,7 @@
  */
 import { createHash } from 'node:crypto'
 import { it, expect, vi } from 'vitest'
+import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
 import golden from './calendar-date-basis-golden.json'
 
 vi.unmock('swisseph')
@@ -133,6 +134,20 @@ const PEOPLE: Record<keyof typeof golden.people, Birth> = {
   },
 }
 
+/**
+ * The month as it was before the plain rows p6: without the added fields (`acts`, `key`), the added dates
+ * everybody knows, and the lines of the calendar-file note. Its hash comes from the code before p6, so the
+ * marks, the scores, the reasons and every older sentence are proven to be the same.
+ */
+const beforeP6 = (pm: PlainMonth): unknown => {
+  const { key: _key, ...month } = pm
+  return {
+    ...month,
+    events: pm.events.filter((e) => e.kind !== 'day'),
+    days: pm.days.map(({ acts: _acts, ...d }) => ({ ...d, note: d.note.title })),
+  }
+}
+
 describeRealEphemeris('calendar date basis on the real engine', () => {
   it('birth-zone outputs stay byte-identical (goldens from before the date basis)', async () => {
     // 버전이 바뀌면 골든도 함께 다시 만든다(파일 _about).
@@ -177,6 +192,7 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
         natal: srv.plainNatalOf(natal, birth, tu),
       })
       check(pm, want.plain, `${id}.plain`)
+      check(beforeP6(pm), want.plainBeforeP6, `${id}.plainBeforeP6`)
       // 서버 길 — 하루 존 = 태어난 곳(또는 그 링크 이름)이면 같은 PlainMonth.
       for (const dayZone of [undefined, birth.timeZone]) {
         const viaServer = await srv.loadPlainMonth({
@@ -211,7 +227,9 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
       })
     const [seoul, la] = await Promise.all([load(), load('America/Los_Angeles')])
     const events = (m: typeof seoul) =>
-      m.events.filter((e) => e.kind !== 'holiday').map((e) => [e.d, e.kind, e.text] as const)
+      m.events
+        .filter((e) => e.kind !== 'holiday' && e.kind !== 'day')
+        .map((e) => [e.d, e.kind, e.text] as const)
 
     // 달 위상 · 절기 날짜는 그 존의 날짜로(같은 순간, 하루 앞).
     expect(events(seoul)).toEqual([
