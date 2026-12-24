@@ -132,13 +132,19 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
         const rest = P.withoutRangeBlocks(all)
         expect(P.inclusiveEnds(rest)).toEqual([])
         expect(rest.match(/~\s?\d{4}-\d{2}-\d{2}/g) ?? [], 'approximate (~) dates').toEqual([])
-        const spans = P.rangeBlockSpans(all)
+        const spans = P.rangeBlockSpans(P.withoutPicked(all))
         // (LIFE MAP rows open with the cycle's ages, `33~42`)
         const spanRe =
           /^(?:(?:now|지금|\d{4}-\d{2}-\d{2})~(?:past )?\d{4}-\d{2}-\d{2}|\d{1,3}~\d{1,3})$/
         expect(
           spans.filter((x) => !spanRe.test(x)),
           'ranges in the A~B blocks are full dates'
+        ).toEqual([])
+        // the picked times: the same full dates, plus the years that were looked at (`2027~2036`)
+        const pickedRe = /^(?:\d{4}-\d{2}-\d{2}~\d{4}-\d{2}-\d{2}|\d{4}~\d{4}):?$/
+        expect(
+          P.rangeBlockSpans(all).filter((x) => !spanRe.test(x) && !pickedRe.test(x)),
+          'ranges in the picked times are full dates or years'
         ).toEqual([])
         expect(P.fullDates(ctx.dailyContext).length).toBeGreaterThan(40)
       })
@@ -171,7 +177,7 @@ run('X2-X4 destiny: full dates, no duplicates, no verdict words', () => {
 
       it('X4: no verdict words and no engine verdict tail in the data rows', async () => {
         const { ctx } = await destiny(id)
-        const lines = dataLines(`${ctx.stableContext}\n${ctx.dailyContext}`)
+        const lines = dataLines(P.withoutPicked(`${ctx.stableContext}\n${ctx.dailyContext}`))
         const hits = lines
           .map((l) => [l, VERDICT_R7.exec(stripTechnical(l))?.[0]] as const)
           .filter(([, w]) => w)

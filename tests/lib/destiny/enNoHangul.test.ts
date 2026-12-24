@@ -76,6 +76,8 @@ describe('EN locale — no Hangul leaks', () => {
     })
     const blob = JSON.stringify(ctx)
     expect(hangulHits(blob), blob).toEqual([])
+    // 코드가 고른 때도 이 글에 들어 있다.
+    expect(ctx.daily).toContain('## PICKED BY THE CALCULATION (')
   })
 
   it('EN saju+astro context is Hangul-free (skips if ephemeris unavailable)', async () => {

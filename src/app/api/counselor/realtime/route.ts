@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from '@/lib/auth/session'
 import {
   buildCounselorMonthDays,
+  buildCounselorPickedDays,
   buildCounselorYearDetail,
   ensureCounselorContext,
 } from '@/lib/destiny/counselorContextCache'
@@ -326,18 +327,29 @@ export async function POST(req: NextRequest) {
   }
   // 질문(없으면 앞 대화 — timeTexts)이 짚은 때의 표를 이번 턴 데이터에 붙인다 — 12개월 창(## MONTHS
   // AHEAD) 밖의 해·나이·나이대('2019', 'at 45', '40대')면 그해 달마다(## YEAR DETAIL), 달('2031년 5월',
-  // 'March 2027')이면 그 달의 날마다(## MONTH DAYS). 캐시 밖(질문마다 다름), 많아야 두 개씩. 실패해도 답은 간다.
+  // 'March 2027')이면 그 달의 날마다(## MONTH DAYS)와 달력이 고른 날. 캐시 밖(질문마다 다름), 많아야 두 개씩.
+  // 고른 날은 달력 페이지가 저장해 둔 달에서만 읽는다 — 없으면 뺀다. 실패해도 답은 간다.
   const turnSources = {
     saju: sources.saju && !unavailableSources?.includes('saju'),
     astro: sources.astro && !unavailableSources?.includes('astro'),
   }
   const turnTexts = timeTexts(userMessage, body.messages.slice(0, -1))
+  const turnArgs = [body, lang, turnSources, turnTexts, now] as const
   for (const [name, build] of [
-    ['year detail', buildCounselorYearDetail],
-    ['month days', buildCounselorMonthDays],
+    ['year detail', () => buildCounselorYearDetail(...turnArgs)],
+    ['month days', () => buildCounselorMonthDays(...turnArgs)],
+    [
+      'picked days',
+      () =>
+        buildCounselorPickedDays(...turnArgs, async (person, ym) => {
+          // 달을 짚은 질문에서만 달력 모듈을 부른다.
+          const { storedCalendarMonth } = await import('./storedMonth')
+          return storedCalendarMonth(req, person, ym, lang, now)
+        }),
+    ],
   ] as const) {
     try {
-      const table = await build(body, lang, turnSources, turnTexts, now)
+      const table = await build()
       if (table) dailyContext = `${dailyContext.trimEnd()}\n\n${table}\n`
     } catch (err) {
       logger.warn(`[counselor/realtime] ${name} failed`, {

@@ -12,6 +12,7 @@ import { addDaysYmd, ymdInTz } from './fullDate'
 import { buildYearDetail, yearCoveredByMonthsAhead, type LifeMapPerson } from './lifeMap'
 import { pickDetailMonths, pickDetailYears, type TimeText } from './lifeYearQuery'
 import { buildMonthDays, monthLeftBy } from './monthDays'
+import { formatPickedDays, type MarkedDay } from './pickedTimes'
 import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
 import { resolveUserTz, type DestinySources } from './counselorRequest'
 import { getNowInTimezone } from '@/lib/datetime'
@@ -99,8 +100,10 @@ export interface CounselorBirthInput {
  * v30: 시기 줄마다 원국 관계 뒤에 삶의 영역별 한마디('work: joined x2, close ties: opposed' — 범례의 뜻을
  * 코드가 옮긴 것)와 그 범례. '해마다' 줄은 관계 글자를 빼고 이 한마디만 적는다. 값·날짜·순서는 v29 와
  * 같다.
+ * v31: daily 의 맨 끝에 '## 계산이 고른 때'(pickedTimes — 좋은 때와 힘든 때를 코드가 고른 줄). 앞의 표는 모두
+ * v30 과 바이트까지 같다.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v30'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v31'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -357,6 +360,7 @@ function plainDayTurnLine(m: CounselorMetaInput): string {
 }
 
 function birthFingerprint(b: CounselorBirthInput): string {
+  const gender = normalizeGender(b.gender)
   return [
     b.birthDate ?? '',
     // 앵커 정규화 뒤의 값 — 시간 미상('00:00'/미입력/플래그)은 전부 정오로
@@ -364,7 +368,8 @@ function birthFingerprint(b: CounselorBirthInput): string {
     b.birthTime ?? TIME_UNKNOWN_ANCHOR,
     // 차트/Meta 와 같은 정규화 값으로 — 'F'/'female'/'FEMALE' 이 서로 다른 캐시
     // 키로 갈려 같은 사람이 중복 빌드되던 fragmentation 방지.
-    normalizeGender(b.gender) === 'female' ? 'female' : 'male',
+    // 성별을 받지 못한 사람은 계산은 기본값과 같아도 '계산이 고른 때'의 줄이 달라 따로 구분한다.
+    gender === 'male' || gender === 'female' ? gender : 'male?',
     // ensureCounselorContext 가 출생 타임존 resolver 로 이미 채운 값.
     b.timezone ?? '',
     b.latitude ?? '',
@@ -580,6 +585,7 @@ async function buildAndCacheContext(
         longitude,
         birthTimeUnknown: hourUnknown,
         birthCityUnknown: cityUnknown,
+        genderUnknown: normalizeGender(body.gender) !== gender,
       },
       queryDate,
       lang,
@@ -707,4 +713,33 @@ export async function buildCounselorMonthDays(
   if (!months.length) return ''
   const text = await buildMonthDays(who.person, months, lang, { now: who.at, today, sources })
   return lang === 'ko' ? koStructuralLabels(text) : text
+}
+
+/**
+ * 이번 턴의 '계산이 고른 날' — ## MONTH DAYS 와 같은 규칙으로 질문이 짚은 달에서, 달력 페이지의 표시로 좋은
+ * 날 셋과 힘든 날 둘. 달력은 사주와 점성을 함께 세므로 둘 다 켠 상담에만 싣는다. loadMonth 는 이미 만들어 둔
+ * 달만 돌려준다(없으면 null — 줄을 뺀다).
+ */
+export async function buildCounselorPickedDays(
+  body: CounselorBirthInput,
+  lang: 'ko' | 'en',
+  sources: DestinySources,
+  texts: readonly TimeText[],
+  now: Date,
+  loadMonth: (
+    person: LifeMapPerson,
+    ym: string
+  ) => Promise<{ ym: string; days: readonly MarkedDay[] } | null>
+): Promise<string> {
+  const who = sources.saju && sources.astro ? turnTablePerson(body, now) : null
+  if (!who) return ''
+  const today = ymdInTz(now, resolveUserTz(body))
+  const named = pickDetailMonths(texts, { birthYear: who.birthYear, today })
+  const months = await Promise.all(
+    named.map((m) => loadMonth(who.person, `${m.year}-${String(m.month).padStart(2, '0')}`))
+  )
+  return months
+    .map((m) => (m ? formatPickedDays(m, today, lang) : ''))
+    .filter(Boolean)
+    .join('\n\n')
 }

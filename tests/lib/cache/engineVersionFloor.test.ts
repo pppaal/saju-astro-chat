@@ -16,6 +16,7 @@ import {
   TRANSIT_CHART_CACHE_VERSION,
 } from '@/lib/cache/engineVersions'
 import { CacheKeys } from '@/lib/cache/redis-cache'
+import { COUNSELOR_CTX_FORMAT_VERSION } from '@/lib/destiny/counselorContextCache'
 
 describe('engine version floor (engine-only release, 子初換日)', () => {
   it('SAJU_ENGINE_VERSION >= 6', () => {
@@ -48,6 +49,12 @@ describe('engine version floor (engine-only release, 子初換日)', () => {
   // 1970년 전 역사가 Intl 에 합쳐진 존의 출생 instant 가 바뀐다(pre1970Offsets).
   it('SAJU_ENGINE_VERSION >= 7 (pre-1970 offsets)', () => {
     expect(SAJU_ENGINE_VERSION).toBeGreaterThanOrEqual(7)
+  })
+
+  // 상담 daily 블록 끝에 '계산이 고른 때'가 붙는다. 옛 행(v30)에는 없어 상담사가 때를 스스로 고르므로 v31 이상.
+  it("COUNSELOR_CTX_FORMAT_VERSION >= 'v31' (picked times)", () => {
+    expect(COUNSELOR_CTX_FORMAT_VERSION).toMatch(/^v\d+$/)
+    expect(Number(COUNSELOR_CTX_FORMAT_VERSION.slice(1))).toBeGreaterThanOrEqual(31)
   })
 
   it('the other engine caches keep at least the values this release ships', () => {

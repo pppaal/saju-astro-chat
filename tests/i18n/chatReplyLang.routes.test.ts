@@ -43,6 +43,7 @@ vi.mock('@/lib/destiny/counselorContextCache', () => ({
   ensureCounselorContext: h.ensureCounselorContext,
   buildCounselorYearDetail: () => '',
   buildCounselorMonthDays: async () => '',
+  buildCounselorPickedDays: async () => '',
 }))
 vi.mock('@/lib/llm/claudeSSE', () => ({ streamClaudeAsSSE: h.streamClaudeAsSSE }))
 vi.mock('@/lib/llm/claude', () => ({

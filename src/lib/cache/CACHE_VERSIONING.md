@@ -30,7 +30,7 @@ Rules:
 - **One constant per cached computation.** A cache that bundles several engine results (the
   counselor context bakes saju, calendar, natal, transit and hellenistic facts) folds in
   `ENGINE_VERSION_TAG`, so a bump in any engine invalidates it too. The counselor key's own `vN`
-  (`COUNSELOR_CTX_FORMAT_VERSION`, `v30` today) only versions the context _format_ — see the table
+  (`COUNSELOR_CTX_FORMAT_VERSION`, `v31` today) only versions the context _format_ — see the table
   below.
 - **One bump per release.** Several unreleased engine changes can ride the same bump; the comment
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
@@ -68,6 +68,7 @@ one computed at cache time.
 | v28     | Labels only, in ordinary words; every value, date and row order is the same as in v27. Transit rows start with `planets` (it was `sky`; Korean `행성`), a rooted day master is `own element in the branches`, the legend says `linked` and `opposed`, the 4th house is `home·family`. Korean: `평생 표`, `들어오는 오행`, `배우자 십성`, and the yongsin is the element the chart needs most. The model copies the words it reads, and the old ones came back in the answers. Couple blocks: `COMPAT_TIMING_FORMAT_VERSION` v5→v6, `COMPAT_YEARS_FORMAT_VERSION` v2→v3 for the same labels.                                                                          |
 | v29     | Labels only; every value, date and row order is the same as in v28. The element column is `its elements` / `그 시기의 오행` (nothing `comes in`), the void legend says what it is good for (preparing and finishing, not starting), the union and clash legend says what kind of event each is (doing something together or being tied to it; an argument or a change of plan), the day branch is read for life with a partner (it was `the partner's seat`), and a love year says `turns 32`, so a birthday late in the year is not told a wrong age. Couple blocks: `COMPAT_TIMING_FORMAT_VERSION` v6→v7, `COMPAT_YEARS_FORMAT_VERSION` v3→v4 for the same labels. |
 | v30     | Each period row (ten-year cycles, years, months, days) says after its natal relations what they do to each part of life, written by code from the same relations: `home: lightly opposed, work: joined x2, close ties: opposed` (`집: 약한 부딪힘, 하는 일: 이어짐 x2`), and the legend explains those words once. An answer had read a joined work pillar as a hit one. Year rows give only those words, without the characters. The legend's date line says that `A~B` includes B. Every value, date and row order is the same as in v29. Couple blocks: `COMPAT_TIMING_FORMAT_VERSION` v7→v8, `COMPAT_YEARS_FORMAT_VERSION` v4→v5 for the same changes.           |
+| v31     | The daily block ends with `## PICKED BY THE CALCULATION` / `## 계산이 고른 때` (`src/lib/destiny/pickedTimes.ts`): the good and the hard times among the rows above, chosen by code with one count for ten-year cycles, years, months of love and money, each with its evidence in `[ ]`. Every block before it is the same byte for byte as in v30. A person whose sex was not given gets a key of their own (`male?` in the birth fingerprint), because those picks leave the partner star out.                                                                                                                                                                    |
 
 `v22` also carries, in the same unreleased version (one bump per release), verdict tails on the
 DAILY rows (reasons on the viewer's today/tomorrow rows only) and a `## AT A GLANCE` block (runs of
@@ -117,6 +118,8 @@ the same engine output; a wording change in `periodFacts.ts` changes both.
 
 `COMPAT_YEARS_FORMAT_VERSION` starts at `v1` (facts only: both people's ten-year cycles, one row per
 year from ten back to thirty ahead, and the ranked love years). Before that the block was built on every turn.
+Since `v6` it also ends with `== PICKED BY THE CALCULATION ==` (`couplePickedTimes.ts`); the two tables before it
+are unchanged, and a person whose sex was not given has a fingerprint of their own.
 
 ### Current values and why they skip past #1704's
 

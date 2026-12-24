@@ -19,6 +19,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
+import { cutPicked } from '../../helpers/pickedBlock'
 
 const SAJU_ONLY = { saju: true, astro: false }
 const SEOUL = { timezone: 'Asia/Seoul', latitude: 37.5665, longitude: 126.978 }
@@ -122,10 +123,11 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
     )
     // 연도 없는 MM-DD 는 어디에도 없다('## AT A GLANCE' 색인은 하늘을 영역별로 얹는 둘 다 모드에만 —
     // 사주만은 달 줄이 이미 기둥으로 갈려 있다). 기간 줄은 'from' · 'next … from', 끝날(~)을 적는 것은 머리가
-    // 그렇게 정한 달 줄뿐이다.
+    // 그렇게 정한 달 줄과 코드가 고른 때뿐이다.
     expect(daily).not.toMatch(/(^|[^\d-])\d\d-\d\d(?![\d-])/m)
     expect(daily).not.toContain('## AT A GLANCE')
-    expect(daily.replace(section(daily, '## MONTHS AHEAD'), '')).not.toMatch(/\d~\d{4}-|\d~\d\d-/m)
+    const { rest } = cutPicked(daily, 'en')
+    expect(rest.replace(section(rest, '## MONTHS AHEAD'), '')).not.toMatch(/\d~\d{4}-|\d~\d\d-/m)
   })
 
   it('A on 2026-12-06: the monthly window still 己亥, next 庚子 from 12-07 (no "began today")', async () => {

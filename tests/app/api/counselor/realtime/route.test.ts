@@ -23,6 +23,7 @@ const mockGetServerSession = vi.fn()
 const mockEnsureCounselorContext = vi.fn()
 const mockBuildCounselorYearDetail = vi.fn()
 const mockBuildCounselorMonthDays = vi.fn()
+const mockBuildCounselorPickedDays = vi.fn()
 const mockStreamClaudeAsSSE = vi.fn()
 const mockRateLimit = vi.fn()
 const mockCanUseCredits = vi.fn()
@@ -45,6 +46,7 @@ vi.mock('@/lib/destiny/counselorContextCache', () => ({
   ensureCounselorContext: (...args: any[]) => mockEnsureCounselorContext(...args),
   buildCounselorYearDetail: (...args: any[]) => mockBuildCounselorYearDetail(...args),
   buildCounselorMonthDays: (...args: any[]) => mockBuildCounselorMonthDays(...args),
+  buildCounselorPickedDays: (...args: any[]) => mockBuildCounselorPickedDays(...args),
 }))
 vi.mock('@/lib/llm/claudeSSE', () => ({
   streamClaudeAsSSE: (...args: any[]) => mockStreamClaudeAsSSE(...args),
@@ -626,6 +628,7 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
     })
     mockBuildCounselorYearDetail.mockReturnValue('')
     mockBuildCounselorMonthDays.mockResolvedValue('')
+    mockBuildCounselorPickedDays.mockResolvedValue('')
     mockStreamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
   })
 
@@ -745,6 +748,28 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
       `<daily_context>\n${ASTRO_DAILY}\n\n## MONTH DAYS 2031-05 (days)\n2031-05-01 row\n</daily_context>`
     )
     expect(mockBuildCounselorMonthDays.mock.calls[0][2]).toEqual({ saju: true, astro: false })
+  })
+
+  // 달력이 고른 날은 맨 뒤에 붙고, 못 읽어도 표와 답은 간다.
+  it('picked days: after the month days; a failure leaves them out and nothing else', async () => {
+    const MONTH = '## MONTH DAYS 2031-05 (days)\n2031-05-01 row'
+    const PICKED =
+      '## PICKED BY THE CALCULATION: days of 2031-05\n- best day 2031-05-03 (Sat): rest'
+    mockBuildCounselorMonthDays.mockResolvedValue(MONTH)
+    mockBuildCounselorPickedDays.mockResolvedValue(PICKED)
+    const both = { sources: { saju: true, astro: true }, messages: MAY_2031 }
+    expect((await send(both)).userPrompt).toContain(
+      `<daily_context>\n${ASTRO_DAILY}\n\n${MONTH}\n\n${PICKED}\n</daily_context>`
+    )
+    const args = mockBuildCounselorPickedDays.mock.calls[0]
+    expect(args.slice(2, 4)).toEqual([{ saju: true, astro: true }, ['How is May 2031 for me?']])
+    expect(args[4]).toBeInstanceOf(Date)
+
+    mockStreamClaudeAsSSE.mockClear()
+    mockBuildCounselorPickedDays.mockRejectedValue(new Error('calendar away'))
+    expect((await send(both)).userPrompt).toContain(
+      `<daily_context>\n${ASTRO_DAILY}\n\n${MONTH}\n</daily_context>`
+    )
   })
 
   it('astro-only: the astrology blocks reach the model unchanged', async () => {

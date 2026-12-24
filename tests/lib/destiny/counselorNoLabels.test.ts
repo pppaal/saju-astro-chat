@@ -6,6 +6,9 @@
  * 없어져 지웠고, 같은 말이 다른 길로 다시 들어오면 이 테스트가 잡는다. 궁합 상담은
  * tests/app/api/compatibility/counselor/route.noLabels.real.node.test.ts 가 같은 일을 한다.
  *
+ * '계산이 고른 때'(pickedTimes)만은 좋은 때와 힘든 때를 말한다 — 그 말(JUDGED_WORDS)은 꼭 그 블록에만 있고,
+ * 블록도 옛 라벨과 시 같은 말은 쓰지 않는다. 점성만인 상담에는 하우스로 매긴 사랑의 해만, 시간까지 모르면 없다.
+ *
  * 같은 글로 말투도 본다: 자료의 머리와 줄 이름에 '기운, 흐름, 하늘' 같은 말이 없다(tests/helpers/poeticWords.ts).
  *
  * 전역 setup 이 swisseph 를 모킹하므로 실제 천체력으로 돈다(점성 줄이 실제 모양이어야 훑는 뜻이 있다).
@@ -14,6 +17,7 @@
  */
 import { expect, it, vi } from 'vitest'
 import { ENGINE_LABELS, labelHit, type LabelLang } from '../../helpers/engineLabels'
+import { JUDGED_WORDS, cutPicked, pickedParts } from '../../helpers/pickedBlock'
 import { poeticHit } from '../../helpers/poeticWords'
 
 vi.unmock('swisseph')
@@ -89,6 +93,18 @@ describeRealEphemeris('no good/bad label reaches the model', () => {
           expect(hit(days, lang)).toBeNull()
           // 표의 머리와 줄 이름도 시처럼 말하지 않는다 — 모델은 읽은 말을 따라 한다.
           expect(poeticHit([stable, daily, detail, days].join('\n'), lang)).toBeNull()
+          // 좋고 힘들다는 말은 고른 때의 블록에만 있고, 그 블록은 맨 끝이다.
+          const { block, rest } = cutPicked(daily, lang)
+          expect(labelHit([stable, rest, detail, days].join('\n'), JUDGED_WORDS[lang])).toBeNull()
+          const parts = [...pickedParts(block)]
+          expect(parts).toHaveLength(sources.saju ? 4 : 'birthTimeUnknown' in p ? 0 : 1)
+          for (const [, rows] of parts) expect(rows.length).toBeGreaterThan(0)
+          if (block) expect(daily.trimEnd().endsWith(block)).toBe(true)
+          if (!sources.saju)
+            expect(block).not.toMatch(
+              /[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]|십성|partner star/
+            )
+          if (!sources.astro) expect(block).not.toMatch(/하우스|목성|토성|house|Jupiter|Saturn/)
           // 라벨을 뺀 자리에 사실이 있다 — 그 모드의 시기 줄이 비지 않았다.
           if (sources.saju)
             expect(`${stable}\n${daily}`).toMatch(

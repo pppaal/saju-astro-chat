@@ -39,6 +39,7 @@ import {
   type PeriodNatal,
 } from '@/lib/destiny/periodFacts'
 import { formatLoveYears } from '@/lib/destiny/loveYears'
+import { formatPickedTimes, withoutPartnerStar } from '@/lib/destiny/pickedTimes'
 import { resolveBirthInstant } from '@/lib/datetime/resolveBirthInstant'
 import { collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { getShinsalHits, getTwelveStagesForPillars, toSajuPillarsLike } from '@/lib/saju/shinsal'
@@ -411,6 +412,8 @@ export interface DestinyBirth {
   longitude?: number
   birthTimeUnknown?: boolean
   birthCityUnknown?: boolean
+  /** 성별을 받지 못해 gender 가 기본값인 사람 — '계산이 고른 때'가 배우자 십성을 세지 않는다. */
+  genderUnknown?: boolean
 }
 
 /**
@@ -896,9 +899,11 @@ export async function buildDestinyContext(
   // 대운 열 칸(그 시기의 오행·관계·연애 신호·그 안의 생애 마디) + 해마다 표(10년 전~30년 뒤). 하루하루 바뀌지
   // 않아 cached prefix 에 둔다 — 해마다 표의 창만 해가 바뀔 때 움직인다(캐시 키에 해를 접는다).
   // 점성이 실패했으면(degraded) 점성 부분(마디·하우스) 없이 사주만. 연애의 해 순위는 '오늘부터'가
-  // 기준이라 같은 표에서 골라 daily 에 싣는다(loveYears — 질문을 보지 않는다).
+  // 기준이라 같은 표에서 골라 daily 에 싣는다(loveYears — 질문을 보지 않는다). '계산이 고른 때'(pickedTimes)도
+  // 같은 지도에서 고른다 — 좋은 때와 힘든 때를 코드가 정해, 같은 날에는 답마다 같은 때를 말한다.
   let lifeMap = ''
   let loveYears = ''
+  let pickedTimes = ''
   try {
     const map = await buildLifeMap(
       {
@@ -919,6 +924,12 @@ export async function buildDestinyContext(
     )
     lifeMap = formatLifeMap(map, locale)
     loveYears = formatLoveYears(map, today, locale)
+    pickedTimes = formatPickedTimes(
+      birth.genderUnknown ? withoutPartnerStar(map) : map,
+      today,
+      tz,
+      locale
+    )
   } catch (err) {
     logger.warn('[buildDestinyContext] life map build failed', {
       err: err instanceof Error ? err.message : String(err),
@@ -980,8 +991,9 @@ export async function buildDestinyContext(
     `# 오늘: ${today} (날짜 기준: ${tz})${viewerClause}${yearAheadClause}`,
     `# Today: ${today} (dates: ${tz})${viewerClause}${yearAheadClause}`
   )
+  // 고른 때는 맨 끝 — 질문에 가장 가까운 자리.
   const daily =
-    [dailyAnchor, timing, saju?.monthsAhead(skyAreas), loveYears, saju?.iljinWindow]
+    [dailyAnchor, timing, saju?.monthsAhead(skyAreas), loveYears, saju?.iljinWindow, pickedTimes]
       .filter(Boolean)
       .join('\n\n')
       .trim() + '\n'

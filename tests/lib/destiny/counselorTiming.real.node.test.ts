@@ -19,6 +19,7 @@
  * @vitest-environment node
  */
 import { it, expect, vi } from 'vitest'
+import { cutPicked } from '../../helpers/pickedBlock'
 
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
@@ -175,7 +176,9 @@ describeRealEphemeris('counselor astro timing — dated raw facts on one timelin
   it('A: the timing block carries no verdict words (EN/KO)', async () => {
     for (const locale of ['en', 'ko'] as const) {
       const { daily } = await ctx(A, '2026-12-07', locale)
-      const timing = daily.split('\n').filter((l) => !l.startsWith('#'))
+      const timing = cutPicked(daily, locale)
+        .rest.split('\n')
+        .filter((l) => !l.startsWith('#'))
       expect(timing.join('\n')).not.toMatch(locale === 'en' ? VERDICT_EN : VERDICT_KO)
     }
   }, 60_000)
@@ -325,9 +328,10 @@ describeRealEphemeris('counselor astro timing — dated raw facts on one timelin
     expect(daily).toMatch(
       /^stations \(12 months; R\/D = turns retrograde\/direct\): Saturn D 2026-12-11 · Neptune D 2026-12-13 · Jupiter R 2026-12-13 · Mars R 2027-01-10 · /m
     )
-    // 연도 없는 MM-DD·포함 끝 '~' 날짜는 없다.
-    expect(daily).not.toMatch(/(^|[^\d-])\d\d-\d\d(?![\d-])|\d~\d{4}-/m)
-    expect(daily).not.toMatch(VERDICT_EN)
+    // 연도 없는 MM-DD·포함 끝 '~' 날짜도, 판정하는 말도 없다(코드가 고른 때는 그 말이 일이라 따로 본다).
+    const { rest } = cutPicked(daily, 'en')
+    expect(rest).not.toMatch(/(^|[^\d-])\d\d-\d\d(?![\d-])|\d~\d{4}-/m)
+    expect(rest).not.toMatch(VERDICT_EN)
   }, 60_000)
 
   it('time unknown (Delhi): eclipse contacts to the natal Moon are dropped, fast points get ~', async () => {

@@ -117,8 +117,8 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     const dailyKey = getKeys.find((k) => k.includes(':daily:'))!
     expect(stableKey).toContain(':en:')
     expect(stableKey).toContain('user-keys')
-    expect(stableKey).toContain(':v30:')
-    expect(dailyKey).toContain(':v30:')
+    expect(stableKey).toContain(':v31:')
+    expect(dailyKey).toContain(':v31:')
     expect(dailyKey).toContain(':en:')
     // stable 키 끝은 출생 tz 의 해(평생 지도의 해마다 표 창), daily 키 끝은 날짜키(YYYY-M-D).
     expect(stableKey).toMatch(/:y\d{4}$/)
@@ -299,6 +299,29 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     const { gender, ...noGender } = fullBody
     const result = await ensureCounselorContext(noGender, 'user-8', 'ko')
     expect(result.stableContext).toContain('gender: M')
+  })
+
+  it('성별을 받지 못한 사람 → 계산은 기본값, 고른 때를 위해 표시하고 캐시 키도 따로', async () => {
+    mockCacheGet.mockResolvedValue(null)
+    mockBuildDestinyContext.mockResolvedValue({ stable: 's', daily: 'd' })
+    const { gender, ...noGender } = fullBody
+    const key = () => {
+      const got = mockCacheGet.mock.calls.map((c) => c[0] as string)
+      mockCacheGet.mockClear()
+      return got.find((k) => k.includes(':daily:'))
+    }
+    await ensureCounselorContext(noGender, 'user-8', 'ko')
+    expect(mockBuildDestinyContext.mock.calls.at(-1)![0]).toMatchObject({
+      gender: 'male',
+      genderUnknown: true,
+    })
+    const unknown = key()
+    await ensureCounselorContext({ ...fullBody, gender: 'male' }, 'user-8', 'ko')
+    expect(mockBuildDestinyContext.mock.calls.at(-1)![0]).toMatchObject({
+      gender: 'male',
+      genderUnknown: false,
+    })
+    expect(key()).not.toBe(unknown)
   })
 
   it('빌드 throw 시 graceful — 본문 없이 birth_data 만, 캐시는 그대로 저장', async () => {
