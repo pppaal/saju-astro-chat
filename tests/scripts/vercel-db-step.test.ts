@@ -1,8 +1,8 @@
 // @vitest-environment node
 //
 // The build line of the host (`vercel-build` in package.json) runs here for real, with a stand-in
-// for every command. Only the live build changes the database, and it does so before the new site
-// is built.
+// for every command. A test build leaves the database alone; the live build changes it before the
+// new site is built.
 import { spawnSync } from 'node:child_process'
 import {
   chmodSync,
@@ -95,15 +95,20 @@ describe('the build line of the host', () => {
     for (const command of DATABASE) expect(stdout).toContain(`${command} at ${ADDRESS}`)
   })
 
-  it.each([['a test build', 'preview'] as const, ['a build without the variable', undefined]])(
-    '%s: builds the site and leaves the database alone',
-    (_name, vercelEnv) => {
-      const { status, stdout, called } = run(BUILD_LINE, vercelEnv)
-      expect(called).toEqual([...BEFORE, ...AFTER])
-      expect(status).toBe(0)
-      expect(stdout).toContain('Database step left out')
-    }
-  )
+  it('a test build: builds the site and leaves the database alone', () => {
+    const { status, stdout, called } = run(BUILD_LINE, 'preview')
+    expect(called).toEqual([...BEFORE, ...AFTER])
+    expect(status).toBe(0)
+    expect(stdout).toContain('Database step left out')
+  })
+
+  // The host may keep the variable to itself. A live site must not start without its new tables.
+  it.each([undefined, ''])('without the variable (%j): runs the database step and warns', (word) => {
+    const { status, stderr, called } = run(BUILD_LINE, word)
+    expect(called).toEqual([...BEFORE, ...DATABASE, ...AFTER])
+    expect(status).toBe(0)
+    expect(stderr).toContain('VERCEL_ENV is not set')
+  })
 
   it.each(DATABASE)('stops with the exit code of the command that fails: %s', (command) => {
     const { status, called } = run(BUILD_LINE, 'production', command)
@@ -123,7 +128,6 @@ describe('the database step', () => {
     'preview',
     'development',
     'true',
-    '',
   ])('%j is not the live build, and one line of the log says so', (word) => {
     const { status, stdout, stderr, called } = run(`node ${STEP}`, word)
     expect(called).toEqual([])
@@ -132,9 +136,5 @@ describe('the database step', () => {
     expect(stdout.match(/\n/g)).toHaveLength(1)
     expect(stdout).toContain(`exactly "production"`)
     expect(stdout).toContain(JSON.stringify(word))
-  })
-
-  it('says when the variable is missing', () => {
-    expect(run(`node ${STEP}`, undefined).stdout).toContain('not set')
   })
 })
