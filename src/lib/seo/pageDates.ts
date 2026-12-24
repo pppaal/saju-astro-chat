@@ -12,32 +12,39 @@
  * Left out on purpose: /fortune with its 12 animals and /calendar/preview change by themselves, and for /about,
  * /contact, /blog and /policy/refund the last change is older than the history we have.
  */
+
+/**
+ * The change of December 2026 that gave every page its own address, title and description. Search engines see it
+ * on the day it goes live, so if that is a later day, write that day here. Never a day that is still to come.
+ */
+const OWN_ADDRESSES = '2026-12-24'
+
 const PAGES: Readonly<Record<string, string>> = {
-  '/': '2026-12-23',
-  '/2027': '2026-12-23',
-  '/calendar': '2026-12-23',
-  '/calendar/how': '2026-12-21',
-  '/compatibility/counselor': '2026-12-23',
-  '/compatibility/free': '2026-12-23',
-  '/compatibility/zodiac': '2026-12-23',
-  '/destiny': '2026-12-23',
-  '/destiny-counselor': '2026-12-23',
+  '/': OWN_ADDRESSES,
+  '/2027': OWN_ADDRESSES,
+  '/calendar': OWN_ADDRESSES,
+  '/calendar/how': OWN_ADDRESSES,
+  '/compatibility/counselor': OWN_ADDRESSES,
+  '/compatibility/free': OWN_ADDRESSES,
+  '/compatibility/zodiac': OWN_ADDRESSES,
+  '/destiny': OWN_ADDRESSES,
+  '/destiny-counselor': OWN_ADDRESSES,
   '/faq': '2026-12-10',
   '/free': '2026-12-18',
-  '/integrated-report': '2026-12-23',
+  '/integrated-report': OWN_ADDRESSES,
   '/policy/privacy': '2026-12-10',
   '/policy/terms': '2026-12-10',
   '/pricing': '2026-12-10',
-  '/tarot': '2026-12-23',
-  '/tarot/cards': '2026-12-23',
-  '/tarot/daily': '2026-12-23',
+  '/tarot': OWN_ADDRESSES,
+  '/tarot/cards': OWN_ADDRESSES,
+  '/tarot/daily': OWN_ADDRESSES,
 }
 
 /** Pages that come from one template: a change of the template changes all of them. */
 const KINDS: Readonly<Record<string, string>> = {
-  '/blog/': '2026-12-23', // author, trail of links
-  '/compatibility/zodiac/': '2026-12-23', // two blocks about another page are gone
-  '/tarot/cards/': '2026-12-23', // description, author
+  '/blog/': OWN_ADDRESSES, // author, trail of links
+  '/compatibility/zodiac/': OWN_ADDRESSES, // two blocks about another page are gone
+  '/tarot/cards/': OWN_ADDRESSES, // description, author
 }
 
 /**
