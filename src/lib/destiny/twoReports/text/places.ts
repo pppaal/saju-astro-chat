@@ -347,7 +347,10 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       weekend: [
         row(
           b('Keep your usual workout on {d}.', '{d}, 늘 하던 운동을 하러 가세요.'),
-          b("Your usual workout. Don't rush off.", '늘 하던 운동이요. 바로 나오지 마세요.')
+          b(
+            "The same class as every week. Don't rush off.",
+            '늘 하던 운동이요. 바로 나오지 마세요.'
+          )
         ),
         row(
           b('Buy your own groceries on {d}.', '{d}, 장을 직접 보러 가세요.'),
@@ -397,8 +400,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
         row(
           b('Let a friend set you up for {d}.', '{d}, 친구가 해 주는 소개를 받으세요.'),
           b(
-            'One drink after work, set up by a friend.',
-            '친구가 잡아 준 자리요. 퇴근 후 한 잔이면 돼요.'
+            'One hour after work, set up by a friend.',
+            '친구가 잡아 준 자리요. 퇴근 후 한 시간이면 돼요.'
           )
         ),
         row(
@@ -473,7 +476,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
         ),
         row(
           b('Try a language class on {d}.', '{d}, 외국어 수업에 가 보세요.'),
-          b('A language class. The first one is free.', '외국어 수업이요. 첫 시간만 들어 보세요.')
+          b('A language class. Go to the first one.', '외국어 수업이요. 첫 시간만 들어 보세요.')
         ),
       ],
       weekend: [
@@ -519,7 +522,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       holiday: scene(
         b('Most people have gone home.', '다들 집에 가고 없어요.'),
         b(
-          'Year-end drinks with people from work. Somebody brought a friend, {who}, and the two of you are still there.',
+          'A year-end get-together with people from work. Somebody brought a friend, {who}, and the two of you are still there.',
           '일로 아는 사람들과 송년 모임이에요. 누가 데려온 친구가 {who:인데}, 끝까지 남은 건 둘뿐이에요.'
         )
       ),
@@ -555,8 +558,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       ],
       holiday: [
         row(
-          b('Go to year-end drinks on {d}.', '{d}, 송년 모임에 가세요.'),
-          b('Year-end drinks with people from work.', '일로 아는 사람들과 하는 송년 모임이요.')
+          b('Go to the year-end get-together on {d}.', '{d}, 송년 모임에 가세요.'),
+          b('The last work party of the year.', '올해 마지막 회사 모임이요.')
         ),
       ],
     },
@@ -594,7 +597,10 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       weekday: [
         row(
           b("Go to your friend's dinner on {d}.", '{d}, 친구가 부르는 저녁에 가세요.'),
-          b("Dinner at a friend's place.", '친구 집에서 먹는 저녁이요.')
+          b(
+            "A table at a friend's, with people you half know.",
+            '친구 집이요. 반쯤 아는 사람들과 먹어요.'
+          )
         ),
         row(
           b('Go to a club night on {d}.', '{d}, 동호회 모임에 가세요.'),
@@ -611,7 +617,10 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       weekend: [
         row(
           b('Go on the group hike on {d}.', '{d}, 단체 등산에 가세요.'),
-          b('A group hike. Walk at the back.', '단체 등산이요. 뒤쪽에서 걸으세요.')
+          b(
+            'Hills, sandwiches and a slow group. Walk at the back.',
+            '산길을 여럿이 천천히 걸어요. 뒤쪽에서 걸으세요.'
+          )
         ),
         row(
           b('Volunteer for a morning on {d}.', '{d} 아침, 봉사 활동에 가세요.'),
@@ -804,7 +813,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
         ),
         row(
           b('Ask a friend to bring someone on {d}.', '{d}, 친구에게 한 사람 데려오라고 하세요.'),
-          b('Drinks for four. You know two of them.', '넷이 만나는 자리요. 아는 사람은 둘이에요.')
+          b('A table for four. You know two of them.', '넷이 만나는 자리요. 아는 사람은 둘이에요.')
         ),
         row(
           b('Meet your friend after work on {d}.', '{d}, 퇴근하고 친구를 만나세요.'),
@@ -941,7 +950,10 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
         ),
         row(
           b('Join the after-work plan on {d}.', '{d}, 퇴근 후 모임에 끼세요.'),
-          b('After work, with the younger half of the team.', '팀의 젊은 쪽과 퇴근 후 한 잔이요.')
+          b(
+            'After work, with the younger half of the team.',
+            '팀의 젊은 쪽과 퇴근하고 만나는 자리요.'
+          )
         ),
         row(
           b('Help a newer co-worker in person on {d}.', '{d}, 새 동료를 직접 도와주세요.'),

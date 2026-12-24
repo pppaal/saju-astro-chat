@@ -316,7 +316,7 @@ export const COUPLES: Readonly<Record<string, CoupleWords>> = {
       'One of you would rather be on the couch. So go early, eat well, and ask on the way back:',
       '한 사람은 소파가 더 좋아요. 일찍 가서 잘 먹고, 돌아오는 길에 물어보세요.'
     ),
-    say: b('"What would make our place nicer?"', '"우리 집이 뭐 하나 더 있으면 좋을까?"'),
+    say: b('"What would make our place nicer?"', '"우리 집에 뭐 하나 더 있으면 좋을까?"'),
     sign: {
       lead: b('Listen for a picture, not a price.', '가격 말고 그림이 나오는지 들어 보세요.'),
       rest: b(

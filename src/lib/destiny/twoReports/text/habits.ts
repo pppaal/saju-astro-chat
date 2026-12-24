@@ -294,8 +294,8 @@ export const HABITS: Readonly<Record<string, Habit>> = {
       '네 가지를 비교하고, 남들은 뭘 골랐는지 물어봐요.'
     ),
     b(
-      'You bring soup to a sick friend, and nobody hears it from you when you are sick.',
-      '아픈 친구에겐 죽을 가져다주면서, 내가 아플 땐 말을 안 해요.'
+      'You drive a friend to the airport at five, and take a taxi yourself.',
+      '친구는 새벽 다섯 시에도 공항에 데려다주면서, 나는 혼자 택시를 타요.'
     )
   ),
   庚子: h(

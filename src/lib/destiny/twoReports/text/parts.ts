@@ -252,9 +252,9 @@ export const HEAVY_BODY: Readonly<Record<HeavyBody, { headline: Bi; young: Bi; m
     means: b('plans that change without notice', '계획이 예고 없이 바뀌는 때'),
   },
   Neptune: {
-    headline: b('Details stay unclear, {range}.', '{range}, 세부가 흐릿해요.'),
+    headline: b('Details stay unclear, {range}.', '{range}, 자세한 게 분명하지 않아요.'),
     young: b('Things stay unclear for a while, {range}.', '{range}, 한동안 뭔가 분명하지 않아요.'),
-    means: b('details that stay unclear', '세부가 분명하지 않은 때'),
+    means: b('details that stay unclear', '자세한 게 분명하지 않은 때'),
   },
   Pluto: {
     headline: b(
@@ -731,14 +731,14 @@ export const YEAR_SEAT: Readonly<Record<SeatLink | 'same', { how: Bi; reads: Bi;
     rub: {
       how: b(
         "{year} is {anAnimal} year, and the two get in each other's way.",
-        '{year}년은 {animal}의 해라 {seat:과} 서로 걸려요.'
+        '{year}년은 {animal}의 해라 {seat:과} 사이가 껄끄러워요.'
       ),
       reads: b(
-        'That reads as an awkward start: a crossed message, a wrong first impression.',
+        'That reads as an awkward start: a mixed-up message, a wrong first impression.',
         '그래서 시작이 어색한 해로 읽어요. 엇갈린 메시지나 잘못 본 첫인상 같은 거요.'
       ),
       together: b(
-        'That reads as small misunderstandings: a crossed message, a wrong tone.',
+        'That reads as small misunderstandings: a mixed-up message, a wrong tone.',
         '그래서 작은 오해가 생기기 쉬운 해로 읽어요. 엇갈린 메시지나 말투 같은 거요.'
       ),
     },
@@ -832,5 +832,87 @@ export const PAST_CHILD: Readonly<Record<PastArea, Record<PastHow, Bi>>> = {
     join: b('Did you start a hobby you still like?', '지금도 좋아하는 취미를 시작했나요?'),
     clash: b('Did you quit something you had done for years?', '몇 년 하던 걸 그만뒀나요?'),
     rub: b('Did you start something and stop halfway?', '시작했다가 중간에 그만둔 게 있었나요?'),
+  },
+}
+
+/** The same six links in other words, so two people under one animal do not read the same first screen. */
+export const YEAR_SEAT_MORE: typeof YEAR_SEAT = {
+  join: {
+    how: b(
+      '{year} is {anAnimal} year, and that is the partner of your {seat}.',
+      '{year}년은 {animal}의 해인데, 내 {seat}의 짝이 바로 {animal:이에요}.'
+    ),
+    reads: b(
+      'Old books read that as a year in which people come to you.',
+      '옛 책은 사람이 먼저 다가오는 해로 읽어요.'
+    ),
+    together: b(
+      'Old books read that as a year in which you two agree quickly.',
+      '옛 책은 둘의 마음이 금방 맞는 해로 읽어요.'
+    ),
+  },
+  half: {
+    how: b(
+      '{year} is {anAnimal} year. The {animal} and your {seat} are in the same group of three.',
+      '{year}년은 {animal}의 해예요. {animal:과} 내 {seat:은} 잘 맞는 세 동물에 같이 들어요.'
+    ),
+    reads: b(
+      'Old books read that as help from people you know.',
+      '옛 책은 아는 사람들이 도와주는 해로 읽어요.'
+    ),
+    together: b(
+      'Old books read that as a good year to build something together.',
+      '옛 책은 둘이 같이 뭔가를 만들기 좋은 해로 읽어요.'
+    ),
+  },
+  clash: {
+    how: b(
+      '{year} is {anAnimal} year, and the {animal} stands right across from the {seat}.',
+      '{year}년은 {animal}의 해이고, {animal:은} {seat}의 맞은편에 있어요.'
+    ),
+    reads: b(
+      'Old books read that as a meeting nobody planned.',
+      '옛 책은 아무도 계획하지 않은 만남으로 읽어요.'
+    ),
+    together: b(
+      'Old books read that as a year in which plans for two change fast.',
+      '옛 책은 둘의 계획이 빨리 바뀌는 해로 읽어요.'
+    ),
+  },
+  rub: {
+    how: b(
+      "{year} is {anAnimal} year, and the {animal} and the {seat} don't get along well.",
+      '{year}년은 {animal}의 해인데, {animal:과} {seat:은} 사이가 썩 좋지 않아요.'
+    ),
+    reads: b(
+      'Old books read that as a slow start, so give a first evening a second one.',
+      '옛 책은 시작이 느린 해로 읽어요. 첫날만 보고 정하지 말고 한 번 더 만나 보세요.'
+    ),
+    together: b(
+      'Old books read that as talking past each other: one word, two meanings.',
+      '옛 책은 말이 엇갈리는 해로 읽어요. 한마디를 둘이 다르게 들어요.'
+    ),
+  },
+  same: {
+    how: b(
+      '{year} is {anAnimal} year as well, so your own animal is back.',
+      '{year}년도 {animal}의 해라, 내 동물이 돌아온 해예요.'
+    ),
+    reads: b(
+      'Old books read that as a repeat: a type of person you already know.',
+      '옛 책은 되풀이로 읽어요. 이미 아는 유형의 사람을 또 만나요.'
+    ),
+    together: b(
+      'Old books read that as a repeat: a talk you have had before.',
+      '옛 책은 되풀이로 읽어요. 전에 했던 얘기를 또 하게 돼요.'
+    ),
+  },
+  none: {
+    how: b(
+      '{year} is {anAnimal} year, and the {animal} has nothing to do with the {seat}.',
+      '{year}년은 {animal}의 해인데, 내 {seat:과} 아무 상관이 없어요.'
+    ),
+    reads: b('So look at the dates, not at the year.', '그러니 해 말고 날짜를 보세요.'),
+    together: b('So look at the months, not at the year.', '그러니 해 말고 달을 보세요.'),
   },
 }

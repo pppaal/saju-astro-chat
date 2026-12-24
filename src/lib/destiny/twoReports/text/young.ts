@@ -350,6 +350,10 @@ export const YOUNG_TOP = {
     'Ask for the help, the spot or the project you want. You are more likely to get a yes in those days.',
     '도움이든 자리든 과제든, 원하는 걸 말해 보세요. 그 무렵엔 좋다는 답이 나오기 쉬워요.'
   ),
+  sentenceMore: b(
+    'Pick one thing you want this year and ask for it then. These days read as the ones with the most yeses.',
+    '올해 하고 싶은 것 하나를 골라 그때 말해 보세요. 좋다는 답이 제일 많은 때로 읽어요.'
+  ),
   quietHeadline: b('One thing at a time, all year.', '올해는 하나씩만 하세요.'),
   quietSentence: b(
     'No month of this year stands out for a big ask. Twelve small steps work better.',

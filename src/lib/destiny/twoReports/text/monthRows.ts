@@ -236,10 +236,7 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
     resource: row(
       b('Put the important papers in one folder.', '중요한 서류를 폴더 하나에 모으세요.'),
       b('"Could you send me a copy of that?"', '"그거 사본 하나 보내 주실 수 있어요?"'),
-      b(
-        'Lease, insurance, warranty. One hour is enough.',
-        '계약서, 보험, 보증서. 한 시간이면 돼요.'
-      )
+      b('Lease, insurance, warranty. It takes an hour.', '계약서, 보험, 보증서. 한 시간쯤 걸려요.')
     ),
   },
   편관: {
@@ -847,7 +844,7 @@ export const SLOW_ROWS: Readonly<
         b('"If it doesn\'t work out, let\'s do Thursday."', '"안 되면 목요일로 하자."'),
         b(
           'Evenings get moved a lot this month. It is not about you.',
-          '이번 달은 약속이 자주 밀려요. 나 때문은 아니에요.'
+          '이번 달은 약속이 자주 밀려요. 내 탓은 아니에요.'
         )
       ),
       row(
@@ -928,7 +925,7 @@ export const SLOW_TOGETHER: Readonly<Record<'clash' | 'rub', readonly [OrderRow,
   rub: [
     row(
       b('Say it in person, not in a text.', '문자 말고 얼굴 보고 말하세요.'),
-      b('"I\'d rather tell you tonight than type it."', '"치는 것보다 이따 말로 할게."'),
+      b('"I\'d rather tell you tonight than type it."', '"문자로 쓰는 것보다 이따 말로 할게."'),
       b(
         'Half of the trouble this month is missing tone.',
         '이번 달 다툼의 절반은 말투가 안 보여서예요.'

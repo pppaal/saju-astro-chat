@@ -163,8 +163,8 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
     partner: b('a partner who takes charge', '먼저 나서는 짝'),
     build: b('Tall and straight.', '키가 크고 자세가 곧아요.'),
     enter: b(
-      'Something needs doing, nobody moves, and they are already up.',
-      '아무도 안 나서는 일이 있는데, 벌써 일어나 하고 있어요.'
+      'Somebody needs a hand, and they are there before you have thought about it.',
+      '누가 곤란해하는데, 내가 생각하는 사이에 벌써 돕고 있어요.'
     ),
     cue: b('Give them a hand and ask:', '같이 거들면서 물어보세요.'),
     say: b(
@@ -196,7 +196,7 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
     partner: b('a kind, sincere partner', '다정하고 진심인 짝'),
     build: b('Tall, with a straight back.', '키가 크고 등이 곧아요.'),
     enter: b(
-      'They are nice to everybody in the room, so you nearly miss it.',
+      'They are nice to everybody, so you nearly miss it.',
       '모두에게 친절해서 하마터면 못 알아챌 뻔해요.'
     ),
     cue: b('Ask for something small:', '작은 부탁을 하나 해 보세요.'),
@@ -229,8 +229,8 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
     partner: b('a strong-minded partner', '주관이 뚜렷한 짝'),
     build: b('Medium to sturdy.', '보통이거나 듬직한 체격이에요.'),
     enter: b(
-      'Everybody at the table agrees, and they say no, in a friendly way.',
-      '다들 맞다고 하는데 혼자 웃으면서 아니라고 해요.'
+      'You say something that everyone agrees with, and they say no, in a friendly way.',
+      '다들 맞다고 할 말을 했는데, 웃으면서 아니라고 해요.'
     ),
     cue: b("Don't argue. Ask:", '맞서지 말고 물어보세요.'),
     say: b('"Okay, how would you do it?"', '"그럼 어떻게 하면 좋겠어요?"'),
@@ -280,14 +280,17 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
     partner: b('a cheerful, well-liked partner', '밝고 인기 있는 짝'),
     build: b('Tall and athletic.', '키가 크고 운동한 듯한 체격이에요.'),
     enter: b(
-      'People are laughing, and they are in the middle. They pull out a chair for you.',
-      '다들 웃고 있고 그 한가운데 있어요. 내 의자를 빼 줘요.'
+      'They talk to you as if you had known each other for years.',
+      '몇 년 알던 사이처럼 말을 걸어와요.'
     ),
-    cue: b('Sit down and ask:', '앉아서 물어보세요.'),
-    say: b('"Where do you go when you want it quiet?"', '"조용히 있고 싶을 땐 어디로 가요?"'),
+    cue: b('Enjoy it, then ask:', '즐기다가 이렇게 물어보세요.'),
+    say: b('"What do you do when nobody else is around?"', '"혼자 있을 땐 뭐 하세요?"'),
     sign: {
-      lead: b('See if they turn their chair toward you.', '의자를 내 쪽으로 돌리는지 보세요.'),
-      rest: b('In a group, that is a clear choice.', '여럿이 있는 자리에서는 분명한 선택이에요.'),
+      lead: b('See if the jokes stop for a moment.', '농담이 잠깐 멈추는지 보세요.'),
+      rest: b(
+        'Only their friends know that side. Stay for it.',
+        '친한 사람만 아는 모습이에요. 그때 조금 더 있으세요.'
+      ),
     },
     headline: b(
       'Always in a group, so ask for one hour alone.',
@@ -304,11 +307,11 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
     partner: b('a considerate partner', '배려 깊은 짝'),
     build: b('Fit and compact, not especially tall.', '탄탄하고 아담한 편이에요.'),
     enter: b(
-      'Before you can ask, there is a napkin and a glass of water in front of you.',
-      '말하기도 전에 냅킨과 물 한 잔이 앞에 놓여 있어요.'
+      'The first thing they ask is whether you need anything.',
+      '제일 먼저 묻는 말이, 뭐 필요한 거 없냐는 거예요.'
     ),
-    cue: b('Say thanks and ask:', '고맙다고 하고 물어보세요.'),
-    say: b('"And what would you like? I\'ll get it."', '"뭐 드실래요? 제가 가져올게요."'),
+    cue: b('Say thanks and turn it around:', '고맙다고 하고 되물어 보세요.'),
+    say: b('"I\'m fine. What about you?"', '"전 괜찮아요. 그쪽은요?"'),
     sign: {
       lead: b('Watch for a small surprise.', '조금 놀라는지 보세요.'),
       rest: b(
@@ -357,7 +360,10 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
     manner: b('Warm but impatient', '따뜻한데 성격이 급하고'),
     partner: b('a neat, proud partner', '단정하고 자부심 있는 짝'),
     build: b('A light, neat build.', '가볍고 깔끔한 체격이에요.'),
-    enter: b('They line up the cups without noticing it.', '무심코 컵을 가지런히 맞춰 놓아요.'),
+    enter: b(
+      "They straighten something small while they talk, and don't notice it.",
+      '말하면서 무심코 작은 걸 가지런히 맞춰 놓아요.'
+    ),
     cue: b('Say something true about it:', '본 대로 말해 보세요.'),
     say: b('"You like it done properly, don\'t you?"', '"뭐든 제대로 하는 걸 좋아하시죠?"'),
     sign: {
@@ -382,14 +388,11 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
     partner: b('a gentle, loyal partner', '순하고 의리 있는 짝'),
     build: b('Medium height, sturdy.', '보통 키에 듬직해요.'),
     enter: b(
-      'They come early, sit where they always sit, and order what they always order.',
-      '일찍 와서 늘 앉는 자리에 앉고, 늘 마시던 걸 시켜요.'
+      'There is no show. What they say is what they think.',
+      '꾸미는 게 없어요. 하는 말이 곧 생각이에요.'
     ),
-    cue: b('Change one thing:', '하나만 바꿔 보세요.'),
-    say: b(
-      '"Do you have time for a walk around the block after this?"',
-      '"끝나고 한 바퀴 걸을 시간 있어요?"'
-    ),
+    cue: b('Keep it just as simple:', '나도 간단하게 물어보세요.'),
+    say: b('"Do you have time for a coffee this week?"', '"이번 주에 커피 한잔할 시간 있어요?"'),
     sign: {
       lead: b('Listen for a plan with a day in it.', '날짜가 들어간 대답인지 들어 보세요.'),
       rest: b(
@@ -412,8 +415,8 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
     partner: b('a gentle partner who likes home', '온순하고 집을 좋아하는 짝'),
     build: null,
     enter: b(
-      'They stand at the edge of the group, glad to talk to one person.',
-      '무리 가장자리에 서서, 한 사람과 얘기하는 걸 편해해요.'
+      'They would rather talk to one person than to ten.',
+      '열 명보다 한 사람과 얘기하는 게 편한 사람이에요.'
     ),
     cue: b('Be that one person and ask:', '그 한 사람이 돼서 물어보세요.'),
     say: b('"What do you do on a really good Sunday?"', '"일요일을 제일 좋게 보내면 뭘 해요?"'),
@@ -461,7 +464,7 @@ export const WORK_OF_PLANET: Readonly<Record<ClassicPlanet, WorkWords>> = {
       b('a nurse', '간호사'),
       b('a hotel manager', '호텔 매니저'),
       b('a travel planner', '여행 기획자'),
-      b('a bartender', '바텐더'),
+      b('a barista', '바리스타'),
     ],
   },
   Mercury: {
