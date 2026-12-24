@@ -300,9 +300,11 @@
 }
 
 .sayButtons {
+  --button-room: 6px; /* the words stand under the sentence above, not further in */
+
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--site-gap-4);
+  gap: 0 var(--site-gap-5);
 }
 
 /* ---------- Below ---------- */

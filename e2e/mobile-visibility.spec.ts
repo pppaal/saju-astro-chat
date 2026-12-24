@@ -19,7 +19,7 @@ test.describe('Main page — controls reachable on small phones', () => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     const viewport = page.viewportSize()!
 
-    const menu = page.getByRole('button', { name: /메뉴 열기|Open menu/i })
+    const menu = page.getByRole('button', { name: /^(Menu|메뉴)$/ })
     await expect(menu).toBeVisible()
     const box = (await menu.boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(0)
