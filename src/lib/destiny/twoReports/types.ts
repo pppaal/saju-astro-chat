@@ -2,9 +2,9 @@
  * What the screens of the new reports read. Plain data: no functions, no Date objects, safe to store
  * as JSON and to hand from server to browser.
  *
- * Every text stands in English and Korean. Every text comes from a table in ./text, chosen by a fact
- * of the birth; no text is written by an AI. A part that has no fact behind it is null or missing,
- * so a screen never has to hide an empty heading.
+ * Every text stands in English and Korean. Every text here comes from a table in ./text, chosen by a
+ * fact of the birth; the text an AI writes from the same facts has its own types in ./ai/types. A part
+ * that has no fact behind it is null or missing, so a screen never has to hide an empty heading.
  *
  * The yearly report holds all its versions in one row, so switching between "single" and "with
  * someone" is free. Someone under 19 on January 1 gets the one version `young` and no question.
