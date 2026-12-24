@@ -71,6 +71,20 @@ describe('CrisisModal', () => {
     document.removeEventListener('keydown', behind)
   })
 
+  it('a window that opens by itself behind it does not get the focus', async () => {
+    render(
+      <>
+        <CrisisModal help={help()} />
+        <input aria-label="name" />
+      </>
+    )
+    const first = screen.getAllByRole('link')[0]
+    await waitFor(() => expect(document.activeElement).toBe(first))
+    // The birthday window of a member whose sign-in is known late puts the focus into its first box.
+    screen.getByRole('textbox', { hidden: true }).focus()
+    expect(document.activeElement).toBe(first)
+  })
+
   it('closed: the help text stays only where a page asks for it', () => {
     const { rerender, container } = render(<CrisisModal help={help({ open: false })} />)
     expect(container).toBeEmptyDOMElement()

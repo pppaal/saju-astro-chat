@@ -26,7 +26,8 @@ export default function CrisisModal({ help, note }: CrisisModalProps) {
   // Esc 닫기 + body 스크롤 잠금 (공용 훅).
   useModalDismiss(open, close)
 
-  // Esc closes this window only, not the tarot window it may have opened on.
+  // Esc closes this window only, not the tarot window it may have opened on. And a window that opens by
+  // itself behind this one (birthday, first consent) does not get the focus.
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
@@ -34,9 +35,17 @@ export default function CrisisModal({ help, note }: CrisisModalProps) {
       e.stopPropagation()
       close()
     }
+    const onFocus = (e: FocusEvent) => {
+      const box = focusTrapRef.current
+      if (box && !box.contains(e.target as Node)) box.querySelector('a')?.focus()
+    }
     window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
-  }, [open, close])
+    document.addEventListener('focusin', onFocus)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      document.removeEventListener('focusin', onFocus)
+    }
+  }, [open, close, focusTrapRef])
 
   if (!lang) {
     return null
