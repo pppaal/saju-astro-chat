@@ -10,6 +10,7 @@ import {
   ANIMAL_NAME,
   ANIMAL_OF_BRANCH,
   animalTie,
+  atOdds,
   elementOfStem,
   ELEMENT_NAME,
   FEEDS,
@@ -94,18 +95,22 @@ const STRENGTH: Readonly<Record<DayFactKind, number>> = {
   partnerDay: 5,
   helper: 5,
   acrossDay: 5,
+  oddsDay: 4,
   teamDay: 4,
   partnerYear: 4,
   feeds: 3,
   holds: 3,
   teamYear: 3,
   acrossYear: 2,
+  oddsYear: 2,
   sameElement: 2,
   drains: 1,
 }
 const HARD: readonly DayFactKind[] = [
   'acrossDay',
   'acrossYear',
+  'oddsDay',
+  'oddsYear',
   'holds',
   'drains',
 ] satisfies HardFact[]
@@ -121,6 +126,10 @@ export interface DayFact {
   strength: number
 }
 
+/** "Rat and Rabbit don't get along" is not for a pair where one is the Rat and one the Rabbit. */
+const hasAnimal = (person: Couple['people'][number], { branch }: DayLetters) =>
+  person.day.branch === branch || (yearIsSure(person) && person.year.branch === branch)
+
 /** Everything the letters of a day do for or against one person. */
 function factsFor({ people }: Couple, who: Who, day: DayLetters): DayFact[] {
   const person = people[who]
@@ -134,6 +143,8 @@ function factsFor({ people }: Couple, who: Who, day: DayLetters): DayFact[] {
   if (tie === 'partner') add('partnerDay', animal)
   if (tie === 'team') add('teamDay', animal)
   if (tie === 'across') add('acrossDay', animal)
+  const odds = !hasAnimal(people[otherOf(who)], day)
+  if (odds && !tie && atOdds(day.branch, person.day.branch)) add('oddsDay', animal)
   if ((CHEONULGWIIN[person.day.stem] ?? []).includes(day.branch)) add('helper', animal)
   if (yearIsSure(person)) {
     const yearTie = animalTie(day.branch, person.year.branch)
@@ -141,6 +152,7 @@ function factsFor({ people }: Couple, who: Who, day: DayLetters): DayFact[] {
     if (yearTie === 'partner') add('partnerYear', yearAnimal)
     if (yearTie === 'team') add('teamYear', yearAnimal)
     if (yearTie === 'across') add('acrossYear', yearAnimal)
+    if (odds && !yearTie && atOdds(day.branch, person.year.branch)) add('oddsYear', yearAnimal)
   }
   if (FEEDS[day.element] === element) add('feeds', ELEMENT_NAME[element])
   if (day.element === element) add('sameElement', ELEMENT_NAME[element])
@@ -255,6 +267,9 @@ function lacks(couple: Couple, who: Who, days: DayLetters[], side: Side): 'hard'
   const near = ({ branch }: DayLetters) =>
     sameTeamOfThree(branch, ofDay.branch) || sameTeamOfThree(branch, ofYear.branch)
   if (what === 'kind' && days.some(near)) return null
+  const rubs = ({ branch }: DayLetters) =>
+    atOdds(branch, ofDay.branch) || atOdds(branch, ofYear.branch)
+  if (what === 'hard' && days.some(rubs)) return null
   const facts = days.flatMap((day) => factsFor(couple, who, day))
   return facts.some(({ kind }) => HARD.includes(kind) === (what === 'hard')) ? null : what
 }

@@ -25,7 +25,7 @@ export type KindFact =
   | 'helper'
   | 'feeds'
   | 'sameElement'
-export type HardFact = 'acrossDay' | 'acrossYear' | 'holds' | 'drains'
+export type HardFact = 'acrossDay' | 'acrossYear' | 'oddsDay' | 'oddsYear' | 'holds' | 'drains'
 export type DayFactKind = KindFact | HardFact
 
 interface FactRows {
@@ -134,6 +134,29 @@ export const DAY_FACT: Readonly<Record<DayFactKind, FactRows>> = {
     ],
     again: ['{i}, still the opposite of a {Y} year.', '{i}. {Y}띠와는 여전히 정반대예요.'],
   },
+  /** Two animals that don't get along. Never told when the other one of the two has that animal. */
+  oddsDay: {
+    one: [
+      '{i}. {X} and {Y} don’t get along, and {N} was born on {y} day.',
+      '{i}. {X|과} {Y|은} 사이가 나쁘고, {N}은 {Y}의 날에 태어났어요.',
+    ],
+    both: [
+      '{i}. {X} and {Y} don’t get along, and you were both born on {y} day.',
+      '{i}. {X|과} {Y|은} 사이가 나쁘고, 두 분 다 {Y}의 날에 태어났어요.',
+    ],
+    again: ['{i}, and {X} and {Y} don’t get along.', '{i}. {X|과} {Y|은} 사이가 나쁘니까요.'],
+  },
+  oddsYear: {
+    one: [
+      '{i}. {X} and {Y} don’t get along, and {N} was born in {y} year.',
+      '{i}. {X|과} {Y|은} 사이가 나쁘고, {N}은 {Y}띠예요.',
+    ],
+    both: [
+      '{i}. {X} and {Y} don’t get along, and you were both born in {y} year.',
+      '{i}. {X|과} {Y|은} 사이가 나쁘고, 두 분 다 {Y}띠예요.',
+    ],
+    again: ['{i}, no friend of the {Y}.', '{i}. {Y}띠와는 사이가 나빠요.'],
+  },
   /** {F} from HOLDS_DAY. */
   holds: {
     one: ['{i}. {F}, and {N} was born on {w} day.', '{i}. {F}, {N}은 {W}의 날에 태어났어요.'],
@@ -221,6 +244,20 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
       '{Z}의 날이기도 해요. {N}의 {Y}띠와 정반대예요.',
     ],
     same: ['{N} was born in {y} year, the {X}’s opposite.', '{N}의 {Y}띠와는 정반대예요.'],
+  },
+  oddsDay: {
+    also: [
+      'It’s also {z} day, no friend of {N}’s {Y} day.',
+      '{Z}의 날이기도 해요. {N}이 태어난 {Y}의 날과는 사이가 나빠요.',
+    ],
+    same: ['It doesn’t get along with {N}’s {Y} day.', '{N}이 태어난 {Y}의 날과는 사이가 나빠요.'],
+  },
+  oddsYear: {
+    also: [
+      'It’s also {z} day, no friend of {N}’s {Y} year.',
+      '{Z}의 날이기도 해요. {N}의 {Y}띠와는 사이가 나빠요.',
+    ],
+    same: ['It doesn’t get along with {N}’s {Y} year.', '{N}의 {Y}띠와는 사이가 나빠요.'],
   },
   holds: {
     also: [
@@ -459,8 +496,8 @@ export const CALENDAR_BOTH = {
 
 /** One tap away, under the first date that names an animal or an element. */
 export const DAY_HOW: Row = [
-  'In the old Korean calendar every day has an animal and one of five elements, and so does your birthday. The marks are those of our own calendar.',
-  '옛 한국 달력에는 날마다 동물 하나와 다섯 원소 가운데 하나가 있어요. 태어난 날도 마찬가지예요. 좋은 날인지는 저희 달력에 나온 그대로예요.',
+  'In the old Korean calendar every day has an animal and one of five elements, and so does your birthday. Which animals get along and which don’t is an old rule. The marks are those of our own calendar.',
+  '옛 한국 달력에는 날마다 동물 하나와 다섯 원소 가운데 하나가 있어요. 태어난 날도 마찬가지예요. 어떤 동물끼리 사이가 좋고 나쁜지는 오래된 규칙이에요. 좋은 날인지는 저희 달력에 나온 그대로예요.',
 ]
 
 export const WHY_DAY: Row = ['Why: {s}', '근거: {s}']

@@ -2,7 +2,14 @@
  * The ten day letters and the twelve animals as visitors meet them: pictures, names, best hours.
  * Tables only. The letters themselves always come from the saju engine.
  */
-import { BRANCH_CHUNG, BRANCH_HAP, EL_CONTROLS, STEM_EL } from '../../sajuSynastryData'
+import {
+  BRANCH_CHUNG,
+  BRANCH_HAP,
+  BRANCH_WONJIN,
+  EL_CONTROLS,
+  STEM_EL,
+} from '../../sajuSynastryData'
+import { isHyeong } from '@/lib/saju/hyeong'
 import { halfHarmonyOf } from '@/lib/saju/relationTables'
 import type { Bi, DayPicture } from '../types'
 
@@ -136,9 +143,15 @@ export function animalTie(a: string, b: string): AnimalTie {
   if (BRANCH_HAP[a]?.other === b) return 'partner'
   if (halfHarmonyOf(a, b)) return 'team'
   if (BRANCH_CHUNG[a] === b) return 'across'
-  if (BRANCH_CHUNG[a] === b) return 'across'
   return null
 }
+
+/**
+ * Two animals that don't get along in the old books (刑 and 怨嗔), such as Rat and Rabbit. Our calendar
+ * counts both against a day, the same two tables.
+ */
+export const atOdds = (a: string, b: string) =>
+  a !== b && (isHyeong(a, b) || BRANCH_WONJIN[a] === b)
 
 const CIRCLE = '子丑寅卯辰巳午未申酉戌亥'
 /** One animal, or two of one team of three even without the strong middle one. */

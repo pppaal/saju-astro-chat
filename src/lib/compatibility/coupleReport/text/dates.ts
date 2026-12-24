@@ -857,7 +857,7 @@ export const EASY_SECOND: Readonly<Record<Animal, ToDo>> = {
   ox: { any: ['The project can wait.', '만들던 건 다음에 해도 돼요.'] },
   tiger: { about: 'sleepIn', any: ['Turn off the alarm.', '알람은 꺼 두세요.'] },
   rabbit: { any: ['Let {N} have the quiet morning.', '조용한 아침은 {N}에게 맡겨 두세요.'] },
-  dragon: { any: ['The errands can wait.', '볼일은 다음에 봐도 돼요.'] },
+  dragon: { any: ['The mail can wait.', '우편물은 다음에 봐도 돼요.'] },
   snake: { any: ['No big questions before breakfast.', '아침밥 전에는 큰 질문을 하지 마세요.'] },
   horse: { any: ['Make lunch the big meal.', '점심을 제일 든든하게 드세요.'] },
   goat: { any: ['Leave room for {N}’s nap.', '{N}의 낮잠 시간은 비워 두세요.'] },

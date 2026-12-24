@@ -52,6 +52,13 @@ const title = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 const partners = (a: string, b: string) => (place(a) + place(b)) % 12 === 1
 const oneTeam = (a: string, b: string) => a !== b && (place(a) - place(b) + 12) % 4 === 0
 const opposite = (a: string, b: string) => (place(a) - place(b) + 12) % 12 === 6
+/** The pairs of the old books that quarrel. Snake and Monkey are partners as well, so not in a sentence. */
+const QUARREL =
+  'Rat-Rabbit Tiger-Snake Snake-Monkey Ox-Dog Goat-Dog Rat-Goat Ox-Horse Tiger-Rooster Rabbit-Monkey Dragon-Pig Snake-Dog'.split(
+    ' '
+  )
+const quarrel = (a: string, b: string) =>
+  QUARREL.includes(`${a}-${b}`) || QUARREL.includes(`${b}-${a}`)
 
 /* ------------------------------------------------- what a sentence says -- */
 
@@ -64,6 +71,11 @@ const CLAIMS: ReadonlyArray<[RegExp, (day: string, birth: string) => boolean, 'k
   [/are old partners|the old partner of|’s old partner/, partners, 'kind'],
   [/on the same team|on the team of|’s team/, oneTeam, 'kind'],
   [/the opposite of|’s opposite/, opposite, 'hard'],
+  [
+    /get along|no friend of/,
+    (day, birth) => quarrel(day, birth) && !partners(day, birth) && !oneTeam(day, birth),
+    'hard',
+  ],
 ]
 const FEEDS = /feeds|warms|comes out of|beads on|which helps/
 const HOLDS = /push through|melts|soaks up|cuts|puts out|hard on/
@@ -88,7 +100,10 @@ function waysOf(day: ReturnType<typeof dayOf>, person: PersonFacts): Array<'kind
     steps < 2 ||
     helpersOf(person).includes(day.animal) ||
     animals.some((birth) => partners(day.animal, birth) || oneTeam(day.animal, birth))
-  const hard = steps === 2 || steps === 4 || animals.some((birth) => opposite(day.animal, birth))
+  const hard =
+    steps === 2 ||
+    steps === 4 ||
+    animals.some((birth) => opposite(day.animal, birth) || quarrel(day.animal, birth))
   return [...(kind ? (['kind'] as const) : []), ...(hard ? (['hard'] as const) : [])]
 }
 
@@ -174,9 +189,16 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
     }
     for (const [words, holds, way] of CLAIMS) {
       if (!words.test(sentence)) continue
-      const about = ANIMALS.filter((animal) => sentence.includes(animal))
+      const said = ANIMALS.filter((animal) => sentence.includes(animal))
+      const about = day && /^It doesn’t get along/.test(sentence) ? [day.animal, ...said] : said
       if (about.length !== 2 || !holds(about[0], about[1])) bad('no such pair')
       if (!day || !about.includes(day.animal)) bad('not the animal of the day')
+      if (/get along|no friend/.test(sentence) && who.length === 1) {
+        const other = couple.people[1 - who[0]]
+        if (day && [title(other.animal), title(other.yearAnimal)].includes(day.animal)) {
+          bad('says the two of them don’t get along')
+        }
+      }
       side(way)
     }
     if (/helper animal/.test(sentence)) {
@@ -285,7 +307,9 @@ describeRealEphemeris('the dates for two', () => {
       expect(new Set(reasons).size).toBe(reasons.length)
     }
     const bare = everyDay.filter(([, { why }]) => !/ day/.test(why.text.en) || why.from === 'both')
-    expect(bare.length / everyDay.length).toBeLessThan(0.16)
+    expect(bare.length / everyDay.length).toBeLessThan(0.1)
+    const quarrels = everyDay.filter(([, { why }]) => /get along|no friend of/.test(why.text.en))
+    expect(quarrels.length).toBeGreaterThan(100)
   })
 
   it.each(Object.entries(DAYS_WITH_A_NAME))(
