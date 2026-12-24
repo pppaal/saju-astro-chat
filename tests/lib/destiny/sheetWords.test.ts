@@ -21,6 +21,7 @@ import {
   SheetWordError,
   spanList,
   spanWords,
+  starWords,
   stemWords,
   type SheetGroup,
   type SheetLang,
@@ -53,6 +54,14 @@ describe('a birth time at which the letters change', () => {
     expect(bornWords(hm, before, 'en')).toBe(en)
     expect(bornWords(hm, before, 'ko')).toBe(ko)
   })
+})
+
+it("says which letters people mean by a 'strong' chart", () => {
+  const who: SheetWho = { sex: 'female', young: false, love: true }
+  for (const kind of ['백호', '괴강']) {
+    expect(starWords(kind, who, 'ko')).toContain('사주가 세다')
+    expect(starWords(kind, who, 'en')).toContain("a 'strong' chart")
+  }
 })
 
 describe('sheet words', () => {

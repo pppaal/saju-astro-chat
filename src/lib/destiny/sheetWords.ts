@@ -343,8 +343,14 @@ const STAR: Readonly<Record<string, Pair & { grown?: true }>> = {
   천을귀인: p('helper star (people step in to help)', '천을귀인(필요할 때 돕는 사람)'),
   문창: p('study star (writing, learning)', '문창(글과 배움)'),
   양인: p('blade (strong will, all or nothing)', '양인(센 고집, 끝까지 감)'),
-  괴강: p('strong-will star (hard to bend)', '괴강(잘 굽히지 않음)'),
-  백호: p('white tiger (quick and forceful)', '백호(급하고 힘이 셈)'),
+  괴강: p(
+    "strong-will star (what people mean by a 'strong' chart: hard to bend)",
+    "괴강(흔히 '사주가 세다'고 하는 글자: 잘 굽히지 않음)"
+  ),
+  백호: p(
+    "white tiger (what people mean by a 'strong' chart: quick and forceful)",
+    "백호(흔히 '사주가 세다'고 하는 글자: 급하고 힘이 셈)"
+  ),
 }
 /** 싣지 않는 신살이면 ''. */
 export const starWords = (kind: string, who: SheetWho, lang: SheetLang) => {
