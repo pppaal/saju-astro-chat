@@ -153,6 +153,25 @@ describe('never stuck, never in a circle', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/calendar?${Q}`))
   })
 
+  it('the account never answers → after 8 seconds the device birthday opens', async () => {
+    // 답이 없는 서버 — 신호로 끊어야만 끝난다.
+    fetchMock.mockImplementationOnce(
+      (_url, init) =>
+        new Promise((_ok, fail) =>
+          init?.signal?.addEventListener('abort', () => fail(new Error('aborted')))
+        )
+    )
+    const limit = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+      const c = new AbortController()
+      setTimeout(() => c.abort(), ms / 100)
+      return c.signal
+    })
+    render(card())
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(`/calendar?${Q}`))
+    expect(limit).toHaveBeenCalledWith(8000)
+    limit.mockRestore()
+  })
+
   it('waiting is one short line in the language of the page', () => {
     expect(render(card()).container.textContent).toBe('Loading…')
     cleanup()

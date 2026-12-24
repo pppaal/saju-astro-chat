@@ -37,7 +37,11 @@ export default function DeviceBirthFirst({
     }
     let stale = false
     const open = async () => {
-      const res = await fetch('/api/me/profile', { credentials: 'include' }).catch(() => null)
+      const res = await fetch('/api/me/profile', {
+        credentials: 'include',
+        // 답이 없으면 8초 뒤엔 오류 때처럼 기기의 생일로 연다. 오래된 사파리에는 timeout 이 없다.
+        signal: AbortSignal.timeout?.(8000),
+      }).catch(() => null)
       const data = res?.ok ? await res.json().catch(() => null) : null
       if (stale) return
       const own: AccountBirth | undefined = data?.user

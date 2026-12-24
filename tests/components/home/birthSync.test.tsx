@@ -235,4 +235,36 @@ describe('home: accounts filled by the old copy (no coordinates, no "time unknow
     expect(r.patches).toEqual([])
     expect(r.device).toMatchObject({ latitude: 39.7392, timeZone: 'America/Denver' })
   })
+
+  // 로그인한 채 생일 창에서 도시 없이 저장하면 시간대도 빈 채로 남는다(BirthInfoModal).
+  const NO_CITY = {
+    ...GUEST,
+    birthTime: '00:00',
+    birthTimeUnknown: true,
+    city: undefined,
+    latitude: undefined,
+    longitude: undefined,
+    timeZone: undefined,
+  }
+  const SAVED_SIGNED_IN = {
+    birthDate: GUEST.birthDate,
+    birthTime: null,
+    birthTimeUnknown: true,
+    gender: GUEST.gender,
+  }
+
+  it('saved while signed in, without a city: the account learns the zone, so another phone opens too', async () => {
+    const r = await openHome(SAVED_SIGNED_IN, NO_CITY)
+    expect(r.patches).toEqual([{ tzId: 'America/Chicago' }])
+    expect(monthAfter(r.account)).toEqual(monthBefore(NO_CITY))
+  })
+
+  it.each<[string, Record<string, unknown>, Partial<StoredBirthInfo>]>([
+    ['the zone is there', { ...SAVED_SIGNED_IN, tzId: 'Asia/Tokyo' }, NO_CITY],
+    ['the exact place is there', { ...SAVED_SIGNED_IN, latitude: 1.3, longitude: 103.8 }, NO_CITY],
+    ['somebody else on this phone', SAVED_SIGNED_IN, OTHER],
+    ['the city differs', { ...SAVED_SIGNED_IN, birthCity: 'Boston' }, NO_CITY],
+  ])('%s → no zone is sent', async (_label, row, device) => {
+    expect((await openHome(row, device)).patches).toEqual([])
+  })
 })
