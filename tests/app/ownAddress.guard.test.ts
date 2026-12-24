@@ -236,6 +236,20 @@ describe('every public page names itself', () => {
     })
     expect(wrong).toEqual([])
   })
+
+  it('says that an AI answers wherever it calls something a counselor', () => {
+    // In the United States a counselor is a trained person, often with a licence.
+    const texts = PAGES.flatMap(({ route }) => {
+      const { title, description } = data.get(route)!
+      return [title, description].map((text) => ({ route, text }))
+    }).filter(({ text }) => /counsel/i.test(text))
+    expect(texts.map(({ route }) => route)).toEqual(
+      expect.arrayContaining(['/destiny-counselor', '/compatibility/counselor'])
+    )
+    expect(texts.filter(({ text }) => !/\bAI\b/.test(text))).toEqual([])
+    for (const route of ['/destiny-counselor', '/compatibility/counselor'])
+      expect(data.get(route)!.description, route).toMatch(/\bAI\b/)
+  })
 })
 
 describe('the page list for search engines', () => {

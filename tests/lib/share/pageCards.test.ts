@@ -49,6 +49,12 @@ describe('page share pictures', () => {
       expect(ko.price.includes('로그인 없이'), id).toBe(!paid)
     }
   })
+
+  it('says on the picture of the couple counselor that an AI writes the answer', () => {
+    const { en, ko } = PAGE_CARDS['compatibility-counselor']
+    expect(en.sub).toMatch(/\bAI\b/)
+    expect(ko.sub).toContain('AI')
+  })
 })
 
 describe('drawing', () => {

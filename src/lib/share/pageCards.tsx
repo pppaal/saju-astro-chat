@@ -10,7 +10,6 @@
 
 import { ImageResponse } from 'next/og'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
-import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 import { loadOgFonts } from '@/lib/share/ogFont'
 import { paperMarksSvg, paperStyle } from '@/lib/social/cardDesign/ink/art/paper'
@@ -44,7 +43,6 @@ interface PageCard {
 }
 
 const FREE = { en: 'Free, no sign-in', ko: '무료, 로그인 없이' }
-const FREE_QUESTIONS = Math.floor(SIGNUP_BONUS_CREDITS / CREDIT_COSTS.compatibilityTurn)
 
 export const PAGE_CARDS = {
   'integrated-report': {
@@ -94,13 +92,13 @@ export const PAGE_CARDS = {
     art: askAboutTwo,
     en: {
       headline: 'Ask about the two of you',
-      sub: 'Your question, both birth charts, one written answer.',
-      price: `${FREE_QUESTIONS} free questions with a new account`,
+      sub: 'Your question, both birth charts, an answer written by AI.',
+      price: `${SIGNUP_BONUS_CREDITS} free credits with a new account`,
     },
     ko: {
       headline: '두 사람에 대해 물어보세요',
-      sub: '두 사람의 차트를 함께 보고 글로 답해요.',
-      price: `새 계정은 ${FREE_QUESTIONS}번 무료`,
+      sub: '두 사람의 차트를 함께 보고 AI가 글로 답해요.',
+      price: `새 계정은 무료 크레딧 ${SIGNUP_BONUS_CREDITS}개`,
     },
   },
   'tarot-daily': {
