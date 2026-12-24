@@ -92,11 +92,13 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
     expect(route).not.toMatch(/counselor:session:/)
   })
 
-  it('스트림 빈 응답 시 크레딧 환불 배선 (stream refund)', () => {
-    // 차감했는데 스트림이 빈 응답이면 onFailure 에서 refundCredits 로 원복.
-    expect(route).toMatch(/refundCredits/)
+  it('끝나지 못한 답의 크레딧 환불 배선 (stream refund)', () => {
+    // 빈 응답은 onFailure, 도중에 끊긴 답은 onComplete 의 판정이 돌려준다 — 둘 다 giveBack 하나로.
+    expect(route).toMatch(/makeChargedRefunder/)
     expect(route).toMatch(/onFailure/)
     expect(route).toMatch(/counselor_stream_empty/)
+    expect(route).toMatch(/judgeAnswer/)
+    expect(route.match(/counselorTurns\.giveBack\(/g)).toHaveLength(3)
   })
 })
 

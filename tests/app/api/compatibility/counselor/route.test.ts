@@ -730,19 +730,22 @@ describe('Compatibility Counselor API - POST', () => {
       expect(mockConsumeCredits).not.toHaveBeenCalled()
     })
 
-    it('falls back to regeneration (uncharged) on replay when the cache is empty', async () => {
+    it('waits for the answer that is being written: no second answer, no charge', async () => {
       mockClaim.mockResolvedValue(false) // replay
-      mockCacheGet.mockResolvedValue(null) // 캐시 미스
+      let looks = 0
+      mockCacheGet.mockImplementation(async (key: string) =>
+        key.includes('replay-result') && ++looks > 1 ? '조금 뒤에 끝난 궁합 답변입니다.' : null
+      )
 
       const req = createRequest({
         persons: validPersons,
         messages: [{ role: 'user', content: 'How are we?' }],
         lang: 'ko',
       })
-      await POST(req)
+      const res = await POST(req)
 
-      // 캐시가 없으면 재생성(스트림)하되 차감은 하지 않는다.
-      expect(streamClaudeAsSSE).toHaveBeenCalledTimes(1)
+      expect(await res.text()).toContain('조금 뒤에 끝난 궁합 답변입니다.')
+      expect(streamClaudeAsSSE).not.toHaveBeenCalled()
       expect(mockConsumeCredits).not.toHaveBeenCalled()
     })
   })

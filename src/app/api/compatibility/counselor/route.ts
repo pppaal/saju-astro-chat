@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { enabledLocale, chatReplyLang } from '@/i18n/localeSwitch'
 import { initializeApiContext, createAuthenticatedGuard } from '@/lib/api/middleware'
 import { createFallbackSSEStream } from '@/lib/streaming'
-import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
+import { streamClaudeAsSSE, type FinalFrame } from '@/lib/llm/claudeSSE'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
 import { guardText, containsForbidden, safetyMessage } from '@/lib/textGuards'
 import { isSelfHarm, crisisMessage } from '@/lib/safety/crisis'
@@ -18,30 +18,11 @@ import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
-import {
-  streamCachedAnswer,
-  REPLAY_RESULT_TTL_SEC,
-  makeReplayCacheKeys,
-} from '@/lib/api/counselorReplayCache'
-import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
-
-// 끊긴 턴 복원용 캐시 키 — userId 를 포함해 ownership 검증 (다른 사용자가
-// turnId 알아도 조회 불가). replay 키는 scopedIdemKey(=차감 멱등키) 로 완성
-// 답안을 캐시 — replay 시 Claude 재호출 없이 저장본 재생. 키 포맷·
-// streamCachedAnswer·TTL 은 counselor/realtime 과 공유(counselorReplayCache).
-const { turnResultKey: compatTurnResultKey, replayResultKey: compatReplayResultKey } =
-  makeReplayCacheKeys('compat')
-export { compatTurnResultKey }
-
-// 30분 — 크레딧 충전하러 갔다 오는 왕복도 복구되게 (10→30분).
-export const COMPAT_TURN_RESULT_TTL_SEC = 1800
-
-// replay 캐시 TTL — 공유 상수(6h) 를 라우트 로컬 이름으로 별칭.
-const COMPAT_REPLAY_RESULT_TTL_SEC = REPLAY_RESULT_TTL_SEC
+import { createCounselorTurns, judgeAnswer } from '@/lib/api/counselorTurn'
 
 // 새로고침/뒤로가기/다른 탭 등으로 같은 user turn 이 재진입할 때 크레딧
 // 중복 차감 방지. 클라이언트가 매 메시지에 UUID 를 x-idempotency-key 헤더로
-// 보냄. 같은 키 재진입 시 차감만 스킵.
+// 보냄. 같은 키 재진입의 처리는 counselorTurn.ts.
 const idemStore = createIdempotencyStore('compatibility-counselor')
 /** Current question cap (chars) — prior turns use sanitizePriorTurns' own cap (H5). */
 const MAX_QUESTION_CHARS = 2000
@@ -70,20 +51,21 @@ export const maxDuration = 90
 
 import { clampMessages, buildPersonSeed } from './routeSupport'
 
+// 한 질문의 값 — 끝까지 간 답 하나에 크레딧 하나, 끊긴 답은 0. 답 저장·재생·끊긴 턴 복원·
+// 환불까지 운명 상담과 같은 규칙(counselorTurn.ts).
+const compatTurns = createCounselorTurns({
+  namespace: 'compat',
+  maxDurationSec: maxDuration,
+  store: idemStore,
+})
+
 export async function POST(req: NextRequest) {
-  // Hoisted to function scope so the outer catch can refund a credit that was
-  // charged before a failure (e.g. a throw during chart building, which the
-  // stream's own onFailure/claudeErr refunds never reach). refundKey is the
-  // shared per-turn idempotency key so inner + outer refunds never double-pay.
-  let chargedUserId: string | null = null
-  let refundKey: string | null = null
-  // 함수 스코프로 hoist — replay 판정 블록과 onComplete(replay 캐시 저장) 양쪽에서
-  // 같은 키를 써야 하므로. 실제 값은 아래 credit 블록에서 산출.
-  let scopedIdemKey: string | null = null
-  // 공유 refunder — try 안에서 charge 직후 할당. outer catch(try 밖)도 같은
-  // 클로저를 호출해 pre-stream throw 를 환불한다(refundKey dedupe 로 이중환불 없음).
-  // 아직 차감 전이면 undefined → catch 에서 optional-call 이 no-op.
-  let refundChargedCredit: ((reason: string, errorMessage?: string) => Promise<void>) | undefined
+  // 차감된 턴을 돌려주는 함수 — 차감 직후 할당한다. 스트림 시작 전의 throw(차트·프롬프트
+  // 빌드)를 잡는 outer catch 도 같은 함수를 부른다. 차감 전이면 undefined → no-op. 환불 키 =
+  // 시도 키라 어느 경로가 몇 번 불러도 한 번만 돌아간다.
+  let giveBack:
+    | ((part: string, reason: string, errorMessage?: string) => Promise<FinalFrame>)
+    | undefined
   // 요청 경계에서 '지금'을 한 번만 읽어 아래로 내린다 — 현재 대운(만 나이)·세운·[만 나이]가
   // 계산 깊은 곳에서 서버 시계를 읽지 않게(CLAUDE.md 결정론, G13). 테스트는 시스템 시각을 고정.
   const now = new Date()
@@ -156,10 +138,8 @@ export async function POST(req: NextRequest) {
     // 유지해 옛 client request 가 400 으로 막히지 않게 하되, 라우트에서는
     // 무시한다.
 
-    // 끊김 복구용 턴 식별자. 로그인 사용자만 캐시 → 게스트는 turnId 가 있어도
-    // 복원 대상에서 제외(아래 onComplete 가 recoverUserId 가드).
+    // 끊김 복구용 턴 식별자.
     const turnId = typeof rawTurnId === 'string' ? rawTurnId.slice(0, 80) : ''
-    const recoverUserId = context.userId // string | null — 로그인 사용자만 복구 캐시
 
     // 차감-기록 불일치 방지(destiny realtime 과 동일 취지). 궁합 상담은 차감은
     // 서버에서 확실히 일어나지만 세션 기록은 클라의 fire-and-forget chat-history
@@ -167,13 +147,12 @@ export async function POST(req: NextRequest) {
     // id 를 서버가 정해(클라가 직전 턴 응답 헤더로 받은 값을 echo; 첫 턴엔 비어
     // 새로 생성) onComplete 에서 그 id 로 세션 행을 보장 생성하고, 같은 id 를
     // 응답 헤더로 돌려줘 클라 저장이 동일 행에 내용을 append 하게 한다(행 분리·
-    // 중복 차단). 로그인 사용자만 — 게스트는 기존대로 영속화 안 함.
+    // 중복 차단).
     const incomingSessionId = (req.headers.get('x-session-id') ?? '').trim()
-    const persistSessionId = recoverUserId
-      ? incomingSessionId && incomingSessionId.length <= 128
+    const persistSessionId =
+      incomingSessionId && incomingSessionId.length <= 128
         ? incomingSessionId
         : `compat_${now.getTime()}_${Math.random().toString(36).slice(2, 9)}`
-      : ''
 
     // 이번 답변에 넣을 시너스트리 도메인 — 사용자가 체크박스로 사주만/점성만/둘
     // 다를 고른다(운명상담사와 동일 토글). 선택 안 된 시스템은 facts 계산·블록
@@ -232,113 +211,78 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // 크레딧 차감 — 새로고침/탭 복제 idempotent replay 시 차감 스킵.
-    // middleware 의 requireCredits 가 false 라서 여기서 명시 처리.
-    // chargedUserId 는 함수 스코프에 hoist 됨 (외부 catch 환불용).
-    if (context.userId) {
-      // contentTag(마지막 질문 해시)로 "같은 키 + 같은 질문"만 replay 로 인정 →
-      // 같은 x-idempotency-key 를 다른 질문에 재사용해 첫 차감 후 공짜로 받던
-      // free-replay 차단. 운명상담사 realtime 과 동일 보호(그쪽엔 있었고 여긴 빠져
-      // 있던 비대칭 해소).
-      scopedIdemKey = idemStore.keyFor(
-        req,
-        `user:${context.userId}`,
-        idemContentTag(lastUser?.content ?? '')
-      )
-      // 원자적 선점 — 동시 요청 중 하나만 첫 진입으로 차감(이중 차감 방지).
-      const claimed = scopedIdemKey ? await idemStore.claim(scopedIdemKey) : true
-      if (scopedIdemKey && !claimed) {
-        // 같은 질문의 정당한 재진입 — 원턴에서 이미 차감됨. 예전엔 여기서 그대로
-        // Claude 를 재호출해 매번 다른 유료 답변을 무과금 재생성(6h claim 창 동안
-        // re-roll)하던 수익 누수였다. 이제 원턴에서 저장한 "이미 결제한 그 답변"
-        // 을 그대로 재생하고, 캐시가 비었을 때만 재생성으로 폴백한다.
-        const cachedAnswer = await cacheGet<string>(compatReplayResultKey(scopedIdemKey))
-        if (cachedAnswer && cachedAnswer.trim() !== '') {
-          logger.info('[compat/counselor] idempotent replay, serving cached answer', {
-            userId: context.userId,
-          })
-          return streamCachedAnswer(cachedAnswer, { 'X-Counselor-Replay': '1' })
-        }
-        logger.info('[compat/counselor] idempotent replay, no cache — regenerating uncharged', {
-          userId: context.userId,
-        })
-      } else {
-        // 과금↔활동 링크 — persistSessionId(위에서 산출, 로그인 사용자면 항상
-        // 비어있지 않음)는 onComplete 의 ensureCounselorSessionRecord 가 행을
-        // 보장하는 바로 그 id. CONSUME 감사행에 박아 사후 reconciliation 이
-        // "차감됐는데 세션 행 없음"을 정확히 잡게 한다.
-        let res: { success: boolean }
-        try {
-          res = await consumeCredits(
-            context.userId,
-            'compatibility',
-            CREDIT_COSTS.compatibilityTurn,
-            {
-              apiRoute: 'compatibility/counselor',
-              activityType: 'compat_session',
-              activityRef: persistSessionId || undefined,
-            }
-          )
-        } catch (err) {
-          // consumeCredits 는 비즈니스 실패만 {success:false} 로 돌리고 시스템
-          // 에러(Prisma/네트워크)는 rethrow 한다. 여기서 잡지 않으면 예외가 외부
-          // catch 로 빠져 idemStore.release 없이 claim(6h) 이 남고, 클라 5xx 자동
-          // 재시도가 replay 로 판정돼 프리미엄 스트림이 무료로 나갔다. realtime
-          // 라우트와 동일하게 선점 해제 후 503 으로 막는다 — 절대 무료 스트림 금지.
-          logger.warn('[compat/counselor] credit deduction error', { err })
-          if (scopedIdemKey) await idemStore.release(scopedIdemKey)
-          return createErrorResponse({
-            code: ErrorCodes.INTERNAL_ERROR,
-            message:
-              lang === 'ko'
-                ? '결제 처리 중 문제가 생겼어요. 잠시 후 다시 시도해주세요.'
-                : 'Could not process credits. Please try again.',
-            locale: lang,
-            route: 'compatibility/counselor',
-          })
-        }
-        if (!res.success) {
-          // 차감 실패 → 선점 해제 후 결제 요구 응답(재시도가 다시 차감 가능).
-          if (scopedIdemKey) await idemStore.release(scopedIdemKey)
-          return createErrorResponse({
-            code: ErrorCodes.PAYMENT_REQUIRED,
-            message:
-              lang === 'ko'
-                ? '크레딧이 부족해요. 충전 후 다시 시도해주세요.'
-                : 'Insufficient credits. Please top up and try again.',
-            locale: lang,
-            route: 'compatibility/counselor',
-          })
-        }
-        chargedUserId = context.userId
-        // 환불 키는 차감과 1:1 이어야 한다. turnId 가 비어도 null(시간버킷 합성키 →
-        // 같은 시간 다른 턴이 충돌해 환불 누락) 로 떨어지지 않게, 차감에 쓴
-        // scopedIdemKey 를 그대로 환불 키로 재사용한다(둘 다 없을 때만 null).
-        refundKey = turnId
-          ? `compat:${chargedUserId}:${turnId}`
-          : scopedIdemKey
-            ? `compat-idem:${scopedIdemKey}`
-            : null
-      }
+    // 크레딧 차감 — middleware 의 requireCredits 가 false 라서 여기서 명시 처리한다.
+    const payerId = context.userId
+    if (!payerId) {
+      return createErrorResponse({
+        code: ErrorCodes.UNAUTHORIZED,
+        locale: lang,
+        route: 'compatibility/counselor',
+      })
     }
+    // 이 턴이 어디까지 왔나 — 이미 있는 답은 그대로 다시 보내고(잔액과 무관), 쓰는 중이면 그
+    // 답을 기다리고, 끊겨서 돌려준 턴이면 새 시도로 연다. contentTag(마지막 질문 해시)로 "같은
+    // 키 + 같은 질문"만 같은 턴으로 인정한다. 운명상담사 realtime 과 동일.
+    const opened = await compatTurns.open({
+      userId: payerId,
+      idemKey: idemStore.keyFor(req, `user:${payerId}`, idemContentTag(lastUser?.content ?? '')),
+      lang,
+      startedAt: now.getTime(),
+    })
+    if (opened.kind !== 'write') return opened.response
+    const { attempt } = opened
+    const member = { userId: payerId, turnRef: turnId }
 
-    // Claude 호출 실패 시 차감된 1 크레딧 환불 (인증 사용자 + 이번 turn 에
-    // 실제 차감한 경우만). idempotent replay 일 땐 chargedUserId === null
-    // 이므로 no-op. 환불 불변식(creditType='reading' + refundKey dedupe)은
-    // 공유 헬퍼가 고정한다 — 전엔 이 클로저와 outer-catch 에 각각 복붙돼 있었다.
-    // 이 시점엔 refundKey·chargedUserId 가 확정 상태다: 차감했으면 세팅됐고,
-    // 아니면(게스트 / replay-uncharged) null 이라 refunder 가 no-op 이 된다.
-    // (replay-cache 히트·차감 실패는 위에서 early return 해 여기 안 온다.)
-    refundChargedCredit = makeChargedRefunder(
+    // 선점 → 차감. 답을 쓰기 전에 끝난다. 같은 시도를 다른 요청이 먼저 잡았으면 그 답을 기다린다.
+    const paid = await compatTurns.pay(attempt, member, (turnKey) =>
+      // 과금↔활동 링크 — persistSessionId 는 onComplete 의 ensureCounselorSessionRecord 가
+      // 행을 보장하는 바로 그 id. CONSUME 감사행에 박아 사후 reconciliation 이 "차감됐는데
+      // 세션 행 없음"을 정확히 잡게 한다.
+      consumeCredits(payerId, 'compatibility', CREDIT_COSTS.compatibilityTurn, {
+        apiRoute: 'compatibility/counselor',
+        activityType: 'compat_session',
+        activityRef: persistSessionId,
+        turnKey,
+      })
+    )
+    if (paid === 'taken') return compatTurns.follow(attempt.key, now.getTime())
+    if (paid === 'failed') {
+      return createErrorResponse({
+        code: ErrorCodes.INTERNAL_ERROR,
+        message:
+          lang === 'ko'
+            ? '크레딧 처리 중 문제가 생겼어요. 크레딧은 쓰지 않았어요. 잠시 후 다시 시도해주세요.'
+            : 'Could not process credits. No credit was used. Please try again.',
+        locale: lang,
+        route: 'compatibility/counselor',
+      })
+    }
+    if (paid === 'no_credits') {
+      return createErrorResponse({
+        code: ErrorCodes.PAYMENT_REQUIRED,
+        message:
+          lang === 'ko'
+            ? '크레딧이 부족해요. 충전 후 다시 시도해주세요.'
+            : 'Insufficient credits. Please top up and try again.',
+        locale: lang,
+        route: 'compatibility/counselor',
+      })
+    }
+    // 여기부터는 차감된 턴이다. 끝까지 가지 못하면 전부 giveBack 하나로 돌려준다. 환불 불변식은
+    // 공유 헬퍼가 고정한다.
+    const refundChargedTurn = makeChargedRefunder(
       {
-        refundKey,
-        userId: chargedUserId ?? '',
+        refundKey: attempt.key,
+        userId: payerId,
         amount: CREDIT_COSTS.compatibilityTurn,
         apiRoute: 'compatibility/counselor',
         logLabel: 'compat/counselor',
       },
-      () => chargedUserId !== null
+      () => true
     )
+    const giveTurnBack = (part: string, reason: string, errorMessage?: string) =>
+      compatTurns.giveBack(attempt, part, () => refundChargedTurn(reason, errorMessage))
+    giveBack = giveTurnBack
 
     // Build raw saju + astro contexts. We hand the LLM raw chart tables
     // (saju pillars, natal planets/houses/aspects) and let it do its
@@ -523,62 +467,41 @@ export async function POST(req: NextRequest) {
         abortSignal: req.signal,
         keepGeneratingOnDisconnect: true,
         // 클라가 같은 세션 id 로 chat-history 에 내용을 저장하도록 응답 헤더로
-        // 돌려준다(아래 onComplete 의 존재 보장 행과 동일 id). 로그인 사용자만.
-        additionalHeaders: persistSessionId ? { 'x-session-id': persistSessionId } : {},
-        // 생성이 끝나면(클라 연결 여부 무관) 두 가지를 한다 — 로그인 사용자만.
-        //   1) 완성 답안을 캐시에 저장(turnId 있을 때) — 끊겼다 돌아온 사용자가
-        //      /api/compatibility/counselor/result?turnId=… 로 받아간다.
+        // 돌려준다(아래 onComplete 의 존재 보장 행과 동일 id).
+        additionalHeaders: { 'x-session-id': persistSessionId },
+        // 끝난 까닭을 말하지 않고 닫힌 답은 끊긴 답이다. 함수 실행 한도 전에 스스로 멈춰
+        // 저장·환불까지 마친다.
+        requireStopReason: true,
+        deadlineAt: compatTurns.writeUntil(now.getTime()),
+        // 생성이 끝나면(클라 연결 여부 무관, 글이 한 글자라도 왔을 때) 두 가지를 한다.
+        //   1) 끝까지 간 답은 저장한다 — 끊겼다 돌아온 사용자가 result?turnId=… 로 받아가고,
+        //      같은 턴의 재진입은 이 답을 다시 받는다. 끊긴 답은 크레딧을 돌려준다.
         //   2) 세션 행 존재 보장 — 클라의 chat-history 저장이 끝내 안 와도 활동
         //      기록이 남도록 같은 id 로 행을 없으면 생성(차감-기록 불일치 방지).
         //      메시지는 비워 둔다(클라가 append 로 채움 → 중복 방지). 제목만 질문
         //      에서 뽑는다.
-        onComplete: recoverUserId
-          ? async (full, meta) => {
-              // 도중에 끊긴 부분 답이면 끊김 마커를 붙여 저장 — 복원 시 잘린 답을
-              // 완성본으로 오인(+과금)하지 않게.
-              const persisted = meta?.incomplete
-                ? `${full}\n\n${lang === 'ko' ? '⚠️ 답변이 도중에 끊겼어요. 이어가려면 다시 시도해 주세요.' : '⚠️ This answer was cut off. Please retry to continue.'}`
-                : full
-              if (turnId) {
-                try {
-                  await cacheSet(
-                    compatTurnResultKey(recoverUserId, turnId),
-                    persisted,
-                    COMPAT_TURN_RESULT_TTL_SEC
-                  )
-                } catch {
-                  /* 캐시 실패는 무시 — 단순히 복원이 안 될 뿐, 스트림엔 영향 없음 */
-                }
-              }
-              // replay 캐시 저장 — 같은 질문의 재진입이 이 "이미 결제한 답변" 을
-              // 그대로 받아, Claude 재호출로 다른 답변을 무과금 재생성하던 re-roll
-              // 누수를 막는다. scopedIdemKey 는 replay 판정과 같은 키.
-              if (scopedIdemKey) {
-                try {
-                  await cacheSet(
-                    compatReplayResultKey(scopedIdemKey),
-                    persisted,
-                    COMPAT_REPLAY_RESULT_TTL_SEC
-                  )
-                } catch {
-                  /* 캐시 실패 무시 — replay 시 재생성으로 폴백 */
-                }
-              }
-              try {
-                await ensureCounselorSessionRecord({
-                  sessionId: persistSessionId,
-                  userId: recoverUserId,
-                  messages: [],
-                  existenceOnly: true,
-                  title: lastUser?.content ?? '',
-                  locale: lang,
-                  type: 'compat',
-                })
-              } catch {
-                /* 존재 보장 실패는 무시 — 과금/응답 경로엔 영향 없음 */
-              }
-            }
-          : undefined,
+        onComplete: async (full, meta) => {
+          const judged = judgeAnswer(full, meta?.cause, lang)
+          const frame: FinalFrame = judged.whole
+            ? await compatTurns
+                .finish(attempt, member, `${full}${judged.note}`)
+                .then(() => ({ content: judged.note, incomplete: false }))
+            : await giveTurnBack(full, judged.reason)
+          try {
+            await ensureCounselorSessionRecord({
+              sessionId: persistSessionId,
+              userId: payerId,
+              messages: [],
+              existenceOnly: true,
+              title: lastUser?.content ?? '',
+              locale: lang,
+              type: 'compat',
+            })
+          } catch {
+            /* 존재 보장 실패는 무시 — 과금/응답 경로엔 영향 없음 */
+          }
+          return frame
+        },
         systemPrompt,
         cachedUserContext,
         userPrompt,
@@ -597,30 +520,24 @@ export async function POST(req: NextRequest) {
         // Mid-stream failures (empty completion / backend error) surface
         // inside the SSE body, not as a thrown error, so the catch below
         // never sees them. Refund the consumed credit here too.
-        onFailure: chargedUserId
-          ? async () => {
-              await refundChargedCredit?.(
-                'api_error',
-                'compatibility-counselor stream delivered no content'
-              )
-            }
-          : undefined,
+        onFailure: () =>
+          giveTurnBack('', 'api_error', 'compatibility-counselor stream delivered no content'),
       })
     } catch (claudeErr) {
       logger.error('[Compatibility Counselor] Claude error:', {
         error: claudeErr instanceof Error ? claudeErr.message : String(claudeErr),
       })
 
-      // Refund credit if Claude failed (authed users only, this turn 차감 후)
-      await refundChargedCredit?.(
+      const { noCreditUsed } = await giveTurnBack(
+        '',
         'api_error',
         `Claude error: ${claudeErr instanceof Error ? claudeErr.message : 'unknown'}`
       )
 
       const fallback =
         lang === 'ko'
-          ? 'AI \uC11C\uBC84 \uC5F0\uACB0\uC5D0 \uBB38\uC81C\uAC00 \uC788\uC5B4\uC694. \uC7A0\uC2DC \uD6C4 \uB2E4\uC2DC \uC2DC\uB3C4\uD574\uC8FC\uC138\uC694.'
-          : 'AI server connection issue. Please try again later.'
+          ? `AI 서버 연결에 문제가 있어요.${noCreditUsed ? ' 크레딧은 쓰지 않았어요.' : ''} 잠시 후 다시 시도해주세요.`
+          : `AI server connection issue.${noCreditUsed ? ' No credit was used.' : ''} Please try again later.`
 
       return createFallbackSSEStream(
         { content: fallback, done: true },
@@ -632,11 +549,9 @@ export async function POST(req: NextRequest) {
     // failure (e.g. chart building threw before the stream started), refund it
     // here. The inner claudeErr catch returns instead of rethrowing, so this
     // only runs for pre-stream failures → no double refund.
-    // 같은 공유 refunder(refundKey dedupe) — 스트림 inner catch 가 이미 환불했으면
-    // no-op. inner claudeErr catch 는 rethrow 하지 않으므로 이 outer catch 는
-    // pre-stream 실패(차감 후 차트/프롬프트 빌드 throw)에서만 실제 환불한다.
-    // refundChargedCredit 이 undefined 면(차감 전 throw) 환불할 것도 없다 → no-op.
-    await refundChargedCredit?.(
+    // giveBack 이 undefined 면(차감 전 throw) 환불할 것도 없다 → no-op.
+    const given = await giveBack?.(
+      '',
       'api_error',
       `handler error: ${error instanceof Error ? error.name : 'Unknown'}`
     )
@@ -646,7 +561,10 @@ export async function POST(req: NextRequest) {
     // logger.error above. In non-production only, attach a *short* error tag
     // (name + first 120 chars of message) as a debug aid — the prod response
     // stays generic.
-    const body: { error: string; errorTag?: string } = { error: 'Internal server error' }
+    const body: { error: string; errorTag?: string; noCreditUsed?: boolean } = {
+      error: 'Internal server error',
+      ...(given?.noCreditUsed ? { noCreditUsed: true } : {}),
+    }
     if (process.env.NODE_ENV !== 'production') {
       const errName = error instanceof Error ? error.name : 'UnknownError'
       const errMsg =

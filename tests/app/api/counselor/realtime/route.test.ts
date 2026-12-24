@@ -8,7 +8,7 @@
  *  - 코어 타입 위반(messages 가 문자열 배열, birthDate 가 숫자 등)만 422.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest'
 
 // 로케일 스위치를 켠 상태(KO_ENABLED=true)로 돈다 — 이 파일은 한국어 서빙 경로를 검증하므로
 // 재활성화 회귀 테스트로 남긴다(owner decision 20). 영어 전용 기본 동작은 tests/i18n/enOnly.*.test.ts · tests/proxy.enOnly.test.ts.
@@ -127,6 +127,11 @@ const EN_MESSAGES = [
   { role: 'assistant', content: 'A good flow.' },
   { role: 'user', content: 'What about my career?' },
 ]
+
+// 첫 import 가 느리다 — 첫 테스트의 시간 제한에 넣지 않는다.
+beforeAll(async () => {
+  await importRoute()
+}, 120_000)
 
 describe('/api/counselor/realtime POST — 검증', () => {
   beforeEach(() => {
@@ -308,16 +313,19 @@ describe('/api/counselor/realtime POST — 검증', () => {
     expect(mockConsumeCredits).not.toHaveBeenCalled()
   })
 
-  it('replay(claim 실패) + 캐시 미스 → 재생성으로 폴백(무과금), 스트림은 진행', async () => {
+  it('replay(claim 실패) + 아직 답 없음 → 쓰고 있는 그 답을 기다린다, 새로 만들지도 차감하지도 않는다', async () => {
     mockKeyFor.mockReturnValue('scoped-idem-key')
     mockClaim.mockResolvedValue(false)
-    mockCacheGet.mockResolvedValue(null) // 원턴 생성 중이거나 TTL 만료
+    let looks = 0
+    mockCacheGet.mockImplementation(async (key: string) =>
+      key.includes('replay-result') && ++looks > 1 ? '조금 뒤에 끝난 원본 답변입니다.' : null
+    )
 
     const { POST } = await importRoute()
     const res = await POST(makeReq(realClientPayload))
     expect(res.status).toBe(200)
-    // 캐시가 없으면 부득이 재생성(스트림 진행)하되 차감은 하지 않는다.
-    expect(mockStreamClaudeAsSSE).toHaveBeenCalledTimes(1)
+    expect(await res.text()).toContain('조금 뒤에 끝난 원본 답변입니다.')
+    expect(mockStreamClaudeAsSSE).not.toHaveBeenCalled()
     expect(mockConsumeCredits).not.toHaveBeenCalled()
   })
 

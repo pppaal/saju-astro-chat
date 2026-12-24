@@ -38,6 +38,10 @@ interface PersistMessage {
   content: string
   /** 이 턴을 만들 때 켜져 있던 데이터 소스(destiny) — 재개 시 범위 판정에 쓴다. */
   sources?: { saju: boolean; astro: boolean }
+  /** 답이 끝까지 오지 못했다 — 화면이 끊겼다는 말과 "다시 시도"를 보인다. */
+  incomplete?: boolean
+  /** 끊긴 그 답에 크레딧이 들지 않았다. */
+  noCreditUsed?: boolean
 }
 
 export interface EnsureCounselorSessionArgs {
@@ -114,6 +118,8 @@ export async function ensureCounselorSessionRecord(
           content: m.content,
           timestamp: new Date().toISOString(),
           ...(m.sources ? { sources: { saju: m.sources.saju, astro: m.sources.astro } } : {}),
+          ...(m.incomplete ? { incomplete: true } : {}),
+          ...(m.noCreditUsed ? { noCreditUsed: true } : {}),
         }))
 
   // seed 모드(destiny)는 실제 메시지가 있어야 의미가 있다. existenceOnly 는
