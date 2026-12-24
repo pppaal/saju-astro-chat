@@ -122,7 +122,7 @@ export async function countLeftMembers(): Promise<LeftMembersReport> {
       notBought: await countRows('BonusCreditPurchase', Prisma.sql`AND NOT ${BOUGHT}`),
       boughtStillOpen: await countRows(
         'BonusCreditPurchase',
-        Prisma.sql`AND ${BOUGHT} AND NOT t."expired"`
+        Prisma.sql`AND ${BOUGHT} AND NOT t."expired" AND t."remaining" > 0`
       ),
     },
     adminEntriesWithMail: await ask(

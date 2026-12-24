@@ -86,6 +86,16 @@ describe('GET /api/admin/left-members', () => {
     expect(report.picturesInEarlierStore).toBe(4)
   })
 
+  it('a bought pack counts as open only while it holds credits', async () => {
+    await ask()
+    const open = vi
+      .mocked(prisma.$queryRaw)
+      .mock.calls.map(([q]) => q as unknown as { sql: string })
+      .filter((q) => /NOT t\."expired"/.test(q.sql))
+    expect(open).toHaveLength(1)
+    expect(open[0].sql).toMatch(/NOT t\."expired" AND t\."remaining" > 0/)
+  })
+
   it('names nobody', async () => {
     const text = JSON.stringify((await ask()).body)
     expect(text).not.toContain(GONE)

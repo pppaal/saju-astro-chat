@@ -99,6 +99,15 @@ function fill(id: string, email: string) {
       amount: 30,
       remaining: 12,
       expired: false,
+    },
+    {
+      id: `used-${id}`,
+      userId: id,
+      source: 'purchase',
+      stripePaymentId: `pi_used_${id}`,
+      amount: 30,
+      remaining: 0,
+      expired: false,
     }
   )
   db.rows('adminAuditLog').push({
@@ -184,8 +193,18 @@ describe('deleting the account', () => {
         // Nobody can spend them any more.
         expired: true,
       },
+      {
+        id: `used-${ANNA}`,
+        userId: ANNA,
+        source: 'purchase',
+        stripePaymentId: `pi_used_${ANNA}`,
+        amount: 30,
+        remaining: 0,
+        // Nothing left to close: a later refund at Stripe is handled as before.
+        expired: false,
+      },
     ])
-    expect(db.rows('bonusCreditPurchase').filter((r) => r.userId === BEN)).toHaveLength(2)
+    expect(db.rows('bonusCreditPurchase').filter((r) => r.userId === BEN)).toHaveLength(3)
   })
 
   it('keeps the entry of an admin action, without the address of the member', async () => {
@@ -229,7 +248,7 @@ describe('when something is away', () => {
     expect((await pressDelete()).error).toBeDefined()
     expect(db.rows('user').some((r) => r.id === ANNA)).toBe(true)
     expect(db.rows('userProfile').some((r) => r.userId === ANNA)).toBe(true)
-    expect(db.rows('bonusCreditPurchase').filter((r) => r.userId === ANNA)).toHaveLength(2)
+    expect(db.rows('bonusCreditPurchase').filter((r) => r.userId === ANNA)).toHaveLength(3)
     db.failOn = null
     expect((await pressDelete()).data).toEqual({ deleted: true })
   })
@@ -276,6 +295,33 @@ describe('at the same moment', () => {
     expect((await pressDelete()).data).toEqual({ deleted: true })
     // The other stores are still looked at.
     expect([...blob.files.keys()].some((p) => p.includes(ANNA))).toBe(false)
+  })
+
+  it('a friend and a shared report that arrive while the account goes are removed too', async () => {
+    db.beforeUserDelete = () => {
+      db.rows('savedPerson').push({ id: 'late-friend', userId: ANNA, name: 'Made-up friend' })
+      db.rows('sharedResult').push({ id: 'late-shared', userId: ANNA })
+    }
+    expect((await pressDelete()).data).toEqual({ deleted: true })
+    expect(db.rows('savedPerson').map((r) => r.id)).toEqual([`friend-${BEN}`])
+    expect(db.rows('sharedResult').map((r) => r.id)).toEqual([`shared-${BEN}`])
+  })
+
+  it('stores that hang after the account is gone hold the answer up for ten seconds, not for each', async () => {
+    vi.useFakeTimers()
+    try {
+      const hang = () => new Promise<never>(() => {})
+      db.beforeUserDelete = () => {
+        redis.scan = hang
+        blob.list = hang
+      }
+      let res: Answer | null = null
+      void pressDelete().then((r) => (res = r))
+      await vi.advanceTimersByTimeAsync(10_500)
+      expect(res).toEqual({ data: { deleted: true } })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('pressing again after it is gone cleans up again and says the same', async () => {

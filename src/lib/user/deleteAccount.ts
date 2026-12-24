@@ -7,12 +7,16 @@
  * GOES here, because no database relation leads to it: saved people, photos, visits and steps with
  * the member number, saved results that were shared (/shared), links the member shared (/r),
  * short-lived copies in Redis, request locks, credit rows that were not bought.
- * STAYS: rows of bought packs (number, dates, credits, Stripe payment number) for the books — closed,
- * so nothing can be spent; the entry of an admin action, without the member's e-mail; a friend's
- * referral reward. The number in them leads to nobody.
+ * STAYS: rows of bought packs (number, dates, credits, Stripe payment number) for the books — closed
+ * while credits are left, so nothing can be spent; the entry of an admin action, without the member's
+ * e-mail; a friend's referral reward. The number in them leads to nobody.
+ * RUNS OUT BY ITSELF: calculations stored for a birthday (Redis, NatalContextCache,
+ * CalendarBuildCache; lib/db/dataRetention). They carry no name, e-mail or member number, and
+ * everybody with the same birthday shares them. The words for the member name them (`copies`).
  *
  * Order: everything outside the member row first, the member row last. When a store does not answer,
- * the member row is untouched and the same button works again. Every step may run twice.
+ * the member row is untouched and the same button works again; what went before stays gone. Every
+ * step may run twice.
  * tests/lib/user/deleteAccount.schema.test.ts fails when a new table with a member number is missing here.
  */
 import { Prisma } from '@prisma/client'
@@ -24,7 +28,10 @@ import { linkKeysFromNotes } from '@/lib/share/linkOwner'
 import { isInOwnPhotoStore } from './ownPhotoAddress'
 import { deleteAllPhotos } from './profilePhotoStore'
 
-/** Per store: long enough for a large store, short enough for the route's maxDuration (120 s). */
+/**
+ * Per store: long enough for a large store. Three first looks, the transaction and the last look
+ * (all stores at once) stay below the route's maxDuration (120 s).
+ */
 const FIRST_LOOK_MS = 25_000
 const LAST_LOOK_MS = 10_000
 const ROWS_MS = 15_000
@@ -101,7 +108,7 @@ type OwnedRows = {
 
 /** Rows with this member number. A table that is not there holds nothing. */
 async function removeOwned(
-  tables: readonly (typeof VISIT_TABLES | typeof OWN_TABLES)[number][],
+  tables: readonly ((typeof VISIT_TABLES | typeof OWN_TABLES)[number] | 'sharedResult')[],
   userId: string
 ): Promise<number> {
   let removed = 0
@@ -174,7 +181,12 @@ async function removeRows(userId: string): Promise<boolean> {
       await tx.bonusCreditPurchase.deleteMany({
         where: { userId, stripePaymentId: null, NOT: { source: 'purchase' } },
       })
-      await tx.bonusCreditPurchase.updateMany({ where: { userId }, data: { expired: true } })
+      // A used-up pack holds nothing to spend and stays as it is: a refund that is made at Stripe
+      // later still finds it open and takes back the friend's reward (webhook).
+      await tx.bonusCreditPurchase.updateMany({
+        where: { userId, remaining: { gt: 0 } },
+        data: { expired: true },
+      })
       for (const { id, metadata } of entries) {
         await tx.adminAuditLog.update({ where: { id }, data: { metadata } })
       }
@@ -203,7 +215,8 @@ export async function deleteAccount(userId: string, currentImage: string | null)
     ms: number
   ): Promise<boolean> => {
     try {
-      removed[store] += await within(ms, run)
+      const count = await within(ms, run)
+      removed[store] += count
       return true
     } catch (err) {
       logger.error('[deleteAccount] store did not answer', {
@@ -223,7 +236,9 @@ export async function deleteAccount(userId: string, currentImage: string | null)
   // gone now, so a store that is away here does not turn the answer into a failure; it stands in the
   // log and in the count at /api/admin/left-members. What is stored later is taken back by the
   // writers themselves (memberExists).
-  for (const step of steps) await clear(step, LAST_LOOK_MS)
-  await clear(['rows', () => removeOwned(OWN_TABLES, userId)], LAST_LOOK_MS)
+  await Promise.all([
+    ...steps.map((step) => clear(step, LAST_LOOK_MS)),
+    clear(['rows', () => removeOwned([...OWN_TABLES, 'sharedResult'], userId)], LAST_LOOK_MS),
+  ])
   logger.info('[deleteAccount] done', { wasThere, ...removed })
 }
