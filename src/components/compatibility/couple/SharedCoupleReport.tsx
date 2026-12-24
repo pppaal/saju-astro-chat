@@ -134,7 +134,12 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
         <AlsoRare report={report} locale={locale} />
         <InShortPart report={report} locale={locale} />
         <Pulls report={report} locale={locale} reader={reader} />
-        <Week report={report} locale={locale} ticks={ticks} />
+        <Week
+          report={report}
+          locale={locale}
+          ticks={ticks}
+          tap={toFriend ? w.shared.friendTap : undefined}
+        />
         <Arguing report={report} locale={locale} ticks={ticks} />
         {(ids.length > 0 || theirs) && (
           <TicksBox right={ids.length} of={lines.length} locale={locale}>

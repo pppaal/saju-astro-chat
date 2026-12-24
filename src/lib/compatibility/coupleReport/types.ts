@@ -447,8 +447,11 @@ export interface LeftOut {
 export interface Basis {
   /** Two or three sentences: what was read and how. */
   method: Bi
-  /** Where the name above the headline comes from. The page prints `pairName.odds` after it. */
-  pictures: Bi
+  /**
+   * Where the name above the headline comes from. The page prints `pairName.odds` after it. Missing
+   * in a report that was stored before version 2.
+   */
+  pictures?: Bi
   leftOut: LeftOut[]
   /** The rules in this report that are ours and not in any old book. */
   ourRules: Bi[]

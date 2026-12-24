@@ -145,7 +145,7 @@ export function renderReport(report: CoupleReport, language: Language): string {
   if (report.ask) add(t(HEADINGS.ask), t(report.ask))
   heading(HEADINGS.basis)
   add(t(basis.method))
-  add(`${t(basis.pictures)} ${t(report.pairName.odds.text)}`)
+  add(`${t(basis.pictures!)} ${t(report.pairName.odds.text)}`)
   for (const { text } of basis.leftOut) add(t(text))
   if (basis.dayNote) add(t(basis.dayNote))
   if (basis.ageNote) add(t(basis.ageNote))

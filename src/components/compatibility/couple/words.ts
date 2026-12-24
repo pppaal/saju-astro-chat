@@ -289,6 +289,7 @@ const en = {
   shared: {
     /** A friend of the two reads it, not one of the two. */
     friendTop: 'A friend made this from two birthdays.',
+    friendTap: 'We’ve never met these two. Tap what you’ve seen them do.',
     wrongDate: 'Wrong date?',
     wrongDateLink: 'Put in the right one',
     reply: 'Send it back',
@@ -565,6 +566,7 @@ const ko: CoupleWords = {
 
   shared: {
     friendTop: '친구가 생일 두 개로 만든 글이에요.',
+    friendTap: '저희는 이 두 분을 만난 적이 없어요. 직접 본 걸 눌러 보세요.',
     wrongDate: '생일이 틀렸나요?',
     wrongDateLink: '맞는 생일 넣기',
     reply: '답장하기',

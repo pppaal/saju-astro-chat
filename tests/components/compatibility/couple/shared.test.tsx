@@ -100,6 +100,15 @@ describe('the page behind a link', () => {
     expect(screen.queryByText(/You can text/)).toBeNull()
   })
 
+  it('asks a friend about the two, not about the friend', () => {
+    open(DATING_LINK)
+    expect(screen.getByText('We’ve never met you two. Tap what it got right.')).toBeTruthy()
+    cleanup()
+    open(DATING_LINK, true)
+    expect(screen.queryByText(/never met you two/)).toBeNull()
+    expect(screen.getByText(/^We’ve never met these two\./)).toBeTruthy()
+  })
+
   it('shows dates that are not over yet, and none that never came', () => {
     open(DATING_LINK)
     expect(screen.getByText('Monday, January 4')).toBeTruthy()
@@ -177,9 +186,16 @@ describe('the ticks of the one who sent the link', () => {
 
 describe('a link from before', () => {
   it('opens without the parts that came later', async () => {
-    const { inShort: _a, pulls: _b, picture, ...rest } = DATING_LINK.report
-    const { argument: _c, ...old } = picture
-    const report = { ...rest, picture: old } as unknown as CoupleSharePayload['report']
+    const { inShort: _a, pulls: _b, picture, basis, dates, ...rest } = DATING_LINK.report
+    const { argument: _c, ...oldPicture } = picture
+    const { pictures: _d, ...oldBasis } = basis
+    const { days: _e, ...oldDates } = dates!
+    const report = {
+      ...rest,
+      picture: oldPicture,
+      basis: oldBasis,
+      dates: oldDates,
+    } as unknown as CoupleSharePayload['report']
     const container = open({ ...DATING_LINK, report })
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(report.lead.text.en)
     expect(screen.getByText(report.week[0].text.en)).toBeTruthy()

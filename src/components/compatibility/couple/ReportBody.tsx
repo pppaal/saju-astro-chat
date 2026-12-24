@@ -162,12 +162,21 @@ export function Pulls({ report, locale, reader }: PartProps & { reader: Who | nu
   )
 }
 
-export function Week({ report, locale, ticks }: PartProps & { ticks: Ticks | null }) {
+export function Week({
+  report,
+  locale,
+  ticks,
+  tap,
+}: PartProps & {
+  ticks: Ticks | null
+  /** Somebody else is asked than the two themselves. */
+  tap?: string
+}) {
   const w = COUPLE_WORDS[locale]
   return (
     <Section
       title={report.form === 'crush' ? w.weekCrush : w.week}
-      lead={ticks ? w.tap : undefined}
+      lead={ticks ? (tap ?? w.tap) : undefined}
     >
       <div className={css.rows}>
         {report.week.map((row) => (
@@ -459,7 +468,7 @@ export function Sources({
             <div className={css.sources}>
               <p>{method[locale]}</p>
               <p>
-                {pictures[locale]} {report.pairName.odds.text[locale]}
+                {pictures?.[locale]} {report.pairName.odds.text[locale]}
               </p>
               {(leftOut.length > 0 || dayNote) && (
                 <>

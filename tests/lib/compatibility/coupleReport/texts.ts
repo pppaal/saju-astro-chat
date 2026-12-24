@@ -130,7 +130,7 @@ export function restOf(report: CoupleReport): ReportText[] {
     ),
     ...(ask ? [{ part: 'ask', text: ask }] : []),
     { part: 'basis.method', text: basis.method },
-    { part: 'basis.pictures', text: basis.pictures },
+    { part: 'basis.pictures', text: basis.pictures! },
     { part: 'basis.pictures.odds', text: report.pairName.odds.text },
     ...basis.leftOut.map(({ text }) => ({ part: 'basis.leftOut', text })),
     ...basis.ourRules.map((text) => ({ part: 'basis.ourRules', text })),

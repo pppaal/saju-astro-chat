@@ -584,6 +584,7 @@
   margin-top: 0;
 }
 
+.group + .group,
 .folded + .sentence,
 .group + .sentence {
   margin-top: var(--site-gap-5);
@@ -667,6 +668,11 @@
 /* The button once more, where the report ends. */
 .again {
   margin-top: var(--site-gap-6);
+}
+
+/* The list that folds brings no room of its own. */
+.send + div {
+  margin-top: var(--site-gap-5);
 }
 
 .aboutYou {
