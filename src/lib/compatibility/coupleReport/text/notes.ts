@@ -191,5 +191,5 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
 /** Printed under the line. The other one sees something else, and that is worth a question. */
 export const NOTE_TEASE: Row = [
   '{N} gets a different line. Ask what it says.',
-  '{N}에게는 다른 문장이 가요. 뭐라고 쓰여 있는지 물어보세요.',
+  '{N} 화면에는 다른 문장이 나와요. 뭐라고 쓰여 있는지 물어보세요.',
 ]

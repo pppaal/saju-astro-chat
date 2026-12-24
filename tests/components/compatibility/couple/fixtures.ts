@@ -248,7 +248,7 @@ export const DATING: CoupleReport = {
         text: bi('Put your shoes on. I’m downstairs.', '신발 신어. 나 아래층이야.'),
         tease: bi(
           'Maya gets a different line. Ask what it says.',
-          '마야 님에게는 다른 문장이 가요. 뭐라고 쓰여 있는지 물어보세요.'
+          '마야 님 화면에는 다른 문장이 나와요. 뭐라고 쓰여 있는지 물어보세요.'
         ),
       },
       {
@@ -257,7 +257,7 @@ export const DATING: CoupleReport = {
         text: bi('I bragged about you at lunch today.', '오늘 점심때 네 자랑했어.'),
         tease: bi(
           'Ethan gets a different line. Ask what it says.',
-          '이선 님에게는 다른 문장이 가요. 뭐라고 쓰여 있는지 물어보세요.'
+          '이선 님 화면에는 다른 문장이 나와요. 뭐라고 쓰여 있는지 물어보세요.'
         ),
       },
     ],
