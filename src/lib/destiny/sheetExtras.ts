@@ -65,7 +65,12 @@ import {
   type SheetLang,
 } from '@/lib/destiny/sheetWords'
 import { FAST_BODIES, findExacts, keyTargets } from '@/lib/destiny/skyScan'
-import { asksAboutEclipses, needsSingleDays } from '@/lib/destiny/turnNeeds'
+import {
+  asksAboutEclipses,
+  asksWhenToAct,
+  needsSingleDays,
+  withoutIdleWhen,
+} from '@/lib/destiny/turnNeeds'
 import { logger } from '@/lib/logger'
 
 const L = (lang: SheetLang, en: string, ko: string) => (lang === 'ko' ? ko : en)
@@ -126,30 +131,15 @@ const asksToPick = (said: string): boolean =>
 const asksWhichDay = (said: string): boolean =>
   asksToPick(said) || [WEEKDAY, DATE, DAY_ALONE].some((r) => r.test(said))
 /** 곧 올 날을 묻나 — 물음 문장이나 마지막 문장이 날을 말할 때. 사정을 말하는 '하루가 길어요'는 아니다. */
-const asksSoon = (said: string): boolean =>
+const asksSoon = (said: string, names?: ReadonlyArray<string | null | undefined>): boolean =>
   said
     .split(/(?<=[.!?…])\s+|\n+/)
     .filter((s) => s.trim())
     .some(
       (s, i, all) =>
-        needsSingleDays([s]) &&
+        needsSingleDays([withoutIdleWhen(s, names)]) &&
         (i === all.length - 1 || /\?\s*$/.test(s) || SOON.test(s) || WEEKDAY.test(s))
     )
-/** 곧 하는 일의 때 — '먼저 만나자고 해 볼까요? 언제쯤이 좋아요?', 'what day do i tell them'. */
-const WHEN = /언제(?!나|든)|며칠|무슨\s*요일|\bwhen\b|\b(?:what|which)\s+day\b|\bhow\s+soon\b/i
-const SOON_ACT =
-  /\b(?:tell|ask|call|text|message|email|say|sign|send|reply|apply|submit|hand\s+in|give\s+notice|meet)\b|만나자|말(?:하|할|을|씀)|얘기|이야기|연락|전화|보내|고백|서명|접수|제출|통보|답(?:하|할|을|장)/i
-const asksOfSoonAct = (said: string): boolean => WHEN.test(said) && SOON_ACT.test(said)
-/** 할지 말지 묻는 말 — '옮겨도 될까요?', 'should i take it'. '왜 혼자일까요?'는 아니다. */
-const TO_DO_OR_NOT =
-  /(?<![일이])까요|[해아어여]도\s*(?:돼|되|괜찮)|말아요|말까|할지|(?:해야|져야|가야|둬야)\s*(?:돼|되|하|합)|는\s*게\s*(?:나|좋|맞)|\bshould\b|\b(?:do|can|could|shall)\s+(?:i|we)\b|\bworth\s+it\b|\bor\s+not\b|\btime\s+to\b/i
-/** 몇 달, 몇 해 뒤의 일 — 고른 때의 줄이 답한다. */
-const FAR_OFF =
-  /결혼|연애|만나(?!자)|생기|생겨|풀리|풀려|아이|임신|나아지|좋아지|끝나|\bwill\b|\bmarr|\blove\b|\bmeet\b|\bbaby\b|\bkids?\b|\bget\s+better\b/i
-const SHORT = 40
-/** 무엇을인지 말하지 않고 때만 이어 묻는 짧은 말('그럼 언제?', 'so when') — 앞에서 할지 말지 물은 그 일이다. */
-const asksWhenToDoIt = (said: string, before: string): boolean =>
-  said.trim().length <= SHORT && WHEN.test(said) && !FAR_OFF.test(said) && TO_DO_OR_NOT.test(before)
 /** 일터나 관공서와 하는 일 — 주말에는 말할 사람이 없다. */
 const OFFICE =
   /\b(?:company|boss|manager|hr|job|work|office|bank|lawyer|court|school|offer)\b|회사|상사|팀장|인사팀|은행|거래처|학교|법원|직장/i
@@ -170,7 +160,7 @@ export function askedTimes(
     fortnight?: boolean
   }
 ): AskedTimes {
-  const { birthYear, today, timeZone, fortnight = true } = opts
+  const { birthYear, today, timeZone, names, fortnight = true } = opts
   const currentYear = Number(today.slice(0, 4))
   const lastSoon = addDaysYmd(today, SOON_DAYS - 1)
   const thisMonth = today.slice(0, 7)
@@ -209,7 +199,7 @@ export function askedTimes(
     isCovered: (y: number) => yearCoveredByMonthsAhead(y, today, timeZone),
     hasYearRow: () => true,
   }
-  const asksWhen = asksOfSoonAct(said) || asksWhenToDoIt(said, before)
+  const asksWhen = asksWhenToAct(said, before, names)
   const deadline =
     asksToPick(said) || asksWhen ? deadlineOf(own.length ? [said] : words, today) : null
   /**
@@ -219,7 +209,7 @@ export function askedTimes(
   const detail = () => {
     if (months.length || deadline) return []
     const named = pickDetailYears(texts.slice(0, 1), years)
-    if (named.length || asksOfSoonAct(said)) return named
+    if (named.length || asksWhenToAct(said, '', names)) return named
     const giver = texts.slice(1).find((t) => pickDetailYears([t], years).length)
     return giver && !pickDetailMonths([giver], opts).length ? pickDetailYears(texts, years) : []
   }
@@ -249,7 +239,7 @@ export function askedTimes(
       !deadline &&
       (elsewhere
         ? fortnight && (SOON.test(said) || (forDays && close.some(covered)))
-        : asksWhen || (fortnight && (asksSoon(said) || asksSoon(before)))),
+        : asksWhen || (fortnight && (asksSoon(said, names) || asksSoon(before, names)))),
     childhood: CHILDHOOD.test(said),
   }
 }
