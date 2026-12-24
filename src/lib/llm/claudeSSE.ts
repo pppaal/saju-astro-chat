@@ -54,6 +54,12 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
    * 청구 발생).
    */
   abortSignal?: AbortSignal
+  /**
+   * false: the text stays on the server. The browser gets the heartbeats and the last frame, `finalize`
+   * and the callbacks work as always. For a text that has to be checked before anybody may read it.
+   * Left out or true: every piece goes out as it comes, byte for byte as before.
+   */
+  sendText?: boolean
 }
 
 /**
@@ -73,6 +79,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     maxContinuations,
     maxTotalOutputChars,
     abortSignal,
+    sendText = true,
     ...claudeOpts
   } = opts
 
@@ -182,7 +189,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
           if (done) break
           const chunk = transform ? transform(value) : value
           fullText += chunk
-          safeEnqueue(`data: ${JSON.stringify({ content: chunk, done: false })}\n\n`)
+          if (sendText) safeEnqueue(`data: ${JSON.stringify({ content: chunk, done: false })}\n\n`)
         }
 
         // 전체 생성 완료 → 서버측 영속화(클라 연결 여부와 무관). keep 모드에서
