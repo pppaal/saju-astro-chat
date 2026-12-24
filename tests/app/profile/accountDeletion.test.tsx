@@ -93,6 +93,10 @@ describe('before pressing the button', () => {
     expect(text).not.toContain('모든 데이터')
   })
 
+  it('the window lies on top of the page, not under the header and the footer', () => {
+    expect(open().parentElement).toBe(document.body)
+  })
+
   it('the box on the page does not promise more than that', () => {
     render(<AccountDangerZone locale="en" email={ANNA} />)
     expect(document.body.textContent).not.toMatch(/all (of )?your data/i)
