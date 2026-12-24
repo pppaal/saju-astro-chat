@@ -23,6 +23,7 @@ import {
   sajuNatalLines,
   sheetLine,
   sheetMonths,
+  sheetPeriods,
   sheetYears,
   sheetYoung,
   slowPlanetLines,
@@ -45,6 +46,7 @@ import {
   SHEET_PILLARS,
   spanWords,
   stemWords,
+  upperFirst,
   type SheetLang,
   type SheetPillar,
 } from '@/lib/destiny/sheetWords'
@@ -74,6 +76,7 @@ import { mayBeACouple } from '@/lib/compatibility/counselor/relationConfig'
 import {
   pickCoupleTimes,
   pickWeddingMonths,
+  scoreCoupleMonths,
   type CouplePicks,
   type CoupleYearPick,
   type PickedHalf,
@@ -108,6 +111,8 @@ export interface CoupleView {
   sky: boolean
   years: CoupleYears | null
   unavailable: SheetSource[]
+  /** 한 사람이라도 10년과 고른 때의 표가 없다. */
+  partial?: boolean
 }
 
 type CoupleOptions = Omit<SheetOptions, 'love'> & {
@@ -152,6 +157,7 @@ export async function loadCoupleView(input: CoupleInput, opts: CoupleOptions): P
         ? joinCoupleYears([a.map, input.a.birthDate], [b.map, input.b.birthDate])
         : null,
     unavailable: [...new Set([...a.unavailable, ...b.unavailable])],
+    ...(a.partial || b.partial ? { partial: true } : {}),
   }
 }
 
@@ -206,19 +212,44 @@ function coupleRow(
   label: string,
   w: { stem: string; branch: string },
   lang: SheetLang,
-  opts: { long?: boolean } = {}
+  opts: { long?: boolean; more?: (one: SheetView) => string } = {}
 ): string {
   const halves = sides(v).map(([who, one]) => {
+    const meets = [meetWords(one, w.stem, w.branch, lang, opts), opts.more?.(one) ?? '']
     const said = [
-      meetWords(one, w.stem, w.branch, lang, opts),
+      upperFirst(meets.filter(Boolean).join('; ')),
       bothLetters(themeWords(one, w.stem, w.branch, lang)),
     ]
     return `${NAME[who]}: ${said.filter(Boolean).join('. ')}`
   })
   return `- ${label}: ${pairWords(w.stem, w.branch, lang)}. ${halves.join(' / ')}`
 }
-export const coupleMonthRow = (v: CoupleView, w: MonthWindow, lang: SheetLang): string =>
-  coupleRow(v, spanWords(w.startDate, w.endDate, lang), w, lang)
+/** 배우자 자리의 작은 마찰은 두 사람 모두에게 있고 어느 쪽도 합이 아닐 때만 — 셈(strains)이 세는 달이다. */
+const faint = (m: Pick<PickedMonth, 'a' | 'b'>): boolean =>
+  [m.a, m.b].every((h) => h.seat === 'light' && !h.love.includes('tie'))
+/** 조심하라고 적을 달 — 한쪽이라도 충이거나 둘 다 작은 마찰(faint). 그 마찰은 달의 줄에도 적힌다. */
+const strains = (m: PickedMonth): boolean =>
+  m.a.seat === 'clash' || m.b.seat === 'clash' || faint(m)
+
+export function coupleMonthRow(v: CoupleView, w: MonthWindow, lang: SheetLang): string {
+  const { stem, branch, startDate: from, endDate: through } = w
+  const natal = (one: SheetView) => one.saju!.natal
+  const [m] = v.love
+    ? scoreCoupleMonths([{ from, through, stem, branch }], natal(v.a), natal(v.b))
+    : []
+  // 형은 마찰이라고 이미 적혀 있다.
+  const more = (one: SheetView) => {
+    const own = natal(one).pillars.day!.branch
+    const said = periodRelations(natal(one), stem, branch).some(
+      (r) => r.natalPillar === 'day' && r.kind === '지지형'
+    )
+    return said
+      ? ''
+      : L(lang, 'small friction with ', '작은 마찰 → ') + placedLetter(['day'], own, lang)
+  }
+  const label = spanWords(from, through, lang)
+  return coupleRow(v, label, w, lang, m && faint(m) ? { more } : {})
+}
 export function coupleYearRow(v: CoupleView, w: YearWindow, lang: SheetLang): string {
   const from = dateWords(w.startDate, lang, true)
   const label = L(lang, `${w.sajuYear} (from ${from})`, `${w.sajuYear}년(${from}부터)`)
@@ -380,7 +411,7 @@ function betweenLetters(v: CoupleView, lang: SheetLang): string[] {
     ...sheetLine('trios', () => trioLines(v, lang)),
     ...sheetLine('helps', () => {
       const rows = who.flatMap((w) => {
-        const top = facts[w].yongsin?.primaryYongsin
+        const top = natal[w].roles && facts[w].yongsin?.primaryYongsin
         if (!top) return []
         const el = elementOfKo(top)
         const has = count(facts[other[w]].fiveElements[el])
@@ -478,12 +509,9 @@ function betweenPlanets(v: CoupleView, lang: SheetLang): string[] {
 
 // ─── 태어난 부분 ───────────────────────────────────────────────────────────────────────
 
-/**
- * 저마다의 10년 둘 — 올해(사주의 해)가 시작할 때 돌던 것부터. 저장된 글이 한 달 가므로 오늘 날짜에 기대지 않고
- * '지금'이라고도 적지 않는다.
- */
+/** 저마다의 10년(sheetPeriods) — 저장된 글이 한 달 가므로 '지금'이라고 적지 않는다. */
 function periodLines(v: CoupleView, lang: SheetLang): string[] {
-  const from = coupleSheetYears(v)[0].startDate
+  const [year] = coupleSheetYears(v)
   return sides(v).flatMap(([who, one]) => {
     if (!one.person.sex)
       return [
@@ -493,9 +521,7 @@ function periodLines(v: CoupleView, lang: SheetLang): string[] {
           `- ${NAME[who]}: 계산하지 않음. 여자와 남자가 반대 방향으로 도는데 성별을 몰라요.`
         ),
       ]
-    return (one.map?.cycles ?? [])
-      .filter((c) => c.through >= from)
-      .slice(0, 2)
+    return sheetPeriods(one, year)
       .flatMap((c) => sheetLine('period', () => periodRow(one, c, lang)))
       .map((row) =>
         bothLetters(row).replace(/^- (About)?/, (_, about) =>
@@ -518,10 +544,13 @@ function missingLines(v: CoupleView, lang: SheetLang): string[] {
   ]
 }
 
+/** 화면의 첫 사람은 '나'다 — 말은 이 사람에게만 한다. */
+const ASKER = { en: ' (the one who asks)', ko: '(묻는 사람)' }
+
 function birthPart(v: CoupleView, lang: SheetLang): string {
   return [
     sides(v)
-      .map(([who, one]) => `${NAME[who]}: ${headLine(one, lang)}`)
+      .map(([who, one]) => `${NAME[who]}${who === 'A' ? ASKER[lang] : ''}: ${headLine(one, lang)}`)
       .join('\n'),
     ...(v.saju
       ? [
@@ -576,7 +605,8 @@ function perPerson(said: Readonly<Record<Who, readonly string[]>>, lang: SheetLa
     .join(' / ')
 }
 const TRIO = { en: "a full trio with both partners' places", ko: '두 배우자 자리와 삼합' }
-const EMPTY = { en: 'an empty animal', ko: '공망인 글자' }
+/** 공망 — 무엇을 뜻하는지로 적는다. */
+const EMPTY = { en: 'an animal that counts for less', ko: '힘이 덜한 글자' }
 
 const signReasons = (signs: readonly LoveYearSign[], lang: SheetLang) =>
   signs
@@ -587,15 +617,12 @@ const paren = (parts: readonly string[], lang: SheetLang) => {
   return said.length ? `${L(lang, ' ', '')}(${said.join('; ')})` : ''
 }
 
-/** 좋은 때는 돕는 것을 먼저, 걸리는 것은 '다만'으로. */
+/**
+ * 좋은 때는 돕는 것을 먼저, 걸리는 것은 '다만'으로. 한쪽만의 작은 마찰은 적지 않는다: 달의 줄에 없는 말이다.
+ */
 function goodMonth(m: PickedMonth, lang: SheetLang): string {
   const of = (say: (h: PickedHalf) => string[]) => perPerson({ A: say(m.a), B: say(m.b) }, lang)
-  const but = of((h) => [
-    ...(h.seat === 'light'
-      ? [L(lang, "small friction with the partner's place", '배우자 자리와 작은 마찰')]
-      : []),
-    ...(h.isVoid ? [EMPTY[lang]] : []),
-  ])
+  const but = of((h) => (h.isVoid ? [EMPTY[lang]] : []))
   return paren(
     [
       of((h) => signReasons(h.love, lang)),
@@ -605,14 +632,10 @@ function goodMonth(m: PickedMonth, lang: SheetLang): string {
     lang
   )
 }
-/** 걸리는 때 — 배우자 자리의 충과 마찰만. 그 때문에 골랐다. */
+/** 걸리는 때 — 배우자 자리의 충, 충이 없으면 두 사람 모두의 작은 마찰. 그 때문에 골랐다. */
 const hardMonth = (m: PickedMonth, lang: SheetLang): string => {
-  const seat = (h: PickedHalf) =>
-    h.seat === 'clash'
-      ? [L(lang, 'clash', '충')]
-      : h.seat === 'light'
-        ? [L(lang, 'small friction', '작은 마찰')]
-        : []
+  const light = faint(m) ? [L(lang, 'small friction', '작은 마찰')] : []
+  const seat = (h: PickedHalf) => (h.seat === 'clash' ? [L(lang, 'clash', '충')] : light)
   return paren([perPerson({ A: seat(m.a), B: seat(m.b) }, lang)], lang)
 }
 
@@ -622,10 +645,7 @@ interface SheetPicks {
   good: ReadonlySet<string>
   hard: ReadonlySet<string>
 }
-/**
- * pickCoupleTimes 의 고른 때 그대로. 다만 두 자리에 작은 마찰만 있는 달은 셈에서 '좋은 때'이면서 '조심할 때'일 수
- * 있다 — 한 달을 권하면서 피하라고 적지 않게, 권한 달은 좋은 때에만 두고 마찰은 그 줄의 '다만'이 말한다.
- */
+/** pickCoupleTimes 의 고른 때 그대로 — 조심할 때는 달의 줄이 그렇다고 적은 달만(strains). */
 function sheetPicks(v: CoupleView): SheetPicks | null {
   if (!v.love || !v.years) return null
   const picks = pickCoupleTimes(v.years, v.today, v.timeZone, {
@@ -634,7 +654,9 @@ function sheetPicks(v: CoupleView): SheetPicks | null {
   })
   const all = [picks.months, ...picks.weddings]
   const good = new Set(all.flatMap((x) => x.best.map((m) => m.from)))
-  const hard = all.flatMap((x) => x.hard.map((m) => m.from)).filter((d) => !good.has(d))
+  const hard = all
+    .flatMap((x) => x.hard.filter(strains).map((m) => m.from))
+    .filter((d) => !good.has(d))
   return { picks, good, hard: new Set(hard) }
 }
 
@@ -654,15 +676,13 @@ function monthWords(
         return `${spanWords(m.from, m.through, lang)}${again ? '' : why(m, lang)}`
       })
       .join(', ')
-  const hard = x.hard.filter((m) => !p.good.has(m.from))
+  const hard = x.hard.filter((m) => strains(m) && !p.good.has(m.from))
   return [
     x.best.length
       ? `${L(lang, 'better', '좋은 때')} ${list(x.best, goodMonth)}`
       : L(lang, 'no month stands out', '뚜렷하게 좋은 달은 없음'),
     ...(hard.length
-      ? [
-          `${avoid}${L(lang, " (the partner's place is hit)", '(배우자 자리가 걸림)')} ${list(hard, hardMonth)}`,
-        ]
+      ? [`${avoid}${L(lang, " (partner's place)", '(배우자 자리)')} ${list(hard, hardMonth)}`]
       : []),
   ].join('; ')
 }
@@ -735,13 +755,15 @@ function pickLines(v: CoupleView, lang: SheetLang): string[] {
 function todayLine(v: CoupleView, lang: SheetLang): string {
   const birthdays = sides(v).map(([who, one]) => {
     const { last, next } = lastAndNextCivilBirthday(one.person.birthDate, v.today)
-    const turns = Number(next.slice(0, 4)) - Number(one.person.birthDate.slice(0, 4))
-    const day = dayInWords(next, lang, true)
     const now = last === v.today
+    const turns = Number((now ? last : next).slice(0, 4)) - Number(one.person.birthDate.slice(0, 4))
+    const day = dayInWords(next, lang, true)
+    // 안전 규칙은 '자료나 대화에 만 18세 미만이라고 있으면'이라고 한다 — 나이를 셈하게 두지 않는다.
+    const name = `${NAME[who]}${one.who.young ? L(lang, ' (under 18)', '(만 18세 미만)') : ''}`
     return L(
       lang,
-      `${NAME[who]} ${now ? 'today and ' : ''}${day}, turning ${turns}`,
-      `${NAME[who]} ${now ? '오늘, 그리고 ' : ''}${day}에 만 ${turns}세`
+      `${name} ${now ? 'today' : day}, turning ${turns}`,
+      `${name} ${now ? '오늘' : `${day}에`} 만 ${turns}세`
     )
   })
   return L(
@@ -840,6 +862,7 @@ export const writeCoupleSheet = (v: CoupleView, lang: SheetLang): CounselorSheet
   birth: birthPart(v, lang),
   today: todayPart(v, lang),
   unavailable: v.unavailable,
+  ...(v.partial ? { partial: true } : {}),
 })
 
 /** 두 사람의 사실지. 제공자에 보내는 첫 블록은 birth + 빈 줄 + today(이름은 withCoupleNames 로 채운 뒤). */
@@ -873,7 +896,11 @@ const monthRange = ({ year, month }: NamedMonth) => {
 export function coupleExtraRows(v: CoupleView, wanted: CoupleWanted, lang: SheetLang): string[] {
   const ranges = [
     ...(wanted.months ?? []).map(monthRange),
-    ...(wanted.yearMonths ?? []).map((y) => ({ from: `${y}-01-01`, through: `${y}-12-31` })),
+    // 올해를 통째로 물으면 지난 달은 답이 아니다.
+    ...(wanted.yearMonths ?? []).map((y) => ({
+      from: v.today.startsWith(`${y}-`) ? v.today : `${y}-01-01`,
+      through: `${y}-12-31`,
+    })),
   ]
   const end = addDaysYmd(v.today, SKY_AHEAD_DAYS)
   const later = ranges.filter((r) => r.through > end)

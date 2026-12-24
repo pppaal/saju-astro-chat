@@ -57,7 +57,7 @@ export function coupleBlocks(text: string, lang: Lang): Record<string, string[]>
         ? 'head'
         : /^(Today is|오늘은) /.test(part)
           ? 'today'
-          : /^(Holidays|앞으로 석 달)/.test(part)
+          : /^(Dates people keep|앞으로 석 달)/.test(part)
             ? 'holidays'
             : fail(`block in ${lang}`, part)
     if (out[name]) fail('block twice', lines[0])
@@ -82,17 +82,29 @@ export function halvesOf(lines: readonly string[] | undefined): Halves<string[]>
 /** '{A}: …' lines of a block; 'Both: …' counts for each. */
 export function linesOf(lines: readonly string[] | undefined, who: Who): string[] {
   return (lines ?? []).flatMap((l) => {
-    const m = /^(?:\{([AB])\}|(Both|두 사람 모두)): (.+)$/.exec(l) ?? fail('name', l)
+    const m =
+      /^(?:\{([AB])\}(?: \(the one who asks\)|\(묻는 사람\))?|(Both|두 사람 모두)): (.+)$/.exec(
+        l
+      ) ?? fail('name', l)
     return m[2] || m[1] === who ? [m[3]] : []
   })
 }
 
 const alone = (half: string, lang: Lang) =>
   lang === 'ko' ? half.replace(/두 글자 모두 /, '둘 다 ') : half
+/** The weak friction with a partner's place, written only where both have it. */
+const FAINT = {
+  en: /(?:; )?small friction with day [^.;/]+/i,
+  ko: /(?:; )?작은 마찰 → 일지 [^.;/]+/,
+}
 /** '- <when>: <letters>. {A}: … / {B}: …' → the row as each of the two has it. */
-export function coupleRow(line: string, lang: Lang): Halves<SheetRow> {
+export function coupleRow(line: string, lang: Lang): Halves<SheetRow & { faint: boolean }> {
   const m = /^- (.+?): (.+?)\. \{A\}: (.+) \/ \{B\}: (.+)$/.exec(line) ?? fail('row', line)
-  const of = (half: string) => readRow(`- ${m[1]}: ${m[2]}. ${alone(half, lang)}`, lang)
+  const of = (half: string) => {
+    const rest = half.replace(FAINT[lang], '').replace(/^\. /, '')
+    const row = readRow(`- ${m[1]}: ${m[2]}. ${alone(rest, lang)}`, lang)
+    return { ...row, faint: FAINT[lang].test(half) }
+  }
   return { A: of(m[3]), B: of(m[4]) }
 }
 /** '- {A}, about Mar 31, 2025 to …' → whose, and the row (null when it was not counted). */

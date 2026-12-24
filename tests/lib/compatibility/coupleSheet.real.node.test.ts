@@ -152,6 +152,14 @@ describeRealEphemeris('couple sheet: 200 made-up pairs', () => {
     })
   })
 
+  it('says in plain words what an empty letter does to a good time', () => {
+    each(all, ({ today, extra }, about) => {
+      expect([today, ...extra].join('\n'), about).not.toMatch(/an empty animal|공망인 글자/)
+    })
+    const some = made.filter((m) => /an animal that counts for less|힘이 덜한 글자/.test(m.today))
+    expect(some.length).toBeGreaterThan(10)
+  })
+
   it('stays short', () => {
     each(all, ({ birth, today, mode, lang }, about) =>
       expect(birth.length + today.length + 2, about).toBeLessThanOrEqual(MOST[mode][lang])
@@ -345,5 +353,99 @@ describeRealEphemeris('couple sheet: 200 made-up pairs', () => {
     ]
     expect(new Set(stamps).size).toBe(stamps.length)
     expect(at({}, { ...pair, relation: null })).toBe(stamps[0])
+  })
+})
+
+describeRealEphemeris('couple sheet: pairs that are easy to get wrong', () => {
+  const now = new Date('2026-12-26T18:00:00Z')
+  const LA = { timeZone: 'America/Los_Angeles', latitude: 34.0522, longitude: -118.2437 }
+  const SEOUL = { timeZone: 'Asia/Seoul', latitude: 37.5665, longitude: 126.978 }
+  const LONDON = { timeZone: 'Europe/London', latitude: 51.5074, longitude: -0.1278 }
+  const born = (
+    birthDate: string,
+    birthTime: string | null,
+    sex: 'male' | 'female',
+    place: typeof LA
+  ) => ({
+    birthDate,
+    birthTime: birthTime ?? '12:00',
+    birthTimeUnknown: !birthTime,
+    birthCityUnknown: false,
+    sex,
+    ...place,
+  })
+  const leah = born('1992-02-29', null, 'female', LA)
+  const ethan = born('2007-08-07', '22:28', 'male', LONDON)
+  const dana = born('1984-12-26', '00:03', 'female', LA)
+  const yuna = born('2010-03-06', '01:50', 'female', SEOUL)
+  const sheet = (
+    a: typeof leah,
+    b: typeof leah,
+    relation: string,
+    viewerTimeZone: string,
+    lang: Lang
+  ) => buildCoupleSheet({ a, b, relation }, { now, viewerTimeZone, sources: MODES.both, lang })
+
+  it('warns only of a month whose own row says why', async () => {
+    // Leah's and Ethan's places meet only a weak friction in February 2027, and Leah's a join.
+    const { today } = await sheet(leah, ethan, 'crush', LA.timeZone, 'en')
+    expect(today.match(/^- The two together.*$/m)![0]).not.toMatch(/Feb 3|friction/)
+    // Both places of this pair meet a weak friction in October 2027, and neither a join.
+    const she = born('1996-07-31', '12:15', 'female', SEOUL)
+    const he = born('1993-05-24', '06:20', 'male', SEOUL)
+    const wedding = (await sheet(she, he, 'engaged', SEOUL.timeZone, 'ko')).today
+    expect(wedding).toMatch(/피할 때\(배우자 자리\) [^\n]*2027년 10월 8일~11월 7일/)
+    expect(wedding).toMatch(/2027년 10월 8일~11월 7일\(두 사람 모두: 작은 마찰\)/)
+    const row = wedding.match(/^- 2027년 10월 8일~11월 7일: .*$/m)![0]
+    expect(row.match(/작은 마찰 → 일지 /g)).toHaveLength(2)
+    let warned = 0
+    for (const c of coupleCases(90, 77)) {
+      const v = await loadCoupleView(coupleInput(c), { ...c, sources: MODES.saju })
+      if (!v.love) continue
+      for (const lang of LANGS) {
+        const { today: text } = writeCoupleSheet(v, lang)
+        const [rows, picks] = text.split(/\[(?:OUR COUNT|고른 때)\]/)
+        for (const [, span] of picks.matchAll(
+          /([^;,(]+?) ?\((?:both: small friction|두 사람 모두: 작은 마찰)\)/g
+        )) {
+          const month = span.replace(/^.*(?:\)|avoid|take care|때) /, '').trim()
+          const row = rows.split('\n').find((l) => l.startsWith(`- ${month}: `))
+          if (!row) continue
+          warned++
+          expect(row, describeCouple(c)).toMatch(/riction with day |마찰(?:\(형\))? → [^/]*일지/)
+        }
+      }
+    }
+    expect(warned).toBeGreaterThan(5)
+  }, 120_000)
+
+  it('says who is under 18, and that a birthday is today', async () => {
+    const pair = await sheet(yuna, ethan, 'lover', SEOUL.timeZone, 'en')
+    expect(pair.today).toContain('{A} (under 18) Saturday, March 6, 2027, turning 17')
+    expect(pair.today).toMatch(/; \{B\} Saturday, August 7, 2027, turning 20\./)
+    const korean = await sheet(ethan, yuna, 'lover', SEOUL.timeZone, 'ko')
+    expect(korean.today).toContain('{B}(만 18세 미만) 2027년 3월 6일 토요일에 만 17세')
+    const birthday = await sheet(dana, ethan, 'friend', LA.timeZone, 'en')
+    expect(birthday.today).toContain('Next birthdays: {A} today, turning 42; {B} ')
+    const birthdayKo = await sheet(dana, ethan, 'friend', LA.timeZone, 'ko')
+    expect(birthdayKo.today).toContain('다음 생일: {A} 오늘 만 42세; {B} ')
+  })
+
+  it('the running year month by month has nothing that is over or in the sheet', async () => {
+    const at = new Date('2027-02-04T09:00:00Z')
+    const v = await loadCoupleView(
+      { a: leah, b: ethan, relation: 'crush' },
+      { now: at, viewerTimeZone: SEOUL.timeZone, sources: MODES.both }
+    )
+    for (const lang of LANGS) expect(coupleExtraRows(v, { yearMonths: [2027] }, lang)).toEqual([])
+  })
+
+  it('says which of the two is asking', async () => {
+    expect((await sheet(leah, ethan, 'crush', LA.timeZone, 'en')).birth).toMatch(
+      /^\{A\} \(the one who asks\): Female, born [^\n]*\n\{B\}: Male, born /
+    )
+    expect((await sheet(leah, ethan, 'crush', LA.timeZone, 'ko')).birth).toMatch(
+      /^\{A\}\(묻는 사람\): 여자, [^\n]*\n\{B\}: 남자, /
+    )
   })
 })

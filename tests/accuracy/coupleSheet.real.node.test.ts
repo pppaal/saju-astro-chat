@@ -308,7 +308,10 @@ describeRealEphemeris('couple sheet: saju', () => {
           const forward = yang === (one.person.sex === 'male')
           const start = ref.daeunStartMs(birthMsOf(one), forward)
           expect(mine.length, about).toBeGreaterThan(0)
-          expect(mine.length, about).toBeLessThan(3)
+          // Three when the first one ends within the running saju year.
+          expect(mine.length, about).toBeLessThan(
+            mine[0].row!.dates[1] < duo.coupleRow(b.years[1], lang).A.dates[0] ? 4 : 3
+          )
           expect(mine[0].row!.dates[1] >= from, about).toBe(true)
           for (const { row, about: roughly } of mine) {
             expect(roughly, about).toBe(one.person.birthTimeUnknown)
@@ -338,11 +341,16 @@ describeRealEphemeris('couple sheet: saju', () => {
           line.replace(LONG, (w) => w.slice(0, 3)),
           lang
         )
-        const next = duo.WHO.map((who) => {
+        const today = duo.WHO.map((who) => {
           const { birthDate } = personOf(c, who).person
-          const age = ref.ageOn(birthDate, view.today) + 1
+          return ref.civilBirthday(birthDate, ref.ageOn(birthDate, view.today)) === view.today
+        })
+        expect(/ today, | 오늘 만 /.test(line)).toBe(today.includes(true))
+        const next = duo.WHO.flatMap((who, i) => {
+          const { birthDate } = personOf(c, who).person
+          const age = ref.ageOn(birthDate, view.today) + (today[i] ? 0 : 1)
           expect(line).toMatch(new RegExp(lang === 'ko' ? `만 ${age}세` : `turning ${age}`))
-          return ref.civilBirthday(birthDate, age)
+          return today[i] ? [] : [ref.civilBirthday(birthDate, age)]
         })
         expect(dates, line).toEqual([view.today, ...next])
       }
@@ -358,7 +366,7 @@ const seatsOf = (c: CoupleCase) => [natalOf(c, 'A').day![1], natalOf(c, 'B').day
 describe('couple sheet: our count', () => {
   const adults = coupleCases(420, 909)
   it('says the times of pickCoupleTimes, and no month on both sides', async () => {
-    let [couples, weddings, avoided] = [0, 0, 0]
+    let [couples, weddings, avoided, faint] = [0, 0, 0, 0]
     for (const c of adults) {
       const v = await loadCoupleView(coupleInput(c), { ...c, sources: SAJU })
       const about = describeCouple(c)
@@ -385,7 +393,13 @@ describe('couple sheet: our count', () => {
           ms.map((m) => [m.from, m.through])
         ;[picks.months, ...picks.weddings].forEach((x, i) => {
           expect(lines[i].good, about).toEqual(spans(x.best))
-          expect(lines[i].hard, about).toEqual(spans(x.hard.filter((m) => !good.has(m.from))))
+          // Not when only a weak friction meets a partner's place and that same place is joined.
+          const hard = x.hard.filter(
+            (m) =>
+              [m.a, m.b].some((h) => h.seat === 'clash') ||
+              [m.a, m.b].every((h) => !h.love.includes('tie'))
+          )
+          expect(lines[i].hard, about).toEqual(spans(hard.filter((m) => !good.has(m.from))))
           avoided += lines[i].hard.length
           for (const [from] of lines[i].hard) expect(good.has(from), about).toBe(false)
         })
@@ -394,9 +408,21 @@ describe('couple sheet: our count', () => {
         const hits = (from: string) =>
           seats.some((s) => clashes(s, ref.monthPillarOn(from, v.timeZone)[1]))
         for (const from of good) expect(hits(from), `${from} ${about}`).toBe(false)
-        const ahead = b.months
-          .map((l) => duo.coupleRow(l, lang).A.dates[0])
-          .filter((d) => d > v.today)
+        // What the count warns of stands in the row of that month: a clash, or a friction for both.
+        const rows = b.months.map((l) => duo.coupleRow(l, lang))
+        for (const [from] of lines[0].hard) {
+          const row = rows.find((r) => r.A.dates[0] === from)!
+          const day = (who: 'A' | 'B') => row[who].meets.filter((x) => / day [^ ]+$/.test(x))
+          if (hits(from)) continue
+          faint++
+          for (const who of duo.WHO) {
+            expect(row[who].faint || day(who).some((x) => /^friction/.test(x)), about).toBe(true)
+            expect(day(who).join(), `${from} ${about}`).not.toMatch(
+              /^(?:join|half|trio) day [子丑寅卯辰巳午未申酉戌亥]/
+            )
+          }
+        }
+        const ahead = rows.map((r) => r.A.dates[0]).filter((d) => d > v.today)
         expect(ahead.length).toBe(12)
         for (const from of ahead.filter(hits))
           expect(
@@ -424,6 +450,7 @@ describe('couple sheet: our count', () => {
     expect(couples).toBeGreaterThan(200)
     expect(weddings).toBeGreaterThan(100)
     expect(avoided).toBeGreaterThan(200)
+    expect(faint).toBeGreaterThan(10)
   })
 
   it('counts from the same table as the couple report', async () => {
@@ -594,7 +621,7 @@ describeRealEphemeris('couple sheet: planets', () => {
           for (const p of list)
             expect(p.sign, `${p.body} ${about}`).toBe(
               sky.signOf(
-                sky.lonAt(p.body, birthMsOf(one, one.person.birthTimeUnknown ? '00:00' : undefined))
+                sky.lonAt(p.body, birthMsOf(one, one.person.birthTimeUnknown ? '12:00' : undefined))
               )
             )
         }
