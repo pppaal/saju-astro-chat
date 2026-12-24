@@ -87,11 +87,11 @@ export function AccountDangerZone({ locale, email }: Props) {
         </button>
       </section>
 
-      {/* On the page itself: header and footer lie above everything inside the page's content. */}
+      {/* On the page itself and in the layer of windows, so header and footer lie below it. */}
       {deleteOpen &&
         createPortal(
           <div
-            className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(28,25,23,0.45)] p-4"
+            className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-[rgba(28,25,23,0.45)] p-4"
             onClick={() => {
               if (!deleting) setDeleteOpen(false)
             }}

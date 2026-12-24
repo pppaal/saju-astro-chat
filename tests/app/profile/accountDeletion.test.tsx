@@ -96,7 +96,10 @@ describe('before pressing the button', () => {
   })
 
   it('the window lies on top of the page, not under the header and the footer', () => {
-    expect(open().parentElement).toBe(document.body)
+    const window = open()
+    expect(window.parentElement).toBe(document.body)
+    // The layer of windows in styles/z-index.css; the header lies on --z-sticky-header.
+    expect(window.className).toContain('z-[var(--z-modal)]')
   })
 
   it('the box on the page does not promise more than that', () => {
