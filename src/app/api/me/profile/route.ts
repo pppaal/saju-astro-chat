@@ -10,6 +10,7 @@ import { logger } from '@/lib/logger'
 import { clearCacheByPattern, CacheInvalidationPatterns } from '@/lib/cache/redis-cache'
 import { userProfileUpdateSchema, createValidationErrorResponse } from '@/lib/api/zodValidation'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
+import { removeReplacedPhoto } from '@/lib/user/profilePhotoStore'
 
 // 프로필 조회 select — birthTimeUnknown 은 아래 fetchUserWithProfile 이 내성
 // 처리하려고 별도로 뺐다.
@@ -165,8 +166,16 @@ export const PATCH = withApiMiddleware(
     // can't interleave (e.g. one request changing the name while another
     // changes birthDate would otherwise produce a half-updated row pair
     // that the subsequent findUnique then reads).
+    let previousImage: string | null = null
     if (Object.keys(userData).length > 0 || Object.keys(profileData).length > 0) {
       await prisma.$transaction(async (tx) => {
+        if (body.image !== undefined) {
+          const before = await tx.user.findUnique({
+            where: { id: context.userId! },
+            select: { image: true },
+          })
+          previousImage = before?.image ?? null
+        }
         if (Object.keys(userData).length > 0) {
           await tx.user.update({
             where: { id: context.userId! },
@@ -181,6 +190,11 @@ export const PATCH = withApiMiddleware(
           })
         }
       })
+    }
+
+    // 바뀐 사진의 옛 파일은 저장이 끝난 뒤에 지운다(우리 저장소의 본인 폴더 파일만).
+    if (body.image !== undefined) {
+      await removeReplacedPhoto(previousImage, body.image, context.userId!)
     }
 
     // birthTimeUnknown 은 핵심 저장이 커밋된 뒤 별도 best-effort 로 쓴다. 컬럼이
