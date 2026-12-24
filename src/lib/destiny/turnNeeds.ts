@@ -194,9 +194,27 @@ export function asksWhenToAct(
   )
 }
 
+// ─── 무엇을 하려는 날인가 ─────────────────────────────────────────────────────────────
+
 /** 둘이 짝으로 보내는 날인가 — 결혼식, 고백, 데이트. 할 말이나 가족 일의 날을 짝의 글자로 고르지 않게. */
 const LOVE_DAY =
   /\b(?:weddings?|marr(?:y|ied|iage)|elope|engage(?:d|ment)|propos(?:e|al|ing)|honeymoon|anniversar(?:y|ies)|romantic|date\s+night|getaway|weekend\s+away)\b|\b(?:our|first|second|third)\s+date\b|결혼|혼인|예식|식장|상견례|약혼|프[러로]포즈|청혼|고백|데이트|기념일|신혼|둘이\s*여행/i
+/** 말 자체가 짝의 일인 것 — '결혼하자고 말할까요?'. */
+const LOVE_TALK =
+  /\b(?:propos(?:e|al|ing)|marry\s+me|ask\s+(?:him|her|them)\s+out)\b|결혼하자|프[러로]포즈|청혼|고백|데이트/i
+const TALK =
+  /\b(?:tell|say|talk|bring\s+(?:it|this|that)\s+up|ask|call|text)\b|말(?:하|할|해|씀)|얘기|이야기|알[리려릴]|연락|전화|통보/i
+/** 짝이 아닌 사람에게 하는 말 — '프러포즈를 받았는데 부모님께 언제 말해요?'. */
+const TO_OTHERS =
+  /(?:부모님|엄마|아빠|어머[니님]|아버[지님]|가족|친구|회사|언니|누나|형|동생|아이|애)[가-힣]{0,3}(?:께|한테|에게)|\b(?:tell|ask|call|text|talk\s+to)\s+(?:my|his|her|our|the)\s+(?:mom|mother|dad|father|parents?|family|folks|boss|ex|kids?|sister|brother|friends?)\b/i
+/** 가장 가까운 질문의 일이 먼저다 — '결혼하기로 했는데 부모님께 언제 말씀드려야 할까요?'는 할 말의 날이다. */
 export function asksOfLoveDay(texts: readonly TimeText[]): boolean {
-  return recent(texts).some((t) => LOVE_DAY.test(t))
+  for (const t of recent(texts)) {
+    const talk = sentences(t).filter((s) => TALK.test(s) && (s.match(WHEN) || TO_DO_OR_NOT.test(s)))
+    if (talk.some((s) => TO_OTHERS.test(s))) return false
+    if (LOVE_TALK.test(t)) return true
+    if (talk.length) return false
+    if (LOVE_DAY.test(t)) return true
+  }
+  return false
 }

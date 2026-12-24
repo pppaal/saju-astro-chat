@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { askedTimes } from '@/lib/destiny/sheetExtras'
+import { asksOfLoveDay } from '@/lib/destiny/turnNeeds'
 
 const ACT = [
   ['ok and when', 'is it worth asking for a raise'],
@@ -174,4 +175,22 @@ it('has thirty questions and more in each language', () => {
 it('a day word still brings the days, whoever acts', () => {
   expect(askedTimes(['그 사람 오늘 언제 연락 올까요?'], at).soon).toBe(true)
   expect(askedTimes(['when will he call, today or tomorrow?'], at).soon).toBe(true)
+})
+
+describe('a talk is no love day, whatever it is about', () => {
+  it.each([
+    ['언제쯤이 좋아요?', '결혼하기로 했는데 부모님께 언제 말씀드려야 할까요?'],
+    ['부모님께 결혼한다고 언제 말해요?'],
+    ['So when?', "We're getting married. Should I tell my ex?"],
+    ['when do we tell my mom about the engagement'],
+    ['프러포즈를 받았는데 부모님께는 언제 말할까요?'],
+    ['그럼 언제 말해요?', '봄에 식을 올리는데 예식장 얘기를 아직 못 했어요.'],
+  ])('%s', (...texts) => expect(asksOfLoveDay(texts)).toBe(false))
+  it.each([
+    ['언제가 좋아요?', '프러포즈하면서 뭐라고 말할까요?'],
+    ['언제 결혼하자고 말할까요?'],
+    ['when do i ask her to marry me'],
+    ['Which day?', 'He told my dad already. When should we have the wedding?'],
+    ['when should i ask her out on a second date'],
+  ])('%s: a love day', (...texts) => expect(asksOfLoveDay(texts)).toBe(true))
 })
