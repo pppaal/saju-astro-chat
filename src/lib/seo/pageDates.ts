@@ -9,8 +9,9 @@
  * - Never move a day without a change. Search engines compare. After one wrong day they stop believing the rest.
  * - Not sure? Leave the page out. No day is better than a wrong one.
  *
- * Left out on purpose: /fortune with its 12 animals and /calendar/preview change by themselves, and for /about,
- * /contact, /blog and /policy/refund the last change is older than the history we have.
+ * Left out on purpose: /fortune with its 12 animals and /calendar/preview change by themselves, and for
+ * /policy/refund the last change of the words is older than the history we have. A new look alone is no change
+ * of a policy.
  */
 
 /**
@@ -19,22 +20,28 @@
  */
 const OWN_ADDRESSES = '2026-12-24'
 
+/** The day on which the pages in the new look went live, with new words, headlines and links. The same rule. */
+const NEW_LOOK = '2026-12-24'
+
 const PAGES: Readonly<Record<string, string>> = {
   '/': OWN_ADDRESSES,
   '/2027': OWN_ADDRESSES,
+  '/about': NEW_LOOK,
+  '/blog': NEW_LOOK,
   '/calendar': OWN_ADDRESSES,
   '/calendar/how': OWN_ADDRESSES,
   '/compatibility/counselor': OWN_ADDRESSES,
   '/compatibility/free': OWN_ADDRESSES,
-  '/compatibility/zodiac': OWN_ADDRESSES,
+  '/compatibility/zodiac': NEW_LOOK,
+  '/contact': NEW_LOOK,
   '/destiny': OWN_ADDRESSES,
   '/destiny-counselor': OWN_ADDRESSES,
-  '/faq': '2026-12-10',
-  '/free': '2026-12-18',
+  '/faq': NEW_LOOK,
+  '/free': NEW_LOOK,
   '/integrated-report': OWN_ADDRESSES,
   '/policy/privacy': '2026-12-10',
   '/policy/terms': '2026-12-10',
-  '/pricing': '2026-12-10',
+  '/pricing': NEW_LOOK,
   '/tarot': OWN_ADDRESSES,
   '/tarot/cards': OWN_ADDRESSES,
   '/tarot/daily': OWN_ADDRESSES,
@@ -42,8 +49,8 @@ const PAGES: Readonly<Record<string, string>> = {
 
 /** Pages that come from one template: a change of the template changes all of them. */
 const KINDS: Readonly<Record<string, string>> = {
-  '/blog/': OWN_ADDRESSES, // author, trail of links
-  '/compatibility/zodiac/': OWN_ADDRESSES, // two blocks about another page are gone
+  '/blog/': NEW_LOOK,
+  '/compatibility/zodiac/': NEW_LOOK,
   '/tarot/cards/': OWN_ADDRESSES, // description, author
 }
 
