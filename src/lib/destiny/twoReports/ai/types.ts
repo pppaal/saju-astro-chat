@@ -60,12 +60,19 @@ export interface FactSheet {
   days: string[]
   /** Days of the year before and the year after, for a sentence that looks back or ahead. */
   past: string[]
+  /** Those of `days` on which a stretch of the text begins, and on which one ends: "until the day after". */
+  starts: string[]
+  ends: string[]
   /** The days the answer may call good: `picksOf().meet` and `extraPicksOf()`. */
   good: string[]
   /** The table report's first choice. Null without a day to meet somebody. */
   main: string | null
   /** The heavy weeks still to come, the same as on the year grid. Each is named with its first day. */
   hard: Span[]
+  /** The weeks for asking at work. */
+  asks: Span[]
+  /** On January 1 of the report year. */
+  age: number
   /** False: no rising sign, no hour, no twelve parts of the chart, and no face or place that hangs on them. */
   timeKnown: boolean
   /** The days of `extraPicksOf()` with their words. */
@@ -134,6 +141,8 @@ export const FAULT_CODES = [
   'hardWeek',
   /** A word from the list: poetry, a promise, health, money amounts, the other language. */
   'word',
+  /** Something about the reader or a year that is not so: the age, a husband, the animal of the year. */
+  'reader',
   /** The same sentence twice. */
   'repeat',
   /** Something that needs a birth time, for a person without one. */

@@ -42,7 +42,7 @@ export const factSheet: MakeFactSheet = (facts, options) => {
     monthsPart,
     surePart,
   ].flatMap((part) => part(d))
-  const { text, days, past } = finish(lines, d.pen)
+  const { text, days, past, starts, ends } = finish(lines, d.pen)
   const good = [...d.picks.meet.map((x) => x.day.date), ...d.extra.map((x) => x.date)]
   return {
     lang: d.pen.lang,
@@ -50,9 +50,13 @@ export const factSheet: MakeFactSheet = (facts, options) => {
     text,
     days,
     past,
+    starts,
+    ends,
     good: [...new Set(good)].sort(),
     main: d.picks.main?.day.date ?? null,
     hard: toCome(facts, d.heavy).map(({ from, to }) => ({ from, to })),
+    asks: d.picks.asks.map(({ from, to }) => ({ from, to })),
+    age: d.c.ageOnJan1,
     timeKnown: d.timed,
     extra: textDaysOf(d),
   }

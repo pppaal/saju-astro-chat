@@ -18,6 +18,7 @@ import { ANIMAL, dateWords, listBi } from '../words'
 import { readDays, type NamedDay } from './dates'
 import { isKnownDay } from './knownDays'
 import { formOf, readDraft, type Draft } from './parse'
+import { findWrongFacts } from './reader'
 import { repeatsOf } from './repeats'
 import { sentencesOf, type Sentences } from './sentences'
 import type { AiLang, CheckAnswer, CheckResult, FactSheet, Fault, FaultCode } from './types'
@@ -127,26 +128,30 @@ function judge(
   days: ReadonlySet<string>
 ): (day: NamedDay, month: number, s: Sentences) => Judged {
   const past = new Set(sheet.past)
+  const starts = new Set([...sheet.starts, ...sheet.good])
+  const ends = new Set([...sheet.ends, ...sheet.good])
   const otherYears = [-1, 1].map((n) => Number(year) + n)
-  const someDay = ({ from, to }: Span): boolean => {
+  const someDay = (from: string, to: string): boolean => {
     for (let d = from; d <= to; d = addDays(d, 1)) if (days.has(d)) return true
     return sheet.hard.some((week) => week.from <= to && week.to >= from)
   }
-  const stretch = (date: string, before: number, behind: number): Span => ({
-    from: addDays(date, -before),
-    to: addDays(date, behind),
-  })
-  /** The days a phrase stands for. Null: just the day itself. */
-  const meant = ({ slack }: NamedDay, date: string): Span | null => {
+  /** "Until the 25th" for a stretch that ends on the 24th, "after the 13th" for one that starts on the 14th. */
+  const atEdge = (date: string): boolean =>
+    ends.has(addDays(date, -1)) || starts.has(addDays(date, 1))
+  /** The words around a day can mean a little more than the day. */
+  const near = ({ slack }: NamedDay, date: string): boolean => {
     const weekday = weekdayOf(date)
-    if (slack === 'edge') return stretch(date, 1, 1)
-    if (slack === 'near') return stretch(date, 2, 2)
-    // From the Monday before it to six days later.
-    if (slack === 'week') return stretch(date, (weekday + 6) % 7, 6)
-    if (slack !== 'weekend') return null
-    // Friday to Monday around it.
-    const friday = addDays(date, weekday <= 1 ? -2 - weekday : 5 - weekday)
-    return { from: friday, to: addDays(friday, 3) }
+    if (slack === 'none') return false
+    if (slack === 'dayBefore') return days.has(addDays(date, -1))
+    if (slack === 'dayAfter') return days.has(addDays(date, 1))
+    if (slack === 'near') return someDay(addDays(date, -1), addDays(date, 1))
+    if (slack === 'week' && weekday <= 1 && someDay(date, addDays(date, 6))) return true
+    if (slack === 'week' && weekday % 6 === 0 && someDay(addDays(date, -6), date)) return true
+    if (slack === 'weekend' && (weekday <= 1 || weekday >= 5)) {
+      const friday = addDays(date, weekday <= 1 ? -2 - weekday : 5 - weekday)
+      if (someDay(friday, addDays(friday, 3))) return true
+    }
+    return atEdge(date)
   }
   return (day, month, sentences) => {
     const md = `${pad(month)}-${pad(day.day)}`
@@ -155,12 +160,9 @@ function judge(
     const rightDay = (d: string): boolean => day.weekday === null || weekdayOf(d) === day.weekday
     if (day.year !== null && String(day.year) !== year)
       return { date, fit: !past.has(date) ? 1 : rightDay(date) ? 3 : 2 }
-    const span = meant(day, date)
     const [before, after] = sentences.around(day.at, day.end)
     const fits =
-      days.has(date) ||
-      (span !== null && someDay(span)) ||
-      isKnownDay(date, before + day.words + after, sheet.lang)
+      days.has(date) || near(day, date) || isKnownDay(date, before + day.words + after, sheet.lang)
     if (fits && rightDay(date)) return { date, fit: 3 }
     const known = otherYears.map((y) => `${y}-${md}`).find((d) => past.has(d) && rightDay(d))
     if (known && OTHER_YEAR[sheet.lang].test(sentences.withPrevious(day.at, day.end)))
@@ -209,7 +211,23 @@ const SAY = {
       `The hard weeks from ${span} are missing, or not named with their first day.`,
     ko: (span: string) => `힘든 때 ${span}이 빠졌거나, 첫날 날짜가 없어요.`,
   },
+  lightWeek: {
+    en: (span: string) => `${span} are hard weeks, not light ones.`,
+    ko: (span: string) => `${span}은 힘든 때예요. 편한 때가 아니에요.`,
+  },
+  askDay: {
+    en: (d: string, good: string) => `${d} is no day to ask at work. The days for it: ${good}.`,
+    ko: (d: string, good: string) => `${d}은 일에서 부탁하는 날이 아니에요. 그런 날: ${good}.`,
+  },
   word: { en: () => 'these words may not be used.', ko: () => '쓰지 않는 말이에요.' },
+  claim: {
+    en: () => 'no fact can know this. Do not predict or promise it.',
+    ko: () => '어떤 사실로도 알 수 없는 일이에요. 예언하거나 약속하지 마세요.',
+  },
+  acts: {
+    en: () => 'a planet or the sky does nothing to people. Say what the time is good for.',
+    ko: () => '행성이나 하늘은 사람에게 무엇을 해 주지 않아요. 무엇에 좋은 때인지 말하세요.',
+  },
   needsTime: {
     en: () => 'this can only be read with a birth time, and there is none.',
     ko: () => '태어난 시간이 있어야 읽을 수 있는데, 시간이 없어요.',
@@ -245,6 +263,24 @@ const ANIMAL_DAY: Readonly<Record<AiLang, RegExp>> = {
   en: new RegExp(`\\b(?:an?|the) (${ANIMALS.map(({ en }) => en).join('|')}) day\\b`, 'g'),
   ko: new RegExp(`(?<![가-힣])(${ANIMALS.map(({ ko }) => ko).join('|')})의 날`, 'g'),
 }
+/** "The best day for the papers is ...", in any place of the text. */
+const BEST_DAY: Readonly<Record<AiLang, RegExp>> = {
+  en: /(?<!\b(?:next|second|third|other)[ -])\bbest day\b/i,
+  ko: /가장 좋은 날/,
+}
+const ASK_AT_WORK: Readonly<Record<AiLang, RegExp>> = {
+  en: /\bask(?:ing)? (?:at work|(?:your )?(?:boss|manager)\b|for (?:the|a|your|more|that) ?(?:[a-z]+ ){0,2}(?:raise|role|promotion|pay|salary|title)\b)/i,
+  ko: /(?:월급|연봉|급여|승진|직책)[^.!?]{0,20}(?:말하|말해|말을 꺼|부탁|요청|꺼내|달라고)|(?:상사|팀장|회사)(?:에게|한테|에)[^.!?]{0,15}(?:부탁하|부탁해|요청|말하|말해)/,
+}
+const LIGHT_WEEKS: Readonly<Record<AiLang, RegExp>> = {
+  en: /\b(?:lightest|easiest|quietest|calmest|best) (?:[a-z]+ ){0,2}(?:weeks?|days|stretch|time|part)\b|\b(?:is|are) (?:an? )?(?:very )?(?:light|easy|quiet|calm) (?:weeks?|days|stretch|time)\b/i,
+  ko: /가장 (?:편한|편안한|가벼운|좋은|쉬운|조용한|여유로운) (?:때|시기|주(?![가-힣])|주간|날들)|(?:편한|편안한|가벼운|여유로운) (?:때|시기|주|주간)(?:예요|이에요|입니다)/,
+}
+/** "Not on", "wait until", "once they are over": the sentence is about another day. */
+const NOT_THEN: Readonly<Record<AiLang, RegExp>> = {
+  en: /\b(?:not|no|never|[a-z]+n['’]t|before|after|until|till|wait|once|instead|than|later|earlier)\b/i,
+  ko: /아니|않|말고|마세요|말아|전에|뒤|후|지나|끝나|까지|보다|피하|미루/,
+}
 /** The day of birth is no day of the year. The words before the animal, `|`, and the words after it. */
 const BIRTH_DAY: Readonly<Record<AiLang, RegExp>> = {
   en: /\bborn (?:on|under) \||\bbirth ?day (?:is|as|was) \||\| (?:person|people|birth)\b/i,
@@ -258,6 +294,9 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
   const { report, faults } = formOf(draft, lang)
   const days = new Set(sheet.days)
   const judged = judge(year, sheet, days)
+  const goodDays = (dates: readonly string[]): string => listBi(dates.map(dateWords.plain))[lang]
+  const work = sheet.extra.filter(({ kind }) => kind === 'work').map(({ date }) => date)
+  const askDays = work.length ? work : sheet.good
   const lines = linesOf(draft)
 
   const seen = new Set<string>()
@@ -336,19 +375,43 @@ export const checkAnswer: CheckAnswer = (text, sheet): CheckResult => {
       wrong('animal', line, `${q}: ${SAY.animal[lang](inWords(dates[0], lang), animal)}`)
     }
 
-    for (const { code, at, words } of findWords(line.text, lang, sheet.timeKnown, sentences.around))
-      wrong(code, line, `${quote(line.text, at, at + words.length)}: ${SAY[code][lang]()}`)
+    for (const [n, dates] of bySentence) {
+      const sentence = sentences.texts[n]
+      if (NOT_THEN[lang].test(sentence)) continue
+      const q = `"${sentence.length > 160 ? `${sentence.slice(0, 160)} …` : sentence}": `
+      const all = [...dates]
+      const week = sheet.hard.find((w) => all.every((d) => inside(d, w)))
+      if (week && LIGHT_WEEKS[lang].test(sentence))
+        wrong('hardWeek', line, q + SAY.lightWeek[lang](dateWords.range(week)[lang]))
+      if (all.length !== 1 || !all[0].startsWith(year)) continue
+      const [date] = all
+      const listed = line.place === 'list' && found.length === 1
+      if (!listed && BEST_DAY[lang].test(sentence) && !sheet.good.includes(date))
+        wrong('goodDay', line, q + SAY.goodDay[lang](inWords(date, lang), goodDays(sheet.good)))
+      if (
+        ASK_AT_WORK[lang].test(sentence) &&
+        !askDays.includes(date) &&
+        !sheet.asks.some((w) => inside(date, w))
+      )
+        wrong('goodDay', line, q + SAY.askDay[lang](inWords(date, lang), goodDays(askDays)))
+    }
+
+    for (const { code, why, at, words } of findWords(
+      line.text,
+      lang,
+      sheet.timeKnown,
+      sentences.around
+    ))
+      wrong(code, line, `${quote(line.text, at, at + words.length)}: ${SAY[why][lang]()}`)
+    for (const { at, words, truth } of findWrongFacts(line.text, sheet, sentences.around))
+      wrong('reader', line, `${quote(line.text, at, at + words.length)}: ${truth}`)
 
     if (line.place === 'list' && !line.isHeading && found.length === 1) {
       const [date] = [...(bySentence.get(sentences.at(found[0].at)) ?? [])]
       const q = `${quote(line.text, found[0].at, found[0].end)}: `
       if (!date || !GOOD_DAY[lang].test(line.text) || NOT_GOOD[lang].test(line.text)) continue
       if (!sheet.good.includes(date))
-        wrong(
-          'goodDay',
-          line,
-          q + SAY.goodDay[lang](inWords(date, lang), listBi(sheet.good.map(dateWords.plain))[lang])
-        )
+        wrong('goodDay', line, q + SAY.goodDay[lang](inWords(date, lang), goodDays(sheet.good)))
       else if (
         sheet.main &&
         date !== sheet.main &&

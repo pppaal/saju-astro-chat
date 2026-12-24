@@ -91,9 +91,9 @@ const ENGLISH: Record<string, readonly string[]> = {
 /** Person 5. Hard weeks 5/27 to 6/10, 7/30 to 8/13, 10/13 to 11/2. */
 const KOREAN: Record<string, readonly string[]> = {
   '기간의 끝': [
-    '6월 12일 전에는 답을 내지 마세요.',
+    '6월 11일 전에는 답을 내지 마세요.',
     '8월 14일부터는 한결 편해져요.',
-    '11월 1일까지는 큰 결정을 미루세요.',
+    '11월 3일까지는 큰 결정을 미루세요.',
     '7월 20일 이후로는 마음이 가라앉아요.',
   ],
   '두 달에 걸친 기간': [
@@ -104,7 +104,7 @@ const KOREAN: Record<string, readonly string[]> = {
   ],
   '주말과 주': [
     '7월 10일 주말에는 집에서 쉬세요.',
-    '7월 13일이 있는 주에는 약속을 하나만 잡으세요.',
+    '7월 12일이 있는 주에는 약속을 하나만 잡으세요.',
     '8월 4일 무렵에는 일이 어수선해요.',
   ],
   '명절과 기념일': [
@@ -232,32 +232,58 @@ describe('every day of the facts, in every common form', () => {
   }
   const english = (date: string): string[] => {
     const { day, month, weekday } = read(date)
-    const [before, after] = [-1, 1].map((n) => read(add(date, n)))
     return [
       `${weekday}, ${month} ${day}, is a day for asking.`,
       `The ${nth(day)} of ${month} is good.`,
       `In ${month}, ${weekday} the ${nth(day)} is the day.`,
       `It is ${month} ${nth(day)}, a ${weekday}.`,
       `${weekday.slice(0, 3)}, ${month.slice(0, 3)} ${day}: go out.`,
-      `Until ${before.month} ${before.day} you wait.`,
-      `From ${after.month} ${after.day} on, it is easier.`,
       `The weekend of ${month} ${day} is quiet.`,
       `${month} ${day} at 7:30, for 2 hours, with 3 people.`,
     ]
   }
   const korean = (date: string): string[] => {
     const { day, md, weekdayKo } = read(date)
-    const [before, after] = [-1, 1].map((n) => read(add(date, n)))
     return [
       `${md}(${weekdayKo})이 좋아요.`,
       `${weekdayKo}요일인 ${md}에 쉬세요.`,
       `${md.split(' ')[0]}에는 ${day}일 ${weekdayKo}요일에 만나세요.`,
-      `${before.md}까지 기다리세요.`,
-      `${after.md}부터 편해져요.`,
       `${md} 주말은 조용해요.`,
       `${md} 저녁 7시 30분에 만나고, 3일 동안 생각하세요.`,
     ]
   }
+
+  /** One day off is right only at the edge of a stretch, or beside a good day. */
+  const untilIn = {
+    en: (d: string) => `Until ${d} you wait.`,
+    ko: (d: string) => `${d}까지 기다리세요.`,
+  }
+  const fromIn = {
+    en: (d: string) => `From ${d} on, it is easier.`,
+    ko: (d: string) => `${d}부터 편해져요.`,
+  }
+  const words = (date: string, lang: 'en' | 'ko'): string => {
+    const { day, month, md } = read(date)
+    return lang === 'ko' ? md : `${month} ${day}`
+  }
+  it.each([1, 2, 3, 4, 5, 6] as const)('the edge of every stretch, person %i', (person) => {
+    const sheet = sheetOf(person)
+    const { lang } = sheet
+    const inYear = (d: string) => d.startsWith('2027')
+    const sentences = [
+      ...[...sheet.starts, ...sheet.good]
+        .map((d) => add(d, -1))
+        .filter(inYear)
+        .map((d) => untilIn[lang](words(d, lang))),
+      ...[...sheet.ends, ...sheet.good]
+        .map((d) => add(d, 1))
+        .filter(inYear)
+        .map((d) => fromIn[lang](words(d, lang))),
+    ]
+    expect(sentences.length).toBeGreaterThan(40)
+    const { faults } = checkAnswer(`# a\n\nb\n\n## c\n${sentences.join('\n')}`, sheet)
+    expect(faults.filter(({ code }) => code === 'date')).toEqual([])
+  })
 
   it.each([1, 2, 3, 4, 5, 6] as const)('person %i', (person) => {
     const sheet = sheetOf(person)

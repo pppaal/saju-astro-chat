@@ -8,7 +8,7 @@
 import type { AiLang } from './types'
 
 /** What the words around a day allow: "until July 25" for a stretch that ends on the 24th. */
-export type Slack = 'none' | 'edge' | 'near' | 'week' | 'weekend'
+export type Slack = 'none' | 'edge' | 'dayBefore' | 'dayAfter' | 'near' | 'week' | 'weekend'
 
 export interface NamedDay {
   /** Where it stands in the line. */
@@ -53,12 +53,30 @@ const NO_ORDINAL =
   '(?![ -](?:birthday|house|part|year|decade|century|anniversary|time|half|quarter|week|weekend|month|grade|floor|person|letter|day|date|try|chance|pass|round|visit|place|reason|line|stretch|opening|meeting|sign|step|one)s?\\b)(?! of (?!the month|the same month))'
 const TH = '(?:st|nd|rd|th)\\b'
 const YEAR = '(?:,? (20\\d\\d)(?!\\d))?'
+/** 1 to 31 in words. */
+const ORDINALS = (() => {
+  const low =
+    'first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth'.split(
+      ' '
+    )
+  return [...low, ...low.slice(0, 9).map((word) => `twenty-${word}`), 'thirtieth', 'thirty-first']
+})()
+/** The longest first, so that "twenty-first" is no "twentieth". From the n-th on. */
+const ordinalFrom = (n: number): string =>
+  `(?:${ORDINALS.slice(n - 1)
+    .reverse()
+    .join('|')})\\b`
 
 const EN = new RegExp(
   [
     '\\b(?<isoYear>20\\d\\d)-(?<isoMonth>\\d\\d)-(?<isoDay>\\d\\d)\\b',
     `(?:\\b(?<w1>${WEEKDAY}),? (?:the )?)?\\b(?<m1>${MONTH})\\.? (?:the )?(?<d1>\\d{1,2})(?:${TH})?${COUNTED}(?:,? (?<y1>20\\d\\d)(?!\\d))?`,
-    `(?:\\b(?<w2>${WEEKDAY}),? )?(?:\\bthe )?(?<!\\d)(?<d2>\\d{1,2})${TH}(?: day)?(?: of)? (?<m2>${MONTH})(?! \\d)`,
+    // "the 30th of May", and the other order, "30 May".
+    `(?:\\b(?<w2>${WEEKDAY}),? )?(?:\\bthe )?(?<![\\d:.])(?<d2>\\d{1,2})(?:${TH}(?: day)?(?: of)?)? (?<m2>${MONTH})(?:,? (?<y2>20\\d\\d)(?!\\d))?(?! \\d| (?:days|weeks|weekends|evenings|mornings|dates|rows)\\b)`,
+    // In words. "The first of May's two talks" and "in March first" are no dates.
+    `\\b[Tt]he (?<o1>${ordinalFrom(1)})(?: day)? of (?<m6>${MONTH})(?!['’]s)`,
+    `\\b(?<m7>${MONTH}) (?:the )?(?<o2>${ordinalFrom(4)})${NO_ORDINAL}`,
+    `\\b[Tt]he (?<o3>${ordinalFrom(13)})${NO_ORDINAL}`,
     `(?:\\b(?<w3>${WEEKDAY}),? )?(?:\\bthe )?(?<![\\d.,])(?<d3>\\d{1,2})${TH}${NO_ORDINAL}`,
     '(?<![\\d/])(?<m4>1[0-2]|0?[1-9])/(?<d4>3[01]|[12]\\d|0?[1-9])(?![\\d/])',
     `\\b(?<m5>${MONTH})`,
@@ -81,6 +99,8 @@ const EN_WEEKDAYS_BEFORE = new RegExp(`\\b${WEEKDAY_FULL}(?:,|,? (?:and|or|to|th
 const FRACTIONS = new Set(['1/2', '1/3', '2/3', '1/4', '3/4', '1/5', '1/10', '9/10'])
 
 const EN_BEFORE: ReadonlyArray<readonly [Slack, RegExp]> = [
+  ['dayBefore', /\b(?:day|night|evening) before(?: the)? ?$/i],
+  ['dayAfter', /\b(?:day|night|evening) after(?: the)? ?$/i],
   ['weekend', /\bweekend (?:of|around|after|before)(?: the)? ?$/i],
   ['week', /\bweeks? (?:of|around|after|before|from|starting|beginning|ending)(?: the)? ?$/i],
   [
@@ -104,6 +124,15 @@ const KO_WEEKDAY = `(?: ?\\((?<wa>[${WEEKDAYS_KO}])(?:요일)?\\)| ?(?<wb>[${WEE
 /** The first numbers of "7~19일" and "3, 5, 8일" carry no "일" of their own. */
 const koShared = (count: string): string =>
   `(?=(?: ?[~∼〜–-] ?\\d{1,2}|, ?\\d{1,2}){1,8}일${count})`
+const MONTHS_KO = '일월 이월 삼월 사월 오월 유월 칠월 팔월 구월 시월 십일월 십이월'.split(' ')
+const DIGITS_KO = '일이삼사오육칠팔구'
+/** 1 to 31 out of 일 to 삼십일. */
+const numberKo = (word: string): number => {
+  const digit = (x: string): number => (x ? DIGITS_KO.indexOf(x) + 1 : 0)
+  if (!word.includes('십')) return digit(word)
+  const [tens, ones] = word.split('십')
+  return (digit(tens) || 1) * 10 + digit(ones)
+}
 const KO = new RegExp(
   [
     '\\b(?<isoYear>20\\d\\d)-(?<isoMonth>\\d\\d)-(?<isoDay>\\d\\d)\\b',
@@ -111,6 +140,8 @@ const KO = new RegExp(
     `(?<![\\d.:/])(?<d3>\\d{1,2})(?:일${KO_COUNT}${KO_WEEKDAY.replace('wa', 'wc').replace('wb', 'wd')}|${koShared(KO_COUNT)})`,
     '(?<![\\d/])(?<m4>1[0-2]|0?[1-9])/(?<d4>3[01]|[12]\\d|0?[1-9])(?![\\d/])',
     '(?<!\\d)(?<m5>1[0-2]|[1-9])월',
+    // "오월 이십오일"
+    `(?<![가-힣])(?<m6>${MONTHS_KO.join('|')}) ?(?<o1>삼십일?|이십[일이삼사오육칠팔구]?|십[일이삼사오육칠팔구]?|[일이삼사오육칠팔구])일${KO_LASTING}`,
   ].join('|'),
   'g'
 )
@@ -118,6 +149,8 @@ const KO_WEEKDAY_AFTER = new RegExp(`[은이] ([${WEEKDAYS_KO}])요일(?=이|인
 /** "금요일인 7월 2일". Not in "토요일과 일요일, 7월 3일과 4일". */
 const KO_WEEKDAY_BEFORE = new RegExp(`(?<![과와나,·~∼〜–-] ?)([${WEEKDAYS_KO}])요일(?:인|,)? $`)
 const KO_AFTER: ReadonlyArray<readonly [Slack, RegExp]> = [
+  ['dayBefore', /^(?:의)? ?(?:전날|하루 전)/],
+  ['dayAfter', /^(?:의)? ?(?:다음 ?날|하루 뒤)/],
   ['weekend', /^(?:이|가)? ?(?:있는 |낀 |든 |들어 있는 )?(?:그 )?주말/],
   ['week', /^(?:이|가)? ?(?:있는 |낀 |든 |들어 있는 )?(?:그 )?(?:주간|주(?=[에는가의, ]|$))/],
   ['near', /^ ?(?:무렵|쯤|즈음|경(?:에|이|부터|까지|[, .]|$)|께|전후|안팎|언저리|근처|앞뒤|정도)/],
@@ -145,17 +178,23 @@ const weekdayKo = (letter: string | undefined): number | null =>
 
 type Groups = Record<string, string | undefined>
 
+const numberOfMonth = (word: string): number =>
+  Number(word) || monthNumber(word) || MONTHS_KO.indexOf(word) + 1
+
 function base(found: RegExpExecArray, g: Groups): NamedDay | null {
-  const day = Number(g.isoDay ?? g.d1 ?? g.d2 ?? g.d3 ?? g.d4)
+  const inWords = g.o1 ?? g.o2 ?? g.o3
+  const day = inWords
+    ? ORDINALS.indexOf(inWords) + 1 || numberKo(inWords)
+    : Number(g.isoDay ?? g.d1 ?? g.d2 ?? g.d3 ?? g.d4)
   // "In March 40 people" is no date. A day that a month does not have is one, see ./check.
   if (!(day >= 1 && day <= 31)) return null
-  const word = g.m1 ?? g.m2
-  const year = g.isoYear ?? g.y1
+  const word = g.m1 ?? g.m2 ?? g.m6 ?? g.m7
+  const year = g.isoYear ?? g.y1 ?? g.y2
   return {
     at: found.index,
     end: found.index + found[0].length,
     words: found[0],
-    month: Number(g.isoMonth ?? g.m4) || (word ? Number(word) || monthNumber(word) : null),
+    month: Number(g.isoMonth ?? g.m4) || (word ? numberOfMonth(word) : null),
     day,
     year: year ? Number(year) : null,
     weekday: null,
@@ -169,7 +208,7 @@ function readEnglish(line: string): DaysOfLine {
   EN.lastIndex = 0
   for (let found = EN.exec(line); found; found = EN.exec(line)) {
     const g = found.groups as Groups
-    const word = g.m1 ?? g.m2 ?? g.m5
+    const word = g.m1 ?? g.m2 ?? g.m5 ?? g.m6 ?? g.m7
     if (word) out.months.push({ at: found.index, month: monthNumber(word) })
     if (g.m5 || (g.m4 && FRACTIONS.has(found[0]))) continue
     const day = base(found, g)
@@ -220,10 +259,10 @@ function readKorean(line: string): DaysOfLine {
   KO.lastIndex = 0
   for (let found = KO.exec(line); found; found = KO.exec(line)) {
     const g = found.groups as Groups
-    const word = g.m1 ?? g.m5
+    const word = g.m1 ?? g.m5 ?? g.m6
     const before = line.slice(Math.max(0, found.index - LOOK), found.index)
     if (KO_NO_DAY.test(before)) continue
-    if (word) out.months.push({ at: found.index, month: Number(word) })
+    if (word) out.months.push({ at: found.index, month: numberOfMonth(word) })
     if (g.m5 || (g.m4 && FRACTIONS.has(found[0]))) continue
     const day = base(found, g)
     if (!day || (g.d3 && KO_COUNT_BEFORE.test(before))) continue

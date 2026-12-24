@@ -11,8 +11,11 @@ const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const WEEKDAY_KO = ['일', '월', '화', '수', '목', '금', '토']
 const MONTH = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
 
-/** A mark: the date and whether its weekday is wanted. No text of the sheet holds these brackets. */
-const MARK = /⟦(\d{4}-\d{2}-\d{2})(w?)⟧/g
+/**
+ * A mark: the date, `w` when its weekday is wanted, `f` and `t` for the first and the last day of a stretch.
+ * No text of the sheet holds these brackets.
+ */
+const MARK = /⟦(\d{4}-\d{2}-\d{2})([wft]?)⟧/g
 
 export interface Pen {
   lang: AiLang
@@ -46,7 +49,7 @@ export function penOf(lang: AiLang, year: number): Pen {
       const from = s.from < `${year}-01-01` ? `${year}-01-01` : s.from
       const to = s.to > `${year}-12-31` ? `${year}-12-31` : s.to
       if (from === to) return short(from)
-      return l(`${short(from)} to ${short(to)}`, `${short(from)}~${short(to)}`)
+      return l(`⟦${from}f⟧ to ⟦${to}t⟧`, `⟦${from}f⟧~⟦${to}t⟧`)
     },
     about: (iso) =>
       l(
@@ -83,16 +86,20 @@ export interface Written {
   text: string
   days: string[]
   past: string[]
+  starts: string[]
+  ends: string[]
 }
 
 /** The lines as one text, with the days in it. */
 export function finish(lines: readonly string[], pen: Pen): Written {
   const seen = new Set<string>()
+  const edge = { f: new Set<string>(), t: new Set<string>() }
   const text = lines
     .join('\n')
-    .replace(MARK, (_, iso: string, weekday: string) => {
+    .replace(MARK, (_, iso: string, kind: string) => {
       seen.add(iso)
-      return written(iso, weekday === 'w', pen)
+      if (kind === 'f' || kind === 't') edge[kind].add(iso)
+      return written(iso, kind === 'w', pen)
     })
     // Sentences out of tables end with a full stop of their own.
     .replace(/\.(?:\s*\.)+/g, '.')
@@ -106,7 +113,13 @@ export function finish(lines: readonly string[], pen: Pen): Written {
     .trim()
   const inYear = (d: string) => d.startsWith(`${pen.year}-`)
   const all = [...seen].sort()
-  return { text: `${text}\n`, days: all.filter(inYear), past: all.filter((d) => !inYear(d)) }
+  return {
+    text: `${text}\n`,
+    days: all.filter(inYear),
+    past: all.filter((d) => !inYear(d)),
+    starts: [...edge.f].sort(),
+    ends: [...edge.t].sort(),
+  }
 }
 
 /** A headed part of the sheet: one fact in each line, empty ones left out. */
