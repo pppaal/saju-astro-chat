@@ -29,7 +29,7 @@ export const NEXT_STEPS: Record<
     href: '/calendar',
     en: {
       title: 'What about your own days?',
-      text: 'Your birth details turn this month into a calendar: your good days, your take-it-easy days, and the reason for each.',
+      text: 'Your birth details turn this month into a calendar: your good days, the days to take it easy, and the reason for each.',
       button: 'See your free calendar',
       note: 'No sign-in needed.',
     },

@@ -12,11 +12,14 @@ export interface SmartLinkProps {
   children: ReactNode
 }
 
+/** Fetched ahead, this page brings 93 KB of font rules from Google along, and most visitors never open it. */
+const HEAVY = '/integrated-report'
+
 /** Used by the other parts: next/link for our own pages, a plain link for everything else. */
 export function SmartLink({
   href,
   newTab = false,
-  prefetch,
+  prefetch = href === HEAVY ? false : undefined,
   onClick,
   className,
   children,

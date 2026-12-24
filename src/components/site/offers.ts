@@ -45,10 +45,12 @@ export function paidThings(locale: SiteLocale, { yearOpen }: Year) {
   const { small, large } = tarotReading
   return [
     {
+      href: '/destiny-counselor',
       label: ko ? '상담사에게 질문 하나' : 'A question to a counselor',
       price: credits(locale, counselorTurn),
     },
     {
+      href: '/tarot',
       label: ko ? '타로 리딩' : 'A tarot reading',
       price: ko ? `${small}~${large}크레딧` : `${small} or ${large} credits`,
     },
@@ -59,6 +61,7 @@ export function paidThings(locale: SiteLocale, { yearOpen }: Year) {
     ...(yearOpen
       ? [
           {
+            href: '/2027',
             label: ko ? '나의 2027 달력 전체' : 'Your whole 2027 calendar',
             price: credits(locale, yearReport),
           },

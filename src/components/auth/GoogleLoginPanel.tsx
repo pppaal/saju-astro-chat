@@ -329,7 +329,7 @@ export default function GoogleLoginPanel({
       </label>
 
       {missed && (
-        <p id="consent-warn" className={look.termsNote}>
+        <p id="consent-warn" role="alert" className={look.termsNote}>
           {isKo
             ? '계속하려면 위 약관 동의에 체크해 주세요.'
             : 'Please check the consent box above to continue.'}

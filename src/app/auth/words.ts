@@ -38,11 +38,11 @@ const PROBLEMS = {
   stopped: {
     en: {
       title: 'Sign-in didn’t finish',
-      text: 'You came back before Google was done, so you’re not signed in yet. You can try again.',
+      text: 'The last step between Google and us didn’t go through, so you’re not signed in yet. You can try again.',
     },
     ko: {
       title: '로그인이 끝나지 않았어요',
-      text: 'Google에서 마치기 전에 돌아와서 아직 로그인되지 않았어요. 다시 시도할 수 있어요.',
+      text: 'Google과 저희 사이의 마지막 단계가 끝나지 않아서 아직 로그인되지 않았어요. 다시 시도할 수 있어요.',
     },
   },
   otherWay: {
