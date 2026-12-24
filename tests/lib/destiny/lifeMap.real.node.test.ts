@@ -157,6 +157,19 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     expect(mapRow('2027 丁未 35 ')).not.toMatch(/combine|clash month|half-trine/)
   })
 
+  it('the printed year table stops at 90, but always keeps the next twelve years', async () => {
+    const rows = async (birthDate: string) => {
+      const map = await buildLifeMap({ ...MAYA, birthDate }, { now: NOW, sources: BOTH })
+      expect(map.years.at(-1)!.year).toBe(2056)
+      const lines = formatLifeMap(map, 'en')
+        .split('\n')
+        .filter((l) => /^\d{4} \S+ \d+ \(/.test(l))
+      return [lines[0].slice(0, 4), lines.at(-1)!.slice(0, 4)]
+    }
+    expect(await rows('1956-07-08')).toEqual(['2016', '2046'])
+    expect(await rows('1938-03-02')).toEqual(['2016', '2038'])
+  })
+
   it('birth time unknown: no houses (said so), no progressed Moon return; daeun and table still there', async () => {
     const map = await buildLifeMap(CHRIS, { now: NOW, sources: BOTH })
     expect(map.houses).toBe('time-unknown')

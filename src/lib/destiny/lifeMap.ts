@@ -398,6 +398,12 @@ export function houseNote(status: LifeHouseStatus, locale: Locale): string {
 }
 
 /**
+ * 해마다 표를 글로 적는 끝 — 만 90세. 일흔 살에게 백 살까지의 표는 읽히지 않는 글자 값이다. 고른 때가 보는
+ * 앞으로의 해(12년)는 나이와 상관없이 남기고, 더 먼 해를 물으면 그해 달마다 표가 따로 온다.
+ */
+const LAST_AGE_IN_TABLE = 90
+const ROWS_AT_ANY_AGE = 23
+/**
  * 평생 지도 → 상담 데이터 텍스트(계산된 사실만). 둘 다: '## LIFE MAP'(대운 + 마디) + '## YEAR TABLE'.
  * 사주만: 마디 없이. 점성만: '## LIFE MILESTONES' + 하우스만의 '## YEAR TABLE'(하우스를 못 실으면
  * 표 없음).
@@ -467,7 +473,8 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
     }
     const note = map.sources.astro ? houseNote(map.houses, locale) : ''
     if (note) out.push(note)
-    for (const y of map.years) {
+    for (const [i, y] of map.years.entries()) {
+      if (i >= ROWS_AT_ANY_AGE && y.age > LAST_AGE_IN_TABLE) break
       const age = ko ? `${y.age}세` : String(y.age)
       const h = housesText(y, locale)
       out.push(
