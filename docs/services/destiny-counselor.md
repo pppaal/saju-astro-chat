@@ -21,7 +21,33 @@ status: living
 - 클라/훅: [`src/components/destiny-map/`](../../src/components/destiny-map/) (`Chat.tsx`, `hooks/useChatApi.ts`)
 - 프롬프트: [`src/lib/prompts/destinyCounselorPrompt.ts`](../../src/lib/prompts/destinyCounselorPrompt.ts)
 
+## 누가 무엇을 하나
+
+- **코드**가 글자와 별자리 위치, 모든 날짜, 무엇이 돕고 무엇이 부담인지, 어느 해와 달이 좋고 힘든지를 계산한다.
+- **AI**는 그것이 묻는 사람에게 무슨 뜻인지를 읽는다. 자리와 날짜는 받은 것만 쓴다.
+- 눈 가린 비교 여덟 번에서 규칙과 자료 표가 길수록 답이 딱딱하고 서로 닮아졌다. 그래서 짧은 부탁과 짧은 사실표를
+  보낸다. 환경 변수 `COUNSELOR_FORM` 이 정한다: `sheet`(기본) 또는 `rules`(되돌리는 길,
+  [`counselorForm.ts`](../../src/lib/config/counselorForm.ts)).
+
+## 짧은 사실표 (기본)
+
+- 부탁: [`counselorFree.ts`](../../src/lib/prompts/counselorFree.ts). 자유로운 세 문단, 경우에 맞는 문장(두 사람, 한쪽
+  시스템만, 시간 미상), 안전 목록. 답에 흠이 보여도 줄을 더하지 않는다. 있는 말을 바꾸거나 사실표를 고친다. 글자 수는
+  [`counselorFree.test.ts`](../../tests/lib/prompts/counselorFree.test.ts)가 지킨다.
+- 사실표: [`counselorSheet.ts`](../../src/lib/destiny/counselorSheet.ts). 태어난 부분(글자, 행성, 모르는 것, 10년 단위,
+  세 해)과 오늘 부분(열세 달, 느린 행성, 고른 때, 명절). 한자와 전문 용어 없이 보통 말로 적고, 이름 · 나이 · 태어난 곳은 없다.
+  [`counselorSheet.real.node.test.ts`](../../tests/accuracy/counselorSheet.real.node.test.ts)가 사실표를 다시 읽어 따로
+  계산한 값과 견준다.
+- 저장: [`sheetStore.ts`](../../src/lib/destiny/sheetStore.ts). 태어난 부분 30일, 오늘 부분 하루, 한쪽을 계산하지 못한
+  사실표는 60초.
+- 다른 때를 물으면([`sheetExtras.ts`](../../src/lib/destiny/sheetExtras.ts)) 사실표에 없는 줄만 질문 앞에 붙인다: 그 달,
+  달마다 적은 한 해, 날은 두 달까지. 어떤 표가 필요한지는 두 모양이 같은 잣대로 정한다.
+- 이어지는 질문에는 앞에서 말한 날짜만 붙고 따로 쓰는 법은 없다. 대화 도중에 시스템을 바꾸면 범위 한 줄이 붙는다.
+
 ## 데이터 소스 & 답변 문체
+
+아래에서 자료 표, 규칙 글, 예시를 말하는 줄은 되돌리는 길(`COUNSELOR_FORM=rules`)의 이야기다. 소스 선택, 이전 턴,
+화면은 두 모양이 같다.
 
 - 소스 토글: 둘 다 / 사주만 / 점성만 (`sources {saju, astro}`). 선택 안 한 시스템의 데이터는
   컨텍스트에서 통째로 빠지고, 시스템 프롬프트(`buildDestinyCounselorPrompt(lang, sources)`)도

@@ -90,7 +90,8 @@ locale, displayTz?): Promise<{ stable, daily }>` assembles the natal
 
 - `src/lib/prompts/destinyCounselorPrompt.ts` -> `buildDestinyCounselorPrompt(lang)`.
 - `src/lib/prompts/compatibilityCounselorPrompt.ts` -> `buildCompatibilityCounselorPrompt(lang)`.
-- `src/lib/prompts/counselorRules.ts` -> the one short rule text both counselors speak by.
+- `src/lib/prompts/counselorFree.ts` -> the short instruction both counselors speak by
+  (`counselorRules.ts` with `COUNSELOR_FORM=rules`).
 
 ## Service Wiring
 

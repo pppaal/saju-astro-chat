@@ -52,11 +52,15 @@ Main entry points:
 - Astrology core: natal chart, transits, returns, progressions, timing windows.
 - Facts + cross layer: turn both cores into structured, deterministic facts and
   fuse them into shared meanings (`SAJU_ASTRO_MAPPINGS`).
-- Calendar / counselor / compatibility / report: presentation only. They format,
-  shape tone, and (for conversational surfaces) hand the facts to Claude for prose.
+- Calendar / compatibility report / report: presentation only. They format the facts
+  and shape the tone.
+- The two counselors: the code computes every placement and date, what helps or
+  weighs on a person, and which years and months are good or hard. It writes that
+  down as a short sheet. Claude takes placements and dates only from the sheet and
+  reads what they mean for the person who asks.
 
-This split keeps surfaces from re-judging the same input differently: the same
-birth data yields the same deterministic facts everywhere.
+This split keeps surfaces from judging the same input differently: the same
+birth data yields the same facts, dates and picks everywhere.
 
 ## Product Surfaces
 
@@ -76,15 +80,19 @@ tiers). There is no dedicated `/api/calendar` route.
 - Session persistence: `src/app/api/counselor/session/{save,load,list}/route.ts`
 - Prompt: `src/lib/prompts/destinyCounselorPrompt.ts` (`buildDestinyCounselorPrompt`)
 
-The counselor builds (and caches) a stable + daily context via
-`ensureCounselorContext`, assembles the system prompt, then streams Claude over
-SSE. Billed per message; failed/empty streams auto-refund the charged credit.
+The counselor builds (and caches) a short sheet of exact facts in two parts, birth
+and today (`src/lib/destiny/counselorSheet.ts`, reached through
+`ensureCounselorContext`), puts a short instruction in front of it
+(`src/lib/prompts/counselorFree.ts`), then streams Claude over SSE.
+`COUNSELOR_FORM=rules` goes back to the long rules and data tables. Billed per message; failed/empty streams auto-refund the charged credit.
 
 ### Compatibility counselor
 
 - API route: `src/app/api/compatibility/counselor/route.ts` (POST, SSE)
 - Result recovery: `src/app/api/compatibility/counselor/result/route.ts` (GET)
-- Builders: `compatSajuFacts.ts`, `compatAstroFacts.ts`, `compatReport.ts`
+- Sheet for the counselor: `src/lib/compatibility/coupleSheet.ts`, stored by
+  `coupleSheetStore.ts`
+- Builders of the free report: `compatSajuFacts.ts`, `compatAstroFacts.ts`, `compatReport.ts`
 - Prompt: `src/lib/prompts/compatibilityCounselorPrompt.ts`
 
 ### Tarot

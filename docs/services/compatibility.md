@@ -17,6 +17,13 @@ status: living
 ## 구현
 
 - 라우트: [`src/app/api/compatibility/counselor/route.ts`](../../src/app/api/compatibility/counselor/route.ts)
+- **누가 무엇을 하나**: 코드가 두 사람의 글자와 별자리 위치, 모든 날짜, 두 사람 사이에서 돕는 것과 부딪히는 것, 좋은
+  때와 힘든 때를 계산하고, AI는 그것이 묻는 사람에게 무슨 뜻인지를 읽는다
+- 짧은 사실표(기본, `COUNSELOR_FORM=sheet`): [`coupleSheet.ts`](../../src/lib/compatibility/coupleSheet.ts)가 쓰고
+  [`coupleSheetStore.ts`](../../src/lib/compatibility/coupleSheetStore.ts)가 이름 없이 저장한다(이름은 꺼낸 뒤에 채운다).
+  다른 때를 물으면 두 사람을 한 줄에 적은 줄만 덧붙인다. 친구 · 가족 · 동료 사이이거나 만 18세 미만이 있으면 사랑과
+  결혼의 줄이 없다. 부탁은 [[destiny-counselor|운명 상담사]]와 같은 글이고, 상대가 무서운 경우와 헤어짐에 대한 한 줄이
+  더 있다. 아래 표와 '계산이 고른 때' 블록은 되돌리는 길(`rules`)의 것이다. 고르는 셈은 두 모양이 같다
 - 사주 cross 포맷: `sajuSynastryFormatter` · 점성: `synastry.ts` / `compositeChartFormatter`
 - 개인 사주 facts 재사용: `collectSajuFacts` ([[destiny-counselor|운명 상담사]]와 SSOT 공유)
 - 커플 표(해마다 · 연애의 해 · 달마다): `coupleTimeline.ts` — 사실만 적고 판정은 없다
