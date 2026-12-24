@@ -2,7 +2,8 @@
  * The picture for a friend: the drawing and one question. It is drawn on the reader's own device, and
  * nothing that says whose it is can get in: this file is given the drawing, the line and the site's name.
  */
-import { INK, PAPER, PAPER_SHADE } from '@/lib/social/cardDesign/ink/tokens'
+import { INK, PAPER, PAPER_SHADE, SEAL } from '@/lib/social/cardDesign/ink/tokens'
+import { groundOf, standsAtTheRight, type GroundEdge } from './drawingGround'
 import { FACE_ART_SIZE, topArtLayers, type Drawn } from './faceArt'
 
 /**
@@ -76,7 +77,23 @@ export async function drawSharePicture(
   pen.fillRect(0, 0, width, height)
   pen.fillStyle = PAPER_SHADE
   pen.fillRect(0, 0, width, BAND)
-  for (const image of layers) pen.drawImage(image, MARGIN, BAND - ART_HEIGHT, ART_WIDTH, ART_HEIGHT)
+  const artTop = BAND - ART_HEIGHT
+  const artLeft = standsAtTheRight(art) ? width - ART_WIDTH : MARGIN
+  const ground = groundOf(art)
+  if (ground) {
+    const side = ({ line, red }: GroundEdge, x: number) => {
+      const [lineTop, redTop] = [line, red].map(
+        (y) => artTop + (y * ART_HEIGHT) / FACE_ART_SIZE.height
+      )
+      pen.fillStyle = INK
+      pen.fillRect(x, lineTop, width / 2, BAND - lineTop)
+      pen.fillStyle = SEAL
+      pen.fillRect(x, redTop, width / 2, BAND - redTop)
+    }
+    side(ground.left, 0)
+    side(ground.right, width / 2)
+  }
+  for (const image of layers) pen.drawImage(image, artLeft, artTop, ART_WIDTH, ART_HEIGHT)
   pen.globalCompositeOperation = 'multiply'
   pen.fillStyle = DRAWING_TINT
   pen.fillRect(0, 0, width, BAND)
