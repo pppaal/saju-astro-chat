@@ -96,7 +96,7 @@ A Chiron → B 8H
 [C] Sun [conjunction] ~Mercury 3.6°
 [C] ~Venus [trine] Mars 4.0°
 # A birth time unknown.
-== Timing (one clock: America/Los_Angeles; today 2026-12-06) ==
+== Timing (one clock: America/Los_Angeles; today 2026-12-06 Sun) ==
 daeun: A 28~37 壬午 from 2023-03-10 · next 癸未 from 2033-03-10 | B 25~34 庚戌 from 2017-07-21 · next 辛亥 from 2027-07-21 | A×B daeun: 午戌 half-trine
 annual 2026 丙午 from 2026-02-03 · next 2027 丁未 from 2027-02-03
   丙午 A (Seven Killings/Direct Officer = Officer-Killings Mix): 午卯 break month · 午子 clash day · daeun 壬午: 丙壬 clash, 午午 punishment,same branch | B (Indirect Resource/Direct Resource): 丙壬 clash year · 午未 union month · 午戌 half-trine day (寅 absent) · 丙辛 combine hour · daeun 庚戌: 午戌 half-trine

@@ -116,6 +116,9 @@ the same engine output; a wording change in `periodFacts.ts` changes both.
 | v3      | The raw `months ahead` rows are replaced by `== COUPLE MONTHS (decided in code) ==` at the end of the Timing text: next 12 months, each person's engine verdict, a couple tag (both+, A-, B-, both-, mixed), what the month branch does to each spouse seat, pair trine / pair tie shaken, commit months, and code summary runs.                                                                                                                                                                             |
 | v4      | Facts only: `== COUPLE MONTHS ==` drops the couple tag and the code summary runs for one part per person (ten gods, the element the month brings with its role in that person's chart, natal relations, love signs, the slow planets exact that month) and neutral `at a glance` lines; the ten-year cycle line shows the same precise turn dates as the destiny counselor. The key says whether love signs are shown (`l1`/`l0`), because the same two people can be asked about as partners or as friends. |
 
+In the same unreleased `v8` (one bump per release) the first line of the Timing block names the weekday of
+today (`today 2026-12-06 Sun`, `오늘 2026-12-06 일요일`): an answer ends with one thing for this week and its day.
+
 `COMPAT_YEARS_FORMAT_VERSION` starts at `v1` (facts only: both people's ten-year cycles, one row per
 year from ten back to thirty ahead, and the ranked love years). Before that the block was built on every turn.
 Since `v6` it also ends with `== PICKED BY THE CALCULATION ==` (`couplePickedTimes.ts`); the two tables before it

@@ -448,7 +448,7 @@ describe('立春 날 세운 — 궁합은 보는 사람 시계, 운명상담사�
   it('LA 에서 보는 전날 2/2 21:00 — 궁합(LA 2/2)은 아직 乙巳, 운명(출생 tz 뉴욕 2/3 = 立春 날)은 丙午; 각자 시계를 밝힌다', async () => {
     const r = await bothAt('2026-02-03T05:00:00Z', 'America/Los_Angeles')
     expect(r.compat).toBe('2025 乙巳')
-    expect(r.compatClock).toBe('one clock: America/Los_Angeles; today 2026-02-02')
+    expect(r.compatClock).toBe('one clock: America/Los_Angeles; today 2026-02-02 Mon')
     // 운명상담사의 날짜 기준은 A 의 출생 tz 하나 — 같은 순간 뉴욕은 2/3(立春 날)이라 새 세운.
     expect(r.destiny).toBe('2026 丙午')
     expect(r.destinyHeader).toBe(
@@ -525,8 +525,8 @@ describe('compat counselor route — context comes from buildCompatCounselorCont
         expect(ctx.endsWith(`\n${built.timing}`)).toBe(true)
         expect(built.timing.split('\n')[0]).toBe(
           lang === 'en'
-            ? '== Timing (one clock: America/Los_Angeles; today 2026-12-06) =='
-            : '== 시기 (기준 시계 하나: America/Los_Angeles; 오늘 2026-12-06) =='
+            ? '== Timing (one clock: America/Los_Angeles; today 2026-12-06 Sun) =='
+            : '== 시기 (기준 시계 하나: America/Los_Angeles; 오늘 2026-12-06 일요일) =='
         )
         // 시간 미상 B — 참여자 줄은 00:00 이 아니라 'time unknown'.
         expect(ctx).toMatch(

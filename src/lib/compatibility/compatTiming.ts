@@ -19,7 +19,7 @@ import type { Chart, PlanetBase } from '@/lib/astrology/foundation/types'
 import type { SajuFacts } from '@/lib/destiny/sajuFacts'
 import { daeunWindows, yearWindows, type PeriodWindow } from '@/lib/calendar-engine/periodPillars'
 import { detectLuckRelationsAll, type NatalStemBranchPillars } from '@/lib/saju/currentUnse'
-import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
+import { addDaysYmd, weekdayOf, ymdInTz } from '@/lib/destiny/fullDate'
 import { currentDaeunFrom, nextDaeunFrom, preciseDaeunDate } from '@/lib/destiny/daeunDates'
 import { formatRelationTokens, noRelationLabel, tenGodsPair } from '@/lib/destiny/relationTokens'
 import { monthRelations, monthTimelineWindows } from '@/lib/destiny/monthTimeline'
@@ -258,10 +258,12 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
         `; late December: "this year" in a question usually means the coming one`
       )
     : ''
+  // 요일까지 적는다 — 답은 이번 주에 할 일과 그 요일로 끝나는데, 커플 자료에는 요일이 여기밖에 없다.
+  const day = weekdayOf(today, lang)
   const out: string[] = [
     L(
-      `== 시기 (기준 시계 하나: ${tz}; 오늘 ${today}${yearNote}) ==`,
-      `== Timing (one clock: ${tz}; today ${today}${yearNote}) ==`
+      `== 시기 (기준 시계 하나: ${tz}; 오늘 ${today} ${day}요일${yearNote}) ==`,
+      `== Timing (one clock: ${tz}; today ${today} ${day}${yearNote}) ==`
     ),
   ]
 

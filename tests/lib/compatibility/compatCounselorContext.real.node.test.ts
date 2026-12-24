@@ -177,7 +177,7 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     const en = await build(pair, 'en', now)
     // 12월 하순엔 머리줄이 '올해'가 어느 해인지도 말한다(12월 초의 머리줄엔 없다 — 아래 P2).
     expect(en.timing.split('\n')[0]).toMatch(
-      /; today 2026-12-26; late December: "this year" in a question usually means the coming one\) ==$/
+      /; today 2026-12-26 Sat; late December: "this year" in a question usually means the coming one\) ==$/
     )
     expect(en.timing).toContain(
       'daeun: A 21~30 乙未 from around 2016-12-03 · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; it already counts in part) | B '
@@ -185,7 +185,7 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(en.stable).toMatch(/^A 31~40 2026-12-03~2036-12-02 丙申 /m)
     const ko = await build(pair, 'ko', now)
     expect(ko.timing.split('\n')[0]).toMatch(
-      /; 오늘 2026-12-26; 연말: 질문의 '올해'는 대개 다가오는 해\) ==$/
+      /; 오늘 2026-12-26 토요일; 연말: 질문의 '올해'는 대개 다가오는 해\) ==$/
     )
     expect(ko.timing).toContain(
       '다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 대운도 함께 봄) | B '
@@ -196,7 +196,7 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
   it('P2 C2–C7: one-clock Timing rows with full dates', async () => {
     const { timing } = await build(P2)
     const lines = timing.split('\n')
-    expect(lines[0]).toBe('== Timing (one clock: America/Los_Angeles; today 2026-12-06) ==')
+    expect(lines[0]).toBe('== Timing (one clock: America/Los_Angeles; today 2026-12-06 Sun) ==')
     // 바뀌는 날은 생일이 아니라 정밀 순간의 날짜 — 커플 해마다의 대운 줄·운명 상담사와 같은 날.
     expect(timing).toContain(
       'daeun: A 28~37 壬午 from around 2023-08-30 · next 癸未 from around 2033-08-29 | B 25~34 庚戌 from around 2018-01-18 · next 辛亥 from around 2028-01-19 | A×B daeun: 午戌 half-trine'
@@ -251,7 +251,7 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     )
     // '~'(시간 미상 범위 표시)가 없다 — 커플 표와 고른 때의 'A~B' 구간 표기는 빼고 본다.
     expect(stripCoupleTables(stripPicked(stable))).not.toContain('~')
-    expect(timing.split('\n')[0]).toBe('== Timing (one clock: Asia/Seoul; today 2026-12-07) ==')
+    expect(timing.split('\n')[0]).toBe('== Timing (one clock: Asia/Seoul; today 2026-12-07 Mon) ==')
     expect(timing).toContain('month 庚子 from 2026-12-07 (began today) · next 辛丑 from 2027-01-05')
     expect(timing).toMatch(/^ {2}2027-02-07 annular solar Aquarius 17°: /m)
   })
