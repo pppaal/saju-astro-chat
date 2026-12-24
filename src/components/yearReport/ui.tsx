@@ -3,8 +3,9 @@
 /* 신년 리포트 v3 — 작은 공용 조각: 아이콘 · 날짜 타일 · 태그 · Why 접기 · 달력에 넣기 버튼 ·
    작은 달력 · 범례 · 윗줄. 화면 모델(calendarViewTypes)만 읽는다. */
 
-import type { ReactNode } from 'react'
-import Link from 'next/link'
+import type { ComponentProps, ReactNode } from 'react'
+import { Button, ButtonLink, buttonLook } from '@/components/site/Button'
+import { PlusMark } from '@/components/site/icons'
 import { buildIcs, googleCalendarUrl, type IcsEvent } from '@/lib/destiny/yearReport/ics'
 import type { ViewLang, ViewMonth, ViewTile } from '@/lib/destiny/yearReport/calendarViewTypes'
 import styles from './yearCalendar.module.css'
@@ -90,72 +91,43 @@ export function sealFor(lang: ViewLang, seal: [string, string], year: number): [
   return [y.slice(0, 2), y.slice(2)]
 }
 
-// ── 아이콘 ──
+// ── 펜 자국 ──  사이트 것(components/site/icons)과 달력 것(calendar/fortune/icons)과 같은 획.
 
-const svg = {
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 2,
-  strokeLinecap: 'round' as const,
-  strokeLinejoin: 'round' as const,
-  'aria-hidden': true,
-  viewBox: '0 0 24 24',
-}
+const MARKS = {
+  add: 'M4 6.2c5.3-.5 10.7-.2 16.1-.1.2 4.6.2 9.3-.1 14-5.3.4-10.7.3-15.9.1-.3-4.7-.2-9.3-.1-14zM8.2 3.4l-.1 4.4M16 3.3l.1 4.4M12.1 10.2c-.2 2.2.1 4.6 0 6.8M8.6 13.7c2.3-.2 4.6.1 6.9-.1',
+  picture:
+    'M4 5.2c5.3-.5 10.7-.3 16-.1.3 4.6.2 9.2-.1 13.8-5.3.4-10.6.3-15.8.1-.3-4.6-.3-9.2-.1-13.8zM4.3 15.6c1.7-1.6 3.3-3.2 4.9-4.9 1.5 1.3 2.8 2.7 4.1 4.1 1-.8 1.8-1.7 2.7-2.6 1.4 1.4 2.7 2.8 4 4.2',
+  left: 'M15.1 5.1c-1.9 2.5-4.1 4.8-6.8 7 2.8 2.1 5 4.3 7.1 6.8',
+  to: 'M4.2 12.2c5-.4 10-.4 15.3-.1M14.4 7.4c1.6 1.8 3.2 3.3 5.2 4.7-1.9 1.4-3.6 3-5 4.9',
+  right: 'M8.9 5.1c1.9 2.5 4.1 4.8 6.8 7-2.8 2.1-5 4.3-7.1 6.8',
+} as const
 
-export const IconPlus = () => (
-  <svg {...svg}>
-    <rect x="3.5" y="5" width="17" height="15" rx="3" />
-    <path d="M8 3v4M16 3v4M3.5 10h17M12 13v5M9.5 15.5h5" />
-  </svg>
-)
-export const IconChev = () => (
-  <svg {...svg} width="20" height="20">
-    <path d="m9 6 6 6-6 6" />
-  </svg>
-)
-export const IconLeft = () => (
-  <svg {...svg}>
-    <path d="m15 6-6 6 6 6" />
-  </svg>
-)
-export const IconRight = () => (
-  <svg {...svg}>
-    <path d="m9 6 6 6-6 6" />
-  </svg>
-)
-export const IconDown = () => (
-  <svg {...svg}>
-    <path d="m6 9 6 6 6-6" />
-  </svg>
-)
-export const IconX = () => (
-  <svg {...svg} width="22" height="22">
-    <path d="M6 6l12 12M18 6 6 18" />
-  </svg>
-)
-export const IconCheck = () => (
-  <svg {...svg} strokeWidth={2.4}>
-    <path d="m5 12.5 4.5 4.5L19 7.5" />
-  </svg>
-)
-export const IconLogo = () => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <rect
-      x="3"
-      y="4.5"
-      width="18"
-      height="16"
-      rx="4"
+export function PenMark({ id, className }: { id: keyof typeof MARKS; className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
-    />
-    <path d="M8 3v3.5M16 3v3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    <circle cx="12" cy="13.5" r="2.6" fill="#C8352B" />
-  </svg>
-)
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={MARKS[id]} />
+    </svg>
+  )
+}
 
 // ── 조각 ──
+
+/** 버튼처럼 보이지 않지만 누를 수 있는 것 — 달 · 날 · 줄 · 글 속 낱말. 버튼은 components/site/Button. */
+export function Press({ className, ...rest }: ComponentProps<'button'>) {
+  return <button {...rest} type="button" className={cx(styles.press, className)} />
+}
 
 export function DateTile({ tile }: { tile: ViewTile }) {
   return (
@@ -197,7 +169,7 @@ export function WhyFold({
     <details className={styles.why} open={open}>
       <summary>
         {summary}
-        <IconDown />
+        <PlusMark />
       </summary>
       <div className={styles.whyrows}>
         {rows.map((r) => (
@@ -241,32 +213,28 @@ export function AddButtons({
   stamp: string
   href?: string | null
 }) {
+  const local = (
+    <>
+      <PenMark id="add" className={styles.mark} />
+      Apple / Outlook
+    </>
+  )
   return (
     <div className={styles.adds}>
       {href ? (
-        <a className={styles.btn} href={href}>
-          <IconPlus />
-          Apple / Outlook
+        // 파일을 받는 서버 주소 — 앱 안 이동(next/link)이 아니라 보통 링크.
+        <a className={buttonLook({ kind: 'second', compact: true })} href={href}>
+          {local}
         </a>
       ) : (
-        <button
-          type="button"
-          className={styles.btn}
-          onClick={() => downloadIcs([ev], stamp, ev.file)}
-        >
-          <IconPlus />
-          Apple / Outlook
-        </button>
+        <Button kind="second" compact onClick={() => downloadIcs([ev], stamp, ev.file)}>
+          {local}
+        </Button>
       )}
-      <a
-        className={styles.btn}
-        target="_blank"
-        rel="noopener noreferrer"
-        href={googleCalendarUrl(ev)}
-      >
-        <IconPlus />
+      <ButtonLink kind="second" compact newTab href={googleCalendarUrl(ev)}>
+        <PenMark id="add" className={styles.mark} />
         Google
-      </a>
+      </ButtonLink>
     </div>
   )
 }
@@ -335,14 +303,13 @@ export function MiniMonth({
   )
   if (!onOpen) return <div className={styles.mini}>{inner}</div>
   return (
-    <button
-      type="button"
+    <Press
       className={styles.mini}
       onClick={() => onOpen(month.key)}
       aria-label={openLabel ?? `${month.name} ${month.year}`}
     >
       {inner}
-    </button>
+    </Press>
   )
 }
 
@@ -381,18 +348,20 @@ export function Legend({ lang }: { lang: ViewLang }) {
   )
 }
 
-/** 윗줄 — 홈으로 가는 이름표 + "Your 2027 · Central time". */
-export function Topbar({ lang, year, tzName }: { lang: ViewLang; year: number; tzName?: string }) {
+/** 윗줄 — "Your 2027 · Central time". 머리말과 이름표는 이 화면을 싼 SitePage 가 그린다. */
+export function WhoseYear({
+  lang,
+  year,
+  tzName,
+}: {
+  lang: ViewLang
+  year: number
+  tzName?: string
+}) {
   return (
-    <header className={styles.topbar}>
-      <Link className={styles.brand} href="/">
-        <IconLogo />
-        DestinyPal
-      </Link>
-      <span className={styles.who}>
-        <b>{pick(lang, `나의 ${year}`, `Your ${year}`)}</b>
-        {tzName ? ` · ${tzName}` : ''}
-      </span>
-    </header>
+    <p className={styles.who}>
+      <b>{pick(lang, `나의 ${year}`, `Your ${year}`)}</b>
+      {tzName ? ` · ${tzName}` : ''}
+    </p>
   )
 }

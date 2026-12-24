@@ -1,4 +1,4 @@
-/* 가져갈 한 줄 — 어두운 카드, 칩마다 구간 날짜(또렷 = 보라, 섞임 = 연보라). */
+/* 가져갈 한 줄 — 칩마다 구간 날짜(또렷 = 진한 파랑, 섞임 = 줄무늬). */
 
 import type { ViewLang, YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { pick } from './ui'
@@ -31,12 +31,12 @@ export default function CarryCard({
         <p>
           {tones.size > 1
             ? L(
-                '보라색 칩은 또렷한 구간, 연보라색 칩은 섞인 구간이에요.',
-                'Violet chips are clear stretches; lilac ones are mixed.'
+                '진한 파란색은 또렷한 구간, 줄무늬는 섞인 구간이에요.',
+                'Dark blue marks clear stretches; stripes mark mixed ones.'
               )
             : tones.has('clear')
-              ? L('보라색 칩은 또렷한 구간이에요.', 'Violet chips are clear stretches.')
-              : L('연보라색 칩은 섞인 구간이에요.', 'Lilac chips are mixed stretches.')}
+              ? L('진한 파란색은 또렷한 구간이에요.', 'Dark blue marks clear stretches.')
+              : L('줄무늬는 섞인 구간이에요.', 'Stripes mark mixed stretches.')}
         </p>
       ) : null}
     </section>

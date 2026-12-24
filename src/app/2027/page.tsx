@@ -14,6 +14,8 @@ import { notFound } from 'next/navigation'
 import { generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import YearPreview from '@/components/yearReport/YearPreview'
 import styles from '@/components/yearReport/yearCalendar.module.css'
+import { ButtonLink } from '@/components/site/Button'
+import { SitePage } from '@/components/site/SitePage'
 import BirthRequiredFallback from '../calendar/birth-required'
 import { hasBirthQuery } from '../calendar/birthPageMeta'
 import {
@@ -89,20 +91,26 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
   // 먼저 보여 주고 버튼으로 폼을 연다. 닫으면 이 화면에 남는다(FX-07).
   if (data.kind === 'gate') {
     return (
-      <YearLanding
-        lang={data.lang}
-        year={YEAR_REPORT_TARGET_YEAR}
-        price={YEAR_REPORT_PRICE_CREDITS}
-        signedIn={data.signedIn}
-        newYear={await landingNewYear(data.lang)}
-      />
+      <SitePage locale={data.lang} action={null}>
+        <YearLanding
+          lang={data.lang}
+          year={YEAR_REPORT_TARGET_YEAR}
+          price={YEAR_REPORT_PRICE_CREDITS}
+          signedIn={data.signedIn}
+          newYear={await landingNewYear(data.lang)}
+        />
+      </SitePage>
     )
   }
   if (data.kind === 'need-tz') {
     return (
-      <Suspense fallback={null}>
-        <ViewerTzBridge lang={data.lang} />
-      </Suspense>
+      <SitePage locale={data.lang} action={null}>
+        <div className={styles.opening}>
+          <Suspense fallback={null}>
+            <ViewerTzBridge lang={data.lang} />
+          </Suspense>
+        </div>
+      </SitePage>
     )
   }
   if (data.kind === 'rate-limited') {
@@ -111,13 +119,15 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
   // 계산 실패 — 같은 안내에 '다시 시도'와 '생년 정보 고치기'를 단다(예전엔 문장 하나뿐).
   if (data.kind === 'error') {
     return (
-      <YearLanding
-        lang={data.lang}
-        year={YEAR_REPORT_TARGET_YEAR}
-        price={YEAR_REPORT_PRICE_CREDITS}
-        signedIn={data.signedIn}
-        mode="error"
-      />
+      <SitePage locale={data.lang} action={null}>
+        <YearLanding
+          lang={data.lang}
+          year={YEAR_REPORT_TARGET_YEAR}
+          price={YEAR_REPORT_PRICE_CREDITS}
+          signedIn={data.signedIn}
+          mode="error"
+        />
+      </SitePage>
     )
   }
 
@@ -134,9 +144,11 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
           `You already have your ${year} calendar for this birth profile`
         )}
       </h2>
-      <Link href={`/year-report/${data.owned.reportId}`} className={styles.payBtn}>
-        {L(`내 ${year} 달력 열기`, `Open your ${year} calendar`)}
-      </Link>
+      <div className={styles.payOpen}>
+        <ButtonLink wide href={`/year-report/${data.owned.reportId}`}>
+          {L(`내 ${year} 달력 열기`, `Open your ${year} calendar`)}
+        </ButtonLink>
+      </div>
     </section>
   ) : (
     <UnlockYearReport
@@ -151,7 +163,7 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
   )
   const ownedNote =
     !data.owned.reportId && data.owned.hasAny ? (
-      <p className={styles.fine} style={{ marginTop: 40 }}>
+      <p className={styles.fineGap}>
         <Link href="/year-report">
           {L(`계정에 보관된 ${year} 달력 보기`, `See the ${year} calendars saved to your account`)}
         </Link>
@@ -159,12 +171,14 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
     ) : null
 
   return (
-    <YearPreview
-      view={preview}
-      tz={data.tz}
-      serverToday={data.serverToday}
-      pay={pay}
-      ownedNote={ownedNote}
-    />
+    <SitePage locale={lang} action={null}>
+      <YearPreview
+        view={preview}
+        tz={data.tz}
+        serverToday={data.serverToday}
+        pay={pay}
+        ownedNote={ownedNote}
+      />
+    </SitePage>
   )
 }

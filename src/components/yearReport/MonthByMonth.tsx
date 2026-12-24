@@ -12,7 +12,7 @@ import {
   type YearCalendarView,
 } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { MONTHS_ID, useYearCalendar } from './YearCalendarContext'
-import { DateTile, IconChev, IconLeft, IconRight, Pill, cx, pick } from './ui'
+import { DateTile, PenMark, Pill, Press, cx, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
 const WEEK = {
@@ -54,16 +54,16 @@ export default function MonthByMonth({
       </p>
       <div className={styles.mchips} role="tablist" ref={chipsRef} aria-label={L('달', 'Months')}>
         {view.months.map((m) => (
-          <button
+          <Press
             key={m.key}
-            type="button"
+            className={styles.mchip}
             role="tab"
             aria-selected={m.key === cur.key}
             aria-controls="yr-mpanel"
             onClick={() => setMonth(m.key)}
           >
             {m.chip}
-          </button>
+          </Press>
         ))}
       </div>
       <MonthPanel m={cur} lang={lang} today={today} onGo={setMonth} />
@@ -106,24 +106,22 @@ function MonthPanel({
           {m.name} <span>{m.year}</span>
         </h3>
         <div className={styles.mpNav}>
-          <button
-            type="button"
+          <Press
             className={styles.iconbtn}
             disabled={!m.prev}
             onClick={() => m.prev && onGo(m.prev)}
             aria-label={L('이전 달', 'Previous month')}
           >
-            <IconLeft />
-          </button>
-          <button
-            type="button"
+            <PenMark id="left" />
+          </Press>
+          <Press
             className={styles.iconbtn}
             disabled={!m.next}
             onClick={() => m.next && onGo(m.next)}
             aria-label={L('다음 달', 'Next month')}
           >
-            <IconRight />
-          </button>
+            <PenMark id="right" />
+          </Press>
         </div>
       </div>
       {m.line ? <p className={styles.mpLine}>{m.line}</p> : null}
@@ -188,8 +186,7 @@ function Cell({ c, today }: { c: ViewCell; today: string }) {
   )
   if (c.ref)
     return (
-      <button
-        type="button"
+      <Press
         className={cls}
         data-iso={c.date}
         aria-label={c.label ?? undefined}
@@ -197,7 +194,7 @@ function Cell({ c, today }: { c: ViewCell; today: string }) {
       >
         <span className={styles.n}>{c.day}</span>
         <span className={styles.dot} />
-      </button>
+      </Press>
     )
   return (
     <div className={cls} data-iso={c.date}>
@@ -210,16 +207,16 @@ function Item({ it }: { it: ViewMonth['items'][number] }) {
   const { openDay } = useYearCalendar()
   if (it.kind === 'day')
     return (
-      <button type="button" className={styles.item} onClick={() => openDay(it.ref)}>
+      <Press className={styles.item} onClick={() => openDay(it.ref)}>
         <DateTile tile={it.tile} />
         <span>
           <span className={styles.t}>{it.title}</span>
           <span className={styles.itemLine}>{it.line}</span>
         </span>
         <span className={styles.go}>
-          <IconChev />
+          <PenMark id="right" />
         </span>
-      </button>
+      </Press>
     )
   return (
     <a className={styles.item} href={`#${it.anchor}`}>
@@ -234,7 +231,7 @@ function Item({ it }: { it: ViewMonth['items'][number] }) {
         <span className={styles.t}>{it.title}</span>
       </span>
       <span className={styles.go}>
-        <IconChev />
+        <PenMark id="right" />
       </span>
     </a>
   )

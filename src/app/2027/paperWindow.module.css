@@ -1,0 +1,136 @@
+/* The shared birthday window (BirthInfoModal) on paper, for /2027 only. The window belongs to other pages
+   too and is still drawn in the old look there, so this dresses it from outside: fields and buttons as in
+   components/site, nothing about what it does. Take this file out when the window itself is on paper. */
+
+.paper {
+  color: var(--site-ink-2);
+  font:
+    400 1rem / 1.45 var(--font-site-text, system-ui),
+    sans-serif;
+}
+
+.paper [class*='modalOverlay'] {
+  background: var(--site-shade);
+}
+
+.paper [class*='modalCard'] {
+  max-width: 27rem;
+  max-height: calc(100dvh - 1.5rem);
+  padding: clamp(18px, 5vw, 26px);
+  overflow-y: auto;
+  border: 2px solid var(--site-ink);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  box-shadow: none;
+}
+
+.paper [class*='modalTitle'] {
+  color: var(--site-ink);
+  font:
+    500 1.625rem / 1.16 var(--font-site-headline, Georgia),
+    serif;
+  letter-spacing: -0.012em;
+}
+
+.paper [class*='modalSubtitle'],
+.paper [class*='modalNotice'],
+.paper [class*='modalLabel'],
+.paper label {
+  color: var(--site-ink-2);
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+
+.paper [class*='modalLabel'] {
+  color: var(--site-ink);
+  font-weight: 500;
+}
+
+.paper [class*='modalNotice'] {
+  padding: 0 0 0 var(--site-gap-3);
+  border: 0;
+  border-left: 2px solid var(--site-seal);
+  border-radius: 0;
+  background: none;
+}
+
+.paper [class*='modalInput'] {
+  min-height: 50px;
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background-color: var(--site-paper);
+  color: var(--site-ink);
+}
+
+.paper [class*='modalInput']::placeholder {
+  color: var(--site-ink-3);
+}
+
+.paper :focus-visible {
+  outline: 3px solid var(--site-seal);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+.paper [class*='modalActions'] {
+  flex-wrap: wrap;
+}
+
+.paper [class*='modalSave'],
+.paper [class*='modalCancel'],
+.paper [class*='modalDelete'],
+.paper [class*='modalLoadButton'] {
+  min-height: 50px;
+  border: 2px solid var(--site-ink);
+  border-radius: var(--site-corner);
+  background: none;
+  color: var(--site-ink);
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.paper [class*='modalCancel'] {
+  flex: 1 1 auto;
+}
+
+.paper [class*='modalSave'] {
+  flex: 1.6 1 auto;
+  background: var(--site-ink);
+  color: var(--site-paper);
+}
+
+.paper [class*='modalDelete'] {
+  border-color: transparent;
+  color: var(--site-seal-deep);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.paper [role='listbox'] {
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink);
+  box-shadow: none;
+}
+
+.paper [class*='modalLoadItem'],
+.paper [role='option'] {
+  color: var(--site-ink);
+  font-size: 1rem;
+}
+
+@media (hover: hover) {
+  .paper [class*='modalSave']:not(:disabled):hover {
+    background: var(--site-seal-deep);
+  }
+
+  .paper [class*='modalCancel']:hover,
+  .paper [class*='modalLoadButton']:hover,
+  .paper [class*='modalLoadItem']:hover {
+    background: var(--site-paper-deep);
+    color: var(--site-ink);
+  }
+}

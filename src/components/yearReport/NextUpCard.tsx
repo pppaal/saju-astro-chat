@@ -9,7 +9,7 @@ import {
   type YearCalendarView,
 } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { useYearCalendar } from './YearCalendarContext'
-import { DateTile, IconChev, Pill, pick } from './ui'
+import { DateTile, PenMark, Pill, Press, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
 export default function NextUpCard({
@@ -50,7 +50,7 @@ export default function NextUpCard({
                 {r.do ? <span className={styles.nowDo}>{r.do}</span> : null}
               </span>
               <span className={styles.go}>
-                <IconChev />
+                <PenMark id="right" />
               </span>
             </a>
           ) : (
@@ -78,7 +78,7 @@ function DayRow({
   const d = view.days[refKey]
   if (!d) return null
   return (
-    <button type="button" className={styles.row} onClick={() => openDay(refKey)}>
+    <Press className={styles.row} onClick={() => openDay(refKey)}>
       <DateTile tile={d.tile} />
       <span>
         <span className={styles.lbl}>{label}</span>
@@ -93,8 +93,8 @@ function DayRow({
         </span>
       </span>
       <span className={styles.go}>
-        <IconChev />
+        <PenMark id="right" />
       </span>
-    </button>
+    </Press>
   )
 }

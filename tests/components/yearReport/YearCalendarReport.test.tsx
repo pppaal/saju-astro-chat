@@ -68,8 +68,7 @@ describe('YearCalendarReport', () => {
     for (const s of VIEW.stretches) expect(screen.getAllByText(s.title).length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: 'Circle these 3 dates' })).toBeTruthy()
     // 본문에 한글 없음(작은 태그 · 인장 · 범례만).
-    const main = container.querySelector('main')!
-    const big = Array.from(main.querySelectorAll('h1, h2, h3, p')).map((e) => e.textContent ?? '')
+    const big = Array.from(root.querySelectorAll('h1, h2, h3, p')).map((e) => e.textContent ?? '')
     for (const t of big) expect(t, t).not.toMatch(/[가-힣]/)
   })
 

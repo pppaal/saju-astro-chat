@@ -15,7 +15,7 @@ import Year2027Card from './Year2027Card'
 import HowMade from './HowMade'
 import { YearCalendarProvider } from './YearCalendarContext'
 import { SealRow } from './YearHero'
-import { MiniMonth, Topbar, cx, pick, sealFor } from './ui'
+import { MiniMonth, WhoseYear, cx, pick, sealFor } from './ui'
 import styles from './yearCalendar.module.css'
 
 export default function YearPreview({
@@ -45,7 +45,7 @@ export default function YearPreview({
   return (
     <div className={styles.root} data-testid="year-preview">
       <div className={styles.app}>
-        <Topbar lang={lang} year={view.year} tzName={view.tzName} />
+        <WhoseYear lang={lang} year={view.year} tzName={view.tzName} />
         <YearCalendarProvider
           lang={lang}
           tz={tz}
@@ -53,7 +53,7 @@ export default function YearPreview({
           days={view.days}
           serverToday={serverToday}
         >
-          <main>
+          <div>
             <section className={styles.hero} aria-labelledby="yr-headline">
               {/* 한 줄(목업 2): 작은 도장 + 'Fire Goat year · A free look before you unlock'. 위 막대가 이미
                   'Your 2027' 이라 여기서는 해 이름만 — 첫 화면에 첫 몇 주가 더 올라오게. */}
@@ -152,7 +152,7 @@ export default function YearPreview({
                 <div className={styles.minifeb}>
                   <MiniMonth month={view.feb} lang={lang} />
                   {view.feb.cells.some((c) => c.tone && c.tone !== 'lockd') ? (
-                    <p className={styles.fine} style={{ marginTop: 8 }}>
+                    <p className={cx(styles.fine, styles.fineShort)}>
                       {L(
                         '색칠한 날: 위의 첫 중요한 몇 주(무료)',
                         'Shaded: your first key weeks, free above.'
@@ -205,7 +205,7 @@ export default function YearPreview({
             </section>
 
             {/* 성장 계획 #2 — 2027 미리보기 → 무료 달력(이달의 날). 로그인 · 크레딧 없음. */}
-            <p className={styles.fine} style={{ marginTop: 28, textAlign: 'center' }}>
+            <p className={styles.fineGap}>
               <Link
                 href="/calendar"
                 data-cross="calendar"
@@ -217,7 +217,7 @@ export default function YearPreview({
               </Link>
             </p>
             <HowMade lang={lang} tzName={view.tzName} year={view.year} preview />
-          </main>
+          </div>
         </YearCalendarProvider>
       </div>
     </div>

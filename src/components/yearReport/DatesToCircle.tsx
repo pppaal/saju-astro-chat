@@ -2,9 +2,10 @@
 
 /* 동그라미 칠 날 셋 — 가장 강한 구간들의 정점 날. 달력에 넣기 + "Why this day?". */
 
+import { Button } from '@/components/site/Button'
 import type { ViewLang, YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { useYearCalendar } from './YearCalendarContext'
-import { AddButtons, DateTile, Pill, cx, pick } from './ui'
+import { AddButtons, DateTile, Pill, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
 const PILL = {
@@ -54,13 +55,11 @@ export default function DatesToCircle({
               </div>
               <p>{d.line}</p>
               {d.ics ? <AddButtons ev={d.ics} stamp={stamp} href={icsHref?.(ref)} /> : null}
-              <button
-                type="button"
-                className={cx(styles.btn, styles.selfStart)}
-                onClick={() => openDay(ref)}
-              >
-                {L('왜 이 날인가요?', 'Why this day?')}
-              </button>
+              <div className={styles.selfStart}>
+                <Button kind="quiet" onClick={() => openDay(ref)}>
+                  {L('왜 이 날인가요?', 'Why this day?')}
+                </Button>
+              </div>
             </article>
           )
         })}

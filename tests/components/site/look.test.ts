@@ -58,6 +58,15 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/calendar/fortune/Press.tsx': ['button'],
   // The picture a messenger shows for a link. It is a picture of its own, not a page.
   'src/app/calendar/opengraph-image.tsx': ['colour', 'font', 'glow'],
+  'src/app/2027/opengraph-image.tsx': ['colour', 'font', 'glow'],
+  // The marks of a year (clear, mixed, "your call", closed): colours that stand for something.
+  'src/components/yearReport/yearCalendar.module.css': ['colour', 'glow'],
+  // The same marks on the pictures to save.
+  'src/components/yearReport/shareCardDraw.ts': ['colour'],
+  // A month, a day, a line, a word: things to tap which are not buttons.
+  'src/components/yearReport/ui.tsx': ['button'],
+  // Dresses the birthday window of before (STILL_OLD) for this page, until it is redrawn.
+  'src/app/2027/paperWindow.module.css': ['font', 'glow'],
 }
 
 const name = (file: string) => relative(ROOT, file)
