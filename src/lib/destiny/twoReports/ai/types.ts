@@ -236,6 +236,8 @@ export const AI_OUTCOMES = [
   'table_cut_off',
   'table_timeout',
   'table_error',
+  // Nothing could be stored, and the credits are back.
+  'not_stored',
 ] as const
 export type AiOutcome = (typeof AI_OUTCOMES)[number]
 

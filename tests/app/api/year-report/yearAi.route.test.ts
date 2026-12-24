@@ -331,20 +331,68 @@ describe('the AI does not get there: the table report, for the same one charge',
   it.each([
     ['refuses', [], 'refusal', 'table_refused'],
     ['refuses after a few words', [DRAFT], 'refusal', 'table_refused'],
-    ['writes nothing', [], 'end_turn', 'table_empty'],
-    ['writes blanks', ['  \n'], 'end_turn', 'table_empty'],
     ['is cut off', [DRAFT], 'max_tokens', 'table_cut_off'],
     ['only thinks until it is cut off', [], 'max_tokens', 'table_cut_off'],
-    ['stops without saying why', [DRAFT], null, 'table_cut_off'],
-    ['breaks off before the first word', [], new Error('no line'), 'table_error'],
-    ['breaks off in the middle', [DRAFT], new Error('no line'), 'table_error'],
   ] as Array<[string, string[], End, string]>)('it %s', async (_, pieces, end, outcome) => {
     writes(pieces, end)
     const { status, id, wire } = await buy()
     expect([status, id]).toEqual([200, 'yr_1'])
-    expect(wire).not.toContain('nobody may see')
+    expect(wire).toBe('data: {"content":"","done":true}\n\n')
     tableReport(outcome)
     expect(model.second).not.toHaveBeenCalled()
+  })
+
+  // The line broke or nothing was written: that says nothing about the text, so it is written once more.
+  describe.each([
+    ['writes nothing', [], 'end_turn'],
+    ['writes blanks', ['  \n'], 'end_turn'],
+    ['stops without saying why', [DRAFT], null],
+    ['breaks off before the first word', [], new Error('no line')],
+    ['breaks off in the middle', [DRAFT], new Error('overloaded_error')],
+  ] as Array<[string, string[], End]>)('it %s', (_, pieces, end) => {
+    beforeEach(() => writes(pieces, end))
+
+    it('and writes it the second time: the same request as the first, one charge', async () => {
+      answers(BETTER)
+      expect((await buy()).wire).toBe('data: {"content":"","done":true}\n\n')
+      paidAndRead()
+      expect(kept().ai?.text.title).toBe('Second')
+      expect(outcomes()).toEqual(['ai_second_try'])
+      expect(model.second).toHaveBeenCalledTimes(1)
+      const [first] = model.first.mock.calls[0]
+      const [again] = model.second.mock.calls[0]
+      expect(again).toMatchObject({
+        feature: 'year.ai',
+        systemPrompt: first.systemPrompt,
+        userPrompt: 'THE SHEET',
+        maxTokens: 16_000,
+      })
+      expect(again).not.toHaveProperty('priorTurns')
+    })
+
+    it('and again: the table report after two requests, and the browser hears of no error', async () => {
+      expect((await buy()).wire).toBe('data: {"content":"","done":true}\n\n')
+      tableReport('table_error')
+      expect(model.second).toHaveBeenCalledTimes(1)
+    })
+
+    it('and the second text has faults: never a third request', async () => {
+      verdicts(failed(fault('date')), failed(fault('goodDay')))
+      answers(BETTER)
+      await buy()
+      tableReport('table_faults')
+      expect(model.second).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('it breaks off, and the second text has a fault in one month: that month from the tables', async () => {
+    writes([DRAFT], new Error('no line'))
+    verdicts(failed(fault('date')), failed(fault('word', 5)))
+    answers(BETTER)
+    await buy()
+    paidAndRead()
+    expect(kept().ai?.tableMonths).toEqual([5])
+    expect(outcomes()).toEqual(['ai_table_months'])
   })
 
   it('there is no answer at all: a plain answer instead of a stream', async () => {
@@ -455,6 +503,64 @@ describe('time', () => {
     tableReport('table_timeout')
   })
 
+  it('after 170 seconds the writing is stopped: nobody pays for a text that is thrown away', async () => {
+    const seen: AbortSignal[] = []
+    model.first.mockImplementation(async ({ abortSignal }: CallClaudeOptions) => {
+      seen.push(abortSignal!)
+      return new ReadableStream<string>({
+        start: (c) => abortSignal!.addEventListener('abort', () => c.error(new Error('aborted'))),
+      })
+    })
+    const res = await send()
+    await minutes(169 / 60)
+    expect(seen[0].aborted).toBe(false)
+    await minutes(1 / 60)
+    expect(seen[0].aborted).toBe(true)
+    expect(await res.text()).toMatch(/data: {"content":"","done":true}\n\n$/)
+    tableReport('table_timeout')
+    expect(model.second).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the text arrives', 'end_turn'],
+    ['the line breaks', new Error('no line')],
+  ] as Array<[string, End]>)(
+    'the table report is being stored when %s: the answer waits until it is stored',
+    async (_, end) => {
+      let write!: () => void
+      writes(end instanceof Error ? [] : [DRAFT], end, new Promise<void>((r) => (write = r)))
+      let ready!: () => void
+      world.saveGate = new Promise<void>((r) => (ready = r))
+      const res = await send()
+      let ended = false
+      const wire = res.text().then(() => (ended = true))
+      await minutes(170 / 60)
+      write()
+      await minutes(0.1)
+      expect(row().status).toBe('generating')
+      expect(ended).toBe(false)
+      ready()
+      await wire
+      tableReport('table_timeout')
+    }
+  )
+
+  it.each([
+    [99, 1],
+    [101, 0],
+  ])('the line breaks after %i seconds: %i more writing', async (seconds, times) => {
+    let write!: () => void
+    writes([DRAFT], new Error('no line'), new Promise<void>((r) => (write = r)))
+    answers(BETTER)
+    const res = await send()
+    await minutes(seconds / 60)
+    write()
+    await res.text()
+    paidAndRead()
+    expect(model.second).toHaveBeenCalledTimes(times)
+    expect(outcomes()).toEqual([times ? 'ai_second_try' : 'table_error'])
+  })
+
   it('the second try gets what is left of the request, then the table report', async () => {
     verdicts(failed(fault('date')))
     let write!: () => void
@@ -466,9 +572,10 @@ describe('time', () => {
     const res = await send()
     await minutes(2.5)
     write()
-    await minutes(2.1)
+    // 270 seconds in all: the rest of the 300 is for storing.
+    await minutes(1.98)
     expect(row().status).toBe('generating')
-    await minutes(0.1)
+    await minutes(0.03)
     await res.text()
     tableReport('table_timeout')
   })
@@ -488,6 +595,8 @@ describe('storing', () => {
     paidBack()
     expect(row().failReason).toBe('persist_failed')
     expect(world.claims.size).toBe(0)
+    // The count says what the buyer has, not what was written.
+    expect(outcomes()).toEqual(['not_stored'])
   })
 
   it('fails twice after the AI gave nothing: the same', async () => {

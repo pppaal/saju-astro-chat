@@ -313,8 +313,8 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     timeoutMs: 90000,
   },
   // 신년 리포트를 AI 가 계산된 사실만 보고 쓰는 경로(스위치 YEAR_AI). 한 번 사면 한 번 쓰는 긴 글이다.
-  // cap 16000: 다 쓴 글은 약 8,000토큰이고 생각 토큰도 이 안에서 나간다. 이어쓰기 없음 — 잘리면 라우트가
-  // 한 번 다시 쓰게 하고, 두 번 다 안 되면 표로 만든 리포트를 저장한다. 170초 = 라우트가 한 번에 주는 시간.
+  // cap 16000: 다 쓴 글은 약 8,000토큰이고 생각 토큰도 이 안에서 나간다. 이어쓰기 없음 — 잘린 글은 버리고
+  // 표로 만든 리포트를 저장한다. 요청은 많아야 두 번(writeYearly.ts). 170초 = 라우트가 한 번에 주는 시간.
   'year.ai': {
     model: COUNSELOR_MODEL,
     maxOutputTokens: 16000,

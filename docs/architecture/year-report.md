@@ -87,6 +87,8 @@ status: living
 - [`prepareYearly.ts`](../../src/app/api/year-report/prepareYearly.ts) 가 차감 전 일을,
   [`writeYearly.ts`](../../src/app/api/year-report/writeYearly.ts) 가 차감 뒤 일을 한다. 두 번째 시도도 같은
   요청 · 같은 행 안이라 `consumeCredits` 를 다시 지나지 않는다.
+- AI 에게 가는 요청은 많아야 두 번이다. 첫 글은 170초에 서버가 끊고(더 쓰면 버릴 글에 돈을 낸다), 모든 것은
+  270초에 끝난다. 남은 30초는 저장할 시간이다. 저장이 끝나기 전에는 응답을 닫지 않는다.
 - 저장할 것이 언제나 있다. 그래서 AI 때문에 환불하는 일은 없고, 환불은 저장이 두 번 다 안 될 때만 `keep()` 이
   한 번 한다. 저장하는 것은 이렇게 정한다:
 
@@ -95,7 +97,8 @@ status: living
 | 검사를 통과한 글                                               | AI 글 + 표 리포트                                |
 | 틀린 곳이 있고 60초 넘게 남았음                                | 틀린 곳 목록과 함께 한 번 다시 쓰게 하고 또 검사 |
 | 그래도 틀린 곳이 몇 달(넷까지)의 줄에만 있음                   | AI 글, 그 달들은 표 리포트의 글                  |
-| 다른 곳이 틀림 · 거절 · 잘림 · 빈 글 · 오류 · 170초 동안 없음  | 표 리포트                                        |
+| 줄이 끊김 · 빈 글이고 100초 안에 일어남                        | 같은 요청으로 한 번 새로 쓰게 하고 검사          |
+| 다른 곳이 틀림 · 거절 · 잘림 · 두 번째도 안 됨 · 170초 넘음    | 표 리포트                                        |
 | 만 19세 미만(오늘 또는 새해 첫날) · 나이를 모름 · 모델 키 없음 | 표 리포트, AI 에게 요청하지 않음                 |
 
 - AI 는 산 사람이 고른 답(혼자 · 둘 · 말하지 않음)의 글 하나만, 산 사람의 언어로만 쓴다. 다른 답과 다른
@@ -105,12 +108,15 @@ status: living
   글이 나빠졌다. 사실이 틀리면 사실표를, 못 잡으면 검사를 고친다.
 - 초안은 서버를 떠나지 않는다. 브라우저로는 살아 있다는 표시와 마지막 칸만 간다(`streamClaudeAsSSE` 의
   `sendText: false`). 로그에는 끝난 까닭의 코드 · 초 · 리포트 id 만 남는다(`[year-report] written`, 카운터
-  `year_report.ai`). 코드 목록은 [`ai/types.ts`](../../src/lib/destiny/twoReports/ai/types.ts) 의 `AiOutcome`.
+  `year_report.ai`, 저장한 뒤에 센다). 깨져서 온 응답도 길이만 적는다(`callClaude` 의 `privateText`). 코드 목록은 [`ai/types.ts`](../../src/lib/destiny/twoReports/ai/types.ts) 의 `AiOutcome`.
 - 창을 닫아도 쓰기 · 검사 · 저장은 끝까지 간다. 기다리는 화면은 `/year-report/[id]` 다: 산 뒤 바로 이
   주소로 가고, 가장 좋은 날의 문장과 그림을 먼저 보여 준다. 그 셋(라벨 · 문장 · 그림)은 캐시
   `year-waiting:v1:<id>` 에 15분 있고 출생 값은 없다. 캐시가 비면 제목만 보인다.
 - 저장: v4 봉투 `{v:4, answer, report}` = 표 리포트, v5 = v4 + `ai`(언어 · 답 · 글 · 글에만 나온 날 · 표에서 온
   달). `ai` 가 상했으면 표 리포트로 연다([`stored.ts`](../../src/lib/destiny/twoReports/stored.ts)).
+- **내보내는 순서**: v5 를 읽는 코드를 `YEAR_AI` 를 비운 채 먼저 내보내고, 스위치는 그다음 릴리스에서 켠다.
+  v5 행이 하나라도 있으면 그 첫 릴리스보다 앞으로 되돌리지 않는다 — 더 오래된 코드는 v5 를 읽지 못해 산
+  리포트가 조각난 글로 보인다. 문제가 생기면 되돌리지 말고 스위치를 끈다.
 - 화면([`AiReport.tsx`](../../src/components/twoReports/AiReport.tsx)): 제목과 첫 문장, 날짜 여섯 줄, 이야기 부분들,
   눌러서 여는 열두 달, 한 장 달력. 말해 볼 문장은 따로 선다. 이 세 줄은 AI 가 아니라 코드가 쓴다 — 태어난
   시각이 없을 때의 한계, 둘인 사람에게 보이는 도움 전화, "The dates are calculated. The text was written by

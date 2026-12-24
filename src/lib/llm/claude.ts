@@ -268,6 +268,16 @@ export interface CallClaudeOptions {
    * 예약하는 소셜 호출)용. 끝난 timeout 은 호출자에게 그대로 올라간다.
    */
   retryOnTransportError?: boolean
+  /**
+   * true: 응답 글은 어떤 로그에도 남기지 않는다. 깨진 응답은 길이만 적는다 (JSON 오류 문장도 본문
+   * 조각을 담을 수 있어 뺀다). 검사 전 초안처럼 아무도 봐선 안 되는 글용. 기본은 예전 그대로.
+   */
+  privateText?: boolean
+  /**
+   * false: `priorTurns` 에 캐시 표시를 하지 않는다. 다시 묻지 않을 대화는 캐시에 쓰는 값(입력의 2배)만
+   * 든다. 시스템 프롬프트 캐시는 그대로다. 기본 true = 예전 그대로.
+   */
+  cacheTurns?: boolean
 }
 
 export interface CallClaudeResult {
@@ -393,7 +403,8 @@ export function normalizePriorTurns(
 function buildMessages(
   userPrompt: string,
   cachedUserContext?: string,
-  rawPriorTurns?: PriorTurnInput[]
+  rawPriorTurns?: PriorTurnInput[],
+  cacheTurns = true
 ): AnthropicMessage[] {
   const priorTurns = normalizePriorTurns(rawPriorTurns)
   if (priorTurns.length === 0) {
@@ -430,9 +441,11 @@ function buildMessages(
   if (lastPrior) {
     if (typeof lastPrior.content === 'string') {
       lastPrior.content = [
-        { type: 'text', text: lastPrior.content, cache_control: CACHE_CONTROL_1H },
+        cacheTurns
+          ? { type: 'text', text: lastPrior.content, cache_control: CACHE_CONTROL_1H }
+          : { type: 'text', text: lastPrior.content },
       ]
-    } else if (Array.isArray(lastPrior.content) && lastPrior.content.length > 0) {
+    } else if (cacheTurns && Array.isArray(lastPrior.content) && lastPrior.content.length > 0) {
       const i = lastPrior.content.length - 1
       lastPrior.content[i] = { ...lastPrior.content[i], cache_control: CACHE_CONTROL_1H }
     }
@@ -512,7 +525,12 @@ function buildAnthropicRequest(
   // (Anthropic prefill 패턴 — LLM 이 그 텍스트 부터 이어서 작성).
   // prefill 을 거부하는 모델(마지막 assistant 턴 → 400)은 잘린 답을
   // assistant 턴으로 넣고 "이어서 써라" user 턴을 덧붙여 messages 가 user 로 끝나게 한다.
-  const messages = buildMessages(userPrompt, cachedUserContext, priorTurns) as Array<{
+  const messages = buildMessages(
+    userPrompt,
+    cachedUserContext,
+    priorTurns,
+    opts.cacheTurns
+  ) as Array<{
     role: 'user' | 'assistant'
     content: unknown
   }>
@@ -623,10 +641,15 @@ export async function callClaude(opts: CallClaudeOptions): Promise<CallClaudeRes
   try {
     data = JSON.parse(rawText)
   } catch (err) {
-    logger.warn(`[${label}] Claude JSON parse failed`, {
-      error: err instanceof Error ? err.message : String(err),
-      preview: rawText.slice(0, 280),
-    })
+    logger.warn(
+      `[${label}] Claude JSON parse failed`,
+      opts.privateText
+        ? { length: rawText.length }
+        : {
+            error: err instanceof Error ? err.message : String(err),
+            preview: rawText.slice(0, 280),
+          }
+    )
     throw new Error('Claude response parse failed')
   }
 

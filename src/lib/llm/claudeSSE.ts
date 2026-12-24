@@ -57,9 +57,16 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
   /**
    * false: the text stays on the server. The browser gets the heartbeats and the last frame, `finalize`
    * and the callbacks work as always. For a text that has to be checked before anybody may read it.
+   * The last frame carries no error then: whether the reader has something to read is decided in the
+   * callbacks, and the message of the other side is not for the browser.
    * Left out or true: every piece goes out as it comes, byte for byte as before.
    */
   sendText?: boolean
+  /**
+   * Ends the writing whenever it is pulled, also with `keepGeneratingOnDisconnect`, where a reader who
+   * leaves ends nothing. For a caller with a time limit of its own.
+   */
+  stopSignal?: AbortSignal
 }
 
 /**
@@ -80,6 +87,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     maxTotalOutputChars,
     abortSignal,
     sendText = true,
+    stopSignal,
     ...claudeOpts
   } = opts
 
@@ -90,13 +98,10 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
   // upstream fetch dies with us.
   const pipelineAbort = new AbortController()
   // keepGeneratingOnDisconnect 모드에선 클라 연결 끊김(req.signal)으로 업스트림을
-  // 중단하지 않는다 — 끝까지 생성해 onComplete 로 저장해야 하므로.
-  if (abortSignal && !keepGeneratingOnDisconnect) {
-    if (abortSignal.aborted) {
-      pipelineAbort.abort()
-    } else {
-      abortSignal.addEventListener('abort', () => pipelineAbort.abort(), { once: true })
-    }
+  // 중단하지 않는다 — 끝까지 생성해 onComplete 로 저장해야 하므로. stopSignal 은 언제나 듣는다.
+  for (const signal of [keepGeneratingOnDisconnect ? undefined : abortSignal, stopSignal]) {
+    if (signal?.aborted) pipelineAbort.abort()
+    else signal?.addEventListener('abort', () => pipelineAbort.abort(), { once: true })
   }
 
   // 이어쓰기 소진/cap 도달로 답이 *잘린 채* 끝났는지. wrapper 가 close 직전에
@@ -234,7 +239,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
             content: finalChunk || '',
             done: true,
             ...(truncated ? { incomplete: true } : {}),
-            ...(producedNothing ? { error: 'empty_response' } : {}),
+            ...(producedNothing && sendText ? { error: 'empty_response' } : {}),
           })}\n\n`
         )
         stopHeartbeat()
@@ -269,7 +274,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
               `data: ${JSON.stringify({
                 content: '',
                 done: true,
-                error: err instanceof Error ? err.message : String(err),
+                ...(sendText ? { error: err instanceof Error ? err.message : String(err) } : {}),
               })}\n\n`
             )
           )
