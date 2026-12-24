@@ -145,6 +145,7 @@ describe('while the AI writes', () => {
   })
 
   it('keeps the page of before while the new report is off', async () => {
+    vi.stubEnv('TWO_REPORTS', '')
     state.status = 'generating'
     await keepWaitingTop(ID, ADULT.versions.single!.top)
     const { title, html } = await open()
