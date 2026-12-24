@@ -168,9 +168,7 @@ describe('buildAgeLine', () => {
     expect(buildAgeLine(36, BOTH, 'ko')).toBe(
       '[오늘 기준 만나이] 36세 — 현재 나이 앵커로 사용, 대운 시작 나이와 혼동 금지.'
     )
-    expect(buildAgeLine(36, ASTRO, 'ko')).toBe(
-      '[오늘 기준 만나이] 36세 — 현재 나이 앵커로 사용.'
-    )
+    expect(buildAgeLine(36, ASTRO, 'ko')).toBe('[오늘 기준 만나이] 36세 — 현재 나이 앵커로 사용.')
   })
 
   it('the short sheet has no daeun word, so the line warns of none', () => {
