@@ -13,6 +13,7 @@ import { EMPTY_DRAFT, type CoupleDraft } from './draft'
 const FORM = 'destinypal:couple:form:v1'
 const REPORT = 'destinypal:couple:report:v1'
 const INVITE = 'destinypal:couple:invite:v1'
+const THEIR_TICKS = 'destinypal:couple:ticks:v1'
 
 /** A link this tab made. With `undo` it can be taken back. */
 export interface MadeLink {
@@ -84,3 +85,12 @@ export const keepShown = (shown: Shown | null) => keep(REPORT, shown)
 export const readInvites = () => read<InviteLink[]>(INVITE, Array.isArray) ?? []
 
 export const keepInvites = (links: InviteLink[]) => keep(INVITE, links)
+
+/** What the sender of a link ticked, for a reload of the page behind that link. */
+export const readTheirTicks = (page: string) =>
+  read<{ page: string; ticks: string }>(
+    THEIR_TICKS,
+    (kept) => kept.page === page && typeof kept.ticks === 'string'
+  )?.ticks
+
+export const keepTheirTicks = (page: string, ticks: string) => keep(THEIR_TICKS, { page, ticks })
