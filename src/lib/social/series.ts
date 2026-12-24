@@ -447,9 +447,9 @@ const LINK_TRUTH =
   'The YouTube link opens a free daily reading for this animal, not a 2027 forecast or a week view: never promise more than that at the link.'
 // y2027 — CTA 가 /korean-zodiac/<동물> · /korean-zodiac 이라 그만큼만 약속한다(띠 운세 페이지가 아니다).
 const LINK_TRUTH_Y2027 =
-  "The YouTube link opens a free page about this animal in 2027: the year in a few lines, its twelve months one by one and a few dates to use, with no birth date asked. It is about everyone born in this animal's years, not a personal forecast: never promise more than that at the link, and never mention a price."
+  "The YouTube link opens a free page about this animal in 2027: the year in a few lines, its twelve months one by one and a few dates to use, with no birth date asked. It is about everyone born in this animal's years, not a personal forecast: never promise more than that at the YouTube link, and never mention a price."
 const LINK_TRUTH_Y2027_ALL =
-  'The YouTube link opens a free page about 2027 for all 12 animals: when the Goat year starts by each calendar, one line for each animal, and a check of which animal a January or February birthday belongs to. It is not a personal forecast: never promise more than that at the link, and never mention a price.'
+  'The YouTube link opens a free page about 2027 for all 12 animals: when the Goat year starts by each calendar, one line for each animal, and a check of which animal a January or February birthday belongs to. It is not a personal forecast: never promise more than that at the YouTube link, and never mention a price.'
 // 12띠 한눈에 — CTA 가 /fortune (오늘의 12띠 하루 운세 목록)이라 그만큼만 약속한다.
 const LINK_TRUTH_ALL =
   'The YouTube link opens free daily readings for all 12 animals, not a week view or a 2027 forecast: never promise more than that at the link.'
