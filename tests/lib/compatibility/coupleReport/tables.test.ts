@@ -48,13 +48,13 @@ describe('how two people argue', () => {
 
 describe('where it can hurt', () => {
   const rows = Object.values(HURT).flatMap(({ even, mixed }) => [...even, ...mixed])
-  it('has two wordings for every case, so that two of a kind never read the same', () => {
+  it('has three wordings for every case, so that friends who compare find another', () => {
     for (const [element, cases] of Object.entries(HURT)) {
       for (const list of Object.values(cases))
-        expect(list.length, element).toBeGreaterThanOrEqual(2)
+        expect(list.length, element).toBeGreaterThanOrEqual(3)
       // {O} may have noticed elsewhere in the report. Then the other row stands here.
       for (const list of Object.values(cases)) {
-        expect(list.filter(({ careless }) => !careless).length, element).toBeGreaterThanOrEqual(1)
+        expect(list.filter(({ careless }) => !careless).length, element).toBeGreaterThanOrEqual(2)
       }
     }
     for (const language of [0, 1] as const) {

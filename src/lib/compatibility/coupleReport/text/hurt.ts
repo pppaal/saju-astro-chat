@@ -38,6 +38,13 @@ export const HURT: Readonly<
         ],
         say: ['That came out too hard. Can I try again?', '말이 너무 셌어. 다시 말해도 돼?'],
       },
+      {
+        text: [
+          '{N} says it all in one breath and hums in the shower ten minutes later.',
+          '{N}은 한 번에 다 쏟아 놓고, 십 분 뒤에 콧노래를 불러요.',
+        ],
+        say: ['I moved on too fast. Are you okay?', '내가 너무 빨리 넘어갔지. 너는 괜찮아?'],
+      },
     ],
     mixed: [
       {
@@ -53,6 +60,13 @@ export const HURT: Readonly<
           '{N}은 방을 휙 나가 놓고, 할 말은 한 시간 뒤에 찾아요.',
         ],
         say: ['I couldn’t say it before. Now I can.', '아까는 말이 안 나왔어. 이제 할 수 있어.'],
+      },
+      {
+        text: [
+          '{N} says, “I need some air,” and knows the reason three blocks later.',
+          '{N}은 “바람 좀 쐬고 올게” 하고 나가서, 골목을 세 개나 지나서야 이유를 알아요.',
+        ],
+        say: ['I’m back. Now I know what it was.', '나 왔어. 뭐 때문이었는지 이제 알겠어.'],
       },
     ],
   },
@@ -78,6 +92,13 @@ export const HURT: Readonly<
           '작은 일 하나가 아직 걸려. 얘기해도 돼?',
         ],
       },
+      {
+        text: [
+          '{N} says it’s fine and eats the leftovers standing up.',
+          '{N}은 괜찮다면서 남은 밥을 부엌에 서서 먹어요.',
+        ],
+        say: ['It’s not fine. Sit with me?', '안 괜찮아. 옆에 좀 앉아 줘.'],
+      },
     ],
     mixed: [
       {
@@ -95,6 +116,16 @@ export const HURT: Readonly<
         say: [
           'You did nothing new. I’m just slow at this.',
           '네가 또 뭘 한 건 아니야. 난 푸는 게 느려.',
+        ],
+      },
+      {
+        text: [
+          '{N} says, “We’re good,” and puts the mug down a little too hard.',
+          '{N}은 “이제 다 풀렸어” 하면서 컵을 조금 세게 내려놔요.',
+        ],
+        say: [
+          'We’re done talking. I’m not done being mad.',
+          '얘기는 끝났는데, 화는 아직 안 끝났어.',
         ],
       },
     ],
@@ -118,6 +149,16 @@ export const HURT: Readonly<
           '이기려는 거 아니야. 잘 지내고 싶어.',
         ],
       },
+      {
+        text: [
+          '{N} wants to talk about it now, before anybody’s coat is off.',
+          '{N}은 외투도 벗기 전에 지금 얘기하자고 해요.',
+        ],
+        say: [
+          'It can wait until we sit down. Just not until next week.',
+          '앉아서 얘기해도 돼. 다음 주로 미루지만 말자.',
+        ],
+      },
     ],
     mixed: [
       {
@@ -133,6 +174,13 @@ export const HURT: Readonly<
           '{N}은 뭐든 바로 대답해요. “왜 그래?”만 빼고요.',
         ],
         say: ['I don’t know yet. Ask me after dinner.', '아직 모르겠어. 저녁 먹고 물어봐 줘.'],
+      },
+      {
+        text: [
+          '{N} wins the argument and then can’t sleep, because nobody said sorry.',
+          '{N}은 말싸움에서 이겨 놓고 잠을 못 자요. 미안하다는 말을 아무도 안 했거든요.',
+        ],
+        say: ['I won, and it doesn’t feel good. I’m sorry.', '이겼는데 기분이 별로야. 미안해.'],
       },
     ],
   },
@@ -153,6 +201,13 @@ export const HURT: Readonly<
         ],
         say: ['It wasn’t okay. Ask me again?', '사실 안 괜찮았어. 다시 물어봐 줄래?'],
       },
+      {
+        text: [
+          '{N} says, “I’m just tired.” It isn’t that.',
+          '{N}은 “그냥 피곤해서 그래” 해요. 피곤해서가 아니에요.',
+        ],
+        say: ['I’m not tired. I’m hurt.', '피곤한 거 아니야. 서운한 거야.'],
+      },
     ],
     mixed: [
       {
@@ -168,6 +223,13 @@ export const HURT: Readonly<
           '{N}은 “다 괜찮아”를 너무 빨리 말해요. 진짜 괜찮은 건 금요일쯤이고요.',
         ],
         say: ['I said that too fast. It did hurt.', '너무 빨리 대답했어. 사실 서운했어.'],
+      },
+      {
+        text: [
+          '{N} laughs along at dinner and says on Sunday that it wasn’t funny.',
+          '{N}은 저녁 자리에서는 같이 웃고, 일요일에야 하나도 안 웃겼다고 해요.',
+        ],
+        say: ['I laughed, but it got to me.', '웃기는 했는데, 계속 마음에 걸렸어.'],
       },
     ],
   },
