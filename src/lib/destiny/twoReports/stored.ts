@@ -37,6 +37,8 @@ function isVersion(x: unknown): x is YearVersion {
   return (
     isPair(x.top.headline) &&
     isObject(x.top.art) &&
+    isObject(x.year) &&
+    Array.isArray(x.year.lines) &&
     Array.isArray(x.months.rows) &&
     Array.isArray(x.parts) &&
     isObject(x.sure) &&

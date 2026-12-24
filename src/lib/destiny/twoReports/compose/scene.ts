@@ -1,10 +1,10 @@
 /** Screen 2: one evening, played out, and the other days of the year. */
-import type { Scene } from '../types'
-import { PLACES } from '../text/places'
+import type { Bi, Scene } from '../types'
+import { spanDays } from '../facts/dates'
 import { b, dateWords, fill, join } from '../words'
-import { placeText, type Frame } from './frame'
+import { maybeOf, placeText, type Frame, type PickedDay } from './frame'
 import { coupleWords, personWords } from './pick'
-import { dayWhys, personWhy, placeWhy } from './reasons'
+import { personWhy, placeOf, placeWhy } from './reasons'
 
 export function buildScene(x: Frame): Scene | null {
   const { f, main, version } = x
@@ -15,7 +15,7 @@ export function buildScene(x: Frame): Scene | null {
       ? coupleWords(f)
       : (() => {
           const s = personWords(f)
-          const scene = PLACES[f.partner.place].scene[main.kind]
+          const scene = placeOf(f).scene[main.kind]
           return {
             headline: scene.headline,
             text: join(placeText(x, scene.text, date), s.enter, s.cue),
@@ -27,30 +27,17 @@ export function buildScene(x: Frame): Scene | null {
   const others = x.days.filter((d) => d !== main)
   // Days that are over are not offered as "other days" while later ones are still open.
   const open = others.filter((d) => d.day.date >= f.context.today)
-  const more = (date >= f.context.today ? open : others).map((d) => {
+  const shown = date >= f.context.today ? open : others
+  const more = shown.map((d) => {
     const weekday = dateWords.weekday(d.day.date)
     const day = dateWords.short(d.day.date)
     return {
       date: d.day.date,
       day: b(`${weekday.en.slice(0, 3)}, ${day.en}`, `${day.ko} ${weekday.ko}`),
-      line: d.best
-        ? fill(
-            b(
-              '{line} These are your best weeks of the year, {range}.',
-              '{line} 올해 제일 좋은 때({range})예요.'
-            ),
-            { line: d.row.line, range: dateWords.range(f.windows[d.window]) }
-          )
-        : d.row.line,
+      line: join(d.row.line, maybeOf(x, d)),
     }
   })
 
-  const whyOf = dayWhys(f)
-  const shown = [main, ...x.days.filter((d) => more.some((m) => m.date === d.day.date))]
-  const dayParts = shown.map((d) => ({
-    about: dateWords.plain(d.day.date),
-    why: whyOf(d.day, d.best),
-  }))
   return {
     label: fill(b('Picture {date}', '{date:을} 떠올려 보세요'), { date: dateWords.full(date) }),
     headline: words.headline,
@@ -59,25 +46,36 @@ export function buildScene(x: Frame): Scene | null {
     sign: words.sign,
     date,
     moreTitle: more.length
-      ? version === 'with'
-        ? b('More good days for the two of you', '둘에게 좋은 날이 더 있어요')
-        : b(
-            'Nothing planned that day? Make a small plan yourself, or take one of these.',
-            '그날 아무 일도 없다면 작은 약속을 직접 만들거나, 이날로 하세요'
-          )
+      ? fill(
+          version === 'with'
+            ? more.length > 1
+              ? b('Two more good days for the two of you:', '둘에게 좋은 날이 이틀 더 있어요')
+              : b('One more good day for the two of you:', '둘에게 좋은 날이 하루 더 있어요')
+            : more.length > 1
+              ? b(
+                  "Can't make it on {day}? Two more good days:",
+                  '{day}에 안 되면, 좋은 날이 이틀 더 있어요'
+                )
+              : b(
+                  "Can't make it on {day}? One more good day:",
+                  '{day}에 안 되면, 좋은 날이 하루 더 있어요'
+                ),
+          { day: dateWords.plain(date) }
+        )
       : null,
     more,
     whyTitle:
       version === 'with'
-        ? b('Why these days', '왜 이날일까요')
-        : b('Why these days, and why this person', '왜 이날이고, 왜 이 사람일까요'),
-    whys:
-      version === 'with'
-        ? dayParts
+        ? b('Why the other days', '다른 날은 왜일까요')
+        : b('Why this place, and why this person', '왜 이곳이고, 왜 이 사람일까요'),
+    whys: [
+      ...(version === 'with'
+        ? []
         : [
             { about: b('The place', '장소'), why: placeWhy(f) },
             { about: b('The person', '사람'), why: personWhy(f) },
-            ...dayParts,
-          ],
+          ]),
+      ...shown.map((d) => ({ about: dateWords.plain(d.day.date), why: x.dayWhy(d.day) })),
+    ],
   }
 }

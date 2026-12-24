@@ -1,6 +1,6 @@
 /**
- * The parts under the twelve months: work, the hard stretch, someone from before, the question about a
- * past year. The rules behind them are old; what it looks like at home or at work is our example.
+ * The parts under the twelve months: work, the heavy weeks, someone from before, and what the year says
+ * about two people. The rules behind them are old; what it looks like at home or at work is our example.
  */
 import type { Bi } from '../types'
 import type { HeavyBody, HeavyPoint } from '../facts/heavy'
@@ -117,8 +117,8 @@ export const WORK_TEXT: Readonly<
       headline: b('A quiet year at work. Use it.', '일은 조용한 해예요. 이럴 때 쌓아 두세요.'),
       lines: [
         b(
-          'Nothing in {year} touches the work part of your chart.',
-          '{year}년에는 차트의 일 자리에 닿는 게 없어요.'
+          'No big change at work in {year}, so the good weeks are for small steps.',
+          '{year}년에는 일에 큰 변화가 없어요. 좋은 때는 작은 일에 쓰세요.'
         ),
         b(
           'Do the thing you never have time for: the folder, the handbook, the website.',
@@ -144,49 +144,30 @@ export const WORK_TEXT: Readonly<
     },
   ],
 }
-/** `careerRuns`: the year for career is on already in January and ends with the birthday. */
+/**
+ * `careerRuns`: the year for career is on already in January and ends with the birthday. {work} and
+ * {career} are other words for a reader under 19, and for one who may have stopped working.
+ */
 export const MOVE_SIGNS: Readonly<Record<MoveSign | 'careerRuns', Bi>> = {
   yearJoinsWork: b(
-    '{year} pairs up with your birth month, which stands for work',
-    '{year}년의 글자가 일을 뜻하는 태어난 달의 글자와 짝이에요'
+    '{year} pairs up with your birth month, which stands for {work}',
+    '{year}년의 글자가 {work:을} 뜻하는 태어난 달의 글자와 짝이에요'
   ),
   yearClashesWork: b(
-    '{year} clashes with your birth month, which stands for work',
-    '{year}년의 글자가 일을 뜻하는 태어난 달의 글자와 부딪혀요'
+    '{year} clashes with your birth month, which stands for {work}',
+    '{year}년의 글자가 {work:을} 뜻하는 태어난 달의 글자와 부딪혀요'
   ),
   careerYear: b(
-    'your birthday on {careerFrom} starts your year for career',
-    '{careerFrom} 생일부터 1년이 직업의 해예요'
+    'your birthday on {careerFrom} starts your year for {career}',
+    '{careerFrom} 생일부터 1년이 {career}의 해예요'
   ),
   careerRuns: b(
-    'until your birthday on {careerUntil} you are in your year for career',
-    '{careerUntil} 생일까지는 직업의 해예요'
+    'until your birthday on {careerUntil} you are in your year for {career}',
+    '{careerUntil} 생일까지는 {career}의 해예요'
   ),
   jupiterWork: b(
-    'Jupiter reaches your career point on {jupiter}',
-    '{jupiter}에 목성이 직업을 뜻하는 지점에 닿아요'
-  ),
-}
-export const MOVE_SIGNS_YOUNG: typeof MOVE_SIGNS = {
-  yearJoinsWork: b(
-    '{year} pairs up with your birth month, which stands for school',
-    '{year}년의 글자가 학교를 뜻하는 태어난 달의 글자와 짝이에요'
-  ),
-  yearClashesWork: b(
-    '{year} clashes with your birth month, which stands for school',
-    '{year}년의 글자가 학교를 뜻하는 태어난 달의 글자와 부딪혀요'
-  ),
-  careerYear: b(
-    'your birthday on {careerFrom} starts your year for plans',
-    '{careerFrom} 생일부터 1년이 계획의 해예요'
-  ),
-  careerRuns: b(
-    'until your birthday on {careerUntil} you are in your year for plans',
-    '{careerUntil} 생일까지는 계획의 해예요'
-  ),
-  jupiterWork: b(
-    'Jupiter reaches the point for school and plans on {jupiter}',
-    '{jupiter}에 목성이 학교와 계획을 뜻하는 지점에 닿아요'
+    'Jupiter reaches {careerPoint} on {jupiter}',
+    '{jupiter}에 목성이 {careerPoint}에 닿아요'
   ),
 }
 /** The count behind the verdict "move". Two of the four signs need a birth time and a city. */
@@ -207,12 +188,12 @@ export const MOVE_COUNT: Readonly<Record<'2' | '3' | '4' | 'half', Bi>> = {
 }
 export const MOVE_WHEN: Readonly<Record<'from' | 'until', Bi>> = {
   from: b(
-    'After {careerFrom}, when your year for career starts. Ask before, move after.',
-    '직업의 해가 시작되는 {careerFrom} 뒤요. 부탁은 그 전에, 옮기는 건 그 뒤에 하세요.'
+    'After {careerFrom}, when your year for {career} starts. Ask before, move after.',
+    '{career}의 해가 시작되는 {careerFrom} 뒤요. 부탁은 그 전에, 옮기는 건 그 뒤에 하세요.'
   ),
   until: b(
-    'Before {careerUntil}, while your year for career still runs.',
-    '직업의 해가 끝나는 {careerUntil} 전이요.'
+    'Before {careerUntil}, while your year for {career} still runs.',
+    '{career}의 해가 끝나는 {careerUntil} 전이요.'
   ),
 }
 /** School, for a reader under 19. The same count of signs, said about what to try and what to keep. */
@@ -261,35 +242,54 @@ export const WORK_YOUNG: Readonly<Record<'move' | 'look' | 'stay', WorkText>> = 
   },
 }
 
-// ── the hard stretch ───────────────────────────────────────────────
+// ── the heavy weeks ────────────────────────────────────────────────
 
+/** {dates} are the exact ones, at most three. The planet stays near for months; that is told behind the tap. */
 export const HEAVY_BODY: Readonly<Record<HeavyBody, { headline: Bi; young: Bi; means: Bi }>> = {
   Saturn: {
-    headline: b('More duties than hours, {range}.', '{range}, 시간보다 할 일이 많아요.'),
-    young: b('A lot to do at once, {range}.', '{range}, 할 일이 한꺼번에 몰려요.'),
+    headline: b('Too much to do around {dates}.', '{dates} 무렵, 할 일이 너무 많아요.'),
+    young: b('Everything at once around {dates}.', '{dates} 무렵, 할 일이 한꺼번에 몰려요.'),
     means: b('more duties than hours', '시간보다 할 일이 많은 때'),
   },
   Uranus: {
-    headline: b('Plans change without notice, {range}.', '{range}, 계획이 예고 없이 바뀌어요.'),
-    young: b('Plans change on short notice, {range}.', '{range}, 계획이 갑자기 바뀌기 쉬워요.'),
+    headline: b('Plans change around {dates}.', '{dates} 무렵, 계획이 바뀌어요.'),
+    young: b(
+      'Plans change on short notice around {dates}.',
+      '{dates} 무렵, 계획이 갑자기 바뀌기 쉬워요.'
+    ),
     means: b('plans that change without notice', '계획이 예고 없이 바뀌는 때'),
   },
   Neptune: {
-    headline: b('Details stay unclear, {range}.', '{range}, 자세한 게 분명하지 않아요.'),
-    young: b('Things stay unclear for a while, {range}.', '{range}, 한동안 뭔가 분명하지 않아요.'),
+    headline: b('Details stay unclear around {dates}.', '{dates} 무렵, 자세한 게 분명하지 않아요.'),
+    young: b('Things are unclear around {dates}.', '{dates} 무렵, 뭔가 분명하지 않아요.'),
     means: b('details that stay unclear', '자세한 게 분명하지 않은 때'),
   },
   Pluto: {
     headline: b(
-      'One matter takes up all the space, {range}.',
-      '{range}, 한 가지 일이 자리를 다 차지해요.'
+      'One matter takes over around {dates}.',
+      '{dates} 무렵, 한 가지 일에 다 매달리게 돼요.'
     ),
     young: b(
-      'One thing takes up all your attention, {range}.',
-      '{range}, 한 가지에 온통 신경이 쓰여요.'
+      'One thing takes all your attention around {dates}.',
+      '{dates} 무렵, 한 가지에 온통 신경이 쓰여요.'
     ),
     means: b('one matter that takes up all the space', '한 가지 일이 자리를 다 차지하는 때'),
   },
+}
+/** Why only these weeks: the rest of the time is not hard. */
+export const HEAVY_REST: Readonly<Record<'1' | '2' | '3', Bi>> = {
+  '1': b(
+    'Keep that one week light. The rest of the year is normal life.',
+    '그 한 주만 가볍게 두세요. 나머지는 평소와 같아요.'
+  ),
+  '2': b(
+    'Keep those two weeks light. In between it is normal life.',
+    '그 두 주만 가볍게 두세요. 그 사이는 평소와 같아요.'
+  ),
+  '3': b(
+    'Keep those three weeks light. In between it is normal life.',
+    '그 세 주만 가볍게 두세요. 그 사이는 평소와 같아요.'
+  ),
 }
 
 export interface HeavyText {
@@ -348,8 +348,8 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
     adult: {
       on: b('decisions and messages', '결정과 메시지'),
       looks: b(
-        "You read the same email four times and still don't send it.",
-        '같은 메일을 네 번 읽고도 못 보내요.'
+        "You read the same email over and over and still don't send it.",
+        '같은 메일을 읽고 또 읽고도 못 보내요.'
       ),
       act: b('Anything longer than five lines becomes a call.', '다섯 줄이 넘으면 전화로 하세요.'),
     },
@@ -550,8 +550,8 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
 export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'looks' | 'act'>>> = {
   Sun: {
     looks: b(
-      '"After this week" has been the plan for five weeks now.',
-      '"이번 주만 지나면"이라는 말을 다섯 주째 하고 있어요.'
+      'You keep saying "after this week", and then comes the next one.',
+      '"이번 주만 지나면"이라는 말을 주마다 하게 돼요.'
     ),
     act: b(
       'Keep one evening a week empty, and guard it.',
@@ -595,15 +595,15 @@ export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'look
   },
   Saturn: {
     looks: b(
-      'A thing you put off for two years is suddenly urgent.',
-      '2년을 미룬 일이 갑자기 급해져요.'
+      'A thing you kept putting off is suddenly urgent.',
+      '계속 미루던 일이 갑자기 급해져요.'
     ),
     act: b('Do the first page today, only the first.', '오늘 첫 장만 하세요. 첫 장만요.'),
   },
   Ascendant: {
     looks: b(
-      'You hear yourself say "I\'m fine" three times before noon.',
-      '점심 전에 "괜찮아요"를 세 번 말하고 있어요.'
+      'You say "I\'m fine" before the question is finished.',
+      '질문이 끝나기도 전에 "괜찮아요"라고 해요.'
     ),
     act: b('Tell one person the longer answer.', '한 사람에게는 긴 대답을 해 주세요.'),
   },
@@ -665,15 +665,23 @@ export const HARD_SAY: Readonly<Record<string, Bi>> = {
 
 export interface BeforeText {
   headline: Bi
+  /** The order of the month in which it is told. {when} is "from October 7 to 28" or "this month". */
+  order: Bi
   lines: readonly [Bi, Bi]
   say: Bi
   /** What the chart names here, for the reason. */
   means: Bi
+  /** A plan or a topic comes back, not a person. */
+  matter?: true
 }
 type BeforeId = '5' | '7' | '11' | 'venus'
 export const BEFORE: Readonly<Record<'single' | 'with', Record<BeforeId, BeforeText>>> = {
   single: {
     '5': {
+      order: b(
+        'Someone you once liked may write {when}. Sleep on it, then answer.',
+        '{when} 예전에 좋아한 사람이 연락할 수 있어요. 하루 자고 답하세요.'
+      ),
       headline: b(
         'Someone you once liked may write {range}.',
         '{range}, 예전에 좋아한 사람이 연락할 수 있어요.'
@@ -695,6 +703,10 @@ export const BEFORE: Readonly<Record<'single' | 'with', Record<BeforeId, BeforeT
       means: b('dating and fun', '데이트와 놀이'),
     },
     '7': {
+      order: b(
+        'Someone you were close to may write {when}. Write down why it ended, then reply.',
+        '{when} 가까웠던 사람이 연락할 수 있어요. 왜 끝났는지 적어 보고 답하세요.'
+      ),
       headline: b(
         'Someone you were close to may write {range}.',
         '{range}, 가까웠던 사람이 연락할 수 있어요.'
@@ -713,6 +725,10 @@ export const BEFORE: Readonly<Record<'single' | 'with', Record<BeforeId, BeforeT
       means: b('one-to-one ties', '일대일 관계'),
     },
     '11': {
+      order: b(
+        'An old friend may turn up again {when}. Say yes to one coffee.',
+        '{when} 옛 친구가 다시 나타날 수 있어요. 커피 한 번은 만나세요.'
+      ),
       headline: b(
         'An old friend may turn up again {range}.',
         '{range}, 옛 친구가 다시 나타날 수 있어요.'
@@ -731,6 +747,10 @@ export const BEFORE: Readonly<Record<'single' | 'with', Record<BeforeId, BeforeT
       means: b('friends and groups', '친구와 모임'),
     },
     venus: {
+      order: b(
+        'An unfinished conversation may come back {when}. Say the one sentence you left out.',
+        '{when} 못다 한 얘기가 돌아올 수 있어요. 그때 못 한 한마디를 하세요.'
+      ),
       headline: b(
         'An unfinished conversation may come back {range}.',
         '{range}, 못다 한 얘기가 돌아올 수 있어요.'
@@ -754,6 +774,10 @@ export const BEFORE: Readonly<Record<'single' | 'with', Record<BeforeId, BeforeT
   },
   with: {
     '5': {
+      order: b(
+        'Take out an old plan of the two of you {when}. Put a date on it.',
+        '{when} 둘이 미뤄 둔 계획을 꺼내 날짜를 적으세요.'
+      ),
       headline: b(
         'An old plan of the two of you comes back {range}.',
         '{range}, 둘이 미뤄 둔 계획이 다시 나와요.'
@@ -767,8 +791,13 @@ export const BEFORE: Readonly<Record<'single' | 'with', Record<BeforeId, BeforeT
       ],
       say: b('"Remember when we wanted to do this?"', '"우리 이거 하기로 했던 거 기억나?"'),
       means: b('dating and fun', '데이트와 놀이'),
+      matter: true,
     },
     '7': {
+      order: b(
+        'An old topic may come up again {when}. Let the other one finish.',
+        '{when} 예전에 하던 얘기가 다시 나올 수 있어요. 상대 말이 끝나면 답하세요.'
+      ),
       headline: b(
         'An old topic between you comes back {range}.',
         '{range}, 예전에 하던 얘기가 다시 나와요.'
@@ -788,8 +817,13 @@ export const BEFORE: Readonly<Record<'single' | 'with', Record<BeforeId, BeforeT
         '"다시 말해 줘. 이번엔 제대로 듣고 싶어."'
       ),
       means: b('one-to-one ties', '일대일 관계'),
+      matter: true,
     },
     '11': {
+      order: b(
+        'An old friend may turn up again {when}. Have them over for dinner.',
+        '{when} 옛 친구가 다시 나타날 수 있어요. 집으로 불러 저녁을 드세요.'
+      ),
       headline: b(
         'An old friend may turn up again {range}.',
         '{range}, 옛 친구가 다시 나타날 수 있어요.'
@@ -802,6 +836,10 @@ export const BEFORE: Readonly<Record<'single' | 'with', Record<BeforeId, BeforeT
       means: b('friends and groups', '친구와 모임'),
     },
     venus: {
+      order: b(
+        "Something one of you never said may come up {when}. Don't defend yourself.",
+        '{when} 못 하고 넘어간 말이 나올 수 있어요. 변명하지 마세요.'
+      ),
       headline: b(
         'Something one of you never said comes up {range}.',
         '{range}, 못 하고 넘어간 말이 나와요.'
@@ -818,11 +856,12 @@ export const BEFORE: Readonly<Record<'single' | 'with', Record<BeforeId, BeforeT
       ],
       say: b('"I didn\'t know that. Thanks for saying it."', '"몰랐어. 말해 줘서 고마워."'),
       means: b('your own Venus, which stands for liking someone', '좋아하는 마음을 뜻하는 내 금성'),
+      matter: true,
     },
   },
 }
 
-// ── the year against the birth day, and the last year like it ──────
+// ── the year against the birth day ─────────────────────────────────
 
 export const YEAR_SEAT: Readonly<Record<SeatLink | 'same', { how: Bi; reads: Bi; together: Bi }>> =
   {
@@ -913,78 +952,6 @@ export const YEAR_SEAT: Readonly<Record<SeatLink | 'same', { how: Bi; reads: Bi;
       together: b('So the months count more than the year.', '그래서 해보다 달이 더 중요해요.'),
     },
   }
-
-type PastArea = 'day' | 'month' | 'year' | 'time'
-type PastHow = 'join' | 'clash' | 'rub'
-/** Asked about the last year with the same animal. A question, never a proof. */
-export const PAST_ADULT: Readonly<Record<PastArea, Record<PastHow, Bi>>> = {
-  day: {
-    join: b(
-      'Did somebody come closer without you doing much?',
-      '별로 한 것도 없는데 누가 가까워졌나요?'
-    ),
-    clash: b('Did somebody come into your life fast?', '그해에 누가 갑자기 가까워졌나요?'),
-    rub: b(
-      'Did something with somebody start the wrong way?',
-      '누군가와 시작이 꼬인 적이 있었나요?'
-    ),
-  },
-  month: {
-    join: b(
-      'Did you start a job or a new task around then?',
-      '그 무렵 새 일이나 새 역할을 맡았나요?'
-    ),
-    clash: b(
-      'Did your work, or your school, change that year?',
-      '그해에 직장이나 학교가 바뀌었나요?'
-    ),
-    rub: b(
-      'Was there a colleague or a teacher who was hard to please?',
-      '맞추기 힘든 동료나 선생님이 있었나요?'
-    ),
-  },
-  year: {
-    join: b('Did your family grow, or come closer together?', '가족이 늘거나 더 가까워졌나요?'),
-    clash: b('Did somebody in your family move house?', '가족 중에 이사한 사람이 있었나요?'),
-    rub: b(
-      'Did your family argue about something small for months?',
-      '가족이 작은 일로 몇 달을 다퉜나요?'
-    ),
-  },
-  time: {
-    join: b(
-      'Did you begin something on the side that you liked?',
-      '따로 시작해서 좋아하게 된 게 있었나요?'
-    ),
-    clash: b('Did you give up a plan you had for years?', '몇 년 품고 있던 계획을 접었나요?'),
-    rub: b(
-      'Did a side project take twice as long as you thought?',
-      '따로 하던 일이 생각보다 두 배 걸렸나요?'
-    ),
-  },
-}
-/** For someone who was under 19 in that year: a friend, school, home. */
-export const PAST_CHILD: Readonly<Record<PastArea, Record<PastHow, Bi>>> = {
-  day: {
-    join: b('Did you find a close friend that year?', '그해에 친한 친구가 생겼나요?'),
-    clash: b('Did a new friend turn up all of a sudden?', '그해에 새 친구가 갑자기 생겼나요?'),
-    rub: b('Did you and a friend get off to a bad start?', '친구와 처음에 삐걱거린 적이 있었나요?'),
-  },
-  month: {
-    join: b('Did you join a team or a club around then?', '그 무렵 팀이나 동아리에 들어갔나요?'),
-    clash: b('Did you change schools or classes that year?', '그해에 학교나 반이 바뀌었나요?'),
-    rub: b(
-      'Was there a teacher you could not please?',
-      '뭘 해도 마음에 안 들어 하는 선생님이 있었나요?'
-    ),
-  },
-  year: PAST_ADULT.year,
-  time: {
-    join: b('Did you start a hobby you still like?', '지금도 좋아하는 취미를 시작했나요?'),
-    clash: b('Did you quit something you had done for years?', '몇 년 하던 걸 그만뒀나요?'),
-    rub: b('Did you start something and stop halfway?', '시작했다가 중간에 그만둔 게 있었나요?'),
-  },
-}
 
 /** The same six links in other words, so two people under one animal do not read the same first screen. */
 export const YEAR_SEAT_MORE: typeof YEAR_SEAT = {

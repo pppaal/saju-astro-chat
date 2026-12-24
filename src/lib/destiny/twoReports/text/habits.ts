@@ -14,18 +14,15 @@ const h = (headline: Bi, line: Bi): Habit => ({ headline, line })
 
 export const HABITS: Readonly<Record<string, Habit>> = {
   甲子: h(
+    b('You are good on the first day of anything.', '뭐든 첫날엔 누구보다 잘해요.'),
     b(
-      'You have started three things this year. One is nearly done.',
-      '올해 시작한 일이 셋, 거의 끝난 건 하나예요.'
-    ),
-    b(
-      'You are good on the first day of anything. Around week three it gets quiet, and you tell nobody.',
-      '첫날엔 누구보다 잘해요. 3주쯤 지나면 조용해지는데, 아무에게도 말 안 해요.'
+      'Around week three it gets quiet, and you tell nobody.',
+      '3주쯤 지나면 조용해지는데, 아무에게도 말 안 해요.'
     )
   ),
   乙丑: h(
     b(
-      'You say "whatever you like." You already know what you want.',
+      '"Whatever you like," you say. You already know what you want.',
       '"아무거나 좋아"라고 하지만, 이미 정해 뒀어요.'
     ),
     b(
@@ -61,10 +58,10 @@ export const HABITS: Readonly<Record<string, Habit>> = {
     )
   ),
   己巳: h(
-    b('You packed the spare charger, for somebody else.', '남이 쓸 충전기까지 챙겨 와요.'),
+    b('You pack a spare charger, for somebody else.', '남이 쓸 충전기까지 챙겨 와요.'),
     b(
-      'You look after ten people, and you put off your own appointment for the third time.',
-      '열 사람을 챙기면서 내 예약은 세 번째 미루고 있어요.'
+      'You look after ten people, and your own appointment keeps moving.',
+      '열 사람을 챙기면서 내 예약은 자꾸 미뤄요.'
     )
   ),
   庚午: h(
@@ -173,8 +170,8 @@ export const HABITS: Readonly<Record<string, Habit>> = {
   癸未: h(
     b('People tell you things in the car.', '차 안에서 사람들이 속 얘기를 해요.'),
     b(
-      'You said yes again last week, and you were annoyed about it by the evening.',
-      '지난주에도 또 알겠다고 했고, 저녁엔 그게 짜증 났어요.'
+      'You say yes, and by the evening you are annoyed about it.',
+      '알겠다고 해 놓고, 저녁엔 그게 짜증 나요.'
     )
   ),
   甲申: h(
@@ -263,8 +260,8 @@ export const HABITS: Readonly<Record<string, Habit>> = {
       '다툼은 말리고, 투덜대는 건 한 친구에게만 해요.'
     ),
     b(
-      "You took on somebody's task again because the silence was uncomfortable.",
-      '조용한 게 불편해서 또 남의 일을 떠맡았어요.'
+      "You take on somebody else's task because the silence is uncomfortable.",
+      '조용한 게 불편해서 남의 일을 떠맡아요.'
     )
   ),
   丙申: h(
@@ -285,7 +282,7 @@ export const HABITS: Readonly<Record<string, Habit>> = {
     b("People lean on you because you don't complain.", '불평을 안 하니까 다들 기대요.'),
     b(
       'The ones close to you are still waiting to hear how you feel.',
-      '가까운 사람들은 내 마음이 어떤지 아직 기다리고 있어요.'
+      '가까운 사람들은 내 마음을 몰라 아직 기다리고 있어요.'
     )
   ),
   己亥: h(
@@ -314,8 +311,8 @@ export const HABITS: Readonly<Record<string, Habit>> = {
   ),
   壬寅: h(
     b(
-      'Eleven tabs are open, and all of them are interesting.',
-      '창을 열한 개 띄워 놨는데 다 재미있어요.'
+      'You always have too many tabs open, and all of them are interesting.',
+      '창을 늘 너무 많이 띄워 놓는데, 다 재미있어요.'
     ),
     b(
       'You get others excited about an idea, and next month you have a new one.',
@@ -387,7 +384,7 @@ export const HABITS: Readonly<Record<string, Habit>> = {
     )
   ),
   癸丑: h(
-    b('You say "it\'s nothing," and it is something.', '"별거 아니야"라고 할 때, 별거예요.'),
+    b('"It\'s nothing," you say, and it is something.', '"별거 아니야"라고 할 때, 별거예요.'),
     b('Six months later it all comes out in one evening.', '반년 뒤 어느 저녁에 한꺼번에 나와요.')
   ),
   甲寅: h(
@@ -430,7 +427,7 @@ export const HABITS: Readonly<Record<string, Habit>> = {
   ),
   己未: h(
     b('You defend your people, even when they are wrong.', '내 사람이 틀렸을 때도 편을 들어요.'),
-    b('You said "I\'ve got it" four times this week.', '이번 주에 "내가 할게"를 네 번 말했어요.')
+    b('You call "I\'ve got it" before anybody has asked.', '누가 묻기도 전에 "내가 할게"라고 해요.')
   ),
   庚申: h(
     b('Your emails have two lines.', '메일은 두 줄이면 끝나요.'),
@@ -452,7 +449,7 @@ export const HABITS: Readonly<Record<string, Habit>> = {
       '제일 늦게 말하고, 회의는 그 말로 끝나요.'
     ),
     b(
-      'You say "I\'m just tired" when you mean "I missed you."',
+      'With you, "I\'m just tired" means "I missed you."',
       '보고 싶었다는 뜻으로 "그냥 피곤해"라고 해요.'
     )
   ),
@@ -511,6 +508,46 @@ export const VENUS_STYLE: Readonly<Record<string, Bi>> = {
   pisces: b(
     "When you like someone, you say yes to movies you don't like.",
     '좋아지면 안 좋아하는 영화도 같이 봐요.'
+  ),
+}
+
+/** The same sign for somebody who has a partner already. */
+export const VENUS_STYLE_WITH: typeof VENUS_STYLE = {
+  aries: b('You make up first. Waiting is not for you.', '화해도 먼저 해요. 기다리는 건 못 해요.'),
+  taurus: b('Dinner is how you say "I love you."', '사랑한다는 말을 저녁밥으로 해요.'),
+  gemini: b('You still send them links all day.', '지금도 하루 종일 이것저것 보내요.'),
+  cancer: b("You can't sleep until they are home.", '그 사람이 들어와야 잠이 와요.'),
+  leo: b(
+    'You praise them in front of others. Say it at home, too.',
+    '남들 앞에서 자랑해요. 집에서도 말해 주세요.'
+  ),
+  virgo: b(
+    'You fix what they complained about. They may not notice, so tell them.',
+    '투덜댄 걸 고쳐 놔요. 모를 수 있으니 말해 주세요.'
+  ),
+  libra: b(
+    "You let them choose, and you say it was fine even when it wasn't.",
+    '고르라고 해 놓고, 별로였어도 괜찮았다고 해요.'
+  ),
+  scorpio: b(
+    'You remember what they said years ago, and you bring it up at the wrong time.',
+    '몇 년 전 말까지 기억하고, 꼭 안 좋을 때 꺼내요.'
+  ),
+  sagittarius: b(
+    'You are the one who suggests the trip. Suggest one again.',
+    '여행 가자는 말은 내가 꺼내요. 또 한 번 꺼내 보세요.'
+  ),
+  capricorn: b(
+    'You put the evenings with them in the calendar, and you keep them.',
+    '둘의 저녁을 달력에 적고, 꼭 지켜요.'
+  ),
+  aquarius: b(
+    'You treat them like your best friend. Sometimes they want more than that.',
+    '제일 친한 친구처럼 대해요. 상대는 가끔 그 이상을 바라요.'
+  ),
+  pisces: b(
+    'You watch their movies and leave out that you were bored.',
+    '그 사람이 고른 영화를 보고, 지루했다는 말은 빼놔요.'
   ),
 }
 
@@ -617,4 +654,83 @@ export const UPSET: Readonly<Record<string, Bi>> = {
   ),
   aquarius: b("You explain it as if it were somebody else's problem.", '남의 일처럼 설명해요.'),
   pisces: b('You say nothing and cry at a movie instead.', '말은 안 하고 영화를 보다가 울어요.'),
+}
+
+/**
+ * The habit of the birth day and the Moon sign come from two traditions, and they can say opposite things
+ * about the same person. Then one line joins the two; a reader never gets both halves side by side.
+ */
+export const KEEPS_IN: ReadonlySet<string> = new Set([
+  '甲子',
+  '乙丑',
+  '丁丑',
+  '戊子',
+  '己丑',
+  '甲戌',
+  '辛卯',
+  '壬辰',
+  '戊戌',
+  '辛丑',
+  '丁未',
+  '辛亥',
+  '癸丑',
+  '癸未',
+  '壬戌',
+  '癸亥',
+])
+export const SAYS_IT: ReadonlySet<string> = new Set([
+  '丙寅',
+  '庚午',
+  '乙亥',
+  '庚寅',
+  '乙未',
+  '丙申',
+  '庚子',
+  '丙午',
+  '庚戌',
+  '戊午',
+  '庚申',
+])
+/** Somebody who keeps things in, with a Moon sign that says them at once. */
+export const UPSET_KEEPS_IN: Readonly<Record<string, Bi>> = {
+  aries: b(
+    'It bursts out once, and ten minutes later you act as if nothing had happened.',
+    '한 번 확 터지고, 10분 뒤엔 아무 일 없던 것처럼 굴어요.'
+  ),
+  gemini: b(
+    'You tell three friends, and never the person it is about.',
+    '친구 셋에게는 말하면서, 정작 그 사람에게는 안 해요.'
+  ),
+}
+
+/** Somebody who says things straight, with a Moon sign that goes quiet. */
+export const UPSET_SAYS_IT: Readonly<Record<string, Bi>> = {
+  taurus: b(
+    'This is the one time you go quiet. You eat something good and wait.',
+    '이럴 때만 조용해져요. 맛있는 걸 먹으면서 기다려요.'
+  ),
+  cancer: b(
+    'You say everything straight, except when it hurts. Then you go home and close the door.',
+    '뭐든 바로 말하는데, 속상한 것만 빼고요. 그땐 집에 가서 문을 닫아요.'
+  ),
+  leo: b(
+    'You laugh louder than usual and hope that somebody notices.',
+    '평소보다 더 크게 웃고, 누가 알아주길 바라요.'
+  ),
+  libra: b(
+    'About everything else you say what you think. About this you say you are fine.',
+    '다른 건 다 말하면서, 이건 괜찮다고 해요.'
+  ),
+  scorpio: b(
+    'Small things you say at once. What really hurts, you tell nobody.',
+    '작은 건 바로 말하면서, 진짜 아픈 건 아무에게도 말 안 해요.'
+  ),
+  capricorn: b(
+    'You talk about work and leave out that you are hurt. You just do more.',
+    '일 얘기만 하고, 속상하다는 말은 빼놔요. 그러면서 일을 더 해요.'
+  ),
+  pisces: b(
+    'You talk about everything but this, and then you cry at a movie.',
+    '이것만 빼고 다 얘기하다가, 영화를 보면서 울어요.'
+  ),
 }

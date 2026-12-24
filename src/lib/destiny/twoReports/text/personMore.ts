@@ -272,8 +272,8 @@ export const SEATS_MORE: Readonly<Record<string, SeatScene>> = {
   },
   戌: {
     enter: b(
-      "They wait until you are ready, and they don't mention it.",
-      '내가 준비될 때까지 기다리면서 티를 안 내요.'
+      "You are still digging in your bag for your keys. They wait, and they don't sigh.",
+      '가방에서 열쇠를 한참 찾는데, 한숨 한 번 안 쉬고 기다려요.'
     ),
     cue: b('Tell them that you noticed:', '알아챘다고 말하세요.'),
     say: b('"You didn\'t have to wait. Thank you."', '"안 기다려도 됐는데, 고마워요."'),

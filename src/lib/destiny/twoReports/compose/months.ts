@@ -1,5 +1,6 @@
 /** The twelve orders and the days circled on the year grid. Both come from the same steps. */
 import type { Bi, CircledDay, MonthRow, YearMark, YearVersion } from '../types'
+import type { ReportFacts } from '../facts'
 import type { PathStep } from '../facts/path'
 import { addDays, inLongBreak, spanDays } from '../facts/dates'
 import { GROUP_OF, type RoleId } from '../facts/months'
@@ -8,40 +9,51 @@ import {
   DO_ROWS,
   GO_OPEN,
   GO_SCENE,
-  GO_TOGETHER,
   LESS_PLAIN,
   LESS_SINGLE,
   LESS_WITH,
-  NIGHT_OUT,
+  REST_ROWS,
   SLOW_ROWS,
   SLOW_TOGETHER,
-  WAIT_AGAIN,
   WAIT_ROWS,
   type GoRow,
   type OrderRow,
 } from '../text/monthRows'
-import { ASK_ROWS_MORE, DO_ROWS_MORE } from '../text/monthRowsMore'
-import { YOUNG_ASK, YOUNG_DO, YOUNG_SLOW, YOUNG_WAIT, YOUNG_WAIT_AGAIN } from '../text/young'
+import { ASK_ROWS_MORE, ASK_ROWS_THIRD, DO_ROWS_MORE } from '../text/monthRowsMore'
+import { LATER_ASK, LATER_DO, LATER_WAIT } from '../text/later'
+import { BEFORE } from '../text/parts'
+import { YOUNG_ASK, YOUNG_DO, YOUNG_SLOW, YOUNG_WAIT } from '../text/young'
 import { YOUNG_ASK_BREAK, YOUNG_ASK_MORE, YOUNG_DO_MORE } from '../text/youngMore'
-import { b, dateWords, fill, join, monthShort } from '../words'
+import { b, capBi, dateWords, fill, join, monthShort } from '../words'
 import { placeText, type Frame } from './frame'
 import { pickOf } from './pick'
-import { askWhy, doWhy, lessWhy, slowWhy, waitWhy, windowWhy } from './reasons'
+import {
+  askWhy,
+  beforeWhy,
+  doWhy,
+  isLater,
+  lessWhy,
+  restWhy,
+  slowWhy,
+  waitWhy,
+  windowWhy,
+  workWords,
+} from './reasons'
 
 /** More dated rows than this, and nobody keeps any of them. */
 export const MAX_DATED = 7
 /** A longer stretch is named by its month alone. */
 const RANGE_DAYS = 14
-/** From this age on "work" may be long over. */
-const LATER_AGE = 65
 
 type Tag = NonNullable<MonthRow['tag']>
-const TAG: Readonly<Record<'go' | 'together' | 'ask' | 'wait' | 'slow', Tag>> = {
+const TAG: Readonly<Record<'go' | 'together' | 'ask' | 'wait' | 'back' | 'slow' | 'rest', Tag>> = {
   go: { text: b('Meet', '만나기'), tone: 'meet' },
   together: { text: b('Together', '둘이서'), tone: 'meet' },
   ask: { text: b('Ask', '말하기'), tone: 'ask' },
   wait: { text: b('Wait', '기다리기'), tone: 'wait' },
+  back: { text: b('Again', '다시'), tone: 'slow' },
   slow: { text: b('Slow', '천천히'), tone: 'slow' },
+  rest: { text: b('Free', '쉬는 달'), tone: 'slow' },
 }
 
 /** Names on the year grid: short, so the orders are not printed twice. */
@@ -60,19 +72,23 @@ const MARK: Readonly<
   less: { title: b('The one plan of the month', '이번 달 약속 하루'), tone: 'slow' },
 }
 
-/** Which steps print a date. A year with more than seven of them loses "less" first, then "ask". */
+/** Which steps print a date. A year with more than seven of them loses "less" first, then "ask", then "back". */
 function datedSteps(path: readonly PathStep[]): Set<PathStep> {
   const wants = (s: PathStep) =>
     s.rule === 'go' ||
     s.rule === 'wait' ||
+    s.rule === 'back' ||
     (s.rule === 'ask' && spanDays(s) <= RANGE_DAYS) ||
     (s.rule === 'less' && s.day !== null)
   const dated = path.filter(wants)
-  for (const rule of ['less', 'ask'] as const)
+  for (const rule of ['less', 'ask', 'back'] as const)
     for (const s of dated.filter((x) => x.rule === rule).reverse())
       if (dated.length > MAX_DATED) dated.splice(dated.indexOf(s), 1)
   return new Set(dated)
 }
+
+const waitMark = (f: ReportFacts, away: boolean): 'wait' | 'waitYoung' | 'waitAway' =>
+  away || isLater(f) ? 'waitAway' : f.context.minor ? 'waitYoung' : 'wait'
 
 /** Takes the rows of a table in turn, starting where the birth day says. No row twice in a year. */
 function dealer(start: number) {
@@ -89,13 +105,24 @@ function dealer(start: number) {
 /** Rows about lessons and teachers stay out of the long break. */
 const fits = (r: OrderRow, away: boolean): boolean => !(away && r.inClass)
 
-function askRow(role: RoleId, more: boolean, young: boolean, away: boolean): OrderRow {
-  if (!young) return (more ? ASK_ROWS_MORE : ASK_ROWS)[role]
-  const [first, second] = more ? [YOUNG_ASK_MORE, YOUNG_ASK] : [YOUNG_ASK, YOUNG_ASK_MORE]
+function askRow(f: ReportFacts, role: RoleId, turn: number, away: boolean): OrderRow {
+  if (isLater(f)) return LATER_ASK[role]
+  if (!f.context.minor) return [ASK_ROWS, ASK_ROWS_MORE, ASK_ROWS_THIRD][turn % 3][role]
+  const [first, second] = turn % 2 ? [YOUNG_ASK_MORE, YOUNG_ASK] : [YOUNG_ASK, YOUNG_ASK_MORE]
   return (
     [first[role], second[role], YOUNG_ASK_BREAK[role]].find((r) => r && fits(r, away)) ??
     first[role]
   )
+}
+
+/** The ordinary row of a month; for a reader who may have stopped working one without a job in it. */
+function doRow(f: ReportFacts, month: number, role: RoleId, topic: RoleId): OrderRow {
+  const group = GROUP_OF[topic]
+  const [one, two] = pickOf(f, `do${month}`, 2)
+    ? [DO_ROWS_MORE[role][group], DO_ROWS[role][group]]
+    : [DO_ROWS[role][group], DO_ROWS_MORE[role][group]]
+  if (!isLater(f) || !one.job) return one
+  return two.job ? (LATER_DO[role]?.[group] ?? one) : two
 }
 
 const withRange = (order: Bi, s: { from: string; to: string }): Bi =>
@@ -103,15 +130,21 @@ const withRange = (order: Bi, s: { from: string; to: string }): Bi =>
     range: dateWords.range(s),
   })
 
+type ReturnId = keyof (typeof BEFORE)['single']
+export const returnId = (who: number | string): ReturnId => String(who) as ReturnId
+
 export interface MonthPart {
   months: YearVersion['months']
   calendar: YearVersion['calendar']
 }
 
 /** The stretches the parts speak of, and the dates on which something new starts. */
-function marksOf({ f, version }: Frame): YearMark[] {
+function marksOf(x: Frame): YearMark[] {
+  const { f, v, version } = x
   const { minor } = f.context
-  const best = version === 'young' || f.bestWindow === null ? null : f.windows[f.bestWindow]
+  const top = version === 'young' || v.bestWindow === null ? null : v.windows[v.bestWindow]
+  // The page opens with the first good day. Other weeks called the best would only make a reader wonder.
+  const best = top && top.day === x.main?.day ? top : null
   const { chapter } = f.year
   const { careerFrom } = f.work.shape
   const day = (date: string) => ({ from: date, to: date, tone: 'turn' as const })
@@ -122,16 +155,28 @@ function marksOf({ f, version }: Frame): YearMark[] {
             from: best.from,
             to: best.to,
             tone: 'best' as const,
-            title: b('Your best weeks', '제일 좋은 때'),
+            title:
+              spanDays(best) <= 7
+                ? b('Your best week', '제일 좋은 주')
+                : b('Your best weeks', '제일 좋은 때'),
           },
         ]
       : []),
-    ...(f.heavy?.pieces ?? []).map(({ from, to }) => ({
+    ...(f.heavy?.weeks ?? []).map(({ from, to }) => ({
       from,
       to,
       tone: 'hard' as const,
-      title: b('The hard stretch', '힘든 때'),
+      title: b('Heavy week: plan little', '힘든 주: 일정을 줄이기'),
     })),
+    // Every stretch the part about work calls "better not". One that has a month of its own is circled there.
+    ...f.work.hold
+      .filter((h) => !v.path.some((s) => s.rule === 'wait' && s.hold === h) && spanDays(h) >= 7)
+      .map(({ from, to }) => ({
+        from,
+        to,
+        tone: 'wait' as const,
+        title: MARK[waitMark(f, false)].title,
+      })),
     ...(version === 'with' ? f.touchy : []).map(({ from, to }) => ({
       from,
       to,
@@ -142,7 +187,12 @@ function marksOf({ f, version }: Frame): YearMark[] {
       ? [{ ...day(chapter.date), title: b('A new ten-year chapter starts', '새로운 10년의 시작') }]
       : []),
     ...(careerFrom && !minor
-      ? [{ ...day(careerFrom), title: b('Your year for career starts', '직업의 해 시작') }]
+      ? [
+          {
+            ...day(careerFrom),
+            title: fill(b('Your year for {year} starts', '{year}의 해 시작'), workWords(f)),
+          },
+        ]
       : []),
   ]
 }
@@ -152,8 +202,7 @@ export function buildMonths(x: Frame): MonthPart {
   const young = version === 'young'
   const dated = datedSteps(v.path)
   const deal = dealer(pickOf(f, 'rows', 12))
-  let letterTurn = pickOf(f, 'letters', 4)
-  const topics = new Set<string>()
+  const telling = { turn: pickOf(f, 'letters', 4), told: new Set<string>() }
   const heavySeen: string[] = []
   const venusSeen = new Set<string>()
   /** Two rows of one table first, then the two of the other one. */
@@ -202,10 +251,9 @@ export function buildMonths(x: Frame): MonthPart {
       const date = s.day.date
       const order = placeText(x, picked.row.order, date)
       const together = version === 'with'
-      const main = picked === x.main
-      const { say, detail } = deal<GoRow>(
-        together ? (main ? NIGHT_OUT : GO_TOGETHER) : main ? GO_SCENE : GO_OPEN
-      )
+      const dealt = picked.row.say ? null : deal<GoRow>(picked === x.main ? GO_SCENE : GO_OPEN)
+      const say = picked.row.say ?? dealt?.say ?? null
+      const detail = picked.row.detail ?? dealt?.detail ?? picked.row.line
       circle(s, together ? MARK.together : MARK.go, { date, to: null }, order, say)
       return {
         ...base,
@@ -214,39 +262,45 @@ export function buildMonths(x: Frame): MonthPart {
         date,
         say,
         detail,
-        why: windowWhy(f, f.windows[s.window], date, venusSeen, together),
+        why: windowWhy(f, v.windows, v.windows[s.window], venusSeen, together),
       }
     }
 
     if (s.rule === 'ask') {
-      const t = text(askRow(s.ask.role, pickOf(f, `ask${s.month}`, 2) === 1, young, away))
+      const t = text(askRow(f, s.ask.role, pickOf(f, `ask${s.month}`, 6), away))
       const order = dated.has(s) ? withRange(t.order, s) : b(`${t.order.en}.`, `${t.order.ko}.`)
       circle(s, MARK.ask, { date: s.from, to: s.to }, order, t.say)
-      return { ...base, ...t, tag: TAG.ask, order, why: askWhy(f, s, letterTurn++) }
+      return { ...base, ...t, tag: TAG.ask, order, why: askWhy(f, s, telling) }
     }
 
     if (s.rule === 'wait') {
-      const table = young
-        ? s.again
-          ? YOUNG_WAIT_AGAIN
-          : YOUNG_WAIT
-        : s.again
-          ? WAIT_AGAIN
-          : WAIT_ROWS
+      const table = young ? YOUNG_WAIT : isLater(f) ? LATER_WAIT : WAIT_ROWS
       const t = text(deal(table, inSeason), {
         to: dateWords.plain(s.hold.to),
         after: dateWords.plain(addDays(s.hold.to, 1)),
       })
-      if (!s.again)
-        circle(
-          s,
-          away ? MARK.waitAway : young ? MARK.waitYoung : MARK.wait,
-          { date: s.hold.from, to: s.hold.to },
-          t.order,
-          t.say
-        )
+      circle(s, MARK[waitMark(f, away)], { date: s.hold.from, to: s.hold.to }, t.order, t.say)
       return { ...base, ...t, tag: TAG.wait, why: waitWhy(f, s) }
     }
+
+    if (s.rule === 'back') {
+      const t = BEFORE[version === 'with' ? 'with' : 'single'][returnId(s.back.who)]
+      const range = dateWords.range(s.back)
+      const when = dated.has(s)
+        ? b(`from ${range.en}`, `${range.ko}에`)
+        : b('this month', '이번 달에')
+      return {
+        ...base,
+        order: capBi(fill(t.order, { when })),
+        say: t.say,
+        detail: t.lines[0],
+        tag: TAG.back,
+        why: beforeWhy(f, s.back, t),
+      }
+    }
+
+    if (s.rule === 'rest')
+      return { ...base, ...text(deal(REST_ROWS)), tag: TAG.rest, why: restWhy(f, s) }
 
     if (s.rule === 'less') {
       const day = dated.has(s) ? s.day : null
@@ -262,7 +316,7 @@ export function buildMonths(x: Frame): MonthPart {
         ...t,
         date: day?.date ?? null,
         tag: TAG.slow,
-        why: lessWhy(f, s.month, heavySeen, day),
+        why: lessWhy(f, s.week, heavySeen, day),
       }
     }
 
@@ -279,27 +333,16 @@ export function buildMonths(x: Frame): MonthPart {
       return { ...base, ...text(deal(table, inSeason)), tag: TAG.slow, why: slowWhy(f, s) }
     }
 
-    const row = young
-      ? youngDo(s.segment.role, inSeason)
-      : (pickOf(f, `do${s.month}`, 2) ? DO_ROWS_MORE : DO_ROWS)[s.segment.role][
-          GROUP_OF[s.segment.topic]
-        ]
-    return { ...base, ...text(row), tag: null, why: doWhy(f, s, letterTurn++, topics) }
+    const { role, topic } = s.segment
+    const row = young ? youngDo(role, inSeason) : doRow(f, s.month, role, topic)
+    return { ...base, ...text(row), tag: null, why: doWhy(f, s, telling) }
   }
 
   const rows = v.path.map(rowOf)
   return {
     months: {
       title: b('One thing a month.', '한 달에 하나씩.'),
-      lead: join(
-        b('Tap a month for the words to say, and why.', '달을 누르면 할 말과 이유가 나와요.'),
-        f.context.ageOnJan1 >= LATER_AGE
-          ? b(
-              'Where it says work, read the people you give most of your time to.',
-              '일이라고 쓴 곳은 시간을 제일 많이 쓰는 사람들로 읽으세요.'
-            )
-          : null
-      ),
+      lead: b('Tap a month for the words to say, and why.', '달을 누르면 할 말과 이유가 나와요.'),
       rows,
       button: b('Add these to my calendar', '내 캘린더에 넣기'),
     },

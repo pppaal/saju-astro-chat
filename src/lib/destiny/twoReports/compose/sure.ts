@@ -38,8 +38,8 @@ export function buildSure(x: Frame): SurePart {
             '콕 집어 말한 직업 하나. 옛 책에는 여러 개가 있어요.'
           ),
           b(
-            'In the drawing: the haircut, the glasses, the clothes and the small thing on the chest. It gives no hint of age or gender.',
-            '그림에서 머리 모양, 안경, 옷, 가슴에 단 작은 물건. 나이나 성별을 그림에서 짐작하지는 마세요.'
+            'The drawing is one example of the face, at about your age. Your chart does not say whether it is a man or a woman.',
+            '그림은 그 얼굴의 한 예이고 나이는 나와 비슷하게 그렸어요. 여자인지 남자인지는 차트에 나오지 않아요.'
           ),
         ]
       : [b('What the drawing shows.', '그림에 나오는 물건.')]),
@@ -106,8 +106,8 @@ export function buildSure(x: Frame): SurePart {
       ...(missing.length ? [{ title: b('Not known', '알 수 없는 것'), items: missing }] : []),
     ],
     last: b(
-      'A reading, not a promise. It is not medical, legal or financial advice.',
-      '약속이 아니라 풀이예요. 의료, 법률, 돈 문제의 조언도 아니에요.'
+      'This is not medical, legal or financial advice.',
+      '의료, 법률, 돈 문제의 조언은 아니에요.'
     ),
   }
 }

@@ -70,7 +70,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
         ),
         row(
           b('Buy it at the shop on {d}, not online.', '{d}엔 온라인 말고 가게에 가서 사세요.'),
-          b('A small shop, after work.', '퇴근길에 작은 가게요.')
+          b('A small shop, on your way home.', '집에 오는 길에 작은 가게요.')
         ),
         row(
           b('Get something repaired on {d}.', '{d}, 고장 난 물건을 맡기러 가세요.'),
@@ -340,8 +340,11 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
           b('The gym. Stay ten minutes longer.', '헬스장이요. 10분만 더 있다 오세요.')
         ),
         row(
-          b('Eat lunch away from your desk on {d}.', '{d} 점심은 자리를 벗어나서 드세요.'),
-          b('Lunch away from your desk.', '책상에서 멀리 떨어진 점심이요.')
+          b('Have lunch at your usual place on {d}.', '{d} 점심은 늘 가는 집에서 드세요.'),
+          b(
+            'Lunch at the usual place. Sit somewhere else.',
+            '늘 가는 집에서 점심이요. 자리만 바꿔 앉으세요.'
+          )
         ),
       ],
       weekend: [
@@ -376,8 +379,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       weekday: scene(
         b('Two chairs, on purpose.', '일부러 마주 놓은 의자 두 개예요.'),
         b(
-          'A friend set this up: one table, two chairs, after work. The other chair is for {who}.',
-          '친구가 잡아 준 자리예요. 퇴근 후, 테이블 하나에 의자 두 개. 맞은편은 {who:이에요}.'
+          'A friend set this up: one evening, one table, two chairs. The other chair is for {who}.',
+          '친구가 잡아 준 자리예요. 저녁에 테이블 하나, 의자 두 개. 맞은편은 {who:이에요}.'
         )
       ),
       weekend: scene(
@@ -400,8 +403,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
         row(
           b('Let a friend set you up for {d}.', '{d}, 친구가 해 주는 소개를 받으세요.'),
           b(
-            'One hour after work, set up by a friend.',
-            '친구가 잡아 준 자리요. 퇴근 후 한 시간이면 돼요.'
+            'One hour in the evening, set up by a friend.',
+            '친구가 잡아 준 자리요. 저녁에 한 시간이면 돼요.'
           )
         ),
         row(
@@ -445,8 +448,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       weekday: scene(
         b('"Is this your first time here too?"', '"여기 처음이세요?"'),
         b(
-          'A work trip or a day course, and a room where you know nobody. The seat next to yours goes to {who}.',
-          '출장이나 하루짜리 강의예요. 아는 사람이 하나도 없어요. 옆자리에 앉은 사람은 {who:이에요}.'
+          'A day course, and a room where you know nobody. The seat next to yours goes to {who}.',
+          '하루짜리 강의예요. 아는 사람이 하나도 없어요. 옆자리에 앉은 사람은 {who:이에요}.'
         )
       ),
       weekend: scene(
@@ -467,8 +470,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
     rows: {
       weekday: [
         row(
-          b('Take the course or the work trip on {d}.', '{d}, 강의나 출장이 있으면 가세요.'),
-          b('A work trip or a day course.', '출장이나 하루짜리 강의요.')
+          b('Take a day course on {d}.', '{d}, 하루짜리 강의를 들으러 가세요.'),
+          b('A day course, all in one room.', '하루짜리 강의요. 종일 한 교실에서요.')
         ),
         row(
           b('Go to a talk on {d}.', '{d}, 강연을 들으러 가세요.'),
@@ -485,12 +488,18 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
           b('A day trip with a group.', '여럿이 가는 당일 여행이요.')
         ),
         row(
-          b('Join a one-day course on {d}.', '{d}, 하루짜리 강의에 가세요.'),
-          b('A one-day course in another part of town.', '다른 동네에서 하는 하루 강의요.')
-        ),
-        row(
           b('See a museum in another city on {d}.', '{d}, 다른 도시의 박물관에 가세요.'),
           b("A museum in a city you don't know.", '잘 모르는 도시의 박물관이요.')
+        ),
+        row(
+          b(
+            'Take a guided walk in another town on {d}.',
+            '{d}, 다른 동네의 안내 산책에 가 보세요.'
+          ),
+          b(
+            'A guided walk. Ask the guide one question.',
+            '안내하는 사람이 있는 산책이요. 하나는 꼭 물어보세요.'
+          )
         ),
       ],
       holiday: [
@@ -606,7 +615,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
           )
         ),
         row(
-          b('Go to a club night on {d}.', '{d}, 동호회 모임에 가세요.'),
+          b('Go to the club meeting on {d}.', '{d}, 동호회 모임에 가세요.'),
           b(
             'A club you half know. Stay for the second half.',
             '반쯤 아는 모임이요. 뒤풀이까지 가세요.'
@@ -675,7 +684,7 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       weekday: [
         row(
           b('Stay late at the library on {d}.', '{d}, 도서관에 늦게까지 있어 보세요.'),
-          b('A library or a late shift.', '도서관이나 늦은 근무요.')
+          b('A library, one hour before it closes.', '문 닫기 한 시간 전의 도서관이요.')
         ),
         row(
           b('Spend an hour in a bookstore on {d}.', '{d}, 서점에서 한 시간 있어 보세요.'),
@@ -819,11 +828,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
           b('A table for four. You know two of them.', '넷이 만나는 자리요. 아는 사람은 둘이에요.')
         ),
         row(
-          b('Meet your friend after work on {d}.', '{d}, 퇴근하고 친구를 만나세요.'),
-          b(
-            'After work with a friend, and whoever comes along.',
-            '퇴근 후 친구와, 같이 온 사람이요.'
-          )
+          b('Meet your friend in the evening on {d}.', '{d} 저녁에 친구를 만나세요.'),
+          b('A friend, and whoever comes along.', '친구와, 같이 온 사람이요.')
         ),
       ],
       weekend: [

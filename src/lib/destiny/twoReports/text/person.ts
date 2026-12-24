@@ -230,7 +230,7 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
     build: b('Medium to sturdy.', '보통이거나 듬직한 체격이에요.'),
     enter: b(
       'You say something that everyone agrees with, and they say no, in a friendly way.',
-      '다들 맞다고 할 말을 했는데, 웃으면서 아니라고 해요.'
+      '내가 뻔한 얘기를 했는데, 웃으면서 아니라고 해요.'
     ),
     cue: b("Don't argue. Ask:", '맞서지 말고 물어보세요.'),
     say: b('"Okay, how would you do it?"', '"그럼 어떻게 하면 좋겠어요?"'),
@@ -400,7 +400,10 @@ export const SEATS: Readonly<Record<string, SeatWords>> = {
         '"언제 한번요"는 예의예요. "목요일 돼요"는 좋다는 뜻이에요.'
       ),
     },
-    headline: b('So even that you could miss it.', '너무 한결같아서 놓치기 쉬워요.'),
+    headline: b(
+      'So quiet about it that you could miss it.',
+      '티를 안 내서 모르고 지나치기 쉬워요.'
+    ),
     trips: b(
       'It moves so calmly that you file it under friendship.',
       '너무 잔잔해서 그냥 친구로 넣어 두게 돼요.'
@@ -546,8 +549,10 @@ export const DISTANCE: Readonly<Record<PillarId, Bi>> = {
 export const AGE: Readonly<Record<'older' | 'same' | 'younger', Bi>> = {
   older: b('Probably a little older than you.', '나보다 조금 위일 가능성이 커요.'),
   same: b('Probably close to your age.', '나와 비슷한 나이일 가능성이 커요.'),
-  younger: b(
-    'Probably a little younger than you, and an adult.',
-    '나보다 조금 아래, 성인일 가능성이 커요.'
-  ),
+  younger: b('Probably a little younger than you.', '나보다 조금 아래일 가능성이 커요.'),
 }
+/** For readers under thirty: "a little younger" never means somebody who is not grown up yet. */
+export const YOUNGER_ADULT: Bi = b(
+  'Probably a little younger than you, and an adult.',
+  '나보다 조금 아래, 성인일 가능성이 커요.'
+)

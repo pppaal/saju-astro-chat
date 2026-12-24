@@ -12,6 +12,7 @@ import { buildScene } from './compose/scene'
 import { buildSure } from './compose/sure'
 import { buildFree, buildShare, buildTop } from './compose/top'
 import { typeset } from './compose/typeset'
+import { buildYearKind } from './compose/year'
 import { b } from './words'
 
 function buildVersion(f: ReportFacts, v: VersionFacts): YearVersion {
@@ -19,8 +20,9 @@ function buildVersion(f: ReportFacts, v: VersionFacts): YearVersion {
   return {
     version: v.version,
     top: buildTop(x),
-    share: buildShare(x),
+    share: buildShare(x, 'day'),
     scene: buildScene(x),
+    year: buildYearKind(x, 'day'),
     ...buildMonths(x),
     parts: buildParts(x),
     sure: buildSure(x),

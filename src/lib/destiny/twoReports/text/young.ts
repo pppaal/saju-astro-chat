@@ -245,19 +245,6 @@ export const YOUNG_WAIT: readonly OrderRow[] = [
     b('You find out what they really want from the task.', '과제에서 뭘 원하는지 알게 돼요.')
   ),
 ]
-export const YOUNG_WAIT_AGAIN: readonly OrderRow[] = [
-  row(
-    b('One more bit of patience, until {to}.', '{to}까지 조금만 더 기다리세요.'),
-    b('"Can I ask you about it next month?"', '"다음 달에 여쭤봐도 돼요?"'),
-    b('Read your notes again and cross out half.', '적어 둔 걸 다시 읽고 절반은 지우세요.')
-  ),
-  row(
-    b('Clean up what is still open by {to}.', '{to}까지 밀린 걸 정리하세요.'),
-    b('"I still owe you this. Here it is."', '"이거 늦었지? 여기."'),
-    b('Three small things are done in one afternoon.', '작은 것 세 개는 오후 한나절이면 끝나요.')
-  ),
-]
-
 type YoungArea = 'year' | 'month' | 'time'
 export const YOUNG_SLOW: Readonly<
   Record<YoungArea, Record<'clash' | 'rub', readonly [OrderRow, OrderRow]>>
@@ -360,8 +347,8 @@ export const YOUNG_TOP = {
     '도움이든 자리든 과제든, 원하는 걸 말해 보세요. 그 무렵엔 좋다는 답이 나오기 쉬워요.'
   ),
   sentenceMore: b(
-    'Pick one thing you want this year and ask for it then. These days read as the ones with the most yeses.',
-    '올해 하고 싶은 것 하나를 골라 그때 말해 보세요. 좋다는 답이 제일 많은 때로 읽어요.'
+    'Pick one thing you want this year and ask for it then. Those are good days to hear a yes.',
+    '올해 하고 싶은 것 하나를 골라 그때 말해 보세요. 좋다는 답을 듣기 쉬운 때예요.'
   ),
   quietHeadline: b('One thing at a time, all year.', '올해는 하나씩만 하세요.'),
   quietSentence: b(
@@ -371,6 +358,24 @@ export const YOUNG_TOP = {
   why: b(
     'You were born on {stem} day. In saju, the Korean way to read a birthday, {month} then stands for {means}.',
     '{stem}일에 태어났어요. 사주에서 {month:은} 나에게 {means:을} 뜻하는 달이에요.'
+  ),
+  /** What {means} is, taken from the letter that opens the month for a question. */
+  people: {
+    officer: b('people who decide', '일을 정하는 사람'),
+    resource: b('people who help and teach you', '도와주고 가르쳐 주는 사람'),
+    helper: b('help from other people', '다른 사람의 도움'),
+  },
+  whyJoin: b(
+    'In saju, the Korean way to read a birthday, your birth month stands for school. {month} pairs up with it.',
+    '사주에서 태어난 달은 학교를 뜻해요. {month}의 글자가 그 글자와 짝이에요.'
+  ),
+  whySun: b(
+    'In {month} the Sun is in the school and plans part of your chart. Astrology reads the Sun as what people see of you.',
+    '{month}에는 태양이 내 차트의 학교와 계획 자리에 있어요. 점성술에서 태양은 남에게 보이는 내 모습이에요.'
+  ),
+  whyJupiter: b(
+    'Astrology reads Jupiter as the planet for good luck. In {month} it comes to the point of your chart for school and plans, or to a friendly angle with it.',
+    '점성술에서 목성은 행운을 뜻해요. {month}에는 내 차트에서 학교와 계획을 뜻하는 지점과 좋은 자리에 있어요.'
   ),
   whyVenus: b(
     'Astrology reads Venus as the planet for being liked. In {month} it is in the part of your chart for school and plans.',

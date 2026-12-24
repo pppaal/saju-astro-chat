@@ -4,21 +4,25 @@
  */
 import { dayPillarOf } from '@/lib/calendar-engine/dayFacts'
 import { BRANCH_MAIN_QI } from '@/lib/saju/core/sibsin'
-import type { Bi, Why } from '../types'
+import type { Bi, Span, VersionId, Why } from '../types'
 import type { ReportFacts } from '../facts'
 import { signIndex, signOf } from '../facts/context'
 import type { DayReason, GoodDay } from '../facts/days'
 import { monthOf } from '../facts/dates'
-import { GROUP_OF, roleOf, type LoveSignId, type RoleId, type SajuMonth } from '../facts/months'
+import { roleOf, type LoveSignId, type RoleId, type SajuMonth } from '../facts/months'
+import type { HeavyBody, HeavyWeek } from '../facts/heavy'
 import type { PathStep } from '../facts/path'
-import { middleOf, type ReturnFacts } from '../facts/around'
+import { middleOf, type ReturnFacts, type SeatLink } from '../facts/around'
 import { skyHolds, type MeetingWindow } from '../facts/windows'
 import type { AskSky } from '../facts/work'
+import type { MoneyStretch } from '../facts/money'
 import { STEM_IMAGE } from '../text/habits'
-import { ROLE_MEANS, TOPIC_MEANS } from '../text/monthRows'
+import { ROLE_MEANS } from '../text/monthRows'
 import { HEAVY_BODY, YEAR_SEAT, YEAR_SEAT_MORE } from '../text/parts'
 import { NO_WORK_KNOWN, SEATS, WORK_OF_PLANET } from '../text/person'
-import { PLACES } from '../text/places'
+import { PLACES, type Place } from '../text/places'
+import { LATER_AGE, LATER_PLACES } from '../text/later'
+import { anElement, elementAct, MONEY_OF } from '../text/elements'
 import {
   anAnimal,
   ANIMAL,
@@ -27,6 +31,7 @@ import {
   cap,
   capBi,
   dateWords,
+  ELEMENT,
   fill,
   listBi,
   join,
@@ -35,15 +40,28 @@ import {
   PLANET,
   PLANET_FOR,
   POINT,
+  POINT_LATER,
   POINT_YOUNG,
   ROLE_NAME,
   SAJU_BRANCHES,
   SIGN,
   STEM,
+  STEM_ELEMENT,
   TECH_POINT,
   why,
 } from '../words'
+import { mostOf, type Reach } from './month'
 import { pickOf } from './pick'
+
+/** Somebody of this age may have stopped working: nothing speaks of a boss or a career. */
+export const isLater = (f: ReportFacts): boolean => f.context.ageOnJan1 >= LATER_AGE
+const ageOf = (f: ReportFacts): 'young' | 'adult' | 'later' =>
+  f.context.minor ? 'young' : isLater(f) ? 'later' : 'adult'
+/** The table of the place, with other examples for somebody who may have stopped working. */
+export function placeOf(f: ReportFacts): Place {
+  if (!f.partner) throw new Error('no partner facts')
+  return (isLater(f) && LATER_PLACES[f.partner.place]) || PLACES[f.partner.place]
+}
 
 export const seatOf = (f: ReportFacts): string => f.context.natal.dayBranch
 /** 0 to 11: spreads the rows of a table over readers without any chance in it. */
@@ -87,10 +105,28 @@ const BORN_ON: readonly [Bi, Bi] = [
   ),
 ]
 
+/** How the animal of the year stands to the one of the birthday. */
+export const yearLink = (f: ReportFacts): SeatLink | 'same' =>
+  f.year.seat === 'none' && seatOf(f) === f.year.branch ? 'same' : f.year.seat
+
+const linkName = (f: ReportFacts): Bi => {
+  const link = yearLink(f)
+  const relation: Readonly<Record<SeatLink | 'same', Bi>> = {
+    join: b('pair', '육합'),
+    half: f.year.seatKinds.includes('지지삼합') ? HOW_NAMES.지지삼합 : HOW_NAMES.반합,
+    apart: b('trio without its middle', '삼합에서 가운데 글자가 빠짐'),
+    clash: b('clash', '충'),
+    rub: kindsText(f.year.seatKinds),
+    same: b('same letter', '같은 글자'),
+    none: b('no relation', '관계 없음'),
+  }
+  return relation[link]
+}
+
 export function yearWhy(f: ReportFacts, together = false): Why {
   const { year, branch } = f.year
   const seat = seatOf(f)
-  const link = f.year.seat === 'none' && seat === branch ? 'same' : f.year.seat
+  const link = yearLink(f)
   const row = (pickOf(f, 'yearSeat', 2) ? YEAR_SEAT_MORE : YEAR_SEAT)[link]
   const v = {
     year: b(String(year), String(year)),
@@ -100,15 +136,6 @@ export function yearWhy(f: ReportFacts, together = false): Why {
     anSeat: anOf(seat),
     partner: SEATS[seat].partner,
     middle: animalOf(middleOf(seat, branch) ?? branch),
-  }
-  const relation: Readonly<Record<typeof link, Bi>> = {
-    join: b('pair', '육합'),
-    half: f.year.seatKinds.includes('지지삼합') ? HOW_NAMES.지지삼합 : HOW_NAMES.반합,
-    apart: b('trio without its middle', '삼합에서 가운데 글자가 빠짐'),
-    clash: b('clash', '충'),
-    rub: kindsText(f.year.seatKinds),
-    same: b('same letter', '같은 글자'),
-    none: b('no relation', '관계 없음'),
   }
   return why(
     join(
@@ -121,45 +148,96 @@ export function yearWhy(f: ReportFacts, together = false): Why {
         'Partner seat {seat} (lower letter of the birth day) and {branch}, the lower letter of {year}: {relation}.',
         '짝 자리인 일지 {seat:과} {year}년의 지지 {branch}: {relation}.'
       ),
-      { ...v, seat: BRANCH[seat], branch: BRANCH[branch], relation: relation[link] }
+      { ...v, seat: BRANCH[seat], branch: BRANCH[branch], relation: linkName(f) }
     )
   )
 }
 
-const TOUCHY: Readonly<Record<'day' | 'month', readonly [Bi, Bi]>> = {
-  day: [
-    b(
-      '{when} starts {anAnimal} month. It clashes with the partner spot in your chart. Old books read that as movement, not as an ending.',
-      '{when}부터 {animal}의 달이라 차트의 짝 자리와 부딪혀요. 옛 책은 이걸 끝이 아니라 변화로 읽어요.'
+/** Why the year is of this kind: its element beside the one of the birthday, and for love the animals. */
+export function kindWhy(f: ReportFacts, version: VersionId, animalsTold: boolean): Why {
+  const { year, stem, branch, role } = f.year
+  const { dayStem, dayBranch } = f.context.natal
+  const link = yearLink(f)
+  const v = {
+    year: b(String(year), String(year)),
+    theirs: anElement(STEM_ELEMENT[stem]),
+    mine: anElement(STEM_ELEMENT[dayStem]),
+    act: elementAct(STEM_ELEMENT[stem], STEM_ELEMENT[dayStem]),
+    role: ROLE_MEANS[role],
+    anAnimal: anOf(branch),
+    animal: animalOf(branch),
+    seat: animalOf(dayBranch),
+    middle: animalOf(middleOf(dayBranch, branch) ?? branch),
+  }
+  const love = version !== 'young' && link !== 'none' && !animalsTold
+  return why(
+    join(
+      fill(
+        pickOf(f, 'kindWhy', 2)
+          ? b(
+              'Your birthday is {mine} day, and {year} is {theirs} year. {act}: in saju that makes it a year of {role}.',
+              '내 생일은 {mine}의 날, {year}년은 {theirs}의 해예요. {act} 사주는 {role:을} 한 해의 주제로 봐요.'
+            )
+          : b(
+              '{year} is {theirs} year, and you were born on {mine} day. {act}, so saju reads it as a year of {role}.',
+              '{year}년은 {theirs}의 해이고, 나는 {mine}의 날에 태어났어요. {act} 사주에서는 {role:이} 주제인 해로 읽어요.'
+            ),
+        v
+      ),
+      love
+        ? fill(
+            b(
+              'Love is read from the animal of your birthday, the {seat}.',
+              '사랑은 태어난 날의 동물인 {seat:으로} 봐요.'
+            ),
+            v
+          )
+        : null,
+      love ? fill((pickOf(f, 'yearSeat', 2) ? YEAR_SEAT_MORE : YEAR_SEAT)[link].how, v) : null
     ),
-    b(
-      '{anAnimal} month starts on {when}. That animal stands across from your {seat}, the partner spot. Old books say: things change, they do not end.',
-      '{when}에 {animal}의 달이 시작돼요. 짝 자리인 내 {seat}의 맞은편 동물이에요. 옛 책은 끝나는 게 아니라 바뀐다고 해요.'
-    ),
-  ],
-  month: [
-    b(
-      '{when} is mostly {anAnimal} month. It clashes with the partner spot in your chart. Old books read that as movement, not as an ending.',
-      '{when:은} 거의 {animal}의 달이라 차트의 짝 자리와 부딪혀요. 옛 책은 이걸 끝이 아니라 변화로 읽어요.'
-    ),
-    b(
-      'Most of {when} is {anAnimal} month. That animal stands across from your {seat}, the partner spot. Old books say: things change, they do not end.',
-      '{when:은} 거의 {animal}의 달이에요. 짝 자리인 내 {seat}의 맞은편 동물이에요. 옛 책은 끝나는 게 아니라 바뀐다고 해요.'
-    ),
-  ],
+    join(
+      fill(
+        b(
+          'Upper letter of {year}: {letter}, for the day letter {day} that is {role}.',
+          '{year}년 천간 {letter}, 일간 {day} 기준으로 {role}.'
+        ),
+        { ...v, letter: stemName(stem), day: stemName(dayStem), role: ROLE_NAME[role] }
+      ),
+      love
+        ? fill(
+            b(
+              'Lower letters {seat} and {branch}: {relation}.',
+              '일지 {seat:과} 지지 {branch}: {relation}.'
+            ),
+            {
+              seat: BRANCH[dayBranch],
+              branch: BRANCH[branch],
+              relation: linkName(f),
+            }
+          )
+        : null
+    )
+  )
 }
 
-/** With `month` the reason names no day: the free part shows the month only. */
-export function touchyWhy(
-  f: ReportFacts,
-  touchy: { from: string; branch: string },
-  month: number | null = null
-): Why {
+const TOUCHY: readonly [Bi, Bi] = [
+  b(
+    '{when} starts {anAnimal} month. It clashes with the partner spot in your chart. Old books read that as a month of friction, not as an ending.',
+    '{when}부터 {animal}의 달이라 차트의 짝 자리와 부딪혀요. 옛 책은 끝이 아니라 티격태격하는 달로 읽어요.'
+  ),
+  b(
+    '{anAnimal} month starts on {when}. That animal stands across from your {seat}, the partner spot. Old books read that as friction for a few weeks.',
+    '{when}에 {animal}의 달이 시작돼요. 짝 자리인 내 {seat}의 맞은편 동물이에요. 옛 책은 몇 주 동안 티격태격하는 때로 읽어요.'
+  ),
+]
+
+/** Why two people should go easy in these weeks. */
+export function touchyWhy(f: ReportFacts, touchy: { from: string; branch: string }): Why {
   const seat = seatOf(f)
   return why(
     capBi(
-      fill(TOUCHY[month ? 'month' : 'day'][pickOf(f, 'touchyMonth', 2)], {
-        when: month ? monthWord(month) : dateWords.plain(touchy.from),
+      fill(TOUCHY[pickOf(f, 'touchyMonth', 2)], {
+        when: dateWords.plain(touchy.from),
         anAnimal: anOf(touchy.branch),
         animal: animalOf(touchy.branch),
         seat: animalOf(seat),
@@ -170,10 +248,7 @@ export function touchyWhy(
         'Partner seat {seat} and month letter {branch}: clash.',
         '짝 자리인 일지 {seat:과} 월지 {branch}: 충.'
       ),
-      {
-        seat: BRANCH[seat],
-        branch: BRANCH[touchy.branch],
-      }
+      { seat: BRANCH[seat], branch: BRANCH[touchy.branch] }
     )
   )
 }
@@ -183,7 +258,7 @@ export function touchyWhy(
 export function placeWhy(f: ReportFacts): Why {
   const p = f.partner
   if (!p) throw new Error('no partner facts')
-  const place = PLACES[p.place]
+  const place = placeOf(f)
   if (p.west && p.place.startsWith('h'))
     return why(
       fill(
@@ -307,31 +382,20 @@ export function personWhy(f: ReportFacts): Why {
 
 // ── days ───────────────────────────────────────────────────────────
 
-const target = (f: ReportFacts, name: string): Bi =>
-  (f.context.minor ? POINT_YOUNG : POINT)[name] ??
+const POINTS = { young: POINT_YOUNG, adult: POINT, later: POINT_LATER } as const
+export const target = (f: ReportFacts, name: string): Bi =>
+  POINTS[ageOf(f)][name] ??
   b(
     `the ${PLANET[name].en.replace(/^the /, '')} of your birth chart`,
     `태어날 때의 ${PLANET[name].ko}`
   )
 
 type SkyReason = Extract<DayReason, { id: 'sky' }>
-/** `on` is "On August 3" or "That day". A second planet on the same day gets the short form. */
-function skySentence(f: ReportFacts, r: SkyReason, on: Bi, body: Bi, second: boolean): Bi {
-  const v = { on, body: second ? capBi(body) : body, target: target(f, r.target) }
+/** `on` is "On August 3" or "That day". */
+function skySentence(f: ReportFacts, r: SkyReason, on: Bi, body: Bi): Bi {
+  const v = { on, body, target: target(f, r.target) }
   const right = r.aspect === 'conjunction'
   const across = r.aspect === 'opposition'
-  if (second)
-    return fill(
-      right
-        ? b('{body} is right on {target} as well.', '{body}도 {target}에 와 있어요.')
-        : across
-          ? b('{body} is across from {target} as well.', '{body}도 {target}의 맞은편에 있어요.')
-          : b(
-              '{body} is at a friendly angle to {target} as well.',
-              '{body}도 {target:과} 좋은 각도예요.'
-            ),
-      v
-    )
   return fill(
     right
       ? b('{on} {body} stands right on {target}.', '{on} {body:이} {target}에 딱 와 있어요.')
@@ -371,8 +435,17 @@ const PAIR_DAY: Readonly<Record<'join' | 'half', readonly [Bi, Bi]>> = {
   ],
 }
 
-/** Reasons for days, in turn: the rule of a charm day is explained once and only named after that. */
-export function dayWhys(f: ReportFacts): (day: GoodDay, best: boolean) => Why {
+/** The sentence before it already told how this animal and the reader's get along. */
+const SAME_AS_MONTH = b(
+  'The day itself is {anAnimal} day, too.',
+  '그날은 {animal}의 날이기도 해요.'
+)
+
+/**
+ * Reasons for days, in turn: the rule of a charm day is explained once and only named after that, and so
+ * is an animal that the sentence before has just explained.
+ */
+export function dayWhys(f: ReportFacts): (day: GoodDay, explained?: string) => Why {
   const seat = seatOf(f)
   const start = pickOf(f, 'goodDays', 2)
   let pairs = 0
@@ -385,7 +458,7 @@ export function dayWhys(f: ReportFacts): (day: GoodDay, best: boolean) => Why {
     named.add(name)
     return (first && PLANET_FOR[name]) || PLANET[name]
   }
-  return (day, best) => {
+  return (day, explained) => {
     const p = dayPillarOf(day.date)
     const v = {
       date: dateWords.plain(day.date),
@@ -395,7 +468,13 @@ export function dayWhys(f: ReportFacts): (day: GoodDay, best: boolean) => Why {
     }
     const way = start + pairs
     if (day.reasons.slice(0, 2).some((r) => r.id === 'join' || r.id === 'half')) pairs += 1
-    const plain = day.reasons.slice(0, 2).map((r, i) => {
+    // A second planet adds nothing for the reader. It stands behind the tap.
+    const told = day.reasons
+      .slice(0, 2)
+      .filter((r, i, all) => !i || r.id !== 'sky' || all[0].id !== 'sky')
+    const plain = told.map((r, i) => {
+      if ((r.id === 'join' || r.id === 'half') && p.branch === explained)
+        return fill(SAME_AS_MONTH, v)
       if (r.id === 'join') return fill(PAIR_DAY.join[way % 2], v)
       if (r.id === 'half') return fill(PAIR_DAY.half[way % 2], v)
       if (r.id === 'charm') {
@@ -414,11 +493,10 @@ export function dayWhys(f: ReportFacts): (day: GoodDay, best: boolean) => Why {
           v
         )
       }
-      const second = i === 1 && day.reasons[0].id === 'sky'
-      const body = second ? PLANET[r.body] : bodyOf(r.body)
+      const body = bodyOf(r.body)
       const dated = b(`On ${v.date.en}`, `${v.date.ko}엔`)
-      const short = skySentence(f, r, b('That day', '그날'), body, second)
-      if (i === 0 || said.has(short.en)) return skySentence(f, r, dated, body, false)
+      const short = skySentence(f, r, b('That day', '그날'), body)
+      if (i === 0 || said.has(short.en)) return skySentence(f, r, dated, body)
       said.add(short.en)
       return short
     })
@@ -432,18 +510,7 @@ export function dayWhys(f: ReportFacts): (day: GoodDay, best: boolean) => Why {
             : contactName(r.body, r.aspect, r.target)
     )
     return why(
-      join(
-        ...plain,
-        best
-          ? fill(
-              b(
-                'It also falls in your best weeks of the year, {range}.',
-                '올해 제일 좋은 때인 {range} 안에 있기도 해요.'
-              ),
-              { range: dateWords.range(f.windows[f.bestWindow as number]) }
-            )
-          : null
-      ),
+      join(...plain),
       fill(b('{date}, day pillar {pillar}: {rest}.', '{date} 일진 {pillar}: {rest}.'), {
         date: v.date,
         pillar: pillarName(p.stem, p.branch),
@@ -589,14 +656,38 @@ const VENUS_AREA: Readonly<Record<5 | 7 | 11, Bi>> = {
  * Why the weeks around a day are good ones. The day itself is explained in the scene. `seen` holds the
  * stays of Venus that a month before has told already.
  */
+const NO_PLANET: readonly Bi[] = [
+  b('No planet helps here, so count it as a maybe.', '도와주는 행성이 없으니 절반만 믿으세요.'),
+  b(
+    'Only saju points to these weeks, so it is a maybe.',
+    '이때도 사주만 가리키니 절반만 믿으세요.'
+  ),
+  b('The planets add nothing here. A maybe.', '여기도 행성은 더하는 게 없어요. 절반만 믿으세요.'),
+]
+
+/** The planet that helps on the one day only, or none at all. Never "no planet" beside a day that has one. */
+function maybeWhy(windows: readonly MeetingWindow[], w: MeetingWindow): Bi {
+  const sky = w.day.reasons.find((r) => r.id === 'sky')
+  if (sky && sky.id === 'sky')
+    return fill(
+      b(
+        '{body} helps on {nth} only, so count it as a maybe.',
+        '{body:은} {nth} 하루만 도와주니 절반만 믿으세요.'
+      ),
+      { body: capBi(PLANET[sky.body]), nth: dateWords.nth(w.day.date) }
+    )
+  return NO_PLANET[windows.filter((x) => x.strength === 'maybe' && x.from < w.from).length]
+}
+
 export function windowWhy(
   f: ReportFacts,
+  windows: readonly MeetingWindow[],
   w: MeetingWindow,
-  date: string,
   seen: Set<string>,
   together = false
 ): Why {
-  const earlier = f.windows.filter((x) => x.from < w.from)
+  const { date } = w.day
+  const earlier = windows.filter((x) => x.from < w.from)
   // The same sign or the same planet can stand behind two windows: the second one is worded anew.
   const sign = (pickOf(f, 'windows', 2) + earlier.filter((x) => x.love[0] === w.love[0]).length) % 2
   const way = pickOf(f, 'pair', 2)
@@ -612,7 +703,7 @@ export function windowWhy(
   const sky = w.sky.filter((s) => skyHolds(s, date))
   const house = sky.find((s) => s.id === 'venusHouse')
   const contact = sky.find((s) => s.id === 'contact')
-  const second: Bi =
+  const second: Bi | null =
     house && house.id === 'venusHouse'
       ? seen.has(house.from)
         ? VENUS_STILL
@@ -650,16 +741,14 @@ export function windowWhy(
               target: target(f, contact.target),
             }
           )
-        : fill(
-            b(
-              'Only saju points to {range}, so read it as a maybe.',
-              '{range:은} 사주만 가리키는 때라, 그럴 수도 있다는 정도로 보세요.'
-            ),
-            v
-          )
+        : null
   if (house && house.id === 'venusHouse') seen.add(house.from)
   return why(
-    join(fill(b(`${IN_MONTH[way]} ${first[sign].en}`, first[sign].ko), v), second),
+    join(
+      fill(b(`${IN_MONTH[way]} ${first[sign].en}`, first[sign].ko), v),
+      second,
+      w.strength === 'maybe' ? maybeWhy(windows, w) : null
+    ),
     fill(b('{range}, month pillar {pillar}: {signs}.', '{range}, 월주 {pillar}: {signs}.'), {
       ...v,
       pillar: pillarName(w.pillar.charAt(0), branch),
@@ -673,44 +762,236 @@ export function windowWhy(
   )
 }
 
+/**
+ * Why the headline names this month, on screen 1 and on the free page. The free page never says a day, so
+ * it says "most of March" where the bought report says "from March 6".
+ */
+const TOP_TIE: Readonly<Record<LoveSignId, { single: Bi; with: Bi }>> = {
+  joinBoth: {
+    single: b(
+      'You were born on {anSeat} day. In saju, the Korean way to read a birthday, that month is its full pair: the animal and the element both match.',
+      '나는 {seat}의 날에 태어났어요. 사주에서 그달은 동물도 글자도 내 날과 꼭 맞는 짝이에요.'
+    ),
+    with: b(
+      'You were born on {anSeat} day. In saju, the Korean way to read a birthday, that month is its full pair, and pairs are good for the two of you.',
+      '나는 {seat}의 날에 태어났어요. 사주에서 그달은 내 날과 꼭 맞는 짝이라 둘이 보내기 좋아요.'
+    ),
+  },
+  join: {
+    single: b(
+      'You were born on {anSeat} day, and in saju, the Korean way to read a birthday, the {animal} and the {seat} are a pair.',
+      '나는 {seat}의 날에 태어났고, 사주에서 {animal:과} {seat:은} 짝이에요.'
+    ),
+    with: b(
+      'You were born on {anSeat} day, and in saju, the Korean way to read a birthday, the {animal} and the {seat} are a pair. That is a good month for two.',
+      '나는 {seat}의 날에 태어났고, 사주에서 {animal:과} {seat:은} 짝이에요. 둘이 보내기 좋은 달이에요.'
+    ),
+  },
+  half: {
+    single: b(
+      'You were born on {anSeat} day, and in saju, the Korean way to read a birthday, the {animal} and the {seat} are friends.',
+      '나는 {seat}의 날에 태어났고, 사주에서 {animal:과} {seat:은} 사이가 좋아요.'
+    ),
+    with: b(
+      'You were born on {anSeat} day, and in saju, the Korean way to read a birthday, the {animal} and the {seat} are friends. Easy weeks for two.',
+      '나는 {seat}의 날에 태어났고, 사주에서 {animal:과} {seat:은} 사이가 좋아요. 둘이 편한 때예요.'
+    ),
+  },
+  self: {
+    single: b(
+      'You were born on {mine} day. In saju, the Korean way to read a birthday, the element of that month is the pair of yours.',
+      '나는 {mine}의 날에 태어났어요. 사주에서 그달의 글자는 내 글자의 짝이에요.'
+    ),
+    with: b(
+      'You were born on {mine} day. In saju, the Korean way to read a birthday, the element of that month is the pair of yours, a good sign for two.',
+      '나는 {mine}의 날에 태어났어요. 사주에서 그달의 글자는 내 글자의 짝이라 둘에게 좋은 표시예요.'
+    ),
+  },
+  charm: {
+    single: b(
+      'You were born on {anSeat} day. For you saju, the Korean way to read a birthday, calls that the month in which people look twice.',
+      '나는 {seat}의 날에 태어났어요. 사주에서는 그달을 사람들이 나를 한 번 더 보는 달이라고 해요.'
+    ),
+    with: b(
+      'You were born on {anSeat} day. For you saju, the Korean way to read a birthday, calls that the month in which people look twice. Yours does, too.',
+      '나는 {seat}의 날에 태어났어요. 사주에서는 그달을 사람들이 나를 한 번 더 보는 달이라고 해요. 그 사람도요.'
+    ),
+  },
+  clash: {
+    single: b(
+      'You were born on {anSeat} day. In saju, the Korean way to read a birthday, the {animal} stands across from the {seat}, and that is read as a sudden meeting.',
+      '나는 {seat}의 날에 태어났어요. 사주에서 {animal:은} {seat}의 맞은편이라, 갑작스러운 만남으로 읽어요.'
+    ),
+    with: b(
+      'You were born on {anSeat} day. In saju, the Korean way to read a birthday, the {animal} stands across from the {seat}, so do something you two never do.',
+      '나는 {seat}의 날에 태어났어요. 사주에서 {animal:은} {seat}의 맞은편이라, 둘이 안 하던 걸 하기 좋아요.'
+    ),
+  },
+}
+
+/** The ties above that name both animals. */
+const ANIMAL_TIES: ReadonlySet<LoveSignId> = new Set(['joinBoth', 'join', 'half'])
+/** The animal that the reason for a headline month explains, for the reason of the day right after it. */
+export const animalTold = (w: MeetingWindow) =>
+  ANIMAL_TIES.has(w.love[0]) ? w.pillar.charAt(1) : undefined
+
+/** Where a helping planet stands, said as it is: right on the point, across from it or at a friendly angle. */
+const placeOfAspect = (aspect: string): 'on' | 'across' | 'angle' =>
+  aspect === 'conjunction' ? 'on' : aspect === 'opposition' ? 'across' : 'angle'
+const STANDS: Readonly<Record<'on' | 'across' | 'angle', Bi>> = {
+  on: b('{body} also comes to {target} then.', '그때 {body}도 {target}에 와요.'),
+  across: b(
+    '{body} also stands across from {target} then.',
+    '그때 {body}도 {target}의 맞은편에 와요.'
+  ),
+  angle: b(
+    '{body} is also at a friendly angle to {target} then.',
+    '그때 {body}도 {target:과} 좋은 각도예요.'
+  ),
+}
+
+export function topWhy(
+  f: ReportFacts,
+  w: MeetingWindow,
+  reach: Reach,
+  together: boolean,
+  dayWhy: (day: GoodDay) => Why
+): Why {
+  const { date } = w.day
+  const month = monthOf(date)
+  const branch = w.pillar.charAt(1)
+  // A saju month starts around the 6th, so the first days of a calendar month belong to the one before.
+  const early = !f.months.some(
+    (m) => m.branch === branch && m.from <= date && date <= m.to && monthOf(m.from) === month
+  )
+  const v = {
+    month: monthWord(month),
+    date: dateWords.plain(date),
+    anAnimal: anOf(branch),
+    animal: animalOf(branch),
+    seat: animalOf(seatOf(f)),
+    anSeat: anOf(seatOf(f)),
+    mine: anElement(STEM_ELEMENT[f.context.natal.dayStem]),
+  }
+  const when =
+    reach === 'day'
+      ? b('{date} falls in {anAnimal} month.', '{date:은} {animal}의 달 안에 있어요.')
+      : early
+        ? b(
+            'The first days of {month} still belong to {anAnimal} month.',
+            '{month} 초는 아직 {animal}의 달이에요.'
+          )
+        : b('Most of {month} is {anAnimal} month.', '{month:은} 거의 {animal}의 달이에요.')
+  const sky = w.sky.filter((s) => skyHolds(s, date))
+  const house = sky.find((s) => s.id === 'venusHouse')
+  const contact = sky.find((s) => s.id === 'contact')
+  const helper: Bi | null =
+    reach === 'day'
+      ? dayWhy(w.day).plain
+      : house && house.id === 'venusHouse'
+        ? fill(
+            b(
+              'Venus, the planet for liking somebody, is in the part of your chart for {area} then.',
+              '그때 호감을 뜻하는 금성도 차트의 {area} 자리에 있어요.'
+            ),
+            { area: VENUS_AREA[house.house] }
+          )
+        : contact && contact.id === 'contact'
+          ? fill(STANDS[placeOfAspect(contact.aspect)], {
+              body: capBi(PLANET_FOR[contact.body] ?? PLANET[contact.body]),
+              target: target(f, contact.target),
+            })
+          : null
+  const signs = b(
+    w.love.map((x) => LOVE[x].exact.en).join(', '),
+    w.love.map((x) => LOVE[x].exact.ko).join(', ')
+  )
+  return why(
+    join(fill(when, v), fill(TOP_TIE[w.love[0]][together ? 'with' : 'single'], v), helper),
+    join(
+      fill(b('Month pillar {pillar}: {signs}.', '월주 {pillar}: {signs}.'), {
+        pillar: pillarName(w.pillar.charAt(0), branch),
+        signs,
+      }),
+      reach === 'day' ? dayWhy(w.day).exact : null
+    )
+  )
+}
+
+/** Three ways to say it, in turn: the element of the month, the one of the reader, and what that stands for. */
 const MEANS: readonly Bi[] = [
   b(
-    'For someone born on a {stem} day, {month} stands for {role}.',
-    '{stem}일에 태어난 사람에게 {month:은} {role:을} 뜻해요.'
+    '{month} is {theirs} month, and you were born on {mine} day. {act}, so old books read it as {role}.',
+    '{month:은} {theirs}의 달이고, 나는 {mine}의 날에 태어났어요. {act} 옛 책은 {role:으로} 읽어요.'
   ),
-  b('In your saju {month} is about {role}.', '내 사주에서 {month:은} {role}의 달이에요.'),
-  b('For you {month} means {role}.', '{month}의 글자는 {role:을} 뜻해요.'),
-  b('{month} is your month for {role}.', '{month:은} {role:을} 만나는 달이에요.'),
+  b(
+    'Your birthday is {mine} day, {month} {theirs} month. {act}: for you that stands for {role}.',
+    '내 생일은 {mine}의 날, {month:은} {theirs}의 달이에요. {act} 나에게는 {role:을} 뜻해요.'
+  ),
+  b(
+    '{act}. That is {month}, {theirs} month, beside your birthday, {mine} day. In saju it means {role}.',
+    '{act} {theirs}의 달인 {month:은} {mine}의 날에 태어난 나에게 {role:을} 뜻해요.'
+  ),
 ]
-const TOPIC: readonly Bi[] = [
-  b('The topic is {topic}.', '주제는 {topic:이에요}.'),
-  b('This time it touches {topic}.', '이번에는 {topic:과} 이어져요.'),
-  b('Its animal adds {topic}.', '아래 글자는 {topic:이에요}.'),
-  b('It also brings in {topic}.', '{topic}도 같이 걸려 있어요.'),
-]
-const meaningOf = (f: ReportFacts, month: number, role: RoleId, turn: number): Bi =>
-  fill(MEANS[turn % MEANS.length], {
-    stem: STEM[f.context.natal.dayStem],
-    month: monthWord(month),
-    role: ROLE_MEANS[role],
-  })
-
-/** One turn for every month whose reason is a letter; no frame comes back with the same topic. */
-export function doWhy(
+/** Which of the ways comes next, and what was said already: two months of one role never read the same. */
+export interface Telling {
+  turn: number
+  told: Set<string>
+}
+const meaningOf = (
   f: ReportFacts,
-  step: { month: number; segment: SajuMonth },
-  turn: number,
-  used: Set<string>
+  month: number,
+  m: { stem: string; role: RoleId },
+  telling: Telling
+): Bi => {
+  const [mine, theirs] = [STEM_ELEMENT[f.context.natal.dayStem], STEM_ELEMENT[m.stem]]
+  // "The two are alike" needs to come after the two.
+  const ways = mine === theirs ? 2 : MEANS.length
+  const act = elementAct(theirs, mine)
+  // The last way opens with the act alone, and two roles can share one act.
+  const key = (way: number) => (way === 2 ? act.en : `${m.role} ${way}`)
+  let way = telling.turn % ways
+  for (let i = 1; i < ways && telling.told.has(key(way)); i++) way = (way + 1) % ways
+  telling.told.add(key(way))
+  telling.turn += 1
+  return capBi(
+    fill(MEANS[way], {
+      month: monthWord(month),
+      mine: anElement(mine),
+      theirs: anElement(theirs),
+      act,
+      role: ROLE_MEANS[m.role],
+    })
+  )
+}
+
+/** The reason of an ordinary month: its element beside the one of the birthday. */
+export const doWhy = (
+  f: ReportFacts,
+  { month, segment }: { month: number; segment: SajuMonth },
+  telling: Telling
+): Why => why(meaningOf(f, month, segment, telling), roleExact(month, segment))
+
+/** Why a month is called free: its letters leave the birthday alone. */
+export function restWhy(
+  f: ReportFacts,
+  { month, segment }: { month: number; segment: SajuMonth }
 ): Why {
-  const { segment } = step
-  const topic = TOPIC_MEANS[GROUP_OF[segment.topic]]
-  const free = [0, 1, 2, 3]
-    .map((i) => fill(TOPIC[(turn + i) % TOPIC.length], { topic }))
-    .find((x) => !used.has(x.en))
-  if (free) used.add(free.en)
   return why(
-    join(meaningOf(f, step.month, segment.role, turn), free),
-    roleExact(step.month, segment)
+    fill(
+      b(
+        '{month} is {anAnimal} month, and the {animal} has no tie to your birthday, good or bad.',
+        '{month:은} {animal}의 달인데, 내 생일과 좋은 쪽으로도 나쁜 쪽으로도 이어지지 않아요.'
+      ),
+      { month: monthWord(month), anAnimal: anOf(segment.branch), animal: animalOf(segment.branch) }
+    ),
+    fill(
+      b(
+        '{month}, month pillar {pillar}: no pair, clash or friction with your pillars.',
+        '{month} 월주 {pillar}: 내 사주의 기둥과 합도 충도 형도 없음.'
+      ),
+      { month: monthWord(month), pillar: pillarName(segment.stem, segment.branch) }
+    )
   )
 }
 const roleExact = (
@@ -730,71 +1011,67 @@ const roleExact = (
     }
   )
 
-const ASK_SKY: Readonly<Record<AskSky, { adult: Bi; young: Bi }>> = {
-  venusCareer: {
-    adult: b(
-      'Venus, the planet for being liked, is in the career part of your chart {range}.',
-      '{range}에 호감을 뜻하는 금성이 차트의 직업 자리에 있어요.'
-    ),
-    young: b(
-      'Venus, the planet for being liked, is in the part of your chart for plans {range}.',
-      '{range}에 호감을 뜻하는 금성이 차트의 계획 자리에 있어요.'
-    ),
+/** {part} and {point} are said in other words under 19 and over 65: see WORK_WORDS. */
+const ASK_SKY: Readonly<Record<AskSky, Bi>> = {
+  venusCareer: b(
+    'Venus, the planet for being liked, is in the {career} of your chart {range}.',
+    '{range}에 호감을 뜻하는 금성이 차트의 {career}에 있어요.'
+  ),
+  sunCareer: b(
+    'The Sun is in the {career} of your chart {range}, so people see what you do.',
+    '{range}에 태양이 차트의 {career}에 있어서 내가 하는 일이 잘 보여요.'
+  ),
+  venusDaily: b(
+    'Venus, the planet for being liked, is in the {daily} {range}.',
+    '{range}에 호감을 뜻하는 금성이 {daily}에 있어요.'
+  ),
+  jupiterCareer: b(
+    'Jupiter, the planet for good luck, is close to {point} {range}.',
+    '{range}에 행운을 뜻하는 목성이 {point} 가까이에 있어요.'
+  ),
+  jupiterAngle: b(
+    'Jupiter, the planet for good luck, is at a friendly angle to {point} {range}.',
+    '{range}에 행운을 뜻하는 목성이 {point:과} 좋은 각도에 있어요.'
+  ),
+}
+/** The birth month and the tenth house stand for work. Under 19 that is school, later the day somebody has. */
+const WORK_WORDS: Readonly<
+  Record<'young' | 'adult' | 'later', { work: Bi; year: Bi; career: Bi; daily: Bi }>
+> = {
+  young: {
+    work: b('school', '학교'),
+    year: b('plans', '계획'),
+    career: b('part for plans', '계획 자리'),
+    daily: b('part for school days', '학교생활의 자리'),
   },
-  sunCareer: {
-    adult: b(
-      'The Sun is in the career part of your chart {range}, so people see what you do.',
-      '{range}에 태양이 차트의 직업 자리에 있어서 내가 하는 일이 잘 보여요.'
-    ),
-    young: b(
-      'The Sun is in the part of your chart for plans {range}, so people see what you do.',
-      '{range}에 태양이 차트의 계획 자리에 있어서 내가 하는 일이 잘 보여요.'
-    ),
+  adult: {
+    work: b('work', '일'),
+    year: b('career', '직업'),
+    career: b('career part', '직업 자리'),
+    daily: b('part for daily work', '매일 하는 일의 자리'),
   },
-  venusDaily: {
-    adult: b(
-      'Venus, the planet for being liked, is in the part for daily work {range}.',
-      '{range}에 호감을 뜻하는 금성이 매일 하는 일의 자리에 있어요.'
-    ),
-    young: b(
-      'Venus, the planet for being liked, is in the part for school days {range}.',
-      '{range}에 호감을 뜻하는 금성이 학교생활의 자리에 있어요.'
-    ),
-  },
-  jupiterCareer: {
-    adult: b(
-      'Jupiter, the planet for good luck, is close to your career point {range}.',
-      '{range}에 행운을 뜻하는 목성이 직업을 뜻하는 지점 가까이에 있어요.'
-    ),
-    young: b(
-      'Jupiter, the planet for good luck, is close to the point for your plans {range}.',
-      '{range}에 행운을 뜻하는 목성이 계획을 뜻하는 지점 가까이에 있어요.'
-    ),
-  },
-  jupiterAngle: {
-    adult: b(
-      'Jupiter, the planet for good luck, is at a friendly angle to your career point {range}.',
-      '{range}에 행운을 뜻하는 목성이 직업을 뜻하는 지점과 좋은 각도에 있어요.'
-    ),
-    young: b(
-      'Jupiter, the planet for good luck, is at a friendly angle to the point for your plans {range}.',
-      '{range}에 행운을 뜻하는 목성이 계획을 뜻하는 지점과 좋은 각도에 있어요.'
-    ),
+  later: {
+    work: b('what you do', '하는 일'),
+    year: b('public life', '바깥 활동'),
+    career: b('part for public life', '바깥 활동 자리'),
+    daily: b('part for daily life', '일상의 자리'),
   },
 }
-/** The birth month stands for work; under 19 that is school. */
-const workWord = (f: ReportFacts): Bi => (f.context.minor ? b('school', '학교') : b('work', '일'))
+export const workWords = (f: ReportFacts) => WORK_WORDS[ageOf(f)]
+const workWord = (f: ReportFacts): Bi => workWords(f).work
 
 export function askWhy(
   f: ReportFacts,
   step: Extract<PathStep, { rule: 'ask' }>,
-  turn: number
+  telling: Telling
 ): Why {
   const { ask } = step
   const month = monthWord(step.month)
-  const main = meaningOf(f, step.month, ask.role, turn)
+  const main = meaningOf(f, step.month, { stem: ask.pillar.charAt(0), role: ask.role }, telling)
   const second = ask.sky
-    ? fill(ASK_SKY[ask.sky][f.context.minor ? 'young' : 'adult'], {
+    ? fill(ASK_SKY[ask.sky], {
+        ...workWords(f),
+        point: target(f, 'MC'),
         range: b(`from ${dateWords.range(ask).en}`, dateWords.range(ask).ko),
       })
     : ask.reasons.includes('join')
@@ -807,8 +1084,8 @@ export function askWhy(
         )
       : fill(
           b(
-            'Only saju speaks for {month}, so take it as a maybe.',
-            '{month:은} 사주만 가리키니, 그럴 수도 있다는 정도로 보세요.'
+            'No planet speaks for {month}, so count it as a maybe.',
+            '{month:은} 도와주는 행성이 없으니 절반만 믿으세요.'
           ),
           { month }
         )
@@ -823,45 +1100,35 @@ export function askWhy(
   )
 }
 
-export function waitWhy(f: ReportFacts, step: Extract<PathStep, { rule: 'wait' }>): Why {
-  const { hold, again } = step
+type Hold = Extract<PathStep, { rule: 'wait' }>['hold']
+export function waitWhy(f: ReportFacts, { hold }: { hold: Hold }): Why {
   if (hold.reason.id === 'monthClash') {
     const { stem, branch, lower } = hold.reason
     const own = f.context.natal.pillars.month
-    const v = {
-      from: dateWords.plain(hold.from),
-      to: dateWords.plain(hold.to),
-      anAnimal: anOf(branch),
-      animal: animalOf(branch),
-      own: animalOf(own.branch),
-      work: workWord(f),
-    }
-    const first = lower
-      ? b(
-          'From {from} it is {anAnimal} month, and the {animal} clashes with the {own} of your birth month, which stands for {work}.',
-          '{from}부터 {animal}의 달이고, {animal:은} {work:을} 뜻하는 태어난 달의 {own:과} 부딪혀요.'
-        )
-      : b(
-          'From {from} the element of the month clashes with the one of your birth month, which stands for {work}.',
-          '{from}부터 이달의 위 글자가 {work:을} 뜻하는 태어난 달의 위 글자와 부딪혀요.'
-        )
     return why(
-      again
-        ? fill(
-            b(
-              'The {animal} month runs until {to}, and the reason stays the same.',
-              '{animal}의 달이 {to}까지라, 이유는 지난달과 같아요.'
-            ),
-            v
-          )
-        : fill(first, v),
       fill(
-        again
-          ? b('Still {letter} against {own}.', '계속 {letter:과} {own}의 충.')
+        lower
+          ? b(
+              'From {from} it is {anAnimal} month, and the {animal} clashes with the {own} of your birth month, which stands for {work}.',
+              '{from}부터 {animal}의 달이고, {animal:은} {work:을} 뜻하는 태어난 달의 {own:과} 부딪혀요.'
+            )
           : b(
-              'Month letter {letter} and birth month letter {own}: clash.',
-              '이달의 글자 {letter:과} 태어난 달의 글자 {own}: 충.'
+              'From {from} the element of the month clashes with the one of your birth month, which stands for {work}.',
+              '{from}부터 한 달은 내가 태어난 달과 위 글자가 부딪혀요. 태어난 달은 {work:을} 뜻해요.'
             ),
+        {
+          from: dateWords.plain(hold.from),
+          anAnimal: anOf(branch),
+          animal: animalOf(branch),
+          own: animalOf(own.branch),
+          work: workWord(f),
+        }
+      ),
+      fill(
+        b(
+          'Month letter {letter} and birth month letter {own}: clash.',
+          '이달의 글자 {letter:과} 태어난 달의 글자 {own}: 충.'
+        ),
         lower
           ? { letter: BRANCH[branch], own: BRANCH[own.branch] }
           : { letter: stemName(stem), own: stemName(own.stem) }
@@ -869,41 +1136,72 @@ export function waitWhy(f: ReportFacts, step: Extract<PathStep, { rule: 'wait' }
     )
   }
   const { body, aspect, date } = hold.reason
-  const v = {
-    body: capBi(PLANET[body]),
-    date: dateWords.plain(date),
-    to: dateWords.plain(hold.to),
-    point: target(f, 'MC'),
-  }
-  const first =
-    aspect === 'conjunction'
-      ? b(
-          '{body} stands right on {point} on {date}. In the ten days before and after, big requests take longer.',
-          '{date}에 {body:이} {point}에 딱 와요. 앞뒤로 열흘은 큰 부탁이 오래 걸려요.'
-        )
-      : b(
-          '{body} makes a hard angle to {point} on {date}. In the ten days before and after, big requests take longer.',
-          '{date}에 {body:이} {point:과} 어려운 각도가 돼요. 앞뒤로 열흘은 큰 부탁이 오래 걸려요.'
-        )
+  const v = { body: capBi(PLANET[body]), date: dateWords.plain(date), point: target(f, 'MC') }
   return why(
-    again
-      ? fill(
-          b(
-            '{body} is still close to that point until {to}.',
-            '{to}까지는 {body:이} 아직 그 근처에 있어요.'
-          ),
-          v
-        )
-      : fill(first, v),
     fill(
-      again
+      aspect === 'conjunction'
         ? b(
-            'Same contact as last month, still within ten days of {date}.',
-            '지난달과 같은 각도, {date} 앞뒤 열흘 안.'
+            '{body} stands right on {point} on {date}. In the ten days before and after, big requests take longer.',
+            '{date}에 {body:이} {point}에 딱 와요. 앞뒤로 열흘은 큰 부탁이 오래 걸려요.'
           )
-        : b('{contact}, exact on {date}.', '{contact}, {date}에 정확히 맞아요.'),
-      { ...v, contact: contactName(body, aspect, 'MC') }
+        : b(
+            '{body} makes a hard angle to {point} on {date}. In the ten days before and after, big requests take longer.',
+            '{date}에 {body:이} {point:과} 어려운 각도가 돼요. 앞뒤로 열흘은 큰 부탁이 오래 걸려요.'
+          ),
+      v
+    ),
+    fill(b('{contact}, exact on {date}.', '{contact}, {date}에 정확히 맞아요.'), {
+      ...v,
+      contact: contactName(body, aspect, 'MC'),
+    })
+  )
+}
+
+/** What a slow planet on the career point does to a request; the planet itself is named behind the tap. */
+const HOLD_SHORT: Readonly<Record<HeavyBody, Bi>> = {
+  Saturn: b('Answers take longer.', '답이 늦게 와요.'),
+  Uranus: b('Plans change on short notice.', '계획이 갑자기 바뀌어요.'),
+  Neptune: b('Nobody gives you a clear answer.', '똑 부러진 답이 안 나와요.'),
+  Pluto: b('One other matter fills the room.', '다른 일 하나에 다들 매달려 있어요.'),
+}
+
+/** The same reason in half a line, beside the dates in the part about work. */
+export function holdShort(f: ReportFacts, hold: Hold): Bi {
+  if (hold.reason.id === 'monthClash') {
+    const { branch, lower } = hold.reason
+    const own = f.context.natal.pillars.month
+    return fill(
+      lower
+        ? b(
+            'The {animal} clashes with the {own} of your birth month.',
+            '{animal:이} 태어난 달의 {own:과} 부딪히는 때예요.'
+          )
+        : b('The month clashes with your birth month.', '태어난 달과 부딪히는 때예요.'),
+      { animal: animalOf(branch), own: animalOf(own.branch) }
     )
+  }
+  return HOLD_SHORT[hold.reason.body]
+}
+
+/** The planets behind those half lines. The clashing months name their animals in the open. */
+export function holdExact(f: ReportFacts, holds: readonly Hold[]): Bi[] {
+  return holds.flatMap(({ reason }) =>
+    reason.id === 'planet'
+      ? [
+          fill(
+            b(
+              '{body} presses on {point}: {contact}, exact on {date}.',
+              '{body:이} {point:을} 눌러요({contact}, 정확한 날은 {date}).'
+            ),
+            {
+              body: capBi(PLANET[reason.body]),
+              point: target(f, 'MC'),
+              contact: contactName(reason.body, reason.aspect, 'MC'),
+              date: dateWords.plain(reason.date),
+            }
+          ),
+        ]
+      : []
   )
 }
 
@@ -920,7 +1218,7 @@ const HEAVY_ROWS: Readonly<Record<'on' | 'angle', readonly [Bi, Bi, Bi, Bi]>> = 
     ),
     b(
       '{body} comes back to {point} on {date}, so keep the month short.',
-      '{date}에 {body:이} 다시 {point}에 와서, 이번 달도 가볍게 가는 게 좋아요.'
+      '{date}에 {body:이} {point}에 다시 와서, 이번 달도 가볍게 가는 게 좋아요.'
     ),
     b(
       'On {date} {body} is on {point} one more time.',
@@ -938,7 +1236,7 @@ const HEAVY_ROWS: Readonly<Record<'on' | 'angle', readonly [Bi, Bi, Bi, Bi]>> = 
     ),
     b(
       '{body} is back at a hard angle to {point} on {date}, so keep the month short.',
-      '{date}에 {body:이} 다시 {point:과} 어려운 각도라, 이번 달도 가볍게 가는 게 좋아요.'
+      '{date}에 {body:이} {point:과} 다시 어려운 각도라, 이번 달도 가볍게 가는 게 좋아요.'
     ),
     b(
       'On {date} {body} makes that angle to {point} one more time.',
@@ -948,10 +1246,9 @@ const HEAVY_ROWS: Readonly<Record<'on' | 'angle', readonly [Bi, Bi, Bi, Bi]>> = 
 }
 
 /** A month in which the heavy planet is exact. `seen` holds the contacts of the months before. */
-export function lessWhy(f: ReportFacts, month: number, seen: string[], day: GoodDay | null): Why {
+export function lessWhy(f: ReportFacts, hit: HeavyWeek, seen: string[], day: GoodDay | null): Why {
   const { heavy } = f
-  if (!heavy) throw new Error('no heavy stretch')
-  const hit = heavy.hits.find((h) => monthOf(h.date) === month) ?? heavy.hits[0]
+  if (!heavy) throw new Error('no heavy week')
   const contact = contactName(heavy.body, hit.aspect, hit.point)
   const v = {
     date: dateWords.plain(hit.date),
@@ -1000,8 +1297,8 @@ function shortDayWhy(f: ReportFacts, day: GoodDay): Bi {
   return sky && sky.id === 'sky'
     ? fill(
         b(
-          'Why {nth}: {body} stands well to {target}.',
-          '{nth:인} 이유는 {body:이} {target:과} 좋은 자리에 있어서예요.'
+          'Why {nth}: that day {body} touches {target}.',
+          '{nth:인} 이유는 그날 {body:이} {target:과} 이어져서예요.'
         ),
         {
           ...v,
@@ -1104,11 +1401,11 @@ function contactName(body: string, aspect: string, point: string): Bi {
 
 export function heavyWhy(f: ReportFacts): Why {
   const { heavy } = f
-  if (!heavy) throw new Error('no heavy stretch')
+  if (!heavy) throw new Error('no heavy week')
   const body = capBi(PLANET[heavy.body])
   // Each contact with its own dates, the one that is named above first.
   const contacts = new Map<string, { name: Bi; dates: Bi[] }>()
-  const inOrder = [...heavy.hits].sort(
+  const inOrder = [...heavy.weeks].sort(
     (a, z) => Number(z.point === heavy.point) - Number(a.point === heavy.point)
   )
   for (const h of inOrder) {
@@ -1119,10 +1416,15 @@ export function heavyWhy(f: ReportFacts): Why {
   }
   return why(
     fill(
-      b(
-        '{body} is the slow planet that presses hardest on your chart this year, and it touches {point}.',
-        '올해 내 차트를 제일 세게 누르는 느린 행성은 {body:이에요}. {point:을} 건드려요.'
-      ),
+      heavy.weeks.length === 1
+        ? b(
+            '{body} moves so slowly that it stays near {point} for months. Only then is it exact, so only that week is marked.',
+            '{body:은} 느려서 {point} 근처에 몇 달을 머물러요. 정확히 맞는 건 이때뿐이라 그 주만 표시했어요.'
+          )
+        : b(
+            '{body} moves so slowly that it stays near {point} for months. It is exact only around these dates, so only those weeks are marked.',
+            '{body:은} 느려서 {point} 근처에 몇 달을 머물러요. 정확히 맞는 건 이 무렵뿐이라 그 주들만 표시했어요.'
+          ),
       { body, point: target(f, heavy.point) }
     ),
     fill(b('Exact dates: {rows}.', '정확히 맞는 날: {rows}.'), {
@@ -1142,7 +1444,11 @@ export function heavyWhy(f: ReportFacts): Why {
  * Mercury retrograde: the name stands behind the second tap, the movement is told in plain words. The
  * weeks are the same for everybody; only the part of the chart, and the days in it, are the reader's.
  */
-export function beforeWhy(f: ReportFacts, r: ReturnFacts, means: Bi): Why {
+export function beforeWhy(
+  f: ReportFacts,
+  r: ReturnFacts,
+  { means, matter }: { means: Bi; matter?: true }
+): Why {
   const { who, peak } = r
   const rows: readonly [Bi, Bi] = [
     b(
@@ -1150,8 +1456,8 @@ export function beforeWhy(f: ReportFacts, r: ReturnFacts, means: Bi): Why {
       '이때 수성이 거꾸로 가는 것처럼 보여요. 이건 누구에게나 같고, 옛 책은 지난 일이 돌아오는 때로 읽어요. 내 차트에서는 {when} {means:을} 건드려요.'
     ),
     b(
-      'Seen from here, Mercury goes back over its own path in those weeks. Everybody has that. Only in your chart it is about {means}, {when}, so we read it as a person coming back.',
-      '여기서 보면 이때 수성이 왔던 길을 되돌아가요. 여기까지는 누구나 같아요. 내 차트에서는 {when} {means} 쪽이라, 사람이 돌아오는 때로 읽어요.'
+      'Seen from here, Mercury goes back over its own path in those weeks. Everybody has that. Only in your chart it is about {means}, {when}, so we read it as {what} coming back.',
+      '여기서 보면 이때 수성이 왔던 길을 되돌아가요. 여기까지는 누구나 같아요. 내 차트에서는 {when} {means} 쪽이라, {what:이} 돌아오는 때로 읽어요.'
     ),
   ]
   const [from, to] = [peak.from === r.from, peak.to === r.to]
@@ -1164,7 +1470,11 @@ export function beforeWhy(f: ReportFacts, r: ReturnFacts, means: Bi): Why {
           ? b(`from ${dateWords.plain(peak.from).en} on`, `${dateWords.plain(peak.from).ko}부터`)
           : b(`from ${dateWords.range(peak).en}`, `${dateWords.range(peak).ko}에`)
   return why(
-    fill(rows[pickOf(f, 'beforeWhy', 2)], { means, when }),
+    fill(rows[pickOf(f, 'beforeWhy', 2)], {
+      means,
+      when,
+      what: matter ? b('an old matter', '지난 일') : b('a person', '사람'),
+    }),
     who === 'venus'
       ? b('Mercury retrograde over natal Venus.', '수성 역행, 내 금성 위를 지나감.')
       : fill(
@@ -1235,6 +1545,74 @@ export function habitWhy(f: ReportFacts): Why {
       fill(b('Day pillar: {pillar}. Sun in {sun}.', '일주: {pillar}. 태양 {sun}.'), v),
       moon ? fill(b('Moon in {moon}.', '달 {moon}.'), v) : null,
       rising ? fill(b('Rising sign: {rising}.', '상승점 {rising}.'), v) : null
+    )
+  )
+}
+
+/** Money: which element stands for it, and why the good and the careful months are those. */
+export function moneyWhy(
+  f: ReportFacts,
+  good: readonly MoneyStretch[],
+  careful: MoneyStretch | null
+): Why {
+  const { dayStem } = f.context.natal
+  const mine = STEM_ELEMENT[dayStem]
+  const { year } = f.context
+  const months = (all: readonly MoneyStretch[]) =>
+    listBi(all.map((s) => monthWord(mostOf(year, s))))
+  const v = {
+    mine: anElement(mine),
+    money: ELEMENT[MONEY_OF[mine]],
+    moneyMonth: anElement(MONEY_OF[mine]),
+    good: months(good),
+    careful: careful ? months([careful]) : b('', ''),
+  }
+  const venus = good.find((s) => s.venus)
+  const all = [...good, ...(careful ? [careful] : [])]
+  return why(
+    join(
+      fill(
+        pickOf(f, 'moneyWhy', 2)
+          ? b(
+              'In saju {money} means money when you were born on {mine} day.',
+              '{mine}의 날에 태어났으면 사주에서는 {money:이} 돈이에요.'
+            )
+          : b(
+              'For {mine} birthday like yours, {money} stands for money in saju.',
+              '나처럼 {mine}의 날에 태어난 사람에게 사주는 {money:을} 돈으로 봐요.'
+            ),
+        v
+      ),
+      good.length
+        ? fill(
+            good.length > 1
+              ? b('{good} are {money} months.', '{good:이} {money}의 달이에요.')
+              : b('{good} is {moneyMonth} month.', '{good:이} {money}의 달이에요.'),
+            v
+          )
+        : null,
+      venus
+        ? fill(
+            b(
+              'Venus stands in the money part of your chart in {month}, too.',
+              '{month}에는 금성도 차트의 돈 자리에 있어요.'
+            ),
+            { month: monthWord(mostOf(year, venus)) }
+          )
+        : null,
+      careful
+        ? fill(
+            b(
+              '{careful} has the same element as you, and that stands for people who want a share.',
+              '{careful:은} 나와 같은 {mine}의 달이라, 나눠 달라는 사람을 뜻해요.'
+            ),
+            v
+          )
+        : null
+    ),
+    b(
+      `${all.map((s) => `${dateWords.range(s).en}: ${pillarName(s.pillar.charAt(0), s.pillar.charAt(1)).en}, ${ROLE_NAME[s.role].en}`).join('; ')}.`,
+      `${all.map((s) => `${dateWords.range(s).ko} ${pillarName(s.pillar.charAt(0), s.pillar.charAt(1)).ko} ${ROLE_NAME[s.role].ko}`).join(', ')}.`
     )
   )
 }

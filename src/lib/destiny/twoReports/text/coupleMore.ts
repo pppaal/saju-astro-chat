@@ -199,12 +199,12 @@ export const COUPLES_MORE: Readonly<Record<string, CoupleWords>> = {
     ),
   },
   未: {
-    headline: b('Tonight nobody serves.', '오늘은 아무도 챙기지 않아요.'),
+    headline: b('Swap jobs tonight.', '오늘은 역할을 바꿔요.'),
     text: b(
-      'One of you starts to pour, pass and clear away, as always. Say:',
-      '한 사람이 늘 그랬듯 따르고 건네고 치우기 시작해요. 이렇게 말하세요.'
+      'At the table one of you always pours, passes and asks if it tastes good. Be faster this time, and say:',
+      '식탁에서 늘 한 사람이 따르고 건네고 맛있냐고 물어요. 이번엔 먼저 시작하고 말하세요.'
     ),
-    say: b('"Sit. I\'m doing this tonight."', '"앉아 있어. 오늘은 내가 할게."'),
+    say: b('"Let me do that tonight."', '"오늘은 내가 할게."'),
     sign: {
       lead: b('See how long they stay seated.', '얼마나 앉아 있는지 보세요.'),
       rest: b('Five minutes is a good start.', '5분이면 잘한 거예요.'),

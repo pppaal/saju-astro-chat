@@ -339,57 +339,95 @@ export const COUPLES: Readonly<Record<string, CoupleWords>> = {
   },
 }
 
+/** One day of the two of you: the order, the short line for the list, the words to say and one tip. */
 export interface EveningRow {
   order: Bi
   line: Bi
+  say: Bi
+  detail: Bi
 }
-const eve = (order: Bi, line: Bi): EveningRow => ({ order, line })
-/** Orders and short lines for the days of the two of you. {d} is "Tuesday the 21st". */
+const eve = (order: Bi, line: Bi, say: Bi, detail: Bi): EveningRow => ({ order, line, say, detail })
+/** {d} is "Tuesday the 21st". */
 export const EVENINGS: Readonly<Record<DayKind, readonly EveningRow[]>> = {
   weekday: [
     eve(
       b('Book a table for two on {d}.', '{d}, 두 사람 자리를 예약하세요.'),
-      b('Dinner at a place neither of you knows.', '둘 다 안 가 본 집에서 저녁이요.')
+      b('Dinner at a place neither of you knows.', '둘 다 안 가 본 집에서 저녁이요.'),
+      b('"I found a place we\'ve never tried. Are you in?"', '"우리 안 가 본 데를 찾았어. 갈래?"'),
+      b('Each of you orders something you have never had.', '둘 다 한 번도 안 먹어 본 걸 시키세요.')
     ),
     eve(
-      b('Leave work early together on {d}.', '{d}, 둘 다 일찍 퇴근하세요.'),
-      b('Meet halfway and walk home.', '중간에서 만나 걸어서 집에 오세요.')
+      b('Meet halfway on {d}, and walk home.', '{d}, 중간에서 만나 걸어서 집에 오세요.'),
+      b('A slow walk home together.', '둘이 천천히 걸어서 집에 오는 저녁이요.'),
+      b('"Meet me halfway at six?"', '"6시에 중간에서 만날래?"'),
+      b(
+        'Take the long way. The good talk starts after ten minutes.',
+        '돌아가는 길로 걸으세요. 좋은 얘기는 10분쯤 지나야 나와요.'
+      )
     ),
     eve(
       b('See a movie on {d}, and talk after.', '{d}, 영화를 보고 얘기하세요.'),
-      b('A movie, then one hour with no phones.', '영화 한 편, 그리고 휴대폰 없는 한 시간이요.')
+      b('A movie, then one hour with no phones.', '영화 한 편, 그리고 휴대폰 없는 한 시간이요.'),
+      b('"You pick the movie, I pick the seats."', '"영화는 네가, 자리는 내가 고를게."'),
+      b('Ask which part they would cut.', '어느 장면을 빼고 싶은지 물어보세요.')
     ),
     eve(
       b('Cook something new together on {d}.', '{d}, 안 해 본 요리를 같이 하세요.'),
-      b('A new recipe. One reads, one cooks.', '새 요리요. 한 사람은 읽고 한 사람은 만들어요.')
+      b('A new recipe. One reads, one cooks.', '새 요리요. 한 사람은 읽고 한 사람은 만들어요.'),
+      b('"I\'ll read, you stir."', '"내가 읽을게, 네가 저어."'),
+      b('It may go wrong. Have bread in the house.', '망할 수도 있으니 빵은 사 두세요.')
     ),
   ],
   weekend: [
     eve(
       b('Take a day trip together on {d}.', '{d}, 둘이 당일 여행을 가세요.'),
-      b('One hour out of town, no fixed plan.', '집에서 한 시간 거리, 정해진 계획 없이요.')
+      b('One hour out of town, no fixed plan.', '집에서 한 시간 거리, 정해진 계획 없이요.'),
+      b('"Let\'s just go. We\'ll see where we eat."', '"일단 가자. 밥은 가다가 정하고."'),
+      b(
+        'Leave before ten, and tell nobody where you are.',
+        '10시 전에 나서고, 어디 가는지는 아무에게도 말하지 마세요.'
+      )
     ),
     eve(
       b('Go to a live show together on {d}.', '{d}, 둘이 공연을 보러 가세요.'),
-      b('A live show. The other one picks the band.', '공연이요. 누구 걸 볼지는 상대가 정해요.')
+      b('A live show. The other one picks the band.', '공연이요. 누구 걸 볼지는 상대가 정해요.'),
+      b(
+        '"You choose the band. I\'ll get the drinks."',
+        '"누구 걸 볼지는 네가 골라. 마실 건 내가 살게."'
+      ),
+      b('Stand near the side. You can talk there.', '옆쪽에 서세요. 거기선 얘기도 돼요.')
     ),
     eve(
       b('Sleep in and go out for lunch on {d}.', '{d}, 늦잠 자고 점심을 먹으러 나가세요.'),
-      b('A long lunch, in the middle of the day.', '한낮에 길게 먹는 점심이요.')
+      b('A long lunch, in the middle of the day.', '한낮에 길게 먹는 점심이요.'),
+      b('"No alarm tomorrow. I mean it."', '"내일은 알람 끄자. 진짜로."'),
+      b('Order dessert first, if you like.', '먹고 싶으면 디저트부터 시키세요.')
     ),
     eve(
       b('Go back to where you met, on {d}.', '{d}, 처음 만난 곳에 다시 가 보세요.'),
-      b('The place where it started.', '우리가 시작된 곳이요.')
+      b('The place where it started.', '우리가 시작된 곳이요.'),
+      b(
+        '"Same table, if they still have it. I pay."',
+        '"그때 그 자리 있으면 거기 앉자. 내가 살게."'
+      ),
+      b(
+        'Each of you tells that day from your own side.',
+        '그날을 각자 기억하는 대로 얘기해 보세요.'
+      )
     ),
   ],
   holiday: [
     eve(
       b('Keep {d} for just the two of you.', '{d}은 둘만의 날로 하세요.'),
-      b('One evening without family.', '가족 없이 보내는 하룻저녁이요.')
+      b('One evening without family.', '가족 없이 보내는 하룻저녁이요.'),
+      b('"We\'re not going anywhere tonight."', '"오늘은 아무 데도 안 가."'),
+      b('Tell the family a day before.', '가족에겐 하루 전에 말해 두세요.')
     ),
     eve(
       b("Look at this year's photos together on {d}.", '{d}, 올해 사진을 같이 보세요.'),
-      b('The photos of this year, on the couch.', '소파에서 올해 사진을 보는 저녁이요.')
+      b('The photos of this year, on the couch.', '소파에서 올해 사진을 보는 저녁이요.'),
+      b('"Look, you\'re laughing in this one."', '"이것 봐, 너 웃고 있어."'),
+      b('Print one, and hang it in the kitchen.', '하나는 뽑아서 부엌에 붙이세요.')
     ),
   ],
 }

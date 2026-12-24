@@ -17,8 +17,11 @@ export interface OrderRow {
   detail: Bi
   /** For readers under 19: only while school is on. */
   inClass?: true
+  /** Needs a boss, a team or a deadline: not for a reader who may have stopped working. */
+  job?: true
 }
 const row = (order: Bi, say: Bi, detail: Bi): OrderRow => ({ order, say, detail })
+const job = (order: Bi, say: Bi, detail: Bi): OrderRow => ({ order, say, detail, job: true })
 
 /** Upper letter of the month, seen from the birth day. */
 export const ROLE_MEANS: Readonly<Record<RoleId, Bi>> = {
@@ -33,15 +36,6 @@ export const ROLE_MEANS: Readonly<Record<RoleId, Bi>> = {
   편인: b('experts and unusual ideas', '전문가와 색다른 생각'),
   정인: b('people who help and teach you', '도와주고 가르쳐 주는 사람'),
 }
-/** Lower letter of the month: what it is about. */
-export const TOPIC_MEANS: Readonly<Record<RoleGroup, Bi>> = {
-  companion: b('friends and sharing', '친구와 나누는 일'),
-  output: b('making and showing', '만들고 보여 주는 일'),
-  wealth: b('money and practical things', '돈과 생활'),
-  officer: b('work and rules', '일과 규칙'),
-  resource: b('learning, papers and rest', '배움과 서류, 휴식'),
-}
-
 export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRow>>>> = {
   비견: {
     companion: row(
@@ -53,14 +47,14 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       b('Pick the chore you both complain about.', '둘 다 투덜대는 일로 고르세요.')
     ),
     output: row(
-      b('Show a half-done project to a peer.', '덜 끝난 작업을 동료에게 보여 주세요.'),
+      b('Show a half-done project to a peer.', '덜 끝난 작업을 같은 일 하는 사람에게 보여 주세요.'),
       b(
         '"It\'s not finished. What would you fix first?"',
         '"아직 덜 됐어요. 뭐부터 고치면 좋을까요?"'
       ),
       b(
         'Choose someone who does the same kind of thing, not a fan.',
-        '내 편보다는 같은 일을 하는 사람이 좋아요.'
+        '칭찬만 해 주는 사람은 말고요.'
       )
     ),
     wealth: row(
@@ -68,7 +62,7 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       b('"We both need one. Shall we buy it together?"', '"둘 다 필요한데, 같이 살까요?"'),
       b('Agree on who keeps it before anyone pays.', '돈을 내기 전에 누가 보관할지부터 정하세요.')
     ),
-    officer: row(
+    officer: job(
       b(
         'Compare notes with someone who does your job.',
         '같은 일을 하는 사람과 방법을 비교해 보세요.'
@@ -91,7 +85,7 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       b('"Let\'s do it now, while we remember."', '"기억날 때 지금 하자."'),
       b('Whoever paid says the number out loud.', '낸 사람이 금액을 먼저 말하면 돼요.')
     ),
-    output: row(
+    output: job(
       b('Send your version first, with the date on it.', '내 초안을 날짜 적어서 먼저 보내세요.'),
       b(
         '"Here is my draft from today. Add yours below."',
@@ -104,7 +98,7 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       b('"I\'m in, up to forty dollars."', '"나도 낄게. 5만 원까지만."'),
       b('Say it at the start, not when the bill comes.', '계산할 때 말고 시작할 때 말하세요.')
     ),
-    officer: row(
+    officer: job(
       b('Put your name on your own work.', '내가 한 일에 내 이름을 남기세요.'),
       b('"I\'ll send the summary, with who did what."', '"누가 뭘 했는지까지 정리해서 보낼게요."'),
       b('One short email right after the meeting does it.', '회의 직후 짧은 메일 하나면 돼요.')
@@ -133,9 +127,12 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       )
     ),
     wealth: row(
-      b("Give away three things you don't use.", '안 쓰는 물건 세 개를 내보내세요.'),
-      b('"It works fine. I just never use it."', '"멀쩡해요. 제가 안 써서요."'),
-      b('Start with the shelf you walk past every day.', '매일 지나치는 선반부터 보세요.')
+      b('Give one person something you made.', '내가 만든 걸 한 사람에게 주세요.'),
+      b('"I made too much. This one is yours."', '"많이 만들었어. 이건 네 거야."'),
+      b(
+        'Soup, bread, a photo in a frame. No occasion needed.',
+        '국이든 빵이든 액자에 넣은 사진이든요. 기념일이 아니어도 돼요.'
+      )
     ),
     officer: row(
       b('Write down how you do it, in five steps.', '내가 하는 방법을 다섯 줄로 적으세요.'),
@@ -170,9 +167,9 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
     officer: row(
       b('Question one rule, politely.', '규칙 하나를 정중하게 물어보세요.'),
       b('"Is there a reason we do it this way?"', '"이렇게 하는 이유가 있을까요?"'),
-      b('Ask one person, not the whole meeting.', '회의 때 말고 한 사람에게 물어보세요.')
+      b('Ask one person, not the whole room.', '여럿 앞에서 말고 한 사람에게 물어보세요.')
     ),
-    resource: row(
+    resource: job(
       b('Rewrite the page about you that is out of date.', '오래된 내 소개 글을 새로 쓰세요.'),
       b('"I updated it. Is anything missing?"', '"새로 썼는데 빠진 거 있어요?"'),
       b('Your résumé, a profile, the sign on the door.', '이력서든 프로필이든 가게 안내문이든요.')
@@ -193,11 +190,14 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       b('Choose someone you have never offered it to.', '한 번도 권해 본 적 없는 사람으로요.')
     ),
     wealth: row(
-      b('Check every subscription, and cancel two.', '구독을 다 확인하고 두 개는 끊으세요.'),
-      b('"I\'d like to cancel, starting today."', '"오늘부로 해지할게요."'),
-      b("Read last month's card statement line by line.", '지난달 카드 내역을 한 줄씩 보세요.')
+      b('Say yes to one offer, and no to two.', '제안 하나는 받고, 둘은 거절하세요.'),
+      b('"I can only do one, and I\'m taking yours."', '"하나만 할 수 있는데, 네 걸로 할게."'),
+      b(
+        'Decide the day you hear it. Offers go to somebody else.',
+        '들은 그날 정하세요. 미루면 다른 사람에게 가요.'
+      )
     ),
-    officer: row(
+    officer: job(
       b('Answer job leads the same day.', '일자리 연락은 그날 답하세요.'),
       b(
         '"Thanks, I\'m interested. Can we talk on Thursday?"',
@@ -226,19 +226,28 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       b('Choose a small one. The minute is the point.', '작은 약속이면 돼요. 중요한 건 시간이에요.')
     ),
     wealth: row(
-      b('Write down every expense for two weeks.', '2주 동안 쓴 돈을 다 적으세요.'),
-      b('"Could I have the receipt, please?"', '"영수증 주세요."'),
-      b('Two weeks are enough to see where it goes.', '2주면 어디로 나가는지 보여요.')
+      b(
+        'Finish what you promised before you promise more.',
+        '새로 약속하기 전에, 한 약속부터 끝내세요.'
+      ),
+      b('"First I finish yours. Then we can talk."', '"네 것부터 끝내고, 그다음에 얘기하자."'),
+      b(
+        'Write down who is still waiting for something from you.',
+        '나를 기다리는 사람이 누군지 적어 보세요.'
+      )
     ),
     officer: row(
-      b('Do the dull task first, five days in a row.', '지루한 일을 닷새 동안 맨 먼저 하세요.'),
-      b('"It\'s done. You can take it off the list."', '"끝냈어요. 목록에서 빼셔도 돼요."'),
-      b('Before email, before anything with a screen.', '메일도 열기 전에요.')
+      b('Say when you will be done, and keep to it.', '언제 끝낼지 말하고, 그대로 지키세요.'),
+      b('"Thursday at noon. You can count on it."', '"목요일 정오요. 믿으셔도 돼요."'),
+      b('Name a day you can keep on a bad week, too.', '바쁜 주에도 지킬 수 있는 날로 말하세요.')
     ),
     resource: row(
-      b('Put the important papers in one folder.', '중요한 서류를 폴더 하나에 모으세요.'),
-      b('"Could you send me a copy of that?"', '"그거 사본 하나 보내 주실 수 있어요?"'),
-      b('Lease, insurance, warranty. It takes an hour.', '계약서, 보험, 보증서. 한 시간쯤 걸려요.')
+      b('Put a day on the thing you keep promising.', '늘 하겠다고만 한 일에 날짜를 정하세요.'),
+      b('"I said I would. Is Sunday good?"', '"하겠다고 했잖아. 일요일 어때?"'),
+      b(
+        'The visit, the call, the shelf that is still in its box.',
+        '찾아가기로 한 집이든, 아직 상자에 든 선반이든요.'
+      )
     ),
   },
   편관: {
@@ -247,7 +256,7 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       b('"Would you come with me? It\'s one hour."', '"같이 가 줄래? 한 시간이면 돼."'),
       b('The one you have already moved twice.', '벌써 두 번 미룬 그 약속이요.')
     ),
-    output: row(
+    output: job(
       b('Deliver the hard part first.', '어려운 부분부터 넘기세요.'),
       b(
         '"The difficult part is done. The rest comes Friday."',
@@ -263,7 +272,7 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
         '오전에, 금액을 앞에 두고 전화하세요.'
       )
     ),
-    officer: row(
+    officer: job(
       b('Cut one deadline in two.', '마감 하나를 둘로 나누세요.'),
       b(
         '"Half on Friday, half a week later. Does that work?"',
@@ -274,7 +283,7 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
         '마감 전날 말고 일을 받은 날 말하세요.'
       )
     ),
-    resource: row(
+    resource: job(
       b('Read the rule before the meeting.', '회의 전에 규정을 읽고 가세요.'),
       b('"Page four says we have thirty days."', '"4쪽에 한 달이라고 되어 있어요."'),
       b('Ten minutes of reading save an hour of arguing.', '10분 읽으면 한 시간 다툴 일이 없어요.')
@@ -286,7 +295,7 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       b('"Yes, it\'s still on. I\'ll be there."', '"응, 그대로야. 갈게."'),
       b("Don't move it, not even by an hour.", '한 시간도 옮기지 마세요.')
     ),
-    output: row(
+    output: job(
       b('Ask one person in charge what to improve.', '윗사람 한 명에게 고칠 점을 물어보세요.'),
       b('"What is one thing I should do better?"', '"제가 하나만 고친다면 뭘까요?"'),
       b('One thing. Nobody changes ten.', '하나만요. 열 개는 아무도 못 고쳐요.')
@@ -302,11 +311,11 @@ export const DO_ROWS: Readonly<Record<RoleId, Readonly<Record<RoleGroup, OrderRo
       b('It gets noticed before your work does.', '일솜씨보다 먼저 눈에 띄어요.')
     ),
     resource: row(
-      b('Renew what runs out this year.', '올해 끝나는 서류를 갱신하세요.'),
-      b('"Which papers do you need from me?"', '"제가 뭘 준비하면 되나요?"'),
+      b('Apply for the thing you keep reading about.', '읽기만 하던 그 공고에 지원하세요.'),
+      b('"What do you need from me, and by when?"', '"뭘 언제까지 내면 될까요?"'),
       b(
-        'Passport, license, membership card. Check the dates.',
-        '여권, 면허증, 회원증. 날짜를 확인하세요.'
+        'A class, a program, a place on a team. The first page takes ten minutes.',
+        '수업이든 모임이든 자리든요. 첫 장은 10분이면 써요.'
       )
     ),
   },
@@ -565,12 +574,12 @@ export const GO_SCENE: readonly GoRow[] = [
 /** For the other days: one way to begin. Fits every place of the tables. */
 export const GO_OPEN: readonly GoRow[] = [
   go(
-    b('"Have you done this before?"', '"이런 거 해 보셨어요?"'),
+    b('"Have you been here before?"', '"전에도 와 보셨어요?"'),
     b('Get there a little early, while it is still quiet.', '아직 조용할 때 조금 일찍 가세요.')
   ),
   go(
-    b('"What would you recommend?"', '"뭐가 좋아요?"'),
-    b('Ask a person, not your phone.', '휴대폰 말고 사람에게 물어보세요.')
+    b('"What do you do on a free day?"', '"쉬는 날엔 뭐 하세요?"'),
+    b('Then say what you do, in one sentence.', '그다음 내 얘기도 한 문장으로 하세요.')
   ),
   go(
     b('"I\'m bad with names. Tell me yours again?"', '"이름을 잘 못 외워요. 다시 한번만요?"'),
@@ -589,8 +598,8 @@ export const GO_OPEN: readonly GoRow[] = [
     b('Leave your phone in your bag until you are home.', '집에 올 때까지 휴대폰은 가방에 두세요.')
   ),
   go(
-    b('"You look like you know how this works."', '"이거 잘 아실 것 같은데요."'),
-    b('People like to explain things.', '사람들은 설명해 주는 걸 좋아해요.')
+    b('"Could you help me with this for a second?"', '"이것 좀 잠깐 도와주실래요?"'),
+    b('People like to be asked for something small.', '작은 부탁을 받으면 다들 좋아해요.')
   ),
   go(
     b('"Thanks, that helped me a lot."', '"덕분에 살았어요."'),
@@ -605,21 +614,14 @@ export const GO_OPEN: readonly GoRow[] = [
     b('Ask once, then listen to the whole answer.', '한 번 묻고, 끝까지 들으세요.')
   ),
   go(
-    b('"I don\'t know anybody here yet."', '"아직 아는 사람이 없어요."'),
-    b(
-      'Stand where people walk past, not in the corner.',
-      '구석 말고 사람들이 지나가는 데 서 있으세요.'
-    )
-  ),
-  go(
-    b('"Would you do it again?"', '"또 하실 거예요?"'),
+    b('"How long are you staying?"', '"언제까지 계실 거예요?"'),
     b('Stay until the end. That is when people talk.', '끝까지 남으세요. 얘기는 그때 나와요.')
   ),
 ]
 /** The night out of two people: the order belongs to the scene above. */
 export const NIGHT_OUT: ReadonlyArray<OrderRow & GoRow> = [
   {
-    order: b('Book the table for {d} today.', '{d} 저녁 자리를 오늘 예약하세요.'),
+    order: b('Book a table early: dinner on {d}.', '{d} 저녁 자리를 미리 예약하세요.'),
     ...go(
       b('"Keep the evening free. It\'s just us."', '"그날 저녁 비워 둬. 우리 둘만이야."'),
       b('Two seats, nobody else invited.', '두 자리만요. 다른 사람은 부르지 마세요.')
@@ -653,65 +655,25 @@ export const NIGHT_OUT: ReadonlyArray<OrderRow & GoRow> = [
     ),
   },
 ]
-/** The other days of two people. */
-export const GO_TOGETHER: readonly GoRow[] = [
-  go(
-    b('"You pick, I pay."', '"네가 골라, 내가 살게."'),
-    b('Swap it next time.', '다음엔 바꿔서 하세요.')
-  ),
-  go(
-    b('"No phones until we\'re home."', '"집에 갈 때까지 휴대폰 금지."'),
-    b('Put both of them in one bag.', '두 대 다 한 가방에 넣으세요.')
-  ),
-  go(
-    b('"Let\'s not talk about work today."', '"오늘은 일 얘기 하지 말자."'),
-    b('The first hour is the hardest.', '처음 한 시간이 제일 어려워요.')
-  ),
-  go(
-    b('"Do you remember the first time we did this?"', '"우리 이거 처음 한 날 기억나?"'),
-    b('Take one photo, then put the camera away.', '사진은 한 장만 찍고 넣어 두세요.')
-  ),
-  go(
-    b('"I\'m not in a hurry today."', '"나 오늘 안 바빠."'),
-    b('Plan nothing for the evening after it.', '그날 저녁엔 다른 일을 잡지 마세요.')
-  ),
-  go(
-    b('"What was your favorite part?"', '"뭐가 제일 좋았어?"'),
-    b('Ask on the way home, not the next day.', '다음 날 말고 집에 오는 길에 물어보세요.')
-  ),
-  go(
-    b('"We should do this more often."', '"우리 이거 더 자주 하자."'),
-    b('Then name the next day, right away.', '그리고 바로 다음 날짜를 정하세요.')
-  ),
-  go(
-    b('"Thanks for coming along."', '"같이 와 줘서 고마워."'),
-    b('A small sentence that people remember.', '작은 말인데 오래 기억해요.')
-  ),
-]
-/** The same stretch in its second calendar month. */
-export const WAIT_AGAIN: readonly OrderRow[] = [
+/** A month whose letters leave the birthday alone. An honest empty month instead of a chore. */
+export const REST_ROWS: readonly OrderRow[] = [
   row(
-    b('Still no requests at work, until {to}.', '회사 부탁은 {to}까지 조금 더 미루세요.'),
-    b('"Can we look at this again next month?"', '"이건 다음 달에 다시 볼까요?"'),
+    b('Nothing big this month. Rest.', '이번 달은 큰 일이 없어요. 쉬세요.'),
+    b('"I\'m staying in this weekend."', '"이번 주말은 집에 있을래."'),
+    b('Leave one whole weekend without a plan.', '주말 하나는 아무 약속 없이 비워 두세요.')
+  ),
+  row(
+    b('A free month. Leave it free.', '비어 있는 달이에요. 그대로 비워 두세요.'),
+    b('"Nothing planned. That is the plan."', '"아무 일도 없어. 그게 계획이야."'),
     b(
-      'What you wrote last month gets better with one more week.',
-      '지난달에 쓴 부탁은 일주일 더 두면 나아져요.'
+      'Sleep in on one Saturday, and explain it to nobody.',
+      '토요일 하루는 늦잠을 자고, 이유는 말하지 마세요.'
     )
   ),
   row(
-    b('Finish what is on your desk by {to}.', '{to}까지 책상 위의 일을 끝내세요.'),
-    b('"One thing at a time. This one first."', '"하나씩 할게요. 이것부터요."'),
-    b('A clear desk is the best start for asking.', '책상이 비면 부탁을 꺼내기도 쉬워요.')
-  ),
-  row(
-    b('Leave the big talk for after {to}.', '큰 얘기는 {to} 뒤로 남겨 두세요.'),
-    b('"Let\'s keep today short."', '"오늘은 짧게 해요."'),
-    b('Write down the one thing you want from it.', '거기서 얻고 싶은 것 하나를 적어 두세요.')
-  ),
-  row(
-    b('Find out by {to} who decides.', '{to}까지 누가 정하는지 알아보세요.'),
-    b('"Who else should hear about this?"', '"이 얘기를 누가 더 들어야 할까요?"'),
-    b('That is the person to ask first, later.', '나중에 제일 먼저 부탁할 사람이에요.')
+    b('Take this month off from new plans.', '이번 달은 새 계획을 쉬세요.'),
+    b('"Can we do that next month?"', '"그건 다음 달에 하면 어때?"'),
+    b('Do again what you liked last summer.', '지난여름에 좋았던 걸 한 번 더 하세요.')
   ),
 ]
 
@@ -743,7 +705,7 @@ export const LESS_SINGLE: readonly OrderRow[] = [
 ]
 export const LESS_WITH: readonly OrderRow[] = [
   row(
-    b('Keep {d} for the two of you.', '{d}은 둘만의 날로 비워 두세요.'),
+    b('Save {d} for each other.', '{d}은 서로를 위해 남겨 두세요.'),
     b('"That evening is ours. Phones in the drawer."', '"그날 저녁은 우리 거야. 휴대폰은 서랍에."'),
     b('Write it in both calendars today.', '오늘 두 사람 달력에 다 적으세요.')
   ),
@@ -846,30 +808,36 @@ export const SLOW_ROWS: Readonly<
   month: {
     clash: [
       row(
-        b('Leave room for changes at work.', '일정에 바뀔 여유를 두세요.'),
+        b('Leave room for changes this month.', '이번 달 일정에는 여유를 두세요.'),
         b('"Is this final, or could it still move?"', '"확정인가요, 바뀔 수 있나요?"'),
-        b('Put nothing fixed right after a big meeting.', '큰 회의 바로 뒤에는 약속을 넣지 마세요.')
+        b('Put nothing right behind a big appointment.', '큰 일정 바로 뒤에는 약속을 넣지 마세요.')
       ),
       row(
         b('Save every file twice this month.', '이번 달엔 파일을 두 번 저장하세요.'),
         b('"Could you send me that in writing?"', '"그거 글로 보내 주실 수 있어요?"'),
         b(
-          'Plans at work turn around, and you need the old version.',
+          'Plans turn around, and you need the old version.',
           '계획이 뒤집혀서 예전 파일이 필요해져요.'
         )
       ),
     ],
     rub: [
       row(
-        b('Repeat the task back before you start.', '시작하기 전에 할 일을 되물어 보세요.'),
+        b('Say back what you heard before you start.', '시작하기 전에 들은 말을 되물어 보세요.'),
         b(
-          '"So you need the short version by Thursday, right?"',
+          '"So you need the short one by Thursday, right?"',
           '"목요일까지 짧은 걸로 드리면 되는 거죠?"'
         ),
-        b('Two people mean two different things by it.', '두 사람이 서로 다른 걸 생각하고 있어요.')
+        b(
+          'You two may mean different things by the same word.',
+          '같은 말을 서로 다르게 알아들었을 수 있어요.'
+        )
       ),
       row(
-        b("Don't reply to everyone. Reply to one.", '전체 답장 말고 한 사람에게 답하세요.'),
+        b(
+          'Leave the group chat alone. Write to one person.',
+          '단체방은 두고, 한 사람에게만 쓰세요.'
+        ),
         b('"Quick question, just between us."', '"이건 둘만 얘기해요."'),
         b('Small remarks grow in a big group.', '여럿이 보는 데선 작은 말도 커져요.')
       ),

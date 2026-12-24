@@ -1,29 +1,23 @@
 /** Screen 1 and its two smaller copies: the free part on the public page and the picture to send. */
 import type { Bi, ReportTop, SharePicture, TopArt, Why, YearFree } from '../types'
 
-import { faceAlt, THING_WORDS, thingAlt } from '../faceArt'
+import { faceAlt, PROP_OF_JOB, PROP_OF_PLACE, THING_WORDS, thingAlt } from '../faceArt'
 import type { ReportFacts } from '../facts'
-import { inLongBreak, monthOf, monthSpan, overlapDays } from '../facts/dates'
-import { HABITS } from '../text/habits'
-import { ROLE_MEANS } from '../text/monthRows'
+import { inLongBreak, monthOf } from '../facts/dates'
+import { GROUP_OF } from '../facts/months'
 import { FACES, SEATS } from '../text/person'
-import { PLACES } from '../text/places'
 import { YOUNG_TOP } from '../text/young'
-import { b, dateWords, fill, join, listBi, monthWord, ROLE_NAME, STEM, why } from '../words'
-import { LABELS, type Frame } from './frame'
+import { b, dateWords, fill, join, monthWord, ROLE_NAME, STEM, why } from '../words'
+import { LABELS, maybeOf, type Frame } from './frame'
+import { mostOf, onDay, type Reach } from './month'
+import { buildMonths } from './months'
 import { buildParts } from './parts'
 import { pickOf } from './pick'
-import { seatOf, touchyWhy, yearWhy } from './reasons'
+import { placeOf, seatIndex, seatOf, topWhy, yearWhy } from './reasons'
 import { buildScene } from './scene'
+import { buildYearKind } from './year'
 
-/** "on August 3" / "in August", for the paid and the free part. */
-type Reach = 'day' | 'month'
-const onDay = (date: string, reach: Reach): Bi =>
-  reach === 'day'
-    ? b(`on ${dateWords.plain(date).en}`, dateWords.plain(date).ko)
-    : b(`in ${monthWord(monthOf(date)).en}`, monthWord(monthOf(date)).ko)
-
-type TopText = Omit<ReportTop, 'also' | 'date' | 'button' | 'promise' | 'otherVersion'>
+type TopText = Omit<ReportTop, 'date' | 'button' | 'promise' | 'otherVersion'>
 
 function yearLabel(x: Frame): Bi {
   const y = x.f.year.year
@@ -32,7 +26,10 @@ function yearLabel(x: Frame): Bi {
     : b(`Your ${y}`, `나의 ${y}년`)
 }
 
-function artOf(x: Frame): { art: TopArt; artNote: Bi | null } {
+/** A reader over fifty meets somebody of about that age, not a face of thirty. */
+const GREY_FROM = 50
+
+function artOf(x: Frame, reach: Reach): { art: TopArt; artNote: Bi | null } {
   const p = x.f.partner
   if (x.version === 'young' || !p)
     return {
@@ -44,16 +41,25 @@ function artOf(x: Frame): { art: TopArt; artNote: Bi | null } {
       art: { kind: 'cups', alt: THING_WORDS.cups },
       artNote: null,
     }
-  if (p.west)
+  if (p.west) {
+    const face = {
+      sign: p.west.sign,
+      older: x.f.context.ageOnJan1 > GREY_FROM,
+      // Only the bought report names the job, and then the person wears the clothes for it.
+      prop:
+        reach === 'day' && x.main
+          ? PROP_OF_JOB[p.west.work][seatIndex(x.f) % 4]
+          : PROP_OF_PLACE[p.place],
+    }
     return {
       art: {
         kind: 'face',
-        sign: p.west.sign,
-        prop: p.place,
-        alt: faceAlt(p.west.sign, p.place),
+        ...face,
+        alt: faceAlt(face),
       },
       artNote: null,
     }
+  }
   const meta = x.f.context.facts.meta
   return {
     art: { kind: 'thing', place: p.place, alt: thingAlt(p.place) },
@@ -69,12 +75,20 @@ function artOf(x: Frame): { art: TopArt; artNote: Bi | null } {
   }
 }
 
+/** The reason of the headline: its month, and in the bought report its day. */
+function mainWhy(x: Frame, reach: Reach): Why {
+  const together = x.version === 'with'
+  return x.main
+    ? topWhy(x.f, x.v.windows[x.main.window], reach, together, x.dayWhy)
+    : yearWhy(x.f, together)
+}
+
 function singleText(x: Frame, reach: Reach): TopText {
   const { f, main } = x
   const p = f.partner
   if (!p) throw new Error('no partner facts')
   const seat = SEATS[seatOf(f)]
-  const place = PLACES[p.place]
+  const place = placeOf(f)
   const face = p.west ? FACES[p.west.sign].short : null
   const build = seat.build
   // "Quiet, with a strong brow and chin." Without a face the build takes its place.
@@ -95,7 +109,15 @@ function singleText(x: Frame, reach: Reach): TopText {
     : face
       ? b('Look for this face this year.', '올해는 이\u00a0얼굴을 찾아보세요.')
       : b('Say yes to one introduction this year.', '올해는 소개를 한 번 받아 보세요.')
-  return { label: yearLabel(x), headline, sentence: join(looks, at), why: yearWhy(f), ...artOf(x) }
+  const maybe = maybeOf(x, main)
+  return {
+    label: yearLabel(x),
+    headline,
+    // In the bought report the scene comes right after this and shows the person and the place.
+    sentence: reach === 'day' && main ? maybe : join(looks, at, maybe),
+    why: mainWhy(x, reach),
+    ...artOf(x, reach),
+  }
 }
 
 const TOUCHY_TIME: readonly [Bi, Bi] = [
@@ -104,91 +126,60 @@ const TOUCHY_TIME: readonly [Bi, Bi] = [
     '{when:은} 부딪히기 쉬운 때예요. 얘기는 낮에, 둘 다 배부를 때 하세요.'
   ),
   b(
-    '{when} is when a small thing turns into an argument. Take turns choosing.',
-    '{when:은} 작은 일로 다투기 쉬운 때예요. 번갈아 고르세요.'
+    'In {when} small things turn into arguments. Take turns choosing the movie.',
+    '{when:은} 작은 일로 다투기 쉬운 때예요. 영화는 번갈아 고르세요.'
   ),
 ]
 
+/** In the month of their own evening "September" would be the good and the bad time at once. */
+const TOUCHY_BESIDE: readonly [Bi, Bi] = [
+  b(
+    'The weeks right {side} it are the touchy time. Talk in the daytime, and never when one of you is hungry.',
+    '바로 {side} 몇 주는 부딪히기 쉬운 때예요. 얘기는 낮에, 둘 다 배부를 때 하세요.'
+  ),
+  b(
+    'In the weeks right {side} it small things turn into arguments. Take turns choosing the movie.',
+    '바로 {side} 몇 주는 작은 일로 다투기 쉬운 때예요. 영화는 번갈아 고르세요.'
+  ),
+]
+
+function touchyLine({ f, main }: Frame): Bi | null {
+  const touchy = f.touchy[0]
+  if (!touchy) return null
+  const row = pickOf(f, 'withSentence', 2)
+  const month = mostOf(f.year.year, touchy)
+  if (main && monthOf(main.day.date) === month)
+    return fill(TOUCHY_BESIDE[row], {
+      side: touchy.from > main.day.date ? b('after', '뒤') : b('before', '앞'),
+    })
+  return fill(TOUCHY_TIME[row], { when: monthWord(month) })
+}
+
 function withText(x: Frame, reach: Reach): TopText {
   const { f, main } = x
-  const touchy = f.touchy[0]
   const headline = main
-    ? fill(b('Plan your night out {when}.', '{when}에 둘이 저녁을 잡으세요.'), {
-        when:
-          reach === 'day'
-            ? b(`for ${dateWords.plain(main.day.date).en}`, dateWords.plain(main.day.date).ko)
-            : b(
-                `for ${monthWord(monthOf(main.day.date)).en}`,
-                monthWord(monthOf(main.day.date)).ko
-              ),
-      })
-    : b('Take turns choosing this year.', '올해는 번갈아 고르세요.')
-  const when = touchy
     ? reach === 'day'
-      ? dateWords.range(touchy)
-      : monthWord(mostOf(f.year.year, touchy))
-    : null
-  const sentence = when
-    ? fill(TOUCHY_TIME[pickOf(f, 'withSentence', 2)], { when })
-    : b('No month of this year presses on the two of you.', '올해는 둘 사이를 누르는 달이 없어요.')
+      ? fill(b('Keep {when} for the two of you.', '{when:은} 둘만의 날로 비워 두세요.'), {
+          when: dateWords.plain(main.day.date),
+        })
+      : fill(
+          b(
+            'Keep one evening in {when} for the two of you.',
+            '{when}의 하루 저녁은 둘만을 위해 비워 두세요.'
+          ),
+          { when: monthWord(monthOf(main.day.date)) }
+        )
+    : b('Take turns choosing this year.', '올해는 번갈아 고르세요.')
+  const sentence =
+    touchyLine(x) ??
+    b('No month of this year presses on the two of you.', '올해는 둘 사이를 누르는 달이 없어요.')
   return {
     label: yearLabel(x),
     headline,
-    sentence,
-    why: touchy
-      ? touchyWhy(f, touchy, reach === 'day' ? null : mostOf(f.year.year, touchy))
-      : yearWhy(f, true),
-    ...artOf(x),
+    sentence: join(sentence, maybeOf(x, main)),
+    why: mainWhy(x, reach),
+    ...artOf(x, reach),
   }
-}
-
-/** The calendar month that holds most of a stretch. */
-export function mostOf(year: number, s: { from: string; to: string }): number {
-  let best = monthOf(s.from)
-  for (let m = best; m <= monthOf(s.to); m++)
-    if (overlapDays(s, monthSpan(year, m)) > overlapDays(s, monthSpan(year, best))) best = m
-  return best
-}
-
-/** What the free part leaves out: the other days; without one, the date on which something new starts. */
-function alsoOf(x: Frame): Bi | null {
-  const { f, main, version } = x
-  const { today, minor } = f.context
-  const { careerFrom } = f.work.shape
-  const { chapter } = f.year
-  const days = x.days.filter((d) => d !== main && d.day.date >= today)
-  const asks = asksOf(x).filter((s) => s.to >= today && s !== youngStep(x))
-  const more =
-    version === 'young'
-      ? asks.map((s) => dateWords.range(s.ask))
-      : days.map((d) => dateWords.plain(d.day.date))
-  const line = more.length
-    ? fill(
-        version === 'young'
-          ? b('Also a good time to ask: {more}.', '{more}도 부탁하기 좋은 때예요.')
-          : more.length > 1
-            ? b('More good days: {more}.', '{more}도 좋은 날이에요.')
-            : b('One more good day: {more}.', '{more}도 좋은 날이에요.'),
-        { more: listBi(more) }
-      )
-    : null
-  const turn =
-    chapter && chapter.date >= today
-      ? fill(
-          b(
-            'A new ten-year chapter starts around {date}.',
-            '{date} 무렵에는 새로운 10년이 시작돼요.'
-          ),
-          {
-            date: dateWords.plain(chapter.date),
-          }
-        )
-      : careerFrom && careerFrom >= today && !minor
-        ? fill(b('Your year for career starts on {date}.', '{date}부터 1년은 직업의 해예요.'), {
-            date: dateWords.plain(careerFrom),
-          })
-        : null
-  return line ?? turn
 }
 
 const asksOf = (x: Frame) => x.v.path.filter((s) => s.rule === 'ask')
@@ -196,7 +187,53 @@ const asksOf = (x: Frame) => x.v.path.filter((s) => s.rule === 'ask')
 function youngStep(x: Frame) {
   const asks = asksOf(x)
   const open = asks.filter((s) => s.to >= x.f.context.today)
-  return open.find((s) => !inLongBreak(s)) ?? open[0] ?? asks[0]
+  const atSchool = open.filter((s) => !inLongBreak(s))
+  const clear = atSchool.find((s) => s.ask.sky || s.ask.reasons.includes('join'))
+  return clear ?? atSchool[0] ?? open[0] ?? asks[0]
+}
+
+type AskStep = ReturnType<typeof asksOf>[number]
+/** Why this month is one for asking: the planet, the pair with the birth month, or whom its letters stand for. */
+function youngWhy(x: Frame, { month, ask }: AskStep): Why {
+  const { sky, reasons, role, topic } = ask
+  const values = { month: monthWord(month) }
+  const house = (body: Bi, n: number) =>
+    fill(b('{body} in house {n} (whole signs).', '{body:이} {n}하우스에 있어요(홀사인).'), {
+      body,
+      n: b(String(n), String(n)),
+    })
+  if (sky === 'venusCareer' || sky === 'venusDaily')
+    return why(
+      fill(YOUNG_TOP.whyVenus, values),
+      house(b('Venus', '금성'), sky === 'venusCareer' ? 10 : 6)
+    )
+  if (sky === 'sunCareer')
+    return why(fill(YOUNG_TOP.whySun, values), house(b('The Sun', '태양'), 10))
+  if (sky)
+    return why(
+      fill(YOUNG_TOP.whyJupiter, values),
+      sky === 'jupiterCareer'
+        ? b('Jupiter conjunct the MC.', '목성이 MC와 합.')
+        : b('Jupiter sextile or trine the MC.', '목성이 MC와 육분각 또는 삼분각.')
+    )
+  const exact = fill(b('Upper letter of the month: {role}.', '월간: {role}.'), {
+    role: ROLE_NAME[role],
+  })
+  if (reasons.includes('join')) return why(fill(YOUNG_TOP.whyJoin, values), exact)
+  const group = GROUP_OF[reasons.includes('role') ? role : topic]
+  const people =
+    (reasons.includes('role') || reasons.includes('topic')) &&
+    (group === 'officer' || group === 'resource')
+      ? group
+      : 'helper'
+  return why(
+    fill(YOUNG_TOP.why, {
+      ...values,
+      stem: b(`a ${STEM[x.f.context.natal.dayStem].en}`, STEM[x.f.context.natal.dayStem].ko),
+      means: YOUNG_TOP.people[people],
+    }),
+    exact
+  )
 }
 
 function youngText(x: Frame, reach: Reach): TopText {
@@ -208,10 +245,9 @@ function youngText(x: Frame, reach: Reach): TopText {
       headline: YOUNG_TOP.quietHeadline,
       sentence: YOUNG_TOP.quietSentence,
       why: why(YOUNG_TOP.whyQuiet, YOUNG_TOP.whyQuiet),
-      ...artOf(x),
+      ...artOf(x, reach),
     }
   const away = inLongBreak(step)
-  const { sky } = step.ask
   const headline =
     reach === 'day'
       ? fill(away ? YOUNG_TOP.headlineBreak : YOUNG_TOP.headline, {
@@ -224,24 +260,8 @@ function youngText(x: Frame, reach: Reach): TopText {
     label: yearLabel(x),
     headline,
     sentence: pickOf(f, 'youngTop', 2) ? YOUNG_TOP.sentenceMore : YOUNG_TOP.sentence,
-    why: why(
-      fill(sky?.startsWith('venus') ? YOUNG_TOP.whyVenus : YOUNG_TOP.why, {
-        stem: b(`a ${STEM[f.context.natal.dayStem].en}`, STEM[f.context.natal.dayStem].ko),
-        month: monthWord(step.month),
-        means: ROLE_MEANS[step.ask.role],
-      }),
-      sky === 'venusCareer' || sky === 'venusDaily'
-        ? fill(
-            b('Venus in house {house} (whole signs).', '금성이 {house}하우스에 있어요(홀사인).'),
-            {
-              house: sky === 'venusCareer' ? b('10', '10') : b('6', '6'),
-            }
-          )
-        : fill(b('Upper letter of the month: {role}.', '월간: {role}.'), {
-            role: ROLE_NAME[step.ask.role],
-          })
-    ),
-    ...artOf(x),
+    why: youngWhy(x, step),
+    ...artOf(x, reach),
   }
 }
 
@@ -256,7 +276,6 @@ export function buildTop(x: Frame): ReportTop {
   const text = textOf(x, 'day')
   return {
     ...text,
-    also: alsoOf(x),
     date: x.main?.day.date ?? null,
     button:
       x.version === 'single'
@@ -290,26 +309,46 @@ export function buildTop(x: Frame): ReportTop {
   }
 }
 
+/** One finished month as a taste: an ordinary one, so no day of the bought report is given away. */
+function sampleOf(x: Frame): YearFree['sample'] {
+  const { rows } = buildMonths(x).months
+  const digits = /\d/
+  const plain = rows.filter(
+    (r) =>
+      r.date === null &&
+      (r.rule === 'do' || r.rule === 'rest') &&
+      ![r.order, r.detail, r.why.plain, ...(r.say ? [r.say] : [])].some((t) => digits.test(t.en))
+  )
+  const row = plain.find((r) => r.rule === 'do') ?? plain[0]
+  if (!row) return null
+  const { month, name, order, say, detail, why } = row
+  return { month, name, order, say, detail, why }
+}
+
 export function buildFree(x: Frame): YearFree {
   const scene = buildScene(x)
   const days = x.version === 'young' ? asksOf(x).length : scene ? 1 + scene.more.length : 0
+  const { sentence, ...text } = textOf(x, 'month')
+  if (!sentence) throw new Error('the free page needs its sentence')
   return {
     version: x.version,
-    ...textOf(x, 'month'),
+    ...text,
+    sentence,
     promise: LABELS.promise,
     // The one for a partner speaks of a night that only the bought report has picked.
-    share: x.version === 'single' ? buildShare(x) : null,
-    habit: HABITS[x.f.context.natal.dayStem + x.f.context.natal.dayBranch].headline,
+    share: x.version === 'single' ? buildShare(x, 'month') : null,
+    year: buildYearKind(x, 'month'),
+    sample: sampleOf(x),
     days,
     parts: buildParts(x).map((part) => part.id),
   }
 }
 
 /** No birthday, no name, no exact date: only the drawing and one line. */
-export function buildShare(x: Frame): SharePicture | null {
+export function buildShare(x: Frame, reach: Reach): SharePicture | null {
   // Without a day there is nothing to send to a partner.
   if (x.version === 'young' || (x.version === 'with' && !x.main)) return null
-  const { art } = artOf(x)
+  const { art } = artOf(x, reach)
   const y = x.f.year.year
   if (x.version === 'with')
     return {
