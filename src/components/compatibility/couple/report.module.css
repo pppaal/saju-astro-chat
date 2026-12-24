@@ -5,6 +5,7 @@
 
 .top {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--site-gap-4);
   margin-top: calc(-1 * var(--site-gap-6));
 }
@@ -51,7 +52,7 @@
   padding: 0 var(--site-gap-2) var(--site-gap-3);
   font: 500 1.25rem / 1.15 var(--site-serif);
   font-size: clamp(
-    1rem,
+    16px,
     calc((100cqi - 2 * var(--site-gap-2)) / (0.56 * var(--couple-letters))),
     var(--couple-name)
   );
