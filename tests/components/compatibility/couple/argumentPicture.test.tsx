@@ -21,9 +21,10 @@ const TEXT = argumentPictureText(DATING, {
   site: 'example.com',
 })!
 
+const onOther = vi.fn()
 let comeNear: () => void
 async function show() {
-  render(<ArgumentPicture text={TEXT} locale="en" />)
+  render(<ArgumentPicture text={TEXT} locale="en" onOther={onOther} />)
   await act(async () => comeNear())
 }
 
@@ -52,7 +53,7 @@ afterEach(() => {
 
 describe('the picture of the argument on the page', () => {
   it('is drawn as a post when the visitor comes near, and turns into a story', async () => {
-    render(<ArgumentPicture text={TEXT} locale="en" />)
+    render(<ArgumentPicture text={TEXT} locale="en" onOther={onOther} />)
     expect(drawPicture).not.toHaveBeenCalled()
     expect(screen.getByRole<HTMLButtonElement>('button', { name: /this picture/ }).disabled).toBe(
       true

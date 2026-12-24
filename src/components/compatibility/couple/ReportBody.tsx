@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Accordion, type AccordionItem } from '@/components/site/Accordion'
+import { Accordion } from '@/components/site/Accordion'
 import { Button } from '@/components/site/Button'
 import type { SiteLocale } from '@/components/site/links'
 import { Loading } from '@/components/site/Loading'
@@ -31,8 +31,11 @@ export interface Ticks {
   toggle: (id: string) => void
 }
 
+/** A line whose reason may be missing, because the page has just given it. */
+export type Tickable = Omit<Line, 'why'> & { why: Line['why'] | null }
+
 /** The lines somebody can tick, top to bottom. A crush has none: nobody can know the other half. */
-export function tickable(report: CoupleReport): Line[] {
+export function tickable(report: CoupleReport): Tickable[] {
   if (report.form === 'crush') return []
   return [...report.week, ...(report.argument ? [report.argument.starts] : [])]
 }
@@ -49,7 +52,7 @@ function TickLine({
   locale,
   reason = true,
 }: {
-  line: Line
+  line: Tickable
   title?: Bi
   ticks: Ticks | null
   locale: SiteLocale
@@ -70,7 +73,7 @@ function TickLine({
       ) : (
         <p>{words}</p>
       )}
-      {reason && <Reason why={line.why} locale={locale} />}
+      {reason && line.why && <Reason why={line.why} locale={locale} />}
     </div>
   )
 }
@@ -225,72 +228,38 @@ export function Arguing({
           </p>
         )}
       </div>
-      <h3 className={css.h3}>{w.endsIt}</h3>
-      <dl className={css.ends}>
-        {argument.ends.map(({ listener, say }) => (
-          <div key={listener}>
-            <dt>{w.canSay(name(listener === 0 ? 1 : 0))}</dt>
-            <dd className={css.sentence}>{quoted(say[locale])}</dd>
-          </div>
-        ))}
-      </dl>
+      {/* A report stored before version 3 has two of them, for an argument that was told in another way. */}
+      {argument.end && (
+        <div className={css.end}>
+          <h3 className={css.h3}>{w.endsIt}</h3>
+          <p>{w.canSay(name(argument.end.speaker))}</p>
+          <p className={css.sentence}>{quoted(argument.end.say[locale])}</p>
+        </div>
+      )}
       <Reason why={argument.starts.why} locale={locale} />
       {picture}
     </Section>
   )
 }
 
-/** The rest about the two, folded: whoever wants more opens it, and the page stays short. */
-export function MoreAboutYou({ report, locale }: PartProps) {
+/** How each of the two is when something hurts, and one sentence to say then. */
+export function WhereItHurts({ report: { hurt, people }, locale }: PartProps) {
   const w = COUPLE_WORDS[locale]
-  const { argument, gives, people } = report
-  const items: AccordionItem[] = []
-  if (argument) {
-    items.push({
-      title: w.whenToTalk,
-      body: (
-        <>
-          <p className={css.sentence}>{argument.bestTime.text[locale]}</p>
-          <Reason why={argument.bestTime.why} locale={locale} />
-        </>
-      ),
-    })
-  }
-  if (argument?.tells) {
-    items.push({
-      title: argument.tells.title[locale],
-      body: (
-        <>
-          {argument.tells.lines.map((line) => (
-            <p key={line.en} className={css.sentence}>
-              {line[locale]}
-            </p>
-          ))}
-          <Reason why={argument.tells.why} locale={locale} />
-        </>
-      ),
-    })
-  }
-  if (gives) {
-    items.push({
-      title: w.gives,
-      body: (
-        <div className={css.cards}>
-          {gives.map((line, who) => (
-            <div key={line.id} style={inColoursOf(people[who as Who])}>
-              <p className={css.sentence}>{line.text[locale]}</p>
-              <Reason why={line.why} locale={locale} />
-            </div>
-          ))}
-        </div>
-      ),
-    })
-  }
-  if (items.length === 0) return null
+  // A report stored before this part existed has none.
+  if (!hurt) return null
   return (
-    <div className={css.folded}>
-      <Accordion items={items} />
-    </div>
+    <Section title={hurt.title[locale]}>
+      <div className={css.cards}>
+        {hurt.cards.map(({ who, text, say }) => (
+          <div key={who} style={inColoursOf(people[who])}>
+            <p className={css.sentence}>{text[locale]}</p>
+            <b>{w.canSay(atStart(people[who].label[locale]))}</b>
+            <p className={css.sentence}>{quoted(say[locale])}</p>
+          </div>
+        ))}
+      </div>
+      <Reason why={hurt.why} locale={locale} />
+    </Section>
   )
 }
 
@@ -445,28 +414,18 @@ export function Dates({
 }
 
 /** "Where this comes from", folded: how it was read, what is missing, which rules are ours. */
-export function Sources({
-  report,
-  locale,
-  before,
-}: PartProps & {
-  /** One more thing that folds, above it. */
-  before?: AccordionItem | null
-}) {
+export function Sources({ report, locale }: PartProps) {
   const w = COUPLE_WORDS[locale]
   const { method, pictures, leftOut, ourRules, dayNote, promise } = report.basis
   return (
     <Accordion
       items={[
-        ...(before ? [before] : []),
         {
           title: w.basis,
           body: (
             <div className={css.sources}>
               <p>{method[locale]}</p>
-              <p>
-                {pictures?.[locale]} {report.pairName.odds.text[locale]}
-              </p>
+              {pictures && <p>{pictures[locale]}</p>}
               {(leftOut.length > 0 || dayNote) && (
                 <>
                   <h4>{w.leftOut}</h4>
@@ -477,16 +436,9 @@ export function Sources({
                   {dayNote && <p>{dayNote[locale]}</p>}
                 </>
               )}
-              {ourRules.length > 0 && (
-                <>
-                  <h4>{w.ourRules}</h4>
-                  <ul>
-                    {ourRules.map((rule) => (
-                      <li key={rule.en}>{rule[locale]}</li>
-                    ))}
-                  </ul>
-                </>
-              )}
+              {ourRules.map((rule) => (
+                <p key={rule.en}>{rule[locale]}</p>
+              ))}
               <p>{promise[locale]}</p>
             </div>
           ),

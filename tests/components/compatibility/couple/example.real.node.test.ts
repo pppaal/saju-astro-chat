@@ -46,7 +46,7 @@ describeRealEphemeris('the example on the form page', () => {
       pairName: report.pairName.text,
       lead: report.lead,
       inShort: report.inShort,
-      turn: report.argument?.turns[turn.speaker],
+      turn: report.argument?.turns.find(({ speaker }) => speaker === turn.speaker),
     }
     const shown = {
       people: people.map(({ label, picture, pictureName }) => ({ label, picture, pictureName })),

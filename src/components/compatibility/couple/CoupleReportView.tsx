@@ -9,23 +9,23 @@ import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { shareBrandDomain } from '@/lib/share/storyBrand'
 import { makeLink, takeLinkBack, type Trouble } from './api'
-import { ArgumentPicture } from './ArgumentPicture'
 import { AskCounselor } from './AskCounselor'
 import { InviteRow } from './InviteRow'
 import { hasShareSheet, share } from './outbox'
 import css from './report.module.css'
+import { PictureChoice } from './PictureChoice'
 import { PicturePart } from './PicturePart'
 import {
   AlsoRare,
   Arguing,
   Dates,
   InShortPart,
-  MoreAboutYou,
   Note,
   Pulls,
   Sources,
   tickable,
   Week,
+  WhereItHurts,
 } from './ReportBody'
 import { atStart, ReportTop } from './ReportTop'
 import { SendWindow } from './SendWindow'
@@ -165,7 +165,6 @@ export function CoupleReportView({
   )
   const button = sendTo(report.messages.button[locale])
   const other = people[report.you === 0 ? 1 : 0].label[locale]
-  const along = ticked.length > 0 && ` ${w.ticksGoAlong}`
   const named = people.filter(({ name }) => name).length
   const kept = crush
     ? w.linkKept[people[report.you ?? 0].name ? 'crush' : 'crushNoName']
@@ -193,10 +192,13 @@ export function CoupleReportView({
                 {w.sendToFriend}
               </Button>
             )}
-            <p>
-              {kept}
-              {!crush && along}
-            </p>
+            <p>{kept}</p>
+            <details className={css.reason}>
+              <summary>
+                <u>{w.birthdaysInLink}</u>
+              </summary>
+              <p>{w.linkMore}</p>
+            </details>
           </>
         )}
       </ReportTop>
@@ -205,24 +207,25 @@ export function CoupleReportView({
         <InShortPart report={report} locale={locale} />
         <Pulls report={report} locale={locale} reader={report.you} />
         <Week report={report} locale={locale} ticks={crush ? null : ticks} />
+        <WhereItHurts report={report} locale={locale} />
         <Arguing
           report={report}
           locale={locale}
           ticks={crush ? null : ticks}
-          picture={argued && <ArgumentPicture text={argued} locale={locale} />}
+          picture={argued && <PictureChoice report={report} argued={argued} locale={locale} />}
         />
-        {ticked.length > 0 && (
+        {/* The only place after the first screen that sends it: where there is something to compare. */}
+        {!crush && (ticked.length > 0 || !under18) && (
           <TicksBox right={ticked.length} of={lines.length} locale={locale}>
             {!under18 && (
               <>
                 <p>{w.sameList(atStart(other))}</p>
-                {sendTo(w.askHowMany(other))}
+                {ticked.length > 0 ? sendTo(w.askHowMany(other)) : button}
                 {links.length === 0 && <p className={css.small}>{w.linkKept.again}</p>}
               </>
             )}
           </TicksBox>
         )}
-        <MoreAboutYou report={report} locale={locale} />
         <Note report={report} locale={locale} reader={report.you} />
         <Dates
           dates={dates}
@@ -238,13 +241,10 @@ export function CoupleReportView({
             <PicturePart report={report} locale={locale} />
           </Section>
         )}
-        {!under18 && (
+        {crush && !under18 && (
           <div className={`${css.send} ${css.again}`}>
             {button}
-            <p>
-              {w.linkKept.again}
-              {!crush && along}
-            </p>
+            <p>{w.linkKept.again}</p>
           </div>
         )}
 
@@ -261,21 +261,7 @@ export function CoupleReportView({
             {w.change}
           </Button>
         </div>
-        <Sources
-          report={report}
-          locale={locale}
-          before={
-            argued && {
-              title: w.picture.second,
-              body: (
-                <>
-                  <p>{w.picture.lead}</p>
-                  <PicturePart report={report} locale={locale} />
-                </>
-              ),
-            }
-          }
-        />
+        <Sources report={report} locale={locale} />
         <InviteRow locale={locale} />
       </div>
 

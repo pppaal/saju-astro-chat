@@ -7,6 +7,8 @@ vi.mock('next-auth/react', () => ({
   signIn: vi.fn(),
 }))
 
+import { lineAbout } from '@/components/compatibility/couple/lineAbout'
+import { tickable } from '@/components/compatibility/couple/ReportBody'
 import { asCoupleShare } from '@/components/compatibility/couple/shared'
 import { replyFor, SharedCoupleReport } from '@/components/compatibility/couple/SharedCoupleReport'
 import { ToastProvider } from '@/components/ui/Toast'
@@ -38,23 +40,37 @@ afterEach(() => {
 
 describe('what goes back into the chat', () => {
   const { report } = DATING_LINK
+  const ids = tickable(report).map(({ id }) => id)
+  /** Ethan reads what Maya sent. */
+  const other = { toFriend: false, reader: 0, theirs: null } as const
+  const friend = { ...other, toFriend: true }
+
   it('has the count as soon as something is ticked', () => {
-    expect(replyFor(report, 0, false, 'en')).toBe('I read ours.')
-    expect(replyFor(report, 2, false, 'en')).toBe('I read ours. 2 of 5 are true.')
-    expect(replyFor(report, 0, true, 'en')).toBe('I read yours. Now I want one, too.')
-    expect(replyFor(report, 5, true, 'en')).toBe('I read yours. 5 of 5 are true.')
+    expect(replyFor(report, [], other, 'en')).toBe('I read ours. Which ones did you tick?')
+    expect(replyFor(report, ids.slice(0, 2), other, 'en')).toBe('I read ours. 2 of 5 are true.')
+    expect(replyFor(report, [], friend, 'en')).toBe('I read yours. Now I want one, too.')
+    expect(replyFor(report, ids, friend, 'en')).toBe('I read yours. 5 of 5 are true.')
+  })
+
+  it('quotes a line about the reader that only the sender ticked, once both have been seen', () => {
+    const texting = report.week.findIndex(({ topic }) => topic === 'texting')
+    const reply = replyFor(report, [ids[0]], { ...other, theirs: [ids[0], ids[texting]] }, 'en')
+    expect(reply).toMatch(/^I say 1 of 5\. You ticked “Ethan writes, .+” Explain\.$/)
+    // Nothing to argue about: the count, as before.
+    const same = replyFor(report, [ids[0]], { ...other, theirs: [ids[0]] }, 'en')
+    expect(same).toBe('I read ours. 1 of 5 are true.')
   })
 
   it('is a friend’s own answer for a crush, without the other name', () => {
-    const reply = replyFor(CRUSH_LINK.report, 0, true, 'en')
+    const reply = replyFor(CRUSH_LINK.report, [], friend, 'en')
     expect(reply).toBe('I read it. Call me, we have to talk about the Mountain.')
   })
 
   it('has a Korean pair for each', () => {
-    for (const ticked of [0, 5]) {
-      for (const friend of [true, false]) {
-        expect(replyFor(report, ticked, friend, 'ko')).toMatch(/[가-힣]/)
-        expect(replyFor(report, ticked, friend, 'ko')).not.toMatch(/\{|\}/)
+    for (const ticked of [[], ids]) {
+      for (const who of [other, friend, { ...other, theirs: ids }]) {
+        expect(replyFor(report, ticked, who, 'ko')).toMatch(/[가-힣]/)
+        expect(replyFor(report, ticked, who, 'ko')).not.toMatch(/\{|\}/)
       }
     }
   })
@@ -125,8 +141,8 @@ describe('the ticks of the one who sent the link', () => {
     window.history.replaceState(null, '', address + ticks)
     return open(link, toFriend)
   }
-  const { week, argument } = DATING_LINK.report
-  const titles = [...week.map(({ title }) => title.en), argument!.title.en]
+  /** What each line says about Ethan, who reads it. */
+  const about = tickable(DATING_LINK.report).map(({ text }) => lineAbout(text.en, 'Ethan'))
   const look = () => screen.queryByRole('button', { name: 'Show me Maya’s' })
 
   beforeEach(() => sessionStorage.clear())
@@ -137,17 +153,18 @@ describe('the ticks of the one who sent the link', () => {
     expect(window.location.hash).toBe('')
     expect(window.location.pathname + window.location.search).toBe(address)
     // Nothing on the page gives them away before that.
-    expect(screen.queryByText(/both ticked/)).toBeNull()
+    expect(screen.queryByText(/Only you say/)).toBeNull()
     expect(screen.getByText(/^Maya went through the same list\./)).toBeTruthy()
 
     const boxes = screen.getAllByRole('checkbox')
     fireEvent.click(boxes[0])
     fireEvent.click(boxes[1])
     fireEvent.click(look()!)
-    const said = (who: string) => screen.getByText(who).parentElement?.textContent
-    expect(said('You both ticked:')).toBe(`You both ticked: ${titles[0]}`)
-    expect(said('Only Maya:')).toBe(`Only Maya: ${titles[3]}, ${titles[4]}`)
-    expect(said('Only you:')).toBe(`Only you: ${titles[1]}`)
+    const said = (who: string) =>
+      [...screen.getByText(who).parentElement!.querySelectorAll('dd')].map((dd) => dd.textContent)
+    expect(said('You both say')).toEqual([about[0]])
+    expect(said('Only Maya says')).toEqual([about[3], about[4]])
+    expect(said('Only you say')).toEqual([about[1]])
     expect((await axe(container)).violations).toEqual([])
   })
 

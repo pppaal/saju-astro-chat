@@ -75,8 +75,8 @@ export const EXAMPLE: {
     pull: {
       id: 'short.pull.one.1',
       title: {
-        en: 'The pull: one of you flirts better',
-        ko: '끌림: 한 사람이 더 잘 꼬셔요',
+        en: 'The pull: Sam flirts better',
+        ko: '끌림: 샘 님이 한 수 위예요',
       },
       text: {
         en: 'Sam says, “Nice jacket,” and Paula beams all day. Paula says it, and Sam looks for a stain.',
@@ -84,35 +84,28 @@ export const EXAMPLE: {
       },
       why: {
         text: {
-          en: 'Why: what Paula likes (Venus) fits how Sam flirts (Mars), but not the other way round.',
-          ko: '근거: 폴라 님이 끌리는 것(금성)과 샘 님이 다가가는 방식(화성)이 잘 맞아요. 반대쪽은 아니고요.',
+          en: 'Why: Paula’s Venus (what Paula likes) in Capricorn fits Sam’s Mars (how Sam flirts) in Taurus. The other way round doesn’t.',
+          ko: '근거: 폴라 님의 금성(끌리는 것) 염소자리와 샘 님의 화성(다가가는 방식) 황소자리가 잘 맞아요. 반대쪽은 아니고요.',
         },
         from: 'sky',
         ours: false,
         how: {
-          en: 'Venus is in Capricorn for Paula and in Leo for Sam. Mars is in Scorpio for Paula and in Taurus for Sam. Fire and air signs get along, and so do earth and water signs.',
-          ko: '금성은 폴라 님 쪽이 염소자리, 샘 님 쪽이 사자자리예요. 화성은 폴라 님 쪽이 전갈자리, 샘 님 쪽이 황소자리예요. 불과 공기, 흙과 물의 별자리는 서로 잘 맞아요.',
+          en: 'Venus is in Capricorn for Paula and in Leo for Sam. Mars is in Scorpio for Paula and in Taurus for Sam. Two signs of one kind get along, and so do fire and air, and earth and water.',
+          ko: '금성은 폴라 님 쪽이 염소자리, 샘 님 쪽이 사자자리예요. 화성은 폴라 님 쪽이 전갈자리, 샘 님 쪽이 황소자리예요. 같은 종류의 별자리, 불과 공기, 흙과 물의 별자리는 서로 잘 맞아요.',
         },
       },
     },
     easy: {
       id: 'short.easy.days.feeds.2',
       title: {
-        en: 'Easy: looking after each other',
-        ko: '쉬운 것: 챙기기',
+        en: 'Easy: Paula looks after Sam',
+        ko: '쉬운 것: 폴라 님이 챙겨 주기',
       },
       text: {
         en: 'Paula holds the umbrella. Sam is the dry one.',
         ko: '우산은 폴라 님이 들어요. 안 젖는 건 샘 님이고요.',
       },
-      why: {
-        text: {
-          en: 'Why: your two birth days again, as in the headline.',
-          ko: '근거: 제목에서 본 두 분의 태어난 날이 여기서도 이유예요.',
-        },
-        from: 'saju',
-        ours: false,
-      },
+      why: null,
     },
     work: {
       id: 'short.work.Mercury.fire+earth.1',
@@ -135,14 +128,14 @@ export const EXAMPLE: {
     },
   },
   turn: {
-    speaker: 1,
+    speaker: 0,
     says: {
-      en: 'I’m not changing my mind.',
-      ko: '난 생각 안 바꿔.',
+      en: 'When were you going to tell me?',
+      ko: '나한텐 언제 말하려고 했어?',
     },
     hears: {
-      en: 'Your feelings don’t change it.',
-      ko: '네 기분이 어떻든 안 바뀌어.',
+      en: 'You don’t trust me.',
+      ko: '넌 날 안 믿는구나.',
     },
   },
 }

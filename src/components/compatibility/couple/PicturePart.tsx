@@ -13,7 +13,16 @@ import { usePicture } from './usePicture'
 import { COUPLE_WORDS } from './words'
 
 /** The headline as a picture for a story or a post. Names only when the visitor says so. */
-export function PicturePart({ report, locale }: { report: CoupleReport; locale: SiteLocale }) {
+export function PicturePart({
+  report,
+  locale,
+  onOther,
+}: {
+  report: CoupleReport
+  locale: SiteLocale
+  /** Back to the picture of the argument, where there is one. */
+  onOther?: () => void
+}) {
   const w = COUPLE_WORDS[locale].picture
   const [format, setFormat] = useState<PictureFormat>('story')
   const [named, setNamed] = useState(false)
@@ -78,6 +87,11 @@ export function PicturePart({ report, locale }: { report: CoupleReport; locale: 
               >
                 {w.save}
               </Button>
+              {onOther && (
+                <Button kind="quiet" compact onClick={onOther}>
+                  {w.toArgument}
+                </Button>
+              )}
             </div>
           </>
         )}

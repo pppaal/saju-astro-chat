@@ -104,14 +104,10 @@ export function ReportTop({ report, locale, before, children }: ReportTopProps) 
           ))}
         </div>
         <div className={css.opening}>
-          <p className={css.pairName}>
-            {report.pairName.text[locale]}
-            {/* One number is enough here: a rare headline brings its own. */}
-            {!report.lead.why.odds && `, ${COUPLE_WORDS[locale].oneIn(report.pairName.odds.oneIn)}`}
-          </p>
+          <p className={css.pairName}>{report.pairName.text[locale]}</p>
           <h1 data-long={lead.length > LONG_LEAD[locale] || undefined}>{lead}</h1>
-          <Reason why={report.lead.why} locale={locale} first />
           {report.underLead && <p className={css.under}>{report.underLead[locale]}</p>}
+          <Reason why={report.lead.why} locale={locale} first />
           <div className={css.send}>{children}</div>
         </div>
       </div>
@@ -129,7 +125,7 @@ export function EasyAndWork({ inShort, locale }: { inShort: InShort; locale: Sit
             <div key={half.id} data-work={half === inShort.work || undefined}>
               <b>{half.title[locale]}</b>
               <p className={css.sentence}>{half.text[locale]}</p>
-              <Reason why={half.why} locale={locale} />
+              {half.why && <Reason why={half.why} locale={locale} />}
             </div>
           )
       )}

@@ -50,15 +50,6 @@ const line = (id: string, en: string, ko: string, reason: Why): Line => ({
 
 const row = (topic: WeekTopic, title: Bi, said: Line): WeekRow => ({ ...said, topic, title })
 
-const TWO_PICTURES = {
-  oneIn: 50,
-  how: 'exact' as const,
-  text: bi(
-    'There are ten, so 1 in 50 pairs of birthdays gets these two.',
-    '그림은 열 가지라서, 생일 50쌍 가운데 1쌍이 이 두 그림이에요.'
-  ),
-}
-
 const METHOD = bi(
   'Two old ways of reading a birthday. Korean saju turns the birth date and hour into eight letters. Western astrology looks at where the planets stood. We compare yours letter by letter and planet by planet.',
   '생일을 읽는 오래된 방법 두 가지를 썼어요. 사주는 태어난 날짜와 시간을 여덟 글자로 바꾸고, 서양 점성술은 그때 별이 어디 있었는지 봐요.'
@@ -71,14 +62,9 @@ const PROMISE = bi(
   'This report describes what two old traditions read in a chart. It doesn’t promise that anything will happen, and it is not medical, legal or financial advice.',
   '이 글은 오래된 두 전통이 차트에서 읽는 것을 풀어 쓴 거예요. 어떤 일이 일어난다고 약속하지 않고, 의료·법률·금융 조언도 아니에요.'
 )
-const HOURS_RULE = bi(
-  'Best hours: the two hours that belong to the animal of your birth day.',
-  '좋은 시간: 태어난 날의 동물에게 주어진 두 시간이에요.'
-)
-
 /** Dating, both birth times. Maya filled in the form. */
 export const DATING: CoupleReport = {
-  v: 2,
+  v: 3,
   kind: 'dating',
   form: 'couple',
   under18: false,
@@ -109,7 +95,6 @@ export const DATING: CoupleReport = {
   underLead: null,
   pairName: {
     text: bi('The Flower and the Mountain', '꽃과 산'),
-    odds: TWO_PICTURES,
   },
   alsoRare: [],
   inShort: {
@@ -255,19 +240,19 @@ export const DATING: CoupleReport = {
   argument: {
     title: bi('Your first real argument', '두 분의 첫 말다툼'),
     starts: line(
-      'argument.starts.1',
-      'It starts when Sunday gets planned without Ethan, or Maya gets a flat “sure.”',
-      '이선 님만 빼고 일요일 약속이 정해지거나, 마야 님에게 시큰둥한 “그래”가 돌아올 때 시작돼요.',
+      'argument.starts.Libra.0',
+      'It starts when Ethan asks Maya about the party, and Maya says, “Whatever you want.”',
+      '이선 님이 파티 얘기를 물었는데 마야 님이 “너 하고 싶은 대로 해” 할 때 시작돼요.',
       ownRule(
-        'Why: the planet of temper was in Libra for Ethan, the sign that wants it fair. For Maya it was in Cancer, the one that notices every slight.',
-        '근거: 욱하는 마음의 별이 이선 님은 공평한 걸 좋아하는 천칭자리, 마야 님은 작은 일에도 서운해하는 게자리에 있었어요.'
+        'Why: Mars, the planet of temper, is in Libra for Ethan, which wants it fair. For Maya it’s in Cancer, which takes things to heart.',
+        '근거: 다툴 때를 보는 화성이 이선 님은 공평한 걸 좋아하는 천칭자리, 마야 님은 마음에 담아 두는 게자리에 있어요.'
       )
     ),
     turns: [
       {
         speaker: 0,
-        says: bi('Let’s be fair about this.', '공평하게 얘기해 보자.'),
-        hears: bi('You’re being dramatic.', '네가 유난이야.'),
+        says: bi('So is that a yes?', '그럼 간다는 거야?'),
+        hears: bi('You’re being difficult.', '너 참 까다롭다.'),
       },
       {
         speaker: 1,
@@ -275,70 +260,34 @@ export const DATING: CoupleReport = {
         hears: bi('Guess what you did.', '뭘 잘못했는지 맞혀 봐.'),
       },
     ],
-    ends: [
-      {
-        listener: 0,
-        say: bi(
-          'I should have asked you first. What do you want to do Sunday?',
-          '너한테 먼저 물어볼걸 그랬어. 일요일에 뭐 하고 싶어?'
-        ),
-      },
-      {
-        listener: 1,
-        say: bi(
-          'That “sure” came out wrong. Tell me again.',
-          '아까 그 “그래”, 말이 잘못 나갔어. 다시 얘기해 줘.'
-        ),
-      },
-    ],
-    tells: {
-      title: bi('How you can tell', '이걸로 알 수 있어요'),
-      lines: [
-        bi(
-          'Ethan always sends two answers. When only one comes, ask.',
-          '이선 님은 늘 답장을 두 번 해요. 한 번만 오면 물어보세요.'
-        ),
-        bi(
-          'Four words is Maya in a good mood. One word isn’t.',
-          '네 마디면 마야 님 기분이 좋은 날이에요. 한 마디면 아니고요.'
-        ),
-      ],
-      why: ownRule(
-        'Why: it’s the planet of messages again, as with your phones.',
-        '근거: 연락할 때처럼 이것도 연락의 별로 봤어요.'
-      ),
+    end: {
+      speaker: 1,
+      say: bi('Yes, let’s go. I heard you the first time.', '그래, 가자. 처음부터 들었어.'),
     },
-    bestTime: line(
-      'argument.time.1',
-      'Not at midnight. Saturday at nine, once the coffee is poured.',
-      '밤 열두 시에는 하지 마세요. 토요일 아침 아홉 시, 커피부터 따라 놓고요.',
-      ownRule(
-        'Why: it’s halfway between Ethan’s best hours and Maya’s.',
-        '근거: 이선 님의 좋은 시간과 마야 님의 좋은 시간 사이예요.'
-      )
-    ),
   },
   misread: null,
-  gives: [
-    line(
-      'gives.air.1',
-      'Maya already has the car in reverse. Ethan asks, “Did you bring the tickets?” They’re on the counter.',
-      '마야 님은 벌써 차를 빼고 있어요. 이선 님이 “표 챙겼어?” 하고 물어요. 표는 식탁 위에 있어요.',
-      why(
-        'Why: Ethan has three planets in air signs, the signs that ask questions. Maya has none.',
-        '근거: 이선 님은 질문을 좋아하는 공기 별자리에 별이 셋 있어요. 마야 님은 하나도 없고요.'
-      )
-    ),
-    line(
-      'gives.jupiter-moon.1',
-      'Ethan calls on a rotten Tuesday and says, “It was okay.” Ten minutes later Maya has Ethan laughing about it.',
-      '엉망인 화요일에 이선 님이 전화해서 “그냥 그랬어” 해요. 십 분 뒤 마야 님 덕분에 이선 님은 그 얘기를 하며 웃고 있어요.',
-      why(
-        'Why: Maya’s Jupiter, the planet that lifts things, lines up with Ethan’s Moon, which stands for mood.',
-        '근거: 마야 님의 목성(북돋아 주는 별)이 기분을 보는 이선 님의 달과 좋은 각도로 이어져요.'
-      )
-    ),
-  ],
+  hurt: {
+    title: bi('Where it can hurt', '서운해질 수 있는 곳'),
+    cards: [
+      {
+        who: 0,
+        text: bi(
+          'Ethan says, “No worries,” and thinks about it for a week.',
+          '이선 님은 “괜찮아” 해 놓고 일주일 동안 생각해요.'
+        ),
+        say: bi('I said no worries. I had one.', '괜찮다고 했는데, 사실 하나 있었어.'),
+      },
+      {
+        who: 1,
+        text: bi(
+          'Maya goes quiet and hopes you’ll ask.',
+          '마야 님은 조용해져요. 물어봐 주길 바라면서요.'
+        ),
+        say: bi('That one hurt. Can I tell you why?', '그 말은 서운했어. 왜 그런지 말해도 돼?'),
+      },
+    ],
+    why: ownRule('Why: Mars, as in your argument.', '근거: 다툴 때처럼 화성으로 봤어요.'),
+  },
   notes: null,
   closing: null,
   dates: null,
@@ -381,10 +330,9 @@ export const DATING: CoupleReport = {
     pictures: PICTURES,
     leftOut: [],
     ourRules: [
-      HOURS_RULE,
       bi(
-        'Arguing: that Mars stands for temper is old. The scenes and sentences are ours.',
-        '다툼: 화성이 성미를 뜻한다는 건 오래된 말이에요. 장면과 문장은 저희가 썼어요.'
+        'The signs, the animals and what they stand for are old. The little scenes are our own.',
+        '별자리와 동물, 그 뜻은 오래됐어요. 짧은 장면은 저희가 썼어요.'
       ),
     ],
     promise: PROMISE,
@@ -507,7 +455,6 @@ export const MARRIED: CoupleReport = {
   ),
   pairName: {
     text: bi('The Rain and the Tall Tree', '비와 큰 나무'),
-    odds: TWO_PICTURES,
   },
   alsoRare: [
     line(
@@ -598,7 +545,6 @@ export const FRIENDS: CoupleReport = {
   ),
   pairName: {
     text: bi('The Sun and the River', '해와 강'),
-    odds: TWO_PICTURES,
   },
   argument: {
     ...(DATING.argument as NonNullable<CoupleReport['argument']>),
@@ -722,7 +668,7 @@ export const CRUSH: CoupleReport = {
       )
     ),
   },
-  gives: null,
+  hurt: null,
   notes: {
     items: [
       {

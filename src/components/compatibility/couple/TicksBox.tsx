@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import type { SiteLocale } from '@/components/site/links'
-import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
+import type { CoupleReport, Who } from '@/lib/compatibility/coupleReport/types'
+import { lineAbout } from './lineAbout'
 import css from './report.module.css'
+import { tickable } from './ReportBody'
 import { COUPLE_WORDS } from './words'
 
 /** Under the argument, the last thing to tick: how many are right, and what to do with that. */
@@ -28,45 +30,43 @@ export function TicksBox({
   )
 }
 
-/** Side by side what both ticked and what only one did, by the names of the parts. */
+/** Side by side what both ticked and what only one did, in the words of the lines about the reader. */
 export function BothTicks({
   report,
   locale,
   mine,
   theirs,
-  sender,
+  reader,
 }: {
   report: CoupleReport
   locale: SiteLocale
   mine: readonly string[]
   theirs: readonly string[]
-  /** Who made the link. */
-  sender: string
+  reader: Who
 }) {
   const w = COUPLE_WORDS[locale].shared
-  const { week, argument } = report
-  const parts = [
-    ...week.map(({ id, title }) => ({ id, title })),
-    ...(argument ? [{ id: argument.starts.id, title: argument.title }] : []),
-  ]
+  const sender = report.people[reader === 0 ? 1 : 0].label[locale]
+  const me = report.people[reader].label[locale]
   const groups = [
     { who: w.both, has: (id: string) => mine.includes(id) && theirs.includes(id) },
     { who: w.onlyOne(sender), has: (id: string) => !mine.includes(id) && theirs.includes(id) },
     { who: w.onlyYou, has: (id: string) => mine.includes(id) && !theirs.includes(id) },
-  ].map(({ who, has }) => ({
-    who,
-    titles: parts.filter(({ id }) => has(id)).map(({ title }) => title[locale]),
-  }))
+  ].map(({ who, has }) => ({ who, lines: tickable(report).filter(({ id }) => has(id)) }))
   return (
-    <div role="status" className={css.bothTicks}>
-      {groups.map(
-        ({ who, titles }) =>
-          titles.length > 0 && (
-            <p key={who}>
-              <b>{who}</b> {titles.join(', ')}
-            </p>
-          )
-      )}
+    <div role="status">
+      <dl className={css.bothTicks}>
+        {groups.map(
+          ({ who, lines }) =>
+            lines.length > 0 && (
+              <div key={who}>
+                <dt>{who}</dt>
+                {lines.map(({ id, text }) => (
+                  <dd key={id}>{lineAbout(text[locale], me)}</dd>
+                ))}
+              </div>
+            )
+        )}
+      </dl>
     </div>
   )
 }

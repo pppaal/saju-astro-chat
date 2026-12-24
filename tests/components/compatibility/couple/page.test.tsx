@@ -391,13 +391,11 @@ describe('the report', () => {
       const part = screen.getByText(text).closest('details:not([class*="reason"])')
       return part ? part.querySelector('summary')?.textContent : null
     }
-    const { argument, gives, basis } = DATING
-    expect(folded(argument!.bestTime.text.en)).toBe('When to talk')
-    expect(folded(argument!.tells!.lines[0].en)).toBe(argument!.tells!.title.en)
-    expect(folded(gives![0].text.en)).toBe('What you give each other')
-    expect(folded(basis.method.en)).toBe('Where this comes from')
+    expect(folded(DATING_DATES.months!.items[0].text.en)).toBe(DATING_DATES.months!.title.en)
+    expect(folded(DATING.basis.method.en)).toBe('Where this comes from')
     expect(folded(DATING.week[0].text.en)).toBeNull()
     expect(folded('What ends it')).toBeNull()
+    expect(folded(DATING.hurt!.cards[0].text.en)).toBeNull()
   })
 
   it('has three dates at once and the rest under “Later dates”', async () => {
@@ -451,7 +449,7 @@ describe('the pull, what is easy, what takes work and what wins each of the two 
     const { container } = await read()
     const { pull, easy, work } = DATING.inShort!
     const text = container.textContent!
-    const said = [pull!, easy, work!].flatMap((line) => [line.title, line.text, line.why.text])
+    const said = [pull!, easy, work!].flatMap((line) => [line.title, line.text, line.why!.text])
     const places = [DATING.lead.text, ...said, DATING.week[0].text].map(({ en }) =>
       text.indexOf(en)
     )
@@ -559,10 +557,12 @@ describe('sending it', () => {
     const page = await read()
     expect(says(linkKept.twoNames)).toBe(1)
     expect(says(linkKept.again)).toBe(1)
-    // The box about the ticks has a button to the same link, so it says it, too.
+    // Everything else about the link is one tap away, and stands there.
+    const more = screen.getByText(COUPLE_WORDS.en.linkMore).closest('details')!
+    expect(more.open).toBe(false)
+    expect(more.querySelector('summary')?.textContent).toBe(COUPLE_WORDS.en.birthdaysInLink)
     fireEvent.click(lines()[0])
     expect(says(linkKept.again)).toBe(1)
-    expect(says(`${linkKept.again} What you ticked goes along.`)).toBe(1)
     page.unmount()
     sessionStorage.clear()
     await read({ ...DATING, people: DATING.people.map((one) => ({ ...one, name: null })) as never })
@@ -590,13 +590,12 @@ describe('sending it', () => {
     await read()
     expect(lines()).toHaveLength(5)
     expect(screen.queryByText(/of 5 right/)).toBeNull()
-    expect(screen.queryByText(/What you ticked goes along/)).toBeNull()
+    expect(screen.getByText(COUPLE_WORDS.en.sameList('Ethan'))).toBeTruthy()
     expect(await sends('Send this to Ethan')).toBe(`${DATING.messages.message.en}\n${LINK.url}`)
 
     fireEvent.click(lines()[0])
     fireEvent.click(lines()[3])
     expect(screen.getByText('2 of 5 right.')).toBeTruthy()
-    expect(screen.getAllByText(/What you ticked goes along\.$/)).toHaveLength(2)
     const [message, url] = (await sends('Ask Ethan how many')).split('\n')
     expect(message).toMatch(/^I ticked 2 of 5\. This has never met us/)
     // Behind the "#", where no server sees it.
@@ -644,17 +643,19 @@ describe('the argument as a picture', () => {
   const { note, share, save } = COUPLE_WORDS.en.argumentPicture
   const shown = () => screen.queryByText(note)
 
-  it('stands right under the argument, and the headline picture is folded near the end', async () => {
+  it('stands right under the argument, and one tap turns it into the headline and back', async () => {
     await read()
     const box = shown()!
     expect(box.closest('section')?.querySelector('h2')?.textContent).toBe(DATING.argument!.title.en)
-    expect(
-      screen.getAllByRole('button', { name: new RegExp(`^(${share}|${save})$`) })
-    ).toHaveLength(1)
-    const second = screen.getByText('For your story or feed. No birthdays on it.')
-    expect(second.closest('details')?.querySelector('summary')?.textContent).toBe(
-      'Your headline as a picture'
-    )
+    const buttons = () =>
+      screen.getAllByRole('button', { name: /^(Share|Save) (this|the) picture$/ }).length
+    expect(buttons()).toBe(1)
+    await press(COUPLE_WORDS.en.argumentPicture.toHeadline)
+    expect(shown()).toBeNull()
+    expect(screen.getByLabelText(/^Put our first names on it/)).toBeTruthy()
+    expect(buttons()).toBe(1)
+    await press(COUPLE_WORDS.en.picture.toArgument)
+    expect(shown()).toBeTruthy()
     // The picture has our address on it, so the page does not need it a second time.
     expect(screen.queryByText(shareBrandDomain())).toBeNull()
   })
@@ -705,7 +706,7 @@ describe('who must not be sent anywhere', () => {
   it('friends without names are called by their pictures and are asked to do the next one', async () => {
     await read(FRIENDS)
     expect(screen.getByRole('button', { name: 'Do one with the rest of the group' })).toBeTruthy()
-    expect(screen.queryByLabelText('Put our first names on it')).toBeNull()
+    expect(screen.queryByLabelText(/^Put our first names on it/)).toBeNull()
   })
 })
 

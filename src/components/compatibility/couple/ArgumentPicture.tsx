@@ -13,9 +13,12 @@ import { COUPLE_WORDS } from './words'
 export function ArgumentPicture({
   text,
   locale,
+  onOther,
 }: {
   text: ArgumentPictureText
   locale: SiteLocale
+  /** Whoever would rather post the headline. */
+  onOther: () => void
 }) {
   const w = COUPLE_WORDS[locale].argumentPicture
   const [format, setFormat] = useState<PictureFormat>('post')
@@ -51,6 +54,9 @@ export function ArgumentPicture({
             onClick={() => setFormat(format === 'post' ? 'story' : 'post')}
           >
             {format === 'post' ? w.toStory : w.toPost}
+          </Button>
+          <Button kind="quiet" compact onClick={onOther}>
+            {w.toHeadline}
           </Button>
         </div>
       )}

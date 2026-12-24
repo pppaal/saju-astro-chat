@@ -354,8 +354,6 @@
 
 /* ---------- Says and hears ---------- */
 
-/* ---------- Says and hears ---------- */
-
 .turns {
   display: grid;
   gap: var(--site-gap-4);
@@ -406,20 +404,10 @@
   font-size: var(--site-text-small);
 }
 
-.ends {
-  display: grid;
-  gap: var(--site-gap-3) var(--site-gap-6);
-  margin: 0;
-}
-
-.ends dt {
+.end > p:first-of-type {
   color: var(--site-ink-2);
   font-size: var(--site-text-small);
   font-weight: 600;
-}
-
-.ends dd {
-  margin: 0;
 }
 
 /* What is said and heard as a picture, small enough to see all of it with its button. */
@@ -482,15 +470,22 @@
 
 .bothTicks {
   display: grid;
-  gap: var(--site-gap-2);
+  gap: var(--site-gap-3);
+  margin: 0;
   color: var(--site-ink);
 }
 
-.bothTicks b {
+.bothTicks dt {
   font-weight: 600;
 }
 
-/* ---------- One text ---------- */
+.bothTicks dd {
+  margin: 0;
+}
+
+.bothTicks dd + dd {
+  margin-top: var(--site-gap-1);
+}
 
 /* ---------- One text ---------- */
 
@@ -708,14 +703,6 @@
   font-weight: 600;
 }
 
-.sources ul {
-  display: grid;
-  gap: var(--site-gap-2);
-  margin: 0;
-  padding-left: 1.2em;
-  list-style: disc;
-}
-
 /* ---------- The example on the form page ---------- */
 
 .example {
@@ -752,7 +739,6 @@
 
 @media (min-width: 768px) {
   .turns,
-  .ends,
   .cards {
     grid-template-columns: 1fr 1fr;
     align-items: stretch;

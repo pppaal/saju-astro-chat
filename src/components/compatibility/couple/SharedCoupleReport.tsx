@@ -8,6 +8,7 @@ import { TextLink } from '@/components/site/TextLink'
 import { useToast } from '@/components/site/Toast'
 import type { StoredCoupleReport, Who } from '@/lib/compatibility/coupleReport/types'
 import { withShareUtm } from '@/lib/share/shareUtm'
+import { lineAbout } from './lineAbout'
 import { copy, hasShareSheet, share } from './outbox'
 import css from './report.module.css'
 import {
@@ -15,12 +16,12 @@ import {
   Arguing,
   Dates,
   InShortPart,
-  MoreAboutYou,
   Note,
   Pulls,
   Sources,
   tickable,
   Week,
+  WhereItHurts,
 } from './ReportBody'
 import { atStart, ReportTop } from './ReportTop'
 import { BothTicks, TicksBox } from './TicksBox'
@@ -37,20 +38,34 @@ export interface SharedCoupleReportProps {
   toFriend: boolean
 }
 
-/** What goes back into the chat, with the count as soon as there is one, as on the way there. */
+/**
+ * What goes back into the chat. It has to be something one can answer: a line the other one ticked
+ * about the reader and the reader did not, once the two lists have been compared.
+ */
 export function replyFor(
   report: StoredCoupleReport,
-  ticked: number,
-  toFriend: boolean,
+  mine: readonly string[],
+  {
+    toFriend,
+    reader,
+    theirs,
+  }: { toFriend: boolean; reader: Who; theirs: readonly string[] | null },
   locale: SiteLocale
 ): string {
   const w = COUPLE_WORDS[locale].shared
   const reply = report.messages.reply[locale]
   if (report.form === 'crush') return reply
-  const all = tickable(report).length
-  if (ticked === 0) return toFriend ? w.replyFriend : w.replyPlain
-  if (toFriend) return w.replyFriendTicks(ticked, all)
-  return reply.replace('{n}', String(ticked)).replace('{m}', String(all))
+  const lines = tickable(report)
+  if (mine.length === 0) return toFriend ? w.replyFriend : w.replyPlain
+  if (toFriend) return w.replyFriendTicks(mine.length, lines.length)
+  const count = reply.replace('{n}', String(mine.length)).replace('{m}', String(lines.length))
+  const { name, label } = report.people[reader]
+  if (!theirs || !name) return count
+  const disputed = lines
+    .filter(({ id }) => theirs.includes(id) && !mine.includes(id))
+    .map(({ text }) => lineAbout(text[locale], label[locale]))
+    .find((line) => line.includes(label[locale]))
+  return disputed ? w.replyDisputed(mine.length, lines.length, disputed) : count
 }
 
 /** The whole report behind a link, for the other one of the two or for a friend. No form, no sign-up. */
@@ -59,7 +74,8 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
   const crush = report.form === 'crush'
   /** Neither of the two. A report about a crush never goes to the person it is about. */
   const outsider = toFriend || crush
-  const reader = outsider ? null : from === 0 ? 1 : 0
+  const other: Who = from === 0 ? 1 : 0
+  const reader = outsider ? null : other
   const home = withShareUtm('/compatibility/free', 'compatibility')
   const today = useToday()
   const [ids, setIds] = useState<readonly string[]>([])
@@ -84,7 +100,8 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
       }
 
   const reply = async () => {
-    const text = replyFor(report, ids.length, toFriend, locale)
+    const known = { toFriend, reader: other, theirs: compared ? theirs : null }
+    const text = replyFor(report, ids, known, locale)
     if (hasShareSheet()) {
       const done = await share({ text })
       if (done !== 'failed') return
@@ -140,6 +157,7 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
           ticks={ticks}
           tap={toFriend ? w.shared.friendTap : undefined}
         />
+        <WhereItHurts report={report} locale={locale} />
         <Arguing report={report} locale={locale} ticks={ticks} />
         {(ids.length > 0 || theirs) && (
           <TicksBox right={ids.length} of={lines.length} locale={locale}>
@@ -150,7 +168,7 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
                   locale={locale}
                   mine={ids}
                   theirs={theirs}
-                  sender={sender}
+                  reader={other}
                 />
               ) : (
                 <>
@@ -163,14 +181,15 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
             {ids.length > 0 && answer}
           </TicksBox>
         )}
-        <MoreAboutYou report={report} locale={locale} />
         <Note report={report} locale={locale} reader={reader} />
         <Dates dates={report.dates} crush={crush} locale={locale} today={today} />
         {report.closing && <p className={css.closing}>{report.closing[locale]}</p>}
 
         <div className={`${css.send} ${css.again}`}>
-          {mainIsMine ? own : answer}
-          {mainIsMine ? answer : own}
+          {mainIsMine && own}
+          {/* With ticks the answer stands under the list already. */}
+          {(ids.length === 0 || mainIsMine) && answer}
+          {!mainIsMine && own}
           <p>{w.shared.free}</p>
         </div>
         <Sources report={report} locale={locale} />

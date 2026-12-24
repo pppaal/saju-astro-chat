@@ -39,7 +39,7 @@ const en = {
   notKeptInvited: 'We don’t keep your birthday.',
   more: 'Add birth times or cities',
   moreText:
-    'Two dates are enough. A birth time adds money habits and moods, so skip it if you’re only guessing. A city makes the time exact. It matters most for a birth outside the mainland US.',
+    'Two dates are enough. A birth time can add a line about money or moods, so skip it if you’re only guessing. A city makes the time exact. It matters most for a birth outside the mainland US.',
   yours: 'You',
   theirs: 'The other one',
   time: 'Birth time',
@@ -78,7 +78,7 @@ const en = {
   noScore: N.noScore.en as string,
   exampleLabel: 'Example, two made-up people',
   exampleRest:
-    'Yours also has what ends that argument and dates that are good for both. Couples also read what wins each of them over.',
+    'Yours also tells you what ends the argument, which days are good for you both, and the one text that works on them.',
   questionsTitle: 'Good to know',
   questions: [
     {
@@ -149,20 +149,14 @@ const en = {
   tap: N.tap.en as string,
   /** Under a reason: opens the old names and the rule. */
   how: 'How we know',
-  /** After the name of the pair. */
-  oneIn: (pairs: number) => `1 in ${pairs} pairs`,
   /** Under the argument, as soon as something is ticked. */
   right: (n: number, m: number) => `${n} of ${m} right.`,
-  sameList: (other: string) => `${other} gets the same list, and sees your ticks at the end.`,
+  sameList: (other: string) => `${other} gets the same list. What you ticked goes along.`,
   askHowMany: (other: string) => `Ask ${other} how many`,
-  /** Beside the other buttons that send the report. */
-  ticksGoAlong: 'What you ticked goes along.',
   says: (name: string) => `${name} says`,
   hears: (name: string) => `${name} hears`,
   endsIt: 'What ends it',
-  whenToTalk: 'When to talk',
   canSay: (name: string) => `${name} can say`,
-  gives: 'What you give each other',
   note: 'One text to send',
   noteTo: (name: string) => `From you to ${name}`,
   /** A friend reads it and is asked what to do. */
@@ -191,7 +185,6 @@ const en = {
   againFriends: N.restOfTheGroup.en as string,
   change: 'Change the birthdays',
   basis: 'Where this comes from',
-  ourRules: 'Our own rules',
   leftOut: 'What we left out',
 
   /* --------------------------------------------------------------- sending -- */
@@ -204,6 +197,9 @@ const en = {
     crushNoName: N.linkCrushNoName.en as string,
     again: N.linkAgain.en as string,
   },
+  /** One tap away under it, and the question says what for. */
+  birthdaysInLink: 'Can somebody work out our birthdays?',
+  linkMore: N.linkMore.en as string,
   friendMessage: 'A page that has never met us wrote this. Does it sound like us?',
   send: {
     title: 'Ready to send',
@@ -261,6 +257,7 @@ const en = {
     note: 'No names, no birthdays on it.',
     toStory: 'Make it story size',
     toPost: 'Make it post size',
+    toHeadline: 'Use your headline instead',
     failed: 'We couldn’t draw the picture on this phone. A screenshot of this part works, too.',
     alt: (says: string, hears: string) =>
       `A picture to share. One of us says: ${says} The other hears: ${hears}`,
@@ -269,8 +266,7 @@ const en = {
   /* ----------------------------------------------- the picture of the headline -- */
   picture: {
     title: 'Your picture',
-    /** When it is the second picture of the page, and folded. */
-    second: 'Your headline as a picture',
+    toArgument: 'Use the argument instead',
     lead: 'For your story or feed. No birthdays on it.',
     story: 'Story',
     post: 'Post',
@@ -296,14 +292,16 @@ const en = {
     wrongDate: 'Wrong date?',
     wrongDateLink: 'Put in the right one',
     reply: 'Send it back',
-    replyPlain: 'I read ours.',
+    replyPlain: 'I read ours. Which ones did you tick?',
+    replyDisputed: (n: number, m: number, line: string) =>
+      `I say ${n} of ${m}. You ticked “${line}” Explain.`,
     /** The sender's ticks came along behind the "#" of the address. */
     theirs: (sender: string) =>
       `${sender} went through the same list. Tick yours first, then look.`,
     showTheirs: (sender: string) => `Show me ${sender}’s`,
-    both: 'You both ticked:',
-    onlyOne: (name: string) => `Only ${name}:`,
-    onlyYou: 'Only you:',
+    both: 'You both say',
+    onlyOne: (name: string) => `Only ${name} says`,
+    onlyYou: 'Only you say',
     replyFriend: 'I read yours. Now I want one, too.',
     replyFriendTicks: (n: number, m: number) => `I read yours. ${n} of ${m} are true.`,
     again: 'Read it with somebody else',
@@ -344,7 +342,7 @@ const ko: CoupleWords = {
   notKeptInvited: '여기에 넣은 생일은 저장하지 않아요.',
   more: '태어난 시간이나 도시 더하기',
   moreText:
-    '생일 두 개면 충분해요. 태어난 시간이 있으면 돈 습관과 기분까지 볼 수 있어요. 짐작이라면 비워 두세요. 도시는 시간을 정확하게 해 줘요. 해외에서 태어났다면 꼭 넣어 주세요.',
+    '생일 두 개면 충분해요. 태어난 시간이 있으면 돈이나 기분 얘기가 더해질 때가 있어요. 짐작이라면 비워 두세요. 도시는 시간을 정확하게 해 줘요. 해외에서 태어났다면 꼭 넣어 주세요.',
   yours: '나',
   theirs: '상대',
   time: '태어난 시간',
@@ -381,7 +379,7 @@ const ko: CoupleWords = {
   noScore: N.noScore.ko,
   exampleLabel: '예시, 지어낸 두 사람이에요',
   exampleRest:
-    '두 분 글에는 그 다툼을 끝내는 말과 둘 다 좋은 날도 있어요. 연인과 부부는 서로 어떤 사람에게 끌리는지도 읽어요.',
+    '두 분 글에는 그 다툼을 끝내는 말, 둘 다 좋은 날, 상대에게 통하는 문자 한 통도 있어요.',
   questionsTitle: '알아 두면 좋아요',
   questions: [
     {
@@ -441,25 +439,21 @@ const ko: CoupleWords = {
   alsoRare: '이것도 드물어요',
   inShort: '두 분은 이래요',
   pulls: '서로 이런 데 끌려요',
-  winsOver: (name) => `${name}이 끌리는 사람`,
-  keeps: (name) => `${name}이 오래 좋아하는 사람`,
+  winsOver: (name) => `${name}이 끌리는 순간`,
+  keeps: (name) => `${name}이 계속 좋아하는 순간`,
   canText: (name) => `${name}에게 보낼 문자`,
   textOnYou: (name) => `나한테 통하는 문자도 한 통 있어요. ${name} 화면에 나와요.`,
   week: '평범한 한 주',
   weekCrush: '연락하기 전에',
   tap: N.tap.ko,
   how: '어떻게 아나요',
-  oneIn: (pairs: number) => `${pairs}쌍 중 1쌍`,
   right: (n, m) => `${m}개 중에 ${n}개가 맞아요.`,
-  sameList: (other) => `${other}도 같은 목록을 받고, 끝에서 내가 고른 걸 봐요.`,
+  sameList: (other) => `${other}도 같은 목록을 받아요. 내가 고른 것도 같이 가요.`,
   askHowMany: (other) => `${other}에게도 물어보기`,
-  ticksGoAlong: '고른 것도 같이 가요.',
   says: (name) => `${name}의 말`,
   hears: (name) => `${name}에게 들리는 말`,
   endsIt: '이 말이면 끝나요',
-  whenToTalk: '이때 얘기하세요',
   canSay: (name) => `${name}이 할 말`,
-  gives: '서로에게 주는 것',
   note: '보낼 문자 한 통',
   noteTo: (name) => `내가 ${name}에게`,
   noteBetween: (from, to) => `${from}이 ${to}에게`,
@@ -486,7 +480,6 @@ const ko: CoupleWords = {
   againFriends: N.restOfTheGroup.ko,
   change: '생일 고치기',
   basis: '어디서 나온 말인가요',
-  ourRules: '저희가 정한 규칙',
   leftOut: '빼놓은 것',
 
   sendToFriend: N.sendToFriend.ko,
@@ -498,6 +491,8 @@ const ko: CoupleWords = {
     crushNoName: N.linkCrushNoName.ko,
     again: N.linkAgain.ko,
   },
+  birthdaysInLink: '생일을 알아낼 수도 있나요?',
+  linkMore: N.linkMore.ko,
   friendMessage: '우리를 만난 적도 없는 페이지가 쓴 글이야. 우리 같아?',
   send: {
     title: '보낼 준비가 됐어요',
@@ -547,6 +542,7 @@ const ko: CoupleWords = {
     note: '이름도 생일도 없어요.',
     toStory: '스토리 크기로 바꾸기',
     toPost: '게시물 크기로 바꾸기',
+    toHeadline: '제목으로 만들기',
     failed: '이 휴대폰에서는 그림을 그리지 못했어요. 이 부분을 캡처해도 좋아요.',
     alt: (says, hears) =>
       `공유할 그림이에요. 한 사람은 이렇게 말해요: ${says} 다른 사람은 이렇게 들어요: ${hears}`,
@@ -554,7 +550,7 @@ const ko: CoupleWords = {
 
   picture: {
     title: '두 분의 그림',
-    second: '제목을 그림으로',
+    toArgument: '다툼으로 만들기',
     lead: '스토리나 피드에 올려 보세요. 생일은 들어가지 않아요.',
     story: '스토리',
     post: '게시물',
@@ -575,12 +571,13 @@ const ko: CoupleWords = {
     wrongDate: '생일이 틀렸나요?',
     wrongDateLink: '맞는 생일 넣기',
     reply: '답장하기',
-    replyPlain: '우리 거 읽었어.',
+    replyPlain: '우리 거 읽었어. 넌 뭐 골랐어?',
+    replyDisputed: (n, m, line) => `난 ${m}개 중에 ${n}개. 너 “${line}” 이거 골랐더라. 설명해 봐.`,
     theirs: (sender) => `${sender}도 같은 목록을 봤어요. 먼저 내 것을 고르고, 그다음에 보세요.`,
     showTheirs: (sender) => `${sender} 것 보기`,
-    both: '둘 다 고른 것:',
-    onlyOne: (name) => `${name}만 고른 것:`,
-    onlyYou: '나만 고른 것:',
+    both: '둘 다 고른 것',
+    onlyOne: (name) => `${name}만 고른 것`,
+    onlyYou: '나만 고른 것',
     replyFriend: '너희 거 읽었어. 나도 해 봐야겠다.',
     replyFriendTicks: (n, m) => `너희 거 읽었어. ${m}개 중에 ${n}개가 맞아.`,
     again: '다른 사람과도 보기',
