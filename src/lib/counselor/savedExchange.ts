@@ -27,6 +27,12 @@ export interface SavedMessage {
   turn?: string
 }
 
+/** A message as the page sends it: checked for its shape, not yet for who speaks. */
+type SentMessage = Omit<SavedMessage, 'role' | 'timestamp' | 'turn'> & {
+  role: string
+  timestamp?: string | number
+}
+
 /** Two answers that begin with the same words are the same answer. */
 const SAME_START = 200
 
@@ -126,7 +132,7 @@ export async function savedAnswer(
  * answer it never received. When the chat in the database has the answer, it
  * stays. A question that was asked once more after its answer is a new one.
  */
-export function keepSavedAnswer<T extends SavedMessage>(incoming: T[], saved: unknown): T[] {
+export function keepSavedAnswer<T extends SentMessage>(incoming: T[], saved: unknown): T[] {
   const n = incoming[incoming.length - 1]?.role === 'assistant' ? 2 : 1
   const turn = incoming.slice(-n)
   const question = turn[0]

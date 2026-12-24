@@ -29,7 +29,9 @@ describe('멱등 owner-key 스코프 일관성', () => {
 
   it('compatibility/counselor — owner-key 가 user:${context.userId} (IP 아님)', () => {
     const route = read('app/api/compatibility/counselor/route.ts')
-    expect(route).toMatch(/keyFor\([\s\S]{0,40}`user:\$\{context\.userId\}`/)
+    // 라우트는 context.userId 를 payerId 라는 이름으로 한 번만 꺼내 쓴다.
+    expect(route).toMatch(/const payerId = context\.userId\n/)
+    expect(route).toMatch(/keyFor\(\s*req,\s*`user:\$\{payerId\}`/)
     // 멱등 스코프가 IP 로 회귀하지 않았는지(과거 드리프트 방어).
     expect(route).not.toMatch(/keyFor\([\s\S]{0,80}x-forwarded-for/)
   })

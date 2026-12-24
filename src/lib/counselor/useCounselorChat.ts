@@ -561,7 +561,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
       let notOnScreen = 0
       // 서버가 아직 생성 중이면 ready=false → 보이는 동안만 다시 묻는다.
       for (let round = 0; round < POLL_ROUNDS; round += 1) {
-        const now = recoverableTurnRef.current
+        const now: typeof info | null = recoverableTurnRef.current
         if (!now || !mountedRef.current || hidden()) return
         if (now !== info) {
           info = now
