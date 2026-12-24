@@ -18,12 +18,14 @@
  *    아닌 것과 똑같이 다룬다 — 첫 초안이면 다시 쓰기, 마지막이면 format 'template'(글 전체가 템플릿).
  *
  * 저장 봉투 v3: {v:3, schemaVersion, lang, cross, calendar, text, fallbacks}. 예전 v2 봉투
- * ({v:2, cross, text})와 v1 마크다운 · 원문도 계속 읽는다(parseYearReportContent).
+ * ({v:2, cross, text})와 v1 마크다운 · 원문도 계속 읽는다(parseYearReportContent). 새 리포트의 봉투
+ * v4({v:4, answer, report})는 twoReports/stored.ts 가 쓰고 읽는다 — 여기선 알아보기만 한다.
  *
  * 순수 — 시계·네트워크 없음. 로그에는 종류별 개수만(문제 문자열은 생일 근처 날짜일 수 있다).
  */
 import { z } from 'zod'
 import type { YearReportLang } from '@/lib/prompts/yearReportPrompt'
+import { readYearly, type StoredYearly } from '../twoReports/stored'
 import { AREAS, AREA_TABLE, type Area } from './areas'
 import { calDate, calRange, type YearCalendar } from './calendarModel'
 import { templateYearCalendarText } from './calendarTemplates'
@@ -386,11 +388,12 @@ export type YearReportChapter = YearReportOutput['chapters'][number]
 // ── 저장본 읽기 ──
 
 export type ParsedYearReportContent =
+  | (StoredYearly & { kind: 'v4' })
   | (Omit<YearReportContentV3, 'v'> & { kind: 'v3' })
   | { kind: 'v2'; cross: CrossTimeline; text: YearReportOutput }
   | { kind: 'raw'; text: string }
 
-/** 저장본 → v3 봉투 · v2 봉투 · 원문(v1 마크다운 · JSON 이 깨져 그대로 저장한 글). */
+/** 저장본 → v4 봉투 · v3 봉투 · v2 봉투 · 원문(v1 마크다운 · JSON 이 깨져 그대로 저장한 글). */
 export function parseYearReportContent(content: string): ParsedYearReportContent {
   const s = content.trim()
   if (s.startsWith('{"v":')) {
@@ -420,6 +423,8 @@ export function parseYearReportContent(content: string): ParsedYearReportContent
         const t = yearReportOutputSchema.safeParse(env.text)
         if (t.success) return { kind: 'v2', cross: env.cross as CrossTimeline, text: t.data }
       }
+      const yearly = readYearly(env)
+      if (yearly) return { kind: 'v4', ...yearly }
     } catch {
       /* 아래에서 원문으로 */
     }

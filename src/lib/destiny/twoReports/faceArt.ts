@@ -145,6 +145,10 @@ export const THING_WORDS: Readonly<Record<ThingName, Bi>> = {
   desk: { en: 'A letter and a pen on a desk.', ko: '책상 위의 편지와 펜.' },
 }
 
+type AnyAlt<Art> = Art extends unknown ? Omit<Art, 'alt'> & { alt?: unknown } : never
+/** What to draw, whatever its words are: a page has them in one language only. */
+export type Drawn = AnyAlt<TopArt>
+
 const file = (name: string): string => `${FACE_ART_FOLDER}/${name}.svg`
 export const faceSrc = (sign: SignId): string => file(sign)
 export const propSrc = (prop: PropName): string => file(`prop-${prop}`)
@@ -153,11 +157,11 @@ export const thingSrc = (thing: ThingName): string => file(`thing-${thing}`)
 const isThing = (place: PlaceId): place is PlaceId & ThingName => place in THING_WORDS
 
 /** A house needs a birth time, and then there is a face. Should one come without, two cups fit it. */
-const thingOf = (art: Exclude<TopArt, { kind: 'face' }>): ThingName =>
+const thingOf = (art: Exclude<Drawn, { kind: 'face' }>): ThingName =>
   art.kind === 'thing' ? (isThing(art.place) ? art.place : 'cups') : art.kind
 
 /** The pictures of a drawing, bottom first. All have FACE_ART_SIZE and lie exactly on each other. */
-export function topArtLayers(art: TopArt): string[] {
+export function topArtLayers(art: Drawn): string[] {
   if (art.kind !== 'face') return [thingSrc(thingOf(art))]
   const prop = PROP_OF_PLACE[art.prop]
   return prop ? [faceSrc(art.sign), propSrc(prop)] : [faceSrc(art.sign)]
