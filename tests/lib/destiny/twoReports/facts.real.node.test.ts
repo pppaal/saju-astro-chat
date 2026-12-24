@@ -77,7 +77,7 @@ describeRealEphemeris('A: Denver, 1994, with a birth time', () => {
     const { top, scene, share } = report.versions.single!
     expect([top.headline.en, top.headline.ko]).toEqual([
       'Look for this face on August 3.',
-      '8월 3일, 이 얼굴을 찾아보세요.',
+      '8월 3일, 이\u00a0얼굴을 찾아보세요.',
     ])
     expect(top.promise.en).toBe('A reading, not a promise.')
     expect(scene?.headline.en).toBe('Someone introduces you by job title.')

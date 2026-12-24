@@ -36,8 +36,12 @@ export function MonthPath({
           </details>
         ))}
       </div>
-      <div className={css.mainButton}>{button}</div>
-      <p className={css.promise}>{note}</p>
+      <div className={css.mainButton} data-print-hide="">
+        {button}
+      </div>
+      <p className={css.promise} data-print-hide="">
+        {note}
+      </p>
     </Part>
   )
 }

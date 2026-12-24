@@ -4,6 +4,7 @@
  * Three finished reports and their free parts as files. The tests of the screens read them, so they are
  * made by the real tables and the real sky, never by hand. After a change of the texts: `npx vitest run <this file> --update`.
  */
+import { format, resolveConfig } from 'prettier'
 import { expect, it, vi } from 'vitest'
 import easyDays from '../../../fixtures/twoReports/easy-days.json'
 
@@ -20,12 +21,18 @@ const CASES = [
   ['year-under-19', YOUNG, []],
 ] as const
 
+/** Written the way the repository keeps its files, so that no formatter changes them afterwards. */
+async function expectFile(name: string, value: unknown) {
+  const path = `../../../fixtures/twoReports/${name}.json`
+  const style = await resolveConfig(new URL(path, import.meta.url))
+  const text = await format(JSON.stringify(value, null, 2), { ...style, parser: 'json' })
+  await expect(text).toMatchFileSnapshot(path)
+}
+
 describeRealEphemeris('the example files', () => {
   it.each(CASES)('%s is what the tables write today', async (name, input, easy) => {
     const facts = await readYear(input, { year: YEAR, now: NOW, easyDays: new Set(easy) })
-    const text = `${JSON.stringify(buildYearlyReport(facts), null, 2)}\n`
-    await expect(text).toMatchFileSnapshot(`../../../fixtures/twoReports/${name}.json`)
-    const free = `${JSON.stringify(buildYearFree(facts), null, 2)}\n`
-    await expect(free).toMatchFileSnapshot(`../../../fixtures/twoReports/${name}.free.json`)
+    await expectFile(name, buildYearlyReport(facts))
+    await expectFile(`${name}.free`, buildYearFree(facts))
   })
 })

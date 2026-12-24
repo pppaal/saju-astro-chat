@@ -42,7 +42,11 @@ export function ReportTop({ top, locale, artNote, button, promise, headlineRef }
         <p className={css.reason}>
           <strong>{w.why}</strong> {top.why.plain}
         </p>
-        {button && <div className={css.mainButton}>{button}</div>}
+        {button && (
+          <div className={css.mainButton} data-print-hide="">
+            {button}
+          </div>
+        )}
         <p className={css.promise}>{promise}</p>
         {artNote && <p className={css.reason}>{artNote}</p>}
         {top.why.exact !== top.why.plain && (

@@ -364,9 +364,14 @@
   background: var(--site-ink);
 }
 
+/* Waiting is a broken line. The one date to keep in a slow month is a whole one. */
 .months i:is([data-tone='wait'], [data-tone='slow']) {
   border: 1.5px dashed var(--site-ink);
   color: var(--site-ink);
+}
+
+.months i[data-tone='slow'] {
+  border-style: solid;
 }
 
 .months > details > div {
@@ -397,6 +402,8 @@
 /* ---------- The year on one page ---------- */
 
 .year {
+  --day: 1.625rem; /* the height of one day */
+
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.25rem), 1fr));
   gap: var(--site-gap-5) var(--site-gap-4);
@@ -414,11 +421,11 @@
 }
 
 .year span {
-  height: 1.625rem;
+  height: var(--day);
   color: var(--site-ink-3);
   font-size: var(--site-text-small);
   letter-spacing: -0.04em;
-  line-height: 1.625rem;
+  line-height: var(--day);
   text-align: center;
 }
 
@@ -438,9 +445,15 @@
   color: var(--site-sheet);
 }
 
-.year span:is([data-tone='wait'], [data-tone='slow']) {
+.year span[data-tone='wait'] {
   border-block: 1.5px dashed var(--site-ink);
-  line-height: calc(1.625rem - 3px);
+  line-height: calc(var(--day) - 3px);
+}
+
+.year span[data-tone='slow'] {
+  border: 1.5px solid var(--site-ink);
+  border-radius: 3px;
+  line-height: calc(var(--day) - 3px);
 }
 
 .key {
@@ -478,6 +491,10 @@
 
 .key i:is([data-tone='wait'], [data-tone='slow']) {
   border: 1.5px dashed var(--site-ink);
+}
+
+.key i[data-tone='slow'] {
+  border-style: solid;
 }
 
 /* ---------- The end ---------- */
@@ -700,8 +717,10 @@
 
   .drawing {
     order: 1;
-    height: clamp(18rem, 56svh, 28rem);
+    height: auto;
+    max-height: clamp(15rem, 64svh, 28rem);
     margin-inline: 0;
+    aspect-ratio: 36 / 34;
     border: var(--site-line);
   }
 
@@ -757,8 +776,31 @@
     margin-top: var(--site-gap-6);
   }
 
+  /* globals.css prints every letter dark: on a dark or a red day it would be lost. */
+  .months i:is([data-tone='ask'], [data-tone='meet']),
+  .year span:is([data-tone='ask'], [data-tone='meet']) {
+    color: var(--site-sheet) !important;
+    -webkit-text-fill-color: var(--site-sheet) !important;
+  }
+
   .months i[data-tone],
-  .year span[data-tone] {
-    border: 1.5px solid;
+  .year span[data-tone],
+  .key i[data-tone] {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* The year and its key stay on one sheet. */
+  .year {
+    --day: 1.25rem;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    row-gap: var(--site-gap-3);
+    break-inside: avoid;
+  }
+
+  .key {
+    grid-template-columns: 1fr 1fr;
+    break-inside: avoid;
   }
 }

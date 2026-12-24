@@ -111,7 +111,7 @@ export default function YearLanding({
   return (
     <>
       <div className={styles.root} data-testid={mode === 'error' ? 'year-error' : 'year-landing'}>
-        <div className={styles.app}>
+        <div className={cx(styles.app, news && styles.wholeWords)}>
           {news ? null : <WhoseYear lang={lang} year={year} />}
           <div>
             {mode === 'error' && (

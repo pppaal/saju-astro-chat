@@ -92,14 +92,14 @@ function singleText(x: Frame, reach: Reach): TopText {
   const at = b(`Most likely ${place.at.en}.`, `${place.at.ko} 만나기 쉬워요.`)
   const headline = main
     ? face
-      ? fill(b('Look for this face {on}.', '{on}, 이 얼굴을 찾아보세요.'), {
+      ? fill(b('Look for this face {on}.', '{on}, 이\u00a0얼굴을 찾아보세요.'), {
           on: onDay(main.day.date, reach),
         })
       : fill(place.top ?? b('Say yes to one coffee {on}.', '{on}, 커피 한 번은 받아 보세요.'), {
           on: onDay(main.day.date, reach),
         })
     : face
-      ? b('Look for this face this year.', '올해는 이 얼굴을 찾아보세요.')
+      ? b('Look for this face this year.', '올해는 이\u00a0얼굴을 찾아보세요.')
       : b('Say yes to one introduction this year.', '올해는 소개를 한 번 받아 보세요.')
   return { label: yearLabel(x), headline, sentence: join(looks, at), why: yearWhy(f), ...artOf(x) }
 }

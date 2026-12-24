@@ -58,12 +58,7 @@
       }
     },
     "days": 3,
-    "parts": [
-      "person",
-      "work",
-      "you",
-      "hard"
-    ]
+    "parts": ["person", "work", "you", "hard"]
   },
   "with": {
     "version": "with",
@@ -103,11 +98,6 @@
     },
     "share": null,
     "days": 3,
-    "parts": [
-      "together",
-      "work",
-      "you",
-      "hard"
-    ]
+    "parts": ["together", "work", "you", "hard"]
   }
 }

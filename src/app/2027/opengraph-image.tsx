@@ -103,7 +103,6 @@ async function facesImage(lang: 'ko' | 'en') {
           }}
         >
           {faces.map((src) => (
-             
             <img key={src} src={src} alt="" width={width} height={height} />
           ))}
         </div>

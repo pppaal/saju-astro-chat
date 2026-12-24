@@ -29,7 +29,7 @@ export function yearReportLandingCopy(
     ...yearLandingCopy(lang, year, price),
     kicker: L(`나의 ${year}년`, `Your ${year}`),
     headline: L(
-      `내 ${year}년에는 이 중 누가 있을까요?`,
+      `내 ${year}년에는 이\u00a0중 누가 있을까요?`,
       `Which of these faces is in your ${year}?`
     ),
     what: L(

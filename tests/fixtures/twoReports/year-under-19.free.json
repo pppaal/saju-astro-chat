@@ -37,10 +37,6 @@
     },
     "share": null,
     "days": 2,
-    "parts": [
-      "work",
-      "you",
-      "hard"
-    ]
+    "parts": ["work", "you", "hard"]
   }
 }

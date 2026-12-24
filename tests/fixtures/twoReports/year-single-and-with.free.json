@@ -7,7 +7,7 @@
     },
     "headline": {
       "en": "Look for this face in August.",
-      "ko": "8월, 이 얼굴을 찾아보세요."
+      "ko": "8월, 이 얼굴을 찾아보세요."
     },
     "sentence": {
       "en": "Quiet, with a strong brow and chin. Most likely at a work event.",
@@ -57,13 +57,7 @@
       }
     },
     "days": 3,
-    "parts": [
-      "person",
-      "work",
-      "you",
-      "hard",
-      "before"
-    ]
+    "parts": ["person", "work", "you", "hard", "before"]
   },
   "with": {
     "version": "with",
@@ -103,12 +97,6 @@
     },
     "share": null,
     "days": 2,
-    "parts": [
-      "together",
-      "work",
-      "you",
-      "hard",
-      "before"
-    ]
+    "parts": ["together", "work", "you", "hard", "before"]
   }
 }
