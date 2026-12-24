@@ -188,7 +188,7 @@ const UI = {
   pastDay: { en: 'Past day', ko: '지난 날' },
   /** 할 일 · 그만둘 일 줄의 아이콘 이름(화면 읽기용). */
   rowDo: { en: 'Do', ko: '할 일' },
-  rowLeave: { en: 'Leave', ko: '그만둘 일' },
+  rowLeave: { en: 'Careful', ko: '조심할 일' },
   /** 네 자리(YourSigns) — 한 줄 이유가 부르는 'work sign' 이 무엇인지 한 번 설명한다. */
   signsWhat: {
     en: 'In Korean astrology every year, month, day and hour has an animal. The ones you were born under stand for parts of your life.',

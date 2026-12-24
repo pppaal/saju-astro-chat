@@ -56,6 +56,7 @@ import { holidaysInMonth, knownDaysInMonth } from './publicHolidays'
 import { smootherHours, type SmootherHoursMode } from './smootherHours'
 import { KIND_WORDS, dowOf, monthName, monthShort, ui } from './plainWords'
 import type {
+  DayActs,
   DayKind,
   PlainDay,
   PlainEvent,
@@ -755,6 +756,26 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
   }
 }
 
+/**
+ * The calendar-file note of a day with `acts`: how the day compares, why, the one thing to do and the one
+ * to leave with their reasons, and the promise line. It is the reader's own file, so the reasons may name
+ * their signs. Title and date (the marks of the file) stay as they are.
+ */
+function noteWithActs(lines: string[], a: DayActs, L: AppLocale): string[] {
+  const row = (side: 'do' | 'leave') => {
+    const act = a[side]
+    if (!act) return []
+    const why = a.mark && side === a.lead ? (act.short ?? act.why) : act.why
+    return [`${ui(side === 'do' ? 'rowDo' : 'rowLeave', L)}: ${act.text} ${why}`]
+  }
+  return [
+    lines[0],
+    ...(a.mark ? [`${ui('whyLine', L)} ${a.mark}`] : []),
+    ...(a.lead === 'do' ? [...row('do'), ...row('leave')] : [...row('leave'), ...row('do')]),
+    lines[lines.length - 1],
+  ]
+}
+
 /** 엔진 월 티어 → 쉬운 달력 한 달. */
 export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
   const { month, locale: L } = input
@@ -909,7 +930,9 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
     const acts = monthActs(actsInput)
     for (const d of days) {
       const a = acts.get(d.iso)
-      if (a) d.acts = a
+      if (!a) continue
+      d.acts = a
+      d.note = { ...d.note, lines: noteWithActs(d.note.lines, a, L) }
     }
     key = monthKey(actsInput, minorInMonth(n.birthDate, ym))
   }

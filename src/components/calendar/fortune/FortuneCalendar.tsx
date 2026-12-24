@@ -50,7 +50,12 @@ import {
   zoneLabel,
 } from '@/lib/calendar-engine/plain/plainWords'
 import { buildIcs, type CalendarNote } from '@/lib/calendar-engine/plain/ics'
-import { dayShareBody, monthShareBody } from '@/lib/calendar-engine/plain/shareCalendar'
+import {
+  dayShareBody,
+  dayShareText,
+  monthShareBody,
+  monthShareText,
+} from '@/lib/calendar-engine/plain/shareCalendar'
 import { counselorCtaHref } from '@/components/report/CounselorCTA'
 import type { StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
@@ -858,14 +863,14 @@ export default function FortuneCalendar({
   const onShareMonth = useCallback(
     (m: PlainMonth) => {
       const body = monthShareBody(m, L)
-      void runShare(`month:${m.ym}`, MONTH_SHARE_API, body, body.headline)
+      void runShare(`month:${m.ym}`, MONTH_SHARE_API, body, monthShareText(m, todayIso, L))
     },
-    [L, runShare]
+    [L, runShare, todayIso]
   )
   const onShareDay = useCallback(
     (d: PlainDay) => {
       const body = dayShareBody(d, L)
-      void runShare(d.iso, DAY_SHARE_API, body, `${body.dateLabel}: ${body.headline}`)
+      void runShare(d.iso, DAY_SHARE_API, body, dayShareText(d, L))
     },
     [L, runShare]
   )

@@ -137,6 +137,10 @@ describe('Share my month', () => {
       ['firstDow', 'headline', 'highlights', 'isKo', 'marks', 'periodLabel'].sort()
     )
     const sent = share.mock.calls[0][0]
+    // The message is the sender's own words and asks back; the chart never goes along.
+    expect(sent.text).toMatch(
+      /^My best day in December (is|was) Sunday the 20th\. When is yours\?$/
+    )
     expect(sent.url).toBe('https://destinypal.com/r/tok1')
     const all = JSON.stringify([calls, sent])
     for (const re of BIRTH) expect(all, `matched ${re}`).not.toMatch(re)
@@ -292,6 +296,9 @@ describe('Share this day', () => {
     expect(calls[0].url).toBe('/api/calendar/day/share')
     expect(Object.keys(calls[0].body).sort()).toEqual(
       ['dateLabel', 'headline', 'isKo', 'mark', 'score', 'subline', 'tone'].sort()
+    )
+    expect(share.mock.calls[0][0].text).toMatch(
+      /^My calendar for \w{3}, Dec \d+: “.+” What does yours say\?$/
     )
     const all = JSON.stringify([calls, share.mock.calls])
     for (const re of BIRTH) expect(all, `matched ${re}`).not.toMatch(re)

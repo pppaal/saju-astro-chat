@@ -3,8 +3,9 @@
  * (POST /api/calendar/share · /api/calendar/day/share)에 보내는 본문을 PlainMonth 에서 만든다.
  * 받은 사람은 /r/{token} 에서 본다.
  *
- * 싣는 것: 기간 · 날짜 라벨, 표시(최고 · 좋음 · 들쭉날쭉 · 보통 · 쉬어 가기), 날짜 목록, 그날의 짧은
- * 경향 한 구절 · 'Good for' 몇 가지. 싣지 않는 것: 이름 · 생년월일 · 출생 시각 · 출생지 · 좌표 · 존,
+ * 싣는 것: 기간 · 날짜 라벨, 표시(최고 · 좋음 · 들쭉날쭉 · 보통 · 쉬어 가기), 날짜 목록, 그날의 할 일 ·
+ * 그만둘 일 글(없는 날은 짧은 경향 한 구절 · 'Good for' 몇 가지). 싣지 않는 것: 그 이유(acts 의 why ·
+ * mark)와 네 자리 — 태어난 해 · 달 · 날의 동물을 알려 준다 —, 이름 · 생년월일 · 출생 시각 · 출생지 · 좌표 · 존,
  * 근거 카드(ev — '출생 해의 원숭이' 같은 원국 말이 들어 있다), 상세(details), 배경(대운 · 세운), 점수 화면.
  * 점수(score)는 하루 라우트가 필수로 받아 저장만 한다(공개 페이지 · 미리보기는 표시 이름을 그린다).
  *
@@ -14,7 +15,8 @@ import type { AppLocale } from '@/i18n/localeSwitch'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { encodeMarks } from '@/lib/share/dayMarks'
 import type { DayKind, PlainDay, PlainMonth } from './plainTypes'
-import { gloss, monthDay, shortDate, ui } from './plainWords'
+import { actRows } from './dayAnswer'
+import { gloss, longDate, monthDay, shortDate, ui } from './plainWords'
 
 /** POST /api/calendar/share 본문(라우트 zod 와 같은 꼴 · 길이). */
 export interface MonthShareBody {
@@ -85,6 +87,10 @@ export function shareClause(line: string, L: AppLocale, parts?: PlainDay['linePa
   return undateText(line, ko)
 }
 
+/** The line a friend sees for a day: what to do or to leave, never why (the why names birth signs). */
+const dayLine = (day: PlainDay, L: AppLocale): string =>
+  actRows(day)[0]?.text ?? gloss(shareClause(day.line, L, day.lineParts), L)
+
 const isoOf = (m: PlainMonth, d: number) => `${m.ym}-${String(d).padStart(2, '0')}`
 
 /** 'Dec 1, 2, 8' · '12월 1, 2, 8일'. */
@@ -126,10 +132,7 @@ export function monthShareBody(m: PlainMonth, L: AppLocale): MonthShareBody {
   const best = m.best ? m.days.find((d) => d.d === m.best) : undefined
   const highlights: string[] = []
   // 공유 글도 화면과 같은 풀이(plainGloss — EN 만, KO 는 그대로).
-  if (best)
-    highlights.push(
-      clip(gloss(shareWords.best(best.iso, shareClause(best.line, L, best.lineParts), L), L), 160)
-    )
+  if (best) highlights.push(clip(shareWords.best(best.iso, dayLine(best, L), L), 160))
   if (good.length) highlights.push(clip(gloss(shareWords.goodDays(dayList(m, good, L), L), L), 160))
   if (easy.length) highlights.push(clip(gloss(shareWords.easyDays(dayList(m, easy, L), L), L), 160))
   return {
@@ -145,13 +148,46 @@ export function monthShareBody(m: PlainMonth, L: AppLocale): MonthShareBody {
 /** 'Share this day' 본문. */
 export function dayShareBody(day: PlainDay, L: AppLocale): DayShareBody {
   const items = day.good.slice(0, 3).map((g) => g.t)
+  const rows = actRows(day)
+  const subline = rows.length
+    ? rows[1]?.text
+    : items.length
+      ? gloss(shareWords.goodFor(items, L), L)
+      : undefined
   return {
     isKo: L === 'ko',
     dateLabel: clip(shareWords.dateLabel(day.iso, L), 40),
     score: Math.max(0, Math.min(100, Math.round(day.score))),
     tone: TONE_OF_MARK[day.k],
     mark: day.k,
-    headline: clip(gloss(shareClause(day.line, L, day.lineParts), L), 160),
-    subline: items.length ? clip(gloss(shareWords.goodFor(items, L), L), 160) : undefined,
+    headline: clip(dayLine(day, L), 160),
+    subline: subline ? clip(subline, 160) : undefined,
   }
+}
+
+/**
+ * What stands next to the link when a month is sent: the sender's own words, and a question back.
+ * `todayIso`: a best day that is over is told in the past. Without a best day the headline goes along.
+ */
+export function monthShareText(m: PlainMonth, todayIso: string, L: AppLocale): string {
+  const best = m.best ? isoOf(m, m.best) : null
+  if (!best) return shareWords.monthHeadline(m, L)
+  const over = best < todayIso
+  const [weekday] = longDate(best, 'en').split(',')
+  return L === 'ko'
+    ? `내 ${m.name} 최고의 날은 ${longDate(best, L).replace(/^\d+월 /, '')}${over ? '이었대요' : '이래요'}. 너는 언제야?`
+    : `My best day in ${m.name} ${over ? 'was' : 'is'} ${weekday} the ${ordinal(m.best as number)}. When is yours?`
+}
+
+/** The same for one day: 'My calendar for Sat, Jan 30: “…” What does yours say?' */
+export function dayShareText(day: PlainDay, L: AppLocale): string {
+  const line = dayLine(day, L)
+  return L === 'ko'
+    ? `내 달력의 ${longDate(day.iso, L)}: “${line}” 네 달력은 뭐래?`
+    : `My calendar for ${shortDate(day.iso, L)}: “${line}” What does yours say?`
+}
+
+const ordinal = (n: number): string => {
+  const teen = n % 100 >= 11 && n % 100 <= 13
+  return `${n}${teen ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`
 }

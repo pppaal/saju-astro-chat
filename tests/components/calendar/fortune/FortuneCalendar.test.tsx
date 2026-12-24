@@ -672,10 +672,10 @@ describe('day sheet (mobile)', () => {
     expect(best.why).toBe(`Why: ${a.mark}`)
     expect(best.rows).toEqual([
       `Do: ${a.do!.text}${a.do!.short}`,
-      `Leave: ${a.leave!.text}${a.leave!.why}`,
+      `Careful: ${a.leave!.text}${a.leave!.why}`,
     ])
     // A slow day starts with what to leave.
-    expect((await read('2026-12-25')).rows[0]).toMatch(/^Leave: /)
+    expect((await read('2026-12-25')).rows[0]).toMatch(/^Careful: /)
     // An in-between day has no mark to explain; its first row names the day itself.
     const plain = await read('2026-12-24')
     expect(plain.why).toBeNull()

@@ -275,8 +275,12 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
               if (/\b(agree\w*|confirm\w*|today|because|why|both)\b/i.test(t))
                 bad.push(`${id} ${d.iso} claim: ${t}`)
             } else if (/맞아|같은 쪽|확인/.test(t)) bad.push(`${id} ${d.iso} claim: ${t}`)
-            // The calendar note carries the same sentence.
-            if (!d.note.lines.some((l) => l.endsWith(t))) bad.push(`${id} ${d.iso} note`)
+            // The calendar note says the same as the day window: the lines of `acts`, or this sentence.
+            const note = d.note.lines.join('\n')
+            const said = d.acts
+              ? [d.acts.mark, d.acts.do?.text, d.acts.leave?.text].filter((x) => x != null)
+              : [t]
+            for (const x of said) if (!note.includes(x)) bad.push(`${id} ${d.iso} note`)
           }
     expect(n).toBe(BIRTHS.length * LOCALES.length * 365)
     expect(bad.slice(0, 10), `${bad.length} bad`).toEqual([])

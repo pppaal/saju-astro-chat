@@ -11,7 +11,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   dayShareBody,
+  dayShareText,
   monthShareBody,
+  monthShareText,
   shareClause,
   TONE_OF_MARK,
 } from '@/lib/calendar-engine/plain/shareCalendar'
@@ -116,6 +118,58 @@ describe('dayShareBody', () => {
       expect((b.subline ?? '').length).toBeLessThanOrEqual(160)
       expect(Number.isInteger(b.score) && b.score >= 0 && b.score <= 100).toBe(true)
     }
+  })
+})
+
+describe('a month with one thing to do and one to leave', () => {
+  const m = makeMonth('2026-12', { acts: true })
+  const best = m.days.find((d) => d.k === 'best')!
+  const easy = m.days.find((d) => d.k === 'easy')!
+  /** The reasons and the four signs would tell the birth animals to whoever gets the link. */
+  const WHY = /\bsigns?\b|helper animal|born on|Rooster|Rabbit|Dog\b|Goat|자리|사주|Why:|왜:/
+
+  it('shares what to do or to leave, never why', () => {
+    const month = monthShareBody(m, 'en')
+    expect(month.highlights[0]).toBe('Best day: Sun, Dec 20. Ask for the big favor (day 20).')
+    const day = dayShareBody(best, 'en')
+    expect(day.headline).toBe(best.acts!.do!.text)
+    expect(day.subline).toBe(best.acts!.leave!.text)
+    expect(dayShareBody(easy, 'en').headline).toBe(easy.acts!.leave!.text)
+    const one = { ...best, acts: { ...best.acts!, leave: null } }
+    expect(dayShareBody(one, 'en').subline).toBeUndefined()
+    for (const L of ['en', 'ko'] as const) {
+      expect(JSON.stringify(monthShareBody(m, L))).not.toMatch(WHY)
+      expect(monthShareText(m, '2026-12-01', L)).not.toMatch(WHY)
+      for (const d of m.days) {
+        expect(JSON.stringify(dayShareBody(d, L))).not.toMatch(WHY)
+        expect(dayShareText(d, L)).not.toMatch(WHY)
+      }
+    }
+  })
+
+  it('sends a message that asks back, in the right tense', () => {
+    expect(monthShareText(m, '2026-12-11', 'en')).toBe(
+      'My best day in December is Sunday the 20th. When is yours?'
+    )
+    expect(monthShareText(m, '2026-12-24', 'en')).toBe(
+      'My best day in December was Sunday the 20th. When is yours?'
+    )
+    const ko = { ...m, name: '12월' }
+    expect(monthShareText(ko, '2026-12-11', 'ko')).toBe(
+      '내 12월 최고의 날은 20일 일요일이래요. 너는 언제야?'
+    )
+    expect(monthShareText(ko, '2026-12-24', 'ko')).toContain('20일 일요일이었대요.')
+    expect(dayShareText(best, 'en')).toBe(
+      'My calendar for Sun, Dec 20: “Ask for the big favor (day 20).” What does yours say?'
+    )
+    const nth = (best: number) => monthShareText({ ...m, best }, '2026-12-01', 'en')
+    expect(
+      [1, 2, 3, 11, 12, 13, 21, 22, 23, 31].map((n) => /the (\w+)\./.exec(nth(n))![1])
+    ).toEqual(['1st', '2nd', '3rd', '11th', '12th', '13th', '21st', '22nd', '23rd', '31st'])
+    // No best day: the headline goes along, nothing is made up.
+    expect(monthShareText({ ...m, best: null }, '2026-12-01', 'en')).toBe(
+      `My December: ${m.counts.good} good days`
+    )
   })
 })
 

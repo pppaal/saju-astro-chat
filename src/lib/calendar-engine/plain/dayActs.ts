@@ -15,7 +15,7 @@
  *  5. The one best day has its own lines.
  *  6. The birth pillars choose where a list starts, so one birthday always reads the same.
  *  7. `mark`: why the day has its mark. null on days without a mark, and when the lead already says it.
- *     No everyday reason on the mark's side: the engine's own short reason, or nothing.
+ *     No everyday reason on the mark's side: nothing (the fold still lists every reason).
  *  8. Birth time unknown: only what holds for every hour of that date. A pillar that can change gives no
  *     sign, a birth element or helper animals that can change give no sentence, an unsure balance gives
  *     no sentence about helping elements. A day left without a sure reason has no rows at all, and the
@@ -160,8 +160,6 @@ const TIE_WORDS: Partial<Record<LuckRelationKind, { en: string; ko: string }>> =
   지지충: { en: 'are opposites', ko: '정반대예요' },
   원진: { en: 'don’t get along', ko: '사이가 나빠요' },
 }
-/** Engine reasons that do not explain a mark: they point both ways, or are words nobody knows. */
-const UNCLEAR = /push and pull|함께 줘요|cycle phase|combination pattern|조합 패턴|기운|흐름/
 /** Named days of saju whose plain name says which way they point (used only on that side). */
 const GOOD_NAMES = new Set(
   '암록 월덕귀인 천덕귀인 문창 문곡 학당귀인 태극귀인 천주귀인 금여성 천의성 천문성 건록 장성 반안'.split(
@@ -648,10 +646,6 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
         best.kind === first.kind &&
         (best.kind !== 'animal' || (first.kind === 'animal' && best.sign === first.sign))
       if (best && !same) mark = `${dayIntro(facts, L)} ${words(best).alone}`
-      // The engine's own short reason, but never one that points both ways, and none that could hang on
-      // an unknown birth hour.
-      const short = day.ev.because.short
-      if (!best && short && natal.pillars.time && !UNCLEAR.test(short)) mark = short
     }
     out.set(day.iso, {
       lead,
