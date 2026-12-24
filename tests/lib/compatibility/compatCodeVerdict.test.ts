@@ -15,6 +15,7 @@ import {
   PLANET_WORDS,
   TONE_WORDS,
   VERDICT_WORDS,
+  counselorGrade,
 } from '@/lib/compatibility/compatCodeVerdict'
 import { buildCompatReport, type CompatReport } from '@/lib/compatibility/compatReport'
 import {
@@ -121,12 +122,12 @@ describe('headline score — one rule for the free page, the pop-up and the chat
       const words = VERDICT_WORDS[compatVerdictTier(score)][lang]
       const tone = TONE_WORDS[report.crossVerdict!.tone][lang]
       expect(v.verdict).toBe(words)
-      expect(v.grade).toBe(compatHeadlineGrade(score, lang))
+      expect(v.grade).toBe(counselorGrade(score, lang))
       const line = formatCompatCodeVerdict(v, lang).split('\n')[1]
       expect(line).toBe(
         lang === 'en'
-          ? `[VERDICT] ${words} · ${compatHeadlineGrade(score, 'en')} (score ${score}/100, the same as the compatibility page and the couple chart; never say the number) · overall: ${tone}`
-          : `[총평] ${words} · ${compatHeadlineGrade(score, 'ko')} (점수 ${score}/100 — 궁합 페이지·궁합 차트와 같은 값, 숫자는 말하지 않음) · 전체: ${tone}`
+          ? `[VERDICT] ${words} · ${counselorGrade(score, 'en')} (score ${score}/100, the same as the compatibility page and the couple chart; never say the number) · overall: ${tone}`
+          : `[총평] ${words} · ${counselorGrade(score, 'ko')} (점수 ${score}/100 — 궁합 페이지·궁합 차트와 같은 값, 숫자는 말하지 않음) · 전체: ${tone}`
       )
     }
   })

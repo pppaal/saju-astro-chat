@@ -106,14 +106,23 @@ export const VERDICT_WORDS: Record<CompatVerdictTier, Words> = {
     en: 'a good match whose differences help, with some friction',
   },
   moderate: {
-    ko: '보통, 둘 다 노력하면 좋아짐',
-    en: 'average, and better when both make an effort',
+    ko: '통하는 점과 맞춰 갈 점이 함께 있음, 둘 다 노력하면 좋아짐',
+    en: 'some things fit and some take work, better when both make an effort',
   },
   challenging: {
     ko: '쉽지 않은 사이, 부딪히는 점을 조심',
     en: 'not easy, so watch where they clash',
   },
   apart: { ko: '많이 다른 사이, 천천히 가까워지기', en: 'very different, so take it slowly' },
+}
+
+/**
+ * 페이지의 등급 말 — 한 등급만 상담용으로 바꾼다. '무난한 궁합'은 점수 옆에서는 괜찮지만 답에 옮겨지면 두 사람에게
+ * '보통'이라는 성적표로 들렸다.
+ */
+export function counselorGrade(score: number, lang: Lang): string {
+  const grade = compatHeadlineGrade(score, lang)
+  return grade === '무난한 궁합' ? '함께 맞춰 가는 사이' : grade
 }
 
 /** 두 체계의 방향(crossVerdict.tone)을 옮긴 말 — 사랑 말이 없어 어느 사이에나 쓴다. */
@@ -320,7 +329,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
       g.rels.push(r)
       groups.set(key, g)
     }
-    // 일지 — 연인 · 부부에게는 배우자 자리, 아닌 사이에게는 그냥 일지(가장 가까이 지낼 때의 모습).
+    // 일지 — 연인 · 부부에게는 배우자 자리, 아닌 사이에게는 그냥 일지(가장 가까이 지낼 때의 모습). 천간의 관계는
+    // 일간(그 사람 자신)의 일이라 배우자 자리라고 부르지 않는다.
     const seatKo = love ? '배우자 자리' : '일지'
     const seatsKo = love ? '배우자 자리(일지)' : '일지'
     const seatEn = love ? 'spouse seat' : 'day branch'
@@ -359,6 +369,9 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
       if (weight <= 0) continue
       const ev = `(${g.rels.map(relTag).join('; ')})`
       const seat = g.owner === 'A' ? A : B
+      const own = g.kind === 'combine' || g.kind === 'stemclash'
+      const placeKo = own ? '일간과' : `${seatKo}와`
+      const placeEn = own ? 'day master' : seatEn
       const seatOther = g.owner === 'A' ? B : A
       const dir: CodeVerdictDir = g.kind === 'union' || g.kind === 'combine' ? 'bond' : 'friction'
       let text: string
@@ -403,18 +416,23 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         text =
           dir === 'bond'
             ? L(
-                `${seat}의 ${seatKo}와 ${seatOther}의 사주 ${ev} — 함께 있으면 편한 편`,
-                `${seat}'s ${seatEn} and ${seatOther}'s chart ${ev}: being together feels easy`
+                `${seat}의 ${placeKo} ${seatOther}의 사주 ${ev} — 함께 있으면 편한 편`,
+                `${seat}'s ${placeEn} and ${seatOther}'s chart ${ev}: being together feels easy`
               )
             : g.kind === 'grudge'
               ? L(
-                  `${seat}의 ${seatKo}와 ${seatOther}의 사주 ${ev} — 불만을 말하지 않고 쌓아 두기 쉬움`,
-                  `${seat}'s ${seatEn} and ${seatOther}'s chart ${ev}: complaints often stay unspoken`
+                  `${seat}의 ${placeKo} ${seatOther}의 사주 ${ev} — 불만을 말하지 않고 쌓아 두기 쉬움`,
+                  `${seat}'s ${placeEn} and ${seatOther}'s chart ${ev}: complaints often stay unspoken`
                 )
-              : L(
-                  `${seat}의 ${seatKo}와 ${seatOther}의 사주 ${ev} — ${love ? '함께 사는 방식을 두고' : '가까이 오래 지내면 습관을 두고'} 다투기 쉬움`,
-                  `${seat}'s ${seatEn} and ${seatOther}'s chart ${ev}: you argue about ${love ? 'how to live together' : 'habits and pace when you spend long hours together'}`
-                )
+              : g.kind === 'stemclash'
+                ? L(
+                    `${seat}의 일간과 ${seatOther}의 사주 ${ev} — 의견이 갈리면 ${josa(seat, '이/가')} 물러서기 어려움`,
+                    `${seat}'s day master and ${seatOther}'s chart ${ev}: when you disagree, ${seat} finds it hard to back down`
+                  )
+                : L(
+                    `${seat}의 ${placeKo} ${seatOther}의 사주 ${ev} — ${love ? '함께 사는 방식을 두고' : '가까이 오래 지내면 습관을 두고'} 다투기 쉬움`,
+                    `${seat}'s ${placeEn} and ${seatOther}'s chart ${ev}: you argue about ${love ? 'how to live together' : 'habits and pace when you spend long hours together'}`
+                  )
       } else {
         theme = dir === 'bond' ? 'pull' : 'clash'
         text =
@@ -753,7 +771,7 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
     scope,
     total,
     verdict: total === null ? null : VERDICT_WORDS[compatVerdictTier(total)][lang],
-    grade: typeof headline === 'number' ? compatHeadlineGrade(headline, lang) : null,
+    grade: typeof headline === 'number' ? counselorGrade(headline, lang) : null,
     tone: cross?.tone ?? null,
     toneText: cross ? TONE_WORDS[cross.tone][lang] : null,
     bonds,

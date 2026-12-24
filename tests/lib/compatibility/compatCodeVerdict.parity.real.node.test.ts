@@ -25,7 +25,8 @@ const { buildCompatCounselorContext } = await import('@/lib/compatibility/compat
 const { buildCompatReport } = await import('@/lib/compatibility/compatReport')
 const { compatVerdictText, compatVerdictTier } =
   await import('@/lib/compatibility/compatBandVerdict')
-const { TONE_WORDS, VERDICT_WORDS } = await import('@/lib/compatibility/compatCodeVerdict')
+const { TONE_WORDS, VERDICT_WORDS, counselorGrade } =
+  await import('@/lib/compatibility/compatCodeVerdict')
 const { buildFreeCompatNarrative } = await import('@/lib/compatibility/freeReport/buildNarrative')
 const { ScoreBreakdown } = await import('@/components/report/atoms/ScoreBreakdown')
 const { createElement } = await import('react')
@@ -265,8 +266,8 @@ describeRealEphemeris('compat verdict — free page = couple chart pop-up = chat
         const tone = TONE_WORDS[report.crossVerdict!.tone][lang]
         expect(line).toBe(
           lang === 'en'
-            ? `[VERDICT] ${words} · ${page.overallGrade} (score ${score}/100, the same as the compatibility page and the couple chart; never say the number) · overall: ${tone}`
-            : `[총평] ${words} · ${page.overallGrade} (점수 ${score}/100 — 궁합 페이지·궁합 차트와 같은 값, 숫자는 말하지 않음) · 전체: ${tone}`
+            ? `[VERDICT] ${words} · ${counselorGrade(score, lang)} (score ${score}/100, the same as the compatibility page and the couple chart; never say the number) · overall: ${tone}`
+            : `[총평] ${words} · ${counselorGrade(score, lang)} (점수 ${score}/100 — 궁합 페이지·궁합 차트와 같은 값, 숫자는 말하지 않음) · 전체: ${tone}`
         )
       })
     }
