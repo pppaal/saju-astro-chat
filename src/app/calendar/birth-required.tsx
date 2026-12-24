@@ -5,7 +5,8 @@
 
    세 가지 케이스:
      · reason="login"        → 비로그인 — 로그인 안내 + signIn CTA
-     · reason="no-birth"     → 로그인 OK, 본명 미입력 — /profile 안내
+     · reason="no-birth"     → 로그인 OK, 본명 미입력 — 이 기기의 생일로 열고(DeviceBirthFirst),
+                               없으면 /profile 안내
      · reason="rate-limited" → 익명 override 빌드 IP 한도 초과
 
    모두 destinypal-ink 톤 (라이트 베이지 + 주사 + 쪽빛) 으로
@@ -18,6 +19,7 @@
 
 import Link from 'next/link'
 import styles from './birth-required.module.css'
+import DeviceBirthFirst from './DeviceBirthFirst'
 import { sampleBirthProseEn } from './preview/sample'
 
 export type BirthRequiredReason = 'login' | 'no-birth' | 'rate-limited'
@@ -138,7 +140,7 @@ export default function BirthRequiredFallback({
   }
 
   // reason === 'no-birth'
-  return (
+  const card = (
     <div className={styles.page}>
       <article className={styles.card}>
         <span className={styles.seal}>{t.seal}</span>
@@ -179,4 +181,5 @@ export default function BirthRequiredFallback({
       </article>
     </div>
   )
+  return <DeviceBirthFirst locale={locale}>{card}</DeviceBirthFirst>
 }

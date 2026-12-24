@@ -12,6 +12,8 @@
 import { describe, it, expect } from 'vitest'
 import { pushNatalDayPillar, buildDailyFortuneMessage } from '@/lib/push/dailyFortuneMessage'
 import { calculateSajuData } from '@/lib/saju/saju'
+import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
+import { profileToCalendarBirth } from '@/lib/calendar-engine/profileBirth'
 
 const NOW = new Date('2026-12-06T00:00:00.000Z')
 
@@ -123,5 +125,33 @@ describe('daily fortune push — 子初換日 day pillar (red until PLAN step 6)
   })
   it('Seoul KDT 1987-07-20 00:15 → 己巳 (LMT still 1987-07-19)', () => {
     expect(pushNatalDayPillar(CASES[1], NOW)).toEqual({ stem: '己', branch: '巳' })
+  })
+})
+
+// 시각이나 도시를 모르는 계정(NULL) — 아침 알림과 그 알림이 여는 달력이 같은 일주를 본다.
+describe('daily fortune push — same day pillar as the calendar for accounts without a time or a city', () => {
+  const base = { birthDate: '1990-12-31', gender: 'female' }
+  const noCity = { latitude: null, longitude: null }
+  it.each([
+    { label: 'no time', birthTime: null, birthTimeUnknown: true, ...SEOUL },
+    { label: 'no time, no flag', birthTime: null, birthTimeUnknown: null, ...SEOUL },
+    { label: 'no city', birthTime: '23:59', birthTimeUnknown: false, ...SEOUL, ...noCity },
+    { label: 'neither', birthTime: null, birthTimeUnknown: true, ...SEOUL, ...noCity },
+    {
+      label: 'no city, New York late evening',
+      birthTime: '23:40',
+      birthTimeUnknown: false,
+      ...noCity,
+      tzId: 'America/New_York',
+    },
+  ])('$label', ({ label: _label, ...over }) => {
+    const row = { ...base, ...over }
+    const b = profileToCalendarBirth(row)
+    if (!b) throw new Error('the calendar would ask this person again')
+    const { day } = collectSajuFacts({ ...b, timezone: b.timeZone, now: NOW })._raw.pillars
+    expect(pushNatalDayPillar(row, NOW)).toEqual({
+      stem: day.heavenlyStem.name,
+      branch: day.earthlyBranch.name,
+    })
   })
 })

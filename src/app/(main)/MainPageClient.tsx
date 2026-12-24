@@ -23,6 +23,7 @@ import {
   buildReportBirthQuery,
   type StoredBirthInfo,
 } from './birthInfoStorage'
+import { planBirthSync, type AccountBirth } from './birthAccountSync'
 import { parseHourMinute } from '@/lib/saju/timeParse'
 import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import HexDPLogo from '@/components/branding/HexDPLogo'
@@ -228,9 +229,9 @@ export default function MainPageClient({
   }, [])
 
   // Sync birth info between server profile and localStorage once the
-  // session is authenticated. Server wins if it already has full info;
-  // otherwise we push the local values up so the next device can read
-  // them on login.
+  // session is authenticated. The account wins if it has a birthday;
+  // an empty one gets this device's birthday, complete, so the calendar
+  // and the next device can use it (planBirthSync decides).
   useEffect(() => {
     if (!isAuthed) return
     let cancelled = false
@@ -239,60 +240,18 @@ export default function MainPageClient({
       try {
         const res = await fetch('/api/me/profile', { credentials: 'include' })
         if (!res.ok || cancelled) return
-        const data = (await res.json()) as {
-          user?: {
-            name?: string | null
-            birthDate?: string | null
-            birthTime?: string | null
-            gender?: 'male' | 'female' | 'other' | 'prefer_not' | null
-            birthCity?: string | null
-            latitude?: number | null
-            longitude?: number | null
-            tzId?: string | null
-          }
+        const { user } = (await res.json()) as { user?: AccountBirth }
+        const plan = planBirthSync(user, getStoredBirthInfo())
+        if (plan.device) {
+          saveBirthInfo(plan.device)
+          if (!cancelled) setBirthInfo(plan.device)
         }
-        const remote = data.user
-        const remoteHasFull =
-          !!remote?.birthDate &&
-          !!remote?.birthTime &&
-          (remote?.gender === 'male' || remote?.gender === 'female')
-
-        if (remoteHasFull) {
-          // 서버 프로필이 birthCity + tzId 와 함께 lat/lon 도 저장하므로 그걸
-          // 우선 사용. 서버에 좌표가 없을 때만 localStorage 시드를 보존한다
-          // (이전엔 항상 localPrev 만 써서 저장된 도시 좌표가 안 따라오던 회귀).
-          const localPrev = getStoredBirthInfo()
-          const next: StoredBirthInfo = {
-            // 이전엔 name 이 빠져 있었음 — 메인페이지에서 모달 열면 이름 칸
-            // 비어 있는 원인. 서버 프로필의 User.name 을 그대로 전파한다.
-            name: remote!.name || undefined,
-            birthDate: remote!.birthDate!,
-            birthTime: remote!.birthTime!,
-            gender: remote!.gender as 'male' | 'female',
-            city: remote!.birthCity || undefined,
-            timeZone: remote!.tzId || localPrev?.timeZone,
-            latitude: remote!.latitude ?? localPrev?.latitude,
-            longitude: remote!.longitude ?? localPrev?.longitude,
-            savedAt: new Date().toISOString(),
-          }
-          saveBirthInfo(next)
-          if (!cancelled) setBirthInfo(next)
-          return
-        }
-
-        const local = getStoredBirthInfo()
-        if (!local) return
+        if (!plan.account) return
         await fetch('/api/me/profile', {
           method: 'PATCH',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            birthDate: local.birthDate,
-            birthTime: local.birthTime,
-            gender: local.gender,
-            birthCity: local.city || null,
-            tzId: local.timeZone || null,
-          }),
+          body: JSON.stringify(plan.account),
         })
       } catch {
         // Network/parse failures shouldn't block the home page.

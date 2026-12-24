@@ -182,6 +182,29 @@ describe('loadYearTeaser', () => {
     expect(charge).not.toHaveBeenCalled()
   })
 
+  it('a city name without its coordinates (accounts filled before) → the landing as today, not a second calendar to buy', async () => {
+    const birth = {
+      birthDate: '1988-11-02',
+      birthTime: '14:20',
+      gender: 'male',
+      latitude: 40.7128,
+      longitude: -74.006,
+      timeZone: 'America/New_York',
+      birthTimeUnknown: false,
+      birthCityUnknown: true,
+    }
+    const saved = { kind: 'ok', birth, timeUnknown: false, name: null }
+    sessionBirth.current = { ...saved, place: 'Boston, Massachusetts, United States' }
+    expect(await loadYearTeaser({ vtz: 'America/New_York' }, NOW)).toEqual({
+      kind: 'gate',
+      lang: 'en',
+      signedIn: true,
+    })
+    // 도시를 정말 모르는 사람은 바로 연다.
+    sessionBirth.current = { ...saved, place: null }
+    expect((await loadYearTeaser({ vtz: 'America/New_York' }, NOW)).kind).toBe('ok')
+  })
+
   it('anonymous query builds are IP rate limited', async () => {
     rl.allowed = false
     expect((await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)).kind).toBe('rate-limited')
