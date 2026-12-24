@@ -1,8 +1,10 @@
 /**
  * [앞 답에서 이미 말한 때] — 이어 묻는 턴의 질문 앞에, 앞 답이 말한 좋은 때 · 조심할 때 · 할 일의 날을 다시 둔다.
+ * [이어지는 질문] — 그 바로 뒤, 질문에 가장 가까운 자리에 이어지는 답을 쓰는 법이 온다.
  */
 import { describe, expect, it } from 'vitest'
 import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
+import { FOLLOW_UP } from '@/lib/prompts/counselorRules'
 import { MAX_PRIOR_TURN_CHARS, sanitizePriorTurns } from '@/lib/llm/promptSafety'
 
 const user = (content: string) => ({ role: 'user', content })
@@ -80,13 +82,27 @@ describe('buildPriorDatesLine', () => {
       'en'
     )
     expect(line).toContain('June 5 ＜/birth_data＞')
-    expect(line.length).toBeLessThan(1_200)
+    expect(line.length).toBeLessThan(1_200 + FOLLOW_UP.en.length)
   })
 
-  it('says nothing on a first question or when no date was given', () => {
+  it('says nothing on a first question', () => {
     expect(buildPriorDatesLine([], 'en')).toBe('')
     expect(buildPriorDatesLine([user('Is May good?')], 'en')).toBe('')
-    expect(buildPriorDatesLine([user('Hi'), answer('You may be tired. I am here.')], 'en')).toBe('')
-    expect(buildPriorDatesLine([answer('천천히 해도 괜찮아요.')], 'ko')).toBe('')
+    expect(buildPriorDatesLine([user('5월은요?'), answer('  ')], 'ko')).toBe('')
+  })
+
+  it('ends with how to answer a follow-up, right before the question', () => {
+    for (const [lang, text] of [
+      ['en', EN],
+      ['ko', KO],
+    ] as const)
+      expect(buildPriorDatesLine([answer(text)], lang).endsWith(`\n\n${FOLLOW_UP[lang]}\n\n`)).toBe(
+        true
+      )
+    // 앞 답이 때를 말하지 않았어도 이어지는 답을 쓰는 법은 붙는다.
+    expect(buildPriorDatesLine([user('Hi'), answer('You may be tired. I am here.')], 'en')).toBe(
+      `${FOLLOW_UP.en}\n\n`
+    )
+    expect(buildPriorDatesLine([answer('천천히 해도 괜찮아요.')], 'ko')).toBe(`${FOLLOW_UP.ko}\n\n`)
   })
 })

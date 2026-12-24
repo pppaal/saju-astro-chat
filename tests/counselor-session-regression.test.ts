@@ -35,7 +35,7 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
   it('system prompt 의 말투 · 시간 미상 · ||FOLLOWUP|| 줄 (#293, B4, #306)', () => {
     // 규칙 글은 counselorRules 한 곳에 있다 — 모드 × 언어마다의 검사는 tests/lib/prompts/counselorRules.test.ts.
     expect(rules).toMatch(/친한 친구와 마주 앉아 이야기하듯 해요체로 답해요/)
-    expect(rules).toMatch(/the way you would talk to a good friend/)
+    expect(rules).toMatch(/Talk as to a good friend across a cafe table/)
     expect(rules).toMatch(/태어난 시간을 모르면/)
     expect(rules).toMatch(/Birth time unknown/)
     expect(rules).toMatch(/\|\|FOLLOWUP\|\|\["질문1", "질문2"\]/)

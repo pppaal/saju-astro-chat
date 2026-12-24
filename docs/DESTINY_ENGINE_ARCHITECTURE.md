@@ -193,7 +193,8 @@ astro, lang)` builds the deterministic chart summary text.
 - `src/lib/prompts/compatibilityCounselorPrompt.ts` ->
   `buildCompatibilityCounselorPrompt(lang)`.
 - Both speak by one short rule text, `src/lib/prompts/counselorRules.ts` (at most
-  1,500 characters in Korean, 3,000 in English). A fault in an answer is fixed by
+  2,250 characters in Korean, 4,400 in English). How to answer a follow-up is
+  written beside the question instead (`src/lib/destiny/priorDates.ts`). A fault in an answer is fixed by
   changing a line, a data label or code, not by adding a rule;
   `tests/lib/prompts/counselorRules.test.ts` locks the size and the lines that
   must stay.

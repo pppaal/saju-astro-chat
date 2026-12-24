@@ -113,6 +113,7 @@ import { POST as compatPOST } from '@/app/api/compatibility/counselor/route'
 import { POST as tarotFollowupPOST } from '@/app/api/tarot/followup/route'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
+import { FOLLOW_UP } from '@/lib/prompts/counselorRules'
 import { pickTarotFollowupRules } from '@/lib/tarot/promptShared'
 import { crisisMessage } from '@/lib/safety/crisis'
 import { buildClarifierUserMessage } from '@/lib/tarot/drawClarifierCard'
@@ -585,7 +586,7 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
     )
     expect(arg.systemPrompt).toContain('반드시 한국어로만 답해요')
     expect(arg.cachedUserContext).toBe('compat-ctx-ko')
-    expect(withoutDays(arg.userPrompt)).toBe(MIXED_Q)
+    expect(withoutDays(arg.userPrompt)).toBe(`${FOLLOW_UP.ko}\n\n${MIXED_Q}`)
   })
 
   it('"Venus retrograde 조심해야 돼?" after a Korean first question → KO', async () => {
@@ -627,7 +628,7 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       true
     )
     expect(arg.cachedUserContext).toBe('compat-ctx-en')
-    expect(withoutDays(arg.userPrompt)).toBe(q)
+    expect(withoutDays(arg.userPrompt)).toBe(`${FOLLOW_UP.en}\n\n${q}`)
   })
 
   it.each(KO_WITH_LABEL)('a fresh chat opening with %j → KO prompt and context', async (q) => {
