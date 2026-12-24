@@ -10,6 +10,7 @@ import { chatReplyLang } from '@/i18n/localeSwitch'
 
 /** How long a message waits for the word list before the short list decides. */
 const LIST_WAIT_MS = 1500
+const WAIT_STEP_MS = 100
 
 let isSelfHarm: ((text: string) => boolean) | null = null
 let loading: Promise<void> | null = null
@@ -36,7 +37,12 @@ export function preloadHelpCheck(): Promise<void> {
 /** The same decision as on the server. Late or failed list: the short list of chat-i18n decides. */
 export async function needsHelp(text: string): Promise<boolean> {
   if (!isSelfHarm) {
-    await Promise.race([preloadHelpCheck(), new Promise((r) => setTimeout(r, LIST_WAIT_MS))])
+    // Counted in short steps: a slow phone that stands still for a second or two takes the list in
+    // right after that, and one long timer would be over just before.
+    const list = preloadHelpCheck().then(() => true)
+    const step = () => new Promise<false>((r) => setTimeout(() => r(false), WAIT_STEP_MS))
+    for (let t = 0; t < LIST_WAIT_MS; t += WAIT_STEP_MS)
+      if (await Promise.race([list, step()])) break
   }
   return isSelfHarm ? isSelfHarm(text) : detectCrisis(text, 'ko') || detectCrisis(text, 'en')
 }

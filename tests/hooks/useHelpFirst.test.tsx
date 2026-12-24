@@ -60,6 +60,20 @@ describe('needsHelp', () => {
     await vi.waitFor(async () => expect(await needsHelp(HELP_EN)).toBe(true))
   })
 
+  it('a phone that stands still for two seconds does not use up the wait', async () => {
+    let arrive = () => {}
+    const list = new Promise<{ isSelfHarm: typeof isSelfHarm }>((resolve) => {
+      arrive = () => resolve({ isSelfHarm })
+    })
+    vi.doMock('@/lib/safety/crisis', () => list)
+    const { needsHelp } = await fresh()
+    const answer = needsHelp(HELP_EN)
+    // The page is busy with something else; the list has arrived meanwhile, but nobody could take it in.
+    for (const end = performance.now() + 2000; performance.now() < end; );
+    setTimeout(arrive, 20)
+    expect(await answer).toBe(true)
+  })
+
   it('the slow first check is done while the visitor types, not when they send', async () => {
     const check = vi.fn(() => false)
     vi.doMock('@/lib/safety/crisis', () => ({ isSelfHarm: check }))
