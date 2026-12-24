@@ -9,6 +9,9 @@
  * /2027 은 ?vtz(보는 사람 기기 tz)가 붙어야 미리보기가 그려진다 — vtz 없는 주소는 ViewerTzBridge
  * ('Loading…')가 기기 tz 를 붙여 router.replace 로 다시 연다. 그 다리 화면은 결과가 아니다(예전엔
  * 다리 + 미리보기로 한 번의 미리보기에 '/2027/result' 가 두 번 나갔다).
+ *
+ * /integrated-report 와 /destiny 도 같은 방식이다(생일을 넣으면 ?date=… 로 결과가 열린다). 회원이
+ * 저장한 생일로 연 /destiny 는 주소에 date 가 없어 여기서는 결과로 세지 못한다.
  */
 
 interface ResultRule {
@@ -21,6 +24,8 @@ interface ResultRule {
 const RESULT_RULES: Readonly<Record<string, ResultRule>> = {
   '/calendar': { virtual: '/calendar/result' },
   '/2027': { virtual: '/2027/result', needs: ['vtz'] },
+  '/integrated-report': { virtual: '/integrated-report/result' },
+  '/destiny': { virtual: '/destiny/result' },
 }
 
 /** 결과 화면을 따로 세는 경로 → 가상 경로. */

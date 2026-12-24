@@ -27,4 +27,6 @@ export const FREE_TOOL_DETAIL_PATHS = [
   '/calendar/preview',
   '/calendar/result',
   '/2027/result',
+  '/integrated-report/result',
+  '/destiny/result',
 ] as const

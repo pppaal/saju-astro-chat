@@ -56,9 +56,11 @@ const HUB_SOURCE_LABEL: Record<string, string> = {
 const PATH_LABEL: Record<string, string> = {
   '/free': '무료 페이지 (/free)',
   '/integrated-report': '통합 리포트',
+  '/integrated-report/result': '통합 리포트 · 내 결과',
   '/compatibility/free': '무료 궁합',
   '/tarot/daily': '오늘의 타로',
   '/destiny': '인생 흐름',
+  '/destiny/result': '인생 흐름 · 내 결과',
   '/calendar': '운흐름 캘린더',
   '/calendar/preview': '운흐름 캘린더 · 예시 달',
   '/calendar/result': '운흐름 캘린더 · 내 결과',

@@ -37,6 +37,7 @@ const BEACON_LABEL: Record<string, string> = {
   'compat_free.counselor_cta': '무료 궁합 → 상담사 버튼',
   'integrated_report.viewed': '통합 리포트 결과를 봄',
   'compat_free.report_viewed': '무료 궁합 결과를 봄',
+  'tarot.daily.drawn': '오늘의 타로 카드를 봄',
   'referral.invite_clicked': '친구 초대 클릭',
   'referral.link_clicked': '초대 링크 클릭(친구)',
   'destiny.counselor_cta': '인생 흐름 → 상담사 버튼',

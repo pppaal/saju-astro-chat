@@ -31,6 +31,7 @@ import { TAROT_REVERSED_BYTE_THRESHOLD } from '@/lib/tarot/reversedProbability'
 import type { Card } from '@/lib/tarot/tarot.types'
 import { callClaude, extractJsonObject, isClaudeAvailable } from '@/lib/llm/claude'
 import { cacheGet, cacheSet, cacheIncr } from '@/lib/cache/redis-cache'
+import { countDailyCard } from '@/lib/analytics/countDailyCard'
 import { recordCounter } from '@/lib/metrics/index'
 import { logger } from '@/lib/logger'
 
@@ -315,6 +316,7 @@ export const POST = withApiMiddleware(
       await cacheSet(key, reading, secondsUntilKstMidnight())
       // 퍼널 측정 — 신규 데일리 1장(게스트/유저 구분). 시딩 효과를 숫자로 본다.
       recordCounter('tarot.daily.drawn', 1, { source: context.userId ? 'user' : 'guest' })
+      countDailyCard(req, context)
       return apiSuccess({ reading, fresh: true })
     } catch (error) {
       logger.error('[tarot-daily] generation error', error)

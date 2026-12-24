@@ -15,8 +15,8 @@ import { resultViewKey, resultViewPath } from '@/lib/analytics/resultView'
  * 주소에 링크 꼬리표(utm_source/medium/campaign)가 있으면 그 원시 값도 함께 보낸다
  * (서버가 허용 문자·64자로 정제). 다른 쿼리 값은 보내지 않는다.
  *
- * 출생 쿼리 결과 화면(/calendar?date=… · /2027?date=…)은 같은 pathname 이라도 결과 한 번을 따로
- * 센다 — 고정 가상 경로('/calendar/result' · '/2027/result', analytics/resultView)만 보내고 쿼리 값은
+ * 출생 쿼리 결과 화면(/calendar?date=… · /2027?date=… 등)은 같은 pathname 이라도 결과 한 번을 따로
+ * 센다 — 고정 가상 경로('/calendar/result' 처럼, 목록은 analytics/resultView)만 보내고 쿼리 값은
  * 보내지 않는다(성장 계획 #3). 폼에서 보내면 쿼리만 바뀌므로 쿼리 변화도 지켜본다. /2027 은 기기 tz
  * (?vtz)가 붙은 미리보기 화면만 결과로 센다(resultViewPath).
  *

@@ -20,6 +20,14 @@ describe('resultViewPath', () => {
     )
   })
 
+  it('/integrated-report and /destiny work the same way', () => {
+    for (const page of ['/integrated-report', '/destiny']) {
+      expect(resultViewPath(page, 'date=1992-03-14&tu=1&lang=en')).toBe(`${page}/result`)
+      expect(resultViewPath(page, 'lang=en')).toBeNull()
+      expect(resultViewPath(page, 'date=')).toBeNull()
+    }
+  })
+
   it('the form / landing (no date, or empty date) is not a result', () => {
     expect(resultViewPath('/calendar', '')).toBeNull()
     expect(resultViewPath('/calendar', 'utm_source=threads')).toBeNull()
@@ -52,15 +60,20 @@ describe('resultViewPath', () => {
 
   it('other pages never get a virtual path', () => {
     expect(resultViewPath('/calendar/preview', 'date=1992-03-14')).toBeNull()
-    expect(resultViewPath('/destiny', 'date=1992-03-14')).toBeNull()
+    expect(resultViewPath('/tarot/daily', 'date=1992-03-14')).toBeNull()
     expect(resultViewPath(null, 'date=1992-03-14')).toBeNull()
   })
 
   it('virtual paths carry no query and are shown on their own in the admin free funnel', () => {
     for (const v of Object.values(RESULT_VIEW_PATHS)) {
-      expect(v).toMatch(/^\/[a-z0-9/]+$/)
+      expect(v).toMatch(/^\/[a-z0-9/-]+$/)
       expect(FREE_TOOL_DETAIL_PATHS as readonly string[]).toContain(v)
     }
-    expect(RESULT_VIEW_VIRTUAL_PATHS).toEqual(['/calendar/result', '/2027/result'])
+    expect(RESULT_VIEW_VIRTUAL_PATHS).toEqual([
+      '/calendar/result',
+      '/2027/result',
+      '/integrated-report/result',
+      '/destiny/result',
+    ])
   })
 })

@@ -39,6 +39,24 @@ describe('VisitorBeacon — birth-query result view', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it.each(['/integrated-report', '/destiny'])(
+    '%s: a result opened again counts once, and no birth value leaves',
+    (page) => {
+      const birth =
+        'lang=en&date=1992-03-14&time=08%3A30&tu=0&lat=30.2672&lng=-97.7431&tz=America%2FChicago&gender=female'
+      nav.pathname = page
+      nav.search = 'lang=en'
+      const { rerender } = render(<VisitorBeacon />)
+      nav.search = birth
+      rerender(<VisitorBeacon />)
+      nav.search = `${birth}&name=Ann&utm_source=threads`
+      rerender(<VisitorBeacon />)
+      expect(sentPaths().map((b) => b.path)).toEqual([page, `${page}/result`])
+      const raw = JSON.stringify(fetchMock.mock.calls)
+      for (const v of ['1992-03-14', '30.2672', 'Chicago', 'Ann']) expect(raw).not.toContain(v)
+    }
+  )
+
   it('no birth value ever leaves in the beacon body', () => {
     nav.pathname = '/2027'
     nav.search =

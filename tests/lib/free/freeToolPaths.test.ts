@@ -42,6 +42,8 @@ describe('FREE_TOOL_PATHS', () => {
       '/calendar/preview',
       '/calendar/result',
       '/2027/result',
+      '/integrated-report/result',
+      '/destiny/result',
     ])
     for (const d of FREE_TOOL_DETAIL_PATHS) {
       expect(FREE_TOOL_PATHS as readonly string[]).not.toContain(d)
