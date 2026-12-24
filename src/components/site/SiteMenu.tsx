@@ -1,11 +1,11 @@
 'use client'
 
-import { ENABLED_SERVICES } from '@/config/enabledServices'
 import { useI18n } from '@/i18n/I18nProvider'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { Button, IconButton } from './Button'
 import { ArrowMark, CloseMark } from './icons'
 import { SMALL_LINKS, type SiteLocale } from './links'
+import { menuPlaces } from './offers'
 import { Overlay } from './Overlay'
 import { SignIn } from './SignIn'
 import { SmartLink } from './SmartLink'
@@ -20,6 +20,8 @@ export default function SiteMenu({ locale, onClose }: { locale: SiteLocale; onCl
     useMenuAccount(true, onClose)
   const { setLocale } = useI18n()
   const ko = locale === 'ko'
+  // The menu is only ever drawn after a tap. The root layout says when /2027 is not there.
+  const yearOpen = !document.documentElement.hasAttribute('data-year-closed')
 
   return (
     <Overlay place="side" label={ko ? '메뉴' : 'Menu'} onClose={onClose}>
@@ -34,10 +36,10 @@ export default function SiteMenu({ locale, onClose }: { locale: SiteLocale; onCl
 
       <nav aria-label={ko ? '메뉴' : 'Menu'}>
         <ul className={styles.menuPlaces}>
-          {ENABLED_SERVICES.map((service) => (
-            <li key={service.id}>
-              <SmartLink href={service.href} onClick={onClose}>
-                {service.label[locale]}
+          {menuPlaces(locale, { yearOpen }).map((place) => (
+            <li key={place.href}>
+              <SmartLink href={place.href} onClick={onClose}>
+                {place.label}
                 <ArrowMark />
               </SmartLink>
             </li>

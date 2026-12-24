@@ -102,9 +102,13 @@ describe('SiteMenu', () => {
       .map((a) => a.getAttribute('href'))
     expect(hrefs).toEqual([
       '/',
+      '/calendar',
       '/destiny-counselor',
+      '/tarot/daily',
+      '/2027',
+      '/compatibility/free',
+      '/compatibility/counselor',
       '/tarot',
-      '/compatibility',
       '/profile',
       '/pricing',
       '/policy/terms',

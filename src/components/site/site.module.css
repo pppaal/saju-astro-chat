@@ -61,6 +61,12 @@
   max-width: var(--site-width-text);
 }
 
+/* The main screen: its bands go from edge to edge. */
+.mainFull {
+  flex: 1 0 auto;
+  width: 100%;
+}
+
 /* Title, sentence, button, and a drawing: beside them from 640px, above them on a phone. */
 .top {
   display: grid;
@@ -646,6 +652,36 @@
 
 .header > .iconButton {
   margin-right: -11px;
+}
+
+/* Above the bands of the main screen: lower, as wide as they are, and without the line of the pen. */
+.page[data-full] > .header {
+  max-width: none;
+  min-height: 54px;
+  padding-block: 4px;
+}
+
+.page[data-full] > .header::after {
+  content: none;
+}
+
+@media (max-height: 700px) {
+  .page[data-full] > .header {
+    min-height: 48px;
+    padding-block: 1px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .page[data-full] > .header {
+    padding-inline: 48px;
+  }
+}
+
+@media (min-width: 1100px) and (min-height: 701px) {
+  .page[data-full] > .header {
+    min-height: 76px;
+  }
 }
 
 /* Very large text, or a phone page zoomed in: the action takes a line of its own. */

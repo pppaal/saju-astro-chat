@@ -18,8 +18,12 @@ export interface SitePageProps {
   art?: InkArtName | readonly [InkArtName, InkArtName]
   /** What stands right under the lead: usually the one main button. */
   intro?: ReactNode
-  /** 'text' (42rem) for reading, 'wide' (66rem) for cards and rows. Default 'wide'. Same left edge. */
-  width?: 'text' | 'wide'
+  /**
+   * 'text' (42rem) for reading, 'wide' (66rem) for cards and rows. Default 'wide'. Same left edge.
+   * 'full': header and content reach both edges of the window, and the content brings its own margins.
+   * For the main screen.
+   */
+  width?: 'text' | 'wide' | 'full'
   /** The action in the header. Leave out for "Try it free", null for none. */
   action?: SiteAction | null
   children?: ReactNode
@@ -31,6 +35,12 @@ const wholeWords = (title: string) =>
 
 /** From this many letters on, a title is set a step smaller. */
 const LONG_TITLE: Record<SiteLocale, number> = { en: 40, ko: 20 }
+
+const MAIN: Record<NonNullable<SitePageProps['width']>, string> = {
+  text: `${styles.main} ${styles.mainText}`,
+  wide: styles.main,
+  full: styles.mainFull,
+}
 
 /** A whole page: header, main, footer on paper. Use it once per screen, in page, loading and error files. */
 export function SitePage({
@@ -45,9 +55,13 @@ export function SitePage({
 }: SitePageProps) {
   preloadSiteFonts()
   return (
-    <div data-paper="" className={`${siteFonts} ${styles.ground} ${styles.page}`}>
+    <div
+      data-paper=""
+      data-full={width === 'full' ? '' : undefined}
+      className={`${siteFonts} ${styles.ground} ${styles.page}`}
+    >
       <SiteHeader locale={locale} action={action} />
-      <SiteMain className={width === 'text' ? `${styles.main} ${styles.mainText}` : styles.main}>
+      <SiteMain className={MAIN[width]}>
         {title && (
           <div className={styles.top}>
             <div>
