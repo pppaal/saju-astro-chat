@@ -40,7 +40,7 @@ export const HURT: Readonly<
       },
       {
         text: [
-          '{N} says it all in one breath and hums in the shower ten minutes later.',
+          '{N} says it all in one breath and is humming ten minutes later.',
           '{N}은 한 번에 다 쏟아 놓고, 십 분 뒤에 콧노래를 불러요.',
         ],
         say: ['I moved on too fast. Are you okay?', '내가 너무 빨리 넘어갔지. 너는 괜찮아?'],
@@ -63,8 +63,8 @@ export const HURT: Readonly<
       },
       {
         text: [
-          '{N} says, “I need some air,” and knows the reason three blocks later.',
-          '{N}은 “바람 좀 쐬고 올게” 하고 나가서, 골목을 세 개나 지나서야 이유를 알아요.',
+          '{N} needs some air and knows the reason three blocks later.',
+          '{N}은 바람 쐬러 나가서, 골목을 세 개 지나서야 이유를 알아요.',
         ],
         say: ['I’m back. Now I know what it was.', '나 왔어. 뭐 때문이었는지 이제 알겠어.'],
       },
@@ -123,10 +123,7 @@ export const HURT: Readonly<
           '{N} says, “We’re good,” and puts the mug down a little too hard.',
           '{N}은 “이제 다 풀렸어” 하면서 컵을 조금 세게 내려놔요.',
         ],
-        say: [
-          'We’re done talking. I’m not done being mad.',
-          '얘기는 끝났는데, 화는 아직 안 끝났어.',
-        ],
+        say: ['We talked. I’m still mad.', '얘기는 끝났는데, 화는 아직 안 끝났어.'],
       },
     ],
   },
@@ -151,13 +148,10 @@ export const HURT: Readonly<
       },
       {
         text: [
-          '{N} wants to talk about it now, before anybody’s coat is off.',
+          '{N} wants to talk now, before anybody’s coat is off.',
           '{N}은 외투도 벗기 전에 지금 얘기하자고 해요.',
         ],
-        say: [
-          'It can wait until we sit down. Just not until next week.',
-          '앉아서 얘기해도 돼. 다음 주로 미루지만 말자.',
-        ],
+        say: ['Okay, coats first. Then we talk.', '그래, 외투부터 벗고. 그다음에 얘기하자.'],
       },
     ],
     mixed: [
@@ -177,10 +171,10 @@ export const HURT: Readonly<
       },
       {
         text: [
-          '{N} wins the argument and then can’t sleep, because nobody said sorry.',
-          '{N}은 말싸움에서 이겨 놓고 잠을 못 자요. 미안하다는 말을 아무도 안 했거든요.',
+          '{N} wins the argument and then can’t sleep. Nobody said sorry.',
+          '{N}은 말싸움에서 이겨 놓고 잠을 못 자요. 아무도 미안하다고 안 했거든요.',
         ],
-        say: ['I won, and it doesn’t feel good. I’m sorry.', '이겼는데 기분이 별로야. 미안해.'],
+        say: ['I won, and it feels bad. I’m sorry.', '이겼는데 기분이 별로야. 미안해.'],
       },
     ],
   },
@@ -226,8 +220,8 @@ export const HURT: Readonly<
       },
       {
         text: [
-          '{N} laughs along at dinner and says on Sunday that it wasn’t funny.',
-          '{N}은 저녁 자리에서는 같이 웃고, 일요일에야 하나도 안 웃겼다고 해요.',
+          '{N} laughs along and says two days later that it wasn’t funny.',
+          '{N}은 그 자리에서는 같이 웃고, 이틀 뒤에야 하나도 안 웃겼다고 해요.',
         ],
         say: ['I laughed, but it got to me.', '웃기는 했는데, 계속 마음에 걸렸어.'],
       },
