@@ -1,8 +1,9 @@
 /**
- * "You two, in short": what is easy and what takes work. {F} is the one with the fire sign, {E}
- * earth, {A} air, {W} water. Several wordings each, so that two pairs of friends seldom read the same.
+ * "You two, in short": the pull, what is easy and what takes work. {F} is the one with the fire sign,
+ * {E} earth, {A} air, {W} water. Several wordings each, so that two pairs of friends seldom read the
+ * same.
  */
-import type { Everyday, Pairing } from '../facts/easy'
+import type { Attraction, Everyday, Pairing } from '../facts/easy'
 import type { LetterTie } from '../facts/letterTies'
 import type { SkyElement } from '../facts/sky'
 import type { Row } from './fill'
@@ -124,6 +125,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
         ],
         looks: ['A', 'B'],
         unsaid: 'understood',
+      },
+      {
+        any: [
+          '“No big deal.” An hour later you’re still talking about it, both of you.',
+          '“별일은 아닌데.” 한 시간 뒤에도 둘이 그 얘기를 하고 있어요.',
+        ],
       },
     ],
     'fire+air': [
@@ -394,7 +401,7 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
       },
       {
         any: [
-          '{W} had a bad day. {E} says little and does the dishes.',
+          'A bad day for {W}. {E} says little and does the dishes.',
           '{W}이 힘든 하루를 보냈어요. {E}은 별말 없이 설거지를 해 놔요.',
         ],
         looks: ['E'],
@@ -693,6 +700,157 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
   },
 }
 
+/* ----------------------------------------------------------- the pull -- */
+
+/**
+ * Only for dating and married. {M} is the one whose Mars gets along with the Venus of {V}. It says
+ * how the two flirt, never how much one of them feels, and never that there is no pull.
+ */
+export const PULL_TITLE: Readonly<Record<Attraction, Row>> = {
+  both: ['The pull: from both sides', '끌림: 둘 다 똑같이'],
+  one: ['The pull: one of you flirts better', '끌림: 한 사람이 더 잘 꼬셔요'],
+  slow: ['The pull: it grows on you', '끌림: 볼수록 좋아져요'],
+}
+
+export const PULL_SCENES: Readonly<Record<Attraction, Scenes>> = {
+  both: [
+    {
+      any: [
+        'You both picked the movie. Neither of you can say how it ended.',
+        '영화는 둘이 같이 골랐어요. 어떻게 끝났는지는 둘 다 몰라요.',
+      ],
+    },
+    {
+      any: [
+        'You said good night a while ago. You’re both still at the door.',
+        '잘 가라고 한 지가 한참 됐는데, 둘 다 아직 문 앞에 있어요.',
+      ],
+      married: [
+        'Half the couch is empty. You two are both on the other half.',
+        '소파의 반이 비어 있어요. 둘 다 나머지 반에 붙어 앉아 있고요.',
+      ],
+    },
+    {
+      any: [
+        'Ten people at the table, and you two are only talking to each other.',
+        '열 명이 앉은 자리에서, 둘은 서로하고만 얘기해요.',
+      ],
+    },
+    {
+      any: [
+        'You both dressed up for a trip to the hardware store.',
+        '철물점에 가는데 둘 다 멋을 부리고 나왔어요.',
+      ],
+    },
+    {
+      any: [
+        'You meant to stay for one coffee. The waiter is putting the chairs up.',
+        '커피 한 잔만 하려고 했어요. 지금 직원이 의자를 올리고 있어요.',
+      ],
+    },
+    {
+      any: [
+        'Somebody asked how you two met, and you both blushed.',
+        '누가 어떻게 만났냐고 물었는데, 둘 다 얼굴이 빨개졌어요.',
+      ],
+    },
+  ],
+  one: [
+    {
+      any: [
+        '{M} winks, and it works. {V} winks, and {M} asks, “Something in your eye?”',
+        '{M}이 윙크하면 통해요. {V}이 윙크하면 {M}은 “눈에 뭐 들어갔어?” 해요.',
+      ],
+    },
+    {
+      any: [
+        '{M} says, “Nice jacket,” and {V} beams all day. {V} says it, and {M} looks for a stain.',
+        '{M}이 “그 옷 예쁘다” 하면 {V}은 하루 종일 웃어요. {V}이 그러면 {M}은 뭐 묻었나 봐요.',
+      ],
+    },
+    {
+      any: [
+        '{M}’s compliments land. {V}’s come out like a weather report.',
+        '{M}의 칭찬은 딱 꽂혀요. {V}의 칭찬은 날씨 예보처럼 들려요.',
+      ],
+    },
+    {
+      any: [
+        '{M} takes {V}’s hand, and it’s smooth. {V} tries it and knocks over a glass.',
+        '{M}은 자연스럽게 {V}의 손을 잡아요. {V}이 따라 하다가 컵을 엎어요.',
+      ],
+    },
+    {
+      any: [
+        '{M} leans on the doorframe, and {V} forgets the question. {V} leans on it and misses.',
+        '{M}이 문틀에 기대면 {V}은 하려던 말을 잊어요. {V}이 기대다가는 문틀을 놓쳐요.',
+      ],
+    },
+    {
+      any: [
+        '{M} sends a heart, and {V} shows three friends. {V} sends one, and {M} asks, “Wrong person?”',
+        '{M}이 하트를 보내면 {V}은 친구 셋에게 자랑해요. {V}이 보내면 {M}은 “잘못 보냈어?” 해요.',
+      ],
+    },
+    {
+      any: [
+        '{M} makes one joke, and {V} blushes. {V} practices one all day and forgets the ending.',
+        '{M}이 농담 한마디 하면 {V}은 얼굴이 빨개져요. {V}은 온종일 연습하고도 끝을 까먹어요.',
+      ],
+    },
+    {
+      any: [
+        '{M} looks up from the menu, and {V} orders the wrong soup. {V} looks up, and {M} asks, “What?”',
+        '{M}이 메뉴판 너머로 쳐다보면 {V}은 엉뚱한 걸 시켜요. {V}이 쳐다보면 {M}은 “왜?” 해요.',
+      ],
+    },
+    {
+      any: [
+        '{V} wore the good sweater. {M} wore any old one, and {V} stared all evening.',
+        '{V}은 제일 좋은 스웨터를 입었어요. {M}은 아무거나 입었는데, {V}이 저녁 내내 쳐다봤어요.',
+      ],
+    },
+  ],
+  slow: [
+    {
+      any: [
+        'No lightning at first sight. It gets you between the third coffee and the tenth.',
+        '첫눈에 반하진 않아요. 세 번째 커피와 열 번째 커피 사이에 반해요.',
+      ],
+    },
+    {
+      any: [
+        'You two like each other best in old sweatpants.',
+        '둘은 서로 낡은 운동복 차림일 때를 제일 좋아해요.',
+      ],
+    },
+    {
+      any: [
+        'Nobody faints at hello. Nobody wants to leave at the end, either.',
+        '만나자마자 심장이 쿵 하진 않아요. 그런데 헤어질 땐 둘 다 가기 싫어해요.',
+      ],
+    },
+    {
+      any: [
+        'Other couples have the big first date. You two have the hundredth breakfast.',
+        '남들은 멋진 첫 데이트 얘기를 해요. 둘은 백 번째 아침밥이 자랑이고요.',
+      ],
+    },
+    {
+      any: [
+        'At first it was just a ride home. Now it’s the best part of the day.',
+        '처음엔 그냥 집에 태워다 준 거였어요. 이제는 하루 중에 제일 좋은 시간이에요.',
+      ],
+    },
+    {
+      any: [
+        'You met, and nothing happened. A month later you were saving each other a seat.',
+        '처음 만났을 땐 아무 일도 없었어요. 한 달 뒤엔 서로 자리를 맡아 주고 있었고요.',
+      ],
+    },
+  ],
+}
+
 /* ------------------------------ when no planet says it: the birth days -- */
 
 export interface EasyByDays {
@@ -964,59 +1122,20 @@ export const WORK_BY_START: Readonly<Record<WorkByStart, { title: Row; scenes: S
 
 /* --------------------------------------------------------- the reasons -- */
 
-/** "the planet of messages", "Dana’s planet of messages" */
-export const PLANET_JOB: Readonly<Record<Everyday, Row>> = {
-  Mercury: ['planet of messages', '연락의 별'],
-  Venus: ['planet of affection', '애정의 별'],
-  Mars: ['planet of temper', '욱하는 마음의 별'],
-}
-
-/**
- * What a sign of this kind is like when it comes to this planet: "a chatty sign". So the reason says
- * in everyday words why the scene fits, and the name of the sign waits one tap away. For temper the
- * same kind of sign has a good side and a hard one.
- */
-export const SIGN_LIKE: Readonly<
-  Record<Everyday, Readonly<Record<SkyElement, Readonly<Record<'easy' | 'work', Row>>>>>
-> = {
-  Mercury: {
-    fire: { easy: ['eager', '말이 급한'], work: ['eager', '말이 급한'] },
-    earth: {
-      easy: ['matter-of-fact', '할 말만 하는'],
-      work: ['matter-of-fact', '할 말만 하는'],
-    },
-    air: { easy: ['chatty', '말하기 좋아하는'], work: ['chatty', '말하기 좋아하는'] },
-    water: { easy: ['quiet', '말수가 적은'], work: ['quiet', '말수가 적은'] },
-  },
-  Venus: {
-    fire: { easy: ['outgoing', '크게 표현하는'], work: ['outgoing', '크게 표현하는'] },
-    earth: {
-      easy: ['practical', '행동으로 보여 주는'],
-      work: ['practical', '행동으로 보여 주는'],
-    },
-    air: { easy: ['talkative', '말로 표현하는'], work: ['talkative', '말로 표현하는'] },
-    water: { easy: ['tender', '마음이 여린'], work: ['tender', '마음이 여린'] },
-  },
-  Mars: {
-    fire: {
-      easy: ['quick', '금방 끓고 금방 식는'],
-      work: ['quick', '금방 끓고 금방 식는'],
-    },
-    earth: { easy: ['calm', '차분한'], work: ['stubborn', '고집 센'] },
-    air: { easy: ['playful', '장난기 많은'], work: ['talkative', '말로 풀고 싶어 하는'] },
-    water: { easy: ['tender', '마음이 여린'], work: ['sensitive', '오래 담아 두는'] },
-  },
-}
-
-/** First half of the reason. {J} is the planet of the easy part, {m} and {o} are from SIGN_LIKE. */
+/** Every line has its own reason. {A} is whoever the scene names first, {S} and {T} are the signs. */
 export const WHY_EASY = {
+  /** {r} is what this kind of sign does with this planet, from KIND_RULE. */
+  same: [
+    'Why: {X}, {x}, is in {S} for both of you. {E} signs {r}.',
+    '근거: {x} {X|이} 두 분 다 {S}에 있어요. {E}의 별자리는 {r}.',
+  ],
   alike: [
-    'Why: the {J} was in {m} sign for you both.',
-    '근거: {J|은} 두 분 다 {m} 별자리에 있었어요.',
+    'Why: {A}’s {X}, {x}, is in {S}, {B}’s in {T}. {E} signs {r}.',
+    '근거: {x} {X|이} {A}은 {S}, {B}은 {T}에 있어요. {E}의 별자리는 {r}.',
   ],
   friendly: [
-    'Why: the {J} was in {m} and {o} sign, which get along.',
-    '근거: {J|은} {m} 별자리와 {o} 별자리에 있었고, 둘은 서로 잘 맞아요.',
+    'Why: {A}’s {X}, {x}, is in {S}, {B}’s in {T}. {E} and {F} signs get along.',
+    '근거: {x} {X|이} {A}은 {S}, {B}은 {T}에 있어요. {E|과} {F}의 별자리는 서로 잘 맞아요.',
   ],
   /** The headline has just told how these two days meet. The same fact is not told twice. */
   daysAgain: [
@@ -1025,64 +1144,101 @@ export const WHY_EASY = {
   ],
 } as const satisfies Record<string, Row>
 
-/** Second half. {K} is the planet of the part that takes work, {S} the one who goes sometimes. */
+/** {G} goes first, {W} waits. */
 export const WHY_WORK = {
   planet: [
-    '{A}’s {K} was in {m} sign, {B}’s in {o} one.',
-    '{K|은} {A} 쪽이 {m} 별자리, {B} 쪽이 {o} 별자리에 있었어요.',
+    'Why: {A}’s {X}, {x}, is in {S}, {B}’s in {T}. {E} signs {r}, {F} signs {s}.',
+    '근거: {x} {X|이} {A}은 {S}, {B}은 {T}에 있어요. {E}의 별자리는 {r}, {F}의 별자리는 {s}.',
   ],
   bothGo: [
-    'The planet of drive was in a quick sign for both.',
-    '밀고 나가는 별은 두 분 다 빠른 별자리에 있었어요.',
+    'Why: Mars is in a quick sign for both of you.',
+    '근거: 화성이 두 분 다 빠른 별자리에 있어요.',
   ],
   bothWait: [
-    'The planet of drive was in a slow sign for both.',
-    '밀고 나가는 별은 두 분 다 느린 별자리에 있었어요.',
+    'Why: Mars is in a slow sign for both of you.',
+    '근거: 화성이 두 분 다 느린 별자리에 있어요.',
   ],
   bothHalf: [
-    'Each of you has one thing that says go and one that says wait.',
-    '두 분 다 가자는 것과 기다리자는 것이 하나씩 있어요.',
+    'Why: each of you is half quick, half slow, by Mars and by the birth day.',
+    '근거: 화성과 태어난 날로 보면, 두 분 다 반은 빠르고 반은 느려요.',
   ],
   quickSign: [
-    'The planet of drive was in a quick sign for {G}, a slow one for {W}.',
-    '밀고 나가는 별은 {G}만 빠른 별자리에 있었어요.',
+    'Why: Mars is in a quick sign for {G} and in a slow one for {W}.',
+    '근거: 화성이 {G}은 빠른 별자리, {W}은 느린 별자리에 있어요.',
   ],
   bigDay: [
-    'In saju {G}’s birth day is a big one, {W}’s a small one.',
-    '사주에서 {G}의 태어난 날은 큰 날, {W}의 태어난 날은 작은 날이에요.',
+    'Why: in saju {G} was born on a big day, {P}, and {W} on a small one, {Q}.',
+    '근거: 사주에서 {G}이 태어난 날은 큰 날({P}), {W}이 태어난 날은 작은 날({Q})이에요.',
   ],
 } as const satisfies Record<string, Row>
 
-export const HOW_EASY = {
-  /** {n} is what the planet stands for, {X} its name, {S} and {T} the signs of {A} and {B}. */
-  same: ['{n} ({X}): {S} for both of you.', '{n}({X}): 두 분 다 {S}.'],
-  kind: [
-    '{n} ({X}): {S} for {A}, {T} for {B}, both {e} signs.',
-    '{n}({X}): {A}은 {S}, {B}은 {T}, 둘 다 {e}의 별자리.',
+/** That Venus of the one and Mars of the other speak of attraction is an old rule. */
+export const WHY_ATTRACTION: Readonly<Record<Attraction, Row>> = {
+  both: [
+    'Why: what {A} likes (Venus) fits how {B} flirts (Mars), and the other way round.',
+    '근거: {A}이 끌리는 것(금성)과 {B}이 다가가는 방식(화성)이 잘 맞아요. 반대쪽도 그렇고요.',
   ],
-  two: [
-    '{n} ({X}): {S}, {e} sign, for {A}, and {T}, {f} sign, for {B}.',
-    '{n}({X}): {A}은 {e}의 별자리 {S}, {B}은 {f}의 별자리 {T}.',
+  one: [
+    'Why: what {V} likes (Venus) fits how {M} flirts (Mars), but not the other way round.',
+    '근거: {V}이 끌리는 것(금성)과 {M}이 다가가는 방식(화성)이 잘 맞아요. 반대쪽은 아니고요.',
   ],
-  days: [
-    'In saju {A}’s birth day is {P} and {B}’s is {Q}. How two days meet is an old rule.',
-    '사주에서 {A}의 태어난 날은 {P}, {B}은 {Q|이에요}. 두 날이 어떻게 만나는지는 오래된 규칙이에요.',
+  slow: [
+    'Why: what each of you likes (Venus) and how the other one flirts (Mars) don’t match right away.',
+    '근거: 한쪽이 끌리는 것(금성)과 다른 쪽이 다가가는 방식(화성)이 처음부터 맞지는 않아요. 두 분 다 그래요.',
   ],
-  daysSame: [
-    'In saju both birth days are {P}. How two days meet is an old rule.',
-    '사주에서 두 분의 태어난 날은 둘 다 {P|이에요}. 두 날이 어떻게 만나는지는 오래된 규칙이에요.',
-  ],
-  /** Fire and air, earth and water: that these get along and the others don't is old. */
-  rule: [
-    'What each kind of sign is like, and which kinds get along, are old rules. The scenes are ours.',
-    '별자리 종류마다 어떤지, 어떤 종류끼리 잘 맞는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
-  ],
-  scene: ['The scene is ours.', '장면은 저희가 썼어요.'],
-} as const satisfies Record<string, Row>
+}
+export const HOW_ATTRACTION: Row = [
+  'Venus is in {S} for {A} and in {T} for {B}. Mars is in {U} for {A} and in {V} for {B}. Fire and air signs get along, and so do earth and water signs.',
+  '금성은 {A} 쪽이 {S}, {B} 쪽이 {T}예요. 화성은 {A} 쪽이 {U}, {B} 쪽이 {V}예요. 불과 공기, 흙과 물의 별자리는 서로 잘 맞아요.',
+]
 
-/** "Messages (Mercury): ..." */
-export const PLANET_TOPIC: Readonly<Record<Everyday, Row>> = {
-  Mercury: ['Messages', '연락'],
-  Venus: ['Affection', '애정'],
-  Mars: ['Temper', '욱하는 마음'],
+/** "the planet of messages" */
+export const PLANET_JOB: Readonly<Record<Everyday, Row>> = {
+  Mercury: ['the planet of messages', '연락의 별'],
+  Venus: ['the planet of affection', '애정의 별'],
+  Mars: ['the planet of temper', '욱하는 마음의 별'],
+}
+
+/**
+ * What the four kinds of signs do with a planet, after "Fire signs ...". One fixed wording each,
+ * whether it makes things easy or hard. mid and end are the Korean endings in the middle and at the
+ * end of the sentence.
+ */
+export const KIND_RULE: Readonly<
+  Record<Everyday, Readonly<Record<SkyElement, { en: string; mid: string; end: string }>>>
+> = {
+  Mercury: {
+    fire: { en: 'say it right away', mid: '바로 말하고', end: '바로 말해요' },
+    earth: { en: 'take one thing at a time', mid: '하나씩 말하고', end: '하나씩 말해요' },
+    air: {
+      en: 'say whatever comes to mind',
+      mid: '생각나는 대로 다 말하고',
+      end: '생각나는 대로 다 말해요',
+    },
+    water: { en: 'say only half of it', mid: '반만 말하고', end: '반만 말해요' },
+  },
+  Venus: {
+    fire: { en: 'show it loudly', mid: '크게 표현하고', end: '크게 표현해요' },
+    earth: { en: 'show it by doing', mid: '행동으로 보여 주고', end: '행동으로 보여 줘요' },
+    air: { en: 'put it in words', mid: '말로 표현하고', end: '말로 표현해요' },
+    water: { en: 'show it quietly', mid: '조용히 표현하고', end: '조용히 표현해요' },
+  },
+  Mars: {
+    fire: {
+      en: 'blow up and forget it',
+      mid: '확 끓었다가 금방 잊고',
+      end: '확 끓었다가 금방 잊어요',
+    },
+    earth: {
+      en: 'stay calm and take their time',
+      mid: '차분하게 시간을 두고',
+      end: '차분하게 시간을 둬요',
+    },
+    air: { en: 'keep talking', mid: '끝까지 말로 풀려 하고', end: '끝까지 말로 풀려고 해요' },
+    water: {
+      en: 'feel every word',
+      mid: '말 한마디도 크게 느끼고',
+      end: '말 한마디도 크게 느껴요',
+    },
+  },
 }

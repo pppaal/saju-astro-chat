@@ -51,6 +51,7 @@ function whyGood(couple: Couple, days: DayLetters[], allGood: boolean): Why {
 /** A Friday to ask for, because the message says Friday, and one day instead of it. */
 export function writeDaysToAsk(couple: Couple, days: DayForTwo[]): DateGroup | null {
   if (!days.length) return null
+  const firstOther = days.find(({ date }) => weekdayOf(date) !== FRIDAY)
   return {
     title: bi(DATES_TITLE.ask),
     items: days.map(({ date }) => ({
@@ -60,7 +61,9 @@ export function writeDaysToAsk(couple: Couple, days: DayForTwo[]): DateGroup | n
       text:
         weekdayOf(date) === FRIDAY
           ? bi(ASK_DAY.friday)
-          : fill(ASK_DAY.other, { D: weekdayName(date) }),
+          : fill(date === firstOther?.date ? ASK_DAY.other : ASK_DAY.otherToo, {
+              D: weekdayName(date),
+            }),
     })),
     why: whyGood(
       couple,

@@ -41,8 +41,8 @@ export const NOTES: Readonly<Record<Sign, readonly Note[]>> = {
       couple: ['Got the good bread. Come hungry.', '맛있는 빵 사 놨어. 배고픈 채로 와.'],
       married: ['Got the good bread. Come home hungry.', '맛있는 빵 사 놨어. 배고픈 채로 들어와.'],
       friends: [
-        'Found the place with the good fries. Thursday?',
-        '감자튀김 맛있는 집 찾았어. 목요일 어때?',
+        'Found the place with the good fries. Hungry?',
+        '감자튀김 맛있는 집 찾았어. 배고파?',
       ],
     },
     {
@@ -162,8 +162,8 @@ export const NOTES: Readonly<Record<Sign, readonly Note[]>> = {
     { couple: ['You first. How was it?', '너부터 말해. 어땠어?'] },
     {
       couple: [
-        'The table’s set. It’s only Tuesday, I know.',
-        '상 다 차려 놨어. 그냥 화요일인 거 알아.',
+        'The table’s set. No, it’s nobody’s birthday.',
+        '상 다 차려 놨어. 아니, 누구 생일 아니야.',
       ],
     },
   ],
@@ -188,7 +188,7 @@ export const NOTES: Readonly<Record<Sign, readonly Note[]>> = {
   ],
   Sagittarius: [
     {
-      couple: ['Keep Saturday free. I’m not saying why.', '토요일 비워 둬. 이유는 비밀.'],
+      couple: ['Don’t make plans yet. I’m not saying why.', '아직 약속 잡지 마. 이유는 비밀.'],
       friends: [
         'Road trip. Say yes first, ask later.',
         '여행 가자. 일단 간다고 하고, 질문은 나중에.',
@@ -197,8 +197,8 @@ export const NOTES: Readonly<Record<Sign, readonly Note[]>> = {
     },
     {
       couple: [
-        'Found a town neither of us can pronounce. Saturday?',
-        '이름도 못 읽는 동네를 찾았어. 토요일 어때?',
+        'Found a town neither of us can pronounce. Coming?',
+        '이름도 못 읽는 동네를 찾았어. 갈래?',
       ],
       young: [
         'Found a game nobody else knows. Want to try it?',

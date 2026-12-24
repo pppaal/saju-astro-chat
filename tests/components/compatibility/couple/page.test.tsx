@@ -444,15 +444,16 @@ describe('the report', () => {
   })
 })
 
-describe('what is easy, what takes work and what wins each of the two over', () => {
+describe('the pull, what is easy, what takes work and what wins each of the two over', () => {
   const [aboutEthan, aboutMaya] = DATING.pulls!
 
-  it('stands right after the headline, the easy half first', async () => {
+  it('stands right after the headline, the hard one last, each with its own reason', async () => {
     const { container } = await read()
-    const { easy, work } = DATING.inShort!
+    const { pull, easy, work } = DATING.inShort!
     const text = container.textContent!
-    const places = [DATING.lead, easy, work!, DATING.week[0]].map((line) =>
-      text.indexOf(line.text.en)
+    const said = [pull!, easy, work!].flatMap((line) => [line.title, line.text, line.why.text])
+    const places = [DATING.lead.text, ...said, DATING.week[0].text].map(({ en }) =>
+      text.indexOf(en)
     )
     expect(places).not.toContain(-1)
     expect(places).toEqual([...places].sort((a, b) => a - b))

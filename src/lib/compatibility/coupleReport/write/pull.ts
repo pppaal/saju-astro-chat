@@ -5,13 +5,14 @@
 import { sibseongFor } from '../../sajuSynastryData'
 import { ANIMAL_NAME } from '../facts/letters'
 import { seatLetter, type PersonFacts } from '../facts/person'
-import { turnOfPerson } from '../labels'
-import { bi, fill, fillPart, joined, withArticle } from '../text/fill'
+import { turnAmong, turnOfPerson } from '../labels'
+import { bi, fill, fillPart, withArticle } from '../text/fill'
 import { NOTES } from '../text/notes'
-import { GETS, HOW_PULL, KEEPS, LIKING_GLOSS, NO_VENUS, WHY_PULL, type Seat } from '../text/pull'
+import { GETS, HOW_PULL, KEEPS, NO_VENUS, WHY_PULL, type Seat } from '../text/pull'
+import { SIGN_GLOSS } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import type { Pull, Who } from '../types'
-import { hold, versionFor, type Couple } from './couple'
+import { hold, otherOf, versionFor, type Couple } from './couple'
 
 /** What stands on the cards, and who likes to be left alone there. */
 export interface Pulls {
@@ -25,19 +26,19 @@ function pickOf<T>(rows: readonly T[], from: number, may: (row: T, index: number
   return order.find((index) => may(rows[index], index)) ?? from
 }
 
-const seatOf = (person: PersonFacts) => sibseongFor(person.day.stem, seatLetter(person)) as Seat
+const seatOf = (day: PersonFacts['day']) => sibseongFor(day.stem, seatLetter({ day })) as Seat
 
 /** Null for friends, family, a crush and everybody under 18. `hopes`: who wants to be asked. */
 export function writePulls(couple: Couple, hopes: readonly Who[]): Pulls | null {
   if (couple.form !== 'couple' || couple.under18) return null
   const quiet: Who[] = []
   const venus = couple.people.map((person) => person.sky.Venus)
-  const seats = couple.people.map(seatOf)
+  const seats = couple.people.map(({ day }) => seatOf(day))
   const taken: { gets?: number; keeps?: number } = {}
 
   const card = (who: Who): Pull => {
     const person = couple.people[who]
-    const names = hold(couple, { N: who })
+    const names = hold(couple, { N: who, O: otherOf(who) })
     const sure = venus[who].signSure
     const { sign } = venus[who]
     const seat = KEEPS[seats[who]]
@@ -56,7 +57,7 @@ export function writePulls(couple: Couple, hopes: readonly Who[]): Pulls | null 
     )
     const j = pickOf(
       seat.scenes,
-      turnOfPerson(person, seat.scenes.length, 12),
+      turnAmong(person.day, seatOf) % seat.scenes.length,
       (row, index) => fits(row) && !(sameSeat && index === taken.keeps)
     )
     if (who === 0) Object.assign(taken, { gets: i, keeps: j })
@@ -68,24 +69,30 @@ export function writePulls(couple: Couple, hopes: readonly Who[]): Pulls | null 
     const holes = {
       ...names,
       S: bi(SIGN_NAME[sign]),
-      g: bi(LIKING_GLOSS[sign]),
-      s: fillPart(seat.says[j], names),
-      t: bi(seat.oldName),
+      g: bi(SIGN_GLOSS[sign]),
+      s: fillPart(seat.says, names),
       X: animal,
       x: withArticle(animal),
     }
+    const whyRow = !sure
+      ? 'seat'
+      : sameSeat
+        ? sameSign
+          ? 'alsoBoth'
+          : 'alsoSeat'
+        : sameSign
+          ? 'bothAgain'
+          : 'both'
     return {
       who,
       gets: sure ? { id: `pull.gets.${sign}.${i}`, text: fill(GETS[sign][i].line, names) } : null,
       missing: sure ? null : fill(NO_VENUS[person.timeKnown ? 'city' : 'time'], names),
       keeps: { id: `pull.keeps.${seats[who]}.${j}`, text: fill(keep.line, names) },
       why: {
-        text: fill(WHY_PULL[sameSign ? 'bothAgain' : sure ? 'both' : 'seat'], holes),
+        text: fill(WHY_PULL[whyRow], holes),
         from: sure ? 'both' : 'saju',
         ours: false,
-        how: sure
-          ? joined(fill(HOW_PULL.venus, holes), fill(HOW_PULL.seat, holes))
-          : fill(HOW_PULL.seatOnly, holes),
+        how: fill(HOW_PULL, holes),
       },
       note: bi(
         sure

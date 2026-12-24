@@ -12,6 +12,7 @@ import type {
   Who,
   Why,
 } from '@/lib/compatibility/coupleReport/types'
+import { linesOf } from './texts'
 
 type Language = keyof Bi
 
@@ -52,8 +53,9 @@ export function renderReport(report: CoupleReport, language: Language): string {
   const { inShort, pulls } = report
   if (inShort) {
     heading(HEADINGS.inShort)
-    const short = [inShort.easy, ...(inShort.work ? [inShort.work] : [])]
-    add(...short.map(({ title, text }) => `${t(title)}. ${t(text)}`), why(inShort.why))
+    for (const { title, text, why: reason } of linesOf(inShort)) {
+      add(`${t(title)}. ${t(text)}`, why(reason))
+    }
   }
   if (pulls) {
     heading(HEADINGS.pulls)

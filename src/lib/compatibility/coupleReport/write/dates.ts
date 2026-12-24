@@ -86,18 +86,19 @@ export function writeDates(couple: Couple, marked: MarkedDays): SharedDates {
   const opening = writeOpening(couple)
   const { pickUps } = writeWeek(couple, opening, writeGives(couple, opening))
   const proposed = new Proposed()
-  const { days, anyGood } = writeDayList(couple, marked, pickUps, proposed)
+  const { days, good } = writeDayList(couple, marked, pickUps, proposed)
   const together = writeTogether(couple, today)
   return {
     from,
     to,
     days,
     good: null,
-    none: anyGood ? null : none,
+    none: good.length ? null : none,
     months: writeMonths(
       couple,
       pickMonths(couple.people[0], couple.people[1], { today, timeZone }),
-      proposed
+      proposed,
+      good.filter(({ goodForBoth }) => goodForBoth).map(({ date }) => date)
     ),
     ...(together && { together }),
   }

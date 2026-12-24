@@ -16,7 +16,7 @@ import {
 import { DAY_KIND, GIVE_BY_DAY, GIVE_BY_DAY_BESIDE, type DayKind } from '../text/giveDays'
 import { PICTURE_THING } from '../text/pictures'
 import { WHY_GIVES, WHY_MEETING } from '../text/why'
-import { PLANET_GLOSS, PLANET_NAME, SKY_ELEMENT } from '../text/words'
+import { ELEMENT_GLOSS, NUMBER_WORDS, PLANET_GLOSS, PLANET_NAME, SKY_ELEMENT } from '../text/words'
 import type { Line, Who, Why } from '../types'
 import { actorOfFact, againstOthers, fitsDecides } from './acts'
 import { hold, otherOf, versionFor, type Couple } from './couple'
@@ -40,15 +40,6 @@ const ELEMENT_OF_LACK: Readonly<Record<string, SajuElement>> = {
   earth: '토',
   metal: '금',
   water: '수',
-}
-
-const COUNT: Readonly<Record<number, Row>> = {
-  3: ['three', '3'],
-  4: ['four', '4'],
-  5: ['five', '5'],
-  6: ['six', '6'],
-  7: ['seven', '7'],
-  8: ['eight', '8'],
 }
 
 /** The opening already said this, so it is no news as a gift. */
@@ -110,10 +101,11 @@ function whyGives(couple: Couple, give: Give, giver: Who): Why {
       return reason(WHY_MEETING[exact], holes, 'sky')
     }
     case 'lack': {
-      const C = bi(COUNT[give.count])
+      const C = NUMBER_WORDS[give.count]
       if (give.from === 'saju') {
-        const E = ELEMENT_NAME[ELEMENT_OF_LACK[give.what]]
-        return reason(WHY_GIVES.lackSaju, { ...names, C, E }, 'saju')
+        const element = ELEMENT_OF_LACK[give.what]
+        const [E, g] = [ELEMENT_NAME[element], bi(ELEMENT_GLOSS[element])]
+        return reason(WHY_GIVES.lackSaju, { ...names, C, E, g }, 'saju')
       }
       const { name, gloss } = SKY_ELEMENT[give.what as SkyElement]
       return reason(WHY_GIVES.lackSky, { ...names, C, E: bi(name), g: bi(gloss) }, 'sky')
@@ -125,8 +117,10 @@ function whyGives(couple: Couple, give: Give, giver: Who): Why {
       const P = bi(PICTURE_THING[me.picture])
       return reason(row, { ...names, P, Q: PICTURE_NAME[me.picture] }, 'saju')
     }
-    case 'helpful':
-      return reason(WHY_GIVES.helpful, { ...names, E: ELEMENT_NAME[give.element] }, 'saju')
+    case 'helpful': {
+      const E = ELEMENT_NAME[give.element]
+      return reason(WHY_GIVES.helpful, { ...names, E, e: withArticle(E) }, 'saju')
+    }
     case 'day': {
       const [kind] = GIVE_BY_DAY[give.day]
       const { en, ko } = ANIMAL_NAME[me.animal]

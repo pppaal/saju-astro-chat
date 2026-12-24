@@ -1,5 +1,12 @@
 /** Every text of a finished report, with the part it stands in. */
-import type { Bi, CoupleReport, SharedDates, Why } from '@/lib/compatibility/coupleReport/types'
+import type {
+  Bi,
+  CoupleReport,
+  InShort,
+  InShortLine,
+  SharedDates,
+  Why,
+} from '@/lib/compatibility/coupleReport/types'
 
 export interface ReportText {
   part: string
@@ -11,6 +18,10 @@ const whyOf = (part: string, why: Why): ReportText[] => [
   ...(why.odds ? [{ part: `${part}.odds`, text: why.odds.text }] : []),
   ...(why.how ? [{ part: `${part}.how`, text: why.how }] : []),
 ]
+
+/** The pull, what is easy and what takes work, as far as the page has them. */
+export const linesOf = ({ pull, easy, work }: InShort): InShortLine[] =>
+  [pull, easy, work].filter((line) => line !== null)
 
 /**
  * What the visitor reads from top to bottom, without buttons, messages and the folded part. Of the
@@ -29,11 +40,11 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
     ]),
     ...(inShort
       ? [
-          ...[inShort.easy, ...(inShort.work ? [inShort.work] : [])].flatMap(({ title, text }) => [
+          ...linesOf(inShort).flatMap(({ title, text, why }) => [
             { part: 'inShort.title', text: title },
             { part: 'inShort', text },
+            ...whyOf('inShort', why),
           ]),
-          ...whyOf('inShort', inShort.why),
         ]
       : []),
     ...(pulls ?? []).flatMap(({ who, gets, missing, keeps, why, note }) => [

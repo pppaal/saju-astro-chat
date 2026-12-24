@@ -17,9 +17,16 @@ const KINDS: readonly Kind[] = [
   NONE,
 ]
 
+/** Every day of a stretch. */
+export function daysFrom({ from, to }: { from: string; to: string }): string[] {
+  const days = [from]
+  while (days[days.length - 1] < to) days.push(plusDays(days[days.length - 1], 1))
+  return days
+}
+
 export function madeUpMarks(next: () => number, from: string, to: string): DaysOf {
   const days = new Map<string, DayFor>()
-  for (let date = from; date <= to; date = plusDays(date, 1)) {
+  for (const date of daysFrom({ from, to })) {
     const kind = KINDS[Math.floor(next() * KINDS.length)]
     days.set(date, { ...kind, score: Math.round(next() * 100) })
   }

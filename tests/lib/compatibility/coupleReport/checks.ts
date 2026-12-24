@@ -146,7 +146,23 @@ export function untrueReasons(couple: Couple, texts: ReportText[]): string[] {
         }
       }
     }
-    // "in a quick sign for Alma and in a slow one for Bruno"
+    // "Alma’s Venus, the planet of affection, is in Leo, ... Bruno’s is in Aries"
+    planet = null
+    for (const [found, name, named, sign] of en.matchAll(
+      new RegExp(
+        `(${names}|[Yy]our?)(?:’s)? (?:(Mercury|Venus|Mars)(?:, the planet of [^,]+,)? )?` +
+          `(?:is )?in (${SIGNS.join('|')})\\b`,
+        'g'
+      )
+    )) {
+      if (named) planet = named as Planet
+      if (!planet) bad(`no planet before "${found}"`)
+      else {
+        const { sky } = /^your?$/i.test(name) ? couple.people[couple.you ?? 0] : who(name)
+        if (!sky[planet].signSure || sky[planet].sign !== sign) bad(`${planet} in ${sign}`)
+      }
+    }
+    // "Mars is in a quick sign for Alma and in a slow one for Bruno"
     for (const [, speed, of] of en.matchAll(
       new RegExp(`in a (quick|slow) (?:sign|one) for (${names}|both of you)`, 'g')
     )) {

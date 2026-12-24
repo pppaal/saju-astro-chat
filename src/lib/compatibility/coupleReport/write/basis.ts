@@ -88,7 +88,7 @@ function writeRules(couple: Couple, { lead, alsoRare, week, pairName }: Written)
   const counted = odds.some((number) => number?.how === 'counted')
   const crush = couple.form === 'crush'
   return [
-    OUR_RULES.planets,
+    OUR_RULES.scenes,
     topics.has('clocks') && OUR_RULES.hours,
     topics.has('start') && OUR_RULES.start,
     topics.has('money') && OUR_RULES.money,

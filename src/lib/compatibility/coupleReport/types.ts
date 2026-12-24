@@ -116,7 +116,7 @@ export interface Why {
   text: Bi
   /** saju: letters of the birth date. sky: planets. both: one of each. */
   from: 'saju' | 'sky' | 'both'
-  /** True when the reading is ours and in no old book. Then `how` says so. */
+  /** True when the reading is ours and in no old book. `basis.ourRules` says so, once. */
   ours: boolean
   /** One tap away, under "How we know": the names of the planets, signs and days, and whose rule it is. */
   how?: Bi
@@ -237,11 +237,14 @@ export interface PairName {
  * everything else, because it is what people want to know first.
  */
 export interface InShort {
+  /**
+   * How the two pull each other. Null for friends, family, everybody under 18, and when a sign of
+   * Venus or Mars is not sure.
+   */
+  pull: InShortLine | null
   easy: InShortLine
   /** Null when nothing we can compute says so. Then the page leaves it out. */
   work: InShortLine | null
-  /** One reason for both, first for the easy one. */
-  why: Why
 }
 
 export interface InShortLine {
@@ -250,6 +253,7 @@ export interface InShortLine {
   /** "Easy: talking" */
   title: Bi
   text: Bi
+  why: Why
 }
 
 /** What one person likes. Never what the other one does, feels or looks like. */
@@ -411,7 +415,7 @@ export interface SharePicture {
   why: Bi
   /**
    * For the picture under the argument, which never carries a name: of the two pairs of sentences
-   * the shorter one. Null for a crush, under 18 and without an argument.
+   * the one that needs no explanation. Null for a crush, under 18 and without an argument.
    */
   argument: ArgumentTurn | null
 }

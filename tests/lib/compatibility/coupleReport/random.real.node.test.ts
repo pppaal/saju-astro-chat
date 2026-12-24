@@ -19,7 +19,8 @@ import type {
   SharedDates,
   Why,
 } from '@/lib/compatibility/coupleReport/types'
-import { OWN_RULE } from '@/lib/compatibility/coupleReport/text/why'
+import { OUR_RULES } from '@/lib/compatibility/coupleReport/text/fixed'
+import { CLEAR_TO_STRANGERS } from '@/lib/compatibility/coupleReport/text/argue'
 import { readCouple, type Couple } from '@/lib/compatibility/coupleReport/write/couple'
 import { writeDates } from '@/lib/compatibility/coupleReport/write/dates'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
@@ -122,8 +123,8 @@ describeRealEphemeris('five hundred reports', () => {
     expect(everywhere(({ input, report }) => notTrueAllDay(input, report), open)).toEqual([])
   })
 
-  it('say one tap away which readings are our own, and never in the line itself', () => {
-    const own = /our (own )?rule|저희(가 만든)? 규칙/i
+  it('say which readings are our own once, at the end, and never under a line', () => {
+    const own = /\bours\b|our (own )?rule|저희(가 만든)? 규칙|저희가 (읽|정)/i
     const reasons: Why[] = []
     const collect = (part: unknown): void => {
       if (!part || typeof part !== 'object') return
@@ -132,13 +133,13 @@ describeRealEphemeris('five hundred reports', () => {
     }
     for (const { report, dates } of made) collect([report, dates])
     expect(reasons.some(({ ours }) => ours)).toBe(true)
-    for (const { text, how, ours } of reasons) {
-      expect([text.en, text.ko].filter((line) => own.test(line))).toEqual([])
-      expect({ text: text.en, says: how?.en.includes(OWN_RULE[0]) ?? false }).toEqual({
-        text: text.en,
-        says: ours,
-      })
-      expect(how?.ko.includes(OWN_RULE[1]) ?? false).toBe(ours)
+    const lines = reasons.flatMap(({ text, how }) => [text.en, text.ko, how?.en, how?.ko])
+    expect(lines.filter((line) => line && own.test(line))).toEqual([])
+    for (const { report } of made) {
+      const [en, ko] = OUR_RULES.scenes
+      expect(report.basis.ourRules.filter((rule) => rule.en === en && rule.ko === ko)).toHaveLength(
+        1
+      )
     }
   })
 
@@ -191,17 +192,22 @@ describeRealEphemeris('five hundred reports', () => {
     expect(everywhere(names, of('a crush'))).toEqual([])
   })
 
-  it('have the shorter half of the argument as a picture, and never a name or a digit on it', () => {
+  it('have the clearer half of the argument as a picture, and never a name or a digit on it', () => {
     const letters = ({ says, hears }: { says: Bi; hears: Bi }) => says.en.length + hears.en.length
-    for (const { group, report } of made) {
+    for (const { group, couple, report } of made) {
       const { argument, picture, people, under18, week } = report
+      /** "It was a joke" needs the joke, "I’ll just do it myself" doesn't. */
+      const place = ({ speaker }: { speaker: 0 | 1 }) =>
+        CLEAR_TO_STRANGERS.indexOf(couple.people[speaker].sky.Mars.sign)
       const shown = picture.argument
       if (!argument || under18) {
         expect(shown, group).toBeNull()
         continue
       }
       expect(argument.turns).toContainEqual(shown)
-      expect(letters(shown!)).toBe(Math.min(...argument.turns.map(letters)))
+      const clear = argument.turns.map(place)
+      const best = argument.turns.filter((turn) => place(turn) === Math.min(...clear))
+      expect(letters(shown!)).toBe(Math.min(...best.map(letters)))
       const { says, hears } = shown!
       const words = [says.en, says.ko, hears.en, hears.ko].join(' ')
       expect(words).not.toMatch(/\d/)

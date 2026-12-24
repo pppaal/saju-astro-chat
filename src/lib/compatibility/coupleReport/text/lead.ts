@@ -120,8 +120,8 @@ const SHARED_LEADS: Readonly<Record<SharedFact, LeadRows>> = {
   'helper-each': {
     lines: [
       [
-        'When {A} is stuck, {B} picks up. It works the other way, too.',
-        '{A}이 곤란할 때 {B}이 전화를 받아요. 거꾸로도 그래요.',
+        '{A} is locked out. {B} has the spare key. Last week it was {B}.',
+        '{A}은 열쇠를 두고 나왔어요. 여분은 {B}에게 있고요. 지난주엔 {B}이 그랬어요.',
       ],
       [
         '{A} forgot to pack a lunch. {B} already packed two.',
@@ -131,21 +131,29 @@ const SHARED_LEADS: Readonly<Record<SharedFact, LeadRows>> = {
         '{A}’s phone is at two percent. {B} is holding out the charger.',
         '{A}의 휴대폰이 2퍼센트예요. {B}은 벌써 충전기를 내밀고 있어요.',
       ],
+      [
+        '{A} can’t find the glasses. {B} says, “On your head.” Tomorrow it’s {B}.',
+        '{A}이 안경을 찾아요. {B}은 “머리 위에 있어” 해요. 내일은 {B} 차례고요.',
+      ],
     ],
   },
   'most-helpful-each': {
     lines: [
       [
-        '{A} finds the keys faster when {B} is in the room. Works both ways.',
-        '{B}이 곁에 있으면 {A}은 열쇠를 더 빨리 찾아요. 거꾸로도 그래요.',
+        '{A} calls {B} for help. {B} says, “Funny, I was about to call you.”',
+        '{A}이 도와 달라고 전화하면, {B}은 “마침 나도 걸려던 참이야” 해요.',
       ],
       [
-        '{A} gets through the boring errand when {B} comes along. Works both ways.',
-        '{B}이 따라가 주면 {A}은 귀찮은 볼일도 금방 끝내요. 거꾸로도 그래요.',
+        '{A} never has a pen. {B} has four. With chargers it’s the other way around.',
+        '{A}에게는 늘 펜이 없고, {B}에게는 네 개나 있어요. 충전기는 그 반대고요.',
       ],
       [
-        '{A} has easier weeks with {B} around. So does {B} with {A}.',
-        '{B}이 곁에 있는 주에는 {A}이 한결 수월해요. 거꾸로도 그래요.',
+        'Alone, {A} eats cereal for dinner. So does {B}. Together there’s a salad.',
+        '혼자면 {A}은 저녁에 시리얼을 먹어요. {B}도 그래요. 둘이 있으면 샐러드가 생겨요.',
+      ],
+      [
+        '{A} has the tickets. {B} has the address. Alone, neither one gets there.',
+        '표는 {A}에게, 주소는 {B}에게 있어요. 혼자서는 둘 다 못 가요.',
       ],
     ],
   },
@@ -156,8 +164,12 @@ const SHARED_LEADS: Readonly<Record<SharedFact, LeadRows>> = {
         '큰일을 앞두면 {A}은 {B}에게 먼저 전화해요. {B}은 {A}에게 하고요.',
       ],
       [
-        'Ten minutes with {B} and {A} has a plan again. Works both ways.',
-        '{B}과 십 분만 얘기하면 {A}에게 다시 계획이 생겨요. 거꾸로도 그래요.',
+        '{A} says, “I give up.” {B} says, “Eat something first.” Tomorrow it’s {B}.',
+        '{A}이 “나 포기할래” 하면, {B}은 “일단 뭐 좀 먹어” 해요. 내일은 {B} 차례예요.',
+      ],
+      [
+        '{A} panics on Mondays, {B} on Thursdays. The other one puts the kettle on.',
+        '{A}은 월요일에, {B}은 목요일에 허둥대요. 그럴 때 찻물은 상대가 올려요.',
       ],
       [
         '{A} stops pacing when {B} walks in. It works the other way, too.',
@@ -168,8 +180,8 @@ const SHARED_LEADS: Readonly<Record<SharedFact, LeadRows>> = {
   'missing-each': {
     lines: [
       [
-        'Put {A}’s toolbox next to {B}’s and nothing is missing.',
-        '{A}의 공구함 옆에 {B}의 공구함을 놓으면 빠진 게 없어요.',
+        '{A} makes the phone calls. {B} catches the spiders. Neither would ever trade.',
+        '전화는 {A}이 하고, 거미는 {B}이 잡아요. 바꾸자는 말은 아무도 안 해요.',
       ],
       [
         'What {A} can’t stand doing, {B} does for fun. It works both ways.',
@@ -179,13 +191,17 @@ const SHARED_LEADS: Readonly<Record<SharedFact, LeadRows>> = {
         '{A} and {B} could open a diner. Each one hates the other one’s job.',
         '{A}과 {B}은 식당을 차려도 되겠어요. 서로 하기 싫은 일이 반대거든요.',
       ],
+      [
+        '{A} reads the map. {B} asks a stranger. You get there either way.',
+        '{A}은 지도를 보고, {B}은 길을 물어봐요. 어느 쪽이든 도착은 해요.',
+      ],
     ],
   },
   'missing-sky-each': {
     lines: [
       [
-        '{A} has what {B} forgot to pack. {B} has what {A} forgot.',
-        '{A}의 가방에는 {B}이 깜빡한 것이, {B}의 가방에는 {A}이 깜빡한 것이 있어요.',
+        '{A} packs too much. {B} packs nothing. Together it’s exactly one suitcase.',
+        '{A}은 짐을 너무 많이 싸고, {B}은 아예 안 싸요. 합치면 딱 가방 하나예요.',
       ],
       [
         '{A} brings the tent. {B} brings the poles. Neither one checked.',
@@ -195,10 +211,18 @@ const SHARED_LEADS: Readonly<Record<SharedFact, LeadRows>> = {
         '{A} remembers the tickets, {B} the snacks. Together that’s one organized person.',
         '{A}은 표를, {B}은 간식을 챙겨요. 둘을 합치면 꼼꼼한 한 사람이 돼요.',
       ],
+      [
+        '{A} has what {B} forgot to pack. {B} has what {A} forgot.',
+        '{A}의 가방에는 {B}이 깜빡한 것이, {B}의 가방에는 {A}이 깜빡한 것이 있어요.',
+      ],
     ],
   },
   'sun-moon-signs': {
     lines: [
+      [
+        '{A} had a bad day. {B} brought soup. Next week they trade.',
+        '{A}이 힘든 날엔 {B}이 국을 가져와요. 다음번엔 {A}이 가져가고요.',
+      ],
       [
         '{A} is what {B} needs on a bad day. It works the other way, too.',
         '힘든 날 {B}에게 필요한 사람이 {A}이에요. 거꾸로도 그래요.',
@@ -298,7 +322,7 @@ const MEETING_LEADS: Readonly<Record<MeetingPair, LeadRows>> = {
   'Moon-Venus': {
     lines: [
       [
-        '{A} had a bad day. {B} already bought the ice cream.',
+        'Bad day for {A}? {B} already bought the ice cream.',
         '{A}에게 힘든 날이었어요. {B}은 벌써 아이스크림을 사 뒀어요.',
       ],
       [

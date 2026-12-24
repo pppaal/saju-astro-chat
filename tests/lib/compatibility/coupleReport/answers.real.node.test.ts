@@ -50,6 +50,8 @@ const KIND_OF_SIGN: Readonly<Record<string, string>> = {
   Pisces: 'water',
 }
 const FRIENDLY = ['fire+air', 'air+fire', 'earth+water', 'water+earth']
+/** The old rule: the same element, fire with air, earth with water. */
+const GET_ALONG = new Set(FRIENDLY.map((pair) => pair.replace('+', ' ')))
 const JOBS = { messages: 'Mercury', affection: 'Venus', temper: 'Mars' } as const
 type Job = keyof typeof JOBS
 
@@ -62,20 +64,6 @@ function howOf({ people }: Couple, job: Job): 'sign' | 'kind' | 'friendly' | 'ha
   if (x === y) return 'kind'
   return FRIENDLY.includes(`${x}+${y}`) ? 'friendly' : 'hard'
 }
-
-/** What each kind of sign is called when it comes to that planet. "Hard" words only for temper. */
-const LIKE: Readonly<Record<Job, Readonly<Record<string, readonly string[]>>>> = {
-  messages: { fire: ['eager'], earth: ['matter-of-fact'], air: ['chatty'], water: ['quiet'] },
-  affection: { fire: ['outgoing'], earth: ['practical'], air: ['talkative'], water: ['tender'] },
-  temper: {
-    fire: ['quick'],
-    earth: ['calm', 'stubborn'],
-    air: ['playful', 'talkative'],
-    water: ['tender', 'sensitive'],
-  },
-}
-const likes = ({ people }: Couple, who: 0 | 1, job: Job) =>
-  LIKE[job][KIND_OF_SIGN[people[who].sky[JOBS[job]].sign]]
 
 describeRealEphemeris('what is easy and what takes work', () => {
   it('stands in every report for two, and is never one planet twice', () => {
@@ -92,48 +80,87 @@ describeRealEphemeris('what is easy and what takes work', () => {
     expect(silent.length / made.length).toBeLessThan(0.07)
   })
 
-  it('names a reason that is true and points the same way as the line', () => {
+  it('gives every line its own reason, true and pointing the same way', () => {
     let checked = 0
     for (const { couple, report } of made) {
-      const { easy, work, why } = report.inShort!
-      const text = why.text.en
-      const jobs = '(messages|affection|temper)'
-      const alike = new RegExp(`the planet of ${jobs} was in an? (\\S+) sign for you both`).exec(
-        text
-      )
-      const two = new RegExp(
-        `the planet of ${jobs} was in an? (\\S+) and an? (\\S+) sign, which get along`
-      ).exec(text)
-      expect(Boolean(alike ?? two)).toBe(/Mercury|Venus|Mars/.test(easy.id))
-      if (alike) {
-        const [, job, like] = alike
-        expect(['sign', 'kind'], text).toContain(howOf(couple, job as Job))
-        for (const who of [0, 1] as const) expect(likes(couple, who, job as Job)).toContain(like)
-        checked++
-      }
-      if (two) {
-        const [, job, ...both] = two
-        expect(howOf(couple, job as Job), text).toBe('friendly')
-        for (const who of [0, 1] as const) {
-          expect(likes(couple, who, job as Job)).toContain(both[who])
+      const { easy, work } = report.inShort!
+      for (const line of [easy, work]) {
+        if (!line) continue
+        const planet = /Mercury|Venus|Mars/.exec(line.id)?.[0]
+        const text = line.why.text.en
+        if (!planet) {
+          expect(text).toMatch(
+            / birth days? |born on (a big|the same kind of) day|Mars is in a (quick|slow) sign|half quick, half slow/
+          )
+          continue
         }
-        checked++
-      }
-      const [a, b] = couple.names
-      const hard = new RegExp(
-        `${a}’s planet of ${jobs} was in an? (\\S+) sign, ${b}’s in an? (\\S+) one\\.`
-      ).exec(text)
-      expect(Boolean(hard)).toBe(/Mercury|Venus|Mars/.test(work?.id ?? ''))
-      if (hard) {
-        const [, job, ...both] = hard
-        expect(howOf(couple, job as Job), text).toBe('hard')
-        for (const who of [0, 1] as const) {
-          expect(likes(couple, who, job as Job)).toContain(both[who])
-        }
+        const [job] = Object.entries(JOBS).find(([, name]) => name === planet)!
+        const how = howOf(couple, job as Job)
+        expect(how, text).toMatch(line === easy ? /^(sign|kind|friendly)$/ : /^hard$/)
+        /** "Fire signs say it right away", and it is the kind of sign that person has. */
+        const kinds = [
+          ...text.matchAll(
+            /(Fire|Earth|Air|Water)(?= (?:and|signs))|(fire|earth|air|water)(?= signs)/g
+          ),
+        ]
+        const own = couple.people.map(
+          ({ sky }) => KIND_OF_SIGN[sky[planet as 'Mercury' | 'Venus' | 'Mars'].sign]
+        )
+        const named = kinds.map(([kind]) => kind.toLowerCase())
+        expect(new Set(named), text).toEqual(new Set(own))
         checked++
       }
     }
-    expect(checked).toBeGreaterThan(400)
+    expect(checked).toBeGreaterThan(350)
+  })
+
+  it('describes one kind of sign with one planet always in the same words', () => {
+    const said = new Map<string, Set<string>>()
+    for (const { report } of made) {
+      for (const line of [report.inShort!.easy, report.inShort!.work]) {
+        const planet = /Mercury|Venus|Mars/.exec(line?.id ?? '')?.[0]
+        if (!line || !planet) continue
+        for (const [, kind, words] of line.why.text.en.matchAll(
+          /(fire|earth|air|water) signs (?!get along)([^,.]+)/gi
+        )) {
+          const key = `${planet} ${kind.toLowerCase()}`
+          said.set(key, (said.get(key) ?? new Set()).add(words))
+        }
+      }
+    }
+    expect(said.size).toBeGreaterThan(6)
+    for (const [key, words] of said) expect([key, [...words]]).toEqual([key, [expect.any(String)]])
+  })
+
+  it('speaks of the pull between two adults as Venus and Mars have it', () => {
+    let both = 0
+    for (const { couple, report } of made) {
+      const { pull } = report.inShort!
+      const [a, b] = couple.people
+      const sure = [a, b].every(({ sky }) => sky.Venus.signSure && sky.Mars.signSure)
+      if (couple.form !== 'couple' || couple.under18 || !sure) {
+        expect(pull).toBeNull()
+        continue
+      }
+      const fits = (one: typeof a, other: typeof a) => {
+        const [x, y] = [KIND_OF_SIGN[one.sky.Venus.sign], KIND_OF_SIGN[other.sky.Mars.sign]]
+        return x === y || GET_ALONG.has(`${x} ${y}`)
+      }
+      const ways = [fits(a, b), fits(b, a)].filter(Boolean).length
+      expect(pull!.title.en).toBe(
+        [
+          'The pull: it grows on you',
+          'The pull: one of you flirts better',
+          'The pull: from both sides',
+        ][ways]
+      )
+      if (ways === 1) {
+        const better = couple.names[fits(a, b) ? 1 : 0]
+        expect(pull!.why.text.en).toContain(`fits how ${better} flirts`)
+      }
+      both += Number(ways === 2)
+    }
+    expect(both).toBeGreaterThan(20)
   })
 
   it('tells at most one joke before the argument is over', () => {

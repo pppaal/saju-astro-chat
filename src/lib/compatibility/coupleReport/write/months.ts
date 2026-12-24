@@ -1,7 +1,8 @@
-/** The easiest month of the year for two, and at most one slow one before it. */
-import { monthName, yearSpanLabel } from '../dates/labels'
+/** The easiest month of the year for two, and the hardest one where there is one. */
+import { monthDay, yearSpanLabel } from '../dates/labels'
 import type { MonthForTwo, PickedMonths } from '../dates/pickMonths'
 import { ANIMAL_NAME, ANIMAL_OF_BRANCH } from '../facts/letters'
+import { yearIsSure } from '../facts/person'
 import {
   BEST_MONTH,
   BEST_MONTH_APRIL,
@@ -9,13 +10,16 @@ import {
   DATES_TITLE,
   MONTH_TIE,
   SLOW_MONTH,
+  SLOW_MONTH_DAY,
+  SLOW_MONTH_FRAME,
   WHY_MONTHS,
 } from '../text/dates'
 import { bi, fill, fillPart, joined, pickRow } from '../text/fill'
 import { HOW } from '../text/why'
-import type { Bi, DateGroup, DateItem, Who } from '../types'
+import type { Bi, DateGroup, DateItem, IsoDate, Who } from '../types'
 import { hold, versionFor, type Couple } from './couple'
 import type { Proposed } from './dayList'
+import { rubs } from './dayReasons'
 import { reason, wordsIn } from './reason'
 
 /** Adding up what a month does for two people is our own idea. */
@@ -59,10 +63,31 @@ function whyBest(couple: Couple, best: MonthForTwo): Bi {
   return fill(WHY_MONTHS.helpsOne, { ...animalOf(best), ...hold(couple, { N: helped[0] as Who }) })
 }
 
+/** The animal of the month against both birth days. Not told where it is one of their own animals. */
+function whySlow(couple: Couple, slow: MonthForTwo): Bi {
+  const [a, b] = couple.people
+  const own = couple.people.flatMap((person) => [
+    person.day.branch,
+    ...(yearIsSure(person) ? [person.year.branch] : []),
+  ])
+  const named =
+    !own.includes(slow.branch) && [a, b].every(({ day }) => rubs(slow.branch, day.branch))
+  if (!named) return fill(WHY_MONTHS.presses, animalOf(slow))
+  const holes = {
+    ...animalOf(slow),
+    ...hold(couple, { A: 0, B: 1 }),
+    Y: ANIMAL_NAME[a.animal],
+    Z: ANIMAL_NAME[b.animal],
+  }
+  return fill(a.animal === b.animal ? WHY_MONTHS.rubsSame : WHY_MONTHS.rubs, holes)
+}
+
+/** `good`: the good days of the list above. One of them may be in the hard month. */
 export function writeMonths(
   couple: Couple,
   { year, rest, best, slow }: PickedMonths,
-  proposed: Proposed
+  proposed: Proposed,
+  good: IsoDate[]
 ): DateGroup | null {
   if (!best) return null
   const Y: Bi = { en: String(year), ko: String(year) }
@@ -81,8 +106,15 @@ export function writeMonths(
     }
 
   const [row] = pickRow(SLOW_MONTH, couple.turn)
-  items.unshift(itemOf(slow, fill(versionFor(couple.voice, row), { M: monthName(best.from) })))
-  const d = fill(WHY_MONTHS.presses, animalOf(slow))
+  const day = good.find((date) => date >= slow.from && date <= slow.to)
+  const hint = day
+    ? fill(pickRow(SLOW_MONTH_DAY, couple.turn)[0], { D: monthDay(day) })
+    : bi(versionFor(couple.voice, row))
+  items.push(
+    itemOf(slow, joined(fill(rest ? SLOW_MONTH_FRAME.rest : SLOW_MONTH_FRAME.year, { Y }), hint))
+  )
+  items.sort((p, q) => (p.from < q.from ? -1 : 1))
+  const d = whySlow(couple, slow)
   const whys = clauses.map((c) => reason(WHY_MONTHS.both, { c, d }, 'saju', more))
   return {
     title: bi(DATES_TITLE.months),

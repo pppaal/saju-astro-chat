@@ -35,11 +35,6 @@ const partsOf = (date: IsoDate) => {
 
 export const weekdayName = (date: IsoDate): Bi => bi(WEEKDAYS[weekdayOf(date)])
 
-export function monthName(date: IsoDate): Bi {
-  const { month } = partsOf(date)
-  return { en: MONTHS[month - 1], ko: `${month}월` }
-}
-
 /** "January 15" */
 export function monthDay(date: IsoDate): Bi {
   const { month, day } = partsOf(date)

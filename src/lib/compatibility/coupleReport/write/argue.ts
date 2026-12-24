@@ -4,7 +4,7 @@ import { turnOfPerson } from '../labels'
 import { TEMPER, type Beginning } from '../text/argue'
 import { bi, fill, fillPart } from '../text/fill'
 import { ARGUMENT_TITLE, STARTS, TELLS_TITLE } from '../text/fixed'
-import { HOW, TEMPER_GLOSS, WHY_ARGUMENT, WHY_PHONES } from '../text/why'
+import { SIGN_GLOSS, WHY_ARGUMENT, WHY_PHONES } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import type { Argument, ArgumentEnd, ArgumentTurn, Bi, Line, Who } from '../types'
 import { againstOthers, fitsDecides, looksOut, quotesIn } from './acts'
@@ -12,6 +12,7 @@ import { hold, otherOf, versionFor, type Couple } from './couple'
 import { writeTalkTime } from './hours'
 import { phoneOf } from './phones'
 import { reason } from './reason'
+import { signLike } from './signs'
 
 /**
  * What `speaker` says and what the other one hears. Null when a Mars sign is unsure. Each half is
@@ -104,15 +105,20 @@ function writeStart(
   const scene = (who: Who, { when }: Beginning): Bi =>
     fillPart(when, hold(couple, { N: who, O: otherOf(who) }))
   const [S, T] = signs.map((sign) => bi(SIGN_NAME[sign]))
-  const [g, h] = signs.map((sign) => bi(TEMPER_GLOSS[sign]))
-  const row = signs[0] === signs[1] ? WHY_ARGUMENT.same : WHY_ARGUMENT.two
+  const same = signs[0] === signs[1]
+  const g = same ? bi(SIGN_GLOSS[signs[0]]) : signLike(couple, 0, 'Mars')
+  const h = signLike(couple, 1, 'Mars')
   return {
     id: `argument.starts.${signs[0]}.${i}+${signs[1]}.${j}`,
     text: fill(STARTS, { a: scene(0, first), b: scene(1, second) }),
-    why: reason(row, { ...hold(couple, { A: 0, B: 1 }), S, T, g, h }, 'sky', {
-      how: HOW.argument,
-      ours: true,
-    }),
+    why: reason(
+      WHY_ARGUMENT[same ? 'same' : 'two'],
+      { ...hold(couple, { A: 0, B: 1 }), S, T, g, h },
+      'sky',
+      {
+        ours: true,
+      }
+    ),
   }
 }
 
@@ -126,7 +132,7 @@ function writeTells(couple: Couple): Argument['tells'] {
   return {
     title: bi(TELLS_TITLE),
     lines,
-    why: reason(WHY_PHONES.again, {}, 'sky', { how: HOW.phonesAgain, ours: true }),
+    why: reason(WHY_PHONES.again, {}, 'sky', { ours: true }),
   }
 }
 

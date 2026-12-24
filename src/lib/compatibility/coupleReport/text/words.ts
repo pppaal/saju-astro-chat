@@ -1,5 +1,7 @@
 /** Names of signs and planets, and what each planet stands for in plain words. */
+import type { SajuElement } from '../facts/letters'
 import type { Planet, Sign, SkyElement } from '../facts/sky'
+import type { Bi } from '../types'
 import type { Row } from './fill'
 
 export const SIGN_NAME: Readonly<Record<Sign, Row>> = {
@@ -33,7 +35,7 @@ export const PLANET_GLOSS: Readonly<Record<Exclude<Planet, 'Sun'> | 'attraction'
     Moon: ['which stands for mood', '기분'],
     Mercury: ['the planet of messages', '연락의 별'],
     Venus: ['the planet of affection', '애정의 별'],
-    Mars: ['the planet of drive', '밀고 나가는 별'],
+    Mars: ['the planet of drive and temper', '밀고 나가고 욱하는 별'],
     Jupiter: ['the planet that lifts things', '북돋는 별'],
     Saturn: ['the planet of staying with it', '끝까지 버티는 별'],
     /** Venus, when it meets the Sun or Mars of a couple. */
@@ -48,4 +50,26 @@ export const SKY_ELEMENT: Readonly<Record<SkyElement, { name: Row; gloss: Row }>
   earth: { name: ['earth', '흙'], gloss: ['the ones that keep track', '꼼꼼히 챙기는'] },
   air: { name: ['air', '공기'], gloss: ['the ones that ask', '질문을 좋아하는'] },
   water: { name: ['water', '물'], gloss: ['the ones that notice', '분위기를 알아채는'] },
+}
+
+/** What the five elements of saju stand for, after "water is the element that ...". One word each. */
+export const ELEMENT_GLOSS: Readonly<Record<SajuElement, Row>> = {
+  목: ['wants something new', '새로운 걸 찾는'],
+  화: ['gets things going', '일을 시작하게 하는'],
+  토: ['keeps track', '꼼꼼히 챙기는'],
+  금: ['decides', '딱 정하는'],
+  수: ['notices', '알아채는'],
+}
+
+/** How many letters of one element somebody has. */
+export const NUMBER_WORDS: Readonly<Record<number, Bi>> = {
+  0: { en: 'none', ko: '0' },
+  1: { en: 'one', ko: '1' },
+  2: { en: 'two', ko: '2' },
+  3: { en: 'three', ko: '3' },
+  4: { en: 'four', ko: '4' },
+  5: { en: 'five', ko: '5' },
+  6: { en: 'six', ko: '6' },
+  7: { en: 'seven', ko: '7' },
+  8: { en: 'eight', ko: '8' },
 }

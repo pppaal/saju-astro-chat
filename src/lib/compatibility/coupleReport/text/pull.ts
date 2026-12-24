@@ -316,22 +316,6 @@ export const GETS: Readonly<Record<Sign, readonly Pull[]>> = {
   ],
 }
 
-/** The end of "the planet of affection was in Aries, the sign that ...". Fits both rows above. */
-export const LIKING_GLOSS: Readonly<Record<Sign, Row>> = {
-  Aries: ['can’t wait', '기다리지 못하는'],
-  Taurus: ['likes to be comfortable', '편한 걸 좋아하는'],
-  Gemini: ['falls for a good story', '재밌는 얘기에 약한'],
-  Cancer: ['wants to feel at home', '내 집 같은 걸 좋아하는'],
-  Leo: ['likes to be praised', '칭찬에 약한'],
-  Virgo: ['sees the small things', '작은 것까지 보는'],
-  Libra: ['likes things done nicely', '제대로 차린 걸 좋아하는'],
-  Scorpio: ['trusts only a few', '아무나 안 믿는'],
-  Sagittarius: ['likes a surprise', '뜻밖의 일을 좋아하는'],
-  Capricorn: ['goes by what people do', '말보다 행동을 보는'],
-  Aquarius: ['likes what’s unusual', '남다른 걸 좋아하는'],
-  Pisces: ['goes by mood', '기분을 따라가는'],
-}
-
 /** What the partner's half of a birth day is to its owner: the ten old names. */
 export type Seat =
   | '비견'
@@ -353,22 +337,14 @@ export interface Keep extends Pull {
 }
 
 export interface SeatRow {
-  /** The end of "that half says: ...", one for each scene. */
-  says: readonly Row[]
-  /** The old name, one tap away. */
-  oldName: Row
+  /** The end of "The partner’s place in saju says: ...". One wording, and every scene shows it. */
+  says: Row
   scenes: readonly Keep[]
 }
 
 export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
   비견: {
-    says: [
-      ['somebody with a life of their own', '자기 생활이 있는 사람'],
-      ['an equal', '대등한 사람'],
-      ['somebody on the same level', '눈높이가 같은 사람'],
-      ['somebody with friends of their own', '자기 친구들이 따로 있는 사람'],
-    ],
-    oldName: ['bigyeon', '비견'],
+    says: ['an equal', '대등한 사람'],
     scenes: [
       {
         line: [
@@ -392,12 +368,12 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
       },
       {
         line: [
-          'Somebody who splits the bill without doing the math.',
-          '얼마인지 안 따지고 반씩 내는 사람.',
+          'Somebody who takes turns with everything, even the good seat.',
+          '좋은 자리까지, 뭐든 번갈아 하는 사람.',
         ],
         note: [
-          'You got the last one, so this one’s mine.',
-          '지난번엔 네가 냈으니까 이번엔 내가 낼게.',
+          'You had the window last time. My turn.',
+          '지난번엔 네가 창가였으니까 이번엔 내 차례야.',
         ],
       },
       {
@@ -413,13 +389,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   겁재: {
-    says: [
-      ['somebody just as strong', '똑같이 센 사람'],
-      ['a real opponent', '진짜 맞수'],
-      ['somebody who keeps up', '뒤처지지 않는 사람'],
-      ['somebody to play against', '한판 붙어 볼 만한 사람'],
-    ],
-    oldName: ['geopjae', '겁재'],
+    says: ['somebody to compete with', '겨뤄 볼 만한 사람'],
     scenes: [
       {
         line: [
@@ -452,13 +422,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   식신: {
-    says: [
-      ['somebody with a good appetite', '뭐든 맛있게 먹는 사람'],
-      ['somebody to cook for', '밥을 해 먹이고 싶은 사람'],
-      ['somebody who loves to eat', '먹는 걸 좋아하는 사람'],
-      ['somebody who never skips dinner', '저녁을 거르지 않는 사람'],
-    ],
-    oldName: ['siksin', '식신'],
+    says: ['somebody who loves to eat', '먹는 걸 좋아하는 사람'],
     scenes: [
       {
         line: [
@@ -491,13 +455,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   상관: {
-    says: [
-      ['somebody {N} can say anything to', '무슨 말이든 할 수 있는 사람'],
-      ['somebody {N} can be honest with', '솔직해질 수 있는 사람'],
-      ['somebody who doesn’t scare easily', '웬만한 말에는 안 놀라는 사람'],
-      ['somebody who wants the honest version', '솔직한 쪽을 좋아하는 사람'],
-    ],
-    oldName: ['sanggwan', '상관'],
+    says: ['somebody {N} can be honest with', '솔직해질 수 있는 사람'],
     scenes: [
       {
         line: [
@@ -536,13 +494,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   편재: {
-    says: [
-      ['somebody who likes to move', '움직이는 걸 좋아하는 사람'],
-      ['somebody who’s up for anything', '뭐든 해 보는 사람'],
-      ['somebody who’s always out somewhere', '집에만 있지 않는 사람'],
-      ['somebody who makes friends in a line', '줄 서다가도 친구가 생기는 사람'],
-    ],
-    oldName: ['pyeonjae', '편재'],
+    says: ['somebody who’s up for anything', '뭐든 해 보는 사람'],
     scenes: [
       {
         line: [
@@ -584,13 +536,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   정재: {
-    says: [
-      ['somebody to count on', '믿을 수 있는 사람'],
-      ['somebody steady', '한결같은 사람'],
-      ['somebody who takes care of things', '물건 하나도 아끼는 사람'],
-      ['somebody who checks twice', '두 번 확인하는 사람'],
-    ],
-    oldName: ['jeongjae', '정재'],
+    says: ['somebody to count on', '믿을 수 있는 사람'],
     scenes: [
       {
         line: [
@@ -634,13 +580,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   편관: {
-    says: [
-      ['somebody who pushes back', '할 말은 하는 사람'],
-      ['somebody who won’t just nod', '고개만 끄덕이지는 않는 사람'],
-      ['somebody who holds their own', '밀리지 않는 사람'],
-      ['somebody who asks for more', '더 해 보라고 하는 사람'],
-    ],
-    oldName: ['pyeongwan', '편관'],
+    says: ['somebody who pushes back', '할 말은 하는 사람'],
     scenes: [
       {
         line: [
@@ -673,13 +613,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   정관: {
-    says: [
-      ['somebody who keeps a promise', '약속을 지키는 사람'],
-      ['somebody who does things right', '할 일을 제대로 하는 사람'],
-      ['somebody who gives things back', '빌린 건 꼭 돌려주는 사람'],
-      ['somebody who calls back', '꼭 다시 전화하는 사람'],
-    ],
-    oldName: ['jeonggwan', '정관'],
+    says: ['somebody who keeps a promise', '약속을 지키는 사람'],
     scenes: [
       {
         line: [
@@ -704,21 +638,18 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
       },
       {
         line: [
-          'Somebody who calls {N}’s mother back the same day.',
-          '{N}의 어머니 전화에 그날 바로 다시 거는 사람.',
+          'Somebody who says the faucet gets fixed on Saturday, and on Saturday it is.',
+          '토요일에 수도꼭지 고쳐 준다고 하면 토요일에 고쳐 주는 사람.',
         ],
-        note: ['Called your mom back. She says hi.', '어머님께 다시 전화드렸어. 안부 전하래.'],
+        note: [
+          'No more dripping. It only took three videos.',
+          '이제 물 안 새. 영상 세 개 보고 고쳤어.',
+        ],
       },
     ],
   },
   편인: {
-    says: [
-      ['somebody who gets it', '알아주는 사람'],
-      ['somebody who gives {N} room', '혼자 있을 틈을 주는 사람'],
-      ['somebody with odd interests, too', '똑같이 취향이 독특한 사람'],
-      ['somebody who asks the other question', '남들이 안 묻는 걸 묻는 사람'],
-    ],
-    oldName: ['pyeonin', '편인'],
+    says: ['somebody who gets {N}', '알아주는 사람'],
     scenes: [
       {
         line: [
@@ -762,13 +693,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   정인: {
-    says: [
-      ['somebody who looks after {N}', '챙겨 주는 사람'],
-      ['somebody who thinks ahead for {N}', '미리 생각해 주는 사람'],
-      ['somebody who sees that {N} is tired', '{N}이 지친 걸 알아보는 사람'],
-      ['somebody who makes sure {N} eats', '{N}의 끼니를 챙기는 사람'],
-    ],
-    oldName: ['jeongin', '정인'],
+    says: ['somebody who looks after {N}', '챙겨 주는 사람'],
     scenes: [
       {
         line: ['Somebody who makes the soup before {N} asks.', '말하기 전에 국을 끓여 놓는 사람.'],
@@ -806,18 +731,27 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
 /** The old rule behind "keeps": half of a birth day stands for the partner. */
 export const WHY_PULL = {
   both: [
-    'Why: the planet of affection was in {S}, the sign that {g}. The partner’s half of {N}’s birth day says: {s}.',
-    '근거: 애정의 별이 {g} {S}에 있었어요. 태어난 날의 배우자 자리는 {s}이에요.',
+    'Why: {N}’s Venus, the planet of affection, is in {S}, which {g}. The partner’s place in saju says: {s}.',
+    '근거: 애정의 별 금성이 {N}은 {g} {S}에 있어요. 사주의 배우자 자리에는 {s|이} 있어요.',
   ],
   /** The second one of two people with the same sign. The page may show this card first. */
   bothAgain: [
-    'Why: {N}’s planet of affection was in {S}. The partner’s half of the birth day says: {s}.',
-    '근거: {N}의 애정의 별은 {S}에 있었어요. 태어난 날의 배우자 자리는 {s}이에요.',
+    'Why: {N}’s Venus, the planet of affection, is in {S}. The partner’s place in saju says: {s}.',
+    '근거: 애정의 별 금성이 {N}은 {S}에 있어요. 사주의 배우자 자리에는 {s|이} 있어요.',
+  ],
+  /** The second one of two people with the same half of the birth day. */
+  alsoSeat: [
+    'Why: {N}’s Venus, the planet of affection, is in {S}, which {g}. In saju {N} has the same partner’s place as {O}: {s}.',
+    '근거: 애정의 별 금성이 {N}은 {g} {S}에 있어요. 사주의 배우자 자리는 {O|과} 같아요. {s}이에요.',
+  ],
+  alsoBoth: [
+    'Why: {N}’s Venus, the planet of affection, is in {S}. In saju {N} has the same partner’s place as {O}: {s}.',
+    '근거: 애정의 별 금성이 {N}은 {S}에 있어요. 사주의 배우자 자리는 {O|과} 같아요. {s}이에요.',
   ],
   /** Venus changed signs that day, and the time is missing. */
   seat: [
-    'Why: in saju one half of a birth day stands for the partner. {N}’s half says: {s}.',
-    '근거: 사주에서 태어난 날의 반쪽은 배우자 자리예요. {N}의 그 자리는 {s}이에요.',
+    'Why: in saju half of the birth day is the partner’s place. {N}’s says: {s}.',
+    '근거: 사주에서 태어난 날의 절반은 배우자 자리예요. {N}의 그 자리는 {s}이에요.',
   ],
 } as const satisfies Record<string, Row>
 
@@ -833,14 +767,8 @@ export const NO_VENUS = {
   ],
 } as const satisfies Record<'time' | 'city', Row>
 
-export const HOW_PULL = {
-  venus: ['Affection (Venus): {S} for {N}.', '애정(금성): {N}은 {S}.'],
-  seat: [
-    'In saju the lower letter of the birth day is the partner’s place. {N}’s is {x}, and its old name there is {t}. Both rules are old, the scenes are ours.',
-    '사주에서 태어난 날의 아랫글자는 배우자 자리예요. {N}은 그 자리가 {X|이고}, 옛 이름으로 {t|이에요}. 규칙은 오래된 것이고, 장면은 저희가 썼어요.',
-  ],
-  seatOnly: [
-    'It’s the lower letter of the birth day. {N}’s is {x}, and its old name there is {t}. The rule is old, the scenes are ours.',
-    '태어난 날의 아랫글자예요. {N}은 그 자리가 {X|이고}, 옛 이름으로 {t|이에요}. 규칙은 오래된 것이고, 장면은 저희가 썼어요.',
-  ],
-} as const satisfies Record<string, Row>
+/** One tap away: where the partner's place is. */
+export const HOW_PULL: Row = [
+  'Saju gives every birth day a picture and an animal. The animal is the partner’s place. {N}’s is {x}.',
+  '사주에서 태어난 날에는 그림과 동물이 하나씩 있어요. 동물이 배우자 자리예요. {N}은 {X|이에요}.',
+]

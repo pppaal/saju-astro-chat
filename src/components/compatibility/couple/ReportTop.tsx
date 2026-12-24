@@ -119,22 +119,20 @@ export function ReportTop({ report, locale, before, children }: ReportTopProps) 
   )
 }
 
-/** The two halves: what is easy, what takes work, and one reason for both. */
+/** The pull, what is easy and what takes work, each with its own reason. */
 export function EasyAndWork({ inShort, locale }: { inShort: InShort; locale: SiteLocale }) {
   return (
-    <>
-      <div className={css.halves}>
-        {[inShort.easy, inShort.work].map(
-          (half) =>
-            half && (
-              <div key={half.id}>
-                <b>{half.title[locale]}</b>
-                <p className={css.sentence}>{half.text[locale]}</p>
-              </div>
-            )
-        )}
-      </div>
-      <Reason why={inShort.why} locale={locale} />
-    </>
+    <div className={css.halves}>
+      {[inShort.pull, inShort.easy, inShort.work].map(
+        (half) =>
+          half && (
+            <div key={half.id} data-work={half === inShort.work || undefined}>
+              <b>{half.title[locale]}</b>
+              <p className={css.sentence}>{half.text[locale]}</p>
+              <Reason why={half.why} locale={locale} />
+            </div>
+          )
+      )}
+    </div>
   )
 }

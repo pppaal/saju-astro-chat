@@ -5,7 +5,7 @@ import { writeBasis } from './basis'
 import type { Couple } from './couple'
 import { writeCrush } from './crush'
 import { writeInShort } from './easy'
-import { explainSaju } from './explain'
+import { explainOnce } from './explain'
 import { writeGives } from './gives'
 import { writeOpening } from './lead'
 import { writeNotes } from './notes'
@@ -15,7 +15,7 @@ import { writeAsk, writeMessages, writePicture } from './share'
 import { writeWeek } from './week'
 
 export const writeReport = (couple: Couple): CoupleReport =>
-  explainSaju(couple.form === 'crush' ? writeCrush(couple) : writeForTwo(couple))
+  explainOnce(couple.form === 'crush' ? writeCrush(couple) : writeForTwo(couple))
 
 function writeForTwo(couple: Couple): CoupleReport {
   const opening = writeOpening(couple)
@@ -27,7 +27,7 @@ function writeForTwo(couple: Couple): CoupleReport {
   const answer = writeInShort(couple, before)
   const { inShort, looks, hopes } = answer
   const cards = writePulls(couple, hopes)
-  const short = [inShort.easy, ...(inShort.work ? [inShort.work] : [])]
+  const short = [inShort.pull, inShort.easy, inShort.work].filter((said) => said !== null)
   const quotes = quotesOf([opening.line, ...week, ...short])
   const { line: lead, alsoRare } = opening
   const argument = writeArgument(couple, {

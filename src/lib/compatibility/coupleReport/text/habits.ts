@@ -5,7 +5,7 @@ import type { Row } from './fill'
 export interface MoneyRow {
   lines: readonly Row[]
   /** Both have this habit. */
-  both: Row
+  both: readonly Row[]
 }
 
 export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
@@ -26,8 +26,18 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
       ],
     ],
     both: [
-      'You both know what the trip costs before it’s booked. The numbers match.',
-      '둘 다 예약도 하기 전에 여행 경비를 알아요. 숫자도 똑같고요.',
+      [
+        'You both know what the trip costs before it’s booked. The numbers match.',
+        '둘 다 예약도 하기 전에 여행 경비를 알아요. 숫자도 똑같고요.',
+      ],
+      [
+        'You both have a folder for receipts. Yes, with labels.',
+        '둘 다 영수증 폴더가 있어요. 네, 이름표까지 붙어 있어요.',
+      ],
+      [
+        'You both check the bill. It’s right, and now you both feel better.',
+        '둘 다 계산서를 확인해요. 맞게 나왔고, 이제 둘 다 마음이 편해요.',
+      ],
     ],
   },
   mixed: {
@@ -50,16 +60,26 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
       ],
     ],
     both: [
-      'You agree on the budget and break it on the same dinner.',
-      '둘이 예산을 정해 놓고, 같은 저녁 한 끼에서 같이 어겨요.',
+      [
+        'You agree on the budget and break it on the same dinner.',
+        '둘이 예산을 정해 놓고, 같은 저녁 한 끼에서 같이 어겨요.',
+      ],
+      [
+        'Lunch from home for five days, both of you. Then Saturday happens.',
+        '둘 다 닷새는 도시락이에요. 그러다 토요일이 와요.',
+      ],
+      [
+        'You both saved for months. Then you both saw the nicer one.',
+        '둘 다 몇 달을 모았어요. 그러고는 둘 다 더 좋은 걸 봤어요.',
+      ],
     ],
   },
   quick: {
     lines: [
-      ['{N} has a cousin with a van.', '{N}에게는 밴을 가진 사촌이 있어요.'],
+      ['{N} always knows somebody who gets it cheaper.', '{N}은 늘 더 싸게 구해 줄 사람을 알아요.'],
       [
-        '{N} finds a deal in a parking lot and shakes on it.',
-        '{N}은 주차장에서 좋은 거래를 찾아 악수까지 하고 와요.',
+        '{N} comes home with a great deal nobody was looking for.',
+        '{N}은 아무도 안 찾던 물건을 아주 싸게 사 들고 와요.',
       ],
       ['{N} bought it because there was only one left.', '{N}은 하나 남았다길래 샀어요.'],
       [
@@ -68,8 +88,18 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
       ],
     ],
     both: [
-      'Neither of you has a budget. Both of you have a story about a great deal.',
-      '둘 다 예산은 없어요. 대신 둘 다 싸게 잘 산 얘기가 하나씩 있어요.',
+      [
+        'Neither of you has a budget. Both of you have a story about a great deal.',
+        '둘 다 예산은 없어요. 대신 둘 다 싸게 잘 산 얘기가 하나씩 있어요.',
+      ],
+      [
+        'You both bought it because there was only one left. Now there are two.',
+        '하나 남았다길래 둘 다 샀어요. 이제 두 개예요.',
+      ],
+      [
+        'One of you sold the old bike in an hour. The other one already found the next deal.',
+        '한 사람은 쓰던 자전거를 한 시간 만에 팔았어요. 다른 한 사람은 벌써 다음 물건을 찾았고요.',
+      ],
     ],
   },
   shares: {
@@ -89,8 +119,18 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
       ],
     ],
     both: [
-      'You both reach for the check. The waiter has seen this before.',
-      '둘 다 계산서로 손을 뻗어요. 종업원은 늘 보던 장면이래요.',
+      [
+        'You both reach for the check. The waiter has seen this before.',
+        '둘 다 계산서로 손을 뻗어요. 종업원은 늘 보던 장면이래요.',
+      ],
+      [
+        'You both got up to wash your hands. The waiter got paid twice.',
+        '둘 다 손 씻으러 간다고 일어났어요. 종업원은 계산을 두 번 받았고요.',
+      ],
+      [
+        'You both found the good jam. Now six friends have two jars each.',
+        '둘 다 그 맛있는 잼을 찾았어요. 이제 친구 여섯 명이 두 병씩 갖고 있어요.',
+      ],
     ],
   },
   none: {
@@ -107,8 +147,18 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
       ],
     ],
     both: [
-      'Neither of you knows what it cost. The receipt is in a coat somewhere.',
-      '얼마였는지 둘 다 몰라요. 영수증은 어느 외투 주머니에 있어요.',
+      [
+        'Neither of you knows what it cost. The receipt is in a coat somewhere.',
+        '얼마였는지 둘 다 몰라요. 영수증은 어느 외투 주머니에 있어요.',
+      ],
+      [
+        'One of you asks, “Did we pay for that?” The other one was about to ask.',
+        '한 사람이 “우리 그거 냈나?” 해요. 다른 사람도 막 물어보려던 참이었고요.',
+      ],
+      [
+        'You both say it was on sale. Neither of you remembers how much.',
+        '둘 다 세일이었대요. 얼마였는지는 둘 다 기억을 못 하고요.',
+      ],
     ],
   },
 }

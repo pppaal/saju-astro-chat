@@ -19,6 +19,7 @@ const startsSentence = (before: string) => /(^|[.?!][”’)]?\s+|[.?!:,]\s*“)
 /** After a consonant, after a vowel. */
 const PARTICLES: Readonly<Record<string, string>> = {
   과: '와',
+  과도: '와도',
   은: '는',
   이: '가',
   을: '를',
@@ -69,8 +70,9 @@ export const joined = (...parts: Bi[]): Bi => ({
   ko: parts.map((part) => part.ko).join(' '),
 })
 
-/** A table word as a hole value. */
+/** A table word as a hole value, and back again. */
 export const bi = ([en, ko]: Row): Bi => ({ en, ko })
+export const rowOf = ({ en, ko }: Bi): Row => [en, ko]
 
 /** "a Rabbit", "an Ox". */
 export const withArticle = ({ en, ko }: Bi): Bi => ({

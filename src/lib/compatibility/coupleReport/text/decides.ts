@@ -190,7 +190,7 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
   'jewel+river': {
     opener: [
       '{B} changes the plan on the way. {A} already has the other address.',
-      '{B}은 가는 길에 계획을 바꿔요. {A}은 다른 집 주소도 벌써 갖고 있어요.',
+      '{B}은 가는 길에 계획을 바꿔요. {A}은 새로 갈 데 주소도 벌써 갖고 있어요.',
     ],
     so: [
       'So {A} is ready when {B} changes plans.',
@@ -198,7 +198,7 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
     ],
     row: [
       '{B} changes the plan on the way there. {A} had the other address ready.',
-      '{B}은 가는 길에 계획을 바꿔요. {A}은 다른 집 주소도 준비해 뒀고요.',
+      '{B}은 가는 길에 계획을 바꿔요. {A}은 새로 갈 데 주소도 준비해 뒀고요.',
     ],
   },
   'jewel+rain': {
@@ -608,8 +608,8 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
     ],
     so: ['So neither of you likes to give in.', '그래서 둘 다 져 주는 걸 싫어해요.'],
     row: [
-      'Both of you, and neither bends. The weekend starts when somebody says, “Fine, your turn.”',
-      '둘 다요, 그리고 둘 다 안 굽혀요. 누군가 “그래, 네 차례”라고 해야 주말이 시작돼요.',
+      'Both of you. The weekend starts when somebody finally says, “Fine, your turn.”',
+      '둘 다요. 누군가 드디어 “그래, 네 차례”라고 해야 주말이 시작돼요.',
     ],
   },
   'flower+flower': {

@@ -12,6 +12,8 @@ export interface Phone {
   you: Row
   /** "How you can tell": what changes on the phone when something is wrong with {N}. */
   tell: Row
+  /** Asks what {O} left out, so no other part may say that {N} knows it without asking. */
+  asks?: true
 }
 
 export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
@@ -479,6 +481,7 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
   ],
   Scorpio: [
     {
+      asks: true,
       line: [
         '{N} answers with one question, the one {O} was hoping to skip.',
         '{N}은 질문 하나로 답해요. 하필 {O}이 넘어가고 싶던 그 질문으로요.',

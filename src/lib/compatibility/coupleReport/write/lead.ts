@@ -4,16 +4,19 @@
  * the very same way.
  */
 import { isRare, oddsOf, percentOf } from '../odds'
+import { ANIMAL_NAME, ELEMENT_NAME, SAJU_ELEMENTS } from '../facts/letters'
+import type { PersonFacts } from '../facts/person'
 import {
   MEETINGS,
   ROMANTIC,
   rareFacts,
   SHARED_FACTS,
+  skyElements,
   type RareFact,
   type SharedFact,
 } from '../facts/rare'
-import { elementOfSign, type Planet } from '../facts/sky'
-import { bi, fill, pickRow, type Holes, type Row } from '../text/fill'
+import { elementOfSign, type Planet, type SkyElement } from '../facts/sky'
+import { bi, fill, pickRow, rowOf, withArticle, type Holes, type Row } from '../text/fill'
 import { ARGUE_ALIKE, leadRowsOf } from '../text/lead'
 import {
   HOW,
@@ -23,8 +26,8 @@ import {
   WHY_SHARED,
   WHY_TWIN_MEETING,
 } from '../text/why'
-import { PLANET_GLOSS, PLANET_NAME, SIGN_NAME, SKY_ELEMENT } from '../text/words'
-import type { Bi, Line, Why } from '../types'
+import { NUMBER_WORDS, PLANET_GLOSS, PLANET_NAME, SIGN_NAME, SKY_ELEMENT } from '../text/words'
+import type { Bi, Line, Who, Why } from '../types'
 import { actorOfFact, fitsDecides } from './acts'
 import { hold, versionFor, type Couple } from './couple'
 import { decidesAsLead, whyDecides } from './decides'
@@ -149,15 +152,60 @@ function whyMeeting(couple: Couple, fact: RareFact): { why: Why; short: Bi } {
   }
 }
 
+/** The two elements a shared fact is about: what {A} has or needs from {B}, and the other way round. */
+function elementsOf(couple: Couple, { id, a, b }: RareFact): [Row, Row] | null {
+  const [p, q] = [couple.people[a], couple.people[b]]
+  if (id === 'most-helpful-each' || id === 'helpful-day-each') {
+    const [mine, theirs] = [p.helpful, q.helpful]
+    return mine && theirs && [rowOf(ELEMENT_NAME[mine]), rowOf(ELEMENT_NAME[theirs])]
+  }
+  if (id === 'missing-each') {
+    const lacks = (x: PersonFacts, y: PersonFacts) =>
+      SAJU_ELEMENTS.find((element) => x.elements[element] === 0 && y.elements[element] >= 3)
+    const [mine, theirs] = [lacks(p, q), lacks(q, p)]
+    return mine && theirs ? [rowOf(ELEMENT_NAME[mine]), rowOf(ELEMENT_NAME[theirs])] : null
+  }
+  if (id !== 'missing-sky-each') return null
+  const [x, y] = [skyElements(p), skyElements(q)]
+  if (!x || !y) return null
+  const lacks = (one: typeof x, other: typeof x) =>
+    (Object.keys(one) as SkyElement[]).find((kind) => one[kind] === 0 && other[kind] >= 3)
+  const [mine, theirs] = [lacks(x, y), lacks(y, x)]
+  return mine && theirs ? [SKY_ELEMENT[mine].name, SKY_ELEMENT[theirs].name] : null
+}
+
+/** How many letters of the element that helps the one the other one has. */
+function lettersFor(couple: Couple, giver: Who, taker: Who): Bi {
+  const { helpful } = couple.people[taker]
+  return NUMBER_WORDS[helpful ? couple.people[giver].elements[helpful] : 0]
+}
+
 function whyFact(couple: Couple, fact: RareFact): { why: Why; short: Bi } {
   if (fact.id.includes('.')) return whyMeeting(couple, fact)
-  const { why, short } = WHY_SHARED[fact.id as SharedFact]
-  const holes = hold(couple, { A: fact.a, B: fact.b })
+  const { alike, ...row } = WHY_SHARED[fact.id as SharedFact]
+  const { a, b } = fact
+  const elements = elementsOf(couple, fact)
+  const [E, F] = (elements ?? []).map(bi)
+  const animals = [a, b].map((who) => ANIMAL_NAME[couple.people[who].animal])
+  const holes: Holes = {
+    ...hold(couple, { A: a, B: b }),
+    X: animals[0],
+    Y: animals[1],
+    x: withArticle(animals[0]),
+    ...(elements && { E, F, e: withArticle(E), f: withArticle(F) }),
+    C: lettersFor(couple, b, a),
+    D: lettersFor(couple, a, b),
+  }
   const from = FROM_BOTH.has(fact.id) ? 'both' : FROM_SAJU.has(fact.id) ? 'saju' : 'sky'
   /** Looking for these six is our own idea. The other shared facts are old ones. */
   const ours = themeOf(fact.id) === 'warm'
-  const more = { odds: oddsOf(fact.id), ...(ours && { ours, how: HOW.warm }) }
-  return { why: reason(why, holes, from, more), short: fill(short, holes) }
+  const how = ours ? HOW.warm : fact.id === 'most-helpful-each' ? HOW.mostHelpful : undefined
+  const same = fact.id === 'helper-each' ? animals[0].en === animals[1].en : E?.en === F?.en
+  const { why, short } = (same && alike) || row
+  return {
+    why: reason(why, holes, from, { odds: oddsOf(fact.id), ours, how }),
+    short: fill(short, holes),
+  }
 }
 
 function lineOf(couple: Couple, fact: RareFact, part: 'lead' | 'also'): Line {
@@ -199,7 +247,9 @@ function argueAlike(couple: Couple): Pick<Opening, 'line' | 'short'> | null {
     line: {
       id: `lead.alike-${element}.${index}`,
       text: fill(row, hold(couple, { A: 0, B: 1 })),
-      why: reason(WHY_ARGUE_ALIKE.why, holes, 'sky', { how: HOW.alike, ours: true }),
+      why: reason(WHY_ARGUE_ALIKE[a.sign === b.sign ? 'same' : 'two'], holes, 'sky', {
+        ours: true,
+      }),
     },
     short: fill(WHY_ARGUE_ALIKE.short, holes),
   }

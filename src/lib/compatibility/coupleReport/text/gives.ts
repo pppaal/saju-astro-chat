@@ -25,8 +25,20 @@ const PATIENCE: readonly GiveScene[] = [
   },
   {
     line: [
-      '{B} forgets the thing after the thing. {A} has it written down, with the date.',
-      '{B}은 그다음 일을 늘 깜빡해요. {A}은 날짜까지 적어 놨고요.',
+      '{B} has no idea when the dentist is. {A} knows the day, the time and the floor.',
+      '{B}은 치과 예약이 언제인지 몰라요. {A}은 날짜도, 시간도, 몇 층인지도 알고요.',
+    ],
+  },
+  {
+    line: [
+      '{B} has a new hobby every month. {A} asks about the last one, and {B} picks it up again.',
+      '{B}은 취미가 달마다 바뀌어요. {A}이 지난번 건 어떻게 됐냐고 물으면, {B}은 다시 꺼내요.',
+    ],
+  },
+  {
+    line: [
+      '{B} says, “It’ll never be done.” {A} says, “One box a day.” Two weeks later it’s done.',
+      '{B}은 “이거 평생 못 끝내” 해요. {A}은 “하루에 한 상자씩” 해요. 이 주 뒤엔 끝나 있어요.',
     ],
   },
 ]
@@ -219,8 +231,14 @@ export const GIVE_BY_LACK: Readonly<Record<Lack, readonly GiveScene[]>> = {
   water: [
     {
       line: [
-        '{B} says it went fine. {A} hears the half that didn’t.',
-        '{B}은 잘 끝났다고 해요. {A}은 안 끝난 절반을 알아들어요.',
+        '{B} hasn’t eaten since breakfast and hasn’t noticed. {A} has, and makes toast.',
+        '{B}은 아침부터 아무것도 안 먹은 줄도 몰라요. {A}이 알아채고 토스트를 구워요.',
+      ],
+    },
+    {
+      line: [
+        '{B} loved the party. {A} saw who was sitting alone, and took over a plate.',
+        '{B}은 파티가 재밌었어요. {A}은 혼자 앉아 있는 사람을 보고 접시를 들고 갔고요.',
       ],
     },
     {

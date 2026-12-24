@@ -97,7 +97,22 @@ export const turnOf = (a: PersonFacts, b: PersonFacts) => cycleIndex(a.day) + cy
 /**
  * Which of `versions` wordings a line about one person gets. From that person's own birth day alone:
  * so Dana reads the same line about Dana in each of her reports, and most of her friends get another
- * one. An animal is every twelfth day, so a table by day animal counts in steps of twelve.
+ * one. An animal is every twelfth day, so a table by day animal counts in steps of twelve. For any
+ * other part of a day there is turnAmong.
  */
 export const turnOfPerson = ({ day }: PersonFacts, versions: number, step: 1 | 12 = 1) =>
   Math.floor(cycleIndex(day) / step) % versions
+
+const SIXTY = Array.from(
+  { length: 60 },
+  (_, n): Pillar => ({ stem: STEMS[n % 10], branch: BRANCHES[n % 12] })
+)
+
+/**
+ * Number of a day among those of the sixty that are of the same kind. A table by that kind gets its
+ * wordings equally often this way: counted straight from the cycle, half of them never came up.
+ */
+export function turnAmong(day: Pillar, kindOf: (one: Pillar) => string): number {
+  const kind = kindOf(day)
+  return SIXTY.slice(0, cycleIndex(day)).filter((one) => kindOf(one) === kind).length
+}

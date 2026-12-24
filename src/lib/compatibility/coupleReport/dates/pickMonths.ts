@@ -1,6 +1,6 @@
 /**
- * The best month of a year for two people and, at most, one slow one. Our rule, by the letters of
- * the twelve saju months; the page says so.
+ * The easiest month of a year for two people and the hardest one, if any is hard on both. Our rule,
+ * by the letters of the twelve saju months; the page says so.
  */
 import { monthWindows } from '@/lib/calendar-engine/periodPillars'
 import type { PersonFacts } from '../facts/person'
@@ -20,7 +20,7 @@ export interface PickedMonths {
   /** True when part of that year is over already. */
   rest: boolean
   best: MonthForTwo | null
-  /** Always before the best one: its line says what can wait until then. */
+  /** Hard on both of the two, and on the side of love and people. */
   slow: MonthForTwo | null
 }
 
@@ -55,7 +55,6 @@ export function pickMonths(
     .filter((m) => m.luck.every((l) => l.tone !== 'pressing'))
     .sort((x, y) => worse(y) - worse(x) || sum(y) - sum(x) || inOrder(x, y))
   const [slow = null] = months
-    .filter((m) => best && m.from < best.from)
     .filter((m) => m.luck.every((l) => l.tone === 'pressing' && l.people === 'rubs'))
     .sort((x, y) => sum(x) - sum(y) || inOrder(x, y))
   return { year, rest: !next, best, slow }

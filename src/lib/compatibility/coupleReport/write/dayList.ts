@@ -5,11 +5,11 @@
 import { dayLabel, monthDay, spanLabel } from '../dates/labels'
 import { lettersOf, type DayLetters } from '../dates/letters'
 import {
-  daysFrom,
   pickEasyDays,
   pickGoodDays,
   plusDays,
   weekdayOf,
+  type DayForTwo,
   type DaysOf,
 } from '../dates/pickDays'
 import {
@@ -29,7 +29,7 @@ import { bi, fill, joined } from '../text/fill'
 import type { Bi, IsoDate, MarkedDate, Who } from '../types'
 import { hold, otherOf, versionFor, type Couple } from './couple'
 import { warmAreas } from './dayClauses'
-import { markOf, sidesOf, Told, whyDay } from './dayReasons'
+import { explained, markOf, sidesOf, Told, whyDay, whyTwoDays } from './dayReasons'
 import type { PickUp } from './week'
 
 const AREAS: readonly DayArea[] = ['home', 'people', 'making', 'you', 'work']
@@ -102,9 +102,9 @@ function toDo(couple: Couple, day: DayLetters, i: number, proposed: Proposed): B
   throw new Error('couple report: more days than things to do')
 }
 
-/** One whole weekend or two or three days in a week. Never a warning, only what can wait. */
+/** A weekend or two days in a week. Never a warning, only what can wait. */
 function keepLight(couple: Couple, days: IsoDate[], proposed: Proposed): Bi {
-  const weekend = days.length === 2 && weekdayOf(days[0]) === SATURDAY
+  const weekend = weekdayOf(days[0]) === SATURDAY
   const list = EASY_FIRST[weekend ? 'weekend' : 'week']
   const who = (couple.turn % 2) as Who
   const seconds = [who, otherOf(who)].map((N) => {
@@ -123,22 +123,21 @@ export function writeDayList(
   { today, marks: [a, b] }: { today: IsoDate; marks: readonly [DaysOf, DaysOf] },
   pickUps: PickUp[],
   proposed: Proposed
-): { days: MarkedDate[] | null; anyGood: boolean } {
+): { days: MarkedDate[] | null; good: DayForTwo[] } {
   const both = (date: IsoDate) => [a.get(date)!, b.get(date)!] as const
-  const good = pickGoodDays(a, b).map(({ date }) => date)
+  const reasons = (date: IsoDate) => explained(couple, lettersOf(date), sidesOf([both(date)]))
+  const picked = pickGoodDays(a, b, { reasons })
+  const good = picked.map(({ date }) => date)
+  /** A mark without a reason is no help. Only next to fewer than two others is it better than nothing. */
   const holiday = [...a.keys()].sort().find(
     (date) =>
       date >= plusDays(today, HOLIDAY_AHEAD) &&
       specialDay(date) &&
       /** Nothing true can be said about a day the calendar isn't sure of for either of the two. */
-      sidesOf([both(date)]).sides.some((side) => side !== null)
+      sidesOf([both(date)]).sides.some((side) => side !== null) &&
+      (reasons(date) > 0 || good.length < 2)
   )
   const single = [...new Set([...good, ...(holiday ? [holiday] : [])])].sort()
-  const window = pickEasyDays(a, b)
-  const stretch = window ? daysFrom(window) : []
-  /** A holiday in the middle of the light stretch speaks for the whole of it. */
-  const spans = stretch.length && !stretch.some((date) => single.includes(date)) ? [stretch] : []
-  const entries = [...single.map((date) => [date]), ...spans].sort(([p], [q]) => (p < q ? -1 : 1))
 
   /** Holidays have their line, and at most one good day comes back to something from the week. */
   const lines = new Map<IsoDate, Bi>()
@@ -157,22 +156,52 @@ export function writeDayList(
   }
 
   const told = new Told()
-  const days = entries.map((dates): MarkedDate => {
-    const [from] = dates
-    const to = dates[dates.length - 1]
-    const marks = sidesOf(dates.map(both))
-    const letters = dates.map(lettersOf)
+  const days = single.map((date): MarkedDate => {
+    const marks = sidesOf([both(date)])
+    const letters = lettersOf(date)
     return {
-      from,
-      to,
-      label: dates.length > 1 ? spanLabel(from, to) : labelOf(couple, from),
+      from: date,
+      to: date,
+      label: labelOf(couple, date),
       mark: markOf(couple, marks)!,
-      text:
-        dates.length > 1
-          ? keepLight(couple, dates, proposed)
-          : (lines.get(from) ?? toDo(couple, letters[0], good.indexOf(from), proposed)),
+      text: lines.get(date) ?? toDo(couple, letters, good.indexOf(date), proposed),
       why: whyDay(couple, letters, marks, told),
     }
   })
-  return { days: days.length ? days : null, anyGood: good.length > 0 }
+  const light = lightDays(couple, [a, b], single, proposed, told)
+  if (light) days.push(light)
+  days.sort((p, q) => (p.from < q.from ? -1 : 1))
+  return { days: days.length ? days : null, good: picked }
+}
+
+/** Two days in a row to keep small. Without a reason for both of them there is none in the list. */
+function lightDays(
+  couple: Couple,
+  [a, b]: readonly [DaysOf, DaysOf],
+  taken: IsoDate[],
+  proposed: Proposed,
+  told: Told
+): MarkedDate | null {
+  const marksOf = (days: IsoDate[]) => sidesOf(days.map((day) => [a.get(day)!, b.get(day)!]))
+  const days = pickEasyDays(
+    a,
+    b,
+    (two) =>
+      /** A holiday in the middle of it speaks for the whole of it. */
+      !two.some((day) => taken.includes(day)) &&
+      two.every((day) => explained(couple, lettersOf(day), marksOf(two)) > 0)
+  )
+  if (!days) return null
+  const marks = marksOf(days)
+  const [one, two] = days.map(lettersOf)
+  const why = whyTwoDays(couple, [one, two], marks, told)
+  if (!why) return null
+  return {
+    from: days[0],
+    to: days[1],
+    label: spanLabel(days[0], days[1]),
+    mark: markOf(couple, marks)!,
+    text: keepLight(couple, days, proposed),
+    why,
+  }
 }

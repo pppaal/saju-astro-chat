@@ -291,7 +291,7 @@
   margin-left: 40px;
 }
 
-/* What is easy, what takes work. */
+/* The pull, what is easy, what takes work. */
 .halves {
   display: grid;
   gap: var(--site-gap-4) var(--site-gap-7);
@@ -305,7 +305,7 @@
   font-weight: 600;
 }
 
-.halves > :nth-child(2) b {
+.halves > [data-work] b {
   color: var(--site-seal-deep);
 }
 
@@ -753,7 +753,6 @@
 @media (min-width: 768px) {
   .turns,
   .ends,
-  .halves,
   .cards {
     grid-template-columns: 1fr 1fr;
     align-items: stretch;
@@ -764,6 +763,7 @@
   }
 
   .halves {
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
     max-width: none;
   }
 

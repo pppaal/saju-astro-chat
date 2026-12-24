@@ -36,6 +36,25 @@ export interface Temper {
   heardBy: Readonly<Record<SkyElement, readonly [Row, Row, Row]>>
 }
 
+/**
+ * Whose sentence goes on the picture, by the sign of Mars of the one who says it. Everybody has said
+ * "It's fine" and "I'll just do it myself". "It was a joke" needs the joke.
+ */
+export const CLEAR_TO_STRANGERS: readonly Sign[] = [
+  'Virgo',
+  'Cancer',
+  'Scorpio',
+  'Pisces',
+  'Capricorn',
+  'Leo',
+  'Libra',
+  'Taurus',
+  'Aries',
+  'Aquarius',
+  'Gemini',
+  'Sagittarius',
+]
+
 export const TEMPER: Readonly<Record<Sign, Temper>> = {
   Aries: {
     beginnings: [
@@ -201,7 +220,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       water: [
         ['Your feelings don’t change it.', '네 기분이 어떻든 안 바뀌어.'],
         ['Don’t make this about you.', '네 얘기로 만들지 마.'],
-        ['You’re on your own.', '넌 네가 알아서 해.'],
+        ['You’re on your own.', '네 일은 네가 알아서 해.'],
       ],
     },
   },
@@ -799,11 +818,16 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
         ends: [
           {
             any: [
-              'I won’t ask again. Tell me when you feel like it.',
-              '더 안 물을게. 말하고 싶을 때 말해 줘.',
+              'I asked twice because I was worried, not to check on you.',
+              '걱정돼서 두 번 물은 거야. 확인하려던 거 아니고.',
             ],
           },
-          { any: ['Okay. I heard you the first time.', '알았어. 처음에 제대로 들었어.'] },
+          {
+            any: [
+              'I heard you the first time. Take your time.',
+              '처음에 제대로 들었어. 천천히 해.',
+            ],
+          },
         ],
       },
       {
@@ -864,7 +888,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
         ['I’d say it again.', '또 말하라면 또 할 거야.'],
       ],
       earth: [
-        ['I’m not going to fix it.', '난 안 고칠 거야.'],
+        ['You should have laughed.', '네가 웃었어야지.'],
         ['I’m not sorry.', '난 안 미안해.'],
         ['I didn’t think before I said it.', '생각 안 하고 말했어.'],
       ],

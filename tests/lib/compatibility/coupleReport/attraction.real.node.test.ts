@@ -10,7 +10,14 @@ vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
-import { EASY_SCENES, EASY_TITLE, WORK_TITLE } from '@/lib/compatibility/coupleReport/text/easy'
+import {
+  EASY_SCENES,
+  EASY_TITLE,
+  PULL_SCENES,
+  PULL_TITLE,
+  WHY_ATTRACTION,
+  WORK_TITLE,
+} from '@/lib/compatibility/coupleReport/text/easy'
 import type { Row } from '@/lib/compatibility/coupleReport/text/fill'
 import { NOTES } from '@/lib/compatibility/coupleReport/text/notes'
 import { GETS, KEEPS } from '@/lib/compatibility/coupleReport/text/pull'
@@ -53,6 +60,7 @@ const NOT_FOR_THEM: Row[] = [
   ...Object.values(KEEPS).flatMap(({ scenes }) =>
     scenes.flatMap(({ line, note, noteMarried }) => rowsOf([line, note, noteMarried]))
   ),
+  ...rowsOf([PULL_TITLE, PULL_SCENES, WHY_ATTRACTION]),
   ...rowsOf(EASY_SCENES.Venus),
   EASY_TITLE.Venus,
   WORK_TITLE.Venus,
@@ -81,7 +89,10 @@ describeRealEphemeris('attraction', () => {
     expect(reports).toHaveLength(300)
     for (const report of reports) {
       expect(report).toMatchObject({ kind: 'friends', form: 'friends', pulls: null })
-      expect(JSON.stringify(report.inShort)).not.toMatch(/Venus|affection|애정|금성|마음 표현/)
+      expect(JSON.stringify(report.inShort)).not.toMatch(
+        /Venus|affection|flirt|애정|금성|끌림|마음 표현/
+      )
+      expect(report.inShort?.pull ?? null).toBeNull()
       expect(foundIn(report)).toEqual([])
       expect(faultsInWords(report)).toEqual([])
       if (report.under18) expect(notForTheYoung(report)).toEqual([])

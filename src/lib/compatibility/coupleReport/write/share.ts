@@ -1,8 +1,17 @@
 /** What the picture and the link preview print, and every text that is sent. */
+import { CLEAR_TO_STRANGERS } from '../text/argue'
 import { bi, fill, type Holes } from '../text/fill'
 import { ASK, SEND } from '../text/fixed'
 import { PICTURE_YOU } from '../text/pictures'
-import type { Argument, Bi, PairName, ShareMessages, SharePicture, Who } from '../types'
+import type {
+  Argument,
+  ArgumentTurn,
+  Bi,
+  PairName,
+  ShareMessages,
+  SharePicture,
+  Who,
+} from '../types'
 import { turnOfArgument } from './argue'
 import { hold, otherOf, type Couple } from './couple'
 import { phoneOf } from './phones'
@@ -20,10 +29,16 @@ function shortName(couple: Couple, who: Who): Bi {
   return { en: name ?? label, ko: name ?? ko.replace(/ 님$/, '') }
 }
 
-/** Fewer letters are set larger. Counted in English, so that both languages show the same pair. */
-function shorterOf([a, b]: Argument['turns']): Argument['turns'][number] {
-  const letters = ({ says, hears }: typeof a) => says.en.length + hears.en.length
-  return letters(b) < letters(a) ? b : a
+/**
+ * The one a stranger gets without having been there. Two people with one sign have equally good ones,
+ * and fewer letters are set larger. Counted in English, so that both languages show the same pair.
+ */
+function clearerOf(couple: Couple, turns: Argument['turns']): Argument['turns'][number] {
+  const place = ({ speaker }: ArgumentTurn) =>
+    CLEAR_TO_STRANGERS.indexOf(couple.people[speaker].sky.Mars.sign)
+  const letters = ({ says, hears }: ArgumentTurn) => says.en.length + hears.en.length
+  const [a, b] = turns
+  return place(b) - place(a) < 0 || (place(a) === place(b) && letters(b) < letters(a)) ? b : a
 }
 
 export function writePicture(
@@ -37,7 +52,8 @@ export function writePicture(
     pictures: [couple.people[0].picture, couple.people[1].picture],
     line: written.line,
     why: written.short,
-    argument: couple.under18 || !written.argument ? null : shorterOf(written.argument.turns),
+    argument:
+      couple.under18 || !written.argument ? null : clearerOf(couple, written.argument.turns),
   }
 }
 

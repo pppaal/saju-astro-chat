@@ -161,6 +161,24 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
           '서랍 하나, 쓰레기봉투 하나, 노래 한 곡.',
         ],
       },
+      {
+        any: [
+          'Write down the recipe only one of you knows.',
+          '둘 중 한 분만 아는 그 요리법을 적어 두세요.',
+        ],
+      },
+      {
+        any: [
+          'Print three photos. Real paper, real wall.',
+          '사진 세 장을 종이로 뽑아서 벽에 붙이세요.',
+        ],
+      },
+      {
+        any: [
+          'Change the light bulb you’ve both been ignoring.',
+          '둘 다 모른 척하던 그 전구를 갈아 끼우세요.',
+        ],
+      },
     ],
     friday: [
       { any: ['Order in and finally hang the shelf.', '배달시키고 그 선반을 드디어 다세요.'] },
@@ -536,9 +554,9 @@ export const PICKED_UP = {
     'That one dinner {N} left out of the budget.',
     '{N}이 예산에서 빼 둔 바로 그 저녁 한 끼예요.',
   ],
-  van: [
-    'The weekend for the cousin’s van. Back by Sunday.',
-    '사촌의 밴을 빌리는 주말이에요. 일요일까지 돌아오세요.',
+  cheaper: [
+    'Buy the thing you keep putting off. {N} knows somebody.',
+    '미뤄 둔 그걸 사세요. {N}이 싸게 구해 줄 사람을 알아요.',
   ],
   numbers: [
     'Cook at home. {N} brings the numbers for the trip.',
@@ -557,8 +575,8 @@ export const PICKED_UP = {
     '한 사람이 예약하고, 다른 한 사람은 깜짝 놀라기로 해요.',
   ],
   flipCoin: [
-    'One of you says it out loud. Flip a coin.',
-    '이날은 한 분이 소리 내서 말하세요. 동전을 던져서 정하고요.',
+    'Say what you’ve both been waiting to say. Flip a coin for who starts.',
+    '둘 다 상대가 말하길 기다리던 그 얘기를 하세요. 누가 먼저 할지는 동전으로 정하고요.',
   ],
 } as const satisfies Record<string, Row>
 
@@ -607,6 +625,24 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
           '동네를 걸으면서 집집마다 전구 장식에 점수를 매기세요.',
         ],
       },
+      {
+        any: [
+          'Bake one batch for the neighbors and keep the broken ones.',
+          '이웃에게 줄 쿠키를 굽고, 부서진 건 직접 드세요.',
+        ],
+      },
+      {
+        any: [
+          'Wrap the last gift together. One of you holds the ribbon.',
+          '마지막 선물은 같이 포장하세요. 한 사람은 리본을 잡고요.',
+        ],
+      },
+      {
+        any: [
+          'Play the one song you both know all the words to.',
+          '둘 다 가사를 끝까지 아는 그 노래를 트세요.',
+        ],
+      },
     ],
   },
   '12-25': {
@@ -628,6 +664,24 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
         any: [
           'A walk after the big meal, in somebody else’s boots.',
           '많이 먹었으니 산책 한 바퀴. 남의 장화라도 신고요.',
+        ],
+      },
+      {
+        any: [
+          'Save one present for the quiet hour after dinner.',
+          '선물 하나는 저녁 먹고 조용해졌을 때 뜯으세요.',
+        ],
+      },
+      {
+        any: [
+          'Play the board game with the missing piece.',
+          '조각 하나 없어진 그 보드게임을 하세요.',
+        ],
+      },
+      {
+        any: [
+          'Pie for breakfast. It’s allowed on Christmas.',
+          '아침으로 파이. 크리스마스엔 괜찮아요.',
         ],
       },
     ],
@@ -660,6 +714,42 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
           '부엌에서 신발 벗고 세 곡만 춤추세요.',
         ],
       },
+      {
+        any: [
+          'Order the food early. Later on nobody delivers.',
+          '음식은 일찍 시키세요. 늦으면 배달이 안 와요.',
+        ],
+      },
+      {
+        any: [
+          'Pick the ten best photos of the year, five each.',
+          '올해 제일 잘 나온 사진을 다섯 장씩, 열 장 고르세요.',
+        ],
+      },
+      {
+        any: [
+          'Clean out one drawer, then go out and make some noise.',
+          '서랍 하나를 비우고, 나가서 시끄럽게 축하하세요.',
+        ],
+      },
+      {
+        any: [
+          'Each of you names one thing you’re done with. Then toast.',
+          '올해로 끝낼 것을 하나씩 말하고, 잔을 부딪치세요.',
+        ],
+      },
+      {
+        any: [
+          'Watch the ball drop in socks, with popcorn.',
+          '양말 바람으로 팝콘 먹으면서 새해 카운트다운을 보세요.',
+        ],
+      },
+      {
+        any: [
+          'Call the friend who lives three hours ahead. Celebrate twice.',
+          '세 시간 먼저 새해를 맞는 친구에게 전화하세요. 축하는 두 번이에요.',
+        ],
+      },
     ],
   },
   '01-01': {
@@ -676,6 +766,33 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
         ],
       },
       { any: ['Put all the birthdays in the new calendar.', '새 달력에 생일부터 다 적으세요.'] },
+      {
+        any: ['Late pancakes, in whatever you slept in.', '느지막이 팬케이크. 자던 옷 그대로요.'],
+      },
+      {
+        any: [
+          'Take down one thing from the wall. Put up something new.',
+          '벽에서 하나를 떼고, 새것 하나를 거세요.',
+        ],
+      },
+      {
+        any: [
+          'Write down what you did yesterday. Read it next New Year’s.',
+          '어제 한 일을 적어 두세요. 내년 이날 읽어 보고요.',
+        ],
+      },
+      {
+        any: [
+          'Soup, two blankets, and nobody mentions the gym.',
+          '따뜻한 국, 담요 두 장. 운동 얘기는 꺼내지 말고요.',
+        ],
+      },
+      {
+        any: [
+          'Send one message to somebody you missed all last year.',
+          '작년 내내 못 본 사람에게 안부를 보내세요.',
+        ],
+      },
     ],
   },
   '02-14': {
@@ -710,6 +827,20 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
           '초콜릿은 다음 날 반값이에요. 계획을 세우세요.',
         ],
       },
+      {
+        any: [
+          'Breakfast instead of dinner. No line anywhere.',
+          '저녁 말고 아침을 같이 드세요. 어딜 가도 줄이 없어요.',
+        ],
+        friends: [
+          'Pancakes for everybody who’s free that morning.',
+          '그날 아침 시간 되는 사람 모두와 팬케이크.',
+        ],
+      },
+      {
+        any: ['Each of you plans one hour. No hints.', '한 시간씩 각자 계획하세요. 힌트는 없어요.'],
+        friends: ['Send flowers to each other’s mothers.', '서로의 어머니께 꽃을 보내세요.'],
+      },
     ],
   },
   '02-14-2027': {
@@ -734,6 +865,83 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
           '경기 말고 중간 공연으로 내기하세요.',
         ],
       },
+      {
+        any: [
+          'The big game is on the same night. Do breakfast instead of dinner.',
+          '미식축구 결승이 같은 밤이에요. 저녁 말고 아침을 같이 드세요.',
+        ],
+        friends: [
+          'Everybody brings one dip. Vote at halftime.',
+          '다들 소스를 하나씩 가져와서, 중간 공연 때 투표하세요.',
+        ],
+      },
+      {
+        any: [
+          'Dinner on the 13th, the couch on the 14th. The game is on anyway.',
+          '외식은 13일, 14일은 소파. 어차피 결승을 하는 밤이에요.',
+        ],
+        friends: ['Root for the team with the better helmets.', '헬멧이 더 예쁜 팀을 응원하세요.'],
+      },
+      {
+        any: [
+          'The restaurants are half empty during the big game. Go then.',
+          '미식축구 결승 시간엔 식당이 한산해요. 그때 가세요.',
+        ],
+        friends: [
+          'Watch it for the commercials. Rate every one.',
+          '광고 보러 모이세요. 하나하나 점수도 매기고요.',
+        ],
+      },
+      {
+        any: [
+          'One card, one dessert, and the big game with the sound off.',
+          '카드 한 장, 디저트 하나, 결승은 소리 끄고 틀어 두세요.',
+        ],
+        friends: [
+          'Bring the food nobody else brings. Pickles count.',
+          '아무도 안 가져올 음식을 가져가세요. 피클도 돼요.',
+        ],
+      },
+      {
+        any: [
+          'Cook the thing from your first dinner. Eat before kickoff.',
+          '처음 같이 먹은 저녁을 다시 만들어, 경기 전에 드세요.',
+        ],
+        friends: [
+          'Pick a team by its colors. Lose with style.',
+          '유니폼 색으로 팀을 고르세요. 져도 멋있게요.',
+        ],
+      },
+      {
+        any: [
+          'Write the card now. That night there will be yelling from next door.',
+          '카드는 미리 쓰세요. 그날 밤엔 옆집이 시끄러울 거예요.',
+        ],
+        friends: [
+          'One of you explains the rules. The other one brings the wings.',
+          '한 사람은 규칙을 설명하고, 한 사람은 닭 날개를 가져와요.',
+        ],
+      },
+      {
+        any: [
+          'Heart-shaped pizza, the big game, one blanket.',
+          '하트 모양 피자, 미식축구 결승, 담요 한 장.',
+        ],
+        friends: [
+          'Invite the friend who has never seen a game.',
+          '한 번도 경기를 안 본 친구를 부르세요.',
+        ],
+      },
+      {
+        any: [
+          'Whoever’s team loses writes the love letter. Fair is fair.',
+          '응원한 팀이 진 사람이 편지를 쓰기로 해요. 공평하게요.',
+        ],
+        friends: [
+          'Two snacks, one couch, and a bet for a coffee.',
+          '간식 두 가지, 소파 하나, 커피 한 잔 내기.',
+        ],
+      },
     ],
   },
   memorial: {
@@ -751,6 +959,28 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
           '창문을 다 여세요. 아이스티 첫날이에요.',
         ],
       },
+      {
+        any: [
+          'Find the one pool that’s open. Bring towels.',
+          '이날도 문 여는 수영장을 찾으세요. 수건 챙기고요.',
+        ],
+      },
+      {
+        any: [
+          'Potato salad, two spoons, one park bench.',
+          '감자샐러드, 숟가락 두 개, 공원 벤치 하나.',
+        ],
+      },
+      {
+        any: ['Drive to the small town with the parade.', '행진하는 작은 동네까지 가 보세요.'],
+        young: [
+          'Go see the parade. Stand where the tubas pass.',
+          '행진을 보러 가세요. 튜바가 지나가는 자리에 서고요.',
+        ],
+      },
+      {
+        any: ['Plant the tomatoes. Eat them in August.', '토마토를 심으세요. 팔월에 먹을 거예요.'],
+      },
     ],
   },
   '07-04': {
@@ -763,6 +993,34 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
         ],
       },
       { any: ['Corn, watermelon, and a chair in the shade.', '옥수수, 수박, 그늘에 의자 하나.'] },
+      {
+        any: [
+          'Find the roof, the hill, or the parking lot with the best view.',
+          '제일 잘 보이는 옥상이나 언덕, 주차장을 찾으세요.',
+        ],
+        young: [
+          'Find the hill with the best view. Get there early.',
+          '제일 잘 보이는 언덕을 찾아서 일찍 가세요.',
+        ],
+      },
+      {
+        any: [
+          'One of you brings the pie. The other one brings the bug spray.',
+          '한 사람은 파이, 한 사람은 모기약을 가져가세요.',
+        ],
+      },
+      {
+        any: [
+          'Skip the traffic. Watch the neighbors’ fireworks from the steps.',
+          '막히는 길은 건너뛰고, 계단에 앉아 동네 불꽃놀이를 보세요.',
+        ],
+      },
+      {
+        any: [
+          'Hot dogs at noon, a nap at three, fireworks at nine.',
+          '정오엔 핫도그, 세 시엔 낮잠, 아홉 시엔 불꽃놀이.',
+        ],
+      },
     ],
   },
   labor: {
@@ -778,6 +1036,30 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
         any: [
           'One last swim, even if the water’s cold.',
           '물이 차도 마지막으로 수영 한 번 하세요.',
+        ],
+      },
+      {
+        any: [
+          'Pack away the fan. Put it where you’ll find it.',
+          '선풍기를 넣으세요. 내년에 찾을 수 있는 데로요.',
+        ],
+      },
+      {
+        any: [
+          'Ice cream for lunch. Summer is almost over.',
+          '점심으로 아이스크림. 여름이 거의 끝났으니까요.',
+        ],
+      },
+      {
+        any: [
+          'Go to the lake after four, when everybody else leaves.',
+          '다들 떠나는 네 시 넘어서 호수에 가세요.',
+        ],
+      },
+      {
+        any: [
+          'Do nothing on purpose. That’s what the day is for.',
+          '일부러 아무것도 하지 마세요. 그러라고 있는 날이에요.',
         ],
       },
     ],
@@ -797,6 +1079,30 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
           '둘이서 의상 하나. 누가 뒷다리 할지 정하세요.',
         ],
       },
+      {
+        any: [
+          'Carve one pumpkin each. No looking until they’re done.',
+          '호박을 하나씩 깎으세요. 다 될 때까지 보여 주지 말고요.',
+        ],
+      },
+      {
+        any: [
+          'One scary movie, one funny one. In that order.',
+          '무서운 영화 하나, 웃긴 영화 하나. 꼭 그 순서로요.',
+        ],
+      },
+      {
+        any: [
+          'Sit on the steps and rate every costume. All tens.',
+          '계단에 앉아서 의상마다 점수를 주세요. 전부 10점으로요.',
+        ],
+      },
+      {
+        any: [
+          'Go as each other. Swap jackets, keep a straight face.',
+          '서로로 분장하세요. 겉옷을 바꿔 입고, 웃지 말고요.',
+        ],
+      },
     ],
   },
   thanksgiving: {
@@ -813,6 +1119,30 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
         any: [
           'Ask the oldest person at the table for one story.',
           '식탁에서 제일 나이 많은 분께 옛날얘기 하나를 부탁하세요.',
+        ],
+      },
+      {
+        any: [
+          'Bring the good leftovers containers. You’ll be the heroes.',
+          '남은 음식 담을 통을 챙겨 가세요. 제일 인기 있을 거예요.',
+        ],
+      },
+      {
+        any: [
+          'Volunteer for the gravy. Nobody bothers the gravy person.',
+          '그레이비 소스를 맡으세요. 그 사람은 아무도 안 건드려요.',
+        ],
+      },
+      {
+        any: [
+          'Take the walk between dinner and pie. Everybody needs it.',
+          '저녁과 파이 사이에 산책하세요. 다들 필요해요.',
+        ],
+      },
+      {
+        any: [
+          'Say thanks for one small thing each. The smaller, the better.',
+          '작은 일 하나씩 고맙다고 말하세요. 작을수록 좋아요.',
         ],
       },
     ],
@@ -857,7 +1187,7 @@ export const EASY_SECOND: Readonly<Record<Animal, ToDo>> = {
   ox: { any: ['The project can wait.', '만들던 건 다음에 해도 돼요.'] },
   tiger: { about: 'sleepIn', any: ['Turn off the alarm.', '알람은 꺼 두세요.'] },
   rabbit: { any: ['Let {N} have the quiet morning.', '조용한 아침은 {N}에게 맡겨 두세요.'] },
-  dragon: { any: ['The mail can wait.', '우편물은 다음에 봐도 돼요.'] },
+  dragon: { any: ['The inbox can wait.', '메일함은 다음에 봐도 돼요.'] },
   snake: { any: ['No big questions before breakfast.', '아침밥 전에는 큰 질문을 하지 마세요.'] },
   horse: { any: ['Make lunch the big meal.', '점심을 제일 든든하게 드세요.'] },
   goat: { any: ['Leave room for {N}’s nap.', '{N}의 낮잠 시간은 비워 두세요.'] },
@@ -910,32 +1240,31 @@ export const BEST_MONTH_APRIL: Row = [
   '세금 신고도 이달이니 한 식탁에서 같이 하세요.',
 ]
 
-/** {M} is the best month, so the slow one points to a kind one. */
+export const SLOW_MONTH_FRAME = {
+  year: ['Your hardest month of {Y}.', '{Y}년에 두 분에게 제일 힘든 달이에요.'],
+  rest: ['Your hardest month left in {Y}.', '{Y}년에 남은 달 중 두 분에게 제일 힘든 달이에요.'],
+} as const satisfies Record<string, Row>
+
+/** Never a warning, only what can wait. */
 export const SLOW_MONTH: readonly ToDo[] = [
+  { any: ['Don’t book the big trip in it.', '큰 여행은 이때 잡지 마세요.'] },
+  { any: ['Small plans only.', '작은 약속만 잡으세요.'] },
+  { any: ['Leave one weekend empty on purpose.', '주말 하나는 일부러 비워 두세요.'] },
+  { any: ['Not the weeks for a big purchase.', '큰 물건은 이때 사지 마세요.'] },
+  { any: ['Say no twice. Nobody will mind.', '약속은 두 번쯤 거절해도 괜찮아요.'] },
+  { any: ['Good for soup and early nights.', '국 끓이고 일찍 자기 좋아요.'] },
   {
-    any: [
-      'Small plans only. Put the big one in {M}.',
-      '작은 약속만 잡으세요. 큰 건 {M}에 넣으시고요.',
-    ],
+    any: ['Not the month for a party of thirty.', '서른 명 모이는 파티는 이때 하지 마세요.'],
+    married: ['Not the month to renovate.', '집수리는 이때 하지 마세요.'],
   },
-  {
-    any: ['Keep plans loose. The big one goes in {M}.', '약속은 느슨하게. 큰 건 {M}에 넣으세요.'],
-    married: ['Not the month to renovate. {M} is.', '집수리는 이 달 말고 {M}에요.'],
-  },
-  { any: ['Leave one weekend empty. Fill {M} instead.', '주말 하나는 비워 두고, {M}을 채우세요.'] },
-  {
-    any: [
-      'Say no twice, so you can say yes in {M}.',
-      '거절은 두 번쯤 해도 돼요. {M}에 좋다고 하면 되니까요.',
-    ],
-  },
-  { any: ['Book nothing big before {M}.', '큰 예약은 {M} 전에는 잡지 마세요.'] },
-  {
-    any: [
-      'Good for soup and early nights. Save the big talk for {M}.',
-      '국 끓이고 일찍 자기 좋은 달이에요. 큰 얘기는 {M}에 하시고요.',
-    ],
-  },
+  { any: ['Cook more, book less.', '외출은 줄이고 집밥을 더 드세요.'] },
+]
+
+/** One of the good days of the list is in that month. */
+export const SLOW_MONTH_DAY: readonly Row[] = [
+  ['Put the nice things on {D}.', '좋은 일은 {D}에 하세요.'],
+  ['Save the fun for {D}.', '재밌는 건 {D}에 하세요.'],
+  ['{D} is the day to use.', '그중 {D}은 좋은 날이에요.'],
 ]
 
 /** {n} days, {D} a full date. */
@@ -1014,7 +1343,7 @@ export const WHY_GOOD = {
 
 export const WHY_MONTHS = {
   best: ['Why: months have animals, too. {c}.', '근거: 달에도 동물이 있어요. {c}.'],
-  both: ['Why: months have animals, too. {c}, and {d}.', '근거: 달에도 동물이 있어요. {c}. {d}.'],
+  both: ['Why: months have animals, too. {c}. {d}.', '근거: 달에도 동물이 있어요. {c}. {d}.'],
   helpsBoth: ['the {X} month helps you both', '{X}의 달은 두 분을 모두 도와요'],
   helpsOne: [
     'the {X} month helps {N} and is hard on neither of you',
@@ -1025,6 +1354,15 @@ export const WHY_MONTHS = {
   tied: ['the {X} month is {p}', '{X}의 달은 {p|이에요}'],
   tiedBoth: ['the {X} month is {p} and {q}', '{X}의 달은 {p|이고}, {q|이에요}'],
   presses: ['the {X} month is hard on both of you', '{X}의 달은 두 분 모두에게 힘든 달이에요'],
+  /** {Y} and {Z} are the animals of the two birth days. */
+  rubs: [
+    'the {X} doesn’t get along with {A}’s {Y} or {B}’s {Z}',
+    '{X|은} {A}의 {Y|과도} {B}의 {Z|과도} 사이가 나빠요',
+  ],
+  rubsSame: [
+    'the {X} doesn’t get along with the {Y} day you were both born on',
+    '{X|은} 두 분이 태어난 {Y}의 날과 사이가 나빠요',
+  ],
 } as const satisfies Record<string, Row>
 
 export const MONTH_TIE = {
@@ -1045,4 +1383,5 @@ export const ASK_DAY = {
     '이날로 물어보세요. 이틀 전에 보내고, 휴대폰은 외투 주머니에 넣어 두세요.',
   ],
   other: ['Write “{D}” instead of “Friday.”', '“금요일” 대신 “{D}”이라고 쓰세요.'],
+  otherToo: ['Or make it “{D}.” Same message.', '아니면 “{D}”이라고 하세요. 나머지 말은 똑같이요.'],
 } as const satisfies Record<string, Row>

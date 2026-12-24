@@ -21,13 +21,6 @@ const daysBetween = (a: IsoDate, b: IsoDate) =>
 
 const isFreeDay = (date: IsoDate) => [5, 6, 0].includes(weekdayOf(date))
 
-/** Every day of a stretch. */
-export function daysFrom({ from, to }: { from: IsoDate; to: IsoDate }): IsoDate[] {
-  const days = [from]
-  while (days[days.length - 1] < to) days.push(plusDays(days[days.length - 1], 1))
-  return days
-}
-
 export interface DayForTwo {
   date: IsoDate
   goodForBoth: boolean
@@ -36,8 +29,9 @@ export interface DayForTwo {
 export type DaysOf = Map<IsoDate, DayFor>
 
 /**
- * Up to three days, in calendar order. Days marked good for both come first, then the better day for
- * whoever has it harder. Two days that are good for both are better company alone.
+ * Up to three days, in calendar order. Days marked good for both come first, then those with a reason
+ * to tell, then the better day for whoever has it harder. Two days that are good for both are better
+ * company alone, and a third day without a reason stays out of the list.
  */
 export function pickGoodDays(
   a: DaysOf,
@@ -45,7 +39,13 @@ export function pickGoodDays(
   {
     allowed = () => true,
     most = MOST_GOOD_DAYS,
-  }: { allowed?: (date: IsoDate) => boolean; most?: number } = {}
+    reasons,
+  }: {
+    allowed?: (date: IsoDate) => boolean
+    most?: number
+    /** For how many of the two the letters of the day explain the mark. */
+    reasons?: (date: IsoDate) => number
+  } = {}
 ): DayForTwo[] {
   const days = [...a.keys()]
     .filter((date) => a.get(date)!.usable && b.get(date)?.usable && allowed(date))
@@ -54,6 +54,7 @@ export function pickGoodDays(
       return {
         date,
         goodForBoth: x.good && y.good,
+        reasons: reasons?.(date) ?? 0,
         worse: Math.min(x.score, y.score) + (isFreeDay(date) ? FREE_DAY_POINTS : 0),
         sum: x.score + y.score,
       }
@@ -61,13 +62,15 @@ export function pickGoodDays(
     .sort(
       (p, q) =>
         Number(q.goodForBoth) - Number(p.goodForBoth) ||
+        q.reasons - p.reasons ||
         q.worse - p.worse ||
         q.sum - p.sum ||
         (p.date < q.date ? -1 : 1)
     )
   const picked: DayForTwo[] = []
-  for (const { date, goodForBoth } of days) {
+  for (const { date, goodForBoth, reasons: told } of days) {
     if (picked.length === most) break
+    if (reasons && told === 0 && picked.length >= ENOUGH_GOOD_DAYS) continue
     const sameWeekday = picked.filter((p) => weekdayOf(p.date) === weekdayOf(date)).length
     if (sameWeekday >= MOST_ON_ONE_WEEKDAY) continue
     if (picked.some((p) => daysBetween(p.date, date) < DAYS_APART)) continue
@@ -80,27 +83,24 @@ export function pickGoodDays(
 }
 
 /**
- * Days in a row that are good for neither of the two, where it is hardest for both together. First
- * a whole weekend, because that is when people have plans to keep small. Else three days, else two.
+ * Two days in a row that are good for neither of the two, where it is hardest for both together.
+ * First a weekend, because that is when people have plans to keep small.
  */
-export function pickEasyDays(a: DaysOf, b: DaysOf): { from: IsoDate; to: IsoDate } | null {
+export function pickEasyDays(
+  a: DaysOf,
+  b: DaysOf,
+  hasReason: (days: [IsoDate, IsoDate]) => boolean = () => true
+): [IsoDate, IsoDate] | null {
   const uneasy = (date: IsoDate) => Boolean(a.get(date)?.uneasy && b.get(date)?.uneasy)
-  const windows = [3, 2].flatMap((length) =>
-    [...a.keys()].flatMap((from) => {
-      const days = Array.from({ length }, (_, i) => plusDays(from, i))
-      if (!days.every(uneasy)) return []
-      const score = days.reduce((sum, d) => sum + a.get(d)!.score + b.get(d)!.score, 0) / length
-      return [{ from, to: days[length - 1], length, score, weekend: isWeekend(days) }]
-    })
-  )
+  const windows = [...a.keys()].flatMap((from) => {
+    const days: [IsoDate, IsoDate] = [from, plusDays(from, 1)]
+    if (!days.every(uneasy) || !hasReason(days)) return []
+    const score = days.reduce((sum, day) => sum + a.get(day)!.score + b.get(day)!.score, 0)
+    return [{ days, score, weekend: weekdayOf(from) === 6 }]
+  })
   const [first] = windows.sort(
     (p, q) =>
-      Number(q.weekend) - Number(p.weekend) ||
-      q.length - p.length ||
-      p.score - q.score ||
-      (p.from < q.from ? -1 : 1)
+      Number(q.weekend) - Number(p.weekend) || p.score - q.score || (p.days[0] < q.days[0] ? -1 : 1)
   )
-  return first ? { from: first.from, to: first.to } : null
+  return first ? first.days : null
 }
-
-const isWeekend = (days: IsoDate[]) => days.length === 2 && weekdayOf(days[0]) === 6

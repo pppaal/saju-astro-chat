@@ -66,21 +66,52 @@ export const EXAMPLE: {
       from: 'saju',
       ours: false,
       how: {
-        en: 'In saju Paula’s birth day is the Mountain and Sam’s is the Steel. How two days meet is an old rule. The scene is ours.',
-        ko: '사주에서 폴라 님의 태어난 날은 산, 샘 님은 쇠예요. 두 날이 어떻게 만나는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+        en: 'In saju every birth day has one of ten pictures. Paula’s is the Mountain, Sam’s is the Steel. How two of them meet is an old rule.',
+        ko: '사주에서 태어난 날은 열 가지 그림 가운데 하나예요. 폴라 님은 산, 샘 님은 쇠예요. 두 그림이 어떻게 만나는지는 오래된 규칙이에요.',
       },
     },
   },
   inShort: {
-    easy: {
-      id: 'short.easy.Mars.earth+water.2',
+    pull: {
+      id: 'short.pull.one.1',
       title: {
-        en: 'Easy: making up',
-        ko: '쉬운 것: 화해',
+        en: 'The pull: one of you flirts better',
+        ko: '끌림: 한 사람이 더 잘 꼬셔요',
       },
       text: {
-        en: 'Sam just fixes the thing you argued about. Paula holds the flashlight.',
-        ko: '샘 님은 다툰 원인을 그냥 고쳐 버려요. 폴라 님은 옆에서 손전등을 들고 있고요.',
+        en: 'Sam says, “Nice jacket,” and Paula beams all day. Paula says it, and Sam looks for a stain.',
+        ko: '샘 님이 “그 옷 예쁘다” 하면 폴라 님은 하루 종일 웃어요. 폴라 님이 그러면 샘 님은 뭐 묻었나 봐요.',
+      },
+      why: {
+        text: {
+          en: 'Why: what Paula likes (Venus) fits how Sam flirts (Mars), but not the other way round.',
+          ko: '근거: 폴라 님이 끌리는 것(금성)과 샘 님이 다가가는 방식(화성)이 잘 맞아요. 반대쪽은 아니고요.',
+        },
+        from: 'sky',
+        ours: false,
+        how: {
+          en: 'Venus is in Capricorn for Paula and in Leo for Sam. Mars is in Scorpio for Paula and in Taurus for Sam. Fire and air signs get along, and so do earth and water signs.',
+          ko: '금성은 폴라 님 쪽이 염소자리, 샘 님 쪽이 사자자리예요. 화성은 폴라 님 쪽이 전갈자리, 샘 님 쪽이 황소자리예요. 불과 공기, 흙과 물의 별자리는 서로 잘 맞아요.',
+        },
+      },
+    },
+    easy: {
+      id: 'short.easy.days.feeds.2',
+      title: {
+        en: 'Easy: looking after each other',
+        ko: '쉬운 것: 챙기기',
+      },
+      text: {
+        en: 'Paula holds the umbrella. Sam is the dry one.',
+        ko: '우산은 폴라 님이 들어요. 안 젖는 건 샘 님이고요.',
+      },
+      why: {
+        text: {
+          en: 'Why: your two birth days again, as in the headline.',
+          ko: '근거: 제목에서 본 두 분의 태어난 날이 여기서도 이유예요.',
+        },
+        from: 'saju',
+        ours: false,
       },
     },
     work: {
@@ -93,17 +124,13 @@ export const EXAMPLE: {
         en: 'Paula says, “It’ll be great.” Sam asks, “When exactly?”',
         ko: '폴라 님은 “진짜 재밌을 거야” 해요. 샘 님은 “정확히 몇 시?” 하고 물어요.',
       },
-    },
-    why: {
-      text: {
-        en: 'Why: the planet of temper was in a tender and a calm sign, which get along. Paula’s planet of messages was in an eager sign, Sam’s in a matter-of-fact one.',
-        ko: '근거: 욱하는 마음의 별은 마음이 여린 별자리와 차분한 별자리에 있었고, 둘은 서로 잘 맞아요. 연락의 별은 폴라 님 쪽이 말이 급한 별자리, 샘 님 쪽이 할 말만 하는 별자리에 있었어요.',
-      },
-      from: 'sky',
-      ours: false,
-      how: {
-        en: 'Temper (Mars): Scorpio, a water sign, for Paula, and Taurus, an earth sign, for Sam. Messages (Mercury): Sagittarius, a fire sign, for Paula, and Virgo, an earth sign, for Sam. What each kind of sign is like, and which kinds get along, are old rules. The scenes are ours.',
-        ko: '욱하는 마음(화성): 폴라 님은 물의 별자리 전갈자리, 샘 님은 흙의 별자리 황소자리. 연락(수성): 폴라 님은 불의 별자리 사수자리, 샘 님은 흙의 별자리 처녀자리. 별자리 종류마다 어떤지, 어떤 종류끼리 잘 맞는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+      why: {
+        text: {
+          en: 'Why: Paula’s Mercury, the planet of messages, is in Sagittarius, Sam’s in Virgo. Fire signs say it right away, earth signs take one thing at a time.',
+          ko: '근거: 연락의 별 수성이 폴라 님은 사수자리, 샘 님은 처녀자리에 있어요. 불의 별자리는 바로 말하고, 흙의 별자리는 하나씩 말해요.',
+        },
+        from: 'sky',
+        ours: false,
       },
     },
   },

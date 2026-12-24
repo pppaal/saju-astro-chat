@@ -2,8 +2,8 @@
  * The fixed sentences around the couple report that must be true word for word: what a link keeps,
  * what we cannot promise, what happens under 18. No engine code in here, so the page can import it.
  *
- * Do not soften them. "No birthdays" behind a link is true. "Nobody can find out your birthdays" is
- * not: the signs and animals in the reasons leave one or two possible dates.
+ * Do not soften them. "Signs, not birthdays" behind a link is true. "Nobody can find out your
+ * birthdays" is not: the signs and animals in the reasons leave one or two possible dates.
  */
 import type { Bi } from './types'
 
@@ -20,8 +20,8 @@ export const COUPLE_NOTICES = {
   },
   /** Form, under the button. */
   notKept: {
-    en: 'We don’t keep the birthdays.',
-    ko: '생일은 저장하지 않아요.',
+    en: 'We don’t keep the birthdays, unless you ask the other person to add theirs.',
+    ko: '생일은 저장하지 않아요. 상대에게 생일을 넣어 달라고 부탁할 때만 보관해요.',
   },
   /** Form, folded questions. */
   gunghap: {
@@ -35,16 +35,16 @@ export const COUPLE_NOTICES = {
   },
   /** Right under the first button that makes a link to a report. Only names somebody typed go along. */
   link: {
-    en: 'Anyone with the link sees first names and this text, for 90 days or until you delete it. No birthdays, though somebody who knows astrology could work them out.',
-    ko: '링크가 있으면 누구나 이름과 이 글을 볼 수 있어요. 90일 뒤나 직접 지우면 사라져요. 생일은 안 보이지만, 점성술을 잘 아는 사람은 알아낼 수 있어요.',
+    en: 'Anyone with the link sees first names and this text. Delete it any time, or it’s gone after 90 days. It shows signs, not birthdays, though somebody who knows astrology could work those out.',
+    ko: '링크가 있으면 누구나 이름과 이 글을 볼 수 있어요. 언제든 지울 수 있고, 90일 뒤에는 사라져요. 별자리와 띠는 나오지만 생일은 안 나와요. 점성술을 잘 아는 사람은 거기서 생일을 알아낼 수 있어요.',
   },
   linkOneName: {
-    en: 'Anyone with the link sees the name you typed and this text, for 90 days or until you delete it. No birthdays, though somebody who knows astrology could work them out.',
-    ko: '링크가 있으면 누구나 적어 주신 이름과 이 글을 볼 수 있어요. 90일 뒤나 직접 지우면 사라져요. 생일은 안 보이지만, 점성술을 잘 아는 사람은 알아낼 수 있어요.',
+    en: 'Anyone with the link sees the name you typed and this text. Delete it any time, or it’s gone after 90 days. It shows signs, not birthdays, though somebody who knows astrology could work those out.',
+    ko: '링크가 있으면 누구나 적어 주신 이름과 이 글을 볼 수 있어요. 언제든 지울 수 있고, 90일 뒤에는 사라져요. 별자리와 띠는 나오지만 생일은 안 나와요. 점성술을 잘 아는 사람은 거기서 생일을 알아낼 수 있어요.',
   },
   linkNoName: {
-    en: 'Anyone with the link sees this text, for 90 days or until you delete it. No birthdays, though somebody who knows astrology could work them out.',
-    ko: '링크가 있으면 누구나 이 글을 볼 수 있어요. 90일 뒤나 직접 지우면 사라져요. 생일은 안 보이지만, 점성술을 잘 아는 사람은 알아낼 수 있어요.',
+    en: 'Anyone with the link sees this text. Delete it any time, or it’s gone after 90 days. It shows signs, not birthdays, though somebody who knows astrology could work those out.',
+    ko: '링크가 있으면 누구나 이 글을 볼 수 있어요. 언제든 지울 수 있고, 90일 뒤에는 사라져요. 별자리와 띠는 나오지만 생일은 안 나와요. 점성술을 잘 아는 사람은 거기서 생일을 알아낼 수 있어요.',
   },
   /** The same for a crush: only the visitor's name is in that link. */
   linkCrush: {

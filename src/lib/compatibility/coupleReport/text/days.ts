@@ -284,6 +284,8 @@ export const DAY_IS = {
   again: ['it’s another {Z} day', '또 {Z}의 날이에요'],
   firstOf: ['{D} is {z} day', '{D}은 {Z}의 날이에요'],
   againOf: ['{D} is another {Z} day', '{D}은 또 {Z}의 날이에요'],
+  /** Two days in a row share an element, never an animal. */
+  bothOf: ['{D} and {E} are both {Z} days', '{D}과 {E}은 둘 다 {Z}의 날이에요'],
 } as const satisfies Record<string, Row>
 
 /** By the element of the day, which feeds the element of the birthday. */
@@ -313,75 +315,16 @@ export const DRAINS_DAY: Readonly<Record<SajuElement, Row>> = {
   수: ['Water makes metal rust', '물은 쇠를 녹슬게 하고'],
 }
 
-/**
- * What our calendar marks for the one the reason didn't name, in the words of the calendar itself:
- * good, take it easy. `open` is for a day that is not good, but uneven in one of the two readings.
- * `too` follows a reason that points the same way, `but` stands alone or after the opposite.
- */
-export const CALENDAR_SAYS = {
-  good: {
-    too: [
-      ['Our calendar marks it good for {N}, too.', '저희 달력에는 {N}에게도 좋은 날이에요.'],
-      ['{N}’s calendar says good, too.', '{N}의 달력에도 좋은 날로 나와요.'],
-      ['It’s marked good for {N} as well.', '{N}에게도 좋은 날이라고 달력에 나와요.'],
-    ],
-    but: [
-      ['For {N} our calendar marks it good.', '{N}에게는 달력에 좋은 날로 나와요.'],
-      ['{N}’s calendar says good.', '{N}의 달력에는 좋은 날이에요.'],
-    ],
-  },
-  fine: {
-    too: [
-      ['{N}’s calendar has nothing against it.', '{N}의 달력에도 걸리는 게 없어요.'],
-      ['Nothing on {N}’s calendar gets in the way.', '{N}의 달력에도 막는 게 없는 날이에요.'],
-      ['It’s a fine day on {N}’s calendar, too.', '{N}의 달력으로도 괜찮은 날이에요.'],
-    ],
-    but: [
-      ['For {N} our calendar has nothing against it.', '{N}의 달력에는 걸리는 게 없어요.'],
-      ['It’s a fine day on {N}’s calendar.', '{N}의 달력으로는 괜찮은 날이에요.'],
-    ],
-  },
-  easy: {
-    too: [
-      ['Our calendar says take it easy for {N}, too.', '저희 달력에는 {N}도 쉬어 갈 날이에요.'],
-      ['{N}’s calendar says take it easy, too.', '{N}의 달력에도 쉬어 가기로 나와요.'],
-    ],
-    but: [
-      ['For {N} our calendar says take it easy.', '{N}에게는 달력에 쉬어 갈 날로 나와요.'],
-      ['{N}’s calendar says take it easy.', '{N}의 달력에는 쉬어 가기로 나와요.'],
-    ],
-  },
-  open: {
-    too: [
-      [
-        'Our calendar doesn’t mark it good for {N}, either.',
-        '저희 달력에는 {N}에게도 좋은 날이 아니에요.',
-      ],
-      ['It isn’t marked good for {N}, either.', '{N}의 달력에도 좋은 날로 나오지 않아요.'],
-    ],
-    but: [
-      ['For {N} our calendar doesn’t mark it good.', '{N}에게는 달력에 좋은 날로 나오지 않아요.'],
-      ['{N}’s calendar doesn’t say good.', '{N}의 달력에는 좋은 날이 아니에요.'],
-    ],
-  },
-} as const satisfies Record<string, Readonly<Record<'too' | 'but', readonly Row[]>>>
+/** "…and Ana was born in a Rat year. Ben was born on a Rat day." */
+export const SAME_ANIMAL_TOO = {
+  day: ['{N} was born on {y} day.', '{N}은 {Y}의 날에 태어났고요.'],
+  year: ['{N} was born in {y} year.', '{N}은 {Y}띠고요.'],
+} as const satisfies Record<'day' | 'year', Row>
 
 /**
- * Says more than the mark: nothing in the letters of the day is hard on this birthday, or, on a slow
- * day, nothing in them helps it. Only where that is true of the day and the year of the birthday.
+ * Nothing in the letters of the day is hard on this birthday, or, on a slow day, nothing in them
+ * helps it. Only where that is true of the day and the year of the birthday. {z} is the animal.
  */
-export const NOTHING_THERE = {
-  hard: [
-    ['Nothing in it goes against {N}’s birthday.', '{N}의 생일과 부딪히는 건 없는 날이에요.'],
-    ['{N}’s birthday has nothing against it.', '{N}의 생일에도 걸리는 게 없어요.'],
-  ],
-  kind: [
-    ['Nothing in it helps {N}’s birthday.', '{N}의 생일을 돕는 건 없는 날이에요.'],
-    ['It brings no help for {N}’s birthday.', '{N}의 생일에 도움이 되는 것도 없어요.'],
-  ],
-} as const satisfies Record<'hard' | 'kind', readonly Row[]>
-
-/** The same about one of them, as the first sentence. {z} is the animal of the day. */
 export const NOTHING_FIRST = {
   hard: [
     'it’s {z} day, and nothing in it goes against {N}’s birthday.',
@@ -413,13 +356,6 @@ export const NOTHING_FOR_BOTH = {
     [
       'it’s {z} day, with no helper and no old partner for either of you.',
       '{Z}의 날이에요. 두 분을 돕는 동물도, 오래된 짝도 아니에요.',
-    ],
-  ],
-  /** A few days in a row. */
-  kindOf: [
-    [
-      'nothing in these days helps either of your birthdays.',
-      '이 며칠에는 두 분 생일을 돕는 게 없어요.',
     ],
   ],
 } as const satisfies Record<string, readonly Row[]>

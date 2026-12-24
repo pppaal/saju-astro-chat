@@ -126,7 +126,7 @@ describeRealEphemeris('the days we name', () => {
     }
   })
 
-  it('to keep light are uneasy for both, two or three in a row', () => {
+  it('to keep light are uneasy for both, two in a row, and on a weekend if there is one', () => {
     const next = dice(2)
     let found = 0
     for (let i = 0; i < 500; i++) {
@@ -137,9 +137,12 @@ describeRealEphemeris('the days we name', () => {
       expect(easy !== null).toBe(twoInARow)
       if (!easy) continue
       found += 1
-      const length = gap(easy.from, easy.to) + 1
-      expect([2, 3]).toContain(length)
-      expect(both.filter((date) => date >= easy.from && date <= easy.to)).toHaveLength(length)
+      expect(gap(...easy)).toBe(1)
+      expect(easy.every((date) => both.includes(date))).toBe(true)
+      const weekend = both.some(
+        (date, at) => at > 0 && weekdayOf(date) === 0 && gap(both[at - 1], date) === 1
+      )
+      expect(weekdayOf(easy[0]) === 6).toBe(weekend)
     }
     expect(found).toBeGreaterThan(50)
   })
@@ -169,7 +172,7 @@ describeRealEphemeris('the months we name', () => {
     expect(pick('2026-12-23', 'Asia/Seoul').best).toMatchObject({ from: '2027-06-06' })
   })
 
-  it('end on the kind one', () => {
+  it('are kind to both, and the hard one is hard on both and somewhere in the same year', () => {
     let slow = 0
     for (let i = 0; i < 200; i++) {
       const [a, b] = randomPair(i).map(read)
@@ -177,7 +180,7 @@ describeRealEphemeris('the months we name', () => {
       if (picked.best) expect(picked.best.luck.map(({ tone }) => tone)).not.toContain('pressing')
       if (!picked.slow) continue
       slow += 1
-      expect(picked.slow.to < picked.best!.from).toBe(true)
+      expect(picked.slow.from > '2026-12-31' && picked.slow.from < '2028').toBe(true)
       expect(picked.slow.luck.map(({ tone }) => tone)).toEqual(['pressing', 'pressing'])
     }
     expect(slow).toBeGreaterThan(20)

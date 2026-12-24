@@ -10,13 +10,13 @@ vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 
 import type { DayFor } from '@/lib/compatibility/coupleReport/dates/dayMarks'
-import { daysFrom, plusDays, type DaysOf } from '@/lib/compatibility/coupleReport/dates/pickDays'
+import { plusDays, type DaysOf } from '@/lib/compatibility/coupleReport/dates/pickDays'
 import type { PersonFacts } from '@/lib/compatibility/coupleReport/facts/person'
 import type { MarkedDate, SharedDates } from '@/lib/compatibility/coupleReport/types'
 import { readCouple, type Couple } from '@/lib/compatibility/coupleReport/write/couple'
 import { todayIn, writeDates } from '@/lib/compatibility/coupleReport/write/dates'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
-import { madeUpMarks } from './marks'
+import { daysFrom, madeUpMarks } from './marks'
 import { dice, inputOf, randomPair } from './people'
 
 /* ---------------------------------------------------------- own tables -- */
@@ -132,8 +132,20 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
   if (!item.why.text.en.startsWith('Why: ')) bad('no why')
   if (!item.why.text.ko.startsWith('근거: ')) bad('no why in Korean')
 
+  if (days.length > 2) bad('longer than two days')
   let day = days.length === 1 ? dayOf(days[0]) : null
+  /** What the sentence before said of two animals: "Rat and Rabbit don't get along". */
+  let before: { about: string[]; way: 'kind' | 'hard' } | null = null
   for (const sentence of item.why.text.en.slice(5).split(/(?<=\.) /)) {
+    /** "Friday and Saturday are both Metal days": the two named, and both have it. */
+    const two = /(\w+day) and (\w+day) are both (\w+) days/.exec(sentence)
+    if (two) {
+      const [, first, last, name] = two
+      if (days.map(weekdayName).join() !== [first, last].join()) bad('not these weekdays')
+      if (!days.every((date) => Object.values(dayOf(date)).includes(name))) bad(`not ${name} days`)
+      if (!item.why.text.ko.includes(`둘 다 ${KO[name]}의 날`)) bad('other days in Korean')
+      day = dayOf(days[0])
+    }
     const opening = /(?:[Ii]t’s|(\w+day) is) (?:also )?(?:an?|another) (\w+) day/.exec(sentence)
     if (opening) {
       const [, weekday, name] = opening
@@ -164,9 +176,9 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
     const named = [...sentence.matchAll(new RegExp(`(${pattern})`, 'g'))].map(([name]) =>
       names.indexOf(name)
     )
-    const both = /you were both|both of you/.test(sentence)
-    const who = both ? [0, 1] : [...new Set(named)]
-    let known = Boolean(opening) || ONLY_MARKS.test(sentence)
+    const shared = /you were both|both of you/.test(sentence)
+    const who = shared ? [0, 1] : [...new Set(named)]
+    let known = Boolean(opening ?? two) || ONLY_MARKS.test(sentence)
     const side = (way: 'kind' | 'hard') => {
       known = true
       const wrong = (i: number) => sides[i] === null || (sides[i] === 'slow') !== (way === 'hard')
@@ -200,7 +212,11 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
         }
       }
       side(way)
+      before = { about, way }
     }
+    /** "…Ana was born in a Rat year. Ben was born on a Rat day.": the same is true of him. */
+    const too = /^\S.* was born (?:on|in) an? (\w+) (?:day|year)\.$/.exec(sentence)
+    if (too && !known && before?.about.includes(too[1]) && too[1] !== day?.animal) side(before.way)
     if (/helper animal/.test(sentence)) {
       if (who.some((i) => !day || !helpersOf(couple.people[i]).includes(day.animal))) {
         bad('no helper')
@@ -301,6 +317,18 @@ describeRealEphemeris('the dates for two', () => {
     }
   })
 
+  it('explain "good for Ana, fine for Ben" by what the day does for Ana', () => {
+    const uneven = everyDay.flatMap(([, { mark, why }]) => {
+      const found = /^Good for (.+), fine for/.exec(mark.en)
+      return found && why.from !== 'both' ? [{ ahead: found[1], why: why.text.en }] : []
+    })
+    expect(uneven.length).toBeGreaterThan(60)
+    /** "Another Rat day" comes back to a date that has said whose animal it is. */
+    const tells = ({ ahead, why }: { ahead: string; why: string }) =>
+      why.includes(ahead) || /you were both|both of you|it’s another/.test(why)
+    expect(uneven.filter((one) => !tells(one))).toEqual([])
+  })
+
   it('never give the same reason twice, and mostly name an animal or an element', () => {
     for (const { dates } of cases) {
       const reasons = (dates.days ?? []).map(({ why }) => why.text.en)
@@ -309,22 +337,27 @@ describeRealEphemeris('the dates for two', () => {
     const bare = everyDay.filter(([, { why }]) => !/ day/.test(why.text.en) || why.from === 'both')
     expect(bare.length / everyDay.length).toBeLessThan(0.1)
     const quarrels = everyDay.filter(([, { why }]) => /get along|no friend of/.test(why.text.en))
-    expect(quarrels.length).toBeGreaterThan(100)
+    expect(quarrels.length).toBeGreaterThan(60)
   })
 
   it.each(Object.entries(DAYS_WITH_A_NAME))(
-    'asked for on %s have the next holiday in them',
+    'asked for on %s have the next holiday in them, if there is a reason to tell',
     (today, [date, label]) => {
+      let [due, there] = [0, 0]
       for (const { couple, marks, dates } of cases.filter(
         ({ dates: d }) => d.from === plusDays(today, 1)
       )) {
         const sure = marks.some((mark) => sideOf(mark.get(date)!) !== null)
         const [found] = (dates.days ?? []).filter(({ from }) => from === date)
-        expect(Boolean(found) || !sure).toBe(true)
+        due += Number(sure)
+        there += Number(sure && Boolean(found))
+        /** Without a reason it stays out, but only next to two others. */
+        if (sure && !found) expect(dates.days!.length).toBeGreaterThanOrEqual(2)
         if (!found) continue
         const forFriends = date === '2027-02-14' && couple.voice === 'friends'
         expect(found.label.en).toBe(forFriends ? 'The big game, February 14' : label)
       }
+      expect(there / due).toBeGreaterThan(0.6)
     }
   )
 

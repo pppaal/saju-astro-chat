@@ -1,8 +1,9 @@
 /**
- * "You two, in short": one thing that is easy and one that takes work, right after the headline. By
- * the planets where they say it, else by the two birth days and by who goes first.
+ * "You two, in short": the pull, one thing that is easy and one that takes work, right after the
+ * headline, each with its own reason. By the planets where they say it, else by the two birth days
+ * and by who goes first.
  */
-import { easiestAndHardest, EVERYDAY, type Everyday, type Mix } from '../facts/easy'
+import { attractionOf, easiestAndHardest, EVERYDAY, type Mix } from '../facts/easy'
 import { BIG_PICTURES, starter, type Starter } from '../facts/habits'
 import { letterTie } from '../facts/letterTies'
 import { PICTURE_NAME } from '../facts/letters'
@@ -11,10 +12,12 @@ import {
   EASY_BY_DAYS,
   EASY_SCENES,
   EASY_TITLE,
-  HOW_EASY,
+  HOW_ATTRACTION,
+  KIND_RULE,
   PLANET_JOB,
-  PLANET_TOPIC,
-  SIGN_LIKE,
+  PULL_SCENES,
+  PULL_TITLE,
+  WHY_ATTRACTION,
   WHY_EASY,
   WHY_WORK,
   WORK_BY_START,
@@ -23,14 +26,16 @@ import {
   type Scenes,
   type WorkByStart,
 } from '../text/easy'
-import { bi, fill, fillPart, joined, withArticle, type Holes, type Row } from '../text/fill'
-import { HOW, OWN_RULE } from '../text/why'
+import { bi, fill, type Row } from '../text/fill'
+import { HOW } from '../text/why'
 import { PLANET_NAME, SIGN_NAME, SKY_ELEMENT } from '../text/words'
-import type { Bi, InShort, InShortLine, Who, Why } from '../types'
+import type { InShort, InShortLine, Who, Why } from '../types'
 import { againstOthers, fitsDecides, looksOut, moverOf, quotesIn } from './acts'
 import { hold, otherOf, versionFor, type Couple } from './couple'
 import type { Gives } from './gives'
 import type { Opening } from './lead'
+import { phoneOf } from './phones'
+import { reason } from './reason'
 
 /** What the report has said before it comes to this part. */
 export interface Before {
@@ -61,9 +66,8 @@ interface Half {
   title: Row
   scenes: Scenes
   seats: Seats
-  why: Bi
-  how: Bi
-  from: Why['from']
+  /** The reason names whoever the scene names first. */
+  why: (first: Who) => Why
   /** Which of the versions comes first. */
   turn: number
 }
@@ -77,24 +81,49 @@ export function writeInShort(couple: Couple, before: Before): ShortAnswer {
     : byDays(couple, before.opening.from === 'decides')
   const work = effort ? byPlanet(couple, effort, 'work') : byStart(couple, before)
   const [first, second] = pickTwo(couple, easy, work, before)
-  const halves = [easy, ...(work ? [work] : [])]
-  const ruled = [gift, effort].some((mix) => mix !== null)
   return {
     inShort: {
+      pull: writePull(couple, before),
       easy: first.line,
       work: second?.line ?? null,
-      why: {
-        text: joined(...halves.map(({ why }) => why)),
-        from: halves.every(({ from }) => from === easy.from) ? easy.from : 'both',
-        ours: work !== null && !effort,
-        how: joined(...halves.map(({ how }) => how), bi(ruled ? HOW_EASY.rule : HOW_EASY.scene)),
-      },
     },
     looks: [...first.looks, ...(second?.looks ?? [])],
     actors: [first, second].flatMap((half) => half?.actors ?? []),
     front: effort || !work ? before.front : (work.seats.G ?? 'even'),
     hopes: [first, second].flatMap((half) => half?.hopes ?? []),
     topics: [first, second].flatMap((half) => half?.topics ?? []),
+  }
+}
+
+/* ------------------------------------------------------------ the pull -- */
+
+/** Dating and married only, and only when all four signs are sure. */
+function writePull(couple: Couple, before: Before): InShortLine | null {
+  if (couple.form !== 'couple' || couple.under18) return null
+  const found = attractionOf(...couple.people)
+  if (!found) return null
+  const { kind, from } = found
+  /** The headline counts degrees, and across the border of a sign it can say more than the signs. */
+  const told = before.opening.facts.some(({ id }) => /^Venus-Mars|venus-mars|warm$/.test(id))
+  if (kind === 'slow' && told) return null
+  const names = hold(couple, { A: 0, B: 1, M: from, V: otherOf(from) })
+  const said = quotesIn(before.quotes)
+  const scenes = PULL_SCENES[kind]
+  /** Both birthdays pick it, in steps that go neither with "easy" nor with "work". */
+  const from0 = Math.floor(couple.turn / 8) % scenes.length
+  const order = scenes.map((_, step) => (from0 + step) % scenes.length)
+  const index =
+    order.find((i) => !quotesIn(scenes[i].any[0]).some((quote) => said.includes(quote))) ?? from0
+  const [S, T] = couple.people.map(({ sky }) => bi(SIGN_NAME[sky.Venus.sign]))
+  const [U, V] = couple.people.map(({ sky }) => bi(SIGN_NAME[sky.Mars.sign]))
+  return {
+    id: `short.pull.${kind}.${index}`,
+    title: bi(PULL_TITLE[kind]),
+    text: fill(versionFor(couple.voice, scenes[index]), names),
+    why: {
+      ...reason(WHY_ATTRACTION[kind], names, 'sky'),
+      how: fill(HOW_ATTRACTION, { ...names, S, T, U, V }),
+    },
   }
 }
 
@@ -117,6 +146,9 @@ function fitting(couple: Couple, scene: EasyScene, seats: Seats, before: Before)
     return false
   }
   if (careless && looksOut(couple, seats[careless])) return false
+  /** Nobody asks the one question the other one hoped to skip and knows the answer anyway. */
+  const knows = scene.unsaid === 'understood' ? (scene.looks ?? []) : []
+  if (knows.some((hole) => phoneOf(couple, seats[hole])?.phone.asks)) return false
   if (!ahead) return true
   const actor = seats[ahead]
   if (before.front !== null && before.front !== actor) return false
@@ -160,13 +192,16 @@ function pickTwo(couple: Couple, easy: Half, work: Half | null, before: Before):
   return [picked(couple, easy, i), picked(couple, work, j)]
 }
 
-function picked(couple: Couple, { id, title, scenes, seats }: Half, index: number): Picked {
+function picked(couple: Couple, { id, title, scenes, seats, why }: Half, index: number): Picked {
   const { looks = [], ahead, hopes, about, ...scene } = scenes[index]
+  const row = versionFor(couple.voice, scene)
+  const [, first] = /\{(\w)\}/.exec(row[0]) ?? []
   return {
     line: {
       id: `${id}.${index}`,
       title: bi(title),
-      text: fill(versionFor(couple.voice, scene), hold(couple, seats)),
+      text: fill(row, hold(couple, seats)),
+      why: why(first ? seats[first] : 0),
     },
     looks: looks.map((hole) => seats[hole]),
     actors: ahead ? [seats[ahead]] : [],
@@ -183,38 +218,39 @@ function byPlanet(couple: Couple, mix: Mix, half: 'easy' | 'work'): Half {
   const seats: Seats = alike
     ? { A: 0, B: 1 }
     : { [LETTER[elements[0]]]: 0, [LETTER[elements[1]]]: 1 }
-  const job = bi(PLANET_JOB[planet])
-  const [m, o] = elements.map((element) => withArticle(bi(SIGN_LIKE[planet][element][half])))
-  const why =
-    half === 'work'
-      ? fill(WHY_WORK.planet, { ...hold(couple, { A: 0, B: 1 }), K: job, m, o })
-      : fill(alike ? WHY_EASY.alike : WHY_EASY.friendly, { J: job, m, o })
+  const ends = KIND_RULE[planet]
+  const why = (first: Who) => {
+    const signs = [first, otherOf(first)].map((who) => couple.people[who].sky[planet].sign)
+    const [one, other] = signs.map((sign) => ends[elementOfSign(sign)])
+    const row =
+      half === 'work'
+        ? WHY_WORK.planet
+        : !alike
+          ? WHY_EASY.friendly
+          : WHY_EASY[signs[0] === signs[1] ? 'same' : 'alike']
+    const [S, T] = signs.map((sign) => bi(SIGN_NAME[sign]))
+    const [E, F] = signs.map((sign) => bi(SKY_ELEMENT[elementOfSign(sign)].name))
+    return reason(
+      row,
+      {
+        ...hold(couple, { A: first, B: otherOf(first) }),
+        X: bi(PLANET_NAME[planet]),
+        x: bi(PLANET_JOB[planet]),
+        ...{ S, T, E, F },
+        r: { en: one.en, ko: half === 'work' ? one.mid : one.end },
+        s: { en: other.en, ko: other.end },
+      },
+      'sky'
+    )
+  }
   return {
     id: `short.${half}.${planet}.${pairing}`,
     title: (half === 'easy' ? EASY_TITLE : WORK_TITLE)[planet],
     scenes: EASY_SCENES[planet][pairing],
     seats,
     why,
-    how: howPlanet(couple, planet),
-    from: 'sky',
     turn: half === 'easy' ? couple.turn : Math.floor(couple.turn / 2),
   }
-}
-
-function howPlanet(couple: Couple, planet: Everyday): Bi {
-  const [mine, theirs] = couple.people.map((person) => person.sky[planet].sign)
-  const [e, f] = [mine, theirs].map((sign) => bi(SKY_ELEMENT[elementOfSign(sign)].name))
-  const row = mine === theirs ? HOW_EASY.same : e.en === f.en ? HOW_EASY.kind : HOW_EASY.two
-  const article = row === HOW_EASY.two
-  return fill(row, {
-    ...hold(couple, { A: 0, B: 1 }),
-    n: bi(PLANET_TOPIC[planet]),
-    X: bi(PLANET_NAME[planet]),
-    S: bi(SIGN_NAME[mine]),
-    T: bi(SIGN_NAME[theirs]),
-    e: article ? withArticle(e) : e,
-    f: article ? withArticle(f) : f,
-  })
 }
 
 /* ------------------------------------------------------- by birth days -- */
@@ -231,18 +267,20 @@ function byDays(couple: Couple, told: boolean): Half {
         ? { L: BIG_PICTURES.has(a.picture) ? 0 : 1, M: BIG_PICTURES.has(a.picture) ? 1 : 0 }
         : { A: 0, B: 1 }
   const [P, Q] = [PICTURE_NAME[a.picture], PICTURE_NAME[b.picture]]
+  const how = fill(P === Q ? HOW.decidesSame : HOW.decides, {
+    ...hold(couple, { A: 0, B: 1 }),
+    P,
+    Q,
+  })
   return {
     id: `short.easy.days.${tie.kind}`,
     title,
     scenes,
     seats,
-    why: fill(told ? WHY_EASY.daysAgain : why, hold(couple, seats)),
-    how: fill(P === Q ? HOW_EASY.daysSame : HOW_EASY.days, {
-      ...hold(couple, { A: 0, B: 1 }),
-      P,
-      Q,
-    }),
-    from: 'saju',
+    why: () =>
+      told
+        ? reason(WHY_EASY.daysAgain, {}, 'saju')
+        : { ...reason(why, hold(couple, seats), 'saju'), how },
     /** Two days of one kind always give an even or always an odd turn. */
     turn: Math.floor(couple.turn / 4),
   }
@@ -282,18 +320,18 @@ function byStart(couple: Couple, before: Before): Half | null {
   }
   const { title, scenes } = WORK_BY_START[kind]
   const mars = (who: Who) => bi(SIGN_NAME[couple.people[who].sky.Mars.sign])
-  const holes: Holes = hold(couple, seats)
+  const picture = (who: Who | undefined) => PICTURE_NAME[couple.people[who ?? 0].picture]
+  const holes = { ...hold(couple, seats), P: picture(seats.G), Q: picture(seats.W) }
+  const from = why === WHY_WORK.bigDay ? 'saju' : why === WHY_WORK.bothHalf ? 'both' : 'sky'
   return {
     id: `short.work.start.${kind}`,
     title,
     scenes,
     seats,
-    why: fill(why, holes),
-    how: joined(
-      fill(HOW.start, { ...hold(couple, { A: 0, B: 1 }), S: mars(0), T: mars(1) }),
-      fillPart(OWN_RULE)
-    ),
-    from: why === WHY_WORK.bigDay ? 'saju' : why === WHY_WORK.bothHalf ? 'both' : 'sky',
+    why: () => ({
+      ...reason(why, holes, from, { ours: true }),
+      how: fill(HOW.start, { ...hold(couple, { A: 0, B: 1 }), S: mars(0), T: mars(1) }),
+    }),
     turn: Math.floor(couple.turn / 2),
   }
 }

@@ -113,12 +113,28 @@ export const DATING: CoupleReport = {
   },
   alsoRare: [],
   inShort: {
+    pull: {
+      id: 'short.pull.slow.0',
+      title: bi('The pull: it grows on you', '끌림: 볼수록 좋아져요'),
+      text: bi(
+        'At first Maya only laughed. By June it was love.',
+        '처음엔 웃기만 했는데, 유월엔 사랑이었어요.'
+      ),
+      why: why(
+        'Why: what each of you likes (Venus) and how the other one flirts (Mars) don’t match right away.',
+        '근거: 서로 좋아하는 것(금성)과 다가가는 방식(화성)이 처음부터 맞지는 않아요.'
+      ),
+    },
     easy: {
       id: 'short.easy.Venus.fire+fire.1',
       title: bi('Easy: showing you care', '쉬운 것: 마음 표현'),
       text: bi(
         'When one of you wins something, the other one claps the loudest.',
         '한 사람이 뭔가 해내면, 다른 사람이 제일 크게 박수를 쳐요.'
+      ),
+      why: why(
+        'Why: Ethan’s Venus is in Leo, Maya’s in Aries. Fire signs say it out loud.',
+        '근거: 금성이 이선 님은 사자자리, 마야 님은 양자리에 있어요. 불의 별자리는 소리 내서 말해요.'
       ),
     },
     work: {
@@ -128,11 +144,11 @@ export const DATING: CoupleReport = {
         'Ethan wants to talk it out now. Maya goes quiet.',
         '이선 님은 지금 얘기하고 싶어 해요. 마야 님은 조용해져요.'
       ),
+      why: why(
+        'Why: Ethan’s Mars is in Libra, Maya’s in Cancer. Air signs talk, water signs go quiet.',
+        '근거: 화성이 이선 님은 천칭자리, 마야 님은 게자리에 있어요. 공기의 별자리는 말하고, 물의 별자리는 조용해져요.'
+      ),
     },
-    why: why(
-      'Why: the planet of affection was in the same kind of sign for you both. The planet of temper wasn’t.',
-      '근거: 애정의 별은 두 분 다 같은 종류의 별자리에 있었어요. 욱하는 마음의 별은 아니었고요.'
-    ),
   },
   pulls: [
     {
@@ -590,6 +606,7 @@ export const FRIENDS: CoupleReport = {
   },
   inShort: {
     ...(DATING.inShort as NonNullable<CoupleReport['inShort']>),
+    pull: null,
     easy: {
       id: 'short.easy.Mercury.fire+air.0',
       title: bi('Easy: talking', '쉬운 것: 대화'),
@@ -597,11 +614,11 @@ export const FRIENDS: CoupleReport = {
         'The Sun starts a story. The River keeps asking, “And then?”',
         '해 님이 얘기를 꺼내요. 강 님은 계속 “그래서?” 하고 물어요.'
       ),
+      why: why(
+        'Why: the Sun’s Mercury is in Aries, the River’s in Gemini. Fire and air signs get along.',
+        '근거: 수성이 해 님은 양자리, 강 님은 쌍둥이자리에 있어요. 불과 공기의 별자리는 잘 맞아요.'
+      ),
     },
-    why: why(
-      'Why: the planet of messages was in two signs that get along. The planet of temper wasn’t.',
-      '근거: 연락의 별은 서로 잘 맞는 두 별자리에 있었어요. 욱하는 마음의 별은 아니었고요.'
-    ),
   },
   pulls: null,
   notes: {

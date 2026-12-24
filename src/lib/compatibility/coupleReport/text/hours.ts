@@ -218,8 +218,8 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         '어려운 질문은 아침 여덟 시에 하세요. {N}은 벌써 준비가 돼 있어요.',
       ],
       [
-        'By nine {N} has the whole day planned, and yours, too.',
-        '아홉 시면 {N}은 자기 하루도, 남의 하루도 다 짜 놨어요.',
+        'By nine {N} has the whole day planned, and {O}’s, too.',
+        '아홉 시면 {N}은 자기 하루도, {O}의 하루도 다 짜 놨어요.',
       ],
       [
         'At eight {N} is first in line at the bakery.',
@@ -536,8 +536,8 @@ export interface TalkScene {
   young?: Row
 }
 
-/** When to talk instead, by the full hour from 8 am to 10 pm. */
-export const TALK: Readonly<Record<number, readonly [TalkScene, TalkScene]>> = {
+/** When to talk instead, by the full hour from 8 am to 10 pm. The first and the last come most. */
+export const TALK: Readonly<Record<number, readonly TalkScene[]>> = {
   8: [
     {
       any: [
@@ -549,6 +549,30 @@ export const TALK: Readonly<Record<number, readonly [TalkScene, TalkScene]>> = {
       any: [
         'Not while you’re both tired. At eight in the morning, with the window open.',
         '둘 다 지쳤을 때는 하지 마세요. 아침 여덟 시, 창문을 열어 놓고요.',
+      ],
+    },
+    {
+      any: [
+        'Not over text. At eight, on a walk before the day starts.',
+        '문자로 하지 마세요. 아침 여덟 시, 하루를 시작하기 전에 걸으면서요.',
+      ],
+    },
+    {
+      any: [
+        'Not with the radio on. At eight in the morning, over toast.',
+        '라디오를 켜 둔 채로는 하지 마세요. 아침 여덟 시, 토스트를 먹으면서요.',
+      ],
+    },
+    {
+      any: [
+        'Not with one arm in a coat. At eight, both with a warm cup in hand.',
+        '외투에 팔을 끼우면서 하지 마세요. 아침 여덟 시, 둘 다 따뜻한 컵을 들고요.',
+      ],
+    },
+    {
+      any: [
+        'Not through a closed door. At eight in the morning, over eggs.',
+        '닫힌 문 너머로 하지 마세요. 아침 여덟 시, 달걀을 먹으면서요.',
       ],
     },
   ],
@@ -771,6 +795,46 @@ export const TALK: Readonly<Record<number, readonly [TalkScene, TalkScene]>> = {
         '침대에서는 하지 마세요. 열 시, 식탁에 앉아서요.',
       ],
       friends: ['Not by text. On a call, around ten.', '문자로 하지 마세요. 열 시쯤, 통화로요.'],
+    },
+    {
+      any: [
+        'Not in the parking lot. At ten, at home, with the TV off.',
+        '주차장에서 하지 마세요. 밤 열 시, 집에서 텔레비전을 끄고요.',
+      ],
+      friends: [
+        'Not at the table with everybody. At ten, on the phone.',
+        '다 같이 있는 자리에서는 하지 마세요. 밤 열 시, 전화로요.',
+      ],
+    },
+    {
+      any: [
+        'Not with your shoes on. At ten, in pajamas. Nobody wins in pajamas.',
+        '신발 신은 채로 하지 마세요. 밤 열 시, 잠옷을 입고요. 잠옷 입고 이기는 사람은 없어요.',
+      ],
+      friends: [
+        'Not in a voice memo. At ten, on a call, in pajamas.',
+        '음성 메시지로 하지 마세요. 밤 열 시, 잠옷 입고 통화로요.',
+      ],
+    },
+    {
+      any: [
+        'Not while the water’s running. At ten, over the last piece of cake.',
+        '물을 틀어 놓고 하지 마세요. 밤 열 시, 마지막 케이크 한 조각을 나눠 먹으면서요.',
+      ],
+      friends: [
+        'Not between two errands. At ten, on a call, feet up.',
+        '볼일 사이에 급하게 하지 마세요. 밤 열 시, 발 올리고 통화로요.',
+      ],
+    },
+    {
+      any: [
+        'Not by email. At ten, on the couch, under one blanket.',
+        '메일로 하지 마세요. 밤 열 시, 소파에서 담요 하나를 같이 덮고요.',
+      ],
+      friends: [
+        'Not by email. At ten, on a call, once the day is over.',
+        '메일로 하지 마세요. 밤 열 시, 하루가 끝나고 통화로요.',
+      ],
     },
   ],
 }

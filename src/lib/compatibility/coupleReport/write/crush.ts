@@ -17,7 +17,7 @@ import {
 import { bi, fill, withArticle, type Holes, type Row } from '../text/fill'
 import { SEND } from '../text/fixed'
 import { PICTURE_THING } from '../text/pictures'
-import { HOW } from '../text/why'
+import { HOW, SIGN_GLOSS } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import {
   COUPLE_REPORT_VERSION,
@@ -32,6 +32,7 @@ import { hold, withoutSecondName, type Couple } from './couple'
 import { viewOf, writePairName } from './pairName'
 import { reason } from './reason'
 import { writePicture } from './share'
+import { signLike } from './signs'
 
 /** The visitor is always the first one here, the other person the second one. */
 const OTHER = 1
@@ -46,7 +47,7 @@ export function writeCrush(couple: Couple): CoupleReport {
   const sky: Holes = {
     ...names,
     S: bi(SIGN_NAME[Mercury.sign]),
-    ...(ask && { g: bi(ask.gloss) }),
+    g: bi(SIGN_GLOSS[Mercury.sign]),
   }
   const pictured: Holes = { ...names, P: bi(PICTURE_THING[picture]) }
 
@@ -117,7 +118,7 @@ export function writeCrush(couple: Couple): CoupleReport {
       why: note
         ? reason(
             CRUSH.whyMessage,
-            { ...names, S: bi(SIGN_NAME[Venus.sign]), g: bi(note.gloss) },
+            { ...names, S: bi(SIGN_NAME[Venus.sign]), g: signLike(couple, OTHER, 'Venus') },
             'sky'
           )
         : reason(CRUSH.whyMessagePlain, {}, 'both', { ours: true }),
@@ -168,7 +169,10 @@ function whenToWrite(animal: Animal, names: Holes): Line {
   return {
     id: `crush.hours.${side}`,
     text: fill(WRITE_BY_DAY[side], names),
-    why: reason(CRUSH.whyByDay, holes, 'saju', { how: HOW.hours, ours: true }),
+    why: reason(side === 'early' ? CRUSH.whyEarly : CRUSH.whyLate, holes, 'saju', {
+      how: HOW.hours,
+      ours: true,
+    }),
   }
 }
 
@@ -185,7 +189,6 @@ function writeMisread(couple: Couple): CoupleReport['misread'] {
       id: `crush.misread.${turn.row}`,
       text: fill(CRUSH.misread, { ...names, s: turn.says, h: turn.hears }),
       why: reason(why, { ...names, S: mine, T: theirs }, 'sky', {
-        how: HOW.argument,
         ours: true,
       }),
     },

@@ -147,13 +147,15 @@ function whyStart(couple: Couple, kind: StartKind, front: Who): Why {
   }
   const why = reason(row, holes, 'both', { ours: true })
   const mars = (who: Who) => bi(SIGN_NAME[couple.people[who].sky.Mars.sign])
-  const how = fill(HOW.start, { ...hold(couple, { A: 0, B: 1 }), S: mars(0), T: mars(1) })
-  return { ...why, how: joined(how, why.how!) }
+  return {
+    ...why,
+    how: fill(HOW.start, { ...hold(couple, { A: 0, B: 1 }), S: mars(0), T: mars(1) }),
+  }
 }
 
 /* ---------------------------------------------------------------- money -- */
 
-const HOW_MONEY = { how: HOW.money, ours: true }
+const OURS = { ours: true }
 
 function moneyRow(couple: Couple): LastRow | null {
   const [a, b] = couple.people.map(moneyHabit)
@@ -162,13 +164,14 @@ function moneyRow(couple: Couple): LastRow | null {
     MONEY_CLAUSE[habit.type][sure ? 'sure' : 'mostly']
   if (a.type === b.type) {
     const x = clause(a, a.allAgree && b.allAgree)
+    const [both, i] = pickRow(MONEY[a.type].both, couple.turn)
     return {
       topic: 'money',
       common: 9,
       line: {
-        id: `week.money.${a.type}.both`,
-        text: fill(MONEY[a.type].both),
-        why: reason(WHY_MONEY.same, { x: { en: x.en, ko: x.end } }, 'saju', HOW_MONEY),
+        id: `week.money.${a.type}.both.${i}`,
+        text: fill(both),
+        why: reason(WHY_MONEY.same, { x: { en: x.en, ko: x.end } }, 'saju', OURS),
       },
       pickUps: [],
     }
@@ -196,7 +199,7 @@ function moneyRow(couple: Couple): LastRow | null {
           y: { en: y.en, ko: y.end },
         },
         'saju',
-        HOW_MONEY
+        OURS
       ),
     },
     pickUps: [...moneyPickUp(couple, 0, a.type, i), ...moneyPickUp(couple, 1, b.type, j)],
@@ -207,7 +210,7 @@ function moneyRow(couple: Couple): LastRow | null {
 function moneyPickUp(couple: Couple, who: Who, type: MoneyType, index: number): PickUp[] {
   const holes = hold(couple, { N: who })
   if (type === 'mixed' && index === 0) return [{ id: 'dinner', holes, on: ['friday', 'week'] }]
-  if (type === 'quick' && index === 0) return [{ id: 'van', holes, on: ['friday'] }]
+  if (type === 'quick' && index === 0) return [{ id: 'cheaper', holes, on: ['friday', 'weekend'] }]
   if (type === 'steady' && index === 0) return [{ id: 'numbers', holes, on: ['week', 'weekend'] }]
   return []
 }
