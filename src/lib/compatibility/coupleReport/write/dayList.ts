@@ -114,44 +114,85 @@ function keepLight(couple: Couple, date: IsoDate, proposed: Proposed): Bi {
   return joined(...[first, second?.text ?? null].filter((part) => part !== null))
 }
 
-/** Null when nothing is left to say about the eight weeks. */
-export function writeDayList(
-  couple: Couple,
-  { today, marks: [a, b] }: { today: IsoDate; marks: readonly [DaysOf, DaysOf] },
-  pickUps: PickUp[],
-  proposed: Proposed
-): MarkedDate[] | null {
-  const sides = (date: IsoDate) => sidesOf([a.get(date)!, b.get(date)!])
+type Marks = readonly [DaysOf, DaysOf]
+type ExplainedDay = { date: IsoDate } & Pick<MarkedDate, 'mark' | 'why'>
+/** A day with nothing new to say makes room for the next one so many times. */
+const MOST_TRIES = 4
+
+const sidesOn = ([a, b]: Marks, date: IsoDate) => sidesOf([a.get(date)!, b.get(date)!])
+const isEasyOn = (marks: Marks, date: IsoDate) => sidesOn(marks, date)[0] === 'slow'
+
+/** The days themselves, without those in `left`: a holiday, up to three good ones, one to keep small. */
+function pickDays(couple: Couple, today: IsoDate, marks: Marks, left: ReadonlySet<IsoDate>) {
+  const [a, b] = marks
+  const sides = (date: IsoDate) => sidesOn(marks, date)
   const told = (date: IsoDate) => explained(couple, lettersOf(date), sides(date))
-  const allowed = (date: IsoDate) => told(date) > 0
+  const allowed = (date: IsoDate) => !left.has(date) && told(date) > 0
+  const isEasy = (date: IsoDate) => isEasyOn(marks, date)
+  const isBest = (date: IsoDate) => sides(date).every((side) => side === 'good')
 
   /** A holiday is only in the list with a mark that has a reason, like every other day. */
   const holiday = [...a.keys()]
     .sort()
     .find((date) => date >= plusDays(today, HOLIDAY_AHEAD) && specialDay(date) && allowed(date))
-  const isEasy = (date: IsoDate) => sides(date)[0] === 'slow'
-  const isBest = (date: IsoDate) => sides(date).every((side) => side === 'good')
-  const early = (date: IsoDate) => (isBest(date) ? nearValentine(couple, date) : null)
   const party = holiday && !isEasy(holiday) ? [holiday] : []
   const farFromIt = (date: IsoDate) => party.every((day) => Math.abs(daysFrom(day, date)) > 2)
-  const picked = pickGoodDays(a, b, {
-    allowed: (date) => allowed(date) && !specialDay(date) && farFromIt(date),
-    most: MOST_GOOD_DAYS - party.length,
-    worth: (date) => told(date) + (early(date) ? VALENTINE_POINTS : 0),
-  }).map(({ date }) => date)
+  const isOpen = (date: IsoDate) => allowed(date) && !specialDay(date) && farFromIt(date)
+  const worth = (date: IsoDate) =>
+    told(date) + (isBest(date) && nearValentine(couple, date) ? VALENTINE_POINTS : 0)
+  const good = pickGoodDays(a, b, { allowed: isOpen, most: MOST_GOOD_DAYS - party.length, worth })
+  const picked = good.map(({ date }) => date)
+
+  /** Two days that are better for Ana: then one of them makes room for one that is better for Ben. */
+  const betterFor = (who: Who) => (date: IsoDate) => !isBest(date) && sides(date)[who] === 'good'
+  for (const who of [0, 1] as const) {
+    const mine = picked.filter(betterFor(who))
+    if (mine.length < 2 || [...party, ...picked].some(betterFor(otherOf(who)))) continue
+    const kept = picked.filter((date) => date !== mine[mine.length - 1])
+    const isFair = (date: IsoDate) =>
+      isOpen(date) &&
+      betterFor(otherOf(who))(date) &&
+      kept.every((day) => Math.abs(daysFrom(day, date)) > 2)
+    const [fair] = pickGoodDays(a, b, { allowed: isFair, most: 1, worth })
+    if (fair) picked.splice(0, picked.length, ...kept, fair.date)
+  }
+
   /** One day to keep small is enough, and a holiday can be the one. */
   const easy = holiday && isEasy(holiday) ? holiday : pickEasyDay(a, b, { allowed })
-
   /** The days that are good for both, those that are better for one, and the one to keep small. */
   const rank = (date: IsoDate) => (isEasy(date) ? 2 : isBest(date) ? 0 : 1)
-  const reasons = new Told()
-  const marked = [...party, ...picked, ...(easy ? [easy] : [])]
-    .sort((p, q) => rank(p) - rank(q) || (p < q ? -1 : 1))
-    .flatMap((date) => {
-      const found = writeMark(couple, lettersOf(date), sides(date), reasons)
+  return [...party, ...picked, ...(easy ? [easy] : [])].sort(
+    (p, q) => rank(p) - rank(q) || (p < q ? -1 : 1)
+  )
+}
+
+/** The days with their marks and reasons. No reason stands twice, and none against another one. */
+function explainDays(couple: Couple, today: IsoDate, marks: Marks): ExplainedDay[] {
+  const left = new Set<IsoDate>()
+  for (let tries = 1; ; tries++) {
+    const days = pickDays(couple, today, marks, left)
+    const reasons = new Told()
+    const sorted = days.flatMap((date) => {
+      const found = writeMark(couple, lettersOf(date), sidesOn(marks, date), reasons)
       return found ? [{ date, ...found }] : []
     })
+    if (sorted.length === days.length || tries === MOST_TRIES) return sorted
+    for (const date of days) if (!sorted.some((day) => day.date === date)) left.add(date)
+  }
+}
+
+/** Null when nothing is left to say about the eight weeks. */
+export function writeDayList(
+  couple: Couple,
+  { today, marks }: { today: IsoDate; marks: Marks },
+  pickUps: PickUp[],
+  proposed: Proposed
+): MarkedDate[] | null {
+  const marked = explainDays(couple, today, marks)
   const dates = marked.map(({ date }) => date)
+  const isEasy = (date: IsoDate) => isEasyOn(marks, date)
+  const early = (date: IsoDate) =>
+    sidesOn(marks, date).every((side) => side === 'good') ? nearValentine(couple, date) : null
 
   /** Holidays have their line, and at most one good day comes back to something from the week. */
   const lines = new Map<IsoDate, Bi>()

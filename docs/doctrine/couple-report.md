@@ -128,7 +128,9 @@ born on a day when Venus changed signs. Add the birth time ..."), not only in th
   not in the list, holidays included. Rather no date than an empty reason: then one line says that no
   day stands out.
 - "Good for Ana, fine for Ben" is explained by what the day does for Ana. What would be just as true
-  of Ben is not told, or he would ask why it isn't good for him.
+  of Ben is not told, or he would ask why it isn't good for him. For the same reason one report never says
+  that a Rabbit day helps Ben and that another Rabbit day is only fine for him. When both dates of a
+  pair would be better for Ana, one of them makes room for one that is better for Ben.
 - What speaks against a day that is still good stands one tap away, by name (`DAY_AGAINST`). A day
   to keep small has nothing kind in it for either of the two.
 - An element counts for somebody only when our calendar counts it for that chart, and that takes a

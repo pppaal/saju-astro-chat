@@ -232,7 +232,7 @@ const against = (couple: Couple, day: DayLetters, sides: Sides): DayFact[] =>
 
 /**
  * How well the letters of a day explain its mark. 2: a fact for everybody the mark is about, and
- * nothing against it. 1: the same for a good day with something against it, and the page says what.
+ * nothing that raises a question. 1: a good day with something against it, and the page says what.
  * 0: not explained, and then the day is not in the list.
  */
 export function explained(couple: Couple, day: DayLetters, sides: Sides): 0 | 1 | 2 {
@@ -244,7 +244,11 @@ export function explained(couple: Couple, day: DayLetters, sides: Sides): 0 | 1 
   const isRubbed = about.some((who) => rubsBirthday(couple.people[who], day.branch))
   const isAgainst = against(couple, day, sides).length > 0
   if (mark === 'slowBoth') return isAgainst ? 0 : 2
-  return isAgainst || isRubbed ? 1 : 2
+  /** Why is it only fine for Ben, when the same day is kind to him? Better one where it isn't. */
+  const isKindToo =
+    mark === 'goodAndFine' &&
+    factsFor(couple, otherOf(about[0]), day).some(({ kind }) => !isHard(kind))
+  return isAgainst || isRubbed || isKindToo ? 1 : 2
 }
 
 /* ------------------------------------------------------------- the reason -- */
@@ -254,6 +258,9 @@ export class Told {
   private readonly times = new Map<string, number>()
   private readonly dates = new Map<string, Set<IsoDate>>()
   private readonly people = new Set<Who>()
+  /** "0.Rabbit": the report said that a Rabbit day is good for the first one, or only fine. */
+  private readonly goodDays = new Set<string>()
+  private readonly fineDays = new Set<string>()
   private readonly sentences = new Set<string>()
   /** Whether a date has said already that every day has an animal and an element. */
   explained = false
@@ -274,8 +281,19 @@ export class Told {
     this.times.set(Told.key(fact), this.timesOf(fact) + 1)
     const { en } = nameOf(fact)
     this.dates.set(en, (this.dates.get(en) ?? new Set()).add(fact.day.date))
-    for (const who of BOTH) if (fact.who === 'both' || fact.who === who) this.people.add(who)
+    for (const who of BOTH) {
+      if (fact.who !== 'both' && fact.who !== who) continue
+      this.people.add(who)
+      if (!isHard(fact.kind)) this.goodDays.add(`${who}.${en}`)
+    }
   }
+
+  addFine = (who: Who, fact: DayFact) => this.fineDays.add(`${who}.${nameOf(fact).en}`)
+
+  /** "A Rabbit day helps Ben" on one date and "fine for Ben" on another Rabbit day: not both. */
+  fits = (good: Who, fact: DayFact) =>
+    !this.goodDays.has(`${otherOf(good)}.${nameOf(fact).en}`) &&
+    !this.fineDays.has(`${good}.${nameOf(fact).en}`)
 }
 
 const capital = ({ en, ko }: Bi): Bi => ({ en: en.charAt(0).toUpperCase() + en.slice(1), ko })
@@ -339,7 +357,7 @@ function howOf(couple: Couple, day: DayLetters, sides: Sides, told: Told): Bi | 
 
 /**
  * The mark of an explained day and its reason, a half sentence for each of the two. Null when the
- * dates before it have said all of that already: then it would only be the same line once more.
+ * dates before it have said all of that already, or the opposite.
  */
 export function writeMark(
   couple: Couple,
@@ -353,11 +371,18 @@ export function writeMark(
     (told.isNewPerson(fact) ? 3 : 0) -
     20 * told.timesOf(fact) -
     3 * told.daysNamed(fact)
-  const facts = agreeingFacts(couple, day, sides).sort((p, q) => worth(q) - worth(p))
+  const isOneSided = mark === 'goodAndFine'
+  const facts = agreeingFacts(couple, day, sides)
+    .filter((fact) => !isOneSided || told.fits(A, fact))
+    .sort((p, q) => worth(q) - worth(p))
+  if (!facts.length) return null
   const say = (about: readonly DayFact[], ...parts: Bi[]) => {
     if (!parts.every(told.isNew)) return null
     for (const part of parts) told.addSentence(part)
-    for (const fact of about) told.add(fact)
+    for (const fact of about) {
+      told.add(fact)
+      if (isOneSided) told.addFine(otherOf(A), fact)
+    }
     const how = howOf(couple, day, sides, told)
     return {
       mark: fill(DAY_MARK[mark], hold(couple, { A, B: otherOf(A) })),

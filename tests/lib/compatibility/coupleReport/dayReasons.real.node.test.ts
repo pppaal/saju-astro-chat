@@ -382,6 +382,37 @@ describeRealEphemeris('the dates for two', () => {
     expect(everyDay.flatMap(([one, item]) => againstOf(one, item))).toEqual([])
   })
 
+  it('never call a day only fine for somebody whom another date said it helps', () => {
+    const faults = everyDay.flatMap(([{ couple, dates }, item]) => {
+      const fine = /, fine for (\w+)$/.exec(item.mark.en)?.[1]
+      if (!fine || !couple.names.includes(fine)) return []
+      const named = Object.values(dayOf(item.from)).filter((name) =>
+        item.why.text.en.includes(name)
+      )
+      return (dates.days ?? [])
+        .filter(({ mark }) => /^Good/.test(mark.en))
+        .filter(({ from }) => Object.values(dayOf(from)).some((name) => named.includes(name)))
+        .flatMap(({ why }) => why.text.en.split(/(?<=\.) /))
+        .filter((sentence) => sentence.includes(fine))
+        .map((sentence) => sentence.replace(/born (on|in) .+$|’s \w+ (day|year|month)\b/g, ''))
+        .filter((sentence) => named.some((name) => sentence.includes(name)))
+        .map((sentence) => `${item.from} | ${item.why.text.en} | ${sentence}`)
+    })
+    expect(faults).toEqual([])
+  })
+
+  it('give each of the two a better day, where there is one', () => {
+    const onlyFor = (sides: Side[], who: number) =>
+      sides[who] === 'good' && sides[1 - who] === 'fine'
+    const days = cases.filter(({ dates }) => (dates.days ?? []).length > 1)
+    const lopsided = days.filter(({ dates, marks }) => {
+      const sides = dates.days!.map(({ from }) => marks.map((one) => sideOf(one.get(from)!)))
+      return [0, 1].some((who) => sides.filter((one) => onlyFor(one, who)).length > 1)
+    })
+    // Some have no such day for the other one at all.
+    expect(lopsided.length / days.length).toBeLessThan(0.18)
+  })
+
   it('begin with the days that are good for both and end with the one to keep small', () => {
     const rank = ({ mark }: MarkedDate) =>
       mark.en === 'Good for both' ? 0 : mark.en.startsWith('Good for ') ? 1 : 2
