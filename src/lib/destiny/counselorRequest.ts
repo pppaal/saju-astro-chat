@@ -120,7 +120,8 @@ export function buildScopeLine(sources: DestinySources, lang: CounselorLang): st
 
 /**
  * 다가올 7일 — 오늘과 그 뒤 이레를 답에 그대로 옮길 말로('내일 12월 27일 일요일' / 'Tuesday, December 29').
- * 요일을 모델이 셈하면 토요일에 '이번 주 화요일'이라고 지난 날을 말했다. today 는 보는 사람의 현지 날짜.
+ * 요일을 모델이 셈하면 토요일에 '이번 주 화요일'이라고 지난 날을 말했다. 해가 바뀌는 이레에는 1월부터 '내년'이
+ * 몇 년인지도 적는다 — 1월 2일에 하라고 적어 준 말의 '내년 안에'가 한 해 뒤를 뜻했다. today 는 보는 사람의 현지 날짜.
  */
 export function buildNextDaysLine(today: string, lang: CounselorLang): string {
   const ko = lang === 'ko'
@@ -129,7 +130,14 @@ export function buildNextDaysLine(today: string, lang: CounselorLang): string {
     const ymd = addDaysYmd(today, i)
     return `${names[i] ?? ''}${dayInWords(ymd, lang, ymd.slice(0, 4) !== today.slice(0, 4))}`
   })
-  return `[${ko ? '다가올 7일' : 'The next seven days'}] ${days.join(' · ')}\n\n`
+  const year = Number(addDaysYmd(today, 7).slice(0, 4))
+  const turn =
+    year === Number(today.slice(0, 4))
+      ? ''
+      : ko
+        ? `. 1월 1일부터 '내년'은 ${year + 1}년`
+        : `. From January 1, "next year" means ${year + 1}`
+  return `[${ko ? '다가올 7일' : 'The next seven days'}] ${days.join(' · ')}${turn}\n\n`
 }
 
 /**
