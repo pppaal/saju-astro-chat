@@ -66,9 +66,10 @@
   color: var(--site-ink-3);
 }
 
+/* !important for the same reason as in site.module.css: an old rule for phones sets a pale gold ring. */
 .paper :focus-visible {
-  outline: 3px solid var(--site-seal);
-  outline-offset: 3px;
+  outline: 3px solid var(--site-seal) !important;
+  outline-offset: 3px !important;
   box-shadow: none;
 }
 
