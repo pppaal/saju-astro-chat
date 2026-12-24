@@ -61,7 +61,7 @@ export async function disconnectRedis(): Promise<void> {
 export const CACHE_TTL = {
   TAROT_READING: 60 * 60 * 24, // 1 day (oracle)
   CALENDAR_DATA: 60 * 60 * 24, // 1 day (counselor realtime daily context, calendar route)
-  NATAL_CHART: 60 * 60 * 24 * 30, // 30 days (counselor stable context, ephe-cache)
+  NATAL_CHART: 60 * 60 * 24 * 30, // 30 days (counselor stable context)
 } as const
 
 // ── L1: process-local in-memory cache (Redis 앞단) ─────────────────────────
@@ -543,6 +543,26 @@ export async function cacheOrCalculate<T>(
     logger.error('[Redis] Background cache set failed', { error: err })
   })
 
+  return result
+}
+
+/**
+ * 이 인스턴스 안에서만 기억하는 cacheOrCalculate — Redis 왕복이 없다.
+ *
+ * 계산이 왕복보다 훨씬 싼 결정적 값에 쓴다: 본명 차트 한 장은 ~0.7 ms, Hellenistic 분석은 ~5 ms
+ * 인데 Redis 왕복은 (서울 함수 ↔ 먼 Redis) 0.1–0.2초이고, 쉬던 인스턴스의 첫 왕복은 새 연결까지
+ * 0.5초를 넘는다. 값 의미론은 cacheOrCalculate 와 같다 — L1 은 JSON 으로 저장하고 읽을 때마다
+ * 새로 parse 하므로 호출자끼리 객체를 나눠 갖지 않는다.
+ */
+export async function calculateOrRecall<T>(
+  key: string,
+  calculate: () => Promise<T>,
+  ttl: number = 3600
+): Promise<T> {
+  const cached = l1Get<T>(key)
+  if (cached !== null) return cached
+  const result = await calculate()
+  l1Set(key, result, ttl)
   return result
 }
 

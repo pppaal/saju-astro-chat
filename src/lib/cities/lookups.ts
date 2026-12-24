@@ -10,7 +10,6 @@
  */
 
 import cityNamesKr from './data/city-names-kr.json'
-import countryNamesKr from './data/country-names-kr.json'
 import regionNamesKr from './data/region-names-kr.json'
 
 // JSON 키에 literal single quote 가 wrap 되어 들어오는 export 사고를 또
@@ -33,10 +32,8 @@ function normalizeCityKeys(raw: Record<string, string>): Record<string, string> 
  */
 export const CITY_NAME_KR: Record<string, string> = normalizeCityKeys(cityNamesKr)
 
-/**
- * Korean translations for countries (ISO 3166-1 alpha-2 codes)
- */
-export const COUNTRY_NAME_KR: Record<string, string> = countryNamesKr
+// 나라 이름은 가벼운 countryNames.ts 에 있다(생일 폼이 도시 표 없이 쓴다). 여기선 다시 내보내기만.
+export { COUNTRY_NAME_KR, COUNTRY_FULL_NAME } from './countryNames'
 
 /**
  * Korean translations for admin1 regions (states / provinces / 도).
@@ -44,27 +41,3 @@ export const COUNTRY_NAME_KR: Record<string, string> = countryNamesKr
  * of the 5,308 admin1 regions in the source dataset.
  */
 export const REGION_NAME_KR: Record<string, string> = regionNamesKr
-
-/**
- * Full country names for better display
- */
-const countryFullNameFallbacks: Record<string, string> = {
-  KR: 'South Korea',
-  US: 'United States',
-  JP: 'Japan',
-  CN: 'China',
-  GB: 'United Kingdom',
-  FR: 'France',
-}
-
-const countryDisplayNames =
-  typeof Intl !== 'undefined' && 'DisplayNames' in Intl
-    ? new Intl.DisplayNames(['en'], { type: 'region' })
-    : null
-
-export const COUNTRY_FULL_NAME: Record<string, string> = Object.fromEntries(
-  Object.keys(COUNTRY_NAME_KR).map((code) => [
-    code,
-    countryFullNameFallbacks[code] ?? countryDisplayNames?.of(code) ?? code,
-  ])
-)

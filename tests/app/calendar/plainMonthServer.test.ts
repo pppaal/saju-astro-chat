@@ -13,6 +13,7 @@ vi.mock('@/lib/calendar-engine/persistence', () => ({
   getOrBuildDerivedRow: (...a: unknown[]) => derived(...a),
   getOrBuildMonthCells: (...a: unknown[]) => monthCells(...a),
   getOrBuildNatalContext: (...a: unknown[]) => natalBuild(...a),
+  readDerivedRow: async () => null,
 }))
 
 const rateLimit = vi.fn(async (_key: string, _opts: unknown) => ({ allowed: true }))
