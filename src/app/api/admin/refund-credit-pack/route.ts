@@ -77,10 +77,6 @@ export const POST = withApiMiddleware(
       return apiError(ErrorCodes.NOT_FOUND, 'purchase_not_found')
     }
 
-    if (purchase.expired) {
-      return apiError(ErrorCodes.BAD_REQUEST, 'already_refunded')
-    }
-
     // BonusCreditPurchase has no cascade from User, so a deleted user
     // leaves the purchase row behind but takes their UserCredits row
     // with it. revokeBonusCreditPurchase below would then update zero
@@ -91,6 +87,11 @@ export const POST = withApiMiddleware(
       where: { userId: purchase.userId },
       select: { userId: true },
     })
+    // A refund leaves expired=true with nothing remaining. Deleting an account closes a pack too
+    // (lib/user/deleteAccount) but leaves `remaining` as it was: no money went back for that one.
+    if (purchase.expired && (userCreditsExists || purchase.remaining === 0)) {
+      return apiError(ErrorCodes.BAD_REQUEST, 'already_refunded')
+    }
     if (!userCreditsExists) {
       logger.warn('[admin/refund-credit-pack] user credits missing — likely deleted user', {
         stripePaymentId,

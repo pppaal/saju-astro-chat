@@ -179,6 +179,52 @@ describe('POST /api/admin/refund-credit-pack', () => {
       expect((await res.json()).error.message).toBe('already_refunded')
     })
 
+    describe('a buyer who has deleted the account', () => {
+      const row = (remaining: number, expired: boolean) => {
+        vi.mocked(prisma.userCredits.findUnique).mockResolvedValue(null)
+        vi.mocked(prisma.bonusCreditPurchase.findFirst).mockResolvedValue({
+          id: 'p',
+          userId: 'gone-1',
+          amount: 30,
+          remaining,
+          expired,
+          expiresAt: new Date(Date.now() + 80 * 24 * 60 * 60 * 1000),
+          createdAt: new Date(),
+        } as any)
+      }
+      const press = async (force: boolean) => {
+        const res = await POST(makeRequest({ stripePaymentId: 'pi_1', force }))
+        expect(res.status).toBe(400)
+        expect(stripeMock.refunds.create).not.toHaveBeenCalled()
+        expect(prisma.$transaction).not.toHaveBeenCalled()
+        return (await res.json()).error.message as string
+      }
+
+      it.each([
+        ['untouched', 30, false],
+        ['untouched, with force', 30, true],
+        ['partly used', 12, false],
+        ['partly used, with force', 12, true],
+      ])(
+        'a pack closed with the account is not "already refunded": %s',
+        async (_n, left, force) => {
+          row(left as number, true)
+          expect(await press(force as boolean)).toMatch(/^user_credits_missing .*Stripe/)
+        }
+      )
+
+      it('a pack that was used up points to Stripe too', async () => {
+        row(0, false)
+        expect(await press(false)).toMatch(/^user_credits_missing/)
+      })
+
+      it('a pack refunded before the account was deleted is still "already refunded"', async () => {
+        // claimBonusPurchaseForRefund leaves remaining 0 and expired true.
+        row(0, true)
+        expect(await press(false)).toBe('already_refunded')
+      })
+    })
+
     it('returns 400 when the user credits row is missing (deleted user)', async () => {
       vi.mocked(prisma.userCredits.findUnique).mockResolvedValue(null)
       const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
