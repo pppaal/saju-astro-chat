@@ -309,6 +309,13 @@ describe('proxy — addresses with a broken % sign', () => {
     expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'self'")
   })
 
+  it('also for a caller that does not ask for a web page, such as a link checker', () => {
+    const res = proxy(req('/blog/100%', { headers: { accept: '*/*' } }))
+    expect(res.headers.get('x-middleware-rewrite')).toBe(`${ORIGIN}/blog/100~/~/~/~`)
+    const readable = proxy(req('/blog/what-is-saju', { headers: { accept: '*/*' } }))
+    expect(readable.headers.get('x-middleware-rewrite')).toBeNull()
+  })
+
   it.each(['/blog/caf%C3%A9', '/blog/100%25', '/fortune/rat', '/'])('%s stays as it is', (path) => {
     expect(proxy(req(path, html)).headers.get('x-middleware-rewrite')).toBeNull()
   })

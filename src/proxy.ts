@@ -258,7 +258,9 @@ export function proxy(request: NextRequest) {
   // /ko 경로는 accept 와 무관하게 리라이트가 필요하다(크롤러가 text/html 을
   // 안 보내는 경우에도 404 가 아니라 페이지가 나가야 함). 그 외 경로는
   // 기존대로 HTML/RSC 요청에만 로케일을 주입한다.
-  if (koPath === null && !isHtml && !isRsc) {
+  // An address nobody can read needs its rewrite for the same reason, whoever asks.
+  const servedPath = readablePath(effectivePath)
+  if (servedPath === pathname && !isHtml && !isRsc) {
     return NextResponse.next()
   }
 
@@ -286,7 +288,6 @@ export function proxy(request: NextRequest) {
   }
 
   let response: NextResponse
-  const servedPath = readablePath(effectivePath)
   if (servedPath !== pathname) {
     const rewriteUrl = request.nextUrl.clone()
     rewriteUrl.pathname = servedPath
