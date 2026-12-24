@@ -302,6 +302,8 @@ export interface ChargeActivityLink {
   activityType?: 'counselor_session' | 'compat_session' | 'tarot_reading' | 'tarot_followup'
   /** 활동 레코드 식별자(sessionId/readingId 등). 과금 시점에 이미 알려진 값. */
   activityRef?: string
+  /** 이 차감이 산 답의 키 — 답이 끝나지 못하면 이 키로 한 번 돌려준다(turnCharges.ts). */
+  turnKey?: string
 }
 
 export async function consumeBonusCreditsFromPurchasesInTx(
@@ -383,6 +385,7 @@ export async function consumeBonusCreditsFromPurchasesInTx(
             ...(act?.apiRoute ? { apiRoute: act.apiRoute } : {}),
             ...(act?.activityType ? { activityType: act.activityType } : {}),
             ...(act?.activityRef ? { activityRef: act.activityRef } : {}),
+            ...(act?.turnKey ? { turnKey: act.turnKey } : {}),
           },
         },
       })

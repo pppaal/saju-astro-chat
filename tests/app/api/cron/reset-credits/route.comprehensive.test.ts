@@ -29,7 +29,10 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
+vi.mock('@/lib/credits/turnCharges', () => ({ settleTurnCharges: vi.fn() }))
+
 import { GET, POST } from '@/app/api/cron/reset-credits/route'
+import { settleTurnCharges } from '@/lib/credits/turnCharges'
 import { resetAllExpiredCredits, expireBonusCredits } from '@/lib/credits/creditService'
 import { rateLimit } from '@/lib/rateLimit'
 
@@ -217,6 +220,29 @@ describe('/api/cron/reset-credits', () => {
       await GET(req)
 
       expect(expireBonusCredits).toHaveBeenCalled()
+    })
+
+    it('gives back open charges of counselor answers, and a fault there stops nothing else', async () => {
+      vi.mocked(expireBonusCredits).mockResolvedValue({ expired: 0 })
+      const run = async () =>
+        (
+          await GET(
+            new NextRequest('http://localhost:3000/api/cron/reset-credits', {
+              headers: { authorization: 'Bearer test-secret' },
+            })
+          )
+        ).json()
+
+      vi.mocked(settleTurnCharges).mockResolvedValueOnce({
+        givenBack: new Set(['a']),
+        owed: new Set(['b']),
+        stoppedToday: 0,
+      })
+      expect(await run()).toMatchObject({ success: true, turnCharges: { owed: 1 } })
+      expect(settleTurnCharges).toHaveBeenCalledWith()
+
+      vi.mocked(settleTurnCharges).mockRejectedValueOnce(new Error('database not reachable'))
+      expect(await run()).toMatchObject({ success: true, turnCharges: { failed: true } })
     })
 
     it('should handle zero results', async () => {

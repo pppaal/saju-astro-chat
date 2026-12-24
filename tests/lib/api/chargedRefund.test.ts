@@ -66,11 +66,24 @@ describe('makeChargedRefunder', () => {
     expect(refundMock.mock.calls[0][0]).toBeNull()
   })
 
-  it('swallows a refund failure (never rejects, logs a warning)', async () => {
+  it('swallows a refund failure (never rejects, logs a warning) and says false', async () => {
     refundMock.mockRejectedValueOnce(new Error('boom'))
     const refund = makeChargedRefunder(baseConfig, () => true)
-    await expect(refund('api_error')).resolves.toBeUndefined()
+    await expect(refund('api_error')).resolves.toBe(false)
     expect(logger.warn).toHaveBeenCalled()
+  })
+
+  it('says true when nothing is left to pay: refunded, already refunded, never charged', async () => {
+    const refund = makeChargedRefunder(baseConfig, () => true)
+    await expect(refund('api_error')).resolves.toBe(true)
+    refundMock.mockResolvedValueOnce(false) // the same key was refunded before
+    await expect(refund('api_error')).resolves.toBe(true)
+    await expect(makeChargedRefunder(baseConfig, () => false)('api_error')).resolves.toBe(true)
+  })
+
+  it('leaves the refund key in the ledger row', async () => {
+    await makeChargedRefunder(baseConfig, () => true)('api_error')
+    expect(refundMock.mock.calls[0][1]).toMatchObject({ transactionId: 'refund-key-1' })
   })
 
   it('re-reads isCharged() on each call (guard is a live predicate)', async () => {

@@ -30,16 +30,21 @@ export interface ChargedRefunderConfig {
  *
  * `isCharged()` 가 false 면 no-op — idempotent replay/미과금 턴은 환불하지 않는다.
  *
+ * refundKey 는 REFUND 원장 행의 metadata.transactionId 에도 남는다 — 어느 차감이 이미
+ * 돌아갔는지 원장만 보고 안다(turnCharges.ts).
+ *
  * @returns `(reason, errorMessage?)` — reason 은 CreditTransaction.reason,
  *   errorMessage 는 감사용 상세(없으면 생략). 실패해도 throw 하지 않는다
- *   (환불 실패가 응답 경로를 깨지 않게 로그만 남긴다).
+ *   (환불 실패가 응답 경로를 깨지 않게 로그만 남긴다). 결과는 "이 턴에 치른 값이 남아
+ *   있지 않은가" — 차감이 없었거나, 돌려줬거나, 이미 돌려준 턴이면 true, 환불이
+ *   실패했으면 false.
  */
 export function makeChargedRefunder(
   config: ChargedRefunderConfig,
   isCharged: () => boolean
-): (reason: string, errorMessage?: string) => Promise<void> {
+): (reason: string, errorMessage?: string) => Promise<boolean> {
   return async (reason, errorMessage) => {
-    if (!isCharged()) return
+    if (!isCharged()) return true
     try {
       await refundCreditsOnce(config.refundKey, {
         userId: config.userId,
@@ -48,10 +53,13 @@ export function makeChargedRefunder(
         amount: config.amount,
         reason,
         apiRoute: config.apiRoute,
+        ...(config.refundKey ? { transactionId: config.refundKey } : {}),
         ...(errorMessage ? { errorMessage } : {}),
       })
+      return true
     } catch (err) {
       logger.warn(`[${config.logLabel}] refund failed`, { err, reason })
+      return false
     }
   }
 }

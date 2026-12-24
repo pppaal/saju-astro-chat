@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { expireBonusCredits } from '@/lib/credits/creditService'
 import { sweepExpiredIdempotency } from '@/lib/credits/sweepExpiredIdempotency'
+import { settleTurnCharges } from '@/lib/credits/turnCharges'
 import { sweepDataRetention } from '@/lib/db/dataRetention'
 import { logger } from '@/lib/logger'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
@@ -27,6 +28,17 @@ function validateCronSecret(request: Request): boolean {
   }
 
   return timingSafeCompare(authHeader ?? '', `Bearer ${cronSecret}`)
+}
+
+/** 끝나지 못한 상담 답 가운데 아직 돌려주지 못한 크레딧을 돌려준다. 실패해도 나머지 정리는 간다. */
+async function settleCounselorTurns(): Promise<{ owed: number } | { failed: true }> {
+  try {
+    const { owed } = await settleTurnCharges()
+    return { owed: owed.size }
+  } catch (err) {
+    logger.error('[Cron] Counselor turns not settled', err)
+    return { failed: true }
+  }
 }
 
 export async function GET(request: Request) {
@@ -61,6 +73,9 @@ export async function GET(request: Request) {
     const sweep = await sweepExpiredIdempotency()
     logger.warn('[Cron] Expired idempotency/revocation sweep completed:', sweep)
 
+    const turnCharges = await settleCounselorTurns()
+    logger.warn('[Cron] Counselor turns settled:', turnCharges)
+
     // 무한 증식 테이블 보존기간 스윕 — PageView·캘린더 캐시·버전 고아·만료 공유.
     // 전부 fail-soft 캐시/로그라 지워도 재계산될 뿐(DB 감사 2026-07). 내부에서
     // 테이블별 try/catch — 부분 실패해도 크레딧 정리 결과는 이미 확보됨.
@@ -72,6 +87,7 @@ export async function GET(request: Request) {
       message: 'Credit maintenance completed',
       bonusExpiration: bonusResult,
       idempotencySweep: sweep,
+      turnCharges,
       dataRetention: retention,
     })
   } catch (err: unknown) {
