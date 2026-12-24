@@ -36,8 +36,12 @@ export function SendWindow({
       onClose={onClose}
       actions={
         <>
-          {trouble && <Button onClick={onRetry}>{w.failed.again}</Button>}
-          <Button kind="second" onClick={onClose}>
+          {trouble && (
+            <Button wide onClick={onRetry}>
+              {w.failed.again}
+            </Button>
+          )}
+          <Button kind="second" wide onClick={onClose}>
             {url ? w.send.close : w.send.cancel}
           </Button>
         </>

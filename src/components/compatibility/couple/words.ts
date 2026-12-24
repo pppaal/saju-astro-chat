@@ -51,7 +51,7 @@ const en = {
   savedWho: 'People you saved',
   savedChoose: 'Choose one',
   savedNone: 'You haven’t saved anybody yet.',
-  letThemAdd: 'Don’t know their birthday? Let them add it.',
+  letThemAdd: 'Don’t know their birthday? Let them\u00a0add\u00a0it.',
   wrong: {
     empty: 'Type your birthday first: month, day, year.',
     emptyTheirs: 'Type their birthday: month, day, year.',
@@ -114,7 +114,7 @@ const en = {
       id: 'birthdays',
       title: 'What happens to the birthdays?',
       answer: [
-        'We use them to write the report and don’t keep them. When you make a link to send, we keep the finished text and your first names for 90 days. The window with your link also has a button to delete it.',
+        'We use them to write the report and don’t keep them. When you make a link to send, we keep the finished text and any names you typed for 90 days. The window with your link also has a button to delete it.',
         'If you let the other person add their own birthday, we keep yours for up to 90 days, because their page needs it.',
       ],
     },
@@ -128,6 +128,12 @@ const en = {
   inviteGone:
     'That link no longer works. Links last 90 days, and the sender can delete them sooner. You can still type both birthdays here.',
   inviteFailed: 'We couldn’t open your link just now.',
+  /** The small picture of an invite in a chat. Its headline is `invitedTitle`. */
+  inviteCard: {
+    title: 'One birthday is in. Add yours.',
+    text: 'It takes a minute. How the two of you decide, text and argue. Free, no sign-up.',
+    alt: 'Two cards side by side. One shows a flower in ink, the other one is still empty.',
+  },
 
   /* ------------------------------------------------------- report -- */
   alsoRare: 'Also rare',
@@ -173,9 +179,15 @@ const en = {
 
   /* --------------------------------------------------------------- sending -- */
   sendToFriend: N.sendToFriend.en as string,
-  linkKept: N.link.en as string,
-  linkKeptCrush: N.linkCrush.en as string,
-  friendMessage: 'This page only had our two birthdays. Does it sound like us?',
+  linkKept: {
+    twoNames: N.link.en as string,
+    oneName: N.linkOneName.en as string,
+    noName: N.linkNoName.en as string,
+    crush: N.linkCrush.en as string,
+    crushNoName: N.linkCrushNoName.en as string,
+    again: N.linkAgain.en as string,
+  },
+  friendMessage: 'A page that has never met us wrote this. Does it sound like us?',
   send: {
     title: 'Ready to send',
     /** The small button under what is said and heard. */
@@ -201,7 +213,7 @@ const en = {
     make: 'Make the link',
     making: 'Making your link',
     ready: 'Your link is ready',
-    message: 'I put my birthday in. Add yours and find out which of us picks the restaurant.',
+    message: 'I put my birthday in. Add yours and find out which of us really decides.',
     under18:
       'You need to be 18 or older to make this link. You can still type both birthdays here.',
     failed: 'We couldn’t make the link just now. Try again in a moment.',
@@ -363,7 +375,7 @@ const ko: CoupleWords = {
       id: 'birthdays',
       title: '생일은 어떻게 되나요?',
       answer: [
-        '풀이를 만드는 데만 쓰고 저장하지 않아요. 보낼 링크를 만들면 완성된 글과 두 분의 이름을 90일 동안 보관해요. 링크가 나오는 창에 지우는 버튼도 있어요.',
+        '풀이를 만드는 데만 쓰고 저장하지 않아요. 보낼 링크를 만들면 완성된 글과 적어 주신 이름을 90일 동안 보관해요. 링크가 나오는 창에 지우는 버튼도 있어요.',
         '상대가 직접 생일을 넣게 하면 내 생일을 최대 90일 동안 보관해요. 상대의 화면에서 필요하기 때문이에요.',
       ],
     },
@@ -378,6 +390,11 @@ const ko: CoupleWords = {
   inviteGone:
     '이 링크는 더 이상 쓸 수 없어요. 링크는 90일 동안 열리고, 보낸 사람이 먼저 지울 수도 있어요. 여기에 생일 두 개를 직접 넣어도 돼요.',
   inviteFailed: '방금 링크를 열지 못했어요.',
+  inviteCard: {
+    title: '생일 하나는 들어 있어요. 이제 내 생일을 넣어 주세요.',
+    text: '1분이면 돼요. 두 분이 어떻게 정하고, 연락하고, 다투는지 나와요. 무료이고 가입도 없어요.',
+    alt: '카드 두 장이 나란히 있어요. 한 장에는 먹으로 그린 꽃이 있고, 한 장은 아직 비어 있어요.',
+  },
 
   alsoRare: '이것도 드물어요',
   week: '평범한 한 주',
@@ -419,9 +436,15 @@ const ko: CoupleWords = {
   leftOut: '빼놓은 것',
 
   sendToFriend: N.sendToFriend.ko,
-  linkKept: N.link.ko,
-  linkKeptCrush: N.linkCrush.ko,
-  friendMessage: '생일 두 개만 넣었는데 이렇게 나왔어. 우리 같아?',
+  linkKept: {
+    twoNames: N.link.ko,
+    oneName: N.linkOneName.ko,
+    noName: N.linkNoName.ko,
+    crush: N.linkCrush.ko,
+    crushNoName: N.linkCrushNoName.ko,
+    again: N.linkAgain.ko,
+  },
+  friendMessage: '우리를 만난 적도 없는 페이지가 쓴 글이야. 우리 같아?',
   send: {
     title: '보낼 준비가 됐어요',
     part: '이 부분만 보내기',
@@ -445,7 +468,7 @@ const ko: CoupleWords = {
     make: '링크 만들기',
     making: '링크를 만들고 있어요',
     ready: '링크가 준비됐어요',
-    message: '내 생일은 넣어 놨어. 네 것도 넣어 봐. 식당을 누가 고르는지 나온대.',
+    message: '내 생일은 넣어 놨어. 네 것도 넣어 봐. 우리 둘 중에 누가 정하는지 나온대.',
     under18: '이 링크는 만 18세부터 만들 수 있어요. 여기에 생일 두 개를 직접 넣는 건 괜찮아요.',
     failed: '지금은 링크를 만들지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
   },

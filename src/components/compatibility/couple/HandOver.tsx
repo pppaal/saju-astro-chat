@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { Button } from '@/components/site/Button'
 import type { SiteLocale } from '@/components/site/links'
 import { copy, hasShareSheet, messageWithLink, share } from './outbox'
@@ -15,6 +15,9 @@ export interface HandOverProps {
   /** Deletes the link. Resolves to false when that did not work. */
   onRemove: () => Promise<boolean>
 }
+
+/** Without "https://", cut where a long address may go on in the next line. */
+const pieces = (url: string) => url.replace(/^https?:\/\//, '').split(/(?<=[/=])/)
 
 /** A ready message with a link: send it, copy it, or take the link back. */
 export function HandOver({ locale, message, url, onRemove }: HandOverProps) {
@@ -34,7 +37,14 @@ export function HandOver({ locale, message, url, onRemove }: HandOverProps) {
     <div className={css.handOver}>
       <p className={css.outgoing}>
         {message}
-        <span>{url.replace(/^https?:\/\//, '')}</span>
+        <span>
+          {pieces(url).map((piece, i) => (
+            <Fragment key={i}>
+              {piece}
+              <wbr />
+            </Fragment>
+          ))}
+        </span>
       </p>
       {sheet && (
         <Button

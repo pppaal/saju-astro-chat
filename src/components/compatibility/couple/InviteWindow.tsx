@@ -69,7 +69,7 @@ export function InviteWindow({
         title={w.invite.ready}
         onClose={onClose}
         actions={
-          <Button kind="second" onClick={onClose}>
+          <Button kind="second" wide onClick={onClose}>
             {w.send.close}
           </Button>
         }

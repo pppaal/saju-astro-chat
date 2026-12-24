@@ -27,7 +27,7 @@ import { parseCompatCounselorPersons } from '@/app/compatibility/lib/counselorHa
 import { CoupleExample } from '@/components/compatibility/couple/CoupleExample'
 import { CouplePage, type Landing } from '@/components/compatibility/couple/CouplePage'
 import { NOBODY } from '@/components/compatibility/couple/draft'
-import { keepForm } from '@/components/compatibility/couple/storage'
+import { keepForm, readShown } from '@/components/compatibility/couple/storage'
 import { ToastProvider } from '@/components/ui/Toast'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
@@ -435,7 +435,7 @@ describe('sending it', () => {
     expect(sheet().getByRole('status').textContent).toContain('Deleted.')
   })
 
-  it('uses one link again and again, but makes a new one once the dates are in', async () => {
+  it('uses one link again and again, and puts the dates behind it once they are in', async () => {
     let arrive: (answer: unknown) => void = () => {}
     api.fetchDates.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
     await read()
@@ -447,9 +447,48 @@ describe('sending it', () => {
     await sendAndClose()
     await sendAndClose()
     expect(api.makeLink).toHaveBeenCalledTimes(1)
+    expect(api.makeLink.mock.lastCall?.[0]).not.toHaveProperty('again')
+
     await act(async () => arrive({ data: { dates: DATING_DATES, sealed: 'sealed-dates' } }))
+    // Once, without a press, and behind the address that was sent already.
+    expect(api.makeLink).toHaveBeenCalledTimes(2)
+    expect(api.makeLink.mock.lastCall?.[0]).toMatchObject({
+      what: 'result',
+      sealedDates: 'sealed-dates',
+      again: { token: LINK.token, undo: LINK.undo },
+    })
     await sendAndClose()
     expect(api.makeLink).toHaveBeenCalledTimes(2)
+    expect(readShown()?.links).toEqual([{ ...LINK, dated: true }])
+  })
+
+  it('takes a link back only after the dates went behind it, so nothing comes back', async () => {
+    let arrive: (answer: unknown) => void = () => {}
+    let written: (answer: unknown) => void = () => {}
+    api.fetchDates.mockReturnValue(new Promise((resolve) => (arrive = resolve)))
+    await read()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Send this to Ethan' })[0])
+    await screen.findByText('Ready to send')
+    api.makeLink.mockReturnValue(new Promise((resolve) => (written = resolve)))
+    await act(async () => arrive({ data: { dates: DATING_DATES, sealed: 'sealed-dates' } }))
+    await act(async () => {
+      fireEvent.click(sheet().getByRole('button', { name: 'Delete this link' }))
+    })
+    expect(api.takeLinkBack).not.toHaveBeenCalled()
+    await act(async () => written({ data: LINK }))
+    expect(api.takeLinkBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('says once and exactly what the link shows, and shortly everywhere else', async () => {
+    const says = (text: string | RegExp) => screen.queryAllByText(text).length
+    const page = await read()
+    expect(says(/your first names and the text/)).toBe(1)
+    expect(says('Anyone with the link can read it for 90 days.')).toBe(2)
+    page.unmount()
+    sessionStorage.clear()
+    await read({ ...DATING, people: DATING.people.map((one) => ({ ...one, name: null })) as never })
+    expect(says(/first name|the name you typed/)).toBe(0)
+    expect(says(/^Anyone with the link can read this for 90 days\. We don’t show/)).toBe(1)
   })
 
   it('puts the count into the message only when more than half is true', async () => {
@@ -463,7 +502,7 @@ describe('sending it', () => {
     const message = async () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Send this to Ethan' })[0])
       await screen.findByText('Ready to send')
-      const text = sheet().getByText(/This only had our birthdays/).textContent
+      const text = sheet().getByText(/This has never met us/).textContent
       fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
       return text
     }
@@ -745,7 +784,7 @@ describe('let them add it', () => {
   const sheet = () => within(screen.getByRole('dialog'))
   const start = async () => {
     open()
-    await press('Don’t know their birthday? Let them add it.')
+    await press(/^Don’t know their birthday/)
   }
 
   it('says what is kept, and keeps nothing before the button is pressed', async () => {
@@ -788,12 +827,12 @@ describe('let them add it', () => {
       })
     const reopen = async () => {
       fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
-      await press('Don’t know their birthday? Let them add it.')
+      await press(/^Don’t know their birthday/)
     }
     open()
     write('Your birthday', '03141993')
     fireEvent.click(screen.getByLabelText('Dating'))
-    await press('Don’t know their birthday? Let them add it.')
+    await press(/^Don’t know their birthday/)
     await make()
     await reopen()
     expect(sheet().getByText('Your link is ready')).toBeTruthy()
@@ -801,7 +840,7 @@ describe('let them add it', () => {
 
     fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
     write('Your birthday', '03151993')
-    await press('Don’t know their birthday? Let them add it.')
+    await press(/^Don’t know their birthday/)
     expect(sheet().getByText('Let them add their birthday')).toBeTruthy()
     api.makeLink.mockResolvedValue({ data: { ...LINK, token: 'new' } })
     await make()

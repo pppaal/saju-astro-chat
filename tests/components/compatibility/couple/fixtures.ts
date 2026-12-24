@@ -281,12 +281,12 @@ export const DATING: CoupleReport = {
   messages: {
     button: bi('Send this to Ethan', '이선 님에게 보내기'),
     message: bi(
-      'This only had our birthdays and says you text “totally” and then “but I get their side, too.” True?',
-      '우리 생일만 넣었는데, 네가 “완전 그렇지” 하고 나서 “근데 그쪽 마음도 알겠어”라고 보낸대. 맞아?'
+      'This has never met us and says you text “totally” and then “but I get their side, too.” True?',
+      '우리를 만난 적도 없는데, 네가 “완전 그렇지” 하고 나서 “근데 그쪽 마음도 알겠어”라고 보낸대. 맞아?'
     ),
     messageWithTicks: bi(
-      'This only had our birthdays, and I ticked {n} of {m}. It says you text “totally” and then “but I get their side, too.” True?',
-      '우리 생일만 넣었는데 {m}개 중에 {n}개가 맞아. 네가 “완전 그렇지” 하고 나서 “근데 그쪽 마음도 알겠어”라고 보낸대. 맞아?'
+      'I ticked {n} of {m}. This has never met us and says you text “totally” and then “but I get their side, too.” True?',
+      '{m}개 중에 {n}개가 맞더라. 우리를 만난 적도 없는데, 네가 “완전 그렇지” 하고 나서 “근데 그쪽 마음도 알겠어”라고 보낸대. 맞아?'
     ),
     argument: bi(
       'It says when I write “It’s fine,” you hear “Guess what you did.” Is that true?',
