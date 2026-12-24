@@ -43,8 +43,8 @@
         },
         "artNote": null,
         "also": {
-          "en": "More good days: September 21 and December 29. A new ten-year chapter starts around August 19.",
-          "ko": "9월 21일, 12월 29일도 좋은 날이에요. 8월 19일 무렵에는 새로운 10년이 시작돼요."
+          "en": "More good days: September 21 and December 29.",
+          "ko": "9월 21일, 12월 29일도 좋은 날이에요."
         },
         "date": "2027-08-03",
         "button": {
@@ -624,7 +624,7 @@
             },
             "date": null,
             "order": {
-              "en": "Finish the repair you promised.",
+              "en": "Fix the thing you promised to fix.",
               "ko": "고쳐 주기로 한 걸 고치세요."
             },
             "say": {
@@ -1287,8 +1287,8 @@
         },
         "artNote": null,
         "also": {
-          "en": "One more good day: December 29. A new ten-year chapter starts around August 19.",
-          "ko": "12월 29일도 좋은 날이에요. 8월 19일 무렵에는 새로운 10년이 시작돼요."
+          "en": "One more good day: December 29.",
+          "ko": "12월 29일도 좋은 날이에요."
         },
         "date": "2027-09-21",
         "button": {
@@ -1801,7 +1801,7 @@
             },
             "date": null,
             "order": {
-              "en": "Finish the repair you promised.",
+              "en": "Fix the thing you promised to fix.",
               "ko": "고쳐 주기로 한 걸 고치세요."
             },
             "say": {

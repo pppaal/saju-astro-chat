@@ -150,7 +150,7 @@ export function mostOf(year: number, s: { from: string; to: string }): number {
   return best
 }
 
-/** What the free part leaves out: the other days, and the date on which something new starts. */
+/** What the free part leaves out: the other days; without one, the date on which something new starts. */
 function alsoOf(x: Frame): Bi | null {
   const { f, main, version } = x
   const { today, minor } = f.context
@@ -165,7 +165,7 @@ function alsoOf(x: Frame): Bi | null {
   const line = more.length
     ? fill(
         version === 'young'
-          ? b('Also good for speaking up: {more}.', '{more}도 말하기 좋은 때예요.')
+          ? b('Also a good time to ask: {more}.', '{more}도 부탁하기 좋은 때예요.')
           : more.length > 1
             ? b('More good days: {more}.', '{more}도 좋은 날이에요.')
             : b('One more good day: {more}.', '{more}도 좋은 날이에요.'),
@@ -188,7 +188,7 @@ function alsoOf(x: Frame): Bi | null {
             date: dateWords.plain(careerFrom),
           })
         : null
-  return line && turn ? join(line, turn) : (line ?? turn)
+  return line ?? turn
 }
 
 const asksOf = (x: Frame) => x.v.path.filter((s) => s.rule === 'ask')

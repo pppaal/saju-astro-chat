@@ -202,7 +202,7 @@ export const DO_ROWS_MORE: Readonly<Record<RoleId, Readonly<Record<RoleGroup, Or
       b('What stands in the calendar happens.', '달력에 적힌 약속은 지켜져요.')
     ),
     output: row(
-      b('Finish the repair you promised.', '고쳐 주기로 한 걸 고치세요.'),
+      b('Fix the thing you promised to fix.', '고쳐 주기로 한 걸 고치세요.'),
       b('"It\'s fixed. I tested it twice."', '"고쳤어. 두 번 확인했어."'),
       b('Start with the one somebody walks past every day.', '누가 매일 보면서 지나가는 것부터요.')
     ),

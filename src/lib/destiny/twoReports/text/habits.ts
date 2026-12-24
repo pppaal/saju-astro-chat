@@ -509,7 +509,7 @@ export const VENUS_STYLE: Readonly<Record<string, Bi>> = {
     '좋아져도 친구처럼 대해서 상대가 몰라요.'
   ),
   pisces: b(
-    "When you like someone, you say yes to films you don't like.",
+    "When you like someone, you say yes to movies you don't like.",
     '좋아지면 안 좋아하는 영화도 같이 봐요.'
   ),
 }

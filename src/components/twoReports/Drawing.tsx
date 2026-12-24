@@ -28,8 +28,7 @@ export function Drawing({ art, small }: { art: InLanguage<TopArt>; small?: boole
             alt={layer ? '' : art.alt}
             {...FACE_ART_SIZE}
             decoding="async"
-            loading={small ? 'lazy' : undefined}
-            fetchPriority={small || layer ? undefined : 'high'}
+            fetchPriority={small ? 'low' : layer ? undefined : 'high'}
           />
         ))}
       </div>

@@ -30,7 +30,7 @@ const LONG: Record<SiteLocale, number> = { en: 46, ko: 26 }
 export function ReportTop({ top, locale, artNote, button, promise, headlineRef }: ReportTopProps) {
   const w = REPORT_WORDS[locale]
   return (
-    <div className={css.top}>
+    <div className={css.top} data-more={top.also ? '' : undefined}>
       <Drawing art={top.art} />
       <div className={css.opening}>
         <p className={css.label}>{top.label}</p>
