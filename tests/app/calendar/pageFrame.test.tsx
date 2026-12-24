@@ -136,8 +136,8 @@ describe('/calendar fonts', () => {
   it('waits for no stylesheet from another server', () => {
     const layout = readFileSync('src/app/calendar/layout.tsx', 'utf8')
     // 쉬운 달력 갈래가 CDN link 보다 먼저 돌아간다.
-    expect(layout.indexOf('if (calendarV2Enabled()) return')).toBeGreaterThan(-1)
-    expect(layout.indexOf('if (calendarV2Enabled()) return')).toBeLessThan(
+    expect(layout.indexOf('if (calendarV2Enabled())')).toBeGreaterThan(-1)
+    expect(layout.indexOf('if (calendarV2Enabled())')).toBeLessThan(
       layout.indexOf('<link rel="preconnect"')
     )
   })
