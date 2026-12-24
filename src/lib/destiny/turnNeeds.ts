@@ -78,3 +78,10 @@ const ECLIPSES =
 export function asksAboutEclipses(texts: readonly TimeText[]): boolean {
   return recent(texts).some((t) => ECLIPSES.test(t))
 }
+
+/** 둘이 짝으로 보내는 날인가 — 결혼식, 고백, 데이트. 할 말이나 가족 일의 날을 짝의 글자로 고르지 않게. */
+const LOVE_DAY =
+  /\b(?:weddings?|marr(?:y|ied|iage)|elope|engage(?:d|ment)|propos(?:e|al|ing)|honeymoon|anniversar(?:y|ies)|romantic|date\s+night|getaway|weekend\s+away)\b|\b(?:our|first|second|third)\s+date\b|결혼|혼인|예식|식장|상견례|약혼|프[러로]포즈|청혼|고백|데이트|기념일|신혼|둘이\s*여행/i
+export function asksOfLoveDay(texts: readonly TimeText[]): boolean {
+  return recent(texts).some((t) => LOVE_DAY.test(t))
+}

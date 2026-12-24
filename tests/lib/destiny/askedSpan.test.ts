@@ -4,7 +4,13 @@
  * Saturday" went out without that spring and without a Saturday.
  */
 import { describe, expect, it } from 'vitest'
-import { askedSpan, deadlineOf, namedDates, wishedWeekdays } from '@/lib/destiny/askedSpan'
+import {
+  askedSpan,
+  deadlineOf,
+  monthOnlyAsEnd,
+  namedDates,
+  wishedWeekdays,
+} from '@/lib/destiny/askedSpan'
 
 const TODAY = '2026-12-26'
 const span = (text: string, today = TODAY) => {
@@ -78,4 +84,24 @@ describe('dates and deadlines', () => {
     expect(deadlineOf(['my lease is up march 31'], TODAY)).toBeNull()
     expect(deadlineOf(['my birthday is january 29'], TODAY)).toBeNull()
   })
+})
+
+describe('a month that is only the end of something', () => {
+  it.each([
+    ['she just told me her mom wants to stay till march. now what'],
+    ['Can he live here until the end of May?'],
+    ['어머니가 3월까지 계시겠대요.'],
+    ['4월 전에 말해야 해요.'],
+    // The last message that names a month counts.
+    ['and then?', 'she stays through april'],
+  ])('%s', (...texts) => expect(monthOnlyAsEnd(texts)).toBe(true))
+
+  it.each([
+    ['is march good for moving in?'],
+    ['3월에 이사해도 돼요?'],
+    ['3월 전체가 안 좋아요?'],
+    ['She stays till March. Should we go away in April?'],
+    ['how about april?', 'her mom stays till march'],
+    ['Do we fit?'],
+  ])('%s: no', (...texts) => expect(monthOnlyAsEnd(texts)).toBe(false))
 })

@@ -222,3 +222,19 @@ export function deadlineOf(texts: readonly string[], today: string): string | nu
   }
   return null
 }
+
+const UNTIL = [
+  new RegExp(
+    `\\b(?:by|before|until|till|til|thru|through)\\s+(?:(?:early|mid|late|the|end|start|middle|beginning|of|next)[\\s-]+)*(?:${EN_MONTH})\\b`,
+    'gi'
+  ),
+  /(?<!\d)(?:1[0-2]|[1-9])\s*월\s*(?:초|말|중순)?\s*(?:까지|전(?![체반부화]))/g,
+]
+// 'may' 는 조동사일 때가 더 많다.
+const ANY_MONTH = new RegExp(`\\b(?!may\\b)(?:${EN_MONTH})\\b|(?<!\\d)(?:1[0-2]|[1-9])\\s*월`, 'i')
+const withoutEnds = (text: string): string => UNTIL.reduce((t, re) => t.replace(re, ' '), text)
+/** 달을 말한 가장 가까운 글이 끝나는 때로만 말했나 — 'stay till march', '3월까지 있겠대요'. 그 달에 무엇을 하려는 말이 아니다. */
+export function monthOnlyAsEnd(texts: readonly string[]): boolean {
+  const text = texts.find((t) => ANY_MONTH.test(t) || withoutEnds(t) !== t)
+  return !!text && !ANY_MONTH.test(withoutEnds(text))
+}

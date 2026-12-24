@@ -904,9 +904,14 @@ interface PickedDay {
 
 /**
  * 날마다의 셈은 달의 셈(scoreCoupleMonths) 그대로고, 그날이 든 달의 점수를 더한다 — 결혼식 줄이 피하라고 한 달의
- * 날을 권하지 않게. 짝이 아닌 두 사람은 저마다의 일주와 만나는 일만 센다.
+ * 날을 권하지 않게. 짝이 아닌 두 사람과 사랑의 일이 아닌 날(forLove: false)은 저마다의 일주와 만나는 일만 센다.
  */
-function scoreDays(v: CoupleView, dates: readonly string[], lang: SheetLang): PickedDay[] {
+function scoreDays(
+  v: CoupleView,
+  dates: readonly string[],
+  lang: SheetLang,
+  forLove: boolean
+): PickedDay[] {
   const natal = { A: v.a.saju!.natal, B: v.b.saju!.natal }
   const score = (x: { from: string; through: string; stem: string; branch: string }) =>
     scoreCoupleMonths([x], natal.A, natal.B)[0]
@@ -915,7 +920,7 @@ function scoreDays(v: CoupleView, dates: readonly string[], lang: SheetLang): Pi
     const { stem, branch } = dayPillarOf(ymd)
     const day = score({ from: ymd, through: ymd, stem, branch })
     const clash = (['A', 'B'] as const).filter((w) => (w === 'A' ? day.a : day.b).seat === 'clash')
-    if (!v.love) {
+    if (!forLove) {
       const joined = (w: Who) =>
         periodRelations(natal[w], stem, branch).filter(
           (r) => r.natalPillar === 'day' && JOINS.has(r.kind)
@@ -950,9 +955,10 @@ function dayLines(
   v: CoupleView,
   dates: readonly string[],
   lang: SheetLang,
-  opts: { best: number; rows: boolean }
+  opts: { best: number; rows: boolean; forLove?: boolean; soon?: boolean }
 ): string[] {
-  const all = scoreDays(v, dates, lang)
+  const forLove = v.love && opts.forLove !== false
+  const all = scoreDays(v, dates, lang, forLove)
   const open = all.filter((d) => !d.clash.length && d.why)
   const calm = open.filter((d) => !d.hardMonth)
   const best = [...(calm.length ? calm : open)]
@@ -964,13 +970,16 @@ function dayLines(
   }
   const out = all.filter((d) => d.clash.length)
   const rows = opts.rows ? (dates.length > MOST_DAYS ? best.map((d) => d.ymd).sort() : dates) : []
-  const seat = v.love
+  const seat = forLove
     ? L(lang, "a clash with the partner's place", '배우자 자리와 충')
     : L(lang, 'a clash with the day letter', '일지와 충')
+  const time = opts.soon
+    ? L(lang, 'the next two weeks', '앞으로 두 주')
+    : L(lang, 'the time asked about', '물은 때')
   return [
     ...(best.length
       ? [
-          `- ${L(lang, 'Days that fit both best in the time asked about, the best first', '물은 때 가운데 두 사람에게 가장 맞는 날, 좋은 것부터')}: ${best
+          `- ${L(lang, `Days that fit both best in ${time}, the best first`, `${time} 가운데 두 사람에게 가장 맞는 날, 좋은 것부터`)}: ${best
             .map((d) => `${day(d.ymd)}${paren([d.why], lang)}`)
             .join('; ')}`,
         ]
@@ -994,6 +1003,12 @@ export interface CoupleWanted {
   years?: readonly number[]
   yearMonths?: readonly number[]
   dates?: readonly string[]
+  /** 곧 할 일의 때를 물을 때의 앞으로 두 주 — 고른 날만 한 줄로 적는다. */
+  soon?: readonly string[]
+  /** 짚은 달에 무엇을 하려는 말인가 — 'till march' 면 false. */
+  plan?: boolean
+  /** plan 과 soon 의 날을 짝의 글자로 고르나 — 결혼식이나 데이트의 날일 때만. */
+  forLove?: boolean
 }
 
 const monthRange = ({ year, month }: NamedMonth) => {
@@ -1036,8 +1051,9 @@ export function coupleExtraRows(v: CoupleView, wanted: CoupleWanted, lang: Sheet
   const asked = wanted.dates ?? []
   // 달을 한둘만 말했으면 그 달의 고른 날을 — 날을 묻지 않았어도 할 일의 날짜 하나는 말할 수 있다.
   const named = wanted.months ?? []
+  const { soon = [], forLove } = wanted
   const plan =
-    asked.length || named.length > 2
+    asked.length || named.length > 2 || wanted.plan === false
       ? []
       : named.flatMap((m) => daysOfMonth(m).flatMap((d) => (d.ymd > v.today ? [d.ymd] : [])))
   return [
@@ -1058,7 +1074,12 @@ export function coupleExtraRows(v: CoupleView, wanted: CoupleWanted, lang: Sheet
       lang
     ),
     ...sheetLine('extra days', () => dayLines(v, asked, lang, { best: BEST_DAYS, rows: true })),
-    ...sheetLine('plan days', () => dayLines(v, plan, lang, { best: PLAN_DAYS, rows: false })),
+    ...sheetLine('plan days', () =>
+      dayLines(v, plan, lang, { best: PLAN_DAYS, rows: false, forLove })
+    ),
+    ...sheetLine('soon days', () =>
+      dayLines(v, soon, lang, { best: PLAN_DAYS, rows: false, forLove, soon: true })
+    ),
     ...sky,
   ]
 }

@@ -574,6 +574,30 @@ describe('couple sheet: our count', () => {
     }
   })
 
+  it('a day for a talk is not picked by the letters of love', async () => {
+    const v = await loadCoupleView(pair, { now, sources: SAJU })
+    const soon = Array.from({ length: 14 }, (_, i) => sky.addDaysYmd('2026-12-26', i))
+    const march = { months: [{ year: 2027, month: 3 }] }
+    const LOVE = /partner|love|romance|배우자|연인|애인|연애/i
+    for (const lang of LANGS) {
+      const fits = (extra: string[]) =>
+        extra.filter((l) => /^- (Days that fit|(?:물은 때|앞으로 두 주) 가운데)/.test(l))
+      const [line, ...rest] = fits(coupleExtraRows(v, { soon, forLove: false }, lang))
+      expect(rest).toEqual([])
+      expect(line).toContain(lang === 'ko' ? '앞으로 두 주' : 'the next two weeks')
+      expect(line).not.toMatch(LOVE)
+      const days = read.datesIn(line, lang)
+      expect(days.length).toBeGreaterThan(0)
+      expect(days.length).toBeLessThanOrEqual(3)
+      for (const d of days) expect(soon).toContain(d)
+      // A month in which something is planned has its days, by love when it is about love.
+      expect(fits(coupleExtraRows(v, march, lang)).join()).toMatch(LOVE)
+      expect(fits(coupleExtraRows(v, { ...march, forLove: false }, lang)).join()).not.toMatch(LOVE)
+      // 'She stays till March': nothing is planned in March.
+      expect(fits(coupleExtraRows(v, { ...march, plan: false }, lang))).toEqual([])
+    }
+  })
+
   it('brings the rows of any other time that is asked for, once', async () => {
     const tenDays = Array.from({ length: 10 }, (_, i) => sky.addDaysYmd('2027-01-05', i))
     const v = await loadCoupleView(pair, { now, sources: SAJU })

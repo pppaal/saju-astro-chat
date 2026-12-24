@@ -11,12 +11,13 @@ import {
   loadCoupleView,
   type CoupleInput,
 } from '@/lib/compatibility/coupleSheet'
-import { ymdInTz } from '@/lib/destiny/fullDate'
-import { askedTimes, eclipseLine, extrasBlock } from '@/lib/destiny/sheetExtras'
+import { monthOnlyAsEnd } from '@/lib/destiny/askedSpan'
+import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
+import { askedTimes, datesOf, eclipseLine, extrasBlock, SOON_DAYS } from '@/lib/destiny/sheetExtras'
 import { sheetLine, type SheetPerson, type SheetSource } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 import { sheetFingerprint, sheetKeys, storedSheet, withSomeData } from '@/lib/destiny/sheetStore'
-import { asksAboutEclipses } from '@/lib/destiny/turnNeeds'
+import { asksAboutEclipses, asksOfLoveDay } from '@/lib/destiny/turnNeeds'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 
 /** 라우트의 언어는 ko 나 en 이다. */
@@ -87,15 +88,16 @@ export async function buildCoupleSheetExtras(turn: Turn): Promise<string> {
   const { lang, texts, viewerTz: timeZone, names } = turn
   // 둘 다 태어난 뒤의 해만.
   const from = [input.a.birthDate, input.b.birthDate].sort()[1]
-  const { months, dates, yearMonths, stretch } = askedTimes(texts, {
+  const today = ymdInTz(turn.now, timeZone)
+  const { months, dates, yearMonths, stretch, soon } = askedTimes(texts, {
     birthYear: Number(from.slice(0, 4)),
-    today: ymdInTz(turn.now, timeZone),
+    today,
     timeZone,
     names,
     fortnight: false,
   })
   const eclipses = opts.sources.astro && asksAboutEclipses(texts.slice(0, 1))
-  if (![months, dates, yearMonths, stretch].some((x) => x.length) && !eclipses) return ''
+  if (![months, dates, yearMonths, stretch].some((x) => x.length) && !soon && !eclipses) return ''
 
   const v = await loadCoupleView(input, opts)
   // 사주의 해는 2월 초에 바뀐다.
@@ -104,7 +106,19 @@ export async function buildCoupleSheetExtras(turn: Turn): Promise<string> {
     ...yearMonths,
     ...months.map((x) => (x.month === 1 ? x.year - 1 : x.year)),
   ]
-  const rows = coupleExtraRows(v, { months, dates, yearMonths, years: [...new Set(years)] }, lang)
+  const rows = coupleExtraRows(
+    v,
+    {
+      months,
+      dates,
+      yearMonths,
+      years: [...new Set(years)],
+      soon: soon ? datesOf({ from: today, through: addDaysYmd(today, SOON_DAYS - 1) }) : [],
+      plan: !monthOnlyAsEnd(texts.map((t) => (typeof t === 'string' ? t : t.text))),
+      forLove: asksOfLoveDay(texts),
+    },
+    lang
+  )
   if (eclipses && v.sky)
     for (const [who, one] of [
       ['{A}', v.a],

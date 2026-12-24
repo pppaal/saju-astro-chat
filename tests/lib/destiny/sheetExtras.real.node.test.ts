@@ -364,6 +364,48 @@ describe('is a day asked for?', () => {
   })
 })
 
+describe('a bare "when?" after "should I?"', () => {
+  const at = { birthYear: 1988, today: '2026-12-26', timeZone: 'Asia/Seoul' }
+  const soon = (said: string, before: string) => askedTimes([said, before], at).soon
+
+  // The last blind reading: '그럼 언제?' was answered with June and no day before it.
+  it.each([
+    ['그럼 언제?', '거래처에서 저를 데려가고 싶대요. 옮겨도 될까요?'],
+    ['언제쯤이 좋아요?', '헬스장 끊을까요 말까요?'],
+    ['언제 옮겨요?', '방을 옮기는 게 나을까요?'],
+    ['so when?', 'A client wants to hire me away. Should I go?'],
+    ['ok when should i do it', 'do i hand the sale over or keep it one more year?'],
+  ])('%s: the next days', (said, before) => expect(soon(said, before)).toBe(true))
+
+  it.each([
+    // What only comes with time has its picked months.
+    ['언제 만나요?', '저는 왜 아직 혼자일까요?'],
+    ['그럼 언제?', '저는 왜 아직 혼자일까요?'],
+    ['언제 풀려요?', '가게를 계속해도 될까요?'],
+    ['when will it get better?', 'should i keep the shop?'],
+    ['언제 결혼해요?', '이 사람이랑 만나도 될까요?'],
+    // A time of its own, or a deadline.
+    ['4월이면 언제?', '옮겨도 될까요?'],
+    ['그래서 해요 말아요?', '소파를 사는 게 나을까요?'],
+  ])('%s: not', (said, before) => expect(soon(said, before)).toBe(false))
+})
+
+it('two people get the next days only for "when do I do it"', () => {
+  const opts = {
+    birthYear: 1996,
+    today: '2026-12-26',
+    timeZone: 'Asia/Seoul',
+    fortnight: false,
+  }
+  const soon = (...texts: string[]) => askedTimes(texts, opts).soon
+  expect(soon('when do i tell him?')).toBe(true)
+  expect(soon('언제 말해요?', '엄마한테 비밀번호 바꾼다고 말해도 될까요?')).toBe(true)
+  expect(soon('그럼 언제?', '집을 합쳐도 될까요?')).toBe(true)
+  expect(soon('How does this week look for us?')).toBe(false)
+  expect(soon('When will we get married?')).toBe(false)
+  expect(soon('Do we fit?')).toBe(false)
+})
+
 it('two people have no fourteen days, so a named month keeps its days', () => {
   const opts = { birthYear: 1996, today: '2026-12-26', timeZone: 'Asia/Seoul' }
   const texts = ['Which day in December 2026?']

@@ -91,7 +91,7 @@ export interface AskedTimes {
   yearMonths: number[]
   /** 해 한 줄씩 — 여러 해를 통째로 물을 때('my forties'). */
   stretch: number[]
-  /** 오늘부터 14일. */
+  /** 오늘부터 14일. 두 사람 상담(fortnight: false)에서는 곧 할 일을 언제 할지 물을 때만. */
   soon: boolean
   /** 어린 시절을 묻나 — 그때의 10년은 사실지에 글자만 있다. */
   childhood: boolean
@@ -140,6 +140,16 @@ const WHEN = /언제(?!나|든)|며칠|무슨\s*요일|\bwhen\b|\b(?:what|which)
 const SOON_ACT =
   /\b(?:tell|ask|call|text|message|email|say|sign|send|reply|apply|submit|hand\s+in|give\s+notice|meet)\b|만나자|말(?:하|할|을|씀)|얘기|이야기|연락|전화|보내|고백|서명|접수|제출|통보|답(?:하|할|을|장)/i
 const asksOfSoonAct = (said: string): boolean => WHEN.test(said) && SOON_ACT.test(said)
+/** 할지 말지 묻는 말 — '옮겨도 될까요?', 'should i take it'. '왜 혼자일까요?'는 아니다. */
+const TO_DO_OR_NOT =
+  /(?<![일이])까요|[해아어여]도\s*(?:돼|되|괜찮)|말아요|말까|할지|(?:해야|져야|가야|둬야)\s*(?:돼|되|하|합)|는\s*게\s*(?:나|좋|맞)|\bshould\b|\b(?:do|can|could|shall)\s+(?:i|we)\b|\bworth\s+it\b|\bor\s+not\b|\btime\s+to\b/i
+/** 몇 달, 몇 해 뒤의 일 — 고른 때의 줄이 답한다. */
+const FAR_OFF =
+  /결혼|연애|만나(?!자)|생기|생겨|풀리|풀려|아이|임신|나아지|좋아지|끝나|\bwill\b|\bmarr|\blove\b|\bmeet\b|\bbaby\b|\bkids?\b|\bget\s+better\b/i
+const SHORT = 40
+/** 무엇을인지 말하지 않고 때만 이어 묻는 짧은 말('그럼 언제?', 'so when') — 앞에서 할지 말지 물은 그 일이다. */
+const asksWhenToDoIt = (said: string, before: string): boolean =>
+  said.trim().length <= SHORT && WHEN.test(said) && !FAR_OFF.test(said) && TO_DO_OR_NOT.test(before)
 /** 일터나 관공서와 하는 일 — 주말에는 말할 사람이 없다. */
 const OFFICE =
   /\b(?:company|boss|manager|hr|job|work|office|bank|lawyer|court|school|offer)\b|회사|상사|팀장|인사팀|은행|거래처|학교|법원|직장/i
@@ -156,7 +166,7 @@ export function askedTimes(
     today: string
     timeZone: string
     names?: ReadonlyArray<string | null | undefined>
-    /** 오늘부터 14일 줄을 싣는 상담인가 — 두 사람 상담에는 없다. */
+    /** 오늘부터 14일을 날마다 싣는 상담인가 — 두 사람 상담은 그 가운데 고른 날만 싣는다. */
     fortnight?: boolean
   }
 ): AskedTimes {
@@ -199,8 +209,9 @@ export function askedTimes(
     isCovered: (y: number) => yearCoveredByMonthsAhead(y, today, timeZone),
     hasYearRow: () => true,
   }
+  const asksWhen = asksOfSoonAct(said) || asksWhenToDoIt(said, before)
   const deadline =
-    asksToPick(said) || asksOfSoonAct(said) ? deadlineOf(own.length ? [said] : words, today) : null
+    asksToPick(said) || asksWhen ? deadlineOf(own.length ? [said] : words, today) : null
   /**
    * 달을 짚은 질문에는 그 달들이 답이다 — 그해 열두 달은 '월별로'라고 물을 때만. 앞 질문의 해는 그 질문이 한 해를
    * 통째로 물었고(달 하나가 아니라) 이번 질문이 곧 할 일의 날을 묻지 않을 때만 이어진다.
@@ -235,11 +246,10 @@ export function askedTimes(
     yearMonths,
     stretch,
     soon:
-      fortnight &&
       !deadline &&
       (elsewhere
-        ? SOON.test(said) || (forDays && close.some(covered))
-        : asksSoon(said) || asksOfSoonAct(said) || asksSoon(before)),
+        ? fortnight && (SOON.test(said) || (forDays && close.some(covered)))
+        : asksWhen || (fortnight && (asksSoon(said) || asksSoon(before)))),
     childhood: CHILDHOOD.test(said),
   }
 }
@@ -271,7 +281,7 @@ const monthRange = (m: NamedMonth): DayRange => {
   return { from: days[0].ymd, through: days[days.length - 1].ymd }
 }
 const yearRange = (y: number): DayRange => ({ from: `${y}-01-01`, through: `${y}-12-31` })
-const datesOf = ({ from, through }: DayRange): string[] => {
+export const datesOf = ({ from, through }: DayRange): string[] => {
   const out: string[] = []
   for (let d = from; d <= through; d = addDaysYmd(d, 1)) out.push(d)
   return out

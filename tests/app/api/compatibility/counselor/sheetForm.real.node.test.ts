@@ -186,6 +186,20 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     expect(userPrompt).not.toContain('[Scope for THIS answer]')
   })
 
+  it('"when do I tell her?" gets days of the next two weeks, "till march" none of March', async () => {
+    const turns = ['Her mom has been here a month. Should I say something?', 'Yes.']
+    const when = await send([...turns, 'ok when do i tell her'])
+    const near = /\n- Days that fit both best in the next two weeks, the best first: ([^\n]*)/
+    expect(when.userPrompt.match(near)?.[1]).toMatch(/(?:Dec \d+, 2026|Jan \d+, 2027)/)
+    expect(when.userPrompt).not.toMatch(/partner's place/)
+    const till = await send([...turns, 'she wants to stay till march. now what'])
+    // The month itself is in the stored sheet.
+    expect(till.cachedUserContext).toMatch(/\n- Mar \d+ to Apr \d+, 2027: /)
+    expect(till.userPrompt).not.toContain('Days that fit both')
+    const trip = await send('Is a romantic weekend away in april a good idea?')
+    expect(trip.userPrompt).toMatch(/\n- Days that fit both best in the time asked about/)
+  })
+
   it('June the person is not June the month', async () => {
     const { userPrompt } = await send('Is June good for me?')
     expect(userPrompt).not.toContain('More of the data')
