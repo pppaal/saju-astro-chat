@@ -161,6 +161,49 @@ describe('loadYearTeaser', () => {
     expect(charge).not.toHaveBeenCalled()
   })
 
+  // 구매 카드가 "누구 생일인지" 말할 출생지 — 화면 표시만. 구매 본문(birth)에는 싣지 않는다.
+  it('says what to call the birth place next to the purchase body, never inside it', async () => {
+    const vtz = 'America/New_York'
+    const placeOf = async (sp: Record<string, string>) => {
+      const r = await loadYearTeaser(sp, NOW)
+      if (r.kind !== 'ok') throw new Error(`expected ok, got ${r.kind}`)
+      expect(Object.keys(r.birth)).not.toContain('place')
+      return { place: r.place, cityUnknown: r.birth.birthCityUnknown }
+    }
+    expect(await placeOf({ ...Q, vtz })).toEqual({ place: 'Chicago', cityUnknown: false })
+    // 이름 없이 좌표만 — 달력 상단 줄과 같은 표기.
+    const { place: _p, ...noName } = Q
+    expect(await placeOf({ ...noName, vtz })).toEqual({
+      place: '41.88°N, 87.63°W',
+      cityUnknown: false,
+    })
+    // 도시 없음, 그리고 이름만 있고 좌표가 없음(계산은 도시를 모르는 채로 한다).
+    const { lat: _a, lng: _o, ...noSpot } = Q
+    const { place: _q, ...nothing } = noSpot
+    expect(await placeOf({ ...nothing, vtz })).toEqual({ place: null, cityUnknown: true })
+    expect(await placeOf({ ...noSpot, vtz })).toEqual({ place: 'Chicago', cityUnknown: true })
+    // 저장된 본명(로그인)은 프로필의 도시 이름.
+    sessionBirth.current = {
+      kind: 'ok',
+      birth: {
+        birthDate: '1991-07-04',
+        birthTime: '20:00',
+        gender: 'female',
+        latitude: 30.4383,
+        longitude: -84.2807,
+        timeZone: 'America/New_York',
+        birthTimeUnknown: false,
+      },
+      timeUnknown: false,
+      place: 'Tallahassee, United States',
+      name: null,
+    }
+    expect(await placeOf({ vtz })).toEqual({
+      place: 'Tallahassee, United States',
+      cityUnknown: false,
+    })
+  })
+
   it('signed-in owner of a completed report for this birth → owned.reportId (open it, no second purchase)', async () => {
     const first = await loadYearTeaser({ ...Q, vtz: 'America/New_York' }, NOW)
     if (first.kind !== 'ok') throw new Error(first.kind)

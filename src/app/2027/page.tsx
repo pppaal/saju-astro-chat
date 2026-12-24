@@ -145,6 +145,7 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
       year={year}
       inside={inside}
       birth={data.birth}
+      place={data.place}
       viewerTz={data.viewerTz}
     />
   )

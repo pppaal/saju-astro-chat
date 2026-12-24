@@ -2,6 +2,11 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 
+// The card is for members (noticesAreForMembers.test.tsx).
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ status: 'authenticated', data: { user: { id: 'member-1' } } }),
+}))
+
 vi.mock('@/i18n/I18nProvider', () => ({
   useI18n: () => ({ t: (_k: string, fallback?: string) => fallback ?? _k }),
 }))
@@ -23,6 +28,12 @@ vi.mock('@/lib/push/subscribe', () => ({
 
 import DailyFortunePushBanner from '@/components/push/DailyFortunePushBanner'
 import { subscribeToDailyFortunePush, unsubscribeFromDailyFortunePush } from '@/lib/push/subscribe'
+
+/** This member turned the notices on in this browser before. */
+function setSubscribed() {
+  push.existing = { endpoint: 'https://x', unsubscribe: vi.fn() }
+  localStorage.setItem('destinypal:push:daily-fortune:member', 'member-1')
+}
 
 function setNotificationPermission(value: NotificationPermission) {
   ;(global as any).Notification = { permission: value }
@@ -70,7 +81,8 @@ describe('DailyFortunePushBanner', () => {
   })
 
   it('shows the subscribed state (Turn off) when already subscribed', async () => {
-    push.existing = { endpoint: 'https://x', unsubscribe: vi.fn() }
+    setSubscribed()
+    setNotificationPermission('granted')
     render(<DailyFortunePushBanner locale="en" />)
     expect(await screen.findByRole('button', { name: 'Turn off' })).toBeInTheDocument()
     expect(screen.getByText('Daily fortune notifications are on.')).toBeInTheDocument()
@@ -117,17 +129,18 @@ describe('DailyFortunePushBanner', () => {
     await waitFor(() => expect(container.firstChild).toBeNull())
   })
 
-  it('keeps the opt-in state when subscribe returns an error (retry possible)', async () => {
+  it('says so when subscribe returns an error, takes it back, and lets her try again', async () => {
     push.subscribeResult = { status: 'error' }
     render(<DailyFortunePushBanner locale="en" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }))
-    // After error the Turn on button remains.
-    await waitFor(() => expect(subscribeToDailyFortunePush).toHaveBeenCalled())
-    expect(screen.getByRole('button', { name: 'Turn on' })).toBeInTheDocument()
+    expect(await screen.findByText(/^That didn’t work/)).toBeInTheDocument()
+    expect(unsubscribeFromDailyFortunePush).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Turn on' })).toBeEnabled()
   })
 
   it('unsubscribes and returns to opt-in when Turn off is clicked', async () => {
-    push.existing = { endpoint: 'https://x', unsubscribe: vi.fn() }
+    setSubscribed()
+    setNotificationPermission('granted')
     render(<DailyFortunePushBanner locale="en" />)
     fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }))
     await waitFor(() => expect(unsubscribeFromDailyFortunePush).toHaveBeenCalled())
