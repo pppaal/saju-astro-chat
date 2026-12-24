@@ -2,7 +2,8 @@
   "kind": "two-reports-year",
   "v": 1,
   "year": 2027,
-  "datesTz": "America/Denver",
+  "madeOn": "2026-12-23",
+  "datesTz": "America/Chicago",
   "timeKnown": true,
   "timeEdge": null,
   "versions": {
@@ -14,28 +15,28 @@
           "ko": "나의 2027년"
         },
         "headline": {
-          "en": "Ask your question March 26 to April 3.",
-          "ko": "3월 26일~4월 3일에 물어보세요."
+          "en": "Speak up at school March 5 to 25.",
+          "ko": "3월 5일~25일, 학교에서 먼저 말해 보세요."
         },
         "sentence": {
-          "en": "That is when a strict teacher listens. Bring one question and two dates.",
-          "ko": "엄한 선생님이 들어 주는 때예요. 질문 하나와 날짜 두 개를 가져가세요."
+          "en": "Ask for the help, the spot or the project you want. You are more likely to get a yes in those days.",
+          "ko": "도움이든 자리든 과제든, 원하는 걸 말해 보세요. 그 무렵엔 좋다는 답이 나오기 쉬워요."
         },
         "why": {
           "plain": {
-            "en": "You were born on an Ox day. In saju, the Korean way to read a birthday, that is a quiet partner. 2027 is a Goat year, and the two clash. That reads as a sudden start.",
-            "ko": "소의 날에 태어났어요. 사주에서는 조용한 짝을 뜻해요. 2027년은 양의 해라 소와 부딪혀요. 그래서 갑자기 시작되는 해로 읽어요."
+            "en": "Astrology reads Venus as the planet for being liked. In March it walks through the part of your chart for school and plans.",
+            "ko": "점성술에서 금성은 호감을 뜻해요. 3월에는 내 차트에서 학교와 계획의 자리를 지나가요."
           },
           "exact": {
-            "en": "Partner seat 丑, clash 丑未. The face is Aries, opposite your rising sign.",
-            "ko": "짝 자리 丑, 丑未 충. 얼굴은 상승궁의 맞은편, 양자리예요."
+            "en": "Upper letter of the month: Seven Killings.",
+            "ko": "월간: 편관."
           }
         },
         "art": {
           "kind": "desk",
           "alt": {
-            "en": "A letter and a pen on a desk.",
-            "ko": "책상 위의 편지와 펜."
+            "en": "Ink drawing: a letter and a pen on a desk.",
+            "ko": "먹 그림: 책상 위의 편지와 펜."
           }
         },
         "artNote": null,
@@ -65,39 +66,33 @@
               "en": "Jan",
               "ko": "1월"
             },
-            "rule": "less",
-            "tag": {
-              "text": {
-                "en": "Slow",
-                "ko": "천천히"
-              },
-              "tone": "slow"
-            },
-            "order": {
-              "en": "Dinner, yes. Tonight, no. Offer the 15th.",
-              "ko": "저녁은 좋지만 오늘은 말고, 15일로 하세요."
-            },
-            "date": "2027-01-15",
+            "rule": "do",
             "span": {
-              "from": "2027-01-01",
+              "from": "2027-01-05",
               "to": "2027-01-31"
             },
+            "date": null,
+            "order": {
+              "en": "Say hi to somebody outside your group.",
+              "ko": "우리 무리 밖의 한 사람에게 인사하세요."
+            },
             "say": {
-              "en": "“Not tonight. Friday the 15th, 7:00?”",
-              "ko": "“오늘 말고 15일 금요일 7시 어때요?”"
+              "en": "“Is this seat free?”",
+              "ko": "“여기 앉아도 돼?”"
             },
             "detail": {
-              "en": "A busy, generous person asks you out at the last minute.",
-              "ko": "바쁘고 통 큰 사람이 갑자기 만나자고 해요."
+              "en": "Lunch is the easiest moment for it.",
+              "ko": "점심시간이 제일 쉬워요."
             },
+            "tag": null,
             "why": {
               "plain": {
-                "en": "January asks for less, so pick one evening and keep the rest free.",
-                "ko": "1월은 줄이는 달이에요. 하루만 고르고 나머지는 비워 두세요."
+                "en": "January is your month for new contacts and quick chances. It also brings in making and showing.",
+                "ko": "1월은 새로 아는 사람과 금방 지나가는 기회를 만나는 달이에요. 만들고 보여 주는 일도 같이 걸려 있어요."
               },
               "exact": {
-                "en": "Saturn is square your partner point on January 18.",
-                "ko": "1월 18일에 토성이 짝 지점과 90도로 만나요."
+                "en": "January, month pillar Yin Metal Ox: upper letter Indirect Wealth, lower letter Eating God.",
+                "ko": "1월 월주 신축(辛丑): 천간 편재, 지지 식신."
               }
             }
           },
@@ -107,49 +102,60 @@
               "en": "Feb",
               "ko": "2월"
             },
-            "rule": "wait",
-            "tag": {
-              "text": {
-                "en": "Wait",
-                "ko": "기다리기"
-              },
-              "tone": "wait"
-            },
-            "order": {
-              "en": "Ask for nothing at work until March 4.",
-              "ko": "3월 4일까지 회사에 부탁하지 마세요."
-            },
-            "date": null,
+            "rule": "do",
             "span": {
               "from": "2027-02-03",
-              "to": "2027-03-04"
+              "to": "2027-02-28"
+            },
+            "date": null,
+            "order": {
+              "en": "Take on one small job at school.",
+              "ko": "학교에서 작은 역할을 하나 맡으세요."
             },
             "say": {
-              "en": "“Let me come back to you in March.”",
-              "ko": "“3월에 다시 말씀드릴게요.”"
+              "en": "“I can do that.”",
+              "ko": "“그거 제가 할게요.”"
             },
             "detail": {
-              "en": "Keep doing the work and write down what you finish.",
-              "ko": "하던 일은 계속하고, 끝낸 일을 적어 두세요."
+              "en": "Chairs, slides, the sign-up list. Small is fine.",
+              "ko": "의자든 슬라이드든 명단이든, 작은 거면 돼요."
             },
+            "tag": null,
             "why": {
               "plain": {
-                "en": "February runs against the part of your chart that stands for work.",
-                "ko": "2월은 내 차트에서 일을 뜻하는 자리와 부딪혀요."
+                "en": "For someone born on a Yin Fire day, February stands for rules and people in charge. The topic is learning, papers and rest.",
+                "ko": "정화일에 태어난 사람에게 2월은 규칙과 윗사람을 뜻해요. 주제는 배움과 서류, 휴식이에요."
               },
               "exact": {
-                "en": "The Tiger month clashes with your Monkey month pillar (寅申).",
-                "ko": "호랑이 달이 태어난 달의 원숭이와 충이에요(寅申)."
+                "en": "February, month pillar Yang Water Tiger: upper letter Direct Officer, lower letter Direct Resource.",
+                "ko": "2월 월주 임인(壬寅): 천간 정관, 지지 정인."
               }
             }
           },
           {
             "month": 3,
             "name": {
-              "en": "Mar",
+              "en": "March",
               "ko": "3월"
             },
             "rule": "ask",
+            "span": {
+              "from": "2027-03-05",
+              "to": "2027-03-25"
+            },
+            "date": null,
+            "order": {
+              "en": "Ask for extra help in the hard subject.",
+              "ko": "어려운 과목은 더 도와 달라고 하세요."
+            },
+            "say": {
+              "en": "“Could you explain this once more after class?”",
+              "ko": "“수업 끝나고 한 번만 더 설명해 주실래요?”"
+            },
+            "detail": {
+              "en": "Bring the exact exercise you got stuck on.",
+              "ko": "막힌 문제를 그대로 가져가세요."
+            },
             "tag": {
               "text": {
                 "en": "Ask",
@@ -157,70 +163,50 @@
               },
               "tone": "ask"
             },
-            "order": {
-              "en": "Ask for what you need, March 26 to April 3.",
-              "ko": "3월 26일~4월 3일에 필요한 걸 말하세요."
-            },
-            "date": null,
-            "span": {
-              "from": "2027-03-26",
-              "to": "2027-04-03"
-            },
-            "say": {
-              "en": "“I can have this part by Friday and the rest by the 20th. Here is what I would need.”",
-              "ko": "“이 부분은 금요일까지, 나머지는 20일까지 할 수 있어요. 그러려면 이게 필요해요.”"
-            },
-            "detail": {
-              "en": "Somebody hands you a hard job with a short deadline.",
-              "ko": "누가 마감이 짧은 어려운 일을 맡겨요."
-            },
             "why": {
               "plain": {
-                "en": "March puts a strict boss in front of you, and Venus is in the career part of your chart.",
-                "ko": "3월에는 엄한 윗사람이 앞에 나오고, 금성이 직업 자리에 있어요."
+                "en": "In your saju March is about pressure and hard deadlines. Venus, the planet for being liked, is in the part for school days from March 5 to 25.",
+                "ko": "내 사주에서 3월은 압박과 빡빡한 마감의 달이에요. 3월 5일~25일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
               },
               "exact": {
-                "en": "Pressure letter on top of the month; Venus in your tenth house from March 26.",
-                "ko": "달의 위 글자가 편관이고, 3월 26일부터 금성이 10번째 집에 있어요."
+                "en": "March, month pillar Yin Water Rabbit: upper letter Seven Killings, lower letter Indirect Resource.",
+                "ko": "3월 월주 계묘(癸卯): 천간 편관, 지지 편인."
               }
             }
           },
           {
             "month": 4,
             "name": {
-              "en": "Apr",
+              "en": "April",
               "ko": "4월"
             },
-            "rule": "slow",
-            "tag": {
-              "text": {
-                "en": "Slow",
-                "ko": "천천히"
-              },
-              "tone": "slow"
-            },
-            "order": {
-              "en": "Book only what you can change.",
-              "ko": "바꿀 수 있는 것만 예약하세요."
-            },
-            "date": null,
+            "rule": "do",
             "span": {
               "from": "2027-04-04",
-              "to": "2027-05-04"
+              "to": "2027-04-30"
             },
-            "say": null,
+            "date": null,
+            "order": {
+              "en": "Learn one thing from a grandparent.",
+              "ko": "할머니나 할아버지께 하나를 배우세요."
+            },
+            "say": {
+              "en": "“How did you do that without a phone?”",
+              "ko": "“휴대폰 없을 땐 어떻게 했어요?”"
+            },
             "detail": {
-              "en": "Family plans and trips home tend to move.",
-              "ko": "가족 일정과 고향 가는 계획이 바뀌기 쉬워요."
+              "en": "Or from the oldest person you like talking to.",
+              "ko": "또는 얘기하기 좋은 제일 나이 많은 분께요."
             },
+            "tag": null,
             "why": {
               "plain": {
-                "en": "April runs against the family part of your chart.",
-                "ko": "4월은 가족을 뜻하는 자리와 부딪혀요."
+                "en": "The letter of April means people who help and teach you for you. Its lower letter adds making and showing.",
+                "ko": "4월의 글자는 도와주고 가르쳐 주는 사람을 뜻해요. 아래 글자는 만들고 보여 주는 일이에요."
               },
               "exact": {
-                "en": "The Dragon month clashes with your Dog year (辰戌).",
-                "ko": "용의 달이 태어난 해의 개와 충이에요(辰戌)."
+                "en": "April, month pillar Yang Wood Dragon: upper letter Direct Resource, lower letter Hurting Officer.",
+                "ko": "4월 월주 갑진(甲辰): 천간 정인, 지지 상관."
               }
             }
           },
@@ -230,117 +216,111 @@
               "en": "May",
               "ko": "5월"
             },
-            "rule": "do",
-            "tag": null,
-            "order": {
-              "en": "Ask an expert one small question.",
-              "ko": "잘 아는 사람에게 작은 질문 하나만 하세요."
-            },
-            "date": null,
+            "rule": "less",
             "span": {
               "from": "2027-05-01",
               "to": "2027-05-31"
             },
+            "date": null,
+            "order": {
+              "en": "Do three things a day, then stop.",
+              "ko": "하루에 세 가지만 하고 멈추세요."
+            },
             "say": {
-              "en": "“I have one question, and it is a small one.”",
-              "ko": "“질문이 하나 있어요. 작은 거예요.”"
+              "en": "“That’s it for today. The rest is tomorrow’s.”",
+              "ko": "“오늘은 여기까지. 나머지는 내일 할래.”"
             },
             "detail": {
-              "en": "Use the answer within a week.",
-              "ko": "답은 일주일 안에 써 보세요."
+              "en": "Write the three down before you open your phone.",
+              "ko": "휴대폰을 보기 전에 세 가지를 적으세요."
+            },
+            "tag": {
+              "text": {
+                "en": "Slow",
+                "ko": "천천히"
+              },
+              "tone": "slow"
             },
             "why": {
               "plain": {
-                "en": "May brings the quiet specialist: somebody who knows one thing very well.",
-                "ko": "5월에는 한 가지를 아주 잘 아는 조용한 사람이 나와요."
+                "en": "Saturn stands right on the Sun of your birth chart on May 22. Old books read that as more duties than hours.",
+                "ko": "5월 22일에 토성이 태어날 때의 태양에 딱 와요. 옛 책은 시간보다 할 일이 많은 때로 읽어요."
               },
               "exact": {
-                "en": "Specialist letter on top of the month.",
-                "ko": "달의 위 글자가 편인이에요."
+                "en": "Saturn conjunction natal Sun, exact on May 22.",
+                "ko": "토성과 태어날 때의 태양의 합(0도), 5월 22일에 정확히 맞아요."
               }
             }
           },
           {
             "month": 6,
             "name": {
-              "en": "Jun",
+              "en": "June",
               "ko": "6월"
             },
-            "rule": "wait",
-            "tag": {
-              "text": {
-                "en": "Wait",
-                "ko": "기다리기"
-              },
-              "tone": "wait"
-            },
-            "order": {
-              "en": "Work on your own project until July 6.",
-              "ko": "7월 6일까지는 내 일만 하세요."
-            },
-            "date": null,
+            "rule": "do",
             "span": {
               "from": "2027-06-05",
-              "to": "2027-07-06"
+              "to": "2027-06-30"
+            },
+            "date": null,
+            "order": {
+              "en": "Lend only what you can live without.",
+              "ko": "없어도 되는 것만 빌려주세요."
             },
             "say": {
-              "en": "“Here is my draft, dated today.”",
-              "ko": "“오늘 날짜로 쓴 제 안이에요.”"
+              "en": "“You can have it until Friday.”",
+              "ko": "“금요일까지 빌려줄게.”"
             },
             "detail": {
-              "en": "Somebody on your level wants the same thing.",
-              "ko": "비슷한 위치의 누군가가 같은 걸 원해요."
+              "en": "Put your name on it first.",
+              "ko": "먼저 이름을 적어 두세요."
             },
+            "tag": null,
             "why": {
               "plain": {
-                "en": "June runs against the work part of your chart a second time.",
-                "ko": "6월은 일을 뜻하는 자리와 한 번 더 부딪혀요."
+                "en": "June is your month for friends who also compete with you. It also brings in friends and sharing.",
+                "ko": "6월은 친구이면서 경쟁하는 사람을 만나는 달이에요. 친구와 나누는 일도 같이 걸려 있어요."
               },
               "exact": {
-                "en": "Your rival letter is on top of the month.",
-                "ko": "달의 위 글자가 겁재예요."
+                "en": "June, month pillar Yang Fire Horse: upper letter Rob Wealth, lower letter Friend.",
+                "ko": "6월 월주 병오(丙午): 천간 겁재, 지지 비견."
               }
             }
           },
           {
             "month": 7,
             "name": {
-              "en": "Jul",
+              "en": "July",
               "ko": "7월"
             },
-            "rule": "ask",
-            "tag": {
-              "text": {
-                "en": "Ask",
-                "ko": "말하기"
-              },
-              "tone": "ask"
-            },
-            "order": {
-              "en": "Team up, with the split in writing.",
-              "ko": "같이 하되, 나눈 일을 글로 남기세요."
-            },
-            "date": null,
+            "rule": "do",
             "span": {
               "from": "2027-07-07",
-              "to": "2027-07-26"
+              "to": "2027-07-31"
+            },
+            "date": null,
+            "order": {
+              "en": "Join one thing a friend already does.",
+              "ko": "친구가 이미 하는 활동에 하나 끼어 보세요."
             },
             "say": {
-              "en": "“I take this part, you take that part, done by Friday.”",
-              "ko": "“이건 제가, 저건 그쪽이, 금요일까지요.”"
+              "en": "“Can I come along once and just watch?”",
+              "ko": "“한 번 따라가서 구경만 해도 돼?”"
             },
             "detail": {
-              "en": "A co-worker wants to do it together.",
-              "ko": "동료가 같이 하자고 해요."
+              "en": "One visit. You can still say no after.",
+              "ko": "한 번만요. 그다음에 안 한다고 해도 돼요."
             },
+            "tag": null,
             "why": {
               "plain": {
-                "en": "July puts an equal beside you, and the month joins your work part.",
-                "ko": "7월에는 나와 비슷한 위치의 사람이 나오고, 일 자리와 이어져요."
+                "en": "For someone born on a Yin Fire day, July stands for people on your level. The topic is making and showing.",
+                "ko": "정화일에 태어난 사람에게 7월은 나와 비슷한 위치의 사람을 뜻해요. 주제는 만들고 보여 주는 일이에요."
               },
               "exact": {
-                "en": "Your own letter is on top of the month.",
-                "ko": "달의 위 글자가 비견이에요."
+                "en": "July, month pillar Yin Fire Goat: upper letter Friend, lower letter Eating God.",
+                "ko": "7월 월주 정미(丁未): 천간 비견, 지지 식신."
               }
             }
           },
@@ -351,29 +331,32 @@
               "ko": "8월"
             },
             "rule": "do",
-            "tag": null,
-            "order": {
-              "en": "Show one finished thing.",
-              "ko": "끝낸 것 하나를 보여 주세요."
-            },
-            "date": null,
             "span": {
-              "from": "2027-08-01",
+              "from": "2027-08-07",
               "to": "2027-08-31"
             },
-            "say": null,
-            "detail": {
-              "en": "Finished, not perfect.",
-              "ko": "완벽한 것 말고 끝낸 것이요."
+            "date": null,
+            "order": {
+              "en": "Show something you made to a small group.",
+              "ko": "내가 만든 걸 몇 사람에게 보여 주세요."
             },
+            "say": {
+              "en": "“Tell me one thing you would change.”",
+              "ko": "“하나만 바꾼다면 뭘 바꿀래?”"
+            },
+            "detail": {
+              "en": "Three people first, the internet later.",
+              "ko": "먼저 세 명에게요. 인터넷은 그다음이에요."
+            },
+            "tag": null,
             "why": {
               "plain": {
-                "en": "Two helpful planets reach your chart that day.",
-                "ko": "그날 두 행성이 내 차트를 좋게 만나요."
+                "en": "In your saju August is about saying what you think. This time it touches money and practical things.",
+                "ko": "내 사주에서 8월은 생각을 말로 꺼내는 일의 달이에요. 이번에는 돈과 생활과 이어져요."
               },
               "exact": {
-                "en": "Venus trine your Ascendant, Jupiter trine your Mars.",
-                "ko": "금성이 상승점과 120도, 목성이 내 화성과 120도예요."
+                "en": "August, month pillar Yang Earth Monkey: upper letter Hurting Officer, lower letter Direct Wealth.",
+                "ko": "8월 월주 무신(戊申): 천간 상관, 지지 정재."
               }
             }
           },
@@ -384,29 +367,32 @@
               "ko": "9월"
             },
             "rule": "do",
-            "tag": null,
-            "order": {
-              "en": "Show one finished thing.",
-              "ko": "끝낸 것 하나를 보여 주세요."
-            },
-            "date": null,
             "span": {
-              "from": "2027-09-01",
+              "from": "2027-09-07",
               "to": "2027-09-30"
             },
-            "say": null,
-            "detail": {
-              "en": "Finished, not perfect.",
-              "ko": "완벽한 것 말고 끝낸 것이요."
+            "date": null,
+            "order": {
+              "en": "Cook one dish for your family.",
+              "ko": "가족에게 요리 하나를 해 주세요."
             },
+            "say": {
+              "en": "“I’m making dinner on Saturday. Just sit down.”",
+              "ko": "“토요일 저녁은 내가 할게. 앉아만 있어.”"
+            },
+            "detail": {
+              "en": "Three ingredients are enough.",
+              "ko": "재료 세 가지면 돼요."
+            },
+            "tag": null,
             "why": {
               "plain": {
-                "en": "Venus stands on the point that shows how you come across.",
-                "ko": "금성이 내 첫인상 자리에 와요."
+                "en": "The letter of September means making things without hurry for you. Its lower letter adds money and practical things.",
+                "ko": "9월의 글자는 서두르지 않고 뭔가를 만드는 일을 뜻해요. 아래 글자는 돈과 생활이에요."
               },
               "exact": {
-                "en": "Venus conjunct your Ascendant.",
-                "ko": "금성이 상승점과 만나요."
+                "en": "September, month pillar Yin Earth Rooster: upper letter Eating God, lower letter Indirect Wealth.",
+                "ko": "9월 월주 기유(己酉): 천간 식신, 지지 편재."
               }
             }
           },
@@ -416,33 +402,39 @@
               "en": "Oct",
               "ko": "10월"
             },
-            "rule": "do",
-            "tag": null,
-            "order": {
-              "en": "Keep one small promise, to the minute.",
-              "ko": "작은 약속 하나를 시간까지 지키세요."
-            },
-            "date": null,
+            "rule": "wait",
             "span": {
-              "from": "2027-10-01",
+              "from": "2027-10-08",
               "to": "2027-10-31"
             },
+            "date": null,
+            "order": {
+              "en": "Listen first in class until November 6.",
+              "ko": "11월 6일까지는 수업에서 먼저 들으세요."
+            },
             "say": {
-              "en": "“Here it is, Tuesday noon, as promised.”",
-              "ko": "“약속한 화요일 12시예요.”"
+              "en": "“What do you think?”",
+              "ko": "“넌 어떻게 생각해?”"
             },
             "detail": {
-              "en": "Somebody careful is checking if they can count on you.",
-              "ko": "꼼꼼한 사람이 나를 믿어도 되는지 보고 있어요."
+              "en": "You find out what they really want from the task.",
+              "ko": "과제에서 뭘 원하는지 알게 돼요."
+            },
+            "tag": {
+              "text": {
+                "en": "Wait",
+                "ko": "기다리기"
+              },
+              "tone": "wait"
             },
             "why": {
               "plain": {
-                "en": "October puts a careful, steady person in front of you.",
-                "ko": "10월에는 꼼꼼하고 한결같은 사람이 나와요."
+                "en": "From October 8 it is a Dog month, and the Dog clashes with the Dragon of your birth month, which stands for school.",
+                "ko": "10월 8일부터 개의 달이고, 개는 학교를 뜻하는 태어난 달의 용과 부딪혀요."
               },
               "exact": {
-                "en": "Regular-money letter on top of the month.",
-                "ko": "달의 위 글자가 정재예요."
+                "en": "Month letter Dog and birth month letter Dragon: clash.",
+                "ko": "이달의 글자 술(戌)과 태어난 달의 글자 진(辰): 충."
               }
             }
           },
@@ -453,32 +445,32 @@
               "ko": "11월"
             },
             "rule": "do",
-            "tag": null,
-            "order": {
-              "en": "Answer job leads the same day.",
-              "ko": "일자리 연락은 그날 답하세요."
-            },
-            "date": null,
             "span": {
-              "from": "2027-11-01",
+              "from": "2027-11-07",
               "to": "2027-11-30"
             },
+            "date": null,
+            "order": {
+              "en": "Try one new place with a friend.",
+              "ko": "친구와 안 가 본 곳에 가 보세요."
+            },
             "say": {
-              "en": "“What is the job, what does it pay, and when do they need an answer?”",
-              "ko": "“무슨 일이고, 얼마고, 언제까지 답하면 돼요?”"
+              "en": "“I’ve never been there. Have you?”",
+              "ko": "“나 거기 안 가 봤는데, 넌?”"
             },
             "detail": {
-              "en": "It comes through a person, not a posting.",
-              "ko": "공고가 아니라 사람을 통해 와요."
+              "en": "Tell someone at home where you are going.",
+              "ko": "어디 가는지 집에 말해 두세요."
             },
+            "tag": null,
             "why": {
               "plain": {
-                "en": "November brings the busy contact who knows everybody.",
-                "ko": "11월에는 발 넓은 사람이 나와요."
+                "en": "November is your month for new contacts and quick chances. It also brings in work and rules.",
+                "ko": "11월은 새로 아는 사람과 금방 지나가는 기회를 만나는 달이에요. 일과 규칙도 같이 걸려 있어요."
               },
               "exact": {
-                "en": "Lump-money letter on top of the month.",
-                "ko": "달의 위 글자가 편재예요."
+                "en": "November, month pillar Yin Metal Pig: upper letter Indirect Wealth, lower letter Direct Officer.",
+                "ko": "11월 월주 신해(辛亥): 천간 편재, 지지 정관."
               }
             }
           },
@@ -488,30 +480,39 @@
               "en": "Dec",
               "ko": "12월"
             },
-            "rule": "do",
-            "tag": null,
-            "order": {
-              "en": "Show one finished thing.",
-              "ko": "끝낸 것 하나를 보여 주세요."
-            },
-            "date": null,
+            "rule": "ask",
             "span": {
-              "from": "2027-12-01",
+              "from": "2027-12-20",
               "to": "2027-12-31"
             },
-            "say": null,
+            "date": null,
+            "order": {
+              "en": "Ask to be captain, or to lead the group, December 20 to 31.",
+              "ko": "12월 20일~31일, 주장이나 조장을 하겠다고 하세요."
+            },
+            "say": {
+              "en": "“I’d like to lead this one.”",
+              "ko": "“이번엔 제가 이끌어 보고 싶어요.”"
+            },
             "detail": {
-              "en": "Finished, not perfect.",
-              "ko": "완벽한 것 말고 끝낸 것이요."
+              "en": "Have one idea ready for the first meeting.",
+              "ko": "첫 모임에 쓸 생각 하나를 준비하세요."
+            },
+            "tag": {
+              "text": {
+                "en": "Ask",
+                "ko": "말하기"
+              },
+              "tone": "ask"
             },
             "why": {
               "plain": {
-                "en": "It is your charm day, when people tend to notice you more.",
-                "ko": "사람들 눈에 잘 띄는 날이에요."
+                "en": "For someone born on a Yin Fire day, December stands for rules and people in charge. Venus, the planet for being liked, is in the part for school days from December 20 to 31.",
+                "ko": "정화일에 태어난 사람에게 12월은 규칙과 윗사람을 뜻해요. 12월 20일~31일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
               },
               "exact": {
-                "en": "Peach blossom day (午) for your Ox day; Venus sextile your Venus.",
-                "ko": "소의 날에 태어난 사람의 도화일(午)이고, 금성이 내 금성과 60도예요."
+                "en": "December, month pillar Yang Water Rat: upper letter Direct Officer, lower letter Seven Killings.",
+                "ko": "12월 월주 임자(壬子): 천간 정관, 지지 편관."
               }
             }
           }
@@ -521,7 +522,95 @@
           "ko": "내 캘린더에 넣기"
         }
       },
+      "calendar": {
+        "title": {
+          "en": "Your year on one page.",
+          "ko": "한 장으로 보는 한 해."
+        },
+        "lead": {
+          "en": "Only the days with something to do are marked.",
+          "ko": "할 일이 있는 날만 표시했어요."
+        },
+        "days": [
+          {
+            "date": "2027-03-05",
+            "to": "2027-03-25",
+            "month": 3,
+            "tone": "ask",
+            "title": {
+              "en": "Good days to ask",
+              "ko": "부탁하기 좋은 때"
+            },
+            "note": {
+              "en": "Ask for extra help in the hard subject. “Could you explain this once more after class?”",
+              "ko": "어려운 과목은 더 도와 달라고 하세요. “수업 끝나고 한 번만 더 설명해 주실래요?”"
+            }
+          },
+          {
+            "date": "2027-10-08",
+            "to": "2027-11-06",
+            "month": 10,
+            "tone": "wait",
+            "title": {
+              "en": "No big requests at school",
+              "ko": "학교에 큰 부탁은 미루기"
+            },
+            "note": {
+              "en": "Listen first in class until November 6. “What do you think?”",
+              "ko": "11월 6일까지는 수업에서 먼저 들으세요. “넌 어떻게 생각해?”"
+            }
+          },
+          {
+            "date": "2027-12-20",
+            "to": "2027-12-31",
+            "month": 12,
+            "tone": "ask",
+            "title": {
+              "en": "Good days to ask",
+              "ko": "부탁하기 좋은 때"
+            },
+            "note": {
+              "en": "Ask to be captain, or to lead the group, December 20 to 31. “I’d like to lead this one.”",
+              "ko": "12월 20일~31일, 주장이나 조장을 하겠다고 하세요. “이번엔 제가 이끌어 보고 싶어요.”"
+            }
+          }
+        ]
+      },
       "parts": [
+        {
+          "id": "work",
+          "label": {
+            "en": "School",
+            "ko": "학교"
+          },
+          "headline": {
+            "en": "Pick one thing, and get good at it.",
+            "ko": "하나를 골라서 잘해지세요."
+          },
+          "lines": [
+            {
+              "en": "You don’t need the whole plan for your life this year.",
+              "ko": "올해 인생 계획을 다 세울 필요는 없어요."
+            },
+            {
+              "en": "Choose the subject where you forget to check the time.",
+              "ko": "시계를 안 보게 되는 과목으로 고르세요."
+            }
+          ],
+          "facts": [],
+          "say": null,
+          "question": null,
+          "why": {
+            "plain": {
+              "en": "We look for four signs of a change. None of them is there this year.",
+              "ko": "바뀐다는 신호 네 가지를 봐요. 올해는 하나도 없어요."
+            },
+            "exact": {
+              "en": "The four: a letter of the year combined with the birth month, a clash between them, a tenth-house profection year, Jupiter at the MC.",
+              "ko": "네 가지: 올해 글자와 태어난 달의 합, 둘의 충, 10하우스의 해(프로펙션), 중천점(MC)의 목성."
+            }
+          }
+        },
         {
           "id": "you",
           "label": {
@@ -529,29 +618,60 @@
             "ko": "나"
           },
           "headline": {
-            "en": "You remember how everyone takes their coffee.",
-            "ko": "다들 커피를 어떻게 마시는지 기억해요."
+            "en": "You write better than you talk.",
+            "ko": "말보다 글이 나아요."
           },
           "lines": [
             {
-              "en": "Nobody remembers yours, and you never say so.",
-              "ko": "내 취향은 아무도 모르는데, 말한 적도 없어요."
+              "en": "A friend’s bad day becomes yours by dinner.",
+              "ko": "친구의 안 좋은 하루가 저녁이면 내 것이 돼요."
             }
           ],
           "facts": [],
           "say": null,
-          "question": {
-            "en": "2015 was the last Goat year. Did somebody come into your life fast?",
-            "ko": "지난 양의 해는 2015년이에요. 그해에 누가 갑자기 가까워졌나요?"
-          },
+          "question": null,
           "why": {
             "plain": {
-              "en": "Born on a Yin Fire Ox day, you give quietly and notice when nobody asks back.",
-              "ko": "정축일에 태어난 사람은 조용히 주고, 아무도 되묻지 않는 걸 알아채요."
+              "en": "It comes from your birth day, Yin Fire Pig, one of sixty kinds of days.",
+              "ko": "예순 가지 날 가운데 정해(丁亥)일에 태어났어요. 그날에 대한 풀이예요."
             },
             "exact": {
-              "en": "Day pillar 丁丑, number 14 of 60.",
-              "ko": "일주 정축(丁丑), 60개 가운데 14번째예요."
+              "en": "Day pillar: Yin Fire Pig.",
+              "ko": "일주: 정해(丁亥)."
+            }
+          }
+        },
+        {
+          "id": "hard",
+          "label": {
+            "en": "The hard stretch",
+            "ko": "힘든 때"
+          },
+          "headline": {
+            "en": "A lot to do at once, April 26 to June 23.",
+            "ko": "4월 26일~6월 23일, 할 일이 한꺼번에 몰려요."
+          },
+          "lines": [
+            {
+              "en": "You are busy all day, and the big thing is still not done.",
+              "ko": "하루 종일 바빴는데 큰 일은 그대로예요."
+            },
+            {
+              "en": "Quit one club before the season starts, not in the middle.",
+              "ko": "동아리 하나는 중간 말고 시작 전에 그만두세요."
+            }
+          ],
+          "facts": [],
+          "say": null,
+          "question": null,
+          "why": {
+            "plain": {
+              "en": "Saturn is the slow planet that presses hardest on your chart this year, and it touches the Sun of your birth chart.",
+              "ko": "올해 내 차트를 제일 세게 누르는 느린 행성은 토성이에요. 태어날 때의 태양을 건드려요."
+            },
+            "exact": {
+              "en": "Saturn conjunction natal Sun. Exact dates in the stretch: May 22.",
+              "ko": "토성과 태어날 때의 태양의 합(0도). 이 기간의 정확한 날짜: 5월 22일."
             }
           }
         }
@@ -564,87 +684,49 @@
         "groups": [
           {
             "title": {
-              "en": "Old rules, many books agree",
-              "ko": "옛 규칙이고 여러 책이 같은 말을 해요"
+              "en": "Calculated. Anyone can check it.",
+              "ko": "계산한 것. 누구나 확인할 수 있어요."
             },
             "items": [
               {
-                "en": "The face, the manner, and where you meet.",
-                "ko": "얼굴, 태도, 만나는 곳."
+                "en": "Your saju letters, the letters of each month and day, and where the planets stand.",
+                "ko": "내 사주 글자, 달과 날의 글자, 행성의 위치."
               }
             ]
           },
           {
             "title": {
-              "en": "Our own examples",
-              "ko": "우리가 만든 예시"
+              "en": "Old rules of saju and astrology",
+              "ko": "사주와 점성술의 옛 규칙"
             },
             "items": [
               {
-                "en": "The event, the coffee, and the words to say.",
-                "ko": "행사, 커피, 그리고 할 말."
+                "en": "Which months and days help you, and which ones press on you.",
+                "ko": "어느 달과 날이 나에게 좋고, 어느 때가 부담이 되는지."
+              }
+            ]
+          },
+          {
+            "title": {
+              "en": "Our own step",
+              "ko": "우리가 더한 것"
+            },
+            "items": [
+              {
+                "en": "The words to say and the small everyday examples.",
+                "ko": "할 말과 일상 속 작은 예시들."
+              },
+              {
+                "en": "Giving each month one order, and choosing one day when several are good.",
+                "ko": "달마다 할 일을 하나로 정한 것, 좋은 날 여럿 가운데 하루를 고른 것."
               }
             ]
           }
         ],
         "last": {
-          "en": "A reading, not a promise. It is not medical, legal or money advice.",
+          "en": "A reading, not a promise. It is not medical, legal or financial advice.",
           "ko": "약속이 아니라 풀이예요. 의료, 법률, 돈 문제의 조언도 아니에요."
         }
-      },
-      "calendar": {
-        "title": {
-          "en": "Your year on one page.",
-          "ko": "한 장으로 보는 한 해."
-        },
-        "lead": {
-          "en": "Only the days with an order are circled.",
-          "ko": "할 일이 있는 날만 동그라미 쳤어요."
-        },
-        "days": [
-          {
-            "date": "2027-01-15",
-            "to": null,
-            "month": 1,
-            "tone": "slow",
-            "title": {
-              "en": "Dinner, yes. Tonight, no. Offer the 15th.",
-              "ko": "저녁은 좋지만 오늘은 말고, 15일로 하세요."
-            },
-            "note": {
-              "en": "A busy, generous person asks you out at the last minute.",
-              "ko": "바쁘고 통 큰 사람이 갑자기 만나자고 해요."
-            }
-          },
-          {
-            "date": "2027-03-26",
-            "to": "2027-04-03",
-            "month": 3,
-            "tone": "ask",
-            "title": {
-              "en": "Ask for what you need, March 26 to April 3.",
-              "ko": "3월 26일~4월 3일에 필요한 걸 말하세요."
-            },
-            "note": {
-              "en": "Somebody hands you a hard job with a short deadline.",
-              "ko": "누가 마감이 짧은 어려운 일을 맡겨요."
-            }
-          },
-          {
-            "date": "2027-07-07",
-            "to": "2027-07-26",
-            "month": 7,
-            "tone": "ask",
-            "title": {
-              "en": "Team up, with the split in writing.",
-              "ko": "같이 하되, 나눈 일을 글로 남기세요."
-            },
-            "note": {
-              "en": "A co-worker wants to do it together.",
-              "ko": "동료가 같이 하자고 해요."
-            }
-          }
-        ]
       }
     }
   }
