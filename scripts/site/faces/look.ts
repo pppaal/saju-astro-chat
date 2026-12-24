@@ -1,0 +1,30 @@
+// What all drawings of the reports share: the colours, the lower edge, and a few shapes.
+import { INK, PAPER_SHADE, SEAL } from '@/lib/social/cardDesign/ink/tokens'
+import { BOX_W, type P, type PrintColours } from './block'
+
+/** Two flat colours on paper. `light` is --site-sheet, the others are the ink colours of the site. */
+export const COLOURS: PrintColours = {
+  paper: PAPER_SHADE,
+  light: '#f8f3e8',
+  ink: INK,
+  second: SEAL,
+}
+
+/** Clothes and tables run out of the picture down here. */
+export const FLOOR = 704
+
+/** Mirrors points about an upright line. */
+export const flip = (points: readonly P[], axis = 0): P[] =>
+  points.map((p) => (p.length === 3 ? [2 * axis - p[0], p[1], 1] : [2 * axis - p[0], p[1]]))
+
+/** The same shape on the other side of the picture. */
+export const across = (points: readonly P[]): P[] => flip(points, BOX_W / 2)
+
+/** A circle or an oval, or a part of one, in degrees clockwise from the right. */
+export function oval(x: number, y: number, rx: number, ry = rx, from = 0, to = 360, n = 14): P[] {
+  const whole = to - from === 360
+  return Array.from({ length: whole ? n : n + 1 }, (_, i): P => {
+    const a = ((from + ((to - from) * i) / n) * Math.PI) / 180
+    return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]
+  })
+}

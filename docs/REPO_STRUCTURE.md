@@ -40,6 +40,7 @@ Top-level `data/` should not be used for mixed test inputs and generated output.
 - Animated WebP is allowed when the animation is intentional UX (e.g. tarot card shimmer). Audit frame count + per-file size annually.
 - See `docs/TAROT_OVERVIEW.md` § Card Assets for current sizing and the 2026-05-17 compression baseline.
 - `public/ink/v1/`: the ink drawings of the site, written by `scripts/site/ink-art.ts`. Never edit them by hand.
+- `public/ink/face/v1/`: the portraits and small things on the first screen of the new reports, written by `scripts/site/face-art.ts`. Which fact gets which picture, and its words: `src/lib/destiny/twoReports/faceArt.ts`.
 - `public/fonts/v1/`: the two fonts of the site with their licence texts. Browsers keep both folders for a year, so a changed file goes into a new folder (`v2`).
 
 ## One Look
