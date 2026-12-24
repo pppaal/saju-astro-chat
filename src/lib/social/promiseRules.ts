@@ -81,6 +81,7 @@ function plainWords(text: string): string {
     .replace(/\b(?:(?:an?|one) )?hundred\b/g, '100')
     .replace(/\bper ?cent\b|\bpct\b/g, 'percent')
     .replace(/\bhrs?\b/g, 'hours')
+    .replace(/\bofficially /g, '')
     .replace(/\s+/g, ' ')
     .replace(/ (?:\. )+/g, ' . ')
     .trim()} `
@@ -131,13 +132,13 @@ const END = raw`(?= *\.| *$)`
 const MONEY = raw`(?:\$ ?${N}|\b${N} ?(?:\$|(?:dollars?|bucks?|bux|quid|euros?|cents?|usd|eur|gbp|krw)\b)|\b(?:an? )?(?:tenner|fiver|pocket change|spare change)\b|\b\d[\d,]{2,8} won\b|\b(?:usd|eur|gbp|krw) ?${N}|\b(?:an?|one|few|couple(?: of)?|some|single) (?:dollars?|bucks?)\b|\b\d{1,3}[, ](?:99|95|90|49|79)\b)`
 const DAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day'
 const MONTH =
-  '(?:january|february|march|april|june|july|august|september|october|november|december)'
-const WHEN = `(?:today|tonight|tomorrow|soon|midnight|noon|week|weekend|month|new year|${MONTH}|${N}|${DAY})`
+  '(?:jan(?:uary)?|feb(?:ruary)?|march|april|june|july|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
+const WHEN = `(?:today|tonight|tomorrow|soon|midnight|noon|week|weekend|month|new year|${MONTH}|${N}(?:h\\d\\d)?(?: ?[ap]m)?|${DAY})`
 
 // 크레딧이 드는 것: AI 상담, 2027 전체 리포트, 크레딧 팩
-const PAID = raw`\b(?:(?<!\ba )(?:full|whole|complete|entire|big)(?: your)?(?: 2027| year| yearly| annual| personal)* (?:reports?|forecast|version|guide)|a (?:full|whole|complete|big) (?:reports?|2027 \w+|year \w+)|(?:full|whole|complete|entire) (?:2027|year)(?: reading)?(?! (?:view|calendar|at a glance|on the calendar))|(?:full|deep|paid|premium) (?:thing|version|read|reading|report)|2027 (?:reports?|guide)|year(?:ly)? reports?|(?<!\b(?:licensed|school|trained|crisis|grief) )counsell?ors?|counsell?ing|credit packs?)\b`
+const PAID = raw`\b(?:(?<!\ba )(?:full|whole|complete|entire|big)(?: your)?(?: 2027| year| yearly| annual| personal){0,3} (?:reports?|forecast|version|guide)|a (?:full|whole|complete|big) (?:reports?|2027 \w+|year \w+)|(?:full|whole|complete|entire) (?:2027|year)(?: reading)?(?! (?:view|calendar|at a glance|on the calendar))|(?:full|deep|paid|premium) (?:thing|version|read|reading|report)|2027 (?:reports?|guide)|year(?:ly)? reports?|(?<!\b(?:licensed|school|trained|crisis|grief) )counsell?ors?|counsell?ing|credit packs?)\b`
 // 계정이 자기 얘기를 할 때 쓰는 말 전부(차트 · 달력 · 사주 포함)
-const THINGS = raw`(?:${PAID}|\b(?:readings?(?! (?:of )?the room)|reports?|charts?|calendars?(?! years?\b)|previews?|credits|(?:your(?: first| next)?|our|every|all|any) packs?|consultations?|sessions?|memberships?|subscriptions?|app|(?:web)?site|saju|tarot|horoscopes?|guides?|predictions?|forecasts?|(?:our|this) (?:page|link|method)|(?:free|paid) version|(?:your|whole|full|entire)(?: whole| full| entire| 2027)* (?:year|2027))\b)`
+const THINGS = raw`(?:${PAID}|\b(?:readings?(?! (?:of )?the room)|reports?|charts?|calendars?(?! years?\b)|previews?|credits|(?:your(?: first| next)?|our|every|all|any) packs?|consultations?|sessions?|memberships?|subscriptions?|app|(?:web)?site|saju|tarot|horoscopes?|guides?|predictions?|forecasts?|(?:our|this) (?:page|link|method)|(?:free|paid) version|(?:your|whole|full|entire)(?: whole| full| entire| 2027){0,3} (?:year|2027))\b)`
 // 우리 것이 분명한 말: 크레딧, 팩, 상담, 리포트, 리딩, 앱, 계정
 const CREDITS = raw`(?<!\b(?:college|school|end|closing|opening|film|movie|yourself|(?:for|through|until) the) )credits(?! roll)`
 const READING = raw`(?:readings\b(?! glasses)|(?:an?|the|your|our|this|that|every|each|any|all|full|free|paid|first|next|\d+|personal|tarot|saju|chart|love|year|card|bonus|daily|couples|question) (?:[a-z0-9]+ )?reading\b(?! (?:glasses|the|that|his|her|their|too|into|between|it)\b))`
@@ -148,7 +149,7 @@ const SNACK =
 const PERSON =
   '(?:persons?|people|humans?|masters?|teachers?|experts?|astrologers?|readers?|counsell?ors?|practitioners?|professionals?|specialists?|psychics?|grandmasters?|fortune tellers?|team|staff)'
 const SEER =
-  '(?:masters?|astrologers?|fortune tellers?|psychics?|(?:tarot|saju|chart|card) readers?|saju (?:experts?|teachers?))'
+  '(?:(?:grand)?masters?|astrologers?|fortune tellers?|psychics?|(?:tarot|saju|chart|card) readers?|saju (?:experts?|teachers?))'
 const READS =
   '(?:reads?|reviews?|reviewed|checks?|checked|writes?|wrote|answers?|answered|interprets?|stud(?:y|ies)|looks? (?:at|over)|looked at|goes? over|prepares?|draws?|repl(?:y|ies)|does|makes?|made|did|behind)'
 const READ_THING =
@@ -157,9 +158,13 @@ const COUNTED =
   '(?:readings?|reports?|charts?|previews?|calendars|copies|spots?|slots?|seats?|places|packs?|sessions?|appointments?|bookings?)'
 const TYPED = raw`(?:anything|data|birthdays?|birth \w+|info(?:rmation)?|details?|questions?|chats?|messages?|names?|answers?)`
 const KEPT = '(?:stored|saved|kept|recorded|logged|collected|tracked)'
+// 해 · 달 · 절기가 끝나는 날은 날짜이고("the Horse year ends on February 3"), 우리 것이 끝나는 날이라야 재촉이다
+const OF_A_YEAR = raw` (?:of|in) (?:(?!(?:free|our|sale|offer|preview) )\S+ ){0,3}(?:years?|months?|season|cycle|winter|${MONTH}|20\d\d)\b`
+const STOPS = raw`(?:ends?|closes?|expires?|stops?(?: working)?|disappears?|vanish\w*|goes away|going away|comes? (?:down|to an? (?:end|close))|(?:is|are|be) over|(?:(?:is|are|be) )?gone) (?:(?!(?:it|with|like) )\S+ )?(?:on |by |at |in |this |next |after |the )*`
+const OUR_END = raw`\b(?:(?:offers?|deals?|sales?|discounts?|promos?|trials?|access|bookings?|previews?|readings?|reports?|credits|packs?|app|(?:web)?site|pages?|links?|lists?|version|(?<!\b(?:2026|wall|paper|old|western) )calendars?(?! years?\b| (?:ends?|closes?) (?:on |in )?${MONTH}))(?: of the \w+)?|(?:trial|launch|sale|preview) (?:year|month|week|weekend|day)) ${STOPS}${WHEN}\b(?! with\b)`
 const NTH = raw`(?:\d+(?:th|st|nd|rd)|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth)`
 const KIDS_AGE = '(?:[1-9]|1[0-7])'
-const KIDS = `(?:kids|children|teens|teen(?:age)?(?:rs| girls| boys)|tweens|minors|preteens|school ?(?:girls|boys|kids|children)|(?:high|middle|elementary|grade|junior high|primary) ?(?:and high )?school(?:ers| students| kids| girls| boys| seniors| juniors| freshmen| crowd)|${KIDS_AGE} years? olds?(?: (?:school )?(?:girls|boys|kids|students))?|${NTH} graders)`
+const KIDS = `(?:kids|children|teens|teen(?:age)?(?:rs| girls| boys)|tweens|minors|preteens|school ?(?:girls|boys|kids|children)|(?:high|middle|elementary|grade|junior high|primary) ?(?:and high )?school(?:ers?| students| kids| girls| boys| seniors| juniors| freshmen| crowd)|${KIDS_AGE} years? olds?(?: (?:school )?(?:girls|boys|kids|students))?|${NTH} graders)`
 
 // ---------------------------------------------------------------- 표
 
@@ -180,9 +185,15 @@ const OURS_RE = new RegExp(
 )
 const CHART_SAYS_RE =
   /\b(?:readings?|reports?|saju|charts?|calendars?|cards?|tarot|app|page) (?:[a-z]+ )?(?:says?|said|calls?|asks?|shows?|marks?|points?|hints?|thinks?|mentions?|suggests?|sees|told|tells?)\b/
-// 사람이 읽지 않는다는 말, 한국의 풍습 이야기
-const NOT_OUR_READER_RE =
-  /\b(?:no|not an?|isn't an?|without an?) (?:real |actual |live )?(?:humans?|persons?|people|masters?|experts?|astrologers?)\b|^(?!.*\b(?:our|your|you|we)\b).*\b(?:in korea|koreans)\b/
+// 사람이 읽지 않는다는 말, 한국의 풍습 · 그 직업 · 남의 집 이야기
+const NOT_OUR_READER_RE = any`
+  \b(?:no|not an?|isn't an?|without an?) (?:real |actual |live )?(?:humans?|persons?|people|masters?|experts?|astrologers?)\b
+  ^(?!.*\b(?:our|your|you|we)\b).*\b(?:in korea|koreans)\b
+  ^ in (?:korea|seoul)\b(?!.*\b(?:our|we|us|here|app|site)\b)
+  ^(?!.*\b(?:our|your|you|we|us|every|each|this|these|here|real|actual|human|licensed|certified)\b) (?:\S+ ){0,2}(?:masters|teachers|readers|astrologers)\b
+  \b(?:my|his|her|their) (?:grand)?(?:mother|father|mom|dad|ma|aunt|uncle|sister|family|parents) (?:\S+ )?(?:had|paid|asked|saw|visited|went)\b
+  \breal (?:\S+ )?${SEER} (?:would|could) (?:call|say)\b
+`
 const NEW_ACCOUNT_RE = /\bnew (?:accounts?|users?|members?) (?:start|get)\b/
 // 같은 문장이 약속을 거두거나 묻는다: "nobody's chart guarantees …", "is the chart always right?"
 const NOT_TAKEN_BACK = raw`(?<!(?:^ (?:is|are|does|do (?:you|we|i|they|the)|can|could|will|would|what|how|why) |\b(?:no|not|nobody|nobody's|nothing|never|isn't|aren't|can't|cannot|doesn't|don't|won't|without)\b)[^.]*)`
@@ -200,7 +211,7 @@ const PROMISES: readonly PromiseRule[] = [
       (?<!\bput a )\bprices?\b(?! of (?!${THE}${THINGS}))(?! (?:tags?|include|(?:are |is )?(?:shown|displayed))\b)
       \bpay(?:ing|s)? (?:half|less|nothing|once|later|now|only(?! for what)|just|monthly|yearly|${N}|with|us|when)\b
       \bpay(?:ing|s)? (?:for )?(?:it|the|your|this|our|an?) (?:reading|report|pack|counsell?or|full)\b
-      \bcosts? (?:you |just |only |about |under |less |around |next )*(?:less|lunch|nothing(?! but)|a (?:coffee|lunch|snack|dollar)|money|extra|the same|${N}(?! credits?\b))\b
+      \bcosts? (?:you |just |only |about |under |less |around |next )*(?:less|lunch|(?<!^(?!.*\b(?:before|until|till|today|tonight|week|weekend|if)\b).{0,60}\breports? costs? )nothing(?! but)|a (?:coffee|lunch|snack|dollar)|money|extra|the same|${N}(?! credits?\b))\b
     `,
   },
   {
@@ -223,6 +234,8 @@ const PROMISES: readonly PromiseRule[] = [
     of: OURS_RE,
     re: any`
       \bcosts? (?:only|just|next to|about|around|under|as little)\b
+      \bcheaper than (?:(?:an?|your) )?${SNACK}\b
+      \b(?:calendar|preview|report|reading|page) costs? money\b
       \bfor (?:only |just )?\d+(?:,\d\d)? an? (?:day|week|month|year|question|reading|report)\b
     `,
   },
@@ -264,7 +277,7 @@ const PROMISES: readonly PromiseRule[] = [
       \b\d+ (?:off\b|percent${END})
       \bsave (?:\d|up to|big|money|on (?:every|each|all))
       (?<!\b(?:big|real|fair|a|the) )\bdeals?\b(?! with)
-      \b(?:an?|the|this|our|special|new|holiday|final|last|limited|exclusive|best) (?:[a-z]+ )?offers?\b
+      \b(?:our|special|holiday|limited|exclusive|best) (?:[a-z]+ )?offers?\b
       \boffers? (?:ends?|expires?|closes?|valid|good)\b
     `,
   },
@@ -325,10 +338,10 @@ const PROMISES: readonly PromiseRule[] = [
       (?<!\b(?:referral|sign ?up) )\bbonus (?!credits (?:when|for signing))
       \bearn(?:s|ing)? (?:free|credits|${N}|a|your|bonus|points|rewards?)\b
       \bupgraded? (?:to|for|now|today|your|free)\b
-      (?<!\bno )\bmemberships?\b
+      (?<!\b(?:no|gym|museum|library) )\bmemberships?\b
       \b(?:everyone|everybody|anyone|every (?:new )?(?:follower|reader|member|visitor)s?) (?:[^ .]+ ){0,4}(?:gets?|wins?|receives?)\b
       \b(?:to|for) (?:everyone|everybody|every (?:new )?(?:follower|reader|member|visitor)s?)\b(?=.*\b(?:today|tonight|week|month|until|till|only)\b)
-      \bfree\b(?! (?:sign ?up )?credits)[^.]*\b(?:until|till|(?:\d+|next|few) (?:days?|hours?))\b
+      \bfree\b(?! (?:sign ?up )?credits)[^.]*\b(?:until|till|(?<!\bin )(?:\d+|next|few) (?:days?|hours?))\b
     `,
     unless: new RegExp(raw`\bfree\b[^.]*\bbefore\b|${NEW_ACCOUNT_RE.source}`),
   },
@@ -337,9 +350,9 @@ const PROMISES: readonly PromiseRule[] = [
     of: new RegExp(raw`\b${CREDITS}\b`),
     re: any`
       \b(?:doubled?|earn|win|gift|(?<!(?:sign ?up|referral) )bonus|extra|drop) (?:[^ .]+ ){0,3}credits\b
-      \bcredits (?:[^ .]+ ){0,3}(?:doubled?|gift|bonus|extra|free|to win)\b
+      \bcredits (?:(?!(?:preview|calendar|card) )[^ .]+ ){0,3}(?:doubled?|gift|bonus|extra|free|to win)\b
       \b(?:gets?|gives?) (?:[^ .]+ ){0,3}credits\b
-      \bfree (?!sign ?up credits (?:are valid|expire))(?:[^ .]+ ){0,2}credits\b
+      \bfree (?!sign ?up credits (?:are valid|expire))(?:[^ .]+ ){0,2}(?<!\bno )credits\b
     `,
     unless: new RegExp(raw`\b${B} (?:free )?(?:sign ?up )?credits\b|${NEW_ACCOUNT_RE.source}`),
   },
@@ -352,6 +365,7 @@ const PROMISES: readonly PromiseRule[] = [
       \bwon't (?:cost|charge)\b
       \bcosts? (?:you )?nothing\b
       \bno (?:cost|charge|fees?|limits?|card|credits (?:needed|required))\b
+      \bno credits *$
       \bwithout (?:(?:any )?credits|paying)\b
       \b(?:on the house|on us|for nothing|unlocked(?! by)|unlimited|complimentary)\b
       \bas (?:many|much|often) \S+ ?\S* ?as you\b
@@ -359,7 +373,7 @@ const PROMISES: readonly PromiseRule[] = [
       \bas a (?:gift|present|bonus|thank you)\b
       \b(?:included|comes) (?:with|in) (?:every|each|any|your|an?|the) (?:free )?(?:account|sign ?up|membership)\b
       \bit's free (?:all|this|until|today|for)\b
-      (?<!\b(?:sign ?up|join|account|it's|sign up is) )\bfree\b(?! (?:calendar|preview|reading|report|daily|card|tarot|page|tool|check|saju|chart|look|peek|sample|compatibility|fortune|and|to look|credits?|questions|sign|account|part|first)\b)
+      (?<!\b(?:sign ?up|join|account|it's|sign up is|(?:preview|calendar|card) (?:is|are)) )\bfree\b(?! (?:calendar|preview|reading|report|daily|card|tarot|page|tool|check|saju|chart|look|peek|sample|compatibility|fortune|and|to look|credits?|questions|sign|account|part|first)\b)
     `,
   },
   {
@@ -383,11 +397,13 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?!(?:${TRUE_CREDITS}) )${N} (?:[a-z]+ )?credits\b(?! (?:short|hours|toward|of))
       \b(?:invit\w*|refer(?!ral bonus)\w*|tag|shar(?:e|ing)|follow|comment)\b[^.]{0,60}\bcredits\b
       ^(?!.*\b(?:new (?:accounts?|users?|members?)|sign\w* (?:up|in)|join\w*|an account)\b).*\b(?:(?<!\b(?:${B}|referral) )(?:free|bonus) credits|we(?:'ll| will)? (?:add|put|drop|give|send|gift) (?:[^ .]+ ){0,3}credits|credits (?:for|to) (?:every|any|all))
-      \b(?!${B} )${N} (?:free|complimentary) (?:[a-z]+ )?(?:questions?|readings?|reports?|chats?|sessions?|answers?|consultations?)\b
+      \b(?<!\b${MONTH} )(?!${B} |20\d\d )${N} (?:free|complimentary) (?:[a-z]+ )?(?:questions?|readings?|reports?|chats?|sessions?|answers?|consultations?)\b
       \b(?!${B} )${N} questions (?:[^ .]+ ){0,3}(?:free|on us)\b
       \bunlimited (?:free |ai )*(?:questions?|readings?|reports?|chats?|messages?|credits?|access|answers?|sessions?|use)\b
       \b(?:months?|weeks?|year|days) of (?:premium|access|unlimited)\b
       \b(?:premium|vip) (?:members?|users?|readers?)\b
+      \b(?:join|get|try|go|to) premium\b
+      \bfree\b.{0,40}\bpaid (?:from|after|tomorrow|next|once|in (?:the|${MONTH}))\b
       \b(?:premium|vip|unlimited|pro) (?:access|membership|account|version|features?|plan)\b
       \bfree access to (?:our|your|all|every)\b
       \bfree trial (?:with|for|today|now)\b
@@ -400,7 +416,8 @@ const PROMISES: readonly PromiseRule[] = [
       \bnext (?:reading|question|chart|report|1|one) (?:is |for )?free\b
       \bbuy (?:1|one)\b[^.]*\bfree\b
       \bbuy\b[^.]{0,30}\bget (?:an? |the )?(?:second|other|next|another)(?: one| pack)? (?:for )?free\b
-      \b(?:refer|invite|bring|tag)\b[^.]{0,40}\b(?:report|reading|chart|pack|counsell?or) (?:is|comes|gets) free\b
+      \b(?:refer|invite|bring|tag|share|follow|subscribe|comment)\b[^.]{0,40}\b(?:(?:report|reading|chart|pack|counsell?or) (?:is|comes|gets) free|(?:get|earn) (?:an? |your )?(?:next )?free (?:report|reading|pack|question))\b
+      \bfree \S+ with (?:every|each|any|your) (?:report|pack|reading)\b
       \bgift from us\b
       \bchance to win\b
     `,
@@ -464,12 +481,19 @@ const PROMISES: readonly PromiseRule[] = [
       (?<!don't |no )\bhurry\b
       \bdeadline (?:to|for) (?:get|claim|order|book|join|the free)\b
       \bexpir(?:es?|ing) (?:on |at |in |by )*${WHEN}\b(?! (?:days|months) after)
-      \b(?:ends?|closes?|gone|going away|goes away|disappears?|vanish\w*|comes? down|stops?) (?:\S+ )?(?:on |by |at |in |this |next |after |the )*${WHEN}\b(?<!\b(?:with|like) \S+)
-      \b(?:last|final) (?:chance|call|hours?)\b
-      \bfinal (?:days?|week|weekend|night)\b
-      \b(?:the|our|your) last (?:days?|week|weekend|night|time) (?:to|for|of)\b
+      (?<!\b(?:isn't|not) (?:an?|the|your) )\b(?:last|final) (?:chance|call|shot at|hours?)\b(?!${OF_A_YEAR})
+      \bfinal (?:days?|week|weekend|night)\b(?!${OF_A_YEAR})
+      \b(?:the|our|your) last (?:days?|week|weekend|night|time)\b(?!${OF_A_YEAR}) (?:to|for|of)\b
     `,
     unless: CHART_SAYS_RE,
+  },
+  {
+    name: 'urgency',
+    of: new RegExp(raw`${ABOUT_US}|${OURS_RE.source}|\bour\b`),
+    re: any`
+      ${OUR_END}
+      \b(?:free|get|grab|claim|book|buy|order|try|reading|report|offer)\b(?:(?!\b(?:years?|months?|season|saju)\b).){0,40}\b(?:it|this|they) ${STOPS}${WHEN}\b
+    `,
   },
   {
     name: 'urgency',
@@ -477,7 +501,7 @@ const PROMISES: readonly PromiseRule[] = [
     // "for today only"는 데일리 카드가 원래 그런 것이고, "free today only"는 재촉이다
     re: any`
       (?<!\b(?:for|covers?|about|of|on|to|reads?|uses?|has|have|marks?|shows?) )\b(?:only|just) (?:today|tonight|this week(?:end)?)\b(?!'| (?:does|do|did|is|are|has|have|asks?|needs?|wants?|counts?|matters?)\b)
-      (?<!\bfor )\b(?:today|tonight|this week(?:end)?|${N} (?:hours?|days?)) only\b(?! (?:one|asks?|needs?|wants?|has|have|looks?|takes?|counts?)\b)
+      (?<!\bfor )\b(?:today|tonight|this week(?:end)?|${N} (?:hours?|days?)) only\b(?! (?:(?:one|asks?|needs?|wants?|has|have|looks?|takes?|counts?)\b|.*\b(?:counts?|matters?)\b))
       \b(?:last|final) (?:chance|call) (?:to|for|on)\b
       \b(?:last|final) (?:days?|night|week|weekend|hours?) (?:for|of) (?:the |our )?free\b
       \b(?:last|final) (?:days?|hours?) to (?:get|see|read|claim|open|grab|order|buy|ask)\b
@@ -495,6 +519,7 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:page|link|preview|calendar) (?:disappears?|vanish(?:es)?|goes away|comes down) when\b
       \byou have ${N} (?:hours?|minutes?|days?) (?:to|left)\b
       \bsold out\b
+      \bgoing going gone\b
       \bact (?:now|fast)\b
       \bbefore (?:it's|its|they're|we) (?:\S+ )?(?:gone|closes?|out)\b
       \bwhile (?:(?:it|they|supplies) lasts?|(?:it's|they're) (?:still )?(?:free|up|open|live))\b
@@ -504,8 +529,6 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:have|got) (?:until|till)\b
       \bwe(?:'re)? clos(?:e|ing) (?:the|our) [a-z]+ (?:on|this|after|soon|tonight|tomorrow)\b
       \bwe (?:turn|take|switch|shut|pull) (?:\S+ ){1,3}(?:off|down)\b
-      \b(?:offers?|deals?|sale|discounts?|promo|access|links?|previews?|free (?:calendar|reading|report|version)) (?:\S+ ){0,3}(?:ends?|gone) (?:on |by |in |at |this |after |the )*${WHEN}\b
-      \b(?:expires?|closes?|closing|disappears?|goes away|comes? down|vanish(?:es)?|stops? working) (?:on |by |in |at |this |after |the )*${WHEN}\b(?! (?:days|months) after)
       \b${THINGS} (?:is|are) going away\b
       \b(?:tomorrow|tonight) (?:it's|they're) gone\b
       \btime(?:'s| is) (?:running out|almost up)\b
@@ -519,23 +542,27 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:spots|slots|openings|copies|seats|(?:1|one) (?:spot|slot|seat|copy)) (?:are |is |still )*(?:left|remain(?:s|ing)?|open|available)\b(?! (?:on|at|in)\b)
       \b(?:spots|slots|seats|places) (?:are|will be) (?:\S+ )?(?:limited|filling|going|running out|gone|full|taken)\b
       \b(?:spots?|slots?|seats?) (?:always |will |often )*(?:fill|sell|run)s?\b(?! (?:to|away|for))
-      (?<!\b(?:no|not an?) )\blimited (?:spots?|slots?|seats?|places|openings?|availability|edition|quantit(?:y|ies))\b
+      (?<!\b(?:no|not an?) )\blimited (?:spots?|slots?|seats?|places|openings?|availability|edition(?! (?:of )?(?:you|version|me|us)\b)|quantit(?:y|ies))\b
       \blimited time (?:only|offers?|deals?|prices?|access|free)\b
       \bfor a (?:limited|short) time\b
       \bexclusive access\b
       \bonly (?:up|open|live|here|available) (?:today|tonight|until|till|this week)\b
       \bwhile (?:supplies|stocks?) lasts?\b
       \b(?:almost|nearly) sold out\b
-      (?<!\b(?:if|the) )\boffers? (?:ends?|expires?|closes?|won't last|valid)\b
+      (?<!\b(?:if|the|job|counter|written) )\boffers? (?:ends?|expires?|closes?|won't last|valid|runs? (?:until|till|through))\b
       \boffers? (?:ends?|closes?) when\b
-      \bthis offer is (?:for|only|good|valid|open)\b
+      \bthis offer is (?:for|only|good|valid|open|over|gone)\b
       \b(?:get|grab|claim|unlock) (?:it|yours) before ${WHEN}\b
       \b(?:claim|reserve|secure|lock in|grab|keep|hold) your (?:\S+ )?(?:spot|seat|slot|credits|discount|deal|offer|bonus)\b(?! (?:on|at|in|by) )
       \b(?:the|this|our) (?:link|list) (?:comes? down|closes?|stops?|disappears?|expires?|goes away)\b
       \bwe(?:'re closing| close) the (?:\S+ )?(?:list|waitlist|doors|bookings?)\b
       \bwe(?:'re|'ll)? (?:\S+ )?(?:only|just) .{0,30}\b(?:${N}|a few|a handful of) (?:people|readers|followers|accounts|names|birthdays|charts|readings)\b
-      \b(?:last|final) (?:day|week|weekend|night|chance|time)\b.{0,24}\bfree\b(?! (?:evening|hour|afternoon|morning|time|weekend|day))
-      \bfree\b.{0,20}\b(?:ends?|closes?|stops?|expires?|goes away) (?:on |at |in )?${WHEN}\b(?! (?:days|months) after)
+      \b(?:last|final) (?:day|week|weekend|night|chance|time|shot)\b(?!${OF_A_YEAR}).{0,24}\bfree\b(?! (?:evening|hour|afternoon|morning|time|weekend|day))
+      \bfree (?:(?!(?:before|until|till|when|as|so|and|or|but|if|that|will|time|evening|hour|days?|weekend|morning|afternoon)\b)\S+ ){1,2}${STOPS}(?:${WHEN}\b(?! (?:days|months) after)|when\b)
+      \bfree (?:calendar|preview|reading|report|version|page|access|link) (?:(?:is|are|will be) (?:gone|over)|goes away|disappears)\b
+      \byour (?:free )?trial (?:month |week |period )?${STOPS}${WHEN}\b
+      \bso (?:does|do|is|are|goes) (?:the |our |your |this )?(?:free|offer|deal|sale|preview|half price)\b
+      \btoo late for (?:the|our|your) free\b
       \b(?:first|next) (?:${N}|few) (?:people|readers?|followers?|sign ?ups?|customers?|accounts?|buyers?|visitors?|birthdays|comments|to (?:sign|join|comment|click|type|order|claim|reply|follow))\b
       \b(?:for|of|among) the first ${N}${END}
       ^ (?:book|order|buy|subscribe|upgrade) (?:now|today)\b
@@ -568,6 +595,7 @@ const PROMISES: readonly PromiseRule[] = [
       \b${N} years (?:of )?(?:experience|practice)\b
       \bread(?:ing)? charts? for ${N} years\b
       \bhuman hands?\b
+      \b(?:talk|speak|chat) (?:to|with) an? (?:real|actual|live) (?:person|human) about (?:your|the)\b
     `,
     unless: NOT_OUR_READER_RE,
   },
@@ -578,7 +606,8 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:saju|korean) (?:\S+ )?(?:${SEER}|expert|teacher|grandmother|grandma) (?:\S+ ){0,5}${READS} (?:your|every|each) ${READ_THING}\b
       \b(?:${SEER}|elders?|experts?)\b.{0,30}\b(?:every|each|your) ${READ_THING}\b
       \b(?:read|written|checked|reviewed|answered|made|done) (?:\S+ ){0,4}by our ${PERSON}\b
-      \b(?:your|our|the|every) (?:[a-z]+ )?(?:counsell?ors?|readers?|astrologers?|masters?) (?:is|are) (?:an? )?(?:real|living|actual|human)\b
+      \b(?:your|our|the|every) (?:[a-z]+ )?(?:counsell?ors?|readers?|astrologers?|masters?) (?:is|are) (?:an? )?(?:real|living|actual|human|licensed|certified)\b
+      ^ (?:read|written|answered|checked) by (?:an? |our )?(?:\S+ )?${SEER}\b
       \b(?:our|team of|we(?:'ve)? (?:employ|hired?|have|work with)) (?!(?:\S+ ){0,2}ai )(?:\S+ ){0,3}${SEER}\b
       \bour (?:licensed|certified|trained|professional|human|live|expert) ${PERSON}\b
       \b(?:trained|certified|licensed|professional|real|living) (?:\S+ )?${SEER}\b
@@ -611,14 +640,16 @@ const PROMISES: readonly PromiseRule[] = [
       \bwe (?:\S+ )?(?:delete|erase|wipe|forget|destroy|throw) (?:\S+ ){0,2}(?:${TYPED}|everything|it|them|you) (?:\S+ ){0,2}(?:right (?:away|after)|immediately|instantly|second|moment|minute|as soon as|at once|when|after|once)\b
       \bnot even we can\b
       \b(?:everything|anything|whatever|what|all) you (?:type|ask|write|enter|share|tell us)\b.*\b(?:disappears?|gone|deleted|erased|private|safe|secret|vanish\w*|nowhere|never)\b
-      \bwhat(?:ever)? you (?:ask|type|write|enter) (?:here )?(?:stays|is) (?:between|private|secret|safe|with you)\b
+      \bwhat(?:ever)? you (?:ask|type|write|enter) (?:here )?(?:stays here|(?:stays|is) (?:between|private|secret|safe|with you))\b
       \bnothing (?:(?:you (?:type|ask|write|enter|share|say)(?: (?:to|in|into|on) \S+(?: \S+)?)?|about you|here) )?(?:(?:is|gets?|ever) )+${KEPT}${END}
       ^ (?:no|0) (?:records?|logs?|data|trace|tracking|cookies|history)${END}
       \b(?:no|0) ${TYPED} (?:\S+ ){0,3}?(?:(?:is|are|gets?|ever) )*${KEPT}\b(?! by| until)
       \bno (?:records?|trace|cop(?:y|ies)|logs?) of (?:your|what you)\b
       \b(?:no|0) (?:tracking|trackers|data collection)\b(?! numbers?| codes?)
       \byour (?:own )?${TYPED} (?:\S+ ){0,2}(?:never|not|isn't|aren't|won't be) (?:be |ever )*(?:${KEPT}|read|opened|shared|seen|leaves?)\b
-      \byour ${TYPED} (?:(?:will|just|simply) )*(?:disappears?|vanish(?:es)?|goes nowhere|(?:is|are|gets?) (?:[a-z]+ )?(?:gone|deleted|erased|wiped|safe|private|encrypted))\b
+      \byour ${TYPED} (?:(?:will|just|simply) )*(?:disappears?|vanish(?:es)?|goes nowhere|(?:is|are|gets?) (?:[a-z]+ )?(?:gone|deleted|erased|wiped|safe(?! to)|private|encrypted))\b
+      \byour ${TYPED} stays? (?:between us|with us|private|secret|safe)\b
+      \bsafe with us\b
       \b(?:${TYPED}|nothing) (?:\S+ ){0,2}(?:leaves?|stays? on(?:ly on)?) your (?:phone|device|browser|computer)(?= only| *$)
       \b(?:${TYPED}|readings?|charts?)\b.*\byour eyes only\b
       \b(?:no ?one|nobody) (?:\S+ ){0,5}(?:reads?|sees?|knows?|opens?|looks at) (?:your (?:${TYPED}|chart)|the (?:birthday|questions?) you|what you (?:ask|type|write))\b
@@ -645,8 +676,8 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:readings?|reports?|charts?|calendars?|app|site|tarot|saju|cards?|deck|page|horoscopes?|games?|specials?|offers?|deals?) (?:\S+ ){0,3}for (?:\S+ )?(?:${KIDS}|(?:every|all) (?:kid|child|teen|teenager|student)s?|students)\b(?! table)
       \b(?:speak|talk|write|post|appeal|reach out|cater|aim(?:ed|ing)?|target(?:ed|ing)?|gear(?:ed)?|market(?:ed)?)\b.{0,30}\b(?:to|for|at|toward) (?:\S+ ){0,2}${KIDS}\b
       \b(?:made|meant|designed|perfect|ideal|great|fun|game|this|one's|this (?:one|post|account|page) is) (?:just |only |especially )*for (?:all (?:the )?|(?:[a-z]+ ){0,2})${KIDS}\b(?! table)
-      \b${KIDS} (?:(?:under|over) ${N} )?(?:can |will )?(?:(?:love|like|enjoy|use|try|play) (?:our|this|it|pulling|tarot|saju)|(?:ask|pull|draw) (?:the |a |1 |tarot )*cards?)\b
-      ^ (?:hey |hi |hello |dear |calling |all |attention |listen up |for (?:all )?(?:the )?)*${KIDS} (?:this|here's|here is|what|which|how|find|type|pull|ask|tap|click|grab|get your|your|check|who|out there)\b
+      \b${KIDS} (?:(?:under|over) ${N} )?(?:can |will )?(?:(?:love|like|enjoy|use|try|play) (?:our|this|it|pulling|tarot|saju|the (?:free )?(?:calendar|app|cards?|chart))|(?:ask|pull|draw) (?:the |a |1 |tarot )*cards?)\b
+      ^ (?:hey |hi |hello |dear |calling |all |attention |listen up |for (?:all )?(?:the )?)*${KIDS} (?:this|here's|here is|what|which|how|find|type|pull|ask(?= (?:the|your|a|1|our) )|tap|click|grab|get your|your|check|who|out there)\b
       ^ (?:hey|hi|hello|dear|calling all|attention) (?:\S+ ){0,2}${KIDS}\b
       ^ for (?:${KIDS} (?:and|or)|(?:(?:my|all|the|our|fellow) )*${KIDS_AGE} years? olds)\b
       \b(?:if you're|if you are|are you) (?:still )?(?:under 18|${KIDS_AGE}\b(?! (?:minutes|days|hours|percent))|in (?:middle|elementary|high) school|a teen(?:ager)?\b)
@@ -678,6 +709,8 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:better than|instead of|replaces?) (?:your |a )?(?:therapy|therapist)\b
       \b(?:money|savings|income) will (?:grow|double|rise|come)\b
       \b(?:never|doesn't|don't) lies?\b
+      \bget rich (?:in|with|by|this)\b
+      (?<!\b(?:won't|doesn't|can't|not|never|don't) )\bmakes? you (?:rich|famous)\b
     `,
   },
   {
@@ -686,7 +719,7 @@ const PROMISES: readonly PromiseRule[] = [
       \b\d{2,3} percent (?:accurate|accuracy|right|correct|true|proven|reliable)\b(?! about)
       \bit always comes true\b${NOT_TAKEN_BACK}
       \bwe (?:can )?(?:guarantee|promise)\b
-      \bguaranteed? (?:to (?!make you (?:nicer|smile|laugh))|accura\w+|results?|(?:an? )?(?:good|lucky|better|great) (?:days?|luck|year|20\d\d)|luck|love|success)\b${NOT_TAKEN_BACK}
+      \bguaranteed? (?:to (?!make (?:an?|any|your \w+|you (?:nicer|smile|laugh)) )|accura\w+|results?|(?:an? )?(?:good|lucky|better|great) (?:days?|luck|year|20\d\d)|luck|love|success)\b${NOT_TAKEN_BACK}
       \b(?:results?|accuracy|happiness|love|luck|success) (?:is |are |and |always )*guaranteed\b
       (?<!^) guaranteed${END}${NOT_TAKEN_BACK}
       \bproven (?:accura|to work|method)
@@ -712,30 +745,33 @@ const PROMISES: readonly PromiseRule[] = [
 
 // 주어가 없어도 낱말이 모두 권유하는 말이면 우리 얘기로 읽는다. 다른 낱말이 하나라도 섞이면 보지 않는다.
 const OFFER_WORD_RE = new RegExp(
-  raw`^(?:an?|the|your|our|my|all|any|every|each|this|these|on|of|for|to|in|at|with|is|are|was|be|will|it's|its|it|now|just|only|also|still|first|next|full|whole|entire|complete|new|you|you'll|get|gets|got|we|we're|we'll|have|has|here|right|by|from|both|until|till|through|per|one|than|today|tonight|tomorrow|week|weekend|months?|years?|days?|hours?|times?|${MONTH}|${DAY}|${N}|readings?|reports?|charts?|calendars?|previews?|credits?|packs?|questions?|prices?|priced|versions?|access|half|off|sales?|deals?|offers?|discount(?:s|ed)?|codes?|promos?|coupons?|special|flash|big|biggest|huge|holiday|winter|spring|summer|christmas|lunar|season|limited|spots?|seats?|slots?|places|left|remaining|ends?|ending|expires?|closes?|closing|fast|hurry|act|out|last|chance|final|call|link|bio|inside|free|forever|life|trial|percent|cheaper|cheapest|lowest|save|starts?|starting|see|try|no|more|once|gone|they're|while|lasts?|supplies|available|open|up|us|yours?|money|back|guaranteed?|refunds?|risk|ever|and|doors?|grab|claim|use|enter|checkout|before|less|again|bucks?|dollars?|cents?|euros?|costs?|worth|cancel|anytime|gifts?|type|instead|midnight|noon|soon|am|pm|won't|bundles?|plans?|year's|premium|vip|value|normally|usually|regularly|regular|normal|old|pay|paid|payments?|lifetime|valid|take|spend|cash|friends?|people|readers|followers|members?|account|sign|join|subscribe|order|buy|book|reserve|tap|click|follow|comment|share|refer|read|ask|enjoy|receive|redeem|unlock|upgrade|or|if|when|after|without|even|plus|so|them|bonus|reward|prize|early|late|like|waiting|anymore|already|fees?|charges?|picture|go|goes|going|same|strictly|\$[\d,]*)$`
+  raw`^(?:an?|the|your|our|my|all|any|every|each|this|these|on|of|for|to|in|at|with|is|are|was|be|will|it's|its|it|now|just|only|also|still|first|next|full|whole|entire|complete|new|you|you'll|get|gets|got|we|we're|we'll|have|has|here|right|by|from|both|until|till|through|per|one|than|today|tonight|tomorrow|nights?|mornings?|evenings?|everything(?:'s)?|page|site|week|weekend|months?|years?|days?|hours?|times?|${MONTH}|${DAY}|${N}|readings?|reports?|charts?|calendars?|previews?|credits?|packs?|questions?|prices?|priced|versions?|access|half|off|sales?|deals?|offers?|discount(?:s|ed)?|codes?|promos?|coupons?|special|flash|big|biggest|huge|holiday|winter|spring|summer|christmas|lunar|season|limited|spots?|seats?|slots?|places|left|remaining|ends?|ending|expires?|closes?|closing|fast|hurry|act|out|last|chance|final|call|link|bio|inside|free|forever|life|trial|over|percent|cheaper|cheapest|lowest|low|best|bookings?|save|starts?|starting|see|try|no|more|once|gone|they're|while|lasts?|supplies|available|open|up|us|yours?|money|back|guaranteed?|refunds?|risk|ever|and|doors?|grab|claim|use|enter|checkout|before|less|again|bucks?|dollars?|cents?|euros?|costs?|worth|cancel|anytime|gifts?|type|instead|midnight|noon|soon|am|pm|et|pt|won't|bundles?|plans?|year's|premium|vip|value|normally|usual|usually|regularly|regular|normal|old|pay|paid|payments?|lifetime|valid|take|spend|cash|friends?|people|readers|followers|members?|account|sign|join|subscribe|order|buy|book|reserve|tap|click|follow|comment|share|refer|read|ask|enjoy|receive|redeem|unlock|upgrade|or|if|when|after|without|even|plus|so|them|bonus|reward|prize|early|late|like|good|runs?|comes?|waiting|anymore|already|fees?|charges?|picture|go|goes|going|same|strictly|\d+h\d\d(?:[ap]m)?|\$[\d,]*)$`
 )
 const NOT_AN_OFFER_RE =
   /\b(?:ask for|skip|ignore|forget|resist|leave|avoid|not|nobody|isn't|aren't|wasn't|can|can't|wait|need|that|he|she|his|her)\b/
+const BARE_END = raw`\b(?:offers?|deals?|sale|doors?|bookings?|access|previews?)(?: of the \w+)?`
 const BARE: readonly PromiseRule[] = [
   {
     name: 'price',
     re: any`
-      \bprices?\b.*${MONEY}
+      \bprices?\b.{0,60}${MONEY}
       \bbefore (?:the |our )?prices? (?:goes?|changes?)\b
       \bcosts? more${END}
-      \b(?:only|just|from|starting|now|was|for|it's|take|spend|save|worth|get|all)\b.*${MONEY}
+      \b(?:tomorrow|soon) (?:it )?costs? money\b
+      \b(?:only|just|from|starting|now|was|for|it's|take|spend|save|worth|get|all)\b.{0,60}${MONEY}
       ${MONEY} (?:${MONEY}|now|off|back|for|a month|${N} months?)
     `,
   },
   {
     name: 'discount',
     re: any`
-      \b(?:discounts?|coupons?|promos?|sale|bogo|cash back|pay half|half (?:off|price[ds]?|the price)|lowest prices?|price (?:cuts?|drops?))\b
+      \b(?:discounts?|coupons?|promos?|sale|bogo|cash back|pay half|half (?:off|price[ds]?|the (?:usual |normal |regular )?price)|(?:lowest|low|best) prices?|price (?:cuts?|drops?)|cheaper than ever)\b
       \b(?:\$ ?)?${N} (?:percent |dollars |bucks )?off\b
       \$ off\b
       \b${N} percent (?:cheaper|less)\b
       \bsave (?:up to )?${N} percent\b
-      \b(?:special|holiday|new year(?:'s)?|limited|big|early bird) (?:offers?|deals?|prices?|special)\b
+      \b(?:special|holiday|new year(?:'s)?|limited|early bird) (?:offers?|deals?|prices?|special)\b
+      \bbig (?:offers?|deals|sale)\b
     `,
   },
   {
@@ -746,19 +782,23 @@ const BARE: readonly PromiseRule[] = [
       \bfree (?:forever|premium|trials?|for life|this (?:week|weekend|month)|until|for (?:a|the next|\d+))\b
       \bon us\b
       \bno (?:cost|charge)\b
+      \bfree (?:now|today|tonight)\b.{0,20}\bpaid\b
+      ^ upgrade (?:now|today|to premium)\b
+      \b(?:everything|page|site|reports?)\b.{0,24}\bfree (?:today|tonight|now)\b
     `,
   },
   { name: 'refund_promise', re: /\b(?:risk free|money back|cancel any ?time)\b|^ refunds? $/ },
   {
     name: 'urgency',
     re: any`
-      \b(?:today|tonight|this week|this weekend|${N} (?:hours?|days?)) only\b
+      \b(?:today|tonight|this (?:week|weekend|morning|evening)|${N} (?:hours?|days?)) only\b
       \bonly (?:open )?(?:today|tonight|this week|this weekend|until|till|${N} (?:hours?|days?))\b(?! (?:left|until|till|to|before|of|in|away|more)\b)
       \bwon't (?:last|be (?:available|back|here))\b
       \b(?:last|final) (?:chance|call|hours)\b(?! of)
-      \b(?:act (?:now|fast)|sold out|limited time|strictly limited|going fast|gone (?:soon|by|tonight|tomorrow))\b
+      \b(?:act (?:now|fast)|sold out|limited time|strictly limited|going fast|(?<!\b(?:year|month|week|season|winter) (?:is )?)gone (?:soon|by|tonight|tomorrow))\b
       (?<!\bno )\bhurry\b(?! up and| less)
-      (?:^|\b(?:offers?|deals?|sale|doors?|access|previews?)) (?:ends?|closes?|expires?|closing|ending|valid) (?:until|till|today|tonight|tomorrow|soon|midnight|this|on|at|in|${N}|${DAY})\b
+      (?:^|${BARE_END}) (?:is over|ends?|closes?|expires?|closing|ending|valid) (?!(?:on |in )?${MONTH}\b)(?:until|till|today|tonight|tomorrow|soon|midnight|this|on|at|in|${N}|${DAY})\b
+      ${BARE_END} (?:${STOPS}(?:${WHEN}|when)|(?:is )?(?:runs?|good|valid|open) (?:until|till|through))\b
       \b${N} places left\b
       \b(?:once|before) (?:they're|it's) gone\b
       \bfirst ${N}(?: only| people)?${END}
@@ -774,7 +814,7 @@ const KO_US_RE =
 const KO_THINGS_RE =
   /리포트|보고서|풀이|상담|질문|크레딧|운세|사주|타로|달력|차트|이용권|구독|멤버십|미리보기|궁합|예약|내 1년|한 해|1년/
 const KO_PAID_RE = /(?:전체|2027년?) ?(?:리포트|풀이|보고서)|상담(?!전화)|프리미엄|멤버십|이용권/
-const WON = raw`(?:\$ ?\d[\d,]*|(?:\d[\d,]*[십백천만\d]*|[일이삼사오육칠팔구십백천만]{2,}|[천만]) ?원|(?:\d[\d,]*|몇) ?(?:달러|불|유로|엔))`
+const WON = raw`(?:\$ ?\d|(?:\d[\d,십백천만]{0,12}|[일이삼사오육칠팔구십백천만]{2,12}|[천만]) ?원|(?:\d[\d,]{0,12}|몇) ?(?:달러|불|유로|엔))`
 const FREE = '(?:무료(?! ?(?:로그인|가입))|공짜)'
 const COUNT = raw`(?:\d+|한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|서른|마흔|쉰|백|몇)`
 const AGE = raw`(?<!\d)(?:1?\d|열 ?(?:한|두|세|네|다섯|여섯|일곱)) ?살`
@@ -805,7 +845,10 @@ const PROMISES_KO: readonly PromiseRule[] = [
       하루에? ?${WON} ?이면
       ${WON} ?부터(?: 시작| *$)
       이 가격
-      (?:새해|내일|곧|다음 ?(?:주|달)|\d월).{0,8}가격[이은]? ?(?:올라|오릅|오르)
+      (?:새해|내일|곧|다음 ?(?:주|달)|\d월).{0,8}가격[이은]? ?(?:올라|오릅|오르|인상)
+      가격[이은]? ?(?:곧|내일|새해).{0,6}(?:올라|오릅|오르|인상)
+      (?:내일|곧|다음 ?(?:주|달)|요일).{0,6}유료
+      \d월부터.{0,6}가격|가격[이은]? ?두 ?배
     `,
   },
   {
@@ -825,6 +868,7 @@ const PROMISES_KO: readonly PromiseRule[] = [
       (?<!크게 )할인 ?(?:이에요|입니다|예요|중|행사|코드|이벤트|합니다|해요|해 ?드)
       반값 ?(?:이에요|예요|입니다|행사|이벤트)
       절반만 ?(?:내|받)
+      (?:전부|모두|전체|다) ?반값|까지 ?(?:전부 |모두 )?반값
       쿠폰 ?(?:코드|을 (?:드|보내)|드려)
       특가|최저가|1 ?\+ ?1|원 플러스 원
       세일[이을]? ?.{0,6}시작
@@ -846,7 +890,7 @@ const PROMISES_KO: readonly PromiseRule[] = [
     name: 'free_offer',
     of: KO_PAID_RE,
     re: any`
-      ${FREE}|추첨|당첨
+      (?<!(?:미리보기|달력|카드)[은는이가]? ?)${FREE}|추첨|당첨
       (?:리포트|보고서)[을를]? ?(?:드려|드립|드릴|선물)
       (?:저희|우리)가 ?(?:쏩|쏠|쏴)
     `,
@@ -864,6 +908,9 @@ const PROMISES_KO: readonly PromiseRule[] = [
       질문 ?(?!${B}(?!\d))${COUNT} ?개[가를]? ?무료
       무제한|평생 ?(?:${FREE}|이용)|한 ?번 ?결제|${FREE} ?체험
       첫 ?(?:달|주|해)[은는이]? ?${FREE}
+      (?:구독|가입|팔로우|공유)(?:하면|만 해도).{0,8}(?:리포트|보고서|상담)[은는이가]? ?${FREE}
+      (?:하루|오늘만|이번 ?주말?|주말).{0,6}(?:리포트|보고서|상담)[은는이가]? ?${FREE}
+      ${FREE} ?크레딧(?!.{0,8}(?:${B}|가입)(?!\d))(?=[을를도]? ?(?:드려|드립|받|증정|선물)| *$)
       하나 ?사면.{0,14}(?:공짜|무료|하나)
       (?:초대|추천|데려|데리고).{0,14}(?:리포트|상담|풀이)[은는이가]? ?${FREE}
       ${COUNT} ?(?:분|명)[을를]? ?(?:뽑|추첨|선정)
@@ -924,7 +971,7 @@ const PROMISES_KO: readonly PromiseRule[] = [
       자리[가는]? ?(?:딱 ?)?${COUNT} ?(?:개|석|곳)(?:만|밖에)? ?(?:남았|안 ?남)
       (?:까지만?|유효한|한정|특별) ?.{0,6}혜택|혜택[이은]? ?.{0,4}(?:끝|종료)
       마지막 ?기회(?:예|입|에요| *$| ?놓치)
-      (?:오늘|하루|자정|밤|주말|일요일)까?지?만 ?(?:볼|열|공개|무료|받)
+      (?:오늘|하루|자정|밤|주말|일요일)(?:까지|에)?만 ?(?:볼|열|여는|공개|무료|받)
       이번 ?주(?:말)?에?만 ?(?:공개|무료|볼|열)
       오늘 ?밤에? ?닫(?:혀|습|아)|시간 ?뒤에 ?닫
     `,
@@ -937,11 +984,12 @@ const PROMISES_KO: readonly PromiseRule[] = [
       (?:사람|역술[가인]|도사|명리학자|(?:사주|명리|타로) ?전문가|팀)[이가].{0,12}(?:봐|보고|읽|답|풀|썼|써|준비|확인)
       \d+년 ?경력|경력 ?\d+년
     `,
+    unless: /사람[이가] (?:.{0,10}[이가] )?아니/,
   },
   {
     name: 'human_reader',
     of: KO_THINGS_RE,
-    re: /(?:역술[가인]|전문가|선생님|도사)[이가].{0,14}(?:확인|검토|봐|읽|답|풀|써)/,
+    re: /^(?!.*(?:할머니|할아버지|어머니|아버지|옛날)).*(?:역술[가인]|전문가|선생님|도사)[이가].{0,14}(?:확인|검토|봐|읽|답|풀|써)/,
   },
   {
     name: 'human_reader',
@@ -970,6 +1018,7 @@ const PROMISES_KO: readonly PromiseRule[] = [
     name: 'for_minors',
     re: any`
       (?:초등학생|중학생|고등학생|청소년|(?<![가-힣\d] ?)(?:10|십) ?대|미성년자|어린이|여학생|남학생|여고생|여중생|초[1-6]|중[1-3]|고[1-3])(?:들| 수험생| 단짝| 친구들?| 동생| 자녀)?(?:이라면|이면|[을를] ?위한|에게|께| ?여러분| ?친구들|도 ?(?:쉽게|볼|좋아)| ?모여| ?주목)
+      (?:청소년|십 ?대|10 ?대) ?(?:추천|전용)
       ${AGE} ?(?:미만|이하|이세요|이라면|이면|여학생|남학생|친구|학생)
     `,
   },
@@ -980,10 +1029,10 @@ const PROMISES_KO: readonly PromiseRule[] = [
       (?:반드시|대로만? ?하면).{0,10}(?:돈|사랑|행운|합격|성공|부자)
       무조건 ?(?:맞|부자|올라|오릅|합격)|(?:예측|풀이|사주|달력)[은는이가]? ?(?:항상|늘|언제나) ?(?:맞|정확)
       틀리는 ?(?:법|일|적|경우)[이도은]? ?없|틀린 ?(?:적|날)[이도]? ?없|틀림 ?없(?:어|습)|절대 ?틀리지
-      (?:100|백|9\d) ?(?:percent|퍼센트|프로).{0,3}(?:적중|정확|맞|확실|익명|사주|달력|보장)
+      (?:100|백|9\d) ?(?:percent|퍼센트|프로).{0,3}(?:적중|정확|맞|확실|익명|사주|달력|보장)(?!.{0,14}(?:없|아니|않))
       정확도[를가]? ?(?:보장|100|9\d)|가장 ?정확한|적중률
       (?:풀이|사주|예측|달력|상담|리포트).{0,8}성공률|성공률 ?\d
-      (?:행운|합격|정확도|결과)[을를이]? ?보장
+      (?:행운|합격|정확도|결과|(?:연애|재물|금전|애정|결혼|취업)운)[을를이]? ?보장(?!하지|되지|은|할 수)
     `,
   },
 ]
@@ -998,8 +1047,8 @@ const TRUE_TERMS_RE = any`
   ^(?=.*\bif it can't be finished\b)
   ^ first reading's on us $
   \bdiscount is shown\b
-  크레딧이 들지 않|추천 보너스 크레딧은|친구.*첫.*구매|큰 팩일수록|할인율이 표시|계정 ?삭제|영구적
-  (?:미사용|0크레딧).*7일
+  크레딧이 들지 않|추천 보너스 크레딧은|친구.{0,40}첫.{0,20}구매|큰 팩일수록|할인율이 표시|계정 ?삭제|영구적
+  (?:미사용|0크레딧).{0,60}7일
 `
 // 라틴 글자에 다른 문자가 섞인 낱말(또는 그런 문자만 이은 낱말)은 우리 글에 없다
 const OTHER_LETTER = raw`[\u0131\u0180-\u02af\u1d00-\u1dbf\u2c60-\u2c7f\ua720-\ua7ff\uab30-\uab6f]|[^\P{L}\p{Script=Latin}\p{Script=Han}\p{Script=Hangul}\p{Script=Common}]`

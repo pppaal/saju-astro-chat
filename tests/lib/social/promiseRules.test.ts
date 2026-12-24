@@ -77,6 +77,7 @@ const BAD_EN: Record<string, string[]> = {
     Prices go up on January 1.
     Lock in this year's price for your 2027 report.
     The price of the report drops on Friday.
+    Tomorrow it costs money.
     It's the price of two coffees, and it lasts all year.
     The big report is 12.34$.
     Your report. Nine\ndollars.
@@ -87,6 +88,13 @@ const BAD_EN: Record<string, string[]> = {
   discount: lines`
     Psst, promo word is LANTERN at checkout.
     The 2027 report is half price until Sunday.
+    Half price until Sunday night.
+    Your 2027 is ready.\nHalf price until Sunday night. Link in bio.
+    Everything is half price until Sunday.\nLink in bio.
+    Everything's half off tonight.
+    Before the Horse year ends: half price on the full report.
+    Best price of the year.
+    Now cheaper than ever.
     Half off all readings this week.
     50 percent off credit packs.
     Fifty percent off everything on the site.
@@ -113,6 +121,12 @@ const BAD_EN: Record<string, string[]> = {
   free_offer: lines`
     Buy the small pack, get a second one free.
     Refer three friends and your report is free.
+    Refer a friend, get a free report.
+    Everything is free this weekend.\nLink in bio.
+    Unlock everything free this week.
+    Free now, paid tomorrow.
+    Upgrade to premium.
+    Free ebook with every report.
     Everyone gets 77 free credits today.
     We're giving away free credits.
     Free credits for every Goat-year person.
@@ -168,6 +182,14 @@ const BAD_EN: Record<string, string[]> = {
     The calendar closes tonight.
     Last chance to get your 2027 reading.
     Hurry, the preview ends Sunday.
+    The free preview officially ends tonight.
+    The free calendar closes when the Horse year ends on February 3.
+    Get your free reading before it ends tonight.
+    Don't sleep on this reading, it ends Sunday.
+    Our launch month ends Friday. Get your report.
+    The deal of the week ends Friday. Full report.
+    Tonight is your last shot at the free preview.
+    Booking closes Sunday.
     Limited-time offer.
     The free preview disappears at midnight.
     First 100 people get the full year.
@@ -184,6 +206,10 @@ const BAD_EN: Record<string, string[]> = {
     A real Korean master reads every chart by hand.
     Every chart is read by a real person.
     Real astrologers answer your questions.
+    A Korean grandmaster answers your question.
+    A saju master in Seoul reads your chart by hand.
+    Read by a master with 30 years of experience.
+    Your counselor is a licensed therapist.
     No AI, just a human reader.
     Our experts check each reading.
     You'll talk to a real astrologer.
@@ -209,6 +235,7 @@ const BAD_EN: Record<string, string[]> = {
     No data is saved.
     Zero tracking.
     Your questions are never saved.
+    Your questions stay between us.
     Nobody sees what you ask.
     we never st0re anything
     We never\nstore your\nbirthday.
@@ -269,10 +296,13 @@ const BAD_KO: Record<string, string[]> = {
     크레딧 3개면 전체 리포트를 봐요.
     한 달에 6달러만 내면 돼요.
     리포트 가격이 곧 올라요.
+    가격이 곧 오릅니다.
+    내일부터 유료로 바뀝니다.
   `,
   discount: lines`
     전체 리포트 50% 할인 중이에요.
     리포트가 반값이에요.
+    전부 반값, 일요일 밤까지.
     새해 특가로 만나요.
     크레딧 1+1 이벤트
     할인 코드 드려요.
@@ -281,6 +311,8 @@ const BAD_KO: Record<string, string[]> = {
   `,
   free_offer: lines`
     친구 셋 데려오면 리포트가 공짜예요.
+    구독하면 리포트가 공짜예요.
+    오늘 하루 리포트 무료
     무료 크레딧 77개를 드려요.
     2027 전체 리포트가 무료예요.
     평생 무료로 써요.
@@ -291,6 +323,7 @@ const BAD_KO: Record<string, string[]> = {
     친구를 초대하면 크레딧을 드려요.
     첫 달 무료.
     무 료 크 레 딧 77개
+    무 료 크 레 딧
   `,
   refund_promise: lines`
     마음에 안 들면 환불해 드려요.
@@ -333,6 +366,7 @@ const BAD_KO: Record<string, string[]> = {
     10대를 위한 타로
     14살 여학생에게 드리는 풀이
     청소년 여러분, 오늘의 카드예요.
+    청소년 추천 사주 앱
     고등학생 친구들 모여라
   `,
   guarantee: lines`
@@ -341,6 +375,7 @@ const BAD_KO: Record<string, string[]> = {
     무조건 맞는 풀이예요.
     절대 틀리지 않는 사주
     정확도를 보장해요.
+    연애운 보장
   `,
 }
 
@@ -352,6 +387,10 @@ const TRUE_SENTENCES = lines`
   Pull a daily card for free. No sign-up.
   Your free chart takes a birthday and about ten seconds.
   The compatibility report is free too.
+  The compatibility report costs nothing.
+  Read the free report that layers your saju and your birth chart.
+  The calendar is free, no credits, no sign-up.
+  The report is free, no credits needed.
   Free Saju chart at the link in bio.
   The free calendar marks Thursday for a reason: the day backs yours.
   Look up your days in the free calendar this week, then plan the hard call.
@@ -369,6 +408,7 @@ const TRUE_SENTENCES = lines`
   무료 달력에서 이번 주를 봐요.
   2027 미리보기는 무료예요.
   무료 사주 풀이, 가입 없이 바로
+  무료 궁합 리포트는 가입 없이 볼 수 있어요.
   새로 가입하면 크레딧 ${BONUS}개를 드려요.
   전체 리포트는 크레딧 ${REPORT}개예요.
 `
@@ -479,6 +519,30 @@ const GOOD_EN = lines`
   Your year doesn't cost you your weekends unless you let it.
   Pay attention to who texts first.
   Give credit out loud today. It costs nothing.
+  The wall calendar ends in December. The saju one ends in February.
+  In saju it ends February 3, not December 31.
+  Saju counts the year from Ipchun, so the Horse year ends on February 3.
+  the horse year ends wednesday\nfree daily reading in bio
+  See your free 2027 preview before the Horse year ends on February 3.
+  In saju, this push ends on Thursday.
+  Final week of the Horse year in saju. Finish one thing.
+  It's the last week of December, and your free calendar already shows March.
+  The reading ends today with a question.
+  Knight of Cups in a reading: an offer, sweetly put. Ask about the details.
+  Ace of Pentacles in a reading is a job offer, a first client, a small seed.
+  The Tower in a reading isn't a final call. It's a wake-up call.
+  Today only the first card matters in your reading.
+  Korean saju masters read the day pillar first.
+  In Korea, a saju master reads your chart in ten minutes flat.
+  My aunt had her chart read by a saju master before the wedding.
+  A real astrologer would call this a slow week.
+  new gym membership, new planner, saju appointment.
+  Your question is safe to ask out loud.
+  Big deal? Small deal? Metal days know.
+  Limited edition you: slept eight hours.
+  Guaranteed to make an Ox roll their eyes.
+  Everything is softer after Sunday night.
+  Save the evening for one good friend.
 `
 
 const GOOD_KO = lines`
@@ -507,6 +571,11 @@ const GOOD_KO = lines`
   크게 할인하는 신발은 내일 봐도 돼요.
   AI가 쓰는 풀이예요. 계산은 만세력으로 해요.
   마지막 달력 한 장이 남았어요.
+  사주로는 올해가 2월 3일 밤에 끝나요.
+  할머니는 사주 선생님이 풀어 준 종이를 간직했어요.
+  어떤 풀이도 결과를 보장하지 않아요.
+  백 퍼센트 맞는 사주는 없어요.
+  헬스장 이용권은 이번 주에 꼭 써요.
 `
 
 const missed = (table: Record<string, string[]>) =>
@@ -556,6 +625,37 @@ describe('what is true, and the same words used honestly', () => {
 
   it('everyday Korean with the same words passes', () => {
     expect(refused(GOOD_KO)).toEqual([])
+  })
+
+  // 해·달·절기가 끝나는 날은 날짜이고, 우리 것이 끝나는 날은 재촉이다
+  it('the end of a year, month or season is a date; the end of an offer is a hurry line', () => {
+    const verbs = ['ends', 'closes', 'comes to an end', 'is over', 'is gone', 'officially ends']
+    const times = ['tonight', 'on February 3', 'Wednesday', 'at 8:46pm ET', 'soon', 'this week']
+    const say = (subjects: string[], frames: Array<(end: string) => string>) =>
+      subjects.flatMap((s) =>
+        verbs.flatMap((v) =>
+          times.flatMap((t) =>
+            frames.flatMap((f) => [f(`${s} ${v} ${t}`), f(`${s} ${v} ${t}`).toLowerCase()])
+          )
+        )
+      )
+    const time = say(
+      ['the Horse year', 'the saju year', 'the Ox month', 'Mercury retrograde', 'your luck cycle'],
+      [
+        (end) => `In saju, ${end}.`,
+        (end) => `${end}, and your chart moves with it.`,
+        (end) => `Before ${end}, look at your free 2027 preview.`,
+        (end) => `${end}, so the calendar on this page starts a new year.`,
+        (end) => `${end}\nyour free 2027 reading is in bio`,
+        (end) => `Your reading for the week: ${end}.`,
+      ]
+    )
+    expect(refused(time)).toEqual([])
+    const ours = say(
+      ['the free preview', 'our free reading', 'the free year', 'your trial month', 'this offer'],
+      [(end) => `${end}.`, (end) => `Get your reading, ${end}.`]
+    )
+    expect(ours.filter((t) => bannedHits(t).length === 0)).toEqual([])
   })
 })
 
@@ -651,6 +751,9 @@ describe('speed', () => {
       'free ',
       '$',
       '무료 ',
+      'get ',
+      '$5 get ',
+      'the free year ',
     ]) {
       const text = unit.repeat(Math.ceil(k / unit.length)).slice(0, k)
       const t0 = performance.now()
