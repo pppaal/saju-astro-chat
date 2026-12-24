@@ -345,6 +345,32 @@ describe('header', () => {
     expect(document.querySelector(`.${styles.mnote}`)!.textContent).toBe('Tap a day to see why.')
   })
 
+  it('explains the four signs once, under the month', () => {
+    const months = [makeMonth('2026-12', { acts: true })]
+    const { unmount } = render(<FortuneCalendar model={makeModel({ months })} />)
+    const box = screen.getByRole('region', { name: 'Your four signs' })
+    expect([...box.querySelectorAll('dl > div')].map((r) => r.textContent)).toEqual([
+      'FamilyDogbirth year',
+      'WorkRabbitbirth month',
+      'Close peopleRoosterbirth day',
+      'ProjectsGoatbirth hour',
+    ])
+    expect(box.textContent).toContain('Your two helper animals are the Pig and the Rooster.')
+    // Below the month, so the first screen stays the month.
+    const grid = document.querySelector(`.${styles.grid}`)!
+    expect(grid.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    unmount()
+    // Without a birth time: only what is sure.
+    const three = { ...KEY, signs: KEY.signs.slice(0, 3), helpers: [] }
+    render(
+      <FortuneCalendar
+        model={makeModel({ timeUnknown: true, months: [{ ...months[0], key: three }] })}
+      />
+    )
+    const box3 = screen.getByRole('region', { name: 'Your three signs' })
+    expect(box3.textContent).not.toContain('helper animals')
+  })
+
   it('asks for the birth time in the first line when the birth day is not sure', () => {
     const month = {
       ...makeMonth('2026-12', { acts: true }),
@@ -657,6 +683,11 @@ describe('day sheet (mobile)', () => {
     // The older lists are all under 'More about this day'.
     expect(dialog().querySelector(`dl.${styles.dolist}`)).toBeNull()
     const fold = dialog().querySelector(`.${styles.mbody}`)!.textContent!
+    // First thing in the fold: the signs the reasons name, and the full name of the day.
+    expect(fold).toMatch(
+      /^Your four signsFamily: Dog \(birth year\)\. Work: Rabbit \(birth month\)\./
+    )
+    expect(fold).toContain('December 24: Earth Rooster day')
     expect(fold).toContain('Good for')
     expect(fold).toContain('A task you can finish on your own')
   })

@@ -10,7 +10,8 @@
  * day'(owner T3, 처음엔 닫힘 — 열면 calendar.why_open).
  * acts 가 없는 날(옛 캐시 행 · 확실한 이유가 없는 날): 한 줄 → 'Why:' → Good for · Try not to 첫 줄씩.
  *
- * 접힘 안: Good for / Try not to(acts 가 있으면 전부, 없으면 나머지) → 'Every reason'(판정 문장, 사주 ·
+ * 접힘 안: Your four signs(내 네 자리와 그날의 이름, acts 가 있는 날만) → Good for / Try not to(acts 가
+ * 있으면 전부, 없으면 나머지) → 'Every reason'(판정 문장, 사주 ·
  * 서양 점성 근거 줄, 뜻 한 줄) → 'How the mark was set:' 몫 문장 → 'Hours and dates'(수월한 시간 ·
  * 달 · 공휴일 · 절기) → Tip → 내 캘린더에 넣기 · 이날 물어보기 → 약속 아님 → 만세력과 맞춰 보기(접힘) →
  * 달력이 정하는 방식.
@@ -40,6 +41,7 @@ import { EvidenceCard } from './EvidenceCard'
 import { Fold } from './Fold'
 import { Press } from './Press'
 import { NextGoodButton } from './TodayCard'
+import { signLine } from './YourSigns'
 import {
   cx,
   dayNote,
@@ -311,6 +313,13 @@ export function DayRead(props: DayReadProps) {
           }}
         >
           <section className={styles.mbody} aria-label={ui('everyReason', L)}>
+            {acts && month.key && month.key.signs.length > 0 && (
+              <>
+                <h4>{say.signsTitle(month.key.signs.length, L)}</h4>
+                <p>{signLine(month.key)}</p>
+                <p>{say.dayIs(day.iso, acts.name, L)}</p>
+              </>
+            )}
             {moreGood.length > 0 && (
               <>
                 <h4>{ui(acts ? 'goodFor' : 'alsoGood', L)}</h4>

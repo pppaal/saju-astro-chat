@@ -28,13 +28,13 @@ export async function generateMetadata(): Promise<Metadata> {
       en: {
         title: HOW_DECIDES.title.en,
         description:
-          'How the DestinyPal fortune calendar sets each mark: the 8 strongest signals, fixed size bands, and the saju and astrology share.',
+          'How the DestinyPal fortune calendar sets each mark, where its small suggestions come from, and how much is saju and how much is astrology.',
         keywords: ['fortune calendar', 'how it works', 'saju', 'astrology', 'DestinyPal'],
       },
       ko: {
         title: HOW_DECIDES.title.ko,
         description:
-          'DestinyPal 운세 달력이 날마다 표시를 정하는 방식 — 가장 센 신호 8개, 고정된 크기 띠, 사주와 점성의 몫.',
+          'DestinyPal 운세 달력이 날마다 표시를 정하는 방식, 작은 제안이 나오는 곳, 사주와 점성의 몫.',
         keywords: ['운세 달력', '작동 방식', '사주', '점성', 'DestinyPal'],
       },
       canonicalUrl: `${baseUrl}/calendar/how`,

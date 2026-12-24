@@ -320,7 +320,14 @@ describe('plain wording is honest and paired', () => {
       say.zoneLine('Seoul', 'born', 'Seoul', false, 'en'),
       say.zoneLine('US Central', 'here', 'Seoul', true, 'en'),
       say.zoneLine('Seoul', 'born', 'Seoul', true, 'en'),
-      say.gradeBetween('December', 'en'),
+      ...(['best', 'good', 'easy'] as const).flatMap((k) =>
+        [1, 4].map((n) => say.placeInMonth(k, n, 'December', 'en'))
+      ),
+      say.bestHours('3–11 pm', false, 'en'),
+      say.bestHours('9 am–3 pm', true, 'en'),
+      ...[1, 2, 3, 4].map((n) => say.signsTitle(n, 'en')),
+      say.helperAnimals(['Pig', 'Rooster'], 'en'),
+      say.dayIs('2027-01-30', 'Earth Rooster day', 'en'),
       say.sampleBorn('Feb 9, 1995', '6:40 AM', 'Seoul', 'en'),
       say.bornLine('Austin', 'Mar 14, 1992', '8:30 AM', 'en'),
       say.todayAria('2026-12-18', 'In-between day', 'en'),
@@ -408,13 +415,36 @@ describe('plain wording is honest and paired', () => {
     expect(ui('keyNone', 'en')).toBe('No mark: in-between')
   })
 
+  it('the short pieces of the day window read right in both languages', () => {
+    expect(say.placeInMonth('best', 4, 'January', 'en')).toBe('Top day in January')
+    expect(say.placeInMonth('good', 1, 'January', 'en')).toBe('The one good day in January')
+    expect(say.placeInMonth('easy', 6, '1월', 'ko')).toBe('1월의 쉬어 갈 날 6일 중 하나')
+    expect(say.bestHours('오후 3–11시', false, 'ko')).toBe('오후 3–11시가 편해요')
+    expect(say.bestHours('오전 7시 반–11시 반', true, 'ko')).toBe(
+      '오전 7시 반–11시 반이 가장 좋아요'
+    )
+    expect(say.signsTitle(3, 'en')).toBe('Your three signs')
+    expect(say.signsTitle(4, 'ko')).toBe('내 네 자리')
+    expect(say.helperAnimals(['돼지', '닭'], 'ko')).toContain('돼지 · 닭이에요.')
+    expect(say.helperAnimals(['닭', '돼지'], 'ko')).toContain('닭 · 돼지예요.')
+    expect(say.dayIs('2027-01-30', 'Earth Rooster day', 'en')).toBe('January 30: Earth Rooster day')
+    expect(say.dayIs('2027-01-30', '흙 닭의 날(己酉)', 'ko')).toBe('1월 30일: 흙 닭의 날(己酉)')
+  })
+
+  it('the help page says which part is a rule and which part is our example', () => {
+    const text = JSON.stringify(HOW_DECIDES)
+    expect(text).toContain('is an example we wrote')
+    expect(text).toContain('우리가 써 둔 예')
+    // Words that no longer stand on the page are not explained either.
+    expect(text).not.toMatch(/can swing|counted 4 ways|Big, Medium|What set/)
+  })
+
   it('sentence helpers are clean and grammatical in English', () => {
     const lines = [
       say.addMonth('December', 'en'),
       say.monthSaved(1, 'en'),
       say.todayAria('2026-12-18', 'In-between day', 'en'),
       say.nextGoodLead('en'),
-      say.gradeBetween('December', 'en'),
       say.bornLine('Austin', 'Mar 14, 1992', '8:30 AM', 'en'),
       say.bornLine('Chicago', 'Mar 14, 1992', null, 'en'),
       say.sampleBorn('Feb 9, 1995', '6:40 AM', 'Seoul', 'en'),
@@ -442,9 +472,6 @@ describe('plain wording is honest and paired', () => {
       'Born Austin · Mar 14, 1992 · 8:30 AM'
     )
     expect(say.bornLine('Chicago', 'Mar 14, 1992', null, 'en')).toBe('Born Chicago · Mar 14, 1992')
-    expect(say.gradeBetween('December', 'en')).toBe(
-      'Between your good and take-it-easy days in December.'
-    )
     expect(say.monthSaved(1, 'en')).toBe('Saved 1 good day as a calendar file.')
     expect(say.askCaption(1, 'en')).toContain('Each question uses 1 credit.')
     expect(say.askCaption(2, 'en')).toContain('Each question uses 2 credits.')

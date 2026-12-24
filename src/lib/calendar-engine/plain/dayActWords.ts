@@ -290,7 +290,7 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
       ['No work talk at the table.', '밥상에서 일 얘기는 하지 마세요.'],
       ['Leave the work laptop in its bag.', '업무 노트북은 가방에 그대로 두세요.'],
       ['Don’t peek at the work chat.', '업무 채팅은 들여다보지 마세요.'],
-      ['Don’t plan work from the couch.', '소파에 누워서 일 계획을 세우지 마세요.'],
+      ['Save the work to-do list for a work day.', '일할 목록은 일하러 가는 날에 쓰세요.'],
       ['Don’t tell that work story again.', '그 회사 얘기를 또 하지 마세요.'],
     ],
   },

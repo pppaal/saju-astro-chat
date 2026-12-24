@@ -74,6 +74,7 @@ import { Fold } from './Fold'
 import { Press } from './Press'
 import { MonthGrid } from './MonthGrid'
 import { TodayCard } from './TodayCard'
+import { YourSigns } from './YourSigns'
 import { DayRead } from './DayRead'
 import { EditBirthLink } from './EditBirthLink'
 import { ClockChoice } from './ClockChoice'
@@ -1046,6 +1047,9 @@ export default function FortuneCalendar({
                 <p className={styles.small}>{ui('shareNote', L)}</p>
               </div>
             )}
+
+            {/* 이유가 부르는 'your work sign' 이 무엇인지 한 번 설명한다 — 첫 화면 아래, 조용히. */}
+            {key && <YourSigns monthKey={key} locale={L} />}
 
             {/* 출생시각 미상 — 한 줄 + 접힘(문구는 그대로). */}
             {model.timeUnknown && (

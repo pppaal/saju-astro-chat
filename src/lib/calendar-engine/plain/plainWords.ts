@@ -189,6 +189,15 @@ const UI = {
   /** 할 일 · 그만둘 일 줄의 아이콘 이름(화면 읽기용). */
   rowDo: { en: 'Do', ko: '할 일' },
   rowLeave: { en: 'Leave', ko: '그만둘 일' },
+  /** 네 자리(YourSigns) — 한 줄 이유가 부르는 'work sign' 이 무엇인지 한 번 설명한다. */
+  signsWhat: {
+    en: 'In Korean astrology every year, month, day and hour has an animal. The ones you were born under stand for parts of your life.',
+    ko: '사주에서는 해, 달, 날, 시마다 동물이 하나씩 있어요. 내가 태어난 때의 동물들이 내 삶의 부분을 하나씩 맡아요.',
+  },
+  signsHow: {
+    en: 'Each day has an animal too. When it is a team with one of yours, or its opposite, that part of your life comes up.',
+    ko: '하루하루에도 동물이 있어요. 그 동물이 내 동물 하나와 한편이거나 정반대면, 그 부분 얘기가 나와요.',
+  },
   everyReason: { en: 'Every reason', ko: '모든 이유' },
   moreAbout: { en: 'More about this day', ko: '이 날 더 보기' },
   alsoGood: { en: 'Also good for', ko: '이것도 하기 좋아요' },
@@ -366,8 +375,8 @@ export const HOW_DECIDES: {
           // 칸에 그리지 않는 두 종류(drawnState 'none') — 열쇠 줄(keyNone)과 같은 말.
           lead: { en: 'No mark (in-between):', ko: '표시 없음(중간):' },
           text: {
-            en: 'lifts and pulls came out about even, or one side was bigger but not enough to stand out. Some of these days also say “The day can swing”: lifts and pulls both showed up.',
-            ko: '올림과 내림이 거의 비슷했거나, 한쪽이 컸지만 두드러질 만큼은 아니었어요. 그중 ‘하루가 오르내릴 수 있어요’라고 적힌 날은 올림과 내림이 함께 있던 날이에요.',
+            en: 'what lifted the day and what slowed it came out about even, or one side was bigger but not enough to stand out.',
+            ko: '끌어올린 것과 끌어내린 것이 거의 비슷했거나, 한쪽이 컸지만 두드러질 만큼은 아니었어요.',
           },
         },
       ],
@@ -379,15 +388,24 @@ export const HOW_DECIDES: {
       ],
     },
     {
+      title: { en: 'Where the small suggestions come from', ko: '작은 제안은 어디서 오나요' },
+      paras: [
+        {
+          en: 'The mark comes from the rules. The chart also tells which part of life the day touches: family, work, close people or your own projects. The small suggestion is an example we wrote for that part of life.',
+          ko: '표시는 규칙에서 나와요. 사주는 그날이 삶의 어느 부분에 닿는지도 알려 줘요. 가족, 일, 가까운 사람, 내가 벌이는 일이에요. 작은 제안은 그 부분에 맞춰 우리가 써 둔 예예요.',
+        },
+      ],
+    },
+    {
       title: { en: 'What counts', ko: '무엇을 세나요' },
       paras: [
         {
-          en: 'Each day, the 8 strongest signals set the mark. Lifts push it up, pulls push it down. A signal counts more when it is rare that month. Signals that say the same thing are shown together ("counted 4 ways"). At most one saju marker (such as a Helper day) counts per day.',
-          ko: '하루마다 가장 강한 신호 8개가 표시를 정해요. 올림은 표시를 올리고, 내림은 내려요. 그달에 드문 신호일수록 더 크게 쳐요. 같은 말을 하는 신호는 함께 보여요("4가지로 셌어요"). 사주 표시(예: 도움받는 날)는 하루에 하나까지만 세요.',
+          en: 'Each day, the 8 strongest signals set the mark. Some lift the day, some slow it. A signal counts more when it is rare that month. At most one saju marker (such as a Helper day) counts per day.',
+          ko: '하루마다 가장 강한 신호 8개가 표시를 정해요. 어떤 것은 그날을 끌어올리고, 어떤 것은 끌어내려요. 그달에 드문 신호일수록 더 크게 쳐요. 사주 표시(예: 도움받는 날)는 하루에 하나까지만 세요.',
         },
         {
-          en: 'Size words on the sheet (Big, Medium and Small) come from fixed size bands, the same every day.',
-          ko: '시트의 크기 말(큰 · 중간 · 작은)은 매일 같은 고정 띠에서 나와요.',
+          en: 'The words “a lot,” “somewhat” and “a little” under “Every reason” stand for fixed sizes, the same every day.',
+          ko: '‘모든 이유’에 적힌 큰 · 중간 · 작은이라는 말은 매일 같은 크기를 뜻해요.',
         },
       ],
     },
@@ -395,8 +413,8 @@ export const HOW_DECIDES: {
       title: { en: 'Saju and astrology', ko: '사주와 점성' },
       paras: [
         {
-          en: "About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Each day's “What set” dots show that day's real share. Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so when they land together it describes the day; it isn't proof.",
-          ko: '보통 표시의 열에 아홉쯤은 사주에서 오고, 나머지를 점성이 더해요. 날마다 ‘정한 것’ 점 열 개가 그날의 실제 몫을 보여 줘요. 사주와 점성이 삶의 같은 부분에 닿는 날은 열흘에 네 번쯤으로, 우연과 비슷해요. 그래서 같은 쪽에 닿아도 그날을 설명할 뿐, 증거는 아니에요.',
+          en: "About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Under “Every reason” each day says its own share. Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so when they land together it describes the day; it isn't proof.",
+          ko: '보통 표시의 열에 아홉쯤은 사주에서 오고, 나머지를 점성이 더해요. ‘모든 이유’ 아래에 그날의 실제 몫이 적혀 있어요. 사주와 점성이 삶의 같은 부분에 닿는 날은 열흘에 네 번쯤으로, 우연과 비슷해요. 그래서 같은 쪽에 닿아도 그날을 설명할 뿐, 증거는 아니에요.',
         },
       ],
     },
@@ -493,6 +511,9 @@ export function monthDay(iso: string, locale: AppLocale): string {
 }
 
 // ── 문장 조각(숫자 · 이름을 받는 크롬) ───────────────────────────────
+/** 받침으로 끝나나 — '닭이에요' · '돼지예요'. */
+const endsInConsonant = (word: string) => (word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0
+
 export const say = {
   zoneTime: (zone: string, locale: AppLocale) =>
     locale === 'ko' ? `${zone} 시간` : `${zone} time`,
@@ -520,11 +541,6 @@ export const say = {
       : `Today, ${longDate(iso, locale).replace(',', '')}: ${title}. Open the full reading`,
   /** 'Next good day: Sun, Dec 20' — 굵은 날짜는 화면이 따로 그린다. */
   nextGoodLead: (locale: AppLocale) => (locale === 'ko' ? '다음 좋은 날:' : 'Next good day:'),
-  /** 표시 없는 날의 등급 줄(G1) — 엔진 'an in-between day for you in {M}' 를 양 끝 이름으로. */
-  gradeBetween: (month: string, locale: AppLocale) =>
-    locale === 'ko'
-      ? `${month}의 좋은 날과 쉬어 갈 날 사이예요.`
-      : `Between your good and take-it-easy days in ${month}.`,
   /** 'Top day in January' · 'One of 4 good days in January' · 'One of 6 slower days in January'. */
   placeInMonth: (kind: 'best' | 'good' | 'easy', n: number, month: string, locale: AppLocale) => {
     if (kind === 'best')
@@ -535,6 +551,23 @@ export const say = {
       return n > 1 ? `${month}의 ${of} 날 ${n}일 중 하나` : `${month}의 하나뿐인 ${of} 날`
     return n > 1 ? `One of ${n} ${what} days in ${month}` : `The one ${what} day in ${month}`
   },
+  /** 'Your four signs' — 출생시각을 모르거나 경계에 태어나면 아는 만큼만. */
+  signsTitle: (n: number, locale: AppLocale) =>
+    locale === 'ko'
+      ? `내 ${['', '한', '두', '세', '네'][n] ?? ''} 자리`
+      : n === 1
+        ? 'Your sign'
+        : `Your ${['', '', 'two', 'three', 'four'][n] ?? ''} signs`,
+  /** 'Your helper animals are the Pig and the Rooster. They come from your birth day.' */
+  helperAnimals: ([a, b]: string[], locale: AppLocale) =>
+    locale === 'ko'
+      ? `나를 돕는 동물 둘은 ${a} · ${b}${endsInConsonant(b) ? '이에요' : '예요'}. 태어난 날에서 나와요.`
+      : `Your two helper animals are the ${a} and the ${b}. They come from your birth day.`,
+  /** 'January 30: Earth Rooster day' */
+  dayIs: (iso: string, name: string, locale: AppLocale) =>
+    locale === 'ko'
+      ? `${monthDay(iso, locale)}: ${name}`
+      : `${longDate(iso, locale).replace(/^[^,]+, /, '')}: ${name}`,
   /** 'best 9 am–3 pm' · 'easiest 3–11 pm' — 짧은 시간(shortHours) 앞의 한 낱말. */
   bestHours: (hours: string, good: boolean, locale: AppLocale) =>
     locale === 'ko'

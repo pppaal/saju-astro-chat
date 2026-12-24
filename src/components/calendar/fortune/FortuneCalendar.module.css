@@ -543,6 +543,56 @@
   color: var(--site-ink-3);
 }
 
+/* What 'your work sign' means: said once, under the month. */
+.signs {
+  margin-top: var(--site-gap-4);
+  padding-top: var(--site-gap-3);
+  border-top: var(--site-line-thin);
+  color: var(--site-ink-2);
+}
+
+.signs h2 {
+  margin: 0;
+  color: var(--site-ink);
+  font: 500 1.25rem / 1.2 var(--site-serif);
+}
+
+.signs p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+
+.signs dl {
+  margin: var(--site-gap-3) 0;
+  border-bottom: var(--site-line-thin);
+}
+
+.signs dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 9fr);
+  align-items: baseline;
+  column-gap: var(--site-gap-2);
+  padding: 7px 0;
+  border-top: var(--site-line-thin);
+}
+
+.signs dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--site-gap-2);
+  margin: 0;
+}
+
+.signs dd b {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.signs dd span {
+  color: var(--site-ink-3);
+}
+
 .tu {
   margin-top: var(--site-gap-3);
   color: var(--site-ink-2);
@@ -662,6 +712,10 @@
 
 .dbody .why {
   margin-top: 6px;
+}
+
+.dbody > .why:first-child {
+  margin-top: 14px;
 }
 
 /* One thing to do, one to leave, each with its own because. */
@@ -805,6 +859,8 @@
 }
 
 .reasons em {
+  flex: 0 0 auto;
+  max-width: 40%;
   color: var(--site-ink-3);
   font-style: normal;
   text-align: right;
