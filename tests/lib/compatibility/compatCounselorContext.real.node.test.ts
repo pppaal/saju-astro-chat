@@ -21,6 +21,7 @@
  *
  * @vitest-environment node
  */
+import '../../helpers/rulesForm'
 import { it, expect, vi } from 'vitest'
 
 vi.unmock('swisseph')

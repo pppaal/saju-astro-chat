@@ -12,7 +12,11 @@
  * The caller's test file must run under `@vitest-environment node` with swisseph unmocked.
  * The destiny cache layer runs on its in-memory fallback (no Redis in tests); each build
  * uses its own user id when `fresh` is set so a cache hit cannot mask a rebuild.
+ *
+ * This is the text of the old form (COUNSELOR_FORM=rules). The short sheet has its own readers:
+ * counselorSheet and coupleSheet in this folder.
  */
+import '../../helpers/rulesForm'
 import { vi } from 'vitest'
 import { CASES, PINNED_NOW, type CompatPerson } from './cases'
 import { importSrcIfPresent } from './gates'
