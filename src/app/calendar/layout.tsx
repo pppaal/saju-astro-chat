@@ -7,6 +7,7 @@
    ============================================================ */
 
 import type { ReactNode } from 'react'
+import { EarlyFonts } from '@/components/calendar/EarlyFonts'
 import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import { FirstScreenGate } from './firstScreen'
 
@@ -19,7 +20,14 @@ const TIER_FONTS = [
 ]
 
 export default function DestinypalLayout({ children }: { children: ReactNode }) {
-  if (calendarV2Enabled()) return <FirstScreenGate>{children}</FirstScreenGate>
+  if (calendarV2Enabled()) {
+    return (
+      <>
+        <EarlyFonts />
+        <FirstScreenGate>{children}</FirstScreenGate>
+      </>
+    )
+  }
   return (
     <>
       <link rel="preconnect" href="https://fonts.googleapis.com" />

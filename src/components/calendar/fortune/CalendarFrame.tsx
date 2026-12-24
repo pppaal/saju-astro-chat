@@ -70,7 +70,12 @@ export default function CalendarFrame({
   const cells = month ? month.len : 35
 
   return (
-    <div className={styles.root} style={markInk} aria-busy="true" data-testid="calendar-frame">
+    <div
+      className={cx(styles.root, frame.root)}
+      style={markInk}
+      aria-busy="true"
+      data-testid="calendar-frame"
+    >
       <IconSprite lines={ARROWS} />
       <p className={styles.vh} role="status">
         {ui('loadingCalendar', L)}

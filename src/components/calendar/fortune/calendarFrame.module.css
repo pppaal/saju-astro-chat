@@ -2,6 +2,11 @@
    FortuneCalendar.module.css. A bar lies on an empty line of text, so the line keeps its height and the
    words land in the same place. */
 
+/* The footer waits below the screen, so that nothing jumps when the longer page arrives. */
+.root {
+  min-height: 100svh;
+}
+
 .bar {
   position: relative;
   display: block;

@@ -7,6 +7,17 @@
   margin-top: var(--site-gap-6);
 }
 
+/* As high as the form, which is sent a moment after the rest. */
+.formSpace {
+  min-height: 54.75rem;
+}
+
+@media (min-width: 480px) {
+  .formSpace {
+    min-height: 44.8rem;
+  }
+}
+
 /* Down to the form. On a wide screen the form is already there. */
 @media (min-width: 960px) {
   .cold {
