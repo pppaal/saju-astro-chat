@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 const signOut = vi.fn(async (_opts?: unknown) => undefined)
 vi.mock('next-auth/react', () => ({
@@ -182,11 +182,18 @@ describe('the other places that speak about it', () => {
     expect(ko).toMatch(/90일/)
   })
 
-  it('the FAQ answer does not say "all your data"', () => {
-    const source = page('src/app/faq/page.tsx')
-    const at = source.indexOf("q: 'How do I delete my account?'")
-    const answerText = source.slice(at, source.indexOf('\n  },', at))
-    expect(answerText).not.toMatch(/all your data|모든 데이터/)
-    expect(answerText).toMatch(/ACCOUNT_DELETION_TEXT\.en\.kept|without your name or email/)
+  it('the FAQ answer says the same as the window, in both languages', () => {
+    const source = readdirSync('src/app/faq')
+      .filter((file) => /\.tsx?$/.test(file))
+      .map((file) => page(`src/app/faq/${file}`))
+      .join('\n')
+    const at = source.indexOf("'How do I delete my account?'")
+    expect(at).toBeGreaterThan(0)
+    expect(source.slice(at)).not.toMatch(/all your data|모든 데이터/)
+    for (const locale of ['en', 'ko']) {
+      for (const part of ['gone', 'kept', 'links']) {
+        expect(source).toContain(`ACCOUNT_DELETION_TEXT.${locale}.${part}`)
+      }
+    }
   })
 })
