@@ -9,11 +9,13 @@
    - 저장본이 v3 봉투({v:3, schemaVersion, cross, calendar, text, …})면 "나의 2027 달력" 화면 모델
      (buildYearCalendarView — 저장된 엔진 달력 + 글, 모자란 칸은 결정론 템플릿)을 싣는다. 엔진을 다시
      돌리지 않는다 — 산 그대로 보인다.
+   - 저장본이 v4 봉투(새 리포트)면 그 글을 화면 언어 하나로 줄여 싣는다(yearly).
    - v2 봉투({v:2, cross, text}) · v1 마크다운 · 깨진 JSON 원문은 예전 긴 화면(폴백)으로 — 마크다운으로
      펴고(yearReportContentToMarkdown), 리포트 위 "나의 네 기둥" 카드를 엔진 사실에서 다시 계산해
      싣는다(모델 아님). 계산이 실패하면 카드만 뺀다.
    ============================================================ */
 
+import { cookies } from 'next/headers'
 import { detectServerLocale } from '@/i18n/server'
 import { getServerSession } from '@/lib/auth/session'
 import { logger } from '@/lib/logger'
@@ -29,6 +31,9 @@ import {
 import { buildYearCalendarView } from '@/lib/destiny/yearReport/calendarView'
 import { todayInTz, type YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { settleStaleYearReports, YEAR_REPORT_STALE_MS } from '@/lib/destiny/yearReport/service'
+import { inLanguage, type InLanguage } from '@/lib/destiny/twoReports/inLanguage'
+import { VERSION_COOKIE, versionToOpen } from '@/lib/destiny/twoReports/openVersion'
+import type { Answer, VersionId, YearlyReport } from '@/lib/destiny/twoReports/types'
 
 type Lang = 'ko' | 'en'
 
@@ -48,6 +53,8 @@ export interface YearReportView {
   pillars: PillarCardCell[] | null
   /** v3 완성본의 달력 화면 모델. 그 밖(v2 · v1 · 미완성)은 null — content 마크다운 폴백. */
   calendar: { view: YearCalendarView; tz: string; serverToday: string } | null
+  /** v4 완성본(새 리포트). 그 밖에는 null. */
+  yearly: { report: InLanguage<YearlyReport>; answer: Answer; opens: VersionId } | null
 }
 
 export type YearReportViewLoad =
@@ -78,9 +85,11 @@ export async function loadYearReportView(
     rec = (await findForOwner(id, userId)) ?? rec
   }
 
-  const calendar = rec.status === 'completed' ? calendarFor(rec.id, rec.content, lang, now) : null
+  const yearly = rec.status === 'completed' ? await yearlyFor(rec.content, lang) : null
+  const calendar =
+    rec.status === 'completed' && !yearly ? calendarFor(rec.id, rec.content, lang, now) : null
   const pillars =
-    rec.status === 'completed' && !calendar && rec.birthSnapshot
+    rec.status === 'completed' && !yearly && !calendar && rec.birthSnapshot
       ? await pillarCardFor(rec.birthSnapshot, lang, now)
       : null
 
@@ -92,7 +101,7 @@ export async function loadYearReportView(
       id: rec.id,
       status: rec.status,
       content:
-        rec.status === 'completed' && !calendar
+        rec.status === 'completed' && !yearly && !calendar
           ? yearReportContentToMarkdown(rec.content, rec.locale === 'ko' ? 'ko' : 'en')
           : '',
       chargedCredits: rec.chargedCredits,
@@ -102,8 +111,18 @@ export async function loadYearReportView(
       staleAt: new Date(rec.createdAt.getTime() + YEAR_REPORT_STALE_MS).toISOString(),
       pillars,
       calendar,
+      yearly,
     },
   }
+}
+
+/** v4 저장본 → 화면 언어 하나의 글. 읽는 이가 바꿔 둔 글(혼자 · 둘이)은 이 리포트의 쿠키가 기억한다. */
+async function yearlyFor(content: string, lang: Lang): Promise<YearReportView['yearly']> {
+  const parsed = parseYearReportContent(content)
+  if (parsed.kind !== 'v4') return null
+  const asked = (await cookies()).get(VERSION_COOKIE)?.value
+  const opens = versionToOpen(parsed.report, parsed.answer, asked)
+  return opens && { report: inLanguage(parsed.report, lang), answer: parsed.answer, opens }
 }
 
 /** v3 저장본 → 달력 화면 모델. 화면 언어는 로케일 스위치를 거친 서버 로케일(EN 전용이면 en —

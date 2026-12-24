@@ -1,5 +1,6 @@
 /**
  * GET /api/year-report/[id]/ics?ref=<ref>|all — 내 v3 신년 리포트의 달력 파일(.ics).
+ * GET /api/year-report/[id]/ics?ref=all&for=<single|with|young> — 새 리포트(v4)의 표시한 날 전부.
  *
  * - ref: 'all'(표시한 날 전부 — 생일 빼고 — + 만나는 구간 + your call 구간, 파일 하나) 또는 엔진
  *   ref 하나(kdNN · end · cvN · dvN). 일정은 화면 모델(buildYearCalendarView)이 만든 그대로 —
@@ -19,6 +20,8 @@ import { findForOwner } from '@/lib/destiny/yearReport/store'
 import { parseYearReportContent } from '@/lib/destiny/yearReport/reportSchema'
 import { buildYearCalendarView, pickYearCalendarIcs } from '@/lib/destiny/yearReport/calendarView'
 import { buildIcs } from '@/lib/destiny/yearReport/ics'
+import { calendarEvents } from '@/lib/destiny/twoReports/calendarFile'
+import { versionToOpen } from '@/lib/destiny/twoReports/openVersion'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -34,6 +37,17 @@ const FILE_RE = /^[a-z0-9-]{1,80}\.ics$/
 
 const json = (body: Record<string, unknown>, status: number) => NextResponse.json(body, { status })
 
+const calendarFile = (body: string, name: string) =>
+  new NextResponse(body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${name}"`,
+      'Cache-Control': 'private, no-store',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
+
 export async function GET(request: NextRequest, routeContext: RouteContext) {
   const { id } = await routeContext.params
 
@@ -42,18 +56,29 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
       const userId = context.userId
       if (!userId) return json({ error: 'not_authenticated' }, 401)
       if (!ID_RE.test(id)) return json({ error: 'not_found' }, 404)
-      const ref = new URL(req.url).searchParams.get('ref') ?? ''
+      const { searchParams } = new URL(req.url)
+      const ref = searchParams.get('ref') ?? ''
       if (!REF_RE.test(ref)) return json({ error: 'bad_ref' }, 400)
 
       const rec = await findForOwner(id, userId)
       if (!rec) return json({ error: 'not_found' }, 404)
       if (rec.status !== 'completed') return json({ error: 'not_ready' }, 409)
       const parsed = parseYearReportContent(rec.content)
-      if (parsed.kind !== 'v3') return json({ error: 'not_found' }, 404)
-
       // 화면(/year-report/[id])과 같은 언어 — 로케일 스위치를 거친 요청 로케일. 글이 다른 언어로
       // 쓰였으면 템플릿 글(화면과 같은 규칙).
       const lang = enabledLocale(context.locale)
+      if (parsed.kind === 'v4') {
+        const { report, answer } = parsed
+        const shown = versionToOpen(report, answer, searchParams.get('for'))
+        const version = shown && report.versions[shown]
+        if (ref !== 'all' || !version) return json({ error: 'not_found' }, 404)
+        const stamp = `${report.madeOn.replace(/-/g, '')}T000000Z`
+        return calendarFile(
+          buildIcs(calendarEvents(rec.id, version, lang), stamp),
+          `destinypal-${report.year}.ics`
+        )
+      }
+      if (parsed.kind !== 'v3') return json({ error: 'not_found' }, 404)
       let body: string
       let name: string
       try {
@@ -76,15 +101,7 @@ export async function GET(request: NextRequest, routeContext: RouteContext) {
         return json({ error: 'ics_failed' }, 500)
       }
 
-      return new NextResponse(body, {
-        status: 200,
-        headers: {
-          'Content-Type': 'text/calendar; charset=utf-8',
-          'Content-Disposition': `attachment; filename="${name}"`,
-          'Cache-Control': 'private, no-store',
-          'X-Content-Type-Options': 'nosniff',
-        },
-      })
+      return calendarFile(body, name)
     },
     createAuthenticatedGuard({ route: '/api/year-report/ics', limit: 30, windowSeconds: 60 })
   )
