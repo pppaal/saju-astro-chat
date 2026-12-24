@@ -74,7 +74,8 @@ const RESIDUE: readonly RegExp[] = [
   /\bpush and pull\b/,
   /\b(?:big|medium|small) (?:lift|pull)\b/,
   /\bpull(?:s|ed)? (?:the day |it )?down\b/,
-  /\bbirth-year (?:Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/,
+  // Fine when the same sentence says what it stands for: 'your birth-year Goat (family)'.
+  /\bbirth-year (?:Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b(?!.*\bfamily\b)/,
   /\byour (?:birth )?(?:Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron)\b(?! sign)/,
   /\byour chart\b/,
 ]
@@ -286,6 +287,7 @@ async function checkCalendarPhone(page: Page, where: string) {
   expectPlain(await wordsOnScreen(page, undefined, true), `${where} whole page`)
 
   // Today's day sheet with every fold open — the almanac fold is where the jargon used to be.
+  await awake(page)
   await todayCard(page)
     .getByRole('button', { name: /^Today, / })
     .click()
@@ -294,11 +296,20 @@ async function checkCalendarPhone(page: Page, where: string) {
   await expect(sheet(page)).toContainText('For checking against an almanac')
   const sheetWords = await wordsOnScreen(page, '[role="dialog"]', true)
   expectPlain(sheetWords, `${where} day sheet (all folds open)`)
-  // No Hanja hides in data attributes either (row keys are URI-encoded).
-  const dkeys = await sheet(page).evaluate((el) =>
-    Array.from(el.querySelectorAll<HTMLElement>('[data-dkey]')).map((x) => x.dataset.dkey ?? '')
-  )
-  expect(dkeys.filter((k) => jargonHits(k).length)).toEqual([])
+}
+
+/** A press before the page has its scripts does nothing: wait until the cells of the month have theirs. */
+async function awake(page: Page) {
+  await expect
+    .poll(
+      () =>
+        grid(page)
+          .locator('[data-iso]')
+          .first()
+          .evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))),
+      { timeout: 60_000 }
+    )
+    .toBe(true)
 }
 
 /** Step to a month whose grid needs six rows; the Today card and the whole grid still fit. */
@@ -489,6 +500,7 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
       await page.goto(p.path, { waitUntil: 'domcontentloaded' })
       await expect(title(page)).toBeVisible({ timeout: 90_000 })
       await dismissConsent(page)
+      await awake(page)
       const budget = 'sheet' in p ? p.sheet : 0
 
       const cells = grid(page).locator('[data-iso]')

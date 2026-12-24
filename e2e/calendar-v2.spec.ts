@@ -111,11 +111,26 @@ const sheet = (page: Page) => page.getByRole('dialog', { name: /Day reading/ })
 /** The laptop side panel (the phone sheet is another <aside> with the same name). */
 const PANEL = 'aside[aria-label="Day reading"]:not([role="dialog"])'
 
+/** A press before the page has its scripts does nothing: wait until the cells of the month have theirs. */
+async function awake(page: Page) {
+  await expect
+    .poll(
+      () =>
+        grid(page)
+          .locator('[data-iso]')
+          .first()
+          .evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))),
+      { timeout: 60_000 }
+    )
+    .toBe(true)
+}
+
 async function openPreview(page: Page) {
   await prepare(page)
   await page.goto('/calendar/preview', { waitUntil: 'domcontentloaded' })
   await expect(title(page)).toBeVisible({ timeout: 60_000 })
   await dismissConsent(page)
+  await awake(page)
 }
 
 async function openOwn(page: Page, query = AUSTIN_QUERY) {
@@ -123,6 +138,7 @@ async function openOwn(page: Page, query = AUSTIN_QUERY) {
   await page.goto(`/calendar?${query}`, { waitUntil: 'domcontentloaded' })
   await expect(title(page)).toBeVisible({ timeout: 90_000 })
   await dismissConsent(page)
+  await awake(page)
 }
 
 /** Every cell: data-mark is drawnState(data-k); only marked cells carry an icon; at most one best. */
@@ -553,7 +569,10 @@ test.describe('Fortune calendar v2', () => {
       const share = page.locator('[data-share="month"]:visible')
       await expect(share).toHaveText('Share my month')
       const add = page.locator('[data-add="month"]:visible')
-      await expect(add).toHaveText(/^Add \w+'s good days to my calendar$/)
+      // Late in a month one or two good days are left: the button names them. None left: it says so.
+      await expect(add).toHaveText(
+        /^(Add \w+('s good days| \d+( and \d+)?) to my calendar|No good days left in \w+)$/
+      )
       // The row is the month card's next sibling, below it.
       const row = await share.evaluate((el) => {
         let r: HTMLElement | null = el.parentElement
@@ -578,7 +597,7 @@ test.describe('Fortune calendar v2', () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openOwn(page)
       const t = todayIn('America/Chicago')
-      const add = page.getByRole('button', { name: `Add ${t.name}'s good days to my calendar` })
+      const add = page.locator('[data-add="month"]:visible')
       test.skip(await add.isDisabled(), 'no good days left this month')
       // The drawn good and best days from today on.
       const marked = await grid(page)
@@ -761,7 +780,8 @@ test.describe('Fortune calendar v2', () => {
       })
     ).toBeVisible({ timeout: 60_000 })
     await expect(page.getByText('Free, no sign-in.')).toBeVisible()
-    const peek = page.getByTestId('sample-peek')
+    // Visible: React can hold a second, hidden copy for a moment while the page streams.
+    const peek = page.getByTestId('sample-peek').filter({ visible: true })
     await expect(peek.getByText('Example', { exact: true })).toBeVisible({ timeout: 60_000 })
     await expect(peek.getByTestId('see-example')).toHaveAttribute('href', '/calendar/preview')
     // The example month draws the same marks from the engine kind as the real grid.
@@ -829,7 +849,7 @@ test.describe('Fortune calendar v2', () => {
       // First paint has no cookie yet (birthplace); the page writes dp_tz from the browser and
       // refreshes once into Los Angeles time.
       await expect(footer(page)).toContainText(
-        "Days follow US Pacific time, where you are now. The example's birth chart uses Seoul, its birth city.",
+        'Days follow US Pacific time, where you are now. The example’s birth chart uses the clock at the birthplace (Seoul time).',
         { timeout: 60_000 }
       )
       const la = todayIn('America/Los_Angeles')
@@ -846,11 +866,11 @@ test.describe('Fortune calendar v2', () => {
       await change(page).click()
       const dialog = page.getByRole('dialog', { name: 'Which clock should your calendar use?' })
       await expect(dialog).toBeVisible()
-      await dialog.getByRole('radio', { name: 'Where I was born (Seoul)' }).check()
+      await dialog.getByRole('radio', { name: 'Where I was born (Seoul time)' }).check()
       await dialog.getByRole('button', { name: 'Done', exact: true }).click()
       // The example is counted on its birth city's clock; the page does not claim the viewer is there.
       await expect(footer(page)).toContainText(
-        "Days follow Seoul time, the example's birth city.",
+        'Days follow Seoul time, where the example person was born.',
         {
           timeout: 60_000,
         }
@@ -865,7 +885,7 @@ test.describe('Fortune calendar v2', () => {
       // It persists across a reload.
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(footer(page)).toContainText(
-        "Days follow Seoul time, the example's birth city.",
+        'Days follow Seoul time, where the example person was born.',
         {
           timeout: 60_000,
         }
@@ -875,7 +895,7 @@ test.describe('Fortune calendar v2', () => {
       await openHow(page)
       await change(page).click()
       const again = page.getByRole('dialog', { name: 'Which clock should your calendar use?' })
-      await again.getByRole('radio', { name: 'Where I am now (Los Angeles)' }).check()
+      await again.getByRole('radio', { name: 'Where I am now (US Pacific time)' }).check()
       await again.getByRole('button', { name: 'Done', exact: true }).click()
       await expect(footer(page)).toContainText('Days follow US Pacific time, where you are now.', {
         timeout: 60_000,
