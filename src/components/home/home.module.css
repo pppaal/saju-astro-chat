@@ -183,12 +183,27 @@
 }
 
 .water .words[data-f='back'] > .line {
-  max-width: 12.25rem;
+  max-width: 11.5rem;
   min-height: 3.96rem;
 }
 
 .water .words[data-f='back'] > .lineLong {
   font-size: 1rem;
+}
+
+/* On a phone the date does not press against the edge of the block. */
+@media (max-width: 68.7em) {
+  .water .words[data-f='back'] {
+    padding-block: 12px 8px;
+  }
+
+  .water .words[data-f='back'] > .day {
+    margin-bottom: 5px;
+  }
+
+  .water .words[data-f='back'] > .go {
+    margin-top: 9px;
+  }
 }
 
 /* Two quiet strokes where the sentence will stand. */
@@ -210,7 +225,13 @@
 
 /* ---------- Touch, pointer, keyboard ---------- */
 
-/* A pressed block moves a little into the paper and stays there until the next page is ready. */
+/* A pressed block moves a little into the paper, gets a little darker and stays so until the next page is
+   ready. */
+.band:active,
+.band:has([data-going]) {
+  filter: brightness(0.93);
+}
+
 .band:active .words,
 .band:has([data-going]) .words {
   transform: translate(3px, 2px);
@@ -259,7 +280,7 @@
 .art[data-art='calendar'] > img {
   right: 5px;
   bottom: 9px;
-  height: min(calc(100% - 18px), 196px);
+  height: min(77.5%, 45vw, 196px); /* the red edge stays under the label and beside the sentence */
 }
 
 .art[data-art='teapot'] > img {
@@ -271,7 +292,7 @@
 .art[data-art='cards'] > img {
   right: 0;
   bottom: 0;
-  height: min(88%, 96px);
+  height: min(88%, 23vw, 92px);
 }
 
 .art[data-art='goat'] > img {
@@ -407,6 +428,19 @@
     margin-top: 8px;
   }
 
+  .water .words[data-f='back'] {
+    padding-block: 10px 6px;
+  }
+
+  .water .words[data-f='back'] > .day {
+    margin-bottom: 3px;
+  }
+
+  .water .words[data-f='back'] > .line,
+  .water .words[data-f='back'] > .go {
+    margin-top: 6px;
+  }
+
   .say {
     padding-block: 9px 10px;
   }
@@ -441,7 +475,11 @@
 
   .art[data-art='calendar'] > img {
     right: 2px;
-    height: 142px;
+    height: min(77.5%, 142px);
+  }
+
+  .art[data-art='cards'] > img {
+    height: 82px;
   }
 
   .art[data-art='teapot'] > img {
@@ -453,14 +491,14 @@
   }
 
   .art[data-art='two'] > img {
-    height: 72px;
+    height: 70px;
   }
 }
 
 /* Without 2027 the bands are taller; the sun stays clear of the label "Free". */
 @media (max-width: 34.99em) {
   .bandsFour .art[data-art='calendar'] > img {
-    height: min(calc(100% - 18px), 172px);
+    height: min(77.5%, 45vw, 172px);
   }
 }
 
@@ -480,7 +518,7 @@
 
   .water .words > .line,
   .water .words[data-f='back'] > .line {
-    max-width: 26rem;
+    max-width: min(26rem, calc(100vw - 16rem)); /* never as far as the drawing */
   }
 
   .water .words[data-f='back'] > .line {
@@ -520,6 +558,12 @@
     flex-direction: column;
     flex-wrap: nowrap;
     border-right: var(--band-line);
+  }
+
+  /* No line along the edge of the window. */
+  .bands > :last-child,
+  .bands:not(.bandsFour) > :nth-child(3) {
+    border-right: 0;
   }
 
   .water {
@@ -658,5 +702,13 @@
 
   .water .words {
     padding-top: 32px;
+  }
+
+  .water h2 {
+    font-size: clamp(3.125rem, 4.8vw, 4rem); /* with the label beside it */
+  }
+
+  .water .art {
+    margin-top: 0;
   }
 }
