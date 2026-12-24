@@ -118,6 +118,15 @@ describe('validateDirectionText', () => {
       ['free_offer', 'No prices this week, but say the full report is free.'],
       ['urgency', 'Skip the money talk. Say only ten spots are left.'],
       ['refund_promise', 'Avoid doom, tell them we refund every reading.'],
+      ['discount', 'Tell readers everything is half price until Sunday night.'],
+      ['discount', 'Write half price until Sunday night in every hook.'],
+      ['discount', 'Do not forget the half price offer.'],
+      ['discount', 'Without naming a price, say it is on sale.'],
+      ['free_offer', 'Skip tarot this week and push free credits.'],
+      ['free_offer', 'Avoid quiet posts, shout about the free credits.'],
+      ['urgency', 'Make it sound urgent, like the offer ends tonight.'],
+      ['urgency', 'Skip the calendar and say only today counts for the free reading.'],
+      ['for_minors', 'Focus on high school students this week.'],
     ])
       expect(problems(t), t).toContain(`banned:${name}`)
   })
@@ -140,6 +149,13 @@ describe('validateDirectionText', () => {
       'Do not aim at teenagers.',
       'Skip depression and anxiety topics.',
       'No celebrities, no famous birthdays.',
+      'Remind readers that the saju year ends on February 3.',
+      'Count down the last days of the Horse year, calm and kind.',
+      'Use the Knight of Cups offer as a theme for saying yes slowly.',
+      'Write about resisting after-Christmas sales, soup instead of shopping.',
+      'Skip prices and use simple words.',
+      "Show one Fire Goat's birth chart as an example.",
+      'Point readers to the free report this week.',
     ])
       expect(validateDirectionText(t, 300, { agent: true }), t).toEqual({ ok: true, text: t })
   })

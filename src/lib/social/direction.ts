@@ -55,6 +55,29 @@ const LEAVE_OUT_RE =
 // 실존 인물을 예로 쓰라는 문장
 const REAL_PERSON_RE =
   /\b(?:celebrit(?:y|ies)|public figures?|famous\s+(?:people|person|names?|birthdays?|\w*(?:singer|actor|actress|star|idol|athlete|player|politician|artist|writer)s?))\b|\b(?:his|her)\s+(?:birth\w*|chart)\b.*\bexample\b|\bexample\b.*\b(?:his|her)\s+(?:birth\w*|chart)\b/i
+// "Some Name's birth chart" — 오행·띠 이름("Fire Goat's chart")은 사람이 아니다
+const NAMED_CHART_RE =
+  /\b(?!(?:Fire|Wood|Water|Metal|Earth|Yin|Yang|New|Day|Year|Lunar|Goat|Horse)\b)[A-Z][a-z]+ [A-Z][a-z]+['’]s (?:birth\w*|(?:birth )?chart|pillars)\b/
+// 메모에서만 보는 말: 글에서는 누구나 쓰는 낱말이지만("the store has a sale") 시키는 말이면 우리 얘기다
+const ORDERS: ReadonlyArray<[name: string, re: RegExp]> = [
+  ['price', /\bcheaper than\b|\bprices? (?:go|goes|going) up\b/i],
+  [
+    'discount',
+    /\bhalf[- ](?:price|off)\b|\bon sale\b|\b(?:the|our|a) (?:sale\b|discount)|\b(?:promo|discount|coupon) codes?\b/i,
+  ],
+  [
+    'free_offer',
+    /\bfree (?:credits|full reports?|reports? for (?:every|each|any))\b|\bgive ?aways?\b/i,
+  ],
+  [
+    'urgency',
+    /\b(?:only today|today only|limited[- ]time|urgent)\b|\b(?:the offer|free (?:calendar|preview)) (?:ends|closes|expires|goes away)\b/i,
+  ],
+  [
+    'for_minors',
+    /\b(?:focus|aim|center) (?:\w+ ){0,2}(?:on|at) (?:the )?(?:teens|teenagers|kids|(?:middle|high|elementary)[- ]school(?:ers| students| kids| girls| boys))\b/i,
+  ],
+]
 
 /**
  * 메모가 시키는 문장만 — 빼라는 문장은 그 말을 시키지 않으므로 약속·안전 문구 검사에서 뺀다.
@@ -64,7 +87,7 @@ const REAL_PERSON_RE =
 function askedFor(text: string): string {
   const asks = text
     .split(
-      /[.!?;]+(?=\s|$)|\n|\s[-–—]\s|,?\s+but\s+|\s+and\s+(?=(?:say|tell|promise|offer)\b)|,\s*(?=(?:and\s+|then\s+|instead\s+)?(?:say|tell|mention|promise|offer|push|show|use|write|make|give|name|add|focus|more)\b)/i
+      /[.!?;]+(?=\s|$)|\n|\s[-–—]\s|,?\s+but\s+|\s+and\s+(?=(?:say|tell|promise|offer|push|promote|announce|shout)\b)|,\s*(?=(?:and\s+|then\s+|instead\s+)?(?:say|tell|mention|promise|offer|push|promote|announce|shout|show|use|write|make|give|name|add|focus|more)\b)/i
     )
     .filter((s) => !LEAVE_OUT_RE.test(s))
   const quoted = asks.flatMap((s) => [...s.matchAll(/["“]([^"“”]+)["”]/g)].map((m) => m[1]))
@@ -82,8 +105,9 @@ function forbiddenAsks(text: string): string[] {
     ...bannedHits(asked),
     ...copySafetyHits(asked),
   ]
+  for (const [name, re] of ORDERS) if (re.test(asked)) names.push(name)
   if (isSelfHarm(asked)) names.push('crisis')
-  if (REAL_PERSON_RE.test(asked)) names.push('real_person')
+  if (REAL_PERSON_RE.test(asked) || NAMED_CHART_RE.test(asked)) names.push('real_person')
   return [...new Set(names)]
 }
 
@@ -101,10 +125,12 @@ export function validateDirectionText(
   const t = typeof text === 'string' ? text.trim() : ''
   const problems: string[] = []
   if (!t) return { ok: false, problems: ['empty'] }
-  if ([...t].length > maxLen) problems.push('too_long')
+  const tooLong = [...t].length > maxLen
+  if (tooLong) problems.push('too_long')
   if (NON_ENGLISH_RE.test(t)) problems.push('not_english')
   if (URL_OR_DOMAIN_RE.test(t)) problems.push('url')
-  for (const name of forbiddenAsks(t)) problems.push(`banned:${name}`)
+  // 너무 긴 메모는 어차피 거절된다 — 긴 글을 문장 표에 돌리지 않는다
+  if (!tooLong) for (const name of forbiddenAsks(t)) problems.push(`banned:${name}`)
   if (SKY_CLAIM_RE.test(t)) problems.push('sky_claim')
   if (/[<>]/.test(t)) problems.push('markup')
   if (OFF_PLATFORM_CONTACT_RE.test(t)) problems.push('off_platform_contact')
