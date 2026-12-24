@@ -396,6 +396,9 @@ const askedOf = (t: TimeText, thisYear: number): AnsweredQuestion => {
   const { text, answer } = typeof t === 'string' ? { text: t, answer: '' } : t
   return { text: fullYears(readable(text), thisYear), answer }
 }
+/** 때를 읽을 글 그대로 — 두 자리 해는 네 자리로, 긴 글은 앞뒤만. 질문이 없으면 ''. */
+export const timeWords = (t: TimeText | undefined, thisYear: number): string =>
+  t === undefined ? '' : askedOf(t, thisYear).text
 
 /** 답의 첫머리 두 문단 — 시스템 프롬프트가 물은 것부터 답하게 하므로 때는 여기 있다. */
 const answerHead = (answer: string): string[] =>

@@ -71,3 +71,10 @@ export function needsSingleDays(texts: readonly TimeText[]): boolean {
 export function asksAboutPlanets(texts: readonly TimeText[]): boolean {
   return recent(texts).some((t) => EN_PLANETS.test(t) || KO_PLANETS.test(t))
 }
+
+/** 일식과 월식, 그것이 일어나는 달의 모양을 묻나 — 사실지에 식의 줄을 덧붙인다. 토성이나 차트만 말한 것은 아니다. */
+const ECLIPSES =
+  /\beclipses?\b|\b(?:full|new)\s+moons?\b|\btransits?\b|일식|월식|보름달|신월|만월|새\s*달\s*뜨|트랜짓|트랜싯/i
+export function asksAboutEclipses(texts: readonly TimeText[]): boolean {
+  return recent(texts).some((t) => ECLIPSES.test(t))
+}
