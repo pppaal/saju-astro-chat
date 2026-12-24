@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   dayNote,
+  dayTitle,
   drawnState,
   drawnTitle,
   holidayOf,
@@ -20,6 +21,7 @@ import {
 } from '@/components/calendar/fortune/calendarView'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
 import type { DayKind, PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
+import { monthShareText } from '@/lib/calendar-engine/plain/shareCalendar'
 import { makeMonth } from './fixture'
 
 const KINDS: DayKind[] = ['good', 'best', 'easy', 'mixed', 'ordinary']
@@ -146,44 +148,56 @@ describe('monthPlan', () => {
   // The marks of the fixture: good on 1, 5, 8, 12, 15, 19, 20 (best), 22, 26, 29; easy on 4, 11, 18, 25.
   const month = makeMonth('2026-12')
 
-  it('names the best day still to come, and a weekday beside it when it falls on a weekend', () => {
-    expect(monthPlan(month, '2026-12-11', 'en')).toBe(
-      'Save the big thing for Sunday the 20th, or Tuesday the 15th if it has to be a weekday.'
-    )
-    // The 15th is over.
-    expect(monthPlan(month, '2026-12-16', 'en')).toBe(
-      'Save the big thing for Sunday the 20th, or Tuesday the 22nd if it has to be a weekday.'
-    )
+  it('names the best day still to come by its own name, with the line that day has', () => {
+    const plan = (iso: string, m = month) => monthPlan(m, iso, 'en').split('. ')[0]
+    expect(plan('2026-12-11')).toBe('Sunday the 20th is your best day.')
     // The best day is over: the next highest, and never a day that is gone.
-    expect(monthPlan(month, '2026-12-21', 'en')).toBe(
-      'Save the big thing for Saturday the 26th, or Tuesday the 22nd if it has to be a weekday.'
+    expect(plan('2026-12-21')).toBe('Saturday the 26th is a good day.')
+    expect(plan('2026-12-20')).toBe('Today is your best day.')
+    // Today is good and another good day is left: today's card says it already, so the line names the other.
+    expect(plan('2026-12-22')).toBe('Saturday the 26th is a good day.')
+    expect(monthPlan(month, '2026-12-29', 'ko')).toBe('오늘은 좋은 날이에요.')
+    const acts = makeMonth('2026-12', { acts: true })
+    // The best day itself: its name, never the line of the card above once more.
+    expect(plan('2026-12-20', acts)).toBe('Today is your best day to ask for help.')
+    expect(monthPlan(acts, '2026-12-11', 'en')).toBe(
+      'Sunday the 20th is your best day to ask for help: ask for the big favor (day 20).'
     )
-    expect(monthPlan({ ...month, best: 15 }, '2026-12-11', 'en')).toBe(
-      'Save the big thing for Tuesday the 15th.'
+    // The month line, the window and the shared text name one and the same thing.
+    const best = acts.days[19]
+    expect(dayTitle(best, 'en')).toBe('Best day to ask for help')
+    expect(monthPlan(acts, '2026-12-11', 'en').toLowerCase()).toContain(
+      dayTitle(best, 'en').toLowerCase()
     )
+    expect(monthShareText(acts, '2026-12-11', 'en').toLowerCase()).toContain(
+      dayTitle(best, 'en').toLowerCase()
+    )
+    expect(dayTitle(acts.days[3], 'en')).toBe('Take it easy')
   })
 
-  it('says "today" when the best day still to come is today', () => {
-    expect(monthPlan(month, '2026-12-20', 'en')).toBe(
-      'Today is the day for the big thing, or Tuesday the 22nd if it has to be a weekday.'
-    )
-    expect(monthPlan(month, '2026-12-29', 'en')).toBe('Today is the day for the big thing.')
-    expect(monthPlan(month, '2026-12-29', 'ko')).toBe('큰일은 오늘 하세요.')
-  })
-
-  it('names the longest run of slow days, never a single one', () => {
-    const easy = (...ds: number[]): PlainMonth => ({
+  it('the slow days are the run with the fewest points, never a single day', () => {
+    const easy = (days: Record<number, number>): PlainMonth => ({
       ...month,
-      days: month.days.map((d) => (ds.includes(d.d) ? { ...d, k: 'easy' } : d)),
+      days: month.days.map((d) => ({
+        ...d,
+        k: days[d.d] !== undefined ? 'easy' : d.k === 'easy' ? 'mixed' : d.k,
+        score: days[d.d] ?? d.score,
+      })),
     })
-    expect(monthPlan(easy(13, 14), '2026-12-11', 'en')).toContain(
-      'The slowest stretch is the 13th and the 14th.'
+    const slow = (days: Record<number, number>, iso = '2026-12-11') =>
+      monthPlan(easy(days), iso, 'en').split('. ')[1]
+    expect(slow({ 13: 30, 14: 30 })).toBe('Take it easy on the 13th and the 14th.')
+    // Three days, but two others were counted lower.
+    expect(slow({ 13: 20, 14: 24, 23: 30, 24: 31, 25: 30 })).toBe(
+      'Take it easy on the 13th and the 14th.'
     )
-    expect(monthPlan(easy(13, 14, 24, 23), '2026-12-11', 'en')).toContain(
-      'The slowest stretch is the 23rd to the 25th.'
+    // Two alike: the longer one.
+    expect(slow({ 13: 30, 14: 30, 23: 30, 24: 30, 25: 30 })).toBe(
+      'Take it easy from the 23rd to the 25th.'
     )
-    // Over: only what is still to come counts.
-    expect(monthPlan(easy(13, 14), '2026-12-14', 'en')).not.toContain('slowest')
+    // Over: only what is still to come counts. One day alone is no stretch.
+    expect(slow({ 13: 20, 14: 20 }, '2026-12-14')).toBeUndefined()
+    expect(slow({ 17: 5 })).toBeUndefined()
   })
 
   it('turns to the next month when this one has no good day left', () => {
@@ -194,7 +208,7 @@ describe('monthPlan', () => {
     expect(monthAhead(month, undefined, '2026-12-30')).toBe(month)
     expect(monthAhead(month, jan, '2027-01-02')).toBe(month)
     expect(monthPlan(jan, '2026-12-30', 'en', true)).toBe(
-      'In January, save the big thing for Wednesday the 20th.'
+      'In January, Wednesday the 20th is your best day.'
     )
   })
 })

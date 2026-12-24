@@ -295,27 +295,19 @@ describe('month grid', () => {
     expect(screen.queryByRole('img', { name: /^What set/ })).toBeNull()
   })
 
-  it('shows the time-unknown note as one line and a closed fold, only when the time is unknown', () => {
+  it('without a birth time: said above the month (monthKey), and what is left out stands under How this calendar works', () => {
+    const LEFT_OUT = 'What needs the exact clock is left out'
     const { unmount } = render(<FortuneCalendar model={makeModel()} />)
-    expect(screen.queryByText('No birth time? Your calendar still works.')).toBeNull()
+    expect(document.body.textContent).not.toContain(LEFT_OUT)
     unmount()
-    const r = render(<FortuneCalendar model={makeModel({ timeUnknown: true })} />)
-    expect(screen.getByText('No birth time? Your calendar still works.')).toBeTruthy()
-    const add = screen.getByRole('link', { name: 'Add your birth time' })
-    // Not '/profile': a guest would meet a sign-in wall there (editBirth.test.tsx opens the window).
-    expect(add.getAttribute('href')).toBe('/?openBirth=1')
-    const more = screen.getByText('What it leaves out').closest('details')!
-    expect(more.open).toBe(false)
-    expect(more.textContent).toContain('We read each day from your birth date and place')
-    expect(document.body.textContent).not.toMatch(/depends on your birth hour, so treat/)
+    render(<FortuneCalendar model={makeModel({ timeUnknown: true })} />)
+    const how = screen.getByText(ui('howCalendar', 'en')).closest('details')!
+    expect(how.open).toBe(false)
+    expect(how.textContent).toContain(LEFT_OUT)
+    expect(how.textContent).toContain('the best day can be another one')
+    expect(document.body.textContent!.split(LEFT_OUT)).toHaveLength(2)
     expect(document.querySelector(`.${styles.root}`)!.textContent).toContain(
       'Your good days, read from your birth date by Korean and Western astrology.'
-    )
-    r.unmount()
-    // The helpful element changes with the birth hour: say the marks are a rough guide.
-    render(<FortuneCalendar model={makeModel({ timeUnknown: true, balanceStable: false })} />)
-    expect(screen.getByText('What it leaves out').closest('details')!.textContent).toContain(
-      "Your chart's balance depends on your birth hour, so treat the marks as a rough guide"
     )
   })
 })
@@ -345,7 +337,7 @@ describe('header', () => {
     const { unmount } = render(<FortuneCalendar model={makeModel({ months: acts })} />)
     expect(document.querySelector(`.${styles.lede}`)!.textContent).toBe(KEY.who!.text)
     expect(document.querySelector(`.${styles.mnote}`)!.textContent).toBe(
-      'Save the big thing for Sunday the 20th, or Tuesday the 15th if it has to be a weekday. Tap a day to see why.'
+      'Sunday the 20th is your best day to ask for help: ask for the big favor (day 20). Tap a day to see why.'
     )
     unmount()
     // Somebody else's birthday: the example keeps its own words.
@@ -361,7 +353,7 @@ describe('header', () => {
     expect([...box.querySelectorAll('dl > div')].map((r) => r.textContent)).toEqual([
       'FamilyDogbirth year',
       'WorkRabbitbirth month',
-      'Close peopleRoosterbirth day',
+      'LoveRoosterbirth day',
       'ProjectsGoatbirth hour',
     ])
     expect(box.textContent).toContain('Your two helper animals are the Pig and the Rooster.')
@@ -390,26 +382,24 @@ describe('header', () => {
     expect(screen.queryByTestId('your-signs')).toBeNull()
   })
 
-  it('asks for the birth time in the first line when the birth day is not sure', () => {
+  it('without a birth time the honest sentence and the link stand above the month', () => {
     const month = {
       ...makeMonth('2026-12', { acts: true }),
       key: {
         ...KEY,
-        who: {
-          text: 'You were born on a Fire or an Earth day.',
-          ask: 'Add your birth time',
-          rest: 'to know.',
-        },
+        who: { text: 'No birth time: even the best day may change.' },
       },
     }
     render(<FortuneCalendar model={makeModel({ timeUnknown: true, months: [month] })} />)
     const lede = document.querySelector(`.${styles.lede}`)!
-    expect(lede.textContent).toBe(
-      'You were born on a Fire or an Earth day. Add your birth time to know.'
-    )
-    expect(lede.querySelector('a')!.getAttribute('href')).toBe('/?openBirth=1')
+    expect(lede.textContent).toBe('No birth time: even the best day may change.')
+    // One link opens the birthday: it asks for the time instead of saying 'Change'.
+    const link = screen.getByRole('link', { name: 'Add time of birth' })
+    expect(link.textContent).toBe('Add time')
+    expect(link.getAttribute('href')).toBe('/?openBirth=1')
+    expect(screen.queryByRole('link', { name: 'Change your birth details' })).toBeNull()
     expect(document.querySelector(`.${styles.mnote}`)!.textContent).toBe(
-      'Save the big thing for Sunday the 20th, or Tuesday the 15th if it has to be a weekday. Tap a day to see why.'
+      'Sunday the 20th is your best day to ask for help: ask for the big favor (day 20). Tap a day to see why.'
     )
   })
 
@@ -800,7 +790,6 @@ describe('day sheet (mobile)', () => {
         'Tip',
         'Add this day to my calendar',
         'Ask about this day',
-        'A reading is a tendency, not a promise.',
         'How the calendar decides',
       ].map((s) => text.indexOf(s))
       expect(
@@ -827,10 +816,8 @@ describe('day sheet (mobile)', () => {
     openFold()
     const card = dialog().querySelector<HTMLElement>('[data-evidence]')!
     const c = within(card)
-    expect(card.querySelector(`.${styles.sumUp}`)!.textContent).toBe(
-      // 엔진 'More lifted the day than pulled it down.' 의 화면 풀이(뜻은 같다).
-      'More lifted the day than slowed it.'
-    )
+    // The "Why:" has said once how the reasons add up.
+    expect(card.textContent).not.toMatch(/More (?:lifted|pulled)|can swing/)
     expect(c.getByText('Korean astrology (saju)')).toBeTruthy()
     expect(c.getByText('Western astrology')).toBeTruthy()
     const rows = [...card.querySelectorAll('li')].map((li) => [
@@ -925,7 +912,7 @@ describe('day sheet (mobile)', () => {
     await flushFrames()
     openFold()
     expect(fold().textContent).toContain(
-      'Best hours: 7:30 am – 11:30 am (Seoul time). Hours have an element too, and it changes from day to day. On this day these are Water hours, and Water suits you.'
+      'Best hours: 7:30 am – 11:30 am (Seoul time). On this day these are Water hours, and Water suits you.'
     )
     fireEvent.click(cell('2026-12-09'))
     await flushFrames()
@@ -1378,7 +1365,7 @@ describe('month action row (own calendar only)', () => {
     const add = within(row).getByRole('button', { name: "Add December's good days to my calendar" })
     expect(add.getAttribute('data-add')).toBe('month')
     expect(row.textContent).toContain(
-      'It sends your marks and these words: “Sunday, December 20 is my day to ask for the big favor. What’s yours for?” Not your name or birthday.'
+      'It sends your marks and these words: “Sunday, December 20 is my best day to ask for help. What’s yours for?” Not your name or birthday.'
     )
   })
 
@@ -1434,11 +1421,11 @@ describe('month action row (own calendar only)', () => {
     render(<FortuneCalendar model={model} />)
     expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy()
     expect(document.querySelector(`.${styles.mnote}`)!.textContent).toMatch(
-      /^In January, save the big thing for Wednesday the 20th\./
+      /^In January, Wednesday the 20th is your best day to ask for help: /
     )
     const row = document.querySelector<HTMLElement>(`.${styles.monthActions}`)!
     expect(within(row).getByRole('button', { name: 'Share my January' })).toBeTruthy()
-    expect(row.textContent).toContain('“Wednesday, January 20 is my day to ask for the big favor.')
+    expect(row.textContent).toContain('“Wednesday, January 20 is my best day to ask for help.')
     fireEvent.click(within(row).getByRole('button', { name: /^Add January/ }))
     const ics = await readBlob((createObjectURL.mock.calls[0] as unknown as [Blob])[0])
     const got = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{8})/g)].map((x) => x[1])

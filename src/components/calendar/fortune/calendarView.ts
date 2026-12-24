@@ -9,8 +9,6 @@ import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { longestSpan } from '@/lib/calendar-engine/plain/hourSpan'
 import {
   addDays,
-  diffDays,
-  dowOf,
   drawnState,
   drawnTitle,
   say,
@@ -124,9 +122,9 @@ export function shortHours(hours: string | null, locale: AppLocale): string | nu
   return `${clock(s.from)}${same ? '' : half12(s.from)}–${clock(s.to)}${half12(s.to)}`
 }
 
-/** 'Good day' · 'A day for friends': the name a day carries over its line. The key alone says 'No mark'. */
+/** 'Good day for family' · 'A day for friends' · 'Take it easy': the name a day carries over its line. */
 export const dayTitle = (d: PlainDay, locale: AppLocale): string =>
-  (drawnState(d.k) === 'none' && d.acts?.title) || drawnTitle(d.k, locale)
+  d.acts?.title ?? drawnTitle(d.k, locale)
 
 /** The good days of a month that are still to come. */
 export const goodsLeft = (m: PlainMonth, todayIso: string): PlainDay[] =>
@@ -146,8 +144,9 @@ export function monthAhead(
 }
 
 /**
- * The plan of a month: its best day still to come, a weekday beside it when that is a Saturday or a Sunday
- * (a raise, a bank and a landlord wait until Monday), and the longest run of days to take it easy.
+ * The plan of a month: its best day still to come with the very line that day has (today's line stands on
+ * the card above, so it is not said twice), and the run of days to
+ * take it easy on which the fewest points were counted (of two alike, the longer one).
  */
 export function monthPlan(
   m: PlainMonth,
@@ -156,22 +155,30 @@ export function monthPlan(
   named = false
 ): string {
   const left = goodsLeft(m, todayIso).sort((a, b) => b.score - a.score)
-  const best = left.find((d) => d.d === m.best) ?? left[0]
-  const weekend = (d: PlainDay) => [0, 6].includes(dowOf(d.iso))
-  const weekday = best && weekend(best) ? left.find((d) => !weekend(d)) : undefined
-  let rest: [string, string] | undefined
-  let from: PlainDay | null = null
+  // Today's card stands right above the month: only the best day of all is worth naming there again.
+  const best = left.find((d) => d.d === m.best) ?? left.find((d) => d.iso !== todayIso) ?? left[0]
+  const runs: PlainDay[][] = []
   for (const d of m.days) {
-    if (d.k !== 'easy' || d.iso < todayIso) {
-      from = null
-      continue
-    }
-    from ??= d
-    if (d.d > from.d && (!rest || d.d - from.d > diffDays(rest[0], rest[1])))
-      rest = [from.iso, d.iso]
+    if (d.k !== 'easy' || d.iso < todayIso) continue
+    const run = runs.at(-1)
+    if (run && d.d - (run.at(-1)?.d ?? 0) === 1) run.push(d)
+    else runs.push([d])
   }
+  const mean = (run: PlainDay[]) => run.reduce((n, d) => n + d.score, 0) / run.length
+  const slow = runs
+    .filter((run) => run.length > 1)
+    .sort((a, b) => mean(a) - mean(b) || b.length - a.length)[0]
   return say.monthPlan(
-    { best: best?.iso, today: best?.iso === todayIso, weekday: weekday?.iso, rest },
+    {
+      best: best && {
+        iso: best.iso,
+        title: best.acts?.title,
+        line: best.iso === todayIso ? undefined : best.acts?.do?.text,
+        top: best.k === 'best',
+        today: best.iso === todayIso,
+      },
+      rest: slow && [slow[0].iso, slow[slow.length - 1].iso],
+    },
     named ? m.name : null,
     locale
   )

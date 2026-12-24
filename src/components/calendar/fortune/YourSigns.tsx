@@ -17,6 +17,12 @@ import styles from './FortuneCalendar.module.css'
 
 export function YourSigns({ monthKey: k, locale: L }: { monthKey: MonthKey; locale: AppLocale }) {
   if (k.signs.length === 0) return null
+  const notes = [
+    k.year,
+    k.helpers.length === 2 && say.helperAnimals(k.helpers, L),
+    k.west && say.westSigns(k.west, L),
+    k.turn,
+  ].filter((s): s is string => !!s)
   return (
     <section className={styles.signs} aria-labelledby="fc-signs" data-testid="your-signs">
       <h2 id="fc-signs">{say.signsTitle(k.signs.length, L)}</h2>
@@ -36,13 +42,7 @@ export function YourSigns({ monthKey: k, locale: L }: { monthKey: MonthKey; loca
           )
         })}
       </dl>
-      <p>
-        {k.year && `${k.year} `}
-        {ui('signsHow', L)}
-        {k.helpers.length === 2 && ` ${say.helperAnimals(k.helpers, L)}`}
-        {k.west && ` ${say.westSigns(k.west, L)}`}
-        {k.turn && ` ${k.turn}`}
-      </p>
+      {notes.length > 0 && <p>{notes.join(' ')}</p>}
     </section>
   )
 }

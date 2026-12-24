@@ -113,7 +113,7 @@ describe('a visitor corrects the birthday on the calendar', () => {
 
   it('adds the birth time without an account, with the time box ready to type in', async () => {
     openOwn({ birthTime: '00:00', birthTimeUnknown: true })
-    const add = screen.getByRole('link', { name: 'Add your birth time' })
+    const add = screen.getByRole('link', { name: 'Add time of birth' })
     expect(add.getAttribute('href')).toBe('/?openBirth=1')
     fireEvent.click(add)
     const box = await birthDialog()

@@ -11,9 +11,9 @@
  * day'(owner T3, 처음엔 닫힘 — 열면 calendar.why_open).
  * acts 가 없는 날(옛 캐시 행): 한 줄 → 'Why:' → Good for · Try not to 첫 줄씩.
  *
- * 접힘 안: Good for / Try not to 나머지와 Tip(acts 가 없는 날만) → 'Reasons in detail'(판정 문장, 사주 ·
- * 서양 점성 근거 줄) → 'Hours and dates'(좋은 날의 시간과 그 까닭 · 달 · 공휴일 · 절기, 있을 때만) →
- * 내 캘린더에 넣기 · 이날 물어보기 → 약속 아님 → 달력이 정하는 방식.
+ * 접힘 안: Good for / Try not to 나머지와 Tip(acts 가 없는 날만) → 'Reasons in detail'(사주 · 서양 점성
+ * 근거 줄) → 'Hours and dates'(좋은 날의 시간과 그 까닭 · 달 · 공휴일 · 절기, 있을 때만) →
+ * 내 캘린더에 넣기 · 이날 물어보기 → 달력이 정하는 방식.
  *
  * 보이는 EN 문장은 화면 풀이(gloss — 뜻은 같고 말만 쉽게)를 거친다. KO 는 그대로. 판정 · 표시는 엔진
  * 종류에서만, .ics · 상담사 넘김은 엔진 문장 그대로(여기서 풀지 않는다).
@@ -412,7 +412,6 @@ export function DayRead(props: DayReadProps) {
               </div>
             )}
             <p className={styles.askcap}>{props.askCaption}</p>
-            <p className={styles.fine}>{ui('promise', L)}</p>
             <p className={styles.small}>
               <a href="/calendar/how">{ui('howDecides', L)}</a>
             </p>

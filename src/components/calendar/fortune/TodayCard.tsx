@@ -91,7 +91,7 @@ export function TodayCard({
           <DateChip day={day} isToday locale={L} />
           <span>
             <span className={styles.vline}>
-              <span className={cx(styles.verdict, mark === 'none' && styles.theme)}>{title}</span>
+              <span className={styles.verdict}>{title}</span>
               <MarkIcon mark={mark} className={cx(styles.ic, styles.vicon, iconClass(mark))} />
             </span>
             <DayNote

@@ -198,7 +198,7 @@
 }
 
 .thead > .chev {
-  margin: 0 -4px 0 auto;
+  margin: 0 -8px 0 auto;
 }
 
 .vline {
@@ -215,9 +215,21 @@
   letter-spacing: -0.01em;
 }
 
-/* 'A day to keep a promise' on one line of the Today card. */
-.todayCard .theme {
-  font-size: 1.28rem;
+/* 'Good day to keep a promise' and its mark on one line of the Today card, 390 px wide. */
+.todayCard .verdict {
+  font-size: 1.18rem;
+  letter-spacing: -0.015em;
+}
+
+/* The arrow has room of its own around it. */
+.todayCard .vline {
+  gap: 6px;
+  margin-right: -8px;
+}
+
+.todayCard .vicon {
+  width: 20px;
+  height: 20px;
 }
 
 .vicon {
@@ -605,20 +617,6 @@
   color: var(--site-ink-3);
 }
 
-.tu {
-  margin-top: var(--site-gap-3);
-  color: var(--site-ink-2);
-}
-
-.tuLine {
-  margin: 0;
-}
-
-.tuLine b {
-  color: var(--site-ink);
-  font-weight: 600;
-}
-
 /* A link in a line of words. The place to tap is higher than the words. */
 .addtime,
 .footBtn,
@@ -636,10 +634,6 @@
 
 .footBtn {
   --room: 11px 0;
-}
-
-.tuMore {
-  margin-top: var(--site-gap-3);
 }
 
 .foot {
@@ -852,10 +846,6 @@
   font-weight: 600;
 }
 
-.sumUp {
-  color: var(--site-ink);
-}
-
 .reasons {
   display: grid;
   gap: 10px;
@@ -904,8 +894,7 @@
   margin-top: var(--site-gap-3);
 }
 
-.mbody .askcap,
-.mbody .fine {
+.mbody .askcap {
   margin: var(--site-gap-3) 0 0;
   color: var(--site-ink-3);
 }

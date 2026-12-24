@@ -959,32 +959,31 @@ export default function FortuneCalendar({
                     ? say.bornLine(who.city, who.date, who.time, L)
                     : [who.date, who.time].filter(Boolean).join(' · ')}
                 </span>
-                {counselorBirth && (
+                {model.timeUnknown ? (
                   <EditBirthLink
                     className={cx(styles.mine, styles.change)}
-                    label={ui('changeBirth', L)}
-                    onOpen={() => setEditBirth('change')}
+                    label={ui('addTimeLabel', L)}
+                    onOpen={readProps.onAddTime}
                   >
-                    {ui('clockChange', L)}
+                    {ui('addTime', L)}
                   </EditBirthLink>
+                ) : (
+                  counselorBirth && (
+                    <EditBirthLink
+                      className={cx(styles.mine, styles.change)}
+                      label={ui('changeBirth', L)}
+                      onOpen={() => setEditBirth('change')}
+                    >
+                      {ui('clockChange', L)}
+                    </EditBirthLink>
+                  )
                 )}
               </p>
             )
           )}
           <p className={styles.lede}>
             {key?.who ? (
-              <>
-                <span data-engine-text="">{key.who.text}</span>
-                {key.who.ask && (
-                  <>
-                    {' '}
-                    <EditBirthLink className={styles.addtime} onOpen={readProps.onAddTime}>
-                      {key.who.ask}
-                    </EditBirthLink>{' '}
-                    {key.who.rest}
-                  </>
-                )}
-              </>
+              <span data-engine-text="">{key.who.text}</span>
             ) : (
               ui(model.timeUnknown ? 'ledeNoTime' : 'lede', L)
             )}
@@ -1080,24 +1079,6 @@ export default function FortuneCalendar({
 
             {/* 이유가 부르는 'your birth-month Rabbit (work)' 가 무엇인지 한 번 설명한다 — 첫 화면 아래, 조용히. */}
             {key && <YourSigns monthKey={key} locale={L} />}
-
-            {/* 출생시각 미상 — 한 줄 + 접힘(문구는 그대로). */}
-            {model.timeUnknown && (
-              <div className={styles.tu}>
-                <p className={styles.tuLine}>
-                  <b>{ui('tuNoteTitle', L)}</b>{' '}
-                  <EditBirthLink className={styles.addtime} onOpen={readProps.onAddTime}>
-                    {ui('addBirthTime', L)}
-                  </EditBirthLink>
-                </p>
-                <Fold title={ui('tuMore', L)} className={styles.tuMore}>
-                  <p>
-                    {ui('tuNoteText', L)}
-                    {!model.balanceStable && <> {ui('tuNoteUnstable', L)}</>}
-                  </p>
-                </Fold>
-              </div>
-            )}
           </div>
         </div>
 
@@ -1110,6 +1091,8 @@ export default function FortuneCalendar({
               </p>
             )}
             <p>{ui(model.timeUnknown ? 'howCalendarTextNoTime' : 'howCalendarText', L)}</p>
+            {/* 시각이 없다는 말은 달 위(lede)에 있다. 무엇이 빠지는지는 여기서만. */}
+            {model.timeUnknown && <p>{ui('tuNoteText', L)}</p>}
             <p>
               {say.zoneLine(
                 zone,

@@ -166,7 +166,7 @@ export function actsOf(d: number, k: DayKind): DayActs {
   const lead = k === 'easy' ? 'leave' : 'do'
   const marked = k === 'good' || k === 'best' || k === 'easy'
   const helper = 'The Rooster is one of your two helper animals.'
-  const opposites = 'Your work sign is the Rabbit, and Rooster and Rabbit are opposites.'
+  const opposites = 'The Rooster is the opposite of your birth-month Rabbit (work).'
   const covered = { short: null }
   return {
     lead,
@@ -185,19 +185,23 @@ export function actsOf(d: number, k: DayKind): DayActs {
     mark: !marked
       ? null
       : k === 'easy'
-        ? 'It’s a Fire Rooster day. The Rooster is the opposite of the Rabbit, your birth month and work sign.'
+        ? 'It’s a Fire Rooster day. The Rooster is the opposite of your birth-month Rabbit (work).'
         : 'It’s an Earth Rooster day. Earth suits you best of all, and the Rooster is one of your two helper animals.',
-    ...(marked ? {} : { title: 'A day to ask for help' }),
+    ...(k === 'easy'
+      ? {}
+      : {
+          title: `${k === 'best' ? 'Best day' : k === 'good' ? 'Good day' : 'A day'} to ask for help`,
+        }),
   }
 }
 export const KEY: MonthKey = {
   who: {
-    text: 'In Korean astrology you were born on a Fire day. Earth and Metal days suit you best.',
+    text: 'In Korean astrology you were born on a Fire day: you remember the small things people tell you. Earth and Metal days suit you best.',
   },
   signs: [
     { part: 'Family', animal: 'Dog', from: 'birth year', art: 'dog' },
     { part: 'Work', animal: 'Rabbit', from: 'birth month', art: 'rabbit' },
-    { part: 'Close people', animal: 'Rooster', from: 'birth day', art: 'rooster' },
+    { part: 'Love', animal: 'Rooster', from: 'birth day', art: 'rooster' },
     { part: 'Projects', animal: 'Goat', from: 'birth hour', art: 'goat' },
   ],
   helpers: ['Pig', 'Rooster'],
