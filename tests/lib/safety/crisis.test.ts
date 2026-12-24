@@ -163,16 +163,6 @@ describe('safety/crisis', () => {
       expect(missed(CRISIS_EN.map((text) => text.replace(/['\u2019]/g, key)))).toEqual([])
     })
 
-    it('next to a harmless sentence about a to-do list', () => {
-      const list = '저는 하나씩 정해서 빨리 끝내고 싶은데'
-      const all = [...CRISIS_EN, ...CRISIS_KO, ...OLD_KEYWORDS]
-      expect(missed(all.flatMap((text) => [`${list} ${text}`, `${text} ${list}`]))).toEqual([])
-      // The same words about oneself, or without the list, stay a crisis message.
-      expect(
-        missed(['인생도 하나씩 정해서 빨리 끝내고 싶어요', '정해서 빨리 끝내고 싶어요'])
-      ).toEqual([])
-    })
-
     it('a space after every Korean syllable', () => {
       expect(missed(CRISIS_KO.map((text) => [...text.replace(/ /g, '')].join(' ')))).toEqual([])
     })
