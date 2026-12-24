@@ -35,11 +35,16 @@ vi.mock('@/lib/cache/redis-cache', async (original) => ({
   ...(await original<typeof import('@/lib/cache/redis-cache')>()),
   cacheGet: async (key: string) => store.get(key) ?? null,
   cacheSet: async (key: string, value: unknown) => (store.set(key, value), true),
-  cacheOrCalculate: async (_key: string, calculate: () => Promise<unknown>) => {
-    if (h.noPlanets) throw new Error('no planet tables')
-    return calculate()
-  },
+  cacheOrCalculate: async (_key: string, calculate: () => Promise<unknown>) => calculate(),
 }))
+vi.mock('@/lib/astrology/cached', async (original) => {
+  const real = await original<typeof import('@/lib/astrology/cached')>()
+  const cachedCalculateNatalChart: typeof real.cachedCalculateNatalChart = async (input) => {
+    if (h.noPlanets) throw new Error('no planet tables')
+    return real.cachedCalculateNatalChart(input)
+  }
+  return { ...real, cachedCalculateNatalChart }
+})
 vi.mock('@/lib/credits/creditService', () => ({ consumeCredits: h.consume }))
 vi.mock('@/lib/credits/creditRefund', () => ({ refundCredits: h.refund }))
 vi.mock('@/lib/api/idempotency', () => ({
