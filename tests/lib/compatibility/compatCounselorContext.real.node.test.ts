@@ -22,8 +22,6 @@
  * @vitest-environment node
  */
 import { it, expect, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
@@ -33,7 +31,6 @@ const { compatibilityCounselorRequestSchema } = await import('@/lib/api/zodValid
 const { resolveCounselorSources } = await import('@/lib/destiny/counselorRequest')
 const { buildPersonSeed } = await import('@/app/api/compatibility/counselor/routeSupport')
 const { buildCompatCounselorContext } = await import('@/lib/compatibility/compatCounselorContext')
-const { voiceNamingLines } = await import('@/lib/prompts/counselorVoice')
 const { buildCompatibilityCounselorPrompt } =
   await import('@/lib/prompts/compatibilityCounselorPrompt')
 
@@ -172,11 +169,18 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     const pair = { userTimezone: 'America/New_York', persons: [early, P1.persons[1]] }
     const now = new Date('2026-12-26T17:00:00Z')
     const en = await build(pair, 'en', now)
+    // 12월 하순엔 머리줄이 '올해'가 어느 해인지도 말한다(12월 초의 머리줄엔 없다 — 아래 P2).
+    expect(en.timing.split('\n')[0]).toMatch(
+      /; today 2026-12-26; late December: "this year" in a question usually means the coming one\) ==$/
+    )
     expect(en.timing).toContain(
       'daeun: A 21~30 乙未 from around 2016-12-03 · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; it already counts in part) | B '
     )
     expect(en.stable).toMatch(/^A 31~40 2026-12-03~2036-12-02 丙申 /m)
     const ko = await build(pair, 'ko', now)
+    expect(ko.timing.split('\n')[0]).toMatch(
+      /; 오늘 2026-12-26; 연말: 질문의 '올해'는 대개 다가오는 해\) ==$/
+    )
     expect(ko.timing).toContain(
       '다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 대운도 함께 봄) | B '
     )
@@ -270,85 +274,14 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     }
   })
 
-  it('label parity: block labels the prompt names (en/ko) exist in the context', async () => {
-    const ctxEn = (await build(P1)).cachedUserContext + (await build(P2)).cachedUserContext
-    const ctxKo =
-      (await build(P1, 'ko')).cachedUserContext + (await build(P2, 'ko')).cachedUserContext
-    // 데이터가 있을 때만 나오는 블록 — 포매터 소스에 그 라벨이 있으면 된다.
-    const formatterSrc = readFileSync(
-      join(process.cwd(), 'src/lib/compatibility/sajuSynastryFormatter.ts'),
-      'utf8'
-    )
-    const conditional: Record<string, string> = {
-      '[CRITICAL · hidden-stems': '[CRITICAL · hidden-stems',
-      '[핵심 · 지장간': '[CRITICAL · 지장간',
-    }
-    // 프롬프트가 '쓰지 말라'고 든 압축 표기 — 블록 라벨이 아니다. 호출자 줄은 컨텍스트가 아니라 매 턴
-    // 질문 앞에 붙는다(라우트 callerLine).
-    const notLabels = new Set(['[본궁]', '[손상]', '[Caller]', '[호출자(질문자)]'])
-    // 말투 예시의 [ ]는 자료로 채우는 자리다 — 블록 라벨이 아니다.
-    const examples = new Set(
-      (['ko', 'en'] as const).flatMap((lang) => voiceNamingLines('couple', 'both', lang))
-    )
-    const check = (prompt: string, ctx: string, re: RegExp) => {
-      const rules = prompt
-        .split('\n')
-        .filter((line) => !examples.has(line.replace(/^- /, '')))
-        .join('\n')
-      const labels = [...new Set(rules.match(re) ?? [])].filter(
-        (l) => !notLabels.has(l) && !l.startsWith('["')
-      )
-      expect(labels.length).toBeGreaterThan(5)
-      for (const l of labels) {
-        const prefix = l.replace(/ ==$|\]$/, '')
-        const cond = Object.keys(conditional).find((k) => prefix.startsWith(k))
-        if (cond) expect(formatterSrc, l).toContain(conditional[cond])
-        else expect(ctx, `prompt label ${l}`).toContain(prefix)
-      }
-      return labels
-    }
-    for (const sources of [{ saju: true, astro: true }] as const) {
-      const en = check(
-        buildCompatibilityCounselorPrompt('en', sources),
-        ctxEn,
-        /\[[A-Z][^\]\n"]{0,60}\]|== [^=\n]+ ==/g
-      )
-      expect(en).toEqual(
-        expect.arrayContaining([
-          '== Reading (decided in code) ==',
-          '[VERDICT]',
-          '[TOP BONDS]',
-          '[TOP FRICTIONS]',
-          '[BOTH SYSTEMS AGREE ON]',
-          '== COUPLE YEARS ==',
-          '== COUPLE MONTHS ==',
-          '== Timing ==',
-          '[Meta]',
-          '[C]',
-          '[MINOR]',
-          '[Personal sinsal (self)]',
-        ])
-      )
-      const ko = check(
-        buildCompatibilityCounselorPrompt('ko', sources),
-        ctxKo,
-        /\[[^\]\n"]{1,40}\]|== [^=\n]+ ==/g
-      )
-      expect(ko).toEqual(
-        expect.arrayContaining([
-          '== 판정 (코드가 내림) ==',
-          '[총평]',
-          '[통하는 점 상위 3 · 무게 순]',
-          '[마찰 상위 3 · 무게 순]',
-          '[두 체계가 같은 말]',
-          '== 커플 해마다 ==',
-          '== 커플 달마다 ==',
-          '== 시기 ==',
-          '[메타]',
-          '[합성]',
-          '[개별 신살 (본인)]',
-        ])
-      )
+  it('label parity: every block label the prompt names (en/ko) exists in the context', async () => {
+    for (const lang of ['en', 'ko'] as const) {
+      const ctx =
+        (await build(P1, lang)).cachedUserContext + (await build(P2, lang)).cachedUserContext
+      const prompt = buildCompatibilityCounselorPrompt(lang, { saju: true, astro: true })
+      const labels = (prompt.match(/\[[^\]\n"]{1,40}\]|== [^=\n]+ ==/g) ?? []) as string[]
+      expect(labels).toEqual([lang === 'ko' ? '[총평]' : '[VERDICT]'])
+      for (const l of labels) expect(ctx, `prompt label ${l}`).toContain(l)
     }
   })
 })

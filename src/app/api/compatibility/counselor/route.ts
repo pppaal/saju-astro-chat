@@ -474,13 +474,13 @@ export async function POST(req: NextRequest) {
     // 이 cached prefix 안에 들어가서 (a) 유저 간 prompt-cache 공유 불가,
     // (b) 이름 변경시 다음 세션 캐시 무효화. 이제 휘발성 userPrompt
     // prefix 라 차트 데이터만으로 캐시 안정.
-    // 이름만 알린다 — 예전 "'Hi 이름,'으로 부르라"는 줄이 매 턴 같은 인사로 열게 했다. 어떻게 부르는지는
-    // 시스템 프롬프트의 '모양과 길이'가 말한다(묻는 사람은 '…님'/you, 상대는 이름).
+    // 누가 묻는지와 어떻게 부르는지는 이 줄이 다 말한다(시스템 프롬프트에는 없다). 인사로 열라는 줄은
+    // 두지 않는다 — 예전에 매 턴 같은 인사로 열게 했다.
     const callerName = await getUserDisplayName(context.userId)
     const callerLine = callerName
       ? lang === 'ko'
-        ? `[호출자(질문자)] ${callerName} — 묻는 사람의 이름이에요. 인사로 열지 않아요.\n\n`
-        : `[Caller] ${callerName} — the asker's name. Never open with "Hi".\n\n`
+        ? `[호출자(질문자)] ${callerName} — 묻는 사람이에요. 둘 중 한 사람이면 그 사람에게 말하고 상대는 이름으로 불러요. 인사로 열지 않아요.\n\n`
+        : `[Caller] ${callerName} — the asker. If they are one of the two, that person is "you" and the other goes by name. Never open with "Hi".\n\n`
       : ''
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
     // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.

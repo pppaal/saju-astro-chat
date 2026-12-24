@@ -277,9 +277,7 @@ describe('compatCodeVerdict (saju side)', () => {
     })
     expect(v.total).toBe(compatVerdictTotal(report.headlineScore, report.band))
     expect(v.verdict).toBe(VERDICT_WORDS[compatVerdictTier(v.total as number)].en)
-    expect(v.frictions[0].text).toMatch(
-      /^Your spouse seats collide \(Ann day 午 \+ Ben day 子 clash\)/
-    )
+    expect(v.frictions[0].text).toMatch(/^Your spouse seats \(Ann day 午 \+ Ben day 子 clash\)/)
     expect(v.bonds.every((b) => b.system === 'saju')).toBe(true)
     // 한 체계만이면 '두 체계가 같은 말' 줄이 없다.
     expect(v.agree).toBeNull()

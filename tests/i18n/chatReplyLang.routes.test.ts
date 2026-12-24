@@ -444,11 +444,8 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
     expect(arg.systemPrompt).not.toContain('English only')
     expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
-    // 영어 사이트의 버튼은 영어 머리말을 보낸다 — KO 프롬프트의 제품 약속이 그 머리말을 보충 카드로 안다
-    // (한국어 사이트가 보낼 한국어 머리말과 함께).
+    // 영어 사이트의 버튼은 영어 머리말을 보낸다 — 그 말이 스스로 무엇인지 밝혀 규칙은 따로 두지 않는다.
     expect(arg.userPrompt).toContain(clarifierLead('en'))
-    expect(arg.systemPrompt).toContain(`"${clarifierLead('en')}**CardName**"`)
-    expect(arg.systemPrompt).toContain(`"${clarifierLead('ko')}**카드명**"`)
   })
 
   it('the clarifier button in an English chat keeps the EN prompt, byte-identical', async () => {

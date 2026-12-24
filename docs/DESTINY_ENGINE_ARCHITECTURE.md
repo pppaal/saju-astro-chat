@@ -27,8 +27,7 @@ separately testable deterministic modules that feed streaming LLM surfaces:
 The deterministic layers own every fact. The LLM only narrates the structured
 context it is handed; it does not compute astrology or saju. One exception by
 owner decision: the destiny counselor gets the computed facts of each period
-without an engine verdict and weighs them itself, in an order the prompt fixes
-(see section 6).
+without an engine verdict and weighs them itself (see section 6).
 
 ## 2. Deterministic calculation
 
@@ -154,8 +153,8 @@ userId, lang): Promise<{ stableContext, dailyContext }>`. Caches both halves
   its role in this chart (balancing / helper / burdening / rival / neither), the
   relations to the natal pillars, and love signs. No good/bad label reaches the
   model; `tests/lib/destiny/counselorNoLabels.test.ts` locks that for every mode
-  and language. The prompt sets the weighing order: balancing element, ten gods,
-  unions and clashes, slow transits.
+  and language. The data legend says what each role and
+  relation means; the counselor weighs them itself.
 - `src/lib/destiny/loveYears.ts` -> `rankLoveYears()` is the one place where code
   still picks: `## LOVE YEARS` ranks the next twelve years by the love signs in
   the year table, so "when will I marry" gets the same years every time.
@@ -193,6 +192,11 @@ astro, lang)` builds the deterministic chart summary text.
   `buildDestinyCounselorPrompt(lang)`.
 - `src/lib/prompts/compatibilityCounselorPrompt.ts` ->
   `buildCompatibilityCounselorPrompt(lang)`.
+- Both speak by one short rule text, `src/lib/prompts/counselorRules.ts` (at most
+  1,500 characters in Korean, 3,000 in English). A fault in an answer is fixed by
+  changing a line, a data label or code, not by adding a rule;
+  `tests/lib/prompts/counselorRules.test.ts` locks the size and the lines that
+  must stay.
 
 ## 8. Service wiring (real routes)
 

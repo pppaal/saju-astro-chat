@@ -149,30 +149,31 @@ const STRENGTH_KO: Record<string, string> = { 강하게: '강함', 또렷이: '�
 
 /**
  * 행성이 두 사람 사이에서 뜻하는 것 — 사람이 하는 일로 적는다(답이 이 말을 그대로 옮기므로 '추진력'
- * 같은 힘의 이름은 쓰지 않는다). plain = 연인이 아닌 두 사람에게 쓰는 말.
+ * 같은 힘의 이름은 쓰지 않는다. '성격 × 감정'은 답에서 "감정이 서로 잘 받아들여요"가 됐다).
+ * plain = 연인이 아닌 두 사람에게 쓰는 말.
  */
 export const PLANET_WORDS: Record<string, Words & { plain?: Words }> = {
-  Sun: { ko: '성격', en: 'character' },
-  Moon: { ko: '감정', en: 'feelings' },
+  Sun: { ko: '평소 행동하는 방식', en: 'usual way of acting' },
+  Moon: { ko: '마음이 편하고 상하는 이유', en: 'need to feel at ease' },
   Mercury: { ko: '말하고 생각하는 방식', en: 'way of talking and thinking' },
   Venus: {
     ko: '애정 표현과 취향',
-    en: 'affection and taste',
-    plain: { ko: '다정함과 취향', en: 'warmth and taste' },
+    en: 'way of showing affection, and taste',
+    plain: { ko: '다정함과 취향', en: 'way of being kind, and taste' },
   },
   Mars: {
     ko: '욕망, 먼저 하자고 나서는 방식',
     en: 'desire and way of pushing for things',
     plain: { ko: '먼저 하자고 나서는 방식', en: 'way of pushing for things' },
   },
-  Ascendant: { ko: '첫인상과 태도', en: 'first impression' },
-  Jupiter: { ko: '너그러움', en: 'generosity' },
+  Ascendant: { ko: '처음 보는 사람 앞에서의 태도', en: 'way of acting with new people' },
+  Jupiter: { ko: '베풀고 믿어 주는 방식', en: 'way of giving and trusting' },
   Saturn: { ko: '약속과 규칙을 대하는 방식', en: 'way of handling promises and rules' },
   Uranus: {
     ko: '갑자기 바꾸거나 혼자 있으려는 면',
     en: 'habit of changing plans or needing space',
   },
-  Neptune: { ko: '이상과 기대', en: 'ideals' },
+  Neptune: { ko: '이상과 기대', en: 'hopes and expectations' },
   Pluto: { ko: '끝까지 알려 하고 놓지 않는 면', en: 'habit of digging in and not letting go' },
   Node: { ko: '배워야 할 것', en: 'life lessons' },
   'True Node': { ko: '배워야 할 것', en: 'life lessons' },
@@ -290,7 +291,9 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
       }
     }
 
-    // 기둥 관계 — 종류·일지 관여도·누구 배우자 자리인지로 묶어 한 줄씩.
+    // 기둥 관계 — 종류·일지 관여도·누구 배우자 자리인지로 묶어 한 줄씩. 관계의 이름은 괄호(ev)에 있다. 뒤에는
+    // 두 사람이 겪을 일만 메모처럼 적는다 — '서로 서먹해요' 같은 문장으로 적으면 답이 그대로 옮겨 글자가
+    // 사람처럼 굴었다.
     type Kind = 'union' | 'hard' | 'grudge' | 'break' | 'stemclash' | 'combine'
     const kindOf = (r: SajuCompatPillarRel): Kind | null => {
       if (r.layer === 'stem') return r.tone === 'bond' ? 'combine' : 'stemclash'
@@ -366,27 +369,27 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         text =
           g.kind === 'union'
             ? L(
-                `두 사람의 ${seatsKo}가 합으로 묶여요 ${ev} — ${love ? '같이 사는 생활이 잘 맞는 편이에요' : '가까이 지내기 편한 편이에요'}`,
-                `Your ${seatsEn} tie together ${ev}: ${love ? 'living side by side' : 'being around each other'} comes naturally`
+                `두 사람의 ${seatsKo} ${ev} — ${love ? '함께 사는 생활이' : '가까이 지내기가'} 편한 편`,
+                `Your ${seatsEn} ${ev}: ${love ? 'living together' : 'being around each other'} comes easily`
               )
             : g.kind === 'hard'
               ? L(
-                  `두 사람의 ${seatsKo}가 부딪혀요 ${ev} — 생활 습관과 바라는 것이 자주 엇갈려요`,
-                  `Your ${seatsEn} collide ${ev}: daily habits and needs often differ`
+                  `두 사람의 ${seatsKo} ${ev} — 생활 습관과 바라는 것이 달라 다투기 쉬움`,
+                  `Your ${seatsEn} ${ev}: you argue because daily habits and needs often differ`
                 )
               : g.kind === 'stemclash'
                 ? L(
-                    `두 사람의 본바탕(일간)이 정면으로 부딪혀요 ${ev} — 의견이 갈릴 때 둘 다 물러서기 어려워요`,
-                    `Your core selves clash head-on ${ev}: when you disagree, neither finds it easy to back down`
+                    `두 사람의 본바탕(일간) ${ev} — 의견이 갈리면 둘 다 물러서기 어려움`,
+                    `Your day masters ${ev}: when you disagree, neither finds it easy to back down`
                   )
                 : g.kind === 'grudge'
                   ? L(
-                      `두 사람의 ${seatsKo}가 서로 서먹해요 ${ev} — 작은 상처가 말없이 쌓이기 쉬워요`,
-                      `Your ${seatsEn} are in a grudge relation ${ev}: small hurts can pile up unsaid`
+                      `두 사람의 ${seatsKo} ${ev} — 서운해도 말하지 않고 쌓아 두기 쉬움`,
+                      `Your ${seatsEn} ${ev}: you tend to keep small hurts to yourselves`
                     )
                   : L(
-                      `두 사람의 ${seatsKo}가 조금 어긋나요 ${ev} — 함께 세운 계획이 중간에 끊기기 쉬워요`,
-                      `Your ${seatsEn} are in a light break ${ev}: shared plans can break off midway`
+                      `두 사람의 ${seatsKo} ${ev} — 함께 세운 계획을 중간에 바꾸기 쉬움`,
+                      `Your ${seatsEn} ${ev}: you tend to change shared plans midway`
                     )
       } else if (g.level === 1) {
         theme =
@@ -400,29 +403,29 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         text =
           dir === 'bond'
             ? L(
-                `${seat}의 ${seatKo}가 ${seatOther}의 사주와 합으로 이어져요 ${ev} — 함께 있으면 편한 편이에요`,
-                `${seat}'s ${seatEn} ties into ${seatOther}'s chart ${ev}: being together feels easy`
+                `${seat}의 ${seatKo}와 ${seatOther}의 사주 ${ev} — 함께 있으면 편한 편`,
+                `${seat}'s ${seatEn} and ${seatOther}'s chart ${ev}: being together feels easy`
               )
             : g.kind === 'grudge'
               ? L(
-                  `${seat}의 ${seatKo}가 ${seatOther}의 사주와 서먹해요 ${ev} — 말하지 않은 불만이 쌓이기 쉬워요`,
-                  `${seatOther}'s chart is in a grudge relation with ${seat}'s ${seatEn} ${ev}: unspoken complaints can build up`
+                  `${seat}의 ${seatKo}와 ${seatOther}의 사주 ${ev} — 불만을 말하지 않고 쌓아 두기 쉬움`,
+                  `${seat}'s ${seatEn} and ${seatOther}'s chart ${ev}: complaints often stay unspoken`
                 )
               : L(
-                  `${seat}의 ${seatKo}가 ${seatOther}의 사주에 부딪혀요 ${ev} — ${love ? '가까움과 생활 방식에서' : '가까이 오래 지낼수록'} 마찰이 생기기 쉬워요`,
-                  `${seat}'s ${seatEn} clashes with ${seatOther}'s chart ${ev}: ${love ? 'friction around closeness and home life' : 'friction at close range, over habits and pace'}`
+                  `${seat}의 ${seatKo}와 ${seatOther}의 사주 ${ev} — ${love ? '함께 사는 방식을 두고' : '가까이 오래 지내면 습관을 두고'} 다투기 쉬움`,
+                  `${seat}'s ${seatEn} and ${seatOther}'s chart ${ev}: you argue about ${love ? 'how to live together' : 'habits and pace when you spend long hours together'}`
                 )
       } else {
         theme = dir === 'bond' ? 'pull' : 'clash'
         text =
           dir === 'bond'
             ? L(
-                `두 사주가 바깥 기둥끼리 합으로 이어져요 ${ev} — 가족·사회생활에서 손발이 맞아요`,
-                `Your charts link up in the outer pillars ${ev}: you work well together in family and social life`
+                `두 사람의 바깥 기둥 ${ev} — 가족·사회생활에서 손발이 맞는 편`,
+                `Your outer pillars ${ev}: you work well together in family and social life`
               )
             : L(
-                `두 사주가 바깥 기둥끼리 부딪혀요 ${ev} — 가족·일정 같은 바깥일에서 손발이 어긋나기 쉬워요`,
-                `Your charts bump in the outer pillars ${ev}: outside matters like family and schedules can clash`
+                `두 사람의 바깥 기둥 ${ev} — 가족·일정 같은 바깥일로 다투기 쉬움`,
+                `Your outer pillars ${ev}: you argue about outside matters such as family and schedules`
               )
       }
       add({ dir, weight, theme, system: 'saju', text })
@@ -533,8 +536,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
           theme: 'pull',
           system: 'saju',
           text: L(
-            `서로에게 끌리기 쉬운 표시가 있어요(${hits.map((h) => h.ev).join('; ')}) — 연애 감정과 몸의 끌림이 큰 편이에요`,
-            `There are signs of attraction between you (${hits.map((h) => h.ev).join('; ')}): a strong romantic and physical pull`
+            `끌림의 신살(${hits.map((h) => h.ev).join('; ')}) — 연애 감정으로도 몸으로도 서로에게 끌리기 쉬움`,
+            `Attraction stars (${hits.map((h) => h.ev).join('; ')}): you are easily attracted to each other, romantically and physically`
           ),
         })
     }

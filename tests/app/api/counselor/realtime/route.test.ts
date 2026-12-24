@@ -339,9 +339,9 @@ describe('/api/counselor/realtime POST — 검증', () => {
     const res = await POST(makeReq({ ...realClientPayload, sources: { saju: true, astro: false } }))
     expect(res.status).toBe(200)
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
-    expect(arg.systemPrompt).toContain('사주만\n이번 상담은 사주만 써요.')
-    expect(arg.systemPrompt).not.toContain('두 체계, 한 이야기')
-    expect(arg.systemPrompt).not.toContain('점성만\n이번 상담은 서양 점성술만 써요.')
+    expect(arg.systemPrompt).toContain('\n사주를 잘 아는 상담가예요.')
+    expect(arg.systemPrompt).not.toContain('점성')
+    expect(arg.userPrompt).toContain('[이번 답변 범위] 사주만 사용.')
   })
 
   it('점성만 → systemPrompt 에 점성-범위 지시, 일진/융합 규칙 없음', async () => {
@@ -350,9 +350,9 @@ describe('/api/counselor/realtime POST — 검증', () => {
     expect(res.status).toBe(200)
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual({ saju: false, astro: true })
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
-    expect(arg.systemPrompt).toContain('점성만\n이번 상담은 서양 점성술만 써요.')
-    expect(arg.systemPrompt).not.toContain('14일 일진 목록')
-    expect(arg.systemPrompt).not.toContain('두 체계, 한 이야기')
+    expect(arg.systemPrompt).toContain('\n서양 점성술을 잘 아는 상담가예요.')
+    expect(arg.systemPrompt).not.toMatch(/사주|일진/)
+    expect(arg.userPrompt).toContain('[이번 답변 범위] 점성만 사용.')
   })
 
   it('sources 누락(구버전 클라) → 둘 다로 폴백, 한 이야기 지시 유지', async () => {
@@ -361,7 +361,7 @@ describe('/api/counselor/realtime POST — 검증', () => {
     expect(res.status).toBe(200)
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual({ saju: true, astro: true })
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
-    expect(arg.systemPrompt).toContain('두 체계, 한 이야기')
+    expect(arg.systemPrompt).toContain('\n사주와 서양 점성술을 잘 아는 상담가예요.')
     expect(arg.userPrompt).toContain('[이번 답변 범위] 사주·점성 둘 다, 한 이야기로.')
     expect(arg.userPrompt).not.toContain('최소 하나씩')
   })
@@ -754,26 +754,10 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
     expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)
   })
 
-  // 풍부한 풀이판: 질문 종류별 분량(전체 풀이는 굵은 제목 구역, 초점 질문은 굵은 한 줄 답부터).
-  const EN_FLOW =
-    '\nShape and length\n- A full reading ("tell me about myself"): about 900 to 1,300 words.'
-  const KO_FLOW = '\n모양과 길이\n- 전체 풀이("내 차트 풀어 줘")는 약 2,800~4,000자예요.'
-
-  it('astro-only EN: no saju-crossing instruction, astrology scope and date rule, rich voice present', async () => {
+  it('astro-only EN: only astrology in the rules, the scope line and the age line', async () => {
     const { systemPrompt, userPrompt } = await send({ sources: ASTRO_ONLY })
-    expect(systemPrompt).toContain('Astrology only\nThis consultation uses Western astrology alone')
-    expect(systemPrompt).toContain(
-      'You are a gifted reader of Western astrology, talking with someone who has never seen a chart.'
-    )
-    expect(systemPrompt).not.toContain('Two systems, one story')
-    expect(systemPrompt).not.toContain('Saju and astrology rows share one timeline')
-    expect(systemPrompt).toContain('Every dated row uses the birth time zone the data names.')
-    expect(systemPrompt).toContain(
-      "A day or this week: about 150 to 250 words, from that day's rows"
-    )
-    // 질문 종류별 분량과 믿을 수 있는 시기.
-    expect(systemPrompt).toContain(EN_FLOW)
-    expect(systemPrompt).toContain('\nTiming they can trust\n')
+    expect(systemPrompt).toContain('\nYou know Western astrology charts well.')
+    expect(systemPrompt).not.toMatch(/saju|daeun/i)
     expect(userPrompt).toContain('[Scope for THIS answer] Astrology only.')
     expect(userPrompt).not.toContain('Use both saju and astrology')
     // [Age today] 줄에 사주 낱말(daeun)이 없다. (범위 줄만 사주를 '쓰지 말 것' 목록으로 담는다.)
@@ -784,31 +768,26 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
 
   it('astro-only KO: same, in Korean', async () => {
     const { systemPrompt, userPrompt } = await send({ sources: ASTRO_ONLY, lang: 'ko' })
-    expect(systemPrompt).toContain('점성만\n이번 상담은 서양 점성술만 써요.')
-    expect(systemPrompt).not.toContain('두 체계, 한 이야기')
-    expect(systemPrompt).not.toContain('일진')
-    expect(systemPrompt).toContain('하루나 이번 주는 약 400~700자로, 그날의 줄로 말해요.')
-    expect(systemPrompt).toContain(KO_FLOW)
+    expect(systemPrompt).toContain('\n서양 점성술을 잘 아는 상담가예요.')
+    expect(systemPrompt).not.toMatch(/사주|일진/)
     expect(userPrompt).toContain('[이번 답변 범위] 점성만 사용.')
     expect(userPrompt).not.toContain('대운 시작 나이')
   })
 
-  it('both and saju-only keep the daeun clause and carry the rich voice', async () => {
-    for (const sources of [
-      { saju: true, astro: true },
-      { saju: true, astro: false },
-    ]) {
+  it('both and saju-only keep the daeun clause', async () => {
+    for (const [sources, who] of [
+      [{ saju: true, astro: true }, 'You know Korean saju and Western astrology charts well.'],
+      [{ saju: true, astro: false }, 'You know Korean saju charts well.'],
+    ] as const) {
       mockStreamClaudeAsSSE.mockClear()
       const { systemPrompt, userPrompt } = await send({ sources })
-      expect(systemPrompt).toContain(EN_FLOW)
-      expect(systemPrompt).toContain('\nA whole life\n')
+      expect(systemPrompt).toContain(`\n${who}`)
       expect(userPrompt).toContain('do not confuse with daeun start ages')
     }
   })
 
-  it('both EN: one story in the system prompt and in the scope line, no per-system quota', async () => {
-    const { systemPrompt, userPrompt } = await send({ sources: { saju: true, astro: true } })
-    expect(systemPrompt).toContain('Two systems, one story')
+  it('both EN: one story in the scope line, no per-system quota', async () => {
+    const { userPrompt } = await send({ sources: { saju: true, astro: true } })
     expect(userPrompt).toContain(
       '[Scope for THIS answer] Use both saju and astrology, told as one story, even if an earlier turn used only one of them.'
     )

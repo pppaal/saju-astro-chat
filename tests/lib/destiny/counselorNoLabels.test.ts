@@ -101,9 +101,7 @@ describeRealEphemeris('no good/bad label reaches the model', () => {
 
   it('the system prompt neither uses the labels nor tells it to follow a verdict', () => {
     for (const sources of Object.values(MODES)) {
-      // 'no legal verdicts' 는 돌봄의 선(법적 판단 금지)이라 시기의 판정이 아니다.
-      const en = buildDestinyCounselorPrompt('en', sources).replace('no legal verdicts', '')
-      expect(hit(en, 'en')).toBeNull()
+      expect(hit(buildDestinyCounselorPrompt('en', sources), 'en')).toBeNull()
       expect(hit(buildDestinyCounselorPrompt('ko', sources), 'ko')).toBeNull()
     }
   })

@@ -250,10 +250,18 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
     }
   }
 
+  // 12월 하순 질문의 '올해'는 대개 다가오는 해다 — 운명 상담사의 `# 오늘` 줄과 같은 사실, 같은 날짜 기준.
+  const lateDecember = today.slice(5, 7) === '12' && Number(today.slice(8, 10)) >= 15
+  const yearNote = lateDecember
+    ? L(
+        `; 연말: 질문의 '올해'는 대개 다가오는 해`,
+        `; late December: "this year" in a question usually means the coming one`
+      )
+    : ''
   const out: string[] = [
     L(
-      `== 시기 (기준 시계 하나: ${tz}; 오늘 ${today}) ==`,
-      `== Timing (one clock: ${tz}; today ${today}) ==`
+      `== 시기 (기준 시계 하나: ${tz}; 오늘 ${today}${yearNote}) ==`,
+      `== Timing (one clock: ${tz}; today ${today}${yearNote}) ==`
     ),
   ]
 

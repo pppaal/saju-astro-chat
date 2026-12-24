@@ -298,9 +298,7 @@ describeRealEphemeris('compat verdict — free page = couple chart pop-up = chat
       )
     }
     // P1 은 두 일지가 육합(辰酉) — 사주 끌림 1위.
-    expect(bonds.split('\n')[0]).toMatch(
-      /^1\. Your spouse seats tie together \(A day 辰 \+ B day 酉 union\)/
-    )
+    expect(bonds.split('\n')[0]).toMatch(/^1\. Your spouse seats \(A day 辰 \+ B day 酉 union\)/)
     expect(block).toMatch(/^\[BOTH SYSTEMS AGREE ON\] .+: saju \(.+\) and astrology \(.+\)$/m)
     // 원시 도수·ISO 날짜 없음.
     expect(block).not.toMatch(/\d+°|\d{4}-\d{2}-\d{2}/)

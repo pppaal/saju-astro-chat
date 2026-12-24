@@ -8,7 +8,7 @@
  * at 2026-12-07T03:00Z (LA 12-06 19:00, Seoul 12-07 12:00) got the 12-07 row tagged "(today)".
  *
  * Now the tags follow the viewer's local date when it differs (12-06 today, 12-07 tomorrow), the
- * rows and header stay on the birth-tz clock, and the prompt states that convention (ko/en).
+ * rows and header stay on the birth-tz clock, and the '# Today' line of the data says so (ko/en).
  */
 import { describe, it, expect, vi } from 'vitest'
 
@@ -18,7 +18,6 @@ vi.mock('@/lib/cache/redis-cache', async (importOriginal) => {
 })
 
 import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
-import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 import { formatTransitRows, type TransitRow } from '@/lib/destiny/counselorTiming'
 
 const NOW = new Date('2026-12-07T03:00:00Z')
@@ -173,27 +172,5 @@ describe('formatTransitRows — Moon row label (H4 follow-up)', () => {
     expect(formatTransitRows([moonRow], 'en', '2026-12-07', '2026-12-07')[1]).toMatch(/ \(today\)$/)
     expect(formatTransitRows([moonRow], 'en', '2026-12-07')[1]).toMatch(/ \(today\)$/)
     expect(formatTransitRows([moonRow], 'ko', '2026-12-07')[1]).toMatch(/ \(오늘\)$/)
-  })
-})
-
-describe('destiny system prompt states the date convention truthfully (H4)', () => {
-  it('EN: dated lines are birth-timezone dates; the user today is the viewer date, which the tags follow', () => {
-    const p = buildDestinyCounselorPrompt('en', { saju: true, astro: true })
-    expect(p).not.toContain("(the user's local dates)")
-    expect(p).toContain(
-      'Saju and astrology rows share one timeline, in the birth time zone the data names.'
-    )
-    expect(p).toContain(
-      'Today is the "# Today" date, or the viewer\'s local date if that line shows one, and the (today)/(tomorrow) tags follow it.'
-    )
-  })
-
-  it('KO: same rule, paired', () => {
-    const p = buildDestinyCounselorPrompt('ko', { saju: true, astro: true })
-    expect(p).not.toContain('(사용자 현지 날짜)')
-    expect(p).toContain('자료가 적은 출생 시간대 기준의 한 타임라인이에요')
-    expect(p).toContain(
-      "오늘은 '# 오늘' 줄의 날짜, 그 줄에 보는 사람의 현지 날짜가 있으면 그 날짜이고, (오늘)/(내일) 표시도 그걸 따라요."
-    )
   })
 })

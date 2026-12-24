@@ -228,8 +228,8 @@ function relationLabel(locale: Lang, relation?: string, note?: string): string {
 }
 
 /**
- * 참여자 줄 아래의 사실 한 줄 — 오늘 만 18세가 안 된 사람이 있을 때만. 시스템 프롬프트의 '만 18세가 안 된
- * 사람' 규칙이 읽는 말이다.
+ * 참여자 줄 아래의 사실 한 줄 — 오늘 만 18세가 안 된 사람이 있을 때만. 시스템 프롬프트의 '만 18세 미만'
+ * 줄이 읽는 말이다.
  */
 function under18Line(lang: Lang, young: number, all: number): string {
   if (!young) return ''
@@ -470,7 +470,7 @@ export async function buildCompatCounselorContext(
     unknownNotices.push(lang === 'en' ? '# B birth time unknown.' : '# B 시간 미상.')
   const timeUnknownNotices = unknownNotices.join('\n')
 
-  // 만 18세가 안 된 사람이 있으면 친구 · 가족으로만 읽는다(시스템 프롬프트의 '만 18세가 안 된 사람').
+  // 만 18세가 안 된 사람이 있으면 친구 · 가족으로만 읽는다(시스템 프롬프트의 '만 18세 미만' 줄).
   // 그래서 판정과 총점 · 배우자성 · 도화 · 홍염 · 연애 신호 · 연애의 해를 아예 싣지 않는다. 날짜는 나이와 같은 D.
   const young = persons.filter((p) => isUnder18(p.date, { now, timeZone: viewerTz })).length
   // 어른끼리도 연애로 읽을 사이일 때만 그 신호를 싣는다 — 형제자매 · 친구 · 동료에게 '배우자 자리'나 끌림이
@@ -595,7 +595,7 @@ export async function buildCompatCounselorContext(
     astroFailed = true
   }
 
-  // [Meta] 라인 — A/B 각자의 시간·도시 미상 플래그(시스템 프롬프트의 [Meta] 규칙이 이 값에 매칭).
+  // [Meta] 라인 — A/B 각자의 시간·도시 미상 플래그. 가려야 할 것(시주 · 앵글 · 하우스)은 포매터가 이미 뺐다.
   const metaLines: string[] = []
   ;[person1Seed, person2Seed].forEach((seed, i) => {
     if (!seed) return

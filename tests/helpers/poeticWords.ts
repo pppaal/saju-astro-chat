@@ -3,7 +3,7 @@
  *
  * 왜: 모델은 읽은 말을 따라 한다. 표 머리가 "오는 기운"이면 답도 "금의 기운이 들어와요"가 됐고, "조금은
  * 시처럼"이라는 한 줄은 답 전체를 "결이 짙은 해예요"로 만들었다. 답을 거르는 데 쓰는 목록이 아니다 —
- * 프롬프트는 뜻으로 거르라고만 하고(src/lib/prompts/counselorVoice.ts), 이 목록은 우리 글만 본다.
+ * 프롬프트는 한 줄로만 말하고(src/lib/prompts/counselorRules.ts 의 NO_POETRY), 이 목록은 우리 글만 본다.
  */
 import type { LabelLang } from './engineLabels'
 
