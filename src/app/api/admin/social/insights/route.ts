@@ -4,7 +4,8 @@
 // 없음) + 최근 7일 게시물 지표 표(도달·저장·프로필 링크 탭·도달 대비 공유/좋아요, 공유율 순)
 // + Threads 계정 스냅샷 14일(팔로워·링크 클릭) + 주간 브리핑(weeklyBrief.ts) + 셀프 링크 댓글
 // 2주 테스트 비교(링크 단 날 vs 안 단 날의 첫 Threads 글). 전부 저장값 읽기만 — Claude·Meta
-// 호출 없음. POST { date }: 그 날짜의 발행된 게시물 insights 를 API 로
+// 호출 없음. 저장값을 하나라도 읽지 못하면 503 insights_load_failed — 빠진 날이 0 으로
+// 더해진 합계를 보여 주지 않는다. POST { date }: 그 날짜의 발행된 게시물 insights 를 API 로
 // 재수집해 저장 후 갱신된 초안을 돌려준다.
 
 import { NextRequest } from 'next/server'
@@ -17,7 +18,8 @@ import {
   ErrorCodes,
   type ApiContext,
 } from '@/lib/api/middleware'
-import { getDrafts, listDraftDates } from '@/lib/social/draftStore'
+import { logAdminButton } from '@/lib/admin/buttonLog'
+import { getDraftsOrNull, listDraftDatesOrNull } from '@/lib/social/draftStore'
 import { insightsConfigured, refreshMetricsForDate, summarizeDrafts } from '@/lib/social/insights'
 import { recentSocialDayKeys, socialDayKey } from '@/lib/social/dayKey'
 import { collectLearningRows, compareByRates } from '@/lib/social/learn'
@@ -36,10 +38,12 @@ export const maxDuration = 60
 
 export const GET = withApiMiddleware(
   async (_req: NextRequest, _context: ApiContext) => {
-    const dates = await listDraftDates()
-    const all = await Promise.all(
-      dates.map(async (date) => ({ date, drafts: await getDrafts(date) }))
-    )
+    const dates = await listDraftDatesOrNull()
+    const days = dates && (await Promise.all(dates.map((date) => getDraftsOrNull(date))))
+    if (!dates || !days || days.includes(null)) {
+      return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'insights_load_failed')
+    }
+    const all = dates.map((date, i) => ({ date, drafts: days[i] ?? [] }))
     const summary = summarizeDrafts(all)
     const now = new Date()
     const recent = new Set(recentSocialDayKeys(BRIEF_DAYS, now))
@@ -74,7 +78,7 @@ const bodySchema = z.object({
 })
 
 export const POST = withApiMiddleware(
-  async (req: NextRequest, _context: ApiContext) => {
+  async (req: NextRequest, context: ApiContext) => {
     if (!insightsConfigured()) {
       return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'threads_not_configured')
     }
@@ -87,12 +91,16 @@ export const POST = withApiMiddleware(
     const parsed = bodySchema.safeParse(json)
     if (!parsed.success) return apiError(ErrorCodes.VALIDATION_ERROR, 'invalid_payload')
 
-    const { drafts, updated, firstError } = await refreshMetricsForDate(parsed.data.date)
-    logger.info('[admin/social/insights] refreshed', {
-      date: parsed.data.date,
-      updated,
-      firstError,
+    const { date } = parsed.data
+    const { drafts, updated, firstError } = await refreshMetricsForDate(date)
+    await logAdminButton(context, {
+      action: 'social.insights.refresh',
+      targetType: 'social_day',
+      targetId: date,
+      details: { updated },
+      error: updated === 0 && firstError ? firstError : undefined,
     })
+    logger.info('[admin/social/insights] refreshed', { date, updated, firstError })
     return apiSuccess({ drafts, updated, firstError })
   },
   createAdminGuard({ route: 'admin/social/insights-refresh' })

@@ -15,6 +15,7 @@ import {
   ErrorCodes,
   type ApiContext,
 } from '@/lib/api/middleware'
+import { logAdminButton } from '@/lib/admin/buttonLog'
 import { prisma } from '@/lib/db/prisma'
 import { getWebPush } from '@/lib/push/webPush'
 import { sendPushToTargets } from '@/lib/push/sender'
@@ -95,6 +96,12 @@ export const POST = withApiMiddleware(
       { ttlSeconds: 600, label: 'admin-test' }
     )
 
+    await logAdminButton(context, {
+      action: 'push.test',
+      targetType: 'push',
+      details: { devices: subs.length, sent: summary.sent, failed: summary.failed },
+      error: summary.sent > 0 ? undefined : 'not_delivered',
+    })
     return apiSuccess({ summary })
   },
   createAdminGuard({ route: 'admin/push/test' })

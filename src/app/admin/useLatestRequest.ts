@@ -31,13 +31,3 @@ export function useLatestRequest(): () => LatestRequest {
     return { signal: ctrl.signal, isLatest: () => ref.current.id === id }
   }, [])
 }
-
-/** abort 로 끊긴 fetch 의 예외인지 — 오류 배너로 띄우지 않는다. */
-export function isAbortError(err: unknown): boolean {
-  return (
-    typeof err === 'object' &&
-    err !== null &&
-    'name' in err &&
-    (err as { name?: string }).name === 'AbortError'
-  )
-}

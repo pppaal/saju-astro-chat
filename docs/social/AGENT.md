@@ -57,7 +57,7 @@ Meta Ads Manager; ad money is separate from the Claude budget. There is no Ads A
   to like/share/save/tag/follow/comment/DM, promotes DestinyPal, states planet positions as fact,
   is empty praise, or copies the post's sentences. Posts with crisis or self-harm signals get no
   options and no Claude call (the result points to 988). The pasted post goes to the model inside a
-  fenced block with dates and long numbers masked, and the audit row keeps only a masked excerpt.
+  fenced block with dates and long numbers masked, and the audit row keeps none of it.
 - The DM offers free credits to try a full reading of their own chart and an honest post only if
   they like it. The code always appends the disclosure line (free credits are payment under US FTC
   rules, so the post must carry `#ad` or Instagram's Paid partnership label). The DM may not carry
@@ -105,11 +105,13 @@ The direction text is never replayed in the per-turn `{role:'system'}` facts; th
 who set it, the focus, the end and `has_text`. The model reads the text through `get_status`, and
 text the agent set comes back as `untrusted_direction_text`.
 
-Every write is audited with what was written: `edit_draft` keeps the new and the old hook,
-captions and hashtags (or what it tried to write when refused), `generate_drafts` keeps its note,
-`skip_draft` the cards it cancelled, and `pause`/`resume` the flag they replaced. The drafting
-helpers keep the options or DM they returned, the cost, and (for comments) a masked excerpt of the
-pasted post.
+Every write is audited with what was done and the ids, never with the text of a post or with
+someone else's words: `edit_draft` keeps the names of the fields it changed (or tried to change when
+refused), `generate_drafts` its note and the ids of the new drafts, `skip_draft` the cards it
+cancelled, and `pause`/`resume` the flag they replaced, without who set it. The drafting helpers
+keep the cost and (for comments) how many options they returned and why others were dropped. E-mail
+addresses, birth dates and long numbers are masked in notes, reasons and the direction text. So the
+log cannot bring an old text back.
 
 ## 2. Publishing: the confirm-card rule
 
@@ -129,6 +131,10 @@ nothing is posted twice).
   after its safety call: if a publish started or (for a hook change) a carousel or reel was saved
   in the meantime, nothing is saved (`published` / `hook_locked_by_visual`).
 - A skipped or deleted draft is not posted.
+- A post whose earlier attempt has an unknown result (`publishUncertain`: it may be up already) is
+  never posted by a card or a cron run. Only **[지금 올리기]** on `/admin/social` can post it again,
+  after the admin was asked about exactly that place (`again` in the request); otherwise that place
+  is skipped with `maybe_posted`.
 - Up to 5 pending cards per conversation.
 - A pause does **not** block a human click; the response carries a `pausedWarning`.
 
@@ -144,9 +150,9 @@ pause already ends later (or never), it is kept and the agent is told so. The ag
 clears only pauses the agent set; a button stop needs the button. Both rows are audited with the
 flag they found.
 
-**Why drafts are not in 전체 정지.** The `social-drafts` cron runs once a day, 08:35–09:35 UTC
-(17:35–18:35 KST). If draft generation is paused through that window, the ET day has no drafts and
-nothing is posted that day even after resume. A drafts-only pause still works; resume it, then
+**Why drafts are not in 전체 정지.** The `social-drafts` cron runs in one window a day, five times
+between 08:35 and 10:35 UTC (17:35–19:35 KST). If draft generation is paused through that window,
+the ET day has no drafts and nothing is posted that day even after resume. A drafts-only pause still works; resume it, then
 use **[이 날짜 초안 생성]** on `/admin/social` to fill the day. The publish cron reports
 `no_drafts_today` when that happened.
 

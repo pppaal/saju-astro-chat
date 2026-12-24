@@ -46,3 +46,16 @@ export function formatKstDate(value: DateInput): string {
   const kst = toKstWallClock(value)
   return kst ? datePart(kst) : INVALID
 }
+
+/** 'M월 D일' (KST) — 문장 속 가까운 날짜. */
+export function formatKstMonthDay(value: DateInput): string {
+  const kst = toKstWallClock(value)
+  return kst ? `${kst.getUTCMonth() + 1}월 ${kst.getUTCDate()}일` : INVALID
+}
+
+/** 'M월 D일 HH:mm' (KST) — 문장 속 가까운 시각. */
+export function formatKstMonthDayTime(value: DateInput): string {
+  const kst = toKstWallClock(value)
+  if (!kst) return INVALID
+  return `${formatKstMonthDay(value)} ${pad2(kst.getUTCHours())}:${pad2(kst.getUTCMinutes())}`
+}

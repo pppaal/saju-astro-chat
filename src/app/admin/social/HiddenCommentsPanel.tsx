@@ -6,7 +6,10 @@
 // 그림자 모드(기본, SOCIAL_AUTO_HIDE 미설정): 규칙에 걸린 댓글을 "숨겼을 댓글" 로만 보여 준다 —
 // 실제로 숨기지 않았으니 해제 버튼이 없다. 2주쯤 보고 잘못 고른 댓글이 없으면 on 으로.
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { askAdmin } from '../adminErrorMessages'
+import { FailedBox, LoadingBox, useAdminLoad } from '../LoadState'
+import { formatKst } from '../agent/labels'
 
 interface HiddenItem {
   platform: 'threads' | 'instagram'
@@ -35,101 +38,96 @@ interface HiddenView {
 
 function statusLine(a: HiddenView['autoHide']): string {
   if (!a.enabled) {
-    return '자동 숨김 꺼짐 — SOCIAL_AUTO_REPLY=on 이고 SOCIAL_AUTO_HIDE 가 off 가 아닐 때만 돌아요.'
+    return '꺼져 있어요. 사기 댓글이 달려도 저절로 숨기지 않아요.'
   }
   if (a.mode === 'shadow') {
-    return `그림자 모드 — 숨기지 않고 "숨겼을 댓글" 만 기록해요 · 오늘 ${a.today}/${a.dailyLimit}. 2주쯤 보고 잘못 고른 댓글이 없으면 SOCIAL_AUTO_HIDE=on 으로 켜세요.`
+    return `연습 중이에요. 댓글을 숨기지 않고, 숨겼을 댓글만 적어 둬요. 오늘은 ${a.today}건이에요. 2주쯤 보고 잘못 고른 댓글이 없으면 사이트 설정에서 켜도 돼요.`
   }
-  return `자동 숨김 켜짐 · 오늘 ${a.today}/${a.dailyLimit}`
+  return `켜져 있어요. 오늘은 ${a.today}건 숨겼어요. 하루에 ${a.dailyLimit}건까지 숨겨요.`
 }
 
 const RULE_LABEL: Record<string, string> = {
-  handle_solicit: '@핸들 연락 권유',
-  contact_solicit: '전화·이메일·지갑 권유',
-  messenger: '메신저 연락 권유',
-  spell_caster: '주문사(spell caster)',
-  self_solicit: '"DM 주세요" 권유',
+  handle_solicit: '다른 계정으로 연락하라는 글',
+  contact_solicit: '전화·이메일·지갑으로 부르는 글',
+  messenger: '메신저로 부르는 글',
+  spell_caster: '주술 광고',
+  self_solicit: '‘DM 주세요’ 글',
 }
 
-function shortTime(iso: string): string {
-  return iso.slice(0, 16).replace('T', ' ')
-}
+const PLACE: Record<string, string> = { threads: '쓰레드', instagram: '인스타그램' }
+
+const COMMENTS_URL = '/api/admin/social/comments'
+const looksRight = (v: Partial<HiddenView>) => Array.isArray(v.hidden) && !!v.autoHide
 
 export default function HiddenCommentsPanel() {
-  const [view, setView] = useState<HiddenView | null>(null)
+  const {
+    data: view,
+    loading,
+    error: loadError,
+    reload,
+    update,
+  } = useAdminLoad<HiddenView>(COMMENTS_URL, looksRight)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    try {
-      const res = await fetch('/api/admin/social/comments', { cache: 'no-store' })
-      const json = (await res.json().catch(() => null)) as { data?: HiddenView } | null
-      if (json?.data?.hidden) setView(json.data)
-    } catch {
-      /* 목록 실패는 치명적이지 않음 — 조용히 스킵 */
-    }
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
 
   const unhide = async (item: HiddenItem) => {
     const key = `${item.platform}:${item.commentId}`
     setBusy(key)
     setError(null)
-    try {
-      const res = await fetch('/api/admin/social/comments', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform: item.platform, commentId: item.commentId }),
-      })
-      const json = (await res.json().catch(() => null)) as {
-        data?: HiddenView
-        error?: { message?: string }
-      } | null
-      if (!res.ok) {
-        setError(json?.error?.message ?? '숨김 해제에 실패했어요.')
-        return
-      }
-      if (json?.data?.hidden) setView(json.data)
-    } catch {
-      setError('숨김 해제 중 오류가 발생했어요.')
-    } finally {
-      setBusy(null)
-    }
+    const answer = await askAdmin<HiddenView>(COMMENTS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform: item.platform, commentId: item.commentId }),
+    })
+    setBusy(null)
+    if (!answer.ok) setError(`댓글을 다시 보이게 하지 못했어요. ${answer.message}`)
+    else if (looksRight(answer.data)) update(() => answer.data)
+    else reload()
   }
 
-  if (!view) return null
+  if (!view) {
+    return loadError ? (
+      <FailedBox what="봇이 숨긴 댓글을" reason={loadError} onRetry={reload} retrying={loading} />
+    ) : (
+      <div className="mb-6">
+        <LoadingBox>봇이 숨긴 댓글을 불러오는 중…</LoadingBox>
+      </div>
+    )
+  }
   const a = view.autoHide
   return (
     <div
       className="mb-6 rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm"
       data-testid="hidden-comments"
     >
-      <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-stone-400">
-        🙈 봇이 숨긴 댓글 (사기·사칭)
+      <p className="mb-1 text-base font-semibold text-stone-600">🙈 봇이 숨긴 댓글 (사기·사칭)</p>
+      <p className="text-base leading-relaxed text-stone-600">
+        {statusLine(a)} 숨긴 댓글은 지워지지 않아요. 잘못 숨겼으면 ‘숨김 해제’를 눌러 주세요. 다시
+        숨기지 않아요.
       </p>
-      <p className="text-xs text-stone-600">
-        {statusLine(a)}
-        <span className="ml-1 text-stone-400">
-          · 숨김은 삭제가 아니에요. 잘못 숨겼으면 [숨김 해제] — 다시 숨기지 않아요.
-        </span>
-      </p>
-      {error ? <p className="mt-1 text-xs text-rose-600">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-2 rounded-xl bg-rose-50 px-4 py-3 text-base text-rose-800">
+          {error}
+        </p>
+      ) : null}
+      {loadError ? (
+        <div className="mt-2">
+          <FailedBox reason={loadError} onRetry={reload} retrying={loading} hasOlder />
+        </div>
+      ) : null}
       {view.hidden.length === 0 ? (
-        <p className="mt-1.5 text-xs text-stone-400">숨긴 댓글 없음</p>
+        <p className="mt-1.5 text-base text-stone-600">숨긴 댓글이 없어요.</p>
       ) : (
         <ul className="mt-2 max-h-72 space-y-1.5 overflow-y-auto">
           {view.hidden.map((h) => {
             const key = `${h.platform}:${h.commentId}`
             return (
-              <li key={key} className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-xs">
-                <span className="mr-1.5 rounded bg-stone-200 px-1.5 py-0.5 font-semibold text-stone-700">
-                  {RULE_LABEL[h.rule] ?? h.rule}
+              <li key={key} className="rounded-lg bg-stone-50 px-2.5 py-1.5 text-base">
+                <span className="mr-1.5 inline-block rounded bg-stone-200 px-1.5 py-0.5 font-semibold text-stone-700">
+                  {RULE_LABEL[h.rule] ?? '사기로 보이는 글'}
                 </span>
                 <span className="text-stone-500">
-                  {h.platform} · {shortTime(h.at)}
+                  {PLACE[h.platform] ?? h.platform} · {formatKst(h.at)}
                 </span>
                 <p className="mt-0.5 text-stone-700">{h.excerpt}</p>
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
@@ -138,23 +136,23 @@ export default function HiddenCommentsPanel() {
                       href={h.permalink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-medium text-sky-700 underline"
+                      className="inline-flex min-h-[44px] items-center font-medium text-sky-700 underline"
                     >
                       글 열기 ↗
                     </a>
                   ) : null}
                   {h.shadow ? (
-                    <span className="text-amber-700">숨겼을 댓글(그림자 모드 — 숨기지 않음)</span>
+                    <span className="text-amber-700">숨겼을 댓글이에요. 숨기지는 않았어요.</span>
                   ) : h.unhiddenAt ? (
                     <span className="text-emerald-700">
-                      숨김 해제됨 · {shortTime(h.unhiddenAt)}
+                      숨김 해제됨 · {formatKst(h.unhiddenAt)}
                     </span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => void unhide(h)}
                       disabled={busy === key}
-                      className="rounded-full border border-stone-300 bg-white px-2.5 py-0.5 font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
+                      className="min-h-[44px] rounded-full border border-stone-300 bg-white px-4 font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-50"
                     >
                       {busy === key ? '해제 중…' : '숨김 해제'}
                     </button>

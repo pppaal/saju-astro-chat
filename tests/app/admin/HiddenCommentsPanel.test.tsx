@@ -1,7 +1,7 @@
 /**
  * HiddenCommentsPanel — 봇이 숨긴 댓글 목록 + [숨김 해제] 버튼.
  * 핀: 목록·규칙 이름·상태 줄 · 해제 = POST {platform, commentId} 후 새 목록 · 실패 메시지 표시 ·
- * 그림자 모드 상태 줄 + 기록 항목에는 해제 버튼 없음 · 목록 응답이 없으면 아무것도 그리지 않음.
+ * 연습 중(그림자 모드)이면 숨기지 않았다고 말하고 해제 버튼 없음 · 목록 응답이 없으면 아무것도 그리지 않음.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -37,8 +37,10 @@ describe('HiddenCommentsPanel', () => {
     mockFetch.mockResolvedValue(respond({ success: true, data: VIEW }))
     render(<HiddenCommentsPanel />)
     const panel = await screen.findByTestId('hidden-comments')
-    expect(panel.textContent).toContain('자동 숨김 켜짐 · 오늘 1/50')
-    expect(panel.textContent).toContain('@핸들 연락 권유')
+    expect(panel.textContent).toContain('켜져 있어요. 오늘은 1건 숨겼어요. 하루에 50건까지 숨겨요.')
+    expect(panel.textContent).toContain('다른 계정으로 연락하라는 글')
+    // 숨긴 때는 한국 시간으로(UTC 12/9 15:00 = 한국 12/10 00:00), 어디인지는 한국어로.
+    expect(panel.textContent).toContain('쓰레드 · 한국 12/10 00:00')
     expect(panel.textContent).toContain('DM @reader_xx for a reading')
     expect(screen.getByText('글 열기 ↗').getAttribute('href')).toBe(ITEM.permalink)
     expect(String(mockFetch.mock.calls[0][0])).toBe('/api/admin/social/comments')
@@ -82,7 +84,9 @@ describe('HiddenCommentsPanel', () => {
       )
     )
     fireEvent.click(button)
-    await screen.findByText('숨김 해제 권한이 없어요')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '댓글을 다시 보이게 하지 못했어요. 숨김 해제 권한이 없어요'
+    )
     expect(screen.getByRole('button', { name: '숨김 해제' })).toBeTruthy()
   })
 
@@ -97,9 +101,9 @@ describe('HiddenCommentsPanel', () => {
     )
     render(<HiddenCommentsPanel />)
     const panel = await screen.findByTestId('hidden-comments')
-    expect(panel.textContent).toContain('그림자 모드')
-    expect(panel.textContent).toContain('SOCIAL_AUTO_HIDE=on')
-    expect(panel.textContent).toContain('숨겼을 댓글')
+    expect(panel.textContent).toContain('연습 중이에요. 댓글을 숨기지 않고')
+    expect(panel.textContent).toContain('숨겼을 댓글이에요. 숨기지는 않았어요.')
+    expect(panel.textContent).not.toContain('SOCIAL_')
     expect(screen.queryByRole('button', { name: '숨김 해제' })).toBeNull()
   })
 
@@ -109,14 +113,30 @@ describe('HiddenCommentsPanel', () => {
     )
     render(<HiddenCommentsPanel />)
     const panel = await screen.findByTestId('hidden-comments')
-    expect(panel.textContent).toContain('자동 숨김 꺼짐')
-    expect(panel.textContent).toContain('숨긴 댓글 없음')
+    expect(panel.textContent).toContain('꺼져 있어요. 사기 댓글이 달려도 저절로 숨기지 않아요.')
+    expect(panel.textContent).toContain('숨긴 댓글이 없어요.')
   })
 
-  it('renders nothing when the list cannot be loaded', async () => {
-    mockFetch.mockResolvedValue(respond({ data: {} }))
-    const { container } = render(<HiddenCommentsPanel />)
-    await waitFor(() => expect(mockFetch).toHaveBeenCalled())
-    expect(container.innerHTML).toBe('')
+  it('a list that cannot be loaded is a failure with a retry, not "no hidden comments"', async () => {
+    mockFetch.mockResolvedValueOnce(
+      respond({ success: false, error: { code: 'INTERNAL_ERROR', message: 'redis down' } }, 500)
+    )
+    render(<HiddenCommentsPanel />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('봇이 숨긴 댓글을 불러오지 못했어요.')
+    expect(alert).not.toHaveTextContent('redis')
+    expect(screen.queryByText('숨긴 댓글이 없어요.')).toBeNull()
+
+    // 알아볼 수 없는 답도 실패다.
+    mockFetch.mockResolvedValueOnce(respond({ data: {} }))
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('서버의 답을 읽지 못했어요.')
+    )
+
+    mockFetch.mockResolvedValueOnce(respond({ success: true, data: VIEW }))
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByTestId('hidden-comments')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

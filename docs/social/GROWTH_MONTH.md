@@ -73,7 +73,7 @@ code-rendered gradient background.
    and a judge call: about $3–5/day of Claude spend, hard-capped at $200/month by the guard.
 2. 12 drafts/day (6 categories × 2 angles) instead of 6.
 3. The content day key moves from KST to America/New_York. The drafts cron runs
-   08:35 / 09:05 / 09:35 UTC instead of 21:00 UTC; the admin page opens on the ET date.
+   08:35 / 09:05 / 09:35 / 10:05 / 10:35 UTC instead of 21:00 UTC; the admin page opens on the ET date.
 4. The publish cron fires 9×/day on US slots; default limits become Threads 4 / IG 2 — only
    when `SOCIAL_AUTO_PUBLISH` is set and only if Vercel does not already pin the limits.
 5. When Instagram is configured (`IG_USER_ID` + `IG_ACCESS_TOKEN`), Instagram gets 1 carousel
@@ -144,7 +144,7 @@ Without a deploy, the **pause buttons** on `/admin/social` and `/admin/agent` st
 (`all`, `threads`, `instagram`), replies or drafting right away, until a time (≤ 14 days) or until
 resumed. They are plain routes with no LLM, so they work when the agent is off or the budget is
 off. **전체 정지** (`all`) stops posting and replies but not drafting, because the drafts cron runs
-only once a day (08:35–09:35 UTC). Slots that come due while paused are forfeited, not made up
+only once a day (08:35–10:35 UTC). Slots that come due while paused are forfeited, not made up
 after resume. If Redis cannot be read, posting and replies count as paused (and nothing is
 forfeited). The admin chat agent (`/admin/agent`) can pause by instruction ("쓰레드는 내일
 아침까지 멈춰") but can only lengthen a pause and only resume its own; it can also edit/skip/
@@ -190,11 +190,11 @@ otherwise).
   부스트/보통/절약, target, today's line and the reason), today's series, today's publish
   progress, replies, flagged comments and the current playbook. The status line also counts
   drafts with one platform held back (`한 플랫폼 보류 N`), and each such draft shows an
-  `IG/Th 보류 · <reason>` chip.
+  `인스타/쓰레드 보류 · <reason>` chip.
   Data: `GET /api/admin/social/status`.
-- **Admin → Automation** (`/admin/automation`): rows `social-llm-budget`
-  ("$X.XX / $200 this month"), `social-drafts`, `social-publish`, `social-replies`,
-  `social-visuals`, `social-learning`.
+- **Admin → Automation** (`/admin/automation`): one row per cron job, in Korean and Korean
+  time. The `social-drafts` row carries the month spend, the limit, the saving mode and the
+  day's posts, carousels and videos.
 - **Redis ledger** (micro-USD integers): `social:spend:{YYYY-MM}:total`,
   `social:spend:{YYYY-MM}:{draft|judge|safety|reply|learn|visual|agent}`,
   `social:spend:day:{YYYY-MM-DD}` and `social:spend:day:{YYYY-MM-DD}:agent` (UTC). Months/days are UTC; the content day is ET.
@@ -228,8 +228,9 @@ Ipchun countdown 23–01 UTC instead of tarot. There is no separate cron entry.
 
 Every run is idempotent and guarded by a Redis run lock, so a duplicate or late delivery
 does not double-post or double-spend. Without Redis no run spends (mode `off`), and a publish
-whose result is unknown (5xx or network error at `media_publish`) is marked
-`publishUncertain` on the draft and never auto-retried — check it in the admin page.
+whose result is unknown (a 5xx, a broken connection or no answer within 45 seconds at
+`media_publish` or `threads_publish`) is marked `publishUncertain` on the draft and never
+auto-retried — check it in the admin page.
 
 ## 7. Weekly learning loop
 
@@ -850,7 +851,7 @@ them. Code: `src/lib/social/stories.ts`, slots in `src/lib/social/schedule.ts`, 
 `publishInstagramStory` (`src/lib/social/publish/instagram.ts`).
 
 **Owner note — first live story:** watch the first one in admin (`/admin/social`, "📅 오늘 발행",
-the 📸 IG 스토리 line). If Meta rejects STORIES for the account (for example a
+the 📸 인스타 스토리 line). If Meta rejects STORIES for the account (for example a
 `container_400_…` code on every frame), set `SOCIAL_IG_STORIES=off` and redeploy. Feed posts are
 not affected either way.
 
@@ -903,7 +904,8 @@ Errors are stored and logged as short codes only (`container_400_m10_2207050`,
 `publish_not_ready`, `publish_network`, …), never a token or a response body. A story failure
 never blocks, delays or fails the feed posts: the story step runs after the feed batches and
 never throws. The admin status line shows planned / published / failed for today, the last error
-code, and each frame's state. The automation-status row adds `스토리 n/m`.
+code, and each frame's state. The automation page counts today's stories in the
+`social-publish` row (no error codes there).
 
 ### Stop
 

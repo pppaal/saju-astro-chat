@@ -38,10 +38,21 @@ describe('stripeEvents', () => {
   })
 
   it('explains common Prisma errors in plain Korean and leaves unknown ones alone', () => {
-    expect(explainWebhookError("P1001: Can't reach database server")).toContain('DB 연결 실패')
+    expect(explainWebhookError("P1001: Can't reach database server")).toContain('연결되지 않았어요')
     expect(
       explainWebhookError('P2024: Timed out fetching a new connection from the connection pool')
-    ).toContain('DB 연결 대기')
+    ).toContain('너무 바빴어요')
+    // 화면에 그대로 나오는 문장이다 — 짧은 기술 말이 아니라 끝까지 쓴 한국어여야 한다.
+    for (const raw of [
+      "P1001: Can't reach database server",
+      'connection pool',
+      'P2034: write conflict',
+      'Request timed out',
+      'bad metadata',
+    ]) {
+      expect(explainWebhookError(raw), raw).toMatch(/요\.$/)
+      expect(explainWebhookError(raw), raw).not.toMatch(/DB|메타데이터|장애/)
+    }
     expect(explainWebhookError('something odd')).toBeNull()
     expect(explainWebhookError(null)).toBeNull()
   })

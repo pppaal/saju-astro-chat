@@ -120,7 +120,8 @@ export const GET = withApiMiddleware(
           logger.warn('[admin/free-funnel] referral query failed', {
             code: (e as { code?: string })?.code,
           })
-          return { signups: 0, paid: 0, pending: 0, paidRate: 0 }
+          // 못 읽은 것을 0명으로 답하지 않는다 — 화면이 "불러오지 못했다"고 말한다.
+          return null
         }
       })()
 

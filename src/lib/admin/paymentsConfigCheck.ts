@@ -37,17 +37,6 @@ export type PriceIssue =
   | 'not_one_time'
   | 'duplicate_price'
 
-export const PRICE_ISSUE_LABEL: Record<PriceIssue, string> = {
-  missing_env: 'env 없음 — 이 팩은 결제 불가',
-  not_found: 'Stripe 에 없는 Price id(모드 확인: live/test)',
-  lookup_failed: 'Stripe 조회 실패',
-  currency_mismatch: '통화가 USD 가 아님',
-  amount_mismatch: '금액이 pricing.ts 정가와 다름',
-  inactive: 'Price 비활성',
-  not_one_time: '일회성(one_time) Price 가 아님',
-  duplicate_price: '다른 팩과 같은 Price id',
-}
-
 /** Stripe Price 에서 비교에 쓰는 값만. */
 export interface PriceSnapshot {
   currency: string

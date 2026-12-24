@@ -101,3 +101,22 @@ describe('VisitorBeacon — birth-query result view', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('VisitorBeacon — a device left out of the visit count', () => {
+  it('sends nothing on any page while the mark is there, and counts again without it', () => {
+    const cookie = vi.spyOn(document, 'cookie', 'get').mockReturnValue('dp_no_count=1; locale=en')
+    nav.pathname = '/calendar'
+    nav.search = 'date=1992-03-14'
+    const { rerender } = render(<VisitorBeacon />)
+    nav.pathname = '/tarot'
+    nav.search = ''
+    rerender(<VisitorBeacon />)
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    cookie.mockReturnValue('locale=en')
+    nav.pathname = '/pricing'
+    rerender(<VisitorBeacon />)
+    expect(sentPaths().map((b) => b.path)).toEqual(['/pricing'])
+    cookie.mockRestore()
+  })
+})

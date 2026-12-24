@@ -18,14 +18,14 @@ import {
   refreshMetricsForDate,
   summarizeDrafts,
 } from '@/lib/social/insights'
-import { getDrafts, mutateDrafts, saveDrafts } from '@/lib/social/draftStore'
+import { getDraftsOrNull, mutateDrafts, saveDrafts } from '@/lib/social/draftStore'
 import type { SocialPostDraft } from '@/lib/social/types'
 
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 vi.mock('@/lib/social/draftStore', () => ({
-  getDrafts: vi.fn(),
+  getDraftsOrNull: vi.fn(),
   mutateDrafts: vi.fn(),
   saveDrafts: vi.fn(),
 }))
@@ -441,13 +441,23 @@ describe('refreshMetricsForDate — merge-only write under mutateDrafts', () => 
 
   beforeEach(() => {
     store = [publishedDraft()]
-    vi.mocked(getDrafts).mockImplementation(async () => structuredClone(store))
+    vi.mocked(getDraftsOrNull).mockImplementation(async () => structuredClone(store))
     vi.mocked(mutateDrafts).mockImplementation(async (_date, mutator) => {
       const next = mutator(structuredClone(store))
       if (next === null) return null
       store = next
       return next
     })
+  })
+
+  it('a day that could not be read is not "nothing was posted"', async () => {
+    vi.mocked(getDraftsOrNull).mockResolvedValueOnce(null)
+    expect(await refreshMetricsForDate('2026-12-09')).toEqual({
+      drafts: [],
+      updated: 0,
+      firstError: 'drafts_load_failed',
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   it('keeps an externalId that was published while metrics were being fetched', async () => {
@@ -499,6 +509,18 @@ describe('refreshMetricsForDate — merge-only write under mutateDrafts', () => 
     const res = await refreshMetricsForDate('2026-12-09')
     expect(res.updated).toBe(0)
     expect(res.firstError).toBe('metrics_save_failed')
+  })
+
+  it('reports a save failure when the numbers were merged but not stored', async () => {
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse(200, { data: [{ name: 'views', total_value: { value: 5 } }] })
+    )
+    vi.mocked(mutateDrafts).mockImplementationOnce(async (_date, mutator) => {
+      mutator(structuredClone(store))
+      return null
+    })
+    const res = await refreshMetricsForDate('2026-12-09')
+    expect(res).toMatchObject({ updated: 0, firstError: 'metrics_save_failed' })
   })
 
   it('no published variants ⇒ no fetch, no write', async () => {
@@ -605,7 +627,7 @@ describe('refreshMetricsForDate — IG media kind', () => {
       },
     ]
     let store = [d]
-    vi.mocked(getDrafts).mockImplementation(async () => structuredClone(store))
+    vi.mocked(getDraftsOrNull).mockImplementation(async () => structuredClone(store))
     vi.mocked(mutateDrafts).mockImplementation(async (_date, mutator) => {
       const next = mutator(structuredClone(store))
       if (next === null) return null

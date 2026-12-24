@@ -45,7 +45,7 @@ export const GET = withApiMiddleware(
       const last30d = kstWindowStart(30, now)
 
       // "실제 회원" 정의(realUserWhere) 는 @/lib/admin/realUser 로 공용화 —
-      // 출처불명 껍데기(~41,500행)를 제외해 overview·users-by·funnel 이 같은
+      // 로그인 수단이 없는 껍데기 행을 제외해 overview·users-by·funnel 이 같은
       // 회원 기준을 쓰도록 한다.
       const [
         usersTotal,

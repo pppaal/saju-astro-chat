@@ -20,6 +20,7 @@ import type {
   PauseStateView,
   PublishCardView,
 } from '@/lib/social/agent/contract'
+import { FailedBox, LoadingBox } from '../LoadState'
 import {
   DEADLINE_KO,
   NOTICE_KO,
@@ -162,7 +163,7 @@ function useNavOffset(): number {
 const CLOSED_KO: Record<'size_cap' | 'prompt_changed', string> = {
   size_cap: NOTICE_KO.size_cap,
   prompt_changed:
-    '에이전트가 업데이트돼 이 대화는 읽기 전용이 됐어요. [새 대화]로 이어가 주세요. (방향·초안·일시정지는 그대로예요)',
+    'AI 비서가 새로워져서 이 대화에는 더 적을 수 없어요. [새 대화]로 이어가 주세요. (방향·초안·일시정지는 그대로예요)',
 }
 
 // ---------------------------------------------------------------------------
@@ -172,6 +173,9 @@ const CLOSED_KO: Record<'size_cap' | 'prompt_changed', string> = {
 export default function AgentClient() {
   const [bootLoading, setBootLoading] = useState(true)
   const [bootError, setBootError] = useState<string | null>(null)
+  /** 대화를 읽지 못한 까닭 — 없으면 '새 대화'처럼 비어 보이므로 따로 말한다. */
+  const [detailError, setDetailError] = useState<string | null>(null)
+  const [retrying, setRetrying] = useState(false)
   const [agentInfo, setAgentInfo] = useState<AgentBootstrap['agent'] | null>(null)
   const [budget, setBudget] = useState<AgentBudgetView | null>(null)
   const [pause, setPause] = useState<PauseStateView | null>(null)
@@ -205,6 +209,7 @@ export default function AgentClient() {
   const activate = useCallback((id: string | null) => {
     activeIdRef.current = id
     setActiveId(id)
+    setDetailError(null)
     storeId(id)
   }, [])
 
@@ -270,12 +275,19 @@ export default function AgentClient() {
           return null
         }
         const d = res.ok ? parseDetail(json) : null
-        if (!d) return null
+        if (!d) {
+          setDetailError(
+            res.ok ? errorMessageKo('internal') : parseApiError(json, res.status).messageKo
+          )
+          return null
+        }
+        setDetailError(null)
         setDetail(d)
         mergeCards(d.cards)
         if (d.conversation.state === 'running' && !runningRef.current) setPolling(true)
         return d
       } catch {
+        if (activeIdRef.current === id) setDetailError(errorMessageKo('network'))
         return null
       }
     },
@@ -325,8 +337,17 @@ export default function AgentClient() {
   }, [loadBootstrap, openInitial])
 
   const retryBootstrap = async () => {
+    setRetrying(true)
     const boot = await loadBootstrap()
+    setRetrying(false)
     if (boot) openInitial(boot)
+  }
+
+  const retryDetail = async () => {
+    if (!activeId) return
+    setRetrying(true)
+    await loadDetail(activeId)
+    setRetrying(false)
   }
 
   // 페이지를 떠나면 읽기만 멈춘다(서버는 턴을 끝까지 돌리고 저장한다).
@@ -444,7 +465,7 @@ export default function AgentClient() {
             step: d.step,
           },
         ])
-        setProgress((p) => (p ? { ...p, label: toolProgressKo(d.name, d.labelKo) } : p))
+        setProgress((p) => (p ? { ...p, label: toolProgressKo(d.name) } : p))
         break
       }
       case 'tool_result': {
@@ -646,7 +667,7 @@ export default function AgentClient() {
         setStopping(false)
         setBanner({
           kind: 'error',
-          messageKo: `중지 요청 실패: ${parseApiError(json, res.status).messageKo}`,
+          messageKo: `멈추지 못했어요. ${parseApiError(json, res.status).messageKo}`,
           retryable: true,
           preStream: true,
         })
@@ -683,11 +704,14 @@ export default function AgentClient() {
   let disabledReason: string | null = null
   if (bootLoading) disabledReason = '불러오는 중…'
   else if (!agentInfo)
-    disabledReason = '에이전트 정보를 불러오지 못했어요. 일시정지 버튼은 그대로 작동해요.'
+    disabledReason = 'AI 비서를 불러오지 못했어요. 일시정지 버튼은 그대로 작동해요.'
   else if (!agentInfo.enabled) disabledReason = agentBlockReasonKo(agentInfo.reason)
   else if (closed) disabledReason = '읽기 전용 대화예요 — [새 대화]를 눌러 이어가 주세요.'
   else if (remoteRunning) disabledReason = '다른 창에서 진행 중이에요 — 끝나면 입력할 수 있어요.'
   const composerDisabled = running || disabledReason !== null
+
+  // 제어판: 못 읽은 것을 '없다'고 말하지 않는다.
+  const unread = bootLoading ? '불러오는 중…' : agentInfo ? null : '불러오지 못했어요.'
 
   const onPauseChange = useCallback((s: PauseStateView) => setPause(s), [])
   const onCardChange = useCallback(
@@ -712,14 +736,14 @@ export default function AgentClient() {
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold text-stone-900">소셜 에이전트</h1>
-          <p className="mt-1 text-sm text-stone-500">
-            말로 시키면 소셜 자동화를 확인하고 조정해요. 게시는 확인 카드를 눌러야만 나가고,
-            일시정지 버튼은 에이전트 없이도 바로 작동해요.
+          <p className="mt-1 text-base leading-relaxed text-stone-600">
+            소셜 글을 맡은 AI 비서에게 말로 시키는 곳이에요. AI 비서는 확인 카드를 눌러 줘야만 글을
+            올려요. 일시정지 버튼은 AI 비서가 쉴 때도 바로 작동해요.
           </p>
         </div>
         <Link
           href="/admin/social"
-          className="text-sm font-medium text-sky-700 underline underline-offset-2"
+          className="-my-3 inline-flex min-h-[44px] items-center text-sm font-medium text-sky-700 underline underline-offset-2"
         >
           소셜 자동화 →
         </Link>
@@ -730,14 +754,14 @@ export default function AgentClient() {
         className="sticky z-10 -mx-5 mb-3 flex flex-wrap items-center gap-2 border-b border-stone-200 bg-stone-50/95 px-5 py-2 backdrop-blur lg:hidden"
         style={{ top: navOffset }}
       >
-        <PauseChip view={pause} />
+        <PauseChip view={pause} failed={!bootLoading && !agentInfo} />
         {budget ? <BudgetModeBadge mode={budget.mode} /> : null}
         <button
           type="button"
           onClick={() => setPanelOpen((o) => !o)}
           aria-expanded={panelOpen}
           aria-controls="agent-control-panel"
-          className="ml-auto rounded-full border border-stone-300 bg-white px-3 py-1 text-xs font-medium text-stone-700"
+          className="ml-auto rounded-full border border-stone-300 bg-white px-4 py-1 text-base font-medium text-stone-700"
         >
           {panelOpen ? '제어판 닫기' : '제어판'}
         </button>
@@ -750,11 +774,11 @@ export default function AgentClient() {
           className={`${panelOpen ? 'block' : 'hidden'} mb-4 space-y-3 lg:order-2 lg:mb-0 lg:block`}
         >
           <PauseControls state={pauseProp} onChange={onPauseChange} onAction={refreshSide} />
-          <BudgetMini budget={budget} />
+          <BudgetMini budget={budget} unread={unread} />
           {agentInfo ? (
             <DirectionPanel direction={direction} onChange={setDirection} onAction={refreshSide} />
           ) : null}
-          <RecentActions actions={actions} />
+          <RecentActions actions={actions} unread={unread} />
           <ConversationPicker
             conversations={conversations}
             activeId={activeId}
@@ -762,26 +786,23 @@ export default function AgentClient() {
             onNew={() => void newConversation()}
             disabled={running}
             creating={creating}
+            unread={unread}
           />
         </aside>
 
-        <section aria-label="에이전트 대화" className="min-w-0 lg:order-1">
+        <section aria-label="AI 비서와 대화" className="min-w-0 lg:order-1">
           {bootError ? (
-            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-700">
-              <span className="min-w-0 flex-1">{bootError}</span>
-              <button
-                type="button"
-                onClick={() => void retryBootstrap()}
-                className="rounded-full border border-rose-300 bg-white px-3 py-1 text-xs font-medium"
-              >
-                다시 시도
-              </button>
-            </div>
+            <FailedBox
+              what="소셜 에이전트를"
+              reason={bootError}
+              onRetry={() => void retryBootstrap()}
+              retrying={retrying}
+            />
           ) : null}
 
           {otherPending.length > 0 ? (
             <div className="mb-3 space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">
+              <p className="text-base font-semibold text-stone-600">
                 다른 대화에서 확인을 기다리는 게시 카드
               </p>
               {otherPending.map((c) => (
@@ -795,59 +816,71 @@ export default function AgentClient() {
             </div>
           ) : null}
 
-          <div className="rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-4">
-            <div className="mb-3 flex flex-wrap items-center gap-2">
-              <p className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-800">
-                {title}
-              </p>
-              {closed ? (
-                <span className="rounded bg-stone-200 px-1.5 py-0.5 text-[11px] font-medium text-stone-600">
-                  읽기 전용
-                </span>
-              ) : null}
-              {running || remoteRunning ? (
-                <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-medium text-violet-700">
-                  진행 중
-                </span>
-              ) : null}
-            </div>
-
-            {items.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-stone-300 px-4 py-8 text-center">
-                <p className="text-sm text-stone-600">무엇을 할까요? 이렇게 말해 보세요.</p>
-                <ul className="mt-2 flex flex-wrap justify-center gap-1.5">
-                  {EXAMPLES.map((e) => (
-                    <li
-                      key={e}
-                      className="rounded-full bg-stone-100 px-2.5 py-1 text-xs text-stone-600"
-                    >
-                      {e}
-                    </li>
-                  ))}
-                </ul>
+          {/* 불러오지 못했으면 쓸 수 없는 '새 대화' 안내를 보이지 않는다. */}
+          {bootError && items.length === 0 && !detailError ? null : (
+            <div className="rounded-xl border border-stone-200 bg-white p-3 shadow-sm sm:p-4">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <p className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-800">
+                  {title}
+                </p>
+                {closed ? (
+                  <span className="rounded bg-stone-200 px-1.5 py-0.5 text-[11px] font-medium text-stone-600">
+                    읽기 전용
+                  </span>
+                ) : null}
+                {running || remoteRunning ? (
+                  <span className="rounded bg-violet-100 px-1.5 py-0.5 text-[11px] font-medium text-violet-700">
+                    진행 중
+                  </span>
+                ) : null}
               </div>
-            ) : (
-              <ChatThread
-                items={items}
-                cards={cards}
-                onCardChange={onCardChange}
-                onCardStale={onCardStale}
-                onAction={refreshSide}
-              />
-            )}
-            <div ref={endRef} />
-          </div>
+
+              {items.length === 0 && detailError ? (
+                <FailedBox
+                  what="이 대화를"
+                  reason={detailError}
+                  onRetry={() => void retryDetail()}
+                  retrying={retrying}
+                />
+              ) : items.length === 0 && (bootLoading || (activeId !== null && !detail)) ? (
+                <LoadingBox />
+              ) : items.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-stone-300 px-4 py-8 text-center">
+                  <p className="text-sm text-stone-600">무엇을 할까요? 이렇게 말해 보세요.</p>
+                  <ul className="mt-2 flex flex-wrap justify-center gap-1.5">
+                    {EXAMPLES.map((e) => (
+                      <li
+                        key={e}
+                        className="rounded-full bg-stone-100 px-2.5 py-1 text-xs text-stone-600"
+                      >
+                        {e}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <ChatThread
+                  items={items}
+                  cards={cards}
+                  onCardChange={onCardChange}
+                  onCardStale={onCardStale}
+                  onAction={refreshSide}
+                />
+              )}
+              <div ref={endRef} />
+            </div>
+          )}
 
           {/* 입력 독 — 화면 아래에 붙는다(모바일 안전 영역 포함). */}
           <div className="sticky bottom-0 z-10 -mx-5 mt-3 space-y-2 border-t border-stone-200 bg-stone-50/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur lg:mx-0 lg:rounded-xl lg:border lg:px-3">
             {closed ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-700">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-stone-100 px-3 py-2 text-base text-stone-700">
                 <span className="min-w-0 flex-1">{CLOSED_KO[closed]}</span>
                 <button
                   type="button"
                   onClick={() => void newConversation()}
                   disabled={creating}
-                  className="rounded-full bg-stone-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+                  className="rounded-full bg-stone-900 px-3 py-1 text-base font-medium text-white disabled:opacity-50"
                 >
                   새 대화
                 </button>
@@ -855,7 +888,7 @@ export default function AgentClient() {
             ) : null}
 
             {banner?.kind === 'error' ? (
-              <div role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              <div role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-base text-rose-800">
                 {banner.messageKo}
                 {!banner.preStream && banner.retryable ? (
                   <span className="mt-0.5 block text-rose-600">
@@ -866,7 +899,7 @@ export default function AgentClient() {
             ) : null}
 
             {banner?.kind === 'busy' || (remoteRunning && banner?.kind !== 'lost') ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-violet-50 px-3 py-2 text-xs text-violet-900">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-violet-50 px-3 py-2 text-base text-violet-900">
                 <span className="min-w-0 flex-1">
                   {banner?.kind === 'busy'
                     ? banner.messageKo
@@ -876,7 +909,7 @@ export default function AgentClient() {
                   type="button"
                   onClick={() => void stop()}
                   disabled={stopping}
-                  className="rounded-full border border-violet-300 bg-white px-3 py-1 text-xs font-medium disabled:opacity-50"
+                  className="rounded-full border border-violet-300 bg-white px-3 py-1 text-base font-medium disabled:opacity-50"
                 >
                   {stopping ? '멈추는 중…' : '중지'}
                 </button>
@@ -884,13 +917,13 @@ export default function AgentClient() {
             ) : null}
 
             {banner?.kind === 'lost' ? (
-              <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <div className="rounded-lg bg-amber-50 px-3 py-2 text-base text-amber-900">
                 {banner.messageKo}
               </div>
             ) : null}
 
             {canContinue ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-base text-amber-900">
                 <span className="min-w-0 flex-1">
                   {banner?.kind === 'deadline' ? banner.messageKo : DEADLINE_KO}
                   {banner?.kind === 'deadline' && banner.pendingTools > 0
@@ -900,7 +933,7 @@ export default function AgentClient() {
                 <button
                   type="button"
                   onClick={() => void continueTurn()}
-                  className="rounded-full bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-500"
+                  className="rounded-full bg-amber-600 px-3 py-1 text-base font-semibold text-white hover:bg-amber-500"
                 >
                   이어서 진행
                 </button>

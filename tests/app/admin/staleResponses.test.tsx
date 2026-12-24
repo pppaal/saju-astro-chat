@@ -155,7 +155,7 @@ describe('stale admin responses', () => {
     fireEvent.click(screen.getByText('오늘 신규'))
     await act(async () => total.resolve({ data: { count: 1, users: [] } }))
     // 오늘 신규 패널은 아직 자기 요청을 기다리는 중 — 빈 목록 문구가 아니다.
-    expect(screen.queryByText('해당하는 유저가 없습니다.')).not.toBeInTheDocument()
+    expect(screen.queryByText('오늘 새로 가입한 사람이 아직 없어요.')).not.toBeInTheDocument()
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
     await act(async () =>
       today.resolve({

@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { formatStripeAmount } from '../stripeAmount'
-import { describeAdminError, type AdminErrorView } from '../adminErrorMessages'
+import { askAdmin } from '../adminErrorMessages'
 
 interface RefundResult {
   success: boolean
@@ -18,6 +18,10 @@ interface RefundResult {
   currency?: string
 }
 
+// 답을 못 받으면 환불이 이미 나갔을 수도 있다 — 다시 누르기 전에 Stripe 를 먼저 보게 한다.
+const REFUND_UNKNOWN =
+  '답을 받지 못했어요. 환불이 이미 됐을 수 있어요. 다시 누르기 전에 Stripe에서 이 결제를 먼저 확인해 주세요.'
+
 export default function RefundClient({
   initialPaymentId = '',
   embedded = false,
@@ -28,7 +32,7 @@ export default function RefundClient({
   const [paymentId, setPaymentId] = useState(initialPaymentId)
   const [force, setForce] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<AdminErrorView | null>(null)
+  const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<RefundResult | null>(null)
 
   const canSubmit = paymentId.trim().length > 0 && !loading
@@ -41,8 +45,10 @@ export default function RefundClient({
     const pid = paymentId.trim()
     if (
       !window.confirm(
-        `결제 ${pid} 를 환불할까요? 잔여 크레딧이 모두 회수됩니다.` +
-          (force ? '\n\n⚠ 강제 환불: 7일·미사용 정책을 무시합니다.' : '')
+        `결제 ${pid} 를 환불할까요? 남은 크레딧은 모두 거둬들여요.` +
+          (force
+            ? '\n\n⚠ 강제 환불이에요. 산 지 7일이 지났거나 크레딧을 이미 썼어도 환불해요.'
+            : '')
       )
     )
       return
@@ -52,7 +58,7 @@ export default function RefundClient({
     setResult(null)
 
     try {
-      const res = await fetch('/api/admin/refund-credit-pack', {
+      const answer = await askAdmin<RefundResult>('/api/admin/refund-credit-pack', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -60,14 +66,11 @@ export default function RefundClient({
           force,
         }),
       })
-      const data = await res.json()
-      if (!res.ok) {
-        setError(describeAdminError(data, res.status))
+      if (!answer.ok) {
+        setError(answer.unknown ? REFUND_UNKNOWN : answer.message)
         return
       }
-      setResult((data?.data || data) as RefundResult)
-    } catch (err) {
-      setError({ message: err instanceof Error ? err.message : '알 수 없는 오류' })
+      setResult(answer.data)
     } finally {
       setLoading(false)
       // 강제 환불은 한 건에만 적용 — 다음 환불에 체크가 남아 정책을 실수로 우회하지 않게.
@@ -82,9 +85,9 @@ export default function RefundClient({
           <h1 className="text-xl font-semibold tracking-tight text-stone-900">
             크레딧팩 환불 처리
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-stone-600">
-            Stripe 결제수수료(약 3.5% + ₩300)를 차감해 부분 환불하고, 남은 크레딧을 자동 회수합니다.
-            기본: 미사용 + 7일 이내만 가능 (관리자 강제 옵션 있음).
+          <p className="mt-2 text-base leading-relaxed text-stone-600">
+            Stripe가 떼어 간 결제 수수료를 빼고 돌려줘요. 남은 크레딧은 저절로 거둬들여요. 산 지 7일
+            안이고 크레딧을 하나도 쓰지 않았을 때 할 수 있어요. 아니면 ‘강제 환불’을 골라야 해요.
           </p>
         </header>
       )}
@@ -94,30 +97,31 @@ export default function RefundClient({
         className="space-y-4 rounded-2xl border border-stone-200 bg-white p-5"
       >
         <label className="block">
-          <span className="text-sm font-medium text-stone-800">Stripe Payment Intent ID</span>
+          <span className="text-base font-medium text-stone-800">Stripe 결제 ID</span>
           <input
             type="text"
             value={paymentId}
             onChange={(e) => setPaymentId(e.target.value)}
             placeholder="pi_..."
-            className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-sm focus:border-stone-500 focus:outline-none"
+            className="mt-1 min-h-[44px] w-full rounded-lg border border-stone-300 bg-white px-3 py-2 font-mono text-base focus:border-stone-500 focus:outline-none"
             autoComplete="off"
           />
-          <span className="mt-1 block text-[12px] text-stone-500">
-            Stripe 대시보드의 결제 상세 페이지에서 복사 (BonusCreditPurchase.stripePaymentId 와
-            동일).
+          <span className="mt-1 block text-base leading-relaxed text-stone-600">
+            Stripe에서 그 결제를 열면 있어요. pi_ 로 시작해요.
           </span>
         </label>
 
-        <label className="flex items-start gap-2 text-sm text-stone-700">
+        <label className="flex min-h-[44px] items-start gap-2 text-base text-stone-700">
+          {/* !w-5 — 폰에서 form input 은 폭이 100% 라, 이 칸이 글자 자리의 절반을 차지했다. */}
           <input
             type="checkbox"
             checked={force}
             onChange={(e) => setForce(e.target.checked)}
-            className="mt-0.5"
+            className="mt-0.5 h-5 !w-5 shrink-0"
           />
           <span>
-            <strong>강제 환불</strong> — 7일 경과 / 일부 사용된 팩도 환불 (정책 우회). 신중히.
+            <strong>강제 환불</strong> — 7일이 지났거나 일부 쓴 팩도 환불해요. 규칙을 건너뛰니
+            조심해서 골라 주세요.
           </span>
         </label>
 
@@ -130,16 +134,16 @@ export default function RefundClient({
         </button>
 
         {error && (
-          <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
-            {error.message}
-            {error.code && (
-              <div className="mt-1 break-all font-mono text-[11px] text-rose-500">{error.code}</div>
-            )}
+          <div
+            role="alert"
+            className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-base leading-relaxed text-rose-800"
+          >
+            {error}
           </div>
         )}
 
         {result && (
-          <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">
+          <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-base text-emerald-900">
             <div className="font-semibold text-emerald-800">환불 완료</div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1">
               <dt className="text-emerald-700">원 결제액</dt>
@@ -156,19 +160,19 @@ export default function RefundClient({
               </dd>
               <dt className="text-emerald-700">수수료 출처</dt>
               <dd className="text-right">
-                {result.feeSource === 'balance_transaction' ? '정확값 (Stripe)' : '공식 폴백'}
+                {result.feeSource === 'balance_transaction' ? 'Stripe가 알려 준 값' : '계산한 값'}
               </dd>
               <dt className="text-emerald-700">회수 크레딧</dt>
               <dd className="text-right">
                 {result.creditsRevoked} (이미 사용: {result.alreadyUsedCredits})
               </dd>
               {!result.currency && (
-                <p className="col-span-2 text-[11px] text-emerald-700">
-                  금액은 Stripe 결제 통화의 최소 단위입니다(USD 면 센트: 999 = $9.99). 통화는 Stripe
-                  환불 상세에서 확인하세요.
+                <p className="col-span-2 leading-relaxed text-emerald-800">
+                  어느 나라 돈인지 답에 없어서 가장 작은 단위로 보여 드려요. 달러라면 999는
+                  $9.99예요. 정확한 금액은 Stripe에서 봐 주세요.
                 </p>
               )}
-              <dt className="text-emerald-700">Stripe Refund ID</dt>
+              <dt className="text-emerald-700">Stripe 환불 ID</dt>
               <dd className="text-right break-all font-mono text-[11px]">
                 {result.stripeRefundId}
               </dd>
@@ -177,10 +181,9 @@ export default function RefundClient({
         )}
       </form>
 
-      <p className="mt-6 text-[12px] leading-relaxed text-stone-500">
-        ※ Stripe 의 결제수수료는 환불 시 사장님께 돌려주지 않습니다. 그래서 환불액에서 미리 차감해
-        손익 ±0으로 정산합니다. (전자상거래법 7일 청약철회 — 디지털 미사용 한정, 부득이한 비용 차감
-        가능)
+      <p className="mt-6 text-base leading-relaxed text-stone-600">
+        ※ 환불해도 Stripe는 결제 수수료를 우리에게 돌려주지 않아요. 그래서 그만큼 빼고 돌려줘요.
+        (전자상거래법 7일 청약철회 — 디지털 미사용 한정, 부득이한 비용 차감 가능)
       </p>
     </div>
   )

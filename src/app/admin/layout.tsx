@@ -40,7 +40,13 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   return (
     // data-clarity-mask: 세션 리플레이 도구가 혹시 로드돼 있어도 어드민 화면의
     // 텍스트(고객 이메일·이름·결제 내역)는 가려서 기록하게 하는 2차 방어.
-    <div className="min-h-screen bg-stone-50 text-stone-900" data-clarity-mask="true">
+    // break-keep: 한국어를 낱말 가운데서 끊지 않는다(폰에서 "보여/요"처럼 갈라지던 것).
+    // color-scheme: 사이트가 어두운 화면이라, 따로 정하지 않은 입력칸과 체크 칸이 검게 나와
+    // 쓴 글이 보이지 않았다. 관리 화면은 밝은 화면이다.
+    <div
+      className="min-h-screen break-words break-keep bg-stone-50 text-stone-900 [color-scheme:light]"
+      data-clarity-mask="true"
+    >
       <AdminNav />
       <main className="mx-auto max-w-5xl px-5 py-8">{children}</main>
     </div>

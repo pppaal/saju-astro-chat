@@ -86,6 +86,7 @@ export interface PublishCardView {
     url?: string
     error?: string
     skipped?: string
+    uncertain?: boolean
   }>
   handledBy?: string
   handledAt?: string
@@ -262,7 +263,7 @@ export const AGENT_TOOL_LABEL_KO: Record<AgentToolName, string> = {
   generate_drafts: '초안 추가 생성',
   get_draft: '초안 보기',
   get_insights: '성과 분석',
-  get_playbook: '플레이북',
+  get_playbook: '지난 글에서 배운 점',
   get_schedule: '게시 일정',
   get_spend: '예산 확인',
   get_status: '현황 확인',

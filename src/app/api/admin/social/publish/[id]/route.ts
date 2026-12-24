@@ -15,7 +15,8 @@ import {
   ErrorCodes,
   type ApiContext,
 } from '@/lib/api/middleware'
-import { getDrafts } from '@/lib/social/draftStore'
+import { logAdminButton } from '@/lib/admin/buttonLog'
+import { getDraftsOrNull } from '@/lib/social/draftStore'
 import { publishAndRecord } from '@/lib/social/publish'
 import { pausedWarningFor } from '@/lib/social/agent/cards'
 import { logger } from '@/lib/logger'
@@ -28,16 +29,19 @@ export const maxDuration = 300
 
 type RouteContext = { params: Promise<{ id: string }> }
 
+const platformList = z.array(z.enum(['instagram', 'threads', 'youtube'])).optional()
 const bodySchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  platforms: z.array(z.enum(['instagram', 'threads', 'youtube'])).optional(),
+  platforms: platformList,
+  /** 이미 올라갔을 수 있다는 말을 보고도 다시 올리겠다고 한 곳 — 없으면 그런 글은 건너뛴다. */
+  again: platformList,
 })
 
 export async function POST(request: NextRequest, routeContext: RouteContext) {
   const { id } = await routeContext.params
 
   const handler = withApiMiddleware(
-    async (req: NextRequest, _context: ApiContext) => {
+    async (req: NextRequest, context: ApiContext) => {
       if (!id) return apiError(ErrorCodes.VALIDATION_ERROR, 'id_required')
       let json: unknown
       try {
@@ -48,8 +52,10 @@ export async function POST(request: NextRequest, routeContext: RouteContext) {
       const parsed = bodySchema.safeParse(json)
       if (!parsed.success) return apiError(ErrorCodes.VALIDATION_ERROR, 'invalid_payload')
 
-      const { date, platforms } = parsed.data
-      const draft = (await getDrafts(date)).find((d) => d.id === id)
+      const { date, platforms, again } = parsed.data
+      const drafts = await getDraftsOrNull(date)
+      if (!drafts) return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'drafts_load_failed')
+      const draft = drafts.find((d) => d.id === id)
       if (!draft) return apiError(ErrorCodes.NOT_FOUND, 'draft_not_found')
 
       // 정지 경고 (막지 않는다) — 읽기 실패도 경고로. 응답은 게시 *뒤* 에 보이므로 사후 문구.
@@ -62,7 +68,24 @@ export async function POST(request: NextRequest, routeContext: RouteContext) {
       )
 
       // 발행 + 결과 기록은 자동 발행 크론과 동일한 헬퍼로 (기록 규칙 단일화).
-      const { draft: updated, results } = await publishAndRecord(draft, platforms)
+      const { draft: updated, results } = await publishAndRecord(draft, platforms, { again })
+
+      const failed = results.find((r) => !r.ok)
+      await logAdminButton(context, {
+        action: 'social.draft.publish_now',
+        targetType: 'social_draft',
+        targetId: id,
+        details: {
+          date,
+          results: results.map(
+            (r) =>
+              `${r.platform}:${r.ok ? 'ok' : r.uncertain ? 'uncertain' : (r.skipped ?? 'failed')}`
+          ),
+        },
+        error: results.some((r) => r.ok)
+          ? undefined
+          : (failed?.skipped ?? failed?.error ?? 'not_published'),
+      })
 
       logger.info('[admin/social/publish]', {
         id,

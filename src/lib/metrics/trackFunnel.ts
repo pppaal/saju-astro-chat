@@ -3,9 +3,10 @@
  * 못 부르는 클라 컴포넌트에서 호출한다. /api/track/funnel 이 화이트리스트된
  * 이벤트만 받아 `funnel.<event>` 카운터로 집계한다.
  *
- * best-effort: 실패해도 사용자 흐름에 영향 없음. keepalive 로 네비게이션 직전
- * (CTA 클릭→이동)에도 전송이 끊기지 않게 한다.
+ * 보내는 방법(best-effort · keepalive · 방문 수에서 뺀 기기는 안 보냄)은 analytics/postCount.
  */
+
+import { postCount } from '@/lib/analytics/postCount'
 
 // 서버 라우트의 allowlist 와 동일하게 유지(타입으로 오타 방지).
 export type FunnelEvent =
@@ -60,15 +61,5 @@ export type FunnelEvent =
   | 'year.calendar_click' // 2027 미리보기 → "See this month's days, free"
 
 export function trackFunnel(event: FunnelEvent): void {
-  try {
-    void fetch('/api/track/funnel', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ event }),
-      keepalive: true,
-      cache: 'no-store',
-    }).catch(() => {})
-  } catch {
-    /* noop — tracking is non-critical */
-  }
+  postCount('/api/track/funnel', { event })
 }

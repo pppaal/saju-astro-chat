@@ -132,10 +132,10 @@ describe('SocialClient — agent additions', () => {
     expect(screen.getByRole('button', { name: '⏹ 전체 정지' })).toBeInTheDocument()
     await waitFor(() =>
       expect(
-        screen.getByText(/에이전트 오늘 \$0\.84 \/ \$5 · 이번\s*달 \$12\.10 \/ \$50/)
+        screen.getByText(/AI 비서 오늘 \$0\.84 \/ \$5 · 이번\s*달 \$12\.10 \/ \$50/)
       ).toBeInTheDocument()
     )
-    expect(screen.getByText('에이전트 $12.10')).toBeInTheDocument()
+    expect(screen.getByText('AI 비서 $12.10')).toBeInTheDocument()
     expect(screen.getByText('초안 $20.00')).toBeInTheDocument()
     // 정지 컨트롤은 정지 라우트만 부른다
     await waitFor(() =>
@@ -153,19 +153,20 @@ describe('SocialClient — agent additions', () => {
         pausedWarning: '쓰레드 자동 게시가 일시정지 중이에요.',
       },
     })
+    window.confirm = vi.fn(() => true)
     render(<SocialClient />)
-    fireEvent.click(await screen.findByRole('button', { name: '자동 발행 (threads)' }))
+    fireEvent.click(await screen.findByRole('button', { name: '지금 올리기' }))
     await waitFor(() =>
       expect(screen.getByText('⚠️ 쓰레드 자동 게시가 일시정지 중이에요.')).toBeInTheDocument()
     )
-    expect(screen.getByText('발행됨: threads')).toBeInTheDocument()
+    expect(await screen.findByText('쓰레드에 올렸어요.')).toBeInTheDocument()
   })
 
   it('still renders a budget without the agent block (older status shape)', async () => {
     serve(status({}, { draft: 20, judge: 5, visual: 2, reply: 1, learn: 1, mystery: 0.5 }))
     render(<SocialClient />)
     await waitFor(() => expect(screen.getByText('초안 $20.00')).toBeInTheDocument())
-    expect(screen.queryByText(/에이전트 오늘/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/AI 비서 오늘/)).not.toBeInTheDocument()
     // 라벨에 없는 kind 는 키 그대로
     expect(screen.getByText('mystery $0.50')).toBeInTheDocument()
   })

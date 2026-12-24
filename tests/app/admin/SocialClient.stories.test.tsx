@@ -3,7 +3,8 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import SocialClient from '@/app/admin/social/SocialClient'
 
-// IG 스토리 줄 — 오늘 계획·게시·실패(마지막 오류 코드)와 프레임별 상태가 한국어로, 피드 수와 따로 보인다.
+// IG 스토리 줄 — 오늘 계획·게시·실패(까닭)와 프레임별 상태가 한국어로, 피드 수와 따로 보인다.
+// 실패 코드는 화면에 글자로 나오지 않고 data-code 에만 남는다.
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
 
@@ -69,7 +70,7 @@ describe('SocialClient — IG stories line', () => {
     mockFetch.mockReset()
   })
 
-  it('shows published/planned, failures with the last error code and each frame in Korean', async () => {
+  it('shows published/planned, failures with a plain reason and each frame in Korean', async () => {
     serve(
       status({
         stories: {
@@ -98,13 +99,16 @@ describe('SocialClient — IG stories line', () => {
     render(<SocialClient />)
     await waitFor(() => expect(screen.getByTestId('status-stories')).toBeInTheDocument())
     const line = screen.getByTestId('status-stories')
-    expect(line).toHaveTextContent('IG 스토리 게시 1/3')
-    expect(line).toHaveTextContent('실패 1 · 마지막 오류 container_400_m10_2207050')
-    expect(line).toHaveTextContent('피드 상한(3)과 별개')
+    expect(line).toHaveTextContent('인스타 스토리 게시 1/3')
+    expect(line).toHaveTextContent('실패 1 · 인스타그램이 그림을 받지 않았어요')
+    expect(line).not.toHaveTextContent('container_400')
+    expect(line).toHaveTextContent('글 수와 따로 세요')
     expect(screen.getByTestId('story-frame-morning')).toHaveTextContent('아침 일진 · 게시됨')
-    expect(screen.getByTestId('story-frame-newpost')).toHaveTextContent(
-      '새 피드 글 알림 · 실패 (재시도 예정) · container_400_m10_2207050'
+    const newpost = screen.getByTestId('story-frame-newpost')
+    expect(newpost).toHaveTextContent(
+      '새 피드 글 알림 · 실패 (다시 올릴 거예요) · 인스타그램이 그림을 받지 않았어요'
     )
+    expect(newpost).toHaveAttribute('data-code', 'container_400_m10_2207050')
     expect(screen.getByTestId('story-frame-tarot')).toHaveTextContent('저녁 타로 · 예정')
   })
 
@@ -126,7 +130,8 @@ describe('SocialClient — IG stories line', () => {
     )
     const { unmount } = render(<SocialClient />)
     await waitFor(() => expect(screen.getByTestId('status-stories')).toBeInTheDocument())
-    expect(screen.getByTestId('status-stories')).toHaveTextContent('꺼짐 — SOCIAL_IG_STORIES=off')
+    expect(screen.getByTestId('status-stories')).toHaveTextContent('꺼져 있어요')
+    expect(screen.getByTestId('status-stories')).not.toHaveTextContent('SOCIAL_')
     unmount()
 
     serve(
@@ -146,7 +151,9 @@ describe('SocialClient — IG stories line', () => {
     )
     const second = render(<SocialClient />)
     await waitFor(() => expect(screen.getByTestId('status-stories')).toBeInTheDocument())
-    expect(screen.getByTestId('status-stories')).toHaveTextContent('IG 키 미설정')
+    expect(screen.getByTestId('status-stories')).toHaveTextContent(
+      '인스타그램이 연결돼 있지 않아서 올리지 않아요'
+    )
     second.unmount()
 
     // r3 — 자동 발행이 꺼져 있으면 스토리도 꺼짐(예정·놓침 칩 없음)
@@ -169,14 +176,14 @@ describe('SocialClient — IG stories line', () => {
     const third = render(<SocialClient />)
     await waitFor(() => expect(screen.getByTestId('status-stories')).toBeInTheDocument())
     expect(screen.getByTestId('status-stories')).toHaveTextContent(
-      '꺼짐 — SOCIAL_AUTO_PUBLISH 미설정'
+      '저절로 올리기가 꺼져 있어서 스토리도 올리지 않아요'
     )
     expect(screen.queryByTestId('story-frame-morning')).toBeNull()
     third.unmount()
 
     serve(status())
     render(<SocialClient />)
-    await waitFor(() => expect(screen.getByText(/캐러셀 1\/1/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/여러 장 글 1\/1/)).toBeInTheDocument())
     expect(screen.queryByTestId('status-stories')).toBeNull()
   })
 })

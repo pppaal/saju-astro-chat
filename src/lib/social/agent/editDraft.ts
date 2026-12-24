@@ -52,8 +52,6 @@ export type DraftEditResult =
   | {
       ok: true
       draft: SocialPostDraft
-      /** 고치기 전 초안 (감사 로그의 이전 값) */
-      before: SocialPostDraft
       changed: DraftEditField[]
     }
   | { ok: false; code: string; message: string; details?: Record<string, unknown> }
@@ -360,5 +358,5 @@ export async function applyDraftEdit(
   if (!updated) {
     return { ok: false, code: 'write_failed', message: 'The draft could not be saved. Try again.' }
   }
-  return { ok: true, draft: updated, before: draft, changed }
+  return { ok: true, draft: updated, changed }
 }

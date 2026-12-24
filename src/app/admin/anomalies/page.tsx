@@ -5,6 +5,12 @@ import type { Metadata } from 'next'
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: '이상징후' }
 
-export default function AdminAnomaliesPage() {
-  return <AnomaliesClient />
+// 폰 알림은 ?days=1 로 연다 — 기준을 넘은 줄이 빨갛게 보이는 24시간 보기.
+export default async function AdminAnomaliesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const sp = await searchParams
+  return <AnomaliesClient initialDays={sp?.days === '1' ? 1 : undefined} />
 }

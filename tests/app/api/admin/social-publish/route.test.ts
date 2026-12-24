@@ -39,7 +39,7 @@ vi.mock('@/lib/auth/adminAudit', () => ({
   logAdminAction: vi.fn(async () => undefined),
   getAdminActionHistory: vi.fn(async () => []),
 }))
-vi.mock('@/lib/social/draftStore', () => ({ getDrafts: vi.fn() }))
+vi.mock('@/lib/social/draftStore', () => ({ getDraftsOrNull: vi.fn() }))
 vi.mock('@/lib/social/publish', () => ({
   publishLockKey: (id: string, p: string) => `social:lock:publish:${id}:${p}`,
   configuredPlatforms: vi.fn(() => ['threads', 'instagram']),
@@ -49,7 +49,7 @@ vi.mock('@/lib/social/publish', () => ({
 import { POST } from '@/app/api/admin/social/publish/[id]/route'
 import { getServerSession } from '@/lib/auth/session'
 import { isAdminUser } from '@/lib/auth/admin'
-import { getDrafts } from '@/lib/social/draftStore'
+import { getDraftsOrNull } from '@/lib/social/draftStore'
 import { publishAndRecord } from '@/lib/social/publish'
 import { setPause } from '@/lib/social/pause'
 
@@ -78,7 +78,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(getServerSession).mockResolvedValue(adminSession as never)
   vi.mocked(isAdminUser).mockResolvedValue(true as never)
-  vi.mocked(getDrafts).mockResolvedValue([DRAFT] as never)
+  vi.mocked(getDraftsOrNull).mockResolvedValue([DRAFT] as never)
   vi.mocked(publishAndRecord).mockImplementation(
     async (d, platforms) =>
       ({
@@ -122,10 +122,31 @@ describe('POST /api/admin/social/publish/[id] — pausedWarning', () => {
     expect(publishAndRecord).toHaveBeenCalledTimes(1)
   })
 
+  it('a day that could not be read answers 503, not "no such post" — and posts nothing', async () => {
+    vi.mocked(getDraftsOrNull).mockResolvedValue(null)
+    const res = await post({ date: '2026-12-09', platforms: ['threads'] })
+    expect(res.status).toBe(503)
+    expect((await res.json()).error.message).toBe('drafts_load_failed')
+    vi.mocked(getDraftsOrNull).mockResolvedValue([])
+    expect((await post({ date: '2026-12-09', platforms: ['threads'] })).status).toBe(404)
+    expect(publishAndRecord).not.toHaveBeenCalled()
+  })
+
   it('youtube only → no pause lookup, no warning', async () => {
     await setPause({ scope: 'all', until: null, reason: '', setBy: 'a', via: 'button' })
     const data = (await (await post({ date: '2026-12-09', platforms: ['youtube'] })).json()).data
     expect(data.pausedWarning).toBeNull()
+  })
+
+  it('hands on where the owner was asked "it may be up already, post again?"', async () => {
+    await post({ date: '2026-12-09', again: ['threads'] })
+    await post({ date: '2026-12-09' })
+    expect(vi.mocked(publishAndRecord).mock.calls.map((c) => c[2])).toEqual([
+      { again: ['threads'] },
+      { again: undefined },
+    ])
+    expect((await post({ date: '2026-12-09', again: ['nowhere'] })).status).toBe(422)
+    expect(publishAndRecord).toHaveBeenCalledTimes(2)
   })
 
   it('non-admin → 403, nothing published', async () => {

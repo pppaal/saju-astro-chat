@@ -176,6 +176,13 @@ describe('pickNextPlatformDraft — 기존 규칙', () => {
     expect(forThreads).toBeNull()
   })
 
+  it('[발행 완료 표시]만 누른 초안(발행 기록 없음)은 손으로 올린 글 — 다시 올리지 않는다', async () => {
+    getDraftsMock.mockResolvedValue([draft({ id: 'by-hand', status: 'published' })])
+    for (const platform of ['threads', 'instagram'] as const) {
+      expect(await pickNextPlatformDraft('2026-07-09', ['ko'], platform, NOW)).toBeNull()
+    }
+  })
+
   it('반려(rejected)·해당 플랫폼 캡션 없음은 제외', async () => {
     getDraftsMock.mockResolvedValue([
       draft({ id: 'rej', status: 'rejected' }),

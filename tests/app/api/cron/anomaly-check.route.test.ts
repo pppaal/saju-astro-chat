@@ -1,6 +1,6 @@
 /**
- * /api/cron/anomaly-check — 경보가 고객 이메일·이름을 GitHub 이슈·로그로
- * 내보내지 않는지, 자동수정 라벨을 붙이지 않는지.
+ * /api/cron/anomaly-check — 초과를 관리자 폰 알림으로만 알리는지(종류만, 누구·얼마 없이),
+ * 로그에 누구·얼마가 없는지, 하루 한 번 실행으로도 놓치거나 두 번 세지 않는지.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
@@ -13,9 +13,9 @@ vi.mock('@/lib/cache/redis-cache', () => ({
   cacheGet: vi.fn().mockResolvedValue(null),
   cacheSet: vi.fn().mockResolvedValue(true),
 }))
-vi.mock('@/lib/ops/githubIssue', () => ({
-  isGithubAutofixConfigured: vi.fn(() => true),
-  createGithubIssue: vi.fn().mockResolvedValue({ number: 1, htmlUrl: 'https://example.test/1' }),
+vi.mock('@/lib/admin/adminAlert', () => ({
+  raiseAdminAlert: vi.fn().mockResolvedValue('sent'),
+  deliverHeldAdminAlerts: vi.fn(async () => ({})),
 }))
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
@@ -28,8 +28,7 @@ vi.mock('@/lib/db/prisma', () => ({
 import { GET } from '@/app/api/cron/anomaly-check/route'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
-import { createGithubIssue } from '@/lib/ops/githubIssue'
-import { buildAnomalyIssue } from '@/lib/admin/anomaly'
+import { deliverHeldAdminAlerts, raiseAdminAlert } from '@/lib/admin/adminAlert'
 
 const SECRET = 'test-cron-secret'
 const call = () =>
@@ -43,7 +42,6 @@ describe('/api/cron/anomaly-check privacy', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     process.env.CRON_SECRET = SECRET
-    process.env.NEXTAUTH_URL = 'https://admin.example.test'
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       email: 'user13@example.test',
       name: 'Test User 13',
@@ -70,54 +68,53 @@ describe('/api/cron/anomaly-check privacy', () => {
   })
   afterEach(() => {
     delete process.env.CRON_SECRET
-    delete process.env.NEXTAUTH_URL
-    delete process.env.ANOMALY_GITHUB_LABELS
+    vi.unstubAllGlobals()
   })
 
-  it('files issues with no email or name, only the user id and an admin link', async () => {
+  it('raises one phone alert per kind and passes nothing but the kind', async () => {
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
     const res = await call()
     expect(res.status).toBe(200)
-    const calls = vi.mocked(createGithubIssue).mock.calls
-    expect(calls).toHaveLength(2)
-    for (const [input] of calls) {
-      expect(input.title).not.toContain('@')
-      expect(input.body).not.toContain('@')
-      expect(input.body).not.toContain('Test User')
-      expect(input.title).not.toContain('Test User')
-    }
-    expect(calls[0][0].body).toContain('`cuser13abcdef`')
-    expect(calls[0][0].body).toContain('https://admin.example.test/admin/users?q=cuser13abcdef')
-    expect(calls[0][0].title).toBe('[Anomaly] 과다 소비 — user …abcdef')
-    // 고객 정보는 조회조차 하지 않는다
+    // 누구인지·몇 크레딧인지는 넘기지 않는다 — 화면(/admin/anomalies)에서 본다.
+    expect(vi.mocked(raiseAdminAlert).mock.calls).toEqual([['credit_use'], ['free_credits']])
+    const body = await res.json()
+    expect(body).toMatchObject({
+      breaches: 2,
+      new: 2,
+      alerts: { credit_use: 'sent', free_credits: 'sent' },
+    })
+    expect(JSON.stringify(body)).not.toContain('cuser')
+    // 고객 정보는 조회조차 하지 않고, 바깥(예전엔 GitHub)으로 요청을 보내지 않는다.
     expect(prisma.user.findUnique).not.toHaveBeenCalled()
+    expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('uses its own label and never the code-autofix default labels', async () => {
-    await call()
-    const [input] = vi.mocked(createGithubIssue).mock.calls[0]
-    expect(input.labels).toEqual(['anomaly'])
-    expect(input.replaceDefaultLabels).toBe(true)
+  it('delivers alerts kept at night, also when nothing new was found', async () => {
+    vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([] as any)
+    vi.mocked(prisma.bonusCreditPurchase.findMany).mockResolvedValue([] as any)
+    vi.mocked(deliverHeldAdminAlerts).mockResolvedValueOnce({ site_error: 'sent' })
+    expect(await (await call()).json()).toMatchObject({
+      breaches: 0,
+      alerts: { site_error: 'sent' },
+    })
+    expect(raiseAdminAlert).not.toHaveBeenCalled()
   })
 
-  it('keeps emails out of the breach log context', async () => {
+  it('writes only the kind and the limit into the log, never who or how much', async () => {
     await call()
     const breachLogs = vi
       .mocked(logger.warn)
       .mock.calls.filter((c) => String(c[0]).includes('breach'))
-    expect(breachLogs.length).toBe(2)
-    for (const [, ctx] of breachLogs) {
-      expect(JSON.stringify(ctx)).not.toContain('@')
-      expect(ctx).not.toHaveProperty('email')
-    }
-  })
-
-  it('buildAnomalyIssue never contains an at-sign for any id', () => {
-    const issue = buildAnomalyIssue(
-      { kind: 'free_grant', userId: 'cuser41ghijkl', value: 550, threshold: 500 },
-      24
-    )
-    expect(issue.title + issue.body).not.toContain('@')
-    expect(issue.body).toContain('550 (threshold 500)')
+    expect(breachLogs.map(([, ctx]) => Object.keys(ctx as object).sort())).toEqual([
+      ['kind', 'threshold'],
+      ['kind', 'threshold'],
+    ])
+    expect(breachLogs.map(([, ctx]) => (ctx as { kind: string }).kind).sort()).toEqual([
+      'consume',
+      'free_grant',
+    ])
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toMatch(/cuser|@/)
   })
 })
 
@@ -151,8 +148,11 @@ describe('/api/cron/anomaly-check window', () => {
     // lookback = 24h 창 + 24h 실행 간격 + 2h 실행 흔들림 여유
     const where = vi.mocked(prisma.creditTransaction.groupBy).mock.calls[0][0] as any
     expect(where.where.createdAt.gte.toISOString()).toBe('2026-12-08T04:00:00.000Z')
-    const issue = vi.mocked(createGithubIssue).mock.calls[0][0]
-    expect(issue.body).toContain('1150 (threshold 1000)')
+    const breachLog = vi
+      .mocked(logger.warn)
+      .mock.calls.find((c) => String(c[0]).includes('breach'))?.[1]
+    expect(breachLog).toEqual({ kind: 'consume', threshold: 1000 })
+    expect(raiseAdminAlert).toHaveBeenCalledWith('credit_use')
   })
 
   it('does not alert when no 24h window reaches the threshold', async () => {
@@ -165,21 +165,23 @@ describe('/api/cron/anomaly-check window', () => {
     ] as any)
     const body = await (await call()).json()
     expect(body.breaches).toBe(0)
-    expect(createGithubIssue).not.toHaveBeenCalled()
+    expect(raiseAdminAlert).not.toHaveBeenCalled()
   })
 
-  it('does not record the dedupe key when filing the issue failed', async () => {
+  it('finishes and keeps the finding when the alert fails', async () => {
     const { cacheSet } = await import('@/lib/cache/redis-cache')
-    vi.mocked(createGithubIssue).mockRejectedValueOnce(new Error('github down'))
+    vi.mocked(raiseAdminAlert).mockResolvedValueOnce('failed')
     vi.mocked(prisma.creditTransaction.groupBy).mockResolvedValue([
       { userId: 'cuser13abcdef', _sum: { amount: -1200 } },
     ] as any)
     vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
       { userId: 'cuser13abcdef', createdAt: new Date('2026-12-10T01:00:00Z'), amount: -1200 },
     ] as any)
-    const body = await (await call()).json()
-    expect(body.failed).toBe(1)
-    expect(cacheSet).not.toHaveBeenCalled()
+    const res = await call()
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ new: 1, alerts: { credit_use: 'failed' } })
+    // 다시 보내는 일은 알림 쪽(미뤄 둠)이 맡는다 — 같은 창을 새 초과로 두 번 세지 않는다.
+    expect(cacheSet).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -222,24 +224,24 @@ describe('/api/cron/anomaly-check daily runs and dedupe', () => {
     return (await call()).json()
   }
 
-  it('files again the next day when the user is still over the threshold', async () => {
+  it('alerts again the next day when the user is still over the threshold', async () => {
     at('2026-12-09T04:00:00Z', 600)
     at('2026-12-09T05:00:00Z', 600)
-    expect(await runAt('2026-12-09T06:00:00Z')).toMatchObject({ breaches: 1, filed: 1 })
+    expect(await runAt('2026-12-09T06:00:00Z')).toMatchObject({ breaches: 1, new: 1 })
     // 다음 날도 기준 이상을 계속 쓴다 → 같은 유저라도 다시 경보(예전 48h TTL 은 막았다)
     at('2026-12-10T02:00:00Z', 700)
     at('2026-12-10T05:00:00Z', 700)
-    expect(await runAt('2026-12-10T06:00:00Z')).toMatchObject({ breaches: 1, filed: 1 })
-    expect(createGithubIssue).toHaveBeenCalledTimes(2)
+    expect(await runAt('2026-12-10T06:00:00Z')).toMatchObject({ breaches: 1, new: 1 })
+    expect(raiseAdminAlert).toHaveBeenCalledTimes(2)
   })
 
-  it('does not re-file yesterday’s burst when nothing new happened', async () => {
+  it('does not alert for yesterday’s burst when nothing new happened', async () => {
     at('2026-12-09T04:00:00Z', 600)
     at('2026-12-09T05:00:00Z', 600)
-    expect(await runAt('2026-12-09T06:00:00Z')).toMatchObject({ filed: 1 })
+    expect(await runAt('2026-12-09T06:00:00Z')).toMatchObject({ new: 1 })
     // 실행 흔들림(다음 실행이 1시간 늦음)이어도 같은 폭주를 두 번 올리지 않는다.
-    expect(await runAt('2026-12-10T06:59:00Z')).toMatchObject({ filed: 0 })
-    expect(createGithubIssue).toHaveBeenCalledTimes(1)
+    expect(await runAt('2026-12-10T06:59:00Z')).toMatchObject({ new: 0 })
+    expect(raiseAdminAlert).toHaveBeenCalledTimes(1)
   })
 
   it('catches a burst that ends between two late or early runs', async () => {
@@ -247,12 +249,12 @@ describe('/api/cron/anomaly-check daily runs and dedupe', () => {
     // 끝난 폭주는 다음 실행이 본다.
     expect(await runAt('2026-12-09T06:59:00Z')).toMatchObject({ breaches: 0 })
     at('2026-12-09T07:10:00Z', 1200)
-    expect(await runAt('2026-12-10T06:00:00Z')).toMatchObject({ breaches: 1, filed: 1 })
+    expect(await runAt('2026-12-10T06:00:00Z')).toMatchObject({ breaches: 1, new: 1 })
   })
 
   it('treats a second run on the same day as a duplicate', async () => {
     at('2026-12-09T05:00:00Z', 1200)
-    expect(await runAt('2026-12-09T06:00:00Z')).toMatchObject({ filed: 1 })
-    expect(await runAt('2026-12-09T06:30:00Z')).toMatchObject({ filed: 0, duplicate: 1 })
+    expect(await runAt('2026-12-09T06:00:00Z')).toMatchObject({ new: 1 })
+    expect(await runAt('2026-12-09T06:30:00Z')).toMatchObject({ new: 0, duplicate: 1 })
   })
 })

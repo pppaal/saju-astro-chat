@@ -75,7 +75,7 @@ export default function Composer({
       </div>
       <div className="flex items-end gap-2">
         <textarea
-          aria-label="에이전트에게 보낼 메시지"
+          aria-label="AI 비서에게 보낼 메시지"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}

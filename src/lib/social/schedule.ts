@@ -30,6 +30,7 @@ import { extraSeriesFor, igSeriesRank, ipchunCountdownDays, socialSeriesEnabled 
 import { markerMapKey, readPublishMarkers, type PublishMarkerMap } from './publish/marker'
 import {
   SOCIAL_CATEGORIES,
+  SOCIAL_PLATFORMS,
   draftAngle,
   draftCategory,
   type SocialAngle,
@@ -299,8 +300,18 @@ export function bannedCopyHits(draft: SocialPostDraft, platform: SocialPlatform)
 }
 
 /**
- * 해당 플랫폼으로 발행 가능한가 — 반려 아님 + 그 플랫폼 variant 에 캡션 있음 +
- * 그 플랫폼 미발행(기록·마커) + 금지 문구 없음. status='published' 는 배제하지 않는다:
+ * 어드민이 [발행 완료 표시]만 누른 초안 — 상태는 published 인데 어느 플랫폼에도 발행 기록이
+ * 없다. 손으로 올렸다는 뜻이라, 자동 발행이 고르면 같은 글이 두 번 올라간다.
+ */
+function markedByHand(draft: SocialPostDraft, markers: PublishMarkerMap): boolean {
+  return (
+    draft.status === 'published' && !SOCIAL_PLATFORMS.some((p) => isPublishedOn(draft, p, markers))
+  )
+}
+
+/**
+ * 해당 플랫폼으로 발행 가능한가 — 반려·손 발행 표시 아님 + 그 플랫폼 variant 에 캡션 있음 +
+ * 그 플랫폼 미발행(기록·마커) + 금지 문구 없음. status='published' 자체는 배제하지 않는다:
  * 한 초안이 Threads 로 먼저 나가도 IG variant 는 아직 미발행일 수 있다(플랫폼별 독립 판단).
  * 금지 문구는 *건너뛴다*(실패로 만들지 않는다) — 크론은 첫 실패에서 그 플랫폼을 멈추므로.
  */
@@ -309,7 +320,7 @@ function isEligibleFor(
   platform: SocialPlatform,
   markers: PublishMarkerMap
 ): boolean {
-  if (draft.status === 'rejected') return false
+  if (draft.status === 'rejected' || markedByHand(draft, markers)) return false
   const variant = draft.variants.find((v) => v.platform === platform)
   if (!variant || !variant.caption) return false
   if (isPublishedOn(draft, platform, markers)) return false

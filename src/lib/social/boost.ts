@@ -51,6 +51,9 @@ export interface BoostPlan {
   link: string
   stopRules: string[]
   notes: string[]
+  /** 어드민 화면용 — 위 두 목록과 같은 순서, 같은 뜻 */
+  stopRulesKo: string[]
+  notesKo: string[]
 }
 
 export type BoostResult =
@@ -148,6 +151,16 @@ export function buildBoostPlan(pick: BoostPost): BoostPlan {
       'Boost the post as it is. Do not add claims, testimonials, numbers or a birthday ask to the ad text.',
       'Run it in Meta Ads Manager (Boost or a Traffic campaign); this tool does not create or pay for ads.',
       'Compare cost per sign-up from this link with organic sign-ups before deciding on another round.',
+    ],
+    stopRulesKo: [
+      '이틀이 지나면 봐 주세요. 링크를 한 번 누르는 데 1달러가 넘게 들거나, 1천 번 보일 때 8번도 안 눌리면 멈춰요.',
+      '나쁜 댓글이 몰리거나 광고가 속인다는 신고가 오면 바로 멈춰요.',
+      '결과를 보기 전에는 하루 10달러와 5일을 넘기지 않아요.',
+    ],
+    notesKo: [
+      '글은 있는 그대로 광고해요. 자랑, 후기, 숫자, 생일을 묻는 말은 덧붙이지 않아요.',
+      '광고는 Meta 광고 관리자에서 직접 켜요. 여기서는 광고를 만들지도, 돈을 내지도 않아요.',
+      '또 할지 정하기 전에, 이 링크로 한 사람이 가입하는 데 든 돈을 광고 없이 가입한 사람 수와 견줘 보세요.',
     ],
   }
 }

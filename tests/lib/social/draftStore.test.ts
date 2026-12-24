@@ -5,6 +5,8 @@ const store = new Map<string, unknown>()
 const l1 = new Map<string, unknown>()
 let redisAvailable = true
 let mgetError = false
+/** 쓰기 실패 횟수(남은 만큼 실패하고 그 뒤로는 써진다). */
+let writeFailures = 0
 let setNxImpl: ((key: string) => boolean | null) | null = null
 const ops: string[] = []
 
@@ -17,6 +19,10 @@ vi.mock('@/lib/cache/redis-cache', () => ({
     ops.push(`set:${key}`)
     l1.set(key, structuredClone(value))
     if (!redisAvailable) return false
+    if (writeFailures > 0) {
+      writeFailures -= 1
+      return false
+    }
     store.set(key, structuredClone(value))
     return true
   }),
@@ -51,11 +57,15 @@ vi.mock('@/lib/logger', () => ({
 import {
   appendDrafts,
   getDrafts,
+  getDraftsOrNull,
+  listDraftDatesOrNull,
   mutateDrafts,
   publishMarkerKey,
   publishedDraftIds,
   regenerateDrafts,
   replaceSlotDraft,
+  saveDrafts,
+  tryUpdateDraft,
   updateDraft,
 } from '@/lib/social/draftStore'
 import type { SocialPostDraft } from '@/lib/social/types'
@@ -91,6 +101,7 @@ beforeEach(() => {
   ops.length = 0
   redisAvailable = true
   mgetError = false
+  writeFailures = 0
   setNxImpl = null
   warn.mockClear()
 })
@@ -167,6 +178,14 @@ describe('mutateDrafts', () => {
     expect(await mutateDrafts(DATE, mutator)).toBeNull()
     expect(mutator).not.toHaveBeenCalled()
     expect((store.get(KEY) as SocialPostDraft[]).map((d) => d.id)).toEqual(['keep'])
+    expect(store.has(LOCK)).toBe(false)
+  })
+
+  it('Redis did not take the write ⇒ null, not a success', async () => {
+    store.set(KEY, [draft('a')])
+    writeFailures = 1
+    expect(await mutateDrafts(DATE, (d) => [...d, draft('b', { angle: 'B' })])).toBeNull()
+    expect((store.get(KEY) as SocialPostDraft[]).map((d) => d.id)).toEqual(['a'])
     expect(store.has(LOCK)).toBe(false)
   })
 
@@ -264,6 +283,100 @@ describe('updateDraft', () => {
     expect(ig.publishedAt).toBe('2026-12-09T15:05:00Z')
     expect(ig.mediaKind).toBe('carousel')
     expect(u!.variants.find((v) => v.platform === 'threads')?.externalId).toBe('th_1')
+  })
+})
+
+describe('updateDraft — an edit changes the words only', () => {
+  const uncertain = {
+    platform: 'instagram' as const,
+    caption: 'ig',
+    hashtags: [],
+    publishError: 'http_500',
+    publishUncertain: true,
+  }
+
+  it('a platform missing from the patch stays when it may already be out', async () => {
+    store.set(KEY, [
+      draft('a', { variants: [uncertain, { platform: 'threads', caption: 'th', hashtags: [] }] }),
+    ])
+    const u = await updateDraft(DATE, 'a', {
+      variants: [{ platform: 'threads', caption: 'new', hashtags: [] }],
+    })
+    expect(u!.variants).toEqual([{ platform: 'threads', caption: 'new', hashtags: [] }, uncertain])
+  })
+
+  it('a held platform that was written anew is added as it is', async () => {
+    store.set(KEY, [draft('a', { variants: [uncertain] })])
+    const threads = { platform: 'threads' as const, caption: 'now written', hashtags: ['#x'] }
+    const u = await updateDraft(DATE, 'a', { variants: [{ ...uncertain, caption: 'n' }, threads] })
+    expect(u!.variants).toEqual([{ ...uncertain, caption: 'n' }, threads])
+  })
+})
+
+describe('when Redis does not answer', () => {
+  it('a write that fails once is tried again', async () => {
+    store.set(KEY, [draft('a')])
+    writeFailures = 1
+    expect(await tryUpdateDraft(DATE, 'a', { status: 'rejected' })).toMatchObject({ ok: true })
+    expect((store.get(KEY) as SocialPostDraft[])[0].status).toBe('rejected')
+  })
+
+  it('tells "not saved" from "no such draft"', async () => {
+    store.set(KEY, [draft('a')])
+    expect(await tryUpdateDraft(DATE, 'zzz', { status: 'rejected' })).toEqual({
+      ok: false,
+      reason: 'not_found',
+    })
+    writeFailures = 99
+    expect(await tryUpdateDraft(DATE, 'a', { status: 'rejected' })).toEqual({
+      ok: false,
+      reason: 'not_saved',
+    })
+    expect(await updateDraft(DATE, 'a', { status: 'rejected' })).toBeNull()
+    expect((store.get(KEY) as SocialPostDraft[])[0].status).toBe('pending')
+  })
+
+  it('new drafts that were not stored are not reported as made', async () => {
+    writeFailures = 99
+    expect(await appendDrafts(DATE, [draft('n')])).toEqual([])
+    expect(await replaceSlotDraft(DATE, draft('n'))).toBe(false)
+  })
+
+  it('getDraftsOrNull tells an unreadable day from an empty one', async () => {
+    expect(await getDraftsOrNull(DATE)).toEqual([])
+    store.set(KEY, [draft('a')])
+    mgetError = true
+    expect(await getDraftsOrNull(DATE)).toBeNull()
+  })
+})
+
+describe('the list of days', () => {
+  const INDEX = 'social:draft-dates'
+
+  it('listDraftDatesOrNull tells an unreadable list from an empty one', async () => {
+    expect(await listDraftDatesOrNull()).toEqual([])
+    store.set(INDEX, ['2026-12-08'])
+    expect(await listDraftDatesOrNull()).toEqual(['2026-12-08'])
+    mgetError = true
+    expect(await listDraftDatesOrNull()).toBeNull()
+  })
+
+  it('a new day joins the days another instance wrote, newest first', async () => {
+    store.set(INDEX, ['2026-12-08', '2026-12-07'])
+    l1.set(INDEX, ['2026-12-07']) // 다른 인스턴스가 12-08 을 넣기 전의 낡은 목록
+    await saveDrafts(DATE, [draft('a')])
+    expect(store.get(INDEX)).toEqual([DATE, '2026-12-08', '2026-12-07'])
+  })
+
+  it('a failed read of the list never wipes the older days', async () => {
+    store.set(INDEX, ['2026-12-08', '2026-12-07'])
+    mgetError = true
+    expect(await saveDrafts(DATE, [draft('a')])).toBe(true)
+    expect(store.get(INDEX)).toEqual(['2026-12-08', '2026-12-07'])
+    // 다음 저장 때 다시 들어간다.
+    mgetError = false
+    await saveDrafts(DATE, [draft('a'), draft('b')])
+    expect(store.get(INDEX)).toEqual([DATE, '2026-12-08', '2026-12-07'])
   })
 })
 

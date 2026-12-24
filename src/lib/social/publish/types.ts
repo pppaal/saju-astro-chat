@@ -44,6 +44,8 @@ export interface PublishResult {
    * 발행을 건너뛴 이유 — 미설정/미지원/이미 발행(기록·마커)/다른 실행이 같은
    * 초안×플랫폼을 발행 중(락). draft_changed·draft_skipped 는 확인 카드처럼 "본 그대로"를
    * 요구한 발행(expectUpdatedAt)에서 락 안의 최신 초안이 달라졌거나 건너뛴 초안일 때.
+   * maybe_posted 는 예전 시도의 결과를 몰라(publishUncertain) 이미 올라가 있을 수 있는 글 —
+   * 사람이 확인하고 다시 올리겠다고 한 곳(PublishAndRecordOptions.again)만 올린다.
    */
   skipped?:
     | 'not_configured'
@@ -52,6 +54,7 @@ export interface PublishResult {
     | 'locked'
     | 'draft_changed'
     | 'draft_skipped'
+    | 'maybe_posted'
   /** 성공 시 실제로 게시된 미디어 종류. */
   mediaKind?: PublishedMediaKind
   /**

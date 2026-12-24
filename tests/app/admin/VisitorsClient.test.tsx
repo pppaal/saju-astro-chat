@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import VisitorsClient from '@/app/admin/visitors/VisitorsClient'
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
@@ -61,8 +61,11 @@ describe('VisitorsClient', () => {
 
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
 
-    await waitFor(() => expect(screen.getByText('오늘 방문자 (KST)')).toBeInTheDocument())
-    expect(mockFetch).toHaveBeenCalledWith('/api/admin/visitors?days=30', { cache: 'no-store' })
+    await waitFor(() => expect(screen.getByText('오늘 방문자 (한국 시간)')).toBeInTheDocument())
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/admin/visitors?days=30',
+      expect.objectContaining({ cache: 'no-store' })
+    )
     // Summary cards, realtime, conversion, country/path/referrer/device sections.
     expect(screen.getByText('실시간 활성 (최근 30분)')).toBeInTheDocument()
     expect(screen.getByText('방문 → 가입 전환')).toBeInTheDocument()
@@ -71,7 +74,7 @@ describe('VisitorsClient', () => {
     expect(screen.getByText('/tarot')).toBeInTheDocument()
     expect(screen.getByText('Google')).toBeInTheDocument()
     expect(screen.getByText('google.com, www.google.com')).toBeInTheDocument()
-    expect(screen.getByText(/mobile/)).toBeInTheDocument()
+    expect(screen.getByText(/휴대폰/)).toBeInTheDocument()
   })
 
   it('compares today with yesterday up to the same time, not all of yesterday', async () => {
@@ -82,7 +85,7 @@ describe('VisitorsClient', () => {
       },
     })
     render(<VisitorsClient />)
-    await waitFor(() => expect(screen.getByText('오늘 방문자 (KST)')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('오늘 방문자 (한국 시간)')).toBeInTheDocument())
     // 89 vs 64 → ▲39%, not ▼51% against the full 182
     expect(screen.getByText(/어제 이 시각까지 64/)).toBeInTheDocument()
     expect(screen.getByText(/▲39%/)).toBeInTheDocument()
@@ -117,7 +120,7 @@ describe('VisitorsClient', () => {
     scrollWidth.mockRestore()
   })
 
-  it('renders the notReady state', async () => {
+  it('says that the store is missing, not that nobody came', async () => {
     fetchOnce({
       data: {
         rangeDays: 30,
@@ -131,9 +134,14 @@ describe('VisitorsClient', () => {
     })
     render(<VisitorsClient />)
 
-    await waitFor(() =>
-      expect(screen.getByText(/방문자 집계 테이블이 아직 준비 중/)).toBeInTheDocument()
-    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('방문 기록을 불러오지 못했어요.')
+    expect(alert).toHaveTextContent('기록을 모으는 자리가 아직 없어요')
+    expect(screen.queryByText(/아직 방문 기록이 없어요/)).not.toBeInTheDocument()
+
+    fetchOnce({ data: VISITORS })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    await waitFor(() => expect(screen.getByText('오늘 방문자 (한국 시간)')).toBeInTheDocument())
   })
 
   it('renders an error banner on failure', async () => {
@@ -143,23 +151,67 @@ describe('VisitorsClient', () => {
     await waitFor(() => expect(screen.getByText('방문자 로드 실패')).toBeInTheDocument())
   })
 
-  it('renders an error banner when fetch rejects', async () => {
+  it('says a lost connection in plain Korean, and loads again on tap', async () => {
     mockFetch.mockRejectedValueOnce(new Error('netfail'))
     render(<VisitorsClient />)
 
-    await waitFor(() => expect(screen.getByText('netfail')).toBeInTheDocument())
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('방문 기록을 불러오지 못했어요.')
+    expect(alert).toHaveTextContent('인터넷 연결이 끊겼거나')
+    expect(alert).not.toHaveTextContent('netfail')
+
+    fetchOnce({ data: VISITORS })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    await waitFor(() => expect(screen.getByText('오늘 방문자 (한국 시간)')).toBeInTheDocument())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says that nobody came yet instead of a page of zeros', async () => {
+    fetchOnce({
+      data: {
+        ...VISITORS,
+        today: {
+          visits: 0,
+          pageviews: 0,
+          loggedInVisits: 0,
+          anonymousVisits: 0,
+          yesterdayVisits: 0,
+        },
+        realtime: { active: 0, pageviews: 0 },
+        conversion: { visits: 0, signups: 0, rate: 0 },
+        summary: {
+          pageviews: 0,
+          visits: 0,
+          loggedInVisits: 0,
+          anonymousVisits: 0,
+          loginShare: 0,
+        },
+        countries: [],
+        daily: [],
+        topPaths: [],
+        topReferrers: [],
+        devices: [],
+      },
+    })
+    render(<VisitorsClient />)
+    expect(await screen.findByText('이 기간에는 아직 방문 기록이 없어요.')).toBeInTheDocument()
+    expect(screen.queryByText('순방문 (일 기준)')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('re-fetches with a new range when a range button is clicked', async () => {
     fetchOnce({ data: VISITORS })
     render(<VisitorsClient />)
-    await waitFor(() => expect(screen.getByText('오늘 방문자 (KST)')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('오늘 방문자 (한국 시간)')).toBeInTheDocument())
 
     fetchOnce({ data: VISITORS })
     fireEvent.click(screen.getByRole('button', { name: '전체' }))
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/visitors?days=all', { cache: 'no-store' })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/visitors?days=all',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
   })
 
@@ -181,9 +233,18 @@ describe('VisitorsClient', () => {
     render(<VisitorsClient />)
 
     await waitFor(() => expect(screen.getByText('순방문 (일 기준)')).toBeInTheDocument())
-    expect(screen.getByText(/아직 방문 데이터가 없습니다/)).toBeInTheDocument()
-    // ListCard + device empty states.
-    expect(screen.getAllByText('데이터 없음').length).toBeGreaterThan(0)
+    // 칸마다 무엇이 비어 있는지 말한다.
+    expect(screen.getByText('이 기간에는 날짜별 방문 기록이 없어요.')).toBeInTheDocument()
+    expect(screen.getByText('이 기간에는 나라 기록이 없어요.')).toBeInTheDocument()
+    expect(screen.getByText('이 기간에는 본 페이지 기록이 없어요.')).toBeInTheDocument()
+    expect(screen.getByText(/다른 사이트에서 넘어온 기록이 없어요/)).toBeInTheDocument()
+    expect(screen.getByText('이 기간에는 기기 기록이 없어요.')).toBeInTheDocument()
+  })
+
+  it('says who is not counted', async () => {
+    fetchOnce({ data: VISITORS })
+    render(<VisitorsClient />)
+    expect(await screen.findByText(/세지 않는 방문: 로봇/)).toHaveTextContent('로그인한 관리자')
   })
 
   it('renders the by-source breakdown (US Eastern) for the site and /free', async () => {
@@ -256,17 +317,30 @@ describe('VisitorsClient', () => {
     expect(section).toHaveTextContent('tiktok / bio')
   })
 
-  it('shows a preparing note when the source columns were just created', async () => {
+  it('says that the sources could not be read, and keeps the other numbers', async () => {
     fetchOnce({ data: { ...VISITORS, bySource: null, bySourceNotReady: true } })
     render(<VisitorsClient />)
     const section = await screen.findByTestId('source-breakdown')
-    expect(section).toHaveTextContent('출처 기록 컬럼을 준비했습니다')
+    expect(section).toHaveTextContent('출처별 방문을 불러오지 못했어요.')
+    expect(section).toHaveTextContent('출처를 적는 자리가 아직 준비되지 않았어요')
+    expect(screen.getByText('오늘 방문자 (한국 시간)')).toBeInTheDocument()
+
+    fetchOnce({ data: { ...VISITORS, bySource: null, bySourceNotReady: false } })
+    fireEvent.click(within(section).getByRole('button', { name: '다시 불러오기' }))
+    await waitFor(() => expect(section).toHaveTextContent('다른 숫자는 그대로 봐도 돼요.'))
   })
 
   it('hides the breakdown for older API responses without bySource', async () => {
     fetchOnce({ data: VISITORS })
     render(<VisitorsClient />)
-    await waitFor(() => expect(screen.getByText('오늘 방문자 (KST)')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('오늘 방문자 (한국 시간)')).toBeInTheDocument())
     expect(screen.queryByTestId('source-breakdown')).not.toBeInTheDocument()
+  })
+
+  it('keeps the button for this device on screen even when the numbers failed to load', async () => {
+    mockFetch.mockRejectedValueOnce(new Error('netfail'))
+    render(<VisitorsClient />)
+    await screen.findByRole('alert')
+    expect(screen.getByRole('button', { name: '이 기기는 방문 수에서 빼기' })).toBeInTheDocument()
   })
 })

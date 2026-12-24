@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import type { DirectionView } from '@/lib/social/agent/contract'
 import { CATEGORY_META, SOCIAL_CATEGORIES, type SocialCategory } from '@/lib/social/types'
+import { NO_ANSWER } from '../../adminErrorMessages'
 import {
   addDaysToKey,
   directionProblemKo,
@@ -132,7 +133,7 @@ export default function DirectionPanel({ direction, onChange, onAction }: Direct
       setEditing(false)
       onAction?.()
     } catch {
-      setError('저장 요청을 보내지 못했어요.')
+      setError(`저장됐는지 알 수 없어요. ${NO_ANSWER}`)
     } finally {
       setSaving(false)
     }
@@ -151,7 +152,7 @@ export default function DirectionPanel({ direction, onChange, onAction }: Direct
       onChange(null)
       onAction?.()
     } catch {
-      setError('해제 요청을 보내지 못했어요.')
+      setError(`해제됐는지 알 수 없어요. ${NO_ANSWER}`)
     } finally {
       setSaving(false)
     }
@@ -163,15 +164,13 @@ export default function DirectionPanel({ direction, onChange, onAction }: Direct
       className="rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">
-          🧭 이번 주 방향
-        </p>
+        <p className="text-base font-semibold text-stone-600">🧭 이번 주 방향</p>
         {!editing ? (
           <div className="flex gap-1.5">
             <button
               type="button"
               onClick={startEdit}
-              className="rounded-full border border-stone-300 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:bg-stone-50"
+              className="rounded-full border border-stone-300 px-4 py-0.5 text-base font-medium text-stone-700 hover:bg-stone-50"
             >
               {direction ? '수정' : '설정'}
             </button>
@@ -180,7 +179,7 @@ export default function DirectionPanel({ direction, onChange, onAction }: Direct
                 type="button"
                 onClick={() => void clear()}
                 disabled={saving}
-                className="rounded-full border border-stone-300 px-2.5 py-0.5 text-[11px] font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
+                className="rounded-full border border-stone-300 px-4 py-0.5 text-base font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50"
               >
                 해제
               </button>
@@ -192,7 +191,7 @@ export default function DirectionPanel({ direction, onChange, onAction }: Direct
       {!editing ? (
         direction ? (
           <div className="mt-1.5">
-            <p className="whitespace-pre-wrap break-words text-sm text-stone-800">
+            <p className="whitespace-pre-wrap break-words text-base text-stone-800">
               {direction.text}
             </p>
             {direction.focusCategories.length > 0 ? (
@@ -200,24 +199,24 @@ export default function DirectionPanel({ direction, onChange, onAction }: Direct
                 {direction.focusCategories.map((c) => (
                   <span
                     key={c}
-                    className="rounded bg-indigo-100 px-1.5 py-0.5 text-[11px] font-medium text-indigo-800"
+                    className="rounded bg-indigo-100 px-1.5 py-0.5 text-base font-medium text-indigo-800"
                   >
                     {categoryLabel(c)}
                   </span>
                 ))}
               </div>
             ) : null}
-            <p className="mt-1.5 text-[11px] text-stone-500">
-              {formatEt(direction.until)}까지 · {direction.via === 'agent' ? '에이전트' : '버튼'} ·{' '}
+            <p className="mt-1.5 text-base text-stone-500">
+              {formatEt(direction.until)}까지 · {direction.via === 'agent' ? 'AI 비서' : '버튼'} ·{' '}
               {direction.setBy}
             </p>
           </div>
         ) : (
-          <p className="mt-1 text-sm text-stone-500">설정 없음 — 초안은 평소 규칙대로 써요.</p>
+          <p className="mt-1 text-base text-stone-500">설정 없음 — 초안은 평소 규칙대로 써요.</p>
         )
       ) : (
         <div className="mt-2 space-y-2">
-          <label className="block text-[11px] font-medium text-stone-500">
+          <label className="block text-base font-medium text-stone-500">
             방향 메모 (영어)
             <textarea
               value={text}
@@ -225,55 +224,58 @@ export default function DirectionPanel({ direction, onChange, onAction }: Direct
               rows={3}
               maxLength={MAX_TEXT + 50}
               placeholder="Lean into love and relationships this week."
-              className="mt-1 w-full resize-y rounded-lg border border-stone-300 px-3 py-2 text-sm text-stone-800"
+              className="mt-1 w-full resize-y rounded-lg border border-stone-300 bg-white px-3 py-2 text-base text-stone-800"
             />
           </label>
-          <p className="text-[11px] text-stone-500">
-            영어로 입력 — 에이전트에게 한국어로 말하면 번역해서 설정해요 ({trimmed.length}/
-            {MAX_TEXT})
+          <p className="text-base text-stone-500">
+            영어로 적어 주세요 ({trimmed.length}/{MAX_TEXT}자). AI 비서에게 한국어로 말하면 영어로
+            바꿔서 정해 줘요.
           </p>
           {localProblems.length > 0 ? (
-            <p className="text-[11px] text-rose-600">
+            <p className="text-base text-rose-600">
               {localProblems.map(directionProblemKo).join(' ')}
             </p>
           ) : null}
           <fieldset>
-            <legend className="text-[11px] font-medium text-stone-500">
+            <legend className="text-base font-medium text-stone-500">
               집중 카테고리 (최대 {MAX_FOCUS}개)
             </legend>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
               {SOCIAL_CATEGORIES.map((c) => (
-                <label key={c} className="flex items-center gap-1 text-xs text-stone-700">
+                <label
+                  key={c}
+                  className="flex min-h-[44px] items-center gap-2 text-base text-stone-700"
+                >
                   <input
                     type="checkbox"
                     checked={focus.includes(c)}
                     disabled={!focus.includes(c) && focus.length >= MAX_FOCUS}
                     onChange={() => toggleFocus(c)}
-                    className="h-3.5 w-3.5 accent-stone-900"
+                    className="h-5 w-5 accent-stone-900"
                   />
                   {categoryLabel(c)}
                 </label>
               ))}
             </div>
           </fieldset>
-          <label className="block text-[11px] font-medium text-stone-500">
-            종료일 (ET, 비우면 7일)
+          <label className="block text-base font-medium text-stone-600">
+            언제까지 (미국 동부 날짜, 비우면 7일)
             <input
               type="date"
               value={untilDate}
               min={minDate}
               max={maxDate}
               onChange={(e) => setUntilDate(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm"
+              className="mt-1 min-h-[44px] w-full rounded-lg border border-stone-300 bg-white px-3 text-base text-stone-800 [color-scheme:light]"
             />
           </label>
-          {error ? <p className="text-xs text-rose-600">{error}</p> : null}
+          {error ? <p className="text-base text-rose-600">{error}</p> : null}
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => void save()}
               disabled={saving || !trimmed || localProblems.length > 0}
-              className="rounded-full bg-stone-900 px-4 py-1.5 text-xs font-medium text-white hover:bg-stone-700 disabled:opacity-50"
+              className="rounded-full bg-stone-900 px-4 py-1.5 text-base font-medium text-white hover:bg-stone-700 disabled:opacity-50"
             >
               {saving ? '저장 중…' : '저장'}
             </button>
@@ -281,14 +283,14 @@ export default function DirectionPanel({ direction, onChange, onAction }: Direct
               type="button"
               onClick={() => setEditing(false)}
               disabled={saving}
-              className="rounded-full bg-stone-100 px-4 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-200"
+              className="rounded-full bg-stone-100 px-4 py-1.5 text-base font-medium text-stone-600 hover:bg-stone-200"
             >
               닫기
             </button>
           </div>
         </div>
       )}
-      {!editing && error ? <p className="mt-1.5 text-xs text-rose-600">{error}</p> : null}
+      {!editing && error ? <p className="mt-1.5 text-base text-rose-600">{error}</p> : null}
     </section>
   )
 }

@@ -245,7 +245,7 @@ describe('AgentClient', () => {
     expect(screen.getByText('Lean into love and relationships this week.')).toBeInTheDocument()
     expect(screen.getByText('쓰레드 일시정지: 12/10 09:00 ET까지')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '⏹ 전체 정지' })).toBeEnabled()
-    expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeEnabled()
+    expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeEnabled()
     // 부트스트랩이 정지 상태를 줬으니 정지 라우트를 따로 부르지 않는다.
     expect(called('GET', '/api/admin/social/pause')).toHaveLength(0)
   })
@@ -363,9 +363,9 @@ describe('AgentClient', () => {
     })
     render(<AgentClient />)
     await waitFor(() => expect(detailCalls).toBe(1))
-    await waitFor(() => expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeEnabled())
+    await waitFor(() => expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeEnabled())
 
-    fireEvent.change(screen.getByLabelText('에이전트에게 보낼 메시지'), {
+    fireEvent.change(screen.getByLabelText('AI 비서에게 보낼 메시지'), {
       target: { value: '이 초안 지금 올려줘' },
     })
     fireEvent.click(screen.getByRole('button', { name: '보내기' }))
@@ -381,7 +381,7 @@ describe('AgentClient', () => {
     )
     expect(screen.getByRole('button', { name: '중지' })).toBeInTheDocument()
     expect(screen.getByTestId('agent-budget-line')).toHaveTextContent('AI 비서 오늘 $0.88 / $5')
-    expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeDisabled()
+    expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeDisabled()
 
     const post = called('POST', '/api/admin/social/agent/conversations/c_1/messages')[0]
     const body = JSON.parse(post[1].body as string)
@@ -400,7 +400,7 @@ describe('AgentClient', () => {
       expect(called('GET', '/api/admin/social/agent').length).toBeGreaterThanOrEqual(2)
     )
     expect(screen.queryByText('카드를 확인하고 눌러 주세요.')).not.toBeInTheDocument()
-    expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeEnabled()
+    expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeEnabled()
 
     // [지금 게시] → confirm 라우트
     fireEvent.click(screen.getByRole('button', { name: '지금 게시' }))
@@ -423,9 +423,76 @@ describe('AgentClient', () => {
     fireEvent.click(await screen.findByRole('button', { name: '지금 게시' }))
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
-        '초안이 바뀌었어요 — 에이전트에게 다시 요청해 주세요'
+        '그사이 초안이 바뀌었어요. AI 비서에게 다시 말해 주세요.'
       )
     )
+  })
+
+  it.each([
+    [
+      'the answer got lost',
+      () => {
+        throw new TypeError('Failed to fetch')
+      },
+    ],
+    [
+      'the server stopped half-way',
+      () => ({
+        ok: false,
+        status: 504,
+        json: async () => {
+          throw new SyntaxError('<!DOCTYPE html>')
+        },
+      }),
+    ],
+  ])('after pressing 지금 게시 says the outcome is unknown when %s', async (_name, confirm) => {
+    let serverCard: PublishCardView = CARD
+    serve({
+      [BOOT]: () => json(bootstrap()),
+      [DETAIL]: () =>
+        json(detail({}, [{ kind: 'card', id: 'v_card', cardId: 'k_abc', at: 'x' }], [serverCard])),
+      'POST /api/admin/social/agent/cards/k_abc/confirm': confirm,
+    })
+    render(<AgentClient />)
+    fireEvent.click(await screen.findByRole('button', { name: '지금 게시' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('올라갔는지 알 수 없어요. 쓰레드 앱에서 먼저 확인해 주세요.')
+    expect(alert).toHaveTextContent('확인하기 전에는 다시 누르지 마세요.')
+    expect(alert).not.toHaveTextContent(/보내지 못했어요|다시 시도/)
+    // 카드를 다시 읽는다. 결과를 알게 되면 "알 수 없어요"는 사라진다.
+    await waitFor(() =>
+      expect(called('GET', '/api/admin/social/agent/conversations/c_1').length).toBeGreaterThan(1)
+    )
+    serverCard = {
+      ...CARD,
+      status: 'published',
+      results: [{ platform: 'threads', ok: true, url: 'https://www.threads.net/@dp/post/1' }],
+    }
+    fireEvent.click(screen.getByRole('button', { name: '지금 게시' }))
+    expect(await screen.findByRole('link', { name: /게시됨/ })).toBeInTheDocument()
+    expect(screen.queryByText(/올라갔는지 알 수 없어요/)).not.toBeInTheDocument()
+  })
+
+  it('does not call a post failed when the platform stopped answering while posting', async () => {
+    const done: PublishCardView = {
+      ...CARD,
+      platforms: ['threads', 'instagram'],
+      status: 'failed',
+      results: [
+        { platform: 'threads', ok: false, error: 'publish: 502 {"error":"bad gateway"}' },
+        { platform: 'instagram', ok: false, error: 'not_configured' },
+      ],
+    }
+    serve({
+      [BOOT]: () => json(bootstrap()),
+      [DETAIL]: () =>
+        json(detail({}, [{ kind: 'card', id: 'v_card', cardId: 'k_abc', at: 'x' }], [done])),
+    })
+    render(<AgentClient />)
+    const card = await screen.findByLabelText('게시 확인 카드')
+    expect(card).toHaveTextContent('올라갔는지 알 수 없어요. 앱에서 먼저 확인해 주세요.')
+    expect(card).toHaveTextContent('✕ 이 플랫폼은 연결돼 있지 않아요')
+    expect(card).not.toHaveTextContent('bad gateway')
   })
 
   it('adopts the current card state from error.details.card when the card was already handled', async () => {
@@ -475,7 +542,7 @@ describe('AgentClient', () => {
     await waitFor(() =>
       expect(screen.getByText(/AI 비서가 꺼져 있어요 \(관리자 설정\)/)).toBeInTheDocument()
     )
-    expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeDisabled()
+    expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeDisabled()
     expect(screen.getByRole('button', { name: '보내기' })).toBeDisabled()
     expect(screen.getByRole('button', { name: '오늘 상태' })).toBeDisabled()
 
@@ -494,12 +561,85 @@ describe('AgentClient', () => {
     })
     render(<AgentClient />)
     await waitFor(() => expect(called('GET', '/api/admin/social/pause')).toHaveLength(1))
-    expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeDisabled()
+    expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeDisabled()
     expect(screen.getByRole('button', { name: '⏹ 전체 정지' })).toBeEnabled()
     // 스스로 읽은 정지 상태가 모바일 상단 칩까지 올라간다(컨트롤 헤더 칩 + 상단 칩).
     await waitFor(() => expect(screen.getAllByText('자동 진행 중')).toHaveLength(2))
-    // 다시 시도하면 부트스트랩을 다시 읽는다.
-    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument()
+    // 못 읽었다고 말하고, 누르면 다시 읽는다.
+    const alert = screen.getByRole('alert')
+    expect(alert).toHaveTextContent('소셜 에이전트를 불러오지 못했어요.')
+    expect(alert).not.toHaveTextContent('INTERNAL_ERROR')
+    // 아직 쓸 수 없는 '새 대화' 안내는 보이지 않는다.
+    expect(screen.queryByText(/무엇을 할까요/)).not.toBeInTheDocument()
+    // 제어판도 못 읽은 것을 '없다'고 말하지 않는다.
+    expect(screen.queryByText('아직 기록이 없어요.')).not.toBeInTheDocument()
+    expect(screen.queryByText('아직 대화가 없어요.')).not.toBeInTheDocument()
+    expect(within(screen.getByLabelText('최근 동작')).getByText('불러오지 못했어요.')).toBeVisible()
+
+    serve({ [BOOT]: () => json(bootstrap()), [DETAIL]: () => json(detail()) })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    await waitFor(() => expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeEnabled())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says that the pause state is unknown, not that it is still checking, when nothing could be read', async () => {
+    const failed = () => json({ success: false, error: { code: 'INTERNAL_ERROR' } }, 500)
+    serve({ [BOOT]: failed, 'GET /api/admin/social/pause': failed })
+    render(<AgentClient />)
+    // 컨트롤 헤더 칩과 폰 상단 칩 둘 다.
+    await waitFor(() => expect(screen.getAllByText('정지 상태 모름')).toHaveLength(2))
+    expect(screen.queryByText('정지 상태 확인 중')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '⏹ 전체 정지' })).toBeEnabled()
+  })
+
+  it('names a recent action in Korean when the log has no sentence for it', async () => {
+    const [action] = bootstrap().recentActions
+    serve({
+      [BOOT]: () =>
+        json(
+          bootstrap({
+            recentActions: [
+              { ...action, summaryKo: '' },
+              { ...action, summaryKo: '', action: 'social.something_new' },
+            ],
+          })
+        ),
+      [DETAIL]: () => json(detail()),
+    })
+    render(<AgentClient />)
+    const recent = await screen.findByLabelText('최근 동작')
+    await waitFor(() => expect(within(recent).getByText('AI: 소셜 멈추기')).toBeInTheDocument())
+    expect(within(recent).getByText('기타 작업')).toBeInTheDocument()
+    expect(recent).not.toHaveTextContent('social.')
+  })
+
+  it('says that an old chat could not be read instead of showing an empty new one', async () => {
+    let ok = false
+    serve({
+      [BOOT]: () => json(bootstrap()),
+      [DETAIL]: () =>
+        ok
+          ? json(
+              detail({}, [
+                { kind: 'user', id: 'u1', text: '지난번에 한 말', at: '2026-12-09T13:00:00.000Z' },
+              ])
+            )
+          : json({ success: false, error: { code: 'INTERNAL_ERROR' } }, 500),
+    })
+    render(<AgentClient />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('이 대화를 불러오지 못했어요.')
+    expect(screen.queryByText(/무엇을 할까요/)).not.toBeInTheDocument()
+
+    // 쓰던 글은 다시 불러와도 그대로 있다.
+    fireEvent.change(screen.getByLabelText('AI 비서에게 보낼 메시지'), {
+      target: { value: '쓰던 글' },
+    })
+    ok = true
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText('지난번에 한 말')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toHaveValue('쓰던 글')
   })
 
   it('shows the 다른 창 message on 409 busy and puts the text back', async () => {
@@ -509,8 +649,8 @@ describe('AgentClient', () => {
       [MESSAGES]: () => json({ success: false, error: { code: 'busy', message: 'busy' } }, 409),
     })
     render(<AgentClient />)
-    await waitFor(() => expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeEnabled())
-    fireEvent.change(screen.getByLabelText('에이전트에게 보낼 메시지'), {
+    await waitFor(() => expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeEnabled())
+    fireEvent.change(screen.getByLabelText('AI 비서에게 보낼 메시지'), {
       target: { value: '궁합 글 2개 더 써줘' },
     })
     fireEvent.click(screen.getByRole('button', { name: '보내기' }))
@@ -518,7 +658,7 @@ describe('AgentClient', () => {
     await waitFor(() =>
       expect(screen.getByText(/다른 창에서 이 대화가 진행 중이에요/)).toBeInTheDocument()
     )
-    expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toHaveValue('궁합 글 2개 더 써줘')
+    expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toHaveValue('궁합 글 2개 더 써줘')
   })
 
   it('restores the text after a pre-stream budget_off refusal', async () => {
@@ -535,14 +675,14 @@ describe('AgentClient', () => {
         ),
     })
     render(<AgentClient />)
-    await waitFor(() => expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeEnabled())
+    await waitFor(() => expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeEnabled())
     fireEvent.click(screen.getByRole('button', { name: '오늘 상태' }))
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
         '이번 달 AI 예산을 거의 다 써서 AI 비서는 쉬는 중이에요'
       )
     )
-    expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toHaveValue('오늘 상태 알려줘')
+    expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toHaveValue('오늘 상태 알려줘')
   })
 
   it('sends on Enter, but not on Shift+Enter or while a Korean IME is composing', async () => {
@@ -553,7 +693,7 @@ describe('AgentClient', () => {
         sse([frame('done', { turnId: 't', status: 'complete', steps: 1, turnUsd: 0 }, 1)]),
     })
     render(<AgentClient />)
-    const box = screen.getByLabelText('에이전트에게 보낼 메시지')
+    const box = screen.getByLabelText('AI 비서에게 보낼 메시지')
     await waitFor(() => expect(box).toBeEnabled())
     fireEvent.change(box, { target: { value: '쓰레드는 내일 아침까지 멈춰' } })
 
@@ -602,12 +742,12 @@ describe('AgentClient', () => {
     })
     render(<AgentClient />)
     await waitFor(() => expect(screen.getByText(/대화가 너무 길어졌어요/)).toBeInTheDocument())
-    expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeDisabled()
+    expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeDisabled()
     const dock = screen.getByText(/대화가 너무 길어졌어요/).parentElement as HTMLElement
     fireEvent.click(within(dock).getByRole('button', { name: '새 대화' }))
     await waitFor(() =>
       expect(called('GET', '/api/admin/social/agent/conversations/c_2')).toHaveLength(1)
     )
-    await waitFor(() => expect(screen.getByLabelText('에이전트에게 보낼 메시지')).toBeEnabled())
+    await waitFor(() => expect(screen.getByLabelText('AI 비서에게 보낼 메시지')).toBeEnabled())
   })
 })

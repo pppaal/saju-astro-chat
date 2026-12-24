@@ -163,6 +163,10 @@ async function publishOneLocked(
   const variant = fresh.variants.find((v) => v.platform === platform)
   if (!variant || !variant.caption) return { ok: false, platform, error: 'no caption' }
   if (variantPublished(variant)) return { ok: false, platform, skipped: 'already_published' }
+  // 올라가 있을 수 있는 글 — 부른 쪽이 낡은 글을 보고 있었을 수도 있으니 여기서도 막는다.
+  if (variant.publishUncertain && !opts.again?.includes(platform)) {
+    return { ok: false, platform, skipped: 'maybe_posted' }
+  }
   const language = englishOnlyProblem(fresh, variant)
   if (language) return { ok: false, platform, error: language }
   const marker = await readPublishMarker(draft.id, platform)
@@ -191,6 +195,7 @@ const UNRECORDED_SKIPS = new Set<PublishResult['skipped']>([
   'locked',
   'draft_changed',
   'draft_skipped',
+  'maybe_posted',
 ])
 
 function applyResults(
@@ -233,7 +238,10 @@ function applyResults(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-/** 결과를 최신 초안에 병합 저장(mutateDrafts). 락 경합 등으로 못 쓴 경우만 재시도. */
+/**
+ * 결과를 최신 초안에 병합 저장(mutateDrafts). 락 경합·쓰기 실패로 저장하지 못했으면 재시도 —
+ * "결과 불명" 표시를 잃으면 자동 발행이 같은 글을 다시 고른다.
+ */
 async function recordResults(
   draft: SocialPostDraft,
   results: PublishResult[],
@@ -254,7 +262,7 @@ async function recordResults(
       return copy
     })
     if (saved) return box.updated
-    if (box.ran) break // 초안이 사라짐 — 재시도해도 같다
+    if (box.ran && !box.updated) break // 초안이 사라짐 — 재시도해도 같다
   }
   if (results.some((r) => r.ok)) {
     // 마커가 이미 재발행을 막고 있다 — 기록 누락만 경고(어드민 화면에 미발행처럼 보일 수 있음).
@@ -279,6 +287,12 @@ export interface PublishAndRecordOptions {
    * 첫 플랫폼을 올리는 사이 초안이 고쳐져도 두 번째 플랫폼이 어드민이 못 본 글을 올리지 않게.
    */
   expectUpdatedAt?: string
+  /**
+   * 예전 시도의 결과를 몰라 이미 올라가 있을 수 있는 글(publishUncertain)이어도 올릴 곳.
+   * 그 사실을 보고 "그래도 올리겠다"고 답한 사람의 손 게시만 넣는다 — 없으면 maybe_posted 로
+   * 건너뛴다.
+   */
+  again?: readonly SocialPlatform[]
 }
 
 export async function publishAndRecord(

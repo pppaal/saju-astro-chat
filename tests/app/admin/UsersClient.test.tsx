@@ -76,7 +76,7 @@ const DETAIL = {
 }
 
 function typeAndSearch(query: string) {
-  fireEvent.change(screen.getByPlaceholderText('이메일 / 이름 / User ID'), {
+  fireEvent.change(screen.getByPlaceholderText('이메일 / 이름 / 유저 ID'), {
     target: { value: query },
   })
   fireEvent.click(screen.getByRole('button', { name: '검색' }))
@@ -90,13 +90,13 @@ describe('UsersClient', () => {
   it('renders search input and heading', () => {
     render(<UsersClient />)
     expect(screen.getByText('유저 검색')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('이메일 / 이름 / User ID')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('이메일 / 이름 / 유저 ID')).toBeInTheDocument()
   })
 
   it('validates short queries without calling fetch', () => {
     render(<UsersClient />)
     typeAndSearch('a')
-    expect(screen.getByText('검색어는 2자 이상 입력하세요')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('두 글자 이상 넣어 주세요.')
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
@@ -114,6 +114,9 @@ describe('UsersClient', () => {
     await waitFor(() => expect(screen.getByText('alice@x.com')).toBeInTheDocument())
     expect(screen.getByText('bob@x.com')).toBeInTheDocument()
     expect(screen.getByText(/검색 결과 \(2/)).toBeInTheDocument()
+    // 역할은 영문 코드가 아니라 우리말로.
+    expect(screen.getByText('회원')).toBeInTheDocument()
+    expect(screen.getByText('관리자')).toBeInTheDocument()
   })
 
   it('shows empty state when no users match', async () => {
@@ -121,15 +124,40 @@ describe('UsersClient', () => {
     fetchOnce({ data: { users: [], capped: false } })
     typeAndSearch('nobody')
 
-    await waitFor(() => expect(screen.getByText('일치하는 유저가 없습니다.')).toBeInTheDocument())
+    expect(await screen.findByText('이렇게 가입한 유저가 없어요.')).toBeInTheDocument()
   })
 
-  it('shows a search error banner on failure', async () => {
+  it('says a failed search is a failed search, keeps the typed words, and searches again on tap', async () => {
     render(<UsersClient />)
-    fetchOnce({ error: { message: '검색 실패' } }, 500)
+    fetchOnce({ error: { message: 'Internal server error' } }, 500)
     typeAndSearch('alice')
 
-    await waitFor(() => expect(screen.getByText('검색 실패')).toBeInTheDocument())
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('검색 결과를 불러오지 못했어요.')
+    expect(alert).not.toHaveTextContent('Internal server error')
+    expect(screen.queryByText('이렇게 가입한 유저가 없어요.')).not.toBeInTheDocument()
+    expect(screen.getByPlaceholderText('이메일 / 이름 / 유저 ID')).toHaveValue('alice')
+
+    fetchOnce({ data: SEARCH_RESULT })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText('alice@x.com')).toBeInTheDocument()
+    expect(mockFetch).toHaveBeenLastCalledWith(
+      '/api/admin/users?q=alice',
+      expect.objectContaining({ cache: 'no-store' })
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('does not leave the people of an earlier search on screen when the next one fails', async () => {
+    render(<UsersClient />)
+    fetchOnce({ data: SEARCH_RESULT })
+    typeAndSearch('alice')
+    expect(await screen.findByText('alice@x.com')).toBeInTheDocument()
+
+    fetchOnce({}, 502)
+    typeAndSearch('someone else')
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByText('alice@x.com')).not.toBeInTheDocument()
   })
 
   it('opens user detail when a result row is clicked', async () => {
@@ -156,16 +184,72 @@ describe('UsersClient', () => {
     expect(screen.getByText('환불')).toBeInTheDocument()
   })
 
-  it('shows a detail error banner when detail fetch fails', async () => {
+  it('reads a member again when the open row is tapped once more', async () => {
+    render(<UsersClient />)
+    fetchOnce({ data: SEARCH_RESULT })
+    typeAndSearch('alice')
+    await waitFor(() => expect(screen.getByText('alice@x.com')).toBeInTheDocument())
+    const reads = () => mockFetch.mock.calls.filter(([url]) => url === '/api/admin/users/u1').length
+
+    fetchOnce({ data: DETAIL })
+    fireEvent.click(screen.getByText('Alice'))
+    expect(await screen.findByText('사용가능 잔액')).toBeInTheDocument()
+    expect(reads()).toBe(1)
+
+    // 크레딧을 주고 돌아와 다시 누르면 새 숫자가 보여야 한다.
+    fetchOnce({
+      data: { ...DETAIL, credits: { usable: 777, bonusCredits: 777, totalBonusReceived: 777 } },
+    })
+    fireEvent.click(screen.getAllByText('Alice')[0])
+    await waitFor(() => expect(screen.getAllByText('777').length).toBeGreaterThan(0))
+    expect(reads()).toBe(2)
+  })
+
+  it('says that one member could not be read, and reads again on tap', async () => {
     render(<UsersClient />)
     fetchOnce({ data: SEARCH_RESULT })
     typeAndSearch('alice')
     await waitFor(() => expect(screen.getByText('alice@x.com')).toBeInTheDocument())
 
-    fetchOnce({ error: { message: '상세 로드 실패' } }, 500)
+    fetchOnce({ error: { message: 'Internal server error' } }, 500)
     fireEvent.click(screen.getByText('Alice'))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('이 유저의 내용을 불러오지 못했어요.')
+    // 검색 결과는 그대로 있다.
+    expect(screen.getByText('bob@x.com')).toBeInTheDocument()
 
-    await waitFor(() => expect(screen.getByText('상세 로드 실패')).toBeInTheDocument())
+    fetchOnce({ data: DETAIL })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText('사용가능 잔액')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('names where credits came from in Korean', async () => {
+    render(<UsersClient />)
+    fetchOnce({ data: SEARCH_RESULT })
+    typeAndSearch('alice')
+    await waitFor(() => expect(screen.getByText('alice@x.com')).toBeInTheDocument())
+
+    const lot = (source: string) => ({ ...DETAIL.purchases.recent[1], expired: false, source })
+    fetchOnce({
+      data: {
+        ...DETAIL,
+        purchases: { paidCount: 0, recent: [lot('gift'), lot('signup'), lot('brand_new_code')] },
+        timeline: [
+          {
+            type: 'purchase',
+            label: '보너스(gift)',
+            detail: '+10 크레딧',
+            at: DETAIL.user.createdAt,
+          },
+        ],
+      },
+    })
+    fireEvent.click(screen.getByText('Alice'))
+    expect(await screen.findByText('가입 보너스')).toBeInTheDocument()
+    expect(screen.getAllByText('운영자 선물')).toHaveLength(2) // 표와 타임라인
+    expect(screen.getByText('기타 지급')).toBeInTheDocument() // 처음 보는 코드
+    expect(document.body.textContent).not.toMatch(/gift|signup|brand_new_code/)
   })
 
   it('marks refunded packs, the cut purchase list and a resumed session start', async () => {
@@ -233,7 +317,7 @@ describe('UsersClient', () => {
       )
     )
     await waitFor(() => expect(screen.getByText('유저 상세')).toBeInTheDocument())
-    expect(screen.getByPlaceholderText('이메일 / 이름 / User ID')).toHaveValue('u1')
+    expect(screen.getByPlaceholderText('이메일 / 이름 / 유저 ID')).toHaveValue('u1')
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
 
@@ -260,6 +344,7 @@ describe('UsersClient', () => {
     })
     fireEvent.click(screen.getByText('Alice'))
 
-    await waitFor(() => expect(screen.getByText('내역 없음')).toBeInTheDocument())
+    expect(await screen.findByText('크레딧을 사거나 받은 기록이 없어요.')).toBeInTheDocument()
+    expect(screen.getByText('아직 남은 활동이 없어요.')).toBeInTheDocument()
   })
 })

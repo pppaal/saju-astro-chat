@@ -5,15 +5,17 @@
 // AI 예산이 바닥났거나 Claude 키가 없어도 항상 작동한다. 크론이 Redis 플래그를 직접 본다.
 // [전체 정지]는 확인 창 없이 한 번에, [전체 재개]만 확인을 받는다.
 // [전체 정지]는 게시·답글만 멈춘다 — 초안 생성은 바깥으로 나가는 동작이 아니고, 초안 크론은
-// 하루 한 번(08:35~09:35 UTC)만 돌아 그 시간에 멈춰 있으면 그날 게시가 0 이 되기 때문.
+// 하루 중 정해진 때(아래 DRAFT_TIMES)에만 돌아 그때 멈춰 있으면 그날 게시가 0 이 되기 때문.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { AUTOMATION_JOBS, cronTimesKst } from '@/lib/admin/automationJobs'
 import type { PauseScope, PauseStateView, PauseTarget } from '@/lib/social/agent/contract'
+import { NO_ANSWER } from '../../adminErrorMessages'
+import { FailedBox } from '../../LoadState'
 import {
   SCOPE_KO,
   formatEt,
   formatKst,
-  formatMdHm,
   nextEtNineAm,
   parseApiError,
   readJson,
@@ -30,6 +32,11 @@ const SHORT_KO: Record<PauseTarget, string> = {
   replies: '답글',
   drafts: '초안',
 }
+
+/** 초안을 만드는 때 — '매일 5번, 17:35 · … (한국 시간)'. 자동화 상태 화면과 같은 목록에서. */
+const DRAFT_TIMES = AUTOMATION_JOBS.filter((job) => job.id === 'social-drafts')
+  .map((job) => cronTimesKst(job.crons))
+  .join('')
 
 type Preset = '1h' | '3h' | 'et9' | 'none'
 
@@ -73,9 +80,9 @@ function pauseErrorText(json: unknown, status: number): string {
   return parseApiError(json, status).messageKo
 }
 
-/** "12/10 23:00 KST (ET 12/10 09:00)" — 폰에서도 보이게 두 시간대를 함께 쓴다. */
+/** "한국 12/10 23:00 (미국 동부 12/10 09:00)" — 폰에서도 보이게 두 시간대를 함께 쓴다. */
 export function kstEtText(iso: string): string {
-  return `${formatKst(iso)} (ET ${formatMdHm(iso, 'America/New_York')})`
+  return `${formatKst(iso)} (${formatEt(iso)})`
 }
 
 function untilText(until: string | null): string {
@@ -121,9 +128,9 @@ const CHIP_STYLE: Record<Chip['tone'], string> = {
   unknown: 'bg-amber-100 text-amber-800',
 }
 
-/** 상단 요약 칩(모바일 바 등)에서 쓰는 한 줄 요약. */
-export function pauseSummary(view: PauseStateView | null | undefined): Chip {
-  if (!view) return { text: '정지 상태 확인 중', tone: 'unknown' }
+/** 상단 요약 칩(모바일 바 등)에서 쓰는 한 줄 요약. failed = 읽으려다 실패해서 모른다. */
+export function pauseSummary(view: PauseStateView | null | undefined, failed = false): Chip {
+  if (!view) return { text: failed ? '정지 상태 모름' : '정지 상태 확인 중', tone: 'unknown' }
   if (!view.readable) return { text: '정지 상태 확인 불가', tone: 'unknown' }
   if (view.flags.all) return { text: '전체 정지', tone: 'paused' }
   const paused = TARGETS.filter((t) => view.effective[t]?.paused)
@@ -131,11 +138,17 @@ export function pauseSummary(view: PauseStateView | null | undefined): Chip {
   return { text: `정지: ${paused.map((t) => SHORT_KO[t]).join('·')}`, tone: 'paused' }
 }
 
-export function PauseChip({ view }: { view: PauseStateView | null | undefined }) {
-  const chip = pauseSummary(view)
+export function PauseChip({
+  view,
+  failed = false,
+}: {
+  view: PauseStateView | null | undefined
+  failed?: boolean
+}) {
+  const chip = pauseSummary(view, failed)
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${CHIP_STYLE[chip.tone]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-base font-semibold ${CHIP_STYLE[chip.tone]}`}
     >
       {chip.text}
     </span>
@@ -154,6 +167,7 @@ export interface PauseControlsProps {
 export default function PauseControls({ state, onChange, onAction }: PauseControlsProps) {
   const [view, setView] = useState<PauseStateView | null>(state ?? null)
   const [loadFailed, setLoadFailed] = useState(false)
+  const [loading, setLoading] = useState(false)
   const [presets, setPresets] = useState<Record<PauseScope, Preset>>({
     all: 'none',
     threads: 'none',
@@ -177,6 +191,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
   }, [onChange])
 
   const load = useCallback(async () => {
+    setLoading(true)
     try {
       const res = await fetch(PAUSE_URL, { cache: 'no-store' })
       const json = await readJson(res)
@@ -190,6 +205,8 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
       setLoadFailed(true)
     } catch {
       setLoadFailed(true)
+    } finally {
+      setLoading(false)
     }
     return null
   }, [])
@@ -240,7 +257,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
         text: `${SCOPE_KO[scope]} 정지했어요 · ${untilText(until)}`,
       })
     } catch {
-      setMessage({ tone: 'error', text: '정지 요청을 보내지 못했어요. 네트워크를 확인해 주세요.' })
+      setMessage({ tone: 'error', text: `정지됐는지 알 수 없어요. ${NO_ANSWER}` })
       void load()
     } finally {
       setPending(null)
@@ -279,7 +296,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
             : `${SCOPE_KO[scope]} 재개했어요.`,
       })
     } catch {
-      setMessage({ tone: 'error', text: '재개 요청을 보내지 못했어요. 네트워크를 확인해 주세요.' })
+      setMessage({ tone: 'error', text: `재개됐는지 알 수 없어요. ${NO_ANSWER}` })
       void load()
     } finally {
       setPending(null)
@@ -290,7 +307,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
   const presetOptions: Array<{ value: Preset; label: string }> = [
     { value: '1h', label: '1시간' },
     { value: '3h', label: '3시간' },
-    { value: 'et9', label: '미국 아침 9시(ET)까지' },
+    { value: 'et9', label: '미국 동부 아침 9시까지' },
     { value: 'none', label: '해제할 때까지' },
   ]
 
@@ -300,10 +317,8 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
       className="rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">
-          ⏸️ 일시정지 (AI 없이도 바로 적용)
-        </p>
-        <PauseChip view={view} />
+        <p className="text-base font-semibold text-stone-600">⏸️ 일시정지 (AI 없이도 바로 적용)</p>
+        <PauseChip view={view} failed={loadFailed} />
       </div>
 
       <button
@@ -314,19 +329,23 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
       >
         {allPaused ? '전체 정지됨' : pending === 'pause:all' ? '정지하는 중…' : '⏹ 전체 정지'}
       </button>
-      <p className="mt-1 text-[11px] text-stone-500">
+      <p className="mt-1 text-base leading-relaxed text-stone-600">
         자동 게시·댓글 답글을 바로 멈춰요. 초안 생성은 계속돼요. 직접 누르는 게시 버튼은 계속 쓸 수
         있어요.
       </p>
 
       {loadFailed && !view ? (
-        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          정지 상태를 읽지 못했어요. 정지 버튼은 그대로 눌러도 돼요. (저장소 장애라면 자동
-          게시·답글은 이미 멈춰 있어요.)
-        </p>
+        <div className="mt-3">
+          <FailedBox
+            what="정지 상태를"
+            reason="‘전체 정지’ 버튼은 그대로 눌러도 돼요."
+            onRetry={() => void load()}
+            retrying={loading}
+          />
+        </div>
       ) : null}
 
-      <label className="mt-3 block text-[11px] font-medium text-stone-500">
+      <label className="mt-3 block text-base font-medium text-stone-600">
         사유 (선택)
         <input
           type="text"
@@ -334,7 +353,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
           maxLength={200}
           onChange={(e) => setReason(e.target.value)}
           placeholder="예: 이벤트 준비 중"
-          className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-1.5 text-sm text-stone-800"
+          className="mt-1 min-h-[44px] w-full rounded-lg border border-stone-300 bg-white px-3 text-base text-stone-800"
         />
       </label>
 
@@ -347,27 +366,33 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
           return (
             <li key={scope} className="py-2" data-testid={`pause-row-${scope}`}>
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="text-sm font-semibold text-stone-800">{SCOPE_KO[scope]}</span>
+                <span className="text-base font-semibold text-stone-800">{SCOPE_KO[scope]}</span>
                 {chip ? (
                   <span
                     title={chip.title}
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${CHIP_STYLE[chip.tone]}`}
+                    className={`rounded-full px-2.5 py-0.5 text-base font-medium ${CHIP_STYLE[chip.tone]}`}
                   >
                     {chip.text}
                   </span>
                 ) : (
-                  <span className="text-[11px] text-stone-400">확인 중…</span>
+                  <span className="text-base text-stone-500">
+                    {loadFailed ? '모름' : '확인 중…'}
+                  </span>
                 )}
               </div>
               {ownFlag?.reason ? (
-                <p className="mt-0.5 truncate text-[11px] text-stone-500" title={ownFlag.reason}>
+                <p className="mt-0.5 break-words text-base text-stone-600">
                   사유: {ownFlag.reason} · {ownFlag.via === 'agent' ? 'AI 비서' : '버튼'}
                 </p>
               ) : null}
               {scope === 'drafts' ? (
-                <p className="mt-0.5 text-[11px] text-stone-500" data-testid="drafts-window-note">
-                  초안은 하루 한 번 17:35~18:35 KST 에 만들어져요. 그 시간에 멈춰 있으면 그날 초안이
-                  없으니, 재개한 뒤 소셜 페이지의 [이 날짜 초안 생성]으로 채워 주세요.
+                <p
+                  className="mt-1 text-base leading-relaxed text-stone-600"
+                  data-testid="drafts-window-note"
+                >
+                  초안은 {DRAFT_TIMES}에 만들어져요. 그때 계속 멈춰 있으면 그날 초안이 없어요. 다시
+                  켠 뒤 소셜 화면에서{' '}
+                  <span className="whitespace-nowrap">‘이 날짜 초안 생성’을</span> 눌러 주세요.
                 </p>
               ) : null}
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -377,7 +402,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
                   onChange={(e) =>
                     setPresets((prev) => ({ ...prev, [scope]: e.target.value as Preset }))
                   }
-                  className="min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-2 py-1 text-xs text-stone-700"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-stone-300 bg-white px-2 py-1 text-base text-stone-700"
                 >
                   {presetOptions.map((o) => (
                     <option key={o.value} value={o.value}>
@@ -390,7 +415,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
                   onClick={() => void pause(scope, presets[scope])}
                   disabled={busy}
                   aria-label={`${SCOPE_KO[scope]} 정지`}
-                  className="rounded-full bg-stone-900 px-3 py-1 text-xs font-medium text-white transition hover:bg-stone-700 disabled:opacity-50"
+                  className="rounded-full bg-stone-900 px-4 py-1 text-base font-medium text-white transition hover:bg-stone-700 disabled:opacity-50"
                 >
                   {pending === `pause:${scope}` ? '정지 중…' : '정지'}
                 </button>
@@ -400,7 +425,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
                     onClick={() => void resume(scope)}
                     disabled={busy}
                     aria-label={scope === 'all' ? '전체 재개' : `${SCOPE_KO[scope]} 재개`}
-                    className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
+                    className="rounded-full border border-emerald-300 bg-emerald-50 px-4 py-1 text-base font-medium text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
                   >
                     {pending === `resume:${scope}`
                       ? '재개 중…'
@@ -418,7 +443,7 @@ export default function PauseControls({ state, onChange, onAction }: PauseContro
       {message ? (
         <p
           role="status"
-          className={`mt-2 rounded-lg px-3 py-2 text-xs ${
+          className={`mt-2 rounded-lg px-3 py-2 text-base ${
             message.tone === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'
           }`}
         >

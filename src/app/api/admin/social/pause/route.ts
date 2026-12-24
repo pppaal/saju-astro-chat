@@ -31,9 +31,10 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 const GUARD = createAdminGuard({ route: 'admin/social/pause', limit: 30 })
-const WRITE_FAILED_KO = '저장하지 못했어요 — 저장소 장애 중이라 자동 게시·답글은 이미 멈춰 있어요.'
+const WRITE_FAILED_KO =
+  '저장하지 못했어요. 저장하는 곳에 문제가 있어서 자동 글과 답글은 이미 멈춰 있어요.'
 const WRITE_FAILED_LIVE_KO =
-  '정지가 저장되지 않았어요 — 자동 게시는 아직 돌아가고 있어요. 다시 눌러 주세요. (계속 실패하면 Vercel 환경변수 SOCIAL_AUTO_PUBLISH 를 지우고 다시 배포하면 자동 게시가 꺼져요.)'
+  '멈춤이 저장되지 않았어요. 글은 아직 저절로 올라가고 있어요. 다시 눌러 주세요. 계속 안 되면 Vercel 설정에서 SOCIAL_AUTO_PUBLISH 를 지우고 다시 배포해 주세요. 그러면 글이 더 올라가지 않아요.'
 
 /** 쓰기 실패 뒤 — 지금 크론이 멈춘 상태인지(읽기 실패) 아닌지에 따라 다른 답. */
 async function writeFailedResponse() {
@@ -94,7 +95,6 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
                   scope: res.previous.scope,
                   until: res.previous.until,
                   via: res.previous.via,
-                  setBy: res.previous.setBy,
                 }
               : null,
           }

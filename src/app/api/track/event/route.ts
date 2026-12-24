@@ -11,7 +11,8 @@
  * 레이트리밋을 건다. 본문은 zod 로 고정 목록·고정 라벨만 받는다(자유 텍스트 금지).
  * 개인정보 없음: 사람은 userId(로그인) 또는 일별 회전 익명 해시(visitorId), 경로는
  * pathname 만이고 경로 문자(영숫자 / _ . ~ -) 외가 섞이면 버린다(sanitizeEventPath — 자유
- * 텍스트 차단), 인앱 표시는 UA 토큰(원본 UA 미저장).
+ * 텍스트 차단), 인앱 표시는 UA 토큰(원본 UA 미저장). 누구를 세지 않는지는
+ * analytics/countedVisitor(로봇·테스트 브라우저·방문 수에서 뺀 기기·로그인한 관리자).
  */
 
 import { NextRequest } from 'next/server'
@@ -32,6 +33,7 @@ import {
   FUNNEL_EVENT_TYPES,
 } from '@/lib/metrics/funnelEventTypes'
 import { recordFunnelEvent, sanitizeEventPath } from '@/lib/funnel/funnelEventStore'
+import { isCountedVisitor } from '@/lib/analytics/countedVisitor'
 import { dailyVisitorHash } from '@/lib/analytics/visitorHash'
 import { detectSocialInApp } from '@/lib/auth/detectInAppBrowser'
 import { formatZodErrors } from '@/lib/api/zodValidation'
@@ -50,8 +52,6 @@ const funnelEventBodySchema = z
   })
   .strict()
 
-const BOT_UA = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit/i
-
 export const POST = withApiMiddleware(
   async (req: NextRequest, context: ApiContext) => {
     const raw = await req.json().catch(() => null)
@@ -64,8 +64,10 @@ export const POST = withApiMiddleware(
       )
     }
     const body = parsed.data
+    if (!(await isCountedVisitor(req, context))) {
+      return apiSuccess({ skipped: true } as Record<string, unknown>)
+    }
     const ua = req.headers.get('user-agent') || ''
-    if (BOT_UA.test(ua)) return apiSuccess({ skipped: true } as Record<string, unknown>)
 
     const meta: Record<string, string> = {}
     if (body.context) meta.context = body.context

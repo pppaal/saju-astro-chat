@@ -46,7 +46,10 @@ describe('AdminOverviewClient', () => {
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument()
 
     await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
-    expect(mockFetch).toHaveBeenCalledWith('/api/admin/overview', { cache: 'no-store' })
+    expect(mockFetch).toHaveBeenCalledWith(
+      '/api/admin/overview',
+      expect.objectContaining({ cache: 'no-store' })
+    )
     // Formatted metrics from various sections.
     expect(screen.getByText('총 회원')).toBeInTheDocument()
     expect(screen.getByText('555')).toBeInTheDocument() // outstanding credits
@@ -67,18 +70,47 @@ describe('AdminOverviewClient', () => {
     expect(screen.queryByText(/서비스별 이용·매출/)).toBeNull()
   })
 
-  it('renders an error banner when the overview request fails', async () => {
-    fetchOnce({ error: { message: '권한 없음' } }, 403)
+  it('says a failed load is a failed load, and loads again on tap', async () => {
+    fetchOnce({ error: { code: 'INTERNAL_ERROR', message: 'Internal server error' } }, 500)
     render(<AdminOverviewClient />)
 
-    await waitFor(() => expect(screen.getByText('권한 없음')).toBeInTheDocument())
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('회원과 결제 숫자를 불러오지 못했어요.')
+    expect(alert).not.toHaveTextContent('Internal server error')
+    expect(screen.queryByText('총 회원')).not.toBeInTheDocument()
+
+    fetchOnce({ data: OVERVIEW })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('renders an error banner when fetch rejects', async () => {
+  it('says it in plain Korean when nothing answers', async () => {
     mockFetch.mockRejectedValueOnce(new Error('network down'))
     render(<AdminOverviewClient />)
 
-    await waitFor(() => expect(screen.getByText('network down')).toBeInTheDocument())
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('인터넷 연결이 끊겼거나 서버가 답하지 않았어요.')
+    expect(alert).not.toHaveTextContent('network down')
+  })
+
+  it('keeps the older numbers and says so when a refresh fails', async () => {
+    fetchOnce({ data: OVERVIEW })
+    render(<AdminOverviewClient />)
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
+
+    fetchOnce({}, 502)
+    fireEvent.click(screen.getByText('새로고침'))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('아래는 조금 전에 불러온 내용이에요.')
+    expect(screen.getByText('1,234')).toBeInTheDocument()
+  })
+
+  it('says that nobody signed up in 30 days instead of leaving the chart out', async () => {
+    fetchOnce({ data: { ...OVERVIEW, signupsDaily: [{ date: '2026-06-21', count: 0 }] } })
+    render(<AdminOverviewClient />)
+    expect(await screen.findByText('최근 30일 동안 새로 가입한 사람이 없어요.')).toBeInTheDocument()
+    expect(screen.queryByText('CSV 내보내기')).not.toBeInTheDocument()
   })
 
   it('expands a user segment on card click and fetches the segment users', async () => {
@@ -99,9 +131,10 @@ describe('AdminOverviewClient', () => {
     fireEvent.click(screen.getByText('총 회원'))
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/users-by?segment=total', {
-        cache: 'no-store',
-      })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/users-by?segment=total',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
     await waitFor(() => expect(screen.getByText('a@x.com')).toBeInTheDocument())
     expect(screen.getByText('b@x.com')).toBeInTheDocument()
@@ -132,7 +165,10 @@ describe('AdminOverviewClient', () => {
     fireEvent.click(screen.getByText('오늘 활성 유저'))
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/active-users', { cache: 'no-store' })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/active-users',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
     await waitFor(() => expect(screen.getByText('act@x.com')).toBeInTheDocument())
     expect(screen.getByText('마지막 활동')).toBeInTheDocument()
@@ -146,18 +182,37 @@ describe('AdminOverviewClient', () => {
     fetchOnce({ data: { count: 0, users: [] } })
     fireEvent.click(screen.getByText('오늘 신규'))
 
-    await waitFor(() => expect(screen.getByText('해당하는 유저가 없습니다.')).toBeInTheDocument())
+    expect(await screen.findByText('오늘 새로 가입한 사람이 아직 없어요.')).toBeInTheDocument()
   })
 
-  it('shows a segment error panel when the segment request fails', async () => {
+  it('says that nobody paid yet when a purchase window is empty', async () => {
     fetchOnce({ data: OVERVIEW })
     render(<AdminOverviewClient />)
     await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
 
-    fetchOnce({ error: { message: '세그먼트 오류' } }, 500)
-    fireEvent.click(screen.getByText('최근 7일 신규'))
+    fetchOnce({ data: { count: 0, purchases: [] } })
+    fireEvent.click(screen.getByText('오늘 구매'))
+    expect(await screen.findByText('오늘은 아직 결제가 없어요.')).toBeInTheDocument()
+  })
 
-    await waitFor(() => expect(screen.getByText('세그먼트 오류')).toBeInTheDocument())
+  it('says which list failed, keeps the numbers above, and loads the list again on tap', async () => {
+    fetchOnce({ data: OVERVIEW })
+    render(<AdminOverviewClient />)
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
+
+    fetchOnce({ error: { message: 'Internal server error' } }, 500)
+    fireEvent.click(screen.getByText('최근 7일 신규'))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent("'최근 7일 신규' 목록을 불러오지 못했어요.")
+    expect(screen.queryByText(/가입한 사람이 없어요/)).not.toBeInTheDocument()
+    expect(screen.getByText('1,234')).toBeInTheDocument()
+
+    fetchOnce({
+      data: { count: 1, users: [{ id: 'u1', email: 'late@x.com', name: 'L' }] },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText('late@x.com')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('shows refund counts on the money cards and marks refunded purchases and buyers', async () => {
@@ -264,9 +319,10 @@ describe('AdminOverviewClient', () => {
     fireEvent.click(screen.getByText('총 구매 건수'))
 
     await waitFor(() =>
-      expect(mockFetch).toHaveBeenCalledWith('/api/admin/purchases?window=all', {
-        cache: 'no-store',
-      })
+      expect(mockFetch).toHaveBeenCalledWith(
+        '/api/admin/purchases?window=all',
+        expect.objectContaining({ cache: 'no-store' })
+      )
     )
     await waitFor(() => expect(screen.getByText('buy@x.com')).toBeInTheDocument())
     expect(screen.getByText(/전체 결제 내역/)).toBeInTheDocument()
@@ -298,8 +354,24 @@ describe('AdminOverviewClient', () => {
     fireEvent.click(screen.getByText('총 회원'))
     await waitFor(() => expect(screen.getByText('a@x.com')).toBeInTheDocument())
 
-    // Clicking again collapses the panel (cached, no new fetch).
+    // Clicking again collapses the panel.
     fireEvent.click(screen.getByText('총 회원'))
     await waitFor(() => expect(screen.queryByText('a@x.com')).not.toBeInTheDocument())
+    expect(mockFetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('reads an open list again together with the numbers', async () => {
+    fetchOnce({ data: OVERVIEW })
+    render(<AdminOverviewClient />)
+    await waitFor(() => expect(screen.getByText('1,234')).toBeInTheDocument())
+    fetchOnce({ data: { count: 1, users: [{ id: 'u1', email: 'old@x.com', name: 'O' }] } })
+    fireEvent.click(screen.getByText('오늘 신규'))
+    expect(await screen.findByText('old@x.com')).toBeInTheDocument()
+
+    fetchOnce({ data: { ...OVERVIEW, generatedAt: '2026-06-21T01:00:00.000Z' } })
+    fetchOnce({ data: { count: 1, users: [{ id: 'u2', email: 'new@x.com', name: 'N' }] } })
+    fireEvent.click(screen.getByText('새로고침'))
+    expect(await screen.findByText('new@x.com')).toBeInTheDocument()
+    expect(screen.queryByText('old@x.com')).not.toBeInTheDocument()
   })
 })

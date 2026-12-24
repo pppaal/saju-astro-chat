@@ -60,9 +60,9 @@ export default function CreditsClient() {
             href="https://dashboard.stripe.com/payments"
             target="_blank"
             rel="noreferrer"
-            className="mt-4 inline-block text-[12px] font-medium text-stone-500 underline underline-offset-2 hover:text-stone-800"
+            className="mt-2 inline-flex min-h-[44px] items-center text-base font-medium text-stone-600 underline underline-offset-2 hover:text-stone-900"
           >
-            ↗ Stripe 대시보드에서 결제 확인 (진실 원천)
+            ↗ Stripe에서 결제 확인하기
           </a>
         </div>
       </div>

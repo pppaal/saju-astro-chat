@@ -1,24 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
-import { useLatestRequest, isAbortError } from '../useLatestRequest'
-import { formatStripeAmount } from '../stripeAmount'
+import { auditActionLabel } from '@/lib/admin/auditActions'
 import { formatKstDateTime } from '@/lib/admin/formatKst'
-
-interface AuditLog {
-  id: string
-  createdAt: string
-  adminEmail: string
-  action: string
-  targetType: string | null
-  targetId: string | null
-  metadata: unknown
-  success: boolean
-  errorMessage: string | null
-  /** 결제 대상 행(환불·복구)의 유저·팩 — 서버가 결제 id 로 붙인다. */
-  target?: { userId: string; userEmail: string | null; packCredits: number } | null
-}
+import { EmptyBox, FailedBox, LoadingBox, useAdminLoad } from '../LoadState'
+import { STACK } from '../phoneTable'
+import { auditDetails, auditFailure, auditUserId, type AuditLog } from './auditDetails'
 
 interface AuditData {
   rangeDays: number
@@ -31,95 +19,31 @@ function fmt(n: number): string {
   return n.toLocaleString('ko-KR')
 }
 
-// 액션 코드 → 한국어. 모르는 코드는 원문.
-const ACTION_LABEL: Record<string, string> = {
-  grant_credits: '크레딧 지급',
-  refund_credit_pack: '팩 환불',
-  reconcile_purchase: '결제 복구',
-}
-
-const REJECTION_LABEL: Record<string, string> = {
-  daily_cap_exceeded: '하루 지급 한도 초과',
-}
-
-// metadata 에서 사람이 볼 핵심만 짧게.
-// 환불 금액은 Stripe 최소 단위이고 통화가 기록되지 않아(USD 999 = $9.99) 원화로
-// 단정하지 않는다 — 예전엔 '환불 940원'으로 보였다.
-function summarizeMeta(meta: unknown, target?: AuditLog['target']): string {
-  const parts: string[] = []
-  const m = meta && typeof meta === 'object' ? (meta as Record<string, unknown>) : {}
-  const currency = typeof m.currency === 'string' ? m.currency : undefined
-  if (typeof m.pack === 'string') parts.push(`${m.pack} 팩`)
-  else if (target?.packCredits) parts.push(`${target.packCredits}크레딧 팩`)
-  if (typeof m.credits === 'number') parts.push(`+${m.credits}`)
-  if (typeof m.amount === 'number') parts.push(`${m.amount > 0 ? '+' : ''}${m.amount}`)
-  if (typeof m.refundAmount === 'number') {
-    const paid =
-      typeof m.originalAmount === 'number'
-        ? ` / 결제 ${formatStripeAmount(m.originalAmount, currency)}`
-        : ''
-    parts.push(`환불 ${formatStripeAmount(m.refundAmount, currency)}${paid}`)
+/** 이름이 같은 것(목록에 없는 옛 코드는 모두 '기타 작업')은 한 줄로 더한다. */
+function countByName(rows: AuditData['actionBreakdown']): [name: string, count: number][] {
+  const byName = new Map<string, number>()
+  for (const { action, count } of rows) {
+    const name = auditActionLabel(action)
+    byName.set(name, (byName.get(name) ?? 0) + count)
   }
-  if (typeof m.creditsRevoked === 'number') parts.push(`회수 ${m.creditsRevoked}크레딧`)
-  if (typeof m.source === 'string') parts.push(String(m.source))
-  if (typeof m.targetEmail === 'string') parts.push(String(m.targetEmail))
-  else if (target?.userEmail) parts.push(target.userEmail)
-  if (typeof m.note === 'string' && m.note) parts.push(`"${m.note}"`)
-  if (typeof m.rejectionReason === 'string')
-    parts.push(`거부: ${REJECTION_LABEL[m.rejectionReason] ?? m.rejectionReason}`)
-  return parts.join(' · ')
-}
-
-// 이 행이 가리키는 유저 id (지급: targetId, 복구: metadata.userId, 환불: 결제의 유저).
-function targetUserId(l: AuditLog): string | null {
-  if (l.targetType === 'user' && l.targetId) return l.targetId
-  const m =
-    l.metadata && typeof l.metadata === 'object' ? (l.metadata as Record<string, unknown>) : {}
-  if (typeof m.userId === 'string' && m.userId) return m.userId
-  return l.target?.userId ?? null
+  return [...byName].sort((a, b) => b[1] - a[1])
 }
 
 export default function AuditClient() {
-  const [data, setData] = useState<AuditData | null>(null)
   const [days, setDays] = useState(30)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  // 기간을 빠르게 바꿀 때 늦게 온 이전 응답이 새 기간 화면을 덮지 않도록.
-  const beginRequest = useLatestRequest()
-  const load = useCallback(async () => {
-    const req = beginRequest()
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/admin/audit-log?days=${days}`, {
-        cache: 'no-store',
-        signal: req.signal,
-      })
-      const json = await res.json()
-      if (!req.isLatest()) return
-      if (!res.ok) throw new Error(json?.error?.message || json?.error || `HTTP ${res.status}`)
-      setData((json?.data || json) as AuditData)
-    } catch (err) {
-      if (!req.isLatest() || isAbortError(err)) return
-      setError(err instanceof Error ? err.message : '알 수 없는 오류')
-    } finally {
-      if (req.isLatest()) setLoading(false)
-    }
-  }, [days, beginRequest])
-
-  useEffect(() => {
-    load()
-  }, [load])
+  const { data, stale, loading, error, reload } = useAdminLoad<AuditData>(
+    `/api/admin/audit-log?days=${days}`,
+    (d) => Array.isArray(d.recentLogs) && Array.isArray(d.actionBreakdown)
+  )
 
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-900">감사로그</h1>
-          <p className="mt-1 text-sm text-stone-500">
-            어드민 액션 기록 (크레딧 지급·환불 등) · 최근 {days}일
-            {data ? ` · 총 ${fmt(data.totalLogs)}건` : ''}
+          <p className="mt-1 text-base leading-relaxed text-stone-600">
+            관리 화면에서 누른 버튼과 AI가 한 일을 적어 둔 곳이에요. 최근 {days}일
+            {data && !stale ? ` · 모두 ${fmt(data.totalLogs)}건` : ''}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -137,7 +61,7 @@ export default function AuditClient() {
             ))}
           </div>
           <button
-            onClick={load}
+            onClick={reload}
             disabled={loading}
             className="rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
           >
@@ -147,30 +71,41 @@ export default function AuditClient() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </div>
+        <FailedBox
+          what="기록을"
+          reason={error}
+          onRetry={reload}
+          retrying={loading}
+          hasOlder={!!data}
+        />
       )}
 
-      {loading && !data ? (
-        <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
-          불러오는 중…
-        </div>
-      ) : data ? (
+      {!data || stale ? (
+        error ? null : (
+          <LoadingBox />
+        )
+      ) : data.recentLogs.length === 0 ? (
+        <EmptyBox>
+          <p className="font-semibold text-stone-800">최근 {days}일 동안 남은 기록이 없어요.</p>
+          <p className="mt-2">
+            크레딧을 주거나 글을 승인하는 것처럼 무언가를 바꾸는 버튼을 누르면 여기에 적혀요.
+          </p>
+        </EmptyBox>
+      ) : (
         <>
           {data.actionBreakdown.length > 0 && (
             <section className="mb-8">
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
-                액션별 건수
+              <h2 className="mb-3 text-base font-semibold uppercase tracking-wide text-stone-500">
+                무엇을 몇 번 했는지
               </h2>
               <div className="flex flex-wrap gap-2">
-                {data.actionBreakdown.map((a) => (
+                {countByName(data.actionBreakdown).map(([name, count]) => (
                   <span
-                    key={a.action}
-                    className="rounded-full border border-stone-200 bg-white px-3 py-1 text-sm text-stone-600"
+                    key={name}
+                    className="rounded-full border border-stone-200 bg-white px-3 py-1 text-base text-stone-600"
                   >
-                    {ACTION_LABEL[a.action] ?? a.action}{' '}
-                    <span className="font-mono tabular-nums text-stone-900">{fmt(a.count)}</span>
+                    {name}{' '}
+                    <span className="font-mono tabular-nums text-stone-900">{fmt(count)}</span>
                   </span>
                 ))}
               </div>
@@ -178,103 +113,94 @@ export default function AuditClient() {
           )}
 
           <section>
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+            <h2 className="mb-3 text-base font-semibold uppercase tracking-wide text-stone-500">
               최근 기록
               {data.totalLogs > data.recentLogs.length
                 ? ` (총 ${fmt(data.totalLogs)}건 중 최근 ${fmt(data.recentLogs.length)}건 표시)`
                 : ''}
             </h2>
-            {data.recentLogs.length === 0 ? (
-              <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-400">
-                기록 없음
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
-                      <th className="px-4 py-2 font-medium">일시</th>
-                      <th className="px-4 py-2 font-medium">관리자</th>
-                      <th className="px-4 py-2 font-medium">액션</th>
-                      <th className="px-4 py-2 font-medium">상세</th>
-                      <th className="px-4 py-2 text-center font-medium">결과</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.recentLogs.map((l) => {
-                      const uid = targetUserId(l)
-                      return (
-                        <tr
-                          key={l.id}
-                          className="border-b border-stone-100 last:border-0 align-top"
-                        >
-                          <td className="px-4 py-2 text-[13px] text-stone-500">
-                            {formatKstDateTime(l.createdAt)}
-                          </td>
-                          <td className="px-4 py-2 font-mono text-[13px] text-stone-700">
-                            {l.adminEmail}
-                          </td>
-                          <td className="px-4 py-2 text-stone-700">
-                            <span className="whitespace-nowrap">
-                              {ACTION_LABEL[l.action] ?? l.action}
-                            </span>
-                            {ACTION_LABEL[l.action] && (
-                              <span className="block font-mono text-[11px] text-stone-400">
-                                {l.action}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2 text-[13px] text-stone-500">
-                            {summarizeMeta(l.metadata, l.target)}
-                            {(l.targetType === 'bonus_credit_purchase' || uid) && (
-                              <span className="mt-0.5 block break-all text-[12px] text-stone-400">
-                                {l.targetType === 'bonus_credit_purchase' && l.targetId && (
-                                  <span className="font-mono">{l.targetId}</span>
-                                )}
-                                {uid && (
-                                  <>
-                                    {l.targetType === 'bonus_credit_purchase' && l.targetId
-                                      ? ' · '
-                                      : ''}
-                                    <Link
-                                      href={`/admin/users?q=${encodeURIComponent(uid)}`}
-                                      className="text-stone-500 underline hover:text-stone-800"
-                                    >
-                                      유저 보기
-                                    </Link>
-                                  </>
-                                )}
-                              </span>
-                            )}
-                          </td>
-                          <td className="px-4 py-2 text-center">
-                            {l.success ? (
-                              <span className="whitespace-nowrap rounded-full bg-emerald-100 px-2 py-0.5 text-[12px] font-medium text-emerald-700">
-                                성공
-                              </span>
-                            ) : (
-                              <>
-                                <span className="whitespace-nowrap rounded-full bg-rose-100 px-2 py-0.5 text-[12px] font-medium text-rose-700">
-                                  실패
-                                </span>
-                                {l.errorMessage && (
-                                  <span className="mt-1 block break-all text-left text-[12px] text-rose-700">
-                                    {l.errorMessage}
-                                  </span>
-                                )}
-                              </>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
+              <table className={STACK.table}>
+                <thead className={STACK.head}>
+                  <tr className="border-b border-stone-200 text-left text-stone-500">
+                    <th className="px-4 py-2 font-medium">일시</th>
+                    <th className="px-4 py-2 font-medium">관리자</th>
+                    <th className="px-4 py-2 font-medium">한 일</th>
+                    <th className="px-4 py-2 font-medium">상세</th>
+                    <th className="px-4 py-2 text-center font-medium">결과</th>
+                  </tr>
+                </thead>
+                <tbody className={STACK.body}>
+                  {data.recentLogs.map((l) => (
+                    <LogRow key={l.id} log={l} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         </>
-      ) : null}
+      )}
     </div>
+  )
+}
+
+function LogRow({ log: l }: { log: AuditLog }) {
+  const uid = auditUserId(l)
+  const paymentId = l.targetType === 'bonus_credit_purchase' ? l.targetId : null
+  const failure = auditFailure(l)
+  return (
+    <tr className={`${STACK.row} sm:align-top`}>
+      <td className="order-3 text-stone-500 sm:px-4 sm:py-2">{formatKstDateTime(l.createdAt)}</td>
+      <td className="order-4 break-all font-mono text-stone-700 sm:break-normal sm:px-4 sm:py-2">
+        {l.adminEmail}
+      </td>
+      <td
+        className="order-1 min-w-0 flex-1 basis-1/2 text-base font-medium text-stone-800 sm:whitespace-nowrap sm:px-4 sm:py-2 sm:font-normal"
+        title={l.action}
+      >
+        {auditActionLabel(l.action)}
+      </td>
+      <td
+        className="order-5 w-full text-base text-stone-600 empty:hidden sm:w-auto sm:min-w-[220px] sm:px-4 sm:py-2 sm:empty:table-cell"
+        title={l.targetId ?? undefined}
+      >
+        {auditDetails(l)}
+        {failure && (
+          <div className="text-rose-800">
+            {failure.text}
+            {failure.raw && (
+              <details className="text-stone-500">
+                <summary className="flex min-h-[44px] cursor-pointer items-center underline underline-offset-2">
+                  고칠 때 필요한 원래 글
+                </summary>
+                <p className="break-all font-mono text-[12px]">{failure.raw}</p>
+              </details>
+            )}
+          </div>
+        )}
+        {(paymentId || uid) && (
+          <span className="flex flex-wrap items-center gap-x-3 text-[12px] text-stone-400">
+            {paymentId && <span className="break-all font-mono">{paymentId}</span>}
+            {uid && (
+              <Link
+                href={`/admin/users?q=${encodeURIComponent(uid)}`}
+                className="inline-flex min-h-[44px] items-center text-base text-stone-600 underline underline-offset-2 hover:text-stone-900 sm:min-h-0"
+              >
+                유저 보기
+              </Link>
+            )}
+          </span>
+        )}
+      </td>
+      <td className="order-2 sm:px-4 sm:py-2 sm:text-center">
+        <span
+          className={`whitespace-nowrap rounded-full px-2.5 py-0.5 font-medium ${
+            l.success ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
+          }`}
+        >
+          {l.success ? '성공' : '실패'}
+        </span>
+      </td>
+    </tr>
   )
 }

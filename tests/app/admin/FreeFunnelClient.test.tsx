@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import FreeFunnelClient from '@/app/admin/free-funnel/FreeFunnelClient'
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
@@ -68,7 +68,7 @@ describe('FreeFunnelClient', () => {
       },
     })
     render(<FreeFunnelClient />)
-    expect(await screen.findByText(/공유 생성수를 불러오지 못했어요/)).toBeInTheDocument()
+    expect(await screen.findByText(/공유 링크 수를 불러오지 못했어요/)).toBeInTheDocument()
     expect(screen.queryByText('총 공유 링크 생성')).not.toBeInTheDocument()
   })
 
@@ -101,7 +101,25 @@ describe('FreeFunnelClient', () => {
     fetchOnce({ data: BASE })
     render(<FreeFunnelClient />)
     expect(await screen.findByText(/이 기간 추천 가입자 중 33.3%/)).toBeInTheDocument()
-    expect(screen.getByText('이 기간 추천 가입자 중 아직 미결제')).toBeInTheDocument()
+    expect(screen.getByText('이 기간 추천 가입자 중 첫 결제를 기다리는 사람')).toBeInTheDocument()
+  })
+
+  it('says that referrals could not be read instead of showing nobody', async () => {
+    fetchOnce({ data: { ...BASE, referral: null } })
+    render(<FreeFunnelClient />)
+    expect(await screen.findByText(/친구 추천 기록을 불러오지 못했어요/)).toBeInTheDocument()
+    expect(screen.queryByText('추천으로 가입')).not.toBeInTheDocument()
+    // 나머지 숫자는 그대로 보인다.
+    expect(screen.getByText('총 공유 링크 생성')).toBeInTheDocument()
+  })
+
+  it('has no referral rate when nobody signed up by referral', async () => {
+    fetchOnce({ data: { ...BASE, referral: { signups: 0, paid: 0, pending: 0, paidRate: 0 } } })
+    render(<FreeFunnelClient />)
+    expect(
+      await screen.findByText(/추천으로 가입한 사람이 없어서 아직 비율이 없어요/)
+    ).toBeVisible()
+    expect(screen.queryByText(/추천 가입자 중 0%/)).not.toBeInTheDocument()
   })
 
   // 성장 계획 #2 · #3 — 무료 달력 · 2027 단계 표(기록 0 이어도 줄), 새 경로 라벨, 일반 비콘 표와 분리.
@@ -161,5 +179,93 @@ describe('FreeFunnelClient', () => {
     expect(screen.getByText('나의 2027 · 미리보기 결과')).toBeInTheDocument()
     expect(screen.getByText('운흐름 캘린더 · 예시 달')).toBeInTheDocument()
     expect(screen.getByText('운흐름 캘린더 · 내 결과')).toBeInTheDocument()
+  })
+
+  it('does not show filled-in zeros when the visits could not be read', async () => {
+    fetchOnce({
+      data: {
+        ...BASE,
+        unavailable: true,
+        funnel: { hub: 0, tool: 0, counselor: 0, toolRate: 0, counselorRate: 0 },
+        paths: [],
+        sources: [],
+      },
+    })
+    render(<FreeFunnelClient />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('방문 기록을 불러오지 못했어요.')
+    expect(alert).toHaveTextContent('아무도 안 왔다는 뜻이 아니에요')
+    expect(screen.queryByText('어디까지 갔는지 (사람 수)')).not.toBeInTheDocument()
+    expect(screen.queryByText(/들어온 사람이 없어요/)).not.toBeInTheDocument()
+    // 읽을 수 있었던 것은 그대로 보인다.
+    expect(screen.getByText('총 공유 링크 생성')).toBeInTheDocument()
+
+    fetchOnce({ data: BASE })
+    fireEvent.click(within(alert).getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText('어디까지 갔는지 (사람 수)')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says that nobody came to the free pages when the count is really zero', async () => {
+    fetchOnce({
+      data: {
+        ...BASE,
+        funnel: { hub: 0, tool: 0, counselor: 0, toolRate: 0, counselorRate: 0 },
+        paths: [],
+        sources: [],
+      },
+    })
+    render(<FreeFunnelClient />)
+    expect(
+      await screen.findByText('이 기간에는 무료 페이지(/free)에 들어온 사람이 없어요.')
+    ).toBeInTheDocument()
+    expect(screen.getByText('이 기간에는 무료 페이지로 들어온 사람이 없어요.')).toBeInTheDocument()
+    expect(
+      screen.getByText('이 기간에는 무료 도구와 상담사 화면에 온 사람이 없어요.')
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says a failed load is a failed load, and loads again on tap', async () => {
+    fetchOnce({ error: { message: 'Internal server error' } }, 500)
+    render(<FreeFunnelClient />)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '무료 페이지 기록을 불러오지 못했어요.'
+    )
+    expect(screen.queryByText('Internal server error')).not.toBeInTheDocument()
+
+    fetchOnce({ data: BASE })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText('총 공유 링크 생성')).toBeInTheDocument()
+  })
+
+  it('loads only the payment steps again when only those failed', async () => {
+    let eventsWork = false
+    mockFetch.mockImplementation(async (url: unknown) => {
+      if (!String(url).includes('/api/admin/funnel-events')) {
+        return { ok: true, status: 200, json: async () => ({ data: BASE }) }
+      }
+      return eventsWork
+        ? { ok: true, status: 200, json: async () => ({ data: EMPTY_EVENTS }) }
+        : { ok: false, status: 500, json: async () => ({ error: { message: 'boom' } }) }
+    })
+    render(<FreeFunnelClient />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('결제 길목 기록을 불러오지 못했어요.')
+    expect(alert).not.toHaveTextContent('boom')
+    expect(screen.getByText('총 공유 링크 생성')).toBeInTheDocument()
+
+    eventsWork = true
+    fireEvent.click(within(alert).getByRole('button', { name: '다시 불러오기' }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(screen.getByText('이 기간에는 아직 기록이 없어요.')).toBeInTheDocument()
+    const calls = mockFetch.mock.calls.map(([url]) => String(url))
+    expect(calls.filter((u) => u.includes('/free-funnel?'))).toHaveLength(1)
+  })
+
+  it('says that the store for the payment steps is missing, not that there were none', async () => {
+    fetchOnce({ data: BASE }, 200, { ...EMPTY_EVENTS, days: [], notReady: true })
+    render(<FreeFunnelClient />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('기록을 모으는 자리가 아직 없어요')
   })
 })

@@ -16,19 +16,27 @@ import {
 export function BudgetModeBadge({ mode }: { mode: AgentBudgetView['mode'] }) {
   return (
     <span
-      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${BUDGET_MODE_STYLE[mode]}`}
+      className={`rounded-full px-2.5 py-0.5 text-base font-semibold ${BUDGET_MODE_STYLE[mode]}`}
     >
       {BUDGET_MODE_KO[mode]}
     </span>
   )
 }
 
-export default function BudgetMini({ budget }: { budget: AgentBudgetView | null }) {
+export default function BudgetMini({
+  budget,
+  unread,
+}: {
+  budget: AgentBudgetView | null
+  unread?: string | null
+}) {
   if (!budget) {
     return (
       <section className="rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">💰 예산</p>
-        <p className="mt-1 text-sm text-stone-500">예산 정보를 불러오지 못했어요.</p>
+        <p className="text-base font-semibold text-stone-600">💰 예산</p>
+        <p className="mt-1 text-base text-stone-500">
+          {unread ?? '예산 정보를 불러오지 못했어요.'}
+        </p>
       </section>
     )
   }
@@ -48,27 +56,25 @@ export default function BudgetMini({ budget }: { budget: AgentBudgetView | null 
       className="rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm"
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-stone-400">
-          💰 소셜 AI 예산
-        </p>
+        <p className="text-base font-semibold text-stone-600">💰 소셜 AI 예산</p>
         <BudgetModeBadge mode={budget.mode} />
       </div>
-      <p className="mt-1 text-sm text-stone-800">
+      <p className="mt-1 text-base text-stone-800">
         이번 달 <b>{usd(budget.monthSpentUsd)}</b>
         <span className="text-stone-500"> / {capUsd(budget.monthBudgetUsd)}</span>
       </p>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-stone-100">
         <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-1.5 text-xs text-stone-600" data-testid="agent-budget-line">
+      <p className="mt-1.5 text-base text-stone-600" data-testid="agent-budget-line">
         AI 비서 오늘 {usd(budget.agentTodayUsd)} / {capUsd(budget.agentDailyCapUsd)} · 이번 달{' '}
         {usd(budget.agentMonthUsd)} / {capUsd(budget.agentMonthlyCapUsd)}
       </p>
       {budget.reason && budget.reason !== 'ok' ? (
-        <p className="mt-0.5 text-[11px] text-amber-700">{budgetReasonKo(budget.reason)}</p>
+        <p className="mt-0.5 text-base text-amber-700">{budgetReasonKo(budget.reason)}</p>
       ) : null}
       {!budget.agentAllowed ? (
-        <p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
+        <p className="mt-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-base text-amber-800">
           {agentBlockReasonKo(budget.agentBlockReason)}
         </p>
       ) : null}

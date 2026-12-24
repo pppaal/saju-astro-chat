@@ -61,3 +61,17 @@ npm run test:e2e:smoke:public
 - Usual cause: the deploy's file traces left out
   `node_modules/swisseph/build/Release/swisseph.node` — see `ENGINE_TRACE_ROUTES`
   in `next.config.ts`; `scripts/verify-engine-traces.mjs` blocks such a build.
+
+## Admin Phone Alerts and Error Reports
+
+- New site errors (Sentry webhook `/api/webhook/sentry`) and unusual credit use
+  (`/api/cron/anomaly-check`) reach the admin as web push on the devices where the
+  admin turned alerts on: `src/lib/admin/adminAlert.ts`. At most one per kind per
+  Korean day, silent 23:00-08:00 KST (kept, then sent by the 08:40 or 15:00 job).
+  The text is a fixed sentence plus an admin address, never customer data.
+- A new, changed or removed job in `vercel.json` also needs its line (name, time, what it
+  does) in `src/lib/admin/automationJobs.ts`; a test compares the two.
+- The repository is public: the site writes nothing to GitHub
+  (`tests/lib/ops/noOutsideReports.test.ts`).
+- Error reports lose e-mail addresses, long numbers, tokens, birth dates, cookies and
+  query strings before they leave the site: `src/lib/ops/cleanErrorReport.ts`.

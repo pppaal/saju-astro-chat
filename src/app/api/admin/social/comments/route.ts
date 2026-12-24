@@ -113,13 +113,17 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
     return agentJsonError(
       409,
       'not_hidden',
-      '그림자 모드 기록이에요 — 실제로 숨기지 않았으니 해제할 것이 없어요.'
+      '숨기지 않고 적어만 둔 댓글이에요. 다시 보이게 할 것이 없어요.'
     )
   }
 
   const token = platform === 'threads' ? await getThreadsAccessToken() : await getIgAccessToken()
   if (!token) {
-    return agentJsonError(503, 'not_configured', '이 플랫폼 토큰이 없어요 — 설정을 확인하세요.')
+    return agentJsonError(
+      503,
+      'not_configured',
+      `${platform === 'threads' ? '쓰레드가' : '인스타그램이'} 사이트에 연결돼 있지 않아요.`
+    )
   }
   const res =
     platform === 'threads'
@@ -133,8 +137,14 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
     targetId: `${platform}:${commentId}`,
     via: 'button',
     success: res.ok,
-    metadata: { platform, commentId, rule: entry.rule, hiddenAt: entry.at },
-    ...(res.ok ? {} : { errorMessage: res.detail }),
+    metadata: {
+      platform,
+      commentId,
+      rule: entry.rule,
+      hiddenAt: entry.at,
+      ...(res.ok ? {} : { detail: res.detail }),
+    },
+    ...(res.ok ? {} : { errorMessage: `meta_${res.kind}` }),
   })
 
   if (!res.ok) {
@@ -146,8 +156,9 @@ export const POST = withApiMiddleware(async (req: NextRequest, context: ApiConte
     })
     const message =
       res.kind === 'permission' || res.kind === 'token'
-        ? '숨김 해제 권한이 없어요 — Meta 재인증(threads_manage_replies / instagram_business_manage_comments) 후 다시 눌러 주세요.'
-        : '숨김 해제에 실패했어요 — 잠시 뒤 다시 눌러 주세요.'
+        ? // 다시 연결할 때 필요한 권한: threads_manage_replies / instagram_business_manage_comments
+          '댓글을 다룰 권한이 없어요. 새로 연결한 뒤에 다시 눌러 주세요.'
+        : '잠시 뒤에 다시 눌러 주세요.'
     return agentJsonError(502, `meta_${res.kind}`, message)
   }
 

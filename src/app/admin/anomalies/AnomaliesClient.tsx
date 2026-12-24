@@ -1,8 +1,9 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import Link from 'next/link'
-import { useLatestRequest, isAbortError } from '../useLatestRequest'
+import { EmptyBox, FailedBox, LoadingBox, useAdminLoad } from '../LoadState'
+import { STACK } from '../phoneTable'
 
 interface Row {
   userId: string
@@ -47,6 +48,7 @@ function RankTable({
   rows,
   valueKey,
   valueLabel,
+  empty,
   total,
   threshold,
 }: {
@@ -54,6 +56,8 @@ function RankTable({
   rows: Row[]
   valueKey: 'consumed' | 'granted'
   valueLabel: string
+  /** 목록이 비었을 때 무엇이 없는지 한 문장. */
+  empty: string
   total?: number
   /** 보기 기간이 경보 창과 같을 때만 — 이 값 이상인 행을 강조. */
   threshold?: number
@@ -66,57 +70,57 @@ function RankTable({
       : null
   return (
     <section>
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-stone-500">{title}</h2>
-        {capNote && <span className="text-[12px] text-stone-400">{capNote}</span>}
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3">
+        <h2 className="text-base font-semibold uppercase tracking-wide text-stone-500">{title}</h2>
+        {capNote && <span className="text-base text-stone-500">{capNote}</span>}
       </div>
       {rows.length === 0 ? (
-        <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-400">
-          해당 데이터 없음
-        </div>
+        <EmptyBox>{empty}</EmptyBox>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-stone-200 text-left text-[12px] uppercase text-stone-400">
+          <table className={STACK.table}>
+            <thead className={STACK.head}>
+              <tr className="border-b border-stone-200 text-left text-stone-500">
                 <th className="px-4 py-2 font-medium">#</th>
                 <th className="px-4 py-2 font-medium">이메일</th>
                 <th className="px-4 py-2 font-medium">이름</th>
                 <th className="px-4 py-2 text-right font-medium">{valueLabel}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className={STACK.body}>
               {rows.map((r, i) => {
                 const over = typeof threshold === 'number' && (r[valueKey] ?? 0) >= threshold
                 return (
-                  <tr
-                    key={r.userId}
-                    className={`border-b border-stone-100 last:border-0 ${over ? 'bg-rose-50' : ''}`}
-                  >
-                    <td className="px-4 py-2 text-[13px] text-stone-400">{i + 1}</td>
-                    <td className="px-4 py-2 font-mono text-[13px] text-stone-700">
+                  <tr key={r.userId} className={`${STACK.row} ${over ? 'bg-rose-50' : ''}`}>
+                    <td className="text-stone-500 sm:px-4 sm:py-2">{i + 1}</td>
+                    <td className="min-w-0 flex-1 basis-3/4 font-mono text-stone-700 sm:px-4 sm:py-2">
                       <Link
                         href={`/admin/users?q=${encodeURIComponent(r.userId)}`}
-                        className="underline decoration-stone-300 hover:text-stone-900"
+                        className="inline-flex min-h-[44px] items-center break-all underline decoration-stone-300 hover:text-stone-900 sm:min-h-0 sm:break-normal"
                       >
                         {r.email || r.userId}
                       </Link>
                     </td>
-                    <td className="px-4 py-2 text-stone-600">{r.name || '—'}</td>
-                    <td className="whitespace-nowrap px-4 py-2 text-right font-mono font-semibold tabular-nums text-stone-900">
+                    <td className="min-w-0 flex-1 basis-1/3 text-stone-600 sm:px-4 sm:py-2">
+                      {r.name || '—'}
+                    </td>
+                    <td
+                      data-label={valueKey === 'consumed' ? '소비' : '수령'}
+                      className={`${STACK.label} max-w-full text-right font-mono font-semibold tabular-nums text-stone-900 before:font-normal sm:whitespace-nowrap sm:px-4 sm:py-2`}
+                    >
                       {over && (
-                        <span className="mr-1 rounded-full bg-rose-100 px-1.5 py-0.5 font-sans text-[11px] font-medium text-rose-700">
+                        <span className="mr-1 rounded-full bg-rose-100 px-1.5 py-0.5 font-sans font-medium text-rose-700">
                           기준 초과
                         </span>
                       )}
                       {num(r[valueKey])}
                       {valueKey === 'consumed' && (r.serviceRefunded ?? 0) > 0 && (
-                        <span className="block font-sans text-[11px] font-normal text-stone-400">
+                        <span className="block font-sans font-normal text-stone-500">
                           오류 환급 {num(r.serviceRefunded)}
                         </span>
                       )}
                       {valueKey === 'granted' && r.grantBreakdown && (
-                        <span className="block font-sans text-[11px] font-normal text-stone-500">
+                        <span className="block font-sans font-normal text-stone-500">
                           {[
                             r.grantBreakdown.admin > 0
                               ? `운영자 지급 ${num(r.grantBreakdown.admin)}`
@@ -145,38 +149,12 @@ function RankTable({
   )
 }
 
-export default function AnomaliesClient() {
-  const [data, setData] = useState<AnomalyData | null>(null)
-  const [days, setDays] = useState(30)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  // 기간을 빠르게 바꿀 때 늦게 온 이전 응답이 새 기간 화면을 덮지 않도록.
-  const beginRequest = useLatestRequest()
-  const load = useCallback(async () => {
-    const req = beginRequest()
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/admin/anomalies?days=${days}`, {
-        cache: 'no-store',
-        signal: req.signal,
-      })
-      const json = await res.json()
-      if (!req.isLatest()) return
-      if (!res.ok) throw new Error(json?.error?.message || json?.error || `HTTP ${res.status}`)
-      setData((json?.data || json) as AnomalyData)
-    } catch (err) {
-      if (!req.isLatest() || isAbortError(err)) return
-      setError(err instanceof Error ? err.message : '알 수 없는 오류')
-    } finally {
-      if (req.isLatest()) setLoading(false)
-    }
-  }, [days, beginRequest])
-
-  useEffect(() => {
-    load()
-  }, [load])
+export default function AnomaliesClient({ initialDays = 30 }: { initialDays?: number } = {}) {
+  const [days, setDays] = useState(initialDays)
+  const { data, stale, loading, error, reload } = useAdminLoad<AnomalyData>(
+    `/api/admin/anomalies?days=${days}`,
+    (d) => Array.isArray(d.topConsumers) && Array.isArray(d.topGranted)
+  )
 
   return (
     <div>
@@ -187,7 +165,7 @@ export default function AnomaliesClient() {
             크레딧 과다 소비·무료 과다 수령 상위 · 최근 {rangeLabel(days)}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1 rounded-full border border-stone-200 bg-white p-1">
             {RANGES.map((d) => (
               <button
@@ -202,9 +180,9 @@ export default function AnomaliesClient() {
             ))}
           </div>
           <button
-            onClick={load}
+            onClick={reload}
             disabled={loading}
-            className="rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
+            className="whitespace-nowrap rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
           >
             {loading ? '새로고침 중…' : '새로고침'}
           </button>
@@ -212,26 +190,33 @@ export default function AnomaliesClient() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </div>
+        <FailedBox
+          what="크레딧 기록을"
+          reason={error}
+          onRetry={reload}
+          retrying={loading}
+          hasOlder={!!data}
+        />
       )}
 
-      {loading && !data ? (
-        <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
-          불러오는 중…
-        </div>
-      ) : data ? (
+      {!data || stale ? (
+        error ? null : (
+          <LoadingBox />
+        )
+      ) : (
         <>
           {data.thresholds && (
-            <p className="mb-4 rounded-xl border border-stone-200 bg-white px-4 py-3 text-[13px] text-stone-600">
-              자동 경보 기준: 아무 {data.thresholds.windowHours}시간 안에 소비{' '}
-              <b className="font-mono">{num(data.thresholds.consume)}</b> 이상 또는 무료 수령{' '}
-              <b className="font-mono">{num(data.thresholds.freeGrant)}</b> 이상 (크론이 하루 한 번
-              점검, 지난 점검 이후 끝나는 창까지 보므로 24시간 보기보다 최대 하루 더 거슬러 봄).{' '}
+            <p className="mb-4 rounded-xl border border-stone-200 bg-white px-4 py-3 text-base leading-relaxed text-stone-700">
+              자동 경보 기준: {data.thresholds.windowHours}시간 안에 크레딧을{' '}
+              <b className="font-mono">{num(data.thresholds.consume)}</b> 이상 쓰거나 무료로{' '}
+              <b className="font-mono">{num(data.thresholds.freeGrant)}</b> 이상 받은 사람이 있으면
+              알림을 켠 휴대폰으로 알려 드려요. 하루에 한 번 확인하고, 하루 전 일까지 봐요.{' '}
               {data.rangeDays * 24 === data.thresholds.windowHours
-                ? '기준 이상인 행은 빨갛게 표시합니다.'
-                : `${rangeLabel(Math.max(1, Math.round(data.thresholds.windowHours / 24)))} 보기에서 기준 초과 행이 표시됩니다.`}
+                ? '기준을 넘은 줄은 빨갛게 보여요.'
+                : `기준을 넘은 줄은 ${rangeLabel(Math.max(1, Math.round(data.thresholds.windowHours / 24)))} 보기에서 빨갛게 보여요.`}{' '}
+              <Link href="/admin/push" className="py-2.5 font-medium underline underline-offset-2">
+                알림이 켜져 있는지 보기
+              </Link>
             </p>
           )}
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
@@ -240,6 +225,7 @@ export default function AnomaliesClient() {
               rows={data.topConsumers}
               valueKey="consumed"
               valueLabel="소비"
+              empty="이 기간에는 크레딧을 쓴 사람이 없어요."
               total={data.topConsumersTotal}
               threshold={
                 data.thresholds && data.rangeDays * 24 === data.thresholds.windowHours
@@ -252,6 +238,7 @@ export default function AnomaliesClient() {
               rows={data.topGranted}
               valueKey="granted"
               valueLabel="수령 (가입 보너스 제외)"
+              empty="이 기간에는 가입 보너스 말고 무료 크레딧을 받은 사람이 없어요."
               total={data.topGrantedTotal}
               threshold={
                 data.thresholds && data.rangeDays * 24 === data.thresholds.windowHours
@@ -261,13 +248,13 @@ export default function AnomaliesClient() {
             />
           </div>
         </>
-      ) : null}
-      <p className="mt-6 text-[12px] text-stone-400">
-        이메일을 누르면 유저 상세(활동·결제 타임라인)가 열립니다. 무료 수령은 가입 보너스를 빼고,
-        환불로 회수된 크레딧도 뺀 값입니다. &lsquo;운영자 지급&rsquo;은 관리자가 크레딧 지급
-        화면에서 준 크레딧(감사로그에 기록)입니다.
+      )}
+      <p className="mt-6 text-base leading-relaxed text-stone-600">
+        이메일을 누르면 그 사람이 한 일과 결제를 볼 수 있어요. 무료 수령에는 가입 보너스와, 환불할
+        때 다시 거둔 크레딧을 넣지 않았어요. &lsquo;운영자 지급&rsquo;은 크레딧 지급 화면에서 직접
+        준 크레딧이에요. 감사로그에도 남아 있어요.
         {data && (data.signupOnlyCount ?? 0) > 0
-          ? ` 가입 보너스만 받은 ${num(data.signupOnlyCount)}명은 목록에서 뺐습니다.`
+          ? ` 가입 보너스만 받은 ${num(data.signupOnlyCount)}명은 이 목록에 없어요.`
           : ''}
       </p>
     </div>

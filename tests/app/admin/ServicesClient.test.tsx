@@ -4,7 +4,7 @@
  */
 import React from 'react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, waitFor, cleanup, fireEvent } from '@testing-library/react'
 import ServicesClient from '@/app/admin/dashboard/ServicesClient'
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
@@ -57,5 +57,41 @@ describe('ServicesClient', () => {
     await waitFor(() => expect(screen.getByText('Three Card')).toBeInTheDocument())
     expect(screen.queryByText('인기 타로 질문')).toBeNull()
     expect(screen.queryByText('인기 상담 주제')).toBeNull()
+  })
+
+  it('says that nobody used a service instead of a page of zeros', async () => {
+    const none = { consumed: 0, refunded: 0, net: 0 }
+    mockFetch.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          ...usage,
+          services: [{ service: '타로', count: 0 }],
+          creditsByService: { saju: none, compat: none, tarot: none, other: none },
+          tarotSpreads: [],
+        },
+      }),
+    })
+    render(<ServicesClient />)
+    expect(await screen.findByText('이 기간에는 아직 이용 기록이 없어요.')).toBeInTheDocument()
+    expect(screen.queryByText(/크레딧 점유율/)).not.toBeInTheDocument()
+  })
+
+  it('says a failed load is a failed load without the database text, and loads again', async () => {
+    const raw = 'Invalid `prisma.reading.groupBy()` invocation: P1001'
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: { message: raw } }),
+    })
+    const { container } = render(<ServicesClient />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('이용 기록을 불러오지 못했어요.')
+    expect(container.textContent).not.toContain('prisma')
+    expect(screen.queryByText(/아직 이용 기록이 없어요/)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    await waitFor(() => expect(screen.getByText('1,805')).toBeInTheDocument())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

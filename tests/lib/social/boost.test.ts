@@ -182,6 +182,10 @@ describe('buildBoostPlan', () => {
     expect(plan.notes.join(' ')).toMatch(/does not create or pay for ads/)
     // 광고 문구에 지어낸 주장·생일 요청을 넣지 말라는 안내
     expect(plan.notes.join(' ')).toMatch(/birthday ask/)
+    // 사장님 화면에는 같은 줄이 우리말로 — 한쪽만 고치면 여기서 걸린다
+    expect(plan.stopRulesKo).toHaveLength(plan.stopRules.length)
+    expect(plan.notesKo).toHaveLength(plan.notes.length)
+    expect([...plan.stopRulesKo, ...plan.notesKo].join(' ')).not.toMatch(/CTR|boost|sign-up/i)
   })
 
   it('uses NEXT_PUBLIC_BASE_URL and strips odd characters from the content tag', () => {

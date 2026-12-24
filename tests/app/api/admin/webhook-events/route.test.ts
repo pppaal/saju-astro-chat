@@ -203,7 +203,7 @@ describe('GET /api/admin/webhook-events', () => {
     ])
     const [f1, f2, f3] = data.recentFailures
     expect(f1).toMatchObject({ status: 'failed', needsReconcile: true })
-    expect(f1.reason).toContain('DB 연결 실패')
+    expect(f1.reason).toContain('연결되지 않았어요')
     expect(f2).toMatchObject({ status: 'stuck', needsReconcile: false, reason: null })
     expect(f3).toMatchObject({ status: 'processing' })
 
@@ -293,7 +293,7 @@ describe('GET /api/admin/webhook-events', () => {
     expect((await res.json()).error.code).toBe('VALIDATION_ERROR')
   })
 
-  it('returns 100% success rate when there are no events', async () => {
+  it('answers no rate at all when no event has arrived', async () => {
     vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
     vi.mocked(isAdminUser).mockResolvedValue(true)
     vi.mocked(prisma.stripeEventLog.count).mockResolvedValue(0)
@@ -302,9 +302,21 @@ describe('GET /api/admin/webhook-events', () => {
     vi.mocked(prisma.$queryRaw).mockResolvedValue([{ n: 0n }] as any)
     vi.mocked(prisma.pendingCreditRevocation.findMany).mockResolvedValue([] as any)
     const data = (await (await GET(req())).json()).data
-    expect(data.successRate).toBe(100)
-    expect(data.handledSuccessRate).toBe(100)
+    expect(data.total).toBe(0)
+    expect(data.successRate).toBeNull()
+    expect(data.handledSuccessRate).toBeNull()
     expect(data.recentFailures).toEqual([])
+  })
+
+  it('gives no rate for the handled types when only other types arrived', async () => {
+    setupAdmin()
+    vi.mocked(prisma.stripeEventLog.groupBy).mockResolvedValue([
+      { type: 'invoice.paid', success: true, _count: { id: 100 } },
+    ] as any)
+    const data = (await (await GET(req())).json()).data
+    expect(data.handledTotal).toBe(0)
+    expect(data.handledSuccessRate).toBeNull()
+    expect(data.successRate).toBe(97)
   })
 
   it('returns 500 on db error', async () => {

@@ -222,6 +222,18 @@ describe('GET /api/admin/free-funnel', () => {
     expect(cohortWhere.createdAt.gte).toBeInstanceOf(Date)
   })
 
+  it('answers null, not nobody, when the referral records cannot be read', async () => {
+    setupAdmin()
+    vi.mocked(prisma.user.findMany).mockRejectedValue(new Error('connection lost'))
+    const res = await GET(req('30'))
+    expect(res.status).toBe(200)
+    const data = (await res.json()).data
+    expect(data.referral).toBeNull()
+    // 방문 숫자는 따로 읽으므로 그대로 온다.
+    expect(data.funnel).toBeDefined()
+    expect(data.unavailable).toBeUndefined()
+  })
+
   it('reports zero referral conversion without querying rewards when nobody was referred', async () => {
     setupAdmin()
     const data = (await (await GET(req('7'))).json()).data

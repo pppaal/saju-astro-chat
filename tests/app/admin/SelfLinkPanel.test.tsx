@@ -31,14 +31,18 @@ describe('SelfLinkPanel', () => {
     expect(panel.textContent).toContain('1,234')
     expect(panel.textContent).toContain('링크 없는 날 9일')
     expect(panel.textContent).toContain('987')
-    expect(panel.textContent).toContain('tarot 링크 달림 (13:10 UTC)')
+    expect(panel.textContent).toContain('타로 글에 링크를 달았어요 (한국 12/09 22:10)')
     expect(panel.textContent).toContain('켜짐')
+    // 통계 말(중앙값) 대신 쉬운 말과 뜻풀이
+    expect(panel.textContent).toContain('보통 조회수 1,234')
+    expect(panel.textContent).not.toMatch(/중앙|Threads/)
   })
 
   it('off and nothing today', () => {
     render(<SelfLinkPanel view={{ ...VIEW, enabled: false, today: null }} />)
     const panel = screen.getByTestId('self-link-panel')
-    expect(panel.textContent).toContain('SOCIAL_SELF_LINK_REPLY=off')
+    expect(panel.textContent).toContain('꺼짐')
+    expect(panel.textContent).not.toMatch(/SOCIAL_|GROWTH_|UTC/)
     expect(panel.textContent).toContain('아직 없음')
   })
 })

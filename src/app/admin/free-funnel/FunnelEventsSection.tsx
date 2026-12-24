@@ -5,7 +5,8 @@
 //     결제창 이동 → 결제 완료 도착.
 // 아래: 무료 퍼널 비콘(유료 버튼 클릭·공유 등) — 예전엔 서버 메모리에만 있어 재시작마다 사라졌다.
 
-import { useEffect, useState } from 'react'
+import { STORE_NOT_READY } from '../adminErrorMessages'
+import { FailedBox, LoadingBox, useAdminLoad } from '../LoadState'
 import {
   FUNNEL_EVENT_LABEL,
   FUNNEL_EVENT_TYPES,
@@ -34,8 +35,8 @@ const shortDay = (d: string): string => d.slice(5).replace('-', '/')
 const BEACON_LABEL: Record<string, string> = {
   'integrated_report.counselor_cta': '통합 리포트 → 상담사 버튼',
   'compat_free.counselor_cta': '무료 궁합 → 상담사 버튼',
-  'integrated_report.viewed': '통합 리포트 결과 노출',
-  'compat_free.report_viewed': '무료 궁합 결과 노출',
+  'integrated_report.viewed': '통합 리포트 결과를 봄',
+  'compat_free.report_viewed': '무료 궁합 결과를 봄',
   'referral.invite_clicked': '친구 초대 클릭',
   'referral.link_clicked': '초대 링크 클릭(친구)',
   'destiny.counselor_cta': '인생 흐름 → 상담사 버튼',
@@ -54,25 +55,10 @@ const isPaywall = (t: string): t is FunnelEventType =>
   (FUNNEL_EVENT_TYPES as readonly string[]).includes(t)
 
 export default function FunnelEventsSection({ days }: { days: number }) {
-  const [data, setData] = useState<EventsData | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    setError(null)
-    fetch(`/api/admin/funnel-events?days=${days}`, { cache: 'no-store' })
-      .then(async (res) => {
-        const json = await res.json().catch(() => null)
-        if (!res.ok) throw new Error(json?.error?.message || `HTTP ${res.status}`)
-        if (!cancelled) setData((json?.data ?? json) as EventsData)
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : '알 수 없는 오류')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [days])
+  const { data, stale, loading, error, reload } = useAdminLoad<EventsData>(
+    `/api/admin/funnel-events?days=${days}`,
+    (d) => Array.isArray(d.days) && Array.isArray(d.types)
+  )
 
   const byType = new Map((data?.types ?? []).map((t) => [t.type, t]))
   // 달력 · 2027 단계는 아래 고정 표에서 — 일반 비콘 표엔 나머지만.
@@ -86,32 +72,42 @@ export default function FunnelEventsSection({ days }: { days: number }) {
 
   return (
     <section>
-      <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-stone-500">
+      <h2 className="mb-1 text-base font-semibold uppercase tracking-wide text-stone-500">
         결제 길목 (미국 동부 하루 기준)
       </h2>
-      <p className="mb-3 text-xs text-stone-400">
-        DB 에 영구 저장되는 이벤트 건수예요. 사람 수는 로그인 사용자 id, 없으면 그날의 익명 해시로
-        셉니다. 2026-12 배포 이후 기록부터 있어요.
+      <p className="mb-3 text-base leading-relaxed text-stone-600">
+        지우지 않고 따로 적어 두는 기록이에요. 로그인한 사람은 계정으로, 아닌 사람은 그날의
+        브라우저로 세요. 2026년 12월부터 있어요.
       </p>
 
       {error && (
-        <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-      {data?.notReady && (
-        <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
-          이벤트 테이블을 준비 중이에요. 잠시 후 새로고침해 주세요.
-        </div>
+        <FailedBox
+          what="결제 길목 기록을"
+          reason={error}
+          onRetry={reload}
+          retrying={loading}
+          hasOlder={!!data}
+        />
       )}
 
-      {data ? (
+      {!data || stale ? (
+        error ? null : (
+          <LoadingBox />
+        )
+      ) : data.notReady ? (
+        <FailedBox
+          what="결제 길목 기록을"
+          reason={STORE_NOT_READY}
+          onRetry={reload}
+          retrying={loading}
+        />
+      ) : (
         <div className="space-y-4">
           <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
-            <table className="w-full min-w-[880px] text-sm">
+            <table className="w-full min-w-[960px] text-base">
               <thead>
-                <tr className="border-b border-stone-100 text-left text-xs text-stone-500">
-                  <th className="px-3 py-2 font-medium">날짜 (ET)</th>
+                <tr className="border-b border-stone-100 text-left text-stone-500">
+                  <th className="px-3 py-2 font-medium">날짜</th>
                   {FUNNEL_EVENT_TYPES.map((t) => (
                     <th key={t} className="px-3 py-2 text-right font-medium">
                       {FUNNEL_EVENT_LABEL[t]}
@@ -122,7 +118,7 @@ export default function FunnelEventsSection({ days }: { days: number }) {
               <tbody>
                 {data.days.map((d) => (
                   <tr key={d} className="border-b border-stone-50 last:border-0">
-                    <td className="px-3 py-1.5 font-mono text-xs text-stone-600">
+                    <td className="whitespace-nowrap px-3 py-1.5 font-mono text-stone-600">
                       {shortDay(d)}
                       {d === data.today ? ' (오늘)' : ''}
                     </td>
@@ -135,7 +131,7 @@ export default function FunnelEventsSection({ days }: { days: number }) {
                 ))}
               </tbody>
               <tfoot>
-                <tr className="border-t border-stone-200 bg-stone-50 text-xs">
+                <tr className="border-t border-stone-200 bg-stone-50">
                   <td className="px-3 py-2 font-medium text-stone-600">합계 · 사람</td>
                   {FUNNEL_EVENT_TYPES.map((t) => (
                     <td key={t} className="px-3 py-2 text-right font-mono tabular-nums">
@@ -152,12 +148,12 @@ export default function FunnelEventsSection({ days }: { days: number }) {
             className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm"
             data-testid="growth-steps"
           >
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[760px] text-base">
               <thead>
-                <tr className="border-b border-stone-100 text-left text-xs text-stone-500">
+                <tr className="border-b border-stone-100 text-left text-stone-500">
                   <th className="px-3 py-2 font-medium">무료 달력 · 2027 단계</th>
-                  <th className="px-3 py-2 text-right font-medium">합계</th>
-                  <th className="px-3 py-2 text-right font-medium">사람</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right font-medium">합계</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right font-medium">사람</th>
                   {recent.map((d) => (
                     <th key={d} className="px-3 py-2 text-right font-medium">
                       {shortDay(d)}
@@ -190,7 +186,7 @@ export default function FunnelEventsSection({ days }: { days: number }) {
               </tbody>
             </table>
             <p
-              className="border-t border-stone-100 px-3 py-2 text-xs text-stone-500"
+              className="border-t border-stone-100 px-3 py-2 text-base leading-relaxed text-stone-600"
               data-testid="growth-ratios"
             >
               사람 기준 — 내 달력 ÷ 달력 폼{' '}
@@ -205,20 +201,20 @@ export default function FunnelEventsSection({ days }: { days: number }) {
               <b className="font-mono">
                 {pctOf(peopleOf('year.unlock_click'), peopleOf('year.preview_view'))}
               </b>
-              <span className="block text-stone-400">
-                보임 · 폼은 한 탭에 한 번만 셉니다. 저장된 생일로 바로 온 사람은 폼 없이 내 달력에만
-                잡혀요.
+              <span className="block text-stone-600">
+                한 사람이 같은 탭에서 여러 번 봐도 한 번만 세요. 저장된 생일로 바로 온 사람은 생일
+                폼을 거치지 않아서 내 달력에만 세요.
               </span>
             </p>
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[760px] text-base">
               <thead>
-                <tr className="border-b border-stone-100 text-left text-xs text-stone-500">
-                  <th className="px-3 py-2 font-medium">무료 퍼널 비콘</th>
-                  <th className="px-3 py-2 text-right font-medium">합계</th>
-                  <th className="px-3 py-2 text-right font-medium">사람</th>
+                <tr className="border-b border-stone-100 text-left text-stone-500">
+                  <th className="px-3 py-2 font-medium">무료 화면에서 한 일</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right font-medium">합계</th>
+                  <th className="whitespace-nowrap px-3 py-2 text-right font-medium">사람</th>
                   {recent.map((d) => (
                     <th key={d} className="px-3 py-2 text-right font-medium">
                       {shortDay(d)}
@@ -229,8 +225,8 @@ export default function FunnelEventsSection({ days }: { days: number }) {
               <tbody>
                 {beacons.length === 0 ? (
                   <tr>
-                    <td colSpan={3 + recent.length} className="px-3 py-4 text-stone-500">
-                      아직 기록이 없어요.
+                    <td colSpan={3 + recent.length} className="px-3 py-4 text-base text-stone-600">
+                      이 기간에는 아직 기록이 없어요.
                     </td>
                   </tr>
                 ) : (
@@ -257,11 +253,7 @@ export default function FunnelEventsSection({ days }: { days: number }) {
             </table>
           </div>
         </div>
-      ) : !error ? (
-        <div className="rounded-2xl border border-stone-200 bg-white p-6 text-center text-sm text-stone-500">
-          불러오는 중…
-        </div>
-      ) : null}
+      )}
     </section>
   )
 }

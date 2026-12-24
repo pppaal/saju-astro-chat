@@ -1,19 +1,16 @@
 // /api/cron/anomaly-check — 이상징후 자동 경보.
 //
 // /admin/anomalies 는 운영자가 들여다봐야 보이는 수동 화면이다. 이 cron 은
-// 같은 신호(창 안 과다 소비 / 무료 크레딧 과다 수령)를 임계값과 비교해,
-// 넘으면 자동으로 GitHub 이슈를 만들고 로그·카운터를 남긴다. 무료 수령은 화면과
-// 같은 정의(@/lib/admin/anomaly loadFreeGrantLots: 가입 보너스 제외, 회수분 차감).
+// 같은 신호(창 안 과다 소비 / 무료 크레딧 과다 수령)를 임계값과 비교해, 넘으면
+// 관리자 폰에 알리고(@/lib/admin/adminAlert: 종류별 하루 한 번) 로그·카운터를
+// 남긴다. 무료 수령은 화면과 같은 정의(@/lib/admin/anomaly loadFreeGrantLots:
+// 가입 보너스 제외, 회수분 차감).
 //
-// 개인정보: 이슈(제목·본문)와 로그에는 고객 이메일·이름을 절대 넣지 않는다 —
-// 이슈 저장소는 외부 서비스(공개 저장소일 수 있음)이고 로그는 Vercel/Sentry 로
-// 나간다. 불투명한 userId 와 어드민 유저 화면 링크만 싣는다. 이상징후는 코드
-// 버그가 아니므로 자동수정 라벨(AUTOFIX_GITHUB_LABELS, 예: claude-fix)도 붙이지
-// 않는다(ANOMALY_GITHUB_LABELS, 기본 'anomaly').
+// 개인정보: 폰 알림에는 종류별 문장과 관리자 주소만, 로그에는 종류와 기준값만 —
+// 누구인지·몇 크레딧인지는 /admin/anomalies 에서 본다.
 //
 // 보안은 다른 cron 과 동일: IP 레이트리밋 → timing-safe CRON_SECRET.
-// 임계값은 env(ANOMALY_*, @/lib/admin/anomaly), 미설정 시 기본값. GitHub
-// 미설정이면 로그만.
+// 임계값은 env(ANOMALY_*, @/lib/admin/anomaly), 미설정 시 기본값.
 //
 // Vercel cron: 매일 06:00 UTC (15:00 KST) — Hobby 플랜은 크론당 하루 1회. 예전엔
 // "매시간"을 가정하고 직전 24h 고정 창만 봐서, 06:00 을 걸친 폭주가 두 실행으로
@@ -25,6 +22,8 @@
 // 디듀프: 유저·종류·창 끝(마지막 이벤트 시각)별 한 번. 여유 구간 때문에 두 실행이
 // 같은 창을 볼 수 있는데 그때만 막는다. (예전엔 유저·종류별 48h TTL 이라 다음 날
 // 새 폭주가 묻혔고, TTL 이 다음 실행 직전·직후에 끝나 경보가 들쭉날쭉했다.)
+//
+// 밤(한국시간 23:00~08:00)에 미뤄 둔 다른 관리자 알림도 이 실행(15:00 KST)이 배달한다.
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/db/prisma'
@@ -36,10 +35,8 @@ import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
-import { createGithubIssue, isGithubAutofixConfigured } from '@/lib/ops/githubIssue'
+import { deliverHeldAdminAlerts, raiseAdminAlert } from '@/lib/admin/adminAlert'
 import {
-  anomalyLabels,
-  buildAnomalyIssue,
   countsAsFreeGrant,
   getAnomalyThresholds,
   loadFreeGrantLots,
@@ -71,40 +68,16 @@ function validateCronSecret(request: Request): boolean {
   return timingSafeCompare(request.headers.get('authorization') ?? '', `Bearer ${cronSecret}`)
 }
 
-async function alertBreach(
-  breach: Breach,
-  windowHours: number,
-  dedupeTtlSeconds: number
-): Promise<'filed' | 'logged' | 'duplicate' | 'failed'> {
+/** 처음 보는 초과면 로그·카운터를 남기고 true, 이미 본 것이면 false. */
+async function recordNewBreach(breach: Breach, dedupeTtlSeconds: number): Promise<boolean> {
   const key = dedupeKey(breach)
-  if (await cacheGet<string>(key)) return 'duplicate'
+  if (await cacheGet<string>(key)) return false
 
   recordCounter('anomaly.detected', 1, { kind: breach.kind })
-  // userId 만 — 이메일은 로그(Vercel·Sentry)로 내보내지 않는다.
-  logger.warn('[Cron anomaly-check] breach', {
-    kind: breach.kind,
-    userId: breach.userId,
-    value: breach.value,
-    threshold: breach.threshold,
-  })
-
-  let filed: 'filed' | 'logged' | 'failed' = 'logged'
-  if (isGithubAutofixConfigured()) {
-    try {
-      await createGithubIssue({
-        ...buildAnomalyIssue(breach, windowHours),
-        labels: anomalyLabels(),
-        replaceDefaultLabels: true,
-      })
-      filed = 'filed'
-    } catch (err) {
-      logger.error('[Cron anomaly-check] github issue failed', err)
-      filed = 'failed'
-    }
-  }
-  // 이슈 생성에 실패했으면 디듀프를 남기지 않는다 — 다음 실행이 다시 시도.
-  if (filed !== 'failed') await cacheSet(key, '1', dedupeTtlSeconds)
-  return filed
+  // 종류와 기준값만 — 회원 번호와 쓴 양은 로그(Vercel·Sentry)로 내보내지 않는다.
+  logger.warn('[Cron anomaly-check] breach', { kind: breach.kind, threshold: breach.threshold })
+  await cacheSet(key, '1', dedupeTtlSeconds)
+  return true
 }
 
 /**
@@ -192,32 +165,27 @@ async function handle(request: Request): Promise<NextResponse> {
 
   // 창 끝별 키라 TTL 은 그 창을 다시 볼 수 있는 기간(실행 간격 + 여유)만 넘으면 된다.
   const dedupeTtlSeconds = lookbackHours * 60 * 60
-  let filed = 0
-  let duplicate = 0
-  let failed = 0
+  const newKinds = new Set<Breach['kind']>()
+  let fresh = 0
   for (const b of breaches) {
-    const r = await alertBreach(b, windowHours, dedupeTtlSeconds)
-    if (r === 'filed') filed += 1
-    else if (r === 'duplicate') duplicate += 1
-    else if (r === 'failed') failed += 1
+    if (!(await recordNewBreach(b, dedupeTtlSeconds))) continue
+    newKinds.add(b.kind)
+    fresh += 1
   }
 
-  logger.warn('[Cron anomaly-check] completed', {
+  // 알림 실패는 실행을 막지 않는다 — 초과는 위 로그와 화면에 이미 남았다.
+  const alerts = await deliverHeldAdminAlerts()
+  if (newKinds.has('consume')) alerts.credit_use = await raiseAdminAlert('credit_use')
+  if (newKinds.has('free_grant')) alerts.free_credits = await raiseAdminAlert('free_credits')
+
+  const result = {
     breaches: breaches.length,
-    filed,
-    duplicate,
-    failed,
-    windowHours,
-    lookbackHours,
-  })
-  return NextResponse.json({
-    success: true,
-    breaches: breaches.length,
-    filed,
-    duplicate,
-    failed,
-    githubConfigured: isGithubAutofixConfigured(),
-  })
+    new: fresh,
+    duplicate: breaches.length - fresh,
+    alerts,
+  }
+  logger.warn('[Cron anomaly-check] completed', { ...result, windowHours, lookbackHours })
+  return NextResponse.json({ success: true, ...result })
 }
 
 export async function GET(request: Request) {

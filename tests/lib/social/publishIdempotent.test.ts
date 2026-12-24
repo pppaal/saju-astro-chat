@@ -17,6 +17,8 @@ const h = vi.hoisted(() => {
   const state = {
     lock: true as boolean | null,
     mutateFails: false,
+    /** mutator 는 돌았지만 저장이 실패하는 횟수(Redis 쓰기 오류). */
+    writeFailures: 0,
     markerReadError: false,
   }
   return { calls, drafts, markers, state }
@@ -69,6 +71,10 @@ vi.mock('@/lib/social/draftStore', () => ({
       if (h.state.mutateFails) return null // 락 경합/읽기 실패 — mutator 가 못 돎
       const next = mutator(structuredClone(h.drafts.get(date) ?? []))
       if (next === null) return null
+      if (h.state.writeFailures > 0) {
+        h.state.writeFailures -= 1
+        return null
+      }
       h.drafts.set(date, structuredClone(next))
       return next
     }
@@ -142,6 +148,7 @@ beforeEach(() => {
   h.markers.clear()
   h.state.lock = true
   h.state.mutateFails = false
+  h.state.writeFailures = 0
   h.state.markerReadError = false
   publishThreads.mockClear()
   publishInstagram.mockClear()
@@ -306,6 +313,71 @@ describe('publishAndRecord — 성공 기록', () => {
     const second = await publishAndRecord(d, ['threads'])
     expect(publishThreads).toHaveBeenCalledTimes(1)
     expect(second.results[0].skipped).toBe('already_published')
+  })
+
+  it('"결과 불명" 표시는 저장이 한 번 실패해도 다시 써서 남긴다 — 자동 발행이 다시 고르지 않게', async () => {
+    seed(baseDraft())
+    h.state.writeFailures = 1
+    publishThreads.mockResolvedValueOnce({
+      ok: false,
+      platform: 'threads',
+      error: 'http_500',
+      uncertain: true,
+    } as never)
+    const { draft } = await publishAndRecord(baseDraft(), ['threads'])
+    const threads = stored()!.variants.find((v) => v.platform === 'threads')
+    expect(threads).toMatchObject({ publishUncertain: true, publishError: 'http_500' })
+    expect(draft).toEqual(stored())
+  })
+
+  describe('올라갔는지 모르는 글 — 확인했다는 말 없이는 아무도 다시 올리지 못한다', () => {
+    const unsure = () =>
+      seed(
+        baseDraft({
+          variants: [
+            { platform: 'instagram', caption: 'ig cap', hashtags: [] },
+            {
+              platform: 'threads',
+              caption: 'th cap',
+              hashtags: [],
+              publishError: 'publish: 503',
+              publishUncertain: true,
+            },
+          ],
+        })
+      )
+
+    it('건너뛰고 기록도 그대로 둔다 — 다른 곳은 평소처럼 올린다', async () => {
+      const d = unsure()
+      const only = await publishAndRecord(d, ['threads'])
+      expect(only.results).toEqual([{ ok: false, platform: 'threads', skipped: 'maybe_posted' }])
+      // 화면이 그대로 그릴 수 있게 지금 저장된 글을 돌려준다.
+      expect(only.draft).toEqual(stored())
+      expect(stored()).toEqual(d)
+
+      const both = await publishAndRecord(d, ['instagram', 'threads'])
+      expect(both.results.map((r) => r.skipped ?? r.ok)).toEqual([true, 'maybe_posted'])
+      expect(publishThreads).not.toHaveBeenCalled()
+      expect(stored()!.variants[1]).toEqual(d.variants[1])
+    })
+
+    it('화면이 모르는 사이에 생긴 표시여도 막는다 — 판단은 락 안의 최신 글로 한다', async () => {
+      const seenOnScreen = baseDraft()
+      unsure()
+      const { results } = await publishAndRecord(seenOnScreen, ['threads'])
+      expect(results[0].skipped).toBe('maybe_posted')
+      expect(publishThreads).not.toHaveBeenCalled()
+    })
+
+    it('사람이 확인했다고 한 곳만 다시 올리고, 올라가면 표시를 지운다', async () => {
+      const d = unsure()
+      const other = await publishAndRecord(d, ['threads'], { again: ['instagram'] })
+      expect(other.results[0].skipped).toBe('maybe_posted')
+      const { results } = await publishAndRecord(d, ['threads'], { again: ['threads'] })
+      expect(results[0].ok).toBe(true)
+      expect(stored()!.variants[1]).toMatchObject({ externalId: 'T2' })
+      expect(stored()!.variants[1].publishUncertain).toBeUndefined()
+    })
   })
 
   it('실패는 publishError 로 기록하되 상태는 바꾸지 않는다', async () => {

@@ -213,13 +213,10 @@ export const GET = withApiMiddleware(
           .sort((a, b) => b.count - a.count),
       } as Record<string, unknown>)
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err)
       const code = (err as { code?: string } | null)?.code
       logger.error('[admin/usage] error', { code, err })
-      return apiError(
-        ErrorCodes.INTERNAL_ERROR,
-        `usage failed${code ? ` [${code}]` : ''}: ${detail}`
-      )
+      // 데이터베이스의 오류 원문은 서버 로그에만 — 답에는 넣지 않는다.
+      return apiError(ErrorCodes.INTERNAL_ERROR, 'usage_failed')
     }
   },
   createAdminGuard({

@@ -59,6 +59,9 @@ vi.mock('@/lib/social/spend', async (importOriginal) => ({
   getSocialBudget: vi.fn(async () => ({
     mode: h.mode,
     reason: h.mode === 'off' ? 'month_100pct' : 'ok',
+    spentUsd: 0,
+    budgetUsd: 500,
+    byKind: {},
     agent: { todayUsd: 0, dailyCapUsd: 5, monthUsd: 0, monthlyCapUsd: 50, allowed: true },
   })),
 }))
@@ -895,25 +898,79 @@ describe('review fixes: no edits while a publish is in flight', () => {
   })
 })
 
-describe('review fixes: audit rows say what the agent wrote', () => {
-  it('edit_draft records the new and old text', async () => {
+describe('the line the owner reads in the chat', () => {
+  // summaryKo 는 화면에만 나온다(모델은 받지 않는다) — 상태·칸·까닭 코드가 영어로 보이면 안 된다.
+  it('names the state, the changed part and the reason in Korean', async () => {
+    const seen = await run('get_draft', { date: null, draft_id: 'd1' })
+    expect(seen.summaryKo).toMatch(/^초안 d1 \(.+ · 검토 대기\)$/)
+
+    const spend = await run('get_spend', {})
+    expect(spend.summaryKo).toBe('이번 달 $0.00 / $500 · 정상 · AI 비서 오늘 $0.00 / $5')
+
+    expect((await run('get_playbook', {})).summaryKo).toBe('지난 글에서 배운 점이 아직 없어요')
+
+    const edited = await run(
+      'edit_draft',
+      editInput({ threads_caption: `${SUBJECT.nameEn} and a sharper line for the evening.` })
+    )
+    expect(edited.summaryKo).toContain('초안 d1 수정 (쓰레드 글)')
+  })
+
+  it('says why no draft could be written, each reason once', async () => {
+    vi.mocked(generateExtraDrafts).mockResolvedValue({
+      date: DATE,
+      created: [],
+      failed: [
+        { category: 'compatibility', reason: 'judge_veto' },
+        { category: 'compatibility', reason: 'judge_veto' },
+        { category: 'compatibility', reason: 'some_new_code' },
+      ],
+      usd: 0.1,
+      mode: 'full',
+      remainingToday: 6,
+    })
+    const r = await run('generate_drafts', { categories: ['compatibility'], note: null })
+    expect(r.summaryKo).toBe(
+      '초안을 만들지 못했어요 (심사에서 0점을 받았어요, AI가 쓸 만한 글을 내지 못했어요)'
+    )
+  })
+})
+
+describe('audit rows say what the agent did, never the text of a post', () => {
+  it('edit_draft records which part changed, not the new or the old text', async () => {
     const caption = `${SUBJECT.nameEn} and a sharper line for the evening.`
     await run('edit_draft', editInput({ threads_caption: caption }))
     const row = vi.mocked(logAdminAction).mock.calls.at(-1)![0]
-    const text = JSON.stringify(row.metadata)
-    expect(text).toContain('a sharper line for the evening')
-    expect(text).toContain('the quiet pull between two people')
-    expect(row.metadata).toMatchObject({ fields: ['threads_caption'] })
+    const text = JSON.stringify(row)
+    expect(text).not.toContain('a sharper line for the evening')
+    expect(text).not.toContain('the quiet pull between two people')
+    expect(row).toMatchObject({
+      targetId: 'd1',
+      success: true,
+      metadata: { fields: ['threads_caption'] },
+    })
   })
 
-  it('a refused edit records what it tried to write', async () => {
+  it('an address or a birth date typed into a reason is masked', async () => {
+    await run('skip_draft', {
+      date: null,
+      draft_id: 'd1',
+      reason: 'mia@example.test (1990-05-12) asked for it',
+    })
+    const row = vi.mocked(logAdminAction).mock.calls.at(-1)![0]
+    const { reason } = row.metadata as { reason: string }
+    expect(reason).toContain('asked for it')
+    expect(reason).not.toMatch(/mia@example|1990/)
+  })
+
+  it('a refused edit records which part it tried to change', async () => {
     await run(
       'edit_draft',
       editInput({ threads_caption: `${SUBJECT.nameEn}, ask luna on telegram.` })
     )
     const row = vi.mocked(logAdminAction).mock.calls.at(-1)![0]
-    expect(row.success).toBe(false)
-    expect(JSON.stringify(row.metadata)).toContain('telegram')
+    expect(row).toMatchObject({ success: false, metadata: { fields: ['threads_caption'] } })
+    expect(JSON.stringify(row)).not.toContain('telegram')
   })
 
   it('generate_drafts records the note; skip_draft records the cancelled cards', async () => {

@@ -242,13 +242,19 @@ describe('GET /api/admin/usage', () => {
   })
 
   describe('Error handling', () => {
-    it('returns 500 when a query throws', async () => {
+    it('returns 500 when a query throws, without the text of the database', async () => {
       vi.mocked(getServerSession).mockResolvedValue(adminSession as any)
       vi.mocked(isAdminUser).mockResolvedValue(true)
-      vi.mocked(prisma.counselorChatSession.groupBy).mockRejectedValue(new Error('boom'))
+      vi.mocked(prisma.counselorChatSession.groupBy).mockRejectedValue(
+        Object.assign(new Error("Can't reach database server at db.example.test:5432"), {
+          code: 'P1001',
+        })
+      )
       const res = await GET(createRequest())
       expect(res.status).toBe(500)
-      expect((await res.json()).error.code).toBe('INTERNAL_ERROR')
+      const body = await res.json()
+      expect(body.error.code).toBe('INTERNAL_ERROR')
+      expect(JSON.stringify(body)).not.toMatch(/P1001|example\.test|reach database/)
     })
   })
 })

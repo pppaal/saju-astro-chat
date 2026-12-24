@@ -1,5 +1,5 @@
-import BrandSplash from '@/components/branding/BrandSplash'
+import { LoadingBox } from '../LoadState'
 
 export default function Loading() {
-  return <BrandSplash />
+  return <LoadingBox />
 }

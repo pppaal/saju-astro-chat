@@ -60,23 +60,29 @@ function asDraftArray(v: unknown): SocialPostDraft[] {
 /**
  * Redis 에서 직접 읽기(인스턴스 L1 우회). 다른 인스턴스가 방금 쓴 값을 봐야
  * 병합이 안전하다 — cacheGet 은 L1(최대 5분) 을 먼저 보므로 낡은 값일 수 있다.
- * Redis 미설정이면 저장소가 L1 뿐이라 cacheGet 으로 폴백. 읽기 오류는 ok:false.
+ * Redis 미설정이면 저장소가 L1 뿐이라 cacheGet 으로 폴백(durable:false). 읽기 오류는 ok:false.
  */
-async function readDraftsFresh(
-  date: string
-): Promise<{ ok: true; drafts: SocialPostDraft[] } | { ok: false }> {
-  const res = await cacheGetManyResult<SocialPostDraft[]>([draftsKey(date)])
-  if (res.hit) return { ok: true, drafts: asDraftArray(res.data?.[0]) }
+async function readFresh(
+  key: string
+): Promise<{ ok: true; value: unknown; durable: boolean } | { ok: false }> {
+  const res = await cacheGetManyResult<unknown>([key])
+  if (res.hit) return { ok: true, value: res.data?.[0], durable: true }
   if (res.error) return { ok: false }
-  return { ok: true, drafts: asDraftArray(await cacheGet<SocialPostDraft[]>(draftsKey(date))) }
+  return { ok: true, value: await cacheGet<unknown>(key), durable: false }
 }
 
 /** 한 날짜의 초안 배열을 가져온다(없으면 빈 배열). */
 export async function getDrafts(date: string): Promise<SocialPostDraft[]> {
-  const fresh = await readDraftsFresh(date)
-  if (fresh.ok) return fresh.drafts
+  const fresh = await readFresh(draftsKey(date))
+  if (fresh.ok) return asDraftArray(fresh.value)
   // 직접 읽기 오류 — 읽기 전용 호출은 기존 경로(L1 → Redis)로 최선 노력.
   return asDraftArray(await cacheGet<SocialPostDraft[]>(draftsKey(date)))
+}
+
+/** 어드민 목록용 — 읽지 못했으면 null. getDrafts 의 빈 배열은 "그날 글 없음"과 구분되지 않는다. */
+export async function getDraftsOrNull(date: string): Promise<SocialPostDraft[] | null> {
+  const fresh = await readFresh(draftsKey(date))
+  return fresh.ok ? asDraftArray(fresh.value) : null
 }
 
 /** 한 날짜의 초안 배열을 통째로 저장 + 날짜 인덱스 갱신. 가능하면 mutateDrafts 를 쓸 것. */
@@ -106,9 +112,9 @@ async function acquireDraftLock(date: string): Promise<LockState> {
  * Read-modify-write under lock `social:lock:drafts:{date}` (cacheSetNx, TTL 15 s,
  * 10 tries × 150 ms). Re-reads fresh state inside the lock. If the lock can't be
  * confirmed (null), proceeds (single-writer fallback) and logs a warning.
- * Returns the saved array, or null when nothing was written: the mutator returned
- * null, the lock stayed busy, or the fresh read failed (never writes on top of an
- * unknown state — that could wipe the day).
+ * Returns the saved array, or null when nothing was saved: the mutator returned
+ * null, the lock stayed busy, the fresh read failed (never writes on top of an
+ * unknown state — that could wipe the day), or Redis did not take the write.
  */
 export async function mutateDrafts(
   date: string,
@@ -123,37 +129,38 @@ export async function mutateDrafts(
     logger.warn('[social/draftStore] drafts lock unavailable — single-writer fallback', { date })
   }
   try {
-    const fresh = await readDraftsFresh(date)
+    const fresh = await readFresh(draftsKey(date))
     if (!fresh.ok) {
       logger.warn('[social/draftStore] fresh read failed — write skipped', { date })
       return null
     }
-    const next = mutator(fresh.drafts)
+    const next = mutator(asDraftArray(fresh.value))
     if (next === null) return null
-    // 내구 저장 실패는 saveDrafts 가 로그 — 인스턴스 L1 엔 반영돼 있어 Redis 없는
-    // 환경(개발/테스트)에서도 같은 인스턴스는 일관되게 읽는다(기존 updateDraft 의미 유지).
-    await saveDrafts(date, next)
-    return next
+    // Redis 에서 읽은 날은 Redis 에 써져야 저장이다 — 인스턴스 L1 에만 남은 것을 저장됐다고
+    // 답하면 화면은 성공인데 글은 그대로다. Redis 없는 환경(개발/테스트)은 L1 이 저장소라 성공.
+    const saved = await saveDrafts(date, next)
+    return saved || !fresh.durable ? next : null
   } finally {
     if (lock === 'held') await cacheDel(lockKey(date))
   }
 }
 
 /**
- * mutateDrafts + 재시도 — 락 경합/읽기 실패로 mutator 가 아예 못 돈 경우만 잠시
- * 후 다시 시도한다(mutator 가 돌고 null 을 돌려준 "변경 없음"은 재시도 안 함).
+ * mutateDrafts + 재시도 — 락 경합·읽기 실패·쓰기 실패면 다시 시도한다(mutator 가 null 을
+ * 돌려준 "변경 없음"은 재시도 안 함). 끝내 저장하지 못했으면 saved·seen 둘 다 null.
  */
 async function mutateWithRetry(
   date: string,
   mutator: (drafts: SocialPostDraft[]) => SocialPostDraft[] | null
 ): Promise<{ saved: SocialPostDraft[] | null; seen: SocialPostDraft[] | null }> {
   for (let attempt = 0; attempt < MUTATE_ATTEMPTS; attempt++) {
-    const box: { seen: SocialPostDraft[] | null } = { seen: null }
+    const box: { unchanged: SocialPostDraft[] | null } = { unchanged: null }
     const saved = await mutateDrafts(date, (current) => {
-      box.seen = current
-      return mutator(current)
+      const next = mutator(current)
+      box.unchanged = next === null ? current : null
+      return next
     })
-    if (saved || box.seen) return { saved, seen: box.seen }
+    if (saved || box.unchanged) return { saved, seen: saved ?? box.unchanged }
   }
   logger.warn('[social/draftStore] write gave up after retries', { date })
   return { saved: null, seen: null }
@@ -183,29 +190,22 @@ export async function appendDrafts(
 }
 
 /**
- * 발행 기록 필드는 덮어쓰지 않는다 — 어드민 편집 화면의 variants 는 열었던 시점의
- * 스냅샷이라, 그 사이 발행되면 externalId 가 없는 낡은 variant 로 발행 기록을
- * 지울 수 있다(재발행 위험). 발행 기록(externalId/publishedUrl/publishedAt/
- * mediaKind)은 최신 상태가 이기고, metrics 는 더 최근 수집분이 이긴다. 패치에
- * 빠진 플랫폼이라도 발행 기록이 있으면 보존한다.
+ * 편집은 글(캡션·해시태그·대본)만 바꾼다 — 나머지 칸은 저장된 값이 이긴다. 어드민 화면의
+ * variants 는 열었던 시점의 스냅샷이고 스키마가 모르는 칸은 빠져 있어서, 그대로 덮으면 발행
+ * 기록(externalId 등)과 "결과 불명 — 다시 올리지 말 것"(publishUncertain)이 지워져 같은 글이
+ * 두 번 올라가고, 가져온 성과(도달·저장·링크 탭)도 사라진다. 패치에 빠진 플랫폼이라도 올라갔거나
+ * 올라갔을 수 있으면 보존하고, 아직 없던 플랫폼(보류됐다 새로 쓴 글)은 패치 그대로 넣는다.
  */
-function mergeVariants(fresh: SocialVariant[], patch: SocialVariant[]): SocialVariant[] {
-  const out: SocialVariant[] = patch.map((pv) => {
-    const fv = fresh.find((v) => v.platform === pv.platform)
-    if (!fv) return pv
-    const merged: SocialVariant = { ...pv }
-    if (fv.externalId) merged.externalId = fv.externalId
-    if (fv.publishedUrl) merged.publishedUrl = fv.publishedUrl
-    if (fv.publishedAt) merged.publishedAt = fv.publishedAt
-    if (fv.mediaKind) merged.mediaKind = fv.mediaKind
-    if (fv.metrics && (!pv.metrics || fv.metrics.fetchedAt > pv.metrics.fetchedAt)) {
-      merged.metrics = fv.metrics
-    }
-    return merged
+function mergeVariants(stored: SocialVariant[], patch: SocialVariant[]): SocialVariant[] {
+  const out = patch.map((pv) => {
+    const sv = stored.find((v) => v.platform === pv.platform)
+    if (!sv) return pv
+    const { caption, hashtags, script } = pv
+    return { ...sv, caption, hashtags, ...(script !== undefined ? { script } : {}) }
   })
-  for (const fv of fresh) {
-    if (out.some((v) => v.platform === fv.platform)) continue
-    if (fv.externalId || fv.publishedUrl) out.push(fv)
+  for (const sv of stored) {
+    if (out.some((v) => v.platform === sv.platform)) continue
+    if (sv.externalId || sv.publishedUrl || sv.publishedAt || sv.publishUncertain) out.push(sv)
   }
   return out
 }
@@ -228,14 +228,19 @@ export type DraftPatch = Partial<
   >
 >
 
-/** 단건 수정 — 텍스트 편집/상태 변경/비주얼 기록. 없으면 null. mutateDrafts 경유. */
-export async function updateDraft(
+export type DraftUpdate =
+  | { ok: true; draft: SocialPostDraft }
+  /** not_found: 그날 그런 초안이 없다 · not_saved: 저장소가 읽기나 쓰기를 받지 않았다. */
+  | { ok: false; reason: 'not_found' | 'not_saved' }
+
+/** 단건 수정 — 텍스트 편집/상태 변경/비주얼 기록. 저장된 뒤에만 ok. mutateDrafts 경유. */
+export async function tryUpdateDraft(
   date: string,
   id: string,
   patch: DraftPatch
-): Promise<SocialPostDraft | null> {
+): Promise<DraftUpdate> {
   const box: { updated: SocialPostDraft | null } = { updated: null }
-  const { saved } = await mutateWithRetry(date, (drafts) => {
+  const { saved, seen } = await mutateWithRetry(date, (drafts) => {
     box.updated = null
     const idx = drafts.findIndex((d) => d.id === id)
     if (idx < 0) return null
@@ -251,7 +256,18 @@ export async function updateDraft(
     copy[idx] = next
     return copy
   })
-  return saved ? box.updated : null
+  if (saved && box.updated) return { ok: true, draft: box.updated }
+  return { ok: false, reason: seen ? 'not_found' : 'not_saved' }
+}
+
+/** tryUpdateDraft 의 짧은 꼴 — 까닭이 필요 없는 호출용. 없거나 저장하지 못했으면 null. */
+export async function updateDraft(
+  date: string,
+  id: string,
+  patch: DraftPatch
+): Promise<SocialPostDraft | null> {
+  const r = await tryUpdateDraft(date, id, patch)
+  return r.ok ? r.draft : null
 }
 
 /** 발행된 초안인가(발행 상태·발행 기록) — 마커는 publishedDraftIds 가 따로 본다. */
@@ -354,9 +370,18 @@ export async function listDraftDates(): Promise<string[]> {
   return Array.isArray(dates) ? dates : []
 }
 
+/** 최근 날짜 목록 — 읽지 못했으면 null. 성과 합계가 0 으로 보이지 않게 빈 목록과 구분한다. */
+export async function listDraftDatesOrNull(): Promise<string[] | null> {
+  const fresh = await readFresh(INDEX_KEY)
+  if (!fresh.ok) return null
+  return Array.isArray(fresh.value) ? (fresh.value as string[]) : []
+}
+
 async function addDateToIndex(date: string): Promise<void> {
-  const dates = await listDraftDates()
-  if (dates.includes(date)) return
+  const dates = await listDraftDatesOrNull()
+  // 목록을 읽지 못했으면 손대지 않는다 — 빈 목록인 줄 알고 쓰면 지난 날짜가 모두 사라진다.
+  // 이 날짜는 다음 저장 때 다시 들어간다.
+  if (dates === null || dates.includes(date)) return
   const next = [date, ...dates].sort((a, b) => (a < b ? 1 : -1)).slice(0, MAX_INDEX_DATES)
   await cacheSet(INDEX_KEY, next, INDEX_TTL_SECONDS)
 }

@@ -96,14 +96,14 @@ describe('SocialClient — spend kinds, caps and governor', () => {
     expect(screen.getByTestId('spend-kind-reply')).toHaveTextContent('/ $30')
     expect(screen.getByTestId('spend-kind-learn')).toHaveTextContent('/ $5')
     const gov = screen.getByTestId('status-governor')
-    expect(gov).toHaveTextContent('부스트')
+    expect(gov).toHaveTextContent('글 만들기 넉넉하게')
     expect(gov).toHaveTextContent('목표 $155/월')
     expect(gov).toHaveTextContent('오늘 기준선 $125.00')
-    expect(gov).toHaveTextContent('목표 페이스 아래')
+    expect(gov).toHaveTextContent('이번 달에 목표보다 덜 썼어요')
     expect(screen.getByText(/시리즈: 2027 불의 양\(염소\)해 카운트다운/)).toBeInTheDocument()
   })
 
-  it('stage 2 shows 절약 with its reason; an older status (no caps, no governor) still renders', async () => {
+  it('stage 2 says it is saving and why; an older status (no caps, no governor) still renders', async () => {
     serve(
       status({
         governor: {
@@ -119,8 +119,10 @@ describe('SocialClient — spend kinds, caps and governor', () => {
     )
     const { unmount } = render(<SocialClient />)
     await waitFor(() => expect(screen.getByTestId('status-governor')).toBeInTheDocument())
-    expect(screen.getByTestId('status-governor')).toHaveTextContent('절약')
-    expect(screen.getByTestId('status-governor')).toHaveTextContent('정규 슬롯 후보 2')
+    expect(screen.getByTestId('status-governor')).toHaveTextContent('글 만들기 아껴서')
+    expect(screen.getByTestId('status-governor')).toHaveTextContent(
+      '이번 달에 너무 많이 써서, 글을 두 개씩만 만들어 보고 골라요'
+    )
     unmount()
 
     // kind 상한 페이스 — 사유 라벨 + 페이스 위인 kind 만 표시 (ok 는 숨김).
@@ -141,10 +143,14 @@ describe('SocialClient — spend kinds, caps and governor', () => {
     )
     const second = render(<SocialClient />)
     await waitFor(() => expect(screen.getByTestId('status-governor')).toBeInTheDocument())
-    expect(screen.getByTestId('status-governor')).toHaveTextContent('종류별 월 상한 페이스 위')
-    expect(screen.getByTestId('governor-headroom-draft')).toHaveTextContent('초안 상한 페이스 위')
+    expect(screen.getByTestId('status-governor')).toHaveTextContent(
+      '초안이나 심사에 이번 달 몫보다 많이 썼어요'
+    )
+    expect(screen.getByTestId('governor-headroom-draft')).toHaveTextContent(
+      '초안 한도를 빨리 쓰고 있어서, 글을 두 개씩만 만들어 보고 골라요'
+    )
     expect(screen.getByTestId('governor-headroom-judge')).toHaveTextContent(
-      '심사 상한 거의 다 씀 — 후보 1, 심사 없음'
+      '심사 한도를 거의 다 써서, 글을 하나만 만들고 심사하지 않아요'
     )
     expect(screen.queryByTestId('governor-headroom-reply')).not.toBeInTheDocument()
     second.unmount()
@@ -178,9 +184,9 @@ describe('SocialClient — spend kinds, caps and governor', () => {
       },
     ])
     render(<SocialClient />)
-    expect(await screen.findByText('Th 보류 · 심사 0점')).toBeInTheDocument()
-    expect(screen.queryByText(/IG 보류/)).not.toBeInTheDocument()
-    expect(screen.getByText(/한 플랫폼 보류 1/)).toBeInTheDocument()
+    expect(await screen.findByText('쓰레드 보류 · 심사 0점')).toBeInTheDocument()
+    expect(screen.queryByText(/인스타 보류/)).not.toBeInTheDocument()
+    expect(screen.getByText(/한 곳에서 보류 1/)).toBeInTheDocument()
     expect(screen.queryByTestId('status-starved')).not.toBeInTheDocument()
   })
 
@@ -200,7 +206,7 @@ describe('SocialClient — spend kinds, caps and governor', () => {
     )
     render(<SocialClient />)
     const warn = await screen.findByTestId('status-starved')
-    expect(warn).toHaveTextContent('오늘 나갈 초안이 없는 플랫폼: Instagram')
-    expect(screen.getByText(/나갈 초안 Threads 9 · IG 0/)).toBeInTheDocument()
+    expect(warn).toHaveTextContent('오늘 인스타그램에 올릴 글이 없어요.')
+    expect(screen.getByText(/나갈 초안 쓰레드 9 · 인스타 0/)).toBeInTheDocument()
   })
 })

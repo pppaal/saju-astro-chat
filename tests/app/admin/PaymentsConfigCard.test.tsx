@@ -78,8 +78,13 @@ describe('PaymentsConfigCard', () => {
     expect(bad).toEqual(['starter', 'mini'])
     expect(screen.getByText('5,900 KRW')).toBeInTheDocument()
     expect(screen.getByText('4.99 USD')).toBeInTheDocument()
-    expect(screen.getByText(/통화가 USD 가 아님/)).toBeInTheDocument()
-    expect(screen.getByText('일치')).toBeInTheDocument()
+    expect(screen.getByText('설정이 빠져서 이 팩은 살 수 없어요')).toBeInTheDocument()
+    expect(
+      screen.getByText('달러 가격이 아니에요 · 우리 가격표와 금액이 달라요')
+    ).toBeInTheDocument()
+    expect(screen.getByText('같아요')).toBeInTheDocument()
+    // 설정 이름은 고칠 사람을 위해 접어 둔다.
+    expect(screen.getByText('STRIPE_PRICE_CREDIT_STARTER').closest('details')).not.toBeNull()
     expect(screen.getByTestId('wallet-unknown').textContent).toMatch(/Stripe 대시보드/)
 
     // 두 번째 클릭은 캐시 우회.
@@ -89,5 +94,46 @@ describe('PaymentsConfigCard', () => {
     expect(mockFetch).toHaveBeenLastCalledWith('/api/admin/payments-config?refresh=1', {
       cache: 'no-store',
     })
+  })
+
+  it('says a failed check is a failed check, and checks again on tap', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: { message: 'Internal server error' } }),
+    })
+    render(<PaymentsConfigCard />)
+    fireEvent.click(screen.getByRole('button', { name: '점검하기' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('결제 설정을 불러오지 못했어요.')
+    expect(alert).not.toHaveTextContent('Internal server error')
+
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ data: REPORT }) })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText('확인 필요 2건')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('does not say that all is well when Stripe could not be asked', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          ...REPORT,
+          stripeConfigured: false,
+          mode: 'unknown',
+          problems: 0,
+          packs: [{ ...REPORT.packs[2], actual: null, ok: false }],
+        },
+      }),
+    })
+    render(<PaymentsConfigCard />)
+    fireEvent.click(screen.getByRole('button', { name: '점검하기' }))
+    expect(
+      await screen.findByText('Stripe 연결 설정이 빠져 있어서 Stripe 가격은 보지 못했어요')
+    ).toBeInTheDocument()
+    expect(screen.queryByText('문제 없음')).not.toBeInTheDocument()
+    expect(screen.getByText('확인하지 못했어요')).toBeInTheDocument()
   })
 })

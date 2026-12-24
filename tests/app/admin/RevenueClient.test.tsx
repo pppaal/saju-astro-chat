@@ -5,10 +5,22 @@ import RevenueClient from '@/app/admin/revenue/RevenueClient'
 
 const mockFetch = global.fetch as ReturnType<typeof vi.fn>
 
-// 매출 화면은 신년 리포트 패널(/api/admin/year-report)도 따로 부른다 — 그 호출은 404(패널 숨김)로
-// 답하고, 매출 응답 큐는 /api/admin/revenue 호출에만 쓴다. 호출 순서에 기대지 않게.
+// 매출 화면은 신년 리포트 패널(/api/admin/year-report)도 따로 부른다 — 따로 정하지 않으면 '판매 닫힘·
+// 0건'(패널 숨김)으로 답하고, 매출 응답 큐는 /api/admin/revenue 호출에만 쓴다. 호출 순서에 기대지 않게.
 type Queued = { kind: 'ok'; body: unknown; status: number } | { kind: 'reject'; err: Error }
 let revenueQueue: Queued[] = []
+
+const NO_REPORTS = {
+  year: 2027,
+  priceCredits: 25,
+  timeZone: 'America/New_York',
+  rangeDays: 30,
+  salesOpen: false,
+  settledStale: 0,
+  totals: { created: 0, completed: 0, refunded: 0 },
+  daily: [{ day: '2026-12-22', created: 0, completed: 0, refunded: 0 }],
+}
+let yearReport: { body: unknown; status: number } = { body: { data: NO_REPORTS }, status: 200 }
 
 function fetchOnce(body: unknown, status = 200) {
   revenueQueue.push({ kind: 'ok', body, status })
@@ -25,7 +37,8 @@ function revenueCalls() {
 function installFetchRouter() {
   mockFetch.mockImplementation(async (url: unknown) => {
     if (String(url).startsWith('/api/admin/year-report')) {
-      return { ok: false, status: 404, json: async () => ({}) }
+      const { body, status } = yearReport
+      return { ok: status < 300, status, json: async () => body }
     }
     const next = revenueQueue.shift()
     if (!next) return new Promise(() => {})
@@ -80,6 +93,7 @@ describe('RevenueClient', () => {
     cleanup()
     mockFetch.mockReset()
     revenueQueue = []
+    yearReport = { body: { data: NO_REPORTS }, status: 200 }
     installFetchRouter()
   })
 
@@ -91,19 +105,16 @@ describe('RevenueClient', () => {
     expect(q.getByText('불러오는 중…')).toBeInTheDocument()
 
     // findByText awaits the post-fetch render; the whole tree commits together.
-    // 주 숫자는 USD 정가, 원화 정가는 보조 표기
     expect(await q.findByText('$1,188.16')).toBeInTheDocument()
-    expect(q.getByText('원화 정가 ₩1,000,000')).toBeInTheDocument()
-    expect(q.getByText(/USD 정가, ₩ 는 같은 팩의 원화 정가/)).toBeInTheDocument()
+    expect(q.getByText(/가격표 가격으로 셈한 추정/)).toBeInTheDocument()
     expect(mockFetch).toHaveBeenCalledWith(
       '/api/admin/revenue?days=30',
       expect.objectContaining({ cache: 'no-store' })
     )
     // Credit economy + by-pack table.
     expect(q.getByText('팩별 판매')).toBeInTheDocument()
-    expect(q.getByText('₩450,000')).toBeInTheDocument()
     expect(q.getByText('$360.00')).toBeInTheDocument()
-    expect(q.getByText('크레딧 경제 (전체 누적, 소비는 기간 한정)')).toBeInTheDocument()
+    expect(q.getByText('크레딧 흐름 (쓴 것만 이 기간, 나머지는 지금까지 모두)')).toBeInTheDocument()
     // 유료(환불 위험) / 무료 미사용 분리 + 순소비
     expect(q.getByText('유료 미사용 (환불 위험)')).toBeInTheDocument()
     expect(q.getByText('2,700')).toBeInTheDocument()
@@ -113,18 +124,62 @@ describe('RevenueClient', () => {
     expect(q.getByText(/환불:/)).toBeInTheDocument()
   })
 
-  it('renders an error banner on failure', async () => {
-    fetchOnce({ error: { message: '매출 로드 실패' } }, 500)
-    render(<RevenueClient />)
+  it('shows dollars only, on screen and in the downloaded files', async () => {
+    const files: Blob[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    Object.assign(URL, {
+      createObjectURL: (b: Blob) => {
+        files.push(b)
+        return 'blob:test'
+      },
+      revokeObjectURL: () => {},
+    })
+    fetchOnce({ data: REVENUE })
+    const { container } = render(<RevenueClient />)
+    await within(container).findByText('$1,188.16')
+    expect(container.textContent).not.toMatch(/₩|원화|KRW/)
+    for (const el of container.querySelectorAll('[title]')) {
+      expect(el.getAttribute('title')).not.toMatch(/₩|원화/)
+    }
 
-    await waitFor(() => expect(screen.getByText('매출 로드 실패')).toBeInTheDocument())
+    for (const b of screen.getAllByRole('button', { name: 'CSV 내보내기' })) fireEvent.click(b)
+    expect(click).toHaveBeenCalledTimes(2)
+    const read = (b: Blob) =>
+      new Promise<string>((done) => {
+        const r = new FileReader()
+        r.onload = () => done(String(r.result))
+        r.readAsText(b)
+      })
+    const [daily, byPack] = await Promise.all(files.map(read))
+    expect(daily).toContain('날짜,매출(달러),구매 건수')
+    expect(daily).toContain('2026-06-21,9.99,2')
+    expect(byPack).toContain('팩,크레딧,판매 수,매출(달러)')
+    expect(byPack).toContain('100,100,3,360.00')
+    click.mockRestore()
   })
 
-  it('renders an error banner when fetch rejects', async () => {
+  it('says a failed load is a failed load, and loads again on tap', async () => {
+    fetchOnce({ error: { message: 'Internal server error' } }, 500)
+    render(<RevenueClient />)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('매출을 불러오지 못했어요.')
+    expect(alert).not.toHaveTextContent('Internal server error')
+    expect(screen.queryByText(/매출이 아직 없어요/)).not.toBeInTheDocument()
+
+    fetchOnce({ data: REVENUE })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText('$1,188.16')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says it in plain Korean when nothing answers', async () => {
     rejectOnce(new Error('boom'))
     render(<RevenueClient />)
 
-    await waitFor(() => expect(screen.getByText('boom')).toBeInTheDocument())
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('인터넷 연결이 끊겼거나 서버가 답하지 않았어요.')
+    expect(alert).not.toHaveTextContent('boom')
   })
 
   it('re-fetches with a new range when a range button is clicked', async () => {
@@ -206,19 +261,58 @@ describe('RevenueClient', () => {
     const items = container.querySelectorAll('li')
     const admin = Array.from(items).find((li) => li.textContent?.includes('관리자 환불'))
     const self = Array.from(items).find((li) => li.textContent?.includes('고객 셀프 환불'))
-    expect(admin?.textContent).toContain('환불 $9.40 /')
+    expect(admin?.textContent).toContain('환불 $9.40 ·')
+    // 달러 금액이 확실하면 Stripe 숫자를 한 번 더 늘어놓지 않는다.
+    expect(admin?.textContent).not.toContain('940')
     expect(admin?.textContent).not.toContain('(추정)')
     expect(admin?.textContent).toContain('정가 $9.99')
     expect(self?.textContent).toContain('환불 $34.99 (추정)')
     expect(container.textContent).toContain('1건은 정가 기준 추정')
   })
 
-  it('hides daily chart and by-pack table when data is empty', async () => {
+  it('shows the number that Stripe kept when the refund is not in dollars for sure', async () => {
+    fetchOnce({
+      data: {
+        ...REVENUE,
+        refunds: {
+          count: 1,
+          usdCents: 499,
+          usdEstimatedCount: 1,
+          creditsRefunded: 12,
+          items: [
+            {
+              paymentId: 'pi_test_mini',
+              reason: 'admin_refund',
+              reasonLabel: '관리자 환불',
+              refundedAt: '2026-12-08T03:00:00.000Z',
+              packCredits: 12,
+              creditsRevoked: 12,
+              usdCents: 475,
+              usdEstimated: true,
+              listUsdCents: 499,
+              actual: { originalAmount: 5900, refundAmount: 5610, feeWithheld: 290 },
+            },
+          ],
+        },
+      },
+    })
+    const { container } = render(<RevenueClient />)
+    await within(container).findByText('$1,188.16')
+    const li = container.querySelector('li')
+    expect(li?.textContent).toContain('환불 $4.75 (추정)')
+    expect(li?.textContent).toContain('Stripe에 남은 숫자: 결제 5,900, 환불 5,610')
+  })
+
+  it('says that nothing was sold yet instead of an empty chart', async () => {
     fetchOnce({
       data: {
         ...REVENUE,
         revenue: {
           ...REVENUE.revenue,
+          windowUsdCents: 0,
+          netUsdCents: 0,
+          refundedUsdCents: 0,
+          purchaseCount: 0,
           daily: [{ date: '2026-06-21', krw: 0, usdCents: 0, count: 0 }],
           byPack: [],
         },
@@ -226,9 +320,46 @@ describe('RevenueClient', () => {
       },
     })
     render(<RevenueClient />)
-    await waitFor(() => expect(screen.getByText('$1,188.16')).toBeInTheDocument())
-
-    expect(screen.queryByText('일별 매출')).not.toBeInTheDocument()
+    expect(await screen.findByText('최근 30일 동안 매출이 아직 없어요.')).toBeInTheDocument()
+    expect(screen.queryByText(/일별 매출/)).not.toBeInTheDocument()
     expect(screen.queryByText('팩별 판매')).not.toBeInTheDocument()
+    // 크레딧 숫자는 그대로 보인다.
+    expect(screen.getByText('유료 미사용 (환불 위험)')).toBeInTheDocument()
+  })
+
+  it('shows the year report counts, and says so when they cannot be read', async () => {
+    yearReport = { body: { error: { message: 'year report stats failed' } }, status: 500 }
+    fetchOnce({ data: REVENUE })
+    render(<RevenueClient />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('신년 리포트 숫자를 불러오지 못했어요.')
+    expect(alert).not.toHaveTextContent('year report stats failed')
+    // 매출 숫자는 그대로 있다.
+    expect(screen.getByText('$1,188.16')).toBeInTheDocument()
+
+    yearReport = {
+      body: {
+        data: {
+          ...NO_REPORTS,
+          salesOpen: true,
+          totals: { created: 7, completed: 5, refunded: 2 },
+          daily: [{ day: '2026-12-22', created: 7, completed: 5, refunded: 2 }],
+        },
+      },
+      status: 200,
+    }
+    fireEvent.click(within(alert).getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText(/시작 7 · 완성 5 · 환불 2/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says that no year report was made yet while it is on sale', async () => {
+    yearReport = { body: { data: { ...NO_REPORTS, salesOpen: true } }, status: 200 }
+    fetchOnce({ data: REVENUE })
+    render(<RevenueClient />)
+    expect(
+      await screen.findByText('최근 30일 동안 만든 신년 리포트가 아직 없어요.')
+    ).toBeInTheDocument()
+    expect(screen.getByText(/지금 25크레딧에 팔고 있어요/)).toBeInTheDocument()
   })
 })

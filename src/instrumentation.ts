@@ -3,6 +3,7 @@
 // https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation
 
 import * as Sentry from '@sentry/nextjs'
+import { cleanErrorReport } from '@/lib/ops/cleanErrorReport'
 
 // Export error handler for nested React Server Components
 export const onRequestError = Sentry.captureRequestError
@@ -67,10 +68,12 @@ export async function register() {
       environment: process.env.NODE_ENV,
       tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
       debug: false,
+      // 밖으로 나가기 전에 개인정보를 지운다 — 오류 보고와 속도 기록(주소가 들어 있다) 모두.
       beforeSend(event, hint) {
         if (shouldDropEvent(event, hint)) return null
-        return event
+        return cleanErrorReport(event)
       },
+      beforeSendTransaction: cleanErrorReport,
     })
   }
 
@@ -83,11 +86,12 @@ export async function register() {
       environment: process.env.NODE_ENV,
       tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
       debug: false,
-      // Edge 도 같은 필터 적용 — 작은 부분이지만 일관성.
+      // Edge 도 같은 필터·청소 적용 — 작은 부분이지만 일관성.
       beforeSend(event, hint) {
         if (shouldDropEvent(event, hint)) return null
-        return event
+        return cleanErrorReport(event)
       },
+      beforeSendTransaction: cleanErrorReport,
     })
   }
 }

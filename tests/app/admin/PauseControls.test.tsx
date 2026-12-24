@@ -121,9 +121,9 @@ describe('PauseControls', () => {
     const onChange = vi.fn()
     render(<PauseControls state={THREADS_PAUSED} onChange={onChange} />)
     const row = screen.getByTestId('pause-row-threads')
-    // 폰에서도 보이게 KST 와 ET 를 함께 쓴다
+    // 폰에서도 보이게 한국 시간과 미국 동부 시간을 함께 쓴다
     expect(
-      within(row).getByText(/^정지 · 12\/10 23:00 KST \(ET 12\/10 09:00\)까지$/)
+      within(row).getByText(/^정지 · 한국 12\/10 23:00 \(미국 동부 12\/10 09:00\)까지$/)
     ).toBeInTheDocument()
 
     fireEvent.click(within(row).getByRole('button', { name: '쓰레드 재개' }))
@@ -195,7 +195,7 @@ describe('PauseControls', () => {
 
   it('write_failed_live says posting is still running; write_failed (storage down) says it is held', async () => {
     let code = 'write_failed_live'
-    let message = '정지가 저장되지 않았어요 — 자동 게시는 아직 돌아가고 있어요. 다시 눌러 주세요.'
+    let message = '멈춤이 저장되지 않았어요. 글은 아직 저절로 올라가고 있어요. 다시 눌러 주세요.'
     mockFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
       if (init?.method === 'POST') {
         return {
@@ -209,11 +209,11 @@ describe('PauseControls', () => {
     const { unmount } = render(<PauseControls state={RUNNING} />)
     fireEvent.click(screen.getByRole('button', { name: '⏹ 전체 정지' }))
     await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('자동 게시는 아직 돌아가고 있어요')
+      expect(screen.getByRole('status')).toHaveTextContent('글은 아직 저절로 올라가고 있어요')
     )
     unmount()
     code = 'write_failed'
-    message = '저장하지 못했어요 — 저장소 장애 중이라 자동 게시·답글은 이미 멈춰 있어요.'
+    message = '저장하지 못했어요. 저장하는 곳에 문제가 있어서 자동 글과 답글은 이미 멈춰 있어요.'
     render(<PauseControls state={RUNNING} />)
     fireEvent.click(screen.getByRole('button', { name: '⏹ 전체 정지' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('이미 멈춰 있어요'))
@@ -222,10 +222,46 @@ describe('PauseControls', () => {
   it('the full stop leaves draft generation running and explains the daily drafts window', () => {
     render(<PauseControls state={RUNNING} />)
     expect(screen.getByText(/초안 생성은 계속돼요/)).toBeInTheDocument()
-    expect(screen.getByTestId('drafts-window-note')).toHaveTextContent('17:35~18:35 KST')
-    expect(screen.getAllByRole('option', { name: '미국 아침 9시(ET)까지' }).length).toBeGreaterThan(
-      0
+    // 시간은 vercel.json 과 맞춰 보는 목록(automationJobs)에서 온다.
+    expect(screen.getByTestId('drafts-window-note')).toHaveTextContent(
+      /매일 \d+번, 17:35 .*19:35 \(한국 시간\)에 만들어져요/
     )
+    expect(
+      screen.getAllByRole('option', { name: '미국 동부 아침 9시까지' }).length
+    ).toBeGreaterThan(0)
+  })
+
+  it('a state that cannot be read says so, can be retried and keeps the typed reason', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) })
+    render(<PauseControls />)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('정지 상태를 불러오지 못했어요.')
+    expect(within(screen.getByTestId('pause-row-threads')).getByText('모름')).toBeInTheDocument()
+    expect(screen.queryByText('확인 중…')).toBeNull()
+    // 상태를 몰라도 멈추는 단추는 눌린다.
+    expect(screen.getByRole('button', { name: '⏹ 전체 정지' })).toBeEnabled()
+
+    fireEvent.change(screen.getByLabelText('사유 (선택)'), { target: { value: '행사 준비' } })
+    mockFetch.mockResolvedValueOnce(ok(RUNNING))
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    await waitFor(() => expect(screen.getAllByText('진행 중').length).toBeGreaterThan(0))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByLabelText('사유 (선택)')).toHaveValue('행사 준비')
+  })
+
+  it('a lost answer does not claim that nothing was sent, and the state is re-read', async () => {
+    mockFetch.mockImplementation(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') throw new TypeError('Failed to fetch')
+      return ok(ALL_PAUSED)
+    })
+    render(<PauseControls state={RUNNING} />)
+    fireEvent.click(screen.getByRole('button', { name: '⏹ 전체 정지' }))
+    expect(await screen.findByText(/정지됐는지 알 수 없어요/)).toHaveTextContent(
+      '연결을 확인하고 다시 해 주세요.'
+    )
+    expect(calls().map((c) => c.method)).toEqual(['POST', 'GET'])
+    // 실제로는 멈춰 있었다 — 다시 읽은 상태가 칩에 나온다.
+    expect((await screen.findAllByText('전체 정지')).length).toBeGreaterThan(0)
   })
 
   it('never calls an agent route', async () => {

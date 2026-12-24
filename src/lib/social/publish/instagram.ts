@@ -41,6 +41,9 @@ const REELS_RETRY_DELAYS_MS = [5000, 8000, 12000, 12000, 12000]
 const CAROUSEL_RETRY_DELAYS_MS = [2000, 5000, 8000, 10000]
 // CAROUSEL 컨테이너 생성도 자식 처리 전이면 "not ready" 를 줄 수 있다 — 짧게 재시도.
 const CAROUSEL_CONTAINER_RETRY_DELAYS_MS = [2000, 5000]
+// 게시 호출의 답을 기다리는 시간(threads 어댑터와 같다). 넘으면 예외 → 결과 불명으로 기록된다.
+// 답 없이 매달려 있다가 실행 자체가 끊기면(maxDuration) 기록이 없어 다음 실행이 또 올린다.
+const PUBLISH_ANSWER_TIMEOUT_MS = 45_000
 
 // IG API 캐러셀 장수 범위(공식 2~10).
 const CAROUSEL_MIN_ITEMS = 2
@@ -71,11 +74,16 @@ async function creds(): Promise<Creds | null> {
   return userId && token ? { userId, token } : null
 }
 
-async function postForm(url: string, params: Record<string, string>): Promise<Response> {
+async function postForm(
+  url: string,
+  params: Record<string, string>,
+  signal?: AbortSignal
+): Promise<Response> {
   return fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams(params),
+    ...(signal ? { signal } : {}),
   })
 }
 
@@ -133,10 +141,11 @@ async function publishContainer(
   let saw5xx = false
   for (let attempt = 0; attempt <= delays.length; attempt++) {
     if (attempt > 0) await sleep(delays[attempt - 1])
-    const pubRes = await postForm(`${GRAPH}/${c.userId}/media_publish`, {
-      creation_id: creationId,
-      access_token: c.token,
-    })
+    const pubRes = await postForm(
+      `${GRAPH}/${c.userId}/media_publish`,
+      { creation_id: creationId, access_token: c.token },
+      AbortSignal.timeout(PUBLISH_ANSWER_TIMEOUT_MS)
+    )
     if (pubRes.ok) {
       const { id } = (await pubRes.json()) as { id?: string }
       return { ok: true, id, attempt }

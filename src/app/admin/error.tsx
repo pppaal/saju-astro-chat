@@ -1,21 +1,25 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useTransition } from 'react'
 import { logger } from '@/lib/logger'
 import { useStaleChunkReload } from '@/hooks/useStaleChunkReload'
 
-// 어드민 전용 에러 바운더리. 루트 error.tsx 의 "문제가 발생했어요" 로
-// 뭉개지 말고, admin 페이지(특히 dashboard)에서 렌더 중 throw 된 실제
-// 에러 메시지·스택을 화면에 그대로 노출한다. admin 은 인증된 내부 경로라
-// 진단 정보 노출이 안전하고, 이게 있어야 무엇이 터지는지 알 수 있다.
+/**
+ * 관리 화면을 그리다가 멈췄을 때. 화면에는 무엇을 하면 되는지만 보여 주고,
+ * 오류 원문·추적 번호·스택은 로거에만 남긴다.
+ */
 export default function AdminError({
   error,
   reset,
+  retry,
 }: {
   error: Error & { digest?: string }
   reset: () => void
+  /** 서버에서 화면을 다시 받아 온다. reset 은 오류만 지우고 다시 받지는 않는다. */
+  retry?: () => void
 }) {
   const reloadingStaleChunk = useStaleChunkReload(error)
+  const [retrying, startRetry] = useTransition()
   useEffect(() => {
     logger.error('[admin] page error', {
       message: error.message,
@@ -31,50 +35,25 @@ export default function AdminError({
 
   return (
     <div className="mx-auto max-w-2xl px-5 py-12">
-      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6">
-        <h1 className="text-lg font-semibold text-rose-800">어드민 페이지 오류</h1>
-        <p className="mt-2 text-sm text-rose-700">
-          이 페이지를 렌더링하는 중 오류가 발생했어요. 아래 메시지를 개발자에게 전달하세요.
+      <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-6">
+        <h1 className="text-lg font-semibold text-rose-800">이 화면을 열지 못했어요.</h1>
+        <p className="mt-2 text-base leading-relaxed text-rose-800">
+          ‘다시 불러오기’를 눌러 주세요. 그래도 안 되면 잠시 뒤 다시 들어와 주세요.
         </p>
-
-        <div className="mt-4 rounded-lg border border-rose-200 bg-white p-3">
-          <div className="text-[12px] font-medium uppercase tracking-wide text-rose-400">
-            에러 메시지
-          </div>
-          <pre className="mt-1 overflow-x-auto whitespace-pre-wrap break-words font-mono text-[13px] text-stone-800">
-            {error.message || '(메시지 없음)'}
-          </pre>
-        </div>
-
-        {error.digest && (
-          <div className="mt-3 text-[12px] text-rose-500">
-            digest: <span className="font-mono">{error.digest}</span>
-          </div>
-        )}
-
-        {error.stack && (
-          <details className="mt-3">
-            <summary className="cursor-pointer text-[13px] text-rose-600">
-              스택 트레이스 보기
-            </summary>
-            <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-stone-200 bg-stone-50 p-3 font-mono text-[11px] text-stone-600">
-              {error.stack}
-            </pre>
-          </details>
-        )}
-
-        <div className="mt-5 flex gap-2">
+        <div className="mt-5 flex flex-wrap gap-2">
           <button
-            onClick={reset}
-            className="rounded-full bg-stone-900 px-4 py-2 text-sm font-medium text-white hover:bg-stone-800"
+            type="button"
+            disabled={retrying}
+            onClick={() => startRetry(() => (retry ?? reset)())}
+            className="min-h-[44px] rounded-full bg-stone-900 px-5 text-base font-medium text-white transition hover:bg-stone-800 disabled:opacity-60"
           >
-            다시 시도
+            {retrying ? '다시 불러오는 중…' : '다시 불러오기'}
           </button>
           <a
             href="/admin"
-            className="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100"
+            className="inline-flex min-h-[44px] items-center rounded-full border border-stone-300 bg-white px-5 text-base font-medium text-stone-700 transition hover:bg-stone-100"
           >
-            개요로
+            개요로 가기
           </a>
         </div>
       </div>

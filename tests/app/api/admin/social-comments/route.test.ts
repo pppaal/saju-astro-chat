@@ -282,23 +282,30 @@ describe('POST /api/admin/social/comments (unhide)', () => {
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 
-  it('permission error → 502 meta_permission with a re-auth hint, audited as failed, lock kept', async () => {
+  it('permission error → 502 meta_permission, says to connect again, audited as failed, lock kept', async () => {
     fetchSpy.mockResolvedValue(ok({ error: { code: 10, type: 'OAuthException' } }, 400))
     const res = await POST(req('POST', { platform: 'threads', commentId: 'c_scam' }))
     expect(res.status).toBe(502)
-    const body = await res.json()
-    expect(JSON.stringify(body)).toContain('meta_permission')
-    expect(JSON.stringify(body)).toContain('threads_manage_replies')
+    const { error } = await res.json()
+    expect(error.code).toBe('meta_permission')
+    expect(error.message).toBe('댓글을 다룰 권한이 없어요. 새로 연결한 뒤에 다시 눌러 주세요.')
     expect(R().store.get(hideLockKey('threads', 'c_scam'))).toBe('hidden')
+    // 까닭은 나눈 이름으로, 플랫폼의 숫자 답은 고칠 때 보게 따로 남는다.
     expect(auditRows()).toEqual([
-      expect.objectContaining({ action: 'social.comment.unhide', success: false }),
+      expect.objectContaining({
+        action: 'social.comment.unhide',
+        success: false,
+        errorMessage: 'meta_permission',
+        metadata: expect.objectContaining({ detail: 'http_400 code_10' }),
+      }),
     ])
   })
 
-  it('no platform token → 503, nothing sent', async () => {
+  it('no platform token → 503 in plain Korean, nothing sent', async () => {
     vi.mocked(getIgAccessToken).mockResolvedValueOnce(null as never)
     const res = await POST(req('POST', { platform: 'instagram', commentId: 'k_scam' }))
     expect(res.status).toBe(503)
+    expect((await res.json()).error.message).toBe('인스타그램이 사이트에 연결돼 있지 않아요.')
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 

@@ -14,6 +14,7 @@ import type {
   PauseScope,
   PublishCardStatus,
 } from '@/lib/social/agent/contract'
+import { NO_ANSWER } from '../adminErrorMessages'
 
 export const ET_TZ = 'America/New_York'
 export const KST_TZ = 'Asia/Seoul'
@@ -31,46 +32,46 @@ const AGENT_ERROR_KO: Record<AgentErrorCode, string> = {
     '이번 달 AI 예산을 거의 다 써서 AI 비서는 쉬는 중이에요. 일시정지·방향 설정 버튼은 그대로 작동해요.',
   agent_daily_cap: '오늘 AI 비서 한도를 다 썼어요. 한국 시간 오전 9시에 다시 풀려요.',
   agent_monthly_cap: '이번 달 AI 비서 한도를 다 썼어요. 다음 달에 다시 풀려요.',
-  budget: '이번 달 AI 예산이 부족해 요청을 보내지 않았어요.',
+  budget: '이번 달 AI 예산이 모자라서 AI에게 묻지 않았어요.',
   claude_unavailable: 'AI 에 연결할 수 없어요 (관리자 설정 확인). 일시정지 버튼은 그대로 작동해요.',
-  claude_error: 'Claude 호출이 실패했어요. 잠시 후 다시 말씀해 주세요.',
-  redis_unavailable: '저장소(Redis)에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  claude_error: 'AI가 답하지 않았어요. 잠시 후 다시 말씀해 주세요.',
+  redis_unavailable: '저장하는 곳이 잠깐 답하지 않았어요. 잠시 후 다시 시도해 주세요.',
   busy: '다른 창에서 이 대화가 진행 중이에요. 끝나면 자동으로 새로고침해요.',
   conversation_closed: '이 대화는 읽기 전용이 됐어요. [새 대화]로 이어가 주세요.',
   duplicate: '같은 메시지가 이미 전송됐어요.',
   not_found: '대화를 찾을 수 없어요. 새 대화를 시작해 주세요.',
   nothing_to_continue: '이어서 진행할 작업이 없어요.',
   conversation_too_large:
-    '이 대화가 길어져서 한 번 부르는 데 드는 예약 금액이 오늘 남은 AI 비서 예산보다 커요. [새 대화]로 이어가 주세요.',
+    '대화가 길어져서 한 번 묻는 데 드는 돈이 오늘 남은 AI 비서 예산보다 커요. [새 대화]로 이어가 주세요.',
   internal: '서버 오류가 났어요. 잠시 후 다시 시도해 주세요.',
 }
 
 // 카드·일시정지·방향 라우트와 공통 HTTP 오류.
 const EXTRA_ERROR_KO: Record<string, string> = {
   already_handled: '이미 처리된 카드예요.',
-  draft_changed: '초안이 바뀌었어요 — 에이전트에게 다시 요청해 주세요',
-  draft_skipped: '건너뛴 초안이라 게시할 수 없어요 — 에이전트에게 다시 요청해 주세요',
+  draft_changed: '그사이 초안이 바뀌었어요. AI 비서에게 다시 말해 주세요.',
+  draft_skipped: '건너뛴 초안이라 올릴 수 없어요. AI 비서에게 다시 말해 주세요.',
   draft_not_found: '초안을 찾을 수 없어요.',
-  expired: '카드가 만료됐어요 — 에이전트에게 다시 요청해 주세요',
-  card_expired: '카드가 만료됐어요 — 에이전트에게 다시 요청해 주세요',
+  expired: '카드의 시간이 지났어요. AI 비서에게 다시 말해 주세요.',
+  card_expired: '카드의 시간이 지났어요. AI 비서에게 다시 말해 주세요.',
   not_pending: '이미 처리된 카드예요.',
   card_not_found: '카드를 찾을 수 없어요.',
-  invalid_until: '종료 시각이 올바르지 않아요 (1분 뒤 ~ 14일 이내).',
-  write_failed: '저장하지 못했어요 — 저장소 장애 중이라 자동 게시·답글은 이미 멈춰 있어요.',
+  invalid_until: '끝나는 때가 맞지 않아요. 지금부터 14일 안으로 골라 주세요.',
+  write_failed: '저장하지 못했어요. 저장하는 곳에 문제가 있어서 자동 글과 답글은 이미 멈춰 있어요.',
   write_failed_live:
-    '정지가 저장되지 않았어요 — 자동 게시는 아직 돌아가고 있어요. 다시 눌러 주세요.',
-  invalid_scope: '정지 범위가 올바르지 않아요.',
-  invalid_payload: '입력값이 올바르지 않아요.',
-  invalid_json: '입력값이 올바르지 않아요.',
-  validation_failed: '입력값이 규칙에 맞지 않아요.',
-  rate_limited: '요청이 너무 잦아요. 잠시 후 다시 시도해 주세요.',
-  unauthorized: '로그인이 만료됐어요. 새로고침 후 다시 로그인해 주세요.',
-  forbidden: '권한이 없어요 (어드민 전용).',
-  csrf_validation_failed: '보안 확인(CSRF)에 실패했어요. 페이지를 새로고침해 주세요.',
+    '멈춤이 저장되지 않았어요. 글은 아직 저절로 올라가고 있어요. 다시 눌러 주세요.',
+  invalid_scope: '무엇을 멈출지 맞지 않아요. 다시 골라 주세요.',
+  invalid_payload: '적은 내용이 맞지 않아요. 다시 확인해 주세요.',
+  invalid_json: '적은 내용이 맞지 않아요. 다시 확인해 주세요.',
+  validation_failed: '적은 내용이 규칙에 맞지 않아요. 다시 확인해 주세요.',
+  rate_limited: '너무 자주 눌렀어요. 잠시 뒤 다시 눌러 주세요.',
+  unauthorized: '로그인이 풀렸어요. 새 탭에서 로그인한 뒤 여기서 다시 눌러 주세요.',
+  forbidden: '권한을 확인하지 못했어요. 새 탭에서 관리자로 로그인했는지 봐 주세요.',
+  csrf_validation_failed: '보안 확인에 실패했어요. 페이지를 새로고침해 주세요.',
   missing: '요청한 항목을 찾을 수 없어요.',
   conflict: '다른 작업과 겹쳤어요. 잠시 후 다시 시도해 주세요.',
   unavailable: '서버가 지금 응답할 수 없어요. 잠시 후 다시 시도해 주세요.',
-  network: '네트워크 오류로 요청을 보내지 못했어요.',
+  network: NO_ANSWER,
   stream_lost: '연결이 끊겼어요 — 서버에서는 계속 진행될 수 있어요. 상태를 다시 확인할게요.',
 }
 
@@ -81,20 +82,71 @@ const CARD_RESULT_KO: Record<string, string> = {
   draft_not_found: '초안을 찾지 못했어요',
   locked: '다른 게시가 진행 중이라 건너뛰었어요',
   already_published: '이미 게시돼 있었어요',
+  maybe_posted: '이미 올라갔을 수 있어요. 앱에서 먼저 확인해 주세요',
   not_configured: '이 플랫폼은 연결돼 있지 않아요',
   publish_state_unreadable: '게시 기록을 읽지 못해 올리지 않았어요',
   publish_failed: '게시 중 오류가 났어요',
   'no caption': '캡션이 없어요',
+  not_english: '영어가 아닌 글자가 있어서 올리지 않았어요',
+  unsupported: '그림이 없어서 올릴 수 없어요',
+}
+
+/** 쓰레드·인스타그램이 우리 연결(토큰)을 거절한 답인지 — 다시 눌러도 같아서 새로 연결해야 한다. */
+export function isConnectionLost(raw: string): boolean {
+  return /access token|session has expired|"code"\s*:\s*190\b/i.test(raw)
+}
+
+/** 글을 올리지 못한 까닭(코드나 플랫폼이 보낸 영어 답) → 한국어. 모르면 null. */
+export function publishReasonKo(code: string | undefined | null): string | null {
+  if (!code) return null
+  if (isConnectionLost(code)) return '연결이 풀렸어요. 새로 연결해야 올라가요'
+  return CARD_RESULT_KO[code] ?? null
 }
 
 export function cardResultKo(code: string | undefined | null): string {
   if (!code) return '실패'
-  return CARD_RESULT_KO[code] ?? '게시하지 못했어요'
+  return publishReasonKo(code) ?? '게시하지 못했어요'
+}
+
+/** 올라갔는지 모르는 글에 붙이는 말 — "다시 눌러 주세요"라고 하면 두 번 올라갈 수 있다. */
+export const CHECK_FIRST = '앱에서 먼저 확인해 주세요. 확인하기 전에는 다시 누르지 마세요.'
+
+/** 올리는 도중에 끊겨서, 실패라고 왔지만 올라갔을 수도 있는 결과. */
+export function maybePosted(r: {
+  ok: boolean
+  skipped?: string
+  error?: string
+  uncertain?: boolean
+}): boolean {
+  if (r.ok || r.skipped) return false
+  return (
+    r.uncertain === true ||
+    /^publish: 5\d\d|^publish_failed$|fetch failed|network|timeout|aborted/i.test(r.error ?? '')
+  )
+}
+
+/** 금지 목록(publicTextRules 의 BANNED 이름) → 어떤 말이 걸렸는지. */
+const BANNED_WORD_KO: Record<string, string> = {
+  literally: "'literally'",
+  plot_twist: "'plot twist'",
+  heres_the_secret: '"here\'s the secret"',
+  ready_to_find_out: "'ready to find out'",
+  doom: '저주·재앙처럼 무서운 말',
+  tag_ask: '친구를 태그하라는 말',
+  quietly_like: "'quietly like'",
+  comment_ask: '댓글을 달라는 말',
+  send_this_to: '누구에게 보내라는 말',
+  save_this: '저장하라는 말',
+  we_see_you: "'we see you'",
+  we_all_seen_it: '"we\'ve all seen it"',
+  social_proof: '몇 %, 몇 명처럼 지어낼 수 있는 숫자',
+  birth_data_ask: '생일을 물어보는 말',
+  zodiac_animal_compat: '띠끼리의 궁합',
 }
 
 /** 방향 텍스트 검사 문제 코드(§12.1) → 한국어. 'banned:*' 는 접두어로 처리. */
 const DIRECTION_PROBLEM_KO: Record<string, string> = {
-  not_english: '영어로만 써 주세요 (한글·한자·가나 불가).',
+  not_english: '영어로만 써 주세요 (한글·한자·가나는 안 돼요).',
   url: '링크·도메인은 넣을 수 없어요.',
   sky_claim: '행성 위치·하우스·역행 같은 천문 주장은 넣을 수 없어요.',
   markup: '< > 기호는 쓸 수 없어요.',
@@ -110,8 +162,11 @@ const DIRECTION_PROBLEM_KO: Record<string, string> = {
 }
 
 export function directionProblemKo(code: string): string {
-  if (code.startsWith('banned:')) return `쓸 수 없는 표현이 있어요 (${code.slice(7)}).`
-  return DIRECTION_PROBLEM_KO[code] ?? code
+  if (code.startsWith('banned:')) {
+    const word = BANNED_WORD_KO[code.slice(7)]
+    return word ? `쓸 수 없는 표현이 있어요 (${word}).` : '쓸 수 없는 표현이 있어요.'
+  }
+  return DIRECTION_PROBLEM_KO[code] ?? '방향으로 쓸 수 없는 내용이 있어요. 다르게 써 주세요.'
 }
 
 const KNOWN_ERROR_CODES = new Set<string>([
@@ -260,7 +315,7 @@ export const TURN_STATUS_KO: Record<AgentTurnStatus, string> = {
   stopped: '중지됨',
   refusal: '안전 정책으로 멈춤',
   max_tokens: '길이 제한으로 멈춤',
-  max_steps: '단계 한도 도달',
+  max_steps: '한 번에 할 수 있는 만큼만 하고 멈춤',
   error: '오류로 멈춤',
 }
 
@@ -273,7 +328,7 @@ const TOOL_PROGRESS_KO: Record<AgentToolName, string> = {
   generate_drafts: '초안 새로 쓰는 중 (1~2분)',
   get_draft: '초안 살펴보는 중',
   get_insights: '성과 분석 중',
-  get_playbook: '플레이북 확인 중',
+  get_playbook: '지난 글에서 배운 점 보는 중',
   get_schedule: '게시 일정 확인 중',
   get_spend: '예산 확인 중',
   get_status: '현황 확인 중',
@@ -287,10 +342,9 @@ const TOOL_PROGRESS_KO: Record<AgentToolName, string> = {
   skip_draft: '초안 건너뛰는 중',
 }
 
-export function toolProgressKo(name: string, labelKo?: string): string {
-  const known = (TOOL_PROGRESS_KO as Record<string, string | undefined>)[name]
-  if (known) return known
-  return `${labelKo || name} 중`
+/** 모르는 도구 이름은 영어라서 화면에 내지 않는다. */
+export function toolProgressKo(name: string): string {
+  return (TOOL_PROGRESS_KO as Record<string, string | undefined>)[name] ?? '일하는 중'
 }
 
 export const THINKING_KO = '생각 중'
@@ -331,17 +385,17 @@ export function budgetReasonKo(reason: string): string {
     case 'day_2x_pace':
       return '오늘 평소의 2배를 써서 오늘은 절약 모드예요.'
     case 'day_3x_pace':
-      return '오늘 평소의 3배를 써서 오늘은 AI 호출을 쉬어요.'
+      return '오늘 평소의 3배를 써서 오늘은 AI를 쉬어요.'
     case 'month_100pct':
-      return '이번 달 예산을 다 써서 다음 달까지 AI 호출을 쉬어요.'
+      return '이번 달 예산을 다 써서 다음 달까지 AI를 쉬어요.'
     case 'kill_switch':
-      return 'AI 호출이 관리자 설정으로 꺼져 있어요.'
+      return '관리자 설정으로 AI가 꺼져 있어요.'
     case 'budget_zero':
       return '이번 달 AI 예산이 0으로 설정돼 있어요 (관리자 설정).'
     case 'no_api_key':
       return 'AI 연결 키가 없어요 (관리자 설정).'
     case 'redis_unavailable':
-      return '예산 장부를 읽지 못해 AI 호출을 멈췄어요.'
+      return '얼마를 썼는지 읽지 못해서 AI를 멈췄어요.'
     default:
       return '예산 모드가 바뀌었어요.'
   }
@@ -443,14 +497,14 @@ export function formatMdHm(iso: string | Date, timeZone: string): string {
   return `${pad2(p.month)}/${pad2(p.day)} ${pad2(p.hour)}:${pad2(p.minute)}`
 }
 
-/** "12/10 09:00 ET" */
+/** "미국 동부 12/10 09:00" */
 export function formatEt(iso: string | Date): string {
-  return `${formatMdHm(iso, ET_TZ)} ET`
+  return `미국 동부 ${formatMdHm(iso, ET_TZ)}`
 }
 
-/** "12/10 23:00 KST" */
+/** "한국 12/10 23:00" */
 export function formatKst(iso: string | Date): string {
-  return `${formatMdHm(iso, KST_TZ)} KST`
+  return `한국 ${formatMdHm(iso, KST_TZ)}`
 }
 
 /** 소셜 하루(ET) 날짜 "YYYY-MM-DD" */

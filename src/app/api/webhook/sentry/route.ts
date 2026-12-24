@@ -1,46 +1,42 @@
 // src/app/api/webhook/sentry/route.ts
 //
-// Sentry 웹훅 → GitHub 이슈 자동생성. 라벨이 붙은 이슈를 Claude Code(web)가
-// 받아 바로 고칠 수 있게 하는 "에러 자동수정" 루프의 진입점.
+// Sentry 웹훅 → 관리자 폰 알림. 사이트에 처음 보는 오류가 생기면 "새 오류가 생겼어요"만
+// 알린다(@/lib/admin/adminAlert: 하루 한 번, 밤에는 미룸). 오류 내용은 알림·우리 로그·바깥
+// 어디에도 옮기지 않는다 — Sentry 에서 본다.
 //
 // 보안: raw body 를 Client Secret 으로 HMAC 검증(skipCsrf — 머신 콜러).
-// 멱등: 같은 Sentry 이슈는 한 번만 GitHub 이슈를 만든다(Redis dedupe).
-// 게이트: 시크릿/토큰 미설정이면 조용히 비활성(200, skipped) — Sentry 재시도
-// 폭주를 막기 위해 4xx/5xx 대신 200 으로 응답.
+// 멱등: 같은 Sentry 이슈는 7일에 한 번만 센다(Redis dedupe).
+// 게이트: 시크릿 미설정이면 조용히 비활성(200, skipped). 알림이 실패해도 200 — 실패한 알림은
+// 낮에 도는 작업이 다시 보내므로 Sentry 가 재시도할 필요가 없다.
 
 import { NextRequest, NextResponse } from 'next/server'
 import { withApiMiddleware } from '@/lib/api/middleware'
 import { logger } from '@/lib/logger'
 import { recordCounter } from '@/lib/metrics/index'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
+import { raiseAdminAlert } from '@/lib/admin/adminAlert'
 import {
-  verifySentrySignature,
-  sentryClientSecret,
+  isNewSiteError,
   parseSentryIssue,
-  buildIssueBody,
+  sentryClientSecret,
+  verifySentrySignature,
 } from '@/lib/ops/sentryWebhook'
-import { createGithubIssue, isGithubAutofixConfigured } from '@/lib/ops/githubIssue'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
-// 같은 Sentry 이슈로 GitHub 이슈를 한 번만 — 7일 dedupe (재알림이 반복돼도
-// 새 이슈를 또 만들지 않는다). 처리 완료 후 마킹.
 const DEDUPE_TTL_SECONDS = 7 * 24 * 60 * 60
-const dedupeKey = (id: string) => `autofix:sentry:${id}`
+const dedupeKey = (id: string) => `site-error:${id}`
 
 export const POST = withApiMiddleware(
   async (request: NextRequest) => {
-    // 미설정이면 조용히 비활성 — Sentry 가 재시도하지 않게 200.
-    if (!sentryClientSecret() || !isGithubAutofixConfigured()) {
-      return NextResponse.json({ ok: true, skipped: 'not_configured' })
-    }
+    const skip = (skipped: string) => NextResponse.json({ ok: true, skipped })
+    if (!sentryClientSecret()) return skip('not_configured')
 
     const rawBody = await request.text()
     const signature = request.headers.get('sentry-hook-signature')
     if (!verifySentrySignature(rawBody, signature)) {
-      recordCounter('autofix.sentry.auth_error', 1)
-      // 서명 불일치는 진짜 거부 — 401.
+      recordCounter('site_error.webhook.auth_error', 1)
       return NextResponse.json({ error: 'invalid_signature' }, { status: 401 })
     }
 
@@ -51,39 +47,19 @@ export const POST = withApiMiddleware(
       return NextResponse.json({ error: 'invalid_json' }, { status: 400 })
     }
 
-    const action = String((payload as { action?: unknown })?.action ?? '')
-    const summary = parseSentryIssue(payload)
-    if (!summary) {
-      // 처리할 이슈가 없는 훅(예: 설치/검증 핑) — 정상 200.
-      return NextResponse.json({ ok: true, skipped: 'no_issue' })
-    }
+    const issue = parseSentryIssue(payload)
+    // 이슈가 없는 훅(예: 설치/검증 핑)과 새 오류가 아닌 훅(해결됨·경고) — 정상 200.
+    if (!issue) return skip('no_issue')
+    if (!isNewSiteError(issue)) return skip('not_new_error')
 
-    // 멱등 — 이미 이슈를 만들었으면 다시 만들지 않는다.
-    const key = dedupeKey(summary.dedupeId)
-    if (await cacheGet<string>(key)) {
-      return NextResponse.json({ ok: true, skipped: 'duplicate' })
-    }
+    const key = dedupeKey(issue.id)
+    if (await cacheGet<string>(key)) return skip('duplicate')
 
-    try {
-      const issue = await createGithubIssue({
-        title: `[Sentry] ${summary.title}`,
-        body: buildIssueBody(summary, action),
-      })
-      // 만든 직후(또는 미설정 null) dedupe 마킹 — 같은 이슈 재진입 차단.
-      await cacheSet(key, issue ? String(issue.number) : 'skipped', DEDUPE_TTL_SECONDS)
-      recordCounter('autofix.sentry.issue_created', 1, { level: summary.level })
-      logger.info('[autofix/sentry] processed', {
-        dedupeId: summary.dedupeId,
-        issue: issue?.number,
-      })
-      return NextResponse.json({ ok: true, issue: issue?.htmlUrl ?? null })
-    } catch (error) {
-      // GitHub 생성 실패는 throw → Sentry 가 재시도하도록 5xx. dedupe 는
-      // 마킹하지 않아(위 try 안에서만 마킹) 재시도 때 다시 시도된다.
-      logger.error('[autofix/sentry] github issue creation failed', { error })
-      recordCounter('autofix.sentry.issue_error', 1)
-      return NextResponse.json({ error: 'issue_create_failed' }, { status: 502 })
-    }
+    recordCounter('site_error.new', 1, { level: issue.level })
+    logger.warn('[webhook/sentry] new site error', { sentryIssue: issue.id, level: issue.level })
+    const alert = await raiseAdminAlert('site_error')
+    await cacheSet(key, '1', DEDUPE_TTL_SECONDS)
+    return NextResponse.json({ ok: true, alert })
   },
   { route: 'webhook/sentry', skipCsrf: true }
 )

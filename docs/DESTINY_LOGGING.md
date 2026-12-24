@@ -89,6 +89,9 @@ The only persisted per-request log is the anonymous visit beacon:
 
 It stores a daily-rotating salted visitor hash (no raw IP/UA), pathname,
 referrer host, login flag, optional `userId`, coarse country, and device class.
+Robots, test browsers, devices marked with the cookie `dp_no_count=1` and signed-in
+admins are not stored (`src/lib/analytics/countedVisitor.ts`, same rule for the step
+beacons `/api/track/event` and `/api/track/funnel`).
 Writes are best-effort (DB failure is swallowed and returns `200`). Admin funnel
 and visitor dashboards read from this table
 (`src/app/api/admin/metrics/funnel/route.ts`, `src/app/api/admin/visitors/route.ts`).

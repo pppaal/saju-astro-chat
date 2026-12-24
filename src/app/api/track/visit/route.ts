@@ -7,7 +7,8 @@
  * 페이지 전환마다 호출한다. visitorId 는 "일별 회전 해시"
  * (sha256(UTC날짜 + ip + userAgent + salt)) — 원본 IP/UA 를 저장하지 않고
  * 같은 날 같은 방문자만 묶을 수 있어 개인 식별 불가 + 쿠키 불필요.
- * 동의 배너와 무관한 익명 집계.
+ * 동의 배너와 무관한 익명 집계. 로봇·테스트 브라우저, 방문 수에서 뺀 기기, 로그인한 관리자는
+ * 세지 않는다(analytics/countedVisitor).
  *
  * 출처: 링크 꼬리표(utm_source/medium/campaign — 허용 문자만·최대 64자, analytics/utm.ts)
  * 와 소셜 앱 인앱 브라우저 표시(inApp: instagram/threads/facebook/none — UA 토큰,
@@ -30,6 +31,7 @@ import { logger } from '@/lib/logger'
 import { sanitizeUtmFields, type UtmFields } from '@/lib/analytics/utm'
 import { detectSocialInApp, type SocialInAppFlag } from '@/lib/auth/detectInAppBrowser'
 import { isMissingColumnError } from '@/lib/admin/visitSourceBreakdown'
+import { isCountedVisitor } from '@/lib/analytics/countedVisitor'
 import { dailyVisitorHash } from '@/lib/analytics/visitorHash'
 
 export const dynamic = 'force-dynamic'
@@ -70,7 +72,6 @@ function createPageView(data: PageViewBase | (PageViewBase & PageViewSource)): P
 
 function coarseDevice(ua: string): string {
   const s = ua.toLowerCase()
-  if (/bot|crawl|spider|slurp|bingpreview|facebookexternalhit/.test(s)) return 'bot'
   if (/ipad|tablet|kindle|playbook/.test(s)) return 'tablet'
   if (/mobi|iphone|android.*mobile|phone/.test(s)) return 'mobile'
   return 'desktop'
@@ -108,10 +109,12 @@ export const POST = withApiMiddleware(
       const path = sanitizePath(body.path)
       if (!path) return apiSuccess({ skipped: true } as Record<string, unknown>)
 
+      if (!(await isCountedVisitor(req, context))) {
+        return apiSuccess({ skipped: true } as Record<string, unknown>)
+      }
+
       const ua = req.headers.get('user-agent') || ''
       const device = coarseDevice(ua)
-      if (device === 'bot') return apiSuccess({ skipped: true } as Record<string, unknown>)
-
       const visitorId = dailyVisitorHash(context.ip || 'unknown', ua)
       const country = req.headers.get('x-vercel-ip-country') || null
       const selfHost = (() => {

@@ -27,7 +27,7 @@ function ToolChip({ item }: { item: Extract<AgentViewItem, { kind: 'tool' }> }) 
       <span
         className={`inline-flex max-w-full flex-wrap items-center gap-x-1 rounded-lg border px-2 py-1 text-[11px] ${state.style}`}
       >
-        <span className="font-semibold">{item.labelKo || item.name}</span>
+        <span className="font-semibold">{item.labelKo || '하는 일'}</span>
         {item.summaryKo ? <span className="break-words opacity-90">· {item.summaryKo}</span> : null}
         {!item.ok && item.errorCode && !item.summaryKo ? (
           <span className="opacity-90">· 처리하지 못했어요</span>
@@ -85,7 +85,7 @@ export default function ChatThread({
                     onAction={onAction}
                   />
                 ) : (
-                  <p className="rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-500">
+                  <p className="rounded-lg bg-stone-100 px-3 py-2 text-base text-stone-600">
                     게시 확인 카드를 불러오지 못했어요 (만료됐거나 정리됨).
                   </p>
                 )}
@@ -95,8 +95,8 @@ export default function ChatThread({
           case 'notice':
             return (
               <li key={item.id}>
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  {item.messageKo || NOTICE_KO[item.code] || item.code}
+                <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-base text-amber-900">
+                  {item.messageKo || NOTICE_KO[item.code] || '대화가 잠깐 멈췄어요.'}
                 </p>
               </li>
             )
@@ -105,8 +105,8 @@ export default function ChatThread({
               <li key={item.id} className="flex items-center gap-2 text-[11px] text-stone-400">
                 <span className="h-px flex-1 bg-stone-200" />
                 <span>
-                  {TURN_STATUS_KO[item.status] ?? item.status} · {item.steps}단계 ·{' '}
-                  {smallUsd(item.usd)} · {formatKst(item.at)}
+                  {TURN_STATUS_KO[item.status] ?? '끝'} · {item.steps}단계 · {smallUsd(item.usd)} ·{' '}
+                  {formatKst(item.at)}
                 </span>
                 <span className="h-px flex-1 bg-stone-200" />
               </li>

@@ -4,7 +4,8 @@
  * GET /api/admin/webhook-events?days=N
  *
  * Stripe 웹훅 처리 로그(StripeEventLog)를 모니터링한다. 결제 실패·웹훅 에러를
- * 한눈에 보기 위함. 성공률, 타입별 집계, 최근 실패 목록을 반환한다.
+ * 한눈에 보기 위함. 성공률(기간 안에 이벤트가 없으면 null), 타입별 집계, 최근 실패
+ * 목록을 반환한다.
  *
  * 읽기 전용 분류(@/lib/admin/stripeEvents):
  *   - 처리 대상 타입만으로 성공률(handledSuccessRate)을 따로 계산 — 처리하지 않는
@@ -178,7 +179,9 @@ export const GET = withApiMiddleware(
         typeMap.set(row.type, cur)
       }
 
-      const rate = (ok: number, all: number) => (all > 0 ? Math.round((ok / all) * 1000) / 10 : 100)
+      // 셀 이벤트가 없으면 null — 아직 비율이 없다. 100 은 "다 잘 됐다"는 말이라 쓰면 안 된다.
+      const rate = (ok: number, all: number) =>
+        all > 0 ? Math.round((ok / all) * 1000) / 10 : null
       let handledTotal = 0
       let handledFailed = 0
       let ignored = 0

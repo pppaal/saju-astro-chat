@@ -66,9 +66,7 @@ describe('ReconcileClient', () => {
     render(<ReconcileClient />)
     typeQuery('ab')
     fireEvent.click(screen.getByRole('button', { name: '점검 (확인만)' }))
-    expect(
-      screen.getByText('결제 ID(pi_… / cs_… / ch_…) 또는 이메일을 입력하세요')
-    ).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('이메일을 넣어 주세요')
     expect(mockFetch).not.toHaveBeenCalled()
   })
 
@@ -100,7 +98,7 @@ describe('ReconcileClient', () => {
     fireEvent.click(screen.getByRole('button', { name: '점검 (확인만)' }))
 
     await waitFor(() =>
-      expect(screen.getByText(/해당하는 Stripe 결제 세션을 찾지 못했습니다/)).toBeInTheDocument()
+      expect(screen.getByText(/Stripe에서 이 결제를 찾지 못했어요/)).toBeInTheDocument()
     )
   })
 
@@ -113,13 +111,33 @@ describe('ReconcileClient', () => {
     await waitFor(() => expect(screen.getByText('점검 실패')).toBeInTheDocument())
   })
 
-  it('shows an error banner when fetch rejects', async () => {
+  it('says plainly that no answer came, and keeps what was typed', async () => {
     render(<ReconcileClient />)
     typeQuery('pi_123')
     mockFetch.mockRejectedValueOnce(new Error('reconcile boom'))
     fireEvent.click(screen.getByRole('button', { name: '점검 (확인만)' }))
 
-    await waitFor(() => expect(screen.getByText('reconcile boom')).toBeInTheDocument())
+    expect(await screen.findByRole('alert')).toHaveTextContent('인터넷 연결이 끊겼거나')
+    expect(screen.queryByText(/boom/)).toBeNull()
+    expect(screen.getByDisplayValue('pi_123')).toBeInTheDocument()
+  })
+
+  it('does not print English notes or statuses of the server', async () => {
+    render(<ReconcileClient />)
+    typeQuery('pi_123')
+    fetchOnce({
+      data: {
+        ...RESULT,
+        results: [
+          { sessionId: 'cs_1', status: 'ok', detail: 'already credited (P2002)' },
+          { sessionId: 'cs_2', status: 'some_new_status', detail: 'grant failed' },
+        ],
+      },
+    })
+    fireEvent.click(screen.getByRole('button', { name: '점검 (확인만)' }))
+    await waitFor(() => expect(screen.getByText('정상(이미 반영됨)')).toBeInTheDocument())
+    expect(screen.getByText('확인 필요')).toBeInTheDocument()
+    expect(screen.queryByText(/P2002|grant failed|some_new_status/)).toBeNull()
   })
 
   async function dryRunWithMissing() {
@@ -151,6 +169,17 @@ describe('ReconcileClient', () => {
     await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2))
     expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({ query: 'pi_123', apply: true })
     await waitFor(() => expect(screen.getByText(/복구 실행/)).toBeInTheDocument())
+  })
+
+  it('asks to check again when the recovery got no answer', async () => {
+    window.confirm = vi.fn(() => true)
+    render(<ReconcileClient />)
+    await dryRunWithMissing()
+    mockFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    fireEvent.click(screen.getByRole('button', { name: '복구 (크레딧 지급)' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('크레딧이 이미 들어갔을 수 있어요')
+    expect(alert).toHaveTextContent('‘점검’을 다시 눌러')
   })
 
   it('does not fetch when the apply confirmation is cancelled', async () => {

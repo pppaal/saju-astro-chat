@@ -38,8 +38,8 @@ describe('redactSecrets', () => {
   })
 
   it('이메일(PII)을 가린다', () => {
-    const out = redactSecrets('user pjyrhee@gmail.com not found')
-    expect(out).not.toContain('pjyrhee@gmail.com')
+    const out = redactSecrets('user user@example.test not found')
+    expect(out).not.toContain('user@example.test')
     expect(out).toContain('[REDACTED]')
   })
 

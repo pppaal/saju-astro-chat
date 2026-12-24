@@ -6,6 +6,7 @@
 
 import { randomUUID } from 'node:crypto'
 import type { SocialBudget } from '@/lib/social/spend'
+import type { SocialDraftStatus } from '@/lib/social/types'
 import {
   AGENT_TOOL_LABEL_KO,
   type AgentBudgetView,
@@ -14,6 +15,8 @@ import {
   type AgentToolName,
   type AgentViewItem,
 } from './contract'
+import { REASON_KO } from './reasons'
+import type { AgentToolInput } from './tools'
 
 export const VIEW_ITEMS_MAX = 400
 export const ET_TIME_ZONE = 'America/New_York'
@@ -132,22 +135,23 @@ export const ERROR_KO: Record<AgentErrorCode, string> = {
     '이번 달 AI 예산을 거의 다 써서 AI 비서는 쉬는 중이에요. 일시정지·방향 버튼은 그대로 써요.',
   agent_daily_cap: '오늘 AI 비서 한도를 다 썼어요. 한국 시간 오전 9시에 다시 풀려요.',
   agent_monthly_cap: '이번 달 AI 비서 한도를 다 썼어요. 다음 달에 다시 풀려요.',
-  budget: '이번 달 AI 예산이 이 호출을 허락하지 않았어요. 잠시 뒤 다시 시도해 주세요.',
-  claude_unavailable: 'AI 를 지금 쓸 수 없어요 (관리자 설정 확인).',
-  claude_error: 'AI 호출이 실패했어요. 잠시 뒤 다시 말씀해 주세요.',
-  redis_unavailable: '저장소에 닿지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+  budget: '이번 달 AI 예산이 모자라서 AI에게 묻지 않았어요.',
+  claude_unavailable: 'AI에 연결할 수 없어요 (관리자 설정 확인).',
+  claude_error: 'AI가 답하지 않았어요. 잠시 뒤 다시 말씀해 주세요.',
+  redis_unavailable: '저장하는 곳이 잠깐 답하지 않았어요. 잠시 뒤 다시 시도해 주세요.',
   busy: '다른 창에서 진행 중이에요. 끝나면 자동으로 새로고침해요.',
   conversation_closed: '이 대화는 읽기 전용이에요. 새 대화를 시작해 주세요.',
   duplicate: '같은 메시지를 이미 받았어요.',
   not_found: '대화를 찾지 못했어요.',
   nothing_to_continue: '이어서 할 작업이 없어요.',
   conversation_too_large:
-    '이 대화가 길어져서 한 번 부르는 데 드는 예약 금액이 오늘 남은 AI 비서 예산보다 커요. 새 대화를 시작해 주세요.',
+    '대화가 길어져서 한 번 묻는 데 드는 돈이 오늘 남은 AI 비서 예산보다 커요. 새 대화를 시작해 주세요.',
   internal: '서버 오류로 멈췄어요. 다시 말씀해 주세요.',
 }
 
+/** 모르는 이름은 화면에 내지 않는다 — AI가 없는 도구를 부르면 그 영어 이름이 그대로 보였다. */
 export function toolLabelKo(name: string): string {
-  return (AGENT_TOOL_LABEL_KO as Record<string, string>)[name] ?? name
+  return (AGENT_TOOL_LABEL_KO as Record<string, string>)[name] ?? '알 수 없는 일'
 }
 
 const CATEGORY_KO: Record<string, string> = {
@@ -173,6 +177,60 @@ export function scopeKo(s: string): string {
 }
 export function platformKo(p: string): string {
   return p === 'threads' ? '쓰레드' : p === 'instagram' ? '인스타그램' : p
+}
+
+const BUDGET_MODE_KO: Record<SocialBudget['mode'], string> = {
+  full: '정상',
+  lean: '절약 중',
+  off: '쉬는 중',
+}
+export function budgetModeKo(mode: SocialBudget['mode']): string {
+  return BUDGET_MODE_KO[mode]
+}
+
+const DRAFT_STATUS_KO: Record<SocialDraftStatus, string> = {
+  pending: '검토 대기',
+  approved: '승인됨',
+  rejected: '건너뜀',
+  published: '올라감',
+}
+export function draftStatusKo(status: SocialDraftStatus): string {
+  return DRAFT_STATUS_KO[status]
+}
+
+/** 초안 수정에서 바뀐 칸(editDraft 의 DraftEditField) → 화면 이름. */
+const DRAFT_FIELD_KO: Record<string, string> = {
+  hook: '첫 문장',
+  threads_caption: '쓰레드 글',
+  threads_hashtags: '쓰레드 태그',
+  instagram_caption: '인스타그램 글',
+  instagram_hashtags: '인스타그램 태그',
+}
+export function draftFieldsKo(fields: readonly string[]): string {
+  return fields.map((f) => DRAFT_FIELD_KO[f] ?? '글').join('·')
+}
+
+/** 성과를 줄 세운 기준(INSIGHT_METRIC_ENUM) → '조회 1,200' 처럼 붙일 말. */
+type InsightMetric = AgentToolInput<'get_insights'>['metric']
+const METRIC_KO: Record<InsightMetric, string> = {
+  views: '조회',
+  reach: '본 사람',
+  likes: '좋아요',
+  replies: '답글',
+  reposts: '리포스트',
+  saves: '저장',
+  likes_per_1k: '1천 명당 좋아요',
+  shares_per_1k: '1천 명당 공유',
+}
+export function metricKo(metric: InsightMetric): string {
+  return METRIC_KO[metric]
+}
+
+/** 글을 만들지 못한 까닭들 → 한 줄. 같은 까닭은 한 번만. */
+export function reasonsKo(codes: readonly string[]): string {
+  return [...new Set(codes.map((c) => REASON_KO[c] ?? 'AI가 쓸 만한 글을 내지 못했어요'))].join(
+    ', '
+  )
 }
 
 // ---------------------------------------------------------------------------
@@ -233,22 +291,34 @@ export function toolInputSummary(name: string, input: unknown): Record<string, S
 
 const PROBLEM_KO: Record<string, string> = {
   url: '링크',
-  too_long: '너무 김',
-  empty: '비어 있음',
-  not_english: '영어 아님',
-  sky_claim: '행성 위치 주장',
+  too_long: '너무 긴 글',
+  empty: '빈칸',
+  not_english: '영어가 아닌 글자',
+  sky_claim: '별의 위치를 단정하는 말',
   markup: '< > 기호',
-  personal_prediction: '개인 예언',
-  off_platform_contact: '밖으로 연락 유도',
-  meta_instruction: '운영 지시 문구',
-  focus_invalid: '카테고리 오류',
-  focus_too_many: '카테고리 3개 초과',
-  invalid_until: '기한 오류',
+  personal_prediction: '앞날을 단정하는 말',
+  off_platform_contact: '밖에서 연락하자는 말',
+  meta_instruction: '올리기나 멈추기를 시키는 말',
+  focus_invalid: '없는 주제',
+  focus_too_many: '3개를 넘는 주제',
+  invalid_until: '맞지 않는 끝나는 때',
+  no_platform_text: '빈 글',
+  hook_missing: '빈 첫 문장',
+  hook_too_long: '너무 긴 첫 문장',
+  hook_incomplete: '덜 끝난 첫 문장',
+  ig_caption_missing: '빈 인스타그램 글',
+  threads_caption_missing: '빈 쓰레드 글',
+  threads_too_long: '너무 긴 쓰레드 글',
+  url_in_body: '링크',
+  ig_hashtag_count: '인스타그램 태그 수',
+  ig_missing_brand_tag: '빠진 태그',
+  ig_missing_tarot_tag: '빠진 태그',
+  threads_hashtag_count: '쓰레드 태그 수',
 }
 
 function problemKo(p: string): string {
-  if (p.startsWith('banned:')) return '금지 표현'
-  return PROBLEM_KO[p] ?? '규칙 위반'
+  if (/^(banned|unsafe):/.test(p)) return '쓰지 않기로 한 말'
+  return PROBLEM_KO[p] ?? '규칙에 맞지 않는 말'
 }
 
 /** 실패한 도구의 한국어 요약(코드 없이). problems 가 있으면 쉬운 말로 나열. */
@@ -259,52 +329,7 @@ export function toolErrorSummaryKo(code: string, details?: Record<string, unknow
   if (problems.length > 0) {
     return `검사에 걸렸어요: ${[...new Set(problems.slice(0, 6).map(problemKo))].join(', ')}`
   }
-  const KO: Record<string, string> = {
-    invalid_input: '입력 형식이 맞지 않아요',
-    unknown_tool: '알 수 없는 도구',
-    internal: '서버 오류',
-    not_executed: '실행 안 됨 (새 메시지가 먼저 왔어요)',
-    interrupted: '중단됨 (결과 불명)',
-    too_many_calls: '한 단계 도구 상한(8개) 초과',
-    not_found: '초안을 찾지 못했어요',
-    published: '이미 게시된 초안',
-    drafts_paused: '초안 생성이 일시정지 중',
-    budget_off: '예산 off 모드',
-    extra_cap: '오늘 추가 초안 상한 도달',
-    busy: '초안 작업이 이미 진행 중',
-    redis_unavailable: '저장소 오류',
-    invalid_until: '기한이 범위를 벗어나요',
-    write_failed: '저장 실패',
-    hook_locked_by_visual: '캐러셀·릴스가 있어 후크는 못 바꿔요',
-    deadline: '시간이 모자라 [이어서 진행] 때 다시 실행해요',
-    nothing_to_change: '바꿀 내용이 없어요',
-    not_skipped: '건너뛴 초안이 아니에요',
-    untrusted_text_copy: '댓글 문구를 옮겨 쓰려 해서 거절했어요',
-    untrusted_check_unavailable: '댓글 목록을 읽지 못해 공개 글 변경을 멈췄어요',
-    untrusted_context: '댓글을 읽은 대화라 막았어요 — 새 대화에서 요청해 주세요',
-    button_pause: '버튼으로 건 정지는 패널의 [재개]로만 풀 수 있어요',
-    admin_skipped: '어드민이 건너뛴 초안이라 소셜 페이지에서만 되살릴 수 있어요',
-    publish_in_progress: '이 초안은 지금 게시 중이라 바꾸지 않았어요',
-    state_unreadable: '정지 상태를 읽지 못했어요',
-    invalid_note: '초안 메모가 규칙에 맞지 않아요',
-    generation_failed: '초안을 만들지 못했어요',
-    invalid_date: '날짜가 범위를 벗어나요',
-    card_limit: '대기 중인 카드가 너무 많아요',
-    not_configured: '플랫폼 연결 안 됨',
-    already_published: '이미 게시됨',
-    publish_uncertain: '이전 게시 결과 불명',
-    no_caption: '캡션 없음',
-    draft_skipped: '건너뛴 초안',
-    helpers_off: '초안 도우미가 꺼져 있어요 (SOCIAL_AGENT_HELPERS)',
-    helper_cap: '오늘 초안 도우미 한도 도달',
-    sensitive_post: '위기·자해 신호가 있는 글이라 댓글 초안을 만들지 않았어요',
-    post_too_short: '글 내용을 더 붙여 넣어 주세요',
-    no_options: '규칙을 통과한 댓글 안이 없어요',
-    invalid_dm: 'DM 초안이 검사를 통과하지 못했어요',
-    llm_unavailable: 'AI 예산·설정 때문에 지금은 못 써요',
-    llm_failed: 'AI 호출 실패',
-  }
-  return KO[code] ?? '처리하지 못했어요'
+  return REASON_KO[code] ?? '하지 못했어요'
 }
 
 // ---------------------------------------------------------------------------

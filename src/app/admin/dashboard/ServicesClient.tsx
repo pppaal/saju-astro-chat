@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { EmptyBox, FailedBox, LoadingBox, useAdminLoad } from '../LoadState'
 
 // 상세지표 — 서비스 3개(사주·궁합·타로) 중심. 서비스별 소비 크레딧·이용 건수·
 // 일별/시간대 추이·타로 스프레드 분포를 /api/admin/usage 에서 가져온다.
@@ -45,41 +46,33 @@ function fmt(n: number | undefined | null): string {
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-500">
+    <h2 className="mb-3 text-base font-semibold uppercase tracking-wide text-stone-500">
       {children}
     </h2>
   )
 }
 
 export default function ServicesClient() {
-  const [usage, setUsage] = useState<Usage | null>(null)
   const [days, setDays] = useState(30)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/admin/usage?days=${days}`, { cache: 'no-store' })
-      const json = await res.json()
-      if (!res.ok)
-        throw new Error(json?.error?.message || json?.error || `사용량 HTTP ${res.status}`)
-      setUsage((json?.data || json) as Usage)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '알 수 없는 오류')
-    } finally {
-      setLoading(false)
-    }
-  }, [days])
-
-  useEffect(() => {
-    load()
-  }, [load])
+  const {
+    data: usage,
+    stale,
+    loading,
+    error,
+    reload,
+  } = useAdminLoad<Usage>(
+    `/api/admin/usage?days=${days}`,
+    (d) => Array.isArray(d.services) && Array.isArray(d.daily) && Array.isArray(d.hourly)
+  )
 
   const buckets = usage ? bucketServices(usage.services) : null
   const credits = usage?.creditsByService ?? null
   const creditTotal = credits ? credits.saju.net + credits.compat.net + credits.tarot.net : 0
+  // 상담·타로를 아무도 안 썼고 크레딧도 안 줄었으면 0 만 늘어놓지 않고 그렇게 말한다.
+  const nobodyUsed =
+    !!usage &&
+    usage.services.every((s) => s.count === 0) &&
+    (!credits || Object.values(credits).every((c) => c.consumed === 0 && c.refunded === 0))
   const maxHour = usage ? Math.max(1, ...usage.hourly.map((h) => h.total)) : 1
   const maxDay = usage ? Math.max(1, ...usage.daily.map((d) => d.total)) : 1
 
@@ -107,7 +100,7 @@ export default function ServicesClient() {
             ))}
           </div>
           <button
-            onClick={load}
+            onClick={reload}
             disabled={loading}
             className="rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
           >
@@ -117,15 +110,24 @@ export default function ServicesClient() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </div>
+        <FailedBox
+          what="이용 기록을"
+          reason={error}
+          onRetry={reload}
+          retrying={loading}
+          hasOlder={!!usage}
+        />
       )}
 
-      {loading && !usage ? (
-        <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
-          불러오는 중…
-        </div>
+      {!usage || stale ? (
+        error ? null : (
+          <LoadingBox />
+        )
+      ) : nobodyUsed ? (
+        <EmptyBox>
+          <p className="font-semibold text-stone-800">이 기간에는 아직 이용 기록이 없어요.</p>
+          <p className="mt-2">누가 사주·궁합 상담이나 타로를 쓰면 여기에 보여요.</p>
+        </EmptyBox>
       ) : (
         <>
           {/* 서비스별 소비 크레딧(원장) · 이용 건수(세션·리딩) */}
@@ -162,12 +164,12 @@ export default function ServicesClient() {
                   )
                 })}
               </div>
-              <p className="mt-2 text-[12px] text-stone-400">
-                크레딧 = 크레딧 원장의 소비 − 서비스 오류로 돌려준 크레딧(순소비). 사주·궁합 상담은
-                대화 1턴마다 차감되므로 세션 수와 크레딧이 다릅니다. 매출(금액)은
-                &lsquo;매출·크레딧&rsquo; 화면을 보세요.
+              <p className="mt-2 text-base leading-relaxed text-stone-600">
+                크레딧은 고객이 정말 쓴 만큼이에요. 우리 오류로 돌려준 크레딧은 뺐어요. 사주·궁합
+                상담은 말을 한 번 주고받을 때마다 크레딧이 줄어서, 상담 수와 크레딧 수가 달라요.
+                매출은 &lsquo;매출·크레딧&rsquo; 화면에서 봐 주세요.
                 {credits && credits.other.net > 0
-                  ? ` 서비스 경로가 기록되지 않은 소비 ${fmt(credits.other.net)}크레딧은 제외.`
+                  ? ` 어디에 썼는지 적혀 있지 않은 ${fmt(credits.other.net)}크레딧은 넣지 않았어요.`
                   : ''}
               </p>
             </section>
@@ -201,7 +203,7 @@ export default function ServicesClient() {
           {/* 시간대별 사용 */}
           {usage && usage.hourly.some((h) => h.total > 0) && (
             <section className="mb-8">
-              <SectionTitle>시간대별 사용 (KST 0–23시)</SectionTitle>
+              <SectionTitle>시간대별 사용 (한국 시간 0–23시)</SectionTitle>
               <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
                 <div className="flex h-32 items-end gap-1">
                   {usage.hourly.map((h) => (
@@ -230,7 +232,9 @@ export default function ServicesClient() {
               <SectionTitle>타로 스프레드별 이용 (최근 {days}일)</SectionTitle>
               <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white">
                 {(usage.tarotSpreads ?? []).length === 0 ? (
-                  <p className="py-6 text-center text-sm text-stone-400">데이터 없음</p>
+                  <p className="px-4 py-6 text-center text-base text-stone-600">
+                    이 기간에는 타로를 본 사람이 없어요.
+                  </p>
                 ) : (
                   usage.tarotSpreads.slice(0, 12).map((sp) => (
                     <div
@@ -245,9 +249,8 @@ export default function ServicesClient() {
                   ))
                 )}
               </div>
-              <p className="mt-2 text-[12px] text-stone-400">
-                고객이 쓴 타로 질문 원문은 개인적인 내용(다른 사람 이름 포함)이라 집계 화면에
-                표시하지 않습니다.
+              <p className="mt-2 text-base leading-relaxed text-stone-600">
+                고객이 타로에 물은 말은 개인적인 이야기라서 여기에 보여 주지 않아요.
               </p>
             </section>
           )}

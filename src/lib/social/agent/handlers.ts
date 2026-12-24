@@ -64,7 +64,6 @@ import { OFF_PLATFORM_CONTACT_RE } from '@/lib/social/publicTextRules'
 import { autoPublishLocales, configuredPlatforms } from '@/lib/social/publish'
 import { markerMapKey, readPublishMarkers } from '@/lib/social/publish/marker'
 import { listFlaggedComments } from '@/lib/social/replies'
-import { flagExcerpt } from '@/lib/social/replies/classify'
 import {
   duePublishCount,
   draftVisualKind,
@@ -96,11 +95,16 @@ import { applyDraftEdit } from './editDraft'
 import { draftCreatorOutreach, draftHumanComments } from './ownerDrafts'
 import { AUDITED_TOOLS, type AgentToolInput } from './tools'
 import {
-  categoryKo,
-  ET_TIME_ZONE,
   adminTimeZone,
+  budgetModeKo,
+  categoryKo,
+  draftFieldsKo,
+  draftStatusKo,
+  ET_TIME_ZONE,
   longZoned,
+  metricKo,
   platformKo,
+  reasonsKo,
   scopeKo,
   shortEtAdmin,
   toolErrorSummaryKo,
@@ -292,7 +296,6 @@ function untrustedContextRefusal(): ToolHandlerResult {
     code: 'untrusted_context',
     message:
       'This conversation has read flagged comments (untrusted text), so changes to public text, skipped drafts and pauses are disabled in it. Tell the admin to ask for this in a new conversation, or to use the admin pages.',
-    summaryKo: '댓글을 읽은 대화라 막았어요 — 새 대화에서 요청해 주세요',
   }
 }
 
@@ -322,7 +325,7 @@ async function publishInProgressRefusal(draftId: string): Promise<ToolHandlerRes
 
 function pauseFlagAudit(f: PauseFlag | null | undefined): Record<string, unknown> | null {
   if (!f) return null
-  return { scope: f.scope, until: f.until, via: f.via, origin: pauseOrigin(f), setBy: f.setBy }
+  return { scope: f.scope, until: f.until, via: f.via, origin: pauseOrigin(f) }
 }
 
 // ---------------------------------------------------------------------------
@@ -496,7 +499,7 @@ const getSpend: Handler<'get_spend'> = async (_input, ctx) => {
   return {
     ok: true,
     data: budgetData(b),
-    summaryKo: `이번 달 $${round2(b.spentUsd).toFixed(2)} / $${round2(b.budgetUsd).toFixed(0)} · ${b.mode} · 에이전트 오늘 $${round2(b.agent.todayUsd).toFixed(2)} / $${round2(b.agent.dailyCapUsd).toFixed(0)}`,
+    summaryKo: `이번 달 $${round2(b.spentUsd).toFixed(2)} / $${round2(b.budgetUsd).toFixed(0)} · ${budgetModeKo(b.mode)} · AI 비서 오늘 $${round2(b.agent.todayUsd).toFixed(2)} / $${round2(b.agent.dailyCapUsd).toFixed(0)}`,
   }
 }
 
@@ -625,7 +628,7 @@ const getDraft: Handler<'get_draft'> = async (input, ctx) => {
   return {
     ok: true,
     data,
-    summaryKo: `초안 ${d.id} (${categoryKo(draftCategory(d))} · ${d.status})`,
+    summaryKo: `초안 ${d.id.slice(0, 8)} (${categoryKo(draftCategory(d))} · ${draftStatusKo(d.status)})`,
   }
 }
 
@@ -727,8 +730,8 @@ const getInsights: Handler<'get_insights'> = async (input, ctx) => {
   }
   const top = best[0]
   const summaryKo = top
-    ? `최근 ${input.days}일 ${rows.length}개 게시물 · 1위 ${categoryKo(top.category)} ${metric} ${val(top)}`
-    : `최근 ${input.days}일 지표 있는 게시물 없음`
+    ? `최근 ${input.days}일 글 ${rows.length}개 · 1위 ${categoryKo(top.category)} (${metricKo(metric)} ${val(top)})`
+    : `최근 ${input.days}일에는 숫자가 들어온 글이 없어요`
   return { ok: true, data, summaryKo }
 }
 
@@ -745,8 +748,8 @@ const getPlaybookTool: Handler<'get_playbook'> = async () => {
     ok: true,
     data,
     summaryKo: pb
-      ? `플레이북 ${pb.bullets.length}줄 (${pb.basedOnPosts}개 게시물 기준)`
-      : '플레이북 없음',
+      ? `지난 글에서 배운 점 ${pb.bullets.length}가지 (글 ${pb.basedOnPosts}개를 보고 만들었어요)`
+      : '지난 글에서 배운 점이 아직 없어요',
   }
 }
 
@@ -845,7 +848,7 @@ const boostPickTool: Handler<'boost_pick'> = async (input, ctx) => {
       },
       note: 'Recommendation only. Nothing was boosted and no money was spent; the owner decides and runs it in Meta Ads Manager.',
     },
-    summaryKo: `광고 후보: ${res.pick.date} ${categoryKo(res.pick.category)} · 도달 1천당 공유 ${res.pick.sharesPer1k}`,
+    summaryKo: `광고 후보: ${res.pick.date} ${categoryKo(res.pick.category)} · 본 사람 1천 명당 공유 ${res.pick.sharesPer1k}`,
   }
 }
 
@@ -864,13 +867,7 @@ const HELPER_OWNER_NOTES_KO = {
   ],
 }
 
-/** 감사용 남의 글 요약 — 날짜·숫자를 가린 발췌(≤ 160자)와 길이만. 원문은 남기지 않는다. */
-function postExcerptForAudit(text: string): { excerpt: string; chars: number } {
-  return { excerpt: flagExcerpt(text), chars: text.trim().length }
-}
-
 const draftHumanCommentsTool: Handler<'draft_human_comments'> = async (input, ctx) => {
-  const post = postExcerptForAudit(input.post_text)
   const res = await draftHumanComments(
     { platform: input.platform, postText: input.post_text },
     { now: nowOf(ctx), deadlineMs: ctx.deadlineMs - AGENT_MIN_STEP_WINDOW_MS }
@@ -881,7 +878,7 @@ const draftHumanCommentsTool: Handler<'draft_human_comments'> = async (input, ct
       code: res.code,
       message: res.message,
       details: { usd: round4(res.usd), ...(res.detail ? { detail: res.detail } : {}) },
-      audit: { post, usd: round4(res.usd), detail: res.detail ?? null },
+      audit: { usd: round4(res.usd), detail: res.detail ?? null },
     }
   }
   return {
@@ -895,7 +892,7 @@ const draftHumanCommentsTool: Handler<'draft_human_comments'> = async (input, ct
       owner_notes_ko: HELPER_OWNER_NOTES_KO.comments,
     },
     summaryKo: `댓글 초안 ${res.comments.length}개 (${platformKo(input.platform)} · 직접 올리기용) · $${round2(res.usd).toFixed(2)}`,
-    audit: { post, comments: res.comments, rejected: res.rejected, usd: round4(res.usd) },
+    audit: { comments: res.comments.length, rejected: res.rejected, usd: round4(res.usd) },
   }
 }
 
@@ -930,7 +927,6 @@ const draftCreatorOutreachTool: Handler<'draft_creator_outreach'> = async (input
       handle,
       niche: input.niche,
       freeCredits: input.free_credits,
-      dm: res.dm,
       usd: round4(res.usd),
     },
   }
@@ -996,26 +992,15 @@ const editDraft: Handler<'edit_draft'> = async (input, ctx) => {
     threads: { caption: th?.caption ?? '', hashtags: th?.hashtags ?? [] },
     instagram: { caption: ig?.caption ?? '', hashtags: ig?.hashtags ?? [] },
   }
-  const bth = res.before.variants.find((v) => v.platform === 'threads')
-  const big = res.before.variants.find((v) => v.platform === 'instagram')
   const firstLine = (t: string) => t.split('\n')[0]?.slice(0, 60) ?? ''
   return {
     ok: true,
     data: { draft_id: d.id, date: r.date, changed: res.changed, content },
-    summaryKo: `초안 ${d.id.slice(0, 8)} 수정 (${res.changed.join(', ')})${
+    summaryKo: `초안 ${d.id.slice(0, 8)} 수정 (${draftFieldsKo(res.changed)})${
       res.changed.includes('threads_caption')
         ? ` · 쓰레드 "${firstLine(content.threads.caption)}"`
         : ''
     }`,
-    // 감사: 바꾼 뒤 문구 + 바꾸기 전 문구 (최근 동작·AdminAuditLog 에서 무엇이 바뀌었는지 보이게).
-    audit: {
-      after: content,
-      before: {
-        hook: res.before.hook,
-        threads: { caption: bth?.caption ?? '', hashtags: bth?.hashtags ?? [] },
-        instagram: { caption: big?.caption ?? '', hashtags: big?.hashtags ?? [] },
-      },
-    },
   }
 }
 
@@ -1091,7 +1076,7 @@ const generateDrafts: Handler<'generate_drafts'> = async (input, ctx) => {
         code: report.failed[0]?.reason === 'invalid_note' ? 'invalid_note' : 'generation_failed',
         message: 'No draft was created.',
         details: data,
-        summaryKo: `초안 생성 실패 (${report.failed.map((f) => f.reason).join(', ') || '—'})`,
+        summaryKo: `초안을 만들지 못했어요 (${reasonsKo(report.failed.map((f) => f.reason))})`,
       }
     }
     return {
@@ -1481,18 +1466,14 @@ function auditMetadata(
         'instagram_caption',
         'instagram_hashtags',
       ] as const
-      // 성공이면 after/before(핸들러), 실패면 시도한 문구 — 무엇을 쓰려 했는지 남는다.
-      const attempted = Object.fromEntries(
-        fields.filter((k) => input[k] !== null && input[k] !== undefined).map((k) => [k, input[k]])
-      )
+      // 바꾼(실패면 바꾸려던) 칸 이름만 — 글 본문은 기록에 남기지 않는다.
+      const asked = fields.filter((k) => input[k] !== null && input[k] !== undefined)
       return {
         ...base,
         date: data.date ?? input.date ?? null,
-        fields: data.changed ?? Object.keys(attempted),
-        ...(result && result.ok ? {} : { attempted }),
+        fields: data.changed ?? asked,
         problems: result && !result.ok ? result.details?.problems : undefined,
         reason: input.reason,
-        ...extra,
       }
     }
     case 'skip_draft':
@@ -1551,7 +1532,7 @@ function auditMetadata(
         platforms: input.platforms,
       }
     case 'draft_human_comments':
-      // 남의 글은 가린 발췌만(핸들러가 남긴 post), 만든 안과 버린 사유·비용.
+      // 남의 글도 만든 안도 남기지 않는다 — 몇 개 만들었고 왜 버렸는지·비용만.
       return { ...base, platform: input.platform ?? null, ...extra }
     case 'draft_creator_outreach':
       return { ...base, platform: input.platform ?? null, ...extra }

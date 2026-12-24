@@ -13,6 +13,9 @@
 // (≈ 미국 동부 오전 8:40 ~ 밤 10:40, 서머타임엔 +1시간; 발행 :05 의 35분 뒤). Hobby 플랜은 하루 1회
 // 크론을 그 시(hour) 안 아무 때나 실행하므로 실제 간격은 1~3시간으로 흔들릴 수 있다 — 실행 락이
 // 겹침을 막고, 새 댓글이 없으면 Claude 호출 0회(runReplies).
+//
+// 23:40 UTC 실행(한국시간 08:40)이 낮에 처음 도는 작업이라, 밤에 미뤄 둔 관리자 폰 알림도
+// 여기서 배달한다(@/lib/admin/adminAlert — 답글 설정과 무관, 실패해도 throw 하지 않음).
 
 import { NextResponse } from 'next/server'
 import { logger } from '@/lib/logger'
@@ -21,6 +24,7 @@ import { extractLocale } from '@/lib/api/middleware'
 import { rateLimit } from '@/lib/rateLimit'
 import { getClientIp } from '@/lib/request-ip'
 import { timingSafeCompare } from '@/lib/security/timingSafe'
+import { deliverHeldAdminAlerts } from '@/lib/admin/adminAlert'
 import { runReplies } from '@/lib/social/replies'
 
 export const dynamic = 'force-dynamic'
@@ -56,6 +60,7 @@ async function handle(request: Request): Promise<NextResponse> {
   }
 
   const start = Date.now()
+  await deliverHeldAdminAlerts()
   try {
     const report = await runReplies({ deadlineMs: start + RUN_DEADLINE_MS })
     if (report.skippedRun) {

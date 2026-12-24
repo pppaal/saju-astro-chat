@@ -54,16 +54,18 @@ export function classifyFailure(
   return now.getTime() - row.processedAt.getTime() > STUCK_AFTER_MS ? 'stuck' : 'processing'
 }
 
-/** 원시 오류 메시지를 운영자가 읽을 수 있는 한 줄로. 모르는 오류는 null(원문만 표시). */
+/** 원시 오류 메시지 → 화면에 그대로 쓰는 쉬운 한 문장. 모르는 오류는 null. */
 export function explainWebhookError(msg: string | null): string | null {
   if (!msg) return null
   if (/P1001|can't reach database|ECONNREFUSED/i.test(msg))
-    return 'DB 연결 실패 — 일시 장애. Stripe 재시도로 복구될 수 있음'
+    return '저장하는 곳과 잠깐 연결되지 않았어요. Stripe가 다시 보내면 풀릴 수 있어요.'
   if (/P2024|connection pool|ECHECKOUTTIMEOUT/i.test(msg))
-    return 'DB 연결 대기 시간 초과 — 일시 장애. Stripe 재시도로 복구될 수 있음'
-  if (/P2034|deadlock|write conflict/i.test(msg)) return 'DB 동시 처리 충돌 — 일시 장애'
-  if (/timed? ?out|ETIMEDOUT/i.test(msg)) return '시간 초과 — 일시 장애일 수 있음'
+    return '저장하는 곳이 너무 바빴어요. Stripe가 다시 보내면 풀릴 수 있어요.'
+  if (/P2034|deadlock|write conflict/i.test(msg))
+    return '두 가지를 한꺼번에 저장하다가 부딪혔어요. 잠깐 생기는 일이에요.'
+  if (/timed? ?out|ETIMEDOUT/i.test(msg))
+    return '너무 오래 걸려서 멈췄어요. 잠깐 생긴 일일 수 있어요.'
   if (/metadata|creditPack|userId/i.test(msg))
-    return '결제 정보(메타데이터) 이상 — 자동 복구 안 됨, 직접 확인 필요'
+    return '결제에 붙은 정보가 잘못됐어요. 저절로 풀리지 않으니 직접 확인해 주세요.'
   return null
 }

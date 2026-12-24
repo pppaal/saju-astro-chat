@@ -65,24 +65,20 @@ describe('turn facts', () => {
 })
 
 describe('summarizeAction', () => {
-  it('an edit shows the new first line of the Threads caption', () => {
+  it('an edit names the changed parts and never shows the text, also for old rows', () => {
     const line = summarizeAction('social.agent.edit_draft', '0123456789abcdef', {
-      fields: ['threads_caption'],
-      after: {
-        hook: 'h',
-        threads: { caption: 'A sharper first line.\nSecond line.', hashtags: [] },
-        instagram: { caption: 'x', hashtags: [] },
-      },
+      fields: ['hook', 'threads_caption'],
+      // 예전 기록에는 바꾼 글이 들어 있다.
+      after: { hook: 'h', threads: { caption: 'A sharper first line.', hashtags: [] } },
     })
-    expect(line).toContain('A sharper first line.')
-    expect(line).not.toContain('Second line.')
+    expect(line).toBe('초안 수정 01234567 (첫 문장·쓰레드 글)')
   })
 
   it('drafting helpers read as drafts for the owner to post or send by hand', () => {
     expect(
       summarizeAction('social.agent.draft_human_comments', 'threads', {
         platform: 'threads',
-        comments: ['a', 'b', 'c'],
+        comments: 3,
       })
     ).toBe('댓글 초안 3개 (쓰레드 · 직접 올리기용)')
     expect(
@@ -105,5 +101,10 @@ describe('summarizeAction', () => {
         commentId: 'c1',
       })
     ).toBe('봇이 숨긴 댓글 숨김 해제 (쓰레드)')
+  })
+
+  it('an action without its own sentence shows its Korean name, never the code', () => {
+    expect(summarizeAction('social.draft.approve', 'd1', {})).toBe('글 승인')
+    expect(summarizeAction('social.agent.something_new', 'd1', {})).toBe('기타 작업')
   })
 })

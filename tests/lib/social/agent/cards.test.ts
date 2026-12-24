@@ -380,6 +380,29 @@ describe('confirmCard (human click)', () => {
     if (c.ok) expect(c.card.results?.find((x) => x.platform === 'threads')?.error?.length).toBe(200)
   })
 
+  it('a post that may be up already keeps that mark on the card and in the log', async () => {
+    vi.mocked(publishAndRecord).mockResolvedValueOnce({
+      draft: null,
+      results: [
+        { ok: false, platform: 'threads', error: 'no answer in time', uncertain: true },
+        { ok: false, platform: 'instagram', skipped: 'maybe_posted' },
+      ],
+    } as never)
+    const r = await make({ platforms: ['threads', 'instagram'] })
+    if (!r.ok) throw new Error('x')
+    const c = await confirmCard(r.card.cardId, ACTOR, NOW)
+    if (!c.ok) throw new Error('confirm')
+    expect(c.card.results).toEqual([
+      { ok: false, platform: 'threads', error: 'no answer in time', uncertain: true },
+      { ok: false, platform: 'instagram', skipped: 'maybe_posted' },
+    ])
+    expect(vi.mocked(logAdminAction).mock.lastCall?.[0]).toMatchObject({
+      action: 'social.publish_card.confirm',
+      success: false,
+      metadata: { results: c.card.results },
+    })
+  })
+
   it('unknown or invalid card ids', async () => {
     expect(await confirmCard('k_000000000000', ACTOR, NOW)).toMatchObject({ status: 404 })
     expect(await confirmCard('../../x', ACTOR, NOW)).toMatchObject({ status: 404 })

@@ -3,17 +3,22 @@
 // 게시 확인 카드 — 에이전트가 게시를 "요청"만 하고, 실제 게시는 운영자가 여기서 [지금 게시]를
 // 눌러야 일어난다(에이전트에게는 게시 함수가 없다). 보이는 글 그대로 게시되도록, 카드가 만들어진
 // 뒤 초안이 바뀌면 서버가 409 draft_changed 로 거절한다. 30분이 지나면 만료.
+// 답을 받지 못하면 올라갔는지 모르는 것이다 — "보내지 못했어요"라고 하지 않고 앱에서 보라고 한다.
 
 import { useEffect, useState } from 'react'
 import type { PublishCardView } from '@/lib/social/agent/contract'
+import { NO_ANSWER } from '../../adminErrorMessages'
 import {
   CARD_STATUS_KO,
+  CHECK_FIRST,
   PLATFORM_KO,
+  SCOPE_KO,
   countdown,
   cardResultKo,
   errorMessageKo,
   formatEt,
   formatKst,
+  maybePosted,
   parseApiError,
   readJson,
   safeHttpsUrl,
@@ -71,6 +76,7 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
   const [now, setNow] = useState(() => Date.now())
   const [busy, setBusy] = useState<'confirm' | 'cancel' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [unanswered, setUnanswered] = useState<'confirm' | 'cancel' | null>(null)
 
   const isPending = card.status === 'pending'
   const left = isPending ? countdown(card.expiresAt, now) : null
@@ -82,9 +88,19 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
     return () => clearInterval(t)
   }, [isPending])
 
+  // 다시 읽은 카드가 대기 중이 아니면 결과를 아는 것이므로 "알 수 없어요"는 지운다.
+  const problem =
+    error ??
+    (!isPending || !unanswered
+      ? null
+      : unanswered === 'confirm'
+        ? `올라갔는지 알 수 없어요. ${card.platforms.map((p) => SCOPE_KO[p]).join('·')} ${CHECK_FIRST}`
+        : `취소됐는지 알 수 없어요. ${NO_ANSWER}`)
+
   const act = async (kind: 'confirm' | 'cancel') => {
     setBusy(kind)
     setError(null)
+    setUnanswered(null)
     try {
       const res = await fetch(
         `/api/admin/social/agent/cards/${encodeURIComponent(card.cardId)}/${kind}`,
@@ -97,6 +113,12 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
       const json = await readJson(res)
       if (!res.ok) {
         const parsed = parseApiError(json, res.status)
+        // 올리다가 서버가 멈췄다. (redis_unavailable 은 올리기 전에 멈춘 것이다.)
+        if (kind === 'confirm' && res.status >= 500 && parsed.code !== 'redis_unavailable') {
+          setUnanswered(kind)
+          onStale?.()
+          return
+        }
         // 카드 문맥에 맞는 문구: 404 는 "대화"가 아니라 "카드", 410 은 만료, draft_changed 는 고정 문구.
         // 그 밖에는 서버가 보낸 한국어(없으면 코드 라벨).
         setError(
@@ -116,9 +138,13 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
       }
       const updated = pickCard(json)
       if (updated) onChange(updated)
-      else onStale?.()
+      else {
+        setUnanswered(kind)
+        onStale?.()
+      }
     } catch {
-      setError('요청을 보내지 못했어요. 네트워크를 확인해 주세요.')
+      setUnanswered(kind)
+      onStale?.()
     } finally {
       setBusy(null)
       onAction?.()
@@ -134,9 +160,7 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
       className="rounded-2xl border border-emerald-200 bg-white p-3 shadow-sm sm:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
-          📮 게시 확인 · {card.date}
-        </p>
+        <p className="text-base font-semibold text-emerald-800">📮 게시 확인 · {card.date}</p>
         <span
           className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CARD_STATUS_STYLE[status]}`}
         >
@@ -146,7 +170,7 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
       </div>
 
       {card.pausedWarning && (isPending || busy) ? (
-        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <p className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-base text-amber-900">
           ⚠️ {card.pausedWarning}
         </p>
       ) : null}
@@ -164,7 +188,7 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
           />
         ) : null}
         <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-semibold text-stone-900">{card.hook}</p>
+          <p className="break-words text-base font-semibold text-stone-900">{card.hook}</p>
           <div className="mt-1 flex flex-wrap gap-1">
             {card.platforms.map((p) => (
               <span
@@ -187,7 +211,7 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
           return (
             <div key={p} className="rounded-xl bg-stone-50 p-2.5">
               <p className="mb-1 text-[11px] font-bold text-stone-600">{PLATFORM_KO[p]} 글</p>
-              <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-xs text-stone-800">
+              <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words text-base text-stone-800">
                 {text || '(미리보기 없음)'}
               </p>
             </div>
@@ -200,7 +224,7 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
           {card.results.map((r) => {
             const href = safeHttpsUrl(r.url)
             return (
-              <li key={r.platform} className="text-xs">
+              <li key={r.platform} className="text-base">
                 <span className="font-semibold text-stone-700">{PLATFORM_KO[r.platform]}</span>{' '}
                 {r.ok ? (
                   href ? (
@@ -208,7 +232,7 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
                       href={href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="font-medium text-emerald-700 underline"
+                      className="inline-flex min-h-[44px] items-center font-medium text-emerald-700 underline"
                     >
                       ✓ 게시됨 — 보기 ↗
                     </a>
@@ -216,7 +240,11 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
                     <span className="text-emerald-700">✓ 게시됨</span>
                   )
                 ) : (
-                  <span className="text-rose-600">✕ {cardResultKo(r.skipped ?? r.error)}</span>
+                  <span className="text-rose-700">
+                    {maybePosted(r)
+                      ? `올라갔는지 알 수 없어요. ${CHECK_FIRST}`
+                      : `✕ ${cardResultKo(r.skipped ?? r.error)}`}
+                  </span>
                 )}
               </li>
             )
@@ -224,9 +252,9 @@ export default function ConfirmCard({ card, onChange, onStale, onAction }: Confi
         </ul>
       ) : null}
 
-      {error ? (
-        <p role="alert" className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
-          {error}
+      {problem ? (
+        <p role="alert" className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-base text-rose-800">
+          {problem}
         </p>
       ) : null}
 

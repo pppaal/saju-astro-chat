@@ -89,7 +89,7 @@ export default function AdminNav() {
   return (
     <header className="sticky top-0 z-20 border-b border-stone-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <Link href="/admin" className="flex items-center gap-2">
+        <Link href="/admin" className="-my-2.5 flex min-h-[44px] items-center gap-2">
           <span className="text-base font-semibold tracking-tight text-stone-900">DestinyPal</span>
           <span className="rounded-full bg-stone-900 px-2 py-0.5 text-[11px] font-medium text-white">
             ADMIN
@@ -101,8 +101,8 @@ export default function AdminNav() {
             href={HOME.href}
             className={
               homeActive
-                ? 'rounded-full bg-stone-900 px-3 py-1.5 text-sm font-medium text-white'
-                : 'rounded-full px-3 py-1.5 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900'
+                ? 'flex min-h-[44px] items-center rounded-full bg-stone-900 px-3 py-1.5 text-sm font-medium text-white'
+                : 'flex min-h-[44px] items-center rounded-full px-3 py-1.5 text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-900'
             }
           >
             {HOME.label}
@@ -154,8 +154,8 @@ export default function AdminNav() {
                           href={item.href}
                           className={
                             itemActive
-                              ? 'block bg-stone-100 px-4 py-2 text-sm font-medium text-stone-900'
-                              : 'block px-4 py-2 text-sm text-stone-600 transition hover:bg-stone-50 hover:text-stone-900'
+                              ? 'flex min-h-[44px] items-center bg-stone-100 px-4 py-2 text-sm font-medium text-stone-900'
+                              : 'flex min-h-[44px] items-center px-4 py-2 text-sm text-stone-600 transition hover:bg-stone-50 hover:text-stone-900'
                           }
                         >
                           {item.label}

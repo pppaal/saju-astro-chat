@@ -28,8 +28,8 @@ vi.mock('@/lib/logger', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }))
 vi.mock('@/lib/social/draftStore', () => ({
-  listDraftDates: vi.fn(async () => []),
-  getDrafts: vi.fn(async () => []),
+  listDraftDatesOrNull: vi.fn(async () => []),
+  getDraftsOrNull: vi.fn(async () => []),
 }))
 vi.mock('@/lib/social/threadsAccount', () => ({
   readThreadsAccountSnapshots: vi.fn(async () => []),
@@ -45,7 +45,7 @@ vi.mock('@/lib/social/selfLinkReply', () => ({ buildSelfLinkView: vi.fn(async ()
 import { GET } from '@/app/api/admin/social/insights/route'
 import { getServerSession } from '@/lib/auth/session'
 import { isAdminUser } from '@/lib/auth/admin'
-import { getDrafts, listDraftDates } from '@/lib/social/draftStore'
+import { getDraftsOrNull, listDraftDatesOrNull } from '@/lib/social/draftStore'
 import { readThreadsAccountSnapshots } from '@/lib/social/threadsAccount'
 import { buildWeeklyBrief } from '@/lib/social/weeklyBrief'
 import { callSocialClaudeJson } from '@/lib/social/llm'
@@ -104,8 +104,8 @@ beforeEach(() => {
   vi.mocked(getServerSession).mockResolvedValue(adminSession as never)
   vi.mocked(isAdminUser).mockResolvedValue(true as never)
   vi.mocked(buildWeeklyBrief).mockResolvedValue({ linesKo: ['이번 주'] } as never)
-  vi.mocked(listDraftDates).mockResolvedValue([])
-  vi.mocked(getDrafts).mockResolvedValue([])
+  vi.mocked(listDraftDatesOrNull).mockResolvedValue([])
+  vi.mocked(getDraftsOrNull).mockResolvedValue([])
   vi.mocked(readThreadsAccountSnapshots).mockResolvedValue([])
   fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no network in this test'))
 })
@@ -120,13 +120,13 @@ describe('GET /api/admin/social/insights', () => {
     const res = await GET(req(), {} as never)
     expect(res.status).toBeGreaterThanOrEqual(401)
     expect(res.status).toBeLessThan(500)
-    expect(listDraftDates).not.toHaveBeenCalled()
+    expect(listDraftDatesOrNull).not.toHaveBeenCalled()
   })
 
   it('returns summary, recent posts by share rate, account snapshots and the brief', async () => {
     const [today, yesterday] = recentSocialDayKeys(2)
-    vi.mocked(listDraftDates).mockResolvedValue([today, yesterday, '2020-01-01'])
-    vi.mocked(getDrafts).mockImplementation(async (date: string) =>
+    vi.mocked(listDraftDatesOrNull).mockResolvedValue([today, yesterday, '2020-01-01'])
+    vi.mocked(getDraftsOrNull).mockImplementation(async (date: string) =>
       date === today
         ? [igDraft('a', today, 500, 2), igDraft('b', today, 400, 8)]
         : date === yesterday
@@ -148,6 +148,22 @@ describe('GET /api/admin/social/insights', () => {
     expect(data.brief).toEqual({ linesKo: ['이번 주'] })
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(callSocialClaudeJson).not.toHaveBeenCalled()
+  })
+
+  it('a list of days or a single day that could not be read is an error, not zeros', async () => {
+    const [today, yesterday] = recentSocialDayKeys(2)
+    const refused = async () => {
+      const res = await GET(req(), {} as never)
+      expect(res.status).toBe(503)
+      expect((await res.json()).error.message).toBe('insights_load_failed')
+    }
+    vi.mocked(listDraftDatesOrNull).mockResolvedValue(null)
+    await refused()
+    vi.mocked(listDraftDatesOrNull).mockResolvedValue([today, yesterday])
+    vi.mocked(getDraftsOrNull).mockImplementation(async (date: string) =>
+      date === today ? [igDraft('a', today, 500, 2)] : null
+    )
+    await refused()
   })
 
   it('a failing brief, snapshot or self-link read still returns the summary', async () => {

@@ -263,3 +263,9 @@ These exist and run:
 5. public smoke / E2E failures
 6. nightly full-suite failures — triage by the nightly analyzer's category
    buckets before treating as release blockers
+
+## Checks Against the Live Site
+
+They must not count as visits: set the cookie `dp_no_count=1` for the site before the first page
+(the same mark as the button "이 기기는 방문 수에서 빼기" on `/admin/visitors`). Browsers steered by
+Playwright are left out without it.

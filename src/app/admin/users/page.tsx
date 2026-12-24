@@ -5,8 +5,8 @@ import type { Metadata } from 'next'
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: '유저 검색' }
 
-// ?q= 로 들어오면(이상징후·감사로그·경보 이슈의 링크) 바로 검색하고, User ID 가
-// 정확히 맞으면 상세까지 연다.
+// ?q= 로 들어오면(이상징후·감사로그의 링크) 바로 검색하고, User ID 가 정확히 맞으면
+// 상세까지 연다.
 export default async function AdminUsersPage({
   searchParams,
 }: {

@@ -12,7 +12,8 @@
  *
  * 인메모리 카운터는 재시작마다 사라지고 인스턴스마다 따로라, 같은 이벤트를 FunnelEvent
  * 테이블에도 남긴다(어드민 무료 퍼널 화면이 ET 하루 단위로 읽음). 사람 키는 userId 또는
- * 일별 회전 익명 해시(visitorId)뿐 — 경로·본문 없이 이벤트 이름만.
+ * 일별 회전 익명 해시(visitorId)뿐 — 경로·본문 없이 이벤트 이름만. 누구를 세지 않는지는
+ * analytics/countedVisitor(로봇·테스트 브라우저·방문 수에서 뺀 기기·로그인한 관리자).
  */
 
 import { NextRequest } from 'next/server'
@@ -26,6 +27,7 @@ import {
 import { recordCounter } from '@/lib/metrics/index'
 import { prisma } from '@/lib/db/prisma'
 import { recordFunnelEvent } from '@/lib/funnel/funnelEventStore'
+import { isCountedVisitor } from '@/lib/analytics/countedVisitor'
 import { dailyVisitorHash } from '@/lib/analytics/visitorHash'
 
 export const dynamic = 'force-dynamic'
@@ -82,16 +84,17 @@ export const POST = withApiMiddleware(
     // 형식 불일치(허용 외 이벤트 등)는 422 대신 조용히 흡수 — 비콘 best-effort.
     if (!parsed.success) return apiSuccess({ skipped: true } as Record<string, unknown>)
 
-    recordCounter(`funnel.${parsed.data.event}`, 1)
-    // 영구 저장(best-effort — 실패해도 throw 하지 않음). 봇 UA 는 카운터와 달리 DB 엔 안 남긴다.
-    const ua = req.headers.get('user-agent') || ''
-    if (!/bot|crawl|spider|slurp|bingpreview|facebookexternalhit/i.test(ua)) {
-      await recordFunnelEvent(prisma, {
-        type: parsed.data.event,
-        visitorId: dailyVisitorHash(context.ip || 'unknown', ua),
-        userId: context.userId ?? null,
-      })
+    if (!(await isCountedVisitor(req, context))) {
+      return apiSuccess({ skipped: true } as Record<string, unknown>)
     }
+
+    recordCounter(`funnel.${parsed.data.event}`, 1)
+    // 영구 저장(best-effort — 실패해도 throw 하지 않음).
+    await recordFunnelEvent(prisma, {
+      type: parsed.data.event,
+      visitorId: dailyVisitorHash(context.ip || 'unknown', req.headers.get('user-agent') || ''),
+      userId: context.userId ?? null,
+    })
     return apiSuccess({ ok: true } as Record<string, unknown>)
   },
   createSimpleGuard({ route: '/api/track/funnel', limit: 120, windowSeconds: 60 })

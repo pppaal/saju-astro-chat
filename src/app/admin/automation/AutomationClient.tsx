@@ -1,15 +1,19 @@
 'use client'
 
-// 자동화 상태 표 — 각 자동화의 on/partial/off 와 이유를 운영 런타임 기준으로 표시.
+// 자동화 상태 표 — 사이트가 스스로 하는 일마다 켜짐/부분/꺼짐과 까닭을 보여 준다.
+// 이름·시간·설명은 서버(@/lib/admin/automationJobs, automationRows)가 쓴 말 그대로다.
 
-import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { FailedBox, LoadingBox, useAdminLoad } from '../LoadState'
+import { STACK } from '../phoneTable'
 
 type Health = 'on' | 'partial' | 'off'
 interface AutomationStatus {
   id: string
   label: string
-  kind: 'cron' | 'webhook' | 'manual'
-  schedule?: string
+  /** cron — 정해진 시간에, webhook — 일이 생길 때 */
+  kind: 'cron' | 'webhook'
+  schedule: string
   health: Health
   detail: string
 }
@@ -21,43 +25,17 @@ const HEALTH_STYLE: Record<Health, string> = {
 }
 const HEALTH_LABEL: Record<Health, string> = { on: '켜짐', partial: '부분', off: '꺼짐' }
 const KIND_LABEL: Record<AutomationStatus['kind'], string> = {
-  cron: '정기',
-  webhook: '이벤트',
-  manual: '반자동',
+  cron: '정해진 시간',
+  webhook: '일이 생길 때',
 }
 
 export default function AutomationClient() {
-  const [rows, setRows] = useState<AutomationStatus[]>([])
-  const [loading, setLoading] = useState(true)
-  // API 실패를 '아무것도 설정 안 됨(0·0·0)'과 구분해 보여준다.
-  const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch('/api/admin/automation-status', { cache: 'no-store' })
-      const json = (await res.json().catch(() => null)) as {
-        data?: { automations?: AutomationStatus[] }
-      } | null
-      const automations = json?.data?.automations
-      if (!res.ok || !Array.isArray(automations)) {
-        setRows([])
-        setError(res.ok ? '응답 형식이 올바르지 않아요' : `HTTP ${res.status}`)
-        return
-      }
-      setRows(automations)
-    } catch {
-      setRows([])
-      setError('네트워크 오류')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
+  // 자동 작업은 늘 있다 — 빈 목록이 오면 '0·0·0'이 아니라 불러오지 못한 것으로 다룬다.
+  const { data, loading, error, reload } = useAdminLoad<{ automations: AutomationStatus[] }>(
+    '/api/admin/automation-status',
+    (d) => Array.isArray(d.automations) && d.automations.length > 0
+  )
+  const rows = data?.automations ?? []
 
   const counts = rows.reduce(
     (a, r) => ({ ...a, [r.health]: (a[r.health] ?? 0) + 1 }),
@@ -68,33 +46,30 @@ export default function AutomationClient() {
     <div>
       <div className="mb-6">
         <h1 className="text-xl font-semibold text-stone-900">자동화 상태</h1>
-        <p className="mt-1 text-sm text-stone-500">
-          각 자동화가 지금 운영에서 실제로 켜졌는지(런타임 설정 기준)예요. 비밀값은 표시하지 않아요.
+        <p className="mt-1 text-base leading-relaxed text-stone-600">
+          사이트가 스스로 하는 일과 그 시간이에요.{' '}
+          <span className="whitespace-nowrap">&lsquo;켜짐&rsquo;은</span> 할 준비가 다 되어 있다는
+          뜻이에요.
         </p>
       </div>
 
-      {loading ? (
-        <div className="py-16 text-center text-sm text-stone-400">불러오는 중…</div>
-      ) : error ? (
-        <div
-          role="alert"
-          className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800"
-        >
-          <p className="font-medium">자동화 상태를 불러오지 못했어요.</p>
-          <p className="mt-1 text-xs text-rose-700">
-            표가 비어 있는 건 설정이 없어서가 아니라 조회가 실패해서예요. ({error})
-          </p>
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="mt-3 rounded-lg border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100"
-          >
-            다시 시도
-          </button>
-        </div>
+      {error && (
+        <FailedBox
+          what="자동화 상태를"
+          reason={error}
+          onRetry={reload}
+          retrying={loading}
+          hasOlder={!!data}
+        />
+      )}
+
+      {!data ? (
+        error ? null : (
+          <LoadingBox />
+        )
       ) : (
         <>
-          <div className="mb-4 flex gap-2 text-xs">
+          <div className="mb-4 flex flex-wrap gap-2 text-base">
             <span className="rounded-full bg-emerald-100 px-2.5 py-1 font-medium text-emerald-800">
               켜짐 {counts.on ?? 0}
             </span>
@@ -107,8 +82,10 @@ export default function AutomationClient() {
           </div>
 
           <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-stone-200 bg-stone-50 text-xs text-stone-500">
+            <table className={STACK.table}>
+              <thead
+                className={`${STACK.head} border-b border-stone-200 bg-stone-50 text-left text-stone-500`}
+              >
                 <tr>
                   <th className="px-4 py-3 font-medium">자동화</th>
                   <th className="px-4 py-3 font-medium">유형</th>
@@ -117,29 +94,41 @@ export default function AutomationClient() {
                   <th className="px-4 py-3 font-medium">설명</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className={STACK.body}>
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-b border-stone-100 last:border-0">
-                    <td className="px-4 py-3 font-medium text-stone-800">{r.label}</td>
-                    <td className="px-4 py-3 text-stone-500">{KIND_LABEL[r.kind]}</td>
-                    <td className="px-4 py-3 text-stone-500">{r.schedule ?? '—'}</td>
-                    <td className="px-4 py-3">
+                  <tr key={r.id} className={STACK.row}>
+                    <td className="order-1 min-w-0 flex-1 text-base font-medium text-stone-800 sm:px-4 sm:py-3 sm:align-top">
+                      {r.label}
+                    </td>
+                    <td className="hidden whitespace-nowrap text-stone-500 sm:table-cell sm:px-4 sm:py-3 sm:align-top">
+                      {KIND_LABEL[r.kind]}
+                    </td>
+                    <td className="order-3 w-full text-stone-500 sm:w-[11rem] sm:px-4 sm:py-3 sm:align-top">
+                      {r.schedule}
+                    </td>
+                    <td className="order-2 sm:px-4 sm:py-3 sm:align-top">
                       <span
-                        className={`whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold ${HEALTH_STYLE[r.health]}`}
+                        className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-base font-semibold ${HEALTH_STYLE[r.health]}`}
                       >
                         {HEALTH_LABEL[r.health]}
                       </span>
                     </td>
-                    <td className="min-w-[180px] px-4 py-3 text-xs text-stone-600">{r.detail}</td>
+                    <td className="order-4 w-full text-base leading-relaxed text-stone-700 sm:w-1/2 sm:px-4 sm:py-3 sm:align-top">
+                      {r.detail}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
 
-          <p className="mt-4 text-xs text-stone-400">
-            “부분”은 핵심은 동작하나 일부 기능이 키 미설정으로 빠진 상태예요. 푸시 세부 진단은
-            모니터링 › 푸시 진단에서.
+          <p className="mt-4 text-base leading-relaxed text-stone-600">
+            &lsquo;부분&rsquo;은 되기는 하지만 빠진 것이 있다는 뜻이에요. 무엇이 빠졌는지는 설명에
+            있어요. 휴대폰 알림은{' '}
+            <Link href="/admin/push" className="py-2.5 font-medium underline underline-offset-2">
+              푸시 진단
+            </Link>
+            에서 확인해 주세요.
           </p>
         </>
       )}

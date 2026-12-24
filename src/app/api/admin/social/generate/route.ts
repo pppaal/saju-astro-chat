@@ -15,6 +15,7 @@ import {
   ErrorCodes,
   type ApiContext,
 } from '@/lib/api/middleware'
+import { logAdminButton } from '@/lib/admin/buttonLog'
 import { cacheDel, cacheSetNx } from '@/lib/cache/redis-cache'
 import { getDrafts } from '@/lib/social/draftStore'
 import { socialDayKey } from '@/lib/social/dayKey'
@@ -42,7 +43,7 @@ interface GenerateResult {
 }
 
 export const POST = withApiMiddleware(
-  async (req: NextRequest, _context: ApiContext) => {
+  async (req: NextRequest, context: ApiContext) => {
     const start = Date.now()
     let date = socialDayKey()
     let force = false
@@ -57,11 +58,20 @@ export const POST = withApiMiddleware(
       /* body 없음 — 오늘 날짜로 */
     }
 
+    const record = (result: { created: number } | { error: string }) =>
+      logAdminButton(context, {
+        action: force ? 'social.draft.regenerate' : 'social.draft.generate',
+        targetType: 'social_day',
+        targetId: date,
+        ...('error' in result ? result : { details: result }),
+      })
+
     const lockKey = `social:lock:drafts-cron:${date}`
     const lock = await cacheSetNx(lockKey, String(start), RUN_LOCK_TTL_SECONDS)
     try {
       if (lock === false) {
         // 크론(또는 다른 어드민 요청)이 이미 채우는 중 — 현재 상태만 돌려준다.
+        await record({ error: 'generation_in_progress' })
         const drafts = await getDrafts(date)
         if (drafts.length === 0) {
           return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'generation_in_progress')
@@ -82,12 +92,15 @@ export const POST = withApiMiddleware(
       })
       const drafts = await getDrafts(date)
       if (drafts.length === 0) {
+        await record({ error: 'generation_unavailable' })
         return apiError(ErrorCodes.SERVICE_UNAVAILABLE, 'generation_unavailable')
       }
+      await record({ created: fill.created })
       const result: GenerateResult = { date, created: fill.created > 0, drafts, fill }
       return apiSuccess(result)
     } catch (error) {
       logger.error('[admin/social/generate] failed', { date, error })
+      await record({ error: 'generation_failed' })
       return apiError(ErrorCodes.INTERNAL_ERROR, 'generation_failed')
     } finally {
       if (lock === true) await cacheDel(lockKey)

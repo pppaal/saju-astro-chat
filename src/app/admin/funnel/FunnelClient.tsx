@@ -1,6 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
+import { EmptyBox, FailedBox, LoadingBox, useAdminLoad } from '../LoadState'
 
 interface Step {
   key: string
@@ -20,29 +21,11 @@ function num(n: number): string {
 }
 
 export default function FunnelClient() {
-  const [data, setData] = useState<FunnelData | null>(null)
   const [days, setDays] = useState(30)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch(`/api/admin/funnel?days=${days}`, { cache: 'no-store' })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json?.error?.message || json?.error || `HTTP ${res.status}`)
-      setData((json?.data || json) as FunnelData)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '알 수 없는 오류')
-    } finally {
-      setLoading(false)
-    }
-  }, [days])
-
-  useEffect(() => {
-    load()
-  }, [load])
+  const { data, stale, loading, error, reload } = useAdminLoad<FunnelData>(
+    `/api/admin/funnel?days=${days}`,
+    (d) => Array.isArray(d.steps)
+  )
 
   const top = data?.steps[0]?.count || 0
 
@@ -51,8 +34,8 @@ export default function FunnelClient() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-stone-900">전환 퍼널</h1>
-          <p className="mt-1 text-sm text-stone-500">
-            최근 {days}일 가입자 코호트 · 가입 → 첫 리딩 → 첫 결제 · 재방문
+          <p className="mt-1 text-base leading-relaxed text-stone-600">
+            최근 {days}일 안에 가입한 사람들이 첫 리딩과 첫 결제까지 갔는지, 다시 왔는지 봐요.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -70,7 +53,7 @@ export default function FunnelClient() {
             ))}
           </div>
           <button
-            onClick={load}
+            onClick={reload}
             disabled={loading}
             className="rounded-full border border-stone-300 bg-white px-4 py-1.5 text-sm font-medium text-stone-700 transition hover:bg-stone-100 disabled:opacity-50"
           >
@@ -80,16 +63,25 @@ export default function FunnelClient() {
       </div>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
-          {error}
-        </div>
+        <FailedBox
+          what="가입 뒤의 기록을"
+          reason={error}
+          onRetry={reload}
+          retrying={loading}
+          hasOlder={!!data}
+        />
       )}
 
-      {loading && !data ? (
-        <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
-          불러오는 중…
-        </div>
-      ) : data ? (
+      {!data || stale ? (
+        error ? null : (
+          <LoadingBox />
+        )
+      ) : top === 0 ? (
+        <EmptyBox>
+          <p className="font-semibold text-stone-800">이 기간에는 가입한 사람이 없어요.</p>
+          <p className="mt-2">누가 가입하면 첫 리딩과 첫 결제까지 얼마나 가는지 여기에 보여요.</p>
+        </EmptyBox>
+      ) : (
         <div className="space-y-3">
           {data.steps.map((s, i) => {
             const width = top > 0 ? Math.max((s.count / top) * 100, 3) : 3
@@ -119,10 +111,10 @@ export default function FunnelClient() {
               </div>
             )
           })}
-          {data.retention && top > 0 && (
+          {data.retention && (
             <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5 shadow-sm">
               <div className="flex items-baseline justify-between">
-                <span className="text-sm font-medium text-indigo-900">재방문 (리텐션)</span>
+                <span className="text-base font-medium text-indigo-900">다시 온 사람</span>
                 <span className="font-mono text-xl font-semibold tabular-nums text-indigo-900">
                   {num(data.retention.returned)}명
                 </span>
@@ -133,24 +125,23 @@ export default function FunnelClient() {
                   style={{ width: `${Math.max(data.retention.rate, 3)}%` }}
                 />
               </div>
-              <p className="mt-2 text-[12px] text-indigo-500">
-                가입 후 하루 이상 지나 다시 활동한 사용자 · 재방문율 {data.retention.rate}%
-                {data.retention.eligible !== undefined
-                  ? ` (가입 24시간 지난 ${num(data.retention.eligible)}명 대비)`
-                  : ' (가입 대비)'}
+              <p className="mt-2 text-base leading-relaxed text-indigo-900">
+                가입하고 하루가 지난 뒤에 다시 와서 타로나 상담을 쓴 사람이에요.{' '}
+                {data.retention.eligible === undefined
+                  ? `가입한 사람 가운데 ${data.retention.rate}%예요.`
+                  : data.retention.eligible === 0
+                    ? '가입한 지 하루가 지난 사람이 없어서 아직 비율이 없어요.'
+                    : `가입한 지 하루가 지난 ${num(data.retention.eligible)}명 가운데 ${data.retention.rate}%예요.`}
               </p>
               {!!data.retention.pending && (
-                <p className="mt-1 text-[12px] text-indigo-400">
-                  가입 24시간이 안 된 {num(data.retention.pending)}명은 아직 판정 대기라 제외
+                <p className="mt-1 text-base leading-relaxed text-indigo-900">
+                  가입한 지 하루가 안 된 {num(data.retention.pending)}명은 아직 세지 않았어요.
                 </p>
               )}
             </div>
           )}
-          {top === 0 && (
-            <p className="text-center text-sm text-stone-400">해당 기간 가입자가 없습니다.</p>
-          )}
         </div>
-      ) : null}
+      )}
     </div>
   )
 }

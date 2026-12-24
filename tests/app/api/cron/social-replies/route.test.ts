@@ -13,10 +13,12 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 vi.mock('@/lib/social/replies', () => ({ runReplies: vi.fn() }))
+vi.mock('@/lib/admin/adminAlert', () => ({ deliverHeldAdminAlerts: vi.fn(async () => ({})) }))
 
 import { GET, POST, maxDuration } from '@/app/api/cron/social-replies/route'
 import { rateLimit } from '@/lib/rateLimit'
 import { runReplies } from '@/lib/social/replies'
+import { deliverHeldAdminAlerts } from '@/lib/admin/adminAlert'
 
 const SECRET = 'cron-secret-for-test'
 const REPORT = {
@@ -66,6 +68,13 @@ describe('/api/cron/social-replies', () => {
     delete process.env.CRON_SECRET
     expect((await GET(req('Bearer undefined'))).status).toBe(401)
     expect(runReplies).not.toHaveBeenCalled()
+    expect(deliverHeldAdminAlerts).not.toHaveBeenCalled()
+  })
+
+  it('delivers admin phone alerts kept at night, also when replies are off', async () => {
+    vi.mocked(runReplies).mockResolvedValue({ ...REPORT, skippedRun: 'disabled' } as never)
+    await GET(req(`Bearer ${SECRET}`))
+    expect(deliverHeldAdminAlerts).toHaveBeenCalledTimes(1)
   })
 
   it('runs with a 270 s internal deadline and returns the report', async () => {

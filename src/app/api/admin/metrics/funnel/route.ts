@@ -141,7 +141,7 @@ export const GET = withApiMiddleware(
 
       // 전부 실측. 측정 불가능한 익명 '방문자' 지표는 제거했다.
       // 회원 수는 realUserWhere(로그인 가능한 실회원)로 집계 — 맨 user.count() 면
-      // 출처불명 껍데기 ~41,500행까지 회원으로 세어 가입자수가 뻥튀기되고
+      // 로그인 수단이 없는 껍데기 행까지 회원으로 세어 가입자수가 뻥튀기되고
       // 활성화율(activated/total)이 그 부풀린 분모로 나뉘어 0% 근처로 망가진다.
       // overview 의 users.total 과도 어긋나므로 동일 기준을 쓴다.
       const results = await Promise.allSettled([

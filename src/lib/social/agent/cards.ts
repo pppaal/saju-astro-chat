@@ -58,6 +58,8 @@ export interface CardResult {
   url?: string
   error?: string
   skipped?: string
+  /** 실패로 왔지만 올라갔을 수 있다 — 화면이 다시 누르라고 하지 않는다. */
+  uncertain?: boolean
 }
 
 export interface PublishCard {
@@ -551,7 +553,7 @@ export async function confirmCard(
   if (draft.status === 'rejected')
     return fail(409, 'draft_skipped', '건너뛴 초안이라 게시하지 않았어요.')
   if (draft.updatedAt !== card.draftUpdatedAt) {
-    return fail(409, 'draft_changed', '초안이 바뀌었어요 — 에이전트에게 다시 요청해 주세요.')
+    return fail(409, 'draft_changed', '그사이 초안이 바뀌었어요. AI 비서에게 다시 말해 주세요.')
   }
 
   // 응답은 게시가 끝난 뒤 보이므로 과거형 문구.
@@ -571,6 +573,7 @@ export async function confirmCard(
       ...(r.url ? { url: r.url } : {}),
       ...(r.error ? { error: r.error.slice(0, 200) } : {}),
       ...(r.skipped ? { skipped: r.skipped } : {}),
+      ...(r.uncertain ? { uncertain: true } : {}),
     }))
   const okCount = cardResults.filter((r) => r.ok).length
   const status: PublishCardStatus =

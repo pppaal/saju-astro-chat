@@ -40,8 +40,8 @@ vi.mock('@/lib/cache/redis-cache', async () => {
   return m.createFakeRedisModule(f)
 })
 vi.mock('@/lib/social/draftStore', () => ({
-  listDraftDates: vi.fn(async () => [...h.drafts.keys()]),
-  getDrafts: vi.fn(async (d: string) => h.drafts.get(d) ?? []),
+  listDraftDatesOrNull: vi.fn(async () => [...h.drafts.keys()]),
+  getDraftsOrNull: vi.fn(async (d: string) => h.drafts.get(d) ?? []),
 }))
 vi.mock('@/lib/social/insights', () => ({
   insightsConfigured: vi.fn(() => true),

@@ -88,7 +88,7 @@ const PASTED =
   'Pulled the Tower three mornings in a row (born 1990-05-05, ask me anything) and it changed how I see work.'
 
 describe('draft_human_comments', () => {
-  it('returns options for the owner to post by hand and audits a masked excerpt only', async () => {
+  it('returns options for the owner to post by hand; the audit keeps counts, no words', async () => {
     vi.mocked(draftHumanComments).mockResolvedValue({
       ok: true,
       comments: ['One.', 'Two.', 'Three.'],
@@ -120,14 +120,13 @@ describe('draft_human_comments', () => {
       metadata: expect.objectContaining({
         via: 'agent',
         platform: 'threads',
-        comments: ['One.', 'Two.', 'Three.'],
+        comments: 3,
         rejected: ['promo'],
         usd: 0.0213,
       }),
     })
-    const audited = JSON.stringify(row)
-    expect(audited).not.toContain('1990')
-    expect(audited).toContain('[date]')
+    // 붙여 넣은 남의 글도, 만든 댓글도 기록에 없다.
+    expect(JSON.stringify(row)).not.toMatch(/Tower|1990|One\./)
   })
 
   it('a refused draft (crisis signals) is audited with its code and returns no options', async () => {
@@ -184,6 +183,7 @@ describe('draft_creator_outreach', () => {
         metadata: expect.objectContaining({ freeCredits: 30, niche: 'tarot for beginners' }),
       })
     )
+    expect(JSON.stringify(vi.mocked(logAdminAction).mock.calls)).not.toContain('Hi there')
   })
 
   it('a cap refusal is returned and audited', async () => {
@@ -239,6 +239,8 @@ describe('boost_pick', () => {
         link: 'https://destinypal.com/free?utm_source=ig_paid',
         stopRules: ['stop'],
         notes: ['note'],
+        stopRulesKo: ['멈춰요'],
+        notesKo: ['알림'],
       },
     })
     const r = await run('boost_pick', { days: 7 })
@@ -338,6 +340,7 @@ describe('get_insights with reach-based rates', () => {
     const best = r.data.best as Array<Record<string, unknown>>
     expect(best.map((b) => b.draft_id)).toEqual(['b', 'a'])
     expect(best[0]).toMatchObject({ reach: 400, saves: 3, profile_link_taps: 1, shares_per_1k: 15 })
+    expect(r.summaryKo).toMatch(/^최근 7일 글 4개 · 1위 .+ \(1천 명당 공유 15\)$/)
     expect(logAdminAction).not.toHaveBeenCalled()
   })
 

@@ -158,9 +158,11 @@ describe('POST /api/admin/social/pause', () => {
     const until = inHours(2)
     const res = await POST(req('POST', { scope: 'all', until }))
     expect(res.status).toBe(200)
-    expect(auditRows()[0].metadata).toMatchObject({
-      until,
-      previous: { scope: 'all', until: null, via: 'button', setBy: 'admin@example.com' },
+    // 이전 정지는 범위·기한·누른 곳만 — 이메일은 남기지 않는다.
+    expect((auditRows()[0].metadata as { previous: unknown }).previous).toEqual({
+      scope: 'all',
+      until: null,
+      via: 'button',
     })
   })
 
@@ -198,7 +200,7 @@ describe('POST /api/admin/social/pause', () => {
     expect(res.status).toBe(503)
     const body = await res.json()
     expect(body.error.code).toBe('write_failed_live')
-    expect(body.error.message).toContain('아직 돌아가고')
+    expect(body.error.message).toContain('아직 저절로 올라가고')
     expect(body.error.message).not.toContain('이미 멈춰')
     // 실제로도 정지되지 않았다 — 문구가 사실과 맞다.
     expect((await isPaused('replies')).paused).toBe(false)

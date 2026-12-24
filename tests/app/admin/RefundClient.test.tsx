@@ -42,7 +42,7 @@ describe('RefundClient', () => {
     expect(screen.getByText('999 (최소 단위)')).toBeInTheDocument()
     expect(screen.getByText('940 (최소 단위)')).toBeInTheDocument()
     expect(screen.queryByText(/₩999|₩940/)).toBeNull()
-    expect(screen.getByText(/USD 면 센트/)).toBeInTheDocument()
+    expect(screen.getByText(/달러라면 999는/)).toBeInTheDocument()
   })
 
   it('uses the currency when the API provides one', async () => {

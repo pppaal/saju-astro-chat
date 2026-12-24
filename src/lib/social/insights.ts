@@ -25,7 +25,7 @@
 import { logger } from '@/lib/logger'
 import { getThreadsAccessToken } from './threadsToken'
 import { getIgAccessToken } from './igToken'
-import { getDrafts, mutateDrafts } from './draftStore'
+import { getDraftsOrNull, mutateDrafts } from './draftStore'
 import { classifyMetaError } from './replies/classify'
 import {
   draftCategory,
@@ -411,13 +411,15 @@ export function mergeFetchedMetrics(
  * 한 날짜의 발행된 Threads·IG variant 들의 metrics 를 갱신해 저장한다.
  * 조회는 락 밖에서(네트워크 왕복이 길다), 저장은 mutateDrafts(날짜 락 + 최신값 재조회)
  * 안에서 metrics 만 병합한다. 갱신된 초안 배열과 (있다면) 첫 에러 메시지를 돌려준다.
- * 저장이 실패하면(락 경합 등) updated=0, firstError='metrics_save_failed'.
+ * 저장이 실패하면(락 경합 등) updated=0, firstError='metrics_save_failed'. 그날 글을 읽지
+ * 못했으면 firstError='drafts_load_failed' — 올린 글이 없다는 뜻이 아니다.
  */
 export async function refreshMetricsForDate(
   date: string,
   opts: { igMemo?: IgFetchMemo } = {}
 ): Promise<{ drafts: SocialPostDraft[]; updated: number; firstError: string | null }> {
-  const drafts = await getDrafts(date)
+  const drafts = await getDraftsOrNull(date)
+  if (!drafts) return { drafts: [], updated: 0, firstError: 'drafts_load_failed' }
   const fetched: FetchedMetrics[] = []
   let firstError: string | null = null
   const igMemo = opts.igMemo ?? newIgFetchMemo()
@@ -442,7 +444,7 @@ export async function refreshMetricsForDate(
   if (fetched.length === 0) return { drafts, updated: 0, firstError }
 
   // mutateDrafts 가 null 인 경우는 둘: mutator 가 "바꿀 것 없음"(null)을 줬거나(전부 더
-  // 최신 값이 이미 있음), 락 경합/최신값 읽기 실패로 mutator 가 아예 못 돌았거나.
+  // 최신 값이 이미 있음 — applied 0), 락 경합·읽기·쓰기 실패로 저장하지 못했거나.
   const box: { seen: SocialPostDraft[] | null; applied: number } = { seen: null, applied: 0 }
   const saved = await mutateDrafts(date, (fresh) => {
     box.seen = fresh
@@ -451,7 +453,7 @@ export async function refreshMetricsForDate(
     return merged ? merged.drafts : null
   })
   if (saved) return { drafts: saved, updated: box.applied, firstError }
-  if (box.seen) return { drafts: box.seen, updated: 0, firstError }
+  if (box.seen && box.applied === 0) return { drafts: box.seen, updated: 0, firstError }
   logger.warn('[social/insights] metrics save failed', { date, fetched: fetched.length })
   return { drafts, updated: 0, firstError: firstError ?? 'metrics_save_failed' }
 }

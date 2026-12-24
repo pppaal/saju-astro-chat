@@ -132,7 +132,7 @@ describe('ShortVideoKitPanel', () => {
       json: async () => null,
     }))
     render(<ShortVideoKitPanel />)
-    fireEvent.click(await screen.findByRole('button', { name: /렌더해서 다운로드/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /영상 만들어서 받기/ }))
     await waitFor(() => expect(createObjectURL).toHaveBeenCalled())
     const call = mockFetch.mock.calls.find((c) => String(c[0]).includes('/render'))!
     expect(call[1]).toMatchObject({ method: 'POST' })
@@ -152,7 +152,7 @@ describe('ShortVideoKitPanel', () => {
       json: async () => null,
     }))
     render(<ShortVideoKitPanel />)
-    const btn = await screen.findByRole('button', { name: /틱톡·쇼츠용으로 새로 렌더/ })
+    const btn = await screen.findByRole('button', { name: /틱톡·쇼츠용으로 새로 만들기/ })
     // 저장 릴스 다운로드 링크는 그대로 있다.
     expect(screen.getByRole('link', { name: /영상 다운로드/ })).toBeInTheDocument()
     fireEvent.click(btn)
@@ -172,13 +172,38 @@ describe('ShortVideoKitPanel', () => {
       json: async () => ({ success: false, error: { message: 'render_in_progress' } }),
     }))
     render(<ShortVideoKitPanel />)
-    fireEvent.click(await screen.findByRole('button', { name: /렌더해서 다운로드/ }))
-    expect(await screen.findByText(/다른 영상을 렌더하는 중이에요/)).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: /영상 만들어서 받기/ }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('영상을 만들지 못했어요. 지금 다른 영상을 만드는 중이에요.')
+    expect(alert).not.toHaveTextContent('render_in_progress')
   })
 
   it('does not crash on an unexpected response shape', async () => {
     serve({})
     render(<ShortVideoKitPanel />)
     expect(await screen.findByText('숏폼 키트를 불러오지 못했어요.')).toBeInTheDocument()
+  })
+
+  it('a day that cannot be loaded is not "nothing to make", keeps the day buttons and can be retried', async () => {
+    serve(KIT)
+    render(<ShortVideoKitPanel />)
+    expect(await screen.findAllByTestId('short-video-kit-item')).toHaveLength(2)
+
+    const fail = async () => ({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: { message: 'boom' } }),
+    })
+    mockFetch.mockImplementation(fail)
+    const other = KIT.days.find((d) => d !== KIT.today) as string
+    fireEvent.click(screen.getByRole('button', { name: other.slice(5) }))
+    expect(await screen.findByText('숏폼 키트를 불러오지 못했어요.')).toBeInTheDocument()
+    expect(screen.queryByText(/영상으로 만들 글이 없어요/)).toBeNull()
+    expect(screen.queryAllByTestId('short-video-kit-item')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: '오늘 12-10' })).toBeInTheDocument()
+
+    serve({ ...KIT, date: other, items: [] })
+    fireEvent.click(screen.getByRole('button', { name: '다시 불러오기' }))
+    expect(await screen.findByText('이 날짜에는 영상으로 만들 글이 없어요.')).toBeInTheDocument()
   })
 })
