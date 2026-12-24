@@ -29,11 +29,13 @@ export function ColdBirth({ locale, button }: { locale: 'ko' | 'en'; button: str
   }, [address, locale])
 
   // A city that is typed but not picked has no place on the map, and the days would be counted by the
-  // clock of Seoul. The field already says so; here the form waits for it, with its list open.
+  // clock of Seoul. The field already says so, or that there is no such city; here the form waits for
+  // it, with its list open. An empty field is fine.
   const waitForCity = (event: FormEvent<HTMLDivElement>) => {
     const city = event.currentTarget.querySelector<HTMLInputElement>('[role="combobox"]')
     const note = document.getElementById(city?.getAttribute('aria-describedby') ?? '')
-    if (note?.textContent !== BIRTH_WORDS[locale].cityPick) return
+    const wrong = city?.getAttribute('aria-invalid') === 'true'
+    if (!wrong && note?.textContent !== BIRTH_WORDS[locale].cityPick) return
     event.preventDefault()
     event.stopPropagation()
     city?.focus()

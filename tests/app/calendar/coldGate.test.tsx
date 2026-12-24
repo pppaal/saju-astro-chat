@@ -162,6 +162,25 @@ describe('/calendar for a first visitor', () => {
     expect(document.activeElement).toBe(city)
   })
 
+  it('a city that is not on the list holds the form back too, and an empty field does not', async () => {
+    await visit()
+    fill()
+    const city = screen.getByLabelText('City of birth')
+    fireEvent.change(city, { target: { value: 'Nowhereville' } })
+    // The answer of the city search has arrived: other words under the field, the same rule.
+    await waitFor(() => expect(screen.getByText(/^We don’t have that city/)).toBeTruthy())
+    const send = () =>
+      act(async () => {
+        fireEvent.submit(document.querySelector('form')!)
+      })
+    await send()
+    expect(nav.replace).not.toHaveBeenCalled()
+    expect(document.activeElement).toBe(city)
+    fireEvent.change(city, { target: { value: '' } })
+    await send()
+    expect(nav.replace).toHaveBeenCalledTimes(1)
+  })
+
   it('has its Korean pair', async () => {
     const ko = coldCalendarCopy('ko')
     await visit('ko')
