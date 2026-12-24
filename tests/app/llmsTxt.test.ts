@@ -95,18 +95,25 @@ describe('/llms.txt', () => {
     expect(text.match(/Destiny Pal/g)).toHaveLength(1)
   })
 
-  it('names no founder until the founder file is filled in', async () => {
+  it('names the founder from the founder file, and nobody while the file is empty', async () => {
+    const use = (founder: unknown) =>
+      vi.doMock('@/lib/config/founder', () => ({ founder, companyProfiles: [] }))
+    use(null)
     expect(await read()).not.toMatch(/found/)
-    vi.doMock('@/lib/config/founder', () => ({
-      founder: {
-        name: 'Test Person',
-        line: { en: 'Test Person is made up.', ko: '' },
-        links: [],
-        writesArticles: false,
-      },
-    }))
+    use({
+      name: 'Test Person',
+      line: { en: 'Test Person is made up.', ko: '' },
+      links: [],
+      writesArticles: false,
+    })
     expect(await read()).toContain(
       '\n\nDestinyPal was founded by Test Person. Test Person is made up.\n\n'
     )
+  })
+
+  it('names the real founder once, as the founder file has it', async () => {
+    const text = await read()
+    expect(text).toContain('\n\nDestinyPal was founded by Paul Rhee.\n\n')
+    expect(text.match(/Paul Rhee/g)).toHaveLength(1)
   })
 })
