@@ -20,6 +20,7 @@ const BIRTH_TZ_PATHS = [
   'src/app/compatibility/counselor/CompatPersonPickerModal.tsx',
   'src/app/compatibility/counselor/useCompatCounselorChat.ts',
   'src/components/compatibility/couple/draft.ts',
+  'src/components/compatibility/couple/saved.ts',
   'src/app/api/compatibility/counselor/route.ts',
   'src/app/api/compatibility/counselor/routeSupport.ts',
 ]
@@ -42,7 +43,7 @@ describe('궁합·초대 출생 tz 경로 — Asia/Seoul 리터럴 없음 (G13)'
       'src/app/compatibility/counselor/page.tsx',
       'src/app/compatibility/counselor/CompatPersonPickerModal.tsx',
       'src/app/compatibility/counselor/useCompatCounselorChat.ts',
-      'src/components/compatibility/couple/draft.ts',
+      'src/components/compatibility/couple/saved.ts',
     ]) {
       expect(readFileSync(join(ROOT, rel), 'utf8'), rel).toContain('resolveBirthTimezoneOnDevice')
     }
