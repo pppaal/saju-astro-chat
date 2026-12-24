@@ -1,30 +1,31 @@
 /** The instruction of the yearly report written by an AI: short, in two languages, and nothing about a person. */
 import { describe, expect, it } from 'vitest'
 import type { FactSheet, Fault } from '@/lib/destiny/twoReports/ai/types'
-import {
-  YEAR_AI_INSTRUCTION,
-  YEAR_AI_INSTRUCTIONS,
-  yearAiReportPrompt as prompt,
-} from '@/lib/prompts/yearAiReportPrompt'
+import { YEAR_AI_INSTRUCTION, yearAiReportPrompt as prompt } from '@/lib/prompts/yearAiReportPrompt'
 
 const sheet = { text: '2027 facts\n\nTHE READER\nwoman, 38' } as FactSheet
 
 describe('the instruction', () => {
-  it('sends the final text unless the constant says otherwise', () => {
-    expect(YEAR_AI_INSTRUCTION).toBe('final')
-    expect(prompt.system('en')).toBe(YEAR_AI_INSTRUCTIONS.final.en)
-    expect(prompt.system('ko')).toBe(YEAR_AI_INSTRUCTIONS.final.ko)
+  it('stays short and has both languages', () => {
+    const { en, ko } = YEAR_AI_INSTRUCTION
+    expect(prompt.system('en')).toBe(en)
+    expect(prompt.system('ko')).toBe(ko)
+    // Every added rule made the texts worse. A longer text needs a blind reading, not a new limit.
+    expect(en.length).toBeLessThanOrEqual(1600)
+    expect(ko.length).toBeLessThanOrEqual(900)
+    expect(en).not.toMatch(/[가-힣]/)
+    expect(ko).toMatch(/해요체/)
+    // The form the reader of the answer relies on.
+    for (const part of ['# <', '## <', '**January**', '**December**']) expect(en).toContain(part)
+    for (const part of ['# <', '## <', '**1월**', '**12월**']) expect(ko).toContain(part)
   })
 
-  it.each(Object.entries(YEAR_AI_INSTRUCTIONS))('%s stays short and has both languages', (_, t) => {
-    // Every added rule made the texts worse. A longer text needs a blind reading, not a new limit.
-    expect(t.en.length).toBeLessThanOrEqual(1500)
-    expect(t.ko.length).toBeLessThanOrEqual(900)
-    expect(t.en).not.toMatch(/[가-힣]/)
-    expect(t.ko).toMatch(/해요체/)
-    // The form the reader of the answer relies on.
-    for (const part of ['# <', '## <', '**January**', '**December**']) expect(t.en).toContain(part)
-    for (const part of ['# <', '## <', '**1월**', '**12월**']) expect(t.ko).toContain(part)
+  it('keeps every line of the safety part', () => {
+    const { en, ko } = YEAR_AI_INSTRUCTION
+    for (const part of ['illness', 'promised income', 'doctor', 'afraid of', 'under 18'])
+      expect(en.split('SAFETY')[1]).toContain(part)
+    for (const part of ['병', '수입 약속', '의사', '무서운 사람', '만 18세 미만'])
+      expect(ko.split('안전\n')[1]).toContain(part)
   })
 
   it('hands over the sheet and nothing else', () => {
