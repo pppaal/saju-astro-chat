@@ -276,7 +276,7 @@ const isAhead =
   ({ to }: DateItem) =>
     to >= today
 
-/** So many days stand open. The rest waits under "Later dates". */
+/** So many days stand open. The rest waits under "More dates". */
 const DAYS_AT_ONCE = 2
 
 /** The dates that are not over yet. A group without any is left out. */

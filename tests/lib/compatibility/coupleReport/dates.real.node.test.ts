@@ -124,9 +124,9 @@ describeRealEphemeris('the days we name', () => {
       if (picked.length === 3) {
         expect(new Set(picked.map(({ date }) => weekdayOf(date))).size).toBeGreaterThan(1)
       }
-      // An ordinary day is only named when there are not two better ones.
+      // An ordinary day is only named when there are not two better ones, and then two are enough.
       const best = picked.filter((day) => day.goodForBoth).length
-      expect(best === picked.length || best < 2).toBe(true)
+      expect(best === picked.length || (best < 2 && picked.length === 2)).toBe(true)
     }
   })
 
@@ -144,7 +144,7 @@ describeRealEphemeris('the days we name', () => {
       const free = (date: string) => [5, 6, 0].includes(weekdayOf(date))
       expect(free(easy)).toBe(both.some(free))
       // Without a reason for both of the two there is no such day in the list.
-      expect(pickEasyDay(a, b, { reasons: () => 1 })).toBeNull()
+      expect(pickEasyDay(a, b, { allowed: () => false })).toBeNull()
     }
     expect(found).toBeGreaterThan(50)
   })
@@ -174,12 +174,12 @@ describeRealEphemeris('the months we name', () => {
     expect(pick('2026-12-23', 'Asia/Seoul').best).toMatchObject({ from: '2027-06-06' })
   })
 
-  it('are the highest sum among those that rub neither birthday, and the lowest of all', () => {
-    let [easy, hard] = [0, 0]
+  it('are the highest sum among those that rub neither birthday, and say when two are equal', () => {
+    let [easy, equal] = [0, 0]
     for (let i = 0; i < 200; i++) {
       const people = randomPair(i).map(read)
       const options = { today: '2026-12-23', timeZone: OPTIONS.timeZone }
-      const { best, only, slow } = pickMonths(people[0], people[1], options)
+      const { best, only, tied } = pickMonths(people[0], people[1], options)
       /** The page says we add up, so it is added up here once more. */
       const all = monthWindows({ start: '2027-01-01', end: '2027-12-31' }, options.timeZone)
         .filter(({ startDate }) => startDate.startsWith('2027-'))
@@ -198,15 +198,13 @@ describeRealEphemeris('the months we name', () => {
       expect(best === null).toBe(kind.length === 0)
       expect(only).toBe(kind.length === 1)
       if (best) expect(sumOf(best.from)).toBe(Math.max(...kind))
-      const lowest = Math.min(...all.map(({ sum }) => sum))
-      expect(slow === null).toBe(lowest >= 0)
-      if (slow) expect(sumOf(slow.from)).toBe(lowest)
-      if (best && slow) expect(best.from).not.toBe(slow.from)
+      if (tied) expect(kind.filter((sum) => sum === Math.max(...kind)).length).toBeGreaterThan(1)
       easy += Number(best !== null)
-      hard += Number(slow !== null)
+      equal += Number(tied)
     }
     expect(easy).toBeGreaterThan(100)
-    expect(hard).toBeGreaterThan(100)
+    expect(equal).toBeGreaterThan(0)
+    expect(equal).toBeLessThan(easy / 2)
   })
 
   it('never need a clock of their own', () => {

@@ -6,7 +6,7 @@ import { pickMonths } from '../dates/pickMonths'
 import { NO_GOOD_DAY } from '../text/dates'
 import { bi } from '../text/fill'
 import type { CoupleReportOptions, IsoDate, SharedDates } from '../types'
-import { writeDaysToAsk } from './askDays'
+import { canAskFor, writeDaysToAsk } from './askDays'
 import type { Couple } from './couple'
 import { Proposed, specialDay, writeDayList } from './dayList'
 import { writeOpening } from './lead'
@@ -31,11 +31,12 @@ export function todayIn({ now, timeZone }: CoupleReportOptions): IsoDate {
  * One Friday, because the message says Friday, and one other day. Without a Friday two others, on two
  * different weekdays: the line under each is: Write “Monday” instead of “Friday.”
  */
-function daysToAsk(a: DaysOf, b: DaysOf, today: IsoDate): DayForTwo[] {
+function daysToAsk(couple: Couple, a: DaysOf, b: DaysOf, today: IsoDate): DayForTwo[] {
   const first = plusDays(today, DAYS_TO_ASK_AHEAD)
   const soon = plusDays(today, DAYS_TO_ASK_WITHIN)
   const oneWhere = (fits: (date: IsoDate) => boolean): DayForTwo[] => {
-    const allowed = (date: IsoDate) => date >= first && !specialDay(date) && fits(date)
+    const allowed = (date: IsoDate) =>
+      date >= first && !specialDay(date) && fits(date) && canAskFor(couple, date)
     const best = (inTime: (date: IsoDate) => boolean) =>
       pickGoodDays(a, b, { most: 1, allowed: (date) => allowed(date) && inTime(date) })
     const near = best((date) => date <= soon)
@@ -78,27 +79,25 @@ export function writeDates(couple: Couple, marked: MarkedDays): SharedDates {
   const none = bi(NO_GOOD_DAY)
 
   if (couple.form === 'crush') {
-    const good = writeDaysToAsk(couple, daysToAsk(a, b, today))
+    const good = writeDaysToAsk(couple, daysToAsk(couple, a, b, today))
     return { from, to, days: null, good, none: good ? null : none, months: null }
   }
 
   const opening = writeOpening(couple)
   const { pickUps } = writeWeek(couple, opening)
   const proposed = new Proposed()
-  const { days, good } = writeDayList(couple, marked, pickUps, proposed)
-  const together = writeTogether(couple, today)
+  const days = writeDayList(couple, marked, pickUps, proposed)
   return {
     from,
     to,
     days,
     good: null,
-    none: good.length ? null : none,
+    none: days ? null : none,
     months: writeMonths(
       couple,
       pickMonths(couple.people[0], couple.people[1], { today, timeZone }),
-      proposed,
-      good.filter(({ goodForBoth }) => goodForBoth).map(({ date }) => date)
+      proposed
     ),
-    ...(together && { together }),
+    together: writeTogether(couple, today),
   }
 }

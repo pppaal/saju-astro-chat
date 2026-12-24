@@ -9,20 +9,24 @@ import { fill } from '../text/fill'
 import type { IsoDate, SharedDates } from '../types'
 import type { Couple } from './couple'
 
-const ROUND = 5000
-/** Two people live two days a day, so this is one year ahead. */
-const DAYS_AHEAD = 365
+/** The next full thousand, or, where that is more than a year away, the next five hundred. */
+const [ROUND, HALF] = [1000, 500]
+/** Two people live two days a day. */
+const DAYS_IN_A_YEAR = 730
 const DAY_MS = 86_400_000
 
 const noon = (date: IsoDate) => Date.parse(`${date}T12:00:00Z`)
 
-export function writeTogether(couple: Couple, today: IsoDate): SharedDates['together'] {
+export function writeTogether(
+  couple: Couple,
+  today: IsoDate
+): NonNullable<SharedDates['together']> {
   const lived = (date: IsoDate) =>
     couple.people.reduce((sum, { birthDate }) => sum + (noon(date) - noon(birthDate)) / DAY_MS, 0)
   const now = lived(today)
-  const days = (Math.floor(now / ROUND) + 1) * ROUND
+  const next = (round: number) => (Math.floor(now / round) + 1) * round
+  const days = next(ROUND) - now > DAYS_IN_A_YEAR ? next(HALF) : next(ROUND)
   const wait = Math.ceil((days - now) / 2)
-  if (wait > DAYS_AHEAD) return undefined
   const date = plusDays(today, wait)
   const n = days.toLocaleString('en-US')
   const row = lived(date) === days ? TOGETHER.exact : TOGETHER.passes

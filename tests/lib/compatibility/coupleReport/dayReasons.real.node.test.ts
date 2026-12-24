@@ -46,6 +46,10 @@ function dayOf(date: string): { animal: string; element: string } {
 }
 const elementOf = ({ day }: PersonFacts) => ELEMENTS[Math.floor(STEMS.indexOf(day.stem) / 2)]
 const helpersOf = ({ day }: PersonFacts) => HELPERS[STEMS.indexOf(day.stem)].split(' ')
+const monthOf = ({ month }: PersonFacts) =>
+  ANIMALS['子丑寅卯辰巳午未申酉戌亥'.indexOf(month.branch)]
+const PICTURES = 'Tree Flower Sun Candle Mountain Garden Steel Jewel River Rain'.split(' ')
+const pictureOf = ({ day }: PersonFacts) => PICTURES[STEMS.indexOf(day.stem)]
 const place = (animal: string) => ANIMALS.indexOf(animal)
 const step = (from: string, to: string) => (ELEMENTS.indexOf(to) - ELEMENTS.indexOf(from) + 5) % 5
 const title = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
@@ -84,25 +88,15 @@ const HOLDS = /push through|melts|soaks up|cuts|puts out|hard on/
 const DRAINS =
   /use up|burns up|smothers|dug out of|makes metal rust|takes a lot out of|is tiring for/
 
-const FAVORS = /counts in (?:.+’s favor|favor of)/
-const WEIGHS = /counts against/
-
-const CALENDAR: ReadonlyArray<[RegExp, Side[]]> = [
-  [/doesn’t mark it good/, ['slow']],
-  [/take it easy/, ['slow']],
-  [/nothing against it|simply says fine|a fine day on/, ['fine']],
-  [/marks it good|simply says good|a good day on/, ['good']],
-  [/either way|leaves it open/, [null]],
-]
-const ONLY_MARKS =
-  /for you both|on both your|two calendars|for one,|either of your calendars|for either of you|neither of|harder|’s calendar says good, and|one of .*’s good days|^good on|good for \S+ and has nothing/
+const NEEDS = /is what .+ birthdays? needs?|’s birthday needs \w+, too/
+const LAST_THING = /is the last thing/
 
 /** What an animal does for or against one birthday, in this file's own words. */
 function waysOf(animal: string, person: PersonFacts): Array<'kind' | 'hard'> {
   const births = [title(person.animal), title(person.yearAnimal)]
   const kind =
     helpersOf(person).includes(animal) ||
-    births.some((birth) => partners(animal, birth) || oneTeam(animal, birth))
+    [...births, monthOf(person)].some((birth) => partners(animal, birth) || oneTeam(animal, birth))
   const hard = births.some((birth) => opposite(animal, birth) || quarrel(animal, birth))
   return [...(kind ? (['kind'] as const) : []), ...(hard ? (['hard'] as const) : [])]
 }
@@ -118,12 +112,6 @@ function sidesWith(name: string, person: PersonFacts, way: 'kind' | 'hard'): boo
   const steps = way === 'kind' ? [0, 1] : [2, 4]
   return weighed.includes(calendarName(name)) || steps.includes(step(name, elementOf(person)))
 }
-
-/** "The Goat has nothing against Alma's Snake day": then there must be nothing. */
-const NOTHING: ReadonlyArray<[RegExp, 'kind' | 'hard']> = [
-  [/[Tt]he \w+ has nothing against|which is fine with/, 'hard'],
-  [/is no help to/, 'kind'],
-]
 
 interface Case {
   couple: Couple
@@ -182,33 +170,12 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
       else if (!sides[i] || (sides[i] === 'slow') !== (way === 'hard')) bad('against the mark')
       continue
     }
-    const nothing = NOTHING.find(([words]) => words.test(sentence))
-    if (nothing && day) {
-      const [, way] = nothing
-      const births = [...sentence.matchAll(new RegExp(`(${pattern})’s (\\w+) day`, 'g'))]
-      const about = /you were both born on/.test(sentence)
-        ? [0, 1]
-        : births.map(([, name, animal]) => {
-            const i = names.indexOf(name)
-            if (title(couple.people[i].animal) !== animal) bad(`not born on a ${animal} day`)
-            return i
-          })
-      for (const i of about) {
-        const { helps, presses } = couple.people[i]
-        const elements: readonly string[] = way === 'hard' ? presses : helps
-        if (waysOf(day.animal, couple.people[i]).includes(way)) bad(`something ${way}`)
-        if (elements.includes(calendarName(day.element))) bad(`an element that is ${way}`)
-        if (!sides[i] || (sides[i] === 'slow') !== (way === 'kind')) bad('against the mark')
-      }
-      if (!about.length) bad('nobody')
-      continue
-    }
     const named = [...sentence.matchAll(new RegExp(`(${pattern})`, 'g'))].map(([name]) =>
       names.indexOf(name)
     )
-    const shared = /you were both|both of you/.test(sentence)
+    const shared = /you were both|both of you|both your|either birthday/.test(sentence)
     const who = shared ? [0, 1] : [...new Set(named)]
-    let known = Boolean(opening ?? two) || ONLY_MARKS.test(sentence)
+    let known = Boolean(opening ?? two)
     const side = (way: 'kind' | 'hard') => {
       known = true
       const wrong = (i: number) => sides[i] === null || (sides[i] === 'slow') !== (way === 'hard')
@@ -217,15 +184,18 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
 
     /* The birthday it names is theirs. */
     const birth =
-      /(?:on|in) (?:an?|the) (\w+) (day|year)(?:, [^.]+| like this one)?\.|(?:the|’s) (\w+) (day|year)[ .]/.exec(
-        sentence.replace(/(?:[Ii]t’s|\w+day is) (?:also )?(?:an?|another) \w+ day/, '')
+      /born (?:on|in) (?:an?|the) (\w+) (day|year)|born in the (month) of the (\w+)|’s (\w+) (day|month|year)\b/.exec(
+        sentence
       )
     if (birth && who.length) {
-      const [name, of] = [birth[1] ?? birth[3], birth[2] ?? birth[4]]
+      const [name, of] = [birth[1] ?? birth[4] ?? birth[5], birth[2] ?? birth[3] ?? birth[6]]
       for (const i of who) {
         const person = couple.people[i]
-        const own =
-          of === 'year' ? [title(person.yearAnimal)] : [title(person.animal), elementOf(person)]
+        const own = {
+          year: [title(person.yearAnimal)],
+          month: [monthOf(person)],
+          day: [title(person.animal), elementOf(person)],
+        }[of as 'day' | 'month' | 'year']
         if (!own.includes(name)) bad(`not born in ${name}`)
       }
     }
@@ -245,12 +215,16 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
       before = { about, way }
     }
     /** "…Ana was born in a Rat year. Ben was born on a Rat day.": the same is true of him. */
-    const too = /^\S.* was born (?:on|in) an? (\w+) (?:day|year)\.$/.exec(sentence)
+    const too = /^\S.* was born (?:on|in) (?:an?|the month of the) (\w+)(?: day| year)?\.$/.exec(
+      sentence
+    )
     if (too && !known && before?.about.includes(too[1]) && too[1] !== day?.animal) side(before.way)
-    if (/helper animal/.test(sentence)) {
+    const helped = /the helper of the (\w+)/.exec(sentence)
+    if (helped) {
       if (who.some((i) => !day || !helpersOf(couple.people[i]).includes(day.animal))) {
         bad('no helper')
       }
+      if (who.some((i) => pictureOf(couple.people[i]) !== helped[1])) bad('another picture')
       side('kind')
     }
     /** From the element of the day to the one of the birthday: 1 feeds it, 2 holds it, 4 drains it. */
@@ -264,14 +238,16 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
       if (!words.test(sentence)) continue
       const met = who.length ? who : [0, 1]
       const fits = (i: number) =>
-        day && steps.some((many) => step(day!.element, elementOf(couple.people[i])) === many)
+        day &&
+        (steps.some((many) => step(day!.element, elementOf(couple.people[i])) === many) ||
+          (/ both of you again/.test(sentence) && sidesWith(dayName, couple.people[i], way)))
       if (who.length ? !met.every(fits) : !met.some(fits)) bad('wrong element')
       side(way)
     }
     /** Our calendar weighs an element for the whole birthday, the hour included. */
     for (const [words, key, way] of [
-      [FAVORS, 'helps', 'kind'],
-      [WEIGHS, 'presses', 'hard'],
+      [NEEDS, 'helps', 'kind'],
+      [LAST_THING, 'presses', 'hard'],
     ] as const) {
       if (!words.test(sentence)) continue
       const counts = (i: number) =>
@@ -280,12 +256,7 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
       if (!who.every(counts)) bad(`${day?.element} is not among ${key}`)
       side(way)
     }
-    if (known) continue
-    const says = CALENDAR.find(([words]) => words.test(sentence))
-    if (!says) bad('a sentence this test does not know')
-    else if (who.length !== 1 || !says[1].includes(sides[who[0]])) {
-      bad('the calendar says otherwise')
-    }
+    if (!known) bad('a sentence this test does not know')
   }
   return faults
 }
@@ -293,21 +264,32 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
 const weekdayName = (date: string) =>
   new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(date))
 
-/** What the mark of a date must be, by the marks of both. */
-function markFor(sides: Side[], names: string[]): string {
-  const [a, b] = sides
-  if (a && a === b) {
-    return { good: 'Good for both', fine: 'Fine for both', slow: 'Take it easy, both of you' }[a]
+/** What the mark of a date must be, by the marks of both. Null: such a day is no help to two people. */
+function markFor([a, b]: Side[], names: string[]): string | null {
+  if (a === 'good' && b === 'good') return 'Good for both'
+  if (a === 'slow' && b === 'slow') return 'Take it easy, both of you'
+  if (a === 'good' && b === 'fine') return `Good for ${names[0]}, fine for ${names[1]}`
+  return a === 'fine' && b === 'good' ? `Good for ${names[1]}, fine for ${names[0]}` : null
+}
+
+/** What stands one tap away when something speaks against a day that is still good. */
+function againstOf({ couple }: Case, item: MarkedDate): string[] {
+  const said = /^Not everything speaks for it: (.+?)\. Our calendar/.exec(item.why.how?.en ?? '')
+  if (!said) return []
+  const day = dayOf(item.from)
+  const wrong = (person: PersonFacts) => {
+    const element = /^(\w+) is the last thing/.exec(said[1])
+    if (element) {
+      const presses: readonly string[] = person.presses
+      return element[1] !== day.element || !presses.includes(calendarName(day.element))
+    }
+    const [, animal, birth, half] = /^the (\w+) .+’s (\w+) (day|year)$/.exec(said[1])!
+    const own = title(half === 'day' ? person.animal : person.yearAnimal)
+    const isTrue = said[1].includes('opposite') ? opposite(animal, birth) : quarrel(animal, birth)
+    return animal !== day.animal || own !== birth || !isTrue
   }
-  if (!a || !b) {
-    const [side, name] = a ? [a, names[0]] : [b!, names[1]]
-    return { good: 'Good for ', fine: 'Fine for ', slow: 'A slow day for ' }[side] + name
-  }
-  const order = ['slow', 'fine', 'good']
-  const [up, down] = order.indexOf(a) > order.indexOf(b) ? names : [...names].reverse()
-  return a === 'slow' || b === 'slow'
-    ? `Better for ${up} than for ${down}`
-    : `Good for ${up}, fine for ${down}`
+  const about = couple.people.filter((_, i) => said[1].includes(`${couple.names[i]}’s`))
+  return about.length === 1 && !wrong(about[0]) ? [] : [`${item.label.en} | ${said[0]}`]
 }
 
 /* ------------------------------------------------------------ the dates -- */
@@ -338,13 +320,13 @@ function casesOn(today: string, count: number, from = 0): Case[] {
 }
 
 describeRealEphemeris('the dates for two', () => {
-  const cases = Object.keys(DAYS_WITH_A_NAME).flatMap((today, i) => casesOn(today, 60, i * 60))
+  const cases = Object.keys(DAYS_WITH_A_NAME).flatMap((today, i) => casesOn(today, 150, i * 150))
   const everyDay = cases.flatMap((one) =>
     (one.dates.days ?? []).map((item): [Case, MarkedDate] => [one, item])
   )
 
   it('each have their own reason, and it is true and agrees with the marks', () => {
-    expect(everyDay.length).toBeGreaterThan(cases.length * 2.5)
+    expect(everyDay.length).toBeGreaterThan(cases.length)
     expect(everyDay.flatMap(([one, item]) => faultsOf(one, item))).toEqual([])
   })
 
@@ -362,47 +344,82 @@ describeRealEphemeris('the dates for two', () => {
   it('explain "good for Ana, fine for Ben" by what the day does for Ana', () => {
     const uneven = everyDay.flatMap(([, { mark, why }]) => {
       const found = /^Good for (.+), fine for/.exec(mark.en)
-      return found && why.from !== 'both' ? [{ ahead: found[1], why: why.text.en }] : []
+      return found ? [{ ahead: found[1], why: why.text.en }] : []
     })
     expect(uneven.length).toBeGreaterThan(25)
     /** "Another Rat day" comes back to a date that has said whose animal it is. */
     const tells = ({ ahead, why }: { ahead: string; why: string }) =>
-      why.includes(ahead) || /you were both|both of you|it’s another/.test(why)
+      why.includes(ahead) || /it’s another/.test(why)
     expect(uneven.filter((one) => !tells(one))).toEqual([])
   })
 
-  it('never give the same reason twice, and mostly name an animal or an element', () => {
+  it('never give a reason twice, and never "because our calendar says so"', () => {
     for (const { dates } of cases) {
       const reasons = (dates.days ?? []).map(({ why }) => why.text.en)
       expect(new Set(reasons).size).toBe(reasons.length)
     }
-    const bare = everyDay.filter(([, { why }]) => !/ day/.test(why.text.en) || why.from === 'both')
-    expect(bare.length / everyDay.length).toBeLessThan(0.1)
-    const quarrels = everyDay.filter(([, { why }]) => /get along|no friend of/.test(why.text.en))
-    expect(quarrels.length).toBeGreaterThan(60)
+    for (const [, { why }] of everyDay) {
+      expect(why.text.en).toMatch(/^Why: it’s an(?:other)? \w+ day[.,]|^Why: it’s a \w+ day[.,]/)
+      expect(why.text.en).not.toMatch(/calendar|nothing against|either way|simply/i)
+      expect(why.text.ko).not.toMatch(/달력|부딪히지 않/)
+    }
+  })
+
+  it('speak of both people under "good for both" and "take it easy"', () => {
+    for (const [{ couple }, { mark, why, label }] of everyDay) {
+      if (/^Good for .+, fine for/.test(mark.en)) continue
+      const isShared = /you were both|both of you|both your|either birthday/.test(why.text.en)
+      const isEach = couple.names.every((name) => why.text.en.includes(String(name)))
+      expect(isShared || isEach || /it’s another/.test(why.text.en), label.en + why.text.en).toBe(
+        true
+      )
+    }
+  })
+
+  it('name one tap away what speaks against a day that is still good, and it is true', () => {
+    const named = everyDay.filter(([, { why }]) => why.how?.en.startsWith('Not everything'))
+    expect(named.length).toBeGreaterThan(10)
+    expect(everyDay.flatMap(([one, item]) => againstOf(one, item))).toEqual([])
+  })
+
+  it('begin with the days that are good for both and end with the one to keep small', () => {
+    const rank = ({ mark }: MarkedDate) =>
+      mark.en === 'Good for both' ? 0 : mark.en.startsWith('Good for ') ? 1 : 2
+    for (const { dates } of cases) {
+      const ranks = (dates.days ?? []).map(rank)
+      expect(ranks).toEqual([...ranks].sort((p, q) => p - q))
+      expect(ranks.filter((one) => one === 2).length).toBeLessThanOrEqual(1)
+      expect(ranks.length).toBeLessThanOrEqual(4)
+    }
   })
 
   it.each(Object.entries(DAYS_WITH_A_NAME))(
-    'asked for on %s have the next holiday in them, if there is a reason for both',
+    'asked for on %s have the next holiday in them, under its own name',
     (today, [date, label]) => {
-      let [due, there] = [0, 0]
-      for (const { couple, marks, dates } of cases.filter(
-        ({ dates: d }) => d.from === plusDays(today, 1)
-      )) {
-        const sure = marks.some((mark) => sideOf(mark.get(date)!) !== null)
-        const [found] = (dates.days ?? []).filter(({ from }) => from === date)
-        due += Number(sure)
-        there += Number(sure && Boolean(found))
-        /** Without a reason it stays out, but only next to two others. */
-        if (sure && !found) expect(dates.days!.length).toBeGreaterThanOrEqual(2)
-        if (!found) continue
-        const forFriends = date === '2027-02-14' && couple.voice === 'friends'
-        expect(found.label.en).toBe(forFriends ? 'The big game, February 14' : label)
+      const found = cases
+        .filter(({ dates: { from } }) => from === plusDays(today, 1))
+        .flatMap(({ couple, dates }) =>
+          (dates.days ?? [])
+            .filter(({ from }) => from === date)
+            .map((item) => ({ label: item.label.en, voice: couple.voice }))
+        )
+      expect(found.length).toBeGreaterThan(0)
+      for (const { label: said, voice } of found) {
+        const forFriends = date === '2027-02-14' && voice === 'friends'
+        expect(said).toBe(forFriends ? 'The big game, February 14' : label)
       }
-      // A day that can be explained to only one of the two is not "for you two".
-      expect(there / due).toBeGreaterThan(0.08)
     }
   )
+
+  it('offer a couple Valentine’s dinner a night early when that night is good for both', () => {
+    const early = everyDay.filter(([, { from }]) => from === '2027-02-13')
+    expect(early.length).toBeGreaterThan(3)
+    for (const [{ couple }, { mark, text }] of early) {
+      const isIt = couple.voice !== 'friends' && mark.en === 'Good for both'
+      expect(/Valentine’s dinner, one night early/.test(text.en), couple.voice).toBe(isIt)
+      expect(/밸런타인 저녁을 하루 먼저/.test(text.ko)).toBe(isIt)
+    }
+  })
 
   it('say nothing of Valentine’s Day to friends and family', () => {
     for (const { couple, dates } of cases.filter(({ couple: { voice } }) => voice === 'friends')) {
@@ -412,40 +429,33 @@ describeRealEphemeris('the dates for two', () => {
   })
 
   it('name for a month only an animal that really is what the sentence says', () => {
-    const count = { kind: 0, hard: 0 }
+    let ties = 0
     for (const { couple, dates } of cases) {
-      const text = dates.months?.why.text.en ?? ''
-      for (const [, month, said] of text.matchAll(/month of the (\w+), (.+?)(?=\.(?: |$))/g)) {
-        const births = [...said.matchAll(/(?:(\w+)’s|the) (\w+) (day|year)( you were both)?/g)].map(
-          ([, name, animal, half, shared]) => {
-            const who = shared ? [0, 1] : [couple.names.map(String).indexOf(name)]
-            for (const i of who) {
-              const { animal: day, yearAnimal: year } = couple.people[i]
-              expect(title(half === 'day' ? day : year), text).toBe(animal)
-            }
-            return animal
+      const text = dates.months?.why.text.en
+      if (!text) continue
+      const [, month, said] = /^Why: it’s the month of the (\w+), (.+)\.$/.exec(text)!
+      if (said === 'the only one that’s hard on neither of you') continue
+      for (const half of said.split(/ and (?=the |on )/)) {
+        const [, name, birth, of, shared] =
+          /(?:(\w+)’s|of the) (\w+)(?: (day|month|year))?( you were both)?/.exec(half)!
+        const about = shared
+          ? couple.people
+          : [couple.people[couple.names.map(String).indexOf(name)]]
+        for (const person of about) {
+          if (half.startsWith('the helper of')) {
+            expect(helpersOf(person), text).toContain(month)
+            expect(pictureOf(person), text).toBe(birth)
+            continue
           }
-        )
-        const hard = /opposite of|get along with/.test(said)
-        count[hard ? 'hard' : 'kind'] += births.length
-        for (const [i, half] of said.split(/ and | or /).entries()) {
-          const birth = births[i] ?? ''
-          if (/old partner of/.test(half)) expect(partners(month, birth), text).toBe(true)
-          else if (/on the team of/.test(half)) expect(oneTeam(month, birth), text).toBe(true)
-          else if (/helper animals/.test(half)) {
-            const who = couple.people.filter((_, at) => half.includes(String(couple.names[at])))
-            expect(
-              who.some((person) => helpersOf(person).includes(month)),
-              text
-            ).toBe(true)
-          } else if (birth) {
-            expect(opposite(month, birth) || quarrel(month, birth), text).toBe(true)
-          }
+          const own = { day: title(person.animal), month: monthOf(person) }
+          expect({ ...own, year: title(person.yearAnimal) }[of as 'day'], text).toBe(birth)
+          const isTrue = half.startsWith('the old partner of') ? partners : oneTeam
+          expect(isTrue(month, birth), text).toBe(true)
         }
+        ties += 1
       }
     }
-    expect(count.kind).toBeGreaterThan(cases.length / 3)
-    expect(count.hard).toBeGreaterThan(cases.length / 3)
+    expect(ties).toBeGreaterThan(cases.length / 3)
   })
 
   it('stay one list for couples and friends, and days to ask for a crush', () => {

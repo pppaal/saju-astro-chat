@@ -78,7 +78,7 @@ const en = {
   noScore: N.noScore.en as string,
   exampleLabel: 'Example, two made-up people',
   exampleRest:
-    'Yours also tells you what ends the argument, which days are good for you both, and the one text that works on them.',
+    'Your report has lines of its own. It also has what ends the argument, the days that are good for you both, and the one text that works on them.',
   questionsTitle: 'Good to know',
   questions: [
     {
@@ -164,7 +164,7 @@ const en = {
   copied: 'Copied',
   copyFailed: 'Your browser didn’t let us copy. Hold your finger on the text instead.',
   dates: 'Dates for the two of you',
-  moreDates: 'Later dates',
+  moreDates: 'More dates',
   datesCrush: 'When to ask',
   datesLoading: 'Comparing both your calendars, day by day',
   datesFailed: 'The dates didn’t load.',
@@ -377,7 +377,7 @@ const ko: CoupleWords = {
   noScore: N.noScore.ko,
   exampleLabel: '예시, 지어낸 두 사람이에요',
   exampleRest:
-    '두 분 글에는 그 다툼을 끝내는 말, 둘 다 좋은 날, 상대에게 통하는 문자 한 통도 있어요.',
+    '두 분 글에는 다른 문장이 나와요. 그 다툼을 끝내는 말, 둘 다 좋은 날, 상대에게 통하는 문자 한 통도 있고요.',
   questionsTitle: '알아 두면 좋아요',
   questions: [
     {
@@ -458,7 +458,7 @@ const ko: CoupleWords = {
   copied: '복사했어요',
   copyFailed: '브라우저가 복사를 막았어요. 글자를 길게 눌러 주세요.',
   dates: '두 분의 날짜',
-  moreDates: '그 뒤의 날짜',
+  moreDates: '날짜 더 보기',
   datesCrush: '언제 물어보면 좋을까',
   datesLoading: '두 분의 달력을 하루씩 견주고 있어요',
   datesFailed: '날짜를 불러오지 못했어요.',

@@ -4,7 +4,7 @@ import { lettersOf, type DayLetters } from '../dates/letters'
 import { weekdayOf, type DayForTwo } from '../dates/pickDays'
 import { ASK_DAY, DATES_TITLE, WHY_GOOD } from '../text/dates'
 import { bi, fill, withArticle } from '../text/fill'
-import type { Bi, DateGroup, Why } from '../types'
+import type { Bi, DateGroup, IsoDate, Why } from '../types'
 import type { Couple } from './couple'
 import { kindClauses, type DayClause } from './dayClauses'
 import { reason, wordsIn } from './reason'
@@ -13,7 +13,8 @@ import { reason, wordsIn } from './reason'
 const MOST_WORDS_OF_A_REASON = 27
 const FRIDAY = 5
 
-function whyGood(couple: Couple, days: DayLetters[], allGood: boolean): Why {
+/** Every day in here has a clause of its own, see `canAskFor`. */
+function whyGood(couple: Couple, days: DayLetters[]): Why {
   const clauses = days.map((day) =>
     kindClauses(couple, day).map((clause) => ({ ...clause, D: monthDay(day.date) }))
   )
@@ -32,26 +33,30 @@ function whyGood(couple: Couple, days: DayLetters[], allGood: boolean): Why {
   type Told = DayClause & { D: Bi }
   const worth = ([c, d]: readonly [Told, Told]) =>
     c.strength + d.strength + (c.who !== d.who ? 4 : 0)
-  for (const [c, d] of pairs.sort((p, q) => worth(q) - worth(p))) {
-    if (c.text.en === d.text.en) continue
-    const why = reason(
-      WHY_GOOD.two,
-      { C: c.D, E: withArticle(c.of), c: c.text, D: d.D, F: withArticle(d.of), d: d.text },
-      'saju'
-    )
-    if (wordsIn(why.text.en) <= MOST_WORDS_OF_A_REASON) return why
-  }
-  const [best] = clauses.flat().sort((p, q) => q.strength - p.strength)
-  if (best) {
-    return reason(WHY_GOOD.some, { C: best.D, E: withArticle(best.of), c: best.text }, 'saju')
-  }
-  return reason(allGood ? WHY_GOOD.markGood : WHY_GOOD.markFine, {}, 'both')
+  const whys = pairs
+    .filter(([c, d]) => c.text.en !== d.text.en)
+    .sort((p, q) => worth(q) - worth(p))
+    .map(([c, d]) => {
+      const [E, F] = [withArticle(c.of), withArticle(d.of)]
+      return reason(WHY_GOOD.two, { C: c.D, E, c: c.text, D: d.D, F, d: d.text }, 'saju')
+    })
+  const length = ({ text }: Why) => wordsIn(text.en)
+  return (
+    whys.find((why) => length(why) <= MOST_WORDS_OF_A_REASON) ??
+    whys.sort((p, q) => length(p) - length(q))[0]
+  )
 }
 
-/** A Friday to ask for, because the message says Friday, and one day instead of it. */
-export function writeDaysToAsk(couple: Couple, days: DayForTwo[]): DateGroup | null {
-  if (!days.length) return null
-  const firstOther = days.find(({ date }) => weekdayOf(date) !== FRIDAY)
+/** Only a day with something kind to say about one of the two. */
+export const canAskFor = (couple: Couple, date: IsoDate) =>
+  kindClauses(couple, lettersOf(date)).length > 0
+
+/** A Friday to ask for, because the message says Friday, and under it one day instead of it. */
+export function writeDaysToAsk(couple: Couple, found: DayForTwo[]): DateGroup | null {
+  if (!found.length) return null
+  const isFriday = ({ date }: DayForTwo) => weekdayOf(date) === FRIDAY
+  const days = [...found].sort((p, q) => Number(isFriday(q)) - Number(isFriday(p)))
+  const firstOther = days.find((day) => !isFriday(day))
   return {
     title: bi(DATES_TITLE.ask),
     items: days.map(({ date }) => ({
@@ -67,8 +72,7 @@ export function writeDaysToAsk(couple: Couple, days: DayForTwo[]): DateGroup | n
     })),
     why: whyGood(
       couple,
-      days.map(({ date }) => lettersOf(date)),
-      days.every(({ goodForBoth }) => goodForBoth)
+      days.map(({ date }) => lettersOf(date))
     ),
   }
 }

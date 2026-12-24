@@ -5,7 +5,7 @@ import css from './report.module.css'
 import { EasyAndWork, inColoursOf, PictureTile, Reason } from './ReportTop'
 import { COUPLE_WORDS } from './words'
 
-/** A piece of a finished report, so that people see what they get before they type anything. */
+/** How a report reads, so that people see what they get before they type anything. */
 export function CoupleExample({ locale }: { locale: SiteLocale }) {
   const w = COUPLE_WORDS[locale]
   const { people, pairName, lead, inShort, turn } = EXAMPLE

@@ -25,527 +25,258 @@ export interface ToDo {
   young?: Row
 }
 
-/** Which side of life the letters of the day touch in a kind way, as the monthly reading says it. */
-export type DayArea = 'people' | 'home' | 'work' | 'making' | 'you'
 export type WeekPart = 'week' | 'friday' | 'weekend'
 
-export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readonly ToDo[]>>>> = {
-  people: {
-    week: [
-      {
-        about: 'phones',
-        any: [
-          'Phones in a drawer. Ask the question you keep saving.',
-          '저녁에는 휴대폰을 서랍에 넣고, 아껴 둔 질문을 하세요.',
-        ],
-      },
-      {
-        any: [
-          'Call the friend you both miss, and put it on speaker.',
-          '둘 다 보고 싶던 그 친구에게 전화하세요. 스피커폰으로요.',
-        ],
-      },
-      {
-        any: [
-          'Write one postcard together, to somebody who won’t expect it.',
-          '생각지도 못할 사람에게 둘이 같이 엽서 한 장을 쓰세요.',
-        ],
-      },
-      {
-        any: [
-          'Teach each other one game from when you were ten.',
-          '열 살 때 하던 놀이를 하나씩 가르쳐 주세요.',
-        ],
-      },
-      { any: ['Share one dessert and no news.', '디저트 하나를 나눠 드세요. 뉴스 얘기는 빼고요.'] },
-    ],
-    friday: [
-      {
-        about: 'dinnerOut',
-        any: [
-          'Date night. The good shoes, the place with cloth napkins.',
-          '둘만의 저녁. 좋은 신발 신고, 천 냅킨 있는 집으로요.',
-        ],
-        friends: [
-          'Get out of town, the two of you. Back by Sunday.',
-          '둘이 훌쩍 떠나세요. 일요일까지 돌아오고요.',
-        ],
-        young: [
-          'Movie night. One of you picks, the other one brings the popcorn.',
-          '영화 보는 저녁. 한 사람은 고르고, 한 사람은 팝콘을 가져와요.',
-        ],
-      },
-      {
-        about: 'dinnerOut',
-        any: [
-          'Go back to the first place you ate together. Same table, if it’s free.',
-          '처음 같이 먹었던 집에 다시 가세요. 비었으면 같은 자리로요.',
-        ],
-      },
-      {
-        about: 'dinnerOut',
-        any: [
-          'Try the place with the long line. Take turns holding the spot.',
-          '늘 줄이 긴 그 집에 가세요. 줄은 번갈아 서고요.',
-        ],
-      },
-      {
-        any: ['Karaoke. The first song has to be bad.', '노래방에 가세요. 첫 곡은 꼭 웃긴 걸로요.'],
-      },
-      { any: ['Two tickets, bad seats, good company.', '표 두 장. 자리는 멀어도 돼요.'] },
-    ],
-    weekend: [
-      { any: ['Say yes to the invitation, together.', '그 초대에 같이 간다고 하세요.'] },
-      {
-        any: [
-          'Brunch with the friends who always ask about you two.',
-          '늘 두 분 안부를 묻는 친구들과 브런치를 드세요.',
-        ],
-        young: [
-          'Pancakes with everybody. You two are in charge of the stack.',
-          '다 같이 팬케이크. 쌓는 건 두 분 담당이에요.',
-        ],
-      },
-      {
-        any: [
-          'Introduce two friends who should have met years ago.',
-          '진작 만났어야 할 두 친구를 서로 소개해 주세요.',
-        ],
-      },
-      {
-        any: [
-          'Bring a cake to somebody, for no reason.',
-          '아무 이유 없이 누군가에게 케이크를 들고 가세요.',
-        ],
-      },
-      {
-        any: [
-          'Farmers market. Ask at every stand what they’d take home.',
-          '장터에 가세요. 가게마다 뭘 집에 가져갈 거냐고 물어보고요.',
-        ],
-      },
-    ],
-  },
-  home: {
-    week: [
-      {
-        about: 'cooking',
-        any: [
-          'Cook at home and pick the summer trip.',
-          '집에서 요리하면서 여름 여행지를 고르세요.',
-        ],
-      },
-      {
-        any: [
-          'Clear the one shelf nobody looks at. Keep what makes you laugh.',
-          '아무도 안 보는 그 선반을 같이 비우세요. 웃음 나는 것만 남기고요.',
-        ],
-      },
-      {
-        any: [
-          'Hang up the picture that’s been leaning on the wall.',
-          '벽에 기대 놓기만 한 그 그림을 거세요.',
-        ],
-        friends: [
-          'Look through old photos. Send the worst three around.',
-          '옛날 사진을 보세요. 제일 웃긴 세 장은 다 같이 돌려 보고요.',
-        ],
-      },
-      {
-        about: 'cooking',
-        any: ['Make the soup that takes all evening.', '저녁 내내 끓이는 그 국을 끓이세요.'],
-      },
-      {
-        any: [
-          'One drawer, one trash bag, one song on repeat.',
-          '서랍 하나, 쓰레기봉투 하나, 노래 한 곡.',
-        ],
-      },
-      {
-        any: [
-          'Write down the recipe only one of you knows.',
-          '둘 중 한 분만 아는 그 요리법을 적어 두세요.',
-        ],
-      },
-      {
-        any: [
-          'Print three photos. Real paper, real wall.',
-          '사진 세 장을 종이로 뽑아서 벽에 붙이세요.',
-        ],
-      },
-      {
-        any: [
-          'Change the light bulb you’ve both been ignoring.',
-          '둘 다 모른 척하던 그 전구를 갈아 끼우세요.',
-        ],
-      },
-    ],
-    friday: [
-      { any: ['Order in and finally hang the shelf.', '배달시키고 그 선반을 드디어 다세요.'] },
-      {
-        about: 'sofa',
-        any: [
-          'Soup, thick socks, and the show you stopped halfway.',
-          '따뜻한 국물, 두꺼운 양말, 그리고 보다 만 그 드라마.',
-        ],
-      },
-      {
-        about: 'cooking',
-        any: [
-          'Homemade pizza. Everybody does their own half.',
-          '집에서 피자를 만드세요. 반쪽씩 각자 알아서요.',
-        ],
-      },
-      {
-        about: 'phones',
-        any: [
-          'Board game, no phones, winner picks breakfast.',
-          '보드게임을 하세요. 이긴 사람이 아침 메뉴를 골라요.',
-        ],
-      },
-      {
-        about: 'sofa',
-        any: ['Build the fort. Yes, with blankets.', '담요로 아지트를 만드세요. 네, 진짜로요.'],
-      },
-    ],
-    weekend: [
-      {
-        about: 'party',
-        any: ['Have people over. Six, not twelve.', '사람들을 부르세요. 열둘 말고 여섯.'],
-        young: ['Have people over. Four, not ten.', '친구들을 부르세요. 열 말고 넷.'],
-      },
-      {
-        about: 'moving',
-        any: [
-          'Move the furniture. Wait a week before you move it back.',
-          '가구를 옮겨 보세요. 되돌릴지는 일주일 뒤에 정하고요.',
-        ],
-        friends: [
-          'Help one of you move the heavy thing. The other one gets the pizza.',
-          '무거운 것 하나를 같이 옮기세요. 피자는 다른 한 분이 사고요.',
-        ],
-      },
-      { any: ['Plant something. Basil counts.', '뭔가를 심으세요. 바질 하나여도 돼요.'] },
-      {
-        any: [
-          'Fix the bikes, then ride them to get ice cream.',
-          '자전거를 고치고, 그걸 타고 아이스크림을 사러 가세요.',
-        ],
-      },
-      {
-        about: 'cooking',
-        any: [
-          'Big breakfast, every pan you own.',
-          '아침을 거하게 차리세요. 집에 있는 프라이팬을 다 써서요.',
-        ],
-      },
-    ],
-  },
-  work: {
-    week: [
-      {
-        any: [
-          'Call the cable company. One of you talks, one of you stays on the line.',
-          '인터넷 회사에 전화하세요. 한 사람은 말하고, 한 사람은 기다려요.',
-        ],
-        young: [
-          'Do the boring part side by side. It’s half as long.',
-          '귀찮은 부분은 나란히 앉아서 하세요. 반으로 줄어요.',
-        ],
-      },
-      {
-        any: [
-          'Do the boring form side by side. It’s half as long.',
-          '귀찮은 서류는 나란히 앉아서 쓰세요. 반으로 줄어요.',
-        ],
-        married: [
-          'Open the mail you’ve both been stepping over.',
-          '둘 다 넘어 다니던 그 우편물을 뜯어보세요.',
-        ],
-        young: [
-          'Clean one desk each. Swap what you find.',
-          '책상을 하나씩 치우세요. 나온 건 서로 바꾸고요.',
-        ],
-      },
-      {
-        any: [
-          'Return the thing that’s been by the door for a month.',
-          '한 달째 현관에 있는 그 반품을 드디어 보내세요.',
-        ],
-        young: ['Return the library books. All of them.', '도서관 책을 반납하세요. 전부요.'],
-      },
-      {
-        any: [
-          'Clear out one inbox each. Race.',
-          '메일함을 하나씩 비우세요. 누가 먼저 끝내나 내기하고요.',
-        ],
-        young: [
-          'Pack the bags the night before. Race.',
-          '가방을 전날 밤에 싸 놓으세요. 누가 먼저 끝내나 내기하고요.',
-        ],
-      },
-      {
-        any: [
-          'Make the one phone call you’ve been passing back and forth.',
-          '서로 미루던 그 전화 한 통을 거세요.',
-        ],
-      },
-    ],
-    friday: [
-      {
-        any: [
-          'Finish it early and don’t talk about it at dinner.',
-          '일찍 끝내고, 저녁 먹을 때는 그 얘기를 하지 마세요.',
-        ],
-      },
-      {
-        any: [
-          'Send the last email, close the laptop, meet at the corner.',
-          '마지막 메일을 보내고, 노트북을 덮고, 그 모퉁이에서 만나세요.',
-        ],
-        young: [
-          'Homework first, then nobody mentions it again.',
-          '숙제부터 하고, 그다음엔 아무도 그 얘기를 안 꺼내요.',
-        ],
-      },
-      {
-        any: [
-          'Write next week’s list, then put it in a drawer.',
-          '다음 주 할 일을 적고, 서랍에 넣어 버리세요.',
-        ],
-      },
-      {
-        about: 'sofa',
-        any: [
-          'Whoever finishes first starts the movie.',
-          '먼저 끝낸 사람이 영화를 고르기로 하세요.',
-        ],
-      },
-      {
-        any: [
-          'Do the thing with the deadline before lunch. Then go out.',
-          '마감 있는 것부터 점심 전에 끝내고, 그다음엔 나가서 노세요.',
-        ],
-      },
-    ],
-    weekend: [
-      {
-        any: [
-          'Do the paperwork in one sitting, with coffee.',
-          '커피 한 잔 놓고 서류를 한 번에 끝내세요.',
-        ],
-        young: [
-          'Do the big project in one sitting, with snacks.',
-          '간식을 옆에 두고 큰 숙제를 한 번에 끝내세요.',
-        ],
-      },
-      { any: ['Fix the one thing that squeaks.', '삐걱거리는 그것 하나를 고치세요.'] },
-      {
-        any: [
-          'Wash the car, or at least each other’s windshield.',
-          '세차를 하세요. 적어도 앞유리는요.',
-        ],
-        young: [
-          'Wash the bikes. Somebody will get wet.',
-          '자전거를 닦으세요. 누군가는 물에 젖겠지만요.',
-        ],
-      },
-      {
-        any: [
-          'Empty the closet, fill two bags, drop them off the same day.',
-          '옷장을 비워 두 봉지를 채우고, 그날 바로 갖다 주세요.',
-        ],
-      },
-      {
-        any: [
-          'Three errands, one trip, lunch in the middle.',
-          '볼일 세 개를 한 번에. 중간에 점심도 먹고요.',
-        ],
-      },
-    ],
-  },
-  making: {
-    week: [
-      {
-        about: 'start',
-        any: [
-          'Start the thing you keep saying you should do together.',
-          '같이 하자고 말만 하던 그걸 시작하세요.',
-        ],
-      },
-      {
-        any: [
-          'Write down ten places. Cross out nine, together.',
-          '가고 싶은 곳 열 군데를 적고, 같이 아홉 군데를 지우세요.',
-        ],
-      },
-      {
-        any: [
-          'Each of you draws the other one’s kitchen from memory.',
-          '서로의 부엌을 기억나는 대로 그려 보세요.',
-        ],
-        married: [
-          'Each of you draws your first kitchen from memory.',
-          '처음 살던 집 부엌을 각자 기억나는 대로 그려 보세요.',
-        ],
-      },
-      {
-        any: [
-          'Make a playlist, one song each, until you run out.',
-          '한 곡씩 번갈아 넣어서 노래 목록을 만드세요.',
-        ],
-      },
-      {
-        about: 'start',
-        any: [
-          'Write the first page of something silly.',
-          '말도 안 되는 이야기의 첫 장을 같이 쓰세요.',
-        ],
-      },
-    ],
-    friday: [
-      { any: ['See the show nobody else wanted to see.', '아무도 안 보겠다던 그 공연을 보세요.'] },
-      {
-        about: 'cooking',
-        any: [
-          'Cook something neither of you can spell.',
-          '둘 다 이름도 제대로 못 쓰는 요리를 해 보세요.',
-        ],
-      },
-      {
-        any: [
-          'Go to the open mic. Clap for everybody.',
-          '누구나 나오는 작은 무대를 보러 가세요. 다들 박수 쳐 주고요.',
-        ],
-      },
-      { any: ['Take photos of nothing but doors.', '동네를 걸으면서 문만 찍으세요.'] },
-      {
-        any: [
-          'Print ten photos. Argue about the best one.',
-          '사진 열 장을 뽑으세요. 뭐가 제일 잘 나왔는지는 다퉈도 돼요.',
-        ],
-      },
-    ],
-    weekend: [
-      {
-        any: ['Take the class, the one with the clay.', '그 수업을 들어 보세요. 흙 만지는 그거요.'],
-      },
-      {
-        any: [
-          'Get on a train and get off where the name is good.',
-          '기차를 타고, 이름이 마음에 드는 역에서 내리세요.',
-        ],
-        young: [
-          'Draw the worst portrait of each other. Hang both.',
-          '서로의 얼굴을 최대한 못나게 그리세요. 둘 다 벽에 걸고요.',
-        ],
-      },
-      {
-        any: [
-          'Visit one museum room, not the whole museum.',
-          '박물관에 가서 방 하나만 보세요. 전부 말고요.',
-        ],
-      },
-      {
-        any: [
-          'Buy the old chair and paint it a color you’d never pick.',
-          '낡은 의자를 사서, 평소엔 안 고를 색으로 칠하세요.',
-        ],
-      },
-      {
-        about: 'cooking',
-        any: [
-          'Bake something from a grandmother’s recipe.',
-          '할머니가 하시던 대로 뭔가를 구워 보세요.',
-        ],
-      },
-    ],
-  },
-  you: {
-    week: [
-      {
-        about: 'sofa',
-        any: ['Same couch, two books.', '소파는 하나, 책은 두 권.'],
-        friends: ['Same table, two books.', '탁자는 하나, 책은 두 권.'],
-      },
-      { any: ['Take the long way home, both of you.', '두 분 다 집까지 돌아서 가세요.'] },
-      {
-        any: [
-          'A bath for one, a walk for the other. Then swap.',
-          '한 사람은 목욕, 한 사람은 산책. 그다음엔 바꾸고요.',
-        ],
-        friends: [
-          'Sit outside with something warm and don’t fix anything.',
-          '따뜻한 걸 들고 밖에 앉아 있으세요. 아무것도 해결하지 말고요.',
-        ],
-      },
-      {
-        any: [
-          'Tea, and nobody asks about the week.',
-          '차를 마시세요. 이번 주 얘기는 아무도 안 묻기로 하고요.',
-        ],
-      },
-      {
-        any: [
-          'Lights out an hour early. Talk in the dark.',
-          '한 시간 일찍 불을 끄고, 누워서 얘기하세요.',
-        ],
-        friends: [
-          'Talk on the phone while you both do nothing.',
-          '둘 다 아무것도 안 하면서 전화로 수다를 떠세요.',
-        ],
-      },
-    ],
-    friday: [
-      { any: ['Go home early. Both of you.', '일찍 들어가세요. 두 분 다요.'] },
-      {
-        any: [
-          'No plans. Say it out loud, so it counts.',
-          '약속 없는 날. 소리 내서 말해야 진짜 없는 날이에요.',
-        ],
-      },
-      {
-        about: 'sofa',
-        any: ['Pajamas early, one episode, no guilt.', '일찍 잠옷으로 갈아입고 한 편만 보세요.'],
-      },
-      {
-        any: [
-          'Eat dinner outside, even if it’s only the steps.',
-          '저녁은 밖에서 드세요. 계단이어도 괜찮아요.',
-        ],
-      },
-      {
-        any: [
-          'Each of you gets two hours alone. Meet for dessert.',
-          '두 시간씩 혼자 보내고, 디저트 먹을 때 만나세요.',
-        ],
-      },
-    ],
-    weekend: [
-      { about: 'sleepIn', any: ['Sleep in, then a long walk.', '늦잠 자고 길게 걸으세요.'] },
-      { any: ['Breakfast twice. Nothing else.', '아침밥을 두 번 드세요. 그게 다예요.'] },
-      {
-        any: [
-          'Go look at some water. A lake, a river, a fountain.',
-          '물을 보러 가세요. 호수든, 강이든, 분수든요.',
-        ],
-      },
-      {
-        about: 'sleepIn',
-        any: ['A nap that nobody apologizes for.', '낮잠을 주무세요. 미안해하지 말고요.'],
-      },
-      {
-        any: [
-          'Drive until the houses stop, then have a picnic.',
-          '집이 안 보일 때까지 가서 도시락을 드세요.',
-        ],
-        young: [
-          'Take a picnic to the biggest tree you know.',
-          '제일 큰 나무 밑에 도시락을 싸 들고 가세요.',
-        ],
-      },
-    ],
-  },
+/**
+ * Something the two do together on a day that is good for both: no errands, and nothing that needs
+ * warm weather, because the same lists serve January and July.
+ */
+export const GOOD_FOR: Readonly<Record<WeekPart, readonly ToDo[]>> = {
+  week: [
+    {
+      about: 'phones',
+      any: [
+        'Dinner with the phones in a drawer. Ask the question you keep saving.',
+        '휴대폰은 서랍에 넣고 저녁 드세요. 아껴 둔 질문도 하고요.',
+      ],
+    },
+    {
+      any: [
+        'Teach each other one game from when you were ten.',
+        '열 살 때 하던 놀이를 하나씩 가르쳐 주세요.',
+      ],
+    },
+    { any: ['Share one dessert and no news.', '디저트 하나를 나눠 드세요. 뉴스 얘기는 빼고요.'] },
+    {
+      about: 'cooking',
+      any: [
+        'Breakfast for dinner. Whoever flips the best pancake picks the movie.',
+        '저녁으로 팬케이크를 구우세요. 제일 잘 뒤집은 사람이 영화를 골라요.',
+      ],
+    },
+    {
+      any: [
+        'Make a playlist, one song each, until you run out.',
+        '한 곡씩 번갈아 넣어서 노래 목록을 만드세요.',
+      ],
+    },
+    {
+      any: [
+        'Write down ten places. Cross out nine, together.',
+        '가고 싶은 곳 열 군데를 적고, 같이 아홉 군데를 지우세요.',
+      ],
+    },
+    {
+      about: 'dinnerOut',
+      any: [
+        'Order the thing on the menu neither of you can pronounce.',
+        '메뉴에서 둘 다 발음도 못 하는 걸 시키세요.',
+      ],
+    },
+    {
+      any: [
+        'Show each other your worst school photo.',
+        '제일 이상하게 나온 졸업 사진을 서로 보여 주세요.',
+      ],
+    },
+    {
+      any: [
+        'Each of you draws the other one’s kitchen from memory.',
+        '서로의 부엌을 기억나는 대로 그려 보세요.',
+      ],
+      married: [
+        'Each of you draws your first kitchen from memory.',
+        '처음 살던 집 부엌을 각자 기억나는 대로 그려 보세요.',
+      ],
+    },
+    {
+      about: 'sofa',
+      any: ['Same couch, two books.', '소파는 하나, 책은 두 권.'],
+      friends: ['Same table, two books.', '탁자는 하나, 책은 두 권.'],
+    },
+  ],
+  friday: [
+    {
+      about: 'dinnerOut',
+      any: [
+        'Date night. The good shoes, the place with cloth napkins.',
+        '둘만의 저녁. 좋은 신발 신고, 천 냅킨 있는 집으로요.',
+      ],
+      friends: [
+        'Get out of town, the two of you. Back by Sunday.',
+        '둘이 훌쩍 떠나세요. 일요일까지 돌아오고요.',
+      ],
+      young: [
+        'Movie night. One of you picks, the other one brings the popcorn.',
+        '영화 보는 저녁. 한 사람은 고르고, 한 사람은 팝콘을 가져와요.',
+      ],
+    },
+    {
+      about: 'dinnerOut',
+      any: [
+        'Go back to the first place you ate together. Same table, if it’s free.',
+        '처음 같이 먹었던 집에 다시 가세요. 비었으면 같은 자리로요.',
+      ],
+    },
+    {
+      about: 'dinnerOut',
+      any: [
+        'Try the place with the long line. Take turns holding the spot.',
+        '늘 줄이 긴 그 집에 가세요. 줄은 번갈아 서고요.',
+      ],
+    },
+    { any: ['Karaoke. The first song has to be bad.', '노래방에 가세요. 첫 곡은 꼭 웃긴 걸로요.'] },
+    { any: ['Two tickets, bad seats, good company.', '표 두 장. 자리는 멀어도 돼요.'] },
+    {
+      any: ['See the show nobody else wanted to see.', '아무도 안 보겠다던 그 공연을 보세요.'],
+    },
+    {
+      about: 'cooking',
+      any: [
+        'Homemade pizza. Everybody does their own half.',
+        '집에서 피자를 만드세요. 반쪽씩 각자 알아서요.',
+      ],
+    },
+    {
+      about: 'phones',
+      any: [
+        'Board game, no phones, winner picks breakfast.',
+        '보드게임을 하세요. 이긴 사람이 아침 메뉴를 골라요.',
+      ],
+    },
+    {
+      any: [
+        'Go to the open mic. Clap for everybody.',
+        '누구나 나오는 작은 무대를 보러 가세요. 다들 박수 쳐 주고요.',
+      ],
+    },
+    {
+      about: 'sofa',
+      any: ['Build the fort. Yes, with blankets.', '담요로 아지트를 만드세요. 네, 진짜로요.'],
+    },
+    {
+      any: [
+        'Each of you picks half of the evening. No complaints allowed.',
+        '저녁을 절반씩 나눠서 각자 정하세요. 불평은 금지예요.',
+      ],
+    },
+  ],
+  weekend: [
+    {
+      any: [
+        'Get on a train and get off where the name is good.',
+        '기차를 타고, 이름이 마음에 드는 역에서 내리세요.',
+      ],
+      young: [
+        'Draw the worst portrait of each other. Hang both.',
+        '서로의 얼굴을 최대한 못나게 그리세요. 둘 다 벽에 걸고요.',
+      ],
+    },
+    {
+      any: [
+        'Brunch with the friends who always ask about you two.',
+        '늘 두 분 안부를 묻는 친구들과 브런치를 드세요.',
+      ],
+      young: [
+        'Pancakes with everybody. You two are in charge of the stack.',
+        '다 같이 팬케이크. 쌓는 건 두 분 담당이에요.',
+      ],
+    },
+    { any: ['Take the class, the one with the clay.', '그 수업을 들어 보세요. 흙 만지는 그거요.'] },
+    {
+      any: [
+        'Visit one museum room, not the whole museum.',
+        '박물관에 가서 방 하나만 보세요. 전부 말고요.',
+      ],
+    },
+    {
+      about: 'sleepIn',
+      any: ['Sleep in, then a long walk.', '늦잠 자고 길게 걸으세요.'],
+      friends: ['Late breakfast, then a long walk.', '늦은 아침 먹고 길게 걸으세요.'],
+    },
+    {
+      any: [
+        'Go look at some water. A lake, a river, a fountain.',
+        '물을 보러 가세요. 호수든, 강이든, 분수든요.',
+      ],
+    },
+    {
+      about: 'cooking',
+      any: [
+        'Bake something from a grandmother’s recipe.',
+        '할머니가 하시던 대로 뭔가를 구워 보세요.',
+      ],
+    },
+    {
+      any: [
+        'Drive until you see a cow. Have lunch there.',
+        '소가 보일 때까지 달리고, 거기서 점심을 드세요.',
+      ],
+      young: [
+        'Find the biggest tree in town. Take a photo with it.',
+        '동네에서 제일 큰 나무를 찾아서 같이 사진을 찍으세요.',
+      ],
+    },
+    {
+      about: 'party',
+      any: ['Have people over. Six, not twelve.', '사람들을 부르세요. 열둘 말고 여섯.'],
+      young: ['Have people over. Four, not ten.', '친구들을 부르세요. 열 말고 넷.'],
+    },
+    {
+      any: [
+        'Introduce two friends who should have met years ago.',
+        '진작 만났어야 할 두 친구를 서로 소개해 주세요.',
+      ],
+    },
+    {
+      any: [
+        'Bring a cake to somebody, for no reason.',
+        '아무 이유 없이 누군가에게 케이크를 들고 가세요.',
+      ],
+    },
+    {
+      any: [
+        'Take twenty photos of nothing but doors. Pick the best one.',
+        '동네를 걸으면서 문만 스무 장 찍으세요. 제일 멋진 문을 뽑고요.',
+      ],
+    },
+  ],
+}
+
+/** For a couple, when a day next to February 14 is good for both. */
+export const NEAR_VALENTINE: Readonly<Record<'before' | 'after', readonly ToDo[]>> = {
+  before: [
+    {
+      about: 'dinnerOut',
+      any: [
+        'Valentine’s dinner, one night early. The 14th gets the leftovers.',
+        '밸런타인 저녁을 하루 먼저 드세요. 14일에는 남은 걸 먹고요.',
+      ],
+    },
+    {
+      about: 'dinnerOut',
+      any: [
+        'Valentine’s dinner, one night early. Nobody checks the date on the chocolate.',
+        '밸런타인 저녁을 하루 먼저 드세요. 초콜릿 날짜는 아무도 안 봐요.',
+      ],
+    },
+    {
+      about: 'dinnerOut',
+      any: [
+        'Valentine’s dinner, one night early. The 14th is for the couch.',
+        '밸런타인 저녁을 하루 먼저 드세요. 14일은 소파에서 보내고요.',
+      ],
+    },
+  ],
+  after: [
+    {
+      about: 'dinnerOut',
+      any: [
+        'Valentine’s dinner, one night late. The chocolate is on sale by now.',
+        '밸런타인 저녁을 하루 늦게 드세요. 초콜릿은 벌써 세일이에요.',
+      ],
+    },
+  ],
 }
 
 /** Lines that pick up something the report said about this very pair. At most one per report. */
@@ -554,10 +285,6 @@ export const PICKED_UP = {
     'Go to that one dinner {N} never budgets for.',
     '{N}이 예산에 절대 안 넣는 그 저녁을 먹으러 가세요.',
   ],
-  cheaper: [
-    'Buy the thing you keep putting off. {N} knows somebody.',
-    '미뤄 둔 그걸 사세요. {N}이 싸게 구해 줄 사람을 알아요.',
-  ],
   numbers: [
     'Cook at home. {N} brings the numbers for the trip.',
     '집에서 요리하세요. 여행 경비는 {N}이 뽑아 와요.',
@@ -565,10 +292,6 @@ export const PICKED_UP = {
   familyLunch: [
     'Lunch with {B}’s family. {A} gets the good chair.',
     '{B}의 가족과 점심 드세요. 좋은 의자는 {A} 차지예요.',
-  ],
-  waiterSpeaks: [
-    '{W} says it first. {G} counts to ten.',
-    '이날은 {W}이 먼저 말해요. {G}은 열까지 세고요.',
   ],
   oneBooks: [
     'One of you books it. The other one gets to be surprised.',
@@ -812,8 +535,8 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
       },
       {
         any: [
-          'Go on the 13th instead. Stay home on the 14th with cake.',
-          '외식은 13일에 하고, 14일에는 집에서 케이크를 드세요.',
+          'Go back to where you had your first date. Order the same thing.',
+          '첫 데이트 했던 곳에 다시 가세요. 그때 시킨 걸 또 시키고요.',
         ],
         friends: ['Send one silly card to each other.', '웃긴 카드를 한 장씩 보내세요.'],
       },
@@ -877,8 +600,8 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
       },
       {
         any: [
-          'Dinner on the 13th, the couch on the 14th. The game is on anyway.',
-          '외식은 13일, 14일은 소파. 어차피 결승을 하는 밤이에요.',
+          'Chocolate for breakfast. The big game gets the evening.',
+          '아침으로 초콜릿을 드세요. 저녁은 미식축구 결승 차지예요.',
         ],
         friends: ['Root for the team with the better helmets.', '헬멧이 더 예쁜 팀을 응원하세요.'],
       },
@@ -1153,13 +876,13 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
 export const SPECIAL_LABEL: Row = ['{M}, {D}', '{D}, {M}']
 
 export const DATES_TITLE = {
-  months: ['Your year', '두 분의 한 해'],
+  months: ['Further ahead', '더 나중에'],
   ask: ['Days to ask', '물어보기 좋은 날'],
 } as const satisfies Record<string, Row>
 
 export const NO_GOOD_DAY: Row = [
-  'No day in the next eight weeks is marked good for both of you.',
-  '앞으로 8주 안에는 두 분 모두에게 좋은 날로 나온 날이 없어요.',
+  'No day in the next eight weeks stands out for both of you.',
+  '앞으로 8주 안에는 두 분 모두에게 눈에 띄게 좋은 날이 없어요.',
 ]
 
 /** On a holiday that the calendar of one of the two marks "take it easy". */
@@ -1174,8 +897,8 @@ export const HOLIDAY_EASY: readonly ToDo[] = [
 export const EASY_FIRST: Readonly<Record<'weekend' | 'week', readonly ToDo[]>> = {
   weekend: [
     { about: 'sofa', any: ['Takeout and a movie.', '배달 음식에 영화 한 편.'] },
-    { any: ['Leftovers and laundry.', '남은 음식 먹고 빨래하세요.'] },
-    { about: 'sofa', any: ['One errand, then the couch.', '볼일은 하나만, 그다음은 소파.'] },
+    { any: ['Leftovers. Nobody cooks.', '남은 음식 드세요. 요리는 아무도 안 해요.'] },
+    { about: 'sofa', any: ['A short walk, then the couch.', '잠깐 걷고, 그다음은 소파.'] },
     { any: ['A walk around the block is plenty.', '동네 한 바퀴면 충분해요.'] },
     { any: ['Cereal for dinner is allowed.', '저녁은 시리얼로 때워도 돼요.'] },
     { any: ['Stay in and do the puzzle.', '집에서 퍼즐이나 맞추세요.'] },
@@ -1217,7 +940,12 @@ export const EASY_SECOND: Readonly<Record<Animal, ToDo>> = {
 /** {Y} is the year. */
 export const BEST_MONTH_FRAME = {
   year: ['Your easiest month of {Y}.', '{Y}년에 두 분이 가장 편한 달이에요.'],
+  yearTied: ['One of your easiest months of {Y}.', '{Y}년에 두 분이 편한 달 가운데 하나예요.'],
   rest: ['Your easiest month left in {Y}.', '{Y}년에 남은 달 중 두 분이 가장 편한 달이에요.'],
+  restTied: [
+    'One of your easiest months left in {Y}.',
+    '{Y}년에 남은 달 중 두 분이 편한 달 가운데 하나예요.',
+  ],
 } as const satisfies Record<string, Row>
 
 export const BEST_MONTH: readonly ToDo[] = [
@@ -1257,31 +985,6 @@ export const BEST_MONTH_APRIL: Row = [
   '세금 신고도 이달이니 한 식탁에서 같이 하세요.',
 ]
 
-export const SLOW_MONTH_FRAME = {
-  year: ['Your hardest month of {Y}.', '{Y}년에 두 분에게 제일 힘든 달이에요.'],
-  rest: ['Your hardest month left in {Y}.', '{Y}년에 남은 달 중 두 분에게 제일 힘든 달이에요.'],
-} as const satisfies Record<string, Row>
-
-/** Never a warning, only what can wait. */
-export const SLOW_MONTH: readonly ToDo[] = [
-  { any: ['Don’t book the big trip in it.', '큰 여행은 이때 잡지 마세요.'] },
-  { any: ['Small plans only.', '작은 약속만 잡으세요.'] },
-  { any: ['Leave one weekend empty on purpose.', '주말 하나는 일부러 비워 두세요.'] },
-  { any: ['Say no twice. Nobody will mind.', '약속은 두 번쯤 거절해도 괜찮아요.'] },
-  { any: ['Good for soup and early nights.', '국 끓이고 일찍 자기 좋아요.'] },
-  {
-    any: ['Not the month for a party of thirty.', '서른 명 모이는 파티는 이때 하지 마세요.'],
-    married: ['Not the month to renovate.', '집수리는 이때 하지 마세요.'],
-  },
-  { any: ['Cook more, book less.', '외출은 줄이고 집밥을 더 드세요.'] },
-]
-
-/** One of the good days of the list is in that month. */
-export const SLOW_MONTH_DAY: Row = [
-  '{D} is still one of your good days.',
-  '그래도 {D}은 두 분에게 좋은 날이에요.',
-]
-
 /** {n} days, {D} a full date. */
 export const TOGETHER = {
   passes: [
@@ -1313,25 +1016,23 @@ export const FEEDS_PICTURE: Readonly<Record<SajuElement, Row>> = {
   수: ['water feeds {W}', '물은 {W|을} 키워요'],
 }
 
-/** {X} is the animal of the time, {Y} the animal it meets in {N}'s chart. */
+/** {X} is the animal of the day, {Y} the animal of {N}'s birth day or birth year. */
 export const TIE_CLAUSE = {
   partnerDay: [
-    'the {X} is the old partner of the {Y} of {N}’s birth day',
-    '{X|은} {N}이 태어난 날의 {Y|과} 오래된 짝이에요',
+    'the {X} is the old partner of {N}’s {Y} day',
+    '{X|은} {N}이 태어난 {Y}의 날과 오래된 짝이에요',
   ],
   partnerBoth: [
-    'the {X} is the old partner of the {Y}, the animal of both your birth days',
-    '{X|은} 두 분이 태어난 날의 {Y|과} 오래된 짝이에요',
+    'the {X} is the old partner of the {Y} day you were both born on',
+    '{X|은} 두 분이 태어난 {Y}의 날과 오래된 짝이에요',
   ],
   partnerYear: [
-    'the {X} is the old partner of the {Y}, {N}’s birth year',
+    'the {X} is the old partner of {N}’s {Y} year',
     '{X|은} {N}의 {Y}띠와 오래된 짝이에요',
   ],
-  teamDay: [
-    'the {X} is on the team of the {Y} of {N}’s birth day',
-    '{X|은} {N}이 태어난 날의 {Y|과} 같은 편이에요',
-  ],
-  helper: ['the {X} is one of {N}’s helper animals', '{X|은} {N}을 돕는 동물이에요'],
+  teamDay: ['the {X} is on the team of {N}’s {Y} day', '{X|은} {N}이 태어난 {Y}의 날과 한편이에요'],
+  /** {W} is somebody's picture: every picture has two animals that help it. */
+  helper: ['the {X} is the helper of {W}', '{X|은} {W|을} 돕는 동물이에요'],
 } as const satisfies Record<string, Row>
 
 /**
@@ -1345,56 +1046,35 @@ export const WHY_GOOD = {
     'Why: {C} is {E} day, and {c}. {D} is {F} day, and {d}.',
     '근거: {C}은 {E}의 날이에요. {c}. {D}은 {F}의 날이에요. {d}.',
   ],
-  some: ['Why: {C} is {E} day, and {c}.', '근거: {C}은 {E}의 날이에요. {c}.'],
-  markGood: [
-    'Why: our own calendar marks them good for both of you.',
-    '근거: 저희 달력에서 두 분 모두에게 좋은 날이에요.',
-  ],
-  markFine: [
-    'Why: our own calendar marks them good or ordinary for both of you.',
-    '근거: 저희 달력에서 두 분 모두에게 좋은 날이거나 보통 날이에요.',
-  ],
 } as const satisfies Record<string, Row>
 
-export const WHY_MONTHS = {
-  one: ['Why: {c}.', '근거: {c}.'],
-  two: ['Why: {c}. {d}.', '근거: {c}. {d}.'],
-  /** What the animal of the month is to the animals of a birthday: {p} and {q} from MONTH_TIE. */
-  best: ['the easiest is the month of the {X}, {p}', '제일 편한 달은 {X}의 달이에요. {p|이에요}'],
-  bestBoth: [
-    'the easiest is the month of the {X}, {p} and {q}',
-    '제일 편한 달은 {X}의 달이에요. {p|이고}, {q|이에요}',
+/** What the animal of the month is to the animals of a birthday: {p} and {q} from MONTH_TIE. */
+export const WHY_MONTH = {
+  one: ['Why: it’s the month of the {X}, {p}.', '근거: {X}의 달이에요. {p|이에요}.'],
+  two: [
+    'Why: it’s the month of the {X}, {p} and {q}.',
+    '근거: {X}의 달이에요. {p|이고}, {q|이에요}.',
   ],
   /** No tie speaks for it, and all the other months are hard on somebody. */
   only: [
-    'the easiest is the month of the {X}, the only one that’s hard on neither of you',
-    '제일 편한 달은 {X}의 달이에요. 두 분 누구에게도 힘들지 않은 달은 이 달뿐이에요',
-  ],
-  opposite: [
-    'the hardest is the month of the {X}, the opposite of {p}',
-    '제일 힘든 달은 {X}의 달이에요. {p|과} 정반대예요',
-  ],
-  odds: [
-    'the hardest is the month of the {X}, which doesn’t get along with {p}',
-    '제일 힘든 달은 {X}의 달이에요. {p|과} 사이가 나빠요',
-  ],
-  oddsBoth: [
-    'the hardest is the month of the {X}, which doesn’t get along with {p} or {q}',
-    '제일 힘든 달은 {X}의 달이에요. {p|과도} {q|과도} 사이가 나빠요',
+    'Why: it’s the month of the {X}, the only one that’s hard on neither of you.',
+    '근거: {X}의 달이에요. 두 분 누구에게도 힘들지 않은 달은 이 달뿐이에요.',
   ],
 } as const satisfies Record<string, Row>
 
-/** "…of Ana's Dog day", "…with Ben's Tiger year": which animal of whose birthday. */
+/** "…of Ana's Dog day", "…of Ben's Tiger year": which animal of whose birthday. */
 export const MONTH_TIE = {
   partner: ['the old partner of {o}', '{o|과} 오래된 짝'],
   team: ['on the team of {o}', '{o|과} 한편'],
-  helper: ['one of {N}’s two helper animals', '{N}을 돕는 두 동물 가운데 하나'],
+  helper: ['the helper of {N}’s {Y}', '{N}의 {Y|을} 돕는 동물'],
 } as const satisfies Record<string, Row>
 
 export const BIRTH_ANIMAL = {
   day: ['{N}’s {Y} day', '{N}이 태어난 {Y}의 날'],
   year: ['{N}’s {Y} year', '{N}의 {Y}띠'],
+  month: ['{N}’s {Y} month', '{N}이 태어난 {Y}의 달'],
   dayBoth: ['the {Y} day you were both born on', '두 분이 태어난 {Y}의 날'],
+  monthBoth: ['the {Y} month you were both born in', '두 분이 태어난 {Y}의 달'],
   yearBoth: ['the {Y} year you were both born in', '두 분의 {Y}띠'],
 } as const satisfies Record<string, Row>
 

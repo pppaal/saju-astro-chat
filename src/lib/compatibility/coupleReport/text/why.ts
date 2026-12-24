@@ -714,8 +714,4 @@ export const HOW = {
     'The six: Sun and Moon, Venus and Mars, Moon and Venus, Sun and Venus, Venus and Venus, Moon and Moon.',
     '여섯 가지는 태양과 달, 금성과 화성, 달과 금성, 태양과 금성, 금성과 금성, 달과 달이에요.',
   ],
-  months: [
-    'A month gets points for what it has in common with your two birthdays and loses some for what goes against them. The hardest month has the fewest points. The easiest has the most, among those that are hard on neither of you.',
-    '두 분 생일과 잘 맞는 게 있는 달은 점수를 얻고, 부딪히는 게 있는 달은 점수를 잃어요. 점수가 제일 낮은 달이 힘든 달이에요. 편한 달은 두 분 누구에게도 힘들지 않은 달 가운데 점수가 제일 높은 달이에요.',
-  ],
 } as const satisfies Record<string, Row>

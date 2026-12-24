@@ -1,7 +1,6 @@
 /**
- * The easiest and the hardest month of a year for two people. Our rule: every month gets points from
- * both birthdays, and the page says exactly that. The highest sum among the months that are hard on
- * neither is the easiest, the lowest sum of all is the hardest.
+ * The easiest month of a year for two people. Our rule: every month gets points from both birthdays,
+ * and the highest sum among the months that are hard on neither of the two wins.
  */
 import { monthWindows } from '@/lib/calendar-engine/periodPillars'
 import { rubsBirthday, type PersonFacts } from '../facts/person'
@@ -23,8 +22,8 @@ export interface PickedMonths {
   best: MonthForTwo | null
   /** True when every other month is hard on one of the two. */
   only: boolean
-  /** Null when no month is hard on the two together. */
-  slow: MonthForTwo | null
+  /** True when another month does just as well. Then it is one of the easiest. */
+  tied: boolean
 }
 
 /** From October on people plan the next year, so that is the one we look at. */
@@ -36,8 +35,8 @@ export function pickMonths(
   options: { today: IsoDate; timeZone: string }
 ): PickedMonths {
   const [thisYear, thisMonth] = options.today.split('-').map(Number)
-  const next = thisMonth >= NEXT_YEAR_FROM_MONTH
-  const year = next ? thisYear + 1 : thisYear
+  const nextYear = thisMonth >= NEXT_YEAR_FROM_MONTH
+  const year = nextYear ? thisYear + 1 : thisYear
   const months: MonthForTwo[] = monthWindows(
     { start: `${year}-01-01`, end: `${year}-12-31` },
     options.timeZone
@@ -52,14 +51,11 @@ export function pickMonths(
 
   const worse = (m: MonthForTwo) => Math.min(m.luck[0].points, m.luck[1].points)
   const sum = (m: MonthForTwo) => m.luck[0].points + m.luck[1].points
-  const inOrder = (x: MonthForTwo, y: MonthForTwo) => (x.from < y.from ? -1 : 1)
-
   const kind = months
     .filter((m) => m.luck.every((l) => l.tone !== 'pressing'))
     .filter((m) => ![a, b].some((person) => rubsBirthday(person, m.branch)))
-  const [best = null] = kind.sort((x, y) => sum(y) - sum(x) || worse(y) - worse(x) || inOrder(x, y))
-  const [slow = null] = months
-    .filter((m) => sum(m) < 0)
-    .sort((x, y) => sum(x) - sum(y) || worse(x) - worse(y) || inOrder(x, y))
-  return { year, rest: !next, best, only: kind.length === 1, slow }
+    .sort((x, y) => sum(y) - sum(x) || worse(y) - worse(x) || (x.from < y.from ? -1 : 1))
+  const [best = null, next] = kind
+  const tied = Boolean(best && next && sum(best) === sum(next) && worse(best) === worse(next))
+  return { year, rest: !nextYear, best, only: kind.length === 1, tied }
 }

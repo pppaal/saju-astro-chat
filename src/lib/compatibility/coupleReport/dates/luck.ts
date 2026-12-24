@@ -1,5 +1,4 @@
 /** How the two letters of a month or a day sit with one person. */
-import type { Area } from '@/lib/destiny/yearReport/areas'
 import { detectLuckRelationsAll } from '@/lib/saju/currentUnse'
 import { animalTie, type AnimalTie } from '../facts/letters'
 import type { PersonFacts, Pillar } from '../facts/person'
@@ -20,13 +19,6 @@ const TONE_POINTS: Record<Tone, number> = { supportive: 2, steady: 1, mixed: 0, 
 function relationsOf({ year, month, day, hour }: PersonFacts, time: Pillar) {
   const birth = { year, month, day, time: hour }
   return detectLuckRelationsAll(birth, time.stem, time.branch, { includeHour: hour !== null })
-}
-
-/** Sides of life the letters of a day touch, and whether kindly. */
-export function areasOf(person: PersonFacts, time: Pillar): { warm: Area[]; rubs: Area[] } {
-  const sides = Object.entries(sidesOf(relationsOf(person, time)))
-  const marked = (side: Side) => sides.filter(([, s]) => s === side).map(([area]) => area as Area)
-  return { warm: marked('warm'), rubs: marked('rubs') }
 }
 
 export function luckOf(person: PersonFacts, time: Pillar): Luck {

@@ -75,7 +75,6 @@ const ANY_DAY: readonly WeekPart[] = ['week', 'friday', 'weekend']
 const START_PICK_UP: Partial<Record<StartKind, PickUp['id']>> = {
   goBoth: 'oneBooks',
   waitBoth: 'flipCoin',
-  goWait: 'waiterSpeaks',
 }
 
 function startKind(front: Starter, back: Starter): StartKind | null {
@@ -210,7 +209,6 @@ function moneyRow(couple: Couple): LastRow | null {
 function moneyPickUp(couple: Couple, who: Who, type: MoneyType, index: number): PickUp[] {
   const holes = hold(couple, { N: who })
   if (type === 'mixed' && index === 0) return [{ id: 'dinner', holes, on: ['friday', 'week'] }]
-  if (type === 'quick' && index === 0) return [{ id: 'cheaper', holes, on: ['friday', 'weekend'] }]
   if (type === 'steady' && index === 0) return [{ id: 'numbers', holes, on: ['week', 'weekend'] }]
   return []
 }

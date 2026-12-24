@@ -7,7 +7,7 @@ import {
   type Planet,
   type Sign,
 } from '@/lib/compatibility/coupleReport/facts/sky'
-import type { CoupleReport, SharedDates, Who } from '@/lib/compatibility/coupleReport/types'
+import type { Bi, CoupleReport, SharedDates, Who } from '@/lib/compatibility/coupleReport/types'
 import type { Couple } from '@/lib/compatibility/coupleReport/write/couple'
 import { allOf, bodyOf, sentences, words, type ReportText } from './texts'
 
@@ -253,12 +253,19 @@ export function faultsInDates(dates: SharedDates): string[] {
       faults.push(`weekday | ${label.en}`)
     }
   }
-  for (const items of [days, good, dates.months?.items ?? []]) {
-    items.forEach(({ from }, i) => {
-      if (i && from <= items[i - 1].to) faults.push(`order | ${from}`)
+  /** The days that are good for both, then for one of them, then the slow one. A Friday to ask first. */
+  const rank = ({ mark }: { mark: Bi }) =>
+    mark.en === 'Good for both' ? 0 : mark.en.startsWith('Good for') ? 1 : 2
+  const inOrder = (groups: Array<{ from: string; group: number }>) =>
+    groups.forEach(({ from, group }, i) => {
+      const before = groups[i - 1]
+      if (before && (group < before.group || (group === before.group && from <= before.from))) {
+        faults.push(`order | ${from}`)
+      }
     })
-  }
-  if (days.length > 5) faults.push('more than five')
+  inOrder(days.map((day) => ({ from: day.from, group: rank(day) })))
+  inOrder(good.map(({ from }) => ({ from, group: weekday(from) === 'Friday' ? 0 : 1 })))
+  if (days.length > 4) faults.push('more than four')
   if (dates.days && dates.good) faults.push('two lists')
   return faults
 }

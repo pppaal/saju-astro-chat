@@ -391,7 +391,7 @@ describe('the report', () => {
       const part = screen.getByText(text).closest('details:not([class*="reason"])')
       return part ? part.querySelector('summary')?.textContent : null
     }
-    expect(folded(DATING_DATES.months!.items[0].text.en)).toBe('Later dates')
+    expect(folded(DATING_DATES.months!.items[0].text.en)).toBe('More dates')
     expect(folded(DATING.basis.method.en)).toBe('Where this comes from')
     expect(folded(DATING.week[0].text.en)).toBeNull()
     expect(folded(COUPLE_WORDS.en.bothEnd)).toBeNull()
@@ -412,7 +412,7 @@ describe('the report', () => {
     expect(page.container.textContent).not.toContain(COUPLE_WORDS.en.bothEnd)
   })
 
-  it('has two dates at once and the rest under “Later dates”', async () => {
+  it('has two dates at once and the rest under “More dates”', async () => {
     const [day] = DATING_DATES.days!
     const days = [4, 5, 6, 7, 8].map((date) => ({
       ...day,
@@ -428,9 +428,9 @@ describe('the report', () => {
     expect(days.map(({ label }) => later(label.en))).toEqual([
       null,
       null,
-      'Later dates',
-      'Later dates',
-      'Later dates',
+      'More dates',
+      'More dates',
+      'More dates',
     ])
   })
 
