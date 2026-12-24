@@ -140,9 +140,27 @@ function choose<T>(
   }
 }
 
+/** 동점을 싣지 못했다고 밝히는 말. */
+const NAMED_TIE = /scores? the same|equal (?:years|times)|tied with the one above/
+const worse = (role: number, money: number) => role < 0 || (role === 0 && money <= -2)
+/** '돈 걱정'이라고 적어도 되는 때 — 그 돈(재성)이 짐이 되는 오행이거나, 한신인데 돈의 셈이 힘든 쪽. */
+const moneyWorry = (c: Counted) =>
+  c.gods.some((g) => /Wealth$/.test(g.god) && g.god !== 'Rob Wealth' && worse(g.role, c.money))
+
 describe('the picked times say what the tables say', () => {
   it(`${PEOPLE} random people: every pick stands in its table and is the one the scores give`, async () => {
-    const seen = { void: 0, tied: 0, notClear: 0, minors: 0, now: 0, past: 0 }
+    const seen = {
+      void: 0,
+      tied: 0,
+      notClear: 0,
+      minors: 0,
+      now: 0,
+      past: 0,
+      worry: 0,
+      sooner: 0,
+      turning: 0,
+      touchy: 0,
+    }
     for (const { birth, now } of randomPeople(PEOPLE, 20261224)) {
       const who = `${JSON.stringify(birth)} ${now.toISOString()}`
       const { stable, daily } = await buildDestinyContext(birth, now, 'en', undefined, SAJU)
@@ -175,7 +193,9 @@ describe('the picked times say what the tables say', () => {
         expect(row, who).toContain(`[${c.pillar}${c.isVoid ? ', void' : ''}]`)
         expect(row.includes('For preparing and finishing, not for starting'), who).toBe(c.isVoid)
         const label = row.slice(row.indexOf('), ') + 3, row.indexOf(': '))
-        const best = /the best ten years|the best of these/.test(label)
+        const best = /the best ten years|the best of these|the best of those already past/.test(
+          label
+        )
         const worst = /the hardest ten years|the least easy of these/.test(label)
         expect(best, `${row} · ${who}`).toBe(named.includes(c) && c.all === most)
         expect(worst, `${row} · ${who}`).toBe(named.includes(c) && c.all === least)
@@ -183,6 +203,22 @@ describe('the picked times say what the tables say', () => {
         if (best || worst) expect(label.includes('(tied)'), `${row} · ${who}`).toBe(group > 1)
         if (/hardest ten years|on the hard side/.test(label)) expect(c.all).toBeLessThanOrEqual(-2)
         if (/best ten years|on the good side/.test(label)) expect(c.all).toBeGreaterThanOrEqual(2)
+        // 돕지도 짐이 되지도 않는 돈을 그 칸의 쪽으로 읽지 않는다.
+        if (/money worries are more likely/.test(row)) {
+          expect(moneyWorry(c), `${row} · ${who}`).toBe(true)
+          seen.worry++
+        }
+        // 바뀌는 날이 한 해 안이면 '지금'만 적지 않는다 — 시기 줄은 다른 10년을 말하고 있을 수 있다.
+        const next = t.cycles[i + 1]?.from
+        const turns = c.from <= today ? next && daysLeft(today, next) <= 366 : false
+        const isNow = c.from <= today && (!next || next > today)
+        if (isNow && c.age >= 18) {
+          const fresh = daysLeft(c.from, today) <= 366
+          expect(label, `${row} · ${who}`).toMatch(
+            fresh ? /now, just beginning/ : turns ? /now, about to end/ : /now(?!, (?:just|about))/
+          )
+          if (fresh || turns) seen.turning++
+        }
       })
 
       // ── 한 해씩: 아직 시작하지 않은 열 해.
@@ -236,7 +272,7 @@ describe('the picked times say what the tables say', () => {
         if (!side.tied) continue
         seen.tied++
         const last = years.find((y) => y.year === side.picks.at(-1)!.year)!
-        expect(last.label, who).toMatch(/scores? the same/)
+        expect(last.label, who).toMatch(NAMED_TIE)
       }
 
       // ── 사랑 · 일과 돈: 앞으로 열두 달. 이번 달은 두 주 넘게 남았을 때만. 만 18세 미만은 없다.
@@ -272,7 +308,25 @@ describe('the picked times say what the tables say', () => {
         expect(said(/^- (?:hardest time|hard time|the least easy time) /).sort(), who).toEqual(
           spans(hardM.picks)
         )
-        for (const row of [...money, ...love.filter((r) => / (?:now until|\S{10}~)/.test(r))]) {
+        // 돈: 한 해 전체도 같은 셈으로 한 줄, 고른 때보다 먼저 오는 좋은 때 하나.
+        const whole = money.filter((r) => / as a whole /.test(r))
+        expect(whole.length, who).toBeLessThanOrEqual(1)
+        for (const row of whole) {
+          const entry = t.years.find((y) => row.startsWith(`- ${y.year} as a whole`))!
+          expect(row, who).toContain(`[${entry.pillar} `)
+          expect(/on the good side/.test(row), `${row} · ${who}`).toBe(entry.money >= 2)
+          expect(/on the hard side/.test(row), `${row} · ${who}`).toBe(entry.money <= -2)
+        }
+        const firstGood = goodM.picks.map((m) => m.from).sort()[0]
+        const before = months
+          .filter((m) => goodM.clear && m.from < firstGood && m.money >= 2)
+          .sort((a, b) => b.money - a.money || (a.from < b.from ? -1 : 1))
+        expect(said(/^- a good time that comes sooner /), who).toEqual(spans(before.slice(0, 1)))
+        if (before.length) seen.sooner++
+        for (const row of [
+          ...money.filter((r) => !whole.includes(r)),
+          ...love.filter((r) => / (?:now until|\S{10}~)/.test(r)),
+        ]) {
           const m = at(row)!
           expect(m, `${row} · ${who}`).toBeTruthy()
           if (m.now) seen.now++
@@ -281,6 +335,10 @@ describe('the picked times say what the tables say', () => {
           if (/^- (?:best|second best) time/.test(row) && love.includes(row)) {
             expect(m.love, who).not.toContain('seat clash')
             for (const sign of m.love) expect(row, who).toContain(sign)
+            // 좋은 달에도 배우자 자리가 걸리면 그렇다고 적는다.
+            const touchy = m.light.includes('close ties')
+            expect(/small things are more likely to hurt/.test(row), `${row} · ${who}`).toBe(touchy)
+            if (touchy) seen.touchy++
           }
           if (/^- time to go easy/.test(row)) expect(m.love, who).toContain('seat clash')
         }
@@ -306,7 +364,8 @@ describe('the picked times say what the tables say', () => {
         for (const row of love.filter((r) => /year/.test(r) && /turns/.test(r))) {
           const [, year, age] = /(\d{4}) \(turns (\d+)/.exec(row)!
           expect(ranked, `${row} · ${who}`).toMatch(new RegExp(`${year} \\S+ turns ${age}`))
-          if (/the clearest year/.test(row)) expect(Number(year), who).toBe(first)
+          if (/the clearest year|the nearest good year/.test(row))
+            expect(Number(year), who).toBe(first)
           else expect(Number(year), who).toBeLessThan(first)
         }
         const early = t.love.flatMap((line, rank) =>
@@ -324,7 +383,7 @@ describe('the picked times say what the tables say', () => {
         // 싣지 못한 해가 같은 순위면 그렇다고 적는다.
         const cut = early.slice(2).filter((y) => y.rank === early[1].rank)
         expect(
-          sooner.some((r) => / the same\)/.test(r)),
+          sooner.some((r) => NAMED_TIE.test(r)),
           who
         ).toBe(cut.length > 0)
       }

@@ -13,13 +13,15 @@
  *
  * 고르는 법
  *   - 가장 좋은 달: 어느 배우자 자리도 충이 아니고 점수가 0보다 큰 달. 두 사람 모두에게 신호가 있는 달이 먼저다.
- *   - 힘든 달: 배우자 자리 하나가 충이거나 둘 다 약하게 부딪히는 달 가운데 가장 낮은 둘.
- *   - 기다리지 않을 때 고를 해: 가장 좋은 해보다 먼저 오는 해 가운데 가장 가까운 해. 두 사람 모두에게 신호가 있고
+ *   - 힘든 달: 배우자 자리 하나라도 충인 달은 모두(연애 신호가 함께 있어도 충은 지워지지 않는다), 그리고 두 자리 모두
+ *     약하게 부딪히는 달 가운데 신호를 빼고 가장 낮은 달.
+ *   - 먼저 오는 해: 가장 좋은 해보다 먼저 오는 해 가운데 가장 가까운 해. 두 사람 모두에게 신호가 있고
  *     배우자 자리의 충이 없는 해부터 본다. 두 사람 모두 공망인 해는 넘긴다. 결혼식도 같다(둘 다 공망인 달은 뺀다).
  *   - 가장 좋은 해가 두 사람 모두 공망이고 그 앞에 고를 해가 없으면, 공망이 아닌 다음으로 좋은 해를 하나 더 적는다.
- *   - 점수가 같으면 동점이라고 적고, 가까운 때를 앞에 적는다.
+ *   - 점수가 같으면 동점이라고 적고, 가까운 때를 앞에 적는다. 힘든 때는 늘 가까운 때부터.
  *
- * 말: 그 신호가 있는 사람에게만 적고, 일어날 일로 장담하지 않는다('…에 좋음', '…하기 쉬움'). 공망인 때는 세되
+ * 말: 그 신호가 있는 사람에게만 적고, 일어날 일로 장담하지 않는다('…에 좋음', '…하기 쉬움'). 고른 때에도 두 사람을
+ * 똑같이 보고, 걸리는 것이 있는 사람마다 '다만'을 적는다(배우자 자리 · 자신 · 집 · 계획, 둘까지). 공망인 때는 세되
  * 늘 '시작보다 준비와 마무리'라고 적는다. 성별을 모르는 사람은 배우자 십성을 세지 않는다.
  *
  * 이 글은 하루 캐시에 들어가므로 이름을 싣지 않는다 — 이름 자리({A} · {B})는 withCoupleNames 가 채운다.
@@ -40,6 +42,7 @@ import {
   type LoveYearSign,
 } from '@/lib/destiny/loveYears'
 import type { LifeMap } from '@/lib/destiny/lifeMap'
+import { explainOnce } from '@/lib/destiny/pickedWords'
 import { addDaysYmd } from '@/lib/destiny/fullDate'
 import { BRANCH_ELEMENT_KO, STEM_ELEMENT_KO } from '@/lib/saju/constants'
 import {
@@ -63,8 +66,13 @@ export interface PickedHalf {
   love: LoveSign[]
   /** 배우자 자리(일지): 충 · 충보다 약한 부딪힘(형·파·해·원진). */
   seat: 'clash' | 'light' | null
-  /** 일간의 충. */
+  /** 일간의 충 — 나 자신. */
   self: boolean
+  /** 연주의 충(집) · 시주의 충(계획). 점수에는 들지 않고 말로만 적는다. */
+  home: boolean
+  plans: boolean
+  /** 그 시기의 두 오행이 모두 짐이 되는 쪽. */
+  heavy: boolean
   isVoid: boolean
   score: number
 }
@@ -94,19 +102,24 @@ function halfOf(n: PeriodNatal, stem: string, branch: string): PickedHalf {
       ? 'light'
       : null
   const self = onDay.some((r) => r.kind === '천간충')
+  const clashOn = (pillar: 'year' | 'time') =>
+    rels.some((r) => r.natalPillar === pillar && (r.kind === '천간충' || r.kind === '지지충'))
   const love = loveSignsOf(n, stem, branch, rels)
   const point = (el: string) => ROLE_POINT[n.roles?.[el] ?? 'neither']
+  const element = point(STEM_ELEMENT_KO[stem]) + point(BRANCH_ELEMENT_KO[branch])
   return {
     love,
     seat,
     self,
+    home: clashOn('year'),
+    plans: clashOn('time'),
+    heavy: element === -1,
     isVoid: rels.some((r) => r.kind === '공망'),
     score:
       loveYearScore(love) -
       (seat === 'clash' ? 3 : seat === 'light' ? 0.5 : 0) -
       (self ? 1 : 0) +
-      point(STEM_ELEMENT_KO[stem]) +
-      point(BRANCH_ELEMENT_KO[branch]),
+      element,
   }
 }
 
@@ -146,18 +159,44 @@ function leaders(months: readonly PickedMonth[], n: number, dir: 1 | -1): Picked
 /** 신호(충은 빼고)가 있나. */
 const hasSign = (h: PickedHalf) => h.love.some((s) => s !== 'shake')
 
-export function bestMonths(months: readonly PickedMonth[]): PickedMonth[] {
+/**
+ * 가장 좋은 달과, 왜 그 달인지 — only 두 사람 모두에게 신호가 있고 걸림이 없는 달이 그뿐, both 그런 달 가운데 으뜸,
+ * one 한쪽에만 신호가 있는 달. noVoid 는 결혼식에서 둘 다 공망인 달을 빼지 않았으면 다른 달이 끼었을 때.
+ */
+export type BestWhy = 'only' | 'both' | 'one' | 'noVoid'
+export function pickBestMonths(months: readonly PickedMonth[]): {
+  best: PickedMonth[]
+  why: BestWhy
+} {
   const calm = months.filter((m) => m.a.seat !== 'clash' && m.b.seat !== 'clash' && m.score > 0)
   const both = calm.filter((m) => m.trine || (hasSign(m.a) && hasSign(m.b)))
-  return leaders(both.length ? both : calm.filter((m) => hasSign(m.a) || hasSign(m.b)), 1, 1)
+  if (both.length) return { best: leaders(both, 1, 1), why: both.length === 1 ? 'only' : 'both' }
+  return {
+    best: leaders(
+      calm.filter((m) => hasSign(m.a) || hasSign(m.b)),
+      1,
+      1
+    ),
+    why: 'one',
+  }
 }
+export const bestMonths = (months: readonly PickedMonth[]) => pickBestMonths(months).best
 
-/** 두 배우자 자리를 함께 본다 — 한쪽만 보면 둘 다 약하게 부딪히는 달이 빠진다. */
+/** 연애 신호를 뺀 점수 — 신호가 좋다고 부딪힘이 가려지지 않게. */
+const strain = (m: PickedMonth) =>
+  m.a.score + m.b.score - loveYearScore(m.a.love) - loveYearScore(m.b.love)
+
+/**
+ * 힘든 달(가까운 때부터) — 두 배우자 자리를 함께 본다. 자리 하나라도 충이면 모두 싣는다(한 해에 많아야 둘 남짓이다).
+ * 둘 다 약하게 부딪히는 달은 한쪽만 보면 빠지므로 그 가운데 가장 낮은 달을 더한다(같으면 자르지 않는다).
+ */
 export function hardMonths(months: readonly PickedMonth[]): PickedMonth[] {
-  const rough = months.filter(
-    ({ a, b }) => a.seat === 'clash' || b.seat === 'clash' || (!!a.seat && !!b.seat)
+  const clash = months.filter((m) => m.a.seat === 'clash' || m.b.seat === 'clash')
+  const light = months.filter((m) => m.a.seat === 'light' && m.b.seat === 'light')
+  const least = Math.min(...light.map(strain))
+  return [...clash, ...light.filter((m) => strain(m) === least)].sort((x, y) =>
+    x.from.localeCompare(y.from)
   )
-  return leaders(rough, 2, -1)
 }
 
 export interface CoupleYearPick extends RankedCoupleYear {
@@ -167,17 +206,17 @@ export interface CoupleYearPick extends RankedCoupleYear {
 
 export interface CouplePicks {
   /** 오늘 뒤에 시작하는 열두 달 — 사주가 있을 때만(window = 살펴본 구간). */
-  months: { window: string; best: PickedMonth[]; hard: PickedMonth[] }
+  months: { window: string; best: PickedMonth[]; why: BestWhy; hard: PickedMonth[] }
   /** 결혼 — 살펴본 해(가까운 해부터). */
   years: CoupleYearPick[]
   /** 점수가 가장 높은 해(동점이면 여럿). 순위에 들 만한 해가 없으면 빈 배열. */
   strongest: CoupleYearPick[]
-  /** 기다리지 않을 때 고를 해. */
+  /** 가장 좋은 해보다 먼저 오는, 두 사람에게 함께 좋은 해. */
   sooner: CoupleYearPick | null
   /** 가장 좋은 해가 두 사람 모두 공망이고 sooner 도 없을 때, 공망이 아닌 다음으로 좋은 해. */
   instead: CoupleYearPick | null
   /** 두 해까지, 그 해 안에서 결혼식에 좋은 때와 피할 때. */
-  weddings: Array<{ year: number; best: PickedMonth[]; hard: PickedMonth[] }>
+  weddings: Array<{ year: number; best: PickedMonth[]; why: BestWhy; hard: PickedMonth[] }>
 }
 
 /** 성별을 모르는 사람 — 배우자 십성은 성별로 정해지므로 세지 않는다. */
@@ -248,14 +287,20 @@ export function pickCoupleTimes(
     : [...(sooner ? [sooner] : []), ...strongest].slice(0, 2)
   const weddings = focus.flatMap(({ row }) => {
     const months = ahead(na && nb ? sajuYearMonths(row.year, timeZone) : [])
-    const best = bestMonths(months.filter((m) => !(m.a.isVoid && m.b.isVoid)))
+    // 둘 다 공망인 달은 새 약속의 날로 권하지 않는다.
+    const usable = months.filter((m) => !(m.a.isVoid && m.b.isVoid))
+    const { best, why } = pickBestMonths(usable)
+    const all = pickBestMonths(months)
+    const skipped = all.why !== why || all.best.length !== best.length || all.best[0] !== best[0]
     const hard = hardMonths(months)
-    return best.length || hard.length ? [{ year: row.year, best, hard }] : []
+    return best.length || hard.length
+      ? [{ year: row.year, best, why: skipped ? 'noVoid' : why, hard }]
+      : []
   })
   return {
     months: {
       window: next.length ? `${next[0].from}~${next[next.length - 1].through}` : '',
-      best: bestMonths(next),
+      ...pickBestMonths(next),
       hard: hardMonths(next),
     },
     years,
@@ -290,20 +335,49 @@ const SEAT_LIGHT: Words = {
   en: 'small things are more likely to hurt',
 }
 const SELF_CLASH: Words = {
+  ko: '마음이 자주 바뀌기 쉬움',
+  en: 'second thoughts are more likely',
+}
+const HOME_CLASH: Words = {
+  ko: '집안 사정이 바뀌기 쉬움',
+  en: 'family matters are more likely to get in the way',
+}
+const PLANS_CLASH: Words = {
   ko: '세워 둔 계획이 바뀌기 쉬움',
-  en: 'personal plans are more likely to change',
+  en: 'plans made earlier are more likely to change',
+}
+const HEAVY: Words = {
+  ko: '할 일과 부담이 겹치기 쉬움',
+  en: 'too much at once is more likely',
 }
 const VOID: Words = {
   ko: '시작보다 준비와 마무리',
   en: 'for preparing and finishing, not for starting',
 }
+/** 좋은 때에 함께 적히는 공망 — 무엇은 되고 무엇은 천천히인지까지. */
+const VOID_MEANS: Words = {
+  ko: `${VOID.ko}(이미 정해 둔 일은 괜찮고 새 약속은 천천히)`,
+  en: `${VOID.en} (fine for what is already settled, slow with new promises)`,
+}
 
-/** 한 사람의 그해 점수 → 말. 점수는 그 사람의 신호 무게(loveYears). */
+/** 한 사람의 그해 점수 → 말. 점수는 그 사람의 신호 무게(loveYears). 그 사람이 할 일로 적지 않는다. */
 const YEAR_LEVEL: readonly Words[] = [
-  { ko: '결혼 쪽 표시 없음', en: 'no sign for marriage' },
-  { ko: '가볍게 좋은 해', en: 'a light good sign' },
-  { ko: '좋은 해', en: 'a good year' },
-  { ko: '가장 좋은 쪽', en: 'among the strongest' },
+  {
+    ko: '결혼 이야기가 먼저 나오지는 않기 쉬움',
+    en: 'marriage is less likely to come up on its own',
+  },
+  {
+    ko: '가볍게 좋은 해, 즐겁지만 서두르지 않기 쉬움',
+    en: 'a light good year, fun but in no hurry',
+  },
+  {
+    ko: '좋은 해, 결혼 이야기에 마음이 열리기 쉬움',
+    en: 'a good year, more open to talking about marriage',
+  },
+  {
+    ko: '아주 좋은 해, 결혼 생각이 뚜렷해지기 쉬움',
+    en: 'a very good year, marriage is more likely to feel right',
+  },
 ]
 const NOT_KNOWN: Words = {
   ko: '출생 시각과 장소를 알아야 함',
@@ -314,6 +388,8 @@ const NOT_KNOWN: Words = {
 const EVIDENCE = {
   light: { ko: '일지에 약한 부딪힘', en: 'seat lightly opposed' },
   self: { ko: '일간 충', en: 'day stem clash' },
+  home: { ko: '연주 충', en: 'year pillar clash' },
+  plans: { ko: '시주 충', en: 'hour pillar clash' },
   void: { ko: '공망', en: 'void' },
   trine: { ko: '두 일지와 삼합', en: 'trine with both day branches' },
 } satisfies Record<string, Words>
@@ -346,6 +422,27 @@ const joinTied = <T extends { score: number }>(
         : text(x)
     )
     .join(' / ')
+
+/** 걸리는 것 — 배우자 자리부터, 한 사람에 둘까지. */
+const careOf = (h: PickedHalf, lang: Lang, kind: 'month' | 'year'): string =>
+  [
+    ...(h.seat === 'clash' ? [SEAT_CLASH] : []),
+    ...(h.seat === 'light' ? [SEAT_LIGHT] : []),
+    ...(h.self ? [SELF_CLASH] : []),
+    ...(h.home ? [HOME_CLASH] : []),
+    ...(h.plans ? [PLANS_CLASH] : []),
+    ...(kind === 'year' && h.heavy ? [HEAVY] : []),
+  ]
+    .slice(0, 2)
+    .map((x) => x[lang])
+    .join(', ')
+/** 그 근거의 이름 — careOf 가 적은 것과 같은 자리들. */
+const careEvidence = (h: PickedHalf, lang: Lang): string[] => [
+  ...(h.seat === 'light' ? [EVIDENCE.light[lang]] : []),
+  ...(h.self ? [EVIDENCE.self[lang]] : []),
+  ...(h.home ? [EVIDENCE.home[lang]] : []),
+  ...(h.plans ? [EVIDENCE.plans[lang]] : []),
+]
 
 const MONTH_EN =
   'January February March April May June July August September October November December'.split(' ')
@@ -381,17 +478,11 @@ function monthText(
       : []),
   ]
   const care = perPerson(
-    forEach((w) =>
-      [
-        ...(half[w].seat === 'clash' ? [SEAT_CLASH[lang]] : []),
-        ...(half[w].seat === 'light' ? [SEAT_LIGHT[lang]] : []),
-        ...(half[w].self ? [SELF_CLASH[lang]] : []),
-      ].join(', ')
-    ),
+    forEach((w) => careOf(half[w], lang, 'month')),
     lang
   )
   const isVoid = perPerson(
-    forEach((w) => (half[w].isVoid ? VOID[lang] : '')),
+    forEach((w) => (half[w].isVoid ? (kind === 'best' ? VOID_MEANS : VOID)[lang] : '')),
     lang
   )
   const why = [
@@ -399,8 +490,7 @@ function monthText(
       const h = half[w]
       const names = [
         ...h.love.map((s) => LOVE_YEAR_SIGN_WORD[s][lang]),
-        ...(h.seat === 'light' ? [EVIDENCE.light[lang]] : []),
-        ...(h.self ? [EVIDENCE.self[lang]] : []),
+        ...careEvidence(h, lang),
         ...(h.isVoid ? [EVIDENCE.void[lang]] : []),
       ]
       return names.length ? [`{${w}} ${names.join(', ')}`] : []
@@ -419,9 +509,18 @@ function monthText(
 const knowable = (m: LifeMap) => !!m.period || m.houses === 'ok'
 
 function yearHalves(t: CoupleYears, y: CoupleYearPick) {
+  const { stem, branch } = y.row
+  const one = (map: LifeMap, signs: readonly LoveYearSign[], age: number, isVoid: boolean) => ({
+    signs,
+    age,
+    isVoid,
+    known: knowable(map),
+    // 걸리는 것 — 달과 같은 눈으로. 사주가 없으면 배우자 자리의 신호만.
+    spot: map.period && stem && branch ? halfOf(map.period, stem, branch) : null,
+  })
   return {
-    A: { signs: y.a, age: y.row.a.age, isVoid: y.voidA, known: knowable(t.a) },
-    B: { signs: y.b, age: y.row.b.age, isVoid: y.voidB, known: knowable(t.b) },
+    A: one(t.a, y.a, y.row.a.age, y.voidA),
+    B: one(t.b, y.b, y.row.b.age, y.voidB),
   }
 }
 
@@ -444,13 +543,16 @@ function yearText(t: CoupleYears, y: CoupleYearPick, timeZone: string, lang: Lan
     ...(y.trine ? [ko ? `두 사람 모두: ${TEAM.ko}에 좋음` : `both: good for ${TEAM.en}`] : []),
     ...but(
       perPerson(
-        forEach((w) => (half[w].signs.includes('shake') ? SEAT_CLASH[lang] : '')),
+        forEach((w) => {
+          const { spot } = half[w]
+          return spot ? careOf(spot, lang, 'year') : ''
+        }),
         lang
       ),
       lang
     ),
     ...perPerson(
-      forEach((w) => (half[w].isVoid ? VOID[lang] : '')),
+      forEach((w) => (half[w].isVoid ? VOID_MEANS[lang] : '')),
       lang
     ),
   ]
@@ -458,6 +560,7 @@ function yearText(t: CoupleYears, y: CoupleYearPick, timeZone: string, lang: Lan
     ...WHO.flatMap((w) => {
       const names = [
         ...half[w].signs.map((s) => LOVE_YEAR_SIGN_WORD[s][lang]),
+        ...(half[w].spot ? careEvidence(half[w].spot, lang) : []),
         ...(half[w].isVoid ? [EVIDENCE.void[lang]] : []),
       ]
       return names.length ? [`{${w}} ${names.join(', ')}`] : []
@@ -495,27 +598,50 @@ function shortYear(t: CoupleYears, y: CoupleYearPick, lang: Lang): string {
 }
 
 /** 가장 좋은 해가 왜 앞에 서는지 — 먼 해일 때 까닭 없이 '그때까지 기다리라'로 들리지 않게. */
-function whyStrongest(p: CouplePicks, lang: Lang): string {
+const FAR_YEARS = 3
+function whyStrongest(p: CouplePicks, today: string, lang: Lang): string {
   const ko = lang === 'ko'
   const [first, second] = p.strongest
   const least = (y: CoupleYearPick) => Math.min(loveYearScore(y.a), loveYearScore(y.b))
   const only = (min: number) =>
     !second && least(first) >= min && p.years.filter((y) => least(y) >= min).length === 1
-  if (only(3))
-    return ko
-      ? '이유: 살펴본 해 가운데 두 사람 모두에게 가장 좋은 쪽인 해는 이 해뿐'
-      : 'why: the only year looked at that is among the strongest for both'
-  if (only(1))
-    return ko
-      ? '이유: 살펴본 해 가운데 두 사람 모두에게 좋은 표시가 있는 해는 이 해뿐'
-      : 'why: the only year looked at with a good sign for both'
-  return ko
-    ? '이유: 두 사람의 좋은 표시를 더하면 살펴본 해 가운데 가장 많음'
-    : 'why: their good signs together count the most of all the years looked at'
+  const why = only(3)
+    ? ko
+      ? '이유: 살펴본 해 가운데 두 사람 모두에게 아주 좋은 해는 이 해뿐'
+      : 'why: the only year looked at that is very good for both'
+    : only(1)
+      ? ko
+        ? '이유: 살펴본 해 가운데 두 사람 모두에게 좋은 표시가 있는 해는 이 해뿐'
+        : 'why: the only year looked at with a good sign for both'
+      : ko
+        ? '이유: 두 사람의 좋은 표시를 더하면 살펴본 해 가운데 가장 많음'
+        : 'why: their good signs together count the most of all the years looked at'
+  if (first.row.year - Number(today.slice(0, 4)) <= FAR_YEARS) return why
+  return `${why} · ${ko ? '먼 해라 그때까지 기다리라는 뜻은 아님' : 'it is far off, and that does not mean waiting for it'}`
+}
+
+/** 그 달을 고른 까닭 — '왜 하필 그때냐'에 답할 말. */
+const MONTH_WHY: Readonly<Record<BestWhy, Words>> = {
+  only: {
+    ko: '이유: 두 사람 모두에게 좋은 표시가 있고 크게 다툴 표시는 없는 때가 이때뿐',
+    en: 'why: the only weeks with a good sign for both and no sign of big fights',
+  },
+  both: {
+    ko: '이유: 두 사람 모두에게 좋은 표시가 있고 크게 다툴 표시는 없는 때 가운데 가장 뚜렷함',
+    en: 'why: the clearest of the weeks with a good sign for both and no sign of big fights',
+  },
+  one: {
+    ko: '이유: 두 사람 모두에게 좋은 표시가 있으면서 크게 다툴 표시가 없는 때는 없고, 그다음으로 뚜렷함',
+    en: 'why: no weeks have a good sign for both without a sign of big fights; these come next',
+  },
+  noVoid: {
+    ko: '이유: 두 사람 모두에게 시작보다 마무리에 맞는 때를 빼면 가장 뚜렷함',
+    en: 'why: the clearest once the weeks that suit finishing more than starting for both are left out',
+  },
 }
 
 /**
- * '== 계산이 고른 때 ==' — 가까운 때부터: 앞으로 열두 달, 기다리지 않을 때 고를 해, 가장 좋은 해, 나머지 해.
+ * '== 계산이 고른 때 ==' — 가까운 때부터: 앞으로 열두 달, 가장 좋은 해보다 먼저 오는 해, 가장 좋은 해, 나머지 해.
  * 적을 줄이 없으면 ''. 부를지 말지(연인으로 읽는 두 어른인지)는 호출자가 정한다.
  */
 export function formatCouplePickedTimes(
@@ -531,41 +657,47 @@ export function formatCouplePickedTimes(
   const add = (ko_: string, en: string, text: string) => {
     if (text) rows.push(`${ko ? ko_ : en}: ${text}`)
   }
-  const month = (kind: 'best' | 'hard', saturdays = false) => {
-    return (m: PickedMonth) => monthText(m, kind, lang, { saturdays })
+  const bestRow = (
+    ko_: string,
+    en: string,
+    x: { best: PickedMonth[]; why: BestWhy },
+    saturdays = false
+  ) => {
+    if (!x.best.length) return
+    const text = joinTied(x.best, (m) => monthText(m, 'best', lang, { saturdays }), lang)
+    add(ko_, en, `${text} · ${MONTH_WHY[x.why][lang]}`)
   }
-  add(
+  // 힘든 때가 몇 번인지 앞에 적는다 — 하나만 옮기고 나머지를 빠뜨리면 그때가 '유일한 힘든 때'로 들린다.
+  const hardRow = (ko_: string, en: string, hard: readonly PickedMonth[]) =>
+    add(
+      `${ko_} (모두 ${hard.length}번, 가까운 때부터)`,
+      `${en} (${hard.length} in all, nearest first)`,
+      hard.map((m) => monthText(m, 'hard', lang)).join(' / ')
+    )
+  bestRow(
     '앞으로 열두 달, 둘 사이에 가장 좋은 때',
     'next 12 months, best weeks for the two of them',
-    joinTied(p.months.best, month('best'), lang)
+    p.months
   )
-  add(
+  hardRow(
     '앞으로 열두 달, 둘 사이에 힘든 때',
     'next 12 months, hard weeks for the two of them',
-    joinTied(p.months.hard, month('hard'), lang)
+    p.months.hard
   )
 
   const wedding = (year: number) => {
     const w = p.weddings.find((x) => x.year === year)
     if (!w) return
-    add(
-      `${year}년에 식 올리기 좋은 때`,
-      `${year}, best weeks for a wedding`,
-      joinTied(w.best, month('best', true), lang)
-    )
-    add(
-      `${year}년에 식 올리기 힘든 때`,
-      `${year}, hard weeks for a wedding`,
-      joinTied(w.hard, month('hard'), lang)
-    )
+    bestRow(`${year}년에 식 올리기 좋은 때`, `${year}, best weeks for a wedding`, w, true)
+    hardRow(`${year}년에 식 올리기 힘든 때`, `${year}, hard weeks for a wedding`, w.hard)
   }
   const free = ko
-    ? '여기 없는 해도 안 된다는 뜻은 아니고 고르는 것은 두 사람의 몫'
-    : 'a year not listed here is not forbidden, the choice is theirs'
+    ? '더 일찍 결혼해도 괜찮음: 여기 없는 해는 안 되는 해가 아니라 표시가 덜 뚜렷한 해이고, 고르는 것은 두 사람의 몫'
+    : 'marrying earlier is fine too: a year not listed here is not forbidden, only less clear, and the choice is theirs'
   if (p.sooner) {
     add(
-      '결혼, 기다리지 않을 때 고를 해',
-      'marriage, the year if they do not want to wait',
+      '결혼, 가장 좋은 해보다 먼저 오는 해',
+      'marriage, a year that comes before the strongest',
       `${yearText(table, p.sooner, timeZone, lang)} · ${free}`
     )
     wedding(p.sooner.row.year)
@@ -576,7 +708,7 @@ export function formatCouplePickedTimes(
     add(
       '결혼, 가장 좋은 해',
       'marriage, the strongest year',
-      `${joinTied(p.strongest, (y) => (full.includes(y) ? yearText(table, y, timeZone, lang) : shortYear(table, y, lang)), lang)} · ${whyStrongest(p, lang)}`
+      `${joinTied(p.strongest, (y) => (full.includes(y) ? yearText(table, y, timeZone, lang) : shortYear(table, y, lang)), lang)} · ${whyStrongest(p, today, lang)}`
     )
     for (const y of p.strongest) wedding(y.row.year)
     if (p.instead) {
@@ -607,27 +739,20 @@ export function formatCouplePickedTimes(
     : ''
   const head = [
     ko
-      ? '커플 표의 사실을 코드가 세어 고름. 한 줄에 여럿이면 더 뚜렷한 때부터이고, [ ]는 근거'
-      : 'counted in code from the facts of the couple tables. when a row names several, the clearest comes first; [ ] = the evidence',
+      ? '커플 표의 사실을 코드가 늘 같은 방법으로 세어 고름. 그러기 쉬운 때이지 정해진 일이 아님. [ ]는 근거'
+      : 'code counts the facts of the couple tables in the same way every time. these are likelier times, not fixed events. [ ] = the evidence',
     ...(p.months.window
       ? [
           ko
-            ? `달은 ${p.months.window}을 보았고, 두 사람의 연애 신호와 돕는 오행은 더하고 배우자 자리와 일간의 부딪힘과 짐이 되는 오행은 뺌. 좋은 때는 두 배우자 자리에 충이 없는 달이고 두 사람 모두에게 신호가 있는 달이 먼저, 힘든 때는 한 자리에 충이 있거나 두 자리 모두 약하게 부딪히는 달`
-            : `months: ${p.months.window}, the love signs of both and helping elements added, clashes on the partner seats and day stems and burdening elements taken off. best = no clash on either partner seat, months with a sign for both first; hard = a clash on one seat or a light one on both`,
+            ? `달은 ${p.months.window} 사이를 봄: 좋은 때는 두 배우자 자리에 충이 없는 달, 힘든 때는 한 자리에라도 충이 있거나 두 자리 모두 약하게 부딪히는 달`
+            : `months from ${p.months.window} are looked at: best = no clash on either partner seat, hard = a clash on one of them or a light one on both`,
         ]
       : []),
     ...(years
       ? [
           ko
-            ? `결혼 줄은 결혼할 때를 물을 때만 봄: ${years}년을 커플 연애의 해와 같은 셈으로 보았고${saju ? ', 한 해는 2월 초에 시작함' : ''}. 그 뒤의 해는 보지 않았을 뿐 나쁘다는 뜻이 아님`
-            : `marriage rows are only for questions about when to marry: ${years}, counted as in COUPLE LOVE YEARS${saju ? '; a year starts in early February' : ''}. later years were not looked at, which does not make them bad`,
-        ]
-      : []),
-    ...(p.sooner
-      ? [
-          ko
-            ? `기다리지 않을 때 고를 해는 가장 좋은 해보다 먼저 오는 가까운 해: 두 사람 모두에게 신호가 있${saju ? '고 일지 충이 없는 해가 먼저이고 둘 다 공망인 해는 넘김' : '는 해가 먼저'}`
-            : `the year if they do not want to wait = the nearest one before the strongest: a year with a sign for both${saju ? ' and no seat clash first, never one that is void for both' : ' first'}`,
+            ? `결혼 줄은 결혼할 때를 물을 때만 봄: ${years}년을 커플 연애의 해와 같은 셈으로 봄${saju ? ', 한 해는 2월 초에 시작함' : ''}. 그 뒤의 해는 보지 않았을 뿐임`
+            : `marriage rows are only for questions about when to marry: ${years}, counted as in COUPLE LOVE YEARS${saju ? '; a year starts in early February' : ''}. later years were not looked at`,
         ]
       : []),
     ...(unsexed.length
@@ -638,11 +763,12 @@ export function formatCouplePickedTimes(
         ]
       : []),
   ].join('. ')
-  return [
+  const text = [
     ko ? '== 계산이 고른 때 ==' : '== PICKED BY THE CALCULATION ==',
     `(${head})`,
     ...rows,
   ].join('\n')
+  return explainOnce(text, VOID[lang], VOID_MEANS[lang])
 }
 
 // ─── 이름 ─────────────────────────────────────────────────────────────────────────────

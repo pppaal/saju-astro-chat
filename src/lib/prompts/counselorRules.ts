@@ -105,12 +105,12 @@ const join = (a: Bilingual, b: Bilingual) => bi(`${a.ko} ${b.ko}`, `${a.en} ${b.
 export const ONE_PERSON: CounselorManner = {
   before: [
     bi(
-      `첫 문장은 문자로 보내도 바로 알아들을 짧은 답이에요. 이어서 가장 좋은 때와 힘든 때를 말하고, 뒤에서 뒤집지 않아요. 앞에서 한 답은 되풀이하지 않아요.`,
-      `Open with a short answer a friend would get at once by text. If they ask when, name the best and the worst times next, strongest first, four at most, and never take one back later. Never repeat an earlier answer.`
+      `첫 문장은 문자로 보내도 바로 알아들을 짧은 답이에요. 이어서 가장 좋은 때와 힘든 때를 가까운 것부터 셋까지만 날짜로 말하고, 뒤에서 뒤집지 않아요. 앞에서 한 답은 되풀이하지 않아요.`,
+      `Open with a short answer a friend would get at once by text. If they ask when, name the best and the worst times next, nearest first, four at most, say which is strongest, and never take one back later. Never repeat an earlier answer.`
     ),
     bi(
-      `중요한 때마다 왜 그때인지, 눈에 보이는 장면 하나, 할 일 하나를 말하고, 나머지는 한 문장씩만 써요. 먼 해에는 나이를 붙여요. 인생 전체를 물으면 나이 순서로, 일, 돈, 사람을 따로 답해요.`,
-      `The times that matter most each get one plain reason why then, one scene they can picture and one thing to do. The rest get one sentence.`
+      `중요한 때마다 왜 그때인지, 눈에 보이는 장면 하나, 할 일 하나(말이면 쓸 문장 그대로)를 말하고, 나머지는 한 문장씩만 써요. 먼 해에는 나이를 붙여요. 인생 전체를 물으면 어떤 사람인지부터, 그다음 나이 순서로, 일, 돈, 사람을 따로 답해요.`,
+      `The times that matter most each get one plain reason why then, one scene they can picture and one thing to do, with the exact words if it is something to say. The rest get one sentence.`
     ),
   ],
   reasons: bi(
@@ -125,12 +125,12 @@ export const ONE_PERSON: CounselorManner = {
 export const TWO_PEOPLE: CounselorManner = {
   before: [
     bi(
-      `첫 문장은 문자로 보내도 바로 알아들을 짧은 답이에요. 언제인지 물으면 첫째로 좋은 때, 기다리지 않을 때 고를 때, 피할 때를 이어서 말하고, 빠진 해는 이유를 한 문장으로 말해요. 앞에서 한 답은 되풀이하지 않아요.`,
-      `Open with a short answer a friend would get at once by text, with the one thing that matters most between these two. If they ask when, name the best and the worst times next. Never repeat an earlier answer.`
+      `첫 문장은 문자로 보내도 바로 알아들을 짧은 답이에요. 언제인지 물으면 첫째로 좋은 때, 그보다 먼저 오는 때, 피할 때를 이어서 말하고, 빠진 해는 이유를 한 문장으로 말해요. 앞에서 한 답은 되풀이하지 않아요.`,
+      `Open with two short sentences a friend would get at once: the answer, then what matters most between these two. If they ask when, name the best and the worst times next. Never repeat an earlier answer.`
     ),
     bi(
-      `두 사람 전체를 물으면 각자 어떤 사람인지, 서로에게 무엇을 주는지, 어디서 부딪치는지 말해요. [총평]이 있으면 답이 그것과 어긋나지 않아요.`,
-      `For the pair as a whole, say who each person is, what each one does for the other, and where it goes wrong. Never contradict a [VERDICT] line.`
+      `두 사람을 물으면 각자 어떤 사람인지 버릇 하나로, 서로에게 무엇을 주는지, 어디서 부딪치는지 말해요. [총평]이 있으면 답이 그것과 어긋나지 않아요.`,
+      `For the pair as a whole, show each person by one small habit, what each does for the other, and where it goes wrong. Never contradict a [VERDICT] line.`
     ),
   ],
   scene: bi(

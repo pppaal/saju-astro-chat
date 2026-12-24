@@ -160,6 +160,20 @@ describe('the rule text stays short', () => {
     for (const lang of ['ko', 'en'] as const)
       expect(ONE_PERSON_EXAMPLE[lang].length).toBeLessThanOrEqual(EXAMPLE_LIMIT[lang])
   })
+  it('the example has no opening or heading that would fit any question', () => {
+    // 이런 제목은 본보기에서 답으로 글자 그대로 옮겨졌다.
+    const ANY_QUESTION =
+      /your best (?:shot|time|window)|won't like hearing|hard truth|how you'll know|why (?:now|then)|what to do|the bottom line|듣기 싫은 말|어떻게 알아|이유\*\*|할 일\*\*/i
+    for (const lang of ['ko', 'en'] as const) {
+      const text = ONE_PERSON_EXAMPLE[lang]
+      const heads = text.match(/^\*\*.+\*\*$/gm)!
+      expect(heads.length, lang).toBeGreaterThanOrEqual(3)
+      const opening = text.split('\n\n')[1]
+      // 한국어 '좋은 자리를 놓치는 이유'처럼 그 이야기의 말이 든 제목은 괜찮다.
+      for (const line of [opening, ...heads.map((h) => h.replace(/^\*\*좋은 자리.*/, ''))])
+        expect(line, lang).not.toMatch(ANY_QUESTION)
+    }
+  })
 })
 
 describe('every line that must stay is there, once', () => {

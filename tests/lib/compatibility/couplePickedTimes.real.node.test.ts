@@ -149,10 +149,16 @@ function recountMonths(rows: MonthRow[], skipBothVoid: boolean) {
     (r) => !r.a.clash && !r.b.clash && r.score > 0 && !(skipBothVoid && r.a.isVoid && r.b.isVoid)
   )
   const both = calm.filter((r) => r.trine || (r.a.sign && r.b.sign))
-  const rough = rows.filter((r) => r.a.clash || r.b.clash || (r.a.light && r.b.light))
+  // 힘든 달 = 한 자리에라도 충이 있는 달 모두 + 둘 다 약한 달 가운데 연애 신호를 뺀 점수가 가장 낮은 달.
+  const strain = (r: MonthRow) => r.a.month - r.a.love + r.b.month - r.b.love
+  const light = rows.filter((r) => !r.a.clash && !r.b.clash && r.a.light && r.b.light)
+  const least = Math.min(...light.map(strain))
+  const rough = rows.filter(
+    (r) => r.a.clash || r.b.clash || (light.includes(r) && strain(r) === least)
+  )
   return {
     best: lead(both.length ? both : calm.filter((r) => r.a.sign || r.b.sign), 1, 1),
-    hard: lead(rough, 2, -1),
+    hard: rough.map((r) => r.span).sort(),
   }
 }
 const spans = (list: Array<{ from: string; through: string }>) =>
@@ -271,6 +277,11 @@ describeRealEphemeris('picked times for two (real calculation)', () => {
       ))
         expect(list, id).toBe(saturdays(from, through))
 
+      // 힘든 때가 몇 번인지 앞에 적힌 수와 줄의 때가 같다.
+      for (const [, n, rest] of en.matchAll(
+        /hard weeks .*? \((\d+) in all, nearest first\): (.*)/g
+      ))
+        expect(rest.match(/\d{4}-\d{2}-\d{2}~/g), id).toHaveLength(Number(n))
       expect(en, id).not.toMatch(/[\uac00-\ud7a3\u3131-\u318e]/)
       expect(poeticHit(en, 'en'), id).toBeNull()
       expect(poeticHit(ko, 'ko'), id).toBeNull()

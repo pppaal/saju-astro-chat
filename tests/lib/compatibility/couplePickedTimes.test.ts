@@ -127,9 +127,12 @@ describe('counting a month for two', () => {
 
   it('a hard month looks at both seats: light friction on both beats nobody being named', () => {
     const half = (seat: 'clash' | 'light' | null, score: number) => ({
-      love: [],
+      love: [] as LoveSign[],
       seat,
       self: false,
+      home: false,
+      plans: false,
+      heavy: false,
       isVoid: false,
       score,
     })
@@ -144,16 +147,23 @@ describe('counting a month for two', () => {
     const oneClash = m('2027-04-05', half('clash', -3), half(null, 1.5))
     const mild = m('2027-10-08', half('clash', -3), half(null, 3))
     const oneLight = m('2027-03-06', half('light', -4), half(null, 0))
-    expect(hardMonths([mild, oneClash, both, oneLight]).map((x) => x.from)).toEqual([
+    const lessBoth = m('2027-08-08', half('light', -0.5), half('light', -0.5))
+    // 한 자리에만 약하게 닿는 달과, 둘 다 약하지만 덜한 달은 뺀다. 가까운 때부터.
+    expect(hardMonths([mild, oneClash, both, oneLight, lessBoth]).map((x) => x.from)).toEqual([
       '2027-01-05',
       '2027-04-05',
+      '2027-10-08',
     ])
-    // 두 번째와 점수가 같은 달은 자르지 않는다. 같은 점수면 가까운 달부터.
-    const tied = m('2027-02-04', half('clash', -3), half(null, 1.5))
-    expect(hardMonths([oneClash, both, tied]).map((x) => x.from)).toEqual([
+    // 배우자 십성이 함께 든 달이라도 충은 지워지지 않는다 — 점수는 가장 높아도 힘든 달이다.
+    const loved = {
+      ...m('2027-05-06', { ...half('clash', 1), love: ['partner', 'shake'] }, half(null, 2)),
+    }
+    expect(hardMonths([both, loved]).map((x) => x.from)).toEqual(['2027-01-05', '2027-05-06'])
+    // 둘 다 약한 달끼리 똑같으면 자르지 않는다.
+    const tied = m('2027-02-04', half('light', -1), half('light', -1.5))
+    expect(hardMonths([both, tied, lessBoth]).map((x) => x.from)).toEqual([
       '2027-01-05',
       '2027-02-04',
-      '2027-04-05',
     ])
     // 배우자 자리가 충인 달은 점수가 높아도 가장 좋은 달이 아니다.
     expect(bestMonths([m('2027-05-06', half('clash', 4), half(null, 2))])).toEqual([])
@@ -172,30 +182,61 @@ describe('marriage years', () => {
     expect(p.strongest.map((y) => y.row.year)).toEqual([2030])
     expect(p.sooner?.row.year).toBe(2028)
     const heads = lines(t).map((l) => l.split(':')[0])
-    // 가까운 때부터: 열두 달, 기다리지 않을 때의 해와 그 결혼식, 가장 좋은 해와 그 결혼식, 나머지.
+    // 가까운 때부터: 열두 달, 가장 좋은 해보다 먼저 오는 해와 그 결혼식, 가장 좋은 해와 그 결혼식, 나머지.
     expect(heads.filter((h) => /^(next|marriage|\d{4},)/.test(h))).toEqual([
       'next 12 months, best weeks for the two of them',
-      'next 12 months, hard weeks for the two of them',
-      'marriage, the year if they do not want to wait',
+      'next 12 months, hard weeks for the two of them (2 in all, nearest first)',
+      'marriage, a year that comes before the strongest',
       '2028, best weeks for a wedding',
-      '2028, hard weeks for a wedding',
+      '2028, hard weeks for a wedding (2 in all, nearest first)',
       'marriage, the strongest year',
       '2030, best weeks for a wedding',
-      '2030, hard weeks for a wedding',
+      '2030, hard weeks for a wedding (2 in all, nearest first)',
       'marriage, the other years',
     ])
-    expect(row(t, 'marriage, the strongest year')).toMatch(
-      /^marriage, the strongest year: 2030 \(2030-02-0\d~2031-02-0\d\) · \{A\} turns 40, \{B\} turns 42 · \{A\}: among the strongest \(good for talking about becoming a family, dates and flirting\) · \{B\}: among the strongest \(good for spending whole days together\) \[庚戌: \{A\} partner star, peach blossom; \{B\} seat union\] · why: the only year looked at that is among the strongest for both$/
+    const strongest = row(t, 'marriage, the strongest year')
+    expect(strongest).toMatch(
+      /^marriage, the strongest year: 2030 \(2030-02-0\d~2031-02-0\d\) · \{A\} turns 40, \{B\} turns 42 · \{A\}: a very good year, marriage is more likely to feel right \(good for talking about becoming a family, dates and flirting\) · \{B\}: a very good year, marriage is more likely to feel right \(good for spending whole days together\) · but /
     )
-    expect(row(t, 'marriage, the year if')).toMatch(
-      /a year not listed here is not forbidden, the choice is theirs$/
+    expect(strongest).toMatch(
+      /\[庚戌: \{A\} partner star, peach blossom[^;]*; \{B\} seat union[^\]]*\] · why: the only year looked at that is very good for both · it is far off, and that does not mean waiting for it$/
     )
+    expect(row(t, 'marriage, a year that comes before')).toMatch(
+      /marrying earlier is fine too: a year not listed here is not forbidden, only less clear, and the choice is theirs$/
+    )
+    // 나머지 해의 까닭은 그 사람이 어떨지로 — '표시 없음' 같은 안쪽 말이 답으로 나갔다.
     expect(row(t, 'marriage, the other years')).toBe(
-      'marriage, the other years: 2027 ({A}: among the strongest; {B}: no sign for marriage) / 2029 (both: no sign for marriage; {A}: for preparing and finishing, not for starting) / 2031 (both: no sign for marriage) / 2032 (both: no sign for marriage; {B}: for preparing and finishing, not for starting)'
+      'marriage, the other years: 2027 ({A}: a very good year, marriage is more likely to feel right; {B}: marriage is less likely to come up on its own) / 2029 (both: marriage is less likely to come up on its own; {A}: for preparing and finishing, not for starting) / 2031 (both: marriage is less likely to come up on its own) / 2032 (both: marriage is less likely to come up on its own; {B}: for preparing and finishing, not for starting)'
     )
-    expect(row(t, '결혼, 가장 좋은 해', 'ko')).toMatch(
-      /그해 생일에 \{A\} 만 40세, \{B\} 만 42세가 됨 .* · 이유: 살펴본 해 가운데 두 사람 모두에게 가장 좋은 쪽인 해는 이 해뿐$/
+    expect(row(t, '결혼, 가장 좋은 해:', 'ko')).toMatch(
+      /그해 생일에 \{A\} 만 40세, \{B\} 만 42세가 됨 .* · 이유: 살펴본 해 가운데 두 사람 모두에게 아주 좋은 해는 이 해뿐 · 먼 해라 그때까지 기다리라는 뜻은 아님$/
     )
+  })
+
+  it('a picked time names what is in the way, for both people alike', () => {
+    // 甲戌: 戌은 {A}의 배우자 자리 辰을, 甲은 {A}의 일간 庚을 친다.
+    const [m] = scoreCoupleMonths([month('2027-01-01', '甲', '戌')], ANN, BEN)
+    expect(m.a).toMatchObject({ seat: 'clash', self: true })
+    const t = table({ 2030: { a: ['partner'], b: ['tie'] } })
+    // 일간의 충은 그 사람의 마음, 시주의 충이 계획, 연주의 충이 집안이다.
+    for (const l of lines(t))
+      for (const [, body] of l.matchAll(/\[([^\]]+)\]/g)) {
+        const said = l
+          .slice(0, l.indexOf(`[${body}]`))
+          .split(' / ')
+          .at(-1)!
+        for (const who of ['A', 'B']) {
+          const own = body.split('; ').find((x) => x.includes(`{${who}} `)) ?? ''
+          const words = said
+            .split(' · ')
+            .filter((x) => x.includes(`{${who}}: `) || x.includes('both: '))
+            .join(' ')
+          if (/second thoughts/.test(words)) expect(own, l).toContain('day stem clash')
+          if (/family matters/.test(words)) expect(own, l).toContain('year pillar clash')
+          if (/plans made earlier/.test(words)) expect(own, l).toContain('hour pillar clash')
+          if (/seat lightly opposed/.test(own)) expect(words, l).toContain('small things')
+        }
+      }
   })
 
   it('the heading says how the best and the hard times were chosen, and only what was used', () => {
@@ -204,16 +245,17 @@ describe('marriage years', () => {
       (l) => formatCouplePickedTimes(t, TODAY, TZ, l).split('\n')[1]
     )
     expect(en).toContain(
-      'best = no clash on either partner seat, months with a sign for both first; hard = a clash on one seat or a light one on both'
+      'best = no clash on either partner seat, hard = a clash on one of them or a light one on both'
     )
-    expect(en).toContain('never one that is void for both')
-    expect(ko).toContain('두 사람 모두에게 신호가 있는 달이 먼저')
-    expect(ko).toContain('둘 다 공망인 해는 넘김')
-    // 먼저 오는 해가 없으면 그 해를 고르는 법도 적지 않는다.
-    const alone = table({ 2027: { a: ['partner'], b: ['tie'] } })
-    expect(formatCouplePickedTimes(alone, TODAY, TZ, 'en').split('\n')[1]).not.toMatch(
-      /do not want/
-    )
+    expect(ko).toContain('힘든 때는 한 자리에라도 충이 있거나 두 자리 모두 약하게 부딪히는 달')
+    expect(en).toContain('likelier times, not fixed events')
+    // 한 덩어리로 길면 읽히지 않는다.
+    expect(en.length).toBeLessThanOrEqual(560)
+    // 왜 그 달인지는 그 줄에.
+    for (const l of lines(t).filter((x) => /best weeks/.test(x)))
+      expect(l).toMatch(
+        / · why: (?:the only weeks|the clearest (?:of the weeks|once)|no weeks have a good sign)/
+      )
   })
 
   it('ties are named, the nearer first; from the third on only in short', () => {
@@ -222,9 +264,11 @@ describe('marriage years', () => {
     expect(two).toMatch(/: 2029 \(.* \/ tied: 2031 \(/)
     expect(two.match(/turns \d+, \{B\}/g)).toHaveLength(2)
     const three = row(table({ 2028: both, 2029: both, 2031: both }), 'marriage, the strongest year')
-    expect(three).toContain(' / tied: 2031 (both: among the strongest)')
+    expect(three).toContain(
+      ' / tied: 2031 (both: a very good year, marriage is more likely to feel right)'
+    )
     expect(three.match(/turns \d+, \{B\}/g)).toHaveLength(2)
-    expect(row(table({ 2029: both, 2031: both }), '결혼, 가장 좋은 해', 'ko')).toContain(
+    expect(row(table({ 2029: both, 2031: both }), '결혼, 가장 좋은 해:', 'ko')).toContain(
       ' / 동점: 2031년 ('
     )
   })
@@ -235,14 +279,16 @@ describe('marriage years', () => {
       2029: { a: ['charm'], b: ['charm'] },
       2031: { a: ['partner'], b: ['partner'] },
     })
-    const line = row(t, 'marriage, the year if they do not want to wait')
+    const line = row(t, 'marriage, a year that comes before the strongest')
     expect(line).toMatch(/: 2029 \(/)
     expect(line).toContain('{A}: for preparing and finishing, not for starting')
     expect(line).not.toContain('{B}: for preparing')
-    expect(line).toMatch(/\[己酉: \{A\} peach blossom, void; \{B\} peach blossom\]/)
+    expect(line).toMatch(
+      /\[己酉: \{A\} peach blossom[^;]*, void; \{B\} peach blossom(?!.*void)[^\]]*\]/
+    )
   })
 
-  it('void for both: not the year if they do not want to wait — the next one is', () => {
+  it('void for both: not the year offered before the strongest — the next one is', () => {
     const sameVoid = { b: { ...BEN, voidBranches: ['申', '酉'] } }
     const signs = {
       2029: { a: ['charm', 'tie'], b: ['charm'] },
@@ -287,6 +333,8 @@ describe('marriage years', () => {
     const [w] = pickCoupleTimes(t, TODAY, TZ).weddings
     expect(w.best.length).toBeGreaterThan(0)
     expect(w.best.map((m) => m.branch)).not.toContain(branch)
+    // 까닭도 그렇게 적는다 — '이때뿐'은 빼놓은 달이 있으면 참이 아니다.
+    expect([free.why === 'noVoid', w.why]).toEqual([false, 'noVoid'])
   })
 
   it('no year with enough signs: no marriage rows, the months stay', () => {

@@ -27,8 +27,19 @@ const BIRTH = {
   latitude: 37.5665,
   longitude: 126.978,
 }
-const mapOf = (over: Partial<typeof BIRTH & { gender: 'male' | 'female' }> = {}, now = NOW) =>
+type Birth = Omit<typeof BIRTH, 'gender'> & { gender: 'male' | 'female' }
+const mapOf = (over: Partial<Birth> = {}, now = NOW) =>
   buildLifeMap({ ...BIRTH, ...over, timeZone: TZ }, { now, sources: { saju: true, astro: false } })
+/** 쇠(재성)가 돕지도 짐이 되지도 않는 사람. */
+const NEUTRAL_METAL = { birthTime: '09:40', latitude: 36.3504, longitude: 127.3845 }
+/** 돈의 가장 좋은 두 때가 모두 연말에 몰린 사람. */
+const MONEY_PERSON = {
+  birthDate: '1992-10-30',
+  birthTime: '14:05',
+  gender: 'male' as const,
+  latitude: 35.1595,
+  longitude: 126.8526,
+}
 const partNames = (text: string) => [...pickedParts(text).keys()]
 
 describe('the same person on the same day', () => {
@@ -141,6 +152,56 @@ describe('ties, void times and thresholds', () => {
     expect(years.join('\n')).not.toMatch(/a good year|the best year|a hard year|the hardest year/)
   })
 
+  it('an element that neither helps nor burdens is not read as bad luck', async () => {
+    // 이 사람에게 쇠(재성)는 한신이다. 戊申 · 己酉 칸의 점수가 조금 모자라도 '돈 걱정'이 아니다.
+    const map = await mapOf(NEUTRAL_METAL)
+    const skill = pickTimes(map, TODAY, TZ).cycles.find((c) => c.branch === '申')!
+    expect(skill.c.gods[1]).toMatchObject({ group: 'wealth', point: 0 })
+    expect(skill.c.all).toBeLessThan(0)
+    const rows = pickedParts(formatPickedTimes(map, TODAY, TZ, 'en')).get('Ten years at a time')!
+    for (const pillar of ['戊申', '己酉']) {
+      const row = rows.find((r) => r.includes(`[${pillar}`))!
+      expect(row).toContain('in between: ')
+      expect(row).toContain('a good time to put money aside')
+      expect(row).not.toContain('money worries')
+    }
+    // 만 70세부터는 자리와 성과가 아니라 그 나이의 하루로.
+    for (const row of rows.filter((r) => Number(/from age (\d+)/.exec(r)![1]) >= 70))
+      expect(row).not.toMatch(/responsibility and standing|work \(tasks|at work/)
+    // 어린 시절은 있었던 일로 적지 않는다.
+    expect(rows[0]).toMatch(/childhood: (?:you )?may have |childhood: learning may /)
+  })
+
+  it('money: the good time that comes sooner is named, and the year as a whole', async () => {
+    const map = await mapOf(MONEY_PERSON)
+    const p = pickTimes(map, TODAY, TZ).money!
+    const money = pickedParts(formatPickedTimes(map, TODAY, TZ, 'en')).get('Work and money')!
+    expect(money[0]).toMatch(/^- 2027 as a whole \(2027-02-04~2028-02-03\), /)
+    // 고른 두 때가 모두 연말이면 '돈은 11월부터'로 읽힌다 — 3월도 좋은 때다.
+    expect(p.good.picks.map((m) => m.from)).toEqual(['2027-11-08', '2027-12-07'])
+    expect(p.sooner).toMatchObject({ from: '2027-03-06', c: { money: 3 } })
+    expect(money[1]).toContain('- a good time that comes sooner 2027-03-06~2027-04-04: ')
+    // 가까운 때부터.
+    const starts = money.slice(1, -1).map((r) => /\d{4}-\d{2}-\d{2}/.exec(r)![0])
+    expect(starts).toEqual([...starts].sort())
+  })
+
+  it('love: what the void means is said once, a far year is no reason to wait', async () => {
+    const map = await mapOf(NEUTRAL_METAL)
+    const text = formatPickedTimes(map, TODAY, TZ, 'en')
+    expect(text.match(/take big promises slowly/g)).toHaveLength(1)
+    expect(text).toMatch(
+      /- best time 2027-03-06~2027-04-04: .*\. For preparing and finishing, not for starting: meet and get to know each other, take big promises slowly \[癸卯/
+    )
+    const far = formatPickedTimes(await mapOf(MONEY_PERSON), TODAY, TZ, 'en')
+    expect(far).toMatch(
+      /- the clearest year 2031 \(turns 39\): two signs of love fall in one year; it is far off, and that does not mean waiting for it\. /
+    )
+    // 상대의 성별은 자료에 없다.
+    expect(text).toContain('Whether the other person is a man or a woman is not known')
+    expect(formatPickedTimes(map, TODAY, TZ, 'ko')).toContain('상대가 남자인지 여자인지는 모름')
+  })
+
   it('the hardest of all is named even when it is over, with the hardest still ahead', async () => {
     const map = await mapOf({}, new Date('2045-05-01T12:00:00Z'))
     const text = formatPickedTimes(map, '2045-05-01', TZ, 'en')
@@ -182,7 +243,7 @@ describe('what is left out', () => {
     const unsexed = formatPickedTimes(withoutSexFacts(map), TODAY, TZ, 'en')
     expect(plain).toContain('partner star')
     expect(unsexed).not.toContain('partner star')
-    expect(unsexed).not.toContain('someone who could be a real partner')
+    expect(unsexed).not.toContain('someone you could build something with')
     // 대운은 성별로 도는 방향이 갈린다 — 짐작한 방향의 10년 칸을 고른 때라고 적지 않는다.
     expect(partNames(plain)[0]).toBe('Ten years at a time')
     expect(partNames(unsexed)).toEqual(partNames(plain).slice(1))
@@ -267,10 +328,10 @@ describe('days of a month', () => {
     expect(text.split('\n')).toEqual([
       expect.stringMatching(/^## PICKED BY THE CALCULATION: days of 2027-01 \(.*calendar page/),
       '- best day 2027-01-09 (Sat): meet people',
-      '- next good day 2027-01-28 (Thu): plan a trip',
       '- next good day 2027-01-12 (Tue): ask for help',
-      '- hardest day 2027-01-23 (Sat): the line of every good day',
+      '- next good day 2027-01-28 (Thu): plan a trip',
       '- next hard day 2027-01-02 (Sat): rest early',
+      '- hardest day 2027-01-23 (Sat): the line of every good day',
     ])
     const ko = formatPickedDays({ ym: '2027-01', days: DAYS }, '2026-12-26', 'ko')
     expect(ko).toMatch(/^## 계산이 고른 때: 2027-01의 날 \(이 사이트의 달력 페이지/)
@@ -295,14 +356,40 @@ describe('days of a month', () => {
         .slice(1)
         .map((r) => r.split(':')[0])
     expect(rows('en')).toEqual([
+      // 으뜸과 같은 점수면 둘 다 '가장 좋은 날'이고, 줄은 날짜 순서다.
+      '- best day 2027-01-04 (Mon, tied with 2027-01-09)',
       '- best day 2027-01-09 (Sat, tied with 2027-01-04)',
-      '- next good day 2027-01-04 (Mon, tied with 2027-01-09)',
       '- next good day 2027-01-12 (Tue, tied with 2027-01-20)',
       '- hardest day 2027-01-23 (Sat, 3 more days score the same)',
-      '- next hard day 2027-01-26 (Tue, 3 more days score the same)',
+      '- hardest day 2027-01-26 (Tue, 3 more days score the same)',
     ])
-    expect(rows('ko')[0]).toBe('- 가장 좋은 날 2027-01-09 (토, 2027-01-04도 같은 점수)')
+    expect(rows('ko')[1]).toBe('- 가장 좋은 날 2027-01-09 (토, 2027-01-04도 같은 점수)')
     expect(rows('ko')[3]).toBe('- 가장 힘든 날 2027-01-23 (토, 같은 점수가 3일 더 있음)')
+  })
+
+  it('a good day gets its own reason and something to do, not advice for a quarrel', () => {
+    const cool = { t: 'Stepping away for a moment when things heat up', g: null, band: false }
+    const work = { t: "Building on what's already working", g: 'work', band: true }
+    const rest = 'Drive comes easily, and friendly competition tends to help.'
+    const marked = (iso: string, k: string, score: number, line = rest): MarkedDay => ({
+      iso,
+      k,
+      score,
+      lineParts: { rest: line },
+      good: [cool, work],
+    })
+    const days = [
+      marked('2027-01-22', 'best', 90),
+      marked('2027-01-25', 'good', 70, 'Ideas and projects tend to flow.'),
+      marked('2027-01-27', 'easy', 8, 'Feelings with people close to you can rub.'),
+    ]
+    const text = formatPickedDays({ ym: '2027-01', days }, TODAY, 'en')
+    expect(text.split('\n').slice(1)).toEqual([
+      "- best day 2027-01-22 (Fri): Drive comes easily, and friendly competition tends to help. One use: Building on what's already working",
+      '- next good day 2027-01-25 (Mon): Ideas and projects tend to go well. One use: Stepping away for a moment when things heat up',
+      '- hardest day 2027-01-27 (Wed): Feelings with people close to you can rub. One use: Stepping away for a moment when things heat up',
+    ])
+    expect(poeticHit(text, 'en')).toBeNull()
   })
 
   it('days that are over are not offered; a month without marks gives nothing', () => {

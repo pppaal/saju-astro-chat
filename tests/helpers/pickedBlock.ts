@@ -12,7 +12,7 @@ export const PICKED_HEAD: Record<LabelLang, string> = {
 }
 /** 고른 줄에만 있어도 되는 말 — 표는 사실만 적는다. */
 export const JUDGED_WORDS: Record<LabelLang, RegExp> = {
-  en: /\b(?:hardest|the best (?:ten|year|of)|best time|on the (?:good|hard) side|(?:good|hard) (?:year|time)|least easy|go easy|hardest day|best day)\b/i,
+  en: /\b(?:hardest|the best (?:ten|year|of)|best time|on the (?:good|hard) side|equal times|(?:good|hard) (?:year|time)|least easy|go easy|hardest day|best day)\b/i,
   ko: /가장 (?:좋은|힘든) (?:10년|해|때|날)|(?:좋은|힘든) 편|그중 (?:나은|덜 편한)|조심할 때|견주어 볼 해/,
 }
 
@@ -34,7 +34,11 @@ export interface Counted {
   isVoid: boolean
   /** 자리 하나에 맞부딪침이 둘(천간과 지지) 든 곳 — 시주(plans)는 세지 않는다. */
   big: string[]
+  /** 충 없이 약한 부딪힘만 있는 곳. */
+  light: string[]
   love: string[]
+  /** 천간과 지지 — 십성과 그 오행이 이 사람에게 하는 일(+1 · 0 · −1). */
+  gods: Array<{ god: string; role: number }>
 }
 const ROLE: Record<string, number> = {
   balancing: 1,
@@ -85,7 +89,13 @@ export function recount(row: string): Counted {
     big: [...areas]
       .filter(([area, said]) => area !== 'plans' && said.includes('opposed x2'))
       .map(([area]) => area),
+    light: [...areas]
+      .filter(
+        ([, said]) => said.includes('lightly opposed') && !said.some((w) => /^opposed/.test(w))
+      )
+      .map(([area]) => area),
     love: LOVE_SIGNS.filter((s) => row.includes(s)),
+    gods: gods.map((g, i) => ({ god: g.trim(), role: roles[i] })),
   }
 }
 

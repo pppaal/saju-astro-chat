@@ -4,6 +4,8 @@
  * 왜 하나이고 왜 한 사람만인가: 눈 가린 비교에서 한 사람 답은 나아졌고(KO +1.0 · EN +0.6), 두 사람 답은 나빠졌다(KO -0.4 ·
  * EN -0.3, 본보기 속 상대의 성격이 답으로 샜다). 규칙이 아니라 본보기이므로 counselorRules.ts 의 글자 수 상한에 넣지 않고
  * 따로 잠근다. 사람·날짜·내용은 모두 꾸민 것이고 2013년이라 자료의 날짜와 섞이지 않는다. 사주·점성 낱말이 없어 세 모드가 같은 글을 쓴다.
+ *
+ * 제목과 첫 문장은 그 이야기에서만 쓸 말로 적는다 — 어느 질문에나 맞는 제목은 답으로 그대로 옮겨진다.
  */
 import { bi, type Bilingual } from './counselorRules'
 
@@ -30,27 +32,24 @@ export const ONE_PERSON_EXAMPLE: Bilingual = bi(
 ||FOLLOWUP||["월세는 얼마까지 괜찮을까요?", "직원도 같이 옮기는 게 좋을까요?"]
 [본보기 끝]`,
   `[Example of the manner only. The person, the dates and every detail are made up; carry none of it into your answer.]
-Question (Dana): When will I find a job I want to stay in?
+Question (Dana, runs a bakery): Should I move the shop?
 
-Your best shot is April 8 to May 3, 2013. If it doesn't land then, October is strong too. Don't sign anything between June 17 and July 12.
+Yes, move. Sign between September 9 and October 4, 2013. From May 20 to June 14, only look.
 
-**Why the last two didn't stick**
-You say yes fast. The interview is fun, you like the boss, and nobody mentions the weekend shifts until you're on one. By month four you're reading job ads in the parking lot.
+**Why the good corner always goes to somebody else**
+You can bake with your eyes shut, but a lease keeps you up three nights. While you say "let me check one more thing," another person signs. You rarely make a big mistake. You're just always a day late.
 
-**April 8 to May 3**
-People write back within a day in these weeks. A woman you used to work with says her team is short one person, and by Thursday you're on the phone. Ask her what a bad Monday looks like there, then let her talk.
+**May 20 to June 14, only looking**
+The rent you heard yesterday is different today, and the owner won't call back. Stand across the street at noon and count who walks by. If somebody says "I need an answer today," say "Then it isn't for me," and go get lunch.
 
-**How you'll know it's the right one**
-They tell you the dull part before you ask. You drive home already solving one of their problems, and the pay isn't the first thing you tell your sister.
+**September 9 to October 4, the lease**
+By then you have a summer of numbers in your notebook, so there's nothing left to lie awake over. Regulars take a picture of the new address. Write down the most you can pay before you walk in, and stand up if it goes over.
 
-**June 17 to July 12**
-You're worn out, and any way out looks good. One offer comes with a 24-hour deadline. Say "I'll answer on Monday" and watch what they do.
+**Two months in the new place**
+Fewer people come in. Nobody on that street has tasted your bread yet. Panic, add six new items, and you're alone with the dough at 3 a.m. With less than three months of rent saved, wait a year, and have a lawyer read the lease.
 
-**What you won't like hearing**
-Nobody finds you while you wait to feel ready. You have rewritten that resume four times and sent it twice.
+On Wednesday at noon, go see one place. Just one, and count.
 
-On Tuesday evening, message one person who left your old place and is happy now. Ask how they heard about the job.
-
-||FOLLOWUP||["What should I ask in the interview?", "What if nothing comes in April?"]
+||FOLLOWUP||["How much rent is too much?", "Should my staff move with me?"]
 [End of example]`
 )
