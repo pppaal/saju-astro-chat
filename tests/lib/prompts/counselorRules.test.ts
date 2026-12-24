@@ -193,20 +193,30 @@ describe('the rule text stays short', () => {
     }
   })
   it('the example keeps the rules it stands next to', () => {
-    // 글자 이름은 많아야 둘, 끝에 날짜 세 줄, 지난 해를 확인하는 말, 비유 없음.
+    // 글자 이름은 많아야 둘, 때를 되풀이하는 맺음 목록 없음, 지난 해를 하나 물음, 비유 없음.
     const LETTER = {
       ko: /[갑을병정무기경신임계][목화토금수]|[자축인묘진사오미신유술해][목화토금수]/g,
       en: /\b(?:yin|yang) (?:wood|fire|earth|metal|water)\b|\bthe (?:Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/g,
     }
-    const MEMORY = { ko: /기억이 먼저/, en: /your memor(?:y|ies) outranks?/ }
+    const PAST = {
+      ko: /그때[^.?]*나요\?.*(?:기억을 믿으세요|두 분 말이 맞아요)/,
+      en: /Did you[^?]*then\?.*(?:trust that and not me|you're right and I'm not)/,
+    }
     for (const { who, mode, lang, text } of EXAMPLES) {
       const name = `${who} ${mode} ${lang}`
       expect(new Set(text.match(LETTER[lang]) ?? []).size, name).toBeLessThanOrEqual(2)
-      expect(text.match(/^- .*\d.*: /gm), name).toHaveLength(3)
-      expect(text, name).toMatch(MEMORY[lang])
+      expect(text, name).not.toMatch(/^- /m)
+      expect(text, name).toMatch(PAST[lang])
       expect(poeticHit(text, lang), name).toBeNull()
-      expect(text, name).not.toMatch(/이번 주|this week|[一-龥☌□△]/)
+      expect(text, name).not.toMatch(/이번 주|this week|내년|next year|[一-龥☌□△]/)
     }
+  })
+  it('neither the rules nor the examples hand out a phrase that would come back in every answer', () => {
+    // 이 말들은 규칙과 본보기에서 답으로 글자 그대로 옮겨져, 두 번째 답부터 서식처럼 읽혔다.
+    const STOCK =
+      /기억이 먼저|둘을 합치면|차트가 아니라 [^ ]*상식|적 없으세요|memor(?:y|ies) outranks?|put (?:the two |them )?together[,:]|common sense, not your chart/i
+    for (const { who, mode, lang, text } of CASES)
+      expect(text, `${who} ${mode} ${lang}`).not.toMatch(STOCK)
   })
 })
 
@@ -214,37 +224,48 @@ describe('what an answer must do', () => {
   /** 눈 가린 비교에서 읽는 사람들이 빠졌다고 한 것 — 줄이 있는지와 어느 상담사의 것인지. */
   const ALL: Record<PromptLang, Record<string, RegExp>> = {
     ko: {
-      'the reason, in plain words':
-        /중요한 말에는 차트의 근거 하나를 그 자리에서 대되, 뜻으로 말해요/,
-      'the date of a near day': /'다가올 7일'에 적힌 날짜로 말해요.*"이번 주"는 안 써요/,
+      'the reason, as it looks in daily life':
+        /중요한 말에는 차트의 근거 하나를 생활에서 보이는 모습으로 대요/,
+      'the date of a near day, years as numbers':
+        /'다가올 7일'에 적힌 날짜로 말해요.*"이번 주"는 안 써요.*"내년" 말고 숫자로/,
       'picked times only if they are there': /'계산이 고른 때'가 있으면 거기서/,
-      'three dated lines at the end': /날짜를 셋 이상 말했으면 맨 끝에 날짜만 세 줄로/,
-      'a past year to check': /아니었다면 말해 주세요, 차트보다 기억이 먼저예요/,
-      'length of a follow-up':
-        /이어지는 질문에는 첫 답의 3분의 2쯤.*자료에서 아직 안 한 이야기를 하나 이상/,
-      'every month of the year': /'한 해 한눈에'의 모든 칸을 한 줄씩.*좋은 때와 조심할 때를 표시/,
+      'own dates stay out of careful times': /정해 주는 날짜는 자료의 조심할 때를 피하고/,
+      'one fact that would change the answer': /답이 바뀔 사정 하나/,
+      'one past year to check': /지난 해도 하나, 무슨 일이 있었을지 콕 집어 묻고/,
+      'one dated task at the end': /날짜를 붙인 작은 일 딱 하나/,
+      'a follow-up keeps the plan and adds something':
+        /이어지는 질문에는 .*앞에서 정한 순서와 날짜, 조심할 때를 지키며.*새 이야기를 하나 이상/,
       'reactions and what to say': /나올 법한 반응 두세 가지와 그때 할 말/,
     },
     en: {
-      'the reason, in plain words': /Give each main point one chart reason, said by what it means/,
-      'the date of a near day': /copy the date from the next seven days .*never "this week/,
+      'the reason, as it looks in daily life':
+        /Give each main point one chart reason, as it looks in daily life/,
+      'the date of a near day, years as numbers':
+        /copy the date from the next seven days.*never "this week".*never "next year/,
       'picked times only if they are there': /from PICKED BY THE CALCULATION,? if it is there/i,
-      'three dated lines at the end': /more than two dates, close with the three that matter/,
-      'a past year to check': /if not, tell me; your memory outranks the chart/,
-      'length of a follow-up': /Follow-ups: about two thirds as long.*something new from the notes/,
-      'every month of the year':
-        /every row of THE YEAR AT A GLANCE once, good and careful ones marked/,
+      'own dates stay out of careful times': /Dates you set avoid every careful time in the notes/,
+      'one fact that would change the answer': /the one fact that would change your answer/,
+      'one past year to check': /Ask whether one named thing happened in one past year/,
+      'one dated task at the end': /the only dated task/,
+      'a follow-up keeps the plan and adds something':
+        /Follow-ups: .*true to the order, dates and careful times already given.*something new from the notes/,
       'reactions and what to say': /two or three likely reactions and what to say to each/,
     },
   }
   const COUPLE: Record<PromptLang, Record<string, RegExp>> = {
     ko: {
       'a plain verdict first':
-        /궁합이 어떤지 물으면 첫 두 문장에서 잘 맞는지, 무엇을 맞춰 가야 하는지 딱 잘라 말해요/,
+        /궁합이 어떤지 물으면 첫 두 문장에서 얼마나 잘 맞는지, 무엇을 맞춰 갈지 딱 잘라 말해요/,
+      'never decides a parting': /결정은 한쪽을 골라요\(헤어질지는 빼고\)/,
+      'nobody who is afraid is sent to joint counseling':
+        /무섭다면 함께 받는 상담 말고 믿는 사람과 안전하게 나올 길/,
       'no wedding year for somebody who waits': /대답을 기다리는 사람에게는 결혼할 해가 아니라/,
     },
     en: {
       'a plain verdict first': /how good the match is[^.]*first two sentences/,
+      'never decides a parting': /take one side \(never on parting\)/,
+      'nobody who is afraid is sent to joint counseling':
+        /may fear the other: a person they trust and a safe way out, never joint counseling/,
       'no wedding year for somebody who waits':
         /No wedding years for somebody still waiting for an answer/,
     },
@@ -320,7 +341,7 @@ describe('the last line of the rules is the one the app reads', () => {
 
 describe('only the words of the mode', () => {
   const SAJU_WORDS: Record<PromptLang, RegExp> = {
-    en: /saju|day[ -](?:master|branch)|daeun|sewoon|iljin|ten[ -]gods?|five elements|pillar|heavenly stem|ganji|s[h]?insal|yongsin|birth hour|void|Ipchun|[甲乙庚辛丑巳]/i,
+    en: /saju|day[ -](?:master|branch)|daeun|sewoon|iljin|ten[ -]gods?|five elements|pillar|heavenly stem|ganji|s[h]?insal|yongsin|birth hour|\bvoid\b|Ipchun|[甲乙庚辛丑巳]/i,
     ko: /사주|일간|대운|세운|일진|십성|오행|시주|일주|일지|천간|간지|신살|용신|격국|월지|공망|도화|홍염|입춘|한자|[甲乙庚辛丑巳]/,
   }
   const ASTRO_WORDS: Record<PromptLang, RegExp> = {
