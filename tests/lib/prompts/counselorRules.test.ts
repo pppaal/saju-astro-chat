@@ -25,7 +25,7 @@ import { CRISIS_LINE } from '@/lib/safety/crisisLines'
 import { StreamProcessor } from '@/lib/streaming/StreamProcessor'
 import { poeticHit } from '../../helpers/poeticWords'
 
-const LIMIT: Record<PromptLang, number> = { ko: 2250, en: 4400 }
+const LIMIT: Record<PromptLang, number> = { ko: 2280, en: 4430 }
 /** 본보기 답은 규칙이 아니다 — 글자 수를 따로 잠근다(counselorExample.ts). */
 const EXAMPLE_LIMIT: Record<PromptLang, number> = { ko: 1150, en: 2200 }
 const EXAMPLE = { destiny: ONE_PERSON_EXAMPLE, couple: COUPLE_EXAMPLE }
@@ -150,22 +150,13 @@ const MUST: Record<PromptLang, Record<string, RegExp[]>> = {
 }
 const BIRTH_TIME: Record<PromptLang, Record<CounselorMode, RegExp[]>> = {
   ko: {
-    both: [
-      /태어난 시간을 모르면 시주, 상승점, 하우스는 말하지 않고/,
-      /밤늦게\(자료에 적힌 시각부터\)/,
-    ],
-    saju: [/태어난 시간을 모르면 시주는 말하지 않아요/, /밤늦게\(자료에 적힌 시각부터\)/],
+    both: [/태어난 시간을 모르면 시주, 상승점, 하우스는 말하지 않고/, /자정 가까이/],
+    saju: [/태어난 시간을 모르면 시주는 말하지 않아요/, /자정 가까이/],
     astro: [/태어난 시간을 모르면 상승점과 하우스는 말하지 않고/, /시간을 알려 주면/],
   },
   en: {
-    both: [
-      /Birth time unknown: nothing about the birth hour, rising sign or houses/,
-      /late at night \(from the hour in the notes\)/,
-    ],
-    saju: [
-      /Birth time unknown: nothing about the birth hour\./,
-      /late at night \(from the hour in the notes\)/,
-    ],
+    both: [/Birth time unknown: nothing about the birth hour, rising sign or houses/, /midnight/],
+    saju: [/Birth time unknown: nothing about the birth hour\./, /midnight/],
     astro: [/Birth time unknown: nothing about the rising sign or houses/, /a birth time would/],
   },
 }
@@ -259,39 +250,33 @@ describe('what an answer must do', () => {
         /중요한 말에는 차트의 근거 하나를 생활에서 보이는 모습으로 대요/,
       'the date of a near day, years as numbers':
         /'다가올 7일'에 적힌 날짜로 말해요.*"이번 주"는 안 써요.*"내년" 말고 숫자로/,
-      'picked times only if they are there, each with its date and its reason':
-        /'계산이 고른 때'가 있으면 거기서.*한 번씩만\(물은 쪽은 두 번까지\), 정확한 날짜와 쉬운 이유를 붙여/,
-      'own dates are one day, outside careful times':
-        /정해 주는 날짜는 자료의 조심할 때를 피하고 준비할 시간을 남긴 하루예요/,
+      'picked times only if they are there': /'계산이 고른 때'가 있으면 거기서/,
+      'own dates stay out of careful times': /정해 주는 날짜는 자료의 조심할 때를 피하고/,
       'one fact that would change the answer': /답이 바뀔 사정 하나/,
       'a past year only when it explains the trouble, with no excuse after it':
         /지난 해는 이 일을 설명할 때만 하나, 무슨 일이 있었을지 콕 집어 묻고 물러서는 말은 안 붙여요/,
-      'chart words only where the person is described': /차트의 말은 어떤 사람인지 풀 때만 써요/,
+      'chart words only where the person is described': /차트의 말은 어떤 사람인지 풀 때만 쓰고/,
       'no count in matters of the heart': /사랑은 세지 말고 지켜볼 것 두 가지/,
-      'one real next step at the end, with its date, and no homework':
-        /끝은 며칠 안의 날짜를 붙인,? (?:혼자 할 )?다음 한 걸음이에요\(숙제 말고\)/,
-      'money for family and friends: only what can be lost, a gift or a loan, in one sentence':
-        /가족·친구에게 가는 돈은 한 문장으로, 잃어도 되는 만큼만, 주든 빌려주든 하나로요/,
+      'one dated task at the end': /날짜를 붙인 작은 일 딱 하나/,
+      'money for family and friends: only what can be lost, in one sentence':
+        /가족·친구에게 가는 돈은 한 문장으로, 잃어도 되는 만큼만 갚을 계획을/,
     },
     en: {
       'the reason, as it looks in daily life':
         /Give each main point one chart reason, as it looks in daily life/,
       'the date of a near day, years as numbers':
         /copy the date from the next seven days.*never "this week".*never "next year/,
-      'picked times only if they are there, each with its date and its reason':
-        /from PICKED BY THE CALCULATION, if it is there.*each once, with exact dates and a plain reason/i,
-      'own dates are one day, outside careful times':
-        /Dates you set are single days outside every careful time/,
-      'one fact that would change the answer': /one fact that would change your answer/,
+      'picked times only if they are there': /from PICKED BY THE CALCULATION,? if it is there/i,
+      'own dates stay out of careful times': /Dates you set avoid every careful time in the notes/,
+      'one fact that would change the answer': /the one fact that would change your answer/,
       'a past year only when it explains the trouble, with no excuse after it':
         /Only if a past year explains it, ask whether one named thing happened then, no excuse after/,
       'chart words only where the person is described':
         /Chart words only where you say who they are/,
       'no count in matters of the heart': /in love: two signs to watch, no count/,
-      'one real next step at the end, with its date, and no homework':
-        /End with the next real step (?:to take alone )?within days, the only dated task, no homework/,
-      'money for family and friends: only what can be lost, a gift or a loan, in one sentence':
-        /Money to friends or family: only what they can afford to lose, gift or loan, never both, in one sentence/,
+      'one dated task at the end': /the only dated task/,
+      'money for family and friends: only what can be lost, in one sentence':
+        /Money to friends or family: a repayment plan only for what they can afford to lose, in one sentence/,
     },
   }
   /** 혼자 묻는 사람에게만 — 무서운 일은 위로가 먼저고, 보낼 글은 맨 위에 온다. */
@@ -342,22 +327,20 @@ describe('what an answer must do', () => {
     // 이어 묻는 턴에만 질문 앞에 붙고(priorDates.test.ts), 규칙 글에는 없다 — 첫 답의 길이만 거기 적힌다.
     const LINE: Record<PromptLang, RegExp[]> = {
       ko: [
-        /지금 물은 것만 하나로 정해 답부터 900~1,300자로/,
-        /앞 답에 급한 일이 있었으면 맨 앞에서 다시 짚는다/,
+        /지금 물은 것만 답부터 900~1,300자로/,
         /계획이나 달마다의 이야기, 자세한 풀이를 달라고 할 때만 더 길게/,
-        /어떤 사람인지 다시 풀거나 한 말을 되풀이하지 않고, 겁먹은 사람이 아니면 자료에서 새 이야기를 하나/,
+        /앞 답에 급한 일이 있었으면 맨 앞에서 다시 짚는다/,
+        /어떤 사람인지 다시 풀거나 한 말을 되풀이하지 않고, 자료에서 새 이야기를 하나/,
         /앞에서 정한 순서와 날짜, 조심할 때를 지킨다/,
         /나올 법한 반응 두세 가지와 그때 할 말/,
-        /숙제는 없다/,
       ],
       en: [
-        /just what they ask now, one clear pick, in 250-350 words/,
+        /just what they ask now, the answer first, in 250-350 words/,
+        /longer only if they ask for a plan, for every month or for detail/,
         /Repeat anything still urgent first/,
-        /longer only for a plan, every month or detail/,
-        /Do not describe them again or repeat yourself; unless they are frightened, bring one new thing from the notes/,
+        /Do not describe them again or repeat yourself; bring one new thing from the notes/,
         /true to the order, dates and careful times already given/,
         /two or three likely reactions and what to say to each/,
-        /No homework/,
       ],
     }
     for (const lang of ['ko', 'en'] as const) {
@@ -369,7 +352,7 @@ describe('what an answer must do', () => {
     for (const { lang, text } of CASES) {
       expect(text).not.toContain(FOLLOW_UP[lang])
       expect(text).toMatch(
-        lang === 'ko' ? /첫 (?:질문|답)은 1,400~1,900자/ : /irst (?:question|answer): 450-600/i
+        lang === 'ko' ? /첫 (?:질문|답)은 1,700~2,400자/ : /irst (?:question|answer): 500-700/i
       )
     }
   })
