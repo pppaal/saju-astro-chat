@@ -87,7 +87,7 @@
   column-gap: 10px;
   margin: 0;
   color: var(--site-ink-3);
-  line-height: 22px;
+  line-height: 1.375;
 }
 
 .who b {
@@ -106,6 +106,18 @@
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 4px;
+}
+
+/* My own birthday and "Change" keep to one line. */
+.own {
+  flex-wrap: nowrap;
+  align-items: baseline;
+}
+
+.change {
+  flex: none;
+  margin-right: 0;
+  padding-left: 0;
 }
 
 .lede {
@@ -137,6 +149,8 @@
   background: var(--site-sheet);
 }
 
+/* Boxes around letters are measured in rem: they grow with the letters somebody set larger. */
+
 /* ---------- Date: a leaf of a tear-off calendar ---------- */
 
 .chip {
@@ -144,8 +158,8 @@
   flex: none;
   flex-direction: column;
   align-items: center;
-  width: 54px;
-  height: 50px;
+  width: 3.375rem;
+  height: 3.125rem;
   overflow: hidden;
   border: var(--site-line);
   border-radius: var(--site-corner);
@@ -158,12 +172,12 @@
   color: var(--site-paper);
   font-size: var(--site-text-legal);
   font-weight: 500;
-  line-height: 18px;
+  line-height: 1.125rem;
   text-align: center;
 }
 
 .cn {
-  font: 500 1.5rem / 30px var(--site-serif);
+  font: 500 1.5rem / 1.875rem var(--site-serif);
   font-variant-numeric: lining-nums;
 }
 
@@ -255,7 +269,7 @@
 }
 
 .todayCard > .ng {
-  --room: 9px 12px 11px;
+  --room: 10px 12px 11px;
 
   width: calc(100% - 24px);
   margin-inline: 12px;
@@ -274,8 +288,13 @@
   display: flex;
   align-items: center;
   gap: var(--site-gap-2);
-  height: 36px;
+  min-height: 2.25rem;
   padding-left: 7px;
+}
+
+/* The buttons are higher than the line they stand in. */
+.mhead > :not(.mtitle) {
+  margin-block: -6px;
 }
 
 .mtitle {
@@ -286,7 +305,6 @@
   font: 500 1.5rem / 1.2 var(--site-serif);
   font-variant-numeric: lining-nums;
   letter-spacing: -0.01em;
-  white-space: nowrap;
 }
 
 .yr {
@@ -320,13 +338,14 @@
 
 .keyLine {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.35em;
+  gap: 0 0.35em;
   min-width: 0;
   margin: 1px 0 0;
   color: var(--site-ink-2);
-  font-size: clamp(12.3px, 3.42vw, 1rem);
-  line-height: 24px;
+  font-size: clamp(0.768rem, 3.42vw, 1rem);
+  line-height: 1.5rem;
   white-space: nowrap;
 }
 
@@ -384,7 +403,7 @@
 
 .wd {
   color: var(--site-ink-3);
-  line-height: 20px;
+  line-height: 1.25rem;
   text-align: center;
 }
 
@@ -403,8 +422,9 @@
   flex-direction: column;
   align-items: center;
   min-width: 0;
-  height: 44px;
-  height: clamp(44px, calc((100svh - 480px) / 6), 50px);
+  min-height: 44px;
+  height: 2.75rem;
+  height: clamp(2.75rem, calc((100svh - 480px) / 6), 3.125rem);
   border: 1.5px solid transparent;
   border-radius: 9px 7px 10px 7px / 7px 10px 7px 9px;
   background-clip: padding-box;
@@ -414,8 +434,8 @@
 .num {
   display: grid;
   place-items: center;
-  width: 25px;
-  height: 25px;
+  width: 1.5625rem;
+  height: 1.5625rem;
   border-radius: 50%;
   font-size: var(--site-text-small);
   font-variant-numeric: tabular-nums lining-nums;
@@ -424,8 +444,8 @@
 }
 
 .ci {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
   margin-top: -1px;
 }
 
@@ -953,6 +973,11 @@
 /* On a phone both cards reach a little past the lines of text: wider days to tap, and the key keeps to
    its one line. */
 @media (max-width: 671px) {
+  /* "Born Austin …" says it already, and the month moves up by a line. */
+  .own b {
+    display: none;
+  }
+
   .todayCard,
   .monthCard {
     margin-inline: -4px;
@@ -973,7 +998,7 @@
   }
 
   .sheet .chip {
-    width: 46px;
+    width: 2.875rem;
   }
 
   .sheet .verdict {
@@ -1005,16 +1030,12 @@
   }
 }
 
-/* ---------- A phone narrower than any on sale, or a page zoomed in: the key takes two lines ---------- */
-
-@media (max-width: 335px) {
-  .keyLine {
-    flex-wrap: wrap;
-  }
-}
-
 /* The window of a day is a sheet with an edge all around where it doesn't fill the screen. */
 @media (min-width: 672px) {
+  .change {
+    margin-left: 8px;
+  }
+
   .sheet.sheet {
     border: var(--site-line);
     border-bottom: 0;
@@ -1056,18 +1077,18 @@
   }
 
   .panel .chip {
-    width: 66px;
-    height: 66px;
+    width: 4.125rem;
+    height: 4.125rem;
   }
 
   .panel .cb {
     font-size: var(--site-text-small);
-    line-height: 22px;
+    line-height: 1.375rem;
   }
 
   .panel .cn {
     font-size: 2rem;
-    line-height: 42px;
+    line-height: 2.625rem;
   }
 
   .panel .verdict {
@@ -1088,7 +1109,7 @@
   }
 
   .mhead {
-    height: 46px;
+    min-height: 2.875rem;
   }
 
   .mtitle {
@@ -1096,7 +1117,7 @@
   }
 
   .keyLine {
-    gap: 18px;
+    gap: 0 18px;
     margin-block: 4px 10px;
   }
 
@@ -1105,25 +1126,25 @@
   }
 
   .wd {
-    line-height: 28px;
+    line-height: 1.75rem;
   }
 
   .cell {
     --room: 7px 0 0;
 
-    height: 78px;
+    height: 4.875rem;
     border-width: 2.5px;
   }
 
   .num {
-    width: 32px;
-    height: 32px;
+    width: 2rem;
+    height: 2rem;
     font-size: 1.125rem;
   }
 
   .ci {
-    width: 24px;
-    height: 24px;
+    width: 1.5rem;
+    height: 1.5rem;
     margin-top: 1px;
   }
 

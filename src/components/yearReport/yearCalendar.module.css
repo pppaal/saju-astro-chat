@@ -331,7 +331,7 @@
 /* The year as one line, the weeks as blocks on it. */
 .ystrip {
   position: relative;
-  height: 44px;
+  height: calc(26px + 1.125rem);
   margin-top: 6px;
 }
 
@@ -359,7 +359,8 @@
   display: flex;
   justify-content: space-between;
   color: var(--site-ink-3);
-  font-size: var(--site-text-legal);
+  font-size: var(--site-text-small);
+  line-height: 1.125rem;
 }
 
 .stripNote {
@@ -795,22 +796,26 @@
   background: var(--site-seal);
 }
 
+/* As many months in a row as --n says, fewer when large letters need the room. */
 .wallGrid {
+  --n: 2;
+  --share: calc((100% - (var(--n) - 1) * var(--site-gap-4)) / var(--n) - 0.5px);
+
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(max(9rem, var(--share)), 1fr));
   gap: var(--site-gap-5) var(--site-gap-4);
   margin-top: var(--site-gap-5);
 }
 
 @media (min-width: 600px) {
   .wallGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    --n: 3;
   }
 }
 
 @media (min-width: 840px) {
   .wallGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    --n: 4;
   }
 }
 
@@ -851,7 +856,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: 25px;
+  height: 1.5625rem;
   color: var(--site-ink);
 }
 
@@ -890,7 +895,7 @@
 .mc.end::after {
   content: '';
   position: absolute;
-  inset: 0 calc(50% - 12.5px);
+  inset: 0 calc(50% - 0.78125rem);
   border: 1.5px solid var(--site-ink);
   border-radius: 54% 46% 51% 49% / 47% 54% 46% 53%;
 }
@@ -912,7 +917,7 @@
 .mc.new::before {
   content: '';
   position: absolute;
-  inset: 0 calc(50% - 12.5px);
+  inset: 0 calc(50% - 0.78125rem);
   z-index: -1;
   border-radius: 54% 46% 51% 49% / 47% 54% 46% 53%;
   background: var(--site-seal);
@@ -1163,7 +1168,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 50px;
+  height: 3.125rem;
 }
 
 .c .n {
@@ -1171,8 +1176,8 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 2.25rem;
+  height: 2.25rem;
   border-radius: 54% 46% 51% 49% / 47% 54% 46% 53%;
   color: var(--site-ink);
   font-size: 1.0625rem;

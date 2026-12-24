@@ -34,7 +34,6 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import dynamic from 'next/dynamic'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import type {
@@ -927,14 +926,16 @@ export default function FortuneCalendar({
             </p>
           ) : (
             model.who && (
-              <p className={styles.who}>
+              <p className={cx(styles.who, styles.own)}>
                 <b>{ui('yourChart', L)}</b>
-                {who.city
-                  ? say.bornLine(who.city, who.date, who.time, L)
-                  : [who.date, who.time].filter(Boolean).join(' · ')}
+                <span>
+                  {who.city
+                    ? say.bornLine(who.city, who.date, who.time, L)
+                    : [who.date, who.time].filter(Boolean).join(' · ')}
+                </span>
                 {counselorBirth && (
                   <EditBirthLink
-                    className={styles.mine}
+                    className={cx(styles.mine, styles.change)}
                     label={ui('changeBirth', L)}
                     onOpen={() => setEditBirth('change')}
                   >

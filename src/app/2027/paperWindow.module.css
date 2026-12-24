@@ -64,6 +64,11 @@
   color: var(--site-ink);
 }
 
+/* Four digits of a year fit next to the arrow, with large letters too. */
+.paper select[class*='modalInput'] {
+  padding-inline: 10px 2px;
+}
+
 .paper [class*='modalInput']::placeholder {
   color: var(--site-ink-3);
 }
