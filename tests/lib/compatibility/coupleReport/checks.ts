@@ -27,12 +27,19 @@ const OPENS_SENTENCE = /(?:^|[.?!][”’)]?\s+|[.?!:,]\s*“)$|^“$/
 /** The best hours, the hour to talk, and the messages with which somebody asks a crush out. */
 const MAY_NAME_AN_HOUR = /^(week\.clocks|argument\.bestTime|notes|messages|basis\.dayNote)/
 
+const EXPLAINED = 'saju, the Korean way of reading a birthday'
+
 export function faultsInWords(report: CoupleReport): string[] {
   const faults: string[] = []
   const quiet = report.kind === 'friends'
   /** Whoever typed no name is "the Mountain" or "the older one", and that counts as one word. */
   const called = new RegExp(report.people.map(({ label }) => label.en).join('|'), 'gi')
   const count = (sentence: string) => words(sentence.replace(called, 'Name'))
+  const saju = allOf(report).filter(({ text }) => /\bsaju\b/.test(text.en))
+  const explained = saju.filter(({ text }) => text.en.includes(EXPLAINED))
+  // Not everybody knows the word: said what it is once, where it comes first, never on the picture.
+  if (saju[0] !== explained[0] || explained.length > 1) faults.push('saju is not explained first')
+  if (saju.some(({ part }) => part.startsWith('picture.'))) faults.push('saju on the picture')
   for (const { part, text } of allOf(report)) {
     const bad = (what: string, words_: string) => faults.push(`${what} | ${part} | ${words_}`)
     const { en, ko } = text
@@ -115,6 +122,19 @@ export function untrueReasons(couple: Couple, texts: ReportText[]): string[] {
     )) {
       const own = of === 'day' ? who(name).animal : who(name).yearAnimal
       if (animal.toLowerCase() !== own) bad(`the ${animal} of the ${of}`)
+    }
+    // "the opposite of Ethan’s birth year, the Goat", "of the Goat day Ethan was born on"
+    for (const [, name, animal] of en.matchAll(
+      new RegExp(`(${names})’s birth year, the (${animals})`, 'g')
+    )) {
+      if (animal.toLowerCase() !== who(name).yearAnimal) bad(`the ${animal} of the year`)
+    }
+    for (const [, animal, of, name] of en.matchAll(
+      new RegExp(`the (${animals}) (day|year) (?:(${names}) was|you were both) born`, 'g')
+    )) {
+      const owners = name ? [who(name)] : [...couple.people]
+      const own = owners.map((person) => (of === 'day' ? person.animal : person.yearAnimal))
+      if (own.some((one) => one !== animal.toLowerCase())) bad(`the ${animal} ${of}`)
     }
     if (part === 'week.clocks.why') {
       for (const [, name, animal, from, to] of en.matchAll(

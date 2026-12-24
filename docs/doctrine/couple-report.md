@@ -33,15 +33,24 @@ is drawn. Change a rule here and in the code together.
 
 The scenes and the sentences are ours everywhere, and the fold at the end of a report says so.
 
+## Words a reader does not know
+
+"Saju" is said together with what it is, once, where it comes first on the first screen
+(`write/explain.ts`), and never on the picture people post. "Mars, the planet of temper" is the
+pattern for everything else. A date in a reason has its day and month, a month has its year.
+
 ## What a report may never do
 
 - Promise, threaten, rank the two people, or tell anybody to stay or to leave.
 - Speak of health, death, children, sex or looks, or guarantee money.
+- Say it "only had two birthdays": somebody may have typed times and cities. What is always true is that
+  it never met the two.
 - Guess. Without a birth time a planet that changes signs that day is left out, and so are the letter
   of the hour, the row about money and the most helpful element. The fold names what is missing.
 - Use romance for friends, family or anybody under 18. With somebody under 18 there is no link and
   nothing is stored. An adult who picks "dating", "married" or "a crush" about somebody under 18 gets
-  no report.
+  no report. An adult and somebody under 18 get no line about the hours after midnight and none about
+  the half of the birth day for the closest person.
 - For a crush: read "ok" or silence as a yes, name an hour outside 9 am to 9 pm, or put the other
   name into anything that is sent.
 - Show two parts that disagree. `write/acts.ts` keeps whoever is ahead in one place ahead in all.

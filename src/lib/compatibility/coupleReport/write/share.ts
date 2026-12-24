@@ -1,7 +1,7 @@
 /** What the picture and the link preview print, and every text that is sent. */
 import { bi, fill, type Holes } from '../text/fill'
 import { ASK, SEND } from '../text/fixed'
-import { PICTURE_THING } from '../text/pictures'
+import { PICTURE_YOU } from '../text/pictures'
 import type { Bi, PairName, ShareMessages, SharePicture, Who } from '../types'
 import { turnOfArgument } from './argue'
 import { hold, otherOf, type Couple } from './couple'
@@ -44,13 +44,20 @@ function titleOf(couple: Couple, { names, pairName }: SharePicture): Bi {
   return { en: `${names.en}: ${pairName.en}`, ko: `${names.ko}: ${pairName.ko}` }
 }
 
+/** One thing it says about the reader, the most personal one there is. */
+function messageTo(couple: Couple, receiver: Who): Bi {
+  const phone = phoneOf(couple, receiver)
+  if (phone) return fill(SEND.message, { you: bi(phone.phone.you) })
+  const argument = turnOfArgument(couple, otherOf(receiver))
+  return argument
+    ? fill(SEND.messageArgument, { s: inside(argument.says), h: argument.hears })
+    : fill(SEND.messagePicture, { you: bi(PICTURE_YOU[couple.people[receiver].picture]) })
+}
+
 export function writeMessages(couple: Couple, picture: SharePicture): ShareMessages {
   const { you } = couple
   const receiver = otherOf(you)
-  const phone = phoneOf(couple, receiver)
-  const message = phone
-    ? fill(SEND.message, { you: bi(phone.phone.you) })
-    : fill(SEND.messagePicture, { you: bi(PICTURE_THING[couple.people[receiver].picture]) })
+  const message = messageTo(couple, receiver)
   const ticks = fill(SEND.ticks, COUNT)
   const argument = turnOfArgument(couple, you)
   return {

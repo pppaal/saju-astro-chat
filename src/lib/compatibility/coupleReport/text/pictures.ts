@@ -39,6 +39,26 @@ export const PICTURE_THING: Readonly<Record<DayPicture, Row>> = {
   rain: ['rain', '비'],
 }
 
+/** In a message to the person: "It says you're ... True?" In Korean after "너는". */
+export const PICTURE_YOU: Readonly<Record<DayPicture, Row>> = {
+  tree: ['a tall tree, the one everybody meets under', '큰 나무래. 다들 그 아래에서 만나는 나무'],
+  flower: [
+    'a flower, the kind that comes up through the sidewalk',
+    '꽃이래. 보도블록 틈에서도 피는 꽃',
+  ],
+  sun: ['the sun, and the room knows when you’re in', '해래. 네가 들어오면 방이 안대'],
+  candle: ['a candle, the reason people move closer', '촛불이래. 사람들이 가까이 모이는 이유'],
+  mountain: [
+    'a mountain, still there when the plan falls apart',
+    '산이래. 계획이 틀어져도 그 자리에 있는 산',
+  ],
+  garden: ['a garden, and nobody leaves hungry', '밭이래. 아무도 배고픈 채로 안 보낸대'],
+  steel: ['steel, the one who says it straight', '쇠래. 돌려 말하지 않는대'],
+  jewel: ['a jewel, the one with the good eye', '보석이래. 보는 눈이 있대'],
+  river: ['a river, always one more idea', '강이래. 생각이 늘 하나 더 있대'],
+  rain: ['rain, the one who notices first', '비래. 제일 먼저 알아챈대'],
+}
+
 /** Whose picture it is, by whether the person typed a name. {P} is a row of PICTURE_LINE. */
 export const WHO_LINE = {
   firstNamed: ['In saju {N}’s birth day is {P}', '사주에서 {N}의 태어난 날은 {P}'],
@@ -68,8 +88,8 @@ export const TWIN_NAME: Readonly<Record<DayPicture, Row>> = {
 /** Exact: ten pictures, all equally common. */
 export const PAIR_ODDS = {
   different: [
-    '1 in 50 pairs of birthdays gets these two.',
-    '생일 50쌍 가운데 1쌍이 이 두 그림이에요.',
+    'There are ten pictures, so 1 in 50 pairs of birthdays gets these two.',
+    '그림은 열 가지라서, 생일 50쌍 가운데 1쌍이 이 두 그림이에요.',
   ],
   same: [
     '1 in 100 pairs of birthdays gets this one twice.',

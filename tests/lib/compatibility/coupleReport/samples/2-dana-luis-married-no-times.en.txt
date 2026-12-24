@@ -5,7 +5,7 @@ The Rain and the Mountain
 
 [ Send this to Luis ]
 
-In saju Luis’s birth day is rain, the one who notices first. Dana’s is a mountain, still there when the plan falls apart. 1 in 50 pairs of birthdays gets these two.
+In saju, the Korean way of reading a birthday, Luis’s birth day is rain, the one who notices first. Dana’s is a mountain, still there when the plan falls apart. There are ten pictures, so 1 in 50 pairs of birthdays gets these two.
 
 ## A normal week
 
@@ -38,7 +38,7 @@ When to talk
 Not on the phone. Sunday at five, on a walk around the block.
 (Our rule: halfway between Luis’s best hours and Dana’s.)
 
-How you can tell
+How you can tell something is wrong
 If Luis asks, “Did you mean that?” call.
 No photo for two days? Ask Dana where the next trip goes.
 (Our rule: Mercury again, as with your phones.)
@@ -49,7 +49,7 @@ Dana tells good news twice: once to Luis, once to everybody else.
 (Why: in saju half of your birth day stands for the person closest to you. Dana’s half holds rain, and Luis is the Rain.)
 
 The last bus is gone, and Luis’s phone is at four percent. Dana already knows who to call.
-(Why: in saju Dana was born on a mountain and Rat day, the kind that doesn’t rattle.)
+(Why: in saju Dana was born on the day of a mountain and a Rat, the kind that doesn’t rattle.)
 
 ## One text to send
 
@@ -63,15 +63,15 @@ Fine for both
 Friday, January 22. Go back to the first place you ate together. Same table, if it’s free.
 Sunday, February 7. Lunch with Luis’s family. Dana gets the good chair.
 Wednesday, February 17. Open the mail you’ve both been stepping over.
-(Why: one is a Snake day, and the Snake is one of Luis’s helper animals. Another is a Fire day, and fire warms Dana’s mountain.)
+(Why: February 7 is a Snake day, and the Snake is one of Luis’s helper animals. February 17 is a Fire day, and fire warms Dana’s mountain.)
 
 Keep it light
 January 15 and 16. Let the small stuff go. The closet can wait.
-(Why: Friday’s Horse sits across from the Rat of Dana’s birth day, and Saturday’s Goat sits across from the Ox of Luis’s birth year.)
+(Why: Friday is a Horse day, the opposite of the Rat day Dana was born on. Saturday is a Goat day, the opposite of Luis’s birth year, the Ox.)
 
 Your month
-April 4 to May 4. Your easiest month of 2027. The taxes are due in it, so do them at one table.
-(Our rule: the letters of the month. The Dragon month presses on neither of you.)
+April 4 to May 4, 2027. Your easiest month of 2027. The taxes are due in it, so do them at one table.
+(Our rule: months have animals, too. The Dragon month presses on neither of you.)
 
 Add up every day the two of you have been alive. On Saturday, October 9, 2027, it passes 30,000. Order the cake.
 
@@ -85,8 +85,8 @@ Mars, the planet of temper, is in water signs for both.
 ## Messages and the link
 
 button: Send this to Luis
-message: This only had our birthdays and says you still have the first message I ever sent you. True?
-messageWithTicks: I ticked {n} of {m}. This only had our birthdays and says you still have the first message I ever sent you. True?
+message: This has never met us and says you still have the first message I ever sent you. True?
+messageWithTicks: I ticked {n} of {m}. This has never met us and says you still have the first message I ever sent you. True?
 argument: It says when I say, “Nothing’s wrong,” you hear, “You should know.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Dana made this from your two birthdays.

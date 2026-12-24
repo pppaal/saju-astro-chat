@@ -52,6 +52,9 @@ const FROM_SAJU: ReadonlySet<string> = new Set<SharedFact>([
 ])
 const FROM_BOTH: ReadonlySet<string> = new Set<SharedFact>(['same-date', 'same-birthday'])
 
+/** "The person closest to you" is a sentence about grown-ups. */
+const GROWN_UP: ReadonlySet<string> = new Set<SharedFact>(['in-each-seat', 'match-each-seat'])
+
 const EXACT = 0.5
 const MOST_WORDS_ON_PICTURE = 12
 const MOST_EXTRA_FACTS = 2
@@ -135,12 +138,13 @@ function whyMeeting(couple: Couple, fact: RareFact): { why: Why; short: Bi } {
   const row = (twin ? WHY_TWIN_MEETING : WHY_MEETING)[exact]
 
   const plainX = { ...holes, X: bi(PLANET_NAME[x]) }
-  const full = fill(SHORT_MEETING[kind], plainX)
+  const shortRow = SHORT_MEETING[exact === 'easyExact' ? 'easy' : exact]
+  const full = fill(shortRow, plainX)
   const fits = wordsIn(full.en) <= MOST_WORDS_ON_PICTURE
   const none = { en: '', ko: '' }
   return {
     why: reason(row, holes, 'sky', oddsOf(fact.id)),
-    short: fits ? full : fill(SHORT_MEETING[kind], { ...plainX, y: none }),
+    short: fits ? full : fill(shortRow, { ...plainX, y: none }),
   }
 }
 
@@ -167,6 +171,7 @@ function lineOf(couple: Couple, fact: RareFact, part: 'lead' | 'also'): Line {
 function factsInOrder(couple: Couple): RareFact[] {
   return rareFacts(...couple.people)
     .filter(({ id }) => couple.form !== 'friends' || !ROMANTIC.has(id))
+    .filter(({ id }) => couple.voice !== 'young' || !GROWN_UP.has(id))
     .filter((fact) => fitsDecides(couple, actorOfFact(fact)))
     .sort(
       (p, q) => percentOf(p.id) - percentOf(q.id) || p.off - q.off || placeOf(p.id) - placeOf(q.id)

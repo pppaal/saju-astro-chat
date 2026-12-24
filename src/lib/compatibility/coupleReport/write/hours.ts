@@ -59,15 +59,20 @@ function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
   }
   const why = reason(WHY_HOURS.two, holes, 'saju')
   const say = (row: Row, who: Who) => fill(row, hold(couple, { N: who }))
-  const lineOf = (who: Who): readonly [Row, number | 'young'] => {
-    const { lines, young } = HOURS[animals[who]]
-    return couple.minors[who] && young ? [young, 'young'] : pickRow(lines, couple.turn)
+  /** An adult and somebody under 18: nothing that sounds like the two are up at night together. */
+  const mixed = couple.minors[0] !== couple.minors[1]
+  const lineOf = (who: Who): readonly [Row, number | 'young' | 'child' | 'adult'] => {
+    const { lines, young, child, adult } = HOURS[animals[who]]
+    const minor = couple.minors[who]
+    if (mixed && minor && child) return [child, 'child']
+    if (mixed && !minor && adult) return [adult, 'adult']
+    return minor && young ? [young, 'young'] : pickRow(lines, couple.turn)
   }
 
   if (isFar(x, y)) {
     const late: Who = LATE.has(x) ? 0 : 1
     const [awake, i] = lineOf(late)
-    const place = couple.voice === 'married' ? 'home' : 'apart'
+    const place = mixed ? 'young' : couple.voice === 'married' ? 'home' : 'apart'
     const [asleep, j] = pickRow(ASLEEP[place], couple.turn)
     return {
       id: `week.clocks.${animals[late]}.${i}+asleep.${place}.${j}`,

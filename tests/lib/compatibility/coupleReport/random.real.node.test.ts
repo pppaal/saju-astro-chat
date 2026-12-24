@@ -125,6 +125,23 @@ describeRealEphemeris('five hundred reports', () => {
     expect(everywhere(({ input, report }) => notTrueAllDay(input, report), open)).toEqual([])
   })
 
+  it('never name a month without its year, nor the same reason twice for the light days', () => {
+    expect(
+      everywhere(({ dates }) =>
+        (dates.months?.items ?? []).flatMap(({ label: { en, ko } }) =>
+          /202\d/.test(en) && /202\d년/.test(ko) ? [] : [en]
+        )
+      )
+    ).toEqual([])
+    const easy = made.flatMap(({ dates }) => dates.easy?.why.text.en ?? [])
+    expect(easy.length).toBeGreaterThan(100)
+    // "Sunday is an Ox day ..., and Sunday is an Ox day ..." was one of them.
+    const twice = easy.filter((text) =>
+      /\b(\w+day) is .*\b\1 is |(hard on [^.]+)\. .*\2/.test(text)
+    )
+    expect(twice).toEqual([])
+  })
+
   it('read the same, whoever of the two fills in the form', async () => {
     const story = ({ lead, pairName, alsoRare, week, argument, gives, notes }: CoupleReport) =>
       JSON.stringify([lead, pairName, alsoRare, week, argument, gives, notes])

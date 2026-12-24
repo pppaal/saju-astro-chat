@@ -14,12 +14,15 @@ export const WEEK_TITLE: Readonly<Record<Exclude<WeekTopic, 'clocks'>, Row>> = {
 }
 
 export const ARGUMENT_TITLE = {
-  dating: ['Your first real argument', '두 분의 첫 말다툼'],
+  dating: ['When you two argue', '두 분이 다툴 때'],
   married: ['The argument you keep having', '늘 하는 그 말다툼'],
   friends: ['How you two argue', '두 분이 다투는 방식'],
 } as const satisfies Record<string, Row>
 
-export const TELLS_TITLE: Row = ['How you can tell', '이렇게 알아채요']
+export const TELLS_TITLE: Row = [
+  'How you can tell something is wrong',
+  '뭔가 있을 때 이렇게 알아채요',
+]
 
 /** Two people with one trigger each, and one trigger they share. {a} and {b} are the scenes. */
 export const STARTS = {
@@ -91,8 +94,8 @@ export const OUR_RULES = {
     '기운 나는 시간: 태어난 날의 동물에게 주어진 두 시간이에요.',
   ],
   start: [
-    'Who goes first: Mars in a fire or air sign, and a big picture (tree, sun, mountain, steel or river).',
-    '누가 먼저 나서나: 화성이 불이나 공기 별자리에 있는지, 그림이 큰지(큰 나무, 해, 산, 쇠, 강) 봐요.',
+    'Who goes first: Mars in a quick sign (fire or air), and a big picture (tree, sun, mountain, steel or river).',
+    '누가 먼저 나서나: 화성이 빠른 별자리(불이나 공기)에 있는지, 그림이 큰지(큰 나무, 해, 산, 쇠, 강) 봐요.',
   ],
   money: [
     'Money: steady money and quick money are old stars of saju. The habits we read from them are ours.',
@@ -148,17 +151,22 @@ export const DAY_NOTE = {
 
 /* --------------------------------------------------------- what gets sent -- */
 
-/** {O} gets it. {you} is a row of the tables in the second person. */
+/** {O} gets it. {you} is a row of the tables in the second person. True whatever somebody typed. */
 export const SEND = {
   button: ['Send this to {O}', '{O}에게 보내기'],
   message: [
-    'This only had our birthdays and says you {you}. True?',
-    '우리 생일만 넣었는데, 네가 {you}. 맞아?',
+    'This has never met us and says you {you}. True?',
+    '우리를 만난 적도 없는데, 네가 {you}. 맞아?',
   ],
   /** Mercury changed signs on that birthday, so there is no line about the phone. */
+  messageArgument: [
+    'This has never met us and says when I say, “{s}” you hear, “{h}” True?',
+    '우리를 만난 적도 없는데, 내가 “{s}” 하면 너한테는 “{h}”로 들린대. 맞아?',
+  ],
+  /** Mars did, too. */
   messagePicture: [
-    'This only had our birthdays and says you’re {you}. True?',
-    '우리 생일만 넣었는데, 사주에서 너는 {you|이래}. 맞아?',
+    'This has never met us and says you’re {you}. True?',
+    '우리를 만난 적도 없는데, 너는 {you}. 맞아?',
   ],
   ticks: ['I ticked {n} of {m}.', '{m}개 중에 {n}개가 맞더라.'],
   argument: [

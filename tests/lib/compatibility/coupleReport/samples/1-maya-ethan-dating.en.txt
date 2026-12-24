@@ -5,7 +5,7 @@ The Flower and the Mountain
 
 [ Send this to Ethan ]
 
-In saju Ethan’s birth day is a flower, the kind that comes up through the sidewalk. Maya’s is a mountain, still there when the plan falls apart. 1 in 50 pairs of birthdays gets these two.
+In saju, the Korean way of reading a birthday, Ethan’s birth day is a flower, the kind that comes up through the sidewalk. Maya’s is a mountain, still there when the plan falls apart. There are ten pictures, so 1 in 50 pairs of birthdays gets these two.
 
 ## A normal week
 
@@ -21,7 +21,7 @@ Your mornings. Maya does at eight what others do after lunch. Ask Ethan at ten a
 Your money. Ethan saves for months and then buys the good one. Maya has the spreadsheet. It has tabs.
 (Our rule: saju finds both steady and quick money in Ethan’s chart and only steady money in Maya’s.)
 
-## Your first real argument
+## When you two argue
 
 It starts when Maya plans Sunday without Ethan, or when Maya gets a flat “sure” from Ethan.
 (Our rule: how you argue, read from Mars, the planet of temper, in Libra for Ethan and in Cancer for Maya.)
@@ -38,7 +38,7 @@ When to talk
 Not at midnight. Saturday at nine, once the coffee is poured.
 (Our rule: halfway between Ethan’s best hours and Maya’s.)
 
-How you can tell
+How you can tell something is wrong
 If Ethan writes, “You decide,” call.
 If Maya lets you finish typing, ask what’s wrong.
 (Our rule: Mercury again, as with your phones.)
@@ -66,11 +66,11 @@ Saturday, January 23. Brunch with the friends who always ask about you two.
 
 Keep it light
 January 30 and 31. Takeout and a movie. The errands can wait.
-(Why: Sunday’s Metal is hard on Ethan’s flower, and Sunday’s Dog sits across from the Dragon of Maya’s birth day.)
+(Why: Sunday is a Dog day, the opposite of the Dragon day Maya was born on. It’s also a Metal day, hard on Ethan’s flower.)
 
 Your month
-June 5 to July 6. Your easiest month of 2027. Put the trip here.
-(Our rule: the letters of the month. The Horse month helps Ethan and presses on neither of you.)
+June 5 to July 6, 2027. Your easiest month of 2027. Put the trip here.
+(Our rule: months have animals, too. The Horse month helps Ethan and presses on neither of you.)
 
 ## The picture
 
@@ -82,8 +82,8 @@ Maya’s Sun lines up with Ethan’s Venus, the planet of attraction.
 ## Messages and the link
 
 button: Send this to Ethan
-message: This only had our birthdays and says you ask me where I want to eat and already have two places in mind. True?
-messageWithTicks: I ticked {n} of {m}. This only had our birthdays and says you ask me where I want to eat and already have two places in mind. True?
+message: This has never met us and says you ask me where I want to eat and already have two places in mind. True?
+messageWithTicks: I ticked {n} of {m}. This has never met us and says you ask me where I want to eat and already have two places in mind. True?
 argument: It says when I say, “Really, it’s fine,” you hear, “Guess what you did.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Maya made this from your two birthdays.

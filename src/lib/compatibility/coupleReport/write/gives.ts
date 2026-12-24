@@ -3,7 +3,7 @@ import { givesOf, type Give } from '../facts/gives'
 import { ANIMAL_NAME, ELEMENT_NAME, PICTURE_NAME, type SajuElement } from '../facts/letters'
 import type { RareFact } from '../facts/rare'
 import type { Planet, SkyElement } from '../facts/sky'
-import { bi, fill, type Holes, type Row } from '../text/fill'
+import { bi, fill, withArticle, type Holes, type Row } from '../text/fill'
 import {
   GIVE_BY_LACK,
   GIVE_BY_MEETING,
@@ -15,7 +15,7 @@ import {
 } from '../text/gives'
 import { DAY_KIND, GIVE_BY_DAY, GIVE_BY_DAY_BESIDE, type DayKind } from '../text/giveDays'
 import { PICTURE_THING } from '../text/pictures'
-import { PICTURE_DAY, WHY_GIVES, WHY_MEETING } from '../text/why'
+import { WHY_GIVES, WHY_MEETING } from '../text/why'
 import { PLANET_GLOSS, PLANET_NAME, SKY_ELEMENT } from '../text/words'
 import type { Line, Who, Why } from '../types'
 import { actorOfFact, againstOthers, fitsDecides } from './acts'
@@ -129,7 +129,8 @@ function whyGives(couple: Couple, give: Give, giver: Who): Why {
       return reason(WHY_GIVES.helpful, { ...names, E: ELEMENT_NAME[give.element] }, 'saju')
     case 'day': {
       const [kind] = GIVE_BY_DAY[give.day]
-      const holes = { P: bi(PICTURE_DAY[me.picture]), X: ANIMAL_NAME[me.animal] }
+      const { en, ko } = ANIMAL_NAME[me.animal]
+      const holes = { P: bi(PICTURE_THING[me.picture]), X: withArticle({ en, ko }) }
       return reason(WHY_GIVES.day, { ...names, ...holes, k: bi(DAY_KIND[kind]) }, 'saju')
     }
   }
@@ -150,6 +151,8 @@ export function writeGives(couple: Couple, opening: Opening): Gives {
     const candidates = givesOf(couple.people[giver], couple.people[otherOf(giver)])
     for (const give of candidates) {
       if (wasSaid(give, giver, opening.facts)) continue
+      /** "The person closest to you" is a sentence about grown-ups. */
+      if (couple.voice === 'young' && give.kind === 'seat') continue
       const scenes = scenesOf(give)
       for (let step = 0; step < scenes.length; step += 1) {
         /** A day has its own order: the second scene is only for when the first one doesn't fit. */

@@ -40,6 +40,12 @@ export function monthName(date: IsoDate): Bi {
   return { en: MONTHS[month - 1], ko: `${month}월` }
 }
 
+/** "January 15" */
+export function monthDay(date: IsoDate): Bi {
+  const { month, day } = partsOf(date)
+  return { en: `${MONTHS[month - 1]} ${day}`, ko: `${month}월 ${day}일` }
+}
+
 /** "Friday, January 15" */
 export function dayLabel(date: IsoDate): Bi {
   const { month, day } = partsOf(date)
@@ -70,4 +76,18 @@ export function spanLabel(from: IsoDate, to: IsoDate): Bi {
   return plusDays(from, 1) === to
     ? { en: `${start.en} and ${end.en}`, ko: `${start.ko}과 ${end.ko}` }
     : { en: `${start.en} to ${end.en}`, ko: `${start.ko}부터 ${end.ko}까지` }
+}
+
+/** "June 5 to July 6, 2027", "December 7, 2027 to January 4, 2028" */
+export function yearSpanLabel(from: IsoDate, to: IsoDate): Bi {
+  const [first, last] = [partsOf(from).year, partsOf(to).year]
+  if (first === last) {
+    const { en, ko } = spanLabel(from, to)
+    return { en: `${en}, ${first}`, ko: `${first}년 ${ko}` }
+  }
+  const [a, b] = [monthDay(from), monthDay(to)]
+  return {
+    en: `${a.en}, ${first} to ${b.en}, ${last}`,
+    ko: `${first}년 ${a.ko}부터 ${last}년 ${b.ko}까지`,
+  }
 }

@@ -415,7 +415,10 @@ export const CRUSH = {
     '저희 규칙: 날짜가 들어간 짧은 질문, 싫다고 해도 괜찮은 질문이에요.',
   ],
   shortWhy: ['Mercury in {S}, {g}.', '연락의 별 수성이 {g} {S}에 있어요.'],
-  shortWhyPicture: ['In saju that birth day is {P}.', '사주에서 태어난 날의 그림이 {P|이에요}.'],
+  shortWhyPicture: [
+    'In Korean birthday reading that’s {P}.',
+    '사주에서 태어난 날의 그림이 {P|이에요}.',
+  ],
   button: ['Ask a friend first', '친구에게 먼저 물어보기'],
   message: ['It says I should {f}. Should I?', '{f}. 나 그렇게 할까?'],
   reply: ['I read it. Call me, we have to talk about {P}.', '읽었어. 전화해, {P} 님 얘기 좀 하자.'],

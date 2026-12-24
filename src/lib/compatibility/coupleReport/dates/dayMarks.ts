@@ -47,6 +47,9 @@ export const monthsBetween = (from: IsoDate, to: IsoDate): string[] => {
   }
 }
 
+/** Everything here is pure arithmetic. In between, the server answers whoever else is waiting. */
+const letOthersThrough = () => new Promise<void>((resolve) => setImmediate(resolve))
+
 async function marksAs(
   gender: 'female' | 'male',
   person: PersonFacts,
@@ -67,11 +70,13 @@ async function marksAs(
   const cellLocation = cellLocationFor(person.zone, options.timeZone)
   const marks: Marks = new Map()
   for (const month of months) {
+    await letOthersThrough()
     const cells = await buildCalendar(
       natal,
       { start: `${month}-01`, end: lastDayOf(month), granularity: 'day' },
       { includeEvidence: false, ...(cellLocation ? { cellLocation } : {}) }
     )
+    await letOthersThrough()
     const { daily } = deriveLayeredScores(cells)
     for (const cell of cells) {
       const date = cell.datetime.slice(0, 10)

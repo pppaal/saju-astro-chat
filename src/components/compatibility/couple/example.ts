@@ -43,8 +43,8 @@ export const EXAMPLE: {
     },
     why: {
       text: {
-        en: 'Why: Maya’s Sun sits right on Ethan’s Venus, the planet of attraction.',
-        ko: '근거: 마야 님의 태양과 이선 님의 금성(끌리는 마음의 별)이 같은 자리에 있어요.',
+        en: 'Why: Maya’s Sun sits close to Ethan’s Venus, the planet of attraction.',
+        ko: '근거: 마야 님의 태양과 이선 님의 금성(끌리는 마음의 별)이 가까이 있어요.',
       },
       from: 'sky',
       ours: false,

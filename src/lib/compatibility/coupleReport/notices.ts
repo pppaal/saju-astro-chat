@@ -10,13 +10,13 @@ import type { Bi } from './types'
 export const COUPLE_NOTICES = {
   /** Form, under the headline. */
   formLine: {
-    en: 'Two birth dates, read by Korean saju and Western astrology: how the two of you fit, with the reasons.',
+    en: 'Two birth dates, read the Korean way (saju) and by Western astrology: how the two of you fit, with the reasons.',
     ko: '생일 두 개를 사주와 서양 점성술로 읽어요. 두 분이 어떻게 맞는지, 이유와 함께요.',
   },
   /** Form. The only place that talks about a score. */
   noScore: {
-    en: 'There’s no score here. Two birthdays can’t tell you if you belong together. They can tell you who picks the restaurant.',
-    ko: '여기에는 점수가 없어요. 생일 두 개로 둘이 맞는 사람인지는 알 수 없어요. 식당을 누가 고르는지는 알 수 있어요.',
+    en: 'There’s no score here. Two birthdays can’t tell you if you belong together. They can tell you who really decides.',
+    ko: '여기에는 점수가 없어요. 생일 두 개로 둘이 맞는 사람인지는 알 수 없어요. 둘 중에 누가 정하는지는 알 수 있어요.',
   },
   /** Form, under the button. */
   notKept: {
@@ -30,18 +30,35 @@ export const COUPLE_NOTICES = {
   },
   /** Report, above the first row. */
   tap: {
-    en: 'All we had was two birthdays. Tap what it got right.',
-    ko: '저희가 아는 건 생일 두 개뿐이에요. 맞은 걸 눌러 보세요.',
+    en: 'We’ve never met you two. Tap what it got right.',
+    ko: '저희는 두 분을 만난 적이 없어요. 맞은 걸 눌러 보세요.',
   },
-  /** Right under every button that makes a link to a report. */
+  /** Right under the first button that makes a link to a report. Only names somebody typed go along. */
   link: {
     en: 'Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.',
     ko: '링크가 있는 사람은 누구나 90일 동안 두 분의 이름과 이 글을 읽을 수 있어요. 생일은 보여 주지 않지만, 점성술을 잘 아는 사람은 이 글에서 생일을 알아낼 수 있어요.',
+  },
+  linkOneName: {
+    en: 'Anyone with the link can read this for 90 days: the name you typed and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.',
+    ko: '링크가 있는 사람은 누구나 90일 동안 적어 주신 이름과 이 글을 읽을 수 있어요. 생일은 보여 주지 않지만, 점성술을 잘 아는 사람은 이 글에서 생일을 알아낼 수 있어요.',
+  },
+  linkNoName: {
+    en: 'Anyone with the link can read this for 90 days. We don’t show your birthdays, but somebody who knows astrology could work them out.',
+    ko: '링크가 있는 사람은 누구나 90일 동안 이 글을 읽을 수 있어요. 생일은 보여 주지 않지만, 점성술을 잘 아는 사람은 이 글에서 생일을 알아낼 수 있어요.',
   },
   /** The same for a crush: only the visitor's name is in that link. */
   linkCrush: {
     en: 'Anyone with the link can read this for 90 days: your first name and the text. The other name stays out of it.',
     ko: '링크가 있는 사람은 누구나 90일 동안 내 이름과 이 글을 읽을 수 있어요. 상대 이름은 들어가지 않아요.',
+  },
+  linkCrushNoName: {
+    en: 'Anyone with the link can read this for 90 days. No name is in it.',
+    ko: '링크가 있는 사람은 누구나 90일 동안 이 글을 읽을 수 있어요. 이름은 들어가지 않아요.',
+  },
+  /** Under the other buttons of the same page, after one of the sentences above. */
+  linkAgain: {
+    en: 'Anyone with the link can read it for 90 days.',
+    ko: '링크가 있는 사람은 누구나 90일 동안 읽을 수 있어요.',
   },
   /** Invite window, right above "Make the link". Pressing the button is the yes. */
   invite: {

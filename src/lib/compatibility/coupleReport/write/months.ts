@@ -1,5 +1,5 @@
 /** The easiest month of the year for two, and at most one slow one before it. */
-import { monthName, spanLabel } from '../dates/labels'
+import { monthName, yearSpanLabel } from '../dates/labels'
 import type { MonthForTwo, PickedMonths } from '../dates/pickMonths'
 import { ANIMAL_NAME, ANIMAL_OF_BRANCH } from '../facts/letters'
 import {
@@ -19,7 +19,8 @@ const animalOf = ({ branch }: MonthForTwo) => ({ X: ANIMAL_NAME[ANIMAL_OF_BRANCH
 const itemOf = ({ from, to }: MonthForTwo, text: Bi): DateItem => ({
   from,
   to,
-  label: spanLabel(from, to),
+  /** The month is often a year away, and the days above it are next week. */
+  label: yearSpanLabel(from, to),
   text,
 })
 

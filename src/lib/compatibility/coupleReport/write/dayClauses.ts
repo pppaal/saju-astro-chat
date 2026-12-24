@@ -14,8 +14,15 @@ import {
   holds,
 } from '../facts/letters'
 import { yearIsSure } from '../facts/person'
-import { FEEDS_PICTURE, PICTURE_OF, TIE_CLAUSE, WHY_EASY } from '../text/dates'
-import { bi, fill, fillPart, type Row } from '../text/fill'
+import {
+  FEEDS_PICTURE,
+  HARD_DAY,
+  HARD_ON,
+  PICTURE_OF,
+  TIE_CLAUSE,
+  type HardKind,
+} from '../text/dates'
+import { bi, fill, fillPart, withArticle, type Row } from '../text/fill'
 import { PICTURE_DAY } from '../text/why'
 import type { Bi, Who } from '../types'
 import { hold, type Couple } from './couple'
@@ -30,7 +37,10 @@ export interface DayClause {
 }
 
 const BOTH = [0, 1] as const
-const capital = ({ en, ko }: Bi): Bi => ({ en: en.charAt(0).toUpperCase() + en.slice(1), ko })
+export const capital = ({ en, ko }: Bi): Bi => ({
+  en: en.charAt(0).toUpperCase() + en.slice(1),
+  ko,
+})
 
 /** "Ethan's flower", or only "the Flower" for somebody without a name. */
 function pictureOf(couple: Couple, who: Who): Bi {
@@ -72,39 +82,64 @@ export function kindClauses(couple: Couple, day: DayLetters): DayClause[] {
 }
 
 export interface HardClause {
-  who: Who
+  kind: HardKind
   day: DayLetters
+  /** One entry, or both when the day is hard on the two in the same way. */
+  who: readonly Who[]
   strength: number
-  /** Korean needs another ending in the middle of a sentence than at its end. */
-  middle: Bi
-  end: Bi
+  /** "Sunday is an Ox day, the opposite of the Goat day Ethan was born on" */
+  text: Bi
+  /** The same when the reason named this day already: "It’s also a Metal day, hard on ...". */
+  also: Bi
+  /** "hard on Ethan's flower", for an element. Two days in a row can have it in common. */
+  rest: Bi | null
 }
+
+const HARD: ReadonlyArray<{ kind: HardKind; strength: number }> = [
+  { kind: 'day', strength: 5 },
+  { kind: 'element', strength: 3 },
+  { kind: 'year', strength: 2 },
+]
 
 /** What makes a day a heavier one. Told by its name, "Saturday", never as a warning. */
 export function hardClauses(couple: Couple, day: DayLetters): HardClause[] {
   const D = weekdayName(day.date)
-  const X = ANIMAL_NAME[day.animal]
-  return BOTH.flatMap((who): HardClause[] => {
-    const person = couple.people[who]
-    const N = hold(couple, { N: who })
-    const both = (row: 'hard' | 'acrossDay' | 'acrossYear', holes: Record<string, Bi>) => ({
-      middle: fill(WHY_EASY[row], { ...N, D, ...holes }),
-      end: fill(WHY_EASY[`${row}End`], { ...N, D, ...holes }),
-    })
-    const clauses: HardClause[] = []
-    if (animalTie(day.branch, person.day.branch) === 'across') {
-      const holes = { X, Y: ANIMAL_NAME[person.animal] }
-      clauses.push({ who, day, strength: 5, ...both('acrossDay', holes) })
+  const isHard: Record<HardKind, (who: Who) => boolean> = {
+    day: (who) => animalTie(day.branch, couple.people[who].day.branch) === 'across',
+    element: (who) => holds(day.element, elementOfStem(couple.people[who].day.stem)),
+    year: (who) =>
+      yearIsSure(couple.people[who]) &&
+      animalTie(day.branch, couple.people[who].year.branch) === 'across',
+  }
+  return HARD.flatMap(({ kind, strength }) => {
+    const hit = BOTH.filter((who) => isHard[kind](who))
+    if (!hit.length) return []
+    const Z = kind === 'element' ? capital(ELEMENT_NAME[day.element]) : ANIMAL_NAME[day.animal]
+    const [who] = hit
+    const both = hit.length > 1
+    const r = both
+      ? fill(HARD_ON.both, { W: pictureOf(couple, 0), V: pictureOf(couple, 1) })
+      : fill(HARD_ON.one, { W: pictureOf(couple, who) })
+    const holes = {
+      ...hold(couple, { N: who }),
+      D,
+      X: withArticle(Z),
+      Z,
+      Y: ANIMAL_NAME[couple.people[who][kind === 'year' ? 'yearAnimal' : 'animal']],
+      r,
     }
-    if (holds(day.element, elementOfStem(person.day.stem))) {
-      const holes = { E: capital(ELEMENT_NAME[day.element]), W: pictureOf(couple, who) }
-      clauses.push({ who, day, strength: 3, ...both('hard', holes) })
+    const rows = HARD_DAY[kind]
+    const clause: HardClause = {
+      kind,
+      day,
+      who: hit,
+      /** Both at once says more than two sentences about one of them each. */
+      strength: strength + (both ? 4 : 0),
+      text: fill(both ? rows.both : rows.one, holes),
+      also: fill(rows.also, holes),
+      rest: kind === 'element' ? r : null,
     }
-    if (yearIsSure(person) && animalTie(day.branch, person.year.branch) === 'across') {
-      const holes = { X, Y: ANIMAL_NAME[person.yearAnimal] }
-      clauses.push({ who, day, strength: 2, ...both('acrossYear', holes) })
-    }
-    return clauses
+    return [clause]
   })
 }
 

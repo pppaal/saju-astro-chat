@@ -4,6 +4,7 @@ import { writeArgument } from './argue'
 import { writeBasis } from './basis'
 import type { Couple } from './couple'
 import { writeCrush } from './crush'
+import { explainSaju } from './explain'
 import { writeGives } from './gives'
 import { writeOpening } from './lead'
 import { writeNotes } from './notes'
@@ -11,8 +12,10 @@ import { viewOf, writePairName } from './pairName'
 import { writeAsk, writeMessages, writePicture } from './share'
 import { writeWeek } from './week'
 
-export function writeReport(couple: Couple): CoupleReport {
-  if (couple.form === 'crush') return writeCrush(couple)
+export const writeReport = (couple: Couple): CoupleReport =>
+  explainSaju(couple.form === 'crush' ? writeCrush(couple) : writeForTwo(couple))
+
+function writeForTwo(couple: Couple): CoupleReport {
   const opening = writeOpening(couple)
   const gives = writeGives(couple, opening)
   const { rows: week } = writeWeek(couple, opening, gives)

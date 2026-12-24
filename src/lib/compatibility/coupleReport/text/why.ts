@@ -2,8 +2,8 @@
  * The small line under every sentence. "Why:" when an old book says so, "Our rule:" when the reading
  * is ours; fill() copies that into the report. At most 25 English words, hours a little more.
  *
- * Planets that stand 60 or 120 degrees apart "line up with" each other. Only planets at the same
- * place "sit right on" each other.
+ * Planets that stand 60 or 120 degrees apart "line up with" each other. Up to three degrees apart
+ * they "sit close to" each other, and only within half a degree they "sit right on" each other.
  */
 import type { SajuElement } from '../facts/letters'
 import type { MoneyType } from '../facts/habits'
@@ -11,7 +11,11 @@ import type { SharedFact } from '../facts/rare'
 import type { DayPicture } from '../types'
 import type { Row } from './fill'
 
-/** Under the headline. `short` is for the picture: at most 12 words, no number, no "Why:". */
+/**
+ * Under the headline. `short` is for the picture: at most 12 words, no number, no "Why:". The
+ * picture travels alone, so it never says "saju". The first reason of a report that does gets the
+ * plain words from write/explain.ts.
+ */
 export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> = {
   'same-date': {
     why: [
@@ -53,7 +57,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: 사주에서 두 분의 태어난 날은 글자 두 개가 똑같아요.',
     ],
     short: [
-      'In saju both birth days carry the same two letters.',
+      'In Korean birthday reading both days carry the same two letters.',
       '사주에서 태어난 날의 두 글자가 똑같아요.',
     ],
   },
@@ -63,7 +67,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: 사주에서 태어난 날은 글자가 둘이에요. 두 분은 위아래 글자가 다 짝이에요.',
     ],
     short: [
-      'In saju the two birth days match twice, above and below.',
+      'In Korean birthday reading these days match twice, above and below.',
       '사주에서 태어난 날이 위아래로 다 짝이에요.',
     ],
   },
@@ -73,7 +77,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: 사주에서 태어난 날은 글자가 둘이에요. 두 분은 윗글자끼리 밀고, 아랫글자끼리 끌어당겨요.',
     ],
     short: [
-      'In saju one pair of letters pushes, the other one pulls.',
+      'In Korean birthday reading one pair of letters pushes, one pulls.',
       '사주에서 윗글자끼리 밀고, 아랫글자끼리 끌어당겨요.',
     ],
   },
@@ -83,7 +87,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: 사주에서 태어난 날의 절반은 가장 가까운 사람의 자리예요. 두 분 다 그 자리에 서로의 글자가 있어요.',
     ],
     short: [
-      'In saju each one stands in the other one’s closest place.',
+      'In Korean birthday reading each stands in the other’s closest place.',
       '사주에서 서로의 가장 가까운 자리에 있어요.',
     ],
   },
@@ -93,7 +97,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: 사주에서 태어난 날의 절반은 가장 가까운 사람의 자리예요. 두 분 다 그 자리가 서로의 글자와 짝이에요.',
     ],
     short: [
-      'In saju each one matches the other one’s closest place.',
+      'In Korean birthday reading each matches the other’s closest place.',
       '사주에서 서로의 가장 가까운 자리와 짝이에요.',
     ],
   },
@@ -103,7 +107,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: 사주에는 나를 돕는 동물이 있어요. 두 분은 서로를 돕는 동물의 날에 태어났어요.',
     ],
     short: [
-      'In saju each one brings the animal that helps the other.',
+      'In Korean birthday reading each brings the animal that helps the other.',
       '사주에서 서로를 돕는 동물의 날에 태어났어요.',
     ],
   },
@@ -113,7 +117,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: 사주에는 사람마다 가장 도움이 되는 기운이 있어요. 두 분은 서로에게 그 기운이 넉넉해요.',
     ],
     short: [
-      'In saju each one has plenty of what helps the other.',
+      'In Korean birthday reading each has plenty of what helps the other.',
       '사주에서 서로에게 도움이 되는 기운이 넉넉해요.',
     ],
   },
@@ -123,7 +127,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: 사주에는 사람마다 가장 도움이 되는 기운이 있어요. 두 분은 서로에게 그 기운의 날에 태어났어요.',
     ],
     short: [
-      'In saju each one’s birth day helps the other one most.',
+      'In Korean birthday reading each one’s day helps the other most.',
       '사주에서 서로에게 가장 도움이 되는 날에 태어났어요.',
     ],
   },
@@ -133,7 +137,7 @@ export const WHY_SHARED: Readonly<Record<SharedFact, { why: Row; short: Row }>> 
       '근거: 사주는 글자를 다섯 기운으로 나눠요. 두 분은 서로에게 하나도 없는 기운을 넉넉히 갖고 있어요.',
     ],
     short: [
-      'In saju each one has the element the other one lacks.',
+      'In Korean birthday reading each has the element the other lacks.',
       '사주에서 서로에게 없는 기운을 갖고 있어요.',
     ],
   },
@@ -233,8 +237,8 @@ export const WHY_MEETING = {
     '근거: {A}의 {X}{x}과 {B}의 {Y}{y}이 거의 정확하게 좋은 각도로 이어져요.',
   ],
   same: [
-    'Why: {A}’s {X}{x} sits right on {B}’s {Y}{y}.',
-    '근거: {A}의 {X}{x}과 {B}의 {Y}{y}이 같은 자리에 있어요.',
+    'Why: {A}’s {X}{x} sits close to {B}’s {Y}{y}.',
+    '근거: {A}의 {X}{x}과 {B}의 {Y}{y}이 가까이 있어요.',
   ],
   sameExact: [
     'Why: {A}’s {X}{x} sits right on {B}’s {Y}{y}, almost to the exact degree.',
@@ -249,7 +253,7 @@ export const WHY_TWIN_MEETING = {
     'Why: {X}{y}. {A}’s lines up with {B}’s, almost to the exact degree.',
     '근거: 두 분의 {X}{y}이 거의 정확하게 좋은 각도로 이어져요.',
   ],
-  same: ['Why: {X}{y}. {A}’s sits right on {B}’s.', '근거: 두 분의 {X}{y}이 같은 자리에 있어요.'],
+  same: ['Why: {X}{y}. {A}’s sits close to {B}’s.', '근거: 두 분의 {X}{y}이 가까이 있어요.'],
   sameExact: [
     'Why: {X}{y}. {A}’s sits right on {B}’s, almost to the exact degree.',
     '근거: 두 분의 {X}{y}이 거의 정확하게 같은 자리에 있어요.',
@@ -262,7 +266,11 @@ export const SHORT_MEETING = {
     '{A}’s {X} lines up with {B}’s {Y}{y}.',
     '{A}의 {X}과 {B}의 {Y}{y}이 좋은 각도로 이어져요.',
   ],
-  same: ['{A}’s {X} sits right on {B}’s {Y}{y}.', '{A}의 {X}과 {B}의 {Y}{y}이 같은 자리에 있어요.'],
+  same: ['{A}’s {X} sits close to {B}’s {Y}{y}.', '{A}의 {X}과 {B}의 {Y}{y}이 가까이 있어요.'],
+  sameExact: [
+    '{A}’s {X} sits right on {B}’s {Y}{y}.',
+    '{A}의 {X}과 {B}의 {Y}{y}이 같은 자리에 있어요.',
+  ],
 } as const satisfies Record<string, Row>
 
 /** Only for "Married", when both argue the same way. {E} is fire, earth, air or water. */
@@ -312,7 +320,7 @@ export const WHY_DECIDES = {
     '근거: 두 분의 그림({P}, {Q})은 사주에서 서로 미는 글자예요.',
   ],
   family: [
-    'Why: {A}’s birth day and {B}’s are both {E} in saju, one big, one small.',
+    'Why: in saju both your birth days are {E}, one big, one small.',
     '근거: 사주에서 두 분의 태어난 날은 둘 다 {E|이에요}. 하나는 크고 하나는 작아요.',
   ],
   same: [
@@ -323,19 +331,22 @@ export const WHY_DECIDES = {
 
 export const SHORT_DECIDES = {
   oneWay: [
-    'In saju {G}’s birth day is {E}, {R}’s is {F}.',
+    'In Korean birthday reading {G} is {E}, {R} is {F}.',
     '사주에서 {G}은 {E}, {R}은 {F|이에요}.',
   ],
   match: [
-    'In saju these two are one of the five classic matches.',
+    'In Korean birthday reading this is one of five classic matches.',
     '사주에서 말하는 다섯 짝 가운데 하나예요.',
   ],
-  push: ['In saju these two push each other.', '사주에서 서로 미는 글자예요.'],
+  push: ['In Korean birthday reading these two push each other.', '사주에서 서로 미는 글자예요.'],
   family: [
-    'In saju both birth days are {E}, one big, one small.',
+    'In Korean birthday reading both are {E}, one big, one small.',
     '사주에서 둘 다 {E|이에요}. 하나는 크고 하나는 작아요.',
   ],
-  same: ['In saju both were born on a {P} day.', '사주에서 둘 다 {P}의 날에 태어났어요.'],
+  same: [
+    'In Korean birthday reading both were born on a {P} day.',
+    '사주에서 둘 다 {P}의 날에 태어났어요.',
+  ],
 } as const satisfies Record<string, Row>
 
 /** "on a tree day" */
@@ -398,8 +409,8 @@ export const WHY_HOURS = {
 } as const satisfies Record<string, Row>
 
 const GO_FIRST: Row = [
-  'Our rule: Mars in a fire or air sign goes first, and so does a big picture like a tree.',
-  '저희 규칙: 화성이 불이나 공기 별자리에 있고 태어난 날의 그림이 크면 먼저 나서요.',
+  'Our rule: a quick Mars, the planet of temper, goes first, and so does a big picture like a tree.',
+  '저희 규칙: 욱하는 마음의 별 화성이 빠른 별자리에 있고 태어난 날의 그림이 크면 먼저 나서요.',
 ]
 const goFirst = (en: string, ko: string): Row => [`${GO_FIRST[0]} ${en}`, `${GO_FIRST[1]} ${ko}`]
 
@@ -561,7 +572,7 @@ export const WHY_GIVES = {
     '근거: 사주에서 {B}에게 가장 도움이 되는 기운은 {E|이고}, {A}은 바로 그 기운의 날에 태어났어요.',
   ],
   day: [
-    'Why: in saju {A} was born on a {P} and {X} day, {k}.',
+    'Why: in saju {A} was born on the day of {P} and {X}, {k}.',
     '근거: 사주에서 {A}의 태어난 날은 {P|과} {X}의 날, {k}이에요.',
   ],
   sameDay: ['Why: the same day in saju, for both of you.', '근거: 사주에서 두 분은 같은 날이에요.'],

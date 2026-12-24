@@ -72,6 +72,12 @@ export const joined = (...parts: Bi[]): Bi => ({
 /** A table word as a hole value. */
 export const bi = ([en, ko]: Row): Bi => ({ en, ko })
 
+/** "a Rabbit", "an Ox". */
+export const withArticle = ({ en, ko }: Bi): Bi => ({
+  en: `${/^[AEIO]/.test(en) ? 'an' : 'a'} ${en}`,
+  ko,
+})
+
 /** The same row for everybody who has it, or another one of the list by the birthdays. */
 export const pickRow = <T>(rows: readonly T[], turn: number): [row: T, index: number] => {
   const index = turn % rows.length

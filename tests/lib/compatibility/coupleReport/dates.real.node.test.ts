@@ -92,6 +92,17 @@ describeRealEphemeris('the marks of a day', () => {
   )
 })
 
+describeRealEphemeris('working out the marks', () => {
+  it('lets everybody else on the server through again and again', async () => {
+    let turns = 0
+    const others = setInterval(() => (turns += 1), 1)
+    await markDays(read(MAYA), { from: '2027-03-05', to: '2027-05-05', ...OPTIONS })
+    clearInterval(others)
+    // Two breaths a month. In one piece this would stay at nought until the end.
+    expect(turns).toBeGreaterThanOrEqual(4)
+  }, 180_000)
+})
+
 /** Made-up marks for eight weeks. */
 function marks(next: () => number): DaysOf {
   const days = new Map<string, DayFor>()

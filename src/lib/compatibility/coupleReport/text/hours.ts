@@ -11,6 +11,9 @@ export interface Hours {
   lines: readonly [Row, Row]
   /** For the animals of the night: nobody under 18 is told to be up at one. */
   young?: Row
+  /** When only one of the two is under 18: that one, and the adult next to them. */
+  child?: Row
+  adult?: Row
   /** Both were born on a day of this animal. */
   both: Row
   bothYoung?: Row
@@ -55,6 +58,10 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
       '{N} is the last one asleep at every sleepover.',
       '다 같이 자는 날이면 {N}이 제일 늦게 잠들어요.',
     ],
+    child: [
+      '{N} needs to hear “lights out” three times.',
+      '{N}에게는 “불 끄자”는 말을 세 번 해야 해요.',
+    ],
     both: [
       'At one in the morning you’re both still fixing something that could wait.',
       '새벽 한 시에 둘 다 내일 해도 될 걸 고치고 있어요.',
@@ -79,6 +86,10 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
     young: [
       '{N} is the first one up at every sleepover.',
       '다 같이 자는 날이면 {N}이 제일 먼저 일어나요.',
+    ],
+    child: [
+      '{N} is up before anybody has made breakfast.',
+      '{N}은 아직 아무도 아침을 안 차렸을 때 일어나 있어요.',
     ],
     both: [
       'You’re both up before the alarm. Nobody has to whisper.',
@@ -166,6 +177,10 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         '두 시에 {N}은 소파에 누워 있어요. 계획은 거기서 나와요.',
       ],
     ],
+    adult: [
+      '{N} gets the good ideas at two in the afternoon, right after lunch.',
+      '{N}의 좋은 생각은 점심 먹고 난 오후 두 시에 나와요.',
+    ],
     both: [
       'At two you’re both lying down, and that’s where the good idea comes from.',
       '두 시에는 둘 다 누워 있어요. 좋은 생각은 거기서 나와요.',
@@ -232,6 +247,10 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         '{N}은 중요한 말을 열 시에 해요. 문손잡이를 잡은 채로요.',
       ],
     ],
+    adult: [
+      'At ten at night {N} remembers the one thing nobody put on the list.',
+      '밤 열 시면 {N}은 아무도 목록에 안 적은 그 하나를 떠올려요.',
+    ],
     both: [
       'The real conversation starts at ten, and neither of you looks at the clock.',
       '진짜 얘기는 열 시에 시작돼요. 시계는 둘 다 안 봐요.',
@@ -240,12 +259,14 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
 }
 
 /** The early one of two, when the late one is only waking up. */
-export const ASLEEP: Readonly<Record<'home' | 'apart', readonly Row[]>> = {
+export const ASLEEP: Readonly<Record<'home' | 'apart' | 'young', readonly Row[]>> = {
   home: [['{N} was asleep by the second episode.', '{N}은 두 번째 회가 끝나기 전에 잠들었고요.']],
   apart: [
     ['{N} stopped answering an hour ago.', '{N}은 한 시간 전부터 답이 없고요.'],
     ['{N} is asleep with the phone still in one hand.', '{N}은 휴대폰을 손에 쥔 채로 잠들었고요.'],
   ],
+  /** One of the two is under 18. */
+  young: [['{N} has been asleep for an hour.', '{N}은 한 시간 전에 잠들었고요.']],
 }
 
 export const HOURS_TITLE: Readonly<Record<'morning' | 'evening' | 'any', Row>> = {

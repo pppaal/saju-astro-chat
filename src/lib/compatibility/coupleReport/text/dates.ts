@@ -447,28 +447,20 @@ export const TIE_CLAUSE = {
     '{X|은} {N}이 태어난 날의 {Y|과} 같은 편이에요',
   ],
   helper: ['the {X} is one of {N}’s helper animals', '{X|은} {N}을 돕는 동물이에요'],
-  acrossDay: [
-    'the {X} sits across from the {Y} of {N}’s birth day',
-    '{X|은} {N}이 태어난 날의 {Y|과} 정반대 자리예요',
-  ],
-  acrossYear: [
-    'the {X} sits across from the {Y} of {N}’s birth year',
-    '{X|은} {N}의 {Y}띠와 정반대 자리예요',
-  ],
 } as const satisfies Record<string, Row>
 
 /**
  * {E} is an element or an animal, {c} and {d} are clauses from above. In `all` {E} stands alone, in
- * the others it brings its article: "a Rabbit", "an Ox".
+ * the others it brings its article: "a Rabbit", "an Ox". {C} and {D} are days: "January 4".
  */
 export const WHY_GOOD = {
   one: ['Why: it’s {E} day, and {c}.', '근거: {E}의 날이에요. {c}.'],
   all: ['Why: these are {E} days, and {c}.', '근거: 모두 {E}의 날이에요. {c}.'],
   two: [
-    'Why: one is {E} day, and {c}. Another is {F} day, and {d}.',
-    '근거: 하루는 {E}의 날이에요. {c}. 다른 하루는 {F}의 날이에요. {d}.',
+    'Why: {C} is {E} day, and {c}. {D} is {F} day, and {d}.',
+    '근거: {C}은 {E}의 날이에요. {c}. {D}은 {F}의 날이에요. {d}.',
   ],
-  some: ['Why: one is {E} day, and {c}.', '근거: 하루는 {E}의 날이에요. {c}.'],
+  some: ['Why: {C} is {E} day, and {c}.', '근거: {C}은 {E}의 날이에요. {c}.'],
   markGood: [
     'Why: our own calendar marks them good for both of you.',
     '근거: 저희 달력에서 두 분 모두에게 좋은 날이에요.',
@@ -479,39 +471,71 @@ export const WHY_GOOD = {
   ],
 } as const satisfies Record<string, Row>
 
-/** {s} and {t} are whole sentences about one day each: "Saturday's Metal is hard on Ethan's flower". */
+/**
+ * One or two whole sentences about days with something hard in them, told by their names: "Sunday is
+ * an Ox day, the opposite of the Goat day Ethan was born on." The rows with `Both` are for one day
+ * that is hard on the two of them in the same way, and `also` is for a second thing on one day.
+ */
 export const WHY_EASY = {
-  two: ['Why: {s}, and {t}.', '근거: {s}, {t}.'],
-  one: ['Why: {t}.', '근거: {t}.'],
-  hard: ['{D}’s {E} is hard on {W}', '{D}의 {E} 기운은 {W}에게 버겁고'],
-  hardEnd: ['{D}’s {E} is hard on {W}', '{D}의 {E} 기운은 {W}에게 버거워요'],
-  acrossDay: [
-    '{D}’s {X} sits across from the {Y} of {N}’s birth day',
-    '{D}의 {X|은} {N}이 태어난 날의 {Y|과} 정반대 자리고',
-  ],
-  acrossDayEnd: [
-    '{D}’s {X} sits across from the {Y} of {N}’s birth day',
-    '{D}의 {X|은} {N}이 태어난 날의 {Y|과} 정반대 자리예요',
-  ],
-  acrossYear: [
-    '{D}’s {X} sits across from the {Y} of {N}’s birth year',
-    '{D}의 {X|은} {N}의 {Y}띠와 정반대 자리고',
-  ],
-  acrossYearEnd: [
-    '{D}’s {X} sits across from the {Y} of {N}’s birth year',
-    '{D}의 {X|은} {N}의 {Y}띠와 정반대 자리예요',
-  ],
+  two: ['Why: {s}. {t}.', '근거: {s}. {t}.'],
+  one: ['Why: {s}.', '근거: {s}.'],
+  /** Two days in a row often share an element, and it is hard on the same one of the two. */
+  sameElement: ['Why: {D} and {E} are {Z} days, {r}.', '근거: {D}과 {E}은 {Z}의 날이라 {r}.'],
   mark: [
     'Why: our own calendar marks these days good for neither of you.',
     '근거: 저희 달력에서 두 분 누구에게도 좋은 날이 아니에요.',
   ],
 } as const satisfies Record<string, Row>
 
+export type HardKind = 'day' | 'element' | 'year'
+
+export const HARD_DAY: Readonly<Record<HardKind, Readonly<Record<'one' | 'both' | 'also', Row>>>> =
+  {
+    /** {X} is the animal of the day with its article, {Y} the animal of the birth day. */
+    day: {
+      one: [
+        '{D} is {X} day, the opposite of the {Y} day {N} was born on',
+        '{D}은 {N}이 태어난 {Y}의 날과 정반대인 {Z}의 날이에요',
+      ],
+      both: [
+        '{D} is {X} day, the opposite of the {Y} day you were both born on',
+        '{D}은 두 분이 태어난 {Y}의 날과 정반대인 {Z}의 날이에요',
+      ],
+      also: [
+        'It’s also the opposite of the {Y} day {N} was born on',
+        '{N}이 태어난 {Y}의 날과도 정반대예요',
+      ],
+    },
+    /** {X} is the element of the day with its article, {r} one of the two lines below. */
+    element: {
+      one: ['{D} is {X} day, {r}', '{D}은 {Z}의 날이라 {r}'],
+      both: ['{D} is {X} day, {r}', '{D}은 {Z}의 날이라 {r}'],
+      also: ['It’s also {X} day, {r}', '{Z}의 날이기도 해서 {r}'],
+    },
+    year: {
+      one: [
+        '{D} is {X} day, the opposite of {N}’s birth year, the {Y}',
+        '{D}은 {N}의 {Y}띠와 정반대인 {Z}의 날이에요',
+      ],
+      both: [
+        '{D} is {X} day, the opposite of the {Y} year you were both born in',
+        '{D}은 두 분의 {Y}띠와 정반대인 {Z}의 날이에요',
+      ],
+      also: ['It’s also the opposite of {N}’s birth year, the {Y}', '{N}의 {Y}띠와도 정반대예요'],
+    },
+  }
+
+/** {W} and {V} are "Ethan's flower" and "Maya's mountain". */
+export const HARD_ON = {
+  one: ['hard on {W}', '{W}에게 버거워요'],
+  both: ['hard on {W} and on {V}', '{W}에게도, {V}에게도 버거워요'],
+} as const satisfies Record<string, Row>
+
 export const WHY_MONTHS = {
-  best: ['Our rule: the letters of the month. {c}.', '저희 규칙: 그달의 글자로 봐요. {c}.'],
+  best: ['Our rule: months have animals, too. {c}.', '저희 규칙: 달에도 동물이 있어요. {c}.'],
   both: [
-    'Our rule: the letters of the month. {c}, and {d}.',
-    '저희 규칙: 그달의 글자로 봐요. {c}. {d}.',
+    'Our rule: months have animals, too. {c}, and {d}.',
+    '저희 규칙: 달에도 동물이 있어요. {c}. {d}.',
   ],
   helpsBoth: ['the {X} month helps you both', '{X}의 달은 두 분을 모두 도와요'],
   helpsOne: [
