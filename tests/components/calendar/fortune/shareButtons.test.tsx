@@ -126,7 +126,7 @@ describe('placement (compact calendar)', () => {
 describe('Share my month', () => {
   it('posts the marks and short lines to /api/calendar/share and hands the /r link to the share sheet', async () => {
     render(<FortuneCalendar model={makeModel()} />)
-    expect(btn('month').textContent).toContain('Share my month')
+    expect(btn('month').textContent).toContain('Share my December')
     await act(async () => {
       fireEvent.click(btn('month'))
     })
@@ -138,9 +138,7 @@ describe('Share my month', () => {
     )
     const sent = share.mock.calls[0][0]
     // The message is the sender's own words and asks back; the chart never goes along.
-    expect(sent.text).toMatch(
-      /^My best day in December (is|was) Sunday the 20th\. When is yours\?$/
-    )
+    expect(sent.text).toMatch(/^Sunday, December 20 (is|was) my best day\. When (is|was) yours\?$/)
     expect(sent.url).toBe('https://destinypal.com/r/tok1')
     const all = JSON.stringify([calls, sent])
     for (const re of BIRTH) expect(all, `matched ${re}`).not.toMatch(re)

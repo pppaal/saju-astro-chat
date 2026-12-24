@@ -165,20 +165,9 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
       expect(HANJA.test(t), `${label}: ${t}`).toBe(false)
       expect(honestyViolations(t), `${label}: ${t}`).toEqual([])
     }
-    // 'For checking against an almanac' 도 쉬운 말 — 한자 · 한글 · 로마자 · 엔진 점수 없이.
-    const fold = [
-      ...plain.days.flatMap((d) => d.why.details.map((r) => [d.iso, r] as const)),
-      ...plain.details.map((r) => ['month', r] as const),
-    ]
-    for (const [at, r] of fold) {
-      const t = `${r.label} ${r.text}`
-      expect(HANGUL.test(t), `${at}: ${t}`).toBe(false)
-      expect(HANJA.test(t), `${at}: ${t}`).toBe(false)
-      expect(t, `${at}: ${t}`).not.toMatch(/\b(lift|pull) \d|\d+ of 100|ten god|day master/i)
-    }
   })
 
-  it("gives all 31 days a 'Why this mark' card, no caption, and engine-free details", () => {
+  it("gives all 31 days a 'Why this mark' card and no caption", () => {
     expect(plain.days).toHaveLength(31)
     for (const d of plain.days) {
       expect(d.ev, d.iso).not.toBeNull()
@@ -190,19 +179,6 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
         ev.verdict
       )
       expect(ev.share.text).toMatch(/^(About \d+ of 10 parts saju|All 10 parts from saju)/)
-      for (const r of d.why.details) {
-        expect(r.text, `${d.iso} ${r.label}`).not.toMatch(/polarity|point row/)
-      }
-      // The almanac fold is for checking (pillars, moon, time zone): a reason is never said there again.
-      const said = new Set(
-        [...ev.saju, ...(ev.astro ? [ev.astro] : []), ...ev.groups].map((r) => r.text)
-      )
-      expect(
-        d.why.details.filter((r) => said.has(r.text)),
-        d.iso
-      ).toEqual([])
-      const rows = d.why.details.map((r) => `${r.label}|${r.text}`)
-      expect(new Set(rows).size, d.iso).toBe(rows.length)
     }
   })
 
@@ -213,10 +189,6 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
     expect(labels).toContain('Helps your chart')
     expect(labels).toContain('Astrology')
     expect(plain.chart!.rows.find((r) => r.label === 'Saju')!.text).toContain('core element Metal')
-    const d = plain.days[19]
-    expect(d.why.details.find((r) => r.label === 'Birth pillars')?.text).toBe(
-      'Year Yin Wood Pig · month Yang Earth Tiger · day Yin Metal Goat · hour Yin Metal Rabbit'
-    )
   })
 
   it('puts public calendar dates on their birthplace-zone day', () => {

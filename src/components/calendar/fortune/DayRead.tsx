@@ -4,18 +4,16 @@
  * 하루 읽기 — 휴대폰 바텀 시트와 넓은 화면 고정 패널이 같은 내용을 쓴다(압축 달력 K1r2r3).
  *
  * 닫힌 모습(순서 고정): 날짜 칩 · 이름(dayTitle) + 표시 · 날 넘김 ‹ ›(시트는 × 도) → 회색 줄
- * (dayNote: 이달에서의 자리 또는 그날의 이름 · 편한 시간) → 'Why:' 왜 이 표시인가(acts.mark — 표시 있는
- * 날은 늘, 표시 없는 날은 맞는 오행의 날에만) → 할 일(체크) · 조심할 일(느낌표), 표시 쪽이 먼저, 저마다
- * 이유('Why:' 가 이미 말한 이유는 다시 쓰지 않는다) →
+ * (dayNote: 그날의 이름 · 좋은 날의 가장 좋은 시간) → 'Why:' 왜 이 표시인가(acts.mark — 표시 있는
+ * 날은 늘, 표시 없는 날은 누구나 표시를 기대할 날에만) → 할 일(체크) · 그만둘 일(느낌표), 표시 쪽이 먼저,
+ * 저마다 이유('Why:' 가 이미 말한 이유는 다시 쓰지 않는다) →
  * (내 달력만) 'Share this day' → (패널) 'Next good day' 또는 'Back to today' → 접힘 'More about this
  * day'(owner T3, 처음엔 닫힘 — 열면 calendar.why_open).
- * acts 가 없는 날(옛 캐시 행 · 확실한 이유가 없는 날): 한 줄 → 'Why:' → Good for · Try not to 첫 줄씩.
+ * acts 가 없는 날(옛 캐시 행): 한 줄 → 'Why:' → Good for · Try not to 첫 줄씩.
  *
- * 접힘 안: 'Earth Rooster day and your four signs'(그날의 동물이 내 네 동물과 어떤가, acts 가 있는 날만) → Good for / Try not to 나머지와
- * Tip(acts 가 없는 날만) → 'Reasons in detail'(판정 문장, 사주 ·
- * 서양 점성 근거 줄) → 'How the mark was set:' 몫 문장 → 'Hours and dates'(그날의 시간과 그 까닭 ·
- * 달 · 공휴일 · 절기) → 내 캘린더에 넣기 · 이날 물어보기 → 약속 아님 → 만세력과 맞춰 보기(접힘) →
- * 달력이 정하는 방식.
+ * 접힘 안: Good for / Try not to 나머지와 Tip(acts 가 없는 날만) → 'Reasons in detail'(판정 문장, 사주 ·
+ * 서양 점성 근거 줄) → 'Hours and dates'(좋은 날의 시간과 그 까닭 · 달 · 공휴일 · 절기, 있을 때만) →
+ * 내 캘린더에 넣기 · 이날 물어보기 → 약속 아님 → 달력이 정하는 방식.
  *
  * 보이는 EN 문장은 화면 풀이(gloss — 뜻은 같고 말만 쉽게)를 거친다. KO 는 그대로. 판정 · 표시는 엔진
  * 종류에서만, .ics · 상담사 넘김은 엔진 문장 그대로(여기서 풀지 않는다).
@@ -23,7 +21,7 @@
 import { useState } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
-import { actRows, dayAnswer, foldReasons, signTable } from '@/lib/calendar-engine/plain/dayAnswer'
+import { actRows, dayAnswer, foldReasons } from '@/lib/calendar-engine/plain/dayAnswer'
 import {
   diffDays,
   dow3,
@@ -38,7 +36,7 @@ import { Button, IconButton, buttonLook } from '@/components/site/Button'
 import { CloseMark } from '@/components/site/icons'
 import { Icon, MarkIcon } from './icons'
 import { EditBirthLink } from './EditBirthLink'
-import { EvidenceCard, reasonTag, tagClass } from './EvidenceCard'
+import { EvidenceCard } from './EvidenceCard'
 import { Fold } from './Fold'
 import { Press } from './Press'
 import { NextGoodButton } from './TodayCard'
@@ -78,7 +76,7 @@ export function DateChip({
 }
 
 /**
- * 'Christmas Eve · easiest 3–11 pm' — 회색 줄(calendarView.dayNote). 조각은 저마다 한 덩어리로 다음 줄로
+ * 'New Year’s Day · best 9 am–3 pm' — 회색 줄(calendarView.dayNote). 조각은 저마다 한 덩어리로 다음 줄로
  * 넘어가고, 줄 첫머리에는 점이 서지 않는다(CSS). 조각이 없으면 그리지 않는다.
  */
 export function DayNote({ parts, className }: { parts: string[]; className: string }) {
@@ -148,8 +146,6 @@ export interface DayReadProps {
   onWhyOpen?: () => void
   /** 'Share this day'(성장 계획 #5) — 내 달력에서만(예시 달은 넘기지 않는다). */
   onShare?: (day: PlainDay) => void
-  /** 예시 달: 달력 아래에 네 자리 설명이 없으므로 접힘이 한 문장으로 설명한다. */
-  sample?: boolean
   /** 링크를 만드는 중인 날(버튼 잠금). */
   sharingIso?: string | null
 }
@@ -171,24 +167,25 @@ export function DayRead(props: DayReadProps) {
   const rows = actRows(day)
   const acts = day.acts && rows.length > 0 ? day.acts : null
   const old = acts ? null : dayAnswer(day, L, { isToday, lunarYearAnimal: props.lunarYearAnimal })
-  const evs = month.events.filter((e) => e.d === day.d)
+  // 'Christmas Eve' stands under the day's name already; it has nothing to add here.
+  const evs = month.events.filter((e) => e.d === day.d && e.kind !== 'day')
   const zone = zoneLabel(props.zone, L)
   // 위에 할 일 · 그만둘 일이 있으면 옛 목록과 팁은 그리지 않는다: 다른 표에서 와서 위 두 줄과 어긋날 수 있다.
   const moreGood = acts ? [] : day.good.slice(1)
   const moreNot = acts ? [] : day.tryNot.slice(1)
   const tip = acts ? null : day.tip
-  const almanac = day.why.details
   // 패널 꼬리 — 오늘이면 다음 좋은 날(오늘이 좋은 날이 아닐 때), 다른 날이면 오늘로.
   const ng =
     where === 'panel' && isToday && !isGood(day) ? nextGoodIso(idx, todayIso, todayIso) : null
-  const table = signTable(day, month.key, L)
-  const inTable = new Set(table.map((r) => r.reason?.key))
+  // Hours belong to a day for something big; on any other day nobody needs them.
   const hoursOf = [...new Set(day.hoursOf?.flat())]
-  const hoursLine = day.hours
-    ? say.hoursAround(day.hours, zone, isGood(day), L)
-    : props.timeUnknown && !props.balanceStable
-      ? null
-      : ui('hoursNone', L)
+  const hoursLine = !isGood(day)
+    ? null
+    : day.hours
+      ? say.hoursAround(day.hours, zone, L)
+      : props.timeUnknown && !props.balanceStable
+        ? 'depends'
+        : null
 
   return (
     <>
@@ -326,23 +323,6 @@ export function DayRead(props: DayReadProps) {
           }}
         >
           <section className={styles.mbody} aria-label={ui('everyReason', L)}>
-            {table.length > 0 && acts && (
-              <>
-                <h4>{say.daySigns(acts.name, month.key?.signs.length ?? 0, L)}</h4>
-                {props.sample && <p>{ui('signsWhat', L)}</p>}
-                <ul className={cx(styles.reasons, styles.ties)}>
-                  {table.map((r) => (
-                    <li key={r.part} className={r.reason && tagClass(r.reason)}>
-                      <span>{r.part}</span>
-                      <span>
-                        <b>{r.name}</b> {r.text}
-                      </span>
-                      {r.reason && <em>{reasonTag(r.reason, L)}</em>}
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
             {moreGood.length > 0 && (
               <>
                 <h4>{ui('alsoGood', L)}</h4>
@@ -358,40 +338,39 @@ export function DayRead(props: DayReadProps) {
             {ev && (
               <>
                 <h4>{ui('everyReason', L)}</h4>
-                <EvidenceCard
-                  ev={ev}
-                  saju={foldReasons(day).filter((r) => !inTable.has(r.key))}
-                  locale={L}
-                  gloss={(s) => g(t(s))}
-                />
-                <p>
-                  <b>{ui('markSet', L)}</b> {g(ev.share.text)}
-                </p>
+                <EvidenceCard ev={ev} saju={foldReasons(day)} locale={L} gloss={(s) => g(t(s))} />
               </>
             )}
-            <h4>{ui('hoursDates', L)}</h4>
-            <div className={styles.facts}>
-              <p>
-                <Icon id="clock" className={styles.ic} />
-                <span>
-                  {hoursLine ?? (
-                    <>
-                      {ui('hoursDepends', L)}{' '}
-                      <EditBirthLink className={styles.addtime} onOpen={props.onAddTime}>
-                        {ui('addIt', L)}
-                      </EditBirthLink>
-                    </>
+            {(hoursLine || evs.length > 0) && (
+              <>
+                <h4>{ui('hoursDates', L)}</h4>
+                <div className={styles.facts}>
+                  {hoursLine && (
+                    <p>
+                      <Icon id="clock" className={styles.ic} />
+                      <span>
+                        {hoursLine === 'depends' ? (
+                          <>
+                            {ui('hoursDepends', L)}{' '}
+                            <EditBirthLink className={styles.addtime} onOpen={props.onAddTime}>
+                              {ui('addIt', L)}
+                            </EditBirthLink>
+                          </>
+                        ) : (
+                          `${hoursLine}${hoursOf.length > 0 ? ` ${say.hoursWhy(hoursOf, L)}` : ''}`
+                        )}
+                      </span>
+                    </p>
                   )}
-                  {hoursOf.length > 0 && ` ${say.hoursWhy(hoursOf, L)}`}
-                </span>
-              </p>
-              {evs.map((e) => (
-                <p key={`${e.kind}-${e.d}`}>
-                  <Icon id="moon" className={styles.ic} />
-                  <span>{g(e.text)}</span>
-                </p>
-              ))}
-            </div>
+                  {evs.map((e) => (
+                    <p key={`${e.kind}-${e.d}`}>
+                      <Icon id="moon" className={styles.ic} />
+                      <span>{g(e.text)}</span>
+                    </p>
+                  ))}
+                </div>
+              </>
+            )}
             {tip && (
               <>
                 <h4>{ui('tipHead', L)}</h4>
@@ -434,28 +413,6 @@ export function DayRead(props: DayReadProps) {
             )}
             <p className={styles.askcap}>{props.askCaption}</p>
             <p className={styles.fine}>{ui('promise', L)}</p>
-            {almanac.length > 0 && (
-              <Fold title={ui('chartDetails', L)} className={styles.readers}>
-                <dl>
-                  {almanac.map((r, i) => (
-                    <div key={`${r.label}-${i}`} style={{ display: 'contents' }}>
-                      <dt>{g(r.label)}</dt>
-                      <dd>
-                        {g(r.text)}
-                        {r.link === 'addTime' && (
-                          <>
-                            {' '}
-                            <EditBirthLink className={styles.addtime} onOpen={props.onAddTime}>
-                              {ui('addBirthTime', L)}
-                            </EditBirthLink>
-                          </>
-                        )}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </Fold>
-            )}
             <p className={styles.small}>
               <a href="/calendar/how">{ui('howDecides', L)}</a>
             </p>

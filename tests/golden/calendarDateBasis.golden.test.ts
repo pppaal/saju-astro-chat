@@ -6,7 +6,7 @@
  *     date basis (tests/golden/calendar-date-basis-golden.json). The server path with the birth
  *     zone as the counting zone gives the same PlainMonth.
  *  2. A Seoul-born viewer in Los Angeles: 'today', the moon phase and season dates, the smoother
- *     hours and the Clock row follow Los Angeles time; the birth chart (pillars, natal sky) stays
+ *     hours follow Los Angeles time; the birth chart (pillars, natal sky) stays
  *     Seoul. The .ics notes carry the Los Angeles dates.
  *
  * Synthetic people only: the sample person (1995-02-09 06:40, Seoul) and a made-up Los Angeles
@@ -265,13 +265,6 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
     expect(seoul.days[2].hours).toBe('7:30 pm – 11:30 pm')
     expect(la.days[2].hours).toBe('7:00 pm – 11:00 pm')
 
-    // Chart details 의 Clock 줄 — 하루는 LA, 출생 차트는 서울.
-    const clock = JSON.stringify(la.days[19])
-    expect(clock).toContain('Days and hours: Los Angeles time, where you are now.')
-    expect(clock).toContain('Your birth chart always uses where you were born.')
-    expect(JSON.stringify(seoul.days[19])).toContain(
-      'Days and hours: Seoul time, where you were born.'
-    )
     // 출생 차트(본명 표)는 같다.
     expect(la.chart).toEqual(seoul.chart)
 

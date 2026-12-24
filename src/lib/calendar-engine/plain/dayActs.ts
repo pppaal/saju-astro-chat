@@ -10,17 +10,18 @@
  *  1. good and best days lead with "do", take-it-easy days with "leave". A day without a mark leads with
  *     "do" when it has one: nobody wants to open the page and read only a don't.
  *  2. The reason of a row is the biggest animal or helper reason on that side, else what the day's element
- *     means for this birthday. When the window has praised the day's animal and the same animal argues with
- *     another sign (or the other way round), the second row says so: a helper is never shown without its but.
+ *     means for this birthday. An element line names its own reason (THEME_WHY), so the two belong together.
+ *     When the lead row is about the day's animal and the same animal argues with another sign (or the other
+ *     way round), the second row says so: a helper is never shown without its but.
  *  3. The two rows never share a part of life. No second true reason: one row.
  *  4. Weekends, public holidays, Dec 24, Dec 31 and the day after Thanksgiving read the "free" lines.
- *  5. The one best day has its own lines, and says what puts it before the other good days.
- *  6. The birth pillars choose where a list starts, so one birthday always reads the same.
- *  7. `mark` (the "Why:" of the day window) stands on every day with a mark: the biggest reason on the
- *     mark's side. The page says which elements suit the reader best, so a day that goes against that rule
- *     says so ("Metal suits you, but …"), also when it has no mark. The best day names two reasons. An
- *     element that is not one of the helping ones is a reason only by what it stands for ("a day for keeping
- *     promises") or by a pair it makes with the birth chart, never by "it suits you".
+ *  5. The best day has its own lines, days with the sun have theirs, and the best day says how close the next
+ *     one comes.
+ *  6. The birth pillars choose the order of a list and the month where it starts, so one birthday always
+ *     reads the same, two birthdays do not read alike, and a month does not repeat the one before.
+ *  7. `mark` (the "Why:" of the day window) stands on every day with a mark. The page names the elements that
+ *     suit the reader, so a day that goes against that rule says why ("Earth suits you well, but …"), and a
+ *     day without a mark says what evens out. It never gives an element two meanings on one day.
  *  8. Nothing is said twice in one window: a row whose reason stands in `mark` has no because of its own
  *     (`short: null`). Inside a month a sentence comes back only when every other way to say it is used up.
  *  9. Birth time unknown: only what holds for the birth date. A saju day turns shortly before or after
@@ -28,10 +29,12 @@
  *     marks read the day that covers the rest of it, so do the reasons, and the page says at what time the
  *     day turns (`turn`). A pillar that is another one for two hours or more gives no sign, a birth element
  *     or helper animals that can change then give no sentence, an unsure balance gives no sentence about
- *     helping elements. A day left without a sure reason has no rows, and the page shows the older text.
+ *     helping elements. A day left without a sure reason says that the rest depends on the birth time.
  * 10. Under 19: school instead of work, and no line meant for grown-ups.
  * 11. A day without a mark is called by the part of life of its "do" row ("A day for friends").
  * 12. A line with a time of day ("before lunch", "at dinner") never fights the best hours of that day.
+ * 13. Two lines that argue never stand on one day (NOT_TOGETHER), and one pair of animals has one word in a
+ *     whole chart: never "old partner" on one day and "awkward match" on another.
  *
  * Pure: no clock, no locale switch, same input, same text.
  */
@@ -42,64 +45,60 @@ import { BRANCHES, BRANCH_ELEMENT_KO, CHEONEUL_GWIIN_MAP, STEMS } from '@/lib/sa
 import type { DayFacts } from '../dayFacts'
 import { isMinorAge } from '../minorSafe'
 import { formedElementOf } from './dayCross'
-import { ANIMAL, ELEMENT_WORD, STEM_ELEMENT, clock, pillarWords } from './dayCrossWords'
+import { ANIMAL, ELEMENT_WORD, STEM_ELEMENT, clock } from './dayCrossWords'
 import {
   LIFT_TIES,
   PULL_TIES,
   an,
   bestSentence,
-  elementAnd,
-  elementBut,
-  elementLifts,
-  elementPulls,
+  both,
+  butWhole,
+  evensOut,
   fitting,
-  helperSentences,
+  goodClauses,
+  hardClauses,
+  helperClause,
+  helperRow,
   listEn,
   listKo,
-  lower,
-  makesSentences,
-  ownTie,
-  sameTie,
+  makesClause,
+  notEnough,
+  pairSentence,
   signKey,
   signRow,
   smallSentence,
-  stemPairSentence,
-  stillHelps,
-  themeSentences,
-  themeWithDay,
-  tieAfter,
-  tieSentences,
-  tieWithDay,
-  winsSentence,
+  suits,
+  themeRow,
+  tieClause,
+  tieRow,
+  unsureWays,
+  weighs,
+  whole,
   type Balance,
   type BestBy,
+  type Clause,
   type Side,
   type Sign,
-  type ThemeTopic,
   type TieFact,
 } from './dayActBecause'
 import {
   BEST_LINES,
   DO_LINES,
+  GOOD_LINES,
   LEAVE_LINES,
+  NOT_TOGETHER,
   TITLES,
+  whyOfRow,
   type ActNeed,
   type ActPart,
   type ActRow,
   type ActTopic,
+  type ThemeTopic,
 } from './dayActWords'
 import { longestSpan } from './hourSpan'
 import { monthName, say as pageWords } from './plainWords'
 import { holidaysInMonth, nthWeekday } from './publicHolidays'
-import type {
-  DayAct,
-  DayActs,
-  DayKind,
-  MonthKey,
-  PlainEvidence,
-  SignRow,
-  SignTie,
-} from './plainTypes'
+import type { DayAct, DayActs, DayKind, MonthKey, PlainEvidence, SignRow } from './plainTypes'
 
 /** What the picker needs of a birth (a part of PlainNatal). */
 export interface ActsNatal {
@@ -201,7 +200,6 @@ function chartFacts(natal: ActsNatal, balanceStable: boolean): ChartFacts {
     avoid: [...new Set(avoid)].filter((e) => !helps.includes(e)),
     total: parts.length,
     burdens: new Set(avoid),
-    heavy: parts.filter((e) => avoid.includes(e) && !helps.includes(e)).length,
     much: [...new Set(avoid)].filter((e) => !helps.includes(e) && parts.includes(e)),
     count: (e) => parts.filter((x) => x === e).length,
     helpers: new Set(
@@ -223,11 +221,11 @@ type Reason =
   | { kind: 'helper'; key: string; side: Side; size: number; topic: ActTopic }
   | { kind: 'animal'; key: string; side: Side; size: number; topic: ActTopic; fact: TieFact }
   | { kind: 'theme'; key: 'stem'; side: Side; size: number; topic: ThemeTopic }
-/** Only for `mark`, when no everyday reason is on its side. Touches no part of life. */
-interface Extra {
+/** Only for `mark`, when no plainer reason speaks against the day: it touches no part of life. */
+interface Makes {
   key: string
-  side: Side
-  said: string
+  size: number
+  clause: Clause
 }
 
 /** The part of life a sign stands for (under 19 the birth month is school: duties). */
@@ -244,13 +242,16 @@ function tieKind(
   const on = facts.relations.filter((r) => r.natalPillar === sign)
   // The engine counts a pair against the day when it adds up to an element the chart has no room for
   // (comboPolarity in saju-hyeongchung.ts), so it is no good match here either.
-  const kinds = side === 'do' ? LIFT_TIES : PULL_TIES
-  return kinds.find((k) =>
+  const lift = LIFT_TIES.find((k) =>
     on.some((r) => {
-      const made = side === 'do' ? formedElementOf(r) : undefined
+      const made = formedElementOf(r)
       return r.kind === k && !(made && c.burdens.has(made))
     })
   )
+  if (side === 'do') return lift
+  // The Monkey and the Snake (and the Tiger and the Pig) are partners and rub against each other at once.
+  // One birth chart hears one word about them all month, never "old partner" beside "awkward match".
+  return lift ? undefined : PULL_TIES.find((k) => on.some((r) => r.kind === k))
 }
 
 function tieWith(
@@ -265,45 +266,15 @@ function tieWith(
   return y && tie ? { x: facts.pillar.branch, y, sign: signKey(sign, minor), tie } : null
 }
 
-const TIE_MARK: Partial<Record<LuckRelationKind, SignTie>> = {
-  지지육합: 'pair',
-  반합: 'team',
-  지지삼합: 'team',
-  지지충: 'opposite',
-  원진: 'bad',
-}
-
-/** The day's animal beside each of the reader's: the table of the fold, in the order of monthKey's signs. */
-function tiesOf(facts: DayFacts, c: ChartFacts): SignTie[] {
-  return SIGNS.flatMap((sign): SignTie[] => {
-    const y = c.signs[sign]
-    if (!y) return []
-    const lift = tieKind(facts, c, sign, 'do')
-    const pull = tieKind(facts, c, sign, 'leave')
-    // The window may name either side of such a pair (Monkey and Snake), so the table names both.
-    if (lift && pull) return ['both']
-    const kind = lift ?? pull
-    if (!kind) {
-      const costly = facts.relations.some(
-        (r) => r.natalPillar === sign && LIFT_TIES.includes(r.kind)
-      )
-      return [costly ? 'costly' : facts.pillar.branch === y ? 'same' : 'none']
-    }
-    if (kind === pull && facts.pillar.branch === y) return ['bad']
-    return [TIE_MARK[kind] ?? 'awkward']
-  })
-}
-
 /** The everyday reasons among the counted ones, and the ones only a `mark` falls back on. Biggest first. */
 function reasonsOf(
   ev: PlainEvidence,
   facts: DayFacts,
   c: ChartFacts,
-  minor: boolean,
-  L: AppLocale
-): { rows: Reason[]; extras: Extra[] } {
+  minor: boolean
+): { rows: Reason[]; makes: Makes | undefined } {
   const rows: Reason[] = []
-  const extras: Array<Extra & { size: number }> = []
+  const makes: Makes[] = []
   for (const g of ev.groups) {
     const side: Side = g.lift > g.pull ? 'do' : 'leave'
     // A pair inside the day's element takes the edge off, but "too much Earth already" stays the reason.
@@ -328,50 +299,28 @@ function reasonsOf(
     const sign = m[2] as Sign
     const y = c.signs[sign]
     if (!y) continue
-    const rels = facts.relations.filter((r) => r.natalPillar === sign)
-    if (m[3] === 's') {
-      const pair = side === 'do' && rels.find((r) => r.kind === '천간합')
-      if (pair)
-        extras.push({
-          key,
-          side,
-          size,
-          said: stemPairSentence(
-            STEM_ELEMENT[facts.pillar.stem],
-            { sign: signKey(sign, minor) },
-            STEM_ELEMENT[pair.natalChar],
-            L
-          ),
-        })
-      continue
-    }
+    // Stem pairs with the other pillars touch no part of life anybody could check.
+    if (m[3] === 's') continue
     const fact = tieWith(facts, c, sign, side, minor)
     if (fact) {
       rows.push({ kind: 'animal', key, side, size, topic: topicOf(sign, minor), fact })
       continue
     }
     // Two animals that get along can still add up to an element the chart has no room for.
-    const pair = side === 'leave' ? rels.find((r) => LIFT_TIES.includes(r.kind)) : undefined
+    const pair = facts.relations.find((r) => r.natalPillar === sign && LIFT_TIES.includes(r.kind))
     const made = pair && formedElementOf(pair)
-    if (pair && made && c.stable && c.much.includes(made))
-      extras.push({
+    if (side === 'leave' && pair && made && c.stable && c.much.includes(made))
+      makes.push({
         key,
-        side,
         size,
-        said: makesSentences(
-          {
-            x: facts.pillar.branch,
-            y,
-            sign: signKey(sign, minor),
-            tie: pair.kind,
-          },
-          made,
-          L
-        )[0],
+        clause: makesClause(
+          { x: facts.pillar.branch, y, sign: signKey(sign, minor), tie: pair.kind },
+          made
+        ),
       })
   }
   const bySize = (a: { size: number }, b: { size: number }) => b.size - a.size
-  return { rows: rows.sort(bySize), extras: extras.sort(bySize) }
+  return { rows: rows.sort(bySize), makes: makes.sort(bySize)[0] }
 }
 
 /** 'Monday the 4th' · '4일 월요일'. */
@@ -389,12 +338,7 @@ const dayInMonth = (iso: string, L: AppLocale): string => {
           : 'th'
   return `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dow]} the ${n}${th}`
 }
-/** 'It’s a Rooster day.' · 'It’s an Earth day.' */
-const animalIntro = (branch: string, L: AppLocale) =>
-  L === 'ko' ? `${ANIMAL[branch].ko}의 날이에요.` : `It’s ${an(ANIMAL[branch].en)} day.`
-const elementIntro = (e: FiveElement, L: AppLocale) =>
-  L === 'ko' ? `${ELEMENT_WORD[e].ko}의 날이에요.` : `It’s ${an(ELEMENT_WORD[e].en)} day.`
-/** '`It’s an Earth Rooster day.`' / '`흙 닭의 날이에요.`' */
+/** 'It’s an Earth Rooster day.' · '흙 닭의 날이에요.' */
 const dayIntro = (facts: DayFacts, L: AppLocale) => {
   const e = ELEMENT_WORD[STEM_ELEMENT[facts.pillar.stem]][L]
   const a = ANIMAL[facts.pillar.branch][L]
@@ -451,47 +395,76 @@ function ageOn(birthDate: string, iso: string): number {
 type Table = Readonly<Partial<Record<ActTopic, Readonly<Record<ActPart, readonly ActRow[]>>>>>
 const TABLE: Readonly<Record<Side, Table>> = { do: DO_LINES, leave: LEAVE_LINES }
 
-/** iso → what to do and what to leave. A day without evidence or without any sure reason is left out. */
+/** A list in the order of this birthday: no two people walk through it side by side. */
+function shuffled<T>(xs: readonly T[], seed: number): T[] {
+  const out = [...xs]
+  let n = (seed * 2654435761) >>> 0
+  for (let i = out.length - 1; i > 0; i--) {
+    n = (Math.imul(n ^ (n >>> 15), 2246822519) + 1013904223) >>> 0
+    const j = n % (i + 1)
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+const TOPICS: readonly ActTopic[] = [
+  'work',
+  'people',
+  'home',
+  'making',
+  'help',
+  'things',
+  'duty',
+  'learn',
+  'friends',
+  'talk',
+]
+
+/** Would the two lines of a window argue with each other? */
+const argue = (a: string, b: string): boolean =>
+  !!NOT_TOGETHER[a]?.includes(b) || !!NOT_TOGETHER[b]?.includes(a)
+
+/** iso → what to do and what to leave. A day without evidence is left out. */
 export function monthActs(input: MonthActsInput): Map<string, DayActs> {
   const { locale: L, ym, natal } = input
   const c = chartFacts(natal, input.balanceStable)
   const seed = seedOf(natal.pillars)
   const monthNo = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5))
   const off = daysOff(ym, L)
-  /** 'do|work|week' → rows already taken this month. */
-  const used = new Map<string, Set<number>>()
-  const said = new Set<string>()
-  const turns = new Map<string, number>()
-  /** The next way to say a thing that has not been read this month. */
-  const fresh = (key: string, ways: readonly string[]): string => {
-    const n = turns.get(key) ?? monthNo
-    turns.set(key, n + 1)
-    const order = ways.map((_, i) => ways[(n + i) % ways.length])
-    const s = order.find((w) => !said.has(w)) ?? order[0]
-    said.add(s)
-    return s
+  /** Lines and sentences already read this month. */
+  const used = new Set<string>()
+  const said = new Map<string, number>()
+  /** Of several ways to say a thing, the one read least this month. `d`: the day, so they take turns. */
+  const least = <T>(ways: readonly T[], text: (w: T) => string, d: number): T => {
+    const order = ways.map((_, i) => ways[(monthNo + d + i) % ways.length])
+    const n = (w: T) => said.get(text(w)) ?? 0
+    const best = order.reduce((m, w) => (n(w) < n(m) ? w : m))
+    said.set(text(best), n(best) + 1)
+    return best
   }
   const month = monthName(Number(ym.slice(5)), L)
-  const goods = input.days.filter((d) => d.k === 'good' || d.k === 'best')
-  /** Good days whose element suits the reader and whose animal is good for them too, counted or not. */
-  const bothOn = (animal: (f: DayFacts) => boolean): number =>
-    goods.filter((d) => {
-      const f = input.factsOf(d.iso)
-      return !!f && c.helps.includes(STEM_ELEMENT[f.pillar.stem]) && animal(f)
-    }).length
-  /** What puts the best day before the others. null: nothing that can be counted. */
-  const bestBy = (best: ActsDay): BestBy | null => {
+
+  /** How the best day compares with the next one. `alike`: is another day good for the same two reasons? */
+  const bestBy = (best: ActsDay, alike: ((f: DayFacts) => boolean) | null): BestBy | null => {
     const others = input.days.filter((d) => d !== best)
     const second = others.reduce<ActsDay | null>((m, d) => (!m || d.score > m.score ? d : m), null)
-    if (second && best.score - second.score <= 3)
-      return { by: 'little', next: dayInMonth(second.iso, L) }
-    const lifts = (d: ActsDay) => d.ev?.groups.filter((g) => g.lift > g.pull).length ?? 0
-    const pulls = (d: ActsDay) => d.ev?.groups.reduce((n, g) => n + g.pull, 0) ?? 0
-    const count = lifts(best)
-    if (count > 2 && others.every((d) => lifts(d) < count)) return { by: 'most', count }
-    return goods.length > 2 && goods.every((d) => d === best || pulls(d) > pulls(best) + 0.5)
-      ? { by: 'least' }
-      : null
+    if (!second) return null
+    const next = dayInMonth(second.iso, L)
+    const ahead = best.score - second.score
+    if (ahead <= 3) return { by: 'little', next }
+    if (
+      alike &&
+      !others.some((d) => {
+        const f = input.factsOf(d.iso)
+        return !!f && alike(f)
+      })
+    )
+      return { by: 'only' }
+    if (ahead > 10) return { by: 'far' }
+    const sum = (d: ActsDay, side: 'lift' | 'pull') =>
+      d.ev?.groups.reduce((n, g) => n + g[side], 0) ?? 0
+    if (sum(second, 'pull') > sum(best, 'pull') + 0.5) return { by: 'less', next }
+    if (sum(best, 'lift') > sum(second, 'lift') + 0.5) return { by: 'more', next }
+    return { by: 'next', next }
   }
   const out = new Map<string, DayActs>()
 
@@ -508,27 +481,32 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
       ...(span && span.from >= 15 * 60 ? (['early'] as const) : []),
       ...(span && span.to > span.from && span.to <= 17 * 60 ? (['late'] as const) : []),
     ])
-    const fits = ([, , ...needs]: ActRow) => !needs.some((n) => not.has(n))
+    const fits = ([, , ...tags]: ActRow) => !tags.some((t) => not.has(t as ActNeed))
 
     const e = STEM_ELEMENT[facts.pillar.stem]
-    const theme = THEME_OF[facts.tenGod]
-    /** One of the elements the line under the birthday names. */
-    const suits = c.stable && c.helps.includes(e)
+    const x = facts.pillar.branch
+    const theme = c.own ? THEME_OF[facts.tenGod] : undefined
+    const n = Number(day.iso.slice(8))
+    const fresh = (ways: readonly string[]) => least(ways, (w) => w, n)
+    const freshClause = (ways: readonly Clause[]) => least(ways, (w) => w.en, n)
+    const good = suits(e, c)
     const markSide: Side | null =
       day.k === 'good' || day.k === 'best' ? 'do' : day.k === 'easy' ? 'leave' : null
-    const { rows: reasons, extras } = reasonsOf(day.ev, facts, c, minor, L)
+    const { rows: reasons, makes } = reasonsOf(day.ev, facts, c, minor)
     const element = reasons.find((r) => r.kind === 'element')
-    const elementWays: Record<Side, string[]> = {
-      do: elementLifts(e, c, L),
-      // "Earth suits you" stands on the page, so the same element is never the reason of a slow day.
-      leave: suits ? [] : elementPulls(e, theme, c, L),
-    }
+    /** Is the day's element hard on the reader: counted against the day, or one the chart does without. */
+    const hardWays =
+      !good && (element?.side === 'leave' || (c.stable && c.avoid.includes(e)))
+        ? hardClauses(e, theme, c)
+        : []
 
     const candidates = (side: Side): Reason[] => [
       ...reasons.filter(
-        (r) => r.side === side && (r.kind !== 'element' || (!c.own && elementWays[side].length > 0))
+        (r) =>
+          r.side === side &&
+          (r.kind !== 'element' || (!c.own && (side === 'do' ? good : hardWays.length > 0)))
       ),
-      ...(c.own && theme
+      ...(theme
         ? [
             {
               kind: 'theme' as const,
@@ -541,75 +519,63 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
         : []),
     ]
     const lists = { do: candidates('do'), leave: candidates('leave') }
-    const lead: Side = markSide ?? (lists.do.length ? 'do' : 'leave')
-    // Nothing sure on the mark's side (birth time unknown): no row may contradict the mark.
-    if (!lists[lead].length) continue
+    const lead: Side = markSide ?? (lists.do.length || !lists.leave.length ? 'do' : 'leave')
+    // Birth time unknown and nothing sure on the mark's side: a line all the same, and the page says that
+    // the reason depends on the birth time.
+    const unsure = lists[lead].length === 0
+    if (unsure)
+      lists[lead].push({
+        kind: 'element',
+        key: '',
+        side: lead,
+        size: 0,
+        topic: lead === 'do' ? 'things' : 'duty',
+      })
     const second: Side = lead === 'do' ? 'leave' : 'do'
 
-    const keyOf = (side: Side, t: ActTopic) => `${side}|${t}|${part}`
-    const left = (side: Side, t: ActTopic) => {
-      const rows = TABLE[side][t]?.[part] ?? []
-      const seen = used.get(keyOf(side, t))
-      return rows.filter((r, i) => fits(r) && !seen?.has(i)).length
+    /** The lines of a list in this birthday's order, the ones for good days first. */
+    const linesOf = (side: Side, t: ActTopic): readonly ActRow[] => {
+      const order = (rows: readonly ActRow[], salt: number) => {
+        const mine = shuffled(rows, seed * 31 + TOPICS.indexOf(t) * 7 + salt)
+        const start = monthNo * Math.ceil(mine.length / 2)
+        return mine.map((_, i) => mine[(start + i) % mine.length]).filter(fits)
+      }
+      if (side === 'leave') return order(TABLE.leave[t]?.[part] ?? [], 1)
+      if (day.k === 'best') return order(BEST_LINES[t][part], 2)
+      const always = order(DO_LINES[t][part], 3)
+      return day.k === 'good' ? [...order(GOOD_LINES[t][part], 4), ...always] : always
     }
+    const left = (side: Side, t: ActTopic) =>
+      linesOf(side, t).filter((row) => !used.has(row[0])).length
     // The biggest reason whose list still has a new line; else the biggest one.
     const choose = (side: Side, not?: ActTopic): Reason | null => {
       const ok = lists[side].filter((r) => r.topic !== not)
       return ok.find((r) => left(side, r.topic) > 0) ?? ok[0] ?? null
     }
-    const line = (side: Side, t: ActTopic): string => {
-      const L2 = L === 'ko' ? 1 : 0
-      if (day.k === 'best' && side === 'do') {
-        const rows = BEST_LINES[t][part].filter(fits)
-        return rows[(seed + monthNo) % rows.length][L2]
-      }
-      const rows = TABLE[side][t]?.[part] ?? []
-      const key = keyOf(side, t)
-      const seen = used.get(key) ?? new Set<number>()
-      used.set(key, seen)
-      const start = (seed + monthNo * 3) % rows.length
-      const order = rows.map((_, i) => (start + i) % rows.length).filter((i) => fits(rows[i]))
-      if (order.every((i) => seen.has(i))) seen.clear()
-      const i = order.find((x) => !seen.has(x)) ?? order[0]
-      seen.add(i)
-      return rows[i][L2]
+    /** A line that has not been read this month, if possible with a reason that has not been read either. */
+    let beside: ActRow | null = null
+    const line = (side: Side, t: ActTopic): ActRow => {
+      const all = linesOf(side, t)
+      const calm = all.filter((r) => !beside || !argue(r[0], beside[0]))
+      const rows = calm.length ? calm : all
+      const why = (row: ActRow) => `${side}|${t}|${whyOfRow(t, side, row)}`
+      const row =
+        rows.find((r) => !used.has(r[0]) && !(whyOfRow(t, side, r) && used.has(why(r)))) ??
+        rows.find((r) => !used.has(r[0])) ??
+        rows[0]
+      used.add(row[0])
+      used.add(why(row))
+      beside = row
+      return row
     }
 
-    const x = facts.pillar.branch
-    const slow = day.k === 'easy'
-    /** Every way to say a reason on its own. */
-    const ways = (r: Reason): string[] =>
-      r.kind === 'animal'
-        ? tieSentences(r.fact, L)
-        : r.kind === 'helper'
-          ? helperSentences(x, [...c.helpers], L)
-          : r.kind === 'theme'
-            ? themeSentences(r.topic, r.side, e, c.own as FiveElement, slow, L)
-            : elementWays[r.side]
-    /** The same with the name of the day in it. */
-    const waysWithDay = (r: Reason): string[] => {
-      if (r.kind === 'animal') return tieWithDay(r.fact, L)
-      const intro = r.kind === 'helper' ? animalIntro(x, L) : elementIntro(e, L)
-      return fitting([
-        ...(r.kind === 'theme' ? themeWithDay(r.topic, r.side, e, c.own as FiveElement, L) : []),
-        ...ways(r).map((s) => `${intro} ${s}`),
-      ])
-    }
-    /** Behind 'Earth suits you, but '. */
-    const after = (r: Reason): string =>
-      r.kind === 'animal' ? tieAfter(r.fact, L) : lower(ways(r)[0])
-    const familyOf = (r: Reason) => `${r.kind}|${r.side}|${r.topic}`
-
-    // Why the day has its mark, or why a day that should suit the reader has none.
+    // Why the day has its mark, or what evens out on a day without one.
     const covers = new Set<Reason>()
-    let themeSaid = false
     /** The evidence rows the window names. The fold shows them first. */
     const from = new Set<string>()
-    /** The side on which the window has already named the day's animal. */
-    let animalSaid: Side | null = null
-    // The element is a row of its own only when the birth element is unsure.
-    const cover = (r: Reason) => {
-      if (r.kind === 'animal' || r.kind === 'helper') animalSaid = r.side
+    let themeSaid = false
+    const cover = (r: Reason | undefined) => {
+      if (!r) return
       reasons
         .filter((o) => o === r || (r.kind === 'element' && o.kind === 'element'))
         .forEach((o) => {
@@ -617,170 +583,217 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
           from.add(o.key)
         })
     }
-    const whyMark = (): string | null => {
-      const side = markSide ?? (suits ? 'leave' : null)
-      if (!side) return null
-      const on = reasons.filter(
-        (r) => r.side === side && (r.kind !== 'element' || elementWays[side].length > 0)
+    /** Reasons that count at least "somewhat" (the bands of the evidence card). */
+    const BIG = 2.5
+    const animals = (side: Side) =>
+      reasons.filter((r) => r.side === side && (r.kind === 'animal' || r.kind === 'helper'))
+    const up = animals('do')[0]
+    const down = animals('leave')[0]
+    /** The other signs the same animal touches on that side: named in the same breath. */
+    const mates = (r: Reason) =>
+      r.kind === 'animal'
+        ? animals(r.side).flatMap((o) =>
+            o !== r && o.kind === 'animal' && o.size >= BIG ? [o] : []
+          )
+        : []
+    const clauseOf = (r: Reason): Clause => {
+      if (r.kind !== 'animal') return helperClause(x)
+      const more = mates(r)
+      const text = tieClause(
+        r.fact,
+        more.map((m) => m.fact)
       )
-      const lifted = on.some((r) => r.kind === 'element' && r.side === 'do')
-      if (day.k === 'best' && suits && lifted) {
-        const more = on.find((r) => r.kind === 'helper') ?? on.find((r) => r.kind === 'animal')
-        if (more) {
-          cover(more)
-          cover(element as Reason)
-          const both =
-            more.kind === 'helper'
-              ? bothOn((f) => c.helpers.has(f.pillar.branch))
-              : bothOn((f) => SIGNS.some((s) => !!tieWith(f, c, s, 'do', minor)))
-          return bestSentence(e, c, after(more), both === 1 && goods.length > 1 ? month : null, L)
-        }
-      }
-      // On a slow or unmarked day of a good element, and on a good day of an element there is enough of.
-      const against = side === 'leave' ? suits : !lifted && c.stable && c.much.includes(e)
-      const but = against ? elementBut(e, suits, L) : null
-      const say = (family: string, all: readonly string[]) =>
-        but
-          ? fresh(
-              'but',
-              but.map((b) => `${b}${lower(all[0])}`)
-            )
-          : fresh(family, all)
-      const top = on[0]
-      if (top) {
-        cover(top)
-        if (top.kind === 'element' && !but) {
-          const family = `why|${side}|${e}`
-          const more = on.find((r) => r.kind !== 'element')
-          const both =
-            more && turns.has(family) ? elementAnd(e, side, theme, c, after(more), L) : []
-          if (more && both.length) {
-            cover(more)
-            return fresh(`${family}|and`, both)
+      more.filter((m) => m.fact.y === r.fact.y).forEach(cover)
+      return text
+    }
+    const sizeOf = (r: Reason) =>
+      r.size +
+      (r.kind === 'animal'
+        ? mates(r).reduce((n, m) => n + (m.fact.y === r.fact.y ? m.size : 0), 0)
+        : 0)
+    const elementSize = (side: Side) => (element?.side === side ? element.size : 0)
+    /** This kind of the element makes a pair with the reader's own one, and the pair was counted for the day. */
+    const pairs =
+      facts.relations.some((o) => o.kind === '천간합' && o.natalPillar === 'day') &&
+      (day.ev?.groups.some((g) => g.key === 'stem' && g.lift > 0) ?? false)
+
+    const whyMark = (): string | null => {
+      if (unsure) return markSide ? fresh(unsureWays(L)) : null
+      const plus = () => freshClause(goodClauses(e, c))
+      const minus = () => freshClause(hardWays)
+      if (markSide === 'do') {
+        if (good) {
+          cover(element?.side === 'do' ? element : undefined)
+          if (up) {
+            cover(up)
+            return both(plus(), clauseOf(up), L)
           }
-          return fresh(family, ways(top))
+          if (down && down.size >= BIG && elementSize('do') >= sizeOf(down)) {
+            cover(down)
+            return weighs(plus(), clauseOf(down), true, L)
+          }
+          return whole(plus(), L)
         }
-        return say(`why|${familyOf(top)}`, but ? [after(top)] : ways(top))
+        if (pairs && c.own) {
+          from.add('stem')
+          cover(up)
+          const said = pairSentence(e, c.own, c.stable && c.avoid.includes(e), L)
+          return up ? `${said} ${whole(clauseOf(up), L)}` : said
+        }
+        if (up) {
+          cover(up)
+          if (hardWays.length) {
+            cover(element?.side === 'leave' ? element : undefined)
+            return butWhole(minus(), clauseOf(up), L)
+          }
+          return whole(clauseOf(up), L)
+        }
+      } else if (markSide === 'leave') {
+        if (down) {
+          cover(down)
+          if (good || (up && up.size >= BIG)) {
+            const kind = good ? plus() : clauseOf(up)
+            const size = good ? elementSize('do') : sizeOf(up)
+            if (!good) cover(up)
+            return sizeOf(down) > size
+              ? weighs(clauseOf(down), kind, false, L)
+              : butWhole(kind, clauseOf(down), L)
+          }
+          if (hardWays.length) {
+            cover(element?.side === 'leave' ? element : undefined)
+            return both(minus(), clauseOf(down), L)
+          }
+          return whole(clauseOf(down), L)
+        }
+        if (hardWays.length) {
+          cover(element?.side === 'leave' ? element : undefined)
+          if (up && up.size >= BIG) {
+            cover(up)
+            return butWhole(clauseOf(up), minus(), L)
+          }
+          return whole(minus(), L)
+        }
+        if (makes) {
+          from.add(makes.key)
+          return good ? butWhole(plus(), makes.clause, L) : whole(makes.clause, L)
+        }
+      } else {
+        const helper = animals('do').find((r) => r.kind === 'helper')
+        const kind = good ? null : helper
+        const hard =
+          !good && element?.side === 'leave' && element.size >= BIG && hardWays.length > 0
+        if (good || kind) {
+          const minusOne = down ?? (hard ? element : undefined)
+          cover(good && element?.side === 'do' ? element : undefined)
+          cover(kind ?? undefined)
+          cover(minusOne)
+          const a = good ? plus() : clauseOf(kind as Reason)
+          if (down) return evensOut(a, clauseOf(down), L)
+          if (hard) return evensOut(a, minus(), L)
+          return fresh(notEnough(a, 'do', L))
+        }
+        if (down && down.kind === 'animal' && down.fact.tie === '지지충' && !up) {
+          cover(down)
+          return fresh(notEnough(clauseOf(down), 'leave', L))
+        }
+        return null
       }
-      const extra = extras.find((x) => x.side === side)
-      if (extra) {
-        from.add(extra.key)
-        return say('why|extra', [extra.said])
-      }
-      // The element is no helping one, but it is what moved the day: say what it stands for.
-      if (!but && c.own && theme && element?.side === side) {
+      // The element is no helping one, but it is what moved the day: say what it means.
+      if (theme && element?.side === markSide) {
         themeSaid = true
         from.add(element.key)
-        return fresh(`theme|${side}|${theme}`, themeSentences(theme, side, e, c.own, false, L))
+        return null
       }
-      return c.sure ? say('why|small', [smallSentence(side, !!but, L)]) : null
+      return c.sure
+        ? smallSentence(markSide, good && markSide === 'leave' ? plus() : null, L)
+        : null
     }
     const reason = whyMark()
-    const by =
-      day.k === 'best' && !/ both\.$|이날뿐이에요\.$/.test(reason ?? '') ? bestBy(day) : null
-    const why = [reason, by && winsSentence(by, month, L)].filter(Boolean).join(' ') || null
-
-    // On a marked day the row about the reason just named comes first, so why and what belong together.
     const named = lists[lead].find((r) => covers.has(r) && r.kind !== 'element')
+    // On a marked day the row about the reason just named comes first, so why and what belong together.
     const first =
       named && markSide && (day.k === 'best' || left(lead, named.topic) > 0)
         ? named
         : (choose(lead) as Reason)
-    // The day's animal has been praised or blamed: the other thing it does comes next, counted or not.
-    const animal =
-      first.kind === 'animal' || first.kind === 'helper' ? first.side : (animalSaid as Side | null)
-    const turned: Reason[] =
-      animal === null || animal === second
-        ? []
-        : [
-            ...lists[second].filter((r) => r.kind === 'animal' || r.kind === 'helper'),
-            ...(second === 'do' && c.helpers.has(x)
-              ? [
-                  {
-                    kind: 'helper' as const,
-                    key: '',
-                    side: second,
-                    size: 0,
-                    topic: 'help' as const,
-                  },
-                ]
-              : []),
-            ...SIGNS.flatMap((s): Reason[] => {
-              const fact = tieWith(facts, c, s, second, minor)
-              return fact
-                ? [
-                    {
-                      kind: 'animal',
-                      key: '',
-                      side: second,
-                      size: 0,
-                      topic: topicOf(s, minor),
-                      fact,
-                    },
-                  ]
-                : []
-            }),
-          ].filter((r) => r.topic !== first.topic && left(second, r.topic) > 0)
+    // What the day's animal does on the other side comes next, counted or not.
+    const animal = first.kind === 'animal' || first.kind === 'helper'
+    const turned: Reason[] = !animal
+      ? []
+      : [
+          ...lists[second].filter((r) => r.kind === 'animal' || r.kind === 'helper'),
+          ...(second === 'do' && c.helpers.has(x)
+            ? [{ kind: 'helper' as const, key: '', side: second, size: 0, topic: 'help' as const }]
+            : []),
+          ...SIGNS.flatMap((s): Reason[] => {
+            const fact = tieWith(facts, c, s, second, minor)
+            return fact
+              ? [{ kind: 'animal', key: '', side: second, size: 0, topic: topicOf(s, minor), fact }]
+              : []
+          }),
+        ].filter((r) => r.topic !== first.topic && left(second, r.topic) > 0)
     const next = turned[0] ?? choose(second, first.topic)
     const other = next && left(second, next.topic) > 0 ? next : null
-    const act = (r: Reason, isLead: boolean): DayAct => {
+
+    const act = (r: Reason, isLead: boolean): DayAct & { reason: string } => {
       if (r.kind !== 'theme' && r.key) from.add(r.key)
-      const text = line(r.side, r.topic)
-      const covered = why !== null && (covers.has(r) || (themeSaid && r.kind === 'theme'))
-      const again = (isLead ? animalSaid : animal) === (r.side === 'do' ? 'leave' : 'do')
-      const all =
-        again && r.kind === 'animal'
-          ? sameTie(r.fact, L)
-          : again && r.kind === 'helper'
-            ? stillHelps(x, L)
-            : ways(r)
-      const alone =
-        covered || (isLead && !why) ? null : fresh(`${familyOf(r)}${again ? '|again' : ''}`, all)
+      const row = line(r.side, r.topic)
+      const key = whyOfRow(r.topic, r.side, row)
+      /** Every way to say the reason: with the name of the day, or under a "Why:" that has named it. */
+      const ways = (named: boolean): string[] => {
+        if (r.kind === 'animal') return tieRow(r.fact, r.side, named, L)
+        if (r.kind === 'helper') return helperRow(x, named, L)
+        if (r.kind === 'theme' && key)
+          return themeRow(r.topic, r.side, key, e, c.own as FiveElement, named, L)
+        if (unsure) return [dayIntro(facts, L)]
+        const what = whole(r.side === 'do' ? goodClauses(e, c)[0] : hardWays[0], L)
+        return [named ? what : `${dayIntro(facts, L)} ${what}`]
+      }
       return {
-        text,
-        why: isLead ? fresh(`day|${familyOf(r)}`, waysWithDay(r)) : (alone ?? ways(r)[0]),
-        ...(why && (isLead || covered) ? { short: alone } : {}),
+        text: row[L === 'ko' ? 1 : 0],
+        why: fresh(fitting(ways(false))),
         topic: r.topic,
+        reason: fresh(ways(true)),
       }
     }
-    const a = act(first, true)
-    const b = other ? act(other, false) : null
+    const { reason: aSaid, ...a } = act(first, true)
+    const bAct = other ? act(other, false) : null
+    // The "Why:" of a day whose element alone moved it: what the element means, in the words of its line.
+    const mainWhy = themeSaid && first.kind === 'theme' ? aSaid : reason
+    const alike =
+      day.k === 'best' && good && up
+        ? (f: DayFacts) =>
+            suits(STEM_ELEMENT[f.pillar.stem], c) &&
+            (up.kind === 'helper'
+              ? c.helpers.has(f.pillar.branch)
+              : SIGNS.some((s) => !!tieWith(f, c, s, 'do', minor)))
+        : null
+    const by = day.k === 'best' && mainWhy ? bestBy(day, alike) : null
+    const why = mainWhy && [mainWhy, by && bestSentence(by, month, L)].filter(Boolean).join(' ')
+    const under = (r: Reason, words: string) =>
+      covers.has(r) || (themeSaid && r.kind === 'theme' && r === first) || unsure ? null : words
+    const lines: Record<Side, DayAct | null> = { do: null, leave: null }
+    lines[lead] = { ...a, ...(why ? { short: under(first, aSaid) } : {}) }
+    if (bAct && other) {
+      const { reason: bSaid, ...b } = bAct
+      lines[second] = { ...b, ...(why ? { short: under(other, bSaid) } : {}) }
+    }
 
     out.set(day.iso, {
       lead,
-      do: lead === 'do' ? a : b,
-      leave: lead === 'do' ? b : a,
-      mark: why && `${dayIntro(facts, L)} ${why}`,
+      ...lines,
+      mark: why ? `${dayIntro(facts, L)} ${why}` : null,
       keys: [...from],
-      ties: tiesOf(facts, c),
-      ...(c.own && theme
-        ? {
-            own: ownTie(
-              theme,
-              e,
-              {
-                side: element?.side ?? null,
-                much: element?.side === 'leave' && c.stable && c.much.includes(e),
-              },
-              L
-            ),
-          }
-        : {}),
       ...(!markSide && lead === 'do'
         ? { title: TITLES[first.topic][part][L === 'ko' ? 1 : 0] }
         : {}),
-      name:
-        L === 'ko'
-          ? `${dayIntro(facts, L).replace(/이에요\.$/, '')}(${facts.pillar.stem}${facts.pillar.branch})`
-          : `${pillarWords(`${facts.pillar.stem}${facts.pillar.branch}`, L).replace(/^(Yin|Yang) /, '')} day`,
     })
   }
   return out
 }
 
-// ── The month: who the reader is, what the good days have in common ──
+// ── The month: who the reader is ────────────────────────────────────
 
-/** The line under the birthday, the line under the month, and the four signs. Only counted facts. */
+/** The line under the birthday and the four signs. Only counted facts. */
 export function monthKey(input: MonthActsInput, minor: boolean): MonthKey {
   const { locale: L, natal } = input
   const c = chartFacts(natal, input.balanceStable)
@@ -808,39 +821,17 @@ export function monthKey(input: MonthActsInput, minor: boolean): MonthKey {
       }
   }
 
-  let under: string | null = null
-  if (c.stable) {
-    const suits = input.days.filter((d) => {
-      const f = input.factsOf(d.iso)
-      return !!f && c.helps.includes(STEM_ELEMENT[f.pillar.stem])
-    })
-    const isGood = (d: ActsDay) => d.k === 'good' || d.k === 'best'
-    const n = input.days.filter(isGood).length
-    const on = suits.filter(isGood).length
-    const list = ko ? listKo(helps, 'or') : listEn(helps, 'or')
-    if (n >= 2 && on === n)
-      under = ko
-        ? `좋은 날 ${n}일이 모두 ${list}의 날이에요.`
-        : `${n === 2 ? 'Both' : `All ${n}`} good days are ${list} days.`
-    else if (n >= 3 && on * 3 >= n * 2)
-      under = ko
-        ? `좋은 날 ${n}일 가운데 ${on}일이 ${list}의 날이에요.`
-        : `${on} of your ${n} good days are ${list} days.`
-  }
-
   const signs: SignRow[] = []
   for (const s of SIGNS) {
     const b = c.signs[s]
-    if (b) signs.push({ at: s, ...signRow(signKey(s, minor), b, L) })
+    if (b) signs.push(signRow(signKey(s, minor), b, L))
   }
   const helpers = [...c.helpers].map((b) => ANIMAL[b][L])
   const turn = natal.pillarAlts.find((a) => a.pillar === 'day')
   const other = c.signs.year ? otherYearAnimal(natal, c.signs.year) : null
   return {
     who,
-    under,
     signs,
-    ...(own ? { own } : {}),
     ...(turn ? { turn: pageWords.dayTurn(clock(turn.switchHm, L), turn.altBefore, L) } : {}),
     ...(other && c.signs.year
       ? { year: pageWords.yearAnimal(ANIMAL[c.signs.year][L], ANIMAL[other][L], L) }

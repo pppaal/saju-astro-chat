@@ -6,18 +6,8 @@
   },
   {
     "rule": "birth-pillar animal",
-    "engine": "Your birth-day Goat",
-    "shown": "Your birth-day animal (Goat)"
-  },
-  {
-    "rule": "birth-pillar animal",
     "engine": "your birth-day Ox",
     "shown": "your birth-day animal (Ox)"
-  },
-  {
-    "rule": "birth-pillar animal",
-    "engine": "Your birth-day Ox",
-    "shown": "Your birth-day animal (Ox)"
   },
   {
     "rule": "birth-pillar animal",
@@ -26,18 +16,8 @@
   },
   {
     "rule": "birth-pillar animal",
-    "engine": "Your birth-day Rooster",
-    "shown": "Your birth-day animal (Rooster)"
-  },
-  {
-    "rule": "birth-pillar animal",
     "engine": "your birth-hour Dragon",
     "shown": "your birth-hour animal (Dragon)"
-  },
-  {
-    "rule": "birth-pillar animal",
-    "engine": "Your birth-hour Dragon",
-    "shown": "Your birth-hour animal (Dragon)"
   },
   {
     "rule": "birth-pillar animal",
@@ -46,18 +26,8 @@
   },
   {
     "rule": "birth-pillar animal",
-    "engine": "Your birth-hour Rabbit",
-    "shown": "Your birth-hour animal (Rabbit)"
-  },
-  {
-    "rule": "birth-pillar animal",
     "engine": "your birth-month Dog",
     "shown": "your birth-month animal (Dog)"
-  },
-  {
-    "rule": "birth-pillar animal",
-    "engine": "Your birth-month Dog",
-    "shown": "Your birth-month animal (Dog)"
   },
   {
     "rule": "birth-pillar animal",
@@ -66,18 +36,8 @@
   },
   {
     "rule": "birth-pillar animal",
-    "engine": "Your birth-month Rabbit",
-    "shown": "Your birth-month animal (Rabbit)"
-  },
-  {
-    "rule": "birth-pillar animal",
     "engine": "your birth-month Tiger",
     "shown": "your birth-month animal (Tiger)"
-  },
-  {
-    "rule": "birth-pillar animal",
-    "engine": "Your birth-month Tiger",
-    "shown": "Your birth-month animal (Tiger)"
   },
   {
     "rule": "birth-year animal",
@@ -86,28 +46,13 @@
   },
   {
     "rule": "birth-year animal",
-    "engine": "Your birth-year Dragon",
-    "shown": "Your zodiac animal (Dragon)"
-  },
-  {
-    "rule": "birth-year animal",
     "engine": "your birth-year Monkey",
     "shown": "your zodiac animal (Monkey)"
   },
   {
     "rule": "birth-year animal",
-    "engine": "Your birth-year Monkey",
-    "shown": "Your zodiac animal (Monkey)"
-  },
-  {
-    "rule": "birth-year animal",
     "engine": "your birth-year Pig",
     "shown": "your zodiac animal (Pig)"
-  },
-  {
-    "rule": "birth-year animal",
-    "engine": "Your birth-year Pig",
-    "shown": "Your zodiac animal (Pig)"
   },
   {
     "rule": "chart",
@@ -361,11 +306,6 @@
   },
   {
     "rule": "natal planet",
-    "engine": "Your birth Moon",
-    "shown": "The Moon's place in your birth chart"
-  },
-  {
-    "rule": "natal planet",
     "engine": "your birth Neptune",
     "shown": "Neptune's place in your birth chart"
   },
@@ -396,18 +336,8 @@
   },
   {
     "rule": "natal planet",
-    "engine": "Your Chiron stands for",
-    "shown": "In your birth chart, Chiron stands for"
-  },
-  {
-    "rule": "natal planet",
     "engine": "your Jupiter",
     "shown": "Jupiter's place in your birth chart"
-  },
-  {
-    "rule": "natal planet",
-    "engine": "Your Jupiter stands for",
-    "shown": "In your birth chart, Jupiter stands for"
   },
   {
     "rule": "natal planet",
@@ -416,53 +346,13 @@
   },
   {
     "rule": "natal planet",
-    "engine": "Your Mars stands for",
-    "shown": "In your birth chart, Mars stands for"
-  },
-  {
-    "rule": "natal planet",
-    "engine": "Your Mercury stands for",
-    "shown": "In your birth chart, Mercury stands for"
-  },
-  {
-    "rule": "natal planet",
-    "engine": "Your Neptune stands for",
-    "shown": "In your birth chart, Neptune stands for"
-  },
-  {
-    "rule": "natal planet",
     "engine": "your Pluto",
     "shown": "Pluto's place in your birth chart"
   },
   {
     "rule": "natal planet",
-    "engine": "Your Pluto stands for",
-    "shown": "In your birth chart, Pluto stands for"
-  },
-  {
-    "rule": "natal planet",
     "engine": "your Saturn",
     "shown": "Saturn's place in your birth chart"
-  },
-  {
-    "rule": "natal planet",
-    "engine": "Your Saturn stands for",
-    "shown": "In your birth chart, Saturn stands for"
-  },
-  {
-    "rule": "natal planet",
-    "engine": "Your Sun stands for",
-    "shown": "In your birth chart, the Sun stands for"
-  },
-  {
-    "rule": "natal planet",
-    "engine": "Your Uranus stands for",
-    "shown": "In your birth chart, Uranus stands for"
-  },
-  {
-    "rule": "natal planet",
-    "engine": "Your Venus stands for",
-    "shown": "In your birth chart, Venus stands for"
   },
   {
     "rule": "pillar area",
@@ -521,18 +411,8 @@
   },
   {
     "rule": "pull -> slow",
-    "engine": "astrology's pulls",
-    "shown": "astrology's slow-downs"
-  },
-  {
-    "rule": "pull -> slow",
     "engine": "Big lifts and big pulls",
     "shown": "Big lifts and big slow-downs"
-  },
-  {
-    "rule": "pull -> slow",
-    "engine": "lifts and pulls",
-    "shown": "lifts and slow-downs"
   },
   {
     "rule": "pull -> slow",
@@ -548,11 +428,6 @@
     "rule": "pull -> slow",
     "engine": "pulled the day down",
     "shown": "slowed the day"
-  },
-  {
-    "rule": "pull -> slow",
-    "engine": "strongest pulls",
-    "shown": "strongest slow-downs"
   },
   {
     "rule": "pull -> slow",
@@ -771,18 +646,8 @@
   },
   {
     "rule": "system name",
-    "engine": "from saju",
-    "shown": "from Korean astrology"
-  },
-  {
-    "rule": "system name",
     "engine": "In astrology, ",
     "shown": "In Western astrology, "
-  },
-  {
-    "rule": "system name",
-    "engine": "in saju",
-    "shown": "in Korean astrology"
   },
   {
     "rule": "system name",
@@ -791,42 +656,7 @@
   },
   {
     "rule": "system name",
-    "engine": "part astrology",
-    "shown": "part Western astrology"
-  },
-  {
-    "rule": "system name",
-    "engine": "parts astrology",
-    "shown": "parts Western astrology"
-  },
-  {
-    "rule": "system name",
-    "engine": "parts saju",
-    "shown": "parts Korean astrology"
-  },
-  {
-    "rule": "system name",
-    "engine": "Saju month",
-    "shown": "Korean-astrology month"
-  },
-  {
-    "rule": "system name",
     "engine": "saju theme",
     "shown": "Korean-astrology theme"
-  },
-  {
-    "rule": "system name",
-    "engine": "Saju's",
-    "shown": "Korean astrology's"
-  },
-  {
-    "rule": "system name",
-    "engine": "so astrology's",
-    "shown": "so Western astrology's"
-  },
-  {
-    "rule": "time zone",
-    "engine": "Chicago time",
-    "shown": "US Central time"
   }
 ]

@@ -356,7 +356,7 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
     )
   })
 
-  it('plain words only: no Hangul, Hanja, engine star names or off-limits topics, almanac fold included', () => {
+  it('plain words only: no Hangul, Hanja, engine star names or off-limits topics', () => {
     for (const b of [sample, la]) {
       for (const d of b.plain.days) {
         const ev = d.ev!
@@ -377,15 +377,6 @@ describeRealEphemeris("'Why this mark' on the real engine (synthetic people, Dec
         }
       }
     }
-    // The almanac fold (EN) is plain words too: no Hanja, Hangul or romanized names.
-    for (const b of [sample, la])
-      for (const d of b.plain.days)
-        for (const r of d.why.details) {
-          const t = `${r.label} ${r.text}`
-          expect(HANGUL.test(t), `${d.iso}: ${t}`).toBe(false)
-          expect(HANJA.test(t), `${d.iso}: ${t}`).toBe(false)
-          expect(t, `${d.iso}: ${t}`).not.toMatch(/gwiin|cheoneul|pyeongwan|jiji-|banhap|lift \d/i)
-        }
     // 'Helper day' is explained by the day's animal, not by the word again.
     const helper = day(sample, '2026-12-10').ev!.groups.find((r) => r.key === 'marker:천을귀인')!
     expect(helper.long).toMatch(/^Helper day \(.*\)$/)

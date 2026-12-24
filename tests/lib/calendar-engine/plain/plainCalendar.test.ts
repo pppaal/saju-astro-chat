@@ -236,7 +236,6 @@ describe('plain wording is honest and paired', () => {
       expect(v.title.en).not.toMatch(/mixed/i)
     }
     expect(ui('tryNot', 'en')).toBe('Try not to')
-    expect(ui('chartDetails', 'en')).toBe('For checking against an almanac')
   })
 
   it('screen chrome (UI table) has both languages and passes the honesty check, every key', () => {
@@ -246,7 +245,6 @@ describe('plain wording is honest and paired', () => {
       expect(ui(k, 'ko').trim(), `ui ${k} ko`).not.toBe('')
     }
     expect(ui('promise', 'en')).toBe('A reading is a tendency, not a promise.')
-    expect(ui('evNoAstro', 'en')).toBe('Nothing from Western astrology counted')
     expect(ui('tuNoteTitle', 'en')).toBe('No birth time? Your calendar still works.')
   })
 
@@ -283,12 +281,12 @@ describe('plain wording is honest and paired', () => {
       'howCalendar',
       'tuMore',
       'shareDay',
-      'shareMonth',
       'backToday',
       'makeYours',
     ] as const) {
       expect(words(ui(k, 'en')), k).toBeLessThanOrEqual(5)
     }
+    expect(words(say.shareMonth('December', 'en'))).toBeLessThanOrEqual(3)
     // 달 카드 밑 안내 한 줄.
     expect(words(ui('tapWhy', 'en'))).toBeLessThanOrEqual(6)
     expect(words(say.nextGoodLead('en'))).toBeLessThanOrEqual(3)
@@ -296,7 +294,14 @@ describe('plain wording is honest and paired', () => {
 
   it('the example names whose clock it is: here, or its own birth city (never "where you are now" for the birth clock)', () => {
     expect(say.zoneLine('US Pacific', 'here', 'Seoul', true, 'en')).toBe(
-      'Days follow US Pacific time, where you are now. The example’s birth chart uses the clock at the birthplace (Seoul time).'
+      'Days and hours are in your local time (US Pacific). The example’s birth chart uses the clock at the birthplace (Seoul time).'
+    )
+    // Born where they are: the second clock would be the same one.
+    expect(say.zoneLine('US Central', 'same', 'US Central', false, 'en')).toBe(
+      'Days and hours are in your local time (US Central).'
+    )
+    expect(say.zoneLine('미국 중부', 'same', '미국 중부', false, 'ko')).toBe(
+      '날짜와 시간은 지금 있는 곳(미국 중부) 기준이에요.'
     )
     expect(say.zoneLine('Seoul', 'born', 'Seoul', true, 'en')).toBe(
       'Days follow Seoul time, where the example person was born.'
@@ -327,19 +332,16 @@ describe('plain wording is honest and paired', () => {
       say.zoneLine('Seoul', 'born', 'Seoul', false, 'en'),
       say.zoneLine('US Central', 'here', 'Seoul', true, 'en'),
       say.zoneLine('Seoul', 'born', 'Seoul', true, 'en'),
-      ...(['good', 'easy'] as const).flatMap((k) =>
-        [1, 4].map((n) => say.placeInMonth(k, n, 'December', 'en'))
-      ),
-      say.bestHours('3–11 pm', ['Fire'], false, 'en'),
-      say.bestHours('9 am–3 pm', undefined, true, 'en'),
+      say.bestHours('9 am–3 pm', 'en'),
+      say.hoursAround('9:00 am – 3:00 pm', 'US Central', 'en'),
       say.hoursWhy(['Water', 'Wood'], 'en'),
-      say.monthPlan('2027-01-04', ['2027-01-13', '2027-01-15'], 'en'),
+      say.monthPlan({ best: '2027-01-04', rest: ['2027-01-13', '2027-01-15'] }, null, 'en'),
+      say.shareMonth('January', 'en'),
       say.dayTurn('11:51 pm', false, 'en'),
       say.westSigns('Sun in Taurus', 'en'),
       say.shareNote('My best day is Monday the 4th.', 'en'),
       ...[1, 2, 3, 4].map((n) => say.signsTitle(n, 'en')),
       say.helperAnimals(['Pig', 'Rooster'], 'en'),
-      say.daySigns('Earth Rooster day', 4, 'en'),
       say.sampleBorn('Feb 9, 1995', '6:40 AM', 'Seoul', 'en'),
       say.bornLine('Austin', 'Mar 14, 1992', '8:30 AM', 'en'),
       say.todayAria('2026-12-18', 'In-between day', 'en'),
@@ -428,45 +430,41 @@ describe('plain wording is honest and paired', () => {
   })
 
   it('the short pieces of the day window read right in both languages', () => {
-    expect(say.placeInMonth('good', 1, 'January', 'en')).toBe('The one good day in January')
-    expect(say.placeInMonth('easy', 6, '1월', 'ko')).toBe('1월의 쉬어 갈 날 6일 중 하나')
-    // The element is the reason of the hours, so it stands beside them. Months saved before have none.
-    expect(say.bestHours('오후 3–11시', undefined, false, 'ko')).toBe('오후 3–11시가 편해요')
-    expect(say.bestHours('오전 7시 반–11시 반', ['물'], true, 'ko')).toBe(
-      '오전 7시 반–11시 반(물의 시간)이 가장 좋아요'
+    expect(say.bestHours('오후 3–11시', 'ko')).toBe('오후 3–11시가 가장 좋아요')
+    expect(say.bestHours('오전 7시 반–11시 반', 'ko')).toBe('오전 7시 반–11시 반이 가장 좋아요')
+    expect(say.bestHours('3–11 pm', 'en')).toBe('best 3–11 pm')
+    // The same clock hours carry another element on another day, so the sentence says that they do.
+    expect(say.hoursWhy(['Water'], 'en')).toBe(
+      'Hours have an element too, and it changes from day to day. On this day these are Water hours, and Water suits you.'
     )
-    expect(say.bestHours('3–11 pm', ['Fire', 'Earth'], false, 'en')).toBe(
-      'easiest 3–11 pm (Fire\u00a0and\u00a0Earth\u00a0hours)'
-    )
-    expect(say.hoursWhy(['Water'], 'en')).toContain(
-      'These are Water hours, and Water suits you. Somebody else with the same element gets the same hours.'
-    )
+    expect(say.hoursWhy(['Water', 'Wood'], 'en')).toContain('Water and Wood suit you.')
     expect(say.hoursWhy(['물', '나무'], 'ko')).toContain('물 · 나무의 시간이라 나에게 잘 맞아요.')
     expect(say.signsTitle(3, 'en')).toBe('Your three signs')
     expect(say.signsTitle(4, 'ko')).toBe('내 네 자리')
     expect(say.helperAnimals(['돼지', '닭'], 'ko')).toContain('돼지 · 닭이에요.')
     expect(say.helperAnimals(['닭', '돼지'], 'ko')).toContain('닭 · 돼지예요.')
-    expect(say.daySigns('Earth Rooster day', 4, 'en')).toBe('Earth Rooster day and your four signs')
-    expect(say.daySigns('흙 닭의 날(己酉)', 3, 'ko')).toBe('흙 닭의 날(己酉)과 내 세 자리')
   })
 
-  it('the month in one sentence, with the days that are there', () => {
-    expect(say.monthPlan('2027-01-04', ['2027-01-13', '2027-01-15'], 'en')).toBe(
-      'Save the big thing for Monday the 4th, and take it easy from the 13th to the 15th.'
+  it('the month in one or two sentences, with the days that are there', () => {
+    const rest: [string, string] = ['2027-01-13', '2027-01-15']
+    const best = '2027-01-23'
+    expect(say.monthPlan({ best, weekday: '2027-01-04', rest }, null, 'en')).toBe(
+      'Save the big thing for Saturday the 23rd, or Monday the 4th if it has to be a weekday. The slowest stretch is the 13th to the 15th.'
     )
-    expect(say.monthPlan('2027-01-04', ['2027-01-13', '2027-01-14'], 'en')).toBe(
-      'Save the big thing for Monday the 4th, and take it easy on the 13th and the 14th.'
+    expect(say.monthPlan({ rest: ['2027-01-21', '2027-01-22'] }, null, 'en')).toBe(
+      'The slowest stretch is the 21st and the 22nd.'
     )
-    expect(say.monthPlan('2027-01-23', null, 'en')).toBe(
-      'Save the big thing for Saturday the 23rd.'
+    expect(say.monthPlan({ best, rest }, 'January', 'en')).toBe(
+      'In January, save the big thing for Saturday the 23rd. The slowest stretch is the 13th to the 15th.'
     )
-    expect(say.monthPlan(null, ['2027-01-21', '2027-01-22'], 'en')).toBe(
-      'Take it easy on the 21st and the 22nd.'
+    expect(say.monthPlan({ rest }, 'January', 'en')).toBe(
+      'The slowest stretch in January is the 13th to the 15th.'
     )
-    expect(say.monthPlan('2027-01-04', ['2027-01-13', '2027-01-15'], 'ko')).toBe(
-      '큰일은 4일 월요일에 하고, 13일부터 15일까지는 쉬엄쉬엄 가세요.'
+    expect(say.monthPlan({ best, weekday: '2027-01-04', rest }, null, 'ko')).toBe(
+      '큰일은 23일 토요일에 하세요. 평일이어야 하면 4일 월요일이 좋아요. 제일 쉬엄쉬엄 갈 때는 13일부터 15일까지예요.'
     )
-    expect(say.monthPlan(null, null, 'en')).toBe('')
+    expect(say.monthPlan({ best }, '1월', 'ko')).toBe('큰일은 1월 23일 토요일에 하세요.')
+    expect(say.monthPlan({}, null, 'en')).toBe('')
   })
 
   it('one or two good days left are named on the button, never "December’s good days"', () => {

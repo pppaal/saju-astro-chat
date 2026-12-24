@@ -148,24 +148,26 @@ describe('a month with one thing to do and one to leave', () => {
   })
 
   it('sends a message that asks back, in the right tense', () => {
+    // Two friends can have the same best day, so the message says what the day is for.
     expect(monthShareText(m, '2026-12-11', 'en')).toBe(
-      'My best day in December is Sunday the 20th. When is yours?'
+      'Sunday, December 20 is my day to ask for the big favor. What’s yours for?'
     )
     expect(monthShareText(m, '2026-12-24', 'en')).toBe(
-      'My best day in December was Sunday the 20th. When is yours?'
+      'Sunday, December 20 was my best day. When was yours?'
     )
-    const ko = { ...m, name: '12월' }
-    expect(monthShareText(ko, '2026-12-11', 'ko')).toBe(
-      '내 12월 최고의 날은 20일 일요일이래요. 너는 언제야?'
+    expect(monthShareText(m, '2026-12-11', 'ko')).toBe(
+      '12월 20일 일요일은 내가 큰 부탁을 하는 날이야. 너는 뭐 하는 날이야?'
     )
-    expect(monthShareText(ko, '2026-12-24', 'ko')).toContain('20일 일요일이었대요.')
+    expect(monthShareText(m, '2026-12-24', 'ko')).toBe(
+      '12월 20일 일요일이 내 최고의 날이었어. 너는 언제였어?'
+    )
+    // A day without a line of its own (an older row): only the date.
+    expect(monthShareText(makeMonth('2026-12'), '2026-12-11', 'en')).toBe(
+      'Sunday, December 20 is my best day. When is yours?'
+    )
     expect(dayShareText(best, 'en')).toBe(
       'My calendar for Sun, Dec 20: “Ask for the big favor (day 20).” What does yours say?'
     )
-    const nth = (best: number) => monthShareText({ ...m, best }, '2026-12-01', 'en')
-    expect(
-      [1, 2, 3, 11, 12, 13, 21, 22, 23, 31].map((n) => /the (\w+)\./.exec(nth(n))![1])
-    ).toEqual(['1st', '2nd', '3rd', '11th', '12th', '13th', '21st', '22nd', '23rd', '31st'])
     // No best day: the headline goes along, nothing is made up.
     expect(monthShareText({ ...m, best: null }, '2026-12-01', 'en')).toBe(
       `My December: ${m.counts.good} good days`

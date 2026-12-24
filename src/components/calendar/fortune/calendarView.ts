@@ -6,10 +6,11 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { DayKind, PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
-import { longestSpan, longestSpanAt } from '@/lib/calendar-engine/plain/hourSpan'
+import { longestSpan } from '@/lib/calendar-engine/plain/hourSpan'
 import {
   addDays,
   diffDays,
+  dowOf,
   drawnState,
   drawnTitle,
   say,
@@ -127,10 +128,38 @@ export function shortHours(hours: string | null, locale: AppLocale): string | nu
 export const dayTitle = (d: PlainDay, locale: AppLocale): string =>
   (drawnState(d.k) === 'none' && d.acts?.title) || drawnTitle(d.k, locale)
 
-/** The best day of the month still to come, and its longest run of two or more slower days not yet over. */
-export function monthPlan(m: PlainMonth, todayIso: string, locale: AppLocale): string {
-  const best = m.days.find((d) => d.d === m.best && d.iso >= todayIso)
-  let rest: [string, string] | null = null
+/** The good days of a month that are still to come. */
+export const goodsLeft = (m: PlainMonth, todayIso: string): PlainDay[] =>
+  m.days.filter((d) => isGood(d) && d.iso >= todayIso)
+
+/**
+ * The month the line, the share button and the calendar-file button talk about: the one on the page, or
+ * the next one when this month has no good day left. Near the end of a month nobody needs its past days.
+ */
+export function monthAhead(
+  m: PlainMonth,
+  next: PlainMonth | undefined,
+  todayIso: string
+): PlainMonth {
+  const now = monthPhase(m.ym, todayIso) === 'now'
+  return now && next && goodsLeft(m, todayIso).length === 0 ? next : m
+}
+
+/**
+ * The plan of a month: its best day still to come, a weekday beside it when that is a Saturday or a Sunday
+ * (a raise, a bank and a landlord wait until Monday), and the longest run of days to take it easy.
+ */
+export function monthPlan(
+  m: PlainMonth,
+  todayIso: string,
+  locale: AppLocale,
+  named = false
+): string {
+  const left = goodsLeft(m, todayIso).sort((a, b) => b.score - a.score)
+  const best = left.find((d) => d.d === m.best) ?? left[0]
+  const weekend = (d: PlainDay) => [0, 6].includes(dowOf(d.iso))
+  const weekday = best && weekend(best) ? left.find((d) => !weekend(d)) : undefined
+  let rest: [string, string] | undefined
   let from: PlainDay | null = null
   for (const d of m.days) {
     if (d.k !== 'easy' || d.iso < todayIso) {
@@ -141,21 +170,17 @@ export function monthPlan(m: PlainMonth, todayIso: string, locale: AppLocale): s
     if (d.d > from.d && (!rest || d.d - from.d > diffDays(rest[0], rest[1])))
       rest = [from.iso, d.iso]
   }
-  return say.monthPlan(best?.iso ?? null, rest, locale)
+  return say.monthPlan(
+    { best: best?.iso, today: best?.iso === todayIso, weekday: weekday?.iso, rest },
+    named ? m.name : null,
+    locale
+  )
 }
 
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
-
 /**
- * The grey words under a day's name, one after the other with a dot between them.
- *
- *  - Today card: the name of the day ('Christmas Eve') and the best hours, on one line. Nothing else: the
- *    element of the hours is in the window, one tap away, and the whole month stays on the first screen.
- *  - Day window: a day with a mark also says where it stands in the month ('One of 4 good days in
- *    January'); the best day does not, because its name says it. The name of the day takes that place.
- *    A day that is over starts with 'Past day' and has no hours: nobody can use them any more.
- *
- * Only counted facts: the marks of the month, the calendar date, the engine's hours.
+ * The grey words under a day's name, one after the other with a dot between them: the name of the day
+ * ('Christmas Eve') and, on a good day, its best hours. In the window a day that is over starts with 'Past
+ * day'; its hours are gone, because nobody can use them any more.
  */
 export function dayNote(
   day: PlainDay,
@@ -164,22 +189,12 @@ export function dayNote(
   where: { window: boolean; todayIso: string }
 ): string[] {
   const past = day.iso < where.todayIso
-  const name = holidayOf(month, day.d)
-  const mark = drawnState(day.k)
-  const n = mark === 'easy' ? month.counts.easy : month.counts.good
-  const place =
-    name ??
-    (where.window && (mark === 'good' || mark === 'easy')
-      ? say.placeInMonth(mark, n, month.name, locale)
-      : null)
-  const hours = past ? null : shortHours(day.hours, locale)
-  const of = where.window ? day.hoursOf?.[longestSpanAt(day.hours)] : undefined
-  const parts = [place, hours && say.bestHours(hours, of, isGood(day), locale)].filter(
-    (x): x is string => !!x
-  )
-  if (!past || !where.window) return parts
-  const first = place && !name && locale === 'en' ? [lowerFirst(place)] : place ? [place] : []
-  return [ui('pastDay', locale), ...first]
+  const hours = past || !isGood(day) ? null : shortHours(day.hours, locale)
+  return [
+    past && where.window && ui('pastDay', locale),
+    holidayOf(month, day.d),
+    hours && say.bestHours(hours, locale),
+  ].filter((x): x is string => !!x)
 }
 
 /**

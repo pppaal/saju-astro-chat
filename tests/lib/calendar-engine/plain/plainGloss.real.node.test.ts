@@ -52,7 +52,7 @@ const { describeRealEphemeris } = await import('../../../helpers/realEphemeris')
 const { loadPlainMonth, natalLoader } = await import('@/app/calendar/plainMonthServer')
 const { gloss, glossEn } = await import('@/lib/calendar-engine/plain/plainGloss')
 const { verdictWords } = await import('@/lib/calendar-engine/plain/plainWords')
-const { foldReasons } = await import('@/lib/calendar-engine/plain/dayAnswer')
+const { foldReasons, westReason } = await import('@/lib/calendar-engine/plain/dayAnswer')
 const { lunarYearAnimal } = await import('@/lib/calendar-engine/plain/lunarYearAnimal')
 const { undateText } = await import('@/lib/calendar-engine/derivers/datedText')
 const { HONESTY_BANNED_EN } = await import('@/lib/calendar-engine/plain/plainCalendar')
@@ -117,7 +117,6 @@ function drawn(pm: Plain, L: 'en' | 'ko'): string[] {
   for (const d of pm.days) {
     const t = (s: string) => (d.iso === TODAY ? s : (undateText(s, L === 'ko') ?? s))
     out.push(t(d.lineParts?.rest ?? d.line))
-    out.push(d.why.grade[0]?.replace(/^Graded on a curve: /, '').split('. ')[0] ?? '')
     for (const g of d.good) out.push(g.t)
     out.push(...d.tryNot)
     if (d.tip) out.push(t(d.tip))
@@ -126,15 +125,11 @@ function drawn(pm: Plain, L: 'en' | 'ko'): string[] {
       out.push(ev.because.short ?? ev.because.text)
       const v = verdictWords(ev, L)
       out.push(v.text, v.sub ?? '')
-      // 뜻 한 줄(mean)은 카드 자신의 줄에만 있다.
-      out.push(...ev.saju.map((r) => r.mean ?? ''))
-      for (const r of [...foldReasons(d), ...(ev.astro ? [ev.astro] : [])])
-        out.push(r.long, r.mean ?? '')
-      out.push(ev.share.text)
+      const west = westReason(ev)
+      for (const r of foldReasons(d)) out.push(r.long)
+      if (west && west !== 'everyone') out.push(west.long)
     }
     for (const e of pm.events.filter((x) => x.d === d.d)) out.push(e.text)
-    // 'For checking against an almanac' 접힘의 줄(이름 · 글).
-    for (const r of d.why.details) out.push(r.label, r.text)
   }
   return out.filter(Boolean)
 }

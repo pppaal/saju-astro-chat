@@ -41,8 +41,6 @@ export interface PlainEvent {
 export interface PlainRow {
   label: string
   text: string
-  /** 줄 끝 링크 — 'Add your birth time'. */
-  link?: 'addTime'
 }
 
 /** 크기 띠(고정 — Big ≥ 4 · Medium ≥ 2.5 · Small) + 방향. 섞인 묶음(push-pull)은 size null. */
@@ -50,7 +48,7 @@ export type ReasonTag = { size: 'big' | 'medium' | 'small' | null; dir: 'lift' |
 
 /**
  * 그날 점수 상위 8 신호를 같은 뜻끼리 묶은 이유 하나(cal4 plan §3 · rules.mjs).
- * 쉬운 말만 — 한자 · 한글 용어는 details 에만.
+ * 쉬운 말만 — 한자 · 한글 용어는 싣지 않는다.
  */
 export interface PlainReason {
   /** 안정 키 — 화면이 같은 이유를 두 번 그리지 않게. */
@@ -62,6 +60,8 @@ export interface PlainReason {
   long: string
   /** 'around 1:20 pm' · 'late morning' · 'all day'. */
   when?: string
+  /** 누구에게나 같은 하늘의 일(밝은 별 · 빈 달 · 택일 하늘) — 내 차트와의 접촉이 아니다. */
+  everyone?: true
   /** 한 줄 뜻 — 카드 첫 사주 줄 · 점성 줄에만. */
   mean?: string
   /** 'Counted 5 ways: …' — 둘 이상 묶였을 때만(접힘). */
@@ -140,15 +140,13 @@ export interface PlainWhy {
   background: PlainRow[]
   /** 달 · 절기 · 식(蝕) 메모. */
   notes: string[]
-  /** 'For checking against an almanac' 접힘 — 만세력과 맞춰 볼 줄. EN 은 쉬운 말(한자 · 로마자 · 점수 없음), KO 는 한자 · 용어 그대로. */
-  details: PlainRow[]
 }
 
 /** One line of a day with its own because (dayActs.ts). */
 export interface DayAct {
   /** 'Ask for the favor …' — an order, never a forecast. */
   text: string
-  /** Why, in everyday words. The lead row names the day first ('It’s a Rooster day. …'). */
+  /** What it means and why, the day's name in it: 'Family needs more patience: it’s a Rat day, …'. */
   why: string
   /**
    * The same because for the day window, where `mark` stands above the rows and has named the day. null:
@@ -163,9 +161,8 @@ export interface DayActs {
   do: DayAct | null
   leave: DayAct | null
   /**
-   * Why the day has its mark. A day without a mark has one only when its element is one the page says suits
-   * the reader ('Earth suits you, but …'). null on the other days, and when nothing is sure (birth time
-   * unknown).
+   * Why the day has its mark, or what evens out on a day without one. null: a day without a mark on which
+   * nobody would expect one.
    */
   mark: string | null
   /**
@@ -173,37 +170,18 @@ export interface DayActs {
    * never seems to know nothing about them.
    */
   keys?: string[]
-  /** 'Earth Rooster day' · '흙 닭의 날(己酉)'. */
-  name: string
   /** What a day without a mark is called: 'A day for friends'. Missing: 'In-between day'. */
   title?: string
-  /** What the day's animal does with each of `MonthKey.signs`, in the same order. */
-  ties?: SignTie[]
-  /** What the day's element does with the reader's own one (`MonthKey.own`): 'held back by Metal'. */
-  own?: string
 }
-/** A day's animal and one of the reader's: the old names of these pairs stand in plainWords.SIGN_TIES. */
-export type SignTie =
-  | 'pair'
-  | 'team'
-  | 'costly'
-  | 'opposite'
-  | 'bad'
-  | 'awkward'
-  | 'both'
-  | 'same'
-  | 'none'
 /** One of 'Your four signs': 'Work' · 'Rabbit' · 'birth month'. */
 export interface SignRow {
-  /** Which of the four pillars: finds the counted reason of this animal in PlainEvidence.groups. */
-  at?: 'year' | 'month' | 'day' | 'time'
   part: string
   animal: string
   from: string
   /** Name of the drawing ('rabbit'), the same in both languages. */
   art: string
 }
-/** Who the reader is and what the good days of the month have in common. */
+/** Who the reader is: the same in every month, but for the age. */
 export interface MonthKey {
   /** The line under the birthday. null: the birth element depends on the unknown hour. */
   who: {
@@ -212,11 +190,7 @@ export interface MonthKey {
     ask?: string
     rest?: string
   } | null
-  /** 'All 6 good days are Earth or Metal days.' null: not true or not strong enough. */
-  under: string | null
   signs: SignRow[]
-  /** The element of the birth day ('Wood'). Missing when the unknown hour could change it. */
-  own?: string
   /** Birth time unknown: when the saju day turns on the birth date, and what to do about it. */
   turn?: string
   /** Born near the start of a year: why the animal of the birth year is not the one the reader may know. */
@@ -297,8 +271,6 @@ export interface PlainMonth {
   days: PlainDay[]
   /** 리포트 '왜' — 배경 줄(10년 · 올해 · 이달). */
   background: PlainRow[]
-  /** 리포트의 'For checking against an almanac' 줄. */
-  details: PlainRow[]
   /**
    * 'Your chart in plain words' — 본명이라 날마다 같다(그래서 하루가 아니라 달에 한 번).
    * 본명 입력이 없으면 null.

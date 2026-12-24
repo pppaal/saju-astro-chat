@@ -1652,6 +1652,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       pull: round2(pull),
     }
     if (g.when) r.when = g.when
+    if (g.sky) r.everyone = true
     if (as === 'lead' && g.mean) r.mean = g.mean
     const w = waysOf(g)
     if (as === 'fold' && w) r.ways = w

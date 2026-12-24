@@ -84,7 +84,15 @@ import { DayRead } from './DayRead'
 import { EditBirthLink } from './EditBirthLink'
 import { ClockChoice } from './ClockChoice'
 import { DAY_SHARE_API, MONTH_SHARE_API, createShareUrl, handOff } from './shareLink'
-import { cx, indexMonths, isGood, monthPlan, shouldIdlePrefetch, whoParts } from './calendarView'
+import {
+  cx,
+  goodsLeft,
+  indexMonths,
+  monthAhead,
+  monthPlan,
+  shouldIdlePrefetch,
+  whoParts,
+} from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
 // 출생 정보 창은 누를 때만 받는다 — 달력 첫 그림의 자바스크립트는 그대로.
@@ -136,7 +144,7 @@ function zoneOffsetMin(timeZone: string, now: Date): number | null {
 
 /** 기기 시간대가 달력 존과 지금 다른 오프셋인가(날짜가 하루 어긋날 수 있다). */
 export function deviceZoneDiffers(timeZone: string, now: Date = new Date()): boolean {
-  const device = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const device = deviceTimeZone()
   if (!device || device === timeZone) return false
   const a = zoneOffsetMin(timeZone, now)
   const b = zoneOffsetMin(device, now)
@@ -150,7 +158,7 @@ const FOCUSABLE =
 function isReachable(el: HTMLElement): boolean {
   if (el.closest('[hidden]')) return false
   // 닫힌 details 안은 그 details 의 summary 만 — 바깥 접힘('More about this day')이 닫혀 있으면 그 안의
-  // almanac 접힘 summary 도 닿지 않는다(겹친 접힘).
+  // 접힘 summary 도 닿지 않는다(겹친 접힘).
   for (
     let d: HTMLDetailsElement | null = el.parentElement?.closest('details') ?? null;
     d;
@@ -303,6 +311,8 @@ export default function FortuneCalendar({
   const [todayIso, setTodayIso] = useState(model.todayIso)
   const todayYm = todayIso.slice(0, 7)
   const [zoneNote, setZoneNote] = useState(false)
+  // 첫 방문에는 서버가 기기 존을 모른다 — 브라우저가 같은 시계라고 확인하면 '내가 있는 곳'으로 말한다.
+  const [onThisClock, setOnThisClock] = useState(false)
 
   const [months, setMonths] = useState<Record<string, PlainMonth>>(() =>
     Object.fromEntries(model.months.map((m) => [m.ym, m]))
@@ -363,7 +373,9 @@ export default function FortuneCalendar({
       const iso = zoneTodayIso(tz)
       if (iso) setTodayIso((prev) => (iso > prev ? iso : prev))
     }
-    setZoneNote(deviceZoneDiffers(tz))
+    const differs = deviceZoneDiffers(tz)
+    setZoneNote(differs)
+    setOnThisClock(!differs && !!deviceTimeZone())
     const onVis = () => {
       if (document.visibilityState === 'visible') tick()
     }
@@ -594,7 +606,7 @@ export default function FortuneCalendar({
   }, [sheetIso, sheetOn, setBackgroundInert])
 
   // 데스크톱 패널(자기 스크롤)도 다른 날을 고르면 맨 위로 — 예전 스크롤 자리에 남으면 날짜 · 표시 ·
-  // 한 줄 · 근거 카드가 위로 숨어 첫 화면이 빈다(리뷰 P2). 칩이 almanac 접힘으로 내린 뒤에도 같다.
+  // 한 줄 · 근거 카드가 위로 숨어 첫 화면이 빈다(리뷰 P2).
   useEffect(() => {
     const p = panelRef.current
     if (p) p.scrollTop = 0
@@ -796,11 +808,14 @@ export default function FortuneCalendar({
     (isos: string[]) => {
       const days = isos.map((iso) => idx.byIso.get(iso)).filter((d): d is PlainDay => !!d)
       if (!days.length) return
-      downloadIcs(buildIcs(days.map(noteOf), todayIso, L), `destinypal-good-days-${ym}.ics`)
+      downloadIcs(
+        buildIcs(days.map(noteOf), todayIso, L),
+        `destinypal-good-days-${days[0].iso.slice(0, 7)}.ics`
+      )
       trackFunnel('calendar.add_to_calendar')
       showToast(say.monthSaved(days.length, L))
     },
-    [L, idx, showToast, todayIso, ym]
+    [L, idx, showToast, todayIso]
   )
   const onAsk = useCallback(() => trackFunnel('calendar.counselor_day'), [])
 
@@ -893,9 +908,11 @@ export default function FortuneCalendar({
   const sheetMonth = sheetDay ? (months[sheetDay.iso.slice(0, 7)] ?? month) : undefined
   const who = whoParts(model.who, model.sample)
   const zone = zoneLabel(model.zone, L)
-  // 달 줄 — 이 달의 남은 좋은 날(지난 날은 넣지 않는다). 내 달력에서만(예시 달은 줄이 없다).
-  const goodsLeft = month.days.filter((d) => isGood(d) && d.iso >= todayIso)
-  const sharingMonth = sharingKey === `month:${month.ym}`
+  // The month the line and the two buttons under the month talk about: the next one when this one has no
+  // good day left. The days to add are the ones still to come.
+  const ahead = monthAhead(month, months[addMonths(month.ym, 1)], todayIso)
+  const goods = goodsLeft(ahead, todayIso)
+  const sharingMonth = sharingKey === `month:${ahead.ym}`
 
   const readProps = {
     locale: L,
@@ -914,7 +931,6 @@ export default function FortuneCalendar({
     onAddTime: counselorBirth ? openBirthTime : undefined,
     // 예시 달(모두에게 같은 견본)은 '내' 것이 아니라 공유 버튼을 두지 않는다.
     onShare: model.sample ? undefined : onShareDay,
-    sample: model.sample,
     sharingIso: sharingKey,
   }
 
@@ -1022,10 +1038,10 @@ export default function FortuneCalendar({
               onNextIntent={() => prefetch(addMonths(ym, 1))}
               onToday={() => goMonth(todayYm, todayIso)}
               onOpen={openDay}
-              under={key && [key.under, monthPlan(month, todayIso, L)].filter(Boolean).join(' ')}
+              under={key && monthPlan(ahead, todayIso, L, ahead !== month)}
             />
 
-            {/* 달 줄(내 달력만) — 이달 공유하기 · 남은 좋은 날을 내 캘린더에(성장 계획 #5). 예시 달은 없다. */}
+            {/* 달 줄(내 달력만) — 달 공유하기 · 남은 좋은 날을 내 캘린더에(성장 계획 #5). 예시 달은 없다. */}
             {!model.sample && (
               <div className={styles.monthActions}>
                 <div className={styles.maRow}>
@@ -1034,31 +1050,30 @@ export default function FortuneCalendar({
                     compact
                     data-share="month"
                     busy={sharingMonth}
-                    onClick={() => onShareMonth(month)}
+                    onClick={() => onShareMonth(ahead)}
                   >
                     <Icon id="share" className={styles.mark} />
-                    {sharingMonth ? ui('shareMaking', L) : ui('shareMonth', L)}
+                    {sharingMonth ? ui('shareMaking', L) : say.shareMonth(ahead.name, L)}
                   </Button>
                   <p className={styles.small}>
-                    {say.shareNote(monthShareText(month, todayIso, L), L)}
+                    {say.shareNote(monthShareText(ahead, todayIso, L), L)}
                   </p>
-                  <Button
-                    kind="second"
-                    compact
-                    data-add="month"
-                    disabled={!goodsLeft.length}
-                    onClick={() => onAddMonth(goodsLeft.map((d) => d.iso))}
-                  >
-                    <Icon id="cal" className={styles.mark} />
-                    {goodsLeft.length === 0
-                      ? say.noGoodLeft(month.name, L)
-                      : goodsLeft.length <= 2
+                  {goods.length > 0 && (
+                    <Button
+                      kind="second"
+                      compact
+                      data-add="month"
+                      onClick={() => onAddMonth(goods.map((d) => d.iso))}
+                    >
+                      <Icon id="cal" className={styles.mark} />
+                      {goods.length <= 2
                         ? say.addDays(
-                            goodsLeft.map((d) => d.iso),
+                            goods.map((d) => d.iso),
                             L
                           )
-                        : say.addMonth(month.name, L)}
-                  </Button>
+                        : say.addMonth(ahead.name, L)}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
@@ -1096,7 +1111,14 @@ export default function FortuneCalendar({
             )}
             <p>{ui(model.timeUnknown ? 'howCalendarTextNoTime' : 'howCalendarText', L)}</p>
             <p>
-              {say.zoneLine(zone, dayBasis.role, zoneLabel(dayBasis.birthCity, L), model.sample, L)}
+              {say.zoneLine(
+                zone,
+                // 'same': the reader's own clock is the one at the birthplace.
+                (dayBasis.hereInput || onThisClock) && !dayBasis.canSwitch ? 'same' : dayBasis.role,
+                zoneLabel(dayBasis.birthCity, L),
+                model.sample,
+                L
+              )}
               {zoneNote && <> {ui('zoneDiffers', L)}</>}
               {dayBasis.canSwitch && (
                 <>

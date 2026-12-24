@@ -8,11 +8,12 @@
  *    열쇠 줄은 한 줄 4 항목, 개수 없음. 칸에는 숫자 · 표시만(공휴일 · 달은 읽기 이름 · 시트로).
  *  - 휴대폰: 날짜 → 바텀 시트(dialog), 닫기 버튼에 포커스, Escape · 배경으로 닫고 누른 칸으로 포커스.
  *  - 넓은 화면(≥960px): 시트 없이 왼쪽 패널이 그 날을 보인다(꼬리: Next good day · Back to today).
- *  - 닫힌 시트: 등급 줄 → 한 줄 → 'Why:' → Good for · Try not to 첫 줄 → Share this day(내 달력) → 접힘
- *    'More about this day'(owner T3). 접힘 안: Also 목록 → Reasons in detail → 몫 문장 → Hours and dates →
- *    Tip → 넣기 · 묻기 → 약속 아님 → almanac 접힘(마지막) → 달력이 정하는 방식.
+ *  - 닫힌 시트: 회색 줄 → 한 줄 → 'Why:' → Good for · Try not to 첫 줄 → Share this day(내 달력) → 접힘
+ *    'More about this day'(owner T3). 접힘 안: Also 목록 → Reasons in detail → Hours and dates → Tip →
+ *    넣기 · 묻기 → 약속 아님 → 달력이 정하는 방식.
  *  - 'agree' · 'both bring up' 같은 말은 화면에 없다. 'today' → 'that day'.
- *  - 달 줄(내 달력만): Share my month · Add {Month}'s good days. 예시 달엔 없다.
+ *  - 달 줄(내 달력만): Share my {Month} · Add {Month}'s good days. 예시 달엔 없다. 좋은 날이 남지 않은 달
+ *    끝에는 다음 달 것.
  *  - 꼬리: 닫힌 'How this calendar works' 접힘(설명 · 시계 줄 · Change · 큰 그림) + 2027 링크 한 줄.
  *  - 다른 달은 /api/calendar/month 로(override 쿼리 포함), 실패하면 안내.
  *  - 퍼널 이벤트엔 이름만(출생 정보 · 날짜 없음).
@@ -339,12 +340,12 @@ describe('header', () => {
     expect(container.textContent).toBe('2027년 1월')
   })
 
-  it('says who you are and what your good days have in common', () => {
+  it('says who you are, and what to do with the month', () => {
     const acts = [makeMonth('2026-12', { acts: true })]
     const { unmount } = render(<FortuneCalendar model={makeModel({ months: acts })} />)
     expect(document.querySelector(`.${styles.lede}`)!.textContent).toBe(KEY.who!.text)
     expect(document.querySelector(`.${styles.mnote}`)!.textContent).toBe(
-      'All 6 good days are Earth or Metal days. Save the big thing for Sunday the 20th. Tap a day to see why.'
+      'Save the big thing for Sunday the 20th, or Tuesday the 15th if it has to be a weekday. Tap a day to see why.'
     )
     unmount()
     // Somebody else's birthday: the example keeps its own words.
@@ -383,14 +384,10 @@ describe('header', () => {
     expect(box3.textContent).not.toContain('helper animals')
   })
 
-  it('the example month explains the signs in the fold, because the box under the month is not there', async () => {
+  it('the example month has no box of signs: they are nobody’s own', () => {
     const months = [makeMonth('2026-12', { acts: true })]
     render(<FortuneCalendar model={makeModel({ sample: true, months })} />)
     expect(screen.queryByTestId('your-signs')).toBeNull()
-    fireEvent.click(cell('2026-12-24'))
-    await flushFrames()
-    const what = 'In Korean astrology every year, month, day and hour has an animal.'
-    expect(dialog().querySelector(`.${styles.mbody}`)!.textContent).toContain(what)
   })
 
   it('asks for the birth time in the first line when the birth day is not sure', () => {
@@ -403,7 +400,6 @@ describe('header', () => {
           ask: 'Add your birth time',
           rest: 'to know.',
         },
-        under: null,
       },
     }
     render(<FortuneCalendar model={makeModel({ timeUnknown: true, months: [month] })} />)
@@ -413,7 +409,7 @@ describe('header', () => {
     )
     expect(lede.querySelector('a')!.getAttribute('href')).toBe('/?openBirth=1')
     expect(document.querySelector(`.${styles.mnote}`)!.textContent).toBe(
-      'Save the big thing for Sunday the 20th. Tap a day to see why.'
+      'Save the big thing for Sunday the 20th, or Tuesday the 15th if it has to be a weekday. Tap a day to see why.'
     )
   })
 
@@ -498,8 +494,14 @@ describe('Today card (phones)', () => {
     )
     const note = () => todayCard().querySelector(`.${styles.tnote}`)?.textContent ?? null
     expect(todayCard().textContent).toContain('In-between day')
-    expect(note()).toBe('easiest 7:30–11:30 am')
+    // Hours stand on good days only: nobody plans something big for this one.
+    expect(note()).toBeNull()
     gone()
+    const { unmount: closed } = render(
+      <FortuneCalendar model={makeModel({ todayIso: '2026-12-15' })} />
+    )
+    expect(note()).toBe('best 7:30–11:30 am')
+    closed()
     // No name and no hours: no note, and nothing in its place.
     render(<FortuneCalendar model={makeModel({ todayIso: '2026-12-02' })} />)
     expect(note()).toBeNull()
@@ -671,19 +673,18 @@ describe('day sheet (mobile)', () => {
     expect(dialog().textContent).toContain('Friday, December 11, today')
   })
 
-  it('puts one grey line under the name: the place in the month or the name of the day, and the hours', async () => {
+  it('puts one grey line under the name: past or not, the name of the day, and the best hours of a good one', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     const grade = () => dialog().querySelector(`.${styles.grade}`)?.textContent ?? null
     const heading = () => within(dialog()).getByRole('heading', { level: 2 }).textContent
-    const { good } = makeMonth('2026-12').counts
     const cases: Array<[string, string, string | null]> = [
-      // The name says already that it is the top of the month.
       ['2026-12-20', 'Best day', null],
-      ['2026-12-22', 'Good day', `One of ${good} good days in December`],
-      ['2026-12-24', 'In-between day', 'easiest 7:30–11:30 am'],
+      ['2026-12-15', 'Good day', 'best 7:30–11:30 am'],
+      ['2026-12-22', 'Good day', null],
+      ['2026-12-24', 'In-between day', null],
       ['2026-12-23', 'In-between day', null],
       ['2026-12-25', 'Take it easy', 'Christmas Day'],
-      ['2026-12-01', 'Good day', `Past day · one of ${good} good days in December`],
+      ['2026-12-01', 'Good day', 'Past day'],
     ]
     for (const [iso, name, line] of cases) {
       fireEvent.click(cell(iso))
@@ -729,18 +730,7 @@ describe('day sheet (mobile)', () => {
     // The older lists are all under 'More about this day'.
     expect(dialog().querySelector(`dl.${styles.dolist}`)).toBeNull()
     const fold = dialog().querySelector(`.${styles.mbody}`)!.textContent!
-    // First thing in the fold: the day beside the reader's own element and each of their animals.
-    expect(fold).toMatch(/^Earth Rooster day and your four signs/)
-    const table = [...dialog().querySelectorAll(`ul.${styles.ties} > li`)]
-    expect(table.map((li) => [...li.children].map((x) => x.textContent))).toEqual([
-      ['You', 'Fire feeds Earth', 'lifts a lot'],
-      ['Family', 'Dog an awkward match', 'slows somewhat'],
-      ['Work', 'Rabbit opposites'],
-      ['Close people', 'Rooster the same animal'],
-      ['Projects', 'Goat nothing special'],
-    ])
-    // What the table has said is not listed a second time.
-    expect(dialog().querySelector('[data-evidence]')!.textContent).not.toMatch(/slows somewhat/)
+    expect(fold).toMatch(/^Reasons in detail/)
     // The older lists come from another table and could contradict the two rows above: gone.
     expect(fold).not.toMatch(/Good for|Try not to|\bTip\b/)
     expect(fold).not.toContain('A task you can finish on your own')
@@ -801,29 +791,16 @@ describe('day sheet (mobile)', () => {
       openFold()
       const region = within(f).getByRole('region', { name: 'Reasons in detail' })
       const heads = [...region.querySelectorAll(':scope > h4')].map((h) => h.textContent)
-      expect(heads, iso).toEqual([
-        'Also good for',
-        'Also try not to',
-        'Reasons in detail',
-        'Hours and dates',
-        'Tip',
-      ])
-      // 21일만 수월한 시간이 있다(fixture d % 3 === 0) — 없는 날은 없다고 말한다.
-      expect(region.textContent).toContain(
-        iso === '2026-12-21'
-          ? 'Easiest hours: 7:30 am – 11:30 am (Seoul time).'
-          : ui('hoursNone', 'en')
-      )
+      // No hours on the 20th, and the 21st is no day for something big: no heading over nothing.
+      expect(heads, iso).toEqual(['Also good for', 'Also try not to', 'Reasons in detail', 'Tip'])
       const text = region.textContent ?? ''
       const order = [
         'Also good for',
         'Reasons in detail',
-        'How the mark was set:',
         'Tip',
         'Add this day to my calendar',
         'Ask about this day',
         'A reading is a tendency, not a promise.',
-        'For checking against an almanac',
         'How the calendar decides',
       ].map((s) => text.indexOf(s))
       expect(
@@ -833,10 +810,9 @@ describe('day sheet (mobile)', () => {
       expect([...order].sort((a, b) => a - b)).toEqual(order)
       expect(text).toContain("Checking the details carefully · Building on what's already working")
       expect(text).toContain('Lean on others for every choice')
-      // almanac 접힘은 하나 — 마지막.
-      const nested = region.querySelectorAll('details')
-      expect(nested).toHaveLength(1)
-      expect(nested[0].textContent).toContain('For checking against an almanac')
+      // No fold inside the fold, and no names that only an almanac uses.
+      expect(region.querySelector('details')).toBeNull()
+      expect(text).not.toMatch(/almanac|Day pillar|parts Korean astrology/)
       expect(
         within(region).getByRole('link', { name: 'How the calendar decides' }).getAttribute('href')
       ).toBe('/calendar/how')
@@ -875,54 +851,82 @@ describe('day sheet (mobile)', () => {
     expect(card.textContent).not.toMatch(/[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]/)
   })
 
-  it('says plainly when nothing from Western astrology counted', async () => {
+  it('leaves Western astrology out when nothing from it counted', async () => {
     render(<FortuneCalendar model={makeModel()} />)
     fireEvent.click(cell('2026-12-21'))
     await flushFrames()
     openFold()
     const card = dialog().querySelector<HTMLElement>('[data-evidence]')!
-    expect(card.textContent).toContain(
-      'Nothing from Western astrology counted. Its contacts with your birth chart were too small to move the mark.'
-    )
-    expect(within(card).getByText('Not in the mark')).toBeTruthy()
+    expect(card.textContent).toContain('Korean astrology')
+    expect(card.textContent).not.toMatch(/Western astrology|Not in the mark/)
     expect(dialog().querySelector(`.${styles.why}`)!.textContent).toBe(
       "Why: In Korean astrology, the day's element (Earth) feeding your core element (Metal) lifts the day a lot."
     )
   })
 
-  it('keeps the share sentence in the fold only, in plain words', async () => {
-    render(<FortuneCalendar model={makeModel()} />)
+  it('says it plainly when the one thing that counted is the same for everybody', async () => {
+    const month = makeMonth('2026-12')
+    const ev = month.days[19].ev!
+    const star = {
+      ...ev.astro!,
+      key: 'star',
+      long: 'Venus at the star Antares',
+      everyone: true as const,
+    }
+    const withStar = (own: typeof ev.saju) => {
+      month.days[19] = {
+        ...month.days[19],
+        ev: { ...ev, astro: star, groups: [...ev.saju, star, ...own] },
+      }
+    }
+    // Something from the reader's own chart counted too: that is the one worth reading.
+    withStar([ev.astro!])
+    const { unmount } = render(<FortuneCalendar model={makeModel({ months: [month] })} />)
     fireEvent.click(cell('2026-12-20'))
     await flushFrames()
-    expect(dialog().textContent!.split('About 9 of 10 parts').length - 1).toBe(1)
-    const p = [...dialog().querySelectorAll('p')].filter((x) =>
-      x.textContent?.startsWith('How the mark was set:')
-    )
-    expect(p).toHaveLength(1)
-    expect(p[0].textContent).toBe(
-      'How the mark was set: About 9 of 10 parts Korean astrology, 1 part Western astrology.'
-    )
-    expect(p[0].closest('details')).toBe(fold())
-  })
-
-  it('keeps to the almanac facts in the last fold, in plain words (EN)', async () => {
-    render(<FortuneCalendar model={makeModel()} />)
+    expect(dialog().querySelector('[data-evidence]')!.textContent).toContain('Moon in harmony')
+    expect(dialog().textContent).not.toContain('Antares')
+    unmount()
+    withStar([])
+    render(<FortuneCalendar model={makeModel({ months: [month] })} />)
     fireEvent.click(cell('2026-12-20'))
     await flushFrames()
     openFold()
-    const det = fold().querySelector('details')!
-    const names = Array.from(det.querySelectorAll('dt')).map((x) => x.textContent)
-    expect(names).toEqual(['Day pillar', 'Your core element', 'Korean-astrology month'])
-    // The reasons stand above in words; a table row never repeats one.
-    expect(det.textContent).not.toMatch(/feeds|harmony|lifts|slows/)
+    const card = dialog().querySelector<HTMLElement>('[data-evidence]')!
+    expect(card.textContent).toContain(
+      'Only where the planets stand counted here, and that is the same for everybody.'
+    )
+    expect(card.textContent).not.toMatch(/Moon|Antares/)
+  })
+
+  it('a row that lifts and slows at once has no tag', async () => {
+    const month = makeMonth('2026-12')
+    const ev = month.days[20].ev!
+    const both = { ...ev.saju[1], tag: { size: 'medium' as const, dir: 'mix' as const } }
+    month.days[20] = {
+      ...month.days[20],
+      ev: { ...ev, saju: [ev.saju[0], both], groups: [ev.saju[0], both] },
+    }
+    render(<FortuneCalendar model={makeModel({ months: [month] })} />)
+    fireEvent.click(cell('2026-12-21'))
+    await flushFrames()
+    const rows = [...dialog().querySelectorAll('[data-evidence] li')]
+    expect(rows.map((li) => li.querySelector('em')?.textContent ?? null)).toEqual([
+      'lifts a lot',
+      null,
+    ])
   })
 
   it('shows the hours, moon and holiday lines under Hours and dates', async () => {
-    render(<FortuneCalendar model={makeModel()} />)
-    fireEvent.click(cell('2026-12-21'))
+    const month = makeMonth('2026-12')
+    month.days[14].hoursOf = [['Water']]
+    render(<FortuneCalendar model={makeModel({ months: [month] })} />)
+    fireEvent.click(cell('2026-12-15'))
     await flushFrames()
     openFold()
-    expect(fold().textContent).toContain('Easiest hours: 7:30 am – 11:30 am (Seoul time).')
+    expect(fold().textContent).toContain(
+      'Best hours: 7:30 am – 11:30 am (Seoul time). Hours have an element too, and it changes from day to day. On this day these are Water hours, and Water suits you.'
+    )
     fireEvent.click(cell('2026-12-09'))
     await flushFrames()
     openFold()
@@ -936,8 +940,8 @@ describe('day sheet (mobile)', () => {
 
   it('no birth time: hours stay when the helpful element is stable, else say it depends', async () => {
     const { unmount } = render(<FortuneCalendar model={makeModel({ timeUnknown: true })} />)
-    // Dec 21 has hours in the fixture (d % 3 === 0).
-    fireEvent.click(cell('2026-12-21'))
+    // Dec 15 is a good day with hours in the fixture (d % 3 === 0).
+    fireEvent.click(cell('2026-12-15'))
     await flushFrames()
     openFold()
     expect(within(dialog()).getByText(/7:30 am – 11:30 am/)).toBeTruthy()
@@ -951,7 +955,7 @@ describe('day sheet (mobile)', () => {
         model={makeModel({ timeUnknown: true, balanceStable: false, months: [month] })}
       />
     )
-    fireEvent.click(cell('2026-12-21'))
+    fireEvent.click(cell('2026-12-15'))
     await flushFrames()
     openFold()
     expect(within(dialog()).getByText(/The best hours depend on your birth hour\./)).toBeTruthy()
@@ -1363,16 +1367,18 @@ describe('today after midnight', () => {
 })
 
 describe('month action row (own calendar only)', () => {
-  it('sits right under the month card with Share my month and Add good days, plus the share note', () => {
-    render(<FortuneCalendar model={makeModel()} />)
+  it('sits right under the month card with Share my December and Add good days, plus the share note', () => {
+    render(
+      <FortuneCalendar model={makeModel({ months: [makeMonth('2026-12', { acts: true })] })} />
+    )
     const row = document.querySelector<HTMLElement>(`.${styles.monthActions}`)!
     expect(monthCard().nextElementSibling).toBe(row)
-    const share = within(row).getByRole('button', { name: 'Share my month' })
+    const share = within(row).getByRole('button', { name: 'Share my December' })
     expect(share.getAttribute('data-share')).toBe('month')
     const add = within(row).getByRole('button', { name: "Add December's good days to my calendar" })
     expect(add.getAttribute('data-add')).toBe('month')
     expect(row.textContent).toContain(
-      'It sends your marks and these words: “My best day in December is Sunday the 20th. When is yours?” Not your name or birthday.'
+      'It sends your marks and these words: “Sunday, December 20 is my day to ask for the big favor. What’s yours for?” Not your name or birthday.'
     )
   })
 
@@ -1412,13 +1418,32 @@ describe('month action row (own calendar only)', () => {
     expect(screen.getByRole('status').textContent).toContain(`Saved ${want.length} good days`)
   })
 
-  it('disables Add good days when none are left', () => {
+  it('leaves Add good days out when none are left and the next month is not here yet', () => {
     const model = makeModel({ months: [makeMonth('2026-12', { allEasy: true })] })
     render(<FortuneCalendar model={model} />)
-    // The grey button says why it is grey.
-    const btn = screen.getByRole('button', { name: 'No good days left in December' })
-    expect((btn as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.queryByRole('button', { name: /^Add December/ })).toBeNull()
+    expect(document.querySelector('[data-add="month"]')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Share my December' })).toBeTruthy()
+  })
+
+  it('late in a month without a good day left, line and buttons turn to the next month', async () => {
+    const createObjectURL = vi.fn(() => 'blob:x')
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }))
+    const months = [makeMonth('2026-12', { acts: true }), makeMonth('2027-01', { acts: true })]
+    // The last good day of the fixture is the 29th.
+    const model = makeModel({ todayIso: '2026-12-30', months })
+    render(<FortuneCalendar model={model} />)
+    expect(screen.getByRole('heading', { name: 'December 2026' })).toBeTruthy()
+    expect(document.querySelector(`.${styles.mnote}`)!.textContent).toMatch(
+      /^In January, save the big thing for Wednesday the 20th\./
+    )
+    const row = document.querySelector<HTMLElement>(`.${styles.monthActions}`)!
+    expect(within(row).getByRole('button', { name: 'Share my January' })).toBeTruthy()
+    expect(row.textContent).toContain('“Wednesday, January 20 is my day to ask for the big favor.')
+    fireEvent.click(within(row).getByRole('button', { name: /^Add January/ }))
+    const ics = await readBlob((createObjectURL.mock.calls[0] as unknown as [Blob])[0])
+    const got = [...ics.matchAll(/DTSTART;VALUE=DATE:(\d{8})/g)].map((x) => x[1])
+    expect(got).toHaveLength(months[1].counts.good)
+    expect(got.every((x) => x.startsWith('202701'))).toBe(true)
   })
 })
 
@@ -1434,7 +1459,8 @@ describe('footer', () => {
     expect(f.textContent).toContain(
       'DestinyPal reads your Korean astrology (saju, from your birth date and hour)'
     )
-    expect(f.textContent).toContain('Days follow Seoul time, where you were born.')
+    // Where the reader is, not where they were born: that is what 'today' and the hours are about.
+    expect(f.textContent).toContain('Days and hours are in your local time (Seoul).')
     // The one link that belonged to no sentence is gone.
     expect(within(f).queryByRole('link', { name: 'Your bigger picture' })).toBeNull()
     expect(within(f).queryByRole('link', { name: 'Make yours, free' })).toBeNull()
@@ -1449,16 +1475,14 @@ describe('footer', () => {
     expect(within(f).getByRole('link', { name: 'Make yours, free' }).getAttribute('href')).toBe(
       '/calendar'
     )
-    // 예시를 태어난 곳(서울) 시계로 센다 — 보는 사람이 거기 있다고 말하지 않는다.
-    expect(f.textContent).toContain('Days follow Seoul time, where the example person was born.')
-    expect(f.textContent).not.toContain('where you are now')
+    expect(f.textContent).toContain('Days and hours are in your local time (Seoul).')
     expect(screen.queryByRole('link', { name: 'Your bigger picture' })).toBeNull()
   })
 
   it('the example seen from elsewhere follows the viewer clock and names its own birth city', () => {
     render(<FortuneCalendar model={makeLaViewerModel({ sample: true })} />)
     expect(how().textContent).toContain(
-      'Days follow US Pacific time, where you are now. The example’s birth chart uses the clock at the birthplace (Seoul time).'
+      'Days and hours are in your local time (US Pacific). The example’s birth chart uses the clock at the birthplace (Seoul time).'
     )
   })
 })
@@ -1469,7 +1493,7 @@ describe('date basis (where you are now)', () => {
   const changeBtn = () =>
     screen.getByRole('button', { name: 'Change which clock the calendar uses' })
 
-  it('a viewer born where they are has nothing to switch and says "where you were born"', () => {
+  it('a viewer born where they are has nothing to switch and reads one short clock line', () => {
     render(<FortuneCalendar model={makeModel()} />)
     expect(
       screen.queryByRole('button', { name: 'Change which clock the calendar uses' })
@@ -1477,6 +1501,23 @@ describe('date basis (where you are now)', () => {
     expect(
       screen.queryByRole('dialog', { name: 'Which clock should your calendar use?' })
     ).toBeNull()
+    const foot = screen.getByTestId('calendar-foot').textContent
+    expect(foot).toContain('Days and hours are in your local time (Seoul).')
+    expect(foot).not.toContain('birthplace')
+  })
+
+  it('says so on the very first visit too, when only the browser knows the clock', () => {
+    // No cookie and no header yet: the server counts on the birthplace and calls it 'born'.
+    const model = makeModel()
+    model.dayBasis = { ...model.dayBasis, role: 'born', hereInput: null }
+    const { unmount } = render(<FortuneCalendar model={model} />)
+    expect(screen.getByTestId('calendar-foot').textContent).toContain(
+      'Days and hours are in your local time (Seoul).'
+    )
+    unmount()
+    // Another clock than the device's stays named as the birthplace.
+    deviceTz = 'America/Los_Angeles'
+    render(<FortuneCalendar model={model} />)
     expect(screen.getByTestId('calendar-foot').textContent).toContain(
       'Days follow Seoul time, where you were born.'
     )
@@ -1487,7 +1528,7 @@ describe('date basis (where you are now)', () => {
     render(<FortuneCalendar model={makeLaViewerModel()} />)
     const foot = screen.getByTestId('calendar-foot').textContent ?? ''
     expect(foot).toContain(
-      'Days follow US Pacific time, where you are now. Your birth chart uses the clock at the birthplace (Seoul time).'
+      'Days and hours are in your local time (US Pacific). Your birth chart uses the clock at the birthplace (Seoul time).'
     )
     // 'Change' 는 꼬리 접힘 'How this calendar works' 안.
     expect(changeBtn().closest(`.${styles.foot} details.${styles.fold}`)).toBeTruthy()
@@ -1495,11 +1536,11 @@ describe('date basis (where you are now)', () => {
     // 오늘은 LA 날짜.
     expect(cell('2026-12-10').getAttribute('aria-current')).toBe('date')
 
-    // 시트: 기준 줄은 없다 · 수월한 시간은 LA 시계로(접힘 'Hours and dates').
-    fireEvent.click(cell('2026-12-03'))
+    // 시트: 기준 줄은 없다 · 가장 좋은 시간은 LA 시계로(접힘 'Hours and dates').
+    fireEvent.click(cell('2026-12-12'))
     await flushFrames()
     expect(within(dialog()).queryByRole('button', { name: /where you are now/ })).toBeNull()
-    expect(dialog().textContent).toContain('Easiest hours: 7:30 am – 11:30 am (US Pacific time).')
+    expect(dialog().textContent).toContain('Best hours: 7:30 am – 11:30 am (US Pacific time).')
     expect(dialog().textContent).not.toContain('where you were born')
     // 기기 존이 서버가 쓴 존과 같다 — 새로 받지 않는다.
     expect(refresh).not.toHaveBeenCalled()

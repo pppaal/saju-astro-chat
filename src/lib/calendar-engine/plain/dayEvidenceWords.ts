@@ -3,7 +3,7 @@
  *
  * 원칙(dayCrossWords 와 같다):
  *  - 쉬운 말만. 사주 신살은 쉬운 이름('Helper day')으로 — 엔진 영어 이름(건강 · 사고 · 계약 같은
- *    말이 섞인다)은 쓰지 않는다. 원래 이름 · 한자는 KO 접힘('만세력과 맞춰 보기')에만 — EN 접힘도 쉬운 말.
+ *    말이 섞인다)은 쓰지 않는다. 원래 이름 · 한자는 쓰지 않는다 — EN 접힘도 쉬운 말.
  *  - 12운성은 죽음 · 병 · 무덤 같은 글자 그대로의 이름을 쓰지 않는다('winding down').
  *  - 돈 · 건강 · 법 · 안전 · 여행을 말하지 않는다.
  *  - 4-in-10 기준율(BASE)은 'Where each one lands' 에만.
@@ -444,25 +444,6 @@ export const ASPECT_VERB: Readonly<Record<string, Pair>> = {
   '□': p('at odds with', '어긋나는'),
   '☍': p('opposite', '마주 보는'),
   '☌': p('meeting', '만나는'),
-}
-/**
- * 'For checking against an almanac' 접힘(EN) — 기호(☌ □ …) 대신 천문력 · 점성 달력이 쓰는 영어
- * 이름. 한국어 접힘은 원래 기호를 그대로 쓴다.
- */
-export const ASPECT_TECH_EN: Readonly<Record<string, string>> = {
-  '☌': 'conjunct',
-  '☍': 'opposite',
-  '□': 'square',
-  '△': 'trine',
-  '✶': 'sextile',
-}
-/** 본명 점의 영어 이름(EN 접힘) — 없으면 엔진 이름(행성은 이미 영어). */
-export const POINT_TECH_EN: Readonly<Record<string, string>> = {
-  'True Node': 'North Node',
-  'Mean Node': 'North Node',
-  Lilith: 'Lilith (the Moon’s far point)',
-  Ascendant: 'Ascendant (rising point)',
-  MC: 'Midheaven',
 }
 export const BODY: Readonly<Record<string, Pair>> = {
   Sun: p('Sun', '태양'),

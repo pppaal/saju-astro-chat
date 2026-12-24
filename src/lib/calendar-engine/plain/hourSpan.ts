@@ -31,13 +31,11 @@ function spansOf(hours: string | null): ClockSpan[] {
   return spans
 }
 
-/** Which of the stretches is the longest: the first one when two are equal, -1 when there is none. */
-export function longestSpanAt(hours: string | null): number {
+/** The longest stretch, the first one when two are equal. null: nothing to show, or a form we don't know. */
+export function longestSpan(hours: string | null): ClockSpan | null {
   const long = (s: ClockSpan) => (s.to > s.from ? s.to : s.to + 1440) - s.from
-  const all = spansOf(hours).map(long)
-  return all.indexOf(Math.max(...all))
+  return spansOf(hours).reduce<ClockSpan | null>(
+    (best, s) => (best && long(best) >= long(s) ? best : s),
+    null
+  )
 }
-
-/** The longest stretch. null: nothing to show, or a form we don't know. */
-export const longestSpan = (hours: string | null): ClockSpan | null =>
-  spansOf(hours)[longestSpanAt(hours)] ?? null

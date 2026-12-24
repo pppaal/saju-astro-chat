@@ -199,32 +199,6 @@ describeRealEphemeris('EN calendar in plain words (4 synthetic births x 12 month
     expect(hits.slice(0, 20), `${hits.length} hits`).toEqual([])
   })
 
-  it("EN: the almanac fold reads like an almanac ('Day pillar: Yang Wood Rat'), in plain words", () => {
-    for (const { id } of BIRTHS)
-      for (const ym of MONTHS) {
-        const pm = built.get(`${id}|en|${ym}`)!
-        for (const d of pm.days) {
-          const pillar = d.why.details.find((r) => r.label === 'Day pillar')
-          expect(pillar?.text, `${id} ${d.iso}`).toMatch(
-            /^(Yang|Yin) (Wood|Fire|Earth|Metal|Water) (Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)$/
-          )
-          const labels = d.why.details.map((r) => r.label)
-          expect(labels, `${id} ${d.iso}`).toContain('Your core element')
-          expect(labels, `${id} ${d.iso}`).toContain('Saju month')
-          expect(labels, `${id} ${d.iso}`).not.toContain('Signals in the mark')
-          expect(labels, `${id} ${d.iso}`).not.toContain('Month score')
-          // Rows for checking only: no reason of the card is said here a second time.
-          const card = [...(d.ev?.saju ?? []), ...(d.ev?.astro ? [d.ev.astro] : [])].map(
-            (r) => r.text
-          )
-          expect(
-            d.why.details.filter((r) => card.includes(r.text)),
-            `${id} ${d.iso}`
-          ).toEqual([])
-        }
-      }
-  })
-
   it('EN: .ics notes and screen chrome are plain too', () => {
     const hits: string[] = []
     for (const { id } of BIRTHS)

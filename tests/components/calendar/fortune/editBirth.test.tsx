@@ -130,14 +130,14 @@ describe('a visitor corrects the birthday on the calendar', () => {
 
   it('opens from the day sheet too: the sheet gives way to the window', async () => {
     openOwn({ birthTime: '00:00', birthTimeUnknown: true })
-    fireEvent.click(document.querySelector('[data-iso="2026-12-21"]')!)
+    fireEvent.click(document.querySelector('[data-iso="2026-12-22"]')!)
     const sheet = document.querySelector<HTMLElement>('aside[role="dialog"]')!
     await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true))
     fireEvent.click(within(sheet).getByRole('link', { name: 'Add it', hidden: true }))
     const box = await birthDialog()
     await waitFor(() => expect(sheet.hidden).toBe(true))
     // 시트가 닫힌 뒤에도 뒤 화면은 잠겨 있고, 창은 쓸 수 있다.
-    expect(document.querySelector('[data-iso="2026-12-21"]')!.closest('[inert]')).toBeTruthy()
+    expect(document.querySelector('[data-iso="2026-12-22"]')!.closest('[inert]')).toBeTruthy()
     expect(box.closest('[inert]')).toBeNull()
   })
 

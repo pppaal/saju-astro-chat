@@ -3,7 +3,7 @@
  *
  *  - the January 2027 of one person is written down word for word (dayActs.golden.json);
  *  - 20 fixed births, two months each: the lead agrees with the mark, two rows never share a part of
- *    life, a line comes back at most once in a hundred, the best day's line stands on no other day;
+ *    life and never argue, no line comes back within a month, the best day's line stands on no other day;
  *  - every because is proven again from dayFacts and the birth pillars, by a second reader below that
  *    does not use the picker;
  *  - weekends, holidays, unknown birth time, under 19, both languages.
@@ -26,11 +26,11 @@ const { plainMonthFromAssembled, plainNatalOf, balanceStableFor } =
 const { honestyViolations } = await import('@/lib/calendar-engine/plain/plainCalendar')
 const { ANIMAL, ELEMENT_WORD, STEM_ELEMENT } =
   await import('@/lib/calendar-engine/plain/dayCrossWords')
-const { BEST_LINES, DO_LINES, LEAVE_LINES, TITLES } =
+const { BEST_LINES, BEST_USE, DO_LINES, GOOD_LINES, LEAVE_LINES, NOT_TOGETHER, THEME_WHY, TITLES } =
   await import('@/lib/calendar-engine/plain/dayActWords')
 const { lunarYearAnimal } = await import('@/lib/calendar-engine/plain/lunarYearAnimal')
 const { longestSpan } = await import('@/lib/calendar-engine/plain/hourSpan')
-const { actRows, foldReasons, signTable } = await import('@/lib/calendar-engine/plain/dayAnswer')
+const { actRows, foldReasons } = await import('@/lib/calendar-engine/plain/dayAnswer')
 const { BRANCH_ELEMENT_KO, CHEONEUL_GWIIN_MAP } = await import('@/lib/saju/constants')
 
 type PlainMonth = ReturnType<typeof plainMonthFromAssembled>
@@ -161,6 +161,8 @@ const elementOf = (word: string) =>
 const rows = (t: Readonly<Record<string, Readonly<Record<'week' | 'free', readonly Row[]>>>>) =>
   Object.values(t).flatMap((x) => [...x.week, ...x.free])
 
+const ALL_LINES = [DO_LINES, GOOD_LINES, LEAVE_LINES, BEST_LINES].flatMap((t) => rows(t))
+
 /** 'birth-month' → the pillar, and the only words that may stand for it. */
 const SIGN_OF: Readonly<Record<string, readonly [Pillar, readonly string[]]>> = {
   year: ['year', ['family']],
@@ -168,42 +170,26 @@ const SIGN_OF: Readonly<Record<string, readonly [Pillar, readonly string[]]>> = 
   day: ['day', ['close people']],
   hour: ['time', ['your projects']],
 }
-const SIGN = '[Yy]our birth-(year|month|day|hour)'
-const PART = '(family|work|school|close people|your projects)'
-/** What the page calls a tie between two animals, and the kinds it may stand for. */
-const TIES: ReadonlyArray<readonly [RegExp, 'do' | 'leave', readonly string[]]> = [
-  [/^(?:the classic match for|are a classic pair|goes hand in hand with)$/, 'do', ['지지육합']],
-  [/^(?:a good match for|are a good match|goes well with)$/, 'do', ['반합', '지지삼합']],
-  [/^(?:the opposite of|are opposites|goes against)$/, 'leave', ['지지충']],
-  [/^(?:a bad match for|don’t get along|doesn’t get along with)$/, 'leave', ['원진']],
-  [
-    /^(?:an awkward match for|are an awkward match|doesn’t mix well with)$/,
-    'leave',
-    ['지지형', '지지해', '지지파'],
-  ],
-]
-/** What an element is for with a birthday of another one: [kind side ×2, flip side ×2]. */
-const THEME: Record<string, readonly [string, string, string, string]> = {
-  talk: ['saying what you think', 'speaking up', 'too much talk', 'saying more than you meant to'],
-  things: [
-    'getting things done',
-    'checking things off your list',
-    'errands that pile up',
-    'too much on your list',
-  ],
-  duty: [
-    'keeping promises',
-    'doing what you said you’d do',
-    'duties that pile up',
-    'taking on too much for others',
-  ],
-  learn: [
-    'learning and being looked after',
-    'learning from someone who knows',
-    'overthinking',
-    'going over the same thing again',
-  ],
+/** What a good or a bad match may be said to do: only about the part of life of that sign. */
+const ABOUT: Readonly<Record<string, RegExp>> = {
+  family: /[Ff]amily/,
+  work: /[Ww]ork/,
+  school: /[Ss]chool|classmates/,
+  'close people': /[Cc]lose|personally/,
+  'your projects': /project|make something|ideas/,
 }
+/** What the page calls a tie between two animals, and the kinds it may stand for. */
+const TIES: Readonly<Record<string, readonly ['do' | 'leave', readonly string[]]>> = {
+  'an old partner of': ['do', ['지지육합']],
+  'a good match for': ['do', ['반합', '지지삼합']],
+  'the opposite of': ['leave', ['지지충']],
+  'a bad match for': ['leave', ['원진']],
+  'an awkward match for': ['leave', ['지지형', '지지해', '지지파']],
+  'clashes with': ['leave', ['지지충', '원진', '지지형', '지지해', '지지파']],
+}
+const TIE =
+  '(an old partner of|a good match for|the opposite of|a bad match for|an awkward match for)'
+const SIGN = 'your birth-(year|month|day|hour)'
 const TOPIC: Record<string, string> = {
   식신: 'talk',
   상관: 'talk',
@@ -216,37 +202,25 @@ const TOPIC: Record<string, string> = {
   비견: 'friends',
   겁재: 'friends',
 }
-/** The two circles of the five elements, written down a second time: who feeds whom, who holds whom. */
-const FEEDS: Record<string, readonly [string, string]> = {
-  Wood: ['Fire', 'Wood feeds Fire'],
-  Fire: ['Earth', 'Fire leaves Earth behind'],
-  Earth: ['Metal', 'Metal comes out of Earth'],
-  Metal: ['Water', 'Water forms on cold Metal'],
-  Water: ['Wood', 'Water makes Wood grow'],
+/** The circles of the five elements at their worst, written down a second time: [day, own] → the words. */
+const BEATS: Record<string, readonly [own: string, does: string, work: string]> = {
+  Metal: ['Wood', 'Metal cuts Wood', 'cutting Wood'],
+  Wood: ['Earth', 'Wood breaks up Earth', 'breaking up Earth'],
+  Earth: ['Water', 'Earth dams up Water', 'damming up Water'],
+  Water: ['Fire', 'Water puts out Fire', 'putting out Fire'],
+  Fire: ['Metal', 'Fire melts Metal', 'melting Metal'],
 }
-const HOLDS: Record<string, readonly [string, string]> = {
-  Wood: ['Earth', 'Wood holds Earth in place'],
-  Fire: ['Metal', 'Fire gives Metal its shape'],
-  Earth: ['Water', 'Earth keeps Water in its banks'],
-  Metal: ['Wood', 'Metal trims Wood'],
-  Water: ['Fire', 'Water keeps Fire in check'],
+/** By the own element: what the day's one takes from it. */
+const TAKES: Record<string, readonly [day: string, does: string]> = {
+  Wood: ['Fire', 'Fire burns Wood'],
+  Fire: ['Earth', 'Earth smothers Fire'],
+  Earth: ['Metal', 'Metal is dug out of Earth'],
+  Metal: ['Water', 'Water rusts Metal'],
+  Water: ['Wood', 'Wood drinks up Water'],
 }
-/** The same second circle at its worst: what it does, the same with 'it', and as hard work. */
-const BEATS: Record<string, readonly [string, string, string]> = {
-  Metal: ['Metal cuts Wood', 'Metal cuts it', 'cutting Wood'],
-  Wood: ['Wood breaks up Earth', 'Wood breaks it up', 'breaking up Earth'],
-  Earth: ['Earth dams up Water', 'Earth dams it up', 'damming up Water'],
-  Water: ['Water puts out Fire', 'Water puts it out', 'putting out Fire'],
-  Fire: ['Fire melts Metal', 'Fire melts it', 'melting Metal'],
-}
-const TAKES: Record<string, string> = {
-  Wood: 'Fire burns Wood',
-  Fire: 'Earth smothers Fire',
-  Earth: 'Metal is dug out of Earth',
-  Metal: 'Water makes Metal rust',
-  Water: 'Wood drinks up Water',
-}
-const upper = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const sideOf = (k: string) => (k === 'good' || k === 'best' ? 'do' : k === 'easy' ? 'leave' : null)
+const HELPER = 'one of your two helper animals'
+const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 /** Birth time unknown: pillars that are another one for two hours of the birth date or more. */
 const unsurePillars = (c: Case) =>
   c.natal.pillarAlts
@@ -257,408 +231,403 @@ const unsurePillars = (c: Case) =>
     .map((a) => a.pillar as Pillar)
 
 /**
- * A second reader: takes the English sentence apart and checks every piece against the facts. null: true.
- * It knows nothing of the picker; a sentence it does not understand is a mistake too.
+ * A second reader: takes the English sentences of a day apart and checks every piece against the facts. It
+ * knows nothing of the picker; a sentence it does not understand is a mistake too.
  */
-function prove(sentence: string, side: 'do' | 'leave', c: Case, iso: string): string | null {
+function reader(c: Case, iso: string) {
   const f = c.facts.get(iso)!
   const p = c.natal.pillars
   const X = ANIMAL[f.pillar.branch].en
   const e = STEM_ELEMENT[f.pillar.stem]
   const E = ELEMENT_WORD[e].en
-  const O = ELEMENT_WORD[STEM_ELEMENT[p.day[0]]].en
+  const own = STEM_ELEMENT[p.day[0]]
+  const O = ELEMENT_WORD[own].en
   const { primary, secondary, avoid } = c.natal.evidence.yongsin
   const helps = [primary, secondary].filter(Boolean)
-  const heavyOnes = [...new Set(avoid)].filter((x) => !helps.includes(x))
+  const heavy = [...new Set(avoid)].filter((x) => !helps.includes(x))
   const parts = (['year', 'month', 'day', 'time'] as Pillar[]).flatMap((k) => {
     const x = p[k]
     return x ? [STEM_ELEMENT[x[0]], BRANCH_ELEMENT_KO[x[1]]] : []
   })
-  const has = (x: string) => parts.filter((y) => y === elementOf(x)).length
+  const has = (x: string) => parts.filter((y) => y === x).length
   const here = c.en.days.find((d) => d.iso === iso)!
+  const others = c.en.days.filter((d) => d !== here)
   const unsure = unsurePillars(c)
+  const unsureOwn = c.natal.pillarAlts.some(
+    (a) =>
+      a.pillar === 'day' &&
+      unsure.includes('day') &&
+      STEM_ELEMENT[a.alt[0]] !== STEM_ELEMENT[p.day[0]]
+  )
   const month =
     'January February March April May June July August September October November December'
       .split(' ')
-      .at(Number(iso.slice(5, 7)) - 1)
-  const lifts = (d: typeof here) => d.ev!.groups.filter((g) => g.lift > g.pull).length
-  const pulls = (d: typeof here) => d.ev!.groups.reduce((n, g) => n + g.pull, 0)
+      .at(Number(iso.slice(5, 7)) - 1)!
+  const row = (key: string) => here.ev!.groups.find((g) => g.key === key)
+
   /** A pair that adds up to an element the chart has no room for. It is never praised. */
+  const madeOf = (x: string, y: string) => Object.keys(MADE).find((m) => MADE[m].test(pairOf(x, y)))
   const costs = (x: string, y: string) => {
-    const made = Object.keys(MADE).find((m) => MADE[m].test(pairOf(x, y)))
+    const made = madeOf(x, y)
     return !!made && avoid.includes(elementOf(made) as never)
   }
-  const goods = c.en.days.filter((d) => d.k === 'good' || d.k === 'best')
-  const others = c.en.days.filter((d) => d !== here)
+  type Read = { side: 'do' | 'leave'; size: number; bad?: string }
+  const no = (bad: string): Read => ({ side: 'do', size: 0, bad })
 
-  // The name of the day in front, then the sentence itself.
-  const named = /^It’s an? ([A-Z]\w+)(?: ([A-Z]\w+))? day(?:\. |(?=,))/.exec(sentence)
-  if (named && ![named[1], named[2]].filter(Boolean).every((w) => w === X || w === E))
-    return `wrong day: ${sentence}`
-  let s = named ? sentence.slice(named[0].length) : sentence
+  const signs = (names: readonly string[], animal: string, words?: string): string | null => {
+    for (const of of names) {
+      const [pillar, ok] = SIGN_OF[of]
+      if (unsure.includes(pillar)) return `unsure pillar ${of}`
+      if (p[pillar]?.[1] !== animalOf(animal)) return `wrong sign ${of} ${animal}`
+      const minor = ageOn(c.b.birthDate, iso) < 19
+      const part = pillar === 'month' ? (minor ? 'school' : 'work') : ok[0]
+      if (words !== undefined && !words.split(/, | and /).includes(part))
+        return `wrong part ${words}`
+    }
+    return words !== undefined && words.split(/, | and /).length !== names.length
+      ? `wrong parts ${words}`
+      : null
+  }
+  /** Every pillar with this animal ('your two Horses'). */
+  const twins = (animal: string) =>
+    Object.keys(SIGN_OF).filter((of) => {
+      const b = p[SIGN_OF[of][0]]?.[1]
+      return b && b === animalOf(animal) && !unsure.includes(SIGN_OF[of][0])
+    })
+  const tie = (words: string, of: string, y: string): Read => {
+    const [side, kinds] = TIES[words]
+    const at = SIGN_OF[of][0]
+    const found = f.relations.filter((r) => r.natalPillar === at).map((r) => r.kind)
+    if (!found.some((k) => kinds.includes(k)))
+      return no(`wrong tie: ${words} ${y} (${found.join()})`)
+    if (side === 'do' && costs(X, y)) return no(`costly pair praised: ${X} ${y}`)
+    // Partners that also rub against each other keep one word all month.
+    const partner = found.some((k) => ['지지육합', '반합', '지지삼합'].includes(k)) && !costs(X, y)
+    if (side === 'leave' && partner) return no(`a partner blamed: ${X} ${y}`)
+    const g = row(`rel:${f.pillar.branch}|${at}|b`)
+    return { side, size: g ? Math.max(g.lift, g.pull) : 0 }
+  }
+  const add = (a: Read, b: Read): Read =>
+    a.bad || b.bad
+      ? no((a.bad ?? b.bad)!)
+      : a.side !== b.side
+        ? no('two sides in one breath')
+        : { side: a.side, size: a.size + b.size }
 
-  // What sets the best day apart, counted here over the whole month.
-  const both = / No other good day in (\w+) has both\.$/.exec(s)
-  const little = / It wins by a little: (\w+) the (\d+)(st|nd|rd|th) is almost as good\.$/.exec(s)
-  const most = / (\d+) things speak for it, more than on any other day in (\w+)\.$/.exec(s)
-  const least = / Of all the good days in (\w+), it has the least against it\.$/.exec(s)
-  const wins = both ?? little ?? most ?? least
-  if (wins) {
+  const stem = () => {
+    const g = row('stem')
+    return g ? Math.max(g.lift, g.pull) : 0
+  }
+  const good = (sure: boolean): Read =>
+    c.stable && helps.includes(e) && sure ? { side: 'do', size: stem() } : no(`does not suit: ${E}`)
+  const hard = (sure: boolean): Read =>
+    !helps.includes(e) && sure ? { side: 'leave', size: stem() } : no(`not hard: ${E}`)
+  const mine = () => !unsureOwn
+
+  /** One fact at the start of the text. `named`: the sentence has named the animal already ('it’s …'). */
+  const PARTS = '(?: \\(([\\w ,]+)\\))?'
+  const fact = (t: string): [Read, string] | null => {
+    const A = `(?:the (\\w+) (?:is )?|it’s |it (?=clashes)|the (\\w+), (?:which )?)`
+    const at = (re: string) => new RegExp(`^${re}`).exec(t)
+    let m = at(`${A}${HELPER}`)
+    if (m)
+      return [
+        CHEONEUL_GWIIN_MAP[p.day[0]].includes(f.pillar.branch) && (!m[1] || m[1] === X)
+          ? { side: 'do', size: row('marker:천을귀인')?.lift ?? 0 }
+          : no(`wrong helper ${m[1]}`),
+        t.slice(m[0].length),
+      ]
+    m = at(
+      `the (\\w+) and ${SIGN} (\\w+)${PARTS} are partners, but together they stand for (\\w+), and you have enough of that`
+    )
+    if (m) {
+      const made = elementOf(m[5])!
+      const ok =
+        m[1] === X &&
+        madeOf(m[1], m[3]) === m[5] &&
+        c.stable &&
+        has(made) > 0 &&
+        heavy.includes(made as never)
+      const bad = signs([m[2]], m[3], m[4])
+      return [
+        bad ? no(bad) : ok ? { side: 'leave', size: 0 } : no(`wrong pair: ${m[0]}`),
+        t.slice(m[0].length),
+      ]
+    }
+    m = at(
+      `${A}clashes with (?:other (\\w+?)(?:s|en), like your (two|three|birth-\\w+ one)|your (two|three|birth-\\w+) (\\w+?)(?:s|en)?)${PARTS}(?![\\w])`
+    )
+    if (m) {
+      const which = m[4] ?? m[5]
+      const animal = m[3] ?? m[6]
+      const one = /^birth-(\w+)/.exec(which)?.[1]
+      const names = one ? [one] : twins(animal)
+      const bad =
+        animal !== X || (m[1] ?? m[2] ?? X) !== X
+          ? `wrong twin ${animal}`
+          : names.length !== { two: 2, three: 3 }[which] && !one
+            ? `wrong number ${which}`
+            : signs(names, animal, m[7])
+      return [
+        bad ? no(bad) : names.map((of) => tie('clashes with', of, animal)).reduce(add),
+        t.slice(m[0].length),
+      ]
+    }
+    m = at(`${A}${TIE} your (birth-\\w+|two|three) (\\w+)${PARTS}`)
+    if (m) {
+      const one = /^birth-(\w+)/.exec(m[4])?.[1]
+      const animal = one ? m[5] : m[5].replace(/(?:s|en)$/, '')
+      const names = one ? [one] : twins(animal)
+      const bad =
+        (m[1] ?? m[2] ?? X) !== X
+          ? `wrong animal ${m[1]}`
+          : !one && names.length !== { two: 2, three: 3 }[m[4]]
+            ? `wrong number ${m[4]}`
+            : signs(names, animal, m[6])
+      let read = bad ? no(bad) : names.map((of) => tie(m![3], of, animal)).reduce(add)
+      let rest = t.slice(m[0].length)
+      // A second sign in the same breath.
+      const m2 = new RegExp(`^ and (?:${TIE} )?${SIGN} (\\w+) \\(([\\w ]+)\\)`).exec(rest)
+      if (m2 && m[6] && !read.bad) {
+        const bad2 = signs([m2[2]], m2[3], m2[4])
+        const more = bad2 ? no(bad2) : tie(m2[1] ?? m[3], m2[2], m2[3])
+        read = more.bad ? more : more.side !== read.side ? no('two sides') : read
+        rest = rest.slice(m2[0].length)
+      }
+      return [read, rest]
+    }
+    // Elements.
+    const G: Array<[string, () => Read]> = [
+      [`${E} suits you best of all`, () => good(primary === e)],
+      [`${E} is the element you need most`, () => good(primary === e)],
+      [`no element is better for you than ${E}`, () => good(primary === e)],
+      [`${E} suits you well`, () => good(primary !== e)],
+      [`${E} is one of your two best elements`, () => good(primary !== e)],
+      [`${E} is good for you`, () => good(primary !== e)],
+      [`${BEATS[E][1]}, your element`, () => hard(mine() && BEATS[E][0] === O)],
+      [
+        `${BEATS[O][2]} is hard work for ${O}, your element`,
+        () => hard(mine() && BEATS[O][0] === E),
+      ],
+      [`${TAKES[O][1]}, your element`, () => hard(mine() && TAKES[O][0] === E)],
+      [
+        `${E} is usually hard on ${O}, your element`,
+        () => hard(mine() && (BEATS[E][0] === O || BEATS[O][0] === E || TAKES[O][0] === E)),
+      ],
+      [
+        `${has(e)} of the ${parts.length} parts of your birth chart are ${E} already`,
+        () => hard(c.stable && has(e) >= 3 && heavy.includes(e)),
+      ],
+      [
+        `you’re ${E} yourself and don’t need more of it`,
+        () => hard(c.stable && mine() && E === O && avoid.includes(e)),
+      ],
+      [`${E} is one of the elements you need least`, () => hard(c.stable && avoid.includes(e))],
+      [`${E} isn’t one of your best elements`, () => hard(c.stable)],
+    ]
+    for (const [words, read] of G) if (t.startsWith(words)) return [read(), t.slice(words.length)]
+    return null
+  }
+  /** 'A' · 'A, and B' · 'A, but B', with nothing left over. */
+  const facts = (text: string): { reads: Read[]; joins: string[] } | string => {
+    let t = low(text)
+    if (/^(?:wood|fire|earth|metal|water) /.test(t)) t = text
+    const reads: Read[] = []
+    const joins: string[] = []
+    for (;;) {
+      const x = fact(t)
+      if (!x) return `not understood: ${t}`
+      if (x[0].bad) return x[0].bad
+      reads.push(x[0])
+      if (!x[1]) return { reads, joins }
+      const j = /^, (and|but) (?!that counts)/.exec(x[1])
+      if (!j) return `not understood after a fact: ${x[1]}`
+      joins.push(j[1])
+      t = x[1].slice(j[0].length)
+    }
+  }
+
+  const theme = (topic: string, side: 'do' | 'leave') =>
+    Object.values(THEME_WHY[topic as keyof typeof THEME_WHY][side]).map((w) => w[0])
+
+  /** The reason under a line. null: true. */
+  const row_ = (sentence: string, side: 'do' | 'leave'): string | null => {
+    const intro = `It’s ${an(E)} ${X} day.`
+    if (sentence === intro) return unsureOwn ? null : `no reason: ${sentence}`
+    const s = sentence.startsWith(`${intro} `) ? sentence.slice(intro.length + 1) : sentence
+    // What the day's element means for somebody born on a day of another one.
+    const means = theme(TOPIC[f.tenGod], side).find((w) => s.startsWith(w))
+    if (means) {
+      const cause = s.slice(means.length)
+      const ways = [
+        E === O
+          ? `: it’s ${an(E)} day, and you’re ${E} too.`
+          : `: it’s ${an(E)} day, and you’re ${O}.`,
+        E === O ? ` when the day and you are both ${E}.` : ` when the day is ${E} and you’re ${O}.`,
+        ` on ${an(E)} day.`,
+      ]
+      return ways.includes(cause) && mine() ? null : `wrong cause: ${sentence}`
+    }
+    const m = /^([^:]+): (?:it’s an? (\w+) day, |)(.+)\.$/.exec(s)
+    if (m) {
+      const [, what, animal, because] = m
+      if (animal && animal !== X) return `wrong day: ${sentence}`
+      const x = fact(
+        animal
+          ? because.startsWith('which')
+            ? `it ${because.slice(6)}`
+            : `it’s ${because}`
+          : because
+      )
+      if (!x || x[1]) return `not understood: ${sentence}`
+      if (x[0].bad) return x[0].bad
+      if (x[0].side !== side) return `wrong way: ${sentence}`
+      if (because.includes(HELPER)) return /help|yes|ask/.test(what) ? null : `not about help: ${s}`
+      const of = new RegExp(`${SIGN}`).exec(because)![1]
+      const minor = ageOn(c.b.birthDate, iso) < 19
+      const part = of === 'month' ? (minor ? 'school' : 'work') : SIGN_OF[of][1][0]
+      if (!ABOUT[part].test(what)) return `another part of life: ${sentence}`
+      const kind = /patience|easy to/.test(what) ? 'leave' : 'do'
+      return kind === side ? null : `says the opposite: ${sentence}`
+    }
+    const all = facts(s.replace(/\.$/, ''))
+    if (typeof all === 'string') return all
+    return all.reads.every((r) => r.side === side) ? null : `wrong way: ${sentence}`
+  }
+
+  /** The sentence that compares the best day with the next one. */
+  const close = (s: string): string | null => {
+    const top = others.reduce((a, b) => (b.score > a.score ? b : a))
+    const ahead = here.score - top.score
+    const next = `${new Date(`${top.iso}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })} the ${top.d}`
+    const sum = (d: typeof here, k: 'lift' | 'pull') => d.ev!.groups.reduce((n, g) => n + g[k], 0)
     if (here.k !== 'best') return `not the best day: ${s}`
-    if ([both?.[1], most?.[2], least?.[1]].some((m) => m && m !== month)) return `month: ${s}`
-    if (both) {
-      // The element suits the reader, and the animal is a helper or gets along with one of theirs.
-      const helper = /helper animal/.test(s)
-      const friendly = (d: typeof here) => {
+    if (s === `No other day in ${month} has both.`) {
+      const mark = here.acts!.mark!
+      const helper = mark.includes(HELPER)
+      const two = c.en.days.filter((d) => {
         const x = c.facts.get(d.iso)!
+        if (!helps.includes(STEM_ELEMENT[x.pillar.stem] as never)) return false
         return helper
           ? CHEONEUL_GWIIN_MAP[p.day[0]].includes(x.pillar.branch)
           : (['year', 'month', 'day', 'time'] as Pillar[]).some(
               (k) =>
                 p[k] &&
                 !unsure.includes(k) &&
+                !costs(ANIMAL[x.pillar.branch].en, ANIMAL[p[k]![1]].en) &&
                 x.relations.some(
-                  (r) =>
-                    r.natalPillar === k &&
-                    ['지지육합', '반합', '지지삼합'].includes(r.kind) &&
-                    !costs(ANIMAL[x.pillar.branch].en, ANIMAL[p[k]![1]].en)
+                  (r) => r.natalPillar === k && ['지지육합', '반합', '지지삼합'].includes(r.kind)
                 )
             )
-      }
-      const two = goods.filter(
-        (d) => helps.includes(STEM_ELEMENT[c.facts.get(d.iso)!.pillar.stem] as never) && friendly(d)
-      )
-      if (two.length !== 1 || two[0].iso !== iso) return `not the only one: ${s}`
-    }
-    if (little) {
-      const next = c.en.days.find((d) => Number(d.iso.slice(8)) === Number(little[2]))!
-      const name = new Date(`${next.iso}T12:00:00Z`).toLocaleDateString('en-US', {
-        weekday: 'long',
-        timeZone: 'UTC',
       })
-      const top = Math.max(...others.map((d) => d.score))
-      if (name !== little[1] || next.score !== top || here.score - top > 3) return `not close: ${s}`
+      return two.length === 1 && two[0].iso === iso ? null : `not the only one: ${s}`
     }
-    if (most && (lifts(here) !== Number(most[1]) || others.some((d) => lifts(d) >= lifts(here))))
-      return `wrong count: ${s}`
-    if (least && goods.some((d) => d !== here && pulls(d) <= pulls(here))) return `not least: ${s}`
-    s = s.slice(0, wins.index)
+    if (s === `No other day in ${month} comes close.`) return ahead > 10 ? null : `close: ${s}`
+    const m = /^(\w+ the \d+)(?:st|nd|rd|th) (.+)$/.exec(s)
+    if (!m) return `not understood: ${s}`
+    // Two days can share the second place.
+    const ties = others.filter((d) => d.score === top.score).length > 1
+    if (m[1] !== next && !ties) return `not the next one: ${s}`
+    if (m[2] === 'is almost as good.') return ahead <= 3 ? null : `not that close: ${s}`
+    if (ahead <= 3) return `closer than that: ${s}`
+    if (m[2] === 'comes second, but more speaks against it.')
+      return ties || sum(top, 'pull') > sum(here, 'pull') ? null : `not true: ${s}`
+    if (m[2] === 'comes second, but more speaks for this one.')
+      return ties || sum(here, 'lift') > sum(top, 'lift') ? null : `not true: ${s}`
+    return m[2] === 'comes second.' ? null : `not understood: ${s}`
   }
 
-  // The element in front of a second reason. Behind 'but' stands the side that won.
-  const front =
-    /^(?:(\w+) (suits you best of all|suits you|is a good element for you), (and|but) |Even on an? ([A-Z]\w+) day, |(\w+) isn’t one of your best elements, but |You don’t need more (\w+), and |([A-Z][\w ]+?), your own element, and )/.exec(
-      s
-    )
-  if (front) {
-    const [all, good, how, join, even, other, enough, beats] = front
-    const word = good ?? even ?? other ?? enough
-    if (word && word !== E) return `wrong element: ${s}`
-    if (!c.stable) return `unsure balance: ${s}`
-    if ((good || even) && !helps.includes(e)) return `does not suit: ${s}`
-    if (how === 'suits you best of all' && primary !== e) return `not the best: ${s}`
-    if ((good || even) && side !== (join === 'and' ? 'do' : 'leave')) return `wrong way: ${s}`
-    if (other && (helps.includes(e) || side !== 'do')) return `wrong but: ${s}`
-    if (enough && (!heavyOnes.includes(e) || !has(E) || side !== 'leave')) return `needed: ${s}`
-    if (beats && (beats !== BEATS[E][0] || HOLDS[E][0] !== O || side !== 'leave'))
-      return `wrong beat: ${s}`
-    s = upper(s.slice(all.length))
-  }
+  /** The "Why:" of the window. */
+  const mark = (sentence: string): string | null => {
+    const intro = `It’s ${an(E)} ${X} day. `
+    if (!sentence.startsWith(intro)) return `wrong day: ${sentence}`
+    let s = sentence.slice(intro.length)
+    const side = sideOf(here.k)
+    const tail =
+      / (?:No other day in \w+ (?:has both|comes close)|\w+day the \d+\w\w (?:is almost as good|comes second(?:, but more speaks (?:against it|for this one))?))\.$/.exec(
+        s
+      )
+    if (here.k === 'best' && !tail) return `does not compare: ${sentence}`
+    if (tail) {
+      const bad = close(tail[0].trim())
+      if (bad) return bad
+      s = s.slice(0, tail.index)
+    }
+    const points = (r: Read, want = side) => (r.side === want ? null : `points the other way: ${s}`)
+    if (/birth time/.test(s)) return unsureOwn ? null : `birth time is no question: ${s}`
 
-  // Two animals.
-  const sign = (of: string, animal: string, part: string) => {
-    const [pillar, words] = SIGN_OF[of]
-    if (unsure.includes(pillar)) return `unsure pillar: ${s}`
-    if (p[pillar]?.[1] !== animalOf(animal)) return `wrong sign: ${s}`
-    if (!words.includes(part)) return `wrong part: ${s}`
-    if (pillar === 'month' && (part === 'school') !== ageOn(c.b.birthDate, iso) < 19)
-      return `wrong part for the age: ${s}`
-    return null
-  }
-  const tie = (x: string, words: string, of: string, y: string): string | null => {
-    if (x !== X) return `wrong animal: ${s}`
-    const t = TIES.find(([re]) => re.test(words))
-    const kinds = f.relations.filter((r) => r.natalPillar === SIGN_OF[of][0]).map((r) => r.kind)
-    if (!t || t[1] !== side || !kinds.some((k) => t[2].includes(k)))
-      return `wrong tie: ${s} (${kinds.join()})`
-    return side === 'do' && costs(x, y) ? `costly pair praised: ${s}` : null
-  }
-  let m = new RegExp(
-    `^The (?:same )?(\\w+) is (.+?) ${SIGN} (\\w+)(?:, which stands for | \\()${PART}\\)?\\.$`
-  ).exec(s)
-  if (m) return sign(m[3], m[4], m[5]) ?? tie(m[1], m[2], m[3], m[4])
-  m = new RegExp(`^, (.+?) ${SIGN} (\\w+) \\(${PART}\\)\\.$`).exec(s)
-  if (m) return sign(m[2], m[3], m[4]) ?? tie(X, m[1], m[2], m[3])
-  m = new RegExp(`^An? (\\w+) day (.+?) ${SIGN} (\\w+) \\(${PART}\\)\\.$`).exec(s)
-  if (m) return sign(m[3], m[4], m[5]) ?? tie(m[1], m[2], m[3], m[4])
-  m = new RegExp(`^${SIGN} (\\w+) stands for ${PART}, and an? (\\w+) day (.+?) it\\.$`).exec(s)
-  if (m) return sign(m[1], m[2], m[3]) ?? tie(m[4], m[5], m[1], m[2])
-  m = new RegExp(`^(\\w+) and (\\w+) (.+?), and ${SIGN} (\\w+) stands for ${PART}\\.$`).exec(s)
-  if (m)
-    return m[2] !== m[5]
-      ? `two names: ${s}`
-      : (sign(m[4], m[5], m[6]) ?? tie(m[1], m[3], m[4], m[5]))
-  m = new RegExp(`^The same (\\w+) and ${SIGN} (\\w+) \\(${PART}\\) (.+?)\\.$`).exec(s)
-  if (m) return sign(m[2], m[3], m[4]) ?? tie(m[1], m[5], m[2], m[3])
-
-  // Two of the same animal.
-  m =
-    new RegExp(`^${SIGN} (\\w+) stands for ${PART}, and two \\2s don’t get along\\.$`).exec(s) ??
-    new RegExp(
-      `^${SIGN} animal \\(${PART}\\) is an? (\\w+) too, and two \\3s don’t get along\\.$`
-    ).exec(s) ??
-    new RegExp(
-      `^Two (\\w+)s don’t get along(?:, and one of them is|, and|:) ${SIGN} animal (?:is one too )?\\(${PART}\\)\\.$`
+    // This kind of the element makes a pair with the reader's own one.
+    const kind = new RegExp(
+      `^(${E} is usually hard on you, but there are two kinds, and this one|There are two kinds of ${E}, and this one) pairs up with your ${O}\\.(?: (.+)\\.)?$`
     ).exec(s)
-  if (m) {
-    const w = m.slice(1)
-    const of = w.find((x) => x in SIGN_OF)!
-    const part = w.find((x) => new RegExp(`^${PART}$`).test(x))!
-    const animal = w.find((x) => animalOf(x))!
-    return side !== 'leave' || animal !== X ? `wrong twin: ${s}` : sign(of, animal, part)
-  }
-  m = new RegExp(
-    `^An? (\\w+) and ${SIGN} (\\w+) \\(${PART}\\) add up to (\\w+), and your birth chart doesn’t need more \\5\\.$`
-  ).exec(s)
-  if (m) {
-    const [, x, of, y, part, made] = m
-    const rel = f.relations.filter((r) => r.natalPillar === SIGN_OF[of][0])
-    return (
-      sign(of, y, part) ??
-      (side === 'leave' &&
-      x === X &&
-      c.stable &&
-      has(made) > 0 &&
-      heavyOnes.includes(elementOf(made) as never) &&
-      MADE[made].test(pairOf(x, y)) &&
-      rel.some((r) => ['지지육합', '반합', '지지삼합'].includes(r.kind))
+    if (kind) {
+      const pair = f.relations.some((r) => r.kind === '천간합' && r.natalPillar === 'day')
+      if (!pair || side !== 'do' || !mine()) return `wrong pair: ${s}`
+      if (/usually hard/.test(kind[1]) !== (c.stable && avoid.includes(e)))
+        return `hard or not: ${s}`
+      if (!kind[2]) return null
+      const more = facts(kind[2])
+      return typeof more === 'string' ? more : points(more.reads[0])
+    }
+    // Two reasons that pull in two directions, and the one that counts for more.
+    const heavier = /^(.+)\. That counts for more than (.+)\.$/.exec(s)
+    if (heavier) {
+      const [a, b] = [facts(heavier[1]), facts(heavier[2])]
+      if (typeof a === 'string') return a
+      if (typeof b === 'string') return b
+      const [x, y] = [a.reads[0], b.reads[0]]
+      return points(x) ?? (x.side !== y.side && x.size >= y.size ? null : `not more: ${s}`)
+    }
+    const last = /^(.+), and that counts for more\.$/.exec(s)
+    if (last) {
+      const a = facts(last[1])
+      if (typeof a === 'string') return a
+      const [x, y] = a.reads
+      return a.joins[0] === 'but' && x.side !== y.side && y.size > x.size
+        ? points(y)
+        : `not more: ${s}`
+    }
+    // A day without a mark.
+    const even = /^It evens out: (.+)\.$/.exec(s)
+    if (even) {
+      const a = facts(even[1])
+      if (typeof a === 'string') return a
+      return !side &&
+        a.reads[0].side === 'do' &&
+        a.reads[1]?.side === 'leave' &&
+        a.joins[0] === 'but'
         ? null
-        : `wrong pair: ${s}`)
-    )
+        : `does not even out: ${s}`
+    }
+    const alone =
+      /^(.+), but (?:not much else speaks (for|against) the day|that alone doesn’t (earn a sun|bring a cloud))\.$/.exec(
+        s
+      )
+    if (alone) {
+      const a = facts(alone[1])
+      if (typeof a === 'string') return a
+      const want = alone[2] === 'for' || alone[3] === 'earn a sun' ? 'do' : 'leave'
+      return side || a.reads.length > 1
+        ? `not a day without a mark: ${s}`
+        : points(a.reads[0], want)
+    }
+    // Only small things: never on the wrong side.
+    const small = /^(?:(.+), but several|No single big reason: several) small .+$/.exec(s)
+    if (small) {
+      if (/against/.test(s) !== (side === 'leave')) return `wrong side: ${s}`
+      const a = small[1] ? facts(small[1]) : null
+      return typeof a === 'string' ? a : a && a.reads[0].side === side ? `no but: ${s}` : null
+    }
+    // What the element means, when it alone moved the day.
+    if (Object.values(theme(TOPIC[f.tenGod], side ?? 'do')).some((w) => s.startsWith(w)))
+      return row_(s, side ?? 'do')
+    const a = facts(s.replace(/\.$/, ''))
+    if (typeof a === 'string') return a
+    const [x, y] = a.reads
+    if (a.joins[0] === 'but') return x.side !== y.side ? points(y) : `no but: ${s}`
+    return points(x) ?? (y ? points(y) : null)
   }
-  // The day's own sign and one of the birth chart are one of the five pairs.
-  m =
-    /^This day’s (\w+) and (?:your own (\w+)|the (\w+) of your birth (year|month|hour)) are a pair that goes well together in Korean astrology\.$/.exec(
-      s
-    )
-  if (m) {
-    const pillar = SIGN_OF[m[4] ?? 'day'][0]
-    return side === 'do' &&
-      m[1] === E &&
-      !unsure.includes(pillar) &&
-      ELEMENT_WORD[STEM_ELEMENT[p[pillar]![0]]].en === (m[2] ?? m[3]) &&
-      f.relations.some((r) => r.kind === '천간합' && r.natalPillar === pillar)
-      ? null
-      : `wrong pair of signs: ${s}`
-  }
-
-  // Helper animals.
-  const helpers = CHEONEUL_GWIIN_MAP[p.day[0]].map((b: string) => ANIMAL[b].en)
-  m =
-    /^(?:The|Even so, the) (\w+) (?:is|still helps: it’s) one of your two helper animals\.$/.exec(
-      s
-    ) ?? /^Your birth day comes with two helper animals, and the (\w+) is one\.$/.exec(s)
-  if (m) return side === 'do' && m[1] === X && helpers.includes(X) ? null : `wrong helper: ${s}`
-  m = /^Your two helper animals are the (\w+) and the (\w+)\.$/.exec(s)
-  if (m)
-    return side === 'do' &&
-      helpers.includes(X) &&
-      [m[1], m[2]].sort().join() === [...helpers].sort().join()
-      ? null
-      : `wrong helpers: ${s}`
-
-  // What the element means for this birthday.
-  const topic = TOPIC[f.tenGod]
-  const kind = side === 'do'
-  const slow = here.k === 'easy' && kind
-  const means = (): string[] => {
-    if (topic === 'friends')
-      return kind
-        ? [
-            `You were born on ${an(O)} day too, and your own element stands for friends.`,
-            `${O} is your own element. ${upper(an(O))} day is about people like you: friends.`,
-            `Your birthday and this day are both ${O}, and that is good for friends.`,
-            'You were born on one too, and your own element stands for friends.',
-            ', like the day you were born, and that makes it a day for friends.',
-          ]
-        : [
-            `You were born on ${an(O)} day too. People like you can be friends, and rivals too.`,
-            `${O} is your own element. ${upper(an(O))} day is about people like you: friends, and rivals too.`,
-            `Your birthday and this day are both ${O}. That brings friends, and rivals too.`,
-            ', like the day you were born. That brings friends, and rivals too.',
-          ]
-    const [w, v] = THEME[topic].slice(kind ? 0 : 2)
-    // The known fact must be the one between these two elements.
-    const fact = {
-      learn: FEEDS[E][0] === O && FEEDS[E][1],
-      talk: FEEDS[O][0] === E && FEEDS[O][1],
-      duty: HOLDS[E][0] === O && HOLDS[E][1],
-      things: HOLDS[O][0] === E && HOLDS[O][1],
-    }[topic]
-    const role = {
-      talk: [
-        'You’re the one who gives, so it’s a day for',
-        'You’re the one who gives, and that can mean',
-      ],
-      learn: ['You’re the one who gets, so it’s a day for', 'You take in a lot, and that can mean'],
-      duty: [
-        'The day sets the rules, so it’s good for',
-        'The day sets the rules, and that can mean',
-      ],
-      things: [
-        'You’re the one in charge, so it’s a day for',
-        'You’re in charge of it all, and that can mean',
-      ],
-    }[topic]![kind ? 0 : 1]
-    return [
-      `For someone born on ${an(O)} day, ${an(E)} day ${kind ? 'is for' : 'can mean'} ${w}.`,
-      `You were born on ${an(O)} day, so ${E} ${kind ? 'stands for' : 'can mean'} ${w}.`,
-      `With ${O} as your own element, ${E} ${kind ? 'is for' : 'can bring'} ${v}.`,
-      `For ${an(O)} birthday, that${kind ? '’s a day for' : ' can mean'} ${w}.`,
-      `, and for ${an(O)} birthday that${kind ? '’s a day for' : ' can mean'} ${v}.`,
-      ...(fact ? [`${fact}, and ${O} is your own element. ${role} ${v}.`] : []),
-      ...(slow
-        ? [
-            `You were born on ${an(O)} day, so ${E} is good for ${v} even on a slow day.`,
-            `The day is slow, but for someone born on ${an(O)} day ${E} is still good for ${w}.`,
-            `One good side: with ${O} as your own element, ${E} is for ${v}.`,
-          ]
-        : []),
-    ]
-  }
-  const unsureOwn =
-    unsure.includes('day') &&
-    c.natal.pillarAlts.some(
-      (a) => a.pillar === 'day' && STEM_ELEMENT[a.alt[0]] !== STEM_ELEMENT[p.day[0]]
-    )
-  if (means().includes(s)) return unsureOwn ? `unsure birth element: ${s}` : null
-
-  // Why the element makes the day good or slow.
-  m =
-    /^(\d) of the (\d) parts of your birth chart are ([\w, ]+?)(?:, and (\w+) balances them| already, so one more (\w+) day is too much)\.$/.exec(
-      s
-    ) ??
-    /^More ()()()()(\w+) is too much: (\d) of the (\d) parts of your birth chart are ([\w, ]+?) already\.$/.exec(
-      s
-    )
-  if (m) {
-    const [n, of, names] = m[6] ? [m[6], m[7], m[8]] : [m[1], m[2], m[3]]
-    const list = names.split(/, | or /).map(elementOf)
-    const count = parts.filter((x) => list.includes(x)).length
-    return c.stable &&
-      Number(n) === count &&
-      Number(of) === parts.length &&
-      count * 2 >= parts.length &&
-      list.every((x) => heavyOnes.includes(x as never) && parts.includes(x as never)) &&
-      (m[4]
-        ? side === 'do' && m[4] === E && helps.includes(e)
-        : side === 'leave' && m[5] === E && heavyOnes.includes(e) && has(E) > 0)
-      ? null
-      : `wrong count: ${s}`
-  }
-  m =
-    /^(More than half|Half) of your birth chart is ([\w, ]+?)(?:, and (\w+) evens that out|, so you don’t need more (\w+))\.$/.exec(
-      s
-    )
-  if (m) {
-    const list = m[2].split(/, | or /).map(elementOf)
-    const twice = parts.filter((x) => list.includes(x)).length * 2
-    return c.stable &&
-      list.every((x) => heavyOnes.includes(x as never) && parts.includes(x as never)) &&
-      (m[1] === 'Half' ? twice === parts.length : twice > parts.length) &&
-      (m[3]
-        ? side === 'do' && m[3] === E && helps.includes(e)
-        : side === 'leave' && m[4] === E && heavyOnes.includes(e) && has(E) > 0)
-      ? null
-      : `wrong share: ${s}`
-  }
-  m =
-    /^(?:None|Only (1)) of the (\d) parts of your birth chart is (\w+), so an? (\w+) day helps\.$/.exec(
-      s
-    )
-  if (m)
-    return c.stable &&
-      side === 'do' &&
-      helps.includes(e) &&
-      m[3] === E &&
-      m[4] === E &&
-      Number(m[2]) === parts.length &&
-      has(E) === Number(m[1] ?? 0)
-      ? null
-      : `wrong count: ${s}`
-  m = /^The day brings the (\w+) your birth chart (has little of|doesn’t have)\.$/.exec(s)
-  if (m)
-    return c.stable &&
-      side === 'do' &&
-      helps.includes(e) &&
-      m[1] === E &&
-      has(E) === (m[2] === 'doesn’t have' ? 0 : 1)
-      ? null
-      : `wrong count: ${s}`
-  const second = helps.find((x) => x !== e)
-  const good = [
-    `${E} is the ${primary === e ? '' : 'second-'}best element for your birth chart.`,
-    ...(second
-      ? [
-          `Of the five elements, ${E} helps you ${primary === e ? 'most' : 'second most'}.`,
-          `${E} is one of the two elements that suit you best, next to ${ELEMENT_WORD[second].en}.`,
-        ]
-      : [`${E} days suit you best, and this is one of them.`]),
-  ]
-  if (good.includes(s))
-    return c.stable && side === 'do' && helps.includes(e) ? null : `wrong help: ${s}`
-
-  if (side === 'leave' && !helps.includes(e) && !unsureOwn) {
-    if (
-      topic === 'duty' &&
-      BEATS[E][0].endsWith(O) &&
-      [
-        `${BEATS[E][0]}, and you were born on ${an(O)} day.`,
-        `${O} is your own element, and ${BEATS[E][1]}.`,
-        `You were born on ${an(O)} day, and ${BEATS[E][0]}.`,
-      ].includes(s)
-    )
-      return null
-    if (
-      topic === 'things' &&
-      BEATS[O][0].endsWith(E) &&
-      [
-        `You were born on ${an(O)} day, and ${BEATS[O][2]} is hard work for ${O}.`,
-        `${upper(BEATS[O][2])} is hard work for ${O}, and ${O} is your own element.`,
-      ].includes(s)
-    )
-      return null
-    if (
-      topic === 'talk' &&
-      TAKES[O].includes(E) &&
-      [
-        `${TAKES[O]}, and you were born on ${an(O)} day. It’s a tiring day for you.`,
-        `${O} is your own element, and ${TAKES[O]}. That makes it a tiring day.`,
-      ].includes(s)
-    )
-      return null
-    const plenty = `${has(O)} of the ${parts.length} parts of your birth chart are ${O} already.`
-    if (c.stable && has(O) >= 3 && topic === 'friends' && s === plenty) return null
-    if (c.stable && has(O) >= 3 && topic === 'learn' && s === `${FEEDS[E][1]}, and ${plenty}`)
-      return null
-    if (
-      c.stable &&
-      heavyOnes.includes(e) &&
-      has(E) > 0 &&
-      [
-        `Your birth chart has ${E} already and doesn’t need more.`,
-        `There’s ${E} in your birth chart already, and more of it doesn’t help.`,
-      ].includes(s)
-    )
-      return null
-    const best = helps.map((x) => ELEMENT_WORD[x as keyof typeof ELEMENT_WORD].en).join(' and ')
-    if (c.stable && s === `${best} days suit you best, and this is ${an(E)} day.`) return null
-  }
-
-  // Only small things: never on the wrong side.
-  if (/^(?:No single big reason: several|Several) small/.test(s))
-    return /against it/.test(s) === (side === 'leave') ? null : `wrong side: ${s}`
-  return `not understood: ${s}`
+  return { row: row_, mark }
 }
 /** Which pairs of animals add up to which element (the six pairs and the four teams). */
 const MADE: Record<string, RegExp> = {
@@ -684,9 +653,6 @@ describeRealEphemeris('dayActs with the real engine', () => {
     for (const c of cases)
       for (const L of ['en', 'ko'] as const) for (const d of c[L].days) fn(c, d, L)
   }
-  const sideOf = (k: string) =>
-    k === 'good' || k === 'best' ? 'do' : k === 'easy' ? 'leave' : null
-
   it('one person, January 2027, word for word (EN and KO)', () => {
     const c = cases[0]
     const now = Object.fromEntries(
@@ -694,20 +660,17 @@ describeRealEphemeris('dayActs with the real engine', () => {
         L,
         {
           who: c[L].key?.who?.text,
-          under: c[L].key?.under,
           west: c[L].key?.west,
           days: Object.fromEntries(
             c[L].days.map((d) => [
               d.iso,
               {
                 k: d.k,
-                name: d.acts?.name,
                 ...(d.acts?.title ? { title: d.acts.title } : {}),
                 mark: d.acts?.mark,
                 [d.acts?.lead === 'do' ? '1 do' : '1 leave']: d.acts?.[d.acts.lead],
                 [d.acts?.lead === 'do' ? '2 leave' : '2 do']:
                   d.acts?.[d.acts.lead === 'do' ? 'leave' : 'do'],
-                table: [d.acts?.own, ...(d.acts?.ties ?? [])].join(' | '),
               },
             ])
           ),
@@ -719,53 +682,36 @@ describeRealEphemeris('dayActs with the real engine', () => {
     expect(JSON.parse(JSON.stringify(now))).toEqual(JSON.parse(readFileSync(GOLDEN, 'utf8')))
   })
 
-  it('the lead agrees with the mark, and the two rows never share a part of life', () => {
-    each((c, d) => {
-      const a = d.acts
-      if (!a) {
-        expect(c.b.birthTimeUnknown, `${c.b.birthDate} ${d.iso}`).toBe(true)
-        return
+  it('the lead agrees with the mark, and the two rows never share a part of life or argue', () => {
+    each((c, d, L) => {
+      const a = d.acts!
+      const at = `${c.b.birthDate} ${d.iso}`
+      // Every day has its lines, whatever the birth time could change.
+      expect(a, at).toBeTruthy()
+      // A day without a mark opens with the thing to do, when it has one.
+      expect(a.lead, `${at} ${d.k}`).toBe(sideOf(d.k) ?? (a.do ? 'do' : 'leave'))
+      expect(a[a.lead], at).not.toBeNull()
+      if (!a.do || !a.leave) return
+      expect(a.do.topic, at).not.toBe(a.leave.topic)
+      if (L === 'en') {
+        expect(NOT_TOGETHER[a.leave.text] ?? [], at).not.toContain(a.do.text)
+        expect(NOT_TOGETHER[a.do.text] ?? [], at).not.toContain(a.leave.text)
       }
-      const s = sideOf(d.k)
-      if (s) expect(a.lead, `${d.iso} ${d.k}`).toBe(s)
-      else {
-        // A day without a mark opens with the thing to do, when it has one.
-        expect(a.lead, d.iso).toBe(a.do ? 'do' : 'leave')
-        // It says why only where the page promises more: its element is one that suits the reader.
-        const { primary, secondary } = c.natal.evidence.yongsin
-        const e = STEM_ELEMENT[c.facts.get(d.iso)!.pillar.stem]
-        const suits = c.stable && (primary === e || secondary === e)
-        if (!c.b.birthTimeUnknown) expect(!!a.mark, d.iso).toBe(suits)
-        else if (a.mark) expect(suits, d.iso).toBe(true)
-      }
-      expect(a[a.lead], d.iso).not.toBeNull()
-      if (a.do && a.leave) expect(a.do.topic, d.iso).not.toBe(a.leave.topic)
     })
   })
 
-  it('a line comes back at most once in a hundred, and the best line stands on no other day', () => {
+  it('no line comes back within a month', () => {
     for (const L of ['en', 'ko'] as const) {
       let all = 0
-      let again = 0
       for (const c of cases) {
-        const seen = new Set<string>()
-        for (const d of c[L].days)
-          for (const r of [d.acts?.do, d.acts?.leave]) {
-            if (!r) continue
-            all++
-            if (seen.has(r.text)) again++
-            seen.add(r.text)
-          }
-        const best = c[L].days.find((d) => d.k === 'best')
-        if (best?.acts?.do) {
-          const others = c[L].days
-            .filter((d) => d !== best)
-            .flatMap((d) => [d.acts?.do?.text, d.acts?.leave?.text])
-          expect(others).not.toContain(best.acts.do.text)
-        }
+        const said = c[L].days.flatMap((d) =>
+          [d.acts?.do, d.acts?.leave].flatMap((r) => r?.text ?? [])
+        )
+        const again = said.filter((t, i) => said.indexOf(t) !== i)
+        expect(again, `${L} ${c.b.birthDate} ${c.ym}`).toEqual([])
+        all += said.length
       }
-      expect(all).toBeGreaterThan(1500)
-      expect(again * 100, `${L}: ${again} of ${all}`).toBeLessThanOrEqual(all)
+      expect(all).toBeGreaterThan(2000)
     }
   })
 
@@ -780,11 +726,11 @@ describeRealEphemeris('dayActs with the real engine', () => {
     let proven = 0
     for (const c of cases)
       for (const d of c.en.days) {
-        const a = d.acts
-        if (!a) continue
+        const a = d.acts!
+        const read = reader(c, d.iso)
         const check = (s: string | null | undefined, side: 'do' | 'leave') => {
           if (!s) return
-          const e = prove(s, side, c, d.iso)
+          const e = read.row(s, side)
           if (e) wrong.push(`${c.b.birthDate} ${d.iso} ${e}`)
           else proven++
         }
@@ -792,22 +738,23 @@ describeRealEphemeris('dayActs with the real engine', () => {
         check(a.do?.short, 'do')
         check(a.leave?.why, 'leave')
         check(a.leave?.short, 'leave')
-        check(a.mark, sideOf(d.k) ?? 'leave')
+        const e = a.mark && read.mark(a.mark)
+        if (e) wrong.push(`${c.b.birthDate} ${d.iso} ${d.k} ${e}`)
+        else if (a.mark) proven++
       }
     expect(wrong, wrong.join('\n')).toEqual([])
     expect(proven).toBeGreaterThan(3000)
   })
 
-  it('every marked day says why, in one finished sentence that names the day', () => {
+  it('every marked day says why, in sentences that name the day', () => {
     let marked = 0
     each((c, d, L) => {
-      if (!d.acts || !sideOf(d.k)) return
+      if (!sideOf(d.k)) return
       marked++
-      const { mark } = d.acts
+      const { mark } = d.acts!
       if (!mark) {
-        expect(c.b.birthTimeUnknown, `${c.b.birthDate} ${d.iso}`).toBe(true)
-        // Nothing sure to say about the mark: then each row brings its own reason.
-        expect(actRows(d).every((r) => !!r.because)).toBe(true)
+        // Nothing big to name: then the line itself brings the reason of the day's element.
+        expect(actRows(d)[0].because, `${c.b.birthDate} ${d.iso}`).toBeTruthy()
         return
       }
       expect(mark).toMatch(
@@ -819,70 +766,40 @@ describeRealEphemeris('dayActs with the real engine', () => {
     expect(marked).toBeGreaterThan(600)
   })
 
-  it('the table of the fold never contradicts the window', () => {
-    let named = 0
-    const said: Record<string, readonly string[]> = {
-      do: ['pair', 'team', 'both'],
-      leave: ['opposite', 'bad', 'awkward', 'both'],
-    }
-    each((c, d, L) => {
-      const a = d.acts
-      if (!a || L !== 'en') return
-      const signs = c.en.key!.signs
-      // One word for each of the reader's animals, in the same order.
-      expect(a.ties!.length, `${c.b.birthDate} ${d.iso}`).toBe(signs.length)
-      expect(signTable(d, c.en.key, 'en').length).toBe(signs.length + (a.own ? 1 : 0))
-      const check = (s: string | null | undefined, side: 'do' | 'leave') => {
-        for (const [, of] of (s ?? '')
-          .matchAll(new RegExp(`${SIGN} \\w+`, 'g'))
-          .map((m) => [m[0], m[1]])) {
-          if (/add up to|goes well together in/.test(s!)) return
-          const at = signs.findIndex((x) => x.at === SIGN_OF[of][0])
-          named++
-          expect(said[side], `${c.b.birthDate} ${d.iso}: ${a.ties![at]} · ${s}`).toContain(
-            a.ties![at]
-          )
-        }
-      }
-      check(a.do?.why, 'do')
-      check(a.leave?.why, 'leave')
-      check(a.mark, sideOf(d.k) ?? 'leave')
-      const fold = foldReasons(d)
-      expect(new Set(fold.map((r) => r.key)).size).toBe(fold.length)
+  it('the fold shows every reason once, first the ones the window has named', () => {
+    each((_c, d) => {
+      const fold = foldReasons(d).map((r) => r.key)
+      expect(new Set(fold).size, d.iso).toBe(fold.length)
+      const named = d.acts!.keys!.filter((k) => d.ev!.groups.some((g) => g.key === k))
+      expect(fold.slice(0, named.length), d.iso).toEqual(named)
     })
-    expect(named).toBeGreaterThan(600)
   })
 
-  it('a pair that costs the reader something is never called a match in the table', () => {
-    let costly = 0
-    for (const c of cases)
-      for (const d of c.en.days) {
-        const f = c.facts.get(d.iso)!
-        d.acts?.ties?.forEach((t, i) => {
-          const y = ANIMAL[c.natal.pillars[c.en.key!.signs[i].at!]![1]].en
-          const x = ANIMAL[f.pillar.branch].en
-          const made = Object.keys(MADE).find((m) => MADE[m].test(pairOf(x, y)))
-          const against =
-            !!made && c.natal.evidence.yongsin.avoid.includes(elementOf(made) as never)
-          if (t === 'pair' || t === 'team' || t === 'both') expect(against, d.iso).toBe(false)
-          if (t === 'costly') {
-            expect(against, d.iso).toBe(true)
-            costly++
+  it('one pair of animals has one word in a whole month', () => {
+    for (const c of cases) {
+      const word = new Map<string, string>()
+      for (const d of c.en.days)
+        for (const s of [d.acts!.mark, d.acts!.do?.why, d.acts!.leave?.why])
+          for (const [, tie, of] of (s ?? '').matchAll(new RegExp(`${TIE} ${SIGN} \\w+`, 'g'))) {
+            const pair = `${c.facts.get(d.iso)!.pillar.branch} ${of}`
+            expect(word.get(pair) ?? tie, `${c.b.birthDate} ${d.iso} ${s}`).toBe(tie)
+            word.set(pair, tie)
           }
-        })
-      }
-    expect(costly).toBeGreaterThan(20)
+    }
   })
 
-  it('Korean says the same facts: same side, same table, a reason and a title on the same days', () => {
+  it('Korean says the same facts: same side, same reasons, a title on the same days', () => {
     for (const c of cases)
       for (const [i, d] of c.en.days.entries()) {
-        const k = c.ko.days[i].acts
-        expect(!!k).toBe(!!d.acts)
-        if (!k || !d.acts) continue
+        const k = c.ko.days[i].acts!
         // The lines can part ways on a holiday that only one of the two countries has.
-        const facts = (a: NonNullable<typeof k>) => [a.lead, a.ties, !!a.mark, !!a.title, !!a.own]
-        expect(facts(k)).toEqual(facts(d.acts))
+        const facts = (a: typeof k) => [a.lead, !!a.mark, !!a.title]
+        expect(facts(k), d.iso).toEqual(facts(d.acts!))
+        // And the "Why:" names the same animals of the birth chart.
+        const mine = (s: string | null, L: Lang) =>
+          c[L].key!.signs.filter((x) => (s ?? '').replace(/birth-/g, 'birth ').includes(x.from))
+            .length
+        expect(mine(k.mark, 'ko'), `${c.b.birthDate} ${k.mark}`).toBe(mine(d.acts!.mark, 'en'))
       }
   })
 
@@ -901,27 +818,19 @@ describeRealEphemeris('dayActs with the real engine', () => {
     expect(names.size).toBeGreaterThan(8)
   })
 
-  it('the best day says what puts it before the others whenever that can be counted', () => {
+  it('the best day says how it compares with the next one, and the reason is its own', () => {
     let best = 0
-    let says = 0
     for (const c of cases)
       for (const d of c.en.days) {
-        if (d.k !== 'best' || !d.acts?.mark) continue
+        if (d.k !== 'best') continue
         best++
-        const others = c.en.days.filter((x) => x !== d)
-        const close = others.some((x) => d.score - x.score <= 3)
-        const tail =
-          / (?:No other good day|It wins by a little|\d+ things speak for it|Of all the good days)/.test(
-            d.acts.mark
-          )
-        if (tail) says++
-        if (close) expect(tail, `${c.b.birthDate} ${d.iso}`).toBe(true)
-        // Its reason is not the reason of another good day, word for word.
-        const reason = d.acts.mark.replace(/^.+? day\. /, '')
-        expect(others.map((x) => x.acts?.mark?.replace(/^.+? day\. /, ''))).not.toContain(reason)
+        const reason = (x: typeof d) => x.acts?.mark?.replace(/^.+? day\. /, '')
+        expect(reason(d), `${c.b.birthDate} ${d.iso}`).toMatch(
+          / (?:No other day in \w+ (?:has both|comes close)|\w+day the \d+\w\w (?:is almost as good|comes second)[^.]*)\.$/
+        )
+        expect(c.en.days.filter((x) => x !== d).map(reason)).not.toContain(reason(d))
       }
     expect(best).toBeGreaterThan(20)
-    expect(says * 10).toBeGreaterThan(best * 7)
   })
 
   it('nothing is said twice in one window, and hardly ever twice in one month', () => {
@@ -952,7 +861,7 @@ describeRealEphemeris('dayActs with the real engine', () => {
   it('a line with a time of day never fights the best hours of that day', () => {
     const timed = (need: string) =>
       new Set(
-        [DO_LINES, LEAVE_LINES, BEST_LINES]
+        [DO_LINES, GOOD_LINES, LEAVE_LINES, BEST_LINES]
           .flatMap((t) => rows(t))
           .filter((r) => r.slice(2).includes(need))
           .flatMap((r) => [r[0], r[1]])
@@ -969,42 +878,25 @@ describeRealEphemeris('dayActs with the real engine', () => {
       }
     })
     // Every line that names a part of the day carries its tag.
-    for (const [en, , ...needs] of [DO_LINES, BEST_LINES].flatMap((t) => rows(t))) {
+    for (const [en, , ...needs] of [DO_LINES, GOOD_LINES, BEST_LINES].flatMap((t) => rows(t))) {
       if (/\b(lunch|brunch|breakfast|morning)\b/i.test(en)) expect(needs, en).toContain('early')
       if (/\b(dinner|evening|dishes)\b/i.test(en)) expect(needs, en).toContain('late')
     }
   })
 
-  it('the line under the month and the line under the birthday are counted, not claimed', () => {
+  it('the line under the birthday is counted, not claimed', () => {
     for (const c of cases) {
-      const { who, under, signs } = c.en.key!
-      const helps = [c.natal.evidence.yongsin.primary, c.natal.evidence.yongsin.secondary].filter(
-        Boolean
-      )
-      if (who && !who.ask) expect(c.stable).toBe(true)
-      if (who?.ask) expect(c.stable).toBe(false)
-      const good = c.en.days.filter((d) => d.k === 'good' || d.k === 'best')
-      const on = good.filter((d) =>
-        helps.includes(STEM_ELEMENT[c.facts.get(d.iso)!.pillar.stem] as never)
-      )
-      if (under) {
-        const n = under.match(/\d+/g)?.map(Number)
-        if (/^Both/.test(under)) expect([on.length, good.length]).toEqual([2, 2])
-        else if (/^All/.test(under)) expect([on.length, n]).toEqual([good.length, [good.length]])
-        else expect(n).toEqual([on.length, good.length])
-        // One sentence, and nothing about the other days: it was wrong as soon as there was only one.
-        expect(under).toMatch(/^[^.]+\.$/)
-      }
+      const { who, signs } = c.en.key!
+      if (who) expect(!who.ask, c.b.birthDate).toBe(c.stable)
       expect(signs.length).toBeLessThanOrEqual(c.b.birthTimeUnknown ? 3 : 4)
       if (c.b.birthTimeUnknown) expect(signs.some((s) => s.part === 'Projects')).toBe(false)
-      expect(!!c.ko.key!.under).toBe(!!under)
       expect(!!c.ko.key!.who).toBe(!!who)
     }
   })
 
   it('weekends and days off never assume an office day', () => {
     const week = new Set(
-      [DO_LINES, LEAVE_LINES, BEST_LINES].flatMap((t) =>
+      [DO_LINES, GOOD_LINES, LEAVE_LINES, BEST_LINES].flatMap((t) =>
         Object.values(t).flatMap((x) => {
           const free = new Set(x.free.map((r) => r[0]))
           return x.week.map((r) => r[0]).filter((r) => !free.has(r))
@@ -1013,7 +905,7 @@ describeRealEphemeris('dayActs with the real engine', () => {
     )
     const shut = new Set(
       rows(DO_LINES)
-        .concat(rows(LEAVE_LINES))
+        .concat(rows(GOOD_LINES), rows(LEAVE_LINES))
         .filter((r) => r.slice(2).includes('open'))
         .map((r) => r[0])
     )
@@ -1043,7 +935,7 @@ describeRealEphemeris('dayActs with the real engine', () => {
         if (unsurePillars(c).includes('day')) expect(said).not.toMatch(/close people/)
         if (!c.stable)
           expect(said).not.toMatch(
-            /helps you|day helps|balances|evens|suits? you|already|need more|best element/
+            /suits? you|is good for you|better for you|the elements? you need|your two best|already|don’t need/
           )
       }
   })
@@ -1057,8 +949,7 @@ describeRealEphemeris('dayActs with the real engine', () => {
       const late = !!alt && !unsurePillars(c).includes('day')
       if (late) {
         turned++
-        expect(c.en.days.every((d) => !!d.acts)).toBe(true)
-        expect(c.en.key!.signs.some((s) => s.at === 'day')).toBe(true)
+        expect(c.en.key!.signs.some((s) => s.from === 'birth day')).toBe(true)
       }
       expect(!!c.en.key!.turn).toBe(!!alt)
       if (alt) {
@@ -1078,7 +969,7 @@ describeRealEphemeris('dayActs with the real engine', () => {
     // January 1, early February (saju) and the Lunar New Year are three starts of a year.
     let told = 0
     for (const c of cases) {
-      const year = c.en.key!.signs.find((s) => s.at === 'year')
+      const year = c.en.key!.signs.find((s) => s.from === 'birth year')
       const branches = Object.keys(ANIMAL)
       const calendar = ANIMAL[branches[(Number(c.b.birthDate.slice(0, 4)) + 8) % 12]].en
       const other = [calendar, lunarYearAnimal(c.b.birthDate)].find((a) => a && a !== year?.animal)
@@ -1110,7 +1001,9 @@ describeRealEphemeris('dayActs with the real engine', () => {
         d.acts.leave?.why,
         d.acts.mark,
       ].join(' ')
-      expect(said.replace(/is hard work for [A-Z]/g, '')).not.toMatch(
+      expect(
+        said.replace(/is hard work for [A-Z]|[Ww]ork with (?:your hands|classmates)/g, '')
+      ).not.toMatch(
         L === 'en' ? /\bwork\b|\bboss\b|coworker|\bjob\b|laptop/i : /일터|업무|상사|동료|출근|회사/
       )
       expect(c[L].key!.signs.map((s) => s.part)).not.toContain(L === 'en' ? 'Work' : '일')
@@ -1121,7 +1014,7 @@ describeRealEphemeris('dayActs with the real engine', () => {
   it('they, them and their stand for somebody the same line has named', () => {
     const NAMED =
       /\b(?:somebody|someone|person|friend|coworker|relative|parent|neighbor|roommate|partner|brother|sister|cousin|child|kid|teacher|boss|classmate|couple|people)\b/i
-    for (const [en] of [...rows(DO_LINES), ...rows(LEAVE_LINES), ...rows(BEST_LINES)]) {
+    for (const [en] of ALL_LINES) {
       const at = en.search(/\b(?:they|them|their|theirs)\b/i)
       if (at >= 0) expect(en.slice(0, at), en).toMatch(NAMED)
     }
@@ -1145,9 +1038,32 @@ describeRealEphemeris('dayActs with the real engine', () => {
     expect(shown).toBeGreaterThan(50)
   })
 
+  it('a line to leave is a don’t in both languages', () => {
+    // The sign in front of it stands for a don't, so nothing to do may stand there.
+    for (const [en, ko] of rows(LEAVE_LINES)) {
+      expect(en).toMatch(/^Don’t /)
+      expect(ko, en).toMatch(/지는? (?:마세요|말고)/)
+    }
+    for (const [en] of [...rows(DO_LINES), ...rows(GOOD_LINES), ...rows(BEST_LINES)])
+      expect(en).not.toMatch(/^Don’t /)
+  })
+
+  it('lines that must not meet are lines of the tables', () => {
+    const all = new Set(ALL_LINES.map((r) => r[0]))
+    for (const [a, others] of Object.entries(NOT_TOGETHER))
+      for (const x of [a, ...others]) expect(all.has(x), x).toBe(true)
+  })
+
+  it('the sender’s sentence reads on from "is my day to"', () => {
+    for (const [en, ko] of Object.values(BEST_USE)) {
+      expect(en).toMatch(/^[a-z].+[^.]$/)
+      expect(ko).toMatch(/는$/)
+      expect(honestyViolations(en), en).toEqual([])
+    }
+  })
+
   it('every line keeps the rules of the page (EN and KO)', () => {
-    const lines = [...rows(DO_LINES), ...rows(LEAVE_LINES), ...rows(BEST_LINES)]
-    for (const [en, ko] of lines) {
+    for (const [en, ko] of ALL_LINES) {
       expect(honestyViolations(en), en).toEqual([])
       expect(en.length, en).toBeLessThanOrEqual(54)
       expect(ko, en).toMatch(/[가-힣]/)

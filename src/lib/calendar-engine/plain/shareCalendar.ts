@@ -1,21 +1,21 @@
 /**
- * 쉬운 달력 공유 본문(성장 계획 #5) — 'Share my month' · 'Share this day' 가 기존 공유 라우트
+ * 쉬운 달력 공유 본문(성장 계획 #5) — 'Share my January' · 'Share this day' 가 기존 공유 라우트
  * (POST /api/calendar/share · /api/calendar/day/share)에 보내는 본문을 PlainMonth 에서 만든다.
  * 받은 사람은 /r/{token} 에서 본다.
  *
  * 싣는 것: 기간 · 날짜 라벨, 표시(최고 · 좋음 · 들쭉날쭉 · 보통 · 쉬어 가기), 날짜 목록, 그날의 할 일 ·
- * 그만둘 일 글(없는 날은 짧은 경향 한 구절 · 'Good for' 몇 가지). 싣지 않는 것: 그 이유(acts 의 why ·
+ * 그만둘 일 글, 최고의 날이 무엇을 하는 날인지(없는 날은 짧은 경향 한 구절 · 'Good for' 몇 가지). 싣지 않는 것: 그 이유(acts 의 why ·
  * mark)와 네 자리 — 태어난 해 · 달 · 날의 동물을 알려 준다 —, 이름 · 생년월일 · 출생 시각 · 출생지 · 좌표 · 존,
- * 근거 카드(ev — '출생 해의 원숭이' 같은 원국 말이 들어 있다), 상세(details), 배경(대운 · 세운), 점수 화면.
+ * 근거 카드(ev — '출생 해의 원숭이' 같은 원국 말이 들어 있다), 배경(대운 · 세운), 점수 화면.
  * 점수(score)는 하루 라우트가 필수로 받아 저장만 한다(공개 페이지 · 미리보기는 표시 이름을 그린다).
  *
  * 순수 · 결정론(시계 없음) · 서버/클라 공용. 문장은 ko/en 쌍.
  */
-import { ordinalEn } from '../ordinal'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { encodeMarks } from '@/lib/share/dayMarks'
 import type { DayKind, PlainDay, PlainMonth } from './plainTypes'
+import { BEST_USE } from './dayActWords'
 import { actRows } from './dayAnswer'
 import { gloss, longDate, monthDay, shortDate, ui } from './plainWords'
 
@@ -126,7 +126,7 @@ export const shareWords = {
       : `${ui('goodFor', L)}: ${items.map(lower).join(', ')}`,
 }
 
-/** 'Share my month' 본문. */
+/** 'Share my January' 본문. */
 export function monthShareBody(m: PlainMonth, L: AppLocale): MonthShareBody {
   const good = m.days.filter((d) => d.k === 'good' || d.k === 'best')
   const easy = m.days.filter((d) => d.k === 'easy')
@@ -167,17 +167,27 @@ export function dayShareBody(day: PlainDay, L: AppLocale): DayShareBody {
 }
 
 /**
- * What stands next to the link when a month is sent: the sender's own words, and a question back.
- * `todayIso`: a best day that is over is told in the past. Without a best day the headline goes along.
+ * What stands next to the link when a month is sent: what the best day is for, and the question back. Two
+ * friends can have the same best day, and then 'When is yours?' has a dull answer. A best day that is over
+ * is told in the past. Without a best day the headline goes along.
  */
 export function monthShareText(m: PlainMonth, todayIso: string, L: AppLocale): string {
   const best = m.best ? isoOf(m, m.best) : null
   if (!best) return shareWords.monthHeadline(m, L)
-  const over = best < todayIso
-  const [weekday] = longDate(best, 'en').split(',')
+  const date = longDate(best, L)
+  if (best < todayIso)
+    return L === 'ko'
+      ? `${date}이 내 최고의 날이었어. 너는 언제였어?`
+      : `${date} was my best day. When was yours?`
+  const topic = m.days.find((d) => d.iso === best)?.acts?.do?.topic
+  if (!topic)
+    return L === 'ko'
+      ? `${date}이 내 최고의 날이야. 너는 언제야?`
+      : `${date} is my best day. When is yours?`
+  const [en, ko] = BEST_USE[topic]
   return L === 'ko'
-    ? `내 ${m.name} 최고의 날은 ${longDate(best, L).replace(/^\d+월 /, '')}${over ? '이었대요' : '이래요'}. 너는 언제야?`
-    : `My best day in ${m.name} ${over ? 'was' : 'is'} ${weekday} the ${ordinalEn(m.best as number)}. When is yours?`
+    ? `${date}은 내가 ${ko} 날이야. 너는 뭐 하는 날이야?`
+    : `${date} is my day to ${en}. What’s yours for?`
 }
 
 /** The same for one day: 'My calendar for Sat, Jan 30: “…” What does yours say?' */

@@ -146,11 +146,6 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
         { label: 'This year', text: 'Responsibility and reputation. It asks a bit more of you.' },
       ],
       notes: [],
-      details: [
-        { label: 'Day pillar', text: 'Yang Earth Dragon' },
-        { label: 'Your core element', text: 'Yang Metal' },
-        { label: 'Saju month', text: 'Yang Metal Rat, from Dec 7' },
-      ],
     },
     note: {
       title: 'Good day · DestinyPal',
@@ -192,25 +187,20 @@ export function actsOf(d: number, k: DayKind): DayActs {
       : k === 'easy'
         ? 'It’s a Fire Rooster day. The Rooster is the opposite of the Rabbit, your birth month and work sign.'
         : 'It’s an Earth Rooster day. Earth suits you best of all, and the Rooster is one of your two helper animals.',
-    name: 'Earth Rooster day',
     ...(marked ? {} : { title: 'A day to ask for help' }),
-    ties: ['awkward', 'opposite', 'same', 'none'],
-    own: 'feeds Earth',
   }
 }
 export const KEY: MonthKey = {
   who: {
     text: 'In Korean astrology you were born on a Fire day. Earth and Metal days suit you best.',
   },
-  under: 'All 6 good days are Earth or Metal days.',
   signs: [
-    { part: 'Family', animal: 'Dog', from: 'birth year', art: 'dog', at: 'year' },
-    { part: 'Work', animal: 'Rabbit', from: 'birth month', art: 'rabbit', at: 'month' },
-    { part: 'Close people', animal: 'Rooster', from: 'birth day', art: 'rooster', at: 'day' },
-    { part: 'Projects', animal: 'Goat', from: 'birth hour', art: 'goat', at: 'time' },
+    { part: 'Family', animal: 'Dog', from: 'birth year', art: 'dog' },
+    { part: 'Work', animal: 'Rabbit', from: 'birth month', art: 'rabbit' },
+    { part: 'Close people', animal: 'Rooster', from: 'birth day', art: 'rooster' },
+    { part: 'Projects', animal: 'Goat', from: 'birth hour', art: 'goat' },
   ],
   helpers: ['Pig', 'Rooster'],
-  own: 'Fire',
   west: 'Sun in Aquarius, Moon in Gemini and Aquarius rising',
 }
 
@@ -266,7 +256,6 @@ export function makeMonth(
     background: [
       { label: 'This year', text: 'Responsibility and reputation. It asks a bit more of you.' },
     ],
-    details: [{ label: 'Saju month', text: 'Yang Metal Rat' }],
     chart: {
       rows: [
         {

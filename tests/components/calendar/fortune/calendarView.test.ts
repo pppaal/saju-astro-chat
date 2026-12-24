@@ -1,6 +1,6 @@
 /**
- * 쉬운 달력 화면 도우미(압축 달력 K1r2r3) — 그려지는 표시(drawnState) · 이름(drawnTitle), 회색 줄(이달에서의 자리 ·
- * 그날의 이름 · 짧은 시간), 다음 좋은 날, 머리 출생 줄 나누기, 달의 때(지난 · 이번 · 앞).
+ * 쉬운 달력 화면 도우미(압축 달력 K1r2r3) — 그려지는 표시(drawnState) · 이름(drawnTitle), 회색 줄(그날의 이름 ·
+ * 좋은 날의 짧은 시간), 이 달에 할 일 한 줄, 다음 좋은 날, 머리 출생 줄 나누기, 달의 때(지난 · 이번 · 앞).
  * 판정 · 점수는 PlainMonth 그대로 — 고르기 · 이름 붙이기만 한다.
  */
 import { describe, it, expect } from 'vitest'
@@ -11,7 +11,9 @@ import {
   holidayOf,
   indexMonths,
   markClass,
+  monthAhead,
   monthPhase,
+  monthPlan,
   nextGoodIso,
   shortHours,
   whoParts,
@@ -88,42 +90,23 @@ describe('dayNote', () => {
   const win = { window: true, todayIso: '2026-12-01' }
   const card = { ...win, window: false }
 
-  it('window: a day with a mark says where it stands in the month, then its hours', () => {
-    // 'Best day in December' stands in its name already.
-    expect(day(20).k).toBe('best')
-    expect(dayNote(day(20, HOURS), month, 'en', win)).toEqual(['best 9 am–3 pm'])
-    expect(dayNote(day(20), month, 'en', win)).toEqual([])
-    expect(day(22).k).toBe('good')
-    expect(dayNote(day(22), month, 'en', win)).toEqual([
-      `One of ${month.counts.good} good days in December`,
-    ])
-    expect(day(4).k).toBe('easy')
-    expect(dayNote(day(4, HOURS), month, 'en', win)).toEqual([
-      `One of ${month.counts.easy} slower days in December`,
-      'easiest 9 am–3 pm',
-    ])
-    expect(dayNote(day(22), { ...month, counts: { ...month.counts, good: 1 } }, 'en', win)).toEqual(
-      ['The one good day in December']
-    )
-  })
-
-  it('an in-between day has only its name and its hours, or nothing', () => {
-    expect(day(24).k).toBe('ordinary')
-    expect(dayNote(day(24, HOURS), month, 'en', win)).toEqual(['easiest 9 am–3 pm'])
-    expect(dayNote(day(23), month, 'en', win)).toEqual([])
-  })
-
-  it('today card: the name of the day and its hours, never the place in the month', () => {
-    expect(dayNote(day(20, HOURS), month, 'en', card)).toEqual(['best 9 am–3 pm'])
-    expect(dayNote(day(20), month, 'en', card)).toEqual([])
-  })
-
-  it('the element of the hours stands in the window, not on the small card', () => {
-    const d: PlainDay = { ...day(24, HOURS), hoursOf: [['Earth', 'Metal']] }
-    expect(dayNote(d, month, 'en', win)).toEqual([
-      'easiest 9 am–3 pm (Earth\u00a0and\u00a0Metal\u00a0hours)',
-    ])
-    expect(dayNote(d, month, 'en', card)).toEqual(['easiest 9 am–3 pm'])
+  it('hours stand on the days for something big and on no other, in the window and on the card', () => {
+    const kinds: Array<[number, DayKind, string[]]> = [
+      [20, 'best', ['best 9 am–3 pm']],
+      [22, 'good', ['best 9 am–3 pm']],
+      [4, 'easy', []],
+      [24, 'ordinary', []],
+      [23, 'mixed', []],
+    ]
+    for (const [d, k, note] of kinds) {
+      expect(day(d).k).toBe(k)
+      for (const where of [win, card]) {
+        // The element of the hours changes from day to day: it is explained in the fold, never here.
+        const it: PlainDay = { ...day(d, HOURS), hoursOf: [['Earth', 'Metal']] }
+        expect(dayNote(it, month, 'en', where), k).toEqual(note)
+        expect(dayNote(day(d), month, 'en', where), k).toEqual([])
+      }
+    }
   })
 
   it('the full name of a day takes the first place, never the name cut for a small cell', () => {
@@ -145,7 +128,9 @@ describe('dayNote', () => {
     expect(holidayOf(m, 24)).toBe('Christmas Eve')
     expect(holidayOf(m, 9)).toBeNull()
     expect(dayNote(day(25), m, 'en', win)).toEqual(['Christmas Day'])
-    expect(dayNote(day(24, HOURS), m, 'en', card)).toEqual(['Christmas Eve', 'easiest 9 am–3 pm'])
+    expect(dayNote(day(24, HOURS), m, 'en', card)).toEqual(['Christmas Eve'])
+    const good: PlainMonth = { ...m, events: [{ ...m.events[m.events.length - 1], d: 22 }] }
+    expect(dayNote(day(22, HOURS), good, 'en', card)).toEqual(['Christmas Eve', 'best 9 am–3 pm'])
   })
 
   it('a day that is over says so and keeps its hours to itself', () => {
@@ -154,6 +139,63 @@ describe('dayNote', () => {
     expect(dayNote(day(24, HOURS), month, 'en', later)).toEqual(['Past day'])
     expect(dayNote(day(25, HOURS), month, 'en', later)).toEqual(['Past day', 'Christmas Day'])
     expect(dayNote(day(23), month, 'ko', later)).toEqual(['지난 날'])
+  })
+})
+
+describe('monthPlan', () => {
+  // The marks of the fixture: good on 1, 5, 8, 12, 15, 19, 20 (best), 22, 26, 29; easy on 4, 11, 18, 25.
+  const month = makeMonth('2026-12')
+
+  it('names the best day still to come, and a weekday beside it when it falls on a weekend', () => {
+    expect(monthPlan(month, '2026-12-11', 'en')).toBe(
+      'Save the big thing for Sunday the 20th, or Tuesday the 15th if it has to be a weekday.'
+    )
+    // The 15th is over.
+    expect(monthPlan(month, '2026-12-16', 'en')).toBe(
+      'Save the big thing for Sunday the 20th, or Tuesday the 22nd if it has to be a weekday.'
+    )
+    // The best day is over: the next highest, and never a day that is gone.
+    expect(monthPlan(month, '2026-12-21', 'en')).toBe(
+      'Save the big thing for Saturday the 26th, or Tuesday the 22nd if it has to be a weekday.'
+    )
+    expect(monthPlan({ ...month, best: 15 }, '2026-12-11', 'en')).toBe(
+      'Save the big thing for Tuesday the 15th.'
+    )
+  })
+
+  it('says "today" when the best day still to come is today', () => {
+    expect(monthPlan(month, '2026-12-20', 'en')).toBe(
+      'Today is the day for the big thing, or Tuesday the 22nd if it has to be a weekday.'
+    )
+    expect(monthPlan(month, '2026-12-29', 'en')).toBe('Today is the day for the big thing.')
+    expect(monthPlan(month, '2026-12-29', 'ko')).toBe('큰일은 오늘 하세요.')
+  })
+
+  it('names the longest run of slow days, never a single one', () => {
+    const easy = (...ds: number[]): PlainMonth => ({
+      ...month,
+      days: month.days.map((d) => (ds.includes(d.d) ? { ...d, k: 'easy' } : d)),
+    })
+    expect(monthPlan(easy(13, 14), '2026-12-11', 'en')).toContain(
+      'The slowest stretch is the 13th and the 14th.'
+    )
+    expect(monthPlan(easy(13, 14, 24, 23), '2026-12-11', 'en')).toContain(
+      'The slowest stretch is the 23rd to the 25th.'
+    )
+    // Over: only what is still to come counts.
+    expect(monthPlan(easy(13, 14), '2026-12-14', 'en')).not.toContain('slowest')
+  })
+
+  it('turns to the next month when this one has no good day left', () => {
+    const jan = makeMonth('2027-01')
+    expect(monthAhead(month, jan, '2026-12-29')).toBe(month)
+    expect(monthAhead(month, jan, '2026-12-30')).toBe(jan)
+    // Not here yet, or a month that is not this one: the month on the page.
+    expect(monthAhead(month, undefined, '2026-12-30')).toBe(month)
+    expect(monthAhead(month, jan, '2027-01-02')).toBe(month)
+    expect(monthPlan(jan, '2026-12-30', 'en', true)).toBe(
+      'In January, save the big thing for Wednesday the 20th.'
+    )
   })
 })
 
