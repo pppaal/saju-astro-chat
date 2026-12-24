@@ -13,6 +13,7 @@ import { collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { addDaysYmd, dayStartUtcMs, weekdayOf, ymdInTz } from '@/lib/destiny/fullDate'
 import { buildLifeMap, milestoneName, type LifeCycle, type LifeMap } from '@/lib/destiny/lifeMap'
 import { periodNatalOf, periodRelations, type PeriodNatal } from '@/lib/destiny/periodFacts'
+import { natalBalanceStability } from '@/lib/destiny/natalStability'
 import { sibsinOf } from '@/lib/destiny/relationTokens'
 import { collectSajuFacts, type SajuFacts } from '@/lib/destiny/sajuFacts'
 import {
@@ -97,6 +98,8 @@ export interface SheetView {
   map: LifeMap | null
   /** 물었는데 계산하지 못한 쪽. */
   unavailable: SheetSource[]
+  /** 10년과 고른 때를 만드는 표가 없다 — 다음에는 있을 수 있으니 오래 저장하지 않는다. */
+  partial?: boolean
 }
 
 export interface SheetOptions {
@@ -117,6 +120,16 @@ export function sheetYoung(
     isUnder18(person.birthDate, { now: opts.now, timeZone })
   )
 }
+
+/** 시간을 몰라 하루의 시각에 따라 다섯 오행이 모두 '가장 도움'이 될 수 있는가 — 그러면 아무것도 말할 수 없다. */
+export const helpsUnknown = (person: SheetPerson): boolean =>
+  person.birthTimeUnknown &&
+  natalBalanceStability({
+    birthDate: person.birthDate,
+    timeZone: person.timeZone,
+    longitude: person.longitude,
+    gender: person.sex ?? 'male',
+  }).elements.length === SHEET_ELEMENTS.length
 
 /** 한 사람의 재료를 한 번 모은다. 한쪽 계산이 실패하면 그쪽만 빼고 unavailable 에 적는다. */
 export async function loadSheetView(person: SheetPerson, opts: SheetOptions): Promise<SheetView> {
@@ -148,7 +161,8 @@ export async function loadSheetView(person: SheetPerson, opts: SheetOptions): Pr
         longitude: person.longitude,
         now: noon,
       })
-      saju = { facts, natal: periodNatalOf(facts, person.sex ?? '') }
+      const natal = periodNatalOf(facts, person.sex ?? '')
+      saju = { facts, natal: helpsUnknown(person) ? { ...natal, roles: null } : natal }
     } catch (err) {
       failed('saju', err)
     }
@@ -174,19 +188,23 @@ export async function loadSheetView(person: SheetPerson, opts: SheetOptions): Pr
     }
   }
   let map: LifeMap | null = null
+  let partial = false
   if (saju || sky) {
     try {
       map = await buildLifeMap(
         { ...person, gender },
         { now: noon, sources: { saju: !!saju, astro: !!sky }, chart: sky?._chart }
       )
+      if (map.period && saju && !saju.natal.roles)
+        map = { ...map, period: { ...map.period, roles: null } }
     } catch (err) {
+      partial = true
       logger.warn('[sheet] life map unavailable', {
         err: err instanceof Error ? err.message : String(err),
       })
     }
   }
-  return { person, who, today, saju, sky, map, unavailable }
+  return { person, who, today, saju, sky, map, unavailable, ...(partial ? { partial } : {}) }
 }
 
 /** 줄 하나를 만든다 — 낱말표에 없는 말이 나오면 그 줄만 빼고 기록한다. */
@@ -337,14 +355,21 @@ export function dayRow(v: SheetView, ymd: string, lang: SheetLang): string {
 const aboutWord = (v: SheetView, lang: SheetLang) =>
   v.person.birthTimeUnknown ? L(lang, 'about ', '대략 ') : ''
 
-/**
- * 10년 한 줄 — 날짜가 먼저다: 전통의 나이는 어림수라 그날의 만 나이와 한 살까지 다를 수 있다. 태어난 시간을
- * 모르면 날짜 앞에도 '대략'.
- */
+/** 10년이 시작하는 나이 — 전통의 나이가 아니라 그 날짜에 가장 가까운 생일에서. */
+export const periodAge = (v: SheetView, c: Pick<LifeCycle, 'from'>): number =>
+  Math.round((Date.parse(c.from) - Date.parse(v.person.birthDate)) / 86_400_000 / 365.2425)
+
+/** 'about ages 40 to 49' / '40~49세쯤'. */
+export function periodAges(v: SheetView, c: Pick<LifeCycle, 'from'>, lang: SheetLang): string {
+  const age = periodAge(v, c)
+  return L(lang, `about ages ${age} to ${age + 9}`, `${age}~${age + 9}세쯤`)
+}
+
+/** 10년 한 줄 — 날짜가 먼저고 나이는 그 날짜에서 나온다. 태어난 시간을 모르면 날짜 앞에도 '대략'. */
 export function periodRow(v: SheetView, c: LifeCycle, lang: SheetLang): string {
   const about = aboutWord(v, lang)
   const span = `${about}${spanWords(c.from, c.through, lang)}`
-  const ages = L(lang, `about ages ${c.startAge} to ${c.endAge}`, `${c.startAge}~${c.endAge}세쯤`)
+  const ages = periodAges(v, c, lang)
   return rowOf(L(lang, `${upperFirst(span)} (${ages})`, `${span}(${ages})`), [
     pairWords(c.stem, c.branch, lang, true),
     meetWords(v, c.stem, c.branch, lang, { long: true }),
@@ -364,6 +389,18 @@ export const sheetYears = (today: string, timeZone: string): PeriodWindow[] =>
   yearWindows({ start: today, end: addDaysYmd(today, 800) }, timeZone)
     .sort((a, b) => a.sajuYear - b.sajuYear)
     .slice(0, SHEET_YEARS)
+
+/**
+ * 사실지가 싣는 10년 — 사주의 해가 시작할 때 돌던 것과 그다음, 그 해 안에 바뀌면 그다음까지. 저장된 글이 한 달
+ * 가므로 오늘 날짜에 기대지 않는다: 같은 해에는 늘 같은 줄이다.
+ */
+export function sheetPeriods(
+  v: SheetView,
+  year: PeriodWindow = sheetYears(v.today, v.person.timeZone)[0]
+): LifeCycle[] {
+  const rows = (v.map?.cycles ?? []).filter((c) => c.through >= year.startDate)
+  return rows.slice(0, rows[0] && rows[0].through < year.endDate ? 3 : 2)
+}
 
 // ─── 사주: 태어난 글자 ───────────────────────────────────────────────────────────────────
 
@@ -468,7 +505,7 @@ export function sajuNatalLines(
         : L(lang, 'not even hidden', '속에도 없음')
       return `${elementWords(el, lang)}${lang === 'ko' ? '' : ' '}(${where})`
     })
-  const y = facts.yongsin
+  const y = natal.roles ? facts.yongsin : undefined
   const names = (...els: (string | null | undefined)[]) =>
     [...new Set(els.filter((x): x is string => !!x))]
       .map((ko) => elementWords(elementOfKo(ko), lang))
@@ -565,17 +602,18 @@ export function astroNatalLines(
   const placed = natal.planets
     .filter((x) => isSheetBody(x.name))
     .map((x) => {
+      // 그날 더 오래 머문 별자리가 먼저다 — 정오 전에 바뀌면 바뀐 뒤의 것.
       const change = natal.signChanges?.[x.name]
-      const later = change
-        ? L(
-            lang,
-            ` (${signWords(change.to, lang)} if born from ${clockWords(change.at, lang)} on)`,
-            `(${clockWords(change.at, lang)}부터 태어났으면 ${signWords(change.to, lang)})`
-          )
-        : ''
+      const early = !!change && change.at < '12:00'
+      const clock = change ? clockWords(change.at, lang) : ''
+      const other = change ? signWords(early ? change.from : change.to, lang) : ''
+      const when = early
+        ? L(lang, `${other} if born before ${clock}`, `${clock} 전에 태어났으면 ${other}`)
+        : L(lang, `${other} if born from ${clock} on`, `${clock}부터 태어났으면 ${other}`)
+      const sign = change ? (early ? change.to : change.from) : x.sign
       const house = x.house ? L(lang, ` house ${x.house}`, ` ${x.house}하우스`) : ''
       const back = x.retrograde && !OUTER.has(x.name) ? L(lang, ' (backward)', ' 역행') : ''
-      return `${bodyWords(x.name, lang)} ${signWords(change?.from ?? x.sign, lang)}${later}${house}${back}`
+      return `${bodyWords(x.name, lang)} ${signWords(sign, lang)}${change ? `${L(lang, ' ', '')}(${when})` : ''}${house}${back}`
     })
   const angles = [...aspects.strong, ...aspects.mid]
     .filter((a) => isSheetBody(a.from) && isSheetBody(a.to))

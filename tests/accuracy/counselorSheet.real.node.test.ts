@@ -22,7 +22,7 @@ const { pairKinds, TRINES } = await import('./lib/relationRef')
 const { birthMsOf, KIND, known, meetsRef, pillarsRef } = await import('./lib/sheetRef')
 const read = await import('./lib/parseSheet')
 const { sheetCases, describeCase } = await import('./lib/sheetPeople')
-const { loadSheetView } = await import('@/lib/destiny/sheetRows')
+const { loadSheetView, sheetYears } = await import('@/lib/destiny/sheetRows')
 const { writeCounselorSheet } = await import('@/lib/destiny/counselorSheet')
 const { pickTimes, withoutSexFacts } = await import('@/lib/destiny/pickedTimes')
 type SheetCase = import('./lib/sheetPeople').SheetCase
@@ -275,7 +275,11 @@ describeRealEphemeris('counselor sheet: saju', () => {
         const start = ref.daeunStartMs(birthMsOf(c), forward)
         const rows = b.periods.map((l) => read.readRow(l, lang))
         expect(rows.length, about).toBeGreaterThan(0)
-        expect(rows[0].dates[1] >= view.today, about).toBe(true)
+        // From the running saju year on: the stored text does not depend on the day.
+        expect(rows[0].dates[1] >= sheetYears(view.today, c.person.timeZone)[0].startDate).toBe(
+          true
+        )
+        expect(rows[rows.length - 1].dates[1] > view.today, about).toBe(true)
         for (const row of rows) {
           const [age, last] = /(\d+)(?: to |~)(\d+)(?:세쯤)?\)$/
             .exec(row.label)!
@@ -290,8 +294,9 @@ describeRealEphemeris('counselor sheet: saju', () => {
           expect(row.pillar, about).toBe(sky.pillarOfIndex(sky.sexagenaryIndex(natal.month) + step))
           const opens = start + n * 10 * ref.TROPICAL_YEAR_DAYS * DAY
           expect(Math.abs(Date.parse(row.dates[0]) - opens) / DAY, about).toBeLessThan(2.5)
-          // The traditional age is a rounded number, the dates are exact.
-          expect(Math.abs(ref.ageOn(c.person.birthDate, row.dates[0]) - age)).toBeLessThan(2)
+          // The ages belong to the dates: to the nearest birthday.
+          const lived = (Date.parse(row.dates[0]) - Date.parse(c.person.birthDate)) / DAY
+          expect(age, `${row.label} ${about}`).toBe(Math.round(lived / 365.2425))
           expect(row.meets).toEqual(
             meetsRef(row.pillar, Object.fromEntries(known(c).map((p) => [p, natal[p]])), true)
           )
@@ -354,7 +359,7 @@ describeRealEphemeris('counselor sheet: saju', () => {
         expect(!money && !love, describeCase(c)).toBe(young)
         if (!young) {
           expect(read.datesIn(money, lang)).toEqual(
-            spans([...picks.money!.good.picks, ...picks.money!.hard.picks])
+            spans([...(picks.money?.good.picks ?? []), ...(picks.money?.hard.picks ?? [])])
           )
           expect(read.datesIn(love, lang)).toEqual(
             spans([
@@ -363,7 +368,25 @@ describeRealEphemeris('counselor sheet: saju', () => {
             ])
           )
         }
-        const whole = line('- Whole years', '- 한 해씩')
+        // Ten-year periods: only what is not over, and only what reaches the mark of the years.
+        const tens = line('- Ten-year', '- 10년씩')
+        const left = picks.cycles.filter(
+          (x) => x.through >= view.today && x.startAge <= 80 && (!young || x.startAge >= 18)
+        )
+        const score = (ages: string) =>
+          left.find((x) => {
+            const lived = (Date.parse(x.from) - Date.parse(c.person.birthDate)) / DAY
+            return Math.round(lived / 365.2425) === Number(ages)
+          })?.c.all
+        for (const part of tens.split(': ').slice(1).join(': ').split('; ')) {
+          const good = /^(best|가장 좋은 때)/.test(part)
+          for (const [, from] of part.matchAll(/(\d+)(?: to |~)\d+/g)) {
+            const all = score(from)
+            expect(all, tens).toBe((good ? Math.max : Math.min)(...left.map((x) => x.c.all)))
+            expect(good ? all! >= 2 : all! <= -2, tens).toBe(true)
+          }
+        }
+        const whole = line('- All of life', '- 삶 전체')
         const years = (whole.match(/\b\d{4}(?=년?\s?\()/g) ?? []).map(Number)
         expect(years, whole).toEqual(
           [...picks.goodYears.picks, ...picks.hardYears.picks].map((y) => y.year)
@@ -408,19 +431,20 @@ describeRealEphemeris('counselor sheet: planets', () => {
         expect(planets).toHaveLength(10)
         const day = (hm: string) => birthMsOf(c, hm)
         for (const x of planets) {
-          const [first, last] = c.person.birthTimeUnknown
-            ? ['00:00', '23:59']
-            : [c.person.birthTime, c.person.birthTime]
-          expect(x.sign, `${x.body} ${about}`).toBe(sky.signOf(sky.lonAt(x.body, day(first))))
-          expect(x.later?.sign ?? x.sign, `${x.body} ${about}`).toBe(
-            sky.signOf(sky.lonAt(x.body, day(last)))
-          )
-          if (x.later) {
-            const [h, m] = x.later.clock.split(':').map(Number)
-            const before = `${String(Math.floor((h * 60 + m - 2) / 60)).padStart(2, '0')}:${String((h * 60 + m - 2) % 60).padStart(2, '0')}`
-            expect(sky.signOf(sky.lonAt(x.body, day(x.later.clock) + 60_000))).toBe(x.later.sign)
-            expect(sky.signOf(sky.lonAt(x.body, day(before)))).toBe(x.sign)
-          }
+          // The sign that holds for the longer part of the day comes first.
+          const main = c.person.birthTimeUnknown ? '12:00' : c.person.birthTime
+          const signAt = (hm: string, plus = 0) => sky.signOf(sky.lonAt(x.body, day(hm) + plus))
+          expect(x.sign, `${x.body} ${about}`).toBe(signAt(main))
+          if (c.person.birthTimeUnknown) {
+            const { other } = x
+            expect(other && !other.before ? other.sign : x.sign, about).toBe(signAt('23:59'))
+            expect(other?.before ? other.sign : x.sign, about).toBe(signAt('00:00'))
+            if (other) {
+              const [from, to] = other.before ? [other.sign, x.sign] : [x.sign, other.sign]
+              expect(signAt(other.clock, 60_000)).toBe(to)
+              expect(signAt(other.clock, -120_000)).toBe(from)
+            }
+          } else expect(x.other, about).toBeNull()
           const slowest = ['Uranus', 'Neptune', 'Pluto'].includes(x.body)
           expect(x.backward, `${x.body} ${about}`).toBe(
             !slowest && sky.bodyAt(x.body, birthMsOf(c)).speed < 0
@@ -640,7 +664,9 @@ describe('counselor sheet: the birth time is not known', () => {
       const line = read
         .blocksOf(writeCounselorSheet(view, 'en').birth, 'en')
         .unknown.find((l) => l.startsWith('What helps most'))!
-      const said = line.match(/wood|fire|earth|metal|water/g)!
+      const said = /any of the five/.test(line)
+        ? ['wood', 'fire', 'earth', 'metal', 'water']
+        : line.match(/wood|fire|earth|metal|water/g)!
       const start = view.map?.cycles[0]?.from
       for (let h = 0; h < 24; h += 2) {
         const person = {

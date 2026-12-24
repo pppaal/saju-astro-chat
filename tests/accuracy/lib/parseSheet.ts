@@ -364,7 +364,7 @@ export function blocksOf(text: string, lang: Lang): Record<string, string[]> {
     if (title) out[TITLES[title[1]] ?? fail('title', lines[0])] = lines.slice(1)
     else if (i === 0) out.head = lines
     else if (/^(Today is|오늘은) /.test(part)) out.today = lines
-    else if (/^(Holidays|앞으로 석 달)/.test(part)) out.holidays = lines
+    else if (/^(Dates people keep|앞으로 석 달)/.test(part)) out.holidays = lines
     else fail(`block in ${lang}`, part)
   }
   return out
@@ -475,8 +475,8 @@ export const bodyIn = (text: string, lang: Lang): string => {
 export interface SkyPlace {
   body: string
   sign: string
-  /** Sign from a clock time on, when the birth time is unknown. */
-  later: { sign: string; clock: string } | null
+  /** The other sign of that day and the clock time between the two, when the birth time is unknown. */
+  other: { sign: string; clock: string; before: boolean } | null
   house: number | null
   backward: boolean
 }
@@ -488,7 +488,13 @@ export function planetsOf(line: string, lang: Lang): SkyPlace[] {
     return {
       body: bodyIn(x, lang),
       sign: signIn(plain, lang),
-      later: change ? { sign: signIn(change[1], lang), clock: clockIn(change[1], lang) } : null,
+      other: change
+        ? {
+            sign: signIn(change[1], lang),
+            clock: clockIn(change[1], lang),
+            before: /born before|전에 태어났으면/.test(change[1]),
+          }
+        : null,
       house: house ? Number(house[1]) : null,
       backward: / \(backward\)$| 역행$/.test(plain),
     }

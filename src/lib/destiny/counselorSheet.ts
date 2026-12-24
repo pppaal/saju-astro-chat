@@ -4,7 +4,7 @@
  * 규칙과 표를 길게 주면 답이 굳고 서로 닮았다. 그래서 정확히 계산된 사실만 쉬운 말로 짧게 적고, 그것이 이 사람에게
  * 무슨 뜻인지는 모델이 읽는다. 글자 · 날짜 · 무엇이 돕고 무엇이 부담인지 · 어느 달이 좋고 힘든지는 모두 코드가 정한다.
  *
- * 두 부분 — birth(태어난 글자와 별자리, 10년, 해)는 오래, today(오늘, 달, 느린 행성, 고른 때, 쉬는 날)는 하루
+ * 두 부분 — birth(태어난 글자와 별자리, 10년, 해)는 오래, today(오늘, 달, 느린 행성, 고른 때, 명절)는 하루
  * 저장한다. 순서는 늘 같고, 질문 · 이름 · 분에 따라 달라지는 것은 싣지 않는다(제공자 캐시). 줄은 sheetRows, 낱말은
  * sheetWords 가 적는다.
  */
@@ -17,12 +17,15 @@ import {
   monthRow,
   pairWords,
   passageWords,
+  periodAge,
+  periodAges,
   periodRow,
   returnsLine,
   sajuNatalLines,
   SHEET_YEARS,
   sheetLine,
   sheetMonths,
+  sheetPeriods,
   sheetYears,
   sheetYoung,
   slowPlanetLines,
@@ -60,6 +63,7 @@ import {
 import type { LoveYearSign, RankedLoveYear } from '@/lib/destiny/loveYears'
 import { natalBalanceStability, natalPillarStability } from '@/lib/destiny/natalStability'
 import {
+  GOOD_FROM,
   pickTimes,
   withoutSexFacts,
   type CountedMonth,
@@ -80,6 +84,8 @@ export interface CounselorSheet {
   /** 오늘과 그 뒤 — 하루 동안 같다. */
   today: string
   unavailable: SheetSource[]
+  /** 표 하나가 빠진 글 — 저장소가 잠깐만 둔다(sheetStore). */
+  partial?: boolean
 }
 
 const L = (lang: SheetLang, en: string, ko: string) => (lang === 'ko' ? ko : en)
@@ -220,6 +226,12 @@ function hourHelpsLine(v: SheetView, lang: SheetLang): string {
       `What helps most is ${names[0]} at any hour.`,
       `가장 도움이 되는 것은 어느 시각이어도 ${names[0]}.`
     )
+  if (!v.saju.natal.roles)
+    return L(
+      lang,
+      'What helps most cannot be told without the birth time: it could be any of the five.',
+      '가장 도움이 되는 것은 태어난 시간 없이는 알 수 없어요. 다섯 가지 모두 될 수 있어요.'
+    )
   const others = names.slice(1)
   return L(
     lang,
@@ -238,19 +250,18 @@ function periodLines(v: SheetView, lang: SheetLang): string[] {
       ),
     ]
   const cycles = v.map?.cycles ?? []
-  const next = cycles.filter((c) => c.through >= v.today).slice(0, 2)
   const all = cycles
     .filter((c) => c.startAge < 90)
     .map((c) => {
       const pair = `${stemWords(c.stem, lang)}${lang === 'ko' ? '+' : ' over '}${branchWords(c.branch, lang)}`
       return L(
         lang,
-        `${c.startAge} (${c.from.slice(0, 4)}) ${pair}`,
-        `${c.startAge}세(${c.from.slice(0, 4)}년) ${pair}`
+        `${periodAge(v, c)} (${c.from.slice(0, 4)}) ${pair}`,
+        `${periodAge(v, c)}세(${c.from.slice(0, 4)}년) ${pair}`
       )
     })
   return [
-    ...next.flatMap((c) => sheetLine('period', () => periodRow(v, c, lang))),
+    ...sheetPeriods(v).flatMap((c) => sheetLine('period', () => periodRow(v, c, lang))),
     // 사주만 볼 때는 이야기할 별자리가 없으니 10년 전부를 글자로.
     ...(v.sky
       ? []
@@ -392,6 +403,9 @@ function countReason(
   return (all.length || side > 0 ? all : said(light, 'small friction', '작은 마찰')).slice(0, 3)
 }
 
+/** 10년은 이 나이에 시작하는 것까지만 고른다. */
+const LAST_AGE = 80
+
 /** year 를 주면 그 해 열두 달의 일과 돈, 사랑만 — 질문이 사실지에 없는 해를 물을 때(sheetExtras). */
 export function pickLines(v: SheetView, lang: SheetLang, year?: number): string[] {
   if (!v.map) return []
@@ -441,20 +455,18 @@ export function pickLines(v: SheetView, lang: SheetLang, year?: number): string[
       ...(why.length ? [] : signs.map((s) => LOVE_REASON[s][lang])),
     ])
   }
-  const cycle = (word: string, cs: typeof picked.best, dir: 1 | -1) =>
-    cs.length && cs.length <= 2
-      ? [
-          `${word} ${cs
-            .map(
-              (c) =>
-                `${L(lang, `ages ${c.startAge} to ${c.endAge}`, `${c.startAge}~${c.endAge}세`)}${paren(countReason(v, c.c, dir, 'all', lang))}`
-            )
-            .join(or)}`,
-        ]
-      : []
-
-  // 남은 10년이 하나뿐이면 그것이 '가장 좋은' 것도 '가장 힘든' 것도 된다 — 정말 그쪽인 것만.
-  const ahead = (cs: typeof picked.best, dir: 1 | -1) => cs.filter((c) => c.c.all * dir > 0)
+  // 지나간 10년은 고르지 않고, 해와 같은 문턱을 넘은 것만 '가장'이라고 말한다.
+  const tens = picked.cycles.filter(
+    (c) => c.through >= v.today && c.startAge <= LAST_AGE && (!v.who.young || c.startAge >= 18)
+  )
+  const cycle = (word: string, dir: 1 | -1) => {
+    const top = Math.max(...tens.map((c) => dir * c.c.all))
+    const cs = tens.filter((c) => dir * c.c.all === top)
+    if (top < GOOD_FROM || cs.length > 2) return []
+    const say = (c: (typeof tens)[number]) =>
+      `${periodAges(v, c, lang)}${paren(countReason(v, c.c, dir, 'all', lang, c.from < grown))}`
+    return [`${word} ${cs.map(say).join(or)}`]
+  }
 
   const months = [
     ...sheetLine('picks money', () =>
@@ -506,8 +518,8 @@ export function pickLines(v: SheetView, lang: SheetLang, year?: number): string[
         ? line(
             L(
               lang,
-              `Whole years ${picked.yearSpan.from} to ${picked.yearSpan.to}`,
-              `한 해씩, ${picked.yearSpan.from}~${picked.yearSpan.to}년`
+              `All of life, years ${picked.yearSpan.from} to ${picked.yearSpan.to}`,
+              `삶 전체, ${picked.yearSpan.from}~${picked.yearSpan.to}년`
             ),
             [
               ...side(picked.goodYears, 1, 'all', yearWhy),
@@ -516,29 +528,26 @@ export function pickLines(v: SheetView, lang: SheetLang, year?: number): string[
           )
         : ''
     ),
-    ...sheetLine('picks periods', () =>
-      line(L(lang, 'Ten-year periods from 18 to 80', '10년씩, 18세부터 80세까지'), [
-        ...cycle(L(lang, 'best', '가장 좋은 때'), picked.best, 1),
-        ...cycle(
-          L(lang, 'best still to come', '앞으로 가장 좋은 때'),
-          ahead(picked.bestAhead, 1),
-          1
-        ),
-        ...cycle(L(lang, 'hardest', '가장 힘든 때'), picked.hardest, -1),
-        ...cycle(
-          L(lang, 'hardest still to come', '앞으로 가장 힘든 때'),
-          ahead(picked.hardestAhead, -1),
-          -1
-        ),
-      ])
-    ),
+    ...sheetLine('picks periods', () => {
+      if (!tens.length) return ''
+      const said = [
+        ...cycle(L(lang, 'best', '가장 좋은 때'), 1),
+        ...cycle(L(lang, 'hardest', '가장 힘든 때'), -1),
+      ]
+      return line(
+        v.who.young
+          ? L(lang, 'Ten-year periods from 18 to about 80', '10년씩, 18세부터 80세쯤까지')
+          : L(lang, 'Ten-year periods from now to about 80', '10년씩, 지금부터 80세쯤까지'),
+        said.length ? said : [L(lang, 'none stands out', '뚜렷한 때는 없음')]
+      )
+    }),
   ]
 }
 
-// ─── 쉬는 날 ───────────────────────────────────────────────────────────────────────────
+// ─── 명절 ───────────────────────────────────────────────────────────────────────────
 
 const HOLIDAY_DAYS = 90
-/** 앞으로 석 달의 쉬는 날 — 영어는 미국, 한국어는 한국(양력 고정 공휴일 · 설날 · 추석). */
+/** 앞으로 석 달의 명절 — 영어는 미국, 한국어는 한국(양력 고정 공휴일 · 설날 · 추석). 쉬는 날이라고는 적지 않는다. */
 export function holidayLine(today: string, lang: SheetLang): string {
   const end = addDaysYmd(today, HOLIDAY_DAYS)
   const years = [Number(today.slice(0, 4)), Number(end.slice(0, 4))]
@@ -563,7 +572,7 @@ export function holidayLine(today: string, lang: SheetLang): string {
     rows.push(L(lang, `${name} ${wd} ${date}`, `${name} ${date}(${wd})`))
   }
   return rows.length
-    ? `${L(lang, 'Holidays in the next three months: ', '앞으로 석 달의 쉬는 날: ')}${rows.join(', ')}`
+    ? `${L(lang, 'Dates people keep in the next three months: ', '앞으로 석 달의 명절과 공휴일: ')}${rows.join(', ')}`
     : ''
 }
 
@@ -608,6 +617,7 @@ export const writeCounselorSheet = (v: SheetView, lang: SheetLang): CounselorShe
   birth: birthPart(v, lang),
   today: todayPart(v, lang),
   unavailable: v.unavailable,
+  ...(v.partial ? { partial: true } : {}),
 })
 
 /** 한 사람의 사실지. 제공자에 보내는 첫 블록은 birth + 빈 줄 + today. */

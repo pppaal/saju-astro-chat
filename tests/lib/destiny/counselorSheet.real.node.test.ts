@@ -31,7 +31,7 @@ type Lang = (typeof LANGS)[number]
 /** Characters. About four English and one and a half Korean characters make a token. */
 const MOST: Record<Mode, Record<Lang, number>> = {
   both: { en: 7800, ko: 4700 },
-  saju: { en: 6700, ko: 3900 },
+  saju: { en: 6900, ko: 3900 },
   astro: { en: 4100, ko: 2900 },
 }
 
@@ -219,11 +219,114 @@ describeRealEphemeris('counselor sheet: 200 made-up births', () => {
   }, 60_000)
 
   it('names the holidays of the reader’s country', () => {
-    expect(holidayLine('2026-12-24', 'en')).toBe(
-      'Holidays in the next three months: ' + holidayLine('2026-12-24', 'en').split(': ')[1]
-    )
+    // Valentine's Day and New Year's Eve are in the list: the title promises no day off.
+    expect(holidayLine('2026-12-24', 'en')).toMatch(/^Dates people keep in the next three months: /)
     expect(holidayLine('2026-12-24', 'en')).toContain('Christmas')
+    expect(holidayLine('2027-01-20', 'ko')).toMatch(/^앞으로 석 달의 명절과 공휴일: /)
     expect(holidayLine('2027-01-20', 'ko')).toContain('설날 2월 7일(일)')
     expect(holidayLine('2027-08-01', 'ko')).toContain('추석 9월 15일(수)')
+  })
+})
+
+describeRealEphemeris('counselor sheet: births that are easy to get wrong', () => {
+  const NOW = new Date('2026-12-26T18:00:00Z')
+  const SEOUL = { timeZone: 'Asia/Seoul', latitude: 37.5665, longitude: 126.978 }
+  const sheet = async (
+    birthDate: string,
+    birthTime: string | null,
+    sex: 'male' | 'female' | null,
+    lang: Lang,
+    more: { now?: Date } = {}
+  ) => {
+    const person = {
+      birthDate,
+      birthTime: birthTime ?? '12:00',
+      birthTimeUnknown: !birthTime,
+      birthCityUnknown: false,
+      sex,
+      ...SEOUL,
+    }
+    const s = await buildCounselorSheet(person, { now: NOW, ...more, lang, sources: MODES.both })
+    return `${s.birth}\n${s.today}`
+  }
+  const periodsOf = (text: string, lang: Lang) =>
+    text
+      .split('\n')
+      .filter((l) => (lang === 'en' ? /\(about ages / : /\d~\d+세쯤\): /).test(l))
+      .map((l) => (lang === 'en' ? /ages (\d+ to \d+)/ : /(\d+~\d+)세쯤/).exec(l)![1])
+  const countOf = (text: string, lang: Lang) =>
+    text.split('\n').find((l) => l.startsWith(lang === 'en' ? '- Ten-year' : '- 10년씩'))
+
+  it('counts the ages of a ten-year period from its dates, also beside a solar term', async () => {
+    // Born hours before the term: the first period starts at once, not at one year old.
+    expect(periodsOf(await sheet('1990-02-04', '11:05', 'female', 'ko'), 'ko')).toEqual([
+      '30~39',
+      '40~49',
+    ])
+    expect(periodsOf(await sheet('2010-03-06', '01:50', 'female', 'ko'), 'ko')).toEqual([
+      '10~19',
+      '20~29',
+    ])
+    expect(periodsOf(await sheet('1957-07-07', '20:00', 'male', 'en'), 'en')).toEqual([
+      '60 to 69',
+      '70 to 79',
+    ])
+  })
+
+  it('names in the count only ten-year periods that stand out and are not over', async () => {
+    // Nothing reaches the mark: no best and no hardest ten years for this birth.
+    expect(countOf(await sheet('1957-07-07', '20:00', 'male', 'ko'), 'ko')).toMatch(
+      /뚜렷한 때는 없음$/
+    )
+    let named = 0
+    for (const { person } of sheetCases(60, 31)) {
+      if (!person.sex) continue
+      const s = await buildCounselorSheet(person, { now: NOW, lang: 'en', sources: MODES.saju })
+      const line = countOf(s.today, 'en')
+      const age = 2026 - Number(person.birthDate.slice(0, 4))
+      for (const [, last] of line?.matchAll(/about ages \d+ to (\d+)/g) ?? []) {
+        named++
+        expect(Number(last), line).toBeGreaterThanOrEqual(age - 1)
+      }
+    }
+    expect(named).toBeGreaterThan(20)
+  }, 60_000)
+
+  it('keeps the ten-year rows for the whole saju year, also after one of them ends', async () => {
+    const at = async (now: string) => {
+      const text = await sheet('1957-07-07', '20:00', 'male', 'en', { now: new Date(now) })
+      return text.split('\n').filter((l) => /\(about ages /.test(l))
+    }
+    // The first period ends on July 9, 2027.
+    const before = await at('2027-02-10T03:00:00Z')
+    expect(before).toHaveLength(3)
+    expect(await at('2027-12-01T03:00:00Z')).toEqual(before)
+    expect(await at('2028-03-01T03:00:00Z')).toEqual(before.slice(1))
+  })
+
+  it('leads with the Moon sign of the longer part of the day', async () => {
+    const at = '1993-02-04'
+    expect(await sheet(at, null, 'female', 'ko')).toContain(
+      '달 게자리(오전 1시 57분 전에 태어났으면 쌍둥이자리)'
+    )
+    expect(await sheet(at, null, 'female', 'en')).toContain(
+      'Moon Cancer (Gemini if born before 1:57 AM)'
+    )
+  })
+
+  it('says it cannot know what helps most when the hour could make it any element', async () => {
+    for (const lang of LANGS) {
+      const text = await sheet('1993-02-04', null, 'female', lang)
+      expect(text).toContain(
+        lang === 'en'
+          ? 'What helps most cannot be told without the birth time: it could be any of the five.'
+          : '가장 도움이 되는 것은 태어난 시간 없이는 알 수 없어요. 다섯 가지 모두 될 수 있어요.'
+      )
+      expect(text).not.toMatch(
+        /helps most\)|\(helps\)|\(weighs\)|Helps this person|도움\)|부담\)|부담이 되는 것|이 사람에게 가장/
+      )
+      expect(text).not.toMatch(/Work and pay|All of life|일과 돈,|삶 전체/)
+      expect(countOf(text, lang)).toBeUndefined()
+    }
   })
 })
