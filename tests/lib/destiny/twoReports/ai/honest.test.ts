@@ -177,6 +177,7 @@ describe('honest sentences in other places', () => {
   it.each([
     'Your birth time is missing, so I cannot tell your rising sign.',
     "What her face looks like can't be read without a birth time.",
+    'No birth place: no rising sign and no career point.',
     'Look them in the eyes, face the question, and keep your voice low.',
     'For the first part of the year, take it slowly.',
     'The rising cost of rent is a reason to ask.',

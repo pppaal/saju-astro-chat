@@ -229,8 +229,8 @@ const SAY = {
     ko: () => '행성이나 하늘은 사람에게 무엇을 해 주지 않아요. 무엇에 좋은 때인지 말하세요.',
   },
   needsTime: {
-    en: () => 'this can only be read with a birth time, and there is none.',
-    ko: () => '태어난 시간이 있어야 읽을 수 있는데, 시간이 없어요.',
+    en: () => 'this needs a birth time and a birth place, and one of them is missing.',
+    ko: () => '태어난 시간과 도시가 다 있어야 읽을 수 있는데, 하나가 없어요.',
   },
   repeat: {
     en: (other: string) => `this stands in the text twice, the other time as ${other}.`,
