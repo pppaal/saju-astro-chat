@@ -777,8 +777,8 @@ export function formatCouplePickedTimes(
 const NAME_MAX = 40
 
 /**
- * 캐시에서 꺼낸 글의 이름 자리를 채운다 — 한국어는 '하은님', 영어는 이름 그대로. 이름이 없거나 너무 길거나 두
- * 사람의 이름이 같으면 표와 같은 A · B 로 적는다.
+ * 캐시에서 꺼낸 글의 이름 자리를 채운다 — 한국어는 '하은 님'(라우트의 호출자 줄과 같은 띄어쓰기),
+ * 영어는 이름 그대로. 이름이 없거나 너무 길거나 두 사람의 이름이 같으면 표와 같은 A · B 로 적는다.
  */
 export function withCoupleNames(
   text: string,
@@ -788,7 +788,7 @@ export function withCoupleNames(
   const [a, b] = names.map((n) => (n ?? '').replace(/\s+/g, ' ').trim())
   const label = (who: Who, name: string) => {
     if (!name || name.length > NAME_MAX || a === b) return who
-    return lang === 'ko' && !name.endsWith('님') ? `${name}님` : name
+    return lang === 'ko' && !name.endsWith('님') ? `${name} 님` : name
   }
   const label_ = { A: label('A', a), B: label('B', b) }
   return text.replace(/\{([AB])\}/g, (_, who: Who) => label_[who])

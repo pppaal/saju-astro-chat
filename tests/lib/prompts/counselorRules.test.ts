@@ -196,6 +196,15 @@ describe('every line that must stay is there, once', () => {
     expect(text.includes(verdict)).toBe(who === 'couple')
   })
 
+  it('a couple answer takes what works from the notes, not one gift from each side', () => {
+    // 표의 잘 맞는 줄은 한쪽에서만 올 때가 많다. 서로 무엇을 주는지 쓰라고 하면 없는 쪽을 지어냈다.
+    for (const { who, lang, text } of CASES) {
+      const asked = lang === 'ko' ? '자료에서 잘 맞는 점' : 'what the notes say works'
+      expect(text.includes(asked)).toBe(who === 'couple')
+      expect(text).not.toMatch(/서로에게 무엇을 주는지|what each does for the other/)
+    }
+  })
+
   it('both systems is the default', () => {
     for (const lang of ['ko', 'en'] as const)
       for (const build of Object.values(BUILD))

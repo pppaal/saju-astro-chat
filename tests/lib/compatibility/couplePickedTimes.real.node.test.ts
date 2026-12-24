@@ -352,8 +352,8 @@ describeRealEphemeris('picked times for two (real calculation)', () => {
     expect(en.stable).toMatch(/^B \(Ben\): .* - Partner · man$/m)
 
     const ko = await ask({ ...ANN, name: '안나' }, { ...BEN, name: '도윤' }, 'ko')
-    expect(ko.picks).toMatch(/안나님 만 \d+세, 도윤님 만 \d+세가 됨/)
-    expect(ko.picks).not.toMatch(/\{[AB]\}|님님/)
+    expect(ko.picks).toMatch(/안나 님 만 \d+세, 도윤 님 만 \d+세가 됨/)
+    expect(ko.picks).not.toMatch(/\{[AB]\}|님 ?님/)
     expect(ko.stable).toMatch(/^A \(안나\): .* · 여자$/m)
     expect(ko.stable).toMatch(/^B \(도윤\): .* - 연인 · 남자$/m)
   })

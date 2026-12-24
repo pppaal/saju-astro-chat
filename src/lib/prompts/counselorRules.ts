@@ -129,8 +129,8 @@ export const TWO_PEOPLE: CounselorManner = {
       `Open with two short sentences a friend would get at once: the answer, then what matters most between these two. If they ask when, name the best and the worst times next. Never repeat an earlier answer.`
     ),
     bi(
-      `두 사람을 물으면 각자 어떤 사람인지 버릇 하나로, 서로에게 무엇을 주는지, 어디서 부딪치는지 말해요. [총평]이 있으면 답이 그것과 어긋나지 않아요.`,
-      `For the pair as a whole, show each person by one small habit, what each does for the other, and where it goes wrong. Never contradict a [VERDICT] line.`
+      `두 사람을 물으면 각자 어떤 사람인지 버릇 하나로, 자료에서 잘 맞는 점과 어디서 부딪치는지 말해요. [총평]이 있으면 답이 그것과 어긋나지 않아요.`,
+      `For the pair as a whole, show each person by one small habit, what the notes say works, and where it goes wrong. Never contradict a [VERDICT] line.`
     ),
   ],
   scene: bi(

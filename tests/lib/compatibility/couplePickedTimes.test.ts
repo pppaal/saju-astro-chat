@@ -366,8 +366,9 @@ describe('words', () => {
 
   it('names: 님 in Korean, bare in English, A and B when a name cannot stand', () => {
     const t = '{A}: x · {B}: y'
-    expect(withCoupleNames(t, ['하은', '준호'], 'ko')).toBe('하은님: x · 준호님: y')
-    expect(withCoupleNames(t, ['하은님', '준호'], 'ko')).toBe('하은님: x · 준호님: y')
+    // 라우트의 호출자 줄('하은 님')과 같은 띄어쓰기 — 다르면 한 답 안에 두 가지가 섞인다.
+    expect(withCoupleNames(t, ['하은', '준호'], 'ko')).toBe('하은 님: x · 준호 님: y')
+    expect(withCoupleNames(t, ['하은님', '준호 님'], 'ko')).toBe('하은님: x · 준호 님: y')
     expect(withCoupleNames(t, ['Nora', 'Sam'], 'en')).toBe('Nora: x · Sam: y')
     expect(withCoupleNames(t, ['', 'Sam'], 'en')).toBe('A: x · Sam: y')
     expect(withCoupleNames(t, ['Sam', 'Sam'], 'en')).toBe('A: x · B: y')
