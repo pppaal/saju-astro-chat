@@ -867,6 +867,8 @@ export async function revokeBonusCreditPurchase(
 //      && !expired)로 그 사이 소비/이중환불이 일어났으면 count!==1 → 거부(현금
 //      미이동). 같은 트랜잭션에서 잔액을 회수하고 REVOKE 원장을 남긴다.
 //   2) Stripe 환불 실패 시 호출자는 rollback 으로 pack/잔액을 원복(GRANT 원장).
+//   3) claim 은 한 요청만 갖는다. 잡은 시각(pack.expiresAt)이 표식이다. 끝나지 않은 환불을
+//      이어 가는 요청은 takeOver 로 표식을 바꾸고, rollback 은 표식이 자기 것일 때만 된다.
 
 export interface RefundClaimParams {
   /** 대상 구매(pack) PK. */
@@ -895,6 +897,14 @@ export interface RefundClaimParams {
   actorUserId?: string
 }
 
+export interface RefundClaimResult {
+  claimed: boolean
+  reclaimed: number
+  alreadyUsed: number
+  /** 잡은 시각 — 이 claim 의 표식. rollback 에 그대로 넘긴다. */
+  claimedAt: Date
+}
+
 /**
  * 환불용 원자적 claim + 회수. 성공 시 pack 은 만료(expired, remaining 0)되고
  * 잔액에서 reclaim(=expectedRemaining)만큼 회수된다. 그 사이 remaining 이
@@ -903,7 +913,7 @@ export interface RefundClaimParams {
  */
 export async function claimBonusPurchaseForRefund(
   params: RefundClaimParams
-): Promise<{ claimed: boolean; reclaimed: number; alreadyUsed: number }> {
+): Promise<RefundClaimResult> {
   const {
     purchaseId,
     ownerUserId,
@@ -917,6 +927,7 @@ export async function claimBonusPurchaseForRefund(
   } = params
   const reclaimed = expectedRemaining
   const alreadyUsed = amount - expectedRemaining
+  const claimedAt = new Date()
 
   const claimed = await prisma.$transaction(async (tx) => {
     const lock = await tx.bonusCreditPurchase.updateMany({
@@ -927,7 +938,7 @@ export async function claimBonusPurchaseForRefund(
         remaining: expectedRemaining,
         ...(requireSourcePurchase ? { source: 'purchase' } : {}),
       },
-      data: { remaining: 0, expired: true, expiresAt: new Date() },
+      data: { remaining: 0, expired: true, expiresAt: claimedAt },
     })
     if (lock.count !== 1) return false
     if (reclaimed > 0) {
@@ -950,6 +961,8 @@ export async function claimBonusPurchaseForRefund(
             reclaimed,
             alreadyUsed,
             initiatedBy,
+            // 돈이 나간 걸 확인하면 packRefund.closeRefundClaim 이 환불 번호로 바꾼다.
+            ...(initiatedBy === 'system' ? {} : { stripeRefund: 'open' }),
             ...(actorUserId ? { adminUserId: actorUserId } : {}),
           },
         },
@@ -958,12 +971,31 @@ export async function claimBonusPurchaseForRefund(
     return true
   })
 
-  return { claimed, reclaimed, alreadyUsed }
+  return { claimed, reclaimed, alreadyUsed, claimedAt }
+}
+
+/**
+ * 끝나지 않은 환불을 이 요청이 이어받는다. `seen` 은 읽을 때 본 표식(pack.expiresAt).
+ * 새 표식을 돌려주고, 그 사이 다른 요청이 이어받았거나 되돌렸으면 null.
+ */
+export async function takeOverRefundClaim(
+  purchaseId: string,
+  ownerUserId: string,
+  seen: Date
+): Promise<Date | null> {
+  const claimedAt = new Date(Math.max(Date.now(), seen.getTime() + 1))
+  const { count } = await prisma.bonusCreditPurchase.updateMany({
+    where: { id: purchaseId, userId: ownerUserId, expired: true, remaining: 0, expiresAt: seen },
+    data: { expiresAt: claimedAt },
+  })
+  return count === 1 ? claimedAt : null
 }
 
 export interface RefundRollbackParams {
   purchaseId: string
   ownerUserId: string
+  /** claim 이나 takeOver 가 준 표식 — 아직 이 요청의 claim 일 때만 되돌린다. */
+  claimedAt: Date
   /** claim 에서 회수했던 양 — 그대로 재지급. 0 이면 잔액/원장 건드리지 않음. */
   reclaimed: number
   /** 복원할 remaining(=claim 의 expectedRemaining). */
@@ -980,14 +1012,16 @@ export interface RefundRollbackParams {
  * claim 을 되돌린다 — Stripe 환불이 실패했을 때 "크레딧만 뺏기고 현금은 못
  * 받는" 상태를 막기 위해 pack(remaining/expired/expiresAt)과 잔액을 원복하고
  * 보상 GRANT 원장을 남긴다. 호출자가 try 로 감싸 롤백 실패도 삼키고 CRITICAL
- * 로그를 남기도록 한다(throw 가능).
+ * 로그를 남기도록 한다(throw 가능). 다른 요청이 이 환불을 이어받았으면 아무것도
+ * 바꾸지 않고 false — 그쪽에서 돈이 나갈 수 있다.
  */
 export async function rollbackBonusPurchaseRefundClaim(
   params: RefundRollbackParams
-): Promise<void> {
+): Promise<boolean> {
   const {
     purchaseId,
     ownerUserId,
+    claimedAt,
     reclaimed,
     restoreRemaining,
     restoreExpiresAt,
@@ -996,11 +1030,18 @@ export async function rollbackBonusPurchaseRefundClaim(
     sourceRef,
     actorUserId,
   } = params
-  await prisma.$transaction(async (tx) => {
-    await tx.bonusCreditPurchase.update({
-      where: { id: purchaseId },
+  return prisma.$transaction(async (tx) => {
+    const own = await tx.bonusCreditPurchase.updateMany({
+      where: {
+        id: purchaseId,
+        userId: ownerUserId,
+        expired: true,
+        remaining: 0,
+        expiresAt: claimedAt,
+      },
       data: { remaining: restoreRemaining, expired: false, expiresAt: restoreExpiresAt },
     })
+    if (own.count !== 1) return false
     if (reclaimed > 0) {
       await tx.$executeRaw`
         UPDATE "UserCredits"
@@ -1025,5 +1066,6 @@ export async function rollbackBonusPurchaseRefundClaim(
         },
       })
     }
+    return true
   })
 }

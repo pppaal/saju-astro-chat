@@ -27,9 +27,9 @@ vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
-    bonusCreditPurchase: { findFirst: vi.fn(), count: vi.fn() },
+    bonusCreditPurchase: { findFirst: vi.fn(), count: vi.fn(), updateMany: vi.fn() },
     userCredits: { findUnique: vi.fn() },
-    creditTransaction: { findMany: vi.fn() },
+    creditTransaction: { findMany: vi.fn(), update: vi.fn() },
     $transaction: vi.fn(),
   },
 }))
@@ -51,17 +51,14 @@ import { getStripeOrNull } from '@/lib/stripe/client'
 // 원자적 claim+reclaim / 롤백 트랜잭션 mock (me/refund-credit-pack 과 동일 패턴).
 // updateMany 의 count 가 claim 성공/TOCTOU 실패를 가른다.
 let txMock: {
-  bonusCreditPurchase: { updateMany: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> }
+  bonusCreditPurchase: { updateMany: ReturnType<typeof vi.fn> }
   $executeRaw: ReturnType<typeof vi.fn>
   creditTransaction: { create: ReturnType<typeof vi.fn> }
 }
 
 function setupTx(claimCount = 1) {
   txMock = {
-    bonusCreditPurchase: {
-      updateMany: vi.fn().mockResolvedValue({ count: claimCount }),
-      update: vi.fn().mockResolvedValue({}),
-    },
+    bonusCreditPurchase: { updateMany: vi.fn().mockResolvedValue({ count: claimCount }) },
     $executeRaw: vi.fn().mockResolvedValue(1),
     creditTransaction: { create: vi.fn().mockResolvedValue({}) },
   }
@@ -105,6 +102,12 @@ const refusedByStripe = () =>
     statusCode: 400,
     code: 'charge_disputed',
   } as RawError)
+const tooMany = () =>
+  new Stripe.errors.StripeRateLimitError({
+    message: 'slow down',
+    type: 'invalid_request_error',
+    statusCode: 429,
+  } as RawError)
 const connectionLost = () =>
   new Stripe.errors.StripeConnectionError({ message: 'hang up', type: 'api_error' } as RawError)
 
@@ -129,6 +132,7 @@ function setupHappyPath(overrides?: { used?: number; ageDays?: number }) {
   setupTx(1)
 
   vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([])
+  vi.mocked(prisma.bonusCreditPurchase.updateMany).mockResolvedValue({ count: 1 })
   // Friend bonuses given after this purchase that were used: none.
   vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValue(0)
 
@@ -268,7 +272,7 @@ describe('POST /api/admin/refund-credit-pack', () => {
       const [params, options] = stripeMock.refunds.create.mock.calls[0]
       expect(params).toMatchObject({ payment_intent: 'pi_1' })
       expect(params).not.toHaveProperty('amount')
-      expect(options).toEqual({ idempotencyKey: 'refund_pack_purchase-1' })
+      expect(options).toMatchObject({ idempotencyKey: 'refund_pack_purchase-1' })
       // 회수는 Stripe 환불 *전에* 원자적 claim 으로(비-force → remaining===amount 가드).
       expect(txMock.bonusCreditPurchase.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -300,23 +304,36 @@ describe('POST /api/admin/refund-credit-pack', () => {
       const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
       expect(res.status).toBe(500)
       expect((await res.json()).error.message).toBe('stripe_refund_failed')
-      // claim + 롤백 = 2회, pack 복원 update 호출(크레딧만 뺏기는 상태 방지).
+      // claim + 롤백 = 2회. 롤백은 claim 이 적은 시각일 때만 pack 을 연다.
       expect(prisma.$transaction).toHaveBeenCalledTimes(2)
-      expect(txMock.bonusCreditPurchase.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { id: 'purchase-1' },
-          data: expect.objectContaining({ remaining: 100, expired: false }),
-        })
-      )
+      const [claim, rollback] = txMock.bonusCreditPurchase.updateMany.mock.calls.map(([c]) => c)
+      expect(rollback).toMatchObject({
+        where: { id: 'purchase-1', expired: true, expiresAt: claim.data.expiresAt },
+        data: { remaining: 100, expired: false },
+      })
     })
 
-    it('답이 애매하고 찾아볼 수도 없으면 502 — 크레딧은 거둔 채로, 감사 로그엔 실패로', async () => {
-      stripeMock.refunds.create.mockRejectedValue(connectionLost())
-      stripeMock.refunds.list.mockRejectedValue(connectionLost())
+    it('거절당한 사이 다른 요청이 이 환불을 이어받았으면 크레딧을 돌려주지 않는다', async () => {
+      txMock.bonusCreditPurchase.updateMany
+        .mockResolvedValueOnce({ count: 1 })
+        .mockResolvedValueOnce({ count: 0 })
+      stripeMock.refunds.create.mockRejectedValue(tooMany())
       const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
       expect(res.status).toBe(502)
       expect((await res.json()).error.message).toBe('refund_unconfirmed')
-      expect(txMock.bonusCreditPurchase.update).not.toHaveBeenCalled()
+      expect(txMock.creditTransaction.create).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ['찾아볼 수도 없으면', connectionLost()],
+      ['찾아보기를 Stripe 가 막으면', tooMany()],
+    ])('답이 애매하고 %s 502 — 크레딧은 거둔 채로, 감사 로그엔 실패로', async (_name, error) => {
+      stripeMock.refunds.create.mockRejectedValue(connectionLost())
+      stripeMock.refunds.list.mockRejectedValue(error)
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
+      expect(res.status).toBe(502)
+      expect((await res.json()).error.message).toBe('refund_unconfirmed')
+      expect(txMock.bonusCreditPurchase.updateMany).toHaveBeenCalledTimes(1)
       expect(logAdminAction).toHaveBeenCalledWith(
         expect.objectContaining({
           action: 'refund_credit_pack',
@@ -327,7 +344,8 @@ describe('POST /api/admin/refund-credit-pack', () => {
       )
     })
 
-    it('끝나지 않은 환불을 다시 누르면 이어서 끝낸다 — 크레딧을 두 번 거두지 않는다', async () => {
+    /** 크레딧은 거뒀고, 원장이 Stripe 환불을 이렇게 적어 둔 팩. */
+    function setupClosed(stripeRefund: string) {
       vi.mocked(prisma.bonusCreditPurchase.findFirst).mockResolvedValue({
         id: 'purchase-1',
         userId: 'user-1',
@@ -338,8 +356,30 @@ describe('POST /api/admin/refund-credit-pack', () => {
         createdAt: new Date(),
       } as any)
       vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
-        { type: 'REVOKE', amount: -70 },
+        { id: 'tx-1', type: 'REVOKE', amount: -70, sourceRef: 'pi_1', metadata: { stripeRefund } },
       ] as any)
+    }
+
+    it('끝난 환불을 다시 누르면 400 — 감사 로그에 두 번 남지 않는다', async () => {
+      setupClosed('re_test_123')
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1', force: true }))
+      expect(res.status).toBe(400)
+      expect((await res.json()).error.message).toBe('already_refunded')
+      expect(stripeMock.refunds.list).not.toHaveBeenCalled()
+      expect(logAdminAction).not.toHaveBeenCalled()
+    })
+
+    it('끝나지 않은 환불을 다른 요청이 막 이어받았으면 Stripe 를 부르지 않는다', async () => {
+      setupClosed('open')
+      vi.mocked(prisma.bonusCreditPurchase.updateMany).mockResolvedValue({ count: 0 })
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
+      expect(res.status).toBe(400)
+      expect((await res.json()).error.message).toBe('refund_in_progress')
+      expect(stripeMock.refunds.list).not.toHaveBeenCalled()
+    })
+
+    it('끝나지 않은 환불을 다시 누르면 이어서 끝낸다 — 크레딧을 두 번 거두지 않는다', async () => {
+      setupClosed('open')
       const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
       expect(res.status).toBe(200)
       expect((await res.json()).data).toMatchObject({
@@ -379,7 +419,7 @@ describe('POST /api/admin/refund-credit-pack', () => {
       stripeMock.refunds.list.mockRejectedValue(connectionLost())
       const res = await POST(makeRequest({ stripePaymentId: 'pi_1', force: true }))
       expect((await res.json()).error.message).toBe('refund_unconfirmed')
-      expect(txMock.bonusCreditPurchase.update).toHaveBeenCalledWith(
+      expect(txMock.bonusCreditPurchase.updateMany).toHaveBeenLastCalledWith(
         expect.objectContaining({ data: expect.objectContaining({ remaining: 0, expired: false }) })
       )
     })

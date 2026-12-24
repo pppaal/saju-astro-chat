@@ -63,9 +63,18 @@ status: living
   카드 수수료는 빼지 않는다. 화면에는 Stripe 가 답한 금액과 통화를 보여 준다.
 - 순서: `claimBonusPurchaseForRefund`(팩을 닫고 크레딧을 거둠) → Stripe
   ([`src/lib/credits/packRefund.ts`](../../src/lib/credits/packRefund.ts), 멱등키 `refund_pack_<id>`)
-  → Stripe 가 거절했을 때만 `rollbackBonusPurchaseRefundClaim`.
-- Stripe 의 답이 애매하면 그 결제의 환불을 찾아본다. 그래도 모르면 크레딧을 거둔 채로 두고
-  `refund_unconfirmed` 로 답한다. 같은 버튼을 다시 누르면 새로 거두지 않고 이어서 끝낸다.
+  → 돈이 나가지 않은 게 확실할 때만 `rollbackBonusPurchaseRefundClaim`.
+- 확실하다는 건 처음 받은 답이 거절일 때다. 답이 하나라도 애매했으면(연결 끊김 · 5xx · 처리 중) 그
+  결제의 환불을 찾아보고, 그래도 모르면 크레딧을 거둔 채로 두고 `refund_unconfirmed` 로 답한다. 이때
+  뒤이어 온 거절은 증거로 치지 않는다 — 환불할 수 없는 결제라는 답(`charge_not_refundable`)이고 나간
+  환불도 없을 때만 되돌린다.
+- 거둔 채로 둔 환불은 원장 REVOKE 행의 `metadata.stripeRefund = 'open'` 으로 남고, 끝나면 환불 번호로
+  바뀐다. `/api/me/purchases` 가 이 상태를 `refund` 로 알려 주므로 새로고침하거나 다른 기기에서도
+  다시 누를 수 있다. 다시 누르면 새로 거두지 않고 이어서 끝낸다.
+- claim 은 한 요청만 갖는다. 표식은 claim 이 팩의 `expiresAt` 에 적은 시각이다. 이어서 끝내는 요청은
+  `takeOverRefundClaim` 으로 표식을 바꾸고, 되돌리기는 표식이 자기 것일 때만 된다.
+- 멱등키는 팩에 고정이고, Stripe 쪽 오류로 끝난 키만 다음 키(`refund_pack_<id>_<시각>`)로 바꾼다.
+  Stripe 는 한 키에 준 답을 되풀이하고, 결제액을 넘는 환불은 받지 않는다.
 - 어드민 환불의 `force` 는 7일 · 미사용 · 추천 보너스 조건만 건너뛴다. 금액은 똑같이 결제 전액이고,
   남은 크레딧을 거둔다.
 

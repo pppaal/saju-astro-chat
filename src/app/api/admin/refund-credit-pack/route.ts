@@ -13,8 +13,10 @@ import { logAdminAction } from '@/lib/auth/adminAudit'
 import {
   claimBonusPurchaseForRefund,
   rollbackBonusPurchaseRefundClaim,
+  takeOverRefundClaim,
 } from '@/lib/credits/creditService'
-import { findOpenRefundClaim, sendPackRefund } from '@/lib/credits/packRefund'
+import { closeRefundClaim, readRefundClaims, sendPackRefund } from '@/lib/credits/packRefund'
+import { creditExpiresAt } from '@/lib/config/creditValidity'
 import { refereeBonusUsedSince, reverseReferralRewardOnRefund } from '@/lib/referral'
 import { getStripeOrNull } from '@/lib/stripe/client'
 
@@ -72,9 +74,10 @@ export const POST = withApiMiddleware(
     }
 
     // 앞선 환불이 크레딧은 거뒀는데 돈이 나갔는지 확인하지 못했으면, 이어서 끝낸다.
-    const heldCredits = purchase.expired
-      ? await findOpenRefundClaim(purchase.userId, stripePaymentId)
-      : null
+    const earlier = purchase.expired
+      ? (await readRefundClaims(purchase.userId, [stripePaymentId])).get(stripePaymentId)
+      : undefined
+    const heldCredits = earlier?.state === 'open' ? earlier.credits : null
     const resuming = heldCredits !== null
     if (purchase.expired && !resuming) {
       return apiError(ErrorCodes.BAD_REQUEST, 'already_refunded')
@@ -125,10 +128,15 @@ export const POST = withApiMiddleware(
     // amount)만, force 는 현재 remaining 을 그대로 회수 대상으로(부분 사용 pack 도 환불).
     // count!==1 이면 그 사이 소비/이미 환불 → 현금 미이동 거부. admin 은 source 가드 없음.
     const amount = purchase.amount
-    const expectedRemaining = force ? purchase.remaining : amount
-    const reclaimed = heldCredits ?? expectedRemaining
+    const expectedRemaining = heldCredits ?? (force ? purchase.remaining : amount)
+    const reclaimed = expectedRemaining
     const alreadyUsed = amount - reclaimed
-    if (!resuming) {
+    let claimedAt: Date
+    if (resuming) {
+      const mine = await takeOverRefundClaim(purchase.id, purchase.userId, purchase.expiresAt)
+      if (!mine) return apiError(ErrorCodes.BAD_REQUEST, 'refund_in_progress')
+      claimedAt = mine
+    } else {
       let claimed = false
       try {
         const res = await claimBonusPurchaseForRefund({
@@ -142,6 +150,7 @@ export const POST = withApiMiddleware(
           actorUserId: adminUserId,
         })
         claimed = res.claimed
+        claimedAt = res.claimedAt
       } catch (err) {
         logger.error('[admin/refund-credit-pack] claim+reclaim failed', { stripePaymentId, err })
         return apiError(ErrorCodes.INTERNAL_ERROR, 'refund_claim_failed')
@@ -151,23 +160,28 @@ export const POST = withApiMiddleware(
       }
     }
 
-    // 4) Stripe 전액 환불. claim 은 거절이 확실할 때만 되돌린다. 모르면 거둔 채로 두고
-    // 다시 누르면 위에서 이어서 끝낸다. 거둔 크레딧이 없는(다 쓴) 팩은 원장에 이어 갈
-    // 흔적이 없으므로, 모를 때도 팩을 다시 열어 둔다 — 돌려줄 크레딧이 없어 안전하다.
+    // 4) Stripe 전액 환불. 거절이 확실하고 아직 이 요청의 claim 일 때만 되돌린다. 모르면
+    // 거둔 채로 두고 다시 누르면 위에서 이어서 끝낸다. 거둔 크레딧이 없는(다 쓴) 팩은
+    // 원장에 이어 갈 흔적이 없으므로, 모를 때도 팩을 다시 열어 둔다 — 돌려줄 크레딧이 없어
+    // 안전하다.
     const outcome = await sendPackRefund(
       stripe,
       { purchaseId: purchase.id, paymentId: stripePaymentId },
-      { lookFirst: resuming }
+      { claimedAt, resuming }
     )
     if (outcome.status !== 'refunded') {
+      let undone = false
       if (outcome.status === 'refused' || reclaimed === 0) {
         try {
-          await rollbackBonusPurchaseRefundClaim({
+          undone = await rollbackBonusPurchaseRefundClaim({
             purchaseId: purchase.id,
             ownerUserId: purchase.userId,
+            claimedAt,
             reclaimed,
             restoreRemaining: expectedRemaining,
-            restoreExpiresAt: purchase.expiresAt,
+            restoreExpiresAt: resuming
+              ? creditExpiresAt('purchase', purchase.createdAt)
+              : purchase.expiresAt,
             reason: 'admin_refund_rollback',
             initiatedBy: 'admin',
             sourceRef: stripePaymentId,
@@ -182,7 +196,7 @@ export const POST = withApiMiddleware(
           })
         }
       }
-      if (outcome.status === 'refused') {
+      if (outcome.status === 'refused' && undone) {
         logger.error('[admin/refund-credit-pack] Stripe refused the refund', { stripePaymentId })
         return apiError(ErrorCodes.INTERNAL_ERROR, 'stripe_refund_failed')
       }
@@ -200,6 +214,7 @@ export const POST = withApiMiddleware(
       })
       return apiError(ErrorCodes.EXTERNAL_API_ERROR, 'refund_unconfirmed')
     }
+    await closeRefundClaim(purchase.userId, stripePaymentId, outcome.refundId)
     const money = {
       refundAmount: outcome.refunded.amount,
       originalAmount: outcome.charged.amount,
