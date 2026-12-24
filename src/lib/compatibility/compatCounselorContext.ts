@@ -60,7 +60,7 @@ import {
   formatCoupleYearGlance,
   withCoupleNames,
 } from '@/lib/compatibility/couplePickedTimes'
-import { slowExactsIn } from '@/lib/destiny/skyScan'
+import { slowExactsIn, slowHardRunsIn } from '@/lib/destiny/skyScan'
 import { calendarGlanceMonths, formatSkyGlance, glanceMonths } from '@/lib/destiny/yearGlance'
 import {
   askedYearView,
@@ -451,20 +451,18 @@ export async function buildCompatCoupleYearGlance(input: CoupleTurnInput): Promi
   if (view === null) return ''
   const two = await coupleTurnMaterials(input, a, b)
   const lang: Lang = input.lang === 'ko' ? 'ko' : 'en'
-  const sky = (side: typeof two.skyA) =>
-    side ? slowExactsIn(side, calendarGlanceMonths(view, today), viewerTz) : []
+  const sky = (who: string, side: typeof two.skyA) => {
+    const months = calendarGlanceMonths(view, today)
+    return {
+      who,
+      hits: side ? slowExactsIn(side, months, viewerTz) : [],
+      runs: side ? slowHardRunsIn(side, months, viewerTz) : [],
+    }
+  }
   const text =
     two.a && two.b
       ? formatCoupleYearGlance(view, glanceMonths(view, today, viewerTz), two.a, two.b, lang)
-      : formatSkyGlance(
-          view,
-          today,
-          [
-            { who: '{A}', hits: sky(two.skyA) },
-            { who: '{B}', hits: sky(two.skyB) },
-          ],
-          lang
-        )
+      : formatSkyGlance(view, today, [sky('{A}', two.skyA), sky('{B}', two.skyB)], lang)
   const named = withCoupleNames(text, [input.names?.[0], input.names?.[1]], lang)
   return lang === 'ko' ? koStructuralLabels(named) : named
 }

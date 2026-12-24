@@ -527,3 +527,41 @@ export function slowExactsIn(
   }
   return out
 }
+
+/** 느린 행성(목성 빼고)이 본명 점과 힘든 각으로 닿아 있는 동안 — 그 사람의 시계로 적은 첫날과 마지막 날. */
+export interface HardRun {
+  body: string
+  aspect: AspectType
+  target: string
+  varies: boolean
+  from: string
+  through: string
+}
+/** 닿아 있다고 보는 거리(°) — 트랜짓 줄 · 느린 구간과 같다. */
+const RUN_ORB = 3
+
+/**
+ * 달 줄들이 덮는 구간에서 토성 · 천왕성 · 해왕성 · 명왕성이 본명 점과 결합 · 긴장 · 맞은편으로 닿아 있는 동안.
+ * 정확한 날만 보면 닿아 있는 채로 지나가는 달이 빈 달로 보인다. 구간은 SERIES_DAYS 일 이내여야 한다(열두 달).
+ * 처음부터 닿아 있거나 끝까지 닿아 있으면 구간의 첫날 · 마지막 날로 적는다.
+ */
+export function slowHardRunsIn(
+  side: NatalSkySide,
+  rows: ReadonlyArray<{ from: string; through: string }>,
+  timeZone: string
+): HardRun[] {
+  if (!rows.length) return []
+  const targets = keyTargets(side)
+  const [first, last] = [rows[0].from, rows[rows.length - 1].through]
+  const [t0, t1] = [first, addDaysYmd(last, 1)].map((d) => dayStartUtcMs(d, timeZone))
+  return SLOW_PLANETS.filter((body) => body !== 'Jupiter').flatMap((body) =>
+    findHardWindows(body, targets, t0, t1, RUN_ORB).map((w) => ({
+      body: w.body,
+      aspect: w.aspect,
+      target: w.target,
+      varies: w.varies,
+      from: w.startsIn ? first : ymdInTz(w.enterMs, timeZone),
+      through: w.open ? last : ymdInTz(w.leaveMs, timeZone),
+    }))
+  )
+}

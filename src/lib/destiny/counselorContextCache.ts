@@ -20,7 +20,7 @@ import { askedYearView, pickDetailMonths, pickDetailYears, type TimeText } from 
 import { buildMonthDays, monthLeftBy } from './monthDays'
 import { periodNatalOf } from './periodFacts'
 import { formatPickedDays, type MarkedDay } from './pickedTimes'
-import { slowExactsIn } from './skyScan'
+import { slowExactsIn, slowHardRunsIn } from './skyScan'
 import { calendarGlanceMonths, formatYearGlance, glanceMonths } from './yearGlance'
 import { sexUnknownLine } from './sexUnknown'
 import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
@@ -762,21 +762,15 @@ export async function buildCounselorYearGlance(
   const astro = sources.astro
     ? await collectAstroFacts({ ...person, timezone: person.timeZone }, at)
     : null
-  const hits =
-    astro &&
-    slowExactsIn(
-      {
-        chart: astro._chart,
-        placeUnreliable: astro.natal.placeUnreliable === true,
-        timeUnknown: person.birthTimeUnknown === true,
-      },
-      months,
-      person.timeZone
-    )
-  const text = formatYearGlance(
-    { view, today, timeZone: person.timeZone, birthDate: person.birthDate, natal, hits },
-    lang
-  )
+  const side = astro && {
+    chart: astro._chart,
+    placeUnreliable: astro.natal.placeUnreliable === true,
+    timeUnknown: person.birthTimeUnknown === true,
+  }
+  const { timeZone, birthDate } = person
+  const hits = side && slowExactsIn(side, months, timeZone)
+  const runs = side && !natal ? slowHardRunsIn(side, months, timeZone) : undefined
+  const text = formatYearGlance({ view, today, timeZone, birthDate, natal, hits, runs }, lang)
   return lang === 'ko' ? koStructuralLabels(text) : text
 }
 

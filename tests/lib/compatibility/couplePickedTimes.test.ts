@@ -14,6 +14,7 @@ import {
   scoreCoupleMonths,
   withCoupleNames,
 } from '@/lib/compatibility/couplePickedTimes'
+import { GLANCE_USE } from '@/lib/destiny/yearGlance'
 import type { LifeMap, LifeYear } from '@/lib/destiny/lifeMap'
 import type { LoveSign, PeriodNatal } from '@/lib/destiny/periodFacts'
 import { BRANCHES, STEMS } from '@/lib/saju/constants'
@@ -415,12 +416,14 @@ describe('the year at a glance for two', () => {
   it('one row for every month; take care only where the seats are hit, best only where nothing is', () => {
     const scored = scoreCoupleMonths(months, ANN, BEN)
     const hard = hardMonths(scored)
-    const [head, ...rows] = formatCoupleYearGlance(2027, months, ANN, BEN, 'en').split('\n')
+    const [head, use, ...rows] = formatCoupleYearGlance(2027, months, ANN, BEN, 'en').split('\n')
+    expect(use).toBe(GLANCE_USE.en)
     expect(head).toMatch(/THE YEAR AT A GLANCE \(2027, the two of them, one row per month\./)
     expect(rows).toHaveLength(months.length)
     rows.forEach((r, i) => {
       expect(r.startsWith(`- ${months[i].from}~`)).toBe(true)
       expect(/: take care/.test(r), r).toBe(hard.includes(scored[i]))
+      expect(r).not.toMatch(/in between|: $|: \./)
     })
     const best = bestMonths(scored).map((m) => m.from)
     for (const r of rows.filter((x) => x.includes('(the best)')))

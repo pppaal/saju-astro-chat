@@ -124,6 +124,60 @@ describeRealEphemeris('skyScan — exact and station instants (real ephemeris)',
       expect(sky.findStations(b, from, to, 'Asia/Seoul')).toEqual([])
   })
 
+  it('a hard contact runs from the first to the last day within 3°, and every exact day lies inside', async () => {
+    const { calculateNatalChart, toChart } =
+      await import('@/lib/astrology/foundation/astrologyService')
+    const natal = await calculateNatalChart({
+      year: 1987,
+      month: 2,
+      date: 26,
+      hour: 20,
+      minute: 10,
+      latitude: 37.5665,
+      longitude: 126.978,
+      timeZone: 'Asia/Seoul',
+    })
+    const side = { chart: toChart(natal), placeUnreliable: false, timeUnknown: false }
+    const year = [{ from: '2027-01-01', through: '2027-12-31' }]
+    const runs = sky.slowHardRunsIn(side, year, 'Asia/Seoul')
+    expect(runs.map((r) => r.body)).toContain('Saturn')
+    expect(runs.every((r) => r.body !== 'Jupiter')).toBe(true)
+    // 이름의 각이 아니라 하늘에서 다시 잰다: 구간의 날마다 3° 안, 구간 밖의 앞뒤 이틀은 3° 밖.
+    const lonOf = new Map(sky.keyTargets(side).map((t) => [t.name, t.lon]))
+    const ANGLE = { conjunction: 0, square: 90, opposition: 180 } as Record<string, number>
+    for (const r of runs) {
+      const gap = (ymd: string) => {
+        const noon = dayStartUtcMs(ymd, 'Asia/Seoul') + 12 * HOUR
+        const away = Math.abs(
+          sky.signedArc(sky.bodyAt(r.body, sky.msToJd(noon))!.lon, lonOf.get(r.target)!)
+        )
+        return Math.abs(away - ANGLE[r.aspect])
+      }
+      const name = `${r.body} ${r.aspect} ${r.target}`
+      for (let d = addDaysYmd(r.from, 1); d < r.through; d = addDaysYmd(d, 1))
+        expect(gap(d), `${name} ${d}`).toBeLessThanOrEqual(3)
+      if (r.from > year[0].from) expect(gap(addDaysYmd(r.from, -2)), name).toBeGreaterThan(3)
+      if (r.through < year[0].through)
+        expect(gap(addDaysYmd(r.through, 2)), name).toBeGreaterThan(3)
+    }
+    const hard = sky
+      .slowExactsIn(side, year, 'Asia/Seoul')
+      .filter((h) => h.body !== 'Jupiter' && h.aspect in ANGLE)
+    expect(hard.length).toBeGreaterThan(0)
+    for (const h of hard)
+      expect(
+        runs.filter(
+          (r) =>
+            r.body === h.body &&
+            r.aspect === h.aspect &&
+            r.target === h.target &&
+            r.from <= h.ymd &&
+            h.ymd <= r.through
+        ),
+        `${h.body} ${h.aspect} ${h.target} ${h.ymd}`
+      ).toHaveLength(1)
+  })
+
   it('is deterministic (memoized series give the same hits)', () => {
     const jupiter = sky.bodyAt('Jupiter', birthJd)!
     const from = dayStartUtcMs('2026-12-07', 'Asia/Seoul')

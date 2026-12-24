@@ -46,6 +46,7 @@ import { explainOnce } from '@/lib/destiny/pickedWords'
 import { addDaysYmd } from '@/lib/destiny/fullDate'
 import {
   GLANCE_LEVEL,
+  GLANCE_NONE,
   GLANCE_LOW,
   GLANCE_TOP,
   GLANCE_TOP_MAX,
@@ -786,7 +787,7 @@ export function formatCouplePickedTimes(
 
 /**
  * 한 해를 통째로 묻는 질문에 달마다 한 줄 — 셈은 위의 달과 같다. 연인으로 읽는 두 어른에게만 부른다.
- * 좋음 = 어느 배우자 자리에도 걸림이 없고 좋은 표시가 있는 달, 조심 = hardMonths, 나머지는 보통.
+ * 좋음 = 어느 배우자 자리에도 걸림이 없고 좋은 표시가 있는 달, 조심 = hardMonths, 나머지는 말을 붙이지 않는다.
  */
 export function formatCoupleYearGlance(
   view: YearView,
@@ -829,11 +830,13 @@ export function formatCoupleYearGlance(
       ...(level === 'hard' ? care : [...good, ...(good.length ? but(care, lang) : care)]),
       ...(m.a.isVoid && m.b.isVoid ? [VOID[lang]] : []),
     ].join(' · ')
-    return `- ${m.from}~${m.through}: ${GLANCE_LEVEL[level][lang]}${mark ? ` (${mark[lang]})` : ''}${said ? `. ${said}` : ''}`
+    const marked =
+      level === 'even' ? '' : `${GLANCE_LEVEL[level][lang]}${mark ? ` (${mark[lang]})` : ''}`
+    return `- ${m.from}~${m.through}: ${[marked, said].filter(Boolean).join('. ') || GLANCE_NONE[lang]}`
   })
   const head = ko
-    ? `${viewName(view, lang)}, 둘 사이를 달마다 한 줄. 좋음 = 좋은 표시가 있고 두 배우자 자리에 걸림이 없음, 조심 = 한 자리에라도 충이 있거나 두 자리 모두 약하게 부딪힘, 보통 = 그 사이. 그러기 쉬운 때이지 정해진 일이 아님`
-    : `${viewName(view, lang)}, the two of them, one row per month. good = good signs and nothing against either partner seat, take care = a clash on one of them or a light one on both, in between = neither. Likelier times, not fixed events`
+    ? `${viewName(view, lang)}, 둘 사이를 달마다 한 줄. 좋음 = 좋은 표시가 있고 두 배우자 자리에 걸림이 없음, 조심 = 한 자리에라도 충이 있거나 두 자리 모두 약하게 부딪힘, 말이 없으면 어느 쪽도 아님. 그러기 쉬운 때이지 정해진 일이 아님`
+    : `${viewName(view, lang)}, the two of them, one row per month. good = good signs and nothing against either partner seat, take care = a clash on one of them or a light one on both, no word = neither. Likelier times, not fixed events`
   return [glanceTitle(lang, head), ...lines].join('\n')
 }
 
