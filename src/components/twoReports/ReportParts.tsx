@@ -21,7 +21,7 @@ function Line({ children }: { children: string }) {
   )
 }
 
-/** The person, work, you, the hard stretch, someone from before: the same form for all. */
+/** The person, work, money, you, the heavy weeks, someone from before: the same form for all. */
 export function ReportParts({
   parts,
   locale,
@@ -29,7 +29,7 @@ export function ReportParts({
   parts: readonly InLanguage<ReportPart>[]
   locale: SiteLocale
 }) {
-  return parts.map(({ id, label, headline, art, lines, facts, say, question, why }) => (
+  return parts.map(({ id, label, headline, art, lines, facts, say, why }) => (
     <Part key={id} label={label} title={headline} art={art}>
       {lines.map((line) => (
         <Line key={line}>{line}</Line>
@@ -45,7 +45,6 @@ export function ReportParts({
         </dl>
       )}
       {say && <Say>{say}</Say>}
-      {question && <p className={css.question}>{question}</p>}
       {why && <WhyFold why={why} locale={locale} />}
     </Part>
   ))

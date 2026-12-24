@@ -50,7 +50,7 @@ export function yearReportLandingCopy(
     free: [
       L('얼굴 그림(태어난 시간이 있을 때)', 'The face, if you know your birth time'),
       L('눈여겨볼 달', 'The month to look'),
-      L('왜 그런지, 쉬운 말로', 'Why, in everyday words'),
+      L('어떤 해인지: 사랑, 일, 돈', 'What kind of year it is: love, work and money'),
     ],
     fullTitle: L(`${year} 리포트 전체`, `The whole ${year} report`),
     full: [
@@ -75,12 +75,10 @@ export function yearFreeWords(lang: Lang, year: number) {
     seeDates: L('정확한 날짜 받기', 'Get the exact dates'),
     openOwn: L(`내 ${year} 리포트 열기`, `Open your ${year} report`),
     haveOwn: L('이 생일의 리포트가 이미 있어요.', 'You already have the report for this birthday.'),
-    toWith: L('만나는 사람이 있어요? 둘의 글 보기', 'With someone? See that version'),
-    toSingle: L('혼자예요? 만날 사람 보기', 'Single? See who to meet'),
     askFriend: L('친구에게 물어보기: 이 사람 누구야?', 'Ask a friend: who is this?'),
     askFriendWho: L('친구에게 물어보기: 누구 소개해 줄래?', 'Ask a friend: who should I meet?'),
-    oneLine: L('리포트에 있는 한 줄, 나에 대해서:', 'One line from your report, about you:'),
-    opensWith: L('리포트는 이렇게 시작해요:', 'Your report opens with this:'),
+    sampleLabel: L('리포트에서 그대로', 'Straight from your report'),
+    sampleTitle: L('열두 달 가운데 한 달이에요.', 'One of your twelve months.'),
     getAll: L(`나의 ${year} 리포트 전체 받기`, `Get your whole ${year} report`),
     working: L('리포트를 만드는 중…', 'Making your report…'),
     saved: L(`계정에 보관된 ${year} 리포트 보기`, `See the ${year} reports saved to your account`),
@@ -92,8 +90,9 @@ const PART_WORDS: Record<PartId, { en: string; ko: string }> = {
   person: { en: 'the person', ko: '그 사람' },
   together: { en: 'the two of you', ko: '둘 사이' },
   work: { en: 'work', ko: '일' },
+  money: { en: 'money', ko: '돈' },
   you: { en: 'one habit of yours', ko: '내 습관 하나' },
-  hard: { en: 'the hard weeks', ko: '힘든 몇 주' },
+  hard: { en: 'the heavy weeks', ko: '힘든 주' },
   before: { en: 'someone from before', ko: '예전 사람' },
 }
 

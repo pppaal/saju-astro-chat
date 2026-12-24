@@ -5,40 +5,32 @@ import css from './report.module.css'
 
 type Words = InLanguage<QuestionWords>
 
-/** The one question before the report. No answer is an answer too: nothing waits for it. */
+/** The one question: the first screen changes with the answer. No answer is an answer too, nothing waits for it. */
 export function AskWho({
   words,
-  answer,
-  opensWith,
+  shown,
   onAnswer,
 }: {
   words: Words
-  answer: Answer | null
-  /** How the version starts that the first screen did not show. Read out when it appears. */
-  opensWith: string | null
+  /** The version on the screen, answered or not. */
+  shown: 'single' | 'with'
   onAnswer: (answer: Answer) => void
 }) {
   return (
     <fieldset className={css.ask}>
-      <legend>
-        <h2>{words.title}</h2>
-      </legend>
-      {(['single', 'with', 'unsaid'] as const).map((id) => (
+      <legend>{words.title}</legend>
+      {(['single', 'with'] as const).map((id) => (
         <label key={id}>
           <input
             type="radio"
             name="report-for"
             value={id}
-            checked={answer === id}
+            checked={shown === id}
             onChange={() => onAnswer(id)}
           />
           <span>{words[id]}</span>
         </label>
       ))}
-      <p className={css.askNote} aria-live="polite">
-        {words.note}
-        {opensWith && <strong>{opensWith}</strong>}
-      </p>
     </fieldset>
   )
 }

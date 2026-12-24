@@ -1,24 +1,25 @@
 import type { ReactNode, Ref } from 'react'
 import type { SiteLocale } from '@/components/site/links'
 import type { InLanguage } from '@/lib/destiny/twoReports/inLanguage'
-import type { ReportTop as TopData, YearFree } from '@/lib/destiny/twoReports/types'
+import type { ReportTop as TopData } from '@/lib/destiny/twoReports/types'
 import { Drawing } from './Drawing'
 import css from './report.module.css'
 import { REPORT_WORDS } from './words'
 import { Fold } from './Why'
 
 export interface ReportTopProps {
-  top: InLanguage<Pick<TopData & YearFree, 'label' | 'headline' | 'sentence' | 'why' | 'art'>> & {
-    /** Only the bought report has it. */
-    also?: string | null
-  }
+  top: InLanguage<Pick<TopData, 'label' | 'headline' | 'sentence' | 'why' | 'art'>>
   locale: SiteLocale
   /** Why there is no face in the drawing. */
   artNote?: string | null
   /** The one main button. */
   button?: ReactNode
   /** Under the button. */
-  promise: string
+  promise?: string
+  /** The bought report: the drawing is lower, so that the scene of the day starts on the first screen. */
+  low?: boolean
+  /** Between the drawing and the headline. */
+  before?: ReactNode
   /** For the focus after a switch of versions. */
   headlineRef?: Ref<HTMLHeadingElement>
 }
@@ -27,12 +28,22 @@ export interface ReportTopProps {
 const LONG: Record<SiteLocale, number> = { en: 46, ko: 26 }
 
 /** Screen 1: who, one sentence, why, one button. The free page and the paid report open with it. */
-export function ReportTop({ top, locale, artNote, button, promise, headlineRef }: ReportTopProps) {
+export function ReportTop({
+  top,
+  locale,
+  artNote,
+  button,
+  promise,
+  low,
+  before,
+  headlineRef,
+}: ReportTopProps) {
   const w = REPORT_WORDS[locale]
   return (
-    <div className={css.top} data-more={top.also ? '' : undefined}>
+    <div className={css.top} data-low={low || undefined}>
       <Drawing art={top.art} />
       <div className={css.opening}>
+        {before}
         <p className={css.label}>{top.label}</p>
         <h1
           ref={headlineRef}
@@ -41,8 +52,7 @@ export function ReportTop({ top, locale, artNote, button, promise, headlineRef }
         >
           {top.headline}
         </h1>
-        <p className={css.lead}>{top.sentence}</p>
-        {top.also && <p className={css.also}>{top.also}</p>}
+        {top.sentence && <p className={css.lead}>{top.sentence}</p>}
         <p className={css.reason}>
           <strong>{w.why}</strong> {top.why.plain}
         </p>
@@ -51,7 +61,7 @@ export function ReportTop({ top, locale, artNote, button, promise, headlineRef }
             {button}
           </div>
         )}
-        <p className={css.promise}>{promise}</p>
+        {promise && <p className={css.promise}>{promise}</p>}
         {artNote && <p className={css.reason}>{artNote}</p>}
         {top.why.exact !== top.why.plain && (
           <Fold title={w.exact}>

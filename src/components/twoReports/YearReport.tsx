@@ -14,8 +14,10 @@ import { HowSure, ReportParts } from './ReportParts'
 import { ReportTop } from './ReportTop'
 import { SceneScreen } from './SceneScreen'
 import { ShareFace } from './ShareFace'
+import { WARM } from './warm'
 import { REPORT_WORDS } from './words'
 import { YearGrid } from './YearGrid'
+import { YearInShort } from './YearInShort'
 
 export interface YearReportProps {
   report: InLanguage<YearlyReport>
@@ -34,7 +36,7 @@ export function YearReport({ report, reportId, answer, opens, locale }: YearRepo
   const headline = useRef<HTMLHeadingElement>(null)
   const version = report.versions[shown] ?? Object.values(report.versions)[0]
   if (!version) return null
-  const { top, share, scene, months, parts, sure, calendar } = version
+  const { top, share, scene, year, months, parts, sure, calendar } = version
 
   const turnTo = (to: VersionId) => {
     document.cookie = rememberVersion(reportId, to)
@@ -56,7 +58,7 @@ export function YearReport({ report, reportId, answer, opens, locale }: YearRepo
   }
 
   return (
-    <article className={css.report} data-print-area="">
+    <article className={css.report} style={WARM} data-print-area="">
       <ReportTop
         top={top}
         locale={locale}
@@ -70,11 +72,12 @@ export function YearReport({ report, reportId, answer, opens, locale }: YearRepo
             </ShareFace>
           )
         }
-        promise={top.promise}
+        low
       />
       {report.timeEdge && <p className={css.edgeNote}>{report.timeEdge}</p>}
       {answer === 'unsaid' && other}
       {scene && <SceneScreen scene={scene} locale={locale} />}
+      <YearInShort year={year} locale={locale} />
       <MonthPath
         months={months}
         locale={locale}
@@ -94,7 +97,7 @@ export function YearReport({ report, reportId, answer, opens, locale }: YearRepo
       <YearGrid page={calendar} year={report.year} locale={locale} />
       <div className={css.end} data-print-hide="">
         {answer !== 'unsaid' && other}
-        <p className={css.promise}>{w.promise}</p>
+        <p className={css.promise}>{top.promise}</p>
         <Button kind="second" onClick={print}>
           {w.print}
         </Button>

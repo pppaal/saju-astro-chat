@@ -2,21 +2,26 @@
 
 /**
  * /2027 with TWO_REPORTS on: the free part of the new yearly report, and what it leads to.
- *   Screen 1: the drawing, one sentence, the month and why. The exact day is what is sold. When the birth
- *   time or the city is missing there is no face, and the page asks for it here.
- *   Screen 2: one question before the purchase (single, with someone, rather not say). Nobody has to
- *   answer: the button works without it.
+ *   Screen 1: the drawing, one question (single or with someone), one sentence, the month and why. The
+ *   exact day is what is sold. Nobody has to answer the question. When the birth time or the city is
+ *   missing there is no face, and the page asks for it here.
+ *   Screen 2: what kind of year it is, with a line for love, work and money, and one month of the twelve
+ *   as it stands in the report.
  *   Then the same purchase card as before (UnlockYearReport): sign-in, price window and money steps are
  *   its own. The answer only decides which version opens first; both are in the report.
  */
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Button, ButtonLink } from '@/components/site/Button'
+import { ButtonLink } from '@/components/site/Button'
 import { AskMissing, AskWho } from '@/components/twoReports/AskWho'
+import { MonthFold } from '@/components/twoReports/MonthPath'
+import { Part } from '@/components/twoReports/Part'
 import css from '@/components/twoReports/report.module.css'
 import { ReportTop } from '@/components/twoReports/ReportTop'
 import { ShareFace } from '@/components/twoReports/ShareFace'
+import { WARM } from '@/components/twoReports/warm'
+import { YearInShort } from '@/components/twoReports/YearInShort'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import type { InLanguage } from '@/lib/destiny/twoReports/inLanguage'
 import type { Answer, QuestionWords } from '@/lib/destiny/twoReports/types'
@@ -92,11 +97,20 @@ export default function FreeYear({
         : question.city
 
   return (
-    <div className={css.free} data-testid="year-free">
+    <div className={css.free} style={WARM} data-testid="year-free">
       <ReportTop
         top={shown}
         locale={lang}
         promise={shown.promise}
+        before={
+          adult && free.single && free.with ? (
+            <AskWho
+              words={question}
+              shown={shown.version === 'with' ? 'with' : 'single'}
+              onAnswer={say}
+            />
+          ) : undefined
+        }
         button={
           owned.reportId ? (
             <ButtonLink wide href={`/year-report/${owned.reportId}`}>
@@ -112,40 +126,26 @@ export default function FreeYear({
       {missing && (
         <AskMissing words={missing} onAdd={change.open} onSkip={() => setKnowsNot(true)} />
       )}
-      {adult && (
+      {shown.share && (
         <div className={css.fromFree}>
-          {shown.share && (
-            <ShareFace share={shown.share} kind="quiet" locale={lang}>
-              {shown.art.kind === 'face' ? w.askFriend : w.askFriendWho}
-            </ShareFace>
-          )}
-          {!owned.reportId && free.with && (
-            <Button kind="quiet" onClick={() => say(shown.version === 'with' ? 'single' : 'with')}>
-              {shown.version === 'with' ? w.toSingle : w.toWith}
-            </Button>
-          )}
+          <ShareFace share={shown.share} kind="quiet" locale={lang}>
+            {shown.art.kind === 'face' ? w.askFriend : w.askFriendWho}
+          </ShareFace>
         </div>
+      )}
+      <YearInShort year={shown.year} locale={lang} />
+      {shown.sample && !owned.reportId && (
+        <Part label={w.sampleLabel} title={w.sampleTitle}>
+          <div className={css.months}>
+            <MonthFold row={shown.sample} locale={lang} open />
+          </div>
+        </Part>
       )}
 
       {owned.reportId ? (
         <p className={css.reason}>{w.haveOwn}</p>
       ) : (
         <section id={TO_BUY} className={css.unlock}>
-          <p className={css.oneLine}>
-            <span>{w.oneLine}</span> {shown.habit}
-          </p>
-          {adult && (
-            <div>
-              <AskWho
-                words={question}
-                answer={answer}
-                opensWith={
-                  answer === 'with' && free.with ? `${w.opensWith} ${free.with.headline}` : null
-                }
-                onAnswer={say}
-              />
-            </div>
-          )}
           <div className={styles.root} data-card="">
             <UnlockYearReport
               lang={lang}

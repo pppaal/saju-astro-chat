@@ -1,5 +1,6 @@
 /* The new reports. One idea per screen, one main button, letters of 16 px and more. Colours, sizes and
-   gaps come from site/tokens.css; the yellow behind a drawing comes with the drawing. */
+   gaps come from site/tokens.css; the yellow of the drawings and of the good weeks comes with the drawings
+   (warm.ts). */
 
 .report,
 .free {
@@ -52,14 +53,14 @@
   isolation: isolate;
 }
 
-/* One line more under it: the button must stay in sight. */
-.top[data-more] > .drawing {
-  height: clamp(11rem, 33svh, 20rem);
+/* In the bought report the scene of the day starts on the first screen. */
+.top[data-low] > .drawing {
+  height: clamp(10rem, 27svh, 16rem);
 }
 
 /* Over a part further down: a strip as wide as the text. */
 .drawing[data-small] {
-  height: 11rem;
+  height: 10rem;
   max-height: none;
   margin: 0 0 var(--site-gap-4);
   aspect-ratio: auto;
@@ -121,15 +122,6 @@
   font-size: var(--site-text-lead);
   line-height: 1.4;
   text-wrap: pretty;
-}
-
-.also {
-  max-width: 34rem;
-  margin-top: var(--site-gap-3) !important;
-  color: var(--site-ink);
-  font-weight: 600;
-  line-height: 1.4;
-  text-wrap: balance;
 }
 
 .opening > .reason {
@@ -248,7 +240,7 @@
 
 .part {
   max-width: var(--site-width-text);
-  margin-top: var(--site-gap-8);
+  margin-top: var(--site-gap-7);
 }
 
 /* It belongs to the part above. */
@@ -308,12 +300,6 @@
   text-wrap: pretty;
 }
 
-.question {
-  padding-left: var(--site-gap-4);
-  border-left: 2px solid var(--site-seal);
-  color: var(--site-ink);
-}
-
 /* ---------- Rows: other days, facts ---------- */
 
 .days {
@@ -333,8 +319,10 @@
   font: 500 var(--site-text-h3) / 1.2 var(--site-serif);
 }
 
+/* Two stretches stand under each other. */
 .days dd {
   line-height: 1.4;
+  white-space: pre-line;
 }
 
 .days[data-wide] dt {
@@ -398,7 +386,8 @@
 }
 
 .months i[data-tone='ask'] {
-  background: var(--site-ink);
+  background: var(--warm);
+  color: var(--site-ink);
 }
 
 /* Waiting is a broken line. The one date to keep in a slow month is a whole one. */
@@ -493,6 +482,16 @@
   color: var(--site-ink-2);
 }
 
+/* No big requests: the same look as a month of waiting, because it is the same line in the list. */
+:is(.year, .key) [data-in~='wait'] {
+  border-block: 1.5px dashed var(--site-ink);
+}
+
+.year [data-in~='wait']:not([data-tone]) {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
 /* Something new starts: a red line under the number. */
 :is(.year, .key) [data-in~='turn'] {
   border-bottom: 3px solid var(--site-seal);
@@ -519,8 +518,7 @@
 }
 
 .year span[data-tone='ask'] {
-  background: var(--site-ink);
-  color: var(--site-sheet);
+  background: var(--warm);
 }
 
 .year span[data-tone='wait'] {
@@ -564,7 +562,7 @@
 }
 
 .key i[data-tone='ask'] {
-  background: var(--site-ink);
+  background: var(--warm);
 }
 
 .key i:is([data-tone='wait'], [data-tone='slow']) {
@@ -659,25 +657,6 @@
   scroll-margin-top: var(--site-gap-5);
 }
 
-/* One real line, before the question and the price. */
-.oneLine {
-  max-width: var(--site-width-text);
-  padding: var(--site-gap-4) var(--site-gap-5);
-  border: var(--site-line);
-  border-radius: var(--site-corner);
-  background: var(--site-sheet);
-  color: var(--site-ink);
-  font: 500 var(--site-text-h3) / 1.3 var(--site-serif);
-  text-wrap: pretty;
-}
-
-.oneLine > span {
-  display: block;
-  margin-bottom: var(--site-gap-1);
-  color: var(--site-seal-deep);
-  font: 600 var(--site-text-small) / 1.35 var(--site-sans);
-}
-
 .unlock > div {
   display: grid;
   align-content: start;
@@ -689,80 +668,59 @@
   margin-top: 0;
 }
 
+/* A small switch between the drawing and the headline. */
 .ask {
-  display: grid;
-  gap: var(--site-gap-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
   min-width: 0;
-  margin: 0;
+  margin: 0 0 var(--site-gap-4);
   padding: 0;
   border: 0;
 }
 
-.ask h2 {
-  margin-bottom: var(--site-gap-4);
-  color: var(--site-ink);
-  font: 500 var(--site-text-h2) / 1.12 var(--site-serif);
-  letter-spacing: -0.015em;
-  text-wrap: balance;
+.ask > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-/* A ring that fills. It must not look like the button below, so it stays a light sheet. */
 .ask > label {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
   align-items: center;
-  gap: var(--site-gap-3);
-  min-height: 52px;
-  padding: var(--site-gap-3) var(--site-gap-4);
-  border: var(--site-line);
-  border-radius: var(--site-corner);
-  background: var(--site-sheet);
-  color: var(--site-ink);
-  font-size: var(--site-text-body);
-  line-height: 1.35;
+  justify-content: center;
+  min-height: 44px;
+  padding: var(--site-gap-2) var(--site-gap-3);
+  border-bottom: 2px solid var(--site-paper-deep);
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.3;
+  text-align: center;
   cursor: pointer;
 }
 
 .ask input {
-  appearance: none;
-  width: 22px;
-  height: 22px;
+  position: absolute;
+  inset: 0;
   margin: 0;
-  border: 2px solid var(--site-ink);
-  border-radius: 50%;
-  background: var(--site-paper);
+  opacity: 0;
   cursor: inherit;
 }
 
-.ask input:checked {
-  border: 7px solid var(--site-seal);
-}
-
 .ask > label:has(:checked) {
-  border-width: 2.5px;
-  padding: calc(var(--site-gap-3) - 1px) calc(var(--site-gap-4) - 1px);
+  border-bottom-color: var(--site-seal);
+  color: var(--site-ink);
   font-weight: 600;
 }
 
 .ask > label:has(:focus-visible) {
   outline: 3px solid var(--site-seal);
-  outline-offset: 3px;
-}
-
-.ask input:focus-visible {
-  outline: none;
-}
-
-.askNote {
-  color: var(--site-ink-3);
-  line-height: 1.45;
-}
-
-.askNote > strong {
-  display: block;
-  margin-top: var(--site-gap-3);
-  color: var(--site-ink);
-  font-weight: 600;
+  outline-offset: -3px;
 }
 
 .missing {
@@ -813,7 +771,7 @@
   }
 
   .top > .drawing,
-  .top[data-more] > .drawing {
+  .top[data-low] > .drawing {
     order: 1;
     height: auto;
     max-height: clamp(15rem, 64svh, 28rem);
@@ -832,20 +790,6 @@
   }
 }
 
-/* The question stands beside what is bought. */
-@media (min-width: 900px) {
-  .unlock {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: var(--site-gap-7);
-  }
-
-  .unlock > .oneLine,
-  .unlock > .oneLine + :last-child {
-    grid-column: 1 / -1;
-    max-width: var(--site-width-text);
-  }
-}
-
 /* A phone on its side: the drawing stands beside the words, and the button is still on the screen. */
 @media (min-width: 560px) and (max-height: 480px) {
   .top {
@@ -855,7 +799,7 @@
   }
 
   .top > .drawing,
-  .top[data-more] > .drawing {
+  .top[data-low] > .drawing {
     order: 1;
     height: 15rem;
     margin-inline: 0;
@@ -876,9 +820,9 @@
     margin-top: var(--site-gap-6);
   }
 
-  /* globals.css prints every letter dark: on a dark or a red day it would be lost. */
-  .months i:is([data-tone='ask'], [data-tone='meet']),
-  .year span:is([data-tone='ask'], [data-tone='meet']) {
+  /* globals.css prints every letter dark: on a red day it would be lost. */
+  .months i[data-tone='meet'],
+  .year span[data-tone='meet'] {
     color: var(--site-sheet) !important;
     -webkit-text-fill-color: var(--site-sheet) !important;
   }

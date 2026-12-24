@@ -68,17 +68,22 @@ export function YearGrid({
 }) {
   const when = (from: string, to: string | null) =>
     inLanguage(to && to !== from ? dateWords.range({ from, to }) : dateWords.plain(from), locale)
-  // One line for each name, the days with something to do first.
-  const key = new Map<string, { look: Record<string, string>; when: string[] }>()
-  const add = (title: string, look: Record<string, string>, words: string) => {
-    const row = key.get(title) ?? { look, when: [] }
-    row.when.push(words)
+  // One line for each name, the days with something to do first, and the dates of a line in their order.
+  const key = new Map<string, { look: Record<string, string>; when: Map<string, string> }>()
+  const add = (title: string, look: Record<string, string>, from: string, words: string) => {
+    const row = key.get(title) ?? { look, when: new Map<string, string>() }
+    row.when.set(from, words)
     key.set(title, row)
   }
   for (const { title, tone, date, to } of page.days)
-    add(title, { 'data-tone': tone }, when(date, to))
+    add(title, { 'data-tone': tone }, date, when(date, to))
   for (const { title, tone, from, to } of page.marks)
-    add(title, { 'data-in': tone }, when(from, to))
+    add(title, { 'data-in': tone }, from, when(from, to))
+  const inOrder = (dates: ReadonlyMap<string, string>) =>
+    [...dates.keys()]
+      .sort()
+      .map((from) => dates.get(from))
+      .join(locale === 'ko' ? ', ' : '; ')
   return (
     <Part title={page.title} lead={page.lead}>
       <ul className={css.key}>
@@ -86,7 +91,7 @@ export function YearGrid({
           <li key={title}>
             <i {...row.look} aria-hidden="true" data-print-keep="" />
             <span>
-              <strong>{title}</strong> {row.when.join(locale === 'ko' ? ', ' : '; ')}
+              <strong>{title}</strong> {inOrder(row.when)}
             </span>
           </li>
         ))}
