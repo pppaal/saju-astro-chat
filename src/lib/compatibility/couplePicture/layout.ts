@@ -28,6 +28,8 @@ export type Measure = (text: string, font: PictureFont, size: number, weight: nu
 
 export type Drawn =
   | { what: 'box'; x: number; y: number; width: number; height: number; colour: string }
+  /** A dashed line around something. */
+  | { what: 'frame'; x: number; y: number; width: number; height: number; colour: string }
   | { what: 'art'; picture: DayPicture; x: number; y: number; size: number }
   | {
       what: 'text'

@@ -1,8 +1,9 @@
 /**
- * The picture under the argument: what one of the two says, what the other one hears, each on the
- * full colour of that person's day. Never a name, a date or a digit on it, so anybody can post it.
+ * The picture under the argument: what one of the two says on the full colour of that person's day,
+ * and what the other one hears in a dashed frame on paper, as on the page. It ends with a question
+ * to everybody who sees it. Never a name, a date or a digit on it, so anybody can post it.
  */
-import { INK, PAPER, SIZE } from '@/lib/social/cardDesign/ink/tokens'
+import { INK, PAPER, SEAL, SIZE } from '@/lib/social/cardDesign/ink/tokens'
 import type { DayPicture } from '../coupleReport/types'
 import { DAY_FIELDS } from './fields'
 import {
@@ -22,6 +23,8 @@ export interface ArgumentPictureText {
   hears: string
   /** Of the one who speaks, then of the one who listens. */
   pictures: readonly [DayPicture, DayPicture]
+  /** "Which one are you?" */
+  question: string
   /** "Read from two birthdays" */
   from: string
   /** "destinypal.com" */
@@ -33,23 +36,29 @@ interface Frame {
   height: number
   /** Where the words of the upper field may begin. */
   top: number
-  /** Where the second colour begins. */
+  /** Where the colour ends and the paper begins. */
   middle: number
-  /** Between these two lines: the paper with our address. */
-  strip: readonly [number, number]
+  /** Below it: the question and our address. */
+  end: number
 }
 
-/** Nothing but colour under the header (first 250 px) and the reply bar (last 340 px) of a story. */
+/** No words under the header (first 250 px) and the reply bar (last 340 px) of a story. */
 const FRAMES: Record<PictureFormat, Frame> = {
-  story: { ...SIZE.story, top: 250, middle: 842, strip: [1434, 1580] },
-  post: { ...SIZE.feed, top: 0, middle: 594, strip: [1188, SIZE.feed.height + 4] },
+  story: { ...SIZE.story, top: 250, middle: 832, end: 1414 },
+  post: { ...SIZE.feed, top: 0, middle: 588, end: 1176 },
 }
 
 const SIDE = 84
 const LABEL = { size: 50, top: 108 }
 const QUOTE = { sizes: [140, 132, 124, 116, 108, 100, 92, 84, 76, 68], height: 1.06, gap: 24 }
-/** In the lower right corner of its field. */
-const ART = { size: 216, side: 60, bottom: 30 }
+/** Each half has its drawing in the lower right corner. The paper has it as a small tile. */
+const ART = [
+  { size: 216, side: 60, bottom: 30 },
+  { size: 168, side: 76, bottom: 40 },
+] as const
+/** Around what is heard, measured from the edges of its half. */
+const FRAME = { side: 44, top: 32, bottom: 8 }
+const LOWEST = [40, 48] as const
 
 /** The lines of one sentence, the first one under its label. */
 const linesAt = (text: string, size: number, measure: Measure, width: number) =>
@@ -58,19 +67,22 @@ const linesAt = (text: string, size: number, measure: Measure, width: number) =>
 /** True when the sentence stands clear of the drawing and of the next field. */
 function fits(
   lines: string[],
+  half: 0 | 1,
   size: number,
   room: number,
   wide: (line: string) => number,
   width: number
 ) {
+  const art = ART[half]
   const first = LABEL.top + QUOTE.gap
-  const artTop = room - ART.bottom - ART.size
-  const artLeft = width - ART.side - ART.size
+  const artTop = room - art.bottom - art.size
+  const artLeft = width - art.side - art.size
   return lines.every((line, i) => {
     const bottom = first + (i + 1) * size * QUOTE.height + size * 0.24
     const right = SIDE + wide(line)
     return (
-      right <= width - SIDE && (bottom <= artTop || (bottom <= room - 40 && right <= artLeft - 20))
+      right <= width - SIDE &&
+      (bottom <= artTop || (bottom <= room - LOWEST[half] && right <= artLeft - 20))
     )
   })
 }
@@ -80,15 +92,16 @@ export function layoutArgument(
   text: ArgumentPictureText,
   measure: Measure
 ): PictureLayout {
-  const { width, height, top, middle, strip } = FRAMES[format]
+  const { width, height, top, middle, end } = FRAMES[format]
   const room = middle - top
-  const quotes = [text.says, text.hears]
+  const quotes = [text.says, text.hears] as const
   // One size for both: nobody is louder.
   const size =
     QUOTE.sizes.find((tried) =>
-      quotes.every((quote) =>
+      ([0, 1] as const).every((half) =>
         fits(
-          linesAt(quote, tried, measure, width),
+          linesAt(quotes[half], tried, measure, width),
+          half,
           tried,
           room,
           (line) => measure(line, 'serif', tried, 500),
@@ -97,37 +110,46 @@ export function layoutArgument(
       )
     ) ?? QUOTE.sizes[QUOTE.sizes.length - 1]
 
-  const drawn: Drawn[] = []
-  text.pictures.forEach((picture, i) => {
-    const { field, pen } = DAY_FIELDS[picture]
-    const start = i === 0 ? top : middle
-    const words = { what: 'text', x: SIDE, colour: pen, align: 'left' } as const
+  const drawn: Drawn[] = [
+    { what: 'box', x: 0, y: 0, width, height, colour: PAPER },
+    { what: 'box', x: 0, y: 0, width, height: middle, colour: DAY_FIELDS[text.pictures[0]].field },
+    {
+      what: 'frame',
+      x: FRAME.side,
+      y: middle + FRAME.top,
+      width: width - 2 * FRAME.side,
+      height: room - FRAME.top - FRAME.bottom,
+      colour: INK,
+    },
+  ]
+  for (const half of [0, 1] as const) {
+    const { field, pen } = DAY_FIELDS[text.pictures[half]]
+    const start = half === 0 ? top : middle
+    const art = ART[half]
+    const place = {
+      x: width - art.side - art.size,
+      y: start + room - art.bottom - art.size,
+    }
+    const words = {
+      what: 'text',
+      x: SIDE,
+      colour: half === 0 ? pen : INK,
+      align: 'left',
+    } as const
     drawn.push(
-      {
-        what: 'box',
-        x: 0,
-        y: i === 0 ? 0 : middle,
-        width,
-        height: height - (i === 0 ? 0 : middle),
-        colour: field,
-      },
-      {
-        what: 'art',
-        picture,
-        x: width - ART.side - ART.size,
-        y: start + room - ART.bottom - ART.size,
-        size: ART.size,
-      },
+      // The drawings have the pen of their own colour, so on paper they bring it with them.
+      { what: 'box', ...place, width: art.size, height: art.size, colour: field },
+      { what: 'art', picture: text.pictures[half], ...place, size: art.size },
       {
         ...words,
-        text: i === 0 ? text.saying : text.hearing,
+        text: half === 0 ? text.saying : text.hearing,
         font: 'sans',
         size: LABEL.size,
         weight: 600,
         y: start + LABEL.top,
       }
     )
-    linesAt(quotes[i], size, measure, width).forEach((line, at) =>
+    linesAt(quotes[half], size, measure, width).forEach((line, at) =>
       drawn.push({
         ...words,
         text: line,
@@ -137,37 +159,23 @@ export function layoutArgument(
         y: start + LABEL.top + QUOTE.gap + (at + 1) * size * QUOTE.height,
       })
     )
-  })
+  }
 
-  const [stripTop, stripEnd] = strip
-  const line = stripTop + (stripEnd - stripTop) / 2 + 13
+  const small = { what: 'text', font: 'sans', size: 36, colour: INK, y: end + 142 } as const
   drawn.push(
-    // Both can have the same picture, so a line keeps the two colours apart.
-    { what: 'box', x: 0, y: middle - 2, width, height: 4, colour: INK },
-    { what: 'box', x: 0, y: stripTop - 2, width, height: stripEnd - stripTop + 4, colour: INK },
-    { what: 'box', x: 0, y: stripTop + 2, width, height: stripEnd - stripTop - 4, colour: PAPER },
     {
       what: 'text',
-      text: text.from,
+      text: text.question,
       font: 'sans',
-      size: 38,
+      size: 56,
       weight: 600,
-      colour: INK,
+      colour: SEAL,
       x: SIDE,
-      y: line,
+      y: end + 80,
       align: 'left',
     },
-    {
-      what: 'text',
-      text: text.site,
-      font: 'sans',
-      size: 38,
-      weight: 400,
-      colour: INK,
-      x: width - SIDE,
-      y: line,
-      align: 'right',
-    }
+    { ...small, text: text.from, weight: 400, x: SIDE, align: 'left' },
+    { ...small, text: text.site, weight: 600, x: width - SIDE, align: 'right' }
   )
   return { width, height, drawn }
 }

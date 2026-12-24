@@ -65,6 +65,11 @@ export async function drawPicture(
     if (part.what === 'box') {
       pen.fillStyle = part.colour
       pen.fillRect(part.x, part.y, part.width, part.height)
+    } else if (part.what === 'frame') {
+      pen.strokeStyle = part.colour
+      pen.lineWidth = 5
+      pen.setLineDash([26, 18])
+      pen.strokeRect(part.x, part.y, part.width, part.height)
     } else if (part.what === 'art') {
       const image = art.get(part.picture)
       if (image) pen.drawImage(image, part.x, part.y, part.size, part.size)

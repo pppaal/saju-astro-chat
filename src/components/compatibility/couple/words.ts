@@ -254,6 +254,7 @@ const en = {
     /** On the picture itself. */
     saying: 'One of us says',
     hearing: 'The other hears',
+    question: 'Which one are you?',
     from: 'Read from two birthdays',
     share: 'Share this picture',
     save: 'Save this picture',
@@ -539,6 +540,7 @@ const ko: CoupleWords = {
   argumentPicture: {
     saying: '한 사람은 이렇게 말해요',
     hearing: '다른 사람은 이렇게 들어요',
+    question: '여러분은 어느 쪽인가요?',
     from: '생일 두 개로 읽었어요',
     share: '이 그림 보내기',
     save: '이 그림 저장하기',

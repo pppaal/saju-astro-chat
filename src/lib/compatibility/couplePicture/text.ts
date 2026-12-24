@@ -49,6 +49,7 @@ export interface ArgumentWords {
   locale: 'en' | 'ko'
   saying: string
   hearing: string
+  question: string
   from: string
   site: string
 }

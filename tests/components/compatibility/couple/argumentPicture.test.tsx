@@ -11,11 +11,12 @@ import { COUPLE_WORDS } from '@/components/compatibility/couple/words'
 import { argumentPictureText } from '@/lib/compatibility/couplePicture/text'
 import { DATING } from './fixtures'
 
-const { saying, hearing, from } = COUPLE_WORDS.en.argumentPicture
+const { saying, hearing, question, from } = COUPLE_WORDS.en.argumentPicture
 const TEXT = argumentPictureText(DATING, {
   locale: 'en',
   saying,
   hearing,
+  question,
   from,
   site: 'example.com',
 })!

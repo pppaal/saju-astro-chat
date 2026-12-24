@@ -14,8 +14,8 @@ const measure: Measure = (text, _font, size) =>
   [...text].reduce((sum, letter) => sum + (/[가-힣]/.test(letter) ? 1 : 0.5), 0) * size
 
 const words = (locale: 'en' | 'ko') => {
-  const { saying, hearing, from } = COUPLE_WORDS[locale].argumentPicture
-  return { locale, saying, hearing, from, site: 'example.com' }
+  const { saying, hearing, question, from } = COUPLE_WORDS[locale].argumentPicture
+  return { locale, saying, hearing, question, from, site: 'example.com' }
 }
 
 /** Each sentence somebody says with everything the other one can hear in it, in both languages. */
@@ -82,6 +82,18 @@ describe.each(['story', 'post'] as const)('the picture of the argument for a %s'
     }
   })
 
+  it('has what is heard in a dashed frame on paper, and nothing of the other half in it', () => {
+    for (const pair of PAIRS) {
+      const { drawn } = layoutArgument(format, textFor(pair), measure)
+      const [frame, ...others] = drawn.filter((part) => part.what === 'frame')
+      expect(others).toEqual([])
+      const texts = drawn.filter((part) => part.what === 'text')
+      const inFrame = texts.filter(({ y }) => y > frame.y && y < frame.y + frame.height)
+      const { hearing } = words(pair.locale)
+      expect(inFrame.map(({ text }) => text).join(' ')).toBe(`${hearing} ${pair.hears}`)
+    }
+  })
+
   it('never has a name, a birthday or any digit on it', () => {
     for (const pair of PAIRS) {
       expect(JSON.stringify(textFor(pair))).not.toMatch(/\d/)
@@ -103,6 +115,7 @@ it('gives each half the colour and the drawing of the one it is about', () => {
     says: 'It’s fine.',
     hearing: 'The other hears',
     hears: 'Guess what you did.',
+    question: 'Which one are you?',
     // Maya, the second of the two, speaks.
     pictures: ['mountain', 'flower'],
     from: 'Read from two birthdays',

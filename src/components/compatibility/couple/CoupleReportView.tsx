@@ -175,6 +175,7 @@ export function CoupleReportView({
     locale,
     saying: w.argumentPicture.saying,
     hearing: w.argumentPicture.hearing,
+    question: w.argumentPicture.question,
     from: w.argumentPicture.from,
     site: shareBrandDomain(),
   })
