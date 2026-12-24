@@ -42,9 +42,9 @@ Your money. Ethan saves for months and then buys the good one. Maya knows what t
 It starts when Ethan says sorry first and Maya only says, “Okay.” Or when Maya cooks and Ethan says, “I already ate.”
 (Why: the planet of temper was in Libra for Ethan, the sign that wants it fair. For Maya it was in Cancer, the one that notices every slight.)
 
-Ethan says, “I’m only trying to be fair.” Maya hears, “Your feelings don’t count here.”
+Ethan says, “Let’s hear both sides.” Maya hears, “Your feelings don’t count here.”
 
-Maya says, “It’s fine.” Ethan hears, “I’m not going to explain it.”
+Maya says, “Really, it’s fine.” Ethan hears, “I’m not going to explain it.”
 
 What ends it
 Maya can say: “Half of it was me. I’m sorry, too.”
@@ -97,7 +97,7 @@ Maya’s Sun lines up with Ethan’s Venus, the planet of attraction.
 button: Send this to Ethan
 message: This has never met us and says you write three versions and send me the nicest one. True?
 messageWithTicks: I ticked {n} of {m}. This has never met us and says you write three versions and send me the nicest one. True?
-argument: It says when I say, “It’s fine,” you hear, “I’m not going to explain it.” Is that what happens?
+argument: It says when I say, “Really, it’s fine,” you hear, “I’m not going to explain it.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Maya made this from your two birthdays.
 linkTitle: Ethan & Maya: The Flower and the Mountain
@@ -105,7 +105,7 @@ linkText: Ethan has a type, and it’s Maya. Read all of it, no sign-up.
 Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.
 
 Question for the counselor
-When I say, “It’s fine,” Ethan hears, “I’m not going to explain it.” What can I say instead?
+When I say, “Really, it’s fine,” Ethan hears, “I’m not going to explain it.” What can I say instead?
 
 ## Where this comes from
 

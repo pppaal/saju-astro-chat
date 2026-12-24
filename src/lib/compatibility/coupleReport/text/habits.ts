@@ -115,7 +115,7 @@ export const FAMILY: Readonly<Record<'partner' | 'team' | 'same', readonly [Row,
 
 export type StartKind = 'goBoth' | 'waitBoth' | 'goWait' | 'goSometimes' | 'waitSometimes'
 
-type StartRows = Readonly<Record<StartKind, readonly [Row, Row, Row]>>
+type StartRows = Readonly<Record<StartKind, readonly [Row, Row, Row, ...Row[]]>>
 
 /** Who goes first. {G} goes, {W} waits, {S} sometimes goes. */
 export const START: StartRows = {
@@ -160,6 +160,10 @@ export const START: StartRows = {
       'At a party {G} says hello to everybody first. {W} is glad somebody does.',
       '모임에 가면 {G}이 먼저 다 인사하고 다녀요. {W}은 그래 줘서 다행이래요.',
     ],
+    [
+      '{G} sings first at karaoke. {W} had the song picked since Tuesday.',
+      '노래방에서는 {G}이 먼저 불러요. {W}은 화요일부터 곡을 정해 놨고요.',
+    ],
   ],
   goSometimes: [
     [
@@ -174,6 +178,10 @@ export const START: StartRows = {
       '{G} jumps in the pool first. Some days {S} jumps, too. Other days {S} holds the towels.',
       '수영장에는 {G}이 먼저 뛰어들어요. 어떤 날은 {S}도 뛰고, 어떤 날은 수건을 들고 있어요.',
     ],
+    [
+      '{G} says, “I’m in.” {S} is in about half the time, and then all the way.',
+      '{G}은 바로 “갈래” 해요. {S}은 절반쯤 가고, 가면 끝까지 놀아요.',
+    ],
   ],
   waitSometimes: [
     [
@@ -187,6 +195,10 @@ export const START: StartRows = {
     [
       'Some Saturdays {S} says, “Let’s go.” The other Saturdays you’re both still on the couch at lunchtime.',
       '어떤 토요일엔 {S}이 “나가자” 해요. 다른 토요일엔 점심때까지 둘 다 소파에 있어요.',
+    ],
+    [
+      '{S} calls on a whim. {W} picks up on the first ring and says, “I was about to ask you.”',
+      '{S}이 문득 전화해요. {W}은 바로 받아서 “나도 물어보려던 참이야” 해요.',
     ],
   ],
 }
@@ -234,6 +246,10 @@ export const START_BESIDE: StartRows = {
       '{G} tries the cold water first. {W} watches {G}’s face.',
       '찬물에는 {G}이 먼저 들어가 봐요. {W}은 {G}의 표정부터 봐요.',
     ],
+    [
+      '{G} waves the waiter over. {W} has known what to order since the door.',
+      '주문하려고 손은 {G}이 들어요. {W}은 문에서부터 뭘 시킬지 정해 놨고요.',
+    ],
   ],
   goSometimes: [
     [
@@ -248,6 +264,10 @@ export const START_BESIDE: StartRows = {
       '{G} is on the dance floor first. {S} needs one more song.',
       '춤은 {G}이 먼저 춰요. {S}은 노래 한 곡이 더 필요해요.',
     ],
+    [
+      '{G} is first in line for the roller coaster. Some days {S} is right behind. Other days {S} holds the bags.',
+      '롤러코스터 줄은 {G}이 먼저 서요. 어떤 날은 {S}도 따라 서고, 어떤 날은 가방을 들고 있어요.',
+    ],
   ],
   waitSometimes: [
     [
@@ -261,6 +281,10 @@ export const START_BESIDE: StartRows = {
     [
       'Some days {S} is the first one in the water. Other days you’re both still on the towel.',
       '어떤 날은 {S}이 먼저 물에 들어가요. 어떤 날은 둘 다 수건 위에 누워 있어요.',
+    ],
+    [
+      'Some days {S} says hi to the new neighbor first. Other days you both wave from the window.',
+      '어떤 날은 새로 온 이웃에게 {S}이 먼저 인사해요. 어떤 날은 둘 다 창문에서 손만 흔들어요.',
     ],
   ],
 }

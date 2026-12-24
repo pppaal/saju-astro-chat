@@ -28,8 +28,8 @@ export interface Temper {
    * fits the rest of the report, even when both people have Mars in this sign.
    */
   beginnings: readonly Beginning[]
-  /** Two ways to say it. What the other one hears fits both. */
-  says: readonly [Row, Row]
+  /** Three ways to say it. What the other one hears fits each of them. */
+  says: readonly [Row, Row, Row]
   /** By the kind of sign the listener's Mars is in: three things to hear in the same sentence. */
   heardBy: Readonly<Record<SkyElement, readonly [Row, Row, Row]>>
 }
@@ -73,6 +73,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['Can we just decide?', '그냥 좀 정하자.'],
       ['Just pick one.', '그냥 하나 골라.'],
+      ['We’ve been at this for an hour.', '벌써 한 시간째야.'],
     ],
     heardBy: {
       fire: [
@@ -131,6 +132,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['I said what I said.', '난 분명히 말했어.'],
       ['I’m not changing my mind.', '난 생각 안 바꿔.'],
+      ['The answer is still no.', '안 된다니까.'],
     ],
     heardBy: {
       fire: [
@@ -206,6 +208,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['That’s not what I said.', '내 말은 그게 아니잖아.'],
       ['Those weren’t my words.', '난 그렇게 말 안 했어.'],
+      ['I never said that.', '내가 언제 그랬어?'],
     ],
     heardBy: {
       fire: [
@@ -274,6 +277,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['It’s fine.', '괜찮아.'],
       ['Really, it’s fine.', '진짜 괜찮아.'],
+      ['It’s fine, go have fun.', '괜찮으니까 가서 놀아.'],
     ],
     heardBy: {
       fire: [
@@ -342,6 +346,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['After everything I did today?', '오늘 내가 한 게 얼만데?'],
       ['Did anybody see what I did today?', '오늘 내가 뭘 했는지 누가 보기는 했어?'],
+      ['And who did all of this?', '이거 다 누가 했는데?'],
     ],
     heardBy: {
       fire: [
@@ -410,6 +415,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['I’ll just do it myself.', '내가 그냥 할게.'],
       ['Never mind, I’ll do it.', '됐어, 내가 할게.'],
+      ['It’s quicker if I do it.', '내가 하는 게 빨라.'],
     ],
     heardBy: {
       fire: [
@@ -485,6 +491,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['Let’s be fair about this.', '공평하게 얘기해 보자.'],
       ['I’m only trying to be fair.', '난 그냥 공평하려는 거야.'],
+      ['Let’s hear both sides.', '양쪽 얘기 다 들어 보자.'],
     ],
     heardBy: {
       fire: [
@@ -556,6 +563,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['Nothing. Why?', '아무것도 아니야. 왜?'],
       ['Nothing’s wrong.', '아무 일 없어.'],
+      ['I’m not mad.', '나 화 안 났어.'],
     ],
     heardBy: {
       fire: [
@@ -576,7 +584,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       water: [
         ['You should know.', '네가 알아야지.'],
         ['I don’t trust you with it.', '너한테는 못 털어놓겠어.'],
-        ['Something is, and it’s you.', '일이 있어. 바로 너 때문이야.'],
+        ['It’s something you did.', '네가 한 일 때문이야.'],
       ],
     },
   },
@@ -623,6 +631,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['It was a joke.', '농담이었어.'],
       ['I was kidding.', '장난친 거야.'],
+      ['It was funny, though.', '그래도 웃기긴 했잖아.'],
     ],
     heardBy: {
       fire: [
@@ -695,6 +704,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['We talked about this.', '이거 얘기했잖아.'],
       ['We already settled this.', '그거 벌써 정했잖아.'],
+      ['I told you last week.', '지난주에 말했잖아.'],
     ],
     heardBy: {
       fire: [
@@ -752,6 +762,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['That makes no sense.', '그건 말이 안 돼.'],
       ['That’s not how it works.', '그건 그렇게 하는 게 아니야.'],
+      ['Actually, that’s wrong.', '사실 그건 틀렸어.'],
     ],
     heardBy: {
       fire: [
@@ -840,6 +851,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
     says: [
       ['Do whatever you want.', '너 하고 싶은 대로 해.'],
       ['Suit yourself.', '마음대로 해.'],
+      ['Go ahead, I don’t care.', '해, 난 상관없어.'],
     ],
     heardBy: {
       fire: [

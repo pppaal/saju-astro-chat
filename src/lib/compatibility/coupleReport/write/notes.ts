@@ -2,9 +2,10 @@
  * One text each for friends and family, by Venus of the one who gets it, here only as "the planet of
  * what we like". For dating and married the text stands on the card of that person, see pull.ts.
  */
+import type { Sign } from '../facts/sky'
 import { turnOfPerson } from '../labels'
 import { bi, fill } from '../text/fill'
-import { NOTES, NOTE_TEASE } from '../text/notes'
+import { NOTES, NOTES_FOR_FRIENDS, NOTE_TEASE } from '../text/notes'
 import { WHY_NOTES } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import type { CoupleReport, NoteToSend, Who } from '../types'
@@ -16,15 +17,22 @@ export function writeNotes(couple: Couple): CoupleReport['notes'] {
   const shared = venus[0].sign === venus[1].sign && venus.every(({ signSure }) => signSure)
   const known = ([0, 1] as const).filter((who) => venus[who].signSure)
   /** By the own birth day, so that the next friend gets another line. */
-  const turns = couple.people.map((person) => turnOfPerson(person, 2))
-  if (shared) turns[1] = 1 - turns[0]
+  const turns = couple.people.map((person) => turnOfPerson(person, 3))
+  if (shared && turns[0] === turns[1]) turns[1] = (turns[1] + 1) % 3
 
+  const lineFor = (sign: Sign, turn: number) => {
+    if (turn === 2) {
+      const { friends, young } = NOTES_FOR_FRIENDS[sign]
+      return versionFor(couple.voice, { any: friends, young })
+    }
+    const { couple: any, friends, young } = NOTES[sign][turn]
+    return versionFor(couple.voice, { any, friends, young })
+  }
   const noteTo = (to: Who): NoteToSend => {
-    const { couple: any, friends, young } = NOTES[venus[to].sign][turns[to]]
     return {
       from: otherOf(to),
       to,
-      text: bi(versionFor(couple.voice, { any, friends, young })),
+      text: bi(lineFor(venus[to].sign, turns[to])),
       /** Only true when the other one has a line of their own. */
       tease: known.length === 2 ? fill(NOTE_TEASE, hold(couple, { N: to })) : null,
     }

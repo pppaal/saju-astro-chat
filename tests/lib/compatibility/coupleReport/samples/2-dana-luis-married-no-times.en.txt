@@ -42,9 +42,9 @@ Your families. Luis’s family asks about Dana before they ask about Luis.
 It starts when Luis saves a seat and Dana sits somewhere else. Or when Dana hears Luis’s news from somebody else.
 (Why: the planet of temper was in Cancer for Luis, the sign that notices every slight. For Dana it was in Scorpio, the one that can’t stand secrets.)
 
-Luis says, “Really, it’s fine.” Dana hears, “It isn’t, and I’m keeping count.”
+Luis says, “It’s fine, go have fun.” Dana hears, “It isn’t, and I’m keeping count.”
 
-Dana says, “Nothing. Why?” Luis hears, “Something is, and it’s you.”
+Dana says, “Nothing. Why?” Luis hears, “It’s something you did.”
 
 What ends it
 Dana can say: “I didn’t see that you saved it. Is it still free?”
@@ -102,7 +102,7 @@ Mars, the planet of temper, is in water signs for both.
 button: Send this to Luis
 message: This has never met us and says you want a text when I get there, every time. True?
 messageWithTicks: I ticked {n} of {m}. This has never met us and says you want a text when I get there, every time. True?
-argument: It says when I say, “Nothing. Why?” you hear, “Something is, and it’s you.” Is that what happens?
+argument: It says when I say, “Nothing. Why?” you hear, “It’s something you did.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Dana made this from your two birthdays.
 linkTitle: Luis & Dana: The Rain and the Mountain
@@ -110,7 +110,7 @@ linkText: Luis knows Dana is upset from the way the keys hit the table. Read all
 Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.
 
 Question for the counselor
-When I say, “Nothing. Why?” Luis hears, “Something is, and it’s you.” What can I say instead?
+When I say, “Nothing. Why?” Luis hears, “It’s something you did.” What can I say instead?
 
 ## Where this comes from
 

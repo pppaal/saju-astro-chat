@@ -104,7 +104,9 @@ function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | nul
   if (mover === 'nobody' || (mover === 'onlyA' && (alike || moverOf(couple) !== front))) return null
   const fits =
     mover === 'both' ? alike : !alike && (mover === 'either' || moverOf(couple) === front)
-  const [row, index] = pickRow((fits ? START : START_BESIDE)[kind], couple.turn)
+  /** Half of the turn: whether it is odd goes with the size of the birth days, and so with `kind`. */
+  const turn = Math.floor(couple.turn / 2)
+  const [row, index] = pickRow((fits ? START : START_BESIDE)[kind], turn)
 
   const back = otherOf(front)
   const holes = {

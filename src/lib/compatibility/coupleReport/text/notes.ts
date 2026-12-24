@@ -188,6 +188,42 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
   ],
 }
 
+/** A third one for friends and family, who are read with one person after the other. */
+export const NOTES_FOR_FRIENDS: Readonly<Record<Sign, { friends: Row; young?: Row }>> = {
+  Aries: {
+    friends: ['I’m on my way. Any shirt is fine.', '지금 가는 중이야. 옷은 아무거나 입어.'],
+  },
+  Taurus: { friends: ['Saved you the corner piece.', '제일 맛있는 조각은 네 거로 남겨 놨어.'] },
+  Gemini: { friends: ['Quick question. It’s not quick.', '간단한 질문 하나. 사실 안 간단해.'] },
+  Cancer: { friends: ['Text me when you’re home, okay?', '집에 도착하면 문자해, 알았지?'] },
+  Leo: { friends: ['Everybody asked where you were.', '다들 너 어디 있냐고 물어봤어.'] },
+  Virgo: {
+    friends: [
+      'I fixed the wobbly chair. You can sit now.',
+      '흔들리던 의자 고쳤어. 이제 앉아도 돼.',
+    ],
+  },
+  Libra: {
+    friends: [
+      'The blue one or the green one? I’ll do what you say.',
+      '파란색이랑 초록색 중에 뭐? 네 말대로 할게.',
+    ],
+  },
+  Scorpio: { friends: ['I noticed. You don’t have to explain.', '눈치챘어. 설명 안 해도 돼.'] },
+  Sagittarius: {
+    friends: ['Bring a bag. That’s the only clue.', '가방 챙겨. 힌트는 그것뿐이야.'],
+    young: ['First one to spot a silly sign wins.', '웃긴 간판 먼저 찾는 사람이 이기는 거야.'],
+  },
+  Capricorn: { friends: ['Done. One less thing for tomorrow.', '끝냈어. 내일 할 일 하나 줄었다.'] },
+  Aquarius: {
+    friends: [
+      'I have a theory. You won’t like it. Call me.',
+      '나 가설이 하나 있어. 마음에 안 들걸. 전화해.',
+    ],
+  },
+  Pisces: { friends: ['Look out the window. Right now.', '창밖 좀 봐. 지금 당장.'] },
+}
+
 /** Printed under the line. The other one sees something else, and that is worth a question. */
 export const NOTE_TEASE: Row = [
   '{N} gets a different line. Ask what it says.',

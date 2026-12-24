@@ -26,12 +26,13 @@ export function turnOfArgument(
   if (!mine.signSure || !theirs.signSure) return null
   const temper = TEMPER[mine.sign]
   const heardAs = elementOfSign(theirs.sign)
-  let said = couple.turn % 2
+  let said = couple.turn % 3
   let heard = 0
   if (couple.form !== 'crush') {
     const [first, second] = couple.people
     const again = mine.sign === theirs.sign && speaker === 1
-    said = again ? 1 - turnOfPerson(first, 2) : turnOfPerson(couple.people[speaker], 2)
+    said = turnOfPerson(couple.people[speaker], 3)
+    if (again && said === turnOfPerson(first, 3)) said = (said + 1) % 3
     heard = turnOfPerson(couple.people[listener], 3)
     if (again && heard === turnOfPerson(second, 3)) heard = (heard + 1) % 3
   }

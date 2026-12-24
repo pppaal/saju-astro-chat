@@ -22,7 +22,7 @@ Your phones. Omar is in three chats at once and answers in the wrong one. Ruth r
 Your evenings. You both wake up after dinner. By eight you’re in the car getting fries.
 (Why: you were both born on a Dog day, and 7 to 9 pm is the Dog’s time.)
 
-Who goes first. Nobody says, “After you.” You’re both already inside.
+Who goes first. Two fingers on one doorbell. Neither of you likes to wait.
 (Why: the planet of drive was in a quick sign for both of you. In saju both birth days are big ones, the Sun and the Tree.)
 
 ## How you two argue
@@ -30,9 +30,9 @@ Who goes first. Nobody says, “After you.” You’re both already inside.
 It starts when Omar says, “Everybody does it that way.” Or when Omar asks why and Ruth says, “Because.”
 (Why: the planet of temper was in Aquarius for Ruth, the sign that does it its own way. For Omar it was in Gemini, the one that wants to be heard.)
 
-Ruth says, “That makes no sense.” Omar hears, “Try again, with facts.”
+Ruth says, “That’s not how it works.” Omar hears, “Try again, with facts.”
 
-Omar says, “That’s not what I said.” Ruth hears, “One of us has a bad memory.”
+Omar says, “Those weren’t my words.” Ruth hears, “One of us has a bad memory.”
 
 What ends it
 Omar can say: “Forget everybody. How would you do it?”
@@ -57,8 +57,8 @@ A plain Tuesday with Omar turns into the story Ruth tells all year.
 
 ## One text to send
 
-Ruth → Omar: “I have a question and you’re going to love it.” Omar gets a different line. Ask what it says.
-Omar → Ruth: “You’re the only one I’m telling this to.” Ruth gets a different line. Ask what it says.
+Ruth → Omar: “Guess who I just ran into.” Omar gets a different line. Ask what it says.
+Omar → Ruth: “Ask me the question. I’ll answer it.” Ruth gets a different line. Ask what it says.
 (Why: each text follows the other one’s Venus, the planet of what we like, Scorpio for Ruth and Gemini for Omar.)
 
 ## Dates for the two of you
@@ -94,7 +94,7 @@ Ruth’s Mars lines up with Omar’s Mars, the planet of drive.
 button: Send this to Omar
 message: This has never met us and says you are in three chats at once and answer in the wrong one. True?
 messageWithTicks: I ticked {n} of {m}. This has never met us and says you are in three chats at once and answer in the wrong one. True?
-argument: It says when I say, “That makes no sense,” you hear, “Try again, with facts.” Is that what happens?
+argument: It says when I say, “That’s not how it works,” you hear, “Try again, with facts.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Ruth made this from your two birthdays.
 linkTitle: Ruth & Omar: The Sun and the Tree
@@ -102,7 +102,7 @@ linkText: Ruth and Omar could carry a couch up four floors and still be friends.
 Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.
 
 Question for the counselor
-When I say, “That makes no sense,” Omar hears, “Try again, with facts.” How do we get past that?
+When I say, “That’s not how it works,” Omar hears, “Try again, with facts.” How do we get past that?
 
 ## Where this comes from
 
