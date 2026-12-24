@@ -301,6 +301,9 @@ export const POST = withApiMiddleware(
         message = (parsed?.message || '').trim()
       }
 
+      // 여기까지 왔으면 카드는 나간다 — 어떤 글이 실리든(준비된 문장이어도) 결과를 본 것으로 센다.
+      countDailyCard(req, context)
+
       const reading: DailyReading = {
         date,
         card: {
@@ -316,7 +319,6 @@ export const POST = withApiMiddleware(
       await cacheSet(key, reading, secondsUntilKstMidnight())
       // 퍼널 측정 — 신규 데일리 1장(게스트/유저 구분). 시딩 효과를 숫자로 본다.
       recordCounter('tarot.daily.drawn', 1, { source: context.userId ? 'user' : 'guest' })
-      countDailyCard(req, context)
       return apiSuccess({ reading, fresh: true })
     } catch (error) {
       logger.error('[tarot-daily] generation error', error)

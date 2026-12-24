@@ -56,6 +56,7 @@ vi.mock('@/lib/db/prisma', () => ({
 import { POST } from '@/app/api/tarot/daily/route'
 import { POST as postFunnel } from '@/app/api/track/funnel/route'
 import { getServerSession } from '@/lib/auth/session'
+import { callClaude, extractJsonObject } from '@/lib/llm/claude'
 import { DAILY_CARD_EVENT } from '@/lib/analytics/resultView'
 import { TEST_BROWSER_HEADER } from '@/lib/analytics/countMark'
 
@@ -121,6 +122,24 @@ describe('daily tarot card — counted as a free result', () => {
     } as never)
     await openCard()
     expect(h.step).not.toHaveBeenCalled()
+  })
+
+  it('the AI answers with nothing usable: the card with the prepared text is counted too', async () => {
+    vi.mocked(extractJsonObject).mockReturnValueOnce(null)
+    expect((await openCard()).fresh).toBe(true)
+    expect(h.step).toHaveBeenCalledTimes(1)
+  })
+
+  it('the AI fails: a card that goes out is counted, an error is not', async () => {
+    vi.mocked(callClaude).mockRejectedValueOnce(new Error('no answer'))
+    const res = await POST(
+      new NextRequest('http://localhost:3000/api/tarot/daily', {
+        method: 'POST',
+        headers: { 'user-agent': CHROME, 'x-dp-guest': 'visitor0005' },
+      })
+    )
+    await new Promise((done) => setTimeout(done, 0))
+    expect(h.step).toHaveBeenCalledTimes(res.status === 200 ? 1 : 0)
   })
 
   it('the card still comes when the database is away', async () => {
