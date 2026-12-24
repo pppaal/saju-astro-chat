@@ -111,7 +111,7 @@ describe('/calendar for a first visitor', () => {
     expect(name.hasAttribute('required')).toBe(false)
     expect(
       screen.getByText(
-        'Saju needs it to count your 10-year periods, and some results depend on them.'
+        'Korean astrology reads men and women a little differently, so a few results change.'
       )
     ).toBeTruthy()
   })

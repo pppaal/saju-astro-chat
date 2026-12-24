@@ -37,7 +37,8 @@ export const BIRTH_WORDS: Record<SiteLocale, BirthWords> = {
     noTime: 'I don’t know the time',
     noTimeNote: 'That’s fine. We count from noon and leave out what depends on the hour.',
     gender: 'Gender',
-    genderNote: 'Saju needs it to count your 10-year periods, and some results depend on them.',
+    genderNote:
+      'Korean astrology reads men and women a little differently, so a few results change.',
     male: 'Male',
     female: 'Female',
     city: 'City of birth',
@@ -59,7 +60,7 @@ export const BIRTH_WORDS: Record<SiteLocale, BirthWords> = {
     noTime: '시간을 몰라요',
     noTimeNote: '괜찮아요. 정오를 기준으로 계산하고, 시간에 따라 달라지는 내용은 빼 드려요.',
     gender: '성별',
-    genderNote: '사주에서 10년 주기를 세는 데 써요. 결과가 조금 달라져요.',
+    genderNote: '사주는 남녀를 조금 다르게 읽어서, 결과가 조금 달라져요.',
     male: '남성',
     female: '여성',
     city: '태어난 도시',
