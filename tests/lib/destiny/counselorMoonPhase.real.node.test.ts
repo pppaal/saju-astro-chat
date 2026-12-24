@@ -89,8 +89,14 @@ const BETWEEN = {
   L: 'waning crescent',
 }
 
-const localDate = (ms: number, timeZone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' }).format(ms)
+// One formatter per zone: a new one per call (some 40,000 a zone) took more than 2 GB of memory.
+const formats = new Map<string, Intl.DateTimeFormat>()
+const localDate = (ms: number, timeZone: string) => {
+  const format =
+    formats.get(timeZone) ?? new Intl.DateTimeFormat('en-CA', { timeZone, dateStyle: 'short' })
+  formats.set(timeZone, format)
+  return format.format(ms)
+}
 const days = (from: string, n: number) =>
   Array.from({ length: n }, (_, i) =>
     new Date(Date.parse(`${from}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10)
