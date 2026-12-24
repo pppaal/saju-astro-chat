@@ -80,7 +80,9 @@ describe('the requests of the couple page', () => {
     apiFetch.mockImplementation(async () => answer(200, { data: { invite: null } }))
     await fetchInvite('a/b?c')
     expect(apiFetch.mock.lastCall?.[0]).toBe('/api/compatibility/couple/share?token=a%2Fb%3Fc')
-    await takeLinkBack({ token: 'tok', undo: 'secret' })
+    // The tab also remembers whose birthday the link is for. The server gets only what it needs.
+    const kept = { token: 'tok', undo: 'secret', url: 'https://x', about: '03 / 14 / 1992' }
+    await takeLinkBack(kept)
     const [url, init] = apiFetch.mock.lastCall ?? []
     expect([url, init.method, JSON.parse(init.body)]).toEqual([
       '/api/compatibility/couple/share',

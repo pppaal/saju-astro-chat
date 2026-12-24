@@ -63,7 +63,9 @@ export const fetchDates = (request: CoupleReportRequest) =>
 export const makeLink = (request: CoupleShareRequest) =>
   call<CoupleShareResponse>('POST', SHARE, request)
 
-export const takeLinkBack = (request: CoupleUndoRequest) => call<unknown>('DELETE', SHARE, request)
+/** Nothing else this tab knows about the link goes along. */
+export const takeLinkBack = ({ token, undo }: CoupleUndoRequest) =>
+  call<unknown>('DELETE', SHARE, { token, undo })
 
 /** The signed-in visitor's own link for new people. */
 export const fetchMyInvite = () =>
