@@ -58,6 +58,7 @@ import { getNowInTimezone } from '@/lib/datetime'
 import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
+import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import {
   resolveCounselorLang,
@@ -599,7 +600,9 @@ export async function POST(req: NextRequest) {
       ymdInTz(now, resolveUserTz(body)),
       lang === 'en' ? 'en' : 'ko'
     )
-    const userPrompt = `${turnBlock}${metaLine}${nextDays}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
+    // 앞 답이 이미 말한 좋은 때 · 조심할 때 · 할 일의 날 — 잘리기 전의 답에서 뽑아 질문 가까이에 다시 둔다.
+    const priorDates = buildPriorDatesLine(inScope, lang === 'en' ? 'en' : 'ko')
+    const userPrompt = `${turnBlock}${metaLine}${nextDays}${priorDates}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
 
     // If we charged for a new session but the stream delivers nothing (backend
     // error or empty completion), refund the credit so the user isn't billed for

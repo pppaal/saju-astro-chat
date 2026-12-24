@@ -704,6 +704,34 @@ describe('compat counselor route — prior turns and question reach Claude intac
     expect(assistant?.content).not.toContain('[filtered]')
   })
 
+  // 창(최근 8개) 밖으로 밀려난 첫 답의 때도 이어 묻는 턴에 남는다 — 첫 턴에는 줄이 없다.
+  it('dates the first answer gave stay with the follow-up, even past the replay window', async () => {
+    const turns = Array.from({ length: 5 }, (_, i) => [
+      { role: 'user', content: `Question ${i + 1}` },
+      {
+        role: 'assistant',
+        content:
+          i === 0
+            ? 'Your good time is **March 5 to April 4, 2027**. Talk on Tuesday, December 29.'
+            : 'You both like a slow start to the day.',
+      },
+    ]).flat()
+    const last = { role: 'user', content: 'And who should start the talk?' }
+    await POST(request([ANN, BOB_NO_TIME], 'en', { messages: [...turns, last] }))
+    const arg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as unknown as {
+      priorTurns: Array<{ content: string }>
+      userPrompt: string
+    }
+    expect(JSON.stringify(arg.priorTurns)).not.toContain('March 5')
+    expect(arg.userPrompt).toMatch(
+      /\[Dates you already gave\] [^\n]+\n- Your good time is March 5 to April 4, 2027\.\n- Talk on Tuesday, December 29\.\n\n/
+    )
+    vi.mocked(streamClaudeAsSSE).mockClear()
+    await POST(request([ANN, BOB_NO_TIME], 'en', { messages: [last] }))
+    const first = vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as unknown as { userPrompt: string }
+    expect(first.userPrompt).not.toContain('[Dates you already gave]')
+  })
+
   it('a long question (>600 chars) reaches the prompt in full', async () => {
     expect(longQuestion.length).toBeGreaterThan(1000)
     const arg = await sent()

@@ -54,6 +54,7 @@ import {
 } from '@/lib/destiny/counselorRequest'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
+import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
 import { buildRelationToneBlock, mayBeACouple } from '@/lib/compatibility/counselor/relationConfig'
@@ -530,7 +531,13 @@ export async function POST(req: NextRequest) {
     // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
     // 요일은 코드가 센다 — 보는 사람의 오늘부터 이레.
     const nextDays = buildNextDaysLine(ymdInTz(now, viewerTz), lang === 'ko' ? 'ko' : 'en')
-    const userPrompt = `${callerLine}${dataNote}${turnTables}${nextDays}${replyLanguageTurnLine(reply)}${userQuestion}`
+    // 앞 답이 이미 말한 때 — 창(clampMessages)과 글자 수에 잘리기 전의 대화 전부에서 뽑는다.
+    const lastUserAt = messages.map((m) => m.role).lastIndexOf('user')
+    const priorDates = buildPriorDatesLine(
+      messages.slice(0, Math.max(lastUserAt, 0)),
+      lang === 'ko' ? 'ko' : 'en'
+    )
+    const userPrompt = `${callerLine}${dataNote}${turnTables}${nextDays}${priorDates}${replyLanguageTurnLine(reply)}${userQuestion}`
 
     try {
       return await streamClaudeAsSSE({

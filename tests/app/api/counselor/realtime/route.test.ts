@@ -854,6 +854,33 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
     })
   })
 
+  // 이어 묻는 턴은 앞 답이 말한 때를 질문 가까이에서 다시 본다 — 첫 턴에는 줄이 없다.
+  it('a follow-up carries the dates the answers already gave', async () => {
+    const first = await send({ sources: { saju: true, astro: true } })
+    expect(first.userPrompt).not.toContain('[Dates you already gave]')
+    mockStreamClaudeAsSSE.mockClear()
+    const LONG = 'A sentence with no date in it at all. '.repeat(260)
+    const arg = await send({
+      sources: { saju: true, astro: true },
+      messages: [
+        { role: 'user', content: 'Should I ask for the raise?' },
+        {
+          role: 'assistant',
+          content: `${LONG}\n\nYour good time is **March 5 to April 4, 2027**. Send the email on Tuesday, December 29.`,
+        },
+        { role: 'user', content: 'What if she says no?' },
+      ],
+    })
+    // 8,000자에서 잘린 답에는 그 문장이 없지만, 줄에는 남는다.
+    expect(JSON.stringify(arg.priorTurns)).not.toContain('March 5')
+    expect(arg.userPrompt).toMatch(
+      /\n\[Dates you already gave\] [^\n]+\n- Your good time is March 5 to April 4, 2027\.\n- Send the email on Tuesday, December 29\.\n\n/
+    )
+    expect(arg.userPrompt.indexOf('[Dates you already gave]')).toBeLessThan(
+      arg.userPrompt.indexOf('What if she says no?')
+    )
+  })
+
   it('astro-only: the astrology blocks reach the model unchanged', async () => {
     const arg = await send({ sources: ASTRO_ONLY })
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual(ASTRO_ONLY)
