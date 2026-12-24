@@ -5,7 +5,7 @@
  *  - 계정에 생일이 없다 → 손님으로 쓰던 이 기기의 생일을 빠짐없이 옮긴다. 예전엔 좌표와 '시간 모름'을
  *    빠뜨려, 로그인하자마자 달력이 생일을 다시 물었다.
  *  - 계정에 생일이 있다 → 계정이 이긴다. 기기의 생일은(함께 쓰는 폰의 다른 사람일 수 있다) 계정에 쓰지
- *    않는다. 같은 생일일 때만, 예전 복사가 빠뜨린 좌표 · 시간 표시를 채운다.
+ *    않는다. 같은 생일일 때만, 계정에 비어 있는 좌표 · 시간대 · 시간 표시를 채운다.
  */
 import { resolveBirthTimezoneOnDevice } from '@/lib/datetime/resolveTimezone'
 import { getUserTimezone } from '@/lib/saju/timezone'
@@ -70,6 +70,11 @@ export function planBirthSync(
   if (same && typeof account.latitude !== 'number' && typeof same.latitude === 'number') {
     gaps.latitude = same.latitude
     gaps.longitude = same.longitude
+  }
+  // 로그인한 채 도시 없이 저장한 생일은 시간대도 비어 있다 — 그대로 두면 다른 폰이 다시 묻는다.
+  if (same && !account.tzId && typeof account.latitude !== 'number') {
+    const { tzId } = toAccount(same)
+    if (tzId) gaps.tzId = tzId
   }
   if (same && account.birthTime && account.birthTimeUnknown == null) {
     if (typeof same.birthTimeUnknown === 'boolean') gaps.birthTimeUnknown = same.birthTimeUnknown
