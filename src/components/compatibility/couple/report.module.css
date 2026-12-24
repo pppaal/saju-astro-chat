@@ -131,6 +131,11 @@
   border-left: 2px solid currentcolor;
 }
 
+/* Why a scene is not there. It is said as plainly as the scene would be, only quieter. */
+.missing {
+  color: var(--site-ink-2);
+}
+
 .under {
   margin-top: var(--site-gap-3);
   color: var(--site-ink);

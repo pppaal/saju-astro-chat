@@ -135,14 +135,11 @@ export function Pulls({ report, locale, reader }: PartProps & { reader: Who | nu
   return (
     <Section title={w.pulls}>
       <div className={css.cards}>
-        {cards.map(({ who, gets, keeps, why, note }) => (
+        {cards.map(({ who, gets, missing, keeps, why, note }) => (
           <div key={who} style={inColoursOf(people[who])}>
-            {gets && (
-              <>
-                <b>{w.winsOver(name(who))}</b>
-                <p className={css.sentence}>{gets.text[locale]}</p>
-              </>
-            )}
+            <b>{w.winsOver(name(who))}</b>
+            {gets && <p className={css.sentence}>{gets.text[locale]}</p>}
+            {missing && <p className={css.missing}>{missing[locale]}</p>}
             <b>{w.keeps(name(who))}</b>
             <p className={css.sentence}>{keeps.text[locale]}</p>
             <Reason why={why} locale={locale} />

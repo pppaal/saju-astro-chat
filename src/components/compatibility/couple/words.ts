@@ -149,6 +149,8 @@ const en = {
   tap: N.tap.en as string,
   /** Under a reason: opens the old names and the rule. */
   how: 'How we know',
+  /** After the name of the pair. */
+  oneIn: (pairs: number) => `1 in ${pairs} pairs`,
   /** Under the argument, as soon as something is ticked. */
   right: (n: number, m: number) => `${n} of ${m} right.`,
   sameList: (other: string) => `${other} gets the same list, and sees your ticks at the end.`,
@@ -446,6 +448,7 @@ const ko: CoupleWords = {
   weekCrush: '연락하기 전에',
   tap: N.tap.ko,
   how: '어떻게 아나요',
+  oneIn: (pairs: number) => `${pairs}쌍 중 1쌍`,
   right: (n, m) => `${m}개 중에 ${n}개가 맞아요.`,
   sameList: (other) => `${other}도 같은 목록을 받고, 끝에서 내가 고른 걸 봐요.`,
   askHowMany: (other) => `${other}에게도 물어보기`,

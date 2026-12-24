@@ -144,6 +144,7 @@ export const DATING: CoupleReport = {
           '이선 님이 없는 자리에서도 이선 님 자랑을 하는 사람.'
         ),
       },
+      missing: null,
       keeps: {
         id: 'pull.keeps.상관.1',
         text: bi(
@@ -166,6 +167,7 @@ export const DATING: CoupleReport = {
           '“다음 주쯤?” 말고, 벌써 오고 있는 사람.'
         ),
       },
+      missing: null,
       keeps: {
         id: 'pull.keeps.비견.0',
         text: bi(

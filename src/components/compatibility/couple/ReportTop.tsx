@@ -22,13 +22,26 @@ export const atStart = (text: string) => text.charAt(0).toUpperCase() + text.sli
 /** In quotation marks, and what is quoted inside gets the small ones. */
 export const quoted = (text: string) => `“${text.replace(/“/g, '‘').replace(/”/g, '’')}”`
 
-/** The small line under a sentence, "Why:" in front. A tap on it opens the old names below. */
-export function Reason({ why, locale }: { why: Why; locale: SiteLocale }) {
+/**
+ * The small line under a sentence, "Why:" in front. A tap on it opens the old names below. Only the
+ * first one on the page says so in words: a page full of "How we know" reads like a form, so further
+ * down the underlined "Why:" is enough.
+ */
+export function Reason({
+  why,
+  locale,
+  first = false,
+}: {
+  why: Why
+  locale: SiteLocale
+  first?: boolean
+}) {
   const text = [why.text[locale], why.odds?.text[locale]].filter(Boolean).join(' ')
   const end = text.slice(0, 14).indexOf(':') + 1
+  const label = text.slice(0, end)
   const words = (
     <>
-      <strong>{text.slice(0, end)}</strong>
+      <strong>{why.how && !first ? <u>{label}</u> : label}</strong>
       {text.slice(end)}
     </>
   )
@@ -36,7 +49,13 @@ export function Reason({ why, locale }: { why: Why; locale: SiteLocale }) {
   return (
     <details className={css.reason}>
       <summary>
-        {words} <u>{COUPLE_WORDS[locale].how}</u>
+        {words}
+        {first && (
+          <>
+            {' '}
+            <u>{COUPLE_WORDS[locale].how}</u>
+          </>
+        )}
       </summary>
       <p>{why.how[locale]}</p>
     </details>
@@ -85,9 +104,15 @@ export function ReportTop({ report, locale, before, children }: ReportTopProps) 
           ))}
         </div>
         <div className={css.opening}>
-          <p className={css.pairName}>{report.pairName.text[locale]}</p>
+          <p className={css.pairName}>
+            {report.pairName.text[locale]}
+            {/* One number is enough here: a rare headline brings its own. */}
+            {!report.lead.why.odds && (
+              <span> · {COUPLE_WORDS[locale].oneIn(report.pairName.odds.oneIn)}</span>
+            )}
+          </p>
           <h1 data-long={lead.length > LONG_LEAD[locale] || undefined}>{lead}</h1>
-          <Reason why={report.lead.why} locale={locale} />
+          <Reason why={report.lead.why} locale={locale} first />
           {report.underLead && <p className={css.under}>{report.underLead[locale]}</p>}
           <div className={css.send}>{children}</div>
         </div>
