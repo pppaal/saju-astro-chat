@@ -24,6 +24,7 @@ import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { isValidTimezone } from '@/lib/datetime/timezone'
 import { resolveUserTz } from '@/lib/destiny/counselorRequest'
 import { normalizeGender } from '@/lib/utils/gender'
+import { ANSWERS } from '../twoReports/stored'
 import type { YearReportInput } from './facts'
 
 const blankToUndef = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v)
@@ -60,6 +61,16 @@ export const yearReportRequestSchema = z
   .strict()
 
 export type YearReportRequest = z.infer<typeof yearReportRequestSchema>
+
+/**
+ * 새 리포트(TWO_REPORTS)의 본문 — 사기 전 질문의 답이 하나 더 있다. 답은 어느 글이 먼저 열리는지만
+ * 정한다(두 글 모두 저장된다). 그래서 inputHash 에 넣지 않는다: 답을 바꿔도 같은 리포트다.
+ */
+export const yearlyRequestSchema = yearReportRequestSchema.extend({
+  answer: z.enum(ANSWERS).optional(),
+})
+export type YearlyRequest = z.infer<typeof yearlyRequestSchema>
+
 export type YearReportBirthBody = z.infer<typeof yearReportBirthSchema>
 
 /** DB(YearReport.birthSnapshot)에 남기는 출생 값 — 다시 보여주기·계산에 필요한 것만. */

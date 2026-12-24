@@ -32,6 +32,10 @@
  *      서버 함수가 생성 도중 죽은 시도는 settleStaleYearReports(크론 · 보기 페이지 · 다음 요청)가
  *      같은 방식으로 정리한다(pending 으로 남은 시도도 원장에 차감이 있으면 환불).
  *
+ * 새 리포트(TWO_REPORTS 켜짐): 위의 순서와 조건은 그대로이고 4)만 다르다 — 글을 모델이 쓰지 않고
+ * 표에서 뽑는다(prepareYearly). 사실 계산은 3)에서 차감 전에 끝나고, 차감 뒤에는 저장까지 이 요청
+ * 안에서 끝나 JSON { reportId, status: 'completed', charged: true } 로 답한다. 모델 키는 보지 않는다.
+ *
  * 응답: 새로 생성하면 SSE(`data: {content, done}`) + 헤더 X-Year-Report-Id. 과금 없이 기존 리포트를
  * 돌려줄 땐 JSON { reportId, status, charged: false }.
  */
@@ -58,7 +62,14 @@ import {
   type YearReportDraftVerdict,
   type YearReportOutputContext,
 } from '@/lib/destiny/yearReport/reportSchema'
-import { normalizeYearReportInput, yearReportRequestSchema } from '@/lib/destiny/yearReport/input'
+import {
+  normalizeYearReportInput,
+  yearlyRequestSchema,
+  yearReportRequestSchema,
+  type NormalizedYearReportInput,
+  type YearlyRequest,
+} from '@/lib/destiny/yearReport/input'
+import { twoReportsEnabled } from '@/lib/destiny/twoReports/config'
 import {
   createPending,
   deletePending,
@@ -80,6 +91,7 @@ import {
   buildYearReportSystemPrompt,
   buildYearReportUserPrompt,
 } from '@/lib/prompts/yearReportPrompt'
+import { prepareYearly } from './prepareYearly'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -106,6 +118,21 @@ const RETRY_MIN_MS = 30_000
 type Json = Record<string, unknown>
 const json = (body: Json, status = 200) => NextResponse.json(body, { status })
 
+/** 지금 리포트(스트리밍)의 사실 · 달력 · 글쓴이 브리프. null = 점성 절반이 빠졌다(팔지 않는다). */
+async function prepareCalendar(input: NormalizedYearReportInput, lang: 'en' | 'ko', now: Date) {
+  const facts = await buildYearReportFacts(input.factsInput, {
+    now,
+    targetYear: YEAR_REPORT_TARGET_YEAR,
+  })
+  if (facts.degraded) return null
+  // 두 시계 한 줄(사주 달 × 하늘) — 순수 계산, 역시 과금 전. 글쓴이 사실과 저장 봉투가 같은 값을 쓴다.
+  const cross = buildCrossTimeline(facts)
+  const factsText = formatYearReportFacts(facts, lang, cross)
+  // 엔진 달력(구간 · your call · 표시한 날 · 14달) — 순수 계산, 과금 전. 글쓴이 브리프 · 검사 · 저장 봉투가 같은 값.
+  const calendar = buildYearCalendar(cross, facts, cross.datesTz, now)
+  return { cross, factsText, calendar, calendarText: formatYearCalendarForWriter(calendar, lang) }
+}
+
 async function handler(req: NextRequest, context: ApiContext): Promise<Response> {
   const userId = context.userId
   if (!userId) return json({ error: 'not_authenticated' }, 401)
@@ -117,7 +144,8 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
   } catch {
     return json({ error: 'invalid_json' }, 400)
   }
-  const parsed = yearReportRequestSchema.safeParse(raw)
+  const newReport = twoReportsEnabled()
+  const parsed = (newReport ? yearlyRequestSchema : yearReportRequestSchema).safeParse(raw)
   if (!parsed.success) {
     return json(
       {
@@ -128,11 +156,8 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
     )
   }
   const lang = enabledLocale(context.locale)
-  const input = normalizeYearReportInput(
-    parsed.data.birth,
-    parsed.data.userTimezone,
-    YEAR_REPORT_TARGET_YEAR
-  )
+  const { birth, userTimezone, answer }: YearlyRequest = parsed.data
+  const input = normalizeYearReportInput(birth, userTimezone, YEAR_REPORT_TARGET_YEAR)
 
   // 0) 이미 산 리포트 — 다시 과금하지 않는다.
   const done = await findCompletedForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash)
@@ -174,7 +199,7 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
     }
 
     // 모델 키가 없으면(설정 누락) 차감 전에 멈춘다.
-    if (!isClaudeAvailable()) {
+    if (!newReport && !isClaudeAvailable()) {
       await idemStore.release(scopedKey)
       return json({ error: 'service_unavailable' }, 503)
     }
@@ -194,21 +219,18 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
     }
 
     // 3b) 엔진 사실 — 과금 전에 계산해 엔진 실패가 돈을 건드리지 않게.
-    const facts = await buildYearReportFacts(input.factsInput, {
-      now,
-      targetYear: YEAR_REPORT_TARGET_YEAR,
-    })
-    if (facts.degraded) {
+    const prepared = newReport
+      ? await prepareYearly(input, {
+          answer: answer ?? 'unsaid',
+          year: YEAR_REPORT_TARGET_YEAR,
+          now,
+        })
+      : await prepareCalendar(input, lang, now)
+    if (!prepared) {
       // 점성 절반이 빠진 리포트를 유료로 팔지 않는다.
       await idemStore.release(scopedKey)
       return json({ error: 'engine_unavailable' }, 503)
     }
-    // 두 시계 한 줄(사주 달 × 하늘) — 순수 계산, 역시 과금 전. 글쓴이 사실과 저장 봉투가 같은 값을 쓴다.
-    const cross = buildCrossTimeline(facts)
-    const factsText = formatYearReportFacts(facts, lang, cross)
-    // 엔진 달력(구간 · your call · 표시한 날 · 14달) — 순수 계산, 과금 전. 글쓴이 브리프 · 검사 · 저장 봉투가 같은 값.
-    const calendar = buildYearCalendar(cross, facts, cross.datesTz, now)
-    const calendarText = formatYearCalendarForWriter(calendar, lang)
 
     // 3c) 행 생성 — idempotencyKey unique + 입력 잠금(부분 unique)이 DB 잠금.
     const created = await createPending({
@@ -224,9 +246,10 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
       if (dup) return json({ reportId: dup.id, status: dup.status, charged: false, replay: true })
       // 같은 입력의 살아 있는 행(다른 탭·다른 키가 먼저 만들었다) — 이 요청은 차감하지 않는다.
       await idemStore.release(scopedKey)
+      // 진행 중을 먼저 읽는다 — 두 조회 사이에 막 완성돼도 뒤의 조회가 찾는다.
       const live =
-        (await findCompletedForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash)) ??
-        (await findInFlightForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash))
+        (await findInFlightForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash)) ??
+        (await findCompletedForInput(userId, YEAR_REPORT_TARGET_YEAR, input.inputHash))
       if (live) return json({ reportId: live.id, status: live.status, charged: false })
       return json({ error: 'in_progress' }, 409)
     }
@@ -287,6 +310,34 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
       await idemStore.release(scopedKey)
     }
 
+    /** 완성본 저장 — DB 오류면 한 번 더, 그래도 안 되면 실패 + 환불. false = 읽을 리포트가 없다. */
+    const keep = async (text: string): Promise<boolean> => {
+      try {
+        const ok = await markCompleted(rid, text, new Date())
+        if (!ok) logger.warn('[year-report] completed after the attempt was settled', { rid })
+        return ok
+      } catch (err) {
+        logger.warn('[year-report] persist failed — retrying once', {
+          reportId: rid,
+          err: err instanceof Error ? err.message : String(err),
+        })
+        try {
+          await markCompleted(rid, text, new Date())
+          return true
+        } catch {
+          await fail('persist_failed')
+          return false
+        }
+      }
+    }
+
+    // 4) 새 리포트 — 표에서 글을 뽑아 바로 저장한다. 글 뽑기가 던지면 아래 catch 가 환불한다.
+    if (typeof prepared === 'function') {
+      if (await keep(prepared())) return json({ reportId: rid, status: 'completed', charged: true })
+      return json({ error: 'year_report_failed' }, 500)
+    }
+
+    const { cross, factsText, calendar, calendarText } = prepared
     const systemPrompt = buildYearReportSystemPrompt(lang)
     const userPrompt = buildYearReportUserPrompt(factsText, calendarText, lang)
     const checkCtx: YearReportOutputContext = { lang, cross, calendar }
@@ -406,21 +457,7 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
             fallbackFields: stored.fallbacks.length,
           })
         }
-        const text = stored.content
-        try {
-          const ok = await markCompleted(rid, text, new Date())
-          if (!ok) logger.warn('[year-report] completed after the attempt was settled', { rid })
-        } catch (err) {
-          logger.warn('[year-report] persist failed — retrying once', {
-            reportId: rid,
-            err: err instanceof Error ? err.message : String(err),
-          })
-          try {
-            await markCompleted(rid, text, new Date())
-          } catch {
-            await fail('persist_failed')
-          }
-        }
+        await keep(stored.content)
       },
       // 빈 응답·즉시 오류 — 아무것도 못 받았으니 환불.
       onFailure: () => fail('empty_or_error'),
