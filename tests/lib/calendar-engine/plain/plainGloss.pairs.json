@@ -410,31 +410,6 @@
     "shown": "(Tiger: work)"
   },
   {
-    "rule": "pull -> slow",
-    "engine": "Big lifts and big pulls",
-    "shown": "Big lifts and big slow-downs"
-  },
-  {
-    "rule": "pull -> slow",
-    "engine": "Lifts and pulls",
-    "shown": "Lifts and slow-downs"
-  },
-  {
-    "rule": "pull -> slow",
-    "engine": "pulled it down",
-    "shown": "slowed it"
-  },
-  {
-    "rule": "pull -> slow",
-    "engine": "pulled the day down",
-    "shown": "slowed the day"
-  },
-  {
-    "rule": "pull -> slow",
-    "engine": "The pulls were",
-    "shown": "The slow-downs were"
-  },
-  {
     "rule": "saju element",
     "engine": "build Earth",
     "shown": "build the Earth element"

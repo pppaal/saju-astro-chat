@@ -15,7 +15,6 @@ import type { AppLocale } from '@/i18n/localeSwitch'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { encodeMarks } from '@/lib/share/dayMarks'
 import type { DayKind, PlainDay, PlainMonth } from './plainTypes'
-import { BEST_USE } from './dayActWords'
 import { actRows } from './dayAnswer'
 import { gloss, longDate, monthDay, shortDate, ui } from './plainWords'
 
@@ -179,15 +178,15 @@ export function monthShareText(m: PlainMonth, todayIso: string, L: AppLocale): s
     return L === 'ko'
       ? `${date}이 내 최고의 날이었어. 너는 언제였어?`
       : `${date} was my best day. When was yours?`
-  const topic = m.days.find((d) => d.iso === best)?.acts?.do?.topic
-  if (!topic)
+  // The name of the day as its window has it: 'Best day for love' · '사랑하는 사람과 보내기 가장 좋은 날'.
+  const title = m.days.find((d) => d.iso === best)?.acts?.title
+  if (!title)
     return L === 'ko'
       ? `${date}이 내 최고의 날이야. 너는 언제야?`
       : `${date} is my best day. When is yours?`
-  const [en, ko] = BEST_USE[topic]
   return L === 'ko'
-    ? `${date}은 내가 ${ko} 날이야. 너는 뭐 하는 날이야?`
-    : `${date} is my day to ${en}. What’s yours for?`
+    ? `${date}은 나한테 ${title}이야. 너는 뭐 하기 좋은 날이야?`
+    : `${date} is my ${title[0].toLowerCase()}${title.slice(1)}. What’s yours for?`
 }
 
 /** The same for one day: 'My calendar for Sat, Jan 30: “…” What does yours say?' */

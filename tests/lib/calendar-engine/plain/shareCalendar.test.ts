@@ -150,13 +150,18 @@ describe('a month with one thing to do and one to leave', () => {
   it('sends a message that asks back, in the right tense', () => {
     // Two friends can have the same best day, so the message says what the day is for.
     expect(monthShareText(m, '2026-12-11', 'en')).toBe(
-      'Sunday, December 20 is my day to ask for the big favor. What’s yours for?'
+      'Sunday, December 20 is my best day to ask for help. What’s yours for?'
     )
     expect(monthShareText(m, '2026-12-24', 'en')).toBe(
       'Sunday, December 20 was my best day. When was yours?'
     )
-    expect(monthShareText(m, '2026-12-11', 'ko')).toBe(
-      '12월 20일 일요일은 내가 큰 부탁을 하는 날이야. 너는 뭐 하는 날이야?'
+    const title = '도움을 청하기 가장 좋은 날'
+    const ko = {
+      ...m,
+      days: m.days.map((d) => (d === best ? { ...d, acts: { ...d.acts!, title } } : d)),
+    }
+    expect(monthShareText(ko, '2026-12-11', 'ko')).toBe(
+      '12월 20일 일요일은 나한테 도움을 청하기 가장 좋은 날이야. 너는 뭐 하기 좋은 날이야?'
     )
     expect(monthShareText(m, '2026-12-24', 'ko')).toBe(
       '12월 20일 일요일이 내 최고의 날이었어. 너는 언제였어?'

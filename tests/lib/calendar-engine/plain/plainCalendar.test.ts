@@ -27,11 +27,10 @@ import {
   drawnState,
   drawnTitle,
   tagWords,
-  verdictWords,
   ui,
   say,
 } from '@/lib/calendar-engine/plain/plainWords'
-import type { DayKind, PlainEvidence, ReasonTag } from '@/lib/calendar-engine/plain/plainTypes'
+import type { DayKind, ReasonTag } from '@/lib/calendar-engine/plain/plainTypes'
 import {
   dayActionPoolEntries,
   deriveDayActionRefs,
@@ -239,13 +238,12 @@ describe('plain wording is honest and paired', () => {
   })
 
   it('screen chrome (UI table) has both languages and passes the honesty check, every key', () => {
-    expect(UI_KEYS.length).toBeGreaterThan(80)
+    expect(UI_KEYS.length).toBeGreaterThan(70)
     for (const k of UI_KEYS) {
       cleanEn(`ui ${k}`, ui(k, 'en'))
       expect(ui(k, 'ko').trim(), `ui ${k} ko`).not.toBe('')
     }
     expect(ui('promise', 'en')).toBe('A reading is a tendency, not a promise.')
-    expect(ui('tuNoteTitle', 'en')).toBe('No birth time? Your calendar still works.')
   })
 
   it('compact calendar labels: the owner-approved words, in ko/en pairs (T3, T5)', () => {
@@ -279,7 +277,6 @@ describe('plain wording is honest and paired', () => {
       'moreAbout',
       'everyReason',
       'howCalendar',
-      'tuMore',
       'shareDay',
       'backToday',
       'makeYours',
@@ -335,7 +332,14 @@ describe('plain wording is honest and paired', () => {
       say.bestHours('9 am–3 pm', 'en'),
       say.hoursAround('9:00 am – 3:00 pm', 'US Central', 'en'),
       say.hoursWhy(['Water', 'Wood'], 'en'),
-      say.monthPlan({ best: '2027-01-04', rest: ['2027-01-13', '2027-01-15'] }, null, 'en'),
+      say.monthPlan(
+        {
+          best: { iso: '2027-01-04', title: 'Best day for love', top: true, today: false },
+          rest: ['2027-01-13', '2027-01-15'],
+        },
+        null,
+        'en'
+      ),
       say.shareMonth('January', 'en'),
       say.dayTurn('11:51 pm', false, 'en'),
       say.westSigns('Sun in Taurus', 'en'),
@@ -350,7 +354,7 @@ describe('plain wording is honest and paired', () => {
     }
   })
 
-  it('evidence tags and verdicts are clean pairs', () => {
+  it('evidence tags are clean pairs', () => {
     const tags: ReasonTag[] = [
       { size: 'big', dir: 'lift' },
       { size: 'medium', dir: 'lift' },
@@ -366,24 +370,6 @@ describe('plain wording is honest and paired', () => {
     }
     expect(tagWords({ size: 'big', dir: 'pull' }, 'en')).toBe('Big pull')
     expect(tagWords({ size: null, dir: 'mix' }, 'en')).toBe('Lift and pull')
-    const verdicts: Array<Pick<PlainEvidence, 'verdict' | 'verdictSub'>> = [
-      { verdict: 'lifts' },
-      { verdict: 'pulls' },
-      { verdict: 'even', verdictSub: 'pullsBigger' },
-      { verdict: 'even', verdictSub: 'liftsBigger' },
-      { verdict: 'swing' },
-      { verdict: 'swingSmall', verdictSub: 'pullsBigger' },
-      { verdict: 'liftsMid' },
-      { verdict: 'pullsMid' },
-    ]
-    for (const v of verdicts) {
-      for (const locale of ['en', 'ko'] as const) {
-        const w = verdictWords(v, locale)
-        const check = locale === 'en' ? cleanEn : cleanKo
-        check(`verdict ${v.verdict}`, w.text)
-        if (v.verdictSub) check(`verdict ${v.verdict} sub`, w.sub ?? '')
-      }
-    }
   })
 
   it('the How the calendar decides page is clean and paired (its last section names the limits)', () => {
@@ -435,7 +421,7 @@ describe('plain wording is honest and paired', () => {
     expect(say.bestHours('3–11 pm', 'en')).toBe('best 3–11 pm')
     // The same clock hours carry another element on another day, so the sentence says that they do.
     expect(say.hoursWhy(['Water'], 'en')).toBe(
-      'Hours have an element too, and it changes from day to day. On this day these are Water hours, and Water suits you.'
+      'On this day these are Water hours, and Water suits you.'
     )
     expect(say.hoursWhy(['Water', 'Wood'], 'en')).toContain('Water and Wood suit you.')
     expect(say.hoursWhy(['물', '나무'], 'ko')).toContain('물 · 나무의 시간이라 나에게 잘 맞아요.')
@@ -445,25 +431,47 @@ describe('plain wording is honest and paired', () => {
     expect(say.helperAnimals(['닭', '돼지'], 'ko')).toContain('닭 · 돼지예요.')
   })
 
-  it('the month in one or two sentences, with the days that are there', () => {
+  it('the month in two sentences: the best day by its own name and line, then the slow days', () => {
     const rest: [string, string] = ['2027-01-13', '2027-01-15']
-    const best = '2027-01-23'
-    expect(say.monthPlan({ best, weekday: '2027-01-04', rest }, null, 'en')).toBe(
-      'Save the big thing for Saturday the 23rd, or Monday the 4th if it has to be a weekday. The slowest stretch is the 13th to the 15th.'
+    const day = { iso: '2027-01-23', top: true, today: false }
+    const en = {
+      ...day,
+      title: 'Best day for love',
+      line: 'Tell one person what they mean to you.',
+    }
+    const ko = {
+      ...day,
+      title: '사랑하는 사람과 보내기 가장 좋은 날',
+      line: '한 사람에게 얼마나 소중한지 말해 주세요.',
+    }
+    expect(say.monthPlan({ best: en, rest }, null, 'en')).toBe(
+      'Saturday the 23rd is your best day for love: tell one person what they mean to you. Take it easy from the 13th to the 15th.'
+    )
+    expect(say.monthPlan({ best: ko, rest }, null, 'ko')).toBe(
+      '23일 토요일은 사랑하는 사람과 보내기 가장 좋은 날이에요. 한 사람에게 얼마나 소중한지 말해 주세요. 13일부터 15일까지는 쉬엄쉬엄 가세요.'
+    )
+    // The best day is over: the next one is a good day.
+    expect(
+      say.monthPlan({ best: { ...en, title: 'Good day for family', top: false } }, null, 'en')
+    ).toBe('Saturday the 23rd is a good day for family: tell one person what they mean to you.')
+    expect(say.monthPlan({ best: { ...en, today: true } }, null, 'en')).toMatch(
+      /^Today is your best day for love: /
+    )
+    expect(say.monthPlan({ best: { ...ko, today: true } }, null, 'ko')).toMatch(/^오늘은 /)
+    // The month after the one on the page is called by its name, once.
+    expect(say.monthPlan({ best: en, rest }, 'January', 'en')).toMatch(
+      /^In January, Saturday the 23rd is .+ Take it easy from the 13th to the 15th\.$/
+    )
+    expect(say.monthPlan({ best: ko }, '1월', 'ko')).toMatch(/^1월 23일 토요일은 /)
+    expect(say.monthPlan({ rest }, 'January', 'en')).toBe(
+      'In January, take it easy from the 13th to the 15th.'
     )
     expect(say.monthPlan({ rest: ['2027-01-21', '2027-01-22'] }, null, 'en')).toBe(
-      'The slowest stretch is the 21st and the 22nd.'
+      'Take it easy on the 21st and the 22nd.'
     )
-    expect(say.monthPlan({ best, rest }, 'January', 'en')).toBe(
-      'In January, save the big thing for Saturday the 23rd. The slowest stretch is the 13th to the 15th.'
-    )
-    expect(say.monthPlan({ rest }, 'January', 'en')).toBe(
-      'The slowest stretch in January is the 13th to the 15th.'
-    )
-    expect(say.monthPlan({ best, weekday: '2027-01-04', rest }, null, 'ko')).toBe(
-      '큰일은 23일 토요일에 하세요. 평일이어야 하면 4일 월요일이 좋아요. 제일 쉬엄쉬엄 갈 때는 13일부터 15일까지예요.'
-    )
-    expect(say.monthPlan({ best }, '1월', 'ko')).toBe('큰일은 1월 23일 토요일에 하세요.')
+    // An older saved month has no name and no line.
+    expect(say.monthPlan({ best: day }, null, 'en')).toBe('Saturday the 23rd is your best day.')
+    expect(say.monthPlan({ best: day }, null, 'ko')).toBe('23일 토요일은 가장 좋은 날이에요.')
     expect(say.monthPlan({}, null, 'en')).toBe('')
   })
 

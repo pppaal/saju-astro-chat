@@ -34,6 +34,7 @@ export const EXAMPLE_LINES: Readonly<Record<ActTopic, readonly [en: string, ko: 
     'Tell the waiter the soup was the best in town.',
     '여기 국물이 최고라고 식당에 말해 주세요.',
   ],
+  small: ['Eat dessert first, just once.', '한 번쯤은 디저트부터 드세요.'],
 }
 
 /** The day the card above the form shows: the next good day, or the best one when no good day is left. */

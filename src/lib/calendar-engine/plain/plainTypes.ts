@@ -161,8 +161,8 @@ export interface DayActs {
   do: DayAct | null
   leave: DayAct | null
   /**
-   * Why the day has its mark, or what evens out on a day without one. null: a day without a mark on which
-   * nobody would expect one.
+   * Why the day has its mark, or on a day without one what evens out. null: a day without a mark about which
+   * nothing sure can be said (birth time unknown).
    */
   mark: string | null
   /**
@@ -170,7 +170,10 @@ export interface DayActs {
    * never seems to know nothing about them.
    */
   keys?: string[]
-  /** What a day without a mark is called: 'A day for friends'. Missing: 'In-between day'. */
+  /**
+   * What the day is called, by its line to do: 'A day for friends' · 'Good day for family' · 'Best day for
+   * love'. Missing on a day to take it easy.
+   */
   title?: string
 }
 /** One of 'Your four signs': 'Work' · 'Rabbit' · 'birth month'. */
@@ -184,12 +187,7 @@ export interface SignRow {
 /** Who the reader is: the same in every month, but for the age. */
 export interface MonthKey {
   /** The line under the birthday. null: the birth element depends on the unknown hour. */
-  who: {
-    text: string
-    /** Birth time unknown: the words that ask for it (a link) and the end of the sentence. */
-    ask?: string
-    rest?: string
-  } | null
+  who: { text: string } | null
   signs: SignRow[]
   /** Birth time unknown: when the saju day turns on the birth date, and what to do about it. */
   turn?: string

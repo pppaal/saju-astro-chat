@@ -11,7 +11,7 @@
  *
  * 그리는 곳(UI)이 풀이에 넣는 글 — TodayCard · DayRead · EvidenceCard · SamplePeek:
  *  하루 한 줄(lineParts.rest, 없으면 line · 지난 날은 'that day'), 'Why:'(because.short),
- *  등급 첫 문장, 판정 문장(verdictWords), 근거 줄(saju · astro 의 long)과 뜻 줄(mean),
+ *  등급 첫 문장, 근거 줄(saju · astro 의 long)과 뜻 줄(mean),
  *  몫 문장(share.text), Good for · Try not to · Tip, 그날의 달력 메모(events), 'For checking against an
  *  almanac' 접힘의 줄(why.details 의 label · text).
  *
@@ -51,7 +51,6 @@ vi.mock('@/lib/db/prisma', () => {
 const { describeRealEphemeris } = await import('../../../helpers/realEphemeris')
 const { loadPlainMonth, natalLoader } = await import('@/app/calendar/plainMonthServer')
 const { gloss, glossEn } = await import('@/lib/calendar-engine/plain/plainGloss')
-const { verdictWords } = await import('@/lib/calendar-engine/plain/plainWords')
 const { foldReasons, westReason } = await import('@/lib/calendar-engine/plain/dayAnswer')
 const { lunarYearAnimal } = await import('@/lib/calendar-engine/plain/lunarYearAnimal')
 const { undateText } = await import('@/lib/calendar-engine/derivers/datedText')
@@ -123,8 +122,6 @@ function drawn(pm: Plain, L: 'en' | 'ko'): string[] {
     const ev = d.ev
     if (ev) {
       out.push(ev.because.short ?? ev.because.text)
-      const v = verdictWords(ev, L)
-      out.push(v.text, v.sub ?? '')
       const west = westReason(ev)
       for (const r of foldReasons(d)) out.push(r.long)
       if (west && west !== 'everyone') out.push(west.long)
