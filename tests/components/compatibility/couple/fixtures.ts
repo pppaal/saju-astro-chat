@@ -21,7 +21,7 @@ function why(en: string, ko: string, oneIn?: number): Why {
   return {
     text: bi(en, ko),
     from: 'saju',
-    ours: en.startsWith('Our rule:'),
+    ours: false,
     ...(oneIn && {
       odds: {
         oneIn,
@@ -31,6 +31,16 @@ function why(en: string, ko: string, oneIn?: number): Why {
     }),
   }
 }
+
+/** A reason that rests on a rule of our own: only the tap says so. */
+const ownRule = (en: string, ko: string): Why => ({
+  ...why(en, ko),
+  ours: true,
+  how: bi(
+    'This part is our own rule, not an old one.',
+    '이 부분은 옛 책이 아니라 저희가 만든 규칙이에요.'
+  ),
+})
 
 const line = (id: string, en: string, ko: string, reason: Why): Line => ({
   id,
@@ -43,12 +53,19 @@ const row = (topic: WeekTopic, title: Bi, said: Line): WeekRow => ({ ...said, to
 const TWO_PICTURES = {
   oneIn: 50,
   how: 'exact' as const,
-  text: bi('1 in 50 pairs of birthdays gets these two.', '생일 50쌍 중 1쌍만 이 두 그림이에요.'),
+  text: bi(
+    'There are ten, so 1 in 50 pairs of birthdays gets these two.',
+    '그림은 열 가지라서, 생일 50쌍 가운데 1쌍이 이 두 그림이에요.'
+  ),
 }
 
 const METHOD = bi(
   'Two old ways of reading a birthday. Korean saju turns the birth date and hour into eight letters. Western astrology looks at where the planets stood. We compare yours letter by letter and planet by planet.',
   '생일을 읽는 오래된 방법 두 가지를 썼어요. 사주는 태어난 날짜와 시간을 여덟 글자로 바꾸고, 서양 점성술은 그때 별이 어디 있었는지 봐요.'
+)
+const PICTURES = bi(
+  'The name above the headline comes from saju, too: every birth day has a picture.',
+  '제목 위의 이름도 사주에서 왔어요. 태어난 날마다 그림이 하나씩 있어요.'
 )
 const PROMISE = bi(
   'This report describes what two old traditions read in a chart. It doesn’t promise that anything will happen, and it is not medical, legal or financial advice.',
@@ -56,7 +73,7 @@ const PROMISE = bi(
 )
 const HOURS_RULE = bi(
   'Best hours: the two hours that belong to the animal of your birth day.',
-  '기운 나는 시간: 태어난 날의 동물에게 주어진 두 시간이에요.'
+  '좋은 시간: 태어난 날의 동물에게 주어진 두 시간이에요.'
 )
 
 /** Dating, both birth times. Maya filled in the form. */
@@ -92,13 +109,77 @@ export const DATING: CoupleReport = {
   underLead: null,
   pairName: {
     text: bi('The Flower and the Mountain', '꽃과 산'),
-    who: bi(
-      'In saju Ethan’s birth day is a flower, the kind that comes up through the sidewalk. Maya’s is a mountain, still there when the plan falls apart.',
-      '사주에서 이선 님의 태어난 날은 꽃이에요. 보도블록 틈에서도 피는 꽃이요. 마야 님은 산이에요. 계획이 틀어져도 그 자리에 있어요.'
-    ),
     odds: TWO_PICTURES,
   },
   alsoRare: [],
+  inShort: {
+    easy: {
+      id: 'short.easy.Venus.fire+fire.1',
+      title: bi('Easy: showing you care', '쉬운 것: 마음 표현'),
+      text: bi(
+        'When one of you wins something, the other one claps the loudest.',
+        '한 사람이 뭔가 해내면, 다른 사람이 제일 크게 박수를 쳐요.'
+      ),
+    },
+    work: {
+      id: 'short.work.Mars.air+water.0',
+      title: bi('Takes work: arguing', '노력이 필요한 것: 다툼'),
+      text: bi(
+        'Ethan wants to talk it out now. Maya goes quiet.',
+        '이선 님은 지금 얘기하고 싶어 해요. 마야 님은 조용해져요.'
+      ),
+    },
+    why: why(
+      'Why: the planet of affection was in the same kind of sign for you both. The planet of temper wasn’t.',
+      '근거: 애정의 별은 두 분 다 같은 종류의 별자리에 있었어요. 욱하는 마음의 별은 아니었고요.'
+    ),
+  },
+  pulls: [
+    {
+      who: 0,
+      gets: {
+        id: 'pull.gets.Leo.0',
+        text: bi(
+          'Somebody who brags about Ethan when Ethan isn’t even there.',
+          '이선 님이 없는 자리에서도 이선 님 자랑을 하는 사람.'
+        ),
+      },
+      keeps: {
+        id: 'pull.keeps.상관.1',
+        text: bi(
+          'Somebody who asks what Ethan really thinks and can take the answer.',
+          '이선 님의 진짜 생각을 묻고, 답을 들어도 괜찮은 사람.'
+        ),
+      },
+      why: why(
+        'Why: the planet of affection was in Leo, the sign that likes to be praised. The partner’s half of Ethan’s birth day says: somebody Ethan can be honest with.',
+        '근거: 애정의 별이 칭찬에 약한 사자자리에 있었어요. 태어난 날의 배우자 자리는 솔직해질 수 있는 사람이에요.'
+      ),
+      note: bi('I bragged about you at lunch today.', '오늘 점심때 네 자랑했어.'),
+    },
+    {
+      who: 1,
+      gets: {
+        id: 'pull.gets.Aries.0',
+        text: bi(
+          'Somebody who’s already on the way, not “maybe next week.”',
+          '“다음 주쯤?” 말고, 벌써 오고 있는 사람.'
+        ),
+      },
+      keeps: {
+        id: 'pull.keeps.비견.0',
+        text: bi(
+          'Somebody who has plans of their own on Saturday, too.',
+          '토요일에 자기 약속도 따로 있는 사람.'
+        ),
+      },
+      why: why(
+        'Why: the planet of affection was in Aries, the sign that can’t wait. The partner’s half of Maya’s birth day says: somebody with a life of their own.',
+        '근거: 애정의 별이 기다리지 못하는 양자리에 있었어요. 태어난 날의 배우자 자리는 자기 생활이 있는 사람이에요.'
+      ),
+      note: bi('Put your shoes on. I’m downstairs.', '신발 신어. 나 아래층이야.'),
+    },
+  ],
   week: [
     row(
       'decides',
@@ -133,9 +214,9 @@ export const DATING: CoupleReport = {
         'week.clocks.1',
         'By eight on Saturday Maya is back from two errands. Ethan isn’t open for questions until nine.',
         '토요일 아침 여덟 시면 마야 님은 볼일 두 개를 끝내고 들어와요. 이선 님은 아홉 시 전에는 질문을 안 받아요.',
-        why(
-          'Our rule: best hours by the animal of your birth day, not your birth year. Maya’s is the Dragon, 7 to 9. Ethan’s is the Snake, 9 to 11.',
-          '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. 마야 님은 용, 7~9시. 이선 님은 뱀, 9~11시.'
+        ownRule(
+          'Why: Ethan was born on a Snake day and Maya on a Dragon day. The Snake’s time is 9 to 11 am, the Dragon’s 7 to 9 am.',
+          '근거: 이선 님은 뱀의 날, 마야 님은 용의 날에 태어났어요. 뱀의 시간은 아침 9~11시, 용의 시간은 아침 7~9시예요.'
         )
       )
     ),
@@ -146,9 +227,9 @@ export const DATING: CoupleReport = {
         'week.money.1',
         'Maya knows what the trip costs before it’s booked. Ethan is fine with the budget, except for that one dinner.',
         '마야 님은 예약도 하기 전에 여행 경비를 다 알아요. 이선 님도 그 예산에 찬성이에요. 그 저녁 한 끼만 빼고요.',
-        why(
-          'Our rule: saju has a star for money that comes every month and one for money that comes in a rush. Maya has the first, Ethan has both.',
-          '저희 규칙: 사주에는 매달 들어오는 돈의 별과 한꺼번에 들어오는 돈의 별이 있어요. 마야 님은 앞의 것만, 이선 님은 둘 다 있어요.'
+        ownRule(
+          'Why: saju finds both steady and quick money in Ethan’s chart and only steady money in Maya’s.',
+          '근거: 사주로 보면 이선 님에게는 꾸준한 돈과 빠른 돈의 글자가 다 있고, 마야 님에게는 꾸준한 돈의 글자만 있어요.'
         )
       )
     ),
@@ -159,9 +240,9 @@ export const DATING: CoupleReport = {
       'argument.starts.1',
       'It starts when Sunday gets planned without Ethan, or Maya gets a flat “sure.”',
       '이선 님만 빼고 일요일 약속이 정해지거나, 마야 님에게 시큰둥한 “그래”가 돌아올 때 시작돼요.',
-      why(
-        'Our rule: how each of you argues, read from Mars. Ethan’s is in Libra, Maya’s in Cancer.',
-        '저희 규칙: 다투는 방식은 화성으로 읽어요. 이선 님은 천칭자리, 마야 님은 게자리예요.'
+      ownRule(
+        'Why: the planet of temper was in Libra for Ethan, the sign that wants it fair. For Maya it was in Cancer, the one that notices every slight.',
+        '근거: 욱하는 마음의 별이 이선 님은 공평한 걸 좋아하는 천칭자리, 마야 님은 작은 일에도 서운해하는 게자리에 있었어요.'
       )
     ),
     turns: [
@@ -204,18 +285,18 @@ export const DATING: CoupleReport = {
           '네 마디면 마야 님 기분이 좋은 날이에요. 한 마디면 아니고요.'
         ),
       ],
-      why: why(
-        'Our rule: read from Mercury, like the phones above.',
-        '저희 규칙: 위의 연락처럼 수성으로 읽어요.'
+      why: ownRule(
+        'Why: it’s the planet of messages again, as with your phones.',
+        '근거: 연락할 때처럼 이것도 연락의 별로 봤어요.'
       ),
     },
     bestTime: line(
       'argument.time.1',
       'Not at midnight. Saturday at nine, once the coffee is poured.',
       '밤 열두 시에는 하지 마세요. 토요일 아침 아홉 시, 커피부터 따라 놓고요.',
-      why(
-        'Our rule: the hour between the Snake’s and the Dragon’s.',
-        '저희 규칙: 뱀의 시간과 용의 시간 사이예요.'
+      ownRule(
+        'Why: it’s halfway between Ethan’s best hours and Maya’s.',
+        '근거: 이선 님의 좋은 시간과 마야 님의 좋은 시간 사이예요.'
       )
     ),
   },
@@ -240,32 +321,7 @@ export const DATING: CoupleReport = {
       )
     ),
   ],
-  notes: {
-    items: [
-      {
-        from: 0,
-        to: 1,
-        text: bi('Put your shoes on. I’m downstairs.', '신발 신어. 나 아래층이야.'),
-        tease: bi(
-          'Maya gets a different line. Ask what it says.',
-          '마야 님 화면에는 다른 문장이 나와요. 뭐라고 쓰여 있는지 물어보세요.'
-        ),
-      },
-      {
-        from: 1,
-        to: 0,
-        text: bi('I bragged about you at lunch today.', '오늘 점심때 네 자랑했어.'),
-        tease: bi(
-          'Ethan gets a different line. Ask what it says.',
-          '이선 님 화면에는 다른 문장이 나와요. 뭐라고 쓰여 있는지 물어보세요.'
-        ),
-      },
-    ],
-    why: why(
-      'Our rule: read from Venus, the planet of affection. Maya’s is in Aries, Ethan’s in Leo.',
-      '저희 규칙: 애정을 보는 별 금성으로 읽어요. 마야 님은 양자리, 이선 님은 사자자리예요.'
-    ),
-  },
+  notes: null,
   closing: null,
   dates: null,
   picture: {
@@ -303,6 +359,7 @@ export const DATING: CoupleReport = {
   ),
   basis: {
     method: METHOD,
+    pictures: PICTURES,
     leftOut: [],
     ourRules: [
       HOURS_RULE,
@@ -386,9 +443,9 @@ export const DATING_DATES: SharedDates = {
         ),
       },
     ],
-    why: why(
-      'Our rule: a month helps when its letters feed one of you and press on neither.',
-      '저희 규칙: 그 달의 글자가 한 분을 돕고 아무도 누르지 않으면 편한 달이에요.'
+    why: ownRule(
+      'Why: months have animals, too. The Horse month helps Ethan and presses on neither of you.',
+      '근거: 달에도 동물이 있어요. 말의 달은 이선 님을 돕고, 두 분 다 누르지 않아요.'
     ),
   },
   together: {
@@ -431,10 +488,6 @@ export const MARRIED: CoupleReport = {
   ),
   pairName: {
     text: bi('The Rain and the Tall Tree', '비와 큰 나무'),
-    who: bi(
-      'In saju Bartholomew’s birth day is rain, the one who notices first. Maria-Guadalupe’s is a tall tree, the one everybody meets under.',
-      '사주에서 바르톨로뮤 님의 태어난 날은 비예요. 제일 먼저 알아채요. 마리아과달루페 님은 큰 나무예요. 다들 그 아래에서 만나요.'
-    ),
     odds: TWO_PICTURES,
   },
   alsoRare: [
@@ -514,22 +567,51 @@ export const FRIENDS: CoupleReport = {
     'The Sun and the River could carry a couch up four floors and still be friends by dinner.',
     '해 님과 강 님은 소파를 들고 네 층을 올라가도 저녁이면 여전히 친구예요.',
     why(
-      'Why: your two Mars, the planet of energy and temper, line up almost to the exact degree.',
-      '근거: 힘과 성미를 보는 두 분의 화성이 거의 정확하게 좋은 각도로 이어져요.',
+      'Why: your two Mars, the planet of drive, line up almost to the exact degree.',
+      '근거: 두 분의 화성(밀고 나가는 별)이 거의 정확하게 좋은 각도로 이어져요.',
       45
     )
   ),
   pairName: {
     text: bi('The Sun and the River', '해와 강'),
-    who: bi(
-      'In saju one birth day here is the sun, and the room knows when it’s in. The other is a river, always one more idea.',
-      '사주에서 한 분의 태어난 날은 해예요. 들어오면 방이 알아요. 다른 한 분은 강이에요. 생각이 늘 하나 더 있어요.'
-    ),
     odds: TWO_PICTURES,
   },
   argument: {
     ...(DATING.argument as NonNullable<CoupleReport['argument']>),
     title: bi('How you two argue', '두 분이 다투는 방식'),
+  },
+  inShort: {
+    ...(DATING.inShort as NonNullable<CoupleReport['inShort']>),
+    easy: {
+      id: 'short.easy.Mercury.fire+air.0',
+      title: bi('Easy: talking', '쉬운 것: 대화'),
+      text: bi(
+        'The Sun starts a story. The River keeps asking, “And then?”',
+        '해 님이 얘기를 꺼내요. 강 님은 계속 “그래서?” 하고 물어요.'
+      ),
+    },
+    why: why(
+      'Why: the planet of messages was in two signs that get along. The planet of temper wasn’t.',
+      '근거: 연락의 별은 서로 잘 맞는 두 별자리에 있었어요. 욱하는 마음의 별은 아니었고요.'
+    ),
+  },
+  pulls: null,
+  notes: {
+    items: [
+      {
+        from: 0,
+        to: 1,
+        text: bi('Shoes on. I’m outside.', '신발 신어. 나 밖이야.'),
+        tease: bi(
+          'The River gets a different line. Ask what it says.',
+          '강 님 화면에는 다른 문장이 나와요. 뭐라고 쓰여 있는지 물어보세요.'
+        ),
+      },
+    ],
+    why: why(
+      'Why: it follows the River’s Venus, here the planet of what people like, in Aries.',
+      '근거: 여기서는 뭘 좋아하는지 보는 별인 강 님의 금성으로 골랐어요. 양자리예요.'
+    ),
   },
   picture: {
     names: bi('The Sun & the River', '해 & 강'),
@@ -540,8 +622,8 @@ export const FRIENDS: CoupleReport = {
       '해 님과 강 님은 소파를 들고 네 층을 올라가도 저녁이면 여전히 친구예요.'
     ),
     why: bi(
-      'Your two Mars, the planet of energy, line up almost to the exact degree.',
-      '힘을 보는 두 분의 화성이 거의 정확하게 이어져요.'
+      'Your two Mars, the planet of drive, line up almost to the exact degree.',
+      '두 분의 화성(밀고 나가는 별)이 거의 정확하게 이어져요.'
     ),
   },
   messages: {
@@ -570,6 +652,8 @@ export const CRUSH: CoupleReport = {
     'This can’t tell you if Maya likes you. It can tell you how to ask.',
     '이 글은 마야 님의 마음은 몰라요. 어떻게 물어보면 좋은지는 알려 드릴 수 있어요.'
   ),
+  inShort: null,
+  pulls: null,
   week: [
     row(
       'texting',
@@ -588,9 +672,9 @@ export const CRUSH: CoupleReport = {
         'crush.hours.early',
         'Write around lunch. Maya is most awake when nobody should get a text yet.',
         '점심때쯤 쓰세요. 마야 님이 제일 또렷한 때는 아직 아무에게도 문자하면 안 되는 이른 시간이에요.',
-        why(
-          'Our rule: best hours by the animal of a birth day, not of the birth year. Maya’s is the Dragon.',
-          '저희 규칙: 기운 나는 시간은 띠가 아니라 태어난 날의 동물로 봐요. 마야 님은 용이에요.'
+        ownRule(
+          'Why: Maya was born on a Dragon day, and the Dragon has its time while most people sleep.',
+          '근거: 마야 님은 용의 날에 태어났고, 용의 시간은 다들 자는 때예요.'
         )
       )
     ),
@@ -602,9 +686,9 @@ export const CRUSH: CoupleReport = {
       'crush.misread.libra',
       'You write, “Let’s be fair about this.” Maya reads, “You’re being dramatic.”',
       '“공평하게 얘기해 보자”라고 쓰면 마야 님은 “네가 유난이야”로 읽어요.',
-      why(
-        'Our rule: how people argue, read from Mars, the planet of temper. Yours is in Libra, Maya’s in Cancer.',
-        '저희 규칙: 다투는 모습은 욱하는 마음의 별 화성으로 봐요. 내 화성은 천칭자리, 마야 님은 게자리예요.'
+      ownRule(
+        'Why: the planet of temper was in Libra for you and in Cancer for Maya.',
+        '근거: 욱하는 마음의 별이 내 쪽은 천칭자리, 마야 님은 게자리에 있었어요.'
       )
     ),
   },
@@ -621,9 +705,9 @@ export const CRUSH: CoupleReport = {
         tease: null,
       },
     ],
-    why: why(
-      'Our rule: read from Maya’s Venus in Aries.',
-      '저희 규칙: 양자리에 있는 마야 님의 금성으로 읽어요.'
+    why: ownRule(
+      'Why: Maya’s Venus, the planet of affection, is in Aries, the sign that likes a straight question.',
+      '근거: 마야 님의 금성(애정의 별)이 돌려 말하는 걸 싫어하는 양자리에 있어요.'
     ),
   },
   closing: bi(

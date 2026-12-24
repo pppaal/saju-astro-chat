@@ -1,14 +1,16 @@
 /** Puts the parts together in the order in which they depend on each other. */
-import { COUPLE_REPORT_VERSION, type CoupleReport } from '../types'
+import { COUPLE_REPORT_VERSION, type Bi, type CoupleReport } from '../types'
 import { writeArgument } from './argue'
 import { writeBasis } from './basis'
 import type { Couple } from './couple'
 import { writeCrush } from './crush'
+import { writeInShort } from './easy'
 import { explainSaju } from './explain'
 import { writeGives } from './gives'
 import { writeOpening } from './lead'
 import { writeNotes } from './notes'
 import { viewOf, writePairName } from './pairName'
+import { writePulls } from './pull'
 import { writeAsk, writeMessages, writePicture } from './share'
 import { writeWeek } from './week'
 
@@ -20,9 +22,15 @@ function writeForTwo(couple: Couple): CoupleReport {
   const gives = writeGives(couple, opening)
   const { rows: week, front } = writeWeek(couple, opening, gives)
   const pairName = writePairName(couple)
-  const quotes = [opening.line, ...week].map(({ text }) => text.en).join(' ')
-  const { line: lead, short, alsoRare } = opening
-  const picture = writePicture(couple, { pairName, line: lead.text, short })
+  const quotesOf = (lines: { text: Bi }[]) => lines.map(({ text }) => text.en).join(' ')
+  const before = { opening, gives, front, quotes: quotesOf([opening.line, ...week]) }
+  const answer = writeInShort(couple, before)
+  const { inShort, looks, hopes } = answer
+  const cards = writePulls(couple, hopes)
+  const short = [inShort.easy, ...(inShort.work ? [inShort.work] : [])]
+  const quotes = quotesOf([opening.line, ...week, ...short])
+  const { line: lead, alsoRare } = opening
+  const picture = writePicture(couple, { pairName, line: lead.text, short: opening.short })
   return {
     v: COUPLE_REPORT_VERSION,
     kind: couple.kind,
@@ -34,11 +42,19 @@ function writeForTwo(couple: Couple): CoupleReport {
     underLead: null,
     pairName,
     alsoRare,
+    inShort,
+    pulls: cards?.pulls ?? null,
     week,
-    argument: writeArgument(couple, { actors: gives.actors, front, quotes }),
+    argument: writeArgument(couple, {
+      actors: [...gives.actors, ...answer.actors],
+      front: answer.front,
+      looks,
+      quiet: cards?.quiet ?? [],
+      quotes,
+    }),
     misread: null,
     gives: gives.lines,
-    notes: writeNotes(couple),
+    notes: cards ? null : writeNotes(couple),
     closing: null,
     dates: null,
     picture,

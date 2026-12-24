@@ -16,6 +16,8 @@ import type {
 type Language = keyof Bi
 
 const HEADINGS = {
+  inShort: { en: 'You two, in short', ko: '두 분은 이래요' },
+  pulls: { en: 'What wins each of you over', ko: '서로 이런 데 끌려요' },
   week: { en: 'A normal week', ko: '평범한 한 주' },
   weekCrush: { en: 'Before you write', ko: '연락하기 전에' },
   ends: { en: 'What ends it', ko: '이 말이면 끝나요' },
@@ -45,8 +47,28 @@ export function renderReport(report: CoupleReport, language: Language): string {
   add(`# ${t(report.lead.text)}`, why(report.lead.why))
   if (report.underLead) add(t(report.underLead))
   add(`[ ${t(report.messages.button)} ]`)
-  add(`${t(report.pairName.who)} ${t(report.pairName.odds.text)}`)
   report.alsoRare.forEach(line)
+
+  const { inShort, pulls } = report
+  if (inShort) {
+    heading(HEADINGS.inShort)
+    const short = [inShort.easy, ...(inShort.work ? [inShort.work] : [])]
+    add(...short.map(({ title, text }) => `${t(title)}. ${t(text)}`), why(inShort.why))
+  }
+  if (pulls) {
+    heading(HEADINGS.pulls)
+    for (const { who, gets, keeps, why: reason, note } of pulls) {
+      const N = name(who)
+      add(
+        ...(gets
+          ? [`${t({ en: `What wins ${N} over`, ko: `${N}이 끌리는 사람` })}: ${t(gets.text)}`]
+          : []),
+        `${t({ en: `What keeps ${N}`, ko: `${N}이 오래 좋아하는 사람` })}: ${t(keeps.text)}`,
+        why(reason),
+        `${t({ en: `You can text ${N}`, ko: `${N}에게 보낼 문자` })}: ${quote(note)}`
+      )
+    }
+  }
 
   heading(crush ? HEADINGS.weekCrush : HEADINGS.week)
   for (const row of report.week) add(`${t(row.title)}. ${t(row.text)}`, why(row.why))
@@ -85,8 +107,10 @@ export function renderReport(report: CoupleReport, language: Language): string {
 
   const note = ({ from, to, text, tease }: NoteToSend) =>
     [`${name(from)} → ${name(to)}: ${quote(text)}`, ...(tease ? [t(tease)] : [])].join(' ')
-  heading(HEADINGS.note)
-  add(...report.notes.items.map(note), why(report.notes.why))
+  if (report.notes) {
+    heading(HEADINGS.note)
+    add(...report.notes.items.map(note), why(report.notes.why))
+  }
 
   const { dates } = report
   if (dates) {
@@ -118,6 +142,7 @@ export function renderReport(report: CoupleReport, language: Language): string {
   if (report.ask) add(t(HEADINGS.ask), t(report.ask))
   heading(HEADINGS.basis)
   add(t(basis.method))
+  add(`${t(basis.pictures)} ${t(report.pairName.odds.text)}`)
   for (const { text } of basis.leftOut) add(t(text))
   if (basis.dayNote) add(t(basis.dayNote))
   if (basis.ageNote) add(t(basis.ageNote))

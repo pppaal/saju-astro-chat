@@ -5,17 +5,33 @@ The Rain and the Mountain
 
 [ Send this to Luis ]
 
-In saju, Korean birthday reading, Luis’s birth day is rain, the one who notices first. Dana’s is a mountain, still there when the plan falls apart. There are ten pictures, so 1 in 50 pairs of birthdays gets these two.
+## You two, in short
+
+Easy: showing you care. No big words. Somebody already took out the trash.
+Takes work: talking. Dana says it straight out. Luis is still thinking about it on Thursday.
+(Why: the planet of affection was in the same kind of sign for you both. The planet of messages wasn’t.)
+
+## What wins each of you over
+
+What wins Luis over: Somebody who cooks and won’t let Luis help.
+What keeps Luis: Somebody who says Friday and means Friday.
+(Why: the planet of affection was in Taurus, the sign that likes to be comfortable. The partner’s half of Luis’s birth day says: somebody to count on.)
+You can text Luis: “I’m cooking. You only have to sit.”
+
+What wins Dana over: Somebody who does on Tuesday what they said on Monday.
+What keeps Dana: Somebody who still orders what they had on the first date.
+(Why: the planet of affection was in Capricorn, the sign that goes by what people do. The partner’s half of Dana’s birth day says: somebody steady.)
+You can text Dana: “I took care of the thing you’ve been putting off.”
 
 ## A normal week
 
 Who decides. Nobody, mostly. One of you says, “Should we just stay in?” and the other already has the blanket.
-(Why: in saju the Rain and the Mountain are one of the five classic matches. So you often want the same thing.)
+(Why: in saju, Korean birthday reading, the Rain and the Mountain are one of the five classic matches. So you often want the same thing.)
 
-Your phones. Dana sends five in a row. The fifth is the point. Luis still has the first message Dana ever sent.
+Your phones. Dana sends five in a row. The fifth is the point. Luis wants a text when Dana gets there, every time.
 (Why: the planet of messages was in Sagittarius for Dana, the sign that can’t sit still. For Luis it was in Cancer, the one that remembers every word.)
 
-Your evenings. At eleven at night Dana starts on the closet. Luis was asleep by the second episode.
+Your evenings. At midnight Dana is still saying, “One more episode.” Luis was asleep by the second episode.
 (Why: Luis was born on a Snake day and Dana on a Rat day. The Snake’s time is 9 to 11 am, the Rat’s 11 pm to 1 am.)
 
 Your families. Luis’s family asks about Dana before they ask about Luis.
@@ -39,7 +55,7 @@ Not on the phone. Sunday at five, on a walk around the block.
 (Why: it’s halfway between Luis’s best hours and Dana’s.)
 
 How you can tell something is wrong
-If Luis asks, “Did you mean that?” call.
+If Luis forgets to ask for that text, something is on Luis’s mind.
 Five in a row means Dana is fine. None until evening means ask.
 (Why: it’s the planet of messages again, as with your phones.)
 
@@ -50,12 +66,6 @@ Dana tells good news twice: once to Luis, once to everybody else.
 
 The last bus is gone, and Luis’s phone is at four percent. Dana already knows who to call.
 (Why: in saju Dana was born on the day of a mountain and a Rat, the kind that doesn’t rattle.)
-
-## One text to send
-
-Luis → Dana: “It’s booked. You don’t have to think about it.” Dana gets a different line. Ask what it says.
-Dana → Luis: “I’m cooking. You only have to sit.” Luis gets a different line. Ask what it says.
-(Why: each text follows the other one’s Venus, the planet of affection, Taurus for Luis and Capricorn for Dana.)
 
 ## Dates for the two of you
 
@@ -85,8 +95,8 @@ Mars, the planet of temper, is in water signs for both.
 ## Messages and the link
 
 button: Send this to Luis
-message: This has never met us and says you still have the first message I ever sent you. True?
-messageWithTicks: I ticked {n} of {m}. This has never met us and says you still have the first message I ever sent you. True?
+message: This has never met us and says you want a text when I get there, every time. True?
+messageWithTicks: I ticked {n} of {m}. This has never met us and says you want a text when I get there, every time. True?
 argument: It says when I say, “Nothing. Why?” you hear, “Something is, and it’s you.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Dana made this from your two birthdays.
@@ -100,6 +110,8 @@ When I say, “Nothing. Why?” Luis hears, “Something is, and it’s you.” 
 ## Where this comes from
 
 Two old ways of reading a birthday. Korean saju turns the birth date and hour into eight letters. Western astrology looks at where the planets stood. We compare yours letter by letter and planet by planet. Without the hour we read six of the eight letters for each of you.
+
+The name above the headline comes from saju, too: every birth day has a picture. Luis’s is the Rain, Dana’s is the Mountain. There are ten, so 1 in 50 pairs of birthdays gets these two.
 
 Without Luis’s birth time we leave out money habits and everything that needs the exact place of the Moon.
 

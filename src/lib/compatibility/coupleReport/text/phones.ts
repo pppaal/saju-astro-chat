@@ -1,5 +1,5 @@
 /**
- * How somebody texts, by the sign of Mercury. Two wordings per sign, so that two friends who both
+ * How somebody texts, by the sign of Mercury. Three wordings per sign, so that two friends who both
  * read their reports do not find the same line twice.
  */
 import type { Sign } from '../facts/sky'
@@ -14,7 +14,7 @@ export interface Phone {
   tell: Row
 }
 
-export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
+export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
   Aries: [
     {
       line: [
@@ -33,6 +33,14 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
       tell: [
         'If {N} lets you finish typing, ask what’s wrong.',
         '{N}이 끝까지 기다려 주면, 무슨 일 있냐고 물어보세요.',
+      ],
+    },
+    {
+      line: ['{N} calls. Typing takes too long.', '{N}은 전화해요. 쓰는 건 너무 오래 걸린대요.'],
+      you: ['call because typing takes too long', '쓰는 건 너무 오래 걸린다고 전화한대'],
+      tell: [
+        'If {N} types it all out instead of calling, something’s up.',
+        '{N}이 전화 대신 길게 써서 보내면, 뭔가 있는 거예요.',
       ],
     },
   ],
@@ -65,6 +73,20 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
         '온전한 문장이면 {N}은 괜찮은 거예요. “ㅇ” 하나면 물어보세요.',
       ],
     },
+    {
+      line: [
+        '{N} sends one picture of the food, and that’s the invitation.',
+        '{N}은 음식 사진 한 장을 보내요. 그게 오라는 말이에요.',
+      ],
+      you: [
+        'send one picture of the food and that’s the invitation',
+        '음식 사진 한 장만 보내는데 그게 오라는 말이래',
+      ],
+      tell: [
+        'If {N} says, “I’m not hungry,” it isn’t about food.',
+        '{N}이 “배 안 고파” 하면, 음식 얘기가 아니에요.',
+      ],
+    },
   ],
   Gemini: [
     {
@@ -93,6 +115,20 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
       tell: [
         'When {N} gets the chat right and sends one line, ask.',
         '{N}이 방도 안 틀리고 한 줄만 보내면, 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} starts a message, calls halfway through, and keeps typing.',
+        '{N}은 쓰다 말고 전화해요. 통화하면서도 계속 쓰고 있고요.',
+      ],
+      you: [
+        'start a message, call me halfway through and keep typing',
+        '쓰다 말고 전화하고 통화하면서도 계속 쓴대',
+      ],
+      tell: [
+        'If {N} has nothing to add, ask twice.',
+        '{N}이 덧붙일 말이 없다고 하면, 두 번 물어보세요.',
       ],
     },
   ],
@@ -125,6 +161,17 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
         '{N}이 “그 말 진심이야?” 하고 물으면, 전화해 보세요.',
       ],
     },
+    {
+      line: [
+        '{N} wants a text when {O} gets there, every time.',
+        '{N}은 {O}이 도착하면 꼭 문자하라고 해요. 매번요.',
+      ],
+      you: ['want a text when I get there, every time', '도착하면 꼭 문자하라고 한대, 매번'],
+      tell: [
+        'If {N} forgets to ask for that text, something is on {N}’s mind.',
+        '{N}이 “도착하면 문자해”라는 말을 깜빡하면, 마음에 걸리는 게 있는 거예요.',
+      ],
+    },
   ],
   Leo: [
     {
@@ -155,6 +202,20 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
         '{N}이 “별거 없었어” 하면, 한 번 더 물어보세요.',
       ],
     },
+    {
+      line: [
+        '{N} puts three exclamation points where others put one.',
+        '{N}은 남들이 느낌표 하나 찍을 데에 세 개를 찍어요.',
+      ],
+      you: [
+        'put three exclamation points where others put one',
+        '남들이 느낌표 하나 찍을 데에 세 개를 찍는대',
+      ],
+      tell: [
+        'No exclamation points? Ask {N} about the day.',
+        '느낌표가 하나도 없으면, {N}에게 오늘 어땠냐고 물어보세요.',
+      ],
+    },
   ],
   Virgo: [
     {
@@ -180,6 +241,17 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
       tell: [
         'If {N} skips one question, that’s the one to ask about.',
         '{N}이 질문 하나를 건너뛰면, 물어볼 건 바로 그거예요.',
+      ],
+    },
+    {
+      line: [
+        '{N} sends a list, and it already has check marks on it.',
+        '{N}은 목록을 보내요. 벌써 체크까지 돼 있어요.',
+      ],
+      you: ['send me a list that already has check marks on it', '벌써 체크까지 된 목록을 보낸대'],
+      tell: [
+        'If {N} says it doesn’t matter which one, it matters.',
+        '{N}이 “아무거나 괜찮아” 하면, 아무거나 괜찮은 게 아니에요.',
       ],
     },
   ],
@@ -209,6 +281,17 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
       ],
       tell: ['If {N} writes, “You decide,” call.', '{N}이 “네가 정해”라고 하면, 전화해 보세요.'],
     },
+    {
+      line: [
+        '{N} writes three versions and sends the nicest one.',
+        '{N}은 세 번 고쳐 쓰고 제일 다정한 걸 보내요.',
+      ],
+      you: [
+        'write three versions and send me the nicest one',
+        '세 번 고쳐 쓰고 제일 다정한 걸 보낸대',
+      ],
+      tell: ['When {N} is extra polite, ask.', '{N}이 유난히 예의를 차리면, 물어보세요.'],
+    },
   ],
   Scorpio: [
     {
@@ -237,6 +320,17 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
       tell: [
         '“Okay” from {N} means there’s a second page. Ask for it.',
         '{N}의 “알았어” 뒤에는 할 말이 한 장 더 있어요. 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} remembers what {O} wrote in March, word for word.',
+        '{N}은 {O}이 삼월에 쓴 말을 그대로 기억해요.',
+      ],
+      you: ['remember what I wrote in March, word for word', '내가 삼월에 쓴 말을 그대로 기억한대'],
+      tell: [
+        'If {N} has been quiet all day, write first.',
+        '{N}이 하루 종일 조용하면, 먼저 말을 거세요.',
       ],
     },
   ],
@@ -269,6 +363,14 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
         '이틀째 사진이 없으면, {N}에게 다음엔 어디 가냐고 물어보세요.',
       ],
     },
+    {
+      line: ['{N} skips hello and sends the plan.', '{N}은 인사를 건너뛰고 계획부터 보내요.'],
+      you: ['skip hello and send the plan', '인사를 건너뛰고 계획부터 보낸대'],
+      tell: [
+        'If {N} says hello first, something happened.',
+        '{N}이 인사부터 하면, 무슨 일이 있는 거예요.',
+      ],
+    },
   ],
   Capricorn: [
     {
@@ -292,6 +394,14 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
         '한 줄로 답하는데 시간이랑 주소까지 다 들어 있대',
       ],
       tell: ['If {N} writes, “We’ll see,” ask.', '{N}이 “상황 보고”라고 하면, 물어보세요.'],
+    },
+    {
+      line: ['{N} sends a calendar invite for lunch.', '{N}은 점심 약속도 캘린더 초대로 보내요.'],
+      you: ['send me a calendar invite for lunch', '점심 약속도 캘린더 초대로 보낸대'],
+      tell: [
+        'If {N} says, “Whenever,” ask what’s going on.',
+        '{N}이 “아무 때나” 하면, 무슨 일 있냐고 물어보세요.',
+      ],
     },
   ],
   Aquarius: [
@@ -320,6 +430,20 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
         '{N}이 하루 조용한 건 보통이에요. 사흘이면 물어보세요.',
       ],
     },
+    {
+      line: [
+        '{N} answers with one picture, and {O} gets it a day later.',
+        '{N}은 그림 한 장으로 답해요. {O}은 하루 지나서야 무슨 뜻인지 알고요.',
+      ],
+      you: [
+        'answer with one picture, and I get it a day later',
+        '그림 한 장으로 답하는데 나는 하루 지나서야 알아듣는대',
+      ],
+      tell: [
+        'If {N} explains the joke, something’s wrong.',
+        '{N}이 농담을 설명하기 시작하면, 뭔가 있는 거예요.',
+      ],
+    },
   ],
   Pisces: [
     {
@@ -340,6 +464,17 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone]>> = {
       ],
       you: ['answer what I meant, not what I wrote', '내가 쓴 말 말고 하려던 말에 답한대'],
       tell: ['If {N} answers word for word, ask.', '{N}이 쓴 말 그대로에만 답하면, 물어보세요.'],
+    },
+    {
+      line: [
+        '{N} sends a moon and a wave and no words.',
+        '{N}은 달이랑 파도만 보내요. 글자는 없고요.',
+      ],
+      you: ['send a moon and a wave and no words', '글자는 없이 달이랑 파도만 보낸대'],
+      tell: [
+        'If {N} writes a whole sentence, read it twice.',
+        '{N}이 문장을 끝까지 다 쓰면, 두 번 읽어 보세요.',
+      ],
     },
   ],
 }

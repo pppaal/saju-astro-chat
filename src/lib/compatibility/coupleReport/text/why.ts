@@ -632,33 +632,21 @@ export const WHY_GIVES = {
 
 export const WHY_NOTES = {
   two: [
-    'Why: each text follows the other one’s Venus, the planet of affection, {S} for {A} and {T} for {B}.',
-    '근거: 받는 사람의 금성, 애정의 별로 골랐는데, {A}은 {S}, {B}은 {T}예요.',
+    'Why: each text follows the other one’s Venus, the planet of what we like, {S} for {A} and {T} for {B}.',
+    '근거: 받는 사람의 금성, 좋아하는 것의 별로 골랐는데, {A}은 {S}, {B}은 {T}예요.',
   ],
   same: [
-    'Why: Venus, the planet of affection, is in {S} for both of you.',
-    '근거: 애정의 별 금성이 두 분 다 {S}에 있어요.',
+    'Why: Venus, the planet of what we like, is in {S} for both of you.',
+    '근거: 좋아하는 것의 별 금성이 두 분 다 {S}에 있어요.',
+  ],
+  one: [
+    'Why: {N}’s Venus, the planet of what we like, is in {S}.',
+    '근거: 좋아하는 것의 별 금성이 {N}은 {S}에 있어요.',
   ],
   /** Venus changed signs on both birthdays, and both times are missing. */
   none: [
     'Why: we pick a text by Venus, and Venus changed signs on both of these days.',
     '근거: 보낼 한 통은 금성으로 고르는데, 두 날 모두 금성이 별자리를 옮겼어요.',
-  ],
-  one: [
-    'Why: {N}’s Venus, the planet of affection, is in {S}.',
-    '근거: 애정의 별 금성이 {N}은 {S}에 있어요.',
-  ],
-  friendsTwo: [
-    'Why: each text follows the other one’s Venus, the planet of what we like, {S} for {A} and {T} for {B}.',
-    '근거: 받는 사람의 금성, 좋아하는 것의 별로 골랐는데, {A}은 {S}, {B}은 {T}예요.',
-  ],
-  friendsSame: [
-    'Why: Venus, the planet of what we like, is in {S} for both of you.',
-    '근거: 좋아하는 것의 별 금성이 두 분 다 {S}에 있어요.',
-  ],
-  friendsOne: [
-    'Why: {N}’s Venus, the planet of what we like, is in {S}.',
-    '근거: 좋아하는 것의 별 금성이 {N}은 {S}에 있어요.',
   ],
 } as const satisfies Record<string, Row>
 
@@ -690,8 +678,8 @@ export const HOW = {
     '옛날 시간으로는 동물마다 자기 시간이 두 시간씩 있어요. 저희는 띠가 아니라 태어난 날의 동물로 봐요.',
   ],
   start: [
-    'That planet is Mars, in {S} for {A} and in {T} for {B}. Quick signs are fire and air. Big days are the Tree, the Sun, the Mountain, the Steel and the River.',
-    '그 별은 화성이고, {A}은 {S}, {B}은 {T}에 있었어요. 빠른 별자리는 불과 공기예요. 큰 날은 큰 나무, 해, 산, 쇠, 강이에요.',
+    'The planet of drive is Mars, in {S} for {A} and in {T} for {B}. Quick signs are fire and air. Big days are the Tree, the Sun, the Mountain, the Steel and the River.',
+    '밀고 나가는 별은 화성이고, {A}은 {S}, {B}은 {T}에 있었어요. 빠른 별자리는 불과 공기예요. 큰 날은 큰 나무, 해, 산, 쇠, 강이에요.',
   ],
   money: [
     'Saju has letters for money that comes every month and for money that comes in a rush. We count them.',

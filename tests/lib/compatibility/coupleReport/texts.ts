@@ -17,17 +17,30 @@ const whyOf = (part: string, why: Why): ReportText[] => [
  * two texts to send the visitor sees one, `both` gives the other one too.
  */
 export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visitor'): ReportText[] {
-  const { lead, pairName, week, argument, misread, gives, notes } = report
+  const { lead, pairName, inShort, pulls, week, argument, misread, gives, notes } = report
   return [
     { part: 'pairName', text: pairName.text },
     { part: 'lead', text: lead.text },
     ...whyOf('lead', lead.why),
     ...(report.underLead ? [{ part: 'underLead', text: report.underLead }] : []),
-    { part: 'who', text: pairName.who },
-    { part: 'who.odds', text: pairName.odds.text },
     ...report.alsoRare.flatMap(({ text, why }) => [
       { part: 'alsoRare', text },
       ...whyOf('alsoRare', why),
+    ]),
+    ...(inShort
+      ? [
+          ...[inShort.easy, ...(inShort.work ? [inShort.work] : [])].flatMap(({ title, text }) => [
+            { part: 'inShort.title', text: title },
+            { part: 'inShort', text },
+          ]),
+          ...whyOf('inShort', inShort.why),
+        ]
+      : []),
+    ...(pulls ?? []).flatMap(({ who, gets, keeps, why, note }) => [
+      ...(gets ? [{ part: 'pulls.gets', text: gets.text }] : []),
+      { part: 'pulls.keeps', text: keeps.text },
+      ...whyOf('pulls', why),
+      ...(reader === 'both' || who !== report.you ? [{ part: 'pulls.note', text: note }] : []),
     ]),
     ...week.flatMap(({ topic, title, text, why }) => [
       { part: `week.${topic}.title`, text: title },
@@ -63,13 +76,17 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
         ]
       : []),
     ...(gives ?? []).flatMap(({ text, why }) => [{ part: 'gives', text }, ...whyOf('gives', why)]),
-    ...notes.items
-      .filter(({ from }) => reader === 'both' || from === report.you)
-      .flatMap(({ text, tease }) => [
-        { part: 'notes', text },
-        ...(tease ? [{ part: 'notes.tease', text: tease }] : []),
-      ]),
-    ...whyOf('notes', notes.why),
+    ...(notes
+      ? [
+          ...notes.items
+            .filter(({ from }) => reader === 'both' || from === report.you)
+            .flatMap(({ text, tease }) => [
+              { part: 'notes', text },
+              ...(tease ? [{ part: 'notes.tease', text: tease }] : []),
+            ]),
+          ...whyOf('notes', notes.why),
+        ]
+      : []),
     ...(report.closing ? [{ part: 'closing', text: report.closing }] : []),
     ...(report.dates ? datesOf(report.dates) : []),
   ]
@@ -107,6 +124,8 @@ export function restOf(report: CoupleReport): ReportText[] {
     ),
     ...(ask ? [{ part: 'ask', text: ask }] : []),
     { part: 'basis.method', text: basis.method },
+    { part: 'basis.pictures', text: basis.pictures },
+    { part: 'basis.pictures.odds', text: report.pairName.odds.text },
     ...basis.leftOut.map(({ text }) => ({ part: 'basis.leftOut', text })),
     ...basis.ourRules.map((text) => ({ part: 'basis.ourRules', text })),
     ...(basis.dayNote ? [{ part: 'basis.dayNote', text: basis.dayNote }] : []),

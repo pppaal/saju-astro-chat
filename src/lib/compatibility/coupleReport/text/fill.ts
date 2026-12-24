@@ -74,7 +74,7 @@ export const bi = ([en, ko]: Row): Bi => ({ en, ko })
 
 /** "a Rabbit", "an Ox". */
 export const withArticle = ({ en, ko }: Bi): Bi => ({
-  en: `${/^[AEIO]/.test(en) ? 'an' : 'a'} ${en}`,
+  en: `${/^[aeio]/i.test(en) ? 'an' : 'a'} ${en}`,
   ko,
 })
 

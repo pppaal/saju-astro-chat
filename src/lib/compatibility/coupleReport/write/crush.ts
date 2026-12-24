@@ -94,6 +94,8 @@ export function writeCrush(couple: Couple): CoupleReport {
     underLead: fill(CRUSH.underLead, names),
     pairName,
     alsoRare,
+    inShort: null,
+    pulls: null,
     week,
     argument: null,
     misread: writeMisread(couple),

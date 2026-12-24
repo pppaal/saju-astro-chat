@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { SiteLocale } from '@/components/site/links'
 import { DAY_FIELDS, dayArtSrc } from '@/lib/compatibility/couplePicture/fields'
-import type { CouplePersonView, CoupleReport, Why } from '@/lib/compatibility/coupleReport/types'
+import type { CouplePersonView, CoupleReport, InShort, Why } from '@/lib/compatibility/coupleReport/types'
 import css from './report.module.css'
 import { COUPLE_WORDS } from './words'
 
@@ -86,6 +86,26 @@ export function ReportTop({ report, locale, before, children }: ReportTopProps) 
           <div className={css.send}>{children}</div>
         </div>
       </div>
+    </>
+  )
+}
+
+/** The two halves: what is easy, what takes work, and one reason for both. */
+export function EasyAndWork({ inShort, locale }: { inShort: InShort; locale: SiteLocale }) {
+  return (
+    <>
+      <div className={css.rows}>
+        {[inShort.easy, inShort.work].map(
+          (half) =>
+            half && (
+              <div key={half.id}>
+                <b>{half.title[locale]}</b>
+                <p className={css.sentence}>{half.text[locale]}</p>
+              </div>
+            )
+        )}
+      </div>
+      <Reason why={inShort.why} locale={locale} />
     </>
   )
 }

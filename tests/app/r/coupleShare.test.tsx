@@ -88,11 +88,11 @@ describe('a couple link, opened by the other one of the two', () => {
     expect(html).not.toContain('type="text"')
   })
 
-  it('shows Ethan the text that Ethan can send, and only teases with the other one', async () => {
+  it('shows Ethan the text that Ethan can send, and only says that there is another one', async () => {
     const { text } = await open('dating')
     expect(text).toContain('Put your shoes on. I’m downstairs.')
     expect(text).not.toContain('I bragged about you at lunch today.')
-    expect(text).toContain('Maya gets a different line. Ask what it says.')
+    expect(text).toContain('There’s one text that works on you. It’s on Maya’s page.')
   })
 
   it('leads to the form and says how to get rid of the page', async () => {

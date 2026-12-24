@@ -76,7 +76,7 @@ function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
     if (mixed && !minor && adult) return [adult, 'adult']
     return minor && young
       ? [young, 'young']
-      : pickRow(lines, turnOfPerson(couple.people[who], 2, 12))
+      : pickRow(lines, turnOfPerson(couple.people[who], lines.length, 12))
   }
 
   if (isFar(x, y)) {
@@ -117,9 +117,11 @@ function talkHour(x: Animal, y: Animal): { hour: number; how: 'between' | 'insid
 
 export function writeTalkTime(couple: Couple): Line {
   const { hour, how } = talkHour(couple.people[0].animal, couple.people[1].animal)
+  /** The hour comes from the two animals, so the wording counts the rounds of twelve. */
+  const [scene, i] = pickRow(TALK[hour], Math.floor(couple.turn / 12))
   return {
-    id: `argument.talk.${hour}`,
-    text: fill(versionFor(couple.voice, TALK[hour])),
+    id: `argument.talk.${hour}.${i}`,
+    text: fill(versionFor(couple.voice, scene)),
     why: reason(WHY_HOURS[how], hold(couple, { A: 0, B: 1 }), 'saju', { ours: true }),
   }
 }

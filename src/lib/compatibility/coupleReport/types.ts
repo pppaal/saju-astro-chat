@@ -186,6 +186,13 @@ export interface CoupleReport {
   /** Up to two more rare facts. Empty: the page leaves the part out. */
   alsoRare: Line[]
 
+  /** "You two, in short": right after the first screen. Null for a crush. */
+  inShort: InShort | null
+  /**
+   * "What wins each of you over": pulls[0] is about people[0]. Only dating and married. Null for
+   * friends, family, a crush and always when somebody is under 18.
+   */
+  pulls: [Pull, Pull] | null
   /**
    * Three or four rows. "Who decides" is left out when its fact already opens the report.
    * One or two rows for a crush.
@@ -197,8 +204,11 @@ export interface CoupleReport {
   misread: { title: Bi; line: Line } | null
   /** gives[0]: what people[0] gives. gives[1]: what people[1] gives. Null for a crush. */
   gives: [Line, Line] | null
-  /** One text message each. For a crush only the message the visitor can send. */
-  notes: { items: NoteToSend[]; why: Why }
+  /**
+   * One text message each. For a crush only the message the visitor can send. Null for dating and
+   * married: there the text stands on the card of the person it goes to, see `pulls`.
+   */
+  notes: { items: NoteToSend[]; why: Why } | null
   /** Only for a crush, the last line of the report, always: "Ask once. If the answer is no, ..." */
   closing: Bi | null
   /**
@@ -218,13 +228,43 @@ export interface CoupleReport {
 export interface PairName {
   /** "The Mountain and the Flower" */
   text: Bi
-  /**
-   * Right under the send button, one proud half sentence each: "In saju Ethan's birth day is a
-   * flower, the kind that comes up through the sidewalk. Maya's is a mountain, ..."
-   */
-  who: Bi
   /** Exact: two different pictures 1 in 50, the same picture twice 1 in 100. */
   odds: Odds
+}
+
+/**
+ * What is easy for the two and what takes work, one scene each. The page prints it before
+ * everything else, because it is what people want to know first.
+ */
+export interface InShort {
+  easy: InShortLine
+  /** Null when nothing we can compute says so. Then the page leaves it out. */
+  work: InShortLine | null
+  /** One reason for both, first for the easy one. */
+  why: Why
+}
+
+export interface InShortLine {
+  /** "short.easy.Mercury.air+air.0". Never shown. */
+  id: string
+  /** "Easy: talking" */
+  title: Bi
+  text: Bi
+}
+
+/** What one person likes. Never what the other one does, feels or looks like. */
+export interface Pull {
+  who: Who
+  /** "What wins Dana over", from Venus. Null when Venus changed signs that day. */
+  gets: { id: string; text: Bi } | null
+  /** "What keeps Dana", from the partner's half of the birth day. Always known. */
+  keeps: { id: string; text: Bi }
+  why: Why
+  /**
+   * The text that works on this person, without quotation marks. Only the page of the other one of
+   * the two shows it. A friend who reads along sees the card without it.
+   */
+  note: Bi
 }
 
 /**
@@ -389,6 +429,8 @@ export interface LeftOut {
 export interface Basis {
   /** Two or three sentences: what was read and how. */
   method: Bi
+  /** Where the name above the headline comes from. The page prints `pairName.odds` after it. */
+  pictures: Bi
   leftOut: LeftOut[]
   /** The rules in this report that are ours and not in any old book. */
   ourRules: Bi[]

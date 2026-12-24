@@ -20,7 +20,7 @@ import { shareBrandDomain } from '@/lib/share/storyBrand'
 import { Tick } from './Choices'
 import { copy } from './outbox'
 import css from './report.module.css'
-import { atStart, inColoursOf, quoted, Reason } from './ReportTop'
+import { atStart, EasyAndWork, inColoursOf, quoted, Reason } from './ReportTop'
 import { COUPLE_WORDS } from './words'
 
 /** Ticking what is true. Left out where the reader can't know. */
@@ -81,6 +81,79 @@ export function AlsoRare({ report, locale }: PartProps) {
       <div className={css.rows}>
         {report.alsoRare.map((line) => (
           <TickLine key={line.id} line={line} ticks={null} locale={locale} />
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+/** The answer first, right after the headline. */
+export function InShortPart({ report, locale }: PartProps) {
+  const { inShort } = report
+  if (!inShort) return null
+  return (
+    <Section title={COUPLE_WORDS[locale].inShort}>
+      <EasyAndWork inShort={inShort} locale={locale} />
+    </Section>
+  )
+}
+
+/** A text to send, with its button. */
+function Outgoing({ text, locale }: { text: string; locale: SiteLocale }) {
+  const w = COUPLE_WORDS[locale]
+  const toast = useToast()
+  return (
+    <>
+      <p className={css.outgoing}>{text}</p>
+      <Button
+        kind="second"
+        compact
+        onClick={async () => {
+          const done = await copy(text)
+          if (done === 'copied') toast.success(w.copied)
+          else toast.error(w.copyFailed)
+        }}
+      >
+        {w.copy}
+      </Button>
+    </>
+  )
+}
+
+/**
+ * What wins each of the two over. The card of the other one comes first, with the text to send. The
+ * reader's own card says that there is one, too, and not what it says. A friend sees none of them.
+ */
+export function Pulls({ report, locale, reader }: PartProps & { reader: Who | null }) {
+  const w = COUPLE_WORDS[locale]
+  const { pulls, people } = report
+  if (!pulls) return null
+  const name = (who: Who) => people[who].label[locale]
+  const cards = reader === 0 ? [pulls[1], pulls[0]] : pulls
+  return (
+    <Section title={w.pulls}>
+      <div className={css.rows}>
+        {cards.map(({ who, gets, keeps, why, note }) => (
+          <div key={who}>
+            {gets && (
+              <>
+                <b>{w.winsOver(name(who))}</b>
+                <p className={css.sentence}>{gets.text[locale]}</p>
+              </>
+            )}
+            <b>{w.keeps(name(who))}</b>
+            <p className={css.sentence}>{keeps.text[locale]}</p>
+            <Reason why={why} locale={locale} />
+            {reader !== null &&
+              (who === reader ? (
+                <p>{w.textOnYou(name(who === 0 ? 1 : 0))}</p>
+              ) : (
+                <div className={css.note}>
+                  <p>{w.canText(name(who))}</p>
+                  <Outgoing text={note[locale]} locale={locale} />
+                </div>
+              ))}
+          </div>
         ))}
       </div>
     </Section>
@@ -200,30 +273,16 @@ export function Gives({ report, locale }: PartProps) {
  */
 export function Note({ report, locale, reader }: PartProps & { reader: Who | null }) {
   const w = COUPLE_WORDS[locale]
-  const toast = useToast()
   const asked = reader === null && report.form === 'crush'
-  const note = report.notes.items.find(({ from }) => asked || from === reader)
-  if (!note) return null
+  const note = report.notes?.items.find(({ from }) => asked || from === reader)
+  if (!report.notes || !note) return null
   const text = note.text[locale]
   const [from, to] = [note.from, note.to].map((who) => report.people[who].label[locale])
   return (
     <Section title={w.note}>
       <div className={css.note}>
         <p>{asked ? w.noteBetween(from, to) : w.noteTo(to)}</p>
-        <p className={css.outgoing}>{text}</p>
-        {!asked && (
-          <Button
-            kind="second"
-            compact
-            onClick={async () => {
-              const done = await copy(text)
-              if (done === 'copied') toast.success(w.copied)
-              else toast.error(w.copyFailed)
-            }}
-          >
-            {w.copy}
-          </Button>
-        )}
+        {asked ? <p className={css.outgoing}>{text}</p> : <Outgoing text={text} locale={locale} />}
       </div>
       {note.tease && <p>{note.tease[locale]}</p>}
       <Reason why={report.notes.why} locale={locale} />
@@ -305,7 +364,7 @@ export function Dates({
 /** "Where this comes from", folded: how it was read, what is missing, which rules are ours. */
 export function Sources({ report, locale }: PartProps) {
   const w = COUPLE_WORDS[locale]
-  const { method, leftOut, ourRules, dayNote, promise } = report.basis
+  const { method, pictures, leftOut, ourRules, dayNote, promise } = report.basis
   return (
     <Accordion
       items={[
@@ -314,6 +373,9 @@ export function Sources({ report, locale }: PartProps) {
           body: (
             <div className={css.sources}>
               <p>{method[locale]}</p>
+              <p>
+                {pictures[locale]} {report.pairName.odds.text[locale]}
+              </p>
               {(leftOut.length > 0 || dayNote) && (
                 <>
                   <h4>{w.leftOut}</h4>

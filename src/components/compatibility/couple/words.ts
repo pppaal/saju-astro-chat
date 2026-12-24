@@ -78,7 +78,7 @@ const en = {
   noScore: N.noScore.en as string,
   exampleLabel: 'Example, two made-up people',
   exampleRest:
-    'Yours also has what ends that argument, one text to send, and dates that are good for both of you.',
+    'Yours also has what ends that argument and dates that are good for both. Couples also read what wins each of them over.',
   questionsTitle: 'Good to know',
   questions: [
     {
@@ -137,6 +137,13 @@ const en = {
 
   /* ------------------------------------------------------- report -- */
   alsoRare: 'Also rare',
+  inShort: 'You two, in short',
+  pulls: 'What wins each of you over',
+  winsOver: (name: string) => `What wins ${name} over`,
+  keeps: (name: string) => `What keeps ${name}`,
+  canText: (name: string) => `You can text ${name}`,
+  /** On the reader's own card. The text itself is only on the other one's page. */
+  textOnYou: (name: string) => `There’s one text that works on you. It’s on ${name}’s page.`,
   week: 'A normal week',
   weekCrush: 'Before you write',
   tap: N.tap.en as string,
@@ -341,7 +348,7 @@ const ko: CoupleWords = {
   noScore: N.noScore.ko,
   exampleLabel: '예시, 지어낸 두 사람이에요',
   exampleRest:
-    '실제 풀이에는 그 다툼을 끝내는 말, 보낼 문자 한 통, 두 분 모두에게 좋은 날짜도 있어요.',
+    '두 분 글에는 그 다툼을 끝내는 말과 둘 다 좋은 날도 있어요. 연인과 부부는 서로 어떤 사람에게 끌리는지도 읽어요.',
   questionsTitle: '알아 두면 좋아요',
   questions: [
     {
@@ -399,6 +406,12 @@ const ko: CoupleWords = {
   },
 
   alsoRare: '이것도 드물어요',
+  inShort: '두 분은 이래요',
+  pulls: '서로 이런 데 끌려요',
+  winsOver: (name) => `${name}이 끌리는 사람`,
+  keeps: (name) => `${name}이 오래 좋아하는 사람`,
+  canText: (name) => `${name}에게 보낼 문자`,
+  textOnYou: (name) => `나한테 통하는 문자도 한 통 있어요. ${name} 화면에 나와요.`,
   week: '평범한 한 주',
   weekCrush: '연락하기 전에',
   tap: N.tap.ko,

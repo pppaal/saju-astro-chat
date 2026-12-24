@@ -5,17 +5,33 @@ The Flower and the Mountain
 
 [ Send this to Ethan ]
 
-In saju, Korean birthday reading, Ethan’s birth day is a flower, the kind that comes up through the sidewalk. Maya’s is a mountain, still there when the plan falls apart. There are ten pictures, so 1 in 50 pairs of birthdays gets these two.
+## You two, in short
+
+Easy: showing you care. When one of you wins something, the other one claps the loudest.
+Takes work: arguing. Ethan wants to talk it out now. Maya goes quiet.
+(Why: the planet of affection was in the same kind of sign for you both. The planet of temper wasn’t.)
+
+## What wins each of you over
+
+What wins Ethan over: Somebody who says the nice thing out loud.
+What keeps Ethan: Somebody who asks what Ethan really thinks and can take the answer.
+(Why: the planet of affection was in Leo, the sign that likes to be praised. The partner’s half of Ethan’s birth day says: somebody Ethan can be honest with.)
+You can text Ethan: “You were the best part of today.”
+
+What wins Maya over: Somebody who’s already on the way, not “maybe next week.”
+What keeps Maya: Somebody who has plans of their own on Saturday, too.
+(Why: the planet of affection was in Aries, the sign that can’t wait. The partner’s half of Maya’s birth day says: somebody with a life of their own.)
+You can text Maya: “Put your shoes on. I’m downstairs.”
 
 ## A normal week
 
 Who decides. Maya looks like the one in charge. Then Friday comes and you’re at the restaurant Ethan mentioned on Monday.
-(Why: in saju Ethan’s birth day is wood and Maya’s is earth. Roots hold the earth. So Ethan quietly steers Maya.)
+(Why: in saju, Korean birthday reading, Ethan’s birth day is wood and Maya’s is earth. Roots hold the earth. So Ethan quietly steers Maya.)
 
-Your phones. Maya sends four words and means all four. Ethan types, “Where do you want to eat?” and already has two places in mind.
+Your phones. Maya answers before Ethan finishes typing. Ethan writes three versions and sends the nicest one.
 (Why: the planet of messages was in Aries for Maya, the sign that keeps it quick. For Ethan it was in Libra, the one that weighs both sides.)
 
-Your mornings. By eight Maya is back from two errands. Ask Ethan at ten and it’s a yes. Ask at seven and it’s a look.
+Your mornings. By eight Maya is back from two errands. Ethan isn’t open for questions until nine.
 (Why: Ethan was born on a Snake day and Maya on a Dragon day. The Snake’s time is 9 to 11 am, the Dragon’s 7 to 9 am.)
 
 Your money. Ethan saves for months and then buys the good one. Maya knows what the trip costs before it’s booked.
@@ -35,12 +51,12 @@ Maya can say: “Half of it was me. I’m sorry, too.”
 Ethan can say: “I’m hungry again. Is there any left?”
 
 When to talk
-Not at midnight. Saturday at nine, once the coffee is poured.
+Not when one of you is leaving. At nine in the morning, both sitting down.
 (Why: it’s halfway between Ethan’s best hours and Maya’s.)
 
 How you can tell something is wrong
-If Ethan writes, “You decide,” call.
-Four words is Maya in a good mood. One word isn’t.
+When Ethan is extra polite, ask.
+If Maya lets you finish typing, ask what’s wrong.
 (Why: it’s the planet of messages again, as with your phones.)
 
 ## What you give each other
@@ -50,12 +66,6 @@ Maya is sure about it. Ethan asks, “And if it rains?” and now there’s a be
 
 Ethan says nothing is funny today. Maya gets one smile out of it, then the whole laugh.
 (Why: Maya’s Jupiter, the planet that lifts things, lines up with Ethan’s Moon, which stands for mood, almost to the exact degree.)
-
-## One text to send
-
-Ethan → Maya: “Ten minutes. Bring a jacket.” Maya gets a different line. Ask what it says.
-Maya → Ethan: “You were the best part of today.” Ethan gets a different line. Ask what it says.
-(Why: each text follows the other one’s Venus, the planet of affection, Leo for Ethan and Aries for Maya.)
 
 ## Dates for the two of you
 
@@ -82,8 +92,8 @@ Maya’s Sun lines up with Ethan’s Venus, the planet of attraction.
 ## Messages and the link
 
 button: Send this to Ethan
-message: This has never met us and says you ask me where I want to eat and already have two places in mind. True?
-messageWithTicks: I ticked {n} of {m}. This has never met us and says you ask me where I want to eat and already have two places in mind. True?
+message: This has never met us and says you write three versions and send me the nicest one. True?
+messageWithTicks: I ticked {n} of {m}. This has never met us and says you write three versions and send me the nicest one. True?
 argument: It says when I say, “It’s fine,” you hear, “I’m not going to explain it.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Maya made this from your two birthdays.
@@ -97,6 +107,8 @@ When I say, “It’s fine,” Ethan hears, “I’m not going to explain it.”
 ## Where this comes from
 
 Two old ways of reading a birthday. Korean saju turns the birth date and hour into eight letters. Western astrology looks at where the planets stood. We compare yours letter by letter and planet by planet.
+
+The name above the headline comes from saju, too: every birth day has a picture. Ethan’s is the Flower, Maya’s is the Mountain. There are ten, so 1 in 50 pairs of birthdays gets these two.
 
 - Planets: that Mercury stands for messages, Mars for temper and Venus for affection is old. The scenes and the sentences are ours.
 - Best hours: the two hours that belong to the animal of your birth day.

@@ -147,8 +147,11 @@ describeRealEphemeris('five hundred reports', () => {
   })
 
   it('read the same, whoever of the two fills in the form', async () => {
-    const story = ({ lead, pairName, alsoRare, week, argument, gives, notes }: CoupleReport) =>
-      JSON.stringify([lead, pairName, alsoRare, week, argument, gives, notes])
+    /** What the visitor sends or asks is about the other one, and only that may differ. */
+    const story = ({ you, picture, messages, ask, ...rest }: CoupleReport) => {
+      expect([you, picture, messages, ask]).not.toContain(undefined)
+      return JSON.stringify(rest)
+    }
     const other: string[] = []
     for (const { group, input, report } of made) {
       if (report.form === 'crush') continue

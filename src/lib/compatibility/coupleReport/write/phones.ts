@@ -38,10 +38,11 @@ export function phoneOf(couple: Couple, who: Who): { phone: Phone; row: string }
   const twin = couple.people[otherOf(who)].sky.Mercury
   const shared = twin.signSure && twin.sign === sign
   /** Two people with one sign never get the same words. */
+  const versions = PHONES[sign].length
   const index =
     shared && who === 1
-      ? 1 - turnOfPerson(couple.people[0], 2)
-      : turnOfPerson(couple.people[who], 2)
+      ? (turnOfPerson(couple.people[0], versions) + 1) % versions
+      : turnOfPerson(couple.people[who], versions)
   const atHome = couple.voice === 'married' && index === 0 ? PHONES_MARRIED[sign] : undefined
   return { phone: atHome ?? PHONES[sign][index], row: `${sign}.${atHome ? 'home' : index}` }
 }

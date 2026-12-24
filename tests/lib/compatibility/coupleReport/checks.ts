@@ -30,7 +30,8 @@ const CLOCK = new RegExp(
 const JUST_NAMES: ReadonlySet<string> = new Set(['picture.names', 'messages.linkTitle'])
 const OPENS_SENTENCE = /(?:^|[.?!][”’)]?\s+|[.?!:,]\s*“)$|^“$/
 /** The best hours, the hour to talk, and the messages with which somebody asks a crush out. */
-const MAY_NAME_AN_HOUR = /^(week\.clocks|argument\.bestTime|notes|messages|basis\.dayNote)/
+const MAY_NAME_AN_HOUR =
+  /^(week\.clocks|argument\.bestTime|notes|pulls\.note|messages|basis\.dayNote)/
 
 const EXPLAINED = 'saju, Korean birthday reading'
 
@@ -40,7 +41,13 @@ export function faultsInWords(report: CoupleReport): string[] {
   /** Whoever typed no name is "the Mountain" or "the older one", and that counts as one word. */
   const called = new RegExp(report.people.map(({ label }) => label.en).join('|'), 'gi')
   const count = (sentence: string) => words(sentence.replace(called, 'Name'))
-  const saju = allOf(report).filter(({ text }) => /\bsaju\b/.test(text.en))
+  /** The fold "Where this comes from" says for itself what saju is. */
+  const saying = allOf(report).filter(
+    ({ part, text }) => !part.startsWith('basis.') && /\bsaju\b/.test(text.en)
+  )
+  const saju = saying.filter(({ part }) => !part.endsWith('.how'))
+  // Who opens a reason above that place reads it there, too.
+  if (saying.length && !saying[0].text.en.includes(EXPLAINED)) faults.push('saju is not explained')
   const explained = saju.filter(({ text }) => text.en.includes(EXPLAINED))
   // Not everybody knows the word: said what it is once, where it comes first, never on the picture.
   if (saju[0] !== explained[0] || explained.length > 1) faults.push('saju is not explained first')

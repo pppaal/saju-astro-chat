@@ -5,6 +5,7 @@ import { bi, fill, fillPart, joined, type Row } from '../text/fill'
 import { DAY_NOTE, LEFT_OUT, METHOD, METHOD_NO_HOUR, OUR_RULES, PROMISE } from '../text/fixed'
 import type { Basis, Bi, CoupleReport, LeftOut, Who } from '../types'
 import { hold, type Couple } from './couple'
+import { writePictures } from './pairName'
 
 const BOTH = [0, 1] as const
 
@@ -29,7 +30,9 @@ function writeLeftOut(couple: Couple): LeftOut[] {
     if (!crush) {
       if (!sky.Mercury.signSure) rows.push(LEFT_OUT.mercury)
       if (!sky.Mars.signSure) rows.push(LEFT_OUT.mars)
-      if (!sky.Venus.signSure) rows.push(LEFT_OUT.venus)
+      if (!sky.Venus.signSure) {
+        rows.push(couple.form === 'couple' ? LEFT_OUT.venusCouple : LEFT_OUT.venus)
+      }
     }
     const missing = timeKnown ? 'city' : 'time'
     return rows.map((row) => ({ person, missing, text: fill(row, names) }))
@@ -100,6 +103,7 @@ export function writeBasis(couple: Couple, written: Written): Basis {
   const dayNote = writeDayNote(couple)
   return {
     method: writeMethod(couple),
+    pictures: writePictures(couple),
     leftOut: writeLeftOut(couple),
     ourRules: writeRules(couple, written),
     ...(dayNote && { dayNote }),

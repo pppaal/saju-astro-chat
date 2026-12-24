@@ -4,6 +4,11 @@
  * report is put together, and can say when two of its parts disagree.
  */
 import { TEMPER } from '@/lib/compatibility/coupleReport/text/argue'
+import {
+  EASY_BY_DAYS,
+  EASY_SCENES,
+  WORK_BY_START,
+} from '@/lib/compatibility/coupleReport/text/easy'
 import { DECIDES, LOOKS_OUT, MOVES_FIRST } from '@/lib/compatibility/coupleReport/text/decides'
 import type { Row } from '@/lib/compatibility/coupleReport/text/fill'
 import { GIVE_BY_DAY, GIVE_BY_DAY_BESIDE } from '@/lib/compatibility/coupleReport/text/giveDays'
@@ -16,15 +21,16 @@ import {
 } from '@/lib/compatibility/coupleReport/text/gives'
 import { START, START_BESIDE } from '@/lib/compatibility/coupleReport/text/habits'
 import { leadRowsOf } from '@/lib/compatibility/coupleReport/text/lead'
+import { GETS, KEEPS } from '@/lib/compatibility/coupleReport/text/pull'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
 import { bodyOf } from './texts'
 
 /**
  * What a scene is about. "deciding": who picks. "beside": who is out the door first, written to stand
  * next to any row about who picks. "helping": one gets going what the other one put off. "arguing":
- * what sets one of them off.
+ * what sets one of them off. "short": what is easy and what takes work. "liking": what somebody likes.
  */
-type About = 'deciding' | 'beside' | 'helping' | 'arguing'
+type About = 'deciding' | 'beside' | 'helping' | 'arguing' | 'short' | 'liking'
 
 /** A table row, and which of its holes is the one who acts or the one who waits. */
 interface Shows {
@@ -36,6 +42,12 @@ interface Shows {
   asks?: string[]
   /** Doesn't ask, or doesn't see it. */
   careless?: string
+  /** Wants to be asked. */
+  hopes?: string
+  /** Likes it when nobody asks. */
+  quiet?: string
+  /** Nobody has to say it, or somebody has to guess. */
+  unsaid?: 'understood' | 'guessing'
 }
 interface Scene extends Shows {
   about: About
@@ -98,9 +110,30 @@ const SCENES: Scene[] = [
   // Each one stands in a sentence of its own: "It starts when ...", "Or when ...".
   ...Object.values(TEMPER).flatMap(({ beginnings }) =>
     beginnings.flatMap(({ when, ahead, careless }) =>
-      ahead || careless ? [sceneOf('arguing', when, { acts: ahead, careless })] : []
+      ahead || careless
+        ? [sceneOf('arguing', when, { acts: ahead, careless, ...(careless && { hopes: 'N' }) })]
+        : []
     )
   ),
+  ...[
+    ...Object.values(EASY_SCENES).flatMap((byPairing) => Object.values(byPairing)),
+    ...Object.values(EASY_BY_DAYS).map(({ scenes }) => scenes),
+    WORK_BY_START.oneGoes.scenes,
+  ].flatMap((scenes) =>
+    scenes.flatMap(({ ahead, looks, careless, hopes, unsaid, any, married }) =>
+      [any, ...(married ? [married] : [])].map((row) =>
+        sceneOf('short', row, { acts: ahead, asks: looks && [...looks], careless, hopes, unsaid })
+      )
+    )
+  ),
+  ...WORK_BY_START.nobodyMoves.scenes.map(({ any }) => sceneOf('deciding', any, { even: true })),
+  ...[...WORK_BY_START.bothGo.scenes, ...WORK_BY_START.nobodyAsks.scenes].map(({ any }) =>
+    sceneOf('beside', any, { even: true })
+  ),
+  ...[
+    ...Object.values(GETS).flat(),
+    ...Object.values(KEEPS).flatMap(({ scenes }) => [...scenes]),
+  ].flatMap(({ line, quiet }) => (quiet ? [sceneOf('liking', line, { quiet: 'N' })] : [])),
   ...leadRowsOf('Sun-Mars.same').lines.map((row) => sceneOf('helping', row, { acts: 'B' })),
 ]
 
@@ -120,7 +153,8 @@ export function whoActs(report: CoupleReport): Shown[] {
   const shown = bodyOf(report)
     .flatMap(({ text }) => halvesOf(text.en))
     .flatMap((text) =>
-      SCENES.flatMap(({ about, sentence, holes, acts, waits, even, asks = [], careless }) => {
+      SCENES.flatMap(({ about, sentence, holes, ...shows }) => {
+        const { acts, waits, even, asks = [], careless, hopes, quiet, unsaid } = shows
         const names = sentence.exec(text)
         if (!names) return []
         const nameIn = (hole?: string) =>
@@ -136,6 +170,9 @@ export function whoActs(report: CoupleReport): Shown[] {
             even,
             asks: asking.filter((name) => name !== undefined),
             careless: nameIn(careless),
+            hopes: nameIn(hopes),
+            quiet: nameIn(quiet),
+            unsaid,
           },
         ]
       })
@@ -150,7 +187,10 @@ const disagree = (one: Shown, other: Shown) =>
     (one.acts && (one.acts === other.waits || other.even)) ||
     (other.acts && (other.acts === one.waits || one.even)) ||
     (one.careless && other.asks?.includes(one.careless)) ||
-    (other.careless && one.asks?.includes(other.careless))
+    (other.careless && one.asks?.includes(other.careless)) ||
+    (one.hopes && one.hopes === other.quiet) ||
+    (other.hopes && other.hopes === one.quiet) ||
+    (one.unsaid && other.unsaid && one.unsaid !== other.unsaid)
   )
 
 export function disagreements(report: CoupleReport): string[] {

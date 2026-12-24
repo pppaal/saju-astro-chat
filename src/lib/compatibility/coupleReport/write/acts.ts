@@ -33,3 +33,9 @@ export function looksOut({ decides }: Couple, who: Who): boolean {
 /** True when the report already shows it the other way round: `actors` are all it has shown so far. */
 export const againstOthers = (actors: readonly Who[], actor: Who | null): boolean =>
   actor !== null && actors.includes(otherOf(actor))
+
+const QUOTE = /[“‘]([^”’]+)[”’]/g
+const plain = (text: string) => text.toLowerCase().replace(/[.,?!]+$/, '')
+
+/** Everything in quotation marks, to find a sentence that two parts would both put into a mouth. */
+export const quotesIn = (text: string) => [...text.matchAll(QUOTE)].map(([, quote]) => plain(quote))

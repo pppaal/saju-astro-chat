@@ -1,0 +1,796 @@
+/**
+ * "You two, in short": what is easy and what takes work. {F} is the one with the fire sign, {E}
+ * earth, {A} air, {W} water. Two wordings each, so that two pairs of friends seldom read the same.
+ */
+import type { Everyday, Pairing } from '../facts/easy'
+import type { LetterTie } from '../facts/letterTies'
+import type { Row } from './fill'
+
+/** One small scene, and what it shows, so that no other part says the opposite. */
+export interface EasyScene {
+  any: Row
+  married?: Row
+  /** Hole of the one who is quicker here than the other one. */
+  ahead?: string
+  /** Holes of everybody who asks or notices. */
+  looks?: readonly string[]
+  /** Hole of the one who doesn't ask or doesn't notice. */
+  careless?: string
+  /** Nobody has to say it here. Doesn't stand next to a scene in which somebody has to guess. */
+  unsaid?: 'understood' | 'guessing'
+  /** Hole of the one who wants to be asked. */
+  hopes?: string
+}
+/** The second one says nothing about who is quicker or who notices, unless the first one doesn't. */
+export type TwoScenes = readonly [EasyScene, EasyScene]
+
+export const EASY_TITLE: Readonly<Record<Everyday, Row>> = {
+  Mercury: ['Easy: talking', '쉬운 것: 대화'],
+  Venus: ['Easy: showing you care', '쉬운 것: 마음 표현'],
+  Mars: ['Easy: making up', '쉬운 것: 화해'],
+}
+export const WORK_TITLE: Readonly<Record<Everyday, Row>> = {
+  Mercury: ['Takes work: talking', '노력이 필요한 것: 대화'],
+  Venus: ['Takes work: showing you care', '노력이 필요한 것: 마음 표현'],
+  Mars: ['Takes work: arguing', '노력이 필요한 것: 다툼'],
+}
+
+export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, TwoScenes>>>> = {
+  Mercury: {
+    'fire+fire': [
+      {
+        any: [
+          'You both start talking before the car door closes.',
+          '차 문이 닫히기도 전에 둘 다 말을 시작해요.',
+        ],
+      },
+      {
+        any: [
+          'You both talk at once, and you both hear all of it.',
+          '둘이 동시에 말하는데, 둘 다 다 알아들어요.',
+        ],
+      },
+    ],
+    'earth+earth': [
+      {
+        any: [
+          'Where, when, who brings what. It’s settled before the toast is done.',
+          '어디서, 언제, 누가 뭘 가져올지. 토스트가 구워지기도 전에 다 정해요.',
+        ],
+      },
+      {
+        any: [
+          '“Seven, same place?” “Yes.” That was the whole phone call.',
+          '“일곱 시, 거기서?” “응.” 통화는 이게 다였어요.',
+        ],
+      },
+    ],
+    'air+air': [
+      {
+        any: [
+          '“One quick thing.” An hour later you’re still on the phone.',
+          '“하나만 물어볼게.” 한 시간 뒤에도 통화 중이에요.',
+        ],
+      },
+      {
+        any: [
+          'You finish one topic, and three new ones are already open.',
+          '얘기 하나가 끝나면 벌써 새 얘기 세 개가 시작돼 있어요.',
+        ],
+      },
+    ],
+    'water+water': [
+      {
+        any: [
+          'Half a sentence is enough. The other one knows the rest.',
+          '반만 말해도 돼요. 나머지는 상대가 알아요.',
+        ],
+        looks: ['A', 'B'],
+        unsaid: 'understood',
+      },
+      {
+        any: [
+          'One of you sighs. The other one says, “I know.”',
+          '한 사람이 한숨을 쉬면, 다른 사람이 “내 말이” 해요.',
+        ],
+        looks: ['A', 'B'],
+        unsaid: 'understood',
+      },
+    ],
+    'fire+air': [
+      {
+        any: [
+          '{F} starts a story. {A} keeps asking, “And then?”',
+          '{F}이 얘기를 꺼내요. {A}은 계속 “그래서?” 하고 물어요.',
+        ],
+        looks: ['A'],
+      },
+      {
+        any: [
+          '{F} says something crazy. {A} says, “Wait, that could work.”',
+          '{F}이 엉뚱한 소리를 해요. {A}은 “잠깐, 그거 되겠는데?” 해요.',
+        ],
+      },
+    ],
+    'earth+water': [
+      {
+        any: [
+          '{E} says, “Fine,” and {W} knows which kind of fine.',
+          '{E}이 “괜찮아” 하면, {W}은 어떤 괜찮아인지 알아요.',
+        ],
+        looks: ['W'],
+        unsaid: 'understood',
+      },
+      {
+        any: [
+          '{E} says, “Long day.” {W} knows the rest.',
+          '{E}이 “오늘 길었어” 하면, {W}은 나머지를 다 알아요.',
+        ],
+        looks: ['W'],
+        unsaid: 'understood',
+      },
+    ],
+    'fire+earth': [
+      {
+        any: [
+          '{F} wants an answer tonight. {E} says, “Let me think about it.”',
+          '{F}은 오늘 밤 답을 원해요. {E}은 “생각해 볼게”라고 해요.',
+        ],
+        ahead: 'F',
+      },
+      {
+        any: [
+          '{F} says, “It’ll be great.” {E} asks, “When exactly?”',
+          '{F}은 “진짜 재밌을 거야” 해요. {E}은 “정확히 몇 시?” 하고 물어요.',
+        ],
+      },
+    ],
+    'fire+water': [
+      {
+        any: [
+          '{F} says it straight out. {W} is still thinking about it on Thursday.',
+          '{F}은 바로 말해 버려요. {W}은 목요일까지 그 말을 생각해요.',
+        ],
+      },
+      {
+        any: [
+          '{F} says it and forgets it. {W} can still quote it on Sunday.',
+          '{F}은 말하고 잊어버려요. {W}은 일요일에도 그 말을 그대로 기억해요.',
+        ],
+      },
+    ],
+    'earth+air': [
+      {
+        any: [
+          '{E} asks one thing: what time? {A} sends three ideas and no time.',
+          '{E}은 몇 시냐고만 물어요. {A}은 아이디어 세 개를 보내고 시간은 빼먹어요.',
+        ],
+      },
+      {
+        any: [
+          '{A} has changed the subject twice. {E} still wants an answer to the first question.',
+          '{A}은 그새 화제를 두 번 바꿨어요. {E}은 아직 첫 질문의 답을 듣고 싶어요.',
+        ],
+      },
+    ],
+    'air+water': [
+      {
+        any: [
+          '{A} asks what happened. {W} says, “Nothing,” and hopes for a second question.',
+          '{A}이 무슨 일이냐고 물어요. {W}은 “아무것도 아냐”라고 하고, 한 번 더 물어 주길 기다려요.',
+        ],
+        looks: ['A'],
+        unsaid: 'guessing',
+        hopes: 'W',
+      },
+      {
+        any: [
+          '{A} is on to the next topic. {W} had one more thing to say.',
+          '{A}은 벌써 다음 얘기예요. {W}은 아직 할 말이 하나 남았고요.',
+        ],
+        careless: 'A',
+        unsaid: 'guessing',
+        hopes: 'W',
+      },
+    ],
+  },
+  Venus: {
+    'fire+fire': [
+      {
+        any: [
+          'Neither of you has to ask, “Do you miss me?” You both say it first.',
+          '“보고 싶어?” 하고 물을 필요가 없어요. 둘 다 먼저 말하니까요.',
+        ],
+        married: [
+          'Neither of you has to ask, “Do you still love me?” You both say it first.',
+          '“아직도 나 사랑해?” 하고 물을 필요가 없어요. 둘 다 먼저 말하니까요.',
+        ],
+      },
+      {
+        any: [
+          'When one of you wins something, the other one claps the loudest.',
+          '한 사람이 뭔가 해내면, 다른 사람이 제일 크게 박수를 쳐요.',
+        ],
+      },
+    ],
+    'earth+earth': [
+      {
+        any: [
+          'A full tank, a packed lunch. You both know what that means.',
+          '채워 둔 기름, 싸 준 도시락. 무슨 뜻인지 둘 다 알아요.',
+        ],
+      },
+      {
+        any: [
+          'No big words. One of you just takes the heavy bag.',
+          '거창한 말은 없어요. 그냥 무거운 가방을 들어 줘요.',
+        ],
+        married: [
+          'No big words. Somebody already took out the trash.',
+          '거창한 말은 없어요. 쓰레기가 벌써 버려져 있을 뿐이에요.',
+        ],
+      },
+    ],
+    'air+air': [
+      {
+        any: [
+          'You still tell each other everything, even the boring part.',
+          '아직도 서로 다 얘기해요. 재미없는 부분까지요.',
+        ],
+      },
+      {
+        any: [
+          'One of you reads something funny, and the other one hears it within a minute.',
+          '한 사람이 웃긴 걸 읽으면, 일 분 안에 다른 사람도 듣게 돼요.',
+        ],
+      },
+    ],
+    'water+water': [
+      {
+        any: [
+          'After a bad day nobody has to explain. One look at the door is enough.',
+          '힘든 날엔 설명이 필요 없어요. 문 앞에서 얼굴만 봐도 알아요.',
+        ],
+        married: [
+          'After a bad day nobody has to explain. The good end of the couch is already free.',
+          '힘든 날엔 설명이 필요 없어요. 소파의 좋은 자리가 벌써 비어 있어요.',
+        ],
+        looks: ['A', 'B'],
+        unsaid: 'understood',
+      },
+      {
+        any: [
+          'You both cry at the same part of the movie, and neither of you brings it up.',
+          '영화의 같은 장면에서 둘 다 울어요. 그 얘기는 아무도 안 꺼내고요.',
+        ],
+      },
+    ],
+    'fire+air': [
+      {
+        any: [
+          '{F} says, “Let’s go.” {A} already has the tickets open.',
+          '{F}이 “가자” 하면, {A}은 벌써 표를 보고 있어요.',
+        ],
+        ahead: 'F',
+      },
+      {
+        any: [
+          '{F} says it out loud. {A} fills both sides of the birthday card.',
+          '{F}은 소리 내서 말해요. {A}은 생일 카드 양면을 꽉 채워요.',
+        ],
+      },
+    ],
+    'earth+water': [
+      {
+        any: [
+          '{E} fixes the lamp. {W} notices the same evening.',
+          '{E}이 전등을 고쳐요. {W}은 그날 저녁에 바로 알아봐요.',
+        ],
+        looks: ['W'],
+      },
+      {
+        any: [
+          '{E} warms up the car. {W} says thank you before the seat belt clicks.',
+          '{E}이 차를 미리 데워 놔요. {W}은 안전벨트를 매기도 전에 고맙다고 해요.',
+        ],
+        looks: ['W'],
+      },
+    ],
+    'fire+earth': [
+      {
+        any: [
+          '{F} wants to hear it. {E} shows it by filling up the car.',
+          '{F}은 말로 듣고 싶어요. {E}은 차에 기름을 채워 두는 걸로 보여 줘요.',
+        ],
+      },
+      {
+        any: [
+          '{F} would love a love letter. {E} had the brakes checked.',
+          '{F}은 편지를 받고 싶어요. {E}은 브레이크를 점검받아 놨어요.',
+        ],
+      },
+    ],
+    'fire+water': [
+      {
+        any: [
+          '{F} says it in front of everybody. {W} wanted to hear it alone.',
+          '{F}은 다들 있는 데서 말해요. {W}은 둘이 있을 때 듣고 싶었어요.',
+        ],
+      },
+      {
+        any: [
+          '{F} throws a surprise party. {W} would have liked dinner for two.',
+          '{F}은 깜짝 파티를 열어요. {W}은 둘이서 저녁을 먹고 싶었어요.',
+        ],
+      },
+    ],
+    'earth+air': [
+      {
+        any: [
+          '{A} says something sweet. {E} would rather have a ride to the airport.',
+          '{A}은 다정한 말을 해요. {E}은 공항까지 태워다 주는 게 더 좋아요.',
+        ],
+        married: [
+          '{A} says something sweet. {E} would rather have the dishes done.',
+          '{A}은 다정한 말을 해요. {E}은 설거지가 돼 있는 게 더 좋아요.',
+        ],
+      },
+      {
+        any: [
+          '{A} tells everybody how great {E} is. {E} hears it from the neighbors.',
+          '{A}은 남들에게 {E} 자랑을 해요. {E}은 그걸 이웃에게 전해 들어요.',
+        ],
+      },
+    ],
+    'air+water': [
+      {
+        any: [
+          '{W} wants to sit close and say nothing. {A} has a question about the movie.',
+          '{W}은 말없이 붙어 앉아 있고 싶어요. {A}은 영화에 대해 물어볼 게 있어요.',
+        ],
+      },
+      {
+        any: [
+          '{W} wants to hear, “I missed you.” {A} says, “Guess what happened today.”',
+          '{W}은 “보고 싶었어”가 듣고 싶어요. {A}은 “오늘 무슨 일 있었는지 알아?”부터 해요.',
+        ],
+      },
+    ],
+  },
+  Mars: {
+    'fire+fire': [
+      {
+        any: [
+          'Loud for ten minutes, then lunch.',
+          '십 분 동안 시끄럽다가, 그다음엔 점심을 먹어요.',
+        ],
+      },
+      {
+        any: [
+          'You both yell, “Forget it,” and then you split a pizza.',
+          '둘 다 “됐어” 하고 소리치고는 피자를 나눠 먹어요.',
+        ],
+      },
+    ],
+    'earth+earth': [
+      {
+        any: [
+          'Nobody yells, and nobody leaves. It can wait until after dinner.',
+          '아무도 소리치지 않고, 아무도 안 나가요. 저녁부터 먹고 얘기해요.',
+        ],
+      },
+      {
+        any: [
+          '“Still mad?” “A little.” “Toast?” “Yes.”',
+          '“아직 화났어?” “조금.” “토스트 먹을래?” “응.”',
+        ],
+      },
+    ],
+    'air+air': [
+      {
+        any: [
+          'Halfway through somebody makes a joke, and that’s the end of it.',
+          '중간에 누가 농담을 하면, 그걸로 끝이에요.',
+        ],
+      },
+      {
+        any: [
+          '“What was this about?” Neither of you knows anymore, so it’s over.',
+          '“근데 우리 왜 싸웠지?” 둘 다 기억이 안 나서, 그걸로 끝이에요.',
+        ],
+      },
+    ],
+    'water+water': [
+      {
+        any: ['You both send “sorry” at the same time.', '“미안해”를 둘이 동시에 보내요.'],
+      },
+      {
+        any: [
+          'After five minutes you both feel bad, and one of you brings snacks.',
+          '오 분이면 둘 다 마음이 불편해져요. 그러면 한 사람이 간식을 들고 와요.',
+        ],
+      },
+    ],
+    'fire+air': [
+      {
+        any: [
+          '{F} gets loud, {A} gets funny. By dinner it’s over.',
+          '{F}은 목소리가 커지고, {A}은 농담을 해요. 저녁이면 끝나 있어요.',
+        ],
+      },
+      {
+        any: [
+          '{F} is still complaining when {A} starts to laugh. Then you both do.',
+          '{F}은 아직 투덜대는데 {A}이 웃기 시작해요. 그러면 둘 다 웃어요.',
+        ],
+      },
+    ],
+    'earth+water': [
+      {
+        any: [
+          '{E} is still sitting there. {W} comes back with two ice creams.',
+          '{E}은 아직 그 자리에 앉아 있어요. {W}이 아이스크림 두 개를 들고 돌아와요.',
+        ],
+      },
+      {
+        any: [
+          '{W} says sorry first. {E} has already put the kettle on.',
+          '{W}이 먼저 미안하다고 해요. {E}은 벌써 찻물을 올려놨고요.',
+        ],
+      },
+    ],
+    'fire+earth': [
+      {
+        any: [
+          '{F} wants it settled now. {E} won’t be rushed.',
+          '{F}은 지금 끝내고 싶어요. {E}은 재촉하면 더 안 움직여요.',
+        ],
+        ahead: 'F',
+      },
+      {
+        any: [
+          '{F} says it louder. {E} says it again, exactly the same way.',
+          '{F}은 더 크게 말해요. {E}은 똑같은 말을 똑같이 한 번 더 해요.',
+        ],
+      },
+    ],
+    'fire+water': [
+      {
+        any: [
+          '{F} is over it in ten minutes. {W} isn’t.',
+          '{F}은 십 분이면 풀려요. {W}은 아니에요.',
+        ],
+      },
+      {
+        any: [
+          '{F} asks what’s for dinner. {W} is still in the argument.',
+          '{F}은 저녁 뭐 먹냐고 물어요. {W}은 아직 다투는 중이에요.',
+        ],
+      },
+    ],
+    'earth+air': [
+      {
+        any: [
+          '{A} wants to hear why. {E} already said why.',
+          '{A}은 이유를 듣고 싶어요. {E}은 벌써 말했어요.',
+        ],
+      },
+      {
+        any: [
+          '{A} has a new reason every five minutes. {E} has had the same one all along.',
+          '{A}은 오 분마다 새 이유를 대요. {E}의 이유는 처음부터 하나예요.',
+        ],
+      },
+    ],
+    'air+water': [
+      {
+        any: [
+          '{A} wants to talk it out now. {W} goes quiet.',
+          '{A}은 지금 얘기하고 싶어 해요. {W}은 조용해져요.',
+        ],
+      },
+      {
+        any: [
+          '{A} makes a joke too early. {W} isn’t laughing yet.',
+          '{A}은 너무 일찍 농담을 해요. {W}은 아직 웃을 때가 아니에요.',
+        ],
+      },
+    ],
+  },
+}
+
+/* ------------------------------ when no planet says it: the birth days -- */
+
+export interface EasyByDays {
+  title: Row
+  scenes: TwoScenes
+  /** First half of the reason. */
+  why: Row
+}
+
+/** {G} gives or holds, {R} receives. {L} is the big one of two days of one kind, {M} the small one. */
+export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
+  feeds: {
+    title: ['Easy: looking after each other', '쉬운 것: 챙기기'],
+    scenes: [
+      {
+        any: [
+          '{G} brought two snacks. {R} ate both.',
+          '{G}이 간식을 두 개 챙겨 왔어요. {R}이 둘 다 먹었고요.',
+        ],
+      },
+      {
+        any: [
+          'When {R} has had a bad day, {G} sees it first.',
+          '{R}이 힘든 날이면, {G}이 제일 먼저 알아채요.',
+        ],
+        looks: ['G'],
+      },
+    ],
+    why: [
+      'Why: in saju {G}’s birth day feeds {R}’s.',
+      '근거: 사주에서 {G}의 날이 {R}의 날을 키워 줘요.',
+    ],
+  },
+  holds: {
+    title: ['Easy: getting things done', '쉬운 것: 일 끝내기'],
+    scenes: [
+      {
+        any: [
+          'What you two start on Saturday is finished by Sunday.',
+          '둘이 토요일에 시작한 일은 일요일이면 끝나 있어요.',
+        ],
+      },
+      {
+        any: [
+          'The list on the fridge gets shorter when you’re both around.',
+          '둘이 같이 있으면 할 일 목록이 줄어들어요.',
+        ],
+      },
+    ],
+    why: [
+      'Why: in saju {G}’s birth day keeps {R}’s in shape.',
+      '근거: 사주에서 {G}의 날이 {R}의 날을 다잡아 줘요.',
+    ],
+  },
+  match: {
+    title: ['Easy: being together', '쉬운 것: 같이 있기'],
+    scenes: [
+      {
+        any: [
+          'Errands take you two twice as long, and neither of you minds.',
+          '둘이 장을 보면 남들 두 배로 걸려요. 그런데 둘 다 싫지 않아요.',
+        ],
+      },
+      {
+        any: [
+          'Four hours in one car, and nobody turned on the radio.',
+          '네 시간을 같이 차를 탔는데, 아무도 라디오를 안 켰어요.',
+        ],
+      },
+    ],
+    why: [
+      'Why: in saju your birth days are one of the five classic matches.',
+      '근거: 두 분의 태어난 날은 사주에서 말하는 다섯 짝 가운데 하나예요.',
+    ],
+  },
+  same: {
+    title: ['Easy: thinking alike', '쉬운 것: 같은 생각 하기'],
+    scenes: [
+      {
+        any: [
+          'One of you explains. The other one would have done the exact same thing.',
+          '한 사람이 설명하면, 다른 사람은 “나라도 그랬어” 해요.',
+        ],
+      },
+      {
+        any: [
+          'At a restaurant you two only need to open one menu.',
+          '식당에 가면 메뉴판은 하나만 펼쳐도 돼요.',
+        ],
+      },
+    ],
+    why: [
+      'Why: in saju you were both born on the same kind of day.',
+      '근거: 사주에서 두 분은 같은 종류의 날에 태어났어요.',
+    ],
+  },
+  family: {
+    title: ['Easy: wanting the same thing', '쉬운 것: 같은 걸 원하기'],
+    scenes: [
+      {
+        any: [
+          'You both want a party. {L} means forty people, {M} means four.',
+          '둘 다 파티를 하고 싶어요. {L}은 마흔 명, {M}은 네 명을 생각해요.',
+        ],
+      },
+      {
+        any: [
+          'You both want to get away. {L} means a month, {M} means a weekend.',
+          '둘 다 여행을 가고 싶어요. {L}은 한 달, {M}은 주말을 생각해요.',
+        ],
+      },
+    ],
+    why: [
+      'Why: in saju {L}’s birth day is the big one and {M}’s the small one of the same kind.',
+      '근거: 사주에서 두 분은 같은 종류의 날에 태어났는데, {L} 쪽이 크고 {M} 쪽이 작아요.',
+    ],
+  },
+  push: {
+    title: ['Easy: never being bored', '쉬운 것: 심심하지 않기'],
+    scenes: [
+      {
+        any: ['One movie, two opinions, every time.', '영화는 한 편인데, 의견은 늘 두 개예요.'],
+      },
+      {
+        any: [
+          'You two can spend an hour on the right way to cut a sandwich.',
+          '샌드위치를 어떻게 자를지로도 한 시간을 얘기할 수 있어요.',
+        ],
+      },
+    ],
+    why: [
+      'Why: in saju your birth days push each other.',
+      '근거: 사주에서 두 분의 태어난 날은 서로 밀어요.',
+    ],
+  },
+}
+
+/** `nobodyMoves` only when "Who decides" doesn't show one of them up and ready. */
+export type WorkByStart = 'bothGo' | 'nobodyMoves' | 'nobodyAsks' | 'oneGoes'
+
+/** When no planet makes it hard: who goes first. {G} goes before {W}. */
+export const WORK_BY_START: Readonly<Record<WorkByStart, { title: Row; scenes: TwoScenes }>> = {
+  bothGo: {
+    title: ['Takes work: waiting', '노력이 필요한 것: 기다리기'],
+    scenes: [
+      {
+        any: ['Neither of you reads the instructions first.', '둘 다 설명서를 안 읽고 시작해요.'],
+      },
+      {
+        any: [
+          'You both press the elevator button again. It doesn’t help.',
+          '둘 다 엘리베이터 버튼을 한 번 더 눌러요. 그런다고 빨리 오진 않아요.',
+        ],
+      },
+    ],
+  },
+  nobodyMoves: {
+    title: ['Takes work: getting off the couch', '노력이 필요한 것: 소파에서 일어나기'],
+    scenes: [
+      {
+        any: [
+          '“Shall we go?” “In a minute.” That was an hour ago.',
+          '“나갈까?” “조금만 있다가.” 그게 한 시간 전이에요.',
+        ],
+      },
+      {
+        any: [
+          'You’ve both been about to get up since lunch.',
+          '둘 다 점심때부터 이제 막 일어나려던 참이에요.',
+        ],
+      },
+    ],
+  },
+  nobodyAsks: {
+    title: ['Takes work: going first', '노력이 필요한 것: 먼저 나서기'],
+    scenes: [
+      {
+        any: [
+          '“Who’s going to ask?” You look at each other.',
+          '“누가 물어볼래?” 하고 서로 얼굴만 봐요.',
+        ],
+      },
+      {
+        any: [
+          'The dance floor is still empty. You’re each waiting for the other one.',
+          '춤추는 자리는 아직 비어 있어요. 서로 상대가 먼저 나가기를 기다려요.',
+        ],
+      },
+    ],
+  },
+  oneGoes: {
+    title: ['Takes work: getting out the door', '노력이 필요한 것: 제때 나가기'],
+    scenes: [
+      {
+        any: ['{G} has shoes on. {W} doesn’t.', '{G}은 신발을 신었어요. {W}은 아직이에요.'],
+        ahead: 'G',
+      },
+      {
+        any: [
+          '{G} is holding the elevator. {W} went back for something.',
+          '{G}은 엘리베이터를 잡고 있어요. {W}은 뭘 두고 왔다며 다시 들어갔고요.',
+        ],
+        ahead: 'G',
+      },
+    ],
+  },
+}
+
+/* --------------------------------------------------------- the reasons -- */
+
+/** "the planet of messages" */
+export const PLANET_JOB: Readonly<Record<Everyday, Row>> = {
+  Mercury: ['the planet of messages', '연락의 별'],
+  Venus: ['the planet of affection', '애정의 별'],
+  Mars: ['the planet of temper', '욱하는 마음의 별'],
+}
+
+/** First half of the reason. {J} is the planet of the easy part. */
+export const WHY_EASY = {
+  sign: [
+    'Why: {J} was in the same sign for you both.',
+    '근거: {J|은} 두 분 다 같은 별자리에 있었어요.',
+  ],
+  element: [
+    'Why: {J} was in the same kind of sign for you both.',
+    '근거: {J|은} 두 분 다 같은 종류의 별자리에 있었어요.',
+  ],
+  friendly: [
+    'Why: {J} was in two signs that get along.',
+    '근거: {J|은} 서로 잘 맞는 두 별자리에 있었어요.',
+  ],
+} as const satisfies Record<string, Row>
+
+/** Second half. {K} is the planet of the part that takes work, {S} the one who goes sometimes. */
+export const WHY_WORK = {
+  afterPlanet: ['{K} wasn’t.', '{K|은} 아니었고요.'],
+  afterDays: [
+    '{K} was in two signs that don’t get along.',
+    '{K|은} 서로 안 맞는 두 별자리에 있었어요.',
+  ],
+  bothGo: [
+    'The planet of drive was in a quick sign for both.',
+    '밀고 나가는 별은 두 분 다 빠른 별자리에 있었어요.',
+  ],
+  bothWait: [
+    'The planet of drive was in a slow sign for both.',
+    '밀고 나가는 별은 두 분 다 느린 별자리에 있었어요.',
+  ],
+  bothHalf: [
+    'Each of you has one thing that says go and one that says wait.',
+    '두 분 다 가자는 것과 기다리자는 것이 하나씩 있어요.',
+  ],
+  quickSign: [
+    'The planet of drive was in a quick sign for {G}, a slow one for {W}.',
+    '밀고 나가는 별은 {G}만 빠른 별자리에 있었어요.',
+  ],
+  bigDay: [
+    'In saju {G}’s birth day is a big one, {W}’s a small one.',
+    '사주에서 {G}의 태어난 날은 큰 날, {W}의 태어난 날은 작은 날이에요.',
+  ],
+} as const satisfies Record<string, Row>
+
+export const HOW_EASY = {
+  /** {n} is what the planet stands for, {X} its name, {S} and {T} the signs of {A} and {B}. */
+  same: ['{n} ({X}): {S} for both of you.', '{n}({X}): 두 분 다 {S}.'],
+  kind: [
+    '{n} ({X}): {S} for {A}, {T} for {B}, both {e} signs.',
+    '{n}({X}): {A}은 {S}, {B}은 {T}, 둘 다 {e}의 별자리.',
+  ],
+  two: [
+    '{n} ({X}): {S}, {e} sign, for {A}, and {T}, {f} sign, for {B}.',
+    '{n}({X}): {A}은 {e}의 별자리 {S}, {B}은 {f}의 별자리 {T}.',
+  ],
+  days: [
+    'In saju {A}’s birth day is {P} and {B}’s is {Q}. How two days meet is an old rule.',
+    '사주에서 {A}의 태어난 날은 {P}, {B}은 {Q|이에요}. 두 날이 어떻게 만나는지는 오래된 규칙이에요.',
+  ],
+  daysSame: [
+    'In saju both birth days are {P}. How two days meet is an old rule.',
+    '사주에서 두 분의 태어난 날은 둘 다 {P|이에요}. 두 날이 어떻게 만나는지는 오래된 규칙이에요.',
+  ],
+  /** Fire and air, earth and water: that these get along and the others don't is old. */
+  rule: [
+    'Which kinds of signs get along is an old rule. The scenes are ours.',
+    '어떤 별자리끼리 잘 맞는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+  ],
+  scene: ['The scene is ours.', '장면은 저희가 썼어요.'],
+} as const satisfies Record<string, Row>
+
+/** "Messages (Mercury): ..." */
+export const PLANET_TOPIC: Readonly<Record<Everyday, Row>> = {
+  Mercury: ['Messages', '연락'],
+  Venus: ['Affection', '애정'],
+  Mars: ['Temper', '욱하는 마음'],
+}

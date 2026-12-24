@@ -141,16 +141,6 @@
   line-height: 1.45;
 }
 
-.who {
-  max-width: var(--site-width-text);
-  margin-top: var(--site-gap-6);
-  padding-top: var(--site-gap-5);
-  border-top: var(--site-line);
-  color: var(--site-ink);
-  font-size: var(--site-text-lead);
-  line-height: 1.45;
-}
-
 @media (min-width: 768px) {
   .top {
     grid-template-columns: minmax(0, 11fr) minmax(0, 8fr);

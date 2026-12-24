@@ -1,8 +1,8 @@
-/** The two pictures: the name above the headline and one proud half sentence each. */
+/** The two pictures of a pair, and the name they make above the headline. */
 import { PICTURE_NAME } from '../facts/letters'
-import { bi, fill, joined, type Holes } from '../text/fill'
-import { PAIR_NAME, PAIR_ODDS, PICTURE_LINE, TWIN_NAME, WHO_LINE } from '../text/pictures'
-import type { CouplePersonView, PairName, Who } from '../types'
+import { bi, fill } from '../text/fill'
+import { PAIR_NAME, PAIR_ODDS, PICTURES_FROM, TWIN_NAME } from '../text/pictures'
+import type { Bi, CouplePersonView, PairName, Who } from '../types'
 import { hold, type Couple } from './couple'
 
 const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -20,27 +20,18 @@ export function viewOf(couple: Couple, who: Who): CouplePersonView {
 
 export function writePairName(couple: Couple): PairName {
   const [a, b] = couple.people.map(({ picture }) => picture)
-  const line = (who: Who): Holes => ({
-    ...hold(couple, { N: who }),
-    P: bi(PICTURE_LINE[couple.people[who].picture]),
-  })
-  const first = fill(couple.names[0] ? WHO_LINE.firstNamed : WHO_LINE.firstUnnamed, line(0))
-  if (a === b) {
-    return {
-      text: bi(TWIN_NAME[a]),
-      who: joined(
-        first,
-        fill(couple.names[1] ? WHO_LINE.sameNamed : WHO_LINE.sameUnnamed, line(1))
-      ),
-      odds: { oneIn: 100, how: 'exact', text: bi(PAIR_ODDS.same) },
-    }
-  }
-  return {
-    text: fill(PAIR_NAME, { A: PICTURE_NAME[a], B: PICTURE_NAME[b] }),
-    who: joined(
-      first,
-      fill(couple.names[1] ? WHO_LINE.secondNamed : WHO_LINE.secondUnnamed, line(1))
-    ),
-    odds: { oneIn: 50, how: 'exact', text: bi(PAIR_ODDS.different) },
-  }
+  return a === b
+    ? { text: bi(TWIN_NAME[a]), odds: { oneIn: 100, how: 'exact', text: bi(PAIR_ODDS.same) } }
+    : {
+        text: fill(PAIR_NAME, { A: PICTURE_NAME[a], B: PICTURE_NAME[b] }),
+        odds: { oneIn: 50, how: 'exact', text: bi(PAIR_ODDS.different) },
+      }
+}
+
+/** For the fold "Where this comes from". Without two names nobody could tell whose picture is whose. */
+export function writePictures(couple: Couple): Bi {
+  const [P, Q] = couple.people.map(({ picture }) => PICTURE_NAME[picture])
+  if (P === Q) return bi(PICTURES_FROM.same)
+  if (!couple.names.every(Boolean)) return bi(PICTURES_FROM.unnamed)
+  return fill(PICTURES_FROM.named, { ...hold(couple, { A: 0, B: 1 }), P, Q })
 }

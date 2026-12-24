@@ -1,29 +1,6 @@
-/** The ten pictures of a birth day, each with one proud half sentence. */
+/** The ten pictures of a birth day. */
 import type { DayPicture } from '../types'
 import type { Row } from './fill'
-
-/** After "In saju Maya's birth day is ...". In Korean after "마야 님은 ...". */
-export const PICTURE_LINE: Readonly<Record<DayPicture, Row>> = {
-  tree: ['a tall tree, the one everybody meets under.', '큰 나무예요. 다들 그 아래에서 만나요.'],
-  flower: [
-    'a flower, the kind that comes up through the sidewalk.',
-    '꽃이에요. 보도블록 틈에서도 피는 꽃이요.',
-  ],
-  sun: ['the sun, and the room knows when it’s in.', '해예요. 들어오면 방이 알아요.'],
-  candle: [
-    'a candle, the reason people move closer.',
-    '촛불이에요. 사람들이 가까이 모이는 이유예요.',
-  ],
-  mountain: [
-    'a mountain, still there when the plan falls apart.',
-    '산이에요. 계획이 틀어져도 그 자리에 있어요.',
-  ],
-  garden: ['a garden, and nobody leaves hungry.', '밭이에요. 아무도 배고픈 채로 안 가요.'],
-  steel: ['steel. It says it straight.', '쇠예요. 돌려 말하지 않아요.'],
-  jewel: ['a jewel, the one with the good eye.', '보석이에요. 보는 눈이 있어요.'],
-  river: ['a river, always one more idea.', '강이에요. 생각이 늘 하나 더 있어요.'],
-  rain: ['rain, the one who notices first.', '비예요. 제일 먼저 알아채요.'],
-}
 
 /** The letter in the middle of a sentence: "holds rain". */
 export const PICTURE_THING: Readonly<Record<DayPicture, Row>> = {
@@ -59,16 +36,6 @@ export const PICTURE_YOU: Readonly<Record<DayPicture, Row>> = {
   rain: ['rain, the one who notices first', '비래. 제일 먼저 알아챈대'],
 }
 
-/** Whose picture it is, by whether the person typed a name. {P} is a row of PICTURE_LINE. */
-export const WHO_LINE = {
-  firstNamed: ['In saju {N}’s birth day is {P}', '사주에서 {N}의 태어난 날은 {P}'],
-  firstUnnamed: ['In saju one birth day is {P}', '사주에서 한 분의 태어난 날은 {P}'],
-  secondNamed: ['{N}’s is {P}', '{N}은 {P}'],
-  secondUnnamed: ['The other one is {P}', '다른 한 분은 {P}'],
-  sameNamed: ['So is {N}’s.', '{N}도 그래요.'],
-  sameUnnamed: ['So is the other one.', '다른 한 분도 그래요.'],
-} as const satisfies Record<string, Row>
-
 export const PAIR_NAME: Row = ['{A} and {B}', '{A|과} {B}']
 
 /** One of ten pairs has the same picture twice. */
@@ -88,11 +55,27 @@ export const TWIN_NAME: Readonly<Record<DayPicture, Row>> = {
 /** Exact: ten pictures, all equally common. */
 export const PAIR_ODDS = {
   different: [
-    'There are ten pictures, so 1 in 50 pairs of birthdays gets these two.',
+    'There are ten, so 1 in 50 pairs of birthdays gets these two.',
     '그림은 열 가지라서, 생일 50쌍 가운데 1쌍이 이 두 그림이에요.',
   ],
   same: [
-    '1 in 100 pairs of birthdays gets this one twice.',
-    '생일 100쌍 가운데 1쌍이 이 그림을 둘 다 받아요.',
+    'There are ten, so 1 in 100 pairs of birthdays gets this one twice.',
+    '그림은 열 가지라서, 생일 100쌍 가운데 1쌍이 이 그림을 둘 다 받아요.',
+  ],
+} as const satisfies Record<string, Row>
+
+/** In the fold "Where this comes from". {P} and {Q} are the pictures. */
+export const PICTURES_FROM = {
+  named: [
+    'The name above the headline comes from saju, too: every birth day has a picture. {A}’s is {P}, {B}’s is {Q}.',
+    '제목 위의 이름도 사주에서 왔어요. 태어난 날마다 그림이 하나씩 있어요. {A}은 {P}, {B}은 {Q|이에요}.',
+  ],
+  same: [
+    'The name above the headline comes from saju, too: every birth day has a picture, and you two have the same one.',
+    '제목 위의 이름도 사주에서 왔어요. 태어난 날마다 그림이 하나씩 있는데, 두 분은 그림이 같아요.',
+  ],
+  unnamed: [
+    'The name above the headline comes from saju, too: every birth day has a picture.',
+    '제목 위의 이름도 사주에서 왔어요. 태어난 날마다 그림이 하나씩 있어요.',
   ],
 } as const satisfies Record<string, Row>

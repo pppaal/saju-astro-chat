@@ -710,7 +710,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
       air: [
         ['This conversation is over.', '이 얘기는 끝이야.'],
         ['No new ideas, please.', '새 아이디어는 이제 그만.'],
-        ['I’m the boss here.', '여기선 내가 대장이야.'],
+        ['I’m in charge here.', '여기선 내가 대장이야.'],
       ],
       water: [
         ['I’m disappointed.', '너한테 실망했어.'],

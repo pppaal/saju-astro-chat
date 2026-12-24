@@ -7,7 +7,7 @@ import { ARGUMENT_TITLE, STARTS, TELLS_TITLE } from '../text/fixed'
 import { HOW, TEMPER_GLOSS, WHY_ARGUMENT, WHY_PHONES } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import type { Argument, ArgumentEnd, ArgumentTurn, Bi, Line, Who } from '../types'
-import { againstOthers, fitsDecides, looksOut } from './acts'
+import { againstOthers, fitsDecides, looksOut, quotesIn } from './acts'
 import { hold, otherOf, versionFor, type Couple } from './couple'
 import { writeTalkTime } from './hours'
 import { phoneOf } from './phones'
@@ -51,19 +51,20 @@ export interface ShownSoFar {
   actors: readonly Who[]
   /** Whom "Who goes first" shows ahead, or that both are alike there. */
   front: Who | 'even' | null
+  /** Everybody whom "in short" shows asking or noticing. */
+  looks: readonly Who[]
+  /** Everybody who is said to like being left alone. */
+  quiet: readonly Who[]
   /** Everything in quotation marks may stand there only once. */
   quotes: string
 }
-
-const QUOTE = /[“‘]([^”’]+)[”’]/g
-const plain = (text: string) => text.toLowerCase().replace(/[.,?!]+$/, '')
-const quotesIn = (text: string) => [...text.matchAll(QUOTE)].map(([, quote]) => plain(quote))
 
 /** True when this beginning can stand next to everything else the report says. */
 function fits(couple: Couple, who: Who, beginning: Beginning, shown: ShownSoFar): boolean {
   const { ahead, careless, when } = beginning
   const other = otherOf(who)
-  if (careless && looksOut(couple, other)) return false
+  if (careless && (looksOut(couple, other) || shown.looks.includes(other))) return false
+  if (careless && shown.quiet.includes(who)) return false
   const said = quotesIn(shown.quotes)
   if (quotesIn(when[0]).some((quote) => said.includes(quote))) return false
   if (!ahead) return true

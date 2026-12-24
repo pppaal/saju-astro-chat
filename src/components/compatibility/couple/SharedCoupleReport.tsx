@@ -10,7 +10,18 @@ import type { StoredCoupleReport, Who } from '@/lib/compatibility/coupleReport/t
 import { withShareUtm } from '@/lib/share/shareUtm'
 import { copy, hasShareSheet, share } from './outbox'
 import css from './report.module.css'
-import { AlsoRare, Arguing, Dates, Gives, Note, Sources, tickable, Week } from './ReportBody'
+import {
+  AlsoRare,
+  Arguing,
+  Dates,
+  Gives,
+  InShortPart,
+  Note,
+  Pulls,
+  Sources,
+  tickable,
+  Week,
+} from './ReportBody'
 import { ReportTop } from './ReportTop'
 import { useToday } from './today'
 import { COUPLE_WORDS } from './words'
@@ -46,6 +57,7 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
   const crush = report.form === 'crush'
   /** Neither of the two. A report about a crush never goes to the person it is about. */
   const outsider = toFriend || crush
+  const reader = outsider ? null : from === 0 ? 1 : 0
   const home = withShareUtm('/compatibility/free', 'compatibility')
   const today = useToday()
   const [ids, setIds] = useState<readonly string[]>([])
@@ -107,11 +119,9 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
           )
         )}
       </ReportTop>
-      <p className={css.who}>
-        {report.pairName.who[locale]} {report.pairName.odds.text[locale]}
-      </p>
-
       <AlsoRare report={report} locale={locale} />
+      <InShortPart report={report} locale={locale} />
+      <Pulls report={report} locale={locale} reader={reader} />
       <Week report={report} locale={locale} ticks={ticks} />
       <Arguing report={report} locale={locale} ticks={ticks} />
       {ids.length > 0 && (
@@ -125,7 +135,7 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
         </div>
       )}
       <Gives report={report} locale={locale} />
-      <Note report={report} locale={locale} reader={outsider ? null : from === 0 ? 1 : 0} />
+      <Note report={report} locale={locale} reader={reader} />
       <Dates dates={report.dates} crush={crush} locale={locale} today={today} />
       {report.closing && <p className={css.closing}>{report.closing[locale]}</p>}
 

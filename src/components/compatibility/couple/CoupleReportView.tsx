@@ -11,7 +11,18 @@ import { InviteRow } from './InviteRow'
 import { hasShareSheet, share } from './outbox'
 import css from './report.module.css'
 import { PicturePart } from './PicturePart'
-import { AlsoRare, Arguing, Dates, Gives, Note, Sources, tickable, Week } from './ReportBody'
+import {
+  AlsoRare,
+  Arguing,
+  Dates,
+  Gives,
+  InShortPart,
+  Note,
+  Pulls,
+  Sources,
+  tickable,
+  Week,
+} from './ReportBody'
 import { ReportTop } from './ReportTop'
 import { SendWindow } from './SendWindow'
 import type { MadeLink, Shown } from './storage'
@@ -164,11 +175,9 @@ export function CoupleReportView({
           </>
         )}
       </ReportTop>
-      <p className={css.who}>
-        {report.pairName.who[locale]} {report.pairName.odds.text[locale]}
-      </p>
-
       <AlsoRare report={report} locale={locale} />
+      <InShortPart report={report} locale={locale} />
+      <Pulls report={report} locale={locale} reader={report.you} />
       <Week report={report} locale={locale} ticks={crush ? null : ticks} />
       <Arguing
         report={report}
