@@ -957,7 +957,7 @@ export default function FortuneCalendar({
           <p className={styles.lede}>
             {key?.who ? (
               <>
-                {key.who.text}
+                <span data-engine-text="">{key.who.text}</span>
                 {key.who.ask && (
                   <>
                     {' '}

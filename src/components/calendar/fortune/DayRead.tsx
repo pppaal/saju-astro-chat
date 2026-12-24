@@ -88,7 +88,7 @@ export function DayNote({ parts, className }: { parts: string[]; className: stri
   if (parts.length === 0) return null
   return (
     <span className={cx(styles.note, className)}>
-      <span className={styles.parts}>
+      <span className={styles.parts} data-engine-text="">
         {parts.map((p, i) => (
           <span key={p} className={styles.part}>
             {i > 0 && <span className={styles.dot}> · </span>}

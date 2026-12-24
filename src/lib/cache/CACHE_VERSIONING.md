@@ -122,7 +122,7 @@ a rollback is correct but also cold once `dataRetention` has swept the old `Nata
 ### Plain month rows (`CALENDAR_V2`, `src/app/calendar/plainMonthServer.ts`)
 
 The easy calendar stores its finished view model (`PlainMonth`, about 79 KB) in `CalendarBuildCache`
-under the same calendar `birthKey`, with monthKey `plain:YYYY-MM:<locale>:p2:<deploy>`. A hit skips
+under the same calendar `birthKey`, with monthKey `plain:YYYY-MM:<locale>:<row version>:<deploy>`. A hit skips
 the natal read, the month cells and `assembleTiers`. `PlainMonth` also bakes in deriver output and the
 plain word tables, which `CALENDAR_ENGINE_VERSION` does not cover, so the key carries the deploy tag:
 the first 12 characters of `VERCEL_GIT_COMMIT_SHA` (a Vercel system variable). Each deploy starts with

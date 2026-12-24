@@ -145,7 +145,8 @@ export function MonthGrid(p: MonthGridProps) {
       <p className={styles.mnote}>
         {p.under ? (
           <>
-            {p.under} <span className={styles.whole}>{ui('tapOne', L)}</span>
+            <span data-engine-text="">{p.under}</span>{' '}
+            <span className={styles.whole}>{ui('tapOne', L)}</span>
           </>
         ) : (
           ui('tapWhy', L)

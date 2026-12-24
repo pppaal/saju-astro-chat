@@ -12,7 +12,8 @@
  * Compact layout (K1r2r3), on an iPhone 14 viewport (390x664):
  * - First screen: the whole month grid is in view, nothing is fixed or sticky in the page, and the
  *   page chrome stays inside a word budget.
- * - Every day's sheet: the plain 'Why:' line is in view without scrolling the sheet, the closed
+ * - Every day's sheet: the first reason ('Why:' or the one under the first line) is in view without
+ *   scrolling the sheet, the closed
  *   'More about this day' fold holds at least one reason row, and the sheet chrome stays inside a
  *   word budget.
  * - The sample page is at most 1.25 phone screens long.
@@ -23,9 +24,10 @@
  * Word rule (the mockup's): visible words containing a letter, inside the viewport for the first
  * screen (the whole element for a sheet); text in closed folds (other than their summary), hidden
  * or visually hidden (clipped) text and the open sheet are not counted. Budgets apply to the page's
- * own words (chrome): the engine's day sentences are marked data-engine-text and change from day
- * to day — their length is held by the model word-budget tests (plainCalendar.test.ts). The plan's
- * totals were 72 (sample, now +2 for 'Example: a sample birthday'), 80 (own) and 90 (unknown
+ * own words (chrome): the engine's day sentences, the grey note with the holiday and the hours, and
+ * the counted lines above and under the month are marked data-engine-text and change from day to day
+ * and from person to person — their length is held by the model tests (plainCalendar.test.ts,
+ * dayActs.real.node.test.ts). The plan's totals were 72 (sample, now +2 for 'Example: a sample birthday'), 80 (own) and 90 (unknown
  * birth time) with 19 engine words in the mockup, so the chrome budgets are 55, 61 and 71. Sheets:
  * the sample's chrome budget is 28 and an own calendar's 31 ('Share this day' adds three words).
  *
@@ -263,8 +265,11 @@ async function checkCalendarPhone(page: Page, where: string) {
 
   // Today first: the Today card is above the grid, and every day of the month is still on screen.
   await expect(todayCard(page)).toBeVisible()
-  // Why, in one plain sentence that names which astrology; no 'What set' dots, no 'agree'.
-  await expect(todayCard(page)).toContainText(/Why: In (?:Korean|Western) astrology, /)
+  // Why, in one plain sentence: the day's animal or element (the first line of the page says which
+  // astrology), or the older sentence. No 'What set' dots, no 'agree'.
+  await expect(todayCard(page)).toContainText(
+    /Why: (?:It’s an? \w+|In (?:Korean|Western) astrology, )/
+  )
   await expect(todayCard(page).getByRole('img', { name: /^What set/ })).toHaveCount(0)
   await expect(todayCard(page)).not.toContainText(/\bagree/i)
   const card = await todayCard(page).boundingBox()
@@ -476,7 +481,7 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
   }
 
   for (const p of PAGES.filter((x) => 'sheet' in x)) {
-    test(`every day's sheet: ${p.name} — Why in view, a reason row, chrome ≤ ${'sheet' in p ? p.sheet : 0} words, plain`, async ({
+    test(`every day's sheet: ${p.name} — the reason in view, a reason row, chrome ≤ ${'sheet' in p ? p.sheet : 0} words, plain`, async ({
       page,
     }) => {
       test.setTimeout(240_000)
@@ -496,12 +501,14 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
         await expect(sheet(page)).toBeVisible()
         await page.waitForTimeout(350)
 
-        // The 'Why:' line is on screen with the sheet unscrolled.
+        // The first reason is on screen with the sheet unscrolled: the 'Why:' line of a marked day,
+        // else the reason under the first thing to do or to leave.
         const why = await sheet(page).evaluate((d) => {
           const b = Array.from(d.querySelectorAll('b')).find(
             (x) => x.textContent?.trim() === 'Why:'
           )
-          const line = b?.parentElement?.getBoundingClientRect()
+          const first = b?.parentElement ?? d.querySelector('ul[class*="acts"] [class*="because"]')
+          const line = first?.getBoundingClientRect()
           return {
             found: !!line,
             bottom: line ? line.bottom : Infinity,
@@ -509,9 +516,11 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
             vh: innerHeight,
           }
         })
-        expect(why.found, `${iso}: a Why line`).toBe(true)
+        expect(why.found, `${iso}: a reason`).toBe(true)
         expect(why.scrolled, `${iso}: sheet opens unscrolled`).toBe(0)
-        expect(why.bottom, `${iso}: Why is in view without scrolling`).toBeLessThanOrEqual(why.vh)
+        expect(why.bottom, `${iso}: the reason is in view without scrolling`).toBeLessThanOrEqual(
+          why.vh
+        )
 
         // The closed fold holds the reasons.
         const every = sheet(page).getByRole('region', { name: 'Every reason', includeHidden: true })

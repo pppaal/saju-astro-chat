@@ -10,8 +10,8 @@
  * above the fold; marks come only from the engine kind (data-k keeps the kind, data-mark is what is
  * drawn: good, best, take it easy, or none for in-between days); best has its own tint and past days
  * fade but keep their marks; the key line stays on one row at 360/375/390 in light and dark; a day
- * opens as a sheet with one plain 'Why:' sentence and a closed 'More about this day' fold that holds
- * 'Every reason'; month navigation goes through GET /api/calendar/month (built on tap, next month
+ * opens as a sheet with what to do and what to leave, each with its reason, and a closed 'More about
+ * this day' fold that holds 'Every reason'; month navigation goes through GET /api/calendar/month (built on tap, next month
  * prefetched when idle); the calendar files are all-day notes in plain words with no birth details
  * and the fixed "tendency, not a promise" line; own calendars get the month action row (Share my
  * month, Add the good days) right under the grid; the laptop day panel sits on the left; and the
@@ -26,6 +26,9 @@ import { readFile } from 'node:fs/promises'
 
 // On unless the kill switch is set (src/lib/config/calendarV2.ts).
 const V2 = !['off', '0', 'false'].includes((process.env.CALENDAR_V2 ?? '').trim().toLowerCase())
+
+/** The reason on the Today card: the day's animal or element, or the older sentence (no sure reason). */
+const WHY = /Why: (It’s an? \w+|In (Korean|Western) astrology, )/
 
 const US_QUERY =
   'date=1991-04-18&time=08:20&gender=female&lat=41.8781&lng=-87.6298&tz=America/Chicago'
@@ -177,7 +180,7 @@ test.describe('Fortune calendar v2', () => {
       // Owner T4: exactly one chevron on the whole card, also when 'Next good day' shows.
       expect(await todayCard(page).locator('svg[class*="chev"]').count()).toBe(1)
       expect(await open.locator('svg[class*="chev"]').count()).toBe(1)
-      await expect(todayCard(page)).toContainText(/Why: In (Korean|Western) astrology, /)
+      await expect(todayCard(page)).toContainText(WHY)
 
       const today = await todayCard(page).boundingBox()
       const box = await grid(page).boundingBox()
@@ -311,9 +314,12 @@ test.describe('Fortune calendar v2', () => {
 
       await expect(sheet(page)).toBeVisible()
       await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeFocused()
-      // Under the day sentence: one plain 'Why:' sentence. The evidence card waits in a closed
+      // What to do and what to leave, each with its reason. The evidence card waits in a closed
       // 'More about this day' fold (region 'Every reason') that the keyboard opens.
-      await expect(sheet(page)).toContainText(/Why: In (Korean|Western) astrology, /)
+      const rows = sheet(page).locator('ul[class*="acts"] > li')
+      expect(await rows.count(), 'one or two lines').toBeGreaterThan(0)
+      for (const row of await rows.all())
+        await expect(row.locator('[class*="because"]')).toContainText(/\w+ \w+.*\.$/)
       await expect(sheet(page).getByRole('img', { name: /^What set/ })).toHaveCount(0)
       const every = sheet(page).getByRole('region', { name: 'Every reason' })
       await expect(every).toBeHidden()
@@ -552,9 +558,8 @@ test.describe('Fortune calendar v2', () => {
         g!.y + g!.height - 0.5
       )
       // Own calendar: the header names the chart, not an example.
-      await expect(
-        page.getByText('Your chart', { exact: true }).filter({ visible: true })
-      ).toBeVisible()
+      // Phones: the birthday line alone says whose calendar this is.
+      await expect(page.getByText(/^Born Austin · /).filter({ visible: true })).toBeVisible()
       await expect(page.getByTestId('make-mine')).toHaveCount(0)
     })
 
