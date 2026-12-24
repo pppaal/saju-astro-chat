@@ -40,6 +40,7 @@ import {
   stemWords,
   zoneCity,
 } from './dayCrossWords'
+import { minorInMonth, monthActs, monthKey } from './dayActs'
 import { buildDayEvidence, type EvidenceNatal } from './dayEvidence'
 import { ASPECT_TECH_EN, POINT_TECH_EN } from './dayEvidenceWords'
 import {
@@ -883,6 +884,30 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
   }
 
   const days = cal.map((c) => buildDay(c, ctx))
+  // 할 일 · 그만둘 일(dayActs) — 한 달 안에서 같은 줄을 피하므로 하루들이 다 만들어진 뒤에 한 번.
+  let key: PlainMonth['key']
+  if (input.natal) {
+    const n = input.natal
+    const actsInput = {
+      locale: L,
+      ym,
+      days,
+      factsOf: (iso: string) => engineCellByIso.get(iso)?.dayFacts,
+      natal: {
+        pillars: n.pillars,
+        birthDate: n.birthDate,
+        yongsin: n.evidence.yongsin,
+        pillarAlts: n.pillarAlts,
+      },
+      balanceStable: !input.timeUnknown || input.balanceStable !== false,
+    }
+    const acts = monthActs(actsInput)
+    for (const d of days) {
+      const a = acts.get(d.iso)
+      if (a) d.acts = a
+    }
+    key = monthKey(actsInput, minorInMonth(n.birthDate, ym))
+  }
   const counts = { good: 0, mixed: 0, ordinary: 0, easy: 0 }
   for (const dd of days) {
     if (dd.k === 'best' || dd.k === 'good') counts.good++
@@ -964,5 +989,6 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
     background,
     details,
     chart: input.natal ? chartPlain(input.natal, L) : null,
+    ...(key ? { key } : {}),
   }
 }

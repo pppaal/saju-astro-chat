@@ -8,6 +8,7 @@
  * 순수 타입 파일 — 서버 전용 임포트가 없다.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
+import type { ActTopic } from './dayActWords'
 
 /** 하루 한 표시 — 톤(+결)에서만 정한다(밴드 마크가 아니라). */
 export type DayKind = 'best' | 'good' | 'mixed' | 'ordinary' | 'easy'
@@ -148,6 +149,48 @@ export interface PlainWhy {
   details: PlainRow[]
 }
 
+/** One line of a day with its own because (dayActs.ts). */
+export interface DayAct {
+  /** 'Ask for the favor …' — an order, never a forecast. */
+  text: string
+  /** Why, in everyday words. The lead row names the day first ('It’s a Rooster day. …'). */
+  why: string
+  /** Lead row only: the same because for a place where the day has already been named (`mark`). */
+  short?: string
+  topic: ActTopic
+}
+/** What to do and what to leave. The row on the side of the mark leads. */
+export interface DayActs {
+  lead: 'do' | 'leave'
+  do: DayAct | null
+  leave: DayAct | null
+  /** Why the day has its mark. null: day without a mark, or the lead's because already says it. */
+  mark: string | null
+  /** 'Earth Rooster day' · '흙 닭의 날(己酉)'. */
+  name: string
+}
+/** One of 'Your four signs': 'Work' · 'Rabbit' · 'birth month'. */
+export interface SignRow {
+  part: string
+  animal: string
+  from: string
+}
+/** Who the reader is and what the good days of the month have in common. */
+export interface MonthKey {
+  /** The line under the birthday. null: the birth element depends on the unknown hour. */
+  who: {
+    text: string
+    /** Birth time unknown: the words that ask for it (a link) and the end of the sentence. */
+    ask?: string
+    rest?: string
+  } | null
+  /** 'All 6 good days are Earth or Metal days.' null: not true or not strong enough. */
+  under: string | null
+  signs: SignRow[]
+  /** The two helper animals; empty when the unknown hour could change them. */
+  helpers: string[]
+}
+
 export interface PlainDay {
   d: number
   iso: string
@@ -162,6 +205,12 @@ export interface PlainDay {
    * 테마 대체 줄)은 없다. 없으면 화면이 line 을 정규식으로 자른다(옛 캐시 행).
    */
   lineParts?: { area: string; rest: string }
+  /**
+   * 할 일 하나 · 그만둘 일 하나, 저마다의 이유(dayActs.ts) — 화면 · 공유 · 달력 메모가 이것을 먼저 쓴다
+   * (dayAnswer). 없으면(옛 캐시 행, 근거가 없는 날, 출생시각 미상이라 확실한 이유가 없는 날) 화면이
+   * lineParts · ev.because 로 되돌아간다.
+   */
+  acts?: DayActs
   /** 'Why this mark' 카드 — 한 줄 바로 아래(캡션을 대신한다). 셀에 근거가 없으면 null. */
   ev: PlainEvidence | null
   good: PlainGood[]
@@ -217,6 +266,8 @@ export interface PlainMonth {
    * 본명 입력이 없으면 null.
    */
   chart: { rows: PlainRow[]; note: string } | null
+  /** 나는 누구고 이 달의 좋은 날은 무엇이 같은가(dayActs.monthKey). 본명 입력이 없으면 없다. */
+  key?: MonthKey
 }
 
 /**
