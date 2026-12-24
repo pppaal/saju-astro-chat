@@ -7,26 +7,16 @@
  */
 import { del, list } from '@vercel/blob'
 import { logger } from '@/lib/logger'
+import { isInOwnPhotoStore } from './ownPhotoAddress'
 
 const ROOT = 'profile-photos/'
 const MEMBER_ID_RE = /^[A-Za-z0-9_-]{1,64}$/
 const FILE_NAME_RE = /^[A-Za-z0-9._-]+$/
-const OWN_STORE_HOST = '.public.blob.vercel-storage.com'
 
 /** `profile-photos/<member number>/` — with the slash, so that no longer number matches. */
 export function photoFolder(userId: string): string {
   if (!MEMBER_ID_RE.test(userId)) throw new Error('unexpected member number')
   return `${ROOT}${userId}/`
-}
-
-export function isInOwnPhotoStore(address: string | null | undefined): boolean {
-  if (!address) return false
-  try {
-    const url = new URL(address)
-    return url.protocol === 'https:' && url.hostname.endsWith(OWN_STORE_HOST)
-  } catch {
-    return false
-  }
 }
 
 /** Path of a photo in this member's own folder, null for every other address (Google, other people). */

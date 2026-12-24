@@ -21,7 +21,8 @@ import { cacheDelMany, cacheKeysHolding } from '@/lib/cache/redis-cache'
 import { isMissingTableError } from '@/lib/funnel/funnelEventStore'
 import { logger } from '@/lib/logger'
 import { linkKeysFromNotes } from '@/lib/share/linkOwner'
-import { deleteAllPhotos, isInOwnPhotoStore } from './profilePhotoStore'
+import { isInOwnPhotoStore } from './ownPhotoAddress'
+import { deleteAllPhotos } from './profilePhotoStore'
 
 /** Per store: long enough for a large store, short enough for the route's maxDuration (120 s). */
 const FIRST_LOOK_MS = 25_000

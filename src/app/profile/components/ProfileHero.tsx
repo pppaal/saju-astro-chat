@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { Camera, LogOut, Pencil } from 'lucide-react'
 import { clearClientCacheAndSignOut } from '@/lib/auth/clearClientCache'
 import { logger } from '@/lib/logger'
+import { isInOwnPhotoStore } from '@/lib/user/ownPhotoAddress'
 import { type Locale, type MeProfile, ghostBtnCls, inkBtnCls, serifStyle } from './profileShared'
 
 interface Props {
@@ -151,6 +152,8 @@ export function ProfileHero({ profile, locale, onProfileChange }: Props) {
             alt={profile.name || 'User'}
             width={128}
             height={128}
+            /* Straight from our store: a resized copy would stay after the photo is deleted. */
+            unoptimized={isInOwnPhotoStore(profile.image)}
             /* 강제 128×128 정사각 + object-cover — 어떤 비율의 사진이
                올라와도 자르면서 채워 정원형 유지. */
             className="block h-[128px] w-[128px] rounded-full border-2 border-white object-cover"
