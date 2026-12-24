@@ -97,13 +97,14 @@ describe('what the team can reach', () => {
       [
         ...['BonusCreditPurchase', 'FunnelEvent', 'PageView'],
         ...['createdAt', 'path', 'stripePaymentId', 'type', 'userId', 'visitorId'],
-        ...['last28', 'last7', 'people', 'who', 'yesterday'],
+        ...['last28', 'last7', 'people', 'since', 'who', 'yesterday'],
       ].sort()
     )
     // 회원은 수만 센다 — 줄을 가져오는 방법은 받지도 않는다.
     expect([...code.matchAll(/\bdb\.([$\w]+(?:\.\w+)?)/g)].map((m) => m[1])).toEqual([
       '$queryRaw',
       'user.count',
+      '$queryRaw',
     ])
   })
 
@@ -114,6 +115,7 @@ describe('what the team can reach', () => {
       'src/lib/admin/businessDay.ts',
       'src/lib/api/middleware/index.ts',
       'src/lib/db/prisma.ts',
+      'src/lib/db/retry.ts',
       'src/lib/logger.ts',
       'src/lib/team/numbers.ts',
       'src/lib/team/state.ts',

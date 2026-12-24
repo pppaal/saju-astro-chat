@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   CHECK_LABEL,
+  countingWords,
   HOW_WE_COUNT,
-  NEEDS_28_DAYS,
   NOT_READ,
   NOTHING_YET,
   NOTHING_YET_MORE,
@@ -75,12 +75,23 @@ describe('stateWords', () => {
     )
   })
 
-  it('a quiet day is a sentence under the same title', () => {
-    const over = { notChecked: [...TEAM_CHECKS] }
-    expect(stateWords(state({ ...over, quiet: 'nobody_came' })).lines[0]).toBe(
-      '어제는 온 사람이 없어요.'
+  it('few visitors and no result: a sentence under the same title', () => {
+    for (const quiet of ['too_few', 'new_counts'] as const) {
+      const words = stateWords(state({ notChecked: [...TEAM_CHECKS], quiet }))
+      expect(words.title).toBe('고장 신호는 없어요.')
+      expect(words.lines[0]).toContain('알 수 없어요')
+    }
+  })
+
+  it('a day without a single visitor is said first, never "no sign of a fault"', () => {
+    const words = stateWords(state({ notChecked: [...TEAM_CHECKS], quiet: 'nobody_came' }))
+    expect(words.title).toBe('어제는 온 사람이 없어요.')
+    expect(words.lines[0]).toBe('사이트가 열리는지 직접 한번 봐 주세요.')
+    expect(JSON.stringify(words)).not.toMatch(/고장 신호는 없|잘 돌아가/)
+    // 다 확인한 날에도 그 말은 남는다.
+    expect(stateWords(state({ quiet: 'nobody_came' })).lines.join(' ')).toContain(
+      '어제는 온 사람이 없어요. 사이트가 열리는지 직접 한번 봐 주세요.'
     )
-    expect(stateWords(state({ ...over, quiet: 'too_few' })).lines[0]).toContain('알 수 없어요')
   })
 
   it('broken and cannot see say why, once each', () => {
@@ -95,12 +106,55 @@ describe('stateWords', () => {
   })
 })
 
+describe('countingWords — since when the numbers are right', () => {
+  it('names the first day and today, until 28 whole days are there', () => {
+    expect(countingWords({ since: '2026-12-26', days: 3 })).toEqual([
+      '12월 26일부터 새로 세고 있어요. 그 전 날은 온 사람, 무료 결과, 결제 창 숫자가 실제와 다를 수 있어요.',
+      '어느 단계가 약한지는 아직 말할 수 없어요. 바르게 센 날이 28일은 쌓여야 해요. 오늘이 3일째예요.',
+    ])
+    expect(countingWords({ since: '2026-12-26', days: 28 })).toHaveLength(2)
+    expect(countingWords({ since: '2026-12-26', days: 29 })).toEqual([])
+  })
+
+  it('first day not known yet: no invented date', () => {
+    const text = countingWords(null).join(' ')
+    expect(text).toContain('실제와 다를 수 있어요')
+    expect(text).not.toMatch(/\d월|일째/)
+  })
+})
+
+describe('how we count', () => {
+  const lineWith = (word: string) => HOW_WE_COUNT.filter((line) => line.includes(word)).join(' ')
+
+  it('robots, admins and own devices: only for the three numbers where it is true', () => {
+    const line = lineWith('로그인한 관리자')
+    for (const name of ['온 사람', '무료 결과', '결제 창']) expect(line).toContain(name)
+    expect(line).not.toMatch(/가입|산 사람/)
+    expect(line).toContain('이 규칙이 생기기 전 날에는')
+  })
+
+  it('sign-ups and buyers: says that the admin and his tests are in them', () => {
+    expect(lineWith('시험으로')).toContain(
+      '가입한 사람과 산 사람에는 관리자가 시험으로 한 것도 들어가요.'
+    )
+  })
+
+  it('"약" goes both ways: one person twice, two people as one', () => {
+    expect(lineWith("'약'")).toMatch(/두 번 .*한 명으로/)
+  })
+
+  it('names the first day of every number that began in December', () => {
+    expect(lineWith('12월 10일')).toMatch(/결제 창과 궁합은 12월 10일.*캘린더와 2027은 12월 18일/)
+  })
+})
+
 describe('the words of the page', () => {
   it('no percent, no "so many left", no promise', () => {
     const everything = [
       ONLY_LOOKS,
       SIDE_BY_SIDE,
-      NEEDS_28_DAYS,
+      ...countingWords(null),
+      ...countingWords({ since: '2026-12-26', days: 1 }),
       NOTHING_YET,
       NOTHING_YET_MORE,
       ...HOW_WE_COUNT,
@@ -108,6 +162,5 @@ describe('the words of the page', () => {
     ].join('\n')
     expect(everything).not.toMatch(/%|퍼센트|떠났|나갔|이탈|전환|줄었|팔려요/)
     expect(ONLY_LOOKS).toContain('아무것도 바꾸지 않아요')
-    expect(NEEDS_28_DAYS).toContain('28일')
   })
 })

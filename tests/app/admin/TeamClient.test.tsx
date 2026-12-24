@@ -31,7 +31,12 @@ const NUMBERS: TeamNumbers = {
 const answer = (over: Partial<TeamNumbers> = {}): { data: TeamData } => {
   const numbers = { ...NUMBERS, ...over }
   return {
-    data: { day: '2027-01-09', numbers, state: teamState({ numbers, checks: NOT_CHECKED }) },
+    data: {
+      day: '2027-01-09',
+      numbers,
+      counting: { since: '2027-01-02', days: 9 },
+      state: teamState({ numbers, checks: NOT_CHECKED, countedAllDay: true }),
+    },
   }
 }
 
@@ -64,13 +69,14 @@ describe('TeamClient', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1)
   })
 
-  it('says that it only looks, needs 28 days, and what it does not check yet', async () => {
+  it('says that it only looks, since when it counts, and what it does not check yet', async () => {
     fetchOnce(answer())
     const { container } = render(<TeamClient />)
     await screen.findByText('고장 신호는 없어요.')
     const text = container.textContent!
     expect(text).toContain('지금은 보기만 해요. 아직 아무것도 바꾸지 않아요.')
-    expect(text).toContain('28일은 쌓여야 해요')
+    expect(text).toContain('1월 2일부터 새로 세고 있어요.')
+    expect(text).toContain('28일은 쌓여야 해요. 오늘이 9일째예요.')
     expect(text).toContain('화면이 열리는지')
     expect(text).not.toMatch(/%|잘 돌아가/)
   })
@@ -92,7 +98,7 @@ describe('TeamClient', () => {
     expect(screen.getByText(/무료 결과를 본 사람이 한 명도 없어요/)).toBeInTheDocument()
   })
 
-  it('nothing counted at all: one plain sentence, no table of zeros, no word about faults', async () => {
+  it('nothing counted at all: no table of zeros, and the owner is asked to open the site', async () => {
     const none = { yesterday: 0, last7: 0, last28: 0 }
     fetchOnce(
       answer({ visitors: none, results: none, signups: none, checkouts: none, buyers: none })
@@ -100,7 +106,8 @@ describe('TeamClient', () => {
     render(<TeamClient />)
     await screen.findByText('아직 센 사람이 없어요.')
     expect(screen.queryAllByRole('term')).toEqual([])
-    expect(screen.queryByText(/고장/)).toBeNull()
+    expect(screen.getByText('사이트가 열리는지 직접 한번 봐 주세요.')).toBeInTheDocument()
+    expect(screen.queryByText(/고장 신호는 없어요|잘 돌아가/)).toBeNull()
   })
 
   it('a failed load says so and loads again on a press', async () => {

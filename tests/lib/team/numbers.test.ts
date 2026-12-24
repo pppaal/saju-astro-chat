@@ -8,7 +8,15 @@ import type { Prisma } from '@prisma/client'
 import { DAY_MS, kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
 import { realUserWhere } from '@/lib/admin/realUser'
 import { DAILY_CARD_EVENT, RESULT_VIEW_VIRTUAL_PATHS } from '@/lib/analytics/resultView'
-import { loadTeamNumbers, TEAM_NUMBERS, teamWindows, type TeamDb } from '@/lib/team/numbers'
+import { ZODIAC_ANIMALS } from '@/lib/fortune/zodiacDaily'
+import {
+  countedSince,
+  countingFrom,
+  loadTeamNumbers,
+  TEAM_NUMBERS,
+  teamWindows,
+  type TeamDb,
+} from '@/lib/team/numbers'
 
 // 한국은 1월 10일 새벽 — 세계시로는 아직 9일이다.
 const NOW = new Date('2027-01-09T16:30:00Z')
@@ -19,13 +27,15 @@ function fakeDb(answer: (which: string, sql: Prisma.Sql) => unknown = () => [zer
   const count = vi.fn(async (_args: { where: Prisma.UserWhereInput }) => 0)
   const db = {
     $queryRaw: async (sql: Prisma.Sql) => {
-      const which = sql.text.includes('BonusCreditPurchase')
-        ? 'buyers'
-        : sql.text.includes('UNION ALL')
-          ? 'results'
-          : sql.text.includes('PageView')
-            ? 'visitors'
-            : 'checkouts'
+      const which = sql.text.includes('MIN(')
+        ? 'since'
+        : sql.text.includes('BonusCreditPurchase')
+          ? 'buyers'
+          : sql.text.includes('UNION ALL')
+            ? 'results'
+            : sql.text.includes('PageView')
+              ? 'visitors'
+              : 'checkouts'
       asked[which] = sql
       return answer(which, sql)
     },
@@ -87,6 +97,22 @@ describe('loadTeamNumbers', () => {
     expect(failed.mock.calls.map((c) => c[0])).toEqual(['results', 'signups', 'buyers'])
   })
 
+  it('stops asking when the database itself is away, the rest is "not read" too', async () => {
+    const { db, asked, count } = fakeDb((which) => {
+      if (which === 'results') throw new Error('Connection terminated due to connection timeout')
+      return [{ yesterday: 1n, last7: 1n, last28: 1n }]
+    })
+    const failed = vi.fn(() => true)
+    const numbers = await loadTeamNumbers(db, NOW, failed)
+    expect(numbers.visitors).toEqual({ yesterday: 1, last7: 1, last28: 1 })
+    for (const which of ['results', 'signups', 'checkouts', 'buyers'] as const) {
+      expect(numbers[which]).toBeNull()
+    }
+    expect(Object.keys(asked)).toEqual(['visitors', 'results'])
+    expect(count).not.toHaveBeenCalled()
+    expect(failed).toHaveBeenCalledTimes(1)
+  })
+
   it('one person counts once: every list is counted by different people', async () => {
     const { db, asked } = fakeDb()
     await loadTeamNumbers(db, NOW)
@@ -105,13 +131,15 @@ describe('loadTeamNumbers', () => {
       expect.arrayContaining([
         ...RESULT_VIEW_VIRTUAL_PATHS,
         '/fortune',
+        ...ZODIAC_ANIMALS.map((a) => `/fortune/${a.slug}`),
         'compat_free.report_viewed',
         'calendar.shown',
         'year.preview_view',
         DAILY_CARD_EVENT,
       ])
     )
-    expect(asked.results.text).toContain(`"path" LIKE '/fortune/%'`)
+    // 없는 띠 주소(404)는 결과가 아니다 — 주소는 하나씩 적힌 것만 센다.
+    expect(asked.results.text).not.toContain('LIKE')
     expect(asked.checkouts.values).toContain('checkout_started')
   })
 
@@ -124,5 +152,28 @@ describe('loadTeamNumbers', () => {
       { AND: [realUserWhere, { createdAt: { gte: w.last7 } }] },
       { AND: [realUserWhere, { createdAt: { gte: w.last28 } }] },
     ])
+  })
+})
+
+describe('since when the numbers are right', () => {
+  it('the first of the results that were missed before; nothing yet is null', async () => {
+    const first = new Date('2026-12-26T03:00:00Z')
+    const { db, asked } = fakeDb(() => [{ since: first }])
+    expect(await countedSince(db)).toEqual(first)
+    expect(asked.since.values).toEqual([
+      '/integrated-report/result',
+      '/destiny/result',
+      DAILY_CARD_EVENT,
+    ])
+    expect(await countedSince(fakeDb(() => [{ since: null }]).db)).toBeNull()
+  })
+
+  it('counts Korean days, the first day is day one and is not a whole day', () => {
+    const at = (since: string) => countingFrom(new Date(since), NOW)
+    // 오늘은 한국 1월 10일.
+    expect(at('2027-01-09T15:00:00Z')).toEqual({ since: '2027-01-10', days: 1 })
+    expect(at('2027-01-09T14:59:59Z')).toEqual({ since: '2027-01-09', days: 2 })
+    expect(at('2027-01-08T14:59:59Z')).toEqual({ since: '2027-01-08', days: 3 })
+    expect(countingFrom(null, NOW)).toBeNull()
   })
 })

@@ -4,8 +4,8 @@ import { useState } from 'react'
 import type { TeamCount, TeamNumber } from '@/lib/team/numbers'
 import type { TeamData, TeamState } from '@/lib/team/state'
 import {
+  countingWords,
   HOW_WE_COUNT,
-  NEEDS_28_DAYS,
   NOTHING_YET,
   NOTHING_YET_MORE,
   NUMBER_LABEL,
@@ -60,10 +60,13 @@ export default function TeamClient() {
           <LoadingBox />
         )
       ) : nothingYet ? (
-        <EmptyBox>
-          <p className="font-semibold text-stone-800">{NOTHING_YET}</p>
-          <p className="mt-2">{NOTHING_YET_MORE}</p>
-        </EmptyBox>
+        <div className="space-y-6">
+          <StateCard state={data.state} />
+          <EmptyBox>
+            <p className="font-semibold text-stone-800">{NOTHING_YET}</p>
+            <p className="mt-2">{NOTHING_YET_MORE}</p>
+          </EmptyBox>
+        </div>
       ) : (
         <div className="space-y-6">
           <StateCard state={data.state} />
@@ -118,7 +121,9 @@ export default function TeamClient() {
 
             <div className="mt-5 space-y-1 border-t border-stone-200 pt-4 text-base leading-relaxed text-stone-600">
               <p>{SIDE_BY_SIDE}</p>
-              <p>{NEEDS_28_DAYS}</p>
+              {countingWords(data.counting).map((line) => (
+                <p key={line}>{line}</p>
+              ))}
             </div>
 
             <details className="mt-3 text-base leading-relaxed text-stone-600">

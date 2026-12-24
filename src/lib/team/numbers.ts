@@ -3,7 +3,9 @@
  *
  * 세 기간을 한 번에 센다: 어제 하루, 최근 7일, 최근 28일. 하루와 기간은 다른 관리 화면과 같은
  * 한국시간 달력일이고(businessDay), 7일·28일은 오늘을 넣어 방문자 화면의 '7일'과 같은 숫자가 된다.
- * 로봇과 우리 기기는 기록할 때 이미 빠진다(analytics/countedVisitor) — 여기서 다시 거르지 않는다.
+ * 온 사람 · 무료 결과 · 결제 창은 기록할 때 로봇·관리자·우리 기기가 이미 빠진다
+ * (analytics/countedVisitor). 가입·결제는 개요·방문자 화면과 똑같이 세서 관리자의 시험도 들어 있다 —
+ * 화면이 그렇게 말한다(words.ts HOW_WE_COUNT).
  *
  * 다섯은 따로 센 숫자다. 방문 표시는 날마다 바뀌고 가입·결제는 회원으로 세서, 빼거나 나누면 안 된다.
  *
@@ -12,9 +14,13 @@
  */
 
 import { Prisma } from '@prisma/client'
-import { DAY_MS, kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
+import { DAY_MS, kstDayKey, kstStartOfDay, kstWindowStart } from '@/lib/admin/businessDay'
 import { realUserWhere } from '@/lib/admin/realUser'
-import { DAILY_CARD_EVENT, RESULT_VIEW_VIRTUAL_PATHS } from '@/lib/analytics/resultView'
+import {
+  DAILY_CARD_EVENT,
+  RESULT_VIEW_PATHS,
+  RESULT_VIEW_VIRTUAL_PATHS,
+} from '@/lib/analytics/resultView'
 import type { FunnelEvent } from '@/lib/metrics/trackFunnel'
 import type { FunnelEventType } from '@/lib/metrics/funnelEventTypes'
 
@@ -46,6 +52,20 @@ const RESULT_EVENTS = [
 ] as const satisfies readonly FunnelEvent[]
 
 const CHECKOUT_EVENT: FunnelEventType = 'checkout_started'
+
+/**
+ * 띠 운세는 열면 바로 결과라 방문이 곧 결과다. 없는 띠의 주소(404)도 방문으로 남으므로 있는 주소만 적는다.
+ * 띠 목록(fortune/zodiacDaily)은 계산 코드라 가져오지 않는다 — 같은지는 테스트가 본다.
+ */
+const FORTUNE_PATHS = [
+  '/fortune',
+  ...'rat ox tiger rabbit dragon snake horse sheep monkey rooster dog pig'
+    .split(' ')
+    .map((animal) => `/fortune/${animal}`),
+]
+
+/** 이 화면과 함께 세기 시작한 결과 — 오늘의 타로(DAILY_CARD_EVENT)도 그렇다. */
+const NEW_RESULT_PATHS = [RESULT_VIEW_PATHS['/integrated-report'], RESULT_VIEW_PATHS['/destiny']]
 
 interface Windows {
   today: Date
@@ -91,7 +111,6 @@ function visitors(db: TeamDb, w: Windows): Promise<TeamCount> {
   )
 }
 
-/** 띠 운세는 열면 바로 결과라 방문이 곧 결과다. */
 function results(db: TeamDb, w: Windows): Promise<TeamCount> {
   return countDistinct(
     db,
@@ -99,7 +118,7 @@ function results(db: TeamDb, w: Windows): Promise<TeamCount> {
     Prisma.sql`
       SELECT "visitorId" AS "who", "createdAt" FROM "PageView"
       WHERE "createdAt" >= ${w.last28}
-        AND ("path" IN (${Prisma.join([...RESULT_VIEW_VIRTUAL_PATHS, '/fortune'])}) OR "path" LIKE '/fortune/%')
+        AND "path" IN (${Prisma.join([...RESULT_VIEW_VIRTUAL_PATHS, ...FORTUNE_PATHS])})
       UNION ALL
       SELECT "visitorId" AS "who", "createdAt" FROM "FunnelEvent"
       WHERE "createdAt" >= ${w.last28}
@@ -149,22 +168,55 @@ const SOURCES: Record<TeamNumber, (db: TeamDb, w: Windows) => Promise<TeamCount>
 
 /**
  * 다섯 숫자를 하나씩 읽는다(연결을 한꺼번에 빌리지 않게). 하나를 못 읽어도 나머지는 그대로 온다.
- * `onFail` 은 무엇을 왜 못 읽었는지 남길 곳이다.
+ * `onFail` 은 무엇을 왜 못 읽었는지 남길 곳이다. true 를 돌려주면 DB 가 통째로 안 되는 것이라 나머지는
+ * 묻지 않는다 — 묻는 것마다 연결 시간 제한을 다 기다리게 된다.
  */
 export async function loadTeamNumbers(
   db: TeamDb,
   now: Date = new Date(),
-  onFail?: (which: TeamNumber, err: unknown) => void
+  onFail?: (which: TeamNumber, err: unknown) => boolean | void
 ): Promise<TeamNumbers> {
   const w = teamWindows(now)
-  const out = {} as TeamNumbers
+  const out: TeamNumbers = {
+    visitors: null,
+    results: null,
+    signups: null,
+    checkouts: null,
+    buyers: null,
+  }
   for (const which of TEAM_NUMBERS) {
     try {
       out[which] = await SOURCES[which](db, w)
     } catch (err) {
-      out[which] = null
-      onFail?.(which, err)
+      if (onFail?.(which, err)) break
     }
   }
   return out
+}
+
+/** 지금 방법으로 세기 시작한 날 — `days` 는 그날을 1 로 센 오늘의 날수(한국시간). */
+export interface Counting {
+  /** 'YYYY-MM-DD' */
+  since: string
+  days: number
+}
+
+/**
+ * 지금 방법으로 센 첫 기록. 올린 날을 따로 적어 두지 않고, 예전에는 세지 않던 결과가 처음 남은
+ * 때로 안다. 아직 하나도 없으면 null.
+ */
+export async function countedSince(db: TeamDb): Promise<Date | null> {
+  const [row] = await db.$queryRaw<Array<{ since: Date | null }>>(Prisma.sql`
+    SELECT LEAST(
+      (SELECT MIN("createdAt") FROM "PageView" WHERE "path" IN (${Prisma.join(NEW_RESULT_PATHS)})),
+      (SELECT MIN("createdAt") FROM "FunnelEvent" WHERE "type" = ${DAILY_CARD_EVENT})
+    ) AS "since"
+  `)
+  return row?.since ?? null
+}
+
+export function countingFrom(since: Date | null, now: Date): Counting | null {
+  if (!since) return null
+  const days = (kstStartOfDay(now).getTime() - kstStartOfDay(since).getTime()) / DAY_MS + 1
+  return { since: kstDayKey(since), days }
 }

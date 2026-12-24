@@ -4,10 +4,15 @@ import type { TeamCount, TeamNumbers } from '@/lib/team/numbers'
 import {
   MIN_VISITORS_FOR_NO_RESULT,
   TEAM_CHECKS,
-  teamState,
+  teamState as stateOf,
   type CheckResult,
+  type StateInput,
   type TeamCheck,
 } from '@/lib/team/state'
+
+/** 보통은 어제 하루를 빠짐없이 센 날이다. */
+const teamState = (input: Omit<StateInput, 'countedAllDay'>, countedAllDay = true) =>
+  stateOf({ ...input, countedAllDay })
 
 const all = (result: CheckResult) =>
   Object.fromEntries(TEAM_CHECKS.map((c) => [c, result])) as Record<TeamCheck, CheckResult>
@@ -94,6 +99,26 @@ describe('teamState — broken comes from machines', () => {
     expect(at(min - 1, 0)).toMatchObject({ state: 'working', quiet: 'too_few' })
     expect(at(1, 0)).toMatchObject({ state: 'working', quiet: 'too_few' })
     expect(at(1, 1)).toMatchObject({ state: 'working', quiet: null })
+  })
+
+  it('a day that was not counted completely never calls a missing result a fault', () => {
+    const at = (visitors: number) =>
+      teamState(
+        {
+          numbers: numbers({ visitors: count(visitors), results: count(0) }),
+          checks: all('not_checked'),
+        },
+        false
+      )
+    const min = MIN_VISITORS_FOR_NO_RESULT
+    expect(at(min * 10)).toMatchObject({ state: 'working', reasons: [], quiet: 'new_counts' })
+    expect(at(min - 1)).toMatchObject({ state: 'working', quiet: 'too_few' })
+    // 기계가 확인한 고장은 그대로 고장이다.
+    const wrong = teamState(
+      { numbers: numbers({ results: count(0) }), checks: { ...all('ok'), birthday: 'wrong' } },
+      false
+    )
+    expect(wrong).toMatchObject({ state: 'broken', reasons: ['birthday_wrong'] })
   })
 
   it('no visitor at all is no fault', () => {
