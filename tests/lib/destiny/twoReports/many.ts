@@ -10,12 +10,17 @@ import {
   type ReportFacts,
 } from '@/lib/destiny/twoReports'
 import {
+  dayGap,
   inLongBreak,
+  inside,
+  isBusinessDay,
+  isTakenDay,
   monthOf,
   monthSpan,
   overlapDays,
   spanDays,
 } from '@/lib/destiny/twoReports/facts/dates'
+import { extraPicksOf, picksOf } from '@/lib/destiny/twoReports/facts/picks'
 import { PROP_OF_PLACE } from '@/lib/destiny/twoReports/faceArt'
 import { FACES } from '@/lib/destiny/twoReports/text/person'
 import { typeset } from '@/lib/destiny/twoReports/compose/typeset'
@@ -244,6 +249,99 @@ function againstItself(c: Case): string[] {
   return bad
 }
 
+/** Headline, scene, year grid, calendar file and the free page read one list. */
+function listFaults(c: Case): string[] {
+  const bad: string[] = []
+  const hits = (a: Span, z: Span) => overlapDays(a, z) > 0
+  for (const v of c.facts.versions) {
+    const who = `${c.who} ${v.version}`
+    const picks = picksOf(c.facts, v)
+    const page = c.report.versions[v.version]
+    if (!page) return [`${who}: no page`]
+    const main = picks.main?.day.date
+    if (page.top.date !== main && v.version !== 'young') bad.push(`${who}: top ${page.top.date}`)
+    if (page.scene && page.scene.date !== main) bad.push(`${who}: scene ${page.scene.date}`)
+    // The days drawn on the grid are the days of the calendar file: both read `calendar.days`.
+    const drawn = page.calendar.days.map((d) => `${d.date} ${d.to}`).join()
+    if (drawn !== picks.circled.map((d) => `${d.date} ${d.to}`).join()) bad.push(`${who}: ${drawn}`)
+    const meets = picks.circled.flatMap((d) => (d.kind === 'go' ? [d.date] : [])).join()
+    if (meets !== picks.meet.map((m) => m.day.date).join()) bad.push(`${who}: go ${meets}`)
+    if (picks.dated.size > 7) bad.push(`${who}: ${picks.dated.size} dated rows`)
+    // The best weeks hold the best day, and no week for which the same page says: plan little.
+    const best = page.calendar.marks.find((m) => m.tone === 'best')
+    if (best && (!main || !inside(main, best))) bad.push(`${who}: best weeks without ${main}`)
+    for (const m of page.calendar.marks)
+      if (best && (m.tone === 'hard' || m.tone === 'touchy') && hits(m, best))
+        bad.push(`${who}: best and ${m.tone} at once, ${m.from}`)
+    for (const { day } of picks.meet)
+      if (page.calendar.marks.some((m) => m.tone === 'hard' && inside(day.date, m)))
+        bad.push(`${who}: a meeting in a heavy week, ${day.date}`)
+  }
+  return bad
+}
+
+/** The days only a longer text names: none of them against the page of the year. */
+function extraFaults(c: Case): string[] {
+  const { facts } = c
+  return facts.versions.flatMap((v) => {
+    const days = extraPicksOf(facts, v)
+    const picks = picksOf(facts, v)
+    const page = c.report.versions[v.version]?.calendar
+    const who = `${c.who} ${v.version}`
+    const bad: string[] = []
+    if (v.version === 'young') return days.length ? [`${who}: extra days under 19`] : []
+    const taken = page?.days.flatMap((d) => (d.to ? [] : [d.date])) ?? []
+    if (new Set([...taken, ...days.map((d) => d.date)]).size !== taken.length + days.length)
+      bad.push(`${who}: one day for two things`)
+    for (const d of days) {
+      const day = `${who}: ${d.kind} ${d.date}`
+      const on = (tone: string) =>
+        page?.marks.some((m) => m.tone === tone && inside(d.date, m)) ||
+        page?.days.some(
+          (x) => x.tone === tone && inside(d.date, { from: x.date, to: x.to ?? x.date })
+        )
+      if (!d.reasons.length) bad.push(`${day} without a reason`)
+      if (isTakenDay(d.date)) bad.push(`${day} belongs to the family`)
+      if (on('hard')) bad.push(`${day} in a heavy week`)
+      if (d.kind === 'talk' && on('touchy')) bad.push(`${day} in the touchy time`)
+      if (d.kind !== 'talk' && !isBusinessDay(d.date)) bad.push(`${day}: offices are closed`)
+      if (d.kind !== 'talk' && picks.holds.some((h) => inside(d.date, h)))
+        bad.push(`${day} in weeks for no request`)
+      if (d.kind === 'work' && !picks.asks.some((a) => inside(d.date, a)))
+        bad.push(`${day} outside the weeks for asking`)
+      if (d.kind === 'money' && facts.money?.careful && inside(d.date, facts.money.careful))
+        bad.push(`${day} in the month to be careful`)
+      if (days.some((x) => x !== d && x.kind === d.kind && dayGap(x.date, d.date) < 28))
+        bad.push(`${day} too close to the next one`)
+    }
+    return bad
+  })
+}
+
+const SIGNS =
+  'Aries Taurus Gemini Cancer Leo Virgo Libra Scorpio Sagittarius Capricorn Aquarius Pisces'.split(
+    ' '
+  )
+/** An eclipse touches a point at the angle it is said to have, measured again on the circle. */
+function eclipseFaults(c: Case): string[] {
+  const { astro, longitudes, asc, mc } = c.facts.context
+  const ANGLE = { conjunction: 0, square: 90, opposition: 180 }
+  return c.facts.eclipses.flatMap((e) => {
+    const sky = astro.eclipses.find((x) => x.date === e.date)
+    if (!sky) return [`${c.who}: no eclipse on ${e.date}`]
+    const at = SIGNS.indexOf(sky.sign) * 30 + sky.degree
+    return e.touches.flatMap(({ point, angle, orb }) => {
+      const natal = point === 'Ascendant' ? asc : point === 'MC' ? mc : longitudes[point]
+      if (natal === null) return [`${c.who}: ${point} without a birth time`]
+      const apart = Math.abs(((((at - natal) % 360) + 540) % 360) - 180)
+      // The list of eclipses has whole degrees.
+      return orb <= 2 && Math.abs(apart - ANGLE[angle]) <= orb + 1
+        ? []
+        : [`${c.who} ${e.date} ${point}: ${apart.toFixed(1)} degrees, said ${angle}`]
+    })
+  })
+}
+
 /** Runs the whole list of checks over one part of the births. */
 export function checkManyBirths(n: number): void {
   const cases: Case[] = []
@@ -274,6 +372,23 @@ export function checkManyBirths(n: number): void {
 
   it('has no two parts that disagree', () => {
     expect(cases.flatMap(againstItself)).toEqual([])
+  })
+
+  it('names the same days on every screen and in the calendar file', () => {
+    expect(cases.flatMap(listFaults)).toEqual([])
+  })
+
+  it('has more days for a longer text, and none of them against the page of the year', () => {
+    // Every eighth birth: the exact angles of a whole year take their time.
+    const some = cases.filter((_, i) => i % 8 === 0)
+    const adults = some.flatMap((c) => c.facts.versions.filter((v) => v.version !== 'young'))
+    expect(adults.length).toBeGreaterThan(10)
+    expect(some.flatMap(extraFaults)).toEqual([])
+  }, 60_000)
+
+  it('says at which angle an eclipse stands to a point of the chart', () => {
+    expect(cases.some((c) => c.facts.eclipses.some((e) => e.touches.length))).toBe(true)
+    expect(cases.flatMap(eclipseFaults)).toEqual([])
   })
 
   it('claims no face and no place without a birth time', () => {

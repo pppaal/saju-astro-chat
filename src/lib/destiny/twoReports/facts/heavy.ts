@@ -9,7 +9,7 @@ import type { LinkArea, SajuMonth } from './months'
 
 export const HEAVY_BODIES = ['Saturn', 'Uranus', 'Neptune', 'Pluto'] as const
 export type HeavyBody = (typeof HEAVY_BODIES)[number]
-const HARD = new Set(['conjunction', 'square', 'opposition'])
+export const HARD: ReadonlySet<string> = new Set(['conjunction', 'square', 'opposition'])
 
 export const HEAVY_POINTS = [
   'Sun',

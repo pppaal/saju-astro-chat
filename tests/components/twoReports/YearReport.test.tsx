@@ -1,6 +1,7 @@
 /** The screens of the bought yearly report, with the three example files that the real tables wrote. */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { YearGrid } from '@/components/twoReports/YearGrid'
 import { YearReport } from '@/components/twoReports/YearReport'
 import { inLanguage } from '@/lib/destiny/twoReports/inLanguage'
 import type { Answer, VersionId, YearlyReport } from '@/lib/destiny/twoReports/types'
@@ -116,6 +117,25 @@ describe('the bought report', () => {
     const january = grid.children[0].children[1]
     expect(january.textContent).toMatch(/^SMTWTFS1/)
     expect((january.children[7] as HTMLElement).style.gridColumnStart).toBe('6')
+  })
+
+  it('gives a single day its own colour, also in the middle of a stretch that began earlier', () => {
+    const page = inLanguage((adult as unknown as YearlyReport).versions.single!, 'en').calendar
+    const [first] = page.days
+    const days = [
+      { ...first, date: '2027-08-07', to: '2027-09-06', tone: 'ask' as const, title: 'Ask' },
+      { ...first, date: '2027-09-02', to: null, tone: 'meet' as const, title: 'Meet' },
+    ]
+    const { container } = render(<YearGrid page={{ ...page, days }} year={2027} locale="en" />)
+    const toneOf = (month: number, day: number) =>
+      [...container.querySelectorAll('ul + div > div')[month - 1].querySelectorAll('span')][day - 1]
+        .dataset.tone
+    expect([toneOf(9, 1), toneOf(9, 2), toneOf(9, 3), toneOf(9, 7)]).toEqual([
+      'ask',
+      'meet',
+      'ask',
+      undefined,
+    ])
   })
 
   it('ends with one fold for all doubts', () => {

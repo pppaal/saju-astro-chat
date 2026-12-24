@@ -3,6 +3,7 @@ import type { Bi, VersionId, Why } from '../types'
 import type { ReportFacts, VersionFacts } from '../facts'
 import type { GoodDay } from '../facts/days'
 import { dayKindOf, type DayKind } from '../facts/dates'
+import { picksOf, type VersionPicks } from '../facts/picks'
 import { EVENINGS, type EveningRow } from '../text/couple'
 import type { PlaceRow } from '../text/places'
 import { NIGHT_OUT } from '../text/monthRows'
@@ -29,6 +30,8 @@ export interface Frame {
   f: ReportFacts
   v: VersionFacts
   version: VersionId
+  /** Every day and every stretch of this version, chosen in one place. */
+  picks: VersionPicks
   /** The day of screen 1 and of the scene. */
   main: PickedDay | null
   /** All days, in order of time. */
@@ -59,30 +62,18 @@ export const maybeOf = (x: Pick<Frame, 'days'>, day: PickedDay | null): Bi | nul
   return !nth && day.day.reasons.some((r) => r.id === 'sky') ? MAYBE.oneDay : MAYBE.day[nth]
 }
 
-/**
- * The first day to come in which saju and the planets agree; without one, the first day to come. Late in
- * the year, when all of them are over, the best one stays: the report still explains the year.
- */
-function mainDay(f: ReportFacts, v: VersionFacts): GoodDay | null {
-  const open = v.windows.filter((w) => w.day.date >= f.context.today)
-  const first = open.find((w) => w.strength === 'strong') ?? open[0]
-  if (first) return first.day
-  return v.bestWindow === null ? null : v.windows[v.bestWindow].day
-}
-
 export function frameOf(f: ReportFacts, v: VersionFacts): Frame {
-  const main = mainDay(f, v)
+  const picks = picksOf(f, v)
+  const main = picks.main?.day ?? null
   const together = v.version === 'with'
   const table = together ? EVENINGS : f.partner ? placeOf(f).rows : null
   const start = together ? pickOf(f, 'evenings', 12) : 0
   const turn: Record<DayKind, number> = { weekday: 0, weekend: 0, holiday: 0 }
   // The day of the scene comes first: the scene is written for the first row of its kind.
-  const order = v.windows
-    .map((w, window) => ({ window, day: w.day }))
-    .sort(
-      (a, z) =>
-        Number(z.day === main) - Number(a.day === main) || a.day.date.localeCompare(z.day.date)
-    )
+  const order = [...picks.meet].sort(
+    (a, z) =>
+      Number(z.day === main) - Number(a.day === main) || a.day.date.localeCompare(z.day.date)
+  )
   const whys = new Map<GoodDay, Why>()
   const whyOf = dayWhys(f)
   // Screen 1 names the animal of the month right before the day.
@@ -90,16 +81,12 @@ export function frameOf(f: ReportFacts, v: VersionFacts): Frame {
     whys.set(day, whyOf(day, day === main ? animalTold(v.windows[window]) : undefined))
   const days = table
     ? order
-        .map((d): PickedDay => {
-          const kind = dayKindOf(d.day.date)
+        .map(({ window, day, strength }): PickedDay => {
+          const kind = dayKindOf(day.date)
           const rows: readonly PickedDay['row'][] = table[kind]
-          const base = {
-            ...d,
-            kind,
-            maybe: v.windows[d.window].strength === 'maybe',
-          }
+          const base = { window, day, kind, maybe: strength === 'maybe' }
           // The night out of two people belongs to the scene and has its own words.
-          if (d.day === main && together) {
+          if (day === main && together) {
             const night = NIGHT_OUT[start % NIGHT_OUT.length]
             return { ...base, row: { ...night, line: night.detail } }
           }
@@ -111,6 +98,7 @@ export function frameOf(f: ReportFacts, v: VersionFacts): Frame {
     f,
     v,
     version: v.version,
+    picks,
     main: days.find((d) => d.day === main) ?? null,
     days,
     who: f.partner ? whoOf(f) : b('', ''),

@@ -1,6 +1,7 @@
 /** What kind of year it is: one sentence, and one line each for love, work and money. */
 import type { Bi, Span, YearKind } from '../types'
 import { monthOf } from '../facts/dates'
+import { toCome } from '../facts/picks'
 import {
   YEAR_ASK,
   YEAR_KIND,
@@ -19,16 +20,15 @@ import { isLater, kindWhy, yearLink } from './reasons'
 
 /** Months for the free page, dates for the bought one. */
 export function buildYearKind(x: Frame, reach: Reach): YearKind {
-  const { f, v, version } = x
+  const { f, picks, version } = x
   const { today, year, minor } = f.context
-  const open = <T extends Span>(all: readonly T[]): T[] => all.filter((s) => s.to >= today)
   const month = (s: Span): Bi => monthWord(mostOf(year, s))
   /** Two stretches in one month are one month. */
   const list = (all: readonly Span[], how: (s: Span) => Bi): Bi =>
     listBi([...new Map(all.map(how).map((t) => [t.en, t])).values()])
 
-  const asks = open(v.path.filter((s) => s.rule === 'ask'))
-  const holds = open(f.work.hold).filter((h) => !asks.some((a) => month(a).en === month(h).en))
+  const asks = toCome(f, picks.asks)
+  const holds = toCome(f, picks.holds).filter((h) => !asks.some((a) => month(a).en === month(h).en))
   const values = { good: list(asks, month), bad: list(holds, month) }
   const ask =
     asks.length && holds.length
@@ -42,7 +42,7 @@ export function buildYearKind(x: Frame, reach: Reach): YearKind {
 
   const lines: YearKind['lines'] = []
   if (version === 'young') {
-    const heavy = (f.heavy?.weeks ?? []).filter((w) => w.to >= today)
+    const heavy = toCome(f, f.heavy?.weeks ?? [])
     lines.push(
       { name: b('School', '학교'), text: verdict },
       ...(ask ? [{ name: b('Ask', '부탁'), text: ask }] : []),
@@ -78,7 +78,7 @@ export function buildYearKind(x: Frame, reach: Reach): YearKind {
     })
     const money = f.money
     if (money) {
-      const good = open(money.good)
+      const good = toCome(f, money.good)
       const careful = money.careful && money.careful.to >= today ? money.careful : null
       const text = join(
         good.length ? fill(YEAR_MONEY.good, { when: list(good, month) }) : null,

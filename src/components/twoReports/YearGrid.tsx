@@ -38,7 +38,9 @@ function Month({
         ))}
         {Array.from({ length }, (_, at) => {
           const date = isoDay(year, month, at + 1)
-          const mark = days.find((day) => date >= day.date && date <= (day.to ?? day.date))
+          const here = days.filter((day) => date >= day.date && date <= (day.to ?? day.date))
+          // The one evening in the middle of four weeks for asking keeps its own colour.
+          const mark = here.find(({ to }) => !to) ?? here[0]
           const behind = marks.filter(({ from, to }) => from <= date && date <= to)
           return (
             <span

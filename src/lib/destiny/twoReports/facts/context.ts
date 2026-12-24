@@ -38,6 +38,8 @@ export interface ReportContext {
   sex: 'male' | 'female' | 'other'
   /** Rising point, null when the time or the place of birth is unknown. */
   asc: number | null
+  /** Career point, null together with the rising point. */
+  mc: number | null
   /** Longitudes of the natal planets, engine names. */
   longitudes: Readonly<Record<string, number>>
   /** Under 19 on January 1: no partner part, no meeting, no word about dating. */
@@ -112,6 +114,7 @@ export async function readContext(
     },
     sex: meta.gender,
     asc: sky.natal.ascendant?.longitude ?? null,
+    mc: sky.natal.mc?.longitude ?? null,
     longitudes: Object.fromEntries(sky.natal.planets.map((p) => [p.name, p.longitude])),
     minor: facts.age.onJan1 < ADULT_AGE,
     ageOnJan1: facts.age.onJan1,

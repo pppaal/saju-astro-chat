@@ -18,6 +18,7 @@ import { moneyFacts, type MoneyFacts } from './money'
 import { sajuMonths, type SajuMonth } from './months'
 import { partnerFacts, type PartnerFacts } from './partner'
 import { askMonths, yearPath, type PathStep } from './path'
+import { namedDays } from './picks'
 import { meetingWindows, type MeetingWindow } from './windows'
 import { workFacts, type WorkFacts } from './work'
 
@@ -69,34 +70,25 @@ export type EasyDayLoader = (month: string) => Promise<ReadonlySet<string>>
 
 /**
  * The same, and no day is called good that the site calendar calls "Take it easy". Only the months in
- * which the report names a day are asked for, usually three to five of them, until nothing changes.
+ * which the report names a day are asked for, usually three to five of them, until nothing changes. A text
+ * that names more days than the table report says so with `named`.
  */
 export async function readYearWithCalendar(
   input: YearReportInput,
   options: ReadOptions,
-  easyDaysOf: EasyDayLoader
+  easyDaysOf: EasyDayLoader,
+  named: (facts: ReportFacts) => string[] = namedDays
 ): Promise<ReportFacts> {
   const context = await readContext(input, options)
   const asked = new Set<string>()
   const easy = new Set(context.easyDays)
   for (;;) {
     const facts = yearFactsOf({ ...context, easyDays: easy })
-    const open = [...new Set(namedDays(facts).map((d) => d.slice(0, 7)))].filter(
-      (m) => !asked.has(m)
-    )
+    const open = [...new Set(named(facts).map((d) => d.slice(0, 7)))].filter((m) => !asked.has(m))
     if (!open.length) return facts
     for (const days of await Promise.all(open.map(easyDaysOf))) days.forEach((d) => easy.add(d))
     open.forEach((m) => asked.add(m))
   }
-}
-
-/** Every single day the report names as a good one. */
-export function namedDays(facts: ReportFacts): string[] {
-  return facts.versions.flatMap((v) =>
-    v.path.flatMap((s) =>
-      s.rule === 'go' ? [s.day.date] : s.rule === 'less' && s.day ? [s.day.date] : []
-    )
-  )
 }
 
 const touchySlow = ({ from, to, stem, branch }: TouchyMonth): SlowMonth => ({

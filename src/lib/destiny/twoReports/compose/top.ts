@@ -4,6 +4,7 @@ import type { Bi, ReportTop, SharePicture, TopArt, Why, YearFree } from '../type
 import { faceAlt, PROP_OF_JOB, PROP_OF_PLACE, THING_WORDS, thingAlt } from '../faceArt'
 import type { ReportFacts } from '../facts'
 import { inLongBreak, monthOf } from '../facts/dates'
+import type { AskStep } from '../facts/picks'
 import { GROUP_OF } from '../facts/months'
 import { FACES, SEATS } from '../text/person'
 import { YOUNG_TOP } from '../text/young'
@@ -182,17 +183,6 @@ function withText(x: Frame, reach: Reach): TopText {
   }
 }
 
-const asksOf = (x: Frame) => x.v.path.filter((s) => s.rule === 'ask')
-
-function youngStep(x: Frame) {
-  const asks = asksOf(x)
-  const open = asks.filter((s) => s.to >= x.f.context.today)
-  const atSchool = open.filter((s) => !inLongBreak(s))
-  const clear = atSchool.find((s) => s.ask.sky || s.ask.reasons.includes('join'))
-  return clear ?? atSchool[0] ?? open[0] ?? asks[0]
-}
-
-type AskStep = ReturnType<typeof asksOf>[number]
 /** Why this month is one for asking: the planet, the pair with the birth month, or whom its letters stand for. */
 function youngWhy(x: Frame, { month, ask }: AskStep): Why {
   const { sky, reasons, role, topic } = ask
@@ -238,7 +228,7 @@ function youngWhy(x: Frame, { month, ask }: AskStep): Why {
 
 function youngText(x: Frame, reach: Reach): TopText {
   const { f } = x
-  const step = youngStep(x)
+  const step = x.picks.mainAsk
   if (!step)
     return {
       label: yearLabel(x),
@@ -327,7 +317,7 @@ function sampleOf(x: Frame): YearFree['sample'] {
 
 export function buildFree(x: Frame): YearFree {
   const scene = buildScene(x)
-  const days = x.version === 'young' ? asksOf(x).length : scene ? 1 + scene.more.length : 0
+  const days = x.version === 'young' ? x.picks.asks.length : scene ? 1 + scene.more.length : 0
   const { sentence, ...text } = textOf(x, 'month')
   if (!sentence) throw new Error('the free page needs its sentence')
   return {

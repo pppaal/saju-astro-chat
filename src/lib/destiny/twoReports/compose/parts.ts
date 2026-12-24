@@ -32,6 +32,7 @@ import { ROLE_MEANS } from '../text/monthRows'
 import { AGE, DISTANCE, FACES, INTRODUCER, WORK_OF_PLANET, YOUNGER_ADULT } from '../text/person'
 import { b, cap, dateWords, fill, join, listBi, why } from '../words'
 import { addDays, spanDays } from '../facts/dates'
+import { toCome } from '../facts/picks'
 import { signIndex, signOf } from '../facts/context'
 import { MAYBE, type Frame } from './frame'
 import { returnId } from './months'
@@ -139,9 +140,9 @@ function togetherPart(f: ReportFacts): ReportPart {
   }
 }
 
-function workPart({ f, v: { path } }: Frame): ReportPart {
+function workPart({ f, picks }: Frame): ReportPart {
   const { minor, today } = f.context
-  const { shape, hold } = f.work
+  const { shape } = f.work
   const later = isLater(f)
   const text = minor
     ? WORK_YOUNG[shape.verdict]
@@ -162,9 +163,8 @@ function workPart({ f, v: { path } }: Frame): ReportPart {
     fill(MOVE_SIGNS[s === 'careerYear' && shape.careerUntil ? 'careerRuns' : s], v)
   )
   // The same weeks as in the twelve orders, so the two never disagree.
-  const best = path.flatMap((s) => (s.rule === 'ask' && s.to >= today ? [s.ask] : []))
-  // Four days left over from December are no advice.
-  const waits = hold.filter((h) => h.to >= today && spanDays(h) >= 7)
+  const best = toCome(f, picks.asks).map((s) => s.ask)
+  const waits = toCome(f, picks.holds)
   const facts: ReportPart['facts'] = []
   const count = String(signs.length) as '2' | '3' | '4'
   const moves = shape.verdict === 'move' && !minor && !later

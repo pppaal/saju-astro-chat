@@ -3,6 +3,7 @@ import type { Bi, CircledDay, MonthRow, YearMark, YearVersion } from '../types'
 import type { ReportFacts } from '../facts'
 import type { PathStep } from '../facts/path'
 import { addDays, inLongBreak, spanDays } from '../facts/dates'
+import type { MarkPick } from '../facts/picks'
 import { GROUP_OF, type RoleId } from '../facts/months'
 import {
   ASK_ROWS,
@@ -40,11 +41,6 @@ import {
   workWords,
 } from './reasons'
 
-/** More dated rows than this, and nobody keeps any of them. */
-export const MAX_DATED = 7
-/** A longer stretch is named by its month alone. */
-const RANGE_DAYS = 14
-
 type Tag = NonNullable<MonthRow['tag']>
 const TAG: Readonly<Record<'go' | 'together' | 'ask' | 'wait' | 'back' | 'slow' | 'rest', Tag>> = {
   go: { text: b('Meet', '만나기'), tone: 'meet' },
@@ -70,21 +66,6 @@ const MARK: Readonly<
   waitYoung: { title: b('No big requests at school', '학교에 큰 부탁은 미루기'), tone: 'wait' },
   waitAway: { title: b('No big requests', '큰 부탁은 미루기'), tone: 'wait' },
   less: { title: b('The one plan of the month', '이번 달 약속 하루'), tone: 'slow' },
-}
-
-/** Which steps print a date. A year with more than seven of them loses "less" first, then "ask", then "back". */
-function datedSteps(path: readonly PathStep[]): Set<PathStep> {
-  const wants = (s: PathStep) =>
-    s.rule === 'go' ||
-    s.rule === 'wait' ||
-    s.rule === 'back' ||
-    (s.rule === 'ask' && spanDays(s) <= RANGE_DAYS) ||
-    (s.rule === 'less' && s.day !== null)
-  const dated = path.filter(wants)
-  for (const rule of ['less', 'ask', 'back'] as const)
-    for (const s of dated.filter((x) => x.rule === rule).reverse())
-      if (dated.length > MAX_DATED) dated.splice(dated.indexOf(s), 1)
-  return new Set(dated)
 }
 
 const waitMark = (f: ReportFacts, away: boolean): 'wait' | 'waitYoung' | 'waitAway' =>
@@ -138,69 +119,37 @@ export interface MonthPart {
   calendar: YearVersion['calendar']
 }
 
-/** The stretches the parts speak of, and the dates on which something new starts. */
-function marksOf(x: Frame): YearMark[] {
-  const { f, v, version } = x
-  const { minor } = f.context
-  const top = version === 'young' || v.bestWindow === null ? null : v.windows[v.bestWindow]
-  // The page opens with the first good day. Other weeks called the best would only make a reader wonder.
-  const best = top && top.day === x.main?.day ? top : null
-  const { chapter } = f.year
-  const { careerFrom } = f.work.shape
-  const day = (date: string) => ({ from: date, to: date, tone: 'turn' as const })
-  return [
-    ...(best
-      ? [
-          {
-            from: best.from,
-            to: best.to,
-            tone: 'best' as const,
-            title:
-              spanDays(best) <= 7
-                ? b('Your best week', '제일 좋은 주')
-                : b('Your best weeks', '제일 좋은 때'),
-          },
-        ]
-      : []),
-    ...(f.heavy?.weeks ?? []).map(({ from, to }) => ({
-      from,
-      to,
-      tone: 'hard' as const,
-      title: b('Heavy week: plan little', '힘든 주: 일정을 줄이기'),
-    })),
-    // Every stretch the part about work calls "better not". One that has a month of its own is circled there.
-    ...f.work.hold
-      .filter((h) => !v.path.some((s) => s.rule === 'wait' && s.hold === h) && spanDays(h) >= 7)
-      .map(({ from, to }) => ({
-        from,
-        to,
-        tone: 'wait' as const,
-        title: MARK[waitMark(f, false)].title,
-      })),
-    ...(version === 'with' ? f.touchy : []).map(({ from, to }) => ({
-      from,
-      to,
-      tone: 'touchy' as const,
-      title: b('Touchy time for the two of you', '둘이 부딪히기 쉬운 때'),
-    })),
-    ...(chapter
-      ? [{ ...day(chapter.date), title: b('A new ten-year chapter starts', '새로운 10년의 시작') }]
-      : []),
-    ...(careerFrom && !minor
-      ? [
-          {
-            ...day(careerFrom),
-            title: fill(b('Your year for {year} starts', '{year}의 해 시작'), workWords(f)),
-          },
-        ]
-      : []),
-  ]
+/** The words for the stretches behind the year grid. */
+const markTitle = (f: ReportFacts, { kind, ...s }: MarkPick): Pick<YearMark, 'title' | 'tone'> => {
+  switch (kind) {
+    case 'best':
+      return {
+        tone: 'best',
+        title:
+          spanDays(s) <= 7
+            ? b('Your best week', '제일 좋은 주')
+            : b('Your best weeks', '제일 좋은 때'),
+      }
+    case 'hard':
+      return { tone: 'hard', title: b('Heavy week: plan little', '힘든 주: 일정을 줄이기') }
+    case 'wait':
+      return { tone: 'wait', title: MARK[waitMark(f, false)].title }
+    case 'touchy':
+      return { tone: 'touchy', title: b('Touchy time for the two of you', '둘이 부딪히기 쉬운 때') }
+    case 'chapter':
+      return { tone: 'turn', title: b('A new ten-year chapter starts', '새로운 10년의 시작') }
+    case 'career':
+      return {
+        tone: 'turn',
+        title: fill(b('Your year for {year} starts', '{year}의 해 시작'), workWords(f)),
+      }
+  }
 }
 
 export function buildMonths(x: Frame): MonthPart {
   const { f, v, version } = x
   const young = version === 'young'
-  const dated = datedSteps(v.path)
+  const { dated, circled, marks } = x.picks
   const deal = dealer(pickOf(f, 'rows', 12))
   const telling = { turn: pickOf(f, 'letters', 4), told: new Set<string>() }
   const heavySeen: string[] = []
@@ -213,21 +162,13 @@ export function buildMonths(x: Frame): MonthPart {
     const [table] = tables.filter((t) => t.some((r) => ok(r)))
     return deal(table ?? tables[0], ok)
   }
-  const circled: CircledDay[] = []
+  const notes = new Map<PathStep, Pick<CircledDay, 'tone' | 'title' | 'note'>>()
   const circle = (
     s: PathStep,
-    mark: (typeof MARK)[keyof typeof MARK],
-    days: Pick<CircledDay, 'date' | 'to'>,
+    { tone, title }: (typeof MARK)[keyof typeof MARK],
     order: Bi,
     say: Bi | null
-  ) =>
-    circled.push({
-      ...days,
-      month: s.month,
-      tone: mark.tone,
-      title: mark.title,
-      note: join(order, say),
-    })
+  ) => notes.set(s, { tone, title, note: join(order, say) })
 
   const rowOf = (s: PathStep): MonthRow => {
     const away = young && inLongBreak(s)
@@ -254,7 +195,7 @@ export function buildMonths(x: Frame): MonthPart {
       const dealt = picked.row.say ? null : deal<GoRow>(picked === x.main ? GO_SCENE : GO_OPEN)
       const say = picked.row.say ?? dealt?.say ?? null
       const detail = picked.row.detail ?? dealt?.detail ?? picked.row.line
-      circle(s, together ? MARK.together : MARK.go, { date, to: null }, order, say)
+      circle(s, together ? MARK.together : MARK.go, order, say)
       return {
         ...base,
         tag: together ? TAG.together : TAG.go,
@@ -269,7 +210,7 @@ export function buildMonths(x: Frame): MonthPart {
     if (s.rule === 'ask') {
       const t = text(askRow(f, s.ask.role, pickOf(f, `ask${s.month}`, 6), away))
       const order = dated.has(s) ? withRange(t.order, s) : b(`${t.order.en}.`, `${t.order.ko}.`)
-      circle(s, MARK.ask, { date: s.from, to: s.to }, order, t.say)
+      circle(s, MARK.ask, order, t.say)
       return { ...base, ...t, tag: TAG.ask, order, why: askWhy(f, s, telling) }
     }
 
@@ -279,7 +220,7 @@ export function buildMonths(x: Frame): MonthPart {
         to: dateWords.plain(s.hold.to),
         after: dateWords.plain(addDays(s.hold.to, 1)),
       })
-      circle(s, MARK[waitMark(f, away)], { date: s.hold.from, to: s.hold.to }, t.order, t.say)
+      circle(s, MARK[waitMark(f, away)], t.order, t.say)
       return { ...base, ...t, tag: TAG.wait, why: waitWhy(f, s) }
     }
 
@@ -310,7 +251,7 @@ export function buildMonths(x: Frame): MonthPart {
             nth: dateWords.nth(day.date),
           })
         : text(deal(LESS_PLAIN))
-      if (day) circle(s, MARK.less, { date: day.date, to: null }, t.order, t.say)
+      if (day) circle(s, MARK.less, t.order, t.say)
       return {
         ...base,
         ...t,
@@ -348,8 +289,11 @@ export function buildMonths(x: Frame): MonthPart {
     },
     calendar: {
       title: b('Your year on one page.', '한 장으로 보는 한 해.'),
-      days: circled.sort((a, z) => a.date.localeCompare(z.date)),
-      marks: marksOf(x),
+      days: circled.flatMap(({ date, to, step }): CircledDay[] => {
+        const note = notes.get(step)
+        return note ? [{ date, to, month: step.month, ...note }] : []
+      }),
+      marks: marks.map((m): YearMark => ({ from: m.from, to: m.to, ...markTitle(f, m) })),
     },
   }
 }
