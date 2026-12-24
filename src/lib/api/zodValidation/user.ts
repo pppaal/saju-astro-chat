@@ -91,6 +91,13 @@ export const chatHistorySaveRequestSchema = z.object({
   locale: localeSchema.optional(),
 })
 
+/** A question whose answer the server may still be writing (OpenTurn in cutOffAnswer.ts). */
+export const openTurnSchema = z.object({
+  id: z.string().min(1).max(100),
+  about: z.string().max(40),
+  at: z.number(),
+})
+
 /**
  * 운명상담사 저장 메시지 — 공용 chatMessageSchema 에 턴별 데이터 소스 태그(sources)를 더한다.
  * 예전엔 공용 스키마가 모르는 키를 떼어 내 저장본에서 sources 가 사라졌고, 재개한 대화의 모든 턴이
@@ -99,6 +106,10 @@ export const chatHistorySaveRequestSchema = z.object({
 export const counselorChatMessageSchema = chatMessageSchema.extend({
   // 모양이 어긋난 태그(구버전·변조)는 저장 전체를 422 로 막지 않고 태그만 버린다(→ '둘 다'로 읽힘).
   sources: z.object({ saju: z.boolean(), astro: z.boolean() }).optional().catch(undefined),
+  // 끊긴 답의 표시 — 다시 연 대화에서도 "다시 시도"와 크레딧 안내가 남는다.
+  incomplete: z.boolean().optional().catch(undefined),
+  noCreditUsed: z.boolean().optional().catch(undefined),
+  openTurn: openTurnSchema.optional().catch(undefined),
 })
 
 export const counselorSessionSaveRequestSchema = z.object({

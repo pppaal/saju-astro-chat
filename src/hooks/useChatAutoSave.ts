@@ -12,7 +12,7 @@
  *  - beforeunload 시 sendBeacon 으로 마지막 미저장 payload flush.
  *  - 빈 messages 또는 sessionLoaded=false 면 no-op.
  *  - role='system' 메시지는 저장 페이로드에서 자동 제외 (LLM 컨텍스트
- *    용이지 영구 보관 대상 X).
+ *    용이지 영구 보관 대상 X). 내용이 빈 메시지도 제외.
  *
  * 사용 예 (destiny):
  *   useChatAutoSave({
@@ -83,7 +83,8 @@ export function useChatAutoSave(options: UseChatAutoSaveOptions): void {
       return
     }
 
-    const visibleMessages = messages.filter((m) => m.role !== 'system')
+    // 아직 한 글자도 오지 않은 답은 저장할 것이 없다.
+    const visibleMessages = messages.filter((m) => m.role !== 'system' && m.content.trim() !== '')
     if (visibleMessages.length === 0) {
       latestPayloadRef.current = null
       return

@@ -97,6 +97,14 @@ describe('useChatAutoSave', () => {
     expect(body.messages).toEqual([userTurn('q'), assistantTurn('a')])
   })
 
+  it('saves the question before the first word of its answer has come', () => {
+    renderHook(() => useChatAutoSave(baseOptions({ messages: [userTurn('q'), assistantTurn('')] })))
+    act(() => {
+      vi.advanceTimersByTime(DEFAULT_DEBOUNCE + 100)
+    })
+    expect(parseBody().messages).toEqual([userTurn('q')])
+  })
+
   it('strips system messages from the saved payload', () => {
     renderHook(() =>
       useChatAutoSave(baseOptions({ messages: [systemTurn(), userTurn('q'), assistantTurn('a')] }))

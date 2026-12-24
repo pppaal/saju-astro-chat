@@ -2,6 +2,7 @@
 // Zod schemas for counselor chat-history endpoint
 
 import { z } from 'zod'
+import { openTurnSchema } from '@/lib/api/zodValidation/user'
 
 /**
  * Chat message schema
@@ -10,6 +11,12 @@ export const ChatMessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
   content: z.string(),
   timestamp: z.string(),
+  /** The answer did not reach its end. */
+  incomplete: z.boolean().optional(),
+  /** The answer that broke off cost no credit. */
+  noCreditUsed: z.boolean().optional(),
+  /** On a question whose answer the server may still be writing. */
+  openTurn: openTurnSchema.optional(),
 })
 
 /**
@@ -33,6 +40,10 @@ export const PostChatHistorySchema = z
     // 수 있는 저장소/DoS 표면이다. 채팅 한 턴 기준 넉넉하되 유한하게 제한.
     userMessage: z.string().max(20000).optional(),
     assistantMessage: z.string().max(100000).optional(),
+    /** What the chat says below an answer that broke off. */
+    incomplete: z.boolean().optional(),
+    noCreditUsed: z.boolean().optional(),
+    openTurn: openTurnSchema.optional(),
     // Service discriminator. Existing destiny clients omit this and the
     // server defaults to 'destiny'. Compat clients send 'compat'.
     type: z.enum(['destiny', 'compat']).optional(),

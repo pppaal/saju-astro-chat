@@ -123,6 +123,7 @@ export const POST = withApiMiddleware(
         role: 'user',
         content: userMessage,
         timestamp: now.toISOString(),
+        ...(validation.data.openTurn ? { openTurn: validation.data.openTurn } : {}),
       })
     }
     if (assistantMessage) {
@@ -130,6 +131,8 @@ export const POST = withApiMiddleware(
         role: 'assistant',
         content: assistantMessage,
         timestamp: now.toISOString(),
+        ...(validation.data.incomplete ? { incomplete: true } : {}),
+        ...(validation.data.noCreditUsed ? { noCreditUsed: true } : {}),
       })
     }
 
@@ -146,11 +149,23 @@ export const POST = withApiMiddleware(
       // 강제(남의/없는 세션이면 0행). title 은 null 일 때만 backfill(COALESCE),
       // meta 는 클라가 실어 보내면 갱신(COALESCE(new, 기존)). updatedAt 은 raw 가
       // @updatedAt 을 우회하므로 명시적으로 설정.
+      // 끝에 답을 다 못 받은 같은 질문이 있으면(끊긴 답 incomplete, 또는 openTurn 만 있는
+      // 질문) 이번 저장이 그 자리를 대신한다.
+      const question = userMessage ?? null
+      const kept = Prisma.sql`CASE
+            WHEN "messages" -> -1 ->> 'incomplete' = 'true'
+             AND "messages" -> -2 ->> 'role' = 'user'
+             AND "messages" -> -2 ->> 'content' = ${question}::text
+            THEN "messages" - (-1) - (-1)
+            WHEN "messages" -> -1 -> 'openTurn' IS NOT NULL
+             AND "messages" -> -1 ->> 'content' = ${question}::text
+            THEN "messages" - (-1)
+            ELSE COALESCE("messages", '[]'::jsonb) END`
       const appendSql = (): Promise<number> =>
         prisma.$executeRaw`
           UPDATE "CounselorChatSession"
-          SET "messages" = COALESCE("messages", '[]'::jsonb) || ${JSON.stringify(newMessages)}::jsonb,
-              "messageCount" = jsonb_array_length(COALESCE("messages", '[]'::jsonb)) + ${newMessages.length},
+          SET "messages" = (${kept}) || ${JSON.stringify(newMessages)}::jsonb,
+              "messageCount" = jsonb_array_length(${kept}) + ${newMessages.length},
               "lastMessageAt" = ${now},
               "updatedAt" = ${now},
               "title" = COALESCE("title", ${candidateTitle}),
