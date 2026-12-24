@@ -322,8 +322,9 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
           err: err instanceof Error ? err.message : String(err),
         })
         try {
-          await markCompleted(rid, text, new Date())
-          return true
+          if (await markCompleted(rid, text, new Date())) return true
+          // 첫 저장이 실은 커밋됐으면 완성본이 있다. 정리가 먼저 닫았으면 읽을 리포트가 없다.
+          return (await findByIdempotencyKey(keyHash).catch(() => null))?.status === 'completed'
         } catch {
           await fail('persist_failed')
           return false

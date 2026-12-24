@@ -39,7 +39,7 @@ const start = () => ({
     ledger: false,
     refundOnce: false,
     markGenerating: null as null | 'throw' | 'false',
-    markCompleted: null as null | 'once' | 'always',
+    markCompleted: null as null | 'once' | 'always' | 'afterCommit' | 'settledMeanwhile',
     markFailed: null as null | 'once' | 'always',
   },
   /** While set, saving waits: the report is "being made". */
@@ -164,9 +164,13 @@ export const store = {
   markCompleted: async (id: string, content: string, completedAt: Date) => {
     await world.saveGate
     const { markCompleted } = world.fault
-    if (markCompleted === 'once') world.fault.markCompleted = null
-    if (markCompleted) throw new Error('db blip')
+    if (markCompleted !== 'always') world.fault.markCompleted = null
     const r = world.rows.find((x) => x.id === id && x.status === 'generating')
+    if (r && markCompleted === 'afterCommit')
+      Object.assign(r, { status: 'completed', content, completedAt })
+    if (r && markCompleted === 'settledMeanwhile')
+      Object.assign(r, { status: 'failed', failReason: 'stale', idempotencyKey: null })
+    if (markCompleted) throw new Error('db blip')
     if (!r) return false
     Object.assign(r, { status: 'completed', content, completedAt })
     return true

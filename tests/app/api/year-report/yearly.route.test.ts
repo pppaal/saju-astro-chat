@@ -318,6 +318,19 @@ describe('what breaks after the charge gives the credits back, once', () => {
     expect(world.refunds).toEqual([])
   })
 
+  it('saved, but the answer got lost: the second try finds the report', async () => {
+    world.fault.markCompleted = 'afterCommit'
+    expect(await buy()).toEqual(bought('yr_1'))
+    expect(row('yr_1').status).toBe('completed')
+    expect(world.refunds).toEqual([])
+  })
+
+  it('the clean-up closed the attempt between two saves: no "done" either', async () => {
+    world.fault.markCompleted = 'settledMeanwhile'
+    expect(await buy()).toEqual({ status: 500, body: { error: 'year_report_failed' } })
+    expect(row('yr_1').status).toBe('failed')
+  })
+
   it('saving fails twice', async () => {
     world.fault.markCompleted = 'always'
     expect((await buy()).status).toBe(500)
