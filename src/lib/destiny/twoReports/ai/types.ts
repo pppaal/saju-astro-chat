@@ -200,8 +200,8 @@ export interface YearAiPrompt {
 /**
  * Envelope 5: { v: 5, answer, report, ai }. `report` is the whole table report of envelope 4: the grid,
  * the calendar file, the picture for a friend, the faces and the other version come from there. No new
- * column. The reader of all envelopes keeps the kind 'v4' for both and hands over `ai`, null for envelope
- * 4 and for a damaged `ai`: whoever does not know the longer text shows the table report.
+ * column. The reader of all envelopes keeps the kind 'v4' for both and hands over `ai`, which is missing for
+ * envelope 4 and for a damaged one: whoever does not know the longer text shows the table report.
  */
 export const YEARLY_AI_ENVELOPE_VERSION = 5 as const
 

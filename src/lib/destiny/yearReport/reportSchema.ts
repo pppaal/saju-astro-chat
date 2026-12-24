@@ -19,7 +19,8 @@
  *
  * 저장 봉투 v3: {v:3, schemaVersion, lang, cross, calendar, text, fallbacks}. 예전 v2 봉투
  * ({v:2, cross, text})와 v1 마크다운 · 원문도 계속 읽는다(parseYearReportContent). 새 리포트의 봉투
- * v4({v:4, answer, report})는 twoReports/stored.ts 가 쓰고 읽는다 — 여기선 알아보기만 한다.
+ * v4({v:4, answer, report})와 v5(v4 + ai, 인공지능이 쓴 글)는 twoReports/stored.ts 가 쓰고 읽는다 —
+ * 여기선 알아보기만 한다. v5 도 kind 는 'v4' 이고 ai 가 붙는다(글이 상했으면 ai 없이 표 리포트).
  *
  * 순수 — 시계·네트워크 없음. 로그에는 종류별 개수만(문제 문자열은 생일 근처 날짜일 수 있다).
  */
@@ -393,7 +394,7 @@ export type ParsedYearReportContent =
   | { kind: 'v2'; cross: CrossTimeline; text: YearReportOutput }
   | { kind: 'raw'; text: string }
 
-/** 저장본 → v4 봉투 · v3 봉투 · v2 봉투 · 원문(v1 마크다운 · JSON 이 깨져 그대로 저장한 글). */
+/** 저장본 → v4 · v5(kind 는 둘 다 'v4') · v3 · v2 봉투 · 원문(v1 마크다운 · JSON 이 깨진 글 그대로). */
 export function parseYearReportContent(content: string): ParsedYearReportContent {
   const s = content.trim()
   if (s.startsWith('{"v":')) {
