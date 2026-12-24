@@ -103,13 +103,20 @@ export class FakeRedis {
   }
 }
 
-/** `where` of the queries used here: equality, not, contains, startsWith, AND over keys. */
+/** `where` of the queries used here: equality, not, contains, startsWith, in, gt, AND over keys. */
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([field, want]) => {
     if (field === 'NOT') return !matches(row, want as Row)
     if (want === undefined) return true
     if (want !== null && typeof want === 'object') {
-      const w = want as { not?: unknown; contains?: string; startsWith?: string; in?: unknown[] }
+      const w = want as {
+        not?: unknown
+        contains?: string
+        startsWith?: string
+        in?: unknown[]
+        gt?: number
+      }
+      if (w.gt !== undefined && !(Number(row[field]) > w.gt)) return false
       if ('not' in w && row[field] === w.not) return false
       if (w.contains !== undefined && !String(row[field] ?? '').includes(w.contains)) return false
       if (w.startsWith !== undefined && !String(row[field] ?? '').startsWith(w.startsWith))
@@ -128,6 +135,8 @@ export class FakeDb {
   tables: Record<string, Row[]> = {}
   /** The next call with this name (`model.method`) fails. */
   failOn: string | null = null
+  /** Calls with this name are refused with this database code. */
+  refuse: { name: string; code: string } | null = null
   /** Tables this database does not have. */
   missing = new Set<string>()
   /** Runs once right before the member row goes — for things that happen in the middle. */
@@ -140,6 +149,9 @@ export class FakeDb {
   private model(name: string) {
     const guard = (method: string) => {
       if (this.failOn === `${name}.${method}`) throw new Error('database away')
+      if (this.refuse?.name === `${name}.${method}`) {
+        throw Object.assign(new Error('refused'), { code: this.refuse.code })
+      }
       if (this.missing.has(name)) {
         throw Object.assign(new Error(`The table ${name} does not exist`), { code: 'P2021' })
       }

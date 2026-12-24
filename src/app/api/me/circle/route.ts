@@ -9,6 +9,7 @@ import {
 } from '@/lib/api/middleware'
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
+import { memberExists } from '@/lib/user/memberExists'
 import { GetCircleSchema, PostCircleSchema, DeleteCircleSchema } from './validation'
 
 // GET - List all saved people (with pagination)
@@ -114,8 +115,17 @@ export const POST = withApiMiddleware(
         },
       })
 
+      // Somebody who deleted the account in the meantime leaves no friend behind.
+      if ((await memberExists(context.userId!)) === false) {
+        await prisma.savedPerson.deleteMany({ where: { id: person.id } })
+        return apiError(ErrorCodes.NOT_FOUND, 'Account not found')
+      }
       return apiSuccess({ person })
     } catch (err) {
+      // P2003: the database itself refuses a row without its member.
+      if ((err as { code?: string } | null)?.code === 'P2003') {
+        return apiError(ErrorCodes.NOT_FOUND, 'Account not found')
+      }
       logger.error('Error adding person:', err)
       return apiError(ErrorCodes.DATABASE_ERROR, 'Internal server error')
     }

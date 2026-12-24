@@ -1,9 +1,9 @@
 /**
  * Is there still an account with this number? Server only.
  *
- * A signed-in device keeps its session for a while after the account was deleted on another one.
- * Code that stores something under the member number without a database relation asks here after
- * storing, and takes it back when the answer is false. null = the database did not answer.
+ * Code that stores something under a member number without a database relation asks here after
+ * storing, and takes it back when the answer is false: a request can end after the account it
+ * belongs to was deleted. null = the database did not answer.
  */
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'

@@ -45,6 +45,7 @@ vi.mock('@/lib/api/middleware', () => ({
     VALIDATION_ERROR: 'VALIDATION_ERROR',
     NOT_FOUND: 'NOT_FOUND',
     INTERNAL_ERROR: 'INTERNAL_ERROR',
+    DATABASE_ERROR: 'DATABASE_ERROR',
   },
 }))
 
@@ -106,6 +107,37 @@ describe('a photo that finishes uploading after the account is gone', () => {
   })
 })
 
+describe('a friend saved by a device that is still signed in', () => {
+  const save = async (userId: string) => {
+    stores.userId = userId
+    const { POST } = await import('@/app/api/me/circle/route')
+    const friend = { name: 'Made-up friend', relation: 'friend', birthDate: '1990-01-01' }
+    return (await POST(jsonRequest(friend))) as unknown as {
+      data?: { person: { name: string } }
+      error?: { code: string; message: string }
+    }
+  }
+  const notFound = { code: 'NOT_FOUND', message: 'Account not found' }
+
+  it('does not stay, and the answer is not a success', async () => {
+    expect((await save(GONE)).error).toEqual(notFound)
+    expect(db.rows('savedPerson')).toEqual([])
+  })
+
+  it('gets the same answer where the database itself refuses the row', async () => {
+    db.refuse = { name: 'savedPerson.create', code: 'P2003' }
+    expect((await save(GONE)).error).toEqual(notFound)
+    expect(db.rows('savedPerson')).toEqual([])
+  })
+
+  it('stays for a member, also when nobody can say whether the account is there', async () => {
+    expect((await save(HERE)).data?.person.name).toBe('Made-up friend')
+    db.failOn = 'user.findUnique'
+    expect((await save(HERE)).data?.person.name).toBe('Made-up friend')
+    expect(db.rows('savedPerson').map((r) => r.userId)).toEqual([HERE, HERE])
+  })
+})
+
 describe('visits and steps of a device that is still signed in', () => {
   it('a visit keeps the page and loses the number', async () => {
     const { POST } = await import('@/app/api/track/visit/route')
@@ -164,6 +196,19 @@ describe('the chart text kept for the counselor', () => {
     expect([...redis.data.keys()].filter((k) => k.includes(GONE))).toEqual([])
     await ensureCounselorContext(birth as never, HERE, 'en')
     expect([...redis.data.keys()].filter((k) => k.includes(HERE))).toHaveLength(2)
+  })
+})
+
+describe('every place that stores a row under a member number the database does not check', () => {
+  it('looks afterwards whether the account is still there', () => {
+    const writes = /\.(savedPerson|sharedResult|pageView|funnelEvent)\.(create|createMany|upsert)\(/
+    const files = globSync('src/**/*.ts', { cwd: process.cwd() }).filter((file) =>
+      writes.test(readFileSync(file, 'utf8'))
+    )
+    expect(files.length).toBeGreaterThanOrEqual(4)
+    expect(
+      files.filter((f) => !/memberExists\(|dropNumberIfGone\(/.test(readFileSync(f, 'utf8')))
+    ).toEqual([])
   })
 })
 

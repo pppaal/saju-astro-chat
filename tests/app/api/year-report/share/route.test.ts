@@ -49,6 +49,8 @@ vi.mock('@/lib/destiny/yearReport/store', () => ({
   ),
 }))
 const created: Array<Record<string, unknown>> = []
+/** The member row, null once the account is deleted. */
+const account = { current: { id: 'user-A' } as { id: string } | null }
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
     sharedResult: {
@@ -56,7 +58,12 @@ vi.mock('@/lib/db/prisma', () => ({
         created.push(data)
         return { id: `share-${created.length}` }
       }),
+      deleteMany: vi.fn(async ({ where }: { where: { id: string } }) => {
+        const at = Number(where.id.replace('share-', '')) - 1
+        return { count: created.splice(at, 1).length }
+      }),
     },
+    user: { findUnique: vi.fn(async () => account.current) },
   },
 }))
 
@@ -76,6 +83,7 @@ describe('POST /api/year-report/[id]/share', () => {
     process.env.YEAR_REPORT_2027 = 'on'
     session.current = { user: { id: 'user-A' } }
     REC.status = 'completed'
+    account.current = { id: 'user-A' }
     created.length = 0
   })
   afterEach(() => {
@@ -96,6 +104,12 @@ describe('POST /api/year-report/[id]/share', () => {
 
   it('another user → 404 (no leak that the report exists)', async () => {
     session.current = { user: { id: 'user-B' } }
+    expect((await call(REC.id)).status).toBe(404)
+    expect(created).toHaveLength(0)
+  })
+
+  it('the account is deleted while the link is made → 404, and no link stays', async () => {
+    account.current = null
     expect((await call(REC.id)).status).toBe(404)
     expect(created).toHaveLength(0)
   })

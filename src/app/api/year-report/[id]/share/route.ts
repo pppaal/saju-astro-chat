@@ -17,6 +17,7 @@ import { buildYearReportFacts } from '@/lib/destiny/yearReport/facts'
 import { snapshotToFactsInput } from '@/lib/destiny/yearReport/input'
 import { findForOwner } from '@/lib/destiny/yearReport/store'
 import { buildYearReportShare } from '@/lib/destiny/yearReport/share'
+import { memberExists } from '@/lib/user/memberExists'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -62,6 +63,11 @@ export async function POST(request: NextRequest, routeContext: RouteContext) {
           },
           select: { id: true },
         })
+        // 만드는 사이 계정이 지워졌으면 링크도 남기지 않는다.
+        if ((await memberExists(userId)) === false) {
+          await prisma.sharedResult.deleteMany({ where: { id: shared.id } })
+          return json({ error: 'not_found' }, 404)
+        }
         return json({ shareId: shared.id, url: `/shared/${shared.id}` })
       } catch (err) {
         // 출생 값은 남기지 않는다 — id 와 오류 메시지만.
