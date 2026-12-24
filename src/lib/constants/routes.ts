@@ -19,7 +19,7 @@ const CATEGORY_ROUTES: Record<string, string> = {
   Saju: '/destiny-counselor',
   Astrology: '/destiny-counselor',
   Tarot: '/tarot',
-  Compatibility: '/compatibility',
+  Compatibility: '/compatibility/counselor',
   'Destiny Counselor': '/destiny-counselor',
 } as const
 

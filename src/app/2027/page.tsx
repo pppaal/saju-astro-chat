@@ -45,15 +45,15 @@ export async function generateMetadata({
   const meta = generateLocalizedMetadata(
     {
       en: {
-        title: 'Your 2027 Calendar',
+        title: 'Your 2027 Destiny Calendar by Birth Date',
         description:
-          'Your 2027 as a real calendar: the weeks when Korean saju and your birth chart land on the same part of your life, in plain words. See your first key weeks free.',
-        keywords: ['2027 horoscope', 'Fire Goat 2027', 'saju 2027', 'Ipchun', 'DestinyPal'],
+          'Your key weeks of 2027 from your birth date, by Korean and Western astrology. The first ones are free, no sign-in. The whole year costs credits.',
+        keywords: ['2027 by birth date', '2027 calendar', 'saju 2027', 'Fire Goat', 'DestinyPal'],
       },
       ko: {
-        title: '나의 2027 달력',
+        title: '생년월일로 보는 나의 2027 달력',
         description:
-          '사주와 내 출생 차트가 같은 삶의 쪽에 닿는 몇 주를 진짜 달력으로. 첫 중요한 몇 주는 무료로 봐요.',
+          '2027년에 나에게 중요한 몇 주를 생년월일로 짚어 드려요. 첫 몇 주는 무료이고 로그인은 필요 없어요. 한 해 전체는 크레딧이 들어요.',
         keywords: ['2027 운세', '정미년', '2027 사주', '입춘', 'DestinyPal'],
       },
       canonicalUrl: `${baseUrl}/2027`,

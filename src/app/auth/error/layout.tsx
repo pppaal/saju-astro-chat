@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 
 export const metadata: Metadata = {
-  title: 'Sign-in error · DestinyPal',
+  title: 'Sign-in error',
   // 에러 페이지는 검색 노출 대상이 아님.
   robots: {
     index: false,

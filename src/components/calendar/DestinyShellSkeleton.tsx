@@ -1,8 +1,8 @@
 /**
  * DestinyShellSkeleton — 운흐름(/calendar, 월/일) · 인생 흐름(/destiny,
  * 인생·10년·1년) 셸의 로딩 스켈레톤. 서버 컴포넌트가 Swiss Ephemeris +
- * 사주/점성 빌드를 동기로 수행해 cold 진입이 느릴 수 있으므로, loading.tsx
- * 가 이 스켈레톤을 Suspense fallback 으로 띄워 레이아웃을 미리 잡아준다.
+ * 사주/점성 빌드를 동기로 수행해 cold 진입이 느릴 수 있으므로, 이 스켈레톤을
+ * Suspense fallback 으로 띄워 레이아웃을 미리 잡아준다.
  *
  * 순수 표현용(CSS 애니메이션, JS 없음) — 'use client' 불필요. 셸의 파치먼트
  * 라이트 테마(--dp-bg #ece2cd)에 맞춰 흰 깜빡임 없이 자연스럽게 이어진다.

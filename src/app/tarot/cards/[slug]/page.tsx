@@ -42,10 +42,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       en: {
         title: `${card.name} Tarot Card Meaning — Upright & Reversed`,
         description: `${card.name} tarot card meaning. Upright: ${card.upright.keywords
-          .slice(0, 3)
-          .join(', ')}. Reversed: ${card.reversed.keywords
-          .slice(0, 3)
-          .join(', ')}. Full interpretation, love & career insights, and advice.`,
+          .slice(0, 2)
+          .join(', ')
+          .toLowerCase()}. Reversed: ${card.reversed.keywords
+          .slice(0, 2)
+          .join(', ')
+          .toLowerCase()}. With advice for each.`,
         keywords: [
           `${card.name.toLowerCase()} tarot card`,
           `${card.name.toLowerCase()} meaning`,
@@ -58,10 +60,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ko: {
         title: `${card.nameKo}(${card.name}) 타로 카드 의미 — 정방향·역방향`,
         description: `타로 ${card.nameKo} 카드 의미. 정방향: ${card.upright.keywordsKo
-          .slice(0, 3)
+          .slice(0, 2)
           .join(', ')}. 역방향: ${card.reversed.keywordsKo
-          .slice(0, 3)
-          .join(', ')}. 연애·직업 해석과 조언까지 한 페이지에.`,
+          .slice(0, 2)
+          .join(', ')}. 방향마다 조언까지.`,
         keywords: [
           `${card.nameKo} 타로`,
           `${card.nameKo} 카드 의미`,

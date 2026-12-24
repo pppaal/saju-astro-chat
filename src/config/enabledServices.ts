@@ -46,7 +46,7 @@ const ALL_SERVICES: readonly EnabledService[] = [
   },
   {
     id: 'compatibility',
-    href: '/compatibility',
+    href: '/compatibility/counselor',
     icon: '💕',
     menuKey: 'menu.compatibility',
     descriptionKey: 'services.compatibility.desc',

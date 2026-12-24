@@ -29,7 +29,7 @@ vi.mock('@/components/report/integrated/viral/ReportInviteTracker', () => ({
 }))
 vi.mock('@/components/birth/BirthGate', () => ({ default: () => null }))
 
-import IntegratedReportPage from '@/app/(main)/integrated-report/page'
+import { openReport } from './openReport'
 import { IntegratedReport } from '@/components/report/integrated/IntegratedReport'
 
 const ROMANCE_OR_WEALTH = new Set(['Love & Magnetism', 'Wealth Capacity'])
@@ -56,17 +56,15 @@ function findReportProps(node: ReactNode): ReportProps | null {
 async function renderAt(iso: string): Promise<ReportProps> {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(iso))
-  const tree = await IntegratedReportPage({
+  const tree = await openReport({
     // 2012-12-01 생 — 2026-12-01 에 만 14세(미성년 안전 모드 경계).
-    searchParams: Promise.resolve({
-      date: '2012-12-01',
-      time: '09:20',
-      tz: 'America/New_York',
-      lat: '40.7128',
-      lng: '-74.006',
-      gender: 'female',
-      lang: 'en',
-    }),
+    date: '2012-12-01',
+    time: '09:20',
+    tz: 'America/New_York',
+    lat: '40.7128',
+    lng: '-74.006',
+    gender: 'female',
+    lang: 'en',
   })
   const props = findReportProps(tree)
   expect(props, 'IntegratedReport 렌더').not.toBeNull()

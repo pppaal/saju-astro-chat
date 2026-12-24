@@ -1255,6 +1255,30 @@
   overscroll-behavior: contain;
 }
 
+/* 우리가 누구인지 한 줄 — 목록의 마지막 줄. 목록과 함께 스크롤돼 데스크톱 한 화면에서도 목록 칸을 뺏지 않는다. */
+.homeAboutLine {
+  padding: 0.35rem 0.5rem 0.6rem;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: rgba(229, 231, 240, 0.78);
+}
+
+.homeAboutLine p {
+  margin: 0 0 0.3rem;
+  text-wrap: pretty;
+}
+
+.homeAboutLine a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lightMode .homeAboutLine {
+  color: var(--ds-light-text-muted);
+}
+
 .homeServiceDropItem {
   --svc-tint: var(--ds-gold-on-dark-soft);
   position: relative;

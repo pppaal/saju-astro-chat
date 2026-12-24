@@ -167,7 +167,7 @@
     },
     {
       "path": "/api/cron/indexnow",
-      "schedule": "30 22 * * *"
+      "schedule": "15 5 * * *"
     },
     {
       "path": "/api/cron/year-report-settle",

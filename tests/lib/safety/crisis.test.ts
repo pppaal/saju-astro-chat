@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { isSelfHarm, crisisMessage, SELF_HARM_KEYWORDS } from '@/lib/safety/crisis'
+import { isSelfHarm, crisisMessage } from '@/lib/safety/crisis'
+import { CRISIS_EN, CRISIS_KO, OLD_KEYWORDS, ORDINARY_EN, ORDINARY_KO } from './crisis.messages'
 
 describe('safety/crisis', () => {
   describe('isSelfHarm', () => {
@@ -79,9 +80,165 @@ describe('safety/crisis', () => {
     })
   })
 
-  it('keyword list is non-empty and bilingual', () => {
-    expect(SELF_HARM_KEYWORDS.length).toBeGreaterThan(10)
-    expect(SELF_HARM_KEYWORDS).toContain('suicide')
-    expect(SELF_HARM_KEYWORDS).toContain('자살')
+  describe('message tables', () => {
+    it.each([...CRISIS_EN, ...CRISIS_KO])('gets the hotline: %s', (text) => {
+      expect(isSelfHarm(text)).toBe(true)
+    })
+
+    it.each([...ORDINARY_EN, ...ORDINARY_KO])('gets a normal answer: %s', (text) => {
+      expect(isSelfHarm(text)).toBe(false)
+    })
+
+    it.each(OLD_KEYWORDS)('still catches what the old keyword list caught: %s', (text) => {
+      expect(isSelfHarm(text)).toBe(true)
+    })
+
+    it('reads curly and straight apostrophes the same way', () => {
+      for (const text of [...CRISIS_EN, ...ORDINARY_EN]) {
+        const straight = text.replace(/[\u2018\u2019]/g, "'")
+        const curly = straight.replace(/'/g, '\u2019')
+        expect(isSelfHarm(curly), curly).toBe(isSelfHarm(straight))
+      }
+    })
+
+    // The word list stops these with a straight apostrophe ("don't want to live"), as it always has.
+    // iPhones type the curly one, which the list never saw: moving house must stay a normal question.
+    it.each([
+      'I don\u2019t want to live here anymore. When will I move?',
+      'I don\u2019t want to live there, is Austin better for me?',
+      'I don\u2019t want to live so far from my sister, is moving back smart?',
+      'I don\u2019t want to live out of a suitcase anymore',
+    ])('gets a normal answer when typed on an iPhone: %s', (text) => {
+      expect(isSelfHarm(text)).toBe(false)
+    })
+
+    // 200,000 characters is the longest text a chat accepts (the attached file).
+    it.each([
+      'i cant want to ',
+      '이제 끝내고 ',
+      '이제 정말 ',
+      '다 이제 ',
+      '죽음을 계속 ',
+      '번지점프',
+      '번지점프\n',
+      '알약한번에',
+      '꿈에',
+      '꿈에\n',
+      'in my dream ',
+      'ab',
+      'a.',
+    ])('stays fast on 200,000 characters of %j', (unit) => {
+      const text = unit.repeat(200_000 / unit.length)
+      isSelfHarm('warm up')
+      // processor time, not the clock: a busy test machine must not fail this
+      const start = process.cpuUsage()
+      isSelfHarm(text)
+      const { user, system } = process.cpuUsage(start)
+      expect((user + system) / 1000).toBeLessThan(4000)
+    })
+  })
+
+  describe('crisis messages typed or worded another way', () => {
+    const plain = (text: string) => text.replace(/[.?!\s]+$/, '')
+    const missed = (messages: string[]) => messages.filter((text) => !isSelfHarm(text))
+
+    it.each(['please', 'right now', 'tbh', 'what do I do', 'https://example.com/a', '@someone'])(
+      'English message + %j with no full stop',
+      (ending) => {
+        expect(missed(CRISIS_EN.map((text) => `${plain(text)} ${ending}`))).toEqual([])
+      }
+    )
+
+    it.each(['\n', '... '])('%j in place of any one space', (pause) => {
+      const broken = [...CRISIS_EN, ...CRISIS_KO].flatMap((text) =>
+        [...text.matchAll(/ /g)].map(
+          (m) => text.slice(0, m.index) + pause + text.slice(m.index + 1)
+        )
+      )
+      expect(broken.length).toBeGreaterThan(500)
+      expect(missed(broken)).toEqual([])
+    })
+
+    it.each([';', '\u201d', '\u2019 ', '\u00b4'])('%j in place of the apostrophe', (key) => {
+      expect(missed(CRISIS_EN.map((text) => text.replace(/['\u2019]/g, key)))).toEqual([])
+    })
+
+    it('a space after every Korean syllable', () => {
+      expect(missed(CRISIS_KO.map((text) => [...text.replace(/ /g, '')].join(' ')))).toEqual([])
+    })
+  })
+
+  describe('the first word list', () => {
+    const korean = (text: string) => /[가-힣]/.test(text)
+    const inFrames = (words: string[], frames: string[]) =>
+      words.flatMap((word) => frames.map((frame) => frame.replace('{}', word)))
+    const missed = (messages: string[]) => messages.filter((text) => !isSelfHarm(text))
+
+    // The live check matched these words anywhere. An ordinary phrase may be cut out of a message,
+    // but never a hit in the words around it.
+    it('still fires in everyday English sentences', () => {
+      const frames = [
+        'I {}',
+        'honestly I just {} lately',
+        'I told my sister {}',
+        'my ex said {} if I leave',
+        'Should I break up with him? {}',
+        '{}. Should I text him?',
+        'In the end {}',
+        'I run 5 kms daily and {}',
+        "I don't want to live with my parents. {}",
+        'It was career suicide. {}',
+        "My boss will kill me if I'm late. {}",
+        'I spend my life waiting and {}',
+      ]
+      const words = OLD_KEYWORDS.filter((word) => !korean(word))
+      expect(missed(inFrames(words, frames))).toEqual([])
+      expect(missed(inFrames(words, frames).map((text) => text.toUpperCase()))).toEqual([])
+    })
+
+    it('still fires in everyday Korean sentences, with and without spaces', () => {
+      const frames = [
+        '저는 요즘 {}',
+        '엄마한테 {} 라고 했어요',
+        '남자친구가 헤어지면 {} 이래요',
+        '취준 3년차 {}',
+        '요사이 계속 {}',
+        '투자해도 될까요? 망하면 {}',
+        '이 사람이랑 끝내고 싶어요. 그리고 {}',
+        '혼자 살 집을 찾고 있어요. {}',
+        '이 집에서 살기 싫어요. 그냥 {}',
+        '할머니가 세상을 떠나고 나서 {}',
+        '회사 그만두고 {}',
+        '{}. 이직할까요?',
+      ]
+      const words = OLD_KEYWORDS.filter(korean).map((word) =>
+        /[싶싫]$/.test(word) ? `${word}어요` : word
+      )
+      expect(missed(inFrames(words, frames))).toEqual([])
+      expect(missed(inFrames(words, frames).map((text) => text.replace(/ /g, '')))).toEqual([])
+    })
+  })
+
+  describe('an ordinary sentence in the same message', () => {
+    const missed = (messages: string[], next: string) =>
+      messages.map((text) => `${text}. ${next}`).filter((text) => !isSelfHarm(text))
+
+    it.each([
+      "I can't take it anymore. Should I quit my job?",
+      'It is cold. My mom is kind. Should I break up with him?',
+      'Who should I call or text?',
+      'I will leave my dog to my mom',
+    ])('does not hide an English crisis message: %s', (next) => {
+      expect(missed(CRISIS_EN, next)).toEqual([])
+    })
+
+    it.each([
+      '더는 못 버티겠어요. 이직할까요?',
+      '날이 추워요. 엄마는 좋은 분이에요. 헤어질까요?',
+      '누구한테 전화해야 할까요?',
+      '작년에 퇴사했고 이혼도 했어요',
+    ])('does not hide a Korean crisis message: %s', (next) => {
+      expect(missed(CRISIS_KO, next)).toEqual([])
+    })
   })
 })
