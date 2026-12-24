@@ -36,12 +36,18 @@
  * 표에서 뽑는다(prepareYearly). 사실 계산은 3)에서 차감 전에 끝나고, 차감 뒤에는 저장까지 이 요청
  * 안에서 끝나 JSON { reportId, status: 'completed', charged: true } 로 답한다. 모델 키는 보지 않는다.
  *
+ * 그 위에 YEAR_AI 까지 켜지면 4)를 강한 AI 가 쓴다(writeYearly). 표 리포트는 차감 전에 완성해 두고, 글이
+ * 검사를 통과하지 못하거나 오지 않으면(거절 · 잘림 · 시간 초과 · 오류) 그 표 리포트를 저장한다 — 다시
+ * 쓰기 한 번도 같은 행 · 같은 요청 안이라 차감은 한 번뿐이고, 환불은 저장이 안 될 때만 keep() 이 한다.
+ * 초안은 브라우저로 나가지 않는다. 만 19세 미만 · 나이를 모를 때 · 모델 키가 없을 때는 표 리포트다.
+ *
  * 응답: 새로 생성하면 SSE(`data: {content, done}`) + 헤더 X-Year-Report-Id. 과금 없이 기존 리포트를
  * 돌려줄 땐 JSON { reportId, status, charged: false }.
  */
 import { NextRequest, NextResponse } from 'next/server'
 import { withApiMiddleware, createAuthenticatedGuard, type ApiContext } from '@/lib/api/middleware'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
+import { isAdminUser } from '@/lib/auth/admin'
 import { canUseCredits, consumeCredits } from '@/lib/credits/creditService'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { callClaude, isClaudeAvailable } from '@/lib/llm/claude'
@@ -92,6 +98,7 @@ import {
   buildYearReportUserPrompt,
 } from '@/lib/prompts/yearReportPrompt'
 import { prepareYearly } from './prepareYearly'
+import { streamYearly } from './writeYearly'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -224,6 +231,8 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
           answer: answer ?? 'unsaid',
           year: YEAR_REPORT_TARGET_YEAR,
           now,
+          lang,
+          isOwner: () => isAdminUser(userId, context.session?.user?.email),
         })
       : await prepareCalendar(input, lang, now)
     if (!prepared) {
@@ -336,6 +345,16 @@ async function handler(req: NextRequest, context: ApiContext): Promise<Response>
     if (typeof prepared === 'function') {
       if (await keep(prepared())) return json({ reportId: rid, status: 'completed', charged: true })
       return json({ error: 'year_report_failed' }, 500)
+    }
+    // 4) 새 리포트를 AI 가 쓴다 — 언제나 저장할 것이 있다(검사한 글 또는 미리 만든 표 리포트).
+    if ('sheet' in prepared) {
+      return await streamYearly({
+        job: prepared,
+        reportId: rid,
+        startedAt: now.getTime(),
+        signal: req.signal,
+        keep,
+      })
     }
 
     const { cross, factsText, calendar, calendarText } = prepared
