@@ -406,6 +406,11 @@ for (const viewport of DESKTOPS) {
           const ul = document.querySelector('ul[class*="homeServiceDropList"]')
           return ul ? Math.round(ul.getBoundingClientRect().height) : 0
         })
+      // 배너가 차지하던 자리(카드 높이 + 아래 여백) — 카드 글이나 크기가 바뀌어도 맞게 화면에서 읽는다.
+      const room = await page.evaluate(() =>
+        parseFloat(document.documentElement.style.getPropertyValue('--bottom-overlay-h'))
+      )
+      expect(room).toBeGreaterThan(60)
       const ctaBefore = await top('button[class*="homeBirthCta"]')
       const exploreBefore = await top('button[class*="homeServiceMore"]')
       const composerBefore = await top('[data-bottom-composer]')
@@ -421,10 +426,11 @@ for (const viewport of DESKTOPS) {
           })
         )
         .toBeLessThan(24)
-      expect(await top('[data-bottom-composer]')).toBeGreaterThan(composerBefore + 100)
+      // 위의 24px 는 아직 끝나지 않은 전환이다 — 그만큼만 봐준다.
+      expect(await top('[data-bottom-composer]')).toBeGreaterThan(composerBefore + room - 24)
       expect(await top('button[class*="homeBirthCta"]')).toBe(ctaBefore)
       expect(await top('button[class*="homeServiceMore"]')).toBe(exploreBefore)
-      expect(await listHeight()).toBeGreaterThan(listBefore + 100)
+      expect(await listHeight()).toBeGreaterThan(listBefore + room - 24)
       await expectTappable(page, 'textarea')
       await expectTappable(page, SEND)
     })

@@ -1,6 +1,7 @@
 import React from 'react'
 import LoadingState from './LoadingState'
 import ErrorState from './ErrorState'
+import { NoSpread } from './NoSpread'
 import { SavedCardsSignInPanel } from './SavedCardsSignInPanel'
 import { DeckSelectStage, PickingStage, ResultsStage } from './stages'
 import type { GameState, ReadingResponse, InterpretationResult } from '../types'
@@ -67,6 +68,8 @@ export function PageContent(props: PageContentProps) {
       />
     )
   }
+
+  if (!spreadInfo && !drawError) return <NoSpread language={language} />
 
   if (gameState === 'error' || !spreadInfo) {
     const errorTitle =

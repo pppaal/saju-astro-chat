@@ -419,7 +419,7 @@ export default function RefundPage() {
   return (
     <PolicyDocument
       name="refund"
-      art="wheel"
+      art="coin"
       effectiveDate={EFFECTIVE_DATE}
       contactEmail={SUPPORT_EMAIL}
       sections={sections}

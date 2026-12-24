@@ -32,6 +32,21 @@ describe('content consistency guardrails', () => {
     expect(enMisc.pricing.guaranteeDesc.toLowerCase()).not.toContain('subscription')
   })
 
+  // src/app/api/me/refund-credit-pack/route.ts keeps the card fee, and the 2027 calendar costs credits.
+  it.each(['en', 'ko'])('promises no full refund and no free 2027 calendar (%s prices)', (lang) => {
+    const { pricing } = JSON.parse(readUtf8(`src/i18n/locales/${lang}/misc.json`)) as {
+      pricing: { guaranteeDesc: string; freeFeatureDesc: string; faqs: Record<string, string> }
+    }
+    expect(JSON.stringify(pricing)).not.toMatch(/fully refundable|full refund|전액/i)
+    for (const text of [pricing.guaranteeDesc, pricing.faqs.a5]) {
+      expect(text).toContain('3.5%')
+      expect(text).toContain('300')
+    }
+    for (const text of [pricing.freeFeatureDesc, pricing.faqs.a1]) {
+      expect(text).not.toMatch(/only for AI|Reports (are free|need no)|AI 채팅 답변에만|리포트는/i)
+    }
+  })
+
   it('keeps pricing FAQ/refund phrasing aligned in Korean copy', () => {
     const koMisc = JSON.parse(readUtf8('src/i18n/locales/ko/misc.json')) as {
       pricing: {
