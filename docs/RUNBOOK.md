@@ -38,9 +38,18 @@ npm run db:migrate    # apply pending migrations
 - How full it is: every night `/api/cron/reset-credits` puts `databaseSize` (the whole
   database and its five largest tables, in MB) into its answer and into the log line
   `[Cron] Database size:` (`src/lib/db/databaseSize.ts`).
-- `CalendarBuildCache` only stores results that the site can work out again. Emptying it
-  (`TRUNCATE TABLE "CalendarBuildCache";`) is always safe and frees its space at once;
-  deleting rows does not make a Postgres table smaller on disk.
+- `CalendarBuildCache` only stores results that the site can work out again. Emptying it loses
+  nothing and frees its space at once; deleting rows does not make a Postgres table smaller on
+  disk. Send this as one block. It also works while the database is read-only because it is
+  full, and it gives up after two seconds instead of making visitors wait:
+
+  ```sql
+  BEGIN;
+  SET TRANSACTION READ WRITE;
+  SET LOCAL lock_timeout = '2s';
+  TRUNCATE TABLE "CalendarBuildCache";
+  COMMIT;
+  ```
 
 ## AI Provider Issues
 
