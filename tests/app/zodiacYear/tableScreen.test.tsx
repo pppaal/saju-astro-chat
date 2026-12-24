@@ -193,6 +193,27 @@ describe('the friend', () => {
     )
   })
 
+  it('reads what the year holds for the others too, each on its own, but only after his own answer', async () => {
+    await open('ox-rabbit')
+    const lines = YEAR_LINES[2027]
+    expect(screen.queryByText(lines.rabbit.en)).toBeNull()
+    type('1989')
+    const others = within(screen.getByRole('region', { name: 'Also at this table' }))
+    expect(others.getAllByRole('term').map((one) => one.textContent)).toEqual(['Ox', 'Rabbit'])
+    expect(others.getAllByRole('definition').map((one) => one.textContent)).toEqual([
+      lines.ox.en,
+      lines.rabbit.en,
+    ])
+    expect(screen.getAllByText(lines.snake.en)).toHaveLength(1)
+  })
+
+  it('has nobody else to read about when both are the same animal', async () => {
+    await open('rabbit')
+    type('1999')
+    expect(headline()).toHaveTextContent('You’re the Rabbit.')
+    expect(screen.queryByRole('region', { name: 'Also at this table' })).toBeNull()
+  })
+
   it('can ask the next people at a table of his own, and only his animal goes along', async () => {
     const { unmount } = await open('ox-rabbit')
     type('1989')

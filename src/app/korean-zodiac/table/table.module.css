@@ -146,6 +146,23 @@
   margin-top: var(--site-gap-6);
 }
 
+/* ---------- Also at this table ---------- */
+
+.others {
+  display: grid;
+  gap: var(--site-gap-5);
+  max-width: var(--site-width-text);
+}
+
+.others dt {
+  color: var(--site-ink);
+  font: 500 var(--site-text-h3) / 1.2 var(--site-serif);
+}
+
+.others dd {
+  margin: var(--site-gap-2) 0 0;
+}
+
 /* ---------- Not you? ---------- */
 
 .notYou {

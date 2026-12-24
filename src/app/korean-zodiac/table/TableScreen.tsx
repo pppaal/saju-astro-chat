@@ -22,6 +22,7 @@ import {
 import type { YearAnimal } from '@/lib/zodiacYear/types'
 import { MoreSeats } from './MoreSeats'
 import { NotYou } from './NotYou'
+import { OthersHere } from './OthersHere'
 import { keepSeat, ownSeat, useOwnSeat } from './ownSeat'
 import { SendButton, SendMore, useSending } from './SendTable'
 import styles from './table.module.css'
@@ -206,6 +207,7 @@ export function TableScreen({
           <p className={styles.after}>
             <TextLink href={animalPath(own.me)}>{w.monthByMonth(own.me, year)}</TextLink>
           </p>
+          <OthersHere seats={seats} me={own.me} locale={locale} year={year} />
           <div className={styles.next}>{after}</div>
         </>
       )}

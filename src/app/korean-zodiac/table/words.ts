@@ -38,6 +38,8 @@ interface TableWords {
   copy: { own: string; back: string; link: string; done: string; byHand: string }
   /** For a guest: the next table is his own. */
   startOwn: string
+  /** Over the lines of the other animals. */
+  others: string
   addSomeone: string
   done: string
   satDown: (year: number, animal: YearAnimal) => string
@@ -105,6 +107,7 @@ export const TABLE: Record<SiteLocale, TableWords> = {
       byHand: 'Press and hold the link to copy it',
     },
     startOwn: 'Start your own table',
+    others: 'Also at this table',
     addSomeone: 'Add someone',
     done: 'Done',
     satDown: (year, animal) => `${year} is the ${ANIMAL_NAMES[animal].en}.`,
@@ -177,6 +180,7 @@ export const TABLE: Record<SiteLocale, TableWords> = {
       byHand: '링크를 길게 눌러 복사해 주세요',
     },
     startOwn: '내 자리 새로 시작하기',
+    others: '함께 앉은 띠',
     addSomeone: '한 사람 더 앉히기',
     done: '다 앉았어요',
     satDown: (year, animal) => `${year}년생은 ${ANIMAL_NAMES[animal].ko}예요.`,

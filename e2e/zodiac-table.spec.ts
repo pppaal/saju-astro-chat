@@ -50,6 +50,7 @@ test('she sends her table, he sits down at it and has an answer of his own', asy
   const answers = await sitDown(his, sent[0].url!, '1989')
   await expect(headline(his)).toHaveText('You’re the Snake.')
   await expect(his).toHaveURL(/\/korean-zodiac\/table\/rabbit-snake$/)
+  await expect(his.getByRole('region', { name: 'Also at this table' })).toContainText('the Rabbit')
   await his.getByRole('button', { name: 'Send it back' }).tap()
   await expect.poll(() => answers).toHaveLength(1)
   expect(answers[0].text).toBe('I’m the Snake. That makes 2 of the 12 zodiac animals.')
