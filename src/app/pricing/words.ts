@@ -26,7 +26,7 @@ export const PRICING_WORDS: Record<SiteLocale, PricingWords> = {
         {
           art: 'wheel',
           title: 'Same birthday, same chart',
-          text: 'The rules are fixed. The same birth details always give the same chart and the same dates.',
+          text: 'The rules are fixed. The same birth details, read in the same time zone, give the same chart and the same dates.',
         },
         {
           art: 'star',
@@ -56,7 +56,7 @@ export const PRICING_WORDS: Record<SiteLocale, PricingWords> = {
         {
           art: 'wheel',
           title: '생일이 같으면 차트도 같아요',
-          text: '규칙이 정해져 있어요. 출생 정보가 같으면 차트와 날짜도 늘 똑같이 나와요.',
+          text: '규칙이 정해져 있어요. 같은 출생 정보를 같은 시간대에서 보면 차트와 날짜도 똑같이 나와요.',
         },
         {
           art: 'star',

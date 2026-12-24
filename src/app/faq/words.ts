@@ -47,7 +47,7 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: 'How accurate is DestinyPal?',
           answer: [
-            'Our code works out your charts and the dates by fixed rules, so the same birth details always give the same result.',
+            'Our code works out your charts and the dates by fixed rules. The same birth details, read in the same time zone, give the same result.',
             'What that result means is another matter. Saju and astrology are old traditions, not science. Take a reading as something to think with, not as a fact about your future.',
           ],
         },
@@ -304,7 +304,7 @@ const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: 'DestinyPal은 얼마나 정확한가요?',
           answer: [
-            '코드가 정해진 규칙으로 차트와 날짜를 계산해요. 그래서 같은 출생 정보에는 언제나 같은 결과가 나와요.',
+            '코드가 정해진 규칙으로 차트와 날짜를 계산해요. 같은 출생 정보를 같은 시간대에서 보면 같은 결과가 나와요.',
             '그 결과가 무엇을 뜻하는지는 다른 문제예요. 사주와 점성술은 과학이 아니라 오래된 전통이에요. 미래에 대한 사실이 아니라 생각할 거리로 봐 주세요.',
           ],
         },
