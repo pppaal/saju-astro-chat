@@ -403,7 +403,7 @@ export const SERVICE_FAQS = {
     {
       question: 'How does AI Tarot reading work?',
       answer:
-        'Our AI Tarot system uses 78 traditional Rider-Waite cards with advanced interpretation rules. You select cards, and our AI provides detailed readings based on card positions, combinations, and your question.',
+        'Our AI Tarot system uses a full 78-card deck. You ask a question and draw your cards, and our AI provides a detailed reading based on card positions, combinations, and your question.',
     },
     {
       question: 'Is online Tarot as accurate as in-person?',
