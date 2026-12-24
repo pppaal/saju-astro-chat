@@ -18,6 +18,7 @@
  * 그때부터 CSS · 글꼴을 받는다. 브라우저에는 문이 없다: 링크를 누른 사람에게는 대기 화면이 바로 보인다.
  */
 import { createContext, use, useContext, useState, type ReactNode } from 'react'
+import { letPageOut } from './letPageOut'
 
 /** 첫 화면을 기다려 주는 가장 긴 시간. */
 const HOLD_MS = 250
@@ -31,7 +32,8 @@ interface Gate {
 function closedGate(): Gate {
   let open = () => {}
   const opened = new Promise<'ready' | 'late'>((resolve) => {
-    const late = setTimeout(() => resolve('late'), HOLD_MS)
+    // 남의 달을 계산하느라 막혔던 서버에서는 이 시계가 먼저 울린다 — 밀려 있던 그리기부터 마치게 한다.
+    const late = setTimeout(() => void letPageOut().then(() => resolve('late')), HOLD_MS)
     open = () => {
       clearTimeout(late)
       resolve('ready')

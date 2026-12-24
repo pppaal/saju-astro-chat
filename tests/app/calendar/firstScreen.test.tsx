@@ -186,6 +186,18 @@ describe('when the page has no first screen yet', () => {
     expect(v.html()).toContain(GREY)
   })
 
+  it('a server that was busy until the time ran out still sends the page alone', async () => {
+    let ready: (page: ReactNode) => void = () => {}
+    const v = visit(<Page page={new Promise((resolve) => (ready = resolve))} />)
+    await turns()
+    // 남의 달을 계산하느라 막혀 있다가 풀리면 밀린 시계가 먼저 울리고, 페이지는 바로 뒤에 준비된다.
+    vi.advanceTimersByTime(250)
+    ready([big, <FirstScreenReady key="ready" />])
+    await v.done
+    expect(v.html()).toContain('Your calendar')
+    expect(v.html().includes(GREY)).toBe(false)
+  })
+
   it('a page that fails does not hang', async () => {
     const failed = Promise.reject(new Error('page failed'))
     failed.catch(() => undefined)
