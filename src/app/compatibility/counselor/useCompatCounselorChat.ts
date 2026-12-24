@@ -10,6 +10,7 @@
 // 운명 상담사(useChatApi)와 단일 출처.
 
 import { useEffect, useRef, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { logger } from '@/lib/logger'
 import { apiFetch } from '@/lib/api'
 import { getErrorMessage as getCounselorErrorMessage } from '@/lib/counselor/errorMessage'
@@ -78,6 +79,8 @@ export interface UseCompatCounselorChatArgs {
    * 질문 → 정보 → (비로그인이면) '질문은 저장해 뒀어요 · 무료 가입'.
    */
   onNeedPair?: (text: string) => void
+  /** 로그인 여부를 아직 모른다 — 질문은 입력창에 그대로 있고, 페이지가 알게 되는 대로 다시 보낸다. */
+  onSignInUnknown?: () => void
 }
 
 export function useCompatCounselorChat(
@@ -100,9 +103,11 @@ export function useCompatCounselorChat(
     mountedRef,
     setError,
     onNeedPair,
+    onSignInUnknown,
   } = args
   const { showDepleted } = useCreditModal()
   const requireLogin = useRequireLogin()
+  const signInUnknown = useSession().status === 'loading'
 
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const lang = locale === 'ko' ? 'ko' : 'en'
@@ -128,6 +133,10 @@ export function useCompatCounselorChat(
       // 두 사람 정보가 먼저 — 없으면 로그인보다 앞서 입력 폼을 연다(질문은 페이지가 기억).
       if (persons.length < 2 && onNeedPair) {
         onNeedPair(text)
+        return false
+      }
+      if (signInUnknown && onSignInUnknown) {
+        onSignInUnknown()
         return false
       }
       // 두 사람이 다 있어야 아래에서 질문을 저장하므로, 그때만 '질문 저장됨' 맥락.

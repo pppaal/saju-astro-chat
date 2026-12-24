@@ -121,6 +121,7 @@ export default function CounselorPage() {
     birthTimeUnknown,
     city,
     gender,
+    genderUnknown,
     lang,
     initialQuestion,
     latitude,
@@ -128,6 +129,8 @@ export default function CounselorPage() {
     birthCityUnknown,
     timeZone,
   } = parsedParams
+  /** 들은 성별만. 모르면 ''. */
+  const saidGender = genderUnknown ? '' : gender
   const w = CHAT_WORDS[lang]
   const showActionFailure = useActionFailure(lang)
 
@@ -233,14 +236,14 @@ export default function CounselorPage() {
       // 다른 사람을 보던 중이면 그 사람 정보가 본인 정보를 덮어쓰지 않게 한다.
       own:
         mine?.birthDate === birthDate &&
-        normGender(mine.gender) === gender &&
+        normGender(mine.gender) === saidGender &&
         (mine.name ?? '') === (name ?? ''),
       start: {
         name,
         birthDate,
         birthTime,
         birthTimeUnknown,
-        gender,
+        gender: saidGender,
         city,
         // 도시를 고르지 않았으면 좌표는 시간대에서 온 대체값이다 — 방문자가 말한 적이 없다.
         ...(birthCityUnknown ? {} : { latitude, longitude, timeZone }),
@@ -366,7 +369,7 @@ export default function CounselorPage() {
                       time: birthTime,
                       timeUnknown: birthTimeUnknown,
                       city,
-                      sex: gender,
+                      sex: saidGender,
                     },
                   ]
                 : []

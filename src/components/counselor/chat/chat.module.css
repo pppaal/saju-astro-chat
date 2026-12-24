@@ -115,6 +115,16 @@ html:has(.screen) {
   white-space: nowrap;
 }
 
+/* Letters set much larger than usual on a phone: the birthday would be cut off, so it takes two. */
+@media (max-width: 19em) {
+  .aboutPlace .line > span {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
 .credits {
   display: inline-flex;
   flex: none;

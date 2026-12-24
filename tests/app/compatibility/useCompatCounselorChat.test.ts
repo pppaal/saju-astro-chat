@@ -11,6 +11,7 @@
 
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
+import { useSession } from 'next-auth/react'
 import type { ChatMessage, PersonData } from '@/app/compatibility/counselor/types'
 
 // --- mock: 공용 오케스트레이터 -----------------------------------------------
@@ -206,6 +207,16 @@ describe('beforeSend (login gate)', () => {
     expect(config.beforeSend('Where do we clash?')).toBe(false)
     expect(onNeedPair).toHaveBeenCalledWith('Where do we clash?')
     // 로그인 모달·드래프트는 두 사람이 정해진 뒤 이어 보낼 때.
+    expect(mockRequireLogin).not.toHaveBeenCalled()
+    expect(mockSavePendingChat).not.toHaveBeenCalled()
+  })
+
+  it('while nobody knows yet who is signed in: tells the page, and no window opens', () => {
+    vi.mocked(useSession).mockReturnValueOnce({ data: null, status: 'loading', update: vi.fn() })
+    const onSignInUnknown = vi.fn()
+    const { config } = setup({ onSignInUnknown })
+    expect(config.beforeSend('Where do we clash?')).toBe(false)
+    expect(onSignInUnknown).toHaveBeenCalledTimes(1)
     expect(mockRequireLogin).not.toHaveBeenCalled()
     expect(mockSavePendingChat).not.toHaveBeenCalled()
   })

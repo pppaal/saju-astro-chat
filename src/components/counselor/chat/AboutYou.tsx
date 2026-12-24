@@ -41,15 +41,17 @@ export interface AboutYouProps {
   /** The line under the title may be put away; the menu still opens the sheet. */
   hidden: boolean
   onHide: (hidden: boolean) => void
+  /** The start of the chat has the same button to add somebody: the line does not say it again. */
+  askedBelow?: boolean
 }
 
 /** The line under the title, "Maya, born Mar 4, 1991", and the sheet behind it. */
 export function AboutYou(props: AboutYouProps) {
-  const { kind, locale, people, open, onOpen, onClose, onCorrect, hidden } = props
+  const { kind, locale, people, open, onOpen, onClose, onCorrect, hidden, askedBelow } = props
   const known = isKnown(people)
   return (
     <>
-      {!hidden && (
+      {!hidden && (known || !askedBelow) && (
         <ChatButton
           look="line"
           aria-haspopup="dialog"

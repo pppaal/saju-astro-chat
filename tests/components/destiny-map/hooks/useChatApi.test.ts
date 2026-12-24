@@ -111,6 +111,11 @@ afterEach(() => {
 })
 
 describe('useChatApi', () => {
+  it('trying again starts from the conversation without the cut answer and its question', () => {
+    renderHook(() => useChatApi(makeOptions()))
+    expect(capturedConfig.retryUsesHistoryOverride).toBe(true)
+  })
+
   describe('return surface mapping', () => {
     it('maps the shared hook outputs onto its own return shape', () => {
       const { result } = renderHook(() => useChatApi(makeOptions()))

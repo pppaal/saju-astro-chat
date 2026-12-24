@@ -171,8 +171,15 @@ describe('AboutYou', () => {
     expect(screen.getByRole('button', { name: 'Add the two of you' })).toBeTruthy()
   })
 
+  it('leaves that to the button in the start of the chat when there is one', () => {
+    const { rerender, ...props } = about({ people: [], kind: 'compat', askedBelow: true })
+    expect(screen.queryByRole('button', { name: 'Add the two of you' })).toBeNull()
+    rerender(<AboutYou {...props} people={[MAYA, RILEY]} />)
+    expect(screen.getByRole('button', { name: 'Maya and Riley' })).toBeTruthy()
+  })
+
   it('shows all that is known, and what is not', () => {
-    about({ open: true, people: [{ ...MAYA, city: '' }] })
+    about({ open: true, people: [{ ...MAYA, city: '', sex: '' }] })
     const sheet = screen.getByRole('dialog', { name: 'What we know about you' })
     const facts = within(sheet)
       .getAllByRole('term')
@@ -182,7 +189,7 @@ describe('AboutYou', () => {
       ['Birth date', 'Mar 4, 1991'],
       ['Birth time', '2:35 PM'],
       ['City of birth', 'Not given'],
-      ['Gender', 'Female'],
+      ['Gender', 'Not given'],
     ])
   })
 
@@ -193,7 +200,7 @@ describe('AboutYou', () => {
     expect(onCorrect).toHaveBeenCalledTimes(1)
     fireEvent.click(sheet.getByRole('button', { name: 'Ask about someone else' }))
     expect(onSomeoneElse).toHaveBeenCalledTimes(1)
-    fireEvent.click(sheet.getByRole('button', { name: 'Hide this from the top' }))
+    fireEvent.click(sheet.getByRole('button', { name: 'Hide the line under the title' }))
     expect(onHide).toHaveBeenCalledWith(true)
     expect(onClose).toHaveBeenCalledTimes(3)
   })
@@ -201,7 +208,7 @@ describe('AboutYou', () => {
   it('stays reachable from the menu while its line is put away', () => {
     const { onHide } = about({ hidden: true, open: true })
     expect(screen.queryByRole('button', { name: /born Mar/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Show this at the top' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show the line under the title' }))
     expect(onHide).toHaveBeenCalledWith(false)
   })
 

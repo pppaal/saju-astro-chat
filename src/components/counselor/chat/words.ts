@@ -101,8 +101,8 @@ const EN = {
   correct: 'Correct this',
   someoneElse: { destiny: 'Ask about someone else', compat: 'Pick someone else' },
   recentPairs: 'Your other pairs',
-  hideLine: 'Hide this from the top',
-  showLine: 'Show this at the top',
+  hideLine: 'Hide the line under the title',
+  showLine: 'Show the line under the title',
 
   // The forms
   yourBirth: 'Your birth details',
@@ -258,8 +258,8 @@ const KO: Words = {
   correct: '고치기',
   someoneElse: { destiny: '다른 사람에 대해 묻기', compat: '다른 사람으로 보기' },
   recentPairs: '최근에 본 관계',
-  hideLine: '맨 위에서 숨기기',
-  showLine: '맨 위에 보이기',
+  hideLine: '제목 아래 줄 숨기기',
+  showLine: '제목 아래 줄 보이기',
 
   yourBirth: '내 출생 정보',
   yourBirthText: '생일을 보고 답해 드려요. 한 번만 알려 주시면 돼요.',

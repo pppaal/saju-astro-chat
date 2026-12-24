@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   setMessages: vi.fn(),
   setError: null as null | ((text: string | null) => void),
   onNeedPair: null as null | ((text: string) => void),
+  onSignInUnknown: null as null | (() => void),
   apiFetch: vi.fn(),
   toast: vi.fn(),
   resetChat: vi.fn(),
@@ -82,9 +83,11 @@ vi.mock('@/lib/chat/pendingChat', () => ({ loadPendingChat: () => null }))
 vi.mock('@/app/compatibility/counselor/useCompatCounselorChat', () => ({
   useCompatCounselorChat: (args: {
     onNeedPair?: (t: string) => void
+    onSignInUnknown?: () => void
     setError: (t: string | null) => void
   }) => {
     h.onNeedPair = args.onNeedPair ?? null
+    h.onSignInUnknown = args.onSignInUnknown ?? null
     h.setError = args.setError
     return stable.chat
   },
@@ -98,16 +101,21 @@ vi.mock('@/components/counselor/chat/ChatMenu', () => ({
     open,
     active,
     onNewChat,
+    onDeleteActive,
     onError,
   }: {
     open: boolean
     active?: { id: string; title?: string | null } | null
     onNewChat: () => void
+    onDeleteActive: () => void
     onError: (error: { kind: 'rename' | 'delete'; status?: number }) => void
   }) => (
     <div data-testid="menu" data-open={open} data-active={active?.id ?? ''}>
       <button type="button" onClick={onNewChat}>
         new-chat
+      </button>
+      <button type="button" onClick={onDeleteActive}>
+        delete-chat
       </button>
       <button type="button" onClick={() => onError({ kind: 'delete', status: 401 })}>
         fail-to-delete
@@ -165,6 +173,7 @@ vi.mock('@/components/counselor/chat/PairWindow', () => ({
 
 import CompatibilityCounselorPage from '@/app/compatibility/counselor/page'
 
+const two = () => new URLSearchParams(`persons=${encodeURIComponent(JSON.stringify([ALEX, SAM]))}`)
 const box = () => screen.findByRole('textbox', { name: 'Ask your question' })
 const thread = () => screen.getByRole('log', { name: 'Chat messages' })
 const addTwo = () => within(thread()).getByRole('button', { name: 'Add the two of you' })
@@ -238,6 +247,25 @@ describe('compatibility counselor — guests see the page before any form or sig
     expect(screen.queryByTestId('pair-window')).not.toBeInTheDocument()
   })
 
+  it.each(['authenticated', 'unauthenticated'] as const)(
+    'Send before the sign-in status is known: the question goes out once it is (%s)',
+    async (known) => {
+      h.auth = 'loading'
+      stable.searchParams = two()
+      stable.chat = { ...stable.chat, input: 'Where do we clash?' }
+      const { rerender } = render(<CompatibilityCounselorPage />)
+      await screen.findByRole('button', { name: 'Alex and Sam' })
+      act(() => h.onSignInUnknown?.())
+      expect(screen.getByRole('button', { name: 'Writing' })).toBeInTheDocument()
+      expect(h.sendMessage).not.toHaveBeenCalled()
+
+      h.auth = known
+      rerender(<CompatibilityCounselorPage />)
+      await waitFor(() => expect(h.sendMessage).toHaveBeenCalledTimes(1))
+      expect(screen.getByRole('button', { name: 'Send' })).toBeInTheDocument()
+    }
+  )
+
   it('guest send without a pair: the form first, then the held question is sent once', async () => {
     render(<CompatibilityCounselorPage />)
     await screen.findByTestId('counselor-guest-intro')
@@ -279,8 +307,6 @@ describe('compatibility counselor — guests see the page before any form or sig
     }
   })
 })
-
-const two = () => new URLSearchParams(`persons=${encodeURIComponent(JSON.stringify([ALEX, SAM]))}`)
 
 describe('compatibility counselor — the two people of the chat', () => {
   it('are named under the title, and one tap shows what we know about them', async () => {
@@ -375,6 +401,26 @@ describe('compatibility counselor — earlier chats', () => {
     expect(screen.queryByText('Opening your chat')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Moving in together')
     expect(screen.getByTestId('menu').dataset.active).toBe('s2')
+  })
+
+  it('a deleted one leaves the address too, and the two people stay', async () => {
+    h.auth = 'authenticated'
+    const deleted = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'))
+    h.apiFetch.mockResolvedValue(session('s2'))
+    stable.searchParams = new URLSearchParams('session=s2')
+    render(<CompatibilityCounselorPage />)
+    await screen.findByRole('button', { name: 'Alex and Sam' })
+    press('delete-chat')
+    const ask = within(await screen.findByRole('dialog'))
+    fireEvent.click(ask.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(h.replace).toHaveBeenCalledTimes(1))
+    expect(deleted.mock.calls.filter(([, init]) => init?.method === 'DELETE')).toHaveLength(1)
+    deleted.mockRestore()
+    const [path, query] = String(h.replace.mock.calls[0][0]).split('?')
+    expect(path).toBe('/compatibility/counselor')
+    const left = new URLSearchParams(query)
+    expect([...left.keys()]).toEqual(['persons'])
+    expect(JSON.parse(left.get('persons') ?? '')).toMatchObject([{ name: 'Alex' }, { name: 'Sam' }])
   })
 
   it('one that cannot be opened leaves everything as it is, and says so', async () => {

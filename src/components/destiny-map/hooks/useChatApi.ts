@@ -613,7 +613,9 @@ export function useChatApi({
       setNotice(null)
     },
     isRecoverableLastMessage: (last) => last.role === 'assistant' && !!last.incomplete,
-    retryUsesHistoryOverride: false,
+    // 다시 물을 때 잘린 답과 그 질문을 뺀 대화를 그대로 넘긴다 — 아니면 화면이 아직 새로 그려지기
+    // 전의 대화 끝에 같은 질문이 한 번 더 붙는다.
+    retryUsesHistoryOverride: true,
     // 게스트 진행 채팅 드래프트 — 서버 세션(chatSessionId)이 생기면 서버가
     // 정본이므로 정리. user/assistant 메시지만 저장 (system 제외).
     draft: {

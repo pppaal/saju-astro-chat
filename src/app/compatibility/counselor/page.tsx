@@ -115,6 +115,8 @@ function CompatibilityCounselorContent() {
   // 방문자는 무엇을 하는 곳인지(안내·예시) 먼저 보고 질문을 쓴 뒤, 보낼 때 두 사람 정보 →
   // 가입 순으로 묻는다(FX-02: 진입 즉시 창 + 로그인 모달이 겹쳐 떴다).
   const [pairPromptPending, setPairPromptPending] = useState(false)
+  // 로그인 여부를 아직 모를 때 누른 '보내기' — 버튼은 '답변 중'이 되고, 알게 되는 대로 보낸다.
+  const [sendWhenKnown, setSendWhenKnown] = useState(false)
   // 두 사람 정보가 없어 막힌 질문 — 두 사람이 정해지면 이어 보낸다.
   const pendingPairQuestionRef = useRef('')
   const [error, setError] = useState<string | null>(null)
@@ -196,6 +198,7 @@ function CompatibilityCounselorContent() {
       pendingPairQuestionRef.current = text
       setPairWindow({})
     },
+    onSignInUnknown: useCallback(() => setSendWhenKnown(true), []),
   })
 
   // ?draft= — 입력창에만 채우고 자동 전송하지 않는다(운명 상담사와 같은 규칙). 인스타 등 인앱
@@ -557,6 +560,13 @@ function CompatibilityCounselorContent() {
     void sendMessage(text)
   }, [persons, sendMessage])
 
+  // 로그인 여부가 정해졌다 — 기다리던 질문(입력창에 그대로 있다)을 보낸다. 비로그인이면 가입 안내로.
+  useEffect(() => {
+    if (!sendWhenKnown || authStatus === 'loading') return
+    setSendWhenKnown(false)
+    void sendMessage()
+  }, [sendWhenKnown, authStatus, sendMessage])
+
   // 차트 데이터 보강 — resume(?session=) 세션은 meta 스냅샷에만 의존한다.
   // 차트 저장 이전에 만들어진 세션이면 person*Saju/Astro 가 비어 차트 버튼이
   // 영구 비활성된다. persons 는 있는데 데이터가 없으면 여기서 지연 로드.
@@ -591,7 +601,11 @@ function CompatibilityCounselorContent() {
       setChatSessionId(undefined)
       setChatTitle(null)
       resetClarifier()
-    }, [setMessages, resetClarifier]),
+      // 지운 채팅의 주소(?session=)를 남기면 새로고침 때 '채팅을 열지 못했어요'가 뜬다.
+      if (searchParams?.has('session')) {
+        router.replace(persons.length >= 2 ? pathFor(persons) : PLACE)
+      }
+    }, [setMessages, resetClarifier, searchParams, router, persons]),
     onError: showActionFailure,
   })
 
@@ -715,6 +729,7 @@ function CompatibilityCounselorContent() {
             }))}
             hidden={aboutHidden}
             onHide={hideAbout}
+            askedBelow={messages.length === 0}
           />
         )
       }
@@ -768,7 +783,7 @@ function CompatibilityCounselorContent() {
             value={input}
             onChange={setInput}
             onSend={() => sendMessage()}
-            busy={isLoading}
+            busy={isLoading || sendWhenKnown}
             sources={sources}
             onSources={setSources}
             file={{
