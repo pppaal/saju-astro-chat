@@ -1,9 +1,8 @@
 // Who founded DestinyPal, as people, search engines and AI answers should see it.
 //
-// Nobody is named yet. While `name` is empty no page shows anything, and nothing is added to the page data.
-//
-// To switch it on, fill in `entry` below. This is the only place. Write only what is true and what everybody
-// may read: the sentence stands on the home page and on /about, and others copy it from there.
+// `entry` below is the only place. The name is the one the terms and the privacy page already give for the
+// operator. Write only what is true and what everybody may read: it stands on the home page and on /about, and
+// others copy it from there. While `name` is empty no page shows anything, and nothing is added to the page data.
 
 export interface Founder {
   /** The name, exactly as it should be shown. Empty means off. */
@@ -19,7 +18,7 @@ export interface Founder {
 }
 
 const entry: Founder = {
-  name: '',
+  name: 'Paul Rhee',
   line: { en: '', ko: '' },
   links: [],
   writesArticles: false,
