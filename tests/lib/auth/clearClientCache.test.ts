@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import {
   clearClientCache,
   clearClientCacheAndSignOut,
+  forgetOnThisDevice,
+  PERSONAL_KEYS,
 } from '@/lib/auth/clearClientCache'
 
 // Regression: shared-device sign-out used to leave the service-worker
@@ -76,10 +78,7 @@ describe('clearClientCache', () => {
   it('does not throw if an individual cache.delete rejects', async () => {
     const fake = installFakeCaches({
       keys: vi.fn().mockResolvedValue(['a', 'b']),
-      delete: vi
-        .fn()
-        .mockResolvedValueOnce(true)
-        .mockRejectedValueOnce(new Error('boom')),
+      delete: vi.fn().mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('boom')),
     })
 
     const result = await clearClientCache()
@@ -152,5 +151,53 @@ describe('clearClientCacheAndSignOut', () => {
     await clearClientCacheAndSignOut(signOutFn)
 
     expect(signOutFn).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('forgetOnThisDevice', () => {
+  afterEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+  })
+
+  it('removes every record of one person and leaves the choices of the device', () => {
+    const ofTheDevice = ['destinypal-consent', 'locale', 'pwa-install-dismissed']
+    for (const key of [...PERSONAL_KEYS, ...ofTheDevice]) localStorage.setItem(key, 'x')
+    sessionStorage.setItem('destinyChartData_abc', 'x')
+    sessionStorage.setItem('tarot:interp:1', 'x')
+    sessionStorage.setItem('home', 'x')
+    forgetOnThisDevice()
+    expect(Object.keys(localStorage).sort()).toEqual([...ofTheDevice].sort())
+    expect(Object.keys(sessionStorage)).toEqual(['home'])
+  })
+
+  it('can keep the readings that have no other copy', () => {
+    for (const key of PERSONAL_KEYS) localStorage.setItem(key, 'x')
+    forgetOnThisDevice({ keepReadings: true })
+    expect(Object.keys(localStorage)).toEqual(['tarot_saved_readings'])
+  })
+})
+
+describe('signing out with a tarot reading that is only on this device', () => {
+  const reading = JSON.stringify([{ id: 'local-1' }])
+  afterEach(() => {
+    vi.doUnmock('@/app/tarot/history/historyClientUtils')
+    localStorage.clear()
+  })
+
+  it.each([
+    ['moved to the account: gone here', { migrated: 1, failed: 0 }, null],
+    ['not moved: it stays, because there is no other copy', { migrated: 0, failed: 1 }, reading],
+  ])('%s', async (_label, result, left) => {
+    vi.doMock('@/app/tarot/history/historyClientUtils', () => ({
+      migrateLocalReadingsToServer: async () => result,
+    }))
+    localStorage.setItem('tarot_saved_readings', reading)
+    localStorage.setItem('destinypal:birthInfo:v1', '{}')
+    const signOutFn = vi.fn()
+    await clearClientCacheAndSignOut(signOutFn)
+    expect(signOutFn).toHaveBeenCalledTimes(1)
+    expect(localStorage.getItem('tarot_saved_readings')).toBe(left)
+    expect(localStorage.getItem('destinypal:birthInfo:v1')).toBeNull()
   })
 })
