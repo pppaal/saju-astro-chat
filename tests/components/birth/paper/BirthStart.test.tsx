@@ -1,5 +1,6 @@
 /** The start page of a reading: who sees the form, who goes straight on, and what is kept where. */
 import {
+  act,
   cleanup,
   configure,
   fireEvent,
@@ -216,12 +217,21 @@ describe('correcting a birthday', () => {
     edit(buildReportBirthQuery({ ...NOAH, name: 'Emma', birthDate: '1988-11-22' }, 'en'))
     expect(field('Year')).toHaveValue('1988')
     expect(screen.queryByText(/We keep your birthday/)).toBeNull()
+    expect(screen.getByText(/won’t be saved as your own/)).toBeVisible()
     fill('Day', '23')
     send()
     await waitFor(() => expect(nav.replace).toHaveBeenCalled())
     expect(nav.replace.mock.calls[0][0]).toContain('date=1988-11-23')
     expect(getStoredBirthInfo()?.birthDate).toBe('1990-05-15')
     expect(sent('PATCH')).toEqual([])
+  })
+
+  it('keeps nothing of a guest who corrects a link: it may be a friend’s', async () => {
+    edit(buildReportBirthQuery({ ...NOAH, name: 'Emma', birthDate: '1988-11-22' }, 'en'))
+    fill('Day', '23')
+    send()
+    await waitFor(() => expect(nav.replace).toHaveBeenCalled())
+    expect(getStoredBirthInfo()).toBeNull()
   })
 
   it('shows the own birthday when the address holds none', () => {
@@ -278,10 +288,110 @@ describe('somebody signed in', () => {
     expect(emma.getAttribute('href')).toContain('date=1988-11-22')
   })
 
-  it('keeps the birthday with the account as well', async () => {
+  /** The account answers when the test says so. */
+  const slowAccount = () => {
+    let arrive = () => {}
+    const wait = new Promise<void>((done) => (arrive = done))
+    const answer = vi.mocked(fetch).getMockImplementation() as typeof fetch
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if ((init?.method ?? 'GET') === 'GET' && String(url).includes('/api/me/')) await wait
+      return answer(url, init)
+    })
+    return () => act(async () => arrive())
+  }
+  const EMMA = buildReportBirthQuery(
+    { ...NOAH, name: 'Emma', birthDate: '1988-11-22', gender: 'female' },
+    'en'
+  )
+  const correct = (query: string) => {
     session.status = 'authenticated'
+    nav.address = editHref(PAGE, query).split('?')[1]
+    return render(page('en', true))
+  }
+  const opened = () => waitFor(() => expect(nav.replace).toHaveBeenCalled())
+
+  // Nothing is kept on this device, so only the account can tell whose birthday the address holds.
+  it('corrects a friend’s reading before the account has answered, and keeps the own birthday', async () => {
+    answers = SAVED
+    const arrive = slowAccount()
+    correct(EMMA)
+    fill('Day', '23')
+    await arrive()
+    expect(field('Year')).toHaveValue('1988')
+    send()
+    await opened()
+    expect(nav.replace.mock.calls[0][0]).toContain('date=1988-11-23')
+    expect(sent('PATCH')).toEqual([])
+    expect(getStoredBirthInfo()).toBeNull()
+  })
+
+  it('still finds the friend’s birthday in the form when the account answers at once', async () => {
+    answers = SAVED
+    correct(EMMA)
+    await screen.findByText(/somebody you saved/)
+    expect(field('Year')).toHaveValue('1988')
+    expect(field('Name')).toHaveValue('Emma')
+    expect(screen.getByText(/won’t be saved as your own/)).toBeVisible()
+  })
+
+  it('keeps the own birthday when the account doesn’t know the gender', async () => {
+    answers = {
+      ...SAVED,
+      '/api/me/profile': { user: { ...SAVED['/api/me/profile'].user, gender: null } },
+    }
+    correct(EMMA)
+    await screen.findByText(/somebody you saved/)
+    send()
+    await opened()
+    expect(sent('PATCH')).toEqual([])
+    expect(getStoredBirthInfo()).toBeNull()
+  })
+
+  it('knows the own birthday by the account and keeps the correction in both places', async () => {
+    answers = SAVED
+    correct(OPENED)
+    expect(await screen.findByText(/on this device and in your profile/)).toBeVisible()
+    fill('Day', '16')
+    send()
+    await opened()
+    expect(sent('PATCH')).toMatchObject([['/api/me/profile', { birthDate: '1990-05-16' }]])
+    expect(getStoredBirthInfo()?.birthDate).toBe('1990-05-16')
+  })
+
+  it('writes nothing over a birthday of the account that never stood in the form', async () => {
+    session.status = 'authenticated'
+    answers = SAVED
+    const arrive = slowAccount()
     render(page())
-    expect(screen.getByText(/on this device and in your profile/)).toBeVisible()
+    fillIn()
+    await arrive()
+    expect(field('Year')).toHaveValue('1992')
+    send()
+    await opened()
+    expect(sent('PATCH')).toEqual([])
+  })
+
+  it('finds what the account knows even without a gender, and asks for that', async () => {
+    session.status = 'authenticated'
+    answers = {
+      '/api/me/profile': { user: { ...SAVED['/api/me/profile'].user, gender: null } },
+    }
+    render(page())
+    await waitFor(() => expect(field('Year')).toHaveValue('1990'))
+    expect(field('Gender')).toHaveValue('')
+    fill('Gender', 'male')
+    send()
+    await opened()
+    expect(sent('PATCH')).toMatchObject([
+      ['/api/me/profile', { birthDate: '1990-05-15', gender: 'male', tzId: 'America/New_York' }],
+    ])
+  })
+
+  it('keeps the birthday with an account that has none', async () => {
+    session.status = 'authenticated'
+    answers = { '/api/me/profile': { user: { name: 'Mia' } } }
+    render(page())
+    expect(await screen.findByText(/on this device and in your profile/)).toBeVisible()
     fillIn()
     fireEvent.click(field('I don’t know the time'))
     send()
