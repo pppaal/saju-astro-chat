@@ -85,8 +85,8 @@ describe('ties, void times and thresholds', () => {
     expect(p.hardest.length).toBeGreaterThan(1)
     expect(new Set(p.hardest.map((c) => c.c.all)).size).toBe(1)
     const en = formatPickedTimes(twin, TODAY, TZ, 'en')
-    expect(en.match(/the hardest ten years \(tied\)/g)).toHaveLength(p.hardest.length)
-    expect(formatPickedTimes(twin, TODAY, TZ, 'ko')).toContain('가장 힘든 10년(동점)')
+    expect(en.match(/ten years to take with care \(tied\)/g)).toHaveLength(p.hardest.length)
+    expect(formatPickedTimes(twin, TODAY, TZ, 'ko')).toContain('조심해서 갈 10년(동점)')
   })
 
   it('love months: a better month next to the best one is never passed over in silence', async () => {
@@ -149,7 +149,7 @@ describe('ties, void times and thresholds', () => {
     expect(p.goodYears.clear).toBe(false)
     expect(p.hardYears.clear).toBe(false)
     const years = pickedParts(formatPickedTimes(flat, TODAY, TZ, 'en')).get('Year by year')!
-    expect(years.join('\n')).not.toMatch(/a good year|the best year|a hard year|the hardest year/)
+    expect(years.join('\n')).not.toMatch(/a good year|the best year|a year to take with care/)
   })
 
   it('an element that neither helps nor burdens is not read as bad luck', async () => {
@@ -161,7 +161,7 @@ describe('ties, void times and thresholds', () => {
     const rows = pickedParts(formatPickedTimes(map, TODAY, TZ, 'en')).get('Ten years at a time')!
     for (const pillar of ['戊申', '己酉']) {
       const row = rows.find((r) => r.includes(`[${pillar}`))!
-      expect(row).toContain('in between: ')
+      expect(row).toContain('leaning neither way: ')
       expect(row).toContain('a good time to put money aside')
       expect(row).not.toContain('money worries')
     }
@@ -205,8 +205,10 @@ describe('ties, void times and thresholds', () => {
   it('the hardest of all is named even when it is over, with the hardest still ahead', async () => {
     const map = await mapOf({}, new Date('2045-05-01T12:00:00Z'))
     const text = formatPickedTimes(map, '2045-05-01', TZ, 'en')
-    expect(text).toMatch(/from age 32 .*past, the hardest ten years/)
-    expect(text).toMatch(/hardest of those still ahead|least easy of those still ahead/)
+    expect(text).toMatch(/from age 32 .*past, ten years to take with care/)
+    expect(text).toMatch(
+      /of those still ahead, (?:the one to take with care|a little more care needed than in the others)/
+    )
   })
 })
 
@@ -330,13 +332,13 @@ describe('days of a month', () => {
       '- best day 2027-01-09 (Sat): meet people',
       '- next good day 2027-01-12 (Tue): ask for help',
       '- next good day 2027-01-28 (Thu): plan a trip',
-      '- next hard day 2027-01-02 (Sat): rest early',
-      '- hardest day 2027-01-23 (Sat): the line of every good day',
+      '- also a day to take with care 2027-01-02 (Sat): rest early',
+      '- day to take with care 2027-01-23 (Sat): the line of every good day',
     ])
     const ko = formatPickedDays({ ym: '2027-01', days: DAYS }, '2026-12-26', 'ko')
     expect(ko).toMatch(/^## 계산이 고른 때: 2027-01의 날 \(이 사이트의 달력 페이지/)
     expect(ko).toContain('- 가장 좋은 날 2027-01-09 (토)')
-    expect(ko).toContain('- 가장 힘든 날 2027-01-23 (토)')
+    expect(ko).toContain('- 조심할 날 2027-01-23 (토)')
     expect(poeticHit(ko, 'ko')).toBeNull()
     expect(poeticHit(text, 'en')).toBeNull()
   })
@@ -360,11 +362,11 @@ describe('days of a month', () => {
       '- best day 2027-01-04 (Mon, tied with 2027-01-09)',
       '- best day 2027-01-09 (Sat, tied with 2027-01-04)',
       '- next good day 2027-01-12 (Tue, tied with 2027-01-20)',
-      '- hardest day 2027-01-23 (Sat, 3 more days score the same)',
-      '- hardest day 2027-01-26 (Tue, 3 more days score the same)',
+      '- day to take with care 2027-01-23 (Sat, 3 more days score the same)',
+      '- day to take with care 2027-01-26 (Tue, 3 more days score the same)',
     ])
     expect(rows('ko')[1]).toBe('- 가장 좋은 날 2027-01-09 (토, 2027-01-04도 같은 점수)')
-    expect(rows('ko')[3]).toBe('- 가장 힘든 날 2027-01-23 (토, 같은 점수가 3일 더 있음)')
+    expect(rows('ko')[3]).toBe('- 조심할 날 2027-01-23 (토, 같은 점수가 3일 더 있음)')
   })
 
   it('a good day gets its own reason and something to do, not advice for a quarrel', () => {
@@ -387,7 +389,7 @@ describe('days of a month', () => {
     expect(text.split('\n').slice(1)).toEqual([
       "- best day 2027-01-22 (Fri): Drive comes easily, and friendly competition tends to help. One use: Building on what's already working",
       '- next good day 2027-01-25 (Mon): Ideas and projects tend to go well. One use: Stepping away for a moment when things heat up',
-      '- hardest day 2027-01-27 (Wed): Feelings with people close to you can rub. One use: Stepping away for a moment when things heat up',
+      '- day to take with care 2027-01-27 (Wed): Feelings with people close to you can rub. One use: Stepping away for a moment when things heat up',
     ])
     expect(poeticHit(text, 'en')).toBeNull()
   })

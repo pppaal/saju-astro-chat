@@ -21,6 +21,7 @@ import { getUserDisplayName } from '@/lib/user/displayName'
 
 const mockGetServerSession = vi.fn()
 const mockEnsureCounselorContext = vi.fn()
+const mockBuildCounselorYearGlance = vi.fn()
 const mockBuildCounselorYearDetail = vi.fn()
 const mockBuildCounselorMonthDays = vi.fn()
 const mockBuildCounselorPickedDays = vi.fn()
@@ -44,6 +45,7 @@ vi.mock('@/lib/rateLimit', () => ({
 }))
 vi.mock('@/lib/destiny/counselorContextCache', () => ({
   ensureCounselorContext: (...args: any[]) => mockEnsureCounselorContext(...args),
+  buildCounselorYearGlance: (...args: any[]) => mockBuildCounselorYearGlance(...args),
   buildCounselorYearDetail: (...args: any[]) => mockBuildCounselorYearDetail(...args),
   buildCounselorMonthDays: (...args: any[]) => mockBuildCounselorMonthDays(...args),
   buildCounselorPickedDays: (...args: any[]) => mockBuildCounselorPickedDays(...args),
@@ -626,6 +628,7 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
       stableContext: ASTRO_STABLE,
       dailyContext: ASTRO_DAILY,
     })
+    mockBuildCounselorYearGlance.mockResolvedValue('')
     mockBuildCounselorYearDetail.mockReturnValue('')
     mockBuildCounselorMonthDays.mockResolvedValue('')
     mockBuildCounselorPickedDays.mockResolvedValue('')
@@ -715,6 +718,33 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
   it('year detail: nothing appended when the builder returns nothing', async () => {
     const arg = await send({ sources: { saju: true, astro: true } })
     expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)
+  })
+
+  // 한 해나 달들을 통째로 물으면 달마다 한 줄이 맨 앞에 — 이어지는 질문에도 같은 자리.
+  it('year at a glance: first of the turn tables, also in a follow-up', async () => {
+    const GLANCE =
+      '## PICKED BY THE CALCULATION: THE YEAR AT A GLANCE (2031)\n- 2031-01-05~2031-02-03: overall good'
+    mockBuildCounselorYearGlance.mockResolvedValue(GLANCE)
+    mockBuildCounselorYearDetail.mockReturnValue('## YEAR DETAIL 2031 (months)\n2031-02-04 row')
+    const arg = await send({
+      sources: { saju: true, astro: true },
+      messages: [
+        { role: 'user', content: 'Should I quit?' },
+        { role: 'assistant', content: 'Yes.' },
+        { role: 'user', content: 'Go through 2031 month by month.' },
+      ],
+    })
+    expect(arg.userPrompt).toContain(
+      `<daily_context>\n${ASTRO_DAILY}\n\n${GLANCE}\n\n## YEAR DETAIL 2031 (months)\n2031-02-04 row\n</daily_context>`
+    )
+    expect(mockBuildCounselorYearGlance.mock.calls[0][3][0]).toBe('Go through 2031 month by month.')
+  })
+
+  it("the next seven days: weekday and date in words, on the viewer's calendar", async () => {
+    const arg = await send({ sources: { saju: true, astro: true } })
+    expect(arg.userPrompt).toMatch(
+      /\n\[The next seven days\] today [A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2} · tomorrow (?:[A-Z][a-z]+day, [^·]+ · ){6}[A-Z][a-z]+day, [^·\n]+\n\n/
+    )
   })
 
   // 질문이 달을 짚으면 그 달의 날마다도 붙는다.

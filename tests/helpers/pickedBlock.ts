@@ -12,8 +12,8 @@ export const PICKED_HEAD: Record<LabelLang, string> = {
 }
 /** 고른 줄에만 있어도 되는 말 — 표는 사실만 적는다. */
 export const JUDGED_WORDS: Record<LabelLang, RegExp> = {
-  en: /\b(?:hardest|the best (?:ten|year|of)|best time|on the (?:good|hard) side|equal times|(?:good|hard) (?:year|time)|least easy|go easy|hardest day|best day)\b/i,
-  ko: /가장 (?:좋은|힘든) (?:10년|해|때|날)|(?:좋은|힘든) 편|그중 (?:나은|덜 편한)|조심할 때|견주어 볼 해/,
+  en: /\b(?:hardest|the best (?:ten|year|of)|best time|on the (?:good|harder) side|equal times|(?:good|hard) (?:year|time)|to take with care|more goes their way|a little (?:easier|more care)|leaning neither way|go easy|best day)\b/i,
+  ko: /가장 (?:좋은|힘든|조심할) (?:10년|해|때|날)|(?:좋은|힘이 드는) 편|잘 풀리기 쉬운|조금 더 (?:수월한|챙길)|조심(?:할|해서 갈)|치우치지 않|견주어 볼 해/,
 }
 
 /** 블록(없으면 '')과 그것을 뺀 나머지 글. 블록은 제목 줄부터 다음 '## ' 앞까지다. */

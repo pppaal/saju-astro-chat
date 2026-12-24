@@ -7,6 +7,7 @@ import type { CoupleMonth, CoupleYear, CoupleYears } from '@/lib/compatibility/c
 import {
   bestMonths,
   formatCouplePickedTimes,
+  formatCoupleYearGlance,
   hardMonths,
   pickCoupleTimes,
   saturdaysText,
@@ -16,6 +17,7 @@ import {
 import type { LifeMap, LifeYear } from '@/lib/destiny/lifeMap'
 import type { LoveSign, PeriodNatal } from '@/lib/destiny/periodFacts'
 import { BRANCHES, STEMS } from '@/lib/saju/constants'
+import { poeticHit } from '../../helpers/poeticWords'
 
 // 庚午 辛巳 庚辰 癸未, 여자 — 용신 수 · 희신 토 · 기신 화 · 구신 목. 공망 申酉.
 const ANN: PeriodNatal = {
@@ -185,23 +187,23 @@ describe('marriage years', () => {
     // 가까운 때부터: 열두 달, 가장 좋은 해보다 먼저 오는 해와 그 결혼식, 가장 좋은 해와 그 결혼식, 나머지.
     expect(heads.filter((h) => /^(next|marriage|\d{4},)/.test(h))).toEqual([
       'next 12 months, best weeks for the two of them',
-      'next 12 months, hard weeks for the two of them (2 in all, nearest first)',
-      'marriage, a year that comes before the strongest',
+      'next 12 months, weeks for the two of them to take with care (2 in all, nearest first)',
+      'marriage, a good year that comes sooner',
       '2028, best weeks for a wedding',
-      '2028, hard weeks for a wedding (2 in all, nearest first)',
-      'marriage, the strongest year',
+      '2028, weeks to avoid for a wedding (2 in all, nearest first)',
+      'marriage, the year with the most good signs',
       '2030, best weeks for a wedding',
-      '2030, hard weeks for a wedding (2 in all, nearest first)',
+      '2030, weeks to avoid for a wedding (2 in all, nearest first)',
       'marriage, the other years',
     ])
-    const strongest = row(t, 'marriage, the strongest year')
+    const strongest = row(t, 'marriage, the year with the most good signs')
     expect(strongest).toMatch(
-      /^marriage, the strongest year: 2030 \(2030-02-0\d~2031-02-0\d\) · \{A\} turns 40, \{B\} turns 42 · \{A\}: a very good year, marriage is more likely to feel right \(good for talking about becoming a family, dates and flirting\) · \{B\}: a very good year, marriage is more likely to feel right \(good for spending whole days together\) · but /
+      /^marriage, the year with the most good signs: 2030 \(2030-02-0\d~2031-02-0\d\) · \{A\} turns 40, \{B\} turns 42 · \{A\}: a very good year, marriage is more likely to feel right \(good for talking about becoming a family, dates and flirting\) · \{B\}: a very good year, marriage is more likely to feel right \(good for spending whole days together\) · but /
     )
     expect(strongest).toMatch(
       /\[庚戌: \{A\} partner star, peach blossom[^;]*; \{B\} seat union[^\]]*\] · why: the only year looked at that is very good for both · it is far off, and that does not mean waiting for it$/
     )
-    expect(row(t, 'marriage, a year that comes before')).toMatch(
+    expect(row(t, 'marriage, a good year that comes sooner')).toMatch(
       /marrying earlier is fine too: a year not listed here is not forbidden, only less clear, and the choice is theirs$/
     )
     // 나머지 해의 까닭은 그 사람이 어떨지로 — '표시 없음' 같은 안쪽 말이 답으로 나갔다.
@@ -245,9 +247,9 @@ describe('marriage years', () => {
       (l) => formatCouplePickedTimes(t, TODAY, TZ, l).split('\n')[1]
     )
     expect(en).toContain(
-      'best = no clash on either partner seat, hard = a clash on one of them or a light one on both'
+      'best = no clash on either partner seat, take with care = a clash on one of them or a light one on both'
     )
-    expect(ko).toContain('힘든 때는 한 자리에라도 충이 있거나 두 자리 모두 약하게 부딪히는 달')
+    expect(ko).toContain('조심할 때는 한 자리에라도 충이 있거나 두 자리 모두 약하게 부딪히는 달')
     expect(en).toContain('likelier times, not fixed events')
     // 한 덩어리로 길면 읽히지 않는다.
     expect(en.length).toBeLessThanOrEqual(560)
@@ -260,10 +262,16 @@ describe('marriage years', () => {
 
   it('ties are named, the nearer first; from the third on only in short', () => {
     const both = { a: ['tie'] as LoveSign[], b: ['tie'] as LoveSign[] }
-    const two = row(table({ 2029: both, 2031: both }), 'marriage, the strongest year')
+    const two = row(
+      table({ 2029: both, 2031: both }),
+      'marriage, the year with the most good signs'
+    )
     expect(two).toMatch(/: 2029 \(.* \/ tied: 2031 \(/)
     expect(two.match(/turns \d+, \{B\}/g)).toHaveLength(2)
-    const three = row(table({ 2028: both, 2029: both, 2031: both }), 'marriage, the strongest year')
+    const three = row(
+      table({ 2028: both, 2029: both, 2031: both }),
+      'marriage, the year with the most good signs'
+    )
     expect(three).toContain(
       ' / tied: 2031 (both: a very good year, marriage is more likely to feel right)'
     )
@@ -279,7 +287,7 @@ describe('marriage years', () => {
       2029: { a: ['charm'], b: ['charm'] },
       2031: { a: ['partner'], b: ['partner'] },
     })
-    const line = row(t, 'marriage, a year that comes before the strongest')
+    const line = row(t, 'marriage, a good year that comes sooner')
     expect(line).toMatch(/: 2029 \(/)
     expect(line).toContain('{A}: for preparing and finishing, not for starting')
     expect(line).not.toContain('{B}: for preparing')
@@ -317,7 +325,7 @@ describe('marriage years', () => {
     expect(p.strongest.map((y) => y.row.year)).toEqual([2028])
     expect([p.sooner, p.instead?.row.year]).toEqual([null, 2030])
     expect(p.weddings.map((w) => w.year)).toEqual([2028, 2030])
-    expect(row(t, 'marriage, the strongest year')).toContain(
+    expect(row(t, 'marriage, the year with the most good signs')).toContain(
       'both: for preparing and finishing, not for starting'
     )
     expect(row(t, 'marriage, the better year for a new start')).toMatch(/: 2030 \(/)
@@ -349,7 +357,7 @@ describe('marriage years', () => {
     expect(text).toContain('{B}: sex not given, so the partner star is not counted')
     expect(text).not.toMatch(/\{B\} [^;\]]*partner star/)
     expect(pickCoupleTimes(t, TODAY, TZ).strongest.map((y) => y.row.year)).toEqual([2030])
-    expect(text).toMatch(/2030 \(\{A\}: |strongest year: 2030 /)
+    expect(text).toMatch(/2030 \(\{A\}: |the most good signs: 2030 /)
     // 표 자체는 건드리지 않는다.
     expect(t.rows.find((r) => r.year === 2030)!.b.love).toEqual(['partner'])
   })
@@ -384,5 +392,34 @@ describe('words', () => {
     })
     expect(lines(t).join('\n')).not.toMatch(/\bwill\b|\bmust\b|\balways\b|money|rich|guarantee/i)
     expect(lines(t, 'ko').join('\n')).not.toMatch(/반드시|틀림없|확실|결혼하게|결혼함|돈/)
+  })
+})
+
+describe('the year at a glance for two', () => {
+  const months = [
+    month('2027-01-05', '辛', '丑'),
+    month('2027-02-04', '壬', '寅'),
+    month('2027-03-06', '癸', '卯'),
+    month('2027-04-05', '甲', '辰'),
+    month('2027-05-06', '乙', '巳'),
+    month('2027-06-06', '丙', '午'),
+  ]
+  it('one row for every month; take care only where the seats are hit, best only where nothing is', () => {
+    const scored = scoreCoupleMonths(months, ANN, BEN)
+    const hard = hardMonths(scored)
+    const [head, ...rows] = formatCoupleYearGlance(2027, months, ANN, BEN, 'en').split('\n')
+    expect(head).toMatch(/THE YEAR AT A GLANCE \(2027, the two of them, one row per month\./)
+    expect(rows).toHaveLength(months.length)
+    rows.forEach((r, i) => {
+      expect(r.startsWith(`- ${months[i].from}~`)).toBe(true)
+      expect(/: take care/.test(r), r).toBe(hard.includes(scored[i]))
+    })
+    const best = bestMonths(scored).map((m) => m.from)
+    for (const r of rows.filter((x) => x.includes('(the best)')))
+      expect(best).toContain(r.slice(2, 12))
+    const ko = formatCoupleYearGlance(2027, months, ANN, BEN, 'ko')
+    expect(ko).toMatch(/^## 계산이 고른 때: 한 해 한눈에 \(2027년, 둘 사이를 달마다 한 줄/)
+    expect(poeticHit(ko, 'ko')).toBeNull()
+    expect(formatCoupleYearGlance(2027, [], ANN, BEN, 'ko')).toBe('')
   })
 })

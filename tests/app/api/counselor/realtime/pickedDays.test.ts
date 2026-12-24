@@ -120,7 +120,7 @@ describe('buildCounselorPickedDays', () => {
     expect(load.mock.calls[0][0]).toMatchObject({ birthDate: '1987-02-26', timeZone: 'Asia/Seoul' })
     expect(text).toMatch(/^## PICKED BY THE CALCULATION: days of 2027-01/)
     expect(text).toContain('- best day 2027-01-05 (Tue): meet people')
-    expect(text).toContain('- hardest day 2027-01-09 (Sat): rest early')
+    expect(text).toContain('- day to take with care 2027-01-09 (Sat): rest early')
     expect(await run('2027년 1월 좋은 날은?', BOTH, 'ko')).toContain('가장 좋은 날 2027-01-05 (화)')
   })
 

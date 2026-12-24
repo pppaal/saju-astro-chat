@@ -58,7 +58,7 @@ import { formatRelationTokens, tenGodsPair } from '@/lib/destiny/relationTokens'
 import { monthTimelineWindows } from '@/lib/destiny/monthTimeline'
 import { skyTargetLabel } from '@/lib/destiny/counselorTiming'
 import { timingLabels } from '@/lib/destiny/astroSlim'
-import { addDaysYmd, dayStartUtcMs, weekdayOf } from '@/lib/destiny/fullDate'
+import { weekdayOf } from '@/lib/destiny/fullDate'
 import {
   commonEvents,
   contactEvents,
@@ -68,13 +68,7 @@ import {
   pillarsOfMonth,
 } from '@/lib/destiny/monthDays'
 import type { NamedMonth } from '@/lib/destiny/lifeYearQuery'
-import {
-  findExacts,
-  keyTargets,
-  SLOW_PLANETS,
-  type ExactHit,
-  type NatalSkySide,
-} from '@/lib/destiny/skyScan'
+import { keyTargets, type ExactHit, type NatalSkySide } from '@/lib/destiny/skyScan'
 import type { Chart } from '@/lib/astrology/foundation/types'
 import { monthWindows, yearWindows } from '@/lib/calendar-engine/periodPillars'
 import { BRANCH_ELEMENT_KO, ELEMENT_KO_TO_EN, STEM_ELEMENT_KO } from '@/lib/saju/constants'
@@ -213,28 +207,6 @@ export function coupleMonthsCover(year: number, today: string, timeZone: string)
   const shown = new Set(buildCoupleMonths(today, timeZone).map((m) => m.from))
   const months = buildCoupleYearMonths(year, timeZone)
   return months.length > 0 && months.every((m) => shown.has(m.from))
-}
-
-/**
- * 달 줄들이 덮는 구간에서 느린 행성이 그 사람의 본명 점과 정확한 각을 이루는 순간 — == 시기 ==의 느린
- * 정확각과 같은 스캔(skyScan.findExacts), 날짜는 timeZone 의 민용 날짜. 한 번에 370일까지만 볼 수 있어
- * 1년씩 끊어 잇는다.
- */
-export function slowExactsIn(
-  side: NatalSkySide,
-  rows: readonly CoupleMonth[],
-  timeZone: string
-): ExactHit[] {
-  if (!rows.length) return []
-  const targets = keyTargets(side)
-  const end = addDaysYmd(rows[rows.length - 1].through, 1)
-  const out: ExactHit[] = []
-  for (let from = rows[0].from; from < end; from = addDaysYmd(from, 365)) {
-    const next = addDaysYmd(from, 365)
-    const [t0, t1] = [from, next < end ? next : end].map((d) => dayStartUtcMs(d, timeZone))
-    for (const body of SLOW_PLANETS) out.push(...findExacts(body, targets, t0, t1, timeZone))
-  }
-  return out
 }
 
 // ─── 한 칸 ─────────────────────────────────────────────────────────────────────────────

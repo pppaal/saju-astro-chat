@@ -7,7 +7,11 @@ vi.mock('@/i18n/localeSwitch', async (importOriginal) => {
   const m = await importOriginal<typeof import('@/i18n/localeSwitch')>()
   return { ...m, ...m.createLocalePolicy(true) }
 })
-import { resolveCounselorLang, resolveUserTz } from '@/lib/destiny/counselorRequest'
+import {
+  buildNextDaysLine,
+  resolveCounselorLang,
+  resolveUserTz,
+} from '@/lib/destiny/counselorRequest'
 
 // resolveCounselorLang 는 NextRequest.cookies 의 get() 만 쓴다 — 최소 stub.
 function reqWithLocale(locale?: string) {
@@ -73,6 +77,22 @@ describe('resolveUserTz — userTimezone > 출생 tz(명시 → 좌표) > 기준
   it('잘못된 userTimezone 은 건너뛴다', () => {
     expect(resolveUserTz({ userTimezone: 'Not/A_Zone', timezone: 'Europe/Paris' })).toBe(
       'Europe/Paris'
+    )
+  })
+})
+
+describe('buildNextDaysLine — today and the seven days after it, ready to copy', () => {
+  it('names weekday and date; across New Year the year is written out', () => {
+    expect(buildNextDaysLine('2026-12-26', 'en')).toBe(
+      '[The next seven days] today Saturday, December 26 · tomorrow Sunday, December 27 · Monday, December 28 · Tuesday, December 29 · Wednesday, December 30 · Thursday, December 31 · Friday, January 1, 2027 · Saturday, January 2, 2027\n\n'
+    )
+    expect(buildNextDaysLine('2026-12-26', 'ko')).toBe(
+      '[다가올 7일] 오늘 12월 26일 토요일 · 내일 12월 27일 일요일 · 12월 28일 월요일 · 12월 29일 화요일 · 12월 30일 수요일 · 12월 31일 목요일 · 2027년 1월 1일 금요일 · 2027년 1월 2일 토요일\n\n'
+    )
+  })
+  it('no year inside one year, and February ends on its own last day', () => {
+    expect(buildNextDaysLine('2027-02-24', 'en')).toMatch(
+      /Sunday, February 28 · Monday, March 1 · Tuesday, March 2 · Wednesday, March 3\n\n$/
     )
   })
 })

@@ -54,10 +54,20 @@ import {
   formatCoupleMonthDays,
   formatCoupleYearDetail,
   formatCoupleYears,
-  slowExactsIn,
 } from '@/lib/compatibility/coupleTimeline'
-import { formatCouplePickedTimes, withCoupleNames } from '@/lib/compatibility/couplePickedTimes'
-import { pickDetailMonths, pickDetailYears, type TimeText } from '@/lib/destiny/lifeYearQuery'
+import {
+  formatCouplePickedTimes,
+  formatCoupleYearGlance,
+  withCoupleNames,
+} from '@/lib/compatibility/couplePickedTimes'
+import { slowExactsIn } from '@/lib/destiny/skyScan'
+import { calendarGlanceMonths, formatSkyGlance, glanceMonths } from '@/lib/destiny/yearGlance'
+import {
+  askedYearView,
+  pickDetailMonths,
+  pickDetailYears,
+  type TimeText,
+} from '@/lib/destiny/lifeYearQuery'
 
 type Lang = 'ko' | 'en'
 
@@ -421,6 +431,38 @@ export async function buildCompatCoupleYearDetail(input: CoupleTurnInput): Promi
     .join('\n')
   // KO: 컨텍스트와 같은 구조 표기 정리(영어 태그·절입 월 표기)를 거친다.
   return lang === 'ko' ? koStructuralLabels(text) : text
+}
+
+/**
+ * 턴마다 두 사람의 한 해 한눈에 — 한 해나 달들을 통째로 묻는 질문에(운명상담사와 같은 규칙) 달마다 한 줄씩.
+ * 사주가 있으면 둘 사이의 달을 세고(연인으로 읽는 두 어른만), 점성만이면 두 사람의 느린 행성으로 적는다.
+ */
+export async function buildCompatCoupleYearGlance(input: CoupleTurnInput): Promise<string> {
+  const [a, b] = input.seeds
+  if (!a || !b || (!input.sources.saju && !input.sources.astro)) return ''
+  const { viewerTz } = input
+  if (input.sources.saju && !turnReadsLove(input)) return ''
+  const today = ymdInTz(input.now, viewerTz)
+  const view = askedYearView(input.texts, { birthYear: Number(a.date.slice(0, 4)), today })
+  if (view === null) return ''
+  const two = await coupleTurnMaterials(input, a, b)
+  const lang: Lang = input.lang === 'ko' ? 'ko' : 'en'
+  const sky = (side: typeof two.skyA) =>
+    side ? slowExactsIn(side, calendarGlanceMonths(view, today), viewerTz) : []
+  const text =
+    two.a && two.b
+      ? formatCoupleYearGlance(view, glanceMonths(view, today, viewerTz), two.a, two.b, lang)
+      : formatSkyGlance(
+          view,
+          today,
+          [
+            { who: '{A}', hits: sky(two.skyA) },
+            { who: '{B}', hits: sky(two.skyB) },
+          ],
+          lang
+        )
+  const named = withCoupleNames(text, [input.names?.[0], input.names?.[1]], lang)
+  return lang === 'ko' ? koStructuralLabels(named) : named
 }
 
 /**

@@ -242,7 +242,7 @@ export const LOVE_WORDS: Readonly<Record<LoveYearSign, Pair>> = {
 }
 /** 좋은 달과 해에도 배우자 자리나 집이 걸리면 '다만' 뒤에 적는 말. */
 export const LOVE_CARE = {
-  hardYear: w('한 해 전체로는 힘든 편', 'a hard year overall'),
+  hardYear: w('한 해 전체로는 힘이 드는 편', 'a year to take with care overall'),
   touchy: w('작은 일에 서운해지기 쉬움', 'small things are more likely to hurt'),
   home: w('집안일이 겹치기 쉬움', 'family matters may get in the way'),
   unsure: w('마음이 자주 바뀌기 쉬움', 'you may change your mind'),

@@ -39,6 +39,22 @@ export function weekdayOf(ymd: string, locale: Locale): string {
   return WEEKDAY[locale][new Date(`${ymd}T00:00:00.000Z`).getUTCDay()]
 }
 
+const WEEKDAY_WORD: Record<Locale, readonly string[]> = {
+  ko: ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+}
+const MONTH_WORD =
+  'January February March April May June July August September October November December'.split(' ')
+
+/** 답에 그대로 옮길 날짜 — '12월 29일 화요일' / 'Tuesday, December 29'. 해는 withYear 일 때만. */
+export function dayInWords(ymd: string, locale: Locale, withYear = false): string {
+  const [y, m, d] = ymd.split('-').map(Number)
+  const day = WEEKDAY_WORD[locale][new Date(`${ymd}T00:00:00.000Z`).getUTCDay()]
+  return locale === 'ko'
+    ? `${withYear ? `${y}년 ` : ''}${m}월 ${d}일 ${day}`
+    : `${day}, ${MONTH_WORD[m - 1]} ${d}${withYear ? `, ${y}` : ''}`
+}
+
 /** 그 민용 날짜가 timeZone 에서 시작하는 순간(UTC ms) — 창 '[오늘 0시, n일 뒤 0시)' 용. */
 export function dayStartUtcMs(ymd: string, timeZone: string): number {
   const [y, m, d] = ymd.split('-').map(Number)

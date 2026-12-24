@@ -52,16 +52,16 @@ describe('engine version floor (engine-only release, 子初換日)', () => {
     expect(SAJU_ENGINE_VERSION).toBeGreaterThanOrEqual(7)
   })
 
-  // 상담 daily 블록 끝에 '계산이 고른 때'가 붙는다. 옛 행(v30)에는 없어 상담사가 때를 스스로 고르므로 v31 이상.
-  it("COUNSELOR_CTX_FORMAT_VERSION >= 'v31' (picked times)", () => {
+  // 상담 daily 블록 끝에 '계산이 고른 때'가 붙는다. 옛 행(v30)에는 없어 상담사가 때를 스스로 고르므로 v31 이상. 느린 구간의 접촉마다 제 기간을 적은 것은 v32 부터다.
+  it("COUNSELOR_CTX_FORMAT_VERSION >= 'v32' (picked times, a span per contact)", () => {
     expect(COUNSELOR_CTX_FORMAT_VERSION).toMatch(/^v\d+$/)
-    expect(Number(COUNSELOR_CTX_FORMAT_VERSION.slice(1))).toBeGreaterThanOrEqual(31)
+    expect(Number(COUNSELOR_CTX_FORMAT_VERSION.slice(1))).toBeGreaterThanOrEqual(32)
   })
 
-  // 궁합의 커플 해마다 블록 끝에도 '계산이 고른 때'가 붙는다.
-  it("COMPAT_YEARS_FORMAT_VERSION >= 'v6' (picked times for two)", () => {
+  // 궁합의 커플 해마다 블록 끝에도 '계산이 고른 때'가 붙는다. 지금 이름표는 v7 부터다.
+  it("COMPAT_YEARS_FORMAT_VERSION >= 'v7' (picked times for two)", () => {
     expect(COMPAT_YEARS_FORMAT_VERSION).toMatch(/^v\d+$/)
-    expect(Number(COMPAT_YEARS_FORMAT_VERSION.slice(1))).toBeGreaterThanOrEqual(6)
+    expect(Number(COMPAT_YEARS_FORMAT_VERSION.slice(1))).toBeGreaterThanOrEqual(7)
   })
 
   it('the other engine caches keep at least the values this release ships', () => {

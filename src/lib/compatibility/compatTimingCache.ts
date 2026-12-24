@@ -34,7 +34,8 @@ export const COMPAT_TIMING_FORMAT_VERSION = 'v8'
 // v3→v4: v7 과 같은 이름표; 나이는 '그해 생일에 되는 나이'; 값은 같다.
 // v4→v5: v8 과 같은 한마디를 관계 글자 대신 적는다; 값은 같다.
 // v5→v6: 연애의 해 뒤에 '계산이 고른 때'(couplePickedTimes); 앞의 두 표는 바이트 그대로.
-export const COMPAT_YEARS_FORMAT_VERSION = 'v6'
+// v6→v7: '계산이 고른 때'의 이름표만(힘든 때 → 조심할 때, 식 올리기 힘든 때 → 식은 피하면 좋은 때); 값은 같다.
+export const COMPAT_YEARS_FORMAT_VERSION = 'v7'
 const NEGATIVE_TTL_SEC = 60
 
 export interface CompatTimingKeyPerson {

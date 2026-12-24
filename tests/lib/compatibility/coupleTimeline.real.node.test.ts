@@ -32,8 +32,8 @@ const {
   coupleNatalOf,
   formatCoupleMonths,
   formatCoupleYears,
-  slowExactsIn,
 } = await import('@/lib/compatibility/coupleTimeline')
+const { slowExactsIn } = await import('@/lib/destiny/skyScan')
 const { formatPeriodFacts } = await import('@/lib/destiny/periodFacts')
 const { buildLifeMap, buildYearDetail, formatLifeMap } = await import('@/lib/destiny/lifeMap')
 const { buildMonthDays } = await import('@/lib/destiny/monthDays')

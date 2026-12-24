@@ -14,6 +14,7 @@ import {
   buildCounselorMonthDays,
   buildCounselorPickedDays,
   buildCounselorYearDetail,
+  buildCounselorYearGlance,
   ensureCounselorContext,
 } from '@/lib/destiny/counselorContextCache'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
@@ -53,10 +54,13 @@ import { getUserDisplayName, sanitizeDisplayName } from '@/lib/user/displayName'
 import { currentManAge } from '@/lib/datetime/currentAge'
 import { getNowInTimezone } from '@/lib/datetime'
 import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
+import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
+  resolveUserTz,
+  buildNextDaysLine,
   buildScopeLine,
   buildDataNote,
   buildAgeLine,
@@ -336,6 +340,7 @@ export async function POST(req: NextRequest) {
   const turnTexts = timeTexts(userMessage, body.messages.slice(0, -1))
   const turnArgs = [body, lang, turnSources, turnTexts, now] as const
   for (const [name, build] of [
+    ['year glance', () => buildCounselorYearGlance(...turnArgs)],
     ['year detail', () => buildCounselorYearDetail(...turnArgs)],
     ['month days', () => buildCounselorMonthDays(...turnArgs)],
     [
@@ -570,7 +575,12 @@ export async function POST(req: NextRequest) {
     const dataNote = buildDataNote(sources, unavailableSources, lang === 'en' ? 'en' : 'ko')
     // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
     const replyLangLine = replyLanguageTurnLine(reply)
-    const userPrompt = `${dailyBlock}${metaLine}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
+    // 요일은 코드가 센다 — 보는 사람의 오늘부터 이레.
+    const nextDays = buildNextDaysLine(
+      ymdInTz(now, resolveUserTz(body)),
+      lang === 'en' ? 'en' : 'ko'
+    )
+    const userPrompt = `${dailyBlock}${metaLine}${nextDays}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
 
     // If we charged for a new session but the stream delivers nothing (backend
     // error or empty completion), refund the credit so the user isn't billed for

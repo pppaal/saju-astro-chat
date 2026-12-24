@@ -45,14 +45,9 @@ import {
 } from '@/lib/destiny/counselorTiming'
 import { timingLabels } from '@/lib/destiny/astroSlim'
 import { SIGN_KO_TO_EN } from '@/lib/astrology/signLabels'
-import type { ExactHit } from '@/lib/destiny/skyScan'
+import { slowExactsIn, type ExactHit } from '@/lib/destiny/skyScan'
 import { logger } from '@/lib/logger'
-import {
-  buildCoupleMonths,
-  coupleNatalOf,
-  formatCoupleMonths,
-  slowExactsIn,
-} from './coupleTimeline'
+import { buildCoupleMonths, coupleNatalOf, formatCoupleMonths } from './coupleTimeline'
 
 type Lang = 'ko' | 'en'
 

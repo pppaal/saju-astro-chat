@@ -193,16 +193,33 @@ describe('the picked times say what the tables say', () => {
         expect(row, who).toContain(`[${c.pillar}${c.isVoid ? ', void' : ''}]`)
         expect(row.includes('For preparing and finishing, not for starting'), who).toBe(c.isVoid)
         const label = row.slice(row.indexOf('), ') + 3, row.indexOf(': '))
-        const best = /the best ten years|the best of these|the best of those already past/.test(
-          label
-        )
-        const worst = /the hardest ten years|the least easy of these/.test(label)
+        const best =
+          /ten years when more goes their way|(?<!ahead, )a little easier than the others|easier than the others already past/.test(
+            label
+          )
+        const worst =
+          /ten years to take with care|(?<!ahead, )a little more care needed than in the others/.test(
+            label
+          )
         expect(best, `${row} · ${who}`).toBe(named.includes(c) && c.all === most)
-        expect(worst, `${row} · ${who}`).toBe(named.includes(c) && c.all === least)
+        expect(worst, `${row} · ${who}`).toBe(named.includes(c) && c.all === least && least < 2)
+        // 이름이 순해도 어느 쪽인지는 늘 남는다 — 견주기만 한 칸은 어느 쪽도 아니라고 함께 적는다.
+        if (c.age >= 18)
+          expect(label, who).toMatch(
+            /good side|harder side|neither way|goes their way|with care|easier than the others/
+          )
+        // 좋은 편인 칸에 '조금 더 챙길'이라고 적지 않는다(남은 칸이 좋은 것뿐일 때 그랬다).
+        if (/more care/.test(label)) expect(label, who).toContain('leaning neither way')
         const group = named.filter((x) => x.all === c.all).length
         if (best || worst) expect(label.includes('(tied)'), `${row} · ${who}`).toBe(group > 1)
-        if (/hardest ten years|on the hard side/.test(label)) expect(c.all).toBeLessThanOrEqual(-2)
-        if (/best ten years|on the good side/.test(label)) expect(c.all).toBeGreaterThanOrEqual(2)
+        if (/to take with care|on the harder side/.test(label))
+          expect(c.all).toBeLessThanOrEqual(-2)
+        if (
+          /more goes their way|(?<!little )easier than the others already past|on the good side/.test(
+            label
+          )
+        )
+          expect(c.all).toBeGreaterThanOrEqual(2)
         // 돕지도 짐이 되지도 않는 돈을 그 칸의 쪽으로 읽지 않는다.
         if (/money worries are more likely/.test(row)) {
           expect(moneyWorry(c), `${row} · ${who}`).toBe(true)
@@ -247,12 +264,15 @@ describe('the picked times say what the tables say', () => {
       const byLabel = (re: RegExp) =>
         years.filter((y) => re.test(y.label) && !/to compare/.test(y.label)).map((y) => y.year)
       const inOrder = (xs: { year: number }[]) => xs.map((x) => x.year).sort((a, b) => a - b)
-      expect(byLabel(/the best year|a good year|the best of these/), who).toEqual(
+      expect(byLabel(/the best year|a good year|a little easier than the others/), who).toEqual(
         inOrder(good.picks)
       )
-      expect(byLabel(/the hardest year|a hard year|the least easy/), who).toEqual(
+      expect(byLabel(/a year to take with care|a little more care needed/), who).toEqual(
         inOrder(hard.picks)
       )
+      for (const y of years)
+        if (/a little (?:easier|more care)/.test(y.label))
+          expect(y.label, who).toContain('leaning neither way')
       const past = years.filter((y) => /a past year to compare/.test(y.label))
       for (const y of past) {
         const entry = t.years.find((x) => x.year === y.year)!
@@ -302,12 +322,18 @@ describe('the picked times say what the tables say', () => {
         )
         const said = (re: RegExp) => money.filter((r) => re.test(r)).map(spanOf)
         const spans = (xs: Month[]) => xs.map(span).sort()
-        expect(said(/^- (?:best time|good time|the better time) /).sort(), who).toEqual(
-          spans(goodM.picks)
-        )
-        expect(said(/^- (?:hardest time|hard time|the least easy time) /).sort(), who).toEqual(
-          spans(hardM.picks)
-        )
+        expect(
+          said(
+            /^- (?:best time|good time|leaning neither way, a little easier than the others:) /
+          ).sort(),
+          who
+        ).toEqual(spans(goodM.picks))
+        expect(
+          said(
+            /^- (?:time to take with care|leaning neither way, a little more care needed than in the others:) /
+          ).sort(),
+          who
+        ).toEqual(spans(hardM.picks))
         // 돈: 한 해 전체도 같은 셈으로 한 줄, 고른 때보다 먼저 오는 좋은 때 하나.
         const whole = money.filter((r) => / as a whole /.test(r))
         expect(whole.length, who).toBeLessThanOrEqual(1)
@@ -315,7 +341,9 @@ describe('the picked times say what the tables say', () => {
           const entry = t.years.find((y) => row.startsWith(`- ${y.year} as a whole`))!
           expect(row, who).toContain(`[${entry.pillar} `)
           expect(/on the good side/.test(row), `${row} · ${who}`).toBe(entry.money >= 2)
-          expect(/on the hard side/.test(row), `${row} · ${who}`).toBe(entry.money <= -2)
+          expect(/more tends to go out than usual/.test(row), `${row} · ${who}`).toBe(
+            entry.money <= -2
+          )
         }
         const firstGood = goodM.picks.map((m) => m.from).sort()[0]
         const before = months

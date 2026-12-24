@@ -279,7 +279,7 @@ describeRealEphemeris('picked times for two (real calculation)', () => {
 
       // 힘든 때가 몇 번인지 앞에 적힌 수와 줄의 때가 같다.
       for (const [, n, rest] of en.matchAll(
-        /hard weeks .*? \((\d+) in all, nearest first\): (.*)/g
+        /weeks (?:for the two of them to take with care|to avoid for a wedding) \((\d+) in all, nearest first\): (.*)/g
       ))
         expect(rest.match(/\d{4}-\d{2}-\d{2}~/g), id).toHaveLength(Number(n))
       expect(en, id).not.toMatch(/[\uac00-\ud7a3\u3131-\u318e]/)
@@ -398,13 +398,15 @@ describeRealEphemeris('picked times for two (real calculation)', () => {
   it('saju only has months and years; astrology only has years by house, and nothing without a birth time', async () => {
     const saju = await ask(ANN, BEN, 'en', { saju: true, astro: false })
     expect(saju.picks).toMatch(/^next 12 months, best weeks/m)
-    expect(saju.picks).toMatch(/^next 12 months, hard weeks/m)
-    expect(saju.picks).toMatch(/^marriage, the strongest year/m)
+    expect(saju.picks).toMatch(/^next 12 months, weeks for the two of them to take with care/m)
+    expect(saju.picks).toMatch(/^marriage, the year with the most good signs/m)
     expect(saju.picks).not.toMatch(/\dth house|not known/)
 
     const astroOnly = { saju: false, astro: true }
     const astro = await ask(ANN, BEN, 'en', astroOnly)
-    expect(astro.picks).toMatch(/^marriage, the strongest year: .*(?:Jupiter|Saturn) in the/m)
+    expect(astro.picks).toMatch(
+      /^marriage, the year with the most good signs: .*(?:Jupiter|Saturn) in the/m
+    )
     expect(astro.picks).not.toMatch(/weeks|[\u4e00-\u9fff]|void|partner star|February/)
 
     const unknown = { timeUnknown: true, time: '00:00' }

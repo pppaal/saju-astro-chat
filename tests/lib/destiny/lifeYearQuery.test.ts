@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
+  askedYearView,
   mentionedMonths,
   mentionedYears,
   pickDetailMonths,
@@ -957,5 +958,42 @@ describe('June, April and May can be people', () => {
     ['Is April a good month for June?', '2027-4'],
   ])('one of the two is called June, and a month is named: %s', (q, month) => {
     expect(months(q, ['Sam', 'June Lee'])).toEqual([month])
+  })
+})
+
+describe('askedYearView — a question about a whole year or its months', () => {
+  const view = (t: string | string[], today = '2026-12-26') =>
+    askedYearView(typeof t === 'string' ? [t] : t, { birthYear: 1988, today })
+  it.each([
+    ['2027년을 월별로 봐 주세요', 2027],
+    ['내년은 어때요?', 2027],
+    ['Can you go through next year month by month?', 2027],
+    ['How is 2028 for us?', 2028],
+    ['그럼 몇 월이 좋아요?', 'ahead'],
+    ['Which months are best?', 'ahead'],
+    ['한 해를 통째로 보고 싶어요', 'ahead'],
+    ['Show me the whole year please', 'ahead'],
+  ])('%s', (q, expected) => {
+    expect(view(q)).toBe(expected)
+  })
+  it.each([
+    ['one month is named', '2027년 3월은 어때요?'],
+    ['one month is named', 'What about March 2027?'],
+    ['the past', '2019년에는 왜 힘들었을까요?'],
+    ['the past', 'I moved in 2019. Was it a mistake?'],
+    ['the past', '1년 전에 헤어졌어요'],
+    ['a habit', '매달 적자예요'],
+    ['a habit', 'We fight every month'],
+    ['when, not how the months compare', '언제 결혼해요?'],
+    ['a choice between two years', 'Is it 2027 or 2028?'],
+  ])('%s: %s → nothing', (_, q) => {
+    expect(view(q)).toBeNull()
+  })
+  it('this year late in December is the twelve months ahead; in June it is this year', () => {
+    expect(view('올해는 어때요?')).toBe('ahead')
+    expect(view('올해는 어때요?', '2026-06-01')).toBe(2026)
+  })
+  it('a follow-up about months keeps the year asked about just before', () => {
+    expect(view(['그럼 몇 월이 좋아요?', '2028년은 어때요?'])).toBe(2028)
   })
 })

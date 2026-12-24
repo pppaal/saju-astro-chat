@@ -47,15 +47,21 @@ const idemStore = createIdempotencyStore('compatibility-counselor')
 /** Current question cap (chars) — prior turns use sanitizePriorTurns' own cap (H5). */
 const MAX_QUESTION_CHARS = 2000
 
-import { resolveCounselorSources, buildDataNote } from '@/lib/destiny/counselorRequest'
+import {
+  buildDataNote,
+  buildNextDaysLine,
+  resolveCounselorSources,
+} from '@/lib/destiny/counselorRequest'
+import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
-import { buildRelationToneBlock } from '@/lib/compatibility/counselor/relationConfig'
+import { buildRelationToneBlock, mayBeACouple } from '@/lib/compatibility/counselor/relationConfig'
 import { anyUnder18 } from '@/lib/compatibility/minors'
 import {
   buildCompatCounselorContext,
   buildCompatCoupleMonthDays,
   buildCompatCoupleYearDetail,
+  buildCompatCoupleYearGlance,
   type CompatContextPerson,
   type CoupleTurnInput,
 } from '@/lib/compatibility/compatCounselorContext'
@@ -430,19 +436,21 @@ export async function POST(req: NextRequest) {
       return typeof note === 'string' ? { ...p, relationNote: redactPersonalData(note) } : p
     })
     const counterpart = promptPersons[1] as { relation?: string; relationNote?: string } | undefined
+    const minor = anyUnder18(
+      persons.map((p) => p.date),
+      { now, timeZone: viewerTz }
+    )
     const relationToneBlock = buildRelationToneBlock(
       counterpart?.relation,
       counselorLang,
       counterpart?.relationNote,
-      anyUnder18(
-        persons.map((p) => p.date),
-        { now, timeZone: viewerTz }
-      )
+      minor
     )
     const systemPrompt =
       buildCompatibilityCounselorPrompt(counselorLang, sources, {
         mirrorUserLanguage: reply.mirrorUserLanguage,
         birthTimeKnown: persons.every((p) => !isBirthTimeUnknown(p.time, p.timeUnknown)),
+        couple: !minor && mayBeACouple(counterpart?.relation),
       }) + relationToneBlock
 
     // User prompt를 두 블록으로 분할 — multi-turn caching:
@@ -502,6 +510,7 @@ export async function POST(req: NextRequest) {
     }
     let turnTables = ''
     for (const [name, build] of [
+      ['couple year glance', buildCompatCoupleYearGlance],
       ['couple year detail', buildCompatCoupleYearDetail],
       ['couple month days', buildCompatCoupleMonthDays],
     ] as const) {
@@ -515,7 +524,9 @@ export async function POST(req: NextRequest) {
       }
     }
     // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
-    const userPrompt = `${callerLine}${dataNote}${turnTables}${replyLanguageTurnLine(reply)}${userQuestion}`
+    // 요일은 코드가 센다 — 보는 사람의 오늘부터 이레.
+    const nextDays = buildNextDaysLine(ymdInTz(now, viewerTz), lang === 'ko' ? 'ko' : 'en')
+    const userPrompt = `${callerLine}${dataNote}${turnTables}${nextDays}${replyLanguageTurnLine(reply)}${userQuestion}`
 
     try {
       return await streamClaudeAsSSE({

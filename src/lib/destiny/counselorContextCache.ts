@@ -9,10 +9,19 @@
  */
 import { buildDestinyContext, counselorDayAnchor, DAILY_WINDOW_DAYS } from './counselorContext'
 import { addDaysYmd, ymdInTz } from './fullDate'
-import { buildYearDetail, yearCoveredByMonthsAhead, type LifeMapPerson } from './lifeMap'
-import { pickDetailMonths, pickDetailYears, type TimeText } from './lifeYearQuery'
+import { collectAstroFacts } from './astroFacts'
+import {
+  buildYearDetail,
+  sajuFactsOf,
+  yearCoveredByMonthsAhead,
+  type LifeMapPerson,
+} from './lifeMap'
+import { askedYearView, pickDetailMonths, pickDetailYears, type TimeText } from './lifeYearQuery'
 import { buildMonthDays, monthLeftBy } from './monthDays'
+import { periodNatalOf } from './periodFacts'
 import { formatPickedDays, type MarkedDay } from './pickedTimes'
+import { slowExactsIn } from './skyScan'
+import { calendarGlanceMonths, formatYearGlance, glanceMonths } from './yearGlance'
 import { sexUnknownLine } from './sexUnknown'
 import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
 import { resolveUserTz, type DestinySources } from './counselorRequest'
@@ -103,8 +112,11 @@ export interface CounselorBirthInput {
  * 같다.
  * v31: daily 의 맨 끝에 '## 계산이 고른 때'(pickedTimes — 좋은 때와 힘든 때를 코드가 고른 줄). 앞의 표는 모두
  * v30 과 바이트까지 같다.
+ * v32: 느린 구간에 한 행성의 접촉이 둘 이상이면 접촉마다 제 기간을 적고(영역별 하늘도 접촉마다 한 항목),
+ * '오늘 하늘'은 그 구간 끝까지 이어지는 접촉만 부른다. '계산이 고른 때'의 이름표(가장 힘든 10년 → 조심해서
+ * 갈 10년, 보통 → 어느 쪽으로도 치우치지 않음). 고른 때와 값은 v31 과 같다.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v31'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v32'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -719,6 +731,51 @@ export async function buildCounselorMonthDays(
   })
   if (!months.length) return ''
   const text = await buildMonthDays(who.person, months, lang, { now: who.at, today, sources })
+  return lang === 'ko' ? koStructuralLabels(text) : text
+}
+
+/**
+ * 이번 턴의 '한 해 한눈에' — 한 해나 달들을 통째로 묻는 질문에 달마다 한 줄씩, 좋은 달과 조심할 달을 표시해서.
+ * '이번 질문'만 본다(앞 질문이 짚은 해는 달을 이어 물을 때만 끌어온다). 캐시하지 않는다.
+ */
+export async function buildCounselorYearGlance(
+  body: CounselorBirthInput,
+  lang: 'ko' | 'en',
+  sources: DestinySources,
+  texts: readonly TimeText[],
+  now: Date = new Date()
+): Promise<string> {
+  const who = sources.saju || sources.astro ? turnTablePerson(body, now) : null
+  if (!who) return ''
+  const { person, birthYear, at } = who
+  const today = ymdInTz(now, resolveUserTz(body))
+  const view = askedYearView(texts, { birthYear, today })
+  if (view === null) return ''
+  const genderKnown = normalizeGender(body.gender) === person.gender
+  const natal = sources.saju
+    ? periodNatalOf(sajuFactsOf(person, at), genderKnown ? person.gender : '')
+    : null
+  const months = natal
+    ? glanceMonths(view, today, person.timeZone)
+    : calendarGlanceMonths(view, today)
+  const astro = sources.astro
+    ? await collectAstroFacts({ ...person, timezone: person.timeZone }, at)
+    : null
+  const hits =
+    astro &&
+    slowExactsIn(
+      {
+        chart: astro._chart,
+        placeUnreliable: astro.natal.placeUnreliable === true,
+        timeUnknown: person.birthTimeUnknown === true,
+      },
+      months,
+      person.timeZone
+    )
+  const text = formatYearGlance(
+    { view, today, timeZone: person.timeZone, birthDate: person.birthDate, natal, hits },
+    lang
+  )
   return lang === 'ko' ? koStructuralLabels(text) : text
 }
 

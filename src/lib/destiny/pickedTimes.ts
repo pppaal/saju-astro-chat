@@ -189,7 +189,7 @@ const ADULT = 18
 const LAST_NAMED_AGE = 80
 const YEARS_AHEAD = 10
 /** 이만큼은 남아야 이번 달을 고를 수 있다. */
-const MONTH_MIN_DAYS_LEFT = 14
+export const MONTH_MIN_DAYS_LEFT = 14
 export const LOVE_MONTH_MIN_SCORE = 3
 
 export type CountedCycle = LifeCycle & { c: PeriodCount }
@@ -414,13 +414,13 @@ const COUNT_WORD: Readonly<Record<Locale, readonly string[]>> = {
   en: ['', 'one', 'two', 'three', 'four', 'five', 'six'],
 }
 
-type Level = 'good' | 'hard' | 'even'
-const levelOf = (score: number): Level =>
+export type Level = 'good' | 'hard' | 'even'
+export const levelOf = (score: number): Level =>
   score >= GOOD_FROM ? 'good' : score <= HARD_FROM ? 'hard' : 'even'
 const LEVEL_WORD: Readonly<Record<Level, Pair>> = {
   good: w('좋은 편', 'on the good side'),
-  hard: w('힘든 편', 'on the hard side'),
-  even: w('보통', 'in between'),
+  hard: w('힘이 드는 편, 챙길 일이 많음', 'on the harder side, more to look after'),
+  even: w('한쪽으로 치우치지 않음', 'leaning neither way'),
 }
 
 /** 어느 말로 읽나 — 어른 · 만 70세부터 · 아직 18세 전 · 지나간 어린 시절. */
@@ -570,6 +570,18 @@ function periodWords(c: PeriodCount, voice: Voice, locale: Locale): string {
   return sentence(all.flat().slice(0, 1), [], c.isVoid, locale)
 }
 
+/** 한 해 한눈에의 한 달 — 그 달의 말 하나와 다른 쪽 하나. */
+export function monthWords(c: PeriodCount, voice: 'adult' | 'young', locale: Locale): string {
+  const gods = godPhrases(c, GOD_WORDS[voice], lifeNeutral(c), locale)
+  const spots = placePhrases(c, PLACES, voice, locale)
+  const good = sideOf(c.all || c.favor) > 0
+  const plus = [...gods.plus, ...spots.plus]
+  const minus = [...spots.minus, ...gods.minus]
+  const [mine, others] = good ? [plus, minus] : [minus, plus]
+  const main = [...mine, ...gods.even].slice(0, 1)
+  return sentence(main, others.slice(0, main.length ? 1 : 2), c.isVoid, locale)
+}
+
 /** 고른 사랑의 때에도 걸리는 것 — 배우자 자리 · 집 · 나. 둘까지. */
 const loveCare = (c: PeriodCount | null, locale: Locale): string[] =>
   !c
@@ -600,27 +612,39 @@ type Side = 'good' | 'hard'
 type SideWords = Readonly<Record<Side, { over: Pair; even: Pair }>>
 const TEN_YEARS: SideWords = {
   good: {
-    over: w('가장 좋은 10년', 'the best ten years'),
-    even: w('그중 나은 10년', 'the best of these'),
+    over: w('잘 풀리기 쉬운 10년', 'ten years when more goes their way'),
+    even: w('조금 더 수월한 10년', 'a little easier than the others'),
   },
   hard: {
-    over: w('가장 힘든 10년', 'the hardest ten years'),
-    even: w('그중 덜 편한 10년', 'the least easy of these'),
+    over: w('조심해서 갈 10년', 'ten years to take with care'),
+    even: w('조금 더 챙길 10년', 'a little more care needed than in the others'),
   },
 }
 /** 가장 좋은 칸이 이미 지났을 때 — '좋은 때는 다 지났다'로 들리지 않게 지나온 것끼리만 견준다. */
 const TEN_YEARS_PAST_BEST: SideWords['good'] = {
-  over: w('지나온 10년 가운데 가장 좋음', 'the best of those already past'),
-  even: w('지나온 10년 가운데 나음', 'the best of those already past'),
+  over: w('지나온 10년 가운데 잘 풀리기 쉬웠던 때', 'easier than the others already past'),
+  even: w('지나온 10년 가운데 조금 더 수월했던 때', 'a little easier than the others already past'),
 }
 const TEN_YEARS_AHEAD: SideWords = {
   good: {
-    over: w('앞으로는 여기가 가장 좋음', 'the best of those still ahead'),
-    even: w('앞으로는 여기가 나음', 'the best of those still ahead'),
+    over: w(
+      '앞으로 남은 것 가운데 잘 풀리기 쉬운 10년',
+      'of those still ahead, the one when more goes their way'
+    ),
+    even: w(
+      '앞으로 남은 것 가운데 조금 더 수월한 10년',
+      'of those still ahead, a little easier than the others'
+    ),
   },
   hard: {
-    over: w('앞으로는 여기가 가장 힘듦', 'the hardest of those still ahead'),
-    even: w('앞으로는 여기가 덜 편함', 'the least easy of those still ahead'),
+    over: w(
+      '앞으로 남은 것 가운데 조심해서 갈 10년',
+      'of those still ahead, the one to take with care'
+    ),
+    even: w(
+      '앞으로 남은 것 가운데 조금 더 챙길 10년',
+      'of those still ahead, a little more care needed than in the others'
+    ),
   },
 }
 /** 해와 달에는 홀로 으뜸인 때의 이름(top)도 있다. */
@@ -629,24 +653,30 @@ const YEARS: Readonly<Record<Side, RankWords>> = {
   good: {
     top: w('가장 좋은 해', 'the best year'),
     over: w('좋은 해', 'a good year'),
-    even: w('그중 나은 해', 'the best of these'),
+    even: w('조금 더 수월한 해', 'a little easier than the others'),
   },
   hard: {
-    top: w('가장 힘든 해', 'the hardest year'),
-    over: w('힘든 해', 'a hard year'),
-    even: w('그중 덜 편한 해', 'the least easy of these'),
+    top: w('조심해서 갈 해', 'a year to take with care'),
+    over: w('조심해서 갈 해', 'a year to take with care'),
+    even: w('조금 더 챙길 해', 'a little more care needed than in the others'),
   },
 }
 const TIMES: Readonly<Record<Side, RankWords>> = {
   good: {
     top: w('가장 좋은 때', 'best time'),
     over: w('좋은 때', 'good time'),
-    even: w('그중 나은 때', 'the better time'),
+    even: w(
+      '한쪽으로 치우치지 않지만 조금 더 수월한 때',
+      'leaning neither way, a little easier than the others:'
+    ),
   },
   hard: {
-    top: w('가장 힘든 때', 'hardest time'),
-    over: w('힘든 때', 'hard time'),
-    even: w('그중 덜 편한 때', 'the least easy time'),
+    top: w('조심할 때', 'time to take with care'),
+    over: w('조심할 때', 'time to take with care'),
+    even: w(
+      '한쪽으로 치우치지 않지만 조금 더 챙길 때',
+      'leaning neither way, a little more care needed than in the others:'
+    ),
   },
 }
 
@@ -750,7 +780,7 @@ function cycleRows(p: PickedTimes, { locale, today }: Row): string[] {
         p.bestAhead.length ? TEN_YEARS_PAST_BEST : TEN_YEARS.good,
         level === 'good'
       ),
-      ...tag(c, p.hardest, TEN_YEARS.hard, level === 'hard'),
+      ...(level === 'good' ? [] : tag(c, p.hardest, TEN_YEARS.hard, level === 'hard')),
     ]
     const labels =
       voice === 'childhood'
@@ -760,7 +790,10 @@ function cycleRows(p: PickedTimes, { locale, today }: Row): string[] {
             level !== 'even' && named.length ? '' : LEVEL_WORD[level][locale],
             ...named,
             ...tag(c, p.bestAhead, TEN_YEARS_AHEAD.good, level === 'good'),
-            ...tag(c, p.hardestAhead, TEN_YEARS_AHEAD.hard, level === 'hard'),
+            // 남은 칸이 좋은 것뿐이면 그 가운데 가장 낮은 칸도 좋은 편이다 — '조금 더 챙길'이라 하지 않는다.
+            ...(level === 'good'
+              ? []
+              : tag(c, p.hardestAhead, TEN_YEARS_AHEAD.hard, level === 'hard')),
           ]
     const when = ko
       ? `만 ${c.startAge}세부터 (${c.from}쯤)`
@@ -940,8 +973,8 @@ function loveRows(p: PickedTimes, { locale, today, period }: Row): string[] {
 
 const MONEY_YEAR: Readonly<Record<Level, Pair>> = {
   good: w('모으기 좋은 편', 'on the good side for putting money aside'),
-  hard: w('나갈 돈이 많기 쉬운 편', 'on the hard side, more tends to go out'),
-  even: w('크게 늘지도 줄지도 않기 쉬움', 'in between, not likely to rise or fall much'),
+  hard: w('나갈 돈이 많기 쉬운 편', 'more tends to go out than usual'),
+  even: w('크게 늘지도 줄지도 않기 쉬움', 'not likely to rise or fall much'),
 }
 
 function moneyRows(p: PickedTimes, row: Row): string[] {
@@ -1030,8 +1063,8 @@ export function formatPickedTimes(
   const blocks = [
     ...block(
       L(
-        '10년씩 (시작하는 나이와 날짜. 어린 시절은 배경일 뿐이고 본인 기억이 먼저임. 가장 좋은 10년과 가장 힘든 10년은 만 18~80세에 시작하는 칸에서 고름. 목록의 끝은 표의 끝일 뿐임):',
-        'Ten years at a time (starting age and date; childhood is background only and their own memory comes first; the best and the hardest are picked among those starting at age 18 to 80; the list ends where the table ends):'
+        '10년씩 (시작하는 나이와 날짜. 어린 시절은 배경일 뿐이고 본인 기억이 먼저임. 잘 풀리기 쉬운 10년과 조심해서 갈 10년은 만 18~80세에 시작하는 칸에서 고름. 목록의 끝은 표의 끝일 뿐임):',
+        'Ten years at a time (starting age and date; childhood is background only and their own memory comes first; the good ones and the ones to take with care are picked among those starting at age 18 to 80; the list ends where the table ends):'
       ),
       cycleRows(p, row)
     ),
@@ -1155,8 +1188,8 @@ export function formatPickedDays(
     return `- ${name} ${d.iso} (${weekdayOf(d.iso, locale)}${tie})${said ? `: ${said}` : ''}`
   }
   const head = L(
-    `## 계산이 고른 때: ${month.ym}의 날 (이 사이트의 달력 페이지에 있는 표시 그대로임. 날마다 왜 그날인지와 해 볼 일 하나씩. 좋은 날은 하려던 일을 하는 날, 힘든 날은 큰일을 미루는 날. 여기 없는 날도 막힌 날이 아님)`,
-    `## PICKED BY THE CALCULATION: days of ${month.ym} (the marks are those of this site's own calendar page; each day has its reason and one use. best days are for going after something, hard days for putting big things off; days not listed are not forbidden)`
+    `## 계산이 고른 때: ${month.ym}의 날 (이 사이트의 달력 페이지에 있는 표시 그대로임. 날마다 왜 그날인지와 해 볼 일 하나씩. 좋은 날은 하려던 일을 하는 날, 조심할 날은 큰일을 미루는 날. 여기 없는 날도 막힌 날이 아님)`,
+    `## PICKED BY THE CALCULATION: days of ${month.ym} (the marks are those of this site's own calendar page; each day has its reason and one use. best days are for going after something, days to take with care for putting big things off; days not listed are not forbidden)`
   )
   // 이름은 점수로 붙이고(으뜸과 같은 점수면 함께 '가장'), 줄은 날짜 순서로 — 휴대폰에서 달력처럼 읽힌다.
   const rows = (days: readonly MarkedDay[], isHard: boolean, first: string, next: string) =>
@@ -1166,6 +1199,11 @@ export function formatPickedDays(
   return [
     head,
     ...rows(best, false, L('가장 좋은 날', 'best day'), L('그다음 좋은 날', 'next good day')),
-    ...rows(hard, true, L('가장 힘든 날', 'hardest day'), L('그다음 힘든 날', 'next hard day')),
+    ...rows(
+      hard,
+      true,
+      L('조심할 날', 'day to take with care'),
+      L('그다음으로 조심할 날', 'also a day to take with care')
+    ),
   ].join('\n')
 }

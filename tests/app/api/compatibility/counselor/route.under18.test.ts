@@ -67,6 +67,7 @@ vi.mock('@/lib/llm/claudeSSE', () => ({ streamClaudeAsSSE: vi.fn() }))
 import { POST } from '@/app/api/compatibility/counselor/route'
 import { initializeApiContext } from '@/lib/api/middleware'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
+import { COUPLE_EXAMPLE } from '@/lib/prompts/counselorExample'
 import { buildRelationToneBlock } from '@/lib/compatibility/counselor/relationConfig'
 
 const LEO = {
@@ -143,6 +144,7 @@ describe('couple counselor route with somebody under 18', () => {
     expect(system).toContain(
       'anyone is under 18: no romance, marriage, bodies or looks, no secret or private meetings'
     )
+    expect(system).not.toContain(COUPLE_EXAMPLE.saju.en)
     expect(system.endsWith(buildRelationToneBlock('friend', 'en'))).toBe(true)
   })
 
@@ -154,6 +156,27 @@ describe('couple counselor route with somebody under 18', () => {
     expect(data).not.toContain('under 18')
     expect(data).toMatch(/^== Reading \(decided in code\) ==\n\[VERDICT/)
     expect(data).toContain('== COUPLE LOVE YEARS ==')
+    expect(system).toContain(COUPLE_EXAMPLE.saju.en)
     expect(system.endsWith(buildRelationToneBlock('lover', 'en'))).toBe(true)
+  })
+
+  it('a year month by month: the marked months for two adults in love, nothing for friends or under 18', async () => {
+    const YEAR = 'Can you go through 2027 month by month?'
+    const HEAD = '## PICKED BY THE CALCULATION: THE YEAR AT A GLANCE (2027, the two of them'
+    const turnOf = async (second: unknown) => {
+      vi.mocked(streamClaudeAsSSE).mockClear()
+      return sent(second, YEAR)
+    }
+    const adults = await turnOf(mia('1986-05-02'))
+    expect(adults.turn.split(HEAD)[1].match(/^- 2027-\d\d-\d\d~/gm)).toHaveLength(12)
+    expect(adults.turn).not.toMatch(/\{[AB]\}/)
+    // 표 다음에 날짜 줄, 맨 끝에 질문.
+    expect(adults.turn).toMatch(
+      /\[The next seven days\] today Saturday, December 26 · [^\n]+\n\n(?:.|\n)*month by month\?/
+    )
+    const friends = await turnOf(mia('1986-05-02', 'friend'))
+    expect(friends.turn).not.toContain(HEAD)
+    expect(friends.system).not.toContain(COUPLE_EXAMPLE.saju.en)
+    expect((await turnOf(mia('2011-05-02'))).turn).not.toContain(HEAD)
   })
 })

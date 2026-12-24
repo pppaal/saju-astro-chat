@@ -12,6 +12,7 @@
 import type { NextRequest } from 'next/server'
 import { ADULT_AGE } from '@/lib/compatibility/minors'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
+import { addDaysYmd, dayInWords } from '@/lib/destiny/fullDate'
 import { enabledLocale } from '@/i18n/localeSwitch'
 
 export type CounselorLang = 'ko' | 'en'
@@ -115,6 +116,20 @@ export function buildScopeLine(sources: DestinySources, lang: CounselorLang): st
   return lang === 'en'
     ? `[Scope for THIS answer] Saju only. Even if astrology came up earlier in this chat, don't continue it; answer from the saju data alone.\n\n`
     : `[이번 답변 범위] 사주만 사용. 이전 대화에 점성이 나왔더라도 이어 가지 말고, 사주 자료만으로 답해.\n\n`
+}
+
+/**
+ * 다가올 7일 — 오늘과 그 뒤 이레를 답에 그대로 옮길 말로('내일 12월 27일 일요일' / 'Tuesday, December 29').
+ * 요일을 모델이 셈하면 토요일에 '이번 주 화요일'이라고 지난 날을 말했다. today 는 보는 사람의 현지 날짜.
+ */
+export function buildNextDaysLine(today: string, lang: CounselorLang): string {
+  const ko = lang === 'ko'
+  const names = ko ? ['오늘 ', '내일 '] : ['today ', 'tomorrow ']
+  const days = Array.from({ length: 8 }, (_, i) => {
+    const ymd = addDaysYmd(today, i)
+    return `${names[i] ?? ''}${dayInWords(ymd, lang, ymd.slice(0, 4) !== today.slice(0, 4))}`
+  })
+  return `[${ko ? '다가올 7일' : 'The next seven days'}] ${days.join(' · ')}\n\n`
 }
 
 /**

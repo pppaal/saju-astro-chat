@@ -932,3 +932,43 @@ export function pickDetailMonths(
   const day = asked ? Number(alone[1] ?? alone[2]) : 0
   return day && focus.year === undefined ? pick([nextMonthWithDay(day, opts.today)]) : []
 }
+
+// ─── 한 해를 통째로 묻는 말 ─────────────────────────────────────────────────────────────
+
+/** 달을 견주어 묻는 말 — '월별로', '몇 월이', '어느 달', 'month by month', 'which month'. */
+const ASKS_MONTHS =
+  /월별|달별|달마다|다달이|한\s*달씩|몇\s*월|(?:어느|어떤|무슨|좋은|나쁜|힘든|조심할)\s*달(?![라력리랐])|\bmonth[\s-]+by[\s-]+month\b|\b(?:which|what|best|worst|good|bad|hard(?:est)?)\s+months?\b|\bby\s+month\b|\bmonths?\s+(?:ahead|to\s+(?:avoid|watch))\b/i
+/** 한 해 전체를 묻는 말. 지나간 동안('1년 전', '1년째')은 아니다. */
+const ASKS_WHOLE_YEAR =
+  /(?:한\s*해|일\s*년|(?<!\d)1년)(?!\s*(?:전|동안|째|간|반|넘|만에|정도|이상|내내|가\s*지))|12\s*개월|열두\s*달|상반기|하반기|\b(?:whole|entire|full|coming|rest\s+of\s+the)\s+year\b|\byear\s+ahead\b|\bnext\s+(?:12|twelve)\s+months\b/i
+/** 올해가 이만큼도 남지 않았으면 다가올 열두 달로 본다. */
+const YEAR_MIN_DAYS_LEFT = 90
+
+/**
+ * 이번 질문이 한 해를 통째로 묻나 — 그 해, 해를 짚지 않았으면 'ahead'(다가올 열두 달), 아니면 null. 해 하나를
+ * 짚은 질문도 그 해를 묻는 것으로 본다. 달을 짚은 질문('3월은요?')은 그 달의 날이 답한다.
+ */
+export function askedYearView(
+  texts: readonly TimeText[],
+  opts: MonthOptions
+): number | 'ahead' | null {
+  if (!texts.length) return null
+  const thisYear = Number(opts.today.slice(0, 4))
+  const { text } = askedOf(texts[0], thisYear)
+  const whole = ASKS_MONTHS.test(text) || ASKS_WHOLE_YEAR.test(text)
+  const relative = askedRelativeYears(text).map((y) => thisYear + y.offset)
+  const named = [...new Set([...mentionedYears(text, opts.birthYear, thisYear), ...relative])]
+  const ahead = named.filter((y) => y >= thisYear)
+  if (named.length && !ahead.length) return null
+  if (!whole && (named.length !== 1 || mentionedMonths(text, opts).length)) return null
+  const asked =
+    ahead[0] ??
+    pickDetailYears(texts, {
+      birthYear: opts.birthYear,
+      currentYear: thisYear,
+      isCovered: (y) => y < thisYear,
+    })[0]
+  const daysLeft = (Date.UTC(thisYear, 11, 31) - Date.parse(`${opts.today}T00:00:00Z`)) / 86_400_000
+  if (asked === undefined || (asked === thisYear && daysLeft < YEAR_MIN_DAYS_LEFT)) return 'ahead'
+  return asked
+}

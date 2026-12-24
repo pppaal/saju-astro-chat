@@ -42,6 +42,7 @@ vi.mock('@/lib/rateLimit', () => ({ rateLimit: h.rateLimit }))
 vi.mock('@/lib/destiny/counselorContextCache', () => ({
   ensureCounselorContext: h.ensureCounselorContext,
   buildCounselorYearDetail: () => '',
+  buildCounselorYearGlance: async () => '',
   buildCounselorMonthDays: async () => '',
   buildCounselorPickedDays: async () => '',
 }))
@@ -92,6 +93,7 @@ vi.mock('@/lib/api/middleware', () => ({
 vi.mock('@/lib/compatibility/compatCounselorContext', () => ({
   buildCompatCounselorContext: h.buildCompatCounselorContext,
   buildCompatCoupleYearDetail: async () => '',
+  buildCompatCoupleYearGlance: async () => '',
   buildCompatCoupleMonthDays: async () => '',
 }))
 vi.mock('@/lib/streaming', () => ({ createFallbackSSEStream: h.createFallbackSSEStream }))
@@ -471,6 +473,13 @@ describe('/api/counselor/realtime — reply language follows the latest message'
 })
 
 // ── 궁합 상담 ───────────────────────────────────────────────────────────────────
+/** 맨 앞의 날짜 줄(다가올 7일)은 도는 날마다 다르다 — 있는지만 보고 떼어 낸다. */
+const withoutDays = (userPrompt: string) => {
+  const days = /^\[(?:다가올 7일|The next seven days)\] [^\n]+\n\n/
+  expect(userPrompt).toMatch(days)
+  return userPrompt.replace(days, '')
+}
+
 describe('/api/compatibility/counselor — reply language follows the latest message', () => {
   const persons = [
     {
@@ -521,7 +530,7 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
     )
     expect(arg.systemPrompt).toContain('반드시 한국어로만 답해요')
     expect(arg.cachedUserContext).toBe('compat-ctx-ko')
-    expect(arg.userPrompt).toBe(KO_COMPAT_Q)
+    expect(withoutDays(arg.userPrompt)).toBe(KO_COMPAT_Q)
     expect(h.consumeCredits).toHaveBeenCalledTimes(1)
   })
 
@@ -532,7 +541,7 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       true
     )
     expect(arg.cachedUserContext).toBe('compat-ctx-en')
-    expect(arg.userPrompt).toBe('How compatible are we? Should we get married?')
+    expect(withoutDays(arg.userPrompt)).toBe('How compatible are we? Should we get married?')
   })
 
   it('Spanish question → EN context + reply-in-user-language prompt and turn line', async () => {
@@ -545,7 +554,7 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       )
     ).toBe(true)
     expect(arg.systemPrompt).not.toContain('Always respond in English only')
-    expect(arg.userPrompt).toBe(`${MIRROR_LINE}\n\n${q}`)
+    expect(withoutDays(arg.userPrompt)).toBe(`${MIRROR_LINE}\n\n${q}`)
   })
 
   it("undecidable latest message (??) keeps the earlier Korean question's language", async () => {
@@ -572,7 +581,7 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
     )
     expect(arg.systemPrompt).toContain('반드시 한국어로만 답해요')
     expect(arg.cachedUserContext).toBe('compat-ctx-ko')
-    expect(arg.userPrompt).toBe(MIXED_Q)
+    expect(withoutDays(arg.userPrompt)).toBe(MIXED_Q)
   })
 
   it('"Venus retrograde 조심해야 돼?" after a Korean first question → KO', async () => {
@@ -614,7 +623,7 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       true
     )
     expect(arg.cachedUserContext).toBe('compat-ctx-en')
-    expect(arg.userPrompt).toBe(q)
+    expect(withoutDays(arg.userPrompt)).toBe(q)
   })
 
   it.each(KO_WITH_LABEL)('a fresh chat opening with %j → KO prompt and context', async (q) => {
