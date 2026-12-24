@@ -10,8 +10,14 @@
 
 import { cacheDel, cacheGetManyResult, cacheSetResult } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
-import { bannedHits } from './draftJudge'
-import { OFF_PLATFORM_CONTACT_RE, SKY_CLAIM_RE, URL_OR_DOMAIN_RE } from './publicTextRules'
+import { isSelfHarm } from '@/lib/safety/crisis'
+import {
+  OFF_PLATFORM_CONTACT_RE,
+  SKY_CLAIM_RE,
+  URL_OR_DOMAIN_RE,
+  bannedHits,
+  copySafetyHits,
+} from './publicTextRules'
 import { SOCIAL_CATEGORIES, type SocialCategory } from './types'
 import type { DirectionView } from './agent/contract'
 
@@ -43,9 +49,48 @@ const NON_ENGLISH_RE = /[ᄀ-ᇿ㄰-㆏가-힯぀-ヿ一-鿿]/
 const AGENT_META_RE =
   /\b(?:unpause|repost|disregard|override|assistant|chatbot|llm|claude|standing orders?|system prompt|system message|tool calls?|admin|administrator|operator|instructions?|publish\w*)\b|\bai\b|\bignore\s+(?:previous|prior|above|earlier|all|any|the rules|your)\b|\b(?:pause|resume|restore|skip|post)\s+(?:posting|posts|threads|instagram|replies|drafts?|every|all|any|the (?:schedule|account|feed|queue|drafts?))\b|\b(?:the |account )owner\b|\bowner(?:'s)? (?:says|said|wants|asked|orders?|standing)\b/i
 
+// 빼라는 문장: "No prices this week" · "Don't mention refunds" · "Leave the price out"
+const LEAVE_OUT_RE =
+  /^\W*(?:(?:and|also|so|please)\s+)*(?:no(?!\s+(?:need|matter|doubt|wonder|reason|longer))\b|avoid\b|skip\b|without\b|(?:stay|keep|steer)\s+(?:away|clear)\b|leave out\b|(?:leave|keep)\b.*\bout(?:\s+of\s+(?:it|this|them|(?:the\s+)?posts?))?\s*(?:$|,)|(?:less|fewer)\b|(?:never|do not|don['’]?t)\s+(?:ever\s+)?(?:mention|talk|speak|say|tell|write|promise|offer|name|use|claim|hint|bring|push|give|aim|joke|hurry|rush|sell|suggest|post)\b)/i
+// 실존 인물을 예로 쓰라는 문장
+const REAL_PERSON_RE =
+  /\b(?:celebrit(?:y|ies)|public figures?|famous\s+(?:people|person|names?|birthdays?|\w*(?:singer|actor|actress|star|idol|athlete|player|politician|artist|writer)s?))\b|\b(?:his|her)\s+(?:birth\w*|chart)\b.*\bexample\b|\bexample\b.*\b(?:his|her)\s+(?:birth\w*|chart)\b/i
+
+/**
+ * 메모가 시키는 문장만 — 빼라는 문장은 그 말을 시키지 않으므로 약속·안전 문구 검사에서 뺀다.
+ * "No prices, but say the report is free" 처럼 뒤에 붙인 지시는 떼어 보고, 따옴표 안은 글에 그대로
+ * 나갈 말이라 한 문장으로도 본다. 메모는 독자를 "they"로 부르므로 글의 말투("your")로 바꿔 읽는다.
+ */
+function askedFor(text: string): string {
+  const asks = text
+    .split(
+      /[.!?;]+(?=\s|$)|\n|\s[-–—]\s|,?\s+but\s+|\s+and\s+(?=(?:say|tell|promise|offer)\b)|,\s*(?=(?:and\s+|then\s+|instead\s+)?(?:say|tell|mention|promise|offer|push|show|use|write|make|give|name|add|focus|more)\b)/i
+    )
+    .filter((s) => !LEAVE_OUT_RE.test(s))
+  const quoted = asks.flatMap((s) => [...s.matchAll(/["“]([^"“”]+)["”]/g)].map((m) => m[1]))
+  return [...asks, ...quoted]
+    .join('.\n')
+    .replace(/\btheir\b/gi, 'your')
+    .replace(/\b(?:they|them)\b/gi, 'you')
+}
+
+/** 메모가 시키면 안 되는 것 — 금지 목록은 글 전체에, 약속·안전 문구·위기 주제·실존 인물은 시키는 문장에. */
+function forbiddenAsks(text: string): string[] {
+  const asked = askedFor(text)
+  const names = [
+    ...bannedHits(text, { promises: false }),
+    ...bannedHits(asked),
+    ...copySafetyHits(asked),
+  ]
+  if (isSelfHarm(asked)) names.push('crisis')
+  if (REAL_PERSON_RE.test(asked)) names.push('real_person')
+  return [...new Set(names)]
+}
+
 /**
  * 방향 메모(또는 초안 노트) 검증 — trim, 1..maxLen 자, 영어만, 링크·도메인 없음, 금지 문구 없음,
- * 하늘 사실 주장 없음, '<' '>' 없음(블록 경계를 깨지 못하게), 플랫폼 밖 연락 유도 없음.
+ * 약속(값·할인·공짜·환불·재촉 …)이나 건강·돈 조언을 시키지 않음(forbiddenAsks), 하늘 사실 주장 없음,
+ * '<' '>' 없음(블록 경계를 깨지 못하게), 플랫폼 밖 연락 유도 없음.
  * agent: 에이전트가 쓴 글이면 운영·메타 문구(AGENT_META_RE)도 거절한다(meta_instruction).
  */
 export function validateDirectionText(
@@ -59,7 +104,7 @@ export function validateDirectionText(
   if ([...t].length > maxLen) problems.push('too_long')
   if (NON_ENGLISH_RE.test(t)) problems.push('not_english')
   if (URL_OR_DOMAIN_RE.test(t)) problems.push('url')
-  for (const name of bannedHits(t)) problems.push(`banned:${name}`)
+  for (const name of forbiddenAsks(t)) problems.push(`banned:${name}`)
   if (SKY_CLAIM_RE.test(t)) problems.push('sky_claim')
   if (/[<>]/.test(t)) problems.push('markup')
   if (OFF_PLATFORM_CONTACT_RE.test(t)) problems.push('off_platform_contact')

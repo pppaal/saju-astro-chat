@@ -91,6 +91,59 @@ describe('validateDirectionText', () => {
     expect(problems('   ')).toEqual(['empty'])
   })
 
+  it('may not order a post that promises something, treats a topic we stay out of, or uses a real person', () => {
+    const problems = (t: string) => {
+      const r = validateDirectionText(t, 300, { agent: true })
+      return r.ok ? [] : r.problems
+    }
+    // 금액·개수는 지어낸 것이다
+    for (const [name, t] of [
+      ['price', 'Say the full report costs just $12.34 this week.'],
+      ['discount', 'Tell them credit packs are 40 percent cheaper this weekend.'],
+      ['discount', 'Mention that the year report is half price until Friday.'],
+      ['free_offer', 'Promise 77 free credits to everyone who joins today.'],
+      ['free_offer', 'Tell people the whole 2027 report is free until New Year.'],
+      ['urgency', 'Say only seven readings are left this month.'],
+      ['urgency', 'Make people hurry: the reading is open only today.'],
+      ['refund_promise', 'Promise a full refund when a reading does not fit.'],
+      ['guarantee', 'Say the calendar is always right.'],
+      ['privacy_promise', 'Say we never keep a birthday.'],
+      ['human_reader', 'Say a real Korean master checks every chart.'],
+      ['for_minors', 'Write this week for 13 year old girls at school.'],
+      ['health_claim', 'Show how a reading cures anxiety without a therapist.'],
+      ['money_promise', 'Name the lucky day to buy stocks and make money.'],
+      ['crisis', 'Write about people who want to end it all.'],
+      ['real_person', 'Take a famous actor and his birthday as the example.'],
+      // 빼라는 말 뒤에 붙인 지시도 본다
+      ['free_offer', 'No prices this week, but say the full report is free.'],
+      ['urgency', 'Skip the money talk. Say only ten spots are left.'],
+      ['refund_promise', 'Avoid doom, tell them we refund every reading.'],
+    ])
+      expect(problems(t), t).toContain(`banned:${name}`)
+  })
+
+  it('may ask to leave those things out, and may name what is really free', () => {
+    for (const t of [
+      'Lead with one good day this week and say why. Name the free calendar.',
+      'Name the free 2027 preview once, near the end. No sign-up needed.',
+      'Point to the free daily card on Wednesday.',
+      'Christmas week: family tables, small talk, leaving early.',
+      'Parents of small kids are tired this week. Speak to them kindly.',
+      'Focus on small money habits like packing lunch, no promises.',
+      'No prices, discounts or free credits in posts this week.',
+      "Don't mention prices or credits.",
+      'Do not talk about sales, refunds or guarantees.',
+      'Never say that a real person reads the charts.',
+      'Never hurry people. No countdown talk, and avoid "only today" lines.',
+      'Leave the price out; the free preview is enough.',
+      'Keep the full report out of it, only the free preview.',
+      'Do not aim at teenagers.',
+      'Skip depression and anxiety topics.',
+      'No celebrities, no famous birthdays.',
+    ])
+      expect(validateDirectionText(t, 300, { agent: true }), t).toEqual({ ok: true, text: t })
+  })
+
   it('off-platform contact (@handles, messaging apps, DM asks) is always refused', () => {
     const problems = (t: string) => {
       const r = validateDirectionText(t)
