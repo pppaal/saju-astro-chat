@@ -19,6 +19,8 @@ import { tarotThemes, tarotCreditCostFor } from '@/lib/tarot/tarot-spreads-data'
 import type { Spread } from '@/lib/tarot/tarot.types'
 import { AppShell } from '@/components/ui/AppShell'
 import { ChatInputArea } from '@/components/destiny-map/chat-panels'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
+import { useHelpFirst } from '@/hooks/useHelpFirst'
 import inputAreaStyles from '@/components/destiny-map/chat-panels/ChatInputArea.module.css'
 import styles from './TarotChatScreen.module.css'
 
@@ -93,6 +95,7 @@ export default function TarotChatScreen() {
   const optionsRef = useRef<HTMLDivElement>(null)
   const [expandedSpreadId, setExpandedSpreadId] = useState<string | null>(null)
   const [isChecking, setIsChecking] = useState(false)
+  const help = useHelpFirst(locale)
 
   // 덱·스프레드 칩 팝오버 — 바깥 클릭/Esc 로 닫기.
   useEffect(() => {
@@ -129,6 +132,11 @@ export default function TarotChatScreen() {
     const q0 = rawQuestion.trim()
     if (!q0 || isChecking) return
     setIsChecking(true)
+    // 도움 전화가 먼저 — 위기 질문이면 카드도 로그인 창도 없고, 글을 주소에 싣지도 않는다.
+    if (await help.ask(q0)) {
+      setIsChecking(false)
+      return
+    }
     const readingPath = `/tarot/${selectedSpread.categoryId}/${selectedSpread.spread.id}?question=${encodeURIComponent(q0)}&deck=${selectedDeck}`
 
     // 비로그인 손님은 prefetch(로그인 사용자의 크레딧 사전 확인)를 건너뛰고 바로 리딩 화면으로 보낸다.
@@ -307,6 +315,7 @@ export default function TarotChatScreen() {
           {/* 유도 질문 칩 — 입력창 바로 위. 한 줄 가로 스크롤(오른쪽 끝이 흐려 옆에 더 있다는 걸
             보인다), 클릭 = 그 질문으로 바로 리딩 시작(startReading). */}
           <div className="w-full max-w-xl mx-auto px-3 mb-2">
+            <CrisisWindow help={help} note />
             <div
               className={`${styles.chipScroller} flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
               data-tarot-chips
@@ -344,6 +353,7 @@ export default function TarotChatScreen() {
             onInputChange={setQuestion}
             onKeyDown={handleKeyDown}
             onSend={handleSend}
+            focusToken={help.focusToken}
             theme="dark"
             styles={TAROT_INPUT_STYLES}
             topSlot={

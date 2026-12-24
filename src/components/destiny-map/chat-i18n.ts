@@ -8,7 +8,8 @@ export type Copy = {
   crisisTitle: string
   crisisMessage: string
   crisisHotline: string
-  crisisHotlineNumber: string
+  /** One tap each: call or text. Same lines and order as crisisMessage, then a further one. */
+  crisisLines: { label: string; href: string }[]
   crisisClose: string
   groundingTip: string
 }
@@ -22,7 +23,12 @@ export const CHAT_I18N: Record<LangKey, Copy> = {
     crisisMessage:
       'It sounds like you are going through a very difficult time. Support is available.',
     crisisHotline: 'Crisis Hotline',
-    crisisHotlineNumber: '988 (US) / 116 123 (UK)',
+    crisisLines: [
+      { label: 'Call 988 (US)', href: 'tel:988' },
+      { label: 'Text 988 (US)', href: 'sms:988' },
+      { label: 'Call 109 (Korea)', href: 'tel:109' },
+      { label: 'Call 116 123 (UK)', href: 'tel:116123' },
+    ],
     crisisClose: 'I understand',
     groundingTip: 'Take a deep breath and notice 5 things you can see around you.',
   },
@@ -34,7 +40,12 @@ export const CHAT_I18N: Record<LangKey, Copy> = {
     crisisMessage:
       '지금 많이 힘드시죠. 혼자 버티지 않아도 됩니다. 전문 상담과 긴급 도움을 받을 수 있어요.',
     crisisHotline: '위기 상담 전화',
-    crisisHotlineNumber: '109 (자살예방) / 1577-0199 (정신건강)',
+    crisisLines: [
+      { label: '988 전화 (미국)', href: 'tel:988' },
+      { label: '988 문자 (미국)', href: 'sms:988' },
+      { label: '109 전화 (한국)', href: 'tel:109' },
+      { label: '1577-0199 전화 (한국 정신건강)', href: 'tel:15770199' },
+    ],
     crisisClose: '확인했어요',
     groundingTip: '잠시 숨을 고르고, 지금 눈에 보이는 것 다섯 가지를 천천히 짚어보세요.',
   },

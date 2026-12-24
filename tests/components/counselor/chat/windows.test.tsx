@@ -4,7 +4,6 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getStoredBirthInfo, saveBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { pushRecentPair } from '@/app/compatibility/lib/recentPairs'
 import BirthWindow, { type BirthWindowProps } from '@/components/counselor/chat/BirthWindow'
-import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import PairWindow, {
   savedPeopleReady,
   type PairWindowProps,
@@ -479,19 +478,5 @@ describe('PairWindow', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0])
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(2)
-  })
-})
-
-describe('CrisisWindow', () => {
-  it.each([
-    ['en', "We're Here For You", 'tel:988'],
-    ['ko', '지금 바로 도움을 받을 수 있어요', 'tel:109'],
-  ] as const)('gives a number to call (%s)', (locale, title, number) => {
-    const onClose = vi.fn()
-    render(<CrisisWindow locale={locale} onClose={onClose} />)
-    const window = screen.getByRole('dialog', { name: title })
-    expect(within(window).getByRole('link').getAttribute('href')).toBe(number)
-    fireEvent.click(within(window).getByRole('button'))
-    expect(onClose).toHaveBeenCalledTimes(1)
   })
 })

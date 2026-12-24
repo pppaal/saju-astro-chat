@@ -613,6 +613,31 @@ html:has(.screen) {
   font-weight: 400;
 }
 
+/* Above every other window: it can open over the small tarot window. */
+:global([role='dialog']):has(.hotlines) {
+  z-index: 1100;
+}
+
+.hotlines {
+  display: grid;
+  list-style: none;
+}
+
+/* Stays where the message was written, on pages without a conversation. */
+.helpNote {
+  /* The question bar of the home reaches from edge to edge. */
+  max-width: calc(100vw - 24px);
+  margin: 0 auto 12px;
+  padding: 12px 14px;
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink-2);
+  font-size: var(--site-text-small);
+  line-height: 1.55;
+  text-align: left;
+}
+
 .hotline {
   display: inline-block;
   padding-block: 10px;

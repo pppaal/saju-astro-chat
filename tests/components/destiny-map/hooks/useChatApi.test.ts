@@ -83,6 +83,7 @@ function makeOptions(overrides: Record<string, unknown> = {}) {
     cvText: '',
     autoScroll: true,
     messagesEndRef,
+    setInput: vi.fn(),
     setNotice: vi.fn(),
     onSaveMessage: vi.fn(),
     ...overrides,
@@ -101,6 +102,7 @@ beforeEach(() => {
     retryLastAnswer: mockRetryLastAnswer,
     queueResumeText: mockQueueResumeText,
     outerSendRef: { current: null },
+    help: { lang: null, open: false, ask: vi.fn(), close: vi.fn(), focusToken: undefined },
   }
 })
 
@@ -121,7 +123,7 @@ describe('useChatApi', () => {
       expect(result.current.queueResumeText).toBe(mockQueueResumeText)
       expect(result.current.connectionStatus).toBe('online')
       expect(result.current.usedFallback).toBe(false)
-      expect(result.current.showCrisisModal).toBe(false)
+      expect(result.current.help).toBe(counselorReturn.help)
     })
 
     it('reflects loading=true from the shared hook', () => {
@@ -175,23 +177,29 @@ describe('useChatApi', () => {
     })
   })
 
-  describe('beforeSend — crisis detection', () => {
-    it('opens the crisis modal when the text matches a crisis keyword', () => {
-      const { result } = renderHook(() => useChatApi(makeOptions({ lang: 'en' })))
-
-      act(() => {
-        capturedConfig.beforeSend('I want to die')
-      })
-
-      expect(result.current.showCrisisModal).toBe(true)
+  // The help lines come first: the check is in the shared hook, before `beforeSend`
+  // (tests/lib/counselor/useCounselorChat.test.ts).
+  describe('what the shared hook needs to know before it sends', () => {
+    it('says when the birthday or the birth time is missing', () => {
+      for (const [profile, missing] of [
+        [baseProfile, false],
+        [{ ...baseProfile, birthDate: '' }, true],
+        [{ ...baseProfile, birthTime: '' }, true],
+      ] as const) {
+        renderHook(() => useChatApi(makeOptions({ profile })))
+        expect(capturedConfig).toMatchObject({ lang: 'en', missingInfo: missing })
+      }
     })
 
-    it('does not open the crisis modal for ordinary text', () => {
-      const { result } = renderHook(() => useChatApi(makeOptions()))
-      act(() => {
-        capturedConfig.beforeSend('What does my year look like?')
-      })
-      expect(result.current.showCrisisModal).toBe(false)
+    it('asks the page last whether its own window takes the message', () => {
+      const onSendBlocked = vi.fn(() => true)
+      renderHook(() => useChatApi(makeOptions({ onSendBlocked })))
+      expect(capturedConfig.beforeSend('Will I move this year?')).toBe(false)
+      expect(onSendBlocked).toHaveBeenCalledWith('Will I move this year?')
+      onSendBlocked.mockReturnValue(false)
+      expect(capturedConfig.beforeSend('Will I move this year?')).toBe(true)
+      renderHook(() => useChatApi(makeOptions()))
+      expect(capturedConfig.beforeSend('Will I move this year?')).toBe(true)
     })
   })
 
@@ -235,11 +243,13 @@ describe('useChatApi', () => {
   })
 
   describe('onSendStart / onResponse', () => {
-    it('onSendStart clears the notice and resets fallback', () => {
+    it('onSendStart empties the box, clears the notice and resets fallback', () => {
       const setNotice = vi.fn()
-      const { result } = renderHook(() => useChatApi(makeOptions({ setNotice })))
+      const setInput = vi.fn()
+      const { result } = renderHook(() => useChatApi(makeOptions({ setNotice, setInput })))
 
       act(() => capturedConfig.onSendStart())
+      expect(setInput).toHaveBeenCalledWith('')
       expect(setNotice).toHaveBeenCalledWith(null)
       expect(result.current.usedFallback).toBe(false)
     })
@@ -670,16 +680,6 @@ describe('useChatApi', () => {
       expect(capturedConfig.resultEndpoint('a b')).toBe(
         '/api/counselor/realtime/result?turnId=a%20b'
       )
-    })
-  })
-
-  describe('setShowCrisisModal', () => {
-    it('toggles the crisis modal flag', () => {
-      const { result } = renderHook(() => useChatApi(makeOptions()))
-      act(() => result.current.setShowCrisisModal(true))
-      expect(result.current.showCrisisModal).toBe(true)
-      act(() => result.current.setShowCrisisModal(false))
-      expect(result.current.showCrisisModal).toBe(false)
     })
   })
 })

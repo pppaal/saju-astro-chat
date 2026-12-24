@@ -14,6 +14,7 @@ import { ChatScreen } from '@/components/counselor/chat/ChatScreen'
 import { ChatStart } from '@/components/counselor/chat/ChatStart'
 import { ChatWaiting, OpeningChat, WaitingChat } from '@/components/counselor/chat/ChatWaiting'
 import { Composer } from '@/components/counselor/chat/Composer'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import { Thread } from '@/components/counselor/chat/Thread'
 import { useActionFailure } from '@/components/counselor/chat/useActionFailure'
 import { CHAT_WORDS, QUESTION_COST } from '@/components/counselor/chat/words'
@@ -174,6 +175,7 @@ function CompatibilityCounselorContent() {
     sendMessage,
     retryLastAnswer,
     queueResumeText,
+    help,
   } = useCompatCounselorChat({
     locale,
     isKo,
@@ -781,13 +783,16 @@ function CompatibilityCounselorContent() {
             chartWaiting={!person1Saju && !person1Astro && !person2Saju && !person2Astro}
             notice={error ?? fileNotice}
             // 창이 떠 있는 동안엔 커서를 옮기지 않고, 닫히면 다시 입력창으로.
-            focusKey={pairWindow ? undefined : focusTurn}
+            focusKey={pairWindow ? undefined : focusTurn + (help.focusToken ?? 0)}
             // 무료 질문 1개 남음 — 답이 끝난 뒤 크레딧 1 + 첫구매 자격일 때만 한 줄.
             above={
               <LastFreeQuestionNotice
                 lang={locale}
                 busy={isLoading}
-                answerCount={messages.filter((m) => m.role === 'assistant' && m.content).length}
+                answerCount={
+                  messages.filter((m) => m.role === 'assistant' && m.content && m.help !== 'local')
+                    .length
+                }
                 questionCost={QUESTION_COST.compat}
               />
             }
@@ -840,6 +845,7 @@ function CompatibilityCounselorContent() {
         person1Astro={person1Astro}
         person2Astro={person2Astro}
       />
+      <CrisisWindow help={help} />
     </ChatScreen>
   )
 }

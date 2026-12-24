@@ -191,6 +191,7 @@ beforeEach(() => {
     sendMessage: h.sendMessage,
     retryLastAnswer: vi.fn(),
     queueResumeText: vi.fn(),
+    help: { lang: null, open: false, ask: vi.fn(), close: vi.fn(), focusToken: undefined },
   }
   window.localStorage.clear()
   vi.stubGlobal(

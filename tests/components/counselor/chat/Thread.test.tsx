@@ -212,6 +212,16 @@ describe('where the reader is', () => {
     expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('First?'), smooth)
   })
 
+  it('brings a message and the help lines that come together with it to the top', () => {
+    const before = [ask('First?'), say('One.')]
+    const { again } = thread({ messages: before })
+    moved.mockClear()
+    const message: ThreadMessage = { ...ask('Second.'), help: 'local' }
+    again({ messages: [...before, message, say('Call 988.', { help: 'local' })] })
+    expect(moved).toHaveBeenCalledTimes(1)
+    expect(moved).toHaveBeenLastCalledWith(expect.stringContaining('Second.'), smooth)
+  })
+
   it('brings a card reading that comes in by itself to the top', () => {
     const before = [ask('First?'), say('One.')]
     const { again } = thread({ messages: before })

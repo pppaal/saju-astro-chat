@@ -140,6 +140,11 @@ describe('useCompatCounselorChat — wiring', () => {
     expect(typeof config.resultEndpoint).toBe('function')
   })
 
+  it('says whether both people are chosen, so the help lines can come before the picker', () => {
+    expect(setup().config).toMatchObject({ lang: 'ko', missingInfo: false })
+    expect(setup({ persons: makePersons(1) }).config).toMatchObject({ missingInfo: true })
+  })
+
   it('builds the result endpoint with an encoded turnId', () => {
     const { config } = setup()
     expect(config.resultEndpoint('turn 1&2')).toBe(

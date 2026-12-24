@@ -33,7 +33,8 @@ export function useThreadScroll(
       turn.scrollIntoView?.({ block: 'start' })
     } else if (
       questions === before.questions + 1 &&
-      (loading || before.loading || answers === before.answers)
+      // The help lines come together with the message they answer.
+      (loading || before.loading || answers === before.answers || messages.at(-1)?.help)
     ) {
       bringUp(turn)
     } else if (

@@ -15,6 +15,7 @@ import { Dialog } from '@/components/site/Dialog'
 import { CloseMark, PlusMark } from '@/components/site/icons'
 import type { SiteLocale } from '@/components/site/links'
 import { useBottomCardsStepAside } from '@/hooks/useBottomCardsStepAside'
+import { preloadHelpCheck } from '@/hooks/useHelpFirst'
 import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 import { ChatButton } from './ChatButton'
 import { SourceSheet, sourceOf, type ChatSources } from './SourceSheet'
@@ -100,6 +101,11 @@ export function Composer({
     const most = Math.round((window.visualViewport?.height ?? window.innerHeight) * 0.4)
     field.style.height = `${Math.min(field.scrollHeight, most)}px`
     field.style.overflowY = field.scrollHeight > most ? 'auto' : 'hidden'
+  }, [value])
+
+  // The list of the help check comes while the visitor writes, so sending does not wait for it.
+  useEffect(() => {
+    if (value.trim()) void preloadHelpCheck()
   }, [value])
 
   // On a phone this would open the keyboard over the page.

@@ -5,7 +5,7 @@
 // 채팅 오케스트레이션 골격(전송 파이프라인 / idempotency 재사용 / 끊긴 턴
 // 복원 / "다시 시도" / 드래프트 보존)은 궁합 상담사와 공유하는
 // @/lib/counselor/useCounselorChat 으로 이동했다. 이 파일에는 운명 상담사만의
-// 차이 — 컨텍스트 캐시 워밍, 위기 감지, 토큰 버퍼링 렌더, connectionStatus /
+// 차이 — 컨텍스트 캐시 워밍, 토큰 버퍼링 렌더, connectionStatus /
 // retryCount / x-fallback 안내, normalizeCounselorResponse, onSaveMessage
 // 저장 위임 — 만 남아 config 로 주입된다.
 
@@ -13,10 +13,11 @@ import React from 'react'
 import { logger } from '@/lib/logger'
 import { apiFetch } from '@/lib/api'
 import { useCreditModal } from '@/contexts/CreditModalContext'
-import { CHAT_I18N, detectCrisis, type LangKey } from '../chat-i18n'
+import { CHAT_I18N, type LangKey } from '../chat-i18n'
 import { CHAT_TIMINGS, CHAT_LIMITS, type Message, type ConnectionStatus } from '../chat-constants'
 import { generateMessageId, getConnectionStatus, getErrorMessage } from '../chat-utils'
 import type { ChatProps, ChatPayload, DestinySources } from '../chat-types'
+import type { HelpFirst } from '@/hooks/useHelpFirst'
 import { normalizeCounselorResponse } from '@/lib/counselor/responseContract'
 import {
   useCounselorChat,
@@ -44,6 +45,9 @@ interface UseChatApiOptions {
   messagesEndRef: React.RefObject<HTMLDivElement | null>
   onSaveMessage?: (userMsg: string, assistantMsg: string) => void
   setNotice: React.Dispatch<React.SetStateAction<string | null>>
+  setInput: React.Dispatch<React.SetStateAction<string>>
+  /** 부모 가드 — true 면 생일·로그인 창이 열렸다: 보내지 않고 입력도 그대로 둔다. */
+  onSendBlocked?: ChatProps['onSendBlocked']
   /**
    * 서버 채팅 세션 id (있으면 서버가 정본) — 게스트 진행 드래프트
    * (pendingChat 'destiny') 의 저장/정리 판단에 사용.
@@ -59,8 +63,7 @@ interface UseChatApiReturn {
   followUpQuestions: string[]
   setFollowUpQuestions: React.Dispatch<React.SetStateAction<string[]>>
   handleSend: (directText?: string, options?: { isRetry?: boolean }) => Promise<void>
-  showCrisisModal: boolean
-  setShowCrisisModal: React.Dispatch<React.SetStateAction<boolean>>
+  help: HelpFirst
   /** 잘린 마지막 답변 재요청 — 직전 turn idempotencyKey 재사용 (공용 훅 위임). */
   retryLastAnswer: () => void
   /** 복원 시 떼어둔 '미답변 user 질문' 등록 — 인증 확인되면 1회 자동 재전송. */
@@ -94,6 +97,8 @@ export function useChatApi({
   messagesEndRef,
   onSaveMessage,
   setNotice,
+  setInput,
+  onSendBlocked,
   chatSessionId,
 }: UseChatApiOptions): UseChatApiReturn {
   // 기본값 — 둘 다(기존 동작). 최소 하나 보장은 토글 UI 쪽 책임. useMemo 로
@@ -109,7 +114,6 @@ export function useChatApi({
   const [retryCount, setRetryCount] = React.useState(0)
   const [connectionStatus, setConnectionStatus] = React.useState<ConnectionStatus>('online')
   const [usedFallback, setUsedFallback] = React.useState(false)
-  const [showCrisisModal, setShowCrisisModal] = React.useState(false)
   const MAX_CHAT_MESSAGE_CHARS = 8000
 
   // Stream updates are buffered so the UI does not re-layout on every token.
@@ -274,15 +278,12 @@ export function useChatApi({
   const chat = useCounselorChat<Message>({
     namespace: 'destiny',
     messagesState: [messages, setMessages],
+    lang: effectiveLang,
+    missingInfo: !profile.birthDate || !profile.birthTime,
     // 과도하게 긴 입력은 운명 상담사만 클램프 (기존 동작).
     prepareText: (trimmed) =>
       trimmed.length > MAX_CHAT_MESSAGE_CHARS ? trimmed.slice(0, MAX_CHAT_MESSAGE_CHARS) : trimmed,
-    // Crisis detection — 차단하지 않고 모달만 띄운다.
-    beforeSend: (text) => {
-      if (detectCrisis(text, lang)) {
-        setShowCrisisModal(true)
-      }
-    },
+    beforeSend: (text) => !onSendBlocked?.(text),
     makeUserMessage: (text) => ({
       role: 'user',
       content: text,
@@ -302,6 +303,7 @@ export function useChatApi({
       set([...baseHistory, userMessage])
     },
     onSendStart: () => {
+      setInput('')
       setNotice(null)
       setUsedFallback(false)
       lastScrollTimeRef.current = 0
@@ -631,8 +633,7 @@ export function useChatApi({
     followUpQuestions: chat.followUpQuestions,
     setFollowUpQuestions: chat.setFollowUpQuestions,
     handleSend: chat.sendMessage,
-    showCrisisModal,
-    setShowCrisisModal,
+    help: chat.help,
     retryLastAnswer: chat.retryLastAnswer,
     queueResumeText: chat.queueResumeText,
     outerSendRef: chat.outerSendRef,

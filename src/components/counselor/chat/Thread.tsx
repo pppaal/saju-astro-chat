@@ -21,6 +21,8 @@ export interface ThreadMessage {
   incomplete?: boolean
   /** What this answer was read from. */
   sources?: { saju: boolean; astro: boolean }
+  /** Message about hurting oneself and its answer with the help lines (see CounselorChatMessageBase). */
+  help?: 'local' | 'sent'
 }
 
 export interface ThreadProps {

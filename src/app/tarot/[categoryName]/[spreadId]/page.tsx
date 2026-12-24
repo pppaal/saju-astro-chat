@@ -1,6 +1,7 @@
 'use client'
 
 import React, { Suspense, useEffect, useCallback, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useI18n } from '@/i18n/I18nProvider'
@@ -9,12 +10,14 @@ import { useTarotGame, useTarotInterpretation } from './hooks'
 import { smoothScrollTo } from './utils'
 import { PageContent } from './components/PageContent'
 import TarotLoading from '@/components/branding/TarotLoading'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import { CosmicBackdrop } from '@/components/ui/CosmicBackdrop'
 import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useLoginModal, useRequireLogin } from '@/contexts/LoginModalContext'
 import { triggerCreditUpdate } from '@/components/ui/CreditBadge'
 import { buildPicksReturnUrl } from '@/lib/tarot/pendingPicks'
 import { loginRequiredNotice } from '@/lib/auth/loginPrompt'
+import { useHelpFirst } from '@/hooks/useHelpFirst'
 import { enabledLocale } from '@/i18n/localeSwitch'
 
 export default function TarotReadingPageWrapper() {
@@ -32,12 +35,26 @@ function TarotReadingPage() {
   const router = useRouter()
   const params = useParams()
   const searchParams = useSearchParams()
-  const { status } = useSession()
+  const { status: sessionStatus } = useSession()
   const { translate, language } = useI18n()
   const { showDepleted } = useCreditModal()
   const requireLogin = useRequireLogin()
   const { showLogin } = useLoginModal()
   const [creditNotice, setCreditNotice] = useState<string | null>(null)
+
+  // 도움 전화가 먼저 — 주소로 온 질문을 확인할 때까지는 세션 확인 중으로 두어, 위기 질문이면 카드도
+  // 로그인 창도 자동 시작도 없다. 이미 뽑은 리딩을 다시 여는 주소(restoreKey)는 확인하지 않는다.
+  const help = useHelpFirst(language)
+  const askHelp = help.ask
+  const topic = searchParams?.get('question') || ''
+  const [topicChecked, setTopicChecked] = useState(!topic || !!searchParams?.get('restoreKey'))
+  useEffect(() => {
+    if (topicChecked) return
+    void askHelp(topic).then((helpLang) => {
+      if (!helpLang) setTopicChecked(true)
+    })
+  }, [topicChecked, topic, askHelp])
+  const status = topicChecked ? sessionStatus : 'loading'
 
   const categoryName = params?.categoryName as string | undefined
   const spreadId = params?.spreadId as string | undefined
@@ -441,6 +458,20 @@ function TarotReadingPage() {
     signInPromptedRef.current = true
     handleSignInForCards()
   }, [gameHook.gameState, handleSignInForCards])
+
+  if (help.lang) {
+    return (
+      <div className="relative min-h-screen">
+        <CosmicBackdrop />
+        <div className="relative z-10 mx-auto max-w-md px-5 pt-24 text-center text-slate-100">
+          <CrisisWindow help={help} note />
+          <Link href="/tarot" className="underline">
+            {translate('tarot.reading.backToHome', 'Back to Home')}
+          </Link>
+        </div>
+      </div>
+    )
+  }
 
   // Session loading state — 단, 이미 뽑은 리딩이 화면에 있으면 절대 전체를
   // 로더로 갈아엎지 않는다. 세션 리페치 등으로 status 가 잠깐 'loading' 으로

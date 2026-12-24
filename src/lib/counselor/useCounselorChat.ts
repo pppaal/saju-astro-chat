@@ -36,6 +36,8 @@ import {
 } from '@/lib/chat/pendingTurn'
 import { savePendingChat, clearPendingChat } from '@/lib/chat/pendingChat'
 import { chatReplyLang } from '@/i18n/localeSwitch'
+import { crisisMessage, withoutHelpTurns } from '@/lib/safety/crisisMessage'
+import { useHelpFirst, type HelpFirst } from '@/hooks/useHelpFirst'
 import { useRecoverOnResume } from '@/hooks/useRecoverOnResume'
 import {
   generateFollowUpQuestions,
@@ -50,6 +52,11 @@ export interface CounselorChatMessageBase {
   streaming?: boolean
   /** 스트림이 중간에 끊긴 답변 — 버블에 "다시 시도" 노출. */
   incomplete?: boolean
+  /**
+   * 위기 메시지와 그 도움 답. 'local' 은 아직 답을 받을 수 없는 사람에게 브라우저가 답한 것 — 이 화면에만
+   * 있고 어디로도 보내거나 저장하지 않는다. 'sent' 는 서버가 답한 것 — 브라우저 저장소에는 남기지 않는다.
+   */
+  help?: 'local' | 'sent'
 }
 
 export interface CounselorSendOptions<TMsg> {
@@ -117,12 +124,15 @@ export interface UseCounselorChatConfig<TMsg extends CounselorChatMessageBase> {
    * (destiny 는 useChatSession 이, compat 은 어댑터가 소유.)
    */
   messagesState: [TMsg[], React.Dispatch<React.SetStateAction<TMsg[]>>]
+  /** 화면 언어 — 도움 안내의 언어는 메시지를 따르고, 판단할 수 없을 때만 이 값이다. */
+  lang: 'ko' | 'en'
+  /** 상담에 필요한 정보(생일·두 사람)가 아직 없다 — 위기 메시지에 서버 대신 브라우저가 답한다. */
+  missingInfo: boolean
   /** trim 후 추가 가공 (destiny: 8000자 클램프). */
   prepareText?: (trimmed: string) => string
   /**
    * 전송 직전 가드/부수효과. false 반환 시 전송을 중단한다(메시지 push 전 —
-   * compat 의 로그인 게이트 + 드래프트 보존). destiny 의 위기 감지처럼
-   * 차단하지 않는 부수효과는 아무것도 반환하지 않으면 된다.
+   * 생일·두 사람·로그인 창과 드래프트 보존). 위기 확인은 언제나 이보다 먼저다.
    */
   beforeSend?: (text: string, options?: CounselorSendOptions<TMsg>) => boolean | void
   makeUserMessage: (text: string) => TMsg
@@ -225,6 +235,8 @@ export interface UseCounselorChatReturn<TMsg extends CounselorChatMessageBase> {
    * 재전송("직전 질문 이어서 답변").
    */
   queueResumeText: (text: string) => void
+  /** 도움 창에 넘긴다 — 위기 메시지를 보내면 열린다. */
+  help: HelpFirst
   /**
    * 재시도/자동 재전송이 거쳐야 하는 바깥 send 래퍼(가드 포함). destiny 는
    * Chat.tsx 의 handleSend 래퍼를 등록한다. 미등록이면 내부 sendMessage 사용.
@@ -398,6 +410,9 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
   const [input, setInput] = React.useState('')
   const [loading, setLoading] = React.useState(false)
   const [followUpQuestions, setFollowUpQuestions] = React.useState<string[]>([])
+  const { status: authStatus } = useSession()
+  const help = useHelpFirst(config.lang)
+  const askHelp = help.ask
 
   // ---- 최신값 ref 동기화 -------------------------------------------------
   // sendMessage/retryLastAnswer 를 stable 하게 유지하면서도 콜백은 "마지막
@@ -407,11 +422,13 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
   const messagesRef = React.useRef(messages)
   const loadingRef = React.useRef(loading)
   const inputRef = React.useRef(input)
+  const authStatusRef = React.useRef(authStatus)
   React.useEffect(() => {
     configRef.current = config
     messagesRef.current = messages
     loadingRef.current = loading
     inputRef.current = input
+    authStatusRef.current = authStatus
   })
 
   // 직전 user turn 의 idempotencyKey 보관 — "다시 시도" 시 같은 키 재사용으로
@@ -561,12 +578,40 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
   // ---- 전송 파이프라인 -----------------------------------------------------
   const sendMessage = React.useCallback(
     async (textOverride?: string, options?: CounselorSendOptions<TMsg>) => {
-      const cfg = configRef.current
       const trimmed = (textOverride ?? inputRef.current).trim()
-      const text = cfg.prepareText ? cfg.prepareText(trimmed) : trimmed
+      const text = configRef.current.prepareText?.(trimmed) ?? trimmed
       if (!text || loadingRef.current) {
         return
       }
+      // "다시 시도"는 pop 직후라 state 가 아직 옛 값일 수 있음 — 호출자가 정리한
+      // historyOverride 가 있으면 그걸 정본으로 쓴다(궁합 경로).
+      const history = () => options?.historyOverride ?? messagesRef.current
+
+      // 도움 전화가 먼저 — 위기 메시지에는 생일·두 사람·로그인·크레딧 창보다 도움 창이 먼저 열린다.
+      const helpLang = await askHelp(text, userTextsBefore(history(), text))
+      if (helpLang === 'stop') return
+      const baseHistory = history() // 확인하는 사이에 들어온 대화를 잃지 않게 다시 읽는다.
+      const cfg = configRef.current
+      const helpAnswer: TMsg | null = helpLang && {
+        ...cfg.makeAssistantMessage(),
+        content: crisisMessage(helpLang),
+        streaming: false,
+        help: 'local',
+      }
+
+      if (helpAnswer && (cfg.missingInfo || authStatusRef.current !== 'authenticated')) {
+        // 아직 답을 받을 수 없는 사람 — 서버와 같은 도움말을 대화에 남기고 여기서 끝낸다.
+        setFollowUpQuestions([])
+        setMessages((prev) => [
+          ...prev,
+          { ...cfg.makeUserMessage(text), help: 'local' },
+          helpAnswer,
+        ])
+        if (!textOverride) setInput('')
+        cfg.onSendStart?.(text)
+        return
+      }
+
       // 가드(로그인 게이트 등)에 막히면 마운트 복원 경로를 건드리지 않고 중단.
       if (cfg.beforeSend?.(text, options) === false) {
         return
@@ -577,11 +622,9 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
       mountRecoverDoneRef.current = true
 
       setFollowUpQuestions([])
-      const userMessage = cfg.makeUserMessage(text)
-      // "다시 시도"는 pop 직후라 state 가 아직 옛 값일 수 있음 — 호출자가 정리한
-      // historyOverride 가 있으면 그걸 정본으로 쓴다(궁합 경로).
-      const baseHistory = options?.historyOverride ?? messagesRef.current
-      const historyWithUser = [...baseHistory, userMessage]
+      const mark = helpLang ? { help: 'sent' as const } : null
+      const userMessage = { ...cfg.makeUserMessage(text), ...mark }
+      const historyWithUser = [...baseHistory.filter((m) => m.help !== 'local'), userMessage]
       cfg.applyUserMessage({ setMessages, userMessage, baseHistory })
       if (!textOverride) setInput('')
       setLoading(true)
@@ -609,7 +652,17 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
       // 전송 시점에 곧바로 pendingTurn 영속화 — 어떤 식으로 끊겨도(백그라운드
       // abort/stall 포함) result 캐시 복원 단서가 남는다. 정상 완료 시
       // finishTurnClean 으로 지움. retry 도 같은 turnId 라 덮어써 무방.
-      writePendingTurn(cfg.namespace, { turnId: idempotencyKey, userText: text, ts: Date.now() })
+      // 위기 메시지는 적지 않는다 — 브라우저 저장소에 남기지 않는다.
+      const rememberTurn = () => {
+        if (helpLang) clearPendingTurn(cfg.namespace)
+        else
+          writePendingTurn(cfg.namespace, {
+            turnId: idempotencyKey,
+            userText: text,
+            ts: Date.now(),
+          })
+      }
+      rememberTurn()
 
       const helpers: CounselorTurnHelpers = {
         markRecoverable: (assistantMsgId?: string) => {
@@ -618,11 +671,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
             userText: turn.text,
             assistantMsgId: assistantMsgId ?? '',
           }
-          writePendingTurn(cfg.namespace, {
-            turnId: turn.turnId,
-            userText: turn.text,
-            ts: Date.now(),
-          })
+          rememberTurn()
         },
         kickRecover: () => {
           void attemptRecover()
@@ -646,7 +695,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
         cfg.onResponse?.(res)
         if (cfg.haltOnUnmount && !mountedRef.current) return
 
-        const assistantMessage = cfg.makeAssistantMessage()
+        const assistantMessage = { ...cfg.makeAssistantMessage(), ...mark }
         const assistantMsgId = assistantMessage.id
         setMessages((prev) => [...prev, assistantMessage])
 
@@ -699,6 +748,8 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
           inFlightTurnRef.current = null
         }
       } catch (e) {
+        // 서버가 답하지 못해도(연결 끊김 등) 도움말은 대화에 남는다.
+        if (helpAnswer) setMessages((prev) => [...prev, helpAnswer])
         cfg.onSendFailure(e)
       } finally {
         // 이 호출의 controller 가 아직 in-flight 슬롯에 남아 있으면 정리
@@ -709,7 +760,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
         if (!cfg.haltOnUnmount || mountedRef.current) setLoading(false)
       }
     },
-    [setMessages, setFollowUpQuestions, attemptRecover]
+    [setMessages, setFollowUpQuestions, attemptRecover, askHelp]
   )
 
   // ---- "다시 시도" ---------------------------------------------------------
@@ -747,7 +798,6 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
     setResumeNonce((n) => n + 1)
   }, [])
 
-  const { status: authStatus } = useSession()
   React.useEffect(() => {
     if (resumeSentRef.current) return
     const text = pendingResumeTextRef.current
@@ -778,7 +828,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
       clearPendingChat(cfg.namespace)
       return
     }
-    const payload = d.build(messages)
+    const payload = d.build(withoutHelpTurns(messages))
     if (payload != null) {
       savePendingChat(cfg.namespace, payload)
     }
@@ -797,6 +847,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
     retryLastAnswer,
     attemptRecover,
     queueResumeText,
+    help,
     outerSendRef,
   }
 }

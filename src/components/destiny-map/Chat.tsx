@@ -116,8 +116,7 @@ const Chat = memo(function Chat({
     followUpQuestions,
     setFollowUpQuestions,
     handleSend: apiHandleSend,
-    showCrisisModal,
-    setShowCrisisModal,
+    help,
     retryLastAnswer,
     queueResumeText,
     outerSendRef,
@@ -139,6 +138,8 @@ const Chat = memo(function Chat({
     messagesEndRef,
     onSaveMessage,
     setNotice,
+    setInput,
+    onSendBlocked,
     // 게스트 진행 드래프트 보존/정리는 공용 훅(useCounselorChat)으로 이동 —
     // 서버 세션이 생기면(_chatSessionId) 서버가 정본이라 드래프트 제거.
     chatSessionId: _chatSessionId,
@@ -183,15 +184,11 @@ const Chat = memo(function Chat({
         setNotice(CHAT_WORDS[effectiveLang].stillWriting)
         return
       }
-      // 부모 가드 — 생년월일·출생시간이 없으면 전송 대신 입력 창을 띄운다.
-      // 입력은 지우지 않고 그대로 둬, 정보 저장 후 그대로 다시 보낼 수 있게 한다.
-      if (onSendBlocked?.(text)) {
-        return
-      }
-      setInput('')
+      // 위기 확인 → 부모 가드(생일·로그인 창) → 전송은 useChatApi 가 이 순서로 한다. 가드에 막히면
+      // 입력은 지우지 않고 그대로 둬, 창에서 정보 저장 후 그대로 다시 보낼 수 있게 한다.
       await apiHandleSend(text, options)
     },
-    [input, apiHandleSend, onSendBlocked, loading, effectiveLang]
+    [input, apiHandleSend, loading, effectiveLang]
   )
 
   const handleSendRef = React.useRef<
@@ -263,11 +260,13 @@ const Chat = memo(function Chat({
   )
 
   // sessionIdRef 를 그대로 넘긴다 — 다음 저장이 항상 지금 id 를 쓴다 (current 평가는 effect 안).
+  // 브라우저만의 도움 답(help 'local')은 저장하지 않는다.
+  const serverMessages = React.useMemo(() => messages.filter((m) => m.help !== 'local'), [messages])
   useChatAutoSave({
     enabled: sessionLoaded,
     sessionId: sessionIdRef,
     locale: lang || 'ko',
-    messages,
+    messages: serverMessages,
     extra: autoSaveExtra,
   })
 
@@ -349,12 +348,12 @@ const Chat = memo(function Chat({
   }
 
   const extractConcernFromMessages = React.useCallback(() => {
-    const userMessages = messages.filter((m) => m.role === 'user').map((m) => m.content)
+    const userMessages = messages.filter((m) => m.role === 'user' && !m.help).map((m) => m.content)
     return userMessages.slice(-2).join(' ').slice(0, 200)
   }, [messages])
 
   // 끝난 상담 답 개수 — '무료 질문 1개 남음' 안내가 새 답 뒤에만 크레딧을 다시 확인한다.
-  const answerCount = messages.filter((m) => m.role === 'assistant' && !!m.content).length
+  const answerCount = serverMessages.filter((m) => m.role === 'assistant' && !!m.content).length
 
   return (
     <>
@@ -392,7 +391,7 @@ const Chat = memo(function Chat({
         onFlow={goToFlow}
         notice={notice}
         offline={connectionStatus === 'offline'}
-        focusKey={focusTurn}
+        focusKey={focusTurn + (help.focusToken ?? 0)}
         // 무료 질문 1개 남음 — 답이 끝난 뒤 크레딧 1 + 첫구매 자격일 때만 한 줄.
         above={
           <LastFreeQuestionNotice
@@ -404,9 +403,7 @@ const Chat = memo(function Chat({
         }
       />
 
-      {showCrisisModal && (
-        <CrisisWindow locale={effectiveLang} onClose={() => setShowCrisisModal(false)} />
-      )}
+      <CrisisWindow help={help} />
       <InlineTarotModal
         isOpen={showTarotModal}
         onClose={() => setShowTarotModal(false)}
