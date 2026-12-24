@@ -22,6 +22,7 @@ import { collectCompatAstroFacts } from '@/lib/compatibility/compatAstroFacts'
 import { formatPersonalShinsal } from '@/lib/compatibility/personalShinsal'
 import { anyUnder18, isUnder18 } from '@/lib/compatibility/minors'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
+import { sexUnknownLine } from '@/lib/destiny/sexUnknown'
 import { normalizeGender } from '@/lib/utils/gender'
 import { logger } from '@/lib/logger'
 import { isPlaceUnreliable } from '@/lib/astrology/foundation/placeMask'
@@ -826,6 +827,12 @@ export async function buildCompatCounselorContext(
     }
   }
 
+  // 성별을 받지 못한 사람 — 대운과 배우자 십성은 기본값으로 센 것이라 사실로 읽지 않게 한 줄(사주가 있을 때만).
+  const sexUnknownNotices = compatSaju
+    ? [...(sexUnknownA ? ['A'] : []), ...(sexUnknownB ? ['B'] : [])]
+        .map((who) => sexUnknownLine(normalizedLang, { who, love }))
+        .join('\n')
+    : ''
   // 각 블록은 빈 string 일 수 있어 filter(Boolean) 으로 거른다.
   const cachedUserContextRaw = [
     codeVerdictBlock,
@@ -840,6 +847,7 @@ export async function buildCompatCounselorContext(
     compositeChartBlock,
     coupleYearsBlock,
     timeUnknownNotices,
+    sexUnknownNotices,
   ]
     .filter(Boolean)
     .join('\n')

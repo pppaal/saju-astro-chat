@@ -39,7 +39,7 @@ import {
   type PeriodNatal,
 } from '@/lib/destiny/periodFacts'
 import { formatLoveYears } from '@/lib/destiny/loveYears'
-import { formatPickedTimes, withoutPartnerStar } from '@/lib/destiny/pickedTimes'
+import { formatPickedTimes, withoutSexFacts } from '@/lib/destiny/pickedTimes'
 import { resolveBirthInstant } from '@/lib/datetime/resolveBirthInstant'
 import { collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { getShinsalHits, getTwelveStagesForPillars, toSajuPillarsLike } from '@/lib/saju/shinsal'
@@ -412,7 +412,7 @@ export interface DestinyBirth {
   longitude?: number
   birthTimeUnknown?: boolean
   birthCityUnknown?: boolean
-  /** 성별을 받지 못해 gender 가 기본값인 사람 — '계산이 고른 때'가 배우자 십성을 세지 않는다. */
+  /** 성별을 받지 못해 gender 가 기본값인 사람 — '계산이 고른 때'가 10년 칸과 배우자 십성을 세지 않는다. */
   genderUnknown?: boolean
 }
 
@@ -925,7 +925,7 @@ export async function buildDestinyContext(
     lifeMap = formatLifeMap(map, locale)
     loveYears = formatLoveYears(map, today, locale)
     pickedTimes = formatPickedTimes(
-      birth.genderUnknown ? withoutPartnerStar(map) : map,
+      birth.genderUnknown ? withoutSexFacts(map) : map,
       today,
       tz,
       locale

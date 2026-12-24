@@ -19,7 +19,8 @@
  *   - 일어날 일로 장담하지 않는다. 점수는 적지 않는다.
  *
  * 빼는 것: 만 18세 미만은 사랑과 돈. 점성만이면 하우스로 매긴 사랑의 해만. 오행의 역할이 없으면 10년 · 해 · 돈.
- * 성별을 모르면 배우자 십성을 세지 않는다. 남는 줄이 없으면 제목도 없다.
+ * 성별을 모르면 10년 칸(도는 방향이 성별로 정해진다)을 빼고 배우자 십성을 세지 않는다. 남는 줄이 없으면 제목도
+ * 없다.
  */
 import { isUnder18 } from '@/lib/compatibility/minors'
 import { weekdayOf } from '@/lib/destiny/fullDate'
@@ -274,9 +275,10 @@ function pickLoveMonths(months: readonly CountedMonth[]): Picks<CountedMonth> {
   }
 }
 
-/** 성별을 모르는 사람의 표 — 배우자 십성(성별로 정해진다)만 뺀다. 나머지는 그대로. */
-export const withoutPartnerStar = (map: LifeMap): LifeMap => ({
+/** 성별을 모르는 사람의 표 — 성별로 정해지는 둘, 10년 칸과 배우자 십성을 뺀다. 나머지는 그대로. */
+export const withoutSexFacts = (map: LifeMap): LifeMap => ({
   ...map,
+  cycles: [],
   period: map.period && { ...map.period, gender: '' },
   years: map.years.map((y) => (y.love ? { ...y, love: y.love.filter((s) => s !== 'partner') } : y)),
 })

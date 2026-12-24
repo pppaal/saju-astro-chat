@@ -256,6 +256,26 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(timing).toMatch(/^ {2}2027-02-07 annular solar Aquarius 17°: /m)
   })
 
+  it('a sex that was not given is never written as a fact', async () => {
+    const [ann, ben] = P1.persons
+    const { gender: _none, ...unsexed } = ben
+    const pair = { ...P1, persons: [ann, unsexed] } as unknown as typeof P1
+    for (const lang of ['en', 'ko'] as const) {
+      const given = (await build(P1, lang)).stable
+      const missing = (await build(pair, lang)).stable
+      const line = {
+        en: '# B sex not given — the ten-year cycles and the partner star are counted as for a man',
+        ko: '# B 성별 미상 — 대운(10년 칸)과 배우자 십성은 남자로 놓고 센 것',
+      }[lang]
+      expect(missing).toContain(line)
+      expect(given).not.toContain(line)
+      expect(given).toMatch(/ · (?:man|남자)$/m)
+      expect(missing).not.toMatch(/ · (?:man|남자)$/m)
+      // 받은 사람 쪽에는 아무 말도 없다.
+      expect(missing).not.toMatch(/^# A (?:sex|성별)/m)
+    }
+  })
+
   it('raw facts only, full dates, Timing last, deterministic (P1 and P2, en and ko)', async () => {
     for (const pair of [P1, P2]) {
       for (const lang of ['en', 'ko'] as const) {

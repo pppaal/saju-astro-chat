@@ -13,6 +13,7 @@ import { buildYearDetail, yearCoveredByMonthsAhead, type LifeMapPerson } from '.
 import { pickDetailMonths, pickDetailYears, type TimeText } from './lifeYearQuery'
 import { buildMonthDays, monthLeftBy } from './monthDays'
 import { formatPickedDays, type MarkedDay } from './pickedTimes'
+import { sexUnknownLine } from './sexUnknown'
 import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
 import { resolveUserTz, type DestinySources } from './counselorRequest'
 import { getNowInTimezone } from '@/lib/datetime'
@@ -155,6 +156,8 @@ export interface CounselorMetaInput {
   birthTimeUnknown: boolean
   birthCityUnknown: boolean
   gender: 'male' | 'female'
+  /** 성별을 받지 못해 gender 가 기본값인 사람. */
+  genderUnknown?: boolean
   /** 출생지 좌표(미상이면 undefined — location 태그는 'unknown'). */
   latitude?: number
   longitude?: number
@@ -220,7 +223,8 @@ export function buildCounselorMetaLines(m: CounselorMetaInput): string[] {
     : `${m.latitude?.toFixed(4) ?? '?'},${m.longitude?.toFixed(4) ?? '?'}`
   const timeTag = m.birthTimeUnknown ? unknownTag : m.birthTime || unknownTag
   // 차트와 같은 정규화 값(normalizeGender) — 예전엔 Meta 만 raw exact-match 라 'F' 입력이 M 으로 샜다.
-  const genderTag = m.gender === 'female' ? 'F' : 'M'
+  // 받지 못한 성별은 계산의 기본값을 적지 않는다 — 아래 줄이 무엇이 짐작인지 말한다.
+  const genderTag = m.genderUnknown ? unknownTag : m.gender === 'female' ? 'F' : 'M'
   const dayTurn = dayTurnMetaNote(m)
   const parts: string[] = [
     `[Meta] birthDate: ${m.birthDate} | birthTime: ${timeTag} | gender: ${genderTag} | location: ${locTag} | timezone: ${m.timezone} | birthTimeUnknown: ${m.birthTimeUnknown ? 'true' : 'false'} | birthCityUnknown: ${m.birthCityUnknown ? 'true' : 'false'}${dayTurn ? ` | ${dayTurn}` : ''}`,
@@ -241,6 +245,7 @@ export function buildCounselorMetaLines(m: CounselorMetaInput): string[] {
         '# Birth city unknown — avoid location-dependent conclusions.'
       )
     )
+  if (m.genderUnknown && m.sources.saju) parts.push(sexUnknownLine(m.lang))
   return parts
 }
 
@@ -543,6 +548,7 @@ async function buildAndCacheContext(
   // body 는 ensureCounselorContext 에서 앵커 정규화 완료 — 이 폴백은 방어용.
   const birthTime = body.birthTime ?? TIME_UNKNOWN_ANCHOR
   const gender: 'male' | 'female' = normalizeGender(body.gender) === 'female' ? 'female' : 'male'
+  const genderUnknown = normalizeGender(body.gender) !== gender
   const latitude = body.latitude ?? defaultLatitudeFor(tz)
   const longitude = body.longitude ?? defaultLongitudeFor(tz)
   const birthTimeUnknown = hourUnknown
@@ -561,6 +567,7 @@ async function buildAndCacheContext(
     birthTimeUnknown,
     birthCityUnknown,
     gender,
+    genderUnknown,
     latitude: body.latitude,
     longitude: body.longitude,
     pillarLongitude: longitude,
@@ -585,7 +592,7 @@ async function buildAndCacheContext(
         longitude,
         birthTimeUnknown: hourUnknown,
         birthCityUnknown: cityUnknown,
-        genderUnknown: normalizeGender(body.gender) !== gender,
+        genderUnknown,
       },
       queryDate,
       lang,

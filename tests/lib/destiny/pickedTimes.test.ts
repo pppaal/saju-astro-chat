@@ -10,7 +10,7 @@ import {
   formatPickedTimes,
   pickDays,
   pickTimes,
-  withoutPartnerStar,
+  withoutSexFacts,
   type MarkedDay,
 } from '@/lib/destiny/pickedTimes'
 import { cutPicked, pickedParts } from '../../helpers/pickedBlock'
@@ -140,14 +140,16 @@ describe('what is left out', () => {
     ])
   })
 
-  it('sex not given: no partner star in any row', async () => {
+  it('sex not given: no ten-year rows and no partner star', async () => {
     const map = await mapOf()
     const plain = formatPickedTimes(map, TODAY, TZ, 'en')
-    const unsexed = formatPickedTimes(withoutPartnerStar(map), TODAY, TZ, 'en')
+    const unsexed = formatPickedTimes(withoutSexFacts(map), TODAY, TZ, 'en')
     expect(plain).toContain('partner star')
     expect(unsexed).not.toContain('partner star')
     expect(unsexed).not.toContain('someone who could be a real partner')
-    expect(partNames(unsexed)).toEqual(partNames(plain))
+    // 대운은 성별로 도는 방향이 갈린다 — 짐작한 방향의 10년 칸을 고른 때라고 적지 않는다.
+    expect(partNames(plain)[0]).toBe('Ten years at a time')
+    expect(partNames(unsexed)).toEqual(partNames(plain).slice(1))
     const daily = async (genderUnknown: boolean) =>
       (
         await buildDestinyContext({ ...BIRTH, timezone: TZ, genderUnknown }, NOW, 'en', undefined, {

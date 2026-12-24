@@ -16,6 +16,7 @@ import {
   TRANSIT_CHART_CACHE_VERSION,
 } from '@/lib/cache/engineVersions'
 import { CacheKeys } from '@/lib/cache/redis-cache'
+import { COMPAT_YEARS_FORMAT_VERSION } from '@/lib/compatibility/compatTimingCache'
 import { COUNSELOR_CTX_FORMAT_VERSION } from '@/lib/destiny/counselorContextCache'
 
 describe('engine version floor (engine-only release, 子初換日)', () => {
@@ -55,6 +56,12 @@ describe('engine version floor (engine-only release, 子初換日)', () => {
   it("COUNSELOR_CTX_FORMAT_VERSION >= 'v31' (picked times)", () => {
     expect(COUNSELOR_CTX_FORMAT_VERSION).toMatch(/^v\d+$/)
     expect(Number(COUNSELOR_CTX_FORMAT_VERSION.slice(1))).toBeGreaterThanOrEqual(31)
+  })
+
+  // 궁합의 커플 해마다 블록 끝에도 '계산이 고른 때'가 붙는다.
+  it("COMPAT_YEARS_FORMAT_VERSION >= 'v6' (picked times for two)", () => {
+    expect(COMPAT_YEARS_FORMAT_VERSION).toMatch(/^v\d+$/)
+    expect(Number(COMPAT_YEARS_FORMAT_VERSION.slice(1))).toBeGreaterThanOrEqual(6)
   })
 
   it('the other engine caches keep at least the values this release ships', () => {

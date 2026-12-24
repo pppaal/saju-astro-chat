@@ -293,12 +293,25 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     expect(result.stableContext).toContain('birthCityUnknown: true')
   })
 
-  it('남성 기본/gender 미지정 → genderTag M', async () => {
+  it('gender 미지정 → 기본값을 사실로 적지 않고, 무엇이 짐작인지 한 줄', async () => {
     mockCacheGet.mockResolvedValue(null)
     mockBuildDestinyContext.mockResolvedValue({ stable: 's', daily: 'd' })
     const { gender, ...noGender } = fullBody
-    const result = await ensureCounselorContext(noGender, 'user-8', 'ko')
-    expect(result.stableContext).toContain('gender: M')
+    const ko = (await ensureCounselorContext(noGender, 'user-8', 'ko')).stableContext
+    expect(ko).toContain('gender: 미상')
+    expect(ko).toContain('# 성별 미상 — 대운(10년 칸)과 배우자 십성은 남자로 놓고 센 것')
+    const en = (await ensureCounselorContext(noGender, 'user-8', 'en')).stableContext
+    expect(en).toContain('gender: unknown')
+    expect(en).toContain('# Sex not given — the ten-year cycles and the partner star are counted')
+    expect(ko + en).not.toMatch(/gender: [MF]\b/)
+    // 받은 사람에게는 그 줄이 없다.
+    const known = (await ensureCounselorContext(fullBody, 'user-8', 'en')).stableContext
+    expect(known).toMatch(/gender: [MF] \|/)
+    expect(known).not.toContain('Sex not given')
+    // 점성만이면 성별로 정해지는 것이 없다.
+    const astroOnly = { saju: false, astro: true }
+    const astro = await ensureCounselorContext(noGender, 'user-8', 'en', astroOnly)
+    expect(astro.stableContext).not.toContain('Sex not given')
   })
 
   it('성별을 받지 못한 사람 → 계산은 기본값, 고른 때를 위해 표시하고 캐시 키도 따로', async () => {
