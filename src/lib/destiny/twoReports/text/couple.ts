@@ -42,7 +42,7 @@ export const COUPLES: Readonly<Record<string, CoupleWords>> = {
       '농담이 엉뚱한 데를 찌르는데 둘 다 웃어넘겨요.'
     ),
     works: b(
-      'Say "that one hurt" the same evening, in four words.',
+      'Say "that one hurt" the same evening, and leave it there.',
       '"그건 좀 아팠어" 한마디를 그날 저녁에 하세요.'
     ),
   },
@@ -356,8 +356,8 @@ export const EVENINGS: Readonly<Record<DayKind, readonly EveningRow[]>> = {
       b('Meet halfway and walk home.', '중간에서 만나 걸어서 집에 오세요.')
     ),
     eve(
-      b('See a film on {d}, and talk after.', '{d}, 영화를 보고 얘기하세요.'),
-      b('A film, then one hour with no phones.', '영화 한 편, 그리고 휴대폰 없는 한 시간이요.')
+      b('See a movie on {d}, and talk after.', '{d}, 영화를 보고 얘기하세요.'),
+      b('A movie, then one hour with no phones.', '영화 한 편, 그리고 휴대폰 없는 한 시간이요.')
     ),
     eve(
       b('Cook something new together on {d}.', '{d}, 안 해 본 요리를 같이 하세요.'),

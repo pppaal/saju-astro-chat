@@ -24,7 +24,7 @@
         },
         "why": {
           "plain": {
-            "en": "You were born on a Dog day. Saju, the Korean way to read a birthday, reads your partner from that animal: a gentle, loyal partner. 2027 is a Goat year, and the Goat and the Dog don’t get along well. Old books read that as a slow start, so give a first evening a second one.",
+            "en": "You were born on a Dog day. Saju, the Korean way to read a birthday, reads your partner from that animal: a gentle, loyal partner. 2027 is a Goat year, and the Goat and the Dog don’t get along well. Old books read that as a slow start, so don’t decide after one evening.",
             "ko": "개의 날에 태어났어요. 사주에서는 그 동물이 내 짝의 모습인데, 순하고 의리 있는 짝이에요. 2027년은 양의 해인데, 양과 개는 사이가 썩 좋지 않아요. 옛 책은 시작이 느린 해로 읽어요. 첫날만 보고 정하지 말고 한 번 더 만나 보세요."
           },
           "exact": {
@@ -46,8 +46,8 @@
         },
         "date": "2027-06-13",
         "button": {
-          "en": "Ask a friend: who is this?",
-          "ko": "친구에게 물어보기: 이 사람 누구야?"
+          "en": "Ask a friend: who should I meet?",
+          "ko": "친구에게 물어보기: 누구 소개해 줄래?"
         },
         "promise": {
           "en": "A reading, not a promise.",
@@ -119,23 +119,23 @@
           {
             "date": "2027-03-13",
             "day": {
-              "en": "March 13",
-              "ko": "3월 13일"
+              "en": "Sat, March 13",
+              "ko": "3월 13일 토요일"
             },
             "line": {
-              "en": "Saturday: A visit to an older relative. Stay for tea.",
-              "ko": "토요일: 집안 어른 댁이요. 차까지 마시고 오세요."
+              "en": "A visit to an older relative. Stay for tea.",
+              "ko": "집안 어른 댁이요. 차까지 마시고 오세요."
             }
           },
           {
             "date": "2027-07-31",
             "day": {
-              "en": "July 31",
-              "ko": "7월 31일"
+              "en": "Sat, July 31",
+              "ko": "7월 31일 토요일"
             },
             "line": {
-              "en": "Saturday: An outing an older friend picked.",
-              "ko": "토요일: 나이 많은 친구가 고른 나들이요."
+              "en": "An outing an older friend picked.",
+              "ko": "나이 많은 친구가 고른 나들이요."
             }
           }
         ],
@@ -183,8 +183,8 @@
             },
             "why": {
               "plain": {
-                "en": "On June 13 Venus, the planet for liking and being liked, is at a friendly angle to the Venus of your birth chart. It is also in your best stretch of the year.",
-                "ko": "6월 13일엔 호감을 뜻하는 금성이 태어날 때의 금성과 좋은 각도에 있어요. 올해 제일 좋은 시기 안에 있는 날이기도 해요."
+                "en": "On June 13 Venus, the planet for liking and being liked, is at a friendly angle to the Venus of your birth chart. It also falls in your best weeks of the year, June 10 to 16.",
+                "ko": "6월 13일엔 호감을 뜻하는 금성이 태어날 때의 금성과 좋은 각도에 있어요. 올해 제일 좋은 때인 6월 10일~16일 안에 있기도 해요."
               },
               "exact": {
                 "en": "June 13, day pillar Yin Water Pig: Venus trine natal Venus.",
@@ -425,7 +425,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you the letter of May means saying what you think. Its lower letter adds money and practical things.",
+                "en": "For you May means saying what you think. Its animal adds money and practical things.",
                 "ko": "5월의 글자는 생각을 말로 꺼내는 일을 뜻해요. 아래 글자는 돈과 생활이에요."
               },
               "exact": {
@@ -509,7 +509,7 @@
             },
             "why": {
               "plain": {
-                "en": "These days fall in a Goat month. Its upper letter is the pair of yours. Around July 31 Venus makes a good angle to the Venus of your birth chart.",
+                "en": "These days fall in a Goat month. Its element is the pair of yours. Around July 31 Venus makes a good angle to the Venus of your birth chart.",
                 "ko": "양의 달은 위 글자가 내 글자와 짝이에요. 7월 31일 무렵 금성이 태어날 때의 금성과 이루는 각도도 좋아요."
               },
               "exact": {
@@ -609,8 +609,8 @@
             },
             "date": "2027-10-15",
             "order": {
-              "en": "Dinner, yes. Tonight, no. Offer the 15th.",
-              "ko": "저녁은 좋지만 오늘은 말고, 15일로 하세요."
+              "en": "Say no to tonight, and yes to Friday the 15th.",
+              "ko": "오늘은 거절하고, 15일 금요일에 보자고 하세요."
             },
             "say": {
               "en": "“Not tonight. How about Friday the 15th, at seven?”",
@@ -701,7 +701,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you the letter of December means people on your level. Its lower letter adds friends and sharing.",
+                "en": "For you December means people on your level. Its animal adds friends and sharing.",
                 "ko": "12월의 글자는 나와 비슷한 위치의 사람을 뜻해요. 아래 글자는 친구와 나누는 일이에요."
               },
               "exact": {
@@ -820,8 +820,8 @@
               "ko": "이번 달 약속 하루"
             },
             "note": {
-              "en": "Dinner, yes. Tonight, no. Offer the 15th. “Not tonight. How about Friday the 15th, at seven?”",
-              "ko": "저녁은 좋지만 오늘은 말고, 15일로 하세요. “오늘은 말고 15일 금요일 7시 어때요?”"
+              "en": "Say no to tonight, and yes to Friday the 15th. “Not tonight. How about Friday the 15th, at seven?”",
+              "ko": "오늘은 거절하고, 15일 금요일에 보자고 하세요. “오늘은 말고 15일 금요일 7시 어때요?”"
             }
           }
         ]
@@ -909,7 +909,7 @@
           "question": null,
           "why": {
             "plain": {
-              "en": "We look for four signs of a change. Two of them need the time you were born. Of the other two, one is there: a letter of 2027 pairs up with your birth month, which stands for work.",
+              "en": "We look for four signs of a change. Two of them need the time you were born. Of the other two, one is there: 2027 pairs up with your birth month, which stands for work.",
               "ko": "바뀐다는 신호 네 가지 가운데 둘은 태어난 시간이 있어야 알 수 있어요. 나머지 둘 가운데 하나가 있어요. 2027년의 글자가 일을 뜻하는 태어난 달의 글자와 짝이에요."
             },
             "exact": {
@@ -946,12 +946,12 @@
           },
           "why": {
             "plain": {
-              "en": "It comes from your birth day, Yang Water Dog, one of sixty kinds of days.",
-              "ko": "예순 가지 날 가운데 임술(壬戌)일에 태어났어요. 그날에 대한 풀이예요."
+              "en": "You were born on a Yang Water day, with the Dog under it. Old books compare Yang Water to a wide river that is always on the move. For you the Dog stands for pressure and hard deadlines.",
+              "ko": "임술(壬戌)일에 태어났어요. 옛 책은 임수를 늘 움직이는 큰 강에 빗대요. 나에게 개는 압박과 빡빡한 마감을 뜻해요."
             },
             "exact": {
-              "en": "Day pillar: Yang Water Dog.",
-              "ko": "일주: 임술(壬戌)."
+              "en": "Day pillar: Yang Water Dog. Sun in Scorpio.",
+              "ko": "일주: 임술(壬戌). 태양 전갈자리."
             }
           }
         },
@@ -967,16 +967,23 @@
           },
           "lines": [
             {
-              "en": "You read the same email four times and still don’t send it.",
-              "ko": "같은 메일을 네 번 읽고도 못 보내요."
+              "en": "You leave the shop without the one thing you came for.",
+              "ko": "사러 간 것 하나만 빼놓고 가게를 나와요."
             },
             {
-              "en": "Anything longer than five lines becomes a call.",
-              "ko": "다섯 줄이 넘으면 전화로 하세요."
+              "en": "Write it down, and decide tomorrow.",
+              "ko": "적어 두고 결정은 내일 하세요."
+            },
+            {
+              "en": "June 13 and July 31 still stand. Keep the evening and drop something else that week.",
+              "ko": "이때라도 6월 13일, 7월 31일 약속은 그대로 두고, 그 주의 다른 일을 하나 빼세요."
             }
           ],
           "facts": [],
-          "say": null,
+          "say": {
+            "en": "“I said yes too fast. Can we change that?”",
+            "ko": "“너무 빨리 좋다고 했어요. 바꿀 수 있을까요?”"
+          },
           "question": null,
           "why": {
             "plain": {
@@ -1003,7 +1010,7 @@
             },
             "items": [
               {
-                "en": "Your saju letters, the letters of each month and day, and where the planets stand.",
+                "en": "The animals and elements of your birthday, of each month and each day, and where the planets stand.",
                 "ko": "내 사주 글자, 달과 날의 글자, 행성의 위치."
               }
             ]
@@ -1083,8 +1090,8 @@
           "ko": "6월 13일에 둘이 저녁을 잡으세요."
         },
         "sentence": {
-          "en": "April 4 to May 4 is when a small thing turns into an argument. Never talk about money on an empty stomach.",
-          "ko": "4월 4일~5월 4일은 작은 일로 다투기 쉬운 때예요. 배고플 때 돈 얘기는 꺼내지 마세요."
+          "en": "April 4 to May 4 is when a small thing turns into an argument. Take turns choosing.",
+          "ko": "4월 4일~5월 4일은 작은 일로 다투기 쉬운 때예요. 번갈아 고르세요."
         },
         "why": {
           "plain": {
@@ -1178,23 +1185,23 @@
           {
             "date": "2027-03-13",
             "day": {
-              "en": "March 13",
-              "ko": "3월 13일"
+              "en": "Sat, March 13",
+              "ko": "3월 13일 토요일"
             },
             "line": {
-              "en": "Saturday: One hour out of town, no fixed plan.",
-              "ko": "토요일: 집에서 한 시간 거리, 정해진 계획 없이요."
+              "en": "One hour out of town, no fixed plan.",
+              "ko": "집에서 한 시간 거리, 정해진 계획 없이요."
             }
           },
           {
             "date": "2027-07-31",
             "day": {
-              "en": "July 31",
-              "ko": "7월 31일"
+              "en": "Sat, July 31",
+              "ko": "7월 31일 토요일"
             },
             "line": {
-              "en": "Saturday: A live show. The other one picks the band.",
-              "ko": "토요일: 공연이요. 누구 걸 볼지는 상대가 정해요."
+              "en": "A live show. The other one picks the band.",
+              "ko": "공연이요. 누구 걸 볼지는 상대가 정해요."
             }
           }
         ],
@@ -1210,8 +1217,8 @@
             },
             "why": {
               "plain": {
-                "en": "On June 13 Venus, the planet for liking and being liked, is at a friendly angle to the Venus of your birth chart. It is also in your best stretch of the year.",
-                "ko": "6월 13일엔 호감을 뜻하는 금성이 태어날 때의 금성과 좋은 각도에 있어요. 올해 제일 좋은 시기 안에 있는 날이기도 해요."
+                "en": "On June 13 Venus, the planet for liking and being liked, is at a friendly angle to the Venus of your birth chart. It also falls in your best weeks of the year, June 10 to 16.",
+                "ko": "6월 13일엔 호감을 뜻하는 금성이 태어날 때의 금성과 좋은 각도에 있어요. 올해 제일 좋은 때인 6월 10일~16일 안에 있기도 해요."
               },
               "exact": {
                 "en": "June 13, day pillar Yin Water Pig: Venus trine natal Venus.",
@@ -1452,7 +1459,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you the letter of May means saying what you think. Its lower letter adds money and practical things.",
+                "en": "For you May means saying what you think. Its animal adds money and practical things.",
                 "ko": "5월의 글자는 생각을 말로 꺼내는 일을 뜻해요. 아래 글자는 돈과 생활이에요."
               },
               "exact": {
@@ -1536,7 +1543,7 @@
             },
             "why": {
               "plain": {
-                "en": "These days fall in a Goat month. Its upper letter is the pair of yours. Around July 31 Venus makes a good angle to the Venus of your birth chart.",
+                "en": "These days fall in a Goat month. Its element is the pair of yours. Around July 31 Venus makes a good angle to the Venus of your birth chart.",
                 "ko": "양의 달은 위 글자가 내 글자와 짝이에요. 7월 31일 무렵 금성이 태어날 때의 금성과 이루는 각도도 좋아요."
               },
               "exact": {
@@ -1728,7 +1735,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you the letter of December means people on your level. Its lower letter adds friends and sharing.",
+                "en": "For you December means people on your level. Its animal adds friends and sharing.",
                 "ko": "12월의 글자는 나와 비슷한 위치의 사람을 뜻해요. 아래 글자는 친구와 나누는 일이에요."
               },
               "exact": {
@@ -1934,7 +1941,7 @@
           "question": null,
           "why": {
             "plain": {
-              "en": "We look for four signs of a change. Two of them need the time you were born. Of the other two, one is there: a letter of 2027 pairs up with your birth month, which stands for work.",
+              "en": "We look for four signs of a change. Two of them need the time you were born. Of the other two, one is there: 2027 pairs up with your birth month, which stands for work.",
               "ko": "바뀐다는 신호 네 가지 가운데 둘은 태어난 시간이 있어야 알 수 있어요. 나머지 둘 가운데 하나가 있어요. 2027년의 글자가 일을 뜻하는 태어난 달의 글자와 짝이에요."
             },
             "exact": {
@@ -1971,12 +1978,12 @@
           },
           "why": {
             "plain": {
-              "en": "It comes from your birth day, Yang Water Dog, one of sixty kinds of days.",
-              "ko": "예순 가지 날 가운데 임술(壬戌)일에 태어났어요. 그날에 대한 풀이예요."
+              "en": "You were born on a Yang Water day, with the Dog under it. Old books compare Yang Water to a wide river that is always on the move. For you the Dog stands for pressure and hard deadlines.",
+              "ko": "임술(壬戌)일에 태어났어요. 옛 책은 임수를 늘 움직이는 큰 강에 빗대요. 나에게 개는 압박과 빡빡한 마감을 뜻해요."
             },
             "exact": {
-              "en": "Day pillar: Yang Water Dog.",
-              "ko": "일주: 임술(壬戌)."
+              "en": "Day pillar: Yang Water Dog. Sun in Scorpio.",
+              "ko": "일주: 임술(壬戌). 태양 전갈자리."
             }
           }
         },
@@ -1992,16 +1999,23 @@
           },
           "lines": [
             {
-              "en": "You read the same email four times and still don’t send it.",
-              "ko": "같은 메일을 네 번 읽고도 못 보내요."
+              "en": "You leave the shop without the one thing you came for.",
+              "ko": "사러 간 것 하나만 빼놓고 가게를 나와요."
             },
             {
-              "en": "Anything longer than five lines becomes a call.",
-              "ko": "다섯 줄이 넘으면 전화로 하세요."
+              "en": "Write it down, and decide tomorrow.",
+              "ko": "적어 두고 결정은 내일 하세요."
+            },
+            {
+              "en": "June 13 and July 31 still stand. Keep the evening and drop something else that week.",
+              "ko": "이때라도 6월 13일, 7월 31일 약속은 그대로 두고, 그 주의 다른 일을 하나 빼세요."
             }
           ],
           "facts": [],
-          "say": null,
+          "say": {
+            "en": "“I said yes too fast. Can we change that?”",
+            "ko": "“너무 빨리 좋다고 했어요. 바꿀 수 있을까요?”"
+          },
           "question": null,
           "why": {
             "plain": {
@@ -2028,7 +2042,7 @@
             },
             "items": [
               {
-                "en": "Your saju letters, the letters of each month and day, and where the planets stand.",
+                "en": "The animals and elements of your birthday, of each month and each day, and where the planets stand.",
                 "ko": "내 사주 글자, 달과 날의 글자, 행성의 위치."
               }
             ]

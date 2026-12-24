@@ -215,7 +215,7 @@ export const PLANET: Readonly<Record<string, Bi>> = {
 }
 /** The four corners of a chart in everyday words. The technical name stands in TECH_POINT. */
 export const POINT: Readonly<Record<string, Bi>> = {
-  Ascendant: b('the point that marks you in the chart', '차트에서 나를 나타내는 지점'),
+  Ascendant: b('your rising sign', '내 상승 별자리'),
   Descendant: b('your partner point', '짝을 뜻하는 지점'),
   MC: b('your career point', '직업을 뜻하는 지점'),
   IC: b('your home point', '집을 뜻하는 지점'),

@@ -506,10 +506,10 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
     means: b('career', '직업'),
     scene: {
       weekday: scene(
-        b('Someone introduces you by job title.', '누가 직함으로 소개해 줘요.'),
+        b('One person stays to fold the chairs.', '끝까지 남아 의자를 접는 사람이 있어요.'),
         b(
-          'Your team is running an event. One of the people helping with it is {who}.',
-          '우리 팀이 행사를 열었어요. 준비를 도와주러 온 사람 중에 {who:이} 있어요.'
+          'Your team is running an event, and now it is over. The one who stays to help you is {who}.',
+          '우리 팀 행사가 막 끝났어요. 남아서 같이 치워 주는 사람은 {who:이에요}.'
         )
       ),
       weekend: scene(
@@ -522,8 +522,8 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       holiday: scene(
         b('Most people have gone home.', '다들 집에 가고 없어요.'),
         b(
-          'The year-end party at work. Somebody brought a friend, {who}, and the two of you are still there.',
-          '일로 아는 사람들과 송년 모임이에요. 누가 데려온 친구가 {who:인데}, 끝까지 남은 건 둘뿐이에요.'
+          'A friend has people over between the holidays. One of them, from the same office, is {who}, and the two of you are still there.',
+          '연말에 친구 집에 모였어요. 친구와 같은 회사 사람 하나가 {who:인데}, 끝까지 남은 건 둘뿐이에요.'
         )
       ),
     },
@@ -558,10 +558,10 @@ export const PLACES: Readonly<Record<PlaceId, Place>> = {
       ],
       holiday: [
         row(
-          b('Go to the year-end party on {d}.', '{d}, 송년 모임에 가세요.'),
+          b("Go to a friend's evening on {d}.", '{d}, 친구 집 연말 모임에 가세요.'),
           b(
-            'The last evening with everybody from work.',
-            '일로 아는 사람들과 하는 올해 마지막 모임이요.'
+            "An evening at a friend's, with people from the same office.",
+            '친구네 회사 사람들도 오는 저녁이요.'
           )
         ),
       ],

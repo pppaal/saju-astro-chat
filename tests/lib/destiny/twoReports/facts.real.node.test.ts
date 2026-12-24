@@ -81,7 +81,7 @@ describeRealEphemeris('A: Denver, 1994, with a birth time', () => {
       '8월 3일, 이\u00a0얼굴을 찾아보세요.',
     ])
     expect(top.promise.en).toBe('A reading, not a promise.')
-    expect(scene?.headline.en).toBe('Someone introduces you by job title.')
+    expect(scene?.headline.en).toBe('One person stays to fold the chairs.')
     expect(scene?.say.en).toBe('“What’s the hardest part of your job?”')
     expect(scene?.more.map((m) => m.date)).toEqual(['2027-09-21', '2027-12-29'])
     expect(`${share?.line.en} ${share?.message.en}`).not.toMatch(/August|\d{1,2}(?:st|nd|rd|th)/)

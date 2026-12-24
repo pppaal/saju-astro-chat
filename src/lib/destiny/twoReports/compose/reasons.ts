@@ -3,15 +3,18 @@
  * the rule with its technical words and stands behind the second tap.
  */
 import { dayPillarOf } from '@/lib/calendar-engine/dayFacts'
+import { BRANCH_MAIN_QI } from '@/lib/saju/core/sibsin'
 import type { Bi, Why } from '../types'
 import type { ReportFacts } from '../facts'
+import { signIndex, signOf } from '../facts/context'
 import type { DayReason, GoodDay } from '../facts/days'
 import { monthOf } from '../facts/dates'
-import { GROUP_OF, type LoveSignId, type RoleId, type SajuMonth } from '../facts/months'
+import { GROUP_OF, roleOf, type LoveSignId, type RoleId, type SajuMonth } from '../facts/months'
 import type { PathStep } from '../facts/path'
 import { middleOf, type ReturnFacts } from '../facts/around'
 import { skyHolds, type MeetingWindow } from '../facts/windows'
 import type { AskSky } from '../facts/work'
+import { STEM_IMAGE } from '../text/habits'
 import { ROLE_MEANS, TOPIC_MEANS } from '../text/monthRows'
 import { HEAVY_BODY, YEAR_SEAT, YEAR_SEAT_MORE } from '../text/parts'
 import { NO_WORK_KNOWN, SEATS, WORK_OF_PLANET } from '../text/person'
@@ -432,9 +435,12 @@ export function dayWhys(f: ReportFacts): (day: GoodDay, best: boolean) => Why {
       join(
         ...plain,
         best
-          ? b(
-              'It is also in your best stretch of the year.',
-              '올해 제일 좋은 시기 안에 있는 날이기도 해요.'
+          ? fill(
+              b(
+                'It also falls in your best weeks of the year, {range}.',
+                '올해 제일 좋은 때인 {range} 안에 있기도 해요.'
+              ),
+              { range: dateWords.range(f.windows[f.bestWindow as number]) }
             )
           : null
       ),
@@ -453,11 +459,11 @@ const LOVE: Readonly<Record<LoveSignId, { plain: readonly [Bi, Bi]; exact: Bi }>
   joinBoth: {
     plain: [
       b(
-        'Both of its letters pair up with your birth day.',
+        'The whole month, its animal and its element, pairs up with your birth day.',
         '{animal}의 달은 위아래 글자가 모두 내가 태어난 날과 짝이에요.'
       ),
       b(
-        'Its upper and its lower letter are the pair of your birth day.',
+        'Its element and its animal are both the pair of your birth day.',
         '{animal}의 달은 위 글자도 아래 글자도 내가 태어난 날의 짝이에요.'
       ),
     ],
@@ -485,9 +491,9 @@ const LOVE: Readonly<Record<LoveSignId, { plain: readonly [Bi, Bi]; exact: Bi }>
   },
   self: {
     plain: [
-      b('Its upper letter is the pair of yours.', '{animal}의 달은 위 글자가 내 글자와 짝이에요.'),
+      b('Its element is the pair of yours.', '{animal}의 달은 위 글자가 내 글자와 짝이에요.'),
       b(
-        'Its upper letter pairs up with the one that stands for you.',
+        'Its element pairs up with the one that stands for you.',
         '{animal}의 달은 위 글자가 나를 뜻하는 글자와 맞아요.'
       ),
     ],
@@ -673,13 +679,13 @@ const MEANS: readonly Bi[] = [
     '{stem}일에 태어난 사람에게 {month:은} {role:을} 뜻해요.'
   ),
   b('In your saju {month} is about {role}.', '내 사주에서 {month:은} {role}의 달이에요.'),
-  b('For you the letter of {month} means {role}.', '{month}의 글자는 {role:을} 뜻해요.'),
+  b('For you {month} means {role}.', '{month}의 글자는 {role:을} 뜻해요.'),
   b('{month} is your month for {role}.', '{month:은} {role:을} 만나는 달이에요.'),
 ]
 const TOPIC: readonly Bi[] = [
   b('The topic is {topic}.', '주제는 {topic:이에요}.'),
   b('This time it touches {topic}.', '이번에는 {topic:과} 이어져요.'),
-  b('Its lower letter adds {topic}.', '아래 글자는 {topic:이에요}.'),
+  b('Its animal adds {topic}.', '아래 글자는 {topic:이에요}.'),
   b('It also brings in {topic}.', '{topic}도 같이 걸려 있어요.'),
 ]
 const meaningOf = (f: ReportFacts, month: number, role: RoleId, turn: number): Bi =>
@@ -794,7 +800,7 @@ export function askWhy(
     : ask.reasons.includes('join')
       ? fill(
           b(
-            'A letter of {month} also pairs up with your birth month, which stands for {work}.',
+            '{month} also pairs up with your birth month, which stands for {work}.',
             '{month}의 글자는 {work:을} 뜻하는 태어난 달의 글자와도 짝이에요.'
           ),
           { month, work: workWord(f) }
@@ -836,7 +842,7 @@ export function waitWhy(f: ReportFacts, step: Extract<PathStep, { rule: 'wait' }
           '{from}부터 {animal}의 달이고, {animal:은} {work:을} 뜻하는 태어난 달의 {own:과} 부딪혀요.'
         )
       : b(
-          'From {from} the upper letter of the month clashes with the one of your birth month, which stands for {work}.',
+          'From {from} the element of the month clashes with the one of your birth month, which stands for {work}.',
           '{from}부터 이달의 위 글자가 {work:을} 뜻하는 태어난 달의 위 글자와 부딪혀요.'
         )
     return why(
@@ -1039,7 +1045,7 @@ export function slowWhy(f: ReportFacts, step: Extract<PathStep, { rule: 'slow' }
   }
   const text = upper
     ? b(
-        'From {from} the upper letter of the month clashes with the one of your {pillar}, which stands for {area}.',
+        'From {from} the element of the month clashes with the one of your {pillar}, which stands for {area}.',
         '{from}부터 이달의 위 글자가 {area:을} 뜻하는 {pillar}의 위 글자와 부딪혀요.'
       )
     : top.how === 'clash'
@@ -1173,21 +1179,62 @@ export function beforeWhy(f: ReportFacts, r: ReturnFacts, means: Bi): Why {
   )
 }
 
+/** The Moon runs through a sign in two and a half days. Without a birth time it may have changed. */
+export function moonSign(f: ReportFacts): string | null {
+  const { longitudes, facts } = f.context
+  const moon = longitudes.Moon
+  if (typeof moon !== 'number') return null
+  if (facts.meta.timeUnknown && signIndex(moon - 7.7) !== signIndex(moon + 7.7)) return null
+  return signOf(moon)
+}
+
 export function habitWhy(f: ReportFacts): Why {
-  const { dayStem, dayBranch } = f.context.natal
+  const { natal, longitudes, asc } = f.context
+  const { dayStem, dayBranch } = natal
+  const moon = moonSign(f)
+  const rising = asc === null ? null : signOf(asc)
   const v = {
     pillar: pillarName(dayStem, dayBranch),
     stem: STEM[dayStem],
+    image: STEM_IMAGE[dayStem],
     animal: animalOf(dayBranch),
+    role: ROLE_MEANS[roleOf(dayStem, BRANCH_MAIN_QI[dayBranch])],
+    sun: SIGN[signOf(longitudes.Sun)],
+    moon: moon ? SIGN[moon] : b('', ''),
+    rising: rising ? SIGN[rising] : b('', ''),
   }
   return why(
-    fill(
-      b(
-        'It comes from your birth day, {stem} {animal}, one of sixty kinds of days.',
-        '예순 가지 날 가운데 {pillar}일에 태어났어요. 그날에 대한 풀이예요.'
+    join(
+      fill(
+        b(
+          'You were born on a {stem} day, with the {animal} under it. Old books compare {stem} to {image}. For you the {animal} stands for {role}.',
+          '{pillar}일에 태어났어요. 옛 책은 {stem:을} {image}에 빗대요. 나에게 {animal:은} {role:을} 뜻해요.'
+        ),
+        v
       ),
-      v
+      rising
+        ? fill(
+            b(
+              'What people notice first comes from your rising sign, {rising}.',
+              '첫인상은 상승 별자리인 {rising}에서 나와요.'
+            ),
+            v
+          )
+        : null,
+      moon
+        ? fill(
+            b(
+              'What you do when you are upset comes from your Moon sign, {moon}.',
+              '속상할 때의 모습은 달 별자리인 {moon}에서 나와요.'
+            ),
+            v
+          )
+        : null
     ),
-    fill(b('Day pillar: {pillar}.', '일주: {pillar}.'), v)
+    join(
+      fill(b('Day pillar: {pillar}. Sun in {sun}.', '일주: {pillar}. 태양 {sun}.'), v),
+      moon ? fill(b('Moon in {moon}.', '달 {moon}.'), v) : null,
+      rising ? fill(b('Rising sign: {rising}.', '상승점 {rising}.'), v) : null
+    )
   )
 }

@@ -87,7 +87,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you the letter of January means new contacts and quick chances. Its lower letter adds making and showing.",
+                "en": "For you January means new contacts and quick chances. Its animal adds making and showing.",
                 "ko": "1월의 글자는 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 아래 글자는 만들고 보여 주는 일이에요."
               },
               "exact": {
@@ -279,7 +279,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you the letter of June means friends who also compete with you. Its lower letter adds friends and sharing.",
+                "en": "For you June means friends who also compete with you. Its animal adds friends and sharing.",
                 "ko": "6월의 글자는 친구이면서 경쟁하는 사람을 뜻해요. 아래 글자는 친구와 나누는 일이에요."
               },
               "exact": {
@@ -465,7 +465,7 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you the letter of November means new contacts and quick chances. Its lower letter adds work and rules.",
+                "en": "For you November means new contacts and quick chances. Its animal adds work and rules.",
                 "ko": "11월의 글자는 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 아래 글자는 일과 규칙이에요."
               },
               "exact": {
@@ -627,17 +627,38 @@
               "ko": "친구의 안 좋은 하루가 저녁이면 내 것이 돼요."
             }
           ],
-          "facts": [],
+          "facts": [
+            {
+              "name": {
+                "en": "First impression",
+                "ko": "첫인상"
+              },
+              "text": {
+                "en": "You look careful, so strangers ask you how things work.",
+                "ko": "꼼꼼해 보여서 모르는 사람도 이건 어떻게 하느냐고 물어요."
+              }
+            },
+            {
+              "name": {
+                "en": "When you are upset",
+                "ko": "속상할 때"
+              },
+              "text": {
+                "en": "You go out for a long walk and come back joking.",
+                "ko": "한참 걷고 와서 농담을 해요."
+              }
+            }
+          ],
           "say": null,
           "question": null,
           "why": {
             "plain": {
-              "en": "It comes from your birth day, Yin Fire Pig, one of sixty kinds of days.",
-              "ko": "예순 가지 날 가운데 정해(丁亥)일에 태어났어요. 그날에 대한 풀이예요."
+              "en": "You were born on a Yin Fire day, with the Pig under it. Old books compare Yin Fire to a candle, which lights what is close. For you the Pig stands for rules and people in charge. What people notice first comes from your rising sign, Virgo. What you do when you are upset comes from your Moon sign, Sagittarius.",
+              "ko": "정해(丁亥)일에 태어났어요. 옛 책은 정화를 가까운 곳을 비추는 촛불에 빗대요. 나에게 돼지는 규칙과 윗사람을 뜻해요. 첫인상은 상승 별자리인 처녀자리에서 나와요. 속상할 때의 모습은 달 별자리인 사수자리에서 나와요."
             },
             "exact": {
-              "en": "Day pillar: Yin Fire Pig.",
-              "ko": "일주: 정해(丁亥)."
+              "en": "Day pillar: Yin Fire Pig. Sun in Aries. Moon in Sagittarius. Rising sign: Virgo.",
+              "ko": "일주: 정해(丁亥). 태양 양자리. 달 사수자리. 상승점 처녀자리."
             }
           }
         },
@@ -662,7 +683,10 @@
             }
           ],
           "facts": [],
-          "say": null,
+          "say": {
+            "en": "“I did it the last three times. Can you take this one?”",
+            "ko": "“지난 세 번은 제가 했어요. 이번엔 맡아 줄래요?”"
+          },
           "question": null,
           "why": {
             "plain": {
@@ -689,7 +713,7 @@
             },
             "items": [
               {
-                "en": "Your saju letters, the letters of each month and day, and where the planets stand.",
+                "en": "The animals and elements of your birthday, of each month and each day, and where the planets stand.",
                 "ko": "내 사주 글자, 달과 날의 글자, 행성의 위치."
               }
             ]

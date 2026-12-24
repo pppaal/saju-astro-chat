@@ -2,13 +2,17 @@
 import type { Bi, PlaceId, ReportPart } from '../types'
 import type { ReportFacts } from '../facts'
 import type { PillarId } from '../facts/partner'
-import { HABITS, VENUS_STYLE } from '../text/habits'
+import { FIRST_LOOK, HABITS, UPSET, VENUS_STYLE } from '../text/habits'
 import {
   BEFORE,
   HEAVY_BODY,
+  HARD_SAY,
   HEAVY_POINT,
+  HEAVY_POINT_MORE,
+  MOVE_COUNT,
   MOVE_SIGNS,
   MOVE_SIGNS_YOUNG,
+  MOVE_WHEN,
   PAST_ADULT,
   PAST_CHILD,
   WORK_TEXT,
@@ -16,13 +20,13 @@ import {
 } from '../text/parts'
 import { ROLE_MEANS } from '../text/monthRows'
 import { AGE, DISTANCE, FACES, INTRODUCER, WORK_OF_PLANET } from '../text/person'
-import { ANIMAL, b, cap, capBi, dateWords, fill, join, PLANET, why } from '../words'
+import { ANIMAL, b, cap, capBi, dateWords, fill, join, listBi, PLANET, why } from '../words'
 import { ADULT_AGE } from '../config'
 import { spanDays } from '../facts/dates'
 import { signIndex, signOf } from '../facts/context'
 import type { Frame } from './frame'
 import { coupleWords, personWords, pickOf } from './pick'
-import { beforeWhy, habitWhy, heavyWhy, touchyWhy, yearWhy } from './reasons'
+import { beforeWhy, habitWhy, heavyWhy, moonSign, touchyWhy, yearWhy } from './reasons'
 
 const FAR_PLACES: ReadonlySet<PlaceId> = new Set(['h5', 'h7', 'h9', 'h11', 'h12'])
 const HOBBY_PLACES: ReadonlySet<PlaceId> = new Set(['h5', 'h9', 'h11'])
@@ -120,10 +124,18 @@ function workPart({ f, v: { path } }: Frame): ReportPart {
   // Four days left over from December are no advice.
   const waits = hold.filter((h) => h.to >= today && spanDays(h) >= 7)
   const facts: ReportPart['facts'] = []
+  const count = String(signs.length) as '2' | '3' | '4'
+  const moves = shape.verdict === 'move' && !minor
   if (best.length && !minor)
     facts.push({
       name: b('Best weeks to apply or ask', '지원하거나 부탁하기 좋은 때'),
       text: rangeList(best),
+    })
+  const turn = shape.careerUntil ?? shape.careerFrom
+  if (moves && turn && turn > today)
+    facts.push({
+      name: b('When to move', '옮기는 때'),
+      text: fill(MOVE_WHEN[shape.careerUntil ? 'until' : 'from'], v),
     })
   if (waits.length && !minor)
     facts.push({ name: b('Better not', '피할 때'), text: rangeList(waits) })
@@ -131,7 +143,10 @@ function workPart({ f, v: { path } }: Frame): ReportPart {
     id: 'work',
     label: minor ? b('School', '학교') : b('Work', '일'),
     headline: text.headline,
-    lines: [...text.lines],
+    lines: [
+      ...(moves ? [MOVE_COUNT[f.context.asc === null ? 'half' : count]] : []),
+      ...text.lines.map((l) => fill(l, v)),
+    ],
     facts,
     say: null,
     question: null,
@@ -191,7 +206,8 @@ const COUNT = [
 ] as const
 
 function youPart(f: ReportFacts): ReportPart {
-  const { natal, longitudes, facts, minor } = f.context
+  const { natal, longitudes, facts, minor, asc } = f.context
+  const moon = moonSign(f)
   const habit = HABITS[natal.dayStem + natal.dayBranch]
   // Without a birth time Venus may have changed its sign that day: then nothing is said about it.
   const venus = longitudes.Venus
@@ -217,7 +233,12 @@ function youPart(f: ReportFacts): ReportPart {
       ...(sure && !minor ? [VENUS_STYLE[signOf(venus)]] : []),
       ...(f.year.chapter ? [chapterLine(f.year.chapter)] : []),
     ],
-    facts: [],
+    facts: [
+      ...(asc === null
+        ? []
+        : [{ name: b('First impression', '첫인상'), text: FIRST_LOOK[signOf(asc)] }]),
+      ...(moon ? [{ name: b('When you are upset', '속상할 때'), text: UPSET[moon] }] : []),
+    ],
     say: null,
     question,
     why: habitWhy(f),
@@ -234,21 +255,45 @@ const chapterLine = (c: NonNullable<ReportFacts['year']['chapter']>) =>
     { date: dateWords.plain(c.date), before: ROLE_MEANS[c.before], role: ROLE_MEANS[c.role] }
   )
 
-function hardPart(f: ReportFacts): ReportPart | null {
+/** A good day may lie in the hard stretch. Then both are said in one place. */
+function daysInside(x: Frame, pieces: ReadonlyArray<{ from: string; to: string }>): Bi | null {
+  const inside = x.days.filter(
+    ({ day: { date } }) =>
+      date >= x.f.context.today && pieces.some((p) => p.from <= date && date <= p.to)
+  )
+  if (!inside.length) return null
+  const days = inside.map((d) => dateWords.plain(d.day.date))
+  return fill(
+    b(
+      '{days} still {stands}. Keep the evening and drop something else that week.',
+      '이때라도 {days} 약속은 그대로 두고, 그 주의 다른 일을 하나 빼세요.'
+    ),
+    { days: listBi(days), stands: days.length > 1 ? b('stand', '') : b('stands', '') }
+  )
+}
+
+function hardPart(x: Frame): ReportPart | null {
+  const { f } = x
   const { heavy } = f
   if (!heavy) return null
   const body = HEAVY_BODY[heavy.body]
-  const point = HEAVY_POINT[heavy.point][f.context.minor ? 'young' : 'adult']
+  const { minor, natal } = f.context
+  const point = minor
+    ? HEAVY_POINT[heavy.point].young
+    : pickOf(f, 'heavy', 2)
+      ? HEAVY_POINT_MORE[heavy.point]
+      : HEAVY_POINT[heavy.point].adult
   const whole = dateWords.range(heavy)
   const parted = heavy.pieces.length > 1
   const range = parted ? b(`on and off from ${whole.en}`, `${whole.ko} 사이에 몇 번씩`) : whole
   return {
     id: 'hard',
     label: b('The hard stretch', '힘든 때'),
-    headline: capBi(fill(f.context.minor ? body.young : body.headline, { range })),
+    headline: capBi(fill(minor ? body.young : body.headline, { range })),
     lines: [
       point.looks,
       point.act,
+      ...[daysInside(x, heavy.pieces)].filter((l) => l !== null),
       ...(heavy.startsBefore || heavy.runsPast
         ? [
             heavy.startsBefore && heavy.runsPast
@@ -268,7 +313,7 @@ function hardPart(f: ReportFacts): ReportPart | null {
     facts: parted
       ? [{ name: b('The weeks that count', '눌리는 때'), text: rangeList(heavy.pieces) }]
       : [],
-    say: null,
+    say: HARD_SAY[natal.dayStem],
     question: null,
     why: heavyWhy(f),
   }
@@ -312,7 +357,7 @@ export function buildParts(x: Frame): ReportPart[] {
     version === 'single' ? personPart(f) : version === 'with' ? togetherPart(f) : null,
     workPart(x),
     youPart(f),
-    hardPart(f),
+    hardPart(x),
     version === 'young' ? null : beforePart(f, version),
   ].filter((p): p is ReportPart => p !== null)
 }

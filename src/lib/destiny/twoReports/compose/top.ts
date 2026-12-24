@@ -106,12 +106,12 @@ function singleText(x: Frame, reach: Reach): TopText {
 
 const TOUCHY_TIME: readonly [Bi, Bi] = [
   b(
-    '{when} is the touchy time. Take turns choosing, and talk in the daytime.',
-    '{when:은} 부딪히기 쉬운 때예요. 번갈아 고르고, 얘기는 낮에 하세요.'
+    '{when} is the touchy time. Talk in the daytime, and never when one of you is hungry.',
+    '{when:은} 부딪히기 쉬운 때예요. 얘기는 낮에, 둘 다 배부를 때 하세요.'
   ),
   b(
-    '{when} is when a small thing turns into an argument. Never talk about money on an empty stomach.',
-    '{when:은} 작은 일로 다투기 쉬운 때예요. 배고플 때 돈 얘기는 꺼내지 마세요.'
+    '{when} is when a small thing turns into an argument. Take turns choosing.',
+    '{when:은} 작은 일로 다투기 쉬운 때예요. 번갈아 고르세요.'
   ),
 ]
 
@@ -220,7 +220,9 @@ export function buildTop(x: Frame): ReportTop {
     date: x.main?.day.date ?? null,
     button:
       x.version === 'single'
-        ? b('Ask a friend: who is this?', '친구에게 물어보기: 이 사람 누구야?')
+        ? text.art.kind === 'face'
+          ? b('Ask a friend: who is this?', '친구에게 물어보기: 이 사람 누구야?')
+          : b('Ask a friend: who should I meet?', '친구에게 물어보기: 누구 소개해 줄래?')
         : x.version === 'with' && x.main
           ? b('Send the date to the two of you', '둘이 볼 날짜 보내기')
           : null,

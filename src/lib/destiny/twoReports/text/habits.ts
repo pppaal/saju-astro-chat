@@ -418,7 +418,7 @@ export const HABITS: Readonly<Record<string, Habit>> = {
     )
   ),
   丁巳: h(
-    b('You guess the ending of the film, out loud.', '영화 결말을 맞히고, 소리 내어 말해요.'),
+    b('You guess the ending of the movie, out loud.', '영화 결말을 맞히고, 소리 내어 말해요.'),
     b(
       "You are all in until the day you are not. Then you don't look back.",
       '푹 빠져 있다가 어느 날 끝이에요. 그다음엔 안 돌아봐요.'
@@ -512,4 +512,109 @@ export const VENUS_STYLE: Readonly<Record<string, Bi>> = {
     "When you like someone, you say yes to films you don't like.",
     '좋아지면 안 좋아하는 영화도 같이 봐요.'
   ),
+}
+
+/** What the ten day stems are compared to in the old books. */
+export const STEM_IMAGE: Readonly<Record<string, Bi>> = {
+  甲: b('a tall tree that does not bend easily', '잘 휘지 않는 큰 나무'),
+  乙: b('a vine that finds its way around things', '무엇이든 돌아서 올라가는 덩굴'),
+  丙: b('the sun, which everybody can see', '누구에게나 보이는 해'),
+  丁: b('a candle, which lights what is close', '가까운 곳을 비추는 촛불'),
+  戊: b('a mountain, which nobody moves', '아무도 못 옮기는 산'),
+  己: b('a field, which takes in a lot and gives back slowly', '많이 받아 두고 천천히 돌려주는 밭'),
+  庚: b('raw iron, hard until it gets hot', '달궈지기 전엔 단단한 쇠'),
+  辛: b('a cut gem, fine and easy to scratch', '곱지만 긁히기 쉬운 보석'),
+  壬: b('a wide river that is always on the move', '늘 움직이는 큰 강'),
+  癸: b('rain, which gets in everywhere without noise', '소리 없이 어디든 스며드는 비'),
+}
+
+/** The rising sign: what people notice in the first minute. The rule is old, the scene is our example. */
+export const FIRST_LOOK: Readonly<Record<string, Bi>> = {
+  aries: b(
+    'You speak first, and people think you are in a hurry.',
+    '먼저 말을 꺼내서, 급한 사람인 줄 알아요.'
+  ),
+  taurus: b(
+    "You take your time. People think you are calm, even when you aren't.",
+    '서두르지 않아서, 속이 탈 때도 느긋한 줄 알아요.'
+  ),
+  gemini: b(
+    'You ask three questions in the first minute, so people start talking.',
+    '만나자마자 세 가지를 물어봐서 상대가 말을 하게 돼요.'
+  ),
+  cancer: b(
+    'You watch before you talk. People take it for shyness.',
+    '말하기 전에 지켜봐서 낯을 가리는 줄 알아요.'
+  ),
+  leo: b(
+    "People notice when you come in, also when you didn't plan it.",
+    '그럴 생각이 없어도 들어오면 사람들이 알아봐요.'
+  ),
+  virgo: b(
+    'You look careful, so strangers ask you how things work.',
+    '꼼꼼해 보여서 모르는 사람도 이건 어떻게 하느냐고 물어요.'
+  ),
+  libra: b(
+    'You smile and nod. People learn later that you have an opinion.',
+    '웃으면서 끄덕여요. 생각이 따로 있다는 건 나중에 알아요.'
+  ),
+  scorpio: b(
+    'You say little and look closely. Some people get nervous.',
+    '말은 적고 유심히 봐서 긴장하는 사람도 있어요.'
+  ),
+  sagittarius: b(
+    'You joke with strangers as if you had known them for years.',
+    '처음 본 사람과도 오래 안 사이처럼 농담해요.'
+  ),
+  capricorn: b(
+    'You seem strict at first. The jokes come on the second day.',
+    '처음엔 엄해 보여요. 농담은 두 번째 만날 때부터예요.'
+  ),
+  aquarius: b(
+    "You seem friendly and a little far away. People can't place you at once.",
+    '친절한데 조금 멀어 보여요. 어떤 사람인지 바로는 몰라요.'
+  ),
+  pisces: b(
+    'You seem gentle, so strangers tell you their problems.',
+    '순해 보여서 모르는 사람도 고민을 털어놔요.'
+  ),
+}
+/** The Moon sign: what somebody does when they are upset. */
+export const UPSET: Readonly<Record<string, Bi>> = {
+  aries: b(
+    'You say it at once, and ten minutes later it is over.',
+    '바로 말하고, 10분 뒤엔 잊어요.'
+  ),
+  taurus: b(
+    'You go quiet and eat something good. Nobody should rush you.',
+    '조용히 맛있는 걸 먹어요. 재촉은 금물이에요.'
+  ),
+  gemini: b(
+    'You tell three people before you know what bothers you.',
+    '뭐가 속상한지 알기도 전에 세 사람에게 말해요.'
+  ),
+  cancer: b(
+    'You go home, close the door and want one person to ask.',
+    '집에 가서 문을 닫고, 한 사람만 물어봐 주길 바라요.'
+  ),
+  leo: b(
+    'You act as if nothing happened and hope somebody notices.',
+    '아무 일 없는 척하면서 누가 알아주길 바라요.'
+  ),
+  virgo: b('You start cleaning, or you write a list.', '청소를 시작하거나 목록을 써요.'),
+  libra: b(
+    'You say you are fine and think about it for two days.',
+    '괜찮다고 해 놓고 이틀을 생각해요.'
+  ),
+  scorpio: b(
+    'You tell nobody, and you remember the exact words.',
+    '아무에게도 말하지 않고, 들은 말을 그대로 기억해요.'
+  ),
+  sagittarius: b('You go out for a long walk and come back joking.', '한참 걷고 와서 농담을 해요.'),
+  capricorn: b(
+    'You do more, not less. People find out weeks later.',
+    '오히려 일을 더 해요. 사람들은 몇 주 뒤에야 알아요.'
+  ),
+  aquarius: b("You explain it as if it were somebody else's problem.", '남의 일처럼 설명해요.'),
+  pisces: b('You say nothing and cry at a movie instead.', '말은 안 하고 영화를 보다가 울어요.'),
 }

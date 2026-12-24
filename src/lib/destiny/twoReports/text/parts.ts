@@ -12,7 +12,7 @@ import { b } from '../words'
 
 export interface WorkText {
   headline: Bi
-  lines: readonly [Bi, Bi]
+  lines: readonly Bi[]
 }
 export const WORK_TEXT: Readonly<
   Record<'move' | 'look' | 'stay', readonly [WorkText, WorkText, WorkText]>
@@ -25,10 +25,6 @@ export const WORK_TEXT: Readonly<
       ),
       lines: [
         b(
-          'More than one sign in your chart points the same way this year.',
-          '올해는 차트에서 한 가지 이상이 같은 쪽을 가리켜요.'
-        ),
-        b(
           'Start with one call to somebody who already works where you want to be.',
           '가고 싶은 곳에서 이미 일하는 사람에게 전화 한 통부터 하세요.'
         ),
@@ -37,10 +33,6 @@ export const WORK_TEXT: Readonly<
     {
       headline: b('This year the work side moves.', '올해는 일 쪽이 움직여요.'),
       lines: [
-        b(
-          'A new role, a new team or a new place: it counts as a move even in the same building.',
-          '새 역할이든 새 팀이든 새 장소든, 같은 건물 안이어도 변화는 변화예요.'
-        ),
         b(
           'Update your résumé before you need it. One quiet evening does it.',
           '필요해지기 전에 이력서를 고쳐 두세요. 조용한 저녁 하나면 돼요.'
@@ -51,12 +43,8 @@ export const WORK_TEXT: Readonly<
       headline: b('If you want to move, this is the year to try.', '옮기고 싶다면 올해 해 보세요.'),
       lines: [
         b(
-          "Try means three talks, not a letter on your boss's desk.",
-          '사표부터 내라는 말이 아니라, 세 번 만나 보라는 말이에요.'
-        ),
-        b(
-          'Ask each of the three the same thing: what a normal Wednesday looks like.',
-          '셋에게 같은 걸 물어보세요. 평범한 수요일은 어떻게 지나가는지요.'
+          'Have three talks before you give notice, and ask each person the same thing: what a normal Wednesday looks like.',
+          '사표를 내기 전에 세 사람을 만나 같은 걸 물어보세요. 평범한 수요일은 어떻게 지나가는지요.'
         ),
       ],
     },
@@ -129,8 +117,8 @@ export const WORK_TEXT: Readonly<
       headline: b('A quiet year at work. Use it.', '일은 조용한 해예요. 이럴 때 쌓아 두세요.'),
       lines: [
         b(
-          "The year letter doesn't touch the work part of your chart.",
-          '올해 글자는 차트의 일 자리에 닿지 않아요.'
+          'Nothing in {year} touches the work part of your chart.',
+          '{year}년에는 차트의 일 자리에 닿는 게 없어요.'
         ),
         b(
           'Do the thing you never have time for: the folder, the handbook, the website.',
@@ -159,11 +147,11 @@ export const WORK_TEXT: Readonly<
 /** `careerRuns`: the year for career is on already in January and ends with the birthday. */
 export const MOVE_SIGNS: Readonly<Record<MoveSign | 'careerRuns', Bi>> = {
   yearJoinsWork: b(
-    'a letter of {year} pairs up with your birth month, which stands for work',
+    '{year} pairs up with your birth month, which stands for work',
     '{year}년의 글자가 일을 뜻하는 태어난 달의 글자와 짝이에요'
   ),
   yearClashesWork: b(
-    'a letter of {year} clashes with your birth month, which stands for work',
+    '{year} clashes with your birth month, which stands for work',
     '{year}년의 글자가 일을 뜻하는 태어난 달의 글자와 부딪혀요'
   ),
   careerYear: b(
@@ -181,11 +169,11 @@ export const MOVE_SIGNS: Readonly<Record<MoveSign | 'careerRuns', Bi>> = {
 }
 export const MOVE_SIGNS_YOUNG: typeof MOVE_SIGNS = {
   yearJoinsWork: b(
-    'a letter of {year} pairs up with your birth month, which stands for school',
+    '{year} pairs up with your birth month, which stands for school',
     '{year}년의 글자가 학교를 뜻하는 태어난 달의 글자와 짝이에요'
   ),
   yearClashesWork: b(
-    'a letter of {year} clashes with your birth month, which stands for school',
+    '{year} clashes with your birth month, which stands for school',
     '{year}년의 글자가 학교를 뜻하는 태어난 달의 글자와 부딪혀요'
   ),
   careerYear: b(
@@ -199,6 +187,32 @@ export const MOVE_SIGNS_YOUNG: typeof MOVE_SIGNS = {
   jupiterWork: b(
     'Jupiter reaches the point for school and plans on {jupiter}',
     '{jupiter}에 목성이 학교와 계획을 뜻하는 지점에 닿아요'
+  ),
+}
+/** The count behind the verdict "move". Two of the four signs need a birth time and a city. */
+export const MOVE_COUNT: Readonly<Record<'2' | '3' | '4' | 'half', Bi>> = {
+  '2': b(
+    'Two of the four signs we look at say: move.',
+    '우리가 보는 신호 넷 가운데 둘이 옮기라고 해요.'
+  ),
+  '3': b(
+    'Three of the four signs we look at say: move.',
+    '우리가 보는 신호 넷 가운데 셋이 옮기라고 해요.'
+  ),
+  '4': b('All four signs we look at say: move.', '우리가 보는 신호 넷이 모두 옮기라고 해요.'),
+  half: b(
+    'Both signs we can check without a birth time say: move.',
+    '태어난 시간 없이 볼 수 있는 신호 둘이 모두 옮기라고 해요.'
+  ),
+}
+export const MOVE_WHEN: Readonly<Record<'from' | 'until', Bi>> = {
+  from: b(
+    'After {careerFrom}, when your year for career starts. Ask before, move after.',
+    '직업의 해가 시작되는 {careerFrom} 뒤요. 부탁은 그 전에, 옮기는 건 그 뒤에 하세요.'
+  ),
+  until: b(
+    'Before {careerUntil}, while your year for career still runs.',
+    '직업의 해가 끝나는 {careerUntil} 전이요.'
   ),
 }
 /** School, for a reader under 19. The same count of signs, said about what to try and what to keep. */
@@ -531,6 +545,120 @@ export const HEAVY_POINT: Readonly<Record<HeavyPoint, { adult: HeavyText; young:
       ),
     },
   },
+}
+/** A second everyday example for every point, for a grown-up. The birth decides which one is read. */
+export const HEAVY_POINT_MORE: Readonly<Record<HeavyPoint, Pick<HeavyText, 'looks' | 'act'>>> = {
+  Sun: {
+    looks: b(
+      '"After this week" has been the plan for five weeks now.',
+      '"이번 주만 지나면"이라는 말을 다섯 주째 하고 있어요.'
+    ),
+    act: b(
+      'Keep one evening a week empty, and guard it.',
+      '일주일에 저녁 하나는 비워 두고 지키세요.'
+    ),
+  },
+  Moon: {
+    looks: b(
+      'You come home tired and find three more things to do.',
+      '피곤해서 집에 왔는데 할 일이 세 가지 더 있어요.'
+    ),
+    act: b('Sit down for ten minutes before you start.', '시작하기 전에 10분만 앉아 계세요.'),
+  },
+  Mercury: {
+    looks: b(
+      'You leave the shop without the one thing you came for.',
+      '사러 간 것 하나만 빼놓고 가게를 나와요.'
+    ),
+    act: b('Write it down, and decide tomorrow.', '적어 두고 결정은 내일 하세요.'),
+  },
+  Venus: {
+    looks: b(
+      'You plan something nice, and nobody says a word about it.',
+      '좋은 걸 준비했는데 아무도 한마디를 안 해요.'
+    ),
+    act: b('Tell them you would like to hear a thank you.', '고맙다는 말이 듣고 싶다고 말하세요.'),
+  },
+  Mars: {
+    looks: b(
+      'The printer, the elevator, the line at the store: all slow on the day you are late.',
+      '늦은 날에만 프린터도 엘리베이터도 줄도 다 느려요.'
+    ),
+    act: b('Leave ten minutes earlier than you need to.', '필요한 시간보다 10분 먼저 나가세요.'),
+  },
+  Jupiter: {
+    looks: b(
+      'You said yes to a trip, a party and a class in one month.',
+      '한 달에 여행, 파티, 수업을 다 하겠다고 했어요.'
+    ),
+    act: b('Keep the one you would pay for twice.', '두 번 돈을 내도 갈 것 하나만 남기세요.'),
+  },
+  Saturn: {
+    looks: b(
+      'A thing you put off for two years is suddenly urgent.',
+      '2년을 미룬 일이 갑자기 급해져요.'
+    ),
+    act: b('Do the first page today, only the first.', '오늘 첫 장만 하세요. 첫 장만요.'),
+  },
+  Ascendant: {
+    looks: b(
+      'You hear yourself say "I\'m fine" three times before noon.',
+      '점심 전에 "괜찮아요"를 세 번 말하고 있어요.'
+    ),
+    act: b('Tell one person the longer answer.', '한 사람에게는 긴 대답을 해 주세요.'),
+  },
+  Descendant: {
+    looks: b(
+      'The people close to you need you all at once.',
+      '가까운 사람들이 한꺼번에 나를 찾아요.'
+    ),
+    act: b(
+      'Pick one of them for this week. The rest can wait.',
+      '이번 주는 한 사람만 챙기세요. 나머지는 기다려 줘요.'
+    ),
+  },
+  IC: {
+    looks: b('Something at home needs fixing every weekend.', '주말마다 집에 손볼 일이 생겨요.'),
+    act: b('Fix the one thing you see from your bed.', '침대에서 보이는 것 하나만 고치세요.'),
+  },
+  MC: {
+    looks: b(
+      'You do the work, and somebody else presents it.',
+      '일은 내가 했는데 발표는 다른 사람이 해요.'
+    ),
+    act: b('Put your name on the first page.', '첫 장에 내 이름을 쓰세요.'),
+  },
+}
+/** What to say in the hard stretch, by the stem of the birth day. Our example, for every age. */
+export const HARD_SAY: Readonly<Record<string, Bi>> = {
+  甲: b(
+    '"I can\'t do all of it. I\'ll do the first part."',
+    '"다는 못 해요. 앞부분은 제가 할게요."'
+  ),
+  乙: b('"I need a hand with this one."', '"이건 도와주는 손이 필요해요."'),
+  丙: b('"Not today. Ask me tomorrow."', '"오늘은 안 되고, 내일 물어봐 주세요."'),
+  丁: b(
+    '"I did it the last three times. Can you take this one?"',
+    '"지난 세 번은 제가 했어요. 이번엔 맡아 줄래요?"'
+  ),
+  戊: b(
+    '"I want to talk about something. Do you have ten minutes?"',
+    '"할 얘기가 있어요. 10분만 시간 돼요?"'
+  ),
+  己: b(
+    '"This one isn\'t mine. Who else can take it?"',
+    '"이건 제 몫이 아닌데, 누가 맡을 수 있을까요?"'
+  ),
+  庚: b('"That came out too hard. What I mean is this."', '"말이 너무 셌네요. 제 말은 이거예요."'),
+  辛: b('"It\'s good enough. I\'m sending it now."', '"이 정도면 됐어요. 지금 보낼게요."'),
+  壬: b(
+    '"I said yes too fast. Can we change that?"',
+    '"너무 빨리 좋다고 했어요. 바꿀 수 있을까요?"'
+  ),
+  癸: b(
+    '"I said I was fine, and I\'m not. Can we talk?"',
+    '"괜찮다고 했는데 아니에요. 얘기 좀 할 수 있어요?"'
+  ),
 }
 
 // ── someone from before ────────────────────────────────────────────
@@ -908,7 +1036,7 @@ export const YEAR_SEAT_MORE: typeof YEAR_SEAT = {
       '{year}년은 {animal}의 해인데, {animal:과} {seat:은} 사이가 썩 좋지 않아요.'
     ),
     reads: b(
-      'Old books read that as a slow start, so give a first evening a second one.',
+      "Old books read that as a slow start, so don't decide after one evening.",
       '옛 책은 시작이 느린 해로 읽어요. 첫날만 보고 정하지 말고 한 번 더 만나 보세요.'
     ),
     together: b(

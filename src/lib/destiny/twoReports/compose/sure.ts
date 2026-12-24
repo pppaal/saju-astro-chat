@@ -96,7 +96,7 @@ export function buildSure(x: Frame): SurePart {
         title: b('Calculated. Anyone can check it.', '계산한 것. 누구나 확인할 수 있어요.'),
         items: [
           b(
-            'Your saju letters, the letters of each month and day, and where the planets stand.',
+            'The animals and elements of your birthday, of each month and each day, and where the planets stand.',
             '내 사주 글자, 달과 날의 글자, 행성의 위치.'
           ),
         ],
