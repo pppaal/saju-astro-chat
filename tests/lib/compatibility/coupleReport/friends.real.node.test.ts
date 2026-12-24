@@ -100,7 +100,8 @@ describeRealEphemeris('two friends of one visitor', () => {
     )
     const own = reports.map((report) => {
       const { says, phone } = linesAbout('Dana', report)
-      return { says, phone: phone?.split(/(?<=[.?!]) /).find((line) => line.startsWith('Dana')) }
+      const line = phone?.split(/(?<=[.?!]) /).find((one) => one.startsWith('Dana'))
+      return { says, phone: line?.replace(/Luis|Maya|Omar/, 'the other one') }
     })
     expect(own[0].phone).toBeTruthy()
     expect(own).toEqual([own[0], own[0], own[0]])

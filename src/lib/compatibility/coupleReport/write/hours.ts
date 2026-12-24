@@ -44,10 +44,12 @@ const isFar = (a: Animal, b: Animal) =>
 function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
   const [x, y] = animals
   if (x === y) {
-    const { both: any, bothYoung: young, when } = HOURS[x]
+    const { both, bothYoung: young, when } = HOURS[x]
+    /** One animal twice: the turn moves in steps of twelve. */
+    const [row, i] = pickRow(both, Math.floor(couple.turn / 12))
     return {
-      id: `week.clocks.${x}.both`,
-      text: fill(couple.minors.every(Boolean) ? (young ?? any) : any),
+      id: `week.clocks.${x}.both.${i}`,
+      text: fill(couple.minors.every(Boolean) && young ? young : row),
       why: reason(
         WHY_HOURS.same,
         { X: ANIMAL_NAME[x], x: withArticle(ANIMAL_NAME[x]), H: bi(when) },

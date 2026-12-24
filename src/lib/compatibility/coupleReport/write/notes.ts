@@ -17,15 +17,17 @@ export function writeNotes(couple: Couple): CoupleReport['notes'] {
   const shared = venus[0].sign === venus[1].sign && venus.every(({ signSure }) => signSure)
   const known = ([0, 1] as const).filter((who) => venus[who].signSure)
   /** By the own birth day, so that the next friend gets another line. */
-  const turns = couple.people.map((person) => turnOfPerson(person, 3))
-  if (shared && turns[0] === turns[1]) turns[1] = (turns[1] + 1) % 3
+  const waysOf = (sign: Sign) => NOTES[sign].length + 1
+  const turns = couple.people.map((person) => turnOfPerson(person, waysOf(person.sky.Venus.sign)))
+  if (shared && turns[0] === turns[1]) turns[1] = (turns[1] + 1) % waysOf(venus[1].sign)
 
   const lineFor = (sign: Sign, turn: number) => {
-    if (turn === 2) {
+    const line = NOTES[sign][turn]
+    if (!line) {
       const { friends, young } = NOTES_FOR_FRIENDS[sign]
       return versionFor(couple.voice, { any: friends, young })
     }
-    const { couple: any, friends, young } = NOTES[sign][turn]
+    const { couple: any, friends, young } = line
     return versionFor(couple.voice, { any, friends, young })
   }
   const noteTo = (to: Who): NoteToSend => {

@@ -63,12 +63,19 @@ function howOf({ people }: Couple, job: Job): 'sign' | 'kind' | 'friendly' | 'ha
   return FRIENDLY.includes(`${x}+${y}`) ? 'friendly' : 'hard'
 }
 
-const SAID = {
-  'in the same sign for you both': 'sign',
-  'in the same kind of sign for you both': 'kind',
-  'in two signs that get along': 'friendly',
-  'in two signs that don’t get along': 'hard',
-} as const
+/** What each kind of sign is called when it comes to that planet. "Hard" words only for temper. */
+const LIKE: Readonly<Record<Job, Readonly<Record<string, readonly string[]>>>> = {
+  messages: { fire: ['eager'], earth: ['matter-of-fact'], air: ['chatty'], water: ['quiet'] },
+  affection: { fire: ['outgoing'], earth: ['practical'], air: ['talkative'], water: ['tender'] },
+  temper: {
+    fire: ['quick'],
+    earth: ['calm', 'stubborn'],
+    air: ['playful', 'talkative'],
+    water: ['tender', 'sensitive'],
+  },
+}
+const likes = ({ people }: Couple, who: 0 | 1, job: Job) =>
+  LIKE[job][KIND_OF_SIGN[people[who].sky[JOBS[job]].sign]]
 
 describeRealEphemeris('what is easy and what takes work', () => {
   it('stands in every report for two, and is never one planet twice', () => {
@@ -88,24 +95,55 @@ describeRealEphemeris('what is easy and what takes work', () => {
   it('names a reason that is true and points the same way as the line', () => {
     let checked = 0
     for (const { couple, report } of made) {
-      const { easy, why } = report.inShort!
+      const { easy, work, why } = report.inShort!
       const text = why.text.en
-      const easyJob = /[Tt]he planet of (messages|affection|temper) was (in [^.]+)\./.exec(text)
-      if (easyJob && /Mercury|Venus|Mars/.test(easy.id)) {
-        const [, job, said] = easyJob
-        expect(howOf(couple, job as Job), text).toBe(SAID[said as keyof typeof SAID])
-        expect(said).not.toContain('don’t')
+      const jobs = '(messages|affection|temper)'
+      const alike = new RegExp(`the planet of ${jobs} was in an? (\\S+) sign for you both`).exec(
+        text
+      )
+      const two = new RegExp(
+        `the planet of ${jobs} was in an? (\\S+) and an? (\\S+) sign, which get along`
+      ).exec(text)
+      expect(Boolean(alike ?? two)).toBe(/Mercury|Venus|Mars/.test(easy.id))
+      if (alike) {
+        const [, job, like] = alike
+        expect(['sign', 'kind'], text).toContain(howOf(couple, job as Job))
+        for (const who of [0, 1] as const) expect(likes(couple, who, job as Job)).toContain(like)
         checked++
       }
-      const hard =
-        /The planet of (messages|affection|temper) (?:wasn’t|was in two signs that don’t)/
-      const hardJob = hard.exec(text)
-      if (hardJob) {
-        expect(howOf(couple, hardJob[1] as Job), text).toBe('hard')
+      if (two) {
+        const [, job, ...both] = two
+        expect(howOf(couple, job as Job), text).toBe('friendly')
+        for (const who of [0, 1] as const) {
+          expect(likes(couple, who, job as Job)).toContain(both[who])
+        }
+        checked++
+      }
+      const [a, b] = couple.names
+      const hard = new RegExp(
+        `${a}’s planet of ${jobs} was in an? (\\S+) sign, ${b}’s in an? (\\S+) one\\.`
+      ).exec(text)
+      expect(Boolean(hard)).toBe(/Mercury|Venus|Mars/.test(work?.id ?? ''))
+      if (hard) {
+        const [, job, ...both] = hard
+        expect(howOf(couple, job as Job), text).toBe('hard')
+        for (const who of [0, 1] as const) {
+          expect(likes(couple, who, job as Job)).toContain(both[who])
+        }
         checked++
       }
     }
     expect(checked).toBeGreaterThan(400)
+  })
+
+  it('tells at most one joke before the argument is over', () => {
+    const jokes = (text: string) => /\bjokes?\b|gets funny|funny card/i.test(text)
+    for (const { report } of made) {
+      const short = [report.inShort!.easy, report.inShort!.work].map((half) => half?.text.en ?? '')
+      const starts = report.argument?.starts.text.en ?? ''
+      const told = [...short, ...starts.split(' Or when ')].filter(jokes)
+      expect(told.length, told.join(' / ')).toBeLessThan(2)
+    }
   })
 })
 
@@ -151,14 +189,18 @@ describeRealEphemeris('what wins each of the two over', () => {
   it('reads the sign of Venus and the half of the birth day that are really theirs', () => {
     let unsure = 0
     for (const { couple, report } of couples()) {
-      for (const { who, gets, keeps, note } of report.pulls!) {
-        const { sky, day } = couple.people[who]
+      for (const { who, gets, missing, keeps, note } of report.pulls!) {
+        const { sky, day, timeKnown } = couple.people[who]
         expect(keeps.id.split('.')[2]).toBe(seatOf(day))
         if (!sky.Venus.signSure) {
           unsure++
           expect(gets).toBeNull()
+          // The card says why its first half is empty and what would fill it.
+          expect(missing!.en).toContain(`the birth ${timeKnown ? 'city' : 'time'}`)
+          expect(missing!.ko).toContain(timeKnown ? '도시를 넣으면' : '시간을 넣으면')
           continue
         }
+        expect(missing).toBeNull()
         const [, , sign, version] = gets!.id.split('.')
         expect(sign).toBe(sky.Venus.sign)
         // The line on the card and the text are one scene: both come from the row with one number.

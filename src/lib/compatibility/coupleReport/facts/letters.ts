@@ -136,5 +136,11 @@ export function animalTie(a: string, b: string): AnimalTie {
   if (BRANCH_HAP[a]?.other === b) return 'partner'
   if (halfHarmonyOf(a, b)) return 'team'
   if (BRANCH_CHUNG[a] === b) return 'across'
+  if (BRANCH_CHUNG[a] === b) return 'across'
   return null
 }
+
+const CIRCLE = '子丑寅卯辰巳午未申酉戌亥'
+/** One animal, or two of one team of three even without the strong middle one. */
+export const sameTeamOfThree = (a: string, b: string) =>
+  (CIRCLE.indexOf(a) - CIRCLE.indexOf(b)) % 4 === 0

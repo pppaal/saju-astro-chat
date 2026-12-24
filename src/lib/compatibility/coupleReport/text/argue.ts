@@ -18,6 +18,8 @@ export interface Beginning {
   ahead?: 'N' | 'O'
   /** Doesn't ask, or doesn't notice. */
   careless?: 'O'
+  /** Somebody jokes here. One joke a report is enough. */
+  about?: 'joke'
   /** Said by {O} to {N}, about exactly this scene. */
   ends: readonly End[]
 }
@@ -28,8 +30,8 @@ export interface Temper {
    * fits the rest of the report, even when both people have Mars in this sign.
    */
   beginnings: readonly Beginning[]
-  /** Three ways to say it. What the other one hears fits each of them. */
-  says: readonly [Row, Row, Row]
+  /** Several ways to say it. What the other one hears fits each of them. */
+  says: readonly Row[]
   /** By the kind of sign the listener's Mars is in: three things to hear in the same sentence. */
   heardBy: Readonly<Record<SkyElement, readonly [Row, Row, Row]>>
 }
@@ -69,11 +71,35 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           },
         ],
       },
+      {
+        when: [
+          '{N} is starving and {O} reads the whole menu out loud',
+          '{N}은 배가 고픈데 {O}이 메뉴판을 처음부터 끝까지 읽을 때',
+        ],
+        ends: [
+          {
+            any: ['Order now. I’ll have what you’re having.', '지금 시켜. 난 너랑 같은 거 먹을게.'],
+          },
+        ],
+      },
+      {
+        when: [
+          '{O} said, “I’ll call you,” and the phone stays quiet',
+          '{O}이 “전화할게” 해 놓고 전화가 없을 때',
+        ],
+        ends: [
+          {
+            any: ['I said I’d call. This is me, calling.', '전화한다고 했잖아. 그래서 지금 했어.'],
+          },
+        ],
+      },
     ],
     says: [
       ['Can we just decide?', '그냥 좀 정하자.'],
       ['Just pick one.', '그냥 하나 골라.'],
       ['We’ve been at this for an hour.', '벌써 한 시간째야.'],
+      ['Okay, so what’s it going to be?', '그래서 뭘로 할 건데?'],
+      ['Let’s just go with the first one.', '그냥 첫 번째 걸로 하자.'],
     ],
     heardBy: {
       fire: [
@@ -128,11 +154,33 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           },
         ],
       },
+      {
+        when: ['{O} moves {N}’s chair', '{O}이 {N}의 의자를 옮겨 놨을 때'],
+        ends: [
+          {
+            any: [
+              'Your chair is back where it was. I won’t touch it again.',
+              '의자 원래 자리에 갖다 놨어. 이제 안 건드릴게.',
+            ],
+          },
+        ],
+      },
+      {
+        when: [
+          '{O} says, “Just try it,” for the third time',
+          '{O}이 “한 번만 먹어 봐”를 세 번째 할 때',
+        ],
+        ends: [
+          { any: ['You don’t have to try it. More for me.', '안 먹어도 돼. 내가 다 먹을게.'] },
+        ],
+      },
     ],
     says: [
       ['I said what I said.', '난 분명히 말했어.'],
       ['I’m not changing my mind.', '난 생각 안 바꿔.'],
       ['The answer is still no.', '안 된다니까.'],
+      ['Ask me again. Same answer.', '또 물어봐. 대답은 똑같아.'],
+      ['I gave you my answer.', '대답은 이미 했어.'],
     ],
     heardBy: {
       fire: [
@@ -204,11 +252,41 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           },
         ],
       },
+      {
+        when: [
+          '{N} has big news and {O} says, “You told me.”',
+          '{N}이 신나서 얘기하는데 {O}이 “그거 들었어” 할 때',
+        ],
+        ends: [
+          {
+            any: [
+              'Tell it again anyway. I like the middle part.',
+              '그래도 또 해 줘. 난 중간이 제일 좋더라.',
+            ],
+          },
+        ],
+      },
+      {
+        when: [
+          '{O} says, “It’s a long story,” and stops there',
+          '{O}이 “얘기하자면 길어” 하고는 입을 닫을 때',
+        ],
+        ends: [
+          {
+            any: [
+              'Okay, the long story. Do you have an hour?',
+              '알았어, 긴 얘기 해 줄게. 한 시간 있어?',
+            ],
+          },
+        ],
+      },
     ],
     says: [
       ['That’s not what I said.', '내 말은 그게 아니잖아.'],
       ['Those weren’t my words.', '난 그렇게 말 안 했어.'],
       ['I never said that.', '내가 언제 그랬어?'],
+      ['You’re mixing up two things.', '너 지금 두 가지를 섞고 있어.'],
+      ['Read it again. I didn’t write that.', '다시 읽어 봐. 그렇게 안 썼어.'],
     ],
     heardBy: {
       fire: [
@@ -273,11 +351,41 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           },
         ],
       },
+      {
+        when: [
+          '{N} asks how it was and {O} says, “Long.”',
+          '{N}이 어땠냐고 묻는데 {O}이 “길었어” 하고 말 때',
+        ],
+        ends: [
+          {
+            any: [
+              'It was long, and then it got funny. Sit down.',
+              '길었는데, 나중엔 웃겼어. 앉아 봐, 얘기해 줄게.',
+            ],
+          },
+        ],
+      },
+      {
+        when: [
+          '{O} throws out the leftovers {N} was saving',
+          '{N}이 아껴 둔 음식을 {O}이 버렸을 때',
+        ],
+        ends: [
+          {
+            any: [
+              'I threw out your soup. A new pot is on the stove.',
+              '네 국을 내가 버렸어. 지금 새로 끓이는 중이야.',
+            ],
+          },
+        ],
+      },
     ],
     says: [
       ['It’s fine.', '괜찮아.'],
       ['Really, it’s fine.', '진짜 괜찮아.'],
       ['It’s fine, go have fun.', '괜찮으니까 가서 놀아.'],
+      ['No, no, I’m okay.', '아니야, 나 괜찮아.'],
+      ['Don’t worry about me.', '내 걱정은 하지 마.'],
     ],
     heardBy: {
       fire: [
@@ -296,7 +404,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
         ['I’m not going to explain it.', '설명은 안 할 거야.'],
       ],
       water: [
-        ['It isn’t, and I’m keeping count.', '안 괜찮고, 다 세고 있어.'],
+        ['I’m not fine, and I’m keeping count.', '안 괜찮고, 다 세고 있어.'],
         ['That hurt, and I won’t say so.', '서운했는데 말은 안 할래.'],
         ['You should feel bad, too.', '너도 마음 좀 불편해 봐.'],
       ],
@@ -322,6 +430,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
         ],
       },
       {
+        about: 'joke',
         when: ['{N} tells a joke and {O} explains it', '{N}이 농담했는데 {O}이 진지하게 설명할 때'],
         ends: [
           { any: ['It was funny. Next time I’ll just laugh.', '재밌었어. 다음엔 그냥 웃을게.'] },
@@ -342,11 +451,38 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           },
         ],
       },
+      {
+        when: [
+          '{N} cooks for everybody and {O} reaches for the salt',
+          '{N}이 다 같이 먹을 걸 만들었는데 {O}이 소금부터 찾을 때',
+        ],
+        ends: [
+          {
+            any: ['I put the salt away. Can I have seconds?', '소금 치웠어. 한 그릇 더 먹어도 돼?'],
+          },
+        ],
+      },
+      {
+        when: [
+          '{O} tells the story and leaves out {N}',
+          '{O}이 그 얘기를 하면서 {N}을 쏙 빼놓을 때',
+        ],
+        ends: [
+          {
+            any: [
+              'It was your idea. I went back and told them.',
+              '그거 네 생각이었잖아. 다시 가서 다들한테 말했어.',
+            ],
+          },
+        ],
+      },
     ],
     says: [
       ['After everything I did today?', '오늘 내가 한 게 얼만데?'],
       ['Did anybody see what I did today?', '오늘 내가 뭘 했는지 누가 보기는 했어?'],
       ['And who did all of this?', '이거 다 누가 했는데?'],
+      ['Do you know how long that took me?', '그거 하는 데 얼마나 걸렸는지 알아?'],
+      ['I’ve been on my feet all day.', '나 하루 종일 서 있었어.'],
     ],
     heardBy: {
       fire: [
@@ -411,11 +547,35 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           { any: ['I read the list. All of it, even the back.', '목록 다 읽었어. 뒷면까지 전부.'] },
         ],
       },
+      {
+        when: ['{O} puts the good knife in the dishwasher', '{O}이 좋은 칼을 식기세척기에 넣을 때'],
+        ends: [
+          {
+            any: [
+              'I washed the good knife by hand. It’s back in its place.',
+              '좋은 칼은 손으로 씻었어. 제자리에 뒀고.',
+            ],
+          },
+        ],
+      },
+      {
+        when: ['{O} tells {N}, “You worry too much.”', '{O}이 {N}에게 “걱정도 많다” 할 때'],
+        ends: [
+          {
+            any: [
+              'You were right to check. The window was open.',
+              '확인하길 잘했어. 창문이 열려 있더라.',
+            ],
+          },
+        ],
+      },
     ],
     says: [
       ['I’ll just do it myself.', '내가 그냥 할게.'],
       ['Never mind, I’ll do it.', '됐어, 내가 할게.'],
       ['It’s quicker if I do it.', '내가 하는 게 빨라.'],
+      ['Give it here, I’ll do it.', '이리 줘, 내가 할게.'],
+      ['Too late, I already did it.', '늦었어, 내가 벌써 했어.'],
     ],
     heardBy: {
       fire: [
@@ -487,11 +647,28 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
         when: ['{O} takes the bigger half', '둘로 나눈 것 중에 큰 쪽을 {O}이 집을 때'],
         ends: [{ any: ['Let’s trade. Yours is smaller.', '바꾸자. 네 게 더 작아.'] }],
       },
+      {
+        when: ['{O} cuts {N} off for the second time', '{O}이 {N}의 말을 두 번째로 자를 때'],
+        ends: [
+          { any: ['I cut you off. Go on, I’ll wait.', '내가 말을 잘랐네. 계속해, 기다릴게.'] },
+        ],
+      },
+      {
+        when: [
+          '{N} asks, “Which shirt?” and {O} says, “Both.”',
+          '{N}이 “어느 셔츠?” 하고 묻는데 {O}이 “둘 다” 할 때',
+        ],
+        ends: [
+          { any: ['The blue one. This time I really looked.', '파란 거. 이번엔 제대로 봤어.'] },
+        ],
+      },
     ],
     says: [
       ['Let’s be fair about this.', '공평하게 얘기해 보자.'],
       ['I’m only trying to be fair.', '난 그냥 공평하려는 거야.'],
       ['Let’s hear both sides.', '양쪽 얘기 다 들어 보자.'],
+      ['That’s not really fair, is it?', '그건 좀 불공평하지 않아?'],
+      ['I can see both sides here.', '난 양쪽 다 이해가 가.'],
     ],
     heardBy: {
       fire: [
@@ -559,11 +736,38 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           },
         ],
       },
+      {
+        when: [
+          '{O} says, “I’ll tell you later,” and doesn’t',
+          '{O}이 “이따 말해 줄게” 하고는 말을 안 할 때',
+        ],
+        ends: [
+          {
+            any: ['It’s later now. Here’s what happened.', '지금이 그 이따야. 무슨 일이 있었냐면.'],
+          },
+        ],
+      },
+      {
+        when: [
+          '{N} remembers what {O} promised and {O} doesn’t',
+          '{O}이 한 약속을 {N}만 기억하고 있을 때',
+        ],
+        ends: [
+          {
+            any: [
+              'I promised you that in May. I’m doing it now.',
+              '그거 오월에 약속했지. 지금 할게.',
+            ],
+          },
+        ],
+      },
     ],
     says: [
       ['Nothing. Why?', '아무것도 아니야. 왜?'],
       ['Nothing’s wrong.', '아무 일 없어.'],
       ['I’m not mad.', '나 화 안 났어.'],
+      ['It’s nothing.', '별거 아니야.'],
+      ['Forget I said anything.', '내가 한 말 잊어버려.'],
     ],
     heardBy: {
       fire: [
@@ -627,11 +831,31 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           },
         ],
       },
+      {
+        when: [
+          '{O} wants to know exactly when {N} will be back',
+          '{O}이 {N}에게 정확히 몇 시에 오냐고 할 때',
+        ],
+        ends: [
+          { any: ['Come back when it’s over. The light will be on.', '끝나면 와. 불 켜 놓을게.'] },
+        ],
+      },
+      {
+        when: [
+          '{N} says, “Let’s just walk,” and {O} makes it a plan',
+          '{N}은 그냥 걷자는데 {O}이 계획을 세울 때',
+        ],
+        ends: [
+          { any: ['No plan. Left or right, you say.', '계획 없어. 왼쪽, 오른쪽? 네가 말해.'] },
+        ],
+      },
     ],
     says: [
       ['It was a joke.', '농담이었어.'],
       ['I was kidding.', '장난친 거야.'],
       ['It was funny, though.', '그래도 웃기긴 했잖아.'],
+      ['Relax, I’m joking.', '왜 그래, 농담인데.'],
+      ['Come on, that was a little funny.', '에이, 조금은 웃겼잖아.'],
     ],
     heardBy: {
       fire: [
@@ -700,11 +924,24 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           },
         ],
       },
+      {
+        when: [
+          '{O} says, “Tomorrow,” and it was tomorrow yesterday, too',
+          '{O}이 “내일 할게”를 어제도 하고 오늘도 할 때',
+        ],
+        ends: [{ any: ['It’s done. Go and look.', '다 했어. 가서 봐.'] }],
+      },
+      {
+        when: ['{O} laughs at {N}’s calendar', '{O}이 {N}의 달력을 보고 웃을 때'],
+        ends: [{ any: ['Put me in the calendar. In pen.', '나도 네 달력에 적어 줘. 볼펜으로.'] }],
+      },
     ],
     says: [
       ['We talked about this.', '이거 얘기했잖아.'],
       ['We already settled this.', '그거 벌써 정했잖아.'],
       ['I told you last week.', '지난주에 말했잖아.'],
+      ['It’s been on the calendar for weeks.', '몇 주 전부터 달력에 적혀 있잖아.'],
+      ['We agreed on this.', '그러기로 했잖아.'],
     ],
     heardBy: {
       fire: [
@@ -758,11 +995,35 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
         when: ['{O} tells {N}, “You always say that.”', '{O}이 {N}에게 “넌 맨날 그 소리야” 할 때'],
         ends: [{ any: ['Not always. This one was new.', '맨날은 아니지. 이번 건 처음 들었어.'] }],
       },
+      {
+        when: ['{O} tells {N}, “Be serious.”', '{O}이 {N}에게 “진지하게 좀 해” 할 때'],
+        ends: [
+          {
+            any: [
+              'Okay, the strange version. I want all of it.',
+              '좋아, 그 이상한 버전으로. 끝까지 들을래.',
+            ],
+          },
+        ],
+      },
+      {
+        when: ['{O} tidies {N}’s desk', '{O}이 {N}의 책상을 정리해 놨을 때'],
+        ends: [
+          {
+            any: [
+              'I put it all back, even the thing with the wires.',
+              '다 원래대로 해 놨어. 전선 달린 그것도.',
+            ],
+          },
+        ],
+      },
     ],
     says: [
       ['That makes no sense.', '그건 말이 안 돼.'],
       ['That’s not how it works.', '그건 그렇게 하는 게 아니야.'],
       ['Actually, that’s wrong.', '사실 그건 틀렸어.'],
+      ['There’s a better way to do this.', '더 나은 방법이 있어.'],
+      ['Why would anybody do it like that?', '누가 그걸 그렇게 해?'],
     ],
     heardBy: {
       fire: [
@@ -820,6 +1081,7 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
         ends: [{ any: ['You said it’s fine. Is it?', '괜찮다고 했잖아. 진짜 괜찮아?'] }],
       },
       {
+        about: 'joke',
         when: [
           '{O} makes a joke of it and {N} doesn’t laugh',
           '{O}은 농담으로 넘기는데 {N}은 안 웃을 때',
@@ -847,11 +1109,31 @@ export const TEMPER: Readonly<Record<Sign, Temper>> = {
           },
         ],
       },
+      {
+        when: [
+          '{N} is lying down and {O} turns on the big light',
+          '{N}은 누워 있는데 {O}이 큰 불을 켤 때',
+        ],
+        ends: [{ any: ['The light’s off. Scoot over.', '불 껐어. 옆으로 좀 가 봐.'] }],
+      },
+      {
+        when: [
+          '{O} asks, “What are you thinking?” and looks at the TV',
+          '{O}이 “무슨 생각 해?” 하고는 텔레비전을 볼 때',
+        ],
+        ends: [
+          {
+            any: ['The TV’s off. Now I’m really asking.', '텔레비전 껐어. 이제 진짜로 묻는 거야.'],
+          },
+        ],
+      },
     ],
     says: [
       ['Do whatever you want.', '너 하고 싶은 대로 해.'],
       ['Suit yourself.', '마음대로 해.'],
       ['Go ahead, I don’t care.', '해, 난 상관없어.'],
+      ['It doesn’t matter.', '아무래도 좋아.'],
+      ['Whatever you think is best.', '네 생각대로 해.'],
     ],
     heardBy: {
       fire: [

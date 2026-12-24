@@ -3,7 +3,7 @@ import type { MoneyType } from '../facts/habits'
 import type { Row } from './fill'
 
 export interface MoneyRow {
-  lines: readonly [Row, Row]
+  lines: readonly Row[]
   /** Both have this habit. */
   both: Row
 }
@@ -16,6 +16,14 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
         '{N}은 예약도 하기 전에 여행 경비를 다 알아요.',
       ],
       ['{N} has the spreadsheet. It has tabs.', '{N}에게는 엑셀 표가 있어요. 탭도 여러 개예요.'],
+      [
+        '{N} still has the receipt from two years ago, in the right folder.',
+        '{N}은 이 년 전 영수증도 갖고 있어요. 제 폴더에 딱 들어 있고요.',
+      ],
+      [
+        '{N} splits the bill in two seconds, tip included.',
+        '{N}은 이 초 만에 계산을 나눠요. 팁까지요.',
+      ],
     ],
     both: [
       'You both know what the trip costs before it’s booked. The numbers match.',
@@ -32,6 +40,14 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
         '{N} saves for months and then buys the good one.',
         '{N}은 몇 달을 모았다가 제일 좋은 걸 사요.',
       ],
+      [
+        '{N} brings lunch from home and buys the expensive dessert.',
+        '{N}은 도시락을 싸 오고 디저트는 비싼 걸 사요.',
+      ],
+      [
+        '{N} compares prices for an hour and takes the one in the nice box.',
+        '{N}은 한 시간 동안 가격을 비교하고, 상자가 예쁜 걸 사요.',
+      ],
     ],
     both: [
       'You agree on the budget and break it on the same dinner.',
@@ -44,6 +60,11 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
       [
         '{N} finds a deal in a parking lot and shakes on it.',
         '{N}은 주차장에서 좋은 거래를 찾아 악수까지 하고 와요.',
+      ],
+      ['{N} bought it because there was only one left.', '{N}은 하나 남았다길래 샀어요.'],
+      [
+        '{N} sold the old one before the new one arrived.',
+        '{N}은 새것이 오기도 전에 쓰던 걸 팔았어요.',
       ],
     ],
     both: [
@@ -58,6 +79,14 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
         '{N}은 벌써 계산하고 신경 쓰지 말래요.',
       ],
       ['{N} lends it and forgets who to.', '{N}은 빌려주고 누구에게 빌려줬는지 잊어버려요.'],
+      [
+        '{N} goes to wash up and pays for everybody on the way back.',
+        '{N}은 손 씻으러 간다더니 오는 길에 다 계산하고 와요.',
+      ],
+      [
+        '{N} finds something good and buys three, two to give away.',
+        '{N}은 좋은 걸 찾으면 세 개를 사요. 두 개는 나눠 주려고요.',
+      ],
     ],
     both: [
       'You both reach for the check. The waiter has seen this before.',
@@ -68,6 +97,14 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
     lines: [
       ['{N} finds out what it cost from the receipt.', '{N}은 얼마였는지 영수증을 보고 알아요.'],
       ['{N} asks what it cost the day after.', '{N}은 얼마였는지 다음 날 물어봐요.'],
+      [
+        '{N} says, “It was on sale,” and has no idea how much it was.',
+        '{N}은 “세일이었어” 하는데, 얼마였는지는 몰라요.',
+      ],
+      [
+        '{N} finds a twenty in last year’s coat and is thrilled.',
+        '{N}은 작년 외투에서 만 원을 찾고 신나 해요.',
+      ],
     ],
     both: [
       'Neither of you knows what it cost. The receipt is in a coat somewhere.',
@@ -175,12 +212,12 @@ export const START: StartRows = {
       '{G}은 벌써 문 앞이에요. {S}은 어디 가는지부터 물어요.',
     ],
     [
-      '{G} jumps in the pool first. Some days {S} jumps, too. Other days {S} holds the towels.',
-      '수영장에는 {G}이 먼저 뛰어들어요. 어떤 날은 {S}도 뛰고, 어떤 날은 수건을 들고 있어요.',
+      '{G} jumps in the pool first. {S} is still testing the water with one foot.',
+      '수영장에는 {G}이 먼저 뛰어들어요. {S}은 아직 발끝만 담가 보고 있고요.',
     ],
     [
-      '{G} says, “I’m in.” {S} is in about half the time, and then all the way.',
-      '{G}은 바로 “갈래” 해요. {S}은 절반쯤 가고, 가면 끝까지 놀아요.',
+      '{G} says, “I’m in.” {S} asks who else is coming.',
+      '{G}은 바로 “갈래” 해요. {S}은 누가 또 가는지부터 물어요.',
     ],
   ],
   waitSometimes: [
@@ -193,8 +230,8 @@ export const START: StartRows = {
       '{W}은 일주일 동안 창을 열어 둬요. 어느 저녁 {S}이 버튼을 눌러요.',
     ],
     [
-      'Some Saturdays {S} says, “Let’s go.” The other Saturdays you’re both still on the couch at lunchtime.',
-      '어떤 토요일엔 {S}이 “나가자” 해요. 다른 토요일엔 점심때까지 둘 다 소파에 있어요.',
+      '{S} gets up off the couch first. {W} was waiting for exactly that.',
+      '소파에서 먼저 일어나는 건 {S}이에요. {W}은 딱 그걸 기다리고 있었고요.',
     ],
     [
       '{S} calls on a whim. {W} picks up on the first ring and says, “I was about to ask you.”',
@@ -257,34 +294,34 @@ export const START_BESIDE: StartRows = {
       '{G}이 먼저 나서요. {S}은 마지막 한 입을 먹고 따라잡아요.',
     ],
     [
-      '{G} tries the new dish first. Some days {S} does, too. Other days {S} asks how it is.',
-      '새 음식은 {G}이 먼저 먹어 봐요. 어떤 날은 {S}도 같이 먹고, 어떤 날은 맛이 어떤지부터 물어요.',
+      '{G} tries the new dish first. {S} watches and then asks for a bite.',
+      '새 음식은 {G}이 먼저 먹어 봐요. {S}은 보고 있다가 한 입 달라고 해요.',
     ],
     [
       '{G} is on the dance floor first. {S} needs one more song.',
       '춤은 {G}이 먼저 춰요. {S}은 노래 한 곡이 더 필요해요.',
     ],
     [
-      '{G} is first in line for the roller coaster. Some days {S} is right behind. Other days {S} holds the bags.',
-      '롤러코스터 줄은 {G}이 먼저 서요. 어떤 날은 {S}도 따라 서고, 어떤 날은 가방을 들고 있어요.',
+      '{G} is first in line for the roller coaster. {S} is still reading the sign.',
+      '롤러코스터 줄은 {G}이 먼저 서요. {S}은 아직 안내판을 읽고 있고요.',
     ],
   ],
   waitSometimes: [
     [
-      'Some days {S} rings the bell. Other days you both stand there and check the address.',
-      '어떤 날은 {S}이 벨을 눌러요. 어떤 날은 둘 다 문 앞에서 주소를 다시 확인하고요.',
+      '{S} rings the bell. {W} is checking the address one more time.',
+      '벨은 {S}이 눌러요. {W}은 주소를 한 번 더 확인하고 있고요.',
     ],
     [
-      'Some nights {S} talks to the next table first. Other nights you both just listen in.',
-      '어떤 날은 {S}이 옆자리에 먼저 말을 걸어요. 어떤 날은 둘 다 듣기만 해요.',
+      '{S} talks to the next table first. {W} had been listening in for a while.',
+      '옆자리에는 {S}이 먼저 말을 걸어요. {W}은 아까부터 듣고 있었고요.',
     ],
     [
-      'Some days {S} is the first one in the water. Other days you’re both still on the towel.',
-      '어떤 날은 {S}이 먼저 물에 들어가요. 어떤 날은 둘 다 수건 위에 누워 있어요.',
+      '{S} is in the water. {W} is still folding the towel.',
+      '{S}은 벌써 물에 들어갔어요. {W}은 아직 수건을 개고 있고요.',
     ],
     [
-      'Some days {S} says hi to the new neighbor first. Other days you both wave from the window.',
-      '어떤 날은 새로 온 이웃에게 {S}이 먼저 인사해요. 어떤 날은 둘 다 창문에서 손만 흔들어요.',
+      '{S} has already said hi to the new neighbor. {W} waved from the window.',
+      '새로 온 이웃에게는 {S}이 벌써 인사했어요. {W}은 창문에서 손을 흔들었고요.',
     ],
   ],
 }

@@ -8,7 +8,7 @@ import { seatLetter, type PersonFacts } from '../facts/person'
 import { turnOfPerson } from '../labels'
 import { bi, fill, fillPart, joined, withArticle } from '../text/fill'
 import { NOTES } from '../text/notes'
-import { GETS, HOW_PULL, KEEPS, LIKING_GLOSS, WHY_PULL, type Seat } from '../text/pull'
+import { GETS, HOW_PULL, KEEPS, LIKING_GLOSS, NO_VENUS, WHY_PULL, type Seat } from '../text/pull'
 import { SIGN_NAME } from '../text/words'
 import type { Pull, Who } from '../types'
 import { hold, versionFor, type Couple } from './couple'
@@ -17,6 +17,12 @@ import { hold, versionFor, type Couple } from './couple'
 export interface Pulls {
   pulls: [Pull, Pull]
   quiet: Who[]
+}
+
+/** The first of the rows that may stand here, starting at `from`. */
+function pickOf<T>(rows: readonly T[], from: number, may: (row: T, index: number) => boolean) {
+  const order = rows.map((_, step) => (from + step) % rows.length)
+  return order.find((index) => may(rows[index], index)) ?? from
 }
 
 const seatOf = (person: PersonFacts) => sibseongFor(person.day.stem, seatLetter(person)) as Seat
@@ -38,13 +44,21 @@ export function writePulls(couple: Couple, hopes: readonly Who[]): Pulls | null 
 
     /** Two people with the same sign or the same half never read the same words. */
     const sameSign = who === 1 && sure && venus[0].signSure && venus[0].sign === sign
-    let i = sameSign ? 1 - (taken.gets ?? 0) : turnOfPerson(person, 2)
-    if (GETS[sign][i].quiet && hopes.includes(who) && !sameSign) i = 1 - i
     const sameSeat = who === 1 && seats[0] === seats[1]
-    let j = sameSeat ? 1 - (taken.keeps ?? 0) : turnOfPerson(person, 2, 12)
-    if (seat.scenes[j].quiet && hopes.includes(who) && !sameSeat) j = 1 - j
+    /** Whoever wants to be asked doesn't like it when nobody asks. */
+    const fits = ({ quiet }: { quiet?: true }) => !(quiet && hopes.includes(who))
     /** "Won't let Dana help" next to "whenever Dana feels like cooking". */
-    if (sure && sign === 'Taurus' && seats[who] === '식신' && !sameSign) i = 0
+    const helped = (index: number) => sign === 'Taurus' && seats[who] === '식신' && index === 1
+    const i = pickOf(
+      GETS[sign],
+      turnOfPerson(person, GETS[sign].length),
+      (row, index) => fits(row) && !helped(index) && !(sameSign && index === taken.gets)
+    )
+    const j = pickOf(
+      seat.scenes,
+      turnOfPerson(person, seat.scenes.length, 12),
+      (row, index) => fits(row) && !(sameSeat && index === taken.keeps)
+    )
     if (who === 0) Object.assign(taken, { gets: i, keeps: j })
 
     const keep = seat.scenes[j]
@@ -63,6 +77,7 @@ export function writePulls(couple: Couple, hopes: readonly Who[]): Pulls | null 
     return {
       who,
       gets: sure ? { id: `pull.gets.${sign}.${i}`, text: fill(GETS[sign][i].line, names) } : null,
+      missing: sure ? null : fill(NO_VENUS[person.timeKnown ? 'city' : 'time'], names),
       keeps: { id: `pull.keeps.${seats[who]}.${j}`, text: fill(keep.line, names) },
       why: {
         text: fill(WHY_PULL[sameSign ? 'bothAgain' : sure ? 'both' : 'seat'], holes),

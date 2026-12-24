@@ -2,6 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { TEMPER } from '@/lib/compatibility/coupleReport/text/argue'
 import * as DATES from '@/lib/compatibility/coupleReport/text/dates'
+import { PHONES } from '@/lib/compatibility/coupleReport/text/phones'
+import * as HABITS from '@/lib/compatibility/coupleReport/text/habits'
 
 const flat = (rows: readonly (readonly string[])[]) => rows.map((row) => row.join(' / '))
 
@@ -18,7 +20,7 @@ describe('how somebody argues', () => {
     const heard = Object.values(TEMPER).flatMap(({ heardBy }) =>
       Object.values(heardBy).flatMap(flat)
     )
-    expect(said).toHaveLength(36)
+    expect(said).toHaveLength(60)
     expect(heard).toHaveLength(144)
     for (const language of [0, 1]) {
       const all = [...said, ...heard].map((row) => row.split(' / ')[language])
@@ -48,5 +50,20 @@ describe('what to do on a date', () => {
     ])
     expect(plans.length).toBeGreaterThan(5000)
     expect(plans.match(/\b(today|tonight|tomorrow)\b|오늘|내일/gi) ?? []).toEqual([])
+  })
+  it('has more than one plan for every holiday, so that friends who compare find another', () => {
+    for (const [day, { plans }] of Object.entries(DATES.SPECIAL_DAYS)) {
+      expect(plans.length, day).toBeGreaterThanOrEqual(2)
+      expect(new Set(plans.map(({ any }) => any[0])).size, day).toBe(plans.length)
+    }
+    expect(DATES.SPECIAL_DAYS['12-31'].plans.length).toBeGreaterThanOrEqual(5)
+  })
+})
+
+describe('the scenes', () => {
+  it('take a side: a line that is right on any day can be ticked by nobody', () => {
+    expect(JSON.stringify([HABITS, PHONES, TEMPER])).not.toMatch(
+      /[Ss]ome days|[Oo]ther days|어떤 날은/
+    )
   })
 })

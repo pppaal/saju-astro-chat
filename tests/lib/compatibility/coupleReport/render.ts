@@ -57,12 +57,10 @@ export function renderReport(report: CoupleReport, language: Language): string {
   }
   if (pulls) {
     heading(HEADINGS.pulls)
-    for (const { who, gets, keeps, why: reason, note } of pulls) {
+    for (const { who, gets, missing, keeps, why: reason, note } of pulls) {
       const N = name(who)
       add(
-        ...(gets
-          ? [`${t({ en: `What wins ${N} over`, ko: `${N}이 끌리는 사람` })}: ${t(gets.text)}`]
-          : []),
+        `${t({ en: `What wins ${N} over`, ko: `${N}이 끌리는 사람` })}: ${t(gets?.text ?? missing!)}`,
         `${t({ en: `What keeps ${N}`, ko: `${N}이 오래 좋아하는 사람` })}: ${t(keeps.text)}`,
         why(reason),
         `${t({ en: `You can text ${N}`, ko: `${N}에게 보낼 문자` })}: ${quote(note)}`

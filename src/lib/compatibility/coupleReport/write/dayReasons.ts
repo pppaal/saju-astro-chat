@@ -14,6 +14,7 @@ import {
   ELEMENT_NAME,
   FEEDS,
   holds,
+  sameTeamOfThree,
 } from '../facts/letters'
 import { yearIsSure } from '../facts/person'
 import {
@@ -22,11 +23,15 @@ import {
   DAY_HOW,
   CALENDAR_SAYS,
   DAY_FACT,
+  DAY_FACT_TOO,
   DAY_IS,
   DAY_MARK,
   DRAINS_DAY,
   FEEDS_DAY,
   HOLDS_DAY,
+  NOTHING_FIRST,
+  NOTHING_FOR_BOTH,
+  NOTHING_THERE,
   WHY_DAY,
   YOU_BOTH,
   type DayFactKind,
@@ -197,31 +202,41 @@ const capital = ({ en, ko }: Bi): Bi => ({ en: en.charAt(0).toUpperCase() + en.s
 const nameOf = ({ kind, day }: DayFact): Bi =>
   BY_ELEMENT.includes(kind) ? capital(ELEMENT_NAME[day.element]) : ANIMAL_NAME[day.animal]
 
-type Opening = 'single' | 'span' | 'also'
-
-function sayFact(couple: Couple, fact: DayFact, told: Told, opening: Opening, first: boolean): Bi {
-  const { kind, day, who, Y } = fact
-  const again = told.timesOf(fact) > 0
-  const another = told.daysNamed(fact) > 0
-  const Z = nameOf(fact)
-  const is =
-    opening === 'also'
-      ? 'also'
-      : (`${another ? 'again' : 'first'}${opening === 'span' ? 'Of' : ''}` as const)
-  const holes = {
+function holesOf(couple: Couple, { kind, day, who, Y }: DayFact, Z: Bi) {
+  return {
     ...(who === 'both' ? { N: bi(YOU_BOTH) } : hold(couple, { N: who })),
-    i: fillPart(DAY_IS[is], { D: weekdayName(day.date), z: withArticle(Z), Z }),
+    z: withArticle(Z),
+    Z,
     X: Z,
     Y,
     y: withArticle(Y),
-    W: Y,
+    W: capital(Y),
     w: withArticle(capital(Y)),
     ...(kind === 'feeds' && { F: bi(FEEDS_DAY[day.element]) }),
     ...(kind === 'holds' && { F: bi(HOLDS_DAY[day.element]) }),
     ...(kind === 'drains' && { F: bi(DRAINS_DAY[day.element]) }),
   }
+}
+
+/** `span`: one of a few days in a row, so the weekday says which one. */
+function sayFact(couple: Couple, fact: DayFact, told: Told, span: boolean, first: boolean): Bi {
+  const { kind, day, who } = fact
+  const again = told.timesOf(fact) > 0
+  const another = told.daysNamed(fact) > 0
+  const holes = holesOf(couple, fact, nameOf(fact))
+  const is = DAY_IS[`${another ? 'again' : 'first'}${span ? 'Of' : ''}` as const]
+  const i = fillPart(is, { ...holes, D: weekdayName(day.date) })
   const row = DAY_FACT[kind][again ? 'again' : who === 'both' ? 'both' : 'one']
-  return first ? fillPart(row, holes) : fill(row, holes)
+  return (first ? fillPart : fill)(row, { ...holes, i })
+}
+
+/** The other one's own fact about the day that `before` just spoke of. */
+function sayFactToo(couple: Couple, fact: DayFact, before: DayFact): Bi {
+  const Z = nameOf(fact)
+  return fill(
+    DAY_FACT_TOO[fact.kind][Z.en === nameOf(before).en ? 'same' : 'also'],
+    holesOf(couple, fact, Z)
+  )
 }
 
 function sayOpen(couple: Couple, who: Who, told: Told): Bi | null {
@@ -229,10 +244,36 @@ function sayOpen(couple: Couple, who: Who, told: Told): Bi | null {
   return row && fill(row, hold(couple, { N: who }))
 }
 
-/** What the calendar marks for one person. Null when every wording was used. */
-function sayMark(couple: Couple, who: Who, { sides, easy }: Sides, told: Told, too: boolean) {
+/**
+ * Which kind of fact is missing for one person on all of these days: nothing hard on a good or a fine
+ * day, nothing kind on a slow one. Null when there is some, or when the birth year isn't sure.
+ */
+function lacks(couple: Couple, who: Who, days: DayLetters[], side: Side): 'hard' | 'kind' | null {
+  if (!side || !yearIsSure(couple.people[who])) return null
+  const what = side === 'slow' ? 'kind' : 'hard'
+  const { day: ofDay, year: ofYear } = couple.people[who]
+  const near = ({ branch }: DayLetters) =>
+    sameTeamOfThree(branch, ofDay.branch) || sameTeamOfThree(branch, ofYear.branch)
+  if (what === 'kind' && days.some(near)) return null
+  const facts = days.flatMap((day) => factsFor(couple, who, day))
+  return facts.some(({ kind }) => HARD.includes(kind) === (what === 'hard')) ? null : what
+}
+
+/** Why it is marked like that for one person. Null when every wording was used. */
+function sayMark(
+  couple: Couple,
+  who: Who,
+  days: DayLetters[],
+  { sides, easy }: Sides,
+  told: Told,
+  too: boolean
+) {
   const side = sides[who]
   if (!side) return sayOpen(couple, who, told)
+  /** The mark stands above already, so a reason comes first and the calendar only after it. */
+  const missing = days.length === 1 && lacks(couple, who, days, side)
+  const nothing = missing && told.next(`nothing.${missing}`, NOTHING_THERE[missing])
+  if (nothing) return fill(nothing, hold(couple, { N: who }))
   const kind = side === 'slow' ? (easy[who] ? 'easy' : 'open') : side
   const way = too ? 'too' : 'but'
   const row = told.next(`${kind}.${way}.${who}`, CALENDAR_SAYS[kind][way])
@@ -244,12 +285,38 @@ const spoken = (parts: Array<Bi | null>) => ({
 })
 
 /** Without a fact that agrees with the marks, the marks themselves are the reason. */
-function whyMarks(couple: Couple, marks: Sides, told: Told): Why {
+function whyMarks(couple: Couple, days: DayLetters[], marks: Sides, told: Told): Why {
   const { mark, A } = standing(marks)!
+  const missing = BOTH.map((who) => lacks(couple, who, days, marks.sides[who]))
+  const single = days.length === 1
+  const Z = ANIMAL_NAME[days[0].animal]
+  const holes = { z: withArticle(Z), Z }
+  const how = single && !told.explained ? DAY_HOW : undefined
+  if (missing[0] && missing[0] === missing[1] && (single || missing[0] === 'kind')) {
+    const nothing = told.next(
+      `both.${missing[0]}`,
+      NOTHING_FOR_BOTH[single ? missing[0] : 'kindOf']
+    )
+    if (nothing) {
+      if (single) told.explained = true
+      return reason(WHY_DAY, spoken([fillPart(nothing, holes)]), 'saju', { how })
+    }
+  }
+  const N = BOTH.find((who) => missing[who]) ?? 0
+  const without = single && missing[N]
+  const row = without && told.next(`first.${without}`, [NOTHING_FIRST[without]])
+  if (row) {
+    told.explained = true
+    const [own, others] = [marks.sides[N], marks.sides[otherOf(N)]]
+    const too = own === others || (own === 'good' && others === 'fine')
+    const first = fillPart(row, { ...holes, ...hold(couple, { N }) })
+    const second = sayMark(couple, otherOf(N), days, marks, told, too)
+    return reason(WHY_DAY, spoken([first, second]), 'saju', { how })
+  }
   const B = otherOf(A)
   const rows: readonly Row[] = CALENDAR_BOTH[mark]
-  const row = told.next(`${mark}.${A}`, rows) ?? rows[0]
-  const said = fillPart(row, hold(couple, { A, B }))
+  const plain = told.next(`${mark}.${A}`, rows) ?? rows[0]
+  const said = fillPart(plain, hold(couple, { A, B }))
   const open = marks.sides[B] ? null : sayOpen(couple, B, told)
   return reason(WHY_DAY, spoken([said, open]), 'both')
 }
@@ -269,32 +336,31 @@ export function whyDay(couple: Couple, days: DayLetters[], marks: Sides, told: T
     20 * told.timesOf(fact) -
     3 * told.daysNamed(fact)
   const [fact] = [...facts].sort((p, q) => worth(q) - worth(p))
-  if (!fact) return whyMarks(couple, marks, told)
+  if (!fact) return whyMarks(couple, days, marks, told)
   const how = told.explained ? undefined : DAY_HOW
   told.explained = true
   const why = (...parts: Array<Bi | null>) => reason(WHY_DAY, spoken(parts), 'saju', { how })
 
-  const opening = days.length > 1 ? 'span' : 'single'
-  const first = sayFact(couple, fact, told, opening, true)
+  const span = days.length > 1
+  const first = sayFact(couple, fact, told, span, true)
   told.add(fact)
   if (fact.who === 'both') return why(first)
 
-  /** The other one: in a longer stretch another fact, else what the calendar marks. */
+  /** The other one has a reason, too. Only without one it is what the calendar marks. */
   const other = otherOf(fact.who)
-  if (days.length > 1) {
-    const [more] = facts
-      .filter((one) => one.who === other && !told.timesOf(one))
-      .sort((p, q) => worth(q) - worth(p))
-    if (more) {
-      const sameDay = more.day.date === fact.day.date
-      const second = sayFact(couple, more, told, sameDay ? 'also' : 'span', false)
-      if (wordsIn(`${first.en} ${second.en}`) < MOST_WORDS) {
-        told.add(more)
-        return why(first, second)
-      }
-    }
+  const theirs = facts
+    .filter((one) => one.who === other && !told.timesOf(one))
+    .sort((p, q) => worth(q) - worth(p))
+  for (const more of theirs) {
+    const sameDay = more.day.date === fact.day.date
+    const second = sameDay
+      ? sayFactToo(couple, more, fact)
+      : sayFact(couple, more, told, span, false)
+    if (wordsIn(`${first.en} ${second.en}`) >= MOST_WORDS) continue
+    told.add(more)
+    return why(first, second)
   }
   const [own, others] = [marks.sides[fact.who], marks.sides[other]]
   const too = own === others || (own === 'good' && others === 'fine')
-  return why(first, sayMark(couple, other, marks, told, too))
+  return why(first, sayMark(couple, other, days, marks, told, too))
 }

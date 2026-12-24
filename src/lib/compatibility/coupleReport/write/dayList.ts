@@ -145,7 +145,7 @@ export function writeDayList(
   for (const date of single) {
     const special = specialDay(date)
     if (special) {
-      lines.set(date, proposed.add(bi(versionFor(couple.voice, special)), special.about))
+      lines.set(date, proposed.first(couple, special.plans, couple.turn)!)
     }
   }
   for (const { id, holes, on } of pickUps) {

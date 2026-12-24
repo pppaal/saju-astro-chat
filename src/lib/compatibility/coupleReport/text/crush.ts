@@ -406,6 +406,10 @@ export const CRUSH = {
     'Why: the planet of temper was in {S} for you and in {T} for {N}.',
     '근거: 욱하는 마음의 별이 나는 {S}, {N}은 {T}에 있었어요.',
   ],
+  whyMisreadSame: [
+    'Why: the planet of temper was in {S} for you and {N} alike.',
+    '근거: 욱하는 마음의 별이 나도 {N}도 {S}에 있었어요.',
+  ],
   whyMessage: [
     'Why: {N}’s Venus, the planet of affection, is in {S}, {g}.',
     '근거: 애정의 별 금성이 {N}은 {g} {S}에 있어요.',

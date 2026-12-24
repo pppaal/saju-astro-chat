@@ -7,19 +7,19 @@ The Sun and the Tree
 
 ## You two, in short
 
-Easy: making up. Halfway through somebody makes a joke, and that’s the end of it.
-Takes work: talking. Omar asks what happened. Ruth says, “Nothing,” and hopes for a second question.
-(Why: the planet of temper was in the same kind of sign for you both. The planet of messages wasn’t.)
+Easy: making up. You argue both sides, and halfway through you switch.
+Takes work: talking. Omar is on to the next topic. Ruth had one more thing to say.
+(Why: the planet of temper was in a playful sign for you both. Ruth’s planet of messages was in a quiet sign, Omar’s in a chatty one.)
 
 ## A normal week
 
 Who decides. Ruth, usually before dessert. By the time the idea is out, Omar has one shoe on.
 (Why: in saju, Korean birthday reading, Omar’s birth day is wood and Ruth’s is fire. Wood feeds fire. So when Ruth has an idea, Omar is in.)
 
-Your phones. Omar is in three chats at once and answers in the wrong one. Ruth reads the message, then reads it again for what’s missing.
+Your phones. Omar sends nine messages and a video before Ruth has answered one. Ruth remembers what Omar wrote in March, word for word.
 (Why: the planet of messages was in Gemini for Omar, the sign that loves to talk. For Ruth it was in Scorpio, the one that digs deeper.)
 
-Your evenings. You both wake up after dinner. By eight you’re in the car getting fries.
+Your evenings. After dinner you two are just getting started. The rest of the table is yawning.
 (Why: you were both born on a Dog day, and 7 to 9 pm is the Dog’s time.)
 
 Who goes first. Two fingers on one doorbell. Neither of you likes to wait.
@@ -27,24 +27,24 @@ Who goes first. Two fingers on one doorbell. Neither of you likes to wait.
 
 ## How you two argue
 
-It starts when Omar says, “Everybody does it that way.” Or when Omar asks why and Ruth says, “Because.”
+It starts when Omar tells Ruth, “You always say that.” Or when Omar tells a story and Ruth looks at a phone.
 (Why: the planet of temper was in Aquarius for Ruth, the sign that does it its own way. For Omar it was in Gemini, the one that wants to be heard.)
 
-Ruth says, “That’s not how it works.” Omar hears, “Try again, with facts.”
+Ruth says, “Actually, that’s wrong.” Omar hears, “Try again, with facts.”
 
-Omar says, “Those weren’t my words.” Ruth hears, “One of us has a bad memory.”
+Omar says, “That’s not what I said.” Ruth hears, “One of us has a bad memory.”
 
 What ends it
-Omar can say: “Forget everybody. How would you do it?”
-Ruth can say: “That wasn’t an answer. Here’s the real one.”
+Omar can say: “Not always. This one was new.”
+Ruth can say: “I wasn’t listening. Say it again, I am now.”
 
 When to talk
 Not in the group chat. Around eight, in the car.
 (Why: it’s one of the hours you both like best.)
 
 How you can tell something is wrong
-“Okay” from Ruth means there’s a second page. Ask for it.
-When Omar gets the chat right and sends one line, ask.
+If Ruth has been quiet all day, write first.
+Nine messages is Omar in a good mood. One with a period at the end isn’t.
 (Why: it’s the planet of messages again, as with your phones.)
 
 ## What you give each other
@@ -57,13 +57,13 @@ A plain Tuesday with Omar turns into the story Ruth tells all year.
 
 ## One text to send
 
-Ruth → Omar: “Guess who I just ran into.” Omar gets a different line. Ask what it says.
-Omar → Ruth: “Ask me the question. I’ll answer it.” Ruth gets a different line. Ask what it says.
+Ruth → Omar: “I have a question and you’re going to love it.” Omar gets a different line. Ask what it says.
+Omar → Ruth: “Nobody knows. Nobody will.” Ruth gets a different line. Ask what it says.
 (Why: each text follows the other one’s Venus, the planet of what we like, Scorpio for Ruth and Gemini for Omar.)
 
 ## Dates for the two of you
 
-New Year’s Eve, December 31 (Fine for both). One place, not three.
+New Year’s Eve, December 31 (Fine for both). Say the best day of the year out loud, one each.
 (Why: it’s a Rabbit day. Rabbit and Dog are old partners, and you were both born on a Dog day.)
 
 Sunday, January 24 (Good for both). One of you books it. The other one gets to be surprised.
@@ -72,15 +72,15 @@ Sunday, January 24 (Good for both). One of you books it. The other one gets to b
 January 30 and 31 (Take it easy, both of you). One errand, then the couch. Fries count as dinner.
 (Why: Sunday is a Metal day. Metal cuts wood, and Omar was born on a Wood day. Our calendar doesn’t mark it good for Ruth, either.)
 
-Friday, February 5 (Good for both). Get out of town, the two of you. Back by Sunday.
-(Why: it’s a Wood day. Wood feeds fire, and Ruth was born on a Fire day. Our calendar marks it good for Omar, too.)
+Friday, February 5 (Good for both). Try the place with the long line. Take turns holding the spot.
+(Why: it’s a Wood day. Wood feeds fire, and Ruth was born on a Fire day. And Omar was born on a Wood day like this one.)
 
-Wednesday, February 17 (Good for both). Phones in a drawer. Ask the question you keep saving.
-(Why: it’s a Fire day, and Ruth was born on one. Omar’s calendar says good, too.)
+Wednesday, February 17 (Good for both). Write one postcard together, to somebody who won’t expect it.
+(Why: it’s a Fire day, and Ruth was born on one. Our calendar marks it good for Omar, too.)
 
 Your month
 March 5 to April 3, 2027. Your easiest month of 2027. Have the big dinner.
-(Why: months have animals, too. The Rabbit month presses on neither of you.)
+(Why: months have animals, too. The Rabbit month is the old partner of the Dog day you were both born on.)
 
 ## The picture
 
@@ -89,21 +89,21 @@ The Sun and the Tree
 Ruth and Omar could carry a couch up four floors and still be friends.
 Ruth’s Mars lines up with Omar’s Mars, the planet of drive.
 
-That’s not how it works. / Try again, with facts.
+Actually, that’s wrong. / Try again, with facts.
 
 ## Messages and the link
 
 button: Send this to Omar
-message: This has never met us and says you are in three chats at once and answer in the wrong one. True?
-messageWithTicks: I ticked {n} of {m}. This has never met us and says you are in three chats at once and answer in the wrong one. True?
+message: This has never met us and says you send nine messages and a video before I answer one. True?
+messageWithTicks: I ticked {n} of {m}. This has never met us and says you send nine messages and a video before I answer one. True?
 reply: I read ours. {n} of {m} are true.
 linkTop: Ruth made this from your two birthdays.
 linkTitle: Ruth & Omar: The Sun and the Tree
 linkText: Ruth and Omar could carry a couch up four floors and still be friends. Read all of it, no sign-up.
-Anyone with the link sees first names and this text for 90 days, no birthdays. Somebody who knows astrology could work those out.
+Anyone with the link sees first names and this text, for 90 days or until you delete it. No birthdays, though somebody who knows astrology could work them out.
 
 Question for the counselor
-When I say, “That’s not how it works,” Omar hears, “Try again, with facts.” How do we get past that?
+When I say, “Actually, that’s wrong,” Omar hears, “Try again, with facts.” How do we get past that?
 
 ## Where this comes from
 

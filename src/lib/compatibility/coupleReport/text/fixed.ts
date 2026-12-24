@@ -77,10 +77,6 @@ export const LEFT_OUT = {
     'Venus changed signs that day, so there is no text to send to {N}.',
     '그날 금성이 별자리를 옮겨서, {N}에게 보낼 한 통은 여기 없어요.',
   ],
-  venusCouple: [
-    'Venus changed signs that day, so there is only what keeps {N}, not what wins {N} over.',
-    '그날 금성이 별자리를 옮겨서, {N}이 끌리는 사람은 빼고 오래 좋아하는 사람만 있어요.',
-  ],
 } as const satisfies Record<string, Row>
 
 export const OUR_RULES = {
@@ -155,7 +151,7 @@ export const SEND = {
   button: ['Send this to {O}', '{O}에게 보내기'],
   message: [
     'This has never met us and says you {you}. True?',
-    '우리를 만난 적도 없는데, 네가 {you}. 맞아?',
+    '우리를 만난 적도 없는데, 너는 {you}. 맞아?',
   ],
   /** Mercury changed signs on that birthday, so there is no line about the phone. */
   messageArgument: [

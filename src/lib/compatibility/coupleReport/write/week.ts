@@ -174,8 +174,14 @@ function moneyRow(couple: Couple): LastRow | null {
     }
   }
   const [x, y] = [clause(a), clause(b)]
-  const [rowA, i] = pickRow(MONEY[a.type].lines, turnOfPerson(couple.people[0], 2))
-  const [rowB, j] = pickRow(MONEY[b.type].lines, turnOfPerson(couple.people[1], 2))
+  const [rowA, i] = pickRow(
+    MONEY[a.type].lines,
+    turnOfPerson(couple.people[0], MONEY[a.type].lines.length)
+  )
+  const [rowB, j] = pickRow(
+    MONEY[b.type].lines,
+    turnOfPerson(couple.people[1], MONEY[b.type].lines.length)
+  )
   return {
     topic: 'money',
     common: 9,
@@ -202,7 +208,7 @@ function moneyPickUp(couple: Couple, who: Who, type: MoneyType, index: number): 
   const holes = hold(couple, { N: who })
   if (type === 'mixed' && index === 0) return [{ id: 'dinner', holes, on: ['friday', 'week'] }]
   if (type === 'quick' && index === 0) return [{ id: 'van', holes, on: ['friday'] }]
-  if (type === 'steady') return [{ id: 'numbers', holes, on: ['week', 'weekend'] }]
+  if (type === 'steady' && index === 0) return [{ id: 'numbers', holes, on: ['week', 'weekend'] }]
   return []
 }
 

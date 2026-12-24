@@ -14,7 +14,7 @@ export interface Phone {
   tell: Row
 }
 
-export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
+export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
   Aries: [
     {
       line: [
@@ -41,6 +41,31 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
       tell: [
         'If {N} types it all out instead of calling, something’s up.',
         '{N}이 전화 대신 길게 써서 보내면, 뭔가 있는 거예요.',
+      ],
+    },
+    {
+      line: [
+        '{N} answers with one word, and it’s usually “Now?”',
+        '{N}은 한 마디로 답해요. 보통 “지금?”이에요.',
+      ],
+      you: ['answer with one word, and it’s usually “now?”', '한 마디로 답하는데 보통 “지금?”이래'],
+      tell: [
+        'If {N} writes, “Maybe later,” ask why.',
+        '{N}이 “나중에 봐서”라고 하면, 왜냐고 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} texts, “Look outside,” and is already there.',
+        '{N}은 “밖에 봐 봐”라고 보내요. 내다보면 벌써 와 있어요.',
+      ],
+      you: [
+        'text me “look outside” and you’re already there',
+        '“밖에 봐 봐”라고 보내는데, 내다보면 벌써 와 있대',
+      ],
+      tell: [
+        'If {N} plans it a week ahead, ask what’s going on.',
+        '{N}이 일주일 전부터 약속을 잡으면, 무슨 일이냐고 물어보세요.',
       ],
     },
   ],
@@ -87,6 +112,34 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
         '{N}이 “배 안 고파” 하면, 음식 얘기가 아니에요.',
       ],
     },
+    {
+      line: [
+        '{N} has three favorite emojis and sees no need for a fourth.',
+        '{N}은 쓰는 이모티콘이 세 개예요. 네 번째는 필요 없대요.',
+      ],
+      you: [
+        'have three favorite emojis and see no need for a fourth',
+        '쓰는 이모티콘이 세 개인데 네 번째는 필요 없대',
+      ],
+      tell: [
+        'A new emoji from {N}? Something happened. Ask.',
+        '{N}이 안 쓰던 이모티콘을 쓰면, 무슨 일이 있는 거예요. 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} lets it ring, finishes lunch, and calls back.',
+        '{N}은 벨이 울려도 먹던 점심을 다 먹고 다시 걸어요.',
+      ],
+      you: [
+        'let it ring, finish lunch and call me back',
+        '벨이 울려도 먹던 점심을 다 먹고 다시 건대',
+      ],
+      tell: [
+        'If {N} doesn’t call back by evening, call again.',
+        '저녁까지 {N}이 다시 안 걸면, 한 번 더 거세요.',
+      ],
+    },
   ],
   Gemini: [
     {
@@ -131,6 +184,31 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
         '{N}이 덧붙일 말이 없다고 하면, 두 번 물어보세요.',
       ],
     },
+    {
+      line: [
+        '{N} sends a link, a photo and a question, all about different things.',
+        '{N}은 링크랑 사진이랑 질문을 보내요. 셋 다 다른 얘기예요.',
+      ],
+      you: [
+        'send a link, a photo and a question, all about different things',
+        '링크랑 사진이랑 질문을 보내는데 셋 다 다른 얘기래',
+      ],
+      tell: [
+        'If {N} stays on one topic all day, that topic matters.',
+        '{N}이 하루 종일 한 가지 얘기만 하면, 그게 중요한 얘기예요.',
+      ],
+    },
+    {
+      line: [
+        '{N} answers a message from Tuesday as if it just came in.',
+        '{N}은 화요일에 온 메시지에 방금 온 것처럼 답해요.',
+      ],
+      you: [
+        'answer a message from Tuesday as if it just came in',
+        '화요일에 온 메시지에 방금 온 것처럼 답한대',
+      ],
+      tell: ['If {N} writes, “Noted,” call.', '{N}이 “확인”이라고만 쓰면, 전화해 보세요.'],
+    },
   ],
   Cancer: [
     {
@@ -170,6 +248,34 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
       tell: [
         'If {N} forgets to ask for that text, something is on {N}’s mind.',
         '{N}이 “도착하면 문자해”라는 말을 깜빡하면, 마음에 걸리는 게 있는 거예요.',
+      ],
+    },
+    {
+      line: [
+        '{N} asks whether {O} has eaten before asking anything else.',
+        '{N}은 무엇보다 먼저 {O}이 밥을 먹었는지 물어요.',
+      ],
+      you: [
+        'ask whether I’ve eaten before you ask anything else',
+        '무엇보다 먼저 밥 먹었냐고 묻는대',
+      ],
+      tell: [
+        'If {N} doesn’t ask what you ate, ask what’s wrong.',
+        '{N}이 밥 얘기를 안 꺼내면, 무슨 일이냐고 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} says good night every night, even after a bad day.',
+        '{N}은 힘든 날에도 잘 자라는 말은 꼭 보내요.',
+      ],
+      you: [
+        'wish me good night every night, even after a bad day',
+        '힘든 날에도 잘 자라는 말은 꼭 보낸대',
+      ],
+      tell: [
+        'No good-night text from {N}? Send yours first.',
+        '{N}에게서 잘 자라는 말이 안 오면, 먼저 보내세요.',
       ],
     },
   ],
@@ -216,6 +322,34 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
         '느낌표가 하나도 없으면, {N}에게 오늘 어땠냐고 물어보세요.',
       ],
     },
+    {
+      line: [
+        '{N} picks the photo where everybody looks good and sends that one.',
+        '{N}은 다들 잘 나온 사진을 골라서 보내요.',
+      ],
+      you: [
+        'pick the photo where everybody looks good and send that one',
+        '다들 잘 나온 사진을 골라서 보낸대',
+      ],
+      tell: [
+        'No photo from the party? Ask {N} how it was.',
+        '모임에 다녀온 {N}에게서 사진이 안 오면, 어땠냐고 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} opens with “You won’t believe this,” and it’s true.',
+        '{N}은 “너 이거 안 믿을걸”로 시작해요. 정말 못 믿을 얘기고요.',
+      ],
+      you: [
+        'open with “you won’t believe this,” and it’s true',
+        '“너 이거 안 믿을걸”로 시작하는데 정말 못 믿을 얘기래',
+      ],
+      tell: [
+        'If {N} tells it in one line, ask for the long version.',
+        '{N}이 한 줄로 끝내면, 긴 얘기로 해 달라고 하세요.',
+      ],
+    },
   ],
   Virgo: [
     {
@@ -252,6 +386,31 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
       tell: [
         'If {N} says it doesn’t matter which one, it matters.',
         '{N}이 “아무거나 괜찮아” 하면, 아무거나 괜찮은 게 아니에요.',
+      ],
+    },
+    {
+      line: [
+        '{N} sends the address, the parking and the weather.',
+        '{N}은 주소랑 주차랑 날씨까지 보내요.',
+      ],
+      you: ['send me the address, the parking and the weather', '주소랑 주차랑 날씨까지 보낸대'],
+      tell: [
+        'If {N} writes, “Just come by whenever,” ask what happened.',
+        '{N}이 “그냥 아무 때나 들러”라고 하면, 무슨 일이냐고 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} puts a period at the end. It isn’t personal.',
+        '{N}은 문장 끝에 꼭 마침표를 찍어요. 화난 거 아니에요.',
+      ],
+      you: [
+        'put a period at the end, and it isn’t personal',
+        '끝에 꼭 마침표를 찍는데 화난 건 아니래',
+      ],
+      tell: [
+        'If {N} answers half of the message, ask about the other half.',
+        '{N}이 메시지의 반에만 답하면, 나머지 반을 물어보세요.',
       ],
     },
   ],
@@ -291,6 +450,31 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
         '세 번 고쳐 쓰고 제일 다정한 걸 보낸대',
       ],
       tell: ['When {N} is extra polite, ask.', '{N}이 유난히 예의를 차리면, 물어보세요.'],
+    },
+    {
+      line: [
+        '{N} adds, “if that works for you,” even to a thank-you.',
+        '{N}은 고맙다는 말에도 “너 괜찮으면”을 붙여요.',
+      ],
+      you: [
+        'add “if that works for you,” even to a thank-you',
+        '고맙다는 말에도 “너 괜찮으면”을 붙인대',
+      ],
+      tell: ['If {N} stops saying please, ask.', '{N}이 “혹시 괜찮으면”을 빼먹으면, 물어보세요.'],
+    },
+    {
+      line: [
+        '{N} sends two photos and asks, “This one or that one?”',
+        '{N}은 사진 두 장을 보내고 “이거? 저거?” 하고 물어요.',
+      ],
+      you: [
+        'send me two photos and ask, “this one or that one?”',
+        '사진 두 장을 보내고 “이거? 저거?” 하고 묻는대',
+      ],
+      tell: [
+        'If {N} picks without asking you, ask about it.',
+        '{N}이 안 묻고 혼자 고르면, 왜 그랬는지 물어보세요.',
+      ],
     },
   ],
   Scorpio: [
@@ -333,6 +517,34 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
         '{N}이 하루 종일 조용하면, 먼저 말을 거세요.',
       ],
     },
+    {
+      line: [
+        '{N} saves the important thing for last, after “good night.”',
+        '{N}은 제일 중요한 말을 맨 끝에 해요. “잘 자” 다음에요.',
+      ],
+      you: [
+        'save the important thing for last, after “good night”',
+        '제일 중요한 말은 맨 끝에, “잘 자” 다음에 한대',
+      ],
+      tell: [
+        'If nothing comes after the “good night,” ask {N}.',
+        '“잘 자” 다음에 아무것도 안 오면, {N}에게 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} writes little, and no word is there by accident.',
+        '{N}은 짧게 써요. 대신 한 마디도 그냥 쓴 게 없어요.',
+      ],
+      you: [
+        'write little, and no word is there by accident',
+        '짧게 쓰는데 한 마디도 그냥 쓴 게 없대',
+      ],
+      tell: [
+        'If {N} suddenly explains a lot, listen closely.',
+        '{N}의 말이 갑자기 길어지면, 잘 들어 보세요.',
+      ],
+    },
   ],
   Sagittarius: [
     {
@@ -371,6 +583,31 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
         '{N}이 인사부터 하면, 무슨 일이 있는 거예요.',
       ],
     },
+    {
+      line: [
+        '{N} sends, “Guess where I am,” and no other clue.',
+        '{N}은 “나 지금 어디게?”만 보내요. 힌트는 없고요.',
+      ],
+      you: ['send “guess where I am” and no other clue', '“나 지금 어디게?”만 보내고 힌트는 없대'],
+      tell: [
+        'If {N} just tells you where, ask what happened.',
+        '{N}이 어딘지 바로 말해 주면, 무슨 일이냐고 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} answers on Monday what {O} asked on Friday, with a great story.',
+        '{N}은 {O}이 금요일에 물은 걸 월요일에 답해요. 재밌는 얘기랑 같이요.',
+      ],
+      you: [
+        'answer on Monday what I asked on Friday, with a great story',
+        '내가 금요일에 물은 걸 월요일에 답하는데 재밌는 얘기랑 같이 온대',
+      ],
+      tell: [
+        'If the answer comes without a story, ask {N} for one.',
+        '{N}의 답에 얘기가 안 붙어 있으면, 하나 해 달라고 하세요.',
+      ],
+    },
   ],
   Capricorn: [
     {
@@ -401,6 +638,34 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
       tell: [
         'If {N} says, “Whenever,” ask what’s going on.',
         '{N}이 “아무 때나” 하면, 무슨 일 있냐고 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} answers everything in one go at the end of the day.',
+        '{N}은 하루가 끝날 때 한꺼번에 다 답해요.',
+      ],
+      you: [
+        'answer everything in one go at the end of the day',
+        '하루가 끝날 때 한꺼번에 다 답한대',
+      ],
+      tell: [
+        'If the day ends without an answer from {N}, call.',
+        '하루가 끝나도 {N}의 답이 없으면, 전화해 보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} texts, “Here,” and is five minutes early.',
+        '{N}은 “도착”이라고 보내요. 그것도 오 분 일찍요.',
+      ],
+      you: [
+        'text me “here” and you’re five minutes early',
+        '“도착”이라고 보내는데 그것도 오 분 일찍이래',
+      ],
+      tell: [
+        'If {N} is late, don’t ask why. Ask what happened.',
+        '{N}이 늦으면, 왜 늦었냐 말고 무슨 일이냐고 물어보세요.',
       ],
     },
   ],
@@ -444,6 +709,31 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
         '{N}이 농담을 설명하기 시작하면, 뭔가 있는 거예요.',
       ],
     },
+    {
+      line: [
+        '{N} answers a question {O} asked in the spring.',
+        '{N}은 {O}이 봄에 물어본 걸 이제 답해요.',
+      ],
+      you: ['answer a question I asked in the spring', '내가 봄에 물어본 걸 이제 답한대'],
+      tell: [
+        'If {N} says, “You’re right,” and nothing else, ask.',
+        '{N}이 “네 말이 맞아”라고만 하면, 물어보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} sends a voice memo that starts in the middle.',
+        '{N}은 중간부터 시작하는 음성 메시지를 보내요.',
+      ],
+      you: [
+        'send me voice memos that start in the middle',
+        '중간부터 시작하는 음성 메시지를 보낸대',
+      ],
+      tell: [
+        'If {N} starts with “How are you,” something’s going on.',
+        '{N}이 “잘 지내?”로 시작하면, 무슨 일이 있는 거예요.',
+      ],
+    },
   ],
   Pisces: [
     {
@@ -474,6 +764,25 @@ export const PHONES: Readonly<Record<Sign, readonly [Phone, Phone, Phone]>> = {
       tell: [
         'If {N} writes a whole sentence, read it twice.',
         '{N}이 문장을 끝까지 다 쓰면, 두 번 읽어 보세요.',
+      ],
+    },
+    {
+      line: [
+        '{N} sends a photo of the clouds and not a word about dinner.',
+        '{N}은 구름 사진을 보내요. 저녁 얘기는 한마디도 없고요.',
+      ],
+      you: [
+        'send me a photo of the clouds and not a word about dinner',
+        '구름 사진을 보내는데 저녁 얘기는 한마디도 없대',
+      ],
+      tell: ['If {N} sends only the shopping list, ask.', '{N}이 장 볼 목록만 보내면, 물어보세요.'],
+    },
+    {
+      line: ['{N} records the rain and sends it.', '{N}은 빗소리를 녹음해서 보내요.'],
+      you: ['record the rain and send it to me', '빗소리를 녹음해서 보낸대'],
+      tell: [
+        'If {N} sends only the facts, ask how the day was.',
+        '{N}이 사실만 적어 보내면, 오늘 어땠냐고 물어보세요.',
       ],
     },
   ],

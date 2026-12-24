@@ -36,6 +36,7 @@ function writeForTwo(couple: Couple): CoupleReport {
     looks,
     quiet: cards?.quiet ?? [],
     quotes,
+    topics: answer.topics,
   })
   const picture = writePicture(couple, {
     pairName,

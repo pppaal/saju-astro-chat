@@ -35,16 +35,16 @@ export const COUPLE_NOTICES = {
   },
   /** Right under the first button that makes a link to a report. Only names somebody typed go along. */
   link: {
-    en: 'Anyone with the link sees first names and this text for 90 days, no birthdays. Somebody who knows astrology could work those out.',
-    ko: '링크가 있으면 누구나 90일 동안 이름과 이 글을 볼 수 있어요. 생일은 안 보여요. 점성술을 잘 아는 사람은 생일을 알아낼 수 있어요.',
+    en: 'Anyone with the link sees first names and this text, for 90 days or until you delete it. No birthdays, though somebody who knows astrology could work them out.',
+    ko: '링크가 있으면 누구나 이름과 이 글을 볼 수 있어요. 90일 뒤나 직접 지우면 사라져요. 생일은 안 보이지만, 점성술을 잘 아는 사람은 알아낼 수 있어요.',
   },
   linkOneName: {
-    en: 'Anyone with the link sees the name you typed and this text for 90 days, no birthdays. Somebody who knows astrology could work those out.',
-    ko: '링크가 있으면 누구나 90일 동안 적어 주신 이름과 이 글을 볼 수 있어요. 생일은 안 보여요. 점성술을 잘 아는 사람은 생일을 알아낼 수 있어요.',
+    en: 'Anyone with the link sees the name you typed and this text, for 90 days or until you delete it. No birthdays, though somebody who knows astrology could work them out.',
+    ko: '링크가 있으면 누구나 적어 주신 이름과 이 글을 볼 수 있어요. 90일 뒤나 직접 지우면 사라져요. 생일은 안 보이지만, 점성술을 잘 아는 사람은 알아낼 수 있어요.',
   },
   linkNoName: {
-    en: 'Anyone with the link sees this text for 90 days, no birthdays. Somebody who knows astrology could work those out.',
-    ko: '링크가 있으면 누구나 90일 동안 이 글을 볼 수 있어요. 생일은 안 보여요. 점성술을 잘 아는 사람은 생일을 알아낼 수 있어요.',
+    en: 'Anyone with the link sees this text, for 90 days or until you delete it. No birthdays, though somebody who knows astrology could work them out.',
+    ko: '링크가 있으면 누구나 이 글을 볼 수 있어요. 90일 뒤나 직접 지우면 사라져요. 생일은 안 보이지만, 점성술을 잘 아는 사람은 알아낼 수 있어요.',
   },
   /** The same for a crush: only the visitor's name is in that link. */
   linkCrush: {

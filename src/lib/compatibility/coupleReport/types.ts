@@ -255,8 +255,10 @@ export interface InShortLine {
 /** What one person likes. Never what the other one does, feels or looks like. */
 export interface Pull {
   who: Who
-  /** "What wins Dana over", from Venus. Null when Venus changed signs that day. */
+  /** "What wins Dana over", from Venus. Null when Venus changed signs that day: then see `missing`. */
   gets: { id: string; text: Bi } | null
+  /** Stands under the same title instead of `gets`: why it is empty, and what would fill it. */
+  missing: Bi | null
   /** "What keeps Dana", from the partner's half of the birth day. Always known. */
   keeps: { id: string; text: Bi }
   why: Why

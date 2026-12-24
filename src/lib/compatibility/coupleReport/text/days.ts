@@ -36,6 +36,14 @@ interface FactRows {
   again: Row
 }
 
+/** Half of the fact of the second person, after the one of the first, on the same day. */
+interface AlsoRows {
+  /** The day has this animal or element as well: {z}. */
+  also: Row
+  /** The sentence before has named it already. */
+  same: Row
+}
+
 /** {i} opens the sentence, see DAY_IS. {X} is the animal of the day, {Y} the one of the birthday. */
 export const DAY_FACT: Readonly<Record<DayFactKind, FactRows>> = {
   partnerDay: {
@@ -146,6 +154,90 @@ export const DAY_FACT: Readonly<Record<DayFactKind, FactRows>> = {
   },
 }
 
+/** The other person's own fact about the same day, short enough to stand behind the first one. */
+export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
+  partnerDay: {
+    also: [
+      'It’s also {z} day, the old partner of {N}’s {Y} day.',
+      '{Z}의 날이기도 해요. {N}이 태어난 {Y}의 날과 오래된 짝이에요.',
+    ],
+    same: [
+      '{N} was born on {y} day, the {X}’s old partner.',
+      '{N}이 태어난 {Y}의 날과는 오래된 짝이에요.',
+    ],
+  },
+  teamDay: {
+    also: [
+      'It’s also {z} day, on the team of {N}’s {Y} day.',
+      '{Z}의 날이기도 해요. {N}이 태어난 {Y}의 날과 한편이에요.',
+    ],
+    same: ['{N} was born on {y} day, on the {X}’s team.', '{N}이 태어난 {Y}의 날과는 한편이에요.'],
+  },
+  partnerYear: {
+    also: [
+      'It’s also {z} day, the old partner of {N}’s {Y} year.',
+      '{Z}의 날이기도 해요. {N}의 {Y}띠와 오래된 짝이에요.',
+    ],
+    same: ['{N} was born in {y} year, the {X}’s old partner.', '{N}의 {Y}띠와는 오래된 짝이에요.'],
+  },
+  teamYear: {
+    also: [
+      'It’s also {z} day, on the team of {N}’s {Y} year.',
+      '{Z}의 날이기도 해요. {N}의 {Y}띠와 한편이에요.',
+    ],
+    same: ['{N} was born in {y} year, on the {X}’s team.', '{N}의 {Y}띠와는 한편이에요.'],
+  },
+  helper: {
+    also: [
+      'It’s also {z} day, one of {N}’s two helper animals.',
+      '{Z}의 날이기도 해요. {N}을 돕는 동물이에요.',
+    ],
+    same: ['And the {X} is one of {N}’s two helper animals.', '{N}에게는 돕는 동물이에요.'],
+  },
+  feeds: {
+    also: [
+      'It’s also {z} day, which helps {N}’s {W} day.',
+      '{Z}의 날이기도 해서, {W}의 날에 태어난 {N}에게 도움이 돼요.',
+    ],
+    same: ['{F}, and {N} was born on {w} day.', '{F}, {N}은 {W}의 날에 태어났어요.'],
+  },
+  sameElement: {
+    also: [
+      'It’s also {z} day, and {N} was born on one.',
+      '{Z}의 날이기도 하고, {N}도 {W}의 날에 태어났어요.',
+    ],
+    same: ['And {N} was born on {w} day like this one.', '{N}도 이런 {W}의 날에 태어났어요.'],
+  },
+  acrossDay: {
+    also: [
+      'It’s also {z} day, the opposite of {N}’s {Y} day.',
+      '{Z}의 날이기도 해요. {N}이 태어난 {Y}의 날과 정반대예요.',
+    ],
+    same: ['{N} was born on {y} day, the {X}’s opposite.', '{N}이 태어난 {Y}의 날과는 정반대예요.'],
+  },
+  acrossYear: {
+    also: [
+      'It’s also {z} day, the opposite of {N}’s {Y} year.',
+      '{Z}의 날이기도 해요. {N}의 {Y}띠와 정반대예요.',
+    ],
+    same: ['{N} was born in {y} year, the {X}’s opposite.', '{N}의 {Y}띠와는 정반대예요.'],
+  },
+  holds: {
+    also: [
+      'It’s also {z} day, which is hard on {N}’s {W} day.',
+      '{Z}의 날이기도 해서, {W}의 날에 태어난 {N}에게는 힘들어요.',
+    ],
+    same: ['{F}, and {N} was born on {w} day.', '{F}, {N}은 {W}의 날에 태어났어요.'],
+  },
+  drains: {
+    also: [
+      'It’s also {z} day, which is tiring for {N}’s {W} day.',
+      '{Z}의 날이기도 해서, {W}의 날에 태어난 {N}은 힘이 빠져요.',
+    ],
+    same: ['{F}, and {N} was born on {w} day.', '{F}, {N}은 {W}의 날에 태어났어요.'],
+  },
+}
+
 /** {N} for the two of them together, in the rows of `again`. */
 export const YOU_BOTH: Row = ['both of you', '두 분']
 
@@ -155,8 +247,6 @@ export const DAY_IS = {
   again: ['it’s another {Z} day', '또 {Z}의 날이에요'],
   firstOf: ['{D} is {z} day', '{D}은 {Z}의 날이에요'],
   againOf: ['{D} is another {Z} day', '{D}은 또 {Z}의 날이에요'],
-  /** The sentence before spoke of the same weekday. */
-  also: ['it’s also {z} day', '{Z}의 날이기도 해요'],
 } as const satisfies Record<string, Row>
 
 /** By the element of the day, which feeds the element of the birthday. */
@@ -238,6 +328,64 @@ export const CALENDAR_SAYS = {
     ],
   },
 } as const satisfies Record<string, Readonly<Record<'too' | 'but', readonly Row[]>>>
+
+/**
+ * Says more than the mark: nothing in the letters of the day is hard on this birthday, or, on a slow
+ * day, nothing in them helps it. Only where that is true of the day and the year of the birthday.
+ */
+export const NOTHING_THERE = {
+  hard: [
+    ['Nothing in it goes against {N}’s birthday.', '{N}의 생일과 부딪히는 건 없는 날이에요.'],
+    ['{N}’s birthday has nothing against it.', '{N}의 생일에도 걸리는 게 없어요.'],
+  ],
+  kind: [
+    ['Nothing in it helps {N}’s birthday.', '{N}의 생일을 돕는 건 없는 날이에요.'],
+    ['It brings no help for {N}’s birthday.', '{N}의 생일에 도움이 되는 것도 없어요.'],
+  ],
+} as const satisfies Record<'hard' | 'kind', readonly Row[]>
+
+/** The same about one of them, as the first sentence. {z} is the animal of the day. */
+export const NOTHING_FIRST = {
+  hard: [
+    'it’s {z} day, and nothing in it goes against {N}’s birthday.',
+    '{Z}의 날이에요. {N}의 생일과 부딪히는 건 없어요.',
+  ],
+  kind: [
+    'it’s {z} day, and nothing in it helps {N}’s birthday.',
+    '{Z}의 날이에요. {N}의 생일을 돕는 건 없어요.',
+  ],
+} as const satisfies Record<'hard' | 'kind', Row>
+
+/** The same for both of them. {z} is the animal of the day. */
+export const NOTHING_FOR_BOTH = {
+  hard: [
+    [
+      'it’s {z} day, and nothing in it goes against either of your birthdays.',
+      '{Z}의 날이에요. 두 분 생일과 부딪히는 건 없어요.',
+    ],
+    [
+      'it’s {z} day, and neither of your birthdays has anything against it.',
+      '{Z}의 날이에요. 두 분 생일 어느 쪽에도 걸리는 게 없어요.',
+    ],
+  ],
+  kind: [
+    [
+      'it’s {z} day, and nothing in it helps either of your birthdays.',
+      '{Z}의 날이에요. 두 분 생일을 돕는 건 없어요.',
+    ],
+    [
+      'it’s {z} day, with no helper and no old partner for either of you.',
+      '{Z}의 날이에요. 두 분을 돕는 동물도, 오래된 짝도 아니에요.',
+    ],
+  ],
+  /** A few days in a row. */
+  kindOf: [
+    [
+      'nothing in these days helps either of your birthdays.',
+      '이 며칠에는 두 분 생일을 돕는 게 없어요.',
+    ],
+  ],
+} as const satisfies Record<string, readonly Row[]>
 
 /** The calendar gives a man and a woman two different marks that day, and we never ask. */
 export const CALENDAR_OPEN: readonly Row[] = [

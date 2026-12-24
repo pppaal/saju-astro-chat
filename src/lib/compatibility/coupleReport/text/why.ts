@@ -698,7 +698,7 @@ export const HOW = {
     '화성이 {A}은 {S}, {B}은 {T}에 있었어요. 저희는 다투는 모습을 화성으로 봐요.',
   ],
   months: [
-    'In saju every month has two letters. We add up what they help and what they press on in your two charts.',
-    '사주에서는 달마다 글자가 두 개 있어요. 두 분의 사주에서 그 글자가 돕는 것과 누르는 것을 더해요.',
+    'In saju every month has two letters. We add up what they help and what they are hard on in your two charts.',
+    '사주에서는 달마다 글자가 두 개 있어요. 두 분의 사주에서 그 글자가 돕는 것과 힘들게 하는 것을 더해요.',
   ],
 } as const satisfies Record<string, Row>

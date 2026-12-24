@@ -16,7 +16,7 @@ export interface Pull {
 }
 
 /** By Venus. Each one fits the row of the same number in text/notes.ts. */
-export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
+export const GETS: Readonly<Record<Sign, readonly Pull[]>> = {
   Aries: [
     {
       line: [
@@ -28,6 +28,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
       line: [
         'Somebody who has an idea and is out the door ten minutes later.',
         '생각이 나면 십 분 뒤에 벌써 나가 있는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who jumps in the lake first and tells everybody it’s warm.',
+        '호수에 먼저 뛰어들고는 안 차갑다고 우기는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who says what bothers them and is done in a minute.',
+        '서운한 걸 바로 말하고, 일 분이면 끝내는 사람.',
       ],
     },
   ],
@@ -44,6 +56,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
         '요리는 자기가 하고 {N}은 앉아 있게 하는 사람.',
       ],
     },
+    {
+      line: [
+        'Somebody who saves {N} the comfortable chair.',
+        '제일 편한 의자를 {N} 몫으로 비워 두는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who’s in no hurry to get up from the table.',
+        '밥을 다 먹고도 천천히 일어나는 사람.',
+      ],
+    },
   ],
   Gemini: [
     {
@@ -56,6 +80,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
       line: [
         'Somebody who calls about the small stuff, too.',
         '별일 아닌 것도 바로 얘기해 주는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who answers a question with a better one.',
+        '질문을 하면 더 재밌는 질문으로 돌려주는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who texts {N} from the other side of the party.',
+        '모임 저쪽 끝에 앉아서 {N}에게 문자를 보내는 사람.',
       ],
     },
   ],
@@ -73,6 +109,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
       ],
       quiet: true,
     },
+    {
+      line: [
+        'Somebody who remembers what {N}’s grandmother used to cook.',
+        '{N}이 할머니 댁에서 뭘 먹었는지 기억하는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who still has the ticket from years ago.',
+        '몇 년 전 영화표를 아직도 갖고 있는 사람.',
+      ],
+    },
   ],
   Leo: [
     {
@@ -83,6 +131,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
     },
     {
       line: ['Somebody who says the nice thing out loud.', '좋은 말은 꼭 소리 내서 해 주는 사람.'],
+    },
+    {
+      line: [
+        'Somebody who has {N}’s photo on the phone where everybody sees it.',
+        '휴대폰 배경 화면이 {N} 사진인 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who claps before {N} is even done.',
+        '{N}이 끝내기도 전에 박수부터 치는 사람.',
+      ],
     },
   ],
   Virgo: [
@@ -96,6 +156,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
       line: [
         'Somebody who reads the instructions so {N} doesn’t have to.',
         '{N} 대신 설명서를 다 읽어 놓는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who sees what {N} fixed before {N} says a word.',
+        '{N}이 뭘 고쳐 놨는지 말 안 해도 알아보는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who knows exactly how {N} likes the sandwich.',
+        '{N}이 샌드위치에서 뭘 빼는지 정확히 아는 사람.',
       ],
     },
   ],
@@ -112,6 +184,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
         '두 개까지 추려 놓고 {N}에게 고르게 하는 사람.',
       ],
     },
+    {
+      line: [
+        'Somebody who asks about {N}’s day before telling their own.',
+        '자기 얘기보다 {N}의 하루를 먼저 묻는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who gets out the good plates on a Tuesday.',
+        '그냥 화요일인데 좋은 접시를 꺼내는 사람.',
+      ],
+    },
   ],
   Scorpio: [
     {
@@ -126,6 +210,13 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
         '묻기 어려운 질문에도 솔직하게 대답하는 사람.',
       ],
     },
+    {
+      line: [
+        'Somebody who has kept the same secret for ten years.',
+        '같은 비밀을 십 년째 지키고 있는 사람.',
+      ],
+    },
+    { line: ['Somebody who looks at {N} and not at the phone.', '휴대폰 말고 {N}을 보는 사람.'] },
   ],
   Sagittarius: [
     {
@@ -138,6 +229,13 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
       line: [
         'Somebody who has never been there either and wants to go.',
         '자기도 안 가 본 데를 같이 가자고 하는 사람.',
+      ],
+    },
+    { line: ['Somebody who keeps a packed bag by the door.', '현관에 늘 가방을 싸 두는 사람.'] },
+    {
+      line: [
+        'Somebody who thinks getting lost is the good part.',
+        '길을 잃으면 그때부터 재밌다는 사람.',
       ],
     },
   ],
@@ -154,6 +252,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
         '계획도 세우고 예약까지 해 놓는 사람.',
       ],
     },
+    {
+      line: [
+        'Somebody who’s early and already has a table.',
+        '먼저 와서 벌써 자리를 잡아 둔 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who finishes the puzzle, all thousand pieces.',
+        '천 조각 퍼즐도 끝까지 맞추는 사람.',
+      ],
+    },
   ],
   Aquarius: [
     {
@@ -168,6 +278,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
         '엉뚱한 생각이 나면 {N}에게 제일 먼저 물어보는 사람.',
       ],
     },
+    {
+      line: [
+        'Somebody who never says, “Nobody does it that way.”',
+        '“남들은 그렇게 안 해”라는 말을 안 하는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who calls out of nowhere with a question about penguins.',
+        '느닷없이 전화해서 펭귄에 대해 묻는 사람.',
+      ],
+    },
   ],
   Pisces: [
     {
@@ -177,6 +299,18 @@ export const GETS: Readonly<Record<Sign, readonly [Pull, Pull]>> = {
       line: [
         'Somebody who tells {N} last night’s dream, boat and all.',
         '간밤에 꾼 꿈을 배까지 빠짐없이 얘기해 주는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who stops on the way home and makes {N} look at the moon.',
+        '집에 가다 멈춰 서서 {N}에게 달 좀 보라고 하는 사람.',
+      ],
+    },
+    {
+      line: [
+        'Somebody who cries at a dog food commercial, too.',
+        '개 사료 광고를 보고 같이 우는 사람.',
       ],
     },
   ],
@@ -220,10 +354,10 @@ export interface Keep extends Pull {
 
 export interface SeatRow {
   /** The end of "that half says: ...", one for each scene. */
-  says: readonly [Row, Row]
+  says: readonly Row[]
   /** The old name, one tap away. */
   oldName: Row
-  scenes: readonly [Keep, Keep]
+  scenes: readonly Keep[]
 }
 
 export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
@@ -231,6 +365,8 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     says: [
       ['somebody with a life of their own', '자기 생활이 있는 사람'],
       ['an equal', '대등한 사람'],
+      ['somebody on the same level', '눈높이가 같은 사람'],
+      ['somebody with friends of their own', '자기 친구들이 따로 있는 사람'],
     ],
     oldName: ['bigyeon', '비견'],
     scenes: [
@@ -254,12 +390,34 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
           '갈 땐 내가 운전할게, 올 땐 네가 해. 어때?',
         ],
       },
+      {
+        line: [
+          'Somebody who splits the bill without doing the math.',
+          '얼마인지 안 따지고 반씩 내는 사람.',
+        ],
+        note: [
+          'You got the last one, so this one’s mine.',
+          '지난번엔 네가 냈으니까 이번엔 내가 낼게.',
+        ],
+      },
+      {
+        line: [
+          'Somebody who has friends {N} hasn’t even met yet.',
+          '{N}이 아직 못 만나 본 친구들이 있는 사람.',
+        ],
+        note: [
+          'Out with my friends tonight. You see yours. Compare later?',
+          '오늘은 나는 내 친구들, 너는 네 친구들. 이따 얘기해 줘.',
+        ],
+      },
     ],
   },
   겁재: {
     says: [
       ['somebody just as strong', '똑같이 센 사람'],
       ['a real opponent', '진짜 맞수'],
+      ['somebody who keeps up', '뒤처지지 않는 사람'],
+      ['somebody to play against', '한판 붙어 볼 만한 사람'],
     ],
     oldName: ['geopjae', '겁재'],
     scenes: [
@@ -277,12 +435,28 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
         line: ['Somebody who never lets {N} win.', '{N}에게 일부러 져 주지 않는 사람.'],
         note: ['Rematch tonight. I’ve been practicing.', '오늘 밤 다시 붙자. 나 연습했어.'],
       },
+      {
+        line: [
+          'Somebody who says, “Bet you can’t,” and then helps.',
+          '“못 할걸?” 해 놓고 도와주는 사람.',
+        ],
+        note: ['Bet you can’t finish it this week.', '이번 주 안에는 못 끝낼걸?'],
+      },
+      {
+        line: ['Somebody who counts the points out loud.', '점수를 소리 내서 세는 사람.'],
+        note: [
+          'That’s four to three for me. Just saying.',
+          '지금 사 대 삼으로 내가 이기고 있어. 그냥 그렇다고.',
+        ],
+      },
     ],
   },
   식신: {
     says: [
       ['somebody with a good appetite', '뭐든 맛있게 먹는 사람'],
       ['somebody to cook for', '밥을 해 먹이고 싶은 사람'],
+      ['somebody who loves to eat', '먹는 걸 좋아하는 사람'],
+      ['somebody who never skips dinner', '저녁을 거르지 않는 사람'],
     ],
     oldName: ['siksin', '식신'],
     scenes: [
@@ -300,12 +474,28 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
         ],
         note: ['What are you making? I’ll bring dessert.', '뭐 만들어? 디저트는 내가 사 갈게.'],
       },
+      {
+        line: [
+          'Somebody who reads the menu out loud on the way there.',
+          '가는 길에 메뉴를 소리 내서 읽는 사람.',
+        ],
+        note: ['They have dumplings. They have pie. Hurry.', '만두도 있대. 파이도 있대. 빨리 와.'],
+      },
+      {
+        line: [
+          'Somebody who drives an hour for a good sandwich.',
+          '맛있는 샌드위치 하나 먹으러 한 시간을 가는 사람.',
+        ],
+        note: ['It’s an hour away and worth it. Get in.', '한 시간 거리인데 갈 만해. 타.'],
+      },
     ],
   },
   상관: {
     says: [
       ['somebody {N} can say anything to', '무슨 말이든 할 수 있는 사람'],
       ['somebody {N} can be honest with', '솔직해질 수 있는 사람'],
+      ['somebody who doesn’t scare easily', '웬만한 말에는 안 놀라는 사람'],
+      ['somebody who wants the honest version', '솔직한 쪽을 좋아하는 사람'],
     ],
     oldName: ['sanggwan', '상관'],
     scenes: [
@@ -326,12 +516,31 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
           '솔직히 어땠어? 나 들을 준비 됐어.',
         ],
       },
+      {
+        line: [
+          'Somebody who says, “Go on,” when {N} stops halfway.',
+          '{N}이 말하다 멈추면 “계속해 봐” 하는 사람.',
+        ],
+        note: [
+          'You stopped halfway. I want the rest.',
+          '너 아까 말하다 말았잖아. 나머지도 듣고 싶어.',
+        ],
+      },
+      {
+        line: [
+          'Somebody who laughs when {N} says what everybody’s thinking.',
+          '다들 속으로만 하는 말을 {N}이 하면 웃는 사람.',
+        ],
+        note: ['You said it. I was only thinking it.', '네가 말했네. 난 속으로만 했는데.'],
+      },
     ],
   },
   편재: {
     says: [
       ['somebody who likes to move', '움직이는 걸 좋아하는 사람'],
       ['somebody who’s up for anything', '뭐든 해 보는 사람'],
+      ['somebody who’s always out somewhere', '집에만 있지 않는 사람'],
+      ['somebody who makes friends in a line', '줄 서다가도 친구가 생기는 사람'],
     ],
     oldName: ['pyeonjae', '편재'],
     scenes: [
@@ -352,12 +561,34 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
           '나도 같이 갈래. 어딘지는 몰라도 돼.',
         ],
       },
+      {
+        line: [
+          'Somebody who goes out for milk and finds a flea market.',
+          '우유 사러 나갔다가 벼룩시장까지 보고 오는 사람.',
+        ],
+        note: [
+          'Went for milk. Found a flea market. Come.',
+          '우유 사러 나왔다가 벼룩시장 찾았어. 와.',
+        ],
+      },
+      {
+        line: [
+          'Somebody who talks to the people at the next table.',
+          '옆자리 사람들과도 금방 얘기하는 사람.',
+        ],
+        note: [
+          'We’re at the big table now. I know everybody.',
+          '우리 큰 자리로 옮겼어. 나 벌써 다 친해졌어.',
+        ],
+      },
     ],
   },
   정재: {
     says: [
       ['somebody to count on', '믿을 수 있는 사람'],
       ['somebody steady', '한결같은 사람'],
+      ['somebody who takes care of things', '물건 하나도 아끼는 사람'],
+      ['somebody who checks twice', '두 번 확인하는 사람'],
     ],
     oldName: ['jeongjae', '정재'],
     scenes: [
@@ -382,12 +613,32 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
         ],
         note: ['Same place, same table, same order?', '거기, 그 자리, 그 메뉴로 갈까?'],
       },
+      {
+        line: [
+          'Somebody who has had the same umbrella for ten years.',
+          '우산 하나를 십 년째 쓰는 사람.',
+        ],
+        note: ['Found your umbrella. It’s by my door.', '네 우산 찾았어. 우리 집 문 앞에 있어.'],
+        noteMarried: [
+          'Found your umbrella. It’s back in the closet.',
+          '네 우산 찾았어. 다시 신발장에 넣어 놨어.',
+        ],
+      },
+      {
+        line: [
+          'Somebody who checks the tires before the trip.',
+          '떠나기 전에 타이어부터 보는 사람.',
+        ],
+        note: ['Checked the tires. We’re good to go.', '타이어 봤어. 이제 가도 돼.'],
+      },
     ],
   },
   편관: {
     says: [
       ['somebody who pushes back', '할 말은 하는 사람'],
       ['somebody who won’t just nod', '고개만 끄덕이지는 않는 사람'],
+      ['somebody who holds their own', '밀리지 않는 사람'],
+      ['somebody who asks for more', '더 해 보라고 하는 사람'],
     ],
     oldName: ['pyeongwan', '편관'],
     scenes: [
@@ -405,12 +656,28 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
         ],
         note: ['Bad idea. I’m coming with you.', '별로인 생각이야. 그래도 같이 갈게.'],
       },
+      {
+        line: [
+          'Somebody who tells {N} to put the phone away and eat.',
+          '{N}에게 휴대폰 내려놓고 밥 먹으라고 하는 사람.',
+        ],
+        note: ['Phone down. Eat first.', '휴대폰 내려놔. 밥부터 먹어.'],
+      },
+      {
+        line: [
+          'Somebody who says, “You can do better,” and is right.',
+          '“더 잘할 수 있잖아” 하는데, 그 말이 맞는 사람.',
+        ],
+        note: ['That’s good. Now show me the other one.', '그것도 좋은데, 다른 것도 보여 줘.'],
+      },
     ],
   },
   정관: {
     says: [
       ['somebody who keeps a promise', '약속을 지키는 사람'],
       ['somebody who does things right', '할 일을 제대로 하는 사람'],
+      ['somebody who gives things back', '빌린 건 꼭 돌려주는 사람'],
+      ['somebody who calls back', '꼭 다시 전화하는 사람'],
     ],
     oldName: ['jeonggwan', '정관'],
     scenes: [
@@ -428,12 +695,28 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
         ],
         note: ['Five minutes late. I said I’d tell you.', '나 오 분 늦어. 늦으면 말한다고 했잖아.'],
       },
+      {
+        line: [
+          'Somebody who returns a borrowed book with a note in it.',
+          '빌린 책을 쪽지까지 넣어서 돌려주는 사람.',
+        ],
+        note: ['Your book’s back. Page forty was the best.', '책 돌려놨어. 사십 쪽이 제일 좋았어.'],
+      },
+      {
+        line: [
+          'Somebody who calls {N}’s mother back the same day.',
+          '{N}의 어머니 전화에 그날 바로 다시 거는 사람.',
+        ],
+        note: ['Called your mom back. She says hi.', '어머님께 다시 전화드렸어. 안부 전하래.'],
+      },
     ],
   },
   편인: {
     says: [
       ['somebody who gets it', '알아주는 사람'],
       ['somebody who gives {N} room', '혼자 있을 틈을 주는 사람'],
+      ['somebody with odd interests, too', '똑같이 취향이 독특한 사람'],
+      ['somebody who asks the other question', '남들이 안 묻는 걸 묻는 사람'],
     ],
     oldName: ['pyeonin', '편인'],
     scenes: [
@@ -459,12 +742,31 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
         ],
         quiet: true,
       },
+      {
+        line: [
+          'Somebody who likes the movie that has no ending.',
+          '결말이 없는 영화를 좋아하는 사람.',
+        ],
+        note: [
+          'So the lighthouse wasn’t real? Call me.',
+          '그럼 그 등대는 진짜가 아니었던 거야? 전화해.',
+        ],
+      },
+      {
+        line: [
+          'Somebody who asks about the book, not about the job.',
+          '일 얘기 말고 책 얘기를 묻는 사람.',
+        ],
+        note: ['Never mind work. What are you reading?', '일 얘기는 됐고. 요즘 뭐 읽어?'],
+      },
     ],
   },
   정인: {
     says: [
       ['somebody who looks after {N}', '챙겨 주는 사람'],
       ['somebody who thinks ahead for {N}', '미리 생각해 주는 사람'],
+      ['somebody who sees that {N} is tired', '{N}이 지친 걸 알아보는 사람'],
+      ['somebody who makes sure {N} eats', '{N}의 끼니를 챙기는 사람'],
     ],
     oldName: ['jeongin', '정인'],
     scenes: [
@@ -479,6 +781,23 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
           '{N}이 깜빡한 충전기를 챙겨 오는 사람.',
         ],
         note: ['I have your charger. You’re welcome.', '네 충전기 내가 챙겼어. 고맙지?'],
+      },
+      {
+        line: [
+          'Somebody who stops the show when {N} falls asleep.',
+          '{N}이 잠들면 보던 걸 멈춰 놓는 사람.',
+        ],
+        note: [
+          'You fell asleep at the good part. I stopped it.',
+          '제일 재밌는 데서 잠들었더라. 멈춰 놨어.',
+        ],
+      },
+      {
+        line: [
+          'Somebody who asks, “Did you eat?” and means it.',
+          '“밥은 먹었어?” 하고 진심으로 묻는 사람.',
+        ],
+        note: ['There’s a sandwich with your name on it.', '네 이름 적힌 샌드위치 있어.'],
       },
     ],
   },
@@ -501,6 +820,18 @@ export const WHY_PULL = {
     '근거: 사주에서 태어난 날의 반쪽은 배우자 자리예요. {N}의 그 자리는 {s}이에요.',
   ],
 } as const satisfies Record<string, Row>
+
+/** In place of the scene when Venus changed signs around that birth. {N} is the person of the card. */
+export const NO_VENUS = {
+  time: [
+    'Venus, the planet of affection, changed signs the day {N} was born. Add the birth time, and we can say it.',
+    '애정의 별인 금성이 {N}이 태어난 날 별자리를 옮겼어요. 태어난 시간을 넣으면 알려 드릴 수 있어요.',
+  ],
+  city: [
+    'Venus, the planet of affection, changed signs around the hour {N} was born. Add the birth city, and we can say it.',
+    '애정의 별인 금성이 {N}이 태어날 무렵 별자리를 옮겼어요. 태어난 도시를 넣으면 알려 드릴 수 있어요.',
+  ],
+} as const satisfies Record<'time' | 'city', Row>
 
 export const HOW_PULL = {
   venus: ['Affection (Venus): {S} for {N}.', '애정(금성): {N}은 {S}.'],

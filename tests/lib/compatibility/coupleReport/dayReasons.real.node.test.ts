@@ -61,13 +61,14 @@ const sideOf = ({ good, usable, uneasy }: DayFor): Side =>
 
 /** What a pair of words claims about the animals, and the way it points. */
 const CLAIMS: ReadonlyArray<[RegExp, (day: string, birth: string) => boolean, 'kind' | 'hard']> = [
-  [/are old partners|the old partner of/, partners, 'kind'],
-  [/on the same team/, oneTeam, 'kind'],
-  [/the opposite of/, opposite, 'hard'],
+  [/are old partners|the old partner of|’s old partner/, partners, 'kind'],
+  [/on the same team|on the team of|’s team/, oneTeam, 'kind'],
+  [/the opposite of|’s opposite/, opposite, 'hard'],
 ]
-const FEEDS = /feeds|warms|comes out of|beads on/
+const FEEDS = /feeds|warms|comes out of|beads on|which helps/
 const HOLDS = /push through|melts|soaks up|cuts|puts out|hard on/
-const DRAINS = /use up|burns up|smothers|dug out of|makes metal rust|takes a lot out of/
+const DRAINS =
+  /use up|burns up|smothers|dug out of|makes metal rust|takes a lot out of|is tiring for/
 
 const CALENDAR: ReadonlyArray<[RegExp, Side[]]> = [
   [/doesn’t mark it good|isn’t marked good|doesn’t say good/, ['slow']],
@@ -78,6 +79,24 @@ const CALENDAR: ReadonlyArray<[RegExp, Side[]]> = [
 ]
 const ONLY_MARKS =
   /for you both|on both your|two calendars|for one,|either of you|either of your|neither of|harder|’s calendar says good, and|one of .*’s good days|^good on|good for \S+ and has nothing/
+
+/** Everything the letters of a day do for or against one birthday, in this file's own words. */
+function waysOf(day: ReturnType<typeof dayOf>, person: PersonFacts): Array<'kind' | 'hard'> {
+  const steps = step(day.element, elementOf(person))
+  const animals = [title(person.animal), title(person.yearAnimal)]
+  const kind =
+    steps < 2 ||
+    helpersOf(person).includes(day.animal) ||
+    animals.some((birth) => partners(day.animal, birth) || oneTeam(day.animal, birth))
+  const hard = steps === 2 || steps === 4 || animals.some((birth) => opposite(day.animal, birth))
+  return [...(kind ? (['kind'] as const) : []), ...(hard ? (['hard'] as const) : [])]
+}
+
+/** "Nothing in it goes against Dana's birthday": then there must be nothing. */
+const NOTHING: ReadonlyArray<[RegExp, 'kind' | 'hard']> = [
+  [/goes against|birthdays? has (nothing|anything) against it/, 'hard'],
+  [/[Nn]othing in (it|these days) helps|no help for|no helper and no old partner/, 'kind'],
+]
 
 interface Case {
   couple: Couple
@@ -113,6 +132,20 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
         if (!item.why.text.ko.includes(`${KO[name]}의 날`)) bad('another day in Korean')
       }
     }
+    const nothing = NOTHING.find(([words]) => words.test(sentence))
+    if (nothing) {
+      const about = [0, 1].filter(
+        (i) => /either|neither/.test(sentence) || sentence.includes(names[i])
+      )
+      for (const i of about) {
+        if (days.some((date) => waysOf(dayOf(date), couple.people[i]).includes(nothing[1]))) {
+          bad(`something ${nothing[1]}`)
+        }
+        if (!sides[i] || (sides[i] === 'slow') !== (nothing[1] === 'kind')) bad('against the mark')
+      }
+      if (!about.length) bad('nobody')
+      continue
+    }
     const named = [...sentence.matchAll(new RegExp(`(${pattern})`, 'g'))].map(([name]) =>
       names.indexOf(name)
     )
@@ -126,9 +159,10 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
     }
 
     /* The birthday it names is theirs. */
-    const birth = /(?:on|in) (?:an?|the) (\w+) (day|year)(?:, too)?\.|the (\w+) (day|year) /.exec(
-      sentence.replace(/(?:[Ii]t’s|\w+day is) (?:also )?(?:an?|another) \w+ day/, '')
-    )
+    const birth =
+      /(?:on|in) (?:an?|the) (\w+) (day|year)(?:, [^.]+| like this one)?\.|(?:the|’s) (\w+) (day|year)[ .]/.exec(
+        sentence.replace(/(?:[Ii]t’s|\w+day is) (?:also )?(?:an?|another) \w+ day/, '')
+      )
     if (birth && who.length) {
       const [name, of] = [birth[1] ?? birth[3], birth[2] ?? birth[4]]
       for (const i of who) {
@@ -156,7 +190,7 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
       [FEEDS, [1], 'kind'],
       [HOLDS, [2], 'hard'],
       [DRAINS, [4], 'hard'],
-      [/born on one/, [0], 'kind'],
+      [/born on one|like this one/, [0], 'kind'],
       [/and that helps/, [0, 1], 'kind'],
     ] as const) {
       if (!words.test(sentence)) continue
@@ -251,7 +285,7 @@ describeRealEphemeris('the dates for two', () => {
       expect(new Set(reasons).size).toBe(reasons.length)
     }
     const bare = everyDay.filter(([, { why }]) => !/ day/.test(why.text.en) || why.from === 'both')
-    expect(bare.length / everyDay.length).toBeLessThan(0.2)
+    expect(bare.length / everyDay.length).toBeLessThan(0.16)
   })
 
   it.each(Object.entries(DAYS_WITH_A_NAME))(
@@ -275,6 +309,28 @@ describeRealEphemeris('the dates for two', () => {
       expect(couple.kind).toBe('friends')
       expect(JSON.stringify(dates)).not.toMatch(/Valentine|밸런타인|Date night|둘만의/)
     }
+  })
+
+  it('name for a month only an animal that really is a partner or on the team', () => {
+    const tie =
+      /The (\w+) month is|(the old partner|on the team) of (?:(.+?)’s|the) (\w+) day( you were both)?/g
+    let ties = 0
+    for (const { couple, dates } of cases) {
+      const text = dates.months?.why.text.en ?? ''
+      expect(text).not.toMatch(/press/)
+      let month = ''
+      for (const [, named, how, name, animal, shared] of text.matchAll(tie)) {
+        if (named) month = named
+        else {
+          const holds = how === 'on the team' ? oneTeam : partners
+          const who = shared ? [0, 1] : [couple.names.map(String).indexOf(name)]
+          expect(holds(month, animal), text).toBe(true)
+          for (const i of who) expect(title(couple.people[i].animal), text).toBe(animal)
+          ties += 1
+        }
+      }
+    }
+    expect(ties).toBeGreaterThan(cases.length / 3)
   })
 
   it('stay one list for couples and friends, and days to ask for a crush', () => {

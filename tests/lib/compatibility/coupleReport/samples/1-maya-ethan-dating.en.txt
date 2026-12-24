@@ -7,15 +7,15 @@ The Flower and the Mountain
 
 ## You two, in short
 
-Easy: showing you care. When one of you wins something, the other one claps the loudest.
-Takes work: arguing. Ethan wants to talk it out now. Maya goes quiet.
-(Why: the planet of affection was in the same kind of sign for you both. The planet of temper wasn’t.)
+Easy: showing you care. Neither of you has to ask, “Do you miss me?” You both say it first.
+Takes work: arguing. Ethan makes a joke too early. Maya isn’t laughing yet.
+(Why: the planet of affection was in an outgoing sign for you both. Ethan’s planet of temper was in a talkative sign, Maya’s in a sensitive one.)
 
 ## What wins each of you over
 
 What wins Ethan over: Somebody who says the nice thing out loud.
-What keeps Ethan: Somebody who asks what Ethan really thinks and can take the answer.
-(Why: the planet of affection was in Leo, the sign that likes to be praised. The partner’s half of Ethan’s birth day says: somebody Ethan can be honest with.)
+What keeps Ethan: Somebody who laughs when Ethan says what everybody’s thinking.
+(Why: the planet of affection was in Leo, the sign that likes to be praised. The partner’s half of Ethan’s birth day says: somebody who wants the honest version.)
 You can text Ethan: “You were the best part of today.”
 
 What wins Maya over: Somebody who’s already on the way, not “maybe next week.”
@@ -28,10 +28,10 @@ You can text Maya: “Put your shoes on. I’m downstairs.”
 Who decides. Maya looks like the one in charge. Then Friday comes and you’re at the restaurant Ethan mentioned on Monday.
 (Why: in saju, Korean birthday reading, Ethan’s birth day is wood and Maya’s is earth. Roots hold the earth. So Ethan quietly steers Maya.)
 
-Your phones. Maya answers before Ethan finishes typing. Ethan writes three versions and sends the nicest one.
+Your phones. Maya texts, “Look outside,” and is already there. Ethan types, “Where do you want to eat?” and already has two places in mind.
 (Why: the planet of messages was in Aries for Maya, the sign that keeps it quick. For Ethan it was in Libra, the one that weighs both sides.)
 
-Your mornings. By eight Maya is back from two errands. Ethan isn’t open for questions until nine.
+Your mornings. By eight Maya is back from two errands. Before nine Ethan nods. After ten Ethan answers.
 (Why: Ethan was born on a Snake day and Maya on a Dragon day. The Snake’s time is 9 to 11 am, the Dragon’s 7 to 9 am.)
 
 Your money. Ethan saves for months and then buys the good one. Maya knows what the trip costs before it’s booked.
@@ -39,24 +39,24 @@ Your money. Ethan saves for months and then buys the good one. Maya knows what t
 
 ## When you two argue
 
-It starts when Ethan says sorry first and Maya only says, “Okay.” Or when Maya cooks and Ethan says, “I already ate.”
+It starts when Ethan asks, “Which shirt?” and Maya says, “Both.” Or when Ethan throws out the leftovers Maya was saving.
 (Why: the planet of temper was in Libra for Ethan, the sign that wants it fair. For Maya it was in Cancer, the one that notices every slight.)
 
-Ethan says, “Let’s hear both sides.” Maya hears, “Your feelings don’t count here.”
+Ethan says, “I’m only trying to be fair.” Maya hears, “Your feelings don’t count here.”
 
-Maya says, “Really, it’s fine.” Ethan hears, “I’m not going to explain it.”
+Maya says, “Don’t worry about me.” Ethan hears, “I’m not going to explain it.”
 
 What ends it
-Maya can say: “Half of it was me. I’m sorry, too.”
-Ethan can say: “I’m hungry again. Is there any left?”
+Maya can say: “The blue one. This time I really looked.”
+Ethan can say: “I threw out your soup. A new pot is on the stove.”
 
 When to talk
 Not when one of you is leaving. At nine in the morning, both sitting down.
 (Why: it’s halfway between Ethan’s best hours and Maya’s.)
 
 How you can tell something is wrong
-When Ethan is extra polite, ask.
-If Maya lets you finish typing, ask what’s wrong.
+If Ethan writes, “You decide,” call.
+If Maya plans it a week ahead, ask what’s going on.
 (Why: it’s the planet of messages again, as with your phones.)
 
 ## What you give each other
@@ -73,17 +73,17 @@ New Year’s Eve, December 31 (A slow day for Maya). One place, not three.
 (Why: it’s a Rabbit day, the opposite of the Rooster year Maya was born in. For Ethan it could go either way.)
 
 Monday, January 4 (Good for both). Cook at home. Maya brings the numbers for the trip.
-(Why: it’s a Water day. Water feeds wood, and Ethan was born on a Wood day. Our calendar marks it good for Maya, too.)
+(Why: it’s a Water day. Water feeds wood, and Ethan was born on a Wood day. It’s also a Goat day, one of Maya’s two helper animals.)
 
-Saturday, January 23 (Good for both). Brunch with the friends who always ask about you two.
-(Why: it’s another Water day, and that helps Ethan again. Maya’s calendar says good, too.)
+Saturday, January 23 (Good for both). Say yes to the invitation, together.
+(Why: it’s another Water day, and that helps Ethan again. Nothing in it goes against Maya’s birthday.)
 
 January 30 and 31 (Take it easy, both of you). Takeout and a movie. The errands can wait.
-(Why: Sunday is a Dog day, the opposite of the Dragon day Maya was born on. Our calendar says take it easy for Ethan, too.)
+(Why: Sunday is a Dog day, the opposite of the Dragon day Maya was born on. It’s also a Metal day, which is hard on Ethan’s Wood day.)
 
 Your month
-June 5 to July 6, 2027. Your easiest month of 2027. Put the trip here.
-(Why: months have animals, too. The Horse month helps Ethan and presses on neither of you.)
+June 5 to July 6, 2027. Your easiest month of 2027. Say yes to the big invitation.
+(Why: months have animals, too. The Horse month helps Ethan and is hard on neither of you.)
 
 ## The picture
 
@@ -92,21 +92,21 @@ The Flower and the Mountain
 Ethan has a type, and it’s Maya.
 Maya’s Sun lines up with Ethan’s Venus, the planet of attraction.
 
-Really, it’s fine. / I’m not going to explain it.
+Don’t worry about me. / I’m not going to explain it.
 
 ## Messages and the link
 
 button: Send this to Ethan
-message: This has never met us and says you write three versions and send me the nicest one. True?
-messageWithTicks: I ticked {n} of {m}. This has never met us and says you write three versions and send me the nicest one. True?
+message: This has never met us and says you ask me where I want to eat and already have two places in mind. True?
+messageWithTicks: I ticked {n} of {m}. This has never met us and says you ask me where I want to eat and already have two places in mind. True?
 reply: I read ours. {n} of {m} are true.
 linkTop: Maya made this from your two birthdays.
 linkTitle: Ethan & Maya: The Flower and the Mountain
 linkText: Ethan has a type, and it’s Maya. Read all of it, no sign-up.
-Anyone with the link sees first names and this text for 90 days, no birthdays. Somebody who knows astrology could work those out.
+Anyone with the link sees first names and this text, for 90 days or until you delete it. No birthdays, though somebody who knows astrology could work them out.
 
 Question for the counselor
-When I say, “Really, it’s fine,” Ethan hears, “I’m not going to explain it.” What can I say instead?
+When I say, “Don’t worry about me,” Ethan hears, “I’m not going to explain it.” What can I say instead?
 
 ## Where this comes from
 

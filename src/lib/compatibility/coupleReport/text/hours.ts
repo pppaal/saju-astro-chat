@@ -8,14 +8,14 @@ import type { Row } from './fill'
 export interface Hours {
   /** "7 to 9 am" */
   when: Row
-  lines: readonly [Row, Row, Row]
+  lines: readonly Row[]
   /** For the animals of the night: nobody under 18 is told to be up at one. */
   young?: Row
   /** When only one of the two is under 18: that one, and the adult next to them. */
   child?: Row
   adult?: Row
   /** Both were born on a day of this animal. */
-  both: Row
+  both: readonly Row[]
   bothYoung?: Row
 }
 
@@ -32,14 +32,29 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'At midnight {N} is still saying, “One more episode.”',
         '자정에도 {N}은 “한 편만 더” 하고 있어요.',
       ],
+      [
+        'Around midnight {N} orders something online. By morning {N} has forgotten what.',
+        '자정쯤 {N}은 인터넷으로 뭘 주문해요. 아침이면 뭘 시켰는지 잊어버리고요.',
+      ],
+      [
+        'At eleven at night {N} asks a question that takes an hour.',
+        '밤 열한 시에 {N}은 한 시간짜리 질문을 해요.',
+      ],
     ],
     young: [
       '{N} has the best ideas right after “lights out.”',
       '{N}의 제일 좋은 생각은 불 끄고 나서 나와요.',
     ],
     both: [
-      'You both come alive at eleven at night. Nobody says, “It’s late.”',
-      '둘 다 밤 열한 시에 살아나요. 아무도 “늦었다”고 안 해요.',
+      [
+        'You both come alive at eleven at night. Nobody says, “It’s late.”',
+        '둘 다 밤 열한 시에 살아나요. 아무도 “늦었다”고 안 해요.',
+      ],
+      [
+        'At midnight you both have a snack in one hand and a new idea in the other.',
+        '자정이면 둘 다 한 손엔 간식, 한 손엔 새 계획을 들고 있어요.',
+      ],
+      ['After eleven at night you both start a movie.', '밤 열한 시가 넘으면 둘 다 영화를 틀어요.'],
     ],
     bothYoung: [
       'You both have your best ideas right after “lights out.”',
@@ -61,6 +76,14 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'At two in the morning {N} is reading up on something nobody asked about.',
         '새벽 두 시에 {N}은 아무도 안 물어본 걸 찾아 읽고 있어요.',
       ],
+      [
+        'At two in the morning {N} is on the last chapter. An hour ago it was the last chapter, too.',
+        '새벽 두 시에 {N}은 마지막 장을 읽고 있어요. 한 시간 전에도 마지막 장이었고요.',
+      ],
+      [
+        'At one in the morning {N} makes toast and a list.',
+        '새벽 한 시에 {N}은 토스트를 구우면서 목록을 써요.',
+      ],
     ],
     young: [
       '{N} is the last one asleep at every sleepover.',
@@ -71,8 +94,18 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
       '{N}에게는 “불 끄자”는 말을 세 번 해야 해요.',
     ],
     both: [
-      'At one in the morning you’re both still fixing something that could wait.',
-      '새벽 한 시에 둘 다 내일 해도 될 걸 고치고 있어요.',
+      [
+        'At one in the morning you’re both still fixing something that could wait.',
+        '새벽 한 시에 둘 다 내일 해도 될 걸 고치고 있어요.',
+      ],
+      [
+        'At two in the morning you’re both awake, and both sure the other one is asleep.',
+        '새벽 두 시에 둘 다 깨어 있어요. 서로 상대는 자는 줄 알고요.',
+      ],
+      [
+        'You could call each other at one in the morning, and you’d both pick up.',
+        '새벽 한 시에 서로 전화해도 돼요. 둘 다 받을 테니까요.',
+      ],
     ],
     bothYoung: [
       'You’re the last two awake at every sleepover.',
@@ -94,6 +127,14 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'By five {N} has had breakfast and a whole idea.',
         '새벽 다섯 시면 {N}은 아침도 먹었고 생각도 하나 끝냈어요.',
       ],
+      [
+        'By five {N} has been for a walk and come back with bread.',
+        '새벽 다섯 시면 {N}은 산책하고 빵까지 사 왔어요.',
+      ],
+      [
+        'At four {N} makes coffee. The neighbors know the sound.',
+        '새벽 네 시에 {N}은 커피를 내려요. 이웃들도 그 소리를 알고요.',
+      ],
     ],
     young: [
       '{N} is the first one up at every sleepover.',
@@ -104,8 +145,18 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
       '{N}은 아직 아무도 아침을 안 차렸을 때 일어나 있어요.',
     ],
     both: [
-      'You’re both up before the alarm. Nobody has to whisper.',
-      '둘 다 알람보다 먼저 일어나요. 소곤거릴 필요가 없어요.',
+      [
+        'You’re both up before the alarm. Nobody has to whisper.',
+        '둘 다 알람보다 먼저 일어나요. 소곤거릴 필요가 없어요.',
+      ],
+      [
+        'Breakfast at five? Neither of you would be late.',
+        '새벽 다섯 시에 아침을 먹자고 해도, 둘 다 안 늦어요.',
+      ],
+      [
+        'By five you’ve both packed the car. The rest of the street is asleep.',
+        '새벽 다섯 시면 둘 다 짐을 다 실었어요. 온 동네가 자고 있고요.',
+      ],
     ],
     bothYoung: [
       'You’re the first two up at every sleepover.',
@@ -127,10 +178,28 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'By seven {N} has had breakfast twice and told nobody.',
         '일곱 시면 {N}은 아침을 두 번 먹었어요. 아무한테도 말은 안 했고요.',
       ],
+      [
+        'At six {N} waters the plants and talks to nobody.',
+        '여섯 시에 {N}은 화분에 물을 줘요. 아무하고도 말은 안 하고요.',
+      ],
+      [
+        '{N} finishes the crossword at six, before anybody can help.',
+        '{N}은 여섯 시에 낱말 퍼즐을 다 풀어요. 누가 도와주기 전에요.',
+      ],
     ],
     both: [
-      'At six in the morning you two are the only ones texting.',
-      '아침 여섯 시에 메시지를 주고받는 건 두 분뿐이에요.',
+      [
+        'At six in the morning you two are the only ones texting.',
+        '아침 여섯 시에 메시지를 주고받는 건 두 분뿐이에요.',
+      ],
+      [
+        'By seven you’ve both had breakfast, and neither of you needed an alarm.',
+        '일곱 시면 둘 다 아침을 먹었어요. 알람은 아무도 안 썼고요.',
+      ],
+      [
+        'At six you both open a window, just to hear nothing.',
+        '여섯 시에 둘 다 창문을 열어요. 조용한 걸 들으려고요.',
+      ],
     ],
   },
   dragon: {
@@ -148,10 +217,28 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'Save the hard question for eight in the morning. {N} is ready.',
         '어려운 질문은 아침 여덟 시에 하세요. {N}은 벌써 준비가 돼 있어요.',
       ],
+      [
+        'By nine {N} has the whole day planned, and yours, too.',
+        '아홉 시면 {N}은 자기 하루도, 남의 하루도 다 짜 놨어요.',
+      ],
+      [
+        'At eight {N} is first in line at the bakery.',
+        '아침 여덟 시, 빵집 줄 맨 앞에 {N}이 있어요.',
+      ],
     ],
     both: [
-      'By eight you’ve both been out already. Other people’s Saturday starts at lunch.',
-      '여덟 시면 둘 다 벌써 밖에 다녀왔어요. 남들 토요일은 점심때 시작되는데요.',
+      [
+        'By eight you’ve both been out already. Other people’s Saturday starts at lunch.',
+        '여덟 시면 둘 다 벌써 밖에 다녀왔어요. 남들 토요일은 점심때 시작되는데요.',
+      ],
+      [
+        'By eight you both have a list for the day. Not the same one.',
+        '여덟 시면 둘 다 할 일 목록이 있어요. 서로 다른 목록이요.',
+      ],
+      [
+        'At eight you’re both first in line at the bakery.',
+        '여덟 시면 빵집 줄 맨 앞에 두 분이 있어요.',
+      ],
     ],
   },
   snake: {
@@ -163,10 +250,28 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         '열 시에 부탁하면 {N}은 좋다고 해요. 일곱 시에 부탁하면 눈빛만 돌아와요.',
       ],
       ['The real {N} shows up around ten.', '진짜 {N}은 아침 열 시쯤 나타나요.'],
+      [
+        'Before nine {N} nods. After ten {N} answers.',
+        '아홉 시 전에 {N}은 고개만 끄덕여요. 열 시가 넘어야 대답해요.',
+      ],
+      [
+        'At ten {N} looks up and knows exactly what to do.',
+        '열 시가 되면 {N}은 고개를 들고, 뭘 할지 딱 알아요.',
+      ],
     ],
     both: [
-      'Neither of you is open for questions before nine, so neither of you asks.',
-      '둘 다 아홉 시 전에는 질문을 안 받아요. 그래서 둘 다 안 물어요.',
+      [
+        'Neither of you is open for questions before nine, so neither of you asks.',
+        '둘 다 아홉 시 전에는 질문을 안 받아요. 그래서 둘 다 안 물어요.',
+      ],
+      [
+        'Until ten you two can sit at one table and not say a word.',
+        '열 시까지는 한 식탁에 앉아서 둘 다 한마디도 안 해요.',
+      ],
+      [
+        'Around ten you both wake up for real, usually in the middle of a sentence.',
+        '열 시쯤 둘 다 진짜로 깨요. 보통 말하다 말고요.',
+      ],
     ],
   },
   horse: {
@@ -184,10 +289,28 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'Right before lunch {N} can talk anybody into anything.',
         '점심 직전의 {N}은 누구든 설득할 수 있어요.',
       ],
+      [
+        'Around noon {N} invites three more people to lunch.',
+        '정오쯤 {N}은 점심에 세 사람을 더 불러요.',
+      ],
+      [
+        'At noon {N} tells a story and needs both hands for it.',
+        '정오의 {N}은 두 손을 다 써 가며 얘기해요.',
+      ],
     ],
     both: [
-      'You both call at noon, and both have lunch in one hand.',
-      '둘 다 정오에 전화해요. 둘 다 한 손에 점심을 들고요.',
+      [
+        'You both call at noon, and both have lunch in one hand.',
+        '둘 다 정오에 전화해요. 둘 다 한 손에 점심을 들고요.',
+      ],
+      [
+        'At noon you both start talking, and lunch gets cold.',
+        '정오가 되면 둘 다 말이 터져요. 점심은 식어 가고요.',
+      ],
+      [
+        'Right before lunch you’re both sure you could run a marathon.',
+        '점심 직전에는 둘 다 마라톤도 뛸 수 있을 것 같아요.',
+      ],
     ],
   },
   goat: {
@@ -205,14 +328,32 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'Around two {N} says the smartest thing of the day, mostly to the ceiling.',
         '두 시쯤 {N}은 그날 제일 똑똑한 말을 해요. 주로 천장에 대고요.',
       ],
+      [
+        'At two {N} closes both eyes and solves the thing from this morning.',
+        '두 시에 {N}은 눈을 감고, 아침에 안 풀리던 걸 풀어요.',
+      ],
+      [
+        'At two {N} stares out the window, and that counts as work.',
+        '두 시에 {N}은 창밖을 봐요. 그것도 일하는 거예요.',
+      ],
     ],
     adult: [
       '{N} gets the good ideas at two in the afternoon, right after lunch.',
       '{N}의 좋은 생각은 점심 먹고 난 오후 두 시에 나와요.',
     ],
     both: [
-      'At two you’re both lying down, and that’s where the good idea comes from.',
-      '두 시에는 둘 다 누워 있어요. 좋은 생각은 거기서 나와요.',
+      [
+        'At two you’re both lying down, and that’s where the good idea comes from.',
+        '두 시에는 둘 다 누워 있어요. 좋은 생각은 거기서 나와요.',
+      ],
+      [
+        'Don’t call you two at two. You’re both thinking, with your eyes closed.',
+        '두 시에는 두 분께 전화하면 안 돼요. 둘 다 눈을 감고 생각하는 중이거든요.',
+      ],
+      [
+        'At two you both slow down, and that’s when the jokes get good.',
+        '두 시가 되면 둘 다 느려져요. 농담은 그때가 제일 재밌고요.',
+      ],
     ],
   },
   monkey: {
@@ -230,10 +371,25 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'Around four {N} finds a quicker way to do everything.',
         '네 시쯤 {N}은 뭐든 더 빨리하는 방법이 떠올라요.',
       ],
+      [
+        'At three {N} says, “Give me an hour.” At four it’s done.',
+        '세 시에 {N}은 “한 시간만 줘” 해요. 네 시면 다 돼 있고요.',
+      ],
+      [
+        'By five {N} has fixed it with a spoon and a paper clip.',
+        '다섯 시면 {N}은 숟가락이랑 클립으로 그걸 고쳐 놨어요.',
+      ],
     ],
     both: [
-      'Nothing happens until three. By five you two have done a day’s work.',
-      '세 시까지는 아무 일도 없어요. 다섯 시면 두 분이 하루치 일을 끝내 놨고요.',
+      [
+        'Nothing happens until three. By five you two have done a day’s work.',
+        '세 시까지는 아무 일도 없어요. 다섯 시면 두 분이 하루치 일을 끝내 놨고요.',
+      ],
+      ['At four you both find the same shortcut.', '네 시쯤 둘 다 같은 지름길을 찾아내요.'],
+      [
+        'Give you two a box of parts at three. By five it’s a shelf.',
+        '세 시에 부품 상자를 드리면, 다섯 시에는 선반이 돼 있어요.',
+      ],
     ],
   },
   rooster: {
@@ -251,10 +407,28 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'Around six {N} walks in and sees right away what’s out of place.',
         '여섯 시쯤 {N}은 들어서자마자 뭐가 제자리에 없는지 봐요.',
       ],
+      [
+        'At six {N} closes everything that’s still open, windows and drawers included.',
+        '여섯 시에 {N}은 열려 있는 걸 다 닫아요. 창문도, 서랍도요.',
+      ],
+      [
+        'At half past six {N} holds up a sock and asks whose it is.',
+        '여섯 시 반이면 {N}은 양말 한 짝을 들고 누구 거냐고 물어요.',
+      ],
     ],
     both: [
-      'At six you both want the day wrapped up. Dinner is on time, every time.',
-      '여섯 시면 둘 다 하루를 마무리하고 싶어요. 저녁은 늘 제때예요.',
+      [
+        'At six you both start putting things back where they go.',
+        '여섯 시면 둘 다 물건을 제자리에 갖다 놓기 시작해요.',
+      ],
+      [
+        'At six you both look at the clock, then at each other. Dinner.',
+        '여섯 시면 둘 다 시계를 봐요. 그다음엔 서로를 봐요. 저녁 먹을 시간이거든요.',
+      ],
+      [
+        'By seven you’ve both crossed off the last thing on the list.',
+        '일곱 시면 둘 다 목록의 마지막 줄을 그어요.',
+      ],
     ],
   },
   dog: {
@@ -266,10 +440,28 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'The funny stories come out around eight, and they’re all from {N}.',
         '재밌는 얘기는 저녁 여덟 시쯤 나와요. 전부 {N} 입에서요.',
       ],
+      [
+        'At eight {N} remembers a place that’s still open.',
+        '저녁 여덟 시에 {N}은 아직 문 연 집을 떠올려요.',
+      ],
+      [
+        'After dinner {N} asks what everybody really thinks.',
+        '저녁을 먹고 나면 {N}은 다들 진짜로 어떻게 생각하냐고 물어요.',
+      ],
     ],
     both: [
-      'You both wake up after dinner. By eight you’re in the car getting fries.',
-      '둘 다 저녁을 먹어야 깨어나요. 여덟 시면 감자튀김을 사러 차에 타 있어요.',
+      [
+        'You both wake up after dinner. By eight you’re in the car getting fries.',
+        '둘 다 저녁을 먹어야 깨어나요. 여덟 시면 감자튀김을 사러 차에 타 있어요.',
+      ],
+      [
+        'At eight you both say, “I’m not tired at all.”',
+        '저녁 여덟 시에 둘 다 “하나도 안 피곤해” 해요.',
+      ],
+      [
+        'After dinner you two are just getting started. The rest of the table is yawning.',
+        '저녁을 먹고 나면 두 분은 이제 시작이에요. 나머지는 하품하고 있고요.',
+      ],
     ],
     bothYoung: [
       'You both wake up after dinner. By eight you’re sharing fries.',
@@ -291,14 +483,32 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         'Around ten {N} is hungry again and has a question about life.',
         '밤 열 시쯤 {N}은 다시 배가 고프고, 인생에 대해 물어볼 게 있어요.',
       ],
+      [
+        'At ten {N} says, “I’m going to bed,” and stays another hour.',
+        '밤 열 시에 {N}은 “나 잔다” 하고 한 시간을 더 있어요.',
+      ],
+      [
+        'At nine {N} starts baking something, for no reason at all.',
+        '밤 아홉 시에 {N}은 아무 이유 없이 뭔가를 구워요.',
+      ],
     ],
     adult: [
       'At ten at night {N} remembers the one thing nobody put on the list.',
       '밤 열 시면 {N}은 아무도 목록에 안 적은 그 하나를 떠올려요.',
     ],
     both: [
-      'The real conversation starts at ten, and neither of you looks at the clock.',
-      '진짜 얘기는 열 시에 시작돼요. 시계는 둘 다 안 봐요.',
+      [
+        'The real conversation starts at ten, and neither of you looks at the clock.',
+        '진짜 얘기는 열 시에 시작돼요. 시계는 둘 다 안 봐요.',
+      ],
+      [
+        'At ten you’re both hungry again, and you both know there’s cake.',
+        '밤 열 시면 둘 다 다시 배가 고파요. 케이크가 남은 것도 둘 다 알고요.',
+      ],
+      [
+        'Around ten you both say, “One more thing,” and there are five.',
+        '밤 열 시쯤 둘 다 “하나만 더” 해요. 사실은 다섯 개고요.',
+      ],
     ],
   },
 }

@@ -1,6 +1,6 @@
 /**
- * One text message each, by the sign of Venus of the person who gets it. Two wordings per sign: the
- * second one is for two people with Venus in the same sign, and for the next reading of a friend.
+ * One text message each, by the sign of Venus of the person who gets it. Several wordings per sign, so
+ * that two people with Venus in the same sign, and the friends of one visitor, get another one each.
  */
 import type { Sign } from '../facts/sky'
 import type { Row } from './fill'
@@ -14,7 +14,7 @@ export interface Note {
   young?: Row
 }
 
-export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
+export const NOTES: Readonly<Record<Sign, readonly Note[]>> = {
   Aries: [
     {
       couple: ['Put your shoes on. I’m downstairs.', '신발 신어. 나 아래층이야.'],
@@ -23,6 +23,18 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
       young: ['Shoes on. Everybody’s outside.', '신발 신어. 다들 밖에 있어.'],
     },
     { couple: ['Ten minutes. Bring a jacket.', '십 분 뒤야. 겉옷 챙겨.'] },
+    {
+      couple: [
+        'The water’s freezing. I’m going in. You?',
+        '물 얼음장이야. 나 먼저 들어간다. 너는?',
+      ],
+    },
+    {
+      couple: [
+        'That bugged me. Okay, said it. Lunch?',
+        '나 아까 그거 서운했어. 됐다, 말했다. 점심 먹을래?',
+      ],
+    },
   ],
   Taurus: [
     {
@@ -37,6 +49,15 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
       couple: ['I’m cooking. You only have to sit.', '내가 요리할게. 넌 앉아만 있어.'],
       friends: ['Leftovers for two. Want half?', '둘이 먹을 만큼 남았어. 반 줄까?'],
     },
+    {
+      couple: [
+        'The good chair is yours. I’ve been guarding it.',
+        '편한 의자는 네 거야. 내가 지키고 있어.',
+      ],
+    },
+    {
+      couple: ['No rush tonight. I ordered dessert, too.', '오늘은 천천히 먹자. 디저트도 시켰어.'],
+    },
   ],
   Gemini: [
     {
@@ -50,6 +71,15 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
       ],
     },
     { couple: ['Guess who I just ran into.', '방금 누구 만났게?'] },
+    {
+      couple: ['Serious question. Is cereal a soup?', '진지하게 물어볼게. 시리얼은 국이야?'],
+    },
+    {
+      couple: [
+        'Look left. The man with the hat. Keep a straight face.',
+        '왼쪽 봐. 모자 쓴 사람. 웃음 참아.',
+      ],
+    },
   ],
   Cancer: [
     {
@@ -65,6 +95,18 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
       ],
       friends: ['Your mug is still here. Come by.', '네 컵 아직 여기 있어. 들러.'],
       young: ['Your drawing is still on the fridge.', '네 그림 아직 냉장고에 붙어 있어.'],
+    },
+    {
+      couple: [
+        'I tried your grandma’s recipe. Come taste it.',
+        '너희 할머니 요리 따라 해 봤어. 와서 먹어 봐.',
+      ],
+    },
+    {
+      couple: [
+        'Found the ticket from our first movie. I’m keeping it.',
+        '우리 처음 본 영화 표 찾았어. 계속 갖고 있을 거야.',
+      ],
     },
   ],
   Leo: [
@@ -82,6 +124,15 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
         '그거 다 네 덕분이야. 다들한테도 그렇게 말했어.',
       ],
     },
+    {
+      couple: ['New background on my phone. Guess who.', '나 휴대폰 배경 바꿨어. 누군지 맞혀 봐.'],
+    },
+    {
+      couple: [
+        'I’m in the front row. I’ll be the loud one.',
+        '나 맨 앞줄이야. 제일 크게 소리칠게.',
+      ],
+    },
   ],
   Virgo: [
     {
@@ -93,6 +144,8 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
         '설명서는 내가 읽었어. 넌 안 읽어도 돼.',
       ],
     },
+    { couple: ['You fixed the drawer. I noticed.', '서랍 고쳐 놨더라. 나 바로 알아봤어.'] },
+    { couple: ['No onions, extra pickles. I remembered.', '양파 빼고 피클 많이. 기억했지?'] },
   ],
   Libra: [
     {
@@ -106,6 +159,13 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
       ],
     },
     { couple: ['Two options. You’ll like both.', '두 개 골라 놨어. 둘 다 좋아할걸.'] },
+    { couple: ['You first. How was it?', '너부터 말해. 어땠어?'] },
+    {
+      couple: [
+        'The table’s set. It’s only Tuesday, I know.',
+        '상 다 차려 놨어. 그냥 화요일인 거 알아.',
+      ],
+    },
   ],
   Scorpio: [
     {
@@ -116,6 +176,14 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
     {
       couple: ['Ask me the question. I’ll answer it.', '그 질문 해 봐. 대답할게.'],
       young: ['I looked it up. You were right.', '내가 찾아봤어. 네 말이 맞더라.'],
+    },
+    {
+      couple: ['Nobody knows. Nobody will.', '아무도 몰라. 앞으로도 모를 거야.'],
+      young: ['I saved your seat. It’s the one next to mine.', '네 자리 맡아 놨어. 내 옆자리야.'],
+    },
+    {
+      couple: ['My phone’s off. I’m all yours.', '휴대폰 껐어. 이제 너만 볼게.'],
+      friends: ['My phone’s off. Start from the beginning.', '휴대폰 껐어. 처음부터 말해 봐.'],
     },
   ],
   Sagittarius: [
@@ -137,6 +205,11 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
         '아무도 모르는 게임을 찾았어. 해 볼래?',
       ],
     },
+    { couple: ['My bag’s packed. Where’s yours?', '나 가방 다 쌌어. 네 건?'] },
+    {
+      couple: ['We’re lost. This is the good part.', '우리 길 잃었어. 이제부터 재밌는 거야.'],
+      friends: ['Next time we take the wrong bus on purpose.', '다음엔 일부러 버스 잘못 타 보자.'],
+    },
   ],
   Capricorn: [
     {
@@ -155,6 +228,8 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
         '내가 적어 놨어. 넌 신경 안 써도 돼.',
       ],
     },
+    { couple: ['I’m early. Got us the table by the window.', '나 먼저 왔어. 창가 자리 잡았어.'] },
+    { couple: ['One piece left. I saved it for you.', '한 조각 남았어. 네가 끼우라고 남겨 놨어.'] },
   ],
   Aquarius: [
     {
@@ -167,6 +242,18 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
       couple: [
         'This is either genius or terrible. You decide.',
         '이거 천재적이거나 최악이거나 둘 중 하나야. 네가 정해.',
+      ],
+    },
+    {
+      couple: [
+        'They say nobody does it like that. Let’s do it like that.',
+        '남들은 그렇게 안 한대. 그럼 우리가 그렇게 하자.',
+      ],
+    },
+    {
+      couple: [
+        'Do penguins have knees? I need to know.',
+        '펭귄도 무릎이 있을까? 나 이거 꼭 알아야 돼.',
       ],
     },
   ],
@@ -184,6 +271,13 @@ export const NOTES: Readonly<Record<Sign, readonly [Note, Note]>> = {
         '우리한테 배가 있는 꿈을 꿨어. 이따 얘기해 줄게.',
       ],
       friends: ['I dreamed you had a boat. Call me.', '너한테 배가 있는 꿈을 꿨어. 전화해.'],
+    },
+    { couple: ['Stop what you’re doing. Look at the moon.', '하던 거 멈추고 달 좀 봐.'] },
+    {
+      couple: [
+        'I cried at a dog food commercial. Don’t laugh.',
+        '나 개 사료 광고 보고 울었어. 웃지 마.',
+      ],
     },
   ],
 }

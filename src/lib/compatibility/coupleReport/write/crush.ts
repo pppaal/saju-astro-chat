@@ -178,12 +178,13 @@ function writeMisread(couple: Couple): CoupleReport['misread'] {
   if (!turn) return null
   const [mine, theirs] = couple.people.map((person) => bi(SIGN_NAME[person.sky.Mars.sign]))
   const names = hold(couple, { N: OTHER })
+  const why = mine.en === theirs.en ? CRUSH.whyMisreadSame : CRUSH.whyMisread
   return {
     title: bi(CRUSH.misreadTitle),
     line: {
       id: `crush.misread.${turn.row}`,
       text: fill(CRUSH.misread, { ...names, s: turn.says, h: turn.hears }),
-      why: reason(CRUSH.whyMisread, { ...names, S: mine, T: theirs }, 'sky', {
+      why: reason(why, { ...names, S: mine, T: theirs }, 'sky', {
         how: HOW.argument,
         ours: true,
       }),

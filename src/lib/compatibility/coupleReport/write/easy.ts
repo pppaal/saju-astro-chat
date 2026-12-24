@@ -14,12 +14,13 @@ import {
   HOW_EASY,
   PLANET_JOB,
   PLANET_TOPIC,
+  SIGN_LIKE,
   WHY_EASY,
   WHY_WORK,
   WORK_BY_START,
   WORK_TITLE,
   type EasyScene,
-  type TwoScenes,
+  type Scenes,
   type WorkByStart,
 } from '../text/easy'
 import { bi, fill, fillPart, joined, withArticle, type Holes, type Row } from '../text/fill'
@@ -50,18 +51,20 @@ export interface ShortAnswer {
   front: Before['front']
   /** Who wants to be asked: no later part may say that this one likes to be left alone. */
   hopes: Who[]
+  /** What it already joked about. */
+  topics: string[]
 }
 
 type Seats = Record<string, Who>
 interface Half {
   id: string
   title: Row
-  scenes: TwoScenes
+  scenes: Scenes
   seats: Seats
   why: Bi
   how: Bi
   from: Why['from']
-  /** Which of the two versions comes first. */
+  /** Which of the versions comes first. */
   turn: number
 }
 
@@ -70,9 +73,9 @@ const LETTER: Readonly<Record<SkyElement, string>> = { fire: 'F', earth: 'E', ai
 export function writeInShort(couple: Couple, before: Before): ShortAnswer {
   const { easy: gift, work: effort } = mixesOf(couple, before.opening)
   const easy = gift
-    ? byPlanet(couple, gift, 'easy', true)
+    ? byPlanet(couple, gift, 'easy')
     : byDays(couple, before.opening.from === 'decides')
-  const work = effort ? byPlanet(couple, effort, 'work', gift !== null) : byStart(couple, before)
+  const work = effort ? byPlanet(couple, effort, 'work') : byStart(couple, before)
   const [first, second] = pickTwo(couple, easy, work, before)
   const halves = [easy, ...(work ? [work] : [])]
   const ruled = [gift, effort].some((mix) => mix !== null)
@@ -91,6 +94,7 @@ export function writeInShort(couple: Couple, before: Before): ShortAnswer {
     actors: [first, second].flatMap((half) => half?.actors ?? []),
     front: effort || !work ? before.front : (work.seats.G ?? 'even'),
     hopes: [first, second].flatMap((half) => half?.hopes ?? []),
+    topics: [first, second].flatMap((half) => half?.topics ?? []),
   }
 }
 
@@ -125,6 +129,7 @@ function fitting(couple: Couple, scene: EasyScene, seats: Seats, before: Before)
  */
 function agree(one: EasyScene, seats: Seats, other: EasyScene, others: Seats): boolean {
   if (one.unsaid && other.unsaid && one.unsaid !== other.unsaid) return false
+  if (one.about && one.about === other.about) return false
   const looks = (one.looks ?? []).map((hole) => seats[hole])
   return !other.careless || !looks.includes(others[other.careless])
 }
@@ -134,16 +139,17 @@ interface Picked {
   looks: Who[]
   actors: Who[]
   hopes: Who[]
+  topics: string[]
 }
 
 /** The two scenes together: the first pair of versions that fits the report and each other. */
 function pickTwo(couple: Couple, easy: Half, work: Half | null, before: Before): Picked[] {
-  const orderOf = (turn: number) => [turn % 2, 1 - (turn % 2)]
+  const orderOf = ({ scenes, turn }: Half) => scenes.map((_, step) => (turn + step) % scenes.length)
   const good = (half: Half, index: number) =>
     fitting(couple, half.scenes[index], half.seats, before)
-  const mine = orderOf(easy.turn)
+  const mine = orderOf(easy)
   if (!work) return [picked(couple, easy, mine.find((i) => good(easy, i)) ?? mine[0])]
-  const pairs = mine.flatMap((i) => orderOf(work.turn).map((j) => [i, j]))
+  const pairs = mine.flatMap((i) => orderOf(work).map((j) => [i, j]))
   const [i, j] =
     pairs.find(
       ([i, j]) =>
@@ -155,7 +161,7 @@ function pickTwo(couple: Couple, easy: Half, work: Half | null, before: Before):
 }
 
 function picked(couple: Couple, { id, title, scenes, seats }: Half, index: number): Picked {
-  const { looks = [], ahead, hopes, ...scene } = scenes[index]
+  const { looks = [], ahead, hopes, about, ...scene } = scenes[index]
   return {
     line: {
       id: `${id}.${index}`,
@@ -165,22 +171,24 @@ function picked(couple: Couple, { id, title, scenes, seats }: Half, index: numbe
     looks: looks.map((hole) => seats[hole]),
     actors: ahead ? [seats[ahead]] : [],
     hopes: hopes ? [seats[hopes]] : [],
+    topics: about ? [about] : [],
   }
 }
 
 /* --------------------------------------------------------- by planets -- */
 
-function byPlanet(couple: Couple, mix: Mix, half: 'easy' | 'work', afterPlanet: boolean): Half {
-  const { planet, kind, pairing, elements } = mix
+function byPlanet(couple: Couple, mix: Mix, half: 'easy' | 'work'): Half {
+  const { planet, pairing, elements } = mix
   const alike = elements[0] === elements[1]
   const seats: Seats = alike
     ? { A: 0, B: 1 }
     : { [LETTER[elements[0]]]: 0, [LETTER[elements[1]]]: 1 }
-  const job = { J: bi(PLANET_JOB[planet]), K: bi(PLANET_JOB[planet]) }
+  const job = bi(PLANET_JOB[planet])
+  const [m, o] = elements.map((element) => withArticle(bi(SIGN_LIKE[planet][element][half])))
   const why =
     half === 'work'
-      ? fill(WHY_WORK[afterPlanet ? 'afterPlanet' : 'afterDays'], job)
-      : fill(WHY_EASY[kind as keyof typeof WHY_EASY], job)
+      ? fill(WHY_WORK.planet, { ...hold(couple, { A: 0, B: 1 }), K: job, m, o })
+      : fill(alike ? WHY_EASY.alike : WHY_EASY.friendly, { J: job, m, o })
   return {
     id: `short.${half}.${planet}.${pairing}`,
     title: (half === 'easy' ? EASY_TITLE : WORK_TITLE)[planet],

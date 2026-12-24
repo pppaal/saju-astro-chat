@@ -73,14 +73,14 @@ export const EXAMPLE: {
   },
   inShort: {
     easy: {
-      id: 'short.easy.Mars.earth+water.0',
+      id: 'short.easy.Mars.earth+water.2',
       title: {
         en: 'Easy: making up',
         ko: '쉬운 것: 화해',
       },
       text: {
-        en: 'Sam is still sitting there. Paula comes back with two ice creams.',
-        ko: '샘 님은 아직 그 자리에 앉아 있어요. 폴라 님이 아이스크림 두 개를 들고 돌아와요.',
+        en: 'Sam just fixes the thing you argued about. Paula holds the flashlight.',
+        ko: '샘 님은 다툰 원인을 그냥 고쳐 버려요. 폴라 님은 옆에서 손전등을 들고 있고요.',
       },
     },
     work: {
@@ -96,22 +96,22 @@ export const EXAMPLE: {
     },
     why: {
       text: {
-        en: 'Why: the planet of temper was in two signs that get along. The planet of messages wasn’t.',
-        ko: '근거: 욱하는 마음의 별은 서로 잘 맞는 두 별자리에 있었어요. 연락의 별은 아니었고요.',
+        en: 'Why: the planet of temper was in a tender and a calm sign, which get along. Paula’s planet of messages was in an eager sign, Sam’s in a matter-of-fact one.',
+        ko: '근거: 욱하는 마음의 별은 마음이 여린 별자리와 차분한 별자리에 있었고, 둘은 서로 잘 맞아요. 연락의 별은 폴라 님 쪽이 말이 급한 별자리, 샘 님 쪽이 할 말만 하는 별자리에 있었어요.',
       },
       from: 'sky',
       ours: false,
       how: {
-        en: 'Temper (Mars): Scorpio, a water sign, for Paula, and Taurus, an earth sign, for Sam. Messages (Mercury): Sagittarius, a fire sign, for Paula, and Virgo, an earth sign, for Sam. Which kinds of signs get along is an old rule. The scenes are ours.',
-        ko: '욱하는 마음(화성): 폴라 님은 물의 별자리 전갈자리, 샘 님은 흙의 별자리 황소자리. 연락(수성): 폴라 님은 불의 별자리 사수자리, 샘 님은 흙의 별자리 처녀자리. 어떤 별자리끼리 잘 맞는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+        en: 'Temper (Mars): Scorpio, a water sign, for Paula, and Taurus, an earth sign, for Sam. Messages (Mercury): Sagittarius, a fire sign, for Paula, and Virgo, an earth sign, for Sam. What each kind of sign is like, and which kinds get along, are old rules. The scenes are ours.',
+        ko: '욱하는 마음(화성): 폴라 님은 물의 별자리 전갈자리, 샘 님은 흙의 별자리 황소자리. 연락(수성): 폴라 님은 불의 별자리 사수자리, 샘 님은 흙의 별자리 처녀자리. 별자리 종류마다 어떤지, 어떤 종류끼리 잘 맞는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
       },
     },
   },
   turn: {
     speaker: 1,
     says: {
-      en: 'The answer is still no.',
-      ko: '안 된다니까.',
+      en: 'I’m not changing my mind.',
+      ko: '난 생각 안 바꿔.',
     },
     hears: {
       en: 'Your feelings don’t change it.',

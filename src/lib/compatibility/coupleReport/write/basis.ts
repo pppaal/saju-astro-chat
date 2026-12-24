@@ -30,8 +30,9 @@ function writeLeftOut(couple: Couple): LeftOut[] {
     if (!crush) {
       if (!sky.Mercury.signSure) rows.push(LEFT_OUT.mercury)
       if (!sky.Mars.signSure) rows.push(LEFT_OUT.mars)
-      if (!sky.Venus.signSure) {
-        rows.push(couple.form === 'couple' ? LEFT_OUT.venusCouple : LEFT_OUT.venus)
+      /** The card of a couple says it itself, right where the scene would stand. */
+      if (!sky.Venus.signSure && (couple.form !== 'couple' || couple.under18)) {
+        rows.push(LEFT_OUT.venus)
       }
     }
     const missing = timeKnown ? 'city' : 'time'

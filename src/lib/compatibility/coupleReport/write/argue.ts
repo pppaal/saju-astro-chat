@@ -26,13 +26,14 @@ export function turnOfArgument(
   if (!mine.signSure || !theirs.signSure) return null
   const temper = TEMPER[mine.sign]
   const heardAs = elementOfSign(theirs.sign)
-  let said = couple.turn % 3
+  const ways = temper.says.length
+  let said = couple.turn % ways
   let heard = 0
   if (couple.form !== 'crush') {
     const [first, second] = couple.people
     const again = mine.sign === theirs.sign && speaker === 1
-    said = turnOfPerson(couple.people[speaker], 3)
-    if (again && said === turnOfPerson(first, 3)) said = (said + 1) % 3
+    said = turnOfPerson(couple.people[speaker], ways)
+    if (again && said === turnOfPerson(first, ways)) said = (said + 1) % ways
     heard = turnOfPerson(couple.people[listener], 3)
     if (again && heard === turnOfPerson(second, 3)) heard = (heard + 1) % 3
   }
@@ -58,14 +59,17 @@ export interface ShownSoFar {
   quiet: readonly Who[]
   /** Everything in quotation marks may stand there only once. */
   quotes: string
+  /** A joke "in short" is the only one. */
+  topics: readonly string[]
 }
 
 /** True when this beginning can stand next to everything else the report says. */
 function fits(couple: Couple, who: Who, beginning: Beginning, shown: ShownSoFar): boolean {
-  const { ahead, careless, when } = beginning
+  const { ahead, careless, about, when } = beginning
   const other = otherOf(who)
   if (careless && (looksOut(couple, other) || shown.looks.includes(other))) return false
   if (careless && shown.quiet.includes(who)) return false
+  if (about && shown.topics.includes(about)) return false
   const said = quotesIn(shown.quotes)
   if (quotesIn(when[0]).some((quote) => said.includes(quote))) return false
   if (!ahead) return true
@@ -133,7 +137,12 @@ export function writeArgument(couple: Couple, shown: ShownSoFar): Argument | nul
   const signs = [couple.people[0].sky.Mars.sign, couple.people[1].sky.Mars.sign] as const
   const quotes = `${shown.quotes} “${turns[0].says.en}” “${turns[1].says.en}”`
   const first = beginningOf(couple, 0, { ...shown, quotes }, null)
-  const second = beginningOf(couple, 1, { ...shown, quotes }, first[0])
+  const second = beginningOf(
+    couple,
+    1,
+    { ...shown, quotes, topics: [...shown.topics, ...(first[0].about ? [first[0].about] : [])] },
+    first[0]
+  )
   const endFor = (listener: Who, [{ ends }]: readonly [Beginning, number]): ArgumentEnd => {
     const end = ends[turnOfPerson(couple.people[listener], ends.length)]
     return { listener, say: bi(versionFor(couple.voice, end)) }

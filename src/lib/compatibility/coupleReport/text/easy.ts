@@ -1,9 +1,10 @@
 /**
  * "You two, in short": what is easy and what takes work. {F} is the one with the fire sign, {E}
- * earth, {A} air, {W} water. Two wordings each, so that two pairs of friends seldom read the same.
+ * earth, {A} air, {W} water. Several wordings each, so that two pairs of friends seldom read the same.
  */
 import type { Everyday, Pairing } from '../facts/easy'
 import type { LetterTie } from '../facts/letterTies'
+import type { SkyElement } from '../facts/sky'
 import type { Row } from './fill'
 
 /** One small scene, and what it shows, so that no other part says the opposite. */
@@ -20,9 +21,11 @@ export interface EasyScene {
   unsaid?: 'understood' | 'guessing'
   /** Hole of the one who wants to be asked. */
   hopes?: string
+  /** Somebody jokes or laughs here. One joke a report is enough. */
+  about?: 'joke'
 }
-/** The second one says nothing about who is quicker or who notices, unless the first one doesn't. */
-export type TwoScenes = readonly [EasyScene, EasyScene]
+/** At least one of them says neither who is quicker nor who notices, so that one always fits. */
+export type Scenes = readonly EasyScene[]
 
 export const EASY_TITLE: Readonly<Record<Everyday, Row>> = {
   Mercury: ['Easy: talking', '쉬운 것: 대화'],
@@ -35,7 +38,7 @@ export const WORK_TITLE: Readonly<Record<Everyday, Row>> = {
   Mars: ['Takes work: arguing', '노력이 필요한 것: 다툼'],
 }
 
-export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, TwoScenes>>>> = {
+export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Scenes>>>> = {
   Mercury: {
     'fire+fire': [
       {
@@ -48,6 +51,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           'You both talk at once, and you both hear all of it.',
           '둘이 동시에 말하는데, 둘 다 다 알아들어요.',
+        ],
+      },
+      {
+        any: [
+          'One of you starts the sentence, and you both finish it, louder.',
+          '한 사람이 말을 시작하면 둘이 같이 끝내요. 더 크게요.',
         ],
       },
     ],
@@ -64,6 +73,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '“일곱 시, 거기서?” “응.” 통화는 이게 다였어요.',
         ],
       },
+      {
+        any: [
+          'Your whole shopping list is one text, four words long.',
+          '두 분의 장보기 목록은 문자 한 통, 네 단어예요.',
+        ],
+      },
     ],
     'air+air': [
       {
@@ -76,6 +91,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           'You finish one topic, and three new ones are already open.',
           '얘기 하나가 끝나면 벌써 새 얘기 세 개가 시작돼 있어요.',
+        ],
+      },
+      {
+        any: [
+          'The movie is over. You two are still talking about the first scene.',
+          '영화는 끝났는데 둘이 아직 첫 장면 얘기를 하고 있어요.',
         ],
       },
     ],
@@ -96,6 +117,14 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         looks: ['A', 'B'],
         unsaid: 'understood',
       },
+      {
+        any: [
+          'One of you types three dots. The other one calls.',
+          '한 사람이 말줄임표만 보내도, 다른 사람이 전화를 걸어요.',
+        ],
+        looks: ['A', 'B'],
+        unsaid: 'understood',
+      },
     ],
     'fire+air': [
       {
@@ -109,6 +138,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           '{F} says something crazy. {A} says, “Wait, that could work.”',
           '{F}이 엉뚱한 소리를 해요. {A}은 “잠깐, 그거 되겠는데?” 해요.',
+        ],
+      },
+      {
+        any: [
+          '{F} starts, {A} adds, and ten minutes later it’s a whole plan.',
+          '{F}이 말을 꺼내고 {A}이 덧붙이면, 십 분 뒤에는 계획이 다 서 있어요.',
         ],
       },
     ],
@@ -129,6 +164,13 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         looks: ['W'],
         unsaid: 'understood',
       },
+      {
+        any: [
+          '{W} tells it from the very beginning. {E} listens to the end.',
+          '{W}은 맨 처음부터 다 얘기해요. {E}은 끝까지 들어요.',
+        ],
+        looks: ['E'],
+      },
     ],
     'fire+earth': [
       {
@@ -142,6 +184,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           '{F} says, “It’ll be great.” {E} asks, “When exactly?”',
           '{F}은 “진짜 재밌을 거야” 해요. {E}은 “정확히 몇 시?” 하고 물어요.',
+        ],
+      },
+      {
+        any: [
+          '{F} is on to dessert. {E} is still answering the question from the soup.',
+          '{F}은 벌써 후식 얘기예요. {E}은 아직 국 먹을 때 나온 질문에 답하는 중이고요.',
         ],
       },
     ],
@@ -158,6 +206,13 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '{F}은 “그냥 말로 해” 해요. {W}은 “방금 했는데” 해요.',
         ],
       },
+      {
+        any: [
+          '{F} asks, “What’s wrong?” while walking. {W} needed a chair for that.',
+          '{F}은 걸으면서 “왜 그래?” 하고 물어요. {W}은 앉아서 할 얘기였고요.',
+        ],
+        looks: ['F'],
+      },
     ],
     'earth+air': [
       {
@@ -170,6 +225,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           '{A} has changed the subject twice. {E} still wants an answer to the first question.',
           '{A}은 그새 화제를 두 번 바꿨어요. {E}은 아직 첫 질문의 답을 듣고 싶어요.',
+        ],
+      },
+      {
+        any: [
+          '{A} says, “We’ll see.” {E} has already written down Thursday.',
+          '{A}은 “봐서” 해요. {E}은 벌써 목요일이라고 적었고요.',
         ],
       },
     ],
@@ -192,6 +253,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         unsaid: 'guessing',
         hopes: 'W',
       },
+      {
+        any: [
+          '{A} said one thing. {W} heard three.',
+          '{A}은 한 마디를 했어요. {W}은 세 마디를 들었고요.',
+        ],
+      },
     ],
   },
   Venus: {
@@ -212,6 +279,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '한 사람이 뭔가 해내면, 다른 사람이 제일 크게 박수를 쳐요.',
         ],
       },
+      {
+        any: [
+          'You both plan the birthday for weeks, and neither of you can keep it secret.',
+          '둘 다 몇 주 전부터 생일을 준비하는데, 둘 다 비밀을 못 지켜요.',
+        ],
+      },
     ],
     'earth+earth': [
       {
@@ -230,6 +303,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '거창한 말은 없어요. 쓰레기가 벌써 버려져 있을 뿐이에요.',
         ],
       },
+      {
+        any: [
+          'The phone is charged and the coat is dry. You both know who did that.',
+          '휴대폰은 충전돼 있고 외투는 말라 있어요. 누가 그랬는지 둘 다 알아요.',
+        ],
+      },
     ],
     'air+air': [
       {
@@ -242,6 +321,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           'One of you reads something funny, and the other one hears it within a minute.',
           '한 사람이 웃긴 걸 읽으면, 일 분 안에 다른 사람도 듣게 돼요.',
+        ],
+      },
+      {
+        any: [
+          'You two have your own word for everything. Nobody else knows them.',
+          '둘만 쓰는 말이 잔뜩 있어요. 남들은 하나도 못 알아듣고요.',
         ],
       },
     ],
@@ -264,6 +349,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '영화의 같은 장면에서 둘 다 울어요. 그 얘기는 아무도 안 꺼내고요.',
         ],
       },
+      {
+        any: [
+          'You both still know what the other one wore on the first day.',
+          '처음 만난 날 상대가 뭘 입었는지 둘 다 아직 알아요.',
+        ],
+      },
     ],
     'fire+air': [
       {
@@ -277,6 +368,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           '{F} says it out loud. {A} fills both sides of the birthday card.',
           '{F}은 소리 내서 말해요. {A}은 생일 카드 양면을 꽉 채워요.',
+        ],
+      },
+      {
+        any: [
+          '{F} runs over to say hello. {A} has been saving up a story since lunch.',
+          '{F}은 반갑다고 달려와요. {A}은 점심때부터 얘기를 모아 놨고요.',
         ],
       },
     ],
@@ -295,6 +392,13 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         ],
         looks: ['W'],
       },
+      {
+        any: [
+          '{W} had a bad day. {E} says little and does the dishes.',
+          '{W}이 힘든 하루를 보냈어요. {E}은 별말 없이 설거지를 해 놔요.',
+        ],
+        looks: ['E'],
+      },
     ],
     'fire+earth': [
       {
@@ -309,6 +413,13 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '{F}은 편지를 받고 싶어요. {E}은 브레이크를 점검받아 놨어요.',
         ],
       },
+      {
+        any: [
+          '{F} asks, “Do you like it?” {E} says, “It’s useful.”',
+          '{F}이 “마음에 들어?” 하고 물어요. {E}은 “쓸모 있네” 해요.',
+        ],
+        looks: ['F'],
+      },
     ],
     'fire+water': [
       {
@@ -321,6 +432,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           '{F} throws a surprise party. {W} would have liked dinner for two.',
           '{F}은 깜짝 파티를 열어요. {W}은 둘이서 저녁을 먹고 싶었어요.',
+        ],
+      },
+      {
+        any: [
+          '{F} posts the photo. {W} wanted to keep it for the two of you.',
+          '{F}은 그 사진을 올려요. {W}은 둘만 갖고 싶었고요.',
         ],
       },
     ],
@@ -341,6 +458,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '{A}은 남들에게 {E} 자랑을 해요. {E}은 그걸 이웃에게 전해 들어요.',
         ],
       },
+      {
+        any: [
+          '{E} fixed the bike and said nothing. {A} was waiting for the words.',
+          '{E}은 말없이 자전거를 고쳐 놨어요. {A}은 그 말을 기다렸고요.',
+        ],
+      },
     ],
     'air+water': [
       {
@@ -353,6 +476,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           '{W} wants to hear, “I missed you.” {A} says, “Guess what happened today.”',
           '{W}은 “보고 싶었어”가 듣고 싶어요. {A}은 “오늘 무슨 일 있었는지 알아?”부터 해요.',
+        ],
+      },
+      {
+        any: [
+          '{A} picked a funny card. {W} was hoping for the serious line.',
+          '{A}은 웃긴 카드를 골랐어요. {W}은 진지한 한 줄을 기다렸고요.',
         ],
       },
     ],
@@ -371,6 +500,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '둘 다 “됐어” 하고 소리치고는 피자를 나눠 먹어요.',
         ],
       },
+      {
+        any: [
+          'One door slams. Two minutes later somebody yells, “Want fries?”',
+          '문이 쾅 닫혀요. 이 분 뒤에 누가 “감자튀김 먹을래?” 하고 소리쳐요.',
+        ],
+      },
     ],
     'earth+earth': [
       {
@@ -385,9 +520,16 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '“아직 화났어?” “조금.” “토스트 먹을래?” “응.”',
         ],
       },
+      {
+        any: [
+          'You both sleep on it, and by breakfast it’s a small thing.',
+          '둘 다 하룻밤 자고 나면, 아침에는 작은 일이 돼 있어요.',
+        ],
+      },
     ],
     'air+air': [
       {
+        about: 'joke',
         any: [
           'Halfway through somebody makes a joke, and that’s the end of it.',
           '중간에 누가 농담을 하면, 그걸로 끝이에요.',
@@ -397,6 +539,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           '“What was this about?” Neither of you knows anymore, so it’s over.',
           '“근데 우리 왜 싸웠지?” 둘 다 기억이 안 나서, 그걸로 끝이에요.',
+        ],
+      },
+      {
+        any: [
+          'You argue both sides, and halfway through you switch.',
+          '둘이 편을 갈라 다투다가, 중간에 편을 바꿔요.',
         ],
       },
     ],
@@ -410,18 +558,32 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '오 분이면 둘 다 마음이 불편해져요. 그러면 한 사람이 간식을 들고 와요.',
         ],
       },
+      {
+        any: [
+          'Nobody says sorry out loud. One of you peels the other one an orange.',
+          '미안하다는 말은 없어요. 한 사람이 사과를 깎아서 건넬 뿐이에요.',
+        ],
+      },
     ],
     'fire+air': [
       {
+        about: 'joke',
         any: [
           '{F} gets loud, {A} gets funny. By dinner it’s over.',
           '{F}은 목소리가 커지고, {A}은 농담을 해요. 저녁이면 끝나 있어요.',
         ],
       },
       {
+        about: 'joke',
         any: [
           '{F} is still complaining when {A} starts to laugh. Then you both do.',
           '{F}은 아직 투덜대는데 {A}이 웃기 시작해요. 그러면 둘 다 웃어요.',
+        ],
+      },
+      {
+        any: [
+          '{F} says too much. {A} says, “I’ll pretend I didn’t hear that.”',
+          '{F}이 말을 너무 세게 해요. {A}은 “못 들은 걸로 할게” 해요.',
         ],
       },
     ],
@@ -436,6 +598,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           '{W} says sorry first. {E} has already put the kettle on.',
           '{W}이 먼저 미안하다고 해요. {E}은 벌써 찻물을 올려놨고요.',
+        ],
+      },
+      {
+        any: [
+          '{E} just fixes the thing you argued about. {W} holds the flashlight.',
+          '{E}은 다툰 원인을 그냥 고쳐 버려요. {W}은 옆에서 손전등을 들고 있고요.',
         ],
       },
     ],
@@ -453,6 +621,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '{F}은 더 크게 말해요. {E}은 똑같은 말을 똑같이 한 번 더 해요.',
         ],
       },
+      {
+        any: [
+          '{F} said sorry and wants lunch. {E} isn’t done being mad.',
+          '{F}은 사과했으니 점심을 먹자고 해요. {E}은 아직 화가 덜 풀렸고요.',
+        ],
+      },
     ],
     'fire+water': [
       {
@@ -465,6 +639,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         any: [
           '{F} asks what’s for dinner. {W} is still in the argument.',
           '{F}은 저녁 뭐 먹냐고 물어요. {W}은 아직 다투는 중이에요.',
+        ],
+      },
+      {
+        any: [
+          '{F} meant it for one minute. {W} still remembers it in March.',
+          '{F}은 딱 일 분만 그런 마음이었어요. {W}은 삼월에도 그 말을 기억하고요.',
         ],
       },
     ],
@@ -481,6 +661,12 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
           '{A}은 오 분마다 새 이유를 대요. {E}의 이유는 처음부터 하나예요.',
         ],
       },
+      {
+        any: [
+          '{A} would like to discuss it. {E} would like to eat.',
+          '{A}은 토론을 하고 싶어요. {E}은 밥을 먹고 싶고요.',
+        ],
+      },
     ],
     'air+water': [
       {
@@ -490,10 +676,18 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
         ],
       },
       {
+        about: 'joke',
         any: [
           '{A} makes a joke too early. {W} isn’t laughing yet.',
           '{A}은 너무 일찍 농담을 해요. {W}은 아직 웃을 때가 아니에요.',
         ],
+      },
+      {
+        any: [
+          '{A} asks, “Are we good?” {W} says yes, from the other room.',
+          '{A}이 “우리 괜찮은 거지?” 하고 물어요. {W}은 옆방에서 그렇다고 해요.',
+        ],
+        looks: ['A'],
       },
     ],
   },
@@ -503,7 +697,7 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Two
 
 export interface EasyByDays {
   title: Row
-  scenes: TwoScenes
+  scenes: Scenes
   /** First half of the reason. */
   why: Row
 }
@@ -526,6 +720,12 @@ export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
         ],
         looks: ['G'],
       },
+      {
+        any: [
+          '{G} holds the umbrella. {R} is the dry one.',
+          '우산은 {G}이 들어요. 안 젖는 건 {R}이고요.',
+        ],
+      },
     ],
     why: [
       'Why: in saju {G}’s birth day feeds {R}’s.',
@@ -545,6 +745,12 @@ export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
         any: [
           'The list on the fridge gets shorter when you’re both around.',
           '둘이 같이 있으면 할 일 목록이 줄어들어요.',
+        ],
+      },
+      {
+        any: [
+          '{G} says, “One more box,” and {R} carries it down.',
+          '{G}이 “상자 하나만 더” 하면, {R}이 그걸 들고 내려가요.',
         ],
       },
     ],
@@ -568,6 +774,12 @@ export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
           '네 시간을 같이 차를 탔는데, 아무도 라디오를 안 켰어요.',
         ],
       },
+      {
+        any: [
+          'You meet for half an hour. They’re stacking the chairs when you go.',
+          '삼십 분만 보기로 했는데, 나올 때는 가게가 의자를 올리고 있어요.',
+        ],
+      },
     ],
     why: [
       'Why: in saju your birth days are one of the five classic matches.',
@@ -587,6 +799,12 @@ export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
         any: [
           'At a restaurant you two only need to open one menu.',
           '식당에 가면 메뉴판은 하나만 펼쳐도 돼요.',
+        ],
+      },
+      {
+        any: [
+          'You both brought the same present. It’s not the first time.',
+          '둘이 똑같은 선물을 사 왔어요. 처음도 아니에요.',
         ],
       },
     ],
@@ -610,9 +828,15 @@ export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
           '둘 다 여행을 가고 싶어요. {L}은 한 달, {M}은 주말을 생각해요.',
         ],
       },
+      {
+        any: [
+          'You both want a dog. {L} means a huge one, {M} means a tiny one.',
+          '둘 다 강아지를 키우고 싶어요. {L}은 아주 큰 개, {M}은 아주 작은 개요.',
+        ],
+      },
     ],
     why: [
-      'Why: in saju {L}’s birth day is the big one and {M}’s the small one of the same kind.',
+      'Why: in saju your birth days are one kind, {L}’s big and {M}’s small.',
       '근거: 사주에서 두 분은 같은 종류의 날에 태어났는데, {L} 쪽이 크고 {M} 쪽이 작아요.',
     ],
   },
@@ -628,6 +852,12 @@ export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
           '샌드위치를 어떻게 자를지로도 한 시간을 얘기할 수 있어요.',
         ],
       },
+      {
+        any: [
+          'You two have been debating the best pizza in town since spring.',
+          '동네에서 어느 피자집이 제일 맛있는지, 둘이 봄부터 얘기하고 있어요.',
+        ],
+      },
     ],
     why: [
       'Why: in saju your birth days push each other.',
@@ -640,7 +870,7 @@ export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
 export type WorkByStart = 'bothGo' | 'nobodyMoves' | 'nobodyAsks' | 'oneGoes'
 
 /** When no planet makes it hard: who goes first. {G} goes before {W}. */
-export const WORK_BY_START: Readonly<Record<WorkByStart, { title: Row; scenes: TwoScenes }>> = {
+export const WORK_BY_START: Readonly<Record<WorkByStart, { title: Row; scenes: Scenes }>> = {
   bothGo: {
     title: ['Takes work: waiting', '노력이 필요한 것: 기다리기'],
     scenes: [
@@ -651,6 +881,12 @@ export const WORK_BY_START: Readonly<Record<WorkByStart, { title: Row; scenes: T
         any: [
           'You both press the elevator button again. It doesn’t help.',
           '둘 다 엘리베이터 버튼을 한 번 더 눌러요. 그런다고 빨리 오진 않아요.',
+        ],
+      },
+      {
+        any: [
+          'The present is open before anybody finds the camera.',
+          '누가 카메라를 찾기도 전에 둘이 벌써 선물을 다 뜯었어요.',
         ],
       },
     ],
@@ -670,6 +906,12 @@ export const WORK_BY_START: Readonly<Record<WorkByStart, { title: Row; scenes: T
           '둘 다 점심때부터 이제 막 일어나려던 참이에요.',
         ],
       },
+      {
+        any: [
+          'The blanket is warm, and the remote is over there.',
+          '담요는 따뜻하고, 리모컨은 저기 있어요.',
+        ],
+      },
     ],
   },
   nobodyAsks: {
@@ -685,6 +927,12 @@ export const WORK_BY_START: Readonly<Record<WorkByStart, { title: Row; scenes: T
         any: [
           'The dance floor is still empty. You’re each waiting for the other one.',
           '춤추는 자리는 아직 비어 있어요. 서로 상대가 먼저 나가기를 기다려요.',
+        ],
+      },
+      {
+        any: [
+          'You both know the answer. Neither of you raises a hand.',
+          '둘 다 답을 알아요. 그런데 아무도 손을 안 들어요.',
         ],
       },
     ],
@@ -703,32 +951,72 @@ export const WORK_BY_START: Readonly<Record<WorkByStart, { title: Row; scenes: T
         ],
         ahead: 'G',
       },
+      {
+        any: [
+          '{G} is downstairs. {W} is still choosing a jacket.',
+          '{G}은 벌써 내려갔어요. {W}은 아직 겉옷을 고르는 중이고요.',
+        ],
+        ahead: 'G',
+      },
     ],
   },
 }
 
 /* --------------------------------------------------------- the reasons -- */
 
-/** "the planet of messages" */
+/** "the planet of messages", "Dana’s planet of messages" */
 export const PLANET_JOB: Readonly<Record<Everyday, Row>> = {
-  Mercury: ['the planet of messages', '연락의 별'],
-  Venus: ['the planet of affection', '애정의 별'],
-  Mars: ['the planet of temper', '욱하는 마음의 별'],
+  Mercury: ['planet of messages', '연락의 별'],
+  Venus: ['planet of affection', '애정의 별'],
+  Mars: ['planet of temper', '욱하는 마음의 별'],
 }
 
-/** First half of the reason. {J} is the planet of the easy part. */
+/**
+ * What a sign of this kind is like when it comes to this planet: "a chatty sign". So the reason says
+ * in everyday words why the scene fits, and the name of the sign waits one tap away. For temper the
+ * same kind of sign has a good side and a hard one.
+ */
+export const SIGN_LIKE: Readonly<
+  Record<Everyday, Readonly<Record<SkyElement, Readonly<Record<'easy' | 'work', Row>>>>>
+> = {
+  Mercury: {
+    fire: { easy: ['eager', '말이 급한'], work: ['eager', '말이 급한'] },
+    earth: {
+      easy: ['matter-of-fact', '할 말만 하는'],
+      work: ['matter-of-fact', '할 말만 하는'],
+    },
+    air: { easy: ['chatty', '말하기 좋아하는'], work: ['chatty', '말하기 좋아하는'] },
+    water: { easy: ['quiet', '말수가 적은'], work: ['quiet', '말수가 적은'] },
+  },
+  Venus: {
+    fire: { easy: ['outgoing', '크게 표현하는'], work: ['outgoing', '크게 표현하는'] },
+    earth: {
+      easy: ['practical', '행동으로 보여 주는'],
+      work: ['practical', '행동으로 보여 주는'],
+    },
+    air: { easy: ['talkative', '말로 표현하는'], work: ['talkative', '말로 표현하는'] },
+    water: { easy: ['tender', '마음이 여린'], work: ['tender', '마음이 여린'] },
+  },
+  Mars: {
+    fire: {
+      easy: ['quick', '금방 끓고 금방 식는'],
+      work: ['quick', '금방 끓고 금방 식는'],
+    },
+    earth: { easy: ['calm', '차분한'], work: ['stubborn', '고집 센'] },
+    air: { easy: ['playful', '장난기 많은'], work: ['talkative', '말로 풀고 싶어 하는'] },
+    water: { easy: ['tender', '마음이 여린'], work: ['sensitive', '오래 담아 두는'] },
+  },
+}
+
+/** First half of the reason. {J} is the planet of the easy part, {m} and {o} are from SIGN_LIKE. */
 export const WHY_EASY = {
-  sign: [
-    'Why: {J} was in the same sign for you both.',
-    '근거: {J|은} 두 분 다 같은 별자리에 있었어요.',
-  ],
-  element: [
-    'Why: {J} was in the same kind of sign for you both.',
-    '근거: {J|은} 두 분 다 같은 종류의 별자리에 있었어요.',
+  alike: [
+    'Why: the {J} was in {m} sign for you both.',
+    '근거: {J|은} 두 분 다 {m} 별자리에 있었어요.',
   ],
   friendly: [
-    'Why: {J} was in two signs that get along.',
-    '근거: {J|은} 서로 잘 맞는 두 별자리에 있었어요.',
+    'Why: the {J} was in {m} and {o} sign, which get along.',
+    '근거: {J|은} {m} 별자리와 {o} 별자리에 있었고, 둘은 서로 잘 맞아요.',
   ],
   /** The headline has just told how these two days meet. The same fact is not told twice. */
   daysAgain: [
@@ -739,10 +1027,9 @@ export const WHY_EASY = {
 
 /** Second half. {K} is the planet of the part that takes work, {S} the one who goes sometimes. */
 export const WHY_WORK = {
-  afterPlanet: ['{K} wasn’t.', '{K|은} 아니었고요.'],
-  afterDays: [
-    '{K} was in two signs that don’t get along.',
-    '{K|은} 서로 안 맞는 두 별자리에 있었어요.',
+  planet: [
+    '{A}’s {K} was in {m} sign, {B}’s in {o} one.',
+    '{K|은} {A} 쪽이 {m} 별자리, {B} 쪽이 {o} 별자리에 있었어요.',
   ],
   bothGo: [
     'The planet of drive was in a quick sign for both.',
@@ -787,8 +1074,8 @@ export const HOW_EASY = {
   ],
   /** Fire and air, earth and water: that these get along and the others don't is old. */
   rule: [
-    'Which kinds of signs get along is an old rule. The scenes are ours.',
-    '어떤 별자리끼리 잘 맞는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
+    'What each kind of sign is like, and which kinds get along, are old rules. The scenes are ours.',
+    '별자리 종류마다 어떤지, 어떤 종류끼리 잘 맞는지는 오래된 규칙이고, 장면은 저희가 썼어요.',
   ],
   scene: ['The scene is ours.', '장면은 저희가 썼어요.'],
 } as const satisfies Record<string, Row>

@@ -36,8 +36,9 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
           ...whyOf('inShort', inShort.why),
         ]
       : []),
-    ...(pulls ?? []).flatMap(({ who, gets, keeps, why, note }) => [
+    ...(pulls ?? []).flatMap(({ who, gets, missing, keeps, why, note }) => [
       ...(gets ? [{ part: 'pulls.gets', text: gets.text }] : []),
+      ...(missing ? [{ part: 'pulls.missing', text: missing }] : []),
       { part: 'pulls.keeps', text: keeps.text },
       ...whyOf('pulls', why),
       ...(reader === 'both' || who !== report.you ? [{ part: 'pulls.note', text: note }] : []),
