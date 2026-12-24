@@ -15,7 +15,7 @@ import { ymdInTz } from '@/lib/destiny/fullDate'
 import { askedTimes, eclipseLine, extrasBlock } from '@/lib/destiny/sheetExtras'
 import { sheetLine, type SheetPerson, type SheetSource } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
-import { sheetFingerprint, sheetKeys, storedSheet } from '@/lib/destiny/sheetStore'
+import { sheetFingerprint, sheetKeys, storedSheet, withSomeData } from '@/lib/destiny/sheetStore'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 
@@ -55,15 +55,12 @@ const named = (text: string, { names, lang }: Turn) => {
   return withCoupleNames(text, [a, b], lang)
 }
 
-/** 첫 블록 전체 — 태어난 부분, 빈 줄, 오늘 부분. 생일을 읽지 못한 사람이 있으면 ''. */
+/** 첫 블록 전체 — 태어난 부분, 빈 줄, 오늘 부분. 자료가 하나도 없으면 던진다(라우트가 크레딧을 되돌린다). */
 export async function ensureCoupleSheet(
   turn: Turn
 ): Promise<{ text: string; unavailable: SheetSource[] }> {
   const m = materials(turn)
-  if (!m) {
-    const on = (['saju', 'astro'] as const).filter((s) => turn.sources[s])
-    return { text: '', unavailable: on }
-  }
+  if (!m) throw new Error('couple sheet: a birth date could not be read')
   const { input, opts } = m
   const who = [
     sheetFingerprint(input.a),
@@ -76,8 +73,8 @@ export async function ensureCoupleSheet(
     birth: who,
     today: [...who, ymdInTz(turn.now, turn.viewerTz)],
   })
-  const { birth, today, unavailable } = await storedSheet(keys, () =>
-    buildCoupleSheet(input, { ...opts, lang: turn.lang })
+  const { birth, today, unavailable } = await storedSheet(keys, async () =>
+    withSomeData(await buildCoupleSheet(input, { ...opts, lang: turn.lang }), opts.sources)
   )
   return { text: named(`${birth}\n\n${today}`, turn), unavailable }
 }
@@ -97,7 +94,7 @@ export async function buildCoupleSheetExtras(turn: Turn): Promise<string> {
     names,
     fortnight: false,
   })
-  const planets = opts.sources.astro && asksAboutPlanets(texts)
+  const planets = opts.sources.astro && asksAboutPlanets(texts.slice(0, 1))
   if (![months, days, yearMonths, stretch].some((x) => x.length) && !planets) return ''
 
   const v = await loadCoupleView(input, opts)

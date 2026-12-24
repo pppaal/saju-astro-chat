@@ -10,7 +10,7 @@ import { resolveUserTz, type DestinySources } from '@/lib/destiny/counselorReque
 import { buildCounselorSheet, sheetBirthStamp } from '@/lib/destiny/counselorSheet'
 import { lastAndNextCivilBirthday, ymdInTz } from '@/lib/destiny/fullDate'
 import { sheetYoung, type SheetPerson } from '@/lib/destiny/sheetRows'
-import { sheetFingerprint, sheetKeys, storedSheet } from '@/lib/destiny/sheetStore'
+import { sheetFingerprint, sheetKeys, storedSheet, withSomeData } from '@/lib/destiny/sheetStore'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { defaultLatitudeFor, defaultLongitudeFor } from '@/lib/saju/timezone'
@@ -67,8 +67,8 @@ export async function ensureSheetContext(
     birth: who,
     today: [...who, ymdInTz(now, viewerTimeZone)],
   })
-  const { birth, today, unavailable } = await storedSheet(keys, () =>
-    buildCounselorSheet(person, { now, viewerTimeZone, lang, sources })
+  const { birth, today, unavailable } = await storedSheet(keys, async () =>
+    withSomeData(await buildCounselorSheet(person, { now, viewerTimeZone, lang, sources }), sources)
   )
   return {
     stableContext: birth,

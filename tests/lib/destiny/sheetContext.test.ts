@@ -113,6 +113,29 @@ describe('the stored sheet of one person', () => {
     expect(h.build).toHaveBeenCalledTimes(1)
   })
 
+  it('a sheet without the table of the ten-year periods is stored for 60 seconds only', async () => {
+    h.build.mockImplementation(async () => ({
+      birth: 'B',
+      today: 'T',
+      unavailable: [],
+      partial: true,
+    }))
+    expect(await ensure()).toEqual({ stableContext: 'B', dailyContext: 'T' })
+    expect(h.set.mock.calls.map(([, , ttl]) => ttl)).toEqual([60, 60])
+  })
+
+  it('none of the chosen systems: no text to answer from, and nothing is stored', async () => {
+    h.build.mockImplementation(async () => ({
+      birth: 'B',
+      today: 'T',
+      unavailable: ['saju', 'astro'],
+    }))
+    await expect(ensure()).rejects.toThrow(/none of the chosen systems/)
+    h.build.mockImplementation(async () => ({ birth: 'B', today: 'T', unavailable: ['saju'] }))
+    await expect(ensure({}, NOW, 'en', { saju: true, astro: false })).rejects.toThrow()
+    expect(h.set).not.toHaveBeenCalled()
+  })
+
   it('a store that throws costs no answer', async () => {
     h.get.mockRejectedValueOnce(new Error('away')).mockRejectedValueOnce(new Error('away'))
     h.set.mockRejectedValueOnce(new Error('away'))

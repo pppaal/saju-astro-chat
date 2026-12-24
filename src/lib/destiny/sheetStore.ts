@@ -1,12 +1,12 @@
 /**
  * 사실지(COUNSELOR_FORM=sheet)의 저장 — 한 사람(sheetContext)과 두 사람(coupleSheetStore)이 함께 쓴다.
  *
- * 태어난 부분은 30일, 오늘 부분은 하루. 한쪽이라도 계산하지 못한 사실지는 60초만 두고 곧 다시 만든다. 한 부분만
+ * 태어난 부분은 30일, 오늘 부분은 하루. 한쪽이나 표 하나라도 계산하지 못한 사실지는 60초만 두고 곧 다시 만든다. 한 부분만
  * 없어도 둘을 함께 다시 쓴다 — 같은 입력은 같은 글이라 남아 있던 부분은 그대로다. 저장소가 읽히지 않아도 만든 글을
  * 돌려준다.
  */
 import type { CounselorSheet } from '@/lib/destiny/counselorSheet'
-import type { SheetPerson } from '@/lib/destiny/sheetRows'
+import type { SheetOptions, SheetPerson } from '@/lib/destiny/sheetRows'
 import { ENGINE_VERSION_TAG } from '@/lib/cache/engineVersions'
 import { cacheGet, cacheSet, CACHE_TTL } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
@@ -69,6 +69,16 @@ async function quiet<T>(what: 'read' | 'write', work: () => Promise<T>): Promise
 // 같은 키를 동시에 만드는 요청(들어올 때의 워밍과 첫 질문)은 하나로 — 이 서버 안에서만.
 const running = new Map<string, Promise<CounselorSheet>>()
 
+/**
+ * 고른 쪽을 하나도 계산하지 못했으면 던진다: 자료 없는 답은 팔지 않는다. 저장되지 않아 다음 질문은 새로 센다.
+ */
+export function withSomeData(sheet: CounselorSheet, sources: SheetOptions['sources']) {
+  const chosen = (['saju', 'astro'] as const).filter((s) => sources[s])
+  if (chosen.length && chosen.every((s) => sheet.unavailable.includes(s)))
+    throw new Error('sheet: none of the chosen systems could be calculated')
+  return sheet
+}
+
 export async function storedSheet(
   keys: SheetKeys,
   build: () => Promise<CounselorSheet>
@@ -83,8 +93,8 @@ export async function storedSheet(
   if (same) return same
   const work = (async () => {
     const sheet = await build()
-    const { today, unavailable } = sheet
-    const ttl = (whole: number) => (unavailable.length ? FAILED_TTL_SEC : whole)
+    const { today, unavailable, partial } = sheet
+    const ttl = (whole: number) => (unavailable.length || partial ? FAILED_TTL_SEC : whole)
     await Promise.all([
       quiet('write', () => cacheSet(keys.birth, sheet.birth, ttl(CACHE_TTL.NATAL_CHART))),
       quiet('write', () => {

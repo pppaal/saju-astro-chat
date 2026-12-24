@@ -117,7 +117,7 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
       systemPrompt.match(/never joint counseling\. Never take a side on parting\./g)
     ).toHaveLength(1)
     expect(cachedUserContext).toMatch(
-      /^Leo: Male, born Friday, August 17, 1984[^\n]*\nJune: Female, born Friday, May 2, 1986/
+      /^Leo \(the one who asks\): Male, born Friday, August 17, 1984[^\n]*\nJune: Female, born Friday, May 2, 1986/
     )
     for (const head of [
       '[SAJU]',
@@ -161,7 +161,11 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     const { userPrompt } = next
     expect(userPrompt).toMatch(/\[Dates you already gave\][^\n]*\n- .*July 7 to August 6, 2027\./)
     expect(userPrompt.split('More of the data, for this question:')).toHaveLength(2)
-    expect(userPrompt).toMatch(/\n- Sun, Oct 1, 2028: [^\n]*Leo: [^\n]* \/ June: /)
+    expect(userPrompt).toMatch(/\n- Oct 7 to Nov 5, 2028: [^\n]*Leo: [^\n]* \/ June: /)
+    // The days of a month are longer than the whole sheet: only when a day is asked for.
+    expect(userPrompt).not.toMatch(/\n- Sun, Oct 1, 2028: /)
+    const day = await send(['Yes, July.', 'Go on.', 'Which day in October 2028 is best?'])
+    expect(day.userPrompt).toMatch(/\n- Sun, Oct 1, 2028: [^\n]*Leo: [^\n]* \/ June: /)
     expect(userPrompt.indexOf('More of the data')).toBeLessThan(userPrompt.indexOf('October 2028?'))
     // Both systems are on: nothing to say about the range.
     expect(userPrompt).not.toContain('[Scope for THIS answer]')
@@ -198,6 +202,10 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
       persons: [LEO, { ...JUNE, date: '2010-05-02', relation: 'lover' }],
     })
     expect(cachedUserContext).not.toMatch(/marri|wedding|\blove\b|husband|\bwife\b|spouse/i)
+    // The rule for somebody under 18 starts from what the notes say.
+    expect(cachedUserContext).toMatch(
+      /Next birthdays: Leo [^;]*; June \(under 18\) Sunday, May 2, /
+    )
     expect(systemPrompt).toContain('tone — Friend]')
     expect(systemPrompt).toContain('under 18: no romance')
   })
@@ -208,7 +216,7 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     })
     expect(systemPrompt).toContain('사주와 서양 점성술')
     expect(systemPrompt.length).toBeLessThan(1_900)
-    expect(cachedUserContext).toMatch(/^Leo 님: 남자, 1984년 8월 17일 금요일 출생/)
+    expect(cachedUserContext).toMatch(/^Leo 님\(묻는 사람\): 남자, 1984년 8월 17일 금요일 출생/)
     expect(cachedUserContext.length).toBeLessThan(7_900)
     expect(cachedUserContext).not.toMatch(/기운|흐름|에너지|[㐀-鿿]/)
     expect(userPrompt.trimEnd().endsWith('우리 잘 맞나요?')).toBe(true)
@@ -229,7 +237,7 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     expect(JSON.stringify([...store])).not.toMatch(/Zoltan|Priya/)
     const { cachedUserContext } = await send('Do we fit?', pair('Sam <b>', 'Ann'))
     expect(rows()).toHaveLength(2)
-    expect(cachedUserContext).toMatch(/^Sam [^<>\n]*: Male, .*\nAnn: Female, /)
+    expect(cachedUserContext).toMatch(/^Sam [^<>\n]* \(the one who asks\): Male, .*\nAnn: Female, /)
     // Friends read other words, so they have their own rows.
     await send('Do we fit?', pair('Zoltan', 'Priya', 'friend'))
     expect(rows()).toHaveLength(4)
@@ -248,6 +256,22 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     expect(cachedUserContext).toContain('[BETWEEN THE TWO, SAJU]')
     expect(cachedUserContext).not.toContain('ASTROLOGY]')
     expect(userPrompt).toMatch(/\[Data note\]/)
+  })
+
+  it('nothing could be calculated: no answer, and the credit comes back', async () => {
+    h.noPlanets = true
+    const res = await post(['Do we fit?'], { sources: { saju: false, astro: true } }).finally(
+      () => {
+        h.noPlanets = false
+      }
+    )
+    expect(res.status).toBe(500)
+    expect(h.stream).not.toHaveBeenCalled()
+    expect(h.consume).toHaveBeenCalledTimes(1)
+    expect(h.refund).toHaveBeenCalledTimes(1)
+    // Nothing of it was stored: the next question is counted anew.
+    expect([...store].filter(([key]) => key.startsWith('counselor:sheet:'))).toEqual([])
+    await send('Do we fit?', { sources: { saju: false, astro: true } })
   })
 
   it('money: one charge, no answer without it, a repeat costs nothing, a failure gives it back', async () => {
