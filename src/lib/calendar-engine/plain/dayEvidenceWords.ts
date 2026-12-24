@@ -513,7 +513,7 @@ export const POINT: Readonly<Record<string, PointWords>> = {
     p('the direction you are growing in', '내가 자라 가는 방향')
   ),
   Lilith: pt(
-    p('the Moon’s far point (Lilith)', '달의 가장 먼 점(릴리스)'),
+    p('the Moon’s far point (Lilith)', '달의 가장 먼 점 릴리스'),
     p('the parts of you that you keep to yourself', '혼자 간직하는 나의 면')
   ),
   Ascendant: pt(p('your rising sign', '내 상승점'), p('how you come across', '내가 드러나는 모습')),

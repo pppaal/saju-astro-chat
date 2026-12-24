@@ -812,11 +812,14 @@ test.describe('Fortune calendar v2', () => {
     const footer = (page: Page) => page.getByTestId('calendar-foot')
     const change = (page: Page) => page.getByRole('button', { name: /Change which clock/ })
     /** The zone line and 'Change' live in the footer's 'How this calendar works' fold. */
-    const openHow = async (page: Page) => {
-      const how = footer(page).locator('details')
-      if (!(await how.evaluate((d) => (d as HTMLDetailsElement).open)))
-        await how.locator('summary').click()
-    }
+    const openHow = (page: Page) =>
+      // A tap before the page has woken up can be lost, so look again until the button is there.
+      expect(async () => {
+        const how = footer(page).locator('details')
+        if (!(await how.evaluate((d) => (d as HTMLDetailsElement).open)))
+          await how.locator('summary').click()
+        await expect(change(page)).toBeVisible({ timeout: 2_000 })
+      }).toPass({ timeout: 30_000 })
 
     test('days follow Los Angeles time, and the birthplace switch sticks', async ({
       page,
