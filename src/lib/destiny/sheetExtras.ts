@@ -3,9 +3,18 @@
  *
  * 어떤 때를 부르는 질문인지는 옛 표와 같은 잣대로 정한다(lifeYearQuery · turnNeeds). 달을 셋 넘게 짚어도 달 줄은
  * 모두 가고("10월이랑 3월 중에"), 날마다의 줄은 날을 물을 때만, 많아야 두 달이다: 두 달의 날이 사실지보다 길다.
+ * 물은 날만 싣는다(askedSpan): 토요일을 바라면 토요일만, 5월 15일을 말하면 그 둘레만, 29일까지 답해야 하면 그날까지.
  * 저장하지 않는다 — 질문마다 다르다.
  */
 import { monthWindows, yearWindows, type PeriodWindow } from '@/lib/calendar-engine/periodPillars'
+import {
+  askedSpan,
+  deadlineOf,
+  namedDates,
+  weekdayNo,
+  wishedWeekdays,
+  type DayRange,
+} from '@/lib/destiny/askedSpan'
 import { pickLines } from '@/lib/destiny/counselorSheet'
 import {
   eclipseContacts,
@@ -22,6 +31,7 @@ import {
   pickDetailMonths,
   pickDetailYears,
   pickStretchYears,
+  timeWords,
   type NamedMonth,
   type TimeText,
 } from '@/lib/destiny/lifeYearQuery'
@@ -55,7 +65,7 @@ import {
   type SheetLang,
 } from '@/lib/destiny/sheetWords'
 import { FAST_BODIES, findExacts, keyTargets } from '@/lib/destiny/skyScan'
-import { asksAboutPlanets, needsSingleDays } from '@/lib/destiny/turnNeeds'
+import { asksAboutEclipses, needsSingleDays } from '@/lib/destiny/turnNeeds'
 import { logger } from '@/lib/logger'
 
 const L = (lang: SheetLang, en: string, ko: string) => (lang === 'ko' ? ko : en)
@@ -71,10 +81,12 @@ export const extrasBlock = (rows: readonly string[], lang: SheetLang): string =>
 // ─── 질문이 부른 때 ─────────────────────────────────────────────────────────────────────
 
 export interface AskedTimes {
-  /** 한 줄씩 적을 달. */
+  /** 한 줄씩 적을 달 — '2027년 가을부터 2028년 봄'이면 그 아홉 달. */
   months: NamedMonth[]
-  /** 날마다 적을 달 — 날을 물을 때만, 많아야 둘, 지난 달과 14일 줄이 다 싣는 달은 뺀다. */
+  /** 날마다 적을 달 — 날을 물을 때만, 많아야 둘(바라는 요일이 있으면 그 구간 모두). 14일 줄이 다 싣는 달은 뺀다. */
   days: NamedMonth[]
+  /** 그 가운데 줄을 적을 하루하루 — 바라는 요일만, 짚은 날의 둘레만, 마감까지만. 14일(soon)은 따로다. */
+  dates: string[]
   /** 그해의 달마다 — 많아야 두 해. */
   yearMonths: number[]
   /** 해 한 줄씩 — 여러 해를 통째로 물을 때('my forties'). */
@@ -91,7 +103,6 @@ const SOON =
   /\b(?:today|tonight|tomorrow|(?:this|next)\s+week(?:end)?)\b|오늘|내일|모레|(?:이번|다음)\s*주/i
 const CHILDHOOD =
   /\bchildhood\b|\b(?:as|when\s+i\s+was)\s+a\s+(?:kid|child|little)\b|어린\s*시절|어릴\s*(?:때|적)|어렸을|유년/i
-const wordsOf = (t: TimeText | undefined): string => (typeof t === 'string' ? t : (t?.text ?? ''))
 /** 이번 주나 다음 주의 요일로 읽히는 말. */
 const WEEKDAY = /\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|[월화수목금토일]요일(?!\s*마다)/i
 const EN_MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*'
@@ -106,9 +117,11 @@ const DATE = new RegExp(
 )
 const WHICH_WEEK =
   /\b(?:which|what|best|good)\b[^.?!]{0,24}\bweek(?:end)?s?\b|(?:어느|무슨|몇\s*째|몇\s*번째|좋은)\s*주/i
+/** '괜찮은 날로 골라 주세요' — 좋은 날(ASKS_FOR_DAYS)과 같은 말. */
+const FIT_DAY = /(?:괜찮은|맞는|적당한|편한)\s*날(?!씨)/
 /** 짚은 달의 날을 묻나 — 달이 답인 질문('언제 말할까요?')과 지나가는 말('주말여행')은 아니다. */
 const asksWhichDay = (said: string): boolean =>
-  [ASKS_FOR_DAYS, WHICH_WEEK, WEEKDAY, DATE, DAY_ALONE].some((r) => r.test(said))
+  [ASKS_FOR_DAYS, FIT_DAY, WHICH_WEEK, WEEKDAY, DATE, DAY_ALONE].some((r) => r.test(said))
 /** 곧 올 날을 묻나 — 물음 문장이나 마지막 문장이 날을 말할 때. 사정을 말하는 '하루가 길어요'는 아니다. */
 const asksSoon = (said: string): boolean =>
   said
@@ -119,6 +132,16 @@ const asksSoon = (said: string): boolean =>
         needsSingleDays([s]) &&
         (i === all.length - 1 || /\?\s*$/.test(s) || SOON.test(s) || WEEKDAY.test(s))
     )
+/** 곧 하는 일의 때 — '먼저 만나자고 해 볼까요? 언제쯤이 좋아요?', 'what day do i tell them'. */
+const WHEN = /언제(?!나|든)|며칠|무슨\s*요일|\bwhen\b|\b(?:what|which)\s+day\b|\bhow\s+soon\b/i
+const SOON_ACT =
+  /\b(?:tell|ask|call|text|message|email|say|sign|send|reply|apply|submit|hand\s+in|give\s+notice|meet)\b|만나자|말(?:하|할|을|씀)|얘기|이야기|연락|전화|보내|고백|서명|접수|제출|통보|답(?:하|할|을|장)/i
+const asksOfSoonAct = (said: string): boolean => WHEN.test(said) && SOON_ACT.test(said)
+/** 일터나 관공서와 하는 일 — 주말에는 말할 사람이 없다. */
+const OFFICE =
+  /\b(?:company|boss|manager|hr|job|work|office|bank|lawyer|court|school|offer)\b|회사|상사|팀장|인사팀|은행|거래처|학교|법원|직장/i
+/** 짚은 날의 앞뒤로 함께 적는 날. */
+const AROUND = { before: 10, after: 4 }
 /** 한 해의 달보다 많이 짚은 것은 달을 묻는 말이 아니다. */
 const MOST_MONTHS = 12
 
@@ -139,63 +162,115 @@ export function askedTimes(
   const lastSoon = addDaysYmd(today, SOON_DAYS - 1)
   const thisMonth = today.slice(0, 7)
   const covered = (m: NamedMonth) => fortnight && monthLeftBy(m, today, lastSoon)
-  const months = pickDetailMonths(texts, { ...opts, max: MOST_MONTHS })
-  const close = pickDetailMonths(texts, opts)
-  const view = askedYearView(texts, { birthYear, today })
-  // 달을 짚은 질문에는 그 달들이 답이다 — 그해 열두 달은 '월별로'라고 물을 때만.
-  const detail = months.length
-    ? []
-    : pickDetailYears(texts, {
-        birthYear,
-        currentYear,
-        isCovered: (y) => yearCoveredByMonthsAhead(y, today, timeZone),
-        hasYearRow: () => true,
-      })
-  const yearMonths = [...new Set([...(typeof view === 'number' ? [view] : []), ...detail])]
+  const words = texts.map((t) => timeWords(t, currentYear))
+  const [said = '', before = ''] = words
+  // '10월 며칠이 좋아요?' 뒤의 '11월은요?'도, 토요일을 바란 뒤의 '5월은 어때요?'도 날을 묻는다.
+  const wishBefore = asksWhichDay(before) ? wishedWeekdays(before) : []
+  const wishNow = wishedWeekdays(said)
+  const wish = wishNow.length ? wishNow : wishBefore
+  const forDays = asksWhichDay(said) || ASKS_FOR_DAYS.test(before) || wishBefore.length > 0
+
+  const span = askedSpan(said, today)
+  const own = span.length
+    ? span
+    : pickDetailMonths(texts.slice(0, 1), { ...opts, max: MOST_MONTHS })
+  // 때를 새로 말하지 않고 날을 이어 물으면 앞에서 말한 구간이다.
+  const followed = !own.length && asksWhichDay(said) ? askedSpan(before, today) : []
+  const months = [span, followed].find((x) => x.length) ?? [
+    ...pickDetailMonths(texts, { ...opts, max: MOST_MONTHS }),
+  ]
+  // 구간의 날을 모두 적으면 사실지보다 길다 — 요일을 바랄 때만.
+  const close = months.length <= MOST_DAY_MONTHS || wish.length ? months : []
+
+  const years = {
+    birthYear,
+    currentYear,
+    isCovered: (y: number) => yearCoveredByMonthsAhead(y, today, timeZone),
+    hasYearRow: () => true,
+  }
+  const deadline =
+    asksWhichDay(said) || asksOfSoonAct(said)
+      ? deadlineOf(own.length ? [said] : words, today)
+      : null
+  /**
+   * 달을 짚은 질문에는 그 달들이 답이다 — 그해 열두 달은 '월별로'라고 물을 때만. 앞 질문의 해는 그 질문이 한 해를
+   * 통째로 물었고(달 하나가 아니라) 이번 질문이 곧 할 일의 날을 묻지 않을 때만 이어진다.
+   */
+  const detail = () => {
+    if (months.length || deadline) return []
+    const named = pickDetailYears(texts.slice(0, 1), years)
+    if (named.length || asksOfSoonAct(said)) return named
+    const giver = texts.slice(1).find((t) => pickDetailYears([t], years).length)
+    return giver && !pickDetailMonths([giver], opts).length ? pickDetailYears(texts, years) : []
+  }
+  const view = span.length ? null : askedYearView(texts, { birthYear, today })
+  const yearMonths = [...new Set([...(typeof view === 'number' ? [view] : []), ...detail()])]
     .slice(0, 2)
     .sort((a, b) => a - b)
   const stretch = pickStretchYears(texts, { birthYear, currentYear })
-  const said = wordsOf(texts[0])
-  // '10월 며칠이 좋아요?' 뒤의 '11월은요?'도 날을 묻는다.
-  const forDays = asksWhichDay(said) || ASKS_FOR_DAYS.test(wordsOf(texts[1]))
+  const days = forDays
+    ? close.filter(
+        (m) => !covered(m) && `${m.year}-${String(m.month).padStart(2, '0')}` >= thisMonth
+      )
+    : []
+  const dates = deadline
+    ? datesOf({ from: today, through: deadline }).filter(
+        (d) => !OFFICE.test(words.join(' ')) || ![0, 6].includes(weekdayNo(d))
+      )
+    : askedDates(said, days, wish, today)
   const elsewhere = [...months, ...stretch, ...yearMonths.filter((y) => y > currentYear)].length > 0
   return {
     months,
-    days: forDays
-      ? close.filter(
-          (m) => !covered(m) && `${m.year}-${String(m.month).padStart(2, '0')}` >= thisMonth
-        )
-      : [],
+    days: deadline ? [] : days,
+    dates,
     yearMonths,
     stretch,
     soon:
       fortnight &&
+      !deadline &&
       (elsewhere
         ? SOON.test(said) || (forDays && close.some(covered))
-        : asksSoon(said) || asksSoon(wordsOf(texts[1]))),
+        : asksSoon(said) || asksOfSoonAct(said) || asksSoon(before)),
     childhood: CHILDHOOD.test(said),
   }
 }
 
+/** 날마다의 줄은 많아야 두 달 — 그보다 길면 바라는 요일이 있을 때만. */
+const MOST_DAY_MONTHS = 2
+/** 그 달들에서 줄을 적을 날 — 요일을 바라면 그 요일만, 날짜를 짚으면(며칠이 좋은지 묻지 않고) 그 둘레만. */
+function askedDates(
+  said: string,
+  days: readonly NamedMonth[],
+  wish: readonly number[],
+  today: string
+): string[] {
+  const all = days.flatMap((m) => daysOfMonth(m).map((d) => d.ymd))
+  const exact =
+    ASKS_FOR_DAYS.test(said) || FIT_DAY.test(said) || WHICH_WEEK.test(said)
+      ? []
+      : namedDates(said, today).flatMap((d) => all.filter((x) => x.slice(5) === d.slice(5)))
+  const near = exact.flatMap((d) =>
+    datesOf({ from: addDaysYmd(d, -AROUND.before), through: addDaysYmd(d, AROUND.after) })
+  )
+  const wished = wish.length ? all.filter((d) => wish.includes(weekdayNo(d))) : all
+  return [...new Set(exact.length ? near : wished)].filter((d) => d >= today).sort()
+}
+
 // ─── 한 사람의 줄 ───────────────────────────────────────────────────────────────────────
 
-interface Range {
-  from: string
-  through: string
-}
-const monthRange = (m: NamedMonth): Range => {
+const monthRange = (m: NamedMonth): DayRange => {
   const days = daysOfMonth(m)
   return { from: days[0].ymd, through: days[days.length - 1].ymd }
 }
-const yearRange = (y: number): Range => ({ from: `${y}-01-01`, through: `${y}-12-31` })
-const datesOf = ({ from, through }: Range): string[] => {
+const yearRange = (y: number): DayRange => ({ from: `${y}-01-01`, through: `${y}-12-31` })
+const datesOf = ({ from, through }: DayRange): string[] => {
   const out: string[] = []
   for (let d = from; d <= through; d = addDaysYmd(d, 1)) out.push(d)
   return out
 }
 
 /** 사실지가 이미 싣는 느린 행성의 날(counselorSheet 의 skyLines) 밖의 토막. */
-const beyondSheet = (today: string, r: Range): Range[] => {
+const beyondSheet = (today: string, r: DayRange): DayRange[] => {
   const [first, last] = [addDaysYmd(today, -180), addDaysYmd(today, 730)]
   return [
     { from: r.from, through: r.through < first ? r.through : addDaysYmd(first, -1) },
@@ -259,7 +334,7 @@ function monthRows(v: SheetView, asked: AskedTimes, lang: SheetLang): string[] {
  * 목성과 토성이 있는 곳 — '목성: 2035년 1월 1일에 9하우스, 8월 3일부터 10하우스'. 앞부분이 사실지에 있는 해는
  * '아직 10하우스'로 시작하고(옮긴 날로 읽히지 않게), 남은 날에 옮기지 않으면 뺀다.
  */
-function placesLine(v: SheetView, bodies: readonly string[], r: Range, lang: SheetLang): string {
+function placesLine(v: SheetView, bodies: readonly string[], r: DayRange, lang: SheetLang): string {
   return bodies
     .flatMap((body) => {
       const steps = planetSteps(v, body, r)
@@ -294,7 +369,7 @@ function skyRows(v: SheetView, asked: AskedTimes, lang: SheetLang): string[] {
         through: `${stretch[stretch.length - 1]}-12-31`,
       })
     : []
-  const places = (r: Range, bodies: readonly string[]) => [
+  const places = (r: DayRange, bodies: readonly string[]) => [
     ...sheetLine('extra returns', () => returnsLine(v, r, lang)),
     ...sheetLine('extra places', () => placesLine(v, bodies, r, lang)),
   ]
@@ -311,15 +386,11 @@ function skyRows(v: SheetView, asked: AskedTimes, lang: SheetLang): string[] {
 
 /** 하루하루 — 사주는 날마다, 점성술만 볼 때는 빠른 행성이 태어난 자리에 정확히 닿는 날. */
 function dayRows(v: SheetView, asked: AskedTimes, lang: SheetLang): string[] {
-  const soon = asked.soon ? [{ from: v.today, through: addDaysYmd(v.today, SOON_DAYS - 1) }] : []
-  const ranges = [
-    ...soon,
-    ...asked.days.map(monthRange).map((r) => ({ ...r, from: r.from < v.today ? v.today : r.from })),
-  ]
-  if (v.saju)
-    return [...new Set(ranges.flatMap(datesOf))]
-      .sort()
-      .flatMap((d) => sheetLine('extra day', () => dayRow(v, d, lang)))
+  const soon = asked.soon
+    ? datesOf({ from: v.today, through: addDaysYmd(v.today, SOON_DAYS - 1) })
+    : []
+  const dates = [...new Set([...soon, ...asked.dates])].sort()
+  if (v.saju) return dates.flatMap((d) => sheetLine('extra day', () => dayRow(v, d, lang)))
   if (!v.sky) return []
   const side = {
     chart: v.sky._chart,
@@ -327,11 +398,18 @@ function dayRows(v: SheetView, asked: AskedTimes, lang: SheetLang): string[] {
     timeUnknown: v.person.birthTimeUnknown,
   }
   const { timeZone } = v.person
-  return ranges.flatMap((r) => {
+  // 잇달은 날은 한 번에 훑는다.
+  const runs = dates.reduce<DayRange[]>((out, d) => {
+    const last = out.at(-1)
+    if (last && addDaysYmd(last.through, 1) === d) last.through = d
+    else out.push({ from: d, through: d })
+    return out
+  }, [])
+  const hits = runs.flatMap((r) => {
     const [t0, t1] = [r.from, addDaysYmd(r.through, 1)].map((d) => dayStartUtcMs(d, timeZone))
-    const hits = FAST_BODIES.flatMap((b) => findExacts(b, keyTargets(side), t0, t1, timeZone))
-    return exactLines(v, FAST_BODIES, hits, lang)
+    return FAST_BODIES.flatMap((b) => findExacts(b, keyTargets(side), t0, t1, timeZone))
   })
+  return exactLines(v, FAST_BODIES, hits, lang)
 }
 
 /** 앞으로 열두 달의 일식과 월식 — 별자리와 하우스, 태어난 자리에 3도 안으로 드는 것. who 는 두 사람일 때의 이름. */
@@ -432,11 +510,11 @@ export async function buildSheetExtras(
   const today = ymdInTz(now, opts.viewerTimeZone ?? timeZone)
   const birthYear = Number(person.birthDate.slice(0, 4))
   const asked = askedTimes(texts, { birthYear, today, timeZone })
-  // 식은 이번 질문이 행성을 물을 때만 — 앞 질문의 답에는 이미 갔다.
-  const planets = sources.astro && asksAboutPlanets(texts.slice(0, 1))
-  const { months, days, yearMonths, stretch, soon, childhood } = asked
-  const none = ![months, days, yearMonths, stretch].some((x) => x.length) && !childhood
-  if ((none && !soon && !planets) || (!sources.saju && !sources.astro)) return ''
+  // 식은 이번 질문이 식을 물을 때만 — 겁먹고 토성을 묻는 사람에게 묻지 않은 날들을 주지 않는다.
+  const eclipses = sources.astro && asksAboutEclipses(texts.slice(0, 1))
+  const { months, days, dates, yearMonths, stretch, soon, childhood } = asked
+  const none = ![months, dates, yearMonths, stretch].some((x) => x.length) && !childhood
+  if ((none && !soon && !eclipses) || (!sources.saju && !sources.astro)) return ''
 
   const v = await loadSheetView(person, opts)
   const rows: string[] = []
@@ -462,7 +540,7 @@ export async function buildSheetExtras(
     ['sky', () => skyRows(v, asked, lang)],
     ['marked days', () => markedRows(v, days, loadMonth, lang)],
     ['days', () => dayRows(v, asked, lang)],
-    ['eclipses', () => (planets ? sheetLine('eclipses', () => eclipseLine(v, lang)) : [])],
+    ['eclipses', () => (eclipses ? sheetLine('eclipses', () => eclipseLine(v, lang)) : [])],
   ]
   for (const [name, make] of parts) {
     try {

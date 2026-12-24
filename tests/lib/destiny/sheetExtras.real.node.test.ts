@@ -39,6 +39,9 @@ const dayRows = (text: string) =>
     /^- (?:(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), |\d{4}년 \d+월 \d+일\(.\): )/.test(l)
   )
 
+const asked = (texts: string[]) =>
+  askedTimes(texts, { birthYear: 1996, today: '2026-12-26', timeZone: 'Asia/Seoul' })
+
 const HEAD = { en: 'More of the data, for this question:', ko: '이 질문에 필요한 자료 더:' }
 const FLOWERY = /\benerg(?:y|ies)\b|\bflows?\b|기운|흐름|에너지|[가-힣]결(?:이|을|은)/i
 const CHINESE = /[㐀-鿿]/
@@ -204,13 +207,69 @@ describeRealEphemeris('rows added for one question', () => {
     expect(noTime).not.toMatch(/house/)
   })
 
-  it('a question about the planets brings the eclipses', async () => {
-    expect(await ask(['What does Saturn mean for me?'])).toMatch(
-      /^- Eclipses in the next 12 months: /m
-    )
-    expect(
-      await ask(['What does Saturn mean for me?'], { sources: { saju: true, astro: false } })
-    ).toBe('')
+  it('a question about eclipses brings them, one about Saturn does not', async () => {
+    const q = 'Do the eclipses touch my chart?'
+    expect(await ask([q])).toMatch(/^- Eclipses in the next 12 months: /m)
+    expect(await ask([q], { sources: { saju: true, astro: false } })).toBe('')
+    // Somebody frightened by "your Saturn return" got a list of eclipse days nobody had asked for.
+    const afraid =
+      'some lady reading charts on a live told me my saturn return hits in 2027. is she right?'
+    for (const asked of ['What does Saturn mean for me?', afraid])
+      expect(await ask([asked]), asked).toBe('')
+  })
+
+  // The questions of the ninth blind reading that went out with the wrong days, or none.
+  it('a stretch and a weekday: those months, and only that weekday', async () => {
+    const q =
+      '식은 2027년 가을부터 2028년 봄 사이에 하고 싶어요. 상견례는 1월 말이고 토요일이면 좋겠어요.'
+    const { months, dates, yearMonths } = asked([`${q} 괜찮은 날로 몇 개만 골라 주실래요?`])
+    expect(months).toHaveLength(9)
+    expect(yearMonths).toEqual([])
+    expect(dates).toHaveLength(39)
+    expect(dates.every((d) => new Date(d).getUTCDay() === 6)).toBe(true)
+    expect([dates[0], dates[38]]).toEqual(['2027-09-04', '2028-05-27'])
+    const text = await ask([`${q} 괜찮은 날로 몇 개만 골라 주실래요?`], { lang: 'ko' })
+    expect(text).toMatch(/^- 2028년 3월 5일~4월 3일: /m)
+    expect(dayRows(text).filter((l) => !l.includes('(토)'))).toEqual([])
+    // The wish holds for the month that is asked about next, and a month alone brings no year.
+    const next = asked(['양가에서는 2028년 5월이 어떠냐고 하시는데 그때는 어때요?', q])
+    expect(next.dates).toEqual(['2028-05-06', '2028-05-13', '2028-05-20', '2028-05-27'])
+    const home = '신혼집은 식 올리기 전에 먼저 들어가 살아도 될까요?'
+    expect(asked([home, '2028년 5월은 어때요?', q])).toMatchObject({ yearMonths: [], dates: [] })
+    // A long stretch without a weekday is a question about months.
+    expect(asked(['Which day between March and August is best?'])).toMatchObject({ dates: [] })
+  })
+
+  it('one date brings the days around it, not the month', () => {
+    const { dates } = asked(["ok when tho? i'm in a wedding may 15", 'cut my hair or leave it?'])
+    expect([dates[0], dates[dates.length - 1], dates.length]).toEqual([
+      '2027-05-05',
+      '2027-05-19',
+      15,
+    ])
+    expect(asked(['Is May 15 good, or which day in May is better?']).dates).toHaveLength(31)
+    expect(asked(['How is March 3, 2028 for it?']).dates[0]).toBe('2028-02-22')
+  })
+
+  it('what is due soon brings the days up to the deadline, not the year of the last question', async () => {
+    const texts = [
+      'ok last thing. if i say yes, what day do i tell them, and do i tell my guys first or after?',
+      'my pension kicks in 2033. how does that year look?',
+      "company's offering me a buyout and they want an answer by january 29. take it?",
+    ]
+    const { dates, yearMonths, soon } = asked(texts)
+    expect({ yearMonths, soon }).toEqual({ yearMonths: [], soon: false })
+    // Nobody is in the office on a weekend.
+    expect([dates[0], dates[dates.length - 1], dates.length]).toEqual([
+      '2026-12-28',
+      '2027-01-29',
+      25,
+    ])
+    expect(await ask(texts)).not.toMatch(/2033/)
+    // Without a deadline: the next two weeks. The year stays for a question that goes on about it.
+    expect(asked([texts[0], texts[1]])).toMatchObject({ yearMonths: [], dates: [], soon: true })
+    expect(asked(['And for my health?', texts[1]])).toMatchObject({ yearMonths: [2033] })
+    expect(asked(['세 번째는 제가 먼저 만나자고 해 볼까요? 언제쯤이 좋아요?']).soon).toBe(true)
   })
 
   it('under 18: no partner, no love month, no money pick', async () => {
