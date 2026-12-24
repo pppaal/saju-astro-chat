@@ -136,6 +136,7 @@ export function renderReport(report: CoupleReport, language: Language): string {
   const { picture, messages, basis } = report
   heading(HEADINGS.picture)
   add(...[picture.names, picture.pairName, picture.line, picture.why].map(t))
+  if (picture.argument) add(`${t(picture.argument.says)} / ${t(picture.argument.hears)}`)
   heading(HEADINGS.messages)
   add(
     ...Object.entries(messages).flatMap(([part, text]) => (text ? [`${part}: ${t(text)}`] : [])),

@@ -92,17 +92,18 @@ The Flower and the Mountain
 Ethan has a type, and it’s Maya.
 Maya’s Sun lines up with Ethan’s Venus, the planet of attraction.
 
+Really, it’s fine. / I’m not going to explain it.
+
 ## Messages and the link
 
 button: Send this to Ethan
 message: This has never met us and says you write three versions and send me the nicest one. True?
 messageWithTicks: I ticked {n} of {m}. This has never met us and says you write three versions and send me the nicest one. True?
-argument: It says when I say, “Really, it’s fine,” you hear, “I’m not going to explain it.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Maya made this from your two birthdays.
 linkTitle: Ethan & Maya: The Flower and the Mountain
 linkText: Ethan has a type, and it’s Maya. Read all of it, no sign-up.
-Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.
+Anyone with the link sees first names and this text for 90 days, no birthdays. Somebody who knows astrology could work those out.
 
 Question for the counselor
 When I say, “Really, it’s fine,” Ethan hears, “I’m not going to explain it.” What can I say instead?

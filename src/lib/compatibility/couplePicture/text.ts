@@ -1,5 +1,6 @@
-/** What stands on the picture of a report, with or without the two first names. */
+/** What stands on the two pictures of a report. The headline can carry the two first names, the argument never. */
 import type { CoupleReport } from '../coupleReport/types'
+import type { ArgumentPictureText } from './argument'
 import type { PictureText } from './layout'
 import { reasonWithoutNames, withoutNames } from './withoutNames'
 
@@ -41,5 +42,29 @@ export function pictureText(
     captions: [big(people[0].pictureName[locale]), big(people[1].pictureName[locale])],
     pictures,
     site,
+  }
+}
+
+export interface ArgumentWords {
+  locale: 'en' | 'ko'
+  saying: string
+  hearing: string
+  from: string
+  site: string
+}
+
+/** What stands on the picture under the argument. Null where nobody may post one. */
+export function argumentPictureText(
+  { picture: { argument, pictures } }: Pick<CoupleReport, 'picture'>,
+  { locale, ...words }: ArgumentWords
+): ArgumentPictureText | null {
+  // A report stored before this picture existed has none, too.
+  if (!argument) return null
+  const { speaker, says, hears } = argument
+  return {
+    ...words,
+    says: says[locale],
+    hears: hears[locale],
+    pictures: [pictures[speaker], pictures[speaker === 0 ? 1 : 0]],
   }
 }

@@ -333,6 +333,11 @@ export const DATING: CoupleReport = {
       'Maya’s Sun lines up with Ethan’s Venus, the planet of attraction.',
       '마야 님의 태양과 이선 님의 금성이 좋은 각도로 이어져요.'
     ),
+    argument: {
+      speaker: 1,
+      says: bi('It’s fine.', '괜찮아.'),
+      hears: bi('Guess what you did.', '뭘 잘못했는지 맞혀 봐.'),
+    },
   },
   messages: {
     button: bi('Send this to Ethan', '이선 님에게 보내기'),
@@ -343,10 +348,6 @@ export const DATING: CoupleReport = {
     messageWithTicks: bi(
       'I ticked {n} of {m}. This has never met us and says you text “totally” and then “but I get their side, too.” True?',
       '{m}개 중에 {n}개가 맞더라. 우리를 만난 적도 없는데, 네가 “완전 그렇지” 하고 나서 “근데 그쪽 마음도 알겠어”라고 보낸대. 맞아?'
-    ),
-    argument: bi(
-      'It says when I write “It’s fine,” you hear “Guess what you did.” Is that true?',
-      '내가 “괜찮아”라고 하면 너는 “뭘 잘못했는지 맞혀 봐”로 듣는대. 진짜야?'
     ),
     reply: bi('I read ours. {n} of {m} are true.', '우리 거 읽었어. {m}개 중에 {n}개가 맞아.'),
     linkTop: bi('Maya made this from your two birthdays.', '마야 님이 두 분의 생일로 만들었어요.'),
@@ -514,6 +515,11 @@ export const MARRIED: CoupleReport = {
       'Both of your Mars signs, the ones for temper, are water signs.',
       '성미를 보는 화성이 두 분 모두 물 별자리에 있어요.'
     ),
+    argument: {
+      speaker: 1,
+      says: bi('It’s fine.', '괜찮아.'),
+      hears: bi('Guess what you did.', '뭘 잘못했는지 맞혀 봐.'),
+    },
   },
   messages: {
     ...DATING.messages,
@@ -625,6 +631,11 @@ export const FRIENDS: CoupleReport = {
       'Your two Mars, the planet of drive, line up almost to the exact degree.',
       '두 분의 화성(밀고 나가는 별)이 거의 정확하게 이어져요.'
     ),
+    argument: {
+      speaker: 1,
+      says: bi('It’s fine.', '괜찮아.'),
+      hears: bi('Guess what you did.', '뭘 잘못했는지 맞혀 봐.'),
+    },
   },
   messages: {
     ...DATING.messages,
@@ -726,6 +737,7 @@ export const CRUSH: CoupleReport = {
       'Mercury, the planet of messages, is in Aries.',
       '말과 문자를 보는 수성이 양자리에 있어요.'
     ),
+    argument: null,
   },
   messages: {
     ...DATING.messages,
@@ -738,7 +750,6 @@ export const CRUSH: CoupleReport = {
       'It says I should skip the hint and just ask. Should I?',
       '돌려 말하지 말고 그냥 물어보래. 나 물어볼까?'
     ),
-    argument: null,
     reply: bi(
       'I read it. Call me, we have to talk about the Mountain.',
       '읽었어. 전화해, 산 님 얘기 좀 하자.'
@@ -760,6 +771,7 @@ export const CRUSH: CoupleReport = {
 export const UNDER18: CoupleReport = {
   ...FRIENDS,
   under18: true,
+  picture: { ...FRIENDS.picture, argument: null },
   ask: null,
   basis: { ...FRIENDS.basis, ageNote: COUPLE_NOTICES.under18 },
 }

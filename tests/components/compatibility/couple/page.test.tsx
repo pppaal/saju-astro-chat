@@ -384,12 +384,42 @@ describe('the report', () => {
     expect(screen.queryByText('Monday, January 4')).toBeNull()
   })
 
-  it('has our address in the part people take a screenshot of', async () => {
+  it('folds what the first reading does not need, and nothing of it is lost', async () => {
     await read()
-    const address = screen.getByText(shareBrandDomain())
-    expect(address.parentElement?.textContent).toContain('Guess what you did.')
-    // For the picture only: whoever listens to the page is there already.
-    expect(address.getAttribute('aria-hidden')).toBe('true')
+    await screen.findByText('Monday, January 4')
+    const folded = (text: string) => {
+      const part = screen.getByText(text).closest('details:not([class*="reason"])')
+      return part ? part.querySelector('summary')?.textContent : null
+    }
+    const { argument, gives, basis } = DATING
+    expect(folded(argument!.bestTime.text.en)).toBe('When to talk')
+    expect(folded(argument!.tells!.lines[0].en)).toBe(argument!.tells!.title.en)
+    expect(folded(gives![0].text.en)).toBe('What you give each other')
+    expect(folded(basis.method.en)).toBe('Where this comes from')
+    expect(folded(DATING.week[0].text.en)).toBeNull()
+    expect(folded('What ends it')).toBeNull()
+  })
+
+  it('has three dates at once and the rest under “Later dates”', async () => {
+    const [day] = DATING_DATES.days!
+    const days = [4, 5, 6, 7, 8].map((date) => ({
+      ...day,
+      from: `2027-01-0${date}`,
+      to: `2027-01-0${date}`,
+      label: { en: `Day ${date}`, ko: `${date}일` },
+    }))
+    api.fetchDates.mockResolvedValue({ data: { dates: { ...DATING_DATES, days }, sealed: 's' } })
+    await read()
+    await screen.findByText('Day 4')
+    const later = (label: string) =>
+      screen.getByText(label).closest('details')?.querySelector('summary')?.textContent ?? null
+    expect(days.map(({ label }) => later(label.en))).toEqual([
+      null,
+      null,
+      null,
+      'Later dates',
+      'Later dates',
+    ])
   })
 
   it('names everything that was left out, also two things for one missing birth time', async () => {
@@ -524,34 +554,60 @@ describe('sending it', () => {
 
   it('says once and exactly what the link shows, and shortly everywhere else', async () => {
     const says = (text: string | RegExp) => screen.queryAllByText(text).length
+    const { linkKept } = COUPLE_WORDS.en
     const page = await read()
-    expect(says(/your first names and the text/)).toBe(1)
-    expect(says('Anyone with the link can read it for 90 days.')).toBe(2)
+    expect(says(linkKept.twoNames)).toBe(1)
+    expect(says(linkKept.again)).toBe(1)
+    // The box about the ticks has a button to the same link, so it says it, too.
+    fireEvent.click(lines()[0])
+    expect(says(linkKept.again)).toBe(1)
+    expect(says(`${linkKept.again} What you ticked goes along.`)).toBe(1)
     page.unmount()
     sessionStorage.clear()
     await read({ ...DATING, people: DATING.people.map((one) => ({ ...one, name: null })) as never })
+    expect(says(linkKept.noName)).toBe(1)
+    expect(linkKept.noName).not.toMatch(/name/)
     expect(says(/first name|the name you typed/)).toBe(0)
-    expect(says(/^Anyone with the link can read this for 90 days\. We don’t show/)).toBe(1)
   })
 
-  it('puts the count into the message only when more than half is true', async () => {
+  /** The boxes under the lines of the report, not the one for the names on a picture. */
+  const lines = () => {
+    const names = screen.queryByLabelText(/Put our first names on it/)
+    return screen.getAllByRole('checkbox').filter((box) => box !== names)
+  }
+  /** What the window shows after a press: the message and the link. */
+  const sends = async (button: string | RegExp, at = 0) => {
+    fireEvent.click(screen.getAllByRole('button', { name: button })[at])
+    await screen.findByText('Ready to send')
+    fireEvent.click(sheet().getByRole('button', { name: 'Copy message and link' }))
+    await sheet().findByText('Copied. Paste it in your chat.')
+    fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
+    return copied().at(-1)!
+  }
+
+  it('counts what is right, asks the other one and puts both into the message', async () => {
     await read()
-    const names = screen.getByLabelText(/Put our first names on it/)
-    const boxes = screen.getAllByRole('checkbox').filter((box) => box !== names)
-    expect(boxes).toHaveLength(5)
-    fireEvent.click(boxes[0])
-    fireEvent.click(boxes[1])
-    expect(screen.getByText('You ticked 2 of 5.')).toBeTruthy()
-    const message = async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: 'Send this to Ethan' })[0])
-      await screen.findByText('Ready to send')
-      const text = sheet().getByText(/This has never met us/).textContent
-      fireEvent.click(sheet().getByRole('button', { name: 'Done' }))
-      return text
-    }
-    expect(await message()).not.toContain('ticked')
-    fireEvent.click(boxes[2])
-    expect(await message()).toContain('I ticked 3 of 5.')
+    expect(lines()).toHaveLength(5)
+    expect(screen.queryByText(/of 5 right/)).toBeNull()
+    expect(screen.queryByText(/What you ticked goes along/)).toBeNull()
+    expect(await sends('Send this to Ethan')).toBe(`${DATING.messages.message.en}\n${LINK.url}`)
+
+    fireEvent.click(lines()[0])
+    fireEvent.click(lines()[3])
+    expect(screen.getByText('2 of 5 right.')).toBeTruthy()
+    expect(screen.getAllByText(/What you ticked goes along\.$/)).toHaveLength(2)
+    const [message, url] = (await sends('Ask Ethan how many')).split('\n')
+    expect(message).toMatch(/^I ticked 2 of 5\. This has never met us/)
+    // Behind the "#", where no server sees it.
+    expect(url).toBe(`${LINK.url}#t=10010`)
+    expect(JSON.stringify(api.makeLink.mock.calls)).not.toMatch(/10010|tick/i)
+    expect(await sends('Send this to Ethan')).toContain('#t=10010')
+  })
+
+  it('never tells a friend what the visitor ticked', async () => {
+    await read()
+    fireEvent.click(lines()[0])
+    expect(await sends('Send it to a friend instead')).toMatch(/\/r\/tok\?to=friend$/)
   })
 
   it('tells the page behind the link that a friend reads it', async () => {
@@ -580,6 +636,49 @@ describe('sending it', () => {
     await screen.findByText('We couldn’t make the link just now. Try again in a moment.')
     fireEvent.click(sheet().getByRole('button', { name: 'Try again' }))
     await screen.findByText('Ready to send')
+  })
+})
+
+describe('the argument as a picture', () => {
+  const { note, share, save } = COUPLE_WORDS.en.argumentPicture
+  const shown = () => screen.queryByText(note)
+
+  it('stands right under the argument, and the headline picture is folded near the end', async () => {
+    await read()
+    const box = shown()!
+    expect(box.closest('section')?.querySelector('h2')?.textContent).toBe(DATING.argument!.title.en)
+    expect(
+      screen.getAllByRole('button', { name: new RegExp(`^(${share}|${save})$`) })
+    ).toHaveLength(1)
+    const second = screen.getByText('For your story or feed. No birthdays on it.')
+    expect(second.closest('details')?.querySelector('summary')?.textContent).toBe(
+      'Your headline as a picture'
+    )
+    // The picture has our address on it, so the page does not need it a second time.
+    expect(screen.queryByText(shareBrandDomain())).toBeNull()
+  })
+
+  it('is there for friends, and neither for a crush nor under 18', async () => {
+    for (const [report, there] of [
+      [FRIENDS, true],
+      [CRUSH, false],
+      [UNDER18, false],
+    ] as const) {
+      const { unmount } = await read(report)
+      expect(Boolean(shown())).toBe(there)
+      unmount()
+      sessionStorage.clear()
+    }
+  })
+
+  it('under 18 the lines can be ticked, and there is nothing to send', async () => {
+    await read(UNDER18)
+    fireEvent.click(screen.getAllByRole('checkbox')[0])
+    expect(screen.getByText(/^1 of \d right\.$/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^(Ask|Send)/ })).toBeNull()
+    // Without a picture this is the part for a screenshot, so our address stands in it.
+    const address = screen.getByText(shareBrandDomain())
+    expect(address.getAttribute('aria-hidden')).toBe('true')
   })
 })
 

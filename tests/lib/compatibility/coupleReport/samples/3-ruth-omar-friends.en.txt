@@ -89,17 +89,18 @@ The Sun and the Tree
 Ruth and Omar could carry a couch up four floors and still be friends.
 Ruth’s Mars lines up with Omar’s Mars, the planet of drive.
 
+That’s not how it works. / Try again, with facts.
+
 ## Messages and the link
 
 button: Send this to Omar
 message: This has never met us and says you are in three chats at once and answer in the wrong one. True?
 messageWithTicks: I ticked {n} of {m}. This has never met us and says you are in three chats at once and answer in the wrong one. True?
-argument: It says when I say, “That’s not how it works,” you hear, “Try again, with facts.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Ruth made this from your two birthdays.
 linkTitle: Ruth & Omar: The Sun and the Tree
 linkText: Ruth and Omar could carry a couch up four floors and still be friends. Read all of it, no sign-up.
-Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.
+Anyone with the link sees first names and this text for 90 days, no birthdays. Somebody who knows astrology could work those out.
 
 Question for the counselor
 When I say, “That’s not how it works,” Omar hears, “Try again, with facts.” How do we get past that?

@@ -30,7 +30,19 @@ function writeForTwo(couple: Couple): CoupleReport {
   const short = [inShort.easy, ...(inShort.work ? [inShort.work] : [])]
   const quotes = quotesOf([opening.line, ...week, ...short])
   const { line: lead, alsoRare } = opening
-  const picture = writePicture(couple, { pairName, line: lead.text, short: opening.short })
+  const argument = writeArgument(couple, {
+    actors: [...gives.actors, ...answer.actors],
+    front: answer.front,
+    looks,
+    quiet: cards?.quiet ?? [],
+    quotes,
+  })
+  const picture = writePicture(couple, {
+    pairName,
+    line: lead.text,
+    short: opening.short,
+    argument,
+  })
   return {
     v: COUPLE_REPORT_VERSION,
     kind: couple.kind,
@@ -45,13 +57,7 @@ function writeForTwo(couple: Couple): CoupleReport {
     inShort,
     pulls: cards?.pulls ?? null,
     week,
-    argument: writeArgument(couple, {
-      actors: [...gives.actors, ...answer.actors],
-      front: answer.front,
-      looks,
-      quiet: cards?.quiet ?? [],
-      quotes,
-    }),
+    argument,
     misread: null,
     gives: gives.lines,
     notes: cards ? null : writeNotes(couple),

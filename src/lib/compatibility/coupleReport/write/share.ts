@@ -2,7 +2,7 @@
 import { bi, fill, type Holes } from '../text/fill'
 import { ASK, SEND } from '../text/fixed'
 import { PICTURE_YOU } from '../text/pictures'
-import type { Bi, PairName, ShareMessages, SharePicture, Who } from '../types'
+import type { Argument, Bi, PairName, ShareMessages, SharePicture, Who } from '../types'
 import { turnOfArgument } from './argue'
 import { hold, otherOf, type Couple } from './couple'
 import { phoneOf } from './phones'
@@ -20,9 +20,15 @@ function shortName(couple: Couple, who: Who): Bi {
   return { en: name ?? label, ko: name ?? ko.replace(/ 님$/, '') }
 }
 
+/** Fewer letters are set larger. Counted in English, so that both languages show the same pair. */
+function shorterOf([a, b]: Argument['turns']): Argument['turns'][number] {
+  const letters = ({ says, hears }: typeof a) => says.en.length + hears.en.length
+  return letters(b) < letters(a) ? b : a
+}
+
 export function writePicture(
   couple: Couple,
-  written: { pairName: PairName; line: Bi; short: Bi }
+  written: { pairName: PairName; line: Bi; short: Bi; argument: Argument | null }
 ): SharePicture {
   const [a, b] = [shortName(couple, 0), shortName(couple, 1)]
   return {
@@ -31,6 +37,7 @@ export function writePicture(
     pictures: [couple.people[0].picture, couple.people[1].picture],
     line: written.line,
     why: written.short,
+    argument: couple.under18 || !written.argument ? null : shorterOf(written.argument.turns),
   }
 }
 
@@ -59,12 +66,10 @@ export function writeMessages(couple: Couple, picture: SharePicture): ShareMessa
   const receiver = otherOf(you)
   const message = messageTo(couple, receiver)
   const ticks = fill(SEND.ticks, COUNT)
-  const argument = turnOfArgument(couple, you)
   return {
     button: fill(SEND.button, hold(couple, { O: receiver })),
     message,
     messageWithTicks: { en: `${ticks.en} ${message.en}`, ko: `${ticks.ko} ${message.ko}` },
-    argument: argument && fill(SEND.argument, { s: inside(argument.says), h: argument.hears }),
     reply: fill(SEND.reply, COUNT),
     linkTop: couple.names[you]
       ? fill(SEND.linkTop, hold(couple, { N: you }))

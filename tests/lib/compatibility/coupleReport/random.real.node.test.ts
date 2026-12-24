@@ -12,6 +12,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 })
 import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
 import type {
+  Bi,
   CoupleKind,
   CoupleReport,
   CoupleReportInput,
@@ -188,6 +189,26 @@ describeRealEphemeris('five hundred reports', () => {
         .filter(([, value]) => JSON.stringify(value ?? '').includes(input.people[1].name!))
         .map(([part]) => part)
     expect(everywhere(names, of('a crush'))).toEqual([])
+  })
+
+  it('have the shorter half of the argument as a picture, and never a name or a digit on it', () => {
+    const letters = ({ says, hears }: { says: Bi; hears: Bi }) => says.en.length + hears.en.length
+    for (const { group, report } of made) {
+      const { argument, picture, people, under18, week } = report
+      const shown = picture.argument
+      if (!argument || under18) {
+        expect(shown, group).toBeNull()
+        continue
+      }
+      expect(argument.turns).toContainEqual(shown)
+      expect(letters(shown!)).toBe(Math.min(...argument.turns.map(letters)))
+      const { says, hears } = shown!
+      const words = [says.en, says.ko, hears.en, hears.ko].join(' ')
+      expect(words).not.toMatch(/\d/)
+      for (const { name } of people) if (name) expect(words).not.toContain(name)
+      // The ticks in a link have room for six lines.
+      expect(week.length + 1).toBeLessThanOrEqual(6)
+    }
   })
 
   it('speak of two people without names as of anybody else', async () => {

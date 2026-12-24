@@ -168,10 +168,6 @@ export const SEND = {
     '우리를 만난 적도 없는데, 너는 {you}. 맞아?',
   ],
   ticks: ['I ticked {n} of {m}.', '{m}개 중에 {n}개가 맞더라.'],
-  argument: [
-    'It says when I say, “{s}” you hear, “{h}” Is that what happens?',
-    '내가 “{s}” 하면 너한테는 “{h}”로 들린대. 진짜 그래?',
-  ],
   reply: ['I read ours. {n} of {m} are true.', '우리 거 읽었어. {m}개 중에 {n}개가 맞아.'],
   linkTop: ['{N} made this from your two birthdays.', '{N}이 두 분의 생일로 만들었어요.'],
   linkTopUnnamed: [

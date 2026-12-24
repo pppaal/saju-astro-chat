@@ -3,9 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/site/Button'
 import type { SiteLocale } from '@/components/site/links'
+import { Section } from '@/components/site/Section'
+import { argumentPictureText } from '@/lib/compatibility/couplePicture/text'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
+import { shareBrandDomain } from '@/lib/share/storyBrand'
 import { makeLink, takeLinkBack, type Trouble } from './api'
+import { ArgumentPicture } from './ArgumentPicture'
 import { AskCounselor } from './AskCounselor'
 import { InviteRow } from './InviteRow'
 import { hasShareSheet, share } from './outbox'
@@ -15,17 +19,19 @@ import {
   AlsoRare,
   Arguing,
   Dates,
-  Gives,
   InShortPart,
+  MoreAboutYou,
   Note,
   Pulls,
   Sources,
   tickable,
   Week,
 } from './ReportBody'
-import { ReportTop } from './ReportTop'
+import { atStart, ReportTop } from './ReportTop'
 import { SendWindow } from './SendWindow'
 import type { MadeLink, Shown } from './storage'
+import { TicksBox } from './TicksBox'
+import { withTicks } from './ticksInAddress'
 import { useToday } from './today'
 import { COUPLE_WORDS } from './words'
 
@@ -39,11 +45,11 @@ export interface CoupleReportViewProps {
   onChangeBirthdays: () => void
 }
 
-/** The visitor's message. The count goes in only when it is a good one. */
+/** The visitor's message, with the count as soon as there is one. */
 function messageFor(report: CoupleReport, ticked: readonly string[], locale: SiteLocale) {
   const all = tickable(report).length
   const { message, messageWithTicks } = report.messages
-  return ticked.length > all / 2
+  return ticked.length > 0
     ? messageWithTicks[locale].replace('{n}', String(ticked.length)).replace('{m}', String(all))
     : message[locale]
 }
@@ -67,7 +73,7 @@ export function CoupleReportView({
 }: CoupleReportViewProps) {
   const w = COUPLE_WORDS[locale]
   const { report, request, dates, sealed, ticked, links } = shown
-  const { under18, form } = report
+  const { under18, form, people } = report
   const crush = form === 'crush'
   const today = useToday()
 
@@ -105,7 +111,7 @@ export function CoupleReportView({
     renewal.current = { token, done }
   }, [late, sealed, request, onShown])
 
-  const all = tickable(report)
+  const lines = tickable(report)
   const ticks = {
     ids: ticked,
     toggle: (id: string) =>
@@ -148,15 +154,30 @@ export function CoupleReportView({
     }
   }
 
-  const button = (
+  /** A friend is not one of the two: the page behind the link then speaks to somebody else. */
+  const addressFor = ({ url }: MadeLink, toFriend: boolean) =>
+    toFriend ? `${url}?to=friend` : withTicks(url, lines, ticked)
+
+  const sendTo = (label: string) => (
     <Button wide onClick={() => void send(messageFor(report, ticked, locale))}>
-      {report.messages.button[locale]}
+      {label}
     </Button>
   )
-  const named = report.people.filter(({ name }) => name).length
+  const button = sendTo(report.messages.button[locale])
+  const other = people[report.you === 0 ? 1 : 0].label[locale]
+  const along = ticked.length > 0 && ` ${w.ticksGoAlong}`
+  const named = people.filter(({ name }) => name).length
   const kept = crush
-    ? w.linkKept[report.people[report.you ?? 0].name ? 'crush' : 'crushNoName']
+    ? w.linkKept[people[report.you ?? 0].name ? 'crush' : 'crushNoName']
     : w.linkKept[named === 2 ? 'twoNames' : named === 1 ? 'oneName' : 'noName']
+
+  const argued = argumentPictureText(report, {
+    locale,
+    saying: w.argumentPicture.saying,
+    hearing: w.argumentPicture.hearing,
+    from: w.argumentPicture.from,
+    site: shareBrandDomain(),
+  })
 
   return (
     <>
@@ -171,75 +192,91 @@ export function CoupleReportView({
                 {w.sendToFriend}
               </Button>
             )}
-            <p>{kept}</p>
+            <p>
+              {kept}
+              {!crush && along}
+            </p>
           </>
         )}
       </ReportTop>
-      <AlsoRare report={report} locale={locale} />
-      <InShortPart report={report} locale={locale} />
-      <Pulls report={report} locale={locale} reader={report.you} />
-      <Week report={report} locale={locale} ticks={crush ? null : ticks} />
-      <Arguing
-        report={report}
-        locale={locale}
-        ticks={crush ? null : ticks}
-        send={
-          !under18 &&
-          report.messages.argument && (
-            <div className={css.send}>
-              <Button
-                kind="second"
-                compact
-                onClick={() => void send(report.messages.argument?.[locale] ?? '')}
-              >
-                {w.send.part}
-              </Button>
-              {links.length === 0 && <p>{w.linkKept.again}</p>}
-            </div>
-          )
-        }
-      />
-      {ticked.length > 0 && (
-        <p role="status" className={css.count}>
-          {w.ticked(ticked.length, all.length)}
-        </p>
-      )}
-      <Gives report={report} locale={locale} />
-      <Note report={report} locale={locale} reader={report.you} />
-      <Dates
-        dates={dates}
-        crush={crush}
-        locale={locale}
-        today={today}
-        failed={datesFailed}
-        onRetry={onRetryDates}
-      />
-      {report.closing && <p className={css.closing}>{report.closing[locale]}</p>}
-      {!under18 && (
-        <>
-          <PicturePart report={report} locale={locale} />
+      <div className={css.report}>
+        <AlsoRare report={report} locale={locale} />
+        <InShortPart report={report} locale={locale} />
+        <Pulls report={report} locale={locale} reader={report.you} />
+        <Week report={report} locale={locale} ticks={crush ? null : ticks} />
+        <Arguing
+          report={report}
+          locale={locale}
+          ticks={crush ? null : ticks}
+          picture={argued && <ArgumentPicture text={argued} locale={locale} />}
+        />
+        {ticked.length > 0 && (
+          <TicksBox right={ticked.length} of={lines.length} locale={locale}>
+            {!under18 && (
+              <>
+                <p>{w.sameList(atStart(other))}</p>
+                {sendTo(w.askHowMany(other))}
+                {links.length === 0 && <p className={css.small}>{w.linkKept.again}</p>}
+              </>
+            )}
+          </TicksBox>
+        )}
+        <MoreAboutYou report={report} locale={locale} />
+        <Note report={report} locale={locale} reader={report.you} />
+        <Dates
+          dates={dates}
+          crush={crush}
+          locale={locale}
+          today={today}
+          failed={datesFailed}
+          onRetry={onRetryDates}
+        />
+        {report.closing && <p className={css.closing}>{report.closing[locale]}</p>}
+        {!under18 && !argued && (
+          <Section title={w.picture.title} lead={w.picture.lead}>
+            <PicturePart report={report} locale={locale} />
+          </Section>
+        )}
+        {!under18 && (
           <div className={`${css.send} ${css.again}`}>
             {button}
-            <p>{w.linkKept.again}</p>
+            <p>
+              {w.linkKept.again}
+              {!crush && along}
+            </p>
           </div>
-        </>
-      )}
+        )}
 
-      {/* Whoever came by a link does not have the other birthday, so there is no pair to hand over. */}
-      {!('invite' in request.second) && (
-        <AskCounselor locale={locale} report={report} births={[request.first, request.second]} />
-      )}
+        {/* Whoever came by a link does not have the other birthday, so there is no pair to hand over. */}
+        {!('invite' in request.second) && (
+          <AskCounselor locale={locale} report={report} births={[request.first, request.second]} />
+        )}
 
-      <div className={css.next}>
-        <Button kind="second" onClick={onStartOver}>
-          {form === 'friends' ? w.againFriends : w.again}
-        </Button>
-        <Button kind="quiet" onClick={onChangeBirthdays}>
-          {w.change}
-        </Button>
+        <div className={css.next}>
+          <Button kind="second" onClick={onStartOver}>
+            {form === 'friends' ? w.againFriends : w.again}
+          </Button>
+          <Button kind="quiet" onClick={onChangeBirthdays}>
+            {w.change}
+          </Button>
+        </div>
+        <Sources
+          report={report}
+          locale={locale}
+          before={
+            argued && {
+              title: w.picture.second,
+              body: (
+                <>
+                  <p>{w.picture.lead}</p>
+                  <PicturePart report={report} locale={locale} />
+                </>
+              ),
+            }
+          }
+        />
+        <InviteRow locale={locale} />
       </div>
-      <Sources report={report} locale={locale} />
-      <InviteRow locale={locale} />
 
       {sending && (
         <SendWindow
@@ -265,6 +302,3 @@ export function CoupleReportView({
     </>
   )
 }
-
-/** A friend is not one of the two: the page behind the link then speaks to somebody else. */
-const addressFor = ({ url }: MadeLink, toFriend: boolean) => (toFriend ? `${url}?to=friend` : url)

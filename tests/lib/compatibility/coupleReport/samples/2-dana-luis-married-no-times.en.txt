@@ -97,17 +97,18 @@ The Rain and the Mountain
 Luis knows Dana is upset from the way the keys hit the table.
 Mars, the planet of temper, is in water signs for both.
 
+Nothing. Why? / It’s something you did.
+
 ## Messages and the link
 
 button: Send this to Luis
 message: This has never met us and says you want a text when I get there, every time. True?
 messageWithTicks: I ticked {n} of {m}. This has never met us and says you want a text when I get there, every time. True?
-argument: It says when I say, “Nothing. Why?” you hear, “It’s something you did.” Is that what happens?
 reply: I read ours. {n} of {m} are true.
 linkTop: Dana made this from your two birthdays.
 linkTitle: Luis & Dana: The Rain and the Mountain
 linkText: Luis knows Dana is upset from the way the keys hit the table. Read all of it, no sign-up.
-Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.
+Anyone with the link sees first names and this text for 90 days, no birthdays. Somebody who knows astrology could work those out.
 
 Question for the counselor
 When I say, “Nothing. Why?” Luis hears, “It’s something you did.” What can I say instead?

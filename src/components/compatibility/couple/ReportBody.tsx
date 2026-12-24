@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Accordion } from '@/components/site/Accordion'
+import { Accordion, type AccordionItem } from '@/components/site/Accordion'
 import { Button } from '@/components/site/Button'
 import type { SiteLocale } from '@/components/site/links'
 import { Loading } from '@/components/site/Loading'
@@ -14,6 +14,7 @@ import type {
   DateItem,
   IsoDate,
   Line,
+  MarkedDate,
   SharedDates,
   Who,
 } from '@/lib/compatibility/coupleReport/types'
@@ -107,7 +108,7 @@ function Outgoing({ text, locale }: { text: string; locale: SiteLocale }) {
     <>
       <p className={css.outgoing}>{text}</p>
       <Button
-        kind="second"
+        kind="quiet"
         compact
         onClick={async () => {
           const done = await copy(text)
@@ -133,9 +134,9 @@ export function Pulls({ report, locale, reader }: PartProps & { reader: Who | nu
   const cards = reader === 0 ? [pulls[1], pulls[0]] : pulls
   return (
     <Section title={w.pulls}>
-      <div className={css.rows}>
+      <div className={css.cards}>
         {cards.map(({ who, gets, keeps, why, note }) => (
-          <div key={who}>
+          <div key={who} style={inColoursOf(people[who])}>
             {gets && (
               <>
                 <b>{w.winsOver(name(who))}</b>
@@ -147,7 +148,7 @@ export function Pulls({ report, locale, reader }: PartProps & { reader: Who | nu
             <Reason why={why} locale={locale} />
             {reader !== null &&
               (who === reader ? (
-                <p>{w.textOnYou(name(who === 0 ? 1 : 0))}</p>
+                <p className={css.secret}>{w.textOnYou(name(who === 0 ? 1 : 0))}</p>
               ) : (
                 <div className={css.note}>
                   <p>{w.canText(name(who))}</p>
@@ -181,11 +182,11 @@ export function Arguing({
   report,
   locale,
   ticks,
-  send,
+  picture,
 }: PartProps & {
   ticks: Ticks | null
-  /** The small send button, where people laugh. */
-  send?: ReactNode
+  /** The part as a picture, where people laugh. */
+  picture?: ReactNode
 }) {
   const w = COUPLE_WORDS[locale]
   const { argument, misread, people } = report
@@ -211,60 +212,79 @@ export function Arguing({
             <p className={css.heard}>{hears[locale]}</p>
           </div>
         ))}
-        {/* People take a screenshot of this part, so our address stands in it. */}
-        <p aria-hidden className={css.signed}>
-          {shareBrandDomain()}
-        </p>
-      </div>
-      {send}
-
-      <div className={css.after}>
-        <div>
-          <h3 className={css.h3}>{w.endsIt}</h3>
-          <dl className={css.ends}>
-            {argument.ends.map(({ listener, say }) => (
-              <div key={listener}>
-                <dt>{w.canSay(name(listener === 0 ? 1 : 0))}</dt>
-                <dd className={css.sentence}>{quoted(say[locale])}</dd>
-              </div>
-            ))}
-          </dl>
-          <Reason why={argument.starts.why} locale={locale} />
-        </div>
-        <div>
-          <h3 className={css.h3}>{w.whenToTalk}</h3>
-          <p className={css.sentence}>{argument.bestTime.text[locale]}</p>
-          <Reason why={argument.bestTime.why} locale={locale} />
-        </div>
-        {argument.tells && (
-          <div>
-            <h3 className={css.h3}>{argument.tells.title[locale]}</h3>
-            {argument.tells.lines.map((line) => (
-              <p key={line.en} className={css.sentence}>
-                {line[locale]}
-              </p>
-            ))}
-            <Reason why={argument.tells.why} locale={locale} />
-          </div>
+        {/* People take a screenshot of this part, so our address stands in it. The picture has its own. */}
+        {!picture && (
+          <p aria-hidden className={css.signed}>
+            {shareBrandDomain()}
+          </p>
         )}
       </div>
+      <h3 className={css.h3}>{w.endsIt}</h3>
+      <dl className={css.ends}>
+        {argument.ends.map(({ listener, say }) => (
+          <div key={listener}>
+            <dt>{w.canSay(name(listener === 0 ? 1 : 0))}</dt>
+            <dd className={css.sentence}>{quoted(say[locale])}</dd>
+          </div>
+        ))}
+      </dl>
+      <Reason why={argument.starts.why} locale={locale} />
+      {picture}
     </Section>
   )
 }
 
-export function Gives({ report, locale }: PartProps) {
-  if (!report.gives) return null
+/** The rest about the two, folded: whoever wants more opens it, and the page stays short. */
+export function MoreAboutYou({ report, locale }: PartProps) {
+  const w = COUPLE_WORDS[locale]
+  const { argument, gives, people } = report
+  const items: AccordionItem[] = []
+  if (argument) {
+    items.push({
+      title: w.whenToTalk,
+      body: (
+        <>
+          <p className={css.sentence}>{argument.bestTime.text[locale]}</p>
+          <Reason why={argument.bestTime.why} locale={locale} />
+        </>
+      ),
+    })
+  }
+  if (argument?.tells) {
+    items.push({
+      title: argument.tells.title[locale],
+      body: (
+        <>
+          {argument.tells.lines.map((line) => (
+            <p key={line.en} className={css.sentence}>
+              {line[locale]}
+            </p>
+          ))}
+          <Reason why={argument.tells.why} locale={locale} />
+        </>
+      ),
+    })
+  }
+  if (gives) {
+    items.push({
+      title: w.gives,
+      body: (
+        <div className={css.cards}>
+          {gives.map((line, who) => (
+            <div key={line.id} style={inColoursOf(people[who as Who])}>
+              <p className={css.sentence}>{line.text[locale]}</p>
+              <Reason why={line.why} locale={locale} />
+            </div>
+          ))}
+        </div>
+      ),
+    })
+  }
+  if (items.length === 0) return null
   return (
-    <Section title={COUPLE_WORDS[locale].gives}>
-      <div className={css.gives}>
-        {report.gives.map((line, who) => (
-          <div key={line.id} style={inColoursOf(report.people[who as Who])}>
-            <p className={css.sentence}>{line.text[locale]}</p>
-            <Reason why={line.why} locale={locale} />
-          </div>
-        ))}
-      </div>
-    </Section>
+    <div className={css.folded}>
+      <Accordion items={items} />
+    </div>
   )
 }
 
@@ -296,10 +316,58 @@ const isAhead =
   ({ to }: DateItem) =>
     to >= today
 
+/** So many days stand open. The rest waits under "Later dates". */
+const DAYS_AT_ONCE = 3
+
 /** The dates that are not over yet. A group without any is left out. */
 function ahead(group: DateGroup | null, today: IsoDate): DateGroup | null {
   const items = group?.items.filter(isAhead(today)) ?? []
   return group && items.length > 0 ? { ...group, items } : null
+}
+
+/** Every day with its mark, what to do, and why. */
+function Days({ days, locale }: { days: readonly MarkedDate[]; locale: SiteLocale }) {
+  return (
+    <dl className={css.days}>
+      {days.map(({ from, label, mark, text, why }) => (
+        <div key={from}>
+          <dt>
+            {label[locale]} <span>{mark[locale]}</span>
+          </dt>
+          <dd>
+            <p className={css.sentence}>{text[locale]}</p>
+            <Reason why={why} locale={locale} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+/** Days or months with one reason for all. `quiet`: its title stands on the fold already. */
+function Group({
+  group: { title, items, why },
+  locale,
+  quiet = false,
+}: {
+  group: DateGroup
+  locale: SiteLocale
+  quiet?: boolean
+}) {
+  return (
+    <div className={css.group}>
+      {!quiet && <h3 className={css.h3}>{title[locale]}</h3>}
+      <dl>
+        {items.map(({ from, label, text }) => (
+          <div key={from}>
+            <dt>{label[locale]}</dt>
+            <dd>{text[locale]}</dd>
+          </div>
+        ))}
+      </dl>
+      <Reason why={why} locale={locale} />
+    </div>
+  )
 }
 
 export function Dates({
@@ -338,43 +406,31 @@ export function Dates({
     )
   }
   const days = dates.days?.filter(isAhead(today)) ?? []
-  const groups = [ahead(dates.good, today), ahead(dates.months, today)].filter(
-    (group) => group !== null
-  )
-  if (days.length + groups.length === 0 && !dates.none) return null
+  const [good, months] = [ahead(dates.good, today), ahead(dates.months, today)]
+  if (days.length === 0 && !good && !months && !dates.none) return null
+  const later = days.slice(DAYS_AT_ONCE)
   return (
     <Section title={title} lead={dates.none?.[locale]}>
-      {days.length > 0 && (
-        <dl className={css.days}>
-          {days.map(({ from, label, mark, text, why }) => (
-            <div key={from}>
-              <dt>
-                {label[locale]} <span>{mark[locale]}</span>
-              </dt>
-              <dd>
-                <p>{text[locale]}</p>
-                <Reason why={why} locale={locale} />
-              </dd>
-            </div>
-          ))}
-        </dl>
+      {days.length > 0 && <Days days={days.slice(0, DAYS_AT_ONCE)} locale={locale} />}
+      {good && <Group group={good} locale={locale} />}
+      {months && days.length === 0 && <Group group={months} locale={locale} />}
+      {days.length > 0 && (months || later.length > 0) && (
+        <div className={css.folded}>
+          <Accordion
+            items={[
+              {
+                title: later.length > 0 || !months ? w.moreDates : months.title[locale],
+                body: (
+                  <>
+                    {later.length > 0 && <Days days={later} locale={locale} />}
+                    {months && <Group group={months} locale={locale} quiet={later.length === 0} />}
+                  </>
+                ),
+              },
+            ]}
+          />
+        </div>
       )}
-      <div className={css.dates}>
-        {groups.map((group) => (
-          <div key={group.title.en}>
-            <h3 className={css.h3}>{group.title[locale]}</h3>
-            <dl>
-              {group.items.map(({ from, label, text }) => (
-                <div key={from}>
-                  <dt>{label[locale]}</dt>
-                  <dd>{text[locale]}</dd>
-                </div>
-              ))}
-            </dl>
-            <Reason why={group.why} locale={locale} />
-          </div>
-        ))}
-      </div>
       {dates.together && dates.together.date >= today && (
         <p className={css.sentence}>{dates.together.text[locale]}</p>
       )}
@@ -383,12 +439,20 @@ export function Dates({
 }
 
 /** "Where this comes from", folded: how it was read, what is missing, which rules are ours. */
-export function Sources({ report, locale }: PartProps) {
+export function Sources({
+  report,
+  locale,
+  before,
+}: PartProps & {
+  /** One more thing that folds, above it. */
+  before?: AccordionItem | null
+}) {
   const w = COUPLE_WORDS[locale]
   const { method, pictures, leftOut, ourRules, dayNote, promise } = report.basis
   return (
     <Accordion
       items={[
+        ...(before ? [before] : []),
         {
           title: w.basis,
           body: (

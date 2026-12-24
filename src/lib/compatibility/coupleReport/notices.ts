@@ -2,8 +2,8 @@
  * The fixed sentences around the couple report that must be true word for word: what a link keeps,
  * what we cannot promise, what happens under 18. No engine code in here, so the page can import it.
  *
- * Do not soften them. "We don't show your birthdays" is true. "Nobody can find out your birthdays"
- * is not: the signs and animals in the reasons leave one or two possible dates.
+ * Do not soften them. "No birthdays" behind a link is true. "Nobody can find out your birthdays" is
+ * not: the signs and animals in the reasons leave one or two possible dates.
  */
 import type { Bi } from './types'
 
@@ -35,16 +35,16 @@ export const COUPLE_NOTICES = {
   },
   /** Right under the first button that makes a link to a report. Only names somebody typed go along. */
   link: {
-    en: 'Anyone with the link can read this for 90 days: your first names and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.',
-    ko: '링크가 있는 사람은 누구나 90일 동안 두 분의 이름과 이 글을 읽을 수 있어요. 생일은 보여 주지 않지만, 점성술을 잘 아는 사람은 이 글에서 생일을 알아낼 수 있어요.',
+    en: 'Anyone with the link sees first names and this text for 90 days, no birthdays. Somebody who knows astrology could work those out.',
+    ko: '링크가 있으면 누구나 90일 동안 이름과 이 글을 볼 수 있어요. 생일은 안 보여요. 점성술을 잘 아는 사람은 생일을 알아낼 수 있어요.',
   },
   linkOneName: {
-    en: 'Anyone with the link can read this for 90 days: the name you typed and the text. We don’t show your birthdays, but somebody who knows astrology could work them out.',
-    ko: '링크가 있는 사람은 누구나 90일 동안 적어 주신 이름과 이 글을 읽을 수 있어요. 생일은 보여 주지 않지만, 점성술을 잘 아는 사람은 이 글에서 생일을 알아낼 수 있어요.',
+    en: 'Anyone with the link sees the name you typed and this text for 90 days, no birthdays. Somebody who knows astrology could work those out.',
+    ko: '링크가 있으면 누구나 90일 동안 적어 주신 이름과 이 글을 볼 수 있어요. 생일은 안 보여요. 점성술을 잘 아는 사람은 생일을 알아낼 수 있어요.',
   },
   linkNoName: {
-    en: 'Anyone with the link can read this for 90 days. We don’t show your birthdays, but somebody who knows astrology could work them out.',
-    ko: '링크가 있는 사람은 누구나 90일 동안 이 글을 읽을 수 있어요. 생일은 보여 주지 않지만, 점성술을 잘 아는 사람은 이 글에서 생일을 알아낼 수 있어요.',
+    en: 'Anyone with the link sees this text for 90 days, no birthdays. Somebody who knows astrology could work those out.',
+    ko: '링크가 있으면 누구나 90일 동안 이 글을 볼 수 있어요. 생일은 안 보여요. 점성술을 잘 아는 사람은 생일을 알아낼 수 있어요.',
   },
   /** The same for a crush: only the visitor's name is in that link. */
   linkCrush: {

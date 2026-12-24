@@ -407,6 +407,11 @@ export interface SharePicture {
   line: Bi
   /** The reason in at most 12 English words, without a number. */
   why: Bi
+  /**
+   * For the picture under the argument, which never carries a name: of the two pairs of sentences
+   * the shorter one. Null for a crush, under 18 and without an argument.
+   */
+  argument: ArgumentTurn | null
 }
 
 export interface ShareMessages {
@@ -415,12 +420,10 @@ export interface ShareMessages {
   /** About the person who gets it, ends with a question. The link is added by the page. */
   message: Bi
   /**
-   * The same with the visitor's own count: "{n} of {m}" is filled in by the page. Only when more
-   * than half of the lines are ticked, never "I ticked 0 of 5".
+   * The same with the visitor's own count: "{n} of {m}" is filled in by the page. From one tick on,
+   * never "I ticked 0 of 5".
    */
   messageWithTicks: Bi
-  /** For the small send button under what is said and heard. Null for a crush. */
-  argument: Bi | null
   /** Sent back from the shared page: "I read ours. {n} of {m} are true." */
   reply: Bi
   /** First line of the shared page: "Maya made this from your two birthdays." */

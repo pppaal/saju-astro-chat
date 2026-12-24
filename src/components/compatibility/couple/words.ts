@@ -149,7 +149,12 @@ const en = {
   tap: N.tap.en as string,
   /** Under a reason: opens the old names and the rule. */
   how: 'How we know',
-  ticked: (n: number, m: number) => `You ticked ${n} of ${m}.`,
+  /** Under the argument, as soon as something is ticked. */
+  right: (n: number, m: number) => `${n} of ${m} right.`,
+  sameList: (other: string) => `${other} gets the same list, and sees your ticks at the end.`,
+  askHowMany: (other: string) => `Ask ${other} how many`,
+  /** Beside the other buttons that send the report. */
+  ticksGoAlong: 'What you ticked goes along.',
   says: (name: string) => `${name} says`,
   hears: (name: string) => `${name} hears`,
   endsIt: 'What ends it',
@@ -164,6 +169,7 @@ const en = {
   copied: 'Copied',
   copyFailed: 'Your browser didn’t let us copy. Hold your finger on the text instead.',
   dates: 'Dates for the two of you',
+  moreDates: 'Later dates',
   datesCrush: 'When to ask',
   datesLoading: 'Comparing both your calendars, day by day',
   datesFailed: 'The dates didn’t load.',
@@ -199,8 +205,6 @@ const en = {
   friendMessage: 'A page that has never met us wrote this. Does it sound like us?',
   send: {
     title: 'Ready to send',
-    /** The small button under what is said and heard. */
-    part: 'Send this part',
     making: 'Making your link',
     wait: 'One moment',
     share: 'Send it',
@@ -243,9 +247,27 @@ const en = {
     },
   },
 
-  /* --------------------------------------------------------------- picture -- */
+  /* -------------------------------------------- the picture of the argument -- */
+  argumentPicture: {
+    /** On the picture itself. */
+    saying: 'One of us says',
+    hearing: 'The other hears',
+    from: 'Read from two birthdays',
+    share: 'Share this picture',
+    save: 'Save this picture',
+    note: 'No names, no birthdays on it.',
+    toStory: 'Make it story size',
+    toPost: 'Make it post size',
+    failed: 'We couldn’t draw the picture on this phone. A screenshot of this part works, too.',
+    alt: (says: string, hears: string) =>
+      `A picture to share. One of us says: ${says} The other hears: ${hears}`,
+  },
+
+  /* ----------------------------------------------- the picture of the headline -- */
   picture: {
     title: 'Your picture',
+    /** When it is the second picture of the page, and folded. */
+    second: 'Your headline as a picture',
     lead: 'For your story or feed. No birthdays on it.',
     story: 'Story',
     post: 'Post',
@@ -271,6 +293,13 @@ const en = {
     wrongDateLink: 'Put in the right one',
     reply: 'Send it back',
     replyPlain: 'I read ours.',
+    /** The sender's ticks came along behind the "#" of the address. */
+    theirs: (sender: string) =>
+      `${sender} went through the same list. Tick yours first, then look.`,
+    showTheirs: (sender: string) => `Show me ${sender}’s`,
+    both: 'You both ticked:',
+    onlyOne: (name: string) => `Only ${name}:`,
+    onlyYou: 'Only you:',
     replyFriend: 'I read yours. Now I want one, too.',
     replyFriendTicks: (n: number, m: number) => `I read yours. ${n} of ${m} are true.`,
     again: 'Read it with somebody else',
@@ -416,7 +445,10 @@ const ko: CoupleWords = {
   weekCrush: '연락하기 전에',
   tap: N.tap.ko,
   how: '어떻게 아나요',
-  ticked: (n, m) => `${m}개 중에 ${n}개를 골랐어요.`,
+  right: (n, m) => `${m}개 중에 ${n}개가 맞아요.`,
+  sameList: (other) => `${other}도 같은 목록을 받고, 끝에서 내가 고른 걸 봐요.`,
+  askHowMany: (other) => `${other}에게도 물어보기`,
+  ticksGoAlong: '고른 것도 같이 가요.',
   says: (name) => `${name}의 말`,
   hears: (name) => `${name}에게 들리는 말`,
   endsIt: '이 말이면 끝나요',
@@ -430,6 +462,7 @@ const ko: CoupleWords = {
   copied: '복사했어요',
   copyFailed: '브라우저가 복사를 막았어요. 글자를 길게 눌러 주세요.',
   dates: '두 분의 날짜',
+  moreDates: '그 뒤의 날짜',
   datesCrush: '언제 물어보면 좋을까',
   datesLoading: '두 분의 달력을 하루씩 견주고 있어요',
   datesFailed: '날짜를 불러오지 못했어요.',
@@ -463,7 +496,6 @@ const ko: CoupleWords = {
   friendMessage: '우리를 만난 적도 없는 페이지가 쓴 글이야. 우리 같아?',
   send: {
     title: '보낼 준비가 됐어요',
-    part: '이 부분만 보내기',
     making: '링크를 만들고 있어요',
     wait: '잠시만요',
     share: '보내기',
@@ -500,8 +532,23 @@ const ko: CoupleWords = {
     message: { title: 'DestinyPal 초대', text: '여기서 내 사주 봤어. 네 것도 무료야.' },
   },
 
+  argumentPicture: {
+    saying: '한 사람은 이렇게 말해요',
+    hearing: '다른 사람은 이렇게 들어요',
+    from: '생일 두 개로 읽었어요',
+    share: '이 그림 보내기',
+    save: '이 그림 저장하기',
+    note: '이름도 생일도 없어요.',
+    toStory: '스토리 크기로 바꾸기',
+    toPost: '게시물 크기로 바꾸기',
+    failed: '이 휴대폰에서는 그림을 그리지 못했어요. 이 부분을 캡처해도 좋아요.',
+    alt: (says, hears) =>
+      `공유할 그림이에요. 한 사람은 이렇게 말해요: ${says} 다른 사람은 이렇게 들어요: ${hears}`,
+  },
+
   picture: {
     title: '두 분의 그림',
+    second: '제목을 그림으로',
     lead: '스토리나 피드에 올려 보세요. 생일은 들어가지 않아요.',
     story: '스토리',
     post: '게시물',
@@ -522,6 +569,11 @@ const ko: CoupleWords = {
     wrongDateLink: '맞는 생일 넣기',
     reply: '답장하기',
     replyPlain: '우리 거 읽었어.',
+    theirs: (sender) => `${sender}도 같은 목록을 봤어요. 먼저 내 것을 고르고, 그다음에 보세요.`,
+    showTheirs: (sender) => `${sender} 것 보기`,
+    both: '둘 다 고른 것:',
+    onlyOne: (name) => `${name}만 고른 것:`,
+    onlyYou: '나만 고른 것:',
     replyFriend: '너희 거 읽었어. 나도 해 봐야겠다.',
     replyFriendTicks: (n, m) => `너희 거 읽었어. ${m}개 중에 ${n}개가 맞아.`,
     again: '다른 사람과도 보기',

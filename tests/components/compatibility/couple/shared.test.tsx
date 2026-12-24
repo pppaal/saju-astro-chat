@@ -38,11 +38,10 @@ afterEach(() => {
 
 describe('what goes back into the chat', () => {
   const { report } = DATING_LINK
-  it('has the count only when more than half is true', () => {
+  it('has the count as soon as something is ticked', () => {
     expect(replyFor(report, 0, false, 'en')).toBe('I read ours.')
-    expect(replyFor(report, 2, false, 'en')).toBe('I read ours.')
-    expect(replyFor(report, 3, false, 'en')).toBe('I read ours. 3 of 5 are true.')
-    expect(replyFor(report, 1, true, 'en')).toBe('I read yours. Now I want one, too.')
+    expect(replyFor(report, 2, false, 'en')).toBe('I read ours. 2 of 5 are true.')
+    expect(replyFor(report, 0, true, 'en')).toBe('I read yours. Now I want one, too.')
     expect(replyFor(report, 5, true, 'en')).toBe('I read yours. 5 of 5 are true.')
   })
 
@@ -67,7 +66,7 @@ describe('the page behind a link', () => {
     expect((await axe(container)).violations).toEqual([])
     const boxes = screen.getAllByRole('checkbox')
     for (const box of boxes.slice(0, 4)) fireEvent.click(box)
-    expect(screen.getByText('You ticked 4 of 5.')).toBeTruthy()
+    expect(screen.getByText('4 of 5 right.')).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Send it back' })[0])
     })
@@ -108,6 +107,84 @@ describe('the page behind a link', () => {
     open({ ...DATING_LINK, report: { ...DATING_LINK.report, dates: null } })
     expect(screen.queryByText('Dates for the two of you')).toBeNull()
     expect(screen.queryByText('Comparing both your calendars, day by day')).toBeNull()
+  })
+})
+
+describe('the ticks of the one who sent the link', () => {
+  const address = '/r/token?utm_source=x'
+  const arrive = (ticks: string, link = DATING_LINK, toFriend = false) => {
+    window.history.replaceState(null, '', address + ticks)
+    return open(link, toFriend)
+  }
+  const { week, argument } = DATING_LINK.report
+  const titles = [...week.map(({ title }) => title.en), argument!.title.en]
+  const look = () => screen.queryByRole('button', { name: 'Show me Maya’s' })
+
+  beforeEach(() => sessionStorage.clear())
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  it('come after the own ones, side by side, and leave the address bar', async () => {
+    const container = arrive('#t=10011')
+    expect(window.location.hash).toBe('')
+    expect(window.location.pathname + window.location.search).toBe(address)
+    // Nothing on the page gives them away before that.
+    expect(screen.queryByText(/both ticked/)).toBeNull()
+    expect(screen.getByText(/^Maya went through the same list\./)).toBeTruthy()
+
+    const boxes = screen.getAllByRole('checkbox')
+    fireEvent.click(boxes[0])
+    fireEvent.click(boxes[1])
+    fireEvent.click(look()!)
+    const said = (who: string) => screen.getByText(who).parentElement?.textContent
+    expect(said('You both ticked:')).toBe(`You both ticked: ${titles[0]}`)
+    expect(said('Only Maya:')).toBe(`Only Maya: ${titles[3]}, ${titles[4]}`)
+    expect(said('Only you:')).toBe(`Only you: ${titles[1]}`)
+    expect((await axe(container)).violations).toEqual([])
+  })
+
+  it('are still there after a reload, and not on another link', () => {
+    arrive('#t=10011')
+    cleanup()
+    open(DATING_LINK)
+    expect(look()).toBeTruthy()
+    cleanup()
+    window.history.replaceState(null, '', '/r/another')
+    open(DATING_LINK)
+    expect(look()).toBeNull()
+  })
+
+  it('are ignored when they do not fit these lines', () => {
+    for (const ticks of ['', '#t=', '#t=1001', '#t=100111', '#t=10x11', '#t=00000', '#t=1<b>1']) {
+      const container = arrive(ticks)
+      expect(look(), ticks).toBeNull()
+      expect(container.textContent).not.toMatch(/same list|of 5 right/)
+      expect(window.location.hash).toBe('')
+      cleanup()
+    }
+  })
+
+  it('leave every other part of an address alone', () => {
+    arrive('#somewhere')
+    expect(window.location.hash).toBe('#somewhere')
+  })
+
+  it('are never shown to a friend', () => {
+    arrive('#t=10011', DATING_LINK, true)
+    expect(look()).toBeNull()
+    expect(window.location.hash).toBe('')
+  })
+})
+
+describe('a link from before', () => {
+  it('opens without the parts that came later', async () => {
+    const { inShort: _a, pulls: _b, picture, ...rest } = DATING_LINK.report
+    const { argument: _c, ...old } = picture
+    const report = { ...rest, picture: old } as unknown as CoupleSharePayload['report']
+    const container = open({ ...DATING_LINK, report })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(report.lead.text.en)
+    expect(screen.getByText(report.week[0].text.en)).toBeTruthy()
+    expect(screen.queryByText('You two, in short')).toBeNull()
+    expect((await axe(container)).violations).toEqual([])
   })
 })
 

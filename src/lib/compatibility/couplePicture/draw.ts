@@ -1,4 +1,5 @@
 /** Paints the picture on the visitor's own device. Nothing about the two people leaves it. */
+import { layoutArgument, type ArgumentPictureText } from './argument'
 import { dayArtSrc } from './fields'
 import {
   layoutPicture,
@@ -19,9 +20,12 @@ async function loadArt(src: string): Promise<HTMLImageElement> {
 /** An element of the page in each of its two fonts: the names of the files change with every build. */
 export type WrittenIn = Record<PictureFont, Element>
 
+/** The headline over its two drawings, or what is said and heard in an argument. */
+export type AnyPictureText = PictureText | ArgumentPictureText
+
 export async function drawPicture(
   format: PictureFormat,
-  text: PictureText,
+  text: AnyPictureText,
   writtenIn: WrittenIn
 ): Promise<Blob> {
   const families = {
@@ -47,7 +51,8 @@ export async function drawPicture(
     pen.font = fontOf(font, size, weight)
     return pen.measureText(part).width
   }
-  const { width, height, drawn } = layoutPicture(format, text, measure)
+  const { width, height, drawn } =
+    'says' in text ? layoutArgument(format, text, measure) : layoutPicture(format, text, measure)
   const art = new Map(
     await Promise.all(
       text.pictures.map(async (picture) => [picture, await loadArt(dayArtSrc(picture))] as const)

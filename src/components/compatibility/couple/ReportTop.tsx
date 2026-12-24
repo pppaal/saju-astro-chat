@@ -22,23 +22,24 @@ export const atStart = (text: string) => text.charAt(0).toUpperCase() + text.sli
 /** In quotation marks, and what is quoted inside gets the small ones. */
 export const quoted = (text: string) => `“${text.replace(/“/g, '‘').replace(/”/g, '’')}”`
 
-/** The small line under a sentence, "Why:" in front. The old names wait one tap away. */
+/** The small line under a sentence, "Why:" in front. A tap on it opens the old names below. */
 export function Reason({ why, locale }: { why: Why; locale: SiteLocale }) {
   const text = [why.text[locale], why.odds?.text[locale]].filter(Boolean).join(' ')
   const end = text.slice(0, 14).indexOf(':') + 1
-  return (
+  const words = (
     <>
-      <p className={css.reason}>
-        <strong>{text.slice(0, end)}</strong>
-        {text.slice(end)}
-      </p>
-      {why.how && (
-        <details className={css.how}>
-          <summary>{COUPLE_WORDS[locale].how}</summary>
-          <p>{why.how[locale]}</p>
-        </details>
-      )}
+      <strong>{text.slice(0, end)}</strong>
+      {text.slice(end)}
     </>
+  )
+  if (!why.how) return <p className={css.reason}>{words}</p>
+  return (
+    <details className={css.reason}>
+      <summary>
+        {words} <u>{COUPLE_WORDS[locale].how}</u>
+      </summary>
+      <p>{why.how[locale]}</p>
+    </details>
   )
 }
 
@@ -60,7 +61,7 @@ export function PictureTile({ person, locale }: { person: CouplePersonView; loca
 }
 
 /** From this many letters on, the sentence is set a step smaller, so the button stays in sight. */
-const LONG_LEAD: Record<SiteLocale, number> = { en: 56, ko: 34 }
+const LONG_LEAD: Record<SiteLocale, number> = { en: 42, ko: 24 }
 
 export interface ReportTopProps {
   report: CoupleReport
@@ -99,7 +100,7 @@ export function ReportTop({ report, locale, before, children }: ReportTopProps) 
 export function EasyAndWork({ inShort, locale }: { inShort: InShort; locale: SiteLocale }) {
   return (
     <>
-      <div className={css.rows}>
+      <div className={css.halves}>
         {[inShort.easy, inShort.work].map(
           (half) =>
             half && (

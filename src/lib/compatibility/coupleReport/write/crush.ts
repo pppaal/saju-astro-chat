@@ -62,7 +62,12 @@ export function writeCrush(couple: Couple): CoupleReport {
   /** The other one never agreed to be talked about, so nothing that is sent or drawn has the name. */
   const quiet = withoutSecondName(couple)
   const quietLine = fill((ask ?? ASK_BY_PICTURE[picture]).lead, hold(quiet, { N: OTHER }))
-  const sharePicture = writePicture(quiet, { pairName, line: quietLine, short })
+  const sharePicture = writePicture(quiet, {
+    pairName,
+    line: quietLine,
+    short,
+    argument: null,
+  })
 
   const week: WeekRow[] = [
     ...(ask
@@ -125,7 +130,6 @@ export function writeCrush(couple: Couple): CoupleReport {
       message: friend,
       /** Nobody asks a friend how many of the lines are true. */
       messageWithTicks: friend,
-      argument: null,
       reply: fill(CRUSH.reply, { P: topic }),
       linkTop: couple.names[0]
         ? fill(CRUSH.linkTop, { ...hold(couple, { A: 0 }), P: topic })

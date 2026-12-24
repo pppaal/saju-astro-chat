@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, ButtonLink } from '@/components/site/Button'
 import type { SiteLocale } from '@/components/site/links'
 import { SitePage } from '@/components/site/SitePage'
@@ -14,15 +14,17 @@ import {
   AlsoRare,
   Arguing,
   Dates,
-  Gives,
   InShortPart,
+  MoreAboutYou,
   Note,
   Pulls,
   Sources,
   tickable,
   Week,
 } from './ReportBody'
-import { ReportTop } from './ReportTop'
+import { atStart, ReportTop } from './ReportTop'
+import { BothTicks, TicksBox } from './TicksBox'
+import { takeTicks } from './ticksInAddress'
 import { useToday } from './today'
 import { COUPLE_WORDS } from './words'
 
@@ -35,7 +37,7 @@ export interface SharedCoupleReportProps {
   toFriend: boolean
 }
 
-/** What goes back into the chat. The count only when it is a good one, as on the way there. */
+/** What goes back into the chat, with the count as soon as there is one, as on the way there. */
 export function replyFor(
   report: StoredCoupleReport,
   ticked: number,
@@ -46,9 +48,9 @@ export function replyFor(
   const reply = report.messages.reply[locale]
   if (report.form === 'crush') return reply
   const all = tickable(report).length
-  const good = ticked > all / 2
-  if (toFriend) return good ? w.replyFriendTicks(ticked, all) : w.replyFriend
-  return good ? reply.replace('{n}', String(ticked)).replace('{m}', String(all)) : w.replyPlain
+  if (ticked === 0) return toFriend ? w.replyFriend : w.replyPlain
+  if (toFriend) return w.replyFriendTicks(ticked, all)
+  return reply.replace('{n}', String(ticked)).replace('{m}', String(all))
 }
 
 /** The whole report behind a link, for the other one of the two or for a friend. No form, no sign-up. */
@@ -63,7 +65,16 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
   const [ids, setIds] = useState<readonly string[]>([])
   const toast = useToast()
 
-  const all = tickable(report)
+  /** What the sender ticked. It came with the link and is only shown to the other one of the two. */
+  const [theirs, setTheirs] = useState<readonly string[] | null>(null)
+  const [compared, setCompared] = useState(false)
+  useEffect(() => {
+    const found = takeTicks(tickable(report))
+    if (found && !outsider) setTheirs(found)
+  }, [report, outsider])
+
+  const lines = tickable(report)
+  const sender = report.people[from].label[locale]
   const ticks = crush
     ? null
     : {
@@ -119,37 +130,49 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
           )
         )}
       </ReportTop>
-      <AlsoRare report={report} locale={locale} />
-      <InShortPart report={report} locale={locale} />
-      <Pulls report={report} locale={locale} reader={reader} />
-      <Week report={report} locale={locale} ticks={ticks} />
-      <Arguing report={report} locale={locale} ticks={ticks} />
-      {ids.length > 0 && (
-        <div className={css.answer}>
-          <p role="status" className={css.count}>
-            {w.ticked(ids.length, all.length)}
-          </p>
-          <Button kind="second" compact onClick={() => void reply()}>
-            {w.shared.reply}
-          </Button>
-        </div>
-      )}
-      <Gives report={report} locale={locale} />
-      <Note report={report} locale={locale} reader={reader} />
-      <Dates dates={report.dates} crush={crush} locale={locale} today={today} />
-      {report.closing && <p className={css.closing}>{report.closing[locale]}</p>}
+      <div className={css.report}>
+        <AlsoRare report={report} locale={locale} />
+        <InShortPart report={report} locale={locale} />
+        <Pulls report={report} locale={locale} reader={reader} />
+        <Week report={report} locale={locale} ticks={ticks} />
+        <Arguing report={report} locale={locale} ticks={ticks} />
+        {(ids.length > 0 || theirs) && (
+          <TicksBox right={ids.length} of={lines.length} locale={locale}>
+            {theirs &&
+              (compared ? (
+                <BothTicks
+                  report={report}
+                  locale={locale}
+                  mine={ids}
+                  theirs={theirs}
+                  sender={sender}
+                />
+              ) : (
+                <>
+                  <p>{w.shared.theirs(atStart(sender))}</p>
+                  <Button kind="second" compact onClick={() => setCompared(true)}>
+                    {w.shared.showTheirs(sender)}
+                  </Button>
+                </>
+              ))}
+            {ids.length > 0 && answer}
+          </TicksBox>
+        )}
+        <MoreAboutYou report={report} locale={locale} />
+        <Note report={report} locale={locale} reader={reader} />
+        <Dates dates={report.dates} crush={crush} locale={locale} today={today} />
+        {report.closing && <p className={css.closing}>{report.closing[locale]}</p>}
 
-      <div className={`${css.send} ${css.again}`}>
-        {mainIsMine ? own : answer}
-        {mainIsMine ? answer : own}
-        <p>{w.shared.free}</p>
-      </div>
-      <div className={css.sourcesBlock}>
+        <div className={`${css.send} ${css.again}`}>
+          {mainIsMine ? own : answer}
+          {mainIsMine ? answer : own}
+          <p>{w.shared.free}</p>
+        </div>
         <Sources report={report} locale={locale} />
+        <p className={css.aboutYou}>
+          {w.shared.aboutYou} <TextLink href="/contact">{w.shared.aboutYouLink}</TextLink>
+        </p>
       </div>
-      <p className={css.aboutYou}>
-        {w.shared.aboutYou} <TextLink href="/contact">{w.shared.aboutYouLink}</TextLink>
-      </p>
     </SitePage>
   )
 }
