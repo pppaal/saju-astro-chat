@@ -92,7 +92,7 @@ export const HISTORY_WORDS: Record<SiteLocale, HistoryWords> = {
     loading: 'Getting your readings',
     find: {
       label: 'Find a reading',
-      example: 'A word you used, or a card',
+      example: 'A word or a card',
       count: (n, more) => (more ? `Your latest ${n} readings` : many(n, 'reading', 'readings')),
       found: (n, search) => `${n ? many(n, 'reading', 'readings') : 'No reading'} with “${search}”`,
       looking: 'Looking through your older readings too',
@@ -193,7 +193,7 @@ export const HISTORY_WORDS: Record<SiteLocale, HistoryWords> = {
     loading: '기록을 불러오고 있어요',
     find: {
       label: '리딩 찾기',
-      example: '질문에 쓴 말이나 카드 이름',
+      example: '말이나 카드 이름',
       count: (n, more) => (more ? `최근 리딩 ${n}개` : `리딩 ${n}개`),
       found: (n, search) => (n ? `“${search}” 리딩 ${n}개` : `“${search}” 리딩이 없어요`),
       looking: '예전 리딩도 찾아보고 있어요',
