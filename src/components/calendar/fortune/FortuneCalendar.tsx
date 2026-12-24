@@ -914,6 +914,7 @@ export default function FortuneCalendar({
     onAddTime: counselorBirth ? openBirthTime : undefined,
     // 예시 달(모두에게 같은 견본)은 '내' 것이 아니라 공유 버튼을 두지 않는다.
     onShare: model.sample ? undefined : onShareDay,
+    sample: model.sample,
     sharingIso: sharingKey,
   }
 

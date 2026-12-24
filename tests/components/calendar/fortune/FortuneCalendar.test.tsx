@@ -371,6 +371,16 @@ describe('header', () => {
     expect(box3.textContent).not.toContain('helper animals')
   })
 
+  it('the example month explains the signs in the fold, because the box under the month is not there', async () => {
+    const months = [makeMonth('2026-12', { acts: true })]
+    render(<FortuneCalendar model={makeModel({ sample: true, months })} />)
+    expect(screen.queryByTestId('your-signs')).toBeNull()
+    fireEvent.click(cell('2026-12-24'))
+    await flushFrames()
+    const what = 'In Korean astrology every year, month, day and hour has an animal.'
+    expect(dialog().querySelector(`.${styles.mbody}`)!.textContent).toContain(what)
+  })
+
   it('asks for the birth time in the first line when the birth day is not sure', () => {
     const month = {
       ...makeMonth('2026-12', { acts: true }),

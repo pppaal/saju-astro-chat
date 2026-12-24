@@ -149,6 +149,8 @@ export interface DayReadProps {
   onWhyOpen?: () => void
   /** 'Share this day'(성장 계획 #5) — 내 달력에서만(예시 달은 넘기지 않는다). */
   onShare?: (day: PlainDay) => void
+  /** 예시 달: 달력 아래에 네 자리 설명이 없으므로 접힘이 한 문장으로 설명한다. */
+  sample?: boolean
   /** 링크를 만드는 중인 날(버튼 잠금). */
   sharingIso?: string | null
 }
@@ -316,6 +318,7 @@ export function DayRead(props: DayReadProps) {
             {acts && month.key && month.key.signs.length > 0 && (
               <>
                 <h4>{say.signsTitle(month.key.signs.length, L)}</h4>
+                {props.sample && <p>{ui('signsWhat', L)}</p>}
                 <p>{signLine(month.key)}</p>
                 <p>{say.dayIs(day.iso, acts.name, L)}</p>
               </>

@@ -226,7 +226,7 @@ export const DO_LINES: Table<ActTopic> = {
     ],
     free: [
       ['Read on the couch until lunch.', '점심때까지 소파에서 책을 읽으세요.'],
-      ['Go to the museum you keep driving past.', '늘 지나치기만 하던 박물관에 가 보세요.', 'open'],
+      ['Go to the museum you always walk past.', '늘 지나치기만 하던 박물관에 가 보세요.', 'open'],
       ['Let someone take care of you for once.', '한 번쯤은 남이 챙겨 주게 두세요.'],
       ['Watch the documentary you saved.', '저장해 둔 그 다큐멘터리를 보세요.'],
       [
@@ -321,10 +321,10 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
     week: [
       ['Don’t reply in the family chat right away.', '가족 단톡방에 바로 답하지 마세요.'],
       ['Don’t take sides in a family fight.', '집안 다툼에서 편들지 마세요.'],
-      ['Don’t promise your family a date yet.', '가족에게 날짜를 벌써 약속하지 마세요.'],
+      ['Don’t promise your family a date yet.', '가족에게 날짜를 벌써 약속하지 마세요.', 'grown'],
       ['Don’t ask who left the dishes.', '설거지를 누가 안 했는지 묻지 마세요.'],
       ['Don’t call home to win an argument.', '따지려고 집에 전화하지 마세요.', 'grown'],
-      ['Don’t make all the family plans alone.', '집안 계획을 혼자 다 떠안지 마세요.'],
+      ['Don’t make all the family plans alone.', '집안 계획을 혼자 다 떠안지 마세요.', 'grown'],
       ['Don’t tell a relative how to live.', '친척에게 이래라저래라 하지 마세요.'],
       ['Don’t clean the whole house in one night.', '하룻밤에 온 집을 다 치우려 하지 마세요.'],
     ],
@@ -335,7 +335,7 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
         '가족에게 들르되 하루 종일 있지는 마세요.',
         'grown',
       ],
-      ['Don’t cook for ten people by yourself.', '열 사람 음식을 혼자 다 하지 마세요.'],
+      ['Don’t cook for ten people by yourself.', '열 사람 음식을 혼자 다 하지 마세요.', 'grown'],
       ['Don’t rearrange somebody else’s kitchen.', '남의 부엌을 내 식으로 바꾸지 마세요.'],
       ['Don’t answer “So when are you going to…?”', '“너는 언제 할 거니?”에는 웃고 넘어가세요.'],
       ['Don’t bring up the past over dessert.', '디저트 먹다가 옛일을 꺼내지 마세요.'],
@@ -382,7 +382,7 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
       ['Don’t clean out the whole garage.', '창고를 통째로 치우지 마세요.'],
       ['Leave one errand for another day.', '볼일 하나는 다른 날로 넘기세요.'],
       [
-        'Don’t drive to a third store for one thing.',
+        'Don’t go to a third store for one thing.',
         '그거 하나 찾자고 세 번째 가게까지 가지 마세요.',
         'open',
       ],
@@ -556,13 +556,13 @@ export const BEST_LINES: Table<ActTopic> = {
   things: {
     week: [
       ['Do the one big chore you’ve been dodging.', '피해 다니던 그 큰일 하나를 하세요.'],
-      ['Finish the job that’s been 90% done for weeks.', '몇 주째 90%인 그 일을 끝내세요.'],
+      ['Finish the thing that’s been 90% done for weeks.', '몇 주째 90%인 그 일을 끝내세요.'],
       ['Settle the thing you keep saying you’ll settle.', '정리해야지 하던 그 일을 정리하세요.'],
     ],
     free: [
       ['Do the one big chore you’ve been dodging.', '피해 다니던 그 큰일 하나를 하세요.'],
       ['Clear the room you keep the door closed on.', '문 닫아 두고 지내던 그 방을 치우세요.'],
-      ['Finish the job that’s been 90% done for weeks.', '몇 주째 90%인 그 일을 끝내세요.'],
+      ['Finish the thing that’s been 90% done for weeks.', '몇 주째 90%인 그 일을 끝내세요.'],
     ],
   },
   duty: {
