@@ -541,7 +541,8 @@ daily-rotating anonymous visitor hash is unchanged.
   visitor-day takes its source from that day's first page view with any source signal; Threads
   and Instagram signals win over generic tags. It also lists visits per in-app browser and the
   top tag combinations.
-- **Owner step — set these two links once.** Threads profile: `https://destinypal.com/go/threads`.
+- **Owner step — set these two links once,** as soon as `/go/threads` opens on the live site, and
+  copy them exactly (small letters). Threads profile: `https://destinypal.com/go/threads`.
   Instagram profile: `https://destinypal.com/go/instagram`. (Film accounts: `/go/tiktok`,
   `/go/youtube`.) They stay as they are: the site sends the visitor on to the page of the day, by the
   same US Eastern day as the posts. The one table is `src/lib/social/bioTarget.ts`: `/2027` from
