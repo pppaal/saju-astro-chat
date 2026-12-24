@@ -440,8 +440,8 @@ export function formatCoupleYears(t: CoupleYears, lang: Lang, o: CoupleFormatOpt
   if (!rows.length) return ''
   const js = sidesOf(t).some(([, m]) => m.houses === 'ok')
     ? ko
-      ? ' · 목성/토성 숫자 = 그 행성이 지나는 그 사람 본명 하우스'
-      : ' · J/S = the natal houses Jupiter/Saturn pass through for that person'
+      ? ' · 목성/토성 숫자 = 그 행성이 지나는 그 사람 본명 하우스(3→4 = 그해에 4하우스로 들어감)'
+      : ' · J/S = the natal houses Jupiter/Saturn pass through for that person (3→4 = enters house 4 during that year)'
     : ''
   const marks = sidesOf(t).some(([, m]) => m.milestones.length)
     ? ko

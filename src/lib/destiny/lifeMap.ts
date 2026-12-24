@@ -522,8 +522,8 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
     if (out.length) out.push('')
     const js = astroMarks
       ? ko
-        ? '; 목성/토성 숫자 = 그 행성이 지나는 본명 하우스'
-        : '; J/S = natal houses Jupiter/Saturn pass through'
+        ? '; 목성/토성 숫자 = 그 행성이 지나는 본명 하우스(3→4 = 그해에 4하우스로 들어감)'
+        : '; J/S = natal houses Jupiter/Saturn pass through (3→4 = enters house 4 during that year)'
       : ''
     if (period) {
       out.push(

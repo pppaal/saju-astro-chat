@@ -95,7 +95,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
       '\n33~42 2025-04-17~2035-04-16 己亥 (Companion/Direct Wealth): Earth neither/Water rival · 亥申 harm year · 亥卯 half-trine month · 亥辰 resentment hour · home: lightly opposed, work: lightly joined, plans: lightly opposed\n'
     )
     expect(en).toContain(
-      '\n## YEAR TABLE (saju years from Ipchun, early February; pillar, the age they turn that year, (ten gods); the rest as in LIFE MAP; J/S = natal houses Jupiter/Saturn pass through)\n'
+      '\n## YEAR TABLE (saju years from Ipchun, early February; pillar, the age they turn that year, (ten gods); the rest as in LIFE MAP; J/S = natal houses Jupiter/Saturn pass through (3→4 = enters house 4 during that year))\n'
     )
     expect(en).toContain(
       '\n2027 丁未 35 (Indirect Resource/Companion): Fire helper/Earth neither · void 未 · home: joined, work: lightly joined + opposed, close ties: opposed · seat clash · J5→6 S12\n'

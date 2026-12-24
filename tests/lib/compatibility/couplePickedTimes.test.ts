@@ -380,6 +380,14 @@ describe('words', () => {
     expect(saturdaysText('2032-03-05', '2032-04-03', 'ko')).toBe('토요일 3월 6·13·20·27일, 4월 3일')
     expect(saturdaysText('2032-03-07', '2032-03-12', 'en')).toBe('')
   })
+  it('Saturdays of the year-end holidays stand apart: nobody offers Christmas weekend for a wedding', () => {
+    expect(saturdaysText('2028-12-06', '2029-01-03', 'en')).toBe(
+      'Saturdays December 9, 16; December 23, 30 are holiday weekends'
+    )
+    expect(saturdaysText('2032-12-06', '2033-01-08', 'ko')).toBe(
+      '토요일 12월 11·18일, 1월 8일; 12월 25일, 1월 1일은 연말 휴일'
+    )
+  })
 
   it('names: 님 in Korean, bare in English, A and B when a name cannot stand', () => {
     const t = '{A}: x · {B}: y'

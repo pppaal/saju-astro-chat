@@ -124,6 +124,9 @@ today (`today 2026-12-06 Sun`, `오늘 2026-12-06 일요일`): an answer ends wi
 With counselor `v33` the couple blocks follow the same two rules: `COMPAT_TIMING_FORMAT_VERSION` `v9` keeps eclipses,
 exact dates and the slow transits after each person's three closest for a question about planets, and
 `COMPAT_YEARS_FORMAT_VERSION` `v8` prints fifteen years ahead.
+In the same unreleased versions the head of the year table says what an arrow between two houses means (`3→4 = enters
+house 4 during that year`; an answer had started a passage a year late), and the Saturdays of a wedding week that fall
+between December 20 and January 2 stand apart as holiday weekends.
 
 `COMPAT_YEARS_FORMAT_VERSION` starts at `v1` (facts only: both people's ten-year cycles, one row per
 year from ten back to thirty ahead — fifteen since `v8` — and the ranked love years). Before that the block was built on every turn.

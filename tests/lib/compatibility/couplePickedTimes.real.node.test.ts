@@ -428,16 +428,19 @@ function yearEnds(picks: ReturnType<typeof pickCoupleTimes>, viewer: string): Se
   )
 }
 
-/** 'March 6, 13, 20, 27, April 3' — 달력으로 다시 센 토요일. */
+/** 'March 6, 13, 20, 27, April 3' — 달력으로 다시 센 토요일. 12월 20일부터 1월 2일까지는 뒤에 따로. */
 function saturdays(from: string, through: string): string {
-  const out: string[] = []
-  let month = ''
+  const lists: Record<'usual' | 'holiday', string[]> = { usual: [], holiday: [] }
+  const last = { usual: '', holiday: '' }
   for (let t = Date.parse(from); t <= Date.parse(through); t += 86_400_000) {
     const d = new Date(t)
     if (d.getUTCDay() !== 6) continue
+    const [month, day] = [d.getUTCMonth() + 1, d.getUTCDate()]
+    const kind = (month === 12 && day >= 20) || (month === 1 && day <= 2) ? 'holiday' : 'usual'
     const name = d.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })
-    out.push(name === month ? `${d.getUTCDate()}` : `${name} ${d.getUTCDate()}`)
-    month = name
+    lists[kind].push(name === last[kind] ? `${day}` : `${name} ${day}`)
+    last[kind] = name
   }
-  return out.join(', ')
+  const usual = lists.usual.join(', ')
+  return lists.holiday.length ? `${usual}; ${lists.holiday.join(', ')} are holiday weekends` : usual
 }

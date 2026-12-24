@@ -459,18 +459,38 @@ const careEvidence = (h: PickedHalf, lang: Lang): string[] => [
 const MONTH_EN =
   'January February March April May June July August September October November December'.split(' ')
 
-/** 구간 안의 토요일 — '토요일 3월 6·13·20·27일, 4월 3일' / 'Saturdays March 6, 13, 20, 27, April 3'. */
+/** 12월 20일부터 1월 2일까지 — 손님이 오기 어려운 주말이라 보통 토요일과 섞어 적지 않는다. */
+const inYearEndHolidays = (ymd: string): boolean =>
+  ymd.slice(5) >= '12-20' || ymd.slice(5) <= '01-02'
+
+/**
+ * 구간 안의 토요일 — '토요일 3월 6·13·20·27일, 4월 3일' / 'Saturdays March 6, 13, 20, 27, April 3'.
+ * 연말 휴일에 걸린 토요일은 뒤에 따로 적는다('Saturdays December 9, 16; December 23, 30 are holiday weekends').
+ */
 export function saturdaysText(from: string, through: string, lang: Lang): string {
-  const byMonth = new Map<number, number[]>()
+  const days: string[] = []
   for (let d = from; d <= through; d = addDaysYmd(d, 1))
-    if (new Date(`${d}T00:00:00Z`).getUTCDay() === 6) {
+    if (new Date(`${d}T00:00:00Z`).getUTCDay() === 6) days.push(d)
+  const listed = (ymds: string[]): string => {
+    const byMonth = new Map<number, number[]>()
+    for (const d of ymds) {
       const month = Number(d.slice(5, 7))
       byMonth.set(month, [...(byMonth.get(month) ?? []), Number(d.slice(8, 10))])
     }
-  const list = [...byMonth].map(([m, days]) =>
-    lang === 'ko' ? `${m}월 ${days.join('·')}일` : `${MONTH_EN[m - 1]} ${days.join(', ')}`
-  )
-  return list.length ? `${lang === 'ko' ? '토요일' : 'Saturdays'} ${list.join(', ')}` : ''
+    return [...byMonth]
+      .map(([m, of]) =>
+        lang === 'ko' ? `${m}월 ${of.join('·')}일` : `${MONTH_EN[m - 1]} ${of.join(', ')}`
+      )
+      .join(', ')
+  }
+  const usual = listed(days.filter((d) => !inYearEndHolidays(d)))
+  const holiday = listed(days.filter(inYearEndHolidays))
+  return [
+    ...(usual ? [`${lang === 'ko' ? '토요일' : 'Saturdays'} ${usual}`] : []),
+    ...(holiday
+      ? [lang === 'ko' ? `${holiday}은 연말 휴일` : `${holiday} are holiday weekends`]
+      : []),
+  ].join('; ')
 }
 
 function monthText(
