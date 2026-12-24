@@ -509,9 +509,9 @@
   content: none;
 }
 
-/* Room for two lines in every month, so the page under it stays where it is. */
+/* Room for three lines in every month, so the page under it stays where it is. */
 .mnote {
-  min-height: 2.7em;
+  min-height: 4.05em;
   margin: 5px 7px 0;
   color: var(--site-ink-3);
   line-height: 1.35;
@@ -569,22 +569,29 @@
 
 .signs dl > div {
   display: grid;
-  grid-template-columns: minmax(0, 6fr) minmax(0, 9fr);
-  align-items: baseline;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 11fr);
+  align-items: center;
   column-gap: var(--site-gap-2);
-  padding: 7px 0;
+  padding: 5px 0;
   border-top: var(--site-line-thin);
 }
 
 .signs dd {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: baseline;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
   column-gap: var(--site-gap-2);
   margin: 0;
 }
 
+.signs dd img {
+  justify-self: center;
+  max-width: 48px;
+  object-fit: contain;
+}
+
 .signs dd b {
+  grid-column: 2;
   color: var(--site-ink);
   font-weight: 600;
 }

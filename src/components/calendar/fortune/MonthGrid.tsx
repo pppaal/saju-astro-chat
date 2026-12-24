@@ -143,14 +143,12 @@ export function MonthGrid(p: MonthGridProps) {
         })}
       </div>
       <p className={styles.mnote}>
-        {p.under ? (
+        {p.under && (
           <>
             <span data-engine-text="">{p.under}</span>{' '}
-            <span className={styles.whole}>{ui('tapOne', L)}</span>
           </>
-        ) : (
-          ui('tapWhy', L)
         )}
+        <span className={styles.whole}>{ui('tapWhy', L)}</span>
       </p>
     </section>
   )

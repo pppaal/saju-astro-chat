@@ -11,7 +11,7 @@
  * drawn: good, best, take it easy, or none for in-between days); best has its own tint and past days
  * fade but keep their marks; the key line stays on one row at 360/375/390 in light and dark; a day
  * opens as a sheet with what to do and what to leave, each with its reason, and a closed 'More about
- * this day' fold that holds 'Every reason'; month navigation goes through GET /api/calendar/month (built on tap, next month
+ * this day' fold that holds 'Reasons in detail'; month navigation goes through GET /api/calendar/month (built on tap, next month
  * prefetched when idle); the calendar files are all-day notes in plain words with no birth details
  * and the fixed "tendency, not a promise" line; own calendars get the month action row (Share my
  * month, Add the good days) right under the grid; the laptop day panel sits on the left; and the
@@ -314,14 +314,23 @@ test.describe('Fortune calendar v2', () => {
 
       await expect(sheet(page)).toBeVisible()
       await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeFocused()
-      // What to do and what to leave, each with its reason. The evidence card waits in a closed
-      // 'More about this day' fold (region 'Every reason') that the keyboard opens.
+      // What to do and what to leave. The reason stands once: in the 'Why:' above the lines or under a
+      // line, never in both. The evidence card waits in a closed 'More about this day' fold (region
+      // 'Reasons in detail') that the keyboard opens.
       const rows = sheet(page).locator('ul[class*="acts"] > li')
       expect(await rows.count(), 'one or two lines').toBeGreaterThan(0)
-      for (const row of await rows.all())
-        await expect(row.locator('[class*="because"]')).toContainText(/\w+ \w+.*\.$/)
+      const said = [
+        ...(await sheet(page)
+          .locator('b', { hasText: /^Why:$/ })
+          .locator('..')
+          .allInnerTexts()),
+        ...(await rows.locator('[class*="because"]').allInnerTexts()),
+      ].map((x) => x.replace(/^Why:\s*/, '').trim())
+      expect(said.length, 'at least one reason').toBeGreaterThan(0)
+      for (const line of said) expect(line).toMatch(/\w+ \w+.*\.$/)
+      expect(new Set(said).size, 'no reason twice').toBe(said.length)
       await expect(sheet(page).getByRole('img', { name: /^What set/ })).toHaveCount(0)
-      const every = sheet(page).getByRole('region', { name: 'Every reason' })
+      const every = sheet(page).getByRole('region', { name: 'Reasons in detail' })
       await expect(every).toBeHidden()
       const more = sheet(page).locator('summary', { hasText: 'More about this day' })
       await more.focus()
@@ -329,8 +338,8 @@ test.describe('Fortune calendar v2', () => {
       await expect(every).toBeVisible()
       expect(await every.locator('ul li').count(), 'at least one reason row').toBeGreaterThan(0)
       await expect(sheet(page)).not.toContainText(/\bagree|both bring up/i)
-      await expect(sheet(page)).toContainText(/Good for/)
-      await expect(sheet(page)).toContainText(/Try not to/)
+      // The older 'Good for / Try not to' would only say the two lines again.
+      await expect(sheet(page)).not.toContainText(/Good for|Try not to/)
       await expect(sheet(page)).not.toContainText(/Go easy on/)
       // The sample is everyone's example: no 'Share this day' on it.
       await expect(sheet(page).locator('[data-share="day"]')).toHaveCount(0)

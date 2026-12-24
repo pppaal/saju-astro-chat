@@ -523,7 +523,10 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
         )
 
         // The closed fold holds the reasons.
-        const every = sheet(page).getByRole('region', { name: 'Every reason', includeHidden: true })
+        const every = sheet(page).getByRole('region', {
+          name: 'Reasons in detail',
+          includeHidden: true,
+        })
         await expect(every).toBeHidden()
         expect(await every.locator('li').count(), `${iso}: a reason row`).toBeGreaterThan(0)
 

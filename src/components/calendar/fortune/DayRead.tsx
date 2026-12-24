@@ -4,16 +4,17 @@
  * 하루 읽기 — 휴대폰 바텀 시트와 넓은 화면 고정 패널이 같은 내용을 쓴다(압축 달력 K1r2r3).
  *
  * 닫힌 모습(순서 고정): 날짜 칩 · 이름(drawnTitle) + 표시 · 날 넘김 ‹ ›(시트는 × 도) → 회색 줄
- * (dayNote: 이달에서의 자리 또는 그날의 이름 · 편한 시간) → 'Why:' 왜 이 표시인가(acts.mark — 표시 없는
- * 날이나 첫 줄의 이유가 이미 말하면 없음) → 할 일(체크) · 그만둘 일(줄표), 표시 쪽이 먼저, 저마다 이유 →
+ * (dayNote: 이달에서의 자리 또는 그날의 이름 · 편한 시간) → 'Why:' 왜 이 표시인가(acts.mark — 표시 있는
+ * 날은 늘, 표시 없는 날은 맞는 오행의 날에만) → 할 일(체크) · 조심할 일(느낌표), 표시 쪽이 먼저, 저마다
+ * 이유('Why:' 가 이미 말한 이유는 다시 쓰지 않는다) →
  * (내 달력만) 'Share this day' → (패널) 'Next good day' 또는 'Back to today' → 접힘 'More about this
  * day'(owner T3, 처음엔 닫힘 — 열면 calendar.why_open).
  * acts 가 없는 날(옛 캐시 행 · 확실한 이유가 없는 날): 한 줄 → 'Why:' → Good for · Try not to 첫 줄씩.
  *
- * 접힘 안: Your four signs(내 네 자리와 그날의 이름, acts 가 있는 날만) → Good for / Try not to(acts 가
- * 있으면 전부, 없으면 나머지) → 'Every reason'(판정 문장, 사주 ·
+ * 접힘 안: Your four signs(내 네 자리와 그날의 이름, acts 가 있는 날만) → Good for / Try not to 나머지와
+ * Tip(acts 가 없는 날만) → 'Reasons in detail'(판정 문장, 사주 ·
  * 서양 점성 근거 줄, 뜻 한 줄) → 'How the mark was set:' 몫 문장 → 'Hours and dates'(수월한 시간 ·
- * 달 · 공휴일 · 절기) → Tip → 내 캘린더에 넣기 · 이날 물어보기 → 약속 아님 → 만세력과 맞춰 보기(접힘) →
+ * 달 · 공휴일 · 절기) → 내 캘린더에 넣기 · 이날 물어보기 → 약속 아님 → 만세력과 맞춰 보기(접힘) →
  * 달력이 정하는 방식.
  *
  * 보이는 EN 문장은 화면 풀이(gloss — 뜻은 같고 말만 쉽게)를 거친다. KO 는 그대로. 판정 · 표시는 엔진
@@ -22,7 +23,7 @@
 import { useState } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
-import { actRows, dayAnswer } from '@/lib/calendar-engine/plain/dayAnswer'
+import { actRows, dayAnswer, foldReasons } from '@/lib/calendar-engine/plain/dayAnswer'
 import {
   diffDays,
   dow3,
@@ -174,10 +175,15 @@ export function DayRead(props: DayReadProps) {
   const old = acts ? null : dayAnswer(day, L, { isToday, lunarYearAnimal: props.lunarYearAnimal })
   const evs = month.events.filter((e) => e.d === day.d)
   const zone = zoneLabel(props.zone, L)
-  // 위에 할 일 · 그만둘 일이 있으면 엔진 목록은 전부 접힘으로 간다.
-  const moreGood = acts ? day.good : day.good.slice(1)
-  const moreNot = acts ? day.tryNot : day.tryNot.slice(1)
-  const w = day.why
+  // 위에 할 일 · 그만둘 일이 있으면 옛 목록과 팁은 그리지 않는다: 다른 표에서 와서 위 두 줄과 어긋날 수 있다.
+  const moreGood = acts ? [] : day.good.slice(1)
+  const moreNot = acts ? [] : day.tryNot.slice(1)
+  const tip = acts ? null : day.tip
+  // 같은 줄이 두 번 오면(같은 이름의 신호 둘) 한 번만 그린다.
+  const almanac = day.why.details.filter(
+    (r, i, all) =>
+      all.findIndex((o) => o.label === r.label && o.head === r.head && o.text === r.text) === i
+  )
   // 패널 꼬리 — 오늘이면 다음 좋은 날(오늘이 좋은 날이 아닐 때), 다른 날이면 오늘로.
   const ng =
     where === 'panel' && isToday && !isGood(day) ? nextGoodIso(idx, todayIso, todayIso) : null
@@ -231,18 +237,20 @@ export function DayRead(props: DayReadProps) {
           <>
             {acts.mark && <WhyLine text={acts.mark} locale={L} />}
             <ul className={styles.acts}>
-              {rows.map((r, i) => (
+              {rows.map((r) => (
                 <li key={r.side}>
-                  <Icon id={r.side === 'do' ? 'yes' : 'no'} className={styles.ic} />
+                  <Icon id={r.side === 'do' ? 'yes' : 'care'} className={styles.ic} />
                   <p>
                     <span className={styles.vh}>
                       {ui(r.side === 'do' ? 'rowDo' : 'rowLeave', L)}:{' '}
                     </span>
                     <b data-engine-text="">{r.text}</b>
-                    {/* 위 'Why:' 가 그날을 이미 불렀으면 첫 줄의 이유는 짧은 쪽('It’s a Rooster day' 없이). */}
-                    <span className={styles.because} data-engine-text="">
-                      {i === 0 && acts.mark ? (r.short ?? r.why) : r.why}
-                    </span>
+                    {/* 위 'Why:' 가 그날을 이미 불렀으면 짧은 이유, 이유까지 말했으면 줄만(같은 말 두 번 없음). */}
+                    {r.because && (
+                      <span className={styles.because} data-engine-text="">
+                        {r.because}
+                      </span>
+                    )}
                   </p>
                 </li>
               ))}
@@ -268,7 +276,7 @@ export function DayRead(props: DayReadProps) {
                 {day.tryNot.length > 0 && (
                   <div>
                     <dt>
-                      <Icon id="no" className={styles.ic} />
+                      <Icon id="care" className={styles.ic} />
                       {ui('tryNot', L)}
                     </dt>
                     <dd data-engine-text="">{day.tryNot[0]}</dd>
@@ -325,20 +333,20 @@ export function DayRead(props: DayReadProps) {
             )}
             {moreGood.length > 0 && (
               <>
-                <h4>{ui(acts ? 'goodFor' : 'alsoGood', L)}</h4>
+                <h4>{ui('alsoGood', L)}</h4>
                 <p>{moreGood.map((x) => x.t).join(' · ')}</p>
               </>
             )}
             {moreNot.length > 0 && (
               <>
-                <h4>{ui(acts ? 'tryNot' : 'alsoNot', L)}</h4>
+                <h4>{ui('alsoNot', L)}</h4>
                 <p>{moreNot.join(' · ')}</p>
               </>
             )}
             {ev && (
               <>
                 <h4>{ui('everyReason', L)}</h4>
-                <EvidenceCard ev={ev} locale={L} gloss={(s) => g(t(s))} />
+                <EvidenceCard ev={ev} saju={foldReasons(day)} locale={L} gloss={(s) => g(t(s))} />
                 <p>
                   <b>{ui('markSet', L)}</b> {g(ev.share.text)}
                 </p>
@@ -376,10 +384,10 @@ export function DayRead(props: DayReadProps) {
                 </div>
               </>
             )}
-            {day.tip && (
+            {tip && (
               <>
                 <h4>{ui('tipHead', L)}</h4>
-                <p>{g(t(day.tip))}</p>
+                <p>{g(t(tip))}</p>
               </>
             )}
             <div className={styles.dacts}>
@@ -418,10 +426,10 @@ export function DayRead(props: DayReadProps) {
             )}
             <p className={styles.askcap}>{props.askCaption}</p>
             <p className={styles.fine}>{ui('promise', L)}</p>
-            {w.details.length > 0 && (
+            {almanac.length > 0 && (
               <Fold title={ui('chartDetails', L)} className={styles.readers}>
                 <dl>
-                  {w.details.map((r, i) => (
+                  {almanac.map((r, i) => (
                     <div key={`${r.key ?? r.label}-${i}`} style={{ display: 'contents' }}>
                       <dt data-dkey={r.key ? dkeyAttr(r.key) : undefined}>{g(r.label)}</dt>
                       <dd>

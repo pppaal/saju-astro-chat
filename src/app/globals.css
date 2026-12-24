@@ -1055,7 +1055,7 @@ html:has(
    하단 카드는 비켜 선다. 안 그러면 첫 방문 쿠키 배너가 폼 아래쪽을 덮었다 — 1440×900 에서 배너
    y761–880 이 Cancel · 'See my calendar'(y739–793)를, 1366×657 에선 시간 모름 · 성별 설명 · 도시 칸을.
    배너가 뜨는 때도 대화창 시절과 같다: 폼을 보는 동안은 비켜 있고, 폼을 보내 결과 화면으로 가거나
-   취소 · 'See an example first' 로 예시 달력으로 가면 뜬다. 동의 상태는 그대로다(답한 것도 거절한 것도
+   취소 · 'Open this example' 로 예시 달력으로 가면 뜬다. 동의 상태는 그대로다(답한 것도 거절한 것도
    아님). 숨은 동안 useBottomOverlay 는 높이 0 을 "안내 없음"으로 본다. */
 html:has([data-bottom-cards-aside]:not([hidden], [hidden] *)) [data-bottom-card] {
   display: none;

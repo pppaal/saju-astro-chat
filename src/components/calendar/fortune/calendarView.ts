@@ -6,6 +6,7 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { DayKind, PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
+import { longestSpan } from '@/lib/calendar-engine/plain/hourSpan'
 import {
   addDays,
   drawnState,
@@ -93,35 +94,13 @@ export function holidayOf(month: PlainMonth, d: number): string | null {
   return e ? e.label.replace(/\u00AD/g, '') : null
 }
 
-interface ClockSpan {
-  from: number
-  to: number
-}
-
-/** 'h:mm am' · '오전 h:mm' → minutes of the day. */
-function minutesOf(s: string): number | null {
-  const en = /^(\d{1,2}):(\d{2}) (am|pm)$/.exec(s)
-  const ko = en ? null : /^(오전|오후) (\d{1,2}):(\d{2})$/.exec(s)
-  if (!en && !ko) return null
-  const h = Number(en ? en[1] : ko?.[2]) % 12
-  const m = Number(en ? en[2] : ko?.[3])
-  return (en ? en[3] === 'pm' : ko?.[1] === '오후') ? (h + 12) * 60 + m : h * 60 + m
-}
-
 /**
  * The longest stretch of the day's smoother hours in the fewest letters: '3:00 pm – 11:00 pm' → '3–11 pm'.
  * The whole list stays under 'More about this day'. null: nothing to show, or a form we don't know.
  */
 export function shortHours(hours: string | null, locale: AppLocale): string | null {
-  if (!hours) return null
-  const spans: ClockSpan[] = []
-  for (const part of hours.split(/ and |, /)) {
-    const [a, b] = part.split(' – ').map(minutesOf)
-    if (a == null || b == null) return null
-    spans.push({ from: a, to: b })
-  }
-  const long = (s: ClockSpan) => (s.to > s.from ? s.to : s.to + 1440) - s.from
-  const s = spans.reduce((best, x) => (long(x) > long(best) ? x : best))
+  const s = longestSpan(hours)
+  if (!s) return null
   const pm = (t: number) => t % 1440 >= 720
   const special = (t: number) => t % 720 === 0
   const half = (t: number) => t % 60 !== 0

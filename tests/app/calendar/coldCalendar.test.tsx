@@ -1,7 +1,7 @@
 /**
  * 처음 온 /calendar 의 'Example' 달(SamplePeek)과 /calendar/preview 의 'Make yours, free'(성장 계획 #4).
  *  - 예시 달은 받은 모델(실제 엔진 출력)만 그린다 — 이름표 'Example', 만든 인물 한 줄, 이유 한 줄,
- *    'See an example first' → /calendar/preview. 모델이 없으면 이름표 · 링크만(폼은 늘 뜬다, coldGate.test.tsx).
+ *    'Open this example' → /calendar/preview. 모델이 없으면 이름표 · 링크만(폼은 늘 뜬다, coldGate.test.tsx).
  *  - 압축 달력과 같은 그림: data-kind 는 엔진 종류, data-mark 는 그려지는 표시(중간인 날은 빈칸), 4 항목 열쇠 줄.
  *  - peekReasonDay: 오늘(포함)부터 다음 좋은 날 → 없으면 그 달 최고의 날 → 없으면 null.
  *  - 예시 화면의 'Make yours' 는 머리 줄 링크(FortuneCalendar) — 붙어 다니던 'Make mine' 막대는 없앴다.
@@ -106,7 +106,7 @@ describe('SamplePeek', () => {
     expect(why.textContent).toBe('For this person: reason 16')
     const link = screen.getByTestId('see-example')
     expect(link.getAttribute('href')).toBe('/calendar/preview')
-    expect(link.textContent).toContain('See an example first')
+    expect(link.textContent).toContain('Open this example')
     // 칸은 누를 수 없다(버튼 · 링크 없음 — 링크는 예시 전체 하나뿐).
     expect(peek.querySelectorAll('button').length).toBe(0)
     expect(peek.querySelectorAll('a').length).toBe(1)

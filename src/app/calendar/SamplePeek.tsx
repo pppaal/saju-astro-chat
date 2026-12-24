@@ -4,7 +4,7 @@
    낯선 사람이 달력을 한 번도 못 보고 생년월일 폼부터 만났다. 이제 폼 위에 /calendar/preview 의
    예시 인물(sample.ts) 그 달을 작게 그린다 — 실제 엔진 출력(sampleModel.ts), 지어낸 데이터 없음.
 
-   - 상태 없는 표시 컴포넌트(서버에서 그린다). 칸은 누를 수 없고, 'See an example first' 링크가
+   - 상태 없는 표시 컴포넌트(서버에서 그린다). 칸은 누를 수 없고, 'Open this example' 링크가
      예시 달력 전체(/calendar/preview)로 간다.
    - 진짜 달력의 카드 · 격자 · 열쇠 줄을 그대로 쓴다(FortuneCalendar.module.css · KeyLine) — 두 달이
      다르게 보일 수 없다. 표시는 drawnState(엔진 PlainDay.k)뿐. 이 카드만의 것은 samplePeek.module.css.

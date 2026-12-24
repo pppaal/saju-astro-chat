@@ -51,15 +51,15 @@ export function coldCalendarCopy(lang: Lang): ColdCalendarCopy {
   }
 }
 
-/** 처음 온 /calendar 의 'See an example first' 가 가는 곳 — 예시 달력 전체. */
+/** 처음 온 /calendar 의 'Open this example' 이 가는 곳 — 예시 달력 전체. */
 export const COLD_CALENDAR_EXAMPLE_HREF = '/calendar/preview'
 
 /** 예시 달(폼 위 카드) 문구. forWho — 이유 한 줄('Your saju brings up…') 앞에 붙여, 제목 'Your good
  *  … days' 바로 아래에서 '내 이야기인가?'로 읽히지 않게 한다. */
 export function samplePeekCopy(lang: Lang) {
   return lang === 'ko'
-    ? { badge: '예시', seeExample: '예시부터 보기', forWho: '이 사람의 경우:' }
-    : { badge: 'Example', seeExample: 'See an example first', forWho: 'For this person:' }
+    ? { badge: '예시', seeExample: '이 예시 열어 보기', forWho: '이 사람의 경우:' }
+    : { badge: 'Example', seeExample: 'Open this example', forWho: 'For this person:' }
 }
 
 /** 예시 달 격자의 읽기 라벨(화면 낭독기) — 'December 2026: 11 good days, 8 take-it-easy days'. */

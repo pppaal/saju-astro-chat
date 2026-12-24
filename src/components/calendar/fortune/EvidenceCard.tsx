@@ -1,9 +1,9 @@
 'use client'
 
 /**
- * 'Every reason' — 하루 읽기 접힘('More about this day') 안의 근거(압축 달력 K1r2r3).
+ * 'Reasons in detail' — 하루 읽기 접힘('More about this day') 안의 근거(압축 달력 K1r2r3).
  *
- * 판정 한 문장(verdictWords) → 'Korean astrology (saju)' 근거 줄(많아야 셋) → 'Western astrology'
+ * 판정 한 문장(verdictWords) → 'Korean astrology (saju)' 근거 줄(창이 부른 이유 먼저) → 'Western astrology'
  * 근거 줄(점수에 든 가장 높은 항목, 없으면 왜 없는지 한 줄) → 'Why:' 가 고른 줄의 뜻 한 줄. 줄마다
  * 올림 · 내림 띠('lifts a lot' · 'slows somewhat'). 숫자 · 막대 없음.
  *
@@ -52,10 +52,13 @@ export function meaningOf(ev: PlainEvidence): string | null {
 
 export function EvidenceCard({
   ev,
+  saju,
   locale: L,
   gloss,
 }: {
   ev: PlainEvidence
+  /** The Korean-astrology rows to show (dayAnswer.foldReasons). */
+  saju: readonly PlainReason[]
   locale: AppLocale
   /** 보이는 글의 화면 풀이(EN) — 부르는 쪽이 띠 기준(lunarYearAnimal) · 시제를 넣어 넘긴다. */
   gloss: (s: string) => string
@@ -65,11 +68,11 @@ export function EvidenceCard({
   return (
     <div data-evidence="">
       <p className={styles.sumUp}>{gloss(v.sub ? `${v.text} ${v.sub}` : v.text)}</p>
-      {ev.saju.length > 0 && (
+      {saju.length > 0 && (
         <>
           <h5>{ui('groupSaju', L)}</h5>
           <ul className={styles.reasons}>
-            {ev.saju.map((r) => (
+            {saju.map((r) => (
               <ReasonRow key={r.key} r={r} locale={L} gloss={gloss} />
             ))}
           </ul>

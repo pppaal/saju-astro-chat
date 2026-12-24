@@ -11,6 +11,8 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { MonthKey } from '@/lib/calendar-engine/plain/plainTypes'
 import { say, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { InkArt } from '@/components/site/InkArt'
+import { animalArt } from '@/components/site/animalArt'
 import styles from './FortuneCalendar.module.css'
 
 export function YourSigns({ monthKey: k, locale: L }: { monthKey: MonthKey; locale: AppLocale }) {
@@ -20,15 +22,19 @@ export function YourSigns({ monthKey: k, locale: L }: { monthKey: MonthKey; loca
       <h2 id="fc-signs">{say.signsTitle(k.signs.length, L)}</h2>
       <p>{ui('signsWhat', L)}</p>
       <dl>
-        {k.signs.map((s) => (
-          <div key={s.part}>
-            <dt>{s.part}</dt>
-            <dd>
-              <b>{s.animal}</b>
-              <span>{s.from}</span>
-            </dd>
-          </div>
-        ))}
+        {k.signs.map((s) => {
+          const art = animalArt(s.art)
+          return (
+            <div key={s.part}>
+              <dt>{s.part}</dt>
+              <dd>
+                {art && <InkArt name={art} height={36} />}
+                <b>{s.animal}</b>
+                <span>{s.from}</span>
+              </dd>
+            </div>
+          )
+        })}
       </dl>
       <p>
         {ui('signsHow', L)}

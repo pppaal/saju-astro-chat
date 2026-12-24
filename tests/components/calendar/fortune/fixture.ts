@@ -183,37 +183,35 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
   }
 }
 
-/** 할 일 하나 · 그만둘 일 하나 — dayActs 의 꼴(진짜 글은 dayActs.real.node.test.ts 가 잠근다). */
+/**
+ * 할 일 하나 · 그만둘 일 하나 — dayActs 의 꼴(진짜 글은 dayActs.real.node.test.ts 가 잠근다).
+ * 표시 있는 날: 'Why:' 가 첫 줄의 이유까지 말한다(short: null). 표시 없는 날: 첫 줄이 그날을 부른다.
+ */
 export function actsOf(d: number, k: DayKind): DayActs {
-  const lead = k === 'easy' || k === 'ordinary' ? 'leave' : 'do'
+  const lead = k === 'easy' ? 'leave' : 'do'
   const marked = k === 'good' || k === 'best' || k === 'easy'
+  const helper = 'The Rooster is one of your two helper animals.'
+  const opposites = 'Your work sign is the Rabbit, and Rooster and Rabbit are opposites.'
+  const covered = { short: null }
   return {
     lead,
     do: {
       text: `Ask for the big favor (day ${d}).`,
-      why:
-        lead === 'do'
-          ? 'It’s a Rooster day. The Rooster is one of your two helper animals.'
-          : 'The Rooster is one of your two helper animals.',
-      ...(lead === 'do' ? { short: 'The Rooster is one of your two helper animals.' } : {}),
+      why: lead === 'do' ? `It’s a Rooster day. ${helper}` : helper,
+      ...(lead === 'do' && marked ? covered : {}),
       topic: 'help',
     },
     leave: {
       text: `No work talk at the table (day ${d}).`,
-      why:
-        lead === 'leave'
-          ? 'It’s a Rooster day. Your work sign is the Rabbit, and those two are opposites.'
-          : 'Your work sign is the Rabbit, and Rooster and Rabbit are opposites.',
-      ...(lead === 'leave'
-        ? { short: 'Your work sign is the Rabbit, and Rooster and Rabbit are opposites.' }
-        : {}),
+      why: lead === 'leave' ? `It’s a Rooster day. ${opposites}` : opposites,
+      ...(lead === 'leave' ? covered : {}),
       topic: 'work',
     },
     mark: !marked
       ? null
       : k === 'easy'
-        ? 'It’s a Fire Rooster day. 5 of the 8 parts of your birth chart are Wood or Fire already.'
-        : 'It’s an Earth Rooster day. 5 of the 8 parts of your birth chart are Wood or Fire, and Earth balances them.',
+        ? 'It’s a Fire Rooster day. The Rooster is the opposite of the Rabbit, your birth month and work sign.'
+        : 'It’s an Earth Rooster day. Earth suits you best of all, and the Rooster is one of your two helper animals.',
     name: 'Earth Rooster day',
   }
 }
@@ -223,10 +221,10 @@ export const KEY: MonthKey = {
   },
   under: 'All 6 good days are Earth or Metal days.',
   signs: [
-    { part: 'Family', animal: 'Dog', from: 'birth year' },
-    { part: 'Work', animal: 'Rabbit', from: 'birth month' },
-    { part: 'Close people', animal: 'Rooster', from: 'birth day' },
-    { part: 'Projects', animal: 'Goat', from: 'birth hour' },
+    { part: 'Family', animal: 'Dog', from: 'birth year', art: 'dog' },
+    { part: 'Work', animal: 'Rabbit', from: 'birth month', art: 'rabbit' },
+    { part: 'Close people', animal: 'Rooster', from: 'birth day', art: 'rooster' },
+    { part: 'Projects', animal: 'Goat', from: 'birth hour', art: 'goat' },
   ],
   helpers: ['Pig', 'Rooster'],
 }

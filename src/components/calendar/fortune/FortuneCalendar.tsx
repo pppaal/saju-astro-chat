@@ -1047,7 +1047,7 @@ export default function FortuneCalendar({
                     onClick={() => onAddMonth(goodsLeft.map((d) => d.iso))}
                   >
                     <Icon id="cal" className={styles.mark} />
-                    {say.addMonth(month.name, L)}
+                    {goodsLeft.length ? say.addMonth(month.name, L) : say.noGoodLeft(month.name, L)}
                   </Button>
                 </div>
                 <p className={styles.small}>{ui('shareNote', L)}</p>

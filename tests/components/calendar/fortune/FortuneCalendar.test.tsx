@@ -9,7 +9,7 @@
  *  - 휴대폰: 날짜 → 바텀 시트(dialog), 닫기 버튼에 포커스, Escape · 배경으로 닫고 누른 칸으로 포커스.
  *  - 넓은 화면(≥960px): 시트 없이 왼쪽 패널이 그 날을 보인다(꼬리: Next good day · Back to today).
  *  - 닫힌 시트: 등급 줄 → 한 줄 → 'Why:' → Good for · Try not to 첫 줄 → Share this day(내 달력) → 접힘
- *    'More about this day'(owner T3). 접힘 안: Also 목록 → Every reason → 몫 문장 → Hours and dates →
+ *    'More about this day'(owner T3). 접힘 안: Also 목록 → Reasons in detail → 몫 문장 → Hours and dates →
  *    Tip → 넣기 · 묻기 → 약속 아님 → almanac 접힘(마지막) → 달력이 정하는 방식.
  *  - 'agree' · 'both bring up' 같은 말은 화면에 없다. 'today' → 'that day'.
  *  - 달 줄(내 달력만): Share my month · Add {Month}'s good days. 예시 달엔 없다.
@@ -336,7 +336,7 @@ describe('header', () => {
     const { unmount } = render(<FortuneCalendar model={makeModel({ months: acts })} />)
     expect(document.querySelector(`.${styles.lede}`)!.textContent).toBe(KEY.who!.text)
     expect(document.querySelector(`.${styles.mnote}`)!.textContent).toBe(
-      'All 6 good days are Earth or Metal days. Tap one to see why.'
+      'All 6 good days are Earth or Metal days. Tap a day to see why.'
     )
     unmount()
     // Somebody else's birthday: the example keeps its own words.
@@ -356,6 +356,10 @@ describe('header', () => {
       'ProjectsGoatbirth hour',
     ])
     expect(box.textContent).toContain('Your two helper animals are the Pig and the Rooster.')
+    // Each animal has its drawing; the name beside it says the same, so a screen reader skips it.
+    const art = [...box.querySelectorAll<HTMLImageElement>('dl img')]
+    expect(art).toHaveLength(4)
+    expect(art.map((x) => x.alt)).toEqual(['', '', '', ''])
     // Below the month, so the first screen stays the month.
     const grid = document.querySelector(`.${styles.grid}`)!
     expect(grid.compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -491,12 +495,25 @@ describe('Today card (phones)', () => {
     expect(note()).toBeNull()
   })
 
-  it('says one thing to do or to leave, and why, in the words of the day window', () => {
+  it('says one thing to do and why, in the words of the day window', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise(() => {}))
+    )
     const months = [makeMonth('2026-12', { acts: true })]
-    render(<FortuneCalendar model={makeModel({ months, todayIso: '2026-12-24' })} />)
-    const { leave } = months[0].days[23].acts!
-    expect(todayCard().querySelector(`.${styles.say}`)!.textContent).toBe(leave!.text)
-    expect(todayCard().querySelector(`.${styles.why}`)!.textContent).toBe(`Why: ${leave!.why}`)
+    // An in-between day leads with a thing to do, never with a don't.
+    const { unmount } = render(
+      <FortuneCalendar model={makeModel({ months, todayIso: '2026-12-24' })} />
+    )
+    const act = months[0].days[23].acts!.do!
+    expect(todayCard().querySelector(`.${styles.say}`)!.textContent).toBe(act.text)
+    expect(todayCard().querySelector(`.${styles.why}`)!.textContent).toBe(`Why: ${act.why}`)
+    unmount()
+    // A slow day leads with the thing to leave.
+    render(<FortuneCalendar model={makeModel({ months, todayIso: '2026-12-25' })} />)
+    const leave = months[0].days[24].acts!.leave!
+    expect(todayCard().querySelector(`.${styles.say}`)!.textContent).toBe(leave.text)
+    expect(todayCard().querySelector(`.${styles.why}`)!.textContent).toBe(`Why: ${leave.why}`)
   })
 
   it('stays put while another month is shown', async () => {
@@ -680,12 +697,12 @@ describe('day sheet (mobile)', () => {
     const best = await read('2026-12-20')
     const a = months[0].days[19].acts!
     expect(best.why).toBe(`Why: ${a.mark}`)
-    expect(best.rows).toEqual([
-      `Do: ${a.do!.text}${a.do!.short}`,
-      `Careful: ${a.leave!.text}${a.leave!.why}`,
-    ])
+    // 'Why:' has said the first reason already, so that row stands alone: nothing is said twice.
+    expect(best.rows).toEqual([`Do: ${a.do!.text}`, `Careful: ${a.leave!.text}${a.leave!.why}`])
     // A slow day starts with what to leave.
-    expect((await read('2026-12-25')).rows[0]).toMatch(/^Careful: /)
+    expect((await read('2026-12-25')).rows[0]).toBe(
+      `Careful: ${months[0].days[24].acts!.leave!.text}`
+    )
     // An in-between day has no mark to explain; its first row names the day itself.
     const plain = await read('2026-12-24')
     expect(plain.why).toBeNull()
@@ -698,8 +715,21 @@ describe('day sheet (mobile)', () => {
       /^Your four signsFamily: Dog \(birth year\)\. Work: Rabbit \(birth month\)\./
     )
     expect(fold).toContain('December 24: Earth Rooster day')
-    expect(fold).toContain('Good for')
-    expect(fold).toContain('A task you can finish on your own')
+    // The older lists come from another table and could contradict the two rows above: gone.
+    expect(fold).not.toMatch(/Good for|Try not to|\bTip\b/)
+    expect(fold).not.toContain('A task you can finish on your own')
+  })
+
+  it('draws the same almanac row once', async () => {
+    const month = makeMonth('2026-12', { acts: true })
+    const day = month.days[23]
+    const row = { label: 'Moon and Venus', head: 'in harmony', text: 'a small lift' }
+    const twice = { ...day, why: { ...day.why, details: [row, { ...row }] } }
+    const days = month.days.map((d) => (d.d === 24 ? twice : d))
+    render(<FortuneCalendar model={makeModel({ months: [{ ...month, days }] })} />)
+    fireEvent.click(cell('2026-12-24'))
+    await flushFrames()
+    expect(dialog().textContent!.split('a small lift')).toHaveLength(2)
   })
 
   it('keeps the closed sheet short on a day without acts: grey line, line, Why, first Good for / Try not to, Share, fold', async () => {
@@ -755,18 +785,18 @@ describe('day sheet (mobile)', () => {
       // <details>/<summary>: 키보드로 여는 기본 요소 — 이름은 날마다 같다(owner T3).
       expect(f.querySelector(':scope > summary')!.textContent!.trim()).toBe('More about this day')
       openFold()
-      const region = within(f).getByRole('region', { name: 'Every reason' })
+      const region = within(f).getByRole('region', { name: 'Reasons in detail' })
       const heads = [...region.querySelectorAll(':scope > h4')].map((h) => h.textContent)
       // 21일은 수월한 시간이 있다(fixture d % 3 === 0).
       expect(heads, iso).toEqual(
         iso === '2026-12-21'
-          ? ['Also good for', 'Also try not to', 'Every reason', 'Hours and dates', 'Tip']
-          : ['Also good for', 'Also try not to', 'Every reason', 'Tip']
+          ? ['Also good for', 'Also try not to', 'Reasons in detail', 'Hours and dates', 'Tip']
+          : ['Also good for', 'Also try not to', 'Reasons in detail', 'Tip']
       )
       const text = region.textContent ?? ''
       const order = [
         'Also good for',
-        'Every reason',
+        'Reasons in detail',
         'How the mark was set:',
         'Tip',
         'Add this day to my calendar',
@@ -1388,8 +1418,10 @@ describe('month action row (own calendar only)', () => {
   it('disables Add good days when none are left', () => {
     const model = makeModel({ months: [makeMonth('2026-12', { allEasy: true })] })
     render(<FortuneCalendar model={model} />)
-    const btn = screen.getByRole('button', { name: "Add December's good days to my calendar" })
+    // The grey button says why it is grey.
+    const btn = screen.getByRole('button', { name: 'No good days left in December' })
     expect((btn as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.queryByRole('button', { name: /^Add December/ })).toBeNull()
   })
 })
 
