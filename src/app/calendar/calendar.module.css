@@ -40,3 +40,10 @@
   max-width: 34rem;
   margin-top: var(--site-gap-3);
 }
+
+/* While this device is asked for a birthday: as high as the card that may follow. */
+.wait {
+  display: grid;
+  place-items: center;
+  min-height: 60svh;
+}

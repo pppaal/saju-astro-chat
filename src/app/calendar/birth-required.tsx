@@ -2,15 +2,18 @@
    달력 대신 서는 안내 — 읽을 생일이 없거나, 짧은 사이에 너무 많이 열었을 때.
    ───────────────────────────────────────────────────────────
      · login        비로그인: 로그인하면 저장해 둔 정보를 읽는다(예전 5-tier 화면에서만)
-     · no-birth     로그인했지만 생일이 없다: /profile 로
+     · no-birth     로그인했지만 생일이 없다: 이 기기의 생일로 열고(DeviceBirthFirst), 없으면 /profile 로
      · rate-limited 한 네트워크에서 출생 주소를 너무 많이 열었다
    예시 달력(/calendar/preview)으로 가는 길을 늘 함께 둔다.
    ============================================================ */
 
+import type { ReactNode } from 'react'
+import { Loading } from '@/components/site/Loading'
 import { Notice, type NoticeProps } from '@/components/site/Notice'
 import { SitePage } from '@/components/site/SitePage'
 import styles from './calendar.module.css'
 import { COLD_CALENDAR_EXAMPLE_HREF } from './coldGateCopy'
+import DeviceBirthFirst from './DeviceBirthFirst'
 import { sampleBirthProseEn } from './preview/sample'
 
 export type BirthRequiredReason = 'login' | 'no-birth' | 'rate-limited'
@@ -21,8 +24,8 @@ export interface BirthRequiredFallbackProps {
   callbackUrl?: string
   /** 안내 문구 로케일. 기본 ko. */
   locale?: 'ko' | 'en'
-  /** 이미 SitePage 안이면 true — 머리와 꼬리 없이 안내만. */
-  inPage?: boolean
+  /** 이미 SitePage 안일 때 — 이 기기의 생일을 보는 동안 설 것. 안내는 머리와 꼬리 없이 나온다. */
+  waiting?: ReactNode
 }
 
 const COPY = {
@@ -75,7 +78,7 @@ export default function BirthRequiredFallback({
   reason,
   callbackUrl = '/calendar',
   locale = 'ko',
-  inPage = false,
+  waiting,
 }: BirthRequiredFallbackProps) {
   const t = COPY[locale]
   // buildSignInUrl 은 브라우저에서만 돈다(window 의존). 서버에서는 직접 만든다.
@@ -103,11 +106,27 @@ export default function BirthRequiredFallback({
       ],
     },
   }
-  const card = <Notice {...notices[reason]} locale={locale} as="h1" />
-  if (inPage) return card
-  return (
+  const notice = <Notice {...notices[reason]} locale={locale} as="h1" />
+  const onPage = (content: ReactNode) => (
     <SitePage locale={locale} action={null}>
-      {card}
+      {content}
     </SitePage>
+  )
+  const card = waiting ? notice : onPage(notice)
+  if (reason !== 'no-birth') return card
+  return (
+    <DeviceBirthFirst
+      locale={locale}
+      waiting={
+        waiting ??
+        onPage(
+          <div className={styles.wait}>
+            <Loading locale={locale} />
+          </div>
+        )
+      }
+    >
+      {card}
+    </DeviceBirthFirst>
   )
 }

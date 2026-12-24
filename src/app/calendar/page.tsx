@@ -19,7 +19,7 @@
    그래야 주소로 바로 들어온 사람에게 loading.tsx 의 회색 화면이 먼저 뜨지 않는다(firstScreen.tsx).
    ============================================================ */
 
-import { Suspense } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { birthPageMetadata } from './birthPageMeta'
 import { getServerLocale } from '@/components/seo/SEO'
@@ -63,18 +63,19 @@ export async function generateMetadata({
 
 /**
  * 쉬운 달력 한 장 — 가드(IP 한도 · 세션 본명)와 그 달을 기다린다. 페이지는 이걸 Suspense 로 감싸
- * 틀(CalendarFrame)을 먼저 보낸다. inPage: 이미 SitePage 안이라 안내에 머리 · 꼬리가 또 필요 없다.
+ * 틀(CalendarFrame)을 먼저 보낸다. frame: 그 틀 — 있으면 이미 SitePage 안이라 안내에 머리 · 꼬리가 또
+ * 필요 없고, 안내가 이 기기의 생일을 보는 동안에도 같은 틀이 선다.
  */
 async function PlainCalendar({
   override,
   viewer,
   now,
-  inPage,
+  frame,
 }: {
   override: BirthOverride | null
   viewer: RequestDayZoneInput
   now: Date
-  inPage: boolean
+  frame?: ReactNode
 }) {
   await letFirstPageOut()
   const plain = await loadPlainCalendar(override, now, {
@@ -83,9 +84,9 @@ async function PlainCalendar({
     viewer,
   })
   if (plain.kind === 'no-birth')
-    return <BirthRequiredFallback reason="no-birth" locale={plain.lang} inPage={inPage} />
+    return <BirthRequiredFallback reason="no-birth" locale={plain.lang} waiting={frame} />
   if (plain.kind === 'rate-limited')
-    return <BirthRequiredFallback reason="rate-limited" locale={plain.lang} inPage={inPage} />
+    return <BirthRequiredFallback reason="rate-limited" locale={plain.lang} waiting={frame} />
   // 처음 온 사람 — 약속 한 줄 · 예시 달(실제 엔진 출력) · 폼(성장 계획 #4, ColdCalendarGate).
   if (plain.kind === 'guest') return <ColdCalendarGate lang={plain.lang} />
   return (
@@ -141,11 +142,12 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
     ])
     const of = { override, viewer, now }
     // 생일도 로그인도 없으면 기다릴 달이 없다 — 바로 처음 화면(예시 달만 따로 흘려 보낸다).
-    if (!override && !session?.user?.id) return <PlainCalendar {...of} inPage={false} />
+    if (!override && !session?.user?.id) return <PlainCalendar {...of} />
+    const frame = <CalendarFrame {...frameOf(override, viewer, lang, now)} />
     return (
       <SitePage locale={plainLocale(lang)} action={null}>
-        <Suspense fallback={<CalendarFrame {...frameOf(override, viewer, lang, now)} />}>
-          <PlainCalendar {...of} inPage />
+        <Suspense fallback={frame}>
+          <PlainCalendar {...of} frame={frame} />
         </Suspense>
         <FirstScreenReady />
       </SitePage>
