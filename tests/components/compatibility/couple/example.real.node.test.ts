@@ -10,6 +10,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 import { EXAMPLE, EXAMPLE_BIRTHDAYS } from '@/components/compatibility/couple/example'
 import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
+import { inputOf, OPTIONS, randomPair } from '../../../lib/compatibility/coupleReport/people'
 
 const read = (paula: string, sam: string) =>
   buildCoupleReport(
@@ -56,5 +57,25 @@ describeRealEphemeris('the example on the form page', () => {
     }
     // Different? The tables were changed. Copy the new sentences into example.ts.
     expect(inOne(language, shown)).toEqual(inOne(language, real))
+  })
+
+  it('shows only parts that other pairs get with two dates and nothing more', async () => {
+    let withoutArgument = 0
+    for (let i = 0; i < 500; i += 1) {
+      const pair = randomPair(5000 + i, { times: 'none', cities: false })
+      const report = await buildCoupleReport(inputOf(i % 2 ? 'dating' : 'married', pair), OPTIONS)
+      expect(report.people.every(({ picture, pictureName }) => picture && pictureName.en)).toBe(
+        true
+      )
+      expect(report.pairName.text.en).toBeTruthy()
+      expect(report.lead.why.text.en).toBeTruthy()
+      expect(report.inShort?.easy.text.en).toBeTruthy()
+      if (report.argument) continue
+      // Mars changed its sign on one of the two birthdays. Then the report says what is missing.
+      withoutArgument += 1
+      expect(report.basis.leftOut.map(({ missing }) => missing)).toContain('time')
+      expect(report.basis.leftOut.map(({ text }) => text.en).join(' ')).toMatch(/argu/)
+    }
+    expect(withoutArgument / 500).toBeLessThan(0.07)
   })
 })

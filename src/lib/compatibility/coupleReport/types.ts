@@ -116,7 +116,7 @@ export interface Why {
   text: Bi
   /** saju: letters of the birth date. sky: planets. both: one of each. */
   from: 'saju' | 'sky' | 'both'
-  /** True when the reading is ours and in no old book. Then `how` ends with saying so. */
+  /** True when the reading is ours and in no old book. Then `how` says so. */
   ours: boolean
   /** One tap away, under "How we know": the names of the planets, signs and days, and whose rule it is. */
   how?: Bi

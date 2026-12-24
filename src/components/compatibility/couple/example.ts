@@ -1,7 +1,9 @@
 /**
  * The example on the form page: a piece of a finished report about two made-up people. It is word for
  * word what the text machine writes for EXAMPLE_BIRTHDAYS, and a test compares the two. It has only
- * parts that every pair gets, so nobody is shown something here that is missing later.
+ * parts that need two dates and nothing more, so nobody is shown something here that is missing
+ * later. (One pair in twenty has no argument without birth times, because Mars changed its sign on one
+ * of the two days. Their report says so.)
  */
 import type {
   ArgumentTurn,
@@ -108,8 +110,8 @@ export const EXAMPLE: {
   turn: {
     speaker: 1,
     says: {
-      en: 'I said what I said.',
-      ko: '난 분명히 말했어.',
+      en: 'The answer is still no.',
+      ko: '안 된다니까.',
     },
     hears: {
       en: 'Your feelings don’t change it.',

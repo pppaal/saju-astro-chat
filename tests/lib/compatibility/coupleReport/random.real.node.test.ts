@@ -16,7 +16,9 @@ import type {
   CoupleReport,
   CoupleReportInput,
   SharedDates,
+  Why,
 } from '@/lib/compatibility/coupleReport/types'
+import { OWN_RULE } from '@/lib/compatibility/coupleReport/text/why'
 import { readCouple, type Couple } from '@/lib/compatibility/coupleReport/write/couple'
 import { writeDates } from '@/lib/compatibility/coupleReport/write/dates'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
@@ -117,6 +119,26 @@ describeRealEphemeris('five hundred reports', () => {
   it('say only what is true at every hour when a birth time is missing', () => {
     const open = [...of('dating without birth times'), ...of('friends with one birth time')]
     expect(everywhere(({ input, report }) => notTrueAllDay(input, report), open)).toEqual([])
+  })
+
+  it('say one tap away which readings are our own, and never in the line itself', () => {
+    const own = /our (own )?rule|저희(가 만든)? 규칙/i
+    const reasons: Why[] = []
+    const collect = (part: unknown): void => {
+      if (!part || typeof part !== 'object') return
+      if ('ours' in part && 'text' in part) reasons.push(part as Why)
+      Object.values(part).forEach(collect)
+    }
+    for (const { report, dates } of made) collect([report, dates])
+    expect(reasons.some(({ ours }) => ours)).toBe(true)
+    for (const { text, how, ours } of reasons) {
+      expect([text.en, text.ko].filter((line) => own.test(line))).toEqual([])
+      expect({ text: text.en, says: how?.en.includes(OWN_RULE[0]) ?? false }).toEqual({
+        text: text.en,
+        says: ours,
+      })
+      expect(how?.ko.includes(OWN_RULE[1]) ?? false).toBe(ours)
+    }
   })
 
   it('never name a month without its year', () => {
