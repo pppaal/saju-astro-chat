@@ -37,8 +37,8 @@
           "sign": "aries",
           "prop": "h10",
           "alt": {
-            "en": "Ink portrait of a person. A strong brow and a strong chin.",
-            "ko": "먹으로 그린 얼굴. 눈썹뼈와 턱이 또렷한 얼굴."
+            "en": "A portrait with a strong brow and chin, wearing a name tag.",
+            "ko": "눈썹뼈와 턱이 또렷하고 이름표를 단 사람의 초상."
           }
         },
         "artNote": null,
@@ -69,8 +69,8 @@
           "sign": "aries",
           "prop": "h10",
           "alt": {
-            "en": "Ink portrait of a person. A strong brow and a strong chin.",
-            "ko": "먹으로 그린 얼굴. 눈썹뼈와 턱이 또렷한 얼굴."
+            "en": "A portrait with a strong brow and chin, wearing a name tag.",
+            "ko": "눈썹뼈와 턱이 또렷하고 이름표를 단 사람의 초상."
           }
         },
         "line": {
@@ -1139,6 +1139,10 @@
                 "ko": "콕 집어 말한 직업 하나. 옛 책에는 여러 개가 있어요."
               },
               {
+                "en": "In the drawing: the haircut, the glasses, the clothes and the small thing on the chest.",
+                "ko": "그림에서 머리 모양, 안경, 옷, 가슴에 단 작은 물건."
+              },
+              {
                 "en": "Giving each month one order, and choosing one day when several are good.",
                 "ko": "달마다 할 일을 하나로 정한 것, 좋은 날 여럿 가운데 하루를 고른 것."
               },
@@ -1183,8 +1187,8 @@
         "art": {
           "kind": "cups",
           "alt": {
-            "en": "Ink drawing: two cups side by side.",
-            "ko": "먹 그림: 나란히 놓인 컵 두 개."
+            "en": "Two cups on one table.",
+            "ko": "한 탁자 위의 컵 두 개."
           }
         },
         "artNote": null,
@@ -1213,8 +1217,8 @@
         "art": {
           "kind": "cups",
           "alt": {
-            "en": "Ink drawing: two cups side by side.",
-            "ko": "먹 그림: 나란히 놓인 컵 두 개."
+            "en": "Two cups on one table.",
+            "ko": "한 탁자 위의 컵 두 개."
           }
         },
         "line": {
@@ -2162,6 +2166,10 @@
               {
                 "en": "The scene, the words to say and the small everyday examples.",
                 "ko": "장면, 할 말, 일상 속 작은 예시들."
+              },
+              {
+                "en": "What the drawing shows.",
+                "ko": "그림에 나오는 물건."
               },
               {
                 "en": "Giving each month one order, and choosing one day when several are good.",

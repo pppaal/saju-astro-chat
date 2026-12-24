@@ -36,8 +36,8 @@
           "kind": "thing",
           "place": "older",
           "alt": {
-            "en": "Ink drawing: a small thing from the scene.",
-            "ko": "먹 그림: 장면에 나오는 작은 물건."
+            "en": "An old telephone.",
+            "ko": "옛날 전화기."
           }
         },
         "artNote": {
@@ -70,8 +70,8 @@
           "kind": "thing",
           "place": "older",
           "alt": {
-            "en": "Ink drawing: a small thing from the scene.",
-            "ko": "먹 그림: 장면에 나오는 작은 물건."
+            "en": "An old telephone.",
+            "ko": "옛날 전화기."
           }
         },
         "line": {
@@ -1035,6 +1035,10 @@
                 "ko": "장면, 할 말, 일상 속 작은 예시들."
               },
               {
+                "en": "What the drawing shows.",
+                "ko": "그림에 나오는 물건."
+              },
+              {
                 "en": "Giving each month one order, and choosing one day when several are good.",
                 "ko": "달마다 할 일을 하나로 정한 것, 좋은 날 여럿 가운데 하루를 고른 것."
               },
@@ -1095,8 +1099,8 @@
         "art": {
           "kind": "cups",
           "alt": {
-            "en": "Ink drawing: two cups side by side.",
-            "ko": "먹 그림: 나란히 놓인 컵 두 개."
+            "en": "Two cups on one table.",
+            "ko": "한 탁자 위의 컵 두 개."
           }
         },
         "artNote": null,
@@ -1125,8 +1129,8 @@
         "art": {
           "kind": "cups",
           "alt": {
-            "en": "Ink drawing: two cups side by side.",
-            "ko": "먹 그림: 나란히 놓인 컵 두 개."
+            "en": "Two cups on one table.",
+            "ko": "한 탁자 위의 컵 두 개."
           }
         },
         "line": {
@@ -2050,6 +2054,10 @@
               {
                 "en": "The scene, the words to say and the small everyday examples.",
                 "ko": "장면, 할 말, 일상 속 작은 예시들."
+              },
+              {
+                "en": "What the drawing shows.",
+                "ko": "그림에 나오는 물건."
               },
               {
                 "en": "Giving each month one order, and choosing one day when several are good.",

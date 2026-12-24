@@ -35,8 +35,8 @@
         "art": {
           "kind": "desk",
           "alt": {
-            "en": "Ink drawing: a letter and a pen on a desk.",
-            "ko": "먹 그림: 책상 위의 편지와 펜."
+            "en": "A letter and a pen on a desk.",
+            "ko": "책상 위의 편지와 펜."
           }
         },
         "artNote": null,
@@ -715,6 +715,10 @@
               {
                 "en": "The words to say and the small everyday examples.",
                 "ko": "할 말과 일상 속 작은 예시들."
+              },
+              {
+                "en": "What the drawing shows.",
+                "ko": "그림에 나오는 물건."
               },
               {
                 "en": "Giving each month one order, and choosing one day when several are good.",

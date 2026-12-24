@@ -1,6 +1,7 @@
 /** Screen 1 and its two smaller copies: the free part on the public page and the picture to send. */
 import type { Bi, ReportTop, SharePicture, TopArt, Why, YearFree } from '../types'
 
+import { faceAlt, THING_WORDS, thingAlt } from '../faceArt'
 import type { ReportFacts } from '../facts'
 import { inLongBreak, monthOf, monthSpan, overlapDays } from '../facts/dates'
 import { ROLE_MEANS } from '../text/monthRows'
@@ -39,18 +40,12 @@ function artOf(x: Frame): { art: TopArt; artNote: Bi | null } {
   const p = x.f.partner
   if (x.version === 'young' || !p)
     return {
-      art: {
-        kind: 'desk',
-        alt: b('Ink drawing: a letter and a pen on a desk.', '먹 그림: 책상 위의 편지와 펜.'),
-      },
+      art: { kind: 'desk', alt: THING_WORDS.desk },
       artNote: null,
     }
   if (x.version === 'with')
     return {
-      art: {
-        kind: 'cups',
-        alt: b('Ink drawing: two cups side by side.', '먹 그림: 나란히 놓인 컵 두 개.'),
-      },
+      art: { kind: 'cups', alt: THING_WORDS.cups },
       artNote: null,
     }
   if (p.west)
@@ -59,19 +54,13 @@ function artOf(x: Frame): { art: TopArt; artNote: Bi | null } {
         kind: 'face',
         sign: p.west.sign,
         prop: p.place,
-        alt: fill(b('Ink portrait of a person. {face}', '먹으로 그린 얼굴. {face}'), {
-          face: FACES[p.west.sign].full,
-        }),
+        alt: faceAlt(p.west.sign, p.place),
       },
       artNote: null,
     }
   const meta = x.f.context.facts.meta
   return {
-    art: {
-      kind: 'thing',
-      place: p.place,
-      alt: b('Ink drawing: a small thing from the scene.', '먹 그림: 장면에 나오는 작은 물건.'),
-    },
+    art: { kind: 'thing', place: p.place, alt: thingAlt(p.place) },
     artNote: meta.timeUnknown
       ? b(
           'Add your birth time and we can draw the face.',

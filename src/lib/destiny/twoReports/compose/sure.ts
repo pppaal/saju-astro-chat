@@ -37,8 +37,12 @@ export function buildSure(x: Frame): SurePart {
             'The one job we name. The old list has several.',
             '콕 집어 말한 직업 하나. 옛 책에는 여러 개가 있어요.'
           ),
+          b(
+            'In the drawing: the haircut, the glasses, the clothes and the small thing on the chest.',
+            '그림에서 머리 모양, 안경, 옷, 가슴에 단 작은 물건.'
+          ),
         ]
-      : []),
+      : [b('What the drawing shows.', '그림에 나오는 물건.')]),
     b(
       'Giving each month one order, and choosing one day when several are good.',
       '달마다 할 일을 하나로 정한 것, 좋은 날 여럿 가운데 하루를 고른 것.'
