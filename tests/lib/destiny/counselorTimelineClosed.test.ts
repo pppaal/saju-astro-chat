@@ -9,7 +9,8 @@
  * KO 는 한글 음을 병기한 '일간: 庚경(…'.
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
+import type { DestinyBirth } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 
 const SAJU_ONLY = { saju: true, astro: false }
 

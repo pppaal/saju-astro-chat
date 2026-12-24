@@ -26,7 +26,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 
-const { buildDestinyContext } = await import('@/lib/destiny/counselorContext')
+const { buildWholeContext: buildDestinyContext } = await import('../../helpers/wholeContext')
 const { collectAstroFacts } = await import('@/lib/destiny/astroFacts')
 
 /** 앵글·하우스 인용 토큰 — KO·EN 둘 다. */

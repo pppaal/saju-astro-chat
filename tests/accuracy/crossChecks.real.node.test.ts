@@ -461,20 +461,21 @@ run('X5 destiny: the Sonnet 5.5 request and the cached stable block', () => {
     expect(firstBlock(b1).cache_control, 'stable block cached').toBeTruthy()
     expect(firstBlock(b2).text, 'stable bytes, turn 2').toBe(firstBlock(b1).text)
     expect(b2.system[0].text, 'system bytes, turn 2').toBe(b1.system[0].text)
-    // the per-day block rides in the last user message, outside the cached prefix
-    expect(JSON.stringify(b1.messages[0].content)).toContain('<daily_context>')
-    expect(firstBlock(b1).text).not.toContain('<daily_context>')
+    // the per-day block follows the birth data in the same cached block; the tables a question
+    // calls for are not in it
+    expect(firstBlock(b1).text).toMatch(/<\/birth_data>\n\n<daily_context>\n/)
+    expect(firstBlock(b1).text).not.toMatch(/^## DAILY/m)
 
     // two days: a rebuild (fresh cache identity) at now + 1 day keeps the stable bytes
     const day2 = await ctxLib.buildCaseContext(ID, {
       now: new Date(PINNED_NOW.getTime() + DAY_MS),
       fresh: 'day2',
     })
-    expect(day2.stableContext, 'stable bytes, day 2').toBe(t1.stable)
+    expect(t1.stable.startsWith(`${day2.stableContext}\n\n`), 'stable bytes, day 2').toBe(true)
     const today2 = P.parseDestiny(day2.stableContext, day2.dailyContext).today
     expect(today2).toBe(
       sky.addDaysYmd(
-        P.parseDestiny(t1.stable, (await ctxLib.buildCaseContext(ID)).dailyContext).today!,
+        P.parseDestiny(day2.stableContext, (await ctxLib.buildCaseContext(ID)).dailyContext).today!,
         1
       )
     )
@@ -526,7 +527,7 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
 // ─── X6 ───
 /**
  * The budget covers what the context builders control, as ctx-raw/tok.py measured it:
- * system + stable + `<daily_context>`. The route adds a fixed ~80-token tail on the first
+ * system + stable + `<daily_context>` as every turn carries it. The route adds a fixed ~80-token tail on the first
  * turn ([Age today] + scope line + the question); that full figure is reported alongside.
  * 5600 → 5900: DAILY grew from 8 to 14 day rows to match the 14-day fast-exact horizon
  * (grade fix F1, +6 rows ≈ +215 tokens, accepted by the blind-grade review), plus a few short
@@ -633,14 +634,15 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * had hidden it), with the date, length and whole-year rules, and the worked example shows them
  * (≈+580 tokens of system prompt; before it A 10845, D_seoul_late_zi 10883). Each contact of a slow
  * run prints its own span (≈+30–100). A 11485, D_seoul_late_zi 11561.
+ * 11600 → 9650: a turn carries the day tables and the planet lines only when its question calls for
+ * them, and the year table is printed fifteen years ahead. A 9444, D_seoul_late_zi 9548.
  */
-const DESTINY_BUDGET = 11600
+const DESTINY_BUDGET = 9650
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {
       const r = await ctxLib.buildDestinyRequest(id)
-      const daily = (await ctxLib.buildCaseContext(id)).dailyContext
-      const tokens = P.estimateTokens(r.system + r.stable + daily)
+      const tokens = P.estimateTokens(r.system + r.stable)
       const firstTurn = P.estimateTokens(r.system + r.stable + r.user)
       expect(
         tokens,
@@ -671,8 +673,10 @@ run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, ()
  * round), and a month that is hard for one of the two is named by itself. P1 15377.
  * (No change since: a shorter prompt had brought P1 to 13726; the reasons and the couple's own worked
  * example bring it to 14657, P2 13716.)
+ * 15450 → 11850: the planet lines go only with a question about planets, and COUPLE YEARS is printed
+ * fifteen years ahead (26 rows). P1 11734, P2 11279.
  */
-const COMPAT_BUDGET = 15450
+const COMPAT_BUDGET = 11850
 runCompat(
   `X6 compat token budget (system + cached pair block + first turn) <= ${COMPAT_BUDGET}`,
   () => {

@@ -29,6 +29,7 @@ import {
   houseNote,
   housesText,
   milestoneName,
+  PRINTED_YEARS_AHEAD,
   type LifeMap,
   type LifeMapPerson,
   type LifeYear,
@@ -420,10 +421,15 @@ export function formatCoupleYears(t: CoupleYears, lang: Lang, o: CoupleFormatOpt
   const pa = t.a.period
   const pb = t.b.period
   const saju = !!pa && !!pb
+  // 글로 적는 해는 15년 뒤까지(한 사람의 표와 같은 끝) — 더 먼 해를 물으면 그해 커플 달이 따로 오고, 먼 십
+  // 년은 대운 줄이 답한다. 대운 줄의 범위와 고른 때는 표 전부(30년)를 본다.
+  const thisYear = t.a.thisYear
+  const printed =
+    thisYear === undefined ? t.rows : t.rows.filter((r) => r.year - thisYear <= PRINTED_YEARS_AHEAD)
   // 점성만이면 간지가 없다 — 아무 말도 없는 해는 줄을 만들지 않는다.
   const rows = saju
-    ? t.rows
-    : t.rows.filter((r) =>
+    ? printed
+    : printed.filter((r) =>
         [
           housesText(r.a, lang),
           housesText(r.b, lang),
@@ -452,7 +458,7 @@ export function formatCoupleYears(t: CoupleYears, lang: Lang, o: CoupleFormatOpt
       ...periodLegendLines(lang, { includeHour: pa.includeHour || pb.includeHour, love: o.love })
     )
     const first = rows[0].a.from
-    const last = rows[rows.length - 1].a.through
+    const last = t.rows[t.rows.length - 1].a.through
     const cycles = sidesOf(t).flatMap(([who, map]) => {
       const [other, partner]: [Who, PeriodNatal] = who === 'A' ? ['B', pb] : ['A', pa]
       return map.cycles

@@ -30,7 +30,7 @@ Rules:
 - **One constant per cached computation.** A cache that bundles several engine results (the
   counselor context bakes saju, calendar, natal, transit and hellenistic facts) folds in
   `ENGINE_VERSION_TAG`, so a bump in any engine invalidates it too. The counselor key's own `vN`
-  (`COUNSELOR_CTX_FORMAT_VERSION`, `v32` today) only versions the context _format_ — see the table
+  (`COUNSELOR_CTX_FORMAT_VERSION`, `v33` today) only versions the context _format_ — see the table
   below.
 - **One bump per release.** Several unreleased engine changes can ride the same bump; the comment
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
@@ -70,6 +70,7 @@ one computed at cache time.
 | v30     | Each period row (ten-year cycles, years, months, days) says after its natal relations what they do to each part of life, written by code from the same relations: `home: lightly opposed, work: joined x2, close ties: opposed` (`집: 약한 부딪힘, 하는 일: 이어짐 x2`), and the legend explains those words once. An answer had read a joined work pillar as a hit one. Year rows give only those words, without the characters. The legend's date line says that `A~B` includes B. Every value, date and row order is the same as in v29. Couple blocks: `COMPAT_TIMING_FORMAT_VERSION` v7→v8, `COMPAT_YEARS_FORMAT_VERSION` v4→v5 for the same changes.           |
 | v31     | The daily block ends with `## PICKED BY THE CALCULATION` / `## 계산이 고른 때` (`src/lib/destiny/pickedTimes.ts`): the good and the hard times among the rows above, chosen by code with one count for ten-year cycles, years, months of love and money, each with its evidence in `[ ]`. Every block before it is the same byte for byte as in v30. A person whose sex was not given gets a key of their own (`male?` in the birth fingerprint), because those picks leave out the ten-year rows and the partner star, and their `[Meta]` says `gender: unknown`.                                                                                                   |
 | v32     | In a slow run with more than one contact, each contact prints its own span (`[square] Jupiter now~2027-02-24 exact 2027-01-22`), the planet columns of `## AT A GLANCE` hold one item per contact, and the `today's sky` line names only the contacts that last to the end of the run: an answer had given one planet's whole run as the span of its shorter contact. `## PICKED BY THE CALCULATION`: labels only (`ten years to take with care`, `leaning neither way`); the picks and every value are the same as in v31. Couple blocks: `COMPAT_YEARS_FORMAT_VERSION` v6→v7 for the same labels.                                                                  |
+| v33     | The day's data is split by who needs it; every printed line is the same as in v32. Every turn gets the header, the timing with the slow planets, the months, the love years and the picked times. The day tables (`## PLANETS DAY BY DAY`, `## DAILY`) go only with a question about single days, and `## PLANETS IN DETAIL` (eclipses, solar return, progression, ZR; both sources only) only with a question about planets (`src/lib/destiny/turnNeeds.ts`). One Redis value holds the three parts. `## YEAR TABLE` is printed fifteen years ahead (from age 45 through age 70).                                                                                   |
 
 `v22` also carries, in the same unreleased version (one bump per release), verdict tails on the
 DAILY rows (reasons on the viewer's today/tomorrow rows only) and a `## AT A GLANCE` block (runs of
@@ -120,8 +121,12 @@ the same engine output; a wording change in `periodFacts.ts` changes both.
 In the same unreleased `v8` (one bump per release) the first line of the Timing block names the weekday of
 today (`today 2026-12-06 Sun`, `오늘 2026-12-06 일요일`): an answer ends with one thing for this week and its day.
 
+With counselor `v33` the couple blocks follow the same two rules: `COMPAT_TIMING_FORMAT_VERSION` `v9` keeps eclipses,
+exact dates and the slow transits after each person's three closest for a question about planets, and
+`COMPAT_YEARS_FORMAT_VERSION` `v8` prints fifteen years ahead.
+
 `COMPAT_YEARS_FORMAT_VERSION` starts at `v1` (facts only: both people's ten-year cycles, one row per
-year from ten back to thirty ahead, and the ranked love years). Before that the block was built on every turn.
+year from ten back to thirty ahead — fifteen since `v8` — and the ranked love years). Before that the block was built on every turn.
 Since `v6` it also ends with `== PICKED BY THE CALCULATION ==` (`couplePickedTimes.ts`); the two tables before it
 are unchanged, and a person whose sex was not given has a fingerprint of their own. For two people who are
 married the marriage rows are left out, and the key says so (`l1m1`).

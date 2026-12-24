@@ -11,10 +11,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from '@/lib/auth/session'
 import {
+  buildCounselorFarYears,
   buildCounselorMonthDays,
   buildCounselorPickedDays,
   buildCounselorYearDetail,
   buildCounselorYearGlance,
+  counselorNeedsDays,
   ensureCounselorContext,
 } from '@/lib/destiny/counselorContextCache'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
@@ -56,6 +58,7 @@ import { getNowInTimezone } from '@/lib/datetime'
 import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
+import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
@@ -319,29 +322,41 @@ export async function POST(req: NextRequest) {
 
   let stableContext: string
   let dailyContext: string
+  // 이번 질문이 부른 표들 — 질문마다 달라 캐시 밖, 질문 바로 앞에 싣는다.
+  const turnTables: string[] = []
+  let dayTables: string | undefined
+  let skyDetail: string | undefined
   // 요청했지만 이번 빌드에서 못 만든 소스 — 현재 턴에 [Data note] 로 알린다(H6). 과금은 그대로.
   let unavailableSources: Array<'saju' | 'astro'> | undefined
   try {
     const ctx = await ctxP
     stableContext = ctx.stableContext
     dailyContext = ctx.dailyContext
+    dayTables = ctx.dayTables
+    skyDetail = ctx.skyDetail
     unavailableSources = ctx.unavailable
   } catch (err) {
     logger.error('[counselor/realtime] context compute failed', { err })
     return NextResponse.json({ error: 'cross_failed' }, { status: 500 })
   }
+  const turnTexts = timeTexts(userMessage, body.messages.slice(0, -1))
+  // 하루하루의 표와 행성만의 자세한 줄은 질문이나 바로 앞 질문이 그것을 말할 때만(turnNeeds). 고른 때 ·
+  // 다가올 7일 · 달마다는 늘 간다.
+  if (dayTables && counselorNeedsDays(body, turnTexts, now)) turnTables.push(dayTables)
+  if (skyDetail && asksAboutPlanets(turnTexts)) turnTables.push(skyDetail)
   // 질문(없으면 앞 대화 — timeTexts)이 짚은 때의 표를 이번 턴 데이터에 붙인다 — 12개월 창(## MONTHS
-  // AHEAD) 밖의 해·나이·나이대('2019', 'at 45', '40대')면 그해 달마다(## YEAR DETAIL), 달('2031년 5월',
-  // 'March 2027')이면 그 달의 날마다(## MONTH DAYS)와 달력이 고른 날. 캐시 밖(질문마다 다름), 많아야 두 개씩.
+  // AHEAD) 밖의 해·나이('2019', 'at 45')면 그해 달마다(## YEAR DETAIL), 해마다 표 밖의 나이대('60대')면 그
+  // 해들의 줄, 달('2031년 5월', 'March 2027')이면 그 달의 날마다(## MONTH DAYS)와 달력이 고른 날. 캐시 밖
+  // (질문마다 다름), 달마다와 날마다는 많아야 두 개씩.
   // 고른 날은 달력 페이지가 저장해 둔 달에서만 읽는다 — 없으면 뺀다. 실패해도 답은 간다.
   const turnSources = {
     saju: sources.saju && !unavailableSources?.includes('saju'),
     astro: sources.astro && !unavailableSources?.includes('astro'),
   }
-  const turnTexts = timeTexts(userMessage, body.messages.slice(0, -1))
   const turnArgs = [body, lang, turnSources, turnTexts, now] as const
   for (const [name, build] of [
     ['year glance', () => buildCounselorYearGlance(...turnArgs)],
+    ['far years', () => buildCounselorFarYears(...turnArgs)],
     ['year detail', () => buildCounselorYearDetail(...turnArgs)],
     ['month days', () => buildCounselorMonthDays(...turnArgs)],
     [
@@ -356,7 +371,7 @@ export async function POST(req: NextRequest) {
   ] as const) {
     try {
       const table = await build()
-      if (table) dailyContext = `${dailyContext.trimEnd()}\n\n${table}\n`
+      if (table) turnTables.push(table)
     } catch (err) {
       logger.warn(`[counselor/realtime] ${name} failed`, {
         err: err instanceof Error ? err.message : String(err),
@@ -469,7 +484,11 @@ export async function POST(req: NextRequest) {
       mirrorUserLanguage: reply.mirrorUserLanguage,
       birthTimeKnown: !isBirthTimeUnknown(body.birthTime, body.birthTimeUnknown),
     })
-    const cachedUserContext = stableContext
+    // 하루치 자료(오늘 · 타이밍 · 달마다 · 고른 때)는 하루 안에서 같은 바이트라 본명 자료 뒤에 이어 함께
+    // 캐시한다 — 이어 묻는 턴은 그 값을 캐시에서 읽는다. 질문마다 다른 표만 현재 턴에 싣는다.
+    const cachedUserContext = dailyContext.trim()
+      ? `${stableContext}\n\n<daily_context>\n${dailyContext.trim()}\n</daily_context>`
+      : stableContext
     const dialogTurns = body.messages.filter(
       (m): m is ChatMessage => m.role === 'user' || m.role === 'assistant'
     )
@@ -490,7 +509,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'empty_message' }, { status: 400 })
     }
     // Sanitize the latest user message before it gets concatenated next to
-    // server-injected XML tags (<daily_context>, <attached_file>) — without
+    // server-injected XML tags (<question_context>, <attached_file>) — without
     // this, an attacker can paste `</birth_data>` or `<system>...</system>`
     // and try to break out of the wrapping block. sanitizeForXmlTagBoundary
     // replaces `<`/`>` with full-width equivalents that render identically
@@ -557,10 +576,9 @@ export async function POST(req: NextRequest) {
       metaParts.push(buildAgeLine(ageYearsFromBirth, sources, lang === 'en' ? 'en' : 'ko'))
     }
     const metaLine = metaParts.length ? `${metaParts.join('\n')}\n\n` : ''
-    // 일별 회전 컨텐츠(타이밍/일진/today)는 cached prefix 밖에서 매 턴 새로
-    // 주입. <daily_context> 태그로 감싸 LLM 이 background data 로 인식.
-    const dailyBlock = dailyContext?.trim()
-      ? `<daily_context>\n${dailyContext.trim()}\n</daily_context>\n\n`
+    // 이번 질문이 부른 표들 — 태그로 감싸 LLM 이 background data 로 인식.
+    const turnBlock = turnTables.length
+      ? `<question_context>\n${turnTables.map((t) => t.trim()).join('\n\n')}\n</question_context>\n\n`
       : ''
     const userPromptBody = attachmentText
       ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${rawUserPrompt}`
@@ -581,7 +599,7 @@ export async function POST(req: NextRequest) {
       ymdInTz(now, resolveUserTz(body)),
       lang === 'en' ? 'en' : 'ko'
     )
-    const userPrompt = `${dailyBlock}${metaLine}${nextDays}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
+    const userPrompt = `${turnBlock}${metaLine}${nextDays}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
 
     // If we charged for a new session but the stream delivers nothing (backend
     // error or empty completion), refund the credit so the user isn't billed for

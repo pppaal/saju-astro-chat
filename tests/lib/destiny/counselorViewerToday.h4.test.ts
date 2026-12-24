@@ -17,8 +17,15 @@ vi.mock('@/lib/cache/redis-cache', async (importOriginal) => {
   return { ...actual, cacheGet: vi.fn(async () => null), cacheSet: vi.fn(async () => true) }
 })
 
-import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
+import { ensureCounselorContext as ensure } from '@/lib/destiny/counselorContextCache'
+import { wholeDaily } from '../../helpers/wholeContext'
 import { formatTransitRows, type TransitRow } from '@/lib/destiny/counselorTiming'
+
+/** 하루하루의 표(질문이 날짜를 부를 때만 실린다)를 제자리에 되돌려 놓은 한 덩어리로 읽는다. */
+async function ensureCounselorContext(...args: Parameters<typeof ensure>) {
+  const r = await ensure(...args)
+  return { ...r, dailyContext: wholeDaily({ ...r, daily: r.dailyContext }) }
+}
 
 const NOW = new Date('2026-12-07T03:00:00Z')
 const SEOUL_BORN = {

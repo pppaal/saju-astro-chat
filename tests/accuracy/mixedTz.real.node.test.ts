@@ -27,19 +27,22 @@ const gates = await import('./lib/gates')
 const sky = await import('./lib/sky')
 const { CASES, PINNED_NOW } = await import('./lib/cases')
 const { parseDestiny } = await import('./lib/parseLeanPlus')
+const { wholeDaily } = await import('../helpers/wholeContext')
 
 const run = gates.LEAN_PLUS_DESTINY ? describeRealEphemeris : describe.skip
 
 async function build(userTimezone: string, tag: string) {
   const { ensureCounselorContext } = await import('@/lib/destiny/counselorContextCache')
   const body = { ...CASES.destiny.A_seoul_known.body, userTimezone }
-  return ensureCounselorContext(
+  const r = await ensureCounselorContext(
     body,
     `acc-mixed-${tag}`,
     'en',
     { saju: true, astro: true },
     PINNED_NOW
   )
+  // The rows a question calls for (day by day, planet lines) are read back in place.
+  return { ...r, dailyContext: wholeDaily({ ...r, daily: r.dailyContext }) }
 }
 
 /**

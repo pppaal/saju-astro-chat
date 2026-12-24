@@ -12,7 +12,8 @@
  * are pinned explicitly below.
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
+import type { DestinyBirth } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 
 const HANGUL = /[가-힣]/
 const NOW = new Date('2026-06-16T00:00:00Z')

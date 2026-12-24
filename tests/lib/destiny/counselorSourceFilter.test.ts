@@ -6,7 +6,7 @@
  * 빠지는지를 결정론적으로 검증한다 — 입력에 점성 데이터가 없으면 모델이 점성을 근거로 답할 수 없다.
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 
 const NOW = new Date('2026-06-22T12:00:00')
 const BIRTH = {
@@ -110,6 +110,8 @@ describe('counselor source toggle — astro-only gets every astrology fact that 
 
     const timingBoth = between(both.daily, 'transits (orb', '## MONTHS AHEAD')
     expect(timingBoth).toMatch(/eclipses/)
-    expect(astro.daily).toContain(timingBoth)
+    // '둘 다'에서 질문이 부를 때만 가는 줄까지 되돌려 놓고 견준다 — 줄의 차례만 다르다.
+    const lines = new Set(astro.daily.split('\n'))
+    for (const line of timingBoth.split('\n')) expect(lines, line).toContain(line)
   })
 })

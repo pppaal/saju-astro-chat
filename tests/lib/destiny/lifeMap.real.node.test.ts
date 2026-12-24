@@ -15,7 +15,7 @@ vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
-const { buildLifeMap, formatLifeMap, buildYearDetail, yearCoveredByMonthsAhead } =
+const { buildLifeMap, buildFarYears, formatLifeMap, buildYearDetail, yearCoveredByMonthsAhead } =
   await import('@/lib/destiny/lifeMap')
 const { buildDestinyContext, counselorDayAnchor } = await import('@/lib/destiny/counselorContext')
 
@@ -103,10 +103,11 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     expect(en).toContain(
       '\n2034 甲寅 42 (Direct Officer/Direct Officer): Wood burdening x2 · home: opposed, self: joined · partner star · J11→12 S3→4\n'
     )
-    expect(en).toContain(
-      '\n2044 甲子 52 (Direct Officer/Indirect Wealth): Wood burdening/Water rival · home: joined, work: lightly opposed, close ties: joined, self: joined, plans: joined · partner star, seat union · J10→11 S7→8\n'
-    )
-    expect(en.split('\n').filter((l) => /^\d{4} /.test(l))).toHaveLength(41)
+    // 글로 적는 해는 앞으로 열다섯 해까지 — 표 자체는 서른 해를 센다.
+    expect(en).toContain('\n2041 ')
+    expect(en).not.toContain('\n2042 ')
+    expect(map.years.at(-1)!.year).toBe(2056)
+    expect(en.split('\n').filter((l) => /^\d{4} /.test(l))).toHaveLength(26)
     const VERDICT =
       /supportive|mixed|pressing|steady|love[+±-]|work[+±-]|home[+±-]|ideas[+±-]|weak start/
     expect(en).not.toMatch(VERDICT)
@@ -157,7 +158,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     expect(mapRow('2027 丁未 35 ')).not.toMatch(/combine|clash month|half-trine/)
   })
 
-  it('the printed year table stops at 90, but always keeps the next twelve years', async () => {
+  it('the printed year table: fifteen years ahead, up to age 70 from 45 on, never past 90 but always twelve years', async () => {
     const rows = async (birthDate: string) => {
       const map = await buildLifeMap({ ...MAYA, birthDate }, { now: NOW, sources: BOTH })
       expect(map.years.at(-1)!.year).toBe(2056)
@@ -166,8 +167,34 @@ describeRealEphemeris('life map (real ephemeris)', () => {
         .filter((l) => /^\d{4} \S+ \d+ \(/.test(l))
       return [lines[0].slice(0, 4), lines.at(-1)!.slice(0, 4)]
     }
-    expect(await rows('1956-07-08')).toEqual(['2016', '2046'])
-    expect(await rows('1938-03-02')).toEqual(['2016', '2038'])
+    expect(await rows('1992-03-14')).toEqual(['2016', '2041']) // 34
+    expect(await rows('1981-07-08')).toEqual(['2016', '2051']) // 45: the years they may retire stay
+    expect(await rows('1956-07-08')).toEqual(['2016', '2041']) // 70
+    expect(await rows('1943-07-08')).toEqual(['2016', '2038']) // 83
+  })
+
+  it('a far or past decade: only the rows the printed table does not have, in the same columns', async () => {
+    const opts = { now: NOW, sources: BOTH }
+    const map = await buildLifeMap(MAYA, opts)
+    const printed = formatLifeMap(map, 'en')
+    const row = (text: string, year: number) =>
+      text.split('\n').find((l) => l.startsWith(`${year} `))
+    // 표 안의 십 년은 덧붙일 줄이 없다.
+    const decade = (from: number) => Array.from({ length: 10 }, (_, i) => from + i)
+    expect(await buildFarYears(MAYA, decade(2032), 'en', opts)).toBe('')
+    // 걸친 십 년은 표에 없는 해만, 먼 십 년과 지나간 십 년은 통째로.
+    const forties = await buildFarYears(MAYA, decade(2037), 'en', opts)
+    expect(forties.split('\n')[0]).toBe('## YEARS ASKED ABOUT (not in YEAR TABLE; same columns)')
+    expect(forties.match(/^\d{4}/gm)).toEqual(['2042', '2043', '2044', '2045', '2046'])
+    const sixties = await buildFarYears(MAYA, decade(2052), 'ko', opts)
+    expect(sixties.match(/^\d{4}/gm)).toHaveLength(10)
+    expect(sixties).toMatch(/^2060 庚辰 68세 /m)
+    const past = await buildFarYears(MAYA, decade(2005), 'en', opts)
+    expect(past.match(/^\d{4}/gm)).toEqual(decade(2005).map(String))
+    // 표와 같은 계산, 같은 칸 — 표를 끝까지 적으면 같은 줄이다.
+    const whole = formatLifeMap({ ...map, thisYear: undefined }, 'en')
+    for (const y of [2042, 2046]) expect(row(forties, y)).toBe(row(whole, y))
+    expect(row(printed, 2042)).toBeUndefined()
   })
 
   it('birth time unknown: no houses (said so), no progressed Moon return; daeun and table still there', async () => {

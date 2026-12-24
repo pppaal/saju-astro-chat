@@ -9,7 +9,8 @@
  * 未 양을 손으로 대조한 값).
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
+import type { DestinyBirth } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 
 const NOW = new Date(Date.UTC(2026, 10, 25, 12))
 const SAJU_ONLY = { saju: true, astro: false }

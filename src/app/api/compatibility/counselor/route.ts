@@ -54,6 +54,7 @@ import {
 } from '@/lib/destiny/counselorRequest'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
+import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
 import { buildRelationToneBlock, mayBeACouple } from '@/lib/compatibility/counselor/relationConfig'
 import { anyUnder18 } from '@/lib/compatibility/minors'
@@ -467,7 +468,7 @@ export async function POST(req: NextRequest) {
     // 참여자·[Meta]·사주/점성 synastry·composite·== Timing == 은 buildCompatCounselorContext
     // 가 만든다(라우트·덤프 하네스·정확도 테스트가 같은 함수). 날짜 의존 Timing 블록은 맨 끝 —
     // 안정 prefix 뒤에 붙어 하루 단위로만 바뀐다(compatTimingCache).
-    const { cachedUserContext, unavailable } = await buildCompatCounselorContext({
+    const { cachedUserContext, skyDetail, unavailable } = await buildCompatCounselorContext({
       persons: promptPersons as CompatContextPerson[],
       seeds: [person1Seed, person2Seed],
       viewerTz,
@@ -498,6 +499,7 @@ export async function POST(req: NextRequest) {
     const dataNote = buildDataNote(sources, unavailable, lang)
     // 질문(없으면 앞 대화 — timeTexts)이 짚은 때의 표를 턴마다 붙인다(캐시 밖, 운명상담사와 같은 파서):
     // 커플 달마다 밖의 해·나이·나이대면 그해 커플 달, 달이면 그 달의 날마다. 실패해도 답은 계속 — 경고만.
+    const turnTexts = timeTexts(rawUserQuestion, priorTurns)
     const turnInput: CoupleTurnInput = {
       seeds: [person1Seed, person2Seed],
       viewerTz,
@@ -506,10 +508,11 @@ export async function POST(req: NextRequest) {
       sources,
       withAstro: process.env.NODE_ENV !== 'test',
       relation: counterpart?.relation,
-      texts: timeTexts(rawUserQuestion, priorTurns),
+      texts: turnTexts,
       names: persons.map((p) => p.name),
     }
-    let turnTables = ''
+    // 식 · 나머지 느린 트랜짓 · 정확각은 질문이나 바로 앞 질문이 행성을 말할 때만 싣는다(turnNeeds).
+    let turnTables = skyDetail && asksAboutPlanets(turnTexts) ? `${skyDetail}\n\n` : ''
     for (const [name, build] of [
       ['couple year glance', buildCompatCoupleYearGlance],
       ['couple year detail', buildCompatCoupleYearDetail],

@@ -16,7 +16,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 const { moonOnDate, phaseBoundaries } = await import('@/lib/calendar-engine/lunations')
 const { formatTodaySkyLine } = await import('@/lib/destiny/counselorTiming')
-const { buildDestinyContext } = await import('@/lib/destiny/counselorContext')
+const { buildWholeContext: buildDestinyContext } = await import('../../helpers/wholeContext')
 
 /** N new · Q first quarter · F full · L last quarter, UTC. */
 const MEEUS = `

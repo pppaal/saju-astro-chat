@@ -31,6 +31,7 @@ const { compatibilityCounselorRequestSchema } = await import('@/lib/api/zodValid
 const { resolveCounselorSources } = await import('@/lib/destiny/counselorRequest')
 const { buildPersonSeed } = await import('@/app/api/compatibility/counselor/routeSupport')
 const { buildCompatCounselorContext } = await import('@/lib/compatibility/compatCounselorContext')
+const { wholeCoupleContext } = await import('../../helpers/wholeContext')
 const { buildCompatibilityCounselorPrompt } =
   await import('@/lib/prompts/compatibilityCounselorPrompt')
 
@@ -194,7 +195,7 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
   })
 
   it('P2 C2–C7: one-clock Timing rows with full dates', async () => {
-    const { timing } = await build(P2)
+    const { timing, skyDetail } = await build(P2)
     const lines = timing.split('\n')
     expect(lines[0]).toBe('== Timing (one clock: America/Los_Angeles; today 2026-12-06 Sun) ==')
     // 바뀌는 날은 생일이 아니라 정밀 순간의 날짜 — 커플 해마다의 대운 줄·운명 상담사와 같은 날.
@@ -222,7 +223,10 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
       expect(a).not.toMatch(/ hour\b|\] ~?(?:Moon|ASC|MC) /)
     }
     // C5: 2027 식 5건 — LA 민용 날짜.
-    const ecl = section(timing, 'eclipses').split('\n').slice(1).filter(Boolean)
+    // 식·정확각·오늘 가장 가까운 셋 밖의 트랜짓은 행성을 묻는 턴에만 — 늘 가는 블록에는 없다.
+    expect(timing).not.toMatch(/^eclipses|slow exacts/m)
+    const all = wholeCoupleContext({ cachedUserContext: timing, skyDetail })
+    const ecl = section(all, 'eclipses').split('\n').slice(1).filter(Boolean)
     expect(ecl.map((l) => l.trim().split(' ').slice(0, 3).join(' '))).toEqual([
       '2027-02-06 annular solar',
       '2027-02-20 penumbral lunar',
@@ -233,17 +237,17 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(ecl[0]).toMatch(/\| B Mercury \[opposition\] 0\.28°/)
     expect(ecl[1]).toMatch(/: A Pluto \[square\] 1\.39° \|/)
     // C6: 사람별 느린 트랜짓·정확각. 시간 미상 A 의 달·앵글·추가점은 대상이 아니다.
-    const aSlow = section(timing, 'A slow transits') + section(timing, 'A slow exacts')
+    const aSlow = section(all, 'A slow transits') + section(all, 'A slow exacts')
     expect(aSlow).toMatch(
       /Saturn\(t\) \[sextile\] ~Venus 1\.4° separating · station 2026-12-10 → applying · exact 2027-01-19/
     )
     expect(aSlow).not.toMatch(/Moon|ASC|MC|Fortune|Vertex/)
-    expect(section(timing, 'B slow transits')).toMatch(/Neptune\(t\) \[trine\] Sun 2\.4°/)
+    expect(section(all, 'B slow transits')).toMatch(/Neptune\(t\) \[trine\] Sun 2\.4°/)
     expect(timing.match(/^stations /gm)).toHaveLength(1)
   })
 
   it('P1: both times known — full natal core, no day-pillar note, no ~ marks', async () => {
-    const { stable, timing } = await build(P1)
+    const { stable, timing, skyDetail } = await build(P1)
     expect(stable).toContain('A: 1990-05-15 14:30 (age 36)')
     expect(stable).toContain('[Meta] A: timeUnknown=false, cityUnknown=false\n')
     expect(stable).toMatch(
@@ -253,7 +257,7 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(stripCoupleTables(stripPicked(stable))).not.toContain('~')
     expect(timing.split('\n')[0]).toBe('== Timing (one clock: Asia/Seoul; today 2026-12-07 Mon) ==')
     expect(timing).toContain('month 庚子 from 2026-12-07 (began today) · next 辛丑 from 2027-01-05')
-    expect(timing).toMatch(/^ {2}2027-02-07 annular solar Aquarius 17°: /m)
+    expect(skyDetail).toMatch(/^ {2}2027-02-07 annular solar Aquarius 17°: /m)
   })
 
   it('a sex that was not given is never written as a fact', async () => {

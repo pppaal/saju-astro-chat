@@ -25,7 +25,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 
-const { buildDestinyContext } = await import('@/lib/destiny/counselorContext')
+const { buildWholeContext: buildDestinyContext } = await import('../../helpers/wholeContext')
 const { buildNatalContext } = await import('@/lib/calendar-engine/context/build')
 const astroTransitExtractor = (await import('@/lib/calendar-engine/extractors/astro-transit'))
   .default

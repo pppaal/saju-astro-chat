@@ -9,6 +9,7 @@ import {
   mentionedMonths,
   mentionedYears,
   pickDetailMonths,
+  pickStretchYears,
   pickDetailYears,
   timeTexts,
 } from '@/lib/destiny/lifeYearQuery'
@@ -206,6 +207,28 @@ describe('pickDetailYears', () => {
     expect(pickDetailYears(['2027 and 2031?'], opts)).toEqual([2031])
     expect(pickDetailYears(['2019, 2020, 2021'], opts)).toEqual([2019, 2020])
     expect(pickDetailYears(['2019, 2020, 2021'], { ...opts, max: 1 })).toEqual([2019])
+  })
+
+  it('a whole decade is answered by the year rows, not by two years of months', () => {
+    const rows = (y: number) => y >= 2016 && y <= 2041
+    const pick = (...texts: string[]) => pickDetailYears(texts, { ...opts, hasYearRow: rows })
+    for (const q of ['What will my 40s look like?', '제 40대는 어떨까요?', 'How were my 20s?'])
+      expect(pick(q), q).toEqual([])
+    // 한두 해를 짚으면 그해 달마다가 그대로 온다.
+    expect(pick('Is 2033 a good year to marry?')).toEqual([2033])
+    expect(pick('What happens at 45?')).toEqual([2037])
+    // 줄이 하나도 없는 먼 십 년은 부르는 쪽이 줄을 낼 수 없으면 첫 두 해의 달이다.
+    expect(pick('What will my 60s look like?')).toEqual([2052, 2053])
+  })
+
+  it('pickStretchYears: only a stretch of years, from this question or the open topic', () => {
+    const at = { birthYear: BIRTH, currentYear: NOW }
+    expect(pickStretchYears(['What will my 60s look like?'], at)).toEqual(
+      Array.from({ length: 10 }, (_, i) => 2052 + i)
+    )
+    expect(pickStretchYears(['And the money part?', '60대는 어떨까요?'], at)).toHaveLength(10)
+    for (const q of ['Is 2033 a good year?', '2019 or 2020?', 'Should I quit?', '내년은요?'])
+      expect(pickStretchYears([q], at), q).toEqual([])
   })
 
   it('falls back to the previous user turn only when the question names no year', () => {
@@ -842,6 +865,7 @@ describe('a time they tell about, not ask about', () => {
     '3월 이후로 연락이 없어요',
     '스물넷에 만난 남편이랑 계속 잘 살까요?',
     '작년에 헤어졌는데 왜 아직도 못 잊을까요?',
+    '3년 전에 퇴직하고 집에 있습니다. 아들 가게에 돈을 보태도 되겠습니까?',
   ])('no table for what has been: %s', (q) => {
     expect(read(q)).toEqual([])
   })
@@ -888,6 +912,15 @@ describe('a time they tell about, not ask about', () => {
     ['3월부터 이직 준비해도 될까요?', '2027-3'],
   ])('what is still to come keeps its table: %s', (q, month) => {
     expect(read(q)).toEqual([month])
+  })
+
+  it.each([
+    ['남자친구가 3월에 군대에 가요. 제가 기다릴 수 있을까요?', '며칠이 제일 힘들까요?'],
+    ['My lease ends in March. Should I live alone or with my sister?', 'Which day is best?'],
+  ])('a month told as background adds no days until they ask for a time: %s', (first, next) => {
+    expect(read(first)).toEqual([])
+    // 이어서 때를 물으면 그 달을 그대로 찾는다.
+    expect(read(first, next)).toEqual(['2027-3'])
   })
 
   it('the chat stays where it was', () => {

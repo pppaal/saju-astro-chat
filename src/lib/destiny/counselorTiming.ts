@@ -128,8 +128,10 @@ export interface CounselorAstroTiming {
    * 안에 없어도 늘 싣는다(점성만 '오늘 어때?' 답의 재료 — 사주는 DAILY 14일 줄이 있다).
    */
   today: string | null
-  /** 머리말 + 트랜짓 줄(없으면 빈 배열). */
+  /** 머리말 + 느린 행성(목성~명왕성·교점)의 트랜짓 줄(없으면 빈 배열). */
   transits: string[]
+  /** 머리말 + 며칠이면 지나가는 천체(해·달·수성·금성·화성)의 트랜짓 줄 — 하루를 묻는 턴에만 싣는다. */
+  dayTransits: string[]
   /** 머리말 + 빠른 행성 14일 정확각(날짜별 한 줄). */
   fastExacts: string[]
   /** 머리말 + 느린 행성 12개월 정확각(천체·각·대상별 한 줄). */
@@ -1318,6 +1320,7 @@ export async function buildCounselorAstroTiming(
   const empty: CounselorAstroTiming = {
     today: null,
     transits: [],
+    dayTransits: [],
     fastExacts: [],
     slowExacts: [],
     heavyRuns: [],
@@ -1376,7 +1379,16 @@ export async function buildCounselorAstroTiming(
       },
       { cache }
     )
-    out.transits = formatTransitRows(rows, input.locale, input.today, input.viewerToday)
+    const slow = new Set<string>(slowBodies())
+    const rowsOf = (wanted: boolean) =>
+      formatTransitRows(
+        rows.filter((r) => slow.has(r.transit) === wanted),
+        input.locale,
+        input.today,
+        input.viewerToday
+      )
+    out.transits = rowsOf(true)
+    out.dayTransits = rowsOf(false)
   } catch (err) {
     logger.warn('[counselorTiming] transit rows failed', {
       err: err instanceof Error ? err.message : String(err),

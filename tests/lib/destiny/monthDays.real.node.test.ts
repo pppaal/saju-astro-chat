@@ -17,7 +17,7 @@ vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
-const { buildDestinyContext } = await import('@/lib/destiny/counselorContext')
+const { buildWholeContext: buildDestinyContext } = await import('../../helpers/wholeContext')
 const { buildCounselorMonthDays } = await import('@/lib/destiny/counselorContextCache')
 
 const NOW = new Date('2026-12-26T03:00:00Z')

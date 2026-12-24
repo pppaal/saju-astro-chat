@@ -8,7 +8,8 @@
  */
 import { describe, it, expect } from 'vitest'
 import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
-import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
+import type { DestinyBirth } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 
 const CHILD: DestinyBirth = {
   birthDate: '2022-06-15',

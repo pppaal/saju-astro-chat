@@ -10,6 +10,8 @@
  *  - 다음 12개월은 맨 끝 == COUPLE MONTHS ==(coupleTimeline) — 달마다 두 사람 칸(들어오는 오행과 역할·
  *    십성·원국 관계·연애 신호·그달의 느린 행성)과 찾아보기 줄. 여기에도 판정은 없다.
  *  - 하늘 사실(정지·식 위치)은 한 번, 본명 접촉은 사람마다(critic gap 8).
+ *  - 둘 다 볼 때 행성만의 자세한 줄(식 · 네 번째부터의 느린 트랜짓 · 12개월 정확각 · ~달 창)은 text 가 아니라
+ *    skyDetail 로 돌려준다 — 달마다의 칸이 그달의 느린 행성을 이미 싣고 있어, 행성을 묻는 턴에만 싣는다.
  *  - 마스킹(R6): 시간 미상 → 시주 관계 없음·달은 대상 아님·빠른 점 '~'; 시간 또는 도시 미상 →
  *    앵글·하우스·앵글 파생점 없음.
  *
@@ -80,6 +82,8 @@ export interface CompatTimingInput {
 
 export interface CompatTimingResult {
   text: string
+  /** 행성만의 자세한 줄(둘 다 볼 때만) — 없으면 필드 없음. */
+  skyDetail?: string
   /** 한 섹션이라도 예외로 빠졌으면 true — 캐시는 짧게(60 s). */
   degraded: boolean
 }
@@ -101,6 +105,9 @@ interface SajuSide {
   gender: 'male' | 'female'
   sajuLongitude: number
 }
+
+/** 둘 다 볼 때 늘 싣는 느린 트랜짓 줄 수(한 사람당, 오브가 좁은 순). */
+const CLOSEST_TRANSITS = 3
 
 const EXTRA_POINT_NAMES = new Set(['Chiron', 'Lilith', 'PartOfFortune', 'Vertex'])
 
@@ -261,6 +268,9 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
       `== Timing (one clock: ${tz}; today ${today} ${day}${yearNote}) ==`
     ),
   ]
+  const detail: string[] = []
+  // 행성만의 자세한 줄이 가는 곳 — 점성만이면 본문 그대로.
+  let sky = out
 
   // ── 사주: 대운(C2) · 세운(C3) · 월운(C4) · 향후 월운(C7) ──
   const sides = input.persons.map(sajuSideOf)
@@ -413,6 +423,9 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
       NonNullable<(typeof astroSides)[0]>,
     ]
 
+    // 사주도 있으면 자세한 줄은 따로 모은다(위 머리말).
+    if (input.persons.every((p) => p.saju)) sky = detail
+
     // C5 — 식: 위치는 한 번, 접촉은 사람마다(eclipseRows 규칙 — 운명상담사와 같은 마스크).
     guard(
       'eclipses',
@@ -426,7 +439,7 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
             { placeUnreliable: a.p.placeUnreliable, timeUnknown: a.p.timeUnknown }
           )
         )
-        out.push(
+        sky.push(
           L(
             '일·월식 (향후 12개월; 본명 접촉 ≤3°; 식점 H = 그 사람 하우스):',
             "eclipses (next 12 months; natal contacts ≤3°; eclipse@H = that person's house):"
@@ -440,7 +453,7 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
             const houseTag = house > 0 ? ` (${L(`식점 H${house}`, `eclipse@H${house}`)})` : ''
             return `${a.p.label} ${cs.length ? cs.join(', ') : L('없음', 'none')}${houseTag}`
           })
-          out.push(`  ${day} ${eclipseKindLabel(e, lang)} ${sign} ${e.degree}°: ${per.join(' | ')}`)
+          sky.push(`  ${day} ${eclipseKindLabel(e, lang)} ${sign} ${e.degree}°: ${per.join(' | ')}`)
         }
       },
       undefined
@@ -469,35 +482,50 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
           err: err instanceof Error ? err.message : String(err),
         })
       }
-      const tr = formatTransitRows(rows, lang, today)
-      if (tr.length)
+      const tr = formatTransitRows(rows, lang, today).slice(1)
+      const closest = sky === out ? tr : tr.slice(0, CLOSEST_TRANSITS)
+      const further = tr.slice(closest.length)
+      if (closest.length)
         out.push(
+          further.length
+            ? L(
+                `${a.p.label} 느린 트랜짓 (오늘 오브가 가장 좁은 ${closest.length}개):`,
+                `${a.p.label} slow transits (today's ${closest.length} closest):`
+              )
+            : L(
+                `${a.p.label} 느린 트랜짓 (오브≤3° 오늘):`,
+                `${a.p.label} slow transits (orb≤3° today):`
+              ),
+          ...closest
+        )
+      if (further.length)
+        sky.push(
           L(
-            `${a.p.label} 느린 트랜짓 (오브≤3° 오늘):`,
-            `${a.p.label} slow transits (orb≤3° today):`
+            `${a.p.label} 나머지 느린 트랜짓 (오브≤3° 오늘):`,
+            `${a.p.label} other slow transits (orb≤3° today):`
           ),
-          ...tr.slice(1)
+          ...further
         )
       guard(
         'slow exacts',
         () => {
-          const sky = skyExactsFor(base, {
+          const exacts = skyExactsFor(base, {
             slow: true,
             stations: stationsLine === null,
           })
           const ex = formatSlowExactsByBody(
-            dropPrintedExacts(sky.slow, printedExactKeys(rows, today)),
+            dropPrintedExacts(exacts.slow, printedExactKeys(rows, today)),
             lang
           )
           if (ex.length)
-            out.push(
+            sky.push(
               L(
                 `${a.p.label} 느린 행성 정확각 (12개월, 천체별; R = 역행 통과):`,
                 `${a.p.label} slow exacts (12 months, by body; R = retrograde pass):`
               ),
               ...ex
             )
-          if (stationsLine === null) stationsLine = formatStationsLine(sky.stations, lang) ?? ''
+          if (stationsLine === null) stationsLine = formatStationsLine(exacts.stations, lang) ?? ''
         },
         undefined
       )
@@ -519,7 +547,7 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
               lang,
               a.p.label
             )
-            if (lines.length) out.push(...lines)
+            if (lines.length) sky.push(...lines)
           },
           undefined
         )
@@ -563,5 +591,9 @@ export async function buildCompatTiming(input: CompatTimingInput): Promise<Compa
     if (block && out.length > 1) out.push(block)
   }
 
-  return { text: out.length > 1 ? out.join('\n') : '', degraded }
+  return {
+    text: out.length > 1 ? out.join('\n') : '',
+    ...(detail.length ? { skyDetail: detail.join('\n') } : {}),
+    degraded,
+  }
 }

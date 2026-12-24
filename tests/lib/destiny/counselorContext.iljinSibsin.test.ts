@@ -9,8 +9,8 @@
  * 10 일간 × 64일(60갑자 한 바퀴 이상) — 천간 10 × 지지 12 전부를 덮는다.
  */
 import { describe, it, expect } from 'vitest'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 import {
-  buildDestinyContext,
   COUNSELOR_SHINSAL_EN,
   COUNSELOR_SHINSAL_LABEL,
   type DestinyBirth,

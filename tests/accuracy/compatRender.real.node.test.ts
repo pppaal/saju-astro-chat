@@ -380,12 +380,12 @@ run('compat render: natal core and saju timing (C1-C4, C7-C9)', () => {
             }
       })
 
-      it('C8: COUPLE YEARS — 41 saju years and both ten-year cycles, facts per person', async () => {
+      it('C8: COUPLE YEARS — ten years back to fifteen ahead and both ten-year cycles, facts per person', async () => {
         const { c, person } = await load(id)
         const { rows, cycles } = c.coupleYears
         const now = c.annual!.year
         expect(rows.map((r) => Number(r.key))).toEqual(
-          Array.from({ length: 41 }, (_, k) => now - 10 + k)
+          Array.from({ length: 26 }, (_, k) => now - 10 + k)
         )
         for (const r of rows) {
           expect(r.pillar, r.raw).toBe(saju.yearPillar(Number(r.key)))

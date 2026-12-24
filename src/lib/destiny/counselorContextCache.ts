@@ -11,18 +11,26 @@ import { buildDestinyContext, counselorDayAnchor, DAILY_WINDOW_DAYS } from './co
 import { addDaysYmd, ymdInTz } from './fullDate'
 import { collectAstroFacts } from './astroFacts'
 import {
+  buildFarYears,
   buildYearDetail,
   sajuFactsOf,
   yearCoveredByMonthsAhead,
   type LifeMapPerson,
 } from './lifeMap'
-import { askedYearView, pickDetailMonths, pickDetailYears, type TimeText } from './lifeYearQuery'
+import {
+  askedYearView,
+  pickDetailMonths,
+  pickDetailYears,
+  pickStretchYears,
+  type TimeText,
+} from './lifeYearQuery'
 import { buildMonthDays, monthLeftBy } from './monthDays'
 import { periodNatalOf } from './periodFacts'
 import { formatPickedDays, type MarkedDay } from './pickedTimes'
 import { slowExactsIn, slowHardRunsIn } from './skyScan'
 import { calendarGlanceMonths, formatYearGlance, glanceMonths } from './yearGlance'
 import { sexUnknownLine } from './sexUnknown'
+import { needsSingleDays } from './turnNeeds'
 import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
 import { resolveUserTz, type DestinySources } from './counselorRequest'
 import { getNowInTimezone } from '@/lib/datetime'
@@ -116,19 +124,34 @@ export interface CounselorBirthInput {
  * '오늘 하늘'은 그 구간 끝까지 이어지는 접촉만 부른다. '계산이 고른 때'의 이름표(가장 힘든 10년 → 조심해서
  * 갈 10년, 보통 → 어느 쪽으로도 치우치지 않음). 고른 때와 값은 v31 과 같다.
  * 해마다 표는 만 90세에서 끝난다(앞으로 12년은 나이와 상관없이).
+ * v33: 하루치 자료를 셋으로 나눈다 — 늘 가는 것(오늘 · 타이밍 · 달마다 · 연애의 해 · 고른 때), 하루하루의 표
+ * (오늘의 행성 · 해·달·수성·금성·화성의 트랜짓 · 빠른 정확각 · 일진 14일), 행성만의 자세한 줄(식 · 회귀 · 진행 ·
+ * ZR, 둘 다 볼 때만). 뒤의 둘은 질문이 부를 때만 간다. 해마다 표는 15년 뒤까지. 줄과 값은 v32 와 같다.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v32'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v33'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
 export interface CounselorContextResult {
   stableContext: string
+  /** 하루에 한 번 바뀌는 자료 — 본명 자료 바로 뒤에 이어 캐시한다. */
   dailyContext: string
+  /** 하루하루의 표(오늘의 행성 · 일진 14일) — 하루를 묻는 턴에만 질문 옆에 싣는다(없으면 필드 없음). */
+  dayTables?: string
+  /** 행성만의 자세한 줄 — 행성을 묻는 턴에만 질문 옆에 싣는다(없으면 필드 없음). */
+  skyDetail?: string
   /**
    * 요청했지만 이번 빌드에서 못 만든 소스(점성 throw → ['astro'], 빌드 전체 실패 → 요청한 전부).
    * 라우트가 현재 턴에 [Data note] 한 줄로 알린다(라이브 핫픽스 H6). 정상 빌드면 필드 자체가 없다.
    */
   unavailable?: CounselorDataSource[]
+}
+
+/** 하루치 자료의 세 부분 — Redis 에는 한 값으로 넣는다. */
+interface DailyParts {
+  daily: string
+  dayTables: string
+  skyDetail: string
 }
 
 /**
@@ -137,29 +160,47 @@ export interface CounselorContextResult {
  * 바이트 그대로(컨텍스트 출력 불변)이고, 표지는 반환 전에 떼어 낸다.
  */
 const UNAVAILABLE_MARK = '#!unavailable:'
+/** daily 뒤에 이어 붙인 두 부분의 경계 줄 — 있을 때만. */
+const DAY_TABLES_MARK = '\n#!days\n'
+const SKY_DETAIL_MARK = '\n#!planets\n'
 
-function packDaily(daily: string, unavailable: CounselorDataSource[]): string {
-  return unavailable.length ? `${UNAVAILABLE_MARK}${unavailable.join(',')}\n${daily}` : daily
+function packDaily(p: DailyParts, unavailable: CounselorDataSource[]): string {
+  const text = [
+    p.daily,
+    p.dayTables && `${DAY_TABLES_MARK}${p.dayTables}`,
+    p.skyDetail && `${SKY_DETAIL_MARK}${p.skyDetail}`,
+  ].join('')
+  return unavailable.length ? `${UNAVAILABLE_MARK}${unavailable.join(',')}\n${text}` : text
 }
 
-function unpackDaily(cached: string): { daily: string; unavailable: CounselorDataSource[] } {
-  if (!cached.startsWith(UNAVAILABLE_MARK)) return { daily: cached, unavailable: [] }
-  const nl = cached.indexOf('\n')
-  const head = cached.slice(UNAVAILABLE_MARK.length, nl < 0 ? undefined : nl)
-  const unavailable = head
-    .split(',')
-    .filter((s): s is CounselorDataSource => s === 'saju' || s === 'astro')
-  return { daily: nl < 0 ? '' : cached.slice(nl + 1), unavailable }
+function unpackDaily(cached: string): DailyParts & { unavailable: CounselorDataSource[] } {
+  let text = cached
+  let unavailable: CounselorDataSource[] = []
+  if (cached.startsWith(UNAVAILABLE_MARK)) {
+    const nl = cached.indexOf('\n')
+    const head = cached.slice(UNAVAILABLE_MARK.length, nl < 0 ? undefined : nl)
+    unavailable = head
+      .split(',')
+      .filter((s): s is CounselorDataSource => s === 'saju' || s === 'astro')
+    text = nl < 0 ? '' : cached.slice(nl + 1)
+  }
+  const [withDays, skyDetail = ''] = text.split(SKY_DETAIL_MARK)
+  const [daily, dayTables = ''] = withDays.split(DAY_TABLES_MARK)
+  return { daily, dayTables, skyDetail, unavailable }
 }
 
 function contextResult(
   stableContext: string,
-  dailyContext: string,
+  { daily, dayTables, skyDetail }: DailyParts,
   unavailable: CounselorDataSource[]
 ): CounselorContextResult {
-  return unavailable.length
-    ? { stableContext, dailyContext, unavailable }
-    : { stableContext, dailyContext }
+  return {
+    stableContext,
+    dailyContext: daily,
+    ...(dayTables ? { dayTables } : {}),
+    ...(skyDetail ? { skyDetail } : {}),
+    ...(unavailable.length ? { unavailable } : {}),
+  }
 }
 
 export interface CounselorMetaInput {
@@ -504,8 +545,8 @@ export async function ensureCounselorContext(
   if (cachedStable && cachedDaily) {
     // 실패 값(60s)이면 표지를 떼고 무엇이 빠졌는지 함께 돌려준다(H6). 본문이 빈 실패 값은 예전처럼
     // miss 로 보고 다시 빌드한다.
-    const { daily, unavailable } = unpackDaily(cachedDaily)
-    if (daily) return contextResult(cachedStable, daily, unavailable)
+    const { unavailable, ...parts } = unpackDaily(cachedDaily)
+    if (parts.daily) return contextResult(cachedStable, parts, unavailable)
   }
 
   // miss — 같은 키의 빌드가 이미 돌고 있으면 합류(single-flight).
@@ -590,7 +631,7 @@ async function buildAndCacheContext(
   })
 
   let stableCtxBody = ''
-  let dailyCtxBody = ''
+  let dayParts: DailyParts = { daily: '', dayTables: '', skyDetail: '' }
   let buildFailed = false
   // 요청했지만 못 만든 소스 — 라우트의 [Data note] 용(H6).
   let unavailable: CounselorDataSource[] = []
@@ -614,7 +655,11 @@ async function buildAndCacheContext(
       viewer
     )
     stableCtxBody = split.stable
-    dailyCtxBody = split.daily
+    dayParts = {
+      daily: split.daily,
+      dayTables: split.dayTables ?? '',
+      skyDetail: split.skyDetail ?? '',
+    }
     // 요청한 소스 중 하나가 조용히 실패(예: astro throw → 사주만 남음)했으면
     // 부분 결과다 — 30일 정본으로 굳히지 않고 아래 네거티브 TTL 로만 저장한다.
     if (split.degraded) {
@@ -632,7 +677,6 @@ async function buildAndCacheContext(
   }
 
   const stableContext = `<birth_data>\n${parts.join('\n')}${stableCtxBody ? `\n\n${stableCtxBody}` : ''}\n</birth_data>`
-  const dailyContext = dailyCtxBody
 
   // 빌드 실패 시엔 차트 없는 [Meta]-only 컨텍스트가 나오는데, 예전엔 이걸 30일
   // 정본 캐시에 그대로 박아 이후 최대 30일간 차트 0 인 답변을 매 턴 과금하며
@@ -645,9 +689,9 @@ async function buildAndCacheContext(
 
   await Promise.all([
     cacheSet(stableCtxKey, stableContext, stableTtl),
-    cacheSet(dailyCtxKey, packDaily(dailyContext, unavailable), dailyTtl),
+    cacheSet(dailyCtxKey, packDaily(dayParts, unavailable), dailyTtl),
   ])
-  return contextResult(stableContext, dailyContext, unavailable)
+  return contextResult(stableContext, dayParts, unavailable)
 }
 
 /**
@@ -701,6 +745,8 @@ export function buildCounselorYearDetail(
     birthYear,
     currentYear: Number(today.slice(0, 4)),
     isCovered: (y) => yearCoveredByMonthsAhead(y, today, person.timeZone),
+    // 십 년을 통째로 물으면 해마다 표와 buildCounselorFarYears 가 그 해들을 한 줄씩 낸다.
+    hasYearRow: () => true,
   })
   const text = years
     .map((y) => buildYearDetail(person, y, lang, at))
@@ -710,8 +756,48 @@ export function buildCounselorYearDetail(
 }
 
 /**
+ * 이번 턴의 '물은 해들' — 나이대를 통째로 묻는 질문('my sixties', '20대는 왜')의 해 가운데 해마다 표가 적지
+ * 않은 해의 줄. 표 안의 십 년이면 ''. 캐시하지 않는다.
+ */
+export async function buildCounselorFarYears(
+  body: CounselorBirthInput,
+  lang: 'ko' | 'en',
+  sources: DestinySources,
+  texts: readonly TimeText[],
+  now: Date = new Date()
+): Promise<string> {
+  const who = sources.saju || sources.astro ? turnTablePerson(body, now) : null
+  if (!who) return ''
+  const { person, birthYear, at, today } = who
+  const years = pickStretchYears(texts, { birthYear, currentYear: Number(today.slice(0, 4)) })
+  if (!years.length) return ''
+  const text = await buildFarYears(person, years, lang, { now: at, sources })
+  return lang === 'ko' ? koStructuralLabels(text) : text
+}
+
+/**
+ * 이번 턴에 하루하루의 표(dayTables)를 싣나 — 하루를 말하는 질문(needsSingleDays)이거나, 짚은 달의 남은 날이
+ * 그 14일 안에 다 드는 질문('12월은 어때요?'를 12월 26일에). 뒤의 것은 ## MONTH DAYS 가 내지 않는 달이다.
+ */
+export function counselorNeedsDays(
+  body: CounselorBirthInput,
+  texts: readonly TimeText[],
+  now: Date = new Date()
+): boolean {
+  if (needsSingleDays(texts)) return true
+  const who = turnTablePerson(body, now)
+  if (!who) return false
+  const today = ymdInTz(now, resolveUserTz(body))
+  const dailyThrough = addDaysYmd(who.today, DAILY_WINDOW_DAYS - 1)
+  return pickDetailMonths(texts, { birthYear: who.birthYear, today }).some((m) =>
+    monthLeftBy(m, today, dailyThrough)
+  )
+}
+
+/**
  * 이번 턴의 '그 달의 날마다'(## MONTH DAYS) — 질문이 달을 짚으면('2031년 5월', 'March 2027', '다음 달')
- * 그 달의 날마다를 낸다. 많아야 2개 달. 남은 날이 모두 ## DAILY 14일에 드는 이번 달은 내지 않는다.
+ * 그 달의 날마다를 낸다. 많아야 2개 달. 남은 날이 모두 ## DAILY 14일에 드는 이번 달은 내지 않는다
+ * (그런 질문에는 counselorNeedsDays 가 14일 표를 싣는다).
  * '이번 달'·'다음 달'과 (오늘)·(지난 날) 표시는 보는 사람의 날짜 기준. 캐시하지 않는다.
  */
 export async function buildCounselorMonthDays(

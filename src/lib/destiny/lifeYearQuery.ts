@@ -128,6 +128,9 @@ const KO_NOT_TOLD = /기로|려고|예정|계획|예약|잡[았혔]|정[했해]|
 function tellsPast(text: string, at: number, end: number, over = false): boolean {
   const after = text.slice(end)
   if (over && /^\s*년?\s*부터/.test(after)) return true
+  // '3년 전에 퇴직하고 …' — 햇수로 센 지난 때는 묻는 문장이 아니면 말해 둔 것이다.
+  const counted = over && /년\s*전$/.test(text.slice(at, end)) && /^\s*에\s/.test(after)
+  if (counted && text[end + after.search(/[.?!\n]|$/)] !== '?') return true
   const clause =
     text
       .slice(Math.max(0, at - 120), at)
@@ -418,21 +421,16 @@ function answerYear(answer: string, currentYear: number): number | undefined {
   return undefined
 }
 
+interface YearOptions {
+  birthYear: number
+  currentYear: number
+}
+
 /**
- * 그해 달마다를 붙일 해 — 이번 질문이 짚은 해가 있으면 그것, 없으면 앞선 질문 가운데 가장 최근에 짚은
- * 해('그럼 그해 여름은?' 같은 이어 묻기). 해를 짚지 않고 때를 물은 앞 질문은 그 답이 말한 해로 읽는다.
- * 12개월 창에 이미 든 해(isCovered)는 건너뛰고, 많아야 max 개 — 나이대('my 40s')는 그 나이대의 첫 두 해
- * (지금 그 나이대면 올해부터)가 된다.
+ * 대화가 짚은 해 — 이번 질문이 짚은 해가 있으면 그것, 없으면 앞선 질문 가운데 가장 최근에 짚은 해('그럼 그해
+ * 여름은?' 같은 이어 묻기). 해를 짚지 않고 때를 물은 앞 질문은 그 답이 말한 해로 읽는다.
  */
-export function pickDetailYears(
-  texts: readonly TimeText[],
-  opts: {
-    birthYear: number
-    currentYear: number
-    isCovered: (year: number) => boolean
-    max?: number
-  }
-): number[] {
+function askedYears(texts: readonly TimeText[], opts: YearOptions): number[] {
   let years: number[] = []
   for (const { text, answer } of texts.map((t) => askedOf(t, opts.currentYear)).reverse()) {
     const last = years.length === 1 ? years[0] : undefined
@@ -444,6 +442,34 @@ export function pickDetailYears(
       if (said !== undefined) years = [said]
     }
   }
+  return years
+}
+
+/** 이보다 많은 해를 짚으면 여러 해를 통째로 묻는 말이다('my forties', '60대 후반') — 달이 아니라 해로 답한다. */
+const MOST_SINGLE_YEARS = 3
+
+/** 여러 해를 통째로 묻는 질문의 해들 — 아니면 빈 목록. 해마다 표에 적지 않은 먼 해의 줄을 붙일 때 쓴다. */
+export function pickStretchYears(texts: readonly TimeText[], opts: YearOptions): number[] {
+  const years = askedYears(texts, opts)
+  return years.length > MOST_SINGLE_YEARS ? years : []
+}
+
+/**
+ * 그해 달마다를 붙일 해 — 대화가 짚은 해 가운데 12개월 창에 이미 든 해(isCovered)를 뺀 것, 많아야 max 개.
+ * 여러 해를 통째로 물으면('my 40s') 첫 두 해의 달 스물넷은 답이 아니다 — 그 해들의 줄이 따로 있으면
+ * (hasYearRow) 붙이지 않고, 없으면 그 첫 두 해(지금 그 나이대면 올해부터)를 붙인다.
+ */
+export function pickDetailYears(
+  texts: readonly TimeText[],
+  opts: YearOptions & {
+    isCovered: (year: number) => boolean
+    /** 해마다 표나 이번 턴의 해 줄이 그 해를 싣는가. */
+    hasYearRow?: (year: number) => boolean
+    max?: number
+  }
+): number[] {
+  const years = askedYears(texts, opts)
+  if (years.length > MOST_SINGLE_YEARS && years.some((y) => opts.hasYearRow?.(y))) return []
   return years.filter((y) => !opts.isCovered(y)).slice(0, opts.max ?? 2)
 }
 
@@ -879,10 +905,10 @@ function focusOf(earlier: readonly TimeText[], opts: MonthOptions): TimeFocus {
 }
 
 /** 달을 새로 짚지 않고 '며칠이 좋아요?'처럼 날을 이어 묻는 말. */
-const ASKS_FOR_DAYS =
+export const ASKS_FOR_DAYS =
   /\b(?:which|what|best|worst|good|bad|lucky|exact|specific)\b[^.?!]{0,24}\b(?:days?|dates?)\b|며칠|몇\s*일|날짜|무슨\s*날|어느\s*날|좋은\s*날|나쁜\s*날|피할\s*날|길일|택일/i
 /** 달 없이 말한 날 — 'the 15th', '23일은요?'. 차례('the 2nd house')와 기간('3일 뒤')은 아니다. */
-const DAY_ALONE =
+export const DAY_ALONE =
   /\bthe\s+([12]?\d|3[01])(?:st|nd|rd|th)\b(?!\s+(?:of|century|house|birthday|anniversary|grade|floor|street|avenue|time|child|kid|baby|son|daughter|marriage|wife|husband|date|job|person|place|year|month|week|day|one|card|sign|degree|half|quarter|round)\b)|(?<!\d|월\s*)([12]?\d|3[01])\s*일(?=\s*(?:$|[?.!,~]|(?:은|는|에|이|날|쯤|까지|부터|엔|도|밤|낮|아침|저녁|오전|오후|어때|괜찮)))/i
 
 /** 오늘부터 처음 오는 그 날짜의 달('the 15th' → 이번 달이나 다음 달). */
@@ -891,6 +917,19 @@ function nextMonthWithDay(day: number, today: string): NamedMonth {
   let n = day >= d ? 0 : 1
   while (day > new Date(Date.UTC(y, m + n, 0)).getUTCDate()) n++
   return shiftMonth(y, m, n)
+}
+
+/** 물음이 때를 묻거나, 앞에서 말한 때를 가리키거나, 그 일이 괜찮은지 묻는 말('5월로 잡았어요. 괜찮을까요?'). */
+const ASKS_OF_TIME =
+  /\b(?:good|great|bad|ok(?:ay)?|right|wrong|fine|smart|wise|better|worse|risky|lucky|that|it|when|then|days?|dates?|weeks?|weekends?|months?|times?|timing|before|after|until|by|soon|now|today|tomorrow|spring|summer|fall|autumn|winter)\b|언제|그\s*(?:때|달|날|주|시기|무렵|전|후|안|동안)|날|며칠|시기|시점|타이밍|주말|(?:이번|다음)\s*(?:주|달)|(?:기|는|은|던)\s*전|까지|부터|봄|여름|가을|겨울|괜찮|좋|나쁘|나쁜|맞을|맞나|맞는|옳|무리|그게|그거|이게/i
+/**
+ * 달은 사정을 말할 때 나왔을 뿐이고 물음은 때를 묻지 않는가 — '내년 3월에 군대에 가요. 제가 기다릴 수
+ * 있을까요?'. 그 달의 줄은 달마다 표에 늘 있으므로 날마다 표까지 붙이지 않는다.
+ */
+function namedInPassing(text: string, opts: MonthOptions): boolean {
+  const asking = askingPart(text)
+  if (asking === text || ASKS_OF_TIME.test(asking) || asksBack(asking)) return false
+  return !mentionedMonths(asking, opts).length
 }
 
 /**
@@ -923,7 +962,7 @@ export function pickDetailMonths(
     fallbackYear: focus.year,
     lastMonth: focus.months.at(-1),
   })
-  if (named.length) return pick(named)
+  if (named.length) return namedInPassing(text, { ...opts, names }) ? [] : pick(named)
   if (singleYears(text).length) return []
   const alone = DAY_ALONE.exec(text)
   // 태어난 날('생일은 23일', 'born on the 3rd of May')은 묻는 날이 아니다.

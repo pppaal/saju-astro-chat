@@ -155,9 +155,9 @@ describe('compatTimingCache — keys and TTL', () => {
       viewerTz: 'America/Los_Angeles',
       localDate: '2026-12-06',
     })
-    expect(COMPAT_TIMING_FORMAT_VERSION).toBe('v8')
+    expect(COMPAT_TIMING_FORMAT_VERSION).toBe('v9')
     expect(k).toMatch(
-      /^compat:timing:v8:[^:]+:en:s11l1:1995-03-10\|12:00\|female\|America\/Los_Angeles\|34\.05\|-118\.24\|tU\|cU\|1992-07-21\|19:45\|male\|Europe\/London\|51\.5\|-0\.13\|tK\|cK:America\/Los_Angeles:2026-12-06$/
+      /^compat:timing:v9:[^:]+:en:s11l1:1995-03-10\|12:00\|female\|America\/Los_Angeles\|34\.05\|-118\.24\|tU\|cU\|1992-07-21\|19:45\|male\|Europe\/London\|51\.5\|-0\.13\|tK\|cK:America\/Los_Angeles:2026-12-06$/
     )
     // 다음 날·다른 시계·소스·언어·연애 신호를 싣는지는 다른 키.
     const base = {
@@ -176,12 +176,12 @@ describe('compatTimingCache — keys and TTL', () => {
     expect(compatTimingCacheKey({ ...base, lang: 'ko' })).not.toBe(k)
     expect(compatTimingCacheKey({ ...base, love: false })).not.toBe(k)
     // 커플 해마다 블록은 같은 규칙의 다른 키(제 포맷 버전을 가진다).
-    expect(COMPAT_YEARS_FORMAT_VERSION).toBe('v7')
+    expect(COMPAT_YEARS_FORMAT_VERSION).toBe('v8')
     // 성별을 받지 못한 사람은 기본값과 계산이 같아도 다른 글을 받는다.
     const unsexed = { ...base, b: { ...other, sexUnknown: true } }
     expect(compatYearsCacheKey(unsexed)).not.toBe(compatYearsCacheKey(base))
     expect(compatYearsCacheKey({ ...base, married: true })).not.toBe(compatYearsCacheKey(base))
-    expect(compatYearsCacheKey(base)).toBe(k.replace('compat:timing:v8:', 'compat:years:v7:'))
+    expect(compatYearsCacheKey(base)).toBe(k.replace('compat:timing:v9:', 'compat:years:v8:'))
   })
 
   it('hit returns the cached text without building', async () => {

@@ -520,16 +520,21 @@ function buildInstructions(
  *     no iljin window. Bytes are identical for the same user from now
  *     until they edit their birth profile — ideal cached prefix.
  *
- *   - `daily`: ## 타이밍 (대운/세운/트랜짓/프로펙션) + ## 일진 window +
- *     "today" anchor. Rotates daily (and sub-daily for transits), so it
- *     goes into the volatile userPrompt prefix.
+ *   - `daily`: "today" anchor + ## 타이밍 (대운/세운/느린 트랜짓/프로펙션) +
+ *     ## MONTHS AHEAD + 연애의 해 + 계산이 고른 때. Changes once a day.
+ *   - `dayTables`: 오늘의 행성 · 빠른 행성 · ## 일진 14일 — only for a turn that
+ *     asks about single days (turnNeeds.needsSingleDays).
+ *   - `skyDetail`: 식 · 회귀 · 진행 · 기간 주인 — only for a turn that asks about the
+ *     planets, when both systems are read (alone, astrology keeps them in `daily`).
  *
- * Caller is responsible for placing them: stable → cachedUserContext,
- * daily → userPrompt prefix.
+ * Caller is responsible for placing them: stable + daily → the cached first
+ * message, dayTables / skyDetail → beside the question, uncached.
  */
 export interface DestinyContextSplit {
   stable: string
   daily: string
+  dayTables?: string
+  skyDetail?: string
   /**
    * 요청된 소스 중 하나가 실패해 결과가 degraded(예: astro 를 요청했는데 천체력
    * 계산이 throw 해 사주만 남음)임을 알린다. 캐시 레이어가 이걸 보고 30일 정본
@@ -589,6 +594,8 @@ export async function buildDestinyContext(
   // '두 체계가 같다'고 했다; 같은 영역의 하늘을 같은 줄에 둔다).
   let skyAreas: SkyAreas | undefined
   let astroTiming = '' // moves under ## 타이밍 (transits/eclipses/SR/progression/profection)
+  let astroDays = '' // 오늘의 행성 · 빠른 행성(dayTables)
+  let astroDetail = '' // 식 · 회귀 · 진행 · ZR(skyDetail)
   // astro 를 요청했는데 아래 계산이 throw 하면 degraded=true — 캐시 레이어가
   // 30일 대신 짧은 TTL 로만 저장하게 신호한다.
   let astroDegraded = false
@@ -870,17 +877,22 @@ export async function buildDestinyContext(
         ...(strong.length ? [L('본명 근접각 (0-2°):', 'natal tight (0-2°):'), ...strong] : []),
         ...(mid.length ? [L('본명 넓은각 (2-5°):', 'natal wide (2-5°):'), ...mid] : []),
       ].join('\n')
+      // 며칠이면 지나가는 하늘(오늘의 행성 · 빠른 행성)은 하루를 묻는 턴에만, 식·회귀·진행·ZR 은 둘 다 볼
+      // 때는 행성을 묻는 턴에만 싣는다(turnNeeds). 점성만이면 자료가 적어 뒤의 것은 늘 싣는다.
+      astroDays = [astroDated.today ?? '', ...astroDated.dayTransits, ...astroDated.fastExacts]
+        .filter(Boolean)
+        .join('\n')
+      const always = !sources.saju
+      if (!always) astroDetail = [cur, astroDated.zr ?? ''].filter(Boolean).join('\n')
       astroTiming = [
-        astroDated.today ?? '',
         ...astroDated.transits,
-        ...astroDated.fastExacts,
         ...astroDated.slowExacts,
         ...astroDated.heavyRuns,
         ...astroDated.moonArc,
         astroDated.stations ?? '',
-        cur,
+        always ? cur : '',
         profLine,
-        astroDated.zr ?? '',
+        always ? (astroDated.zr ?? '') : '',
         astroDated.lifecycle ?? '',
       ]
         .filter(Boolean)
@@ -956,10 +968,10 @@ export async function buildDestinyContext(
       .join('\n\n')
       .trim() + '\n'
 
-  // === DAILY (userPrompt prefix, 휘발성) ===
-  // ## 타이밍(대운/세운/트랜짓/프로펙션) + ## 일진 윈도우 + today 앵커.
-  // 매일(또는 트랜짓 정밀도에 따라 sub-daily) 변하므로 cached prefix 에
-  // 두면 안 됨. 매 턴 새로 만들어 userPrompt 앞에 붙인다.
+  // === DAILY (하루에 한 번 바뀜) ===
+  // today 앵커 + ## 타이밍(대운/세운/느린 트랜짓/프로펙션) + 달마다 + 연애의 해 + 고른 때.
+  // 하루 안에서는 같은 바이트라 본명 뒤에 이어 캐시한다 — 이어 묻는 턴마다 새로 읽히면 그 값이 턴 값의
+  // 3분의 1이었다. 날마다의 표(dayTables)와 행성만의 줄(skyDetail)은 따로 돌려주고 질문이 정한다.
   const timingBody = [saju?.timing, astroTiming].filter(Boolean).join('\n')
   // 타이밍 헤더에 날짜 반복 X — 바로 위 `# 오늘: YYYY-MM-DD` 가 이미 동일
   // 날짜 anchor 제공. 두 곳에 똑같이 출력하면 dup.
@@ -993,21 +1005,31 @@ export async function buildDestinyContext(
   )
   // 고른 때는 맨 끝 — 질문에 가장 가까운 자리.
   const daily =
-    [dailyAnchor, timing, saju?.monthsAhead(skyAreas), loveYears, saju?.iljinWindow, pickedTimes]
+    [dailyAnchor, timing, saju?.monthsAhead(skyAreas), loveYears, pickedTimes]
       .filter(Boolean)
       .join('\n\n')
       .trim() + '\n'
+  const dayTables = [
+    astroDays &&
+      `${L('## 하루하루의 행성 (오늘과 앞으로 14일)', '## PLANETS DAY BY DAY (today and the next 14 days)')}\n${astroDays}`,
+    saju?.iljinWindow,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+  const skyDetail =
+    astroDetail &&
+    `${L('## 행성 자세히 (식 · 회귀 · 긴 기간)', '## PLANETS IN DETAIL (eclipses, returns, long periods)')}\n${astroDetail}`
 
   // KO: 남은 영어 구조 태그/전문용어(cross/[CRITICAL]/SR/Lord/orb 등)를 한글로.
   // 한국어 사용자에겐 한국어 데이터만 — EN 경로는 손대지 않아 영어 유지.
-  if (locale === 'ko') {
-    return {
-      stable: koStructuralLabels(stable),
-      daily: koStructuralLabels(daily),
-      degraded: astroDegraded,
-    }
+  const out = (text: string) => (locale === 'ko' ? koStructuralLabels(text) : text)
+  return {
+    stable: out(stable),
+    daily: out(daily),
+    dayTables: out(dayTables),
+    skyDetail: out(skyDetail),
+    degraded: astroDegraded,
   }
-  return { stable, daily, degraded: astroDegraded }
 }
 
 /** 월지 → 태어난 계절(각 계절은 첫 글자에서 열린다: 巳 = 초여름). */

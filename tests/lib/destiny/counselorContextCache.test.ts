@@ -14,7 +14,8 @@ vi.mock('@/lib/cache/redis-cache', () => ({
   },
 }))
 
-vi.mock('@/lib/destiny/counselorContext', () => ({
+vi.mock('@/lib/destiny/counselorContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/destiny/counselorContext')>()),
   buildDestinyContext: (...args: unknown[]) => mockBuildDestinyContext(...args),
 }))
 
@@ -22,7 +23,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 
-import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
+import { counselorNeedsDays, ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
 
 const fullBody = {
   birthDate: '1990-05-15',
@@ -117,12 +118,37 @@ describe('ensureCounselorContext (운명상담사 컨텍스트 캐시)', () => {
     const dailyKey = getKeys.find((k) => k.includes(':daily:'))!
     expect(stableKey).toContain(':en:')
     expect(stableKey).toContain('user-keys')
-    expect(stableKey).toContain(':v32:')
-    expect(dailyKey).toContain(':v32:')
+    expect(stableKey).toContain(':v33:')
+    expect(dailyKey).toContain(':v33:')
     expect(dailyKey).toContain(':en:')
     // stable 키 끝은 출생 tz 의 해(평생 지도의 해마다 표 창), daily 키 끝은 날짜키(YYYY-M-D).
     expect(stableKey).toMatch(/:y\d{4}$/)
     expect(dailyKey).toMatch(/:\d{4}-\d{1,2}-\d{1,2}$/)
+  })
+
+  // 하루하루의 표와 행성만의 줄은 daily 와 한 값에 담겼다가 따로 돌아온다 — 캐시에서 읽은 값도 새로 지은 값과 같다.
+  it('day tables and planet lines: stored with the day, handed back apart, the same from the cache', async () => {
+    const store = new Map<string, unknown>()
+    mockCacheGet.mockImplementation(async (key: string) => store.get(key) ?? null)
+    mockCacheSet.mockImplementation(async (key: string, value: unknown) => {
+      store.set(key, value)
+      return true
+    })
+    mockBuildDestinyContext.mockResolvedValue({
+      stable: 's',
+      daily: '## TIMING\nrow',
+      dayTables: '## DAILY\n2026-12-26 row',
+      skyDetail: '## PLANETS IN DETAIL\neclipses: row',
+    })
+    const built = await ensureCounselorContext(fullBody, 'user-split', 'en')
+    expect(built).toMatchObject({
+      dailyContext: '## TIMING\nrow',
+      dayTables: '## DAILY\n2026-12-26 row',
+      skyDetail: '## PLANETS IN DETAIL\neclipses: row',
+    })
+    const cached = await ensureCounselorContext(fullBody, 'user-split', 'en')
+    expect(mockBuildDestinyContext).toHaveBeenCalledTimes(1)
+    expect(cached).toEqual(built)
   })
 
   it('mixed tz: Seoul birth viewed from LA → today = Seoul date; the viewer date rides along', async () => {
@@ -471,5 +497,22 @@ describe("ensureCounselorContext — '오늘'은 출생 tz 의 날짜 하나(한
     const b = lastBuild()
     expect(b.birth.timezone).toBe('Asia/Seoul')
     expect(b.now).toBe(SEOUL_NOON)
+  })
+})
+
+describe('counselorNeedsDays — when a turn carries the day-by-day tables', () => {
+  const at = (iso: string) => new Date(iso)
+
+  it('a question about single days, or a month whose last days are inside the 14-day window', () => {
+    const now = at('2026-12-26T12:00:00Z')
+    expect(counselorNeedsDays(fullBody, ['Which day should I sign?'], now)).toBe(true)
+    expect(counselorNeedsDays(fullBody, ['How is December for me?'], now)).toBe(true)
+    expect(counselorNeedsDays(fullBody, ['12월은 어때요?'], now)).toBe(true)
+    // 표 밖까지 이어지는 달은 제 표(## MONTH DAYS)를 받는다.
+    expect(counselorNeedsDays(fullBody, ['How is March 2027 for me?'], now)).toBe(false)
+    expect(
+      counselorNeedsDays(fullBody, ['How is December for me?'], at('2026-12-02T12:00:00Z'))
+    ).toBe(false)
+    expect(counselorNeedsDays(fullBody, ['Should I change careers?'], now)).toBe(false)
   })
 })

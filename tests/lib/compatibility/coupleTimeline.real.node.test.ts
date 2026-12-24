@@ -128,11 +128,13 @@ const context = (p: ReturnType<typeof parse>, lang = 'en') =>
   })
 
 describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
-  it('COUPLE YEARS: ten years back to thirty ahead, each part the same facts as in that person alone', async () => {
+  it('COUPLE YEARS: counted thirty years ahead, printed fifteen, each part the same facts as in that person alone', async () => {
     const s = sides(parse([ANN, BEN]).seeds)
     const t = await buildCoupleYears({ a: s.lifeA, b: s.lifeB, now: NOW, sources: BOTH })
     expect(t.rows.map((y) => y.year)).toEqual(Array.from({ length: 41 }, (_, i) => 2016 + i))
     const en = formatCoupleYears(t, 'en', { love: true }).split('\n')
+    const printed = en.filter((l) => /^\d{4} /.test(l)).map((l) => Number(l.slice(0, 4)))
+    expect(printed).toEqual(Array.from({ length: 26 }, (_, i) => 2016 + i))
     expect(en.find((l) => l.startsWith('2023 '))).toBe(
       '2023 癸卯 | A 33 (Hurting Officer/Direct Wealth): Water balancing/Wood rival · home: lightly opposed, close ties: lightly opposed, plans: lightly joined · J7→8→9→8 S6 | B 35 (Eating God/Indirect Wealth): Water helper/Wood balancing · home: joined + lightly opposed, work: joined, close ties: opposed, plans: lightly opposed · partner star, seat clash · J4→5→6→5 S3 | pair: 卯酉 clash on the 辰酉 union'
     )
@@ -142,7 +144,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
       ['B', s.lifeB],
     ] as const) {
       const solo = formatLifeMap(await buildLifeMap(person, { now: NOW, sources: BOTH }), 'en')
-      for (const row of t.rows) {
+      for (const row of t.rows.filter((r) => r.year <= 2041)) {
         const mine = solo.split('\n').find((l) => l.startsWith(`${row.year} `))!
         const facts = mine.slice(mine.indexOf('('))
         const line = en.find((l) => l.startsWith(`${row.year} `))!
@@ -224,7 +226,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     const en = formatCoupleYears(t, 'en', { love: true })
     expect(en).toContain('\nA (birth time unknown: no houses)\n')
     const rows = en.split('\n').filter((l) => /^\d{4} /.test(l))
-    expect(rows).toHaveLength(41)
+    expect(rows).toHaveLength(26)
     for (const l of rows) {
       const [, a, b] = l.split(' | ')
       expect(a).not.toMatch(/hour| J\d| S\d/)
@@ -283,6 +285,12 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
         relation: 'lover',
         texts,
       })
+    // 십 년을 통째로 물으면 두 사람의 해마다 표가 답한다 — 표에 없는 먼 십 년만 첫 두 해의 달이 온다.
+    expect(await detail(['What do my forties look like for us?'])).toBe('')
+    expect(await detail(['저희 40대는 어떨까요?'], 'ko')).toBe('')
+    expect(
+      (await detail(['What will my 70s look like with him?'])).match(/^## .*DETAIL \d+/gm)
+    ).toHaveLength(2)
     const y2023 = await detail(['Why did 2023 feel so rough between us?'])
     expect(y2023.split('\n')[0]).toBe('## COUPLE YEAR DETAIL 2023')
     expect(y2023.split('\n')[2]).toMatch(/^annual 癸卯 from 2023-02-0\d \| A \(.+ \| B \(/)

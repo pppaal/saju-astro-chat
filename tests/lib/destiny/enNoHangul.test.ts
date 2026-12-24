@@ -6,7 +6,7 @@
  * 실제 출력으로 잠근다.
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 import { slimAstroSelf } from '@/lib/destiny/astroSlim'
 

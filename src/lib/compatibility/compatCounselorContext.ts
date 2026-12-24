@@ -36,6 +36,7 @@ import {
   cachedCompatBlock,
   compatTimingCacheKey,
   compatYearsCacheKey,
+  splitSkyDetail,
 } from '@/lib/compatibility/compatTimingCache'
 import { buildCompatReport } from '@/lib/compatibility/compatReport'
 import { computeSynastryContacts } from '@/lib/compatibility/synastryView'
@@ -60,6 +61,7 @@ import {
   formatCoupleYearGlance,
   withCoupleNames,
 } from '@/lib/compatibility/couplePickedTimes'
+import { PRINTED_YEARS_AHEAD, PRINTED_YEARS_BACK } from '@/lib/destiny/lifeMap'
 import { slowExactsIn, slowHardRunsIn } from '@/lib/destiny/skyScan'
 import { calendarGlanceMonths, formatSkyGlance, glanceMonths } from '@/lib/destiny/yearGlance'
 import {
@@ -118,6 +120,8 @@ export interface CompatCounselorContext {
   stable: string
   /** 날짜 의존 == Timing == 블록(보는 사람 tz 의 '오늘'마다 바뀜). 없으면 ''. */
   timing: string
+  /** 행성만의 자세한 줄(둘 다 볼 때만) — 행성을 묻는 턴에만 질문 옆에 싣는다. 없으면 필드 없음. */
+  skyDetail?: string
   /** 첫 user 블록 전체 = stable + '\n' + timing (1h 프롬프트 캐시). */
   cachedUserContext: string
   /**
@@ -403,10 +407,13 @@ export async function buildCompatCoupleYearDetail(input: CoupleTurnInput): Promi
   if (!a || !b || (!input.sources.saju && !input.sources.astro)) return ''
   const { viewerTz } = input
   const today = ymdInTz(input.now, viewerTz)
+  const thisYear = Number(today.slice(0, 4))
   const years = pickDetailYears(input.texts, {
     birthYear: Number(a.date.slice(0, 4)),
-    currentYear: Number(today.slice(0, 4)),
+    currentYear: thisYear,
     isCovered: (y) => coupleMonthsCover(y, today, viewerTz),
+    // 십 년을 통째로 물으면 두 사람의 해마다 표가 답한다 — 표에 없는 먼 십 년만 첫 두 해의 달을 붙인다.
+    hasYearRow: (y) => y >= thisYear - PRINTED_YEARS_BACK && y <= thisYear + PRINTED_YEARS_AHEAD,
   })
   if (!years.length) return ''
   const two = await coupleTurnMaterials(input, a, b)
@@ -903,6 +910,7 @@ export async function buildCompatCounselorContext(
 
   // == Timing == (C2–C7) — 날짜 의존 블록은 맨 끝(안정 prefix 뒤). 하루 단위 캐시.
   let timing = ''
+  let skyDetail = ''
   if (person1Seed && person2Seed) {
     const withAstroTiming = sources.astro && input.withAstro && !!compatAstro
     const key = compatTimingCacheKey(blockKeyInput(!!compatSaju, withAstroTiming))
@@ -928,7 +936,7 @@ export async function buildCompatCounselorContext(
       }
     }
     try {
-      timing = await cachedCompatBlock(key, async () => {
+      const cached = await cachedCompatBlock(key, async () => {
         const r = await buildCompatTiming({
           persons: [personOf(0), personOf(1)],
           viewerTz,
@@ -937,8 +945,17 @@ export async function buildCompatCounselorContext(
           love,
         })
         // KO: 트랜짓 마커 (t) 등 남은 구조 표기를 운명상담사 KO 와 같은 한글로.
-        return lang === 'ko' ? { ...r, text: koStructuralLabels(r.text) } : r
+        if (lang !== 'ko') return r
+        return {
+          ...r,
+          text: koStructuralLabels(r.text),
+          ...(r.skyDetail ? { skyDetail: koStructuralLabels(r.skyDetail) } : {}),
+        }
       })
+      const parts = splitSkyDetail(cached)
+      timing = parts.text
+      if (parts.skyDetail)
+        skyDetail = `${lang === 'ko' ? '== 행성 자세히 (식 · 트랜짓 · 정확각) ==' : '== Planets in detail (eclipses, transits, exact dates) =='}\n${parts.skyDetail}`
     } catch (err) {
       logger.warn('[compat counselor] timing block failed', {
         err: err instanceof Error ? err.message : String(err),
@@ -950,7 +967,11 @@ export async function buildCompatCounselorContext(
     ...(sajuFailed ? (['saju'] as const) : []),
     ...(astroFailed ? (['astro'] as const) : []),
   ]
-  return unavailable.length
-    ? { stable, timing, cachedUserContext, unavailable }
-    : { stable, timing, cachedUserContext }
+  return {
+    stable,
+    timing,
+    cachedUserContext,
+    ...(skyDetail ? { skyDetail } : {}),
+    ...(unavailable.length ? { unavailable } : {}),
+  }
 }

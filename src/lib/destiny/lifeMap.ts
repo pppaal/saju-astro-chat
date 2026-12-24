@@ -68,7 +68,7 @@ export interface LifeMapOptions {
   now?: Date
   /** 사주·점성 중 무엇을 싣나(기본 둘 다). */
   sources?: { saju?: boolean; astro?: boolean }
-  /** 해마다 표 — 올해 기준 몇 년 전부터(기본 10). */
+  /** 해마다 표 — 올해 기준 몇 년 전부터(기본 PRINTED_YEARS_BACK). */
   yearsBack?: number
   /** 해마다 표 — 올해 기준 몇 년 뒤까지(기본 30). */
   yearsAhead?: number
@@ -130,6 +130,8 @@ export interface LifeMap {
   milestones: LifeMilestone[]
   years: LifeYear[]
   houses: LifeHouseStatus
+  /** 표를 만든 해(출생 tz) — 글로 적는 끝(PRINTED_YEARS_AHEAD)을 여기서 센다. 없으면 표 전부를 적는다. */
+  thisYear?: number
 }
 
 // ─── 사주 본명 재료(대운·세운·월운 줄과 같은 값) ───────────────────────────────────────────────
@@ -226,7 +228,7 @@ export async function buildLifeMap(
   const tz = person.timeZone
   const [bY, bM, bD] = person.birthDate.split('-').map(Number)
   const thisYear = Number(ymdInTz(now, tz).slice(0, 4))
-  const firstYear = Math.max(bY, thisYear - (opts.yearsBack ?? 10))
+  const firstYear = Math.max(bY, thisYear - (opts.yearsBack ?? PRINTED_YEARS_BACK))
   const lastYear = thisYear + (opts.yearsAhead ?? 30)
 
   // ── 점성: 마디 + 하우스에 쓸 차트 ──
@@ -335,6 +337,7 @@ export async function buildLifeMap(
     milestones,
     years: keptYears,
     houses,
+    thisYear,
   }
 }
 
@@ -398,11 +401,75 @@ export function houseNote(status: LifeHouseStatus, locale: Locale): string {
 }
 
 /**
- * 해마다 표를 글로 적는 끝 — 만 90세. 일흔 살에게 백 살까지의 표는 읽히지 않는 글자 값이다. 고른 때가 보는
- * 앞으로의 해(12년)는 나이와 상관없이 남기고, 더 먼 해를 물으면 그해 달마다 표가 따로 온다.
+ * 해마다 표를 글로 적는 끝 — 올해부터 15년 뒤. 마흔다섯부터는 은퇴를 묻는 나이라 만 70세까지 적고, 만 90세를
+ * 넘기지 않는다(고른 때가 보는 앞으로의 12년은 나이와 상관없이 남긴다). 더 먼 한 해를 물으면 그해 달마다
+ * 표(## YEAR DETAIL)가, 먼 십 년을 물으면 그 해들의 줄(buildFarYears)이 온다 — 계산된 표(LifeMap.years)는
+ * 그대로 30년이다.
  */
+export const PRINTED_YEARS_AHEAD = 15
+/** 해마다 표가 뒤로 싣는 해 수. */
+export const PRINTED_YEARS_BACK = 10
+const YEARS_AT_ANY_AGE = 12
 const LAST_AGE_IN_TABLE = 90
-const ROWS_AT_ANY_AGE = 23
+const RETIREMENT_ASKED_FROM = 45
+const RETIREMENT_ROWS_THROUGH = 70
+
+/** 이 해의 줄을 글로 적나. */
+function isPrintedYear(y: Pick<LifeYear, 'year' | 'age'>, thisYear: number | undefined): boolean {
+  if (thisYear === undefined) return true
+  const ahead = y.year - thisYear
+  if (ahead < -PRINTED_YEARS_BACK) return false
+  if (ahead <= YEARS_AT_ANY_AGE) return true
+  if (y.age > LAST_AGE_IN_TABLE) return false
+  const ageNow = y.age - ahead
+  return (
+    ahead <= PRINTED_YEARS_AHEAD ||
+    (ageNow >= RETIREMENT_ASKED_FROM && y.age <= RETIREMENT_ROWS_THROUGH)
+  )
+}
+/** 해마다 표의 한 줄 — '2033 癸丑 40 (십성): 오행 · 관계 · 연애 신호 · J5→6 S12'. */
+function yearRow({ period }: LifeMap, y: LifeYear, locale: Locale): string {
+  const age = locale === 'ko' ? `${y.age}세` : String(y.age)
+  const h = housesText(y, locale)
+  if (!period || !y.stem || !y.branch) return `${y.year} ${age}${h ? ` ${h}` : ''}`
+  const gods = tenGodsPair(period.dayStem, y.stem, y.branch, locale)
+  const facts = formatPeriodFacts(period, y.stem, y.branch, locale, {
+    brief: true,
+    wordsOnly: true,
+  })
+  return `${y.year} ${y.stem}${y.branch} ${age} (${gods}): ${facts}${h ? ` · ${h}` : ''}`
+}
+
+/**
+ * 해마다 표에 적지 않은 해들의 줄 — 먼 십 년이나 지나간 십 년('my sixties', '20대')을 물었을 때만. 표와 같은 칸.
+ * 모두 표에 있는 해면 ''.
+ */
+export async function buildFarYears(
+  person: LifeMapPerson,
+  years: readonly number[],
+  locale: Locale,
+  opts: Pick<LifeMapOptions, 'now' | 'sources' | 'chart'> = {}
+): Promise<string> {
+  const now = opts.now ?? new Date()
+  const thisYear = Number(ymdInTz(now, person.timeZone).slice(0, 4))
+  const birthYear = Number(person.birthDate.slice(0, 4))
+  const far = years.filter((year) => !isPrintedYear({ year, age: year - birthYear }, thisYear))
+  if (!far.length) return ''
+  const map = await buildLifeMap(person, {
+    ...opts,
+    now,
+    yearsBack: Math.max(0, thisYear - Math.min(...far)),
+    yearsAhead: Math.max(0, Math.max(...far) - thisYear),
+  })
+  const rows = map.years.filter((y) => far.includes(y.year)).map((y) => yearRow(map, y, locale))
+  if (!rows.length) return ''
+  const title =
+    locale === 'ko'
+      ? '## 물은 해들 (해마다 표에 없는 해; 칸은 해마다와 같음)'
+      : '## YEARS ASKED ABOUT (not in YEAR TABLE; same columns)'
+  return [title, ...rows].join('\n')
+}
+
 /**
  * 평생 지도 → 상담 데이터 텍스트(계산된 사실만). 둘 다: '## LIFE MAP'(대운 + 마디) + '## YEAR TABLE'.
  * 사주만: 마디 없이. 점성만: '## LIFE MILESTONES' + 하우스만의 '## YEAR TABLE'(하우스를 못 실으면
@@ -414,8 +481,8 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
   const out: string[] = []
   const astroMarks = map.sources.astro && map.houses === 'ok'
   // 대운·세운 한 칸 — '(십성): 그 시기의 오행 · 원국 관계 · 연애 신호'.
-  const facts = (n: PeriodNatal, stem: string, branch: string, wordsOnly = false) =>
-    `(${tenGodsPair(n.dayStem, stem, branch, locale)}): ${formatPeriodFacts(n, stem, branch, locale, { brief: true, wordsOnly })}`
+  const facts = (n: PeriodNatal, stem: string, branch: string) =>
+    `(${tenGodsPair(n.dayStem, stem, branch, locale)}): ${formatPeriodFacts(n, stem, branch, locale, { brief: true })}`
   if (period && map.cycles.length) {
     const ms = map.sources.astro
       ? ko
@@ -473,16 +540,7 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
     }
     const note = map.sources.astro ? houseNote(map.houses, locale) : ''
     if (note) out.push(note)
-    for (const [i, y] of map.years.entries()) {
-      if (i >= ROWS_AT_ANY_AGE && y.age > LAST_AGE_IN_TABLE) break
-      const age = ko ? `${y.age}세` : String(y.age)
-      const h = housesText(y, locale)
-      out.push(
-        period && y.stem && y.branch
-          ? `${y.year} ${y.stem}${y.branch} ${age} ${facts(period, y.stem, y.branch, true)}${h ? ` · ${h}` : ''}`
-          : `${y.year} ${age}${h ? ` ${h}` : ''}`
-      )
-    }
+    for (const y of map.years) if (isPrintedYear(y, map.thisYear)) out.push(yearRow(map, y, locale))
   } else if (map.sources.astro && !map.sources.saju) {
     const note = houseNote(map.houses, locale)
     if (note) out.push(ko ? `해마다 표 없음 ${note}` : `no year table ${note}`)

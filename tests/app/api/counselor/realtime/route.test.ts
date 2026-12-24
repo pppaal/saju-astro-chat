@@ -43,10 +43,18 @@ vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 vi.mock('@/lib/rateLimit', () => ({
   rateLimit: (...args: any[]) => mockRateLimit(...args),
 }))
-vi.mock('@/lib/destiny/counselorContextCache', () => ({
+vi.mock('@/lib/destiny/counselorContextCache', async () => ({
+  // 하루하루의 표를 싣는 규칙은 진짜를 쓴다(짚은 달의 남은 날은 counselorContextCache 테스트가 본다).
+  counselorNeedsDays: await vi
+    .importActual<typeof import('@/lib/destiny/turnNeeds')>('@/lib/destiny/turnNeeds')
+    .then(
+      (m) => (_body: unknown, texts: Parameters<typeof m.needsSingleDays>[0]) =>
+        m.needsSingleDays(texts)
+    ),
   ensureCounselorContext: (...args: any[]) => mockEnsureCounselorContext(...args),
   buildCounselorYearGlance: (...args: any[]) => mockBuildCounselorYearGlance(...args),
   buildCounselorYearDetail: (...args: any[]) => mockBuildCounselorYearDetail(...args),
+  buildCounselorFarYears: async () => '',
   buildCounselorMonthDays: (...args: any[]) => mockBuildCounselorMonthDays(...args),
   buildCounselorPickedDays: (...args: any[]) => mockBuildCounselorPickedDays(...args),
 }))
@@ -635,6 +643,11 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
     mockStreamClaudeAsSSE.mockResolvedValue(new NextResponse('stream-ok'))
   })
 
+  /** 첫 블록 — 본명 자료 뒤에 그날 자료가 이어진다(둘 다 캐시에서 읽힌다). */
+  const CACHED = `${ASTRO_STABLE}\n\n<daily_context>\n${ASTRO_DAILY}\n</daily_context>`
+  /** 이번 질문이 부른 표들. */
+  const asked = (...tables: string[]) =>
+    `<question_context>\n${tables.join('\n\n')}\n</question_context>\n\n`
   const ASTRO_ONLY = { saju: false, astro: true }
   const send = async (body: Record<string, unknown>) => {
     const { POST } = await importRoute()
@@ -649,9 +662,9 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
     }
   }
 
-  // 평생: 질문이 12개월 창 밖의 해를 짚으면 그해 달마다가 이번 턴 daily_context 끝에 붙는다 — 질문과
+  // 평생: 질문이 12개월 창 밖의 해를 짚으면 그해 달마다가 이번 턴 맨 앞(question_context)에 붙는다 — 질문과
   // 바로 앞 사용자 턴을 넘기고, 사주가 꺼졌어도 호출은 하되(빌더가 '' 를 낸다) 결과가 없으면 그대로.
-  it('year detail: appended to daily_context; parser sees the question then the previous user turn', async () => {
+  it('year detail: in the current turn; parser sees the question then the previous user turn', async () => {
     mockBuildCounselorYearDetail.mockReturnValue('## YEAR DETAIL 2019 (months)\n2019-02-04 row')
     const arg = await send({
       sources: { saju: true, astro: true },
@@ -661,13 +674,13 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
         { role: 'user', content: 'Why was 2019 so hard for me?' },
       ],
     })
-    expect(arg.userPrompt).toContain(
-      `<daily_context>\n${ASTRO_DAILY}\n\n## YEAR DETAIL 2019 (months)\n2019-02-04 row\n</daily_context>`
+    expect(arg.userPrompt.startsWith(asked('## YEAR DETAIL 2019 (months)\n2019-02-04 row'))).toBe(
+      true
     )
     const call = mockBuildCounselorYearDetail.mock.calls[0]
     expect(call[3]).toEqual(['Why was 2019 so hard for me?', 'Tell me about my 30s.'])
-    // 캐시된 출생 데이터는 그대로(질문마다 다른 달 목록은 cached prefix 에 넣지 않는다).
-    expect(arg.cachedUserContext).toBe(ASTRO_STABLE)
+    // 캐시된 자료는 그대로(질문마다 다른 달 목록은 cached prefix 에 넣지 않는다).
+    expect(arg.cachedUserContext).toBe(CACHED)
   })
 
   // 세 번째 질문도 대화가 짚은 해를 묻는다 — 라우트가 넘긴 글을 실제 파서로 읽어 그 해의 달인지 본다.
@@ -717,7 +730,8 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
 
   it('year detail: nothing appended when the builder returns nothing', async () => {
     const arg = await send({ sources: { saju: true, astro: true } })
-    expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)
+    expect(arg.cachedUserContext).toBe(CACHED)
+    expect(arg.userPrompt).not.toContain('_context>')
   })
 
   // 한 해나 달들을 통째로 물으면 달마다 한 줄이 맨 앞에 — 이어지는 질문에도 같은 자리.
@@ -734,9 +748,7 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
         { role: 'user', content: 'Go through 2031 month by month.' },
       ],
     })
-    expect(arg.userPrompt).toContain(
-      `<daily_context>\n${ASTRO_DAILY}\n\n${GLANCE}\n\n## YEAR DETAIL 2031 (months)\n2031-02-04 row\n</daily_context>`
-    )
+    expect(arg.userPrompt).toContain(asked(GLANCE, '## YEAR DETAIL 2031 (months)\n2031-02-04 row'))
     expect(mockBuildCounselorYearGlance.mock.calls[0][3][0]).toBe('Go through 2031 month by month.')
   })
 
@@ -754,7 +766,10 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
     mockBuildCounselorMonthDays.mockResolvedValue('## MONTH DAYS 2031-05 (days)\n2031-05-01 row')
     const arg = await send({ sources: { saju: true, astro: true }, messages: MAY_2031 })
     expect(arg.userPrompt).toContain(
-      `<daily_context>\n${ASTRO_DAILY}\n\n## YEAR DETAIL 2031 (months)\n2031-02-04 row\n\n## MONTH DAYS 2031-05 (days)\n2031-05-01 row\n</daily_context>`
+      asked(
+        '## YEAR DETAIL 2031 (months)\n2031-02-04 row',
+        '## MONTH DAYS 2031-05 (days)\n2031-05-01 row'
+      )
     )
     expect(mockBuildCounselorMonthDays.mock.calls[0].slice(2, 4)).toEqual([
       { saju: true, astro: true },
@@ -774,9 +789,7 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
       unavailable: ['astro'],
     })
     const arg = await send({ sources: { saju: true, astro: true }, messages: MAY_2031 })
-    expect(arg.userPrompt).toContain(
-      `<daily_context>\n${ASTRO_DAILY}\n\n## MONTH DAYS 2031-05 (days)\n2031-05-01 row\n</daily_context>`
-    )
+    expect(arg.userPrompt).toContain(asked('## MONTH DAYS 2031-05 (days)\n2031-05-01 row'))
     expect(mockBuildCounselorMonthDays.mock.calls[0][2]).toEqual({ saju: true, astro: false })
   })
 
@@ -788,25 +801,63 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
     mockBuildCounselorMonthDays.mockResolvedValue(MONTH)
     mockBuildCounselorPickedDays.mockResolvedValue(PICKED)
     const both = { sources: { saju: true, astro: true }, messages: MAY_2031 }
-    expect((await send(both)).userPrompt).toContain(
-      `<daily_context>\n${ASTRO_DAILY}\n\n${MONTH}\n\n${PICKED}\n</daily_context>`
-    )
+    expect((await send(both)).userPrompt).toContain(asked(MONTH, PICKED))
     const args = mockBuildCounselorPickedDays.mock.calls[0]
     expect(args.slice(2, 4)).toEqual([{ saju: true, astro: true }, ['How is May 2031 for me?']])
     expect(args[4]).toBeInstanceOf(Date)
 
     mockStreamClaudeAsSSE.mockClear()
     mockBuildCounselorPickedDays.mockRejectedValue(new Error('calendar away'))
-    expect((await send(both)).userPrompt).toContain(
-      `<daily_context>\n${ASTRO_DAILY}\n\n${MONTH}\n</daily_context>`
-    )
+    expect((await send(both)).userPrompt).toContain(asked(MONTH))
+  })
+
+  // 하루하루의 표는 날짜를 묻는 턴에만, 행성만의 줄은 행성을 묻는 턴에만 — 첫 블록은 어느 쪽이든 같은 바이트다.
+  describe('day tables and planet lines go only with the question that calls for them', () => {
+    const DAYS = '## DAILY (next 14 days)\n2026-12-26 Sat (today) row'
+    const SKY = '## PLANETS IN DETAIL (eclipses, returns, long periods)\neclipses: row'
+    const both = { saju: true, astro: true }
+    const ask = (...texts: string[]) =>
+      send({
+        sources: both,
+        messages: texts.flatMap((content, i) => [
+          { role: 'user', content },
+          ...(i < texts.length - 1 ? [{ role: 'assistant', content: 'OK.' }] : []),
+        ]),
+      })
+    beforeEach(() => {
+      mockEnsureCounselorContext.mockResolvedValue({
+        stableContext: ASTRO_STABLE,
+        dailyContext: ASTRO_DAILY,
+        dayTables: DAYS,
+        skyDetail: SKY,
+      })
+    })
+
+    it.each([
+      ['a day', ['Is Tuesday good for the interview?'], [DAYS]],
+      [
+        'the topic still open',
+        ['Which day should I sign?', 'And is she the right partner?'],
+        [DAYS],
+      ],
+      ['planets', ['What does Mercury retrograde do to me?'], [SKY]],
+      ['both', ['Is there an eclipse this week?'], [SKY, DAYS]],
+      ['neither', ['Should I change careers?'], []],
+      ['neither, two turns on', ['Which day should I sign?', 'Thanks.', 'Will I marry?'], []],
+    ])('%s', async (_, texts, tables) => {
+      const arg = await ask(...texts)
+      expect(arg.cachedUserContext).toBe(CACHED)
+      const at = arg.userPrompt.indexOf('</question_context>')
+      const block = at < 0 ? '' : arg.userPrompt.slice(0, at)
+      for (const t of [DAYS, SKY]) expect(block.includes(t), t).toBe(tables.includes(t))
+      if (tables.length === 0) expect(arg.userPrompt).not.toContain('_context>')
+    })
   })
 
   it('astro-only: the astrology blocks reach the model unchanged', async () => {
     const arg = await send({ sources: ASTRO_ONLY })
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual(ASTRO_ONLY)
-    expect(arg.cachedUserContext).toBe(ASTRO_STABLE)
-    expect(arg.userPrompt).toContain(`<daily_context>\n${ASTRO_DAILY}\n</daily_context>`)
+    expect(arg.cachedUserContext).toBe(CACHED)
   })
 
   it('astro-only EN: only astrology in the rules, the scope line and the age line', async () => {

@@ -18,7 +18,8 @@
  *   R1   기둥 단어(year/month/day/hour · 년/월/일/시)
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
+import type { DestinyBirth } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 import { cutPicked } from '../../helpers/pickedBlock'
 
 const SAJU_ONLY = { saju: true, astro: false }

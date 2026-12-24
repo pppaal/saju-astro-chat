@@ -8,7 +8,8 @@
  *  - F4: 대운 경계는 3일=1년의 정밀 시각(바닥 나이 날짜가 아니라) — 표시만, 원국·엔진 결과는 그대로.
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
+import type { DestinyBirth } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 import { calculateSajuData } from '@/lib/saju/saju'
 import { DAEUN_TROPICAL_YEAR_DAYS } from '@/lib/saju/daeunAge'
 
@@ -150,11 +151,11 @@ describe('the saju year turn and late December', () => {
   })
 })
 
-describe("astro-only always carries a today's-planets line", () => {
+// 그날의 행성 줄은 하루하루의 표(PLANETS DAY BY DAY)의 첫 줄 — 그 표는 하루를 묻는 질문에만 실린다.
+describe("the day tables open with today's planets", () => {
   it.each(['en', 'ko'] as const)('%s', async (lang) => {
-    const { daily } = await buildDestinyContext(A, DEC17, lang, undefined, ASTRO_ONLY)
-    const timing = daily.slice(daily.indexOf(lang === 'en' ? '## TIMING' : '## 타이밍'))
-    const first = timing.split('\n').filter(Boolean)[1] ?? ''
+    const { dayTables = '' } = await buildDestinyContext(A, DEC17, lang, undefined, ASTRO_ONLY)
+    const first = dayTables.split('\n').filter(Boolean)[1] ?? ''
     expect(first).toMatch(
       lang === 'en'
         ? /^today's planets \(2026-12-17\): Moon in \w+, [a-z]+ [a-z]+( at \d\d:\d\d)?( in \w+)? · (strongest contact to the birth chart: |no transit|only the Moon)/

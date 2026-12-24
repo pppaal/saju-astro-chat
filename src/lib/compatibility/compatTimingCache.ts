@@ -9,6 +9,7 @@
  *  - 연애 신호를 싣는 사이인지(love)도 키에 든다 — 같은 두 사람을 연인으로도 친구로도 물을 수 있다.
  *  - 성별을 받지 못한 사람은 따로 구분한다 — 계산은 기본값과 같아도 '계산이 고른 때'의 줄이 다르다.
  *  - 이름은 넣지 않는다 — 두 블록은 A/B 라벨만 쓰고, 고른 때의 이름 자리({A} · {B})는 꺼낸 뒤에 채운다.
+ *  - Timing 은 한 값에 두 부분이 들 수 있다 — 늘 싣는 줄, 그리고 표지 줄 뒤의 행성 자세히(splitSkyDetail).
  * TTL: 하루(CACHE_TTL.CALENDAR_DATA). 한 섹션이라도 실패했으면 60 s(곧 다시 빌드).
  * 캐시 계층이 실패해도(모킹·장애) 빌드 결과를 그대로 돌려준다 — 캐시는 최적화일 뿐.
  * Timing 줄 포맷이 바뀌면 COMPAT_TIMING_FORMAT_VERSION 을, 커플 해마다·연애의 해 줄 포맷이 바뀌면
@@ -28,14 +29,16 @@ import type { CompatTimingResult } from './compatTiming'
 // v6→v7: '들어오는 오행' → '그 시기의 오행', 공망·일지의 뜻, 합·충이 어떤 일인지, 용신·기신 색인 이름, 12월 하순의
 //        '올해'; 값은 같다.
 // v7→v8: 커플 달마다의 칸에 삶의 영역별 한마디(periodFacts lifeAreaWords); 값은 같다.
-export const COMPAT_TIMING_FORMAT_VERSION = 'v8'
+// v8→v9: 둘 다 볼 때 행성만의 자세한 줄(식 · 네 번째부터의 느린 트랜짓 · 정확각 · ~달 창)을 표지 뒤로 나눈다; 값은 같다.
+export const COMPAT_TIMING_FORMAT_VERSION = 'v9'
 // v1→v2: 해마다의 목성·토성 하우스를 지나는 순서대로 적는다.
 // v2→v3: 이름표만 보통 말로('들어오는 오행', '용신 오행이 들어옴'); 값은 같다.
 // v3→v4: v7 과 같은 이름표; 나이는 '그해 생일에 되는 나이'; 값은 같다.
 // v4→v5: v8 과 같은 한마디를 관계 글자 대신 적는다; 값은 같다.
 // v5→v6: 연애의 해 뒤에 '계산이 고른 때'(couplePickedTimes); 앞의 두 표는 바이트 그대로.
 // v6→v7: '계산이 고른 때'의 이름표만(힘든 때 → 조심할 때, 식 올리기 힘든 때 → 식은 피하면 좋은 때); 값은 같다.
-export const COMPAT_YEARS_FORMAT_VERSION = 'v7'
+// v7→v8: 해마다 줄을 15년 뒤까지만 적는다(대운 줄 · 고른 때는 그대로).
+export const COMPAT_YEARS_FORMAT_VERSION = 'v8'
 const NEGATIVE_TTL_SEC = 60
 
 export interface CompatTimingKeyPerson {
@@ -90,6 +93,15 @@ export const compatTimingCacheKey = (opts: CompatBlockKeyInput): string =>
 export const compatYearsCacheKey = (opts: CompatBlockKeyInput): string =>
   blockKey('years', COMPAT_YEARS_FORMAT_VERSION, opts)
 
+/** 늘 싣는 줄과 행성 자세히의 경계 줄. */
+const SKY_DETAIL_MARK = '\n#!planets\n'
+
+/** 캐시에서 꺼낸 Timing 값 → 늘 싣는 줄 · 행성을 묻는 턴에만 싣는 줄(없으면 ''). */
+export function splitSkyDetail(cached: string): { text: string; skyDetail: string } {
+  const [text, skyDetail = ''] = cached.split(SKY_DETAIL_MARK)
+  return { text, skyDetail }
+}
+
 // 같은 키의 동시 빌드는 하나로(single-flight) — 인스턴스-로컬.
 const inFlight = new Map<string, Promise<string>>()
 
@@ -109,14 +121,15 @@ export async function cachedCompatBlock(
   if (running) return running
   const p = (async () => {
     const r = await build()
+    const value = r.skyDetail ? `${r.text}${SKY_DETAIL_MARK}${r.skyDetail}` : r.text
     try {
-      await cacheSet(key, r.text, r.degraded ? NEGATIVE_TTL_SEC : CACHE_TTL.CALENDAR_DATA)
+      await cacheSet(key, value, r.degraded ? NEGATIVE_TTL_SEC : CACHE_TTL.CALENDAR_DATA)
     } catch (err) {
       logger.warn('[compatTimingCache] write failed', {
         err: err instanceof Error ? err.message : String(err),
       })
     }
-    return r.text
+    return value
   })()
   inFlight.set(key, p)
   try {
