@@ -368,7 +368,7 @@ describe('the picked times say what the tables say', () => {
             expect(/small things are more likely to hurt/.test(row), `${row} · ${who}`).toBe(touchy)
             if (touchy) seen.touchy++
           }
-          if (/^- time to go easy/.test(row)) expect(m.love, who).toContain('seat clash')
+          if (/^- time to go easy in love/.test(row)) expect(m.love, who).toContain('seat clash')
         }
         // 가장 좋은 때 = 일지 충이 없는 달 가운데 무게가 가장 큰(가장 가까운) 달, 둘째 = 남은 달 가운데 가장 큰
         // 달(동점이면 첫째 바로 옆 달이 아닌 것부터).
@@ -383,7 +383,7 @@ describe('the picked times say what the tables say', () => {
           [lovely[0], next].filter((m) => m !== undefined).map(span)
         )
         const clash = months.find((m) => m.love.includes('seat clash'))
-        expect(love.filter((r) => /^- time to go easy/.test(r)).map(spanOf), who).toEqual(
+        expect(love.filter((r) => /^- time to go easy in love/.test(r)).map(spanOf), who).toEqual(
           clash ? [span(clash)] : []
         )
         // 사랑의 해는 순위표(## LOVE YEARS)의 첫 줄과, 그보다 먼저 오는 해 가운데 순위가 높은 둘이다.

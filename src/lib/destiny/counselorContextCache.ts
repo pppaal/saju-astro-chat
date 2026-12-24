@@ -127,8 +127,10 @@ export interface CounselorBirthInput {
  * v33: 하루치 자료를 셋으로 나눈다 — 늘 가는 것(오늘 · 타이밍 · 달마다 · 연애의 해 · 고른 때), 하루하루의 표
  * (오늘의 행성 · 해·달·수성·금성·화성의 트랜짓 · 빠른 정확각 · 일진 14일), 행성만의 자세한 줄(식 · 회귀 · 진행 ·
  * ZR, 둘 다 볼 때만). 뒤의 둘은 질문이 부를 때만 간다. 해마다 표는 15년 뒤까지. 줄과 값은 v32 와 같다.
+ * v34: '계산이 고른 때'의 사랑 목록에서 조심할 달의 이름만 — '사랑에서 조심할 때'/'time to go easy in love'
+ * (돈을 묻는 답이 이 달을 돈에도 조심할 때로 읽었다). 고른 때와 값은 v33 과 같다.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v33'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v34'
 
 export type CounselorDataSource = 'saju' | 'astro'
 

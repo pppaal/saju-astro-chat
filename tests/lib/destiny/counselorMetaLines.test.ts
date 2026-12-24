@@ -201,6 +201,6 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
   })
 
   it('the context format version is the current one (see CACHE_VERSIONING.md)', () => {
-    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v33')
+    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v34')
   })
 })

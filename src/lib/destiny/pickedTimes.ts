@@ -912,7 +912,11 @@ function loveRows(p: PickedTimes, { locale, today, period }: Row): string[] {
         ? '- 앞으로 열두 달에는 따로 꼽을 때가 없음'
         : '- nothing stands out in the next twelve months'
     )
-  if (goEasy) near.push(monthRow(goEasy, ko ? '조심할 때' : 'time to go easy', '', ['shake'], []))
+  // 이름에 '사랑'을 적는다 — 그냥 '조심할 때'라고 했더니, 돈으로는 좋은 달인데도 돈 답이 이 달을 피하라고 했다.
+  if (goEasy)
+    near.push(
+      monthRow(goEasy, ko ? '사랑에서 조심할 때' : 'time to go easy in love', '', ['shake'], [])
+    )
 
   const yearRow = (r: RankedLoveYear, name: string, note: string, reason: string) => {
     const { stem, branch, age, year } = r.year
