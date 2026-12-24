@@ -71,6 +71,8 @@ export interface CompatBlockKeyInput {
   astro: boolean
   /** 연애 신호를 싣는 사이인가. */
   love: boolean
+  /** 이미 부부인가 — 결혼 줄이 빠진다. */
+  married?: boolean
   a: CompatTimingKeyPerson
   b: CompatTimingKeyPerson
   viewerTz: string
@@ -78,7 +80,7 @@ export interface CompatBlockKeyInput {
 }
 
 function blockKey(block: string, version: string, opts: CompatBlockKeyInput): string {
-  const srcTag = `s${opts.saju ? 1 : 0}${opts.astro ? 1 : 0}l${opts.love ? 1 : 0}`
+  const srcTag = `s${opts.saju ? 1 : 0}${opts.astro ? 1 : 0}l${opts.love ? 1 : 0}${opts.married ? 'm1' : ''}`
   return `compat:${block}:${version}:${ENGINE_VERSION_TAG}:${opts.lang}:${srcTag}:${fingerprint(opts.a)}|${fingerprint(opts.b)}:${opts.viewerTz}:${opts.localDate}`
 }
 

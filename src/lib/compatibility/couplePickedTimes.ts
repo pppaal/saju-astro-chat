@@ -231,6 +231,8 @@ export interface CouplePicks {
 /** 성별을 모르는 사람 — 배우자 십성은 성별로 정해지므로 세지 않는다. */
 export interface CouplePickOptions {
   sexUnknown?: Partial<Record<Who, boolean>>
+  /** 이미 부부 — 결혼할 해와 식 올릴 때는 적지 않는다. */
+  married?: boolean
 }
 
 /** 배우자 십성을 뺀 표 — 성별을 모르는 사람이 없으면 그대로. */
@@ -267,7 +269,7 @@ export function pickCoupleTimes(
 
   const isVoid = (n: PeriodNatal | undefined, branch?: string) =>
     !!n && !!branch && n.voidBranches.includes(branch)
-  const years = scoreCoupleLoveYears(t, today).map(
+  const years = (opts.married ? [] : scoreCoupleLoveYears(t, today)).map(
     (y): CoupleYearPick => ({
       ...y,
       voidA: isVoid(na, y.row.branch),

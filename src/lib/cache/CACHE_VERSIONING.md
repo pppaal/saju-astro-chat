@@ -123,7 +123,8 @@ today (`today 2026-12-06 Sun`, `오늘 2026-12-06 일요일`): an answer ends wi
 `COMPAT_YEARS_FORMAT_VERSION` starts at `v1` (facts only: both people's ten-year cycles, one row per
 year from ten back to thirty ahead, and the ranked love years). Before that the block was built on every turn.
 Since `v6` it also ends with `== PICKED BY THE CALCULATION ==` (`couplePickedTimes.ts`); the two tables before it
-are unchanged, and a person whose sex was not given has a fingerprint of their own.
+are unchanged, and a person whose sex was not given has a fingerprint of their own. For two people who are
+married the marriage rows are left out, and the key says so (`l1m1`).
 
 ### Current values and why they skip past #1704's
 

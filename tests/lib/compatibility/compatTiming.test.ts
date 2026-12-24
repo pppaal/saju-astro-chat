@@ -180,6 +180,7 @@ describe('compatTimingCache — keys and TTL', () => {
     // 성별을 받지 못한 사람은 기본값과 계산이 같아도 다른 글을 받는다.
     const unsexed = { ...base, b: { ...other, sexUnknown: true } }
     expect(compatYearsCacheKey(unsexed)).not.toBe(compatYearsCacheKey(base))
+    expect(compatYearsCacheKey({ ...base, married: true })).not.toBe(compatYearsCacheKey(base))
     expect(compatYearsCacheKey(base)).toBe(k.replace('compat:timing:v8:', 'compat:years:v7:'))
   })
 

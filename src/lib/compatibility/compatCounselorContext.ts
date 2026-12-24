@@ -541,6 +541,7 @@ export async function buildCompatCounselorContext(
   // 어른끼리도 연애로 읽을 사이일 때만 그 신호를 싣는다 — 형제자매 · 친구 · 동료에게 '배우자 자리'나 끌림이
   // 나가지 않게. 판정과 총점은 어른이면 누구에게나 싣는다(말만 바뀐다).
   const love = young === 0 && mayBeACouple(persons[1]?.relation)
+  const married = love && persons[1]?.relation === 'spouse'
 
   // 참여자 줄 — 라벨 A/B(+이름), 만 나이(각자 출생 tz 의 D 정오 기준), 관계.
   const normalizedLang: Lang = lang === 'ko' ? 'ko' : 'en'
@@ -810,6 +811,7 @@ export async function buildCompatCounselorContext(
       saju,
       astro,
       love,
+      married,
       a: seedOf(person1Seed!, timeUnknownA, cityUnknownA),
       b: seedOf(person2Seed!, timeUnknownB, cityUnknownB),
       viewerTz,
@@ -854,6 +856,7 @@ export async function buildCompatCounselorContext(
           love
             ? formatCouplePickedTimes(table, today, viewerTz, normalizedLang, {
                 sexUnknown: { A: sexUnknownA, B: sexUnknownB },
+                married,
               })
             : '',
         ]

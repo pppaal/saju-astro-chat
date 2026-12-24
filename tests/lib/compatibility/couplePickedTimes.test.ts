@@ -351,6 +351,14 @@ describe('marriage years', () => {
     expect(lines(t).filter((l) => l.startsWith('next 12 months')).length).toBeGreaterThan(0)
   })
 
+  it('already married: no wedding years or weeks, the months stay', () => {
+    const t = table({ 2030: { a: ['tie'], b: ['partner'] } })
+    const text = formatCouplePickedTimes(t, TODAY, TZ, 'en', { married: true })
+    expect(text).not.toMatch(/marriage|wedding/)
+    expect(text).toContain('next 12 months')
+    expect(formatCouplePickedTimes(t, TODAY, TZ, 'en')).toContain('marriage, ')
+  })
+
   it('a sex that was not given: no partner star for that person, and the heading says why', () => {
     const t = table({ 2030: { a: ['tie'], b: ['partner'] }, 2031: { b: ['partner', 'charm'] } })
     const text = formatCouplePickedTimes(t, TODAY, TZ, 'en', { sexUnknown: { B: true } })
