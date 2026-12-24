@@ -31,6 +31,7 @@ import { sanitizeUtmFields, type UtmFields } from '@/lib/analytics/utm'
 import { detectSocialInApp, type SocialInAppFlag } from '@/lib/auth/detectInAppBrowser'
 import { isMissingColumnError } from '@/lib/admin/visitSourceBreakdown'
 import { dailyVisitorHash } from '@/lib/analytics/visitorHash'
+import { dropNumberIfGone } from '@/lib/user/memberExists'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,8 +62,11 @@ type PageViewSource = UtmFields & { inApp: SocialInAppFlag }
 
 // select:{id} — RETURNING 을 id 로 좁혀, 출처 컬럼이 아직 없는 DB(마이그레이션 전)에서도
 // 옛 컬럼만의 재시도 INSERT 가 성공하게 한다.
-function createPageView(data: PageViewBase | (PageViewBase & PageViewSource)): Promise<unknown> {
-  return prisma.pageView.create({ data, select: { id: true } })
+async function createPageView(data: PageViewBase | (PageViewBase & PageViewSource)): Promise<void> {
+  const { id } = await prisma.pageView.create({ data, select: { id: true } })
+  await dropNumberIfGone(data.userId, () =>
+    prisma.pageView.updateMany({ where: { id }, data: { userId: null, isLoggedIn: false } })
+  )
 }
 
 // 일별 회전 익명 해시 — 날짜가 바뀌면 같은 사람도 다른 해시가 된다. 퍼널 이벤트

@@ -12,9 +12,10 @@ import { resolveUserTz, type DestinySources } from './counselorRequest'
 import { getNowInTimezone } from '@/lib/datetime'
 import { normalizeGender } from '@/lib/utils/gender'
 import { resolveBirthTimeAnchor, TIME_UNKNOWN_ANCHOR } from '@/lib/saju/birthTimeAnchor'
-import { cacheGet, cacheSet, CACHE_TTL } from '@/lib/cache/redis-cache'
+import { cacheDelMany, cacheGet, cacheSet, CACHE_TTL } from '@/lib/cache/redis-cache'
 import { ENGINE_VERSION_TAG } from '@/lib/cache/engineVersions'
 import { logger } from '@/lib/logger'
+import { dropNumberIfGone } from '@/lib/user/memberExists'
 import {
   defaultLatitudeFor,
   defaultLongitudeFor,
@@ -465,7 +466,10 @@ export async function ensureCounselorContext(
   })
   inFlightBuilds.set(dailyCtxKey, buildP)
   try {
-    return await buildP
+    const built = await buildP
+    // 다른 기기에서 계정을 지운 사람의 번호로는 두지 않는다.
+    await dropNumberIfGone(userId, () => cacheDelMany([stableCtxKey, dailyCtxKey]))
+    return built
   } finally {
     inFlightBuilds.delete(dailyCtxKey)
   }

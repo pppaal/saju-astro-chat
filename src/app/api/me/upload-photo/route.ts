@@ -10,6 +10,8 @@ import {
 } from '@/lib/api/middleware'
 import { logger } from '@/lib/logger'
 import { enforceBodySize } from '@/lib/http'
+import { memberExists } from '@/lib/user/memberExists'
+import { deletePhoto, photoFolder } from '@/lib/user/profilePhotoStore'
 
 // 브라우저에서 직접 Firebase 로 올리던 구조는 NextAuth 와 Firebase Auth 가
 // 분리돼 있어 storage 규칙·CORS 양쪽에서 자주 막혔다 (60초 timeout 다발).
@@ -62,11 +64,11 @@ export const POST = withApiMiddleware(
       return apiError(ErrorCodes.VALIDATION_ERROR, 'File too large. Max 5MB.')
     }
 
-    // 경로 — userId 폴더 안에 timestamp + 확장자. addRandomSuffix:true 로
+    // 경로 — 회원 폴더(photoFolder — 계정 삭제가 통째로 비운다) 안에 timestamp + 확장자. addRandomSuffix:true 로
     // 같은 timestamp 충돌 방지 + 추측 불가 URL 보장.
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
     const safeExt = /^[a-z0-9]+$/.test(ext) ? ext : 'jpg'
-    const pathname = `profile-photos/${userId}/${Date.now()}.${safeExt}`
+    const pathname = `${photoFolder(userId)}${Date.now()}.${safeExt}`
 
     try {
       const blob = await put(pathname, file, {
@@ -74,6 +76,14 @@ export const POST = withApiMiddleware(
         contentType: file.type,
         addRandomSuffix: true,
       })
+      // 올리는 사이 계정이 지워졌으면(또는 알 수 없으면) 사진을 남기지 않는다.
+      const exists = await memberExists(userId)
+      if (!exists) {
+        await deletePhoto(blob.pathname)
+        return exists === false
+          ? apiError(ErrorCodes.NOT_FOUND, 'Account not found')
+          : apiError(ErrorCodes.INTERNAL_ERROR, 'Upload failed. Please try again.')
+      }
       logger.info('[upload-photo] uploaded', { userId, pathname: blob.pathname })
       return apiSuccess({ url: blob.url, pathname: blob.pathname })
     } catch (err) {

@@ -77,6 +77,12 @@ vi.mock('@/lib/api/middleware', () => ({
 
 vi.mock('@vercel/blob', () => ({
   put: vi.fn(),
+  del: vi.fn(),
+  list: vi.fn(),
+}))
+
+vi.mock('@/lib/db/prisma', () => ({
+  prisma: { user: { findUnique: vi.fn(async () => ({ id: 'user_123' })) } },
 }))
 
 vi.mock('@/lib/logger', () => ({

@@ -19,6 +19,7 @@
 import { Prisma } from '@prisma/client'
 import { recentSocialDayKeys, socialDayKey, SOCIAL_DAY_TIMEZONE } from '@/lib/social/dayKey'
 import { logger } from '@/lib/logger'
+import { dropNumberIfGone } from '@/lib/user/memberExists'
 
 export const FUNNEL_EVENT_DDL = [
   `CREATE TABLE IF NOT EXISTS "FunnelEvent" (
@@ -50,7 +51,11 @@ type WriteClient = {
     create: (args: {
       data: Prisma.FunnelEventCreateInput
       select: { id: true }
-    }) => PromiseLike<unknown>
+    }) => PromiseLike<{ id: string }>
+    updateMany: (args: {
+      where: { id: string }
+      data: { userId: null }
+    }) => PromiseLike<{ count: number }>
   }
 }
 type ReadClient = {
@@ -128,7 +133,10 @@ export async function recordFunnelEvent(db: WriteClient, row: FunnelEventRow): P
     ...(row.meta && Object.keys(row.meta).length > 0 ? { meta: row.meta } : {}),
   }
   try {
-    await db.funnelEvent.create({ data, select: { id: true } })
+    const created = await db.funnelEvent.create({ data, select: { id: true } })
+    await dropNumberIfGone(row.userId, () =>
+      db.funnelEvent.updateMany({ where: { id: created.id }, data: { userId: null } })
+    )
     return true
   } catch (err) {
     if (isMissingTableError(err)) {
