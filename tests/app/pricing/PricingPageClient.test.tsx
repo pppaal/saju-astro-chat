@@ -161,15 +161,15 @@ describe('PricingPageClient', () => {
     )
   })
 
-  // 팩 바로 아래 한 줄 — 일회성·갱신 없음 + 크레딧 종류별 실제 만료(구매 3개월, 가입 보너스 90일).
+  // 팩 바로 아래 한 줄 — 일회성·갱신 없음 + 크레딧 종류별 실제 만료(구매 12개월, 가입 보너스 90일).
   it('states one-time packs, no renewal and the real expiry for paid vs sign-up credits', () => {
     renderPage('en')
     expect(screen.getByTestId('packs-terms')).toHaveTextContent(
-      'One-time packs — no subscription, nothing renews. Purchased credits expire 3 months after purchase; the 5 free sign-up credits expire 90 days after sign-up.'
+      'One-time packs — no subscription, nothing renews. Purchased credits expire 12 months after purchase; the 5 free sign-up credits expire 90 days after sign-up.'
     )
     cleanup()
     renderPage('ko')
-    expect(screen.getByTestId('packs-terms')).toHaveTextContent('구매일로부터 3개월')
+    expect(screen.getByTestId('packs-terms')).toHaveTextContent('구매일로부터 12개월')
     expect(screen.getByTestId('packs-terms')).toHaveTextContent('가입일로부터 90일')
   })
 

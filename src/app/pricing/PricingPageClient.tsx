@@ -14,10 +14,10 @@ import styles from './pricing.module.css'
 import {
   CREDIT_PACKS,
   BASE_CREDIT_PRICE_KRW,
-  BONUS_CREDIT_EXPIRATION_MONTHS,
   getCreditPackDiscount,
   type CreditPackType,
 } from '@/lib/config/pricing'
+import { PURCHASED_CREDIT_VALIDITY_MONTHS } from '@/lib/config/creditValidity'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 import { fetchWithRetry } from '@/lib/http'
 import { SSR_PRICING_KEYS } from './pricingCopyKeys'
@@ -380,12 +380,11 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
           </div>
 
           {/* 팩 바로 아래 정직한 한 줄 — 일회성·갱신 없음 + 크레딧 종류별 실제 만료 규칙.
-              구매분: addBonusCredits 의 +3개월(= BONUS_CREDIT_EXPIRATION_MONTHS),
-              가입 보너스: initializeUserCredits 의 +90일(signupBonus.ts 거울, 테스트로 대조). */}
+              기간은 creditValidity.ts 한 곳에서 온다(지급 코드와 같은 상수). */}
           <p className={styles.packsNote} data-testid="packs-terms">
             {isKo
-              ? `일회성 팩이에요 — 구독 없음, 자동 갱신 없음. 구매한 크레딧은 구매일로부터 ${BONUS_CREDIT_EXPIRATION_MONTHS}개월, 가입 보너스 ${SIGNUP_BONUS_CREDITS}크레딧은 가입일로부터 ${SIGNUP_BONUS_VALID_DAYS}일 동안 쓸 수 있어요.`
-              : `One-time packs — no subscription, nothing renews. Purchased credits expire ${BONUS_CREDIT_EXPIRATION_MONTHS} months after purchase; the ${SIGNUP_BONUS_CREDITS} free sign-up credits expire ${SIGNUP_BONUS_VALID_DAYS} days after sign-up.`}
+              ? `일회성 팩이에요 — 구독 없음, 자동 갱신 없음. 구매한 크레딧은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월, 가입 보너스 ${SIGNUP_BONUS_CREDITS}크레딧은 가입일로부터 ${SIGNUP_BONUS_VALID_DAYS}일 동안 쓸 수 있어요.`
+              : `One-time packs — no subscription, nothing renews. Purchased credits expire ${PURCHASED_CREDIT_VALIDITY_MONTHS} months after purchase; the ${SIGNUP_BONUS_CREDITS} free sign-up credits expire ${SIGNUP_BONUS_VALID_DAYS} days after sign-up.`}
           </p>
         </section>
 
@@ -406,7 +405,7 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
               <p>{pt('freeFeatureDesc')}</p>
             </div>
             <div className={styles.howItWorksCard}>
-              <div className={styles.howIcon}>3M</div>
+              <div className={styles.howIcon}>{PURCHASED_CREDIT_VALIDITY_MONTHS}M</div>
               <h4>{pt('validity')}</h4>
               <p>{pt('validityDesc')}</p>
             </div>
@@ -522,8 +521,8 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
           </div>
           <div>
             {isKo
-              ? '© 2026 destinypal.com · 모든 가격 VAT 포함 · 크레딧은 구매일로부터 3개월 유효'
-              : '© 2026 destinypal.com · All prices include tax · Credits valid 3 months from purchase'}
+              ? `© 2026 destinypal.com · 모든 가격 VAT 포함 · 구매한 크레딧은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월 유효`
+              : `© 2026 destinypal.com · All prices include tax · Credits valid ${PURCHASED_CREDIT_VALIDITY_MONTHS} months from purchase`}
           </div>
         </footer>
       </main>

@@ -15,6 +15,7 @@ import {
   expireBonusCredits,
   canUseFeature,
 } from '@/lib/credits/creditService'
+import { CREDIT_PACKS } from '@/lib/config/pricing'
 
 // Mock Prisma
 vi.mock('@/lib/db/prisma', () => ({
@@ -100,6 +101,18 @@ describe('Credit Service', () => {
           }),
         })
       )
+    })
+
+    it('ends the sign-up credits exactly 90 days after sign-up', async () => {
+      ;(prisma.userCredits.create as ReturnType<typeof vi.fn>).mockResolvedValue({})
+      ;(prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mockResolvedValue({})
+
+      await initializeUserCredits(mockUserId)
+
+      const { data } = (prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mock
+        .calls[0][0]
+      expect(data.source).toBe('signup')
+      expect(data.expiresAt.getTime() - mockNow.getTime()).toBe(90 * 86_400_000)
     })
 
     it('should set period end to next month', async () => {
@@ -560,20 +573,29 @@ describe('Credit Service', () => {
       )
     })
 
-    it('should set expiration to 3 months from now', async () => {
+    // The starter is a bought pack like the others. Compared in server local time, so the
+    // result does not depend on the time zone of the machine.
+    it.each([
+      ['standard', CREDIT_PACKS.standard.credits, 'purchase', 12],
+      ['starter', CREDIT_PACKS.starter.credits, 'purchase', 12],
+      ['friend bonus', 5, 'referral', 3],
+      ['promotion', 5, 'promotion', 3],
+      ['gift', 5, 'gift', 3],
+    ] as const)('a %s lot lasts its calendar months', async (_name, amount, source, months) => {
       ;(prisma.userCredits.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
         userId: mockUserId,
       })
       ;(prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mockResolvedValue({})
       ;(prisma.userCredits.update as ReturnType<typeof vi.fn>).mockResolvedValue({})
 
-      await addBonusCredits(mockUserId, 5, 'referral')
+      await addBonusCredits(mockUserId, amount, source, source === 'purchase' ? 'pi_1' : undefined)
 
-      const callArgs = (prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mock
+      const { data } = (prisma.bonusCreditPurchase.create as ReturnType<typeof vi.fn>).mock
         .calls[0][0]
-      const expiresAt = callArgs.data.expiresAt
-
-      expect(expiresAt.getMonth()).toBe(3) // April (3 months after Jan, 0-indexed)
+      const end = new Date(mockNow)
+      end.setMonth(end.getMonth() + months)
+      expect(data.source).toBe(source)
+      expect(data.expiresAt).toEqual(end)
     })
   })
 

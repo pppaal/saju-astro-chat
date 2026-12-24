@@ -19,7 +19,7 @@ describe('FAQ page (honest copy)', () => {
     const text = document.body.textContent ?? ''
     expect(text).toContain('All reports are free and need no credits')
     expect(text).toContain('Each counselor question uses 1 credit')
-    expect(text).toContain('Purchased credits are valid for 3 months from the purchase date')
+    expect(text).toContain('Purchased credits are valid for 12 months from the purchase date')
     expect(text).toContain('the 5 free sign-up credits for 90 days')
     expect(text).not.toMatch(/extended Yearly\/Monthly\/Daily/i)
   })

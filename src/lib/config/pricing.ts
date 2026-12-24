@@ -1,6 +1,8 @@
 // src/lib/config/pricing.ts
 // Centralized pricing configuration - Single source of truth for all pricing-related constants
 
+import { PURCHASED_CREDIT_VALIDITY_MONTHS } from './creditValidity'
+
 // ============================================================================
 // CURRENCY & LOCALE
 // ============================================================================
@@ -98,9 +100,10 @@ export const CREDIT_PACKS: Record<CreditPackType, CreditPack> = {
 export const BASE_CREDIT_PRICE_KRW = 492
 
 /**
- * Bonus credit expiration period in months
+ * Older name for the length of bought credits. The number is in creditValidity.ts; new code reads
+ * it there.
  */
-export const BONUS_CREDIT_EXPIRATION_MONTHS = 3
+export const BONUS_CREDIT_EXPIRATION_MONTHS = PURCHASED_CREDIT_VALIDITY_MONTHS
 
 // ============================================================================
 // HELPER FUNCTIONS

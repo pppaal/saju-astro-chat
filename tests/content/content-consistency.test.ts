@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
+import {
+  BONUS_GRANT_VALIDITY_MONTHS,
+  FREE_CREDIT_VALIDITY_DAYS,
+  PURCHASED_CREDIT_VALIDITY_MONTHS,
+} from '@/lib/config/creditValidity'
+import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 
 function readUtf8(relativePath: string): string {
   return readFileSync(join(process.cwd(), relativePath), 'utf8')
@@ -24,8 +30,6 @@ describe('content consistency guardrails', () => {
     }
 
     // Credit-pack only: no subscriptions, no billing cycles.
-    expect(enMisc.pricing.validityDesc.toLowerCase()).toContain('3 months')
-    expect(enMisc.pricing.faqs.a2.toLowerCase()).toContain('3 months')
     expect(enMisc.pricing.faqs.a5.toLowerCase()).toContain('credit pack')
     expect(enMisc.pricing.faqs.a5.toLowerCase()).toContain('7 days')
     expect(enMisc.pricing.guaranteeDesc.toLowerCase()).toContain('unused credit packs')
@@ -41,11 +45,56 @@ describe('content consistency guardrails', () => {
       }
     }
 
-    expect(koMisc.pricing.validityDesc).toContain('3개월')
-    expect(koMisc.pricing.faqs.a2).toContain('3개월')
     expect(koMisc.pricing.faqs.a5).toContain('7일')
     expect(koMisc.pricing.guaranteeDesc).toContain('미사용 크레딧 팩')
     expect(koMisc.pricing.guaranteeDesc).not.toContain('구독')
+  })
+
+  // How long credits last is written in creditValidity.ts. Locale JSON and the doc hold literal
+  // numbers, so they are pinned to it here; pages read the constants.
+  it('names one length for each kind of credit on every page', () => {
+    type Misc = { pricing: { validity: string; validityDesc: string; faqs: { a2: string } } }
+    const en = (JSON.parse(readUtf8('src/i18n/locales/en/misc.json')) as Misc).pricing
+    const ko = (JSON.parse(readUtf8('src/i18n/locales/ko/misc.json')) as Misc).pricing
+    const M = PURCHASED_CREDIT_VALIDITY_MONTHS
+    const D = FREE_CREDIT_VALIDITY_DAYS
+    const B = BONUS_GRANT_VALIDITY_MONTHS
+    const S = SIGNUP_BONUS_CREDITS
+
+    expect(en.validity).toBe(`${M}-Month Validity`)
+    expect(en.validityDesc).toBe(
+      `Purchased credits stay valid for ${M} months from the purchase date. The ${S} free sign-up credits are valid for ${D} days.`
+    )
+    expect(en.faqs.a2).toBe(
+      `Yes. Purchased credits are valid for ${M} months from the purchase date. The ${S} free sign-up credits are valid for ${D} days from sign-up, and referral bonus credits for ${B} months from when they are added. Credits that expire soonest are used first.`
+    )
+    expect(ko.validity).toBe(`${M}개월 유효`)
+    expect(ko.validityDesc).toBe(
+      `구매한 크레딧은 구매일로부터 ${M}개월간 유효합니다. 가입 보너스 ${S}크레딧은 ${D}일간 유효합니다.`
+    )
+    expect(ko.faqs.a2).toBe(
+      `네. 구매한 크레딧은 구매일로부터 ${M}개월간 유효합니다. 가입 보너스 ${S}크레딧은 가입일로부터 ${D}일, 추천 보너스 크레딧은 지급일로부터 ${B}개월간 유효합니다. 만료가 가까운 크레딧부터 먼저 쓰입니다.`
+    )
+
+    const doc = readUtf8('docs/architecture/credits.md')
+    expect(doc).toContain(`| ${M}개월`)
+    expect(doc).toContain(`| ${D}일`)
+    expect(doc).toContain(`| ${B}개월`)
+
+    for (const f of [
+      'src/app/faq/page.tsx',
+      'src/app/pricing/PricingPageClient.tsx',
+      'src/app/profile/components/CreditsSection.tsx',
+      'src/app/policy/terms/page.tsx',
+      'src/app/policy/refund/page.tsx',
+    ]) {
+      const txt = readUtf8(f)
+      expect(txt, f).toContain('PURCHASED_CREDIT_VALIDITY_MONTHS')
+      // No number of its own next to "valid" or "good for".
+      expect(txt, f).not.toMatch(
+        /(?:valid|good|expire)[^.\n`$]{0,20}\d+[ -]months?|\d+-Month Validity|\d+개월(?:간|만|\s*동안)?\s*(?:유효|사용)|>\s*\d+M\s*</i
+      )
+    }
   })
 
   // 환불은 낸 돈 전부다 — 어느 화면도 수수료를 뺀다고 말하지 않는다. (약관의 서비스 종료

@@ -3,9 +3,9 @@
 // takes its filter from here, so they cannot disagree.
 //
 // A bought pack (a lot with a Stripe payment) is usable for PURCHASED_CREDIT_VALIDITY_MONTHS from
-// its purchase, whatever end date its row carries. Rows written before that rule carry an earlier date; the nightly job
-// writes the full date into them (writeFullEndOfBoughtPacks), and until then the filters below
-// already treat them as usable.
+// its purchase, whatever end date its row carries. Rows written before that rule carry an earlier
+// date; the nightly job writes the full date into them (writeFullEndOfBoughtPacks), and until
+// then the filters below already treat them as usable.
 //
 // `expired = true` always wins: it marks packs that ended and packs that were refunded, and
 // nothing here ever takes it away.

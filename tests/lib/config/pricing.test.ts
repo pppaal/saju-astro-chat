@@ -13,6 +13,7 @@ import {
   BONUS_CREDIT_EXPIRATION_MONTHS,
   type CreditPackType,
 } from '@/lib/config/pricing'
+import { PURCHASED_CREDIT_VALIDITY_MONTHS } from '@/lib/config/creditValidity'
 
 describe('PricingConfig', () => {
   describe('CREDIT_PACKS configuration', () => {
@@ -146,8 +147,9 @@ describe('PricingConfig', () => {
       expect(BASE_CREDIT_PRICE_KRW).toBe(CREDIT_PACKS.mini.perCreditKrw)
     })
 
-    it('should have bonus credit expiration of 3 months', () => {
-      expect(BONUS_CREDIT_EXPIRATION_MONTHS).toBe(3)
+    it('should keep bought credits 12 months, under the older name too', () => {
+      expect(PURCHASED_CREDIT_VALIDITY_MONTHS).toBe(12)
+      expect(BONUS_CREDIT_EXPIRATION_MONTHS).toBe(PURCHASED_CREDIT_VALIDITY_MONTHS)
     })
   })
 })

@@ -6,16 +6,16 @@ import { useI18n } from '@/i18n/I18nProvider'
 import ScrollToTop from '@/components/ui/ScrollToTop'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
-import { BONUS_CREDIT_EXPIRATION_MONTHS } from '@/lib/config/pricing'
+import { PURCHASED_CREDIT_VALIDITY_MONTHS } from '@/lib/config/creditValidity'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 import styles from './faq.module.css'
 
-// 답변 속 숫자는 SSOT 에서 — 크레딧 소모(creditCosts.ts), 구매 크레딧 만료(pricing.ts,
-// addBonusCredits 와 같은 3개월), 가입 보너스 액수·기한(signupBonus.ts, creditService 거울).
+// 답변 속 숫자는 SSOT 에서 — 크레딧 소모(creditCosts.ts), 크레딧 유효기간(creditValidity.ts),
+// 가입 보너스 액수·기한(signupBonus.ts).
 const Q = CREDIT_COSTS.counselorTurn
 const T_SMALL = CREDIT_COSTS.tarotReading.small
 const T_LARGE = CREDIT_COSTS.tarotReading.large
-const PAID_MONTHS = BONUS_CREDIT_EXPIRATION_MONTHS
+const PAID_MONTHS = PURCHASED_CREDIT_VALIDITY_MONTHS
 const BONUS = SIGNUP_BONUS_CREDITS
 const BONUS_DAYS = SIGNUP_BONUS_VALID_DAYS
 
