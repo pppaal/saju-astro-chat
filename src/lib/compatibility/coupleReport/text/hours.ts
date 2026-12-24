@@ -1,6 +1,6 @@
 /**
- * Best hours by the animal of the birth day, two hours each. Our own rule. This row and the hour to
- * talk are the only places of the report where a clock time stands, so that no two lines disagree.
+ * Best hours by the animal of the birth day, two hours each. Our own rule. This row is the only place
+ * of the report where a clock time stands, so that no two lines disagree.
  */
 import type { Animal } from '../facts/letters'
 import type { Row } from './fill'
@@ -515,326 +515,35 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
 
 /** The early one of two, when the late one is only waking up. */
 export const ASLEEP: Readonly<Record<'home' | 'apart' | 'young', readonly Row[]>> = {
-  home: [['{N} was asleep by the second episode.', '{N}은 두 번째 회가 끝나기 전에 잠들었고요.']],
+  home: [
+    ['{N} was asleep by the second episode.', '{N}은 두 번째 회가 끝나기 전에 잠들었고요.'],
+    [
+      '{N} lay down for five minutes. That was at ten.',
+      '{N}은 오 분만 눕겠다고 했고요. 그게 열 시였어요.',
+    ],
+    [
+      '{N} has been asleep since ten and has the whole blanket.',
+      '{N}은 열 시부터 자고 있고, 이불은 다 가져갔어요.',
+    ],
+  ],
   apart: [
     ['{N} stopped answering an hour ago.', '{N}은 한 시간 전부터 답이 없고요.'],
     ['{N} is asleep with the phone still in one hand.', '{N}은 휴대폰을 손에 쥔 채로 잠들었고요.'],
+    [
+      '{N} lay down for five minutes. That was at ten.',
+      '{N}은 오 분만 눕겠다고 했고요. 그게 열 시였어요.',
+    ],
+    ['{N} set three alarms and was out in a minute.', '{N}은 알람 세 개를 맞추고 바로 잠들었고요.'],
   ],
   /** One of the two is under 18. */
-  young: [['{N} has been asleep for an hour.', '{N}은 한 시간 전에 잠들었고요.']],
+  young: [
+    ['{N} has been asleep for an hour.', '{N}은 한 시간 전에 잠들었고요.'],
+    ['{N} was asleep before the light was out.', '{N}은 불을 끄기도 전에 잠들었고요.'],
+  ],
 }
 
 export const HOURS_TITLE: Readonly<Record<'morning' | 'evening' | 'any', Row>> = {
   morning: ['Your mornings', '두 분의 아침'],
   evening: ['Your evenings', '두 분의 저녁'],
   any: ['Your best hours', '제일 좋은 시간'],
-}
-
-export interface TalkScene {
-  any: Row
-  friends?: Row
-  young?: Row
-}
-
-/** When to talk instead, by the full hour from 8 am to 10 pm. The first and the last come most. */
-export const TALK: Readonly<Record<number, readonly TalkScene[]>> = {
-  8: [
-    {
-      any: [
-        'Not last thing at night. At eight in the morning, before the phones wake up.',
-        '잠들기 직전에는 하지 마세요. 아침 여덟 시, 휴대폰이 울리기 전에요.',
-      ],
-    },
-    {
-      any: [
-        'Not while you’re both tired. At eight in the morning, with the window open.',
-        '둘 다 지쳤을 때는 하지 마세요. 아침 여덟 시, 창문을 열어 놓고요.',
-      ],
-    },
-    {
-      any: [
-        'Not over text. At eight, on a walk before the day starts.',
-        '문자로 하지 마세요. 아침 여덟 시, 하루를 시작하기 전에 걸으면서요.',
-      ],
-    },
-    {
-      any: [
-        'Not with the radio on. At eight in the morning, over toast.',
-        '라디오를 켜 둔 채로는 하지 마세요. 아침 여덟 시, 토스트를 먹으면서요.',
-      ],
-    },
-    {
-      any: [
-        'Not with one arm in a coat. At eight, both with a warm cup in hand.',
-        '외투에 팔을 끼우면서 하지 마세요. 아침 여덟 시, 둘 다 따뜻한 컵을 들고요.',
-      ],
-    },
-    {
-      any: [
-        'Not through a closed door. At eight in the morning, over eggs.',
-        '닫힌 문 너머로 하지 마세요. 아침 여덟 시, 달걀을 먹으면서요.',
-      ],
-    },
-  ],
-  9: [
-    {
-      any: [
-        'Not at midnight. Saturday at nine, once the coffee is poured.',
-        '밤 열두 시에는 하지 마세요. 토요일 아침 아홉 시, 커피부터 따라 놓고요.',
-      ],
-      young: [
-        'Not at midnight. Saturday at nine, once breakfast is on the table.',
-        '밤 열두 시에는 하지 마세요. 토요일 아침 아홉 시, 아침밥부터 차려 놓고요.',
-      ],
-    },
-    {
-      any: [
-        'Not when one of you is leaving. At nine in the morning, both sitting down.',
-        '한 사람이 나가려고 할 때는 하지 마세요. 아침 아홉 시, 둘 다 앉아서요.',
-      ],
-    },
-  ],
-  10: [
-    {
-      any: [
-        'Not in the heat of it. Saturday at ten, after the second coffee.',
-        '한창 다툴 때는 하지 마세요. 토요일 아침 열 시, 커피를 두 잔째 마신 뒤에요.',
-      ],
-      young: [
-        'Not in the heat of it. Saturday at ten, after the pancakes.',
-        '한창 다툴 때는 하지 마세요. 토요일 아침 열 시, 팬케이크를 먹은 뒤에요.',
-      ],
-    },
-    {
-      any: [
-        'Not by voice memo. At ten in the morning, on the way to get bagels.',
-        '음성 메시지로 하지 마세요. 아침 열 시, 베이글 사러 가는 길에요.',
-      ],
-    },
-  ],
-  11: [
-    {
-      any: [
-        'Not over text. At eleven, on the way to lunch.',
-        '문자로 하지 마세요. 열한 시, 점심 먹으러 가는 길에요.',
-      ],
-    },
-    {
-      any: [
-        'Not in the hallway. Sunday at eleven, after a late breakfast.',
-        '복도에 서서 하지 마세요. 일요일 열한 시, 늦은 아침을 먹고 나서요.',
-      ],
-    },
-  ],
-  12: [
-    {
-      any: [
-        'Not in a hurry. At noon, on a bench with a sandwich.',
-        '급하게 하지 마세요. 정오에, 벤치에서 샌드위치를 먹으면서요.',
-      ],
-    },
-    {
-      any: [
-        'Not with one eye on the phone. At noon, over a bowl of soup.',
-        '휴대폰을 보면서는 하지 마세요. 정오에, 국물 있는 걸 먹으면서요.',
-      ],
-    },
-  ],
-  13: [
-    {
-      any: [
-        'Not in front of everybody. At one, on a walk after lunch.',
-        '다들 보는 데서는 하지 마세요. 한 시, 점심 먹고 걸으면서요.',
-      ],
-    },
-    {
-      any: [
-        'Not in the store. At one, once the bags are put away.',
-        '가게 안에서는 하지 마세요. 한 시, 장 본 걸 다 넣어 놓고요.',
-      ],
-    },
-  ],
-  14: [
-    {
-      any: [
-        'Not while one of you is busy. At two, side by side on the front steps.',
-        '한 사람이 바쁠 때는 하지 마세요. 두 시, 현관 계단에 나란히 앉아서요.',
-      ],
-    },
-    {
-      any: [
-        'Not during the game. At two, on the way to get ice cream.',
-        '경기 보는 중에는 하지 마세요. 두 시, 아이스크림 사러 가는 길에요.',
-      ],
-    },
-  ],
-  15: [
-    {
-      any: [
-        'Not at the door. At three, with something sweet between you.',
-        '문 앞에 선 채로는 하지 마세요. 세 시, 달콤한 걸 사이에 두고요.',
-      ],
-    },
-    {
-      any: [
-        'Not with other people in the room. At three, on a park bench.',
-        '옆에 다른 사람이 있을 때는 하지 마세요. 세 시, 공원 벤치에서요.',
-      ],
-    },
-  ],
-  16: [
-    {
-      any: [
-        'Not by text. At four, when the day has slowed down.',
-        '문자로 하지 마세요. 네 시, 하루가 느려질 때요.',
-      ],
-    },
-    {
-      any: [
-        'Not in traffic. At four, over a cold lemonade.',
-        '막히는 차 안에서는 하지 마세요. 네 시, 시원한 레모네이드를 마시면서요.',
-      ],
-    },
-  ],
-  17: [
-    {
-      any: [
-        'Not on the phone. Sunday at five, on a walk around the block.',
-        '전화로 하지 마세요. 일요일 다섯 시, 동네 한 바퀴를 걸으면서요.',
-      ],
-    },
-    {
-      any: [
-        'Not the minute somebody walks in. At five, once the shoes are off.',
-        '들어오자마자는 하지 마세요. 다섯 시, 신발부터 벗고요.',
-      ],
-    },
-  ],
-  18: [
-    {
-      any: [
-        'Not while somebody is hungry. At six, once the food is on the table.',
-        '배고플 때는 하지 마세요. 여섯 시, 음식을 차려 놓고요.',
-      ],
-    },
-    {
-      any: [
-        'Not in front of company. At six, while you cook together.',
-        '손님 앞에서는 하지 마세요. 여섯 시, 같이 요리하면서요.',
-      ],
-    },
-  ],
-  19: [
-    {
-      any: [
-        'Not with the TV on. At seven, when the dishes are done.',
-        '텔레비전을 켜 둔 채로는 하지 마세요. 일곱 시, 설거지를 끝내고요.',
-      ],
-    },
-    {
-      any: [
-        'Not with a phone in your hand. At seven, on a walk after dinner.',
-        '휴대폰을 든 채로는 하지 마세요. 일곱 시, 저녁 먹고 걸으면서요.',
-      ],
-    },
-  ],
-  20: [
-    {
-      any: [
-        'Not in the group chat. Around eight, in the car.',
-        '단체 대화방에서는 하지 마세요. 여덟 시쯤, 차 안에서요.',
-      ],
-      young: [
-        'Not in the group chat. On a call, around eight.',
-        '단체 대화방에서는 하지 마세요. 여덟 시쯤, 통화로요.',
-      ],
-    },
-    {
-      any: [
-        'Not while the show is on. At eight, once it’s over.',
-        '드라마 보는 중에는 하지 마세요. 여덟 시, 끝나고 나서요.',
-      ],
-    },
-  ],
-  21: [
-    {
-      any: [
-        'Not in a row of texts. At nine, over tea, face to face.',
-        '문자 여러 통으로 하지 마세요. 아홉 시, 차를 앞에 두고 마주 앉아서요.',
-      ],
-      young: [
-        'Not in the group chat. On a call, around nine.',
-        '단체 대화방에서는 하지 마세요. 아홉 시쯤, 통화로요.',
-      ],
-    },
-    {
-      any: [
-        'Not with your coats on. At nine, with two mugs on the table.',
-        '외투를 입은 채로는 하지 마세요. 아홉 시, 컵 두 개를 놓고요.',
-      ],
-      young: [
-        'Not in a hurry. On a call, around nine.',
-        '급하게 하지 마세요. 아홉 시쯤, 통화로요.',
-      ],
-    },
-  ],
-  22: [
-    {
-      any: [
-        'Not from another room. At ten, phones away, one lamp on.',
-        '다른 방에서 소리쳐 묻지 마세요. 열 시, 휴대폰은 치우고 등 하나만 켜고요.',
-      ],
-      friends: [
-        'Not in the group chat. At ten, on the phone.',
-        '단체 대화방에서는 하지 마세요. 열 시, 전화로요.',
-      ],
-    },
-    {
-      any: [
-        'Not in bed. At ten, at the kitchen table.',
-        '침대에서는 하지 마세요. 열 시, 식탁에 앉아서요.',
-      ],
-      friends: ['Not by text. On a call, around ten.', '문자로 하지 마세요. 열 시쯤, 통화로요.'],
-    },
-    {
-      any: [
-        'Not in the parking lot. At ten, at home, with the TV off.',
-        '주차장에서 하지 마세요. 밤 열 시, 집에서 텔레비전을 끄고요.',
-      ],
-      friends: [
-        'Not at the table with everybody. At ten, on the phone.',
-        '다 같이 있는 자리에서는 하지 마세요. 밤 열 시, 전화로요.',
-      ],
-    },
-    {
-      any: [
-        'Not with your shoes on. At ten, in pajamas. Nobody wins in pajamas.',
-        '신발 신은 채로 하지 마세요. 밤 열 시, 잠옷을 입고요. 잠옷 입고 이기는 사람은 없어요.',
-      ],
-      friends: [
-        'Not in a voice memo. At ten, on a call, in pajamas.',
-        '음성 메시지로 하지 마세요. 밤 열 시, 잠옷 입고 통화로요.',
-      ],
-    },
-    {
-      any: [
-        'Not while the water’s running. At ten, over the last piece of cake.',
-        '물을 틀어 놓고 하지 마세요. 밤 열 시, 마지막 케이크 한 조각을 나눠 먹으면서요.',
-      ],
-      friends: [
-        'Not between two errands. At ten, on a call, feet up.',
-        '볼일 사이에 급하게 하지 마세요. 밤 열 시, 발 올리고 통화로요.',
-      ],
-    },
-    {
-      any: [
-        'Not by email. At ten, on the couch, under one blanket.',
-        '메일로 하지 마세요. 밤 열 시, 소파에서 담요 하나를 같이 덮고요.',
-      ],
-      friends: [
-        'Not by email. At ten, on a call, once the day is over.',
-        '메일로 하지 마세요. 밤 열 시, 하루가 끝나고 통화로요.',
-      ],
-    },
-  ],
 }

@@ -1,7 +1,7 @@
 /** The two pictures of a pair, and the name they make above the headline. */
 import { PICTURE_NAME } from '../facts/letters'
 import { bi, fill } from '../text/fill'
-import { PAIR_NAME, PAIR_ODDS, PICTURES_FROM, TWIN_NAME } from '../text/pictures'
+import { PAIR_NAME, PICTURES_FROM, TWIN_NAME } from '../text/pictures'
 import type { Bi, CouplePersonView, PairName, Who } from '../types'
 import { hold, type Couple } from './couple'
 
@@ -20,12 +20,9 @@ export function viewOf(couple: Couple, who: Who): CouplePersonView {
 
 export function writePairName(couple: Couple): PairName {
   const [a, b] = couple.people.map(({ picture }) => picture)
-  return a === b
-    ? { text: bi(TWIN_NAME[a]), odds: { oneIn: 100, how: 'exact', text: bi(PAIR_ODDS.same) } }
-    : {
-        text: fill(PAIR_NAME, { A: PICTURE_NAME[a], B: PICTURE_NAME[b] }),
-        odds: { oneIn: 50, how: 'exact', text: bi(PAIR_ODDS.different) },
-      }
+  return {
+    text: a === b ? bi(TWIN_NAME[a]) : fill(PAIR_NAME, { A: PICTURE_NAME[a], B: PICTURE_NAME[b] }),
+  }
 }
 
 /** For the fold "Where this comes from". Without two names nobody could tell whose picture is whose. */

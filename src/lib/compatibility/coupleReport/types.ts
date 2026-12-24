@@ -20,7 +20,7 @@
  */
 
 /** Grows when a report has other parts than before. A stored report of an older version still opens. */
-export const COUPLE_REPORT_VERSION = 2 as const
+export const COUPLE_REPORT_VERSION = 3 as const
 
 /** One visible string in both languages. */
 export interface Bi {
@@ -177,8 +177,9 @@ export interface CoupleReport {
   /** First screen: the sentence people quote. At most 15 English words, both people in it. */
   lead: Line
   /**
-   * Only for a crush, right under the reason, always: "This can't tell you if Maya likes you. It
-   * can tell you how to ask."
+   * Right under the reason. For two people the answer in one breath: "The pull goes both ways, and
+   * you make up fast. Talking takes work." For a crush, always: "This can't tell you if Maya likes
+   * you. It can tell you how to ask."
    */
   underLead: Bi | null
   /** First screen, above the sentence: "The Mountain and the Flower". Never better or worse. */
@@ -202,8 +203,12 @@ export interface CoupleReport {
   argument: Argument | null
   /** Only for a crush: one sentence to leave for later, and how the other person would read it. */
   misread: { title: Bi; line: Line } | null
-  /** gives[0]: what people[0] gives. gives[1]: what people[1] gives. Null for a crush. */
-  gives: [Line, Line] | null
+  /**
+   * "Where it can hurt": how each of the two is when something hurts, and one sentence to say then.
+   * hurt.cards[0] is about people[0]. Null for a crush, without two sure Mars signs, and in a report
+   * that was stored before version 3 (there it is missing).
+   */
+  hurt: { title: Bi; cards: [HurtCard, HurtCard]; why: Why } | null
   /**
    * One text message each. For a crush only the message the visitor can send. Null for dating and
    * married: there the text stands on the card of the person it goes to, see `pulls`.
@@ -228,8 +233,6 @@ export interface CoupleReport {
 export interface PairName {
   /** "The Mountain and the Flower" */
   text: Bi
-  /** Exact: two different pictures 1 in 50, the same picture twice 1 in 100. */
-  odds: Odds
 }
 
 /**
@@ -253,7 +256,8 @@ export interface InShortLine {
   /** "Easy: talking" */
   title: Bi
   text: Bi
-  why: Why
+  /** Null when the headline has just given the same reason. */
+  why: Why | null
 }
 
 /** What one person likes. Never what the other one does, feels or looks like. */
@@ -281,34 +285,27 @@ export interface Pull {
  */
 export type WeekTopic = 'decides' | 'texting' | 'clocks' | 'start' | 'money' | 'family'
 
-export interface WeekRow extends Line {
+export interface WeekRow extends Omit<Line, 'why'> {
   topic: WeekTopic
   /** Two or three words: "Your phones" */
   title: Bi
+  /** Null when "in short" has just given the same reason. */
+  why: Why | null
 }
 
+/** One small argument from the first word to the last. Every line answers the one before it. */
 export interface Argument {
-  /** Dating: "When you two argue". Married: "The argument you keep having". */
+  /** "When you two argue" */
   title: Bi
   /**
-   * The small thing that sets it off. Its reason covers the whole part (what sets it off, what is
-   * said and heard, what ends it), because all of it is read from the two Mars signs by our rule.
+   * The small thing that sets it off. Its reason covers the whole part, because all of it is read
+   * from the two Mars signs by our rule.
    */
   starts: Line
-  /** One entry per speaker, people[0] first. */
+  /** In the order in which it is said: whoever it sets off, then the other one. */
   turns: [ArgumentTurn, ArgumentTurn]
-  /**
-   * One entry per listener, people[0] first: the sentence that ends it for that person. It answers
-   * what set it off for that same person.
-   */
-  ends: [ArgumentEnd, ArgumentEnd]
-  /**
-   * "How you can tell something is wrong": what the phone looks like when something is wrong, one line per person whose
-   * Mercury sign is sure. Picks up the phone row of the week. Null when neither is sure.
-   */
-  tells: { title: Bi; lines: Bi[]; why: Why } | null
-  /** When to talk instead, from the hours of the two day animals. */
-  bestTime: Line
+  /** What the one who answered can say instead. */
+  end: ArgumentEnd
 }
 
 export interface ArgumentTurn {
@@ -320,8 +317,17 @@ export interface ArgumentTurn {
 }
 
 export interface ArgumentEnd {
-  listener: Who
-  /** The sentence to say to the listener, without quotation marks. */
+  speaker: Who
+  /** Without quotation marks. */
+  say: Bi
+}
+
+/** How one person is when something hurts. Never that the other one hurts them. */
+export interface HurtCard {
+  who: Who
+  /** The scene, and what it looks like on the phone when the sign of Mercury is sure. */
+  text: Bi
+  /** What this person can say then, without quotation marks. */
   say: Bi
 }
 
@@ -453,13 +459,10 @@ export interface LeftOut {
 export interface Basis {
   /** Two or three sentences: what was read and how. */
   method: Bi
-  /**
-   * Where the name above the headline comes from. The page prints `pairName.odds` after it. Missing
-   * in a report that was stored before version 2.
-   */
+  /** Where the name above the headline comes from. Missing in a report stored before version 2. */
   pictures?: Bi
   leftOut: LeftOut[]
-  /** The rules in this report that are ours and not in any old book. */
+  /** What in this report is ours and in no old book, in a sentence or two. */
   ourRules: Bi[]
   /**
    * Set when the birth day changes near the given or unknown time. It hints at a birth time, so it

@@ -3,6 +3,8 @@ The Sun and the Tree
 # Ruth and Omar could carry a couch up four floors and still be friends.
 (Why: Mars, the planet of drive and temper. Ruth’s lines up with Omar’s, almost to the exact degree. About 1 in 40 pairs of birthdays.)
 
+Making up is easy. Talking is the hard part.
+
 [ Send this to Omar ]
 
 ## You two, in short
@@ -19,43 +21,34 @@ Who decides. Ruth, usually before dessert. By the time the idea is out, Omar has
 (Why: in saju, Korean birthday reading, Omar’s birth day is wood and Ruth’s is fire. Wood feeds fire. So when Ruth has an idea, Omar is in.)
 
 Your phones. Omar sends nine messages and a video before Ruth has answered one. Ruth remembers what Omar wrote in March, word for word.
-(Why: Omar’s Mercury is in Gemini, which loves to talk. Ruth’s is in Scorpio, which wants the whole truth.)
+(Why: Omar’s Mercury is in Gemini, which always has three things to say. Ruth’s is in Scorpio, which weighs every word.)
 
 Your evenings. After dinner you two are just getting started. The rest of the table is yawning.
 (Why: you were both born on a Dog day, and 7 to 9 pm is the Dog’s time.)
 
 Who goes first. Two fingers on one doorbell. Neither of you likes to wait.
-(Why: Mars is in a quick sign for both of you. In saju both birth days are big ones, the Sun and the Tree.)
+(Why: Mars is in a quick sign for both of you. In saju both birth days are outgoing ones, the Sun and the Tree.)
+
+## Where it can hurt
+
+Ruth argues every point, and the one that hurt comes last, at the door. If Ruth has been quiet all day, write first.
+“Wait, I left out the real one.”
+
+Omar gives five good reasons. That it hurt isn’t one of them. Nine messages is Omar in a good mood. One with a period at the end isn’t.
+“Forget the reasons. It hurt.”
+
+(Why: Mars is how somebody gets mad, Mercury is how they say it.)
 
 ## How you two argue
 
-It starts when Omar tells Ruth, “You always say that.” Or when Omar tells a story and Ruth looks at a phone.
-(Why: Ruth’s Mars is in Aquarius, which does things its own way. Omar’s is in Gemini again, the talker.)
+It starts when Omar shows Ruth how to do it.
+(Why: Ruth’s Mars is in Aquarius, which does things its own way. Omar’s is in Gemini, which wants to be listened to.)
 
-Ruth says, “Actually, that’s wrong.” Omar hears, “Try again, with facts.”
+Ruth says, “I have my own way.” Omar hears, “Your way is wrong.”
 
-Omar says, “That’s not what I said.” Ruth hears, “One of us has a bad memory.”
+Omar says, “Wait, what is this about?” Ruth hears, “I wasn’t listening.”
 
-What ends it
-Omar can say: “Not always. This one was new.”
-Ruth can say: “I wasn’t listening. Say it again, I am now.”
-
-When to talk
-Not in the group chat. Around eight, in the car.
-(Why: it’s one of the hours you both like best.)
-
-How you can tell something is wrong
-If Ruth has been quiet all day, write first.
-Nine messages is Omar in a good mood. One with a period at the end isn’t.
-(Why: Mercury again, as with your phones.)
-
-## What you give each other
-
-Omar says, “It’s nothing.” Ruth says what it is.
-(Why: Ruth’s Mercury lines up with Omar’s Moon, which stands for mood, almost to the exact degree.)
-
-A plain Tuesday with Omar turns into the story Ruth tells all year.
-(Why: Omar’s Jupiter, the planet that lifts things, lines up with Ruth’s Venus, the planet of what we like.)
+What ends it. Omar can say: “You do it your way. I’ll hold the flashlight.”
 
 ## One text to send
 
@@ -65,22 +58,17 @@ Omar → Ruth: “Nobody knows. Nobody will.” Ruth gets a different line. Ask 
 
 ## Dates for the two of you
 
-New Year’s Eve, December 31 (Fine for both). Call the friend who lives three hours ahead. Celebrate twice.
-(Why: it’s a Rabbit day. Rabbit and Dog are old partners, and you were both born on a Dog day.)
+New Year’s Day, January 1 (Take it easy, both of you). Go, but don’t be the last to leave.
+(Why: it’s a Dragon day, the opposite of the Dog day you were both born on.)
 
 Sunday, January 24 (Good for both). One of you books it. The other one gets to be surprised.
-(Why: it’s a Water day. Water feeds wood, and Omar was born on a Wood day.)
+(Why: it’s a Rabbit day. Rabbit and Dog are old partners, and Ruth was born on a Dog day. It’s also a Water day, which helps Omar’s Wood day.)
 
-Friday, February 5 (Good for both). Try the place with the long line. Take turns holding the spot.
-(Why: it’s a Wood day. Wood feeds fire, and Ruth was born on a Fire day. And Omar was born on a Wood day like this one.)
+Thursday, February 4 (Good for both). Write one postcard together, to somebody who won’t expect it.
+(Why: it’s a Wood day. Wood feeds fire, and Ruth was born on a Fire day. It’s also a Tiger day, on the team of Omar’s Horse year.)
 
-Wednesday, February 17 (Good for both). Write one postcard together, to somebody who won’t expect it.
-(Why: it’s a Fire day, and Ruth was born on one.)
-
-Your month
-March 5 to April 3, 2027. Your easiest month of 2027. Have the big dinner.
-April 4 to May 4, 2027. Your hardest month of 2027. Don’t book the big trip in it.
-(Why: months have animals, too. The Rabbit month is hard on neither of you. The Dragon doesn’t get along with the Dog day you were both born on.)
+Tuesday, February 16 (Good for both). Teach each other one game from when you were ten.
+(Why: it’s a Fire day, and Fire counts in Ruth’s favor. It’s also a Tiger day, which is fine with Omar’s Dog day.)
 
 ## The picture
 
@@ -89,33 +77,29 @@ The Sun and the Tree
 Ruth and Omar could carry a couch up four floors and still be friends.
 Ruth’s Mars lines up with Omar’s Mars.
 
-Actually, that’s wrong. / Try again, with facts.
+I have my own way. / Your way is wrong.
 
 ## Messages and the link
 
 button: Send this to Omar
 message: This has never met us and says you send nine messages and a video before I answer one. True?
 messageWithTicks: I ticked {n} of {m}. This has never met us and says you send nine messages and a video before I answer one. True?
-reply: I read ours. {n} of {m} are true.
+reply: I say {n} of {m}. What do you say?
 linkTop: Ruth made this from your two birthdays.
 linkTitle: Ruth & Omar: The Sun and the Tree
 linkText: Ruth and Omar could carry a couch up four floors and still be friends. Read all of it, no sign-up.
-Anyone with the link sees first names and this text. Delete it any time, or it’s gone after 90 days. It shows signs, not birthdays, though somebody who knows astrology could work those out.
+Anyone with the link sees first names and this text, for 90 days. Delete it any time.
 
 Question for the counselor
-When I say, “Actually, that’s wrong,” Omar hears, “Try again, with facts.” How do we get past that?
+When I say, “I have my own way,” Omar hears, “Your way is wrong.” How do we get past that?
 
 ## Where this comes from
 
 Two old ways of reading a birthday. Korean saju turns the birth date and hour into eight letters. Western astrology looks at where the planets stood. We compare yours letter by letter and planet by planet.
 
-The name above the headline comes from saju, too: every birth day has a picture. Ruth’s is the Sun, Omar’s is the Tree. There are ten, so 1 in 50 pairs of birthdays gets these two.
+The name above the headline comes from saju, too: every birth day has one of ten pictures. Ruth’s is the Sun, Omar’s is the Tree.
 
-- The signs, the animals and what they stand for are old. The little scenes and the hours are our own.
-- Hours: the two that belong to the animal of your birth day, and the middle between them for a talk.
-- Who goes first: Mars in a quick sign (fire or air), and a big picture (tree, sun, mountain, steel or river).
-- Days: the marks are those of our own calendar for each of you. Good days are good or fine for both.
-- Months: for both of you we add up what the letters of a month help and what they press on.
-- Numbers: how rare that one thing is, counted on pairs of made-up birthdays. Rare doesn’t mean better.
+- The signs, the animals and what they stand for are old. The little scenes, the hours, who goes first and how we add up days and months are our own.
+- A number like “1 in 45” says how rare that one thing is, counted on pairs of made-up birthdays. Rare doesn’t mean better.
 
 This report describes what two old traditions read in a chart. It doesn’t promise that anything will happen, and it is not medical, legal or financial advice.

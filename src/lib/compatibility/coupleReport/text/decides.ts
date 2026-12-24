@@ -239,10 +239,13 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
       '{B} says it out loud on Friday. It was {A}’s idea on Monday.',
       '금요일에 말로 꺼낸 건 {B}이에요. 생각은 월요일에 {A}이 했고요.',
     ],
-    so: ['So {A} thinks it and {B} says it.', '그래서 {A}이 생각하고 {B}이 말로 꺼내요.'],
+    so: [
+      'So {A} has the idea and {B} gets it going.',
+      '그래서 생각은 {A}이 하고 시작은 {B}이 해요.',
+    ],
     row: [
-      '{B} says it out loud. It was {A}’s idea two weeks ago.',
-      '말로 꺼낸 건 {B}이에요. 생각은 두 주 전에 {A}이 했고요.',
+      '{B} puts it on the calendar. It was {A}’s idea two weeks ago.',
+      '달력에 적는 건 {B}이에요. 생각은 두 주 전에 {A}이 했고요.',
     ],
   },
   'rain+flower': {

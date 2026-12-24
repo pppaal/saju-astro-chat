@@ -79,25 +79,14 @@ export function writeDayNote(couple: Couple): Bi | undefined {
   return notes.length ? joined(...notes) : undefined
 }
 
-type Written = Pick<CoupleReport, 'lead' | 'alsoRare' | 'week' | 'pairName'>
+type Written = Pick<CoupleReport, 'lead' | 'alsoRare'>
 
-/** Only the rules this very report uses. Days and months come with the second request. */
-function writeRules(couple: Couple, { lead, alsoRare, week, pairName }: Written): Bi[] {
-  const topics = new Set(week.map(({ topic }) => topic))
-  const odds = [lead, ...alsoRare].map(({ why }) => why.odds).concat(pairName.odds)
-  const counted = odds.some((number) => number?.how === 'counted')
-  const crush = couple.form === 'crush'
+function writeRules(couple: Couple, { lead, alsoRare }: Written): Bi[] {
+  const counted = [lead, ...alsoRare].some(({ why }) => why.odds)
   return [
-    OUR_RULES.scenes,
-    topics.has('clocks') && OUR_RULES.hours,
-    topics.has('start') && OUR_RULES.start,
-    topics.has('money') && OUR_RULES.money,
-    OUR_RULES.days,
-    !crush && OUR_RULES.months,
-    counted ? OUR_RULES.numbers : OUR_RULES.numbersExact,
+    bi(OUR_RULES[couple.form === 'crush' ? 'crush' : 'two']),
+    ...(counted ? [bi(OUR_RULES.numbers)] : []),
   ]
-    .filter((row) => row !== false)
-    .map(bi)
 }
 
 export function writeBasis(couple: Couple, written: Written): Basis {

@@ -417,10 +417,10 @@ export const PICTURE_DAY: Readonly<Record<DayPicture, Row>> = {
 /* --------------------------------------------------------- a normal week -- */
 
 /**
- * What a sign is like, after "is in Virgo, which ...". One description per sign, whichever planet
- * stands there, so that no sign is stubborn in one place and calm in another. It fits every row of
- * that sign in text/phones.ts, every beginning in text/argue.ts and every line in text/pull.ts. The
- * Korean stands before the name of the sign.
+ * What a sign is like, after "is in Virgo, which ...", for Venus: it fits every line of that sign in
+ * text/pull.ts. Mercury and Mars have their own tables below. Each says the same thing in the words
+ * of its part, so that no sign is stubborn in one place and calm in another. The Korean stands before
+ * the name of the sign.
  */
 export const SIGN_GLOSS: Readonly<Record<Sign, Row>> = {
   Aries: ['hates to wait', '기다리기 싫어하는'],
@@ -437,23 +437,37 @@ export const SIGN_GLOSS: Readonly<Record<Sign, Row>> = {
   Pisces: ['goes by feeling', '느낌을 따라가는'],
 }
 
-/** The same in two words, for when the same person had the same sign a few lines before. */
-export const SIGN_AGAIN: Readonly<Record<Sign, Row>> = {
-  Aries: [' again, the one in a hurry', '이번에도 성격 급한'],
-  Taurus: [' again, the cozy one', '이번에도 느긋한'],
-  Gemini: [' again, the talker', '이번에도 말 많은'],
-  Cancer: [' again, the tender one', '이번에도 마음 여린'],
-  Leo: [' again, the one on stage', '이번에도 무대 체질인'],
-  Virgo: [' again, the careful one', '이번에도 꼼꼼한'],
-  Libra: [' again, the fair one', '이번에도 공평한'],
-  Scorpio: [' again, the one who digs', '이번에도 파고드는'],
-  Sagittarius: [' again, the free one', '이번에도 자유로운'],
-  Capricorn: [' again, the reliable one', '이번에도 약속 지키는'],
-  Aquarius: [' again, the different one', '이번에도 남다른'],
-  Pisces: [' again, the dreamy one', '이번에도 느낌대로 하는'],
+/** The same for messages. It fits every line about a phone in text/phones.ts. */
+export const MERCURY_GLOSS: Readonly<Record<Sign, Row>> = {
+  Aries: ['gets straight to the point', '바로 본론으로 들어가는'],
+  Taurus: ['takes its time to answer', '답이 느긋한'],
+  Gemini: ['always has three things to say', '할 말이 늘 세 개쯤 있는'],
+  Cancer: ['takes every message to heart', '메시지 하나도 마음에 담는'],
+  Leo: ['tells it with a show', '뭐든 재밌게 들려주는'],
+  Virgo: ['gets the details right', '작은 것까지 챙기는'],
+  Libra: ['thinks of the other side, too', '상대 생각까지 하는'],
+  Scorpio: ['weighs every word', '한 마디도 그냥 안 넘기는'],
+  Sagittarius: ['is always on the go', '늘 어딘가 가는 중인'],
+  Capricorn: ['keeps it short and gets it done', '짧게 말하고 바로 해 놓는'],
+  Aquarius: ['never gives the expected answer', '뻔한 답은 안 하는'],
+  Pisces: ['goes by feeling', '느낌을 따라가는'],
 }
-/** And the third time: "is in Leo, too". */
-export const SIGN_ONCE_MORE: Row = [', too', '여기서도']
+
+/** And for an argument. It fits every scene and every reply in text/argue.ts. */
+export const MARS_GLOSS: Readonly<Record<Sign, Row>> = {
+  Aries: ['hates to wait', '기다리는 걸 싫어하는'],
+  Taurus: ['hates to be rushed', '재촉을 싫어하는'],
+  Gemini: ['wants to be listened to', '말을 들어 주길 바라는'],
+  Cancer: ['takes small things to heart', '작은 일도 마음에 담는'],
+  Leo: ['wants to be noticed', '알아봐 주길 바라는'],
+  Virgo: ['wants it done right', '제대로 해야 마음이 편한'],
+  Libra: ['wants it to be fair', '공평해야 하는'],
+  Scorpio: ['wants the whole truth', '끝까지 알고 싶어 하는'],
+  Sagittarius: ['hates being told what to do', '이래라저래라를 싫어하는'],
+  Capricorn: ['takes a plan seriously', '정한 건 지켜야 하는'],
+  Aquarius: ['does things its own way', '자기 방식대로 하는'],
+  Pisces: ['doesn’t say when it hurts', '서운해도 말을 안 하는'],
+}
 
 /**
  * {g} and {h}: what the sign of the first and of the second one is like, from write/signs.ts. For
@@ -473,7 +487,6 @@ export const WHY_PHONES = {
     'Why: Mercury, the planet of messages, is in {S} for both of you, the sign that {g}.',
     '근거: 연락의 별 수성이 두 분 다 {g} {S}에 있어요.',
   ],
-  again: ['Why: Mercury again, as with your phones.', '근거: 연락할 때처럼 여기도 수성이에요.'],
 } as const satisfies Record<string, Row>
 
 export const WHY_HOURS = {
@@ -485,34 +498,7 @@ export const WHY_HOURS = {
     'Why: you were both born on {x} day, and {H} is the {X}’s time.',
     '근거: 두 분 다 {X}의 날에 태어났고, {H}가 {X}의 시간이에요.',
   ],
-  between: [
-    'Why: it’s halfway between {A}’s best hours and {B}’s.',
-    '근거: {A}의 좋은 시간과 {B}의 좋은 시간 사이예요.',
-  ],
-  inside: [
-    'Why: it’s one of the hours you both like best.',
-    '근거: 두 분 다 제일 좋은 시간이에요.',
-  ],
-  near: [
-    'Why: it’s as close to your best hours as a normal day allows.',
-    '근거: 두 분의 좋은 시간에 제일 가까운 낮 시간이에요.',
-  ],
-  /** Halfway is before eight in the morning, or after the last hour somebody asks for a talk. */
-  earlier: [
-    'Why: halfway between {A}’s best hours and {B}’s is even earlier. This is the nearest.',
-    '근거: {A}의 좋은 시간과 {B}의 좋은 시간 사이는 이보다 더 일러요. 거기에 제일 가까운 시간이에요.',
-  ],
-  later: [
-    'Why: halfway between {A}’s best hours and {B}’s is even later. This is the nearest.',
-    '근거: {A}의 좋은 시간과 {B}의 좋은 시간 사이는 이보다 더 늦어요. 거기에 제일 가까운 시간이에요.',
-  ],
 } as const satisfies Record<string, Row>
-
-/** In place of the sentence about Mars when "in short" has just given it as a reason. */
-export const MARS_AGAIN: Row = [
-  'Mars again, as at the top.',
-  '맨 위에서 본 화성이 여기서도 이유예요.',
-]
 
 /**
  * Who goes first: the reason names what decided it. {G} goes, {W} waits, {S} goes sometimes. {L} is
@@ -520,34 +506,34 @@ export const MARS_AGAIN: Row = [
  */
 export const WHY_START = {
   goBoth: [
-    'Why: Mars is in a quick sign for both of you. In saju both birth days are big ones, {L}.',
-    '근거: 화성이 두 분 다 빠른 별자리에 있어요. 사주로 봐도 둘 다 큰 날에 태어났어요({L}).',
+    'Why: Mars is in a quick sign for both of you. In saju both birth days are outgoing ones, {L}.',
+    '근거: 화성이 두 분 다 빠른 별자리에 있어요. 사주로 봐도 둘 다 나서는 날에 태어났어요({L}).',
   ],
   waitBoth: [
-    'Why: Mars is in a slow sign for both of you. In saju both birth days are small ones, {L}.',
-    '근거: 화성이 두 분 다 느린 별자리에 있어요. 사주로 봐도 둘 다 작은 날에 태어났어요({L}).',
+    'Why: Mars is in a slow sign for both of you. In saju both birth days are quiet ones, {L}.',
+    '근거: 화성이 두 분 다 느린 별자리에 있어요. 사주로 봐도 둘 다 조용한 날에 태어났어요({L}).',
   ],
   goWait: [
-    'Why: Mars is in a quick sign for {G} and in a slow one for {W}. In saju {G}’s birth day is big, {W}’s small.',
-    '근거: 화성이 {G}은 빠른 별자리, {W}은 느린 별자리에 있어요. 사주에서 태어난 날도 {G}은 크고 {W}은 작아요.',
+    'Why: Mars is in a quick sign for {G} and in a slow one for {W}. In saju {G}’s birth day is outgoing, {W}’s quiet.',
+    '근거: 화성이 {G}은 빠른 별자리, {W}은 느린 별자리에 있어요. 사주로 봐도 {G}은 나서는 날, {W}은 조용한 날에 태어났어요.',
   ],
-  /** {S} has the quick sign, but a small day. */
+  /** {S} has the quick sign, but a quiet day. */
   goSometimesQuick: [
-    'Why: Mars is in a quick sign for both of you. But in saju {G}’s birth day is big, {S}’s small.',
-    '근거: 화성은 두 분 다 빠른 별자리에 있어요. 그런데 사주에서 태어난 날이 {G}은 크고 {S}은 작아요.',
+    'Why: Mars is in a quick sign for both of you. But in saju {G}’s birth day is outgoing, {S}’s quiet.',
+    '근거: 화성은 두 분 다 빠른 별자리에 있어요. 그런데 사주로 보면 {G}은 나서는 날, {S}은 조용한 날에 태어났어요.',
   ],
-  /** {S} has a big day, but a slow sign. */
+  /** {S} has an outgoing day, but a slow sign. */
   goSometimesBig: [
-    'Why: in saju both birth days are big ones. But Mars is in a quick sign for {G} and in a slow one for {S}.',
-    '근거: 사주에서 태어난 날은 둘 다 커요. 그런데 화성이 {G}은 빠른 별자리, {S}은 느린 별자리에 있어요.',
+    'Why: in saju both birth days are outgoing ones. But Mars is in a quick sign for {G} and in a slow one for {S}.',
+    '근거: 사주로 보면 둘 다 나서는 날에 태어났어요. 그런데 화성이 {G}은 빠른 별자리, {S}은 느린 별자리에 있어요.',
   ],
   waitSometimesQuick: [
     'Why: Mars is in a quick sign for {S} and in a slow one for {W}.',
     '근거: 화성이 {S}은 빠른 별자리, {W}은 느린 별자리에 있어요.',
   ],
   waitSometimesBig: [
-    'Why: in saju {S}’s birth day is a big one, {P}. {W}’s is a small one, {Q}.',
-    '근거: 사주에서 {S}의 태어난 날은 큰 날, {P|이에요}. {W}은 작은 날, {Q|이에요}.',
+    'Why: in saju {S}’s birth day, {P}, is an outgoing one. {W}’s, {Q}, is a quiet one.',
+    '근거: 사주에서 {S}은 나서는 날({P}), {W}은 조용한 날({Q})에 태어났어요.',
   ],
 } as const satisfies Record<string, Row>
 
@@ -663,41 +649,6 @@ export const WHY_ARGUMENT = {
   ],
 } as const satisfies Record<string, Row>
 
-/* -------------------------------------------------- what each one gives -- */
-
-export const WHY_GIVES = {
-  lackSky: [
-    'Why: Sun, Moon, Mercury, Venus and Mars: {A} has {C} of these five in {E} signs, {g}. {B} has none.',
-    '근거: 태양, 달, 수성, 금성, 화성 가운데 {A}은 {C}개가 {g} {E}의 별자리에 있어요. {B}은 하나도 없고요.',
-  ],
-  lackSaju: [
-    'Why: in saju, {E} is the element that {g}. {A} has {C} letters of it, {B} has none.',
-    '근거: 사주에서 {E|은} {g} 글자예요. {A}에게는 {C}개 있고, {B}에게는 하나도 없어요.',
-  ],
-  helper: [
-    'Why: saju names two animals that help {B} most. One is the {X}, and {A} was born on its day.',
-    '근거: 사주에는 {B}을 가장 잘 돕는 동물이 둘 있어요. 그중 하나가 {X|이고}, {A}이 그날 태어났어요.',
-  ],
-  seat: [
-    'Why: in saju half of your birth day stands for the person closest to you. {B}’s half holds {P}, and {A} is {Q}.',
-    '근거: 사주에서 태어난 날의 절반은 가장 가까운 사람의 자리예요. {B}의 그 자리에는 {P|이} 있고, {A}이 바로 {P|이에요}.',
-  ],
-  /** The giver has no name, so the sentences call that person "the Rain" already. */
-  seatUnnamed: [
-    'Why: in saju half of your birth day stands for the person closest to you. {B}’s half holds {P}, and that’s {A}.',
-    '근거: 사주에서 태어난 날의 절반은 가장 가까운 사람의 자리예요. {B}의 그 자리에는 {P|이} 있어요. 바로 {A}이에요.',
-  ],
-  helpful: [
-    'Why: in saju {B}’s chart needs {E} most, and {A} was born on {e} day.',
-    '근거: 사주에서 {B}에게는 {E|이} 가장 필요한데, {A}이 바로 {E}의 날에 태어났어요.',
-  ],
-  day: [
-    'Why: in saju {A} was born on the day of {P} and {X}, {k}.',
-    '근거: 사주에서 {A}의 태어난 날은 {P|과} {X}의 날, {k}이에요.',
-  ],
-  sameDay: ['Why: the same day in saju, for both of you.', '근거: 사주에서 두 분은 같은 날이에요.'],
-} as const satisfies Record<string, Row>
-
 /* ------------------------------------------------------------ one text each -- */
 
 export const WHY_NOTES = {
@@ -741,15 +692,15 @@ export const HOW = {
     '옛날 시간으로는 동물마다 자기 시간이 두 시간씩 있어요. 저희는 띠가 아니라 태어난 날의 동물로 봐요.',
   ],
   start: [
-    'Mars is in {S} for {A} and in {T} for {B}. Quick signs are fire and air. Big days are the Tree, the Sun, the Mountain, the Steel and the River.',
-    '화성은 {A}은 {S}, {B}은 {T}에 있어요. 빠른 별자리는 불과 공기예요. 큰 날은 큰 나무, 해, 산, 쇠, 강이에요.',
+    'Mars is in {S} for {A} and in {T} for {B}. Quick signs are fire and air. Outgoing birth days are the Tree, the Sun, the Mountain, the Steel and the River.',
+    '화성은 {A}은 {S}, {B}은 {T}에 있어요. 빠른 별자리는 불과 공기예요. 나서는 날은 큰 나무, 해, 산, 쇠, 강이에요.',
   ],
   warm: [
     'The six: Sun and Moon, Venus and Mars, Moon and Venus, Sun and Venus, Venus and Venus, Moon and Moon.',
     '여섯 가지는 태양과 달, 금성과 화성, 달과 금성, 태양과 금성, 금성과 금성, 달과 달이에요.',
   ],
   months: [
-    'In saju every month has two letters. We add up what they help and what they are hard on in your two charts.',
-    '사주에서는 달마다 글자가 두 개 있어요. 두 분의 사주에서 그 글자가 돕는 것과 힘들게 하는 것을 더해요.',
+    'A month gets points for what it has in common with your two birthdays and loses some for what goes against them. The hardest month has the fewest points. The easiest has the most, among those that are hard on neither of you.',
+    '두 분 생일과 잘 맞는 게 있는 달은 점수를 얻고, 부딪히는 게 있는 달은 점수를 잃어요. 점수가 제일 낮은 달이 힘든 달이에요. 편한 달은 두 분 누구에게도 힘들지 않은 달 가운데 점수가 제일 높은 달이에요.',
   ],
 } as const satisfies Record<string, Row>

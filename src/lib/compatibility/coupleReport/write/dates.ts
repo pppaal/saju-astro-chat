@@ -9,7 +9,6 @@ import type { CoupleReportOptions, IsoDate, SharedDates } from '../types'
 import { writeDaysToAsk } from './askDays'
 import type { Couple } from './couple'
 import { Proposed, specialDay, writeDayList } from './dayList'
-import { writeGives } from './gives'
 import { writeOpening } from './lead'
 import { writeMonths } from './months'
 import { writeTogether } from './together'
@@ -84,7 +83,7 @@ export function writeDates(couple: Couple, marked: MarkedDays): SharedDates {
   }
 
   const opening = writeOpening(couple)
-  const { pickUps } = writeWeek(couple, opening, writeGives(couple, opening))
+  const { pickUps } = writeWeek(couple, opening)
   const proposed = new Proposed()
   const { days, good } = writeDayList(couple, marked, pickUps, proposed)
   const together = writeTogether(couple, today)

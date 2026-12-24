@@ -8,8 +8,9 @@ import { collectSajuFacts } from '@/lib/destiny/sajuFacts'
 import { BRANCH_EL, BRANCH_MAIN_STEM, STEM_EL } from '../../sajuSynastryData'
 import { parseHourMinute } from '@/lib/saju/timeParse'
 import { defaultLatitudeFor, defaultLongitudeFor } from '@/lib/saju/timezone'
+import type { YongsinResult } from '@/lib/saju/yongsin'
 import type { CouplePersonInput, DayPicture } from '../types'
-import { ANIMAL_OF_BRANCH, PICTURE_OF_STEM, type Animal, type SajuElement } from './letters'
+import { ANIMAL_OF_BRANCH, PICTURE_OF_STEM, rubs, type Animal, type SajuElement } from './letters'
 import { readSky, type Sky } from './sky'
 
 export interface Pillar {
@@ -42,6 +43,9 @@ export interface PersonFacts {
   elements: Record<SajuElement, number>
   /** The element that helps this chart most. Null without a birth time. */
   helpful: SajuElement | null
+  /** What our calendar counts for and against this person. Both empty without a birth time. */
+  helps: readonly SajuElement[]
+  presses: readonly SajuElement[]
   sky: Sky
 }
 
@@ -85,6 +89,10 @@ export function readPerson(
     { time: timeKnown, place: placeKnown }
   )
 
+  const { primaryYongsin, secondaryYongsin, kibsin, gusin } =
+    (timeKnown && saju.yongsin) || ({} as Partial<YongsinResult>)
+  const elementsOf = (...found: Array<string | undefined>) => found.filter(Boolean) as SajuElement[]
+
   return {
     birthDate: input.birthDate,
     birthTime,
@@ -103,7 +111,9 @@ export function readPerson(
     animal: ANIMAL_OF_BRANCH[day.branch],
     yearAnimal: ANIMAL_OF_BRANCH[year.branch],
     elements,
-    helpful: timeKnown ? ((saju.yongsin?.primaryYongsin as SajuElement | undefined) ?? null) : null,
+    helpful: elementsOf(primaryYongsin)[0] ?? null,
+    helps: elementsOf(primaryYongsin, secondaryYongsin),
+    presses: elementsOf(kibsin, gusin),
     sky,
   }
 }
@@ -114,3 +124,7 @@ export const seatLetter = ({ day }: Pick<PersonFacts, 'day'>) => BRANCH_MAIN_STE
 /** The animal of the year changes in early February, so without a time those days are unsure. */
 export const yearIsSure = ({ birthDate, timeKnown }: PersonFacts) =>
   timeKnown || !/-02-0[345]$/.test(birthDate)
+
+/** An animal against the animal of the birth day and the one of the birth year. */
+export const rubsBirthday = ({ day, year }: PersonFacts, branch: string) =>
+  rubs(branch, day.branch) || rubs(branch, year.branch)

@@ -551,8 +551,8 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
 /** Lines that pick up something the report said about this very pair. At most one per report. */
 export const PICKED_UP = {
   dinner: [
-    'That one dinner {N} left out of the budget.',
-    '{N}이 예산에서 빼 둔 바로 그 저녁 한 끼예요.',
+    'Go to that one dinner {N} never budgets for.',
+    '{N}이 예산에 절대 안 넣는 그 저녁을 먹으러 가세요.',
   ],
   cheaper: [
     'Buy the thing you keep putting off. {N} knows somebody.',
@@ -1153,7 +1153,7 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
 export const SPECIAL_LABEL: Row = ['{M}, {D}', '{D}, {M}']
 
 export const DATES_TITLE = {
-  months: ['Your month', '두 분의 달'],
+  months: ['Your year', '두 분의 한 해'],
   ask: ['Days to ask', '물어보기 좋은 날'],
 } as const satisfies Record<string, Row>
 
@@ -1162,12 +1162,24 @@ export const NO_GOOD_DAY: Row = [
   '앞으로 8주 안에는 두 분 모두에게 좋은 날로 나온 날이 없어요.',
 ]
 
-/** The light stretch. First half by the kind of days, second half by the animal of one of the two. */
+/** On a holiday that the calendar of one of the two marks "take it easy". */
+export const HOLIDAY_EASY: readonly ToDo[] = [
+  { any: ['Go, but don’t be the last to leave.', '가되, 맨 마지막까지 남지는 마세요.'] },
+  { any: ['One plan, not three.', '약속은 셋 말고 하나만 잡으세요.'] },
+  { any: ['Let somebody else host this one.', '이번 손님은 다른 집에서 맞게 두세요.'] },
+  { any: ['Keep it small and go home early.', '조촐하게 보내고 일찍 들어가세요.'] },
+]
+
+/** The day to keep small. First half by the part of the week, second half by one of the animals. */
 export const EASY_FIRST: Readonly<Record<'weekend' | 'week', readonly ToDo[]>> = {
   weekend: [
     { about: 'sofa', any: ['Takeout and a movie.', '배달 음식에 영화 한 편.'] },
     { any: ['Leftovers and laundry.', '남은 음식 먹고 빨래하세요.'] },
     { about: 'sofa', any: ['One errand, then the couch.', '볼일은 하나만, 그다음은 소파.'] },
+    { any: ['A walk around the block is plenty.', '동네 한 바퀴면 충분해요.'] },
+    { any: ['Cereal for dinner is allowed.', '저녁은 시리얼로 때워도 돼요.'] },
+    { any: ['Stay in and do the puzzle.', '집에서 퍼즐이나 맞추세요.'] },
+    { any: ['Nobody has to get dressed.', '하루 종일 잠옷 차림이어도 돼요.'] },
   ],
   week: [
     { any: ['Answer texts, don’t start debates.', '답장은 하되 토론은 시작하지 마세요.'] },
@@ -1179,6 +1191,8 @@ export const EASY_FIRST: Readonly<Record<'weekend' | 'week', readonly ToDo[]>> =
         '문자로는 짧게, 나머지는 나중에 얘기하세요.',
       ],
     },
+    { any: ['Whatever it is, sleep on it.', '무슨 일이든 하룻밤 자고 정하세요.'] },
+    { any: ['Early dinner, early bed.', '일찍 먹고 일찍 주무세요.'] },
   ],
 }
 
@@ -1212,7 +1226,10 @@ export const BEST_MONTH: readonly ToDo[] = [
     about: 'start',
     any: ['Start the thing that needs both of you.', '둘이 같이 해야 하는 일을 시작하세요.'],
   },
-  { about: 'party', any: ['Have the big dinner.', '큰 저녁 모임은 이때 하세요.'] },
+  {
+    about: 'party',
+    any: ['Throw the party you keep talking about.', '말만 하던 그 파티를 이때 여세요.'],
+  },
   {
     about: 'moving',
     any: ['Move the couch, or the apartment.', '소파를 옮기세요. 집을 옮겨도 좋고요.'],
@@ -1250,7 +1267,6 @@ export const SLOW_MONTH: readonly ToDo[] = [
   { any: ['Don’t book the big trip in it.', '큰 여행은 이때 잡지 마세요.'] },
   { any: ['Small plans only.', '작은 약속만 잡으세요.'] },
   { any: ['Leave one weekend empty on purpose.', '주말 하나는 일부러 비워 두세요.'] },
-  { any: ['Not the weeks for a big purchase.', '큰 물건은 이때 사지 마세요.'] },
   { any: ['Say no twice. Nobody will mind.', '약속은 두 번쯤 거절해도 괜찮아요.'] },
   { any: ['Good for soup and early nights.', '국 끓이고 일찍 자기 좋아요.'] },
   {
@@ -1261,10 +1277,9 @@ export const SLOW_MONTH: readonly ToDo[] = [
 ]
 
 /** One of the good days of the list is in that month. */
-export const SLOW_MONTH_DAY: readonly Row[] = [
-  ['Put the nice things on {D}.', '좋은 일은 {D}에 하세요.'],
-  ['Save the fun for {D}.', '재밌는 건 {D}에 하세요.'],
-  ['{D} is the day to use.', '그중 {D}은 좋은 날이에요.'],
+export const SLOW_MONTH_DAY: Row = [
+  '{D} is still one of your good days.',
+  '그래도 {D}은 두 분에게 좋은 날이에요.',
 ]
 
 /** {n} days, {D} a full date. */
@@ -1342,37 +1357,44 @@ export const WHY_GOOD = {
 } as const satisfies Record<string, Row>
 
 export const WHY_MONTHS = {
-  best: ['Why: months have animals, too. {c}.', '근거: 달에도 동물이 있어요. {c}.'],
-  both: ['Why: months have animals, too. {c}. {d}.', '근거: 달에도 동물이 있어요. {c}. {d}.'],
-  helpsBoth: ['the {X} month helps you both', '{X}의 달은 두 분을 모두 도와요'],
-  helpsOne: [
-    'the {X} month helps {N} and is hard on neither of you',
-    '{X}의 달은 {N}을 돕고, 두 분 누구에게도 힘들지 않아요',
+  one: ['Why: {c}.', '근거: {c}.'],
+  two: ['Why: {c}. {d}.', '근거: {c}. {d}.'],
+  /** What the animal of the month is to the animals of a birthday: {p} and {q} from MONTH_TIE. */
+  best: ['the easiest is the month of the {X}, {p}', '제일 편한 달은 {X}의 달이에요. {p|이에요}'],
+  bestBoth: [
+    'the easiest is the month of the {X}, {p} and {q}',
+    '제일 편한 달은 {X}의 달이에요. {p|이고}, {q|이에요}',
   ],
-  light: ['the {X} month is hard on neither of you', '{X}의 달은 두 분 누구에게도 힘들지 않아요'],
-  /** What the animal of the month is to the animal of a birth day: {p} and {q} from MONTH_TIE. */
-  tied: ['the {X} month is {p}', '{X}의 달은 {p|이에요}'],
-  tiedBoth: ['the {X} month is {p} and {q}', '{X}의 달은 {p|이고}, {q|이에요}'],
-  presses: ['the {X} month is hard on both of you', '{X}의 달은 두 분 모두에게 힘든 달이에요'],
-  /** {Y} and {Z} are the animals of the two birth days. */
-  rubs: [
-    'the {X} doesn’t get along with {A}’s {Y} or {B}’s {Z}',
-    '{X|은} {A}의 {Y|과도} {B}의 {Z|과도} 사이가 나빠요',
+  light: [
+    'the easiest is the month of the {X}, which has nothing against either of you',
+    '제일 편한 달은 {X}의 달이에요. 두 분 누구와도 부딪히지 않아요',
   ],
-  rubsSame: [
-    'the {X} doesn’t get along with the {Y} day you were both born on',
-    '{X|은} 두 분이 태어난 {Y}의 날과 사이가 나빠요',
+  opposite: [
+    'the hardest is the month of the {X}, the opposite of {p}',
+    '제일 힘든 달은 {X}의 달이에요. {p|과} 정반대예요',
+  ],
+  odds: [
+    'the hardest is the month of the {X}, which doesn’t get along with {p}',
+    '제일 힘든 달은 {X}의 달이에요. {p|과} 사이가 나빠요',
+  ],
+  oddsBoth: [
+    'the hardest is the month of the {X}, which doesn’t get along with {p} or {q}',
+    '제일 힘든 달은 {X}의 달이에요. {p|과도} {q|과도} 사이가 나빠요',
   ],
 } as const satisfies Record<string, Row>
 
+/** "…of Ana's Dog day", "…with Ben's Tiger year": which animal of whose birthday. */
 export const MONTH_TIE = {
-  partner: ['the old partner of {N}’s {Y} day', '{N}이 태어난 {Y}의 날과 오래된 짝'],
-  team: ['on the team of {N}’s {Y} day', '{N}이 태어난 {Y}의 날과 한편'],
-  partnerBoth: [
-    'the old partner of the {Y} day you were both born on',
-    '두 분이 태어난 {Y}의 날과 오래된 짝',
-  ],
-  teamBoth: ['on the team of the {Y} day you were both born on', '두 분이 태어난 {Y}의 날과 한편'],
+  partner: ['the old partner of {o}', '{o|과} 오래된 짝'],
+  team: ['on the team of {o}', '{o|과} 한편'],
+  helper: ['one of {N}’s two helper animals', '{N}을 돕는 두 동물 가운데 하나'],
+} as const satisfies Record<string, Row>
+
+export const BIRTH_ANIMAL = {
+  day: ['{N}’s {Y} day', '{N}이 태어난 {Y}의 날'],
+  year: ['{N}’s {Y} year', '{N}의 {Y}띠'],
+  dayBoth: ['the {Y} day you were both born on', '두 분이 태어난 {Y}의 날'],
+  yearBoth: ['the {Y} year you were both born in', '두 분의 {Y}띠'],
 } as const satisfies Record<string, Row>
 
 /** For a crush: when to write for a day to meet. */

@@ -2,11 +2,11 @@
 import { monthDay, yearSpanLabel } from '../dates/labels'
 import type { MonthForTwo, PickedMonths } from '../dates/pickMonths'
 import { ANIMAL_NAME, ANIMAL_OF_BRANCH } from '../facts/letters'
-import { yearIsSure } from '../facts/person'
 import {
   BEST_MONTH,
   BEST_MONTH_APRIL,
   BEST_MONTH_FRAME,
+  BIRTH_ANIMAL,
   DATES_TITLE,
   MONTH_TIE,
   SLOW_MONTH,
@@ -14,18 +14,19 @@ import {
   SLOW_MONTH_FRAME,
   WHY_MONTHS,
 } from '../text/dates'
-import { bi, fill, fillPart, joined, pickRow } from '../text/fill'
+import { bi, fill, fillPart, joined, pickRow, type Row } from '../text/fill'
 import { HOW } from '../text/why'
 import type { Bi, DateGroup, DateItem, IsoDate, Who } from '../types'
 import { hold, versionFor, type Couple } from './couple'
 import type { Proposed } from './dayList'
-import { rubs } from './dayReasons'
+import { animalFacts, isHard, STRENGTH } from './dayReasons'
 import { reason, wordsIn } from './reason'
 
+const BOTH = [0, 1] as const
 /** Adding up what a month does for two people is our own idea. */
 const more = { how: HOW.months, ours: true }
+const MOST_WORDS = 30
 
-const animalOf = ({ branch }: MonthForTwo) => ({ X: ANIMAL_NAME[ANIMAL_OF_BRANCH[branch]] })
 const itemOf = ({ from, to }: MonthForTwo, text: Bi): DateItem => ({
   from,
   to,
@@ -34,55 +35,58 @@ const itemOf = ({ from, to }: MonthForTwo, text: Bi): DateItem => ({
   text,
 })
 
-const MOST_WORDS = 30
+type AnimalFact = ReturnType<typeof animalFacts>[number] & { who: Who | 'both' }
 
-/** The best months nearly always belong to a partner of somebody's birth day, and that is a reason. */
-function ties(couple: Couple, best: MonthForTwo): Bi[] {
-  const [a, b] = couple.people
-  const { tie: shared } = best.luck[0]
-  if (a.animal === b.animal && (shared === 'partner' || shared === 'team')) {
-    const p = fillPart(MONTH_TIE[`${shared}Both`], { Y: ANIMAL_NAME[a.animal] })
-    return [fill(WHY_MONTHS.tied, { ...animalOf(best), p })]
-  }
-  const said = ([0, 1] as const).flatMap((who) => {
-    const { tie } = best.luck[who]
-    if (tie !== 'partner' && tie !== 'team') return []
-    const Y = ANIMAL_NAME[couple.people[who].animal]
-    return [fillPart(MONTH_TIE[tie], { ...hold(couple, { N: who }), Y })]
+/** What the animal of the month is to each of the two, the strongest tie of each, or one for both. */
+function tiesOf(couple: Couple, { branch }: MonthForTwo, hard: boolean): AnimalFact[] {
+  const found = BOTH.map((who) =>
+    animalFacts(couple, who, branch)
+      .filter(({ kind }) => isHard(kind) === hard)
+      .sort((p, q) => STRENGTH[q.kind] - STRENGTH[p.kind])
+  )
+  const shared = found[0].find(({ kind, Y }) =>
+    found[1].some((other) => kind !== 'helper' && other.kind === kind && other.Y.en === Y.en)
+  )
+  if (shared) return [{ ...shared, who: 'both' }]
+  return BOTH.flatMap((who) => (found[who][0] ? [{ ...found[who][0], who }] : []))
+}
+
+const animalOf = ({ branch }: MonthForTwo) => ({ X: ANIMAL_NAME[ANIMAL_OF_BRANCH[branch]] })
+/** "Ana's Dog day", "Ben's Tiger year", "the Dog day you were both born on" */
+function birthAnimal(couple: Couple, { kind, who, Y }: AnimalFact): Bi {
+  const half = kind.endsWith('Year') ? 'year' : 'day'
+  if (who === 'both') return fillPart(BIRTH_ANIMAL[`${half}Both`], { Y })
+  return fillPart(BIRTH_ANIMAL[half], { ...hold(couple, { N: who }), Y })
+}
+
+/** The best months nearly always belong to a partner of somebody's birthday, and that is a reason. */
+function whyBest(couple: Couple, best: MonthForTwo): Bi[] {
+  const X = animalOf(best)
+  const said = tiesOf(couple, best, false).map((fact) => {
+    if (fact.kind === 'helper' && fact.who !== 'both') {
+      return fillPart(MONTH_TIE.helper, hold(couple, { N: fact.who }))
+    }
+    const row = fact.kind.startsWith('partner') ? MONTH_TIE.partner : MONTH_TIE.team
+    return fillPart(row, { o: birthAnimal(couple, fact) })
   })
-  if (said.length === 0) return []
-  const one = fill(WHY_MONTHS.tied, { ...animalOf(best), p: said[0] })
+  if (said.length === 0) return [fill(WHY_MONTHS.light, X)]
+  const one = fill(WHY_MONTHS.best, { ...X, p: said[0] })
   if (said.length === 1) return [one]
-  return [fill(WHY_MONTHS.tiedBoth, { ...animalOf(best), p: said[0], q: said[1] }), one]
+  return [fill(WHY_MONTHS.bestBoth, { ...X, p: said[0], q: said[1] }), one]
 }
 
-function whyBest(couple: Couple, best: MonthForTwo): Bi {
-  const helped = ([0, 1] as const).filter((who) => best.luck[who].tone === 'supportive')
-  if (helped.length === 2) return fill(WHY_MONTHS.helpsBoth, animalOf(best))
-  if (helped.length === 0) return fill(WHY_MONTHS.light, animalOf(best))
-  return fill(WHY_MONTHS.helpsOne, { ...animalOf(best), ...hold(couple, { N: helped[0] as Who }) })
+/** Null when no animal explains it. Then the month isn't named at all. */
+function whySlow(couple: Couple, slow: MonthForTwo): Bi | null {
+  const X = animalOf(slow)
+  const facts = tiesOf(couple, slow, true)
+  const [p, q] = facts.map((fact) => birthAnimal(couple, fact))
+  if (!p) return null
+  if (q) return fill(WHY_MONTHS.oddsBoth, { ...X, p, q })
+  const row: Row = facts[0].kind.startsWith('across') ? WHY_MONTHS.opposite : WHY_MONTHS.odds
+  return fill(row, { ...X, p })
 }
 
-/** The animal of the month against both birth days. Not told where it is one of their own animals. */
-function whySlow(couple: Couple, slow: MonthForTwo): Bi {
-  const [a, b] = couple.people
-  const own = couple.people.flatMap((person) => [
-    person.day.branch,
-    ...(yearIsSure(person) ? [person.year.branch] : []),
-  ])
-  const named =
-    !own.includes(slow.branch) && [a, b].every(({ day }) => rubs(slow.branch, day.branch))
-  if (!named) return fill(WHY_MONTHS.presses, animalOf(slow))
-  const holes = {
-    ...animalOf(slow),
-    ...hold(couple, { A: 0, B: 1 }),
-    Y: ANIMAL_NAME[a.animal],
-    Z: ANIMAL_NAME[b.animal],
-  }
-  return fill(a.animal === b.animal ? WHY_MONTHS.rubsSame : WHY_MONTHS.rubs, holes)
-}
-
-/** `good`: the good days of the list above. One of them may be in the hard month. */
+/** `good`: the days of the list above that are good for both. One of them may be in the hard month. */
 export function writeMonths(
   couple: Couple,
   { year, rest, best, slow }: PickedMonths,
@@ -91,34 +95,27 @@ export function writeMonths(
 ): DateGroup | null {
   if (!best) return null
   const Y: Bi = { en: String(year), ko: String(year) }
+  const when = rest ? 'rest' : 'year'
   const withTaxes =
     couple.voice === 'married' && best.from <= `${year}-04-15` && best.to >= `${year}-04-15`
   const idea = withTaxes ? bi(BEST_MONTH_APRIL) : proposed.first(couple, BEST_MONTH, couple.turn)!
-  const items = [
-    itemOf(best, joined(fill(rest ? BEST_MONTH_FRAME.rest : BEST_MONTH_FRAME.year, { Y }), idea)),
-  ]
-  const clauses = [...ties(couple, best), whyBest(couple, best)]
-  if (!slow)
-    return {
-      title: bi(DATES_TITLE.months),
-      items,
-      why: reason(WHY_MONTHS.best, { c: clauses[0] }, 'saju', more),
-    }
+  const items = [itemOf(best, joined(fill(BEST_MONTH_FRAME[when], { Y }), idea))]
+  const whys = whyBest(couple, best)
 
+  const d = slow && whySlow(couple, slow)
+  if (!d) {
+    const why = reason(WHY_MONTHS.one, { c: whys[0] }, 'saju', more)
+    return { title: bi(DATES_TITLE.months), items, why }
+  }
   const [row] = pickRow(SLOW_MONTH, couple.turn)
   const day = good.find((date) => date >= slow.from && date <= slow.to)
-  const hint = day
-    ? fill(pickRow(SLOW_MONTH_DAY, couple.turn)[0], { D: monthDay(day) })
-    : bi(versionFor(couple.voice, row))
-  items.push(
-    itemOf(slow, joined(fill(rest ? SLOW_MONTH_FRAME.rest : SLOW_MONTH_FRAME.year, { Y }), hint))
-  )
+  const hint = day ? fill(SLOW_MONTH_DAY, { D: monthDay(day) }) : bi(versionFor(couple.voice, row))
+  items.push(itemOf(slow, joined(fill(SLOW_MONTH_FRAME[when], { Y }), hint)))
   items.sort((p, q) => (p.from < q.from ? -1 : 1))
-  const d = whySlow(couple, slow)
-  const whys = clauses.map((c) => reason(WHY_MONTHS.both, { c, d }, 'saju', more))
+  const both = whys.map((c) => reason(WHY_MONTHS.two, { c, d }, 'saju', more))
   return {
     title: bi(DATES_TITLE.months),
     items,
-    why: whys.find(({ text }) => wordsIn(text.en) <= MOST_WORDS) ?? whys[whys.length - 1],
+    why: both.find(({ text }) => wordsIn(text.en) <= MOST_WORDS) ?? both[both.length - 1],
   }
 }

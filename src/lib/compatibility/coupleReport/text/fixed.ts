@@ -14,18 +14,14 @@ export const WEEK_TITLE: Readonly<Record<Exclude<WeekTopic, 'clocks'>, Row>> = {
 }
 
 export const ARGUMENT_TITLE = {
-  dating: ['When you two argue', '두 분이 다툴 때'],
-  married: ['The argument you keep having', '늘 하는 그 말다툼'],
+  couple: ['When you two argue', '두 분이 다툴 때'],
   friends: ['How you two argue', '두 분이 다투는 방식'],
 } as const satisfies Record<string, Row>
 
-export const TELLS_TITLE: Row = [
-  'How you can tell something is wrong',
-  '뭔가 있을 때 이렇게 알아채요',
-]
+/** {a} is what sets it off. */
+export const STARTS: Row = ['It starts when {a}.', '{a} 시작돼요.']
 
-/** {a} is what sets off the first one, {b} what sets off the second. */
-export const STARTS: Row = ['It starts when {a}. Or when {b}.', '{a} 시작돼요. {b}도요.']
+export const HURT_TITLE: Row = ['Where it can hurt', '서운해질 때']
 
 /** Right after a reason. It belongs to that one fact, never to the two people. */
 export const ODDS = {
@@ -79,40 +75,20 @@ export const LEFT_OUT = {
   ],
 } as const satisfies Record<string, Row>
 
+/** What is ours and in no old book, in one breath. */
 export const OUR_RULES = {
-  /** Said once, and nowhere else in the report. */
-  scenes: [
-    'The signs, the animals and what they stand for are old. The little scenes and the hours are our own.',
-    '별자리와 동물, 그 뜻은 오래된 거예요. 짧은 장면과 시간은 저희가 정했어요.',
+  two: [
+    'The signs, the animals and what they stand for are old. The little scenes, the hours, who goes first and how we add up days and months are our own.',
+    '별자리와 동물, 그 뜻은 오래된 거예요. 짧은 장면과 시간, 누가 먼저 나서는지, 날과 달을 더하는 방법은 저희가 정했어요.',
   ],
-  hours: [
-    'Hours: the two that belong to the animal of your birth day, and the middle between them for a talk.',
-    '시간: 태어난 날의 동물에게 주어진 두 시간이에요. 얘기할 시간은 그 가운데로 골랐어요.',
+  crush: [
+    'The signs, the animals and what they stand for are old. The little scenes and how we pick the days are our own.',
+    '별자리와 동물, 그 뜻은 오래된 거예요. 짧은 장면과 날을 고르는 방법은 저희가 정했어요.',
   ],
-  start: [
-    'Who goes first: Mars in a quick sign (fire or air), and a big picture (tree, sun, mountain, steel or river).',
-    '누가 먼저 나서나: 화성이 빠른 별자리(불이나 공기)에 있는지, 그림이 큰지(큰 나무, 해, 산, 쇠, 강) 봐요.',
-  ],
-  money: [
-    'Money: saju has always told monthly money from money in bursts. The habits we read from it are ours.',
-    '돈: 매달 들어오는 돈과 한꺼번에 들어오는 돈을 나누는 건 사주의 오래된 방식이에요. 습관은 저희 풀이예요.',
-  ],
-  days: [
-    'Days: the marks are those of our own calendar for each of you. Good days are good or fine for both.',
-    '날: 표시는 저희 달력에서 두 분 각자에게 나온 그대로예요. 좋은 날은 두 분 모두에게 좋거나 괜찮은 날만 골라요.',
-  ],
-  months: [
-    'Months: for both of you we add up what the letters of a month help and what they press on.',
-    '달: 그달의 글자가 두 분을 돕는지 누르는지 더해서 골라요.',
-  ],
+  /** Only when a number stands in the report. */
   numbers: [
-    'Numbers: how rare that one thing is, counted on pairs of made-up birthdays. Rare doesn’t mean better.',
-    '숫자: 그 한 가지가 얼마나 드문지예요. 지어낸 생일 여러 쌍으로 세었어요. 드물다고 더 좋은 건 아니에요.',
-  ],
-  /** When every number in the report follows from the calendar alone. */
-  numbersExact: [
-    'Numbers: how rare that one thing is, worked out from the calendar of saju. Rare doesn’t mean better.',
-    '숫자: 그 한 가지가 얼마나 드문지예요. 사주 달력으로 계산했어요. 드물다고 더 좋은 건 아니에요.',
+    'A number like “1 in 45” says how rare that one thing is, counted on pairs of made-up birthdays. Rare doesn’t mean better.',
+    '“45쌍에 1쌍” 같은 숫자는 그 한 가지가 얼마나 드문지예요. 지어낸 생일 여러 쌍으로 세었어요. 드물다고 더 좋은 건 아니에요.',
   ],
 } as const satisfies Record<string, Row>
 
@@ -165,7 +141,7 @@ export const SEND = {
     '우리를 만난 적도 없는데, 너는 {you}. 맞아?',
   ],
   ticks: ['I ticked {n} of {m}.', '{m}개 중에 {n}개가 맞더라.'],
-  reply: ['I read ours. {n} of {m} are true.', '우리 거 읽었어. {m}개 중에 {n}개가 맞아.'],
+  reply: ['I say {n} of {m}. What do you say?', '난 {m}개 중에 {n}개. 넌 몇 개야?'],
   linkTop: ['{N} made this from your two birthdays.', '{N}이 두 분의 생일로 만들었어요.'],
   linkTopUnnamed: [
     'Somebody you know made this from your two birthdays.',

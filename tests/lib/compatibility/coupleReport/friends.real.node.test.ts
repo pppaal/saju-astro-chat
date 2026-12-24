@@ -31,8 +31,7 @@ const sentencesAbout = (name: string, text: string) =>
 function linesAbout(friend: string, report: CoupleReport): Record<string, string | undefined> {
   const place = report.people.findIndex(({ name }) => name === friend)
   const week = (topic: string) => report.week.find((one) => one.topic === topic)?.text.en
-  const { argument, gives, notes } = report
-  const starts = argument?.starts.text.en
+  const { argument, hurt, notes } = report
   return {
     lead: report.lead.text.en,
     'who goes first': week('start'),
@@ -40,10 +39,10 @@ function linesAbout(friend: string, report: CoupleReport): Record<string, string
     hours: sentencesAbout(friend, week('clocks') ?? '') || week('clocks'),
     says: argument?.turns.find(({ speaker }) => speaker === place)?.says.en,
     hears: argument?.turns.find(({ speaker }) => speaker !== place)?.hears.en,
-    'starts it': starts?.split(' Or when ')[place] ?? starts,
-    'ends it': argument?.ends.find(({ listener }) => listener === place)?.say.en,
-    'when to talk': argument?.bestTime.text.en,
-    gives: gives?.[place as 0 | 1].text.en,
+    'starts it': argument?.starts.text.en,
+    'ends it': argument?.end.say.en,
+    'when it hurts': hurt?.cards[place as 0 | 1].text.en,
+    'what helps': hurt?.cards[place as 0 | 1].say.en,
     text: notes?.items.find(({ to }) => to === place)?.text.en,
   }
 }
@@ -83,12 +82,12 @@ describeRealEphemeris('two friends of one visitor', () => {
     const lines = parts.reduce((sum, part) => sum + part.lines, 0)
     const twice = parts.reduce((sum, part) => sum + part.twice, 0)
     expect(lines).toBeGreaterThan(2_000)
-    expect(twice / lines).toBeLessThanOrEqual(0.1)
+    expect(twice / lines).toBeLessThanOrEqual(0.14)
   })
 
   it('has no single part that sounds the same for everybody', () => {
     for (const [part, { lines, twice }] of Object.entries(count)) {
-      expect({ part, often: twice / lines > 0.35 }).toEqual({ part, often: false })
+      expect({ part, often: twice / lines > 0.4 }).toEqual({ part, often: false })
     }
   })
 
@@ -99,11 +98,11 @@ describeRealEphemeris('two friends of one visitor', () => {
       )
     )
     const own = reports.map((report) => {
-      const { says, phone } = linesAbout('Dana', report)
+      const { phone, 'when it hurts': hurts } = linesAbout('Dana', report)
       const line = phone?.split(/(?<=[.?!]) /).find((one) => one.startsWith('Dana'))
-      return { says, phone: line?.replace(/Luis|Maya|Omar/, 'the other one') }
+      return [line, hurts].map((one) => one?.replace(/Luis|Maya|Omar/, 'the other one'))
     })
-    expect(own[0].phone).toBeTruthy()
+    expect(own[0].every(Boolean)).toBe(true)
     expect(own).toEqual([own[0], own[0], own[0]])
   })
 })

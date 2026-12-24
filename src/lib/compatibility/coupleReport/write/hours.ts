@@ -1,14 +1,11 @@
-/**
- * Best hours of the two day animals, and the hour in the middle to talk. Our own rule. No other part
- * of the report names a clock time.
- */
+/** Best hours of the two day animals. Our own rule. No other part of the report names a clock time. */
 import { ANIMAL_NAME, FIRST_HOUR, type Animal } from '../facts/letters'
 import { turnOfPerson } from '../labels'
 import { bi, fill, joined, pickRow, withArticle, type Row } from '../text/fill'
-import { ASLEEP, HOURS, HOURS_TITLE, TALK } from '../text/hours'
+import { ASLEEP, HOURS, HOURS_TITLE } from '../text/hours'
 import { HOW, WHY_HOURS } from '../text/why'
 import type { Bi, Line, Who } from '../types'
-import { hold, otherOf, versionFor, type Couple } from './couple'
+import { hold, otherOf, type Couple } from './couple'
 import { reason } from './reason'
 
 const EARLY: ReadonlySet<Animal> = new Set(['tiger', 'rabbit', 'dragon', 'snake'])
@@ -22,11 +19,6 @@ const middleOf = (animal: Animal) => (FIRST_HOUR[animal] + 1) % 24
 const ahead = (a: number, b: number) => (b - a + 24) % 24
 const hoursApart = (a: Animal, b: Animal) =>
   Math.min(ahead(middleOf(a), middleOf(b)), ahead(middleOf(b), middleOf(a)))
-
-const FIRST_TALK = 8
-const LAST_TALK = 22
-/** Somebody is under 18: nobody is asked to talk later than nine. */
-const LAST_TALK_YOUNG = 21
 
 export function writeHours(couple: Couple): Line & { title: Bi } {
   const animals = [couple.people[0].animal, couple.people[1].animal] as const
@@ -86,7 +78,8 @@ function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
     const late: Who = LATE.has(x) ? 0 : 1
     const [awake, i] = lineOf(late)
     const place = mixed ? 'young' : couple.voice === 'married' ? 'home' : 'apart'
-    const [asleep, j] = pickRow(ASLEEP[place], turnOfPerson(couple.people[otherOf(late)], 2, 12))
+    const rows = ASLEEP[place]
+    const [asleep, j] = pickRow(rows, turnOfPerson(couple.people[otherOf(late)], rows.length, 12))
     return {
       id: `week.clocks.${animals[late]}.${i}+asleep.${place}.${j}`,
       text: joined(say(awake, late), say(asleep, otherOf(late))),
@@ -102,43 +95,5 @@ function bestHours(couple: Couple, animals: readonly [Animal, Animal]): Line {
     id: `week.clocks.${order.map((who, at) => `${animals[who]}.${picked[at][1]}`).join('+')}`,
     text: joined(...order.map((who, at) => say(picked[at][0], who))),
     why,
-  }
-}
-
-/**
- * The full hour halfway between the two, the short way round. When that is in the middle of the
- * night, the first or the last hour of a normal day, whichever is closer.
- */
-function talkHour(
-  x: Animal,
-  y: Animal,
-  last: number
-): { hour: number; how: 'between' | 'inside' | 'near' | 'earlier' | 'later' } {
-  const byDay = (hour: number) => hour >= FIRST_TALK && hour <= last
-  const closest = (hour: number) => (hour > 2 && hour < FIRST_TALK ? FIRST_TALK : last)
-  const [a, b] = [middleOf(x), middleOf(y)]
-  if (x === y) return byDay(a) ? { hour: a, how: 'inside' } : { hour: closest(a), how: 'near' }
-  const [from, gap] = ahead(a, b) <= ahead(b, a) ? [a, ahead(a, b)] : [b, ahead(b, a)]
-  const middle = (from + gap / 2) % 24
-  /** Half a day apart, the other way round is just as short. */
-  const middles = gap === 12 ? [middle, (middle + 12) % 24] : [middle]
-  const hour = middles.find(byDay)
-  if (hour !== undefined) return { hour, how: 'between' }
-  const nearest = closest(middle)
-  return { hour: nearest, how: nearest === FIRST_TALK ? 'earlier' : 'later' }
-}
-
-export function writeTalkTime(couple: Couple): Line {
-  const { hour, how } = talkHour(
-    couple.people[0].animal,
-    couple.people[1].animal,
-    couple.under18 ? LAST_TALK_YOUNG : LAST_TALK
-  )
-  /** The hour comes from the two animals, so the wording counts the rounds of twelve. */
-  const [scene, i] = pickRow(TALK[hour], Math.floor(couple.turn / 12))
-  return {
-    id: `argument.talk.${hour}.${i}`,
-    text: fill(versionFor(couple.voice, scene)),
-    why: reason(WHY_HOURS[how], hold(couple, { A: 0, B: 1 }), 'saju', { ours: true }),
   }
 }

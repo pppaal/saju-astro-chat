@@ -24,8 +24,15 @@ export type KindFact =
   | 'teamYear'
   | 'helper'
   | 'feeds'
-  | 'sameElement'
-export type HardFact = 'acrossDay' | 'acrossYear' | 'oddsDay' | 'oddsYear' | 'holds' | 'drains'
+  | 'favors'
+export type HardFact =
+  | 'acrossDay'
+  | 'acrossYear'
+  | 'oddsDay'
+  | 'oddsYear'
+  | 'holds'
+  | 'drains'
+  | 'weighs'
 export type DayFactKind = KindFact | HardFact
 
 interface FactRows {
@@ -110,10 +117,14 @@ export const DAY_FACT: Readonly<Record<DayFactKind, FactRows>> = {
     ],
     again: ['{i}, and that helps {N} again.', '{i}. 이번에도 {N}에게 도움이 돼요.'],
   },
-  sameElement: {
-    one: ['{i}, and {N} was born on one.', '{i}. {N}도 {W}의 날에 태어났어요.'],
-    both: ['{i}, and you were both born on one.', '{i}. 두 분 다 {W}의 날에 태어났어요.'],
-    again: ['{i}, and that helps {N} again.', '{i}. 이번에도 {N}에게 도움이 돼요.'],
+  /** An element our calendar counts for this chart, where no picture above explains it. */
+  favors: {
+    one: ['{i}, and {Z} counts in {N}’s favor.', '{i}. {Z|은} {N}에게 이로운 원소예요.'],
+    both: [
+      '{i}, and {Z} counts in favor of you both.',
+      '{i}. {Z|은} 두 분 모두에게 이로운 원소예요.',
+    ],
+    again: ['{i}, and that’s good for {N} again.', '{i}. 이번에도 {N}에게 이로워요.'],
   },
   acrossDay: {
     one: [
@@ -175,6 +186,12 @@ export const DAY_FACT: Readonly<Record<DayFactKind, FactRows>> = {
     ],
     again: ['{i}, and that takes a lot out of {N}.', '{i}. 이번에도 {N}은 힘이 빠지는 날이에요.'],
   },
+  /** An element our calendar counts against this chart. */
+  weighs: {
+    one: ['{i}, and {Z} counts against {N}.', '{i}. {Z|은} {N}에게 버거운 원소예요.'],
+    both: ['{i}, and {Z} counts against you both.', '{i}. {Z|은} 두 분 모두에게 버거운 원소예요.'],
+    again: ['{i}, against {N} again.', '{i}. 이번에도 {N}에게 버거워요.'],
+  },
 }
 
 /** The other person's own fact about the same day, short enough to stand behind the first one. */
@@ -224,12 +241,12 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
     ],
     same: ['{F}, and {N} was born on {w} day.', '{F}, {N}은 {W}의 날에 태어났어요.'],
   },
-  sameElement: {
+  favors: {
     also: [
-      'It’s also {z} day, and {N} was born on one.',
-      '{Z}의 날이기도 하고, {N}도 {W}의 날에 태어났어요.',
+      'It’s also {z} day, which counts in {N}’s favor.',
+      '{Z}의 날이기도 해요. {N}에게 이로운 원소예요.',
     ],
-    same: ['And {N} was born on {w} day like this one.', '{N}도 이런 {W}의 날에 태어났어요.'],
+    same: ['{Z} counts in {N}’s favor.', '{Z|은} {N}에게 이로운 원소예요.'],
   },
   acrossDay: {
     also: [
@@ -273,19 +290,22 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
     ],
     same: ['{F}, and {N} was born on {w} day.', '{F}, {N}은 {W}의 날에 태어났어요.'],
   },
+  weighs: {
+    also: [
+      'It’s also {z} day, which counts against {N}.',
+      '{Z}의 날이기도 해요. {N}에게 버거운 원소예요.',
+    ],
+    same: ['{Z} counts against {N}.', '{Z|은} {N}에게 버거운 원소예요.'],
+  },
 }
 
 /** {N} for the two of them together, in the rows of `again`. */
 export const YOU_BOTH: Row = ['both of you', '두 분']
 
-/** {z} is the animal or the element of the day with its article, {Z} without, {D} a weekday. */
+/** {z} is the animal or the element of the day with its article, {Z} without. */
 export const DAY_IS = {
   first: ['it’s {z} day', '{Z}의 날이에요'],
   again: ['it’s another {Z} day', '또 {Z}의 날이에요'],
-  firstOf: ['{D} is {z} day', '{D}은 {Z}의 날이에요'],
-  againOf: ['{D} is another {Z} day', '{D}은 또 {Z}의 날이에요'],
-  /** Two days in a row share an element, never an animal. */
-  bothOf: ['{D} and {E} are both {Z} days', '{D}과 {E}은 둘 다 {Z}의 날이에요'],
 } as const satisfies Record<string, Row>
 
 /** By the element of the day, which feeds the element of the birthday. */
@@ -322,49 +342,85 @@ export const SAME_ANIMAL_TOO = {
 } as const satisfies Record<'day' | 'year', Row>
 
 /**
- * Nothing in the letters of the day is hard on this birthday, or, on a slow day, nothing in them
- * helps it. Only where that is true of the day and the year of the birthday. {z} is the animal.
+ * The animal of the day doesn't rub this birthday, or, on a slow day, doesn't help it. {X} is that
+ * animal, {Y} the one of {N}'s birth day.
  */
 export const NOTHING_FIRST = {
   hard: [
-    'it’s {z} day, and nothing in it goes against {N}’s birthday.',
-    '{Z}의 날이에요. {N}의 생일과 부딪히는 건 없어요.',
+    'it’s {x} day, and the {X} has nothing against {N}’s {Y} day.',
+    '{X}의 날이에요. {N}이 태어난 {Y}의 날과 부딪히지 않아요.',
   ],
   kind: [
-    'it’s {z} day, and nothing in it helps {N}’s birthday.',
-    '{Z}의 날이에요. {N}의 생일을 돕는 건 없어요.',
+    'it’s {x} day, and the {X} is no help to {N}’s {Y} day.',
+    '{X}의 날이에요. {N}이 태어난 {Y}의 날에 도움이 안 돼요.',
   ],
 } as const satisfies Record<'hard' | 'kind', Row>
 
-/** The same for both of them. {z} is the animal of the day. */
+/** The same for both. {A} was born on the day of the {Y}, {B} on the one of the {Z}. */
 export const NOTHING_FOR_BOTH = {
-  hard: [
-    [
-      'it’s {z} day, and nothing in it goes against either of your birthdays.',
-      '{Z}의 날이에요. 두 분 생일과 부딪히는 건 없어요.',
+  hard: {
+    two: [
+      'it’s {x} day, and the {X} has nothing against {A}’s {Y} day or {B}’s {Z} day.',
+      '{X}의 날이에요. {A}이 태어난 {Y}의 날과도, {B}이 태어난 {Z}의 날과도 부딪히지 않아요.',
     ],
-    [
-      'it’s {z} day, and neither of your birthdays has anything against it.',
-      '{Z}의 날이에요. 두 분 생일 어느 쪽에도 걸리는 게 없어요.',
+    same: [
+      'it’s {x} day, and the {X} has nothing against the {Y} day you were both born on.',
+      '{X}의 날이에요. 두 분이 태어난 {Y}의 날과 부딪히지 않아요.',
     ],
-  ],
-  kind: [
-    [
-      'it’s {z} day, and nothing in it helps either of your birthdays.',
-      '{Z}의 날이에요. 두 분 생일을 돕는 건 없어요.',
+  },
+  kind: {
+    two: [
+      'it’s {x} day, and the {X} is no help to {A}’s {Y} day or {B}’s {Z} day.',
+      '{X}의 날이에요. {A}이 태어난 {Y}의 날에도, {B}이 태어난 {Z}의 날에도 도움이 안 돼요.',
     ],
-    [
-      'it’s {z} day, with no helper and no old partner for either of you.',
-      '{Z}의 날이에요. 두 분을 돕는 동물도, 오래된 짝도 아니에요.',
+    same: [
+      'it’s {x} day, and the {X} is no help to the {Y} day you were both born on.',
+      '{X}의 날이에요. 두 분이 태어난 {Y}의 날에 도움이 안 돼요.',
     ],
-  ],
-} as const satisfies Record<string, readonly Row[]>
+  },
+} as const satisfies Record<'hard' | 'kind', Record<'two' | 'same', Row>>
 
-/** The calendar gives a man and a woman two different marks that day, and we never ask. */
+/** About the second person, behind a fact about the first. `also` when that one was an element. */
+export const NOTHING_TOO = {
+  hard: {
+    same: [
+      'The {X} has nothing against {N}’s {Y} day.',
+      '{N}이 태어난 {Y}의 날과도 부딪히지 않아요.',
+    ],
+    also: [
+      'It’s also {x} day, which is fine with {N}’s {Y} day.',
+      '{X}의 날이기도 해요. {N}이 태어난 {Y}의 날과 부딪히지 않아요.',
+    ],
+  },
+  kind: {
+    same: ['The {X} is no help to {N}’s {Y} day.', '{N}이 태어난 {Y}의 날에도 도움이 안 돼요.'],
+    also: [
+      'It’s also {x} day, which is no help to {N}’s {Y} day.',
+      '{X}의 날이기도 해요. {N}이 태어난 {Y}의 날에 도움이 안 돼요.',
+    ],
+  },
+} as const satisfies Record<'hard' | 'kind', Record<'same' | 'also', Row>>
+
+/** No mark in the calendar: something speaks for the day and something against it. */
 export const CALENDAR_OPEN: readonly Row[] = [
   ['For {N} it could go either way.', '{N}에게는 좋을 수도, 아닐 수도 있어요.'],
   ['For {N} our calendar leaves it open.', '{N}에게는 달력이 확실히 말하지 않는 날이에요.'],
 ]
+
+/** The letters of the day say one thing and the calendar as a whole another, for one of the two. */
+export const CALENDAR_ONE = {
+  good: [
+    ['For {N} our calendar simply says good.', '{N}에게는 저희 달력에 좋은 날로 나와요.'],
+    ['It’s a good day on {N}’s own calendar.', '{N}의 달력에도 좋은 날이에요.'],
+  ],
+  fine: [
+    ['For {N} our calendar simply says fine.', '{N}에게는 저희 달력에 괜찮은 날로 나와요.'],
+    ['It’s a fine day on {N}’s own calendar.', '{N}의 달력에도 괜찮은 날이에요.'],
+  ],
+  slow: [
+    ['For {N} our calendar says take it easy.', '{N}에게는 저희 달력에 쉬어 가는 날로 나와요.'],
+  ],
+} as const satisfies Record<'good' | 'fine' | 'slow', readonly Row[]>
 
 /** When nothing in the letters of the day explains the mark. {A} is the one who has it better. */
 export const CALENDAR_BOTH = {
@@ -432,8 +488,8 @@ export const CALENDAR_BOTH = {
 
 /** One tap away, under the first date that names an animal or an element. */
 export const DAY_HOW: Row = [
-  'In the old Korean calendar every day has an animal and one of five elements, and so does your birthday. Which animals get along and which don’t is an old rule. The marks are those of our own calendar.',
-  '옛 한국 달력에는 날마다 동물 하나와 다섯 원소 가운데 하나가 있어요. 태어난 날도 마찬가지예요. 어떤 동물끼리 사이가 좋고 나쁜지는 오래된 규칙이에요. 좋은 날인지는 저희 달력에 나온 그대로예요.',
+  'In the old Korean calendar every day has an animal and one of five elements, and so does your birthday. Which animals get along is an old rule. Which element is good for whom depends on the whole birthday, the hour included. The marks are those of our own calendar.',
+  '옛 한국 달력에는 날마다 동물 하나와 다섯 원소 가운데 하나가 있어요. 태어난 날도 마찬가지예요. 어떤 동물끼리 사이가 좋은지는 오래된 규칙이에요. 어떤 원소가 이로운지는 태어난 시각까지 다 보고 정해요. 좋은 날인지는 저희 달력에 나온 그대로예요.',
 ]
 
 export const WHY_DAY: Row = ['Why: {s}', '근거: {s}']

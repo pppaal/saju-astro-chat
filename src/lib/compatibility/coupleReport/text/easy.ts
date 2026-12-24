@@ -215,10 +215,11 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
       },
       {
         any: [
-          '{F} asks, “What’s wrong?” while walking. {W} needed a chair for that.',
-          '{F}은 걸으면서 “왜 그래?” 하고 물어요. {W}은 앉아서 할 얘기였고요.',
+          '{F} asks, “What’s wrong?” {W} says, “Nothing,” and means a whole list.',
+          '{F}이 “왜 그래?” 하고 물어요. {W}은 “아무것도 아냐” 하는데, 사실은 한가득이에요.',
         ],
         looks: ['F'],
+        unsaid: 'guessing',
       },
     ],
     'earth+air': [
@@ -708,8 +709,8 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
  */
 export const PULL_TITLE: Readonly<Record<Attraction, Row>> = {
   both: ['The pull: from both sides', '끌림: 둘 다 똑같이'],
-  one: ['The pull: one of you flirts better', '끌림: 한 사람이 더 잘 꼬셔요'],
-  slow: ['The pull: it grows on you', '끌림: 볼수록 좋아져요'],
+  one: ['The pull: {M} flirts better', '끌림: {M}이 한 수 위예요'],
+  slow: ['The pull: it takes a while', '끌림: 시간이 좀 걸려요'],
 }
 
 export const PULL_SCENES: Readonly<Record<Attraction, Scenes>> = {
@@ -814,38 +815,38 @@ export const PULL_SCENES: Readonly<Record<Attraction, Scenes>> = {
   slow: [
     {
       any: [
-        'No lightning at first sight. It gets you between the third coffee and the tenth.',
-        '첫눈에 반하진 않아요. 세 번째 커피와 열 번째 커피 사이에 반해요.',
+        'One of you flirts with a joke. The other one laughs and thinks it was just a joke.',
+        '한 사람은 농담으로 다가가요. 다른 사람은 웃고 나서 그냥 농담인 줄 알아요.',
       ],
     },
     {
       any: [
-        'You two like each other best in old sweatpants.',
-        '둘은 서로 낡은 운동복 차림일 때를 제일 좋아해요.',
+        '“Wait, was that flirting?” One of you always asks on the way home.',
+        '“잠깐, 아까 그거 나 꼬신 거야?” 꼭 집에 가는 길에 한 사람이 물어요.',
       ],
     },
     {
       any: [
-        'Nobody faints at hello. Nobody wants to leave at the end, either.',
-        '만나자마자 심장이 쿵 하진 않아요. 그런데 헤어질 땐 둘 다 가기 싫어해요.',
+        'One of you winks. The other one turns around to see who it was for.',
+        '한 사람이 윙크를 해요. 다른 사람은 누구한테 한 건지 뒤를 돌아봐요.',
       ],
     },
     {
       any: [
-        'Other couples have the big first date. You two have the hundredth breakfast.',
-        '남들은 멋진 첫 데이트 얘기를 해요. 둘은 백 번째 아침밥이 자랑이고요.',
+        'One of you brings flowers. The other one would have been happier with soup.',
+        '한 사람이 꽃을 사 와요. 다른 사람은 따뜻한 국이 더 좋았을 거예요.',
       ],
     },
     {
       any: [
-        'At first it was just a ride home. Now it’s the best part of the day.',
-        '처음엔 그냥 집에 태워다 준 거였어요. 이제는 하루 중에 제일 좋은 시간이에요.',
+        'The candles are a little much. The old sweatpants work every time.',
+        '촛불까지 켜는 건 좀 어색해요. 낡은 운동복 차림일 때가 제일 좋고요.',
       ],
     },
     {
       any: [
-        'You met, and nothing happened. A month later you were saving each other a seat.',
-        '처음 만났을 땐 아무 일도 없었어요. 한 달 뒤엔 서로 자리를 맡아 주고 있었고요.',
+        'Something always goes wrong at the fancy dinner. Doing the dishes together never does.',
+        '근사한 저녁은 꼭 뭐가 하나 꼬여요. 같이 하는 설거지는 한 번도 안 그래요.',
       ],
     },
   ],
@@ -860,10 +861,10 @@ export interface EasyByDays {
   why: Row
 }
 
-/** {G} gives or holds, {R} receives. {L} is the big one of two days of one kind, {M} the small one. */
+/** {G} gives or holds, {R} receives. {L} has the big one of two days of one kind, {M} the small one. */
 export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
   feeds: {
-    title: ['Easy: looking after each other', '쉬운 것: 챙기기'],
+    title: ['Easy: {G} looks after {R}', '쉬운 것: {G}이 챙겨 주기'],
     scenes: [
       {
         any: [
@@ -955,8 +956,8 @@ export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
       },
       {
         any: [
-          'At a restaurant you two only need to open one menu.',
-          '식당에 가면 메뉴판은 하나만 펼쳐도 돼요.',
+          'You both brought chips. Nobody brought the dip.',
+          '둘 다 감자칩을 사 왔어요. 소스는 아무도 안 샀고요.',
         ],
       },
       {
@@ -994,8 +995,8 @@ export const EASY_BY_DAYS: Readonly<Record<LetterTie['kind'], EasyByDays>> = {
       },
     ],
     why: [
-      'Why: in saju your birth days are one kind, {L}’s big and {M}’s small.',
-      '근거: 사주에서 두 분은 같은 종류의 날에 태어났는데, {L} 쪽이 크고 {M} 쪽이 작아요.',
+      'Why: in saju your birth days are two of a kind, big ({P}) and small ({Q}).',
+      '근거: 사주에서 두 분은 같은 종류의 날에 태어났어요. {P|이} 큰 쪽, {Q|이} 작은 쪽이에요.',
     ],
   },
   push: {
@@ -1137,11 +1138,6 @@ export const WHY_EASY = {
     'Why: {A}’s {X}, {x}, is in {S}, {B}’s in {T}. {E} and {F} signs get along.',
     '근거: {x} {X|이} {A}은 {S}, {B}은 {T}에 있어요. {E|과} {F}의 별자리는 서로 잘 맞아요.',
   ],
-  /** The headline has just told how these two days meet. The same fact is not told twice. */
-  daysAgain: [
-    'Why: your two birth days again, as in the headline.',
-    '근거: 제목에서 본 두 분의 태어난 날이 여기서도 이유예요.',
-  ],
 } as const satisfies Record<string, Row>
 
 /** {G} goes first, {W} waits. */
@@ -1167,29 +1163,31 @@ export const WHY_WORK = {
     '근거: 화성이 {G}은 빠른 별자리, {W}은 느린 별자리에 있어요.',
   ],
   bigDay: [
-    'Why: in saju {G} was born on a big day, {P}, and {W} on a small one, {Q}.',
-    '근거: 사주에서 {G}이 태어난 날은 큰 날({P}), {W}이 태어난 날은 작은 날({Q})이에요.',
+    'Why: in saju {G}’s birth day, {P}, is an outgoing one. {W}’s, {Q}, is a quiet one.',
+    '근거: 사주에서 {G}은 나서는 날({P}), {W}은 조용한 날({Q})에 태어났어요.',
   ],
 } as const satisfies Record<string, Row>
 
 /** That Venus of the one and Mars of the other speak of attraction is an old rule. */
 export const WHY_ATTRACTION: Readonly<Record<Attraction, Row>> = {
   both: [
-    'Why: what {A} likes (Venus) fits how {B} flirts (Mars), and the other way round.',
-    '근거: {A}이 끌리는 것(금성)과 {B}이 다가가는 방식(화성)이 잘 맞아요. 반대쪽도 그렇고요.',
+    'Why: Venus is what you like, Mars is how you flirt. {A}’s {S} fits {B}’s {Q}, {B}’s {T} fits {A}’s {P}.',
+    '근거: 금성은 끌리는 것, 화성은 다가가는 방식이에요. {A}의 {S|과} {B}의 {Q}, {B}의 {T|과} {A}의 {P|이} 잘 맞아요.',
   ],
+  /** {W}: Venus of {V}. {L}: Mars of {M}. */
   one: [
-    'Why: what {V} likes (Venus) fits how {M} flirts (Mars), but not the other way round.',
-    '근거: {V}이 끌리는 것(금성)과 {M}이 다가가는 방식(화성)이 잘 맞아요. 반대쪽은 아니고요.',
+    'Why: {V}’s Venus (what {V} likes) in {W} fits {M}’s Mars (how {M} flirts) in {L}. The other way round doesn’t.',
+    '근거: {V}의 금성(끌리는 것) {W|과} {M}의 화성(다가가는 방식) {L|이} 잘 맞아요. 반대쪽은 아니고요.',
   ],
   slow: [
-    'Why: what one of you likes (Venus) isn’t how the other one flirts (Mars).',
-    '근거: 한쪽이 끌리는 것(금성)과 다른 쪽이 다가가는 방식(화성)이 달라요. 두 분 다 그래요.',
+    'Why: Venus is what you like, Mars is how you flirt. Neither of you flirts the way the other one likes.',
+    '근거: 금성은 끌리는 것, 화성은 다가가는 방식이에요. 다가가는 방식이 둘 다 상대가 끌리는 쪽이 아니에요.',
   ],
 }
+/** {S} and {T}: Venus of {A} and {B}. {P} and {Q}: their Mars. */
 export const HOW_ATTRACTION: Row = [
-  'Venus is in {S} for {A} and in {T} for {B}. Mars is in {U} for {A} and in {V} for {B}. Fire and air signs get along, and so do earth and water signs.',
-  '금성은 {A} 쪽이 {S}, {B} 쪽이 {T}예요. 화성은 {A} 쪽이 {U}, {B} 쪽이 {V}예요. 불과 공기, 흙과 물의 별자리는 서로 잘 맞아요.',
+  'Venus is in {S} for {A} and in {T} for {B}. Mars is in {P} for {A} and in {Q} for {B}. Two signs of one kind get along, and so do fire and air, and earth and water.',
+  '금성은 {A} 쪽이 {S}, {B} 쪽이 {T}예요. 화성은 {A} 쪽이 {P}, {B} 쪽이 {Q}예요. 같은 종류의 별자리, 불과 공기, 흙과 물의 별자리는 서로 잘 맞아요.',
 ]
 
 /** "the planet of messages" */

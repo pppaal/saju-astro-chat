@@ -6,12 +6,13 @@ import type { Couple } from './couple'
 import { writeCrush } from './crush'
 import { writeInShort } from './easy'
 import { explainOnce } from './explain'
-import { writeGives } from './gives'
+import { writeHurt } from './hurt'
 import { writeOpening } from './lead'
 import { writeNotes } from './notes'
 import { viewOf, writePairName } from './pairName'
 import { writePulls } from './pull'
 import { writeAsk, writeMessages, writePicture } from './share'
+import { writeVerdict } from './verdict'
 import { writeWeek } from './week'
 
 export const writeReport = (couple: Couple): CoupleReport =>
@@ -19,30 +20,30 @@ export const writeReport = (couple: Couple): CoupleReport =>
 
 function writeForTwo(couple: Couple): CoupleReport {
   const opening = writeOpening(couple)
-  const gives = writeGives(couple, opening)
-  const { rows: week, front } = writeWeek(couple, opening, gives)
+  const { rows: week, front } = writeWeek(couple, opening)
   const pairName = writePairName(couple)
   const quotesOf = (lines: { text: Bi }[]) => lines.map(({ text }) => text.en).join(' ')
-  const before = { opening, gives, front, quotes: quotesOf([opening.line, ...week]) }
+  const before = { opening, front, quotes: quotesOf([opening.line, ...week]) }
   const answer = writeInShort(couple, before)
-  const { inShort, looks, hopes } = answer
+  const { inShort, looks, hopes, found } = answer
   const cards = writePulls(couple, hopes)
   const short = [inShort.pull, inShort.easy, inShort.work].filter((said) => said !== null)
-  const quotes = quotesOf([opening.line, ...week, ...short])
+  const hurt = writeHurt(couple, looks)
+  const said = [opening.line, ...week, ...short, ...(hurt?.cards ?? [])]
   const { line: lead, alsoRare } = opening
-  const argument = writeArgument(couple, {
-    actors: [...gives.actors, ...answer.actors],
+  const argued = writeArgument(couple, {
+    actors: [...opening.actors, ...answer.actors],
     front: answer.front,
     looks,
     quiet: cards?.quiet ?? [],
-    quotes,
-    topics: answer.topics,
+    quotes: quotesOf(said),
   })
+  const argument = argued && argued.argument
   const picture = writePicture(couple, {
     pairName,
     line: lead.text,
     short: opening.short,
-    argument,
+    argument: argued && argued.clear,
   })
   return {
     v: COUPLE_REPORT_VERSION,
@@ -52,7 +53,7 @@ function writeForTwo(couple: Couple): CoupleReport {
     people: [viewOf(couple, 0), viewOf(couple, 1)],
     you: couple.you,
     lead,
-    underLead: null,
+    underLead: writeVerdict(found),
     pairName,
     alsoRare,
     inShort,
@@ -60,13 +61,13 @@ function writeForTwo(couple: Couple): CoupleReport {
     week,
     argument,
     misread: null,
-    gives: gives.lines,
+    hurt,
     notes: cards ? null : writeNotes(couple),
     closing: null,
     dates: null,
     picture,
-    messages: writeMessages(couple, picture),
-    ask: writeAsk(couple),
-    basis: writeBasis(couple, { lead, alsoRare, week, pairName }),
+    messages: writeMessages(couple, picture, argument),
+    ask: writeAsk(couple, argument),
+    basis: writeBasis(couple, { lead, alsoRare }),
   }
 }

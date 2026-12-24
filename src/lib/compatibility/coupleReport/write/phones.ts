@@ -7,7 +7,7 @@ import type { Sign } from '../facts/sky'
 import { turnOfPerson } from '../labels'
 import type { Row } from '../text/fill'
 import { LOUD_PHONES, PHONES, PHONES_MARRIED, PHONES_SAME, type Phone } from '../text/phones'
-import { SIGN_GLOSS, WHY_PHONES } from '../text/why'
+import { MERCURY_GLOSS, WHY_PHONES } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import { bi, fill, joined } from '../text/fill'
 import type { Line, Who } from '../types'
@@ -67,7 +67,7 @@ export function writePhones(couple: Couple, opening: Opening): Line | null {
     return {
       id: `week.texting.${first.sign}.same`,
       text: fill(PHONES_SAME[first.sign]),
-      why: reason(WHY_PHONES.same, { S, g: bi(SIGN_GLOSS[first.sign]) }, 'sky'),
+      why: reason(WHY_PHONES.same, { S, g: bi(MERCURY_GLOSS[first.sign]) }, 'sky'),
     }
   }
   const sentence = ({ who, sign, phone }: (typeof known)[number]) => {
@@ -83,15 +83,19 @@ export function writePhones(couple: Couple, opening: Opening): Line | null {
           {
             ...hold(couple, { A: first.who, B: second.who }),
             S,
-            g: signLike(couple, first.who, 'Mercury'),
+            g: signLike(couple.people[first.who], 'Mercury'),
             T: bi(SIGN_NAME[second.sign]),
-            h: signLike(couple, second.who, 'Mercury'),
+            h: signLike(couple.people[second.who], 'Mercury'),
           },
           'sky'
         )
       : reason(
           WHY_PHONES.one,
-          { ...hold(couple, { N: first.who }), S, g: signLike(couple, first.who, 'Mercury') },
+          {
+            ...hold(couple, { N: first.who }),
+            S,
+            g: signLike(couple.people[first.who], 'Mercury'),
+          },
           'sky'
         ),
   }

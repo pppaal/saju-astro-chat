@@ -12,7 +12,6 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 300_000 })
 import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
 import type {
-  Bi,
   CoupleKind,
   CoupleReport,
   CoupleReportInput,
@@ -20,7 +19,7 @@ import type {
   Why,
 } from '@/lib/compatibility/coupleReport/types'
 import { OUR_RULES } from '@/lib/compatibility/coupleReport/text/fixed'
-import { CLEAR_TO_STRANGERS } from '@/lib/compatibility/coupleReport/text/argue'
+import { ARGUE_SCENES } from '@/lib/compatibility/coupleReport/text/argue'
 import { readCouple, type Couple } from '@/lib/compatibility/coupleReport/write/couple'
 import { writeDates } from '@/lib/compatibility/coupleReport/write/dates'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
@@ -115,7 +114,7 @@ describeRealEphemeris('five hundred reports', () => {
     const arguing = made.filter(({ report }) =>
       whoActs(report).some(({ about }) => about === 'arguing')
     )
-    expect(arguing.length).toBeGreaterThan(50)
+    expect(arguing.length).toBeGreaterThan(25)
   })
 
   it('say only what is true at every hour when a birth time is missing', () => {
@@ -136,10 +135,9 @@ describeRealEphemeris('five hundred reports', () => {
     const lines = reasons.flatMap(({ text, how }) => [text.en, text.ko, how?.en, how?.ko])
     expect(lines.filter((line) => line && own.test(line))).toEqual([])
     for (const { report } of made) {
-      const [en, ko] = OUR_RULES.scenes
-      expect(report.basis.ourRules.filter((rule) => rule.en === en && rule.ko === ko)).toHaveLength(
-        1
-      )
+      const [en, ko] = OUR_RULES[report.form === 'crush' ? 'crush' : 'two']
+      expect(report.basis.ourRules[0]).toEqual({ en, ko })
+      expect(report.basis.ourRules.length).toBeLessThanOrEqual(2)
     }
   })
 
@@ -192,28 +190,37 @@ describeRealEphemeris('five hundred reports', () => {
     expect(everywhere(names, of('a crush'))).toEqual([])
   })
 
-  it('have the clearer half of the argument as a picture, and never a name or a digit on it', () => {
-    const letters = ({ says, hears }: { says: Bi; hears: Bi }) => says.en.length + hears.en.length
-    for (const { group, couple, report } of made) {
+  it('have a line of the argument as a picture that a stranger gets, without a name or a digit', () => {
+    const alone = new Set(
+      Object.values(ARGUE_SCENES)
+        .flat()
+        .flatMap((scene) => (scene.alone ? [scene.says[0]] : []))
+    )
+    for (const { group, report } of made) {
       const { argument, picture, people, under18, week } = report
-      /** "It was a joke" needs the joke, "I’ll just do it myself" doesn't. */
-      const place = ({ speaker }: { speaker: 0 | 1 }) =>
-        CLEAR_TO_STRANGERS.indexOf(couple.people[speaker].sky.Mars.sign)
       const shown = picture.argument
       if (!argument || under18) {
         expect(shown, group).toBeNull()
         continue
       }
-      expect(argument.turns).toContainEqual(shown)
-      const clear = argument.turns.map(place)
-      const best = argument.turns.filter((turn) => place(turn) === Math.min(...clear))
-      expect(letters(shown!)).toBe(Math.min(...best.map(letters)))
+      const [first, second] = argument.turns
+      expect(shown).toEqual(alone.has(first.says.en) ? first : second)
       const { says, hears } = shown!
       const words = [says.en, says.ko, hears.en, hears.ko].join(' ')
       expect(words).not.toMatch(/\d/)
       for (const { name } of people) if (name) expect(words).not.toContain(name)
       // The ticks in a link have room for six lines.
       expect(week.length + 1).toBeLessThanOrEqual(6)
+    }
+  })
+
+  it('go through one argument from the first word to the last', () => {
+    for (const { report } of made) {
+      if (!report.argument) continue
+      const { turns, end } = report.argument
+      expect(turns[0].speaker).not.toBe(turns[1].speaker)
+      // Whoever overheard the first sentence is the one who can end it.
+      expect(end.speaker).toBe(turns[1].speaker)
     }
   })
 

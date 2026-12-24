@@ -1,5 +1,4 @@
 /** What the picture and the link preview print, and every text that is sent. */
-import { CLEAR_TO_STRANGERS } from '../text/argue'
 import { bi, fill, type Holes } from '../text/fill'
 import { ASK, SEND } from '../text/fixed'
 import { PICTURE_YOU } from '../text/pictures'
@@ -12,7 +11,6 @@ import type {
   SharePicture,
   Who,
 } from '../types'
-import { turnOfArgument } from './argue'
 import { hold, otherOf, type Couple } from './couple'
 import { phoneOf } from './phones'
 
@@ -29,21 +27,9 @@ function shortName(couple: Couple, who: Who): Bi {
   return { en: name ?? label, ko: name ?? ko.replace(/ 님$/, '') }
 }
 
-/**
- * The one a stranger gets without having been there. Two people with one sign have equally good ones,
- * and fewer letters are set larger. Counted in English, so that both languages show the same pair.
- */
-function clearerOf(couple: Couple, turns: Argument['turns']): Argument['turns'][number] {
-  const place = ({ speaker }: ArgumentTurn) =>
-    CLEAR_TO_STRANGERS.indexOf(couple.people[speaker].sky.Mars.sign)
-  const letters = ({ says, hears }: ArgumentTurn) => says.en.length + hears.en.length
-  const [a, b] = turns
-  return place(b) - place(a) < 0 || (place(a) === place(b) && letters(b) < letters(a)) ? b : a
-}
-
 export function writePicture(
   couple: Couple,
-  written: { pairName: PairName; line: Bi; short: Bi; argument: Argument | null }
+  written: { pairName: PairName; line: Bi; short: Bi; argument: ArgumentTurn | null }
 ): SharePicture {
   const [a, b] = [shortName(couple, 0), shortName(couple, 1)]
   return {
@@ -52,8 +38,7 @@ export function writePicture(
     pictures: [couple.people[0].picture, couple.people[1].picture],
     line: written.line,
     why: written.short,
-    argument:
-      couple.under18 || !written.argument ? null : clearerOf(couple, written.argument.turns),
+    argument: couple.under18 ? null : written.argument,
   }
 }
 
@@ -68,19 +53,23 @@ function titleOf(couple: Couple, { names, pairName }: SharePicture): Bi {
 }
 
 /** One thing it says about the reader, the most personal one there is. */
-function messageTo(couple: Couple, receiver: Who): Bi {
+function messageTo(couple: Couple, receiver: Who, argued: Argument | null): Bi {
   const phone = phoneOf(couple, receiver)
   if (phone) return fill(SEND.message, { you: bi(phone.phone.you) })
-  const argument = turnOfArgument(couple, otherOf(receiver))
-  return argument
-    ? fill(SEND.messageArgument, { s: inside(argument.says), h: argument.hears })
+  const turn = argued?.turns.find(({ speaker }) => speaker !== receiver)
+  return turn
+    ? fill(SEND.messageArgument, { s: inside(turn.says), h: turn.hears })
     : fill(SEND.messagePicture, { you: bi(PICTURE_YOU[couple.people[receiver].picture]) })
 }
 
-export function writeMessages(couple: Couple, picture: SharePicture): ShareMessages {
+export function writeMessages(
+  couple: Couple,
+  picture: SharePicture,
+  argued: Argument | null
+): ShareMessages {
   const { you } = couple
   const receiver = otherOf(you)
-  const message = messageTo(couple, receiver)
+  const message = messageTo(couple, receiver, argued)
   const ticks = fill(SEND.ticks, COUNT)
   return {
     button: fill(SEND.button, hold(couple, { O: receiver })),
@@ -96,15 +85,15 @@ export function writeMessages(couple: Couple, picture: SharePicture): ShareMessa
 }
 
 /** One ready question for the counselor's box. Nobody under 18 is sent there. */
-export function writeAsk(couple: Couple): Bi | null {
+export function writeAsk(couple: Couple, argued: Argument | null): Bi | null {
   if (couple.under18) return null
   const plain = fill(ASK.plain, hold(couple, { O: otherOf(couple.you) }))
-  const argument = turnOfArgument(couple, couple.you)
-  if (!argument) return plain
+  const turn = argued?.turns.find(({ speaker }) => speaker === couple.you)
+  if (!turn) return plain
   const ask = fill(ASK[couple.form === 'friends' ? 'friends' : 'couple'], {
     ...hold(couple, { O: otherOf(couple.you) }),
-    s: inside(argument.says),
-    h: argument.hears,
+    s: inside(turn.says),
+    h: turn.hears,
   })
   return ask.en.length <= MOST_CHARACTERS_TO_ASK && ask.ko.length <= MOST_CHARACTERS_TO_ASK
     ? ask

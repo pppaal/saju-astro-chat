@@ -3,9 +3,16 @@
  * headline, each with its own reason. By the planets where they say it, else by the two birth days
  * and by who goes first.
  */
-import { attractionOf, easiestAndHardest, EVERYDAY, type Mix } from '../facts/easy'
+import {
+  attractionOf,
+  easiestAndHardest,
+  EVERYDAY,
+  type Attraction,
+  type Everyday,
+  type Mix,
+} from '../facts/easy'
 import { BIG_PICTURES, starter, type Starter } from '../facts/habits'
-import { letterTie } from '../facts/letterTies'
+import { letterTie, type LetterTie } from '../facts/letterTies'
 import { PICTURE_NAME } from '../facts/letters'
 import { elementOfSign, type SkyElement } from '../facts/sky'
 import {
@@ -32,15 +39,14 @@ import { PLANET_NAME, SIGN_NAME, SKY_ELEMENT } from '../text/words'
 import type { InShort, InShortLine, Who, Why } from '../types'
 import { againstOthers, fitsDecides, looksOut, moverOf, quotesIn } from './acts'
 import { hold, otherOf, versionFor, type Couple } from './couple'
-import type { Gives } from './gives'
 import type { Opening } from './lead'
 import { phoneOf } from './phones'
 import { reason } from './reason'
+import type { Findings } from './verdict'
 
 /** What the report has said before it comes to this part. */
 export interface Before {
   opening: Opening
-  gives: Gives
   /** Whom "Who goes first" shows ahead, or that both are alike there. */
   front: Who | 'even' | null
   /** Everything in quotation marks may stand there only once. */
@@ -56,18 +62,20 @@ export interface ShortAnswer {
   front: Before['front']
   /** Who wants to be asked: no later part may say that this one likes to be left alone. */
   hopes: Who[]
-  /** What it already joked about. */
-  topics: string[]
+  /** The same findings by name, for the line under the headline. */
+  found: Findings
 }
 
 type Seats = Record<string, Who>
-interface Half {
+interface Half<Key> {
+  /** What it is about, by name. */
+  key: Key
   id: string
   title: Row
   scenes: Scenes
   seats: Seats
-  /** The reason names whoever the scene names first. */
-  why: (first: Who) => Why
+  /** The reason names whoever the scene names first. Null when the headline has just given it. */
+  why: (first: Who) => Why | null
   /** Which of the versions comes first. */
   turn: number
 }
@@ -81,9 +89,10 @@ export function writeInShort(couple: Couple, before: Before): ShortAnswer {
     : byDays(couple, before.opening.from === 'decides')
   const work = effort ? byPlanet(couple, effort, 'work') : byStart(couple, before)
   const [first, second] = pickTwo(couple, easy, work, before)
+  const pull = writePull(couple, before)
   return {
     inShort: {
-      pull: writePull(couple, before),
+      pull: pull && pull.line,
       easy: first.line,
       work: second?.line ?? null,
     },
@@ -91,14 +100,19 @@ export function writeInShort(couple: Couple, before: Before): ShortAnswer {
     actors: [first, second].flatMap((half) => half?.actors ?? []),
     front: effort || !work ? before.front : (work.seats.G ?? 'even'),
     hopes: [first, second].flatMap((half) => half?.hopes ?? []),
-    topics: [first, second].flatMap((half) => half?.topics ?? []),
+    found: {
+      pull: pull && pull.kind,
+      easy: easy.key,
+      work: work && work.key,
+      holes: hold(couple, easy.seats),
+    },
   }
 }
 
 /* ------------------------------------------------------------ the pull -- */
 
 /** Dating and married only, and only when all four signs are sure. */
-function writePull(couple: Couple, before: Before): InShortLine | null {
+function writePull(couple: Couple, before: Before): { kind: Attraction; line: InShortLine } | null {
   if (couple.form !== 'couple' || couple.under18) return null
   const found = attractionOf(...couple.people)
   if (!found) return null
@@ -115,14 +129,17 @@ function writePull(couple: Couple, before: Before): InShortLine | null {
   const index =
     order.find((i) => !quotesIn(scenes[i].any[0]).some((quote) => said.includes(quote))) ?? from0
   const [S, T] = couple.people.map(({ sky }) => bi(SIGN_NAME[sky.Venus.sign]))
-  const [U, V] = couple.people.map(({ sky }) => bi(SIGN_NAME[sky.Mars.sign]))
+  const [P, Q] = couple.people.map(({ sky }) => bi(SIGN_NAME[sky.Mars.sign]))
+  /** The Venus of {V} and the Mars of {M}: the half that fits when only one does. */
+  const [W, L] = from === 0 ? [T, P] : [S, Q]
+  const holes = { ...names, S, T, P, Q, W, L }
   return {
-    id: `short.pull.${kind}.${index}`,
-    title: bi(PULL_TITLE[kind]),
-    text: fill(versionFor(couple.voice, scenes[index]), names),
-    why: {
-      ...reason(WHY_ATTRACTION[kind], names, 'sky'),
-      how: fill(HOW_ATTRACTION, { ...names, S, T, U, V }),
+    kind,
+    line: {
+      id: `short.pull.${kind}.${index}`,
+      title: fill(PULL_TITLE[kind], names),
+      text: fill(versionFor(couple.voice, scenes[index]), names),
+      why: { ...reason(WHY_ATTRACTION[kind], holes, 'sky'), how: fill(HOW_ATTRACTION, holes) },
     },
   }
 }
@@ -152,7 +169,7 @@ function fitting(couple: Couple, scene: EasyScene, seats: Seats, before: Before)
   if (!ahead) return true
   const actor = seats[ahead]
   if (before.front !== null && before.front !== actor) return false
-  return fitsDecides(couple, actor) && !againstOthers(before.gives.actors, actor)
+  return fitsDecides(couple, actor) && !againstOthers(before.opening.actors, actor)
 }
 
 /**
@@ -171,13 +188,18 @@ interface Picked {
   looks: Who[]
   actors: Who[]
   hopes: Who[]
-  topics: string[]
 }
 
 /** The two scenes together: the first pair of versions that fits the report and each other. */
-function pickTwo(couple: Couple, easy: Half, work: Half | null, before: Before): Picked[] {
-  const orderOf = ({ scenes, turn }: Half) => scenes.map((_, step) => (turn + step) % scenes.length)
-  const good = (half: Half, index: number) =>
+function pickTwo(
+  couple: Couple,
+  easy: Half<unknown>,
+  work: Half<unknown> | null,
+  before: Before
+): Picked[] {
+  const orderOf = ({ scenes, turn }: Half<unknown>) =>
+    scenes.map((_, step) => (turn + step) % scenes.length)
+  const good = (half: Half<unknown>, index: number) =>
     fitting(couple, half.scenes[index], half.seats, before)
   const mine = orderOf(easy)
   if (!work) return [picked(couple, easy, mine.find((i) => good(easy, i)) ?? mine[0])]
@@ -192,27 +214,30 @@ function pickTwo(couple: Couple, easy: Half, work: Half | null, before: Before):
   return [picked(couple, easy, i), picked(couple, work, j)]
 }
 
-function picked(couple: Couple, { id, title, scenes, seats, why }: Half, index: number): Picked {
-  const { looks = [], ahead, hopes, about, ...scene } = scenes[index]
+function picked(
+  couple: Couple,
+  { id, title, scenes, seats, why }: Half<unknown>,
+  index: number
+): Picked {
+  const { looks = [], ahead, hopes, ...scene } = scenes[index]
   const row = versionFor(couple.voice, scene)
   const [, first] = /\{(\w)\}/.exec(row[0]) ?? []
   return {
     line: {
       id: `${id}.${index}`,
-      title: bi(title),
+      title: fill(title, hold(couple, seats)),
       text: fill(row, hold(couple, seats)),
       why: why(first ? seats[first] : 0),
     },
     looks: looks.map((hole) => seats[hole]),
     actors: ahead ? [seats[ahead]] : [],
     hopes: hopes ? [seats[hopes]] : [],
-    topics: about ? [about] : [],
   }
 }
 
 /* --------------------------------------------------------- by planets -- */
 
-function byPlanet(couple: Couple, mix: Mix, half: 'easy' | 'work'): Half {
+function byPlanet(couple: Couple, mix: Mix, half: 'easy' | 'work'): Half<Everyday> {
   const { planet, pairing, elements } = mix
   const alike = elements[0] === elements[1]
   const seats: Seats = alike
@@ -244,6 +269,7 @@ function byPlanet(couple: Couple, mix: Mix, half: 'easy' | 'work'): Half {
     )
   }
   return {
+    key: planet,
     id: `short.${half}.${planet}.${pairing}`,
     title: (half === 'easy' ? EASY_TITLE : WORK_TITLE)[planet],
     scenes: EASY_SCENES[planet][pairing],
@@ -256,7 +282,7 @@ function byPlanet(couple: Couple, mix: Mix, half: 'easy' | 'work'): Half {
 /* ------------------------------------------------------- by birth days -- */
 
 /** `told`: the headline is about how the two days meet, and has just given that reason. */
-function byDays(couple: Couple, told: boolean): Half {
+function byDays(couple: Couple, told: boolean): Half<LetterTie['kind']> {
   const [a, b] = couple.people
   const tie = letterTie(a, b)
   const { title, scenes, why } = EASY_BY_DAYS[tie.kind]
@@ -267,20 +293,21 @@ function byDays(couple: Couple, told: boolean): Half {
         ? { L: BIG_PICTURES.has(a.picture) ? 0 : 1, M: BIG_PICTURES.has(a.picture) ? 1 : 0 }
         : { A: 0, B: 1 }
   const [P, Q] = [PICTURE_NAME[a.picture], PICTURE_NAME[b.picture]]
+  /** The big one of two of a kind is named first. */
+  const sizes = seats.L === 1 ? { P: Q, Q: P } : { P, Q }
   const how = fill(P === Q ? HOW.decidesSame : HOW.decides, {
     ...hold(couple, { A: 0, B: 1 }),
     P,
     Q,
   })
   return {
+    key: tie.kind,
     id: `short.easy.days.${tie.kind}`,
     title,
     scenes,
     seats,
     why: () =>
-      told
-        ? reason(WHY_EASY.daysAgain, {}, 'saju')
-        : { ...reason(why, hold(couple, seats), 'saju'), how },
+      told ? null : { ...reason(why, { ...hold(couple, seats), ...sizes }, 'saju'), how },
     /** Two days of one kind always give an even or always an odd turn. */
     turn: Math.floor(couple.turn / 4),
   }
@@ -291,12 +318,12 @@ function byDays(couple: Couple, told: boolean): Half {
 const RANK: Readonly<Record<Starter, number>> = { first: 2, sometimes: 1, waits: 0 }
 
 /** Null when Mars is unsure, or when the rest of the report shows the two the other way round. */
-function byStart(couple: Couple, before: Before): Half | null {
+function byStart(couple: Couple, before: Before): Half<WorkByStart> | null {
   const habits = couple.people.map(starter)
   const [x, y] = habits
   if (!x || !y) return null
   const { mover } = couple.decides
-  const { actors, starters } = before.gives
+  const { actors } = before.opening
   const quick = ([0, 1] as const).map((who) =>
     ['fire', 'air'].includes(elementOfSign(couple.people[who].sky.Mars.sign))
   )
@@ -307,13 +334,12 @@ function byStart(couple: Couple, before: Before): Half | null {
     if (actors.length || (x === 'first' && mover === 'nobody')) return null
     const still = mover === 'nobody' || mover === 'beside'
     kind = x === 'first' ? 'bothGo' : still ? 'nobodyMoves' : 'nobodyAsks'
-    if (x !== 'first' && starters.length) return null
     why = WHY_WORK[x === 'first' ? 'bothGo' : x === 'waits' ? 'bothWait' : 'bothHalf']
   } else {
     const ahead: Who = RANK[x] > RANK[y] ? 0 : 1
     const behind = otherOf(ahead)
     if (mover === 'nobody' || mover === 'both' || moverOf(couple) === behind) return null
-    if (actors.includes(behind) || starters.includes(behind)) return null
+    if (actors.includes(behind)) return null
     kind = 'oneGoes'
     why = WHY_WORK[quick[ahead] && !quick[behind] ? 'quickSign' : 'bigDay']
     seats = { G: ahead, W: behind }
@@ -324,6 +350,7 @@ function byStart(couple: Couple, before: Before): Half | null {
   const holes = { ...hold(couple, seats), P: picture(seats.G), Q: picture(seats.W) }
   const from = why === WHY_WORK.bigDay ? 'saju' : why === WHY_WORK.bothHalf ? 'both' : 'sky'
   return {
+    key: kind,
     id: `short.work.start.${kind}`,
     title,
     scenes,

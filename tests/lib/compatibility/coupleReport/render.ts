@@ -21,9 +21,7 @@ const HEADINGS = {
   pulls: { en: 'What wins each of you over', ko: '서로 이런 데 끌려요' },
   week: { en: 'A normal week', ko: '평범한 한 주' },
   weekCrush: { en: 'Before you write', ko: '연락하기 전에' },
-  ends: { en: 'What ends it', ko: '이 말이면 끝나요' },
-  talk: { en: 'When to talk', ko: '이때 얘기하세요' },
-  gives: { en: 'What you give each other', ko: '서로에게 주는 것' },
+  end: { en: 'What ends it', ko: '이 말이면 끝나요' },
   note: { en: 'One text to send', ko: '보낼 문자 한 통' },
   dates: { en: 'Dates for the two of you', ko: '두 분의 날짜' },
   datesCrush: { en: 'When to ask', ko: '언제 물어보면 좋을까' },
@@ -37,10 +35,11 @@ export function renderReport(report: CoupleReport, language: Language): string {
   const out: string[] = []
   const add = (...lines: string[]) => out.push(...lines, '')
   const t = (text: Bi) => text[language]
-  const why = ({ text, odds }: Why) => `(${t(text)}${odds ? ` ${t(odds.text)}` : ''})`
+  const why = (reason: Why | null) =>
+    reason ? `(${t(reason.text)}${reason.odds ? ` ${t(reason.odds.text)}` : ''})` : ''
   const name = (who: Who) => t(report.people[who].label)
   const quote = (text: Bi) => `“${t(text)}”`
-  const line = ({ text, why: reason }: Line) => add(t(text), why(reason))
+  const line = ({ text, why: reason }: Pick<Line, 'text' | 'why'>) => add(t(text), why(reason))
   const heading = (text: Bi) => add(`## ${t(text)}`)
   const crush = report.form === 'crush'
 
@@ -62,8 +61,8 @@ export function renderReport(report: CoupleReport, language: Language): string {
     for (const { who, gets, missing, keeps, why: reason, note } of pulls) {
       const N = name(who)
       add(
-        `${t({ en: `What wins ${N} over`, ko: `${N}이 끌리는 사람` })}: ${t(gets?.text ?? missing!)}`,
-        `${t({ en: `What keeps ${N}`, ko: `${N}이 오래 좋아하는 사람` })}: ${t(keeps.text)}`,
+        `${t({ en: `What wins ${N} over`, ko: `${N}이 끌리는 순간` })}: ${t(gets?.text ?? missing!)}`,
+        `${t({ en: `What keeps ${N}`, ko: `${N}이 계속 좋아하는 순간` })}: ${t(keeps.text)}`,
         why(reason),
         `${t({ en: `You can text ${N}`, ko: `${N}에게 보낼 문자` })}: ${quote(note)}`
       )
@@ -73,7 +72,12 @@ export function renderReport(report: CoupleReport, language: Language): string {
   heading(crush ? HEADINGS.weekCrush : HEADINGS.week)
   for (const row of report.week) add(`${t(row.title)}. ${t(row.text)}`, why(row.why))
 
-  const { argument, misread } = report
+  const { hurt, argument, misread } = report
+  if (hurt) {
+    heading(hurt.title)
+    for (const { text, say } of hurt.cards) add(t(text), quote(say))
+    add(why(hurt.why))
+  }
   if (argument) {
     heading(argument.title)
     line(argument.starts)
@@ -85,26 +89,15 @@ export function renderReport(report: CoupleReport, language: Language): string {
           : `${one}: ${quote(says)} / ${other}에게는: ${quote(hears)}`
       )
     }
+    const { speaker, say } = argument.end
     add(
-      t(HEADINGS.ends),
-      ...argument.ends.map(({ listener, say }) => {
-        const speaker = name(listener === 0 ? 1 : 0)
-        return `${speaker}${language === 'en' ? ' can say' : '이 할 말'}: ${quote(say)}`
-      })
+      `${t(HEADINGS.end)}. ${name(speaker)}${language === 'en' ? ' can say' : '이 할 말'}: ${quote(say)}`
     )
-    const { bestTime, tells } = argument
-    add(t(HEADINGS.talk), t(bestTime.text), why(bestTime.why))
-    if (tells) add(t(tells.title), ...tells.lines.map(t), why(tells.why))
   }
   if (misread) {
     heading(misread.title)
     line(misread.line)
   }
-  if (report.gives) {
-    heading(HEADINGS.gives)
-    report.gives.forEach(line)
-  }
-
   const note = ({ from, to, text, tease }: NoteToSend) =>
     [`${name(from)} → ${name(to)}: ${quote(text)}`, ...(tease ? [t(tease)] : [])].join(' ')
   if (report.notes) {
@@ -145,7 +138,7 @@ export function renderReport(report: CoupleReport, language: Language): string {
   if (report.ask) add(t(HEADINGS.ask), t(report.ask))
   heading(HEADINGS.basis)
   add(t(basis.method))
-  add(`${t(basis.pictures!)} ${t(report.pairName.odds.text)}`)
+  if (basis.pictures) add(t(basis.pictures))
   for (const { text } of basis.leftOut) add(t(text))
   if (basis.dayNote) add(t(basis.dayNote))
   if (basis.ageNote) add(t(basis.ageNote))

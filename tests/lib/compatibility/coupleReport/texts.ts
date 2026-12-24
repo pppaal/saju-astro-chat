@@ -13,11 +13,14 @@ export interface ReportText {
   text: Bi
 }
 
-const whyOf = (part: string, why: Why): ReportText[] => [
-  { part: `${part}.why`, text: why.text },
-  ...(why.odds ? [{ part: `${part}.odds`, text: why.odds.text }] : []),
-  ...(why.how ? [{ part: `${part}.how`, text: why.how }] : []),
-]
+const whyOf = (part: string, why: Why | null): ReportText[] =>
+  why
+    ? [
+        { part: `${part}.why`, text: why.text },
+        ...(why.odds ? [{ part: `${part}.odds`, text: why.odds.text }] : []),
+        ...(why.how ? [{ part: `${part}.how`, text: why.how }] : []),
+      ]
+    : []
 
 /** The pull, what is easy and what takes work, as far as the page has them. */
 export const linesOf = ({ pull, easy, work }: InShort): InShortLine[] =>
@@ -28,7 +31,7 @@ export const linesOf = ({ pull, easy, work }: InShort): InShortLine[] =>
  * two texts to send the visitor sees one, `both` gives the other one too.
  */
 export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visitor'): ReportText[] {
-  const { lead, pairName, inShort, pulls, week, argument, misread, gives, notes } = report
+  const { lead, pairName, inShort, pulls, week, hurt, argument, misread, notes } = report
   return [
     { part: 'pairName', text: pairName.text },
     { part: 'lead', text: lead.text },
@@ -59,6 +62,16 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
       { part: `week.${topic}`, text },
       ...whyOf(`week.${topic}`, why),
     ]),
+    ...(hurt
+      ? [
+          { part: 'hurt.title', text: hurt.title },
+          ...hurt.cards.flatMap(({ text, say }) => [
+            { part: 'hurt', text },
+            { part: 'hurt.say', text: say },
+          ]),
+          ...whyOf('hurt', hurt.why),
+        ]
+      : []),
     ...(argument
       ? [
           { part: 'argument.title', text: argument.title },
@@ -68,16 +81,7 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
             { part: 'argument.says', text: says },
             { part: 'argument.hears', text: hears },
           ]),
-          ...argument.ends.map(({ say }) => ({ part: 'argument.ends', text: say })),
-          ...(argument.tells
-            ? [
-                { part: 'argument.tells.title', text: argument.tells.title },
-                ...argument.tells.lines.map((text) => ({ part: 'argument.tells', text })),
-                ...whyOf('argument.tells', argument.tells.why),
-              ]
-            : []),
-          { part: 'argument.bestTime', text: argument.bestTime.text },
-          ...whyOf('argument.bestTime', argument.bestTime.why),
+          { part: 'argument.end', text: argument.end.say },
         ]
       : []),
     ...(misread
@@ -87,7 +91,6 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
           ...whyOf('misread', misread.line.why),
         ]
       : []),
-    ...(gives ?? []).flatMap(({ text, why }) => [{ part: 'gives', text }, ...whyOf('gives', why)]),
     ...(notes
       ? [
           ...notes.items
@@ -143,7 +146,6 @@ export function restOf(report: CoupleReport): ReportText[] {
     ...(ask ? [{ part: 'ask', text: ask }] : []),
     { part: 'basis.method', text: basis.method },
     { part: 'basis.pictures', text: basis.pictures! },
-    { part: 'basis.pictures.odds', text: report.pairName.odds.text },
     ...basis.leftOut.map(({ text }) => ({ part: 'basis.leftOut', text })),
     ...basis.ourRules.map((text) => ({ part: 'basis.ourRules', text })),
     ...(basis.dayNote ? [{ part: 'basis.dayNote', text: basis.dayNote }] : []),

@@ -29,9 +29,8 @@ const CLOCK = new RegExp(
 )
 const JUST_NAMES: ReadonlySet<string> = new Set(['picture.names', 'messages.linkTitle'])
 const OPENS_SENTENCE = /(?:^|[.?!][”’)]?\s+|[.?!:,]\s*“)$|^“$/
-/** The best hours, the hour to talk, and the messages with which somebody asks a crush out. */
-const MAY_NAME_AN_HOUR =
-  /^(week\.clocks|argument\.bestTime|notes|pulls\.note|messages|basis\.dayNote)/
+/** The best hours and the messages with which somebody asks a crush out. */
+const MAY_NAME_AN_HOUR = /^(week\.clocks|notes|pulls\.note|messages|basis\.dayNote)/
 
 const EXPLAINED = 'saju, Korean birthday reading'
 
@@ -147,7 +146,7 @@ export function untrueReasons(couple: Couple, texts: ReportText[]): string[] {
       }
     }
     // "Alma’s Venus, the planet of affection, is in Leo, ... Bruno’s is in Aries"
-    planet = null
+    planet = /^\S.* has Mars in/.test(en) ? 'Mars' : null
     for (const [found, name, named, sign] of en.matchAll(
       new RegExp(
         `(${names}|[Yy]our?)(?:’s)? (?:(Mercury|Venus|Mars)(?:, the planet of [^,]+,)? )?` +
@@ -161,6 +160,18 @@ export function untrueReasons(couple: Couple, texts: ReportText[]): string[] {
         const { sky } = /^your?$/i.test(name) ? couple.people[couple.you ?? 0] : who(name)
         if (!sky[planet].signSure || sky[planet].sign !== sign) bad(`${planet} in ${sign}`)
       }
+    }
+    // "Alma has Mars in Leo and Mercury in Pisces." and "Alma has Mars in Leo, Bruno in Aries."
+    for (const [, one, mars, mercury, other, theirs] of en.matchAll(
+      new RegExp(
+        `(${names}) has Mars in (\\w+)(?: and Mercury in (\\w+))?(?:, (${names}) in (\\w+))?`,
+        'g'
+      )
+    )) {
+      const { Mars, Mercury } = who(one).sky
+      if (!Mars.signSure || Mars.sign !== mars) bad(`Mars in ${mars}`)
+      if (mercury && (!Mercury.signSure || Mercury.sign !== mercury)) bad(`Mercury in ${mercury}`)
+      if (other && who(other).sky.Mars.sign !== theirs) bad(`Mars in ${theirs}`)
     }
     // "Mars is in a quick sign for Alma and in a slow one for Bruno"
     for (const [, speed, of] of en.matchAll(

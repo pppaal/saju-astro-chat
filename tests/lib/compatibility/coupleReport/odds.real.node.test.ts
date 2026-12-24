@@ -13,8 +13,6 @@ vi.setConfig({ testTimeout: 300_000 })
 import { readPerson, type PersonFacts } from '@/lib/compatibility/coupleReport/facts/person'
 import { rareFacts, type RareId } from '@/lib/compatibility/coupleReport/facts/rare'
 import { isRare, oddsOf, percentOf } from '@/lib/compatibility/coupleReport/odds'
-import { readCouple } from '@/lib/compatibility/coupleReport/write/couple'
-import { writePairName } from '@/lib/compatibility/coupleReport/write/pairName'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
 import { CITIES, dice, OPTIONS, person, placeOf } from './people'
 
@@ -62,22 +60,6 @@ describeRealEphemeris('numbers that follow from the calendar', () => {
       expect(oddsOf(id)).toMatchObject({ how: 'exact', oneIn: oneIn(id) })
     }
     expect(oddsOf('push-and-pull')).toMatchObject({ how: 'exact', oneIn: 56 })
-  })
-
-  it('say how many pairs get the same two pictures', () => {
-    const name = (a: string, b: string) => {
-      const couple = readCouple(
-        { kind: 'dating', people: [person(null, a), person(null, b)] },
-        OPTIONS
-      )
-      const { text, odds } = writePairName(couple)
-      return { text: text.en, oneIn: odds.oneIn }
-    }
-    const ten = Array.from({ length: 10 }, (_, i) => iso(Date.parse('1980-05-01') + i * DAY))
-    const all = ten.flatMap((a) => ten.map((b) => name(a, b)))
-    for (const { text, oneIn } of all) {
-      expect(all.filter((other) => other.text === text)).toHaveLength(100 / oneIn)
-    }
   })
 })
 

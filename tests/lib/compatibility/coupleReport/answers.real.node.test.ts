@@ -82,15 +82,21 @@ describeRealEphemeris('what is easy and what takes work', () => {
 
   it('gives every line its own reason, true and pointing the same way', () => {
     let checked = 0
+    let silent = 0
     for (const { couple, report } of made) {
       const { easy, work } = report.inShort!
       for (const line of [easy, work]) {
         if (!line) continue
         const planet = /Mercury|Venus|Mars/.exec(line.id)?.[0]
+        // The headline has said the same reason already: then the line has none of its own.
+        if (!line.why) {
+          silent++
+          continue
+        }
         const text = line.why.text.en
         if (!planet) {
           expect(text).toMatch(
-            / birth days? |born on (a big|the same kind of) day|Mars is in a (quick|slow) sign|half quick, half slow/
+            / birth days?[ ,]|born on (a big|the same kind of) day|Mars is in a (quick|slow) sign|half quick, half slow/
           )
           continue
         }
@@ -112,6 +118,7 @@ describeRealEphemeris('what is easy and what takes work', () => {
       }
     }
     expect(checked).toBeGreaterThan(350)
+    expect(silent / made.length).toBeLessThan(0.25)
   })
 
   it('describes one kind of sign with one planet always in the same words', () => {
@@ -119,7 +126,7 @@ describeRealEphemeris('what is easy and what takes work', () => {
     for (const { report } of made) {
       for (const line of [report.inShort!.easy, report.inShort!.work]) {
         const planet = /Mercury|Venus|Mars/.exec(line?.id ?? '')?.[0]
-        if (!line || !planet) continue
+        if (!line?.why || !planet) continue
         for (const [, kind, words] of line.why.text.en.matchAll(
           /(fire|earth|air|water) signs (?!get along)([^,.]+)/gi
         )) {
@@ -147,17 +154,14 @@ describeRealEphemeris('what is easy and what takes work', () => {
         return x === y || GET_ALONG.has(`${x} ${y}`)
       }
       const ways = [fits(a, b), fits(b, a)].filter(Boolean).length
+      const better = couple.names[fits(a, b) ? 1 : 0]
       expect(pull!.title.en).toBe(
         [
-          'The pull: it grows on you',
-          'The pull: one of you flirts better',
+          'The pull: it takes a while',
+          `The pull: ${better} flirts better`,
           'The pull: from both sides',
         ][ways]
       )
-      if (ways === 1) {
-        const better = couple.names[fits(a, b) ? 1 : 0]
-        expect(pull!.why.text.en).toContain(`fits how ${better} flirts`)
-      }
       both += Number(ways === 2)
     }
     expect(both).toBeGreaterThan(20)
@@ -206,8 +210,9 @@ describeRealEphemeris('what wins each of the two over', () => {
       expect(report.pulls?.map(({ who }) => who)).toEqual([0, 1])
       expect(report.notes).toBeNull()
       for (const { keeps, note } of report.pulls!) {
-        expect(keeps.text.en).toMatch(/^Somebody who(’s)? /)
-        expect(keeps.text.ko).toMatch(/사람\.$/)
+        // A moment. "Somebody who ..." reads as if a husband were still looking.
+        expect(keeps.text.en).not.toMatch(/\b[Ss]omebody who\b/)
+        expect(keeps.text.ko).toMatch(/때\.$/)
         expect(note.en && note.ko).toBeTruthy()
       }
     }
@@ -239,16 +244,14 @@ describeRealEphemeris('what wins each of the two over', () => {
     expect(unsure).toBeGreaterThan(3)
   })
 
-  it('never says the same about both, and never what the other one does', () => {
-    for (const { couple, report } of couples()) {
+  it('never says the same about both, and never promises something', () => {
+    for (const { report } of couples()) {
       const [one, other] = report.pulls!
       if (one.gets && other.gets) expect(one.gets.text.en).not.toBe(other.gets.text.en)
       expect(one.keeps.text.en).not.toBe(other.keeps.text.en)
       expect(one.note.en).not.toBe(other.note.en)
-      for (const { who, gets, keeps } of report.pulls!) {
-        const theirName = report.people[who === 0 ? 1 : 0].name!
+      for (const { gets, keeps } of report.pulls!) {
         for (const text of [gets?.text.en ?? '', keeps.text.en]) {
-          expect(text).not.toContain(theirName)
           expect(text).not.toMatch(/meant for|will|always|soul|destin/i)
         }
       }

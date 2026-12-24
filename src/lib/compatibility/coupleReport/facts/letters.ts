@@ -4,7 +4,9 @@
  */
 import {
   BRANCH_CHUNG,
+  BRANCH_HAE,
   BRANCH_HAP,
+  BRANCH_PA,
   BRANCH_WONJIN,
   EL_CONTROLS,
   STEM_EL,
@@ -152,6 +154,14 @@ export function animalTie(a: string, b: string): AnimalTie {
  */
 export const atOdds = (a: string, b: string) =>
   a !== b && (isHyeong(a, b) || BRANCH_WONJIN[a] === b)
+
+/** Two animals that rub each other in any of the ways our calendar counts, two Horses included. */
+export const rubs = (a: string, b: string) =>
+  animalTie(a, b) === 'across' ||
+  atOdds(a, b) ||
+  (a === b && isHyeong(a, a)) ||
+  BRANCH_HAE[a] === b ||
+  BRANCH_PA[a] === b
 
 const CIRCLE = '子丑寅卯辰巳午未申酉戌亥'
 /** One animal, or two of one team of three even without the strong middle one. */

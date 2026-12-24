@@ -1,6 +1,6 @@
 /**
- * Days for two people: what our own calendar marks good or ordinary for both, and a short stretch it
- * marks good for neither. Only sorting happens here, the marks are the calendar's.
+ * Days for two people: what our own calendar marks good or ordinary for both, and one day it marks
+ * "take it easy" for both. Only sorting happens here, the marks are the calendar's.
  */
 import type { IsoDate } from '../types'
 import type { DayFor } from './dayMarks'
@@ -28,10 +28,15 @@ export interface DayForTwo {
 
 export type DaysOf = Map<IsoDate, DayFor>
 
+/** From here on a day has a reason for both of the two. */
+const A_REASON_FOR_BOTH = 2
+/** From here on a day has a fact of its own for one of the two, and a word for the other. */
+const A_REAL_REASON = 3
+
 /**
- * Up to three days, in calendar order. Days marked good for both come first, then those with a reason
- * to tell, then the better day for whoever has it harder. Two days that are good for both are better
- * company alone, and a third day without a reason stays out of the list.
+ * Up to three days, in calendar order. Days marked good for both come first, then those that can be
+ * explained to both, then the better day for whoever has it harder. Two days that are good for both
+ * are better company alone, and a third day without a real reason stays out of the list.
  */
 export function pickGoodDays(
   a: DaysOf,
@@ -43,7 +48,7 @@ export function pickGoodDays(
   }: {
     allowed?: (date: IsoDate) => boolean
     most?: number
-    /** For how many of the two the letters of the day explain the mark. */
+    /** How well the letters of the day explain the mark to both, 0 to 4. */
     reasons?: (date: IsoDate) => number
   } = {}
 ): DayForTwo[] {
@@ -70,7 +75,7 @@ export function pickGoodDays(
   const picked: DayForTwo[] = []
   for (const { date, goodForBoth, reasons: told } of days) {
     if (picked.length === most) break
-    if (reasons && told === 0 && picked.length >= ENOUGH_GOOD_DAYS) continue
+    if (reasons && told < A_REAL_REASON && picked.length >= ENOUGH_GOOD_DAYS) continue
     const sameWeekday = picked.filter((p) => weekdayOf(p.date) === weekdayOf(date)).length
     if (sameWeekday >= MOST_ON_ONE_WEEKDAY) continue
     if (picked.some((p) => daysBetween(p.date, date) < DAYS_APART)) continue
@@ -83,24 +88,28 @@ export function pickGoodDays(
 }
 
 /**
- * Two days in a row that are good for neither of the two, where it is hardest for both together.
- * First a weekend, because that is when people have plans to keep small.
+ * One day that both calendars mark "take it easy". Only one that can be explained to both, first
+ * one of the weekend, because that is when people have plans to keep small, then the hardest one.
  */
-export function pickEasyDays(
+export function pickEasyDay(
   a: DaysOf,
   b: DaysOf,
-  hasReason: (days: [IsoDate, IsoDate]) => boolean = () => true
-): [IsoDate, IsoDate] | null {
-  const uneasy = (date: IsoDate) => Boolean(a.get(date)?.uneasy && b.get(date)?.uneasy)
-  const windows = [...a.keys()].flatMap((from) => {
-    const days: [IsoDate, IsoDate] = [from, plusDays(from, 1)]
-    if (!days.every(uneasy) || !hasReason(days)) return []
-    const score = days.reduce((sum, day) => sum + a.get(day)!.score + b.get(day)!.score, 0)
-    return [{ days, score, weekend: weekdayOf(from) === 6 }]
-  })
-  const [first] = windows.sort(
-    (p, q) =>
-      Number(q.weekend) - Number(p.weekend) || p.score - q.score || (p.days[0] < q.days[0] ? -1 : 1)
-  )
-  return first ? first.days : null
+  { reasons = () => A_REAL_REASON }: { reasons?: (date: IsoDate) => number } = {}
+): IsoDate | null {
+  const [first] = [...a.keys()]
+    .filter((date) => a.get(date)!.easy && b.get(date)?.easy && reasons(date) >= A_REASON_FOR_BOTH)
+    .map((date) => ({
+      date,
+      reasons: Math.min(reasons(date), A_REAL_REASON),
+      free: isFreeDay(date),
+      score: a.get(date)!.score + b.get(date)!.score,
+    }))
+    .sort(
+      (p, q) =>
+        Number(q.free) - Number(p.free) ||
+        q.reasons - p.reasons ||
+        p.score - q.score ||
+        (p.date < q.date ? -1 : 1)
+    )
+  return first?.date ?? null
 }

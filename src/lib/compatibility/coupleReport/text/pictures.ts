@@ -52,23 +52,11 @@ export const TWIN_NAME: Readonly<Record<DayPicture, Row>> = {
   rain: ['Rain and Rain', '비와 비'],
 }
 
-/** Exact: ten pictures, all equally common. */
-export const PAIR_ODDS = {
-  different: [
-    'There are ten, so 1 in 50 pairs of birthdays gets these two.',
-    '그림은 열 가지라서, 생일 50쌍 가운데 1쌍이 이 두 그림이에요.',
-  ],
-  same: [
-    'There are ten, so 1 in 100 pairs of birthdays gets this one twice.',
-    '그림은 열 가지라서, 생일 100쌍 가운데 1쌍이 이 그림을 둘 다 받아요.',
-  ],
-} as const satisfies Record<string, Row>
-
 /** In the fold "Where this comes from". {P} and {Q} are the pictures. */
 export const PICTURES_FROM = {
   named: [
-    'The name above the headline comes from saju, too: every birth day has a picture. {A}’s is {P}, {B}’s is {Q}.',
-    '제목 위의 이름도 사주에서 왔어요. 태어난 날마다 그림이 하나씩 있어요. {A}은 {P}, {B}은 {Q|이에요}.',
+    'The name above the headline comes from saju, too: every birth day has one of ten pictures. {A}’s is {P}, {B}’s is {Q}.',
+    '제목 위의 이름도 사주에서 왔어요. 태어난 날마다 열 가지 그림 가운데 하나가 있어요. {A}은 {P}, {B}은 {Q|이에요}.',
   ],
   same: [
     'The name above the headline comes from saju, too: every birth day has a picture, and you two have the same one.',

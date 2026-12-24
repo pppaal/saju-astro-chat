@@ -1,0 +1,192 @@
+/**
+ * "Where it can hurt": how somebody is when something hurts, and one sentence that helps. How they
+ * are mad comes from Mars, how they say so from Mercury. That is an old rule, the scenes are ours.
+ */
+import type { SkyElement } from '../facts/sky'
+import type { Row } from './fill'
+
+/** {N} is the one it is about, {O} the other one. */
+export interface Hurt {
+  text: Row
+  /** What {N} can say to {O}. */
+  say: Row
+  /** {O} doesn't see it here. */
+  careless?: true
+}
+
+/**
+ * `even`: Mars and Mercury are both in a quick sign (fire or air) or both in a slow one. `mixed`: one
+ * is quick and the other one slow, and that is what the scene shows: a person who is up at once and
+ * finds the words much later is one person, not two.
+ */
+export const HURT: Readonly<
+  Record<SkyElement, Readonly<Record<'even' | 'mixed', readonly Hurt[]>>>
+> = {
+  fire: {
+    even: [
+      {
+        text: [
+          '{N} gets loud, and five minutes later it’s over. {N} just forgets to say so.',
+          '{N}은 목소리가 커졌다가 오 분이면 풀려요. 풀렸다는 말만 깜빡해요.',
+        ],
+        say: ['I was loud. I’m done being mad. Are you?', '아까 목소리가 컸지. 난 다 풀렸어. 넌?'],
+      },
+      {
+        text: [
+          '{N} says the sharp thing first and the nice thing an hour later.',
+          '{N}은 센 말을 먼저 하고, 다정한 말은 한 시간 뒤에 해요.',
+        ],
+        say: ['That came out too hard. Can I try again?', '말이 너무 셌어. 다시 말해도 돼?'],
+      },
+    ],
+    mixed: [
+      {
+        text: [
+          '{N} drives over in ten minutes and needs an hour to say why.',
+          '{N}은 십 분 만에 달려와 놓고, 왜 왔는지는 한 시간 뒤에 말해요.',
+        ],
+        say: ['I’m here. The words take a minute.', '나 왔어. 말은 조금만 기다려 줘.'],
+      },
+      {
+        text: [
+          '{N} leaves the room fast and finds the right words an hour later.',
+          '{N}은 방을 휙 나가 놓고, 할 말은 한 시간 뒤에 찾아요.',
+        ],
+        say: ['I couldn’t say it before. Now I can.', '아까는 말이 안 나왔어. 이제 할 수 있어.'],
+      },
+    ],
+  },
+  earth: {
+    even: [
+      {
+        text: [
+          '{N} gets very short and very busy. The kitchen has never been so clean.',
+          '{N}은 말이 짧아지고 갑자기 바빠져요. 부엌이 그렇게 깨끗할 수가 없어요.',
+        ],
+        say: [
+          'I’m still a little mad. Give me until tonight.',
+          '아직 조금 화났어. 저녁까지만 시간 줘.',
+        ],
+      },
+      {
+        text: [
+          '{N} says, “Doesn’t matter,” and still knows the date in spring.',
+          '{N}은 “됐어” 해 놓고, 봄이 돼도 그 날짜를 기억해요.',
+        ],
+        say: [
+          'Something small still bothers me. Can I tell you?',
+          '작은 일 하나가 아직 걸려. 얘기해도 돼?',
+        ],
+      },
+    ],
+    mixed: [
+      {
+        text: [
+          '{N} says it right away and is still chewing on it two days later.',
+          '{N}은 바로 말해 놓고도, 이틀 뒤까지 그 일을 곱씹어요.',
+        ],
+        say: ['We talked about it, and I’m not over it yet.', '얘기는 했는데, 나 아직 덜 풀렸어.'],
+      },
+      {
+        text: [
+          '{N} talks it all through and stays mad until after the weekend.',
+          '{N}은 말로는 다 풀어 놓고, 마음은 주말이 지나야 풀려요.',
+        ],
+        say: [
+          'You did nothing new. I’m just slow at this.',
+          '네가 또 뭘 한 건 아니야. 난 푸는 게 느려.',
+        ],
+      },
+    ],
+  },
+  air: {
+    even: [
+      {
+        text: [
+          '{N} gives five good reasons. That it hurt isn’t one of them.',
+          '{N}은 이유를 다섯 가지 대요. 서운했다는 말은 거기 없어요.',
+        ],
+        say: ['Forget the reasons. It hurt.', '이유는 다 됐고, 서운했어.'],
+      },
+      {
+        text: [
+          '{N} makes a joke, then a point, then another point. It was never about that.',
+          '{N}은 농담하고, 따지고, 또 따져요. 사실은 그 얘기가 아니에요.',
+        ],
+        say: [
+          'I don’t want to be right. I want us to be good.',
+          '이기려는 거 아니야. 잘 지내고 싶어.',
+        ],
+      },
+    ],
+    mixed: [
+      {
+        text: [
+          '{N} argues every point, and the one that hurt comes last, at the door.',
+          '{N}은 하나하나 다 따지고, 정작 서운한 건 나가면서 말해요.',
+        ],
+        say: ['Wait, I left out the real one.', '잠깐, 진짜 하고 싶은 말을 빼먹었어.'],
+      },
+      {
+        text: [
+          '{N} has an answer to everything, except to “What’s wrong?”',
+          '{N}은 뭐든 바로 대답해요. “왜 그래?”만 빼고요.',
+        ],
+        say: ['I don’t know yet. Ask me after dinner.', '아직 모르겠어. 저녁 먹고 물어봐 줘.'],
+      },
+    ],
+  },
+  water: {
+    even: [
+      {
+        text: [
+          '{N} goes quiet and thinks {O} can tell. {O} can’t.',
+          '{N}은 말이 없어지고, {O}이 알 거라고 생각해요. {O}은 몰라요.',
+        ],
+        say: ['I need an hour, and then I’ll tell you.', '한 시간만 줘. 그다음에 말할게.'],
+        careless: true,
+      },
+      {
+        text: [
+          '{N} says it’s okay and waits for somebody to ask again.',
+          '{N}은 괜찮다고 해 놓고, 누가 한 번 더 물어봐 주길 기다려요.',
+        ],
+        say: ['It wasn’t okay. Ask me again?', '사실 안 괜찮았어. 다시 물어봐 줄래?'],
+      },
+    ],
+    mixed: [
+      {
+        text: [
+          '{N} talks about everything, except the thing that hurt.',
+          '{N}은 이 얘기 저 얘기 다 해요. 서운한 얘기만 빼고요.',
+        ],
+        say: ['I left something out. I was hurt.', '하나 빼먹었어. 나 서운했어.'],
+      },
+      {
+        text: [
+          '{N} says, “All good,” a little too fast, and means it on Friday.',
+          '{N}은 “다 괜찮아”를 너무 빨리 말해요. 진짜 괜찮은 건 금요일쯤이고요.',
+        ],
+        say: ['I said that too fast. It did hurt.', '너무 빨리 대답했어. 사실 서운했어.'],
+      },
+    ],
+  },
+}
+
+/** One reason for both, in everyday words. The signs stand one tap away. */
+export const WHY_HURT: Row = [
+  'Why: Mars is how somebody gets mad, Mercury is how they say it.',
+  '근거: 화성은 어떻게 화내는지, 수성은 그걸 어떻게 말하는지예요.',
+]
+export const HOW_HURT = {
+  /** {S} and {T}: Mars and Mercury of {A}. {U} and {V}: of {B}. */
+  both: [
+    '{A} has Mars in {S} and Mercury in {T}. {B} has Mars in {U} and Mercury in {V}. Fire and air signs are quick, earth and water signs take longer.',
+    '{A}은 화성이 {S}, 수성이 {T}예요. {B}은 화성이 {U}, 수성이 {V}예요. 불과 공기의 별자리는 빠르고, 흙과 물의 별자리는 오래 걸려요.',
+  ],
+  /** Mercury changed signs on one of the birthdays. */
+  mars: [
+    '{A} has Mars in {S}, {B} in {U}. Fire and air signs are quick, earth and water signs take longer.',
+    '화성이 {A}은 {S}, {B}은 {U}예요. 불과 공기의 별자리는 빠르고, 흙과 물의 별자리는 오래 걸려요.',
+  ],
+} as const satisfies Record<string, Row>

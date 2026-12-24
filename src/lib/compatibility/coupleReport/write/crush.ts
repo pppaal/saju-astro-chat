@@ -17,7 +17,7 @@ import {
 import { bi, fill, withArticle, type Holes, type Row } from '../text/fill'
 import { SEND } from '../text/fixed'
 import { PICTURE_THING } from '../text/pictures'
-import { HOW, SIGN_GLOSS } from '../text/why'
+import { HOW, MERCURY_GLOSS } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import {
   COUPLE_REPORT_VERSION,
@@ -26,7 +26,7 @@ import {
   type Line,
   type WeekRow,
 } from '../types'
-import { turnOfArgument } from './argue'
+import { replyOf } from './argue'
 import { writeBasis } from './basis'
 import { hold, withoutSecondName, type Couple } from './couple'
 import { viewOf, writePairName } from './pairName'
@@ -47,7 +47,7 @@ export function writeCrush(couple: Couple): CoupleReport {
   const sky: Holes = {
     ...names,
     S: bi(SIGN_NAME[Mercury.sign]),
-    g: bi(SIGN_GLOSS[Mercury.sign]),
+    g: bi(MERCURY_GLOSS[Mercury.sign]),
   }
   const pictured: Holes = { ...names, P: bi(PICTURE_THING[picture]) }
 
@@ -105,7 +105,7 @@ export function writeCrush(couple: Couple): CoupleReport {
     week,
     argument: null,
     misread: writeMisread(couple),
-    gives: null,
+    hurt: null,
     notes: {
       items: [
         {
@@ -118,7 +118,7 @@ export function writeCrush(couple: Couple): CoupleReport {
       why: note
         ? reason(
             CRUSH.whyMessage,
-            { ...names, S: bi(SIGN_NAME[Venus.sign]), g: signLike(couple, OTHER, 'Venus') },
+            { ...names, S: bi(SIGN_NAME[Venus.sign]), g: signLike(couple.people[OTHER], 'Venus') },
             'sky'
           )
         : reason(CRUSH.whyMessagePlain, {}, 'both', { ours: true }),
@@ -139,7 +139,7 @@ export function writeCrush(couple: Couple): CoupleReport {
       linkText: fill(SEND.linkText, { L: quietLine }),
     },
     ask: null,
-    basis: writeBasis(couple, { lead, alsoRare, week, pairName }),
+    basis: writeBasis(couple, { lead, alsoRare }),
   }
 }
 
@@ -178,7 +178,7 @@ function whenToWrite(animal: Animal, names: Holes): Line {
 
 /** One sentence of the visitor that the other one would hear differently. */
 function writeMisread(couple: Couple): CoupleReport['misread'] {
-  const turn = turnOfArgument(couple, 0)
+  const turn = replyOf(couple, 0)
   if (!turn) return null
   const [mine, theirs] = couple.people.map((person) => bi(SIGN_NAME[person.sky.Mars.sign]))
   const names = hold(couple, { N: OTHER })

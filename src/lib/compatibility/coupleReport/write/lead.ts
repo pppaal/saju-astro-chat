@@ -5,6 +5,7 @@
  */
 import { isRare, oddsOf, percentOf } from '../odds'
 import { ANIMAL_NAME, ELEMENT_NAME, SAJU_ELEMENTS } from '../facts/letters'
+import { easiestAndHardest, EVERYDAY } from '../facts/easy'
 import type { PersonFacts } from '../facts/person'
 import {
   MEETINGS,
@@ -41,6 +42,8 @@ export interface Opening {
   /** The rare facts that were said, so that no later part says them again. */
   facts: RareFact[]
   from: 'fact' | 'alike' | 'decides'
+  /** Who acts in it while the other one hesitates. */
+  actors: Who[]
 }
 
 const FROM_SAJU: ReadonlySet<string> = new Set<SharedFact>([
@@ -219,9 +222,23 @@ function lineOf(couple: Couple, fact: RareFact, part: 'lead' | 'also'): Line {
   }
 }
 
+/**
+ * What takes work can't open the report as well: "You two finish each other's sentences" above
+ * "Takes work: talking" is one page with two answers, however close the two planets stand.
+ */
+function takesWork(couple: Couple): (fact: RareFact) => boolean {
+  const planets = EVERYDAY.filter((planet) => planet !== 'Venus' || couple.form === 'couple')
+  const { work } = easiestAndHardest(planets, ...couple.people)
+  if (!work || work.planet === 'Mars') return () => false
+  const name = work.planet.toLowerCase()
+  return ({ id }) => id.toLowerCase().split(/[-.]/).includes(name)
+}
+
 /** The rarest first, then the tighter angle, then a fixed order. */
 function factsInOrder(couple: Couple): RareFact[] {
+  const hard = takesWork(couple)
   return rareFacts(...couple.people)
+    .filter((fact) => !hard(fact))
     .filter(({ id }) => couple.form !== 'friends' || !ROMANTIC.has(id))
     .filter(({ id }) => couple.voice !== 'young' || !GROWN_UP.has(id))
     .filter((fact) => fitsDecides(couple, actorOfFact(fact)))
@@ -267,15 +284,18 @@ export function writeOpening(couple: Couple): Opening {
   if (first) {
     const line = lineOf(couple, first, 'lead')
     const { short } = whyFact(couple, first)
-    return { line, short, alsoRare, facts: [first, ...extra], from: 'fact' }
+    const facts = [first, ...extra]
+    const actors = facts.map(actorOfFact).filter((who) => who !== null)
+    return { line, short, alsoRare, facts, from: 'fact', actors }
   }
   const alike = argueAlike(couple)
-  if (alike) return { ...alike, alsoRare: [], facts: [], from: 'alike' }
+  if (alike) return { ...alike, alsoRare: [], facts: [], from: 'alike', actors: [] }
   return {
     line: { ...decidesAsLead(couple), why: whyDecides(couple).why },
     short: whyDecides(couple).short,
     alsoRare: [],
     facts: [],
     from: 'decides',
+    actors: [],
   }
 }

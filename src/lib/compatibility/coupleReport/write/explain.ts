@@ -8,8 +8,7 @@
  * Mercury, Venus and Mars come with what they stand for. The tables always say it, and every later
  * place of the same report loses it here, in both languages.
  */
-import { MARS_AGAIN } from '../text/why'
-import type { Bi, CoupleReport, Pull, Why } from '../types'
+import type { Bi, CoupleReport, Pull, WeekRow, Why } from '../types'
 
 const FIRST = /\bsaju\b([.,]?)/
 
@@ -35,14 +34,21 @@ const afterWhy = ({ en, ko }: Bi): Bi => ({
 })
 
 /** "Mars is in a quick sign for both of you" stands under one line, not under two. */
-function notAgain<T extends { why: Why }>(row: T, told: Why | undefined): T {
-  if (!told) return row
+function notAgain(row: WeekRow, told: Why | null | undefined): WeekRow {
+  if (!told || !row.why) return row
   const { en, ko } = afterWhy(told.text)
   const { text } = row.why
   if (!text.en.includes(en) || !text.ko.includes(ko)) return row
-  const again = { en: text.en.replace(en, MARS_AGAIN[0]), ko: text.ko.replace(ko, MARS_AGAIN[1]) }
-  return { ...row, why: { ...row.why, text: again } }
+  const rest = { en: text.en.replace(en, '').trim(), ko: text.ko.replace(ko, '').trim() }
+  if (rest.en === 'Why:') return { ...row, why: null }
+  return { ...row, why: { ...row.why, text: startAgain(rest) } }
 }
+
+/** "Why: In saju both birth days are big ones" and "Why: But in saju ..." */
+const startAgain = ({ en, ko }: Bi): Bi => ({
+  en: en.replace(/^Why: +(?:But )?(\w)/, (_, first) => `Why: ${first.toLowerCase()}`),
+  ko: ko.replace(/^근거: +(?:그런데 )?/, '근거: '),
+})
 
 function explainPlanets(report: CoupleReport): CoupleReport {
   const told = new Set<string>()
@@ -54,11 +60,11 @@ function explainPlanets(report: CoupleReport): CoupleReport {
       text
     )
   }
-  const reasoned = <T extends { why: Why }>(part: T, now?: Set<string>): T => ({
+  const reasoned = <T extends { why: Why | null }>(part: T, now?: Set<string>): T => ({
     ...part,
-    why: { ...part.why, text: short(part.why.text, now) },
+    why: part.why && { ...part.why, text: short(part.why.text, now) },
   })
-  const { inShort, pulls, argument, misread, gives, notes } = report
+  const { inShort, pulls, argument, misread, notes } = report
   const lead = reasoned(report.lead)
   const alsoRare = report.alsoRare.map((line) => reasoned(line))
   const answer = inShort && {
@@ -66,7 +72,7 @@ function explainPlanets(report: CoupleReport): CoupleReport {
     easy: reasoned(inShort.easy),
     work: inShort.work && reasoned(inShort.work),
   }
-  /** "What Kayla likes (Venus)" has just said it. */
+  /** The reason of the pull has just said what Venus is. */
   if (inShort?.pull) told.add('Venus')
   /** Each reader sees the two cards in another order, so both or neither of them say it. */
   const before = new Set(told)
@@ -83,7 +89,6 @@ function explainPlanets(report: CoupleReport): CoupleReport {
     week: report.week.map((row) => reasoned(notAgain(row, answer?.work?.why))),
     argument: argument && { ...argument, starts: reasoned(argument.starts) },
     misread: misread && { ...misread, line: reasoned(misread.line) },
-    gives: gives && [reasoned(gives[0]), reasoned(gives[1])],
     notes: notes && reasoned(notes),
   }
 }
@@ -102,9 +107,9 @@ function explainSaju(report: CoupleReport): CoupleReport {
     toldInFold = true
     return { ...why, text, how: { ...why.how, en: explained(why.how.en) } }
   }
-  const line = <T extends { text: Bi; why: Why }>(said: T): T => {
+  const line = <T extends { text: Bi; why: Why | null }>(said: T): T => {
     const text = once(said.text)
-    return { ...said, text, why: reason(said.why) }
+    return { ...said, text, why: said.why && reason(said.why) }
   }
   const reasoned = <T extends { why: Why }>(part: T): T => ({
     ...part,

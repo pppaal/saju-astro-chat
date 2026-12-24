@@ -14,7 +14,6 @@ import { moverOf } from './acts'
 import { hold, otherOf, type Couple } from './couple'
 import { decidesAsRow, whyDecides } from './decides'
 import { writeHours } from './hours'
-import type { Gives } from './gives'
 import type { Opening } from './lead'
 import { writePhones } from './phones'
 import { reason } from './reason'
@@ -42,7 +41,7 @@ export interface Week {
   pickUps: PickUp[]
 }
 
-export function writeWeek(couple: Couple, opening: Opening, gives: Gives): Week {
+export function writeWeek(couple: Couple, opening: Opening): Week {
   const rows: WeekRow[] = []
   if (opening.from !== 'decides') {
     const line = { ...decidesAsRow(couple), why: whyDecides(couple).why }
@@ -52,7 +51,7 @@ export function writeWeek(couple: Couple, opening: Opening, gives: Gives): Week 
   if (phones) rows.push({ topic: 'texting', title: bi(WEEK_TITLE.texting), ...phones })
   rows.push({ topic: 'clocks', ...writeHours(couple) })
 
-  const [last] = [startRow(couple, opening, gives), moneyRow(couple), familyRow(couple)]
+  const [last] = [startRow(couple, opening), moneyRow(couple), familyRow(couple)]
     .filter((row) => row !== null)
     .sort((p, q) => p.common - q.common)
   if (last) rows.push({ topic: last.topic, title: bi(WEEK_TITLE[last.topic]), ...last.line })
@@ -85,7 +84,7 @@ function startKind(front: Starter, back: Starter): StartKind | null {
   return back === 'waits' ? 'waitSometimes' : null
 }
 
-function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | null {
+function startRow(couple: Couple, opening: Opening): LastRow | null {
   const habits = [starter(couple.people[0]), starter(couple.people[1])] as const
   if (!habits[0] || !habits[1]) return null
   const rank = (who: Who) => RANK[habits[who]!]
@@ -94,8 +93,7 @@ function startRow(couple: Couple, opening: Opening, gives: Gives): LastRow | nul
   if (!kind) return null
 
   /** Whoever another part shows acting must be ahead here, too. */
-  if (gives.actors.some((who) => rank(who) <= rank(otherOf(who)))) return null
-  if (gives.starters.some((who) => rank(who) < rank(otherOf(who)))) return null
+  if (opening.actors.some((who) => rank(who) <= rank(otherOf(who)))) return null
   const firstMove = opening.facts.some(({ id }) => id === 'venus-mars-signs')
   if (firstMove && kind === 'waitBoth') return null
 

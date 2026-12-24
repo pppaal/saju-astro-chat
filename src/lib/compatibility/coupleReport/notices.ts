@@ -35,16 +35,21 @@ export const COUPLE_NOTICES = {
   },
   /** Right under the first button that makes a link to a report. Only names somebody typed go along. */
   link: {
-    en: 'Anyone with the link sees first names and this text. Delete it any time, or it’s gone after 90 days. It shows signs, not birthdays, though somebody who knows astrology could work those out.',
-    ko: '링크가 있으면 누구나 이름과 이 글을 볼 수 있어요. 언제든 지울 수 있고, 90일 뒤에는 사라져요. 별자리와 띠는 나오지만 생일은 안 나와요. 점성술을 잘 아는 사람은 거기서 생일을 알아낼 수 있어요.',
+    en: 'Anyone with the link sees first names and this text, for 90 days. Delete it any time.',
+    ko: '링크가 있으면 누구나 이름과 이 글을 90일 동안 볼 수 있어요. 언제든 지울 수 있어요.',
   },
   linkOneName: {
-    en: 'Anyone with the link sees the name you typed and this text. Delete it any time, or it’s gone after 90 days. It shows signs, not birthdays, though somebody who knows astrology could work those out.',
-    ko: '링크가 있으면 누구나 적어 주신 이름과 이 글을 볼 수 있어요. 언제든 지울 수 있고, 90일 뒤에는 사라져요. 별자리와 띠는 나오지만 생일은 안 나와요. 점성술을 잘 아는 사람은 거기서 생일을 알아낼 수 있어요.',
+    en: 'Anyone with the link sees the name you typed and this text, for 90 days. Delete it any time.',
+    ko: '링크가 있으면 누구나 적어 주신 이름과 이 글을 90일 동안 볼 수 있어요. 언제든 지울 수 있어요.',
   },
   linkNoName: {
-    en: 'Anyone with the link sees this text. Delete it any time, or it’s gone after 90 days. It shows signs, not birthdays, though somebody who knows astrology could work those out.',
-    ko: '링크가 있으면 누구나 이 글을 볼 수 있어요. 언제든 지울 수 있고, 90일 뒤에는 사라져요. 별자리와 띠는 나오지만 생일은 안 나와요. 점성술을 잘 아는 사람은 거기서 생일을 알아낼 수 있어요.',
+    en: 'Anyone with the link sees this text, for 90 days. Delete it any time.',
+    ko: '링크가 있으면 누구나 이 글을 90일 동안 볼 수 있어요. 언제든 지울 수 있어요.',
+  },
+  /** One tap away under each of them, behind the question if somebody can work out the birthdays. */
+  linkMore: {
+    en: 'It shows signs, not birthdays. But somebody who knows astrology could work the birthdays out from those.',
+    ko: '별자리와 띠는 나오지만 생일은 안 나와요. 다만 점성술을 잘 아는 사람은 거기서 생일을 알아낼 수 있어요.',
   },
   /** The same for a crush: only the visitor's name is in that link. */
   linkCrush: {

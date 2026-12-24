@@ -1,9 +1,10 @@
 /**
- * The easiest month of a year for two people and the hardest one, if any is hard on both. Our rule,
- * by the letters of the twelve saju months; the page says so.
+ * The easiest and the hardest month of a year for two people. Our rule: every month gets points from
+ * both birthdays, and the page says exactly that. The highest sum among the months that are hard on
+ * neither is the easiest, the lowest sum of all is the hardest.
  */
 import { monthWindows } from '@/lib/calendar-engine/periodPillars'
-import type { PersonFacts } from '../facts/person'
+import { rubsBirthday, type PersonFacts } from '../facts/person'
 import type { IsoDate } from '../types'
 import { luckOf, type Luck } from './luck'
 
@@ -20,7 +21,7 @@ export interface PickedMonths {
   /** True when part of that year is over already. */
   rest: boolean
   best: MonthForTwo | null
-  /** Hard on both of the two, and on the side of love and people. */
+  /** Null when no month is hard on the two together. */
   slow: MonthForTwo | null
 }
 
@@ -53,9 +54,10 @@ export function pickMonths(
 
   const [best = null] = months
     .filter((m) => m.luck.every((l) => l.tone !== 'pressing'))
-    .sort((x, y) => worse(y) - worse(x) || sum(y) - sum(x) || inOrder(x, y))
+    .filter((m) => ![a, b].some((person) => rubsBirthday(person, m.branch)))
+    .sort((x, y) => sum(y) - sum(x) || worse(y) - worse(x) || inOrder(x, y))
   const [slow = null] = months
-    .filter((m) => m.luck.every((l) => l.tone === 'pressing' && l.people === 'rubs'))
-    .sort((x, y) => sum(x) - sum(y) || inOrder(x, y))
+    .filter((m) => sum(m) < 0)
+    .sort((x, y) => sum(x) - sum(y) || worse(x) - worse(y) || inOrder(x, y))
   return { year, rest: !next, best, slow }
 }

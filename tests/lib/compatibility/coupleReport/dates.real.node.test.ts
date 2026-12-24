@@ -14,16 +14,22 @@ vi.mock('@/lib/db/prisma', () => {
   return { prisma: { natalContextCache: empty, calendarBuildCache: empty }, Prisma: {} }
 })
 
+import { monthWindows } from '@/lib/calendar-engine/periodPillars'
 import { loadPlainMonth, natalLoader } from '@/app/calendar/plainMonthServer'
 import { markDays, monthsBetween } from '@/lib/compatibility/coupleReport/dates/dayMarks'
 import {
-  pickEasyDays,
+  pickEasyDay,
   pickGoodDays,
   weekdayOf,
   type DaysOf,
 } from '@/lib/compatibility/coupleReport/dates/pickDays'
+import { luckOf } from '@/lib/compatibility/coupleReport/dates/luck'
 import { pickMonths } from '@/lib/compatibility/coupleReport/dates/pickMonths'
-import { readPerson, type PersonFacts } from '@/lib/compatibility/coupleReport/facts/person'
+import {
+  readPerson,
+  rubsBirthday,
+  type PersonFacts,
+} from '@/lib/compatibility/coupleReport/facts/person'
 import type { CouplePersonInput } from '@/lib/compatibility/coupleReport/types'
 import { todayIn } from '@/lib/compatibility/coupleReport/write/dates'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
@@ -69,20 +75,18 @@ describeRealEphemeris('the marks of a day', () => {
       const ours = await markDays(who, { from, to, ...OPTIONS })
       const pages = [await onTheCalendar(who, ym, 'female'), await onTheCalendar(who, ym, 'male')]
       expect(ours.size).toBe(28)
-      const seen = { good: 0, usable: 0, uneasy: 0, slow: 0 }
-      for (const [date, { good, usable, uneasy, easy }] of ours) {
+      const seen = { good: 0, usable: 0, slow: 0 }
+      for (const [date, { good, usable, easy }] of ours) {
         const marks = pages.map((page) => page.get(date)!)
         const all = (...kinds: string[]) => marks.every((mark) => kinds.includes(mark))
-        expect({ date, good, usable, uneasy, easy }).toEqual({
+        expect({ date, good, usable, easy }).toEqual({
           date,
           good: all('good', 'best'),
           usable: all('good', 'best', 'ordinary'),
-          uneasy: all('mixed', 'easy'),
           easy: all('easy'),
         })
         seen.good += Number(good)
         seen.usable += Number(usable)
-        seen.uneasy += Number(uneasy)
         seen.slow += Number(easy)
       }
       expect(Math.min(...Object.values(seen))).toBeGreaterThan(0)
@@ -126,23 +130,21 @@ describeRealEphemeris('the days we name', () => {
     }
   })
 
-  it('to keep light are uneasy for both, two in a row, and on a weekend if there is one', () => {
+  it('to keep light is one that both calendars mark so, on a weekend if there is one', () => {
     const next = dice(2)
     let found = 0
     for (let i = 0; i < 500; i++) {
       const [a, b] = [marks(next), marks(next)]
-      const easy = pickEasyDays(a, b)
-      const both = [...a.keys()].filter((date) => a.get(date)!.uneasy && b.get(date)!.uneasy)
-      const twoInARow = both.some((date, at) => at > 0 && gap(both[at - 1], date) === 1)
-      expect(easy !== null).toBe(twoInARow)
+      const both = [...a.keys()].filter((date) => a.get(date)!.easy && b.get(date)!.easy)
+      const easy = pickEasyDay(a, b)
+      expect(easy !== null).toBe(both.length > 0)
       if (!easy) continue
       found += 1
-      expect(gap(...easy)).toBe(1)
-      expect(easy.every((date) => both.includes(date))).toBe(true)
-      const weekend = both.some(
-        (date, at) => at > 0 && weekdayOf(date) === 0 && gap(both[at - 1], date) === 1
-      )
-      expect(weekdayOf(easy[0]) === 6).toBe(weekend)
+      expect(both).toContain(easy)
+      const free = (date: string) => [5, 6, 0].includes(weekdayOf(date))
+      expect(free(easy)).toBe(both.some(free))
+      // Without a reason for both of the two there is no such day in the list.
+      expect(pickEasyDay(a, b, { reasons: () => 1 })).toBeNull()
     }
     expect(found).toBeGreaterThan(50)
   })
@@ -172,18 +174,38 @@ describeRealEphemeris('the months we name', () => {
     expect(pick('2026-12-23', 'Asia/Seoul').best).toMatchObject({ from: '2027-06-06' })
   })
 
-  it('are kind to both, and the hard one is hard on both and somewhere in the same year', () => {
-    let slow = 0
+  it('are the highest sum among those that rub neither birthday, and the lowest of all', () => {
+    let [easy, hard] = [0, 0]
     for (let i = 0; i < 200; i++) {
-      const [a, b] = randomPair(i).map(read)
-      const picked = pickMonths(a, b, { today: '2026-12-23', timeZone: OPTIONS.timeZone })
-      if (picked.best) expect(picked.best.luck.map(({ tone }) => tone)).not.toContain('pressing')
-      if (!picked.slow) continue
-      slow += 1
-      expect(picked.slow.from > '2026-12-31' && picked.slow.from < '2028').toBe(true)
-      expect(picked.slow.luck.map(({ tone }) => tone)).toEqual(['pressing', 'pressing'])
+      const people = randomPair(i).map(read)
+      const options = { today: '2026-12-23', timeZone: OPTIONS.timeZone }
+      const { best, slow } = pickMonths(people[0], people[1], options)
+      /** The page says we add up, so it is added up here once more. */
+      const all = monthWindows({ start: '2027-01-01', end: '2027-12-31' }, options.timeZone)
+        .filter(({ startDate }) => startDate.startsWith('2027-'))
+        .map((month) => {
+          const luck = people.map((person) => luckOf(person, month))
+          return {
+            from: month.startDate,
+            sum: luck[0].points + luck[1].points,
+            kind:
+              luck.every(({ tone }) => tone !== 'pressing') &&
+              people.every((person) => !rubsBirthday(person, month.branch)),
+          }
+        })
+      const sumOf = (from: string) => all.find((month) => month.from === from)!.sum
+      const kind = all.filter((month) => month.kind).map(({ sum }) => sum)
+      expect(best === null).toBe(kind.length === 0)
+      if (best) expect(sumOf(best.from)).toBe(Math.max(...kind))
+      const lowest = Math.min(...all.map(({ sum }) => sum))
+      expect(slow === null).toBe(lowest >= 0)
+      if (slow) expect(sumOf(slow.from)).toBe(lowest)
+      if (best && slow) expect(best.from).not.toBe(slow.from)
+      easy += Number(best !== null)
+      hard += Number(slow !== null)
     }
-    expect(slow).toBeGreaterThan(20)
+    expect(easy).toBeGreaterThan(100)
+    expect(hard).toBeGreaterThan(100)
   })
 
   it('never need a clock of their own', () => {
