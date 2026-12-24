@@ -16,6 +16,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 const { describeRealEphemeris } = await import('../../../../helpers/realEphemeris')
 const { factSheet } = await import('@/lib/destiny/twoReports/ai/sheet')
 const { NATAL } = await import('@/lib/destiny/twoReports/ai/sheet/words')
+const { finish, penOf } = await import('@/lib/destiny/twoReports/ai/sheet/pen')
 const { findWords } = await import('@/lib/destiny/twoReports/ai/words')
 const { readYear } = await import('@/lib/destiny/twoReports')
 const { extraPicksOf, picksOf } = await import('@/lib/destiny/twoReports/facts/picks')
@@ -81,17 +82,39 @@ describeRealEphemeris('the fact sheet of made-up births', () => {
         (input.timezone ?? '').replace(/^.*\//, '').replace(/_/g, ' '),
         ...(input.birthTime ? [input.birthTime] : []),
       ].filter(Boolean)
-      // Two clock times are allowed: the start of the saju year, and where the day letter of a birth
-      // without a time changes.
+      // One clock time is allowed, to the half hour: where the day letter of a birth without a time changes.
       const clocks = text.match(/\d{1,2}:\d{2}/g) ?? []
       return [
         ...forbidden.filter((x) => text.includes(x)),
-        ...(clocks.length > (input.birthTime ? 1 : 2) ? [`clocks ${clocks}`] : []),
+        ...(clocks.length > (input.birthTime ? 0 : 1) ? [`clocks ${clocks}`] : []),
+        ...clocks.filter((x) => !/:(?:00|30)$/.test(x)).map((x) => `exact clock ${x}`),
         ...(/\b(?:born in|birthplace|time ?zone|latitude|longitude)\b|출생지|시간대|위도|경도/i.test(
           text
         )
           ? ['a word about the place']
           : []),
+      ]
+    })
+  })
+
+  it('never says on which day the birthday is', () => {
+    const EN = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d/
+    none(({ sheet: { text, lang } }) => {
+      const word = lang === 'en' ? /birthday/ : /생일/
+      const date = lang === 'en' ? EN : /\d+월/
+      return [
+        // The word may stand in the sheet, a date next to it may not.
+        ...text
+          .split(/[\n;.()]| and /)
+          .filter((x) => word.test(x) && date.test(x.replace('1월 1일에 만', '')))
+          .map((x) => `a date beside the birthday: "${x}"`),
+        ...(text.match(lang === 'en' ? /turns? \d+ on.*/g : /(?<!1월 1일)에 만 \d+세.*/g) ?? []),
+        // The Sun comes back to its place on the birthday, and stands at an angle to it on known days.
+        ...(text.match(
+          lang === 'en'
+            ? /\bthe Sun (?:exactly on|at a \w+ angle to|directly opposite) your Sun\b/gi
+            : /태양이 태어날 때의 태양\([^)]*\)과/g
+        ) ?? []),
       ]
     })
   })
@@ -149,6 +172,107 @@ describeRealEphemeris('the fact sheet of made-up births', () => {
       ]
     })
   })
+
+  it('names no love weeks that reach into a week to keep light', () => {
+    none(({ facts, sheet: { text, version, lang } }) => {
+      const v = facts.versions.find((x) => x.version === version)
+      if (!v) return ['no such version']
+      const closed = [...(facts.heavy?.weeks ?? []), ...(version === 'with' ? facts.touchy : [])]
+      const pen = penOf(lang, YEAR)
+      return picksOf(facts, v).meet.flatMap(({ day, weeks }) => {
+        const words = finish([pen.range(weeks)], pen).text.trim()
+        return [
+          ...(weeks.from <= day.date && day.date <= weeks.to ? [] : [`${day.date} outside`]),
+          ...closed
+            .filter((x) => x.from <= weeks.to && x.to >= weeks.from)
+            .map((x) => `${weeks.from} to ${weeks.to} reaches into ${x.from}`),
+          ...(text.includes(lang === 'en' ? `Why these weeks (${words};` : `그 무렵(${words};`)
+            ? []
+            : [`other weeks for ${day.date}`]),
+        ]
+      })
+    })
+  })
+
+  it('gives every stretch to ask a reason that helps', () => {
+    const lines = cases.flatMap(({ who, sheet: { text } }) =>
+      text
+        .split('\n')
+        .filter((x) => /^- (?:Good weeks to ask|부탁하기 좋은 때): /.test(x))
+        .map((x) => `${who}: ${x.split(' = ')[1]}`)
+    )
+    expect(lines.length).toBeGreaterThan(20)
+    expect(lines.filter((x) => /undefined|: \.?$/.test(x))).toEqual([])
+    expect(lines.filter((x) => /pressure|deadline|compete|압박|마감|경쟁/.test(x))).toEqual([])
+  })
+
+  it('names nothing hard on a good day', () => {
+    const HARD_WORDS = {
+      en: /short temper|it takes effort|change without notice|exactly on .* = (?:duties|push|unclear|one matter)/,
+      ko: /급한 성미|힘이 듦|예고 없는 변화|정확히 겹침 = (?:책임|밀어붙이기|흐릿한|한 가지 일)/,
+    }
+    none(({ sheet: { text, lang, good } }) => {
+      const pen = penOf(lang, YEAR)
+      const starts = good.map((x) => `- ${finish([pen.day(x)], pen).text.trim()}: `)
+      return text
+        .split('\n')
+        .filter((x) => starts.some((y) => x.startsWith(y)) && HARD_WORDS[lang].test(x))
+    })
+  })
+
+  it('says of two letters that pair and rub both things in one breath', () => {
+    none(({ sheet: { text, lang } }) =>
+      lang === 'ko'
+        ? []
+        : text.split('\n').filter((line) => {
+            const easy = [...line.matchAll(/(\w+) (?:pairs with|gets along with) (\w+),/g)]
+            const hard = [...line.matchAll(/(\w+) rubs against (\w+),/g)]
+            return easy.some((x) => hard.some((y) => x[1] === y[1] && x[2] === y[2]))
+          })
+    )
+  })
+
+  it('says the same of the same two letters once in a line', () => {
+    none(({ sheet: { text } }) =>
+      text.split('\n').filter((line) => {
+        const said = [
+          ...line.matchAll(
+            /(\w+) (?:pairs with|gets along with|stands opposite) (\w+), your letter/g
+          ),
+          ...line.matchAll(
+            /([가-힣]+)[과와] ([가-힣]+)\([^)]*자리\): (?:옛날|사이가|서로 정반대)/g
+          ),
+        ].map((x) => `${x[1]} ${x[2]}`)
+        return new Set(said).size < said.length
+      })
+    )
+  })
+
+  it('says which weeks count when Mercury goes backward inside the best weeks for money', () => {
+    const lines = cases.flatMap(({ sheet: { text } }) =>
+      text
+        .split('\n')
+        .filter((x) => /^- (?:Best weeks for money matters|돈 일을 하기 가장 좋은 때): /.test(x))
+    )
+    expect(lines.some((x) => /Mercury goes backward|수성 역행/.test(x))).toBe(true)
+  })
+
+  it('blames the birth place when only the place is missing', async () => {
+    const facts = await read({
+      ...cases[0].input,
+      birthTime: '10:20',
+      birthTimeUnknown: false,
+      birthCityUnknown: true,
+      latitude: undefined,
+      longitude: undefined,
+    })
+    expect(facts.context.asc).toBeNull()
+    for (const lang of LANGS) {
+      const { text } = factSheet(facts, { answer: 'single', lang })
+      expect(text).not.toMatch(/without a birth time|needs? the birth time|시간을 몰라/i)
+      expect(text).toMatch(/without a birth place|태어난 곳을 몰라/i)
+    }
+  }, 30_000)
 
   it('leaves out what needs a birth time, and says so', () => {
     const without = cases.filter((c) => !c.input.birthTime)

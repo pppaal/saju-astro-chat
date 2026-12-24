@@ -6,7 +6,7 @@ import { HARD } from '../../facts/heavy'
 import { yearLink } from '../../compose/reasons'
 import { pickOf } from '../../compose/pick'
 import { YEAR_KIND, YEAR_LOVE } from '../../text/year'
-import { SIGN_IDS, type Bi } from '../../types'
+import { SIGN_IDS, type Bi, type Span } from '../../types'
 import { b, BRANCH, ELEMENT, fill, josa, PLANET, SIGN, STEM, type ElementId } from '../../words'
 import type { Desk } from './desk'
 import { between, HOW_MEANS, HOW_WORDS } from './letters'
@@ -111,7 +111,7 @@ function bothSystems(d: Desk): Array<string | null> {
     ),
     ...birthdayRule(d)
       .filter((s) => houses.includes(s.house))
-      .map((s) => l(`birthday rule ${range(s)}`, `생일 규칙 ${range(s)}`)),
+      .map((s) => l(`birthday rule, ${ruleSpan(d, s)}`, `생일 규칙, ${ruleSpan(d, s)}`)),
   ]
   const y = String(c.year)
   const parts: Array<[Bi, string[], string[]]> = [
@@ -170,6 +170,12 @@ function bothSystems(d: Desk): Array<string | null> {
 export const birthdayRule = (d: Desk) =>
   d.timed ? (d.c.astro.profection ?? []).filter((s) => s.from <= d.c.span.to) : []
 
+/** When a part of life of that rule counts. The day of the birthday itself is not in the sheet. */
+export const ruleSpan = (d: Desk, s: Span): string =>
+  s.to < d.c.span.to
+    ? d.pen.l('until your birthday', '생일까지')
+    : d.pen.l('from your birthday on', '생일부터')
+
 export function yearPart(d: Desk): string[] {
   const { c, f, letters, pen, timed, stem, animal, partnerYear } = d
   const { t, l, day, short, range } = pen
@@ -184,8 +190,8 @@ export function yearPart(d: Desk): string[] {
     : l('', '이')
   return section(l('What kind of year', '어떤 해인가'), [
     l(
-      `Saju year: ${stem(facts.stem)} ${animal(facts.branch)} ("${ELEMENT[d.elementOf.year].en.replace(/^./, (x) => x.toUpperCase())} ${animal(facts.branch)}"). It starts ${day(facts.start.date)}, ${facts.start.time}, not on New Year's Day${notMoon}`,
-      `사주의 해: ${koreanYear(d)}. ${day(facts.start.date)} ${facts.start.time}(입춘)에 시작. 1월 1일${notMoon} 아님`
+      `Saju year: ${stem(facts.stem)} ${animal(facts.branch)} ("${ELEMENT[d.elementOf.year].en.replace(/^./, (x) => x.toUpperCase())} ${animal(facts.branch)}"). It starts ${day(facts.start.date)}, not on New Year's Day${notMoon}`,
+      `사주의 해: ${koreanYear(d)}. ${day(facts.start.date)}(입춘)에 시작. 1월 1일${notMoon} 아님`
     ),
     l(
       `You were born on ${withArticle(stem(letters.dayStem))} day. For you ${stem(facts.stem)}, the upper letter of ${y}, stands for: ${t(ROLE_MEANS[letters.role(facts.stem)])}. The ${animal(facts.branch)} stands for: ${t(ROLE_MEANS[letters.lowerRole(facts.branch)])}`,
@@ -213,8 +219,8 @@ export function yearPart(d: Desk): string[] {
     easyOrHeavy(d),
     ...birthdayRule(d).map((s) =>
       l(
-        `Western rule "one part of life per birthday": ${range(s)} it is ${t(PART[s.house])}; its planet is ${t(PLANET[s.lord])}`,
-        `서양 점성술의 "생일마다 한 자리" 규칙: ${range(s)}은 ${t(PART[s.house])}; 담당 행성은 ${t(PLANET[s.lord])}`
+        `Western rule "one part of life per birthday": ${ruleSpan(d, s)} it is ${t(PART[s.house])}; its planet is ${t(PLANET[s.lord])}`,
+        `서양 점성술의 "생일마다 한 자리" 규칙: ${ruleSpan(d, s)} ${t(PART[s.house])}; 담당 행성은 ${t(PLANET[s.lord])}`
       )
     ),
     ...(['Jupiter', 'Saturn'] as const).flatMap((body) =>
@@ -230,8 +236,8 @@ export function yearPart(d: Desk): string[] {
     timed
       ? null
       : l(
-          `${skyYear(d, 'Jupiter', c.year)}; ${skyYear(d, 'Saturn', c.year)}. Without a birth time we cannot say which part of life they stand in`,
-          `${skyYear(d, 'Jupiter', c.year)}; ${skyYear(d, 'Saturn', c.year)}. 시간을 몰라 어느 자리인지는 말할 수 없음`
+          `${skyYear(d, 'Jupiter', c.year)}; ${skyYear(d, 'Saturn', c.year)}. Without a ${d.missing.en} we cannot say which part of life they stand in`,
+          `${skyYear(d, 'Jupiter', c.year)}; ${skyYear(d, 'Saturn', c.year)}. ${josa(d.missing.ko, '을')} 몰라 어느 자리인지는 말할 수 없음`
         ),
     ...bigMeetings(d),
     ...bothSystems(d),
@@ -298,7 +304,7 @@ const NTH = 'first second third fourth fifth sixth seventh eighth ninth tenth'.s
 
 function tenYears(d: Desk): string[] {
   const { c, letters, pen, stem, animal } = d
-  const { t, l, about, short } = pen
+  const { t, l, about } = pen
   if (c.sex === 'other')
     return [
       l(
@@ -340,14 +346,7 @@ function tenYears(d: Desk): string[] {
       .map((s) => `; ${s}`)
       .join('')
   const name = (x: Decade) => `${stem(x.stem)} ${animal(x.branch)}`
-  const books = c.facts.luck.startsInYear
-  const inYear = books?.startDate.startsWith(`${c.year}-`)
-  const booksDay = books
-    ? l(
-        `${short(books.startDate)}${inYear ? `, ${c.year}` : ''}`,
-        `${inYear ? `${c.year}년 ` : ''}${short(books.startDate)}`
-      )
-    : ''
+  const books = c.facts.luck.startsInYear?.startDate.slice(0, 4)
   return [
     before
       ? l(
@@ -371,8 +370,8 @@ function tenYears(d: Desk): string[] {
           `이 10년 안에서 ${c.year}년: 해의 글자와 10년의 글자는 서로 닿지 않음`
         ),
     l(
-      `Ten-year period next: ${name(next)}, from ${about(next.from)}${books ? ` (books that count whole years of age let it start on ${booksDay})` : ''} = ${letters.means(next.stem, next.branch)}`,
-      `다음 10년: ${name(next)}, ${about(next.from)}부터${books ? `(만 나이로 세는 책은 ${booksDay}부터)` : ''} = ${letters.means(next.stem, next.branch)}`
+      `Ten-year period next: ${name(next)}, from ${about(next.from)}${books ? ` (books that count whole years of age let it start on your birthday in ${books})` : ''} = ${letters.means(next.stem, next.branch)}`,
+      `다음 10년: ${name(next)}, ${about(next.from)}부터${books ? `(만 나이로 세는 책은 ${books}년 생일부터)` : ''} = ${letters.means(next.stem, next.branch)}`
     ) + touched(next, 3),
   ]
 }

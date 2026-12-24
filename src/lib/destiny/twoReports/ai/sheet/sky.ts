@@ -10,11 +10,11 @@ import {
   type FastBody,
 } from '@/lib/calendar-engine/exactContacts'
 import { utcOffsetMinutesAt } from '@/lib/datetime/resolveBirthInstant'
-import type { Span } from '../../types'
+import type { Bi, Span } from '../../types'
 import { signIndex, type ReportContext } from '../../facts/context'
 import { addDays, dayGap, eachDay, overlap } from '../../facts/dates'
 import { HARD } from '../../facts/heavy'
-import { josa, PLANET } from '../../words'
+import { b, josa, PLANET } from '../../words'
 import { row, type Pen } from './pen'
 import { ANGLE, NATAL, PART, STANDS_FOR } from './words'
 
@@ -74,7 +74,7 @@ export interface Sky {
   slow: SlowMeeting[]
   /** Every exact slow meeting of the year before, the year and the year after. */
   around: Meeting[]
-  /** Without the Moon. */
+  /** Without the Moon, and without the Sun on its own place. */
   fast: ExactContact[]
   /** Jupiter and Saturn over three years, Sun, Mercury, Venus and Mars over the year. */
   signs: Readonly<Record<string, SignSpan[]>>
@@ -208,13 +208,14 @@ export function skyOf(c: ReportContext, timed: boolean): Sky {
     points,
     slow,
     around,
+    // The Sun comes back to its own place on the birthday: the sheet does not say when that is.
     fast: exactFastContacts({
       points,
       ascLongitude: timed ? c.asc : null,
       timeZone: c.tz,
       firstDate: span.from,
       lastDate: span.to,
-    }).filter((x) => x.body !== 'Moon'),
+    }).filter((x) => x.body !== 'Moon' && !(x.body === 'Sun' && x.target === 'Sun')),
     signs: {
       Jupiter: signSpans('Jupiter', years),
       Saturn: signSpans('Saturn', years),
@@ -250,8 +251,13 @@ export interface SkyWords {
 /** One slow meeting is one story when its dates lie closer than this. */
 const SAME_STORY = 330
 
+/** Without a rising sign either the birth time is missing, or only the birth place. */
+export const missingOf = (c: ReportContext): Bi =>
+  c.facts.meta.birthTime ? b('birth place', '태어난 곳') : b('birth time', '태어난 시간')
+
 export function skyWords(sky: Sky, c: ReportContext, timed: boolean, pen: Pen): SkyWords {
   const { t, l, short, about } = pen
+  const missing = missingOf(c)
   const side = (aspect: string) => {
     if (aspect === 'square' || aspect === 'opposition')
       return l(', and it takes effort', ', 힘이 듦')
@@ -261,6 +267,12 @@ export function skyWords(sky: Sky, c: ReportContext, timed: boolean, pen: Pen): 
   return {
     far,
     contact: ({ body, aspect, target, more = [] }, meaning = true) => {
+      // Only a reason for a good day comes here with the Sun and its own place: the angle would tell the birthday.
+      if (body === 'Sun' && target === 'Sun')
+        return l(
+          'the Sun at a helpful angle = attention on you',
+          '태양이 좋은 각도 = 나에게 눈길이 가는 일'
+        )
       const to = [target, ...more].map((x) => t(NATAL[x])).join(l(' and ', '과 '))
       const means = meaning ? ` = ${t(STANDS_FOR[body])}${side(aspect)}` : ''
       return l(
@@ -278,8 +290,8 @@ export function skyWords(sky: Sky, c: ReportContext, timed: boolean, pen: Pen): 
     spread: ({ between }) =>
       between
         ? l(
-            ` (without a birth time: between ${short(between.from)} and ${short(between.to)})`,
-            ` (시간을 몰라 ${short(between.from)}~${short(between.to)} 사이)`
+            ` (without a ${missing.en}: between ${short(between.from)} and ${short(between.to)})`,
+            ` (${josa(missing.ko, '을')} 몰라 ${short(between.from)}~${short(between.to)} 사이)`
           )
         : '',
     before: ({ body, aspect, target }) => {

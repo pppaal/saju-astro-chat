@@ -66,8 +66,8 @@ export function meetPart(d: Desk): string[] {
           `얼굴: ${FACES[west.sign].full.ko} 규칙: 상승 별자리의 맞은편인 ${josa(SIGN[west.sign].ko, '이')} 상대를 말함`
         )
       : l(
-          'Face: not computed (needs the birth time). Say so once, do not invent a face',
-          '얼굴: 계산하지 않음(태어난 시간이 필요함). 지어내지 말 것'
+          `Face: not computed (needs the ${d.missing.en}). Say so once, do not invent a face`,
+          `얼굴: 계산하지 않음(${josa(d.missing.ko, '이')} 필요함). 지어내지 말 것`
         ),
     l(
       `Build: ${seat.build ? seat.build.en : 'old books say nothing.'} Manner: ${t(SEAT_MANNER[p.seat])}. Rule: you were born on ${AN(d, p.seat)} day, and the animal of the birth day describes the partner`,
@@ -79,8 +79,8 @@ export function meetPart(d: Desk): string[] {
           `하는 일: ${WORK_OF_PLANET[west.work].list.ko}. 규칙: ${west.workFrom === 'ruler' ? `그 별자리의 주인이 ${PLANET[west.ruler].ko}` : `${josa(PLANET[west.work].ko, '이')} 그 자리에 있음`}. 말할 직업 하나, 이 목록에서 고른 예: ${whoOf(f).ko}`
         )
       : l(
-          'Work: not computed (needs the birth time)',
-          '하는 일: 계산하지 않음(태어난 시간이 필요함)'
+          `Work: not computed (needs the ${d.missing.en})`,
+          `하는 일: 계산하지 않음(${josa(d.missing.ko, '이')} 필요함)`
         ),
     (p.place === 'self'
       ? l(
@@ -280,8 +280,8 @@ function loveLines(d: Desk): string[] {
     return (
       `${name}${first ? l(', FIRST CHOICE', ', 첫째') : ''}: ${day(x.day.date)}${d.past(x.day.date)}.${evening} ` +
       l(
-        `Why the day: ${whyDay(d, x.day)}. Why these weeks (${range(w)}; ${agree}): ${whyWeeks(d, w)}`,
-        `그날인 이유: ${whyDay(d, x.day)}. 그 무렵(${range(w)}; ${agree})인 이유: ${whyWeeks(d, w)}`
+        `Why the day: ${whyDay(d, x.day)}. Why these weeks (${range(x.weeks)}; ${agree}): ${whyWeeks(d, w)}`,
+        `그날인 이유: ${whyDay(d, x.day)}. 그 무렵(${range(x.weeks)}; ${agree})인 이유: ${whyWeeks(d, w)}`
       ) +
       (also ? l(`. Also: ${also}`, `. 또: ${also}`) : '')
     )
@@ -309,11 +309,12 @@ function whyExtra(d: Desk, { kind, date }: ExtraDay, r: ExtraReason): string {
           `the day's upper letter = ${t(ROLE_MEANS[r.role])}`,
           `그날의 윗글자 = ${t(ROLE_MEANS[r.role])}`
         )
-      const element = t(ELEMENT[letters.elementOf(r.letter === 'upper' ? stem : branch)])
+      const upper = r.letter === 'upper'
+      const element = t(ELEMENT[letters.elementOf(upper ? stem : branch)])
       const mine = d.stem(letters.dayStem)
       return l(
-        `${withArticle(element)} day: for someone born on ${withArticle(mine)} day that element stands for saying what you think`,
-        `${element}의 날: ${mine}의 날에 태어난 사람에게 생각을 말로 꺼내는 원소`
+        `the ${r.letter} letter of the day is ${element}: for someone born on ${withArticle(mine)} day that element stands for saying what you think`,
+        `그날의 ${upper ? '윗글자' : '아랫글자'}는 ${element}: ${mine}의 날에 태어난 사람에게 생각을 말로 꺼내는 원소`
       )
     }
     case 'moneyElement': {

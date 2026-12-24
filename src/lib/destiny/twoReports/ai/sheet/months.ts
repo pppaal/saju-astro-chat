@@ -7,6 +7,7 @@ import type { Span } from '../../types'
 import { josa, monthWord, PLANET } from '../../words'
 import type { Desk } from './desk'
 import { weightOf, type Touch } from './letters'
+import { roughOn } from '../../facts/extraDays'
 import { listOf, row, section } from './pen'
 import { partWords, type Contact } from './sky'
 import { AREA, PART, ROLE_MEANS, STANDS_FOR } from './words'
@@ -41,6 +42,8 @@ function fastOf(d: Desk, month: Span, used: ReadonlySet<string>): Fast[] {
   const out: Fast[] = []
   for (const x of d.sky.fast) {
     if (!inside(x.date, month) || x.body === 'Moon') continue
+    // One contact of a month is told, and never one that speaks against a good day on the good day itself.
+    if (roughOn(x) && d.meet.some(({ day }) => day.date === x.date)) continue
     const same = out.find(
       (y) =>
         y.body === x.body &&
@@ -68,7 +71,6 @@ function fastOf(d: Desk, month: Span, used: ReadonlySet<string>): Fast[] {
 function eventsOf(d: Desk, month: Span, used: Set<string>): string[] {
   const { c, sky, words, pen } = d
   const { t, l, day, range } = pen
-  const { birthday, turns } = c.facts.age
   const rows: Row[] = []
   const big = (weight: number, date: string, text: string) =>
     rows.push({ weight, date, text, kind: 'big' })
@@ -105,15 +107,6 @@ function eventsOf(d: Desk, month: Span, used: Set<string>): string[] {
             `${day(s.from)}: ${PLANET[body].ko}(${t(STANDS_FOR[body])})이 ${partWords(s.house, pen)}로 옮김`
           )
         )
-  if (inside(birthday, month))
-    big(
-      18,
-      birthday,
-      l(
-        `${day(birthday)}: your birthday, you turn ${turns}`,
-        `${day(birthday)}: 생일, 만 ${turns}세`
-      )
-    )
   for (const x of fastOf(d, month, used)) {
     used.add(x.body + x.target + x.aspect)
     rows.push({
@@ -179,7 +172,10 @@ function shown(d: Desk, touches: readonly Touch[]): string[] {
     const top = touches.filter(kind).sort((a, z) => weightOf(z) - weightOf(a))[0]
     if (!top) return null
     const same = (x: Touch) =>
-      x.how === top.how && x.upper === top.upper && x.theirs === top.theirs && x.yours === top.yours
+      (x.how === top.how || x.how === 'rub') &&
+      x.upper === top.upper &&
+      x.theirs === top.theirs &&
+      x.yours === top.yours
     return lines(touches.filter(same))[0]
   }
   const missing = [best(isShort), best(isLight)].find((x) => x && !two.includes(x))
@@ -279,6 +275,13 @@ export function monthsPart(d: Desk): string[] {
 
 // ── What is sure ──────────────────────────────────────────────────────────────────────────────
 
+/** To the half hour: the exact minute would give the birth place away, and nobody remembers it so well. */
+export function halfHour(clock: string): string {
+  const [h, m] = clock.split(':').map(Number)
+  const half = Math.min(47, Math.max(1, Math.round((h * 60 + m) / 30)))
+  return `${String(Math.floor(half / 2)).padStart(2, '0')}:${half % 2 ? '30' : '00'}`
+}
+
 export function surePart(d: Desk): string[] {
   const { c, letters, timed, pen } = d
   const { t, l } = pen
@@ -310,8 +313,8 @@ export function surePart(d: Desk): string[] {
         ),
     ...alt.map(({ area, noon, alt: other, switchHm, altBefore }) =>
       l(
-        `Say this once: your animal for ${area.en} is the ${d.animal(noon.charAt(1))}; if you were born ${altBefore ? 'before' : 'from'} ${switchHm} it is the ${d.animal(other.charAt(1))}, and what hangs on it changes`,
-        `한 번 말할 것: ${area.ko} 자리의 동물은 ${d.animal(noon.charAt(1))}. ${switchHm} ${altBefore ? '이전' : '이후'}에 태어났으면 ${josa(d.animal(other.charAt(1)), '이고')}, 거기 달린 말이 달라짐`
+        `Say this once: your animal for ${area.en} is the ${d.animal(noon.charAt(1))}; if you were born ${altBefore ? 'before' : 'after'} about ${halfHour(switchHm)} it is the ${d.animal(other.charAt(1))}, and what hangs on it changes`,
+        `한 번 말할 것: ${area.ko} 자리의 동물은 ${d.animal(noon.charAt(1))}. 대략 ${halfHour(switchHm)} ${altBefore ? '이전' : '이후'}에 태어났으면 ${josa(d.animal(other.charAt(1)), '이고')}, 거기 달린 말이 달라짐`
       )
     ),
     letters.onEdge
@@ -326,8 +329,8 @@ export function surePart(d: Desk): string[] {
           '태어난 시간은 정확하다고 봄. 30분 넘게 다르면 얼굴, 장소, 서양 차트의 자리가 바뀔 수 있음'
         )
       : l(
-          `No birth ${c.facts.meta.birthTime ? 'place' : 'time'}: no rising sign, no parts of the Western chart, no career point, no hour animal, no face, no place from the stars, and the Moon only by sign if it is the same all day. Slow meetings can shift by the days given in brackets`,
-          `태어난 ${c.facts.meta.birthTime ? '곳을' : '시간을'} 몰라서 없는 것: 상승 별자리, 서양 차트의 자리, 직업 지점, 시간의 동물, 얼굴, 행성으로 보는 장소. 달은 하루 내내 같은 별자리일 때만 말함. 느린 만남은 괄호 안의 날짜만큼 달라질 수 있음`
+          `No ${d.missing.en}: no rising sign, no parts of the Western chart, no career point, no hour animal, no face, no place from the stars, and the Moon only by sign if it is the same all day. Slow meetings can shift by the days given in brackets`,
+          `${josa(d.missing.ko, '을')} 몰라서 없는 것: 상승 별자리, 서양 차트의 자리, 직업 지점, 시간의 동물, 얼굴, 행성으로 보는 장소. 달은 하루 내내 같은 별자리일 때만 말함. 느린 만남은 괄호 안의 날짜만큼 달라질 수 있음`
         ),
   ])
 }

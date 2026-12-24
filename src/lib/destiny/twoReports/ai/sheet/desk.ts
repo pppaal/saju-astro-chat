@@ -9,14 +9,14 @@ import type { HeavyWeek } from '../../facts/heavy'
 import { GROUP_OF, partnerGroupOf, type SajuMonth } from '../../facts/months'
 import { extraPicksOf, picksOf, type VersionPicks } from '../../facts/picks'
 import { isLater } from '../../compose/reasons'
-import type { Answer, Span } from '../../types'
+import type { Answer, Bi, Span } from '../../types'
 import { ANIMAL, STEM, STEM_ELEMENT, type ElementId } from '../../words'
 import type { AiVersion, SheetOptions } from '../types'
 import { holidaysOf, type Holiday } from './holidays'
 import { BRANCH_ELEMENT, lettersOf, type Letters } from './letters'
 import { penOf, type Pen } from './pen'
 import { NATAL } from './words'
-import { skyOf, skyWords, staysOf, type SignSpan, type Sky, type SkyWords } from './sky'
+import { missingOf, skyOf, skyWords, staysOf, type SignSpan, type Sky, type SkyWords } from './sky'
 
 export interface Desk {
   f: ReportFacts
@@ -28,6 +28,8 @@ export interface Desk {
   together: boolean
   /** Birth time and birth place are known: rising sign, hour letters, the twelve parts of the chart. */
   timed: boolean
+  /** What we were not told when `timed` is false. */
+  missing: Bi
   /** May have stopped working. */
   later: boolean
   pen: Pen
@@ -83,14 +85,10 @@ export function deskOf(f: ReportFacts, { answer, lang }: SheetOptions): Desk {
   const { stem, branch } = c.facts.year
   const yearGroups = [GROUP_OF[letters.role(stem)], GROUP_OF[letters.lowerRole(branch)]]
   const partner = partnerGroupOf(c.sex)
-  const { birthday, turns } = c.facts.age
 
   const near = (date: string): string[] =>
-    [
-      { date: birthday, name: l(`your birthday (you turn ${turns})`, `생일(만 ${turns}세)`) },
-      ...holidays.filter((h) => !h.quiet),
-    ]
-      .filter((h) => dayGap(h.date, date) <= 3)
+    holidays
+      .filter((h) => !h.quiet && dayGap(h.date, date) <= 3)
       .map(({ date: on, name }) => {
         const gap = dayGap(on, date)
         if (!gap) return l(`it is ${name}`, `그날이 ${name}`)
@@ -109,6 +107,7 @@ export function deskOf(f: ReportFacts, { answer, lang }: SheetOptions): Desk {
     version,
     together: version === 'with',
     timed,
+    missing: missingOf(c),
     later: isLater(f),
     pen,
     letters,

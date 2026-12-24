@@ -2,7 +2,8 @@
  * Three more kinds of day for one version: to ask for something at work, to sign or sort money papers, and
  * to have a talk that matters. The table report has no place for them, a longer text does. They keep to the
  * same stretches as everything else in ./picks: no ask outside the weeks for asking, nothing in a heavy
- * week, no money in the month to be careful, no talk of two people in their touchy time.
+ * week or in the weeks to wait with work, no money in the month to be careful, no talk and no ask of two
+ * people in their touchy time, and never a day on which a planet stands at a hard angle to the chart.
  */
 import { dayPillarOf } from '@/lib/calendar-engine/dayFacts'
 import { exactFastContacts, type ExactContact } from '@/lib/calendar-engine/exactContacts'
@@ -54,7 +55,7 @@ const ANGLED = new Set(['square', 'opposition'])
 interface Sky {
   /** Exact contacts of the fast planets on that day, the Moon left out. */
   on: (date: string) => ExactContact[]
-  /** Something hard is exact on the day, or a slow planet within two days, or Mercury walks backward. */
+  /** Something hard is exact on the day, a slow planet within two days, or Mercury walks backward. */
   shut: (date: string) => boolean
   /** Planets in the parts of the chart for money, own and shared. */
   moneyHouse: (date: string) => ({ body: string } & HouseSpan) | null
@@ -95,8 +96,12 @@ function readSky(c: ReportContext): Sky {
   const slow = c.astro.transits
     .filter((t) => (HEAVY_BODIES as readonly string[]).includes(t.body) && HARD.has(t.aspect))
     .flatMap((t) => t.events.filter((e) => e.kind === 'exact').map((e) => e.date))
+  const jupiter = new Set(
+    c.astro.transits
+      .filter((t) => t.body === 'Jupiter' && ANGLED.has(t.aspect))
+      .flatMap((t) => t.events.filter((e) => e.kind === 'exact').map((e) => e.date))
+  )
   const backward = mercuryBackward(c)
-  const TENDER = new Set(['Sun', 'Mercury', 'Mars', 'MC', 'Ascendant'])
   const houses =
     c.asc === null
       ? []
@@ -109,13 +114,9 @@ function readSky(c: ReportContext): Sky {
   return {
     on,
     shut: (d) =>
-      on(d).some(
-        (x) =>
-          ANGLED.has(x.aspect) &&
-          (x.body === 'Mars' || x.body === 'Mercury') &&
-          TENDER.has(x.target)
-      ) ||
+      on(d).some(roughOn) ||
       slow.some((s) => dayGap(s, d) <= 2) ||
+      jupiter.has(d) ||
       backward.some((s) => inside(d, s)),
     moneyHouse: (d) => houses.find((s) => inside(d, s)) ?? null,
   }
@@ -130,6 +131,10 @@ function skyOf(c: ReportContext): Sky {
   skies.set(c.facts, sky)
   return sky
 }
+
+/** A fast planet at a hard angle to a point of the chart, or Mars right on it. */
+export const roughOn = ({ body, aspect }: Pick<ExactContact, 'body' | 'aspect'>): boolean =>
+  ANGLED.has(aspect) || (body === 'Mars' && aspect === 'conjunction')
 
 const helping = (x: ExactContact, targets: readonly string[], bodies: readonly string[]) =>
   EASY.has(x.aspect) && targets.includes(x.target) && bodies.includes(x.body)
@@ -210,7 +215,7 @@ export function extraDays(
     const stretch = asks.find((s) => inside(d, s))
     const weekday = weekdayOf(d)
     if (!stretch || !isBusinessDay(d) || weekday === MONDAY || weekday === FRIDAY) return []
-    if (holds.some((s) => inside(d, s))) return []
+    if ([...holds, ...touchy].some((s) => inside(d, s))) return []
     const q = read(d)
     if (q.clash) return []
     const parts: Array<[number, ExtraReason | null]> = []
@@ -253,7 +258,7 @@ export function extraDays(
   })
 
   const talk = free.flatMap((d): ExtraDay[] => {
-    if (touchy.some((s) => inside(d, s))) return []
+    if ([...holds, ...touchy].some((s) => inside(d, s))) return []
     const q = read(d)
     if (q.rubs) return []
     const upper = GROUP_OF[q.upper] === 'output'

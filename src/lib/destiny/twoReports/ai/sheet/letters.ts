@@ -227,17 +227,36 @@ export function lettersOf(c: ReportContext, hour: boolean, { t, l }: Pen): Lette
       `${josa(theirs, '과')} ${yours}(${places(areas)}): ${HOW_WORDS[x.how].ko} = ${HOW_MEANS[x.how].ko}`
     )
   }
+  /** Two animals can be an old pair and still rub: said in one breath, or the sheet speaks against itself. */
+  const both = (x: Touch, areas: readonly LinkArea[]) => {
+    const [theirs, yours] = [name(x.theirs, x.upper), name(x.yours, x.upper)]
+    return l(
+      `${theirs} ${HOW_WORDS[x.how].en} ${yours}, ${places(areas)}, and also rubs against it = ${HOW_MEANS[x.how].en}, with small misunderstandings on the way`,
+      `${josa(theirs, '과')} ${yours}(${places(areas)}): ${HOW_WORDS[x.how].ko}이면서 서로 걸리적거림 = ${HOW_MEANS[x.how].ko}, 가는 길에 작은 오해`
+    )
+  }
   const lines = (all: readonly Touch[], max = 9) => {
-    const joined: Array<{ touch: Touch; areas: LinkArea[] }> = []
+    const joined: Array<{ touch: Touch; areas: LinkArea[]; rubs?: boolean }> = []
     for (const x of [...all].sort((p, q) => weightOf(q) - weightOf(p))) {
       const same = joined.find(
         ({ touch: y }) =>
           y.how === x.how && y.upper === x.upper && y.theirs === x.theirs && y.yours === x.yours
       )
-      if (same) same.areas.push(x.area)
+      const easy = joined.find(
+        ({ touch: y }) =>
+          x.how === 'rub' &&
+          (y.how === 'pair' || y.how === 'three') &&
+          y.upper === x.upper &&
+          y.theirs === x.theirs &&
+          y.yours === x.yours
+      )
+      if (easy) easy.rubs = true
+      else if (same) same.areas.push(x.area)
       else joined.push({ touch: x, areas: [x.area] })
     }
-    return joined.slice(0, max).map(({ touch, areas }) => line(touch, areas))
+    return joined
+      .slice(0, max)
+      .map(({ touch, areas, rubs }) => (rubs ? both(touch, areas) : line(touch, areas)))
   }
 
   const means = (stem: string, branch: string) => {

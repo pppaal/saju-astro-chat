@@ -93,6 +93,14 @@ export const ROLE_MEANS: Readonly<Record<RoleId, Bi>> = {
   정인: b('people who help and teach you, papers, rest', '도와주고 가르쳐 주는 사람, 서류, 쉼'),
 }
 
+/** The same letters as a reason to ask for something: what helps a request, not what weighs. */
+export const ASK_MEANS: Readonly<Partial<Record<RoleId, Bi>>> = {
+  편관: b('people who decide, and decide fast', '결정하는 사람, 결정이 빠름'),
+  정관: b('bosses and official answers', '윗사람과 공식적인 대답'),
+  편인: b('experts who listen to an unusual idea', '색다른 생각도 들어 주는 전문가'),
+  정인: b('people who help and teach you', '도와주고 가르쳐 주는 사람'),
+}
+
 /** The same ten in five groups, for an element. */
 export const GROUP_MEANS: Readonly<Record<RoleGroup, Bi>> = {
   companion: b('friends, equals, sharing', '친구, 동료, 나누기'),

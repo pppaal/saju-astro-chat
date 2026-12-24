@@ -19,10 +19,11 @@ const ANSWERS: Readonly<Record<Answer, Bi>> = {
   ),
 }
 
+/** Age and sex, no birthday: with the age it would be the date of birth. */
 export function readerPart(d: Desk): string[] {
   const { c, pen, answer } = d
   const { t, l, day } = pen
-  const { turns, birthday } = c.facts.age
+  const { turns } = c.facts.age
   const who = t(
     { female: b('Woman', '여자'), male: b('Man', '남자'), other: b('Sex not given', '성별 모름') }[
       c.sex
@@ -31,8 +32,8 @@ export function readerPart(d: Desk): string[] {
   const started = c.today >= c.span.from
   return section(l('The reader', '읽는 사람'), [
     l(
-      `${who}, ${c.ageOnJan1} on January 1, turns ${turns} on ${day(birthday)}`,
-      `${who}, 1월 1일에 만 ${c.ageOnJan1}세, ${day(birthday)}에 만 ${turns}세`
+      `${who}, ${c.ageOnJan1} on January 1, turns ${turns} in ${c.year}`,
+      `${who}, 1월 1일에 만 ${c.ageOnJan1}세, ${c.year}년 생일이 지나면 만 ${turns}세`
     ),
     l(
       `Asked "Are you single, or with someone?" and answered: ${t(ANSWERS[answer])}`,
@@ -280,8 +281,8 @@ export function traitsPart(d: Desk): string[] {
     const [from, to] = timed || name === 'Ascendant' ? [0, 0] : sky.signsOfBirthDay(name)
     if (from !== to)
       return l(
-        `${t(label)}: ${signName(d, from)} or ${signName(d, to)}, depending on the birth time: leave it out or say both`,
-        `${t(label)}: 시간에 따라 ${signName(d, from)} 또는 ${signName(d, to)}. 빼거나 둘 다 말할 것`
+        `${t(label)}: ${signName(d, from)} or ${signName(d, to)}, depending on the ${d.missing.en}: leave it out or say both`,
+        `${t(label)}: ${d.missing.ko}에 따라 ${signName(d, from)} 또는 ${signName(d, to)}. 빼거나 둘 다 말할 것`
       )
     const sign: SignId = signOf(longitude)
     return `${t(label)}: ${t(SIGN[sign])} = ${t(TRAIT[sign][id])}`

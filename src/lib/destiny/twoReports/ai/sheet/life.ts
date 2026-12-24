@@ -5,7 +5,7 @@ import { inside, overlap, overlapDays } from '../../facts/dates'
 import { SIGN_NAMES } from '../../facts/days'
 import { HARD, type HeavyWeek } from '../../facts/heavy'
 import { GROUP_OF } from '../../facts/months'
-import type { HoldStretch, MoveSign } from '../../facts/work'
+import type { AskStretch, HoldStretch, MoveSign } from '../../facts/work'
 import { SIGN_IDS, type Bi } from '../../types'
 import { b, ELEMENT, josa, PLANET, SIGN } from '../../words'
 import { monthAt, type Desk } from './desk'
@@ -13,7 +13,7 @@ import { BRANCH_ELEMENT, type LetterPillar } from './letters'
 import { known, SKY_FOR_WORK } from './people'
 import { row, section, withArticle } from './pen'
 import { partWords } from './sky'
-import { ROLE_MEANS, STANDS_FOR } from './words'
+import { ASK_MEANS, ROLE_MEANS, STANDS_FOR } from './words'
 
 // ── The tightest weeks ────────────────────────────────────────────────────────────────────────
 
@@ -154,6 +154,35 @@ function moveSigns(d: Desk, own: LetterPillar): string[] {
   return seen.map((id) => (signs.includes(id) ? yes[id]() : no[id]))
 }
 
+/** Why these weeks are good to ask for something: only what helps, as our rule counted it. */
+function whyAsk(d: Desk, ask: AskStretch, own: LetterPillar): string {
+  const { t, l } = d.pen
+  const { reasons, tie, pillar } = ask
+  const [stem, branch] = [pillar.charAt(0), pillar.charAt(1)]
+  return row([
+    reasons.includes('role') && t(ASK_MEANS[ask.role] ?? ROLE_MEANS[ask.role]),
+    reasons.includes('topic') &&
+      !(reasons.includes('role') && ask.topic === ask.role) &&
+      t(ASK_MEANS[ask.topic] ?? ROLE_MEANS[ask.topic]),
+    ask.sky && t(SKY_FOR_WORK[ask.sky]),
+    tie?.animals &&
+      l(
+        `the ${d.animal(branch)} month ${tie.animals === 'pair' ? 'pairs with' : 'gets along with'} your work animal, the ${d.animal(own.branch)}`,
+        `${d.animal(branch)}의 달과 일 자리의 ${josa(d.animal(own.branch), '은')} ${tie.animals === 'pair' ? '옛날부터 정해진 짝' : '사이가 좋음'}`
+      ),
+    tie?.upper &&
+      l(
+        `${d.stem(stem)}, the upper letter of the month, pairs with ${d.stem(own.stem)}, your upper letter for work`,
+        `그 달의 윗글자 ${josa(d.stem(stem), '과')} 일 자리의 윗글자 ${josa(d.stem(own.stem), '은')} 옛날부터 정해진 짝`
+      ),
+    reasons.includes('helper') &&
+      l(
+        `the ${d.animal(branch)} is one of your two helper animals`,
+        `${josa(d.animal(branch), '은')} 나를 도와주는 동물 둘 중 하나`
+      ),
+  ])
+}
+
 function whyWait(d: Desk, { reason }: HoldStretch, own: LetterPillar): string {
   const { l, short } = d.pen
   if (reason.id === 'planet')
@@ -201,15 +230,14 @@ export function workPart(d: Desk): string[] {
       (d.timed
         ? ''
         : l(
-            '. Two more signs need the birth time',
-            '. 나머지 신호 둘은 태어난 시간이 있어야 보임'
+            `. Two more signs need the ${d.missing.en}`,
+            `. 나머지 신호 둘은 ${josa(d.missing.ko, '이')} 있어야 보임`
           )),
-    ...d.picks.asks.map(
-      ({ from, to, ask }) =>
-        l(
-          `Good weeks to ask: ${range({ from, to })}${d.past(to)} = ${t(ROLE_MEANS[ask.role])}`,
-          `부탁하기 좋은 때: ${range({ from, to })}${d.past(to)} = ${t(ROLE_MEANS[ask.role])}`
-        ) + (ask.sky ? `; ${t(SKY_FOR_WORK[ask.sky])}` : '')
+    ...d.picks.asks.map(({ from, to, ask }) =>
+      l(
+        `Good weeks to ask: ${range({ from, to })}${d.past(to)} = ${whyAsk(d, ask, own)}`,
+        `부탁하기 좋은 때: ${range({ from, to })}${d.past(to)} = ${whyAsk(d, ask, own)}`
+      )
     ),
     ...d.picks.holds.map((h) =>
       l(
@@ -253,8 +281,8 @@ function moneySky(d: Desk): string[] {
   if (c.asc === null)
     return [
       l(
-        'The money parts of the Western chart need the birth time and are left out',
-        '서양 점성술의 돈 자리는 태어난 시간이 필요해서 뺌'
+        `The money parts of the Western chart need the ${d.missing.en} and are left out`,
+        `서양 점성술의 돈 자리는 ${josa(d.missing.ko, '이')} 필요해서 뺌`
       ),
     ]
   const signAt = (house: number) => (signIndex(c.asc as number) + house - 1) % 12
@@ -357,7 +385,17 @@ export function moneyPart(d: Desk): string[] {
           `Best weeks for money matters: ${range(m)}${d.past(m.to)} = ${t(ROLE_MEANS[m.role])}`,
           `돈 일을 하기 가장 좋은 때: ${range(m)}${d.past(m.to)} = ${t(ROLE_MEANS[m.role])}`
         ) +
-        (m.venus ? l('; Venus is in a money part of your chart', '; 금성이 돈 자리에 있음') : '')
+        (m.venus ? l('; Venus is in a money part of your chart', '; 금성이 돈 자리에 있음') : '') +
+        // Which of the two counts, or the reader is told to sign and not to sign in the same weeks.
+        d.backward
+          .flatMap((s) => overlap(s, m) ?? [])
+          .map((s) =>
+            l(
+              `. Inside these weeks Mercury goes backward, ${range(s)}: compare and ask then, sign before or after`,
+              `. 이 가운데 ${range(s)}은 수성 역행: 그때는 비교하고 묻기만, 서명은 그 전이나 뒤에`
+            )
+          )
+          .join('')
     ),
     others.length
       ? l('Other months that carry it: ', '그 원소가 있는 다른 달: ') +

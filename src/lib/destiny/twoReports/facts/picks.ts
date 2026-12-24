@@ -27,6 +27,8 @@ export interface MeetPick {
   day: GoodDay
   /** maybe: only saju points to it. */
   strength: 'strong' | 'maybe'
+  /** The weeks around it, without those to keep light. */
+  weeks: Span
 }
 
 /** A day or a stretch with something to do: it is circled on the year grid and stands in the calendar file. */
@@ -109,6 +111,12 @@ function circledOf(path: readonly PathStep[], dated: ReadonlySet<PathStep>): Cir
     .sort((a, z) => a.date.localeCompare(z.date))
 }
 
+/** The weeks to keep light, and for two people their touchy time. */
+const lightWeeks = (f: ReportFacts, v: VersionFacts) => ({
+  heavy: f.heavy?.weeks ?? [],
+  touchy: v.version === 'with' ? f.touchy : [],
+})
+
 /** The part of a stretch around one day that touches none of the closed ones. */
 function clearAround(s: Span, day: string, closed: readonly Span[]): Span {
   let { from, to } = s
@@ -126,22 +134,13 @@ function marksOf(
   main: MeetPick | null,
   holds: readonly HoldStretch[]
 ): MarkPick[] {
-  const heavy = f.heavy?.weeks ?? []
-  const touchy = v.version === 'with' ? f.touchy : []
+  const { heavy, touchy } = lightWeeks(f, v)
   // The page opens with the first good day. Other weeks called the best would only make a reader wonder.
-  const best = main && main.window === v.bestWindow ? v.windows[main.window] : null
+  const best = main && main.window === v.bestWindow ? main.weeks : null
   const { chapter } = f.year
   const { careerFrom } = f.work.shape
   return [
-    // Nobody's best weeks have a week in the middle for which the same page says: plan little.
-    ...(best && main
-      ? [
-          {
-            ...clearAround(best, main.day.date, [...heavy, ...touchy]),
-            kind: 'best' as const,
-          },
-        ]
-      : []),
+    ...(best ? [{ ...best, kind: 'best' as const }] : []),
     ...heavy.map(({ from, to }) => ({ from, to, kind: 'hard' as const })),
     // One that has a month of its own is circled there.
     ...holds
@@ -156,7 +155,12 @@ function marksOf(
 }
 
 export function picksOf(f: ReportFacts, v: VersionFacts): VersionPicks {
-  const meet = v.windows.map(({ day, strength }, window): MeetPick => ({ window, day, strength }))
+  const { heavy, touchy } = lightWeeks(f, v)
+  const meet = v.windows.map((w, window): MeetPick => {
+    const { day, strength } = w
+    // Nobody's best weeks have a week in the middle for which the same page says: plan little.
+    return { window, day, strength, weeks: clearAround(w, day.date, [...heavy, ...touchy]) }
+  })
   const main = mainOf(f, v, meet)
   const asks = v.path.filter((s): s is AskStep => s.rule === 'ask')
   const holds = f.work.hold.filter((h) => spanDays(h) >= HOLD_DAYS)

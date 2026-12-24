@@ -8,7 +8,7 @@ import type { Bi } from '../../types'
 import { b, josa, PLANET } from '../../words'
 import type { Desk } from './desk'
 import { partWords } from './sky'
-import { birthdayRule } from './year'
+import { birthdayRule, ruleSpan } from './year'
 
 export interface Question {
   /** The day of talk it is given to. */
@@ -90,8 +90,8 @@ function reasonsFor(d: Desk, id: QuestionId): Reason[] {
       out.push({
         weight: 2,
         text: l(
-          `the birthday rule is on ${partWords(s.house, pen)}, ${range(s)}`,
-          `생일 규칙이 ${partWords(s.house, pen)}, ${range(s)}`
+          `the birthday rule is on ${partWords(s.house, pen)}, ${ruleSpan(d, s)}`,
+          `생일 규칙이 ${partWords(s.house, pen)}, ${ruleSpan(d, s)}`
         ),
         from: s.from,
         to: s.to,

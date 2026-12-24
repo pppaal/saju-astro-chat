@@ -13,7 +13,7 @@ import { readContext, signIndex, type ReadOptions, type ReportContext } from './
 import { peopleContacts } from './days'
 import { monthOf } from './dates'
 import { eclipsesOf, type EclipseFacts } from './eclipses'
-import { heavyWeeks, slowMonths, type HeavyFacts, type SlowMonth } from './heavy'
+import { hardDays, heavyWeeks, slowMonths, type HeavyFacts, type SlowMonth } from './heavy'
 import { moneyFacts, type MoneyFacts } from './money'
 import { sajuMonths, type SajuMonth } from './months'
 import { partnerFacts, type PartnerFacts } from './partner'
@@ -112,6 +112,7 @@ export function yearFactsOf(c: ReportContext): ReportFacts {
   const touchy = touchyMonths(c, months)
   const heavy = heavyWeeks(c)
   const weeks = heavy?.weeks ?? []
+  const hard = hardDays(c)
   const work = workFacts(c, months, weeks)
   const slow = slowMonths(c, months)
   const returns = returnsOf(c)
@@ -119,7 +120,7 @@ export function yearFactsOf(c: ReportContext): ReportFacts {
   const drafts = (c.minor ? (['young'] as const) : (['single', 'with'] as const)).map(
     (version: VersionId) => {
       const together = version === 'with'
-      const avoid = [...weeks, ...(together ? touchy : [])]
+      const avoid = [...weeks, ...hard, ...(together ? touchy : [])]
       const windows = meetingWindows(c, months, contacts, { avoid })
       // The touchy month of two people is a month of its own on the path, before every other slow one.
       const own = together

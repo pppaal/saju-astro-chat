@@ -96,6 +96,14 @@ const HALF_WEEK = 3
 const APART_DAYS = 21
 const MAX_WEEKS = 3
 
+/** Single days on which a slow planet is exactly at a hard angle to a point of the chart: no day to pick. */
+export const hardDays = (c: ReportContext): Span[] =>
+  c.astro.transits
+    .filter((t) => (HEAVY_BODIES as readonly string[]).includes(t.body) && HARD.has(t.aspect))
+    .flatMap((t) => t.events)
+    .filter((e) => e.kind === 'exact')
+    .map(({ date }) => ({ from: date, to: date }))
+
 export function heavyWeeks(c: ReportContext): HeavyFacts | null {
   const { from: y0, to: y1 } = c.span
   const windows = hardWindows(c)

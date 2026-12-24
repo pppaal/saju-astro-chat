@@ -7,8 +7,7 @@ import type { Desk } from './desk'
 import { weightOf, type Touch } from './letters'
 import { row, section } from './pen'
 import { partWords } from './sky'
-import { PART, STANDS_FOR } from './words'
-import { birthdayRule } from './year'
+import { STANDS_FOR } from './words'
 
 interface Event {
   date: string
@@ -129,18 +128,6 @@ function eventsOf(d: Desk): Event[] {
         ),
       })
     }
-  const [before, after] = birthdayRule(d)
-  if (before && after)
-    out.push({
-      date: c.facts.age.birthday,
-      weight: 6,
-      tone: 0,
-      system: 'west',
-      text: l(
-        `your birthday: the birthday rule moves from ${t(PART[before.house])} to ${t(PART[after.house])}`,
-        `생일: 생일 규칙이 ${t(PART[before.house])}에서 ${josa(t(PART[after.house]), '으로')} 옮김`
-      ),
-    })
   return out.sort((a, z) => a.date.localeCompare(z.date))
 }
 
@@ -178,7 +165,7 @@ const together = (d: Desk, items: readonly Event[]): string => {
 }
 
 export function turnsPart(d: Desk): string[] {
-  const { c, pen, meet, extra, heavy } = d
+  const { pen, meet, extra, heavy } = d
   const { l, short, range } = pen
   const turns = turnsOf(d)
   const spanOf = ({ items }: Turn) => ({
@@ -222,7 +209,6 @@ export function turnsPart(d: Desk): string[] {
       `${short(x.day.date)} ${d.together ? l('a day for the two of you', '둘을 위한 날') : l('a day for love', '사랑의 날')}${!k && d.picks.main ? l(' (first choice)', '(첫째)') : ''}`,
     ]),
     ...extra.map((x): [string, string] => [x.date, `${short(x.date)} ${kinds[x.kind]}`]),
-    [c.facts.age.birthday, `${short(c.facts.age.birthday)} ${l('birthday', '생일')}`],
   ]
   return section(
     l(
