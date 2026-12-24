@@ -12,6 +12,20 @@ export const REPORT_WORDS = {
     download: 'The file opens in your calendar app. No birthday inside.',
     print: 'Print it or save it as a PDF',
     all: 'All your 2027 reports',
+    help: { ask: 'Afraid at home?', call: '1-800-799-7233' },
+    ai: {
+      by: 'The dates are calculated. The text was written by an AI.',
+      without: {
+        time: 'Made without a birth time. Your rising sign, and whatever else depends on the hour, is left out.',
+        city: 'Made without a birth city. Your rising sign, and whatever else depends on the place, is left out.',
+      },
+      months: 'Tap a month to read it.',
+    },
+    waiting: {
+      label: 'Your 2027',
+      line: 'Your report is being written. Usually about a minute.',
+      safe: 'You can close this page: the report is saved to your account. If it can’t be finished, your credits go back automatically.',
+    },
     share: {
       title: 'The picture your friend gets',
       note: 'No name, no birthday and no date on it.',
@@ -38,6 +52,20 @@ export const REPORT_WORDS = {
     download: '파일을 열면 캘린더 앱에 들어가요. 생일은 들어 있지 않아요.',
     print: '인쇄하거나 PDF로 저장하기',
     all: '내 2027 리포트 모두 보기',
+    help: { ask: '집에서 무섭다면', call: '1366' },
+    ai: {
+      by: '날짜는 계산한 거예요. 글은 AI가 썼어요.',
+      without: {
+        time: '태어난 시간 없이 만든 리포트예요. 상승 별자리처럼 시간을 알아야 하는 내용은 뺐어요.',
+        city: '태어난 도시 없이 만든 리포트예요. 상승 별자리처럼 장소를 알아야 하는 내용은 뺐어요.',
+      },
+      months: '달을 누르면 글이 열려요.',
+    },
+    waiting: {
+      label: '나의 2027년',
+      line: '리포트를 쓰는 중이에요. 보통 1분쯤 걸려요.',
+      safe: '이 페이지를 닫아도 리포트는 계정에 저장돼요. 끝까지 쓰지 못하면 크레딧은 자동으로 돌아가요.',
+    },
     share: {
       title: '친구가 받을 그림이에요',
       note: '이름도 생일도 날짜도 없어요.',

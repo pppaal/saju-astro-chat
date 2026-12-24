@@ -338,6 +338,35 @@
   font: 600 var(--site-text-small) / 1.4 var(--site-sans);
 }
 
+/* The dates to keep, each over its own line. */
+.report .dates {
+  padding: 0;
+  border-bottom: var(--site-line-thin);
+  list-style: none;
+}
+
+.dates > li {
+  padding-block: var(--site-gap-3);
+  border-top: var(--site-line-thin);
+}
+
+.dates strong {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--site-ink);
+  font: 500 var(--site-text-h3) / 1.25 var(--site-serif);
+}
+
+/* The text goes on after its date with a small letter. Here it stands on a line of its own. */
+.dates span {
+  display: block;
+  line-height: 1.4;
+}
+
+.dates span::first-letter {
+  text-transform: uppercase;
+}
+
 /* ---------- Screen 3: one thing a month ---------- */
 
 .months {
@@ -597,6 +626,27 @@
 }
 
 /* ---------- The end ---------- */
+
+/* Where to call, and who wrote it. On paper as well. */
+.closing {
+  display: grid;
+  gap: var(--site-gap-2);
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-6);
+  padding-top: var(--site-gap-4);
+  border-top: var(--site-line-thin);
+  line-height: 1.45;
+}
+
+.closing a {
+  display: inline-block;
+  padding-block: 10px;
+  color: var(--site-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 
 .end {
   display: grid;

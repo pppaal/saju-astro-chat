@@ -25,7 +25,7 @@ export interface ReportTopProps {
 }
 
 /** From this many letters on the headline is set a step smaller. */
-const LONG: Record<SiteLocale, number> = { en: 46, ko: 26 }
+export const LONG_HEADLINE: Record<SiteLocale, number> = { en: 46, ko: 26 }
 
 /** Screen 1: who, one sentence, why, one button. The free page and the paid report open with it. */
 export function ReportTop({
@@ -48,7 +48,7 @@ export function ReportTop({
         <h1
           ref={headlineRef}
           tabIndex={-1}
-          data-long={top.headline.length > LONG[locale] || undefined}
+          data-long={top.headline.length > LONG_HEADLINE[locale] || undefined}
         >
           {top.headline}
         </h1>

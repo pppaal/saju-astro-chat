@@ -4,7 +4,8 @@
    남의 리포트 · 없는 id 는 404. 판매 플래그와 무관하다(판매가 끝나도 산 사람은 읽는다).
    v3 완성본 → "나의 2027 달력"(YearCalendarReport — 벽 달력 · 구간 카드 · 달마다 · 날 시트 ·
    달력에 넣기 · 공유 카드). 그 밖(v2 · v1 마크다운 · 깨진 원문)은 예전 한 단 읽기 화면(폴백):
-   "나의 네 기둥" 카드 + 마크다운 + 인쇄/공유. v4(새 리포트) → YearReport. 생성 중 · 실패 · 로그인 상태는 폴백 화면 틀을 쓴다.
+   "나의 네 기둥" 카드 + 마크다운 + 인쇄/공유. v4 · v5(새 리포트) → YearReport, 쓰는 중이면 WaitingReport.
+   예전 리포트의 생성 중 · 실패 · 로그인 상태는 폴백 화면 틀을 쓴다.
    ============================================================ */
 
 import { cache } from 'react'
@@ -15,6 +16,8 @@ import { SitePage } from '@/components/site/SitePage'
 import { PenMark } from '@/components/yearReport/ui'
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
 import YearCalendarReport from '@/components/yearReport/YearCalendarReport'
+import { WaitingReport } from '@/components/twoReports/WaitingReport'
+import { REPORT_WORDS } from '@/components/twoReports/words'
 import { YearReport } from '@/components/twoReports/YearReport'
 import { detectServerLocale } from '@/i18n/server'
 import { YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
@@ -34,8 +37,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const lang = data.kind === 'missing' ? await detectServerLocale() : data.lang
   const year = YEAR_REPORT_TARGET_YEAR
   // 달력이 아닌 새 리포트(v4)는 첫 화면의 붉은 줄이 이름이다: "Your 2027".
-  const yearly = data.kind === 'ok' ? data.report.yearly : null
-  const title = yearly?.report.versions[yearly.opens]?.top.label
+  const { yearly, waiting } = data.kind === 'ok' ? data.report : {}
+  const title =
+    yearly?.report.versions[yearly.opens]?.top.label ??
+    (waiting && (waiting.top?.label ?? REPORT_WORDS[lang].waiting.label))
   return {
     title: title ?? (lang === 'ko' ? `나의 ${year} 달력` : `Your ${year} calendar`),
     robots: { index: false, follow: false },
@@ -67,6 +72,14 @@ export default async function YearReportPage({ params }: Props) {
     return (
       <SitePage locale={lang} action={null}>
         <YearReport {...report.yearly} reportId={report.id} locale={lang} />
+      </SitePage>
+    )
+  }
+  if (report.waiting) {
+    return (
+      <SitePage locale={lang} action={null}>
+        <WaitingReport top={report.waiting.top} locale={lang} />
+        <GeneratingRefresher staleAt={report.staleAt} />
       </SitePage>
     )
   }

@@ -20,12 +20,16 @@ const DATE =
 /** So does "7월 7일~26일". */
 const SPAN = /(\d일)~(?=\d)/g
 
+/** No line ends inside a date. */
+export const wholeDates = (text: string): string =>
+  text.replace(DATE, '$1\u00a0').replace(SPAN, '$1\u2060~\u2060')
+
 /** For the way to the browser: half the size, and a page never has to choose a language again. */
 export function inLanguage<T>(value: T, locale: 'en' | 'ko'): InLanguage<T> {
   const walk = (x: unknown): unknown => {
     if (Array.isArray(x)) return x.map(walk)
     if (!x || typeof x !== 'object') return x
-    if (isPair(x)) return x[locale].replace(DATE, '$1\u00a0').replace(SPAN, '$1\u2060~\u2060')
+    if (isPair(x)) return wholeDates(x[locale])
     return Object.fromEntries(Object.entries(x).map(([key, inner]) => [key, walk(inner)]))
   }
   return walk(value) as InLanguage<T>
