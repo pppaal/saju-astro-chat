@@ -23,7 +23,7 @@ const show = (
   // The page keeps "August 3" together; the matchers read every space as the same.
   return JSON.parse(JSON.stringify(data).replaceAll('\u00a0', ' ')) as typeof data
 }
-const words = () => document.body.textContent ?? ''
+const words = () => (document.body.textContent ?? '').replaceAll('\u00a0', ' ')
 const headline = () => screen.getByRole('heading', { level: 1 })
 const calendarLink = () => screen.getByRole('link', { name: /calendar/i }).getAttribute('href')
 
@@ -61,6 +61,42 @@ describe('the bought report', () => {
       expect(row).toHaveTextContent(detail)
     }
     for (const fold of document.querySelectorAll('details')) expect(fold.open).toBe(false)
+  })
+
+  it('names on screen 1 what the free page leaves out: the other days and what starts', () => {
+    const { top, scene } = show(adult).versions.single!
+    expect(top.also).toMatch(/^More good days: /)
+    expect(words()).toContain(top.also)
+    for (const { day } of scene!.more)
+      expect(top.also).toContain(day.replace(/^\w+, /, '').slice(0, 3))
+  })
+
+  it('draws the work and the message from before, and never the first drawing again', () => {
+    const { top, parts } = show(adult).versions.single!
+    const drawn = parts.flatMap(({ art }) => (art ? [art.alt] : []))
+    expect(drawn).toEqual([
+      'A letter and a pen on a desk.',
+      'A phone with a new message, next to a cup.',
+    ])
+    for (const alt of drawn) expect(screen.getAllByAltText(alt)).toHaveLength(1)
+    expect(drawn).not.toContain(top.art.alt)
+  })
+
+  it('marks the stretches behind the days on the year page, and says each one in words', () => {
+    const { calendar } = show(adult).versions.single!
+    const list = screen.getByText('Your best weeks').closest('ul')!
+    const grid = list.nextElementSibling!
+    for (const title of new Set([...calendar.days, ...calendar.marks].map((x) => x.title)))
+      expect(within(list).getAllByText(title)).toHaveLength(1)
+    for (const { tone, from } of calendar.marks) {
+      const month = grid.children[Number(from.slice(5, 7)) - 1]
+      const day = within(month as HTMLElement).getByText(String(Number(from.slice(8))))
+      expect(day.dataset.in).toContain(tone)
+    }
+    // Seven letters over each month, Sunday first: January 1, 2027 is a Friday.
+    const january = grid.children[0].children[1]
+    expect(january.textContent).toMatch(/^SMTWTFS1/)
+    expect((january.children[7] as HTMLElement).style.gridColumnStart).toBe('6')
   })
 
   it('ends with one fold for all doubts', () => {

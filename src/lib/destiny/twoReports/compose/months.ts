@@ -1,5 +1,5 @@
 /** The twelve orders and the days circled on the year grid. Both come from the same steps. */
-import type { Bi, CircledDay, MonthRow, YearVersion } from '../types'
+import type { Bi, CircledDay, MonthRow, YearMark, YearVersion } from '../types'
 import type { PathStep } from '../facts/path'
 import { addDays, inLongBreak, spanDays } from '../facts/dates'
 import { GROUP_OF, type RoleId } from '../facts/months'
@@ -106,6 +106,45 @@ const withRange = (order: Bi, s: { from: string; to: string }): Bi =>
 export interface MonthPart {
   months: YearVersion['months']
   calendar: YearVersion['calendar']
+}
+
+/** The stretches the parts speak of, and the dates on which something new starts. */
+function marksOf({ f, version }: Frame): YearMark[] {
+  const { minor } = f.context
+  const best = version === 'young' || f.bestWindow === null ? null : f.windows[f.bestWindow]
+  const { chapter } = f.year
+  const { careerFrom } = f.work.shape
+  const day = (date: string) => ({ from: date, to: date, tone: 'turn' as const })
+  return [
+    ...(best
+      ? [
+          {
+            from: best.from,
+            to: best.to,
+            tone: 'best' as const,
+            title: b('Your best weeks', '제일 좋은 때'),
+          },
+        ]
+      : []),
+    ...(f.heavy?.pieces ?? []).map(({ from, to }) => ({
+      from,
+      to,
+      tone: 'hard' as const,
+      title: b('The hard stretch', '힘든 때'),
+    })),
+    ...(version === 'with' ? f.touchy : []).map(({ from, to }) => ({
+      from,
+      to,
+      tone: 'touchy' as const,
+      title: b('Touchy time for the two of you', '둘이 부딪히기 쉬운 때'),
+    })),
+    ...(chapter
+      ? [{ ...day(chapter.date), title: b('A new ten-year chapter starts', '새로운 10년의 시작') }]
+      : []),
+    ...(careerFrom && !minor
+      ? [{ ...day(careerFrom), title: b('Your year for career starts', '직업의 해 시작') }]
+      : []),
+  ]
 }
 
 export function buildMonths(x: Frame): MonthPart {
@@ -266,8 +305,12 @@ export function buildMonths(x: Frame): MonthPart {
     },
     calendar: {
       title: b('Your year on one page.', '한 장으로 보는 한 해.'),
-      lead: b('Only the days with something to do are marked.', '할 일이 있는 날만 표시했어요.'),
+      lead: b(
+        'The days with something to do, and the weeks to know about.',
+        '할 일이 있는 날과, 알아 둘 때예요.'
+      ),
       days: circled.sort((a, z) => a.date.localeCompare(z.date)),
+      marks: marksOf(x),
     },
   }
 }

@@ -116,7 +116,7 @@ export default function FreeYear({
         <div className={css.fromFree}>
           {shown.share && (
             <ShareFace share={shown.share} kind="quiet" locale={lang}>
-              {w.askFriend}
+              {shown.art.kind === 'face' ? w.askFriend : w.askFriendWho}
             </ShareFace>
           )}
           {!owned.reportId && free.with && (
@@ -131,6 +131,9 @@ export default function FreeYear({
         <p className={css.reason}>{w.haveOwn}</p>
       ) : (
         <section id={TO_BUY} className={css.unlock}>
+          <p className={css.oneLine}>
+            <span>{w.oneLine}</span> {shown.habit}
+          </p>
           {adult && (
             <div>
               <AskWho

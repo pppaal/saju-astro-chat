@@ -4,11 +4,12 @@ import type { Bi, ReportTop, SharePicture, TopArt, Why, YearFree } from '../type
 import { faceAlt, THING_WORDS, thingAlt } from '../faceArt'
 import type { ReportFacts } from '../facts'
 import { inLongBreak, monthOf, monthSpan, overlapDays } from '../facts/dates'
+import { HABITS } from '../text/habits'
 import { ROLE_MEANS } from '../text/monthRows'
 import { FACES, SEATS } from '../text/person'
 import { PLACES } from '../text/places'
 import { YOUNG_TOP } from '../text/young'
-import { b, dateWords, fill, join, monthWord, ROLE_NAME, STEM, why } from '../words'
+import { b, dateWords, fill, join, listBi, monthWord, ROLE_NAME, STEM, why } from '../words'
 import { LABELS, type Frame } from './frame'
 import { buildParts } from './parts'
 import { pickOf } from './pick'
@@ -22,14 +23,7 @@ const onDay = (date: string, reach: Reach): Bi =>
     ? b(`on ${dateWords.plain(date).en}`, dateWords.plain(date).ko)
     : b(`in ${monthWord(monthOf(date)).en}`, monthWord(monthOf(date)).ko)
 
-interface TopText {
-  label: Bi
-  headline: Bi
-  sentence: Bi
-  why: Why
-  art: TopArt
-  artNote: Bi | null
-}
+type TopText = Omit<ReportTop, 'also' | 'date' | 'button' | 'promise' | 'otherVersion'>
 
 function yearLabel(x: Frame): Bi {
   const y = x.f.year.year
@@ -156,13 +150,58 @@ export function mostOf(year: number, s: { from: string; to: string }): number {
   return best
 }
 
+/** What the free part leaves out: the other days, and the date on which something new starts. */
+function alsoOf(x: Frame): Bi | null {
+  const { f, main, version } = x
+  const { today, minor } = f.context
+  const { careerFrom } = f.work.shape
+  const { chapter } = f.year
+  const days = x.days.filter((d) => d !== main && d.day.date >= today)
+  const asks = asksOf(x).filter((s) => s.to >= today && s !== youngStep(x))
+  const more =
+    version === 'young'
+      ? asks.map((s) => dateWords.range(s.ask))
+      : days.map((d) => dateWords.plain(d.day.date))
+  const line = more.length
+    ? fill(
+        version === 'young'
+          ? b('Also good for speaking up: {more}.', '{more}도 말하기 좋은 때예요.')
+          : more.length > 1
+            ? b('More good days: {more}.', '{more}도 좋은 날이에요.')
+            : b('One more good day: {more}.', '{more}도 좋은 날이에요.'),
+        { more: listBi(more) }
+      )
+    : null
+  const turn =
+    chapter && chapter.date >= today
+      ? fill(
+          b(
+            'A new ten-year chapter starts around {date}.',
+            '{date} 무렵에는 새로운 10년이 시작돼요.'
+          ),
+          {
+            date: dateWords.plain(chapter.date),
+          }
+        )
+      : careerFrom && careerFrom >= today && !minor
+        ? fill(b('Your year for career starts on {date}.', '{date}부터 1년은 직업의 해예요.'), {
+            date: dateWords.plain(careerFrom),
+          })
+        : null
+  return line && turn ? join(line, turn) : (line ?? turn)
+}
+
 const asksOf = (x: Frame) => x.v.path.filter((s) => s.rule === 'ask')
+
+function youngStep(x: Frame) {
+  const asks = asksOf(x)
+  const open = asks.filter((s) => s.to >= x.f.context.today)
+  return open.find((s) => !inLongBreak(s)) ?? open[0] ?? asks[0]
+}
 
 function youngText(x: Frame, reach: Reach): TopText {
   const { f } = x
-  const asks = asksOf(x)
-  const open = asks.filter((s) => s.to >= f.context.today)
-  const step = open.find((s) => !inLongBreak(s)) ?? open[0] ?? asks[0]
+  const step = youngStep(x)
   if (!step)
     return {
       label: yearLabel(x),
@@ -217,6 +256,7 @@ export function buildTop(x: Frame): ReportTop {
   const text = textOf(x, 'day')
   return {
     ...text,
+    also: alsoOf(x),
     date: x.main?.day.date ?? null,
     button:
       x.version === 'single'
@@ -259,6 +299,7 @@ export function buildFree(x: Frame): YearFree {
     promise: LABELS.promise,
     // The one for a partner speaks of a night that only the bought report has picked.
     share: x.version === 'single' ? buildShare(x) : null,
+    habit: HABITS[x.f.context.natal.dayStem + x.f.context.natal.dayBranch].headline,
     days,
     parts: buildParts(x).map((part) => part.id),
   }

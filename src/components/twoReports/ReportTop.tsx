@@ -8,7 +8,10 @@ import { REPORT_WORDS } from './words'
 import { Fold } from './Why'
 
 export interface ReportTopProps {
-  top: InLanguage<Pick<TopData & YearFree, 'label' | 'headline' | 'sentence' | 'why' | 'art'>>
+  top: InLanguage<Pick<TopData & YearFree, 'label' | 'headline' | 'sentence' | 'why' | 'art'>> & {
+    /** Only the bought report has it. */
+    also?: string | null
+  }
   locale: SiteLocale
   /** Why there is no face in the drawing. */
   artNote?: string | null
@@ -39,6 +42,7 @@ export function ReportTop({ top, locale, artNote, button, promise, headlineRef }
           {top.headline}
         </h1>
         <p className={css.lead}>{top.sentence}</p>
+        {top.also && <p className={css.also}>{top.also}</p>}
         <p className={css.reason}>
           <strong>{w.why}</strong> {top.why.plain}
         </p>

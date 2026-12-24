@@ -42,6 +42,10 @@
           }
         },
         "artNote": null,
+        "also": {
+          "en": "More good days: September 21 and December 29. A new ten-year chapter starts around August 19.",
+          "ko": "9월 21일, 12월 29일도 좋은 날이에요. 8월 19일 무렵에는 새로운 10년이 시작돼요."
+        },
         "date": "2027-08-03",
         "button": {
           "en": "Ask a friend: who is this?",
@@ -111,8 +115,8 @@
         },
         "date": "2027-08-03",
         "moreTitle": {
-          "en": "Not that day? Try these.",
-          "ko": "그날이 안 되면 이날도 있어요"
+          "en": "Nothing planned that day? Make a small plan yourself, or take one of these.",
+          "ko": "그날 아무 일도 없다면 작은 약속을 직접 만들거나, 이날로 하세요"
         },
         "more": [
           {
@@ -733,8 +737,8 @@
           "ko": "한 장으로 보는 한 해."
         },
         "lead": {
-          "en": "Only the days with something to do are marked.",
-          "ko": "할 일이 있는 날만 표시했어요."
+          "en": "The days with something to do, and the weeks to know about.",
+          "ko": "할 일이 있는 날과, 알아 둘 때예요."
         },
         "days": [
           {
@@ -849,6 +853,44 @@
               "ko": "29일 수요일, 친구 집 연말 모임에 가세요. “이번 주에 제일 좋았던 일이 뭐예요?”"
             }
           }
+        ],
+        "marks": [
+          {
+            "from": "2027-12-20",
+            "to": "2027-12-31",
+            "tone": "best",
+            "title": {
+              "en": "Your best weeks",
+              "ko": "제일 좋은 때"
+            }
+          },
+          {
+            "from": "2027-01-01",
+            "to": "2027-03-20",
+            "tone": "hard",
+            "title": {
+              "en": "The hard stretch",
+              "ko": "힘든 때"
+            }
+          },
+          {
+            "from": "2027-08-19",
+            "to": "2027-08-19",
+            "tone": "turn",
+            "title": {
+              "en": "A new ten-year chapter starts",
+              "ko": "새로운 10년의 시작"
+            }
+          },
+          {
+            "from": "2027-08-19",
+            "to": "2027-08-19",
+            "tone": "turn",
+            "title": {
+              "en": "Your year for career starts",
+              "ko": "직업의 해 시작"
+            }
+          }
         ]
       },
       "parts": [
@@ -862,6 +904,7 @@
             "en": "Slow to answer, because they are thinking.",
             "ko": "대답이 늦는 건 생각하고 있어서예요."
           },
+          "art": null,
           "lines": [
             {
               "en": "What goes wrong: You read a slow reply as no interest.",
@@ -928,6 +971,13 @@
             "en": "A good year to change jobs, or the job itself.",
             "ko": "일을 옮기거나 바꾸기 좋은 해예요."
           },
+          "art": {
+            "kind": "desk",
+            "alt": {
+              "en": "A letter and a pen on a desk.",
+              "ko": "책상 위의 편지와 펜."
+            }
+          },
           "lines": [
             {
               "en": "Two of the four signs we look at say: move.",
@@ -993,6 +1043,7 @@
             "en": "You remember how everyone takes their coffee.",
             "ko": "다들 커피를 어떻게 마시는지 기억해요."
           },
+          "art": null,
           "lines": [
             {
               "en": "Nobody remembers yours, and you never say so.",
@@ -1055,6 +1106,7 @@
             "en": "More duties than hours, January 1 to March 20.",
             "ko": "1월 1일~3월 20일, 시간보다 할 일이 많아요."
           },
+          "art": null,
           "lines": [
             {
               "en": "You arrange every meeting, and nobody asks how your day was.",
@@ -1095,6 +1147,14 @@
           "headline": {
             "en": "Someone you once liked may write between February 9 and March 3.",
             "ko": "2월 9일~3월 3일, 예전에 좋아한 사람이 연락할 수 있어요."
+          },
+          "art": {
+            "kind": "thing",
+            "place": "newer",
+            "alt": {
+              "en": "A phone with a new message, next to a cup.",
+              "ko": "컵 옆의 새 메시지가 온 휴대폰."
+            }
           },
           "lines": [
             {
@@ -1173,8 +1233,8 @@
                 "ko": "콕 집어 말한 직업 하나. 옛 책에는 여러 개가 있어요."
               },
               {
-                "en": "In the drawing: the haircut, the glasses, the clothes and the small thing on the chest.",
-                "ko": "그림에서 머리 모양, 안경, 옷, 가슴에 단 작은 물건."
+                "en": "In the drawing: the haircut, the glasses, the clothes and the small thing on the chest. It gives no hint of age or gender.",
+                "ko": "그림에서 머리 모양, 안경, 옷, 가슴에 단 작은 물건. 나이나 성별을 그림에서 짐작하지는 마세요."
               },
               {
                 "en": "Giving each month one order, and choosing one day when several are good.",
@@ -1226,6 +1286,10 @@
           }
         },
         "artNote": null,
+        "also": {
+          "en": "One more good day: December 29. A new ten-year chapter starts around August 19.",
+          "ko": "12월 29일도 좋은 날이에요. 8월 19일 무렵에는 새로운 10년이 시작돼요."
+        },
         "date": "2027-09-21",
         "button": {
           "en": "Send the date to the two of you",
@@ -1850,8 +1914,8 @@
           "ko": "한 장으로 보는 한 해."
         },
         "lead": {
-          "en": "Only the days with something to do are marked.",
-          "ko": "할 일이 있는 날만 표시했어요."
+          "en": "The days with something to do, and the weeks to know about.",
+          "ko": "할 일이 있는 날과, 알아 둘 때예요."
         },
         "days": [
           {
@@ -1952,6 +2016,53 @@
               "ko": "29일 수요일은 둘만의 날로 하세요. “나 오늘 안 바빠.”"
             }
           }
+        ],
+        "marks": [
+          {
+            "from": "2027-12-20",
+            "to": "2027-12-31",
+            "tone": "best",
+            "title": {
+              "en": "Your best weeks",
+              "ko": "제일 좋은 때"
+            }
+          },
+          {
+            "from": "2027-01-01",
+            "to": "2027-03-20",
+            "tone": "hard",
+            "title": {
+              "en": "The hard stretch",
+              "ko": "힘든 때"
+            }
+          },
+          {
+            "from": "2027-07-07",
+            "to": "2027-08-06",
+            "tone": "touchy",
+            "title": {
+              "en": "Touchy time for the two of you",
+              "ko": "둘이 부딪히기 쉬운 때"
+            }
+          },
+          {
+            "from": "2027-08-19",
+            "to": "2027-08-19",
+            "tone": "turn",
+            "title": {
+              "en": "A new ten-year chapter starts",
+              "ko": "새로운 10년의 시작"
+            }
+          },
+          {
+            "from": "2027-08-19",
+            "to": "2027-08-19",
+            "tone": "turn",
+            "title": {
+              "en": "Your year for career starts",
+              "ko": "직업의 해 시작"
+            }
+          }
         ]
       },
       "parts": [
@@ -1965,6 +2076,7 @@
             "en": "One of you needs time to answer. Give it a day.",
             "ko": "한 사람은 대답할 시간이 필요해요. 하루를 주세요."
           },
+          "art": null,
           "lines": [
             {
               "en": "What goes wrong: One goes quiet, and the other fills the gap with five more questions.",
@@ -1998,6 +2110,13 @@
           "headline": {
             "en": "A good year to change jobs, or the job itself.",
             "ko": "일을 옮기거나 바꾸기 좋은 해예요."
+          },
+          "art": {
+            "kind": "desk",
+            "alt": {
+              "en": "A letter and a pen on a desk.",
+              "ko": "책상 위의 편지와 펜."
+            }
           },
           "lines": [
             {
@@ -2064,6 +2183,7 @@
             "en": "You remember how everyone takes their coffee.",
             "ko": "다들 커피를 어떻게 마시는지 기억해요."
           },
+          "art": null,
           "lines": [
             {
               "en": "Nobody remembers yours, and you never say so.",
@@ -2126,6 +2246,7 @@
             "en": "More duties than hours, January 1 to March 20.",
             "ko": "1월 1일~3월 20일, 시간보다 할 일이 많아요."
           },
+          "art": null,
           "lines": [
             {
               "en": "You arrange every meeting, and nobody asks how your day was.",
@@ -2166,6 +2287,14 @@
           "headline": {
             "en": "An old plan of the two of you comes back between February 9 and March 3.",
             "ko": "2월 9일~3월 3일, 둘이 미뤄 둔 계획이 다시 나와요."
+          },
+          "art": {
+            "kind": "thing",
+            "place": "newer",
+            "alt": {
+              "en": "A phone with a new message, next to a cup.",
+              "ko": "컵 옆의 새 메시지가 온 휴대폰."
+            }
           },
           "lines": [
             {

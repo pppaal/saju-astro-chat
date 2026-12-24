@@ -56,6 +56,10 @@
         "ko": "이렇게 생긴 사람, 우리 주변에 있어?"
       }
     },
+    "habit": {
+      "en": "You remember how everyone takes their coffee.",
+      "ko": "다들 커피를 어떻게 마시는지 기억해요."
+    },
     "days": 3,
     "parts": ["person", "work", "you", "hard", "before"]
   },
@@ -96,6 +100,10 @@
       "ko": "약속이 아니라 풀이예요."
     },
     "share": null,
+    "habit": {
+      "en": "You remember how everyone takes their coffee.",
+      "ko": "다들 커피를 어떻게 마시는지 기억해요."
+    },
     "days": 2,
     "parts": ["together", "work", "you", "hard", "before"]
   }

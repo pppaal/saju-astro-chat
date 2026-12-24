@@ -29,8 +29,8 @@ export function ReportParts({
   parts: readonly InLanguage<ReportPart>[]
   locale: SiteLocale
 }) {
-  return parts.map(({ id, label, headline, lines, facts, say, question, why }) => (
-    <Part key={id} label={label} title={headline}>
+  return parts.map(({ id, label, headline, art, lines, facts, say, question, why }) => (
+    <Part key={id} label={label} title={headline} art={art}>
       {lines.map((line) => (
         <Line key={line}>{line}</Line>
       ))}

@@ -44,6 +44,10 @@
           "en": "Add your birth time and we can draw the face.",
           "ko": "태어난 시간을 넣으면 얼굴도 그려 드려요."
         },
+        "also": {
+          "en": "More good days: March 13 and July 31.",
+          "ko": "3월 13일, 7월 31일도 좋은 날이에요."
+        },
         "date": "2027-06-13",
         "button": {
           "en": "Ask a friend: who should I meet?",
@@ -112,8 +116,8 @@
         },
         "date": "2027-06-13",
         "moreTitle": {
-          "en": "Not that day? Try these.",
-          "ko": "그날이 안 되면 이날도 있어요"
+          "en": "Nothing planned that day? Make a small plan yourself, or take one of these.",
+          "ko": "그날 아무 일도 없다면 작은 약속을 직접 만들거나, 이날로 하세요"
         },
         "more": [
           {
@@ -722,8 +726,8 @@
           "ko": "한 장으로 보는 한 해."
         },
         "lead": {
-          "en": "Only the days with something to do are marked.",
-          "ko": "할 일이 있는 날만 표시했어요."
+          "en": "The days with something to do, and the weeks to know about.",
+          "ko": "할 일이 있는 날과, 알아 둘 때예요."
         },
         "days": [
           {
@@ -824,6 +828,26 @@
               "ko": "오늘은 거절하고, 15일 금요일에 보자고 하세요. “오늘은 말고 15일 금요일 7시 어때요?”"
             }
           }
+        ],
+        "marks": [
+          {
+            "from": "2027-06-10",
+            "to": "2027-06-16",
+            "tone": "best",
+            "title": {
+              "en": "Your best weeks",
+              "ko": "제일 좋은 때"
+            }
+          },
+          {
+            "from": "2027-05-18",
+            "to": "2027-11-10",
+            "tone": "hard",
+            "title": {
+              "en": "The hard stretch",
+              "ko": "힘든 때"
+            }
+          }
         ]
       },
       "parts": [
@@ -837,6 +861,7 @@
             "en": "So even that you could miss it.",
             "ko": "너무 한결같아서 놓치기 쉬워요."
           },
+          "art": null,
           "lines": [
             {
               "en": "What goes wrong: It moves so calmly that you file it under friendship.",
@@ -872,6 +897,13 @@
           "headline": {
             "en": "Change a part of your job, not the whole job.",
             "ko": "일을 통째로 말고 한 부분만 바꾸세요."
+          },
+          "art": {
+            "kind": "desk",
+            "alt": {
+              "en": "A letter and a pen on a desk.",
+              "ko": "책상 위의 편지와 펜."
+            }
           },
           "lines": [
             {
@@ -928,6 +960,7 @@
             "en": "You are the last one to speak, and the meeting ends on it.",
             "ko": "제일 늦게 말하고, 회의는 그 말로 끝나요."
           },
+          "art": null,
           "lines": [
             {
               "en": "You say “I’m just tired” when you mean “I missed you.”",
@@ -965,6 +998,7 @@
             "en": "More duties than hours, May 18 to November 10.",
             "ko": "5월 18일~11월 10일, 시간보다 할 일이 많아요."
           },
+          "art": null,
           "lines": [
             {
               "en": "You leave the shop without the one thing you came for.",
@@ -1111,6 +1145,10 @@
           }
         },
         "artNote": null,
+        "also": {
+          "en": "More good days: March 13 and July 31.",
+          "ko": "3월 13일, 7월 31일도 좋은 날이에요."
+        },
         "date": "2027-06-13",
         "button": {
           "en": "Send the date to the two of you",
@@ -1756,8 +1794,8 @@
           "ko": "한 장으로 보는 한 해."
         },
         "lead": {
-          "en": "Only the days with something to do are marked.",
-          "ko": "할 일이 있는 날만 표시했어요."
+          "en": "The days with something to do, and the weeks to know about.",
+          "ko": "할 일이 있는 날과, 알아 둘 때예요."
         },
         "days": [
           {
@@ -1858,6 +1896,35 @@
               "ko": "15일 금요일은 둘만의 날로 비워 두세요. “그날 저녁은 우리 거야. 휴대폰은 서랍에.”"
             }
           }
+        ],
+        "marks": [
+          {
+            "from": "2027-06-10",
+            "to": "2027-06-16",
+            "tone": "best",
+            "title": {
+              "en": "Your best weeks",
+              "ko": "제일 좋은 때"
+            }
+          },
+          {
+            "from": "2027-05-18",
+            "to": "2027-11-10",
+            "tone": "hard",
+            "title": {
+              "en": "The hard stretch",
+              "ko": "힘든 때"
+            }
+          },
+          {
+            "from": "2027-04-04",
+            "to": "2027-05-04",
+            "tone": "touchy",
+            "title": {
+              "en": "Touchy time for the two of you",
+              "ko": "둘이 부딪히기 쉬운 때"
+            }
+          }
         ]
       },
       "parts": [
@@ -1871,6 +1938,7 @@
             "en": "You can rely on each other. Don’t rely on guessing.",
             "ko": "서로 믿을 수 있어요. 짐작만 믿지는 마세요."
           },
+          "art": null,
           "lines": [
             {
               "en": "What goes wrong: Both assume the other one knows, and nobody says it.",
@@ -1904,6 +1972,13 @@
           "headline": {
             "en": "Change a part of your job, not the whole job.",
             "ko": "일을 통째로 말고 한 부분만 바꾸세요."
+          },
+          "art": {
+            "kind": "desk",
+            "alt": {
+              "en": "A letter and a pen on a desk.",
+              "ko": "책상 위의 편지와 펜."
+            }
           },
           "lines": [
             {
@@ -1960,6 +2035,7 @@
             "en": "You are the last one to speak, and the meeting ends on it.",
             "ko": "제일 늦게 말하고, 회의는 그 말로 끝나요."
           },
+          "art": null,
           "lines": [
             {
               "en": "You say “I’m just tired” when you mean “I missed you.”",
@@ -1997,6 +2073,7 @@
             "en": "More duties than hours, May 18 to November 10.",
             "ko": "5월 18일~11월 10일, 시간보다 할 일이 많아요."
           },
+          "art": null,
           "lines": [
             {
               "en": "You leave the shop without the one thing you came for.",

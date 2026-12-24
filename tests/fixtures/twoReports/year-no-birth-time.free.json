@@ -57,6 +57,10 @@
         "ko": "내가 만나 볼 만한 사람 있어?"
       }
     },
+    "habit": {
+      "en": "You are the last one to speak, and the meeting ends on it.",
+      "ko": "제일 늦게 말하고, 회의는 그 말로 끝나요."
+    },
     "days": 3,
     "parts": ["person", "work", "you", "hard"]
   },
@@ -97,6 +101,10 @@
       "ko": "약속이 아니라 풀이예요."
     },
     "share": null,
+    "habit": {
+      "en": "You are the last one to speak, and the meeting ends on it.",
+      "ko": "제일 늦게 말하고, 회의는 그 말로 끝나요."
+    },
     "days": 3,
     "parts": ["together", "work", "you", "hard"]
   }

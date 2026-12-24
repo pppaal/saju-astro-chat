@@ -7,6 +7,9 @@ import css from './report.module.css'
 
 type YearPage = InLanguage<YearVersion['calendar']>
 type Marked = YearPage['days'][number]
+type Behind = YearPage['marks'][number]
+
+const WEEK: Record<SiteLocale, string> = { en: 'SMTWTFS', ko: '일월화수목금토' }
 
 const isoDay = (year: number, month: number, day: number) =>
   new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10)
@@ -15,11 +18,13 @@ function Month({
   year,
   month,
   days,
+  marks,
   locale,
 }: {
   year: number
   month: number
   days: readonly Marked[]
+  marks: readonly Behind[]
   locale: SiteLocale
 }) {
   const before = new Date(Date.UTC(year, month - 1, 1)).getUTCDay()
@@ -28,13 +33,18 @@ function Month({
     <div>
       <b>{monthShort(month)[locale]}</b>
       <div>
+        {[...WEEK[locale]].map((letter, at) => (
+          <i key={at}>{letter}</i>
+        ))}
         {Array.from({ length }, (_, at) => {
           const date = isoDay(year, month, at + 1)
           const mark = days.find((day) => date >= day.date && date <= (day.to ?? day.date))
+          const behind = marks.filter(({ from, to }) => from <= date && date <= to)
           return (
             <span
               key={date}
               data-tone={mark?.tone}
+              data-in={behind.map(({ tone }) => tone).join(' ') || undefined}
               style={at ? undefined : { gridColumnStart: before + 1 }}
             >
               {at + 1}
@@ -46,7 +56,7 @@ function Month({
   )
 }
 
-/** Twelve small months on one page, with the days of the twelve orders marked. The list says the same in words. */
+/** Twelve small months on one page, with the days of the twelve orders on the stretches to know about. The list says the same in words. */
 export function YearGrid({
   page,
   year,
@@ -56,32 +66,43 @@ export function YearGrid({
   year: number
   locale: SiteLocale
 }) {
-  const titles = [...new Set(page.days.map(({ title }) => title))]
-  const when = ({ date, to }: Marked) =>
-    inLanguage(
-      to && to !== date ? dateWords.range({ from: date, to }) : dateWords.plain(date),
-      locale
-    )
+  const when = (from: string, to: string | null) =>
+    inLanguage(to && to !== from ? dateWords.range({ from, to }) : dateWords.plain(from), locale)
+  // One line for each name, the days with something to do first.
+  const key = new Map<string, { look: Record<string, string>; when: string[] }>()
+  const add = (title: string, look: Record<string, string>, words: string) => {
+    const row = key.get(title) ?? { look, when: [] }
+    row.when.push(words)
+    key.set(title, row)
+  }
+  for (const { title, tone, date, to } of page.days)
+    add(title, { 'data-tone': tone }, when(date, to))
+  for (const { title, tone, from, to } of page.marks)
+    add(title, { 'data-in': tone }, when(from, to))
   return (
     <Part title={page.title} lead={page.lead}>
+      <ul className={css.key}>
+        {[...key].map(([title, row]) => (
+          <li key={title}>
+            <i {...row.look} aria-hidden="true" data-print-keep="" />
+            <span>
+              <strong>{title}</strong> {row.when.join(locale === 'ko' ? ', ' : '; ')}
+            </span>
+          </li>
+        ))}
+      </ul>
       <div className={css.year} aria-hidden="true" data-print-keep="">
         {Array.from({ length: 12 }, (_, at) => (
-          <Month key={at} year={year} month={at + 1} days={page.days} locale={locale} />
+          <Month
+            key={at}
+            year={year}
+            month={at + 1}
+            days={page.days}
+            marks={page.marks}
+            locale={locale}
+          />
         ))}
       </div>
-      <ul className={css.key}>
-        {titles.map((title) => {
-          const days = page.days.filter((day) => day.title === title)
-          return (
-            <li key={title}>
-              <i data-tone={days[0].tone} aria-hidden="true" data-print-keep="" />
-              <span>
-                <strong>{title}</strong> {days.map(when).join(locale === 'ko' ? ', ' : '; ')}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
     </Part>
   )
 }

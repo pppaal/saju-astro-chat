@@ -40,6 +40,10 @@
           }
         },
         "artNote": null,
+        "also": {
+          "en": "Also good for speaking up: December 20 to 31.",
+          "ko": "12월 20일~31일도 말하기 좋은 때예요."
+        },
         "date": null,
         "button": null,
         "promise": {
@@ -528,8 +532,8 @@
           "ko": "한 장으로 보는 한 해."
         },
         "lead": {
-          "en": "Only the days with something to do are marked.",
-          "ko": "할 일이 있는 날만 표시했어요."
+          "en": "The days with something to do, and the weeks to know about.",
+          "ko": "할 일이 있는 날과, 알아 둘 때예요."
         },
         "days": [
           {
@@ -574,6 +578,17 @@
               "ko": "12월 20일~31일, 아무도 안 맡은 일을 하겠다고 하세요. “그거 하는 사람 있어요?”"
             }
           }
+        ],
+        "marks": [
+          {
+            "from": "2027-04-26",
+            "to": "2027-06-23",
+            "tone": "hard",
+            "title": {
+              "en": "The hard stretch",
+              "ko": "힘든 때"
+            }
+          }
         ]
       },
       "parts": [
@@ -587,6 +602,7 @@
             "en": "Pick one thing, and get good at it.",
             "ko": "하나를 골라서 잘해지세요."
           },
+          "art": null,
           "lines": [
             {
               "en": "You don’t need the whole plan for your life this year.",
@@ -621,6 +637,7 @@
             "en": "You write better than you talk.",
             "ko": "말보다 글이 나아요."
           },
+          "art": null,
           "lines": [
             {
               "en": "A friend’s bad day becomes yours by dinner.",
@@ -672,6 +689,7 @@
             "en": "A lot to do at once, April 26 to June 23.",
             "ko": "4월 26일~6월 23일, 할 일이 한꺼번에 몰려요."
           },
+          "art": null,
           "lines": [
             {
               "en": "You are busy all day, and the big thing is still not done.",

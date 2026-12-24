@@ -38,8 +38,8 @@ export function buildSure(x: Frame): SurePart {
             '콕 집어 말한 직업 하나. 옛 책에는 여러 개가 있어요.'
           ),
           b(
-            'In the drawing: the haircut, the glasses, the clothes and the small thing on the chest.',
-            '그림에서 머리 모양, 안경, 옷, 가슴에 단 작은 물건.'
+            'In the drawing: the haircut, the glasses, the clothes and the small thing on the chest. It gives no hint of age or gender.',
+            '그림에서 머리 모양, 안경, 옷, 가슴에 단 작은 물건. 나이나 성별을 그림에서 짐작하지는 마세요.'
           ),
         ]
       : [b('What the drawing shows.', '그림에 나오는 물건.')]),

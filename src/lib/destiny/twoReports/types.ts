@@ -88,6 +88,8 @@ export interface ReportTop {
   /** The one sentence with the one date. At most about 45 letters in English. */
   headline: Bi
   sentence: Bi
+  /** The other days of the year and the date on which something new starts. Only in the bought report. */
+  also: Bi | null
   why: Why
   art: TopArt
   /** Under a drawing without a face: why there is none and what helps. */
@@ -163,6 +165,8 @@ export interface ReportPart {
   id: PartId
   label: Bi
   headline: Bi
+  /** A small drawing over the text. Never the one of screen 1 again. */
+  art: TopArt | null
   /** One to three short paragraphs. */
   lines: Bi[]
   /** Names and what the chart says about them, for example Face, Work. */
@@ -194,6 +198,12 @@ export interface CircledDay {
   note: Bi
 }
 
+/** A stretch or a date the grid colours behind the circled days. Not in the calendar file. */
+export interface YearMark extends Span {
+  tone: 'best' | 'hard' | 'touchy' | 'turn'
+  title: Bi
+}
+
 export interface YearVersion {
   version: VersionId
   top: ReportTop
@@ -202,7 +212,7 @@ export interface YearVersion {
   months: { title: Bi; lead: Bi; rows: MonthRow[]; button: Bi }
   parts: ReportPart[]
   sure: SurePart
-  calendar: { title: Bi; lead: Bi; days: CircledDay[] }
+  calendar: { title: Bi; lead: Bi; days: CircledDay[]; marks: YearMark[] }
 }
 
 /**
@@ -219,6 +229,8 @@ export interface YearFree {
   artNote: Bi | null
   promise: Bi
   share: SharePicture | null
+  /** One line out of the bought report: the headline of the part about the reader. */
+  habit: Bi
   /**
    * How many days the bought report names for this headline: those of the scene, or under 19 the months
    * with days to speak up. A number, never a date. 0: the headline has no day.

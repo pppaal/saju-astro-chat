@@ -36,6 +36,10 @@
       "ko": "약속이 아니라 풀이예요."
     },
     "share": null,
+    "habit": {
+      "en": "You write better than you talk.",
+      "ko": "말보다 글이 나아요."
+    },
     "days": 2,
     "parts": ["work", "you", "hard"]
   }

@@ -61,7 +61,10 @@ export function buildScene(x: Frame): Scene | null {
     moreTitle: more.length
       ? version === 'with'
         ? b('More good days for the two of you', '둘에게 좋은 날이 더 있어요')
-        : b('Not that day? Try these.', '그날이 안 되면 이날도 있어요')
+        : b(
+            'Nothing planned that day? Make a small plan yourself, or take one of these.',
+            '그날 아무 일도 없다면 작은 약속을 직접 만들거나, 이날로 하세요'
+          )
       : null,
     more,
     whyTitle:

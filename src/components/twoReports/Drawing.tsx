@@ -11,10 +11,14 @@ import type { TopArt } from '@/lib/destiny/twoReports/types'
 import css from './report.module.css'
 
 /** The face, or a thing when there is none, on its yellow field. Two files that lie on each other. */
-export function Drawing({ art }: { art: InLanguage<TopArt> }) {
+export function Drawing({ art, small }: { art: InLanguage<TopArt>; small?: boolean }) {
   const ground = groundOf(art)
   return (
-    <div className={css.drawing} style={{ backgroundColor: DRAWING_TINT }}>
+    <div
+      className={css.drawing}
+      data-small={small || undefined}
+      style={{ backgroundColor: DRAWING_TINT }}
+    >
       <div data-right={standsAtTheRight(art) || undefined}>
         {ground && <i style={{ background: groundBackground(ground) }} />}
         {topArtLayers(art).map((src, layer) => (
@@ -24,7 +28,8 @@ export function Drawing({ art }: { art: InLanguage<TopArt> }) {
             alt={layer ? '' : art.alt}
             {...FACE_ART_SIZE}
             decoding="async"
-            fetchPriority={layer ? undefined : 'high'}
+            loading={small ? 'lazy' : undefined}
+            fetchPriority={small || layer ? undefined : 'high'}
           />
         ))}
       </div>

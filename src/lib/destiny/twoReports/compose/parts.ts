@@ -2,6 +2,7 @@
 import type { Bi, PlaceId, ReportPart } from '../types'
 import type { ReportFacts } from '../facts'
 import type { PillarId } from '../facts/partner'
+import { THING_WORDS } from '../faceArt'
 import { FIRST_LOOK, HABITS, UPSET, VENUS_STYLE } from '../text/habits'
 import {
   BEFORE,
@@ -60,6 +61,7 @@ function personPart(f: ReportFacts): ReportPart | null {
     id: 'person',
     label: b('The person', '그 사람'),
     headline: s.headline,
+    art: null,
     lines: [
       join(b('What goes wrong:', '꼬이는 때:'), s.trips),
       join(b('What helps:', '도움 되는 것:'), s.works),
@@ -80,6 +82,7 @@ function togetherPart(f: ReportFacts): ReportPart {
     id: 'together',
     label: b('The two of you', '두 사람'),
     headline: c.part,
+    art: null,
     lines: [
       join(b('What goes wrong:', '꼬이는 때:'), c.trips),
       join(b('What helps:', '도움 되는 것:'), c.works),
@@ -143,6 +146,7 @@ function workPart({ f, v: { path } }: Frame): ReportPart {
     id: 'work',
     label: minor ? b('School', '학교') : b('Work', '일'),
     headline: text.headline,
+    art: minor ? null : { kind: 'desk', alt: THING_WORDS.desk },
     lines: [
       ...(moves ? [MOVE_COUNT[f.context.asc === null ? 'half' : count]] : []),
       ...text.lines.map((l) => fill(l, v)),
@@ -228,6 +232,7 @@ function youPart(f: ReportFacts): ReportPart {
     id: 'you',
     label: b('You', '나'),
     headline: habit.headline,
+    art: null,
     lines: [
       habit.line,
       ...(sure && !minor ? [VENUS_STYLE[signOf(venus)]] : []),
@@ -290,6 +295,7 @@ function hardPart(x: Frame): ReportPart | null {
     id: 'hard',
     label: b('The hard stretch', '힘든 때'),
     headline: capBi(fill(minor ? body.young : body.headline, { range })),
+    art: null,
     lines: [
       point.looks,
       point.act,
@@ -331,6 +337,10 @@ function beforePart(f: ReportFacts, version: 'single' | 'with'): ReportPart | nu
     id: 'before',
     label: b('Someone from before', '예전 사람'),
     headline: fill(t.headline, { range: when }),
+    art:
+      version === 'single' && !f.partner?.west && f.partner?.place === 'newer'
+        ? null
+        : { kind: 'thing', place: 'newer', alt: THING_WORDS.newer },
     lines: [
       ...t.lines,
       ...(others.length

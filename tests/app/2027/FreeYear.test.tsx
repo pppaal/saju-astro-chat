@@ -162,6 +162,23 @@ describe('the free page', () => {
     const text = JSON.stringify(adultFree)
     for (const day of days) expect(text).not.toContain(day)
   })
+
+  it('shows one real line of the report before the price', () => {
+    render(page())
+    const line = screen.getByText(adultFree.single.habit.en, { exact: false })
+    expect(document.getElementById('full')).toContainElement(line)
+    expect(line.compareDocumentPosition(pay())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const you = (adultReport as unknown as YearlyReport).versions.single!.parts.find(
+      ({ id }) => id === 'you'
+    )
+    expect(you?.headline).toEqual(adultFree.single.habit)
+  })
+
+  it('asks a friend about a face only when there is one', () => {
+    render(page({ file: noTimeFree }))
+    expect(screen.queryByRole('button', { name: /who is this/ })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Ask a friend: who should I meet?' })).toBeVisible()
+  })
 })
 
 describe('the question before the purchase', () => {

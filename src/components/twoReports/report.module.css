@@ -52,6 +52,15 @@
   isolation: isolate;
 }
 
+/* Over a part further down: a strip as wide as the text. */
+.drawing[data-small] {
+  height: 11rem;
+  max-height: none;
+  margin: 0 0 var(--site-gap-4);
+  aspect-ratio: auto;
+  border: var(--site-line);
+}
+
 /* Ink on paper, laid on the colour: the paper takes it, the ink stays ink. */
 .drawing > div {
   position: relative;
@@ -107,6 +116,14 @@
   font-size: var(--site-text-lead);
   line-height: 1.4;
   text-wrap: pretty;
+}
+
+.also {
+  max-width: 34rem;
+  margin-top: var(--site-gap-3) !important;
+  color: var(--site-ink);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .opening > .reason {
@@ -433,6 +450,41 @@
   row-gap: 2px;
 }
 
+.year i {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-legal);
+  font-style: normal;
+  text-align: center;
+}
+
+/* The stretches lie behind the numbers, the days to do something on top. */
+.year,
+.key {
+  --best: color-mix(in srgb, var(--site-seal) 20%, transparent);
+  --hard: color-mix(in srgb, var(--site-ink) 16%, transparent);
+}
+
+:is(.year, .key) [data-in~='best'] {
+  background: var(--best);
+}
+
+:is(.year, .key) [data-in~='hard'] {
+  background: var(--hard);
+}
+
+:is(.year, .key) [data-in~='best'][data-in~='hard'] {
+  background: linear-gradient(var(--best) 50%, var(--hard) 50%);
+}
+
+:is(.year, .key) [data-in~='touchy'] {
+  background-image: repeating-linear-gradient(-45deg, var(--hard) 0 2px, transparent 2px 6px);
+}
+
+/* Something new starts: a red line under the number. */
+:is(.year, .key) [data-in~='turn'] {
+  box-shadow: inset 0 -3px var(--site-seal);
+}
+
 .year span {
   height: var(--day);
   color: var(--site-ink-3);
@@ -592,6 +644,25 @@
   gap: var(--site-gap-6);
   margin-top: var(--site-gap-8);
   scroll-margin-top: var(--site-gap-5);
+}
+
+/* One real line, before the question and the price. */
+.oneLine {
+  max-width: var(--site-width-text);
+  padding: var(--site-gap-4) var(--site-gap-5);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink);
+  font: 500 var(--site-text-h3) / 1.3 var(--site-serif);
+  text-wrap: pretty;
+}
+
+.oneLine > span {
+  display: block;
+  margin-bottom: var(--site-gap-1);
+  color: var(--site-seal-deep);
+  font: 600 var(--site-text-small) / 1.35 var(--site-sans);
 }
 
 .unlock > div {
@@ -754,7 +825,8 @@
     gap: var(--site-gap-7);
   }
 
-  .unlock > :only-child {
+  .unlock > .oneLine,
+  .unlock > .oneLine + :last-child {
     grid-column: 1 / -1;
     max-width: var(--site-width-text);
   }
@@ -797,8 +869,8 @@
   }
 
   .months i[data-tone],
-  .year span[data-tone],
-  .key i[data-tone] {
+  .year span:is([data-tone], [data-in]),
+  .key i {
     print-color-adjust: exact;
     -webkit-print-color-adjust: exact;
   }

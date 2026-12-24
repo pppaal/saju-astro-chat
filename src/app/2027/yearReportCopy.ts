@@ -78,6 +78,8 @@ export function yearFreeWords(lang: Lang, year: number) {
     toWith: L('만나는 사람이 있어요? 둘의 글 보기', 'With someone? See that version'),
     toSingle: L('혼자예요? 만날 사람 보기', 'Single? See who to meet'),
     askFriend: L('친구에게 물어보기: 이 사람 누구야?', 'Ask a friend: who is this?'),
+    askFriendWho: L('친구에게 물어보기: 누구 소개해 줄래?', 'Ask a friend: who should I meet?'),
+    oneLine: L('리포트에 있는 한 줄, 나에 대해서:', 'One line from your report, about you:'),
     opensWith: L('리포트는 이렇게 시작해요:', 'Your report opens with this:'),
     getAll: L(`나의 ${year} 리포트 전체 받기`, `Get your whole ${year} report`),
     working: L('리포트를 만드는 중…', 'Making your report…'),
