@@ -398,14 +398,14 @@ function useCapturedFetch() {
   return bodies
 }
 
-function expectSonnet55Shape(b: CapturedBody) {
-  expect(b.model).toBe('claude-sonnet-5-5')
+function expectCounselorShape(b: CapturedBody) {
+  expect(b.model).toBe('claude-opus-5-6')
   expect(b).not.toHaveProperty('temperature')
   expect(b).not.toHaveProperty('top_p')
   expect(b).not.toHaveProperty('top_k')
   expect(b.output_config?.effort, 'effort inside output_config').toMatch(/^(low|medium|high)$/)
   expect(b).not.toHaveProperty('effort')
-  expect(b.thinking).toEqual({ type: 'between_tools' })
+  expect(b).not.toHaveProperty('thinking')
   expect(b.messages[b.messages.length - 1].role, 'last message (no assistant prefill)').toBe('user')
   expect(b.system[0].cache_control, 'system block cached').toBeTruthy()
 }
@@ -455,7 +455,7 @@ run('X5 destiny: the Sonnet 5.5 request and the cached stable block', () => {
       })
     )
     expect(bodies.length).toBe(2)
-    for (const b of bodies) expectSonnet55Shape(b)
+    for (const b of bodies) expectCounselorShape(b)
     const [b1, b2] = bodies
     expect(firstBlock(b1).text).toBe(t1.stable)
     expect(firstBlock(b1).cache_control, 'stable block cached').toBeTruthy()
@@ -513,7 +513,7 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
         label: 'accuracy-x5-compat',
       })
     )
-    for (const b of bodies) expectSonnet55Shape(b)
+    for (const b of bodies) expectCounselorShape(b)
     expect(firstBlock(bodies[1]).text).toBe(firstBlock(bodies[0]).text)
     const day2 = await ctxLib.buildPairContext(ID, {
       now: new Date(PINNED_NOW.getTime() + DAY_MS),

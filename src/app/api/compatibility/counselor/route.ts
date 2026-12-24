@@ -73,7 +73,8 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-export const maxDuration = 90
+// 생각을 먼저 하는 모델이라 긴 답 하나가 2분에 닿을 수 있다. 환불이 돌 틈까지 둔다.
+export const maxDuration = 180
 
 import { clampMessages, buildPersonSeed } from './routeSupport'
 
@@ -599,10 +600,10 @@ export async function POST(req: NextRequest) {
         // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — feature 라벨만 넘긴다.
         // 운명 상담사와 같은 깊이·톤. 캐싱(1h)으로 컨텍스트 비용 회수.
         feature: 'compatibility.counselor',
-        // maxTokens 6500 + continuation hook — 6500 도달해도 자동으로 이어
+        // maxTokens 10000(생각 포함) + continuation hook — 도달해도 자동으로 이어
         // 써서 답이 절대 중간에 안 잘림 (최대 2회 continuation, 누적 24000
         // chars 절대 cap). claudeWithContinuation 참고.
-        maxTokens: 6500,
+        maxTokens: 10000,
         enableContinuation: true,
         temperature: 0.7,
         timeoutMs: 80000,

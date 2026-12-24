@@ -69,7 +69,8 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-export const maxDuration = 120
+// 생각을 먼저 하는 모델이라 긴 답 하나가 2분에 닿을 수 있다. 환불이 돌 틈까지 둔다.
+export const maxDuration = 180
 
 interface ChatMessage {
   role: 'user' | 'assistant'
@@ -662,7 +663,7 @@ export async function POST(req: NextRequest) {
       // 톤이 핵심. cap 은 2500→3500→6000(정책 cap 도 6000) — 풍부한 풀이판의 전체 풀이(EN 약
       // 1,300단어 · KO 약 4,000자)가 이어쓰기 없이 한 요청에 끝나게. 짧은 질문은 그만큼 짧게 끝난다.
       feature: 'counselor.realtime',
-      maxTokens: 6000,
+      maxTokens: 10000,
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
       // 운명상담사도 본문 깊게 답할 때 종종 cap 도달.
       enableContinuation: true,

@@ -105,6 +105,7 @@ export type ClaudeModel =
   | 'claude-sonnet-4-6'
   | 'claude-sonnet-5-5'
   | 'claude-opus-5-5'
+  | 'claude-opus-5-6'
 
 /** `output_config.effort` 값. effort 를 받는 모델만 보낸다 (기본 싼 모델은 400). */
 export type ClaudeEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -114,13 +115,17 @@ const MODELS_WITH_EFFORT: ReadonlySet<string> = new Set<ClaudeModel>([
   'claude-sonnet-4-6',
   'claude-sonnet-5-5',
   'claude-opus-5-5',
+  'claude-opus-5-6',
 ])
 
 /**
  * `stop_reason: "refusal"` (HTTP 200) 을 검사해 ClaudeRefusalError 로 올리는 모델.
  * 기존 모델의 동작은 그대로 둔다 (응답 텍스트만 반환).
  */
-const MODELS_WITH_REFUSAL_CHECK: ReadonlySet<string> = new Set<ClaudeModel>(['claude-opus-5-5'])
+const MODELS_WITH_REFUSAL_CHECK: ReadonlySet<string> = new Set<ClaudeModel>([
+  'claude-opus-5-5',
+  'claude-opus-5-6',
+])
 
 /** Anthropic 이 non-2xx 를 돌려줬을 때. 메시지는 기존 문자열 그대로 (테스트가 매칭). */
 export class ClaudeApiError extends Error {
@@ -299,6 +304,12 @@ const PROMPT_CACHE_BETA_HEADER = 'extended-cache-ttl-2025-04-11'
 const SERVER_FALLBACK_BETA_HEADER = 'server-side-fallback-2026-07-01'
 const CACHE_CONTROL_1H = { type: 'ephemeral' as const, ttl: '1h' as const }
 
+/**
+ * 스트림 한 번이 이 값(USD)을 넘으면 경고. 항상 생각하는 세대는 첫 턴(캐시 쓰기)이 평소에도
+ * $0.1 을 넘으므로 문턱을 올린다 — 매 첫 턴 울리는 경고는 아무도 안 본다.
+ */
+const highCostStreamUsd = (model: string): number => (modelAlwaysThinks(model) ? 0.4 : 0.1)
+
 // 모델별 최소 캐시 prefix (토큰). 이보다 짧은 prefix 는 cache_control 을 달아도
 // "조용히" 캐시되지 않는다(에러 없음). Haiku 4.5 는 4096 이라, 1024~4095 토큰
 // 프롬프트는 Sonnet 에선 캐시되지만 Haiku 에선 안 된다 — 캐시 미스 경고가 이
@@ -308,6 +319,7 @@ const MIN_CACHE_PREFIX_TOKENS: Record<string, number> = {
   'claude-sonnet-4-6': 1024,
   'claude-sonnet-5-5': 512,
   'claude-opus-5-5': 512,
+  'claude-opus-5-6': 512,
 }
 
 type UserMessageContent =
@@ -458,7 +470,7 @@ interface AnthropicRequest {
  *   body = model, max_tokens, [temperature], [output_config], [thinking], [stream], system, messages
  *   샘플링을 거부하는 모델(modelRejectsSampling)엔 temperature 를 보내지 않고(옵션 무시),
  *   thinking 은 정책 'off' + between_tools 모델일 때만 (thinkingConfig).
- * - 항상 생각하는 세대(modelAlwaysThinks — 소셜 모델): temperature 를 보내지 않고(옵션 무시),
+ * - 항상 생각하는 세대(modelAlwaysThinks — 소셜·상담 모델): temperature 를 보내지 않고(옵션 무시),
  *   output_config.effort 를 항상 명시(정책 미지정 ⇒ 'medium'), thinking 필드는 생략,
  *   max_tokens 는 최소 4000 (생각 토큰 여유). 서버측 fallback 모델이면
  *   `fallbacks: "default"` + 베타 헤더(캐시 베타와 콤마로 결합).
@@ -907,6 +919,9 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
       let cacheCreation: AnthropicUsage['cache_creation'] = undefined
       let capturedStopReason: string | null = null
       let refusalCategory: string | null = null
+      // 서버측 fallback 이 대신 답하면 그 모델 단가로, 시도별 내역이 있으면 그 합으로 과금된다.
+      let servedModel = model
+      let iterations: AnthropicUsageWithIterations['iterations'] = undefined
       try {
         while (true) {
           const { done, value } = await reader.read()
@@ -923,7 +938,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
             if (!dataLine) continue
             const json = dataLine.slice(6).trim()
             if (json === '[DONE]') continue
-            type StreamUsage = AnthropicUsage
+            type StreamUsage = AnthropicUsageWithIterations
             let event: {
               type?: string
               delta?: {
@@ -932,7 +947,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
                 stop_reason?: string
                 stop_details?: { category?: string | null } | null
               }
-              message?: { usage?: StreamUsage }
+              message?: { model?: string; usage?: StreamUsage }
               usage?: StreamUsage
               error?: { type?: string; message?: string }
             }
@@ -960,8 +975,14 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
               cacheReadTokens = event.message.usage.cache_read_input_tokens || 0
               cacheCreateTokens = event.message.usage.cache_creation_input_tokens || 0
               cacheCreation = event.message.usage.cache_creation
+              if (event.message.model && modelUsesServerFallback(model)) {
+                servedModel = event.message.model
+              }
             } else if (event.type === 'message_delta') {
-              if (event.usage) outputTokens = event.usage.output_tokens || 0
+              if (event.usage) {
+                outputTokens = event.usage.output_tokens || 0
+                iterations = event.usage.iterations
+              }
               // stop_reason 은 message_delta.delta.stop_reason 으로 옴.
               if (event.delta?.stop_reason) capturedStopReason = event.delta.stop_reason
               if (event.delta?.stop_details) {
@@ -991,6 +1012,7 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
             cacheCreate: cacheCreateTokens,
             cacheHitRatio: cacheHitRatio.toFixed(3),
             model,
+            ...(servedModel !== model ? { servedModel } : {}),
           })
           recordCounter('claude.tokens.input', inputTokens, { model, label })
           recordCounter('claude.tokens.output', outputTokens, { model, label })
@@ -999,19 +1021,24 @@ export async function callClaudeStream(opts: CallClaudeOptions): Promise<Readabl
             model,
             label,
           })
-          const usd = calculateUsdCost(model, {
-            input_tokens: inputTokens,
-            output_tokens: outputTokens,
-            cache_read_input_tokens: cacheReadTokens,
-            cache_creation_input_tokens: cacheCreateTokens,
-            cache_creation: cacheCreation,
-          })
+          const usd = calculateCallUsd(
+            {
+              input_tokens: inputTokens,
+              output_tokens: outputTokens,
+              cache_read_input_tokens: cacheReadTokens,
+              cache_creation_input_tokens: cacheCreateTokens,
+              cache_creation: cacheCreation,
+              iterations,
+            },
+            servedModel,
+            model
+          )
           recordCounter('claude.cost.usd_micro', Math.round(usd * 1_000_000), { model, label })
           recordExternalCall('anthropic', model, 'success', 0, {
             input: inputTokens,
             output: outputTokens,
           })
-          if (usd > 0.1) {
+          if (usd > highCostStreamUsd(model)) {
             logger.warn(`[${label}] Claude high-cost stream call`, {
               model,
               usd: usd.toFixed(4),

@@ -9,10 +9,9 @@
  * 계속 통과해야 한다. 기대값을 바꾸고 싶어지면 그건 기존 기능의 요청이 바뀐다는
  * 뜻이다 — 의도한 변경인지 먼저 확인할 것.
  *
- * 상담 두 채널(counselor.realtime · compatibility.counselor)의 기대값은 main(#1714)이
- * 의도적으로 바꾼 모양이다: 상담 모델(claude-sonnet-5-5), temperature 없음(샘플링 거부),
- * effort 'low', thinking between_tools. origin/main 3045f2b 의 claude.ts 가 같은 입력에
- * 내는 요청과 바이트 단위로 같다.
+ * 상담 두 채널(counselor.realtime · compatibility.counselor)의 기대값은 상담 모델을 바꾸며
+ * 의도적으로 바꾼 모양이다: 항상 생각하는 세대라 temperature·thinking 없음, effort 'low' 명시,
+ * max_tokens 바닥 4000, 서버측 fallback + 그 베타 헤더.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -97,11 +96,17 @@ function installSseFetch(): Captured[] {
   return calls
 }
 
-function expectRequest(c: Captured, expectedBody: unknown) {
+/** 상담 모델의 헤더 — 캐시 베타에 서버측 fallback 베타를 콤마로 잇는다. */
+const COUNSELOR_HEADERS = {
+  ...LEGACY_HEADERS,
+  'anthropic-beta': 'extended-cache-ttl-2025-04-11,server-side-fallback-2026-07-01',
+}
+
+function expectRequest(c: Captured, expectedBody: unknown, headers = LEGACY_HEADERS) {
   expect(c.url).toBe(ENDPOINT)
   expect(c.init.method).toBe('POST')
   // 헤더: 값과 키 순서까지 동일.
-  expect(JSON.stringify(c.init.headers)).toBe(JSON.stringify(LEGACY_HEADERS))
+  expect(JSON.stringify(c.init.headers)).toBe(JSON.stringify(headers))
   // body: 문자열 그대로 동일 (키 순서 포함).
   expect(c.init.body).toBe(JSON.stringify(expectedBody))
 }
@@ -188,11 +193,10 @@ describe('legacy request shape pin — callClaude', () => {
         { role: 'assistant', content: 'A1' },
       ],
     })
-    expectRequest(calls[0], {
-      model: 'claude-sonnet-5-5',
-      max_tokens: 1500,
+    const expected = {
+      model: 'claude-opus-5-6',
+      max_tokens: 4000,
       output_config: { effort: 'low' },
-      thinking: { type: 'between_tools' },
       system: [{ type: 'text', text: 'S-COMPAT', cache_control: CACHE_1H }],
       messages: [
         {
@@ -205,21 +209,24 @@ describe('legacy request shape pin — callClaude', () => {
         { role: 'assistant', content: [{ type: 'text', text: 'A1', cache_control: CACHE_1H }] },
         { role: 'user', content: 'Q2' },
       ],
-    })
+      fallbacks: 'default',
+    }
+    expectRequest(calls[0], expected, COUNSELOR_HEADERS)
   })
 
-  it('counselor.realtime (effort low + between_tools, no temperature)', async () => {
+  it('counselor.realtime (effort low, no temperature, no thinking field, server fallback)', async () => {
     const calls = installJsonFetch()
     const { callClaude } = await import('@/lib/llm/claude')
     await callClaude({ feature: 'counselor.realtime', systemPrompt: 'S', userPrompt: 'U' })
-    expectRequest(calls[0], {
-      model: 'claude-sonnet-5-5',
-      max_tokens: 1500,
+    const expected = {
+      model: 'claude-opus-5-6',
+      max_tokens: 4000,
       output_config: { effort: 'low' },
-      thinking: { type: 'between_tools' },
       system: [{ type: 'text', text: 'S', cache_control: CACHE_1H }],
       messages: [{ role: 'user', content: 'U' }],
-    })
+      fallbacks: 'default',
+    }
+    expectRequest(calls[0], expected, COUNSELOR_HEADERS)
   })
 
   it('default (no feature)', async () => {
@@ -273,11 +280,10 @@ describe('legacy request shape pin — callClaudeStream', () => {
       prefillAssistant: 'PARTIAL ANSWER',
     })
     expect(await drain(stream)).toBe('hi')
-    expectRequest(calls[0], {
-      model: 'claude-sonnet-5-5',
-      max_tokens: 2000,
+    const expected = {
+      model: 'claude-opus-5-6',
+      max_tokens: 4000,
       output_config: { effort: 'low' },
-      thinking: { type: 'between_tools' },
       stream: true,
       system: [{ type: 'text', text: 'S-RT', cache_control: CACHE_1H }],
       messages: [
@@ -285,7 +291,9 @@ describe('legacy request shape pin — callClaudeStream', () => {
         { role: 'assistant', content: 'PARTIAL ANSWER' },
         { role: 'user', content: CONTINUATION },
       ],
-    })
+      fallbacks: 'default',
+    }
+    expectRequest(calls[0], expected, COUNSELOR_HEADERS)
   })
 
   it('tarot.interpret + prefillAssistant → trailing assistant prefill', async () => {

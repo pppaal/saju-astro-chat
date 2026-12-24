@@ -493,9 +493,9 @@ describe('model capability helpers', () => {
     }
   })
 
-  // main(#1714) 의 상담 모델은 샘플링·prefill 을 거부하지만 생각을 끌 수 있다(between_tools) —
-  // 소셜 모델의 "항상 생각" 규칙(effort 강제 · thinking 생략 · max_tokens ≥ 4000)은 받지 않는다.
-  it('counselor model: rejects sampling + prefill, but is not always-thinking and has no server fallback', async () => {
+  // 리포트 모델은 샘플링·prefill 을 거부하지만 생각을 끌 수 있다(between_tools) — "항상 생각"
+  // 규칙(effort 강제 · thinking 생략 · max_tokens ≥ 4000)은 받지 않는다. 상담 모델은 받는다.
+  it('report model: rejects sampling + prefill, but is not always-thinking and has no server fallback', async () => {
     const {
       modelAlwaysThinks,
       modelRejectsSampling,
@@ -503,22 +503,27 @@ describe('model capability helpers', () => {
       modelUsesServerFallback,
       worstCaseCallUsd,
     } = await import('@/lib/config/llm-policy')
-    const COUNSELOR = 'claude-sonnet-5-5'
-    expect(modelRejectsSampling(COUNSELOR)).toBe(true)
-    expect(modelSupportsPrefill(COUNSELOR)).toBe(false)
-    expect(modelAlwaysThinks(COUNSELOR)).toBe(false)
-    expect(modelUsesServerFallback(COUNSELOR)).toBe(false)
-    expect(modelAlwaysThinks(MODEL)).toBe(true)
+    const REPORT = 'claude-sonnet-5-5'
+    expect(modelRejectsSampling(REPORT)).toBe(true)
+    expect(modelSupportsPrefill(REPORT)).toBe(false)
+    expect(modelAlwaysThinks(REPORT)).toBe(false)
+    expect(modelUsesServerFallback(REPORT)).toBe(false)
+    for (const m of [MODEL, 'claude-opus-5-6']) {
+      expect(modelAlwaysThinks(m)).toBe(true)
+      expect(modelUsesServerFallback(m)).toBe(true)
+      expect(modelRejectsSampling(m)).toBe(true)
+      expect(modelSupportsPrefill(m)).toBe(false)
+    }
     for (const m of ['claude-haiku-4-5-20251001', 'claude-sonnet-4-6', 'unknown-model']) {
       expect(modelAlwaysThinks(m)).toBe(false)
     }
-    // 예약 상한: 상담 모델은 4000 바닥 없이 요청한 출력 그대로 ($2 in / $10 out, 1h 쓰기 $4).
+    // 예약 상한: 리포트 모델은 4000 바닥 없이 요청한 출력 그대로 ($2 in / $10 out, 1h 쓰기 $4).
     expect(
-      worstCaseCallUsd({ model: COUNSELOR, inputTokens: 1_000_000, maxOutputTokens: 100 })
+      worstCaseCallUsd({ model: REPORT, inputTokens: 1_000_000, maxOutputTokens: 100 })
     ).toBeCloseTo(4 + 0.001, 9)
   })
 
-  it('explicit counselor model on callClaude: no temperature even when passed, no social-only fields', async () => {
+  it('explicit report model on callClaude: no temperature even when passed, no social-only fields', async () => {
     const originalKey = process.env.ANTHROPIC_API_KEY
     process.env.ANTHROPIC_API_KEY = 'test-key'
     const bodies: Array<Record<string, unknown>> = []

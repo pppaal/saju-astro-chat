@@ -532,9 +532,9 @@ describe('streamClaudeWithContinuation — counselor continuation request (real 
         { role: 'user', content: CONTINUATION_USER_INSTRUCTION },
       ])
       for (const body of [r1, r2]) {
-        expect(body.model).toBe('claude-sonnet-5-5')
+        expect(body.model).toBe('claude-opus-5-6')
         expect(body.output_config).toEqual({ effort: 'low' })
-        expect(body.thinking).toEqual({ type: 'between_tools' })
+        expect(body).not.toHaveProperty('thinking')
         expect(body).not.toHaveProperty('temperature')
         expect(body.messages[body.messages.length - 1].role).toBe('user')
       }
