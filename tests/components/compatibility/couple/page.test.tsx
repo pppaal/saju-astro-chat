@@ -28,6 +28,7 @@ import { CoupleExample } from '@/components/compatibility/couple/CoupleExample'
 import { CouplePage, type Landing } from '@/components/compatibility/couple/CouplePage'
 import { NOBODY } from '@/components/compatibility/couple/draft'
 import { keepForm, readShown } from '@/components/compatibility/couple/storage'
+import { COUPLE_WORDS } from '@/components/compatibility/couple/words'
 import { ToastProvider } from '@/components/ui/Toast'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
@@ -368,6 +369,14 @@ describe('the report', () => {
     expect(screen.getByText('Monday, January 4')).toBeTruthy()
   })
 
+  it('gives every date its mark and its own reason', async () => {
+    await read()
+    for (const { label, mark, text, why } of DATING_DATES.days!) {
+      const item = (await screen.findByText(label.en, { exact: false })).parentElement!
+      expect(item.textContent).toBe(`${label.en} ${mark.en}${text.en}${why.text.en}`)
+    }
+  })
+
   it('leaves out dates that are over', async () => {
     vi.setSystemTime(new Date(2027, 0, 20, 12))
     await read()
@@ -402,6 +411,40 @@ describe('the report', () => {
     await press('Read it with somebody else')
     expect(screen.getByLabelText<HTMLInputElement>('Your birthday').value).toBe('03 / 14 / 1993')
     expect(screen.getByLabelText<HTMLInputElement>('Their birthday').value).toBe('')
+  })
+})
+
+describe('what is easy, what takes work and what wins each of the two over', () => {
+  const [aboutEthan, aboutMaya] = DATING.pulls!
+
+  it('stands right after the headline, the easy half first', async () => {
+    const { container } = await read()
+    const { easy, work } = DATING.inShort!
+    const text = container.textContent!
+    const places = [DATING.lead, easy, work!, DATING.week[0]].map((line) =>
+      text.indexOf(line.text.en)
+    )
+    expect(places).not.toContain(-1)
+    expect(places).toEqual([...places].sort((a, b) => a - b))
+  })
+
+  it('has the text for the other one, and only says that there is one for the reader', async () => {
+    // Maya filled in the form.
+    await read()
+    expect(screen.getByText(aboutEthan.note.en)).toBeTruthy()
+    expect(screen.queryByText(aboutMaya.note.en)).toBeNull()
+    expect(screen.getByText(COUPLE_WORDS.en.textOnYou('Ethan'))).toBeTruthy()
+    // The card of the other one comes first: that is the one with something to do.
+    const [first, second] = [aboutEthan, aboutMaya].map(({ keeps }) =>
+      screen.getByText(keeps.text.en)
+    )
+    expect(first.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('is not there for friends, and nothing there speaks of attraction', async () => {
+    await read(FRIENDS)
+    expect(screen.queryByText(COUPLE_WORDS.en.pulls)).toBeNull()
+    expect(screen.queryByText(/wins .* over/)).toBeNull()
   })
 })
 

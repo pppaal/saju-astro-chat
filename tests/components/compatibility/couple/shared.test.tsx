@@ -87,6 +87,20 @@ describe('the page behind a link', () => {
     )
   })
 
+  it('shows the other one the text for the sender, and a friend none of the two', () => {
+    const [forEthan, forMaya] = DATING_LINK.report.pulls!.map(({ note }) => note.en)
+    // Maya sent it, so Ethan reads it, and the text he can send is the one for her.
+    open(DATING_LINK)
+    expect(screen.getByText(forMaya)).toBeTruthy()
+    expect(screen.queryByText(forEthan)).toBeNull()
+    cleanup()
+    open(DATING_LINK, true)
+    expect(screen.getByText(DATING_LINK.report.pulls![0].keeps.text.en)).toBeTruthy()
+    expect(screen.queryByText(forEthan)).toBeNull()
+    expect(screen.queryByText(forMaya)).toBeNull()
+    expect(screen.queryByText(/You can text/)).toBeNull()
+  })
+
   it('shows dates that are not over yet, and none that never came', () => {
     open(DATING_LINK)
     expect(screen.getByText('Monday, January 4')).toBeTruthy()
