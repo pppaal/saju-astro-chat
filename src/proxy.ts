@@ -12,7 +12,6 @@ import { DEFAULT_LOCALE, KO_ENABLED, isLocaleEnabled } from '@/i18n/localeSwitch
 // Routes that should skip CSRF validation
 const CSRF_SKIP_ROUTES = new Set([
   '/api/webhook/stripe', // Stripe webhooks have their own signature verification
-  '/api/webhook/sentry', // Sentry webhooks have their own signature verification
   '/api/csp-report', // CSP violation reports from browser
   '/api/auth', // NextAuth handles its own CSRF
   '/api/cron', // Cron jobs authenticated via API key

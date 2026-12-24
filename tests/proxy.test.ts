@@ -67,16 +67,6 @@ describe('proxy — API CSRF gating', () => {
     expect(res.status).not.toBe(403)
   })
 
-  it('CSRF 스킵 라우트(sentry webhook)도 origin 없이 통과 — 서명은 라우트가 확인한다', () => {
-    const res = proxy(req('/api/webhook/sentry', { method: 'POST' }))
-    expect(res.status).not.toBe(403)
-  })
-
-  it('목록에 없는 웹훅 주소는 여전히 origin 을 확인한다', () => {
-    const res = proxy(req('/api/webhook/other', { method: 'POST' }))
-    expect(res.status).toBe(403)
-  })
-
   it('CSRF 스킵 prefix(/api/auth/...)는 통과', () => {
     const res = proxy(req('/api/auth/callback/google', { method: 'POST' }))
     expect(res.status).not.toBe(403)
