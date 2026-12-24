@@ -132,7 +132,7 @@ export const HOURS: Readonly<Record<Animal, Hours>> = {
         '새벽 다섯 시면 {N}은 산책하고 빵까지 사 왔어요.',
       ],
       [
-        'At four {N} makes coffee. The neighbors know the sound.',
+        'At four in the morning {N} makes coffee. The neighbors know the sound.',
         '새벽 네 시에 {N}은 커피를 내려요. 이웃들도 그 소리를 알고요.',
       ],
     ],

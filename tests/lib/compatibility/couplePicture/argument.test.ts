@@ -5,7 +5,7 @@ import {
 } from '@/lib/compatibility/couplePicture/argument'
 import type { Drawn, Measure } from '@/lib/compatibility/couplePicture/layout'
 import { argumentPictureText } from '@/lib/compatibility/couplePicture/text'
-import { ARGUE_REPLIES, ARGUE_SCENES } from '@/lib/compatibility/coupleReport/text/argue'
+import { ARGUE_SCENES } from '@/lib/compatibility/coupleReport/text/argue'
 import { COUPLE_WORDS } from '@/components/compatibility/couple/words'
 import { CRUSH, DATING, FRIENDS, UNDER18 } from '../../../components/compatibility/couple/fixtures'
 
@@ -19,12 +19,12 @@ const words = (locale: 'en' | 'ko') => {
 }
 
 /** Each sentence the picture can show with everything the other one can hear in it, in both languages. */
-const PAIRS = [...Object.values(ARGUE_SCENES), ...Object.values(ARGUE_REPLIES)]
+const PAIRS = Object.values(ARGUE_SCENES)
   .flat()
-  .flatMap(({ says, hears }) =>
-    [hears.quick, hears.slow].flatMap((heard) => [
-      { locale: 'en' as const, says: says[0], hears: heard[0] },
-      { locale: 'ko' as const, says: says[1], hears: heard[1] },
+  .flatMap(({ says, quick, slow }) =>
+    [quick, slow].flatMap(({ hears }) => [
+      { locale: 'en' as const, says: says[0], hears: hears[0] },
+      { locale: 'ko' as const, says: says[1], hears: hears[1] },
     ])
   )
 const textFor = ({ locale, says, hears }: (typeof PAIRS)[number]): ArgumentPictureText => {

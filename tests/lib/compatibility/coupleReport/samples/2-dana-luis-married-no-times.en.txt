@@ -1,7 +1,7 @@
 The Rain and the Mountain
 
-# Luis knows Dana is upset from the way the keys hit the table.
-(Why: Luis’s Mars, the planet of temper, is in Cancer, Dana’s in Scorpio. Water signs feel every word.)
+# Dana asks, “What’s wrong?” Luis says, “Nothing,” and means a whole list.
+(Why: Dana’s Mercury, the planet of messages, is in Sagittarius, Luis’s in Cancer. Fire signs say it right away, water signs say only half of it.)
 
 There’s a spark on both sides, and showing you care is easy. Talking is the hard part.
 
@@ -10,24 +10,21 @@ There’s a spark on both sides, and showing you care is easy. Talking is the ha
 ## You two, in short
 
 The pull: from both sides. You both picked the movie. Neither of you can say how it ended.
-(Why: Venus is what you like, Mars is how you flirt. Luis’s Taurus fits Dana’s Scorpio, Dana’s Capricorn fits Luis’s Cancer.)
+(Why: each of you flirts (Mars) the way the other one likes it (Venus).)
 
 Easy: showing you care. The phone is charged and the coat is dry. You both know who did that.
 (Why: Luis’s Venus, the planet of affection, is in Taurus, Dana’s in Capricorn. Earth signs show it by doing.)
-
-Takes work: talking. Dana asks, “What’s wrong?” Luis says, “Nothing,” and means a whole list.
-(Why: Dana’s Mercury, the planet of messages, is in Sagittarius, Luis’s in Cancer. Fire signs say it right away, water signs say only half of it.)
 
 ## What wins each of you over
 
 What wins Luis over: A home-cooked dinner, and Luis isn’t allowed to help.
 What keeps Luis: Whatever Luis left behind, kept safe.
-(Why: Luis’s Venus is in Taurus, which likes things slow and cozy. In saju, Korean birthday reading, Luis goes for somebody to count on.)
+(Why: Taurus likes things slow and cozy. And in saju, Korean birthday reading, somebody to count on suits Luis.)
 You can text Luis: “I’m cooking. You only have to sit.”
 
 What wins Dana over: Said on Monday, done on Tuesday.
 What keeps Dana: The same order as on the first date.
-(Why: Dana’s Venus is in Capricorn, which does what it says. In saju Dana goes for somebody to count on, like Luis.)
+(Why: Capricorn does what it says. And in saju somebody to count on suits Dana.)
 You can text Dana: “I took care of the thing you’ve been putting off.”
 
 ## A normal week
@@ -36,7 +33,7 @@ Who decides. Nobody, mostly. One of you says, “Should we just stay in?” and 
 (Why: in saju the Rain and the Mountain are one of the five classic matches. So you often want the same thing.)
 
 Your phones. Dana answers on Monday what Luis asked on Friday, with a great story. Luis says good night every night, even after a bad day.
-(Why: Dana’s Mercury is in Sagittarius, which is always on the go. Luis’s is in Cancer, which takes every message to heart.)
+(Why: Sagittarius is always on the go, Cancer takes every message to heart.)
 
 Your evenings. At midnight Dana is still saying, “One more episode.” Luis has been asleep since ten and has the whole blanket.
 (Why: Luis was born on a Snake day and Dana on a Rat day. The Snake’s time is 9 to 11 am, the Rat’s 11 pm to 1 am.)
@@ -44,37 +41,26 @@ Your evenings. At midnight Dana is still saying, “One more episode.” Luis ha
 Your families. Luis’s family asks about Dana before they ask about Luis.
 (Why: in saju your birth year stands for your family. Luis’s is the Ox, and Dana’s birth day is its old partner, the Rat.)
 
-## Where it can hurt
-
-Luis says, “I’m just tired.” It isn’t that. No good-night text from Luis? Send yours first.
-“I’m not tired. I’m hurt.”
-
-Dana talks about everything, except the thing that hurt. If the answer comes without a story, ask Dana for one.
-“I left something out. I was hurt.”
-
-(Why: Mars, the planet of temper, is in a water sign for both of you.)
-
 ## When you two argue
 
-It starts when Dana hears Luis’s news from somebody else.
-(Why: Luis’s Mars is in Cancer, which takes small things to heart. Dana’s is in Scorpio, which wants the whole truth.)
+It starts when Luis says, “I’ll tell you later,” and doesn’t.
+(Why: Dana’s Mars, the planet of temper, is in Scorpio, which wants the whole truth. Luis’s is in Cancer, which takes small things to heart.)
 
-Dana says, “When were you going to tell me?” Luis hears, “You don’t trust me.”
+Dana says, “It’s later now.” Luis hears, “You’re avoiding me.”
 
-Luis says, “Why are you mad at me?” Dana hears, “Now you have to say sorry.”
+Luis says, “It wasn’t important.” Dana hears, “I changed my mind about telling you.”
 
-Luis can end it with: “You should have heard it from me. Here’s all of it.”
+It ends when you both say one sentence:
+Dana: “I thought about it all day. Is it something bad?”
+Luis: “No, nothing bad. Sit down, I’ll tell you now.”
 
 ## Dates for the two of you
 
-Saturday, January 16 (Take it easy, both of you). Cereal for dinner is allowed. The closet can wait.
-(Why: it’s a Goat day. Goat and Rat don’t get along, and Dana was born on a Rat day. Luis was born in an Ox year, the Goat’s opposite.)
+Friday, January 22 (Good for Dana, fine for Luis). Build the fort. Yes, with blankets.
+(Why: it’s an Ox day. Ox and Rat are old partners, and Dana was born on a Rat day.)
 
-Friday, January 22 (Good for Dana, fine for Luis). Karaoke. The first song has to be bad.
-(Why: it’s an Ox day. Ox and Rat are old partners, and Dana was born on a Rat day. The Ox has nothing against Luis’s Snake day.)
-
-Wednesday, February 17 (Good for both). Clear out one inbox each. Race.
-(Why: it’s a Rabbit day, and the Rabbit is one of Luis’s two helper animals. For Dana our calendar simply says good.)
+Sunday, January 31 (Good for Dana, fine for Luis). Lunch with Luis’s family. Dana gets the good chair.
+(Why: it’s a Dog day. Dog and Rabbit are old partners, and Dana was born in a Rabbit year.)
 
 Add up every day the two of you have been alive. On Saturday, October 9, 2027, it passes 30,000. Order the cake.
 
@@ -82,10 +68,10 @@ Add up every day the two of you have been alive. On Saturday, October 9, 2027, i
 
 Luis & Dana
 The Rain and the Mountain
-Luis knows Dana is upset from the way the keys hit the table.
-Mars, the planet of temper, is in water signs for both.
+Dana asks, “What’s wrong?” Luis says, “Nothing,” and means a whole list.
+Mercury, the planet of messages, is in Cancer and in Sagittarius.
 
-When were you going to tell me? / You don’t trust me.
+It’s later now. / You’re avoiding me.
 
 ## Messages and the link
 
@@ -95,11 +81,11 @@ messageWithTicks: I ticked {n} of {m}. This has never met us and says you wish m
 reply: I say {n} of {m}. What do you say?
 linkTop: Dana made this from your two birthdays.
 linkTitle: Luis & Dana: The Rain and the Mountain
-linkText: Luis knows Dana is upset from the way the keys hit the table. Read all of it, no sign-up.
+linkText: Dana asks, “What’s wrong?” Luis says, “Nothing,” and means a whole list. Read all of it, no sign-up.
 Anyone with the link sees first names and this text, for 90 days. Delete it any time.
 
 Question for the counselor
-When I say, “When were you going to tell me?” Luis hears, “You don’t trust me.” What can I say instead?
+It says talking is the hard part for Luis and me. What can each of us do about it?
 
 ## Where this comes from
 

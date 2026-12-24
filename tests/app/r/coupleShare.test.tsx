@@ -83,7 +83,7 @@ describe('a couple link, opened by the other one of the two', () => {
     expect(text).toContain('Maya made this from your two birthdays.')
     expect(html).toMatch(/<h1[^>]*>Ethan has a type, and it’s Maya\.<\/h1>/)
     expect(text).toContain('Your first real argument')
-    expect(text).toMatch(/(Ethan|Maya) can end it with/)
+    expect(text).toContain('It ends when you both say one sentence')
     expect(text).toContain('Monday, January 4')
     expect(html).not.toContain('type="text"')
   })

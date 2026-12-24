@@ -140,11 +140,8 @@ export const DAY_FACT: Readonly<Record<DayFactKind, FactRows>> = {
   },
   /** An element this birthday needs, where no picture above explains it. */
   favors: {
-    one: ['{i}, and {Z} is what {N}’s birthday needs.', '{i}. {N}의 사주에 필요한 게 {Z|이에요}.'],
-    both: [
-      '{i}, and {Z} is what both your birthdays need.',
-      '{i}. 두 분 사주에 다 필요한 게 {Z|이에요}.',
-    ],
+    one: ['{i}, and {N}’s birthday needs {Z}.', '{i}. {N}의 사주에는 {Z|이} 필요해요.'],
+    both: ['{i}, and both your birthdays need {Z}.', '{i}. 두 분 사주에 다 {Z|이} 필요해요.'],
     again: ['{i}, and that’s good for {N} again.', '{i}. 이번에도 {N}에게 필요한 원소예요.'],
   },
   acrossDay: {
@@ -209,12 +206,9 @@ export const DAY_FACT: Readonly<Record<DayFactKind, FactRows>> = {
   },
   /** An element our calendar counts against this birthday. */
   weighs: {
-    one: [
-      '{i}, and {Z} is the last thing {N}’s birthday needs.',
-      '{i}. {N}의 사주에는 {Z|이} 부담이에요.',
-    ],
+    one: ['{i}, and {Z} is hard on {N}’s birthday.', '{i}. {N}의 사주에는 {Z|이} 부담이에요.'],
     both: [
-      '{i}, and {Z} is the last thing either birthday needs.',
+      '{i}, and {Z} is hard on both your birthdays.',
       '{i}. 두 분 사주에 다 {Z|이} 부담이에요.',
     ],
     again: ['{i}, hard on {N} again.', '{i}. 이번에도 {N}에게 부담이에요.'],
@@ -279,7 +273,7 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
       'It’s also {z} day, the helper of the {Y}, and that’s {N}.',
       '{Z}의 날이기도 해요. {Y}인 {N}을 돕는 동물이에요.',
     ],
-    same: ['And the {X} is the helper of the {Y}, so of {N}.', '{Y}인 {N}을 돕는 동물이기도 해요.'],
+    same: ['It’s the helper of the {Y}, too, and that’s {N}.', '{Y}인 {N}을 돕는 동물이기도 해요.'],
   },
   feeds: {
     also: [
@@ -290,10 +284,10 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
   },
   favors: {
     also: [
-      'It’s also {z} day, and {Z} is what {N}’s birthday needs.',
-      '{Z}의 날이기도 해요. {N}의 사주에 필요한 게 {Z|이에요}.',
+      'It’s also {z} day, and {N}’s birthday needs {Z}.',
+      '{Z}의 날이기도 해요. {N}의 사주에는 {Z|이} 필요해요.',
     ],
-    same: ['{N}’s birthday needs {Z}, too.', '{N}의 사주에도 필요한 게 {Z|이에요}.'],
+    same: ['{N}’s birthday needs {Z}, too.', '{N}의 사주에도 {Z|이} 필요해요.'],
   },
   acrossDay: {
     also: [
@@ -342,10 +336,10 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
   },
   weighs: {
     also: [
-      'It’s also {z} day, and {Z} is the last thing {N}’s birthday needs.',
+      'It’s also {z} day, and {Z} is hard on {N}’s birthday.',
       '{Z}의 날이기도 해요. {N}의 사주에는 {Z|이} 부담이에요.',
     ],
-    same: ['{Z} is the last thing {N}’s birthday needs, too.', '{N}의 사주에도 {Z|이} 부담이에요.'],
+    same: ['{Z} is hard on {N}’s birthday, too.', '{N}의 사주에도 {Z|이} 부담이에요.'],
   },
 }
 
@@ -430,9 +424,9 @@ export const AGAINST: Readonly<Record<HardFact, Row>> = {
     '{X|은} {N}이 태어난 {Y}의 날과 사이가 나빠요',
   ],
   oddsYear: ['the {X} doesn’t get along with {N}’s {Y} year', '{X|은} {N}의 {Y}띠와 사이가 나빠요'],
-  holds: ['{Z} is the last thing {N}’s birthday needs', '{N}의 사주에는 {Z|이} 부담이에요'],
-  drains: ['{Z} is the last thing {N}’s birthday needs', '{N}의 사주에는 {Z|이} 부담이에요'],
-  weighs: ['{Z} is the last thing {N}’s birthday needs', '{N}의 사주에는 {Z|이} 부담이에요'],
+  holds: ['{Z} is hard on {N}’s birthday', '{N}의 사주에는 {Z|이} 부담이에요'],
+  drains: ['{Z} is hard on {N}’s birthday', '{N}의 사주에는 {Z|이} 부담이에요'],
+  weighs: ['{Z} is hard on {N}’s birthday', '{N}의 사주에는 {Z|이} 부담이에요'],
 }
 
 /** One tap away, under the first date that names an animal or an element. */

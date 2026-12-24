@@ -1,9 +1,17 @@
 /** The dates for two, from the marks of both calendars. */
 import { getNowInTimezone } from '@/lib/datetime/timezone'
 import { markDays } from '../dates/dayMarks'
-import { pickGoodDays, plusDays, weekdayOf, type DayForTwo, type DaysOf } from '../dates/pickDays'
+import {
+  daysFrom,
+  pickGoodDays,
+  plusDays,
+  weekdayOf,
+  type DayForTwo,
+  type DaysOf,
+} from '../dates/pickDays'
 import { pickMonths } from '../dates/pickMonths'
 import { NO_GOOD_DAY } from '../text/dates'
+import { DAY_MARK } from '../text/days'
 import { bi } from '../text/fill'
 import type { CoupleReportOptions, IsoDate, SharedDates } from '../types'
 import { canAskFor, writeDaysToAsk } from './askDays'
@@ -19,6 +27,8 @@ const DAYS_SEARCHED = 56
 const DAYS_TO_ASK_AHEAD = 3
 /** Nobody waits eight weeks to ask somebody out when there is a good Friday sooner. */
 const DAYS_TO_ASK_WITHIN = 28
+/** The day after a no, or the day before, is no second choice. */
+const DAYS_BETWEEN_ASKS = 3
 const FRIDAY = 5
 
 export function todayIn({ now, timeZone }: CoupleReportOptions): IsoDate {
@@ -44,12 +54,14 @@ function daysToAsk(couple: Couple, a: DaysOf, b: DaysOf, today: IsoDate): DayFor
   }
   const isFriday = (date: IsoDate) => weekdayOf(date) === FRIDAY
   const friday = oneWhere(isFriday)
-  const other = oneWhere((date) => !isFriday(date))
-  const third = friday.length
-    ? []
-    : other.flatMap(({ date: taken }) =>
-        oneWhere((date) => !isFriday(date) && weekdayOf(date) !== weekdayOf(taken))
-      )
+  const apartFrom = (days: DayForTwo[]) => (date: IsoDate) =>
+    !isFriday(date) &&
+    days.every(
+      ({ date: taken }) =>
+        weekdayOf(date) !== weekdayOf(taken) && Math.abs(daysFrom(taken, date)) >= DAYS_BETWEEN_ASKS
+    )
+  const other = oneWhere(apartFrom(friday))
+  const third = friday.length ? [] : other.flatMap((taken) => oneWhere(apartFrom([taken])))
   return [...friday, ...other, ...third].sort((p, q) => (p.date < q.date ? -1 : 1))
 }
 
@@ -87,12 +99,14 @@ export function writeDates(couple: Couple, marked: MarkedDays): SharedDates {
   const { pickUps } = writeWeek(couple, opening)
   const proposed = new Proposed()
   const days = writeDayList(couple, marked, pickUps, proposed)
+  /** A day to keep small, all alone, would not say what became of the good ones. */
+  const hasGood = days?.some(({ mark }) => mark.en !== DAY_MARK.slowBoth[0])
   return {
     from,
     to,
     days,
     good: null,
-    none: days ? null : none,
+    none: hasGood ? null : none,
     months: writeMonths(
       couple,
       pickMonths(couple.people[0], couple.people[1], { today, timeZone }),

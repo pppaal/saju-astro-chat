@@ -917,8 +917,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       },
       end: [
         [
-          'I hurried to be on time, so I got short with you.',
-          '시간 맞추려고 서둘렀더니 말이 짧아졌어.',
+          'I hurried so we’d have the whole evening.',
+          '너랑 저녁 내내 있으려고 서둘러 왔단 말이야.',
         ],
         [
           'Next time I’ll text you before I’m late. Dessert’s on me.',
@@ -1047,7 +1047,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       quick: {
         hears: ['You make things up.', '넌 지어내기만 해.'],
         back: ['You said it last week.', '지난주에도 했거든.'],
-        heard: ['I stopped listening long ago.', '난 진작에 안 듣고 있었어.'],
+        heard: ['You’re boring me.', '네 얘기 지루해.'],
       },
       slow: {
         hears: ['You don’t know me at all.', '넌 날 하나도 몰라.'],

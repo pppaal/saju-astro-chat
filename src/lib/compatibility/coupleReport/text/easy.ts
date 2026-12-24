@@ -168,7 +168,7 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
       {
         any: [
           '{E} says, “Long day.” {W} knows the rest.',
-          '{E}이 “오늘 길었어” 하면, {W}은 나머지를 다 알아요.',
+          '{E}이 “오늘 힘들었어” 하면, {W}은 나머지를 다 알아요.',
         ],
         looks: ['W'],
         unsaid: 'understood',

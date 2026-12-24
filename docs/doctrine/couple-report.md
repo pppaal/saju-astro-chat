@@ -36,23 +36,23 @@ together.
 
 ## Rules
 
-| Part                                                   | Old rule it stands on                                                                                                                                                                                        | What we made of it (our own rule)                                                                                                                                                                                                                              | Code                                                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Name of the pair                                       | Ten day stems, ten pictures (甲 tall tree, 乙 flower, 丙 sun, ...)                                                                                                                                           | -                                                                                                                                                                                                                                                              | `facts/letters.ts`                                         |
-| Who decides                                            | How two stems stand: five matches (合), four pushes (冲), feeding (生), holding (克)                                                                                                                         | -                                                                                                                                                                                                                                                              | `facts/letterTies.ts`                                      |
-| Rare facts, the headline                               | Planets at 0, 60 or 120 degrees; stems and animals that match; helper animals (貴人)                                                                                                                         | Close means one degree or less. Only kind facts open a report                                                                                                                                                                                                  | `facts/rare.ts`, `facts/sky.ts`                            |
-| Easy and takes work, and the answer under the headline | Fire and air get along, earth and water too, signs of one element as well, the other mixes don't, opposite signs are called easy by one rule and hard by another, so we say neither; how two birth days meet | Which of Mercury, Venus and Mars is easiest and which hardest. Friends and family: never Venus. Without a clear planet, the two days and who goes first. The answer says the same findings in one line, never a score                                          | `facts/easy.ts`, `write/easy.ts`, `write/verdict.ts`       |
-| What wins each one over, one text for each             | Venus stands for affection; one half of the birth day is the seat of the partner                                                                                                                             | The scenes. Only for dating and married. The other one's page has the text to send                                                                                                                                                                             | `text/pull.ts`, `text/notes.ts`, `write/pull.ts`           |
-| Your phones                                            | Mercury stands for messages                                                                                                                                                                                  | -                                                                                                                                                                                                                                                              | `text/phones.ts`                                           |
-| Best hours                                             | Each animal owns two hours of the day                                                                                                                                                                        | We read them by the animal of the birth day, not of the birth year. No hour for a talk: the middle of two best hours is nobody's best hour                                                                                                                     | `write/hours.ts`                                           |
-| Money                                                  | 正財 is steady money, 偏財 comes in a rush                                                                                                                                                                   | The habits. "Only" is said when the letters hidden inside the animals agree, too                                                                                                                                                                               | `facts/habits.ts`                                          |
-| Who goes first                                         | -                                                                                                                                                                                                            | Mars in a fire or air sign, and a big picture (tree, sun, mountain, steel, river)                                                                                                                                                                              | `facts/habits.ts`                                          |
-| Family                                                 | The birth year is the seat of the family, animals have partners                                                                                                                                              | -                                                                                                                                                                                                                                                              | `write/week.ts`                                            |
-| How they argue                                         | Mars stands for temper                                                                                                                                                                                       | One scene by the Mars sign of the one it sets off: what happens, what is said and what ends it belong together (`ARGUE_SCENES`). What the other one answers goes by that one's Mars. The two birthdays choose the scene                                        | `text/argue.ts`, `write/argue.ts`                          |
-| Where it can hurt                                      | Mars stands for temper, Mercury for words                                                                                                                                                                    | One card each: what somebody does when hurt and one sentence to say, by the element of both signs. How to tell from the phone stands only on the card of the other one. The reason names the kind of sign of each                                              | `text/hurt.ts`, `write/hurt.ts`                            |
-| One text each, for friends and family                  | Venus stands for affection                                                                                                                                                                                   | The texts. No word of romance                                                                                                                                                                                                                                  | `text/notes.ts`                                            |
-| The dates                                              | What a day does to a birth day: same or opposite animal, partners, animals that quarrel, teams of three, helper animals, feeding and holding, and the elements our calendar counts for or against a chart    | The marks are those of `/calendar`, whichever gender a chart is read with. One list, each date with the mark for both and half a sentence for each of the two. A reason never points the other way than the mark of the person it names                        | `dates/pickDays.ts`, `write/dayReasons.ts`, `text/days.ts` |
-| Easiest and hardest month                              | The same ties between animals                                                                                                                                                                                | Of the whole year, never "the next one". What the two letters of a month help and press is added up for both. The hardest is the lowest sum. The easiest is the highest sum among the months that are hard on neither; without such a month the part stays out | `dates/luck.ts`, `dates/pickMonths.ts`                     |
+| Part                                                   | Old rule it stands on                                                                                                                                                                                        | What we made of it (our own rule)                                                                                                                                                                                                                                                                                     | Code                                                                           |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Name of the pair                                       | Ten day stems, ten pictures (甲 tall tree, 乙 flower, 丙 sun, ...)                                                                                                                                           | -                                                                                                                                                                                                                                                                                                                     | `facts/letters.ts`                                                             |
+| Who decides                                            | How two stems stand: five matches (合), four pushes (冲), feeding (生), holding (克)                                                                                                                         | -                                                                                                                                                                                                                                                                                                                     | `facts/letterTies.ts`                                                          |
+| Rare facts, the headline                               | Planets at 0, 60 or 120 degrees; stems and animals that match; helper animals (貴人)                                                                                                                         | Close means one degree or less. A rare kind fact opens the report. Without one the headline is the thing the two do in opposite ways, as a scene, and "in short" does not say it again                                                                                                                                | `facts/rare.ts`, `facts/sky.ts`, `write/lead.ts`                               |
+| Easy and takes work, and the answer under the headline | Fire and air get along, earth and water too, signs of one element as well, the other mixes don't, opposite signs are called easy by one rule and hard by another, so we say neither; how two birth days meet | Which of Mercury, Venus and Mars is easiest and which hardest. Friends and family: never Venus. Without a clear planet, the two days and who goes first. The answer says the same findings in one line, never a score                                                                                                 | `facts/easy.ts`, `write/easy.ts`, `write/verdict.ts`                           |
+| What wins each one over, one text for each             | Venus stands for affection; one half of the birth day is the seat of the partner                                                                                                                             | The scenes. Only for dating and married. The other one's page has the text to send                                                                                                                                                                                                                                    | `text/pull.ts`, `text/notes.ts`, `write/pull.ts`                               |
+| Your phones                                            | Mercury stands for messages                                                                                                                                                                                  | -                                                                                                                                                                                                                                                                                                                     | `text/phones.ts`                                                               |
+| Best hours                                             | Each animal owns two hours of the day                                                                                                                                                                        | We read them by the animal of the birth day, not of the birth year. No hour for a talk: the middle of two best hours is nobody's best hour                                                                                                                                                                            | `write/hours.ts`                                                               |
+| Money                                                  | 正財 is steady money, 偏財 comes in a rush                                                                                                                                                                   | The habits. "Only" is said when the letters hidden inside the animals agree, too                                                                                                                                                                                                                                      | `facts/habits.ts`                                                              |
+| Who goes first                                         | -                                                                                                                                                                                                            | Mars in a fire or air sign, and a big picture (tree, sun, mountain, steel, river)                                                                                                                                                                                                                                     | `facts/habits.ts`                                                              |
+| Family                                                 | The birth year is the seat of the family, animals have partners                                                                                                                                              | -                                                                                                                                                                                                                                                                                                                     | `write/week.ts`                                                                |
+| How they argue                                         | Mars stands for temper                                                                                                                                                                                       | One scene by the Mars sign of the one it sets off, from the first word to the last (`ARGUE_SCENES`). What the other one hears and answers goes by that one's Mars: quick (fire, air) or slow (earth, water). It ends with one sentence from each of the two. The two birthdays choose the scene                       | `text/argue.ts`, `write/argue.ts`                                              |
+| One text each, for friends and family                  | Venus stands for affection                                                                                                                                                                                   | The texts. No word of romance                                                                                                                                                                                                                                                                                         | `text/notes.ts`                                                                |
+| The dates                                              | What a day does to a birth day: same or opposite animal, partners, animals that quarrel, teams of three, helper animals, feeding and holding, and the elements our calendar counts for or against a chart    | The marks are those of `/calendar`, whichever gender a chart is read with. Days that are good for both come first, then one that is good for one and fine for the other, then one day to keep small. A reason never points the other way than the mark of the person it names                                         | `dates/pickDays.ts`, `write/dayList.ts`, `write/dayReasons.ts`, `text/days.ts` |
+| Easiest month                                          | The same ties between animals                                                                                                                                                                                | Of the whole year, never "the next one". What the two letters of a month help and press is added up for both. The highest sum wins among the months that are hard on neither; without such a month the part stays out. When another month does just as well it is "one of the easiest". The hardest month is not told | `dates/luck.ts`, `dates/pickMonths.ts`                                         |
+| Your days added up                                     | -                                                                                                                                                                                                            | The day on which the days of both lives together reach the next full thousand, or the next five hundred when that is more than a year away                                                                                                                                                                            | `write/together.ts`                                                            |
 
 ## In short: the pull, the easy part, the work
 
@@ -80,6 +80,18 @@ people; in Korean no 결, 기운, 흐름, and no 하늘은 or 별은 that does s
 
 What wins somebody over is a moment, "Said on Monday, done on Tuesday.", never "somebody who ...":
 most of the two have found that somebody.
+
+A placement is said once with the sign and its rule. Where the same planet of the same person comes
+back, the reason names only the sign and what it is like about this ("Aries hates to wait.").
+
+## How an argument ends
+
+- Every "hears" is what the other one makes of the words just said, and it is about the one who hears
+  or about the words, never something the reader has to guess.
+- It ends with both of them. The one it set off says plainly what it was about, the other one says
+  what happens now. Nobody gives in, and least of all the hurt or the quiet one to the loud one. A
+  sentence that only calms the loud one does not belong in the table.
+- The first two sentences may stand on a picture without the scene, so they must work alone.
 
 ## One person, one sentence
 
@@ -112,33 +124,45 @@ born on a day when Venus changed signs. Add the birth time ..."), not only in th
 ## The reasons of the dates
 
 - Each date says what the day's animal or element does to a birthday (`write/dayReasons.ts`). "Our
-  calendar marks it good" is no reason. So the list takes the days first that can be explained to
-  both, a third day only with a real reason, and a holiday only when it has one for both.
-- Each of the two gets half a sentence: a fact that agrees with their mark, a fact told on an earlier
-  date in few words ("It helps Ana again."), or else that the day has nothing against them, which is
-  checked and never said of an animal that is on that person's side. When none of these is true the
-  line says plainly that it is only our calendar ("For Ana our calendar simply says good."), and a
-  test keeps those few.
+  calendar marks it good" is no reason. A day without a true one for everybody its mark is about is
+  not in the list, holidays included. Rather no date than an empty reason: then one line says that no
+  day stands out.
 - "Good for Ana, fine for Ben" is explained by what the day does for Ana. What would be just as true
   of Ben is not told, or he would ask why it isn't good for him.
-- An element counts for somebody only when our calendar counts it for that chart. Being born on a Fire
-  day does not make a Fire day good.
+- What speaks against a day that is still good stands one tap away, by name (`DAY_AGAINST`). A day
+  to keep small has nothing kind in it for either of the two.
+- An element counts for somebody only when our calendar counts it for that chart, and that takes a
+  birth time. Being born on a Fire day does not make a Fire day good. A tie between two animals is not
+  told as a help where it brings an element that our calendar counts against that birthday, or
+  against the other one with the same animal.
+- A tie with the month of birth is told only with a birth time.
+- The second date with the same thing to say has a short sentence ("it's another Water day, and that
+  helps both of you again"). A date that would only repeat a whole sentence is left out.
 - A day that is mixed for somebody (some for, some against) has no mark on our calendar, so it is
   never called a day to take it easy for the two.
-- An animal day that helps the birth day and quarrels with the birth year is not told as a help.
-- A good day may stand inside the hardest month. Then the line about the month names that day.
 - Two animals "don't get along" when they are a pair of 刑 or 怨嗔 (the same tables our calendar counts
   against a day). It is never said when the other one of the two has the animal of that day: then it
   would read as a word about the pair.
-- "Nothing in it helps" or "nothing in it goes against" is said only when that was checked against
-  the day animal, the year animal, the teams of three, the helper animals and the element.
 - A month's animal is called a partner or on the team only when it is, for the person it names. "The
   only one that's hard on neither of you" is said only when it is the only one. An easiest month with
-  no reason of its own is left out: "nothing against you" does not say why it beats the others.
+  no reason of its own is left out.
+
+## What the two do on a date
+
+- Something together, that can be done in any season and in any town. No errands, no chores.
+- A couple gets Valentine's dinner a night early when the 13th is good for both. Then the 14th itself
+  has no plan.
 - New Year's Eve and the other holidays have several plans each (`SPECIAL_DAYS` in `text/dates.ts`),
   picked by the two birthdays, because every report of the season has that date.
 - An advice about a month stays inside that month, and never speaks of money.
 - The plan of a slow day is a small one. Nothing is celebrated twice there.
+- A crush gets a Friday first and one other day at least three days away from it.
+
+## The example on the form page
+
+`example.ts` is written by hand about two made-up people. Its facts are the ones the code computes for
+their births, its sentences are its own: none of them stands in a table, so nobody meets a line of the
+example again in the own report. A test compares it with hundreds of reports.
 
 ## What a report may never do
 
@@ -171,9 +195,8 @@ the next one. `odds.real.node.test.ts` counts again.
 ## The page: one answer, then the rest
 
 The page has to feel short. Open stands what answers a question at once: the headline with the answer,
-the three lines "in short", what wins each of them over, a normal week, where it can hurt, the
-argument with one picture, the next two dates. Behind a tap wait the later dates, the months and
-where all this comes from. A new part takes the place of an old one, or it stays out.
+the lines "in short", what wins each of them over, a normal week, the argument with one picture, the
+first two dates. Behind a tap wait the other dates, the month and where all this comes from. A new part takes the place of an old one, or it stays out.
 
 There is one button to send the report and one picture to post. The picture shows the argument, and a
 tap changes it to the headline. Under the button one line says who can read the link and for how
@@ -186,9 +209,7 @@ It shows what one says and what the other one hears, right under that part, beca
 people laugh and send something (`couplePicture/argument.ts`).
 
 - Never a name, a birthday or a digit on it. There is no switch for that.
-- Of the two pairs of sentences the first one, when a stranger gets it without having been there (the
-  scene says so with `alone` in `text/argue.ts`), otherwise the answer, which fits any argument. The
-  one who speaks is on top. The half with what is heard has the dashed frame it has on the page, and
+- It is always the first thing that is said and what the other one hears. The one who speaks is on top. The half with what is heard has the dashed frame it has on the page, and
   one question closes the picture: "Which one are you?"
 - Not for a crush, and not for anybody under 18: `picture.argument` is null there.
 
@@ -205,7 +226,7 @@ that goes back names one line the two don't agree on. A link for a friend has no
 
 `tests/lib/compatibility/coupleReport`: four whole samples; five hundred random pairs read from the
 finished text (nothing said twice, no two parts that disagree, no reason that isn't true); the easy
-and the hard half, the cards and the reason of every date and month worked out a second time from the
+and the hard half and the reason of every date and month worked out a second time from the
 births; attraction never outside a couple; sixty groups of friends of one age (at most 10 % of the
 lines say the same about two of them); and the days compared with the calendar page. Changed a table?
 Read the whole difference of the samples by eye, in both languages.

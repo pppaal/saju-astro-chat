@@ -356,7 +356,10 @@ export const CRUSH = {
   phoneTitle: ['The other phone', '상대의 연락'],
   hoursTitle: ['When to write', '언제 쓰면 좋을까'],
   misreadTitle: ['Save this one for later', '이 말은 아껴 두세요'],
-  misread: ['You write, “{s}” {N} reads, “{h}”', '“{s}”라고 쓰면 {N}은 “{h}”로 읽어요.'],
+  misread: [
+    'You write, “{s}” {N} reads, “{h}”',
+    '“{s}” 하고 보내면 {N}은 “{h}”라는 뜻으로 읽어요.',
+  ],
   whyLead: [
     'Why: {N}’s Mercury, the planet of messages, is in {S}, which {g}.',
     '근거: 연락의 별 수성이 {N}은 {g} {S}에 있어요.',

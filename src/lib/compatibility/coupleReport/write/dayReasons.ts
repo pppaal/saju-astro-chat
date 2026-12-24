@@ -125,7 +125,8 @@ const madeWith = (branch: string, own: string) =>
 
 /**
  * What an animal does for or against one birthday, by its day, its month and its year. A kind tie is
- * left out where it brings the very element our calendar counts against that birthday.
+ * left out where it brings the very element our calendar counts against that birthday, or against the
+ * other one with the same animal: "Ana was born on a Dragon day" would leave out that Ben was, too.
  */
 export function animalFacts(
   { people }: Couple,
@@ -133,13 +134,16 @@ export function animalFacts(
   branch: string
 ): Array<{ kind: DayFactKind; Y: Bi }> {
   const person = people[who]
+  const other = people[otherOf(who)]
   const animal = ANIMAL_NAME[person.animal]
-  const odds = !hasAnimal(people[otherOf(who)], branch)
-  const kindly = !person.presses.includes(BRANCH_EL[branch] as SajuElement)
-  const kindTo = (own: string) => {
-    const made = madeWith(branch, own)
-    return kindly && !(made && person.presses.includes(made))
+  const odds = !hasAnimal(other, branch)
+  const isKind = ({ presses }: PersonFacts, own?: string) => {
+    const made = own && madeWith(branch, own)
+    return !presses.includes(BRANCH_EL[branch] as SajuElement) && !(made && presses.includes(made))
   }
+  const kindly = isKind(person)
+  const kindTo = (own: string) =>
+    isKind(person, own) && (!hasAnimal(other, own) || isKind(other, own))
   const found: Array<{ kind: DayFactKind; Y: Bi }> = []
 
   const tie = animalTie(branch, person.day.branch)
@@ -193,14 +197,22 @@ const WITHOUT_BIRTHDAY: readonly DayFactKind[] = ['favors', 'weighs']
 const isSame = (p: DayFact, q: DayFact) =>
   p.kind === q.kind && (WITHOUT_BIRTHDAY.includes(p.kind) || p.Y.en === q.Y.en)
 
-/** Only facts that agree with the mark of the person. What is true of both is told once. */
+/**
+ * Only facts that agree with the mark of the person. What is true of both is told once, and never
+ * under "good for Ana, fine for Ben": why isn't it good for him, then?
+ */
 function agreeingFacts(couple: Couple, day: DayLetters, sides: Sides): DayFact[] {
-  const about = standing(sides)?.about ?? []
+  const { mark = null, about = [] } = standing(sides) ?? {}
+  const all = BOTH.map((who) => factsFor(couple, who, day))
   const own = BOTH.map((who) =>
     about.includes(who)
-      ? factsFor(couple, who, day).filter(({ kind }) => isHard(kind) === (sides[who] === 'slow'))
+      ? all[who].filter(({ kind }) => isHard(kind) === (sides[who] === 'slow'))
       : []
   )
+  if (mark === 'goodAndFine') {
+    const [ahead] = about
+    return own[ahead].filter((fact) => !all[otherOf(ahead)].some((other) => isSame(fact, other)))
+  }
   const same = (fact: DayFact) => own[1].find((other) => isSame(fact, other))
   const shared = own[0].filter(same)
   return [
@@ -220,8 +232,8 @@ const against = (couple: Couple, day: DayLetters, sides: Sides): DayFact[] =>
 
 /**
  * How well the letters of a day explain its mark. 2: a fact for everybody the mark is about, and
- * nothing against it. 1: the same for a day that is good for both, with something against it, and the
- * page says what. 0: not explained, and then the day is not in the list.
+ * nothing against it. 1: the same for a good day with something against it, and the page says what.
+ * 0: not explained, and then the day is not in the list.
  */
 export function explained(couple: Couple, day: DayLetters, sides: Sides): 0 | 1 | 2 {
   const found = standing(sides)
@@ -229,14 +241,10 @@ export function explained(couple: Couple, day: DayLetters, sides: Sides): 0 | 1 
   const { mark, about } = found
   const facts = agreeingFacts(couple, day, sides)
   if (!about.every((who) => facts.some((one) => one.who === who || one.who === 'both'))) return 0
-  /** Why is it only fine for Ben, when the same day is kind to him? */
-  if (mark === 'goodAndFine') {
-    const kind = factsFor(couple, otherOf(about[0]), day).some((one) => !isHard(one.kind))
-    if (kind) return 0
-  }
   const isRubbed = about.some((who) => rubsBirthday(couple.people[who], day.branch))
-  const clean = against(couple, day, sides).length === 0 && (mark === 'slowBoth' || !isRubbed)
-  return clean ? 2 : mark === 'goodBoth' ? 1 : 0
+  const isAgainst = against(couple, day, sides).length > 0
+  if (mark === 'slowBoth') return isAgainst ? 0 : 2
+  return isAgainst || isRubbed ? 1 : 2
 }
 
 /* ------------------------------------------------------------- the reason -- */
@@ -250,8 +258,9 @@ export class Told {
   /** Whether a date has said already that every day has an animal and an element. */
   explained = false
 
-  private static key = ({ kind, day, who }: DayFact) =>
-    `${kind}.${BY_ELEMENT.includes(kind) ? day.element : day.animal}.${who}`
+  /** "Rabbit and Pig are on the same team" is one thing to say, for a birth day and a birth month. */
+  private static key = (fact: DayFact) =>
+    `${tieOf(fact)}.${nameOf(fact).en}.${fact.Y.en}.${fact.who}`
 
   timesOf = (fact: DayFact) => this.times.get(Told.key(fact)) ?? 0
   /** On how many dates the report spoke of a Horse day already, whatever it said about it. */
@@ -318,7 +327,7 @@ function sayFactToo(couple: Couple, fact: DayFact, before: DayFact, told: Told):
 /** One tap away: what speaks against a day that is still good, and how days are read, once. */
 function howOf(couple: Couple, day: DayLetters, sides: Sides, told: Told): Bi | undefined {
   const parts: Bi[] = []
-  const [other] = standing(sides)?.mark === 'goodBoth' ? against(couple, day, sides) : []
+  const [other] = standing(sides)?.mark === 'slowBoth' ? [] : against(couple, day, sides)
   if (other) {
     const x = fillPart(AGAINST[other.kind as HardFact], holesOf(couple, other))
     parts.push(fill(DAY_AGAINST, { x }))

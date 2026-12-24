@@ -331,25 +331,25 @@ export interface NoteToSend {
 /* ------------------------------------------------------------------ dates -- */
 
 /**
- * One list of days in calendar order, each with its own mark and its own reason, then "Your month".
- * A crush has "Days to ask" instead of the list. What is missing is null, and the page leaves it out.
- * Entries that are over are hidden by the page, and a group without entries goes with them.
+ * One list of days, those that are good for both first, each with its own mark and its own reason, then
+ * the easiest month. A crush has "Days to ask" instead of the list. What is missing is null, and the
+ * page leaves it out. Entries that are over are hidden by the page, and a group without entries goes
+ * with them.
  */
 export interface SharedDates {
   /** The eight weeks that were searched, beginning tomorrow. */
   from: IsoDate
   to: IsoDate
   /**
-   * At most five: the next holiday that is three or more days away, up to three days our own calendar
-   * marks good or ordinary for both, and two or three days in a row it marks good for neither.
-   * Null for a crush.
+   * At most four, and only days whose letters explain their mark: good for both, then good for one and
+   * fine for the other, then one to keep small. Null for a crush, and when there is no such day.
    */
   days: MarkedDate[] | null
-  /** Only for a crush: up to three days to ask for, good or ordinary for both. */
+  /** Only for a crush: up to two days to ask for, good or ordinary for both. */
   good: DateGroup | null
-  /** Set when no day suits both: "No day in the next eight weeks is marked good for both of you." */
+  /** Set when no good day can be explained: "No day in the next eight weeks stands out ..." */
   none: Bi | null
-  /** At most one slow month, then the best one: the last line of the dates is a kind one. */
+  /** The easiest month of the year. */
   months: DateGroup | null
   /**
    * A round number of days the two have lived, added together. Never one person's number.
@@ -369,7 +369,7 @@ export interface DateGroup {
 
 /** A day of the list, or a few in a row. */
 export interface MarkedDate extends DateItem {
-  /** What our calendar marks for the two: "Good for both", "Better for Chris than for Dana" */
+  /** What our calendar marks for the two: "Good for both", "Good for Chris, fine for Dana" */
   mark: Bi
   /** Never points the other way than the mark of the person it names. */
   why: Why

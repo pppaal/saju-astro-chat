@@ -84,12 +84,12 @@ const CLAIMS: ReadonlyArray<[RegExp, (day: string, birth: string) => boolean, 'k
   ],
 ]
 const FEEDS = /feeds|warms|comes out of|beads on|which helps/
-const HOLDS = /push through|melts|soaks up|cuts|puts out|hard on/
+const HOLDS = /push through|melts|soaks up|cuts|puts out|hard on (?!.*birthday)/
 const DRAINS =
   /use up|burns up|smothers|dug out of|makes metal rust|takes a lot out of|is tiring for/
 
-const NEEDS = /is what .+ birthdays? needs?|’s birthday needs \w+, too/
-const LAST_THING = /is the last thing/
+const NEEDS = /birthdays? needs? \w+/
+const WEIGHS = /is hard on .*birthday/
 
 /** What an animal does for or against one birthday, in this file's own words. */
 function waysOf(animal: string, person: PersonFacts): Array<'kind' | 'hard'> {
@@ -247,7 +247,7 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
     /** Our calendar weighs an element for the whole birthday, the hour included. */
     for (const [words, key, way] of [
       [NEEDS, 'helps', 'kind'],
-      [LAST_THING, 'presses', 'hard'],
+      [WEIGHS, 'presses', 'hard'],
     ] as const) {
       if (!words.test(sentence)) continue
       const counts = (i: number) =>
@@ -278,7 +278,7 @@ function againstOf({ couple }: Case, item: MarkedDate): string[] {
   if (!said) return []
   const day = dayOf(item.from)
   const wrong = (person: PersonFacts) => {
-    const element = /^(\w+) is the last thing/.exec(said[1])
+    const element = /^(\w+) is hard on .+ birthday$/.exec(said[1])
     if (element) {
       const presses: readonly string[] = person.presses
       return element[1] !== day.element || !presses.includes(calendarName(day.element))

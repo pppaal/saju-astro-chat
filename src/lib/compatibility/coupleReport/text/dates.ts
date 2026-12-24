@@ -46,7 +46,12 @@ export const GOOD_FOR: Readonly<Record<WeekPart, readonly ToDo[]>> = {
         '열 살 때 하던 놀이를 하나씩 가르쳐 주세요.',
       ],
     },
-    { any: ['Share one dessert and no news.', '디저트 하나를 나눠 드세요. 뉴스 얘기는 빼고요.'] },
+    {
+      any: [
+        'Share one dessert. No talk about the news.',
+        '디저트 하나를 나눠 드세요. 뉴스 얘기는 빼고요.',
+      ],
+    },
     {
       about: 'cooking',
       any: [
@@ -876,7 +881,7 @@ export const SPECIAL_DAYS: Readonly<Record<string, SpecialDay>> = {
 export const SPECIAL_LABEL: Row = ['{M}, {D}', '{D}, {M}']
 
 export const DATES_TITLE = {
-  months: ['Further ahead', '더 나중에'],
+  months: ['Save this month', '이 달은 비워 두세요'],
   ask: ['Days to ask', '물어보기 좋은 날'],
 } as const satisfies Record<string, Row>
 
@@ -963,7 +968,12 @@ export const BEST_MONTH: readonly ToDo[] = [
     any: ['Move the couch, or the apartment.', '소파를 옮기세요. 집을 옮겨도 좋고요.'],
     friends: ['Get the whole group together.', '날을 잡아서 다 같이 모이세요.'],
   },
-  { any: ['Finish the thing from last year.', '작년에 하다 만 걸 끝내세요.'] },
+  {
+    any: [
+      'Hang the picture that’s been leaning on the wall.',
+      '벽에 기대 둔 액자를 드디어 거세요.',
+    ],
+  },
   { any: ['Say yes to the big invitation.', '큰 초대에 가겠다고 하세요.'] },
   { any: ['Take the photo you’ll put on the wall.', '벽에 걸 사진은 이때 찍으세요.'] },
   { any: ['Learn the thing you’d both be bad at.', '둘 다 못할 것 같은 걸 이때 배워 보세요.'] },

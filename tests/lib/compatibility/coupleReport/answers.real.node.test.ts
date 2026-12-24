@@ -65,6 +65,10 @@ function howOf({ people }: Couple, job: Job): 'sign' | 'kind' | 'friendly' | 'ha
   return FRIENDLY.includes(`${x}+${y}`) ? 'friendly' : 'hard'
 }
 
+/** What takes work is the headline itself where it is a scene of its own, and then not said again. */
+const workOf = ({ inShort, lead }: CoupleReport) =>
+  inShort!.work ?? (lead.id.startsWith('lead.contrast') ? lead : null)
+
 describeRealEphemeris('what is easy and what takes work', () => {
   it('stands in every report for two, and is never one planet twice', () => {
     for (const { report } of made) {
@@ -72,11 +76,14 @@ describeRealEphemeris('what is easy and what takes work', () => {
       const { easy, work } = report.inShort!
       expect(easy.title.en).toMatch(/^Easy: /)
       expect(work?.title.en ?? 'Takes work: ').toMatch(/^Takes work: /)
-      const planets = [easy, work].map((half) => /Mercury|Venus|Mars/.exec(half?.id ?? '')?.[0])
+      if (report.lead.id.startsWith('lead.contrast')) expect(work).toBeNull()
+      const planets = [easy, workOf(report)].map(
+        (half) => /Mercury|Venus|Mars/.exec(half?.id ?? '')?.[0]
+      )
       if (planets[0]) expect(planets[1]).not.toBe(planets[0])
     }
     // Sometimes nothing in the two births says so, and then nothing is said.
-    const silent = made.filter(({ report }) => report.inShort!.work === null)
+    const silent = made.filter(({ report }) => workOf(report) === null)
     expect(silent.length / made.length).toBeLessThan(0.07)
   })
 
@@ -84,8 +91,8 @@ describeRealEphemeris('what is easy and what takes work', () => {
     let checked = 0
     let silent = 0
     for (const { couple, report } of made) {
-      const { easy, work } = report.inShort!
-      for (const line of [easy, work]) {
+      const { easy } = report.inShort!
+      for (const line of [easy, workOf(report)]) {
         if (!line) continue
         const planet = /Mercury|Venus|Mars/.exec(line.id)?.[0]
         // The headline has said the same reason already: then the line has none of its own.
@@ -124,7 +131,7 @@ describeRealEphemeris('what is easy and what takes work', () => {
   it('describes one kind of sign with one planet always in the same words', () => {
     const said = new Map<string, Set<string>>()
     for (const { report } of made) {
-      for (const line of [report.inShort!.easy, report.inShort!.work]) {
+      for (const line of [report.inShort!.easy, workOf(report)]) {
         const planet = /Mercury|Venus|Mars/.exec(line?.id ?? '')?.[0]
         if (!line?.why || !planet) continue
         for (const [, kind, words] of line.why.text.en.matchAll(
