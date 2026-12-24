@@ -793,7 +793,7 @@ runCompat('X1-X4, X7, X8 compat', () => {
 
       it('X4: no verdict words (R7 + gap 16) and no engine verdict tail in the pair data', async () => {
         const ctx = await ctxLib.buildPairContext(id)
-        const lines = dataLines(P.withoutCodeDecided(ctx.cachedUserContext))
+        const lines = dataLines(P.withoutPicked(P.withoutCodeDecided(ctx.cachedUserContext)))
         // the couple tables are part of what is scanned
         expect(lines.some((l) => l.startsWith('== COUPLE YEARS'))).toBe(true)
         expect(lines.some((l) => l.startsWith('== COUPLE MONTHS'))).toBe(true)

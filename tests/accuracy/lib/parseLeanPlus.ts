@@ -216,7 +216,8 @@ export function inclusiveEnds(s: string): string[] {
 /**
  * The text without the blocks whose header defines its own `A~B` range: `## AT A GLANCE` / `##
  * 한눈에`, `## LIFE MAP` / `## 평생 표` and `## MONTHS AHEAD` / `## 향후 월운` (`from~through`), the
- * couple tables (cycles, months and glance lines) and the slow-runs lines (header + indented rows).
+ * couple tables (cycles, months and glance lines), the picked times (`PICKED BY THE CALCULATION` /
+ * `계산이 고른 때`) and the slow-runs lines (header + indented rows).
  * R2 (no inclusive ends, no `~date`) still holds everywhere else.
  */
 export function withoutRangeBlocks(s: string): string {
@@ -226,7 +227,7 @@ export function withoutRangeBlocks(s: string): string {
   for (const line of s.split('\n')) {
     if (/^(##|==)\s/.test(line))
       inGlance =
-        /^(##|==)\s+(AT A GLANCE|한눈에|LIFE MAP|평생 표|MONTHS AHEAD|향후 월운|COUPLE |커플 )/.test(
+        /^(##|==)\s+(AT A GLANCE|한눈에|LIFE MAP|평생 표|MONTHS AHEAD|향후 월운|COUPLE |커플 |PICKED BY |계산이 고른 때)/.test(
           line
         )
     if (inHeavy && !/^\s/.test(line)) inHeavy = false
@@ -256,6 +257,22 @@ function splitCodeDecided(s: string): { rest: string[]; blocks: string[] } {
 
 /** The text without the pair's reading (see `CODE_DECIDED_HEAD`). */
 export const withoutCodeDecided = (s: string): string => splitCodeDecided(s).rest.join('\n')
+
+/**
+ * The text without the picked times: rows in which code names the best and the hard times. They say
+ * so on purpose; the tables they are counted from still carry facts only.
+ */
+export function withoutPicked(s: string): string {
+  let inBlock = false
+  return s
+    .split('\n')
+    .filter((line) => {
+      if (/^(## |== |# |<\/?\w+>$)/.test(line))
+        inBlock = /^(?:##|==) (?:PICKED BY THE CALCULATION|계산이 고른 때)/.test(line)
+      return !inBlock
+    })
+    .join('\n')
+}
 
 /** Only the pair's reading (see `CODE_DECIDED_HEAD`). */
 export const codeDecidedBlocks = (s: string): string => splitCodeDecided(s).blocks.join('\n')

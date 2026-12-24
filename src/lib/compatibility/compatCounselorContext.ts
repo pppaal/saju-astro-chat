@@ -22,6 +22,7 @@ import { collectCompatAstroFacts } from '@/lib/compatibility/compatAstroFacts'
 import { formatPersonalShinsal } from '@/lib/compatibility/personalShinsal'
 import { anyUnder18, isUnder18 } from '@/lib/compatibility/minors'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
+import { normalizeGender } from '@/lib/utils/gender'
 import { logger } from '@/lib/logger'
 import { isPlaceUnreliable } from '@/lib/astrology/foundation/placeMask'
 import type { Chart } from '@/lib/astrology/foundation/types'
@@ -54,6 +55,7 @@ import {
   formatCoupleYears,
   slowExactsIn,
 } from '@/lib/compatibility/coupleTimeline'
+import { formatCouplePickedTimes, withCoupleNames } from '@/lib/compatibility/couplePickedTimes'
 import { pickDetailMonths, pickDetailYears, type TimeText } from '@/lib/destiny/lifeYearQuery'
 
 type Lang = 'ko' | 'en'
@@ -63,6 +65,7 @@ export interface CompatContextPerson {
   name?: string
   date?: string
   time?: string
+  gender?: string
   relation?: string
   relationNote?: string
   timeZone?: string
@@ -80,7 +83,8 @@ export interface CompatContextSeed {
   latitude: number
   longitude: number
   timeZone: string
-  source?: { usedDefaultLocation?: boolean }
+  /** usedDefaultGender — 성별을 받지 못해 계산에만 기본값을 쓴 사람(글에 성별을 적지 않는다). */
+  source?: { usedDefaultLocation?: boolean; usedDefaultGender?: boolean }
 }
 
 export interface CompatContextInput {
@@ -225,6 +229,18 @@ function relationLabel(locale: Lang, relation?: string, note?: string): string {
   const opt = getRelation(relation)
   if (opt.key === 'other') return note?.trim() || (locale === 'ko' ? '기타' : 'other')
   return locale === 'ko' ? opt.labelKo : opt.labelEn
+}
+
+/**
+ * 참여자 줄 끝의 성별 — 입력에 있을 때만. 이름만 보고 짐작하지 않게 적되, 계산이 기본값으로 채운 성별은
+ * 적지 않는다.
+ */
+function sexNote(lang: Lang, gender: string | undefined, minor: boolean): string {
+  const sex = normalizeGender(gender)
+  if (sex !== 'female' && sex !== 'male') return ''
+  if (lang === 'ko') return ` · ${sex === 'female' ? '여자' : '남자'}`
+  if (minor) return ` · ${sex === 'female' ? 'girl' : 'boy'}`
+  return ` · ${sex === 'female' ? 'woman' : 'man'}`
 }
 
 /**
@@ -454,6 +470,8 @@ export async function buildCompatCounselorContext(
   // 시간만 본다. [Meta] 줄도 같은 값을 쓴다.
   const cityUnknownA = !!person1Seed?.source?.usedDefaultLocation
   const cityUnknownB = !!person2Seed?.source?.usedDefaultLocation
+  const sexUnknownA = !!person1Seed?.source?.usedDefaultGender
+  const sexUnknownB = !!person2Seed?.source?.usedDefaultGender
 
   // 상담사 '오늘' — 운명상담사와 같은 규칙(오너 결정 17, 재감사 G3). 날짜 D 는 보는 사람의
   // 현지 민용 날짜(viewerTz). 대운·만 나이는 각자 출생 tz 의 D 정오(counselorDayAnchor).
@@ -502,7 +520,8 @@ export async function buildCompatCounselorContext(
       // 시간 미상(앞 두 사람 — seed 판정)은 계산 앵커나 '00:00' 대신 '시간 미상'(C1).
       const unknownTime = i === 0 ? timeUnknownA : i === 1 ? timeUnknownB : false
       const time = unknownTime ? (normalizedLang === 'ko' ? '시간 미상' : 'time unknown') : p.time
-      return `${head}: ${p.date} ${time}${ageNote}${rel}`
+      const minor = isUnder18(p.date, { now, timeZone: viewerTz })
+      return `${head}: ${p.date} ${time}${ageNote}${rel}${sexNote(normalizedLang, p.gender, minor)}`
     })
     .join('\n')
 
@@ -732,6 +751,7 @@ export async function buildCompatCounselorContext(
       date: seed.date,
       time: seed.time,
       gender: seed.gender,
+      sexUnknown: !!seed.source?.usedDefaultGender,
       timeZone: seed.timeZone,
       latitude: seed.latitude,
       longitude: seed.longitude,
@@ -751,8 +771,9 @@ export async function buildCompatCounselorContext(
   }
 
   // == COUPLE YEARS == · == COUPLE LOVE YEARS == — 10년 전 ~ 30년 뒤 두 사람 평생 지도의 사실을 해마다
-  // 맞댄 표와, 그 표의 연애 신호로 매긴 해(coupleTimeline). 판정은 없다. 해마다 하우스 스캔이 무거워
-  // 하루 캐시에 둔다.
+  // 맞댄 표와, 그 표의 연애 신호로 매긴 해(coupleTimeline). 판정은 없다. 그 뒤의 == 계산이 고른 때 == 는 같은
+  // 사실을 세어 좋은 때와 힘든 때를 코드가 고른 줄이다(couplePickedTimes, 연인으로 읽는 두 어른에게만). 해마다
+  // 하우스 스캔이 무거워 하루 캐시에 두고, 이름은 캐시에서 꺼낸 뒤에 채운다.
   let coupleYearsBlock = ''
   const yearSources = {
     saju: !!compatSaju && !sajuFailed,
@@ -783,11 +804,21 @@ export async function buildCompatCounselorContext(
         const text = [
           formatCoupleYears(table, normalizedLang, { love }),
           love ? formatCoupleLoveYears(table, today, normalizedLang) : '',
+          love
+            ? formatCouplePickedTimes(table, today, viewerTz, normalizedLang, {
+                sexUnknown: { A: sexUnknownA, B: sexUnknownB },
+              })
+            : '',
         ]
           .filter(Boolean)
           .join('\n')
         return { text, degraded: coupleYearsDegraded(table) }
       })
+      coupleYearsBlock = withCoupleNames(
+        coupleYearsBlock,
+        [safeNameOf(0), safeNameOf(1)],
+        normalizedLang
+      )
     } catch (err) {
       logger.warn('[compat counselor] couple years failed', {
         err: err instanceof Error ? err.message : String(err),

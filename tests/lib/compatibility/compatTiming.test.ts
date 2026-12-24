@@ -176,8 +176,11 @@ describe('compatTimingCache — keys and TTL', () => {
     expect(compatTimingCacheKey({ ...base, lang: 'ko' })).not.toBe(k)
     expect(compatTimingCacheKey({ ...base, love: false })).not.toBe(k)
     // 커플 해마다 블록은 같은 규칙의 다른 키(제 포맷 버전을 가진다).
-    expect(COMPAT_YEARS_FORMAT_VERSION).toBe('v5')
-    expect(compatYearsCacheKey(base)).toBe(k.replace('compat:timing:v8:', 'compat:years:v5:'))
+    expect(COMPAT_YEARS_FORMAT_VERSION).toBe('v6')
+    // 성별을 받지 못한 사람은 기본값과 계산이 같아도 다른 글을 받는다.
+    const unsexed = { ...base, b: { ...other, sexUnknown: true } }
+    expect(compatYearsCacheKey(unsexed)).not.toBe(compatYearsCacheKey(base))
+    expect(compatYearsCacheKey(base)).toBe(k.replace('compat:timing:v8:', 'compat:years:v6:'))
   })
 
   it('hit returns the cached text without building', async () => {

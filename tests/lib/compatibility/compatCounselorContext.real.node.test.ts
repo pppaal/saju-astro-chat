@@ -129,7 +129,13 @@ const stripCodeDecided = (ctx: string) =>
     /^== (?:Reading \(decided in code\)|판정 \(코드가 내림\)) ==\n[\s\S]*?(?=^== |(?![\s\S]))/gm,
     ''
   )
-/** 커플 표(해마다·연애의 해·달마다) — 'A~B' 구간을 머리줄에 정의하고 쓰는 유일한 블록. */
+/** 코드가 고른 때 — 좋은 때와 힘든 때라고 일부러 말하고, 첫날~끝날로 적는 또 하나의 블록. */
+const stripPicked = (ctx: string) =>
+  ctx.replace(
+    /^== (?:PICKED BY THE CALCULATION|계산이 고른 때) ==\n[\s\S]*?(?=^== |^# |(?![\s\S]))/gm,
+    ''
+  )
+/** 커플 표(해마다·연애의 해·달마다) — 'A~B' 구간을 머리줄에 정의하고 쓰는 블록. */
 const stripCoupleTables = (ctx: string) =>
   ctx.replace(/^== (?:COUPLE|커플) [^\n]*==\n[\s\S]*?(?=^== |(?![\s\S]))/gm, '')
 
@@ -243,8 +249,8 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     expect(stable).toMatch(
       /^A: 庚午\/辛巳\/庚辰\/癸未 · Sun Taurus 9H · Moon Capricorn 4H · Mercury Taurus 8H · Venus Aries 7H · Mars Pisces 6H · ASC Virgo$/m
     )
-    // '~'(시간 미상 범위 표시)가 없다 — 커플 표의 'A~B' 구간 표기는 빼고 본다.
-    expect(stripCoupleTables(stable)).not.toContain('~')
+    // '~'(시간 미상 범위 표시)가 없다 — 커플 표와 고른 때의 'A~B' 구간 표기는 빼고 본다.
+    expect(stripCoupleTables(stripPicked(stable))).not.toContain('~')
     expect(timing.split('\n')[0]).toBe('== Timing (one clock: Asia/Seoul; today 2026-12-07) ==')
     expect(timing).toContain('month 庚子 from 2026-12-07 (began today) · next 辛丑 from 2027-01-05')
     expect(timing).toMatch(/^ {2}2027-02-07 annular solar Aquarius 17°: /m)
@@ -258,9 +264,11 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
         expect(again.cachedUserContext).toBe(r.cachedUserContext)
         expect(r.cachedUserContext).toBe(`${r.stable}\n${r.timing}`)
         expect(r.timing.startsWith(lang === 'en' ? '== Timing (' : '== 시기 (')).toBe(true)
-        // 코드가 내린 총점 블록 하나만 판정어가 일부러 있다 — 커플 표를 포함해 그 밖은 원자료만.
-        const ctx = stripCodeDecided(r.cachedUserContext)
-        expect(r.cachedUserContext.length - ctx.length).toBeGreaterThan(200)
+        // 코드가 내린 총점 블록과 고른 때에만 판정어가 일부러 있다 — 커플 표를 포함해 그 밖은 원자료만.
+        const unpicked = stripPicked(r.cachedUserContext)
+        expect(r.cachedUserContext.length - unpicked.length).toBeGreaterThan(200)
+        const ctx = stripCodeDecided(unpicked)
+        expect(unpicked.length - ctx.length).toBeGreaterThan(200)
         expect(ctx).not.toMatch(
           /\b(bond|friction|balanced|strongest|weakest|auspicious|favou?rable|lucky|magnetic pull|strong match)\b|\(this year:|current daeun:/i
         )

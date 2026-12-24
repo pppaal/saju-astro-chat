@@ -542,6 +542,16 @@ export function rankCoupleLoveYears(
   t: CoupleYears,
   today: string
 ): { window: { from: number; to: number } | null; ranks: RankedCoupleYear[][] } {
+  const scored = scoreCoupleLoveYears(t, today)
+  if (!scored.length) return { window: null, ranks: [] }
+  return {
+    window: { from: scored[0].row.year, to: scored[scored.length - 1].row.year },
+    ranks: rankByScore(scored.filter((r) => r.score >= LOVE_YEAR_MIN_SCORE)),
+  }
+}
+
+/** 살펴보는 해 모두와 그 점수(가까운 해부터) — 순위에 못 드는 해도 있다('계산이 고른 때'의 나머지 해). */
+export function scoreCoupleLoveYears(t: CoupleYears, today: string): RankedCoupleYear[] {
   const pool = loveYearPool(
     t.rows.map((r) => ({
       row: r,
@@ -552,22 +562,15 @@ export function rankCoupleLoveYears(
     today,
     COUPLE_LOVE_YEAR_SPAN
   )
-  if (!pool.length) return { window: null, ranks: [] }
   const seats = t.a.period && t.b.period ? [t.a.period.dayBranch, t.b.period.dayBranch] : null
-  const scored = pool
-    .map(({ row: r }): RankedCoupleYear => {
-      const a = loveYearSigns(r.a)
-      const b = loveYearSigns(r.b)
-      const hits = r.branch && seats ? pairHits(r.branch, seats[0], seats[1]) : []
-      const trine = hits.some((h) => h.kind === 'trine')
-      const score = loveYearScore(a) + loveYearScore(b) + (trine ? LOVE_YEAR_WEIGHT.tie : 0)
-      return { row: r, a, b, trine, score }
-    })
-    .filter((r) => r.score >= LOVE_YEAR_MIN_SCORE)
-  return {
-    window: { from: pool[0].year, to: pool[pool.length - 1].year },
-    ranks: rankByScore(scored),
-  }
+  return pool.map(({ row: r }): RankedCoupleYear => {
+    const a = loveYearSigns(r.a)
+    const b = loveYearSigns(r.b)
+    const hits = r.branch && seats ? pairHits(r.branch, seats[0], seats[1]) : []
+    const trine = hits.some((h) => h.kind === 'trine')
+    const score = loveYearScore(a) + loveYearScore(b) + (trine ? LOVE_YEAR_WEIGHT.tie : 0)
+    return { row: r, a, b, trine, score }
+  })
 }
 
 /** '== COUPLE LOVE YEARS ==' — 점수는 적지 않고 신호만 적는다. 매길 재료가 없으면 그 까닭 한 줄. */

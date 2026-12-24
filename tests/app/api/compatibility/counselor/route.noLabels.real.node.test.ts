@@ -3,6 +3,8 @@
  * × 두 언어 × 여러 쌍으로 돌려, 모델로 가는 글 전부(시스템 프롬프트, 캐시되는 자료, 이번 턴의 글과 그 안의
  * 그해 달마다·그 달의 날마다)를 훑는다. 라우트가 다른 곳에서 글을 덧붙여도 걸리도록 빌더가 아니라 라우트에서 본다.
  *
+ * 코드가 좋은 때와 힘든 때를 고른 줄('계산이 고른 때')도 옛 라벨은 쓰지 않으므로 똑같이 훑는다.
+ *
  * 예외는 하나 — 맨 위의 판정 블록. 고객이 궁합 페이지에서 보는 점수와 같은 총평이라 대화도 같은 말을
  * 해야 한다. 그 블록은 딱 하나이고, 시기 이야기는 들어 있지 않다. 왜 라벨을 뺐는지와 찾는 패턴은
  * tests/helpers/engineLabels.ts, 운명 상담사 쪽은 tests/lib/destiny/counselorNoLabels.test.ts.
@@ -127,6 +129,7 @@ const TITLES = {
     reading: '== Reading (decided in code) ==',
     years: '== COUPLE YEARS ==',
     love: '== COUPLE LOVE YEARS ==',
+    picks: '== PICKED BY THE CALCULATION ==',
     months: '== COUPLE MONTHS ==',
     detail: '## COUPLE YEAR DETAIL',
     days: '## COUPLE MONTH DAYS 2034-05',
@@ -135,6 +138,7 @@ const TITLES = {
     reading: '== 판정 (코드가 내림) ==',
     years: '== 커플 해마다 ==',
     love: '== 커플 연애의 해 ==',
+    picks: '== 계산이 고른 때 ==',
     months: '== 커플 달마다 ==',
     detail: '## 커플 그해 달마다',
     days: '## 커플 그 달의 날마다 2034-05',
@@ -218,6 +222,8 @@ describeRealEphemeris('compat counselor route — no good/bad label reaches the 
         // 라벨을 뺀 자리에 두 사람 각자의 사실이 있다.
         expect(rest).toContain(t.years)
         expect(rest.includes(t.love)).toBe(love)
+        // 고른 때는 연인으로 읽는 사이에만 — 점성만이면 고를 해가 없을 수 있다.
+        if (sources.saju || !love) expect(rest.includes(t.picks)).toBe(love)
         expect(rest.includes(t.months)).toBe(sources.saju)
         expect(userPrompt.split(t.detail)).toHaveLength(3)
         expect(userPrompt.split(t.days)).toHaveLength(2)

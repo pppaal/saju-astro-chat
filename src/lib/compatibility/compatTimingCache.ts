@@ -1,13 +1,14 @@
 /**
  * 궁합 상담사의 시기 블록 캐시(LEAN+ §6) — == Timing ==(커플 달마다 포함)과 == COUPLE YEARS ==(커플
- * 연애의 해 포함). 두 사람 출생 입력 + 보는 사람 tz 의 '오늘'이 같으면 블록 바이트가 같다. 천체력
+ * 연애의 해와 계산이 고른 때 포함). 두 사람 출생 입력 + 보는 사람 tz 의 '오늘'이 같으면 블록 바이트가 같다. 천체력
  * 스캔(느린 트랜짓·정확각·식, 해마다 목성·토성 하우스)이 무거워, 같은 페어의 그날 두 번째 턴부터는
  * Redis(없으면 redis-cache 의 메모리 폴백)에서 읽는다.
  *
  * 키: compat:<timing|years>:<포맷 vN>:<엔진 태그>:<lang>:<소스·연애 신호>:<fpA>|<fpB>:<viewerTz>:<오늘>
  *  - 지문은 운명상담사 키와 같은 규칙(날짜·앵커 시각·성별·tz·좌표) + 시간/도시 미상 플래그.
  *  - 연애 신호를 싣는 사이인지(love)도 키에 든다 — 같은 두 사람을 연인으로도 친구로도 물을 수 있다.
- *  - 이름은 넣지 않는다 — 두 블록은 A/B 라벨만 쓴다.
+ *  - 성별을 받지 못한 사람은 따로 구분한다 — 계산은 기본값과 같아도 '계산이 고른 때'의 줄이 다르다.
+ *  - 이름은 넣지 않는다 — 두 블록은 A/B 라벨만 쓰고, 고른 때의 이름 자리({A} · {B})는 꺼낸 뒤에 채운다.
  * TTL: 하루(CACHE_TTL.CALENDAR_DATA). 한 섹션이라도 실패했으면 60 s(곧 다시 빌드).
  * 캐시 계층이 실패해도(모킹·장애) 빌드 결과를 그대로 돌려준다 — 캐시는 최적화일 뿐.
  * Timing 줄 포맷이 바뀌면 COMPAT_TIMING_FORMAT_VERSION 을, 커플 해마다·연애의 해 줄 포맷이 바뀌면
@@ -32,7 +33,8 @@ export const COMPAT_TIMING_FORMAT_VERSION = 'v8'
 // v2→v3: 이름표만 보통 말로('들어오는 오행', '용신 오행이 들어옴'); 값은 같다.
 // v3→v4: v7 과 같은 이름표; 나이는 '그해 생일에 되는 나이'; 값은 같다.
 // v4→v5: v8 과 같은 한마디를 관계 글자 대신 적는다; 값은 같다.
-export const COMPAT_YEARS_FORMAT_VERSION = 'v5'
+// v5→v6: 연애의 해 뒤에 '계산이 고른 때'(couplePickedTimes); 앞의 두 표는 바이트 그대로.
+export const COMPAT_YEARS_FORMAT_VERSION = 'v6'
 const NEGATIVE_TTL_SEC = 60
 
 export interface CompatTimingKeyPerson {
@@ -40,6 +42,8 @@ export interface CompatTimingKeyPerson {
   /** 계산 앵커 'HH:MM'(시간 미상이면 정오 앵커). */
   time: string
   gender: string
+  /** 성별을 받지 못해 기본값으로 계산한 사람. */
+  sexUnknown?: boolean
   timeZone: string
   latitude: number
   longitude: number
@@ -51,7 +55,7 @@ function fingerprint(p: CompatTimingKeyPerson): string {
   return [
     p.date,
     p.time,
-    p.gender === 'female' ? 'female' : 'male',
+    `${p.gender === 'female' ? 'female' : 'male'}${p.sexUnknown ? '?' : ''}`,
     p.timeZone,
     p.latitude,
     p.longitude,
