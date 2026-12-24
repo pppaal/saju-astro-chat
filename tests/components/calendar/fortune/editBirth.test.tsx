@@ -14,7 +14,7 @@ import {
   saveBirthInfo,
   type StoredBirthInfo,
 } from '@/app/(main)/birthInfoStorage'
-import { BIRTH_WORDS } from '@/components/birth/paper/words'
+import { BIRTH_WORDS, START_WORDS } from '@/components/birth/paper/words'
 import { makeModel, makeMonth } from './fixture'
 
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: vi.fn() }))
@@ -93,6 +93,8 @@ describe('a visitor corrects the birthday on the calendar', () => {
     expect(box.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('09:30')
     // The window says why it asks for the gender, in the words of the birthday form.
     expect(within(box).getByText(BIRTH_WORDS.en.genderNote)).toBeTruthy()
+    // A guest is told where the birthday is kept.
+    expect(within(box).getByText(START_WORDS.en.kept)).toBeTruthy()
 
     fireEvent.change(day, { target: { value: '18' } })
     await act(async () => {
@@ -157,6 +159,7 @@ describe('a visitor corrects the birthday on the calendar', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Change your birth details' }))
     const box = await birthDialog()
     expect(box.textContent).toContain('Your own saved details stay as they are.')
+    expect(box.textContent).not.toContain(START_WORDS.en.kept)
     // 'Delete' 는 내 저장 정보를 지운다 — 다른 사람의 생일 창에는 그 버튼이 없다.
     expect(within(box).queryByRole('button', { name: 'Delete' })).toBeNull()
     await act(async () => {

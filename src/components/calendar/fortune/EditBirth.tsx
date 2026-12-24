@@ -18,7 +18,7 @@ import {
   clearBirthRouteFailure,
   sameBirthQuery,
 } from '@/components/birth/birthRouteFailure'
-import { BIRTH_WORDS } from '@/components/birth/paper/words'
+import { BIRTH_WORDS, START_WORDS } from '@/components/birth/paper/words'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import paperWindow from '@/app/2027/paperWindow.module.css'
 
@@ -88,9 +88,13 @@ export default function EditBirth({
         persist={own}
         signedIn={signedIn}
         title={copy.title}
-        // 'Kept on this device, not in an account.' 는 손님에게만 맞는 말이다.
+        // START_WORDS.kept(이 기기에 저장)는 손님에게만 맞는 말이다.
         subtitle={
-          own ? (signedIn === false ? copy.subtitle : undefined) : OTHER_PERSON_NOTE[locale]
+          own
+            ? signedIn === false
+              ? START_WORDS[locale].kept
+              : undefined
+            : OTHER_PERSON_NOTE[locale]
         }
         submitLabel={opening ? OPENING[locale] : copy.submitLabel}
         nameLast
