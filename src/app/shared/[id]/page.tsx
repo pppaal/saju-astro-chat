@@ -19,11 +19,13 @@ interface SharedReading {
   description?: string
   /** 신년 리포트 공유만 — 판매가 열려 있나(꺼져 있으면 /2027 로 보내지 않는다). */
   ctaOpen?: boolean
+  /** The new yearly report is what is on sale there. The browser cannot read the switch itself. */
+  newYearly?: boolean
 }
 
 /** What a visitor who liked it can do next. */
-function nextTopic({ type, ctaOpen }: SharedReading): NextStepTopic {
-  if (type === 'year-report' && ctaOpen === true) return 'year'
+function nextTopic({ type, ctaOpen, newYearly }: SharedReading): NextStepTopic {
+  if (type === 'year-report' && ctaOpen === true) return newYearly ? 'yearReport' : 'year'
   if (type === 'tarot') return 'cards'
   if (type === 'compatibility') return 'match'
   return 'calendar'

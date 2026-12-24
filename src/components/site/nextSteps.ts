@@ -5,8 +5,8 @@ import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 import { YEAR_REPORT_PRICE_CREDITS, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import type { SiteLocale } from './links'
 
-/** calendar: your days this month. year: the year ahead. match: two people. ask: a counselor. cards: tarot. */
-export type NextStepTopic = 'calendar' | 'year' | 'match' | 'ask' | 'cards'
+/** calendar: your days this month. year: the year ahead, yearReport: the same with the new report. match: two people. ask: a counselor. cards: tarot. */
+export type NextStepTopic = 'calendar' | 'year' | 'yearReport' | 'match' | 'ask' | 'cards'
 
 interface NextStepWords {
   title: string
@@ -53,6 +53,21 @@ export const NEXT_STEPS: Record<
       text: '사주의 새해가 내가 있는 곳에서 언제 시작하는지, 첫 중요한 몇 주가 어떤지 볼 수 있어요.',
       button: '무료 미리보기 보기',
       note: `로그인은 필요 없어요. ${year}년 달력 전체는 ${YEAR_REPORT_PRICE_CREDITS}크레딧이에요.`,
+    },
+  },
+  yearReport: {
+    href: '/2027',
+    en: {
+      title: `What about your ${year}?`,
+      text: 'Your birthday gives you a month to look out for, and the reason. The face too, if you know your birth time.',
+      button: 'See yours, free',
+      note: `No sign-in needed. The whole ${year} report costs ${YEAR_REPORT_PRICE_CREDITS} credits.`,
+    },
+    ko: {
+      title: `나의 ${year}년은 어떨까요?`,
+      text: '생일만 넣으면 눈여겨볼 달과 그 이유를 알려 드려요. 태어난 시간을 알면 얼굴도 볼 수 있어요.',
+      button: '내 것 무료로 보기',
+      note: `로그인은 필요 없어요. ${year}년 리포트 전체는 ${YEAR_REPORT_PRICE_CREDITS}크레딧이에요.`,
     },
   },
   match: {

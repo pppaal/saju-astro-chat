@@ -27,6 +27,9 @@ import { NEXT_STEPS, type NextStepTopic } from '@/components/site/nextSteps'
 import { ReadList } from '@/components/site/ReadList'
 import { ANIMAL_SLUG_ORDER } from '@/lib/fortune/findAnimal'
 
+// What /2027 sells while TWO_REPORTS is off, whatever the shell says.
+delete process.env.TWO_REPORTS
+
 afterEach(() => {
   cleanup()
   yearReport.on = true

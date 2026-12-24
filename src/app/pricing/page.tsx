@@ -3,6 +3,7 @@ import { Points } from '@/components/site/Points'
 import { Section } from '@/components/site/Section'
 import { SitePage } from '@/components/site/SitePage'
 import { getServerI18n, getServerTranslation } from '@/i18n/server'
+import { twoReportsEnabled } from '@/lib/destiny/twoReports/config'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import PricingPageClient from './PricingPageClient'
 import { SSR_PRICING_KEYS } from './pricingCopyKeys'
@@ -15,8 +16,9 @@ export default async function PricingPage() {
   const { locale, messages } = await getServerI18n()
   const say = (key: string) => getServerTranslation(messages, `pricing.${key}`)
   const { credits, why } = PRICING_WORDS[locale]
-  // What a credit buys is said twice. Both places name the 2027 calendar, and only while it is on sale.
-  const uses = (key: string) => (isYearReportEnabled() ? `${say(key)} ${credits.year}` : say(key))
+  // What a credit buys is said twice. Both places name /2027, and only while it is on sale.
+  const year = twoReportsEnabled() ? credits.yearReport : credits.year
+  const uses = (key: string) => (isYearReportEnabled() ? `${say(key)} ${year}` : say(key))
 
   return (
     <SitePage

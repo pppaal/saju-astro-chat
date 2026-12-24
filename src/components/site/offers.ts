@@ -1,6 +1,7 @@
 // What is free and what costs credits, with its words. One list for About and the FAQ, so the two pages
 // can never say different things. The numbers are the constants the code charges with.
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { twoReportsEnabled } from '@/lib/destiny/twoReports/config'
 import type { SiteLocale } from './links'
 
 /** `yearOpen`: /2027 is on sale. When it is not, that page is a 404 and no list may name it. */
@@ -43,6 +44,7 @@ const credits = (locale: SiteLocale, n: number) =>
 export function paidThings(locale: SiteLocale, { yearOpen }: Year) {
   const ko = locale === 'ko'
   const { small, large } = tarotReading
+  const [enYear, koYear] = twoReportsEnabled() ? ['report', '리포트'] : ['calendar', '달력']
   return [
     {
       href: '/destiny-counselor',
@@ -62,7 +64,7 @@ export function paidThings(locale: SiteLocale, { yearOpen }: Year) {
       ? [
           {
             href: '/2027',
-            label: ko ? '나의 2027 달력 전체' : 'Your whole 2027 calendar',
+            label: ko ? `나의 2027 ${koYear} 전체` : `Your whole 2027 ${enYear}`,
             price: credits(locale, yearReport),
           },
         ]

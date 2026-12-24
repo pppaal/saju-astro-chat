@@ -8,6 +8,9 @@ import koMisc from '@/i18n/locales/ko/misc.json'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { questionsOnPage, showPage } from '../../helpers/sitePage'
 
+// What /2027 sells while TWO_REPORTS is off, whatever the shell says.
+delete process.env.TWO_REPORTS
+
 vi.mock('next/headers', () => ({
   headers: vi.fn(async () => new Headers()),
   cookies: vi.fn(async () => ({ get: () => undefined })),

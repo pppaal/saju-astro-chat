@@ -474,6 +474,20 @@ describe('Share API - GET /api/share/[id]', () => {
       expect(data.ctaOpen).toBe(false)
     })
 
+    it('says when the new yearly report is what is sold there (the browser cannot read the switch)', async () => {
+      const yr = { ...mockSharedResult, resultType: 'year-report' }
+      vi.mocked(prisma.sharedResult.findUnique).mockResolvedValue(yr as any)
+      vi.mocked(prisma.sharedResult.update).mockResolvedValue(yr as any)
+      const load = async () =>
+        (await GET(createRequest('share-yr'), createParams('share-yr'))).json()
+
+      vi.stubEnv('TWO_REPORTS', '')
+      expect(await load()).not.toHaveProperty('newYearly')
+      vi.stubEnv('TWO_REPORTS', 'on')
+      expect(await load()).toMatchObject({ ctaOpen: true, newYearly: true })
+      vi.unstubAllEnvs()
+    })
+
     it('other result types carry no ctaOpen field', async () => {
       vi.mocked(prisma.sharedResult.findUnique).mockResolvedValue(mockSharedResult as any)
       vi.mocked(prisma.sharedResult.update).mockResolvedValue(mockSharedResult as any)

@@ -5,8 +5,8 @@ import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 
 interface PricingWords {
-  /** `year`: only while /2027 is on sale. */
-  credits: { title: string; uses: string; year: string; free: string; lasting: string }
+  /** `year`: only while /2027 is on sale, `yearReport` instead of it with the new report (TWO_REPORTS). */
+  credits: Record<'title' | 'uses' | 'year' | 'yearReport' | 'free' | 'lasting', string>
   why: { title: string; lead: string; points: readonly Point[] }
 }
 
@@ -16,6 +16,7 @@ export const PRICING_WORDS: Record<SiteLocale, PricingWords> = {
       title: 'How credits work',
       uses: 'What a credit buys',
       year: `Your whole ${YEAR_REPORT_TARGET_YEAR} calendar costs ${CREDIT_COSTS.yearReport} credits, once.`,
+      yearReport: `Your whole ${YEAR_REPORT_TARGET_YEAR} report costs ${CREDIT_COSTS.yearReport} credits, once.`,
       free: 'What’s free',
       lasting: 'How long credits last',
     },
@@ -46,6 +47,7 @@ export const PRICING_WORDS: Record<SiteLocale, PricingWords> = {
       title: '크레딧은 이렇게 써요',
       uses: '크레딧으로 할 수 있는 것',
       year: `나의 ${YEAR_REPORT_TARGET_YEAR} 달력 전체는 ${CREDIT_COSTS.yearReport}크레딧이고, 한 번만 내요.`,
+      yearReport: `나의 ${YEAR_REPORT_TARGET_YEAR} 리포트 전체는 ${CREDIT_COSTS.yearReport}크레딧이고, 한 번만 내요.`,
       free: '무료로 볼 수 있는 것',
       lasting: '크레딧 유효 기간',
     },

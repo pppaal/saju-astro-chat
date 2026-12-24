@@ -74,6 +74,17 @@ describe('a link that works', () => {
   })
 })
 
+describe('a shared report of the year', () => {
+  it.each([
+    ['the calendar', REPORT, /The whole 2027 calendar costs/],
+    ['the new report', { ...REPORT, newYearly: true }, /The whole 2027 report costs/],
+  ])('names what /2027 sells today: %s', async (_what, data, note) => {
+    answers(reading(data))
+    open()
+    expect(await screen.findByText(note)).toBeInTheDocument()
+  })
+})
+
 describe('a link that does not', () => {
   it.each([404, 410, 400])('says that the link is the matter (%i)', async (status) => {
     answers(refused(status))

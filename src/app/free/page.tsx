@@ -15,9 +15,10 @@ import { Section } from '@/components/site/Section'
 import { SitePage } from '@/components/site/SitePage'
 import { StartHere } from '@/components/site/StartHere'
 import { enabledLocale } from '@/i18n/localeSwitch'
+import { twoReportsEnabled } from '@/lib/destiny/twoReports/config'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { recordCounter } from '@/lib/metrics/index'
-import { FREE_RESULT_HREF, FREE_TOOLS, FREE_WORDS } from './words'
+import { FREE_RESULT_HREF, FREE_TOOLS, FREE_WORDS, YEAR_REPORT_TOOL } from './words'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -84,7 +85,11 @@ export default async function FreeFunnelHub() {
       <Section title={w.list} lead={w.listLead}>
         <ReadList
           items={FREE_TOOLS.filter(({ href }) => yearOpen || href !== '/2027').map(
-            ({ href, art, [locale]: { title, text } }) => ({ href, art, title, text })
+            ({ href, art, [locale]: words }) => ({
+              href,
+              art,
+              ...(href === '/2027' && twoReportsEnabled() ? YEAR_REPORT_TOOL[locale] : words),
+            })
           )}
         />
       </Section>

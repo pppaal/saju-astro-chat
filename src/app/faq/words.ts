@@ -5,6 +5,7 @@ import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { BONUS_CREDIT_EXPIRATION_MONTHS, CREDIT_PACKS, formatPrice } from '@/lib/config/pricing'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
+import { twoReportsEnabled } from '@/lib/destiny/twoReports/config'
 
 /** What can be switched off. An answer never tells of something that is not there. */
 export interface FaqSwitches {
@@ -97,13 +98,21 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         },
         ...(yearOpen
           ? [
-              {
-                title: 'What is the 2027 calendar?',
-                answer: [
-                  `Your whole year on one page: the key weeks with their reasons, the marked days month by month, and a file for your Apple, Google or Outlook calendar. It costs ${credits(yearReport)}, once.`,
-                  'The free preview shows your first key weeks in full. [See your free preview](/2027)',
-                ],
-              },
+              twoReportsEnabled()
+                ? {
+                    title: 'What is the 2027 report?',
+                    answer: [
+                      `One thing to do each month of your year, with the days, the words to say and the reason for each. If you’re looking for somebody, it says when and where to look, and draws the face if you know your birth time. If you’re with someone, it’s about the two of you. Under 19, it’s about school and friends. Every date goes into your Apple, Google or Outlook calendar. It costs ${credits(yearReport)}, once.`,
+                      'The free page shows the month to look, and why. [See yours](/2027)',
+                    ],
+                  }
+                : {
+                    title: 'What is the 2027 calendar?',
+                    answer: [
+                      `Your whole year on one page: the key weeks with their reasons, the marked days month by month, and a file for your Apple, Google or Outlook calendar. It costs ${credits(yearReport)}, once.`,
+                      'The free preview shows your first key weeks in full. [See your free preview](/2027)',
+                    ],
+                  },
             ]
           : []),
         {
@@ -345,13 +354,21 @@ const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         },
         ...(yearOpen
           ? [
-              {
-                title: '2027 달력이 무엇인가요?',
-                answer: [
-                  `한 해 전체를 한 페이지로 보여 줘요. 중요한 주와 그 이유, 달마다 표시된 날, 그리고 애플·구글·아웃룩 달력에 넣는 파일이 있어요. ${yearReport}크레딧이고, 한 번만 내요.`,
-                  '무료 미리보기에서는 처음 나오는 중요한 주를 전부 볼 수 있어요. [무료 미리보기 보기](/2027)',
-                ],
-              },
+              twoReportsEnabled()
+                ? {
+                    title: '2027 리포트가 무엇인가요?',
+                    answer: [
+                      `한 해 동안 달마다 할 일 하나를 날짜, 할 말, 이유와 함께 알려 줘요. 만날 사람을 찾고 있으면 언제 어디를 볼지 알려 주고, 태어난 시간을 알면 얼굴도 그려 줘요. 만나는 사람이 있으면 둘의 이야기이고, 19살 미만이면 학교와 친구 이야기예요. 모든 날짜는 애플·구글·아웃룩 달력에 넣을 수 있어요. ${yearReport}크레딧이고, 한 번만 내요.`,
+                      '무료 페이지에서는 눈여겨볼 달과 그 이유를 볼 수 있어요. [내 것 보기](/2027)',
+                    ],
+                  }
+                : {
+                    title: '2027 달력이 무엇인가요?',
+                    answer: [
+                      `한 해 전체를 한 페이지로 보여 줘요. 중요한 주와 그 이유, 달마다 표시된 날, 그리고 애플·구글·아웃룩 달력에 넣는 파일이 있어요. ${yearReport}크레딧이고, 한 번만 내요.`,
+                      '무료 미리보기에서는 처음 나오는 중요한 주를 전부 볼 수 있어요. [무료 미리보기 보기](/2027)',
+                    ],
+                  },
             ]
           : []),
         {

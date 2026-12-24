@@ -18,6 +18,9 @@ import {
   showPage,
 } from '../../helpers/sitePage'
 
+// What /2027 sells while TWO_REPORTS is off, whatever the shell says.
+delete process.env.TWO_REPORTS
+
 vi.mock('next/headers', () => ({ headers: vi.fn(async () => new Headers()) }))
 vi.mock('next/navigation', () => ({ usePathname: vi.fn(() => '/faq') }))
 vi.mock('next-auth/react', () => ({

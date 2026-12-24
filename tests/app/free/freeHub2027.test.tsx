@@ -15,6 +15,9 @@ import { FREE_TOOL_PATHS } from '@/lib/free/freeToolPaths'
 import { recordCounter } from '@/lib/metrics/index'
 import { linksIn, showPage } from '../../helpers/sitePage'
 
+// What /2027 sells while TWO_REPORTS is off, whatever the shell says.
+delete process.env.TWO_REPORTS
+
 const list = () => screen.getByRole('region', { name: 'Where to start' })
 const row = (href: string) => list().querySelector(`a[href="${href}"]`)?.closest('li')
 

@@ -156,3 +156,15 @@ export const FREE_TOOLS: readonly FreeTool[] = [
     },
   },
 ]
+
+/** /2027 while the new yearly report is on sale (TWO_REPORTS). */
+export const YEAR_REPORT_TOOL: Pick<FreeTool, SiteLocale> = {
+  en: {
+    title: 'Who will you meet in 2027?',
+    text: 'Free from your birthday: the month to look, the face if you know your birth time, and why. With someone, or under 19? Yours is about the two of you, or about school.',
+  },
+  ko: {
+    title: '2027년에는 누구를 만날까',
+    text: '생일만 넣으면 무료: 눈여겨볼 달과 그 이유, 태어난 시간을 알면 얼굴까지. 만나는 사람이 있으면 둘의 이야기, 19살 미만이면 학교 이야기예요.',
+  },
+}
