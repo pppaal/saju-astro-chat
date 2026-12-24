@@ -320,18 +320,14 @@ export default function PricingPageClient({
       <SideTitles>{children}</SideTitles>
 
       <CardGrid>
-        <Card as="h2" art="lock" title={pt('guarantee')}>
+        <Card as="h2" art="cups" title={pt('guarantee')}>
           <p>{pt('guaranteeDesc')}</p>
         </Card>
-        <Card
-          as="h2"
-          art="scales"
-          title={isKo ? '사용한 만큼만 결제' : 'Pay only for what you use'}
-        >
+        <Card as="h2" art="scales" title={isKo ? '한 번만 결제해요' : 'You pay once'}>
           <p>
             {isKo
-              ? '구독도, 자동결제도, 깜짝 청구도 없습니다. 리딩이 필요할 때 팩을 구매하면 끝입니다.'
-              : 'No subscription, no auto-renewal, no surprise charges. Buy a pack when you want a reading — that’s it.'}
+              ? '리딩이 필요할 때 팩을 사면 끝이에요. 다음 달에 청구되는 금액은 없어요.'
+              : 'Buy a pack when you want a reading. There’s no bill next month.'}
           </p>
         </Card>
       </CardGrid>
