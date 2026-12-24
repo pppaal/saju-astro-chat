@@ -61,7 +61,7 @@ async function deleteInBatches(
 export interface RetentionSweepResult {
   pageViewsDeleted: number
   calendarCacheDeleted: number
-  /** 이 밤에 달력 표를 통째로 비웠나(emptyCalendarTable) — 압축 전 행을 치우는 첫 밤에만 true. */
+  /** 이 밤에 달력 표를 통째로 비웠나(emptyCalendarTable) — 읽지 못하는 행이 표를 채운 밤에만 true. */
   calendarCacheEmptied: boolean
   natalOrphansDeleted: number
   expiredSharesDeleted: number
@@ -97,7 +97,7 @@ export async function sweepDataRetention(now: Date = new Date()): Promise<Retent
   }
 
   // 2) CalendarBuildCache — 보존창을 넘긴 행과, 이 코드가 읽지 못하는 행(CALENDAR_ROW_PREFIX 로
-  //    시작하지 않는다 = 옛 저장 형식 · 옛 엔진 버전). 압축 전 행이 표를 채우고 있으면 먼저 한 번
+  //    시작하지 않는다 = 옛 저장 형식 · 옛 엔진 버전). 읽지 못하는 행이 표를 채우고 있으면 먼저 통째로
   //    비운다. 비우기가 실패한 밤엔 옛 행을 남긴다 — 지워 버리면 표는 디스크에서 그대로 큰데
   //    다음 밤에 비울 이유(옛 행)가 사라진다.
   const emptying = await emptyCalendarTable()

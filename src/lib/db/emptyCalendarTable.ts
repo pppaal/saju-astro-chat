@@ -1,5 +1,6 @@
 /**
- * 달력 저장소(CalendarBuildCache)를 한 번 통째로 비운다 — 압축 전 배포가 남긴 큰 평문 행 때문에.
+ * 달력 저장소(CalendarBuildCache)를 통째로 비운다 — 지금 코드가 읽지 못하는 행(압축 전의 큰 평문 행,
+ * 옛 엔진 버전의 행)이 표를 채우고 있을 때.
  *
  * 왜 지우기로는 안 되나: 행을 지워도 Postgres 의 표 파일은 작아지지 않는다. 지운 자리 뒤에 새 행이
  * 하나라도 있으면 VACUUM 도 파일을 자르지 못한다. 작은 Postgres 16 에 진짜 행 400개를 넣고 잰 값
@@ -10,7 +11,8 @@
  *
  * 안전장치
  *  - 이 표 하나만. CASCADE 를 쓰지 않아, 누가 이 표를 참조하게 되면 실패하고 끝난다.
- *  - 한 번만. 옛 형식 행이 있어야 돌고, 비우면 그 행이 사라진다. 되풀이해도 해가 없다.
+ *  - 옛 행(CALENDAR_ROW_PREFIX 로 시작하지 않는 행)이 있어야 돌고, 비우면 그 행이 사라진다. 그래서
+ *    저장 형식이나 엔진 버전이 바뀔 때마다 많아야 한 번이고, 되풀이해도 해가 없다.
  *  - 큰 표일 때만, 그리고 그 절반 넘게가 옛 행이거나 빈 자리일 때만. 아니면 dataRetention 이 옛 행을
  *    지우는 것으로 충분하다.
  *  - 비우는 잠금은 2초까지만 기다린다 — 기다리는 동안 이 표를 읽는 방문자도 함께 기다리기 때문이다.
@@ -21,15 +23,15 @@
  */
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
-import { BLOB_FORM } from '@/lib/calendar-engine/blobCodec'
+import { CALENDAR_ROW_PREFIX } from '@/lib/calendar-engine/blobCodec'
 
 /** 이보다 작은 표는 비울 것 없이 옛 행만 지운다. */
 const MIN_TABLE_BYTES = 20 * 1024 * 1024
 
 // pg_column_size 는 큰 값을 풀지 않고 저장된 크기만 읽는다 — 표가 커도 빠르다.
 const SIZE_SQL = `
-  SELECT COUNT(*) FILTER (WHERE "monthKey" NOT LIKE '${BLOB_FORM}:%')::int AS "oldRows",
-         COALESCE(SUM(pg_column_size("data")) FILTER (WHERE "monthKey" LIKE '${BLOB_FORM}:%'), 0)::float8
+  SELECT COUNT(*) FILTER (WHERE "monthKey" NOT LIKE '${CALENDAR_ROW_PREFIX}%')::int AS "oldRows",
+         COALESCE(SUM(pg_column_size("data")) FILTER (WHERE "monthKey" LIKE '${CALENDAR_ROW_PREFIX}%'), 0)::float8
            AS "packedBytes",
          pg_total_relation_size('"CalendarBuildCache"')::float8 AS "tableBytes"
   FROM "CalendarBuildCache"`
@@ -55,7 +57,10 @@ export async function emptyCalendarTable(): Promise<'not needed' | 'emptied' | '
       prisma.$executeRawUnsafe(`SET LOCAL statement_timeout = '4s'`),
       prisma.$executeRawUnsafe(`TRUNCATE TABLE "CalendarBuildCache"`),
     ])
-    logger.warn('[dataRetention] calendar table emptied (rows from before the packing)', size)
+    logger.warn(
+      '[dataRetention] calendar table emptied (rows that the code cannot read any more)',
+      size
+    )
     return 'emptied'
   } catch (err) {
     logger.error('[dataRetention] calendar table not emptied — next night again', {
