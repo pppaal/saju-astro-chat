@@ -83,6 +83,32 @@ one age share many signs, so a table by sign needs three wordings for them.
 A number belongs to one fact, never to the couple. It is printed from 1 in 40 on, and only when it was
 counted (`odds.ts`) or follows from the calendar of sixty days. `odds.real.node.test.ts` counts again.
 
+## The page: one answer, then the rest
+
+The page has to feel short. Open stands what answers a question at once: the headline, what is easy
+and what takes work, what wins each of them over, a normal week, the argument, the next three dates.
+Behind a tap wait when to talk, how to tell that something is wrong, what each one gives, the later
+dates, the picture of the headline and where all this comes from. A new part goes behind a tap unless
+it takes the place of an open one.
+
+## The picture of the argument
+
+It shows what one says and what the other one hears, right under that part, because that is where
+people laugh and send something (`couplePicture/argument.ts`).
+
+- Never a name, a birthday or a digit on it. There is no switch for that.
+- Of the two pairs of sentences the shorter one, so the letters are large. The one who speaks is on
+  top, each half in the colour and with the drawing of that person's birth day.
+- Not for a crush, and not for anybody under 18: `picture.argument` is null there.
+
+## Ticks stay between the two phones
+
+What somebody ticked travels in the part of the link after "#" (`#t=1011`, one digit per line in page
+order, `ticksInAddress.ts`). A browser never sends that part, so our server neither gets nor stores
+it. The page behind the link reads it, takes it out of the address bar, and ignores anything that does
+not fit its lines exactly. The other one ticks first and only then sees both side by side. A link for
+a friend has no ticks in it.
+
 ## Tests
 
 `tests/lib/compatibility/coupleReport`: four whole samples; five hundred random pairs read from the
@@ -91,3 +117,6 @@ and the hard half, the cards and the reason of every date worked out a second ti
 attraction never outside a couple; sixty groups of friends of one age (at most 10 % of the lines say the
 same about two of them); and the days compared with the calendar page. Changed a table? Read the whole
 difference of the samples by eye, in both languages.
+
+`tests/lib/compatibility/couplePicture`: the picture of the argument is laid out with every pair of
+sentences of the tables, in both formats and both languages.
