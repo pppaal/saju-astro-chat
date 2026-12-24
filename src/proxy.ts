@@ -178,6 +178,20 @@ function resolveLocale(request: NextRequest): {
   }
 }
 
+/**
+ * Nobody can read '/blog/100%' or '/shared/%E0', and Next answers them with a plain "Internal Server
+ * Error" as soon as a page takes that part as a name. So they lead to an address below the same page that
+ * no route has, and the usual "not found" screen shows up. Every readable address stays as it is.
+ */
+function readablePath(pathname: string): string {
+  try {
+    decodeURIComponent(pathname)
+    return pathname
+  } catch {
+    return `${pathname.replaceAll('%', '~').replace(/\/+$/, '')}/~/~/~`
+  }
+}
+
 // Next 16 renamed the `middleware` file convention to `proxy` (same runtime).
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -272,9 +286,10 @@ export function proxy(request: NextRequest) {
   }
 
   let response: NextResponse
-  if (koPath !== null) {
+  const servedPath = readablePath(effectivePath)
+  if (servedPath !== pathname) {
     const rewriteUrl = request.nextUrl.clone()
-    rewriteUrl.pathname = koPath
+    rewriteUrl.pathname = servedPath
     response = NextResponse.rewrite(rewriteUrl, { request: { headers: requestHeaders } })
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } })
