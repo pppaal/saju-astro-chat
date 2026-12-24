@@ -94,7 +94,7 @@ export interface ReportTop {
   artNote: Bi | null
   /** The best day of the headline. Null only if no day of the year stands out. */
   date: string | null
-  /** The main button. Null for someone under 19. */
+  /** The main button. Null for someone under 19, and for two people without a day to send. */
   button: Bi | null
   /** Under the button: "A reading, not a promise." */
   promise: Bi

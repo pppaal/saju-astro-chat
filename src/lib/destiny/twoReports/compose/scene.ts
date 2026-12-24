@@ -1,22 +1,20 @@
 /** Screen 2: one evening, played out, and the other days of the year. */
 import type { Scene } from '../types'
-import { COUPLES } from '../text/couple'
-import { SEATS } from '../text/person'
 import { PLACES } from '../text/places'
 import { b, dateWords, fill, join } from '../words'
 import { placeText, type Frame } from './frame'
-import { dayWhys, personWhy, placeWhy, seatOf } from './reasons'
+import { coupleWords, personWords } from './pick'
+import { dayWhys, personWhy, placeWhy } from './reasons'
 
 export function buildScene(x: Frame): Scene | null {
   const { f, main, version } = x
   if (!main || version === 'young' || !f.partner) return null
   const date = main.day.date
-  const seat = seatOf(f)
   const words =
     version === 'with'
-      ? COUPLES[seat]
+      ? coupleWords(f)
       : (() => {
-          const s = SEATS[seat]
+          const s = personWords(f)
           const scene = PLACES[f.partner.place].scene[main.kind]
           return {
             headline: scene.headline,
@@ -34,7 +32,10 @@ export function buildScene(x: Frame): Scene | null {
     day: dateWords.short(d.day.date),
     line: fill(
       d.best
-        ? b('{weekday}, in your best stretch of the year: {line}', '{weekday}, 올해 제일 좋은 시기: {line}')
+        ? b(
+            '{weekday}, in your best stretch of the year: {line}',
+            '{weekday}, 올해 제일 좋은 시기: {line}'
+          )
         : b('{weekday}: {line}', '{weekday}: {line}'),
       { weekday: dateWords.weekday(d.day.date), line: d.row.line }
     ),
@@ -42,7 +43,10 @@ export function buildScene(x: Frame): Scene | null {
 
   const whyOf = dayWhys(f)
   const shown = [main, ...x.days.filter((d) => more.some((m) => m.date === d.day.date))]
-  const dayParts = shown.map((d) => ({ about: dateWords.plain(d.day.date), why: whyOf(d.day, d.best) }))
+  const dayParts = shown.map((d) => ({
+    about: dateWords.plain(d.day.date),
+    why: whyOf(d.day, d.best),
+  }))
   return {
     label: fill(b('Picture {date}', '{date:을} 떠올려 보세요'), { date: dateWords.full(date) }),
     headline: words.headline,

@@ -10,7 +10,12 @@ export function buildSure(x: Frame): SurePart {
   const face = single && !!f.partner?.west
   const old: Bi[] = [
     ...(face
-      ? [b('The face, the build, the manner, the kind of work and the kind of place.', '얼굴, 체격, 성격, 하는 일의 종류, 만나는 곳의 종류.')]
+      ? [
+          b(
+            'The face, the build, the manner, the kind of work and the kind of place.',
+            '얼굴, 체격, 성격, 하는 일의 종류, 만나는 곳의 종류.'
+          ),
+        ]
       : single
         ? [b('The build, the manner and who introduces you.', '체격, 성격, 누가 이어 주는지.')]
         : []),
@@ -22,22 +27,43 @@ export function buildSure(x: Frame): SurePart {
   const own: Bi[] = [
     version === 'young'
       ? b('The words to say and the small everyday examples.', '할 말과 일상 속 작은 예시들.')
-      : b('The scene, the words to say and the small everyday examples.', '장면, 할 말, 일상 속 작은 예시들.'),
-    ...(face ? [b('The one job we name. The old list has several.', '콕 집어 말한 직업 하나. 옛 책에는 여러 개가 있어요.')] : []),
+      : b(
+          'The scene, the words to say and the small everyday examples.',
+          '장면, 할 말, 일상 속 작은 예시들.'
+        ),
+    ...(face
+      ? [
+          b(
+            'The one job we name. The old list has several.',
+            '콕 집어 말한 직업 하나. 옛 책에는 여러 개가 있어요.'
+          ),
+        ]
+      : []),
     b(
       'Giving each month one order, and choosing one day when several are good.',
       '달마다 할 일을 하나로 정한 것, 좋은 날 여럿 가운데 하루를 고른 것.'
     ),
     ...(version === 'young'
       ? []
-      : [b('Counting signs to say whether the year is one for changing jobs.', '일을 옮길 해인지 신호의 수로 정한 것.')]),
+      : [
+          b(
+            'Counting signs to say whether the year is one for changing jobs.',
+            '일을 옮길 해인지 신호의 수로 정한 것.'
+          ),
+        ]),
   ]
   const missing: Bi[] = [
     ...(single && !face
       ? [
           meta.timeUnknown
-            ? b('The face and the work. Both need the time you were born.', '얼굴과 하는 일. 둘 다 태어난 시간이 있어야 해요.')
-            : b('The face and the work. Both need the city you were born in.', '얼굴과 하는 일. 둘 다 태어난 도시가 있어야 해요.'),
+            ? b(
+                'The face and the work. Both need the time you were born.',
+                '얼굴과 하는 일. 둘 다 태어난 시간이 있어야 해요.'
+              )
+            : b(
+                'The face and the work. Both need the city you were born in.',
+                '얼굴과 하는 일. 둘 다 태어난 도시가 있어야 해요.'
+              ),
         ]
       : []),
     ...(f.timeEdge
@@ -63,7 +89,7 @@ export function buildSure(x: Frame): SurePart {
       },
       { title: b('Old rules of saju and astrology', '사주와 점성술의 옛 규칙'), items: old },
       { title: b('Our own step', '우리가 더한 것'), items: own },
-      ...(missing.length ? [{ title: b('Open', '알 수 없는 것'), items: missing }] : []),
+      ...(missing.length ? [{ title: b('Not known', '알 수 없는 것'), items: missing }] : []),
     ],
     last: b(
       'A reading, not a promise. It is not medical, legal or financial advice.',

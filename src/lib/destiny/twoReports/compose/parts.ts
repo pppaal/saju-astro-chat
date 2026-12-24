@@ -3,7 +3,6 @@ import type { PlaceId, ReportPart } from '../types'
 import type { ReportFacts } from '../facts'
 import type { PillarId } from '../facts/partner'
 import { HABITS, VENUS_STYLE } from '../text/habits'
-import { COUPLES } from '../text/couple'
 import {
   BEFORE,
   HEAVY_BODY,
@@ -16,12 +15,13 @@ import {
   WORK_YOUNG,
 } from '../text/parts'
 import { ROLE_MEANS } from '../text/monthRows'
-import { AGE, DISTANCE, FACES, INTRODUCER, SEATS, WORK_OF_PLANET } from '../text/person'
+import { AGE, DISTANCE, FACES, INTRODUCER, WORK_OF_PLANET } from '../text/person'
 import { ANIMAL, b, cap, capBi, dateWords, fill, join, PLANET, why } from '../words'
 import { ADULT_AGE } from '../config'
 import { signIndex, signOf } from '../facts/context'
 import type { Frame } from './frame'
-import { habitWhy, heavyWhy, seatIndex, seatOf, touchyWhy, yearWhy } from './reasons'
+import { coupleWords, personWords, pickOf } from './pick'
+import { beforeWhy, habitWhy, heavyWhy, touchyWhy, yearWhy } from './reasons'
 
 const FAR_PLACES: ReadonlySet<PlaceId> = new Set(['h5', 'h7', 'h9', 'h11', 'h12'])
 const HOBBY_PLACES: ReadonlySet<PlaceId> = new Set(['h5', 'h9', 'h11'])
@@ -35,7 +35,7 @@ function nearFits(distance: PillarId, place: PlaceId): boolean {
 function personPart(f: ReportFacts): ReportPart | null {
   const p = f.partner
   if (!p) return null
-  const s = SEATS[p.seat]
+  const s = personWords(f)
   const facts: ReportPart['facts'] = []
   if (p.west) facts.push({ name: b('Face', '얼굴'), text: FACES[p.west.sign].full })
   // Without a face the build stands on screen 1 already.
@@ -68,7 +68,7 @@ function personPart(f: ReportFacts): ReportPart | null {
 }
 
 function togetherPart(f: ReportFacts): ReportPart {
-  const c = COUPLES[seatOf(f)]
+  const c = coupleWords(f)
   // The first touchy month stands on screen 1; a second one is named here.
   const [first, second] = f.touchy
   return {
@@ -80,9 +80,15 @@ function togetherPart(f: ReportFacts): ReportPart {
       join(b('What helps:', '도움 되는 것:'), c.works),
       ...(second
         ? [
-            fill(b('{range} is touchy again. The same rule helps.', '{range:은} 다시 부딪히기 쉬워요. 방법은 같아요.'), {
-              range: dateWords.range(second),
-            }),
+            fill(
+              b(
+                '{range} is touchy again. The same rule helps.',
+                '{range:은} 다시 부딪히기 쉬워요. 방법은 같아요.'
+              ),
+              {
+                range: dateWords.range(second),
+              }
+            ),
           ]
         : []),
     ],
@@ -96,7 +102,7 @@ function togetherPart(f: ReportFacts): ReportPart {
 function workPart({ f, v: { path } }: Frame): ReportPart {
   const { minor } = f.context
   const { shape, hold } = f.work
-  const text = minor ? WORK_YOUNG[shape.verdict] : WORK_TEXT[shape.verdict][seatIndex(f) % 3]
+  const text = minor ? WORK_YOUNG[shape.verdict] : WORK_TEXT[shape.verdict][pickOf(f, 'work', 3)]
   const today = f.context.today
   const v = {
     year: b(String(f.year.year), String(f.year.year)),
@@ -109,8 +115,12 @@ function workPart({ f, v: { path } }: Frame): ReportPart {
   const waits = hold.filter((h) => h.to >= today)
   const facts: ReportPart['facts'] = []
   if (best.length && !minor)
-    facts.push({ name: b('Best weeks to apply or ask', '지원하거나 부탁하기 좋은 때'), text: rangeList(best) })
-  if (waits.length && !minor) facts.push({ name: b('Better not', '피할 때'), text: rangeList(waits) })
+    facts.push({
+      name: b('Best weeks to apply or ask', '지원하거나 부탁하기 좋은 때'),
+      text: rangeList(best),
+    })
+  if (waits.length && !minor)
+    facts.push({ name: b('Better not', '피할 때'), text: rangeList(waits) })
   return {
     id: 'work',
     label: minor ? b('School', '학교') : b('Work', '일'),
@@ -210,9 +220,15 @@ function hardPart(f: ReportFacts): ReportPart | null {
       ...(heavy.startsBefore || heavy.runsPast
         ? [
             heavy.startsBefore && heavy.runsPast
-              ? b('It started last year and runs into the next one.', '작년에 시작해서 내년까지 이어져요.')
+              ? b(
+                  'It started last year and runs into the next one.',
+                  '작년에 시작해서 내년까지 이어져요.'
+                )
               : heavy.startsBefore
-                ? b('It started last year. This is the end of it.', '작년에 시작된 일이고, 올해 끝나요.')
+                ? b(
+                    'It started last year. This is the end of it.',
+                    '작년에 시작된 일이고, 올해 끝나요.'
+                  )
                 : b('It runs into the next year.', '내년까지 이어져요.'),
           ]
         : []),
@@ -252,20 +268,7 @@ function beforePart(f: ReportFacts, version: 'single' | 'with'): ReportPart | nu
     facts: [],
     say: t.say,
     question: null,
-    why: why(
-      fill(
-        b(
-          'Mercury seems to walk backward in those weeks, and that is when old matters come back. It crosses the part of your chart for {means}.',
-          '이때 수성이 거꾸로 가는 것처럼 보여요. 지난 일이 돌아오는 때로 읽어요. 내 차트에서는 {means} 자리를 지나가요.'
-        ),
-        { means: t.means }
-      ),
-      first.who === 'venus'
-        ? b('Mercury retrograde over natal Venus.', '수성 역행, 내 금성 위를 지나감.')
-        : fill(b('Mercury retrograde through house {house} (whole signs).', '수성 역행, {house}하우스를 지나감(홀사인).'), {
-            house: b(String(first.who), String(first.who)),
-          })
-    ),
+    why: beforeWhy(f, first.who, t.means),
   }
 }
 

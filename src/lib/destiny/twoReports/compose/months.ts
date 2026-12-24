@@ -20,10 +20,13 @@ import {
   type GoRow,
   type OrderRow,
 } from '../text/monthRows'
+import { ASK_ROWS_MORE, DO_ROWS_MORE } from '../text/monthRowsMore'
 import { YOUNG_ASK, YOUNG_DO, YOUNG_SLOW, YOUNG_WAIT, YOUNG_WAIT_AGAIN } from '../text/young'
+import { YOUNG_ASK_MORE, YOUNG_DO_MORE } from '../text/youngMore'
 import { b, dateWords, fill, join, monthShort } from '../words'
 import { placeText, type Frame } from './frame'
-import { askWhy, doWhy, lessWhy, seatIndex, slowWhy, waitWhy, windowWhy } from './reasons'
+import { pickOf } from './pick'
+import { askWhy, doWhy, lessWhy, slowWhy, waitWhy, windowWhy } from './reasons'
 
 /** More dated rows than this, and nobody keeps any of them. */
 export const MAX_DATED = 7
@@ -43,7 +46,10 @@ const TAG: Readonly<Record<'go' | 'together' | 'ask' | 'wait' | 'slow', Tag>> = 
 
 /** Names on the year grid: short, so the orders are not printed twice. */
 const MARK: Readonly<
-  Record<'go' | 'together' | 'ask' | 'wait' | 'waitYoung' | 'less', { title: Bi; tone: CircledDay['tone'] }>
+  Record<
+    'go' | 'together' | 'ask' | 'wait' | 'waitYoung' | 'less',
+    { title: Bi; tone: CircledDay['tone'] }
+  >
 > = {
   go: { title: b('Meet someone new', '새로운 사람 만나기'), tone: 'meet' },
   together: { title: b('Just the two of you', '둘만의 날'), tone: 'meet' },
@@ -77,6 +83,9 @@ function dealer(start: number) {
   }
 }
 
+const askTable = (young: boolean, more: boolean) =>
+  young ? (more ? YOUNG_ASK_MORE : YOUNG_ASK) : more ? ASK_ROWS_MORE : ASK_ROWS
+
 const withRange = (order: Bi, s: { from: string; to: string }): Bi =>
   fill(b(`${order.en.replace(/\.$/, '')}, {range}.`, `{range}, ${order.ko}.`), {
     range: dateWords.range(s),
@@ -91,8 +100,8 @@ export function buildMonths(x: Frame): MonthPart {
   const { f, v, version } = x
   const young = version === 'young'
   const dated = datedSteps(v.path)
-  const deal = dealer(seatIndex(f))
-  let letterTurn = seatIndex(f)
+  const deal = dealer(pickOf(f, 'rows', 12))
+  let letterTurn = pickOf(f, 'letters', 4)
   const topics = new Set<string>()
   let lessTurn = 0
   const circled: CircledDay[] = []
@@ -102,7 +111,14 @@ export function buildMonths(x: Frame): MonthPart {
     days: Pick<CircledDay, 'date' | 'to'>,
     order: Bi,
     say: Bi | null
-  ) => circled.push({ ...days, month: s.month, tone: mark.tone, title: mark.title, note: join(order, say) })
+  ) =>
+    circled.push({
+      ...days,
+      month: s.month,
+      tone: mark.tone,
+      title: mark.title,
+      note: join(order, say),
+    })
 
   const rowOf = (s: PathStep): MonthRow => {
     const base = {
@@ -136,25 +152,37 @@ export function buildMonths(x: Frame): MonthPart {
         date,
         say,
         detail,
-        why: windowWhy(f, f.windows[s.window]),
+        why: windowWhy(f, f.windows[s.window], together),
       }
     }
 
     if (s.rule === 'ask') {
-      const t = text((young ? YOUNG_ASK : ASK_ROWS)[s.ask.role])
+      const t = text(askTable(young, pickOf(f, `ask${s.month}`, 2) === 1)[s.ask.role])
       const order = dated.has(s) ? withRange(t.order, s) : b(`${t.order.en}.`, `${t.order.ko}.`)
       circle(s, MARK.ask, { date: s.from, to: s.to }, order, t.say)
       return { ...base, ...t, tag: TAG.ask, order, why: askWhy(f, s, letterTurn++) }
     }
 
     if (s.rule === 'wait') {
-      const table = young ? (s.again ? YOUNG_WAIT_AGAIN : YOUNG_WAIT) : s.again ? WAIT_AGAIN : WAIT_ROWS
+      const table = young
+        ? s.again
+          ? YOUNG_WAIT_AGAIN
+          : YOUNG_WAIT
+        : s.again
+          ? WAIT_AGAIN
+          : WAIT_ROWS
       const t = text(deal(table), {
         to: dateWords.plain(s.hold.to),
         after: dateWords.plain(addDays(s.hold.to, 1)),
       })
       if (!s.again)
-        circle(s, young ? MARK.waitYoung : MARK.wait, { date: s.hold.from, to: s.hold.to }, t.order, t.say)
+        circle(
+          s,
+          young ? MARK.waitYoung : MARK.wait,
+          { date: s.hold.from, to: s.hold.to },
+          t.order,
+          t.say
+        )
       return { ...base, ...t, tag: TAG.wait, why: waitWhy(f, s) }
     }
 
@@ -190,8 +218,10 @@ export function buildMonths(x: Frame): MonthPart {
     }
 
     const row = young
-      ? deal(YOUNG_DO[s.segment.role])
-      : DO_ROWS[s.segment.role][GROUP_OF[s.segment.topic]]
+      ? deal((pickOf(f, `do${s.segment.role}`, 2) ? YOUNG_DO_MORE : YOUNG_DO)[s.segment.role])
+      : (pickOf(f, `do${s.month}`, 2) ? DO_ROWS_MORE : DO_ROWS)[s.segment.role][
+          GROUP_OF[s.segment.topic]
+        ]
     return { ...base, ...text(row), tag: null, why: doWhy(f, s, letterTurn++, topics) }
   }
 
@@ -218,4 +248,3 @@ export function buildMonths(x: Frame): MonthPart {
     },
   }
 }
-

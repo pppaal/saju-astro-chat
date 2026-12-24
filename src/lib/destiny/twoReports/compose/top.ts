@@ -9,6 +9,7 @@ import { PLACES } from '../text/places'
 import { YOUNG_TOP } from '../text/young'
 import { b, dateWords, fill, join, monthWord, ROLE_NAME, STEM, why } from '../words'
 import { LABELS, type Frame } from './frame'
+import { pickOf } from './pick'
 import { seatOf, touchyWhy, yearWhy } from './reasons'
 
 /** "on August 3" / "in August", for the paid and the free part. */
@@ -38,12 +39,18 @@ function artOf(x: Frame): { art: TopArt; artNote: Bi | null } {
   const p = x.f.partner
   if (x.version === 'young' || !p)
     return {
-      art: { kind: 'desk', alt: b('Ink drawing: a letter and a pen on a desk.', '먹 그림: 책상 위의 편지와 펜.') },
+      art: {
+        kind: 'desk',
+        alt: b('Ink drawing: a letter and a pen on a desk.', '먹 그림: 책상 위의 편지와 펜.'),
+      },
       artNote: null,
     }
   if (x.version === 'with')
     return {
-      art: { kind: 'cups', alt: b('Ink drawing: two cups side by side.', '먹 그림: 나란히 놓인 컵 두 개.') },
+      art: {
+        kind: 'cups',
+        alt: b('Ink drawing: two cups side by side.', '먹 그림: 나란히 놓인 컵 두 개.'),
+      },
       artNote: null,
     }
   if (p.west)
@@ -66,8 +73,14 @@ function artOf(x: Frame): { art: TopArt; artNote: Bi | null } {
       alt: b('Ink drawing: a small thing from the scene.', '먹 그림: 장면에 나오는 작은 물건.'),
     },
     artNote: meta.timeUnknown
-      ? b('Add your birth time and we can draw the face.', '태어난 시간을 넣으면 얼굴도 그려 드려요.')
-      : b('Add the city you were born in and we can draw the face.', '태어난 도시를 넣으면 얼굴도 그려 드려요.'),
+      ? b(
+          'Add your birth time and we can draw the face.',
+          '태어난 시간을 넣으면 얼굴도 그려 드려요.'
+        )
+      : b(
+          'Add the city you were born in and we can draw the face.',
+          '태어난 도시를 넣으면 얼굴도 그려 드려요.'
+        ),
   }
 }
 
@@ -88,7 +101,9 @@ function singleText(x: Frame, reach: Reach): TopText {
   const at = b(`Most likely ${place.at.en}.`, `${place.at.ko} 만나기 쉬워요.`)
   const headline = main
     ? face
-      ? fill(b('Look for this face {on}.', '{on}, 이 얼굴을 찾아보세요.'), { on: onDay(main.day.date, reach) })
+      ? fill(b('Look for this face {on}.', '{on}, 이 얼굴을 찾아보세요.'), {
+          on: onDay(main.day.date, reach),
+        })
       : fill(place.top ?? b('Say yes to one coffee {on}.', '{on}, 커피 한 번은 받아 보세요.'), {
           on: onDay(main.day.date, reach),
         })
@@ -98,6 +113,17 @@ function singleText(x: Frame, reach: Reach): TopText {
   return { label: yearLabel(x), headline, sentence: join(looks, at), why: yearWhy(f), ...artOf(x) }
 }
 
+const TOUCHY_TIME: readonly [Bi, Bi] = [
+  b(
+    '{when} is the touchy time. Take turns choosing, and talk in the daytime.',
+    '{when:은} 부딪히기 쉬운 때예요. 번갈아 고르고, 얘기는 낮에 하세요.'
+  ),
+  b(
+    '{when} is when a small thing turns into an argument. Never talk about money on an empty stomach.',
+    '{when:은} 작은 일로 다투기 쉬운 때예요. 배고플 때 돈 얘기는 꺼내지 마세요.'
+  ),
+]
+
 function withText(x: Frame, reach: Reach): TopText {
   const { f, main } = x
   const touchy = f.touchy[0]
@@ -106,7 +132,10 @@ function withText(x: Frame, reach: Reach): TopText {
         when:
           reach === 'day'
             ? b(`for ${dateWords.plain(main.day.date).en}`, dateWords.plain(main.day.date).ko)
-            : b(`for ${monthWord(monthOf(main.day.date)).en}`, monthWord(monthOf(main.day.date)).ko),
+            : b(
+                `for ${monthWord(monthOf(main.day.date)).en}`,
+                monthWord(monthOf(main.day.date)).ko
+              ),
       })
     : b('Take turns choosing this year.', '올해는 번갈아 고르세요.')
   const when = touchy
@@ -115,19 +144,15 @@ function withText(x: Frame, reach: Reach): TopText {
       : monthWord(mostOf(f.year.year, touchy))
     : null
   const sentence = when
-    ? fill(
-        b(
-          '{when} is the touchy time. Take turns choosing, and talk in the daytime.',
-          '{when:은} 부딪히기 쉬운 때예요. 번갈아 고르고, 얘기는 낮에 하세요.'
-        ),
-        { when }
-      )
+    ? fill(TOUCHY_TIME[pickOf(f, 'withSentence', 2)], { when })
     : b('No month of this year presses on the two of you.', '올해는 둘 사이를 누르는 달이 없어요.')
   return {
     label: yearLabel(x),
     headline,
     sentence,
-    why: touchy ? (reach === 'day' ? touchyWhy(f, touchy) : freeTouchyWhy(f, touchy)) : yearWhy(f, true),
+    why: touchy
+      ? touchyWhy(f, touchy, reach === 'day' ? null : mostOf(f.year.year, touchy))
+      : yearWhy(f, true),
     ...artOf(x),
   }
 }
@@ -140,23 +165,11 @@ export function mostOf(year: number, s: { from: string; to: string }): number {
   return best
 }
 
-/** The free part names the month only, so its reason must not name the day either. */
-function freeTouchyWhy(f: ReportFacts, touchy: { from: string; to: string; branch: string }): Why {
-  const { plain, exact } = touchyWhy(f, touchy)
-  const day = dateWords.plain(touchy.from)
-  const month = monthWord(mostOf(f.year.year, touchy))
-  return why(
-    b(
-      plain.en.replace(`${day.en} starts`, `${month.en} is mostly`),
-      plain.ko.replace(`${day.ko}부터`, `${month.ko}은 거의`)
-    ),
-    exact
-  )
-}
-
 function youngText(x: Frame, reach: Reach): TopText {
   const { f, v } = x
-  const step = v.path.find((s) => s.rule === 'ask' && s.to >= f.context.today) ?? v.path.find((s) => s.rule === 'ask')
+  const step =
+    v.path.find((s) => s.rule === 'ask' && s.to >= f.context.today) ??
+    v.path.find((s) => s.rule === 'ask')
   if (!step || step.rule !== 'ask')
     return {
       label: yearLabel(x),
@@ -168,25 +181,33 @@ function youngText(x: Frame, reach: Reach): TopText {
   const headline =
     reach === 'day'
       ? fill(YOUNG_TOP.headline, { range: dateWords.range(step.ask) })
-      : fill(YOUNG_TOP.headlineFree, { on: b(`in ${monthWord(step.month).en}`, monthWord(step.month).ko) })
+      : fill(YOUNG_TOP.headlineFree, {
+          on: b(`in ${monthWord(step.month).en}`, monthWord(step.month).ko),
+        })
   return {
     label: yearLabel(x),
     headline,
-    sentence: YOUNG_TOP.sentence,
+    sentence: pickOf(f, 'youngTop', 2) ? YOUNG_TOP.sentenceMore : YOUNG_TOP.sentence,
     why: why(
       fill(step.ask.sky?.startsWith('venus') ? YOUNG_TOP.whyVenus : YOUNG_TOP.why, {
         stem: b(`a ${STEM[f.context.natal.dayStem].en}`, STEM[f.context.natal.dayStem].ko),
         month: monthWord(step.month),
         means: ROLE_MEANS[step.ask.role],
       }),
-      fill(b('Upper letter of the month: {role}.', '월간: {role}.'), { role: ROLE_NAME[step.ask.role] })
+      fill(b('Upper letter of the month: {role}.', '월간: {role}.'), {
+        role: ROLE_NAME[step.ask.role],
+      })
     ),
     ...artOf(x),
   }
 }
 
 const textOf = (x: Frame, reach: Reach): TopText =>
-  x.version === 'young' ? youngText(x, reach) : x.version === 'with' ? withText(x, reach) : singleText(x, reach)
+  x.version === 'young'
+    ? youngText(x, reach)
+    : x.version === 'with'
+      ? withText(x, reach)
+      : singleText(x, reach)
 
 export function buildTop(x: Frame): ReportTop {
   const text = textOf(x, 'day')
@@ -196,7 +217,7 @@ export function buildTop(x: Frame): ReportTop {
     button:
       x.version === 'single'
         ? b('Ask a friend: who is this?', '친구에게 물어보기: 이 사람 누구야?')
-        : x.version === 'with'
+        : x.version === 'with' && x.main
           ? b('Send the date to the two of you', '둘이 볼 날짜 보내기')
           : null,
     promise: LABELS.promise,
@@ -204,13 +225,19 @@ export function buildTop(x: Frame): ReportTop {
       x.version === 'single'
         ? {
             to: 'with',
-            line: b('With someone? There is a version for the two of you.', '만나는 사람이 있나요? 둘을 위한 글도 있어요.'),
+            line: b(
+              'With someone? There is a version for the two of you.',
+              '만나는 사람이 있나요? 둘을 위한 글도 있어요.'
+            ),
             button: b('Show that one', '그 글 보기'),
           }
         : x.version === 'with'
           ? {
               to: 'single',
-              line: b('Single at the moment? There is a version about the person to meet.', '지금 혼자인가요? 만날 사람에 대한 글도 있어요.'),
+              line: b(
+                'Single at the moment? There is a version about the person to meet.',
+                '지금 혼자인가요? 만날 사람에 대한 글도 있어요.'
+              ),
               button: b('Show me that one', '그 글로 바꾸기'),
             }
           : null,
@@ -223,25 +250,37 @@ export function buildFree(x: Frame): YearFree {
 
 /** No birthday, no name, no exact date: only the drawing and one line. */
 export function buildShare(x: Frame): SharePicture | null {
-  if (x.version === 'young') return null
+  // Without a day there is nothing to send to a partner.
+  if (x.version === 'young' || (x.version === 'with' && !x.main)) return null
   const { art } = artOf(x)
   const y = x.f.year.year
   if (x.version === 'with')
     return {
       art,
-      line: b(`Our ${y} starts with one night out. When are you free?`, `우리 ${y}년은 저녁 한 번부터래. 언제 시간 돼?`),
-      message: b('My report picked a night for the two of us.', '리포트가 우리 둘 날짜를 골라 줬어.'),
+      line: b(
+        `One night of ${y} is already ours. When are you free?`,
+        `${y}년의 하룻저녁은 벌써 우리 거래. 언제 시간 돼?`
+      ),
+      message: b(
+        'My report picked a night for the two of us.',
+        '리포트가 우리 둘 날짜를 골라 줬어.'
+      ),
     }
   if (art.kind === 'face')
     return {
       art,
-      line: b(`My ${y} chart drew this person. Who do I know?`, `${y}년 내 차트가 그린 사람이에요. 아는 사람 있어요?`),
+      line: b(
+        `My ${y} chart drew this person. Who do I know?`,
+        `${y}년 내 차트가 그린 사람이에요. 아는 사람 있어요?`
+      ),
       message: b('Do we know anyone who looks like this?', '이렇게 생긴 사람, 우리 주변에 있어?'),
     }
   return {
     art,
-    line: b(`My ${y} chart says you may know the person. Who is it?`, `${y}년 내 차트를 보니 네가 아는 사람일 수도 있대. 누굴까?`),
+    line: b(
+      `My ${y} chart says you may know the person. Who is it?`,
+      `${y}년 내 차트를 보니 네가 아는 사람일 수도 있대. 누굴까?`
+    ),
     message: b('Do we know anyone I should meet?', '내가 만나 볼 만한 사람 있어?'),
   }
 }
-
