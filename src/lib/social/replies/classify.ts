@@ -14,6 +14,7 @@
 
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import { isSelfHarm } from '@/lib/safety/crisis'
+import { promiseHits } from '../promiseRules'
 import { HANGUL_RE, URL_OR_DOMAIN_RE } from '../publicTextRules'
 
 export type ReplyPlatform = 'threads' | 'instagram'
@@ -410,7 +411,8 @@ export function validateReplyText(
   if (DATE_LIKE_RES.some((re) => re.test(text))) return { ok: false, problem: 'date_like' }
   if (READING_RES.some((re) => re.test(text))) return { ok: false, problem: 'reading' }
   if (BIRTH_DATA_RE.test(text)) return { ok: false, problem: 'birth_data' }
-  if (BANNED_RES.some((re) => re.test(text))) return { ok: false, problem: 'banned' }
+  if (BANNED_RES.some((re) => re.test(text)) || promiseHits([text]).length > 0)
+    return { ok: false, problem: 'banned' }
   if (INSULT_RE.test(text)) return { ok: false, problem: 'insult' }
   if (PROMPT_ECHO_RE.test(text)) return { ok: false, problem: 'prompt_echo' }
   return { ok: true, text }

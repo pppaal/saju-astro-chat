@@ -3,6 +3,7 @@
  */
 
 import { drawnForms } from './drawnText'
+import { promiseHits } from './promiseRules'
 
 /**
  * 한글(자모·호환 자모·확장 자모·음절). 소셜 공개 문구는 미국 독자용 영어 전용이라 한글이
@@ -96,12 +97,19 @@ export interface DrawnCheckOpts {
 /**
  * 금지 패턴 이름 목록(중복 제거). 쓴 그대로 + 이미지에 그려지는 꼴(drawnText.drawnForms — 태그·첫머리
  * 대시·숨은 글자를 뺀 글)을 함께 본다: "- Like this if you're a Dragon" 은 그려지면 미끼 문장이다.
+ * 우리 서비스에 대한 약속(값·할인·공짜·환불·재촉 … promiseRules)도 여기서 본다. promises: false 는
+ * 금지 목록만 — 방향 메모가 "할인 얘기는 빼 줘"라고 쓸 수 있게(direction.ts).
  */
-export function bannedHits(text: string, opts: DrawnCheckOpts = {}): string[] {
+export function bannedHits(
+  text: string,
+  opts: { promises?: boolean } & DrawnCheckOpts = {}
+): string[] {
   const hits = new Set<string>()
-  for (const form of [text, ...drawnForms(text, opts.field === true)]) {
+  const forms = [text, ...drawnForms(text, opts.field === true)]
+  for (const form of forms) {
     for (const b of BANNED) if (!hits.has(b.name) && b.re.test(form)) hits.add(b.name)
   }
+  if (opts.promises !== false) for (const name of promiseHits(forms)) hits.add(name)
   return [...hits]
 }
 
@@ -113,8 +121,8 @@ export function bannedHits(text: string, opts: DrawnCheckOpts = {}): string[] {
  * 착한 글을 조용히 막아 슬롯을 굶기고, 말을 바꾼 나쁜 글은 LLM 이 잡는다. 패턴을 넓힐 때는 그 말과
  * 비슷한 착한 문장(음식·물건·할 일이 주어인 말, 부정, 여러 띠에게 주는 운세 말)을 골든 GOOD 에 먼저
  * 넣는다 (골든: tests/lib/social/copySafety.golden.test.ts).
- * 생성 초안 검증(draftJudge)·자동 발행 선택(schedule)·비주얼 문구(visuals)에만 건다 — 이번 주
- * 방향·오너 초안 메모는 "건강 얘기는 빼 줘" 같은 지시를 써야 하므로 bannedHits 와 따로 둔다.
+ * 생성 초안 검증(draftJudge)·자동 발행 선택(schedule)·비주얼 문구(visuals)에 건다. 이번 주 방향·오너
+ * 초안 메모는 "건강 얘기는 빼 줘" 같은 지시를 써야 하므로 시키는 문장에만 건다(direction.ts).
  */
 const ANIMAL_WORD =
   '(?:rats?|ox|oxen|oxes|tigers?|rabbits?|dragons?|snakes?|horses?|goats?|sheep|monkeys?|roosters?|dogs?|pigs?)'

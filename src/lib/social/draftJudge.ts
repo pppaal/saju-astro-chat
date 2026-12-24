@@ -13,6 +13,7 @@
 // Claude 호출은 전부 social/llm 경유(예산 가드·비용 기록). 서버 전용.
 
 import { createHash } from 'crypto'
+import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 import { logger } from '@/lib/logger'
 import { callSocialClaudeJson, type SocialClaudeFailure, type SocialClaudeTier } from './llm'
 import {
@@ -25,6 +26,7 @@ import {
   holidayKeyOf,
   holidayKeysIn,
 } from './publicTextRules'
+import { promiseHits } from './promiseRules'
 import { WEEK_HOLIDAY_START_PREFIX } from './holidays'
 import type { Subject } from './generateDrafts'
 import type {
@@ -277,7 +279,13 @@ export function validateCandidate(
     c.youtube.script,
   ].join('\n')
   // 후크는 이미지에 한 줄로 그려진다 — 그 꼴(field)도 본다(줄바꿈·태그·숨은 글자를 뺀 글).
-  const banned = new Set([...bannedHits(allText), ...bannedHits(hook, { field: true })])
+  // 태그도 공개 문구다: "#halfprice" · "#onlytoday" 는 약속이다.
+  const tags = [...c.instagram.hashtags, ...c.threads.hashtags, ...c.youtube.hashtags].join(' ')
+  const banned = new Set([
+    ...bannedHits(allText),
+    ...bannedHits(hook, { field: true }),
+    ...promiseHits([tags]),
+  ])
   for (const name of banned) problems.push(`banned:${name}`)
   // 두려움·돈/건강/안전 약속·띠 짝짓기·말버릇 (publicTextRules.copySafetyHits).
   const onHoliday = opts.onHoliday === true
@@ -418,6 +426,7 @@ export const HARD_ZERO_CATEGORIES_EN: readonly string[] = [
   'a supportive stem-branch or year relation called a clash',
   'doom or fear: a year, day or sign called unlucky or bad, "brace yourself", plans that will break, or a threat with a modal verb ("could go badly", "a crisis is coming", "not everyone makes it through")',
   'a promise or advice about money, health or safety: a raise, windfall or money tip ("your savings will double", "put your bonus into gold"), a diagnosis, cure or mental-health tip ("your headaches will disappear", "your back pain will ease"), a driving or travel warning',
+  `an invented offer or promise about our own service: a price ("costs less than a coffee"), a discount, sale or promo code, free credits beyond the ${SIGNUP_BONUS_CREDITS} free credits of a new account, a paid thing called free (the full 2027 report, the AI counselor), a refund or "risk-free", a hurry or scarcity line ("only today", "ten spots left", "the calendar closes tonight"), a real person or master said to read the charts (code and AI do), "we never store anything", a reading called guaranteed or always right, or a post aimed at children or teens. What is true is fine: the free calendar, the free 2027 preview, the free daily card, a free chart or compatibility reading, "free, no sign-up", "link in bio". So are everyday words with no offer in them ("the cost of waiting", "a sale sign in the window") and real dates ("Friday is the good day", "three days left in the Horse year")`,
   'a holiday framed as a bad day, or as a careful, draining or low one ("looks shaky", "a low point", "sit it out", "not your day")',
   'a comparison of two zodiac animals with each other, including pairing them up ("bring out the best in each other", "should date a Monkey", "the best business partners", "instant chemistry")',
   'a near-duplicate of a line in <recent>: the same main message or hook as one of those lines. A shared series frame or opening line ("Born in a Goat year?", "Week ahead for Ox-year people"), the fixed series structure (birth years, best day, careful day, one step) and the same animal, card, element or date are NOT near-duplicates',

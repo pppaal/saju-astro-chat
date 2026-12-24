@@ -296,7 +296,9 @@ export function checkOutreachDm(
   if (DM_CLAIM_RE.test(text)) return { ok: false, problem: 'claim' }
   if (DM_BIRTH_ASK_RE.test(text)) return { ok: false, problem: 'birth_ask' }
   if (OFF_PLATFORM_CONTACT_RE.test(text)) return { ok: false, problem: 'off_platform' }
-  if (bannedHits(text).length > 0) return { ok: false, problem: 'banned' }
+  // 무료 크레딧은 이 DM 의 제안 자체다(수는 위에서 확인했다) — 다른 약속은 그대로 막는다
+  if (bannedHits(text).some((name) => name !== 'free_offer'))
+    return { ok: false, problem: 'banned' }
   return { ok: true, text }
 }
 
