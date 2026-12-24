@@ -911,6 +911,9 @@ export default function FortuneCalendar({
     sharingIso: sharingKey,
   }
 
+  // 나는 누구고 이 달의 좋은 날은 무엇이 같은가 — 예시 달은 남의 생일이라 예시 말을 그대로 쓴다.
+  const key = model.sample ? undefined : month.key
+
   return (
     <div className={styles.root} ref={rootRef} style={markInk}>
       <IconSprite />
@@ -945,7 +948,24 @@ export default function FortuneCalendar({
               </p>
             )
           )}
-          <p className={styles.lede}>{ui(model.timeUnknown ? 'ledeNoTime' : 'lede', L)}</p>
+          <p className={styles.lede}>
+            {key?.who ? (
+              <>
+                {key.who.text}
+                {key.who.ask && (
+                  <>
+                    {' '}
+                    <EditBirthLink className={styles.addtime} onOpen={readProps.onAddTime}>
+                      {key.who.ask}
+                    </EditBirthLink>{' '}
+                    {key.who.rest}
+                  </>
+                )}
+              </>
+            ) : (
+              ui(model.timeUnknown ? 'ledeNoTime' : 'lede', L)
+            )}
+          </p>
         </div>
 
         <div className={styles.main}>
@@ -995,6 +1015,7 @@ export default function FortuneCalendar({
               onNextIntent={() => prefetch(addMonths(ym, 1))}
               onToday={() => goMonth(todayYm, todayIso)}
               onOpen={openDay}
+              under={key?.under}
             />
 
             {/* 달 줄(내 달력만) — 이달 공유하기 · 남은 좋은 날을 내 캘린더에(성장 계획 #5). 예시 달은 없다. */}

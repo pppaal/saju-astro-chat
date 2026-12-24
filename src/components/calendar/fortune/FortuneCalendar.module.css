@@ -483,9 +483,17 @@
   content: none;
 }
 
+/* Room for two lines in every month, so the page under it stays where it is. */
 .mnote {
+  min-height: 2.7em;
   margin: 5px 7px 0;
   color: var(--site-ink-3);
+  line-height: 1.35;
+}
+
+/* Words that stay on one line together. */
+.whole {
+  white-space: nowrap;
 }
 
 /* ---------- Under the month ---------- */
@@ -1153,6 +1161,7 @@
   }
 
   .mnote {
+    min-height: 0;
     margin-top: 10px;
   }
 }

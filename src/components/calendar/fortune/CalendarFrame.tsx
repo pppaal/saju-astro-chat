@@ -90,7 +90,11 @@ export default function CalendarFrame({
                 : [chart.date, chart.time].filter(Boolean).join(' · ')
               : NBSP}
           </p>
-          <p className={styles.lede}>{ui(timeUnknown ? 'ledeNoTime' : 'lede', L)}</p>
+          {/* 진짜 첫 줄은 사람마다 다르다('… born on a Fire day …') — 길이가 거의 같은 이 문장이 자리만
+              잡고, 글자는 보이지 않는다(문장이 바뀌어 보이지 않게). */}
+          <p className={styles.lede} aria-hidden="true">
+            <span className={frame.ghost}>{ui(timeUnknown ? 'ledeNoTime' : 'lede', L)}</span>
+          </p>
         </div>
 
         <div className={styles.main}>
@@ -175,7 +179,9 @@ export default function CalendarFrame({
                   </span>
                 ))}
               </div>
-              <p className={styles.mnote}>{ui('tapWhy', L)}</p>
+              <p className={styles.mnote} aria-hidden="true">
+                <span className={frame.ghost}>{ui('tapWhy', L)}</span>
+              </p>
             </section>
           </div>
         </div>

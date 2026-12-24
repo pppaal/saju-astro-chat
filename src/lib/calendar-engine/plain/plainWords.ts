@@ -182,6 +182,8 @@ const UI = {
   keyAria: { en: 'Key', ko: '표시 설명' },
   keyNone: { en: 'No mark: in-between', ko: '표시 없음: 중간' },
   tapWhy: { en: 'Tap a day to see why.', ko: '날짜를 누르면 이유가 보여요.' },
+  // 달 아래 줄의 둘째 문장 — 'All 6 good days are Earth or Metal days.' 뒤(dayActs.monthKey).
+  tapOne: { en: 'Tap one to see why.', ko: '눌러서 이유를 보세요.' },
   canSwing: { en: 'The day can swing.', ko: '하루가 오르내릴 수 있어요.' },
   everyReason: { en: 'Every reason', ko: '모든 이유' },
   moreAbout: { en: 'More about this day', ko: '이 날 더 보기' },

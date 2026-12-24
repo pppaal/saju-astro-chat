@@ -37,6 +37,17 @@
   min-height: 358px;
 }
 
+/* Words that only hold the place: bars where their lines are. */
+.ghost {
+  color: transparent;
+  background: linear-gradient(var(--site-paper-deep), var(--site-paper-deep)) 0 50% / 100% 0.7em
+    no-repeat;
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  user-select: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .bar::before {
     animation: frame-breathe 1.6s ease-in-out infinite;

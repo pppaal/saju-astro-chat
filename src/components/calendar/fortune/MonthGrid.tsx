@@ -37,6 +37,8 @@ export interface MonthGridProps {
   onNextIntent: () => void
   onToday: () => void
   onOpen: (iso: string, trigger?: HTMLElement | null) => void
+  /** 'All 6 good days are Earth or Metal days.' — 이 달의 좋은 날이 무엇이 같은가(없으면 예전 한 줄). */
+  under?: string | null
 }
 
 /** 칸의 읽기 이름 — 'Friday, December 18, today: In-between day, Christmas'. */
@@ -140,7 +142,15 @@ export function MonthGrid(p: MonthGridProps) {
           )
         })}
       </div>
-      <p className={styles.mnote}>{ui('tapWhy', L)}</p>
+      <p className={styles.mnote}>
+        {p.under ? (
+          <>
+            {p.under} <span className={styles.whole}>{ui('tapOne', L)}</span>
+          </>
+        ) : (
+          ui('tapWhy', L)
+        )}
+      </p>
     </section>
   )
 }

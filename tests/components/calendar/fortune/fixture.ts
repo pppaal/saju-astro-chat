@@ -3,7 +3,9 @@
  * (엔진 출력 자체는 tests/lib/calendar-engine/plain/buildPlainMonth.real.node.test.ts 가 잠근다.)
  */
 import type {
+  DayActs,
   DayKind,
+  MonthKey,
   PlainCalendarModel,
   PlainDay,
   PlainEvidence,
@@ -181,9 +183,54 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
   }
 }
 
+/** 할 일 하나 · 그만둘 일 하나 — dayActs 의 꼴(진짜 글은 dayActs.real.node.test.ts 가 잠근다). */
+export function actsOf(d: number, k: DayKind): DayActs {
+  const lead = k === 'easy' || k === 'ordinary' ? 'leave' : 'do'
+  const marked = k === 'good' || k === 'best' || k === 'easy'
+  return {
+    lead,
+    do: {
+      text: `Ask for the big favor (day ${d}).`,
+      why:
+        lead === 'do'
+          ? 'It’s a Rooster day. The Rooster is one of your two helper animals.'
+          : 'The Rooster is one of your two helper animals.',
+      topic: 'help',
+    },
+    leave: {
+      text: `No work talk at the table (day ${d}).`,
+      why:
+        lead === 'leave'
+          ? 'It’s a Rooster day. Your work sign is the Rabbit, and those two are opposites.'
+          : 'Your work sign is the Rabbit, and Rooster and Rabbit are opposites.',
+      topic: 'work',
+    },
+    mark: !marked
+      ? null
+      : k === 'easy'
+        ? 'It’s a Fire Rooster day. 5 of the 8 parts of your birth chart are Wood or Fire already.'
+        : 'It’s an Earth Rooster day. 5 of the 8 parts of your birth chart are Wood or Fire, and Earth balances them.',
+    name: 'Earth Rooster day',
+  }
+}
+export const KEY: MonthKey = {
+  who: {
+    text: 'In Korean astrology you were born on a Fire day. Earth and Metal days suit you best.',
+  },
+  under: 'All 6 good days are Earth or Metal days.',
+  signs: [
+    { part: 'Family', animal: 'Dog', from: 'birth year' },
+    { part: 'Work', animal: 'Rabbit', from: 'birth month' },
+    { part: 'Close people', animal: 'Rooster', from: 'birth day' },
+    { part: 'Projects', animal: 'Goat', from: 'birth hour' },
+  ],
+  helpers: ['Pig', 'Rooster'],
+}
+
 export function makeMonth(
   ym: string,
-  opts: { best?: number | null; allEasy?: boolean } = {}
+  /** acts: 할 일 · 그만둘 일이 있는 새 행(없으면 옛 캐시 행 — 화면이 예전 글로 되돌아간다). */
+  opts: { best?: number | null; allEasy?: boolean; acts?: boolean } = {}
 ): PlainMonth {
   const [y, m] = ym.split('-').map(Number)
   const len = new Date(Date.UTC(y, m, 0)).getUTCDate()
@@ -192,7 +239,7 @@ export function makeMonth(
   const days = Array.from({ length: len }, (_, i) => {
     const d = i + 1
     const k: DayKind = opts.allEasy ? 'easy' : d === best ? 'best' : PATTERN[i % PATTERN.length]
-    return day(ym, d, k, name)
+    return { ...day(ym, d, k, name), ...(opts.acts ? { acts: actsOf(d, k) } : {}) }
   })
   const n = (k: DayKind) => days.filter((x) => x.k === k).length
   return {
@@ -244,6 +291,7 @@ export function makeMonth(
       ],
       note: 'Read from Feb 9, 1995, 6:40 AM, Seoul. These stay the same every day; each reason names the part of your chart it touches.',
     },
+    ...(opts.acts ? { key: KEY } : {}),
   }
 }
 

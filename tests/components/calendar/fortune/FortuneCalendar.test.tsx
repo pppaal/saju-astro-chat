@@ -25,7 +25,7 @@ import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
 import { dkeyAttr } from '@/components/calendar/fortune/DayRead'
 import { drawnState } from '@/components/calendar/fortune/calendarView'
-import { makeLaViewerModel, makeModel, makeMonth } from './fixture'
+import { KEY, makeLaViewerModel, makeModel, makeMonth } from './fixture'
 import { resetFunnelOnceForTests } from '@/lib/metrics/funnelOnce'
 
 const trackFunnel = vi.fn()
@@ -329,6 +329,42 @@ describe('header', () => {
       'Your good days, read from your birth date and hour by Korean and Western astrology.'
     )
     expect(screen.queryByTestId('make-mine')).toBeNull()
+  })
+
+  it('says who you are and what your good days have in common', () => {
+    const acts = [makeMonth('2026-12', { acts: true })]
+    const { unmount } = render(<FortuneCalendar model={makeModel({ months: acts })} />)
+    expect(document.querySelector(`.${styles.lede}`)!.textContent).toBe(KEY.who!.text)
+    expect(document.querySelector(`.${styles.mnote}`)!.textContent).toBe(
+      'All 6 good days are Earth or Metal days. Tap one to see why.'
+    )
+    unmount()
+    // Somebody else's birthday: the example keeps its own words.
+    render(<FortuneCalendar model={makeModel({ sample: true, months: acts })} />)
+    expect(document.querySelector(`.${styles.lede}`)!.textContent).toContain('Your good days, read')
+    expect(document.querySelector(`.${styles.mnote}`)!.textContent).toBe('Tap a day to see why.')
+  })
+
+  it('asks for the birth time in the first line when the birth day is not sure', () => {
+    const month = {
+      ...makeMonth('2026-12', { acts: true }),
+      key: {
+        ...KEY,
+        who: {
+          text: 'You were born on a Fire or an Earth day.',
+          ask: 'Add your birth time',
+          rest: 'to know.',
+        },
+        under: null,
+      },
+    }
+    render(<FortuneCalendar model={makeModel({ timeUnknown: true, months: [month] })} />)
+    const lede = document.querySelector(`.${styles.lede}`)!
+    expect(lede.textContent).toBe(
+      'You were born on a Fire or an Earth day. Add your birth time to know.'
+    )
+    expect(lede.querySelector('a')!.getAttribute('href')).toBe('/?openBirth=1')
+    expect(document.querySelector(`.${styles.mnote}`)!.textContent).toBe('Tap a day to see why.')
   })
 
   it('says plainly that the example is a sample birthday, with Make yours next to it (owner T5)', () => {

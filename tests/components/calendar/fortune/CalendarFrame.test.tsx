@@ -9,6 +9,7 @@ import { describe, it, expect, vi } from 'vitest'
 import CalendarFrame from '@/components/calendar/fortune/CalendarFrame'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
+import frameStyles from '@/components/calendar/fortune/calendarFrame.module.css'
 import { makeModel } from './fixture'
 
 vi.mock('next/navigation', () => ({
@@ -32,6 +33,15 @@ describe('CalendarFrame', () => {
       expect(text(frame, cls), cls).toBe(text(real, cls))
     const heads = (r: Element) => [...r.querySelectorAll(`.${styles.wd}`)].map((e) => e.textContent)
     expect(heads(frame)).toEqual(heads(real))
+  })
+
+  it('keeps the place of the first line and the line under the month, without showing their words', () => {
+    // 두 줄은 사람마다 다르다('… born on a Fire day …') — 틀은 자리만 잡는다.
+    for (const cls of [styles.lede, styles.mnote]) {
+      const line = frame.querySelector(`.${cls}`)!
+      expect(line.getAttribute('aria-hidden')).toBe('true')
+      expect(line.querySelector(`.${frameStyles.ghost}`)?.textContent).toBeTruthy()
+    }
   })
 
   it('puts every day number in the same place, with today marked', () => {
