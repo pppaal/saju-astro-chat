@@ -50,7 +50,7 @@ function wholeDate(text: string, locale: SiteLocale, typing: boolean): Parts | n
   if (numbers) return numbers
   const named =
     text.match(/^\s*([a-z]{3,})\.?\s*(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\s*$/i) ??
-    text.match(/^\s*(\d{1,2})(?:st|nd|rd|th)?[\s/.-]+([a-z]{3,})[\s/.,-]+(\d{4})\s*$/i)
+    text.match(/^\s*(\d{1,2})\s*(?:st|nd|rd|th)?[\s/.-]+([a-z]{3,})[\s/.,-]+(\d{4})\s*$/i)
   if (!named) return null
   const [name, day] = /^\d/.test(named[1]) ? [named[2], named[1]] : [named[1], named[2]]
   const month = MONTHS.findIndex((m) => m.toLowerCase().startsWith(name.toLowerCase().slice(0, 3)))
@@ -65,7 +65,12 @@ export function typeBirthday(before: string, typed: string, locale: SiteLocale):
   const whole = wholeDate(typed, locale, typed.length <= before.length + 1)
   if (whole) return inOrder(whole, locale)
   // Letters or the year first: somebody is typing "July 4, 1990" or "1990-07-04". Wait for the rest.
-  if (/[a-z]/i.test(typed) || (locale === 'en' && YEAR_FIRST_BEGUN.test(typed))) return typed
+  if (locale === 'en' && YEAR_FIRST_BEGUN.test(typed)) return typed
+  if (/[a-z]/i.test(typed)) {
+    // "31 Jan": the 31 was no month, so it stands there as "03 / 1" by now.
+    const joined = (day: string) => (day.match(/\d+/g) ?? []).map(Number).join('')
+    return typed.replace(/^\d[\d\s/]*(?=[a-z])/i, (day) => `${joined(day)} `)
+  }
 
   const deleting = typed.length < before.length
   let text = typed

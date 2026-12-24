@@ -63,6 +63,16 @@ describe('typing a birthday', () => {
     expect(readBirthday(keys(typed), 'en', TODAY)).toEqual({ kind: 'ok', iso: '1992-03-14' })
   })
 
+  it.each([
+    ['30 Jan 1992', '01 / 30 / 1992', '30 Jan'],
+    ['4 July 1990', '07 / 04 / 1990', '4 July'],
+    ['31-Dec-1999', '12 / 31 / 1999', '31 Dec'],
+    ['2nd March 2001', '03 / 02 / 2001', '2 nd March'],
+  ])('reads %s as %s and never shows half a date', (typed, date, onTheWay) => {
+    expect(keys(typed)).toBe(date)
+    expect(keys(typed.slice(0, typed.search(/.\d{4}$/)))).toBe(onTheWay)
+  })
+
   it('waits with the year first until the day is whole, and hides the other order', () => {
     expect(keys('1992-03-1')).toBe('1992-03-1')
     expect(settleBirthday('1992-03-1', 'en', TODAY)).toBe('03 / 01 / 1992')
