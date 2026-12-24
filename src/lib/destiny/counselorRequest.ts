@@ -144,24 +144,28 @@ function nextFeast(today: string): string {
 
 /**
  * 다가올 7일 — 오늘과 그 뒤 이레를 답에 그대로 옮길 말로('내일 12월 27일 일요일' / 'Tuesday, December 29').
- * 요일을 모델이 셈하면 토요일에 '이번 주 화요일'이라고 지난 날을 말했다. 해가 바뀌는 이레에는 1월부터 '내년'이
- * 몇 년인지도 적는다 — 1월 2일에 하라고 적어 준 말의 '내년 안에'가 한 해 뒤를 뜻했다. 한국어로는 가까운 명절도
- * 적는다. today 는 보는 사람의 현지 날짜.
+ * 요일을 모델이 셈하면 토요일에 '이번 주 화요일'이라고 지난 날을 말했다. 그래서 다음 주가 시작되는 날에는 '다음 주'를
+ * 붙인다(한국어는 월요일부터, 영어는 일요일을 지난 월요일부터 — 일요일이 이번 주인지 다음 주인지는 사람마다 다르다).
+ * 해가 바뀌는 이레에는 '내년'이 지금은 몇 년이고 1월부터는 몇 년인지도 적는다 — 1월 2일에 하라고 적어 준 말의 '내년
+ * 안에'가 한 해 뒤를 뜻했다. 한국어로는 가까운 명절도 적는다. today 는 보는 사람의 현지 날짜.
  */
 export function buildNextDaysLine(today: string, lang: CounselorLang): string {
   const ko = lang === 'ko'
   const names = ko ? ['오늘 ', '내일 '] : ['today ', 'tomorrow ']
   const days = Array.from({ length: 8 }, (_, i) => {
     const ymd = addDaysYmd(today, i)
-    return `${names[i] ?? ''}${dayInWords(ymd, lang, ymd.slice(0, 4) !== today.slice(0, 4))}`
+    const monday = i > 0 && new Date(`${ymd}T00:00:00Z`).getUTCDay() === 1
+    // 일요일에 영어로 '다음 주'는 내일이기도 하고 여드레 뒤이기도 하다.
+    const week = !monday || (!ko && i === 1) ? '' : ko ? '다음 주: ' : 'next week: '
+    return `${week}${names[i] ?? ''}${dayInWords(ymd, lang, ymd.slice(0, 4) !== today.slice(0, 4))}`
   })
   const year = Number(addDaysYmd(today, 7).slice(0, 4))
   const turn =
     year === Number(today.slice(0, 4))
       ? ''
       : ko
-        ? `. 1월 1일부터 '내년'은 ${year + 1}년`
-        : `. From January 1, "next year" means ${year + 1}`
+        ? `. '내년'은 올해 안에 말하면 ${year}년, 1월 1일부터 말하면 ${year + 1}년`
+        : `. "Next year" is ${year} if they say it before January 1, and ${year + 1} from then on`
   // 사실지에는 쉬는 날의 줄이 있다.
   const feast = ko && counselorForm() === 'rules' ? nextFeast(today) : ''
   return `[${ko ? '다가올 7일' : 'The next seven days'}] ${days.join(' · ')}${turn}${feast}\n\n`

@@ -779,7 +779,7 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
   it("the next seven days: weekday and date in words, on the viewer's calendar", async () => {
     const arg = await send({ sources: { saju: true, astro: true } })
     expect(arg.userPrompt).toMatch(
-      /\n\[The next seven days\] today [A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2} · tomorrow (?:[A-Z][a-z]+day, [^·]+ · ){6}[A-Z][a-z]+day, [^·\n]+\n\n/
+      /\n\[The next seven days\] today [A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2} · tomorrow (?:(?:next week: )?[A-Z][a-z]+day, [^·]+ · ){6}(?:next week: )?[A-Z][a-z]+day, [^·\n]+\n\n/
     )
   })
 
