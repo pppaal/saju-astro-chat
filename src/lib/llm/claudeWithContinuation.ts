@@ -30,6 +30,14 @@ import { logger } from '@/lib/logger'
 import { modelSupportsPrefill, resolveLlmPolicy } from '@/lib/config/llm-policy'
 import { joinContinuationSeam, SEAM_HOLD_CHARS } from '@/lib/llm/continuationSeam'
 
+/**
+ * 답이 끝까지 가지 못한 까닭.
+ *  - length: 길이 한도(이어쓰기 소진 또는 누적 글자 cap)까지 다 썼다.
+ *  - refused: 서비스가 답을 도중에 멈췄다(stop_reason 'refusal').
+ *  - broken: 오류·중단으로 끊겼다.
+ */
+export type TruncationCause = 'length' | 'refused' | 'broken'
+
 export interface ContinuationOptions extends CallClaudeOptions {
   /** 최대 자동 이어쓰기 횟수 (기본 2 — 즉 총 최대 3 회차). */
   maxContinuations?: number
@@ -42,7 +50,12 @@ export interface ContinuationOptions extends CallClaudeOptions {
    * 호출되지 않는다. 소비자(claudeSSE)가 이 신호로 "완성본인 척 영속·과금"되는
    * 잘린 답을 미완으로 표시하는 데 쓴다. 던진 예외는 swallow(스트림 보호).
    */
-  onTruncated?: () => void
+  onTruncated?: (cause: TruncationCause) => void
+  /**
+   * true 면 끝난 까닭(stop_reason)을 알리지 않고 닫힌 스트림도 끊긴 답(broken)으로 본다.
+   * 기본 false — 까닭 없이 닫히면 자연 종료로 본다.
+   */
+  requireStopReason?: boolean
 }
 
 export async function streamClaudeWithContinuation(
@@ -54,6 +67,7 @@ export async function streamClaudeWithContinuation(
     label = 'claude-stream',
     abortSignal,
     onTruncated,
+    requireStopReason = false,
     ...baseOpts
   } = opts
 
@@ -72,14 +86,14 @@ export async function streamClaudeWithContinuation(
       let accumulated = ''
       let attempt = 0
       let lastStopReason: string | null = null
-      // 자연 종료(end_turn/stop_sequence)로 끝났는가. false 로 끝나면 잘린 것.
-      let naturalEnd = false
+      // 답이 끝까지 가지 못한 까닭. 자연 종료(end_turn/stop_sequence)를 확인하면 null.
+      let cut: TruncationCause | null = 'broken'
       let truncationNotified = false
-      const notifyTruncated = () => {
+      const notifyTruncated = (cause: TruncationCause) => {
         if (truncationNotified) return
         truncationNotified = true
         try {
-          onTruncated?.()
+          onTruncated?.(cause)
         } catch {
           /* 콜백 에러가 스트림을 깨지 않게 */
         }
@@ -157,8 +171,8 @@ export async function streamClaudeWithContinuation(
           // await 해야 업스트림 Anthropic fetch 취소가 close 전에 전파된다
           // (미-await 면 함수가 먼저 반환돼 abort 가 한 박자 늦었다).
           await reader.cancel().catch(() => {})
-          // cap 도달 = 잘린 종료. 소비자가 미완으로 표시하도록 신호.
-          notifyTruncated()
+          // cap 도달 = 길이 한도에서 잘린 종료.
+          notifyTruncated('length')
           controller.close()
         }
         try {
@@ -219,7 +233,9 @@ export async function streamClaudeWithContinuation(
         // 이어쓰기 소진으로 잘린 종료. refusal(분류기·모델 거절)도 잘린 종료다 — 거절 전에 나간
         // 부분 답(또는 이어쓰기 회차의 거절로 멈춘 답)을 완성본으로 저장·재생하지 않도록
         // incomplete 로 신호한다(빈 출력 거절은 claudeSSE 의 기존 빈 응답 환불 경로 그대로).
-        naturalEnd = stopReason !== 'max_tokens' && stopReason !== 'refusal'
+        if (stopReason === 'max_tokens') cut = 'length'
+        else if (stopReason === 'refusal') cut = 'refused'
+        else cut = stopReason === null && requireStopReason ? 'broken' : null
         if (stopReason === 'refusal')
           logger.warn(`[${label}] refusal stop — partial answer marked incomplete`, {
             attempt,
@@ -228,14 +244,15 @@ export async function streamClaudeWithContinuation(
         break
       }
 
-      // 자연 종료가 아니면(이어쓰기 소진/cap/이어쓰기 에러/abort) 잘린 것 → 신호.
-      if (!naturalEnd) notifyTruncated()
+      // 자연 종료가 아니면(이어쓰기 소진/거절/에러/abort) 잘린 것 → 까닭과 함께 신호.
+      if (cut) notifyTruncated(cut)
 
       logger.info(`[${label}] 종료`, {
         attempts: attempt + 1,
         totalChars: accumulated.length,
         finalStopReason: lastStopReason,
-        truncated: !naturalEnd,
+        truncated: cut !== null,
+        ...(cut ? { cut } : {}),
       })
       controller.close()
     },

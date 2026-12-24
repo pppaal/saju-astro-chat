@@ -156,7 +156,7 @@ describe('streamClaudeAsSSE truncation (incomplete marking)', () => {
     // 영속화 훅이 incomplete 마커와 함께 호출돼야 한다.
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(onComplete.mock.calls[0][0]).toBe('cut-off mid')
-    expect(onComplete.mock.calls[0][1]).toEqual({ incomplete: true })
+    expect(onComplete.mock.calls[0][1]).toEqual({ incomplete: true, cause: 'length' })
     // 클라이언트 done 프레임에도 incomplete 신호.
     expect(body).toContain('"done":true')
     expect(body).toContain('"incomplete":true')
@@ -179,6 +179,175 @@ describe('streamClaudeAsSSE truncation (incomplete marking)', () => {
     expect(onComplete).toHaveBeenCalledTimes(1)
     expect(onComplete.mock.calls[0][1]).toBeUndefined()
     expect(body).not.toContain('"incomplete":true')
+  })
+
+  /** One round that sends `tokens` and then waits until the request is aborted. */
+  const roundThatHangs = (tokens: string[]) =>
+    ((opts: { abortSignal?: AbortSignal }) =>
+      Promise.resolve(
+        new ReadableStream<string>({
+          start(controller) {
+            for (const t of tokens) controller.enqueue(t)
+            opts.abortSignal?.addEventListener('abort', () =>
+              controller.error(new Error('aborted'))
+            )
+          },
+        })
+      )) as unknown as typeof callClaudeStream
+  /** One round that sends `tokens` and then breaks or closes without a stop reason. */
+  const roundThatEnds = (tokens: string[], how: 'error' | 'silence') => {
+    let sent = 0
+    return (() =>
+      Promise.resolve(
+        new ReadableStream<string>({
+          pull(controller) {
+            if (sent < tokens.length) controller.enqueue(tokens[sent++])
+            else if (how === 'error') controller.error(new Error('mid-stream drop'))
+            else controller.close()
+          },
+        })
+      )) as unknown as typeof callClaudeStream
+  }
+  const lastFrame = (body: string) =>
+    JSON.parse(
+      body
+        .split('\n\n')
+        .filter((b) => b.startsWith('data: '))
+        .at(-1)!
+        .slice(6)
+    )
+
+  it.each([
+    ['refusal', 'refused'],
+    ['max_tokens', 'length'],
+  ])('stop reason %s → cause %s', async (stop, cause) => {
+    vi.mocked(callClaudeStream).mockImplementation(
+      roundWithStop(['some words'], stop as 'max_tokens') as unknown as typeof callClaudeStream
+    )
+    const onComplete = vi.fn()
+    await readBody(
+      await streamClaudeAsSSE({
+        systemPrompt: 's',
+        userPrompt: 'u',
+        enableContinuation: true,
+        maxContinuations: 0,
+        onComplete,
+      })
+    )
+    expect(onComplete).toHaveBeenCalledWith('some words', { incomplete: true, cause })
+  })
+
+  it('a break in the middle → cause broken, with and without continuation', async () => {
+    for (const enableContinuation of [true, false]) {
+      vi.mocked(callClaudeStream).mockImplementation(roundThatEnds(['some words'], 'error'))
+      const onComplete = vi.fn()
+      const body = await readBody(
+        await streamClaudeAsSSE({
+          systemPrompt: 's',
+          userPrompt: 'u',
+          enableContinuation,
+          onComplete,
+        })
+      )
+      expect(onComplete).toHaveBeenCalledWith('some words', { incomplete: true, cause: 'broken' })
+      expect(lastFrame(body)).toMatchObject({ done: true, incomplete: true })
+    }
+  })
+
+  it('an end without a stop reason counts as broken only where the caller asks for it', async () => {
+    for (const requireStopReason of [true, false]) {
+      vi.mocked(callClaudeStream).mockImplementation(roundThatEnds(['some words'], 'silence'))
+      const onComplete = vi.fn()
+      await readBody(
+        await streamClaudeAsSSE({
+          systemPrompt: 's',
+          userPrompt: 'u',
+          enableContinuation: true,
+          requireStopReason,
+          onComplete,
+        })
+      )
+      expect(onComplete.mock.calls[0][1]).toEqual(
+        requireStopReason ? { incomplete: true, cause: 'broken' } : undefined
+      )
+    }
+  })
+
+  it('stops at deadlineAt and hands over what came (cause time), also after a disconnect', async () => {
+    for (const enableContinuation of [true, false]) {
+      vi.mocked(callClaudeStream).mockImplementation(roundThatHangs(['some words']))
+      const onComplete = vi.fn()
+      const res = await streamClaudeAsSSE({
+        systemPrompt: 's',
+        userPrompt: 'u',
+        enableContinuation,
+        keepGeneratingOnDisconnect: true,
+        deadlineAt: Date.now() + 40,
+        onComplete,
+      })
+      const reader = res.body!.getReader()
+      await reader.read()
+      await reader.cancel()
+      await vi.waitFor(() =>
+        expect(onComplete).toHaveBeenCalledWith('some words', { incomplete: true, cause: 'time' })
+      )
+    }
+  })
+
+  it('at deadlineAt without a single word → onFailure', async () => {
+    vi.mocked(callClaudeStream).mockImplementation(roundThatHangs([]))
+    const onFailure = vi.fn()
+    const onComplete = vi.fn()
+    const body = await readBody(
+      await streamClaudeAsSSE({
+        systemPrompt: 's',
+        userPrompt: 'u',
+        enableContinuation: true,
+        deadlineAt: Date.now() + 20,
+        onFailure,
+        onComplete,
+      })
+    )
+    expect(onFailure).toHaveBeenCalledTimes(1)
+    expect(onComplete).not.toHaveBeenCalled()
+    expect(lastFrame(body)).toMatchObject({ done: true, error: expect.any(String) })
+  })
+
+  it('the last frame waits for the hook and carries what it returns', async () => {
+    vi.mocked(callClaudeStream).mockImplementation(roundThatEnds(['some words'], 'error'))
+    let settled = false
+    const broken = lastFrame(
+      await readBody(
+        await streamClaudeAsSSE({
+          systemPrompt: 's',
+          userPrompt: 'u',
+          enableContinuation: true,
+          onComplete: async () => {
+            await new Promise((r) => setTimeout(r, 20))
+            settled = true
+            return { noCreditUsed: true }
+          },
+        })
+      )
+    )
+    expect(settled).toBe(true)
+    expect(broken).toEqual({ content: '', done: true, incomplete: true, noCreditUsed: true })
+
+    vi.mocked(callClaudeStream).mockImplementation(
+      roundWithStop(['some words'], 'max_tokens') as unknown as typeof callClaudeStream
+    )
+    const long = lastFrame(
+      await readBody(
+        await streamClaudeAsSSE({
+          systemPrompt: 's',
+          userPrompt: 'u',
+          enableContinuation: true,
+          maxContinuations: 0,
+          onComplete: () => ({ incomplete: false, content: ' The end.' }),
+        })
+      )
+    )
+    expect(long).toEqual({ content: ' The end.', done: true })
   })
 })
 

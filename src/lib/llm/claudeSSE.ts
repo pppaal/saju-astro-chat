@@ -6,7 +6,27 @@
  */
 
 import { callClaudeStream, type CallClaudeOptions } from '@/lib/llm/claude'
-import { streamClaudeWithContinuation } from '@/lib/llm/claudeWithContinuation'
+import {
+  streamClaudeWithContinuation,
+  type TruncationCause,
+} from '@/lib/llm/claudeWithContinuation'
+
+/** 답이 끝까지 가지 못한 까닭 — time 은 라우트가 준 deadlineAt 에 닿아 우리가 멈춘 것. */
+export type AnswerCut = TruncationCause | 'time'
+
+/**
+ * onComplete / onFailure 가 돌려주면 마지막(done) 프레임에 실린다. 돌려주지 않으면
+ * 프레임은 기본값 그대로다.
+ */
+export interface FinalFrame {
+  /** 답 뒤에 붙는 마지막 글 조각. */
+  content?: string
+  /** 답이 끝나지 못했는가 — 주면 기본 판단을 대신한다. */
+  incomplete?: boolean
+  /** 이 답에 크레딧이 들지 않았음이 확인됐다. */
+  noCreditUsed?: boolean
+}
+type HookResult = void | FinalFrame | Promise<void | FinalFrame>
 
 export interface ClaudeSSEOptions extends CallClaudeOptions {
   additionalHeaders?: Record<string, string>
@@ -19,7 +39,7 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
    * 정확히 한 번 호출. 스트림 시작 전 차감한 크레딧을 환불하는 데 사용.
    * 여기서 던진 예외는 무시한다 (환불 실패가 스트림을 깨지 않도록).
    */
-  onFailure?: () => void | Promise<void>
+  onFailure?: () => HookResult
   /**
    * 스트림이 자연 종료(전체 생성 완료)됐을 때 서버측에서 1회 호출 — 클라이언트
    * 연결 여부와 무관. fullText 를 세션/캐시에 영속화해 "사용자가 다른 앱 갔다
@@ -28,7 +48,9 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
   // meta.incomplete=true 면 자연 종료가 아니라 업스트림 에러/타임아웃으로 *도중에
   // 끊긴* 부분 답이다. 호출자는 이를 '미완'으로 표시(끊김 마커 등)해, 잘린 답이
   // 완성본처럼 영속·복원되어 사용자가 과금된 채 잘린 줄 모르는 것을 막아야 한다.
-  onComplete?: (fullText: string, meta?: { incomplete?: boolean }) => void | Promise<void>
+  // meta.cause 는 그 까닭(길이 한도 · 서비스가 멈춤 · 끊김 · 시간 한도).
+  // 마지막 프레임을 보내기 전에 기다리므로, 여기서 끝낸 환불은 프레임이 닿을 때 이미 끝나 있다.
+  onComplete?: (fullText: string, meta?: { incomplete?: boolean; cause?: AnswerCut }) => HookResult
   /**
    * true 면 클라이언트 연결이 끊겨도(탭 백그라운드/닫기) 업스트림 생성을
    * 중단하지 않고 끝까지 진행한 뒤 onComplete 로 영속화한다 (ChatGPT 식).
@@ -46,6 +68,13 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
   maxContinuations?: number
   /** Continuation 누적 출력 절대 cap (chars). 기본 24000 (~12k tokens). */
   maxTotalOutputChars?: number
+  /** 끝난 까닭 없이 닫힌 스트림을 끊긴 답으로 본다 (enableContinuation=true 일 때만). */
+  requireStopReason?: boolean
+  /**
+   * 이 시각(epoch ms)에 생성을 멈춘다 — 함수 실행 한도에 걸려 뒷정리(저장·환불) 없이 죽기
+   * 전에 스스로 끝내기 위한 것. 그때까지 온 글은 cause 'time' 으로 onComplete 에 간다.
+   */
+  deadlineAt?: number
   /**
    * 라우트의 `req.signal` 을 넘기면 클라이언트 연결이 끊겼을 때 (탭 닫기,
    * 컴포넌트 unmount, 사용자 abort) 업스트림 Anthropic fetch 도 같이 abort
@@ -72,6 +101,8 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     enableContinuation,
     maxContinuations,
     maxTotalOutputChars,
+    requireStopReason,
+    deadlineAt,
     abortSignal,
     ...claudeOpts
   } = opts
@@ -92,23 +123,46 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     }
   }
 
-  // 이어쓰기 소진/cap 도달로 답이 *잘린 채* 끝났는지. wrapper 가 close 직전에
+  // 시간 한도 — 닿으면 업스트림을 끊는다. 그때까지 온 글은 아래 정상 경로가 정리한다.
+  let deadlineHit = false
+  const deadlineTimer =
+    deadlineAt === undefined
+      ? null
+      : setTimeout(
+          () => {
+            deadlineHit = true
+            pipelineAbort.abort()
+          },
+          Math.max(0, deadlineAt - Date.now())
+        )
+  const clearDeadline = () => {
+    if (deadlineTimer) clearTimeout(deadlineTimer)
+  }
+
+  // 답이 *잘린 채* 끝난 까닭(끝까지 갔으면 null). wrapper 가 close 직전에
   // onTruncated 로 알려준다. 잘린 답은 자연 종료처럼 onComplete 되면 안 되고
   // (완성본인 척 영속·복원), incomplete 로 표시해야 한다.
-  let truncated = false
+  let truncated: TruncationCause | null = null
 
   // enableContinuation=true 면 wrapper 경유 — max_tokens 자동 이어쓰기.
-  const tokenStream = enableContinuation
-    ? await streamClaudeWithContinuation({
-        ...claudeOpts,
-        maxContinuations,
-        maxTotalOutputChars,
-        abortSignal: pipelineAbort.signal,
-        onTruncated: () => {
-          truncated = true
-        },
-      })
-    : await callClaudeStream({ ...claudeOpts, abortSignal: pipelineAbort.signal })
+  let tokenStream: ReadableStream<string>
+  try {
+    tokenStream = enableContinuation
+      ? await streamClaudeWithContinuation({
+          ...claudeOpts,
+          maxContinuations,
+          maxTotalOutputChars,
+          requireStopReason,
+          abortSignal: pipelineAbort.signal,
+          onTruncated: (cause) => {
+            truncated = cause
+          },
+        })
+      : await callClaudeStream({ ...claudeOpts, abortSignal: pipelineAbort.signal })
+  } catch (err) {
+    clearDeadline()
+    throw err
+  }
   const reader = tokenStream.getReader()
 
   const encoder = new TextEncoder()
@@ -120,13 +174,27 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
   // Invoke the refund/cleanup hook at most once. A thrown hook must never
   // break the stream, so swallow its errors here.
   let failureHandled = false
-  const handleFailure = async () => {
-    if (failureHandled || !onFailure) return
+  const handleFailure = async (): Promise<FinalFrame> => {
+    if (failureHandled || !onFailure) return {}
     failureHandled = true
     try {
-      await onFailure()
+      return (await onFailure()) ?? {}
     } catch {
       /* never break the stream on refund error */
+      return {}
+    }
+  }
+  // 저장 훅 — 던진 예외는 스트림을 깨지 않는다. 자연 종료는 인자 1개(기존 계약 유지),
+  // 잘린 종료만 incomplete 와 까닭을 싣는다.
+  const handleComplete = async (cause: AnswerCut | null): Promise<FinalFrame> => {
+    if (!onComplete) return {}
+    try {
+      const frame = cause
+        ? await onComplete(fullText, { incomplete: true, cause })
+        : await onComplete(fullText)
+      return frame ?? {}
+    } catch {
+      return {}
     }
   }
 
@@ -184,6 +252,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
           fullText += chunk
           safeEnqueue(`data: ${JSON.stringify({ content: chunk, done: false })}\n\n`)
         }
+        clearDeadline()
 
         // 전체 생성 완료 → 서버측 영속화(클라 연결 여부와 무관). keep 모드에서
         // 사용자가 다른 앱 갔다 와도 완성된 답을 되살릴 수 있게 한다. 단, 이어쓰기
@@ -197,19 +266,11 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         // if/else 와 동일한 배타 구조로 맞춘다.
         // keep 모드에선 연결 끊김(clientGone)은 끝까지 생성·저장하므로 환불 사유가
         // 아니다 — shouldRefund 는 빈 응답일 때만 true(기존 동작 유지).
+        const cause: AnswerCut | null = deadlineHit && truncated === 'broken' ? 'time' : truncated
         const shouldRefund =
-          fullText.trim() === '' || (!keepGeneratingOnDisconnect && pipelineAbort.signal.aborted)
-        if (shouldRefund) {
-          await handleFailure()
-        } else if (fullText.trim() !== '' && onComplete) {
-          try {
-            // 자연 종료는 인자 1개(기존 계약 유지), 잘린 종료만 incomplete 마커.
-            if (truncated) await onComplete(fullText, { incomplete: true })
-            else await onComplete(fullText)
-          } catch {
-            /* persist 실패가 스트림을 깨지 않게 */
-          }
-        }
+          fullText.trim() === '' ||
+          (!keepGeneratingOnDisconnect && !deadlineHit && pipelineAbort.signal.aborted)
+        const frame = shouldRefund ? await handleFailure() : await handleComplete(cause)
 
         let finalChunk: string | null = null
         if (finalize) {
@@ -224,9 +285,10 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         const producedNothing = fullText.trim() === '' && !finalChunk
         safeEnqueue(
           `data: ${JSON.stringify({
-            content: finalChunk || '',
+            content: `${finalChunk || ''}${frame.content ?? ''}`,
             done: true,
-            ...(truncated ? { incomplete: true } : {}),
+            ...((frame.incomplete ?? cause !== null) ? { incomplete: true } : {}),
+            ...(frame.noCreditUsed ? { noCreditUsed: true } : {}),
             ...(producedNothing ? { error: 'empty_response' } : {}),
           })}\n\n`
         )
@@ -238,30 +300,24 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
           /* cancel() 로 이미 닫혔을 수 있음 */
         }
       } catch (err) {
-        // 여기 도달 = 업스트림 에러(또는 비 keep 모드의 연결 끊김). 부분 출력이
-        // 전혀 없거나 abort 면 환불, 순수 mid-stream drop(부분 있음)은 청구 유지.
+        // 여기 도달 = 업스트림 에러(또는 비 keep 모드의 연결 끊김). 한 글자도 못 보냈거나
+        // 사용자가 떠난 것(비 keep)이면 onFailure, 글이 일부 나갔으면 onComplete 가 까닭과
+        // 함께 받는다 — 그 답의 값을 어떻게 할지는 호출한 라우트가 정한다.
+        const nothingCame = fullText.trim() === ''
         const shouldRefund =
-          fullText.trim() === '' || (!keepGeneratingOnDisconnect && pipelineAbort.signal.aborted)
-        if (shouldRefund) await handleFailure()
-        // 부분 출력이 있고 환불 안 되는 경우 → 사용자에게 이미 과금된 답변이라
-        // disconnect-recovery 캐시에 저장해 result?turnId= 로 받아갈 수 있게 한다.
-        // 옛 코드는 natural end 만 onComplete 호출 → mid-stream throw 시 빈 결과
-        // 영영 복구 불가 + 사용자 손해.
-        if (!shouldRefund && fullText.trim() !== '' && onComplete) {
-          try {
-            // 여기서의 onComplete 는 *비정상 종료*(업스트림 에러/타임아웃) 경로 —
-            // 부분 답이라 incomplete 로 표시해 복원 시 '끊김'을 드러낸다.
-            await onComplete(fullText, { incomplete: true })
-          } catch {
-            /* persist 실패가 stream 깨지 않게 */
-          }
-        }
+          nothingCame ||
+          (!keepGeneratingOnDisconnect && !deadlineHit && pipelineAbort.signal.aborted)
+        const frame = shouldRefund
+          ? await handleFailure()
+          : await handleComplete(deadlineHit ? 'time' : 'broken')
         try {
           controller.enqueue(
             encoder.encode(
               `data: ${JSON.stringify({
-                content: '',
+                content: frame.content ?? '',
                 done: true,
+                ...((frame.incomplete ?? !nothingCame) ? { incomplete: true } : {}),
+                ...(frame.noCreditUsed ? { noCreditUsed: true } : {}),
                 error: err instanceof Error ? err.message : String(err),
               })}\n\n`
             )
@@ -276,6 +332,8 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         } catch {
           /* already closed */
         }
+      } finally {
+        clearDeadline()
       }
     },
     // 프레임워크가 outgoing Response 가 버려질 때(클라 disconnect/abort) 호출.
