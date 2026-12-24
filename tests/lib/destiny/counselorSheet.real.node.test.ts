@@ -278,6 +278,8 @@ describeRealEphemeris('counselor sheet: births that are easy to get wrong', () =
     expect(countOf(await sheet('1957-07-07', '20:00', 'male', 'ko'), 'ko')).toMatch(
       /뚜렷한 때는 없음$/
     )
+    // At eighty one period is left: nothing to compare it with.
+    expect(countOf(await sheet('1946-11-08', '09:20', 'female', 'ko'), 'ko')).toBeUndefined()
     let named = 0
     for (const { person } of sheetCases(60, 31)) {
       if (!person.sex) continue

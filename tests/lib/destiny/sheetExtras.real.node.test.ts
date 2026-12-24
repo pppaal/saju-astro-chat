@@ -261,6 +261,47 @@ describeRealEphemeris('rows added for one question', () => {
   })
 })
 
+describe('is a day asked for?', () => {
+  const at = { birthYear: 1994, today: '2026-12-26', timeZone: 'Asia/Seoul' }
+  const has = (...texts: string[]) => {
+    const { days, soon } = askedTimes(texts, at)
+    return [...(days.length ? ['days'] : []), ...(soon ? ['soon'] : [])].join()
+  }
+
+  it('not when a day is only part of the story, or a month is the answer', () => {
+    for (const q of [
+      '거래처에서 급하다고 하면 주말에도 해 주고 추가비 얘기는 못 꺼내요. 올려 달라고 해도 될까요?',
+      '애들 다 내보내고 나니 하루가 너무 길어요. 저는 뭘 하면서 살아야 할까요?',
+      '계약이 3월 말에 끝나요. 언제 말 꺼내는 게 좋아요?',
+      'i was gonna surprise him with a weekend away in april, just us. good idea or too much?',
+      'I work every weekend. Should I quit?',
+      'The surgery is on March 14. Should I worry?',
+    ])
+      expect(has(q), q).toBe('')
+    // Nor one question later.
+    expect(has('And my health?', 'The days are so long now. What should I do?')).toBe('')
+  })
+
+  it('yes when a day, a date or a week is', () => {
+    for (const q of [
+      'My interview is on Friday. How do I prepare?',
+      'What about tomorrow?',
+      'when should i tell her',
+      '내일 말해도 될까요?',
+      '이번 주에 연락할까요?',
+      'And after that?',
+    ])
+      expect(has(q, 'Is this week good?'), q).toBe('soon')
+    for (const q of [
+      'How is March 14 for the surgery?',
+      'Which weekend in April is best?',
+      '3월 9일에 이사해요. 괜찮을까요?',
+      '4월 몇째 주가 좋아요?',
+    ])
+      expect(has(q), q).toBe('days')
+  })
+})
+
 it('two people have no fourteen days, so a named month keeps its days', () => {
   const opts = { birthYear: 1996, today: '2026-12-26', timeZone: 'Asia/Seoul' }
   const texts = ['Which day in December 2026?']

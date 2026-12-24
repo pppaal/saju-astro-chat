@@ -17,6 +17,7 @@ import { addDaysYmd, dayStartUtcMs, weekdayOf, ymdInTz } from '@/lib/destiny/ful
 import { yearCoveredByMonthsAhead, type LifeMapPerson } from '@/lib/destiny/lifeMap'
 import {
   ASKS_FOR_DAYS,
+  DAY_ALONE,
   askedYearView,
   pickDetailMonths,
   pickDetailYears,
@@ -91,6 +92,33 @@ const SOON =
 const CHILDHOOD =
   /\bchildhood\b|\b(?:as|when\s+i\s+was)\s+a\s+(?:kid|child|little)\b|어린\s*시절|어릴\s*(?:때|적)|어렸을|유년/i
 const wordsOf = (t: TimeText | undefined): string => (typeof t === 'string' ? t : (t?.text ?? ''))
+/** 이번 주나 다음 주의 요일로 읽히는 말. */
+const WEEKDAY = /\b(?:mon|tues|wednes|thurs|fri|satur|sun)day\b|[월화수목금토일]요일(?!\s*마다)/i
+const EN_MONTH = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*'
+/** 날짜를 짚은 말 — 'October 9', '1/14', '9일'. */
+const DATE = new RegExp(
+  [
+    `\\b${EN_MONTH}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?!\\d)|\\b\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${EN_MONTH}\\b`,
+    `(?<![\\d/])\\d{1,2}/\\d{1,2}(?![\\d%])|\\b\\d{4}-\\d{1,2}-\\d{1,2}\\b`,
+    `(?<!\\d)\\d{1,2}\\s*일(?!\\s*(?:전|째|간|차|동안|곱))`,
+  ].join('|'),
+  'i'
+)
+const WHICH_WEEK =
+  /\b(?:which|what|best|good)\b[^.?!]{0,24}\bweek(?:end)?s?\b|(?:어느|무슨|몇\s*째|몇\s*번째|좋은)\s*주/i
+/** 짚은 달의 날을 묻나 — 달이 답인 질문('언제 말할까요?')과 지나가는 말('주말여행')은 아니다. */
+const asksWhichDay = (said: string): boolean =>
+  [ASKS_FOR_DAYS, WHICH_WEEK, WEEKDAY, DATE, DAY_ALONE].some((r) => r.test(said))
+/** 곧 올 날을 묻나 — 물음 문장이나 마지막 문장이 날을 말할 때. 사정을 말하는 '하루가 길어요'는 아니다. */
+const asksSoon = (said: string): boolean =>
+  said
+    .split(/(?<=[.!?…])\s+|\n+/)
+    .filter((s) => s.trim())
+    .some(
+      (s, i, all) =>
+        needsSingleDays([s]) &&
+        (i === all.length - 1 || /\?\s*$/.test(s) || SOON.test(s) || WEEKDAY.test(s))
+    )
 /** 한 해의 달보다 많이 짚은 것은 달을 묻는 말이 아니다. */
 const MOST_MONTHS = 12
 
@@ -129,7 +157,7 @@ export function askedTimes(
   const stretch = pickStretchYears(texts, { birthYear, currentYear })
   const said = wordsOf(texts[0])
   // '10월 며칠이 좋아요?' 뒤의 '11월은요?'도 날을 묻는다.
-  const forDays = needsSingleDays(texts.slice(0, 1)) || ASKS_FOR_DAYS.test(wordsOf(texts[1]))
+  const forDays = asksWhichDay(said) || ASKS_FOR_DAYS.test(wordsOf(texts[1]))
   const elsewhere = [...months, ...stretch, ...yearMonths.filter((y) => y > currentYear)].length > 0
   return {
     months,
@@ -142,7 +170,9 @@ export function askedTimes(
     stretch,
     soon:
       fortnight &&
-      (elsewhere ? SOON.test(said) || (forDays && close.some(covered)) : needsSingleDays(texts)),
+      (elsewhere
+        ? SOON.test(said) || (forDays && close.some(covered))
+        : asksSoon(said) || asksSoon(wordsOf(texts[1]))),
     childhood: CHILDHOOD.test(said),
   }
 }

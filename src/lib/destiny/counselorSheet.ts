@@ -529,7 +529,8 @@ export function pickLines(v: SheetView, lang: SheetLang, year?: number): string[
         : ''
     ),
     ...sheetLine('picks periods', () => {
-      if (!tens.length) return ''
+      // 고를 것이 하나뿐이면(여든 무렵) 비교할 것이 없다.
+      if (tens.length < 2) return ''
       const said = [
         ...cycle(L(lang, 'best', '가장 좋은 때'), 1),
         ...cycle(L(lang, 'hardest', '가장 힘든 때'), -1),
