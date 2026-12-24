@@ -103,24 +103,19 @@ async function expectPickerClearOfBanner(page: Page) {
 }
 
 /**
- * 처음 온 /calendar — 생년월일 대화창 대신 예시 달 옆(폰에선 아래)에 페이지 안 카드가 선다. 대화창일 때처럼
- * 그 카드가 떠 있는 동안 배너는 (DOM 에 있지만) 비켜 서고, 취소로 예시 달력(/calendar/preview)에 가면
- * 다시 뜬다. 동의 상태는 그대로(답한 게 아니다).
+ * 처음 온 /calendar — 생년월일 폼은 대화창이 아니라 페이지 안의 한 단락이다(폰에선 예시 달 아래). 대화창일
+ * 때처럼 폼이 서 있는 동안 배너는 (DOM 에 있지만) 비켜 서고, 예시 달력(/calendar/preview)에 가면 다시
+ * 뜬다. 동의 상태는 그대로(답한 게 아니다).
  */
 async function expectColdCalendarFormClear(page: Page) {
-  const CARD = '[data-bottom-cards-aside]'
+  const SUBMIT = '[data-bottom-cards-aside] form button[type="submit"]'
   await page.goto('/calendar', { waitUntil: 'domcontentloaded' })
-  await expect(page.locator(`${CARD} button[class*="modalSave"]`)).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator(SUBMIT)).toBeVisible({ timeout: 60_000 })
   await expect(page.locator(BANNER)).toHaveCount(1)
   await expect(page.locator(BANNER)).toBeHidden()
-  for (const sel of [
-    `${CARD} button[class*="modalCancel"]`,
-    `${CARD} button[class*="modalSave"]`,
-  ]) {
-    await page.locator(sel).scrollIntoViewIfNeeded()
-    await expectTappable(page, sel)
-  }
-  await page.locator(`${CARD} button[class*="modalCancel"]`).click()
+  await page.locator(SUBMIT).scrollIntoViewIfNeeded()
+  await expectTappable(page, SUBMIT)
+  await page.getByTestId('see-example').click()
   await page.waitForURL(/\/calendar\/preview/)
   await expectBannerWorks(page)
   expect(await page.evaluate(() => localStorage.getItem('destinypal-consent'))).toBeNull()

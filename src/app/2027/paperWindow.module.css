@@ -14,9 +14,11 @@
 }
 
 .paper [class*='modalCard'] {
+  --room: clamp(18px, 5vw, 26px);
+
   max-width: 27rem;
   max-height: calc(100dvh - 1.5rem);
-  padding: clamp(18px, 5vw, 26px);
+  padding: var(--room);
   overflow-y: auto;
   border: 2px solid var(--site-ink);
   border-radius: var(--site-corner);
@@ -73,8 +75,14 @@
   box-shadow: none;
 }
 
+/* The two buttons stay in sight at the foot of the window while the fields scroll behind them. */
 .paper [class*='modalActions'] {
+  position: sticky;
+  bottom: calc(-1 * var(--room));
   flex-wrap: wrap;
+  margin: 0 calc(-1 * var(--room)) calc(-1 * var(--room));
+  padding: 10px var(--room) var(--room);
+  background: var(--site-sheet);
 }
 
 .paper [class*='modalSave'],
@@ -121,6 +129,23 @@
 .paper [role='option'] {
   color: var(--site-ink);
   font-size: 1rem;
+}
+
+/* A phone whose browser bars leave little height: the whole form at once. */
+@media (max-height: 740px) {
+  .paper [class*='modalCard'] {
+    --room: 14px;
+
+    gap: 10px;
+  }
+
+  .paper [class*='modalTitle'] {
+    font-size: 1.375rem;
+  }
+
+  .paper [class*='modalInput'] {
+    min-height: 46px;
+  }
 }
 
 @media (hover: hover) {
