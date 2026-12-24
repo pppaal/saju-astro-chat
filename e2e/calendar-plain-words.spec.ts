@@ -6,8 +6,8 @@
  * romanized saju terms (pyeongwan, cheoneul…) and no engine numbers (lift 6.2, 72 of 100). Text on
  * the first screen of a 390x844 phone counts, and so do aria-label, title, alt and placeholder text
  * there. The calendar pages are also checked end to end: the whole page, and today's day sheet with
- * every fold opened (the almanac fold included). The model-level check over many births and months
- * is tests/lib/calendar-engine/plain/plainEnglish.real.node.test.ts.
+ * every fold opened. The model-level check over many births and months is
+ * tests/lib/calendar-engine/plain/plainEnglish.real.node.test.ts.
  *
  * Compact layout (K1r2r3), on an iPhone 14 viewport (390x664):
  * - First screen: the whole month grid is in view, nothing is fixed or sticky in the page, and the
@@ -74,8 +74,9 @@ const RESIDUE: readonly RegExp[] = [
   /\bpush and pull\b/,
   /\b(?:big|medium|small) (?:lift|pull)\b/,
   /\bpull(?:s|ed)? (?:the day |it )?down\b/,
-  // Fine when the same sentence says what it stands for: 'your birth-year Goat (family)'.
-  /\bbirth-year (?:Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b(?!.*\bfamily\b)/,
+  // Fine when the same line says what it stands for: 'your birth-year Goat (family)', 'It’s easy to argue with
+  // family: it’s a Pig day, which clashes with your birth-year Pig.'
+  /^(?!.*\bfamily\b).*\bbirth-year (?:Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/i,
   /\byour (?:birth )?(?:Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron)\b(?! sign)/,
   /\byour chart\b/,
 ]
@@ -266,10 +267,10 @@ async function checkCalendarPhone(page: Page, where: string) {
 
   // Today first: the Today card is above the grid, and every day of the month is still on screen.
   await expect(todayCard(page)).toBeVisible()
-  // Why, in one plain sentence: the day's animal or element (the first line of the page says which
-  // astrology), or the older sentence. No 'What set' dots, no 'agree'.
+  // Why, in one plain sentence: what the day is like first, then its animal or its element (the first line
+  // of the page says which astrology). No 'What set' dots, no 'agree'.
   await expect(todayCard(page)).toContainText(
-    /Why: (?:It’s an? \w+|In (?:Korean|Western) astrology, )/
+    /Why: [A-Z][^.]*\b(?:Wood|Fire|Earth|Metal|Water|Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/
   )
   await expect(todayCard(page).getByRole('img', { name: /^What set/ })).toHaveCount(0)
   await expect(todayCard(page)).not.toContainText(/\bagree/i)
@@ -286,14 +287,13 @@ async function checkCalendarPhone(page: Page, where: string) {
   expectPlain(await wordsOnScreen(page), `${where} first screen`)
   expectPlain(await wordsOnScreen(page, undefined, true), `${where} whole page`)
 
-  // Today's day sheet with every fold open — the almanac fold is where the jargon used to be.
+  // Today's day sheet with every fold open.
   await awake(page)
   await todayCard(page)
     .getByRole('button', { name: /^Today, / })
     .click()
   await expect(sheet(page)).toBeVisible()
   await openAllFolds(page, '[role="dialog"]')
-  await expect(sheet(page)).toContainText('For checking against an almanac')
   const sheetWords = await wordsOnScreen(page, '[role="dialog"]', true)
   expectPlain(sheetWords, `${where} day sheet (all folds open)`)
 }
@@ -414,7 +414,6 @@ test.describe('First-screen words (English)', () => {
     // The side panel (the phone sheet is another, hidden <aside> with the same name).
     const PANEL = 'aside[aria-label="Day reading"]:not([role="dialog"])'
     await openAllFolds(page, PANEL)
-    await expect(page.locator(PANEL)).toContainText('For checking against an almanac')
     expectPlain(
       await wordsOnScreen(page, PANEL, true),
       '/calendar/preview laptop panel (all folds open)'
@@ -433,7 +432,8 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
   })
 
   const PAGES = [
-    { name: 'sample', path: '/calendar/preview', firstScreen: 55, sheet: 28 },
+    // The name of today counts as chrome: two words ('Good day') to six ('A day to ask for help').
+    { name: 'sample', path: '/calendar/preview', firstScreen: 57, sheet: 28 },
     { name: 'own (Austin)', path: `/calendar?${AUSTIN_QUERY}`, firstScreen: 61, sheet: 31 },
     { name: 'unknown birth time', path: `/calendar?${UNKNOWN_TIME_QUERY}`, firstScreen: 71 },
   ] as const

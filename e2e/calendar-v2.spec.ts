@@ -28,7 +28,9 @@ import { readFile } from 'node:fs/promises'
 const V2 = !['off', '0', 'false'].includes((process.env.CALENDAR_V2 ?? '').trim().toLowerCase())
 
 /** The reason on the Today card: the day's animal or element, or the older sentence (no sure reason). */
-const WHY = /Why: (It’s an? \w+|In (Korean|Western) astrology, )/
+// What the day is like first, then its animal or its element: 'It’s easier to get a yes: it’s a Monkey day, …'.
+const WHY =
+  /Why: [A-Z][^.]*\b(?:Wood|Fire|Earth|Metal|Water|Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/
 
 const US_QUERY =
   'date=1991-04-18&time=08:20&gender=female&lat=41.8781&lng=-87.6298&tz=America/Chicago'
@@ -567,12 +569,12 @@ test.describe('Fortune calendar v2', () => {
       await page.setViewportSize({ width: 390, height: 844 })
       await openOwn(page)
       const share = page.locator('[data-share="month"]:visible')
-      await expect(share).toHaveText('Share my month')
+      await expect(share).toHaveText(/^Share my [A-Z]\w+$/)
       const add = page.locator('[data-add="month"]:visible')
-      // Late in a month one or two good days are left: the button names them. None left: it says so.
-      await expect(add).toHaveText(
-        /^(Add \w+('s good days| \d+( and \d+)?) to my calendar|No good days left in \w+)$/
-      )
+      // One or two good days left: the button names them. None left: the row is about the next month, once
+      // that is loaded; until then there is no button (never a dead one).
+      if (await add.count())
+        await expect(add).toHaveText(/^Add \w+('s good days| \d+( and \d+)?) to my calendar$/)
       // The row is the month card's next sibling, below it.
       const row = await share.evaluate((el) => {
         let r: HTMLElement | null = el.parentElement
@@ -692,11 +694,11 @@ test.describe('Fortune calendar v2', () => {
 
       // The month add → add_to_calendar.
       const add = page.locator('[data-add="month"]:visible')
-      if (!(await add.isDisabled())) {
+      if (await add.count()) {
         await Promise.all([page.waitForEvent('download'), add.click()])
         await expect.poll(() => count('calendar.add_to_calendar')).toBe(1)
       }
-      // Share my month (in the month action row) → share, a second link.
+      // 'Share my January' (in the month action row) → share, a second link.
       await page.locator('[data-share="month"]:visible').click()
       await expect.poll(() => count('calendar.share')).toBe(2)
       // What goes to the share routes is display text only, never the birth query.
@@ -734,7 +736,7 @@ test.describe('Fortune calendar v2', () => {
       await expect(title(page)).toHaveText(new RegExp(`^${t.name}\\s`))
       // The zone line lives in the closed 'How this calendar works' fold of the footer.
       await expect(page.getByTestId('calendar-foot')).toContainText(
-        'Days follow US Central time, where you were born.'
+        'Days and hours are in your local time (US Central).'
       )
       // Same place as the birthplace: nothing to switch.
       await expect(page.getByRole('button', { name: /Change which clock/ })).toHaveCount(0)
@@ -849,7 +851,7 @@ test.describe('Fortune calendar v2', () => {
       // First paint has no cookie yet (birthplace); the page writes dp_tz from the browser and
       // refreshes once into Los Angeles time.
       await expect(footer(page)).toContainText(
-        'Days follow US Pacific time, where you are now. The example’s birth chart uses the clock at the birthplace (Seoul time).',
+        'Days and hours are in your local time (US Pacific). The example’s birth chart uses the clock at the birthplace (Seoul time).',
         { timeout: 60_000 }
       )
       const la = todayIn('America/Los_Angeles')
@@ -893,13 +895,20 @@ test.describe('Fortune calendar v2', () => {
 
       // And switches back.
       await openHow(page)
-      await change(page).click()
       const again = page.getByRole('dialog', { name: 'Which clock should your calendar use?' })
+      // Right after a reload the first tap can come before the page has woken up.
+      await expect(async () => {
+        if (!(await again.isVisible())) await change(page).click()
+        await expect(again).toBeVisible({ timeout: 2_000 })
+      }).toPass({ timeout: 30_000 })
       await again.getByRole('radio', { name: 'Where I am now (US Pacific time)' }).check()
       await again.getByRole('button', { name: 'Done', exact: true }).click()
-      await expect(footer(page)).toContainText('Days follow US Pacific time, where you are now.', {
-        timeout: 60_000,
-      })
+      await expect(footer(page)).toContainText(
+        'Days and hours are in your local time (US Pacific).',
+        {
+          timeout: 60_000,
+        }
+      )
     })
 
     test('other months come back in the same clock', async ({ page }) => {
@@ -910,7 +919,7 @@ test.describe('Fortune calendar v2', () => {
         }
       })
       await openPreview(page)
-      await expect(footer(page)).toContainText('where you are now', { timeout: 60_000 })
+      await expect(footer(page)).toContainText('in your local time', { timeout: 60_000 })
       await page.getByRole('button', { name: 'Next month' }).click()
       // Clicked or prefetched when idle — either way the request names the Los Angeles clock.
       await expect.poll(() => zones.includes('America/Los_Angeles'), { timeout: 60_000 }).toBe(true)
