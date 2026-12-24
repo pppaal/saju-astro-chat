@@ -60,7 +60,7 @@ D) Credit Usage Tracking:
 - Automatic credit restoration — if a reading fails due to a system issue on our side, including:
   • LLM provider unavailable or rate-limited
   • Generation error or empty/invalid AI response
-  • A counselor answer that breaks off before its end
+  • A counselor answer that breaks off before its end (an answer that reaches the longest length one answer can have counts as a full one, and says so at its end)
   • Both participants' generations failing in a couple/compatibility reading (both deducted credits are restored)
   the consumed credit(s) are returned to your balance automatically. No support request is needed.
 - Credits consumed due to user error (incomplete input, refreshing the page before submitting, abandoning the session, etc.) are not restored.
@@ -91,7 +91,7 @@ D) 크레딧 사용 추적:
 - 자동 크레딧 복구 — 다음과 같이 당사 시스템 측 문제로 리딩이 실패한 경우 차감된 크레딧이 자동으로 잔액에 복구되며, 별도 문의는 필요하지 않습니다:
   • LLM 공급자 비가용 또는 호출 제한
   • 생성 오류 또는 빈/유효하지 않은 AI 응답
-  • 상담사의 답변이 끝까지 오지 못하고 끊긴 경우
+  • 상담사의 답변이 끝까지 오지 못하고 끊긴 경우 (한 번에 드릴 수 있는 가장 긴 길이에 닿은 답변은 끝까지 온 답변으로 보며, 그 사실을 답변 끝에 적습니다)
   • 커플/궁합 리딩에서 양측 생성이 모두 실패한 경우 (차감된 두 크레딧 모두 복구)
 - 사용자 측 오류(입력 미완료, 제출 전 페이지 새로고침, 세션 이탈 등)로 소진된 크레딧은 복구되지 않습니다.
 - 결과에 동의하지 않거나 만족스럽지 않은 리딩, 해석이 다르다고 느끼는 리딩에 사용된 크레딧은 복구되지 않습니다 — 제3조 참조.`,
