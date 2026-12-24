@@ -228,7 +228,7 @@ describe('what an answer must do', () => {
     en: {
       'the reason, in plain words': /Give each main point one chart reason, said by what it means/,
       'the date of a near day': /copy the date from the next seven days .*never "this week/,
-      'picked times only if they are there': /from PICKED BY THE CALCULATION if it is there/,
+      'picked times only if they are there': /from PICKED BY THE CALCULATION,? if it is there/i,
       'three dated lines at the end': /more than two dates, close with the three that matter/,
       'a past year to check': /if not, tell me; your memory outranks the chart/,
       'length of a follow-up':

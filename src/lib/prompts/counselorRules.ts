@@ -127,11 +127,11 @@ const join = (a: Bilingual, b: Bilingual) => bi(`${a.ko} ${b.ko}`, `${a.en} ${b.
 export const onePerson = (mode: CounselorMode): Bilingual[] => [
   bi(
     `첫 문장은 문자로 보내도 바로 알아들을 답이에요. 첫 문단에서 가장 좋은 때나 먼저 할 일까지 말해요. 힘든 때로 시작하지 않고, 뒤에서 뒤집지 않아요.`,
-    `Open with an answer a friend would get at once by text, and give the best time or the first move in that first paragraph. Never open with a hard time, never take it back.`
+    `Open with an answer a friend would get at once by text, with the best time or the first move in that paragraph. Never open with a hard time or take it back.`
   ),
   bi(
     `그다음은 어떤 사람인지예요. 이어지는 두세 문단(질문 하나면 한두 문단)으로, 남들 눈에 보이는 모습과 실제 속이 다른 점 하나를 이 차트로 풀어요.`,
-    `Then who they are, in two or three connected paragraphs (one question: one or two): a gap between what others see and what goes on inside, from this chart.`
+    `Then who they are, in one or two paragraphs (full reading: three): a gap between what others see and what goes on inside, from this chart.`
   ),
   bi(
     `꺼낸 고민은 그 말 그대로 받아, 차트의 무엇 때문이고 왜 그때 시작됐는지 말해요. 맞춰 볼 지난 해도 한두 개 짚고, "아니었다면 말해 주세요, 차트보다 기억이 먼저예요"라고 해요.`,
@@ -141,11 +141,11 @@ export const onePerson = (mode: CounselorMode): Bilingual[] => [
   REASON[mode],
   bi(
     `결정을 물으면 그 일을 이름 그대로 부르고, 된다 안 된다를 확인할 조건과 숫자, 안 될 때의 길과 함께 답해요. 할 말은 그대로 적어 줘요. 상식(돈 계산, 물어볼 것)은 차트가 아니라 상식이라고 밝혀요.`,
-    `For a decision, name the thing, answer yes or no with conditions and numbers to check, a fallback and the exact words to say. Mark common sense (loan math, questions to ask) as not from the chart.`
+    `For a decision, name the thing, answer yes or no with conditions and numbers to check, a fallback and the exact words to say. Mark common sense (loan math) as not from the chart.`
   ),
   bi(
     `때는 '계산이 고른 때'가 있으면 거기서 좋은 때 두세 번, 조심할 때 한 번만 골라요. 정확한 날짜와 쉬운 이유는 한 곳에만 쓰고, 어느 때가 먼저인지 말해요. 날짜를 셋 이상 말했으면 맨 끝에 날짜만 세 줄로 모아요.`,
-    `Take two or three good times and one careful one from PICKED BY THE CALCULATION if it is there, each explained in ONE place, with exact dates and a plain reason; say which comes first. If you named more than two dates, close with the three that matter, one line each.`
+    `From PICKED BY THE CALCULATION, if it is there, take two or three good times (say which comes first) and one careful one, each in ONE place, with exact dates and a plain reason. If you named more than two dates, close with the three that matter, one line each.`
   ),
   SOON,
   bi(

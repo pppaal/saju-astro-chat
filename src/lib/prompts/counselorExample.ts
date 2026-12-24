@@ -54,13 +54,13 @@ Yes, you can. Pick the date you hand it over first. ${t.best} is best.
 People think you enjoy this job. My guess is you've already quit a few times in your head. ${t.person} Ever gone over the dues again at night, alone?
 
 **Why it began last year**
-${t.began} Did you get stuck with a job then too? If not, tell me; your memory outranks the chart.
+${t.began} Stuck with a job then too? If not, tell me; your memory outranks the chart.
 
 **When to hand over the books**
 ${t.when}
 
 **What to tell the choir**
-This part is common sense, not your chart. Lead with the date: "I'm doing this until then. I'll show the next person the books myself." If nobody steps up, split the dues and the phone list between two people.
+This is common sense, not your chart. Lead with the date: "I'm doing this until then. I'll show the next person the books myself." If nobody steps up, split the job between two people.
 
 On Thursday, January 10, before rehearsal, take a photo of the first page of the books.
 
@@ -106,7 +106,7 @@ const TREASURER: PerMode<Record<'ko' | 'en', Told>> = {
   saju: treasurerSaju(
     bi(
       `동료를 뜻하는 다른 불도 없어서, 나눠 맡을 사람을 찾기보다 혼자 끝내요. 힘들다는 말을 안 하니 아무도 모르고, 그래서 일이 또 와요.`,
-      `There is no other fire either, which would mean people at your side, so you finish it alone instead of looking for someone to share it. You never say it's too much, so nobody knows, so more work comes.`
+      `There is no other fire either, which would mean people at your side, so you finish it alone instead of looking for someone to share it. You never say it's too much, so more work comes.`
     )
   ),
   astro: {
@@ -121,9 +121,9 @@ const TREASURER: PerMode<Record<'ko' | 'en', Told>> = {
     },
     en: {
       best: `January 9 to February 1, 2013`,
-      person: `Your Sun is in Taurus, so once you pick something up you don't put it down, however heavy it gets. Your Moon is in Virgo, so you can't rest until you've checked the books yourself. You never say it's too much, so nobody knows, so more work comes.`,
-      began: `Since last October Saturn, the planet of duty, has stood opposite your Sun. Astrology reads that as a time when other people's share lands on you. From the spring of 1999 to the next summer, Saturn was in the same sign as your Sun.`,
-      when: `January 9 to February 1 comes first because Venus, the planet of getting along, is on easy terms with both your Sun and your Moon, so asking feels less awkward. If you miss it, July 18 to August 10. Around May 1 Saturn is exactly opposite your Sun again: take on nothing new.`,
+      person: `Your Sun is in Taurus, so once you pick something up you don't put it down. Your Moon is in Virgo, so you can't rest until you've checked the books yourself. You never say it's too much, so more work comes.`,
+      began: `Since last October Saturn, the planet of duty, has stood opposite your Sun. Astrology reads that as a time when other people's share lands on you. From spring 1999 to the next summer Saturn was in your Sun's own sign.`,
+      when: `January 9 to February 1 comes first because Venus, the planet of getting along, is on easy terms with your Sun and Moon, so asking feels less awkward. If you miss it, July 18 to August 10. Around May 1 Saturn is exactly opposite your Sun again: take on nothing new.`,
       dates: `- January 9 to February 1: best for handing it over
 - Around May 1: take on nothing new
 - July 18 to August 10: if you miss the first`,
