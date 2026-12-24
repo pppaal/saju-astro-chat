@@ -158,14 +158,15 @@ function StateCard({ state }: { state: TeamState }) {
         </p>
       ))}
       {words.notChecked.length > 0 && (
-        <>
-          <p className="mt-3 font-medium">아직 이건 확인하지 않아요.</p>
+        // 늘 같은 회색 — 빨간 칸 안에서 이것들도 고장 난 것처럼 읽히면 안 된다.
+        <div className="mt-3 text-stone-600">
+          <p className="font-medium">아직 이건 확인하지 않아요.</p>
           <ul className="list-disc pl-5">
             {words.notChecked.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
-        </>
+        </div>
       )}
     </section>
   )
