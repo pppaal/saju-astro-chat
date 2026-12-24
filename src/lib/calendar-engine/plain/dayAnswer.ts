@@ -13,7 +13,7 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
 import { gloss } from './plainGloss'
-import type { DayAct, PlainDay } from './plainTypes'
+import type { DayAct, PlainDay, PlainReason } from './plainTypes'
 
 export interface DayAnswer {
   line: string
@@ -27,15 +27,32 @@ export interface DayAnswerOptions {
   lunarYearAnimal?: string
 }
 
+/** The because of a row under the 'Why:' of the day. null: the 'Why:' has said it already. */
+export const becauseOf = (act: DayAct): string | null =>
+  act.short === undefined ? act.why : act.short
+
 /** The rows of a day with the one on the mark's side first. Empty without `acts`. */
-export function actRows(day: PlainDay): Array<DayAct & { side: 'do' | 'leave' }> {
+export function actRows(
+  day: PlainDay
+): Array<DayAct & { side: 'do' | 'leave'; because: string | null }> {
   const a = day.acts
   if (!a) return []
   const order = a.lead === 'do' ? (['do', 'leave'] as const) : (['leave', 'do'] as const)
   return order.flatMap((side) => {
     const act = a[side]
-    return act ? [{ ...act, side }] : []
+    return act ? [{ ...act, side, because: becauseOf(act) }] : []
   })
+}
+
+/**
+ * The Korean-astrology reasons of the fold: first the ones the window has just named, then the rest of the
+ * card's own rows. The card alone keeps three at most, and used to leave out the very reason of the 'Why:'.
+ */
+export function foldReasons(day: PlainDay): PlainReason[] {
+  if (!day.ev) return []
+  const { groups, saju } = day.ev
+  const named = (day.acts?.keys ?? []).flatMap((k) => groups.find((g) => g.key === k) ?? [])
+  return [...named, ...saju.filter((r) => !named.some((n) => n.key === r.key))]
 }
 
 export function dayAnswer(

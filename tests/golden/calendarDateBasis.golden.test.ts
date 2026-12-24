@@ -141,12 +141,21 @@ const PEOPLE: Record<keyof typeof golden.people, Birth> = {
  */
 const beforeP6 = (pm: PlainMonth): unknown => {
   const { key: _key, ...month } = pm
-  return {
+  return withOldNames({
     ...month,
     events: pm.events.filter((e) => e.kind !== 'day'),
     days: pm.days.map(({ acts: _acts, ...d }) => ({ ...d, note: d.note.title })),
-  }
+  })
 }
+
+/** Two points of the sky got plainer names with p6. Only these words differ from the older sentences. */
+const RENAMED = [
+  ['Lilith (the Moon’s far point)', 'Black Moon Lilith'],
+  ['the Moon’s far point (Lilith)', 'your Lilith point'],
+  ['stands for who you are.', 'stands for you and your energy.'],
+] as const
+const withOldNames = (x: unknown): unknown =>
+  JSON.parse(RENAMED.reduce((s, [now, old]) => s.replaceAll(now, old), JSON.stringify(x)))
 
 describeRealEphemeris('calendar date basis on the real engine', () => {
   it('birth-zone outputs stay byte-identical (goldens from before the date basis)', async () => {

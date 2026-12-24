@@ -1,6 +1,6 @@
 /** What a day says first: the lead row of `acts`, or the older line and reason in plain words. */
 import { describe, expect, it } from 'vitest'
-import { actRows, dayAnswer } from '@/lib/calendar-engine/plain/dayAnswer'
+import { actRows, dayAnswer, foldReasons } from '@/lib/calendar-engine/plain/dayAnswer'
 import type { PlainDay } from '@/lib/calendar-engine/plain/plainTypes'
 import { actsOf, makeMonth } from '../../../components/calendar/fortune/fixture'
 
@@ -35,5 +35,18 @@ describe('dayAnswer', () => {
       'leave',
     ])
     expect(actRows(old(4))).toEqual([])
+  })
+
+  it('opens the fold with the reasons the window has named, each once', () => {
+    const day = withActs(4)
+    const [a, b] = day.ev!.saju
+    const extra = { ...a, key: 'rel:子|time|b', long: 'Rat day rubs against your birth-hour Goat' }
+    const ev = { ...day.ev!, saju: [a, b], groups: [a, b, extra] }
+    const order = (keys?: string[]) =>
+      foldReasons({ ...day, ev, acts: { ...day.acts!, keys } }).map((r) => r.key)
+    expect(order([extra.key, b.key])).toEqual([extra.key, b.key, a.key])
+    // A saved month from before: the card's own rows.
+    expect(order()).toEqual([a.key, b.key])
+    expect(foldReasons({ ...day, ev: null })).toEqual([])
   })
 })

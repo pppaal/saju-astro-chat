@@ -1,37 +1,38 @@
 {
   "en": {
     "who": "In Korean astrology you were born on a Fire day. Earth and Metal days suit you best.",
-    "under": "All 4 good days are Earth or Metal days.",
+    "under": "All 4 good days are Earth or Metal days. Most other Earth or Metal days have animals that clash.",
     "days": {
       "2027-01-01": {
         "k": "mixed",
         "name": "Metal Dragon day",
-        "mark": null,
-        "1 leave": {
-          "text": "Don’t bring up the past over dessert.",
-          "why": "It’s a Dragon day. Your family sign is the Dog, and those two are opposites.",
-          "short": "Your family sign is the Dog, and Dragon and Dog are opposites.",
-          "topic": "home"
-        },
-        "2 do": {
+        "mark": "It’s a Metal Dragon day. Metal is a good element for you, but the Dragon is the opposite of the Dog, your birth year and family sign.",
+        "1 do": {
           "text": "Do nothing together for an hour.",
-          "why": "Your sign for close people is the Rooster, and Dragon and Rooster are a classic pair.",
+          "why": "A Dragon day goes hand in hand with the Rooster, your birth day and sign for close people.",
+          "short": "Your birth day and sign for close people is the Rooster, the classic match for the Dragon.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "Don’t bring up the past over dessert.",
+          "why": "The Dragon is the opposite of the Dog, your birth year and family sign.",
+          "short": null,
+          "topic": "home"
         }
       },
       "2027-01-02": {
         "k": "good",
         "name": "Metal Snake day",
-        "mark": "It’s a Metal Snake day. 5 of the 8 parts of your birth chart are Wood or Fire, and Metal balances them.",
+        "mark": "It’s a Metal Snake day. Only 1 of the 8 parts of your birth chart is Metal, so a Metal day helps.",
         "1 do": {
-          "text": "Have brunch with the person you like best.",
-          "why": "It’s a Snake day. Your sign for close people is the Rooster, and those two are a team.",
-          "short": "Your sign for close people is the Rooster, and Snake and Rooster are a team.",
+          "text": "Go out for coffee, just the two of you.",
+          "why": "It’s a Snake day, a good match for the Rooster, your birth day and sign for close people.",
+          "short": "Snake and Rooster are a good match, and the Rooster is your birth day and sign for close people.",
           "topic": "people"
         },
         "2 leave": {
           "text": "Skip the old family debate.",
-          "why": "Your family sign is the Dog, and Snake and Dog don’t get along.",
+          "why": "Your birth year and family sign is the Dog, a bad match for the Snake.",
           "topic": "home"
         }
       },
@@ -41,13 +42,12 @@
         "mark": null,
         "1 do": {
           "text": "Make a gift instead of choosing one.",
-          "why": "It’s a Horse day. Your project sign is the Goat, and those two are a classic pair.",
-          "short": "Your project sign is the Goat, and Horse and Goat are a classic pair.",
+          "why": "A Horse day goes hand in hand with the Goat, your birth hour and project sign.",
           "topic": "making"
         },
         "2 leave": {
-          "text": "Don’t say sorry for doing nothing.",
-          "why": "For someone born on a Fire day, a Water day can mean duties that pile up.",
+          "text": "Don’t pack your day off with favors.",
+          "why": "You were born on a Fire day, so Water can mean duties that pile up.",
           "topic": "duty"
         }
       },
@@ -55,95 +55,92 @@
         "k": "mixed",
         "name": "Water Goat day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t take sides in a family fight.",
-          "why": "It’s a Goat day. Your family sign is the Dog, and those two rub each other the wrong way.",
-          "short": "Your family sign is the Dog, and Goat and Dog rub each other the wrong way.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Write down what you said you’d do.",
-          "why": "For someone born on a Fire day, a Water day is for keeping promises.",
+          "why": "It’s a Water day, and for a Fire birthday that’s a day for keeping promises.",
           "topic": "duty"
+        },
+        "2 leave": {
+          "text": "Don’t take sides in a family fight.",
+          "why": "Goat and Dog are an awkward match, and the Dog is your birth year and family sign.",
+          "topic": "home"
         }
       },
       "2027-01-05": {
         "k": "mixed",
         "name": "Wood Monkey day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t argue at work. Write it down first.",
-          "why": "It’s a Monkey day. Your work sign is the Rabbit, and those two don’t get along.",
-          "short": "Your work sign is the Rabbit, and Monkey and Rabbit don’t get along.",
-          "topic": "work"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Write down one thing you didn’t know.",
-          "why": "For someone born on a Fire day, a Wood day is for learning and being looked after.",
+          "why": "It’s a Wood day, and for a Fire birthday that’s a day for learning and being looked after.",
           "topic": "learn"
+        },
+        "2 leave": {
+          "text": "Don’t argue at work. Write it down first.",
+          "why": "Your birth month and work sign is the Rabbit, a bad match for the Monkey.",
+          "topic": "work"
         }
       },
       "2027-01-06": {
         "k": "ordinary",
         "name": "Wood Rooster day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t take on one more job at work.",
-          "why": "It’s a Rooster day. Your work sign is the Rabbit, and those two are opposites.",
-          "short": "Your work sign is the Rabbit, and Rooster and Rabbit are opposites.",
-          "topic": "work"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Hand half of your list to someone else.",
-          "why": "The Rooster is one of your two helper animals.",
+          "why": "It’s a Rooster day. Your two helper animals are the Pig and the Rooster.",
           "topic": "help"
+        },
+        "2 leave": {
+          "text": "Don’t take on one more job at work.",
+          "why": "Rooster and Rabbit are opposites, and the Rabbit is your birth month and work sign.",
+          "topic": "work"
         }
       },
       "2027-01-07": {
         "k": "mixed",
         "name": "Fire Dog day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t show your draft yet.",
-          "why": "It’s a Dog day. Your project sign is the Goat, and those two rub each other the wrong way.",
-          "short": "Your project sign is the Goat, and Dog and Goat rub each other the wrong way.",
-          "topic": "making"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Say “same here” and tell the story.",
-          "why": "You were born on a Fire day too, and two alike make a day for friends.",
+          "why": "It’s a Fire day. You were born on one too, and two alike make a day for friends.",
           "topic": "friends"
+        },
+        "2 leave": {
+          "text": "Don’t show your draft yet.",
+          "why": "Your birth hour and project sign is the Goat, an awkward match for the Dog.",
+          "topic": "making"
         }
       },
       "2027-01-08": {
         "k": "easy",
         "name": "Fire Pig day",
-        "mark": "It’s a Fire Pig day. 5 of the 8 parts of your birth chart are Wood or Fire already.",
+        "mark": "It’s a Fire Pig day. More than half of your birth chart is Wood or Fire, so you don’t need more Fire.",
         "1 leave": {
           "text": "Don’t reply just to be right.",
           "why": "It’s a Fire day. You were born on one too, and two alike can mean rivals.",
-          "short": "You were born on a Fire day too, and two alike can mean rivals.",
+          "short": "Fire is your own element, and two alike can mean rivals.",
           "topic": "friends"
         },
         "2 do": {
           "text": "Ask someone to look it over before you send it.",
-          "why": "The Pig is one of your two helper animals.",
+          "why": "Your two helper animals are the Pig and the Rooster.",
           "topic": "help"
         }
       },
       "2027-01-09": {
         "k": "mixed",
         "name": "Earth Rat day",
-        "mark": null,
+        "mark": "It’s an Earth Rat day. Even on an Earth day, the Rat is a bad match for the Goat, your birth hour and project sign.",
         "1 do": {
-          "text": "Make a toast, even with water.",
-          "why": "It’s an Earth day. For someone born on a Fire day, that’s a day for saying what you think.",
-          "short": "For someone born on a Fire day, an Earth day is for saying what you think.",
+          "text": "Give the speech you practice in the shower.",
+          "why": "It’s an Earth day. For a Fire birthday, that’s a day for saying what you think.",
+          "short": "You were born on a Fire day, so Earth stands for saying what you think.",
           "topic": "talk"
         },
         "2 leave": {
-          "text": "Don’t order supplies for a new idea yet.",
-          "why": "Your project sign is the Goat, and Rat and Goat don’t get along.",
+          "text": "Don’t stay up late over your project.",
+          "why": "The Rat is a bad match for the Goat, your birth hour and project sign.",
+          "short": null,
           "topic": "making"
         }
       },
@@ -152,62 +149,63 @@
         "name": "Earth Ox day",
         "mark": "It’s an Earth Ox day. 5 of the 8 parts of your birth chart are Wood or Fire, and Earth balances them.",
         "1 do": {
-          "text": "Go out for coffee, just the two of you.",
-          "why": "It’s an Ox day. Your sign for close people is the Rooster, and those two are a team.",
-          "short": "Your sign for close people is the Rooster, and Ox and Rooster are a team.",
+          "text": "Have brunch with the person you like best.",
+          "why": "An Ox day goes well with the Rooster, your birth day and sign for close people.",
+          "short": "The Ox is a good match for the Rooster, your birth day and sign for close people.",
           "topic": "people"
         },
         "2 leave": {
           "text": "Leave your own project alone for one day.",
-          "why": "Your project sign is the Goat, and Ox and Goat are opposites.",
+          "why": "Ox and Goat are opposites, and the Goat is your birth hour and project sign.",
           "topic": "making"
         }
       },
       "2027-01-11": {
         "k": "easy",
         "name": "Metal Tiger day",
-        "mark": "It’s a Metal Tiger day. Korean astrology calls it a “Pushback day” for you.",
+        "mark": "It’s a Metal Tiger day. Metal suits you, but the Tiger is a bad match for the Rooster, your birth day and sign for close people.",
         "1 leave": {
           "text": "Don’t bring up the old fight.",
-          "why": "It’s a Tiger day. Your sign for close people is the Rooster, and those two don’t get along.",
-          "short": "Your sign for close people is the Rooster, and Tiger and Rooster don’t get along.",
+          "why": "A Tiger day doesn’t get along with the Rooster, your birth day and sign for close people.",
+          "short": null,
           "topic": "people"
         },
         "2 do": {
           "text": "Do the two-minute thing right now.",
-          "why": "For someone born on a Fire day, a Metal day is for getting things done.",
+          "why": "The day is slow, but for someone born on a Fire day Metal is still good for getting things done.",
           "topic": "things"
         }
       },
       "2027-01-12": {
         "k": "mixed",
         "name": "Metal Rabbit day",
-        "mark": null,
-        "1 leave": {
-          "text": "Don’t read too much into a short reply.",
-          "why": "It’s a Rabbit day. Your sign for close people is the Rooster, and those two are opposites.",
-          "short": "Your sign for close people is the Rooster, and Rabbit and Rooster are opposites.",
-          "topic": "people"
-        },
-        "2 do": {
-          "text": "Check off three small things before lunch.",
-          "why": "For someone born on a Fire day, a Metal day is for getting things done.",
+        "mark": "It’s a Metal Rabbit day. Metal is a good element for you, but the Rabbit is the opposite of the Rooster, your birth day and sign for close people.",
+        "1 do": {
+          "text": "Make the call you’ve moved to “tomorrow.”",
+          "why": "It’s a Metal day, and for a Fire birthday that’s a day for getting things done.",
+          "short": "With Fire as your own element, Metal is for getting things done.",
           "topic": "things"
+        },
+        "2 leave": {
+          "text": "Don’t read too much into a short reply.",
+          "why": "The Rabbit is the opposite of the Rooster, your birth day and sign for close people.",
+          "short": null,
+          "topic": "people"
         }
       },
       "2027-01-13": {
         "k": "easy",
         "name": "Water Dragon day",
-        "mark": null,
+        "mark": "It’s a Water Dragon day. Your birth year and family sign is the Dog, the opposite of the Dragon.",
         "1 leave": {
           "text": "Don’t rush into a promise to your family.",
-          "why": "It’s a Dragon day. Your family sign is the Dog, and those two are opposites.",
-          "short": "Your family sign is the Dog, and Dragon and Dog are opposites.",
+          "why": "A Dragon day goes against the Dog, your birth year and family sign.",
+          "short": null,
           "topic": "home"
         },
         "2 do": {
           "text": "Call the person you like best. Don’t text.",
-          "why": "Your sign for close people is the Rooster, and Dragon and Rooster are a classic pair.",
+          "why": "Dragon and Rooster are a classic pair, and the Rooster is your birth day and sign for close people.",
           "topic": "people"
         }
       },
@@ -215,64 +213,60 @@
         "k": "mixed",
         "name": "Water Snake day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t ask who left the dishes.",
-          "why": "It’s a Snake day. Your family sign is the Dog, and those two don’t get along.",
-          "short": "Your family sign is the Dog, and Snake and Dog don’t get along.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Say the nice thing out loud at dinner.",
-          "why": "Your sign for close people is the Rooster, and Snake and Rooster are a team.",
+          "why": "A Snake day goes well with the Rooster, your birth day and sign for close people.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "Don’t ask who left the dishes.",
+          "why": "The Snake is a bad match for the Dog, your birth year and family sign.",
+          "topic": "home"
         }
       },
       "2027-01-15": {
         "k": "ordinary",
         "name": "Wood Horse day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t write another list of pros and cons.",
-          "why": "It’s a Wood day. For someone born on a Fire day, that can mean overthinking.",
-          "short": "For someone born on a Fire day, a Wood day can mean overthinking.",
-          "topic": "learn"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Give your own project the first free hour.",
-          "why": "Your project sign is the Goat, and Horse and Goat are a classic pair.",
+          "why": "It’s a Horse day, the classic match for the Goat, your birth hour and project sign.",
           "topic": "making"
+        },
+        "2 leave": {
+          "text": "Don’t write another list of pros and cons.",
+          "why": "You were born on a Fire day, so Wood can mean overthinking.",
+          "topic": "learn"
         }
       },
       "2027-01-16": {
         "k": "mixed",
         "name": "Wood Goat day",
         "mark": null,
-        "1 leave": {
-          "text": "Visit family, but don’t stay all day.",
-          "why": "It’s a Goat day. Your family sign is the Dog, and those two rub each other the wrong way.",
-          "short": "Your family sign is the Dog, and Goat and Dog rub each other the wrong way.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Watch the documentary you saved.",
-          "why": "For someone born on a Fire day, a Wood day is for learning and being looked after.",
+          "why": "It’s a Wood day. For a Fire birthday, that’s a day for learning and being looked after.",
           "topic": "learn"
+        },
+        "2 leave": {
+          "text": "Visit family, but don’t stay all day.",
+          "why": "Your birth year and family sign is the Dog, an awkward match for the Goat.",
+          "topic": "home"
         }
       },
       "2027-01-17": {
         "k": "mixed",
         "name": "Fire Monkey day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t tell that work story again.",
-          "why": "It’s a Monkey day. Your work sign is the Rabbit, and those two don’t get along.",
-          "short": "Your work sign is the Rabbit, and Monkey and Rabbit don’t get along.",
-          "topic": "work"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Order one big dish and share it.",
-          "why": "You were born on a Fire day too, and two alike make a day for friends.",
+          "why": "It’s a Fire day, like the day you were born, and two alike make a day for friends.",
           "topic": "friends"
+        },
+        "2 leave": {
+          "text": "Don’t tell that work story again.",
+          "why": "The Monkey is a bad match for the Rabbit, your birth month and work sign.",
+          "topic": "work"
         }
       },
       "2027-01-18": {
@@ -280,110 +274,110 @@
         "name": "Fire Rooster day",
         "mark": null,
         "1 do": {
-          "text": "Need a tool? Borrow it from a neighbor.",
-          "why": "It’s a Rooster day. The Rooster is one of your two helper animals.",
-          "short": "The Rooster is one of your two helper animals.",
+          "text": "Call the person who always knows how.",
+          "why": "It’s a Rooster day. Your birth day comes with two helper animals, and the Rooster is one.",
           "topic": "help"
         },
         "2 leave": {
           "text": "Leave work alone, even one email.",
-          "why": "Your work sign is the Rabbit, and Rooster and Rabbit are opposites.",
+          "why": "Your birth month and work sign is the Rabbit, the opposite of the Rooster.",
           "topic": "work"
         }
       },
       "2027-01-19": {
         "k": "good",
         "name": "Earth Dog day",
-        "mark": "It’s an Earth Dog day. 5 of the 8 parts of your birth chart are Wood or Fire, and Earth balances them.",
+        "mark": "It’s an Earth Dog day. Earth is the element that helps your birth chart most.",
         "1 do": {
           "text": "Say what you really think of the plan.",
-          "why": "It’s an Earth day. For someone born on a Fire day, that’s a day for saying what you think.",
-          "short": "For someone born on a Fire day, an Earth day is for saying what you think.",
+          "why": "It’s an Earth day, and for a Fire birthday that’s a day for saying what you think.",
+          "short": "With Fire as your own element, Earth is for saying what you think.",
           "topic": "talk"
         },
         "2 leave": {
           "text": "Don’t start a second project.",
-          "why": "Your project sign is the Goat, and Dog and Goat rub each other the wrong way.",
+          "why": "The Dog is an awkward match for the Goat, your birth hour and project sign.",
           "topic": "making"
         }
       },
       "2027-01-20": {
         "k": "ordinary",
         "name": "Earth Pig day",
-        "mark": null,
+        "mark": "It’s an Earth Pig day. Even on an Earth day, Pig and Rabbit (your birth month and work sign) add up to Wood, which your birth chart doesn’t need.",
         "1 do": {
           "text": "Ask someone who has done it before.",
           "why": "It’s a Pig day. The Pig is one of your two helper animals.",
-          "short": "The Pig is one of your two helper animals.",
+          "short": "Your birth day comes with two helper animals, and the Pig is one.",
           "topic": "help"
         },
         "2 leave": {
           "text": "Don’t fill every silence.",
-          "why": "For someone born on a Fire day, an Earth day can mean too much talk.",
+          "why": "You were born on a Fire day, so Earth can mean too much talk.",
           "topic": "talk"
         }
       },
       "2027-01-21": {
         "k": "easy",
         "name": "Metal Rat day",
-        "mark": null,
+        "mark": "It’s a Metal Rat day. Metal suits you, but the Rat is a bad match for the Goat, your birth hour and project sign.",
         "1 leave": {
           "text": "Don’t post it the minute it’s done.",
-          "why": "It’s a Rat day. Your project sign is the Goat, and those two don’t get along.",
-          "short": "Your project sign is the Goat, and Rat and Goat don’t get along.",
+          "why": "A Rat day doesn’t get along with the Goat, your birth hour and project sign.",
+          "short": null,
           "topic": "making"
         },
         "2 do": {
-          "text": "Make the call you’ve moved to “tomorrow.”",
-          "why": "For someone born on a Fire day, a Metal day is for getting things done.",
+          "text": "Check off three small things before lunch.",
+          "why": "Even on a slow day, Metal is your element for getting things done.",
           "topic": "things"
         }
       },
       "2027-01-22": {
         "k": "mixed",
         "name": "Metal Ox day",
-        "mark": null,
-        "1 leave": {
-          "text": "Don’t ask ten people if your idea is good.",
-          "why": "It’s an Ox day. Your project sign is the Goat, and those two are opposites.",
-          "short": "Your project sign is the Goat, and Ox and Goat are opposites.",
-          "topic": "making"
-        },
-        "2 do": {
+        "mark": "It’s a Metal Ox day. Metal is a good element for you, but the Ox is the opposite of the Goat, your birth hour and project sign.",
+        "1 do": {
           "text": "Take a walk with someone, phones in pockets.",
-          "why": "Your sign for close people is the Rooster, and Ox and Rooster are a team.",
+          "why": "It’s an Ox day, a good match for the Rooster, your birth day and sign for close people.",
+          "short": "Ox and Rooster are a good match, and the Rooster is your birth day and sign for close people.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "Don’t ask ten people if your idea is good.",
+          "why": "The Ox is the opposite of the Goat, your birth hour and project sign.",
+          "short": null,
+          "topic": "making"
         }
       },
       "2027-01-23": {
         "k": "easy",
         "name": "Water Tiger day",
-        "mark": "It’s a Water Tiger day. Korean astrology calls it a “Pushback day” for you.",
+        "mark": "It’s a Water Tiger day. Fire is your own element, and Water puts it out.",
         "1 leave": {
           "text": "Don’t say “you always” or “you never.”",
-          "why": "It’s a Tiger day. Your sign for close people is the Rooster, and those two don’t get along.",
-          "short": "Your sign for close people is the Rooster, and Tiger and Rooster don’t get along.",
+          "why": "It’s a Tiger day, a bad match for the Rooster, your birth day and sign for close people.",
+          "short": "Your birth day and sign for close people is the Rooster, a bad match for the Tiger.",
           "topic": "people"
         },
         "2 do": {
           "text": "Write the thank-you note you owe.",
-          "why": "For someone born on a Fire day, a Water day is for keeping promises.",
+          "why": "The day is slow, but for someone born on a Fire day Water is still good for keeping promises.",
           "topic": "duty"
         }
       },
       "2027-01-24": {
         "k": "easy",
         "name": "Water Rabbit day",
-        "mark": null,
+        "mark": "It’s a Water Rabbit day. Your birth day and sign for close people is the Rooster, the opposite of the Rabbit.",
         "1 leave": {
           "text": "Don’t count who did more.",
-          "why": "It’s a Rabbit day. Your sign for close people is the Rooster, and those two are opposites.",
-          "short": "Your sign for close people is the Rooster, and Rabbit and Rooster are opposites.",
+          "why": "A Rabbit day goes against the Rooster, your birth day and sign for close people.",
+          "short": null,
           "topic": "people"
         },
         "2 do": {
           "text": "Do the favor you said you’d do “sometime.”",
-          "why": "For someone born on a Fire day, a Water day is for keeping promises.",
+          "why": "One good side: with Fire as your own element, Water is for keeping promises.",
           "topic": "duty"
         }
       },
@@ -391,111 +385,109 @@
         "k": "mixed",
         "name": "Wood Dragon day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t call home to win an argument.",
-          "why": "It’s a Dragon day. Your family sign is the Dog, and those two are opposites.",
-          "short": "Your family sign is the Dog, and Dragon and Dog are opposites.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Leave a nice note where they’ll find it.",
-          "why": "Your sign for close people is the Rooster, and Dragon and Rooster are a classic pair.",
+          "why": "A Dragon day goes hand in hand with the Rooster, your birth day and sign for close people.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "Don’t call home to win an argument.",
+          "why": "Dragon and Dog are opposites, and the Dog is your birth year and family sign.",
+          "topic": "home"
         }
       },
       "2027-01-26": {
         "k": "mixed",
         "name": "Wood Snake day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t take things at home without asking.",
-          "why": "It’s a Snake day. Your family sign is the Dog, and those two don’t get along.",
-          "short": "Your family sign is the Dog, and Snake and Dog don’t get along.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Ask how their day was, and really listen.",
-          "why": "Your sign for close people is the Rooster, and Snake and Rooster are a team.",
+          "why": "A Snake day goes well with the Rooster, your birth day and sign for close people.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "Don’t take things at home without asking.",
+          "why": "Snake and Dog don’t get along, and the Dog is your birth year and family sign.",
+          "topic": "home"
         }
       },
       "2027-01-27": {
         "k": "mixed",
         "name": "Fire Horse day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t send the long work email. Save it.",
-          "why": "It’s a Horse day. Your work sign is the Rabbit, and those two rub each other the wrong way.",
-          "short": "Your work sign is the Rabbit, and Horse and Rabbit rub each other the wrong way.",
-          "topic": "work"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Say your idea out loud, in one sentence.",
-          "why": "Your project sign is the Goat, and Horse and Goat are a classic pair.",
+          "why": "A Horse day goes hand in hand with the Goat, your birth hour and project sign.",
           "topic": "making"
+        },
+        "2 leave": {
+          "text": "Don’t send the long work email. Save it.",
+          "why": "Horse and Rabbit are an awkward match, and the Rabbit is your birth month and work sign.",
+          "topic": "work"
         }
       },
       "2027-01-28": {
         "k": "mixed",
         "name": "Fire Goat day",
         "mark": null,
-        "1 leave": {
-          "text": "Don’t tell a relative how to live.",
-          "why": "It’s a Goat day. Your family sign is the Dog, and those two rub each other the wrong way.",
-          "short": "Your family sign is the Dog, and Goat and Dog rub each other the wrong way.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "Take a friend along, wherever you go.",
-          "why": "You were born on a Fire day too, and two alike make a day for friends.",
+          "why": "It’s a Fire day. You were born on a Fire day too, and two alike make a day for friends.",
           "topic": "friends"
+        },
+        "2 leave": {
+          "text": "Don’t tell a relative how to live.",
+          "why": "The Goat is an awkward match for the Dog, your birth year and family sign.",
+          "topic": "home"
         }
       },
       "2027-01-29": {
         "k": "mixed",
         "name": "Earth Monkey day",
-        "mark": null,
+        "mark": "It’s an Earth Monkey day. Even on an Earth day, the Monkey is a bad match for the Rabbit, your birth month and work sign.",
         "1 do": {
           "text": "Say your idea while everyone’s still there.",
-          "why": "It’s an Earth day. For someone born on a Fire day, that’s a day for saying what you think.",
-          "short": "For someone born on a Fire day, an Earth day is for saying what you think.",
+          "why": "It’s an Earth day. You were born on a Fire day, so Earth stands for saying what you think.",
+          "short": "Earth days are for saying what you think when your own element is Fire.",
           "topic": "talk"
         },
         "2 leave": {
           "text": "Don’t redo a coworker’s part.",
-          "why": "Your work sign is the Rabbit, and Monkey and Rabbit don’t get along.",
+          "why": "The Monkey is a bad match for the Rabbit, your birth month and work sign.",
+          "short": null,
           "topic": "work"
         }
       },
       "2027-01-30": {
         "k": "best",
         "name": "Earth Rooster day",
-        "mark": "It’s an Earth Rooster day. 5 of the 8 parts of your birth chart are Wood or Fire, and Earth balances them.",
+        "mark": "It’s an Earth Rooster day. Earth suits you best of all, and the Rooster is one of your two helper animals. No other good day in January has both.",
         "1 do": {
           "text": "Ask for the big favor, the one you keep putting off.",
           "why": "It’s a Rooster day. The Rooster is one of your two helper animals.",
-          "short": "The Rooster is one of your two helper animals.",
+          "short": null,
           "topic": "help"
         },
         "2 leave": {
           "text": "No work talk at the table.",
-          "why": "Your work sign is the Rabbit, and Rooster and Rabbit are opposites.",
+          "why": "The Rooster is the opposite of the Rabbit, your birth month and work sign.",
           "topic": "work"
         }
       },
       "2027-01-31": {
         "k": "mixed",
         "name": "Metal Dog day",
-        "mark": null,
+        "mark": "It’s a Metal Dog day. Metal suits you, but the Dog is an awkward match for the Goat, your birth hour and project sign.",
         "1 do": {
-          "text": "Give away the coat you never wear.",
-          "why": "It’s a Metal day. For someone born on a Fire day, that’s a day for getting things done.",
+          "text": "Throw out the pens that don’t write.",
+          "why": "It’s a Metal day. For someone born on a Fire day, a Metal day is for getting things done.",
           "short": "For someone born on a Fire day, a Metal day is for getting things done.",
           "topic": "things"
         },
         "2 leave": {
           "text": "Don’t judge what you made last week.",
-          "why": "Your project sign is the Goat, and Dog and Goat rub each other the wrong way.",
+          "why": "The Dog is an awkward match for the Goat, your birth hour and project sign.",
+          "short": null,
           "topic": "making"
         }
       }
@@ -503,37 +495,38 @@
   },
   "ko": {
     "who": "사주에서 나는 불의 날에 태어났어요. 흙과 쇠의 날이 가장 잘 맞아요.",
-    "under": "좋은 날 4일이 모두 흙이나 쇠의 날이에요.",
+    "under": "좋은 날 4일이 모두 흙이나 쇠의 날이에요. 나머지 흙이나 쇠의 날에는 거의 동물끼리 안 맞아요.",
     "days": {
       "2027-01-01": {
         "k": "mixed",
         "name": "쇠 용의 날(庚辰)",
-        "mark": null,
-        "1 leave": {
-          "text": "디저트 먹다가 옛일을 꺼내지 마세요.",
-          "why": "용의 날이에요. 내 사주에서 가족은 개 자리인데, 용과 개는 정반대예요.",
-          "short": "내 사주에서 가족은 개 자리인데, 용과 개는 정반대예요.",
-          "topic": "home"
-        },
-        "2 do": {
+        "mark": "쇠 용의 날이에요. 쇠의 날은 나에게 좋은 쪽이지만, 용과 태어난 해의 개(가족)는 정반대예요.",
+        "1 do": {
           "text": "둘이 한 시간 동안 아무것도 하지 마세요.",
-          "why": "내 사주에서 가까운 사람은 닭 자리인데, 용과 닭은 오래된 짝이에요.",
+          "why": "용의 날이에요. 태어난 날의 닭이 가까운 사람을 뜻하는데, 용과는 오래된 짝이에요.",
+          "short": "태어난 날의 닭이 가까운 사람을 뜻하는데, 용과는 오래된 짝이에요.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "디저트 먹다가 옛일을 꺼내지 마세요.",
+          "why": "용은 태어난 해의 개와 정반대인데, 그 자리가 가족을 뜻해요.",
+          "short": null,
+          "topic": "home"
         }
       },
       "2027-01-02": {
         "k": "good",
         "name": "쇠 뱀의 날(辛巳)",
-        "mark": "쇠 뱀의 날이에요. 내 사주 8글자 가운데 5개가 나무나 불이라서, 쇠가 균형을 잡아 줘요.",
+        "mark": "쇠 뱀의 날이에요. 내 사주 8글자에 쇠가 하나뿐이라서, 쇠의 날이 도움이 돼요.",
         "1 do": {
-          "text": "제일 좋아하는 사람과 브런치를 드세요.",
-          "why": "뱀의 날이에요. 내 사주에서 가까운 사람은 닭 자리인데, 뱀과 닭은 한편이에요.",
-          "short": "내 사주에서 가까운 사람은 닭 자리인데, 뱀과 닭은 한편이에요.",
+          "text": "둘이서 커피 한잔하러 가세요.",
+          "why": "뱀의 날이에요. 뱀과 닭은 한편이에요. 태어난 날의 닭이 가까운 사람을 뜻해요.",
+          "short": "뱀과 닭은 한편이에요. 태어난 날의 닭이 가까운 사람을 뜻해요.",
           "topic": "people"
         },
         "2 leave": {
           "text": "늘 하던 집안 논쟁은 넘어가세요.",
-          "why": "내 사주에서 가족은 개 자리인데, 뱀과 개는 사이가 나빠요.",
+          "why": "태어난 해의 개가 가족을 뜻하는데, 뱀과는 사이가 나빠요.",
           "topic": "home"
         }
       },
@@ -543,13 +536,12 @@
         "mark": null,
         "1 do": {
           "text": "선물을 고르지 말고 직접 만드세요.",
-          "why": "말의 날이에요. 내 사주에서 내 프로젝트는 양 자리인데, 말과 양은 오래된 짝이에요.",
-          "short": "내 사주에서 내 프로젝트는 양 자리인데, 말과 양은 오래된 짝이에요.",
+          "why": "말의 날이에요. 태어난 시의 양이 내 프로젝트를 뜻하는데, 말과는 오래된 짝이에요.",
           "topic": "making"
         },
         "2 leave": {
-          "text": "아무것도 안 한다고 미안해하지 마세요.",
-          "why": "불의 날에 태어난 사람에게 물의 날은 맡은 일이 몰리기 쉬운 날이에요.",
+          "text": "쉬는 날을 남의 부탁으로 채우지 마세요.",
+          "why": "내가 태어난 날은 불이라서, 물의 날은 맡은 일이 몰리기 쉬운 날이에요.",
           "topic": "duty"
         }
       },
@@ -557,95 +549,92 @@
         "k": "mixed",
         "name": "물 양의 날(癸未)",
         "mark": null,
-        "1 leave": {
-          "text": "집안 다툼에서 편들지 마세요.",
-          "why": "양의 날이에요. 내 사주에서 가족은 개 자리인데, 양과 개는 자꾸 부딪쳐요.",
-          "short": "내 사주에서 가족은 개 자리인데, 양과 개는 자꾸 부딪쳐요.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "하겠다고 한 걸 적어 두세요.",
-          "why": "불의 날에 태어난 사람에게 물의 날은 약속을 지키는 날이에요.",
+          "why": "물의 날이에요. 불의 날에 태어난 나에게는 약속을 지키는 날이에요.",
           "topic": "duty"
+        },
+        "2 leave": {
+          "text": "집안 다툼에서 편들지 마세요.",
+          "why": "양과 개는 잘 안 맞아요. 태어난 해의 개가 가족을 뜻해요.",
+          "topic": "home"
         }
       },
       "2027-01-05": {
         "k": "mixed",
         "name": "나무 원숭이의 날(甲申)",
         "mark": null,
-        "1 leave": {
-          "text": "일터에서 다투지 말고 먼저 적어 두세요.",
-          "why": "원숭이의 날이에요. 내 사주에서 일은 토끼 자리인데, 원숭이와 토끼는 사이가 나빠요.",
-          "short": "내 사주에서 일은 토끼 자리인데, 원숭이와 토끼는 사이가 나빠요.",
-          "topic": "work"
-        },
-        "2 do": {
+        "1 do": {
           "text": "몰랐던 것 하나를 적어 두세요.",
-          "why": "불의 날에 태어난 사람에게 나무의 날은 배우고 보살핌받는 날이에요.",
+          "why": "나무의 날이에요. 불의 날에 태어난 나에게는 배우고 보살핌받는 날이에요.",
           "topic": "learn"
+        },
+        "2 leave": {
+          "text": "일터에서 다투지 말고 먼저 적어 두세요.",
+          "why": "태어난 달의 토끼가 일을 뜻하는데, 원숭이와는 사이가 나빠요.",
+          "topic": "work"
         }
       },
       "2027-01-06": {
         "k": "ordinary",
         "name": "나무 닭의 날(乙酉)",
         "mark": null,
-        "1 leave": {
-          "text": "일터에서 일을 하나 더 맡지 마세요.",
-          "why": "닭의 날이에요. 내 사주에서 일은 토끼 자리인데, 닭과 토끼는 정반대예요.",
-          "short": "내 사주에서 일은 토끼 자리인데, 닭과 토끼는 정반대예요.",
-          "topic": "work"
-        },
-        "2 do": {
+        "1 do": {
           "text": "할 일 절반은 다른 사람에게 맡기세요.",
-          "why": "닭은 나를 돕는 동물 둘 가운데 하나예요.",
+          "why": "닭의 날이에요. 나를 돕는 동물은 돼지와 닭이에요.",
           "topic": "help"
+        },
+        "2 leave": {
+          "text": "일터에서 일을 하나 더 맡지 마세요.",
+          "why": "닭과 토끼는 정반대예요. 태어난 달의 토끼가 일을 뜻해요.",
+          "topic": "work"
         }
       },
       "2027-01-07": {
         "k": "mixed",
         "name": "불 개의 날(丙戌)",
         "mark": null,
-        "1 leave": {
-          "text": "초안은 아직 보여 주지 마세요.",
-          "why": "개의 날이에요. 내 사주에서 내 프로젝트는 양 자리인데, 개와 양은 자꾸 부딪쳐요.",
-          "short": "내 사주에서 내 프로젝트는 양 자리인데, 개와 양은 자꾸 부딪쳐요.",
-          "topic": "making"
-        },
-        "2 do": {
+        "1 do": {
           "text": "“나도 그래” 하고 그 얘기를 들려주세요.",
-          "why": "나도 불의 날에 태어나서, 불의 날은 친구와 보내는 날이에요.",
+          "why": "불의 날이에요. 나도 불의 날에 태어나서, 친구와 보내는 날이에요.",
           "topic": "friends"
+        },
+        "2 leave": {
+          "text": "초안은 아직 보여 주지 마세요.",
+          "why": "태어난 시의 양이 내 프로젝트를 뜻하는데, 개와는 잘 안 맞아요.",
+          "topic": "making"
         }
       },
       "2027-01-08": {
         "k": "easy",
         "name": "불 돼지의 날(丁亥)",
-        "mark": "불 돼지의 날이에요. 내 사주 8글자 가운데 벌써 5개가 나무나 불이에요.",
+        "mark": "불 돼지의 날이에요. 내 사주는 절반이 넘게 나무나 불이라서, 불이 더 필요하지 않아요.",
         "1 leave": {
           "text": "내가 맞다는 걸 보이려고 답하지 마세요.",
           "why": "불의 날이에요. 나도 불의 날에 태어나서, 경쟁심이 올라오기 쉬운 날이에요.",
-          "short": "나도 불의 날에 태어나서, 불의 날은 경쟁심이 올라오기 쉬운 날이에요.",
+          "short": "불의 날에 태어난 사람이 불의 날을 만나면 경쟁심이 올라오기 쉬운 날이에요.",
           "topic": "friends"
         },
         "2 do": {
           "text": "보내기 전에 한번 봐 달라고 하세요.",
-          "why": "돼지는 나를 돕는 동물 둘 가운데 하나예요.",
+          "why": "나를 돕는 동물은 돼지와 닭이에요.",
           "topic": "help"
         }
       },
       "2027-01-09": {
         "k": "mixed",
         "name": "흙 쥐의 날(戊子)",
-        "mark": null,
+        "mark": "흙 쥐의 날이에요. 아무리 흙의 날이라도, 쥐와 태어난 시의 양(내 프로젝트)은 사이가 나빠요.",
         "1 do": {
-          "text": "물잔으로라도 건배사를 하세요.",
-          "why": "흙의 날이에요. 불의 날에 태어난 사람에게는 생각을 말하는 날이에요.",
-          "short": "불의 날에 태어난 사람에게 흙의 날은 생각을 말하는 날이에요.",
+          "text": "샤워하면서 연습하던 그 말을 진짜로 하세요.",
+          "why": "흙의 날이에요. 불의 날에 태어난 나에게는 생각을 말하는 날이에요.",
+          "short": "내가 태어난 날은 불이라서, 흙의 날은 생각을 말하는 날이에요.",
           "topic": "talk"
         },
         "2 leave": {
-          "text": "새 아이디어 재료부터 주문하지 마세요.",
-          "why": "내 사주에서 내 프로젝트는 양 자리인데, 쥐와 양은 사이가 나빠요.",
+          "text": "내 프로젝트 하느라 늦게까지 깨어 있지 마세요.",
+          "why": "쥐는 태어난 시의 양과 사이가 나쁜데, 그 자리가 내 프로젝트를 뜻해요.",
+          "short": null,
           "topic": "making"
         }
       },
@@ -654,62 +643,63 @@
         "name": "흙 소의 날(己丑)",
         "mark": "흙 소의 날이에요. 내 사주 8글자 가운데 5개가 나무나 불이라서, 흙이 균형을 잡아 줘요.",
         "1 do": {
-          "text": "둘이서 커피 한잔하러 가세요.",
-          "why": "소의 날이에요. 내 사주에서 가까운 사람은 닭 자리인데, 소와 닭은 한편이에요.",
-          "short": "내 사주에서 가까운 사람은 닭 자리인데, 소와 닭은 한편이에요.",
+          "text": "제일 좋아하는 사람과 브런치를 드세요.",
+          "why": "소의 날이에요. 소는 태어난 날의 닭과 한편인데, 그 자리가 가까운 사람을 뜻해요.",
+          "short": "소는 태어난 날의 닭과 한편인데, 그 자리가 가까운 사람을 뜻해요.",
           "topic": "people"
         },
         "2 leave": {
           "text": "내 프로젝트는 하루 쉬세요.",
-          "why": "내 사주에서 내 프로젝트는 양 자리인데, 소와 양은 정반대예요.",
+          "why": "소와 양은 정반대예요. 태어난 시의 양이 내 프로젝트를 뜻해요.",
           "topic": "making"
         }
       },
       "2027-01-11": {
         "k": "easy",
         "name": "쇠 호랑이의 날(庚寅)",
-        "mark": "쇠 호랑이의 날이에요. 사주에서는 나에게 ‘밀려나는 날’이에요.",
+        "mark": "쇠 호랑이의 날이에요. 쇠는 나와 잘 맞지만, 호랑이와 태어난 날의 닭(가까운 사람)은 사이가 나빠요.",
         "1 leave": {
           "text": "예전에 다툰 얘기는 꺼내지 마세요.",
-          "why": "호랑이의 날이에요. 내 사주에서 가까운 사람은 닭 자리인데, 호랑이와 닭은 사이가 나빠요.",
-          "short": "내 사주에서 가까운 사람은 닭 자리인데, 호랑이와 닭은 사이가 나빠요.",
+          "why": "호랑이의 날이에요. 태어난 날의 닭이 가까운 사람을 뜻하는데, 호랑이와는 사이가 나빠요.",
+          "short": null,
           "topic": "people"
         },
         "2 do": {
           "text": "2분이면 되는 일을 바로 하세요.",
-          "why": "불의 날에 태어난 사람에게 쇠의 날은 일을 해치우는 날이에요.",
+          "why": "더딘 날이어도, 불의 날에 태어난 나에게 쇠의 날은 일을 해치우는 날이에요.",
           "topic": "things"
         }
       },
       "2027-01-12": {
         "k": "mixed",
         "name": "쇠 토끼의 날(辛卯)",
-        "mark": null,
-        "1 leave": {
-          "text": "짧은 답장에 너무 마음 쓰지 마세요.",
-          "why": "토끼의 날이에요. 내 사주에서 가까운 사람은 닭 자리인데, 토끼와 닭은 정반대예요.",
-          "short": "내 사주에서 가까운 사람은 닭 자리인데, 토끼와 닭은 정반대예요.",
-          "topic": "people"
-        },
-        "2 do": {
-          "text": "점심 전에 작은 일 세 가지를 끝내세요.",
-          "why": "불의 날에 태어난 사람에게 쇠의 날은 일을 해치우는 날이에요.",
+        "mark": "쇠 토끼의 날이에요. 쇠의 날은 나에게 좋은 쪽이지만, 토끼와 태어난 날의 닭(가까운 사람)은 정반대예요.",
+        "1 do": {
+          "text": "“내일”로 미뤄 온 그 전화를 거세요.",
+          "why": "쇠의 날이에요. 불의 날에 태어난 나에게는 일을 해치우는 날이에요.",
+          "short": "나에게 쇠의 날은 일을 해치우는 날이에요. 불의 날에 태어났거든요.",
           "topic": "things"
+        },
+        "2 leave": {
+          "text": "짧은 답장에 너무 마음 쓰지 마세요.",
+          "why": "토끼는 태어난 날의 닭과 정반대인데, 그 자리가 가까운 사람을 뜻해요.",
+          "short": null,
+          "topic": "people"
         }
       },
       "2027-01-13": {
         "k": "easy",
         "name": "물 용의 날(壬辰)",
-        "mark": null,
+        "mark": "물 용의 날이에요. 태어난 해의 개가 가족을 뜻하는데, 용과는 정반대예요.",
         "1 leave": {
           "text": "가족에게 급하게 약속부터 하지 마세요.",
-          "why": "용의 날이에요. 내 사주에서 가족은 개 자리인데, 용과 개는 정반대예요.",
-          "short": "내 사주에서 가족은 개 자리인데, 용과 개는 정반대예요.",
+          "why": "용의 날이에요. 태어난 해의 개가 가족을 뜻하는데, 용과는 정반대예요.",
+          "short": null,
           "topic": "home"
         },
         "2 do": {
           "text": "제일 좋아하는 사람에게 문자 말고 전화하세요.",
-          "why": "내 사주에서 가까운 사람은 닭 자리인데, 용과 닭은 오래된 짝이에요.",
+          "why": "용과 닭은 오래된 짝이에요. 태어난 날의 닭이 가까운 사람을 뜻해요.",
           "topic": "people"
         }
       },
@@ -717,64 +707,60 @@
         "k": "mixed",
         "name": "물 뱀의 날(癸巳)",
         "mark": null,
-        "1 leave": {
-          "text": "설거지를 누가 안 했는지 묻지 마세요.",
-          "why": "뱀의 날이에요. 내 사주에서 가족은 개 자리인데, 뱀과 개는 사이가 나빠요.",
-          "short": "내 사주에서 가족은 개 자리인데, 뱀과 개는 사이가 나빠요.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "저녁 먹으면서 칭찬을 소리 내서 하세요.",
-          "why": "내 사주에서 가까운 사람은 닭 자리인데, 뱀과 닭은 한편이에요.",
+          "why": "뱀의 날이에요. 태어난 날의 닭이 가까운 사람을 뜻하는데, 뱀과는 한편이에요.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "설거지를 누가 안 했는지 묻지 마세요.",
+          "why": "뱀은 태어난 해의 개와 사이가 나쁜데, 그 자리가 가족을 뜻해요.",
+          "topic": "home"
         }
       },
       "2027-01-15": {
         "k": "ordinary",
         "name": "나무 말의 날(甲午)",
         "mark": null,
-        "1 leave": {
-          "text": "장단점 목록을 또 만들지 마세요.",
-          "why": "나무의 날이에요. 불의 날에 태어난 사람에게는 생각이 많아지기 쉬운 날이에요.",
-          "short": "불의 날에 태어난 사람에게 나무의 날은 생각이 많아지기 쉬운 날이에요.",
-          "topic": "learn"
-        },
-        "2 do": {
+        "1 do": {
           "text": "비는 첫 한 시간을 내 프로젝트에 쓰세요.",
-          "why": "내 사주에서 내 프로젝트는 양 자리인데, 말과 양은 오래된 짝이에요.",
+          "why": "말의 날이에요. 말과 양은 오래된 짝이에요. 태어난 시의 양이 내 프로젝트를 뜻해요.",
           "topic": "making"
+        },
+        "2 leave": {
+          "text": "장단점 목록을 또 만들지 마세요.",
+          "why": "내가 태어난 날은 불이라서, 나무의 날은 생각이 많아지기 쉬운 날이에요.",
+          "topic": "learn"
         }
       },
       "2027-01-16": {
         "k": "mixed",
         "name": "나무 양의 날(乙未)",
         "mark": null,
-        "1 leave": {
-          "text": "가족에게 들르되 하루 종일 있지는 마세요.",
-          "why": "양의 날이에요. 내 사주에서 가족은 개 자리인데, 양과 개는 자꾸 부딪쳐요.",
-          "short": "내 사주에서 가족은 개 자리인데, 양과 개는 자꾸 부딪쳐요.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "저장해 둔 그 다큐멘터리를 보세요.",
-          "why": "불의 날에 태어난 사람에게 나무의 날은 배우고 보살핌받는 날이에요.",
+          "why": "나무의 날이에요. 불의 날에 태어난 사람에게 나무의 날은 배우고 보살핌받는 날이에요.",
           "topic": "learn"
+        },
+        "2 leave": {
+          "text": "가족에게 들르되 하루 종일 있지는 마세요.",
+          "why": "태어난 해의 개가 가족을 뜻하는데, 양과는 잘 안 맞아요.",
+          "topic": "home"
         }
       },
       "2027-01-17": {
         "k": "mixed",
         "name": "불 원숭이의 날(丙申)",
         "mark": null,
-        "1 leave": {
-          "text": "그 회사 얘기를 또 하지 마세요.",
-          "why": "원숭이의 날이에요. 내 사주에서 일은 토끼 자리인데, 원숭이와 토끼는 사이가 나빠요.",
-          "short": "내 사주에서 일은 토끼 자리인데, 원숭이와 토끼는 사이가 나빠요.",
-          "topic": "work"
-        },
-        "2 do": {
+        "1 do": {
           "text": "큰 요리 하나를 시켜서 나눠 드세요.",
-          "why": "나도 불의 날에 태어나서, 불의 날은 친구와 보내는 날이에요.",
+          "why": "불의 날이에요. 내가 태어난 날과 같아서, 친구와 보내는 날이에요.",
           "topic": "friends"
+        },
+        "2 leave": {
+          "text": "그 회사 얘기를 또 하지 마세요.",
+          "why": "원숭이는 태어난 달의 토끼와 사이가 나쁜데, 그 자리가 일을 뜻해요.",
+          "topic": "work"
         }
       },
       "2027-01-18": {
@@ -783,109 +769,109 @@
         "mark": null,
         "1 do": {
           "text": "먼저 해 본 사람에게 물어보세요.",
-          "why": "닭의 날이에요. 닭은 나를 돕는 동물 둘 가운데 하나예요.",
-          "short": "닭은 나를 돕는 동물 둘 가운데 하나예요.",
+          "why": "닭의 날이에요. 내가 태어난 날에 딸린 도움 동물이 둘인데, 닭이 그 하나예요.",
           "topic": "help"
         },
         "2 leave": {
           "text": "긴 업무 메일은 보내지 말고 저장해 두세요.",
-          "why": "내 사주에서 일은 토끼 자리인데, 닭과 토끼는 정반대예요.",
+          "why": "태어난 달의 토끼가 일을 뜻하는데, 닭과는 정반대예요.",
           "topic": "work"
         }
       },
       "2027-01-19": {
         "k": "good",
         "name": "흙 개의 날(戊戌)",
-        "mark": "흙 개의 날이에요. 내 사주 8글자 가운데 5개가 나무나 불이라서, 흙이 균형을 잡아 줘요.",
+        "mark": "흙 개의 날이에요. 흙은 내 사주에 가장 도움이 돼요.",
         "1 do": {
           "text": "그 계획을 어떻게 생각하는지 솔직히 말하세요.",
-          "why": "흙의 날이에요. 불의 날에 태어난 사람에게는 생각을 말하는 날이에요.",
-          "short": "불의 날에 태어난 사람에게 흙의 날은 생각을 말하는 날이에요.",
+          "why": "흙의 날이에요. 불의 날에 태어난 사람에게 흙의 날은 생각을 말하는 날이에요.",
+          "short": "나에게 흙의 날은 생각을 말하는 날이에요. 불의 날에 태어났거든요.",
           "topic": "talk"
         },
         "2 leave": {
           "text": "프로젝트를 하나 더 벌이지 마세요.",
-          "why": "내 사주에서 내 프로젝트는 양 자리인데, 개와 양은 자꾸 부딪쳐요.",
+          "why": "개는 태어난 시의 양과 잘 안 맞는데, 그 자리가 내 프로젝트를 뜻해요.",
           "topic": "making"
         }
       },
       "2027-01-20": {
         "k": "ordinary",
         "name": "흙 돼지의 날(己亥)",
-        "mark": null,
+        "mark": "흙 돼지의 날이에요. 아무리 흙의 날이라도, 돼지와 태어난 달의 토끼가 만나면 나무가 되는데, 나무는 내 사주에 더 필요하지 않아요.",
         "1 do": {
           "text": "누가 도와준다고 하면 그러라고 하세요.",
           "why": "돼지의 날이에요. 돼지는 나를 돕는 동물 둘 가운데 하나예요.",
-          "short": "돼지는 나를 돕는 동물 둘 가운데 하나예요.",
+          "short": "내가 태어난 날에 딸린 도움 동물이 둘인데, 돼지가 그 하나예요.",
           "topic": "help"
         },
         "2 leave": {
           "text": "조용한 순간을 말로 다 채우지 마세요.",
-          "why": "불의 날에 태어난 사람에게 흙의 날은 말이 많아지기 쉬운 날이에요.",
+          "why": "내가 태어난 날은 불이라서, 흙의 날은 말이 많아지기 쉬운 날이에요.",
           "topic": "talk"
         }
       },
       "2027-01-21": {
         "k": "easy",
         "name": "쇠 쥐의 날(庚子)",
-        "mark": null,
+        "mark": "쇠 쥐의 날이에요. 쇠는 나와 잘 맞지만, 쥐와 태어난 시의 양(내 프로젝트)은 사이가 나빠요.",
         "1 leave": {
           "text": "만들자마자 올리지 마세요.",
-          "why": "쥐의 날이에요. 내 사주에서 내 프로젝트는 양 자리인데, 쥐와 양은 사이가 나빠요.",
-          "short": "내 사주에서 내 프로젝트는 양 자리인데, 쥐와 양은 사이가 나빠요.",
+          "why": "쥐의 날이에요. 태어난 시의 양이 내 프로젝트를 뜻하는데, 쥐와는 사이가 나빠요.",
+          "short": null,
           "topic": "making"
         },
         "2 do": {
-          "text": "“내일”로 미뤄 온 그 전화를 거세요.",
-          "why": "불의 날에 태어난 사람에게 쇠의 날은 일을 해치우는 날이에요.",
+          "text": "점심 전에 작은 일 세 가지를 끝내세요.",
+          "why": "쉬어 가는 날이라도 쇠의 날은 나에게 일을 해치우는 날이에요.",
           "topic": "things"
         }
       },
       "2027-01-22": {
         "k": "mixed",
         "name": "쇠 소의 날(辛丑)",
-        "mark": null,
-        "1 leave": {
-          "text": "내 아이디어가 어떤지 열 사람에게 묻지 마세요.",
-          "why": "소의 날이에요. 내 사주에서 내 프로젝트는 양 자리인데, 소와 양은 정반대예요.",
-          "short": "내 사주에서 내 프로젝트는 양 자리인데, 소와 양은 정반대예요.",
-          "topic": "making"
-        },
-        "2 do": {
+        "mark": "쇠 소의 날이에요. 쇠의 날은 나에게 좋은 쪽이지만, 소와 태어난 시의 양(내 프로젝트)은 정반대예요.",
+        "1 do": {
           "text": "누군가와 같이 걸으세요. 휴대폰은 주머니에 넣고요.",
-          "why": "내 사주에서 가까운 사람은 닭 자리인데, 소와 닭은 한편이에요.",
+          "why": "소의 날이에요. 소와 닭은 한편이에요. 태어난 날의 닭이 가까운 사람을 뜻해요.",
+          "short": "소와 닭은 한편이에요. 태어난 날의 닭이 가까운 사람을 뜻해요.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "내 아이디어가 어떤지 열 사람에게 묻지 마세요.",
+          "why": "소는 태어난 시의 양과 정반대인데, 그 자리가 내 프로젝트를 뜻해요.",
+          "short": null,
+          "topic": "making"
         }
       },
       "2027-01-23": {
         "k": "easy",
         "name": "물 호랑이의 날(壬寅)",
-        "mark": "물 호랑이의 날이에요. 사주에서는 나에게 ‘밀려나는 날’이에요.",
+        "mark": "물 호랑이의 날이에요. 나는 불의 날에 태어났고, 물은 불을 꺼요.",
         "1 leave": {
           "text": "“너는 맨날”이라는 말은 하지 마세요.",
-          "why": "호랑이의 날이에요. 내 사주에서 가까운 사람은 닭 자리인데, 호랑이와 닭은 사이가 나빠요.",
-          "short": "내 사주에서 가까운 사람은 닭 자리인데, 호랑이와 닭은 사이가 나빠요.",
+          "why": "호랑이의 날이에요. 호랑이와 닭은 사이가 나빠요. 태어난 날의 닭이 가까운 사람을 뜻해요.",
+          "short": "태어난 날의 닭이 가까운 사람을 뜻하는데, 호랑이와는 사이가 나빠요.",
           "topic": "people"
         },
         "2 do": {
           "text": "밀린 감사 인사를 쓰세요.",
-          "why": "불의 날에 태어난 사람에게 물의 날은 약속을 지키는 날이에요.",
+          "why": "더딘 날이어도, 불의 날에 태어난 나에게 물의 날은 약속을 지키는 날이에요.",
           "topic": "duty"
         }
       },
       "2027-01-24": {
         "k": "easy",
         "name": "물 토끼의 날(癸卯)",
-        "mark": null,
+        "mark": "물 토끼의 날이에요. 태어난 날의 닭이 가까운 사람을 뜻하는데, 토끼와는 정반대예요.",
         "1 leave": {
           "text": "누가 더 했는지 따지지 마세요.",
-          "why": "토끼의 날이에요. 내 사주에서 가까운 사람은 닭 자리인데, 토끼와 닭은 정반대예요.",
-          "short": "내 사주에서 가까운 사람은 닭 자리인데, 토끼와 닭은 정반대예요.",
+          "why": "토끼의 날이에요. 토끼는 태어난 날의 닭과 정반대인데, 그 자리가 가까운 사람을 뜻해요.",
+          "short": null,
           "topic": "people"
         },
         "2 do": {
           "text": "“언제 한번” 해 준다던 그 일을 해 주세요.",
-          "why": "불의 날에 태어난 사람에게 물의 날은 약속을 지키는 날이에요.",
+          "why": "좋은 점도 있어요. 불의 날에 태어난 나에게 물의 날은 약속을 지키는 날이에요.",
           "topic": "duty"
         }
       },
@@ -893,111 +879,109 @@
         "k": "mixed",
         "name": "나무 용의 날(甲辰)",
         "mark": null,
-        "1 leave": {
-          "text": "따지려고 집에 전화하지 마세요.",
-          "why": "용의 날이에요. 내 사주에서 가족은 개 자리인데, 용과 개는 정반대예요.",
-          "short": "내 사주에서 가족은 개 자리인데, 용과 개는 정반대예요.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "그 사람이 볼 곳에 쪽지를 남기세요.",
-          "why": "내 사주에서 가까운 사람은 닭 자리인데, 용과 닭은 오래된 짝이에요.",
+          "why": "용의 날이에요. 용은 태어난 날의 닭과 오래된 짝인데, 그 자리가 가까운 사람을 뜻해요.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "따지려고 집에 전화하지 마세요.",
+          "why": "용과 개는 정반대예요. 태어난 해의 개가 가족을 뜻해요.",
+          "topic": "home"
         }
       },
       "2027-01-26": {
         "k": "mixed",
         "name": "나무 뱀의 날(乙巳)",
         "mark": null,
-        "1 leave": {
-          "text": "집에 있는 물건을 말없이 가져가지 마세요.",
-          "why": "뱀의 날이에요. 내 사주에서 가족은 개 자리인데, 뱀과 개는 사이가 나빠요.",
-          "short": "내 사주에서 가족은 개 자리인데, 뱀과 개는 사이가 나빠요.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "하루가 어땠는지 묻고, 끝까지 들으세요.",
-          "why": "내 사주에서 가까운 사람은 닭 자리인데, 뱀과 닭은 한편이에요.",
+          "why": "뱀의 날이에요. 뱀은 태어난 날의 닭과 한편인데, 그 자리가 가까운 사람을 뜻해요.",
           "topic": "people"
+        },
+        "2 leave": {
+          "text": "집에 있는 물건을 말없이 가져가지 마세요.",
+          "why": "뱀과 개는 사이가 나빠요. 태어난 해의 개가 가족을 뜻해요.",
+          "topic": "home"
         }
       },
       "2027-01-27": {
         "k": "mixed",
         "name": "불 말의 날(丙午)",
         "mark": null,
-        "1 leave": {
-          "text": "동료가 맡은 부분을 다시 하지 마세요.",
-          "why": "말의 날이에요. 내 사주에서 일은 토끼 자리인데, 말과 토끼는 자꾸 부딪쳐요.",
-          "short": "내 사주에서 일은 토끼 자리인데, 말과 토끼는 자꾸 부딪쳐요.",
-          "topic": "work"
-        },
-        "2 do": {
+        "1 do": {
           "text": "내 아이디어를 한 문장으로 말해 보세요.",
-          "why": "내 사주에서 내 프로젝트는 양 자리인데, 말과 양은 오래된 짝이에요.",
+          "why": "말의 날이에요. 말은 태어난 시의 양과 오래된 짝인데, 그 자리가 내 프로젝트를 뜻해요.",
           "topic": "making"
+        },
+        "2 leave": {
+          "text": "동료가 맡은 부분을 다시 하지 마세요.",
+          "why": "말과 토끼는 잘 안 맞아요. 태어난 달의 토끼가 일을 뜻해요.",
+          "topic": "work"
         }
       },
       "2027-01-28": {
         "k": "mixed",
         "name": "불 양의 날(丁未)",
         "mark": null,
-        "1 leave": {
-          "text": "친척에게 이래라저래라 하지 마세요.",
-          "why": "양의 날이에요. 내 사주에서 가족은 개 자리인데, 양과 개는 자꾸 부딪쳐요.",
-          "short": "내 사주에서 가족은 개 자리인데, 양과 개는 자꾸 부딪쳐요.",
-          "topic": "home"
-        },
-        "2 do": {
+        "1 do": {
           "text": "어디를 가든 친구와 같이 가세요.",
-          "why": "나도 불의 날에 태어나서, 불의 날은 친구와 보내는 날이에요.",
+          "why": "불의 날이에요. 나도 불의 날에 태어나서, 불의 날은 친구와 보내는 날이에요.",
           "topic": "friends"
+        },
+        "2 leave": {
+          "text": "친척에게 이래라저래라 하지 마세요.",
+          "why": "양은 태어난 해의 개와 잘 안 맞는데, 그 자리가 가족을 뜻해요.",
+          "topic": "home"
         }
       },
       "2027-01-29": {
         "k": "mixed",
         "name": "흙 원숭이의 날(戊申)",
-        "mark": null,
+        "mark": "흙 원숭이의 날이에요. 아무리 흙의 날이라도, 원숭이와 태어난 달의 토끼(일)는 사이가 나빠요.",
         "1 do": {
           "text": "다들 있을 때 내 생각을 말하세요.",
-          "why": "흙의 날이에요. 불의 날에 태어난 사람에게는 생각을 말하는 날이에요.",
-          "short": "불의 날에 태어난 사람에게 흙의 날은 생각을 말하는 날이에요.",
+          "why": "흙의 날이에요. 내가 태어난 날은 불이라서, 흙의 날은 생각을 말하는 날이에요.",
+          "short": "내 사주의 중심은 불이라서, 흙의 날은 생각을 말하는 날이에요.",
           "topic": "talk"
         },
         "2 leave": {
           "text": "아침 먹기 전에 업무 메시지를 읽지 마세요.",
-          "why": "내 사주에서 일은 토끼 자리인데, 원숭이와 토끼는 사이가 나빠요.",
+          "why": "원숭이는 태어난 달의 토끼와 사이가 나쁜데, 그 자리가 일을 뜻해요.",
+          "short": null,
           "topic": "work"
         }
       },
       "2027-01-30": {
         "k": "best",
         "name": "흙 닭의 날(己酉)",
-        "mark": "흙 닭의 날이에요. 내 사주 8글자 가운데 5개가 나무나 불이라서, 흙이 균형을 잡아 줘요.",
+        "mark": "흙 닭의 날이에요. 흙은 나와 가장 잘 맞고, 닭은 나를 돕는 동물 둘 가운데 하나예요. 1월의 좋은 날 가운데 둘 다인 날은 이날뿐이에요.",
         "1 do": {
           "text": "계속 미뤄 온 그 큰 부탁을 하세요.",
           "why": "닭의 날이에요. 닭은 나를 돕는 동물 둘 가운데 하나예요.",
-          "short": "닭은 나를 돕는 동물 둘 가운데 하나예요.",
+          "short": null,
           "topic": "help"
         },
         "2 leave": {
           "text": "일은 메일 한 통도 열지 마세요.",
-          "why": "내 사주에서 일은 토끼 자리인데, 닭과 토끼는 정반대예요.",
+          "why": "닭은 태어난 달의 토끼와 정반대인데, 그 자리가 일을 뜻해요.",
           "topic": "work"
         }
       },
       "2027-01-31": {
         "k": "mixed",
         "name": "쇠 개의 날(庚戌)",
-        "mark": null,
+        "mark": "쇠 개의 날이에요. 쇠는 나와 잘 맞지만, 개와 태어난 시의 양(내 프로젝트)은 잘 안 맞아요.",
         "1 do": {
-          "text": "안 입는 그 외투를 누군가에게 주세요.",
-          "why": "쇠의 날이에요. 불의 날에 태어난 사람에게는 일을 해치우는 날이에요.",
+          "text": "안 나오는 펜을 다 버리세요.",
+          "why": "쇠의 날이에요. 불의 날에 태어난 사람에게 쇠의 날은 일을 해치우는 날이에요.",
           "short": "불의 날에 태어난 사람에게 쇠의 날은 일을 해치우는 날이에요.",
           "topic": "things"
         },
         "2 leave": {
           "text": "지난주에 만든 걸 평가하지 마세요.",
-          "why": "내 사주에서 내 프로젝트는 양 자리인데, 개와 양은 자꾸 부딪쳐요.",
+          "why": "개는 태어난 시의 양과 잘 안 맞는데, 그 자리가 내 프로젝트를 뜻해요.",
+          "short": null,
           "topic": "making"
         }
       }

@@ -171,6 +171,11 @@
   },
   {
     "rule": "day animal",
+    "engine": "the Dog day",
+    "shown": "the day's animal (Dog)"
+  },
+  {
+    "rule": "day animal",
     "engine": "The Dog's Earth",
     "shown": "The Earth in the day's animal (Dog)"
   },

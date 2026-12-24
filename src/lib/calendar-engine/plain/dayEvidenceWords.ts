@@ -456,7 +456,7 @@ export const ASPECT_TECH_EN: Readonly<Record<string, string>> = {
 export const POINT_TECH_EN: Readonly<Record<string, string>> = {
   'True Node': 'North Node',
   'Mean Node': 'North Node',
-  Lilith: 'Black Moon Lilith',
+  Lilith: 'Lilith (the Moon’s far point)',
   Ascendant: 'Ascendant (rising point)',
   MC: 'Midheaven',
 }
@@ -494,7 +494,7 @@ export interface PointWords {
 }
 const pt = (name: Pair, stands: Pair): PointWords => ({ name, stands })
 export const POINT: Readonly<Record<string, PointWords>> = {
-  Sun: pt(p('your birth Sun', '내 본명 태양'), p('you and your energy', '나와 내 기운')),
+  Sun: pt(p('your birth Sun', '내 본명 태양'), p('who you are', '나라는 사람')),
   Moon: pt(p('your birth Moon', '내 본명 달'), p('home and feelings', '집과 마음')),
   Mercury: pt(p('your birth Mercury', '내 본명 수성'), p('thinking and talk', '생각과 말')),
   Venus: pt(
@@ -513,7 +513,7 @@ export const POINT: Readonly<Record<string, PointWords>> = {
     p('the direction you are growing in', '내가 자라 가는 방향')
   ),
   Lilith: pt(
-    p('your Lilith point', '내 릴리스 점'),
+    p('the Moon’s far point (Lilith)', '달의 가장 먼 점(릴리스)'),
     p('the parts of you that you keep to yourself', '혼자 간직하는 나의 면')
   ),
   Ascendant: pt(p('your rising sign', '내 상승점'), p('how you come across', '내가 드러나는 모습')),

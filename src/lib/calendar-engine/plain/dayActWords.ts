@@ -24,9 +24,12 @@ export type ActTopic =
   | 'friends'
   | 'talk'
 
-/** `open`: needs a shop or a museum, left out when they are shut. `grown`: left out for under-19s. */
-export type ActNeed = 'open' | 'grown'
-export type ActRow = readonly [en: string, ko: string, need?: ActNeed]
+/**
+ * `open`: needs a shop or a museum, left out when they are shut. `grown`: left out for under-19s. `early`,
+ * `late`: a line for the first or the last part of a day, left out when the best hours are at the other end.
+ */
+export type ActNeed = 'open' | 'grown' | 'early' | 'late'
+export type ActRow = readonly [en: string, ko: string, ...needs: ActNeed[]]
 export type ActPart = 'week' | 'free'
 type Table<T extends ActTopic> = Readonly<Record<T, Readonly<Record<ActPart, readonly ActRow[]>>>>
 
@@ -40,7 +43,11 @@ export const DO_LINES: Table<ActTopic> = {
       ],
       ['Ask the question at work you’ve been saving.', '일터에서 미뤄 둔 질문을 하세요.'],
       ['Show your work before it’s perfect.', '완벽해지기 전에 먼저 보여 주세요.'],
-      ['Eat lunch with someone new from work.', '일터에서 잘 모르던 사람과 점심을 드세요.'],
+      [
+        'Eat lunch with someone new from work.',
+        '일터에서 잘 모르던 사람과 점심을 드세요.',
+        'early',
+      ],
       ['Tell someone at work what you just finished.', '방금 끝낸 일을 일터 사람에게 알리세요.'],
       ['Finish the half-done job before a new one.', '새 일 전에 하다 만 일부터 끝내세요.'],
       [
@@ -75,7 +82,7 @@ export const DO_LINES: Table<ActTopic> = {
         'Call the person you like best. Don’t text.',
         '제일 좋아하는 사람에게 문자 말고 전화하세요.',
       ],
-      ['Say the nice thing out loud at dinner.', '저녁 먹으면서 칭찬을 소리 내서 하세요.'],
+      ['Say the nice thing out loud at dinner.', '저녁 먹으면서 칭찬을 소리 내서 하세요.', 'late'],
       [
         'Take a walk with someone, phones in pockets.',
         '누군가와 같이 걸으세요. 휴대폰은 주머니에 넣고요.',
@@ -89,7 +96,11 @@ export const DO_LINES: Table<ActTopic> = {
       ],
     ],
     free: [
-      ['Have brunch with the person you like best.', '제일 좋아하는 사람과 브런치를 드세요.'],
+      [
+        'Have brunch with the person you like best.',
+        '제일 좋아하는 사람과 브런치를 드세요.',
+        'early',
+      ],
       ['Go out for coffee, just the two of you.', '둘이서 커피 한잔하러 가세요.', 'open'],
       ['Cook one person their favorite dish.', '한 사람이 제일 좋아하는 요리를 해 주세요.'],
       ['Ask them the question you never have time for.', '시간이 없어 못 했던 질문을 하세요.'],
@@ -104,23 +115,24 @@ export const DO_LINES: Table<ActTopic> = {
         'Call your family before you do the dishes.',
         '설거지하기 전에 가족에게 전화하세요.',
         'grown',
+        'late',
       ],
       ['Send your family one photo.', '가족에게 사진 한 장을 보내세요.'],
-      ['Make the dinner you grew up with.', '어릴 때 먹던 저녁을 차리세요.', 'grown'],
+      ['Make the dinner you grew up with.', '어릴 때 먹던 저녁을 차리세요.', 'grown', 'late'],
       ['Text the cousin you never text.', '연락 안 하던 사촌에게 문자하세요.'],
       [
         'Ask the oldest one in the family a question.',
         '집안에서 제일 나이 많은 분께 하나 물어보세요.',
       ],
-      ['Eat dinner with family, screens off.', '화면은 끄고 가족과 저녁을 드세요.'],
+      ['Eat dinner with family, screens off.', '화면은 끄고 가족과 저녁을 드세요.', 'late'],
       ['Thank the one who raised you.', '나를 키워 준 사람에게 고맙다고 하세요.'],
       ['Do one thing at home nobody asked you to.', '집에서 아무도 안 시킨 일 하나를 하세요.'],
     ],
     free: [
-      ['Have a long lunch with your family.', '가족과 점심을 길게 드세요.'],
+      ['Have a long lunch with your family.', '가족과 점심을 길게 드세요.', 'early'],
       ['Look through the old family photos together.', '옛날 가족사진을 같이 넘겨 보세요.'],
       ['Get the family recipe and cook it.', '집안 요리법을 물어보고 직접 만들어 보세요.'],
-      ['Go for a walk with your family after lunch.', '점심 먹고 가족과 산책하세요.'],
+      ['Go for a walk with your whole family.', '온 가족과 같이 산책하세요.'],
       [
         'Drop by family and help with one small thing.',
         '가족에게 들러 작은 일 하나를 도와주세요.',
@@ -147,7 +159,7 @@ export const DO_LINES: Table<ActTopic> = {
     free: [
       ['Finish one thing you started months ago.', '몇 달 전에 시작한 것 하나를 끝내세요.'],
       ['Post the photo you keep looking at.', '자꾸 들여다보던 그 사진을 올리세요.', 'grown'],
-      ['Give a whole afternoon to your own thing.', '오후를 통째로 내가 하고 싶던 것에 쓰세요.'],
+      ['Give two whole hours to your own thing.', '두 시간을 통째로 내가 하고 싶던 것에 쓰세요.'],
       ['Cook, draw or build something new.', '새로운 걸 요리하거나 그리거나 만드세요.'],
       [
         'Get out the thing you used to play or paint.',
@@ -170,14 +182,18 @@ export const DO_LINES: Table<ActTopic> = {
       ['Get someone to help you with the heavy thing.', '무거운 건 같이 들자고 하세요.'],
       ['Let somebody else cook.', '요리는 다른 사람에게 맡기세요.'],
       ['Ask someone good at it to show you once.', '잘하는 사람에게 한 번만 보여 달라고 하세요.'],
-      ['Need a tool? Borrow it from a neighbor.', '공구가 필요하면 이웃에게 빌리세요.'],
+      ['Call the person who always knows how.', '늘 방법을 아는 그 사람에게 전화하세요.'],
       ['Let a friend pick the place.', '어디로 갈지는 친구가 고르게 하세요.'],
     ],
   },
   // "…is for getting things done."
   things: {
     week: [
-      ['Check off three small things before lunch.', '점심 전에 작은 일 세 가지를 끝내세요.'],
+      [
+        'Check off three small things before lunch.',
+        '점심 전에 작은 일 세 가지를 끝내세요.',
+        'early',
+      ],
       ['Make the call you’ve moved to “tomorrow.”', '“내일”로 미뤄 온 그 전화를 거세요.'],
       ['Answer your three oldest messages.', '제일 오래된 메시지 세 개에 답하세요.'],
       ['Return the thing you keep meaning to return.', '돌려줘야지 하던 그걸 돌려주세요.'],
@@ -185,12 +201,12 @@ export const DO_LINES: Table<ActTopic> = {
       ['Do the two-minute thing right now.', '2분이면 되는 일을 바로 하세요.'],
     ],
     free: [
-      ['Do all your errands before lunch.', '볼일을 점심 전에 다 끝내세요.', 'open'],
+      ['Do all your errands before lunch.', '볼일을 점심 전에 다 끝내세요.', 'open', 'early'],
       ['Clear one shelf. Keep what you use.', '선반 하나를 비우고 쓰는 것만 남기세요.'],
       ['Hang the picture you never got around to.', '걸어야지 하던 그 그림을 거세요.'],
       ['Empty the bag you carry every day.', '날마다 드는 그 가방을 비우세요.'],
       ['Fix the small thing that bugs you every day.', '날마다 거슬리던 작은 걸 고치세요.'],
-      ['Give away the coat you never wear.', '안 입는 그 외투를 누군가에게 주세요.'],
+      ['Throw out the pens that don’t write.', '안 나오는 펜을 다 버리세요.'],
     ],
   },
   // "…is for keeping promises." Under-19s read these for the school sign as well.
@@ -219,13 +235,13 @@ export const DO_LINES: Table<ActTopic> = {
         'Ask somebody older how they got started.',
         '처음에 어떻게 시작했는지 나이 많은 분께 물어보세요.',
       ],
-      ['Let somebody make you dinner.', '누가 차려 주는 저녁을 드세요.'],
+      ['Let somebody make you dinner.', '누가 차려 주는 저녁을 드세요.', 'late'],
       ['Watch a how-to video, then try it once.', '방법 영상을 하나 보고 따라 해 보세요.'],
       ['Look up the word you always pretend to know.', '아는 척하던 그 말을 찾아보세요.'],
       ['Write down one thing you didn’t know.', '몰랐던 것 하나를 적어 두세요.'],
     ],
     free: [
-      ['Read on the couch until lunch.', '점심때까지 소파에서 책을 읽으세요.'],
+      ['Read on the couch until lunch.', '점심때까지 소파에서 책을 읽으세요.', 'early'],
       ['Go to the museum you always walk past.', '늘 지나치기만 하던 박물관에 가 보세요.', 'open'],
       ['Let someone take care of you for once.', '한 번쯤은 남이 챙겨 주게 두세요.'],
       ['Watch the documentary you saved.', '저장해 둔 그 다큐멘터리를 보세요.'],
@@ -257,7 +273,7 @@ export const DO_LINES: Table<ActTopic> = {
   talk: {
     week: [
       ['Say your idea while everyone’s still there.', '다들 있을 때 내 생각을 말하세요.'],
-      ['Tell your good story at lunch.', '점심때 그 재미있는 얘기를 하세요.'],
+      ['Tell your good story at lunch.', '점심때 그 재미있는 얘기를 하세요.', 'early'],
       [
         'Write the message you’ve been drafting in your head.',
         '머릿속으로만 쓰던 메시지를 쓰세요.',
@@ -270,7 +286,7 @@ export const DO_LINES: Table<ActTopic> = {
       ['Tell the story they always ask for.', '다들 해 달라는 그 얘기를 하세요.'],
       ['Sing in the car. Loud.', '차에서 노래하세요. 크게요.'],
       ['Teach somebody the thing you’re good at.', '잘하는 것 하나를 누군가에게 가르쳐 주세요.'],
-      ['Make a toast, even with water.', '물잔으로라도 건배사를 하세요.'],
+      ['Give the speech you practice in the shower.', '샤워하면서 연습하던 그 말을 진짜로 하세요.'],
       ['Say what you’d like to do before anyone asks.', '묻기 전에 뭘 하고 싶은지 먼저 말하세요.'],
     ],
   },
@@ -364,7 +380,7 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
         '내가 만든 걸 모르는 사람 것과 비교하지 마세요.',
       ],
       ['Don’t explain your project at dinner.', '저녁 먹으면서 내 프로젝트를 설명하지 마세요.'],
-      ['Don’t order supplies for a new idea yet.', '새 아이디어 재료부터 주문하지 마세요.'],
+      ['Don’t stay up late over your project.', '내 프로젝트 하느라 늦게까지 깨어 있지 마세요.'],
     ],
   },
   // "…can mean errands that pile up."
@@ -403,7 +419,7 @@ export const LEAVE_LINES: Table<Exclude<ActTopic, 'help'>> = {
       ['Don’t turn the day into a to-do list.', '하루를 할 일 목록으로 만들지 마세요.'],
       ['Don’t be the one who plans it all.', '혼자 다 계획하지 마세요.'],
       ['Don’t go only because you feel you should.', '가야 할 것 같아서 가지는 마세요.'],
-      ['Don’t say sorry for doing nothing.', '아무것도 안 한다고 미안해하지 마세요.'],
+      ['Don’t pack your day off with favors.', '쉬는 날을 남의 부탁으로 채우지 마세요.'],
       ['Let one message wait.', '메시지 하나는 나중에 답하세요.'],
     ],
   },
@@ -490,7 +506,7 @@ export const BEST_LINES: Table<ActTopic> = {
     week: [
       ['Make the plan with the person you like best.', '제일 좋아하는 사람과 약속을 잡으세요.'],
       ['Tell them what they mean to you.', '그 사람이 나에게 어떤 사람인지 말해 주세요.'],
-      ['Give the whole evening to one person.', '저녁 시간을 통째로 한 사람에게 쓰세요.'],
+      ['Give the whole evening to one person.', '저녁 시간을 통째로 한 사람에게 쓰세요.', 'late'],
     ],
     free: [
       ['Give the whole day to one person.', '하루를 통째로 한 사람에게 쓰세요.'],
@@ -505,7 +521,7 @@ export const BEST_LINES: Table<ActTopic> = {
   home: {
     week: [
       ['Set a date with the family you see too little.', '자주 못 보는 가족과 날짜를 잡으세요.'],
-      ['Get the whole family around one table.', '온 가족을 한 식탁에 모으세요.'],
+      ['Get the whole family around one table.', '온 가족을 한 식탁에 모으세요.', 'late'],
       ['Tell your family the good news first.', '좋은 소식은 가족에게 제일 먼저 알리세요.'],
     ],
     free: [

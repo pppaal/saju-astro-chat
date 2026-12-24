@@ -256,7 +256,7 @@ describe('plain wording is honest and paired', () => {
     expect(ui('sampleTag', 'en')).toBe('Example: a sample birthday')
     expect(ui('sampleTag', 'ko')).toBe('예시: 샘플 생일')
     expect(ui('makeYours', 'en')).toBe('Make yours')
-    expect(ui('everyReason', 'en')).toBe('Every reason')
+    expect(ui('everyReason', 'en')).toBe('Reasons in detail')
     expect(ui('keyNone', 'en')).toBe('No mark: in-between')
     expect(ui('inBetween', 'en')).toBe('In-between day')
   })

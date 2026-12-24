@@ -156,8 +156,11 @@ export interface DayAct {
   text: string
   /** Why, in everyday words. The lead row names the day first ('It’s a Rooster day. …'). */
   why: string
-  /** Lead row only: the same because for a place where the day has already been named (`mark`). */
-  short?: string
+  /**
+   * The same because for the day window, where `mark` stands above the rows and has named the day. null:
+   * `mark` says it already, so the row stands alone. Missing: the window shows `why`.
+   */
+  short?: string | null
   topic: ActTopic
 }
 /** What to do and what to leave. The row on the side of the mark leads. */
@@ -165,8 +168,17 @@ export interface DayActs {
   lead: 'do' | 'leave'
   do: DayAct | null
   leave: DayAct | null
-  /** Why the day has its mark. null: day without a mark, or the lead's because already says it. */
+  /**
+   * Why the day has its mark. A day without a mark has one only when its element is one the page says suits
+   * the reader ('Earth suits you, but …'). null on the other days, and when nothing is sure (birth time
+   * unknown).
+   */
   mark: string | null
+  /**
+   * PlainEvidence.groups[].key of the reasons named above, so that the fold shows the same ones first and
+   * never seems to know nothing about them.
+   */
+  keys?: string[]
   /** 'Earth Rooster day' · '흙 닭의 날(己酉)'. */
   name: string
 }
@@ -175,6 +187,8 @@ export interface SignRow {
   part: string
   animal: string
   from: string
+  /** Name of the drawing ('rabbit'), the same in both languages. */
+  art: string
 }
 /** Who the reader is and what the good days of the month have in common. */
 export interface MonthKey {

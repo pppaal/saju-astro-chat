@@ -108,7 +108,7 @@ const UI = {
   // 새로 누르면 복사한다.
   shareLinkReady: { en: 'Your link is ready:', ko: '링크가 준비됐어요:' },
   shareCopyLink: { en: 'Copy link', ko: '링크 복사' },
-  // ── 한 줄 아래: 'Why:' 한 문장(근거 카드는 'More about this day' 접힘 안 'Every reason') ──
+  // ── 한 줄 아래: 'Why:' 한 문장(근거 카드는 'More about this day' 접힘 안 'Reasons in detail') ──
   whyLine: { en: 'Why:', ko: '이유:' },
   // 오늘에도 다른 날에도 맞게 — 'that day' 를 붙이지 않는다(오늘 패널에서 'that day' 로 읽혔다, 리뷰 P13b).
   evNoAstro: {
@@ -182,8 +182,6 @@ const UI = {
   keyAria: { en: 'Key', ko: '표시 설명' },
   keyNone: { en: 'No mark: in-between', ko: '표시 없음: 중간' },
   tapWhy: { en: 'Tap a day to see why.', ko: '날짜를 누르면 이유가 보여요.' },
-  // 달 아래 줄의 둘째 문장 — 'All 6 good days are Earth or Metal days.' 뒤(dayActs.monthKey).
-  tapOne: { en: 'Tap one to see why.', ko: '눌러서 이유를 보세요.' },
   /** 지난 날을 열었을 때 등급 줄의 첫 말. */
   pastDay: { en: 'Past day', ko: '지난 날' },
   /** 할 일 · 그만둘 일 줄의 아이콘 이름(화면 읽기용). */
@@ -195,10 +193,10 @@ const UI = {
     ko: '사주에서는 해, 달, 날, 시마다 동물이 하나씩 있어요. 내가 태어난 때의 동물들이 내 삶의 부분을 하나씩 맡아요.',
   },
   signsHow: {
-    en: 'Each day has an animal too. When it is a team with one of yours, or its opposite, that part of your life comes up.',
-    ko: '하루하루에도 동물이 있어요. 그 동물이 내 동물 하나와 한편이거나 정반대면, 그 부분 얘기가 나와요.',
+    en: 'Each day has an animal too. When it is a good match for one of yours, or a bad one, that part of your life comes up.',
+    ko: '하루하루에도 동물이 있어요. 그 동물이 내 동물 하나와 잘 맞거나 안 맞으면, 그 부분 얘기가 나와요.',
   },
-  everyReason: { en: 'Every reason', ko: '모든 이유' },
+  everyReason: { en: 'Reasons in detail', ko: '이유 자세히' },
   moreAbout: { en: 'More about this day', ko: '이 날 더 보기' },
   alsoGood: { en: 'Also good for', ko: '이것도 하기 좋아요' },
   alsoNot: { en: 'Also try not to', ko: '이것도 덜 하면 좋아요' },
@@ -404,8 +402,8 @@ export const HOW_DECIDES: {
           ko: '하루마다 가장 강한 신호 8개가 표시를 정해요. 어떤 것은 그날을 끌어올리고, 어떤 것은 끌어내려요. 그달에 드문 신호일수록 더 크게 쳐요. 사주 표시(예: 도움받는 날)는 하루에 하나까지만 세요.',
         },
         {
-          en: 'The words “a lot,” “somewhat” and “a little” under “Every reason” stand for fixed sizes, the same every day.',
-          ko: '‘모든 이유’에 적힌 큰 · 중간 · 작은이라는 말은 매일 같은 크기를 뜻해요.',
+          en: 'The words “a lot,” “somewhat” and “a little” under “Reasons in detail” stand for fixed sizes, the same every day.',
+          ko: '‘이유 자세히’에 적힌 큰 · 중간 · 작은이라는 말은 매일 같은 크기를 뜻해요.',
         },
       ],
     },
@@ -413,8 +411,8 @@ export const HOW_DECIDES: {
       title: { en: 'Saju and astrology', ko: '사주와 점성' },
       paras: [
         {
-          en: "About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Under “Every reason” each day says its own share. Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so when they land together it describes the day; it isn't proof.",
-          ko: '보통 표시의 열에 아홉쯤은 사주에서 오고, 나머지를 점성이 더해요. ‘모든 이유’ 아래에 그날의 실제 몫이 적혀 있어요. 사주와 점성이 삶의 같은 부분에 닿는 날은 열흘에 네 번쯤으로, 우연과 비슷해요. 그래서 같은 쪽에 닿아도 그날을 설명할 뿐, 증거는 아니에요.',
+          en: "About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Under “Reasons in detail” each day says its own share. Saju and astrology land on the same part of life on about 4 in 10 days, about as often as chance, so when they land together it describes the day; it isn't proof.",
+          ko: '보통 표시의 열에 아홉쯤은 사주에서 오고, 나머지를 점성이 더해요. ‘이유 자세히’ 아래에 그날의 실제 몫이 적혀 있어요. 사주와 점성이 삶의 같은 부분에 닿는 날은 열흘에 네 번쯤으로, 우연과 비슷해요. 그래서 같은 쪽에 닿아도 그날을 설명할 뿐, 증거는 아니에요.',
         },
       ],
     },
@@ -422,8 +420,8 @@ export const HOW_DECIDES: {
       title: { en: 'Time', ko: '시간' },
       paras: [
         {
-          en: "Days and hours follow the clock where you are now, so 'today' and the smoother hours match your phone. You can switch to the clock where you were born. Your birth chart always uses where and when you were born. Without a birth time we read 3 of your 4 saju pillars and leave out your rising sign, houses and the Moon's exact spot.",
-          ko: "날짜와 시각은 지금 있는 곳의 시계를 따라서, '오늘'과 수월한 시간이 휴대폰과 맞아요. 태어난 곳의 시계로 바꿀 수도 있어요. 출생 차트는 늘 태어난 곳 · 태어난 때를 써요. 출생 시각이 없으면 사주 네 기둥 중 셋을 읽고, 상승궁 · 하우스 · 달의 정확한 자리는 빼요.",
+          en: "Days and hours follow one clock, and the line under your calendar names it: where you are now, or where you were born. You can switch between the two. Your birth chart always uses where and when you were born. Without a birth time we read 3 of your 4 saju pillars and leave out your rising sign, houses and the Moon's exact spot.",
+          ko: '날짜와 시각은 시계 하나를 따르고, 어느 시계인지 달력 아래 줄에 적혀 있어요. 지금 있는 곳이나 태어난 곳이에요. 둘 사이를 바꿀 수 있어요. 출생 차트는 늘 태어난 곳 · 태어난 때를 써요. 출생 시각이 없으면 사주 네 기둥 중 셋을 읽고, 상승궁 · 하우스 · 달의 정확한 자리는 빼요.',
         },
       ],
     },
@@ -521,6 +519,9 @@ export const say = {
     locale === 'ko'
       ? `${month}의 좋은 날을 내 캘린더에`
       : `Add ${month}'s good days to my calendar`,
+  /** The same button when there is nothing left to add: a grey button says why it is grey. */
+  noGoodLeft: (month: string, locale: AppLocale) =>
+    locale === 'ko' ? `${month}에는 남은 좋은 날이 없어요` : `No good days left in ${month}`,
   monthSaved: (n: number, locale: AppLocale) =>
     locale === 'ko'
       ? `좋은 날 ${n}일을 캘린더 파일로 저장했어요.`

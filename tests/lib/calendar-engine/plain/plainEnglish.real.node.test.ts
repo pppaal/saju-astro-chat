@@ -121,12 +121,13 @@ const MONTHS = Array.from({ length: 12 }, (_, i) => {
 })
 const LOCALES = ['en', 'ko'] as const
 
-/** 모델의 모든 문자열(경로와 함께) — `key` 는 내부 id 라 뺀다. */
+/** 모델의 모든 문자열(경로와 함께) — `key` · `keys` 는 내부 id 라 뺀다. */
 function strings(v: unknown, path: string, out: Array<[string, string]>): void {
   if (typeof v === 'string') out.push([path, v])
   else if (Array.isArray(v)) v.forEach((x, i) => strings(x, `${path}[${i}]`, out))
   else if (v && typeof v === 'object')
-    for (const [k, x] of Object.entries(v)) if (k !== 'key') strings(x, `${path}.${k}`, out)
+    for (const [k, x] of Object.entries(v))
+      if (k !== 'key' && k !== 'keys') strings(x, `${path}.${k}`, out)
 }
 
 /** 판정 필드 — 말이 아닌 것만(표시 · 점수 · 최고의 날 · 고른 이유 · 크기 · 몫 · 시간 유무). */

@@ -41,6 +41,7 @@ import {
   zoneCity,
 } from './dayCrossWords'
 import { minorInMonth, monthActs, monthKey } from './dayActs'
+import { becauseOf } from './dayAnswer'
 import { buildDayEvidence, type EvidenceNatal } from './dayEvidence'
 import { ASPECT_TECH_EN, POINT_TECH_EN } from './dayEvidenceWords'
 import {
@@ -53,6 +54,7 @@ import {
   gradeLine,
 } from './plainCalendar'
 import { holidaysInMonth, knownDaysInMonth } from './publicHolidays'
+import { lunarYearAnimal } from './lunarYearAnimal'
 import { smootherHours, type SmootherHoursMode } from './smootherHours'
 import { KIND_WORDS, dowOf, monthName, monthShort, ui } from './plainWords'
 import type {
@@ -765,8 +767,8 @@ function noteWithActs(lines: string[], a: DayActs, L: AppLocale): string[] {
   const row = (side: 'do' | 'leave') => {
     const act = a[side]
     if (!act) return []
-    const why = a.mark && side === a.lead ? (act.short ?? act.why) : act.why
-    return [`${ui(side === 'do' ? 'rowDo' : 'rowLeave', L)}: ${act.text} ${why}`]
+    const why = becauseOf(act)
+    return [`${ui(side === 'do' ? 'rowDo' : 'rowLeave', L)}: ${act.text}${why ? ` ${why}` : ''}`]
   }
   return [
     lines[0],
@@ -924,6 +926,7 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
         birthDate: n.birthDate,
         yongsin: n.evidence.yongsin,
         pillarAlts: n.pillarAlts,
+        zodiacAnimal: lunarYearAnimal(n.birthDate),
       },
       balanceStable: !input.timeUnknown || input.balanceStable !== false,
     }
