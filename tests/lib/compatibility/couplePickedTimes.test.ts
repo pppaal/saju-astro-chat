@@ -198,6 +198,24 @@ describe('marriage years', () => {
     )
   })
 
+  it('the heading says how the best and the hard times were chosen, and only what was used', () => {
+    const t = table({ 2028: { a: ['charm'], b: ['charm'] }, 2030: { a: ['partner'], b: ['tie'] } })
+    const [en, ko] = (['en', 'ko'] as const).map(
+      (l) => formatCouplePickedTimes(t, TODAY, TZ, l).split('\n')[1]
+    )
+    expect(en).toContain(
+      'best = no clash on either partner seat, months with a sign for both first; hard = a clash on one seat or a light one on both'
+    )
+    expect(en).toContain('never one that is void for both')
+    expect(ko).toContain('두 사람 모두에게 신호가 있는 달이 먼저')
+    expect(ko).toContain('둘 다 공망인 해는 넘김')
+    // 먼저 오는 해가 없으면 그 해를 고르는 법도 적지 않는다.
+    const alone = table({ 2027: { a: ['partner'], b: ['tie'] } })
+    expect(formatCouplePickedTimes(alone, TODAY, TZ, 'en').split('\n')[1]).not.toMatch(
+      /do not want/
+    )
+  })
+
   it('ties are named, the nearer first; from the third on only in short', () => {
     const both = { a: ['tie'] as LoveSign[], b: ['tie'] as LoveSign[] }
     const two = row(table({ 2029: both, 2031: both }), 'marriage, the strongest year')

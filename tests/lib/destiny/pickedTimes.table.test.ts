@@ -284,14 +284,15 @@ describe('the picked times say what the tables say', () => {
           }
           if (/^- time to go easy/.test(row)) expect(m.love, who).toContain('seat clash')
         }
-        // 가장 좋은 때 = 일지 충이 없는 달 가운데 무게가 가장 큰(가장 가까운) 달, 둘째 = 바로 옆 달이 아닌 다음 달.
+        // 가장 좋은 때 = 일지 충이 없는 달 가운데 무게가 가장 큰(가장 가까운) 달, 둘째 = 남은 달 가운데 가장 큰
+        // 달(동점이면 첫째 바로 옆 달이 아닌 것부터).
         const weight = (m: Month) => m.love.reduce((sum, x) => sum + LOVE_WEIGHT[x], 0)
         const lovely = months
           .filter((m) => !m.love.includes('seat clash') && weight(m) >= 3)
           .sort((a, b) => weight(b) - weight(a) || (a.from < b.from ? -1 : 1))
-        const next = lovely
-          .slice(1)
-          .find((m) => Math.abs(months.indexOf(m) - months.indexOf(lovely[0])) > 1)
+        const rest = lovely.slice(1).filter((m) => weight(m) === weight(lovely[1]))
+        const next =
+          rest.find((m) => Math.abs(months.indexOf(m) - months.indexOf(lovely[0])) > 1) ?? rest[0]
         expect(love.filter((r) => /^- (?:second )?best time/.test(r)).map(spanOf), who).toEqual(
           [lovely[0], next].filter((m) => m !== undefined).map(span)
         )
@@ -299,7 +300,7 @@ describe('the picked times say what the tables say', () => {
         expect(love.filter((r) => /^- time to go easy/.test(r)).map(spanOf), who).toEqual(
           clash ? [span(clash)] : []
         )
-        // 사랑의 해는 순위표(## LOVE YEARS)의 첫 줄과 그보다 먼저 오는 해뿐이다.
+        // 사랑의 해는 순위표(## LOVE YEARS)의 첫 줄과, 그보다 먼저 오는 해 가운데 순위가 높은 둘이다.
         const ranked = t.love.join('\n')
         const first = Number(/\d{4}/.exec(t.love[0] ?? '')?.[0])
         for (const row of love.filter((r) => /year/.test(r) && /turns/.test(r))) {
@@ -308,6 +309,24 @@ describe('the picked times say what the tables say', () => {
           if (/the clearest year/.test(row)) expect(Number(year), who).toBe(first)
           else expect(Number(year), who).toBeLessThan(first)
         }
+        const early = t.love.flatMap((line, rank) =>
+          (line.match(/\d{4}(?= \S+ turns)/g) ?? [])
+            .filter((year) => Number(year) < first)
+            .map((year) => ({ year, rank }))
+        )
+        const sooner = love.filter((r) => /^- a year that comes sooner/.test(r))
+        expect(sooner.map((r) => /\d{4}/.exec(r)![0]).sort(), who).toEqual(
+          early
+            .slice(0, 2)
+            .map((y) => y.year)
+            .sort()
+        )
+        // 싣지 못한 해가 같은 순위면 그렇다고 적는다.
+        const cut = early.slice(2).filter((y) => y.rank === early[1].rank)
+        expect(
+          sooner.some((r) => / the same\)/.test(r)),
+          who
+        ).toBe(cut.length > 0)
       }
 
       // ── 글: 두 언어가 같은 때, 영어에 한글 없음, 시 같은 말과 옛 라벨 없음, 판단은 이 블록에만.

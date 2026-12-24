@@ -78,6 +78,42 @@ describe('ties, void times and thresholds', () => {
     expect(formatPickedTimes(twin, TODAY, TZ, 'ko')).toContain('가장 힘든 10년(동점)')
   })
 
+  it('love months: a better month next to the best one is never passed over in silence', async () => {
+    const love = async (birth: object, timeZone: string) => {
+      const map = await buildLifeMap({ ...birth, timeZone } as Parameters<typeof buildLifeMap>[0], {
+        now: NOW,
+        sources: { saju: true, astro: false },
+      })
+      return pickedParts(formatPickedTimes(map, TODAY, timeZone, 'en')).get('Love')!
+    }
+    // 두 달이 나란히 가장 높다 — 하나만 적고 더 낮은 달을 '둘째'라고 하지 않는다.
+    const twins = await love(
+      {
+        birthDate: '1968-04-14',
+        birthTime: '11:34',
+        gender: 'female',
+        latitude: -36.8485,
+        longitude: 174.7633,
+      },
+      'Pacific/Auckland'
+    )
+    expect(twins[0]).toMatch(/^- best time 2027-10-09~2027-11-07 \(tied\): /)
+    expect(twins[1]).toMatch(/^- best time 2027-11-08~\S+ \(tied\): /)
+    // 둘째로 높은 달이 바로 옆 달이다.
+    const beside = await love(
+      {
+        birthDate: '1947-04-01',
+        birthTime: '11:55',
+        gender: 'male',
+        latitude: 41.8781,
+        longitude: -87.6298,
+      },
+      'America/Chicago'
+    )
+    expect(beside[0]).toMatch(/^- best time 2027-03-05~/)
+    expect(beside[1]).toMatch(/^- second best time 2027-02-03~/)
+  })
+
   it('a void time is counted, and always says what it is for', async () => {
     const map = await mapOf()
     const p = pickTimes(map, TODAY, TZ)
@@ -242,6 +278,31 @@ describe('days of a month', () => {
     expect(ko).toContain('- 가장 힘든 날 2027-01-23 (토)')
     expect(poeticHit(ko, 'ko')).toBeNull()
     expect(poeticHit(text, 'en')).toBeNull()
+  })
+
+  it('days with the same score are named as a tie, also when only one of them has a row', () => {
+    const days = [
+      day('2027-01-04', 'good', 80, ['ask for help']),
+      day('2027-01-09', 'best', 80, ['meet people']),
+      day('2027-01-12', 'good', 66, ['plan a trip']),
+      day('2027-01-20', 'good', 66),
+      day('2027-01-21', 'mixed', 80),
+      ...['23', '26', '27', '30'].map((d) => day(`2027-01-${d}`, 'easy', 9, ['rest early'])),
+    ]
+    const rows = (l: 'en' | 'ko') =>
+      formatPickedDays({ ym: '2027-01', days }, TODAY, l)
+        .split('\n')
+        .slice(1)
+        .map((r) => r.split(':')[0])
+    expect(rows('en')).toEqual([
+      '- best day 2027-01-09 (Sat, tied with 2027-01-04)',
+      '- next good day 2027-01-04 (Mon, tied with 2027-01-09)',
+      '- next good day 2027-01-12 (Tue, tied with 2027-01-20)',
+      '- hardest day 2027-01-23 (Sat, 3 more days score the same)',
+      '- next hard day 2027-01-26 (Tue, 3 more days score the same)',
+    ])
+    expect(rows('ko')[0]).toBe('- 가장 좋은 날 2027-01-09 (토, 2027-01-04도 같은 점수)')
+    expect(rows('ko')[3]).toBe('- 가장 힘든 날 2027-01-23 (토, 같은 점수가 3일 더 있음)')
   })
 
   it('days that are over are not offered; a month without marks gives nothing', () => {

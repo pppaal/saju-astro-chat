@@ -612,8 +612,8 @@ export function formatCouplePickedTimes(
     ...(p.months.window
       ? [
           ko
-            ? `달은 ${p.months.window}을 보았고, 두 사람의 연애 신호와 돕는 오행은 더하고 배우자 자리와 일간의 부딪힘과 짐이 되는 오행은 뺌`
-            : `months: ${p.months.window}, the love signs of both and helping elements added, clashes on the partner seats and day stems and burdening elements taken off`,
+            ? `달은 ${p.months.window}을 보았고, 두 사람의 연애 신호와 돕는 오행은 더하고 배우자 자리와 일간의 부딪힘과 짐이 되는 오행은 뺌. 좋은 때는 두 배우자 자리에 충이 없는 달이고 두 사람 모두에게 신호가 있는 달이 먼저, 힘든 때는 한 자리에 충이 있거나 두 자리 모두 약하게 부딪히는 달`
+            : `months: ${p.months.window}, the love signs of both and helping elements added, clashes on the partner seats and day stems and burdening elements taken off. best = no clash on either partner seat, months with a sign for both first; hard = a clash on one seat or a light one on both`,
         ]
       : []),
     ...(years
@@ -621,6 +621,13 @@ export function formatCouplePickedTimes(
           ko
             ? `결혼 줄은 결혼할 때를 물을 때만 봄: ${years}년을 커플 연애의 해와 같은 셈으로 보았고${saju ? ', 한 해는 2월 초에 시작함' : ''}. 그 뒤의 해는 보지 않았을 뿐 나쁘다는 뜻이 아님`
             : `marriage rows are only for questions about when to marry: ${years}, counted as in COUPLE LOVE YEARS${saju ? '; a year starts in early February' : ''}. later years were not looked at, which does not make them bad`,
+        ]
+      : []),
+    ...(p.sooner
+      ? [
+          ko
+            ? `기다리지 않을 때 고를 해는 가장 좋은 해보다 먼저 오는 가까운 해: 두 사람 모두에게 신호가 있${saju ? '고 일지 충이 없는 해가 먼저이고 둘 다 공망인 해는 넘김' : '는 해가 먼저'}`
+            : `the year if they do not want to wait = the nearest one before the strongest: a year with a sign for both${saju ? ' and no seat clash first, never one that is void for both' : ' first'}`,
         ]
       : []),
     ...(unsexed.length

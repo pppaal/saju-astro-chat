@@ -11,7 +11,8 @@
  *   all = favor + touch 넷. 2 이상이 좋은 때, −2 이하가 힘든 때, 그 사이는 보통.
  *   money = favor + 재성 수 + 식상 수 − 비겁 수 + 하는 일의 touch. 문턱은 같다.
  *   사랑의 달 = 연애 신호의 무게(LOVE_YEAR_WEIGHT). 배우자 자리의 충이 있는 달은 고르지 않는다.
- *   사랑의 해 = rankLoveYears 그대로. 달의 날 = 사이트 달력 페이지의 표시 그대로.
+ *   사랑의 해 = rankLoveYears 그대로 — 첫째와, 그보다 먼저 오는 해 가운데 점수가 높은 둘.
+ *   달의 날 = 사이트 달력 페이지의 표시 그대로.
  *
  * 말
  *   - 센 것이 같으면 동점이라고 적고, 가까운 때를 앞에 적는다. 문턱을 넘은 때가 없으면 '그중 나은'처럼 견주어만 적는다.
@@ -197,8 +198,8 @@ export interface PickedTimes {
     goEasy: CountedMonth | null
     span: { from: number; to: number } | null
     strongest: RankedLoveYear[]
-    /** 가장 뚜렷한 해보다 먼저 오는, 순위에 든 해(가까운 해부터 둘). */
-    sooner: RankedLoveYear[]
+    /** 가장 뚜렷한 해보다 먼저 오는, 순위에 든 해 가운데 점수가 높은 둘(같으면 가까운 해부터). */
+    sooner: Picks<RankedLoveYear>
   } | null
   money: { good: Picks<CountedMonth>; hard: Picks<CountedMonth> } | null
 }
@@ -263,10 +264,13 @@ function pickLoveMonths(months: readonly CountedMonth[]): Picks<CountedMonth> {
   const ok = months.filter((m) => !m.c.love.includes('shake') && score(m) >= LOVE_MONTH_MIN_SCORE)
   const { picks: ranked } = pick(ok, score, 1, ok.length)
   if (!ranked.length) return NONE
-  // 둘째는 첫째 바로 옆 달이 아닌 것 — 두 달이 붙으면 한 때를 두 번 말하는 셈이다.
-  const apart = (m: CountedMonth) => Math.abs(months.indexOf(m) - months.indexOf(ranked[0])) > 1
-  const second = ranked.slice(1).find(apart)
-  const picks = second ? [ranked[0], second] : [ranked[0]]
+  // 둘째는 남은 달 가운데 가장 높은 것. 여럿이 동점이면 첫째 바로 옆 달이 아닌 것부터 — 두 달이 붙으면 한 때를
+  // 두 번 말하는 셈이다. 옆 달의 점수가 더 높으면 그 달이 둘째다(더 낮은 달을 둘째라고 적지 않는다).
+  const [first, ...rest] = ranked
+  const next = rest.filter((m) => score(m) === score(rest[0]))
+  const apart = (m: CountedMonth) => Math.abs(months.indexOf(m) - months.indexOf(first)) > 1
+  const second = next.find(apart) ?? next[0]
+  const picks = second ? [first, second] : [first]
   const last = score(picks[picks.length - 1])
   return {
     picks,
@@ -318,11 +322,15 @@ export function pickTimes(map: LifeMap, today: string, timeZone: string): Picked
   const rankable = map.sources.saju || (map.sources.astro && map.houses === 'ok')
   const ranking = young || !rankable ? null : rankLoveYears(map.years, today)
   const strongest = ranking?.ranks[0] ?? []
-  const sooner = (ranking?.ranks ?? [])
+  const early = (ranking?.ranks ?? [])
     .flat()
-    .filter((r) => strongest.length > 0 && r.year.year < strongest[0].year.year)
-    .sort((a, b) => a.year.year - b.year.year)
-    .slice(0, 2)
+    .filter((r) => r.year.year < strongest[0].year.year)
+    .sort((a, b) => b.score - a.score || a.year.year - b.year.year)
+  const sooner: Picks<RankedLoveYear> = {
+    picks: early.slice(0, 2),
+    alsoTied: early.slice(2).filter((r) => r.score === early[1].score),
+    clear: true,
+  }
 
   return {
     cycles,
@@ -389,7 +397,7 @@ const YOUNG_WORDS: GodWords = {
   ...LIFE_WORDS,
   wealth: {
     good: w('용돈과 물건을 알뜰히 챙김', 'careful with pocket money and belongings'),
-    hard: w('갖고 싶은 것이 자꾸 늘어남', 'there is always one more thing to want'),
+    hard: w('갖고 싶은 것이 자꾸 늘어남', 'you keep finding one more thing to want'),
   },
   duty: {
     good: w('맡은 일을 잘 해냄', 'you handle what you are trusted with'),
@@ -439,7 +447,7 @@ const MONEY_WORDS: GodWords = {
       '들어올 돈과 쓸 돈이 또렷함(계약, 수금, 견적 비교)',
       'money in and out is clear (contracts, collecting, comparing quotes)'
     ),
-    hard: w('쓸 데가 자꾸 보임', 'there is always one more thing to buy'),
+    hard: w('쓸 데가 자꾸 보임', 'you keep seeing one more thing to buy'),
   },
   duty: {
     good: w(
@@ -862,9 +870,19 @@ function loveRows(p: PickedTimes, { locale, period }: Row): string[] {
     const isVoid = !!r.year.branch && !!period?.voidBranches.includes(r.year.branch)
     return `- ${name} ${r.year.year}${paren(turns(r.year.age, locale), note)}: ${andThen(reason, loveWords(r.signs, isVoid, locale))}${evidence(names(r.signs), voidMark(isVoid, locale))}`
   }
-  const years = sooner.map((r) =>
-    yearRow(r, ko ? '먼저 오는 해' : 'a year that comes sooner', '', '')
-  )
+  const yearTie = (r: Picks<RankedLoveYear>, x: RankedLoveYear) =>
+    tieNote(
+      r,
+      x,
+      (y) => y.score,
+      (y) => `${y.year.year}`,
+      locale
+    )
+  const years = [...sooner.picks]
+    .sort((a, b) => a.year.year - b.year.year)
+    .map((r) =>
+      yearRow(r, ko ? '먼저 오는 해' : 'a year that comes sooner', yearTie(sooner, r), '')
+    )
   if (strongest.length) {
     const [first, ...others] = strongest
     const n = first.signs.filter((s) => LOVE_YEAR_WEIGHT[s] > 0).length
@@ -872,13 +890,7 @@ function loveRows(p: PickedTimes, { locale, period }: Row): string[] {
       yearRow(
         first,
         ko ? '가장 뚜렷한 해' : 'the clearest year',
-        tieNote(
-          { picks: [first], alsoTied: others, clear: true },
-          first,
-          (r) => r.score,
-          (r) => `${r.year.year}`,
-          locale
-        ),
+        yearTie({ picks: [first], alsoTied: others, clear: true }, first),
         n > 1
           ? ko
             ? `사랑을 가리키는 표시 ${COUNT_WORD.ko[n]}이 한 해에 모임`
@@ -943,8 +955,8 @@ export function formatPickedTimes(
   const blocks = [
     ...block(
       L(
-        '10년씩 (시작하는 나이와 날짜. 어린 시절은 배경일 뿐이고 본인 기억이 먼저임. 목록의 끝은 표의 끝일 뿐임):',
-        'Ten years at a time (starting age and date; childhood is background only and their own memory comes first; the list ends where the table ends):'
+        '10년씩 (시작하는 나이와 날짜. 어린 시절은 배경일 뿐이고 본인 기억이 먼저임. 가장 좋은 10년과 가장 힘든 10년은 만 18~80세에 시작하는 칸에서 고름. 목록의 끝은 표의 끝일 뿐임):',
+        'Ten years at a time (starting age and date; childhood is background only and their own memory comes first; the best and the hardest are picked among those starting at age 18 to 80; the list ends where the table ends):'
       ),
       cycleRows(p, row)
     ),
@@ -1000,8 +1012,10 @@ const HARD_DAYS = 2
 export function pickDays(
   days: readonly MarkedDay[],
   today: string
-): { best: MarkedDay[]; hard: MarkedDay[] } {
+): { best: MarkedDay[]; hard: MarkedDay[]; tiedWith: (d: MarkedDay) => string[] } {
   const left = days.filter((d) => d.iso >= today)
+  const GOOD = ['best', 'good']
+  const HARD = ['easy']
   const ranked = (kinds: readonly string[], dir: 1 | -1) =>
     left
       .filter((d) => kinds.includes(d.k))
@@ -1012,18 +1026,24 @@ export function pickDays(
           a.iso.localeCompare(b.iso)
       )
   return {
-    best: ranked(['best', 'good'], 1).slice(0, BEST_DAYS),
-    hard: ranked(['easy'], -1).slice(0, HARD_DAYS),
+    best: ranked(GOOD, 1).slice(0, BEST_DAYS),
+    hard: ranked(HARD, -1).slice(0, HARD_DAYS),
+    // 같은 편(좋은 날 · 힘든 날)에서 점수가 같은 다른 날 — 줄에 든 날이든 빠진 날이든.
+    tiedWith: (d) =>
+      left
+        .filter((x) => x !== d && x.score === d.score)
+        .filter((x) => (HARD.includes(d.k) ? HARD : GOOD).includes(x.k))
+        .map((x) => x.iso),
   }
 }
 
-/** 고른 날의 줄 — 하루에 쓸모 하나. 고를 날이 없으면 ''. */
+/** 고른 날의 줄 — 하루에 쓸모 하나, 점수가 같은 다른 날은 동점으로 적는다. 고를 날이 없으면 ''. */
 export function formatPickedDays(
   month: { ym: string; days: readonly MarkedDay[] },
   today: string,
   locale: Locale
 ): string {
-  const { best, hard } = pickDays(month.days, today)
+  const { best, hard, tiedWith } = pickDays(month.days, today)
   if (!best.length && !hard.length) return ''
   const L = (k: string, e: string) => (locale === 'ko' ? k : e)
   const used = new Set<string>()
@@ -1032,7 +1052,13 @@ export function formatPickedDays(
     const uses = [...d.good.filter((g) => !g.band), ...d.good.filter((g) => g.band)].map((g) => g.t)
     const use = uses.find((u) => !used.has(u)) ?? uses[0]
     if (use) used.add(use)
-    return `- ${name} ${d.iso} (${weekdayOf(d.iso, locale)})${use ? `: ${use}` : ''}`
+    const same = tiedWith(d)
+    const tie = !same.length
+      ? ''
+      : same.length > 2
+        ? L(`, 같은 점수가 ${same.length}일 더 있음`, `, ${same.length} more days score the same`)
+        : L(`, ${same.join(', ')}도 같은 점수`, `, tied with ${same.join(' and ')}`)
+    return `- ${name} ${d.iso} (${weekdayOf(d.iso, locale)}${tie})${use ? `: ${use}` : ''}`
   }
   const head = L(
     `## 계산이 고른 때: ${month.ym}의 날 (이 사이트의 달력 페이지에 있는 표시 그대로임. 하루에 해 볼 일 하나씩. 여기 없는 날도 막힌 날이 아님)`,
