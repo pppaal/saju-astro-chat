@@ -196,6 +196,56 @@ describe('the free page', () => {
   })
 })
 
+describe('the purchase', () => {
+  const answered = (body: BodyInit | null, headers: Record<string, string>) =>
+    h.apiFetch.mockImplementation(async () => new Response(body, { headers }))
+
+  it('goes to the page of the report at once while the AI still writes', async () => {
+    let line: ReadableStreamDefaultController<Uint8Array>
+    const open = new ReadableStream<Uint8Array>({ start: (controller) => void (line = controller) })
+    answered(open, { 'Content-Type': 'text/event-stream', 'X-Year-Report-Id': 'ckreport0001' })
+    render(page())
+    fireEvent.click(pay())
+    // The stream has said nothing yet and is not over.
+    await waitFor(() => expect(h.push).toHaveBeenCalledWith('/year-report/ckreport0001'))
+    expect(screen.getByRole('button', { name: 'Making your report…' })).toBeDisabled()
+    // The connection breaks later on: the server goes on writing, and nobody has to know.
+    line!.error(new Error('gone'))
+    await new Promise((done) => setTimeout(done, 20))
+    expect(h.push).toHaveBeenCalledTimes(1)
+    expect(h.apiFetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends a new key after a report that failed, and the same one while nothing is known', async () => {
+    const keys = () =>
+      h.apiFetch.mock.calls.map(([, init]) => new Headers(init.headers).get('x-idempotency-key'))
+    const press = async (frame: string) => {
+      answered(frame, { 'Content-Type': 'text/event-stream', 'X-Year-Report-Id': 'ckreport0001' })
+      const calls = h.apiFetch.mock.calls.length
+      render(page())
+      fireEvent.click(pay())
+      await waitFor(() => expect(h.push).toHaveBeenCalledTimes(calls + 1))
+      await new Promise((done) => setTimeout(done, 20))
+      cleanup()
+    }
+    await press('data: {"done":true}\n\n')
+    await press('data: {"done":true,"error":"not kept"}\n\n')
+    await press('data: {"done":true}\n\n')
+    const [first, second, third] = keys()
+    expect(first).toBeTruthy()
+    expect(second).toBe(first)
+    expect(third).not.toBe(first)
+  })
+
+  it('goes there after a finished report as well', async () => {
+    const done = JSON.stringify({ reportId: 'ckreport0002', status: 'completed', charged: true })
+    answered(done, { 'Content-Type': 'application/json' })
+    render(page())
+    fireEvent.click(pay())
+    await waitFor(() => expect(h.push).toHaveBeenCalledWith('/year-report/ckreport0002'))
+  })
+})
+
 describe('the question before the purchase', () => {
   it('needs no answer: the button works, and the version stays open', async () => {
     render(page())

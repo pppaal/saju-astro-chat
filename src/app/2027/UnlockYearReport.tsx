@@ -12,6 +12,8 @@
      버린다. 다음 누름은 새 키로 가고, 서버가 진행 중·완성 리포트를 찾아 주거나 새로 판다.
    - 새로 쓰면 SSE 로 받는 동안 진행을 보여 주고(v2 는 JSON 이라 원문 대신 다 쓰인 제목·한 줄과
      단어 수 — previewYearReportStream), 끝나면 보관된 리포트 페이지로 옮긴다.
+   - 새 리포트(report)를 AI 가 쓰면(YEAR_AI) 스트림엔 글이 없다 — 곧바로 그 리포트의 페이지로 옮겨 거기서
+     기다린다.
    - 버튼 바로 위에 누구 생일로 만드는지 적는다(birthInWords). '바꾸기'는 첫 화면(YearLanding)과 같은 생년
      폼을 카드가 말한 값으로 채워 열고, 저장하면 미리보기가 그 생일로 다시 열린다. 화면의 말과 이동만
      더한다 — 구매 요청(본문 · 키)은 그대로고, 새 미리보기가 열리는 동안 구매 버튼은 쉰다. */
@@ -146,6 +148,16 @@ export default function UnlockYearReport({
       const type = res.headers.get('content-type') ?? ''
       if (res.ok && type.includes('text/event-stream') && res.body) {
         const reportId = res.headers.get('X-Year-Report-Id')
+        if (report && reportId) {
+          // The new report waits on its own page. Nothing in this stream is for the screen, but as long as
+          // somebody reads it the line stays open. After a report that failed, the next press has a new key.
+          res.text().then(
+            (sent) => /"(?:error|incomplete)":/.test(sent) && forgetKey(slot),
+            () => {}
+          )
+          router.push(`/year-report/${reportId}`)
+          return
+        }
         await readStream(res.body, reportId, slot)
         return
       }
