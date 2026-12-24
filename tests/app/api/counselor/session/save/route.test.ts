@@ -418,7 +418,7 @@ describe('/api/counselor/session/save', () => {
       expect(result.error.code).toBe('FORBIDDEN')
       expect(mockFindUnique).toHaveBeenCalledWith({
         where: { id: 'session-123' },
-        select: { userId: true, meta: true, title: true },
+        select: { userId: true, meta: true, title: true, messages: true },
       })
     })
   })

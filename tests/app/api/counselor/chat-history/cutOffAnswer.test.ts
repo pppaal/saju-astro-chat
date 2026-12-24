@@ -41,6 +41,7 @@ type Stored = {
   incomplete?: boolean
   noCreditUsed?: boolean
   openTurn?: { id: string; about: string; at: number }
+  turn?: string
 }
 const Q = 'What is good this spring?'
 let db: PGlite
@@ -132,6 +133,19 @@ describe('the saved chat of the counselor for two', () => {
     ])
     await save({ userMessage: Q, assistantMessage: 'In spring, rest.' })
     expect(await read()).toEqual([...OLD, user(Q), said('In spring, rest.')])
+  })
+
+  it('the server was faster: its answer stays when the page saves the open question later', async () => {
+    const openTurn = { id: 'key-1', about: 'abc', at: 1 }
+    await stored([...OLD, { ...user(Q), turn: 'key-1' }, said('In spring, rest.')])
+    await save({ userMessage: Q, openTurn })
+    await save({ userMessage: Q, assistantMessage: 'In sp', incomplete: true, openTurn })
+    await save({ userMessage: Q, assistantMessage: 'In spring, rest.' })
+    expect(await read()).toEqual([...OLD, user(Q), said('In spring, rest.')])
+
+    // Another open question with the same words is a new one.
+    await save({ userMessage: Q, openTurn: { ...openTurn, id: 'key-2' } })
+    expect(await read()).toHaveLength(5)
   })
 
   it('another question leaves the part where it is', async () => {

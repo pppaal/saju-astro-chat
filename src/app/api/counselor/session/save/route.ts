@@ -16,6 +16,7 @@ import {
 import { logger } from '@/lib/logger'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
 import { isCounselorSessionDeleted } from '@/lib/counselor/sessionTombstone'
+import { keepSavedAnswer } from '@/lib/counselor/savedExchange'
 import { deriveChatTitleFromMessages } from '@/lib/counselor/chatTitle'
 
 export const dynamic = 'force-dynamic'
@@ -72,7 +73,8 @@ export const POST = withApiMiddleware(
       })
     }
 
-    const { sessionId, messages, subject } = validationResult.data
+    const { sessionId, subject } = validationResult.data
+    let { messages } = validationResult.data
     // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 'en' 으로 저장(컬럼 기본값 'ko' 는 레거시).
     const locale = enabledLocale(validationResult.data.locale, 'ko')
 
@@ -113,8 +115,10 @@ export const POST = withApiMiddleware(
 
     const existing = await prisma.counselorChatSession.findUnique({
       where: { id: sessionId },
-      select: { userId: true, meta: true, title: true },
+      select: { userId: true, meta: true, title: true, messages: true },
     })
+    // 화면이 못 받은 답을 서버가 이미 남겼으면(saveFinishedTurn) 그 답을 지우지 않는다.
+    if (existing?.userId === userId) messages = keepSavedAnswer(messages, existing.messages)
 
     // 사이드바 제목 — 생성 시 박아 둔다. 안 그러면 자동저장이 안전망보다 먼저
     // 행을 만들 때 title 이 NULL 로 남아 목록이 매번 fallback 쿼리로 제목을
@@ -181,8 +185,9 @@ export const POST = withApiMiddleware(
 
         const collided = await prisma.counselorChatSession.findUnique({
           where: { id: sessionId },
-          select: { userId: true, meta: true, title: true },
+          select: { userId: true, meta: true, title: true, messages: true },
         })
+        if (collided?.userId === userId) messages = keepSavedAnswer(messages, collided.messages)
 
         if (collided && collided.userId !== userId) {
           logger.warn('[Counselor session save] create race belongs to another user', {

@@ -16,14 +16,19 @@
  * 충돌이 안 나는 이유: 클라가 자동 저장에 쓰는 세션 id(`chat_…`)가 그대로
  * realtime 에 `x-session-id` 로 전달된다. 서버 생성과 클라 저장이 동일 id 를
  * 공유하므로 행이 갈라지지 않는다. 이미 행이 있으면(클라 저장이 먼저 도착했거나
- * 다른 사용자 소유면) 절대 건드리지 않는다 — 갱신 권한은 클라 자동 저장이
- * 갖고, 우리는 "최소 한 줄은 반드시 존재" 라는 불변식만 보장한다.
+ * 다른 사용자 소유면) ensureCounselorSessionRecord 는 건드리지 않는다.
+ *
+ * 끝까지 쓴 답은 saveFinishedTurn 이 남긴다 — 화면이 이미 닫혔어도 값을 치른 답은 대화에
+ * 있어야 한다. 같은 턴을 화면이 또 저장해도 한 번만 남는다(savedExchange.ts).
  */
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/db/prisma'
 import { enabledLocale } from '@/i18n/localeSwitch'
 import { logger } from '@/lib/logger'
 import { isCounselorSessionDeleted } from '@/lib/counselor/sessionTombstone'
+import { saveExchange, type SavedMessage } from '@/lib/counselor/savedExchange'
+import { streamProcessor } from '@/lib/streaming/StreamProcessor'
 
 // sidebar 제목과 동일 규칙(=chat-history 라우트의 truncateChatTitle)을 맞춰,
 // 안전망이 만든 행도 사용자가 보는 제목과 어긋나지 않게 한다.
@@ -42,6 +47,8 @@ interface PersistMessage {
   incomplete?: boolean
   /** 끊긴 그 답에 크레딧이 들지 않았다. */
   noCreditUsed?: boolean
+  /** 서버가 답을 남긴 질문의 턴 id. */
+  turn?: string
 }
 
 export interface EnsureCounselorSessionArgs {
@@ -65,6 +72,8 @@ export interface EnsureCounselorSessionArgs {
   existenceOnly?: boolean
   /** existenceOnly 모드에서 행 제목으로 쓸 사용자 질문(앞부분만 잘라 저장). */
   title?: string
+  /** 새로 만드는 행의 meta — 화면이 저장하면 화면의 것이 대신한다. */
+  meta?: Prisma.InputJsonValue
 }
 
 export type EnsureCounselorSessionResult = 'created' | 'exists' | 'skipped'
@@ -120,6 +129,7 @@ export async function ensureCounselorSessionRecord(
           ...(m.sources ? { sources: { saju: m.sources.saju, astro: m.sources.astro } } : {}),
           ...(m.incomplete ? { incomplete: true } : {}),
           ...(m.noCreditUsed ? { noCreditUsed: true } : {}),
+          ...(m.turn ? { turn: m.turn } : {}),
         }))
 
   // seed 모드(destiny)는 실제 메시지가 있어야 의미가 있다. existenceOnly 는
@@ -150,6 +160,7 @@ export async function ensureCounselorSessionRecord(
         locale: enabledLocale(args.locale, 'ko'),
         type: args.type ?? 'destiny',
         ...(title ? { title } : {}),
+        ...(args.meta ? { meta: args.meta } : {}),
         messages: normalized,
         messageCount: normalized.length,
         lastMessageAt: new Date(),
@@ -169,5 +180,58 @@ export async function ensureCounselorSessionRecord(
     // 잠깐 비더라도 과금/응답 경로는 정상 동작해야 한다.
     logger.warn('[ensureCounselorSessionRecord] failed', { err, sessionId, userId })
     return 'skipped'
+  }
+}
+
+export interface FinishedTurnArgs extends Omit<
+  EnsureCounselorSessionArgs,
+  'messages' | 'existenceOnly' | 'title'
+> {
+  /** 이 질문 앞의 대화 — 행을 새로 만들 때만 쓴다. */
+  earlier: PersistMessage[]
+  question: string
+  /** 스트림으로 나간 답 전체. 다음 질문 목록은 떼고 저장한다. */
+  answer: string
+  sources?: { saju: boolean; astro: boolean }
+  /** 턴 id(result 라우트의 turnId). */
+  turn?: string
+}
+
+/**
+ * 끝까지 쓴 답을 저장된 대화에 남긴다 — 화면이 닫혀 있어도. 끝에 열린 채 남은 같은 질문이 있으면
+ * 그 자리에, 없으면 이어 붙이고, 행이 없으면 만든다. 절대 throw 하지 않는다.
+ */
+export async function saveFinishedTurn(args: FinishedTurnArgs): Promise<boolean> {
+  const { sessionId, userId, question, sources, turn } = args
+  const answer = streamProcessor.extractFollowUpQuestions(args.answer).cleanContent
+  if (!sessionId || !userId || sessionId.length > MAX_SESSION_ID_LEN) return false
+  if (!question.trim() || !answer.trim()) return false
+  const now = new Date()
+  const pair: SavedMessage[] = [
+    { role: 'user', content: question, ...(turn ? { turn } : {}) },
+    { role: 'assistant', content: answer },
+  ].map((m) => ({
+    ...(m as SavedMessage),
+    timestamp: now.toISOString(),
+    ...(sources ? { sources } : {}),
+  }))
+  const append = () =>
+    saveExchange({ sessionId, userId, messages: pair, now, title: deriveTitleFromText(question) })
+  try {
+    if ((await append()) > 0) return true
+    const made = await ensureCounselorSessionRecord({
+      sessionId,
+      userId,
+      messages: [...args.earlier, ...pair],
+      locale: args.locale,
+      type: args.type,
+      meta: args.meta,
+    })
+    if (made === 'created') return true
+    // 'exists': 그 사이 화면이 행을 만들었다.
+    return made === 'exists' && (await append()) > 0
+  } catch (err) {
+    logger.warn('[saveFinishedTurn] failed', { err, sessionId, userId })
+    return false
   }
 }

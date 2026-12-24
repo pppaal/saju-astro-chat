@@ -12,6 +12,7 @@ import { logger } from '@/lib/logger'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
 import { createValidationErrorResponse } from '@/lib/api/zodValidation'
 import { isCounselorSessionDeleted } from '@/lib/counselor/sessionTombstone'
+import { saveExchange } from '@/lib/counselor/savedExchange'
 import {
   GetChatHistorySchema,
   PostChatHistorySchema,
@@ -139,41 +140,24 @@ export const POST = withApiMiddleware(
     if (sessionId) {
       const firstUserContent = newMessages.find((m) => m.role === 'user')?.content?.trim() || ''
       const candidateTitle = firstUserContent ? truncateChatTitle(firstUserContent) : null
-      const metaJson = meta ? JSON.stringify(meta) : null
 
       // 원자적 append — 예전엔 findFirst 로 messages 를 읽어 메모리에서 이어붙인 뒤
       // 통째로 update 했는데(read-modify-write), 같은 세션에 두 turn 이 겹치면
       // (두 탭/기기, completeTurn↔복원 저장 경합) 둘 다 같은 기존 배열을 읽고
-      // 서로를 덮어써 한쪽의 *유료* turn 이 영구 소실됐다(lost update). DB 측
-      // jsonb concat 단일 UPDATE 로 경쟁창을 없앤다. 소유권은 WHERE userId 로
-      // 강제(남의/없는 세션이면 0행). title 은 null 일 때만 backfill(COALESCE),
-      // meta 는 클라가 실어 보내면 갱신(COALESCE(new, 기존)). updatedAt 은 raw 가
-      // @updatedAt 을 우회하므로 명시적으로 설정.
-      // 끝에 답을 다 못 받은 같은 질문이 있으면(끊긴 답 incomplete, 또는 openTurn 만 있는
-      // 질문) 이번 저장이 그 자리를 대신한다.
-      const question = userMessage ?? null
-      const kept = Prisma.sql`CASE
-            WHEN "messages" -> -1 ->> 'incomplete' = 'true'
-             AND "messages" -> -2 ->> 'role' = 'user'
-             AND "messages" -> -2 ->> 'content' = ${question}::text
-            THEN "messages" - (-1) - (-1)
-            WHEN "messages" -> -1 -> 'openTurn' IS NOT NULL
-             AND "messages" -> -1 ->> 'content' = ${question}::text
-            THEN "messages" - (-1)
-            ELSE COALESCE("messages", '[]'::jsonb) END`
-      const appendSql = (): Promise<number> =>
-        prisma.$executeRaw`
-          UPDATE "CounselorChatSession"
-          SET "messages" = (${kept}) || ${JSON.stringify(newMessages)}::jsonb,
-              "messageCount" = jsonb_array_length(${kept}) + ${newMessages.length},
-              "lastMessageAt" = ${now},
-              "updatedAt" = ${now},
-              "title" = COALESCE("title", ${candidateTitle}),
-              "meta" = COALESCE(CAST(${metaJson} AS jsonb), "meta")
-          WHERE "id" = ${sessionId} AND "userId" = ${userId}
-        `
+      // 서로를 덮어써 한쪽의 *유료* turn 이 영구 소실됐다(lost update). 단일 UPDATE 로
+      // 경쟁창을 없앤다. 소유권은 WHERE userId 로 강제(남의/없는 세션이면 0행). 서버도 다 쓴
+      // 답을 같은 규칙으로 남기므로(saveExchange) 이 저장이 뒤에 와도 같은 턴은 한 번만 남는다.
+      const append = () =>
+        saveExchange({
+          sessionId,
+          userId,
+          messages: newMessages,
+          now,
+          title: candidateTitle,
+          meta,
+        })
 
-      const affected = await appendSql()
+      const affected = await append()
       if (affected > 0) {
         // 클라이언트는 session.id 만 사용하므로 전체 messages 를 되돌리지 않는다
         // (턴당 대화 전체 재전송 = O(N) 페이로드 회피).
@@ -219,7 +203,7 @@ export const POST = withApiMiddleware(
         return NextResponse.json({ success: true, session: { id: created.id }, action: 'created' })
       } catch (err) {
         if (err && typeof err === 'object' && 'code' in err && err.code === 'P2002') {
-          const recovered = await appendSql()
+          const recovered = await append()
           if (recovered > 0) {
             return NextResponse.json({
               success: true,
