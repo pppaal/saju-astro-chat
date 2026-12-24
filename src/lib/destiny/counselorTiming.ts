@@ -107,7 +107,7 @@ export interface CounselorAstroTimingInput {
    */
   viewerToday?: string
   /**
-   * 보는 사람의 tz — '오늘 하늘' 줄의 삭·상현·망·하현을 달력처럼 보는 사람의 하루로 센다(없으면
+   * 보는 사람의 tz — '오늘 행성' 줄의 삭·상현·망·하현을 달력처럼 보는 사람의 하루로 센다(없으면
    * timeZone). 날짜가 같아도 tz 가 다를 수 있어 viewerToday 와 따로 받는다.
    */
   viewerTimeZone?: string
@@ -708,7 +708,7 @@ export function formatHeavyRunLines(
  * 무거운 접촉이 닿는 삶의 영역(사주 '한눈에'의 영역과 같은 이름) — 4차 블라인드(chat10 r5): 둘 다 모드
  * 답이 사주 달 판정과 하늘을 한 영역으로 묶지 못했다('사주도 같다' — 그달 사주는 사랑에 온기, 하늘은
  * 금성을 누름; 권한 11월 창 안의 토성-중천점 무게 누락; 6월 창 위의 해왕성-목성 누락). 엔진이 무거운
- * 창을 영역별로 묶어 '한눈에'의 그 영역 줄 끝에 '하늘 …'로 붙인다. 점 → 영역(프롬프트의 쉬운 뜻과
+ * 창을 영역별로 묶어 '한눈에'의 그 영역 줄 끝에 '행성 …'로 붙인다. 점 → 영역(프롬프트의 쉬운 뜻과
  * 같다): 금성·상승점 맞은편(짝의 자리) → 연애와 인간관계, 중천점·본명 토성·목성 → 일, 달·중천점
  * 맞은편(집의 자리) → 집과 가족. 질문이 가장 많이 묻는 세 영역만(나 자신 쪽 — 태양·화성·상승점 — 은 줄이
  * 길어지기만 해 뺐다; 느린 구간 블록엔 그대로 있다). 나머지 점(수성·외행성·카이런)은 영역 없음.
@@ -939,7 +939,7 @@ export function formatZrLine(periods: ZrPeriod[], locale: Locale, _today?: strin
   const parts = periods.map((p) => {
     const tags = [
       p.peak ? L('정점', 'peak') : '',
-      p.loosing ? L('결 풀림', 'loosing of the bond') : '',
+      p.loosing ? L('순서 건너뜀', 'loosing of the bond') : '',
     ]
       .filter(Boolean)
       .join(', ')
@@ -1211,7 +1211,7 @@ function moonPhaseText(
 }
 
 /**
- * '오늘 하늘' 한 줄(순수) — 정오 하늘의 달 사인·그날의 위상(moonOnDate) + 가장 센 접촉(접근/분리, 다음 정확 날짜).
+ * '오늘 행성' 한 줄(순수) — 정오 하늘의 달 사인·그날의 위상(moonOnDate) + 가장 센 접촉(접근/분리, 다음 정확 날짜).
  * 3° 안 접촉이 없으면 그렇다고 적는다(지어내지 않게).
  */
 export function formatTodaySkyLine(a: {
@@ -1237,8 +1237,8 @@ export function formatTodaySkyLine(a: {
   const sign = timingLabels.sign(ZODIAC_SIGNS[Math.floor(norm / 30)], a.locale)
   const phase = moonPhaseText(a.moon, sign, a.locale, a.moonZoneTag)
   const head = ko
-    ? `오늘 하늘 (${a.day}): 달 ${sign}자리, ${phase}`
-    : `today's sky (${a.day}): Moon in ${sign}, ${phase}`
+    ? `오늘 행성 (${a.day}): 달 ${sign}자리, ${phase}`
+    : `today's planets (${a.day}): Moon in ${sign}, ${phase}`
   const top = strongestTransitRow(a.rows)
   if (!top) {
     // 달 접촉만 있으면 달뿐이라고(그 줄은 트랜짓 목록에 (오늘)로 있다) — '없음'이라 하지 않는다.
@@ -1413,7 +1413,7 @@ export async function buildCounselorAstroTiming(
     })
   }
 
-  // 그날 하늘 — 보는 사람의 오늘(없으면 today) 정오 하늘. '오늘 하늘'은 묻는 사람의 오늘이어야 한다
+  // 그날 하늘 — 보는 사람의 오늘(없으면 today) 정오 하늘. '오늘 행성'은 묻는 사람의 오늘이어야 한다
   // (H4: 모든 '오늘' 표지는 보는 사람 날짜). 같은 날이면 트랜짓 줄과 같은 캐시 키라 다시 계산하지 않는다.
   const skyDay = input.viewerToday ?? input.today
   try {

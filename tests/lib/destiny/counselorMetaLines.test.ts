@@ -169,7 +169,7 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
   })
 
   // 4차 블라인드(chat10 r5): 답이 'day pillar'를 그대로 옮기고 그 말을 첫 사주 시기 뒤에 두었다 — 금지어 대신
-  // 모델이 베낄 쉬운 말 한 줄(12시간제 시각, 다음 날/전날, 나를 나타내는 기운이 어떻게 바뀌는지).
+  // 모델이 베낄 쉬운 말 한 줄(12시간제 시각, 다음 날/전날, 나를 나타내는 오행이 어떻게 바뀌는지).
   it('time unknown + day pillar unstable: one plain line the reply can copy (ko/en; saju only)', () => {
     const c = {
       birthDate: '1988-08-08',
@@ -181,7 +181,7 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
       '# In plain words: if born before 12:32 a.m., saju counts the birth as the day before, so the element that stands for you stays Wood but turns from its softer kind to its stronger kind, and the whole reading, timing included, could shift.'
     )
     expect(buildCounselorMetaLines(base({ ...c, lang: 'ko' }))[2]).toBe(
-      '# 쉬운 말: 오전 0시 32분 전에 태어났다면 사주는 전날 태어난 것으로 봐서, 나를 나타내는 기운은 그대로 나무지만 부드러운 쪽에서 강한 쪽으로 바뀌고 시기까지 풀이 전체가 달라질 수 있음.'
+      '# 쉬운 말: 오전 0시 32분 전에 태어났다면 사주는 전날 태어난 것으로 봐서, 나를 나타내는 오행은 그대로 나무지만 부드러운 쪽에서 강한 쪽으로 바뀌고 시기까지 풀이 전체가 달라질 수 있음.'
     )
     const late = buildCounselorMetaLines(base({ birthTimeUnknown: true, birthTime: '12:00' }))
     expect(late[2]).toBe(
@@ -201,6 +201,6 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
   })
 
   it("format version is v27 (v18 is claude/counselor-quality-3's; v20 is its merge-resolution value)", () => {
-    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v27')
+    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v28')
   })
 })

@@ -84,7 +84,7 @@ const HOUSE_THEME_KO: Record<number, string> = {
   1: '자아·몸',
   2: '재물·소유',
   3: '소통·이동',
-  4: '가정·뿌리',
+  4: '집·가족',
   5: '연애·창작',
   6: '일·건강',
   7: '관계·파트너',
@@ -98,7 +98,7 @@ const HOUSE_THEME_EN: Record<number, string> = {
   1: 'self·body',
   2: 'wealth·assets',
   3: 'communication·travel',
-  4: 'home·roots',
+  4: 'home·family',
   5: 'romance·creativity',
   6: 'work·health',
   7: 'partnership',
@@ -280,7 +280,7 @@ export const DAILY_WINDOW_DAYS = 14
  * 시작하고 '(보는 사람 오늘)' 표지를 단다 — 끝은 늘 오늘+13일. 일진은 날짜 산술(getIljinCalendar)
  * — 출생시각과 무관하므로 시간 미상이어도 싣고, 그때는 시주와의 관계만 뺀다(includeHour=false).
  * 관계는 detectLuckRelationsAll(표 조회) — 캘린더 saju-hyeongchung 추출기와 같은 표·같은 형
- * 교리. 칸은 달 줄과 같다(오는 기운과 역할 · 원국 관계) — 판정은 없다.
+ * 교리. 칸은 달 줄과 같다(들어오는 오행과 역할 · 원국 관계) — 판정은 없다.
  */
 function buildIljinWindowBlock(
   dayMaster: DayMaster,
@@ -338,7 +338,7 @@ function buildIljinWindowBlock(
   const dmName = dayMaster?.name || '?'
   const pillars = natalPillarsLabel(natal.includeHour, locale)
   const header = L(
-    `## 일진 ${lines.length}일 (일주(십신: 본인 일간 ${dmName} 기준): 오는 기운 · 원국 ${pillars} 관계)`,
+    `## 일진 ${lines.length}일 (일주(십신: 본인 일간 ${dmName} 기준): 들어오는 오행 · 원국 ${pillars} 관계)`,
     `## DAILY (${lines.length} days · day pillar (ten-gods rel. to day master ${dmName}): elements · relations to natal ${pillars})`
   )
   return `${header}\n${lines.join('\n')}`
@@ -465,7 +465,7 @@ function buildInstructions(
       lines.push(
         `- astro symbols: R retrograde / (t) current transit / P-Sun, P-Moon = secondary progression / [domicile]/[exaltation]/[detriment]/[fall] = essential dignity / [conjunction] = on the point; any other aspect = at an angle to it, not on it${moonVaries ? ' / ~ = varies over the birth day (time unknown; its orbs and exact dates use the noon value)' : ''}`,
         '- transits: "exact D" / "station D" / "leaves orb D" = the day it happens (orb 3°); fast/slow exacts = every other exact transit-to-natal aspect in the window.',
-        `- slow runs: a slow planet's contact lasts from its run's start to its end, not to one peak or one "leaves orb"; "[square] Venus" = at a square to their Venus, "on the partnership point" = on it, not across from it; the date after a point is when it is first exact.${sources.saju ? ' "sky" in ## AT A GLANCE = these runs on that part of life.' : ''}`
+        `- slow runs: a slow planet's contact lasts from its run's start to its end, not to one peak or one "leaves orb"; "[square] Venus" = at a square to their Venus, "on the partnership point" = on it, not across from it; the date after a point is when it is first exact.${sources.saju ? ' "planets" in ## AT A GLANCE = these runs on that part of life.' : ''}`
       )
     }
     // 날짜 규칙 — 기간은 포함 끝 없이 'from' · 'next … from'.
@@ -473,7 +473,7 @@ function buildInstructions(
       '- dates: all YYYY-MM-DD; a period runs from its "from" date until the "next … from" date.'
     )
 
-    // 나이·십성·오는 기운·관계·연애 신호 범례 — 데이터의 실제 라벨을 가리킨다. 줄마다 무엇이 계산된
+    // 나이·십성·들어오는 오행·관계·연애 신호 범례 — 데이터의 실제 라벨을 가리킨다. 줄마다 무엇이 계산된
     // 것인지만 쉬운 말로 적고, 좋다·나쁘다는 적지 않는다(저울질은 프롬프트의 순서대로 모델이 한다).
     lines.push(
       sources.saju
@@ -490,7 +490,7 @@ function buildInstructions(
     lines.push(
       `- 점성 기호: 관계어는 [결합]/[협력]/[긴장]/[조화]/[대립] 그대로([결합]만 그 점 위, 나머지는 떨어져서 이루는 각) / R 역행 / (t) 현재 트랜짓 / 진행 태양·진행 달 = 2차 진행 / [본궁]/[고양]/[손상]/[추락] = 본질적 위계${moonVaries ? ' / ~ = 출생일 중 변동(시간 미상; 그 점의 오브·정확 날짜는 정오 값 기준)' : ''}`,
       '- 트랜짓: "정확 D" / "정지 D" / "D 오브 이탈" = 그 일이 일어나는 날(오브 3°); 빠른/느린 행성 정확각 = 창 안의 나머지 트랜짓-본명 정확각 전부.',
-      `- 느린 구간: 느린 행성의 접촉은 그 구간이 시작할 때부터 끝날 때까지다. 정점 하나나 오브 이탈 하나로 끝나지 않는다; '[긴장] 금성' = 금성과 긴장각, '짝의 자리 위' = 그 자리 위(맞은편이 아님), 그 뒤 날짜는 처음 정확해지는 날.${sources.saju ? " ## 한눈에의 '하늘' = 그 영역에 걸린 이 구간들." : ''}`
+      `- 느린 구간: 느린 행성의 접촉은 그 구간이 시작할 때부터 끝날 때까지다. 정점 하나나 오브 이탈 하나로 끝나지 않는다; '[긴장] 금성' = 금성과 긴장각, '짝의 자리 위' = 그 자리 위(맞은편이 아님), 그 뒤 날짜는 처음 정확해지는 날.${sources.saju ? " ## 한눈에의 '행성' = 그 영역에 걸린 이 구간들." : ''}`
     )
   }
   lines.push('- 날짜: 모두 YYYY-MM-DD; 기간은 "부터" 날짜에서 "다음 … 부터" 날짜 전까지.')
@@ -540,7 +540,7 @@ export async function buildDestinyContext(
   // 넘긴다. 순간이 필요한 계산(대운·프로펙션·트랜짓·리턴)은 아래 dayAnchor 를 쓴다.
   todayCarrier: Date,
   locale: Locale = 'ko',
-  // 보는 사람의 tz — "오늘"은 todayCarrier 에서 직접 뽑으므로(아래 localNow) '오늘 하늘' 줄의
+  // 보는 사람의 tz — "오늘"은 todayCarrier 에서 직접 뽑으므로(아래 localNow) '오늘 행성' 줄의
   // 달 위상 날짜·시각(달력과 같은 보는 사람의 하루)에만 쓴다.
   displayTz?: string,
   // 이번 답변에 넣을 데이터 소스(사주만/점성만/둘 다). 선택 안 된 시스템은
@@ -891,7 +891,7 @@ export async function buildDestinyContext(
     }
 
   // === LIFE MAP (평생 지도 — stable) ===
-  // 대운 열 칸(오는 기운·관계·연애 신호·그 안의 생애 마디) + 해마다 표(10년 전~30년 뒤). 하루하루 바뀌지
+  // 대운 열 칸(들어오는 오행·관계·연애 신호·그 안의 생애 마디) + 해마다 표(10년 전~30년 뒤). 하루하루 바뀌지
   // 않아 cached prefix 에 둔다 — 해마다 표의 창만 해가 바뀔 때 움직인다(캐시 키에 해를 접는다).
   // 점성이 실패했으면(degraded) 점성 부분(마디·하우스) 없이 사주만. 연애의 해 순위는 '오늘부터'가
   // 기준이라 같은 표에서 골라 daily 에 싣는다(loveYears — 질문을 보지 않는다).
@@ -1094,7 +1094,11 @@ function buildSajuSection(
   const strLab = locale === 'en' ? (STRENGTH_EN[strengthLabel] ?? strengthLabel) : strengthLabel
   // 통근 — facts.dayMaster.rooted 가 이미 계산 (sajuFacts.ts SSOT).
   const rootLab =
-    locale === 'en' ? (dm.rooted ? 'rooted' : 'rootless') : dm.rooted ? '유근' : '무근'
+    locale === 'en'
+      ? `, own element ${dm.rooted ? 'in' : 'not in'} the branches`
+      : dm.rooted
+        ? ' 유근'
+        : ' 무근'
   // 한자 옆에 한글 음을 *명시* — 없으면 LLM 이 음을 스스로 지어내다 庚(경)↔辛(신)
   // 처럼 같은 오행의 인접 천간을 헷갈려 "庚(신금)" 같은 오독을 낸다(실제 발생).
   // ko 만 붙인다(en 사용자는 한글 음 불필요).
@@ -1119,8 +1123,8 @@ function buildSajuSection(
     : ''
   out.push(
     locale === 'en'
-      ? `day_master: ${dm.name} (${yinyang} ${dmElDisp}) ${strLab} ${rootLab}${lv5Tag}${seasonTag}`
-      : `일간: ${dm.name}${stemKo}(${yinyang}${dmElDisp}) ${strLab} ${rootLab}${lv5Tag}${seasonTag}`
+      ? `day_master: ${dm.name} (${yinyang} ${dmElDisp}) ${strLab}${rootLab}${lv5Tag}${seasonTag}`
+      : `일간: ${dm.name}${stemKo}(${yinyang}${dmElDisp}) ${strLab}${rootLab}${lv5Tag}${seasonTag}`
   )
   const fe = facts.fiveElements
   out.push(
@@ -1145,7 +1149,7 @@ function buildSajuSection(
     // 이름을 줄에 적는다 — 'fav' 를 '가장 이로운 기운'으로 읽어 희신을 균형 기운이라 부른 적이 있다.
     // 시기 줄의 역할 이름(periodFacts.ELEMENT_ROLE_WORD)과 같은 말이다.
     out.push(
-      `${L('용신(균형을 잡는 기운)', 'balancing element (yongsin)')}: ${ge(y.primaryYongsin)}${ytAbbr ? `(${ytAbbr})` : ''}${extras ? ` | ${extras}` : ''}`
+      `${L('용신(가장 필요한 오행)', 'balancing element (yongsin)')}: ${ge(y.primaryYongsin)}${ytAbbr ? `(${ytAbbr})` : ''}${extras ? ` | ${extras}` : ''}`
     )
   }
   // 조후용신 (계절 균형 보조 신호) — 격국용신 옆에 한 줄. 단 균형이 좋아
@@ -1460,7 +1464,7 @@ function buildSajuSection(
   }
   // 시기 줄(대운·세운·월운·일진)이 읽는 본명 재료 하나 — 평생 지도(lifeMap)와 같은 함수·같은 칸.
   const period0 = periodNatalOf(facts, birth.gender)
-  /** 한 시기의 사실 — 오는 기운과 역할 · 원국 관계 · 연애 신호(판정 없음). */
+  /** 한 시기의 사실 — 들어오는 오행과 역할 · 원국 관계 · 연애 신호(판정 없음). */
   const factsOf = (stem: string, branch: string, relations?: string) =>
     formatPeriodFacts(period0, stem, branch, locale, relations ? { relations } : {})
   // 지금 대운·세운·다음 세운·월운의 사실 줄 — 날짜 줄 아래 한 블록으로 모은다.
@@ -1640,12 +1644,12 @@ function buildSajuSection(
       `${L('월운', 'month')} ${current.wolun.stem}${current.wolun.branch}: ${factsOf(current.wolun.stem, current.wolun.branch)}`
     )
   }
-  // 지금 대운·세운·다음 세운·월운 × 본명 — 오는 기운과 역할, 관계 전부(S32: 천간 합·충, 지지 충·육합·
+  // 지금 대운·세운·다음 세운·월운 × 본명 — 들어오는 오행과 역할, 관계 전부(S32: 천간 합·충, 지지 충·육합·
   // 형·파·해·원진·반합, 국 완성 삼합)와 공망(S34), 연애 신호. 표 조회만, 판정·가중치 없음. 달 줄과 같은
   // 칸이라 모델이 시기끼리 바로 견준다. 일진은 ## DAILY 의 각 행(S31)에 있다.
   if (nowRows.length) {
     timing.push(
-      L('지금과 다음 시기 (칸은 평생 흐름과 같음):', 'now and next (columns as in LIFE MAP):'),
+      L('지금과 다음 시기 (칸은 평생 표와 같음):', 'now and next (columns as in LIFE MAP):'),
       ...nowRows.map((r) => `  ${r}`)
     )
   }
@@ -1660,7 +1664,7 @@ function buildSajuSection(
 
   // ## 향후 월운(D8, 첫 줄 = 다음 월운 D5) — 다음 달부터 오늘+365일 안에 시작하는 월주마다 한 줄:
   // 시작일~끝날(節 순간의 출생 tz 날짜, 다음 節 전날까지 — 끝을 스스로 셈하다 하루 어긋난 답이 있었다) ·
-  // 십성 · 오는 기운 · 본명 관계 토큰(공망이면 void) · 연애 신호.
+  // 십성 · 들어오는 오행 · 본명 관계 토큰(공망이면 void) · 연애 신호.
   // 이번 달은 TIMING 에만(R8).
   const timelineWindows = monthTimelineWindows(todayIso, tz, 365)
   const monthRows = timelineWindows
@@ -1707,7 +1711,7 @@ function buildSajuSection(
     const index = sky ? formatAreaIndex(indexRows, period0, locale, sky) : []
     return [
       L(
-        `## 향후 월운 (절입일~끝날 월주 (십성, 일간 ${day} 기준): 나머지 칸은 평생 흐름과 같음)`,
+        `## 향후 월운 (절입일~끝날 월주 (십성, 일간 ${day} 기준): 나머지 칸은 평생 표와 같음)`,
         `## MONTHS AHEAD (from~through, solar-term month pillar (ten-gods rel. to day master ${day}): the rest as in LIFE MAP)`
       ),
       ...monthRows,

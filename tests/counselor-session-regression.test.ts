@@ -30,18 +30,21 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
     read('app/api/counselor/realtime/route.ts') +
     read('lib/prompts/destinyCounselorPrompt.ts') +
     read('lib/destiny/counselorContextCache.ts')
+  const voice = read('lib/prompts/counselorVoice.ts')
 
   it('system prompt 에 다정한 말투 한 줄 (#293 → F+ → 풍부한 풀이판)', () => {
     // #293 의 "다정한 멘토" 한 줄은 F+ 에서 "다정하고 솔직한 친구"로, V2 에서 "차트를 잘 읽는 따뜻하고
-    // 솔직한 친구"로, 풍부한 풀이판에서 "따뜻하고 솔직하고 구체적인 최고의 상담가"로 바뀌었다.
-    expect(route).toMatch(/최고의 상담가처럼, 따뜻하고 솔직하고 구체적으로/)
-    expect(route).toMatch(/Be the best reader they could find: warm, honest, specific/i)
+    // 솔직한 친구"로, 풍부한 풀이판에서 "최고의 상담가"로, 지금은 "마주 앉은 친구"(counselorVoice)로 바뀌었다.
+    expect(route).toMatch(/따뜻하고 솔직하고 구체적으로 말하고, '당신'이라 부르지 않아요/)
+    expect(route).toMatch(/Be warm, honest and specific/)
+    expect(voice).toMatch(/차트를 잘 아는 친구가 마주 앉아 말해 주듯 해요체로 써요/)
+    expect(voice).toMatch(/Talk like a smart friend who knows charts/)
   })
 
   it('system prompt 에 두 시스템 통합 디테일 (#293 → F+)', () => {
-    // 같은 쪽을 가리키면 한 번에 — '두 체계, 한 이야기'. 4차(r5): 같은 삶의 영역에서만.
-    expect(route).toMatch(/같은 삶의 영역에서 둘이 같은 쪽을 가리키면 한 번, 분명히 말해요/)
-    expect(route).toMatch(/When both point the same way on one part of life, say so once, plainly/i)
+    // 같은 말이면 한 번에 — '두 체계, 한 이야기'. 4차(r5): 같은 삶의 영역에서만.
+    expect(route).toMatch(/같은 일을 두고 둘이 같은 말을 하면 한 번, 분명히 말해요/)
+    expect(route).toMatch(/When both say the same about one part of life, say so once, plainly/)
   })
 
   it('system prompt 에 출생시간 모름 룰 (#293, B4)', () => {
@@ -109,14 +112,15 @@ describe('궁합상담사 (route.ts) — system prompt + cachedUserContext', () 
     read('lib/compatibility/compatCounselorContext.ts')
 
   it('system prompt 에 다정한 말투 한 줄 (#306 → 풍부한 궁합 풀이판)', () => {
-    // #306 의 "다정한 멘토" 한 줄은 풍부한 궁합 풀이판에서 "따뜻하고 솔직한 최고의 관계 상담가"로 바뀌었다.
-    expect(route).toMatch(/최고의 관계 상담가처럼, 따뜻하고 솔직하고 구체적이고 생생하게/)
-    expect(route).toMatch(/best relationship reader they could find: warm, honest, specific/i)
+    // #306 의 "다정한 멘토" 한 줄은 풍부한 궁합 풀이판에서 "최고의 관계 상담가"로, 지금은 운명 상담사와 같은
+    // "마주 앉은 친구"(counselorVoice)로 바뀌었다.
+    expect(route).toMatch(/따뜻하고 솔직하고 구체적으로 말하고, '당신'이라 부르지 않아요/)
+    expect(route).toMatch(/Be warm, honest and specific/)
   })
 
   it('system prompt 에 두 시스템 통합 디테일 (#306 → 두 체계, 한 이야기)', () => {
-    expect(route).toMatch(/같은 끌림이나 마찰을 두 체계가 함께 가리키면 한 번, 분명히 말해요/)
-    expect(route).toMatch(/When both point to the same bond or friction, say it once, plainly/i)
+    expect(route).toMatch(/사주와 점성이 같은 말을 하는 곳이에요. 한 번, 한 이야기로 말해요/)
+    expect(route).toMatch(/where saju and astrology say the same thing: say it once, as one story/)
   })
 
   it('system prompt 에 [Meta] 룰 (운명과 동일 패턴) (#306)', () => {

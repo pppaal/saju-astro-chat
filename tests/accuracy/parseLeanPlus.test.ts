@@ -473,7 +473,7 @@ describe('parseDestiny on the captured v16 contexts', () => {
 describe('couple rows: one half of facts per person', () => {
   it('a month row: ten gods, elements, relations, love signs, slow planets, the pair column', () => {
     const r = coupleRow(
-      '2027-03-05~2027-04-04 癸卯 (now) | A (Hurting Officer/Direct Wealth): Water balancing/Wood rival · 卯午 break year · 卯辰 harm day · sky Jupiter [sextile] MC 2027-03-21 R, Saturn [square] Moon 2027-03-28 | B (Eating God/Indirect Wealth): Water helper/Wood balancing · 卯酉 clash day · partner star, seat clash | pair: 卯酉 clash on the 辰酉 union'
+      '2027-03-05~2027-04-04 癸卯 (now) | A (Hurting Officer/Direct Wealth): Water balancing/Wood rival · 卯午 break year · 卯辰 harm day · planets Jupiter [sextile] MC 2027-03-21 R, Saturn [square] Moon 2027-03-28 | B (Eating God/Indirect Wealth): Water helper/Wood balancing · 卯酉 clash day · partner star, seat clash | pair: 卯酉 clash on the 辰酉 union'
     )!
     expect(r).toMatchObject({
       key: '2027-03-05',
@@ -687,7 +687,7 @@ describe('facts-only daily blocks — now and next, AT A GLANCE, LOVE YEARS', ()
     '  month 庚子: Metal neither/Water balancing · 子午 clash year',
     '',
     '## AT A GLANCE (an index of the year and month rows above by part of life; A~B = from A through B)',
-    'love and people (day branch): year 2027 partner star · 2026-12-07~2027-01-04 (now) 子申辰 trine year,day (Water), partner star · sky Saturn now~2027-03-07 ([square] Venus 2027-02-24)',
+    'love and people (day branch): year 2027 partner star · 2026-12-07~2027-01-04 (now) 子申辰 trine year,day (Water), partner star · planets Saturn now~2027-03-07 ([square] Venus 2027-02-24)',
     'work (month pillar): 2027-01-05~2027-02-03 丑巳 half-trine',
     '',
     '## LOVE YEARS (for when to marry or meet someone: 2027~2038 ranked by code)',
@@ -732,10 +732,10 @@ describe('facts-only daily blocks — now and next, AT A GLANCE, LOVE YEARS', ()
   it('KO index and LOVE YEARS in both languages, with and without pillars', () => {
     const ko = [
       '## 한눈에 (위 해·달 줄을 삶의 영역별로 찾아보는 색인; A~B = A부터 B까지)',
-      '일(월주): 2027년 전체 丁癸 충 · 2026-12-07~2027-01-04 (지금) 子卯 형 · 하늘 토성 지금~2027-03-07 ([사각] 금성)',
+      '일(월주): 2027년 전체 丁癸 충 · 2026-12-07~2027-01-04 (지금) 子卯 형 · 행성 토성 지금~2027-03-07 ([사각] 금성)',
       '',
       '## 연애의 해 (결혼·만남 시기용)',
-      '1위 (동점): 2032 만 42세, 목성 7하우스 · 2034 甲寅 만 44세, 배우자 별',
+      '1위 (동점): 2032 만 42세, 목성 7하우스 · 2034 甲寅 만 44세, 배우자 십성',
     ].join('\n')
     expect(areaIndex(ko)!.areas.get('일(월주)')).toEqual({
       items: [
@@ -756,7 +756,7 @@ describe('facts-only daily blocks — now and next, AT A GLANCE, LOVE YEARS', ()
         tie: true,
         years: [
           { year: 2032, age: 42, signs: ['목성 7하우스'] },
-          { year: 2034, age: 44, signs: ['배우자 별'] },
+          { year: 2034, age: 44, signs: ['배우자 십성'] },
         ],
       },
     ])

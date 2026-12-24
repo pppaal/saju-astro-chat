@@ -187,7 +187,7 @@ export function offScopeReplyStub(lang: CounselorLang): string {
   if (lang === 'en') {
     return `[Earlier answer not shown: it may draw on data that is switched off for this answer. The user's questions above still show what we talked about.]`
   }
-  return `[이전 답변 생략: 이번 답변에선 꺼 둔 자료를 썼을 수 있어 여기엔 싣지 않는다. 위의 사용자 질문으로 대화 흐름은 이어 간다.]`
+  return `[이전 답변 생략: 이번 답변에선 꺼 둔 자료를 썼을 수 있어 여기엔 싣지 않는다. 위의 사용자 질문으로 대화는 이어 간다.]`
 }
 
 /**

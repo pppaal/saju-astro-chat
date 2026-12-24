@@ -12,6 +12,9 @@ import {
 import {
   buildCompatCodeVerdict,
   formatCompatCodeVerdict,
+  PLANET_WORDS,
+  TONE_WORDS,
+  VERDICT_WORDS,
 } from '@/lib/compatibility/compatCodeVerdict'
 import { buildCompatReport, type CompatReport } from '@/lib/compatibility/compatReport'
 import {
@@ -19,11 +22,7 @@ import {
   compatHeadlineGrade,
   compatHeadlineScore,
 } from '@/lib/compatibility/freeReport/buildNarrative'
-import {
-  synastryAspectMeaning,
-  type SynAspectView,
-  type SynOverlayView,
-} from '@/lib/compatibility/synastryView'
+import type { SynAspectView, SynOverlayView } from '@/lib/compatibility/synastryView'
 
 const P = (s: string) => s.split(' ').map((x) => ({ stem: x[0], branch: x[1] }))
 
@@ -104,7 +103,7 @@ describe('headline score — one rule for the free page, the pop-up and the chat
     expect(compatHeadlineGrade(page.overallScore as number, 'ko')).toBe(ko.overallGrade)
   })
 
-  it('chat [VERDICT] = page number + page band label + page grade (EN and KO)', () => {
+  it('chat [VERDICT] = page number + the plain words of the page band + page grade (EN and KO)', () => {
     const score = report.headlineScore as number
     for (const lang of ['en', 'ko'] as const) {
       const v = buildCompatCodeVerdict({
@@ -119,13 +118,15 @@ describe('headline score — one rule for the free page, the pop-up and the chat
         pillarsB,
       })
       expect(v.total).toBe(score)
-      expect(v.verdict).toBe(compatVerdictText(score, lang))
+      const words = VERDICT_WORDS[compatVerdictTier(score)][lang]
+      const tone = TONE_WORDS[report.crossVerdict!.tone][lang]
+      expect(v.verdict).toBe(words)
       expect(v.grade).toBe(compatHeadlineGrade(score, lang))
       const line = formatCompatCodeVerdict(v, lang).split('\n')[1]
       expect(line).toBe(
         lang === 'en'
-          ? `[VERDICT] ${compatVerdictText(score, 'en')} · ${compatHeadlineGrade(score, 'en')} (score ${score}/100, the same as the compatibility page and the couple chart; never say the number) · tone ${report.crossVerdict?.tone}: ${report.crossVerdict?.text}`
-          : `[총평] ${compatVerdictText(score, 'ko')} · ${compatHeadlineGrade(score, 'ko')} (점수 ${score}/100 — 궁합 페이지·궁합 차트와 같은 값, 숫자는 말하지 않음) · 결: ${report.crossVerdict?.text}`
+          ? `[VERDICT] ${words} · ${compatHeadlineGrade(score, 'en')} (score ${score}/100, the same as the compatibility page and the couple chart; never say the number) · overall: ${tone}`
+          : `[총평] ${words} · ${compatHeadlineGrade(score, 'ko')} (점수 ${score}/100 — 궁합 페이지·궁합 차트와 같은 값, 숫자는 말하지 않음) · 전체: ${tone}`
       )
     }
   })
@@ -262,7 +263,7 @@ describe('compatCodeVerdict (saju side)', () => {
       pillarsB,
     })
     expect(v.total).toBe(compatVerdictTotal(report.headlineScore, report.band))
-    expect(v.verdict).toBe(compatVerdictText(v.total as number, 'en'))
+    expect(v.verdict).toBe(VERDICT_WORDS[compatVerdictTier(v.total as number)].en)
     expect(v.frictions[0].text).toMatch(
       /^Your spouse seats collide \(Ann day 午 \+ Ben day 子 clash\)/
     )
@@ -356,18 +357,16 @@ describe('two people who are not a couple (love: false)', () => {
     'True Node',
   ]
 
-  it('no meaning of two planets speaks of love', () => {
-    for (const lang of LANGS)
-      for (const a of PLANETS)
-        for (const b of PLANETS)
-          for (const tone of ['harmony', 'tension', 'neutral'] as const) {
-            const text = synastryAspectMeaning(a, b, tone, lang === 'ko', false)
-            expect(text.match(COUPLE[lang])?.[0] ?? null, `${a} ${b}: ${text}`).toBeNull()
-          }
-    // 고르지 않으면(궁합 페이지 · 연인) 예전 문장 그대로다.
-    expect(synastryAspectMeaning('Mars', 'Venus', 'harmony', false)).toBe(
-      'the heart of attraction and chemistry — here you flow together'
-    )
+  it('no planet word speaks of love for them; the couple words of Venus and Mars do', () => {
+    for (const lang of LANGS) {
+      for (const planet of PLANETS) {
+        const words = PLANET_WORDS[planet]
+        const text = (words.plain ?? words)[lang]
+        expect(text.match(COUPLE[lang])?.[0] ?? null, `${planet}: ${text}`).toBeNull()
+      }
+      for (const planet of ['Venus', 'Mars'])
+        expect(PLANET_WORDS[planet][lang], planet).toMatch(COUPLE[lang])
+    }
   })
 
   it('no line of the reading does, whatever the two charts hold; score and label stay', () => {
@@ -422,7 +421,7 @@ describe('two people who are not a couple (love: false)', () => {
             type: type[tone],
             label: type[tone],
             tone,
-            meaning: synastryAspectMeaning(a, b, tone, lang === 'ko'),
+            meaning: '',
             orb: 1,
             strength: 'strong',
           })),

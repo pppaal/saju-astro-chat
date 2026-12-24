@@ -196,7 +196,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     const a = formatLifeMap(await buildLifeMap(MAYA, { now: NOW, sources: BOTH }), 'ko')
     const b = formatLifeMap(await buildLifeMap(MAYA, { now: NOW, sources: BOTH }), 'ko')
     expect(a).toBe(b)
-    expect(a).toContain('## 평생 흐름')
+    expect(a).toContain('## 평생 표')
     expect(a).toContain('## 해마다')
     expect(a).toContain('\n  > 2022-01-21 첫 토성 회귀\n')
     // 다음 해로 옮기면 표의 창도 한 해 움직인다.

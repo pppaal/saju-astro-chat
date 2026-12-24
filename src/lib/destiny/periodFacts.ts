@@ -1,7 +1,7 @@
 /**
  * 시기 한 칸의 계산된 사실(상담 데이터용, 순수) — 대운·해·달·날 줄이 같은 칸을 쓴다.
  *
- *   오는 기운(천간/지지 오행 + 이 차트에서의 역할) · 원국 관계 토큰 · 연애 신호
+ *   들어오는 오행(천간/지지 오행 + 이 차트에서의 역할) · 원국 관계 토큰 · 연애 신호
  *   'Metal balancing/Water rival · 子卯 punishment month · 子丑 union day · seat union'
  *
  * 좋다·나쁘다는 말은 없다. 상담 모델이 이 사실을 직접 저울질한다(예전의 판정은 합과 충을 더하고
@@ -108,7 +108,7 @@ export type LoveSign = 'partner' | 'tie' | 'shake' | 'charm'
 
 /** 사실 줄의 연애 신호 이름 — 무엇이 계산됐는지 그대로 읽히는 말. */
 export const LOVE_SIGN_FACT: Readonly<Record<LoveSign, { en: string; ko: string }>> = {
-  partner: { en: 'partner star', ko: '배우자 별' },
+  partner: { en: 'partner star', ko: '배우자 십성' },
   tie: { en: 'seat union', ko: '일지 합' },
   shake: { en: 'seat clash', ko: '일지 충' },
   charm: { en: 'peach blossom', ko: '도화' },
@@ -151,7 +151,7 @@ export function loveSignsOf(
 // ─── 줄 ───────────────────────────────────────────────────────────────────────────────
 
 /**
- * 오는 기운 — 천간 오행/지지 오행과 저마다의 역할. 둘이 같은 오행이면 한 번 적고 'x2'.
+ * 들어오는 오행 — 천간 오행/지지 오행과 저마다의 역할. 둘이 같은 오행이면 한 번 적고 'x2'.
  * 'Metal balancing/Water rival' · 'Fire helper x2' / '금(용신)/수(구신)' · '화(희신) x2'.
  */
 export function formatElements(
@@ -181,7 +181,7 @@ export interface PeriodFactsOptions {
   brief?: boolean
 }
 
-/** 한 시기의 사실 한 줄 — 오는 기운 · 원국 관계 · 연애 신호. */
+/** 한 시기의 사실 한 줄 — 들어오는 오행 · 원국 관계 · 연애 신호. */
 export function formatPeriodFacts(
   n: PeriodNatal,
   stem: string,
@@ -217,7 +217,7 @@ export const natalPillarsLabel = (includeHour: boolean, locale: Locale): string 
       : 'year/month/day'
 
 /**
- * 시기 칸의 범례 네 줄(십성 · 오는 기운 · 원국 관계 · 연애 신호) — 무엇이 계산된 것인지만 쉬운 말로
+ * 시기 칸의 범례 네 줄(십성 · 들어오는 오행 · 원국 관계 · 연애 신호) — 무엇이 계산된 것인지만 쉬운 말로
  * 적고, 좋다·나쁘다는 적지 않는다(저울질은 프롬프트의 순서대로 모델이 한다). dayMaster 를 주면 한 사람
  * 표(운명 상담사), 주지 않으면 두 사람 표(궁합 — '그 사람' 기준). includeHour 는 시주가 있을 때만
  * 시주의 영역을 적게 한다. love 를 끄면(연인이 아닌 사이) 연애 신호 줄과 일주의 '연애'를 뺀다.
@@ -233,7 +233,7 @@ export function periodLegendLines(
     return [
       `- ten gods: ${one ? `each (X/Y) after a pillar is its stem's/branch's ten god relative to the day master ${one}: what the period is about` : `each (X/Y) is the stem's/branch's ten god relative to that person's day master: what the period is about for them`}.`,
       `- elements: "Metal balancing/Water rival" = the element of the stem, then of the branch ("x2" = both), with its role in ${chart}: balancing = the yongsin, the one element it needs most; helper = the second one that does it good; burdening = weighs on it; rival = adds to that weight; neither = no role.`,
-      `- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched (year = home and family, month = work, day = ${love ? 'love and ' : ''}closest ties, or their own pace for the day stem${opts.includeHour ? ', hour = plans and creative work' : ''}). combine, union, trine, half-trine (two of a trine's three: lightly) = drawn together; clash = pulled apart; break, punishment, harm, resentment = rubbing, less than a clash; void = its branch is in the day pillar's void pair.`,
+      `- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched (year = home and family, month = work, day = ${love ? 'love and ' : ''}closest ties, or their own pace for the day stem${opts.includeHour ? ', hour = plans and creative work' : ''}). combine, union, trine, half-trine (two of a trine's three: lightly) = linked; clash = opposed; break, punishment, harm, resentment = a smaller clash; void = its branch is in the day pillar's void pair.`,
       ...(love
         ? [
             `- love signs: partner star = a ten god that stands for a partner; seat union/seat clash = the branch joins/clashes with the day branch, the partner's seat; peach blossom = attraction. They count from age 18; skip them before that.`,
@@ -246,11 +246,11 @@ export function periodLegendLines(
     one
       ? `- 십성: 간지 뒤 (X/Y)는 일간 ${one} 기준 천간/지지 십성. 그 시기가 무엇에 관한지다.`
       : `- 십성: (X/Y)는 그 사람 일간 기준 천간/지지 십성. 그 시기가 그 사람에게 무엇에 관한지다.`,
-    `- 오는 기운: '금(용신)/수(구신)' = 그 시기 천간, 지지의 오행('x2' = 둘이 같음)과 ${chart}에서의 역할: 용신 = ${chart}에 가장 필요한 균형 기운 하나, 희신 = 그다음으로 ${chart}를 돕는 기운, 기신 = 짐이 되는 기운, 구신 = 그 짐을 보태는 기운, 한신 = 어느 쪽도 아님.`,
-    `- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥(년 = 집과 가족, 월 = 일, 일 = ${love ? '연애와 ' : ''}가까운 사이, 일간이면 나 자신${opts.includeHour ? ', 시 = 계획과 창작' : ''}). 합·육합·삼합·반합(삼합 셋 중 둘: 가볍게) = 서로 당김, 충 = 서로 밀어냄, 파·형·해·원진 = 충보다 약한 부딪힘, 공망 = 지지가 일주 공망에 듦.`,
+    `- 들어오는 오행: '금(용신)/수(구신)' = 그 시기 천간, 지지의 오행('x2' = 둘이 같음)과 ${chart}에서의 역할: 용신 = ${chart}에 가장 필요한 오행 하나, 희신 = 그다음으로 ${chart}를 돕는 오행, 기신 = 짐이 되는 오행, 구신 = 그 짐을 보태는 오행, 한신 = 어느 쪽도 아님.`,
+    `- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥(년 = 집과 가족, 월 = 일, 일 = ${love ? '연애와 ' : ''}가까운 사이, 일간이면 나 자신${opts.includeHour ? ', 시 = 계획과 창작' : ''}). 합·육합·삼합·반합(삼합 셋 중 둘: 가볍게) = 서로 묶임, 충 = 서로 맞섬, 파·형·해·원진 = 충보다 약한 부딪힘, 공망 = 지지가 일주 공망에 듦.`,
     ...(love
       ? [
-          `- 연애 신호: 배우자 별 = 짝을 뜻하는 십성, 일지 합/일지 충 = 지지가 배우자 자리인 일지와 합/충, 도화 = 끌림. 만 18세부터 읽고, 그 전 나이에서는 건너뛴다.`,
+          `- 연애 신호: 배우자 십성 = 짝을 뜻하는 십성, 일지 합/일지 충 = 지지가 배우자 자리인 일지와 합/충, 도화 = 끌림. 만 18세부터 읽고, 그 전 나이에서는 건너뛴다.`,
         ]
       : []),
   ]
@@ -320,7 +320,7 @@ function tokensOn(
 /**
  * 달(과 그 달들을 덮는 해) 줄을 영역별로 다시 적은 색인 — 닿는 관계가 있는 구간만, 날짜 순.
  *   'work (month pillar): year 2027 丁癸 clash, 未卯 half-trine · 2026-12-06~2027-01-04
- *    (now) 子卯 punishment · … · sky Saturn 2027-04-06~2027-05-26 ([square] MC 2027-04-30)'
+ *    (now) 子卯 punishment · … · planets Saturn 2027-04-06~2027-05-26 ([square] MC 2027-04-30)'
  * 연애 줄엔 배우자 별이 든 달도 적는다. sky(둘 다 모드)는 그 영역에 걸린 느린 행성 구간.
  */
 export function formatAreaIndex(
@@ -347,7 +347,7 @@ export function formatAreaIndex(
       return [`${when} ${toks.join(', ')}`]
     })
     const over = sky[a.area] ?? []
-    if (over.length) items.push(`${ko ? '하늘' : 'sky'} ${over.join(', ')}`)
+    if (over.length) items.push(`${ko ? '행성' : 'planets'} ${over.join(', ')}`)
     if (items.length) out.push(`${a[locale]}: ${items.join(' · ')}`)
   }
   return out

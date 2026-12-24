@@ -49,7 +49,7 @@ const days = (
 const facts = (row: string) =>
   row
     .slice(row.search(/[\u4e00-\u9fff]{2} \([A-Z]/))
-    .replace(/ · sky .*$/, '')
+    .replace(/ · planets .*$/, '')
     .replace(/ \([\u4e00-\u9fff] absent\)/g, '')
 
 describeRealEphemeris('the days of a named month (real calculation, pinned now)', () => {

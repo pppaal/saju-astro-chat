@@ -204,7 +204,7 @@ describe('formatCoupleYears', () => {
       'at a glance · day branch clashed: A 2030 · B 2035',
     ])
     expect(glance('ko')[1]).toBe(
-      '한눈에 · 기신의 기운이 옴: A 2026~2027, 2036~2037 · B 없음(이 차트엔 기신이 없음)'
+      '한눈에 · 기신 오행이 들어옴: A 2026~2027, 2036~2037 · B 없음(이 차트엔 기신이 없음)'
     )
   })
 
@@ -322,7 +322,7 @@ describe('formatCoupleYears', () => {
     expect(formatCoupleYears(t, 'ko', LOVE)).not.toMatch(/십성|간지|입춘|대운|사주|한눈에/)
   })
 
-  it('marks a table built without its sky part, so the cache keeps it only briefly', () => {
+  it('marks a table built without its planets part, so the cache keeps it only briefly', () => {
     expect(coupleYearsDegraded(table(2028, 2030))).toBe(false)
     const astro = { sources: { saju: true, astro: true } }
     expect(coupleYearsDegraded(table(2028, 2030, { a: { ...astro, houses: 'unavailable' } }))).toBe(
@@ -379,7 +379,7 @@ describe('COUPLE LOVE YEARS — the year of a big step, picked by code on both c
     expect(ko[0]).toBe('== 커플 연애의 해 ==')
     expect(ko.slice(2)).toEqual([
       '1위: 2029 己酉 (A 39세 일지 합, 도화; B 41세 없음)',
-      '2위: 2027 丁未 (A 37세 배우자 별; B 39세 없음)',
+      '2위: 2027 丁未 (A 37세 배우자 십성; B 39세 없음)',
     ])
   })
 
@@ -451,13 +451,13 @@ describe('COUPLE MONTHS / COUPLE YEAR DETAIL', () => {
     ).split('\n')
     expect(lines[0]).toBe('== COUPLE MONTHS ==')
     expect(lines[1]).toContain(
-      "parts as in COUPLE YEARS. sky = slow planets exact that month to that person's Sun"
+      "parts as in COUPLE YEARS. planets = slow planets exact that month to that person's Sun"
     )
     expect(lines[2]).toBe(
       '2026-12-06~2027-01-04 庚子 (now) | A (Companion/Hurting Officer): Metal neither/Water balancing · 子午 clash year · 子辰 half-trine day · 子未 harm,resentment hour | B (Rob Wealth/Eating God): Metal rival/Water helper · 子辰 half-trine year,hour · 子酉 break day · void 子'
     )
     expect(lines[4]).toMatch(
-      /^2027-02-04~2027-03-05 壬寅 \| A .+ · sky Saturn \[conjunction\] Venus 2027-03-01 \| B .+ · partner star · sky Saturn \[conjunction\] Venus 2027-03-01 R$/
+      /^2027-02-04~2027-03-05 壬寅 \| A .+ · planets Saturn \[conjunction\] Venus 2027-03-01 \| B .+ · partner star · planets Saturn \[conjunction\] Venus 2027-03-01 R$/
     )
     expect(lines[5]).toMatch(/ \| pair: 卯酉 clash on the 辰酉 union$/)
     expect(lines).toContain(
@@ -475,9 +475,9 @@ describe('COUPLE MONTHS / COUPLE YEAR DETAIL', () => {
       hit({ ymd: '2027-04-10', instantMs: 9 }),
     ]
     expect(skyText(hits, m, 'en')).toBe(
-      'sky Saturn [conjunction] Venus 2027-03-01, Jupiter [trine] Sun 2027-03-04'
+      'planets Saturn [conjunction] Venus 2027-03-01, Jupiter [trine] Sun 2027-03-04'
     )
-    expect(skyText(hits, m, 'ko')).toMatch(/^하늘 토성 .*금성 2027-03-01, 목성 .*태양 2027-03-04$/)
+    expect(skyText(hits, m, 'ko')).toMatch(/^행성 토성 .*금성 2027-03-01, 목성 .*태양 2027-03-04$/)
     expect(skyText(undefined, m, 'en')).toBe('')
   })
 
@@ -508,7 +508,7 @@ describe('COUPLE MONTHS / COUPLE YEAR DETAIL', () => {
       { love: true, timeZone: 'America/New_York' }
     )
     expect(en.split('\n').slice(2)).toEqual([
-      '2027-03 | A: sky Saturn [conjunction] Venus 2027-03-01 | B',
+      '2027-03 | A: planets Saturn [conjunction] Venus 2027-03-01 | B',
     ])
     expect(en).not.toMatch(/[\u4e00-\u9fff]/)
   })

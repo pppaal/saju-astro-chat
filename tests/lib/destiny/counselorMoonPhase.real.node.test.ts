@@ -152,7 +152,7 @@ describeRealEphemeris('counselor moon phase word', () => {
     const line = async (d: number, lang: 'en' | 'ko', zone?: string, b = birth) => {
       const at = new Date(Date.UTC(2026, 11, d, 12))
       const { daily } = await buildDestinyContext(b, at, lang, zone, astro)
-      return daily.split('\n').find((l) => /^(today's sky|오늘 하늘)/.test(l)) ?? ''
+      return daily.split('\n').find((l) => /^(today's planets|오늘 행성)/.test(l)) ?? ''
     }
     expect(await line(23, 'en')).toMatch(/: Moon in Gemini, full moon at 20:28 in Cancer · /)
     expect(await line(23, 'ko')).toMatch(/: 달 쌍둥이자리, 20:28 게자리에서 보름달 · /)

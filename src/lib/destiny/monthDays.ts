@@ -216,8 +216,8 @@ export function formatMonthDays(input: MonthDaysInput, locale: Locale): string {
   }
   const gods = (stem: string, branch: string) => tenGodsPair(n.dayStem, stem, branch, locale)
   const head = ko
-    ? `${name} (그 달의 모든 날; 칸은 일진과 같음${legend ? `; 하늘 = ${legend}` : ''})`
-    : `${name} (every day of the month; columns as in DAILY${legend ? `; sky = ${legend}` : ''})`
+    ? `${name} (그 달의 모든 날; 칸은 일진과 같음${legend ? `; 행성 = ${legend}` : ''})`
+    : `${name} (every day of the month; columns as in DAILY${legend ? `; planets = ${legend}` : ''})`
   const months = pillarsOfMonth(days, tz).map(
     (w) =>
       `${ko ? '월주' : 'month'} ${w.startDate}~${w.endDate} ${w.stem}${w.branch} (${gods(w.stem, w.branch)}): ${formatPeriodFacts(n, w.stem, w.branch, locale, { brief: true })}`
@@ -228,7 +228,7 @@ export function formatMonthDays(input: MonthDaysInput, locale: Locale): string {
     return (
       `${d.ymd} ${weekdayOf(d.ymd, locale)}${dayTag(d.ymd, input.today, locale)} ` +
       `${d.stem}${d.branch} (${gods(d.stem, d.branch)}): ${facts}` +
-      (text ? ` · ${ko ? '하늘' : 'sky'} ${text}` : '')
+      (text ? ` · ${ko ? '행성' : 'planets'} ${text}` : '')
     )
   })
   return [head, ...months, ...rows].join('\n')

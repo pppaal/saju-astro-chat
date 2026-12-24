@@ -154,38 +154,6 @@ const PAIR_MEANING: Record<string, { ko: string; en: string }> = {
   'Mars|Mars': { ko: '추진·욕망의 호흡을 보는 축', en: 'the rhythm of drive and desire' },
 }
 
-/**
- * 연인이 아닌 두 사람(친구 · 가족 · 동료)에게 쓰는 말 — 사랑 · 욕망 · 끌림이 든 낱말만 바꾼다. 여기 없는
- * 행성과 쌍은 위 사전 그대로다. 상담 자료(compatCodeVerdict)만 쓰고, 궁합 페이지의 문장은 그대로다.
- */
-const PLANET_ROLE_PLAIN: Record<string, { ko: string; en: string }> = {
-  Venus: { ko: '다정함·취향', en: 'warmth and taste' },
-  Mars: { ko: '추진력', en: 'drive' },
-  Uranus: { ko: '자극·변화', en: 'jolts and change' },
-}
-const PAIR_MEANING_PLAIN: Record<string, { ko: string; en: string }> = {
-  'Moon|Venus': { ko: '감정과 다정함이 맞닿는 자리', en: 'where feelings and warmth meet' },
-  'Mars|Venus': { ko: '다정함과 추진력이 만나는 축', en: 'where warmth meets drive' },
-  'Mars|Moon': {
-    ko: '감정과 추진력이 바로 이어지는 자리',
-    en: 'where feeling wires straight to drive',
-  },
-  'Sun|Venus': { ko: '자아와 다정함이 만나는 자리', en: 'where self meets warmth' },
-  'Saturn|Venus': { ko: '다정함과 책임이 만나는 자리', en: 'where warmth meets duty' },
-  'Pluto|Venus': { ko: '다정함이 깊은 변화와 닿는 자리', en: 'where warmth meets deep change' },
-  'Mars|Pluto': { ko: '추진력과 힘이 증폭되는 축', en: 'where drive and power amplify' },
-  'Uranus|Venus': { ko: '새롭고 자유로운 호감의 자리', en: 'the spot of an easy, free liking' },
-  'Neptune|Venus': {
-    ko: '이상과 다정함이 어리는 자리',
-    en: 'where warmth meets dream and idealization',
-  },
-  'Venus|Venus': {
-    ko: '취향과 다정함의 방식이 닮았는지 보는 축',
-    en: 'whether your tastes and ways of showing warmth match',
-  },
-  'Mars|Mars': { ko: '추진력의 호흡을 보는 축', en: 'the rhythm of drive' },
-}
-
 // 톤 방향 접미사 — 축(중립) 뒤에 붙여 라벨(조화/긴장)과 항상 일치.
 function toneTail(tone: SynastryTone, isKo: boolean): string {
   if (isKo)
@@ -201,25 +169,16 @@ function toneTail(tone: SynastryTone, isKo: boolean): string {
       : ' — a subtle interplay'
 }
 
-/** 두 행성이 만나는 자리의 뜻 한 줄. love = false 면 사랑 말 없이(연인이 아닌 두 사람). */
-export function synastryAspectMeaning(
-  aEn: string,
-  bEn: string,
-  tone: SynastryTone,
-  isKo: boolean,
-  love = true
-): string {
-  const pair = [aEn, bEn].sort().join('|')
-  const core = (love ? undefined : PAIR_MEANING_PLAIN[pair]) ?? PAIR_MEANING[pair]
-  const role = (planet: string) =>
-    (love ? undefined : PLANET_ROLE_PLAIN[planet]) ?? PLANET_ROLE[planet]
+/** 두 행성이 만나는 자리의 뜻 한 줄 — 궁합 페이지와 차트의 문장. 상담 자료의 말은 compatCodeVerdict 에 있다. */
+function aspectMeaning(aEn: string, bEn: string, tone: SynastryTone, isKo: boolean): string {
+  const core = PAIR_MEANING[[aEn, bEn].sort().join('|')]
   const axis = core
     ? isKo
       ? core.ko
       : core.en
     : (() => {
-        const ra = role(aEn)?.[isKo ? 'ko' : 'en'] ?? aEn
-        const rb = role(bEn)?.[isKo ? 'ko' : 'en'] ?? bEn
+        const ra = PLANET_ROLE[aEn]?.[isKo ? 'ko' : 'en'] ?? aEn
+        const rb = PLANET_ROLE[bEn]?.[isKo ? 'ko' : 'en'] ?? bEn
         return isKo ? `${ra} — ${rb} 축` : `where ${ra} meets ${rb}`
       })()
   return axis + toneTail(tone, isKo)
@@ -329,7 +288,7 @@ function synAspectViews(
       type: asp.type,
       label: (isKo ? ASPECT_LABEL[asp.type]?.ko : ASPECT_LABEL[asp.type]?.en) ?? asp.type,
       tone: toneOf(asp.type),
-      meaning: synastryAspectMeaning(asp.from.name, asp.to.name, toneOf(asp.type), isKo),
+      meaning: aspectMeaning(asp.from.name, asp.to.name, toneOf(asp.type), isKo),
       orb: Math.round(asp.orb * 10) / 10,
       // orb 좁을수록 강함 — 숫자(0.5°)는 일반 사용자에게 의미 없어 강도 표현으로.
       strength: isKo

@@ -118,7 +118,9 @@ describeRealEphemeris('two adults who are not a couple', () => {
           same: true,
         })
       expect(lover).toContain(lang === 'en' ? 'Your spouse seats collide' : '배우자 자리')
-      expect(lover).toMatch(lang === 'en' ? /Attraction stars light up/ : /서로에게 끌리는 별/)
+      expect(lover).toMatch(
+        lang === 'en' ? /There are signs of attraction between you/ : /서로에게 끌리기 쉬운 표시/
+      )
     }
   }, 240_000)
 })

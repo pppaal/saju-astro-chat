@@ -4,7 +4,7 @@
  *    (## TIMING · daeun: · ## MONTHS AHEAD), 줄마다 적힌 사실(기운과 역할·관계·연애 신호)의 뜻을 쉬운
  *    말로 적는다.
  *  - 12월 하순: '# Today' 줄이 질문의 '올해' = 다가오는 해라고 적는다.
- *  - 점성만: 달 접촉이 오브 밖이어도 늘 '오늘 하늘' 줄(달 사인·위상 + 가장 센 지금 접촉).
+ *  - 점성만: 달 접촉이 오브 밖이어도 늘 '오늘 행성' 줄(달 사인·위상 + 가장 센 지금 접촉).
  *  - F4: 대운 경계는 3일=1년의 정밀 시각(바닥 나이 날짜가 아니라) — 표시만, 원국·엔진 결과는 그대로.
  */
 import { describe, it, expect } from 'vitest'
@@ -50,23 +50,23 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
     expect(legend).toContain(
       "- ten gods: each (X/Y) after a pillar is its stem's/branch's ten god relative to the day master 庚: what the period is about."
     )
-    // 줄마다 적힌 사실의 뜻 — 균형 기운은 용신 하나, 희신은 그다음(희신을 용신이라 부른 답이 있었다).
+    // 줄마다 적힌 사실의 뜻 — 가장 필요한 오행은 용신 하나, 희신은 그다음(희신을 용신이라 부른 답이 있었다).
     expect(legend).toContain(
       '- elements: "Metal balancing/Water rival" = the element of the stem, then of the branch ("x2" = both), with its role in this chart: balancing = the yongsin, the one element it needs most; helper = the second one that does it good; burdening = weighs on it; rival = adds to that weight; neither = no role.'
     )
     expect(legend).toContain(
-      '- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched (year = home and family, month = work, day = love and closest ties, or their own pace for the day stem, hour = plans and creative work). combine, union, trine, half-trine (two of a trine\'s three: lightly) = drawn together; clash = pulled apart; break, punishment, harm, resentment = rubbing, less than a clash; void = its branch is in the day pillar\'s void pair.'
+      '- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched (year = home and family, month = work, day = love and closest ties, or their own pace for the day stem, hour = plans and creative work). combine, union, trine, half-trine (two of a trine\'s three: lightly) = linked; clash = opposed; break, punishment, harm, resentment = a smaller clash; void = its branch is in the day pillar\'s void pair.'
     )
     expect(legend).toContain(
       "- love signs: partner star = a ten god that stands for a partner; seat union/seat clash = the branch joins/clashes with the day branch, the partner's seat; peach blossom = attraction. They count from age 18; skip them before that."
     )
-    // 느린 행성과 '하늘'은 점성이 있을 때만.
+    // 느린 행성과 '행성' 칸은 점성이 있을 때만.
     expect(legend).not.toMatch(/slow runs|AT A GLANCE/)
     const bothCtx = await buildDestinyContext(A, DEC7, 'en')
     const both = legendOf(bothCtx.stable, '## LEGEND')
     // 스타일 C 사실 점검(KO): 관계어 없는 '(금성)'을 합으로, '(짝의 자리)'를 맞은편으로 읽었다.
     expect(both).toContain(
-      `- slow runs: a slow planet's contact lasts from its run's start to its end, not to one peak or one "leaves orb"; "[square] Venus" = at a square to their Venus, "on the partnership point" = on it, not across from it; the date after a point is when it is first exact. "sky" in ## AT A GLANCE = these runs on that part of life.`
+      `- slow runs: a slow planet's contact lasts from its run's start to its end, not to one peak or one "leaves orb"; "[square] Venus" = at a square to their Venus, "on the partnership point" = on it, not across from it; the date after a point is when it is first exact. "planets" in ## AT A GLANCE = these runs on that part of life.`
     )
     // 트라인을 '상승점을 지난다'고 쓴 답이 있었다 — 결합만 그 점 위다.
     expect(both).toContain(
@@ -88,18 +88,18 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       '- 십성: 간지 뒤 (X/Y)는 일간 庚 기준 천간/지지 십성. 그 시기가 무엇에 관한지다.'
     )
     expect(legend).toContain(
-      "- 오는 기운: '금(용신)/수(구신)' = 그 시기 천간, 지지의 오행('x2' = 둘이 같음)과 이 차트에서의 역할: 용신 = 이 차트에 가장 필요한 균형 기운 하나, 희신 = 그다음으로 이 차트를 돕는 기운, 기신 = 짐이 되는 기운, 구신 = 그 짐을 보태는 기운, 한신 = 어느 쪽도 아님."
+      "- 들어오는 오행: '금(용신)/수(구신)' = 그 시기 천간, 지지의 오행('x2' = 둘이 같음)과 이 차트에서의 역할: 용신 = 이 차트에 가장 필요한 오행 하나, 희신 = 그다음으로 이 차트를 돕는 오행, 기신 = 짐이 되는 오행, 구신 = 그 짐을 보태는 오행, 한신 = 어느 쪽도 아님."
     )
     expect(legend).toContain(
-      "- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥(년 = 집과 가족, 월 = 일, 일 = 연애와 가까운 사이, 일간이면 나 자신, 시 = 계획과 창작). 합·육합·삼합·반합(삼합 셋 중 둘: 가볍게) = 서로 당김, 충 = 서로 밀어냄, 파·형·해·원진 = 충보다 약한 부딪힘, 공망 = 지지가 일주 공망에 듦."
+      "- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥(년 = 집과 가족, 월 = 일, 일 = 연애와 가까운 사이, 일간이면 나 자신, 시 = 계획과 창작). 합·육합·삼합·반합(삼합 셋 중 둘: 가볍게) = 서로 묶임, 충 = 서로 맞섬, 파·형·해·원진 = 충보다 약한 부딪힘, 공망 = 지지가 일주 공망에 듦."
     )
     expect(legend).toContain(
-      '- 연애 신호: 배우자 별 = 짝을 뜻하는 십성, 일지 합/일지 충 = 지지가 배우자 자리인 일지와 합/충, 도화 = 끌림. 만 18세부터 읽고, 그 전 나이에서는 건너뛴다.'
+      '- 연애 신호: 배우자 십성 = 짝을 뜻하는 십성, 일지 합/일지 충 = 지지가 배우자 자리인 일지와 합/충, 도화 = 끌림. 만 18세부터 읽고, 그 전 나이에서는 건너뛴다.'
     )
     expect(legend).not.toMatch(/느린 구간|한눈에/)
     const bothCtx = await buildDestinyContext(A, DEC7, 'ko')
     expect(legendOf(bothCtx.stable, '## 데이터 범례')).toContain(
-      "- 느린 구간: 느린 행성의 접촉은 그 구간이 시작할 때부터 끝날 때까지다. 정점 하나나 오브 이탈 하나로 끝나지 않는다; '[긴장] 금성' = 금성과 긴장각, '짝의 자리 위' = 그 자리 위(맞은편이 아님), 그 뒤 날짜는 처음 정확해지는 날. ## 한눈에의 '하늘' = 그 영역에 걸린 이 구간들."
+      "- 느린 구간: 느린 행성의 접촉은 그 구간이 시작할 때부터 끝날 때까지다. 정점 하나나 오브 이탈 하나로 끝나지 않는다; '[긴장] 금성' = 금성과 긴장각, '짝의 자리 위' = 그 자리 위(맞은편이 아님), 그 뒤 날짜는 처음 정확해지는 날. ## 한눈에의 '행성' = 그 영역에 걸린 이 구간들."
     )
     expect(legendOf(bothCtx.stable, '## 데이터 범례')).toContain(
       '([결합]만 그 점 위, 나머지는 떨어져서 이루는 각)'
@@ -150,23 +150,23 @@ describe('the saju year turn and late December', () => {
   })
 })
 
-describe("astro-only always carries a today's-sky line", () => {
+describe("astro-only always carries a today's-planets line", () => {
   it.each(['en', 'ko'] as const)('%s', async (lang) => {
     const { daily } = await buildDestinyContext(A, DEC17, lang, undefined, ASTRO_ONLY)
     const timing = daily.slice(daily.indexOf(lang === 'en' ? '## TIMING' : '## 타이밍'))
     const first = timing.split('\n').filter(Boolean)[1] ?? ''
     expect(first).toMatch(
       lang === 'en'
-        ? /^today's sky \(2026-12-17\): Moon in \w+, [a-z]+ [a-z]+( at \d\d:\d\d)?( in \w+)? · (strongest contact to the birth chart: |no transit|only the Moon)/
-        : /^오늘 하늘 \(2026-12-17\): 달 \S+자리, (\d\d:\d\d )?(\S+자리에서 )?\S+( 달)? · 출생 차트에/
+        ? /^today's planets \(2026-12-17\): Moon in \w+, [a-z]+ [a-z]+( at \d\d:\d\d)?( in \w+)? · (strongest contact to the birth chart: |no transit|only the Moon)/
+        : /^오늘 행성 \(2026-12-17\): 달 \S+자리, (\d\d:\d\d )?(\S+자리에서 )?\S+( 달)? · 출생 차트에/
     )
   })
 
   it('both mode carries it too; saju-only does not', async () => {
     const both = (await buildDestinyContext(A, DEC17, 'en', undefined, BOTH)).daily
-    expect(both).toMatch(/^today's sky \(2026-12-17\): /m)
+    expect(both).toMatch(/^today's planets \(2026-12-17\): /m)
     const saju = (await buildDestinyContext(A, DEC17, 'en', undefined, SAJU_ONLY)).daily
-    expect(saju).not.toContain("today's sky")
+    expect(saju).not.toContain("today's planets")
   })
 })
 
@@ -200,11 +200,11 @@ describe('F4 — the ten-year cycle turns at its precise date (display only)', (
     const jun1 = new Date(Date.UTC(2026, 5, 1, 12))
     const en = (await buildDestinyContext(B3, jun1, 'en', undefined, SAJU_ONLY)).daily
     expect(en).toContain(
-      'daeun now 乙亥 from 2026-03-10 (exact turn around 2026-09-28; the previous cycle lingers until then) · next 甲戌 from around 2036-09-28'
+      'daeun now 乙亥 from 2026-03-10 (exact turn around 2026-09-28; until then the previous cycle still counts) · next 甲戌 from around 2036-09-28'
     )
     const ko = (await buildDestinyContext(B3, jun1, 'ko', undefined, SAJU_ONLY)).daily
     expect(ko).toContain(
-      '현재 대운 乙亥 2026-03-10부터 (정밀 전환은 2026-09-28쯤 — 그때까지 앞 대운 기운이 남음) · 다음 甲戌 2036-09-28쯤부터'
+      '현재 대운 乙亥 2026-03-10부터 (정밀 전환은 2026-09-28쯤 — 그때까지는 앞 대운도 함께 봄) · 다음 甲戌 2036-09-28쯤부터'
     )
   })
 
@@ -222,12 +222,12 @@ describe('F4 — the ten-year cycle turns at its precise date (display only)', (
       buildDestinyContext(early, new Date(`${ymd}T17:00:00Z`), lang, undefined, SAJU_ONLY)
     const en = await at('2026-12-26', 'en')
     expect(en.daily).toContain(
-      'daeun now 乙未 from around 2016-12-03 · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; its energy is already coming in)'
+      'daeun now 乙未 from around 2016-12-03 · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; it already counts in part)'
     )
     expect(en.stable).toMatch(/^31~40 2026-12-03~2036-12-02 丙申 /m)
     const ko = await at('2026-12-26', 'ko')
     expect(ko.daily).toContain(
-      '현재 대운 乙未 2016-12-03쯤부터 · 다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 기운이 들어오는 중)'
+      '현재 대운 乙未 2016-12-03쯤부터 · 다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 대운도 함께 봄)'
     )
     expect(ko.stable).toMatch(/^31~40세 2026-12-03~2036-12-02 丙申 /m)
     // 그 앞과 생일 뒤엔 날짜 하나뿐이다.
@@ -268,10 +268,10 @@ describe('the engine writes the facts of now and next, and an index by part of l
     const ko = await buildDestinyContext(A, DEC17, 'ko', undefined, SAJU_ONLY)
     expect(ko.daily).toContain(
       [
-        '지금과 다음 시기 (칸은 평생 흐름과 같음):',
-        '  대운 丁丑: 화(기신)/토(희신) · 丑午 해,원진 년 · 丑辰 파 일 · 丁癸 충 시 · 丑未 충 시 · 배우자 별',
-        '  세운 2026 丙午: 화(기신) x2 · 午午 형 년 · 丙辛 합 월 · 午未 육합 시 · 배우자 별',
-        '  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 배우자 별',
+        '지금과 다음 시기 (칸은 평생 표와 같음):',
+        '  대운 丁丑: 화(기신)/토(희신) · 丑午 해,원진 년 · 丑辰 파 일 · 丁癸 충 시 · 丑未 충 시 · 배우자 십성',
+        '  세운 2026 丙午: 화(기신) x2 · 午午 형 년 · 丙辛 합 월 · 午未 육합 시 · 배우자 십성',
+        '  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 배우자 십성',
         '  월운 庚子: 금(한신)/수(용신) · 子午 충 년 · 子辰 반합 일 (申 없음) · 子未 해,원진 시',
       ].join('\n')
     )
@@ -315,7 +315,7 @@ describe('the engine writes the facts of now and next, and an index by part of l
   })
 
   // 옛 '한눈에'는 온기·마찰로 다시 묶었다 — 이제는 영역마다 닿는 해·달을 관계 이름으로만 모은다.
-  it('at a glance: an index by part of life with full-date ranges, sky per area (both mode only)', async () => {
+  it('at a glance: an index by part of life with full-date ranges, slow planets per area (both mode only)', async () => {
     const both = (await buildDestinyContext(A, DEC17, 'en')).daily
     const saju = (await buildDestinyContext(A, DEC17, 'en', undefined, SAJU_ONLY)).daily
     const line = (t: string, head: string) =>
@@ -338,15 +338,15 @@ describe('the engine writes the facts of now and next, and an index by part of l
     // ephemeris is the test stub, so only the shape is checked here; the real one is in the captures)
     for (const head of ['love and people', 'work'])
       expect(line(both, head)).toMatch(
-        / · sky (Saturn|Uranus|Neptune|Pluto) (now|\d{4}-\d{2}-\d{2})~(past )?\d{4}-\d{2}-\d{2} \([^)]+\)(, |$)/
+        / · planets (Saturn|Uranus|Neptune|Pluto) (now|\d{4}-\d{2}-\d{2})~(past )?\d{4}-\d{2}-\d{2} \([^)]+\)(, |$)/
       )
     // 사주만은 색인이 자리값을 못 한다(점성 구간을 얹을 것이 없다) — 달 줄을 그대로 읽는다.
     expect(saju).not.toContain('## AT A GLANCE')
-    expect(saju).not.toMatch(/ · sky /)
+    expect(saju).not.toMatch(/ · planets /)
     const ko = (await buildDestinyContext(A, DEC17, 'ko')).daily
     expect(ko).toMatch(
-      /^연애와 인간관계\(일지\): 2027년 전체 배우자 별 · 2026-12-07~2027-01-04 \(지금\) 子辰 반합 · /m
+      /^연애와 인간관계\(일지\): 2027년 전체 배우자 십성 · 2026-12-07~2027-01-04 \(지금\) 子辰 반합 · /m
     )
-    expect(ko).toMatch(/^일\(월주\): .* · 하늘 (토성|천왕성|해왕성|명왕성) /m)
+    expect(ko).toMatch(/^일\(월주\): .* · 행성 (토성|천왕성|해왕성|명왕성) /m)
   })
 })

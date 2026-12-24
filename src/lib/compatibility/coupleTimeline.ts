@@ -6,7 +6,7 @@
  *   '2027 丁未 | A 37 (Direct Officer/Direct Resource): Fire burdening/Earth rival · 未午 union year
  *    · partner star · J12→1 S8 | B 39 (…): …'
  *
- * 한 사람의 칸은 운명 상담 데이터와 같은 모양이다(periodFacts): 십성 · 오는 기운과 그 사람 차트에서의
+ * 한 사람의 칸은 운명 상담 데이터와 같은 모양이다(periodFacts): 십성 · 들어오는 오행과 그 사람 차트에서의
  * 역할 · 그 사람 원국 관계 · 연애 신호 · 그 사람 차트의 느린 행성(해: 목성·토성이 지나는 하우스와 생애
  * 마디, 달: 그달에 정확해지는 목성~명왕성의 각). 해와 달은 두 사람에게 같은 간지라, 그 시기가 상대의
  * 일주에 하는 일은 상대 칸의 '일' 관계다. 대운은 저마다 달라서 상대 일주와의 관계를 따로 적는다.
@@ -19,8 +19,8 @@
  *   - COUPLE MONTH DAYS(턴마다): 질문이 짚은 달의 날(운명 상담사의 MONTH DAYS 와 같은 계산).
  *
  * 좋다·나쁘다는 판정은 싣지 않는다. 예전의 태그(둘다-·무난 …)와 '가장 예민한 때' 요약은 합과 충을 더하고
- * 뺀 값이라 그 시기가 두 사람에게 필요한 기운을 가져오는지를 보지 않았다 — 저울질은 상담 모델이 프롬프트의
- * 순서대로 한다. 찾아보기 줄은 사실만 다시 묶는다(용신·기신의 기운이 오는 때, 일지가 충·합하는 때, 두
+ * 뺀 값이라 그 시기가 두 사람에게 필요한 오행을 가져오는지를 보지 않았다 — 저울질은 상담 모델이 프롬프트의
+ * 순서대로 한다. 찾아보기 줄은 사실만 다시 묶는다(용신·기신 오행이 들어오는 때, 일지가 충·합하는 때, 두
  * 사람이 겹치는 때) — 긴 표에서 두 달을 놓친 적이 있어서다.
  */
 import type { SajuFacts } from '@/lib/destiny/sajuFacts'
@@ -290,7 +290,7 @@ function onPartnerDay(p: CouplePillar, who: Who, partner: PeriodNatal, lang: Lan
   return `${lang === 'ko' ? `${who}에게` : `to ${who}`} ${toks.join(', ')}`
 }
 
-/** 한 사람의 칸 — 'A 37 (십성): 오는 기운 · 관계 · 연애 신호 · 느린 행성'. */
+/** 한 사람의 칸 — 'A 37 (십성): 들어오는 오행 · 관계 · 연애 신호 · 느린 행성'. */
 function halfText(
   who: Who,
   n: PeriodNatal | null | undefined,
@@ -310,7 +310,7 @@ const joinCells = (cells: readonly string[]) => cells.filter(Boolean).join(' | '
 
 // ─── 느린 행성(달 줄) ──────────────────────────────────────────────────────────────────────
 
-/** 그달에 정확해지는 느린 행성의 각 — 'sky Saturn [square] Venus 2028-04-30 R'. */
+/** 그달에 정확해지는 느린 행성의 각 — 'planets Saturn [square] Venus 2028-04-30 R'. */
 export function skyText(
   hits: readonly ExactHit[] | undefined,
   m: Pick<CoupleMonth, 'from' | 'through'>,
@@ -323,7 +323,7 @@ export function skyText(
       const what = skyTargetLabel(h.target, h.varies, h.aspect, lang)
       return `${timingLabels.point(h.body, lang)} ${what} ${h.ymd}${h.retro ? ' R' : ''}`
     })
-  return items.length ? `${lang === 'ko' ? '하늘' : 'sky'} ${items.join(', ')}` : ''
+  return items.length ? `${lang === 'ko' ? '행성' : 'planets'} ${items.join(', ')}` : ''
 }
 
 // ─── 찾아보기 줄 — 사실만 다시 묶는다 ───────────────────────────────────────────────────────
@@ -356,13 +356,13 @@ const seat =
 const INDEX: ReadonlyArray<{ en: string; ko: string; hit: Hit; role?: ElementRole }> = [
   {
     en: 'the balancing element comes',
-    ko: '용신의 기운이 옴',
+    ko: '용신 오행이 들어옴',
     hit: brings('balancing'),
     role: 'balancing',
   },
   {
     en: 'the burdening element comes',
-    ko: '기신의 기운이 옴',
+    ko: '기신 오행이 들어옴',
     hit: brings('burdening'),
     role: 'burdening',
   },
@@ -470,7 +470,7 @@ export function formatCoupleYears(t: CoupleYears, lang: Lang, o: CoupleFormatOpt
     const love = o.love ? (ko ? ' · 연애 신호' : ' · love signs') : ''
     out.push(
       ko
-        ? `(사주 해마다 한 줄, 입춘(2월 초)에 바뀜: 간지 | A 의 칸 | B 의 칸. 칸 = 그해 되는 만 나이 (십성): 오는 기운(천간/지지, 그 사람 차트에서의 역할) · 그 사람 원국 관계${love}${js}${marks}. 그해가 상대의 일주에 하는 일 = 상대 칸의 '일' 관계. 두 일지 = 그해 지지가 두 사람 일지에 함께 하는 일)`
+        ? `(사주 해마다 한 줄, 입춘(2월 초)에 바뀜: 간지 | A 의 칸 | B 의 칸. 칸 = 그해 되는 만 나이 (십성): 들어오는 오행(천간/지지, 그 사람 차트에서의 역할) · 그 사람 원국 관계${love}${js}${marks}. 그해가 상대의 일주에 하는 일 = 상대 칸의 '일' 관계. 두 일지 = 그해 지지가 두 사람 일지에 함께 하는 일)`
         : `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = age reached that year (ten gods): elements it brings (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars${love}${js}${marks}. What the year does to the partner's day pillar = the "day" relation in the partner's part. pair = what its branch does to the two day branches together)`,
       ...periodLegendLines(lang, { includeHour: pa.includeHour || pb.includeHour, love: o.love })
     )
@@ -579,7 +579,7 @@ export function formatCoupleLoveYears(t: CoupleYears, today: string, lang: Lang)
   const { window: w, ranks } = rankCoupleLoveYears(t, today)
   if (!w) return ''
   const rule = [
-    ...(saju ? [ko ? '배우자 별·일지 합' : 'partner star and seat union'] : []),
+    ...(saju ? [ko ? '배우자 십성·일지 합' : 'partner star and seat union'] : []),
     ...(withHouses ? [ko ? '목성·토성 7하우스' : 'Jupiter or Saturn in the 7th house'] : []),
     [
       ...(saju ? [ko ? '도화' : 'peach blossom'] : []),
@@ -629,8 +629,8 @@ const skyLegend = (t: CoupleMonthsInput, lang: Lang) =>
   !t.skyA && !t.skyB
     ? ''
     : lang === 'ko'
-      ? '. 하늘 = 그달에 그 사람의 태양·달·수성·금성·화성·상승점·중천점과 정확한 각을 이루는 느린 행성(그 앞뒤 몇 주에 걸침; R = 거꾸로 가며)'
-      : ". sky = slow planets exact that month to that person's Sun, Moon, Mercury, Venus, Mars, ASC or MC (felt for weeks around the date; R = moving backward)"
+      ? '. 행성 = 그달에 그 사람의 태양·달·수성·금성·화성·상승점·중천점과 정확한 각을 이루는 느린 행성(그 앞뒤 몇 주에 걸침; R = 거꾸로 가며)'
+      : ". planets = slow planets exact that month to that person's Sun, Moon, Mercury, Venus, Mars, ASC or MC (felt for weeks around the date; R = moving backward)"
 
 function monthRows(
   head: readonly string[],
@@ -743,7 +743,7 @@ export interface CoupleDaysInput {
 
 /**
  * '## COUPLE MONTH DAYS 2027-06' — 질문이 짚은 달의 날마다(턴마다, 캐시 밖). 앞에 그 달에 걸친 월주, 그다음
- * 하루 한 줄: 일진 | A 의 칸 | B 의 칸 | 두 일지에 함께 하는 일 | 둘에게 같은 하늘(정지·삭·보름달).
+ * 하루 한 줄: 일진 | A 의 칸 | B 의 칸 | 두 일지에 함께 하는 일 | 둘에게 같은 것(정지·삭·보름달).
  * 점성만이면 간지가 없어, 하늘에 정확해지는 일이 있는 날만 적는다. from = 두 사람이 다 태어난 날.
  */
 export function formatCoupleMonthDays(
@@ -763,17 +763,17 @@ export function formatCoupleMonthDays(
   const legend = !sky
     ? ''
     : ko
-      ? '. 하늘 = 그날 그 사람의 태양·달·수성·금성·화성·상승점·중천점과 정확한 각을 이루는 행성(R = 거꾸로 가며). 둘 다 = 두 사람에게 같은 하늘: 행성의 역행·순행 시작, 삭과 보름달'
-      : ". sky = a planet exact that day to that person's Sun, Moon, Mercury, Venus, Mars, ASC or MC (R = moving backward). both = the sky they share: a planet turning retrograde or direct, the new and full moon"
+      ? '. 행성 = 그날 그 사람의 태양·달·수성·금성·화성·상승점·중천점과 정확한 각을 이루는 행성(R = 거꾸로 가며). 둘 다 = 두 사람에게 같이 해당하는 것: 행성의 역행·순행 시작, 삭과 보름달'
+      : ". planets = a planet exact that day to that person's Sun, Moon, Mercury, Venus, Mars, ASC or MC (R = moving backward). both = the same for the two of them: a planet turning retrograde or direct, the new and full moon"
   const name = `${ko ? '## 커플 그 달의 날마다' : '## COUPLE MONTH DAYS'} ${days[0].ymd.slice(0, 7)}`
   const head = saju
     ? ko
       ? `${name}\n(그 달의 모든 날: 일진 | A 의 칸 | B 의 칸; 칸은 커플 달마다와 같음${legend})`
       : `${name}\n(every day of the month: day pillar | A's part | B's part; parts as in COUPLE MONTHS${legend})`
     : ko
-      ? `${name}\n(하늘에 정확해지는 일이 있는 날만${legend})`
-      : `${name}\n(only the days with something exact in the sky${legend})`
-  const word = ko ? '하늘' : 'sky'
+      ? `${name}\n(행성의 정확한 각이 있는 날만${legend})`
+      : `${name}\n(only the days with an exact planet${legend})`
+  const word = ko ? '행성' : 'planets'
   const months = saju
     ? pillarsOfMonth(days, o.timeZone).map((w) =>
         joinCells([

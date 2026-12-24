@@ -47,10 +47,10 @@ describe('currentDaeunFrom', () => {
 
   it('정수 나이로는 바뀌었는데 정밀 순간이 아직이면 두 날짜를 함께', () => {
     expect(currentDaeunFrom('2026-05-15', '2027-02-01', '2026-12-26', 'en')).toBe(
-      ' from 2026-05-15 (exact turn around 2027-02-01; the previous cycle lingers until then)'
+      ' from 2026-05-15 (exact turn around 2027-02-01; until then the previous cycle still counts)'
     )
     expect(currentDaeunFrom('2026-05-15', '2027-02-01', '2026-12-26', 'ko')).toBe(
-      ' 2026-05-15부터 (정밀 전환은 2027-02-01쯤 — 그때까지 앞 대운 기운이 남음)'
+      ' 2026-05-15부터 (정밀 전환은 2027-02-01쯤 — 그때까지는 앞 대운도 함께 봄)'
     )
   })
 
@@ -75,10 +75,10 @@ describe('nextDaeunFrom', () => {
   it('정밀 순간은 지났는데 정수 나이로는 아직이면 두 날짜를 함께(그날 당일도)', () => {
     for (const today of ['2026-12-26', '2026-12-03']) {
       expect(nextDaeunFrom(next, '2026-12-03', today, 'en')).toBe(
-        ' · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; its energy is already coming in)'
+        ' · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; it already counts in part)'
       )
       expect(nextDaeunFrom(next, '2026-12-03', today, 'ko')).toBe(
-        ' · 다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 기운이 들어오는 중)'
+        ' · 다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 대운도 함께 봄)'
       )
     }
   })

@@ -1,5 +1,5 @@
 /**
- * 시기 한 칸의 계산된 사실 — 오는 기운과 역할, 연애 신호, 줄, 영역별 색인(순수 단위).
+ * 시기 한 칸의 계산된 사실 — 들어오는 오행과 역할, 연애 신호, 줄, 영역별 색인(순수 단위).
  * 관계 토큰 자체의 문법은 relationTokens(leanPlus.helpers.test.ts)가 잠근다.
  */
 import { describe, expect, it } from 'vitest'
@@ -166,7 +166,7 @@ describe('formatAreaIndex — the year and month rows again, by part of life', (
 
   it('KO: the same rows, Korean words', () => {
     expect(formatAreaIndex(rows, NATAL, 'ko')[0]).toBe(
-      '연애와 인간관계(일지): 2027년 전체 배우자 별 · 2026-12-07~2027-01-04 (지금) 子辰 반합 · 2027-04-05~2027-05-05 辰辰 형 · 2027-06-06~2027-07-06 배우자 별 · 2027-07-07~2027-08-07 亥辰 원진'
+      '연애와 인간관계(일지): 2027년 전체 배우자 십성 · 2026-12-07~2027-01-04 (지금) 子辰 반합 · 2027-04-05~2027-05-05 辰辰 형 · 2027-06-06~2027-07-06 배우자 십성 · 2027-07-07~2027-08-07 亥辰 원진'
     )
   })
 
@@ -189,7 +189,7 @@ describe('formatAreaIndex — the year and month rows again, by part of life', (
       'love and people (day branch): 2026-12-07~2027-01-04 (now) 子申辰 trine month,day (Water)'
     )
     expect(out[1]).toBe(
-      'work (month pillar): 2026-12-07~2027-01-04 (now) 庚甲 clash, 子申辰 trine month,day (Water) · sky Saturn now~2027-04-05 ([square] MC 2027-02-24)'
+      'work (month pillar): 2026-12-07~2027-01-04 (now) 庚甲 clash, 子申辰 trine month,day (Water) · planets Saturn now~2027-04-05 ([square] MC 2027-02-24)'
     )
   })
 

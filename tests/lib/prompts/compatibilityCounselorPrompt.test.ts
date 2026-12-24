@@ -74,7 +74,7 @@ const HEADINGS: Record<PromptLang, string[]> = {
     '<scope>',
     'Shape and length',
     'Advice',
-    'Plain words',
+    'Voice',
     'Timing',
     'Birth time and place',
     'Under 18',
@@ -88,7 +88,7 @@ const HEADINGS: Record<PromptLang, string[]> = {
     '<scope>',
     '모양과 길이',
     '조언',
-    '쉬운 말',
+    '말투',
     '시기',
     '출생 시각과 장소',
     '만 18세가 안 된 사람',
@@ -190,7 +190,7 @@ describe('compat prompt — the reading decided in code', () => {
 
   it('first line for an open question is the verdict, bold, no greeting', () => {
     const en = buildCompatibilityCounselorPrompt('en')
-    expect(en).toContain('The first line is bold and answers the question in one line')
+    expect(en).toContain('The first line is one bold sentence that answers the question')
     expect(en).toContain("For an open question about the pair, that line is the code's verdict.")
     expect(en).toContain('No greeting before it.')
     const ko = buildCompatibilityCounselorPrompt('ko')
@@ -230,9 +230,9 @@ describe('compat prompt — timing weighed from facts', () => {
         ...(s.astro ? ["the slow planets' passages"] : []),
       ],
       ko: [
-        '그 시기가 가져오는 기운(용신이 가장 이롭고 희신이 그다음',
+        '들어오는 오행(용신이 가장 이롭고 희신이 그다음',
         '십성(무엇에 관한 때인지)',
-        '합과 충(어느 기둥, 곧 삶의 어느 쪽인지)',
+        '합과 충(어느 기둥, 곧 어떤 일인지)',
         ...(s.astro ? ['느린 행성의 긴 지나감'] : []),
       ],
     }
@@ -260,7 +260,9 @@ describe('compat prompt — timing weighed from facts', () => {
       expect(en).toContain('neither one cast as the problem')
       expect(en).toContain('Say what is good and what is hard in the same period')
       expect(en).toContain('judge it the same way whatever the question')
-      expect(en).toContain('Then set the two side by side: who is carried, who carries more')
+      expect(en).toContain(
+        'Then set the two side by side: who has it easier, who gets tired sooner'
+      )
       expect(en).toContain('Never call a window simply good when a hard stretch for either of them')
       const ko = buildCompatibilityCounselorPrompt('ko', s)
       expect(ko).toContain('두 사람을 고르게 봐요')
@@ -326,19 +328,18 @@ describe('compat prompt — timing weighed from facts', () => {
   })
 })
 
-describe('compat prompt — labels stay in the data, everyday words stay free', () => {
+describe('compat prompt — labels stay in the data', () => {
   it('names only the role names, table titles and A/B as off limits', () => {
     const en = buildCompatibilityCounselorPrompt('en')
-    expect(en).toContain("The data's role names and table titles are for you, never for the answer")
-    expect(en).toContain('never write "A" or "B" for the two people')
-    expect(en).toContain('Everyday words stay free to use.')
+    expect(en).toContain(
+      'Never write the data\'s role names ("helper", "burdening") or table titles, or "A" and "B" for the two people'
+    )
     expect(en).toContain('Never write Chinese characters, glyphs, degrees or orbs')
     expect(en).toContain('YYYY-MM-DD dates')
     expect(en).toContain('"early March to early May"')
     const ko = buildCompatibilityCounselorPrompt('ko')
-    expect(ko).toContain('자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목은 읽는 데만 쓰고')
+    expect(ko).toContain('자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목은 답에 쓰지 않고')
     expect(ko).toContain('두 사람을 A, B라고 쓰지 않아요')
-    expect(ko).toContain('평범한 낱말은 자유롭게 써요')
   })
 
   // 예전 목록은 'clear, seat, helper, neither, data' 나 '자리, 무난, 해마다' 를 통째로 금지했다 — 답이 평범한
@@ -352,13 +353,11 @@ describe('compat prompt — labels stay in the data, everyday words stay free', 
         expect(hits, start).toHaveLength(1)
         return hits[0]
       }
-      const en = line('en', "- The data's ")
-      expect(en).toContain('Everyday words stay free to use.')
+      const en = line('en', "- Never write the data's ")
       expect(en).not.toMatch(
         /\b(?:clear|seat|commit|pressed|steady|mixed|neither|rival|station|love years|year table)\b/i
       )
       const ko = line('ko', '- 자료의 ')
-      expect(ko).toContain('평범한 낱말은 자유롭게 써요')
       expect(ko).not.toMatch(/자리|무난|정지|해마다|데이터/)
     }
   })
@@ -422,7 +421,7 @@ describe('compat prompt — shape, name, advice', () => {
     expect(en).toContain('one thing each gives the other, and say so if it leans one way')
     expect(en).toContain('and marrying or living together, money and family.')
     const ko = buildCompatibilityCounselorPrompt('ko', s)
-    expect(ko).toContain('저마다 상대에게 주는 것 하나씩, 한쪽으로 기울면 그렇다고')
+    expect(ko).toContain('저마다 상대에게 주는 것 하나씩, 한쪽만 주면 그렇다고')
     expect(ko).toContain('결혼이나 함께 살기, 돈, 가족.')
   })
 
@@ -460,14 +459,12 @@ describe('compat prompt — shape, name, advice', () => {
 
   it.each(MODES)('%s: words a friend would say, and the year as a number', (_, s) => {
     const en = buildCompatibilityCounselorPrompt('en', s)
+    expect(en).toContain('"Between you", never a seat of the chart.')
     expect(en).toContain(
-      'Only sentences a friend would say out loud: "at work", "at home", never a seat or side of the chart.'
-    )
-    expect(en).toContain(
-      `In late December, "this year" is the coming year (for a past question, the one ending); just write the number ("2027").`
+      `In late December, "this year" is the coming year (for a past question, the one ending); write just the number ("2027").`
     )
     const ko = buildCompatibilityCounselorPrompt('ko', s)
-    expect(ko).toContain("'일 자리', '배우자 자리'는 '직장에서', '둘 사이에서'라고")
+    expect(ko).toContain("'배우자 자리'는 '둘 사이에서'라고")
     expect(ko).toContain(
       `12월 하순의 '올해'는 다가오는 해예요(지난 일이면 끝나 가는 해). 설명 없이 숫자로 써요("2027년").`
     )

@@ -60,11 +60,11 @@ const VERDICT_R7 =
 const VERDICT_GAP16 = /\b(bond|friction|balanced|strongest|weakest)\b|\(this year:/i
 /**
  * Technical saju classifications that share a word with the lists above: the day-master
- * strength band (`weak rooted · 5-band: balanced`) is a computed label, not a verdict.
+ * strength band (`weak, own element in the branches · 5-band: balanced`) is a computed label, not a verdict.
  */
 const stripTechnical = (s: string) =>
   s
-    .replace(/\b(?:weak|strong|balanced)\s+(?:rooted|rootless)\b/g, '')
+    .replace(/\b(?:weak|strong|balanced), own element (?:not )?in the branches/g, '')
     .replace(/5-band:\s*[\w-]+/g, '')
 
 const dataLines = (block: string) =>
@@ -688,8 +688,8 @@ run('X7 masking', () => {
     expect(d.profection, 'Profection needs the ASC').toBeNull()
     expect(d.zr, 'ZR needs the ASC').toBeNull()
     // natal Moon: only the Moon~ range (with its noon value) and ~Moon targets
-    // (the today's-sky line names the sky's own Moon sign and phase — not the natal Moon)
-    const skyMoon = /^today's sky \(\d{4}-\d{2}-\d{2}\): Moon in \w+/
+    // (the today's-planets line names the sky's own Moon sign and phase — not the natal Moon)
+    const skyMoon = /^today's planets \(\d{4}-\d{2}-\d{2}\): Moon in \w+/
     for (const l of lines.filter(
       (x) =>
         /\bMoon\b/.test(x.replace(skyMoon, '')) &&

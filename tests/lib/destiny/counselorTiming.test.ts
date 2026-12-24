@@ -202,7 +202,7 @@ describe('formatZrLine (A08 · D3)', () => {
     const line = formatZrLine([{ ...l2, peak: true, loosing: true }], 'en', TODAY)
     expect(line).toBe('ZR Spirit: L2 Leo from 2026-07-15 (peak, loosing of the bond)')
     expect(formatZrLine([{ ...l2, peak: false, loosing: true }], 'ko', TODAY)).toBe(
-      'ZR 영혼: L2 사자 2026-07-15부터 (결 풀림)'
+      'ZR 영혼: L2 사자 2026-07-15부터 (순서 건너뜀)'
     )
   })
 

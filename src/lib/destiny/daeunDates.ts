@@ -45,8 +45,8 @@ export function currentDaeunFrom(
   const from = ko ? ` ${windowStart}부터` : ` from ${windowStart}`
   if (!exact) return from
   return ko
-    ? `${from} (정밀 전환은 ${exact}쯤 — 그때까지 앞 대운 기운이 남음)`
-    : `${from} (exact turn around ${exact}; the previous cycle lingers until then)`
+    ? `${from} (정밀 전환은 ${exact}쯤 — 그때까지는 앞 대운도 함께 봄)`
+    : `${from} (exact turn around ${exact}; until then the previous cycle still counts)`
 }
 
 /**
@@ -66,6 +66,6 @@ export function nextDaeunFrom(
   const from = ko ? `${name} ${next.startDate}부터` : `${name} from ${next.startDate}`
   if (!exact) return from
   return ko
-    ? `${from} (정밀 전환은 ${exact}쯤 — 이미 그 기운이 들어오는 중)`
-    : `${from} (exact turn around ${exact}; its energy is already coming in)`
+    ? `${from} (정밀 전환은 ${exact}쯤 — 이미 그 대운도 함께 봄)`
+    : `${from} (exact turn around ${exact}; it already counts in part)`
 }

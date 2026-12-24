@@ -23,7 +23,9 @@ const { resolveCounselorSources } = await import('@/lib/destiny/counselorRequest
 const { buildPersonSeed } = await import('@/app/api/compatibility/counselor/routeSupport')
 const { buildCompatCounselorContext } = await import('@/lib/compatibility/compatCounselorContext')
 const { buildCompatReport } = await import('@/lib/compatibility/compatReport')
-const { compatVerdictText } = await import('@/lib/compatibility/compatBandVerdict')
+const { compatVerdictText, compatVerdictTier } =
+  await import('@/lib/compatibility/compatBandVerdict')
+const { TONE_WORDS, VERDICT_WORDS } = await import('@/lib/compatibility/compatCodeVerdict')
 const { buildFreeCompatNarrative } = await import('@/lib/compatibility/freeReport/buildNarrative')
 const { ScoreBreakdown } = await import('@/components/report/atoms/ScoreBreakdown')
 const { createElement } = await import('react')
@@ -253,16 +255,18 @@ describeRealEphemeris('compat verdict — free page = couple chart pop-up = chat
         const popupCard = bandCard(report.headlineScore, report.band, lang)
         expect(popupCard).toBe(bandCard(page.overallScore, wire.band, lang))
         expect(popupCard).toContain(compatVerdictText(score, lang))
-        // 상담 — 같은 숫자·같은 판정 말·같은 등급.
+        // 상담 — 같은 숫자·같은 구간(상담용 보통 말)·같은 등급.
         const stable = await chatStable(pair, lang)
         const head =
           lang === 'en' ? '== Reading (decided in code) ==\n' : '== 판정 (코드가 내림) ==\n'
         expect(stable.startsWith(head)).toBe(true)
         const line = stable.split('\n')[1]
+        const words = VERDICT_WORDS[compatVerdictTier(score)][lang]
+        const tone = TONE_WORDS[report.crossVerdict!.tone][lang]
         expect(line).toBe(
           lang === 'en'
-            ? `[VERDICT] ${compatVerdictText(score, 'en')} · ${page.overallGrade} (score ${score}/100, the same as the compatibility page and the couple chart; never say the number) · tone ${report.crossVerdict?.tone}: ${report.crossVerdict?.text}`
-            : `[총평] ${compatVerdictText(score, 'ko')} · ${page.overallGrade} (점수 ${score}/100 — 궁합 페이지·궁합 차트와 같은 값, 숫자는 말하지 않음) · 결: ${report.crossVerdict?.text}`
+            ? `[VERDICT] ${words} · ${page.overallGrade} (score ${score}/100, the same as the compatibility page and the couple chart; never say the number) · overall: ${tone}`
+            : `[총평] ${words} · ${page.overallGrade} (점수 ${score}/100 — 궁합 페이지·궁합 차트와 같은 값, 숫자는 말하지 않음) · 전체: ${tone}`
         )
       })
     }
@@ -271,7 +275,7 @@ describeRealEphemeris('compat verdict — free page = couple chart pop-up = chat
   it('ANN_BEN: the classic Sun square Moon (1.5°) leads the frictions', async () => {
     const stable = await chatStable(PAIRS.ANN_BEN, 'en')
     const fr = stable.split('[TOP FRICTIONS · heaviest first]\n')[1].split('\n[BOTH SYSTEMS')[0]
-    expect(fr.split('\n')[0]).toMatch(/^1\. \S+'s Sun and \S+'s Moon \(tension, strong\)/)
+    expect(fr.split('\n')[0]).toMatch(/^1\. \S+'s Sun and \S+'s Moon \(square, strong\)/)
   })
 
   it("ANN_BEN_TU: no top bond or friction rests on the time-unknown side's Moon", async () => {

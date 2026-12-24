@@ -154,8 +154,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         b = nmB || 'B'
       critical.push(
         L(
-          `${dm} — ${elA}극${elB} · 통제 방향 ${a}=${elA} → ${b}=${elB} (${a}이(가) ${b}을(를) 정리·다듬는 흐름, ${b}은(는) 따끔·제약처럼 느낄 수 있음) ※오행·방향 반대로 쓰지 말 것`,
-          `${dm} — ${elD(elA)} controls ${elD(elB)} · control direction ${a}=${elD(elA)} → ${b}=${elD(elB)} (${a} files down / refines ${b}; ${b} may feel it as a sting / constraint) ※never reverse the element or direction`
+          `${dm} — ${elA}극${elB} · 통제 방향 ${a}=${elA} → ${b}=${elB} (${a}이(가) ${b}을(를) 정리하고 고치려 드는 쪽, ${b}은(는) 따끔·제약처럼 느낄 수 있음) ※오행·방향 반대로 쓰지 말 것`,
+          `${dm} — ${elD(elA)} controls ${elD(elB)} · control direction ${a}=${elD(elA)} → ${b}=${elD(elB)} (${a} tends to correct ${b}; ${b} may feel criticized or held back) ※never reverse the element or direction`
         )
       )
     } else if (EL_CONTROLS[elB] === elA) {
@@ -163,8 +163,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         b = nmB || 'B'
       critical.push(
         L(
-          `${dm} — ${elB}극${elA} · 통제 방향 ${b}=${elB} → ${a}=${elA} (${b}이(가) ${a}을(를) 정리·다듬는 흐름, ${a}은(는) 따끔·제약처럼 느낄 수 있음) ※오행·방향 반대로 쓰지 말 것`,
-          `${dm} — ${elD(elB)} controls ${elD(elA)} · control direction ${b}=${elD(elB)} → ${a}=${elD(elA)} (${b} files down / refines ${a}; ${a} may feel it as a sting / constraint) ※never reverse the element or direction`
+          `${dm} — ${elB}극${elA} · 통제 방향 ${b}=${elB} → ${a}=${elA} (${b}이(가) ${a}을(를) 정리하고 고치려 드는 쪽, ${a}은(는) 따끔·제약처럼 느낄 수 있음) ※오행·방향 반대로 쓰지 말 것`,
+          `${dm} — ${elD(elB)} controls ${elD(elA)} · control direction ${b}=${elD(elB)} → ${a}=${elD(elA)} (${b} tends to correct ${a}; ${a} may feel criticized or held back) ※never reverse the element or direction`
         )
       )
     } else {

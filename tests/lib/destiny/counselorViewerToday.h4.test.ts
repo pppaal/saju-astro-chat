@@ -108,9 +108,9 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
       NOW
     )
     const lines = todayLines(dailyContext, /\btoday\b/i)
-    // V2: the today's-sky line is measured on the viewer's date, so it may say today too.
+    // V2: the today's-planets line is measured on the viewer's date, so it may say today too.
     expect(lines.filter((l) => /^2026-12-06 Sun \(today\) /.test(l))).toHaveLength(1)
-    expect(lines.filter((l) => /^today's sky \(2026-12-06\): Moon in /.test(l))).toHaveLength(1)
+    expect(lines.filter((l) => /^today's planets \(2026-12-06\): Moon in /.test(l))).toHaveLength(1)
     expect(lines).toHaveLength(2)
     // The month that began on the Seoul date 12-07 keeps its date, without a relative word.
     expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 · next /m)
@@ -120,7 +120,7 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
     }
   })
 
-  it("KO: only 12-06 lines say 오늘 — the DAILY row and the '오늘 하늘' line", async () => {
+  it("KO: only 12-06 lines say 오늘 — the DAILY row and the '오늘 행성' line", async () => {
     const { dailyContext } = await ensureCounselorContext(
       { ...SEOUL_BORN, userTimezone: 'America/Los_Angeles' },
       'user-h4-both-ko',
@@ -130,7 +130,7 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
     )
     const lines = todayLines(dailyContext, /오늘/)
     expect(lines.filter((l) => /^2026-12-06 일 \(오늘\) /.test(l))).toHaveLength(1)
-    expect(lines.filter((l) => /^오늘 하늘 \(2026-12-06\): 달 /.test(l))).toHaveLength(1)
+    expect(lines.filter((l) => /^오늘 행성 \(2026-12-06\): 달 /.test(l))).toHaveLength(1)
     expect(lines).toHaveLength(2)
     expect(dailyContext).toMatch(/^월운 庚子 .* 2026-12-07부터 · 다음 /m)
   })
@@ -144,7 +144,7 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
       NOW
     )
     expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 \(began today\) · next /m)
-    expect(dailyContext).toMatch(/^today's sky \(2026-12-07\): Moon in /m)
+    expect(dailyContext).toMatch(/^today's planets \(2026-12-07\): Moon in /m)
     for (const moon of dailyContext.split('\n').filter((l) => l.startsWith('  Moon(t) '))) {
       expect(moon).toMatch(/ \(today\)$/)
     }

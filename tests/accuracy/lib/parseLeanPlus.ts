@@ -13,7 +13,7 @@
  *   Monthly 庚子 (…) from 2026-12-07 (began today) · next 辛丑 from 2027-01-05
  *   now and next (…):             `  decade 己亥: <facts>` / `  annual 2026 丙午: …` / `  next annual
  *     2027 丁未: …` / `  month 庚子: …`
- *   today's sky (<d>): Moon in Pisces, waxing crescent · strongest contact to the birth chart: …
+ *   today's planets (<d>): Moon in Pisces, waxing crescent · strongest contact to the birth chart: …
  *   transits (orb≤3°):            `  Saturn(t) [square] Moon 0.4° applying · station <d> (0.4°) → separating · exact <d> · leaves orb <d>`
  *   fast exacts (14 days …):      `  <d> Mercury(t) [sextile] ASC · Venus(t) [trine] Moon R`
  *   slow exacts (12 months, by body; …): `  Jupiter(t): [opposition] Venus <d> R, <d> · [trine] Sun/Uranus <d>`
@@ -29,7 +29,7 @@
  *     (src/lib/destiny/periodFacts.ts); `periodFacts` splits it. No row carries an engine verdict
  *     (`verdictOf` finds the old `[pressing: …]` tail, so the checks can assert it is gone).
  *   ## AT A GLANCE (…)            the same rows indexed by part of life, dates as inclusive `A~B`:
- *     `work (month pillar): year 2027 丁癸 clash · <d>~<d> (now) 子卯 punishment · … · sky Saturn
+ *     `work (month pillar): year 2027 丁癸 clash · <d>~<d> (now) 子卯 punishment · … · planets Saturn
  *     <d>~<d> ([square] MC <d>)` (`areaIndex` parses it).
  *   ## LOVE YEARS (…)             `rank 1 (tie): 2032 壬子 age 40, seat union · …` (`loveYears`)
  *   ## DAILY (…)                  `<d> Mon (today) 乙卯 (…): <facts without love signs>`
@@ -46,7 +46,7 @@
  *   == COUPLE YEARS ==    `2027 丁未 | A 37 (<gods>): <facts>[ · J11→12 S7][ · first Saturn return <d>] |
  *                         B 39 (…): …[ | pair: 卯酉 clash on the 辰酉 union]`, before it each person's
  *                         ten-year cycles `A 23~32 <d>~<d> 戊寅 (…): <facts>[ · to B 寅酉 resentment day]`
- *   == COUPLE MONTHS ==   `<d>~<d> <干支>[ (now)] | A (…): <facts>[ · sky Saturn [square] Venus <d>, …] | B …`
+ *   == COUPLE MONTHS ==   `<d>~<d> <干支>[ (now)] | A (…): <facts>[ · planets Saturn [square] Venus <d>, …] | B …`
  *   both end with `at a glance · <fact>: A <spans> · B <spans>[ · both <spans>]` lines (`coupleGlance`).
  *   == COUPLE LOVE YEARS == `rank 1 (tie): 2027 丁未 (A 37 partner star; B 39 none)[ · …]`
  * Only `== Reading (decided in code) ==` is a verdict: the pair's one score, as the page shows it.
@@ -211,7 +211,7 @@ export function inclusiveEnds(s: string): string[] {
 
 /**
  * The text without the blocks whose header defines its own `A~B` range: `## AT A GLANCE` / `##
- * 한눈에`, `## LIFE MAP` / `## 평생 흐름` and `## MONTHS AHEAD` / `## 향후 월운` (`from~through`), the
+ * 한눈에`, `## LIFE MAP` / `## 평생 표` and `## MONTHS AHEAD` / `## 향후 월운` (`from~through`), the
  * couple tables (cycles, months and glance lines) and the slow-runs lines (header + indented rows).
  * R2 (no inclusive ends, no `~date`) still holds everywhere else.
  */
@@ -222,7 +222,7 @@ export function withoutRangeBlocks(s: string): string {
   for (const line of s.split('\n')) {
     if (/^(##|==)\s/.test(line))
       inGlance =
-        /^(##|==)\s+(AT A GLANCE|한눈에|LIFE MAP|평생 흐름|MONTHS AHEAD|향후 월운|COUPLE |커플 )/.test(
+        /^(##|==)\s+(AT A GLANCE|한눈에|LIFE MAP|평생 표|MONTHS AHEAD|향후 월운|COUPLE |커플 )/.test(
           line
         )
     if (inHeavy && !/^\s/.test(line)) inHeavy = false
@@ -572,7 +572,7 @@ function coupleHalf(cell: string, who: 'A' | 'B'): CoupleHalf | null {
   const facts: string[] = []
   const half = { houses: null as string | null, sky: [] as string[], milestones: [] as string[] }
   for (const part of m[3].split(' · ')) {
-    if (part.startsWith('sky ')) half.sky.push(...part.slice(4).split(', '))
+    if (part.startsWith('planets ')) half.sky.push(...part.slice(8).split(', '))
     else if (/^[JS]\d+(?:→\d+)*(?: S\d+(?:→\d+)*)?$/.test(part)) half.houses = part
     else if (new RegExp(` ${D}$`).test(part)) half.milestones.push(part)
     else facts.push(part)
@@ -756,7 +756,7 @@ export function areaIndex(daily: string): AreaIndex | null {
     if (colon < 0) continue
     const row: { items: AreaIndexItem[]; sky: string | null } = { items: [], sky: null }
     for (const part of splitTop(line.slice(colon + 2), ' · ')) {
-      const sky = /^(?:sky|하늘) (.*)$/.exec(part)
+      const sky = /^(?:planets|행성) (.*)$/.exec(part)
       if (sky) {
         row.sky = sky[1]
         continue

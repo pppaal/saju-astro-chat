@@ -2,9 +2,11 @@
  * 궁합 상담 데이터 맨 앞 '== Reading (decided in code) ==' — 판정을 코드가 내린다(엔진이 판단, LLM 은 표현).
  *
  *   - 총평: 무료 궁합 페이지·차트 팝업(CompatChartModal)과 *같은* buildCompatReport 의 판정 총점 →
- *     compatVerdictTotal(헤드라인 점수 = 페이지 큰 숫자, 없으면 막대 평균) → compatVerdictText(밴드 라벨)
- *     + 페이지 등급 말(compatHeadlineGrade), 그리고 같은 리포트의 crossVerdict(동·서 한 방향인지).
+ *     compatVerdictTotal(헤드라인 점수 = 페이지 큰 숫자, 없으면 막대 평균) → 같은 구간(compatVerdictTier)의
+ *     판정 말 + 페이지 등급 말(compatHeadlineGrade), 그리고 같은 리포트의 crossVerdict(동·서 한 방향인지).
  *     그래서 페이지·팝업·상담 답이 총평에서 어긋날 수 없다.
+ *   - 문장은 상담 자료용 보통 말이다: 점수·구간·방향은 페이지와 같고, 페이지의 비유 문장은 싣지 않는다
+ *     (모델이 자료의 말투를 그대로 배운다).
  *   - 통하는 점 상위 3 · 마찰 상위 3: 코드 무게로 고른다(일간 · 일지 · 용신/오행 보완 · 배우자 별 · 도화/홍염 ·
  *     태양/달/금성/화성/ASC 접촉 · 하우스 오버레이). 각 줄은 쉬운 말 한 줄 + 근거(괄호) + 체계.
  *   - 두 체계가 같은 말을 하는 주제 한 줄(같은 주제·같은 방향의 사주·점성 근거가 둘 다 있을 때).
@@ -15,7 +17,7 @@
  * 읽어 무게만 매긴다. 순수 함수(시계 없음).
  */
 import type { CompatReport } from './compatReport'
-import { synastryAspectMeaning, type SynAspectView } from './synastryView'
+import type { SynAspectView } from './synastryView'
 import type { SajuCompatPillarRel } from './sajuSynastryFacts'
 import {
   HONGYEOM_BY_DAY_STEM,
@@ -23,7 +25,7 @@ import {
   type SajuPillarInput,
   type SpouseStarGender,
 } from './sajuSynastryData'
-import { compatVerdictText, compatVerdictTotal } from './compatBandVerdict'
+import { compatVerdictTier, compatVerdictTotal, type CompatVerdictTier } from './compatBandVerdict'
 import { compatHeadlineGrade, compatHeadlineScore } from './freeReport/buildNarrative'
 import { josa } from '@/lib/utils/josa'
 import { DOHWA_BY_DAY_BRANCH } from '@/lib/saju/shinsal'
@@ -49,7 +51,7 @@ export interface CompatCodeVerdict {
   scope: 'both' | 'saju' | 'astro'
   /** 판정 총점(0~100) — 궁합 페이지 큰 숫자와 같은 값(없으면 막대 평균). 판정할 재료가 없으면 null. */
   total: number | null
-  /** 페이지·차트 히어로와 같은 밴드 라벨. */
+  /** 페이지·차트 히어로와 같은 총점 구간의 판정 — 상담 자료용 보통 말. */
   verdict: string | null
   /** 페이지 점수 링 옆 등급 말 — 헤드라인 점수가 있을 때만. */
   grade: string | null
@@ -94,12 +96,80 @@ const TOP = 3
 const AGREE_MIN = 2
 const GEN: Record<string, string> = { 목: '화', 화: '토', 토: '금', 금: '수', 수: '목' }
 const PILLAR_EN: Record<string, string> = { 년: 'year', 월: 'month', 일: 'day', 시: 'hour' }
-/** 연인이 아닌 두 사람의 '결' — crossVerdict 문장에서 '끌림'을 뺀 것(EN 문장에는 없다). */
-const TONE_PLAIN_KO: Partial<Record<NonNullable<CompatCodeVerdict['tone']>, string>> = {
-  aligned: '사주도 별자리도 같은 쪽을 가리켜요 — 자연스럽게 통하는 사이예요.',
-  mixed:
-    '한쪽은 통하고 한쪽은 부딪혀요 — 겉과 속(동·서)이 다른 입체적인 관계. 어디서 통하고 어디서 조율할지가 핵심이에요.',
-  neutral: '통하는 점과 부딪히는 점이 고르게 섞인 균형형 — 극적이진 않아도 오래가는 사이예요.',
+type Words = { ko: string; en: string }
+
+/** 총점 구간의 판정 말. */
+export const VERDICT_WORDS: Record<CompatVerdictTier, Words> = {
+  profound: { ko: '아주 잘 맞는 사이', en: 'a very good match' },
+  complementary: {
+    ko: '잘 맞는 사이, 서로 다른 점이 도움이 되고 가끔 부딪힘',
+    en: 'a good match whose differences help, with some friction',
+  },
+  moderate: {
+    ko: '보통, 둘 다 노력하면 좋아짐',
+    en: 'average, and better when both make an effort',
+  },
+  challenging: {
+    ko: '쉽지 않은 사이, 부딪히는 점을 조심',
+    en: 'not easy, so watch where they clash',
+  },
+  apart: { ko: '많이 다른 사이, 천천히 가까워지기', en: 'very different, so take it slowly' },
+}
+
+/** 두 체계의 방향(crossVerdict.tone)을 옮긴 말 — 사랑 말이 없어 어느 사이에나 쓴다. */
+export const TONE_WORDS: Record<NonNullable<CompatCodeVerdict['tone']>, Words> = {
+  aligned: {
+    ko: '사주와 점성이 같은 쪽, 서로 편한 사이',
+    en: 'saju and astrology point the same way, easy with each other',
+  },
+  mixed: {
+    ko: '한쪽은 잘 맞고 한쪽은 부딪힘, 편한 일과 조심할 일이 따로 있음',
+    en: 'one system shows ease and the other friction, so some things are easy and some take care',
+  },
+  tension: {
+    ko: '사주와 점성이 모두 부딪히는 점을 보임, 안 맞는다는 뜻이 아니라 맞춰 가야 하는 사이',
+    en: 'saju and astrology both show friction: not a mismatch, but it takes work',
+  },
+  neutral: {
+    ko: '맞는 점과 부딪히는 점이 비슷함, 극적이지 않아도 오래가는 사이',
+    en: 'ease and friction are about even: not dramatic, but it lasts',
+  },
+}
+
+/** 각의 이름 — 시너스트리 목록과 같은 관계어. */
+const ASPECT_NAME: Record<string, Words> = {
+  conjunction: { ko: '결합', en: 'conjunction' },
+  trine: { ko: '조화', en: 'trine' },
+  sextile: { ko: '협력', en: 'sextile' },
+  square: { ko: '긴장', en: 'square' },
+  opposition: { ko: '대립', en: 'opposition' },
+  quincunx: { ko: '미세조정', en: 'quincunx' },
+}
+const STRENGTH_KO: Record<string, string> = { 강하게: '강함', 또렷이: '보통', 은은히: '약함' }
+
+/** 행성이 두 사람 사이에서 뜻하는 것. plain = 연인이 아닌 두 사람에게 쓰는 말. */
+export const PLANET_WORDS: Record<string, Words & { plain?: Words }> = {
+  Sun: { ko: '성격', en: 'character' },
+  Moon: { ko: '감정', en: 'feelings' },
+  Mercury: { ko: '말하고 생각하는 방식', en: 'way of talking and thinking' },
+  Venus: {
+    ko: '애정 표현과 취향',
+    en: 'affection and taste',
+    plain: { ko: '다정함과 취향', en: 'warmth and taste' },
+  },
+  Mars: {
+    ko: '욕망과 추진력',
+    en: 'desire and drive',
+    plain: { ko: '추진력', en: 'drive' },
+  },
+  Ascendant: { ko: '첫인상과 태도', en: 'first impression' },
+  Jupiter: { ko: '너그러움', en: 'generosity' },
+  Saturn: { ko: '책임감', en: 'sense of duty' },
+  Uranus: { ko: '갑작스러운 변화', en: 'need for change' },
+  Neptune: { ko: '이상과 기대', en: 'ideals' },
+  Pluto: { ko: '강렬함', en: 'intensity' },
+  Node: { ko: '배워야 할 것', en: 'life lessons' },
+  'True Node': { ko: '배워야 할 것', en: 'life lessons' },
 }
 
 /** 근거 묶음 무게 — 가장 센 것 + 같은 종류가 더 있으면 하나당 0.5. */
@@ -156,8 +226,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
           theme: 'core',
           system: 'saju',
           text: L(
-            `${giver}의 본바탕이 ${josa(taker, '을/를')} 살려 줘요(${aFeeds ? eA : eB}생${aFeeds ? eB : eA}) — 받쳐 주는 힘이 자연스럽게 흘러요`,
-            `${giver}'s nature feeds ${taker}'s (${aFeeds ? eA : eB} feeds ${aFeeds ? eB : eA}): support flows easily from ${giver} to ${taker}`
+            `${giver}의 본바탕이 ${josa(taker, '을/를')} 돕는 쪽이에요(${aFeeds ? eA : eB}생${aFeeds ? eB : eA}) — 챙겨 주는 일이 ${giver}에게서 더 쉽게 나와요`,
+            `${giver}'s nature helps ${taker}'s (${aFeeds ? eA : eB} feeds ${aFeeds ? eB : eA}): ${giver} tends to be the one who gives support`
           ),
         })
       } else if (dm.relation === 'same') {
@@ -195,8 +265,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
             theme: 'commit',
             system: 'saju',
             text: L(
-              `${head} 전통적인 배우자 별이에요(${eC}극${eO}) — 결혼 상대로 끌리는 옛 표시예요`,
-              `${head} classic partner star (${eC} shapes ${eO}): a traditional marriage pull`
+              `${head} 전통적인 배우자 십성이에요(${eC}극${eO}) — 결혼 상대로 보는 옛 표시예요`,
+              `${head} classic partner star (${eC} shapes ${eO}): a traditional sign of marriage`
             ),
           })
         } else {
@@ -290,13 +360,13 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         text =
           g.kind === 'union'
             ? L(
-                `두 사람의 ${seatsKo}가 합으로 묶여요 ${ev} — ${love ? '곁에서 함께 사는 리듬이' : '곁에 있을 때의 호흡이'} 자연스럽게 맞아요`,
+                `두 사람의 ${seatsKo}가 합으로 묶여요 ${ev} — ${love ? '같이 사는 생활이 잘 맞는 편이에요' : '가까이 지내기 편한 편이에요'}`,
                 `Your ${seatsEn} tie together ${ev}: ${love ? 'living side by side' : 'being around each other'} comes naturally`
               )
             : g.kind === 'hard'
               ? L(
                   `두 사람의 ${seatsKo}가 부딪혀요 ${ev} — 생활 습관과 바라는 것이 자주 엇갈려요`,
-                  `Your ${seatsEn} collide ${ev}: daily habits and needs pull in different directions`
+                  `Your ${seatsEn} collide ${ev}: daily habits and needs often differ`
                 )
               : g.kind === 'stemclash'
                 ? L(
@@ -306,11 +376,11 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
                 : g.kind === 'grudge'
                   ? L(
                       `두 사람의 ${seatsKo}가 서로 서먹해요 ${ev} — 작은 상처가 말없이 쌓이기 쉬워요`,
-                      `A quiet grudge line runs between your ${seatsEn} ${ev}: small hurts can pile up unsaid`
+                      `Your ${seatsEn} are in a grudge relation ${ev}: small hurts can pile up unsaid`
                     )
                   : L(
-                      `두 사람의 ${seatsKo}가 서로를 조금씩 깎아요 ${ev} — 함께 세운 계획이 중간에 끊기기 쉬워요`,
-                      `Your ${seatsEn} nick each other ${ev}: shared plans can break off midway`
+                      `두 사람의 ${seatsKo}가 조금 어긋나요 ${ev} — 함께 세운 계획이 중간에 끊기기 쉬워요`,
+                      `Your ${seatsEn} are in a light break ${ev}: shared plans can break off midway`
                     )
       } else if (g.level === 1) {
         theme =
@@ -324,17 +394,17 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         text =
           dir === 'bond'
             ? L(
-                `${seat}의 ${seatKo}가 ${seatOther}의 사주와 합으로 이어져요 ${ev} — 함께 있으면 ${love ? '집처럼 ' : ''}편한 느낌이 들어요`,
-                `${seat}'s ${seatEn} ties into ${seatOther}'s chart ${ev}: being together feels ${love ? 'like home' : 'easy'}`
+                `${seat}의 ${seatKo}가 ${seatOther}의 사주와 합으로 이어져요 ${ev} — 함께 있으면 편한 편이에요`,
+                `${seat}'s ${seatEn} ties into ${seatOther}'s chart ${ev}: being together feels easy`
               )
             : g.kind === 'grudge'
               ? L(
                   `${seat}의 ${seatKo}가 ${seatOther}의 사주와 서먹해요 ${ev} — 말하지 않은 불만이 쌓이기 쉬워요`,
-                  `${seatOther}'s chart draws a grudge line to ${seat}'s ${seatEn} ${ev}: unspoken complaints can build up`
+                  `${seatOther}'s chart is in a grudge relation with ${seat}'s ${seatEn} ${ev}: unspoken complaints can build up`
                 )
               : L(
                   `${seat}의 ${seatKo}가 ${seatOther}의 사주에 부딪혀요 ${ev} — ${love ? '가까움과 생활 방식에서' : '가까이 오래 지낼수록'} 마찰이 생기기 쉬워요`,
-                  `${seat}'s ${seatEn} takes hits from ${seatOther}'s chart ${ev}: ${love ? 'friction around closeness and home life' : 'friction at close range, over habits and pace'}`
+                  `${seat}'s ${seatEn} clashes with ${seatOther}'s chart ${ev}: ${love ? 'friction around closeness and home life' : 'friction at close range, over habits and pace'}`
                 )
       } else {
         theme = dir === 'bond' ? 'pull' : 'clash'
@@ -361,8 +431,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         theme: 'pull',
         system: 'saju',
         text: L(
-          `두 사주가 함께 ${el(c.element)}의 ${josa(c.type, '을/를')} 완성해요(${c.branches.join('')}) — ${love ? '둘이 모여야 비로소 하나가 되는 짝이에요' : '둘이 모일 때 비로소 완성돼요'}`,
-          `Together your charts complete a ${el(c.element)} ${c.type === '삼합' ? 'trine' : 'directional'} set (${c.branches.join('')}): as a pair you form a whole neither has alone`
+          `두 사주가 함께 ${el(c.element)}의 ${josa(c.type, '을/를')} 완성해요(${c.branches.join('')}) — 둘이 함께일 때 잘 뭉치는 편이에요`,
+          `Together your charts complete a ${el(c.element)} ${c.type === '삼합' ? 'trine' : 'directional'} set (${c.branches.join('')}): neither has all three alone, and together you tend to stick close`
         ),
       })
     }
@@ -378,13 +448,13 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         theme: 'commit',
         system: 'saju',
         text: L(
-          `${partner}의 배우자 자리(일지 ${s.char})가 ${who}에게 배우자 별이에요 — 결혼 상대로 보이는 전통적인 표시예요`,
+          `${partner}의 배우자 자리(일지 ${s.char})가 ${who}에게 배우자 십성이에요 — 결혼 상대로 보이는 전통적인 표시예요`,
           `${partner}'s spouse seat (day branch ${s.char}) is a partner star for ${who}: a classic marriage signal`
         ),
       })
     }
 
-    // 용신 보완 — 상대가 내가 가장 필요한 기운을 채워 주나 / 이미 무거운 기운을 더하나.
+    // 용신 보완 — 내게 가장 필요한 오행이 상대 사주에 있나 / 이미 짐이 되는 오행이 상대 사주에 많나.
     const eb = report.elementBalance
     if (eb) {
       const yong = (side: 'A' | 'B', y: YongsinResult | null | undefined) => {
@@ -398,8 +468,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
             theme: 'core',
             system: 'saju',
             text: L(
-              `${josa(other(side), '이/가')} ${nm(side)}에게 가장 필요한 ${el(y.primaryYongsin)} 기운을 가져와요(${other(side)} 사주에 ${n}개) — ${josa(nm(side), '을/를')} 받쳐 주고 안정시켜요`,
-              `${other(side)} brings ${el(y.primaryYongsin)}, the element ${nm(side)}'s chart needs most (${n} in ${other(side)}'s chart): ${other(side)} steadies ${nm(side)}`
+              `${other(side)} 사주에 ${nm(side)}에게 가장 필요한 오행인 ${josa(el(y.primaryYongsin), '이/가')} 있어요(${n}개) — 함께 있으면 ${josa(nm(side), '이/가')} 더 안정되는 편이에요`,
+              `${other(side)} brings ${el(y.primaryYongsin)}, the element ${nm(side)}'s chart needs most (${n} in ${other(side)}'s chart): ${nm(side)} tends to feel steadier with ${other(side)}`
             ),
           })
         const kib = y.kibsin && y.kibsin !== y.primaryYongsin ? y.kibsin : null
@@ -411,7 +481,7 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
             theme: 'core',
             system: 'saju',
             text: L(
-              `${josa(other(side), '이/가')} ${nm(side)}에게 이미 무거운 ${el(kib)} 기운을 더해요(${other(side)} 사주에 ${k}개) — ${josa(nm(side), '이/가')} 답답하거나 지치기 쉬워요`,
+              `${other(side)} 사주에 ${nm(side)}에게 이미 짐이 되는 오행인 ${josa(el(kib), '이/가')} 많아요(${k}개) — ${josa(nm(side), '이/가')} 답답하거나 지치기 쉬워요`,
               `${other(side)} adds more ${el(kib)}, the element that already weighs on ${nm(side)} (${k} in ${other(side)}'s chart): ${nm(side)} can feel crowded or drained`
             ),
           })
@@ -457,8 +527,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
           theme: 'pull',
           system: 'saju',
           text: L(
-            `서로에게 끌리는 별이 있어요(${hits.map((h) => h.ev).join('; ')}) — 몸과 마음이 끌리는 힘이 커요`,
-            `Attraction stars light up between you (${hits.map((h) => h.ev).join('; ')}): a strong romantic and physical pull`
+            `서로에게 끌리기 쉬운 표시가 있어요(${hits.map((h) => h.ev).join('; ')}) — 연애 감정과 몸의 끌림이 큰 편이에요`,
+            `There are signs of attraction between you (${hits.map((h) => h.ev).join('; ')}): a strong romantic and physical pull`
           ),
         })
     }
@@ -524,15 +594,22 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
                 : set.has('Saturn')
                   ? 'commit'
                   : 'core'
-      const meaning = love ? a.meaning : synastryAspectMeaning(a.aKey, a.bKey, a.tone, !en, false)
+      const means = (key: string, label: string) => {
+        const w = PLANET_WORDS[key]
+        return (w && (love ? undefined : w.plain)?.[lang]) ?? w?.[lang] ?? label
+      }
+      const [mA, mB] = [means(a.aKey, a.a), means(a.bKey, a.b)]
+      const fits = a.tone === 'harmony'
+      const pull = love && set.has('Venus') && set.has('Mars')
+      const name = ASPECT_NAME[a.type]?.[lang] ?? a.label
       add({
         dir,
         weight: Math.round(baseOf(a.aKey, a.bKey) * orbF * typeF * 10) / 10,
         theme,
         system: 'astro',
         text: L(
-          `${A}의 ${josa(a.a, '과/와')} ${B}의 ${a.b}(${a.label}, ${a.strength}): ${meaning}`,
-          `${A}'s ${a.a} and ${B}'s ${a.b} (${a.label}, ${a.strength}): ${meaning}`
+          `${A}의 ${josa(a.a, '과/와')} ${B}의 ${a.b}(${name}, ${STRENGTH_KO[a.strength] ?? a.strength}): ${A}의 ${josa(mA, '과/와')} ${B}의 ${josa(mB, '이/가')} ${fits ? '잘 맞는 편이에요' : '부딪히기 쉬워요'}${pull ? '. 끌림을 보는 대표 짝이에요' : ''}`,
+          `${A}'s ${a.a} and ${B}'s ${a.b} (${name}, ${a.strength}): ${A}'s ${mA} and ${B}'s ${mB} ${fits ? 'tend to go well together' : 'can clash'}${pull ? '. This is the classic pair for attraction' : ''}`
         ),
       })
     }
@@ -600,39 +677,42 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
       }
     const PHRASE: Record<string, { ko: string; en: string }> = {
       'pull:bond': love
-        ? { ko: '둘 사이의 끌림이 진짜예요', en: 'the attraction between you is real' }
+        ? { ko: '서로에게 끌리는 사이예요', en: 'you are attracted to each other' }
         : { ko: '서로에게 자연스럽게 정이 가요', en: 'you two take to each other easily' },
       'pull:friction': love
-        ? { ko: '끌림이 있지만 긴장도 함께 와요', en: 'the attraction comes with strain' }
+        ? {
+            ko: '서로 끌리지만 부딪히기도 쉬워요',
+            en: 'you are attracted to each other and clash easily too',
+          }
         : {
-            ko: '정은 가지만 긴장도 함께 와요',
-            en: 'you like each other, and strain comes with it',
+            ko: '서로 좋아하지만 부딪히기도 쉬워요',
+            en: 'you like each other and clash easily too',
           },
       'feel:bond': {
         ko: '일상에서 마음이 편하게 맞아요',
         en: 'you feel at ease with each other day to day',
       },
       'feel:friction': {
-        ko: '감정의 리듬은 맞춰 가야 해요',
-        en: 'your emotional rhythms need tuning',
+        ko: '감정이 엇갈리기 쉬워 맞춰 가야 해요',
+        en: 'your moods often miss each other, so this takes effort',
       },
-      'commit:bond': { ko: '오래 함께 갈 힘이 있어요', en: 'there is real staying power here' },
+      'commit:bond': { ko: '오래 함께하기 좋은 사이예요', en: 'this can last a long time' },
       'commit:friction': {
         ko: '약속과 책임이 시험받기 쉬워요',
         en: love ? 'commitment will be tested' : 'promises and shared duties will be tested',
       },
       'core:bond': {
-        ko: '타고난 성향이 서로를 받쳐 줘요',
-        en: 'your basic natures support each other',
+        ko: '타고난 성향이 서로에게 도움이 돼요',
+        en: 'your basic natures help each other',
       },
       'core:friction': {
-        ko: '타고난 성향이 서로를 밀어내요',
-        en: 'your basic natures push against each other',
+        ko: '타고난 성향이 서로 부딪히기 쉬워요',
+        en: 'your basic natures clash easily',
       },
-      'clash:bond': { ko: '부딪혀도 풀어 가는 힘이 있어요', en: 'you can work through clashes' },
+      'clash:bond': { ko: '부딪혀도 잘 푸는 편이에요', en: 'you can work through clashes' },
       'clash:friction': {
-        ko: '다툼이 생기는 자리가 분명해요',
-        en: 'there is a clear spot where arguments start',
+        ko: '다투게 되는 이유가 뚜렷해요',
+        en: 'it is clear what you argue about',
       },
     }
     if (best) {
@@ -649,8 +729,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
       )
     } else {
       agree = L(
-        '같은 주제에서 두 체계가 겹치는 근거는 없어요 — 위 총평의 결(동·서 방향)만 같이 보세요',
-        'no single theme where both systems point the same way; go by the overall tone above'
+        '같은 주제에서 두 체계가 겹치는 근거는 없어요 — 위 총평을 따르세요',
+        'no single theme where both systems point the same way; go by the verdict above'
       )
     }
   }
@@ -663,11 +743,10 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
   return {
     scope,
     total,
-    verdict: total === null ? null : compatVerdictText(total, lang),
+    verdict: total === null ? null : VERDICT_WORDS[compatVerdictTier(total)][lang],
     grade: typeof headline === 'number' ? compatHeadlineGrade(headline, lang) : null,
     tone: cross?.tone ?? null,
-    toneText:
-      (!love && !en && cross ? TONE_PLAIN_KO[cross.tone] : undefined) ?? cross?.text ?? null,
+    toneText: cross ? TONE_WORDS[cross.tone][lang] : null,
     bonds,
     frictions,
     agree,
@@ -687,8 +766,7 @@ export function formatCompatCodeVerdict(v: CompatCodeVerdict, lang: Lang): strin
         : ''
   const out = [L('== 판정 (코드가 내림) ==', '== Reading (decided in code) ==')]
   if (v.total !== null && v.verdict) {
-    const tone =
-      v.tone && v.toneText ? L(` · 결: ${v.toneText}`, ` · tone ${v.tone}: ${v.toneText}`) : ''
+    const tone = v.toneText ? L(` · 전체: ${v.toneText}`, ` · overall: ${v.toneText}`) : ''
     const grade = v.grade ? ` · ${v.grade}` : ''
     // 두 체계를 다 본 판정만 궁합 페이지·차트와 같은 값 — 한쪽만 켰으면 그 쪽만 본 점수라고 밝힌다.
     const same =

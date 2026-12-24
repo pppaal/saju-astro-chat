@@ -175,7 +175,7 @@ export function formatLoveYears(
   // 무게가 큰 신호부터 — 그 모드에 있는 신호만 적는다.
   const { saju } = map.sources
   const rule = [
-    ...(saju ? [ko ? '배우자 별·일지 합' : 'partner star and seat union'] : []),
+    ...(saju ? [ko ? '배우자 십성·일지 합' : 'partner star and seat union'] : []),
     ...(houses ? [ko ? '목성·토성 7하우스' : 'Jupiter or Saturn in the 7th house'] : []),
     [
       ...(saju ? [ko ? '도화' : 'peach blossom'] : []),

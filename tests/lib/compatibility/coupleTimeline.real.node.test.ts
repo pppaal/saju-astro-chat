@@ -151,7 +151,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     }
   })
 
-  it("COUPLE MONTHS: this month and the next 12, back to back, with each person's own facts and sky", () => {
+  it("COUPLE MONTHS: this month and the next 12, back to back, with each person's own facts and planets", () => {
     const s = sides(parse([ANN, BEN]).seeds)
     const months = buildCoupleMonths(TODAY, VIEWER)
     expect(months).toHaveLength(13)
@@ -289,8 +289,8 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     const rows2023 = y2023.split('\n').filter((l) => /^2023-\d\d-\d\d~202[34]-\d\d-\d\d /.test(l))
     expect(rows2023).toHaveLength(12)
     // 두 사람 다 자기 차트의 느린 행성 날짜를 받는다.
-    expect(rows2023.some((l) => / \| A [^|]*sky /.test(l))).toBe(true)
-    expect(rows2023.some((l) => / \| B [^|]*sky /.test(l))).toBe(true)
+    expect(rows2023.some((l) => / \| A [^|]*planets /.test(l))).toBe(true)
+    expect(rows2023.some((l) => / \| B [^|]*planets /.test(l))).toBe(true)
     expect(y2023).toMatch(/^at a glance · the balancing element comes: A .+ · B /m)
     // 해가 없는 질문은 앞 user 턴을 본다.
     expect(await detail(['And what about then?', 'Was 2023 hard for us?'])).toContain(
@@ -336,7 +336,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     expect(
       june.slice(4).every((l, i) => l.startsWith(`2027-06-${String(i + 1).padStart(2, '0')} `))
     ).toBe(true)
-    // 두 일지(庚辰·辛酉 → 辰酉 육합)에 함께 하는 일과 두 사람에게 같은 하늘은 따로 적는다.
+    // 두 일지(庚辰·辛酉 → 辰酉 육합)에 함께 하는 일과 두 사람에게 같은 것은 따로 적는다.
     expect(june.find((l) => l.startsWith('2027-06-05 '))).toMatch(
       / \| pair: 卯酉 clash on the 辰酉 union$/
     )
@@ -344,7 +344,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
       / \| both: Mercury turns retrograde$/
     )
 
-    // 한 사람의 칸 = 그 사람 혼자의 '그 달의 날마다'(운명 상담사). 하늘은 보는 사람의 시간대에 놓는다.
+    // 한 사람의 칸 = 그 사람 혼자의 '그 달의 날마다'(운명 상담사). 행성은 보는 사람의 시간대에 놓는다.
     const { lifeA, lifeB } = sides(p.seeds)
     for (const [who, person] of [
       ['A', lifeA],
@@ -368,7 +368,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
           .find((l) => l.startsWith(`${ymd} `))!
           .split(' | ')
           .find((c) => c.startsWith(`${who} `))!
-        expect(part.replace(/ · sky .*$/, '')).toBe(`${who} ${facts}`)
+        expect(part.replace(/ · planets .*$/, '')).toBe(`${who} ${facts}`)
       }
     }
 
@@ -388,12 +388,12 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     expect(await days(['How is June 2027?'], 'en', p.sources, 'friend')).not.toMatch(
       /partner star|peach blossom|seat /
     )
-    // 점성만 — 하늘에 정확해지는 일이 있는 날만, 간지는 없다. 사주만 — 하늘이 없다.
+    // 점성만 — 행성의 정확한 각이 있는 날만, 간지는 없다. 사주만 — 행성이 없다.
     const astro = await days(['How is June 2027?'], 'en', { saju: false, astro: true })
     expect(astro).not.toMatch(/[\u4e00-\u9fff]/)
     expect(astro.split('\n').length).toBeLessThan(32)
     expect(astro).toMatch(/^2027-06-04 Fri \| both: new moon in Gemini$/m)
     const saju = await days(['How is June 2027?'], 'en', { saju: true, astro: false })
-    expect(saju).not.toMatch(/sky|both:|Mercury/)
+    expect(saju).not.toMatch(/planets|both:|Mercury/)
   })
 })

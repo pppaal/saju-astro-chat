@@ -33,6 +33,7 @@ const { compatibilityCounselorRequestSchema } = await import('@/lib/api/zodValid
 const { resolveCounselorSources } = await import('@/lib/destiny/counselorRequest')
 const { buildPersonSeed } = await import('@/app/api/compatibility/counselor/routeSupport')
 const { buildCompatCounselorContext } = await import('@/lib/compatibility/compatCounselorContext')
+const { voiceNamingLines } = await import('@/lib/prompts/counselorVoice')
 const { buildCompatibilityCounselorPrompt } =
   await import('@/lib/prompts/compatibilityCounselorPrompt')
 
@@ -172,12 +173,12 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     const now = new Date('2026-12-26T17:00:00Z')
     const en = await build(pair, 'en', now)
     expect(en.timing).toContain(
-      'daeun: A 21~30 乙未 from around 2016-12-03 · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; its energy is already coming in) | B '
+      'daeun: A 21~30 乙未 from around 2016-12-03 · next 丙申 from 2027-05-03 (exact turn around 2026-12-03; it already counts in part) | B '
     )
     expect(en.stable).toMatch(/^A 31~40 2026-12-03~2036-12-02 丙申 /m)
     const ko = await build(pair, 'ko', now)
     expect(ko.timing).toContain(
-      '다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 기운이 들어오는 중) | B '
+      '다음 丙申 2027-05-03부터 (정밀 전환은 2026-12-03쯤 — 이미 그 대운도 함께 봄) | B '
     )
     expect(ko.stable).toMatch(/^A 31~40세 2026-12-03~2036-12-02 丙申 /m)
   })
@@ -285,8 +286,16 @@ describeRealEphemeris('compat counselor context — LEAN+ rows (real ephemeris, 
     // 프롬프트가 '쓰지 말라'고 든 압축 표기 — 블록 라벨이 아니다. 호출자 줄은 컨텍스트가 아니라 매 턴
     // 질문 앞에 붙는다(라우트 callerLine).
     const notLabels = new Set(['[본궁]', '[손상]', '[Caller]', '[호출자(질문자)]'])
+    // 말투 예시의 [ ]는 자료로 채우는 자리다 — 블록 라벨이 아니다.
+    const examples = new Set(
+      (['ko', 'en'] as const).flatMap((lang) => voiceNamingLines('couple', 'both', lang))
+    )
     const check = (prompt: string, ctx: string, re: RegExp) => {
-      const labels = [...new Set(prompt.match(re) ?? [])].filter(
+      const rules = prompt
+        .split('\n')
+        .filter((line) => !examples.has(line.replace(/^- /, '')))
+        .join('\n')
+      const labels = [...new Set(rules.match(re) ?? [])].filter(
         (l) => !notLabels.has(l) && !l.startsWith('["')
       )
       expect(labels.length).toBeGreaterThan(5)

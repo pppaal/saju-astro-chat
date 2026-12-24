@@ -1,7 +1,7 @@
 /**
  * 상담사 컨텍스트 — 사주 raw 사실 + 한 타임라인 날짜. 좋다/나쁘다·점수·등급·판정 어휘는 없다(소유자
  * 결정: 모델은 엔진이 계산한 것을 받고 저울질은 스스로 한다). 대운·해·달·날 줄은 모두 같은 칸이다 —
- * 오는 기운과 이 차트에서의 역할 · 원국 관계 · 연애 신호(날 줄은 연애 신호 없음).
+ * 들어오는 오행과 이 차트에서의 역할 · 원국 관계 · 연애 신호(날 줄은 연애 신호 없음).
  *
  * 시간 사실은 전부
  * 보는 사람 현지 날짜 한 타임라인(언제나 YYYY-MM-DD — LEAN+)에 실어 LLM 이 사주와 점성을
@@ -59,14 +59,16 @@ const VERDICT =
 describe('S11 / JOHU / VOID / B5 — natal raw labels (EN)', () => {
   it('A: 5-band, geokguk confidence + fallback reason, climate as aux reference, void pair', async () => {
     const { stable } = await buildDestinyContext(A, DEC7, 'en', undefined, SAJU_ONLY)
-    expect(stable).toContain('day_master: 庚 (yang Metal) weak rooted · 5-band: weak')
+    expect(stable).toContain(
+      'day_master: 庚 (yang Metal) weak, own element in the branches · 5-band: weak'
+    )
     expect(stable).toContain(
       'geokguk: Pyeongwan (Indirect-officer) structure (confidence medium: month-branch main qi, no stem protrusion)'
     )
     expect(stable).toContain(
       'climate(aux, reference; balancing element line is final): Water (hot)'
     )
-    // 균형을 잡는 기운(용신)과 돕는 기운(희신)을 이름으로 가른다 — 라벨이 있던 때 희신을 '가장 필요한
+    // 가장 필요한 오행(용신)과 돕는 오행(희신)을 이름으로 가른다 — 라벨이 있던 때 희신을 '가장 필요한
     // 기운'이라 부른 답이 있었다.
     expect(stable).toContain(
       'balancing element (yongsin): Water(Climatic) | helper: Earth · burdening: Fire · rival: Wood'
@@ -146,7 +148,7 @@ describe('S25 / S26 / S27 — dated period lines on one timeline', () => {
       '세운 2026 丙午 (편관/정관 = 관살혼잡) 2026-02-04부터 · 다음 2027 丁未 (정관/정인) 2027-02-04부터\n'
     )
     expect(daily).toContain(
-      '\n  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 배우자 별\n'
+      '\n  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 배우자 십성\n'
     )
     expect(daily).toContain('사주 해는 입춘 2027-02-04에 바뀜 (설날 2027-02-07이 아님)')
     expect(daily).toContain(
@@ -202,17 +204,17 @@ describe('S32 / S34 — now and next: every relation of the current cycle, year 
 
   it('KO: 해,원진 / 반합(申 없음) / 삼합 / 공망', async () => {
     const a = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
-    expect(nowNext(a.daily, '지금과 다음 시기 (칸은 평생 흐름과 같음):')).toEqual([
-      '  대운 丁丑: 화(기신)/토(희신) · 丑午 해,원진 년 · 丑辰 파 일 · 丁癸 충 시 · 丑未 충 시 · 배우자 별',
-      '  세운 2026 丙午: 화(기신) x2 · 午午 형 년 · 丙辛 합 월 · 午未 육합 시 · 배우자 별',
-      '  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 배우자 별',
+    expect(nowNext(a.daily, '지금과 다음 시기 (칸은 평생 표와 같음):')).toEqual([
+      '  대운 丁丑: 화(기신)/토(희신) · 丑午 해,원진 년 · 丑辰 파 일 · 丁癸 충 시 · 丑未 충 시 · 배우자 십성',
+      '  세운 2026 丙午: 화(기신) x2 · 午午 형 년 · 丙辛 합 월 · 午未 육합 시 · 배우자 십성',
+      '  다음 세운 2027 丁未: 화(기신)/토(희신) · 未午 육합 년 · 丁癸 충 시 · 배우자 십성',
       '  월운 庚子: 금(한신)/수(용신) · 子午 충 년 · 子辰 반합 일 (申 없음) · 子未 해,원진 시',
     ])
     expect(a.daily).not.toMatch(/化미완|미완/)
     const c = await buildDestinyContext(C, DEC7, 'ko', undefined, SAJU_ONLY)
     expect(c.daily).toContain('  대운 丙辰: 화(용신)/토(구신) · 辰辰 형 년 · 공망 辰')
     expect(c.daily).toContain(
-      '  월운 庚子: 금(기신)/수(희신) · 庚乙 합 일 · 子未 해,원진 일 · 子辰申 삼합 년,월 (수) · 배우자 별, 도화'
+      '  월운 庚子: 금(기신)/수(희신) · 庚乙 합 일 · 子未 해,원진 일 · 子辰申 삼합 년,월 (수) · 배우자 십성, 도화'
     )
   })
 })
@@ -280,7 +282,7 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
   it('KO rows keep the 일진 14일 header anchor and the 공망 tail', async () => {
     const { daily } = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
     expect(daily).toContain(
-      '## 일진 14일 (일주(십신: 본인 일간 庚 기준): 오는 기운 · 원국 년/월/일/시 관계)'
+      '## 일진 14일 (일주(십신: 본인 일간 庚 기준): 들어오는 오행 · 원국 년/월/일/시 관계)'
     )
     expect(daily).toContain(
       '2026-12-12 토 庚申 (비견/비견): 금(한신) x2 · 申巳 육합,형,파 월 · 공망 申'
@@ -410,10 +412,10 @@ describe('D4 / D5 / D8 — next annual relations and ## MONTHS AHEAD', () => {
       '## 향후 월운'
     )
     expect(ko.split('\n')[0]).toBe(
-      '## 향후 월운 (절입일~끝날 월주 (십성, 일간 乙 기준): 나머지 칸은 평생 흐름과 같음)'
+      '## 향후 월운 (절입일~끝날 월주 (십성, 일간 乙 기준): 나머지 칸은 평생 표와 같음)'
     )
     expect(ko).toContain(
-      '2027-08-08~2027-09-07 戊申 (정재/정관): 토(구신)/금(기신) · 원국 관계 없음 · 배우자 별'
+      '2027-08-08~2027-09-07 戊申 (정재/정관): 토(구신)/금(기신) · 원국 관계 없음 · 배우자 십성'
     )
     expect(ko).toContain(
       '2027-07-07~2027-08-07 丁未 (식신/편재): 화(용신)/토(구신) · 위 다음 세운 丁未 원국 관계와 같음'

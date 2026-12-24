@@ -6,12 +6,15 @@
  * 없어져 지웠고, 같은 말이 다른 길로 다시 들어오면 이 테스트가 잡는다. 궁합 상담은
  * tests/app/api/compatibility/counselor/route.noLabels.real.node.test.ts 가 같은 일을 한다.
  *
+ * 같은 글로 말투도 본다: 자료의 머리와 줄 이름에 '기운, 흐름, 하늘' 같은 말이 없다(tests/helpers/poeticWords.ts).
+ *
  * 전역 setup 이 swisseph 를 모킹하므로 실제 천체력으로 돈다(점성 줄이 실제 모양이어야 훑는 뜻이 있다).
  *
  * @vitest-environment node
  */
 import { expect, it, vi } from 'vitest'
 import { ENGINE_LABELS, labelHit, type LabelLang } from '../../helpers/engineLabels'
+import { poeticHit } from '../../helpers/poeticWords'
 
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
@@ -84,6 +87,8 @@ describeRealEphemeris('no good/bad label reaches the model', () => {
           )
           expect(days.split('\n').length).toBeGreaterThan(sources.saju ? 33 : 8)
           expect(hit(days, lang)).toBeNull()
+          // 표의 머리와 줄 이름도 시처럼 말하지 않는다 — 모델은 읽은 말을 따라 한다.
+          expect(poeticHit([stable, daily, detail, days].join('\n'), lang)).toBeNull()
           // 라벨을 뺀 자리에 사실이 있다 — 그 모드의 시기 줄이 비지 않았다.
           if (sources.saju)
             expect(`${stable}\n${daily}`).toMatch(

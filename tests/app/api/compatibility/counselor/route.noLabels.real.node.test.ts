@@ -6,6 +6,7 @@
  * 예외는 하나 — 맨 위의 판정 블록. 고객이 궁합 페이지에서 보는 점수와 같은 총평이라 대화도 같은 말을
  * 해야 한다. 그 블록은 딱 하나이고, 시기 이야기는 들어 있지 않다. 왜 라벨을 뺐는지와 찾는 패턴은
  * tests/helpers/engineLabels.ts, 운명 상담사 쪽은 tests/lib/destiny/counselorNoLabels.test.ts.
+ * 같은 글로 말투도 본다: 어느 머리나 줄 이름도 '기운, 흐름, 하늘'처럼 말하지 않는다(tests/helpers/poeticWords.ts).
  *
  * 결제·멱등·스트림·캐시만 막고 엔진·포매터·프롬프트는 실제로 돈다(실제 천체력).
  *
@@ -18,6 +19,7 @@ import {
   labelHit,
   type LabelLang,
 } from '../../../../helpers/engineLabels'
+import { poeticHit } from '../../../../helpers/poeticWords'
 
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
@@ -205,6 +207,8 @@ describeRealEphemeris('compat counselor route — no good/bad label reaches the 
         const { reading, rest } = splitReading(cachedUserContext, t.reading)
         expect(hit(rest, lang)).toBeNull()
         expect(hit(userPrompt.replace(ASK[lang], ''), lang)).toBeNull()
+        // 판정 블록을 포함해 어느 머리나 줄 이름도 시처럼 말하지 않는다 — 모델은 읽은 말을 따라 한다.
+        expect(poeticHit(`${cachedUserContext}\n${userPrompt}`, lang)).toBeNull()
 
         // 판정 블록은 하나뿐이고, 페이지와 같은 점수를 싣고, 해나 달은 판정하지 않는다.
         expect(cachedUserContext.split(t.reading)).toHaveLength(2)
@@ -270,7 +274,7 @@ describeRealEphemeris('compat counselor route — no good/bad label reaches the 
     ).toBeNull()
     expect(
       hit(
-        '2027 丁未 | A 37세 (정관/정인): 화(기신)/토(희신) · 未午 육합 년 · 배우자 별, 일지 충 · 목성11→12→1 | B 39세 (편관/편인): 화(한신)/토(기신) · 공망 未 | 두 일지: 辰酉 육합에 卯酉 충',
+        '2027 丁未 | A 37세 (정관/정인): 화(기신)/토(희신) · 未午 육합 년 · 배우자 십성, 일지 충 · 목성11→12→1 | B 39세 (편관/편인): 화(한신)/토(기신) · 공망 未 | 두 일지: 辰酉 육합에 卯酉 충',
         'ko'
       )
     ).toBeNull()

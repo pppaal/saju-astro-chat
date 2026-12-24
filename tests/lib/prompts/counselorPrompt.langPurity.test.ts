@@ -51,7 +51,7 @@ describe('counselor system prompt language purity', () => {
 
   // 둘 다(both) 모드는 한쪽 시스템으로 쏠리지 않게 두 시스템을 함께 쓰라는 지시를 가져야 한다.
   // 예전엔 EN both 만 이 지시가 비어(balanceEn='') 있어 EN 에서 "둘 다 선택 → 점성만 나옴" 이 났다.
-  // 지금(풍부한 풀이판)은 할당("각 시스템 최소 하나씩") 대신 "두 체계, 한 이야기"로 모든 부분에서 엮는다 —
+  // 지금(풍부한 풀이판)은 할당("각 시스템 최소 하나씩") 대신 "두 체계, 한 이야기"로 모든 부분에서 함께 쓴다 —
   // ko/en 둘 다 보장.
   it.each(['ko', 'en'] as const)(
     '%s destiny prompt (both sources) carries a both-systems, one-story instruction',
@@ -59,8 +59,8 @@ describe('counselor system prompt language purity', () => {
       const both = buildDestinyCounselorPrompt(lang, { saju: true, astro: true })
       const oneStoryRe =
         lang === 'ko'
-          ? /사주 반, 점성 반으로 나누지 말고 모든 부분에서 엮어요.*둘이 같은 쪽을 가리키면 한 번, 분명히 말해요/
-          : /Weave both through every section, never a saju half and an astrology half.*When both point the same way on one part of life, say so once, plainly/
+          ? /사주 반, 점성 반으로 나누지 말고 모든 부분에서 함께 써요.*둘이 같은 말을 하면 한 번, 분명히 말해요/
+          : /Use both in every section, never a saju half and an astrology half.*When both say the same about one part of life, say so once, plainly/
       expect(oneStoryRe.test(both), `missing both-systems one-story rule in ${lang} prompt`).toBe(
         true
       )

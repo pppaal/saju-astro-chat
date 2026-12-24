@@ -89,8 +89,11 @@ export interface CounselorBirthInput {
  * 큰 새 값. 생애 마디에 네 번째 목성 회귀(만 47세), 점성만 KO 해마다 표의 하우스 앞에 목성·토성.
  * v27: 생애 마디는 날짜와 이름만(누구에게나 같던 한 줄 뜻을 뺐다), 해마다의 목성·토성 하우스는 지나는
  * 순서대로(역행이면 4→3), ## MONTHS AHEAD 의 달 줄은 첫날~끝날.
+ * v28: 이름표만 보통 말로 — '평생 표', '들어오는 오행', '행성'/'planets'(하늘/sky 였다), 용신은 '가장
+ * 필요한 오행', '배우자 십성'(배우자 별이었다), 'own element in the branches'(rooted 였다). 값·날짜·순서는
+ * v27 과 같다.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v27'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v28'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -307,7 +310,7 @@ function twelveHour(hm: string, en: boolean): string {
 /**
  * 시간 미상 + 일주가 출생일 안에서 바뀔 때의 쉬운 말 한 줄 — 4차 블라인드(chat10 r5): 답이 'day pillar'
  * 라는 낱말을 그대로 옮겼다. 금지어를 늘리는 대신 모델이 베낄 쉬운 문장을 데이터에 둔다: 바뀌는 시각
- * (12시간제), 사주가 그 출생을 다음 날(또는 전날)로 보는 것, 나를 나타내는 기운이 어떻게 바뀌는지
+ * (12시간제), 사주가 그 출생을 다음 날(또는 전날)로 보는 것, 나를 나타내는 오행이 어떻게 바뀌는지
  * (원소가 다르면 원소, 같으면 부드러운 쪽↔강한 쪽), 풀이 전체가 달라질 수 있음. 일주가 안정적이거나
  * 사주를 안 쓰면 ''.
  */
@@ -337,10 +340,10 @@ function plainDayTurnLine(m: CounselorMetaInput): string {
     from.element !== to.element
       ? en
         ? `the element that stands for you turns from ${fe.en} to ${te.en}`
-        : `나를 나타내는 기운이 ${fe.ko}에서 ${te.ko}${te.ko === '흙' ? '으로' : '로'} 바뀌고`
+        : `나를 나타내는 오행이 ${fe.ko}에서 ${te.ko}${te.ko === '흙' ? '으로' : '로'} 바뀌고`
       : en
         ? `the element that stands for you stays ${fe.en} but turns from its ${toStrong ? 'softer' : 'stronger'} kind to its ${toStrong ? 'stronger' : 'softer'} kind`
-        : `나를 나타내는 기운은 그대로 ${fe.ko}${['불', '흙', '물'].includes(fe.ko) ? '이' : ''}지만 ${toStrong ? '부드러운' : '강한'} 쪽에서 ${toStrong ? '강한' : '부드러운'} 쪽으로 바뀌고`
+        : `나를 나타내는 오행은 그대로 ${fe.ko}${['불', '흙', '물'].includes(fe.ko) ? '이' : ''}지만 ${toStrong ? '부드러운' : '강한'} 쪽에서 ${toStrong ? '강한' : '부드러운'} 쪽으로 바뀌고`
   return en
     ? `# In plain words: ${when}, saju counts the birth as ${day}, so ${change}, and the whole reading, timing included, could shift.`
     : `# 쉬운 말: ${when} 사주는 ${day} 태어난 것으로 봐서, ${change} 시기까지 풀이 전체가 달라질 수 있음.`
@@ -459,6 +462,7 @@ export async function ensureCounselorContext(
   // v23→v24: 시기 줄이 판정 대신 계산된 사실만 싣는다(위 COUNSELOR_CTX_FORMAT_VERSION 주석).
   // v24→v26(v25 는 계산 수정 브랜치의 값): 사실만 싣는 줄과 계산 수정이 함께 든 첫 포맷(위 주석).
   // v26→v27: 생애 마디의 뜻풀이 삭제, 하우스 지나는 순서, 달 줄의 끝날(위 주석).
+  // v27→v28: 이름표만 보통 말로(위 주석).
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:y${localNow.year}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 
