@@ -77,7 +77,9 @@ export default async function CalendarHowPage() {
           ))}
           <p>
             {/* 달력은 새로 연다 — 보던 사람의 출생 쿼리를 이 페이지가 모른다(기기에 남은 생일로 다시 열린다). */}
-            <a href="/calendar">{back[L]}</a>
+            <a href="/calendar" className={styles.back}>
+              {back[L]}
+            </a>
           </p>
         </Prose>
       </div>

@@ -436,6 +436,7 @@
 }
 
 .crossArr {
+  display: inline;
   width: 20px;
   height: 20px;
   margin: 0 1px -5px;
@@ -506,6 +507,7 @@
 }
 
 .stDates .arr svg {
+  display: inline;
   width: 0.8em;
   height: 0.8em;
   margin: 0 0.12em -0.1em;
@@ -828,7 +830,7 @@
 }
 
 .mini h3 small {
-  color: var(--site-ink-3);
+  color: var(--site-ink-2);
   font: 500 var(--site-text-legal) / 1.4 var(--site-sans);
 }
 
@@ -1680,6 +1682,10 @@ a.item {
   .card,
   .unknown {
     break-inside: avoid;
+  }
+
+  .root :where(h2, h2 + p) {
+    break-after: avoid;
   }
 
   .mc,

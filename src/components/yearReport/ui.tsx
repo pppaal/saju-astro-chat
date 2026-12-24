@@ -115,6 +115,7 @@ export function PenMark({ id, className }: { id: keyof typeof MARKS; className?:
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      data-print-keep={id === 'to' ? '' : undefined}
       focusable="false"
     >
       <path d={MARKS[id]} />
@@ -274,7 +275,8 @@ export function MiniMonth({
         {month.miniTitle}
         {month.miniYear ? <small>{month.miniYear}</small> : null}
       </h3>
-      <div className={styles.mg} aria-hidden={onOpen ? true : undefined}>
+      {/* data-print-keep: globals.css 는 종이에서 aria-hidden 을 모두 지운다 — 달력 날짜는 남아야 한다. */}
+      <div className={styles.mg} aria-hidden={onOpen ? true : undefined} data-print-keep="">
         {WEEK[lang].map((w, i) => (
           <span key={`w${i}`} className={styles.wd}>
             {w}

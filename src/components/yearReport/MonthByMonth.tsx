@@ -138,7 +138,7 @@ function MonthPanel({
         </p>
       ) : null}
       <div className={styles.bg}>
-        <div className={styles.wk} aria-hidden="true">
+        <div className={styles.wk} aria-hidden="true" data-print-keep="">
           {WEEK[lang].map((w, i) => (
             <span key={i}>{w}</span>
           ))}

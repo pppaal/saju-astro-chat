@@ -47,3 +47,8 @@
   place-items: center;
   min-height: 60svh;
 }
+
+.how .back {
+  display: inline-block;
+  padding-block: 11px;
+}
