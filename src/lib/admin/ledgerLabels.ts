@@ -23,6 +23,10 @@ export const TX_REASON_LABEL: Record<string, string> = {
   api_error: '서비스 오류 → 환급',
   counselor_stream_empty: '상담 응답 없음 → 환급',
   counselor_prestream_error: '상담 시작 전 오류 → 환급',
+  // 끝까지 오지 못한 상담 답변(TURN_REFUND_REASON — src/lib/credits/turnCharges.ts)
+  counselor_cut_off: '상담 답변 끊김 → 환급',
+  counselor_stopped: '상담 답변을 AI 가 중단 → 환급',
+  counselor_no_answer: '상담 답변 없음 → 환급',
   tarot_claude_error: '타로 AI 오류 → 환급',
   tarot_llm_unavailable: '타로 AI 사용 불가 → 환급',
   tarot_empty_reading: '타로 빈 응답 → 환급',

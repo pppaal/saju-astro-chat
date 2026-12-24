@@ -11,6 +11,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import path from 'path'
 import { TX_REASON_LABEL } from '@/lib/admin/ledgerLabels'
+import { TURN_REFUND_REASON } from '@/lib/credits/turnCharges'
 import {
   YEAR_REPORT_FAIL_REASONS,
   YEAR_REPORT_REFUND_RETRY_REASON,
@@ -79,6 +80,10 @@ describe('TX_REASON_LABEL', () => {
       .filter(([code]) => !TX_REASON_LABEL[code])
       .map(([code, where]) => `${code} (${where[0]})`)
     expect(missing).toEqual([])
+  })
+
+  it('has a label for every reason of a counselor answer that did not reach its end', () => {
+    expect(Object.values(TURN_REFUND_REASON).filter((code) => !TX_REASON_LABEL[code])).toEqual([])
   })
 
   it('has a label for every year-report fail reason (passed as a variable, not a literal)', () => {

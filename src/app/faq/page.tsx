@@ -222,8 +222,8 @@ const faqs: FaqItem[] = [
     icon: '↩️',
     q: 'What happens to my credit if a reading fails?',
     qKo: '리딩이 실패하면 크레딧은 어떻게 되나요?',
-    a: 'If a reading fails because of a system issue on our end — the AI provider is temporarily unavailable, the generation errors out, or the response comes back empty/invalid — the consumed credit is automatically restored to your balance. You do not need to contact support; just refresh and try again.',
-    aKo: '당사 시스템 측 문제로 리딩이 실패한 경우(AI 공급자 일시 비가용, 생성 오류, 빈/유효하지 않은 응답 반환 등) 차감된 크레딧이 자동으로 잔액에 복구됩니다. 별도 문의는 불필요하며, 새로고침 후 다시 시도하시면 됩니다.',
+    a: 'If a reading fails because of a system issue on our end — the AI provider is temporarily unavailable, the generation errors out, or the response comes back empty/invalid — the consumed credit is automatically restored to your balance. The same goes for a counselor answer that breaks off before its end. You do not need to contact support; just try again.',
+    aKo: '당사 시스템 측 문제로 리딩이 실패한 경우(AI 공급자 일시 비가용, 생성 오류, 빈/유효하지 않은 응답 반환 등) 차감된 크레딧이 자동으로 잔액에 복구됩니다. 상담사의 답변이 끝까지 오지 못하고 끊긴 경우도 같습니다. 별도 문의는 불필요하며, 다시 시도하시면 됩니다.',
   },
   {
     category: 'payment',
