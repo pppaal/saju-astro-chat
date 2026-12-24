@@ -103,7 +103,7 @@ describeRealEphemeris('/2027 with the new report', () => {
     const { free: versions, birth, place, viewerTz } = await free(DENVER)
     expect(Object.keys(versions).sort()).toEqual(['single', 'with'])
     expect(versions.single?.headline).toBe('Look for this face in August.')
-    expect(versions.with?.headline).toBe('Plan your night out for September.')
+    expect(versions.with?.headline).toBe('Keep one evening in September for the two of you.')
     expect(JSON.stringify(versions)).not.toMatch(A_DAY)
     expect(birth.birthDate).toBe('1994-08-19')
     expect([place, viewerTz]).toEqual(['Denver', 'America/Denver'])
@@ -125,7 +125,7 @@ describeRealEphemeris('/2027 with the new report', () => {
   it('works out the same birthday once a day, under a name without a birthday', async () => {
     const first = await free(DENVER)
     const kept = [...store.map.keys()].filter((key) => key.startsWith('year-'))
-    expect(kept).toEqual([expect.stringMatching(/^year-free:v1:[0-9a-f]{40}$/)])
+    expect(kept).toEqual([expect.stringMatching(/^year-free:v2:[0-9a-f]{40}$/)])
     const stored = JSON.parse(store.map.get(kept[0])!)
     stored.single.headline = 'From the store'
     store.map.set(kept[0], JSON.stringify(stored))

@@ -9,30 +9,31 @@
       "en": "Look for this face in August.",
       "ko": "8월, 이 얼굴을 찾아보세요."
     },
-    "sentence": {
-      "en": "Quiet, with a strong brow and chin. Most likely at a work event.",
-      "ko": "조용하고, 눈썹뼈와 턱이 또렷해요. 일로 간 행사에서 만나기 쉬워요."
-    },
     "why": {
       "plain": {
-        "en": "You were born on an Ox day. Saju, the Korean way to read a birthday, reads your partner from that animal: a quiet partner. 2027 is a Goat year, and the two clash. That reads as a sudden start.",
-        "ko": "소의 날에 태어났어요. 사주에서는 그 동물이 내 짝의 모습인데, 조용한 짝이에요. 2027년은 양의 해라 소와 부딪혀요. 그래서 갑자기 시작되는 해로 읽어요."
+        "en": "The first days of August still belong to a Goat month. You were born on an Ox day. In saju, the Korean way to read a birthday, the Goat stands across from the Ox, and that is read as a sudden meeting. Venus, the planet for liking somebody, is in the part of your chart for friends then.",
+        "ko": "8월 초는 아직 양의 달이에요. 나는 소의 날에 태어났어요. 사주에서 양은 소의 맞은편이라, 갑작스러운 만남으로 읽어요. 그때 호감을 뜻하는 금성도 차트의 친구 자리에 있어요."
       },
       "exact": {
-        "en": "Partner seat Ox (lower letter of the birth day) and Goat, the lower letter of 2027: clash.",
-        "ko": "짝 자리인 일지 축(丑)과 2027년의 지지 미(未): 충."
+        "en": "Month pillar Yin Fire Goat: clash with the partner seat.",
+        "ko": "월주 정미(丁未): 짝 자리와 충."
       }
     },
     "art": {
       "kind": "face",
       "sign": "aries",
-      "prop": "h10",
+      "older": false,
+      "prop": "nametag",
       "alt": {
         "en": "A portrait with a strong brow and chin, wearing a name tag.",
         "ko": "눈썹뼈와 턱이 또렷하고 이름표를 단 사람의 초상."
       }
     },
     "artNote": null,
+    "sentence": {
+      "en": "Quiet, with a strong brow and chin. Most likely at a work event.",
+      "ko": "조용하고, 눈썹뼈와 턱이 또렷해요. 일로 간 행사에서 만나기 쉬워요."
+    },
     "promise": {
       "en": "A reading, not a promise.",
       "ko": "약속이 아니라 풀이예요."
@@ -41,7 +42,8 @@
       "art": {
         "kind": "face",
         "sign": "aries",
-        "prop": "h10",
+        "older": false,
+        "prop": "nametag",
         "alt": {
           "en": "A portrait with a strong brow and chin, wearing a name tag.",
           "ko": "눈썹뼈와 턱이 또렷하고 이름표를 단 사람의 초상."
@@ -56,12 +58,85 @@
         "ko": "이렇게 생긴 사람, 우리 주변에 있어?"
       }
     },
-    "habit": {
-      "en": "You remember how everyone takes their coffee.",
-      "ko": "다들 커피를 어떻게 마시는지 기억해요."
+    "year": {
+      "headline": {
+        "en": "2027 is a year of friends, and of splitting the bill.",
+        "ko": "2027년은 사람이 모이고, 계산은 나눠 내는 해예요."
+      },
+      "lines": [
+        {
+          "name": {
+            "en": "Love",
+            "ko": "사랑"
+          },
+          "text": {
+            "en": "It can start all of a sudden. Good for meeting someone: August, September and December.",
+            "ko": "갑자기 시작될 수 있어요. 사람을 만나기 좋은 때는 8월, 9월, 12월이에요."
+          }
+        },
+        {
+          "name": {
+            "en": "Work",
+            "ko": "일"
+          },
+          "text": {
+            "en": "A year to change something. Ask for something in March and July, not in February and June.",
+            "ko": "뭔가 바꿔 볼 해예요. 부탁은 3월, 7월에 하고, 2월, 6월은 피하세요."
+          }
+        },
+        {
+          "name": {
+            "en": "Money",
+            "ko": "돈"
+          },
+          "text": {
+            "en": "Good in October and November. Lend nothing in June.",
+            "ko": "10월, 11월이 좋아요. 6월에는 빌려주지 마세요."
+          }
+        }
+      ],
+      "why": {
+        "plain": {
+          "en": "Your birthday is a fire day, and 2027 is a fire year. The two are alike: in saju that makes it a year of people on your level. Love is read from the animal of your birthday, the Ox. 2027 is a Goat year, and the two clash.",
+          "ko": "내 생일은 불의 날, 2027년은 불의 해예요. 둘이 같으니까 사주는 나와 비슷한 위치의 사람을 한 해의 주제로 봐요. 사랑은 태어난 날의 동물인 소로 봐요. 2027년은 양의 해라 소와 부딪혀요."
+        },
+        "exact": {
+          "en": "Upper letter of 2027: Yin Fire, for the day letter Yin Fire that is Friend. Lower letters Ox and Goat: clash.",
+          "ko": "2027년 천간 정화(丁), 일간 정화(丁) 기준으로 비견. 일지 축(丑)과 지지 미(未): 충."
+        }
+      }
+    },
+    "sample": {
+      "month": 5,
+      "name": {
+        "en": "May",
+        "ko": "5월"
+      },
+      "order": {
+        "en": "Spend an afternoon with your oddest friend.",
+        "ko": "제일 엉뚱한 친구와 오후를 보내세요."
+      },
+      "say": {
+        "en": "“Show me the thing you’re into.”",
+        "ko": "“요즘 빠진 거 보여 줘.”"
+      },
+      "detail": {
+        "en": "Don’t give advice. Just watch.",
+        "ko": "조언하지 말고 보기만 하세요."
+      },
+      "why": {
+        "plain": {
+          "en": "Your birthday is a fire day, May a wood month. Wood feeds fire: for you that stands for experts and unusual ideas.",
+          "ko": "내 생일은 불의 날, 5월은 나무의 달이에요. 나무는 불을 살리니까 나에게는 전문가와 색다른 생각을 뜻해요."
+        },
+        "exact": {
+          "en": "May, month pillar Yin Wood Snake: upper letter Indirect Resource, lower letter Rob Wealth.",
+          "ko": "5월 월주 을사(乙巳): 천간 편인, 지지 겁재."
+        }
+      }
     },
     "days": 3,
-    "parts": ["person", "work", "you", "hard", "before"]
+    "parts": ["person", "work", "money", "you", "hard", "before"]
   },
   "with": {
     "version": "with",
@@ -70,21 +145,17 @@
       "ko": "둘의 2027년"
     },
     "headline": {
-      "en": "Plan your night out for September.",
-      "ko": "9월에 둘이 저녁을 잡으세요."
-    },
-    "sentence": {
-      "en": "July is the touchy time. Talk in the daytime, and never when one of you is hungry.",
-      "ko": "7월은 부딪히기 쉬운 때예요. 얘기는 낮에, 둘 다 배부를 때 하세요."
+      "en": "Keep one evening in September for the two of you.",
+      "ko": "9월의 하루 저녁은 둘만을 위해 비워 두세요."
     },
     "why": {
       "plain": {
-        "en": "July is mostly a Goat month. It clashes with the partner spot in your chart. Old books read that as movement, not as an ending.",
-        "ko": "7월은 거의 양의 달이라 차트의 짝 자리와 부딪혀요. 옛 책은 이걸 끝이 아니라 변화로 읽어요."
+        "en": "Most of September is a Rooster month. You were born on an Ox day, and in saju, the Korean way to read a birthday, the Rooster and the Ox are friends. Easy weeks for two. Venus, the planet for liking and being liked, also comes to your rising sign then.",
+        "ko": "9월은 거의 닭의 달이에요. 나는 소의 날에 태어났고, 사주에서 닭과 소는 사이가 좋아요. 둘이 편한 때예요. 그때 호감을 뜻하는 금성도 내 상승 별자리에 와요."
       },
       "exact": {
-        "en": "Partner seat Ox and month letter Goat: clash.",
-        "ko": "짝 자리인 일지 축(丑)과 월지 미(未): 충."
+        "en": "Month pillar Yin Earth Rooster: half trio with the partner seat.",
+        "ko": "월주 기유(己酉): 짝 자리와 반합."
       }
     },
     "art": {
@@ -95,16 +166,93 @@
       }
     },
     "artNote": null,
+    "sentence": {
+      "en": "July is the touchy time. Talk in the daytime, and never when one of you is hungry.",
+      "ko": "7월은 부딪히기 쉬운 때예요. 얘기는 낮에, 둘 다 배부를 때 하세요."
+    },
     "promise": {
       "en": "A reading, not a promise.",
       "ko": "약속이 아니라 풀이예요."
     },
     "share": null,
-    "habit": {
-      "en": "You remember how everyone takes their coffee.",
-      "ko": "다들 커피를 어떻게 마시는지 기억해요."
+    "year": {
+      "headline": {
+        "en": "2027 is a year of friends, and of splitting the bill.",
+        "ko": "2027년은 사람이 모이고, 계산은 나눠 내는 해예요."
+      },
+      "lines": [
+        {
+          "name": {
+            "en": "Love",
+            "ko": "사랑"
+          },
+          "text": {
+            "en": "Plans for two change fast. Good for the two of you: February, September and December.",
+            "ko": "둘의 계획이 빨리 바뀌어요. 둘에게 좋은 때는 2월, 9월, 12월이에요."
+          }
+        },
+        {
+          "name": {
+            "en": "Work",
+            "ko": "일"
+          },
+          "text": {
+            "en": "A year to change something. Ask for something in March and July, not in February and June.",
+            "ko": "뭔가 바꿔 볼 해예요. 부탁은 3월, 7월에 하고, 2월, 6월은 피하세요."
+          }
+        },
+        {
+          "name": {
+            "en": "Money",
+            "ko": "돈"
+          },
+          "text": {
+            "en": "Good in October and November. Lend nothing in June.",
+            "ko": "10월, 11월이 좋아요. 6월에는 빌려주지 마세요."
+          }
+        }
+      ],
+      "why": {
+        "plain": {
+          "en": "Your birthday is a fire day, and 2027 is a fire year. The two are alike: in saju that makes it a year of people on your level. Love is read from the animal of your birthday, the Ox. 2027 is a Goat year, and the two clash.",
+          "ko": "내 생일은 불의 날, 2027년은 불의 해예요. 둘이 같으니까 사주는 나와 비슷한 위치의 사람을 한 해의 주제로 봐요. 사랑은 태어난 날의 동물인 소로 봐요. 2027년은 양의 해라 소와 부딪혀요."
+        },
+        "exact": {
+          "en": "Upper letter of 2027: Yin Fire, for the day letter Yin Fire that is Friend. Lower letters Ox and Goat: clash.",
+          "ko": "2027년 천간 정화(丁), 일간 정화(丁) 기준으로 비견. 일지 축(丑)과 지지 미(未): 충."
+        }
+      }
     },
-    "days": 2,
-    "parts": ["together", "work", "you", "hard", "before"]
+    "sample": {
+      "month": 5,
+      "name": {
+        "en": "May",
+        "ko": "5월"
+      },
+      "order": {
+        "en": "Spend an afternoon with your oddest friend.",
+        "ko": "제일 엉뚱한 친구와 오후를 보내세요."
+      },
+      "say": {
+        "en": "“Show me the thing you’re into.”",
+        "ko": "“요즘 빠진 거 보여 줘.”"
+      },
+      "detail": {
+        "en": "Don’t give advice. Just watch.",
+        "ko": "조언하지 말고 보기만 하세요."
+      },
+      "why": {
+        "plain": {
+          "en": "Your birthday is a fire day, May a wood month. Wood feeds fire: for you that stands for experts and unusual ideas.",
+          "ko": "내 생일은 불의 날, 5월은 나무의 달이에요. 나무는 불을 살리니까 나에게는 전문가와 색다른 생각을 뜻해요."
+        },
+        "exact": {
+          "en": "May, month pillar Yin Wood Snake: upper letter Indirect Resource, lower letter Rob Wealth.",
+          "ko": "5월 월주 을사(乙巳): 천간 편인, 지지 겁재."
+        }
+      }
+    },
+    "days": 3,
+    "parts": ["together", "work", "money", "you", "hard", "before"]
   }
 }

@@ -163,15 +163,28 @@ describe('the free page', () => {
     for (const day of days) expect(text).not.toContain(day)
   })
 
-  it('shows one real line of the report before the price', () => {
+  it('says what kind of year it is, and explains the month in the headline', () => {
+    const { container } = render(page())
+    const { single } = adultFree
+    expect(screen.getByRole('heading', { name: single.year.headline.en })).toBeInTheDocument()
+    for (const { name, text } of single.year.lines) {
+      expect(screen.getByText(name.en)).toBeInTheDocument()
+      expect(screen.getByText(text.en)).toBeInTheDocument()
+    }
+    expect(single.why.plain.en).toMatch(/August/)
+    expect((container.textContent ?? '').replaceAll('\u00a0', ' ')).toContain(single.why.plain.en)
+  })
+
+  it('shows one month of the report before the price, open and word for word', () => {
     render(page())
-    const line = screen.getByText(adultFree.single.habit.en, { exact: false })
-    expect(document.getElementById('full')).toContainElement(line)
-    expect(line.compareDocumentPosition(pay())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
-    const you = (adultReport as unknown as YearlyReport).versions.single!.parts.find(
-      ({ id }) => id === 'you'
+    const { sample } = adultFree.single
+    const row = screen.getByText(sample!.order.en).closest('details')!
+    expect(row).toHaveAttribute('open')
+    expect(row.compareDocumentPosition(pay())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const bought = (adultReport as unknown as YearlyReport).versions.single!.months.rows
+    expect(bought).toContainEqual(
+      expect.objectContaining({ order: sample!.order, say: sample!.say })
     )
-    expect(you?.headline).toEqual(adultFree.single.habit)
   })
 
   it('asks a friend about a face only when there is one', () => {
@@ -184,9 +197,10 @@ describe('the free page', () => {
 describe('the question before the purchase', () => {
   it('needs no answer: the button works, and the version stays open', async () => {
     render(page())
-    expect(screen.getAllByRole('radio').some((radio) => (radio as HTMLInputElement).checked)).toBe(
-      false
-    )
+    // It stands before the headline, because the headline changes with it.
+    const [first] = screen.getAllByRole('radio')
+    expect(first.compareDocumentPosition(headline())).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByRole('radio', { name: 'Single' })).toBeChecked()
     fireEvent.click(pay())
     await waitFor(() => expect(h.apiFetch).toHaveBeenCalledTimes(1))
     expect(h.apiFetch.mock.calls[0][0]).toBe('/api/year-report')
@@ -194,30 +208,25 @@ describe('the question before the purchase', () => {
   })
 
   it.each([
-    ['Single', 'single'],
-    ['With someone', 'with'],
-    ['Rather not say', 'unsaid'],
-  ])('"%s" goes along with the purchase', async (name, answer) => {
+    [['With someone'], 'with'],
+    [['With someone', 'Single'], 'single'],
+  ])('%j goes along with the purchase', async (names, answer) => {
     render(page())
-    answerWith(name)
+    names.forEach(answerWith)
     fireEvent.click(pay())
     await waitFor(() => expect(h.apiFetch).toHaveBeenCalledTimes(1))
     expect(sent().answer).toBe(answer)
   })
 
-  it('"With someone" shows the other version at once, and says how that report opens', () => {
+  it('"With someone" shows the other version at once', () => {
     render(page())
     answerWith('With someone')
-    expect(headline()).toHaveTextContent('Plan your night out for September.')
-    expect(
-      screen.getByText('Your report opens with this: Plan your night out for September.')
-    ).toBeInTheDocument()
+    expect(headline()).toHaveTextContent('Keep one evening in September for the two of you.')
     expect(within(document.getElementById('full')!).getByText(/the two of you/)).toBeInTheDocument()
     // The question of a friend belongs to the person to meet.
     expect(screen.queryByRole('button', { name: /Ask a friend/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Single? See who to meet' }))
+    answerWith('Single')
     expect(headline()).toHaveTextContent('Look for this face in August.')
-    expect(screen.getByRole('radio', { name: 'Single' })).toBeChecked()
   })
 
   it('is still answered after the sign-in, and only for this birthday', () => {
@@ -276,14 +285,15 @@ describe('a missing birth time or city', () => {
 })
 
 describe('a birthday that already has its report', () => {
-  it('leads to it, and has no price and no question', () => {
+  it('leads to it, and has no price and no example', () => {
     render(page({ owned: { reportId: 'ckreport0001', hasAny: true } }))
     expect(screen.getByRole('link', { name: 'Open your 2027 report' })).toHaveAttribute(
       'href',
       '/year-report/ckreport0001'
     )
     expect(screen.queryByRole('button', { name: /^Unlock/ })).toBeNull()
-    expect(screen.queryByRole('radio')).toBeNull()
+    // The example month sells the report; whoever has it already reads all twelve there.
+    expect(screen.queryByText('One of your twelve months.')).toBeNull()
   })
 
   it('names the reports of other birthdays quietly', () => {
@@ -310,7 +320,7 @@ describe('the list of what is inside', () => {
   it('names only the parts that are there', () => {
     expect(free({})).toContain('Also: the person and one habit of yours')
     expect(free({ version: 'young', parts: ['work', 'you', 'hard'] })).toContain(
-      'Also: school, one habit of yours and the hard weeks'
+      'Also: school, one habit of yours and the heavy weeks'
     )
   })
 })

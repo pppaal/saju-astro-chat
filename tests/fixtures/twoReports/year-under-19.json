@@ -40,10 +40,6 @@
           }
         },
         "artNote": null,
-        "also": {
-          "en": "Also a good time to ask: December 20 to 31.",
-          "ko": "12월 20일~31일도 부탁하기 좋은 때예요."
-        },
         "date": null,
         "button": null,
         "promise": {
@@ -54,6 +50,54 @@
       },
       "share": null,
       "scene": null,
+      "year": {
+        "headline": {
+          "en": "In 2027 you do more with others than alone.",
+          "ko": "2027년은 혼자보다 같이 하는 일이 많은 해예요."
+        },
+        "lines": [
+          {
+            "name": {
+              "en": "School",
+              "ko": "학교"
+            },
+            "text": {
+              "en": "Keep what works.",
+              "ko": "잘되는 걸 계속하세요."
+            }
+          },
+          {
+            "name": {
+              "en": "Ask",
+              "ko": "부탁"
+            },
+            "text": {
+              "en": "Ask for something in March and December, not in October.",
+              "ko": "부탁은 3월, 12월에 하고, 10월은 피하세요."
+            }
+          },
+          {
+            "name": {
+              "en": "Easy",
+              "ko": "쉬어 갈 때"
+            },
+            "text": {
+              "en": "Keep the days around May 22 light.",
+              "ko": "5월 22일 무렵은 가볍게 두세요."
+            }
+          }
+        ],
+        "why": {
+          "plain": {
+            "en": "Your birthday is a fire day, and 2027 is a fire year. The two are alike: in saju that makes it a year of people on your level.",
+            "ko": "내 생일은 불의 날, 2027년은 불의 해예요. 둘이 같으니까 사주는 나와 비슷한 위치의 사람을 한 해의 주제로 봐요."
+          },
+          "exact": {
+            "en": "Upper letter of 2027: Yin Fire, for the day letter Yin Fire that is Friend.",
+            "ko": "2027년 천간 정화(丁), 일간 정화(丁) 기준으로 비견."
+          }
+        }
+      },
       "months": {
         "title": {
           "en": "One thing a month.",
@@ -91,8 +135,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you January means new contacts and quick chances. Its animal adds making and showing.",
-                "ko": "1월의 글자는 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 아래 글자는 만들고 보여 주는 일이에요."
+                "en": "Fire melts metal. That is January, a metal month, beside your birthday, a fire day. In saju it means new contacts and quick chances.",
+                "ko": "불은 쇠를 녹이니까 쇠의 달인 1월은 불의 날에 태어난 나에게 새로 아는 사람과 금방 지나가는 기회를 뜻해요."
               },
               "exact": {
                 "en": "January, month pillar Yin Metal Ox: upper letter Indirect Wealth, lower letter Eating God.",
@@ -127,8 +171,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "February is your month for rules and people in charge. It also brings in learning, papers and rest.",
-                "ko": "2월은 규칙과 윗사람을 만나는 달이에요. 배움과 서류, 휴식도 같이 걸려 있어요."
+                "en": "February is a water month, and you were born on a fire day. Water puts out fire, so old books read it as rules and people in charge.",
+                "ko": "2월은 물의 달이고, 나는 불의 날에 태어났어요. 물은 불을 끄니까 옛 책은 규칙과 윗사람으로 읽어요."
               },
               "exact": {
                 "en": "February, month pillar Yang Water Tiger: upper letter Direct Officer, lower letter Direct Resource.",
@@ -169,8 +213,8 @@
             },
             "why": {
               "plain": {
-                "en": "For someone born on a Yin Fire day, March stands for pressure and hard deadlines. Venus, the planet for being liked, is in the part for school days from March 5 to 25.",
-                "ko": "정화일에 태어난 사람에게 3월은 압박과 빡빡한 마감을 뜻해요. 3월 5일~25일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
+                "en": "Your birthday is a fire day, March a water month. Water puts out fire: for you that stands for pressure and hard deadlines. Venus, the planet for being liked, is in the part for school days from March 5 to 25.",
+                "ko": "내 생일은 불의 날, 3월은 물의 달이에요. 물은 불을 끄니까 나에게는 압박과 빡빡한 마감을 뜻해요. 3월 5일~25일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
               },
               "exact": {
                 "en": "March, month pillar Yin Water Rabbit: upper letter Seven Killings, lower letter Indirect Resource.",
@@ -205,8 +249,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "In your saju April is about people who help and teach you. This time it touches making and showing.",
-                "ko": "내 사주에서 4월은 도와주고 가르쳐 주는 사람의 달이에요. 이번에는 만들고 보여 주는 일과 이어져요."
+                "en": "Wood feeds fire. That is April, a wood month, beside your birthday, a fire day. In saju it means people who help and teach you.",
+                "ko": "나무는 불을 살리니까 나무의 달인 4월은 불의 날에 태어난 나에게 도와주고 가르쳐 주는 사람을 뜻해요."
               },
               "exact": {
                 "en": "April, month pillar Yang Wood Dragon: upper letter Direct Resource, lower letter Hurting Officer.",
@@ -222,8 +266,8 @@
             },
             "rule": "less",
             "span": {
-              "from": "2027-05-01",
-              "to": "2027-05-31"
+              "from": "2027-05-19",
+              "to": "2027-05-25"
             },
             "date": null,
             "order": {
@@ -283,8 +327,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you June means friends who also compete with you. Its animal adds friends and sharing.",
-                "ko": "6월의 글자는 친구이면서 경쟁하는 사람을 뜻해요. 아래 글자는 친구와 나누는 일이에요."
+                "en": "June is a fire month, and you were born on a fire day. The two are alike, so old books read it as friends who also compete with you.",
+                "ko": "6월은 불의 달이고, 나는 불의 날에 태어났어요. 둘이 같으니까 옛 책은 친구이면서 경쟁하는 사람으로 읽어요."
               },
               "exact": {
                 "en": "June, month pillar Yang Fire Horse: upper letter Rob Wealth, lower letter Friend.",
@@ -319,8 +363,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "July is your month for people on your level. It also brings in making and showing.",
-                "ko": "7월은 나와 비슷한 위치의 사람을 만나는 달이에요. 만들고 보여 주는 일도 같이 걸려 있어요."
+                "en": "Your birthday is a fire day, July a fire month. The two are alike: for you that stands for people on your level.",
+                "ko": "내 생일은 불의 날, 7월은 불의 달이에요. 둘이 같으니까 나에게는 나와 비슷한 위치의 사람을 뜻해요."
               },
               "exact": {
                 "en": "July, month pillar Yin Fire Goat: upper letter Friend, lower letter Eating God.",
@@ -355,8 +399,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For someone born on a Yin Fire day, August stands for saying what you think. The topic is money and practical things.",
-                "ko": "정화일에 태어난 사람에게 8월은 생각을 말로 꺼내는 일을 뜻해요. 주제는 돈과 생활이에요."
+                "en": "Fire leaves earth behind. That is August, an earth month, beside your birthday, a fire day. In saju it means saying what you think.",
+                "ko": "불이 타면 흙이 남으니까 흙의 달인 8월은 불의 날에 태어난 나에게 생각을 말로 꺼내는 일을 뜻해요."
               },
               "exact": {
                 "en": "August, month pillar Yang Earth Monkey: upper letter Hurting Officer, lower letter Direct Wealth.",
@@ -391,8 +435,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "In your saju September is about making things without hurry. This time it touches money and practical things.",
-                "ko": "내 사주에서 9월은 서두르지 않고 뭔가를 만드는 일의 달이에요. 이번에는 돈과 생활과 이어져요."
+                "en": "September is an earth month, and you were born on a fire day. Fire leaves earth behind, so old books read it as making things without hurry.",
+                "ko": "9월은 흙의 달이고, 나는 불의 날에 태어났어요. 불이 타면 흙이 남으니까 옛 책은 서두르지 않고 뭔가를 만드는 일로 읽어요."
               },
               "exact": {
                 "en": "September, month pillar Yin Earth Rooster: upper letter Eating God, lower letter Indirect Wealth.",
@@ -469,8 +513,8 @@
             "tag": null,
             "why": {
               "plain": {
-                "en": "For you November means new contacts and quick chances. Its animal adds work and rules.",
-                "ko": "11월의 글자는 새로 아는 사람과 금방 지나가는 기회를 뜻해요. 아래 글자는 일과 규칙이에요."
+                "en": "Your birthday is a fire day, November a metal month. Fire melts metal: for you that stands for new contacts and quick chances.",
+                "ko": "내 생일은 불의 날, 11월은 쇠의 달이에요. 불은 쇠를 녹이니까 나에게는 새로 아는 사람과 금방 지나가는 기회를 뜻해요."
               },
               "exact": {
                 "en": "November, month pillar Yin Metal Pig: upper letter Indirect Wealth, lower letter Direct Officer.",
@@ -511,8 +555,8 @@
             },
             "why": {
               "plain": {
-                "en": "December is your month for rules and people in charge. Venus, the planet for being liked, is in the part for school days from December 20 to 31.",
-                "ko": "12월은 규칙과 윗사람을 만나는 달이에요. 12월 20일~31일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
+                "en": "Water puts out fire. That is December, a water month, beside your birthday, a fire day. In saju it means rules and people in charge. Venus, the planet for being liked, is in the part for school days from December 20 to 31.",
+                "ko": "물은 불을 끄니까 물의 달인 12월은 불의 날에 태어난 나에게 규칙과 윗사람을 뜻해요. 12월 20일~31일에 호감을 뜻하는 금성이 학교생활의 자리에 있어요."
               },
               "exact": {
                 "en": "December, month pillar Yang Water Rat: upper letter Direct Officer, lower letter Seven Killings.",
@@ -581,12 +625,12 @@
         ],
         "marks": [
           {
-            "from": "2027-04-26",
-            "to": "2027-06-23",
+            "from": "2027-05-19",
+            "to": "2027-05-25",
             "tone": "hard",
             "title": {
-              "en": "The hard stretch",
-              "ko": "힘든 때"
+              "en": "Heavy week: plan little",
+              "ko": "힘든 주: 일정을 줄이기"
             }
           }
         ]
@@ -615,7 +659,6 @@
           ],
           "facts": [],
           "say": null,
-          "question": null,
           "why": {
             "plain": {
               "en": "We look for four signs of a change. None of them is there this year.",
@@ -667,7 +710,6 @@
             }
           ],
           "say": null,
-          "question": null,
           "why": {
             "plain": {
               "en": "You were born on a Yin Fire day, with the Pig under it. Old books compare Yin Fire to a candle, which lights what is close. For you the Pig stands for rules and people in charge. What people notice first comes from your rising sign, Virgo. What you do when you are upset comes from your Moon sign, Sagittarius.",
@@ -682,14 +724,20 @@
         {
           "id": "hard",
           "label": {
-            "en": "The hard stretch",
-            "ko": "힘든 때"
+            "en": "The heavy week",
+            "ko": "힘든 주"
           },
           "headline": {
-            "en": "A lot to do at once, April 26 to June 23.",
-            "ko": "4월 26일~6월 23일, 할 일이 한꺼번에 몰려요."
+            "en": "Everything at once around May 22.",
+            "ko": "5월 22일 무렵, 할 일이 한꺼번에 몰려요."
           },
-          "art": null,
+          "art": {
+            "kind": "clock",
+            "alt": {
+              "en": "An alarm clock next to a pile of paper.",
+              "ko": "쌓인 서류 옆의 알람 시계."
+            }
+          },
           "lines": [
             {
               "en": "You are busy all day, and the big thing is still not done.",
@@ -698,6 +746,10 @@
             {
               "en": "Quit one club before the season starts, not in the middle.",
               "ko": "동아리 하나는 중간 말고 시작 전에 그만두세요."
+            },
+            {
+              "en": "Keep that one week light. The rest of the year is normal life.",
+              "ko": "그 한 주만 가볍게 두세요. 나머지는 평소와 같아요."
             }
           ],
           "facts": [],
@@ -705,11 +757,10 @@
             "en": "“I did it the last three times. Can you take this one?”",
             "ko": "“지난 세 번은 제가 했어요. 이번엔 맡아 줄래요?”"
           },
-          "question": null,
           "why": {
             "plain": {
-              "en": "Saturn is the slow planet that presses hardest on your chart this year, and it touches the Sun of your birth chart.",
-              "ko": "올해 내 차트를 제일 세게 누르는 느린 행성은 토성이에요. 태어날 때의 태양을 건드려요."
+              "en": "Saturn moves so slowly that it stays near the Sun of your birth chart for months. Only then is it exact, so only that week is marked.",
+              "ko": "토성은 느려서 태어날 때의 태양 근처에 몇 달을 머물러요. 정확히 맞는 건 이때뿐이라 그 주만 표시했어요."
             },
             "exact": {
               "en": "Exact dates: Saturn conjunction natal Sun, May 22.",
@@ -770,8 +821,8 @@
           }
         ],
         "last": {
-          "en": "A reading, not a promise. It is not medical, legal or financial advice.",
-          "ko": "약속이 아니라 풀이예요. 의료, 법률, 돈 문제의 조언도 아니에요."
+          "en": "This is not medical, legal or financial advice.",
+          "ko": "의료, 법률, 돈 문제의 조언은 아니에요."
         }
       }
     }

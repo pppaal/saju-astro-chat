@@ -9,10 +9,6 @@
       "en": "Speak up at school in March.",
       "ko": "3월, 학교에서 먼저 말해 보세요."
     },
-    "sentence": {
-      "en": "Ask for the help, the spot or the project you want. You are more likely to get a yes in those days.",
-      "ko": "도움이든 자리든 과제든, 원하는 걸 말해 보세요. 그 무렵엔 좋다는 답이 나오기 쉬워요."
-    },
     "why": {
       "plain": {
         "en": "Astrology reads Venus as the planet for being liked. In March it is in the part of your chart for school and plans.",
@@ -31,14 +27,91 @@
       }
     },
     "artNote": null,
+    "sentence": {
+      "en": "Ask for the help, the spot or the project you want. You are more likely to get a yes in those days.",
+      "ko": "도움이든 자리든 과제든, 원하는 걸 말해 보세요. 그 무렵엔 좋다는 답이 나오기 쉬워요."
+    },
     "promise": {
       "en": "A reading, not a promise.",
       "ko": "약속이 아니라 풀이예요."
     },
     "share": null,
-    "habit": {
-      "en": "You write better than you talk.",
-      "ko": "말보다 글이 나아요."
+    "year": {
+      "headline": {
+        "en": "In 2027 you do more with others than alone.",
+        "ko": "2027년은 혼자보다 같이 하는 일이 많은 해예요."
+      },
+      "lines": [
+        {
+          "name": {
+            "en": "School",
+            "ko": "학교"
+          },
+          "text": {
+            "en": "Keep what works.",
+            "ko": "잘되는 걸 계속하세요."
+          }
+        },
+        {
+          "name": {
+            "en": "Ask",
+            "ko": "부탁"
+          },
+          "text": {
+            "en": "Ask for something in March and December, not in October.",
+            "ko": "부탁은 3월, 12월에 하고, 10월은 피하세요."
+          }
+        },
+        {
+          "name": {
+            "en": "Easy",
+            "ko": "쉬어 갈 때"
+          },
+          "text": {
+            "en": "Keep the days around May light.",
+            "ko": "5월 무렵은 가볍게 두세요."
+          }
+        }
+      ],
+      "why": {
+        "plain": {
+          "en": "Your birthday is a fire day, and 2027 is a fire year. The two are alike: in saju that makes it a year of people on your level.",
+          "ko": "내 생일은 불의 날, 2027년은 불의 해예요. 둘이 같으니까 사주는 나와 비슷한 위치의 사람을 한 해의 주제로 봐요."
+        },
+        "exact": {
+          "en": "Upper letter of 2027: Yin Fire, for the day letter Yin Fire that is Friend.",
+          "ko": "2027년 천간 정화(丁), 일간 정화(丁) 기준으로 비견."
+        }
+      }
+    },
+    "sample": {
+      "month": 1,
+      "name": {
+        "en": "Jan",
+        "ko": "1월"
+      },
+      "order": {
+        "en": "Trade something you don’t use anymore.",
+        "ko": "안 쓰는 물건을 친구와 바꿔 보세요."
+      },
+      "say": {
+        "en": "“I don’t need this. Do you have something to swap?”",
+        "ko": "“이거 이제 안 써. 바꿀 거 있어?”"
+      },
+      "detail": {
+        "en": "Ask at home before anything valuable leaves the house.",
+        "ko": "비싼 건 집에 먼저 물어보세요."
+      },
+      "why": {
+        "plain": {
+          "en": "Fire melts metal. That is January, a metal month, beside your birthday, a fire day. In saju it means new contacts and quick chances.",
+          "ko": "불은 쇠를 녹이니까 쇠의 달인 1월은 불의 날에 태어난 나에게 새로 아는 사람과 금방 지나가는 기회를 뜻해요."
+        },
+        "exact": {
+          "en": "January, month pillar Yin Metal Ox: upper letter Indirect Wealth, lower letter Eating God.",
+          "ko": "1월 월주 신축(辛丑): 천간 편재, 지지 식신."
+        }
+      }
     },
     "days": 2,
     "parts": ["work", "you", "hard"]

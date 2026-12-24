@@ -9,18 +9,14 @@
       "en": "Say yes to one coffee in June.",
       "ko": "6월, 커피 한 번은 받아 보세요."
     },
-    "sentence": {
-      "en": "Gentle and loyal. Medium height, sturdy. Most likely through someone older than you.",
-      "ko": "순하고 의리 있는 짝이에요. 보통 키에 듬직해요. 손위 사람이 이어 줘서 만나기 쉬워요."
-    },
     "why": {
       "plain": {
-        "en": "You were born on a Dog day. Saju, the Korean way to read a birthday, reads your partner from that animal: a gentle, loyal partner. 2027 is a Goat year, and the Goat and the Dog don’t get along well. Old books read that as a slow start, so don’t decide after one evening.",
-        "ko": "개의 날에 태어났어요. 사주에서는 그 동물이 내 짝의 모습인데, 순하고 의리 있는 짝이에요. 2027년은 양의 해인데, 양과 개는 사이가 썩 좋지 않아요. 옛 책은 시작이 느린 해로 읽어요. 첫날만 보고 정하지 말고 한 번 더 만나 보세요."
+        "en": "Most of June is a Horse month. You were born on a Dog day, and in saju, the Korean way to read a birthday, the Horse and the Dog are friends. Venus, the planet for liking and being liked, is also at a friendly angle to the Venus of your birth chart then.",
+        "ko": "6월은 거의 말의 달이에요. 나는 개의 날에 태어났고, 사주에서 말과 개는 사이가 좋아요. 그때 호감을 뜻하는 금성도 태어날 때의 금성과 좋은 각도예요."
       },
       "exact": {
-        "en": "Partner seat Dog (lower letter of the birth day) and Goat, the lower letter of 2027: friction, break.",
-        "ko": "짝 자리인 일지 술(戌)과 2027년의 지지 미(未): 형, 파."
+        "en": "Month pillar Yang Fire Horse: half trio with the partner seat.",
+        "ko": "월주 병오(丙午): 짝 자리와 반합."
       }
     },
     "art": {
@@ -34,6 +30,10 @@
     "artNote": {
       "en": "Add your birth time and we can draw the face.",
       "ko": "태어난 시간을 넣으면 얼굴도 그려 드려요."
+    },
+    "sentence": {
+      "en": "Gentle and loyal. Medium height, sturdy. Most likely through someone older than you.",
+      "ko": "순하고 의리 있는 짝이에요. 보통 키에 듬직해요. 손위 사람이 이어 줘서 만나기 쉬워요."
     },
     "promise": {
       "en": "A reading, not a promise.",
@@ -57,12 +57,85 @@
         "ko": "내가 만나 볼 만한 사람 있어?"
       }
     },
-    "habit": {
-      "en": "You are the last one to speak, and the meeting ends on it.",
-      "ko": "제일 늦게 말하고, 회의는 그 말로 끝나요."
+    "year": {
+      "headline": {
+        "en": "2027 is a year to put things in order, one at a time.",
+        "ko": "2027년은 하나씩 정리하는 해예요."
+      },
+      "lines": [
+        {
+          "name": {
+            "en": "Love",
+            "ko": "사랑"
+          },
+          "text": {
+            "en": "A slow start, so meet twice before you decide. Good for meeting someone: March, June and July.",
+            "ko": "시작이 느려요. 두 번은 만나 보고 정하세요. 사람을 만나기 좋은 때는 3월, 6월, 7월이에요."
+          }
+        },
+        {
+          "name": {
+            "en": "Work",
+            "ko": "일"
+          },
+          "text": {
+            "en": "Look around, and take your time. Ask for something in January and August, not in April and June.",
+            "ko": "둘러보되 서두르지 마세요. 부탁은 1월, 8월에 하고, 4월, 6월은 피하세요."
+          }
+        },
+        {
+          "name": {
+            "en": "Money",
+            "ko": "돈"
+          },
+          "text": {
+            "en": "Good in July. Lend nothing in March.",
+            "ko": "7월이 좋아요. 3월에는 빌려주지 마세요."
+          }
+        }
+      ],
+      "why": {
+        "plain": {
+          "en": "2027 is a fire year, and you were born on a water day. Water puts out fire, so saju reads it as a year of steady money and kept promises. Love is read from the animal of your birthday, the Dog. 2027 is a Goat year, and the Goat and the Dog don’t get along well.",
+          "ko": "2027년은 불의 해이고, 나는 물의 날에 태어났어요. 물은 불을 끄니까 사주에서는 꾸준한 돈과 지킨 약속이 주제인 해로 읽어요. 사랑은 태어난 날의 동물인 개로 봐요. 2027년은 양의 해인데, 양과 개는 사이가 썩 좋지 않아요."
+        },
+        "exact": {
+          "en": "Upper letter of 2027: Yin Fire, for the day letter Yang Water that is Direct Wealth. Lower letters Dog and Goat: friction, break.",
+          "ko": "2027년 천간 정화(丁), 일간 임수(壬) 기준으로 정재. 일지 술(戌)과 지지 미(未): 형, 파."
+        }
+      }
+    },
+    "sample": {
+      "month": 2,
+      "name": {
+        "en": "Feb",
+        "ko": "2월"
+      },
+      "order": {
+        "en": "Trade work with a peer for one hour.",
+        "ko": "동료와 한 시간만 작업을 바꿔 보세요."
+      },
+      "say": {
+        "en": "“I’ll read yours if you read mine.”",
+        "ko": "“제 거 봐 주시면 저도 봐 드릴게요.”"
+      },
+      "detail": {
+        "en": "Each of you marks one good line and one weak one.",
+        "ko": "서로 좋은 줄 하나, 약한 줄 하나씩만 표시하세요."
+      },
+      "why": {
+        "plain": {
+          "en": "Your birthday is a water day, February a water month. The two are alike: for you that stands for people on your level.",
+          "ko": "내 생일은 물의 날, 2월은 물의 달이에요. 둘이 같으니까 나에게는 나와 비슷한 위치의 사람을 뜻해요."
+        },
+        "exact": {
+          "en": "February, month pillar Yang Water Tiger: upper letter Friend, lower letter Eating God.",
+          "ko": "2월 월주 임인(壬寅): 천간 비견, 지지 식신."
+        }
+      }
     },
     "days": 3,
-    "parts": ["person", "work", "you", "hard"]
+    "parts": ["person", "work", "money", "you", "hard"]
   },
   "with": {
     "version": "with",
@@ -71,21 +144,17 @@
       "ko": "둘의 2027년"
     },
     "headline": {
-      "en": "Plan your night out for June.",
-      "ko": "6월에 둘이 저녁을 잡으세요."
-    },
-    "sentence": {
-      "en": "April is when a small thing turns into an argument. Take turns choosing.",
-      "ko": "4월은 작은 일로 다투기 쉬운 때예요. 번갈아 고르세요."
+      "en": "Keep one evening in June for the two of you.",
+      "ko": "6월의 하루 저녁은 둘만을 위해 비워 두세요."
     },
     "why": {
       "plain": {
-        "en": "April is mostly a Dragon month. It clashes with the partner spot in your chart. Old books read that as movement, not as an ending.",
-        "ko": "4월은 거의 용의 달이라 차트의 짝 자리와 부딪혀요. 옛 책은 이걸 끝이 아니라 변화로 읽어요."
+        "en": "Most of June is a Horse month. You were born on a Dog day, and in saju, the Korean way to read a birthday, the Horse and the Dog are friends. Easy weeks for two. Venus, the planet for liking and being liked, is also at a friendly angle to the Venus of your birth chart then.",
+        "ko": "6월은 거의 말의 달이에요. 나는 개의 날에 태어났고, 사주에서 말과 개는 사이가 좋아요. 둘이 편한 때예요. 그때 호감을 뜻하는 금성도 태어날 때의 금성과 좋은 각도예요."
       },
       "exact": {
-        "en": "Partner seat Dog and month letter Dragon: clash.",
-        "ko": "짝 자리인 일지 술(戌)과 월지 진(辰): 충."
+        "en": "Month pillar Yang Fire Horse: half trio with the partner seat.",
+        "ko": "월주 병오(丙午): 짝 자리와 반합."
       }
     },
     "art": {
@@ -96,16 +165,93 @@
       }
     },
     "artNote": null,
+    "sentence": {
+      "en": "In April small things turn into arguments. Take turns choosing the movie.",
+      "ko": "4월은 작은 일로 다투기 쉬운 때예요. 영화는 번갈아 고르세요."
+    },
     "promise": {
       "en": "A reading, not a promise.",
       "ko": "약속이 아니라 풀이예요."
     },
     "share": null,
-    "habit": {
-      "en": "You are the last one to speak, and the meeting ends on it.",
-      "ko": "제일 늦게 말하고, 회의는 그 말로 끝나요."
+    "year": {
+      "headline": {
+        "en": "2027 is a year to put things in order, one at a time.",
+        "ko": "2027년은 하나씩 정리하는 해예요."
+      },
+      "lines": [
+        {
+          "name": {
+            "en": "Love",
+            "ko": "사랑"
+          },
+          "text": {
+            "en": "Small mix-ups, so ask what the other one meant. Good for the two of you: March, June and July.",
+            "ko": "작은 오해가 생겨요. 무슨 뜻인지 물어보세요. 둘에게 좋은 때는 3월, 6월, 7월이에요."
+          }
+        },
+        {
+          "name": {
+            "en": "Work",
+            "ko": "일"
+          },
+          "text": {
+            "en": "Look around, and take your time. Ask for something in January and August, not in April and June.",
+            "ko": "둘러보되 서두르지 마세요. 부탁은 1월, 8월에 하고, 4월, 6월은 피하세요."
+          }
+        },
+        {
+          "name": {
+            "en": "Money",
+            "ko": "돈"
+          },
+          "text": {
+            "en": "Good in July. Lend nothing in March.",
+            "ko": "7월이 좋아요. 3월에는 빌려주지 마세요."
+          }
+        }
+      ],
+      "why": {
+        "plain": {
+          "en": "2027 is a fire year, and you were born on a water day. Water puts out fire, so saju reads it as a year of steady money and kept promises. Love is read from the animal of your birthday, the Dog. 2027 is a Goat year, and the Goat and the Dog don’t get along well.",
+          "ko": "2027년은 불의 해이고, 나는 물의 날에 태어났어요. 물은 불을 끄니까 사주에서는 꾸준한 돈과 지킨 약속이 주제인 해로 읽어요. 사랑은 태어난 날의 동물인 개로 봐요. 2027년은 양의 해인데, 양과 개는 사이가 썩 좋지 않아요."
+        },
+        "exact": {
+          "en": "Upper letter of 2027: Yin Fire, for the day letter Yang Water that is Direct Wealth. Lower letters Dog and Goat: friction, break.",
+          "ko": "2027년 천간 정화(丁), 일간 임수(壬) 기준으로 정재. 일지 술(戌)과 지지 미(未): 형, 파."
+        }
+      }
+    },
+    "sample": {
+      "month": 2,
+      "name": {
+        "en": "Feb",
+        "ko": "2월"
+      },
+      "order": {
+        "en": "Trade work with a peer for one hour.",
+        "ko": "동료와 한 시간만 작업을 바꿔 보세요."
+      },
+      "say": {
+        "en": "“I’ll read yours if you read mine.”",
+        "ko": "“제 거 봐 주시면 저도 봐 드릴게요.”"
+      },
+      "detail": {
+        "en": "Each of you marks one good line and one weak one.",
+        "ko": "서로 좋은 줄 하나, 약한 줄 하나씩만 표시하세요."
+      },
+      "why": {
+        "plain": {
+          "en": "Your birthday is a water day, February a water month. The two are alike: for you that stands for people on your level.",
+          "ko": "내 생일은 물의 날, 2월은 물의 달이에요. 둘이 같으니까 나에게는 나와 비슷한 위치의 사람을 뜻해요."
+        },
+        "exact": {
+          "en": "February, month pillar Yang Water Tiger: upper letter Friend, lower letter Eating God.",
+          "ko": "2월 월주 임인(壬寅): 천간 비견, 지지 식신."
+        }
+      }
     },
     "days": 3,
-    "parts": ["together", "work", "you", "hard"]
+    "parts": ["together", "work", "money", "you", "hard"]
   }
 }

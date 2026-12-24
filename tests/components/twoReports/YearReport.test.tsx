@@ -42,10 +42,10 @@ afterEach(() => {
 })
 
 describe('the bought report', () => {
-  it('opens with one face, one sentence and one main button', () => {
+  it('opens with one face, the reason for the day and one main button', () => {
     const { top } = show(adult).versions.single!
     expect(headline()).toHaveTextContent(top.headline)
-    expect(words()).toContain(top.sentence)
+    expect(words()).toContain(top.why.plain)
     expect(screen.getAllByAltText(top.art.alt)).toHaveLength(1)
     const [first] = screen.getAllByRole('button')
     expect(first).toHaveTextContent(top.button!)
@@ -63,19 +63,32 @@ describe('the bought report', () => {
     for (const fold of document.querySelectorAll('details')) expect(fold.open).toBe(false)
   })
 
-  it('names on screen 1 what the free page leaves out: the other days and what starts', () => {
-    const { top, scene } = show(adult).versions.single!
-    expect(top.also).toMatch(/^More good days: /)
-    expect(words()).toContain(top.also)
-    for (const { day } of scene!.more)
-      expect(top.also).toContain(day.replace(/^\w+, /, '').slice(0, 3))
+  it('goes from the day straight to its scene, and lists the other good days there', () => {
+    const { scene } = show(adult).versions.single!
+    const first = screen.getAllByRole('heading', { level: 2 })[0]
+    expect(first.closest('section')).toHaveTextContent(scene!.headline)
+    expect(scene!.more).toHaveLength(2)
+    for (const { day, line } of scene!.more) {
+      expect(first.closest('section')).toHaveTextContent(day)
+      expect(first.closest('section')).toHaveTextContent(line)
+    }
   })
 
-  it('draws the work and the message from before, and never the first drawing again', () => {
+  it('says what kind of year it is, with one line each for love, work and money', () => {
+    const { year } = show(adult).versions.single!
+    const part = screen.getByRole('heading', { name: year.headline }).closest('section')!
+    expect(year.lines.map(({ name }) => name)).toEqual(['Love', 'Work', 'Money'])
+    for (const { name, text } of year.lines)
+      expect(within(part).getByText(name).nextElementSibling).toHaveTextContent(text)
+  })
+
+  it('has one small drawing for each part, and never the first one again', () => {
     const { top, parts } = show(adult).versions.single!
     const drawn = parts.flatMap(({ art }) => (art ? [art.alt] : []))
     expect(drawn).toEqual([
       'A letter and a pen on a desk.',
+      'A purse and a pile of coins.',
+      'An alarm clock next to a pile of paper.',
       'A phone with a new message, next to a cup.',
     ])
     for (const alt of drawn) expect(screen.getAllByAltText(alt)).toHaveLength(1)
@@ -84,7 +97,10 @@ describe('the bought report', () => {
 
   it('marks the stretches behind the days on the year page, and says each one in words', () => {
     const { calendar } = show(adult).versions.single!
-    const list = screen.getByText('Your best weeks').closest('ul')!
+    const [{ title: named }] = calendar.days
+    const list = within(screen.getByText(calendar.title).closest('section')!)
+      .getAllByText(named)[0]
+      .closest('ul')!
     const grid = list.nextElementSibling!
     for (const title of new Set([...calendar.days, ...calendar.marks].map((x) => x.title)))
       expect(within(list).getAllByText(title)).toHaveLength(1)

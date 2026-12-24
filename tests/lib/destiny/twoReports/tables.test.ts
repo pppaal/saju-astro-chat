@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import * as couple from '@/lib/destiny/twoReports/text/couple'
 import * as coupleMore from '@/lib/destiny/twoReports/text/coupleMore'
 import * as habits from '@/lib/destiny/twoReports/text/habits'
+import * as later from '@/lib/destiny/twoReports/text/later'
+import * as money from '@/lib/destiny/twoReports/text/money'
 import * as monthRows from '@/lib/destiny/twoReports/text/monthRows'
 import * as monthRowsMore from '@/lib/destiny/twoReports/text/monthRowsMore'
 import * as parts from '@/lib/destiny/twoReports/text/parts'
@@ -11,18 +13,22 @@ import * as personMore from '@/lib/destiny/twoReports/text/personMore'
 import * as places from '@/lib/destiny/twoReports/text/places'
 import * as young from '@/lib/destiny/twoReports/text/young'
 import * as youngMore from '@/lib/destiny/twoReports/text/youngMore'
+import * as year from '@/lib/destiny/twoReports/text/year'
 import { NEVER, sentences } from './check'
 
 const TABLES = {
   couple,
   coupleMore,
   habits,
+  later,
+  money,
   monthRows,
   monthRowsMore,
   parts,
   person,
   personMore,
   places,
+  year,
   young,
   youngMore,
 }
@@ -44,15 +50,27 @@ const LINES = Object.entries(TABLES).flatMap(([name, table]) => linesOf(table, n
 type Reader = 'single' | 'with' | 'young'
 /** Who can read a line at all. */
 function readersOf(where: string): Reader[] {
-  if (/^young|\.young\b|_YOUNG|PAST_CHILD/.test(where)) return ['young']
-  if (/^couple|\.with\.|_WITH|TOGETHER|NIGHT_OUT|\.together$/.test(where)) return ['with']
-  if (/^places|\.single\.|_SINGLE|GO_SCENE|GO_OPEN|^personMore|person\.SEATS|\.reads$/.test(where))
+  if (/^young|\.young\b|_YOUNG/.test(where)) return ['young']
+  if (/^couple|\.with(?:\.|$)|_WITH|TOGETHER|NIGHT_OUT|\.together$/.test(where)) return ['with']
+  if (
+    /^places|\.single(?:\.|$)|_SINGLE|GO_SCENE|GO_OPEN|^personMore|person\.SEATS|\.reads$/.test(
+      where
+    )
+  )
     return ['single']
-  if (/^monthRows|\.adult\b|PAST_ADULT|WORK_TEXT/.test(where)) return ['single', 'with']
+  if (/^(?:monthRows|money|later)|\.adult\b|WORK_TEXT/.test(where)) return ['single', 'with']
   return ['single', 'with', 'young']
 }
+/** A row for a reader of 65 stands in the place of the ordinary one. */
+const inPlaceOf = (x: string) => x.replace(/^later\.LATER_PLACES/, 'places.PLACES')
 /** Can one reader get both lines? One reader has one place, and the scene replaces its first row. */
-function meet(a: string, z: string): boolean {
+function meet(first: string, second: string): boolean {
+  const [a, z] = [first, second].map(inPlaceOf)
+  if (a === z && first !== second) return false
+  // The month about somebody from before replaces the part about them.
+  if (/^parts\.BEFORE/.test(a) && /^parts\.BEFORE/.test(z)) return false
+  // One text for one, two or three heavy weeks; a later reader gets a row of later.ts or the other one.
+  if (/HEAVY_REST/.test(a) || (/LATER_DO/.test(a) && /DO_ROWS/.test(z))) return false
   // One reader has one habit row; ".means" and ".on" are parts of a sentence.
   if (/^habits/.test(a) && /^habits/.test(z)) return false
   if (/\.(means|on)$/.test(a)) return false

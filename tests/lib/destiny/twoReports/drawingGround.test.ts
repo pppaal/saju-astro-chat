@@ -44,7 +44,7 @@ describe('the ground beside a drawing', () => {
   })
 
   it('a face stands on the plain field', () => {
-    const face = { kind: 'face', sign: 'aries', prop: 'h10' } as const
+    const face = { kind: 'face', sign: 'aries', older: false, prop: 'nametag' } as const
     expect(groundOf(face)).toBeNull()
     expect(standsAtTheRight(face)).toBe(false)
   })
@@ -52,6 +52,8 @@ describe('the ground beside a drawing', () => {
   it('every thing gets its own ground, and only the leash leaves the picture', () => {
     expect(groundOf({ kind: 'cups' })).toBe(GROUND.cups)
     expect(groundOf({ kind: 'desk' })).toBe(GROUND.desk)
+    expect(groundOf({ kind: 'purse' })).toBe(GROUND.purse)
+    expect(groundOf({ kind: 'clock' })).toBe(GROUND.clock)
     for (const place of ['older', 'friend', 'self', 'newer', 'nobody'] as const) {
       expect(groundOf({ kind: 'thing', place })).toBe(GROUND[place])
       expect(standsAtTheRight({ kind: 'thing', place })).toBe(place === 'self')

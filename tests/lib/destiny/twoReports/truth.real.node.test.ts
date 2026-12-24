@@ -16,8 +16,12 @@ const { readYear, buildYearlyReport } = await import('@/lib/destiny/twoReports')
 const { houseIn } = await import('@/lib/destiny/twoReports/facts/context')
 const { addDays, eachDay, workDays } = await import('@/lib/destiny/twoReports/facts/dates')
 const { sweLongitudeAt } = await import('@/lib/calendar-engine/exactContacts')
+const { GROUP_OF } = await import('@/lib/destiny/twoReports/facts/months')
+const { dateWords } = await import('@/lib/destiny/twoReports/words')
 const { births, CITIES, NOW, person, YEAR } = await import('./people')
 
+/** The descendant is the ascendant from the other side, so an angle counts by either name. */
+const ANGLES = new Set<string>(['Ascendant', 'Descendant', 'MC', 'IC'])
 const options = { year: YEAR, now: NOW }
 const houseOf = (f: ReportFacts, body: 'Venus' | 'Mercury', day: string) =>
   houseIn(f.context.asc, sweLongitudeAt(body, Date.parse(`${day}T18:00:00Z`)))
@@ -54,7 +58,7 @@ describeRealEphemeris('what is said about the sky holds on the days that are nam
   it('names Venus only with the days it is really there', () => {
     let seen = 0
     for (const { f } of all)
-      for (const w of f.windows)
+      for (const w of f.versions.flatMap((v) => v.windows))
         for (const s of w.sky) {
           if (s.id !== 'venusHouse') continue
           seen += 1
@@ -68,13 +72,12 @@ describeRealEphemeris('what is said about the sky holds on the days that are nam
   it('picks a day on which one of the signs of its weeks is there', () => {
     for (const { f } of all)
       for (const v of f.versions)
-        for (const d of v.dates) {
-          const w = f.windows[d.window]
+        for (const w of v.windows) {
           if (w.strength !== 'strong') continue
           const holds = w.sky.some((s) =>
             s.id === 'venusHouse'
-              ? d.day.date >= s.from && d.day.date <= s.to
-              : Math.abs(Date.parse(s.date) - Date.parse(d.day.date)) <= 7 * 86_400_000
+              ? w.day.date >= s.from && w.day.date <= s.to
+              : Math.abs(Date.parse(s.date) - Date.parse(w.day.date)) <= 7 * 86_400_000
           )
           expect(holds).toBe(true)
         }
@@ -85,30 +88,51 @@ describeRealEphemeris('what is said about the sky holds on the days that are nam
     for (const { f, report } of all)
       for (const r of f.returns.slice(0, 1)) {
         if (r.who === 'venus') continue
-        const before = part(report, 'before')
-        if (!before?.why) continue
+        const told =
+          part(report, 'before')?.why ??
+          Object.values(report.versions)[0]?.months.rows.find((m) => m.rule === 'back')?.why
+        if (!told) continue
         for (const d of eachDay(r.peak)) expect(houseOf(f, 'Mercury', d)).toBe(r.who)
         const whole = r.peak.from === r.from && r.peak.to === r.to
-        if (!whole) expect(before.why.plain.en).toMatch(/(from|until) [A-Z][a-z]+ \d+/i)
+        if (!whole) expect(told.plain.en).toMatch(/(from|until|on) [A-Z][a-z]+ \d+/i)
         seen += 1
       }
     expect(seen).toBeGreaterThan(10)
   })
 
-  it('does not call a stretch with gaps one stretch', () => {
+  it('names a heavy week only around a day on which the angle is exact', () => {
     let seen = 0
     for (const { f, report } of all) {
       if (!f.heavy) continue
-      const { pieces } = f.heavy
-      expect(pieces[0].from).toBe(f.heavy.from)
-      expect(pieces[pieces.length - 1].to).toBe(f.heavy.to)
-      const hard = part(report, 'hard')
-      if (pieces.length > 1) {
+      const { body, weeks } = f.heavy
+      expect(weeks.length).toBeLessThanOrEqual(3)
+      for (const w of weeks) {
         seen += 1
-        expect(hard?.headline.en).toMatch(/on and off/i)
-      } else expect(hard?.headline.en).not.toMatch(/on and off/i)
+        const exact = f.context.astro.transits
+          .filter((t) => t.body === body && t.aspect === w.aspect)
+          .filter((t) => t.target === w.point || ANGLES.has(t.target) === ANGLES.has(w.point))
+          .flatMap((t) => t.events.filter((e) => e.kind === 'exact').map((e) => e.date))
+        expect(exact).toContain(w.date)
+        expect(w.from <= w.date && w.date <= w.to && eachDay(w).length <= 7).toBe(true)
+        expect(part(report, 'hard')?.headline.en).toContain(dateWords.plain(w.date).en)
+      }
     }
-    expect(seen).toBeGreaterThan(0)
+    expect(seen).toBeGreaterThan(20)
+  })
+
+  it('reads money and lending from the letters of the months', () => {
+    for (const { f } of all) {
+      const months = (group: string) =>
+        f.months.filter((m) => GROUP_OF[m.role] === group).map((m) => ({ from: m.from, to: m.to }))
+      const inside = (s: { from: string; to: string }, group: string) =>
+        months(group).some((m) => m.from <= s.from && s.to <= m.to)
+      for (const s of f.money?.good ?? []) {
+        expect(inside(s, 'wealth')).toBe(true)
+        expect(f.work.hold.some((h) => h.from <= s.to && s.from <= h.to)).toBe(false)
+        if (s.venus) for (const d of eachDay(s)) expect(houseOf(f, 'Venus', d)).toBe(2)
+      }
+      if (f.money?.careful) expect(inside(f.money.careful, 'companion')).toBe(true)
+    }
   })
 
   it('leaves at least five working days for asking', () => {
@@ -134,7 +158,7 @@ describeRealEphemeris('a Pig day in a Goat year', () => {
   const yearWhy = async (birth: string) => {
     const f = await readYear(person(birth, '10:20', 'female', CITIES[2]), options)
     expect(f.context.natal.dayBranch).toBe('亥')
-    return { f, why: buildYearlyReport(f).versions.single?.top.why }
+    return { f, why: buildYearlyReport(f).versions.single?.year.why }
   }
 
   it('is a tie with one animal missing', async () => {

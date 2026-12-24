@@ -81,9 +81,9 @@ describe('the calendar file', () => {
     expect(new Set(events.map(({ uid }) => uid)).size).toBe(events.length)
     expect(events.every(({ allDay }) => allDay)).toBe(true)
     expect(events[0]).toMatchObject({
-      uid: 'ckreport0001-20270115-slow@destinypal.com',
-      start: '20270115',
-      end: '20270116',
+      uid: 'ckreport0001-20270130-slow@destinypal.com',
+      start: '20270130',
+      end: '20270131',
     })
     expect(events.find(({ start }) => start === '20270203')?.end).toBe('20270305')
   })

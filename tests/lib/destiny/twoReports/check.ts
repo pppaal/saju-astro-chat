@@ -43,7 +43,7 @@ function daysIn(text: Bi, lang: Lang, month: number | null): string[] {
   const s = text[lang]
   if (lang === 'en') {
     for (const m of s.matchAll(
-      new RegExp(`\\b(${MONTHS_EN}|${SHORT_EN}) (\\d{1,2})(?: to (\\d{1,2})(?![\\d:]))?`, 'g')
+      new RegExp(`\\b(${MONTHS_EN}|${SHORT_EN}) (\\d{1,2})(?: to (\\d{1,2})(?!\\d|:\\d))?`, 'g')
     )) {
       const n = MONTHS_EN.split('|').findIndex((x) => x.startsWith(m[1].slice(0, 3))) + 1
       out.push(`${n}/${m[2]}`)
@@ -90,6 +90,13 @@ const LOVE: Readonly<Record<Lang, RegExp>> = {
 
 const overlaps = (a: MonthRow, b: MonthRow) => a.span.from <= b.span.to && b.span.from <= a.span.to
 
+/** "June 5 to July 6." may stand in two rows of the page: it is a date, not a sentence. */
+const isRange = (s: string): boolean =>
+  !s.replace(
+    new RegExp(`${MONTHS_EN}|\\b(?:${SHORT_EN}|to|and|maybe)\\b|[\\d\\s,.~()월일]`, 'g'),
+    ''
+  )
+
 export function faultsOf(r: YearlyReport, v: YearVersion): string[] {
   const bad: string[] = []
   const rows = v.months.rows
@@ -120,7 +127,9 @@ export function faultsOf(r: YearlyReport, v: YearVersion): string[] {
   if (rows.map((m) => m.month).join() !== '1,2,3,4,5,6,7,8,9,10,11,12') bad.push('months')
   for (const m of rows) {
     if (sentences(m.order.en).length > 3) bad.push(`long order ${m.month}: ${m.order.en}`)
-    if (m.date && (m.date < m.span.from || m.date > m.span.to)) bad.push(`date outside ${m.month}`)
+    // The one plan of a heavy month stands outside its heavy week, every other day inside its stretch.
+    const inside = !!m.date && m.date >= m.span.from && m.date <= m.span.to
+    if (m.date && inside === (m.rule === 'less')) bad.push(`date and stretch of ${m.month}`)
     if (m.date && Number(m.date.slice(5, 7)) !== m.month)
       bad.push(`date in another month ${m.month}`)
     if (m.date) {
@@ -167,7 +176,8 @@ export function faultsOf(r: YearlyReport, v: YearVersion): string[] {
       if (NAMES.test(where)) continue
       for (const s of sentences(text[lang])) {
         const before = seen.get(s)
-        if (before && s.length > 6) bad.push(`twice ${lang}: ${s} [${before}, ${where}]`)
+        if (before && s.length > 6 && !isRange(s))
+          bad.push(`twice ${lang}: ${s} [${before}, ${where}]`)
         seen.set(s, where)
       }
     }

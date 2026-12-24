@@ -9,12 +9,19 @@ import {
   readYear,
   type ReportFacts,
 } from '@/lib/destiny/twoReports'
-import { inLongBreak, monthOf, monthSpan, overlapDays } from '@/lib/destiny/twoReports/facts/dates'
+import {
+  inLongBreak,
+  monthOf,
+  monthSpan,
+  overlapDays,
+  spanDays,
+} from '@/lib/destiny/twoReports/facts/dates'
+import { PROP_OF_PLACE } from '@/lib/destiny/twoReports/faceArt'
 import { FACES } from '@/lib/destiny/twoReports/text/person'
 import { typeset } from '@/lib/destiny/twoReports/compose/typeset'
 import * as young from '@/lib/destiny/twoReports/text/young'
 import * as youngMore from '@/lib/destiny/twoReports/text/youngMore'
-import type { YearlyReport, YearVersion } from '@/lib/destiny/twoReports/types'
+import type { Span, YearlyReport, YearVersion } from '@/lib/destiny/twoReports/types'
 import type { YearReportInput } from '@/lib/destiny/yearReport/facts'
 import { faultsOf, shared, textsOf } from './check'
 import { births, NOW, YEAR } from './people'
@@ -43,36 +50,55 @@ function rankingFaults(c: Case): string[] {
   const bad: string[] = []
   for (const v of facts.versions) {
     const used = new Set<unknown>()
-    const calm = (date: string) =>
-      v.version !== 'with' || !facts.touchy.some((t) => t.from <= date && date <= t.to)
-    const meetings = facts.windows.flatMap((w) => {
-      const day = w.days.find((d) => calm(d.date))
-      return day ? [day.date] : []
-    })
+    const meetings = new Set(v.windows.map((w) => monthOf(w.day.date)))
+    if (meetings.size !== v.windows.length) bad.push(`${c.who} ${v.version}: two days in a month`)
+    if (v.version === 'with')
+      for (const { day } of v.windows)
+        if (facts.touchy.some((t) => t.from <= day.date && day.date <= t.to))
+          bad.push(`${c.who}: an evening for two in a touchy month, ${day.date}`)
     const asks = v.path.filter((s) => s.rule === 'ask')
     if (asks.length > 2) bad.push(`${c.who} ${v.version}: ${asks.length} months for asking`)
+    let back = false
+    let rest = false
     for (const s of v.path) {
       const whole = monthSpan(YEAR, s.month)
-      const at = `${c.who} ${v.version} ${s.month} ${s.rule}`
-      const meets = meetings.some((d) => monthOf(d) === s.month)
-      const waits = facts.work.hold.some((h) => overlapDays(h, whole) >= 7)
-      const heavy = !!facts.heavy?.exact.some((d) => monthOf(d) === s.month)
-      const slow = v.slow.filter((x) => overlapDays(x, whole) >= 10 && !used.has(x))
-      if (s.rule === 'slow') used.add(s.slow)
-      const deserved = meets
+      const long = (x: Span, days: number) => overlapDays(x, whole) >= days
+      const waits = facts.work.hold.some((h) => long(h, 7) && !used.has(h))
+      const returns = facts.returns.some((r) => r.to >= facts.context.today && long(r, 7))
+      const heavy = !!facts.heavy?.weeks.some((w) => monthOf(w.date) === s.month)
+      const slow = v.slow.some((x) => long(x, 10) && !used.has(x))
+      const deserved = meetings.has(s.month)
         ? 'go'
         : s.rule === 'ask'
           ? 'ask'
           : waits
             ? 'wait'
-            : heavy
-              ? 'less'
-              : slow.length
-                ? 'slow'
-                : 'do'
-      if (s.rule !== deserved) bad.push(`${at}, should be ${deserved}`)
+            : returns && !back
+              ? 'back'
+              : heavy
+                ? 'less'
+                : slow
+                  ? 'slow'
+                  : s.rule === 'rest' && !rest
+                    ? 'rest'
+                    : 'do'
+      if (s.rule === 'slow') used.add(s.slow)
+      if (s.rule === 'wait') used.add(s.hold)
+      if (s.rule === 'back') back = true
+      if (s.rule === 'rest') {
+        rest = true
+        if (s.segment.links.length || s.segment.love.length || s.segment.helper)
+          bad.push(`${c.who} ${s.month}: called free, but the month touches the chart`)
+      }
+      if (s.rule !== deserved)
+        bad.push(`${c.who} ${v.version} ${s.month} ${s.rule}, should be ${deserved}`)
     }
   }
+  // Being with somebody changes nothing about the weeks for work.
+  const work = facts.versions.map((v) =>
+    v.path.flatMap((s) => (s.rule === 'ask' ? [`${s.from} ${s.to}`] : [])).join()
+  )
+  if (new Set(work).size > 1) bad.push(`${c.who}: ${work.join(' | ')}`)
   return bad
 }
 
@@ -136,7 +162,8 @@ function ageFaults(c: Case): string[] {
   const parts = v.parts.map((p) => p.id).filter((id) => !['work', 'you', 'hard'].includes(id))
   if (parts.length) bad.push(`${c.who}: ${parts.join()} at ${age}`)
   if (v.months.rows.some((m) => m.rule === 'go')) bad.push(`${c.who}: a date at ${age}`)
-  if (c.facts.partner || c.facts.windows.length) bad.push(`${c.who}: partner facts at ${age}`)
+  if (c.facts.partner || c.facts.versions[0].windows.length)
+    bad.push(`${c.who}: partner facts at ${age}`)
   return bad
 }
 
@@ -150,6 +177,71 @@ function freeFaults(c: Case): string[] {
       )
       .map(({ where, text }) => `${c.who} ${where}: ${text.en}`)
   )
+}
+
+const MONTH_NAME = {
+  en: /January|February|March|April|May|June|July|August|September|October|November|December/g,
+  ko: /\d+월/g,
+}
+
+/** What the readers of the round before stopped at: two parts of one report against each other. */
+function againstItself(c: Case): string[] {
+  const bad: string[] = []
+  const texts = (v: YearVersion, id: string) => {
+    const p = v.parts.find((x) => x.id === id)
+    return p ? [p.headline, ...p.lines, ...p.facts.map((f) => f.text)].map((t) => t.en) : []
+  }
+  for (const v of versionsOf(c)) {
+    const who = `${c.who} ${v.version}`
+    const facts = c.facts.versions.find((x) => x.version === v.version)
+    // A calm year at work may not say that nothing touches it: single months do.
+    if (texts(v, 'work').some((t) => /nothing .* touches/i.test(t))) bad.push(`${who}: work`)
+    // Every week of "better not" stands on the page with the whole year.
+    if (v.version !== 'young')
+      for (const h of c.facts.work.hold)
+        if (
+          h.to >= c.facts.context.today &&
+          spanDays(h) >= 7 &&
+          ![
+            ...v.calendar.marks,
+            ...v.calendar.days.map((d) => ({ from: d.date, to: d.to ?? d.date })),
+          ].some((m) => m.from <= h.from && h.to <= m.to)
+        )
+          bad.push(`${who}: better not ${h.from} is missing on the page of the year`)
+    // The free page promises the days that the report has.
+    const free = buildYearFree(c.facts)[v.version]
+    const named = v.version === 'young' ? null : v.scene ? 1 + v.scene.more.length : 0
+    if (named !== null && free?.days !== named)
+      bad.push(`${who}: ${free?.days} days, ${named} named`)
+    if (free?.parts.join() !== v.parts.map((p) => p.id).join()) bad.push(`${who}: parts`)
+    // The clothes of the free drawing come from the place. The job is part of what is bought.
+    if (
+      free?.art.kind === 'face' &&
+      c.facts.partner &&
+      free.art.prop !== PROP_OF_PLACE[c.facts.partner.place]
+    )
+      bad.push(`${who}: the free face wears ${free.art.prop}`)
+    // The month of the good evening is never named as the touchy one in the next sentence.
+    if (free && v.version === 'with')
+      for (const lang of ['en', 'ko'] as const)
+        for (const [first, next] of [
+          [free.headline, free.sentence],
+          [v.top.headline, v.top.sentence],
+        ] as const)
+          for (const month of next?.[lang].match(MONTH_NAME[lang]) ?? [])
+            if (first[lang].match(MONTH_NAME[lang])?.includes(month))
+              bad.push(`${who}: ${month} is good and touchy: ${next?.en}`)
+    // Heavy weeks are weeks, not half a year.
+    const heavy = v.calendar.marks.filter((m) => m.tone === 'hard')
+    if (heavy.some((m) => spanDays(m) > 9) || heavy.length > 3) bad.push(`${who}: heavy too long`)
+    // Lending and earning never share a month.
+    const { money } = c.facts
+    if (money?.careful && money.good.some((g) => overlapDays(g, money.careful as Span) > 0))
+      bad.push(`${who}: money`)
+    if (facts?.path.some((s) => s.rule === 'back') && v.parts.some((p) => p.id === 'before'))
+      bad.push(`${who}: the person from before twice`)
+  }
+  return bad
 }
 
 /** Runs the whole list of checks over one part of the births. */
@@ -180,6 +272,10 @@ export function checkManyBirths(n: number): void {
     expect(cases.flatMap(rankingFaults)).toEqual([])
   })
 
+  it('has no two parts that disagree', () => {
+    expect(cases.flatMap(againstItself)).toEqual([])
+  })
+
   it('claims no face and no place without a birth time', () => {
     expect(cases.some((c) => !c.report.timeKnown)).toBe(true)
     expect(cases.flatMap(timelessFaults)).toEqual([])
@@ -199,8 +295,8 @@ export function checkManyBirths(n: number): void {
     const bad = cases.flatMap((c) =>
       c.facts.versions.flatMap((v) => {
         const top = c.report.versions[v.version]?.top.date
-        const strong = v.dates.filter((d) => c.facts.windows[d.window].strength === 'strong')
-        const first = strong.find((d) => d.day.date >= c.facts.context.today)
+        const strong = v.windows.filter((w) => w.strength === 'strong')
+        const first = strong.find((w) => w.day.date >= c.facts.context.today)
         return first && top !== first.day.date ? [`${c.who} ${v.version}: ${top}`] : []
       })
     )
@@ -210,7 +306,8 @@ export function checkManyBirths(n: number): void {
   it('calls the person to meet "they"', () => {
     const bad = cases.flatMap((c) =>
       versionsOf(c).flatMap((v) =>
-        textsOf(v)
+        // "Your chart does not say whether it is a man or a woman" is the one place with both words.
+        textsOf({ ...v, sure: null })
           .filter(({ text }) => GENDERED.test(text.en) || GENDERED_KO.test(text.ko))
           .map(({ where, text }) => `${c.who} ${where}: ${text.en} | ${text.ko}`)
       )

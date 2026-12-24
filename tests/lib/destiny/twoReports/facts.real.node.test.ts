@@ -25,6 +25,7 @@ const pathOf = (f: ReportFacts, i = 0) =>
     if (s.rule === 'ask') return `ask ${span(s.ask)}`
     if (s.rule === 'wait') return `wait until ${short(s.hold.to)}`
     if (s.rule === 'less') return s.day ? `less ${short(s.day.date)}` : 'less'
+    if (s.rule === 'back') return `back ${span(s.back)}`
     return s.rule
   })
 const options = { year: YEAR, now: NOW }
@@ -39,7 +40,7 @@ describeRealEphemeris('A: Denver, 1994, with a birth time', () => {
 
   it('has the twelve orders of the approved table', () => {
     expect(pathOf(f)).toEqual([
-      'less 1/15',
+      'less 1/30',
       'wait until 3/4',
       'ask 3/26-4/3',
       'slow',
@@ -50,7 +51,7 @@ describeRealEphemeris('A: Denver, 1994, with a birth time', () => {
       'go 9/21',
       'do',
       'do',
-      'go 12/29',
+      'go 12/8',
     ])
   })
 
@@ -67,10 +68,10 @@ describeRealEphemeris('A: Denver, 1994, with a birth time', () => {
     expect(f.work.shape).toMatchObject({ verdict: 'move', careerFrom: '2027-08-19' })
     // Jupiter only makes an angle to the career point here, and that is no sign of a change.
     expect(f.work.shape.signs).toEqual(['yearJoinsWork', 'careerYear'])
-    expect(f.heavy).toMatchObject({ body: 'Saturn', from: '2027-01-01', to: '2027-03-20' })
+    expect(f.heavy).toMatchObject({ body: 'Saturn' })
+    expect(f.heavy?.weeks.map((w) => w.date)).toEqual(['2027-01-18', '2027-02-22'])
     expect(f.returns.map(span)).toEqual(['2/9-3/3'])
     expect(f.year).toMatchObject({ seat: 'clash', chapter: { date: '2027-08-19' } })
-    expect(f.past).toMatchObject({ year: 2015, touch: { area: 'day', how: 'clash' } })
     expect(f.touchy.map(span)).toEqual(['7/7-8/6'])
   })
 
@@ -83,7 +84,7 @@ describeRealEphemeris('A: Denver, 1994, with a birth time', () => {
     expect(top.promise.en).toBe('A reading, not a promise.')
     expect(scene?.headline.en).toBe('One person stays to fold the chairs.')
     expect(scene?.say.en).toBe('“What’s the hardest part of your job?”')
-    expect(scene?.more.map((m) => m.date)).toEqual(['2027-09-21', '2027-12-29'])
+    expect(scene?.more.map((m) => m.date)).toEqual(['2027-09-21', '2027-12-08'])
     expect(`${share?.line.en} ${share?.message.en}`).not.toMatch(/August|\d{1,2}(?:st|nd|rd|th)/)
   })
 })
@@ -115,7 +116,7 @@ describeRealEphemeris('B: Phoenix, 1988, no birth time', () => {
 
   it('names who introduces them, and neither a face nor a house', () => {
     expect(f.partner).toMatchObject({ seat: '戌', place: 'older', west: null })
-    expect(f.heavy).toMatchObject({ from: '2027-05-18', to: '2027-11-10' })
+    expect(f.heavy?.weeks.map(span)).toEqual(['6/15-6/21', '9/28-10/4'])
     const { top, sure } = report.versions.single!
     expect(top.art.kind).toBe('thing')
     expect(top.artNote?.en).toContain('birth time')
@@ -177,7 +178,7 @@ describeRealEphemeris('with the site calendar', () => {
       return new Set(days.map((d) => `${month}-${d}`))
     })
     const report = buildYearlyReport(f)
-    expect(f.versions.flatMap((v) => v.dates)).toEqual([])
+    expect(f.versions.flatMap((v) => v.windows)).toEqual([])
     for (const v of Object.values(report.versions)) {
       expect(v!.scene).toBeNull()
       expect(faultsOf(report, v!)).toEqual([])
