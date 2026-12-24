@@ -47,6 +47,7 @@ vi.mock('@/lib/api/middleware', () => ({
           NOT_FOUND: 404,
           INTERNAL_ERROR: 500,
           DATABASE_ERROR: 500,
+          SERVICE_UNAVAILABLE: 503,
         }
         return NextResponse.json(
           { success: false, error: { code: result.error.code, message: result.error.message } },
@@ -76,6 +77,7 @@ vi.mock('@/lib/api/middleware', () => ({
     INTERNAL_ERROR: 'INTERNAL_ERROR',
     UNAUTHORIZED: 'UNAUTHORIZED',
     DATABASE_ERROR: 'DATABASE_ERROR',
+    SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   },
 }))
 
@@ -92,25 +94,23 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 // ---------------------------------------------------------------------------
-// Mock Prisma — models the route touches, plus the preserved-log model so we
-// can assert it is NOT deleted (C-option: keep accounting logs).
-// (SecurityAuditLog 는 미사용 모델로 2026-07 드랍 — mock 대상에서 제외.)
+// This file checks the door: who may delete and what the answer says. What is deleted and what
+// stays is checked with stores that keep state in realDeletion.test.ts.
 // ---------------------------------------------------------------------------
-vi.mock('@/lib/db/prisma', () => ({
-  prisma: {
-    user: { findUnique: vi.fn(), delete: vi.fn() },
-    sharedResult: { deleteMany: vi.fn() },
-    bonusCreditPurchase: { deleteMany: vi.fn() },
-    $transaction: vi.fn(),
-  },
+vi.mock('@/lib/db/prisma', () => ({ prisma: { user: { findUnique: vi.fn() } } }))
+
+vi.mock('@/lib/user/deleteAccount', () => ({
+  deleteAccount: vi.fn(),
+  StoreAwayError: class StoreAwayError extends Error {},
 }))
 
 import { DELETE } from '@/app/api/me/account/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
+import { deleteAccount, StoreAwayError } from '@/lib/user/deleteAccount'
 
 const USER_ID = 'user-1'
-const mockSession = { user: { id: USER_ID } }
+const mockSession = { user: { id: USER_ID, email: 'me@example.com' } }
 
 function makeRequest(body?: unknown, opts?: { invalidJson?: boolean }): NextRequest {
   return {
@@ -126,7 +126,7 @@ describe('Account API – DELETE /api/me/account', () => {
     vi.clearAllMocks()
     vi.mocked(getServerSession).mockResolvedValue(mockSession as any)
     vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: 'me@example.com' } as any)
-    vi.mocked(prisma.$transaction).mockResolvedValue([{ count: 0 }, { count: 0 }, {}] as any)
+    vi.mocked(deleteAccount).mockResolvedValue(undefined)
   })
 
   describe('Authentication', () => {
@@ -134,7 +134,7 @@ describe('Account API – DELETE /api/me/account', () => {
       vi.mocked(getServerSession).mockResolvedValue(null)
       const res = await DELETE(makeRequest({ confirm: 'me@example.com' }))
       expect(res.status).toBe(401)
-      expect(prisma.user.delete).not.toHaveBeenCalled()
+      expect(deleteAccount).not.toHaveBeenCalled()
     })
 
     it('returns 500 when getServerSession throws', async () => {
@@ -149,29 +149,28 @@ describe('Account API – DELETE /api/me/account', () => {
       const res = await DELETE(makeRequest({}))
       const data = await res.json()
       expect(data.error.code).toBe('VALIDATION_ERROR')
-      expect(prisma.$transaction).not.toHaveBeenCalled()
-      expect(prisma.user.delete).not.toHaveBeenCalled()
+      expect(deleteAccount).not.toHaveBeenCalled()
     })
 
     it('rejects when the body is invalid JSON', async () => {
       const res = await DELETE(makeRequest(undefined, { invalidJson: true }))
       const data = await res.json()
       expect(data.error.code).toBe('VALIDATION_ERROR')
-      expect(prisma.$transaction).not.toHaveBeenCalled()
+      expect(deleteAccount).not.toHaveBeenCalled()
     })
 
     it('rejects when confirm does not match the account email', async () => {
       const res = await DELETE(makeRequest({ confirm: 'wrong@example.com' }))
       const data = await res.json()
       expect(data.error.code).toBe('VALIDATION_ERROR')
-      expect(prisma.$transaction).not.toHaveBeenCalled()
+      expect(deleteAccount).not.toHaveBeenCalled()
     })
 
     it('rejects "DELETE" when the account has an email (must match email)', async () => {
       const res = await DELETE(makeRequest({ confirm: 'DELETE' }))
       const data = await res.json()
       expect(data.error.code).toBe('VALIDATION_ERROR')
-      expect(prisma.$transaction).not.toHaveBeenCalled()
+      expect(deleteAccount).not.toHaveBeenCalled()
     })
 
     it('accepts a matching email (case-insensitive, trimmed)', async () => {
@@ -179,14 +178,14 @@ describe('Account API – DELETE /api/me/account', () => {
       const data = await res.json()
       expect(res.status).toBe(200)
       expect(data.data.deleted).toBe(true)
-      expect(prisma.$transaction).toHaveBeenCalledTimes(1)
+      expect(deleteAccount).toHaveBeenCalledTimes(1)
     })
 
     it('accepts "DELETE" when the account has no email', async () => {
       vi.mocked(prisma.user.findUnique).mockResolvedValue({ email: null } as any)
       const res = await DELETE(makeRequest({ confirm: 'delete' }))
       expect(res.status).toBe(200)
-      expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: USER_ID } })
+      expect(deleteAccount).toHaveBeenCalledWith(USER_ID, null)
     })
 
     it('rejects a wrong phrase when the account has no email', async () => {
@@ -197,46 +196,46 @@ describe('Account API – DELETE /api/me/account', () => {
     })
   })
 
-  describe('Not found', () => {
-    it('returns NOT_FOUND and does not delete when the user is gone', async () => {
+  describe('The account is already gone (session of another device)', () => {
+    beforeEach(() => {
       vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
+    })
+
+    it('cleans up again and says that it is deleted', async () => {
       const res = await DELETE(makeRequest({ confirm: 'me@example.com' }))
-      const data = await res.json()
-      expect(data.error.code).toBe('NOT_FOUND')
-      expect(prisma.$transaction).not.toHaveBeenCalled()
-      expect(prisma.user.delete).not.toHaveBeenCalled()
+      expect(await res.json()).toEqual({ success: true, data: { deleted: true } })
+      expect(deleteAccount).toHaveBeenCalledWith(USER_ID, null)
+    })
+
+    it('still asks for the address of the session', async () => {
+      const res = await DELETE(makeRequest({ confirm: 'delete' }))
+      expect((await res.json()).error.code).toBe('VALIDATION_ERROR')
+      expect(deleteAccount).not.toHaveBeenCalled()
     })
   })
 
-  describe('Deletion behavior', () => {
-    it('deletes SharedResult and the user in one transaction', async () => {
+  describe('Answer', () => {
+    it('hands the current picture over and returns { deleted: true }', async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        email: 'me@example.com',
+        image: 'https://example.com/me.jpg',
+      } as any)
       const res = await DELETE(makeRequest({ confirm: 'me@example.com' }))
-      expect(res.status).toBe(200)
-      // EmailLog 모델 제거(2026-06-06) — 이제 SharedResult + user.delete(cascade) 만.
-      expect(prisma.sharedResult.deleteMany).toHaveBeenCalledWith({ where: { userId: USER_ID } })
-      expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: USER_ID } })
-      expect(prisma.$transaction).toHaveBeenCalledTimes(1)
+      expect(await res.json()).toEqual({ success: true, data: { deleted: true } })
+      expect(deleteAccount).toHaveBeenCalledWith(USER_ID, 'https://example.com/me.jpg')
     })
 
-    it('preserves accounting logs (does not delete them)', async () => {
-      await DELETE(makeRequest({ confirm: 'me@example.com' }))
-      expect(prisma.bonusCreditPurchase.deleteMany).not.toHaveBeenCalled()
+    it('a store that is away is its own answer', async () => {
+      vi.mocked(deleteAccount).mockRejectedValue(new StoreAwayError('photos'))
+      const res = await DELETE(makeRequest({ confirm: 'me@example.com' }))
+      expect((await res.json()).error.code).toBe('SERVICE_UNAVAILABLE')
     })
 
-    it('returns { deleted: true } on success', async () => {
+    it('returns DATABASE_ERROR when the database fails', async () => {
+      vi.mocked(deleteAccount).mockRejectedValue(new Error('DB down'))
       const res = await DELETE(makeRequest({ confirm: 'me@example.com' }))
-      const data = await res.json()
-      expect(data).toEqual({ success: true, data: { deleted: true } })
-    })
-  })
-
-  describe('Error handling', () => {
-    it('returns DATABASE_ERROR when the transaction throws', async () => {
-      vi.mocked(prisma.$transaction).mockRejectedValue(new Error('DB down'))
-      const res = await DELETE(makeRequest({ confirm: 'me@example.com' }))
-      const data = await res.json()
       expect(res.status).toBe(500)
-      expect(data.error.code).toBe('DATABASE_ERROR')
+      expect((await res.json()).error.code).toBe('DATABASE_ERROR')
     })
   })
 })
