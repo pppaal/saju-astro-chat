@@ -50,7 +50,8 @@ status: living
   프롬프트와 자료가 싫어하는 말투를 가르치지 않는지는
   [`counselorVoice.guard.test.ts`](../../tests/lib/prompts/counselorVoice.guard.test.ts)와 두 상담사의
   라벨 테스트가 지킨다.
-- 모양: 첫 문장이 답이고, 짧은 제목과 문단으로 나눈다. 목록과 표는 쓰지 않는다. 끝에는 이번 주에 해 볼 일 하나.
+- 모양: 첫 문장이 답이고, 짧은 제목과 문단으로 나눈다. 목록과 표는 쓰지 않는다. 끝에는 그 답과 이어지는 작은 일 하나를,
+  언제 하면 좋은지와 함께.
 - 화면: 답은 `stripReportMarkdown`(보고서 꼴 제거 — `## X` 제목은 낱말 그대로 굵은 한 줄로) 뒤
   `MarkdownMessage` 가 그린다. 그리기 직전 `normalizeChatMarkdown` 이 굵은 제목 줄 앞뒤에 빈 줄을
   넣고(한 줄 바꿈은 공백이라 본문에 붙었다), 굵은 글씨를 감싼 따옴표를 바깥으로 옮긴다(`**'…'**를` 은

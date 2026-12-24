@@ -468,9 +468,9 @@ function buildInstructions(
         `- slow runs: a slow planet's contact lasts from its run's start to its end, not to one peak or one "leaves orb"; "[square] Venus" = at a square to their Venus, "on the partnership point" = on it, not across from it; the date after a point is when it is first exact.${sources.saju ? ' "planets" in ## AT A GLANCE = these runs on that part of life.' : ''}`
       )
     }
-    // 날짜 규칙 — 기간은 포함 끝 없이 'from' · 'next … from'.
+    // 날짜 규칙 — 'A~B' 는 끝날까지, 'from' 만 있는 기간은 'next … from' 전날까지.
     lines.push(
-      '- dates: all YYYY-MM-DD; a period runs from its "from" date until the "next … from" date.'
+      '- dates: all YYYY-MM-DD; "A~B" includes B; a period with only a "from" date runs through the day before the "next … from" date.'
     )
 
     // 나이·십성·그 시기의 오행·관계·연애 신호 범례 — 데이터의 실제 라벨을 가리킨다. 줄마다 무엇이 계산된
@@ -493,7 +493,9 @@ function buildInstructions(
       `- 느린 구간: 느린 행성의 접촉은 그 구간이 시작할 때부터 끝날 때까지다. 정점 하나나 오브 이탈 하나로 끝나지 않는다; '[긴장] 금성' = 금성과 긴장각, '짝의 자리 위' = 그 자리 위(맞은편이 아님), 그 뒤 날짜는 처음 정확해지는 날.${sources.saju ? " ## 한눈에의 '행성' = 그 영역에 걸린 이 구간들." : ''}`
     )
   }
-  lines.push('- 날짜: 모두 YYYY-MM-DD; 기간은 "부터" 날짜에서 "다음 … 부터" 날짜 전까지.')
+  lines.push(
+    '- 날짜: 모두 YYYY-MM-DD; "A~B"는 B 날까지 들어가고, "부터"만 있는 시기는 "다음 … 부터" 전날까지.'
+  )
 
   lines.push(
     sources.saju
