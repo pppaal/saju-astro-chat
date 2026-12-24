@@ -55,7 +55,12 @@ const PAIRS: Record<string, [Person, Person]> = {
 }
 
 const NOT_A_COUPLE = ['friend', 'family', 'sibling', 'colleague', 'business'] as const
-const MAYBE_A_COUPLE = ['lover', 'crush', 'spouse', 'engaged', 'ex', 'other'] as const
+const MAYBE_A_COUPLE = ['lover', 'crush', 'engaged', 'ex', 'other'] as const
+/** 결혼할 때를 고른 줄 — 이미 결혼한 두 사람에게는 이 줄만 없다. */
+const WEDDING_ROW: Record<Lang, RegExp> = {
+  en: /^(?:marriage, the |\d{4}, (?:best weeks for|weeks to avoid for) a wedding)/,
+  ko: /^(?:결혼, |\d{4}년에 식)/,
+}
 
 /** 끌림 · 연애 · 결혼으로 읽을 말 — 고른 관계의 이름표만 빼고 어디에도 없어야 한다. */
 const ROMANCE: Record<Lang, RegExp> = {
@@ -117,6 +122,14 @@ describeRealEphemeris('two adults who are not a couple', () => {
           relation,
           same: true,
         })
+      // 부부는 그 결혼 줄과, 그 줄을 설명하는 표 머리말만 빠지고 나머지는 같다.
+      const lines = async (relation: string) =>
+        (await data(pair, relation, lang))
+          .split('\n')
+          .filter((l) => !/2027-01-05~2028-01-04/.test(l))
+      const [partners, spouses] = [await lines('lover'), await lines('spouse')]
+      expect(partners.filter((l) => WEDDING_ROW[lang].test(l)).length).toBeGreaterThan(0)
+      expect(spouses).toEqual(partners.filter((l) => !WEDDING_ROW[lang].test(l)))
       expect(lover).toContain(lang === 'en' ? 'Your spouse seats (' : '배우자 자리')
       expect(lover).toMatch(lang === 'en' ? /Attraction stars \(/ : /끌림의 신살\(/)
     }
