@@ -1,0 +1,221 @@
+/** The twelve orders and the days circled on the year grid. Both come from the same steps. */
+import type { Bi, CircledDay, MonthRow, YearVersion } from '../types'
+import type { PathStep } from '../facts/path'
+import { addDays, spanDays } from '../facts/dates'
+import { GROUP_OF } from '../facts/months'
+import {
+  ASK_ROWS,
+  DO_ROWS,
+  GO_OPEN,
+  GO_SCENE,
+  GO_TOGETHER,
+  LESS_PLAIN,
+  LESS_SINGLE,
+  LESS_WITH,
+  NIGHT_OUT,
+  SLOW_ROWS,
+  SLOW_TOGETHER,
+  WAIT_AGAIN,
+  WAIT_ROWS,
+  type GoRow,
+  type OrderRow,
+} from '../text/monthRows'
+import { YOUNG_ASK, YOUNG_DO, YOUNG_SLOW, YOUNG_WAIT, YOUNG_WAIT_AGAIN } from '../text/young'
+import { b, dateWords, fill, join, monthShort } from '../words'
+import { placeText, type Frame } from './frame'
+import { askWhy, doWhy, lessWhy, seatIndex, slowWhy, waitWhy, windowWhy } from './reasons'
+
+/** More dated rows than this, and nobody keeps any of them. */
+export const MAX_DATED = 7
+/** A longer stretch is named by its month alone. */
+const RANGE_DAYS = 14
+/** From this age on "work" may be long over. */
+const LATER_AGE = 65
+
+type Tag = NonNullable<MonthRow['tag']>
+const TAG: Readonly<Record<'go' | 'together' | 'ask' | 'wait' | 'slow', Tag>> = {
+  go: { text: b('Meet', '만나기'), tone: 'meet' },
+  together: { text: b('Together', '둘이서'), tone: 'meet' },
+  ask: { text: b('Ask', '말하기'), tone: 'ask' },
+  wait: { text: b('Wait', '기다리기'), tone: 'wait' },
+  slow: { text: b('Slow', '천천히'), tone: 'slow' },
+}
+
+/** Names on the year grid: short, so the orders are not printed twice. */
+const MARK: Readonly<
+  Record<'go' | 'together' | 'ask' | 'wait' | 'waitYoung' | 'less', { title: Bi; tone: CircledDay['tone'] }>
+> = {
+  go: { title: b('Meet someone new', '새로운 사람 만나기'), tone: 'meet' },
+  together: { title: b('Just the two of you', '둘만의 날'), tone: 'meet' },
+  ask: { title: b('Good days to ask', '부탁하기 좋은 때'), tone: 'ask' },
+  wait: { title: b('No big requests at work', '회사에 큰 부탁은 미루기'), tone: 'wait' },
+  waitYoung: { title: b('No big requests at school', '학교에 큰 부탁은 미루기'), tone: 'wait' },
+  less: { title: b('The one evening out', '이번 달 약속 하루'), tone: 'slow' },
+}
+
+/** Which steps print a date. A year with more than seven of them loses "less" first, then "ask". */
+function datedSteps(path: readonly PathStep[]): Set<PathStep> {
+  const wants = (s: PathStep) =>
+    s.rule === 'go' ||
+    s.rule === 'wait' ||
+    (s.rule === 'ask' && spanDays(s) <= RANGE_DAYS) ||
+    (s.rule === 'less' && s.day !== null)
+  const dated = path.filter(wants)
+  for (const rule of ['less', 'ask'] as const)
+    for (const s of dated.filter((x) => x.rule === rule).reverse())
+      if (dated.length > MAX_DATED) dated.splice(dated.indexOf(s), 1)
+  return new Set(dated)
+}
+
+/** Takes the rows of a table in turn, starting where the birth day says. No row twice in a year. */
+function dealer(start: number) {
+  const taken = new Map<readonly unknown[], number>()
+  return <T>(table: readonly T[]): T => {
+    const n = taken.get(table) ?? 0
+    taken.set(table, n + 1)
+    return table[(start + n) % table.length]
+  }
+}
+
+const withRange = (order: Bi, s: { from: string; to: string }): Bi =>
+  fill(b(`${order.en.replace(/\.$/, '')}, {range}.`, `{range}, ${order.ko}.`), {
+    range: dateWords.range(s),
+  })
+
+export interface MonthPart {
+  months: YearVersion['months']
+  calendar: YearVersion['calendar']
+}
+
+export function buildMonths(x: Frame): MonthPart {
+  const { f, v, version } = x
+  const young = version === 'young'
+  const dated = datedSteps(v.path)
+  const deal = dealer(seatIndex(f))
+  let letterTurn = seatIndex(f)
+  const topics = new Set<string>()
+  let lessTurn = 0
+  const circled: CircledDay[] = []
+  const circle = (
+    s: PathStep,
+    mark: (typeof MARK)[keyof typeof MARK],
+    days: Pick<CircledDay, 'date' | 'to'>,
+    order: Bi,
+    say: Bi | null
+  ) => circled.push({ ...days, month: s.month, tone: mark.tone, title: mark.title, note: join(order, say) })
+
+  const rowOf = (s: PathStep): MonthRow => {
+    const base = {
+      month: s.month,
+      name: monthShort(s.month),
+      rule: s.rule,
+      span: { from: s.from, to: s.to },
+      date: null,
+    }
+    const text = (r: OrderRow, values: Record<string, Bi> = {}) => ({
+      order: fill(r.order, values),
+      say: r.say ? fill(r.say, values) : null,
+      detail: fill(r.detail, values),
+    })
+
+    if (s.rule === 'go') {
+      const picked = x.days.find((d) => d.day === s.day)
+      if (!picked) throw new Error('a meeting month without its day')
+      const date = s.day.date
+      const order = placeText(x, picked.row.order, date)
+      const together = version === 'with'
+      const main = picked === x.main
+      const { say, detail } = deal<GoRow>(
+        together ? (main ? NIGHT_OUT : GO_TOGETHER) : main ? GO_SCENE : GO_OPEN
+      )
+      circle(s, together ? MARK.together : MARK.go, { date, to: null }, order, say)
+      return {
+        ...base,
+        tag: together ? TAG.together : TAG.go,
+        order,
+        date,
+        say,
+        detail,
+        why: windowWhy(f, f.windows[s.window]),
+      }
+    }
+
+    if (s.rule === 'ask') {
+      const t = text((young ? YOUNG_ASK : ASK_ROWS)[s.ask.role])
+      const order = dated.has(s) ? withRange(t.order, s) : b(`${t.order.en}.`, `${t.order.ko}.`)
+      circle(s, MARK.ask, { date: s.from, to: s.to }, order, t.say)
+      return { ...base, ...t, tag: TAG.ask, order, why: askWhy(f, s, letterTurn++) }
+    }
+
+    if (s.rule === 'wait') {
+      const table = young ? (s.again ? YOUNG_WAIT_AGAIN : YOUNG_WAIT) : s.again ? WAIT_AGAIN : WAIT_ROWS
+      const t = text(deal(table), {
+        to: dateWords.plain(s.hold.to),
+        after: dateWords.plain(addDays(s.hold.to, 1)),
+      })
+      if (!s.again)
+        circle(s, young ? MARK.waitYoung : MARK.wait, { date: s.hold.from, to: s.hold.to }, t.order, t.say)
+      return { ...base, ...t, tag: TAG.wait, why: waitWhy(f, s) }
+    }
+
+    if (s.rule === 'less') {
+      const day = dated.has(s) ? s.day : null
+      const t = day
+        ? text(deal(version === 'with' ? LESS_WITH : LESS_SINGLE), {
+            d: dateWords.inMonth(day.date),
+            nth: dateWords.nth(day.date),
+          })
+        : text(deal(LESS_PLAIN))
+      if (day) circle(s, MARK.less, { date: day.date, to: null }, t.order, t.say)
+      return {
+        ...base,
+        ...t,
+        date: day?.date ?? null,
+        tag: TAG.slow,
+        why: lessWhy(f, s.month, lessTurn++, day),
+      }
+    }
+
+    if (s.rule === 'slow') {
+      const [{ area, how }] = s.slow.areas
+      const table =
+        area === 'self'
+          ? LESS_PLAIN
+          : young
+            ? YOUNG_SLOW[area === 'day' ? 'month' : area][how]
+            : version === 'with' && area === 'day'
+              ? SLOW_TOGETHER[how]
+              : SLOW_ROWS[area][how]
+      return { ...base, ...text(deal(table)), tag: TAG.slow, why: slowWhy(f, s) }
+    }
+
+    const row = young
+      ? deal(YOUNG_DO[s.segment.role])
+      : DO_ROWS[s.segment.role][GROUP_OF[s.segment.topic]]
+    return { ...base, ...text(row), tag: null, why: doWhy(f, s, letterTurn++, topics) }
+  }
+
+  const rows = v.path.map(rowOf)
+  return {
+    months: {
+      title: b('One thing a month.', '한 달에 하나씩.'),
+      lead: join(
+        b('Tap a month for the words to say, and why.', '달을 누르면 할 말과 이유가 나와요.'),
+        f.context.ageOnJan1 >= LATER_AGE
+          ? b(
+              'Where it says work, read the people you give most of your time to.',
+              '일이라고 쓴 곳은 시간을 제일 많이 쓰는 사람들로 읽으세요.'
+            )
+          : null
+      ),
+      rows,
+      button: b('Add these to my calendar', '내 캘린더에 넣기'),
+    },
+    calendar: {
+      title: b('Your year on one page.', '한 장으로 보는 한 해.'),
+      lead: b('Only the days with something to do are marked.', '할 일이 있는 날만 표시했어요.'),
+      days: circled.sort((a, z) => a.date.localeCompare(z.date)),
+    },
+  }
+}
+

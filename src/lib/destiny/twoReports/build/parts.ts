@@ -1,0 +1,281 @@
+/** The parts under the twelve months. A part without a fact behind it is left out. */
+import type { PlaceId, ReportPart } from '../types'
+import type { ReportFacts } from '../facts'
+import type { PillarId } from '../facts/partner'
+import { HABITS, VENUS_STYLE } from '../text/habits'
+import { COUPLES } from '../text/couple'
+import {
+  BEFORE,
+  HEAVY_BODY,
+  HEAVY_POINT,
+  MOVE_SIGNS,
+  MOVE_SIGNS_YOUNG,
+  PAST_ADULT,
+  PAST_CHILD,
+  WORK_TEXT,
+  WORK_YOUNG,
+} from '../text/parts'
+import { ROLE_MEANS } from '../text/monthRows'
+import { AGE, DISTANCE, FACES, INTRODUCER, SEATS, WORK_OF_PLANET } from '../text/person'
+import { ANIMAL, b, cap, capBi, dateWords, fill, join, PLANET, why } from '../words'
+import { ADULT_AGE } from '../config'
+import { signIndex, signOf } from '../facts/context'
+import type { Frame } from './frame'
+import { habitWhy, heavyWhy, seatIndex, seatOf, touchyWhy, yearWhy } from './reasons'
+
+const FAR_PLACES: ReadonlySet<PlaceId> = new Set(['h5', 'h7', 'h9', 'h11', 'h12'])
+const HOBBY_PLACES: ReadonlySet<PlaceId> = new Set(['h5', 'h9', 'h11'])
+function nearFits(distance: PillarId, place: PlaceId): boolean {
+  if (!place.startsWith('h')) return true
+  if (distance === 'year') return FAR_PLACES.has(place)
+  if (distance === 'time') return HOBBY_PLACES.has(place)
+  return place !== 'h9'
+}
+
+function personPart(f: ReportFacts): ReportPart | null {
+  const p = f.partner
+  if (!p) return null
+  const s = SEATS[p.seat]
+  const facts: ReportPart['facts'] = []
+  if (p.west) facts.push({ name: b('Face', '얼굴'), text: FACES[p.west.sign].full })
+  // Without a face the build stands on screen 1 already.
+  if (p.west && s.build) facts.push({ name: b('Build', '체격'), text: s.build })
+  if (p.west) {
+    const { list } = WORK_OF_PLANET[p.west.work]
+    facts.push({ name: b('Work', '하는 일'), text: b(`${cap(list.en)}.`, `${list.ko}.`) })
+  }
+  // Two clues out of two traditions. Where they do not fit the place of the scene, the scene stands alone.
+  if (p.distance && nearFits(p.distance, p.place))
+    facts.push({ name: b('Near or far', '가까운지'), text: DISTANCE[p.distance] })
+  const { id } = p.introducer
+  if (p.place === id || (id !== 'self' && id !== 'nobody'))
+    facts.push({ name: b('Who introduces you', '누가 이어 주나'), text: INTRODUCER[id] })
+  if (p.age) facts.push({ name: b('Age', '나이'), text: AGE[p.age] })
+  return {
+    id: 'person',
+    label: b('The person', '그 사람'),
+    headline: s.headline,
+    lines: [
+      join(b('What goes wrong:', '꼬이는 때:'), s.trips),
+      join(b('What helps:', '도움 되는 것:'), s.works),
+    ],
+    facts,
+    say: null,
+    question: null,
+    // The reason stands behind the scene already.
+    why: null,
+  }
+}
+
+function togetherPart(f: ReportFacts): ReportPart {
+  const c = COUPLES[seatOf(f)]
+  // The first touchy month stands on screen 1; a second one is named here.
+  const [first, second] = f.touchy
+  return {
+    id: 'together',
+    label: b('The two of you', '두 사람'),
+    headline: c.part,
+    lines: [
+      join(b('What goes wrong:', '꼬이는 때:'), c.trips),
+      join(b('What helps:', '도움 되는 것:'), c.works),
+      ...(second
+        ? [
+            fill(b('{range} is touchy again. The same rule helps.', '{range:은} 다시 부딪히기 쉬워요. 방법은 같아요.'), {
+              range: dateWords.range(second),
+            }),
+          ]
+        : []),
+    ],
+    facts: [],
+    say: null,
+    question: null,
+    why: first ? yearWhy(f, true) : second ? touchyWhy(f, second) : null,
+  }
+}
+
+function workPart({ f, v: { path } }: Frame): ReportPart {
+  const { minor } = f.context
+  const { shape, hold } = f.work
+  const text = minor ? WORK_YOUNG[shape.verdict] : WORK_TEXT[shape.verdict][seatIndex(f) % 3]
+  const today = f.context.today
+  const v = {
+    year: b(String(f.year.year), String(f.year.year)),
+    careerFrom: shape.careerFrom ? dateWords.plain(shape.careerFrom) : b('', ''),
+    jupiter: shape.jupiterDate ? dateWords.plain(shape.jupiterDate) : b('', ''),
+  }
+  const signs = shape.signs.map((s) => fill((minor ? MOVE_SIGNS_YOUNG : MOVE_SIGNS)[s], v))
+  // The same weeks as in the twelve orders, so the two never disagree.
+  const best = path.filter((s) => s.rule === 'ask' && s.to >= today)
+  const waits = hold.filter((h) => h.to >= today)
+  const facts: ReportPart['facts'] = []
+  if (best.length && !minor)
+    facts.push({ name: b('Best weeks to apply or ask', '지원하거나 부탁하기 좋은 때'), text: rangeList(best) })
+  if (waits.length && !minor) facts.push({ name: b('Better not', '피할 때'), text: rangeList(waits) })
+  return {
+    id: 'work',
+    label: minor ? b('School', '학교') : b('Work', '일'),
+    headline: text.headline,
+    lines: [...text.lines],
+    facts,
+    say: null,
+    question: null,
+    why: signs.length
+      ? why(
+          b(
+            `${signs.length === 1 ? 'One sign out of four' : `${COUNT[signs.length]} signs out of four`}: ${signs.map((s) => s.en).join('; ')}.`,
+            `네 가지 신호 가운데 ${COUNT_KO[signs.length]}. ${signs.map((s) => s.ko).join('. ')}.`
+          ),
+          b(
+            'We count four signs: a letter of the year combined with the birth month, a clash between them, a tenth-house profection year, Jupiter at the MC. Two or more read as "move".',
+            '신호 네 가지를 세요. 올해 글자와 태어난 달의 합, 둘의 충, 10하우스의 해(프로펙션), 중천점(MC)의 목성. 둘 이상이면 "옮기기"로 봐요.'
+          )
+        )
+      : why(
+          b(
+            'We look for four signs of a change. None of them is there this year.',
+            '바뀐다는 신호 네 가지를 봐요. 올해는 하나도 없어요.'
+          ),
+          b(
+            'The four: a letter of the year combined with the birth month, a clash between them, a tenth-house profection year, Jupiter at the MC.',
+            '네 가지: 올해 글자와 태어난 달의 합, 둘의 충, 10하우스의 해(프로펙션), 중천점(MC)의 목성.'
+          )
+        ),
+  }
+}
+const rangeList = (spans: ReadonlyArray<{ from: string; to: string }>) =>
+  b(
+    `${spans.map((s) => dateWords.range(s).en).join(', and ')}.`,
+    `${spans.map((s) => dateWords.range(s).ko).join(', ')}.`
+  )
+const COUNT_KO = ['', '하나예요', '둘이에요', '셋이에요', '넷이 다 있어요'] as const
+const COUNT = ['', 'One', 'Two', 'Three', 'All four'] as const
+
+function youPart(f: ReportFacts): ReportPart {
+  const { natal, longitudes, facts, minor } = f.context
+  const habit = HABITS[natal.dayStem + natal.dayBranch]
+  // Without a birth time Venus may have changed its sign that day: then nothing is said about it.
+  const venus = longitudes.Venus
+  const sure =
+    typeof venus === 'number' &&
+    (!facts.meta.timeUnknown || signIndex(venus - 0.7) === signIndex(venus + 0.7))
+  const past = f.past
+  const question = past
+    ? join(
+        fill(b('{year} was the last {animal} year.', '지난 {animal}의 해는 {year}년이에요.'), {
+          year: b(String(past.year), String(past.year)),
+          animal: ANIMAL[f.year.branch],
+        }),
+        (past.age >= ADULT_AGE ? PAST_ADULT : PAST_CHILD)[past.touch.area][past.touch.how]
+      )
+    : null
+  return {
+    id: 'you',
+    label: b('You', '나'),
+    headline: habit.headline,
+    lines: [
+      habit.line,
+      ...(sure && !minor ? [VENUS_STYLE[signOf(venus)]] : []),
+      ...(f.year.chapter ? [chapterLine(f.year.chapter)] : []),
+    ],
+    facts: [],
+    say: null,
+    question,
+    why: habitWhy(f),
+  }
+}
+
+/** Saju counts life in ten-year chapters. Only named when a new one starts inside the year. */
+const chapterLine = (c: NonNullable<ReportFacts['year']['chapter']>) =>
+  fill(
+    b(
+      'Around {date} a new ten-year chapter of your saju starts. The last one was about {before}. This one is about {role}.',
+      '{date} 무렵 사주의 새 10년이 시작돼요. 지난 10년의 주제는 {before:이었고}, 앞으로 10년은 {role:이에요}.'
+    ),
+    { date: dateWords.plain(c.date), before: ROLE_MEANS[c.before], role: ROLE_MEANS[c.role] }
+  )
+
+function hardPart(f: ReportFacts): ReportPart | null {
+  const { heavy } = f
+  if (!heavy) return null
+  const body = HEAVY_BODY[heavy.body]
+  const point = HEAVY_POINT[heavy.point][f.context.minor ? 'young' : 'adult']
+  const range = dateWords.range(heavy)
+  return {
+    id: 'hard',
+    label: b('The hard stretch', '힘든 때'),
+    headline: capBi(fill(f.context.minor ? body.young : body.headline, { range })),
+    lines: [
+      point.looks,
+      point.act,
+      ...(heavy.startsBefore || heavy.runsPast
+        ? [
+            heavy.startsBefore && heavy.runsPast
+              ? b('It started last year and runs into the next one.', '작년에 시작해서 내년까지 이어져요.')
+              : heavy.startsBefore
+                ? b('It started last year. This is the end of it.', '작년에 시작된 일이고, 올해 끝나요.')
+                : b('It runs into the next year.', '내년까지 이어져요.'),
+          ]
+        : []),
+    ],
+    facts: [],
+    say: null,
+    question: null,
+    why: heavyWhy(f),
+  }
+}
+
+const between = (s: { from: string; to: string }) =>
+  b(`between ${dateWords.plain(s.from).en} and ${dateWords.plain(s.to).en}`, dateWords.range(s).ko)
+
+function beforePart(f: ReportFacts, version: 'single' | 'with'): ReportPart | null {
+  const [first, ...others] = f.returns.filter((r) => r.to >= f.context.today)
+  if (!first) return null
+  const t = BEFORE[version][String(first.who) as '5' | '7' | '11' | 'venus']
+  const when = between(first)
+  return {
+    id: 'before',
+    label: b('Someone from before', '예전 사람'),
+    headline: fill(t.headline, { range: when }),
+    lines: [
+      ...t.lines,
+      ...(others.length
+        ? [
+            fill(b('The same can happen {also}.', '{also}에도 비슷할 수 있어요.'), {
+              also: b(
+                others.map((r) => between(r).en).join(', and '),
+                others.map((r) => dateWords.range(r).ko).join(', ')
+              ),
+            }),
+          ]
+        : []),
+    ],
+    facts: [],
+    say: t.say,
+    question: null,
+    why: why(
+      fill(
+        b(
+          'Mercury seems to walk backward in those weeks, and that is when old matters come back. It crosses the part of your chart for {means}.',
+          '이때 수성이 거꾸로 가는 것처럼 보여요. 지난 일이 돌아오는 때로 읽어요. 내 차트에서는 {means} 자리를 지나가요.'
+        ),
+        { means: t.means }
+      ),
+      first.who === 'venus'
+        ? b('Mercury retrograde over natal Venus.', '수성 역행, 내 금성 위를 지나감.')
+        : fill(b('Mercury retrograde through house {house} (whole signs).', '수성 역행, {house}하우스를 지나감(홀사인).'), {
+            house: b(String(first.who), String(first.who)),
+          })
+    ),
+  }
+}
+
+export function buildParts(x: Frame): ReportPart[] {
+  const { f, version } = x
+  return [
+    version === 'single' ? personPart(f) : version === 'with' ? togetherPart(f) : null,
+    workPart(x),
+    youPart(f),
+    hardPart(f),
+    version === 'young' ? null : beforePart(f, version),
+  ].filter((p): p is ReportPart => p !== null)
+}

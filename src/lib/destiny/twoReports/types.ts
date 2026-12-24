@@ -188,7 +188,9 @@ export interface CircledDay {
   to: string | null
   month: number
   tone: 'meet' | 'ask' | 'wait' | 'slow'
+  /** Short, for the list under the grid and the title of the calendar entry. */
   title: Bi
+  /** Only for the text of the calendar entry; not on the page. */
   note: Bi
 }
 
@@ -222,6 +224,8 @@ export interface YearlyReport {
   /** Goes up when a stored report could no longer be drawn by the screens. */
   v: 1
   year: number
+  /** The reader's day on which the report was made, 'YYYY-MM-DD'. Later days of the year were still open. */
+  madeOn: string
   /** Where the days are counted, an IANA time zone. */
   datesTz: string
   timeKnown: boolean
