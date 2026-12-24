@@ -39,7 +39,7 @@ ${t.when}
 **넘길 때 할 말**
 날짜부터 말하세요. "저는 이 날까지만 할게요. 장부는 다음 분께 직접 알려 드릴게요." 통장 비밀번호도 그날 바꾸세요. 열흘 안에 맡겠다는 사람이 없으면 회비와 연락을 둘로 나누고, 반만 맡겠다고 하면 그 반부터 넘기세요. 두 달 안에 공연이 있다면 제 답도 달라져요. 그때는 공연 다음 날로 잡으세요.
 
-1월 10일 목요일 연습 전에 장부 첫 장만 사진으로 찍어 두세요.
+1월 10일 목요일 연습 전에 지휘자에게 그만두는 날부터 말하세요.
 
 ||FOLLOWUP||["누구에게 넘기는 게 좋을까요?", "거절하고 나서 마음이 불편하면요?"]
 ${END.ko}`
@@ -61,7 +61,7 @@ ${t.when}
 **What to tell the choir**
 Lead with the date. "I'm doing this until then. I'll show the next person the books myself." Change the bank password that same day. If nobody steps up within a week, split it into dues and phone calls, and hand over whichever half finds a taker. A concert less than two months away would change my answer: then make it the day after.
 
-On Thursday, January 10, before rehearsal, take a photo of the first page of the books.
+On Thursday, January 10, before rehearsal, tell the conductor the day you stop.
 
 ||FOLLOWUP||["Who should I hand it to?", "What if I feel bad after saying no?"]
 ${END.en}`
@@ -137,7 +137,7 @@ ${t.began} 그때 유난히 자주 다투셨나요?
 **떠나기 좋은 때**
 ${t.when}
 
-1월 12일 토요일에 다음 여행 짐 목록을 둘로 나눠 적어 보세요.
+1월 12일 토요일에 짐 목록에서 약과 양말을 정민 님 몫으로 빼 두세요.
 
 ||FOLLOWUP||["여행지는 누가 고르는 게 좋아요?", "화났을 때 먼저 풀려면요?"]
 ${END.ko}`
@@ -157,7 +157,7 @@ ${t.began} Did you two argue more than usual then?
 **When to go**
 ${t.when}
 
-On Saturday, January 12, write the list for the next trip and split it in two.
+On Saturday, January 12, take the socks and the medicine off your list and put them on his.
 
 ||FOLLOWUP||["Who should pick the place?", "How do I calm things down first?"]
 ${END.en}`
