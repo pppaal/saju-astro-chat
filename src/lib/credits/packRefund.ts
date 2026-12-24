@@ -5,8 +5,8 @@
  * 그대로 돌려준다. 카드 수수료는 빼지 않는다.
  *
  * 순서(라우트): claimBonusPurchaseForRefund → sendPackRefund → 'refused' 일 때만 rollback.
- *  - 답이 하나라도 애매했으면(연결 끊김 · 5xx · 처리 중) 그 뒤에 온 거절은 증거가 아니다. Stripe 의
- *    환불 목록을 보고, 그래도 모르면 'unknown'.
+ *  - 'refused' 는 Stripe 의 환불 목록에 이 팩의 환불이 없을 때만. 앞선 답이 하나라도 애매했으면
+ *    (연결 끊김 · 5xx · 처리 중) 뒤에 온 거절은 증거가 아니다 → 'unknown'.
  *  - 'unknown' 에서는 크레딧을 돌려주지 않는다 — 환불이 나갔을 수 있다. 같은 팩으로 다시 부르면
  *    (resuming) 이어서 끝낸다.
  *  - 멱등키는 팩에 고정이다. Stripe 는 한 키에 준 답을 되풀이하므로, 5xx 로 끝난 키만 이번 시도의
@@ -69,12 +69,11 @@ function done(refund: Stripe.Refund): PackRefundDone {
  * Stripe 오류가 이 요청에 대해 말해 주는 것.
  *  - already: 결제가 이미 전부 환불돼 있다.
  *  - never: 환불할 수 없는 결제다.
- *  - refused: 요청을 읽고 거절했다.
- *  - turned-away: 읽기 전에 돌려보냈다(키 · 권한 · 너무 잦은 요청).
+ *  - refused: 이 요청은 받지 않았다. 앞서 보낸 요청에 대해서는 아무 말도 아니다.
  *  - unclear: 환불이 나갔을 수도 있다. 같은 키로 다시 물어도 된다.
  *  - spent: 환불이 나갔을 수도 있고, 이 키로는 같은 답만 돌아온다.
  */
-type Said = 'already' | 'never' | 'refused' | 'turned-away' | 'unclear' | 'spent'
+type Said = 'already' | 'never' | 'refused' | 'unclear' | 'spent'
 
 function readError(err: unknown): Said {
   const { statusCode, code, rawType } = (err ?? {}) as {
@@ -88,8 +87,7 @@ function readError(err: unknown): Said {
     return 'unclear'
   }
   if (rawType === 'idempotency_error' || (statusCode && statusCode >= 500)) return 'spent'
-  if (!statusCode || statusCode < 400) return 'unclear'
-  return [401, 403, 429].includes(statusCode) ? 'turned-away' : 'refused'
+  return !statusCode || statusCode < 400 ? 'unclear' : 'refused'
 }
 
 /** 이 결제에 이미 나간 환불. 우리가 이 팩으로 보낸 것만 보거나(ours), 아무 환불이나 본다. */
@@ -151,16 +149,13 @@ async function send(
       logger.warn('[packRefund] Stripe did not confirm the refund', { purchaseId, said, err })
     }
 
-    if (!doubt && (said === 'refused' || said === 'never')) return { status: 'refused' }
-    if (!doubt && said === 'turned-away') {
-      const sent = await findRefund(stripe, pack, 'ours').catch(() => null)
-      return sent ? done(sent) : { status: 'refused' }
-    }
-
+    // 거절도 목록을 보고 믿는다: 끊긴 연결은 라이브러리가 스스로 한 번 더 보내서, 이 답이 두 번째
+    // 요청의 답일 수 있다. 목록을 못 보면 던진다 → 'unknown'.
     const sent = await findRefund(stripe, pack, said === 'already' ? 'any' : 'ours')
     if (sent) return done(sent)
     if (said === 'never') return { status: 'refused' }
-    if (said !== 'unclear' && said !== 'spent') return { status: 'unknown' }
+    if (said === 'refused') return { status: doubt ? 'unknown' : 'refused' }
+    if (said === 'already') return { status: 'unknown' }
 
     doubt = true
     if (said === 'spent') idempotencyKey = `refund_pack_${purchaseId}_${claimedAt.getTime()}`

@@ -8,6 +8,8 @@
  *    증거가 아니다. 모르면 'unknown'.
  */
 
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Stripe from 'stripe'
 
@@ -128,38 +130,59 @@ describe('sendPackRefund — 결제 전액', () => {
 })
 
 describe('sendPackRefund — 처음 받은 답이 거절', () => {
+  // 끊긴 연결은 라이브러리가 스스로 다시 보내므로, 처음 받은 답이 처음 보낸 요청의 답이 아닐 수
+  // 있다. 거절은 환불 목록을 봐야 거절이다.
   it.each([
     ['분쟁 중인 결제', badRequest('charge_disputed')],
+    ['환불할 수 없는 결제', badRequest('charge_not_refundable')],
     ['이유를 말하지 않는 잘못된 요청', badRequest()],
-  ])('%s → refused, 찾아보지 않는다', async (_name, error) => {
-    create.mockRejectedValue(error)
-    expect(await send()).toEqual({ status: 'refused' })
-    expect(create).toHaveBeenCalledTimes(1)
-    expect(list).not.toHaveBeenCalled()
-  })
-
-  // 이 답들은 환불을 읽기 전에 나온다. 한 번 찾아보고, 없으면 거절이다.
-  it.each([
     ['키 권한', badKey()],
     ['권한 없음', noPermission()],
     ['너무 잦은 요청', tooMany()],
-  ])('%s → 한 번 찾아보고 없으면 refused', async (_name, error) => {
+  ])('%s → 한 번 찾아본다: 없으면 refused, 못 찾아보면 unknown', async (_name, error) => {
     create.mockRejectedValue(error)
     expect(await send()).toEqual({ status: 'refused' })
     expect(create).toHaveBeenCalledTimes(1)
     expect(list).toHaveBeenCalledTimes(1)
 
-    list.mockRejectedValue(error)
-    expect(await send()).toEqual({ status: 'refused' })
-
     list.mockResolvedValue({ data: [refund()] })
     expect(await send()).toMatchObject({ status: 'refunded', refundId: 're_1' })
+
+    list.mockRejectedValue(error)
+    expect(await send()).toEqual({ status: 'unknown' })
   })
 
-  it('한 번의 시도는 요청 하나다 — 라이브러리가 몰래 다시 보내지 않는다', async () => {
+  it('한 번의 시도는 요청 하나다', async () => {
     create.mockResolvedValue(refund())
     await send()
     expect(create.mock.calls[0][1]).toMatchObject({ maxNetworkRetries: 0 })
+  })
+
+  // 진짜 라이브러리로: maxNetworkRetries 가 0 이어도 끊긴 요청은 한 번 더 간다.
+  it.each([
+    [429, 429],
+    [403, 500],
+    [400, 500],
+  ])('끊긴 요청이 환불을 냈고 다시 보낸 답이 %i, 찾아본 답이 %i → unknown', async (again, look) => {
+    const asked: string[] = []
+    const server = createServer((req, res) => {
+      asked.push(req.method ?? '')
+      req.resume()
+      if (asked.length === 1) return void req.socket.destroy()
+      res.writeHead(req.method === 'GET' ? look : again, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ error: { type: 'invalid_request_error', message: 'x' } }))
+    })
+    await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready))
+    try {
+      const { port } = server.address() as AddressInfo
+      const real = new Stripe('sk_test_x', { host: '127.0.0.1', port, protocol: 'http' })
+      expect(await sendPackRefund(real, PACK, { claimedAt: CLAIMED_AT })).toEqual({
+        status: 'unknown',
+      })
+      expect(asked.slice(0, 3)).toEqual(['POST', 'POST', 'GET'])
+    } finally {
+      server.close()
+    }
   })
 
   it('이미 환불된 결제면 그 환불을 찾아 환불로 답한다', async () => {
