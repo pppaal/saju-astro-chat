@@ -31,7 +31,7 @@ vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
-    bonusCreditPurchase: { findFirst: vi.fn() },
+    bonusCreditPurchase: { findFirst: vi.fn(), count: vi.fn() },
     creditTransaction: { findMany: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -46,6 +46,8 @@ import { POST } from '@/app/api/me/refund-credit-pack/route'
 import { getServerSession } from '@/lib/auth/session'
 import { prisma } from '@/lib/db/prisma'
 import { getStripeOrNull } from '@/lib/stripe/client'
+import { creditExpiresAt, type CreditGrantSource } from '@/lib/config/creditValidity'
+import { REFEREE_CREDITS } from '@/lib/referral/rewards'
 
 // 원자적 claim+reclaim / 롤백 트랜잭션 mock. route 는 prisma.$transaction(cb)
 // 를 interactive 형태로 호출하므로 cb(tx) 를 실행해 준다. updateMany 의 count
@@ -145,6 +147,8 @@ function setupHappyPath(overrides: PurchaseOverrides = {}) {
   setupTx(1)
 
   vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([])
+  // Friend bonuses given after this purchase that were used: none.
+  vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValue(0)
 
   stripeMock = {
     refunds: {
@@ -408,6 +412,149 @@ describe('POST /api/me/refund-credit-pack', () => {
       expect(res.status).toBe(400)
       expect((await res.json()).error.message).toBe('already_refunded_or_expired')
       expect(stripeMock.refunds.create).not.toHaveBeenCalled()
+    })
+  })
+
+  // A first purchase gives the friend bonus on top. The bonus ends before the pack, so it is spent
+  // first. Once it has been used, the pack that brought it counts as used. The lots below get their
+  // real end dates and are spent in the real order.
+  describe('the friend bonus that came with a pack', () => {
+    type Lot = {
+      id: string
+      userId: string
+      source: CreditGrantSource
+      amount: number
+      remaining: number
+      createdAt: Date
+      expiresAt: Date
+    }
+    const DAY = 86_400_000
+
+    const lot = (id: string, source: CreditGrantSource, amount: number, createdAt: Date): Lot => ({
+      id,
+      userId: 'user-1',
+      source,
+      amount,
+      remaining: amount,
+      createdAt,
+      expiresAt: creditExpiresAt(source, createdAt),
+    })
+
+    function spend(lots: Lot[], n: number) {
+      const order = lots
+        .filter((l) => l.remaining > 0)
+        .sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime())
+      for (const l of order) {
+        const take = Math.min(l.remaining, n)
+        l.remaining -= take
+        n -= take
+      }
+    }
+
+    function firstPurchase() {
+      const now = Date.now()
+      const signup = lot('signup-1', 'signup', 5, new Date(now - 2 * DAY))
+      const pack = lot('purchase-1', 'purchase', 8, new Date(now - DAY))
+      const bonus = lot('referral-1', 'referral', REFEREE_CREDITS, new Date(now - DAY + 50))
+      return { signup, pack, bonus, lots: [signup, pack, bonus] }
+    }
+
+    /** Both reads of the route answer from the list of lots. */
+    function wire(lots: Lot[], target: Lot) {
+      setupHappyPath()
+      vi.mocked(prisma.bonusCreditPurchase.findFirst).mockResolvedValue({
+        ...target,
+        expired: false,
+        stripePaymentId: 'pi_1',
+      } as never)
+      vi.mocked(prisma.bonusCreditPurchase.count).mockImplementation((async (args: {
+        where: {
+          userId: string
+          source: string
+          amount: number
+          createdAt: { gte: Date }
+          remaining: { lt: number }
+        }
+      }) => {
+        const w = args.where
+        return lots.filter(
+          (l) =>
+            l.userId === w.userId &&
+            l.source === w.source &&
+            l.amount === w.amount &&
+            l.createdAt >= w.createdAt.gte &&
+            l.remaining < w.remaining.lt
+        ).length
+      }) as never)
+    }
+
+    it('is spent before the pack', () => {
+      const { signup, pack, bonus, lots } = firstPurchase()
+      spend(lots, 10)
+      expect([signup.remaining, bonus.remaining, pack.remaining]).toEqual([0, 0, 8])
+    })
+
+    it.each([
+      ['all of it', 10],
+      ['one credit of it', 6],
+    ])('used (%s): the pack stays, no money moves', async (_name, credits) => {
+      const { pack, lots } = firstPurchase()
+      spend(lots, credits)
+      wire(lots, pack)
+
+      const res = await POST(makeRequest({ purchaseId: 'purchase-1' }))
+
+      expect(res.status).toBe(400)
+      expect((await res.json()).error.message).toBe('referral_bonus_used')
+      expect(prisma.$transaction).not.toHaveBeenCalled()
+      expect(stripeMock.refunds.create).not.toHaveBeenCalled()
+    })
+
+    it('not used, only sign-up credits spent: the pack is refunded', async () => {
+      const { pack, lots } = firstPurchase()
+      spend(lots, 5)
+      wire(lots, pack)
+
+      const res = await POST(makeRequest({ purchaseId: 'purchase-1' }))
+      expect(res.status).toBe(200)
+      expect(stripeMock.refunds.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('a pack bought later is refunded even when the bonus was used', async () => {
+      const { lots } = firstPurchase()
+      spend(lots, 18)
+      const second = lot('purchase-2', 'purchase', 30, new Date(Date.now() - DAY / 2))
+      lots.push(second)
+      wire(lots, second)
+
+      const res = await POST(makeRequest({ purchaseId: 'purchase-2' }))
+      expect(res.status).toBe(200)
+      expect(stripeMock.refunds.create).toHaveBeenCalledTimes(1)
+    })
+
+    it('a refund that is already under way is finished, not refused', async () => {
+      const { pack, lots } = firstPurchase()
+      spend(lots, 10)
+      wire(lots, pack)
+      vi.mocked(prisma.bonusCreditPurchase.findFirst).mockResolvedValue({
+        ...pack,
+        remaining: 0,
+        expired: true,
+        stripePaymentId: 'pi_1',
+      } as never)
+      vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([
+        {
+          type: 'REVOKE',
+          reason: 'self_refund',
+          amount: -8,
+          metadata: { purchaseId: 'purchase-1', initiatedBy: 'self' },
+          createdAt: new Date(),
+        },
+      ] as never)
+
+      const res = await POST(makeRequest({ purchaseId: 'purchase-1' }))
+      expect(res.status).toBe(200)
+      expect(prisma.bonusCreditPurchase.count).not.toHaveBeenCalled()
     })
   })
 })

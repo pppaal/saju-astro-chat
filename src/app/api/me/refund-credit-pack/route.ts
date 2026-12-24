@@ -14,7 +14,7 @@ import {
   rollbackBonusPurchaseRefundClaim,
 } from '@/lib/credits/creditService'
 import { findOpenRefundClaim, sendPackRefund } from '@/lib/credits/packRefund'
-import { reverseReferralRewardOnRefund } from '@/lib/referral'
+import { refereeBonusUsedSince, reverseReferralRewardOnRefund } from '@/lib/referral'
 import { getStripeOrNull } from '@/lib/stripe/client'
 
 export const dynamic = 'force-dynamic'
@@ -95,6 +95,11 @@ export const POST = withApiMiddleware(
     // 현금 한 푼 안 움직이고 거부. claim/rollback 은 admin/refund-credit-pack 과 공유하는
     // 단일 출처(creditService).
     if (!resuming) {
+      // 이 구매로 받은 추천 보너스는 팩보다 먼저 끝나서 먼저 쓰인다. 쓰기 시작했으면 팩도
+      // 쓴 것으로 본다.
+      if (await refereeBonusUsedSince(context.userId, purchase.createdAt)) {
+        return apiError(ErrorCodes.BAD_REQUEST, 'referral_bonus_used')
+      }
       let claimed = false
       try {
         const res = await claimBonusPurchaseForRefund({

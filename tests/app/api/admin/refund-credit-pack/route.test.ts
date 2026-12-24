@@ -27,7 +27,7 @@ vi.mock('@/lib/security/csrf', () => ({ csrfGuard: vi.fn(() => null) }))
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: {
-    bonusCreditPurchase: { findFirst: vi.fn() },
+    bonusCreditPurchase: { findFirst: vi.fn(), count: vi.fn() },
     userCredits: { findUnique: vi.fn() },
     creditTransaction: { findMany: vi.fn() },
     $transaction: vi.fn(),
@@ -129,6 +129,8 @@ function setupHappyPath(overrides?: { used?: number; ageDays?: number }) {
   setupTx(1)
 
   vi.mocked(prisma.creditTransaction.findMany).mockResolvedValue([])
+  // Friend bonuses given after this purchase that were used: none.
+  vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValue(0)
 
   stripeMock = {
     refunds: {
@@ -219,6 +221,24 @@ describe('POST /api/admin/refund-credit-pack', () => {
       const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
       expect(res.status).toBe(400)
       expect((await res.json()).error.message).toBe('refund_window_expired')
+    })
+
+    it('returns 400 when the friend bonus that came with the pack was used, without force', async () => {
+      setupHappyPath()
+      vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValue(1)
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1' }))
+      expect(res.status).toBe(400)
+      expect((await res.json()).error.message).toBe('referral_bonus_used')
+      expect(prisma.$transaction).not.toHaveBeenCalled()
+      expect(stripeMock.refunds.create).not.toHaveBeenCalled()
+    })
+
+    it('force=true skips the friend bonus check too', async () => {
+      setupHappyPath()
+      vi.mocked(prisma.bonusCreditPurchase.count).mockResolvedValue(1)
+      const res = await POST(makeRequest({ stripePaymentId: 'pi_1', force: true }))
+      expect(res.status).toBe(200)
+      expect(prisma.bonusCreditPurchase.count).not.toHaveBeenCalled()
     })
 
     it('bypasses eligibility checks when force=true', async () => {

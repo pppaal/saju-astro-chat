@@ -9,6 +9,8 @@ interface RefundWords {
   /** `amount` is what Stripe reports, already written in its currency. */
   done: (amount: string) => Message
   used: Message
+  /** The friend bonus that came with the pack has been used. */
+  bonusUsed: Message
   tooLate: Message
   alreadyDone: Message
   tooOften: Message
@@ -33,6 +35,10 @@ export const REFUND_WORDS: Record<'en' | 'ko', RefundWords> = {
     used: {
       title: 'This pack can’t be refunded',
       text: 'Some of its credits have been used, and only unused packs can go back. Nothing changed on your account.',
+    },
+    bonusUsed: {
+      title: 'This pack can’t be refunded',
+      text: 'You’ve used credits from the friend bonus that came with it, so the pack counts as used. Nothing changed on your account.',
     },
     tooLate: {
       title: 'This pack can’t be refunded',
@@ -72,6 +78,10 @@ export const REFUND_WORDS: Record<'en' | 'ko', RefundWords> = {
       title: '이 팩은 환불할 수 없어요',
       text: '이미 크레딧을 쓴 팩이에요. 하나도 쓰지 않은 팩만 환불할 수 있어요. 계정은 그대로예요.',
     },
+    bonusUsed: {
+      title: '이 팩은 환불할 수 없어요',
+      text: '이 팩을 살 때 받은 친구 보너스를 썼어요. 그래서 팩도 쓴 것으로 봐요. 계정은 그대로예요.',
+    },
     tooLate: {
       title: '이 팩은 환불할 수 없어요',
       text: '산 지 7일이 지났어요. 환불은 7일 안에만 할 수 있어요. 계정은 그대로예요.',
@@ -104,6 +114,7 @@ export function refundProblem(words: RefundWords, status: number, code: unknown)
   const reason = typeof code === 'string' ? code : ''
   if (status === 429) return words.tooOften
   if (reason.startsWith('partially_used')) return words.used
+  if (reason === 'referral_bonus_used') return words.bonusUsed
   if (reason === 'refund_window_expired') return words.tooLate
   if (reason === 'already_refunded_or_expired') return words.alreadyDone
   if (reason === 'refund_unconfirmed') return words.unconfirmed

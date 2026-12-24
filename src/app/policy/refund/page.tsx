@@ -43,6 +43,7 @@ A) UNUSED Credits (within 7 days of purchase):
 - The refund request must be submitted within 7 days of the purchase date.
 - After 7 days, even unused credits are non-refundable.
 - We refund the full amount you were charged. No payment-processing fee is kept.
+- If this purchase earned you a referral bonus and you have started using that bonus, the pack counts as used and is non-refundable.
 
 B) PARTIALLY USED Credits:
 - Partially used credit packs are non-refundable.
@@ -72,6 +73,7 @@ A) 미사용 크레딧 (구매 후 7일 이내):
 - 환불 요청은 구매일로부터 7일 이내에 접수해 주셔야 합니다.
 - 7일이 지난 후에는 사용하지 않은 크레딧도 환불되지 않습니다.
 - 결제하신 금액 전액을 환불해 드립니다. 결제수수료는 당사가 부담합니다.
+- 이 구매로 추천 보너스를 받았고 그 보너스를 사용하기 시작했다면, 해당 팩은 사용한 것으로 보아 환불되지 않습니다.
 
 B) 일부 사용한 크레딧:
 - 크레딧을 하나라도 사용한 팩은 환불되지 않습니다.

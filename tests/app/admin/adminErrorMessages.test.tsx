@@ -26,6 +26,9 @@ describe('describeAdminError', () => {
     expect(v.message).toContain('4/30')
     expect(v.message).toContain('강제 환불')
     expect(v.code).toBe('partially_used (used=4/30)')
+    expect(describeAdminError({ error: { message: 'referral_bonus_used' } }).message).toContain(
+      '추천 보너스'
+    )
     expect(describeAdminError({ error: { message: 'refund_window_expired' } }).message).toContain(
       '7일'
     )

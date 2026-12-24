@@ -105,6 +105,7 @@ describe('refundProblem — 서버 코드를 쉬운 말로', () => {
   const CODES: Array<[number, string, keyof (typeof REFUND_WORDS)['en']]> = [
     [400, 'partially_used (used=3/12)', 'used'],
     [400, 'partially_used_or_already_refunded', 'used'],
+    [400, 'referral_bonus_used', 'bonusUsed'],
     [400, 'refund_window_expired', 'tooLate'],
     [400, 'already_refunded_or_expired', 'alreadyDone'],
     [502, 'refund_unconfirmed', 'unconfirmed'],

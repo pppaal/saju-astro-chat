@@ -15,7 +15,7 @@ import {
   rollbackBonusPurchaseRefundClaim,
 } from '@/lib/credits/creditService'
 import { findOpenRefundClaim, sendPackRefund } from '@/lib/credits/packRefund'
-import { reverseReferralRewardOnRefund } from '@/lib/referral'
+import { refereeBonusUsedSince, reverseReferralRewardOnRefund } from '@/lib/referral'
 import { getStripeOrNull } from '@/lib/stripe/client'
 
 export const dynamic = 'force-dynamic'
@@ -112,6 +112,11 @@ export const POST = withApiMiddleware(
       if (ageMs > windowMs) {
         return apiError(ErrorCodes.BAD_REQUEST, 'refund_window_expired')
       }
+    }
+
+    // 이 구매로 받은 추천 보너스를 쓰기 시작했으면 팩도 쓴 것으로 본다(me/ 와 같은 기준).
+    if (!force && !resuming && (await refereeBonusUsedSince(purchase.userId, purchase.createdAt))) {
+      return apiError(ErrorCodes.BAD_REQUEST, 'referral_bonus_used')
     }
 
     // 3) 원자적 claim + 회수 — Stripe 환불 *전에*. me/refund-credit-pack 과 공유하는 단일

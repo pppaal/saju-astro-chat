@@ -275,6 +275,28 @@ async function revokeOneReferralLot(
 }
 
 /**
+ * Whether the friend bonus a purchase brought (given right after it, on the first purchase) has
+ * been used. The refund routes ask this just before they take the pack back: a pack counts as
+ * used when its bonus is. A bonus given before the purchase does not belong to it. The `expired`
+ * mark is not looked at: what was used stays used.
+ */
+export async function refereeBonusUsedSince(
+  userId: string,
+  purchaseCreatedAt: Date
+): Promise<boolean> {
+  const used = await prisma.bonusCreditPurchase.count({
+    where: {
+      userId,
+      source: 'referral',
+      amount: REFEREE_CREDITS,
+      createdAt: { gte: purchaseCreatedAt },
+      remaining: { lt: REFEREE_CREDITS },
+    },
+  })
+  return used > 0
+}
+
+/**
  * 추천 대상 구매가 환불됐을 때 그 구매가 트리거한 first_purchase 추천 보상을
  * 되돌린다 — 추천인·피추천인 양쪽의 referral 크레딧을 회수하고 보상을 'reversed'
  * 로 표시한다. (업계 표준: 추천 보상은 구매 완료가 조건이라 그 구매가 환불되면
