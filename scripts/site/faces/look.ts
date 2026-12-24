@@ -1,6 +1,6 @@
 // What all drawings of the reports share: the colours, the lower edge, and a few shapes.
 import { INK, PAPER_SHADE, SEAL } from '@/lib/social/cardDesign/ink/tokens'
-import { BOX_W, type P, type PrintColours } from './block'
+import { BOX_W, type Block, type P, type PrintColours } from './block'
 
 /** Two flat colours on paper. `light` is --site-sheet, the others are the ink colours of the site. */
 export const COLOURS: PrintColours = {
@@ -27,4 +27,37 @@ export function oval(x: number, y: number, rx: number, ry = rx, from = 0, to = 3
     const a = ((from + ((to - from) * i) / n) * Math.PI) / 180
     return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]
   })
+}
+
+/** The pocket the thing looks out of. Drawn last, so it covers the lower end. */
+export function pocket(b: Block) {
+  const p: P[] = [
+    [488, 634, 1],
+    [604, 628, 1],
+    [608, 706, 1],
+    [488, 706, 1],
+  ]
+  b.gap(p, 12, true)
+  b.second(p)
+  b.ring(p, 7)
+  b.line(
+    [
+      [489, 651],
+      [548, 647],
+      [605, 645],
+    ],
+    5,
+    { from: 1, to: 1 }
+  )
+}
+/** A shape with a rim of paper, so that it stays clear of the clothes under it. */
+export const piece = (
+  b: Block,
+  shape: readonly P[],
+  kind: 'light' | 'second' | 'ink',
+  line = 6.5
+) => {
+  b.gap(shape, kind === 'ink' ? 11 : 11 + line, true)
+  b[kind](shape)
+  if (kind !== 'ink') b.ring(shape, line)
 }

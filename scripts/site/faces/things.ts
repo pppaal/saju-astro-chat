@@ -274,9 +274,82 @@ function lamp(b: Block, x: number, y: number) {
   )
 }
 
-/** What the first screen shows when no face may be drawn. The key is the file name. */
+/** What the first screen shows when no face may be drawn, and the pictures of the parts further down. The key
+ * is the file name. */
 // prettier-ignore
 export const THINGS: Readonly<Record<ThingName, () => string>> = {
+  /** A purse and some coins. */
+  purse() {
+    const b = new Block(251)
+    table(b, 470)
+    const coin = (x: number, y: number) => {
+      b.ink(oval(x + 7, y + 15, 66, 22))
+      b.gap(oval(x, y, 64, 21), 5, true)
+      b.light(oval(x, y, 64, 21))
+      b.ring(oval(x, y, 64, 21), 6)
+      b.line(oval(x, y, 42, 12, 150, 330), 3.6, { from: 0.2, to: 0.2 })
+    }
+    for (let i = 0; i < 5; i++) coin(586 + (i % 2) * 7, 606 - i * 21)
+    coin(112, 612)
+    b.ink([[150, 604, 1], [500, 598, 1], [540, 616], [480, 636], [200, 638]])
+    const bag: P[] = [[196, 330, 1], [156, 420], [140, 510], [166, 590], [240, 622], [330, 628], [420, 620], [492, 588], [516, 508], [500, 418], [460, 330, 1]]
+    b.gap(bag, 14, true)
+    b.ink(bag)
+    b.cut([[204, 378], [180, 450], [184, 540]], 7, { over: 60 })
+    b.cut([[236, 384], [218, 446], [220, 506]], 5, { over: 50 })
+    b.cut([[452, 384], [470, 450], [466, 530]], 5, { over: 50 })
+    b.cut([[186, 566], [250, 594], [330, 600], [412, 592], [472, 564]], 4.5, { over: 60 })
+    for (const x of [274, 330, 386]) b.cut([[x, 380], [x - (330 - x) * 0.1, 410], [x - (330 - x) * 0.16, 440]], 4.5)
+    const frame: P[] = [[182, 356, 1], [184, 312], [220, 286], [330, 276], [440, 286], [474, 312], [476, 356, 1], [440, 340], [330, 330], [220, 340]]
+    b.gap(frame, 14, true)
+    b.light(frame)
+    b.ring(frame, 7.5)
+    for (const x of [306, 354]) {
+      b.gap(oval(x, 252, 26), 10, true)
+      b.second(oval(x, 252, 26))
+      b.ring(oval(x, 252, 26), 7)
+      b.cut([[x - 13, 247], [x - 6, 239], [x + 3, 237]], 4)
+    }
+    return print(b)
+  },
+  /** An alarm clock and a pile of paper. */
+  clock() {
+    const b = new Block(257)
+    table(b, 520)
+    b.ink([[112, 600, 1], [420, 596, 1], [470, 612], [400, 632], [160, 634]])
+    // the pile
+    b.ink([[470, 600, 1], [680, 596, 1], [700, 614], [650, 632], [480, 634, 1]])
+    for (let i = 0; i < 11; i++) {
+      const [dx, y] = [[0, 9, -6, 4, 12, -3, 7, -9, 3, 10, -4][i], 606 - i * 27]
+      const page: P[] = [[462 + dx, y - 24, 1], [676 + dx, y - 27, 1], [677 + dx, y - 3, 1], [463 + dx, y, 1]]
+      b[i === 3 || i === 8 ? 'second' : 'light'](page)
+      b.ring(page, 5.5)
+      if (i % 2) b.line([[480 + dx, y - 12], [560 + dx, y - 14], [650 + dx, y - 14]], 3, { from: 0.3, to: 0.1 })
+    }
+    // bells, hammer and feet
+    for (const s of [(p: P[]) => p, (p: P[]) => p.map((q): P => (q.length === 3 ? [540 - q[0], q[1], 1] : [540 - q[0], q[1]]))]) {
+      const foot = s([[172, 540], [142, 590], [128, 612]])
+      b.gap(foot, 34)
+      b.line(foot, 20, { from: 1, to: 0.7 })
+      const bell = s([[118, 236, 1], [112, 184], [140, 142], [186, 128], [226, 144, 1]])
+      b.gap(bell, 12, true)
+      b.ink(bell)
+      b.cut(s([[136, 206], [140, 176], [168, 154]]), 6)
+    }
+    b.line([[270, 210], [270, 128]], 12, { from: 1, to: 1 })
+    b.ink([[246, 104, 1], [294, 104, 1], [294, 130, 1], [246, 130, 1]])
+    const at = (r: number, d: number): P => [270 + Math.sin((d * Math.PI) / 180) * r, 392 - Math.cos((d * Math.PI) / 180) * r]
+    b.gap(oval(270, 392, 184), 14, true)
+    b.ink(oval(270, 392, 184, 184, 0, 360, 20))
+    b.cut(oval(270, 392, 166, 166, 170, 280), 6)
+    b.light(oval(270, 392, 146, 146, 0, 360, 20))
+    for (let i = 0; i < 12; i++) b.line([at(i % 3 ? 128 : 116, i * 30), at(138, i * 30)], i % 3 ? 5 : 9, { from: 1, to: 1 })
+    b.line([at(18, 235), at(72, 55)], 13, { from: 1, to: 0.6 })
+    b.line([at(20, 170), at(104, 350)], 9, { from: 1, to: 0.6 })
+    b.second(oval(270, 392, 15))
+    b.ring(oval(270, 392, 15), 5.5)
+    return print(b)
+  },
   /** A cup of coffee and an empty chair. */
   friend() {
     const b = new Block(211)

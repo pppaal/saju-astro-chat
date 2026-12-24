@@ -1,41 +1,16 @@
 import type { PropName } from '@/lib/destiny/twoReports/faceArt'
 import { Block, type P } from './block'
-import { COLOURS, oval } from './look'
+import { JOB_THINGS } from './jobs'
+import { COLOURS, oval, piece, pocket } from './look'
 
 // Small things on the chest of a portrait, all at the same spot, so each fits each of the twelve.
-// They are laid over the face as a second picture of the same size.
+// They are laid over the face as a second picture of the same size. Work clothes are in ./jobs.
 
-/** The pocket the thing looks out of. Drawn last, so it covers the lower end. */
-function pocket(b: Block) {
-  const p: P[] = [
-    [488, 634, 1],
-    [604, 628, 1],
-    [608, 706, 1],
-    [488, 706, 1],
-  ]
-  b.gap(p, 12, true)
-  b.second(p)
-  b.ring(p, 7)
-  b.line(
-    [
-      [489, 651],
-      [548, 647],
-      [605, 645],
-    ],
-    5,
-    { from: 1, to: 1 }
-  )
-}
-const piece = (b: Block, shape: readonly P[], kind: 'light' | 'second' | 'ink', line = 6.5) => {
-  b.gap(shape, kind === 'ink' ? 11 : 11 + line, true)
-  b[kind](shape)
-  if (kind !== 'ink') b.ring(shape, line)
-}
-
-type Draw = (b: Block) => void
+export type Draw = (b: Block) => void
 
 // prettier-ignore
 const DRAW: Readonly<Record<PropName, Draw>> = {
+  ...JOB_THINGS,
   nametag(b) {
     const card: P[] = [[484, 586, 1], [606, 578, 1], [610, 654, 1], [488, 662, 1]]
     piece(b, card, 'light', 7)

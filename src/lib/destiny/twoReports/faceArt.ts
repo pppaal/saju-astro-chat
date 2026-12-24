@@ -4,8 +4,10 @@
  * The files are small static drawings, written by scripts/site/face-art.ts. A face comes from the
  * sign opposite the rising sign, and only the face itself is in the old books: brow, chin, eyes, lips,
  * and whether the hair is full. Haircut, glasses, clothes and the small thing on the chest are our own.
+ * The free page shows a thing that fits the place, the bought report the work clothes of the one job it names.
  * Browsers keep the folder for a year: when a drawing changes, raise the version.
  */
+import type { ClassicPlanet } from './facts/partner'
 import type { Bi, PlaceId, SignId, TopArt } from './types'
 
 export const FACE_ART_VERSION = 'v1'
@@ -13,10 +15,35 @@ export const FACE_ART_FOLDER = `/ink/face/${FACE_ART_VERSION}`
 /** Every file has this size, so pictures can lie on top of each other. */
 export const FACE_ART_SIZE = { width: 720, height: 680 } as const
 
-/** Objects that stand alone when no face may be shown. */
-export type ThingName = 'older' | 'friend' | 'self' | 'newer' | 'nobody' | 'cups' | 'desk'
+/** Objects that stand alone: when no face may be shown, and over the parts of the report. */
+export type ThingName =
+  | 'older'
+  | 'friend'
+  | 'self'
+  | 'newer'
+  | 'nobody'
+  | 'cups'
+  | 'desk'
+  | 'purse'
+  | 'clock'
+/** Work clothes and tools of the person, once the report tells the job. All but the first six wear an apron. */
+export type JobThing =
+  | 'lanyard'
+  | 'stethoscope'
+  | 'headphones'
+  | 'shield'
+  | 'wrench'
+  | 'tape'
+  | 'apron'
+  | 'spoon'
+  | 'whisk'
+  | 'scissors'
+  | 'ruler'
+  | 'trowel'
+  | 'brush'
 /** Small things on the chest of a portrait. */
 export type PropName =
+  | JobThing
   | 'list'
   | 'pen'
   | 'fork'
@@ -114,6 +141,19 @@ export const PROP_WORDS: Readonly<Record<PropName, Bi>> = {
   book: { en: 'a small book in the pocket', ko: '주머니에 작은 책을 넣은' },
   handkerchief: { en: 'a handkerchief in the pocket', ko: '주머니에 손수건을 꽂은' },
   phone: { en: 'a phone in the pocket', ko: '주머니에 휴대폰을 넣은' },
+  lanyard: { en: 'wearing a work pass on a strap', ko: '목에 사원증을 건' },
+  stethoscope: { en: 'a stethoscope around the neck', ko: '목에 청진기를 건' },
+  headphones: { en: 'headphones around the neck', ko: '목에 헤드폰을 건' },
+  shield: { en: 'wearing a fire badge', ko: '가슴에 소방 배지를 단' },
+  wrench: { en: 'a wrench in the pocket', ko: '주머니에 렌치를 꽂은' },
+  tape: { en: 'a measuring tape around the neck', ko: '목에 줄자를 건' },
+  apron: { en: 'wearing a work apron', ko: '작업용 앞치마를 두른' },
+  spoon: { en: 'wearing an apron with a spoon', ko: '스푼을 꽂은 앞치마를 두른' },
+  whisk: { en: 'wearing an apron with a whisk', ko: '거품기를 꽂은 앞치마를 두른' },
+  scissors: { en: 'wearing an apron with scissors', ko: '가위를 꽂은 앞치마를 두른' },
+  ruler: { en: 'wearing an apron with a ruler', ko: '자를 꽂은 앞치마를 두른' },
+  trowel: { en: 'wearing an apron with a trowel', ko: '모종삽을 꽂은 앞치마를 두른' },
+  brush: { en: 'wearing an apron with a brush', ko: '붓을 꽂은 앞치마를 두른' },
 }
 
 /** Our own example for each place. Null: you speak first, anywhere, so nothing is added. */
@@ -135,6 +175,19 @@ export const PROP_OF_PLACE: Readonly<Record<PlaceId, PropName | null>> = {
   nobody: 'phone',
 }
 
+/** What the person wears for the one job the report names, in the order of WORK_OF_PLANET[…].who. */
+export const PROP_OF_JOB: Readonly<
+  Record<ClassicPlanet, readonly [PropName, PropName, PropName, PropName]>
+> = {
+  Sun: ['nametag', 'lanyard', 'lanyard', 'lanyard'],
+  Moon: ['stethoscope', 'nametag', 'map', 'spoon'],
+  Mercury: ['pen', 'pen', 'pen', 'lanyard'],
+  Venus: ['headphones', 'tape', 'scissors', 'apron'],
+  Mars: ['whisk', 'whisk', 'shield', 'wrench'],
+  Jupiter: ['book', 'pen', 'lanyard', 'lanyard'],
+  Saturn: ['ruler', 'pen', 'trowel', 'brush'],
+}
+
 export const THING_WORDS: Readonly<Record<ThingName, Bi>> = {
   older: { en: 'An old telephone.', ko: '옛날 전화기.' },
   friend: { en: 'A cup of coffee and an empty chair.', ko: '커피 한 잔과 빈 의자.' },
@@ -143,6 +196,8 @@ export const THING_WORDS: Readonly<Record<ThingName, Bi>> = {
   nobody: { en: 'An open front door.', ko: '활짝 열린 현관문.' },
   cups: { en: 'Two cups on one table.', ko: '한 탁자 위의 컵 두 개.' },
   desk: { en: 'A letter and a pen on a desk.', ko: '책상 위의 편지와 펜.' },
+  purse: { en: 'A purse and a pile of coins.', ko: '동전 지갑과 쌓인 동전.' },
+  clock: { en: 'An alarm clock next to a pile of paper.', ko: '쌓인 서류 옆의 알람 시계.' },
 }
 
 type AnyAlt<Art> = Art extends unknown ? Omit<Art, 'alt'> & { alt?: unknown } : never
@@ -150,7 +205,8 @@ type AnyAlt<Art> = Art extends unknown ? Omit<Art, 'alt'> & { alt?: unknown } : 
 export type Drawn = AnyAlt<TopArt>
 
 const file = (name: string): string => `${FACE_ART_FOLDER}/${name}.svg`
-export const faceSrc = (sign: SignId): string => file(sign)
+/** `older` has grey hair and a few lines, for a reader over fifty. */
+export const faceSrc = (sign: SignId, older = false): string => file(older ? `${sign}-older` : sign)
 export const propSrc = (prop: PropName): string => file(`prop-${prop}`)
 export const thingSrc = (thing: ThingName): string => file(`thing-${thing}`)
 
@@ -163,19 +219,28 @@ const thingOf = (art: Exclude<Drawn, { kind: 'face' }>): ThingName =>
 /** The pictures of a drawing, bottom first. All have FACE_ART_SIZE and lie exactly on each other. */
 export function topArtLayers(art: Drawn): string[] {
   if (art.kind !== 'face') return [thingSrc(thingOf(art))]
-  const prop = PROP_OF_PLACE[art.prop]
-  return prop ? [faceSrc(art.sign), propSrc(prop)] : [faceSrc(art.sign)]
+  const face = faceSrc(art.sign, art.older)
+  return art.prop ? [face, propSrc(art.prop)] : [face]
 }
 
 /** "A portrait with a strong brow and chin, wearing a name tag." */
-export function faceAlt(sign: SignId, place: PlaceId): Bi {
+export function faceAlt({
+  sign,
+  older,
+  prop,
+}: {
+  sign: SignId
+  older: boolean
+  prop: PropName | null
+}): Bi {
   const face = FACE_WORDS[sign]
-  const prop = PROP_OF_PLACE[place]
-  if (!prop) return { en: `A portrait with ${face.en}.`, ko: `${face.ko} 사람의 초상.` }
+  const whose = older ? 'A portrait of an older person with' : 'A portrait with'
+  const person = older ? '나이 지긋한 사람의 초상' : '사람의 초상'
+  if (!prop) return { en: `${whose} ${face.en}.`, ko: `${face.ko} ${person}.` }
   const words = PROP_WORDS[prop]
   return {
-    en: `A portrait with ${face.en}, ${words.en}.`,
-    ko: `${face.koAnd} ${words.ko} 사람의 초상.`,
+    en: `${whose} ${face.en}, ${words.en}.`,
+    ko: `${face.koAnd} ${words.ko} ${person}.`,
   }
 }
 

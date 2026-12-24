@@ -1,6 +1,6 @@
 // The pictures of the first screen of the reports, as small static files, so a phone shows them with
-// a plain <img> and no drawing code reaches the browser: twelve portraits, seven things for the cases
-// without a face, and the small things a portrait carries on the chest.
+// a plain <img> and no drawing code reaches the browser: twelve portraits, each young and with grey
+// hair, the things that stand alone, and the small things and work clothes a portrait wears.
 //
 //   npx tsx scripts/site/face-art.ts
 //
@@ -30,7 +30,8 @@ const keys = <K extends string>(record: Readonly<Record<K, unknown>>): K[] =>
 /** Address of every picture with its finished drawing. */
 export function faceArtFiles(): Map<string, string> {
   const files = new Map<string, string>()
-  for (const sign of keys<SignId>(FACES)) files.set(faceSrc(sign), `${FACES[sign]()}\n`)
+  for (const sign of keys<SignId>(FACES))
+    for (const older of [false, true]) files.set(faceSrc(sign, older), `${FACES[sign](older)}\n`)
   for (const thing of keys<ThingName>(THINGS)) files.set(thingSrc(thing), `${THINGS[thing]()}\n`)
   for (const prop of keys<PropName>(PROP_WORDS)) files.set(propSrc(prop), `${propSvg(prop)}\n`)
   return files

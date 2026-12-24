@@ -23,6 +23,8 @@ export const GROUND: Readonly<Record<ThingName, Ground>> = {
   newer: { left: { line: 558, red: 566 }, right: { line: 557, red: 564 } },
   nobody: { left: { line: 563, red: 563 }, right: { line: 559, red: 559 } },
   cups: { left: { line: 500, red: 507 }, right: { line: 495, red: 503 } },
+  purse: { left: { line: 470, red: 478 }, right: { line: 465, red: 473 } },
+  clock: { left: { line: 520, red: 528 }, right: { line: 515, red: 523 } },
   desk: { left: { line: 95, red: 103 }, right: { line: 92, red: 100 } },
 }
 
