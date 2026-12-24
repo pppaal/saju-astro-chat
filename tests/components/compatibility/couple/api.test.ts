@@ -76,6 +76,32 @@ describe('the requests of the couple page', () => {
     vi.useRealTimers()
   })
 
+  it('fetches the drawings while the report is being written, and only once', async () => {
+    const asked: string[] = []
+    vi.stubGlobal(
+      'Image',
+      class {
+        set src(address: string) {
+          asked.push(address)
+        }
+      }
+    )
+    vi.resetModules()
+    const page = await import('@/components/compatibility/couple/api')
+    let write = (_report: Response) => {}
+    apiFetch.mockImplementation(() => new Promise((resolve) => (write = resolve)))
+    const waiting = page.fetchReport(REQUEST)
+    expect(asked).toHaveLength(10)
+    expect(asked).toContain('/ink/day/v1/tree.svg')
+    write(answer(200, { data: {} }))
+    await waiting
+
+    apiFetch.mockImplementation(async () => answer(200, { data: {} }))
+    await page.fetchReport(REQUEST)
+    expect(asked).toHaveLength(10)
+    vi.unstubAllGlobals()
+  })
+
   it('asks for an invite by its token and takes a link back with its secret', async () => {
     apiFetch.mockImplementation(async () => answer(200, { data: { invite: null } }))
     await fetchInvite('a/b?c')

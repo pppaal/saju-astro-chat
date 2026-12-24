@@ -1,5 +1,6 @@
 /** The page's requests. Nothing is sent before the visitor presses a button. */
 import { apiFetch } from '@/lib/api/ApiClient'
+import { DAY_PICTURES, dayArtSrc } from '@/lib/compatibility/couplePicture/fields'
 import type {
   CoupleDatesResponse,
   CoupleInviteView,
@@ -54,8 +55,23 @@ async function call<Data>(method: string, url: string, body?: object): Promise<A
   }
 }
 
-export const fetchReport = (request: CoupleReportRequest) =>
-  call<CoupleReportResponse>('POST', REPORT, request)
+/** Held here, or the browser would forget them again before the report is there. */
+let drawings: HTMLImageElement[] = []
+
+/** The report opens with two of these ten (15 KB all together), so they come while it is written. */
+function fetchDrawings() {
+  if (drawings.length > 0) return
+  drawings = DAY_PICTURES.map((picture) => {
+    const image = new Image()
+    image.src = dayArtSrc(picture)
+    return image
+  })
+}
+
+export function fetchReport(request: CoupleReportRequest) {
+  fetchDrawings()
+  return call<CoupleReportResponse>('POST', REPORT, request)
+}
 
 export const fetchDates = (request: CoupleReportRequest) =>
   call<CoupleDatesResponse>('POST', DATES, request)
