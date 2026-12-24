@@ -8,6 +8,7 @@ import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { BONUS_CREDIT_EXPIRATION_MONTHS } from '@/lib/config/pricing'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
+import { ACCOUNT_DELETION_TEXT } from '@/lib/user/accountDeletionText'
 import styles from './faq.module.css'
 
 // 답변 속 숫자는 SSOT 에서 — 크레딧 소모(creditCosts.ts), 구매 크레딧 만료(pricing.ts,
@@ -197,8 +198,8 @@ const faqs: FaqItem[] = [
     icon: '🗑️',
     q: 'How do I delete my account?',
     qKo: '계정을 삭제하려면 어떻게 하나요?',
-    a: "Open your Profile page and use Delete Account. You'll be asked to confirm. Note that this action is permanent and will erase all your data, readings, and history. Any remaining credits are forfeited and cannot be refunded.",
-    aKo: '프로필 페이지에서 계정 삭제를 진행하세요. 확인이 요청됩니다. 이 작업은 영구적이며 모든 데이터, 리딩, 기록이 삭제됩니다. 남은 크레딧은 소멸되며 환불되지 않습니다.',
+    a: `Open your Profile page and use Delete Account. You'll be asked to confirm. ${ACCOUNT_DELETION_TEXT.en.gone} Any remaining credits are forfeited and cannot be refunded. ${ACCOUNT_DELETION_TEXT.en.kept}`,
+    aKo: `프로필 페이지에서 계정 삭제를 진행하세요. 확인이 요청됩니다. ${ACCOUNT_DELETION_TEXT.ko.gone} 남은 크레딧은 소멸되며 환불되지 않습니다. ${ACCOUNT_DELETION_TEXT.ko.kept}`,
   },
   // Payment
   {

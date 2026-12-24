@@ -3,8 +3,9 @@
 import { useState } from 'react'
 import { signOut } from 'next-auth/react'
 import { Trash2 } from 'lucide-react'
-import { clearClientCache } from '@/lib/auth/clearClientCache'
+import { forgetMemberOnDevice } from '@/lib/auth/clearClientCache'
 import { logger } from '@/lib/logger'
+import { ACCOUNT_DELETION_TEXT } from '@/lib/user/accountDeletionText'
 import { type Locale, ghostBtnCls, sectionLabelCls, serifStyle } from './profileShared'
 
 interface Props {
@@ -19,6 +20,7 @@ export function AccountDangerZone({ locale, email }: Props) {
   const [deleteConfirm, setDeleteConfirm] = useState('')
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const text = ACCOUNT_DELETION_TEXT[locale]
 
   // 계정 삭제 확인 문구: 이메일이 있으면 이메일, 없으면 "DELETE".
   const expectedConfirm = email || 'DELETE'
@@ -34,10 +36,14 @@ export function AccountDangerZone({ locale, email }: Props) {
         body: JSON.stringify({ confirm: deleteConfirm.trim() }),
       })
       if (res.ok) {
-        // Account just got deleted; purge SW caches so nothing from
-        // this user lingers in Cache Storage on the device.
-        await clearClientCache()
-        await signOut({ callbackUrl: '/' })
+        // The account is gone. Nothing that fails from here on may read as "not deleted".
+        await forgetMemberOnDevice()
+        try {
+          await signOut({ callbackUrl: '/' })
+        } catch (err) {
+          logger.warn('[profile] sign-out after account deletion failed', err)
+          window.location.assign('/')
+        }
         return
       }
       const data = await res.json().catch(() => null)
@@ -46,19 +52,11 @@ export function AccountDangerZone({ locale, email }: Props) {
           locale === 'ko' ? '확인 문구가 일치하지 않아요.' : 'Confirmation does not match.'
         )
       } else {
-        setDeleteError(
-          locale === 'ko'
-            ? '삭제에 실패했어요. 잠시 후 다시 시도해 주세요.'
-            : 'Failed to delete. Please try again in a moment.'
-        )
+        setDeleteError(data?.error?.code === 'SERVICE_UNAVAILABLE' ? text.stillThere : text.failed)
       }
     } catch (err) {
       logger.warn('[profile] account delete failed', err)
-      setDeleteError(
-        locale === 'ko'
-          ? '삭제에 실패했어요. 잠시 후 다시 시도해 주세요.'
-          : 'Failed to delete. Please try again in a moment.'
-      )
+      setDeleteError(text.failed)
     } finally {
       setDeleting(false)
     }
@@ -72,9 +70,7 @@ export function AccountDangerZone({ locale, email }: Props) {
           {locale === 'ko' ? '계정' : 'Account'}
         </div>
         <p className="mt-3 text-[13px] leading-relaxed text-[#78716c]">
-          {locale === 'ko'
-            ? '계정을 삭제하면 프로필·지인·기록·크레딧 등 모든 데이터가 영구 삭제되며 되돌릴 수 없습니다.'
-            : 'Deleting your account permanently removes all your data (profile, circle, history, credits) and cannot be undone.'}
+          {text.gone} {text.kept}
         </p>
         <button
           type="button"
@@ -101,16 +97,18 @@ export function AccountDangerZone({ locale, email }: Props) {
           aria-label={locale === 'ko' ? '계정 삭제 확인' : 'Confirm account deletion'}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-[#e7e5e4] bg-white p-5 shadow-[0_24px_48px_rgba(28,25,23,0.18)]"
+            className="max-h-[calc(100dvh-2rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-[#e7e5e4] bg-white p-5 shadow-[0_24px_48px_rgba(28,25,23,0.18)]"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 className="text-[16px] font-semibold text-[#1c1917]" style={serifStyle}>
               {locale === 'ko' ? '정말 계정을 삭제할까요?' : 'Delete your account?'}
             </h3>
             <p className="mt-2 text-[13px] leading-relaxed text-[#57534e]">
-              {locale === 'ko'
-                ? '이 작업은 되돌릴 수 없어요. 모든 데이터가 영구적으로 삭제됩니다.'
-                : 'This cannot be undone. All your data will be permanently deleted.'}
+              {text.noUndo} {text.gone}
+            </p>
+            <p className="mt-2 text-[13px] leading-relaxed text-[#57534e]">{text.kept}</p>
+            <p className="mt-2 text-[13px] leading-relaxed text-[#57534e]">
+              {text.links} {text.device}
             </p>
             <p className="mt-3 text-[12px] text-[#78716c]">
               {locale === 'ko' ? (

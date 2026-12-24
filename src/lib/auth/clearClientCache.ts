@@ -18,6 +18,8 @@
  *   gap immediately while the new SW rolls out.
  */
 
+import { CONSENT_STORAGE_KEY } from '@/contexts/consentStorage'
+
 export type ClearClientCacheResult = {
   /** Whether the Cache Storage API was available in this environment. */
   supported: boolean
@@ -85,6 +87,38 @@ function clearLocalUserData(): void {
       // Best-effort: a single failing key must not block sign-out.
     }
   }
+}
+
+/** Choices of the device, not of the person. Everything else on our site can hold something personal. */
+const DEVICE_CHOICES: readonly string[] = [CONSENT_STORAGE_KEY, 'locale']
+
+/** Ends the browser's own notice subscription, without starting a service worker for it. */
+async function endPushOnDevice(): Promise<void> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
+  const registration = await navigator.serviceWorker.getRegistration()
+  const subscription = await registration?.pushManager?.getSubscription()
+  await subscription?.unsubscribe()
+}
+
+/**
+ * After an account was deleted: this browser forgets the member — cached pages, everything our site
+ * stored here except the language and the cookie choice, and the notice subscription. Never throws and
+ * never waits longer than 3 seconds.
+ */
+export async function forgetMemberOnDevice(): Promise<void> {
+  if (typeof window === 'undefined') return
+  try {
+    for (const key of Object.keys(window.localStorage)) {
+      if (!DEVICE_CHOICES.includes(key)) window.localStorage.removeItem(key)
+    }
+    window.sessionStorage.clear()
+  } catch {
+    // Storage switched off: then there is nothing in it.
+  }
+  await Promise.race([
+    Promise.allSettled([clearClientCache(), endPushOnDevice()]),
+    new Promise((resolve) => setTimeout(resolve, 3_000)),
+  ])
 }
 
 /**
