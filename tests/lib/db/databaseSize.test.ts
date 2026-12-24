@@ -51,6 +51,8 @@ describe('readDatabaseSize', () => {
     const [limit, query, ...rest] = h.transaction.mock.calls[0][0]
     expect(limit).toMatch(/^SET LOCAL statement_timeout = '\ds'$/)
     expect(query).toMatch(/^SELECT /)
+    // 서버의 모든 데이터베이스의 합 — 지금 쓰는 하나만이 아니다.
+    expect(query).toMatch(/SUM\(pg_database_size\(oid\)\).* FROM pg_database/)
     expect(query).toContain('LIMIT 5')
     expect(query).not.toMatch(/\b(INSERT|UPDATE|DELETE|TRUNCATE|DROP|ALTER|VACUUM)\b/i)
     expect(rest).toEqual([])
