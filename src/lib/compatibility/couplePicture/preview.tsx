@@ -1,15 +1,17 @@
-/** The preview of a couple link in a chat (1200 x 630): two drawings, the sentence, our name. */
+/** The preview of a couple link in a chat (1200 x 630): two drawings, a sentence, our name. */
 import { ImageResponse } from 'next/og'
 import { loadOgFonts } from '@/lib/share/ogFont'
 import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
 import { FONT, INK, PAPER, SEAL } from '@/lib/social/cardDesign/ink/tokens'
-import type { CoupleReport } from '../coupleReport/types'
+import type { CoupleReport, DayPicture } from '../coupleReport/types'
 import { dayArtSvg } from './dayArt'
 import { DAY_FIELDS } from './fields'
 
 const SIZE = { width: 1200, height: 630 }
 const TILE = 284
 const ART = 292
+/** The card that waits for a drawing. */
+const EMPTY = { width: 176, height: 236 }
 
 /** In a chat the picture is a quarter as wide as here: the sentence is as large as it can be. */
 const sentenceSize = (text: string) =>
@@ -27,19 +29,61 @@ export interface PreviewOptions {
   site: string
 }
 
-export async function couplePreviewImage(
+/** One half of the left side: a drawing on its colour, or an empty card that waits for one. */
+interface Tile {
+  name: string
+  day: DayPicture | null
+}
+
+interface Card extends PreviewOptions {
+  tiles: readonly Tile[]
+  kicker: string
+  line: string
+}
+
+export function couplePreviewImage(
   { picture, people, form }: Pick<CoupleReport, 'picture' | 'people' | 'form'>,
   { locale, site }: PreviewOptions
 ): Promise<ImageResponse> {
-  const line = picture.line[locale]
-  const pairName = picture.pairName[locale]
   // The names stand in the link anyway. For a crush there are only the two pictures.
-  const names = people.map(({ name, pictureName }) =>
-    big((form !== 'crush' && name) || pictureName[locale])
-  )
+  const tiles = people.map(({ name, pictureName }, i) => ({
+    name: big((form !== 'crush' && name) || pictureName[locale]),
+    day: picture.pictures[i],
+  }))
+  const [kicker, line] = [picture.pairName[locale], picture.line[locale]]
+  return drawCard({ tiles, kicker, line, locale, site })
+}
+
+const INVITE = {
+  en: {
+    kicker: 'Korean compatibility test',
+    line: 'One birthday is in. Add yours.',
+    them: 'Them',
+    you: 'You?',
+  },
+  ko: {
+    kicker: '생일로 보는 궁합',
+    line: '생일 하나는 넣었어요. 이제 내 차례예요.',
+    them: '상대',
+    you: '나?',
+  },
+}
+
+/** The preview of an invite. It is the same for everybody: scripts/site/couple-invite-card.ts. */
+export function inviteCardImage({ locale, site }: PreviewOptions): Promise<ImageResponse> {
+  const { kicker, line, them, you } = INVITE[locale]
+  const tiles: Tile[] = [
+    { name: them, day: 'flower' },
+    { name: you, day: null },
+  ]
+  return drawCard({ tiles, kicker, line, locale, site })
+}
+
+async function drawCard({ tiles, kicker, line, locale, site }: Card): Promise<ImageResponse> {
+  const names = tiles.map(({ name }) => name)
   const fonts = [
     ...inkFonts(),
-    ...(locale === 'ko' ? await loadOgFonts(line, pairName, ...names) : []),
+    ...(locale === 'ko' ? await loadOgFonts(line, kicker, ...names) : []),
   ]
   const korean = locale === 'ko' ? ', NotoKR' : ''
   const serif = { fontFamily: `${FONT.serif}${korean}`, fontWeight: 500 }
@@ -47,9 +91,9 @@ export async function couplePreviewImage(
 
   return new ImageResponse(
     <div style={{ display: 'flex', width: '100%', height: '100%', background: PAPER, color: INK }}>
-      {picture.pictures.map((day, i) => {
-        const { field, pen } = DAY_FIELDS[day]
-        const art = Buffer.from(dayArtSvg(day, { size: ART, bare: true })).toString('base64')
+      {tiles.map(({ name, day }, i) => {
+        const { field, pen } = day ? DAY_FIELDS[day] : { field: PAPER, pen: INK }
+        const art = day && Buffer.from(dayArtSvg(day, { size: ART, bare: true })).toString('base64')
         return (
           <div
             key={i}
@@ -64,10 +108,23 @@ export async function couplePreviewImage(
               color: pen,
             }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- this is a drawing for a picture, not a page */}
-            <img src={`data:image/svg+xml;base64,${art}`} width={ART} height={ART} alt="" />
+            {art ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a drawing for a picture, not a page
+              <img src={`data:image/svg+xml;base64,${art}`} width={ART} height={ART} alt="" />
+            ) : (
+              <div
+                style={{
+                  display: 'flex',
+                  width: EMPTY.width,
+                  height: EMPTY.height,
+                  margin: (ART - EMPTY.height) / 2,
+                  border: `4px dashed ${INK}`,
+                  borderRadius: 14,
+                }}
+              />
+            )}
             <div style={{ ...serif, display: 'flex', marginTop: 20, fontSize: nameSize(names) }}>
-              {names[i]}
+              {name}
             </div>
           </div>
         )
@@ -85,7 +142,7 @@ export async function couplePreviewImage(
       >
         <div style={{ display: 'flex', flexDirection: 'column' }}>
           <div style={{ ...sans, display: 'flex', color: SEAL, fontSize: 30, fontWeight: 600 }}>
-            {pairName}
+            {kicker}
           </div>
           <div
             style={{
@@ -95,6 +152,7 @@ export async function couplePreviewImage(
               fontSize: sentenceSize(line),
               letterSpacing: '-0.015em',
               lineHeight: 1.08,
+              wordBreak: locale === 'ko' ? 'keep-all' : 'normal',
             }}
           >
             {line}

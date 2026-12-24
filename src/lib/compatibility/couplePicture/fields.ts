@@ -38,3 +38,9 @@ const DAY_ART_VERSION = 'v1'
 
 /** The drawing as a small static file, made by scripts/site/day-art.ts. */
 export const dayArtSrc = (picture: DayPicture) => `/ink/day/${DAY_ART_VERSION}/${picture}.svg`
+
+const INVITE_CARD_VERSION = 'v1'
+
+/** What an invite link shows in a chat, made by scripts/site/couple-invite-card.ts. */
+export const inviteCardSrc = (locale: 'en' | 'ko') =>
+  `/ink/invite/${INVITE_CARD_VERSION}/${locale}.png`

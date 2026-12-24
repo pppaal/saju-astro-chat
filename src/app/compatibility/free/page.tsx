@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { cache } from 'react'
 import { readInviter } from '@/app/api/compatibility/couple/links'
 import { tokenSchema } from '@/app/api/compatibility/couple/request'
 import { CoupleExample } from '@/components/compatibility/couple/CoupleExample'
@@ -7,6 +8,7 @@ import { COUPLE_WORDS } from '@/components/compatibility/couple/words'
 import { getServerLocale } from '@/components/seo/SEO'
 import { Questions } from '@/components/site/Questions'
 import { Section } from '@/components/site/Section'
+import { inviteCardSrc } from '@/lib/compatibility/couplePicture/fields'
 
 interface PageProps {
   searchParams: Promise<{ invite?: string | string[] }>
@@ -15,9 +17,33 @@ interface PageProps {
 const inviteIn = async (searchParams: PageProps['searchParams']) =>
   [(await searchParams).invite].flat()[0]
 
-/** An invite is for one person and not for a search engine. The rest comes from ../layout.tsx. */
+/** Who sent it. Asked twice for one page: for the preview in the chat and for the page itself. */
+const inviterOf = cache(async (token: string) =>
+  tokenSchema.safeParse(token).success ? readInviter(token, new Date()) : null
+)
+
+/**
+ * An invite is for one person and not for a search engine, so in a chat it looks like what it is: who
+ * waits for a birthday. The page itself takes everything from ../layout.tsx.
+ */
 export async function generateMetadata({ searchParams }: PageProps): Promise<Metadata> {
-  return (await inviteIn(searchParams)) ? { robots: { index: false } } : {}
+  const token = await inviteIn(searchParams)
+  if (!token) return {}
+  const [locale, inviter] = await Promise.all([
+    getServerLocale(),
+    inviterOf(token).catch(() => null),
+  ])
+  const { invitedTitle, inviteCard } = COUPLE_WORDS[locale]
+  const title = inviter ? invitedTitle(inviter.person.name ?? null) : inviteCard.title
+  const description = inviteCard.text
+  const images = [{ url: inviteCardSrc(locale), width: 1200, height: 630, alt: inviteCard.alt }]
+  return {
+    title: { absolute: title },
+    description,
+    robots: { index: false },
+    openGraph: { type: 'website', siteName: 'DestinyPal', title, description, images },
+    twitter: { card: 'summary_large_image', title, description, images },
+  }
 }
 
 /**
@@ -27,9 +53,7 @@ export async function generateMetadata({ searchParams }: PageProps): Promise<Met
 async function openInvite(token: string | undefined): Promise<Landing | undefined> {
   if (!token) return undefined
   try {
-    const inviter = tokenSchema.safeParse(token).success
-      ? await readInviter(token, new Date())
-      : null
+    const inviter = await inviterOf(token)
     if (!inviter) return { invited: null, opening: 'gone' }
     const { person, kind } = inviter
     return { invited: { token, name: person.name ?? null, kind }, opening: null }

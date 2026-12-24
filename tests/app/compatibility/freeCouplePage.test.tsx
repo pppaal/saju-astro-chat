@@ -1,9 +1,12 @@
 /** /compatibility/free as a whole: what stands there before anybody types, in both languages. */
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FreeCompatibilityPage, { generateMetadata } from '@/app/compatibility/free/page'
 import { EXAMPLE } from '@/components/compatibility/couple/example'
 import { COUPLE_WORDS } from '@/components/compatibility/couple/words'
+import { inviteCardSrc } from '@/lib/compatibility/couplePicture/fields'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 import { REFEREE_CREDITS, REFERRER_CREDITS } from '@/lib/referral/rewards'
@@ -114,10 +117,39 @@ describe('/compatibility/free from an invite', () => {
     expect(landing).toEqual({ invited: null, opening: 'open' })
   })
 
-  it('stays out of search engines, unlike the page itself', async () => {
-    expect(await generateMetadata(address('abcd1234'))).toEqual({ robots: { index: false } })
+  it('stays out of search engines and looks like itself in a chat, unlike the page itself', async () => {
+    readInviter.mockResolvedValue({ person: PERSON, kind: 'dating' })
+    const meta = await generateMetadata(address('abcd1234'))
+    const seen = { title: 'Maya is in. Add your birthday.' }
+    expect(meta).toMatchObject({
+      title: { absolute: seen.title },
+      robots: { index: false },
+      openGraph: seen,
+      twitter: { card: 'summary_large_image', ...seen },
+    })
+    expect(JSON.stringify(meta)).not.toMatch(/1993|08:20|Boston|dating/i)
     expect(await generateMetadata(address())).toEqual({})
   })
+
+  it.each([
+    ['is gone', async () => null],
+    ['cannot be looked up', async () => Promise.reject(new Error('no answer'))],
+  ])('has a preview without a name when the link %s', async (_what, answer) => {
+    readInviter.mockImplementation(answer)
+    const { title } = await generateMetadata(address('abcd1234'))
+    expect(title).toEqual({ absolute: 'One birthday is in. Add yours.' })
+  })
+
+  it.each(['en', 'ko'] as const)('has a picture for a chat that is really there (%s)', (lang) => {
+    const file = readFileSync(path.join(process.cwd(), 'public', inviteCardSrc(lang)))
+    expect(file.subarray(1, 4).toString()).toBe('PNG')
+    expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([1200, 630])
+  })
+})
+
+it('no waiting screen of its own stands before the page: robots without scripts read only that', () => {
+  const file = path.join(process.cwd(), 'src/app/compatibility/free/loading.tsx')
+  expect(existsSync(file)).toBe(false)
 })
 
 describe('the numbers in the words', () => {
