@@ -60,6 +60,14 @@ describe('needsHelp', () => {
     await vi.waitFor(async () => expect(await needsHelp(HELP_EN)).toBe(true))
   })
 
+  it('the slow first check is done while the visitor types, not when they send', async () => {
+    const check = vi.fn(() => false)
+    vi.doMock('@/lib/safety/crisis', () => ({ isSelfHarm: check }))
+    const { preloadHelpCheck } = await fresh()
+    await preloadHelpCheck()
+    await vi.waitFor(() => expect(check.mock.calls).toEqual([['']]))
+  })
+
   it('a failed download: the short list decides, and the next message tries again', async () => {
     let online = false
     vi.doMock('@/lib/safety/crisis', () => {

@@ -22,6 +22,9 @@ export function preloadHelpCheck(): Promise<void> {
   loading ??= import('@/lib/safety/crisis').then(
     (list) => {
       isSelfHarm = list.isSelfHarm
+      // The first check is slow, because the browser has to build the patterns of the list. An empty
+      // one does that while the visitor still types, so that sending is as quick as ever.
+      setTimeout(() => list.isSelfHarm(''))
     },
     () => {
       loading = null
