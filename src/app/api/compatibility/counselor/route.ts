@@ -9,6 +9,7 @@ import { isSelfHarm, crisisMessage } from '@/lib/safety/crisis'
 import { logger } from '@/lib/logger'
 import { HTTP_STATUS } from '@/lib/constants/http'
 import { compatibilityCounselorRequestSchema } from '@/lib/api/zodValidation'
+import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
 import { replyLanguageTurnLine } from '@/lib/prompts/replyLanguage'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
@@ -441,6 +442,7 @@ export async function POST(req: NextRequest) {
     const systemPrompt =
       buildCompatibilityCounselorPrompt(counselorLang, sources, {
         mirrorUserLanguage: reply.mirrorUserLanguage,
+        birthTimeKnown: persons.every((p) => !isBirthTimeUnknown(p.time, p.timeUnknown)),
       }) + relationToneBlock
 
     // User prompt를 두 블록으로 분할 — multi-turn caching:

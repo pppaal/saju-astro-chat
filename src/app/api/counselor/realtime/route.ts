@@ -16,6 +16,7 @@ import {
   ensureCounselorContext,
 } from '@/lib/destiny/counselorContextCache'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
+import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { createFallbackSSEStream } from '@/lib/streaming'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
@@ -448,6 +449,7 @@ export async function POST(req: NextRequest) {
     // 'system'을 messages 배열에 넣어 보내면 400 invalid_request_error.
     const systemPrompt = buildDestinyCounselorPrompt(lang === 'en' ? 'en' : 'ko', sources, {
       mirrorUserLanguage: reply.mirrorUserLanguage,
+      birthTimeKnown: !isBirthTimeUnknown(body.birthTime, body.birthTimeUnknown),
     })
     const cachedUserContext = stableContext
     const dialogTurns = body.messages.filter(

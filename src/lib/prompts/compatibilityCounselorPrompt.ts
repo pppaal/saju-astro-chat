@@ -11,6 +11,7 @@ import {
   ALL_SOURCES,
   bi,
   buildCounselorRules,
+  TWO_PEOPLE,
   type CounselorPart,
   type CounselorPromptOptions,
   type DestinySources,
@@ -19,11 +20,6 @@ import {
 
 export type { PromptLang } from './counselorRules'
 export type CompatPromptOptions = CounselorPromptOptions
-
-const PAIR = bi(
-  `두 사람 전체를 물으면 먼저 각자 어떤 사람인지, 그다음 둘 사이를 말해요. [총평]이 있으면 답이 그것과 어긋나지 않아요.`,
-  `For the pair as a whole, say first who each person is, then how they get along. Never contradict a [VERDICT] line.`
-)
 
 const COUPLE: CounselorPart = {
   who: {
@@ -41,20 +37,16 @@ const COUPLE: CounselorPart = {
     ),
   },
   whose: bi(`두 사람의`, `their daily life`),
+  manner: TWO_PEOPLE,
   own: {
-    both: [
-      PAIR,
-      bi(`사주와 점성술은 한 이야기로 말해요.`, `Tell saju and astrology as one story.`),
-    ],
+    both: [bi(`사주와 점성술은 한 이야기로 말해요.`, `Tell saju and astrology as one story.`)],
     saju: [
-      PAIR,
       bi(
         `앞에 무엇이 나왔든 이번에는 사주만 써요.`,
         `Use saju alone this time, whatever came up earlier.`
       ),
     ],
     astro: [
-      PAIR,
       bi(
         `앞에 무엇이 나왔든 이번에는 점성술만 써요.`,
         `Use astrology alone this time, whatever came up earlier.`

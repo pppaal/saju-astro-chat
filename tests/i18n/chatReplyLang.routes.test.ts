@@ -118,6 +118,8 @@ const EN_Q = 'Should I change jobs this year?'
 const JA_Q = '今年転職してもいいですか？'
 const HANGUL = /[가-힣]/
 const BOTH = { saju: true, astro: true }
+// Everyone in this file has a birth time, so the line about an unknown time is not sent.
+const KNOWN = { birthTimeKnown: true }
 const MIRROR_LINE = '[Reply language] Write this answer in the same language as the question below.'
 // 영어 전용 화면의 용어를 그대로 쓴 한국어 질문 — 글자 비율로는 영어지만 문장 틀이 한국어다.
 const MIXED_Q = 'Mercury retrograde 언제 끝나?'
@@ -219,7 +221,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     const arg = await send([{ role: 'user', content: KO_Q }])
     expect(h.ensureCounselorContext).toHaveBeenCalledTimes(1)
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
     expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
     expect(arg.userPrompt).toContain('<daily_context>\ndaily-ko\n</daily_context>')
     expect(arg.userPrompt).toContain('[이번 답변 범위] 사주·점성 둘 다, 한 이야기로.')
@@ -233,7 +235,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
   it('English question → EN prompt and EN context, byte-identical to before (no extra line)', async () => {
     const arg = await send([{ role: 'user', content: EN_Q }])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
-    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH, KNOWN))
     expect(arg.cachedUserContext).toBe('<birth_data>ctx-en</birth_data>')
     expect(arg.userPrompt).toContain('[Scope for THIS answer] Use both saju and astrology')
     expect(arg.userPrompt).not.toContain('[Reply language]')
@@ -244,7 +246,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     const arg = await send([{ role: 'user', content: JA_Q }])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
     expect(arg.systemPrompt).toBe(
-      buildDestinyCounselorPrompt('en', BOTH, { mirrorUserLanguage: true })
+      buildDestinyCounselorPrompt('en', BOTH, { ...KNOWN, mirrorUserLanguage: true })
     )
     expect(arg.systemPrompt).not.toContain('Always respond in English only')
     expect(arg.systemPrompt).toContain(
@@ -261,7 +263,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
       { role: 'user', content: EN_Q },
     ])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
-    expect(toEn.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+    expect(toEn.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH, KNOWN))
 
     vi.clearAllMocks()
     h.getServerSession.mockResolvedValue({ user: { id: 'user-1' } })
@@ -275,7 +277,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
       { role: 'user', content: KO_Q },
     ])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-    expect(toKo.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    expect(toKo.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
   })
 
   it('Korean distress gets the Korean crisis message as an SSE frame, with US 988 and KR 109', async () => {
@@ -305,7 +307,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     const q = '내 sun sign이 Taurus고 moon이 Scorpio인데 연애는?'
     const arg = await send([{ role: 'user', content: q }])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
     expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
   })
 
@@ -316,7 +318,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
       { role: 'user', content: MIXED_Q },
     ])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
     expect(arg.systemPrompt).not.toContain('English only')
     expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
     expect(arg.userPrompt).toContain('[이번 답변 범위] 사주·점성 둘 다, 한 이야기로.')
@@ -328,7 +330,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     async (q) => {
       const arg = await send([{ role: 'user', content: q }])
       expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-      expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+      expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
     }
   )
 
@@ -337,7 +339,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     async (q) => {
       const fresh = await send([{ role: 'user', content: q }])
       expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-      expect(fresh.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+      expect(fresh.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
       expect(fresh.systemPrompt).not.toContain('English only')
 
       vi.clearAllMocks()
@@ -348,7 +350,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
         { role: 'user', content: q },
       ])
       expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-      expect(afterEn.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+      expect(afterEn.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
       expect(afterEn.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
     }
   )
@@ -362,7 +364,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
         { role: 'user', content: q },
       ])
       expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
-      expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+      expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH, KNOWN))
       expect(arg.cachedUserContext).toBe('<birth_data>ctx-en</birth_data>')
       expect(arg.userPrompt).not.toContain('[Reply language]')
     }
@@ -375,14 +377,14 @@ describe('/api/counselor/realtime — reply language follows the latest message'
       { role: 'user', content: 'Please reply in English. Is 2027 good for 결혼?' },
     ])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
-    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH, KNOWN))
   })
 
   it('an English sentence quoting Korean stays English in a fresh chat, Korean inside a Korean chat', async () => {
     const q = 'Is 이직 good this year?'
     const fresh = await send([{ role: 'user', content: q }])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
-    expect(fresh.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+    expect(fresh.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH, KNOWN))
 
     vi.clearAllMocks()
     h.getServerSession.mockResolvedValue({ user: { id: 'user-1' } })
@@ -396,7 +398,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
       { role: 'user', content: q },
     ])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-    expect(inKo.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    expect(inKo.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
   })
 
   it('undecidable latest message (ㅠㅠ) keeps the language of the earlier user turn', async () => {
@@ -406,7 +408,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
       { role: 'user', content: 'ㅠㅠ' },
     ])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-    expect(ko.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    expect(ko.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
 
     vi.clearAllMocks()
     h.getServerSession.mockResolvedValue({ user: { id: 'user-1' } })
@@ -420,7 +422,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
       { role: 'user', content: '??' },
     ])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
-    expect(en.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+    expect(en.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH, KNOWN))
   })
 
   it.each(KO_WITH_LABEL)(
@@ -428,7 +430,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
     async (q) => {
       const arg = await send([{ role: 'user', content: q }])
       expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-      expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+      expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
       expect(arg.systemPrompt).not.toContain('English only')
       expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
     }
@@ -441,7 +443,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
       { role: 'user', content: CLARIFIER_MSG },
     ])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('ko')
-    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH))
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('ko', BOTH, KNOWN))
     expect(arg.systemPrompt).not.toContain('English only')
     expect(arg.cachedUserContext).toBe('<birth_data>ctx-ko</birth_data>')
     // 영어 사이트의 버튼은 영어 머리말을 보낸다 — 그 말이 스스로 무엇인지 밝혀 규칙은 따로 두지 않는다.
@@ -455,7 +457,7 @@ describe('/api/counselor/realtime — reply language follows the latest message'
       { role: 'user', content: CLARIFIER_MSG },
     ])
     expect(h.ensureCounselorContext.mock.calls[0][2]).toBe('en')
-    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH))
+    expect(arg.systemPrompt).toBe(buildDestinyCounselorPrompt('en', BOTH, KNOWN))
     expect(arg.cachedUserContext).toBe('<birth_data>ctx-en</birth_data>')
     expect(arg.userPrompt).not.toContain('[Reply language]')
   })
@@ -513,7 +515,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
   it('Korean question → KO system prompt and KO compat context', async () => {
     const arg = await send(KO_COMPAT_Q)
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
-    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH, KNOWN))).toBe(
+      true
+    )
     expect(arg.systemPrompt).toContain('반드시 한국어로만 답해요')
     expect(arg.cachedUserContext).toBe('compat-ctx-ko')
     expect(arg.userPrompt).toBe(KO_COMPAT_Q)
@@ -523,7 +527,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
   it('English question → EN system prompt and EN context, no extra line', async () => {
     const arg = await send('How compatible are we? Should we get married?')
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('en')
-    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('en', BOTH))).toBe(true)
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('en', BOTH, KNOWN))).toBe(
+      true
+    )
     expect(arg.cachedUserContext).toBe('compat-ctx-en')
     expect(arg.userPrompt).toBe('How compatible are we? Should we get married?')
   })
@@ -534,7 +540,7 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('en')
     expect(
       arg.systemPrompt.startsWith(
-        buildCompatibilityCounselorPrompt('en', BOTH, { mirrorUserLanguage: true })
+        buildCompatibilityCounselorPrompt('en', BOTH, { ...KNOWN, mirrorUserLanguage: true })
       )
     ).toBe(true)
     expect(arg.systemPrompt).not.toContain('Always respond in English only')
@@ -548,7 +554,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       { role: 'user', content: '??' },
     ])
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
-    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH, KNOWN))).toBe(
+      true
+    )
   })
 
   it('mid-conversation: KO question → answer → "Mercury retrograde 언제 끝나?" keeps KO prompt and context', async () => {
@@ -558,7 +566,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       { role: 'user', content: MIXED_Q },
     ])
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
-    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH, KNOWN))).toBe(
+      true
+    )
     expect(arg.systemPrompt).toContain('반드시 한국어로만 답해요')
     expect(arg.cachedUserContext).toBe('compat-ctx-ko')
     expect(arg.userPrompt).toBe(MIXED_Q)
@@ -571,7 +581,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       { role: 'user', content: 'Venus retrograde 조심해야 돼?' },
     ])
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
-    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH, KNOWN))).toBe(
+      true
+    )
   })
 
   it.each(EN_THEN_KO)(
@@ -583,7 +595,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
         { role: 'user', content: q },
       ])
       expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
-      expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+      expect(
+        arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH, KNOWN))
+      ).toBe(true)
       expect(arg.cachedUserContext).toBe('compat-ctx-ko')
     }
   )
@@ -595,7 +609,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       { role: 'user', content: q },
     ])
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('en')
-    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('en', BOTH))).toBe(true)
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('en', BOTH, KNOWN))).toBe(
+      true
+    )
     expect(arg.cachedUserContext).toBe('compat-ctx-en')
     expect(arg.userPrompt).toBe(q)
   })
@@ -603,7 +619,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
   it.each(KO_WITH_LABEL)('a fresh chat opening with %j → KO prompt and context', async (q) => {
     const arg = await send(q)
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
-    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+    expect(arg.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH, KNOWN))).toBe(
+      true
+    )
     expect(arg.cachedUserContext).toBe('compat-ctx-ko')
   })
 
@@ -614,7 +632,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       { role: 'user', content: CLARIFIER_MSG },
     ])
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('ko')
-    expect(ko.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH))).toBe(true)
+    expect(ko.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('ko', BOTH, KNOWN))).toBe(
+      true
+    )
     expect(ko.systemPrompt).toContain('반드시 한국어로만 답해요')
     expect(ko.cachedUserContext).toBe('compat-ctx-ko')
 
@@ -626,7 +646,9 @@ describe('/api/compatibility/counselor — reply language follows the latest mes
       { role: 'user', content: CLARIFIER_MSG },
     ])
     expect(h.buildCompatCounselorContext.mock.calls[0][0].lang).toBe('en')
-    expect(en.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('en', BOTH))).toBe(true)
+    expect(en.systemPrompt.startsWith(buildCompatibilityCounselorPrompt('en', BOTH, KNOWN))).toBe(
+      true
+    )
     expect(en.cachedUserContext).toBe('compat-ctx-en')
     // 궁합 라우트는 턴의 줄바꿈을 한 칸으로 접는다 — 머리말과 카드 이름은 그대로.
     expect(en.userPrompt).toContain('🃏 One more clarifier card drawn: **The Moon (reversed)**')

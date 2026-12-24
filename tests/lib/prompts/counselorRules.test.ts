@@ -17,10 +17,15 @@ import {
   type PromptLang,
 } from '@/lib/prompts/counselorRules'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
+import { ONE_PERSON_EXAMPLE } from '@/lib/prompts/counselorExample'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 import { StreamProcessor } from '@/lib/streaming/StreamProcessor'
 
 const LIMIT: Record<PromptLang, number> = { ko: 1500, en: 3000 }
+/** 본보기 답은 규칙이 아니다 — 글자 수를 따로 잠근다(counselorExample.ts). */
+const EXAMPLE_LIMIT: Record<PromptLang, number> = { ko: 850, en: 1500 }
+const rulesOf = (text: string, lang: PromptLang) =>
+  text.replace(`\n\n${ONE_PERSON_EXAMPLE[lang]}`, '')
 
 const SOURCES: Record<CounselorMode, DestinySources> = {
   both: { saju: true, astro: true },
@@ -34,17 +39,20 @@ const BUILD = {
 const CASES = (['destiny', 'couple'] as const).flatMap((who) =>
   (Object.keys(SOURCES) as CounselorMode[]).flatMap((mode) =>
     (['ko', 'en'] as const).flatMap((lang) =>
-      [false, true].map((mirrorUserLanguage) => ({
-        who,
-        mode,
-        lang,
-        mirrorUserLanguage,
-        text: BUILD[who](lang, SOURCES[mode], { mirrorUserLanguage }),
-      }))
+      [false, true].flatMap((mirrorUserLanguage) =>
+        [false, true].map((birthTimeKnown) => ({
+          who,
+          mode,
+          lang,
+          mirrorUserLanguage,
+          birthTimeKnown,
+          text: BUILD[who](lang, SOURCES[mode], { mirrorUserLanguage, birthTimeKnown }),
+        }))
+      )
     )
   )
 )
-const NAME = '$who · $mode · $lang · mirror=$mirrorUserLanguage'
+const NAME = '$who · $mode · $lang · mirror=$mirrorUserLanguage · time=$birthTimeKnown'
 
 /** 이름마다 한 줄 안에 함께 있어야 하는 것들. */
 const MUST: Record<PromptLang, Record<string, RegExp[]>> = {
@@ -142,8 +150,15 @@ const LANGUAGE = {
 }
 
 describe('the rule text stays short', () => {
-  it.each(CASES)(NAME, ({ lang, text }) => {
-    expect(text.length).toBeLessThanOrEqual(LIMIT[lang])
+  // '태어난 시간을 모르면' 줄은 모르는 사람에게만 붙으므로, 상한은 그 줄이 없는 글에 건다.
+  it.each(CASES.filter((c) => c.birthTimeKnown))(NAME, ({ lang, text }) => {
+    expect(rulesOf(text, lang).length).toBeLessThanOrEqual(LIMIT[lang])
+  })
+  it('one worked example, for one person only', () => {
+    for (const { who, lang, text } of CASES)
+      expect(text.split(ONE_PERSON_EXAMPLE[lang])).toHaveLength(who === 'destiny' ? 2 : 1)
+    for (const lang of ['ko', 'en'] as const)
+      expect(ONE_PERSON_EXAMPLE[lang].length).toBeLessThanOrEqual(EXAMPLE_LIMIT[lang])
   })
 })
 
@@ -151,16 +166,16 @@ describe('every line that must stay is there, once', () => {
   const hasLine = (text: string, parts: RegExp[]) =>
     text.split('\n').filter((line) => parts.every((p) => p.test(line))).length
 
-  it.each(CASES)(NAME, ({ who, mode, lang, mirrorUserLanguage, text }) => {
+  it.each(CASES)(NAME, ({ who, mode, lang, mirrorUserLanguage, birthTimeKnown, text }) => {
     for (const [name, parts] of Object.entries(MUST[lang]))
       expect(hasLine(text, parts), name).toBe(1)
-    expect(hasLine(text, BIRTH_TIME[lang][mode]), 'birth time unknown').toBe(1)
+    expect(hasLine(text, BIRTH_TIME[lang][mode]), 'birth time unknown').toBe(birthTimeKnown ? 0 : 1)
     expect(text.split(NO_POETRY[lang]), 'no poetic talk').toHaveLength(2)
 
     // 답하는 언어가 맨 앞줄이고, 질문 언어를 따라가는 판은 그 줄만 다르다.
     const { own, mirror } = LANGUAGE[lang]
     expect(text.split('\n')[0]).toBe(mirrorUserLanguage ? mirror : own)
-    expect(text.replace(mirror, own)).toBe(BUILD[who](lang, SOURCES[mode]))
+    expect(text.replace(mirror, own)).toBe(BUILD[who](lang, SOURCES[mode], { birthTimeKnown }))
 
     // 코드가 정한 총평은 궁합에만 있고, 답이 그것과 어긋나지 않는다.
     const verdict = lang === 'ko' ? '[총평]이 있으면' : 'Never contradict a [VERDICT] line.'
@@ -174,9 +189,9 @@ describe('every line that must stay is there, once', () => {
   })
 })
 
-describe('the last line is the one the app reads', () => {
+describe('the last line of the rules is the one the app reads', () => {
   it.each(CASES)(NAME, ({ lang, text }) => {
-    const last = text.split('\n').at(-1)!
+    const last = rulesOf(text, lang).split('\n').at(-1)!
     expect(last.startsWith('||FOLLOWUP||[')).toBe(true)
     const read = new StreamProcessor().extractFollowUpQuestions(`Answer.\n\n${last}`)
     expect(read).toEqual({
