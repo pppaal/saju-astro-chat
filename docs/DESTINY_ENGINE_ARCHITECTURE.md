@@ -142,13 +142,14 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
   one short sheet of exact facts in plain words, in two parts. `birth` = the
   birth letters, the planets, what is not known, the ten-year periods and three
   years. `today` = thirteen months, the slow planets, the times our count picked,
-  and holidays. `src/lib/compatibility/coupleSheet.ts` writes the same for two people.
+  and the holidays people keep. `src/lib/compatibility/coupleSheet.ts` writes the same for two people.
 - The sheet says which elements help and which weigh, and names the good and the
   hard times. What this means for the person is left to the model.
 - `src/lib/destiny/sheetContext.ts` and `src/lib/compatibility/coupleSheetStore.ts`
   store both parts (`sheetStore.ts`: birth 30 days, today one day; the couple part
   without names) and add the rows a question about another time calls for
-  (`sheetExtras.ts`): months, a year month by month, at most two months of days.
+  (`sheetExtras.ts`): months, a year month by month and, when a day is asked for,
+  the days of at most two months. A sheet without any chosen system is never sent.
 - `tests/accuracy/counselorSheet.real.node.test.ts` and
   `tests/accuracy/coupleSheet.real.node.test.ts` read the sheets back and compare
   them with an independent calculation.

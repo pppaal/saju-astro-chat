@@ -35,13 +35,14 @@ status: living
   시스템만, 시간 미상), 안전 목록. 답에 흠이 보여도 줄을 더하지 않는다. 있는 말을 바꾸거나 사실표를 고친다. 글자 수는
   [`counselorFree.test.ts`](../../tests/lib/prompts/counselorFree.test.ts)가 지킨다.
 - 사실표: [`counselorSheet.ts`](../../src/lib/destiny/counselorSheet.ts). 태어난 부분(글자, 행성, 모르는 것, 10년 단위,
-  세 해)과 오늘 부분(열세 달, 느린 행성, 고른 때, 명절). 한자와 전문 용어 없이 보통 말로 적고, 이름 · 나이 · 태어난 곳은 없다.
+  세 해)과 오늘 부분(열세 달, 느린 행성, 고른 때, 명절). 한자와 전문 용어 없이 보통 말로 적고, 이름과 태어난 곳은 없다. 나이는 다음 생일에 될 나이와 10년 단위의 나이만 있다.
   [`counselorSheet.real.node.test.ts`](../../tests/accuracy/counselorSheet.real.node.test.ts)가 사실표를 다시 읽어 따로
   계산한 값과 견준다.
-- 저장: [`sheetStore.ts`](../../src/lib/destiny/sheetStore.ts). 태어난 부분 30일, 오늘 부분 하루, 한쪽을 계산하지 못한
-  사실표는 60초.
-- 다른 때를 물으면([`sheetExtras.ts`](../../src/lib/destiny/sheetExtras.ts)) 사실표에 없는 줄만 질문 앞에 붙인다: 그 달,
-  달마다 적은 한 해, 날은 두 달까지. 어떤 표가 필요한지는 두 모양이 같은 잣대로 정한다.
+- 저장: [`sheetStore.ts`](../../src/lib/destiny/sheetStore.ts). 태어난 부분 30일, 오늘 부분 하루, 한쪽이나 10년 표를 계산하지
+  못한 사실표는 60초. 고른 시스템을 하나도 계산하지 못하면 답하지 않는다: 한 사람은 받기 전에 멈추고, 두 사람은 받은
+  크레딧을 되돌린다.
+- 다른 때를 물으면([`sheetExtras.ts`](../../src/lib/destiny/sheetExtras.ts)) 사실표에 없는 줄만 질문 앞에 붙인다: 그 달과
+  그해의 고른 때, 달마다 적은 한 해. 날마다의 줄은 날을 물을 때만, 두 달까지.
 - 이어지는 질문에는 앞에서 말한 날짜만 붙고 따로 쓰는 법은 없다. 대화 도중에 시스템을 바꾸면 범위 한 줄이 붙는다.
 
 ## 데이터 소스 & 답변 문체

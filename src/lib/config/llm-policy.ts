@@ -268,8 +268,7 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxContinuations: 0,
     maxTotalOutputChars: 8000,
   },
-  // 궁합 상담사 — 두 사람의 사주·점성 원자료(원국·대운·연/월운·12개월 타임라인·
-  // 일식·느린 행성 정확 날짜)를 모델이 직접 교차 판단하는 채널이라 운명 상담사와 같은
+  // 궁합 상담사 — 짧은 사실표(옛 모양은 긴 자료 표)를 두 사람에게 읽어 주는 채널이라 운명 상담사와 같은
   // COUNSELOR_MODEL. effort 'medium' = 짧은 부탁과 짧은 사실표가 이긴 비교에서 쓴 값. cap 10000: 생각
   // 토큰도 이 안에서 나가므로 답(최대 6500)에 생각 3500 을 더했다. 라우트도 maxTokens 10000 을 요청한다.
   'compatibility.counselor': {

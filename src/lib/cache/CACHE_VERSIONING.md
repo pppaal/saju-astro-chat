@@ -112,7 +112,7 @@ With `COUNSELOR_FORM=sheet` (the default) both counselors read a short sheet of 
 blocks above. It is kept in a store of its own, so neither form ever reads the text of the other one:
 `counselor:sheet:{one|two}:{birth|today}:{vN}:{ENGINE_VERSION_TAG}:{lang}:s{saju}{astro}:…`
 (`src/lib/destiny/sheetStore.ts`). The birth part (30 days) also carries the saju year and an under-18
-mark, the part of the day (1 day) the viewer's date; a sheet that misses a side is kept 60 seconds. Bump
+mark, the part of the day (1 day) the viewer's date; a sheet that misses a side or the ten-year table is kept 60 seconds. Bump
 `vN` when a line of either sheet changes for the same engine output.
 
 | Version | Change                                     |
