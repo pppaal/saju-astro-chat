@@ -2,6 +2,7 @@
 import { bi, fill, type Holes } from '../text/fill'
 import { ASK, SEND } from '../text/fixed'
 import { PICTURE_YOU } from '../text/pictures'
+import { HARD_PART } from '../text/verdict'
 import type {
   Argument,
   ArgumentTurn,
@@ -13,8 +14,7 @@ import type {
 } from '../types'
 import { hold, otherOf, type Couple } from './couple'
 import { phoneOf } from './phones'
-
-const MOST_CHARACTERS_TO_ASK = 200
+import type { Findings } from './verdict'
 
 /** A quote in the middle of a sentence ends with a comma instead of a period. */
 const inside = ({ en, ko }: Bi): Bi => ({ en: en.replace(/\.$/, ','), ko })
@@ -56,8 +56,9 @@ function titleOf(couple: Couple, { names, pairName }: SharePicture): Bi {
 function messageTo(couple: Couple, receiver: Who, argued: Argument | null): Bi {
   const phone = phoneOf(couple, receiver)
   if (phone) return fill(SEND.message, { you: bi(phone.phone.you) })
-  const turn = argued?.turns.find(({ speaker }) => speaker !== receiver)
-  return turn
+  /** The first sentence stands by itself. The answer to it doesn't. */
+  const [turn] = argued?.turns ?? []
+  return turn && turn.speaker !== receiver
     ? fill(SEND.messageArgument, { s: inside(turn.says), h: turn.hears })
     : fill(SEND.messagePicture, { you: bi(PICTURE_YOU[couple.people[receiver].picture]) })
 }
@@ -85,17 +86,8 @@ export function writeMessages(
 }
 
 /** One ready question for the counselor's box. Nobody under 18 is sent there. */
-export function writeAsk(couple: Couple, argued: Argument | null): Bi | null {
+export function writeAsk(couple: Couple, hard: Findings['work']): Bi | null {
   if (couple.under18) return null
-  const plain = fill(ASK.plain, hold(couple, { O: otherOf(couple.you) }))
-  const turn = argued?.turns.find(({ speaker }) => speaker === couple.you)
-  if (!turn) return plain
-  const ask = fill(ASK[couple.form === 'friends' ? 'friends' : 'couple'], {
-    ...hold(couple, { O: otherOf(couple.you) }),
-    s: inside(turn.says),
-    h: turn.hears,
-  })
-  return ask.en.length <= MOST_CHARACTERS_TO_ASK && ask.ko.length <= MOST_CHARACTERS_TO_ASK
-    ? ask
-    : plain
+  const names = hold(couple, { O: otherOf(couple.you) })
+  return hard ? fill(ASK.hard, { ...names, h: bi(HARD_PART[hard]) }) : fill(ASK.plain, names)
 }

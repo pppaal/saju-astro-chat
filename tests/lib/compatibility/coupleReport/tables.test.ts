@@ -1,13 +1,13 @@
 /** The tables of the argument, without a sky: is there always something to say, and never twice? */
 import { describe, expect, it } from 'vitest'
-import { ARGUE_REPLIES, ARGUE_SCENES } from '@/lib/compatibility/coupleReport/text/argue'
+import { ARGUE_SCENES } from '@/lib/compatibility/coupleReport/text/argue'
 import * as DATES from '@/lib/compatibility/coupleReport/text/dates'
-import { HURT } from '@/lib/compatibility/coupleReport/text/hurt'
+import { MISREAD } from '@/lib/compatibility/coupleReport/text/misread'
 import { PHONES } from '@/lib/compatibility/coupleReport/text/phones'
 import * as HABITS from '@/lib/compatibility/coupleReport/text/habits'
 
 const scenes = Object.values(ARGUE_SCENES).flat()
-const replies = Object.values(ARGUE_REPLIES).flat()
+const exchanges = scenes.flatMap(({ quick, slow }) => [quick, slow])
 const twice = (lines: string[]) => lines.filter((line, i) => lines.indexOf(line) !== i)
 
 describe('how two people argue', () => {
@@ -30,39 +30,35 @@ describe('how two people argue', () => {
   })
 
   it('has its own words for every sign: nothing said, heard or done stands there twice', () => {
-    const said = [...scenes, ...replies].map(({ says }) => says)
-    const heard = [...scenes, ...replies].flatMap(({ hears }) => [hears.quick, hears.slow])
+    const said = [...scenes.map(({ says }) => says), ...exchanges.map(({ back }) => back)]
+    const heard = exchanges.flatMap(({ hears, heard }) => [hears, heard])
+    const ends = scenes.flatMap(({ end }) => end)
     expect(scenes.length).toBeGreaterThanOrEqual(48)
-    expect(replies).toHaveLength(24)
     for (const language of [0, 1] as const) {
       expect(twice([...said, ...heard].map((row) => row[language]))).toEqual([])
       expect(twice(scenes.map(({ when }) => when[language]))).toEqual([])
-      expect(twice(scenes.map(({ end }) => end[language]))).toEqual([])
+      expect(twice(ends.map((row) => row[language]))).toEqual([])
     }
   })
 
-  it('has a first sentence for the picture in most scenes', () => {
-    expect(scenes.filter(({ alone }) => alone).length / scenes.length).toBeGreaterThan(0.6)
+  it('ends with one sentence from each, about oneself and never a reproach', () => {
+    for (const [en] of scenes.flatMap(({ end }) => end)) {
+      expect(en).not.toMatch(/\byou (always|never)\b/i)
+    }
   })
 })
 
-describe('where it can hurt', () => {
-  const rows = Object.values(HURT).flatMap(({ even, mixed }) => [...even, ...mixed])
-  it('has three wordings for every case, so that friends who compare find another', () => {
-    for (const [element, cases] of Object.entries(HURT)) {
-      for (const list of Object.values(cases))
-        expect(list.length, element).toBeGreaterThanOrEqual(3)
-      // {O} may have noticed elsewhere in the report. Then the other row stands here.
-      for (const list of Object.values(cases)) {
-        expect(list.filter(({ careless }) => !careless).length, element).toBeGreaterThanOrEqual(2)
-      }
-    }
+describe('what a crush can hear wrong', () => {
+  it('has two sentences a sign, each with its own words', () => {
+    const rows = Object.values(MISREAD).flat()
+    expect(rows).toHaveLength(24)
     for (const language of [0, 1] as const) {
-      expect(twice(rows.flatMap(({ text, say }) => [text[language], say[language]]))).toEqual([])
+      expect(
+        twice(
+          rows.flatMap(({ says, quick, slow }) => [says[language], quick[language], slow[language]])
+        )
+      ).toEqual([])
     }
-  })
-  it('gives a sentence to say about oneself, never a reproach', () => {
-    for (const { say } of rows) expect(say[0]).not.toMatch(/\byou (always|never|don’t|didn’t)\b/i)
   })
 })
 
@@ -89,7 +85,7 @@ describe('what to do on a date', () => {
 
 describe('the scenes', () => {
   it('take a side: a line that is right on any day can be ticked by nobody', () => {
-    expect(JSON.stringify([HABITS, PHONES, HURT, ARGUE_SCENES])).not.toMatch(
+    expect(JSON.stringify([HABITS, PHONES, ARGUE_SCENES])).not.toMatch(
       /[Ss]ome days|[Oo]ther days|어떤 날은/
     )
   })

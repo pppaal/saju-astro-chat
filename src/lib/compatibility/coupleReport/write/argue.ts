@@ -1,11 +1,11 @@
 /** One small argument from the first word to the last, all of it from the two Mars signs. */
 import { elementOfSign, type SkyElement } from '../facts/sky'
-import { ARGUE_REPLIES, ARGUE_SCENES, type ArgueScene, type Heard } from '../text/argue'
+import { ARGUE_SCENES, type ArgueScene } from '../text/argue'
 import { bi, fill, fillPart } from '../text/fill'
 import { ARGUMENT_TITLE, STARTS } from '../text/fixed'
-import { MARS_GLOSS, WHY_ARGUMENT } from '../text/why'
+import { MARS_GLOSS, WHY_ARGUMENT, WHY_SIGNS_AGAIN } from '../text/why'
 import { SIGN_NAME } from '../text/words'
-import type { Argument, ArgumentTurn, Line, Who } from '../types'
+import type { Argument, Line, Who } from '../types'
 import { againstOthers, fitsDecides, looksOut, quotesIn } from './acts'
 import { hold, otherOf, type Couple } from './couple'
 import { reason } from './reason'
@@ -15,38 +15,13 @@ const QUICK: ReadonlySet<SkyElement> = new Set(['fire', 'air'])
 export const isQuick = (element: SkyElement) => QUICK.has(element)
 
 /** Null when Mars changed signs on that birthday and the time is missing. */
-const marsOf = (couple: Couple, who: Who) => {
+export const marsOf = (couple: Couple, who: Who) => {
   const { sign, signSure } = couple.people[who].sky.Mars
   return signSure ? sign : null
 }
 
-const heardBy = (couple: Couple, listener: Who, { quick, slow }: Heard) =>
-  bi(isQuick(elementOfSign(couple.people[listener].sky.Mars.sign)) ? quick : slow)
-
-/**
- * The sentence somebody says in any argument, and what the other one hears. For a crush: the one the
- * visitor leaves for later. Null when a Mars sign is unsure.
- */
-export function replyOf(
-  couple: Couple,
-  speaker: Who,
-  quotes: readonly string[] = []
-): (ArgumentTurn & { row: string }) | null {
-  const listener = otherOf(speaker)
-  const sign = marsOf(couple, speaker)
-  if (!sign || !marsOf(couple, listener)) return null
-  const replies = ARGUE_REPLIES[sign]
-  const from = Math.floor(couple.turn / 8) % replies.length
-  const order = replies.map((_, step) => (from + step) % replies.length)
-  const index = order.find((i) => !quotes.includes(quotesIn(`“${replies[i].says[0]}”`)[0])) ?? from
-  const { says, hears } = replies[index]
-  return {
-    speaker,
-    says: bi(says),
-    hears: heardBy(couple, listener, hears),
-    row: `${sign}.${index}`,
-  }
-}
+const quickMars = ({ people }: Couple, who: Who) =>
+  isQuick(elementOfSign(people[who].sky.Mars.sign))
 
 /* ------------------------------------------------------- what starts it -- */
 
@@ -62,6 +37,8 @@ export interface ShownSoFar {
   quiet: readonly Who[]
   /** Everything in quotation marks may stand there only once. */
   quotes: string
+  /** The page has already said in which signs the two have Mars. */
+  marsTold: boolean
 }
 
 /** True when this scene can stand next to everything else the report says. {N} is `who`. */
@@ -71,7 +48,9 @@ function fits(couple: Couple, who: Who, scene: ArgueScene, shown: ShownSoFar): b
   if (careless && (looksOut(couple, other) || shown.looks.includes(other))) return false
   if (careless && shown.quiet.includes(who)) return false
   const said = quotesIn(shown.quotes)
-  if (quotesIn(`${when[0]} “${says[0]}”`).some((quote) => said.includes(quote))) return false
+  const { back } = quickMars(couple, other) ? scene.quick : scene.slow
+  const words = `${when[0]} “${says[0]}” “${back[0]}”`
+  if (quotesIn(words).some((quote) => said.includes(quote))) return false
   if (!ahead) return true
   const actor = ahead === 'N' ? who : other
   if (shown.front !== null && shown.front !== actor) return false
@@ -91,10 +70,11 @@ interface Picked {
  */
 function pickScene(couple: Couple, shown: ShownSoFar): Picked | null {
   const first: Who = couple.turn % 2 === 0 ? 0 : 1
+  const signs = [marsOf(couple, 0), marsOf(couple, 1)] as const
   const fitting: Picked[] = []
   for (const who of [first, otherOf(first)]) {
-    const sign = marsOf(couple, who)
-    if (!sign) return null
+    const [sign, others] = [signs[who], signs[otherOf(who)]]
+    if (!sign || !others) return null
     const scenes = ARGUE_SCENES[sign]
     const from = Math.floor(couple.turn / 2) % scenes.length
     for (let step = 0; step < scenes.length; step += 1) {
@@ -102,7 +82,6 @@ function pickScene(couple: Couple, shown: ShownSoFar): Picked | null {
       const scene = scenes[index]
       if (!fits(couple, who, scene, shown)) continue
       const picked = { who, scene, id: `${sign}.${index}` }
-      const { sign: others } = couple.people[otherOf(who)].sky.Mars
       if (!scene.unlike?.includes(others)) return picked
       fitting.push(picked)
     }
@@ -111,54 +90,52 @@ function pickScene(couple: Couple, shown: ShownSoFar): Picked | null {
   throw new Error('couple report: every sign has two scenes that fit everywhere')
 }
 
-function writeStart(couple: Couple, { who, scene, id }: Picked): Line {
-  const [S, T] = couple.people.map(({ sky }) => bi(SIGN_NAME[sky.Mars.sign]))
-  const same = S.en === T.en
-  const g = same
-    ? bi(MARS_GLOSS[couple.people[0].sky.Mars.sign])
-    : signLike(couple.people[0], 'Mars')
-  const h = signLike(couple.people[1], 'Mars')
+/** The one it sets off comes first in the reason, too: that sign explains the scene. */
+function writeStart(couple: Couple, { who, scene, id }: Picked, told: boolean): Line {
+  const other = otherOf(who)
+  const [N, O] = [who, other].map((one) => couple.people[one].sky.Mars.sign)
+  const [S, T] = [N, O].map((sign) => bi(SIGN_NAME[sign]))
+  const kind = N === O ? 'same' : 'two'
+  /** "is in Leo, which wants to be noticed", but "Leo wants to be noticed". */
+  const [g, h] = [who, other].map((one) =>
+    told || kind === 'same'
+      ? bi(MARS_GLOSS[couple.people[one].sky.Mars.sign])
+      : signLike(couple.people[one], 'Mars')
+  )
   return {
     id: `argument.starts.${id}`,
-    text: fill(STARTS, { a: fillPart(scene.when, hold(couple, { N: who, O: otherOf(who) })) }),
+    text: fill(STARTS, { a: fillPart(scene.when, hold(couple, { N: who, O: other })) }),
     why: reason(
-      WHY_ARGUMENT[same ? 'same' : 'two'],
-      { ...hold(couple, { A: 0, B: 1 }), S, T, g, h },
+      (told ? WHY_SIGNS_AGAIN : WHY_ARGUMENT)[kind],
+      { ...hold(couple, { A: who, B: other }), S, T, g, h },
       'sky',
       { ours: true }
     ),
   }
 }
 
-export interface Argued {
-  argument: Argument
-  /** The one of the two turns that a stranger gets without having been there. */
-  clear: ArgumentTurn
-}
-
-/** Null when Mars changed signs on one of the two birthdays and the time is missing. */
-export function writeArgument(couple: Couple, shown: ShownSoFar): Argued | null {
+/**
+ * From the first word to the last: what {N} says, what {O} makes of it and says, what {N} makes of
+ * that, and one sentence from each. Null when Mars changed signs on one of the two birthdays and the
+ * time is missing.
+ */
+export function writeArgument(couple: Couple, shown: ShownSoFar): Argument | null {
   const picked = pickScene(couple, shown)
   if (!picked) return null
   const { who, scene } = picked
   const other = otherOf(who)
-  const quotes = quotesIn(`${shown.quotes} ${scene.when[0]} “${scene.says[0]}”`)
-  const answer = replyOf(couple, other, quotes)
-  if (!answer) return null
-  const opener: ArgumentTurn = {
-    speaker: who,
-    says: bi(scene.says),
-    hears: heardBy(couple, other, scene.hears),
-  }
-  const reply: ArgumentTurn = { speaker: other, says: answer.says, hears: answer.hears }
-  const end = (couple.voice === 'young' && scene.endYoung) || scene.end
+  const { hears, back, heard } = quickMars(couple, other) ? scene.quick : scene.slow
+  const [mine, theirs] = scene.end
   return {
-    argument: {
-      title: bi(ARGUMENT_TITLE[couple.form === 'friends' ? 'friends' : 'couple']),
-      starts: writeStart(couple, picked),
-      turns: [opener, reply],
-      end: { speaker: other, say: bi(end) },
-    },
-    clear: scene.alone ? opener : reply,
+    title: bi(ARGUMENT_TITLE[couple.form === 'friends' ? 'friends' : 'couple']),
+    starts: writeStart(couple, picked, shown.marsTold),
+    turns: [
+      { speaker: who, says: bi(scene.says), hears: bi(hears) },
+      { speaker: other, says: bi(back), hears: bi(heard) },
+    ],
+    closes: [
+      { speaker: who, say: bi(mine) },
+      { speaker: other, say: bi(theirs) },
+    ],
   }
 }

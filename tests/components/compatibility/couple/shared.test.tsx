@@ -81,7 +81,7 @@ describe('the page behind a link', () => {
     expect((await axe(container)).violations).toEqual([])
     const boxes = screen.getAllByRole('checkbox')
     for (const box of boxes.slice(0, 4)) fireEvent.click(box)
-    expect(screen.getByText('4 of 5 right.')).toBeTruthy()
+    expect(screen.getByText('You say it got 4 of 5 right.')).toBeTruthy()
     await act(async () => {
       fireEvent.click(screen.getAllByRole('button', { name: 'Send it back' })[0])
     })

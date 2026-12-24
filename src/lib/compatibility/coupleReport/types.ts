@@ -20,7 +20,7 @@
  */
 
 /** Grows when a report has other parts than before. A stored report of an older version still opens. */
-export const COUPLE_REPORT_VERSION = 3 as const
+export const COUPLE_REPORT_VERSION = 4 as const
 
 /** One visible string in both languages. */
 export interface Bi {
@@ -204,12 +204,6 @@ export interface CoupleReport {
   /** Only for a crush: one sentence to leave for later, and how the other person would read it. */
   misread: { title: Bi; line: Line } | null
   /**
-   * "Where it can hurt": how each of the two is when something hurts, and one sentence to say then.
-   * hurt.cards[0] is about people[0]. Null for a crush, without two sure Mars signs, and in a report
-   * that was stored before version 3 (there it is missing).
-   */
-  hurt: { title: Bi; cards: [HurtCard, HurtCard]; why: Why } | null
-  /**
    * One text message each. For a crush only the message the visitor can send. Null for dating and
    * married: there the text stands on the card of the person it goes to, see `pulls`.
    */
@@ -299,13 +293,13 @@ export interface Argument {
   title: Bi
   /**
    * The small thing that sets it off. Its reason covers the whole part, because all of it is read
-   * from the two Mars signs by our rule.
+   * from the two Mars signs by our rule. It only names the signs where the page has not done so yet.
    */
   starts: Line
   /** In the order in which it is said: whoever it sets off, then the other one. */
   turns: [ArgumentTurn, ArgumentTurn]
-  /** What the one who answered can say instead. */
-  end: ArgumentEnd
+  /** One sentence from each of the two, in the same order. Then it is over, and nobody gave in. */
+  closes: [ArgumentClose, ArgumentClose]
 }
 
 export interface ArgumentTurn {
@@ -316,22 +310,9 @@ export interface ArgumentTurn {
   hears: Bi
 }
 
-export interface ArgumentEnd {
+export interface ArgumentClose {
   speaker: Who
   /** Without quotation marks. */
-  say: Bi
-}
-
-/** How one person is when something hurts. Never that the other one hurts them. */
-export interface HurtCard {
-  who: Who
-  text: Bi
-  /**
-   * What it looks like on this person's phone, for the other one. The page leaves it out on the card
-   * of the reader. Null when the sign of Mercury is not sure.
-   */
-  tell: Bi | null
-  /** What this person can say then, without quotation marks. */
   say: Bi
 }
 
@@ -341,7 +322,7 @@ export interface NoteToSend {
   /** The message itself, ready to copy, without quotation marks. */
   text: Bi
   /**
-   * Printed under it: "Luis gets a different line. Ask what it says." The page shows each reader
+   * Printed under it: "The one for you is on Luis’s page. Ask what it says." The page shows each reader
    * only the line that reader can send (`from`), never both. Null for a crush.
    */
   tease: Bi | null
@@ -424,8 +405,7 @@ export interface SharePicture {
   /** The reason in at most 12 English words, without a number. */
   why: Bi
   /**
-   * For the picture under the argument, which never carries a name: of the two pairs of sentences
-   * the one that needs no explanation. Null for a crush, under 18 and without an argument.
+   * For the picture under the argument, which never carries a name: how it starts. Null for a crush, under 18 and without an argument.
    */
   argument: ArgumentTurn | null
 }

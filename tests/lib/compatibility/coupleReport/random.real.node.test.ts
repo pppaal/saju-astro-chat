@@ -191,11 +191,6 @@ describeRealEphemeris('five hundred reports', () => {
   })
 
   it('have a line of the argument as a picture that a stranger gets, without a name or a digit', () => {
-    const alone = new Set(
-      Object.values(ARGUE_SCENES)
-        .flat()
-        .flatMap((scene) => (scene.alone ? [scene.says[0]] : []))
-    )
     for (const { group, report } of made) {
       const { argument, picture, people, under18, week } = report
       const shown = picture.argument
@@ -203,8 +198,8 @@ describeRealEphemeris('five hundred reports', () => {
         expect(shown, group).toBeNull()
         continue
       }
-      const [first, second] = argument.turns
-      expect(shown).toEqual(alone.has(first.says.en) ? first : second)
+      // The first one. The second only makes sense after it.
+      expect(shown).toEqual(argument.turns[0])
       const { says, hears } = shown!
       const words = [says.en, says.ko, hears.en, hears.ko].join(' ')
       expect(words).not.toMatch(/\d/)
@@ -217,10 +212,10 @@ describeRealEphemeris('five hundred reports', () => {
   it('go through one argument from the first word to the last', () => {
     for (const { report } of made) {
       if (!report.argument) continue
-      const { turns, end } = report.argument
+      const { turns, closes } = report.argument
       expect(turns[0].speaker).not.toBe(turns[1].speaker)
-      // Whoever overheard the first sentence is the one who can end it.
-      expect(end.speaker).toBe(turns[1].speaker)
+      // Nobody gives in to the other one: both say a sentence, in the order they spoke.
+      expect(closes.map(({ speaker }) => speaker)).toEqual(turns.map(({ speaker }) => speaker))
     }
   })
 

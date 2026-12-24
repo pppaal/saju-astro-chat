@@ -150,13 +150,12 @@ const en = {
   /** Under a reason: opens the old names and the rule. */
   how: 'How we know',
   /** Under the argument, as soon as something is ticked. */
-  right: (n: number, m: number) => `${n} of ${m} right.`,
+  right: (n: number, m: number) => `You say it got ${n} of ${m} right.`,
   sameList: (other: string) => `${other} gets the same list. What you ticked goes along.`,
   askHowMany: (other: string) => `Ask ${other} how many`,
   says: (name: string) => `${name} says`,
   hears: (name: string) => `${name} hears`,
-  endsIt: (name: string) => `${name} can end it with`,
-  canSay: (name: string) => `${name} can say`,
+  bothEnd: 'It ends when you both say one sentence',
   note: 'One text to send',
   noteTo: (name: string) => `One text for ${name}`,
   /** A friend reads it and is asked what to do. */
@@ -196,7 +195,7 @@ const en = {
     crush: N.linkCrush.en as string,
     crushNoName: N.linkCrushNoName.en as string,
   },
-  /** One tap away under it, and the question says what for. */
+  /** One tap away at the end of the page, and the question says what for. */
   birthdaysInLink: 'Can somebody work out our birthdays?',
   linkMore: N.linkMore.en as string,
   friendMessage: 'A page that has never met us wrote this. Does it sound like us?',
@@ -446,13 +445,12 @@ const ko: CoupleWords = {
   weekCrush: '연락하기 전에',
   tap: N.tap.ko,
   how: '어떻게 아나요',
-  right: (n, m) => `${m}개 중에 ${n}개가 맞아요.`,
+  right: (n, m) => `${m}개 중에 ${n}개가 맞다고 했어요.`,
   sameList: (other) => `${other}도 같은 목록을 받아요. 내가 고른 것도 같이 가요.`,
   askHowMany: (other) => `${other}에게도 물어보기`,
   says: (name) => `${name}의 말`,
   hears: (name) => `${name}에게 들리는 말`,
-  endsIt: (name) => `${name}이 이 말을 하면 끝나요`,
-  canSay: (name) => `${name}이 할 말`,
+  bothEnd: '서로 한마디씩 하면 끝나요',
   note: '보낼 문자 한 통',
   noteTo: (name) => `${name}에게 보낼 문자 한 통`,
   noteBetween: (from, to) => `${from}이 ${to}에게`,

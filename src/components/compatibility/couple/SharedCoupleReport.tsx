@@ -20,7 +20,6 @@ import {
   Sources,
   tickable,
   Week,
-  WhereItHurts,
 } from './ReportBody'
 import { atStart, ReportTop } from './ReportTop'
 import { BothTicks, TicksBox } from './TicksBox'
@@ -156,7 +155,6 @@ export function SharedCoupleReport({ locale, report, from, toFriend }: SharedCou
           ticks={ticks}
           tap={toFriend ? w.shared.friendTap : undefined}
         />
-        <WhereItHurts report={report} locale={locale} reader={reader} />
         <Arguing report={report} locale={locale} ticks={ticks} />
         {(ids.length > 0 || theirs) && (
           <TicksBox right={ids.length} of={lines.length} locale={locale}>

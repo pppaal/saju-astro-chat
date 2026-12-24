@@ -285,6 +285,20 @@
   font-weight: 600;
 }
 
+/* The sentence of each of the two that ends the argument, under the name. */
+.closes {
+  display: grid;
+  gap: var(--site-gap-4);
+  max-width: var(--site-width-text);
+}
+
+.closes b {
+  display: block;
+  color: var(--site-ink-2);
+  font-size: var(--site-text-small);
+  font-weight: 600;
+}
+
 /* The reason stands under the sentence, not under the box. */
 .tickLine > .reason {
   margin-left: 40px;

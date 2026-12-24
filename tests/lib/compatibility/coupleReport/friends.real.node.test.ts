@@ -31,7 +31,7 @@ const sentencesAbout = (name: string, text: string) =>
 function linesAbout(friend: string, report: CoupleReport): Record<string, string | undefined> {
   const place = report.people.findIndex(({ name }) => name === friend)
   const week = (topic: string) => report.week.find((one) => one.topic === topic)?.text.en
-  const { argument, hurt, notes } = report
+  const { argument, notes } = report
   return {
     lead: report.lead.text.en,
     'who goes first': week('start'),
@@ -40,9 +40,7 @@ function linesAbout(friend: string, report: CoupleReport): Record<string, string
     says: argument?.turns.find(({ speaker }) => speaker === place)?.says.en,
     hears: argument?.turns.find(({ speaker }) => speaker !== place)?.hears.en,
     'starts it': argument?.starts.text.en,
-    'ends it': argument?.end.say.en,
-    'when it hurts': hurt?.cards[place as 0 | 1].text.en,
-    'what helps': hurt?.cards[place as 0 | 1].say.en,
+    'ends it': argument?.closes.find(({ speaker }) => speaker === place)?.say.en,
     text: notes?.items.find(({ to }) => to === place)?.text.en,
   }
 }
@@ -81,7 +79,7 @@ describeRealEphemeris('two friends of one visitor', () => {
     const parts = Object.values(count)
     const lines = parts.reduce((sum, part) => sum + part.lines, 0)
     const twice = parts.reduce((sum, part) => sum + part.twice, 0)
-    expect(lines).toBeGreaterThan(2_000)
+    expect(lines).toBeGreaterThan(1_800)
     expect(twice / lines).toBeLessThanOrEqual(0.14)
   })
 
@@ -98,11 +96,11 @@ describeRealEphemeris('two friends of one visitor', () => {
       )
     )
     const own = reports.map((report) => {
-      const { phone, 'when it hurts': hurts } = linesAbout('Dana', report)
+      const { phone } = linesAbout('Dana', report)
       const line = phone?.split(/(?<=[.?!]) /).find((one) => one.startsWith('Dana'))
-      return [line, hurts].map((one) => one?.replace(/Luis|Maya|Omar/, 'the other one'))
+      return line?.replace(/Luis|Maya|Omar/, 'the other one')
     })
-    expect(own[0].every(Boolean)).toBe(true)
+    expect(own[0]).toBeTruthy()
     expect(own).toEqual([own[0], own[0], own[0]])
   })
 })

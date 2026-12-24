@@ -32,7 +32,7 @@ export interface Ticks {
 }
 
 /** A line whose reason may be missing, because the page has just given it. */
-export type Tickable = Omit<Line, 'why'> & { why: Line['why'] | null }
+type Tickable = Omit<Line, 'why'> & { why: Line['why'] | null }
 
 /** The lines somebody can tick, top to bottom. A crush has none: nobody can know the other half. */
 export function tickable(report: CoupleReport): Tickable[] {
@@ -228,44 +228,22 @@ export function Arguing({
           </p>
         )}
       </div>
-      {/* A report stored before version 3 has two of them, for an argument that was told in another way. */}
-      {argument.end && (
+      {/* A report stored by an older version has none, for an argument that was told in another way. */}
+      {argument.closes && (
         <>
-          <h3 className={css.h3}>{w.endsIt(name(argument.end.speaker))}</h3>
-          <p className={css.sentence}>{quoted(argument.end.say[locale])}</p>
+          <h3 className={css.h3}>{w.bothEnd}</h3>
+          <div className={css.closes}>
+            {argument.closes.map(({ speaker, say }) => (
+              <div key={speaker}>
+                <b>{name(speaker)}</b>
+                <p className={css.sentence}>{quoted(say[locale])}</p>
+              </div>
+            ))}
+          </div>
         </>
       )}
       <Reason why={argument.starts.why} locale={locale} />
       {picture}
-    </Section>
-  )
-}
-
-/** How each of the two is when something hurts, and one sentence to say then. */
-export function WhereItHurts({
-  report: { hurt, people },
-  locale,
-  reader,
-}: PartProps & { reader: Who | null }) {
-  const w = COUPLE_WORDS[locale]
-  // A report stored before this part existed has none.
-  if (!hurt) return null
-  return (
-    <Section title={hurt.title[locale]}>
-      <div className={css.cards}>
-        {hurt.cards.map(({ who, text, tell, say }) => (
-          <div key={who} style={inColoursOf(people[who])}>
-            <p className={css.sentence}>
-              {text[locale]}
-              {/* How one can tell is for the other one. Nobody needs it about themselves. */}
-              {tell && who !== reader && ` ${tell[locale]}`}
-            </p>
-            <b>{w.canSay(atStart(people[who].label[locale]))}</b>
-            <p className={css.sentence}>{quoted(say[locale])}</p>
-          </div>
-        ))}
-      </div>
-      <Reason why={hurt.why} locale={locale} />
     </Section>
   )
 }
@@ -422,7 +400,14 @@ export function Dates({
 }
 
 /** "Where this comes from", folded: how it was read, what is missing, which rules are ours. */
-export function Sources({ report, locale }: PartProps) {
+export function Sources({
+  report,
+  locale,
+  more = [],
+}: PartProps & {
+  /** One more question under it. */
+  more?: readonly { title: string; body: ReactNode }[]
+}) {
   const w = COUPLE_WORDS[locale]
   const { method, pictures, leftOut, ourRules, dayNote, promise } = report.basis
   return (
@@ -451,6 +436,7 @@ export function Sources({ report, locale }: PartProps) {
             </div>
           ),
         },
+        ...more,
       ]}
     />
   )

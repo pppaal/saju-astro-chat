@@ -71,14 +71,7 @@ export function renderReport(report: CoupleReport, language: Language): string {
   heading(crush ? HEADINGS.weekCrush : HEADINGS.week)
   for (const row of report.week) add(`${t(row.title)}. ${t(row.text)}`, why(row.why))
 
-  const { hurt, argument, misread } = report
-  if (hurt) {
-    heading(hurt.title)
-    for (const { text, tell, say } of hurt.cards) {
-      add(tell ? `${t(text)} ${t(tell)}` : t(text), quote(say))
-    }
-    add(why(hurt.why))
-  }
+  const { argument, misread } = report
   if (argument) {
     heading(argument.title)
     line(argument.starts)
@@ -90,9 +83,9 @@ export function renderReport(report: CoupleReport, language: Language): string {
           : `${one}: ${quote(says)} / ${other}에게는: ${quote(hears)}`
       )
     }
-    const { speaker, say } = argument.end
     add(
-      `${name(speaker)}${language === 'en' ? ' can end it with' : '이 이 말을 하면 끝나요'}: ${quote(say)}`
+      t({ en: 'It ends when you both say one sentence:', ko: '서로 한마디씩 하면 끝나요:' }),
+      ...argument.closes.map(({ speaker, say }) => `${name(speaker)}: ${quote(say)}`)
     )
   }
   if (misread) {

@@ -53,6 +53,8 @@ export interface Before {
   quotes: string
 }
 
+type SaidSoFar = Pick<Before, 'front' | 'quotes'> & { actors: readonly Who[] }
+
 export interface ShortAnswer {
   inShort: InShort
   /** Who asks or notices in it: no later part may say that this one didn't. */
@@ -88,13 +90,18 @@ export function writeInShort(couple: Couple, before: Before): ShortAnswer {
     ? byPlanet(couple, gift, 'easy')
     : byDays(couple, before.opening.from === 'decides')
   const work = effort ? byPlanet(couple, effort, 'work') : byStart(couple, before.opening)
-  const [first, second] = pickTwo(couple, easy, work, before)
+  /** The hard part has opened the report, so here only the easy one is left to say. */
+  const { contrast } = before.opening
+  const said = { ...before, actors: before.opening.actors }
+  const [first, second] = contrast
+    ? [withContrast(couple, easy, contrast, said), contrast]
+    : pickTwo(couple, easy, work, said)
   const pull = writePull(couple, before)
   return {
     inShort: {
       pull: pull && pull.line,
       easy: first.line,
-      work: second?.line ?? null,
+      work: contrast ? null : (second?.line ?? null),
     },
     looks: [...first.looks, ...(second?.looks ?? [])],
     actors: [first, second].flatMap((half) => half?.actors ?? []),
@@ -130,9 +137,7 @@ function writePull(couple: Couple, before: Before): { kind: Attraction; line: In
     order.find((i) => !quotesIn(scenes[i].any[0]).some((quote) => said.includes(quote))) ?? from0
   const [S, T] = couple.people.map(({ sky }) => bi(SIGN_NAME[sky.Venus.sign]))
   const [P, Q] = couple.people.map(({ sky }) => bi(SIGN_NAME[sky.Mars.sign]))
-  /** The Venus of {V} and the Mars of {M}: the half that fits when only one does. */
-  const [W, L] = from === 0 ? [T, P] : [S, Q]
-  const holes = { ...names, S, T, P, Q, W, L }
+  const holes = { ...names, S, T, P, Q }
   return {
     kind,
     line: {
@@ -154,13 +159,20 @@ function mixesOf(couple: Couple, opening: Opening) {
   return { easy: easiestAndHardest(others, ...couple.people).easy, work }
 }
 
+/** Whose signs the headline or "in short" name, so that no later part has to name them again. */
+export function toldPlanets(couple: Couple, opening: Opening): ReadonlySet<Everyday> {
+  const { easy, work } = mixesOf(couple, opening)
+  const alike = opening.from === 'alike' ? (['Mars'] as const) : []
+  return new Set([easy, work].flatMap((mix) => (mix ? [mix.planet] : [])).concat(alike))
+}
+
 /** True when "takes work" is about who gets up first. No other part says so a second time. */
 export const startsInShort = (couple: Couple, opening: Opening): boolean =>
   !mixesOf(couple, opening).work && byStart(couple, opening) !== null
 
 /* ---------------------------------------------------------- one scene -- */
 
-function fitting(couple: Couple, scene: EasyScene, seats: Seats, before: Before): boolean {
+function fitting(couple: Couple, scene: EasyScene, seats: Seats, before: SaidSoFar): boolean {
   const { ahead, careless } = scene
   const said = quotesIn(before.quotes)
   if (quotesIn(versionFor(couple.voice, scene)[0]).some((quote) => said.includes(quote))) {
@@ -173,7 +185,7 @@ function fitting(couple: Couple, scene: EasyScene, seats: Seats, before: Before)
   if (!ahead) return true
   const actor = seats[ahead]
   if (before.front !== null && before.front !== actor) return false
-  return fitsDecides(couple, actor) && !againstOthers(before.opening.actors, actor)
+  return fitsDecides(couple, actor) && !againstOthers(before.actors, actor)
 }
 
 /**
@@ -194,15 +206,49 @@ interface Picked {
   hopes: Who[]
 }
 
+const orderOf = ({ scenes, turn }: Half<unknown>) =>
+  scenes.map((_, step) => (turn + step) % scenes.length)
+
+/** What the two do differently, as the first sentence of the report. */
+export interface Contrast extends Picked {
+  planet: Everyday
+  scene: EasyScene
+  seats: Seats
+}
+
+const MOST_WORDS_IN_LEAD = 15
+
+/**
+ * The hard part as a scene: two short sentences, one about each. It is the line people laugh at and
+ * send on, so it opens the report when the two have no rare fact. Null without a clear planet.
+ */
+export function contrastOf(couple: Couple): Contrast | null {
+  const planets = EVERYDAY.filter((planet) => planet !== 'Venus' || couple.form === 'couple')
+  const { work } = easiestAndHardest(planets, ...couple.people)
+  if (!work) return null
+  const half = byPlanet(couple, work, 'work')
+  const { scenes, seats } = half
+  const names = hold(couple, seats)
+  const index = orderOf(half).find((i) => {
+    const text = fill(versionFor(couple.voice, scenes[i]), names).en
+    return (
+      !scenes[i].inside &&
+      fitting(couple, scenes[i], seats, { actors: [], front: null, quotes: '' }) &&
+      couple.labels.reduce((left, { en }) => left.replaceAll(en, 'N'), text).split(' ').length <=
+        MOST_WORDS_IN_LEAD
+    )
+  })
+  if (index === undefined) return null
+  return { ...picked(couple, half, index), planet: work.planet, scene: scenes[index], seats }
+}
+
 /** The two scenes together: the first pair of versions that fits the report and each other. */
 function pickTwo(
   couple: Couple,
   easy: Half<unknown>,
   work: Half<unknown> | null,
-  before: Before
+  before: SaidSoFar
 ): Picked[] {
-  const orderOf = ({ scenes, turn }: Half<unknown>) =>
-    scenes.map((_, step) => (turn + step) % scenes.length)
   const good = (half: Half<unknown>, index: number) =>
     fitting(couple, half.scenes[index], half.seats, before)
   const mine = orderOf(easy)
@@ -216,6 +262,22 @@ function pickTwo(
         agree(easy.scenes[i], easy.seats, work.scenes[j], work.seats)
     ) ?? pairs[0]
   return [picked(couple, easy, i), picked(couple, work, j)]
+}
+
+/** The easy half next to the scene of the headline. */
+function withContrast(
+  couple: Couple,
+  easy: Half<unknown>,
+  { scene, seats }: Contrast,
+  before: SaidSoFar
+): Picked {
+  const order = orderOf(easy)
+  const index = order.find(
+    (i) =>
+      fitting(couple, easy.scenes[i], easy.seats, before) &&
+      agree(easy.scenes[i], easy.seats, scene, seats)
+  )
+  return picked(couple, easy, index ?? order[0])
 }
 
 function picked(

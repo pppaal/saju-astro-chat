@@ -4,9 +4,8 @@ import { writeArgument } from './argue'
 import { writeBasis } from './basis'
 import type { Couple } from './couple'
 import { writeCrush } from './crush'
-import { writeInShort } from './easy'
+import { toldPlanets, writeInShort } from './easy'
 import { explainOnce } from './explain'
-import { writeHurt } from './hurt'
 import { writeOpening } from './lead'
 import { writeNotes } from './notes'
 import { viewOf, writePairName } from './pairName'
@@ -26,24 +25,23 @@ function writeForTwo(couple: Couple): CoupleReport {
   const before = { opening, front, quotes: quotesOf([opening.line, ...week]) }
   const answer = writeInShort(couple, before)
   const { inShort, looks, hopes, found } = answer
-  const cards = writePulls(couple, hopes)
+  const cards = writePulls(couple, { hopes, venusTold: toldPlanets(couple, opening).has('Venus') })
   const short = [inShort.pull, inShort.easy, inShort.work].filter((said) => said !== null)
-  const hurt = writeHurt(couple, looks)
-  const said = [opening.line, ...week, ...short, ...(hurt?.cards ?? [])]
+  const said = [opening.line, ...week, ...short]
   const { line: lead, alsoRare } = opening
-  const argued = writeArgument(couple, {
+  const argument = writeArgument(couple, {
     actors: [...opening.actors, ...answer.actors],
     front: answer.front,
     looks,
     quiet: cards?.quiet ?? [],
     quotes: quotesOf(said),
+    marsTold: toldPlanets(couple, opening).has('Mars'),
   })
-  const argument = argued && argued.argument
   const picture = writePicture(couple, {
     pairName,
     line: lead.text,
     short: opening.short,
-    argument: argued && argued.clear,
+    argument: argument && argument.turns[0],
   })
   return {
     v: COUPLE_REPORT_VERSION,
@@ -61,13 +59,12 @@ function writeForTwo(couple: Couple): CoupleReport {
     week,
     argument,
     misread: null,
-    hurt,
     notes: cards ? null : writeNotes(couple),
     closing: null,
     dates: null,
     picture,
     messages: writeMessages(couple, picture, argument),
-    ask: writeAsk(couple, argument),
+    ask: writeAsk(couple, found.work),
     basis: writeBasis(couple, { lead, alsoRare }),
   }
 }

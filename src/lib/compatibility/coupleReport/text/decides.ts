@@ -219,8 +219,8 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
     ],
     so: ['So {A} makes {B}’s plans bigger.', '그래서 {B}의 계획은 {A} 덕분에 커져요.'],
     row: [
-      '{B} decides and walks. {A} is the reason the first idea got bigger.',
-      '{B}이 정하고 걸어가요. 처음 생각이 커진 건 {A} 덕분이에요.',
+      '{B} books a weekend at the lake. {A} makes it five days.',
+      '{B}이 주말에 갈 호숫가 숙소를 예약해요. {A}은 닷새로 늘리고요.',
     ],
   },
   'river+flower': {
@@ -352,21 +352,21 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
   },
   'rain+sun': {
     opener: [
-      '{B} tells the whole room. {A} says one thing in the car, and it changes.',
-      '{B}은 모두에게 말해요. {A}이 차 안에서 한마디 하면 바뀌어요.',
+      '{B} tells everybody the plan. One word from {A} in the car, and there’s a new one.',
+      '{B}은 모두에게 계획을 말해요. 차 안에서 {A}이 한마디 하면 새 계획이 생겨요.',
     ],
     openerYoung: [
-      '{B} tells the whole room. {A} says one thing on the stairs, and it changes.',
-      '{B}은 모두에게 말해요. {A}이 계단에서 한마디 하면 바뀌어요.',
+      '{B} tells everybody the plan. One word from {A} on the stairs, and there’s a new one.',
+      '{B}은 모두에게 계획을 말해요. 계단에서 {A}이 한마디 하면 새 계획이 생겨요.',
     ],
     so: ['So {B} listens when {A} says something.', '그래서 {A}이 한마디 하면 {B}이 들어요.'],
     row: [
-      '{B} tells the whole room. {A} says one thing in the car, and the plan changes.',
-      '{B}은 모두에게 말해요. {A}이 차 안에서 한마디 하면 계획이 바뀌어요.',
+      '{B} tells everybody the plan. One word from {A} in the car, and there’s a new one.',
+      '{B}은 모두에게 계획을 말해요. 차 안에서 {A}이 한마디 하면 새 계획이 생겨요.',
     ],
     young: [
-      '{B} tells the whole room. {A} says one thing on the stairs, and the plan changes.',
-      '{B}은 모두에게 말해요. {A}이 계단에서 한마디 하면 계획이 바뀌어요.',
+      '{B} tells everybody the plan. One word from {A} on the stairs, and there’s a new one.',
+      '{B}은 모두에게 계획을 말해요. 계단에서 {A}이 한마디 하면 새 계획이 생겨요.',
     ],
   },
   'sun+steel': {
@@ -382,13 +382,13 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
   },
   'candle+jewel': {
     opener: [
-      '{B} knows exactly what’s wrong with it. {A} asks, “So which one?”',
-      '{B}은 뭐가 문제인지 정확히 알아요. {A}은 “그래서 뭘로 할까?” 해요.',
+      '{B} knows what’s wrong with every couch in the store. {A} asks, “So which one?”',
+      '{B}은 가게에 있는 소파마다 뭐가 별로인지 알아요. {A}은 “그래서 뭘로 할까?” 해요.',
     ],
     so: ['So {A} gets {B} to pick one.', '그래서 {B}이 하나를 고르게 {A}이 물어봐요.'],
     row: [
-      '{B} knows exactly what’s wrong with it. {A} asks, “So which one?” and that ends it.',
-      '{B}은 뭐가 문제인지 정확히 알아요. {A}이 “그래서 뭘로 할까?” 하면 끝나요.',
+      '{B} knows what’s wrong with every couch in the store. {A} asks, “So which one?” and that ends it.',
+      '{B}은 가게에 있는 소파마다 뭐가 별로인지 알아요. {A}이 “그래서 뭘로 할까?” 하면 끝나요.',
     ],
   },
   'candle+steel': {

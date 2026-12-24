@@ -24,6 +24,8 @@ export interface EasyScene {
   hopes?: string
   /** Somebody jokes or laughs here. One joke a report is enough. */
   about?: 'joke'
+  /** Somebody is left waiting here. Fine under "Takes work", but it doesn't open a report. */
+  inside?: true
 }
 /** At least one of them says neither who is quicker nor who notices, so that one always fits. */
 export type Scenes = readonly EasyScene[]
@@ -203,8 +205,8 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
     'fire+water': [
       {
         any: [
-          '{F} says it straight out. {W} is still thinking about it on Thursday.',
-          '{F}은 바로 말해 버려요. {W}은 목요일까지 그 말을 생각해요.',
+          '{F} says one blunt thing on Monday. {W} is still thinking about it on Thursday.',
+          '{F}은 월요일에 툭 한마디 해요. {W}은 목요일까지 그 말을 생각해요.',
         ],
       },
       {
@@ -251,6 +253,7 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
         looks: ['A'],
         unsaid: 'guessing',
         hopes: 'W',
+        inside: true,
       },
       {
         any: [
@@ -260,12 +263,26 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
         careless: 'A',
         unsaid: 'guessing',
         hopes: 'W',
+        inside: true,
       },
       {
         any: [
-          '{A} said one thing. {W} heard three.',
-          '{A}은 한 마디를 했어요. {W}은 세 마디를 들었고요.',
+          '{A} says, “Not bad.” {W} spends the evening wondering what that meant.',
+          '{A}은 “나쁘지 않네” 해요. {W}은 그게 무슨 뜻인지 저녁 내내 생각해요.',
         ],
+      },
+      {
+        any: [
+          '{A} asks what time it happened. {W} is still telling how it felt.',
+          '{A}은 그게 몇 시였냐고 물어요. {W}은 아직 그때 기분을 말하는 중이고요.',
+        ],
+      },
+      {
+        any: [
+          '{A} asks, “And then?” {W} thought that was the end of the story.',
+          '{A}은 “그래서?” 하고 물어요. {W}은 얘기를 다 했다고 생각했고요.',
+        ],
+        looks: ['A'],
       },
     ],
   },
@@ -411,8 +428,8 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
     'fire+earth': [
       {
         any: [
-          '{F} wants to hear it. {E} shows it by filling up the car.',
-          '{F}은 말로 듣고 싶어요. {E}은 차에 기름을 채워 두는 걸로 보여 줘요.',
+          '{F} wants to hear, “I missed you.” {E} filled up {F}’s car.',
+          '{F}은 “보고 싶었어”가 듣고 싶어요. {E}은 {F}의 차에 기름을 채워 놨고요.',
         ],
       },
       {
@@ -432,8 +449,8 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
     'fire+water': [
       {
         any: [
-          '{F} says it in front of everybody. {W} wanted to hear it alone.',
-          '{F}은 다들 있는 데서 말해요. {W}은 둘이 있을 때 듣고 싶었어요.',
+          '{F} says the sweet thing in front of everybody. {W} wanted to hear it alone.',
+          '{F}은 다정한 말을 다들 있는 데서 해요. {W}은 둘이 있을 때 듣고 싶었어요.',
         ],
       },
       {
@@ -468,8 +485,8 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
       },
       {
         any: [
-          '{E} fixed the bike and said nothing. {A} was waiting for the words.',
-          '{E}은 말없이 자전거를 고쳐 놨어요. {A}은 그 말을 기다렸고요.',
+          '{A} waits for a compliment. {E} fixes {A}’s bike.',
+          '{A}은 칭찬 한마디를 기다려요. {E}은 {A}의 자전거를 고쳐 줘요.',
         ],
       },
     ],
@@ -482,14 +499,21 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
       },
       {
         any: [
-          '{W} wants to hear, “I missed you.” {A} says, “Guess what happened today.”',
-          '{W}은 “보고 싶었어”가 듣고 싶어요. {A}은 “오늘 무슨 일 있었는지 알아?”부터 해요.',
+          '{A} waits to hear, “I missed you.” {W} makes tea instead.',
+          '{A}은 “보고 싶었어”를 기다려요. {W}은 말 대신 차를 끓여요.',
         ],
       },
       {
         any: [
-          '{A} picked a funny card. {W} was hoping for the serious line.',
-          '{A}은 웃긴 카드를 골랐어요. {W}은 진지한 한 줄을 기다렸고요.',
+          '{A} asks, “Are you happy?” {W} nods and thinks that was a whole answer.',
+          '{A}이 “좋아?” 하고 물어요. {W}은 고개를 끄덕이고, 그걸로 대답이 됐다고 생각해요.',
+        ],
+        looks: ['A'],
+      },
+      {
+        any: [
+          '{A} says something sweet three times a day. {W} says nothing and brings a blanket.',
+          '{A}은 하루에 세 번 다정한 말을 해요. {W}은 말없이 담요를 덮어 줘요.',
         ],
       },
     ],
@@ -625,8 +649,8 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
       },
       {
         any: [
-          '{F} says it louder. {E} says it again, exactly the same way.',
-          '{F}은 더 크게 말해요. {E}은 똑같은 말을 똑같이 한 번 더 해요.',
+          '{F} gets louder. {E} says the same thing again, word for word.',
+          '{F}은 목소리가 커져요. {E}은 똑같은 말을 한 번 더 해요.',
         ],
       },
       {
@@ -651,16 +675,16 @@ export const EASY_SCENES: Readonly<Record<Everyday, Readonly<Record<Pairing, Sce
       },
       {
         any: [
-          '{F} meant it for one minute. {W} still remembers it in March.',
-          '{F}은 딱 일 분만 그런 마음이었어요. {W}은 삼월에도 그 말을 기억하고요.',
+          '{F} yells once and forgets it. {W} is still hurt on Thursday.',
+          '{F}은 한 번 소리치고 잊어버려요. {W}은 목요일까지 서운해요.',
         ],
       },
     ],
     'earth+air': [
       {
         any: [
-          '{A} wants to hear why. {E} already said why.',
-          '{A}은 이유를 듣고 싶어요. {E}은 벌써 말했어요.',
+          '{A} asks why for the third time. {E} already said why.',
+          '{A}은 왜냐고 세 번째 물어요. {E}은 벌써 말했고요.',
         ],
       },
       {
@@ -1168,20 +1192,19 @@ export const WHY_WORK = {
   ],
 } as const satisfies Record<string, Row>
 
-/** That Venus of the one and Mars of the other speak of attraction is an old rule. */
+/** That Venus of the one and Mars of the other speak of attraction is an old rule. The signs: a tap away. */
 export const WHY_ATTRACTION: Readonly<Record<Attraction, Row>> = {
   both: [
-    'Why: Venus is what you like, Mars is how you flirt. {A}’s {S} fits {B}’s {Q}, {B}’s {T} fits {A}’s {P}.',
-    '근거: 금성은 끌리는 것, 화성은 다가가는 방식이에요. {A}의 {S|과} {B}의 {Q}, {B}의 {T|과} {A}의 {P|이} 잘 맞아요.',
+    'Why: each of you flirts (Mars) the way the other one likes it (Venus).',
+    '근거: 다가가는 방식(화성)이 서로 상대가 끌리는 쪽(금성)과 맞아요.',
   ],
-  /** {W}: Venus of {V}. {L}: Mars of {M}. */
   one: [
-    'Why: {V}’s Venus (what {V} likes) in {W} fits {M}’s Mars (how {M} flirts) in {L}. The other way round doesn’t.',
-    '근거: {V}의 금성(끌리는 것) {W|과} {M}의 화성(다가가는 방식) {L|이} 잘 맞아요. 반대쪽은 아니고요.',
+    'Why: {M} flirts (Mars) the way {V} likes it (Venus). The other way round it takes longer.',
+    '근거: {M}이 다가가는 방식(화성)이 {V}이 끌리는 쪽(금성)과 맞아요. 반대쪽은 시간이 더 걸려요.',
   ],
   slow: [
-    'Why: Venus is what you like, Mars is how you flirt. Neither of you flirts the way the other one likes.',
-    '근거: 금성은 끌리는 것, 화성은 다가가는 방식이에요. 다가가는 방식이 둘 다 상대가 끌리는 쪽이 아니에요.',
+    'Why: neither of you flirts (Mars) quite the way the other one likes it (Venus).',
+    '근거: 다가가는 방식(화성)이 둘 다 상대가 끌리는 쪽(금성)과 조금 달라요.',
   ],
 }
 /** {S} and {T}: Venus of {A} and {B}. {P} and {Q}: their Mars. */

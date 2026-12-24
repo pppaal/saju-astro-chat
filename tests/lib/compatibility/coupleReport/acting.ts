@@ -12,7 +12,6 @@ import {
 import { DECIDES, LOOKS_OUT, MOVES_FIRST } from '@/lib/compatibility/coupleReport/text/decides'
 import type { Row } from '@/lib/compatibility/coupleReport/text/fill'
 import { START, START_BESIDE } from '@/lib/compatibility/coupleReport/text/habits'
-import { HURT } from '@/lib/compatibility/coupleReport/text/hurt'
 import { leadRowsOf } from '@/lib/compatibility/coupleReport/text/lead'
 import { GETS, KEEPS } from '@/lib/compatibility/coupleReport/text/pull'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
@@ -21,10 +20,9 @@ import { bodyOf, type ReportText } from './texts'
 /**
  * What a scene is about. "deciding": who picks. "beside": who is out the door first, written to stand
  * next to any row about who picks. "helping": one gets going what the other one put off. "arguing":
- * what sets one of them off. "hurting": how somebody is when it hurts. "short": what is easy and what
- * takes work. "liking": what somebody likes.
+ * what sets one of them off. "short": what is easy and what takes work. "liking": what somebody likes.
  */
-type About = 'deciding' | 'beside' | 'helping' | 'arguing' | 'hurting' | 'short' | 'liking'
+type About = 'deciding' | 'beside' | 'helping' | 'arguing' | 'short' | 'liking'
 
 /** A table row, and which of its holes is the one who acts or the one who waits. */
 interface Shows {
@@ -94,11 +92,6 @@ const SCENES: Scene[] = [
       ahead || careless
         ? [sceneOf('arguing', when, { acts: ahead, careless, ...(careless && { hopes: 'N' }) })]
         : []
-    )
-  ),
-  ...Object.values(HURT).flatMap(({ even, mixed }) =>
-    [...even, ...mixed].flatMap(({ text, careless }) =>
-      careless ? [sceneOf('hurting', text, { careless: 'O' })] : []
     )
   ),
   ...[

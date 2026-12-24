@@ -64,7 +64,7 @@ const PROMISE = bi(
 )
 /** Dating, both birth times. Maya filled in the form. */
 export const DATING: CoupleReport = {
-  v: 3,
+  v: 4,
   kind: 'dating',
   form: 'couple',
   under18: false,
@@ -260,39 +260,18 @@ export const DATING: CoupleReport = {
         hears: bi('Guess what you did.', '뭘 잘못했는지 맞혀 봐.'),
       },
     ],
-    end: {
-      speaker: 1,
-      say: bi('Yes, let’s go. I heard you the first time.', '그래, 가자. 처음부터 들었어.'),
-    },
-  },
-  misread: null,
-  hurt: {
-    title: bi('Where it can hurt', '서운해질 수 있는 곳'),
-    cards: [
+    closes: [
       {
-        who: 0,
-        text: bi(
-          'Ethan says, “No worries,” and thinks about it for a week.',
-          '이선 님은 “괜찮아” 해 놓고 일주일 동안 생각해요.'
-        ),
-        tell: bi(
-          'If Ethan answers with a full stop, call.',
-          '이선 님이 마침표만 찍어 보내면 전화해 보세요.'
-        ),
-        say: bi('I said no worries. I had one.', '괜찮다고 했는데, 사실 하나 있었어.'),
+        speaker: 0,
+        say: bi('Take your time. I only asked twice.', '천천히 해. 두 번밖에 안 물었어.'),
       },
       {
-        who: 1,
-        text: bi(
-          'Maya goes quiet and hopes you’ll ask.',
-          '마야 님은 조용해져요. 물어봐 주길 바라면서요.'
-        ),
-        tell: bi('No photo of lunch? Ask.', '점심 사진이 안 오면 물어보세요.'),
-        say: bi('That one hurt. Can I tell you why?', '그 말은 서운했어. 왜 그런지 말해도 돼?'),
+        speaker: 1,
+        say: bi('Yes, let’s go. Ask me sooner next time.', '그래, 가자. 다음엔 일찍 물어봐.'),
       },
     ],
-    why: ownRule('Why: Mars, as in your argument.', '근거: 다툴 때처럼 화성으로 봤어요.'),
   },
+  misread: null,
   notes: null,
   closing: null,
   dates: null,
@@ -673,7 +652,6 @@ export const CRUSH: CoupleReport = {
       )
     ),
   },
-  hurt: null,
   notes: {
     items: [
       {

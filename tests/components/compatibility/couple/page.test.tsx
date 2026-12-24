@@ -394,18 +394,22 @@ describe('the report', () => {
     expect(folded(DATING_DATES.months!.items[0].text.en)).toBe('Later dates')
     expect(folded(DATING.basis.method.en)).toBe('Where this comes from')
     expect(folded(DATING.week[0].text.en)).toBeNull()
-    expect(
-      folded(COUPLE_WORDS.en.endsIt(DATING.people[DATING.argument!.end!.speaker].label.en))
-    ).toBeNull()
-    expect(folded(DATING.hurt!.cards[1].text.en)).toBeNull()
+    expect(folded(COUPLE_WORDS.en.bothEnd)).toBeNull()
   })
 
-  it('says how one can tell only about the other one', async () => {
+  it('lets both of them end the argument, never one of the two', async () => {
     const page = await read()
-    const [ethan, maya] = DATING.hurt!.cards
-    expect(page.container.textContent).toContain(`${ethan.text.en} ${ethan.tell!.en}`)
-    expect(page.container.textContent).toContain(maya.text.en)
-    expect(page.container.textContent).not.toContain(maya.tell!.en)
+    const { closes } = DATING.argument!
+    expect(closes.map(({ speaker }) => speaker)).toEqual([0, 1])
+    for (const { say } of closes) expect(page.container.textContent).toContain(say.en)
+  })
+
+  it('opens a report that was stored before both of them had a sentence', async () => {
+    const { closes, ...argument } = DATING.argument!
+    const page = await read({ ...DATING, argument: argument as never })
+    expect(page.container.textContent).toContain(argument.turns[0].says.en)
+    expect(page.container.textContent).not.toContain(closes[0].say.en)
+    expect(page.container.textContent).not.toContain(COUPLE_WORDS.en.bothEnd)
   })
 
   it('has two dates at once and the rest under “Later dates”', async () => {
@@ -566,8 +570,8 @@ describe('sending it', () => {
     const { linkKept } = COUPLE_WORDS.en
     const page = await read()
     const more = screen.getByText(COUPLE_WORDS.en.linkMore).closest('details')!
-    const kept = more.querySelector('summary')!
-    expect(kept.textContent).toBe(`${linkKept.twoNames} ${COUPLE_WORDS.en.birthdaysInLink}`)
+    expect(more.querySelector('summary')!.textContent).toBe(COUPLE_WORDS.en.birthdaysInLink)
+    expect(says(linkKept.twoNames)).toBe(1)
     expect(page.container.textContent!.split('90 days').length - 1).toBe(1)
     // Everything else about the link is one tap away, and stands there.
     expect(more.open).toBe(false)
@@ -603,7 +607,7 @@ describe('sending it', () => {
 
     fireEvent.click(lines()[0])
     fireEvent.click(lines()[3])
-    expect(screen.getByText('2 of 5 right.')).toBeTruthy()
+    expect(screen.getByText('You say it got 2 of 5 right.')).toBeTruthy()
     expect(screen.getByText(COUPLE_WORDS.en.sameList('Ethan'))).toBeTruthy()
     const [message, url] = (await sends('Ask Ethan how many')).split('\n')
     expect(message).toMatch(/^I ticked 2 of 5\. This has never met us/)
@@ -685,7 +689,7 @@ describe('the argument as a picture', () => {
   it('under 18 the lines can be ticked, and there is nothing to send', async () => {
     await read(UNDER18)
     fireEvent.click(screen.getAllByRole('checkbox')[0])
-    expect(screen.getByText(/^1 of \d right\.$/)).toBeTruthy()
+    expect(screen.getByText(/^You say it got 1 of \d right\.$/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^(Ask|Send)/ })).toBeNull()
     // Without a picture this is the part for a screenshot, so our address stands in it.
     const address = screen.getByText(shareBrandDomain())

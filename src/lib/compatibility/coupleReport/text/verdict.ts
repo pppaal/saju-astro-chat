@@ -29,6 +29,17 @@ export const VERDICT_EASY: Readonly<Record<Everyday | LetterTie['kind'], Row>> =
   push: ['you two are never bored', '심심할 틈이 없어요'],
 }
 
+/** The same in the visitor's own words, for the question to the counselor. */
+export const HARD_PART: Readonly<Record<Everyday | WorkByStart, Row>> = {
+  Mercury: ['talking', '대화'],
+  Venus: ['showing we care', '마음 표현'],
+  Mars: ['arguing', '다투는 거'],
+  bothGo: ['waiting', '기다리는 거'],
+  nobodyMoves: ['getting off the couch', '소파에서 일어나는 거'],
+  nobodyAsks: ['going first', '먼저 나서는 거'],
+  oneGoes: ['getting out the door on time', '제때 나가는 거'],
+}
+
 export const VERDICT_WORK: Readonly<Record<Everyday | WorkByStart, Row>> = {
   Mercury: ['Talking is the hard part.', '어려운 건 대화예요.'],
   Venus: ['Showing you care is the hard part.', '어려운 건 마음 표현이에요.'],

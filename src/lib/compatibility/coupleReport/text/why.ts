@@ -319,6 +319,12 @@ export const SHORT_MEETING = {
   ],
 } as const satisfies Record<string, Row>
 
+/** For the picture, when the headline is what the two do in opposite ways. */
+export const SHORT_CONTRAST: Row = [
+  '{X}, {x}, is in {S} and in {T}.',
+  '{x} {X|이} {A}은 {S}, {B}은 {T}에 있어요.',
+]
+
 /** Only for "Married", when both argue the same way. {E} is fire, earth, air or water. */
 export const WHY_ARGUE_ALIKE = {
   two: [
@@ -599,20 +605,20 @@ export const MONEY_CLAUSE: Readonly<
   },
   shares: {
     sure: {
-      en: 'more letters for friends than for money',
+      en: 'more for friends than for money',
       mid: '돈보다 친구를 뜻하는 글자가 더 많고',
       end: '돈보다 친구를 뜻하는 글자가 더 많아요',
     },
     mostly: {
-      en: 'more letters for friends than for money',
+      en: 'more for friends than for money',
       mid: '돈보다 친구를 뜻하는 글자가 더 많고',
       end: '돈보다 친구를 뜻하는 글자가 더 많아요',
     },
   },
   none: {
-    sure: { en: 'no letter for money', mid: '돈의 글자가 없고', end: '돈의 글자가 없어요' },
+    sure: { en: 'nothing for money', mid: '돈의 글자가 없고', end: '돈의 글자가 없어요' },
     mostly: {
-      en: 'hardly any letters for money',
+      en: 'hardly anything for money',
       mid: '돈의 글자가 조금뿐이고',
       end: '돈의 글자가 조금뿐이에요',
     },
@@ -636,6 +642,15 @@ export const WHY_FAMILY = {
 } as const satisfies Record<string, Row>
 
 /* ----------------------------------------------------------- the argument -- */
+
+/**
+ * The page has already said in which signs the two have this planet. Then only what the signs are
+ * like is left to say: every placement stands there once.
+ */
+export const WHY_SIGNS_AGAIN = {
+  two: ['Why: {S} {g}, {T} {h}.', '근거: {S|은} {g} 별자리, {T|은} {h} 별자리예요.'],
+  same: ['Why: {S} {g}.', '근거: {S|은} {g} 별자리예요.'],
+} as const satisfies Record<string, Row>
 
 /** {g} and {h} as for the phones. */
 export const WHY_ARGUMENT = {

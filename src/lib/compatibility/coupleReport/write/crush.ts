@@ -3,6 +3,7 @@
  * feels, and it never takes "ok" or silence for a yes.
  */
 import { ANIMAL_NAME, type Animal } from '../facts/letters'
+import { elementOfSign } from '../facts/sky'
 import { HOURS } from '../text/hours'
 import {
   ASK_BY_MERCURY,
@@ -14,8 +15,9 @@ import {
   WRITE_AT,
   WRITE_BY_DAY,
 } from '../text/crush'
-import { bi, fill, withArticle, type Holes, type Row } from '../text/fill'
+import { bi, fill, pickRow, withArticle, type Holes, type Row } from '../text/fill'
 import { SEND } from '../text/fixed'
+import { MISREAD } from '../text/misread'
 import { PICTURE_THING } from '../text/pictures'
 import { HOW, MERCURY_GLOSS } from '../text/why'
 import { SIGN_NAME } from '../text/words'
@@ -26,7 +28,7 @@ import {
   type Line,
   type WeekRow,
 } from '../types'
-import { replyOf } from './argue'
+import { isQuick, marsOf } from './argue'
 import { writeBasis } from './basis'
 import { hold, withoutSecondName, type Couple } from './couple'
 import { viewOf, writePairName } from './pairName'
@@ -106,7 +108,6 @@ export function writeCrush(couple: Couple): CoupleReport {
     week,
     argument: null,
     misread: writeMisread(couple),
-    hurt: null,
     notes: {
       items: [
         {
@@ -179,16 +180,21 @@ function whenToWrite(animal: Animal, names: Holes): Line {
 
 /** One sentence of the visitor that the other one would hear differently. */
 function writeMisread(couple: Couple): CoupleReport['misread'] {
-  const turn = replyOf(couple, 0)
-  if (!turn) return null
+  const [own, other] = [marsOf(couple, 0), marsOf(couple, OTHER)]
+  if (!own || !other) return null
+  const [{ says, quick, slow }, index] = pickRow(MISREAD[own], Math.floor(couple.turn / 8))
   const [mine, theirs] = couple.people.map((person) => bi(SIGN_NAME[person.sky.Mars.sign]))
   const names = hold(couple, { N: OTHER })
   const why = mine.en === theirs.en ? CRUSH.whyMisreadSame : CRUSH.whyMisread
   return {
     title: bi(CRUSH.misreadTitle),
     line: {
-      id: `crush.misread.${turn.row}`,
-      text: fill(CRUSH.misread, { ...names, s: turn.says, h: turn.hears }),
+      id: `crush.misread.${own}.${index}`,
+      text: fill(CRUSH.misread, {
+        ...names,
+        s: bi(says),
+        h: bi(isQuick(elementOfSign(other)) ? quick : slow),
+      }),
       why: reason(
         why,
         {

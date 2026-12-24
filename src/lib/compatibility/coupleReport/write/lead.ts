@@ -1,7 +1,6 @@
 /**
- * The sentence people quote: the rarest kind fact the two have, else who decides. And up to two more
- * rare facts. Nothing with friction in it opens a report, except between two married people who argue
- * the very same way.
+ * The sentence people quote: the rarest kind fact the two have, else the one thing they do in
+ * opposite ways, else who decides. And up to two more rare facts.
  */
 import { isRare, oddsOf, percentOf } from '../odds'
 import { ANIMAL_NAME, ELEMENT_NAME, SAJU_ELEMENTS } from '../facts/letters'
@@ -18,10 +17,11 @@ import {
 } from '../facts/rare'
 import { elementOfSign, type Planet, type SkyElement } from '../facts/sky'
 import { bi, fill, pickRow, rowOf, withArticle, type Holes, type Row } from '../text/fill'
-import { KIND_RULE } from '../text/easy'
+import { KIND_RULE, PLANET_JOB } from '../text/easy'
 import { ARGUE_ALIKE, leadRowsOf } from '../text/lead'
 import {
   HOW,
+  SHORT_CONTRAST,
   SHORT_MEETING,
   WHY_ARGUE_ALIKE,
   WHY_MEETING,
@@ -32,6 +32,7 @@ import { NUMBER_WORDS, PLANET_GLOSS, PLANET_NAME, SIGN_NAME, SKY_ELEMENT } from 
 import type { Bi, Line, Who, Why } from '../types'
 import { actorOfFact, fitsDecides } from './acts'
 import { hold, versionFor, type Couple } from './couple'
+import { contrastOf, type Contrast } from './easy'
 import { decidesAsLead, whyDecides } from './decides'
 import { reason, wordsIn } from './reason'
 
@@ -42,9 +43,11 @@ export interface Opening {
   alsoRare: Line[]
   /** The rare facts that were said, so that no later part says them again. */
   facts: RareFact[]
-  from: 'fact' | 'alike' | 'decides'
+  /** 'contrast': what takes work, as a scene. It is then not said again under "in short". */
+  from: 'fact' | 'contrast' | 'alike' | 'decides'
   /** Who acts in it while the other one hesitates. */
   actors: Who[]
+  contrast?: Contrast
 }
 
 const FROM_SAJU: ReadonlySet<string> = new Set<SharedFact>([
@@ -289,6 +292,24 @@ export function writeOpening(couple: Couple): Opening {
     const facts = [first, ...extra]
     const actors = facts.map(actorOfFact).filter((who) => who !== null)
     return { line, short, alsoRare, facts, from: 'fact', actors }
+  }
+  const contrast = contrastOf(couple)
+  if (contrast) {
+    const { line, actors, planet } = contrast
+    const [S, T] = couple.people.map(({ sky }) => bi(SIGN_NAME[sky[planet].sign]))
+    const holes = {
+      ...hold(couple, { A: 0, B: 1 }),
+      ...{ X: bi(PLANET_NAME[planet]), x: bi(PLANET_JOB[planet]), S, T },
+    }
+    return {
+      line: { id: line.id.replace('short.work', 'lead.contrast'), text: line.text, why: line.why! },
+      short: fill(SHORT_CONTRAST, holes),
+      alsoRare: [],
+      facts: [],
+      from: 'contrast',
+      actors,
+      contrast,
+    }
   }
   const alike = argueAlike(couple)
   if (alike) return { ...alike, alsoRare: [], facts: [], from: 'alike', actors: [] }

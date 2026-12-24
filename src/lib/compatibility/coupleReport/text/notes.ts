@@ -320,6 +320,6 @@ export const NOTES_FOR_FRIENDS: Readonly<Record<Sign, { friends: Row; young?: Ro
 
 /** Printed under the line. The other one sees something else, and that is worth a question. */
 export const NOTE_TEASE: Row = [
-  '{N} gets a different line. Ask what it says.',
-  '{N} 화면에는 다른 문장이 나와요. 뭐라고 쓰여 있는지 물어보세요.',
+  'The one for you is on {N}’s page. Ask what it says.',
+  '나에게 보낼 문자는 {N} 화면에 있어요. 뭐라고 쓰여 있는지 물어보세요.',
 ]

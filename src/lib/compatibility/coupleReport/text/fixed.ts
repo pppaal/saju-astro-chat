@@ -1,5 +1,5 @@
 /** Titles, the fold "Where this comes from", and every text that is sent. */
-import type { CoupleForm, WeekTopic } from '../types'
+import type { WeekTopic } from '../types'
 import type { Row } from './fill'
 
 /* ----------------------------------------------------------------- titles -- */
@@ -20,8 +20,6 @@ export const ARGUMENT_TITLE = {
 
 /** {a} is what sets it off. */
 export const STARTS: Row = ['It starts when {a}.', '{a} 시작돼요.']
-
-export const HURT_TITLE: Row = ['Where it can hurt', '서운해질 때']
 
 /** Right after a reason. It belongs to that one fact, never to the two people. */
 export const ODDS = {
@@ -151,18 +149,15 @@ export const SEND = {
 } as const satisfies Record<string, Row>
 
 /** For the box of the counselor. The visitor can change it, and nothing is sent without a tap. */
-export const ASK: Readonly<Record<Exclude<CoupleForm, 'crush'> | 'plain', Row>> = {
-  couple: [
-    'When I say, “{s}” {O} hears, “{h}” What can I say instead?',
-    '내가 “{s}” 하면 {O}에게는 “{h}”로 들린대요. 대신 뭐라고 말하면 좋을까요?',
+export const ASK = {
+  /** {h} is what the line under the headline calls the hard part. */
+  hard: [
+    'It says {h} is the hard part for {O} and me. What can each of us do about it?',
+    '{O}과 저는 {h|이} 어렵다고 나왔어요. 각자 뭘 해 보면 좋을까요?',
   ],
-  friends: [
-    'When I say, “{s}” {O} hears, “{h}” How do we get past that?',
-    '내가 “{s}” 하면 {O}에게는 “{h}”로 들린대요. 어떻게 넘기면 좋을까요?',
-  ],
-  /** Without an argument part. */
+  /** Nothing is hard by the two charts. */
   plain: [
     'What do {O} and I do well together, and where do we trip?',
     '{O}과 저는 뭐가 잘 맞고, 어디서 자주 걸려 넘어질까요?',
   ],
-}
+} as const satisfies Record<string, Row>

@@ -362,7 +362,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   상관: {
-    says: ['somebody {N} can be honest with', '솔직해질 수 있는 사람'],
+    says: ['somebody who can take the truth', '솔직해질 수 있는 사람'],
     scenes: [
       {
         line: [
@@ -520,7 +520,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   편인: {
-    says: ['somebody who gets {N}', '알아주는 사람'],
+    says: ['somebody who reads people well', '알아주는 사람'],
     scenes: [
       {
         line: [
@@ -561,7 +561,7 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
     ],
   },
   정인: {
-    says: ['somebody who looks after {N}', '챙겨 주는 사람'],
+    says: ['somebody who looks after people', '챙겨 주는 사람'],
     scenes: [
       {
         line: ['Soup before {N} asks for it.', '말하기 전에 국이 끓고 있을 때.'],
@@ -590,31 +590,24 @@ export const KEEPS: Readonly<Record<Seat, SeatRow>> = {
   },
 }
 
-/** The old rule behind "keeps": half of a birth day stands for the partner. */
+/** One reason for each of the two lines: Venus for the first, the partner's half of the birth day for the second. */
 export const WHY_PULL = {
-  both: [
-    'Why: {N}’s Venus, the planet of affection, is in {S}, which {g}. In saju {N} goes for {s}.',
-    '근거: 애정의 별 금성이 {N}은 {g} {S}에 있어요. 사주로 보면 {s|이} 맞는 짝이에요.',
+  sign: [
+    'Why: {N}’s Venus, the planet of affection, is in {S}, which {g}. And in saju {s} suits {N}.',
+    '근거: 애정의 별 금성이 {N}은 {g} {S}에 있어요. 사주로는 {s|이} {N}에게 잘 맞아요.',
+  ],
+  /** The page has said before where Venus is. */
+  again: [
+    'Why: {S} {g}. And in saju {s} suits {N}.',
+    '근거: {S|은} {g} 별자리예요. 사주로는 {s|이} {N}에게 잘 맞아요.',
   ],
   /** The second one of two people with the same sign. The page may show this card first. */
-  bothAgain: [
-    'Why: {N}’s Venus, the planet of affection, is in {S}. In saju {N} goes for {s}.',
-    '근거: 애정의 별 금성이 {N}은 {S}에 있어요. 사주로 보면 {s|이} 맞는 짝이에요.',
-  ],
-  /** The second one of two people with the same half of the birth day. */
-  alsoSeat: [
-    'Why: {N}’s Venus, the planet of affection, is in {S}, which {g}. In saju {N} goes for {s}, like {O}.',
-    '근거: 애정의 별 금성이 {N}은 {g} {S}에 있어요. 사주로 보면 {N}에게도 {s|이} 맞는 짝이에요.',
-  ],
-  alsoBoth: [
-    'Why: {N}’s Venus, the planet of affection, is in {S}. In saju {N} goes for {s}, like {O}.',
-    '근거: 애정의 별 금성이 {N}은 {S}에 있어요. 사주로 보면 {N}에게도 {s|이} 맞는 짝이에요.',
+  same: [
+    'Why: {N} has the same Venus sign as {O}, {S}. And in saju {s} suits {N}.',
+    '근거: {N}도 금성이 {O}과 같은 {S}에 있어요. 사주로는 {s|이} {N}에게 잘 맞아요.',
   ],
   /** Venus changed signs that day, and the time is missing. */
-  seat: [
-    'Why: in saju half of a birth day stands for the partner. {N} goes for {s}.',
-    '근거: 사주에서 태어난 날의 절반은 짝의 자리예요. {N}에게는 {s|이} 맞는 짝이에요.',
-  ],
+  seat: ['Why: in saju {s} suits {N}.', '근거: 사주로는 {s|이} {N}에게 잘 맞아요.'],
 } as const satisfies Record<string, Row>
 
 /** In place of the scene when Venus changed signs around that birth. {N} is the person of the card. */

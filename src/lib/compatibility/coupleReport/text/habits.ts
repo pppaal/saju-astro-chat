@@ -128,8 +128,8 @@ export const MONEY: Readonly<Record<MoneyType, MoneyRow>> = {
         '둘 다 손 씻으러 간다고 일어났어요. 종업원은 계산을 두 번 받았고요.',
       ],
       [
-        'You both found the good jam. Now six friends have two jars each.',
-        '둘 다 그 맛있는 잼을 찾았어요. 이제 친구 여섯 명이 두 병씩 갖고 있어요.',
+        'A friend asked for fifty dollars. You both lent it, and neither of you knew.',
+        '친구가 오만 원을 빌려 달래요. 둘 다 빌려줬고, 서로는 몰랐어요.',
       ],
     ],
   },

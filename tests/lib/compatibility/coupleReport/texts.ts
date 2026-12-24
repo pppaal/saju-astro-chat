@@ -31,7 +31,7 @@ export const linesOf = ({ pull, easy, work }: InShort): InShortLine[] =>
  * two texts to send the visitor sees one, `both` gives the other one too.
  */
 export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visitor'): ReportText[] {
-  const { lead, pairName, inShort, pulls, week, hurt, argument, misread, notes } = report
+  const { lead, pairName, inShort, pulls, week, argument, misread, notes } = report
   return [
     { part: 'pairName', text: pairName.text },
     { part: 'lead', text: lead.text },
@@ -62,17 +62,6 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
       { part: `week.${topic}`, text },
       ...whyOf(`week.${topic}`, why),
     ]),
-    ...(hurt
-      ? [
-          { part: 'hurt.title', text: hurt.title },
-          ...hurt.cards.flatMap(({ text, tell, say }) => [
-            { part: 'hurt', text },
-            ...(tell ? [{ part: 'hurt.tell', text: tell }] : []),
-            { part: 'hurt.say', text: say },
-          ]),
-          ...whyOf('hurt', hurt.why),
-        ]
-      : []),
     ...(argument
       ? [
           { part: 'argument.title', text: argument.title },
@@ -82,7 +71,7 @@ export function bodyOf(report: CoupleReport, reader: 'visitor' | 'both' = 'visit
             { part: 'argument.says', text: says },
             { part: 'argument.hears', text: hears },
           ]),
-          { part: 'argument.end', text: argument.end.say },
+          ...argument.closes.map(({ say }) => ({ part: 'argument.close', text: say })),
         ]
       : []),
     ...(misread

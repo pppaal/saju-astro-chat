@@ -28,8 +28,15 @@ function pickOf<T>(rows: readonly T[], from: number, may: (row: T, index: number
 
 const seatOf = (day: PersonFacts['day']) => sibseongFor(day.stem, seatLetter({ day })) as Seat
 
-/** Null for friends, family, a crush and everybody under 18. `hopes`: who wants to be asked. */
-export function writePulls(couple: Couple, hopes: readonly Who[]): Pulls | null {
+export interface SaidBefore {
+  /** Who wants to be asked. */
+  hopes: readonly Who[]
+  /** The page has already said in which signs the two have Venus. */
+  venusTold: boolean
+}
+
+/** Null for friends, family, a crush and everybody under 18. */
+export function writePulls(couple: Couple, { hopes, venusTold }: SaidBefore): Pulls | null {
   if (couple.form !== 'couple' || couple.under18) return null
   const quiet: Who[] = []
   const venus = couple.people.map((person) => person.sky.Venus)
@@ -74,15 +81,7 @@ export function writePulls(couple: Couple, hopes: readonly Who[]): Pulls | null 
       X: animal,
       x: withArticle(animal),
     }
-    const whyRow = !sure
-      ? 'seat'
-      : sameSeat
-        ? sameSign
-          ? 'alsoBoth'
-          : 'alsoSeat'
-        : sameSign
-          ? 'bothAgain'
-          : 'both'
+    const whyRow = !sure ? 'seat' : sameSign ? 'same' : venusTold ? 'again' : 'sign'
     return {
       who,
       gets: sure ? { id: `pull.gets.${sign}.${i}`, text: fill(GETS[sign][i].line, names) } : null,
@@ -90,7 +89,7 @@ export function writePulls(couple: Couple, hopes: readonly Who[]): Pulls | null 
       keeps: { id: `pull.keeps.${seats[who]}.${j}`, text: fill(keep.line, names) },
       why: {
         text: fill(WHY_PULL[whyRow], holes),
-        from: sure ? 'both' : 'saju',
+        from: sure ? 'sky' : 'saju',
         ours: false,
         how: fill(HOW_PULL, holes),
       },

@@ -25,7 +25,6 @@ import {
   Sources,
   tickable,
   Week,
-  WhereItHurts,
 } from './ReportBody'
 import { atStart, ReportTop } from './ReportTop'
 import { SendWindow } from './SendWindow'
@@ -187,17 +186,7 @@ export function CoupleReportView({
         ) : (
           <>
             {button}
-            {!crush && (
-              <Button kind="quiet" compact onClick={() => void send(w.friendMessage, true)}>
-                {w.sendToFriend}
-              </Button>
-            )}
-            <details className={css.reason}>
-              <summary>
-                {kept} <u>{w.birthdaysInLink}</u>
-              </summary>
-              <p>{w.linkMore}</p>
-            </details>
+            <p>{kept}</p>
           </>
         )}
       </ReportTop>
@@ -206,15 +195,13 @@ export function CoupleReportView({
         <InShortPart report={report} locale={locale} />
         <Pulls report={report} locale={locale} reader={report.you} />
         <Week report={report} locale={locale} ticks={crush ? null : ticks} />
-        <WhereItHurts report={report} locale={locale} reader={report.you} />
         <Arguing
           report={report}
           locale={locale}
           ticks={crush ? null : ticks}
           picture={argued && <PictureChoice report={report} argued={argued} locale={locale} />}
         />
-        {/* The only place after the first screen that sends it. With ticks there is something to compare. */}
-        {ticked.length > 0 ? (
+        {ticked.length > 0 && (
           <TicksBox right={ticked.length} of={lines.length} locale={locale}>
             {!under18 && (
               <>
@@ -223,8 +210,6 @@ export function CoupleReportView({
               </>
             )}
           </TicksBox>
-        ) : (
-          !crush && !under18 && <div className={css.send}>{button}</div>
         )}
         <Note report={report} locale={locale} reader={report.you} />
         <Dates
@@ -241,7 +226,17 @@ export function CoupleReportView({
             <PicturePart report={report} locale={locale} />
           </Section>
         )}
-        {crush && !under18 && <div className={`${css.send} ${css.again}`}>{button}</div>}
+        {/* The only place after the first screen that sends it. With ticks it stands under the list. */}
+        {!under18 && (
+          <div className={`${css.send} ${css.again}`}>
+            {ticked.length === 0 && button}
+            {!crush && (
+              <Button kind="quiet" compact onClick={() => void send(w.friendMessage, true)}>
+                {w.sendToFriend}
+              </Button>
+            )}
+          </div>
+        )}
 
         {/* Whoever came by a link does not have the other birthday, so there is no pair to hand over. */}
         {!('invite' in request.second) && (
@@ -256,7 +251,11 @@ export function CoupleReportView({
             {w.change}
           </Button>
         </div>
-        <Sources report={report} locale={locale} />
+        <Sources
+          report={report}
+          locale={locale}
+          more={under18 ? [] : [{ title: w.birthdaysInLink, body: <p>{w.linkMore}</p> }]}
+        />
         <InviteRow locale={locale} />
       </div>
 

@@ -7,11 +7,12 @@ import type { Sign } from '../facts/sky'
 import { turnOfPerson } from '../labels'
 import type { Row } from '../text/fill'
 import { LOUD_PHONES, PHONES, PHONES_MARRIED, PHONES_SAME, type Phone } from '../text/phones'
-import { MERCURY_GLOSS, WHY_PHONES } from '../text/why'
+import { MERCURY_GLOSS, WHY_PHONES, WHY_SIGNS_AGAIN } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import { bi, fill, joined } from '../text/fill'
 import type { Line, Who } from '../types'
 import { hold, otherOf, type Couple } from './couple'
+import { toldPlanets } from './easy'
 import type { Opening } from './lead'
 import { reason } from './reason'
 import { signLike } from './signs'
@@ -63,11 +64,16 @@ export function writePhones(couple: Couple, opening: Opening): Line | null {
   if (!known.length) return null
   const [first, second] = known
   const S = bi(SIGN_NAME[first.sign])
+  const told = toldPlanets(couple, opening).has('Mercury')
   if (first.sign === second?.sign) {
     return {
       id: `week.texting.${first.sign}.same`,
       text: fill(PHONES_SAME[first.sign]),
-      why: reason(WHY_PHONES.same, { S, g: bi(MERCURY_GLOSS[first.sign]) }, 'sky'),
+      why: reason(
+        (told ? WHY_SIGNS_AGAIN : WHY_PHONES).same,
+        { S, g: bi(MERCURY_GLOSS[first.sign]) },
+        'sky'
+      ),
     }
   }
   const sentence = ({ who, sign, phone }: (typeof known)[number]) => {
@@ -79,13 +85,15 @@ export function writePhones(couple: Couple, opening: Opening): Line | null {
     text: joined(...known.map(sentence)),
     why: second
       ? reason(
-          WHY_PHONES.two,
+          (told ? WHY_SIGNS_AGAIN : WHY_PHONES).two,
           {
             ...hold(couple, { A: first.who, B: second.who }),
             S,
-            g: signLike(couple.people[first.who], 'Mercury'),
             T: bi(SIGN_NAME[second.sign]),
-            h: signLike(couple.people[second.who], 'Mercury'),
+            g: told ? bi(MERCURY_GLOSS[first.sign]) : signLike(couple.people[first.who], 'Mercury'),
+            h: told
+              ? bi(MERCURY_GLOSS[second.sign])
+              : signLike(couple.people[second.who], 'Mercury'),
           },
           'sky'
         )
