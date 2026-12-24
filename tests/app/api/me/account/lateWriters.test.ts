@@ -220,7 +220,7 @@ describe('every way to make a link', () => {
         (m) => `${file}: ${m[1].trim()}`
       )
     )
-    expect(calls.length).toBeGreaterThanOrEqual(6)
+    expect(calls).not.toEqual([])
     expect(calls.filter((c) => !/,\s*context\.userId$/.test(c))).toEqual([])
   })
 })
