@@ -19,6 +19,8 @@ const LOOK_BACK_MS = 48 * 60 * 60 * 1000
 /** The finished mark outlives the look back. */
 const FINISHED_TTL_MS = LOOK_BACK_MS + 2 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
+/** A charge that was written while its reply got lost is not older than this. */
+const JUST_NOW_MS = 10 * 60 * 1000
 
 /** Ledger reasons of an answer that was given back. */
 export const TURN_REFUND_REASON = {
@@ -26,6 +28,8 @@ export const TURN_REFUND_REASON = {
   cutOff: 'counselor_cut_off',
   /** The AI service itself stopped it after some words. */
   stopped: 'counselor_stopped',
+  /** Our own time limit cut a long answer. */
+  timeUp: 'counselor_time_up',
   /** It never came, or its text is lost. */
   noAnswer: 'counselor_no_answer',
 } as const
@@ -54,16 +58,59 @@ export async function markTurnFinished(turnKey: string, now: Date = new Date()):
 export interface TurnLedger {
   /** Keys of the answers whose credit went back. */
   givenBack: Set<string>
+  /** Keys of the charges without a refund, whatever became of the answer. */
+  open: Set<string>
   /** Keys whose credit should have gone back just now and did not. */
   owed: Set<string>
-  /** Answers of the last 24 hours that the AI service itself stopped halfway. */
-  stoppedToday: number
+  /** Long parts of the last 24 hours that cost nothing (`stopped` and `timeUp`). */
+  freePartsToday: number
 }
+/** Reasons that depend on the question; an outage of the service is not one. */
+const FREE_PART: ReadonlySet<string | null> = new Set([
+  TURN_REFUND_REASON.stopped,
+  TURN_REFUND_REASON.timeUp,
+])
 
 const readString = (metadata: unknown, field: string): string | null => {
   if (typeof metadata !== 'object' || metadata === null) return null
   const value = (metadata as Record<string, unknown>)[field]
   return typeof value === 'string' && value ? value : null
+}
+
+/** Is this answer paid already? null = the ledger cannot be read. */
+export async function isCharged(
+  userId: string,
+  turnKey: string,
+  now: Date = new Date()
+): Promise<boolean | null> {
+  try {
+    const rows = await prisma.creditTransaction.findMany({
+      where: {
+        userId,
+        type: 'CONSUME',
+        createdAt: { gte: new Date(now.getTime() - JUST_NOW_MS) },
+      },
+      select: { metadata: true },
+    })
+    return rows.some((row) => readString(row.metadata, 'turnKey') === turnKey)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Lets go of a refund claim that never became a refund, so that the refund can
+ * run. Older than any request can live, by the real clock: a refund that is at
+ * work keeps its claim.
+ */
+async function freeOldRefundClaim(turnKey: string): Promise<boolean> {
+  const { count } = await prisma.requestIdempotencyLog.deleteMany({
+    where: {
+      scopedKey: `refund:${turnKey}`,
+      createdAt: { lt: new Date(Date.now() - TURN_OVER_AFTER_MS) },
+    },
+  })
+  return count > 0
 }
 
 /**
@@ -93,17 +140,19 @@ export async function settleTurnCharges(
     take: 10_000,
   })
 
-  const ledger: TurnLedger = { givenBack: new Set(), owed: new Set(), stoppedToday: 0 }
+  const ledger: TurnLedger = {
+    givenBack: new Set(),
+    open: new Set(),
+    owed: new Set(),
+    freePartsToday: 0,
+  }
   const charges = new Map<string, { userId: string; amount: number; at: number }>()
   for (const row of rows) {
     if (row.type === 'REFUND') {
       const key = readString(row.metadata, 'transactionId')
       if (key) ledger.givenBack.add(key)
-      if (
-        row.reason === TURN_REFUND_REASON.stopped &&
-        row.createdAt.getTime() > now.getTime() - DAY_MS
-      ) {
-        ledger.stoppedToday += 1
+      if (FREE_PART.has(row.reason) && row.createdAt.getTime() > now.getTime() - DAY_MS) {
+        ledger.freePartsToday += 1
       }
       continue
     }
@@ -113,32 +162,38 @@ export async function settleTurnCharges(
     charges.set(key, { userId: row.userId, amount, at: row.createdAt.getTime() })
   }
 
-  const open = [...charges].filter(
-    ([key, charge]) =>
-      !ledger.givenBack.has(key) &&
-      (key === opts.over || now.getTime() - charge.at > TURN_OVER_AFTER_MS)
+  const unsettled = [...charges].filter(([key]) => !ledger.givenBack.has(key))
+  ledger.open = new Set(unsettled.map(([key]) => key))
+  const over = unsettled.filter(
+    ([key, charge]) => key === opts.over || now.getTime() - charge.at > TURN_OVER_AFTER_MS
   )
-  if (open.length === 0) return ledger
+  if (over.length === 0) return ledger
 
   const finished = new Set(
     (
       await prisma.requestIdempotencyLog.findMany({
-        where: { scopedKey: { in: open.map(([key]) => finishedKey(key)) } },
+        where: { scopedKey: { in: over.map(([key]) => finishedKey(key)) } },
         select: { scopedKey: true },
       })
     ).map((r) => r.scopedKey)
   )
-  for (const [key, charge] of open) {
+  for (const [key, charge] of over) {
     if (key !== opts.over && finished.has(finishedKey(key))) continue
-    try {
-      await refundCreditsOnce(key, {
+    const refund = () =>
+      refundCreditsOnce(key, {
         userId: charge.userId,
         creditType: 'reading',
         amount: charge.amount,
         reason: TURN_REFUND_REASON.noAnswer,
         transactionId: key,
       })
+    try {
+      // Claimed by another request and not in the ledger: it is at work, or the server
+      // stopped before the refund. Only the second kind grows old.
+      const done = (await refund()) || ((await freeOldRefundClaim(key)) && (await refund()))
+      if (!done) continue
       ledger.givenBack.add(key)
+      ledger.open.delete(key)
     } catch (err) {
       ledger.owed.add(key)
       logger.error('[turnCharges] credit not given back yet', { err })

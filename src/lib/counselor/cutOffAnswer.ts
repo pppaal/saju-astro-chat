@@ -30,19 +30,21 @@ export const NO_CREDIT_USED = 'NO_CREDIT_USED'
 export const nothingWasPaid = (message: string): boolean =>
   message.includes(NO_CREDIT_USED) || /API_ERROR:4\d\d|Failed \(4\d\d\)/.test(message)
 
+/** What a try without a full answer has cost. `onlyFull`: true whatever became of it. */
+export const COST_NOTE = {
+  en: { free: 'No credit was used.', onlyFull: 'You only pay for a full answer.' },
+  ko: { free: '크레딧은 쓰지 않았어요.', onlyFull: '크레딧은 끝까지 온 답변에만 들어요.' },
+} as const
+
 const NOTE = {
   en: {
     cut: 'This answer was cut off.',
     empty: 'This answer did not come through.',
-    noCreditUsed: 'No credit was used.',
-    onlyFull: 'You only pay for a full answer.',
     button: 'Try again',
   },
   ko: {
     cut: '답변이 끊겼어요.',
     empty: '답변이 오지 않았어요.',
-    noCreditUsed: '크레딧은 쓰지 않았어요.',
-    onlyFull: '크레딧은 끝까지 온 답변에만 들어요.',
     button: '다시 시도',
   },
 } as const
@@ -54,7 +56,8 @@ export function cutOffNote(
 ): { note: string; button: string } {
   const t = NOTE[lang]
   const what = message.content.trim() ? t.cut : t.empty
-  return { note: `${what} ${message.noCreditUsed ? t.noCreditUsed : t.onlyFull}`, button: t.button }
+  const cost = COST_NOTE[lang][message.noCreditUsed ? 'free' : 'onlyFull']
+  return { note: `${what} ${cost}`, button: t.button }
 }
 
 /** On a question whose answer the server may still be writing; saved with the chat. */

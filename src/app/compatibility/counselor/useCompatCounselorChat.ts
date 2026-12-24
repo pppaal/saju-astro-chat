@@ -303,9 +303,8 @@ export function useCompatCounselorChat(
       })
     },
     chunkIdleTimeoutMs: CHUNK_IDLE_TIMEOUT_MS,
-    // compat 기존 동작 유지 — content chunk 에만 idle 타이머 재무장 (heartbeat
-    // 만 흐르는 동안엔 재무장하지 않음).
-    rearmIdleOnActivity: false,
+    // heartbeat 도 살아 있는 답변이다 — 서버가 답을 모아 보내는 동안 글은 오지 않는다.
+    rearmIdleOnActivity: true,
     renderChunk: (cleaned) => {
       if (!mountedRef.current) return
       setMessages((prev) => {

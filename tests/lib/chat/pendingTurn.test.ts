@@ -6,6 +6,7 @@ import {
   PENDING_TURN_TTL_MS,
   type PendingTurn,
 } from '@/lib/chat/pendingTurn'
+import { REPLAY_RESULT_TTL_SEC } from '@/lib/api/counselorReplayCache'
 
 const makeTurn = (over: Partial<PendingTurn> = {}): PendingTurn => ({
   turnId: 't-123',
@@ -81,8 +82,9 @@ describe('pendingTurn (끊긴 턴 복원 영속 식별자)', () => {
     expect(readPendingTurn('compat')).toBeNull()
   })
 
-  it('다 쓴 답이 남아 있는 동안(6시간) 이어받는다', () => {
-    expect(PENDING_TURN_TTL_MS).toBe(6 * 60 * 60 * 1000)
+  it('서버가 다 쓴 답을 두는 동안(이레) 이어받는다', () => {
+    expect(PENDING_TURN_TTL_MS).toBe(REPLAY_RESULT_TTL_SEC * 1000)
+    expect(PENDING_TURN_TTL_MS).toBe(7 * 24 * 60 * 60 * 1000)
   })
 
   it('덮어쓰기 — 마지막 write 가 이긴다', () => {

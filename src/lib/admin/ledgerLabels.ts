@@ -26,6 +26,7 @@ export const TX_REASON_LABEL: Record<string, string> = {
   // 끝까지 오지 못한 상담 답변(TURN_REFUND_REASON — src/lib/credits/turnCharges.ts)
   counselor_cut_off: '상담 답변 끊김 → 환급',
   counselor_stopped: '상담 답변을 AI 가 중단 → 환급',
+  counselor_time_up: '상담 답변 시간 초과 → 환급',
   counselor_no_answer: '상담 답변 없음 → 환급',
   tarot_claude_error: '타로 AI 오류 → 환급',
   tarot_llm_unavailable: '타로 AI 사용 불가 → 환급',

@@ -16,6 +16,10 @@
 //     question, the next look at the result, or the nightly job.
 //   - A second request for a try that is still being written waits for that
 //     answer instead of asking for another one.
+//   - A whole answer is in the saved chat (saveFinishedTurn) and stays readable
+//     here for a week, so whoever comes back finds the answer that was paid.
+//   - Nobody is locked out. After a few long parts of one day that cost nothing,
+//     an answer is shown when it is whole (`hold`), and is paid then.
 
 import { randomUUID } from 'node:crypto'
 import { NextResponse } from 'next/server'
@@ -24,12 +28,14 @@ import { prisma } from '@/lib/db/prisma'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import {
   finishedKey,
+  isCharged,
   markTurnFinished,
   settleTurnCharges,
   TURN_OVER_AFTER_MS,
   TURN_REFUND_REASON,
   type TurnLedger,
 } from '@/lib/credits/turnCharges'
+import { COST_NOTE } from '@/lib/counselor/cutOffAnswer'
 import { logger } from '@/lib/logger'
 import {
   makeReplayCacheKeys,
@@ -47,13 +53,17 @@ export interface TurnTry {
   n: number
   /** false when the request had no idempotency key: there is nothing to claim. */
   shared: boolean
+  /** The charge of this try is in the ledger already: the reply to it was lost. */
+  charged?: boolean
+  /** The answer is shown when it is whole, and not word by word. */
+  hold: boolean
 }
 
 export type OpenedTurn =
   | { kind: 'write'; attempt: TurnTry }
   /** The answer exists or is being written: this response carries it. */
   | { kind: 'answer'; response: Response }
-  /** No answer now; the response says why. Nothing was charged. */
+  /** No answer now; the response says why. This request charged nothing. */
   | { kind: 'refused'; response: Response }
 
 /** How one answer ended. `whole` is paid, everything else is given back. */
@@ -65,13 +75,16 @@ export interface JudgedAnswer {
 }
 
 const MAX_TRIES = 30
-/** Answers of one day that the AI service itself stopped, before the counselor takes a break. */
-const STOPPED_A_DAY = 5
+/** After this many long parts in 24 hours that cost nothing, answers are shown when they are whole. */
+const FREE_PARTS_A_DAY = 3
 /** A cut by our own time limit counts as "longest length" from here on (characters). */
 const LONG_ANSWER_CHARS = 12_000
+/** A part from here on is worth reading by itself (characters). */
+const LONG_PART_CHARS = 1_500
 const GIVE_BACK_WAITS_MS = [0, 300, 1_200]
 const FOLLOW_WAITS_MS = [300, 700, 1_000]
 const FOLLOW_WAIT_MS = 2_000
+const RECORD_FOLLOWS_MS = 1_500
 const HEARTBEAT_EVERY_MS = 10_000
 /** Room to save and to give back before the platform ends the function. */
 const TIDY_UP_MS = 8_000
@@ -80,13 +93,9 @@ const LONGEST: Record<Lang, string> = {
   en: 'This is as long as one answer can be. Ask me to go on and I will pick up from here. That counts as a new question.',
   ko: '한 번에 드릴 수 있는 답은 여기까지예요. 이어서 듣고 싶으면 계속해 달라고 말해 주세요. 새 질문 하나로 세요.',
 }
-const PAUSED: Record<Lang, string> = {
-  en: 'Several answers could not be finished today, so the counselor is taking a break. No credit was used for them. Please come back tomorrow.',
-  ko: '오늘 끝까지 드리지 못한 답이 여러 번 있어서 상담을 잠시 쉬어요. 그 답들에는 크레딧을 쓰지 않았어요. 내일 다시 와 주세요.',
-}
 const UNAVAILABLE: Record<Lang, string> = {
-  en: 'We could not reach your credits just now. No credit was used for this question. Please try again in a minute.',
-  ko: '지금 크레딧을 확인할 수 없어요. 이번 질문에는 크레딧을 쓰지 않았어요. 잠시 후 다시 시도해 주세요.',
+  en: `We could not reach your credits just now. ${COST_NOTE.en.onlyFull} Please try again in a minute.`,
+  ko: `지금 크레딧을 확인할 수 없어요. ${COST_NOTE.ko.onlyFull} 잠시 후 다시 시도해 주세요.`,
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -104,10 +113,12 @@ export function judgeAnswer(text: string, cause: AnswerCut | undefined, lang: La
   if (cause === 'length' || (cause === 'time' && text.length >= LONG_ANSWER_CHARS)) {
     return { ...whole, note: `\n\n${LONGEST[lang]}` }
   }
+  const { stopped, timeUp, cutOff } = TURN_REFUND_REASON
+  const long = text.trim().length >= LONG_PART_CHARS
   return {
     whole: false,
     note: '',
-    reason: cause === 'refused' ? TURN_REFUND_REASON.stopped : TURN_REFUND_REASON.cutOff,
+    reason: cause === 'refused' ? stopped : cause === 'time' && long ? timeUp : cutOff,
   }
 }
 
@@ -187,11 +198,6 @@ export function createCounselorTurns(config: {
     }
   }
 
-  const refuse = (status: number, error: string, message: string): OpenedTurn => ({
-    kind: 'refused',
-    response: NextResponse.json({ error, message, noCreditUsed: true }, { status }),
-  })
-
   /** When the AI service has to stop writing so that everything can be tidied up in time. */
   const writeUntil = (startedAt: number) => startedAt + config.maxDurationSec * 1000 - TIDY_UP_MS
 
@@ -205,25 +211,31 @@ export function createCounselorTurns(config: {
     idemKey: string | null
     lang: Lang
     startedAt: number
+    /** The answer to this question in the saved chat, if it is there. */
+    savedText?: () => Promise<string | null>
   }): Promise<OpenedTurn> {
     const { userId, idemKey, lang } = turn
     const tryKeys = idemKey
       ? Array.from({ length: MAX_TRIES }, (_, n) => (n === 0 ? idemKey : `${idemKey}:r${n}`))
       : []
-    const [ledger, rows] = await Promise.all([
+    // What is kept about one try outside the database.
+    const recordsOf = (key: string) =>
+      Promise.all([readAnswer(key), read<BrokenRecord>(brokenKey(key))])
+    const [ledger, rows, firstRecords] = await Promise.all([
       settle(userId),
       idemKey ? readRows(tryKeys.flatMap((k) => [k, `refund:${k}`, finishedKey(k)])) : null,
+      idemKey ? recordsOf(idemKey) : null,
     ])
+    const hold = (ledger?.freePartsToday ?? 0) >= FREE_PARTS_A_DAY
     const alone = (n: number): OpenedTurn => ({
       kind: 'write',
-      attempt: { key: `${namespace}:once:${userId}:${randomUUID()}`, n, shared: false },
+      attempt: { key: `${namespace}:once:${userId}:${randomUUID()}`, n, shared: false, hold },
     })
-    // The break applies to new answers only; an answer that is there stays readable.
-    const fresh = (opened: OpenedTurn): OpenedTurn =>
-      ledger && ledger.stoppedToday >= STOPPED_A_DAY
-        ? refuse(429, 'counselor_paused', PAUSED[lang])
-        : opened
-    if (!idemKey) return fresh(alone(0))
+    const stored = (text: string): OpenedTurn => {
+      logger.info(`[${namespace}/turn] stored answer`, { userId })
+      return { kind: 'answer', response: streamCachedAnswer(text, { 'X-Counselor-Replay': '1' }) }
+    }
+    if (!idemKey) return alone(0)
 
     // Not readable: go on with the first try, its claim decides.
     const at = rows ?? new Map<string, number>()
@@ -231,50 +243,58 @@ export function createCounselorTurns(config: {
     for (let n = 0; n < MAX_TRIES; n += 1) {
       const key = tryKeys[n]
       if (ledger?.givenBack.has(key) || at.has(`refund:${key}`)) continue
+      const [text, broken] = (n === 0 && firstRecords) || (await recordsOf(key))
+      if (text) return stored(text)
       const claimedAt = at.get(key)
-      if (claimedAt === undefined) {
-        return fresh({ kind: 'write', attempt: { key, n, shared: true } })
+      const finished = at.has(finishedKey(key))
+      if (claimedAt === undefined && !finished && !broken) {
+        const charged = ledger?.open.has(key) === true
+        return { kind: 'write', attempt: { key, n, shared: true, charged, hold } }
       }
-      const text = await readAnswer(key)
-      if (text) {
-        logger.info(`[${namespace}/turn] stored answer`, { userId })
-        return {
-          kind: 'answer',
-          response: streamCachedAnswer(text, { 'X-Counselor-Replay': '1' }),
-        }
+      if (finished) {
+        const saved = await turn.savedText?.()
+        if (saved) return stored(saved)
       }
-      if (now - claimedAt > REPLAY_RESULT_TTL_SEC * 1000) continue
-      const over =
-        at.has(finishedKey(key)) ||
-        now - claimedAt > TURN_OVER_AFTER_MS ||
-        (await read<BrokenRecord>(brokenKey(key))) !== null
+      const over = finished || broken !== null || now - (claimedAt ?? 0) > TURN_OVER_AFTER_MS
       if (!over) return { kind: 'answer', response: follow(key, turn.startedAt) }
       // Over, and no text to show for it: its credit goes back, the next try is a new one.
       const after = await settle(userId, key)
       if (!after || after.owed.has(key)) {
-        return refuse(503, 'charge_failed', UNAVAILABLE[lang])
+        return {
+          kind: 'refused',
+          response: NextResponse.json(
+            { error: 'charge_failed', message: UNAVAILABLE[lang] },
+            { status: 503 }
+          ),
+        }
       }
     }
-    return fresh(alone(MAX_TRIES))
+    return alone(MAX_TRIES)
   }
 
   /**
    * Claims the try and charges for it. `taken`: another request has it, use
-   * follow(). Anything but `paid` leaves neither a claim nor a charge behind.
+   * follow(). `failed` and `no_credits` leave neither a claim nor a charge
+   * behind. `unclear`: the ledger could not be read after a failed charge; a
+   * charge that is there after all pays for the next request of this try.
    */
   async function pay(
     attempt: TurnTry,
     member: { userId: string; turnRef: string },
     charge: (turnKey: string) => Promise<{ success: boolean }>
-  ): Promise<'paid' | 'taken' | 'no_credits' | 'failed'> {
+  ): Promise<'paid' | 'taken' | 'no_credits' | 'failed' | 'unclear'> {
     if (attempt.shared && !(await store.claim(attempt.key))) return 'taken'
     let charged: { success: boolean }
     try {
-      charged = await charge(attempt.key)
+      charged = attempt.charged ? { success: true } : await charge(attempt.key)
     } catch (err) {
       logger.warn(`[${namespace}/turn] charge failed`, { err })
-      if (attempt.shared) await store.release(attempt.key)
-      return 'failed'
+      const written = await isCharged(member.userId, attempt.key)
+      if (written !== true) {
+        if (attempt.shared) await store.release(attempt.key)
+        return written === false ? 'failed' : 'unclear'
+      }
+      charged = { success: true }
     }
     if (!charged.success) {
       if (attempt.shared) await store.release(attempt.key)
@@ -312,6 +332,7 @@ export function createCounselorTurns(config: {
     part: string,
     refund: () => Promise<boolean>
   ): Promise<FinalFrame> {
+    const shown = attempt.hold ? '' : part
     let back = false
     for (const ms of GIVE_BACK_WAITS_MS) {
       if (ms > 0) await wait(ms)
@@ -319,36 +340,40 @@ export function createCounselorTurns(config: {
       if (back) break
     }
     if (!back) logger.error(`[${namespace}/turn] credit still owed`, { turnKey: attempt.key })
-    await put(brokenKey(attempt.key), { content: part, noCreditUsed: back } satisfies BrokenRecord)
+    await put(brokenKey(attempt.key), { content: shown, noCreditUsed: back } satisfies BrokenRecord)
     return {
-      ...(part.trim() ? { incomplete: true } : {}),
+      ...(shown.trim() ? { incomplete: true } : {}),
       ...(back ? { noCreditUsed: true } : {}),
     }
   }
 
   /** The end of a try that another request is writing. */
   type Followed = { text: string; frame: object } | null
-  const look = async (key: string, askDb: boolean): Promise<Followed> => {
+  const ended = async (key: string): Promise<Followed> => {
     const text = await readAnswer(key)
     if (text) return { text, frame: {} }
     const broken = await read<BrokenRecord>(brokenKey(key))
-    if (broken) {
-      return {
-        text: broken.content,
-        frame: {
-          ...(broken.content ? { incomplete: true } : { error: 'empty_response' }),
-          ...(broken.noCreditUsed ? { noCreditUsed: true } : {}),
-        },
-      }
+    if (!broken) return null
+    return {
+      text: broken.content,
+      frame: {
+        ...(broken.content ? { incomplete: true } : { error: 'empty_response' }),
+        ...(broken.noCreditUsed ? { noCreditUsed: true } : {}),
+      },
     }
-    if (!askDb) return null
+  }
+  const look = async (key: string, askDb: boolean): Promise<Followed> => {
+    const end = await ended(key)
+    if (end || !askDb) return end
     const rows = await readRows([key, `refund:${key}`])
     if (!rows) return null
-    if (rows.has(`refund:${key}`)) {
-      return { text: '', frame: { error: 'empty_response', noCreditUsed: true } }
-    }
+    const nothing = { text: '', frame: { error: 'empty_response' } }
     // The other request could not charge and let go of the claim.
-    return rows.has(key) ? null : { text: '', frame: { error: 'empty_response' } }
+    if (!rows.has(key)) return nothing
+    if (!rows.has(`refund:${key}`)) return null
+    // Being given back at this moment: its record follows at once.
+    await wait(RECORD_FOLLOWS_MS)
+    return (await ended(key)) ?? nothing
   }
 
   /** Waits for the answer that another request of the same try is writing, and passes it on. */

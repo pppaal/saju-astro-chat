@@ -25,7 +25,7 @@ const KEY = (kind: PendingTurnKind) =>
   kind === 'destiny' ? 'destinyCounselor:pendingTurn' : 'compatCounselor:pendingTurn'
 
 /** REPLAY_RESULT_TTL_SEC of the server, in milliseconds. */
-export const PENDING_TURN_TTL_MS = 6 * 60 * 60 * 1000
+export const PENDING_TURN_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 /** A short mark for the people of a question. Birth data cannot be read from it. */
 export function aboutKey(parts: readonly unknown[]): string {

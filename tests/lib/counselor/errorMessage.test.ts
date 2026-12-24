@@ -128,15 +128,10 @@ describe('getErrorMessage (상담사 에러 로컬라이저)', () => {
       expect(en).not.toContain('No credit was used')
       expect(getErrorMessage(new Error(msg), 'ko', FALLBACK)).toContain('끝까지 온 답변에만')
     })
-    it('a counselor that rests for the day does not ask to try again now', () => {
-      for (const msg of [
-        'API_ERROR:429:counselor_paused | NO_CREDIT_USED',
-        'Failed (429): counselor_paused | NO_CREDIT_USED',
-      ]) {
-        const en = getErrorMessage(new Error(msg), 'en', FALLBACK)
-        expect(en).toMatch(/No credit was used .*come back tomorrow/)
-        expect(en).not.toMatch(/try again/i)
-      }
+    it('a charge that is not clear yet is not called free', () => {
+      const en = getErrorMessage(new Error('API_ERROR:503:charge_failed'), 'en', FALLBACK)
+      expect(en).toContain('You only pay for a full answer.')
+      expect(en).not.toContain('No credit was used')
     })
   })
 

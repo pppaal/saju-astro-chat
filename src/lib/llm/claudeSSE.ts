@@ -76,6 +76,11 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
    */
   deadlineAt?: number
   /**
+   * true 면 글을 모아 두었다가 답이 끝까지 갔을 때 한 번에 보낸다. 끝까지 가지 못한 답은 글 없이
+   * error 'empty_response' 로 끝난다. 그동안 heartbeat 는 그대로 흐른다.
+   */
+  holdUntilWhole?: boolean
+  /**
    * 라우트의 `req.signal` 을 넘기면 클라이언트 연결이 끊겼을 때 (탭 닫기,
    * 컴포넌트 unmount, 사용자 abort) 업스트림 Anthropic fetch 도 같이 abort
    * 해서 출력 토큰 비용이 끝까지 청구되는 걸 막는다. 빠뜨리면 SSE Response
@@ -103,6 +108,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     maxTotalOutputChars,
     requireStopReason,
     deadlineAt,
+    holdUntilWhole,
     abortSignal,
     ...claudeOpts
   } = opts
@@ -250,6 +256,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
           if (done) break
           const chunk = transform ? transform(value) : value
           fullText += chunk
+          if (holdUntilWhole) continue
           safeEnqueue(`data: ${JSON.stringify({ content: chunk, done: false })}\n\n`)
         }
         clearDeadline()
@@ -282,12 +289,17 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         }
         // 빈 완료(토큰 0 — 위에서 이미 환불)는 에러 프레임과 같은 모양으로 알려, 클라가 빈
         // 답 말풍선을 남기지 않고 실패 상태를 보이게 한다(H2). 환불 판단은 위 그대로다.
-        const producedNothing = fullText.trim() === '' && !finalChunk
+        const incomplete = frame.incomplete ?? cause !== null
+        const heldBack = holdUntilWhole === true && incomplete
+        const producedNothing = heldBack || (fullText.trim() === '' && !finalChunk)
+        if (holdUntilWhole && !producedNothing) {
+          safeEnqueue(`data: ${JSON.stringify({ content: fullText, done: false })}\n\n`)
+        }
         safeEnqueue(
           `data: ${JSON.stringify({
-            content: `${finalChunk || ''}${frame.content ?? ''}`,
+            content: heldBack ? '' : `${finalChunk || ''}${frame.content ?? ''}`,
             done: true,
-            ...((frame.incomplete ?? cause !== null) ? { incomplete: true } : {}),
+            ...(incomplete && !heldBack ? { incomplete: true } : {}),
             ...(frame.noCreditUsed ? { noCreditUsed: true } : {}),
             ...(producedNothing ? { error: 'empty_response' } : {}),
           })}\n\n`
@@ -310,15 +322,23 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         const frame = shouldRefund
           ? await handleFailure()
           : await handleComplete(deadlineHit ? 'time' : 'broken')
+        const heldBack = holdUntilWhole === true && !nothingCame && frame.incomplete !== false
+        if (holdUntilWhole && !nothingCame && !heldBack) {
+          safeEnqueue(`data: ${JSON.stringify({ content: fullText, done: false })}\n\n`)
+        }
         try {
           controller.enqueue(
             encoder.encode(
               `data: ${JSON.stringify({
-                content: frame.content ?? '',
+                content: heldBack ? '' : (frame.content ?? ''),
                 done: true,
-                ...((frame.incomplete ?? !nothingCame) ? { incomplete: true } : {}),
+                ...(!heldBack && (frame.incomplete ?? !nothingCame) ? { incomplete: true } : {}),
                 ...(frame.noCreditUsed ? { noCreditUsed: true } : {}),
-                error: err instanceof Error ? err.message : String(err),
+                error: heldBack
+                  ? 'empty_response'
+                  : err instanceof Error
+                    ? err.message
+                    : String(err),
               })}\n\n`
             )
           )

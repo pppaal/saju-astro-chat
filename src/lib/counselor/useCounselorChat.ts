@@ -174,8 +174,8 @@ export interface UseCounselorChatConfig<TMsg extends CounselorChatMessageBase> {
   /** 스트림 chunk 사이 idle 허용 시간 — 초과 시 abort → truncated 마무리. */
   chunkIdleTimeoutMs: number
   /**
-   * true 면 heartbeat 등 모든 바이트 활동에 idle 타이머 재무장(destiny).
-   * false 면 content chunk 에만 재무장(compat 기존 동작).
+   * true 면 heartbeat 등 모든 바이트 활동에 idle 타이머 재무장.
+   * false 면 content chunk 에만 재무장.
    */
   rearmIdleOnActivity: boolean
   /** 토큰 렌더 — destiny 는 버퍼링/스로틀, compat 은 직접 setMessages. */
@@ -847,8 +847,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
           let finalContent = ''
           const result = await streamProcessor.process(res, {
             // 서버 heartbeat(`: hb`) 포함 어떤 바이트든 들어오면 재무장 —
-            // destiny 만 사용(긴 thinking pause 오탐 방지). compat 은 기존
-            // 동작(콘텐츠 chunk 에만 재무장)을 유지한다.
+            // 긴 thinking pause 나 모아 보내는 답을 멈춘 것으로 보지 않는다.
             onActivity: cfg.rearmIdleOnActivity ? () => armIdleTimer() : undefined,
             onChunk: (_accumulated, cleaned) => {
               armIdleTimer()

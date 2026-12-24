@@ -53,7 +53,10 @@ const dbError = (code: string, message: string) => Object.assign(new Error(messa
 
 export function makeMemoryDb() {
   const t: Record<string, Row[]> = {}
-  /** "table.method" → how many of the next calls fail like an unreachable database. */
+  /**
+   * "table.method" → how many of the next calls fail like an unreachable database.
+   * "$transaction.reply" → everything is written, only the reply is lost.
+   */
   const fail: Record<string, number> = {}
   let n = 0
 
@@ -152,12 +155,18 @@ export function makeMemoryDb() {
           return async (fn: any) => {
             if (typeof fn !== 'function') return Promise.all(fn)
             const before = structuredClone(t)
+            let result: unknown
             try {
-              return await fn(db)
+              result = await fn(db)
             } catch (err) {
               for (const k of Object.keys(t)) t[k] = before[k] ?? []
               throw err
             }
+            if (fail['$transaction.reply'] > 0) {
+              fail['$transaction.reply']--
+              throw dbError('P1001', 'database not reachable (made up)')
+            }
+            return result
           }
         }
         return (tables[prop] ??= table(prop))

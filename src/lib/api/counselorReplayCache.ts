@@ -4,7 +4,7 @@
 //
 // replay 캐시란: 새로고침·뒤로가기·다른 탭 등으로 같은 user turn 이 재진입할 때
 // 크레딧을 다시 차감하거나 Claude 를 다시 호출하지 않고, 저장해 둔 원본 답변을
-// 그대로 단발 재생하는 것. 차감 멱등 claim TTL(6h)과 창을 맞춘다.
+// 그대로 단발 재생하는 것.
 
 /**
  * 완성 답변 텍스트를 counselor SSE 형식(content 청크 1개 + done)으로 단발
@@ -33,9 +33,10 @@ export function streamCachedAnswer(text: string, extraHeaders?: Record<string, s
   })
 }
 
-// replay 캐시 TTL — 차감 멱등 claim TTL(6h)과 맞춰, replay 가 유효한 창 동안은
-// 항상 캐시된 원본 답변을 돌려줄 수 있게 한다.
-export const REPLAY_RESULT_TTL_SEC = 6 * 60 * 60
+// 이레 — 화면이 열린 채로 며칠을 있어도(브라우저의 PENDING_TURN_TTL_MS 와 같다) 값을 치른 답을
+// 다시 받는다. 차감 claim 은 더 짧게 살지만 저장된 답을 먼저 보므로(counselorTurn.open) 두 번
+// 차감되지 않는다.
+export const REPLAY_RESULT_TTL_SEC = 7 * 24 * 60 * 60
 
 /**
  * `<namespace>:turn-result:<userId>:<turnId>` / `<namespace>:replay-result:<scopedIdemKey>`

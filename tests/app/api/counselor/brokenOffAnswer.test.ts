@@ -69,6 +69,12 @@ const play = (...answers: AnswerStep[][]) => {
   plays = answers
 }
 const full = (text = WHOLE): AnswerStep[] => [{ text }, { stop: 'end_turn' }]
+/** The text in even pieces, one every five seconds. */
+const slowly = (text: string, pieces: number): AnswerStep[] =>
+  Array.from({ length: pieces }, (_, i) => [
+    { text: text.slice((i * text.length) / pieces, ((i + 1) * text.length) / pieces) },
+    { wait: 5_000 },
+  ]).flat()
 const brokenOff = (text = TEN_WORDS): AnswerStep[] => [{ text }, { error: 'overloaded_error' }]
 
 interface Ask {
@@ -450,6 +456,25 @@ describe.each(COUNSELORS)('an answer that breaks off, counselor $name', (counsel
       expect(credits()).toBe(28)
     })
 
+    it('without the store for texts the same request gets the answer of the saved chat', async () => {
+      play(full(), full('Another answer.'))
+      redisDown = true
+      await ask()
+      memoryDb().t.counselorChatSession = [
+        {
+          id: 'chat-1',
+          userId: member,
+          messages: [
+            { role: 'user', content: 'Should I take the new job?' },
+            { role: 'assistant', content: 'Spring suits the move.' },
+          ],
+        },
+      ]
+      for (let i = 0; i < 5; i += 1) expect((await ask()).text).toBe('Spring suits the move.')
+      expect(asked).toBe(1)
+      expect(ledger()).toEqual(['CONSUME -1'])
+    })
+
     it('the same request after it broke off is never free', async () => {
       play([{ error: 'overloaded_error' }], full(), full())
       await ask()
@@ -460,29 +485,139 @@ describe.each(COUNSELORS)('an answer that breaks off, counselor $name', (counsel
     })
   })
 
-  it('answers that the service itself stopped, again and again, lead to a pause without a charge', async () => {
-    play([{ text: TEN_WORDS }, { stop: 'refusal' }])
-    let paused: Response | null = null
-    for (let i = 0; i < 12 && !paused; i += 1) {
-      const res = await post({ key: `turn-${i}` })
-      if (res.status === 429) paused = res
-      else await readAnswer(res)
+  describe('long parts that cost nothing', () => {
+    const HARMLESS = 'What is a good month to travel?'
+    /** Twelve questions whose answers stop halfway: how much of them could be read. */
+    const twelveTimes = async (minutes: number) => {
+      let shown = 0
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+      })
+      for (let i = 0; i < 12; i += 1) {
+        const reading = ask({ key: `turn-${i}`, question: `Everything about year ${i}` })
+        await vi.advanceTimersByTimeAsync(minutes * MINUTE)
+        const answer = await reading
+        expect(answer.last).toMatchObject({ done: true, noCreditUsed: true })
+        if (answer.text) shown += 1
+        else expect(answer.last).toMatchObject({ error: 'empty_response' })
+        const later = await comeBack(`turn-${i}`)
+        expect(Boolean(later.content)).toBe(Boolean(answer.text))
+      }
+      vi.useRealTimers()
+      return shown
     }
-    expect(paused).not.toBeNull()
-    expect(await paused!.json()).toMatchObject({ error: 'counselor_paused' })
-    expect(credits()).toBe(30)
 
-    letTimePass(25 * 60 * MINUTE)
-    play(full())
-    expect((await ask({ key: 'tomorrow' })).text).toBe(WHOLE)
-    expect(credits()).toBe(29)
+    it.each([
+      ['the service itself stopped them', 0, [{ text: TEN_WORDS }, { stop: 'refusal' }]],
+      ['our own time limit cut them', 3, slowly('A calm word. '.repeat(900), 40)],
+    ] as Array<[string, number, AnswerStep[]]>)(
+      '%s: after three of a day a part is no longer shown, and nobody is locked out',
+      async (_name, minutes, steps) => {
+        play(steps)
+        expect(await twelveTimes(minutes)).toBe(3)
+        expect(credits()).toBe(30)
+
+        play([
+          { text: TEN_WORDS },
+          { wait: 20 },
+          { text: WHOLE.slice(TEN_WORDS.length) },
+          { stop: 'end_turn' },
+        ])
+        const answer = await ask({ key: 'other', question: HARMLESS })
+        expect(answer.text).toBe(WHOLE)
+        expect(answer.last).toMatchObject({ done: true })
+        expect(answer.last?.error).toBeUndefined()
+        expect(credits()).toBe(29)
+      },
+      30_000
+    )
+
+    it('a bad hour of the AI service changes nothing', async () => {
+      play(brokenOff())
+      for (let i = 0; i < 15; i += 1) {
+        expect((await ask({ key: `turn-${i}` })).text).toBe(TEN_WORDS)
+      }
+      expect(credits()).toBe(30)
+    })
   })
 
-  it('a bad hour of the AI service never leads to a pause', async () => {
-    play(brokenOff())
-    for (let i = 0; i < 15; i += 1) await ask({ key: `turn-${i}` })
-    play(full())
-    expect((await ask({ key: 'after' })).text).toBe(WHOLE)
-    expect(credits()).toBe(29)
+  describe('the database fails at a bad moment', () => {
+    it('the charge is written and only the reply is lost: the answer comes for that one credit', async () => {
+      play(full())
+      memoryDb().fail['$transaction.reply'] = 1
+      expect((await ask()).text).toBe(WHOLE)
+      expect(ledger()).toEqual(['CONSUME -1'])
+      expect((await ask()).text).toBe(WHOLE)
+      expect(credits()).toBe(29)
+    })
+
+    it('and the ledger cannot be read either: nothing untrue is said, trying again costs no second credit', async () => {
+      play(full())
+      const { fail } = memoryDb()
+      // From the lost reply on, the ledger does not answer.
+      let lost = 1
+      Object.defineProperty(fail, '$transaction.reply', {
+        configurable: true,
+        get: () => lost,
+        set: (left: number) => {
+          lost = left
+          fail['creditTransaction.findMany'] = 5
+        },
+      })
+      const res = await post()
+      expect(res.status).toBeGreaterThanOrEqual(500)
+      const said = JSON.stringify(await res.json())
+      expect(said).not.toMatch(/No credit was used|noCreditUsed/)
+      expect(said).toMatch(/only pay for a full answer/)
+      expect(credits()).toBe(29)
+
+      delete fail['$transaction.reply']
+      fail['creditTransaction.findMany'] = 0
+      expect((await ask()).text).toBe(WHOLE)
+      expect(ledger()).toEqual(['CONSUME -1'])
+    })
+
+    it('nothing was written: it says so, and the next try is charged once', async () => {
+      play(full())
+      memoryDb().fail['userCredits.findUnique'] = counselor.name === 'for two' ? 1 : 0
+      memoryDb().fail['userCredits.update'] = 1
+      const res = await post()
+      expect(JSON.stringify(await res.json())).toMatch(/No credit was used/)
+      expect(credits()).toBe(30)
+      memoryDb().fail['userCredits.findUnique'] = 0
+      memoryDb().fail['userCredits.update'] = 0
+      expect((await ask()).text).toBe(WHOLE)
+      expect(credits()).toBe(29)
+    })
+
+    it('refunds fail for hours: trying again does not claim that nothing was used', async () => {
+      play(brokenOff(), full())
+      const res = await post()
+      memoryDb().fail['userCredits.findUnique'] = 500
+      await readAnswer(res)
+      expect(credits()).toBe(29)
+      letTimePass(10 * MINUTE)
+      const again = await post()
+      expect(again.status).toBe(503)
+      const said = JSON.stringify(await again.json())
+      expect(said).not.toMatch(/No credit was used|noCreditUsed/)
+      expect(said).toMatch(/only pay for a full answer/)
+    }, 15_000)
+
+    it('the server stops between the claim of a refund and the refund: the credit still comes back', async () => {
+      play([{ text: TEN_WORDS }, { hang: true }], full())
+      const reader = (await post()).body!.getReader()
+      await reader.read()
+      const [{ scopedKey }] = memoryDb().t.requestIdempotencyLog
+      memoryDb().t.requestIdempotencyLog.push({
+        scopedKey: `refund:${scopedKey}`,
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 864e5),
+      })
+      letTimePass(10 * MINUTE)
+      expect(await comeBack()).toMatchObject({ broken: true, noCreditUsed: true })
+      expect(ledger()).toEqual(['CONSUME -1', 'REFUND +1'])
+      await reader.cancel()
+    })
   })
 })

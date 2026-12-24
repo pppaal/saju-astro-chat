@@ -9,6 +9,7 @@ vi.mock('@/lib/db/prisma', () => ({ prisma: memoryPrisma, Prisma: {} }))
 import { consumeCredits } from '@/lib/credits/creditService'
 import { refundCreditsOnce } from '@/lib/credits/refundOnce'
 import {
+  isCharged,
   markTurnFinished,
   settleTurnCharges,
   TURN_OVER_AFTER_MS,
@@ -140,17 +141,68 @@ describe('settleTurnCharges', () => {
     expect(refunds()).toHaveLength(1)
   })
 
-  it('counts the answers of the last day that the service itself stopped, and only those', async () => {
+  it('counts the long parts of the last day that cost nothing, and no outage', async () => {
     for (const [key, reason] of [
       ['a', TURN_REFUND_REASON.stopped],
-      ['b', TURN_REFUND_REASON.stopped],
+      ['b', TURN_REFUND_REASON.timeUp],
       ['c', TURN_REFUND_REASON.cutOff],
       ['d', 'counselor_stream_empty'],
     ]) {
       await answer('ann', key)
       await giveBack('ann', key, reason)
     }
-    expect((await settleTurnCharges({ userId: 'ann' })).stoppedToday).toBe(2)
-    expect((await settleTurnCharges({ userId: 'ann', now: later(25 * HOUR) })).stoppedToday).toBe(0)
+    expect((await settleTurnCharges({ userId: 'ann' })).freePartsToday).toBe(2)
+    expect((await settleTurnCharges({ userId: 'ann', now: later(25 * HOUR) })).freePartsToday).toBe(
+      0
+    )
+  })
+
+  it('names the charges without a refund', async () => {
+    await answer('ann', 'k1')
+    await answer('ann', 'k2')
+    await giveBack('ann', 'k1', TURN_REFUND_REASON.cutOff)
+    expect([...(await settleTurnCharges({ userId: 'ann' })).open]).toEqual(['k2'])
+  })
+
+  it('does a refund that was claimed and never written, once, and leaves a fresh claim alone', async () => {
+    await answer('ann', 'k1')
+    const claim = {
+      scopedKey: 'refund:k1',
+      createdAt: new Date(),
+      expiresAt: later(24 * HOUR),
+    }
+    memoryDb().t.requestIdempotencyLog = [claim]
+    const early = await settleTurnCharges({ userId: 'ann', now: over() })
+    expect(early.givenBack.size).toBe(0)
+    expect(credits('ann')).toBe(9)
+
+    claim.createdAt = later(-TURN_OVER_AFTER_MS - 1_000)
+    await Promise.all([
+      settleTurnCharges({ userId: 'ann', now: over() }),
+      settleTurnCharges({ now: over() }),
+    ])
+    await settleTurnCharges({ userId: 'ann', now: over() })
+    expect(credits('ann')).toBe(10)
+    expect(refunds()).toHaveLength(1)
+  })
+})
+
+describe('isCharged', () => {
+  beforeEach(() => {
+    resetMemoryDb()
+    seedMember('ann', 10)
+    seedMember('ben', 10)
+  })
+
+  it('finds the charge of this member and this answer', async () => {
+    await answer('ann', 'k1')
+    expect(await isCharged('ann', 'k1')).toBe(true)
+    expect(await isCharged('ann', 'k2')).toBe(false)
+    expect(await isCharged('ben', 'k1')).toBe(false)
+  })
+
+  it('says so when the ledger cannot be read', async () => {
+    memoryDb().fail['creditTransaction.findMany'] = 1
+    expect(await isCharged('ann', 'k1')).toBeNull()
   })
 })

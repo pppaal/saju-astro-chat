@@ -30,6 +30,7 @@ import { canUseCredits, consumeCredits } from '@/lib/credits/creditService'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
 import { createCounselorTurns, judgeAnswer } from '@/lib/api/counselorTurn'
+import { COST_NOTE } from '@/lib/counselor/cutOffAnswer'
 import { counselorRealtimeRequestSchema } from '@/lib/api/zodValidation'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 import { replyLanguageTurnLine } from '@/lib/prompts/replyLanguage'
@@ -41,7 +42,8 @@ import { chatReplyLang } from '@/i18n/localeSwitch'
 const idemStore = createIdempotencyStore('counselor-realtime')
 
 import { makeChargedRefunder } from '@/lib/api/chargedRefund'
-import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
+import { ensureCounselorSessionRecord, saveFinishedTurn } from '@/lib/counselor/ensureSessionRecord'
+import { savedAnswer } from '@/lib/counselor/savedExchange'
 import { getUserDisplayName, sanitizeDisplayName } from '@/lib/user/displayName'
 import { currentManAge } from '@/lib/datetime/currentAge'
 import { getNowInTimezone } from '@/lib/datetime'
@@ -277,6 +279,9 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  // 클라가 자동 저장(useChatAutoSave → session/save)에 쓰는 정본 세션 id 와 같은 값. 답이 끝나면
+  // 이 id 의 대화에 남긴다(아래 onComplete) — 자동 저장이 끝내 오지 않아도 값을 치른 답은 있다.
+  const clientSessionId = (req.headers.get('x-session-id') ?? '').trim()
   // contentTag 로 "같은 키 + 같은 질문"만 같은 턴으로 인정한다. 진짜 새로고침/탭 복제는 같은
   // 마지막 질문이라 그대로 dedupe.
   const scopedIdemKey = idemStore.keyFor(req, `user:${userId}`, idemContentTag(userMessage))
@@ -287,6 +292,7 @@ export async function POST(req: NextRequest) {
     idemKey: scopedIdemKey,
     lang,
     startedAt: now.getTime(),
+    savedText: () => savedAnswer(clientSessionId, userId, userMessage),
   })
   openedP.catch(() => {})
 
@@ -355,11 +361,6 @@ export async function POST(req: NextRequest) {
   }
 
   const turnId = typeof body.turnId === 'string' ? body.turnId.slice(0, 80) : ''
-  // 클라가 자동 저장(useChatAutoSave → session/save)에 쓰는 정본 세션 id 와
-  // 동일한 값이 여기 x-session-id 로 온다. 답변이 완료되면(=과금 확정) 이 id 로
-  // 세션 행을 없으면 생성해, 클라 자동 저장이 끝내 도착하지 않아도 "차감됐는데
-  // 활동 0" 불일치가 생기지 않게 한다. (아래 onComplete 의 안전망 참조.)
-  const clientSessionId = (req.headers.get('x-session-id') ?? '').trim()
   const member = { userId, turnRef: turnId }
 
   // 6) 선점 → 차감. 답을 쓰기 전에 끝난다. 같은 시도를 다른 요청이 먼저 잡았으면 그 답을 기다린다.
@@ -375,12 +376,13 @@ export async function POST(req: NextRequest) {
     })
   )
   if (paid === 'taken') return counselorTurns.follow(attempt.key, now.getTime())
-  if (paid === 'failed') {
+  if (paid === 'failed' || paid === 'unclear') {
+    const cost = COST_NOTE.en[paid === 'failed' ? 'free' : 'onlyFull']
     return NextResponse.json(
       {
         error: 'charge_failed',
-        message: 'Could not process credits. No credit was used. Please try again.',
-        noCreditUsed: true,
+        message: `Could not process credits. ${cost} Please try again.`,
+        ...(paid === 'failed' ? { noCreditUsed: true } : {}),
       },
       { status: 503 }
     )
@@ -533,11 +535,12 @@ export async function POST(req: NextRequest) {
       // 저장·환불까지 마친다.
       requireStopReason: true,
       deadlineAt: counselorTurns.writeUntil(now.getTime()),
+      holdUntilWhole: attempt.hold,
       // 생성이 끝나면(클라 연결 여부 무관, 글이 한 글자라도 왔을 때) 두 가지를 한다.
       //   1) 끝까지 간 답은 저장한다 — 끊겼다 돌아온 사용자가 result?turnId=… 로 받아가고,
       //      같은 턴의 재진입은 이 답을 다시 받는다. 끊긴 답은 크레딧을 돌려준다.
-      //   2) 세션 행 안전망 — 클라 자동 저장이 끝내 안 와도 기록이 남도록 같은 세션 id 로
-      //      행을 없으면 생성(차감-기록 불일치 방지). 끊긴 답은 끊겼다는 표시와 함께 남는다.
+      //   2) 저장된 대화에 남긴다 — 화면이 닫혀 있어도 값을 치른 답은 대화에 있다
+      //      (saveFinishedTurn). 끊긴 답은 행이 없을 때만 끊겼다는 표시와 함께 남는다.
       onComplete: async (full, meta) => {
         const judged = judgeAnswer(full, meta?.cause, lang)
         const text = `${full}${judged.note}`
@@ -546,35 +549,35 @@ export async function POST(req: NextRequest) {
               .finish(attempt, member, text)
               .then(() => ({ content: judged.note, incomplete: false }))
           : await counselorTurns.giveBack(attempt, full, () => refundChargedTurn(judged.reason))
-        // body.messages 는 마지막 user 질문까지의 대화. 거기에 방금 생성한
-        // assistant 답변을 더해 이 턴까지의 기록으로 만든다. 행이 이미 있으면
-        // (클라 저장 성공) 헬퍼가 건드리지 않는다.
-        try {
-          // 턴마다의 소스 태그도 함께 남긴다 — 재개한 대화가 어느 답이 어떤 자료로 나왔는지 안다.
-          const priorDialog = (Array.isArray(body.messages) ? body.messages : [])
-            .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
-            .map((m) => ({
-              role: m.role,
-              content: m.content,
-              sources: persistedSources(m.sources),
-            }))
-          await ensureCounselorSessionRecord({
-            sessionId: clientSessionId,
-            userId,
-            messages: [
-              ...priorDialog,
-              {
-                role: 'assistant',
-                content: text,
-                sources,
-                ...(judged.whole ? {} : frame),
-              },
-            ],
-            locale: lang,
-            type: 'destiny',
+        // body.messages 는 마지막 user 질문까지의 대화. 턴마다의 소스 태그도 함께 남긴다 —
+        // 재개한 대화가 어느 답이 어떤 자료로 나왔는지 안다.
+        const dialog = body.messages
+          .filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
+          .map((m) => ({
+            role: m.role as 'user' | 'assistant',
+            content: m.content,
+            sources: persistedSources(m.sources),
+          }))
+        const chat = { sessionId: clientSessionId, userId, locale: lang, type: 'destiny' }
+        if (judged.whole) {
+          await saveFinishedTurn({
+            ...chat,
+            earlier: dialog.slice(0, -1),
+            question: userMessage,
+            answer: text,
+            sources,
+            turn: turnId,
           })
-        } catch {
-          /* 안전망 실패는 무시 — 과금/응답 경로엔 영향 없음 */
+        } else {
+          await ensureCounselorSessionRecord({
+            ...chat,
+            messages: [
+              ...dialog,
+              ...(attempt.hold
+                ? []
+                : [{ role: 'assistant' as const, content: full, sources, ...frame }]),
+            ],
+          })
         }
         return frame
       },

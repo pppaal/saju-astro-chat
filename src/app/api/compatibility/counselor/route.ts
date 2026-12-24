@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import type { Prisma } from '@prisma/client'
 import { enabledLocale, chatReplyLang } from '@/i18n/localeSwitch'
 import { initializeApiContext, createAuthenticatedGuard } from '@/lib/api/middleware'
 import { createFallbackSSEStream } from '@/lib/streaming'
@@ -16,9 +17,11 @@ import { redactPersonalData, redactPersonalDataInTurns } from '@/lib/llm/redactP
 import { consumeCredits } from '@/lib/credits/creditService'
 import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
-import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
+import { ensureCounselorSessionRecord, saveFinishedTurn } from '@/lib/counselor/ensureSessionRecord'
+import { savedAnswer } from '@/lib/counselor/savedExchange'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
 import { createCounselorTurns, judgeAnswer } from '@/lib/api/counselorTurn'
+import { COST_NOTE } from '@/lib/counselor/cutOffAnswer'
 
 // 새로고침/뒤로가기/다른 탭 등으로 같은 user turn 이 재진입할 때 크레딧
 // 중복 차감 방지. 클라이언트가 매 메시지에 UUID 를 x-idempotency-key 헤더로
@@ -228,6 +231,7 @@ export async function POST(req: NextRequest) {
       idemKey: idemStore.keyFor(req, `user:${payerId}`, idemContentTag(lastUser?.content ?? '')),
       lang,
       startedAt: now.getTime(),
+      savedText: () => savedAnswer(incomingSessionId, payerId, lastUser?.content ?? ''),
     })
     if (opened.kind !== 'write') return opened.response
     const { attempt } = opened
@@ -246,13 +250,14 @@ export async function POST(req: NextRequest) {
       })
     )
     if (paid === 'taken') return compatTurns.follow(attempt.key, now.getTime())
-    if (paid === 'failed') {
+    if (paid === 'failed' || paid === 'unclear') {
+      const cost = COST_NOTE[lang][paid === 'failed' ? 'free' : 'onlyFull']
       return createErrorResponse({
         code: ErrorCodes.INTERNAL_ERROR,
         message:
           lang === 'ko'
-            ? '크레딧 처리 중 문제가 생겼어요. 크레딧은 쓰지 않았어요. 잠시 후 다시 시도해주세요.'
-            : 'Could not process credits. No credit was used. Please try again.',
+            ? `크레딧 처리 중 문제가 생겼어요. ${cost} 잠시 후 다시 시도해주세요.`
+            : `Could not process credits. ${cost} Please try again.`,
         locale: lang,
         route: 'compatibility/counselor',
       })
@@ -473,13 +478,13 @@ export async function POST(req: NextRequest) {
         // 저장·환불까지 마친다.
         requireStopReason: true,
         deadlineAt: compatTurns.writeUntil(now.getTime()),
+        holdUntilWhole: attempt.hold,
         // 생성이 끝나면(클라 연결 여부 무관, 글이 한 글자라도 왔을 때) 두 가지를 한다.
         //   1) 끝까지 간 답은 저장한다 — 끊겼다 돌아온 사용자가 result?turnId=… 로 받아가고,
         //      같은 턴의 재진입은 이 답을 다시 받는다. 끊긴 답은 크레딧을 돌려준다.
-        //   2) 세션 행 존재 보장 — 클라의 chat-history 저장이 끝내 안 와도 활동
-        //      기록이 남도록 같은 id 로 행을 없으면 생성(차감-기록 불일치 방지).
-        //      메시지는 비워 둔다(클라가 append 로 채움 → 중복 방지). 제목만 질문
-        //      에서 뽑는다.
+        //   2) 저장된 대화에 남긴다 — 화면이 닫혀 있어도 값을 치른 답은 대화에 있다. 화면의
+        //      chat-history 저장이 뒤에 와도 같은 턴은 한 번만 남는다(saveFinishedTurn). 끊긴 답은
+        //      행만 보장하고 내용은 화면이 남긴다.
         onComplete: async (full, meta) => {
           const judged = judgeAnswer(full, meta?.cause, lang)
           const frame: FinalFrame = judged.whole
@@ -487,18 +492,30 @@ export async function POST(req: NextRequest) {
                 .finish(attempt, member, `${full}${judged.note}`)
                 .then(() => ({ content: judged.note, incomplete: false }))
             : await giveTurnBack(full, judged.reason)
-          try {
+          const chat = {
+            sessionId: persistSessionId,
+            userId: payerId,
+            locale: lang,
+            type: 'compat',
+          }
+          const question = lastUser?.content ?? ''
+          if (judged.whole) {
+            await saveFinishedTurn({
+              ...chat,
+              earlier: dialogTurns.slice(0, lastUserIdxInDialog),
+              question,
+              answer: `${full}${judged.note}`,
+              turn: turnId,
+              // 화면이 저장하면 차트까지 담은 meta 가 대신한다.
+              meta: { persons } as Prisma.InputJsonValue,
+            })
+          } else {
             await ensureCounselorSessionRecord({
-              sessionId: persistSessionId,
-              userId: payerId,
+              ...chat,
               messages: [],
               existenceOnly: true,
-              title: lastUser?.content ?? '',
-              locale: lang,
-              type: 'compat',
+              title: question,
             })
-          } catch {
-            /* 존재 보장 실패는 무시 — 과금/응답 경로엔 영향 없음 */
           }
           return frame
         },
@@ -536,8 +553,8 @@ export async function POST(req: NextRequest) {
 
       const fallback =
         lang === 'ko'
-          ? `AI 서버 연결에 문제가 있어요. ${noCreditUsed ? '크레딧은 쓰지 않았어요.' : '크레딧은 끝까지 온 답변에만 들어요.'} 잠시 후 다시 시도해주세요.`
-          : `AI server connection issue. ${noCreditUsed ? 'No credit was used.' : 'You only pay for a full answer.'} Please try again later.`
+          ? `AI 서버 연결에 문제가 있어요. ${COST_NOTE.ko[noCreditUsed ? 'free' : 'onlyFull']} 잠시 후 다시 시도해주세요.`
+          : `AI server connection issue. ${COST_NOTE.en[noCreditUsed ? 'free' : 'onlyFull']} Please try again later.`
 
       return createFallbackSSEStream(
         { content: fallback, done: true },

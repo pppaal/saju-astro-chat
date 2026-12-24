@@ -236,7 +236,8 @@ describe('/api/cron/reset-credits', () => {
       vi.mocked(settleTurnCharges).mockResolvedValueOnce({
         givenBack: new Set(['a']),
         owed: new Set(['b']),
-        stoppedToday: 0,
+        open: new Set(),
+        freePartsToday: 0,
       })
       expect(await run()).toMatchObject({ success: true, turnCharges: { owed: 1 } })
       expect(settleTurnCharges).toHaveBeenCalledWith()

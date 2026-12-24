@@ -10,15 +10,9 @@
 // the raw stack tag to end users. Promoting it here keeps a single source
 // of truth; the original path re-exports for backward compatibility.
 
-import { nothingWasPaid } from './cutOffAnswer'
+import { COST_NOTE, nothingWasPaid } from './cutOffAnswer'
 
 export type CounselorErrorLang = 'en' | 'ko'
-
-/** Whoever is asked to try again also reads what the failed try cost. */
-const COST = {
-  en: { free: 'No credit was used.', unknown: 'You only pay for a full answer.' },
-  ko: { free: '크레딧은 쓰지 않았어요.', unknown: '크레딧은 끝까지 온 답변에만 들어요.' },
-} as const
 
 /**
  * Localize a chat/counselor error into user-friendly copy.
@@ -37,7 +31,8 @@ export function getErrorMessage(
   fallback: string
 ): string {
   const message = error instanceof Error ? error.message || '' : String(error ?? '')
-  const cost = COST[lang === 'ko' ? 'ko' : 'en'][nothingWasPaid(message) ? 'free' : 'unknown']
+  // Whoever is asked to try again also reads what the failed try cost.
+  const cost = COST_NOTE[lang === 'ko' ? 'ko' : 'en'][nothingWasPaid(message) ? 'free' : 'onlyFull']
 
   if (
     message.includes('API_ERROR:401') ||
@@ -53,21 +48,14 @@ export function getErrorMessage(
 
   if (message.includes('API_ERROR:403') || message.toLowerCase().includes('csrf')) {
     return lang === 'ko'
-      ? `보안 검증에 실패했습니다. ${COST.ko.free} 페이지를 새로고침한 뒤 다시 시도해 주세요.`
-      : `Security validation failed. ${COST.en.free} Refresh the page and try again.`
+      ? `보안 검증에 실패했습니다. ${COST_NOTE.ko.free} 페이지를 새로고침한 뒤 다시 시도해 주세요.`
+      : `Security validation failed. ${COST_NOTE.en.free} Refresh the page and try again.`
   }
 
   if (message.includes('INSUFFICIENT_CREDITS') || message.includes('API_ERROR:402')) {
     return lang === 'ko'
       ? '크레딧이 부족합니다. 충전 후 다시 시도해 주세요.'
       : 'Insufficient credits. Please recharge and try again.'
-  }
-
-  // counselorTurn 의 하루 쉬어 가기 — 오늘 다시 눌러도 답이 오지 않는다.
-  if (message.includes('counselor_paused')) {
-    return lang === 'ko'
-      ? '오늘 끝까지 드리지 못한 답이 여러 번 있어서 상담을 잠시 쉬어요. 그 답들에는 크레딧을 쓰지 않았어요. 내일 다시 와 주세요.'
-      : 'Several answers could not be finished today, so the counselor is taking a break. No credit was used for them. Please come back tomorrow.'
   }
 
   if (message.includes('timeout') || message.includes('connection')) {
@@ -104,8 +92,8 @@ export function getErrorMessage(
 
   if (nothingWasPaid(message)) {
     return lang === 'ko'
-      ? `답을 드리지 못했어요. ${COST.ko.free} 잠시 후 다시 시도해 주세요.`
-      : `The counselor could not answer just now. ${COST.en.free} Please try again in a moment.`
+      ? `답을 드리지 못했어요. ${COST_NOTE.ko.free} 잠시 후 다시 시도해 주세요.`
+      : `The counselor could not answer just now. ${COST_NOTE.en.free} Please try again in a moment.`
   }
 
   return fallback
