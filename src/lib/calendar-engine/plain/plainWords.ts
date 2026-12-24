@@ -110,6 +110,8 @@ const UI = {
   shareCopyLink: { en: 'Copy link', ko: '링크 복사' },
   // ── 한 줄 아래: 'Why:' 한 문장(근거 카드는 'More about this day' 접힘 안 'Reasons in detail') ──
   whyLine: { en: 'Why:', ko: '이유:' },
+  // A day without a mark has a name of its own ('A day to speak up'), and this sentence is not the reason of it.
+  whyNoMark: { en: 'Why no mark:', ko: '표시가 없는 이유:' },
   // 오늘에도 다른 날에도 맞게 — 'that day' 를 붙이지 않는다(오늘 패널에서 'that day' 로 읽혔다, 리뷰 P13b).
   evNoAstro: {
     en: 'Nothing from Western astrology counted',

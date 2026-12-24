@@ -337,11 +337,11 @@ test.describe('Fortune calendar v2', () => {
       expect(await rows.count(), 'one or two lines').toBeGreaterThan(0)
       const said = [
         ...(await sheet(page)
-          .locator('b', { hasText: /^Why:$/ })
+          .locator('b', { hasText: /^Why(?: no mark)?:$/ })
           .locator('..')
           .allInnerTexts()),
         ...(await rows.locator('[class*="because"]').allInnerTexts()),
-      ].map((x) => x.replace(/^Why:\s*/, '').trim())
+      ].map((x) => x.replace(/^Why(?: no mark)?:\s*/, '').trim())
       expect(said.length, 'at least one reason').toBeGreaterThan(0)
       for (const line of said) expect(line).toMatch(/\w+ \w+.*\.$/)
       expect(new Set(said).size, 'no reason twice').toBe(said.length)

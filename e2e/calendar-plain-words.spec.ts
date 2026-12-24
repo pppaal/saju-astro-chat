@@ -516,8 +516,8 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
         // The first reason is on screen with the sheet unscrolled: the 'Why:' line of a marked day,
         // else the reason under the first thing to do or to leave.
         const why = await sheet(page).evaluate((d) => {
-          const b = Array.from(d.querySelectorAll('b')).find(
-            (x) => x.textContent?.trim() === 'Why:'
+          const b = Array.from(d.querySelectorAll('b')).find((x) =>
+            /^Why(?: no mark)?:$/.test(x.textContent?.trim() ?? '')
           )
           const first = b?.parentElement ?? d.querySelector('ul[class*="acts"] [class*="because"]')
           const line = first?.getBoundingClientRect()

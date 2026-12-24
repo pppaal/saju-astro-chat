@@ -56,7 +56,16 @@ import {
 import { holidaysInMonth, knownDaysInMonth } from './publicHolidays'
 import { lunarYearAnimal } from './lunarYearAnimal'
 import { smootherHourElements, smootherHours, type SmootherHoursMode } from './smootherHours'
-import { KIND_WORDS, dowOf, monthName, monthShort, say, ui, zoneLabel } from './plainWords'
+import {
+  KIND_WORDS,
+  dowOf,
+  drawnState,
+  monthName,
+  monthShort,
+  say,
+  ui,
+  zoneLabel,
+} from './plainWords'
 import type {
   DayActs,
   DayKind,
@@ -777,7 +786,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
  * to leave with their reasons, and the promise line. It is the reader's own file, so the reasons may name
  * their signs. Title and date (the marks of the file) stay as they are.
  */
-function noteWithActs(lines: string[], a: DayActs, L: AppLocale): string[] {
+function noteWithActs(lines: string[], a: DayActs, marked: boolean, L: AppLocale): string[] {
   const row = (side: 'do' | 'leave') => {
     const act = a[side]
     if (!act) return []
@@ -786,7 +795,7 @@ function noteWithActs(lines: string[], a: DayActs, L: AppLocale): string[] {
   }
   return [
     lines[0],
-    ...(a.mark ? [`${ui('whyLine', L)} ${a.mark}`] : []),
+    ...(a.mark ? [`${ui(marked ? 'whyLine' : 'whyNoMark', L)} ${a.mark}`] : []),
     ...(a.lead === 'do' ? [...row('do'), ...row('leave')] : [...row('leave'), ...row('do')]),
     lines[lines.length - 1],
   ]
@@ -949,7 +958,7 @@ export function buildPlainMonth(input: PlainMonthInput): PlainMonth {
       const a = acts.get(d.iso)
       if (!a) continue
       d.acts = a
-      d.note = { ...d.note, lines: noteWithActs(d.note.lines, a, L) }
+      d.note = { ...d.note, lines: noteWithActs(d.note.lines, a, drawnState(d.k) !== 'none', L) }
     }
     key = { ...monthKey(actsInput, minorInMonth(n.birthDate, ym)), west: westWords(n, L) }
   }

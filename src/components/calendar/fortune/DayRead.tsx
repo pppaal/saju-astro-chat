@@ -106,15 +106,17 @@ export function WhyLine({
   text,
   locale: L,
   as = 'p',
+  label = 'whyLine',
 }: {
   text: string
   locale: AppLocale
   as?: 'p' | 'span'
+  label?: 'whyLine' | 'whyNoMark'
 }) {
   const T = as
   return (
     <T className={styles.why}>
-      <b>{ui('whyLine', L)}</b> <span data-engine-text="">{text}</span>
+      <b>{ui(label, L)}</b> <span data-engine-text="">{text}</span>
     </T>
   )
 }
@@ -230,7 +232,13 @@ export function DayRead(props: DayReadProps) {
       <div className={styles.dbody}>
         {acts ? (
           <>
-            {acts.mark && <WhyLine text={acts.mark} locale={L} />}
+            {acts.mark && (
+              <WhyLine
+                text={acts.mark}
+                locale={L}
+                label={mark === 'none' ? 'whyNoMark' : 'whyLine'}
+              />
+            )}
             <ul className={styles.acts}>
               {rows.map((r) => (
                 <li key={r.side}>

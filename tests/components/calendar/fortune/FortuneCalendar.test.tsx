@@ -718,6 +718,14 @@ describe('day sheet (mobile)', () => {
     const plain = await read('2026-12-24')
     expect(plain.why).toBeNull()
     expect(plain.rows[0]).toContain('It’s a Rooster day.')
+    // Unless its element is one that suits the reader. Then the sentence says why there is no mark, and never
+    // stands there like the reason of the day's own name.
+    const quiet = months[0].days[27]
+    expect(drawnState(quiet.k)).toBe('none')
+    quiet.acts!.mark =
+      'It’s a Metal Ox day. Metal suits you, but the Ox is the opposite of your Goat.'
+    expect((await read(quiet.iso)).why).toBe(`Why no mark: ${quiet.acts!.mark}`)
+    await read('2026-12-24')
     // The older lists are all under 'More about this day'.
     expect(dialog().querySelector(`dl.${styles.dolist}`)).toBeNull()
     const fold = dialog().querySelector(`.${styles.mbody}`)!.textContent!
