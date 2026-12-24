@@ -12,6 +12,7 @@ import {
 import { readContext, signIndex, type ReadOptions, type ReportContext } from './context'
 import { peopleContacts } from './days'
 import { monthOf } from './dates'
+import { eclipsesOf, type EclipseFacts } from './eclipses'
 import { heavyWeeks, slowMonths, type HeavyFacts, type SlowMonth } from './heavy'
 import { moneyFacts, type MoneyFacts } from './money'
 import { sajuMonths, type SajuMonth } from './months'
@@ -43,6 +44,7 @@ export interface ReportFacts {
   heavy: HeavyFacts | null
   slow: SlowMonth[]
   returns: ReturnFacts[]
+  eclipses: EclipseFacts[]
   /** Ten minutes of birth time could change the face and the place. */
   timeEdge: boolean
   versions: VersionFacts[]
@@ -151,6 +153,7 @@ export function yearFactsOf(c: ReportContext): ReportFacts {
     heavy,
     slow,
     returns,
+    eclipses: eclipsesOf(c),
     timeEdge: nearEdge(c),
     versions: drafts.map(({ avoid, ...d }) => ({
       ...d,

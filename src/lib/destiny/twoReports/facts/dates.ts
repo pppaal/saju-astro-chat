@@ -1,5 +1,6 @@
 /** Date arithmetic on 'YYYY-MM-DD' strings. No clock, no time zone. */
 import { addDays } from '@/lib/calendar-engine/periodPillars'
+import { usFederalHolidays } from '@/lib/calendar-engine/plain/publicHolidays'
 import type { Span } from '../types'
 
 export { addDays }
@@ -70,6 +71,20 @@ export function isFamilyDay(d: string): boolean {
   )
 }
 
+/**
+ * Days that belong to somebody already: the family days, the day before and after Thanksgiving, the Fourth
+ * of July and the last evening of the year. No talk and no paperwork is put there.
+ */
+export function isTakenDay(d: string): boolean {
+  const thanksgiving = nthWeekday(Number(d.slice(0, 4)), 11, 4, 4)
+  return (
+    isFamilyDay(d) ||
+    d === addDays(thanksgiving, -1) ||
+    d === addDays(thanksgiving, 1) ||
+    ['07-04', '12-31'].includes(d.slice(5))
+  )
+}
+
 /** Weekdays on which most US offices are closed. They take the rows of a weekend. */
 const isDayOff = (d: string): boolean => closedDays(Number(d.slice(0, 4))).includes(d)
 
@@ -98,6 +113,12 @@ export function dayKindOf(d: string): DayKind {
   const w = weekdayOf(d)
   return w === 0 || w === 6 || isDayOff(d) ? 'weekend' : 'weekday'
 }
+
+/** Offices, banks and authorities are all open. The ordinary office works on two more days, see workDays. */
+export const isBusinessDay = (d: string): boolean =>
+  dayKindOf(d) === 'weekday' &&
+  !isTakenDay(d) &&
+  !usFederalHolidays(Number(d.slice(0, 4))).some((h) => h.iso === d)
 
 /** Days on which an office is open: no weekend, no holiday, not the last week of the year. */
 export const workDays = (s: Span): number =>

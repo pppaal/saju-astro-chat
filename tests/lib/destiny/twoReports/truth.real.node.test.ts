@@ -178,3 +178,21 @@ describeRealEphemeris('a Pig day in a Goat year', () => {
     expect(why?.exact.en).not.toContain('half trio')
   })
 })
+
+describeRealEphemeris('the reason for a change of job', () => {
+  it('names what really pairs: two upper letters are no friendship of the animals', async () => {
+    const tie = async (birth: string) => {
+      const { work, context } = await readYear(person(birth, '10:20', 'female', CITIES[2]), options)
+      return { animal: context.natal.pillars.month.branch, tie: work.shape.tie }
+    }
+    expect(await tie('1994-08-19')).toEqual({ animal: '申', tie: { upper: true, animals: null } })
+    expect(await tie('1988-10-20')).toEqual({ animal: '戌', tie: { upper: true, animals: null } })
+    expect(await tie('1990-06-20')).toEqual({ animal: '午', tie: { upper: true, animals: 'pair' } })
+    expect(await tie('1990-03-20')).toEqual({
+      animal: '卯',
+      tie: { upper: false, animals: 'friends' },
+    })
+    expect(await tie('1990-11-20')).toEqual({ animal: '亥', tie: null })
+    expect(await tie('1990-01-20')).toEqual({ animal: '丑', tie: null })
+  }, 30_000)
+})

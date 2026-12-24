@@ -5,6 +5,14 @@ import { HEAVY_BODIES, type HeavyBody } from './heavy'
 import { addDays, overlap, overlapDays, spanDays, workDays } from './dates'
 import { GROUP_OF, houseSpans, type RoleId, type SajuMonth } from './months'
 
+/** Which letters hold two pillars together. Two upper letters can pair while the animals do not get along. */
+export interface PillarTie {
+  /** The upper letters are one of the five old pairs. */
+  upper: boolean
+  /** The animals are one of the six old pairs, or two of the same three. Null: neither. */
+  animals: 'pair' | 'friends' | null
+}
+
 export interface AskStretch extends Span {
   role: RoleId
   /** Letters of the saju month, for the technical reason. */
@@ -12,6 +20,8 @@ export interface AskStretch extends Span {
   strength: 'strong' | 'maybe'
   score: number
   reasons: Array<'role' | 'topic' | 'join' | 'helper'>
+  /** What the reason 'join' rests on, null without it. */
+  tie: PillarTie | null
   topic: RoleId
   /** The planet that crosses a work area in these days. Null when saju alone points here. */
   sky: AskSky | null
@@ -34,6 +44,8 @@ export interface WorkFacts {
   shape: {
     verdict: 'move' | 'look' | 'stay'
     signs: MoveSign[]
+    /** What the sign 'yearJoinsWork' rests on, null without it. */
+    tie: PillarTie | null
     /** The birthday on which the year of life about work starts. */
     careerFrom: string | null
     /** The birthday on which it ends, when it is running already on January 1. */
@@ -50,7 +62,16 @@ const CAREER_DAYS = 31
 /** Every role may come: the month path leaves out those in a meeting month. */
 const ASK_TAKE = 10
 
-const JOINS = new Set(['천간합', '지지육합', '반합', '지지삼합'])
+/** The tie in the names of the engine, or null when the two pillars have none. */
+export function tieOf(kinds: readonly string[]): PillarTie | null {
+  const upper = kinds.includes('천간합')
+  const animals = kinds.includes('지지육합')
+    ? 'pair'
+    : kinds.includes('반합') || kinds.includes('지지삼합')
+      ? 'friends'
+      : null
+  return upper || animals ? { upper, animals } : null
+}
 
 function exactDates(c: ReportContext, t: { events: Array<{ kind: string; date: string }> }) {
   return t.events
@@ -151,7 +172,8 @@ function askStretches(
       score += 0.8
       reasons.push('topic')
     }
-    if (m.links.some((l) => l.area === 'month' && l.how === 'join')) {
+    const tie = tieOf(m.links.find((l) => l.area === 'month' && l.how === 'join')?.kinds ?? [])
+    if (tie) {
       score += 2
       reasons.push('join')
     }
@@ -160,7 +182,7 @@ function askStretches(
       reasons.push('helper')
     }
     if (!score) continue
-    const base = { role: m.role, topic: m.topic, pillar: m.stem + m.branch, reasons }
+    const base = { role: m.role, topic: m.topic, pillar: m.stem + m.branch, reasons, tie }
     const hits = sky
       .map((k) => ({ o: overlap(m, k), weight: k.weight, id: k.id }))
       .filter((x): x is { o: Span; weight: number; id: AskSky } => !!x.o && spanDays(x.o) >= 3)
@@ -209,7 +231,8 @@ function askStretches(
 function moveOrStay(c: ReportContext): WorkFacts['shape'] {
   const work = c.facts.year.relations.filter((r) => r.natalPillar === 'month')
   const signs: MoveSign[] = []
-  if (work.some((r) => JOINS.has(r.kind))) signs.push('yearJoinsWork')
+  const tie = tieOf(work.map((r) => r.kind))
+  if (tie) signs.push('yearJoinsWork')
   if (work.some((r) => r.kind === '지지충')) signs.push('yearClashesWork')
   const career = (c.astro.profection ?? []).find(
     (p) => p.house === 10 && overlapDays(p, c.span) >= CAREER_DAYS
@@ -225,6 +248,7 @@ function moveOrStay(c: ReportContext): WorkFacts['shape'] {
   const runs = !!career && career.from <= c.span.from && career.to < c.span.to
   return {
     signs,
+    tie,
     verdict: signs.length >= 2 ? 'move' : signs.length === 1 ? 'look' : 'stay',
     careerFrom: career && !runs ? career.from : null,
     careerUntil: career && runs ? addDays(career.to, 1) : null,
