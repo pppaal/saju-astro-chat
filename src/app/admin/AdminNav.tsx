@@ -24,6 +24,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     label: '지표',
     items: [
+      { href: '/admin/team', label: 'AI 팀' },
       { href: '/admin/visitors', label: '방문자' },
       { href: '/admin/dashboard', label: '상세 지표' },
       { href: '/admin/revenue', label: '매출·크레딧' },
