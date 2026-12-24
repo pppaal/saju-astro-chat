@@ -5,19 +5,22 @@ import PolicyDocument, {
   type PolicySection,
 } from '../_components/PolicyDocument'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
+import { CREDIT_PACKS } from '@/lib/config/pricing'
 import { PURCHASED_CREDIT_VALIDITY_MONTHS } from '@/lib/config/creditValidity'
 
 const PSP_NAME = 'Stripe'
+// 보기에 나오는 팩은 실제로 파는 팩이다 — 크레딧 수는 가격표(pricing.ts)에서 온다.
+const PLUS_CREDITS = CREDIT_PACKS.plus.credits
 const EFFECTIVE_DATE = '2026-05-27'
 
 const QUICK_SUMMARY: PolicyQuickSummary = {
   en: [
-    'A credit pack with zero credits used is refundable within 7 days of purchase, and you get back the full amount you were charged.',
+    'A credit pack with zero credits used is refundable within 7 days of purchase, and you get back the full amount you were charged. A referral bonus that came with it has to be unused too.',
     'Once any credit has been used, the credit pack is non-refundable.',
     'If a reading fails due to a system issue on our side, the deducted credit is automatically restored to your balance.',
   ],
   ko: [
-    '크레딧을 하나도 사용하지 않은 팩은 구매 후 7일 이내 환불 가능하며, 결제하신 금액 전액을 돌려드립니다.',
+    '크레딧을 하나도 사용하지 않은 팩은 구매 후 7일 이내 환불 가능하며, 결제하신 금액 전액을 돌려드립니다. 팩과 함께 받은 추천 보너스도 쓰지 않은 상태여야 합니다.',
     '크레딧을 하나라도 사용한 팩은 환불되지 않습니다.',
     '당사 시스템 장애로 리딩 제공이 실패한 경우, 차감된 크레딧을 자동으로 복구해 드립니다.',
   ],
@@ -49,7 +52,7 @@ A) UNUSED Credits (within 7 days of purchase):
 B) PARTIALLY USED Credits:
 - Partially used credit packs are non-refundable.
 - Once even a single credit has been consumed, the entire pack becomes non-refundable.
-- Example: if you purchase a 50-credit Plus Pack and use 1 credit, the remaining 49 credits are not refundable.
+- Example: if you purchase a ${PLUS_CREDITS}-credit Plus Pack and use 1 credit, the remaining ${PLUS_CREDITS - 1} credits are not refundable.
 
 C) Credit Validity and Expiration:
 - Purchased credits are valid for ${PURCHASED_CREDIT_VALIDITY_MONTHS} months from the purchase date.
@@ -79,7 +82,7 @@ A) 미사용 크레딧 (구매 후 7일 이내):
 B) 일부 사용한 크레딧:
 - 크레딧을 하나라도 사용한 팩은 환불되지 않습니다.
 - 단 1개라도 사용하면 해당 팩 전체가 환불 대상에서 제외됩니다.
-- 예시: 50크레딧 플러스팩을 구매한 후 1개를 사용했다면, 남은 49개에 대해서도 환불받을 수 없습니다.
+- 예시: ${PLUS_CREDITS}크레딧 플러스팩을 구매한 후 1개를 사용했다면, 남은 ${PLUS_CREDITS - 1}개에 대해서도 환불받을 수 없습니다.
 
 C) 크레딧 유효기간 및 만료:
 - 구매한 크레딧은 구매일로부터 ${PURCHASED_CREDIT_VALIDITY_MONTHS}개월간 유효합니다.

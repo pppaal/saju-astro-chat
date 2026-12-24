@@ -214,8 +214,8 @@ const faqs: FaqItem[] = [
     icon: '🔄',
     q: 'Can I get a refund?',
     qKo: '환불받을 수 있나요?',
-    a: 'Credit packs are fully refundable within 7 days only if 0 credits have been used. Once any credit is consumed, the pack is non-refundable. AI readings are non-refundable once generated. See our Refund Policy for details.',
-    aKo: '크레딧 팩은 0크레딧 사용 상태로 구매 후 7일 이내에만 전액 환불 가능합니다. 1크레딧이라도 사용하면 환불 불가입니다. AI 리딩은 생성 후 환불 불가입니다. 자세한 내용은 환불 정책을 참조하세요.',
+    a: 'Credit packs are fully refundable within 7 days only if 0 credits have been used. If a referral bonus came with the pack, that has to be unused too. Once any credit is consumed, the pack is non-refundable. AI readings are non-refundable once generated. See our Refund Policy for details.',
+    aKo: '크레딧 팩은 0크레딧 사용 상태로 구매 후 7일 이내에만 전액 환불 가능합니다. 팩과 함께 받은 추천 보너스도 쓰지 않은 상태여야 합니다. 1크레딧이라도 사용하면 환불 불가입니다. AI 리딩은 생성 후 환불 불가입니다. 자세한 내용은 환불 정책을 참조하세요.',
   },
   {
     category: 'payment',

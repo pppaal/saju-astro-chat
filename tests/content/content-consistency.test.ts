@@ -130,6 +130,27 @@ describe('content consistency guardrails', () => {
     }
   })
 
+  // 팩과 함께 받은 추천 보너스를 쓰면 팩도 쓴 것으로 본다. 환불을 약속하는 문장은 그 조건도 말한다.
+  it('every promise of a full refund names the referral bonus', () => {
+    const said = { en: /referral bonus[^.]*unused too/, ko: /추천 보너스도 쓰지 않은/ }
+    for (const lang of ['en', 'ko'] as const) {
+      const { pricing } = JSON.parse(readUtf8(`src/i18n/locales/${lang}/misc.json`)) as {
+        pricing: { guaranteeDesc: string; faqs: { a5: string } }
+      }
+      expect(pricing.guaranteeDesc).toMatch(said[lang])
+      expect(pricing.faqs.a5).toMatch(said[lang])
+      expect(readUtf8('src/app/faq/page.tsx')).toMatch(said[lang])
+      expect(readUtf8('src/app/policy/refund/page.tsx')).toMatch(said[lang])
+    }
+  })
+
+  it('the example in the refund policy uses the real size of the Plus pack', () => {
+    const policy = readUtf8('src/app/policy/refund/page.tsx')
+    expect(policy).toContain('${PLUS_CREDITS}-credit Plus Pack')
+    expect(policy).toContain('${PLUS_CREDITS}크레딧 플러스팩')
+    expect(policy).not.toMatch(/50-credit|50크레딧/)
+  })
+
   it('avoids unlimited-reading claim on FAQ page', () => {
     const faqPage = readUtf8('src/app/faq/page.tsx').toLowerCase()
     expect(faqPage).not.toContain('unlimited readings')
