@@ -37,7 +37,6 @@ import {
   sibseongFor,
   BRANCH_EL,
   EL_CONTROLS,
-  SIBSIN_GLOSS,
   CHEONULGWIIN,
   sibsinOf,
   gongmangOf,
@@ -55,17 +54,42 @@ export * from './sajuSynastryFacts'
 // ── EN render maps — 한국어 라벨이 영어 응답에 새지 않게 (lang==='en' 일 때만 사용) ──
 // 기둥 이름은 단어로 — 운명 상담 컨텍스트(R1)와 같은 year/month/day/hour(한 글자 Y/M/D/H 는 안 쓴다).
 const PILLAR_LABELS_EN = ['year', 'month', 'day', 'hour'] as const
-const SIBSIN_GLOSS_EN: Record<string, string> = {
-  비견: 'peer, ally',
-  겁재: 'rivalry, cooperation',
-  식신: 'expression, ease',
-  상관: 'talent, free-spirited',
-  편재: 'drive, desire',
-  정재: 'stability, diligence',
-  편관: 'pressure, challenge',
-  정관: 'responsibility, norms',
-  편인: 'protection, learning',
-  정인: 'support, stability',
+/** 십성 cross 의 말 — 보는 사람(me)이 상대(you)를 어떻게 대하거나 느끼기 쉬운가. 방향을 이름으로 적는다. */
+type CrossRole = {
+  ko: (me: string, you: string) => string
+  en: (me: string, you: string) => string
+}
+const PEER: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${josa(you, '을/를')} 대등한 상대로 대하기 쉬움`,
+  en: (me, you) => `${me} tends to treat ${you} as an equal`,
+}
+const GIVES: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${josa(you, '을/를')} 챙기고 거들기 쉬움`,
+  en: (me, you) => `${me} tends to look after ${you}`,
+}
+const LEADS: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${josa(you, '을/를')} 이끌고 정해 주려 하기 쉬움`,
+  en: (me, you) => `${me} tends to take the lead with ${you}`,
+}
+const PRESSED: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${you}의 기대를 부담으로 느끼기 쉬움`,
+  en: (me, you) => `${me} tends to feel under pressure from ${you}`,
+}
+const HELPED: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${you}에게 도움과 보살핌을 받기 쉬움`,
+  en: (me, you) => `${me} tends to be looked after by ${you}`,
+}
+const CROSS_ROLE: Record<string, CrossRole> = {
+  비견: PEER,
+  겁재: PEER,
+  식신: GIVES,
+  상관: GIVES,
+  편재: LEADS,
+  정재: LEADS,
+  편관: PRESSED,
+  정관: PRESSED,
+  편인: HELPED,
+  정인: HELPED,
 }
 // 신살 cross 블록의 EN 이름 — 정본 SHINSAL_NAME_EN(상담 프롬프트 · Life · 상담사와 같은 이름).
 // 음역('Hongyeom' · 'Baekho' · 'Cheoneul-nobleman')을 쓰지 않는다(G14 후속).
@@ -123,7 +147,6 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   // stripAux 를 통과하게 한다(KO 는 원래 괄호가 아니라 영향 없음).
   const se = (stem: string, el: string) => (en ? `${stem}=${elD(el)}` : `${stem}${el}`)
   const sibD = (s: string) => (en ? (SIBSIN_EN[s] ?? s) : s)
-  const glossD = (s: string) => (en ? (SIBSIN_GLOSS_EN[s] ?? '') : (SIBSIN_GLOSS[s] ?? ''))
   const twD = (lbl: string) => (en ? (TWELVE_SINSAL_EN[lbl] ?? lbl) : lbl)
 
   // 라벨에 실명을 고정한다. "A", "B"만 주면 모델이 어느 쪽이 누구인지,
@@ -175,15 +198,18 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   }
 
   // 1-2. 십성 cross — 상대 일간이 내 사주에서 무슨 십성인가. 오행 상생/극만으론
-  // 정관 vs 편관 같은 관계의 질감이 안 잡힌다 → 양방향 십성으로 보강.
+  // 정관 vs 편관 같은 관계의 질감이 안 잡힌다 → 양방향 십성으로 보강. 누가 누구에게 그러는지까지
+  // 말로 적는다 — 십성 이름만 주면 답에서 방향이 뒤집혔다(괄호는 stripAux 가 지우므로 쓰지 않는다).
   {
     const aSeesB = sibsinOf(aDay.stem, bDay.stem) // A 일간 입장에서 B 일간은
     const bSeesA = sibsinOf(bDay.stem, aDay.stem) // B 일간 입장에서 A 일간은
     if (aSeesB && bSeesA) {
+      const a = nmA || 'A'
+      const b = nmB || 'B'
       critical.push(
         L(
-          `십성 cross — ${labelA} 입장에서 ${josa(labelB, '은/는')} ${aSeesB}(${SIBSIN_GLOSS[aSeesB] ?? ''}), ${labelB} 입장에서 ${josa(labelA, '은/는')} ${bSeesA}(${SIBSIN_GLOSS[bSeesA] ?? ''})`,
-          `ten-gods cross — from ${labelA}'s view ${labelB} is ${sibD(aSeesB)}(${glossD(aSeesB)}), from ${labelB}'s view ${labelA} is ${sibD(bSeesA)}(${glossD(bSeesA)})`
+          `십성 cross — ${labelA} 입장에서 ${josa(labelB, '은/는')} ${aSeesB}: ${CROSS_ROLE[aSeesB]?.ko(a, b)} · ${labelB} 입장에서 ${josa(labelA, '은/는')} ${bSeesA}: ${CROSS_ROLE[bSeesA]?.ko(b, a)}`,
+          `ten-gods cross — from ${labelA}'s view ${labelB} is ${sibD(aSeesB)}: ${CROSS_ROLE[aSeesB]?.en(a, b)} · from ${labelB}'s view ${labelA} is ${sibD(bSeesA)}: ${CROSS_ROLE[bSeesA]?.en(b, a)}`
         )
       )
     }

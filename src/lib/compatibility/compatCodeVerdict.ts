@@ -123,8 +123,8 @@ export const TONE_WORDS: Record<NonNullable<CompatCodeVerdict['tone']>, Words> =
     en: 'saju and astrology point the same way, easy with each other',
   },
   mixed: {
-    ko: '한쪽은 잘 맞고 한쪽은 부딪힘, 편한 일과 조심할 일이 따로 있음',
-    en: 'one system shows ease and the other friction, so some things are easy and some take care',
+    ko: '사주와 점성 중 한쪽은 잘 맞고 한쪽은 부딪힘',
+    en: 'one system shows ease and the other friction',
   },
   tension: {
     ko: '사주와 점성이 모두 부딪히는 점을 보임, 안 맞는다는 뜻이 아니라 맞춰 가야 하는 사이',
@@ -147,7 +147,10 @@ const ASPECT_NAME: Record<string, Words> = {
 }
 const STRENGTH_KO: Record<string, string> = { 강하게: '강함', 또렷이: '보통', 은은히: '약함' }
 
-/** 행성이 두 사람 사이에서 뜻하는 것. plain = 연인이 아닌 두 사람에게 쓰는 말. */
+/**
+ * 행성이 두 사람 사이에서 뜻하는 것 — 사람이 하는 일로 적는다(답이 이 말을 그대로 옮기므로 '추진력'
+ * 같은 힘의 이름은 쓰지 않는다). plain = 연인이 아닌 두 사람에게 쓰는 말.
+ */
 export const PLANET_WORDS: Record<string, Words & { plain?: Words }> = {
   Sun: { ko: '성격', en: 'character' },
   Moon: { ko: '감정', en: 'feelings' },
@@ -158,16 +161,19 @@ export const PLANET_WORDS: Record<string, Words & { plain?: Words }> = {
     plain: { ko: '다정함과 취향', en: 'warmth and taste' },
   },
   Mars: {
-    ko: '욕망과 추진력',
-    en: 'desire and drive',
-    plain: { ko: '추진력', en: 'drive' },
+    ko: '욕망, 먼저 하자고 나서는 방식',
+    en: 'desire and way of pushing for things',
+    plain: { ko: '먼저 하자고 나서는 방식', en: 'way of pushing for things' },
   },
   Ascendant: { ko: '첫인상과 태도', en: 'first impression' },
   Jupiter: { ko: '너그러움', en: 'generosity' },
-  Saturn: { ko: '책임감', en: 'sense of duty' },
-  Uranus: { ko: '갑작스러운 변화', en: 'need for change' },
+  Saturn: { ko: '약속과 규칙을 대하는 방식', en: 'way of handling promises and rules' },
+  Uranus: {
+    ko: '갑자기 바꾸거나 혼자 있으려는 면',
+    en: 'habit of changing plans or needing space',
+  },
   Neptune: { ko: '이상과 기대', en: 'ideals' },
-  Pluto: { ko: '강렬함', en: 'intensity' },
+  Pluto: { ko: '끝까지 알려 하고 놓지 않는 면', en: 'habit of digging in and not letting go' },
   Node: { ko: '배워야 할 것', en: 'life lessons' },
   'True Node': { ko: '배워야 할 것', en: 'life lessons' },
 }
@@ -431,8 +437,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         theme: 'pull',
         system: 'saju',
         text: L(
-          `두 사주가 함께 ${el(c.element)}의 ${josa(c.type, '을/를')} 완성해요(${c.branches.join('')}) — 둘이 함께일 때 잘 뭉치는 편이에요`,
-          `Together your charts complete a ${el(c.element)} ${c.type === '삼합' ? 'trine' : 'directional'} set (${c.branches.join('')}): neither has all three alone, and together you tend to stick close`
+          `두 사주가 함께 ${el(c.element)}의 ${josa(c.type, '을/를')} 완성해요(${c.branches.join('')}) — 예부터 무엇이든 같이 하려는 사이로 봐요`,
+          `Together your charts complete a ${el(c.element)} ${c.type === '삼합' ? 'trine' : 'directional'} set (${c.branches.join('')}): neither has all three alone, and it is read as two people who do things together`
         ),
       })
     }
@@ -608,8 +614,8 @@ export function buildCompatCodeVerdict(input: CompatCodeVerdictInput): CompatCod
         theme,
         system: 'astro',
         text: L(
-          `${A}의 ${josa(a.a, '과/와')} ${B}의 ${a.b}(${name}, ${STRENGTH_KO[a.strength] ?? a.strength}): ${A}의 ${josa(mA, '과/와')} ${B}의 ${josa(mB, '이/가')} ${fits ? '잘 맞는 편이에요' : '부딪히기 쉬워요'}${pull ? '. 끌림을 보는 대표 짝이에요' : ''}`,
-          `${A}'s ${a.a} and ${B}'s ${a.b} (${name}, ${a.strength}): ${A}'s ${mA} and ${B}'s ${mB} ${fits ? 'tend to go well together' : 'can clash'}${pull ? '. This is the classic pair for attraction' : ''}`
+          `${A}의 ${josa(a.a, '과/와')} ${B}의 ${a.b}(${name}, ${STRENGTH_KO[a.strength] ?? a.strength}): ${A}의 ${mA} × ${B}의 ${mB} = ${fits ? '잘 맞음' : '부딪힘'}${pull ? ', 끌림을 보는 대표 짝' : ''}`,
+          `${A}'s ${a.a} and ${B}'s ${a.b} (${name}, ${a.strength}): ${A}'s ${mA} × ${B}'s ${mB} = ${fits ? 'fits' : 'clashes'}${pull ? ', the classic pair for attraction' : ''}`
         ),
       })
     }

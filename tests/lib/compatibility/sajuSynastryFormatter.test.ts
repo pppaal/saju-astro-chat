@@ -470,3 +470,53 @@ describe('formatSajuSynastry — 오행 카운트·공망 쌍이 stripAux 를 �
     expect(stripAux('element totals Wood 0 (A: Wood 0 / B: Wood 0)')).toBe('element totals Wood 0')
   })
 })
+
+// 십성 이름만 주면 답이 방향을 뒤집었다(재성인 쪽을 '그 사람이 쥐려는 상'이라 부름) — 줄이 누가 누구에게인지 말한다.
+describe('formatSajuSynastry — the ten-gods cross line says who does what to whom', () => {
+  const line = (a: [string, string], b: [string, string], lang: 'en' | 'ko') =>
+    formatSajuSynastry({
+      pillarsA: pillars(['辛', '未'], ['丙', '申'], a, ['丙', '申']),
+      pillarsB: pillars(['壬', '申'], ['癸', '丑'], b, ['己', '卯']),
+      nameA: 'Nora',
+      nameB: 'Sam',
+      lang,
+    })
+      .split('\n')
+      .find((l) => /^(?:ten-gods cross|십성 (?:cross|교차))/.test(l))
+
+  it.each([
+    // 丙(불)이 庚(금)을 극한다 — 이끄는 쪽은 Nora, 부담을 느끼는 쪽은 Sam.
+    [
+      ['丙', '辰'],
+      ['庚', '戌'],
+      'Indirect Wealth: Nora tends to take the lead with Sam',
+      'Seven Killings: Sam tends to feel under pressure from Nora',
+    ],
+    // 甲(나무)이 丙(불)을 생한다 — 챙기는 쪽은 Nora.
+    [
+      ['甲', '辰'],
+      ['丙', '戌'],
+      'Eating God: Nora tends to look after Sam',
+      'Indirect Resource: Sam tends to be looked after by Nora',
+    ],
+    [
+      ['庚', '辰'],
+      ['辛', '丑'],
+      'Rob Wealth: Nora tends to treat Sam as an equal',
+      'Rob Wealth: Sam tends to treat Nora as an equal',
+    ],
+  ] as Array<[[string, string], [string, string], string, string]>)(
+    '%j / %j',
+    (a, b, fromA, fromB) => {
+      expect(line(a, b, 'en')).toContain(`from A·Nora's view B·Sam is ${fromA}`)
+      expect(line(a, b, 'en')).toContain(`from B·Sam's view A·Nora is ${fromB}`)
+    }
+  )
+
+  it('KO says the same direction, with the particles the names need', () => {
+    const ko = line(['丙', '辰'], ['庚', '戌'], 'ko')
+    expect(ko).toContain('편재: Nora')
+    expect(ko).toContain('이끌고 정해 주려 하기 쉬움')
+    expect(ko).toMatch(/편관: Sam\S* Nora의 기대를 부담으로 느끼기 쉬움/)
+  })
+})

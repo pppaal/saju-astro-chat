@@ -540,7 +540,7 @@ describe('couple rows: one half of facts per person', () => {
     })
     expect(
       coupleGlance(
-        'at a glance · the burdening element comes: A 2026~2027 · B none (this chart has no burdening element)'
+        'at a glance · with the burdening element: A 2026~2027 · B none (this chart has no burdening element)'
       )
     ).toMatchObject({ A: ['2026~2027'], B: [] })
     expect(coupleRow('2027-03-05 癸卯 B- · seat A harm, B clash · tie shaken')).toBeNull()
@@ -691,8 +691,8 @@ describe('facts-only daily blocks — now and next, AT A GLANCE, LOVE YEARS', ()
     'work (month pillar): 2027-01-05~2027-02-03 丑巳 half-trine',
     '',
     '## LOVE YEARS (for when to marry or meet someone: 2027~2038 ranked by code)',
-    'rank 1: 2032 壬子 age 42, partner star, Jupiter in the 7th house',
-    'rank 2 (tie): 2034 甲寅 age 44, seat union · 2035 乙卯 age 45, partner star',
+    'rank 1: 2032 壬子 turns 42, partner star, Jupiter in the 7th house',
+    'rank 2 (tie): 2034 甲寅 turns 44, seat union · 2035 乙卯 turns 45, partner star',
     '</daily_context>',
   ].join('\n')
 
@@ -735,7 +735,7 @@ describe('facts-only daily blocks — now and next, AT A GLANCE, LOVE YEARS', ()
       '일(월주): 2027년 전체 丁癸 충 · 2026-12-07~2027-01-04 (지금) 子卯 형 · 행성 토성 지금~2027-03-07 ([사각] 금성)',
       '',
       '## 연애의 해 (결혼·만남 시기용)',
-      '1위 (동점): 2032 만 42세, 목성 7하우스 · 2034 甲寅 만 44세, 배우자 십성',
+      '1위 (동점): 2032 만 42세가 되는 해, 목성 7하우스 · 2034 甲寅 만 44세가 되는 해, 배우자 십성',
     ].join('\n')
     expect(areaIndex(ko)!.areas.get('일(월주)')).toEqual({
       items: [

@@ -24,10 +24,12 @@ import type { CompatTimingResult } from './compatTiming'
 //        그달의 느린 행성). 키에 연애 신호를 싣는 사이인지가 들어간다.
 // v4→v5: 커플 달마다의 달 줄이 첫날~끝날을 적는다.
 // v5→v6: 이름표만 보통 말로('들어오는 오행', '행성'/'planets'); 값은 같다.
-export const COMPAT_TIMING_FORMAT_VERSION = 'v6'
+// v6→v7: '들어오는 오행' → '그 시기의 오행', 공망·일지의 뜻, 용신·기신 색인 이름; 값은 같다.
+export const COMPAT_TIMING_FORMAT_VERSION = 'v7'
 // v1→v2: 해마다의 목성·토성 하우스를 지나는 순서대로 적는다.
 // v2→v3: 이름표만 보통 말로('들어오는 오행', '용신 오행이 들어옴'); 값은 같다.
-export const COMPAT_YEARS_FORMAT_VERSION = 'v3'
+// v3→v4: v7 과 같은 이름표; 나이는 '그해 생일에 되는 나이'; 값은 같다.
+export const COMPAT_YEARS_FORMAT_VERSION = 'v4'
 const NEGATIVE_TTL_SEC = 60
 
 export interface CompatTimingKeyPerson {

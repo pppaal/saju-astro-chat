@@ -171,16 +171,16 @@ describe('formatLoveYears — facts, not scores', () => {
       '## LOVE YEARS (for when to marry or meet someone: 2027~2038 ranked by code on love signs, partner star and seat union, then Jupiter or Saturn in the 7th house, then peach blossom and Jupiter in the 5th; a seat clash is shown, not counted; years on one line tie)'
     )
     expect(en.slice(1)).toEqual([
-      'rank 1: 2029 甲子 age 39, partner star, Saturn in the 7th house',
-      'rank 2 (tie): 2031 甲子 age 41, seat union, peach blossom, seat clash · 2034 甲子 age 44, partner star, Jupiter in the 5th house',
+      'rank 1: 2029 甲子 turns 39, partner star, Saturn in the 7th house',
+      'rank 2 (tie): 2031 甲子 turns 41, seat union, peach blossom, seat clash · 2034 甲子 turns 44, partner star, Jupiter in the 5th house',
     ])
     const ko = text(years, 'ko').split('\n')
     expect(ko[0]).toMatch(
       /^## 연애의 해 \(결혼·만남 시기용: 2027~2038년을 연애 신호로 코드가 매긴 순위\./
     )
     expect(ko.slice(1)).toEqual([
-      '1위: 2029 甲子 만 39세, 배우자 십성, 토성 7하우스',
-      '2위 (동점): 2031 甲子 만 41세, 일지 합, 도화, 일지 충 · 2034 甲子 만 44세, 배우자 십성, 목성 5하우스',
+      '1위: 2029 甲子 만 39세가 되는 해, 배우자 십성, 토성 7하우스',
+      '2위 (동점): 2031 甲子 만 41세가 되는 해, 일지 합, 도화, 일지 충 · 2034 甲子 만 44세가 되는 해, 배우자 십성, 목성 5하우스',
     ])
     expect(en.slice(1).join('\n')).not.toMatch(/score|point|\b[56]\b(?!th)/)
   })

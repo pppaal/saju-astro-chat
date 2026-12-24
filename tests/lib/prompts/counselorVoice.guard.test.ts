@@ -117,7 +117,7 @@ describe('the words we send do not teach the voice we do not want', () => {
       '별자리',
       '성별은',
       '현재 대운',
-      '들어오는 오행',
+      '그 시기의 오행',
     ])
       expect(poeticHit(s, 'ko')).toBeNull()
     for (const s of [

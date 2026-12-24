@@ -191,7 +191,7 @@ export function formatLoveYears(
   const lines = ranks.map((group, i) => {
     const items = group.map(({ year: y, signs }) => {
       const gz = y.stem && y.branch ? ` ${y.stem}${y.branch}` : ''
-      const age = ko ? `만 ${y.age}세` : `age ${y.age}`
+      const age = ko ? `만 ${y.age}세가 되는 해` : `turns ${y.age}`
       return `${y.year}${gz} ${age}, ${signs.map((s) => LOVE_YEAR_SIGN_WORD[s][locale]).join(', ')}`
     })
     const tie = group.length > 1

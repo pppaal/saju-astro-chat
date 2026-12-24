@@ -4,7 +4,8 @@
  * 오너가 고른 말투: 차트를 잘 아는 친구가 마주 앉아 바로 말해 주듯. 사람이나 실제로 있는 것이 주어이고,
  * 행성 · 글자 · 오행 · 시기는 까닭을 댈 때만 나온다. 예전 프롬프트는 "조금은 시처럼" 말하라고 하면서 낱말
  * 몇 개를 금지했는데, 금지한 낱말이 그대로 나오거나 같은 뜻의 다른 비유로 바뀌었다. 그래서 낱말 목록 대신
- * 뜻으로 거르는 한 줄과 나쁨 · 좋음 한두 쌍으로 가르친다.
+ * 뜻으로 거르는 한 줄과 나쁨 · 좋음 한두 쌍으로 가르친다. 나쁨은 실제 답에 나온 모양을 쓴다 — 모델이 더는
+ * 쓰지 않는 말을 막으면, 지금 쓰는 말("필요한 기운이 들어와요", "직장 쪽이 흔들려요")은 그대로 남는다.
  *
  * 예시는 모드에 맞는 것만 싣는다(사주만에 행성 X, 점성만에 십성 X). 답에 베낄 수 있는 사실이 들지 않게
  * 이름과 때는 [ ] 자리로 비워 둔다.
@@ -40,8 +41,8 @@ const FIRST: Record<VoiceWho, Bilingual> = {
 }
 const friend = (who: VoiceWho) =>
   bi(
-    `차트를 잘 아는 친구가 마주 앉아 말해 주듯 해요체로 써요. 주어는 사람이나 실제로 있는 것이고(${SUBJECTS[who].ko}), 차트 이름은 까닭을 댈 때만 나와요. ${FIRST[who].ko} 무슨 일이 생길 수 있고 무엇을 하면 좋은지, 장면으로 말해요(${SCENES[who].ko}). 성격은 '-한 편'이라고 해요.`,
-    `Talk like a smart friend who knows charts. Sentences are about a person or a real thing (${SUBJECTS[who].en}); a chart name only gives the reason. ${FIRST[who].en} may happen, when, and what to do, in scenes they can see (${SCENES[who].en}). Traits are tendencies ("tends to").`
+    `차트를 잘 아는 친구가 마주 앉아 말해 주듯 해요체로 써요. 주어는 사람이나 실제로 있는 것이고(${SUBJECTS[who].ko}), 때와 차트 이름은 언제인지와 까닭만 알려 줄 뿐 주어가 되지 않아요. ${FIRST[who].ko} 무슨 일이 생길 수 있고 무엇을 하면 좋은지, 장면으로 말해요(${SCENES[who].ko}). 성격은 '-한 편'이라고 해요.`,
+    `Talk like a smart friend who knows charts. Sentences are about a person or a real thing (${SUBJECTS[who].en}); dates and chart names only say when and why, never the subject. ${FIRST[who].en} may happen, when, and what to do, in scenes they can see (${SCENES[who].en}). Traits are tendencies ("tends to").`
   )
 
 /** 이름으로 불러도 되는 차트 이름의 예 — 모드에 있는 것만. */
@@ -52,8 +53,8 @@ const NAMES: Record<VoiceMode, Bilingual> = {
 }
 const reasons = (mode: VoiceMode) =>
   bi(
-    `차트 이름(${NAMES[mode].ko})이 든 문장은 다섯까지, 저마다 다른 이름이고, 생활의 뜻으로 한 번 풀어요. 때는 타고난 차트를 그 시기와 견줘 고른 것이라고 한 번만 밝혀요.`,
-    `At most five sentences carry a chart name (${NAMES[mode].en}), each a different one, explained once in daily words. Say once that the timing comes from comparing the chart with each period.`
+    `차트 이름(${NAMES[mode].ko})이 든 문장은 네다섯(짧은 답은 두셋), 저마다 다른 이름이고, 생활의 뜻으로 한 번 풀어요. 달이나 해를 여럿 권하는 긴 답에서만, 그때를 차트와 맞춰 보고 골랐다고 자기 말로 한 번 말해요.`,
+    `Four or five sentences carry a chart name (${NAMES[mode].en}), two or three in a short answer, each a different one, explained once in daily words. Only in a long answer that recommends several months or years, say once, in your own words, that you checked them against the chart.`
   )
 
 /** 나쁨 · 좋음 한 쌍 — 좋음의 [ ]는 자료에서 채우는 자리다. */
@@ -76,14 +77,20 @@ const YOU_HEART: Pair = {
   ),
 }
 const COUPLE_LETTERS: Pair = {
-  bad: bi(`두 사람의 결이 부드럽게 이어져요.`, `Your energies flow together.`),
+  bad: bi(
+    `서로에게 필요한 기운이 많은 사이예요.`,
+    `Your partnership sides are linked, and your energies flow.`
+  ),
   good: bi(
-    `서운한 일이 있으면 두 사람은 [실제로 하는 행동]하는 편이에요. 태어난 날의 글자끼리 [관계 이름]이라서요.`,
-    `When one of you is hurt, you two tend to [what they actually do]; your birth-day letters make a [relation].`
+    `서운한 일이 있으면 두 사람은 [실제로 하는 행동]하는 편이에요. 사주는 태어난 날의 글자로 둘 사이를 보는데, 이 둘이 [관계 이름], [쉬운 말 뜻]이라서요.`,
+    `When one of you is hurt, you two tend to [what they actually do]; saju reads life at home together from the days you were born, and yours [fit or clash].`
   ),
 }
 const COUPLE_PLANETS: Pair = {
-  bad: bi(`두 별이 서로를 데워 줘요.`, `Your stars warm each other.`),
+  bad: bi(
+    `두 사람의 화성이 부딪히는 흐름이에요.`,
+    `Your Mars signs clash, with real pull and real spark.`
+  ),
   good: bi(
     `먼저 연락하는 쪽은 [이름]일 수 있어요. 다가가는 방식을 보는 [행성]이 [별자리]라서요.`,
     `[Name] is likely to text first; [planet], how a person makes a move, is in [sign].`
@@ -95,11 +102,11 @@ const PAIRS: Record<VoiceWho, Record<VoiceMode, readonly Pair[]>> = {
     both: [
       {
         bad: bi(
-          `별이 문을 열어 책임의 결이 짙은 해예요.`,
-          `The stars open a door in a year steeped in duty.`
+          `가장 필요한 물 기운이 들어오고 직장 쪽도 흔들려요.`,
+          `The month is warm for love and asks more of you at work.`
         ),
         good: bi(
-          `[시기]에는 회사에서 맡는 일이 늘 수 있어요. 그때 들어오는 글자 [이름]도, 직업 칸을 지나는 [행성]도 책임을 뜻해서요.`,
+          `[시기]에는 회사에서 맡는 일이 늘 수 있어요. 그때 글자가 직함과 책임을 뜻하는 [이름]이고, 책임을 보는 [행성]도 직업 칸에 있어서요.`,
           `In [period] you may get more to run at work; its letter, [name], and [planet] in your house of career both stand for duty.`
         ),
       },
@@ -107,9 +114,12 @@ const PAIRS: Record<VoiceWho, Record<VoiceMode, readonly Pair[]>> = {
     ],
     saju: [
       {
-        bad: bi(`책임의 결이 짙은 해예요.`, `A year steeped in duty.`),
+        bad: bi(
+          `가장 필요한 물 기운이 들어오고 직장 쪽도 흔들려요.`,
+          `The month brings the element you need and asks more of you at work.`
+        ),
         good: bi(
-          `[시기]에는 회사에서 맡는 일이 늘 수 있어요. 직함과 책임을 뜻하는 글자, [이름]이 들어오는 때라서요.`,
+          `[시기]에는 회사에서 맡는 일이 늘 수 있어요. 그때 글자가 직함과 책임을 뜻하는 [이름]이라서요.`,
           `In [period] you may get more to run at work; its letter is [name], the one for title and duty.`
         ),
       },
@@ -117,9 +127,12 @@ const PAIRS: Record<VoiceWho, Record<VoiceMode, readonly Pair[]>> = {
     ],
     astro: [
       {
-        bad: bi(`별이 문을 열어 줘요.`, `The stars open a door.`),
+        bad: bi(
+          `명왕성이 첫인상 자리를 건드리는 흐름이에요.`,
+          `The month is warm for love and asks more of you at work.`
+        ),
         good: bi(
-          `[달]까지는 상사가 일을 꼼꼼히 볼 수 있어요. 책임을 보는 [행성]이 직업 칸을 지나서요.`,
+          `[달]까지는 상사가 일을 꼼꼼히 볼 수 있어요. 책임을 보는 [행성]이 직업 칸에 있어서요.`,
           `Until [month] your boss may check your work closely; [planet], the one for duty, is in your house of career.`
         ),
       },
@@ -140,11 +153,11 @@ const examples = (who: VoiceWho, mode: VoiceMode): Bilingual => {
   )
 }
 
-/** 오행은 이름만 옮겨도 그림이 된다 — 그 예는 오행이 있는 모드에만. */
+/** 되물을 문장의 예 — 실제 답에 가장 많이 샌 모양. 오행의 예는 오행이 있는 모드에만. */
 const filter = (mode: VoiceMode) =>
   bi(
-    `뜻으로 걸러요: 사람이나 때를 날씨, 빛, 물, 불, 식물, 온도, 문, 움직이는 힘에 빗댔거나${mode === 'astro' ? '' : `("불과 흙이 들어와요")`} "그래서 무슨 일이 생겨요?"라고 되물을 문장이면, 다른 비유 말고 실제로 생기는 일을 써요.`,
-    `Judge by meaning: if a line paints a person or a time as weather, light, water, fire, plants, heat, doors or a moving force${mode === 'astro' ? '' : ` ("fire and earth come in")`}, or leaves them asking "so what happens?", write the real event, not another image.`
+    `뜻으로 걸러요: 사람이나 때를 날씨, 온도, 빛, 물, 불, 문, 힘, 기분에 빗댔거나(${mode === 'astro' ? '' : `"필요한 기운이 들어와요", `}"직장 쪽이 흔들려요", "힘이 실려요") "그래서 무슨 일이 생겨요?"라고 되물을 문장이면, 다른 비유 말고 실제로 생기는 일을 써요.`,
+    `Judge by meaning: if a line paints a person or a time as weather, heat, light, water, fire, a door, a force or a mood (a "kinder" month, a day that "touches" home, a year that "carries a theme"), or leaves them asking "so what happens?", write the real event, not another image.`
   )
 
 const ALOUD: Record<VoiceWho, Bilingual> = {
@@ -153,8 +166,8 @@ const ALOUD: Record<VoiceWho, Bilingual> = {
     `"At work", "at home", never a seat or side of the chart. American spelling; "not X but Y" once at most.`
   ),
   couple: bi(
-    `'배우자 자리'는 '둘 사이에서'라고, 권할 땐 '-해 보세요'라고 해요. 'X가 아니라 Y'는 한 번까지예요.`,
-    `"Between you", never a seat of the chart. American spelling; "not X but Y" once at most.`
+    `'배우자 자리', '관계 쪽'은 '둘 사이에서', '집에서'라고, 권할 땐 '-해 보세요'라고 해요. 'X가 아니라 Y'는 한 번까지예요.`,
+    `"Between you", "at home"; never "partnership side" or "birth-day sign". American spelling; "not X but Y" once at most.`
   ),
 }
 

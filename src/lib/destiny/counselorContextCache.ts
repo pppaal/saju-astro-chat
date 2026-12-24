@@ -92,8 +92,11 @@ export interface CounselorBirthInput {
  * v28: 이름표만 보통 말로 — '평생 표', '들어오는 오행', '행성'/'planets'(하늘/sky 였다), 용신은 '가장
  * 필요한 오행', '배우자 십성'(배우자 별이었다), 'own element in the branches'(rooted 였다). 값·날짜·순서는
  * v27 과 같다.
+ * v29: 이름표만 — '그 시기의 오행'('들어오는 오행'이었다), 공망의 뜻(새로 시작하기보다 준비와 마무리),
+ * 일지 = 연인 사이를 보는 글자('배우자 자리'였다), 연애의 해 나이는 '만 N세가 되는 해'/'turns N'. 값·날짜·
+ * 순서는 v28 과 같다.
  */
-export const COUNSELOR_CTX_FORMAT_VERSION = 'v28'
+export const COUNSELOR_CTX_FORMAT_VERSION = 'v29'
 
 export type CounselorDataSource = 'saju' | 'astro'
 
@@ -462,7 +465,7 @@ export async function ensureCounselorContext(
   // v23→v24: 시기 줄이 판정 대신 계산된 사실만 싣는다(위 COUNSELOR_CTX_FORMAT_VERSION 주석).
   // v24→v26(v25 는 계산 수정 브랜치의 값): 사실만 싣는 줄과 계산 수정이 함께 든 첫 포맷(위 주석).
   // v26→v27: 생애 마디의 뜻풀이 삭제, 하우스 지나는 순서, 달 줄의 끝날(위 주석).
-  // v27→v28: 이름표만 보통 말로(위 주석).
+  // v27→v28→v29: 이름표만(위 주석).
   const stableCtxKey = `counselor:ctx:stable:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:y${localNow.year}`
   const dailyCtxKey = `counselor:ctx:daily:${COUNSELOR_CTX_FORMAT_VERSION}:${ENGINE_VERSION_TAG}:${lang}:${srcTag}:${userId}:${birthFingerprint(body)}:${hourUnknown ? 'tU' : 'tK'}:${cityUnknown ? 'cU' : 'cK'}:${userTz}:${localDateKey}`
 

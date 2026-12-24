@@ -1,5 +1,5 @@
 /**
- * 시기 한 칸의 계산된 사실 — 들어오는 오행과 역할, 연애 신호, 줄, 영역별 색인(순수 단위).
+ * 시기 한 칸의 계산된 사실 — 그 시기의 오행과 역할, 연애 신호, 줄, 영역별 색인(순수 단위).
  * 관계 토큰 자체의 문법은 relationTokens(leanPlus.helpers.test.ts)가 잠근다.
  */
 import { describe, expect, it } from 'vitest'

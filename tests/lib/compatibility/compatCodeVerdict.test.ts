@@ -198,6 +198,19 @@ describe('compatCodeVerdict (astro side)', () => {
     expect(v.frictions[0].text).toMatch(/^A's Sun and B's Moon \(square, strong\)/)
   })
 
+  // 'tend to go well together' 같은 문장은 답이 그대로 옮겼다 — 두 사람의 무엇과 맞음·부딪힘만 적는다.
+  it('an astrology line names both sides and fits or clashes, never a ready-made sentence', () => {
+    for (const [lang, end] of [
+      ['en', / = (?:fits|clashes)(?:, the classic pair for attraction)?$/],
+      ['ko', / = (?:잘 맞음|부딪힘)(?:, 끌림을 보는 대표 짝)?$/],
+    ] as const) {
+      const v = buildCompatCodeVerdict({ report, contacts, lang, scope: 'astro' })
+      const texts = [...v.bonds, ...v.frictions].map((x) => x.text)
+      expect(texts.length).toBeGreaterThan(0)
+      for (const text of texts) expect(text).toMatch(end)
+    }
+  })
+
   it('a quincunx weighs less than a major aspect between the same planets', () => {
     const pairReport: CompatReport = {
       ...report,

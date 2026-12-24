@@ -291,7 +291,7 @@ describeRealEphemeris('couple timeline (real calculation, pinned now)', () => {
     // 두 사람 다 자기 차트의 느린 행성 날짜를 받는다.
     expect(rows2023.some((l) => / \| A [^|]*planets /.test(l))).toBe(true)
     expect(rows2023.some((l) => / \| B [^|]*planets /.test(l))).toBe(true)
-    expect(y2023).toMatch(/^at a glance · the balancing element comes: A .+ · B /m)
+    expect(y2023).toMatch(/^at a glance · with the balancing element \([^)]+\): A .+ · B /m)
     // 해가 없는 질문은 앞 user 턴을 본다.
     expect(await detail(['And what about then?', 'Was 2023 hard for us?'])).toContain(
       '## COUPLE YEAR DETAIL 2023'

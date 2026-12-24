@@ -86,7 +86,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
     const map = await buildLifeMap(MAYA, { now: NOW, sources: BOTH })
     const en = formatLifeMap(map, 'en')
     expect(en.split('\n')[0]).toBe(
-      '## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods): elements it brings (stem/branch, each with its role in this chart) · relations to natal year/month/day/hour · love signs; > = a life milestone (exact date; everyone meets these at about the same age))'
+      '## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods): its elements (stem/branch, each with its role in this chart) · relations to natal year/month/day/hour · love signs; > = a life milestone (exact date; everyone meets these at about the same age))'
     )
     expect(en).toContain(
       '\n23~32 2015-04-17~2025-04-16 庚子 (Hurting Officer/Indirect Wealth): Metal balancing/Water rival · 子卯 punishment month · 子丑 union day · 子申辰 trine year,hour (Water) · seat union\n'
@@ -95,7 +95,7 @@ describeRealEphemeris('life map (real ephemeris)', () => {
       '\n33~42 2025-04-17~2035-04-16 己亥 (Companion/Direct Wealth): Earth neither/Water rival · 亥申 harm year · 亥卯 half-trine month · 亥辰 resentment hour\n'
     )
     expect(en).toContain(
-      '\n## YEAR TABLE (saju years from Ipchun, early February; pillar, age reached that year, (ten gods); the rest as in LIFE MAP; J/S = natal houses Jupiter/Saturn pass through)\n'
+      '\n## YEAR TABLE (saju years from Ipchun, early February; pillar, the age they turn that year, (ten gods); the rest as in LIFE MAP; J/S = natal houses Jupiter/Saturn pass through)\n'
     )
     expect(en).toContain(
       '\n2027 丁未 35 (Indirect Resource/Companion): Fire helper/Earth neither · 丁壬 combine year · 丁癸 clash month · 未卯 half-trine month · 未丑 clash day · void 未 · seat clash · J5→6 S12\n'

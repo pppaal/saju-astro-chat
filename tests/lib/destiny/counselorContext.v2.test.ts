@@ -55,10 +55,10 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       '- elements: "Metal balancing/Water rival" = the element of the stem, then of the branch ("x2" = both), with its role in this chart: balancing = the yongsin, the one element it needs most; helper = the second one that does it good; burdening = weighs on it; rival = adds to that weight; neither = no role.'
     )
     expect(legend).toContain(
-      '- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched (year = home and family, month = work, day = love and closest ties, or their own pace for the day stem, hour = plans and creative work). combine, union, trine, half-trine (two of a trine\'s three: lightly) = linked; clash = opposed; break, punishment, harm, resentment = a smaller clash; void = its branch is in the day pillar\'s void pair.'
+      '- relations: "未丑 clash day" = its character, the natal one it meets, the relation, the natal pillar touched (year = home and family, month = work, day = love and closest ties, or their own pace for the day stem, hour = plans and creative work). combine, union, trine, half-trine (two of a trine\'s three: lightly) = linked; clash = opposed; break, punishment, harm, resentment = a smaller clash; void = its branch is in the day pillar\'s void pair (for preparing and finishing, not for starting).'
     )
     expect(legend).toContain(
-      "- love signs: partner star = a ten god that stands for a partner; seat union/seat clash = the branch joins/clashes with the day branch, the partner's seat; peach blossom = attraction. They count from age 18; skip them before that."
+      '- love signs: partner star = a ten god that stands for a partner; seat union/seat clash = the branch joins/clashes with the day branch, which is read for life with a partner; peach blossom = attraction. They count from age 18; skip them before that.'
     )
     // 느린 행성과 '행성' 칸은 점성이 있을 때만.
     expect(legend).not.toMatch(/slow runs|AT A GLANCE/)
@@ -88,13 +88,13 @@ describe('LEGEND names what the data carries, with no sample cycles', () => {
       '- 십성: 간지 뒤 (X/Y)는 일간 庚 기준 천간/지지 십성. 그 시기가 무엇에 관한지다.'
     )
     expect(legend).toContain(
-      "- 들어오는 오행: '금(용신)/수(구신)' = 그 시기 천간, 지지의 오행('x2' = 둘이 같음)과 이 차트에서의 역할: 용신 = 이 차트에 가장 필요한 오행 하나, 희신 = 그다음으로 이 차트를 돕는 오행, 기신 = 짐이 되는 오행, 구신 = 그 짐을 보태는 오행, 한신 = 어느 쪽도 아님."
+      "- 그 시기의 오행: '금(용신)/수(구신)' = 그 시기 천간, 지지의 오행('x2' = 둘이 같음)과 이 차트에서의 역할: 용신 = 이 차트에 가장 필요한 오행 하나, 희신 = 그다음으로 이 차트를 돕는 오행, 기신 = 짐이 되는 오행, 구신 = 그 짐을 보태는 오행, 한신 = 어느 쪽도 아님."
     )
     expect(legend).toContain(
-      "- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥(년 = 집과 가족, 월 = 일, 일 = 연애와 가까운 사이, 일간이면 나 자신, 시 = 계획과 창작). 합·육합·삼합·반합(삼합 셋 중 둘: 가볍게) = 서로 묶임, 충 = 서로 맞섬, 파·형·해·원진 = 충보다 약한 부딪힘, 공망 = 지지가 일주 공망에 듦."
+      "- 원국 관계: '未丑 충 일' = 그 시기의 글자, 만나는 원국 글자, 관계, 닿는 기둥(년 = 집과 가족, 월 = 일, 일 = 연애와 가까운 사이, 일간이면 나 자신, 시 = 계획과 창작). 합·육합·삼합·반합(삼합 셋 중 둘: 가볍게) = 서로 묶임, 충 = 서로 맞섬, 파·형·해·원진 = 충보다 약한 부딪힘, 공망 = 지지가 일주 공망에 듦(새로 시작하기보다 준비와 마무리)."
     )
     expect(legend).toContain(
-      '- 연애 신호: 배우자 십성 = 짝을 뜻하는 십성, 일지 합/일지 충 = 지지가 배우자 자리인 일지와 합/충, 도화 = 끌림. 만 18세부터 읽고, 그 전 나이에서는 건너뛴다.'
+      '- 연애 신호: 배우자 십성 = 짝을 뜻하는 십성, 일지 합/일지 충 = 지지가 연인 사이를 보는 일지와 합/충, 도화 = 끌림. 만 18세부터 읽고, 그 전 나이에서는 건너뛴다.'
     )
     expect(legend).not.toMatch(/느린 구간|한눈에/)
     const bothCtx = await buildDestinyContext(A, DEC7, 'ko')
@@ -305,13 +305,13 @@ describe('the engine writes the facts of now and next, and an index by part of l
     expect(years[0]).toMatch(
       /^## LOVE YEARS \(for when to marry or meet someone: 2027~2038 ranked by code on love signs, partner star and seat union, then peach blossom; a seat clash is shown, not counted; years on one line tie\)$/
     )
-    expect(years[1]).toBe('rank 1: 2029 己酉 age 39, seat union, peach blossom')
+    expect(years[1]).toBe('rank 1: 2029 己酉 turns 39, seat union, peach blossom')
     expect(years[2]).toBe(
-      'rank 2 (tie): 2027 丁未 age 37, partner star · 2036 丙辰 age 46, partner star · 2037 丁巳 age 47, partner star · 2038 戊午 age 48, partner star'
+      'rank 2 (tie): 2027 丁未 turns 37, partner star · 2036 丙辰 turns 46, partner star · 2037 丁巳 turns 47, partner star · 2038 戊午 turns 48, partner star'
     )
     expect(years).toHaveLength(3)
     const ko = (await buildDestinyContext(A, DEC17, 'ko', undefined, SAJU_ONLY)).daily
-    expect(ko).toContain('1위: 2029 己酉 만 39세, 일지 합, 도화')
+    expect(ko).toContain('1위: 2029 己酉 만 39세가 되는 해, 일지 합, 도화')
   })
 
   // 옛 '한눈에'는 온기·마찰로 다시 묶었다 — 이제는 영역마다 닿는 해·달을 관계 이름으로만 모은다.

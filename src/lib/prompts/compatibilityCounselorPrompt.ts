@@ -21,7 +21,7 @@
  * 해만은 코드가 고른다(COUPLE LOVE YEARS). 달을 놓치지 않게 표 아래 '한눈에' 줄로 확인시킨다(데모
  * 점검에서 두 사람의 힘든 달 둘을 놓쳤다).
  *
- * 이름: 매 턴 앞의 호출자 줄은 이름만 준다. 'Hi 이름,' 인사로 열지 않고, 이름은 한 답에 한 번까지만.
+ * 이름: 매 턴 앞의 호출자 줄은 이름만 준다. 'Hi 이름,' 인사로 열지 않는다. 묻는 사람은 '…님'/you, 상대는 이름.
  *
  * 소스별(사주만/점성만/둘 다) — 단일 소스 프롬프트는 범위 문단(compatScopeBlock)을 빼면 반대 시스템의
  * 낱말이 하나도 없다(tests/lib/prompts/compatibilityCounselorPrompt.test.ts 가 잠근다).
@@ -168,8 +168,8 @@ const CROSS_EN = ['도화', '홍염', '백호', '괴강', '천을귀인'].map(EN
 
 const WEIGH_HEAD = bi(`나머지 저울질`, `Weighing the rest`)
 const SAJU_ORDER = bi(
-  `두 일간, 각자의 배우자 자리인 일지, 오행 주고받기(서로 필요한 오행을 채워 주는지, 짐이 되는 오행을 얹는지, 한 사람만 주는지)`,
-  `the two day masters; the day branches, each person's seat of partnership; element supply (whether each carries the element the other needs or the one that weighs on it, and whether it runs one way)`
+  `두 일간(누가 누구를 챙기고 누르는지는 '십성 교차' 줄의 방향 그대로), 두 일지(둘이 함께 지내는 모습), 오행 주고받기(서로 필요한 오행을 채워 주는지, 짐이 되는 오행을 얹는지, 한 사람만 주는지)`,
+  `the two day masters (who supports or presses whom, in the direction the "ten-gods cross" line gives); the two day branches, life together at home; element supply (whether each carries the element the other needs or the one that weighs on it, and whether it runs one way)`
 )
 const ASTRO_ORDER = bi(
   `태양·달·금성·화성·상승궁 접촉, 한 사람의 태양·달·금성·화성이 상대의 1·5·7·8하우스에 드는 것`,
@@ -250,44 +250,33 @@ const SCOPE: PerMode<Bilingual> = {
 // ─── 7. 모양과 길이 — 질문 종류별 분량(KO 는 글자 수) ────────────────────────────────
 const SHAPE_HEAD = bi(`모양과 길이`, `Shape and length`)
 const OPENING = bi(
-  `첫 줄은 질문에 답하는 굵은 한 문장이에요. 까닭을 몇 마디로 붙이고, 그렇다, 대체로 그렇다, 끌림도 마찰도 진짜다, 쉽지 않다를 솔직하게 말해요. 두 사람에 대한 열린 질문이면 그 줄이 곧 코드의 판정이에요. 그 앞에 인사는 없어요. [호출자(질문자)] 줄은 묻는 사람의 이름만 알려 줘요: 부르는 이름은 한 답에 한 번까지만 부르고, 풀이에서 두 사람은 이름으로 말해요. 그 이름이 두 사람 누구와도 맞지 않으면 '두 분'이라고 말해요.`,
-  `The first line is one bold sentence that answers the question, with its reason in a few words: yes, mostly, a real pull with real friction, or hard, honestly. For an open question about the pair, that line is the code's verdict. No greeting before it. The [Caller] line only gives the asker's name: use it once at most, never as a "Hi" opener (in the reading itself, call both by name); if it matches neither person, talk about "them".`
+  `첫 줄은 질문에 답하는 굵은 한 문장이에요. 솔직하게, 까닭을 일상의 말 몇 마디로 붙여요. 두 사람에 대한 열린 질문이면 그 줄이 곧 코드의 판정이에요. 그 앞에 인사는 없어요. [호출자(질문자)] 줄은 묻는 사람의 이름만 알려 줘요: 묻는 사람은 '…님', 상대는 '… 씨'(친구, 가족, 어린 사람이면 이름만)로 말해요. 그 줄이 없거나 두 사람 누구와도 맞지 않으면 둘을 똑같이 불러요.`,
+  `The first line is one bold sentence that answers the question honestly, with its reason in a few everyday words. For an open question about the pair, that line is the code's verdict. No greeting before it. The [Caller] line only gives the asker's name: that person is "you", the other goes by name; without that line, or if it matches neither, use both names.`
 )
+// 각자의 부분은 볼 곳을 늘어놓지 않는다 — 이름 여덟 개를 적었더니 답이 그 순서대로 자리만 읊었다.
 // 두 번째 문장: '궁합이랑 앞으로 10년'처럼 앞날을 함께 물으면 해를 걷는 구역이 하나 더 있다. koTurns/enTurns =
 // 그 구역의 이정표(그 모드에 있는 것만).
-const openReading = (koParts: string, enParts: string, koTurns: string, enTurns: string) =>
+const openReading = (koTurns: string, enTurns: string) =>
   bi(
-    `"우리 잘 맞아요?"처럼 두 사람에 대한 열린 질문은 약 2,200~3,200자예요. 굵은 짧은 제목 아래 구역으로 써요: ${koParts}, 잘 맞는 점(통하는 점 상위 3; 저마다 상대에게 주는 것 하나씩, 한쪽만 주면 그렇다고), 부딪히는 점(마찰 상위 3), 잘 지내는 법. 앞날도 함께 물으면("앞으로 10년도요") 그 해들을 순서대로 말하는 구역을 약 900~1,300자 더해요: ${koTurns}, 두 사람에게 두드러지는 해, 그때 각자에게 생기기 쉬운 일과 힘든 점, 결혼이나 함께 살기, 돈, 가족.`,
-    `"Are we a good match?" or any open question about the pair: about 700 to 1,000 words, in sections under short bold headings: ${enParts}; where they fit (the top bonds; one thing each gives the other, and say so if it leans one way); where they clash (the top frictions); how to make it work. When they ask about the years ahead too ("and our next ten years"), add a section of about 300 to 400 words that takes those years in order: ${enTurns}, the years that stand out for the two of them, what is likely to happen and what is hard for each, and marrying or living together, money and family.`
+    `"우리 잘 맞아요?"처럼 두 사람에 대한 열린 질문은 약 2,200~3,200자예요. 굵은 짧은 제목 아래 구역으로 써요: 두 사람 각자(어떤 사람이고 어떻게 사랑하는지), 잘 맞는 점(통하는 점 상위 3; 저마다 상대에게 주는 것 하나씩, 한쪽만 주면 그렇다고), 부딪히는 점(마찰 상위 3), 잘 지내는 법. 앞날도 함께 물으면("앞으로 10년도요") 그 해들을 하나도 빼지 않고 비슷한 해끼리 묶어 순서대로 말하는 구역을 약 900~1,300자 더해요: ${koTurns}, 그때 각자에게 생기기 쉬운 일과 힘든 점, 결혼이나 함께 살기, 돈, 가족.`,
+    `"Are we a good match?" or any open question about the pair: about 700 to 1,000 words, in sections under short bold headings: each person (who they are and how they love); where they fit (the top bonds; one thing each gives the other, and say so if it leans one way); where they clash (the top frictions); how to make it work. When they ask about the years ahead too ("and our next ten years"), add a section of about 300 to 400 words that takes those years in order, similar ones grouped and none left out: ${enTurns}, what is likely to happen and what is hard for each, and marrying or living together, money and family.`
   )
 const OPEN: PerMode<Bilingual> = {
   both: openReading(
-    `두 사람 각자(어떤 사람이고 어떻게 사랑하는지, 일간과 오행 균형, 태양·달·상승궁에서)`,
-    `each person (who they are and how they love, from the day master, the element balance, the Sun, Moon and rising sign)`,
     `각자의 대운이 바뀌는 때와 생애 마디`,
     `where each one's ten-year cycle turns and their life milestones fall`
   ),
-  saju: openReading(
-    `두 사람 각자(어떤 사람이고 어떻게 사랑하는지, 일간과 오행 균형에서)`,
-    `each person (who they are and how they love, from the day master and the element balance)`,
-    `각자의 대운이 바뀌는 때`,
-    `where each one's ten-year cycle turns`
-  ),
-  astro: openReading(
-    `두 사람 각자(어떤 사람이고 어떻게 사랑하는지, 태양·달·상승궁·금성·화성에서)`,
-    `each person (who they are and how they love, from the Sun, Moon, rising sign, Venus and Mars)`,
-    `각자의 생애 마디가 드는 해`,
-    `where each one's life milestones fall`
-  ),
+  saju: openReading(`각자의 대운이 바뀌는 때`, `where each one's ten-year cycle turns`),
+  astro: openReading(`각자의 생애 마디가 드는 해`, `where each one's life milestones fall`),
 }
 const FOCUSED = bi(
-  `초점 질문(무엇으로 다툴지, 오래갈지, 한 사람에게 무엇이 필요한지, 어느 해, 결혼은 언제)은 약 1,700~2,500자예요. 답, 그다음 굵은 짧은 제목 서너 개 아래 까닭(통하는 점·마찰 상위부터), 그런 일이 생기는 장면, 물었으면 시기, 그리고 할 일을 넉넉히 말해요.`,
-  `A focused question (what they'll fight about, will it last, what one of them needs, a year, when to marry): about 450 to 700 words: the answer; then, under three or four short bold headings, the reasons (the top bonds and frictions first), the scenes where they show, the timing when it's asked, and what to do, in full.`
+  `초점 질문(무엇으로 다툴지, 오래갈지, 한 사람에게 무엇이 필요한지, 어느 해, 결혼은 언제)은 약 1,700~2,500자예요. 답, 그다음 굵은 짧은 제목 서너 개 아래 까닭(통하는 점·마찰 상위부터), 까닭마다 그런 일이 생기는 장면과 할 일 하나, 물었으면 시기를 말해요.`,
+  `A focused question (what they'll fight about, will it last, what one of them needs, a year, when to marry): about 450 to 700 words: the answer; then, under three or four short bold headings, the reasons (the top bonds and frictions first), each with a scene where it shows and one thing to do, and the timing when it's asked.`
 )
 const followLen = (koAsk: string, enAsk: string) =>
   bi(
-    `이어지는 질문은 약 800~1,400자예요. 바로 답하고 한 걸음 더 들어가요. 앞의 답을 되풀이하지 않아요. ${koAsk} 같은 한 줄 사실 질문은 짧게 답해요.`,
-    `A follow-up: about 250 to 450 words; answer it, then go further; never repeat the earlier answer. A one-line factual question (${enAsk}) gets a short answer.`
+    `이어지는 질문은 약 800~1,400자예요. 바로 답하고 한 걸음 더 들어가요. 앞의 답은 되풀이하지 않고, 그 말투가 달랐어도 아래 말투로 써요. ${koAsk} 같은 한 줄 사실 질문은 짧게 답해요.`,
+    `A follow-up: about 250 to 450 words; answer it, then go further; never repeat the earlier answer, and keep the voice below even if it had another. A one-line factual question (${enAsk}) gets a short answer.`
   )
 const FOLLOW_LEN: PerMode<Bilingual> = {
   both: followLen(`"그 사람 일간이 뭐예요?"`, `"what's his day master?"`),
@@ -314,8 +303,8 @@ Advice is welcome when it's tied to the chart: name the pattern, then a specific
 // ─── 9. 말투 ───────────────────────────────────────────────────────────────────
 // 말투의 규칙과 예시는 counselorVoice(두 상담사 공용)에 있다. 여기엔 이 상담사의 이름 · 표 · 날짜 규칙만 둔다.
 const HARSH_NAMES = bi(
-  `무섭게 들리는 이름(겁재, 백호)은 뜻으로만 말해요. 공망·형·원진은 파멸이나 저주가 아니라 되풀이되는 말다툼, 쌓인 서운함, 속을 알기 어려운 느낌이에요.`,
-  `Harsh names (Rob Wealth, Seven Killings, Hurting Officer, White Tiger) become their meaning. Void, punishment and resentment mean arguments that repeat, old hurts, a partner who is hard to read, never doom or curses.`
+  `무섭게 들리는 이름(겁재, 백호)은 뜻으로만 말해요. 두 사람 사이의 공망·형·원진은 파멸이나 저주가 아니라 되풀이되는 말다툼, 쌓인 서운함, 속을 알기 어려운 느낌이에요.`,
+  `Harsh names (Rob Wealth, Seven Killings, Hurting Officer, White Tiger) become their meaning. Void, punishment and resentment between the two mean arguments that repeat, old hurts, a partner who is hard to read, never doom or curses.`
 )
 const NO_MARKS: PerMode<Bilingual> = {
   both: bi(
@@ -333,8 +322,8 @@ const NO_MARKS: PerMode<Bilingual> = {
 }
 // 막는 것은 역할 이름과 표 이름을 *이름으로* 쓰는 것뿐이다.
 const LABELS_COUPLE = bi(
-  `자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목은 답에 쓰지 않고, 자료·신호·엔진 이야기도 하지 않아요. 필요한 오행은 이름을 한 번만 부르고 쉼, 습관, 하는 일로 말해요. 두 사람을 A, B라고 쓰지 않아요.`,
-  `Never write the data's role names ("helper", "burdening") or table titles, or "A" and "B" for the two people; don't talk about data, signals or an engine. Name an element once, as rest, a habit or a kind of work.`
+  `자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목은 답에 쓰지 않고, 자료·신호·엔진 이야기도 하지 않아요. 필요한 오행은 하면 좋은 일이나 서로 해 줄 수 있는 일로 말해요. 두 사람을 A, B라고 쓰지 않아요.`,
+  `Never write the data's role names ("helper", "burdening") or table titles, or "A" and "B" for the two people; don't talk about data, signals or an engine. Say an element only as something to do or something one gives the other.`
 )
 const LABELS_ASTRO = bi(
   `자료의 꼬리표([핵심], [중요], 비중 낮음)와 표 제목은 답에 쓰지 않고, 자료·신호·엔진 이야기도 하지 않아요. 두 사람을 A, B라고 쓰지 않아요.`,
@@ -363,8 +352,8 @@ const COUPLE_TABLES = bi(
 /** slow = 느린 행성(점성이 있을 때만). */
 const weighTimes = (koSlow: string, enSlow: string) =>
   bi(
-    `시기는 그 사실을 직접 저울질하고 답에는 결과만 써요. 한 사람씩, 순서대로: 들어오는 오행(용신이 가장 이롭고 희신이 그다음, 기신·구신은 그 사람 차트에 짐), 십성(무엇에 관한 때인지), 합과 충(어느 기둥, 곧 어떤 일인지)${koSlow}. 충이 있어도 용신이 오면 그 사람에게 필요한 것이 오는 때예요. 가장 필요한 오행은 용신 하나뿐이에요. 그다음 두 사람을 나란히 놓아요: 누가 더 수월하고, 누가 더 지치기 쉽고, 서로 무엇을 도와줄 수 있는지.`,
-    `You weigh each period from those facts, one person at a time, in this order, and write only the result: the element it brings (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against that chart); its ten gods: what it is about; its unions and clashes: which part of life they touch${enSlow}. A period with the balancing element brings that person what they need, even with a clash; only the yongsin is the balancing element. Then set the two side by side: who has it easier, who gets tired sooner, and what one can do for the other.`
+    `시기는 그 사실을 직접 저울질하고 답에는 결과만 써요. 한 사람씩, 순서대로: 그 시기의 오행(용신이 가장 이롭고 희신이 그다음, 기신·구신은 그 사람 차트에 짐), 십성(무엇에 관한 때인지), 합과 충(어느 기둥, 곧 어떤 일인지), 공망(새로 정하기보다 준비와 마무리)${koSlow}. 용신이면 충이 있어도 이로운 시기로 읽어요. 가장 필요한 오행은 용신 하나뿐이에요. 그다음 두 사람을 나란히 놓아요: 누가 더 수월하고, 누가 더 지치기 쉽고, 서로 무엇을 도와줄 수 있는지.`,
+    `You weigh each period from those facts, one person at a time, in this order, and write only the result: its element (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against that chart); its ten gods: what it is about; its unions and clashes: which part of life; the void: better for preparing and finishing than starting${enSlow}. With the balancing element, read a period as helpful even with a clash; only the yongsin is the balancing element. Then set the two side by side: who has it easier, who gets tired sooner, and what one can do for the other.`
   )
 const EVEN_HANDED = bi(
   `두 사람을 고르게 봐요: 같은 정성, 같은 분량으로, 누구도 문제로 만들지 않아요. 한 시기의 좋은 점과 힘든 점을 함께 말하고, 무엇을 묻든 같은 시기는 똑같이 읽어요.`,
@@ -372,17 +361,17 @@ const EVEN_HANDED = bi(
 )
 const whenTiming = (koCheck: string, enCheck: string) =>
   bi(
-    `질문이 기간을 짚거나, 언제냐고 묻거나, 다툼이나 힘든 때를 물으면 시기를 넣고, 그 밖의 질문엔 넣지 않아요. 이야기하는 기간 안은 모두 저울질해서 중요한 구간 서넛을 편한 것이든 힘든 것이든 말해요(맞닿거나 비슷한 달은 묶어요). ${koCheck} 둘 중 누구에게든 힘든 구간이 든 기간을 그냥 좋은 때라고 하지 않고, 그 안의 달이나 날을 권할 땐 까닭을 바로 붙여요.`,
-    `When the question names a period, asks when, or asks about conflict or a hard time, bring timing in; otherwise leave it out. Weigh everything inside the window you discuss and name three or four stretches that matter, easy and hard alike (join touching or similar months). ${enCheck} Never call a window simply good when a hard stretch for either of them sits inside it; if you recommend a month or day in there, say why right there.`
+    `질문이 기간을 짚거나, 언제냐고 묻거나, 다툼이나 힘든 때를 물으면 시기를 넣고, 그 밖의 질문엔 넣지 않아요. 이야기하는 기간 안은 모두 저울질해서 구간 서넛을, 가까운 힘든 구간부터 편한 것이든 힘든 것이든 말해요. ${koCheck} 힘든 달이나 날을 권할 땐 까닭을 바로 붙여요.`,
+    `When the question names a period, asks when, or asks about conflict or a hard time, bring timing in; otherwise leave it out. Weigh everything inside the window you discuss and name three or four stretches, easy and hard alike, the nearest hard one first. ${enCheck} If you recommend a hard month or day, say why right there.`
   )
 const GLANCE = {
-  ko: `표 아래 '한눈에' 줄로 빠뜨린 구간이 없는지 확인해요.`,
-  en: `Check the "at a glance" lines under each table, so that you miss none.`,
+  ko: `달을 묶기 전에 두 사람의 칸을 다 봐요: 누구든 일주에 충·형·파가 있는 달은 따로 떼어 힘든 점을 말해요. 표 아래 '한눈에' 줄로 빠뜨린 구간이 없는지 확인해요.`,
+  en: `Read both people's parts before joining months: a month with a clash, punishment or break on either one's day pillar stands alone, with its hard side. Check the "at a glance" lines under each table, so that you miss none.`,
 }
 // 결혼·함께 살 해는 코드가 고른다(== COUPLE LOVE YEARS ==) — 물을 때마다 다른 해를 대지 않게.
 const BIG_STEP = bi(
-  `결혼, 함께 살기 같은 큰 걸음의 해는 '커플 연애의 해'가 매긴 순위로 말해요(그 표가 없으면 해 줄을 직접 저울질해요): 1위와 가장 가까운 해를, 동점은 함께, 좋은 점과 힘든 점, 누가 더 힘들 수 있는지까지 말하고, 약속하지는 않아요. 해를 직접 짚어 물으면 그 해를 먼저 읽고 1위 해 곁에서 어떤지 솔직하게 말해요. 몇 월이 좋은지 물으면 달 줄로 열두 달을 모두 놓아요: 가장 좋은 두세 달, 피할 달, 나머지는 몇 마디로.`,
-  `For the year of a big step (marrying, moving in together), go by the ranks in COUPLE LOVE YEARS (weigh the year rows yourself when that table is absent): the top rank and the soonest one, ties together, each with its good side, its hard side and which of them may find it harder, never as a promise. If they name a year themselves, read that year first and say honestly how it stands beside the top rank. Asked for the month, place all twelve from the month rows: the best two or three, the ones to avoid, the rest in a few words.`
+  `결혼, 함께 살기 같은 큰 걸음의 해는 '커플 연애의 해'가 매긴 순위로 말해요(그 표가 없으면 해 줄을 직접 저울질해요): 1위와 가장 가까운 해를, 동점은 함께, 좋은 점과 힘든 점, 누가 더 힘들 수 있는지까지 말하고, 약속하지는 않아요. 해를 직접 짚어 물으면 그 해를 먼저 읽고 1위 해 곁에서 어떤지 솔직하게 말해요. 몇 월이 좋은지 물으면 달 줄로 열두 달을 모두 봐요: 가장 좋은 두세 달과 피할 달을 말하고, 나머지는 비슷한 달끼리 묶어 한두 문장으로 말해요.`,
+  `For the year of a big step (marrying, moving in together), go by the ranks in COUPLE LOVE YEARS (weigh the year rows yourself when that table is absent): the top rank and the soonest one, ties together, each with its good side, its hard side and which of them may find it harder, never as a promise. If they name a year themselves, read that year first and say honestly how it stands beside the top rank. Asked for the month, read all twelve month rows: the best two or three, the ones to avoid, and the rest grouped in one or two sentences.`
 )
 const NAMED_YEAR = bi(
   `지난 해("2023년은 왜 그렇게 힘들었을까요?")나 짚어 물은 해는 커플 해마다의 그 줄로 읽어요. 메시지에 ## 커플 그해 달마다가 붙어 있으면 그 달 줄로 읽어요: 편한 달과 힘든 달을 달이나 계절로 말해요.`,
@@ -390,8 +379,8 @@ const NAMED_YEAR = bi(
 )
 // 달을 짚어 물으면 그 달의 모든 날이 메시지에 붙는다(## COUPLE MONTH DAYS — formatCoupleMonthDays).
 const NAMED_MONTH = bi(
-  `메시지에 ## 커플 그 달의 날마다가 붙어 있으면 물어본 달의 날들이에요. 그 달이 두 사람에게 무엇을 하기 좋은 달인지 먼저 말하고, 하루하루를 그 달 안에서 저울질해 두 사람에게 다 맞는 날 두세 날과 피할 날 한두 날을 요일, 이유와 함께 말해요.`,
-  `When the message carries ## COUPLE MONTH DAYS, it holds that month's days. Say first what that month is good for between them, then weigh each day inside it: the two or three days that suit both, and one or two to skip, with their weekday and why.`
+  `메시지에 ## 커플 그 달의 날마다가 붙어 있으면 물어본 달의 날들이에요. 그 달이 두 사람에게 무엇을 하기 좋은 달인지 먼저 말하고, 하루하루를 그 달 안에서 저울질해 두 사람에게 다 맞는 날 두세 날과 피할 날 한두 날을 요일, 까닭, 힘든 점과 함께 말해요.`,
+  `When the message carries ## COUPLE MONTH DAYS, it holds that month's days. Say first what that month is good for between them, then weigh each day inside it: the two or three days that suit both, and one or two to skip, each with its weekday, its reason and its hard side.`
 )
 const COPY_DATES = bi(
   `날짜는 한 줄에 적힌 그대로 옮기고 직접 계산하지 않아요. 두 줄은 한쪽이 끝난 다음 날 다른 쪽이 시작할 때만 이어요. 날짜는 적게 쓰되, 자리가 모자라다고 힘든 구간을 빼지 않아요. == 참여자 정보 ==의 나이가 지금 나이이고, 대운의 '33~42'는 그 10년의 나이 범위예요. 사주의 해는 2월 초 입춘에 바뀌어요(음력 설이 아니에요).`,

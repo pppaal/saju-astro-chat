@@ -224,15 +224,17 @@ describe('compat prompt — timing weighed from facts', () => {
     // 순서를 이루는 말이 두 프롬프트에 같은 차례로 있다 — 같은 사람의 같은 시기가 다르게 읽히지 않게.
     const steps = {
       en: [
-        'the element it brings (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against',
+        'its element (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against',
         'its ten gods: what it is about',
-        'its unions and clashes: which part of life they touch',
+        'its unions and clashes: which part of life',
+        'the void: better for preparing and finishing than starting',
         ...(s.astro ? ["the slow planets' passages"] : []),
       ],
       ko: [
-        '들어오는 오행(용신이 가장 이롭고 희신이 그다음',
+        '그 시기의 오행(용신이 가장 이롭고 희신이 그다음',
         '십성(무엇에 관한 때인지)',
         '합과 충(어느 기둥, 곧 어떤 일인지)',
+        '공망(새로 정하기보다 준비와 마무리)',
         ...(s.astro ? ['느린 행성의 긴 지나감'] : []),
       ],
     }
@@ -263,11 +265,19 @@ describe('compat prompt — timing weighed from facts', () => {
       expect(en).toContain(
         'Then set the two side by side: who has it easier, who gets tired sooner'
       )
-      expect(en).toContain('Never call a window simply good when a hard stretch for either of them')
+      // 한 사람만 수월한 석 달을 '둘 다 편한 때'라고 묶은 답이 있었다 — 가까운 힘든 구간부터, 까닭과 함께.
+      expect(en).toContain('easy and hard alike, the nearest hard one first')
       const ko = buildCompatibilityCounselorPrompt('ko', s)
       expect(ko).toContain('두 사람을 고르게 봐요')
       expect(ko).toContain('한 시기의 좋은 점과 힘든 점을 함께 말하고')
       expect(ko).toContain('그다음 두 사람을 나란히 놓아요')
+      expect(ko).toContain('가까운 힘든 구간부터')
+      // 사주 줄이 있을 때만: 누구든 일주가 부딪히는 달은 앞뒤 달과 묶지 않는다.
+      const alone =
+        "a month with a clash, punishment or break on either one's day pillar stands alone"
+      const aloneKo = '누구든 일주에 충·형·파가 있는 달은 따로 떼어 힘든 점을 말해요'
+      expect(en.includes(alone)).toBe(s.saju)
+      expect(ko.includes(aloneKo)).toBe(s.saju)
     }
   )
 
@@ -395,14 +405,17 @@ describe('compat prompt — shape, name, advice', () => {
     }
   })
 
-  it('caller name at most once, never a "Hi" opener', () => {
+  // 묻는 사람을 남 얘기하듯 이름으로만 부른 답이 있었다('하은은', 'Nora is likely to') — 읽는 사람이 그 사람이다.
+  it('the asker is spoken to, the other person goes by name, and no greeting opens the answer', () => {
     const en = buildCompatibilityCounselorPrompt('en')
-    expect(en).toContain(
-      'The [Caller] line only gives the asker\'s name: use it once at most, never as a "Hi" opener'
-    )
+    expect(en).toContain("No greeting before it. The [Caller] line only gives the asker's name:")
+    expect(en).toContain('that person is "you", the other goes by name')
     expect(en).not.toMatch(/address as 'Hi/)
     const ko = buildCompatibilityCounselorPrompt('ko')
-    expect(ko).toContain('이름은 한 답에 한 번까지만 부르고')
+    expect(ko).toContain(
+      "묻는 사람은 '…님', 상대는 '… 씨'(친구, 가족, 어린 사람이면 이름만)로 말해요"
+    )
+    expect(ko).toContain('그 앞에 인사는 없어요')
   })
 
   it('advice tied to the chart is allowed; the old describe-not-prescribe sheet is gone', () => {
@@ -437,10 +450,10 @@ describe('compat prompt — shape, name, advice', () => {
   it('"which month": all twelve are placed, from the month rows', () => {
     for (const s of [undefined, SAJU]) {
       expect(buildCompatibilityCounselorPrompt('en', s)).toContain(
-        'Asked for the month, place all twelve from the month rows: the best two or three, the ones to avoid, the rest in a few words.'
+        'Asked for the month, read all twelve month rows: the best two or three, the ones to avoid, and the rest grouped in one or two sentences.'
       )
       expect(buildCompatibilityCounselorPrompt('ko', s)).toContain(
-        '몇 월이 좋은지 물으면 달 줄로 열두 달을 모두 놓아요: 가장 좋은 두세 달, 피할 달, 나머지는 몇 마디로.'
+        '몇 월이 좋은지 물으면 달 줄로 열두 달을 모두 봐요: 가장 좋은 두세 달과 피할 달을 말하고, 나머지는 비슷한 달끼리 묶어 한두 문장으로 말해요.'
       )
     }
   })
@@ -449,22 +462,24 @@ describe('compat prompt — shape, name, advice', () => {
     '%s: a day or month inside a hard stretch says why; days carry a weekday',
     (_, s) => {
       const en = buildCompatibilityCounselorPrompt('en', s)
-      expect(en).toContain('if you recommend a month or day in there, say why right there')
-      expect(en).toContain('one or two to skip, with their weekday and why')
+      expect(en).toContain('If you recommend a hard month or day, say why right there.')
+      expect(en).toContain(
+        'one or two to skip, each with its weekday, its reason and its hard side'
+      )
       const ko = buildCompatibilityCounselorPrompt('ko', s)
-      expect(ko).toContain('그 안의 달이나 날을 권할 땐 까닭을 바로 붙여요')
-      expect(ko).toContain('요일, 이유와 함께 말해요')
+      expect(ko).toContain('힘든 달이나 날을 권할 땐 까닭을 바로 붙여요')
+      expect(ko).toContain('요일, 까닭, 힘든 점과 함께 말해요')
     }
   )
 
   it.each(MODES)('%s: words a friend would say, and the year as a number', (_, s) => {
     const en = buildCompatibilityCounselorPrompt('en', s)
-    expect(en).toContain('"Between you", never a seat of the chart.')
+    expect(en).toContain('"Between you", "at home"; never "partnership side" or "birth-day sign".')
     expect(en).toContain(
       `In late December, "this year" is the coming year (for a past question, the one ending); write just the number ("2027").`
     )
     const ko = buildCompatibilityCounselorPrompt('ko', s)
-    expect(ko).toContain("'배우자 자리'는 '둘 사이에서'라고")
+    expect(ko).toContain("'배우자 자리', '관계 쪽'은 '둘 사이에서', '집에서'라고")
     expect(ko).toContain(
       `12월 하순의 '올해'는 다가오는 해예요(지난 일이면 끝나 가는 해). 설명 없이 숫자로 써요("2027년").`
     )

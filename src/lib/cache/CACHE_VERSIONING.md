@@ -30,7 +30,7 @@ Rules:
 - **One constant per cached computation.** A cache that bundles several engine results (the
   counselor context bakes saju, calendar, natal, transit and hellenistic facts) folds in
   `ENGINE_VERSION_TAG`, so a bump in any engine invalidates it too. The counselor key's own `vN`
-  (`COUNSELOR_CTX_FORMAT_VERSION`, `v28` today) only versions the context _format_ — see the table
+  (`COUNSELOR_CTX_FORMAT_VERSION`, `v29` today) only versions the context _format_ — see the table
   below.
 - **One bump per release.** Several unreleased engine changes can ride the same bump; the comment
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
@@ -66,6 +66,7 @@ one computed at cache time.
 | v26     | `v24` (facts only) and `v25` (calculation fixes) were built on separate branches; this is the first format that holds both, so it takes a value above both. It also adds the fourth Jupiter return (age 47) to the life milestones and writes `목성`/`토성` instead of `J`/`S` before the house numbers of the Korean astrology-only year table.                                                                                                                                                                                                                                            |
 | v27     | A life milestone is its date and its name; the one-line meanings, the same for everybody, are gone. The houses Jupiter and Saturn pass through in a year are in the order they are passed (`S4→3` when Saturn moves back). `## MONTHS AHEAD` and the per-turn year detail give each month's first and last day (`2027-02-04~2027-03-05`). Couple blocks: `COMPAT_TIMING_FORMAT_VERSION` v4→v5, `COMPAT_YEARS_FORMAT_VERSION` v1→v2 for the same changes.                                                                                                                                    |
 | v28     | Labels only, in ordinary words; every value, date and row order is the same as in v27. Transit rows start with `planets` (it was `sky`; Korean `행성`), a rooted day master is `own element in the branches`, the legend says `linked` and `opposed`, the 4th house is `home·family`. Korean: `평생 표`, `들어오는 오행`, `배우자 십성`, and the yongsin is the element the chart needs most. The model copies the words it reads, and the old ones came back in the answers. Couple blocks: `COMPAT_TIMING_FORMAT_VERSION` v5→v6, `COMPAT_YEARS_FORMAT_VERSION` v2→v3 for the same labels. |
+| v29     | Labels only; every value, date and row order is the same as in v28. The element column is `its elements` / `그 시기의 오행` (nothing `comes in`), the void legend says what it is good for (preparing and finishing, not starting), the day branch is read for life with a partner (it was `the partner's seat`), and a love year says `turns 32`, so a birthday late in the year is not told a wrong age. Couple blocks: `COMPAT_TIMING_FORMAT_VERSION` v6→v7, `COMPAT_YEARS_FORMAT_VERSION` v3→v4 for the same labels.                                                                    |
 
 `v22` also carries, in the same unreleased version (one bump per release), verdict tails on the
 DAILY rows (reasons on the viewer's today/tomorrow rows only) and a `## AT A GLANCE` block (runs of

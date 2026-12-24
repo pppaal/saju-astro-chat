@@ -193,20 +193,6 @@ export const BRANCH_EL: Record<string, string> = BRANCH_ELEMENT_KO
 // 오행 극(克) 방향 — SSOT FIVE_ELEMENT_RELATIONS.극하는관계 재노출. 표 중복 금지.
 export const EL_CONTROLS: Record<string, string> = FIVE_ELEMENT_RELATIONS.극하는관계
 
-// 십성 짧은 글로싱 — 관계의 질감을 LLM이 곧장 읽게.
-export const SIBSIN_GLOSS: Record<string, string> = {
-  비견: '대등·동지',
-  겁재: '경쟁·협력',
-  식신: '표현·여유',
-  상관: '재능·자유분방',
-  편재: '활동·욕망',
-  정재: '안정·성실',
-  편관: '압박·도전',
-  정관: '책임·규범',
-  편인: '보호·배움',
-  정인: '후원·안정',
-}
-
 // 천을귀인 — constants.CHEONEUL_GWIIN_MAP(SSOT) 재사용. 로컬 복제 금지(드리프트
 // 방지). 소비처는 .includes 로만 보므로 두 지지의 순서는 무관.
 export const CHEONULGWIIN: Record<string, string[]> = CHEONEUL_GWIIN_MAP

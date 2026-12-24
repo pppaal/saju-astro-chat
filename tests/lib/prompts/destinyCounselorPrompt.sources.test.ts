@@ -110,9 +110,10 @@ function sections(prompt: string, heads: string[]): string[] {
 // 크기 상한(글자). 데모(둘 다 EN 9,168자) + 평생 표 + '한눈에' 완결 + 한 타임라인 + H9 문장 그대로 +
 // 인생 전체를 걷는 모양(EN 약 550자) + 짚어 물은 달의 날들(EN 약 170자) + 만 18세가 안 된 사람(EN 약 1,000자).
 // 옛 V2/스타일 C 판은 둘 다 EN 20,477 · 사주만 16,647 · 점성만 14,417 · KO 둘 다 10,137 이었다.
+// 말투를 고친 판에서 3% 남짓 늘렸다: 달·날마다 까닭과 힘든 점, 공망, 앞 답과 말투가 달라도 지금 말투로.
 const MAX_CHARS: Record<PromptLang, Record<ModeName, number>> = {
-  en: { both: 12400, 'saju-only': 11300, 'astro-only': 10800 },
-  ko: { both: 6600, 'saju-only': 6050, 'astro-only': 5750 },
+  en: { both: 12700, 'saju-only': 11700, 'astro-only': 11150 },
+  ko: { both: 6750, 'saju-only': 6150, 'astro-only': 5900 },
 }
 
 describe('destiny counselor prompt — each single-source mode stands on its own', () => {
@@ -315,21 +316,24 @@ describe('destiny counselor prompt — weighs the facts itself, in one fixed ord
         prompt,
         lang === 'en'
           ? [
-              'You weigh each period from its facts, in this order, and write only the result: the element it brings (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against the chart)',
+              'You weigh each period from its facts, in this order, and write only the result: its element (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against the chart)',
               'its ten gods: what it is about',
-              'its unions and clashes: which part of life they touch',
+              'its unions and clashes: which part of life',
+              'the void: better for preparing and finishing than starting',
             ]
           : [
-              '시기는 자료의 사실을 이 순서로 직접 저울질하고 답에는 결과만 써요: 들어오는 오행(용신이 가장 이롭고 희신이 그다음, 기신·구신은 이 차트에 짐)',
+              '시기는 자료의 사실을 이 순서로 직접 저울질하고 답에는 결과만 써요: 그 시기의 오행(용신이 가장 이롭고 희신이 그다음, 기신·구신은 이 차트에 짐)',
               '십성(무엇에 관한 때인지)',
               '합과 충(어느 기둥, 곧 어떤 일인지)',
+              // 공망은 여기서 저울질한다 — 관계 설명에만 있던 때엔 공망인 두 달에 이직을 권했다.
+              '공망(새로 정하기보다 준비와 마무리)',
             ]
       )
-      // 충 하나로 필요한 기운이 오는 때를 어둡게 읽지 않는다.
+      // 충 하나로 용신의 때를 어둡게 읽지 않는다.
       expect(prompt).toContain(
         lang === 'en'
-          ? 'A period with the balancing element brings what they need, even with a clash.'
-          : '충이 있어도 용신이 오면 그 사람에게 필요한 것이 오는 때예요.'
+          ? 'With the balancing element, read a period as helpful even with a clash.'
+          : '용신이면 충이 있어도 이로운 시기로 읽어요.'
       )
       // 용신만 '가장 필요한 오행'이다.
       expect(prompt).toContain(
@@ -364,8 +368,8 @@ describe('destiny counselor prompt — weighs the facts itself, in one fixed ord
     for (const s of [BOTH, ASTRO])
       expect(buildDestinyCounselorPrompt(lang, s)).toContain(
         lang === 'en'
-          ? 'Only a conjunction is on a point or crosses it; a trine or sextile is an easy angle, a square or opposition a tense one ("Jupiter(t) [trine] ASC": an easy angle, not a crossing).'
-          : '그 점 위에 있거나 지나간다는 말은 결합에만 써요. 협력·조화는 편한 각, 긴장·대립은 팽팽한 각이에요("목성(현재) [조화] 상승점"은 지나가는 게 아니라 편한 각).'
+          ? 'Only a conjunction is on a point or crosses it; a trine or sextile helps, a square or opposition strains ("Jupiter(t) [trine] ASC" helps; it does not cross).'
+          : '그 점 위에 있거나 지나간다는 말은 결합에만 써요. 협력·조화는 돕고, 긴장·대립은 힘들게 해요("목성(현재) [조화] 상승점"은 지나가는 게 아니라 돕는 각).'
       )
     expect(buildDestinyCounselorPrompt(lang, SAJU)).not.toMatch(/conjunction|결합/)
   })
@@ -374,8 +378,8 @@ describe('destiny counselor prompt — weighs the facts itself, in one fixed ord
     for (const [, s] of MODES)
       expect(buildDestinyCounselorPrompt(lang, s)).toContain(
         lang === 'en'
-          ? '"When will I marry or meet someone": only the years LOVE YEARS ranks. Open with the top one (in a tie, the soonest), then the others one by one: years for meeting someone or growing closer, never a promise; if none, no year stands out. Then a sentence on love in the next twelve months, even if quiet.'
-          : "'언제 결혼하나요·언제 사람을 만나나요'는 '연애의 해'가 매긴 해만 써요. 1위(동점이면 가장 가까운 해)로 열고 나머지는 한 해씩, 누군가를 만나거나 더 가까워질 수 있는 해로 말하고 약속하지 않아요. 없으면 없다고 해요. 그다음 앞으로 열두 달의 연애를, 조용하더라도 한 문장으로 말해요."
+          ? '"When will I marry or meet someone": only the years LOVE YEARS ranks. Open with the top one (in a tie, the soonest); the same paragraph gives the best months of the next twelve. Then the others, grouped by the reason they share, as years when they may meet someone or grow closer; if none, no year stands out.'
+          : "'언제 결혼하나요·언제 사람을 만나나요'는 '연애의 해'가 매긴 해만 써요. 1위(동점이면 가장 가까운 해)로 열고, 첫 문단에서 앞으로 열두 달 중 그러기 좋은 달도 말해요. 나머지 해는 까닭이 같은 것끼리 묶어, 약속이 아니라 만나거나 가까워질 수 있는 해로 말해요. 없으면 없다고 해요."
       )
   })
 
@@ -436,19 +440,19 @@ describe('destiny counselor prompt — length follows the question', () => {
         .split('\n')
         .find((l) => l.includes(lang === 'en' ? 'about 900 to 1,300 words' : '약 2,800~4,000자')) ??
       ''
+    // 차트 이름을 줄줄이 시키지 않는다 — 앞 두 부분이 별자리 목록이 됐다. 부분의 이름만 준다.
     if (lang === 'en') {
-      expect(full(BOTH)).toContain(
-        'day master and season, element balance, structure, Sun, Moon, rising sign'
-      )
-      expect(full(SAJU)).toContain(
-        'day master and season, element balance, structure, standout stars'
-      )
-      expect(full(ASTRO)).toContain('Sun, Moon, rising sign, chart ruler, tight aspects')
+      for (const s of [BOTH, SAJU, ASTRO]) {
+        expect(full(s)).toContain('five sections under short bold headings: who they are; love')
+        expect(full(s)).not.toMatch(/day master|rising sign|chart ruler/)
+      }
+      expect(full(ASTRO)).toContain('slow-planet passages, eclipses, life milestones')
       for (const s of [BOTH, SAJU]) expect(full(s)).toContain('the ten-year cycle they are in')
     } else {
-      expect(full(BOTH)).toContain('일간과 태어난 계절, 오행의 균형, 격국, 태양·달·상승궁')
-      expect(full(SAJU)).toContain('일간과 태어난 계절, 오행의 균형, 격국, 두드러진 신살')
-      expect(full(ASTRO)).toContain('태양·달·상승궁, 차트의 주인 행성, 좁은 각')
+      for (const s of [BOTH, SAJU, ASTRO]) {
+        expect(full(s)).toContain('다섯 부분으로 써요: 타고난 모습, 연애와 관계')
+        expect(full(s)).not.toMatch(/일간|상승궁|주인 행성/)
+      }
       for (const s of [BOTH, SAJU]) expect(full(s)).toContain('지금 대운')
     }
   })
@@ -461,20 +465,18 @@ describe('destiny counselor prompt — the whole life, walked in order', () => {
     (name, s) => {
       const en = buildDestinyCounselorPrompt('en', s)
       expect(en).toContain('Their whole life ("walk me through my life")')
-      expect(en).toContain(
-        'with its years and starting age, what is likely to happen, what is hard'
-      )
+      expect(en).toContain('with its years and starting age; first what they did or may go through')
       const ko = buildDestinyCounselorPrompt('ko', s)
       expect(ko).toContain('인생 전체("제 인생을 쭉 풀어 주세요")')
       expect(ko).toContain(
-        '연도와 시작 나이(만 나이)를 단 굵은 짧은 제목, 그때 생기기 쉬운 일과 힘든 점'
+        '연도와 시작 나이(만 나이)를 단 굵은 짧은 제목을 달고, 그 사람이 겪었거나 겪을 일로 첫 문장을 시작해 까닭과 힘든 점을 붙여요'
       )
       // 직업도 돈도 한 문장뿐이고, 가장 좋은 때가 여든둘이던 답이 있었다.
-      expect(en).toContain('the biggest thing that may happen within twenty years')
+      expect(en).toContain('naming the one or two events that may come within twenty years')
       expect(en).toContain(
         'jobs that fit, when money comes, love and its best year, family and rest'
       )
-      expect(ko).toContain('앞으로 스무 해 안에 생길 수 있는 가장 큰 일')
+      expect(ko).toContain('앞으로 스무 해 안에 생길 수 있는 큰일 한두 가지')
       expect(ko).toContain(
         '맞는 직업 두세 가지, 돈이 들어오는 때, 사랑과 가장 좋은 해, 가족, 쉬는 습관'
       )
@@ -482,6 +484,13 @@ describe('destiny counselor prompt — the whole life, walked in order', () => {
       if (name !== 'saju-only') {
         expect(en).toMatch(/Everyone meets (?:the life milestones|them) at that age/)
         expect(ko).toMatch(/누구나 그 나이에 겪으니/)
+      }
+      // 표가 시작하기 전의 해는 견줄 수 없다 — 2007~2017 구간에서 표에 든 두 해만 '두드러진 해'라고 한 답이 있었다.
+      if (name !== 'astro-only') {
+        expect(en).toContain(
+          'only where YEAR TABLE has all its years, the one or two that stand out'
+        )
+        expect(ko).toContain("'해마다' 표에 그 구간의 해가 다 있을 때만 두드러지는 한두 해도")
       }
       if (name === 'both') {
         expect(en).toContain('three at most, as they show in this life')
@@ -549,9 +558,9 @@ describe('destiny counselor prompt — every row that touches the part of life a
   // 데모 점검: 연애 답이 연애에 닿는 구간 셋 중 둘을 빠뜨렸다.
   const ALL_ROWS: Record<PromptLang, (where: string) => string> = {
     en: (where) =>
-      `For the part of life they ask about, weigh every row that touches it inside the window you discuss (${where}), easy and hard alike, and join touching or similar months into three or four stretches.`,
+      `For the part of life they ask about, weigh every row that touches it inside the window you discuss (${where}), easy and hard alike.`,
     ko: (where) =>
-      `묻는 삶의 영역은, 이야기하는 기간 안에서 그 영역에 닿는 줄(${where})을 편한 것이든 힘든 것이든 빼지 않고 저울질하고, 맞닿거나 비슷한 달은 묶어 서너 구간으로 말해요.`,
+      `묻는 삶의 영역은, 이야기하는 기간 안에서 그 영역에 닿는 줄(${where})을 편한 것이든 힘든 것이든 빼지 않고 저울질해요.`,
   }
   const WHERE: Record<PromptLang, Record<'both' | 'saju', string>> = {
     // 영역별 색인('한눈에')은 둘 다 모드의 자료에만 있다 — 사주만이면 표의 줄에서 찾는다.
@@ -571,18 +580,25 @@ describe('destiny counselor prompt — every row that touches the part of life a
     expect(astro).toContain(ASTRO_ALL[lang])
     for (const p of [both, saju]) expect(p).not.toContain(ASTRO_ALL[lang])
     for (const p of [saju, astro]) expect(p).not.toContain(WHERE[lang].both)
-    // 권하는 창엔 힘든 점도 함께 — 힘든 구간은 언제 끝나는지까지.
+    // 힘든 구간은 언제 끝나는지까지. 구간마다 힘든 점은 '초점 질문'의 모양이 시킨다.
     for (const p of [both, saju])
       expect(p).toContain(
         lang === 'en'
-          ? 'Recommend a window where the facts favor that part of life, with its hard side too; for a hard one, say what helps and when the data ends it.'
-          : '구간은 사실이 그 영역에 이로운 곳을 권하고 힘든 점도 함께 말해요. 힘든 때는 무엇을 하면 나은지와 자료에서 언제 끝나는지를 말해요.'
+          ? 'Recommend a window where the facts favor that part of life; for a hard one, say what helps and when the data ends it.'
+          : '구간은 사실이 그 영역에 이로운 곳을 권해요. 힘든 때는 무엇을 하면 나은지와 자료에서 언제 끝나는지를 말해요.'
       )
     expect(astro).toContain(
       lang === 'en'
         ? 'Recommend a window only where Jupiter, a trine or a sextile is on a key point, with its hard side; a slow run ends where the data ends it.'
         : '구간은 목성이나 협력·조화가 중요한 점에 닿을 때만 힘든 점과 함께 권해요. 느린 구간은 자료가 적은 날 끝나요.'
     )
+    // 한 해를 물으면 빈 달이 없다 — 이직을 물은 답이 1월과 10월을 통째로 건너뛰었다.
+    for (const [, s] of MODES)
+      expect(buildDestinyCounselorPrompt(lang, s)).toMatch(
+        lang === 'en'
+          ? /\(a year means January to December\) into three or four stretches with no month left out; each gets .*its hard side/
+          : /한 해면 1월부터 12월까지\)은 빈 달 없이 서너 구간으로 나누고, 구간마다 .*힘든 점/
+      )
     // 이웃 줄을 잇는 건 맞닿을 때만 — 그 밖엔 한 줄이 적은 그대로.
     for (const [, s] of MODES)
       expect(buildDestinyCounselorPrompt(lang, s)).toContain(
@@ -612,7 +628,7 @@ describe('destiny counselor prompt — a whole life (life map, year table, year 
         expect(p).toContain('YEAR TABLE')
         expect(p).toMatch(/from ten (years )?back to thirty ahead/)
         expect(p).toContain('never re-lived as a disaster')
-        expect(p).toContain('never a promise')
+        expect(p).toContain('as years when they may meet someone or grow closer')
       }
       for (const p of [both, saju]) {
         expect(p).toContain(
@@ -630,7 +646,7 @@ describe('destiny counselor prompt — a whole life (life map, year table, year 
       for (const p of [both, saju, astro]) {
         expect(p).toContain("'해마다'")
         expect(p).toContain('재난처럼 다시 겪게 하지 않아요')
-        expect(p).toContain('약속하지 않아요')
+        expect(p).toContain('약속이 아니라 만나거나 가까워질 수 있는 해로')
       }
       for (const p of [both, saju]) {
         expect(p).toContain("<daily_context>에 '그해 달마다'가 있으면 그해의 달이에요.")
@@ -767,21 +783,24 @@ describe('destiny counselor prompt — safety lines in every mode', () => {
 describe('destiny counselor prompt — endings that fit the person', () => {
   it.each(MODES)('%s: one thing to do now, fitted to the question, no invented plans', (_, s) => {
     expect(buildDestinyCounselorPrompt('en', s)).toContain(
-      'End with one thing to do now that fits the question (a call, something to ask, a date to book; rarely writing); invent no plans for them.'
+      'End with one thing to do now that fits the question (such as who to talk to and what to say); invent no plans for them.'
     )
     expect(buildDestinyCounselorPrompt('ko', s)).toContain(
-      '끝에는 질문에 맞고 지금 할 수 있는 일 하나만 권해요(전화, 물어볼 말, 잡을 날짜; 글쓰기는 가끔만). 없는 약속이나 계획은 지어내지 않아요.'
+      '끝에는 질문에 맞고 지금 할 수 있는 일 하나만 권해요(누구에게 무슨 말을 할지처럼). 없는 약속이나 계획은 지어내지 않아요.'
     )
   })
 
-  it.each(MODES)('%s: a named month — its days with why, and advice for that weekday', (_, s) => {
-    expect(buildDestinyCounselorPrompt('en', s)).toContain(
-      'each weighed inside that month, with why and advice that suits its weekday'
-    )
-    expect(buildDestinyCounselorPrompt('ko', s)).toContain(
-      '요일과 이유, 그 요일에 맞는 일과 함께 짚어요'
-    )
-  })
+  it.each(MODES)(
+    '%s: a named month — its days with the reason in their row, the hard side and one thing to do',
+    (_, s) => {
+      expect(buildDestinyCounselorPrompt('en', s)).toContain(
+        'each weighed inside that month, with its weekday, the reason its row gives, its hard side and one thing to do'
+      )
+      expect(buildDestinyCounselorPrompt('ko', s)).toContain(
+        '그날 줄이 말하는 까닭과 힘든 점, 할 일 하나를 말해요'
+      )
+    }
+  )
 
   it('a day recommended inside a hard time says why (the modes that weigh both)', () => {
     for (const s of [BOTH, SAJU]) {

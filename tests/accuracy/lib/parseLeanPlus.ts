@@ -31,7 +31,7 @@
  *   ## AT A GLANCE (…)            the same rows indexed by part of life, dates as inclusive `A~B`:
  *     `work (month pillar): year 2027 丁癸 clash · <d>~<d> (now) 子卯 punishment · … · planets Saturn
  *     <d>~<d> ([square] MC <d>)` (`areaIndex` parses it).
- *   ## LOVE YEARS (…)             `rank 1 (tie): 2032 壬子 age 40, seat union · …` (`loveYears`)
+ *   ## LOVE YEARS (…)             `rank 1 (tie): 2032 壬子 turns 40, seat union · …` (`loveYears`)
  *   ## DAILY (…)                  `<d> Mon (today) 乙卯 (…): <facts without love signs>`
  *
  * Compat (cachedUserContext): `== Participants ==` … `== Natal core ==` (`A: 乙亥/己卯/庚子/hour unknown
@@ -788,7 +788,9 @@ export function loveYears(daily: string): LoveYearRank[] {
     const m = /^(?:rank (\d+)|(\d+)위)( \((?:tie|동점)\))?: (.*)$/.exec(line.trim())
     if (!m) return []
     const years = m[4].split(' · ').flatMap((x) => {
-      const y = new RegExp(`^(\\d{4})(?: ${P})? (?:age |만 )(\\d+)세?, (.*)$`).exec(x)
+      const y = new RegExp(`^(\\d{4})(?: ${P})? (?:turns |만 )(\\d+)(?:세가 되는 해)?, (.*)$`).exec(
+        x
+      )
       return y ? [{ year: +y[1], age: +y[2], signs: y[3].split(', ') }] : []
     })
     return [{ rank: +(m[1] ?? m[2]), tie: !!m[3], years }]

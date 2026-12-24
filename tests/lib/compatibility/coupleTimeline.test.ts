@@ -147,7 +147,7 @@ describe('formatCoupleYears', () => {
     const lines = formatCoupleYears(table(2028, 2030), 'en', LOVE).split('\n')
     expect(lines[0]).toBe('== COUPLE YEARS ==')
     expect(lines[1]).toBe(
-      `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = age reached that year (ten gods): elements it brings (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars · love signs. What the year does to the partner's day pillar = the "day" relation in the partner's part. pair = what its branch does to the two day branches together)`
+      `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = the age that person turns that year (ten gods): its elements (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars · love signs. What the year does to the partner's day pillar = the "day" relation in the partner's part. pair = what its branch does to the two day branches together)`
     )
     expect(lines.slice(2, 6).map((l) => l.split(':')[0])).toEqual([
       '- ten gods',
@@ -180,8 +180,8 @@ describe('formatCoupleYears', () => {
     const lines = formatCoupleYears(table(2026, 2037), 'en', LOVE).split('\n')
     // 庚(A): 수 용신 · 화 기신, 辛(B): 목 용신 · 토 기신 — 병오·정미(화)·병진·정사(화), 무신~경술(토)…
     expect(lines.filter((l) => l.startsWith('at a glance'))).toEqual([
-      'at a glance · the balancing element comes: A 2031~2033 · B 2034~2035',
-      'at a glance · the burdening element comes: A 2026~2027, 2036~2037 · B 2027~2030, 2033, 2036 · both 2027, 2036',
+      'at a glance · with the balancing element (a clash, punishment or break in the same stretch is in its row): A 2031~2033 · B 2034~2035',
+      'at a glance · with the burdening element: A 2026~2027, 2036~2037 · B 2027~2030, 2033, 2036 · both 2027, 2036',
       'at a glance · day branch joined (union or trine): A 2029 · B 2036',
       'at a glance · day branch clashed: A 2030 · B 2035',
     ])
@@ -198,13 +198,13 @@ describe('formatCoupleYears', () => {
         .split('\n')
         .filter((l) => /^(?:at a glance|한눈에)/.test(l))
     expect(glance('en')).toEqual([
-      'at a glance · the balancing element comes: A 2031~2033 · B 2034~2035',
-      'at a glance · the burdening element comes: A 2026~2027, 2036~2037 · B none (this chart has no burdening element)',
+      'at a glance · with the balancing element (a clash, punishment or break in the same stretch is in its row): A 2031~2033 · B 2034~2035',
+      'at a glance · with the burdening element: A 2026~2027, 2036~2037 · B none (this chart has no burdening element)',
       'at a glance · day branch joined (union or trine): A 2029 · B 2036',
       'at a glance · day branch clashed: A 2030 · B 2035',
     ])
     expect(glance('ko')[1]).toBe(
-      '한눈에 · 기신 오행이 들어옴: A 2026~2027, 2036~2037 · B 없음(이 차트엔 기신이 없음)'
+      '한눈에 · 기신 오행이 든 때: A 2026~2027, 2036~2037 · B 없음(이 차트엔 기신이 없음)'
     )
   })
 
@@ -371,7 +371,7 @@ describe('COUPLE LOVE YEARS — the year of a big step, picked by code on both c
     const en = formatCoupleLoveYears(table(2016, 2056), TODAY, 'en').split('\n')
     expect(en).toEqual([
       '== COUPLE LOVE YEARS ==',
-      `(for when to marry or move in together: 2027~2032 ranked by code on both people's love signs added up, partner star and seat union, then peach blossom; a seat clash is shown, not counted; "none" = no love sign for that person that year; years on one line tie)`,
+      `(for when to marry or move in together: 2027~2032 ranked by code on both people's love signs added up, partner star and seat union, then peach blossom; a seat clash is shown, not counted; the number after a name = the age they turn that year; "none" = no love sign for that person that year; years on one line tie)`,
       'rank 1: 2029 己酉 (A 39 seat union, peach blossom; B 41 none)',
       'rank 2: 2027 丁未 (A 37 partner star; B 39 none)',
     ])
@@ -461,7 +461,7 @@ describe('COUPLE MONTHS / COUPLE YEAR DETAIL', () => {
     )
     expect(lines[5]).toMatch(/ \| pair: 卯酉 clash on the 辰酉 union$/)
     expect(lines).toContain(
-      'at a glance · the balancing element comes: A 2026-12-06~2027-01-04, 2027-02-04~2027-04-04 · B 2027-02-04~2027-04-04 · both 2027-02-04~2027-04-04'
+      'at a glance · with the balancing element (a clash, punishment or break in the same stretch is in its row): A 2026-12-06~2027-01-04, 2027-02-04~2027-04-04 · B 2027-02-04~2027-04-04 · both 2027-02-04~2027-04-04'
     )
     expect(lines).toContain('at a glance · day branch clashed: A none · B 2027-03-06~2027-04-04')
     expect(lines.join('\n')).not.toMatch(JUDGED)

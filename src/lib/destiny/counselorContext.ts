@@ -280,7 +280,7 @@ export const DAILY_WINDOW_DAYS = 14
  * 시작하고 '(보는 사람 오늘)' 표지를 단다 — 끝은 늘 오늘+13일. 일진은 날짜 산술(getIljinCalendar)
  * — 출생시각과 무관하므로 시간 미상이어도 싣고, 그때는 시주와의 관계만 뺀다(includeHour=false).
  * 관계는 detectLuckRelationsAll(표 조회) — 캘린더 saju-hyeongchung 추출기와 같은 표·같은 형
- * 교리. 칸은 달 줄과 같다(들어오는 오행과 역할 · 원국 관계) — 판정은 없다.
+ * 교리. 칸은 달 줄과 같다(그 시기의 오행과 역할 · 원국 관계) — 판정은 없다.
  */
 function buildIljinWindowBlock(
   dayMaster: DayMaster,
@@ -338,7 +338,7 @@ function buildIljinWindowBlock(
   const dmName = dayMaster?.name || '?'
   const pillars = natalPillarsLabel(natal.includeHour, locale)
   const header = L(
-    `## 일진 ${lines.length}일 (일주(십신: 본인 일간 ${dmName} 기준): 들어오는 오행 · 원국 ${pillars} 관계)`,
+    `## 일진 ${lines.length}일 (일주(십신: 본인 일간 ${dmName} 기준): 그날의 오행 · 원국 ${pillars} 관계)`,
     `## DAILY (${lines.length} days · day pillar (ten-gods rel. to day master ${dmName}): elements · relations to natal ${pillars})`
   )
   return `${header}\n${lines.join('\n')}`
@@ -473,7 +473,7 @@ function buildInstructions(
       '- dates: all YYYY-MM-DD; a period runs from its "from" date until the "next … from" date.'
     )
 
-    // 나이·십성·들어오는 오행·관계·연애 신호 범례 — 데이터의 실제 라벨을 가리킨다. 줄마다 무엇이 계산된
+    // 나이·십성·그 시기의 오행·관계·연애 신호 범례 — 데이터의 실제 라벨을 가리킨다. 줄마다 무엇이 계산된
     // 것인지만 쉬운 말로 적고, 좋다·나쁘다는 적지 않는다(저울질은 프롬프트의 순서대로 모델이 한다).
     lines.push(
       sources.saju
@@ -891,7 +891,7 @@ export async function buildDestinyContext(
     }
 
   // === LIFE MAP (평생 지도 — stable) ===
-  // 대운 열 칸(들어오는 오행·관계·연애 신호·그 안의 생애 마디) + 해마다 표(10년 전~30년 뒤). 하루하루 바뀌지
+  // 대운 열 칸(그 시기의 오행·관계·연애 신호·그 안의 생애 마디) + 해마다 표(10년 전~30년 뒤). 하루하루 바뀌지
   // 않아 cached prefix 에 둔다 — 해마다 표의 창만 해가 바뀔 때 움직인다(캐시 키에 해를 접는다).
   // 점성이 실패했으면(degraded) 점성 부분(마디·하우스) 없이 사주만. 연애의 해 순위는 '오늘부터'가
   // 기준이라 같은 표에서 골라 daily 에 싣는다(loveYears — 질문을 보지 않는다).
@@ -1464,7 +1464,7 @@ function buildSajuSection(
   }
   // 시기 줄(대운·세운·월운·일진)이 읽는 본명 재료 하나 — 평생 지도(lifeMap)와 같은 함수·같은 칸.
   const period0 = periodNatalOf(facts, birth.gender)
-  /** 한 시기의 사실 — 들어오는 오행과 역할 · 원국 관계 · 연애 신호(판정 없음). */
+  /** 한 시기의 사실 — 그 시기의 오행과 역할 · 원국 관계 · 연애 신호(판정 없음). */
   const factsOf = (stem: string, branch: string, relations?: string) =>
     formatPeriodFacts(period0, stem, branch, locale, relations ? { relations } : {})
   // 지금 대운·세운·다음 세운·월운의 사실 줄 — 날짜 줄 아래 한 블록으로 모은다.
@@ -1644,7 +1644,7 @@ function buildSajuSection(
       `${L('월운', 'month')} ${current.wolun.stem}${current.wolun.branch}: ${factsOf(current.wolun.stem, current.wolun.branch)}`
     )
   }
-  // 지금 대운·세운·다음 세운·월운 × 본명 — 들어오는 오행과 역할, 관계 전부(S32: 천간 합·충, 지지 충·육합·
+  // 지금 대운·세운·다음 세운·월운 × 본명 — 그 시기의 오행과 역할, 관계 전부(S32: 천간 합·충, 지지 충·육합·
   // 형·파·해·원진·반합, 국 완성 삼합)와 공망(S34), 연애 신호. 표 조회만, 판정·가중치 없음. 달 줄과 같은
   // 칸이라 모델이 시기끼리 바로 견준다. 일진은 ## DAILY 의 각 행(S31)에 있다.
   if (nowRows.length) {
@@ -1664,7 +1664,7 @@ function buildSajuSection(
 
   // ## 향후 월운(D8, 첫 줄 = 다음 월운 D5) — 다음 달부터 오늘+365일 안에 시작하는 월주마다 한 줄:
   // 시작일~끝날(節 순간의 출생 tz 날짜, 다음 節 전날까지 — 끝을 스스로 셈하다 하루 어긋난 답이 있었다) ·
-  // 십성 · 들어오는 오행 · 본명 관계 토큰(공망이면 void) · 연애 신호.
+  // 십성 · 그 시기의 오행 · 본명 관계 토큰(공망이면 void) · 연애 신호.
   // 이번 달은 TIMING 에만(R8).
   const timelineWindows = monthTimelineWindows(todayIso, tz, 365)
   const monthRows = timelineWindows

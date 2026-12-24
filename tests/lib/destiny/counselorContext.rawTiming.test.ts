@@ -1,7 +1,7 @@
 /**
  * 상담사 컨텍스트 — 사주 raw 사실 + 한 타임라인 날짜. 좋다/나쁘다·점수·등급·판정 어휘는 없다(소유자
  * 결정: 모델은 엔진이 계산한 것을 받고 저울질은 스스로 한다). 대운·해·달·날 줄은 모두 같은 칸이다 —
- * 들어오는 오행과 이 차트에서의 역할 · 원국 관계 · 연애 신호(날 줄은 연애 신호 없음).
+ * 그 시기의 오행과 이 차트에서의 역할 · 원국 관계 · 연애 신호(날 줄은 연애 신호 없음).
  *
  * 시간 사실은 전부
  * 보는 사람 현지 날짜 한 타임라인(언제나 YYYY-MM-DD — LEAN+)에 실어 LLM 이 사주와 점성을
@@ -282,7 +282,7 @@ describe('S31 — DAILY rows carry relations to natal year/month/day/hour', () =
   it('KO rows keep the 일진 14일 header anchor and the 공망 tail', async () => {
     const { daily } = await buildDestinyContext(A, DEC7, 'ko', undefined, SAJU_ONLY)
     expect(daily).toContain(
-      '## 일진 14일 (일주(십신: 본인 일간 庚 기준): 들어오는 오행 · 원국 년/월/일/시 관계)'
+      '## 일진 14일 (일주(십신: 본인 일간 庚 기준): 그날의 오행 · 원국 년/월/일/시 관계)'
     )
     expect(daily).toContain(
       '2026-12-12 토 庚申 (비견/비견): 금(한신) x2 · 申巳 육합,형,파 월 · 공망 申'

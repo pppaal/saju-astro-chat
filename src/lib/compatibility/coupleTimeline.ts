@@ -6,7 +6,7 @@
  *   '2027 丁未 | A 37 (Direct Officer/Direct Resource): Fire burdening/Earth rival · 未午 union year
  *    · partner star · J12→1 S8 | B 39 (…): …'
  *
- * 한 사람의 칸은 운명 상담 데이터와 같은 모양이다(periodFacts): 십성 · 들어오는 오행과 그 사람 차트에서의
+ * 한 사람의 칸은 운명 상담 데이터와 같은 모양이다(periodFacts): 십성 · 그 시기의 오행과 그 사람 차트에서의
  * 역할 · 그 사람 원국 관계 · 연애 신호 · 그 사람 차트의 느린 행성(해: 목성·토성이 지나는 하우스와 생애
  * 마디, 달: 그달에 정확해지는 목성~명왕성의 각). 해와 달은 두 사람에게 같은 간지라, 그 시기가 상대의
  * 일주에 하는 일은 상대 칸의 '일' 관계다. 대운은 저마다 달라서 상대 일주와의 관계를 따로 적는다.
@@ -290,7 +290,7 @@ function onPartnerDay(p: CouplePillar, who: Who, partner: PeriodNatal, lang: Lan
   return `${lang === 'ko' ? `${who}에게` : `to ${who}`} ${toks.join(', ')}`
 }
 
-/** 한 사람의 칸 — 'A 37 (십성): 들어오는 오행 · 관계 · 연애 신호 · 느린 행성'. */
+/** 한 사람의 칸 — 'A 37 (십성): 그 시기의 오행 · 관계 · 연애 신호 · 느린 행성'. */
 function halfText(
   who: Who,
   n: PeriodNatal | null | undefined,
@@ -355,14 +355,14 @@ const seat =
 
 const INDEX: ReadonlyArray<{ en: string; ko: string; hit: Hit; role?: ElementRole }> = [
   {
-    en: 'the balancing element comes',
-    ko: '용신 오행이 들어옴',
+    en: 'with the balancing element (a clash, punishment or break in the same stretch is in its row)',
+    ko: '용신 오행이 든 때(그 안의 충·형·파는 그 줄에)',
     hit: brings('balancing'),
     role: 'balancing',
   },
   {
-    en: 'the burdening element comes',
-    ko: '기신 오행이 들어옴',
+    en: 'with the burdening element',
+    ko: '기신 오행이 든 때',
     hit: brings('burdening'),
     role: 'burdening',
   },
@@ -470,8 +470,8 @@ export function formatCoupleYears(t: CoupleYears, lang: Lang, o: CoupleFormatOpt
     const love = o.love ? (ko ? ' · 연애 신호' : ' · love signs') : ''
     out.push(
       ko
-        ? `(사주 해마다 한 줄, 입춘(2월 초)에 바뀜: 간지 | A 의 칸 | B 의 칸. 칸 = 그해 되는 만 나이 (십성): 들어오는 오행(천간/지지, 그 사람 차트에서의 역할) · 그 사람 원국 관계${love}${js}${marks}. 그해가 상대의 일주에 하는 일 = 상대 칸의 '일' 관계. 두 일지 = 그해 지지가 두 사람 일지에 함께 하는 일)`
-        : `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = age reached that year (ten gods): elements it brings (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars${love}${js}${marks}. What the year does to the partner's day pillar = the "day" relation in the partner's part. pair = what its branch does to the two day branches together)`,
+        ? `(사주 해마다 한 줄, 입춘(2월 초)에 바뀜: 간지 | A 의 칸 | B 의 칸. 칸 = 그해 생일에 되는 만 나이 (십성): 그 시기의 오행(천간/지지, 그 사람 차트에서의 역할) · 그 사람 원국 관계${love}${js}${marks}. 그해가 상대의 일주에 하는 일 = 상대 칸의 '일' 관계. 두 일지 = 그해 지지가 두 사람 일지에 함께 하는 일)`
+        : `(one row per saju year from Ipchun, early February: pillar | A's part | B's part. A part = the age that person turns that year (ten gods): its elements (stem/branch, each with its role in that person's chart) · relations to that person's natal pillars${love}${js}${marks}. What the year does to the partner's day pillar = the "day" relation in the partner's part. pair = what its branch does to the two day branches together)`,
       ...periodLegendLines(lang, { includeHour: pa.includeHour || pb.includeHour, love: o.love })
     )
     const first = rows[0].a.from
@@ -499,8 +499,8 @@ export function formatCoupleYears(t: CoupleYears, lang: Lang, o: CoupleFormatOpt
   } else {
     out.push(
       ko
-        ? `(달력 해마다 한 줄: A 의 칸 | B 의 칸. 칸 = 그해 되는 만 나이${js}${marks})`
-        : `(one row per calendar year: A's part | B's part. A part = age reached that year${js}${marks})`
+        ? `(달력 해마다 한 줄: A 의 칸 | B 의 칸. 칸 = 그해 생일에 되는 만 나이${js}${marks})`
+        : `(one row per calendar year: A's part | B's part. A part = the age that person turns that year${js}${marks})`
     )
   }
   out.push(...houseNotes(t, lang))
@@ -588,8 +588,8 @@ export function formatCoupleLoveYears(t: CoupleYears, today: string, lang: Lang)
   ].join(ko ? ', 다음 ' : ', then ')
   const clash = saju ? (ko ? '; 일지 충은 적기만 함' : '; a seat clash is shown, not counted') : ''
   const head = ko
-    ? `${name}\n(결혼·함께 살 시기용: ${w.from}~${w.to}년을 두 사람의 연애 신호를 더해 코드가 매긴 순위. ${rule} 순으로 무겁게 봄${clash}; '없음' = 그 사람에겐 그해 연애 신호가 없음; 한 줄의 해들은 동점)`
-    : `${name}\n(for when to marry or move in together: ${w.from}~${w.to} ranked by code on both people's love signs added up, ${rule}${clash}; "none" = no love sign for that person that year; years on one line tie)`
+    ? `${name}\n(결혼·함께 살 시기용: ${w.from}~${w.to}년을 두 사람의 연애 신호를 더해 코드가 매긴 순위. ${rule} 순으로 무겁게 봄${clash}; 이름 뒤 숫자 = 그해 생일에 되는 만 나이; '없음' = 그 사람에겐 그해 연애 신호가 없음; 한 줄의 해들은 동점)`
+    : `${name}\n(for when to marry or move in together: ${w.from}~${w.to} ranked by code on both people's love signs added up, ${rule}${clash}; the number after a name = the age they turn that year; "none" = no love sign for that person that year; years on one line tie)`
   if (!ranks.length)
     return `${head}\n${ko ? '순위에 넣을 만한 연애 신호가 든 해가 없음' : 'no year in that span carries enough love signs to rank'}`
   // 점성만인데 하우스가 없는 사람(출생 시각·장소 미상)은 '없음'이 아니라 '알 수 없음'이다.

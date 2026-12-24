@@ -1,7 +1,7 @@
 /**
  * 평생 지도(LIFE MAP) — 한 사람의 평생 날짜 재료(순수, 시계 없음 — now 주입).
  *
- *   - 대운 열 칸마다: 나이·시작~끝 날짜·간지·십성·그 시기의 사실(들어오는 오행과 이 차트에서의 역할 ·
+ *   - 대운 열 칸마다: 나이·시작~끝 날짜·간지·십성·그 시기의 사실(오행과 이 차트에서의 역할 ·
  *     원국 관계 · 연애 신호 — periodFacts)과, 그 10년 안에 드는 점성 생애 마디(정확 순간이 있는 것만 —
  *     calculateOuterPlanetMilestones + 네 번째 목성 회귀).
  *   - 해마다 표(기본 10년 전~30년 뒤): 세운 간지·같은 사실 칸과, 출생 시각·장소를 알 때 목성·토성이
@@ -407,7 +407,7 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
   const { period } = map
   const out: string[] = []
   const astroMarks = map.sources.astro && map.houses === 'ok'
-  // 대운·세운 한 칸 — '(십성): 들어오는 오행 · 원국 관계 · 연애 신호'.
+  // 대운·세운 한 칸 — '(십성): 그 시기의 오행 · 원국 관계 · 연애 신호'.
   const facts = (n: PeriodNatal, stem: string, branch: string) =>
     `(${tenGodsPair(n.dayStem, stem, branch, locale)}): ${formatPeriodFacts(n, stem, branch, locale, { brief: true })}`
   if (period && map.cycles.length) {
@@ -419,8 +419,8 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
     const pillars = natalPillarsLabel(period.includeHour, locale)
     out.push(
       ko
-        ? `## 평생 표 (대운마다: 나이, 시작~끝, 간지(십성): 들어오는 오행(천간/지지, 이 차트에서의 역할) · 원국 ${pillars} 관계 · 연애 신호${ms})`
-        : `## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods): elements it brings (stem/branch, each with its role in this chart) · relations to natal ${pillars} · love signs${ms})`
+        ? `## 평생 표 (대운마다: 나이, 시작~끝, 간지(십성): 그 시기의 오행(천간/지지, 이 차트에서의 역할) · 원국 ${pillars} 관계 · 연애 신호${ms})`
+        : `## LIFE MAP (ten-year cycles: ages, from~through, pillar (ten gods): its elements (stem/branch, each with its role in this chart) · relations to natal ${pillars} · love signs${ms})`
     )
     for (const c of map.cycles) {
       const ages = ko ? `${c.startAge}~${c.endAge}세` : `${c.startAge}~${c.endAge}`
@@ -455,14 +455,14 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
     if (period) {
       out.push(
         ko
-          ? `## 해마다 (사주 해, 입춘(2월 초)부터; 간지, 그해 되는 만 나이, (십성); 나머지 칸은 평생 표와 같음${js})`
-          : `## YEAR TABLE (saju years from Ipchun, early February; pillar, age reached that year, (ten gods); the rest as in LIFE MAP${js})`
+          ? `## 해마다 (사주 해, 입춘(2월 초)부터; 간지, 그해 생일에 되는 만 나이, (십성); 나머지 칸은 평생 표와 같음${js})`
+          : `## YEAR TABLE (saju years from Ipchun, early February; pillar, the age they turn that year, (ten gods); the rest as in LIFE MAP${js})`
       )
     } else {
       out.push(
         ko
-          ? `## 해마다 (달력 해; 그해 되는 만 나이${js})`
-          : `## YEAR TABLE (calendar years; age reached that year${js})`
+          ? `## 해마다 (달력 해; 그해 생일에 되는 만 나이${js})`
+          : `## YEAR TABLE (calendar years; the age they turn that year${js})`
       )
     }
     const note = map.sources.astro ? houseNote(map.houses, locale) : ''
@@ -486,7 +486,7 @@ export function formatLifeMap(map: LifeMap, locale: Locale): string {
 // ─── 그해 달마다(질문이 12개월 창 밖의 해를 물을 때) ────────────────────────────────────────
 
 /**
- * 그해(달력 해)에 시작하는 월주 12줄 — ## MONTHS AHEAD 와 같은 칸: 시작일~끝날 · 월주 (십성): 들어오는 오행 ·
+ * 그해(달력 해)에 시작하는 월주 12줄 — ## MONTHS AHEAD 와 같은 칸: 시작일~끝날 · 월주 (십성): 그 시기의 오행 ·
  * 원국 관계 · 연애 신호. 앞에 그 사주 해(세운) 한 줄.
  */
 export function buildYearDetail(

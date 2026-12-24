@@ -201,6 +201,6 @@ describe('buildCounselorMetaLines (B4 · R3)', () => {
   })
 
   it("format version is v27 (v18 is claude/counselor-quality-3's; v20 is its merge-resolution value)", () => {
-    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v28')
+    expect(COUNSELOR_CTX_FORMAT_VERSION).toBe('v29')
   })
 })

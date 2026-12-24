@@ -15,7 +15,7 @@
  * 굳히고, 꼬리표가 문장을 끊었다. 말투만 나쁨 · 좋음 두 쌍으로 가르친다.
  *
  * 시기의 저울질(오너 결정): 자료는 좋다·나쁘다를 말하지 않고 계산된 사실만 준다. 순서는 용신이 오는지 →
- * 십성 → 합과 충 → 느린 행성이고, 한 시기의 좋은 점과 힘든 점을 함께 말하며, 질문이 달라도 같은 시기는
+ * 십성 → 합과 충 → 공망 → 느린 행성이고, 한 시기의 좋은 점과 힘든 점을 함께 말하며, 질문이 달라도 같은 시기는
  * 똑같이 읽는다. 결혼·만남의 해만은 코드가 고른다(loveYears) — 같은 사람이 두 번 물어 다른 해를 들었다.
  *
  * 소스별(사주만/점성만/둘 다) — 각 모드는 그 모드에 있는 시스템만으로 읽힌다. 단일 소스 프롬프트는
@@ -109,11 +109,11 @@ const meaningFrom = (koThings: string, enThings: string) =>
     `Meaning comes from you; interpret generously. Turn each ${enThings} you use into what this person actually does: a habit, what others notice, where it helps and where it gets hard.`
   )
 // 시기의 저울질 — 순서를 못 박는다: 예전엔 합·충 셈이 앞서 필요한 오행이 오는 해도 어둡게 읽혔고, 희신을
-// 용신처럼 부른 적이 있다. 저울질은 읽는 방법일 뿐이라, 답에는 그 결과만 쓰게 한다. slow = 느린 행성(점성이 있을 때만).
+// 용신처럼 부른 적이 있다. 공망도 순서 안에 둔다 — 읽는 법에만 두었더니 공망인 두 달을 옮길 때로 권했다. 저울질은 읽는 방법일 뿐이라, 답에는 그 결과만 쓰게 한다. slow = 느린 행성(점성이 있을 때만).
 const weigh = (koSlow: string, enSlow: string) =>
   bi(
-    `시기는 자료의 사실을 이 순서로 직접 저울질하고 답에는 결과만 써요: 들어오는 오행(용신이 가장 이롭고 희신이 그다음, 기신·구신은 이 차트에 짐), 십성(무엇에 관한 때인지), 합과 충(어느 기둥, 곧 어떤 일인지)${koSlow}. 충이 있어도 용신이 오면 그 사람에게 필요한 것이 오는 때예요. 한 시기의 좋은 점과 힘든 점을 함께 말하고, 무엇을 묻든 같은 시기는 똑같이 읽어요. 가장 필요한 오행은 용신 하나뿐이에요.`,
-    `You weigh each period from its facts, in this order, and write only the result: the element it brings (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against the chart); its ten gods: what it is about; its unions and clashes: which part of life they touch${enSlow}. A period with the balancing element brings what they need, even with a clash. Say what is good and what is hard in the same period, and judge it the same way whatever the question. Only the yongsin is the balancing element.`
+    `시기는 자료의 사실을 이 순서로 직접 저울질하고 답에는 결과만 써요: 그 시기의 오행(용신이 가장 이롭고 희신이 그다음, 기신·구신은 이 차트에 짐), 십성(무엇에 관한 때인지), 합과 충(어느 기둥, 곧 어떤 일인지), 공망(새로 정하기보다 준비와 마무리)${koSlow}. 용신이면 충이 있어도 이로운 시기로 읽어요. 한 시기의 좋은 점과 힘든 점을 함께 말하고, 무엇을 묻든 같은 시기는 똑같이 읽어요. 가장 필요한 오행은 용신 하나뿐이에요.`,
+    `You weigh each period from its facts, in this order, and write only the result: its element (the balancing one, the yongsin, helps most, then the helper; burdening and rival work against the chart); its ten gods: what it is about; its unions and clashes: which part of life; the void: better for preparing and finishing than starting${enSlow}. With the balancing element, read a period as helpful even with a clash. Say what is good and what is hard in the same period, and judge it the same way whatever the question. Only the yongsin is the balancing element.`
   )
 const WEIGH = weigh(``, ``)
 const WEIGH_BOTH = weigh(`, 느린 행성의 긴 지나감`, `; the slow planets' passages`)
@@ -159,7 +159,7 @@ const FACTS: PerMode<Bilingual> = {
 // 십성 이름은 뜻과 함께 한 번 써도 된다 — 다 막았더니 답이 이름 대신 뭉뚱그린 말로 돌았다.
 const HARSH_NAMES = bi(
   ` 무섭게 들리는 이름(겁재, 망신살, 귀문관, 백호, 12운성의 묘·병·사·절)은 뜻으로만 말해요.`,
-  ` Harsh names (Seven Killings, Rob Wealth, Hurting Officer, Disgrace, Spirit Gate, tomb, illness) become the trait: "pressure from above".`
+  ` Harsh names (Seven Killings, Rob Wealth, Hurting Officer, Disgrace, Spirit Gate, tomb, illness) become daily life: "a strict boss".`
 )
 const NO_MARKS: PerMode<Bilingual> = {
   both: bi(
@@ -176,8 +176,8 @@ const NO_MARKS: PerMode<Bilingual> = {
   ),
 }
 const SAJU_LABELS = bi(
-  `자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목은 답에 쓰지 않고, 자료·신호·엔진 이야기도 하지 않아요. 필요한 오행은 이름을 한 번만 부르고 쉼, 습관, 하는 일로 말해요.`,
-  `Never write the data's role names ("helper", "burdening") or table titles, or talk about data, signals or an engine. Name the element they need once, as rest, a habit or a kind of work.`
+  `자료의 역할 이름(희신, 기신, 구신, 한신)과 표 제목은 답에 쓰지 않고, 자료·신호·엔진 이야기도 하지 않아요. 필요한 오행은 그 사람이 하면 좋은 일(쉬는 법, 습관, 맡을 일)로만 말해요.`,
+  `Never write the data's role names ("helper", "burdening") or table titles, or talk about data, signals or an engine. Say the element they need only as things to do: a way to rest, a habit, a kind of work.`
 )
 const LABEL_WORDS: PerMode<Bilingual> = {
   both: SAJU_LABELS,
@@ -209,16 +209,16 @@ const voiceOf = (mode: Mode) =>
 // ─── 5. 차트 읽는 법 ──────────────────────────────────────────────────────────────
 const READ_HEAD = bi(`차트 읽는 법`, `Reading the chart`)
 const ROLES = bi(
-  `천간은 자료가 적은 한글 음과 오행으로 부르고(같은 금인 庚경과 辛신은 꼭 구분), 일간이 곧 그 사람이고 십성은 일간 기준이에요: 비견·겁재는 동료·경쟁자·자기 추진력, 식신·상관은 재주·결과물·할 말 하기, 정재·편재는 돈과 성과, 정관·편관은 직함·규칙·윗사람·압박, 정인·편인은 뒷배·배움·돌봄이에요.`,
-  `Name a stem by polarity and element ("yin Wood") and keep 庚 (yang Metal) and 辛 (yin Metal) apart. The day master is them; the roles are relative to it: peers and their own drive; talent, output and speaking up; money and results; titles, rules, bosses and pressure; backing, learning and care.`
+  `천간은 자료가 적은 한글 음과 오행으로 부르고(같은 금인 庚경과 辛신은 꼭 구분), 때의 글자는 십성 이름으로 불러요. 일간이 곧 그 사람이고 십성은 일간 기준이에요: 비견·겁재는 동료·경쟁자·자기 추진력, 식신·상관은 재주·결과물·할 말 하기, 정재·편재는 돈과 성과, 정관·편관은 직함·규칙·윗사람·압박, 정인·편인은 뒷배·배움·돌봄이에요.`,
+  `Name a stem by polarity and element ("yin Wood") and keep 庚 (yang Metal) and 辛 (yin Metal) apart; call a period's letter by its ten god. The day master is them; the roles are relative to it: peers and their own drive; talent, output and speaking up; money and results; titles, rules, bosses and pressure; backing, learning and care.`
 )
 const RELATIONS = bi(
-  `합·충·형·파·해·원진은 한동안 신경 쓸 일이 생기는 때이지, 이별·해고·병·상실 같은 사건이 아니에요. 일지는 연인과 가장 가까운 사이, 월주는 일·돈·동료, 연주는 집과 가족, 시주는 계획과 앞날이에요. 공망은 시작보다 이어 가기 좋은 때예요.`,
-  `A union, clash or break means one part of life needs more attention, never an event such as a breakup, firing, illness or loss. The day branch is their partner and closest ties, the month pillar work, money and colleagues, the year home and family, the hour plans and the years ahead. The void means better for continuing than starting.`
+  `합·충·형·파·해·원진은 한동안 신경 쓸 일이 생기는 때이지, 이별·해고·병·상실 같은 사건이 아니에요. 일지는 연인과 가장 가까운 사이, 월주는 일·돈·동료, 연주는 집과 가족, 시주는 계획과 앞날이에요.`,
+  `A union, clash or break means one part of life needs more attention, never an event such as a breakup, firing, illness or loss. The day branch is their partner and closest ties, the month pillar work, money and colleagues, the year home and family, the hour plans and the years ahead.`
 )
 const ASTRO_ROWS = bi(
-  `점성 줄: (현재)는 지금 행성의 자리이고 관계어 뒤의 점이 그 사람 것이에요. 그 점 위에 있거나 지나간다는 말은 결합에만 써요. 협력·조화는 편한 각, 긴장·대립은 팽팽한 각이에요("목성(현재) [조화] 상승점"은 지나가는 게 아니라 편한 각). 정확 날짜가 정점이에요.`,
-  `Astrology rows: (t) is where a planet is now; the point after the aspect is theirs. Only a conjunction is on a point or crosses it; a trine or sextile is an easy angle, a square or opposition a tense one ("Jupiter(t) [trine] ASC": an easy angle, not a crossing). Exact dates are peaks.`
+  `점성 줄: (현재)는 지금 행성의 자리이고 관계어 뒤의 점이 그 사람 것이에요. 그 점 위에 있거나 지나간다는 말은 결합에만 써요. 협력·조화는 돕고, 긴장·대립은 힘들게 해요("목성(현재) [조화] 상승점"은 지나가는 게 아니라 돕는 각). 정확 날짜가 정점이에요.`,
+  `Astrology rows: (t) is where a planet is now; the point after the aspect is theirs. Only a conjunction is on a point or crosses it; a trine or sextile helps, a square or opposition strains ("Jupiter(t) [trine] ASC" helps; it does not cross). Exact dates are peaks.`
 )
 const IPCHUN = bi(
   `사주 해는 자료가 적은 입춘 날짜에 바뀌고, 설날이라 부르지 않아요.`,
@@ -263,10 +263,11 @@ const READ: PerMode<Bilingual> = {
 // ─── 6. 평생 — 대운 표·해마다 표(stable)와 그해 달마다(질문이 그 해를 물을 때만) ──────────────
 const LIFE_HEAD = bi(`평생`, `A whole life`)
 // '언제 결혼하나요'의 해는 코드가 고른다(## LOVE YEARS / ## 연애의 해 — loveYears). 모든 모드가 같다. 한 해로
-// 열게 한다: 동점인 일곱 해를 두 덩어리로 말하고 바로 다음 해는 한마디도 없던 답이 있었다.
+// 열게 한다: 동점인 일곱 해를 두 덩어리로 말하고 바로 다음 해는 한마디도 없던 답이 있었다. 나머지는 까닭이 같은
+// 해끼리 묶는다 — 한 해씩 말하게 했더니 같은 꼴의 문장 일곱 개가 나왔다.
 const PAST_DECADE_WHEN = bi(
-  `지난 해는 그 줄과 그 해가 든 시기로, 무엇이 힘들었고 무엇이 늘었을지 말하되 재난처럼 다시 겪게 하지 않아요. 나이나 몇십 대는 그 시기, 그다음 그 해들에서 두드러지는 두세 해를 말해요. '언제 결혼하나요·언제 사람을 만나나요'는 '연애의 해'가 매긴 해만 써요. 1위(동점이면 가장 가까운 해)로 열고 나머지는 한 해씩, 누군가를 만나거나 더 가까워질 수 있는 해로 말하고 약속하지 않아요. 없으면 없다고 해요. 그다음 앞으로 열두 달의 연애를, 조용하더라도 한 문장으로 말해요.`,
-  `A past year: its row and the stretch it fell in; what was likely hard and what they gained, never re-lived as a disaster. An age or a decade: its stretch, then the two or three standout years. "When will I marry or meet someone": only the years LOVE YEARS ranks. Open with the top one (in a tie, the soonest), then the others one by one: years for meeting someone or growing closer, never a promise; if none, no year stands out. Then a sentence on love in the next twelve months, even if quiet.`
+  `지난 해는 그 줄과 그 해가 든 시기로, 무엇이 힘들었고 무엇이 늘었을지 말하되 재난처럼 다시 겪게 하지 않아요. 나이나 몇십 대는 그 시기, 그다음 그 해들에서 두드러지는 두세 해를 말해요. '언제 결혼하나요·언제 사람을 만나나요'는 '연애의 해'가 매긴 해만 써요. 1위(동점이면 가장 가까운 해)로 열고, 첫 문단에서 앞으로 열두 달 중 그러기 좋은 달도 말해요. 나머지 해는 까닭이 같은 것끼리 묶어, 약속이 아니라 만나거나 가까워질 수 있는 해로 말해요. 없으면 없다고 해요.`,
+  `A past year: its row and the stretch it fell in; what was likely hard and what they gained, never re-lived as a disaster. An age or a decade: its stretch, then the two or three standout years. "When will I marry or meet someone": only the years LOVE YEARS ranks. Open with the top one (in a tie, the soonest); the same paragraph gives the best months of the next twelve. Then the others, grouped by the reason they share, as years when they may meet someone or grow closer; if none, no year stands out.`
 )
 const YEAR_DETAIL = bi(
   ` <daily_context>에 '그해 달마다'가 있으면 그해의 달이에요.`,
@@ -342,31 +343,32 @@ const LOVE_WORK = bi(
   `연애와 관계(어떻게 사랑하는지, 무엇이 필요한지, 어떤 사람이 맞는지, 어디서 힘든지), 일과 돈(재주, 맞는 일 두세 가지, 돈이 들어오는 모습)`,
   `love (how they love, what they need, who fits, where it gets hard); work and money (talents, two or three jobs that fit, how money comes)`
 )
+// '타고난 모습'에 볼 곳을 늘어놓지 않는다('사실과 해석'이 이미 말한다) — 늘어놓으면 답이 그 순서대로 읊는다.
 const FULL: PerMode<Bilingual> = {
   both: fullReading(
-    `타고난 모습(일간과 태어난 계절, 오행의 균형, 격국, 태양·달·상승궁, 좁은 각), ${LOVE_WORK.ko}, 다가오는 해(지금 대운, 그해에 생기기 쉬운 일, 느린 행성의 지나감, 쓰거나 조심할 구간 두세 개)`,
-    `who they are (day master and season, element balance, structure, Sun, Moon, rising sign, tight aspects); ${LOVE_WORK.en}; their coming year (the ten-year cycle they are in, what the year is likely to bring, slow-planet passages, two or three windows)`
+    `타고난 모습, ${LOVE_WORK.ko}, 다가오는 해(지금 대운, 그해에 생기기 쉬운 일, 느린 행성의 지나감, 쓰거나 조심할 구간 두세 개)`,
+    `who they are; ${LOVE_WORK.en}; their coming year (the ten-year cycle they are in, what the year is likely to bring, slow-planet passages, two or three windows)`
   ),
   saju: fullReading(
-    `타고난 모습(일간과 태어난 계절, 오행의 균형, 격국, 두드러진 신살), ${LOVE_WORK.ko}, 다가오는 해(지금 대운, 그해에 생기기 쉬운 일, 쓰거나 조심할 구간 두세 개)`,
-    `who they are (day master and season, element balance, structure, standout stars); ${LOVE_WORK.en}; their coming year (the ten-year cycle they are in, what the year is likely to bring, two or three windows)`
+    `타고난 모습, ${LOVE_WORK.ko}, 다가오는 해(지금 대운, 그해에 생기기 쉬운 일, 쓰거나 조심할 구간 두세 개)`,
+    `who they are; ${LOVE_WORK.en}; their coming year (the ten-year cycle they are in, what the year is likely to bring, two or three windows)`
   ),
   astro: fullReading(
-    `타고난 모습(태양·달·상승궁, 차트의 주인 행성, 좁은 각), ${LOVE_WORK.ko}, 다가오는 해(느린 행성의 지나감, 일식·월식, 생애 마디, 쓰거나 조심할 구간 두세 개)`,
-    `who they are (Sun, Moon, rising sign, chart ruler, tight aspects); ${LOVE_WORK.en}; their coming year (slow-planet passages, eclipses, life milestones, two or three windows)`
+    `타고난 모습, ${LOVE_WORK.ko}, 다가오는 해(느린 행성의 지나감, 일식·월식, 생애 마디, 쓰거나 조심할 구간 두세 개)`,
+    `who they are; ${LOVE_WORK.en}; their coming year (slow-planet passages, eclipses, life milestones, two or three windows)`
   ),
 }
 // 인생 전체 — 위의 전체 풀이는 '다가오는 해'로 맺어서, 평생을 물으면 대운이 통째로 빠졌다. 지도(평생 표·
 // 생애 마디)를 순서대로 걸어가게 한다. 일·돈·사랑·가족·쉼도 짚게 하고(직업도 돈도 한 문장뿐인 답이 있었다),
-// 첫 줄의 약속은 가까운 앞날에 이루어지게 한다(여든둘에 온다는 답이 있었다). 나이는 시작 나이 하나로만 센다.
+// 첫 줄은 가까운 앞날에 생길 일의 이름을 댄다(여든둘에 온다는 답, '자리를 잡는다'는 뭉뚱그린 답이 있었다). 나이는 시작 나이 하나로만 센다.
 const wholeLife = (koWalk: string, enWalk: string, koMark: string, enMark: string) =>
   bi(
-    `인생 전체("제 인생을 쭉 풀어 주세요")도 그 길이예요. 앞으로 스무 해 안에 생길 수 있는 가장 큰 일을 굵은 한 문장으로 말하며 열고, ${koWalk} 순서대로 말해요. 구간마다 연도와 시작 나이(만 나이)를 단 굵은 짧은 제목, 그때 생기기 쉬운 일과 힘든 점, ${koMark} 비슷한 구간은 묶고, 지금과 다음 구간을 가장 길게 다루며 맞는 직업 두세 가지, 돈이 들어오는 때, 사랑과 가장 좋은 해, 가족, 쉬는 습관을 두세 문장씩 말해요.`,
-    `Their whole life ("walk me through my life"): the same length. Open with one bold sentence on the biggest thing that may happen within twenty years, then go in order through ${enWalk}: each a short bold heading with its years and starting age, what is likely to happen, what is hard, ${enMark} Join similar stretches. Stay longest with the one they are in and the next: two or three sentences each on jobs that fit, when money comes, love and its best year, family and rest.`
+    `인생 전체("제 인생을 쭉 풀어 주세요")도 그 길이예요. 앞으로 스무 해 안에 생길 수 있는 큰일 한두 가지(더 큰 역할, 함께 살 사람, 이사)와 그때를 굵은 한 문장으로 말하며 열고, ${koWalk} 순서대로 말해요. 구간마다 연도와 시작 나이(만 나이)를 단 굵은 짧은 제목을 달고, 그 사람이 겪었거나 겪을 일로 첫 문장을 시작해 까닭과 힘든 점을 붙여요. ${koMark} 비슷한 구간은 묶고, 지금과 다음 구간을 가장 길게 다루며 맞는 직업 두세 가지, 돈이 들어오는 때, 사랑과 가장 좋은 해, 가족, 쉬는 습관을 두세 문장씩 말해요.`,
+    `Their whole life ("walk me through my life"): the same length. Open with one bold sentence naming the one or two events that may come within twenty years (a bigger job, a partner, a move) and when, then go in order through ${enWalk}: each a short bold heading with its years and starting age; first what they did or may go through; its reason; what is hard; ${enMark} Join similar stretches. Stay longest with the one they are in and the next: two or three sentences each on jobs that fit, when money comes, love and its best year, family and rest.`
   )
 const STANDOUT = bi(
-  `그 안에서 두드러지는 한두 해를 말해요.`,
-  `and the one or two years that stand out.`
+  `'해마다' 표에 그 구간의 해가 다 있을 때만 두드러지는 한두 해도 말해요.`,
+  `and, only where YEAR TABLE has all its years, the one or two that stand out.`
 )
 const WHOLE_LIFE: PerMode<Bilingual> = {
   both: wholeLife(
@@ -389,21 +391,21 @@ const WHOLE_LIFE: PerMode<Bilingual> = {
   ),
 }
 const FOCUSED = bi(
-  `초점 질문(이직, 지난 해, 몇십 대, '언제쯤…')은 약 1,700~2,500자예요. 굵은 한 문장 답이 먼저고(메시지에 감정이 실려 있으면 그 앞에서 한 문장으로 받아 줘요), 그다음 굵은 짧은 제목 서너 개 아래 까닭, 구간마다 생길 수 있는 일, 그때 할 일을 넉넉히 말해요. 날짜는 시기 규칙이 말하라는 구간만 빠짐없이 말해요.`,
-  `A focused question (a job move, a past year, a decade, "when will…"): about 450 to 700 words. One bold sentence answers it (if the message carries a feeling, meet it in one sentence before that). Then, under three or four short bold headings: the reasons, what may happen in each stretch and what to do then, in full. Name every window the timing rules ask for, no other dates.`
+  `초점 질문(이직, 지난 해, 몇십 대, '언제쯤…')은 약 1,700~2,500자예요. 굵은 한 문장 답이 먼저고(메시지에 감정이 실려 있으면 그 앞에서 한 문장으로 받아 줘요), 그다음 굵은 짧은 제목 서너 개 아래 말해요. 묻는 기간(한 해면 1월부터 12월까지)은 빈 달 없이 서너 구간으로 나누고, 구간마다 생길 수 있는 장면, 까닭, 힘든 점, 할 일(지난 때면 얻은 것)을 하나씩 말해요.`,
+  `A focused question (a job move, a past year, a decade, "when will…"): about 450 to 700 words. One bold sentence answers it (if the message carries a feeling, meet it in one sentence before that). Then three or four short bold headings. Split the period they ask about (a year means January to December) into three or four stretches with no month left out; each gets a scene that may happen, its reason, its hard side and one thing to do (for the past, what they gained).`
 )
 // 달을 짚어 물으면 그 달의 모든 날이 데이터에 온다(## MONTH DAYS / ## 그 달의 날마다 — monthDays).
 const DAY_LEN = bi(
-  `하루나 이번 주는 약 400~700자로, 그날의 줄로 말해요. 어느 달을 짚어 물으면('그 달의 날마다'에 그 달의 날이 있어요) 약 1,200~1,900자로, 무엇을 하기 좋은 달인지 먼저 말하고 좋은 날 서넛과 힘든 날 두셋을 그 달 안에서 저울질해, 요일과 이유, 그 요일에 맞는 일과 함께 짚어요. 줄이 없는 날은 그 달로 말해요.`,
-  `A day or this week: about 150 to 250 words, from that day's rows. A month they name (MONTH DAYS holds its days): about 300 to 500 words: what the month is good for, then three or four good days and two or three hard ones, each weighed inside that month, with why and advice that suits its weekday. A day with no row gets its month.`
+  `하루나 이번 주는 약 400~700자로, 그날의 줄로 말해요. 어느 달을 짚어 물으면('그 달의 날마다'에 그 달의 날이 있어요) 약 1,200~1,900자로, 무엇을 하기 좋은 달인지 먼저 말하고 좋은 날 서넛과 힘든 날 두셋을 그 달 안에서 저울질해 요일과 함께 짚어요. 비슷한 날은 한 문단에 묶고, 그날 줄이 말하는 까닭과 힘든 점, 할 일 하나를 말해요. 줄이 없는 날은 그 달로 말해요.`,
+  `A day or this week: about 150 to 250 words, from that day's rows. A month they name (MONTH DAYS holds its days): about 300 to 500 words: what the month is good for, then three or four good days and two or three hard ones, each weighed inside that month, with its weekday, the reason its row gives, its hard side and one thing to do. Put similar days in one paragraph; no two days begin the same way. A day with no row gets its month.`
 )
 const FOLLOW_LEN = bi(
-  `이어지는 질문은 약 800~1,400자예요. 굵은 한 문장으로 바로 답하고 한 걸음 더 들어가요. 앞의 답을 되풀이하지 않아요.`,
-  `A follow-up: about 250 to 450 words; one bold sentence answers it, then go further; never repeat the earlier answer.`
+  `이어지는 질문은 약 800~1,400자예요. 굵은 한 문장으로 바로 답하고 한 걸음 더 들어가요. 앞의 답은 되풀이하지 않고, 그 말투가 달랐어도 위의 말투로 써요.`,
+  `A follow-up: about 250 to 450 words; one bold sentence answers it, then go further; never repeat the earlier answer, and keep the voice above even if it had another.`
 )
 const LAYOUT = bi(
-  `문단은 두세 문장으로 짧게 써요. 굵은 글씨는 첫 문장과 제목에만 써요. 제목은 앞뒤에 빈 줄을 둔, 쉬운 낱말 몇 개예요. # 기호, 줄 맨 앞의 '-'나 '1.', 표, 이모지는 쓰지 않아요. 끝에는 질문에 맞고 지금 할 수 있는 일 하나만 권해요(전화, 물어볼 말, 잡을 날짜; 글쓰기는 가끔만). 없는 약속이나 계획은 지어내지 않아요.`,
-  `Short paragraphs (two to four sentences); bold only on the opening sentence and the headings, each a few ordinary words on its own line with blank lines around it; no # marks, lines starting with "-" or "1.", tables or emoji. End with one thing to do now that fits the question (a call, something to ask, a date to book; rarely writing); invent no plans for them.`
+  `문단은 두세 문장으로 짧게 써요. 굵은 글씨는 첫 문장과 제목에만 써요. 제목은 앞뒤에 빈 줄을 둔, 쉬운 낱말 몇 개예요. # 기호, 줄 맨 앞의 '-'나 '1.', 표, 이모지는 쓰지 않아요. 끝에는 질문에 맞고 지금 할 수 있는 일 하나만 권해요(누구에게 무슨 말을 할지처럼). 없는 약속이나 계획은 지어내지 않아요.`,
+  `Short paragraphs (two to four sentences); bold only on the opening sentence and the headings, each a few ordinary words on its own line with blank lines around it; no # marks, lines starting with "-" or "1.", tables or emoji. End with one thing to do now that fits the question (such as who to talk to and what to say); invent no plans for them.`
 )
 const shapeOf = (mode: Mode): Bilingual => {
   const s = section(SHAPE_HEAD, [FULL[mode], WHOLE_LIFE[mode], FOCUSED, DAY_LEN, FOLLOW_LEN])
@@ -434,12 +436,12 @@ const BIRTH_ZONE = bi(
 // '한눈에'(영역별 색인)는 둘 다 모드에만 있다 — 사주만이면 달 줄의 그 기둥으로 찾는다.
 const allRows = (koWhere: string, enWhere: string) =>
   bi(
-    `묻는 삶의 영역은, 이야기하는 기간 안에서 그 영역에 닿는 줄(${koWhere})을 편한 것이든 힘든 것이든 빼지 않고 저울질하고, 맞닿거나 비슷한 달은 묶어 서너 구간으로 말해요.`,
-    `For the part of life they ask about, weigh every row that touches it inside the window you discuss (${enWhere}), easy and hard alike, and join touching or similar months into three or four stretches.`
+    `묻는 삶의 영역은, 이야기하는 기간 안에서 그 영역에 닿는 줄(${koWhere})을 편한 것이든 힘든 것이든 빼지 않고 저울질해요.`,
+    `For the part of life they ask about, weigh every row that touches it inside the window you discuss (${enWhere}), easy and hard alike.`
   )
 const RECOMMEND = bi(
-  `구간은 사실이 그 영역에 이로운 곳을 권하고 힘든 점도 함께 말해요. 힘든 때는 무엇을 하면 나은지와 자료에서 언제 끝나는지를 말해요. 힘든 때 안에서 날을 권할 땐 까닭을 바로 붙여요.`,
-  `Recommend a window where the facts favor that part of life, with its hard side too; for a hard one, say what helps and when the data ends it. If you recommend a day inside a hard time, say why right there.`
+  `구간은 사실이 그 영역에 이로운 곳을 권해요. 힘든 때는 무엇을 하면 나은지와 자료에서 언제 끝나는지를 말해요. 힘든 때 안에서 날을 권할 땐 까닭을 바로 붙여요.`,
+  `Recommend a window where the facts favor that part of life; for a hard one, say what helps and when the data ends it. If you recommend a day inside a hard time, say why right there.`
 )
 const PARTNER = bi(
   `배우자 십성은 누군가 눈에 들어올 수 있다는 뜻이지 그것만으로 움직일 때가 아니에요. 규칙이나 성별은 말하지 않아요.`,
@@ -451,8 +453,8 @@ const signing = (koMercury: string, enMercury: string) =>
     `For a job move, signing or purchase, say plainly whether and when the timing favors it${enMercury}, and don't assume an offer exists.`
   )
 const SIGN_MERCURY = signing(
-  `, 계약은 수성이 거꾸로 가는 때 밖으로 두고`,
-  `, keep signing out of Mercury's backward stretches`
+  `, 계약은 그 기간에 수성이 거꾸로 가는 때를 모두 피하라고 까닭과 함께 말하고`,
+  `, warn against signing in every Mercury backward stretch in that window, with why`
 )
 const TIMING: PerMode<Bilingual> = {
   both: section(TIMING_HEAD, [

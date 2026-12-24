@@ -559,13 +559,13 @@ describe('Compatibility Counselor API - POST', () => {
       [
         'en',
         'How is our compatibility?',
-        `[Caller] Ann — the asker's name. Use it once at most, never as a "Hi" opener.`,
+        `[Caller] Ann — the asker's name. Never open with "Hi".`,
         /Hi Ann,|address as/,
       ],
       [
         'ko',
         '우리 궁합 어때요?',
-        `[호출자(질문자)] Ann — 묻는 사람의 이름이에요. 부를 땐 'Ann님', 한 답에 한 번까지만이고 인사로 열지 않아요.`,
+        `[호출자(질문자)] Ann — 묻는 사람의 이름이에요. 인사로 열지 않아요.`,
         /호명한다/,
       ],
     ] as const)(

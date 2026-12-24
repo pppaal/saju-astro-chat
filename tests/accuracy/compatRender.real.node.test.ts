@@ -203,10 +203,10 @@ function rowIssues(c: ReturnType<typeof parseCompat>, rows: readonly Row[]): str
 
 /** The rows a glance fact holds for, as spans `first~last` (one row = `first`), from the parsed rows. */
 const GLANCE_FACTS: Record<string, (half: Row['A']) => boolean> = {
-  'the balancing element comes': (h) =>
-    elementPair(h.elements!).some((x) => x.role === 'balancing'),
-  'the burdening element comes': (h) =>
-    elementPair(h.elements!).some((x) => x.role === 'burdening'),
+  'with the balancing element (a clash, punishment or break in the same stretch is in its row)': (
+    h
+  ) => elementPair(h.elements!).some((x) => x.role === 'balancing'),
+  'with the burdening element': (h) => elementPair(h.elements!).some((x) => x.role === 'burdening'),
   'day branch joined (union or trine)': (h) => onSeat(h, ['union', 'trine']),
   'day branch clashed': (h) => onSeat(h, ['clash']),
 }

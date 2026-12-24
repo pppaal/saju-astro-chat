@@ -621,8 +621,10 @@ runCompat('X5 compat: the Sonnet 5.5 request and the cached pair block', () => {
  * 10900 → 11200: one paragraph for people under 18 (≈+265 tokens, the same in every source mode). It
  * stays in for adults too, because an age can also come up in the chat. Context rows are unchanged and
  * the system block is prompt-cached. A 11136, D_seoul_late_zi 11088.
+ * 11200 → 11300: a year asked about is split with no month left out, each part with its reason and
+ * hard side, and the void is weighed with the rest. A 11220.
  */
-const DESTINY_BUDGET = 11200
+const DESTINY_BUDGET = 11300
 run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, () => {
   for (const id of DESTINY_IDS) {
     it(id, async () => {
@@ -655,8 +657,10 @@ run(`X6 destiny token budget (system + stable + daily) <= ${DESTINY_BUDGET}`, ()
  * COUPLE YEARS sits in the part that changes only with the saju year, all of it prompt-cached.
  * 15000 → 15300: the same paragraph for couples, friends and family only (≈+250 tokens). The rows of
  * two adults are unchanged. P1 15160, P2 14423.
+ * 15300 → 15450: the ten-gods cross line says who does what to whom (an answer had it the wrong way
+ * round), and a month that is hard for one of the two is named by itself. P1 15377.
  */
-const COMPAT_BUDGET = 15300
+const COMPAT_BUDGET = 15450
 runCompat(
   `X6 compat token budget (system + cached pair block + first turn) <= ${COMPAT_BUDGET}`,
   () => {
