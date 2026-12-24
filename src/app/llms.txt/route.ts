@@ -9,8 +9,8 @@
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { founder } from '@/lib/config/founder'
-import { CREDIT_PACKS, formatPrice } from '@/lib/config/pricing'
-import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { BONUS_CREDIT_EXPIRATION_MONTHS, CREDIT_PACKS, formatPrice } from '@/lib/config/pricing'
+import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 import { isYearReportEnabled, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 
 export const dynamic = 'force-static'
@@ -29,7 +29,7 @@ function priceSentence(): string {
   const [first, last] = [packs[0], packs[packs.length - 1]].map(
     (pack) => `${credits(pack.credits)} for ${formatPrice(pack.pricing.usd, 'USD', 'en')}`
   )
-  return `Credits come in one-time packs, from ${first} to ${last}. There is no subscription. These parts need a free account, and a new account starts with ${credits(SIGNUP_BONUS_CREDITS)}.`
+  return `Credits come in one-time packs, from ${first} to ${last}. There is no subscription. These parts need a free account; you can sign in with Google. A new account starts with ${credits(SIGNUP_BONUS_CREDITS)}, which last ${SIGNUP_BONUS_VALID_DAYS} days. Credits you buy last ${BONUS_CREDIT_EXPIRATION_MONTHS} months.`
 }
 
 function llmsText(): string {
@@ -51,7 +51,10 @@ function llmsText(): string {
     '',
     founder ? `DestinyPal was founded by ${founder.name}. ${founder.line.en}`.trim() : null,
     founder ? '' : null,
-    'How the calendar is worked out: a fixed set of rules reads each day, not an AI, so the same birth details always give the same calendar. The 8 strongest signals of a day, from saju and from astrology, set its mark. Each day is compared with your other days in the same month, not with other people.',
+    'A destiny calendar marks your good days and your take-it-easy days for the month, worked out from your birth date.',
+    '',
+    // The calendar counts its days by the clock of the place where it is read, so another time zone can give another mark.
+    'How the calendar is worked out: a fixed set of rules reads each day, not an AI, so the same birth details, read in the same time zone, give the same calendar. The 8 strongest signals of a day, from saju and from astrology, set its mark. About 9 of 10 parts of a typical mark come from saju; astrology adds the rest. Each day is compared with your other days in the same month, not with other people.',
     '',
     `What an AI writes: the counselor answers, the tarot readings, the text for the card of the day${yearOpen ? ` and the text of the paid ${year} calendar` : ''}. The charts and the dates it uses come from our code, by fixed rules.`,
     '',
@@ -89,12 +92,12 @@ function llmsText(): string {
     priceSentence(),
     '',
     link(
-      'Ask a counselor about your chart',
+      'Ask the AI counselor about your chart',
       '/destiny-counselor',
       `${credits(counselorTurn)} for each question`
     ),
     link(
-      'Ask a counselor about the two of you',
+      'Ask the AI counselor about the two of you',
       '/compatibility/counselor',
       `${credits(compatibilityTurn)} for each question`
     ),
@@ -103,15 +106,15 @@ function llmsText(): string {
       '/tarot',
       `${credits(tarot.small)}, or ${credits(tarot.large)} from ${tarot.largeSpreadMinCards} cards on; ${credits(tarotFollowup)} for each question after that`
     ),
-    link('Prices', '/pricing'),
     '',
     '## About',
     '',
     link(founder ? 'What DestinyPal is and who founded it' : 'What DestinyPal is', '/about'),
+    link('Prices', '/pricing'),
     link('Questions and answers', '/faq'),
     link('How the calendar decides', '/calendar/how'),
     link('Articles', '/blog'),
-    link('Contact', '/contact'),
+    link('Contact', '/contact', 'write to us by email; we reply within two business days'),
     '',
     '## Policies',
     '',

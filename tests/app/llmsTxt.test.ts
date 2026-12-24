@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import sitemap from '@/app/sitemap'
 import { HOW_DECIDES } from '@/lib/calendar-engine/plain/plainWords'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
-import { CREDIT_PACKS } from '@/lib/config/pricing'
+import { BONUS_CREDIT_EXPIRATION_MONTHS, CREDIT_PACKS } from '@/lib/config/pricing'
+import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 
 async function answer(): Promise<Response> {
   vi.resetModules()
@@ -53,15 +54,33 @@ describe('/llms.txt', () => {
   })
 
   it('says the same about the calendar as the page that explains it', async () => {
-    const page = HOW_DECIDES.sections.flatMap((part) => part.paras.map((p) => p.en)).join(' ')
+    const page = [
+      HOW_DECIDES.intro.en,
+      ...HOW_DECIDES.sections.flatMap((part) => part.paras.map((p) => p.en)),
+    ].join(' ')
     const text = await read()
     for (const words of [
+      'A destiny calendar marks your good days and your take-it-easy days for the month, worked out from your birth date.',
+      'the same birth details, read in the same time zone, give the same calendar',
       '8 strongest signals',
+      'About 9 of 10 parts of a typical mark come from saju; astrology adds the rest.',
       'your other days in the same month, not with other people',
     ]) {
       expect(page).toContain(words)
       expect(text).toContain(words)
     }
+    // The days follow the clock of the place where the calendar is read, so another place can show another mark.
+    for (const said of [page, text]) expect(said).not.toMatch(/always (give|get)s? the same/)
+  })
+
+  it('says how long credits last, and that an AI is the counselor', async () => {
+    const text = await read()
+    expect(text).toContain(
+      `starts with ${SIGNUP_BONUS_CREDITS} credits, which last ${SIGNUP_BONUS_VALID_DAYS} days`
+    )
+    expect(text).toContain(`Credits you buy last ${BONUS_CREDIT_EXPIRATION_MONTHS} months.`)
+    expect(text).toContain('[Ask the AI counselor about your chart]')
+    expect(text).toContain('[Ask the AI counselor about the two of you]')
   })
 
   it('leaves the year calendar out while its sale is off', async () => {
