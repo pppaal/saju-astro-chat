@@ -16,6 +16,7 @@ import { resolve, join } from 'node:path'
 import {
   resolveLlmPolicy,
   LLM_POLICY,
+  modelAlwaysThinks,
   modelRejectsSampling,
   modelSupportsPrefill,
 } from '@/lib/config/llm-policy'
@@ -123,7 +124,7 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
   })
 
   it('effort 를 받는 모델의 정책은 effort 를 명시한다 (미지정 시 high → 지연·토큰 증가)', () => {
-    const EFFORT_MODELS = ['claude-sonnet-4-6', 'claude-sonnet-5-5']
+    const EFFORT_MODELS = ['claude-sonnet-4-6', 'claude-sonnet-5-5', 'claude-opus-5-6']
     for (const [feature, policy] of Object.entries(LLM_POLICY)) {
       if (EFFORT_MODELS.includes(policy.model)) {
         expect(policy.effort, `${feature}.effort`).toBeDefined()
@@ -134,11 +135,13 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
   it('prefill 을 거부하는 모델은 modelSupportsPrefill=false (이어쓰기 400 방지)', () => {
     expect(modelSupportsPrefill('claude-sonnet-4-6')).toBe(false)
     expect(modelSupportsPrefill('claude-sonnet-5-5')).toBe(false)
+    expect(modelSupportsPrefill('claude-opus-5-6')).toBe(false)
     expect(modelSupportsPrefill('claude-haiku-4-5-20251001')).toBe(true)
   })
 
   it('샘플링 파라미터를 거부하는 모델만 modelRejectsSampling=true (temperature 400 방지)', () => {
     expect(modelRejectsSampling('claude-sonnet-5-5')).toBe(true)
+    expect(modelRejectsSampling('claude-opus-5-6')).toBe(true)
     expect(modelRejectsSampling('claude-sonnet-4-6')).toBe(false)
     expect(modelRejectsSampling('claude-haiku-4-5-20251001')).toBe(false)
   })
@@ -174,5 +177,21 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
       expect(policy.maxContinuations, `${feature}.maxContinuations`).toBeGreaterThanOrEqual(0)
       expect(policy.maxTotalOutputChars, `${feature}.maxTotalOutputChars`).toBeGreaterThan(0)
     }
+  })
+
+  it('AI 가 쓰는 신년 리포트: 한 번에 끝낸다 — 이어쓰기 없음, 생각 몫 포함 16000, 170초', () => {
+    const p = resolveLlmPolicy('year.ai')
+    expect(p).toEqual({
+      model: 'claude-opus-5-6',
+      maxOutputTokens: 16000,
+      maxContinuations: 0,
+      maxTotalOutputChars: 60000,
+      effort: 'medium',
+      timeoutMs: 170000,
+    })
+    // 생각을 끌 수 없고 temperature 도 시작한 답도 받지 않는 세대다.
+    expect(modelAlwaysThinks(p.model)).toBe(true)
+    expect(modelRejectsSampling(p.model)).toBe(true)
+    expect(modelSupportsPrefill(p.model)).toBe(false)
   })
 })

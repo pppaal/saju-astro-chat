@@ -33,6 +33,10 @@ const SOCIAL_MODEL: ClaudeModel = 'claude-opus-5-5'
 // 않았고, 더 싼 단계(HAIKU)는 크게 떨어졌다. 샘플링 파라미터 거부 · prefill 거부 ·
 // 생각 끄기는 `disabled` 대신 `between_tools` (claude.ts 의 thinkingConfig).
 const SONNET_55: ClaudeModel = 'claude-sonnet-5-5'
+// 상담 채널(운명·궁합) 모델 — 블라인드 비교에서 한 단계 아래보다 뚜렷이 높았다. SOCIAL_MODEL 과
+// 같은 세대 규칙: 생각을 끌 수 없고(effort 로만 깊이 조절), 샘플링·prefill 거부, 서버측 fallback.
+// 되돌리기 = 아래 두 상담 정책 행과 두 라우트의 maxTokens 를 이전 값으로.
+const COUNSELOR_MODEL: ClaudeModel = 'claude-opus-5-6'
 
 /**
  * 마지막 assistant 턴 prefill 을 거부(400)하는 모델. 이 모델들은 이어쓰기를
@@ -44,6 +48,7 @@ const MODELS_WITHOUT_PREFILL: ReadonlySet<string> = new Set<ClaudeModel>([
   SONNET,
   SONNET_55,
   SOCIAL_MODEL,
+  COUNSELOR_MODEL,
 ])
 
 /**
@@ -54,22 +59,28 @@ const MODELS_WITHOUT_PREFILL: ReadonlySet<string> = new Set<ClaudeModel>([
 const MODELS_REJECTING_SAMPLING: ReadonlySet<string> = new Set<ClaudeModel>([
   SONNET_55,
   SOCIAL_MODEL,
+  COUNSELOR_MODEL,
 ])
 
 /**
- * 생각을 끌 수 없는(항상 생각하는) 모델 — 소셜 모델만. claude.ts 는 이 모델들에
+ * 생각을 끌 수 없는(항상 생각하는) 모델 — 소셜 모델과 상담 모델. claude.ts 는 이 모델들에
  * `output_config.effort` 를 항상 명시하고(미지정 ⇒ 'medium'), `thinking` 필드는 생략하며,
  * max_tokens 를 최소 MIN_MAX_TOKENS_ALWAYS_THINKING 으로 올린다. SONNET_55 는 여기에
- * 넣지 않는다: 상담 정책은 `thinking: 'off'`(between_tools)로 생각을 끄고, 요청 모양은
- * main(#1714)의 상담 경로 그대로다.
+ * 넣지 않는다: 리포트 정책은 `thinking: 'off'`(between_tools)로 생각을 끈다.
  */
-const MODELS_ALWAYS_THINKING: ReadonlySet<string> = new Set<ClaudeModel>([SOCIAL_MODEL])
+const MODELS_ALWAYS_THINKING: ReadonlySet<string> = new Set<ClaudeModel>([
+  SOCIAL_MODEL,
+  COUNSELOR_MODEL,
+])
 
 /**
  * 서버측 refusal fallback(`fallbacks: "default"` + 베타 헤더)을 켜는 모델.
  * 거절 시 같은 호출 안에서 API 가 fallback 모델로 재실행한다 (과금은 usage.iterations).
  */
-const MODELS_WITH_SERVER_FALLBACK: ReadonlySet<string> = new Set<ClaudeModel>([SOCIAL_MODEL])
+const MODELS_WITH_SERVER_FALLBACK: ReadonlySet<string> = new Set<ClaudeModel>([
+  SOCIAL_MODEL,
+  COUNSELOR_MODEL,
+])
 
 export function modelSupportsPrefill(model: string): boolean {
   return !MODELS_WITHOUT_PREFILL.has(model)
@@ -111,6 +122,7 @@ const CLAUDE_PRICING: Record<string, ModelPricing> = {
   'claude-sonnet-4-6': { input: 3, output: 15, cacheRead: 0.3, cacheWrite1h: 6 },
   'claude-sonnet-5-5': { input: 2, output: 10, cacheRead: 0.1, cacheWrite1h: 4 },
   'claude-opus-5-5': { input: 4, output: 20, cacheRead: 0.2, cacheWrite1h: 8 },
+  'claude-opus-5-6': { input: 4, output: 20, cacheRead: 0.2, cacheWrite1h: 8 },
   'claude-opus-5': { input: 5, output: 25, cacheRead: 0.5, cacheWrite1h: 10 },
   'claude-opus-4-8': { input: 5, output: 25, cacheRead: 0.5, cacheWrite1h: 10 },
 }
@@ -172,6 +184,7 @@ export type LlmFeature =
   | 'compatibility.counselor'
   | 'counselor.realtime'
   | 'year.report'
+  | 'year.ai'
   // 소셜 마케팅 (src/lib/social/llm.ts 만 사용 — 월 예산 가드 경유)
   | 'social.draft'
   | 'social.judge'
@@ -196,7 +209,7 @@ export interface LlmPolicy {
   /** 이어쓰기 누적 출력 절대 cap (chars) — 비용 폭주 방지선. */
   maxTotalOutputChars: number
   /**
-   * `output_config.effort`. effort 를 받는 모델(SONNET, SONNET_55, SOCIAL_MODEL)에만
+   * `output_config.effort`. effort 를 받는 모델(SONNET, SONNET_55, SOCIAL_MODEL, COUNSELOR_MODEL)에만
    * 전송되고, 그 외 모델(HAIKU)에선 claude.ts 가 무시한다. 미지정이면 모델 기본값 — 단,
    * 항상 생각하는 세대(modelAlwaysThinks)는 claude.ts 가 항상 명시적으로 보낸다(미지정 ⇒ 'medium').
    */
@@ -207,7 +220,7 @@ export interface LlmPolicy {
    * high 이하에서만 유효), 생각 필드를 생략하면 이미 생각하지 않는 모델(HAIKU,
    * SONNET)엔 아무것도 보내지 않는다. 'adaptive' 또는 미지정 = 필드 생략 (SONNET_55 는
    * 생략 시 adaptive). 'adaptive' 로 바꾸기 전에 첫 토큰 지연(p50/p95)을 먼저 잰다.
-   * 항상 생각하는 모델(SOCIAL_MODEL)은 끌 수 없으므로 이 값을 무시한다.
+   * 항상 생각하는 모델(SOCIAL_MODEL, COUNSELOR_MODEL)은 끌 수 없으므로 이 값을 무시한다.
    */
   thinking?: 'adaptive' | 'off'
   /**
@@ -298,6 +311,17 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     effort: 'medium',
     thinking: 'off',
     timeoutMs: 90000,
+  },
+  // 신년 리포트를 AI 가 계산된 사실만 보고 쓰는 경로(스위치 YEAR_AI). 한 번 사면 한 번 쓰는 긴 글이다.
+  // cap 16000: 다 쓴 글은 약 8,000토큰이고 생각 토큰도 이 안에서 나간다. 이어쓰기 없음 — 잘리면 라우트가
+  // 한 번 다시 쓰게 하고, 두 번 다 안 되면 표로 만든 리포트를 저장한다. 170초 = 라우트가 한 번에 주는 시간.
+  'year.ai': {
+    model: COUNSELOR_MODEL,
+    maxOutputTokens: 16000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 60000,
+    effort: 'medium',
+    timeoutMs: 170000,
   },
   // ── 소셜 마케팅 (월 $200 Claude 예산, src/lib/social/spend.ts 가 강제) ──────────
   // 품질 우선 모델. 출력 cap 은 생각 토큰 포함(생각은 output 으로 과금) — 최소 4000 은
