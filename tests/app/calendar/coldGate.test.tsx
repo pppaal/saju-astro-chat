@@ -95,7 +95,8 @@ describe('/calendar for a first visitor', () => {
     const target = document.getElementById(jump.getAttribute('href')!.slice(1))!
     expect(target.contains(title)).toBe(true)
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByText('Kept on this device, not in an account.')).toBeTruthy()
+    // Where the birthday is kept is said once, by the form itself.
+    expect(screen.getAllByText(/on this device/)).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'See my calendar' })).toBeTruthy()
   })
 
@@ -108,7 +109,11 @@ describe('/calendar for a first visitor', () => {
     fields.push(name)
     fields.slice(1).forEach((el, i) => expect(before(fields[i], el)).toBe(true))
     expect(name.hasAttribute('required')).toBe(false)
-    expect(screen.getByText('In saju it decides which way your 10-year cycles run.')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'Saju needs it to count your 10-year periods, and some results depend on them.'
+      )
+    ).toBeTruthy()
   })
 
   it('lets the cookie banner step aside for the form, not for the example', async () => {
@@ -196,7 +201,6 @@ describe('coldCalendarCopy', () => {
       'Your good and take-it-easy days this month, with the reason for each. Free, no sign-in.'
     )
     expect(en.form.submitLabel).toBe('See my calendar')
-    expect(en.form.subtitle).toMatch(/^Kept on this device/)
     const all = JSON.stringify([en, coldCalendarCopy('ko')])
     expect(all).not.toMatch(/money|wealth|health|lucky|jackpot|cure/i)
     expect(JSON.stringify(en)).not.toMatch(/[\uac00-\ud7a3]/)

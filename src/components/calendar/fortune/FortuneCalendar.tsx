@@ -84,7 +84,7 @@ import { DayRead } from './DayRead'
 import { EditBirthLink } from './EditBirthLink'
 import { ClockChoice } from './ClockChoice'
 import { DAY_SHARE_API, MONTH_SHARE_API, createShareUrl, handOff } from './shareLink'
-import { cx, indexMonths, isGood, shouldIdlePrefetch, whoParts } from './calendarView'
+import { cx, indexMonths, isGood, monthPlan, shouldIdlePrefetch, whoParts } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
 // 출생 정보 창은 누를 때만 받는다 — 달력 첫 그림의 자바스크립트는 그대로.
@@ -1022,7 +1022,7 @@ export default function FortuneCalendar({
               onNextIntent={() => prefetch(addMonths(ym, 1))}
               onToday={() => goMonth(todayYm, todayIso)}
               onOpen={openDay}
-              under={key?.under}
+              under={key && [key.under, monthPlan(month, todayIso, L)].filter(Boolean).join(' ')}
             />
 
             {/* 달 줄(내 달력만) — 이달 공유하기 · 남은 좋은 날을 내 캘린더에(성장 계획 #5). 예시 달은 없다. */}
@@ -1039,6 +1039,9 @@ export default function FortuneCalendar({
                     <Icon id="share" className={styles.mark} />
                     {sharingMonth ? ui('shareMaking', L) : ui('shareMonth', L)}
                   </Button>
+                  <p className={styles.small}>
+                    {say.shareNote(monthShareText(month, todayIso, L), L)}
+                  </p>
                   <Button
                     kind="second"
                     compact
@@ -1047,14 +1050,20 @@ export default function FortuneCalendar({
                     onClick={() => onAddMonth(goodsLeft.map((d) => d.iso))}
                   >
                     <Icon id="cal" className={styles.mark} />
-                    {goodsLeft.length ? say.addMonth(month.name, L) : say.noGoodLeft(month.name, L)}
+                    {goodsLeft.length === 0
+                      ? say.noGoodLeft(month.name, L)
+                      : goodsLeft.length <= 2
+                        ? say.addDays(
+                            goodsLeft.map((d) => d.iso),
+                            L
+                          )
+                        : say.addMonth(month.name, L)}
                   </Button>
                 </div>
-                <p className={styles.small}>{ui('shareNote', L)}</p>
               </div>
             )}
 
-            {/* 이유가 부르는 'your work sign' 이 무엇인지 한 번 설명한다 — 첫 화면 아래, 조용히. */}
+            {/* 이유가 부르는 'your birth-month Rabbit (work)' 가 무엇인지 한 번 설명한다 — 첫 화면 아래, 조용히. */}
             {key && <YourSigns monthKey={key} locale={L} />}
 
             {/* 출생시각 미상 — 한 줄 + 접힘(문구는 그대로). */}
@@ -1087,7 +1096,7 @@ export default function FortuneCalendar({
             )}
             <p>{ui(model.timeUnknown ? 'howCalendarTextNoTime' : 'howCalendarText', L)}</p>
             <p>
-              {say.zoneLine(zone, dayBasis.role, dayBasis.birthCity, model.sample, L)}
+              {say.zoneLine(zone, dayBasis.role, zoneLabel(dayBasis.birthCity, L), model.sample, L)}
               {zoneNote && <> {ui('zoneDiffers', L)}</>}
               {dayBasis.canSwitch && (
                 <>
@@ -1103,11 +1112,6 @@ export default function FortuneCalendar({
                 </>
               )}
             </p>
-            {!model.sample && (
-              <p>
-                <a href="/destiny">{ui('biggerPicture', L)}</a>
-              </p>
-            )}
           </Fold>
           {yearHref && (
             <p className={styles.yearLine}>

@@ -17,7 +17,7 @@ import {
   whoParts,
 } from '@/components/calendar/fortune/calendarView'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
-import type { DayKind, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
+import type { DayKind, PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
 import { makeMonth } from './fixture'
 
 const KINDS: DayKind[] = ['good', 'best', 'easy', 'mixed', 'ordinary']
@@ -89,11 +89,10 @@ describe('dayNote', () => {
   const card = { ...win, window: false }
 
   it('window: a day with a mark says where it stands in the month, then its hours', () => {
+    // 'Best day in December' stands in its name already.
     expect(day(20).k).toBe('best')
-    expect(dayNote(day(20, HOURS), month, 'en', win)).toEqual([
-      'Top day in December',
-      'best 9 am–3 pm',
-    ])
+    expect(dayNote(day(20, HOURS), month, 'en', win)).toEqual(['best 9 am–3 pm'])
+    expect(dayNote(day(20), month, 'en', win)).toEqual([])
     expect(day(22).k).toBe('good')
     expect(dayNote(day(22), month, 'en', win)).toEqual([
       `One of ${month.counts.good} good days in December`,
@@ -119,7 +118,15 @@ describe('dayNote', () => {
     expect(dayNote(day(20), month, 'en', card)).toEqual([])
   })
 
-  it('the name of a day takes the first place, without its soft hyphen; known days count too', () => {
+  it('the element of the hours stands in the window, not on the small card', () => {
+    const d: PlainDay = { ...day(24, HOURS), hoursOf: [['Earth', 'Metal']] }
+    expect(dayNote(d, month, 'en', win)).toEqual([
+      'easiest 9 am–3 pm (Earth\u00a0and\u00a0Metal\u00a0hours)',
+    ])
+    expect(dayNote(d, month, 'en', card)).toEqual(['easiest 9 am–3 pm'])
+  })
+
+  it('the full name of a day takes the first place, never the name cut for a small cell', () => {
     const m: PlainMonth = {
       ...month,
       events: [
@@ -127,18 +134,25 @@ describe('dayNote', () => {
         { d: 24, kind: 'day', label: 'Christmas Eve', text: 'Christmas Eve' },
       ],
     }
-    expect(holidayOf(m, 25)).toBe('Christmas')
+    const named = (label: string, text: string) =>
+      holidayOf({ ...m, events: [{ d: 25, kind: 'holiday', label, text }] }, 25)
+    expect(named('Presi\u00ADdents’', 'Presidents’ Day · US public holiday')).toBe(
+      'Presidents’ Day'
+    )
+    // A short name that everybody uses stays short.
+    expect(named('MLK Day', 'Martin Luther King Jr. Day · US public holiday')).toBe('MLK Day')
+    expect(holidayOf(m, 25)).toBe('Christmas Day')
     expect(holidayOf(m, 24)).toBe('Christmas Eve')
     expect(holidayOf(m, 9)).toBeNull()
-    expect(dayNote(day(25), m, 'en', win)).toEqual(['Christmas'])
+    expect(dayNote(day(25), m, 'en', win)).toEqual(['Christmas Day'])
     expect(dayNote(day(24, HOURS), m, 'en', card)).toEqual(['Christmas Eve', 'easiest 9 am–3 pm'])
   })
 
   it('a day that is over says so and keeps its hours to itself', () => {
     const later = { window: true, todayIso: '2026-12-26' }
-    expect(dayNote(day(20, HOURS), month, 'en', later)).toEqual(['Past day', 'top day in December'])
+    expect(dayNote(day(20, HOURS), month, 'en', later)).toEqual(['Past day'])
     expect(dayNote(day(24, HOURS), month, 'en', later)).toEqual(['Past day'])
-    expect(dayNote(day(25, HOURS), month, 'en', later)).toEqual(['Past day', 'Christmas'])
+    expect(dayNote(day(25, HOURS), month, 'en', later)).toEqual(['Past day', 'Christmas Day'])
     expect(dayNote(day(23), month, 'ko', later)).toEqual(['지난 날'])
   })
 })

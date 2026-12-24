@@ -6,9 +6,10 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { DayKind, PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
-import { longestSpan } from '@/lib/calendar-engine/plain/hourSpan'
+import { longestSpan, longestSpanAt } from '@/lib/calendar-engine/plain/hourSpan'
 import {
   addDays,
+  diffDays,
   drawnState,
   drawnTitle,
   say,
@@ -86,12 +87,16 @@ export function cx(...xs: Array<string | false | null | undefined>): string {
   return xs.filter(Boolean).join(' ')
 }
 
-/** 그날의 이름 — 공휴일 · 누구나 아는 날(칸에는 쓰지 않는다: 회색 줄 · 읽기 이름에만). soft hyphen 은 뺀다. */
+/**
+ * 그날의 이름 — 공휴일 · 누구나 아는 날(칸에는 쓰지 않는다: 회색 줄 · 읽기 이름에만). 칸에 맞춰 자른 이름
+ * ('Presidents\'')이 아니라 온 이름을 쓴다. 'MLK Day' 처럼 짧은 이름이 온 이름만큼 알려진 것은 그대로.
+ */
 export function holidayOf(month: PlainMonth, d: number): string | null {
   const e =
     month.events.find((x) => x.d === d && x.kind === 'holiday') ??
     month.events.find((x) => x.d === d && x.kind === 'day')
-  return e ? e.label.replace(/\u00AD/g, '') : null
+  if (!e) return null
+  return / Day$/.test(e.label) ? e.label.replace(/\u00AD/g, '') : e.text.split(' · ')[0]
 }
 
 /**
@@ -118,15 +123,37 @@ export function shortHours(hours: string | null, locale: AppLocale): string | nu
   return `${clock(s.from)}${same ? '' : half12(s.from)}–${clock(s.to)}${half12(s.to)}`
 }
 
+/** 'Good day' · 'A day for friends': the name a day carries over its line. The key alone says 'No mark'. */
+export const dayTitle = (d: PlainDay, locale: AppLocale): string =>
+  (drawnState(d.k) === 'none' && d.acts?.title) || drawnTitle(d.k, locale)
+
+/** The best day of the month still to come, and its longest run of two or more slower days not yet over. */
+export function monthPlan(m: PlainMonth, todayIso: string, locale: AppLocale): string {
+  const best = m.days.find((d) => d.d === m.best && d.iso >= todayIso)
+  let rest: [string, string] | null = null
+  let from: PlainDay | null = null
+  for (const d of m.days) {
+    if (d.k !== 'easy' || d.iso < todayIso) {
+      from = null
+      continue
+    }
+    from ??= d
+    if (d.d > from.d && (!rest || d.d - from.d > diffDays(rest[0], rest[1])))
+      rest = [from.iso, d.iso]
+  }
+  return say.monthPlan(best?.iso ?? null, rest, locale)
+}
+
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 /**
  * The grey words under a day's name, one after the other with a dot between them.
  *
- *  - Today card: the name of the day ('Christmas Eve') and the best hours. Nothing else.
+ *  - Today card: the name of the day ('Christmas Eve') and the best hours, on one line. Nothing else: the
+ *    element of the hours is in the window, one tap away, and the whole month stays on the first screen.
  *  - Day window: a day with a mark also says where it stands in the month ('One of 4 good days in
- *    January'); the name of the day takes that place. A day that is over starts with 'Past day' and has no
- *    hours, because nobody can use them any more.
+ *    January'); the best day does not, because its name says it. The name of the day takes that place.
+ *    A day that is over starts with 'Past day' and has no hours: nobody can use them any more.
  *
  * Only counted facts: the marks of the month, the calendar date, the engine's hours.
  */
@@ -141,9 +168,13 @@ export function dayNote(
   const mark = drawnState(day.k)
   const n = mark === 'easy' ? month.counts.easy : month.counts.good
   const place =
-    name ?? (where.window && mark !== 'none' ? say.placeInMonth(mark, n, month.name, locale) : null)
+    name ??
+    (where.window && (mark === 'good' || mark === 'easy')
+      ? say.placeInMonth(mark, n, month.name, locale)
+      : null)
   const hours = past ? null : shortHours(day.hours, locale)
-  const parts = [place, hours && say.bestHours(hours, isGood(day), locale)].filter(
+  const of = where.window ? day.hoursOf?.[longestSpanAt(day.hours)] : undefined
+  const parts = [place, hours && say.bestHours(hours, of, isGood(day), locale)].filter(
     (x): x is string => !!x
   )
   if (!past || !where.window) return parts

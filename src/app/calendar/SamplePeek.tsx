@@ -14,11 +14,7 @@
    ============================================================ */
 
 import type { AppLocale } from '@/i18n/localeSwitch'
-import type {
-  PlainCalendarModel,
-  PlainDay,
-  PlainMonth,
-} from '@/lib/calendar-engine/plain/plainTypes'
+import type { PlainCalendarModel } from '@/lib/calendar-engine/plain/plainTypes'
 import {
   dowHeads,
   drawnState,
@@ -27,26 +23,17 @@ import {
   shortDate,
 } from '@/lib/calendar-engine/plain/plainWords'
 import { dayAnswer } from '@/lib/calendar-engine/plain/dayAnswer'
-import { cx, iconClass, isGood, markClass } from '@/components/calendar/fortune/calendarView'
+import { cx, iconClass, markClass } from '@/components/calendar/fortune/calendarView'
 import calendar from '@/components/calendar/fortune/FortuneCalendar.module.css'
 import { IconSprite, MarkIcon } from '@/components/calendar/fortune/icons'
 import { KeyLine } from '@/components/calendar/fortune/KeyLine'
+import { MonthTitle } from '@/components/calendar/fortune/MonthTitle'
 import { markInk } from '@/components/calendar/fortune/markInk'
 import { Loading } from '@/components/site/Loading'
 import { COLD_CALENDAR_EXAMPLE_HREF, samplePeekCopy, samplePeekGridLabel } from './coldGateCopy'
+import { peekDay } from './preview/exampleLines'
 import { sampleBornLine } from './preview/sample'
 import styles from './samplePeek.module.css'
-
-/**
- * 이유를 보여 줄 하루 — 오늘(포함)부터 그 달의 다음 좋은 날, 없으면 그 달 최고의 날, 그것도 없으면
- * null. 순수 함수(오늘은 모델의 todayIso).
- */
-export function peekReasonDay(month: PlainMonth, todayIso: string): PlainDay | null {
-  const next = month.days.find((d) => d.iso >= todayIso && isGood(d))
-  if (next) return next
-  if (month.best) return month.days.find((d) => d.d === month.best) ?? null
-  return null
-}
 
 function ExampleLink({ locale }: { locale: AppLocale }) {
   return (
@@ -100,7 +87,7 @@ export default function SamplePeek({
   const L = model.locale
   const todayIso = model.todayIso
   const blanks = Array.from({ length: m.firstDow }, (_, i) => i)
-  const why = peekReasonDay(m, todayIso)
+  const why = peekDay(m, todayIso)
   const answer = why
     ? dayAnswer(why, L, { isToday: why.iso === todayIso, lunarYearAnimal: model.lunarYearAnimal })
     : null
@@ -117,7 +104,7 @@ export default function SamplePeek({
       <IconSprite lines={[]} />
       <Top locale={L} who={sampleBornLine(L)} />
       <h2 id="sample-peek-title" className={calendar.mtitle}>
-        {m.name} <span className={calendar.yr}>{m.y}</span>
+        <MonthTitle y={m.y} m={m.m} locale={L} />
         <span className={styles.zone}> · {say.zoneTime(model.zone, L)}</span>
       </h2>
       <div className={calendar.grid} aria-hidden="true">

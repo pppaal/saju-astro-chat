@@ -215,6 +215,11 @@
   letter-spacing: -0.01em;
 }
 
+/* 'A day to keep a promise' on one line of the Today card. */
+.todayCard .theme {
+  font-size: 1.28rem;
+}
+
 .vicon {
   width: 22px;
   height: 22px;
@@ -842,6 +847,23 @@
   margin: 0 0 var(--site-gap-2);
 }
 
+.reasons.ties {
+  gap: 0;
+  border-bottom: var(--site-line-thin);
+}
+
+.reasons.ties li {
+  display: grid;
+  grid-template-columns: 5.6em minmax(0, 1fr) auto;
+  column-gap: var(--site-gap-1);
+  padding: 5px 0;
+  border-top: var(--site-line-thin);
+}
+
+.reasons.ties em {
+  max-width: none;
+}
+
 .mbody b {
   color: var(--site-ink);
   font-weight: 600;
@@ -877,10 +899,6 @@
 .tPull em {
   color: var(--site-ink);
   font-weight: 500;
-}
-
-.mean {
-  color: var(--site-ink-2);
 }
 
 .facts p {

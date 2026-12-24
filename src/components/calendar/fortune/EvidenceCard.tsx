@@ -4,7 +4,7 @@
  * 'Reasons in detail' — 하루 읽기 접힘('More about this day') 안의 근거(압축 달력 K1r2r3).
  *
  * 판정 한 문장(verdictWords) → 'Korean astrology (saju)' 근거 줄(창이 부른 이유 먼저) → 'Western astrology'
- * 근거 줄(점수에 든 가장 높은 항목, 없으면 왜 없는지 한 줄) → 'Why:' 가 고른 줄의 뜻 한 줄. 줄마다
+ * 근거 줄(점수에 든 가장 높은 항목, 없으면 왜 없는지 한 줄). 줄마다
  * 올림 · 내림 띠('lifts a lot' · 'slows somewhat'). 숫자 · 막대 없음.
  *
  * 글은 엔진 문장 그대로 — 보이는 EN 은 부르는 쪽이 넘긴 화면 풀이(gloss)를 거친다(뜻은 같고 말만
@@ -43,13 +43,6 @@ function ReasonRow({
   )
 }
 
-/** 'Why:' 가 고른 줄의 뜻 — 사주 줄을 골랐으면 그 줄, 아니면 점성 줄. */
-export function meaningOf(ev: PlainEvidence): string | null {
-  const bi = ev.because.saju
-  if (bi >= 0) return ev.saju[bi]?.mean ?? null
-  return ev.astro?.mean ?? null
-}
-
 export function EvidenceCard({
   ev,
   saju,
@@ -64,7 +57,6 @@ export function EvidenceCard({
   gloss: (s: string) => string
 }) {
   const v = verdictWords(ev, L)
-  const mean = meaningOf(ev)
   return (
     <div data-evidence="">
       <p className={styles.sumUp}>{gloss(v.sub ? `${v.text} ${v.sub}` : v.text)}</p>
@@ -80,12 +72,9 @@ export function EvidenceCard({
       )}
       <h5>{ui('groupAstro', L)}</h5>
       {ev.astro ? (
-        <>
-          <ul className={styles.reasons}>
-            <ReasonRow r={ev.astro} locale={L} gloss={gloss} />
-          </ul>
-          {ev.astroMore && <p className={styles.small}>{gloss(ev.astroMore)}</p>}
-        </>
+        <ul className={styles.reasons}>
+          <ReasonRow r={ev.astro} locale={L} gloss={gloss} />
+        </ul>
       ) : (
         <ul className={styles.reasons}>
           <li>
@@ -97,7 +86,6 @@ export function EvidenceCard({
           </li>
         </ul>
       )}
-      {mean && <p className={styles.mean}>{gloss(mean)}</p>}
     </div>
   )
 }

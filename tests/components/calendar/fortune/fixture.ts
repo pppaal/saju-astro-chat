@@ -148,28 +148,8 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
       notes: [],
       details: [
         { label: 'Day pillar', text: 'Yang Earth Dragon' },
-        {
-          label: 'Saju · big lift',
-          head: 'Earth day feeds your core Metal',
-          text: 'Day stem Yang Earth · your core element Metal · Earth feeds Metal (producing cycle)',
-          key: 'stem',
-        },
-        {
-          label: 'Saju · medium pull',
-          head: 'Dragon day rubs against your birth-year Pig',
-          text: 'Dragon (day) and Pig (your birth year): a resentment pair',
-          key: 'rel:辰|year|b',
-        },
-        ...(d % 2 === 0
-          ? [
-              {
-                label: 'Astrology · small lift',
-                head: 'Moon in harmony with your birth Venus',
-                text: 'Moon trine your birth Venus · exact at 1:20 pm Seoul time (04:20 UTC)',
-                key: 'astro:Moon △ Venus',
-              },
-            ]
-          : []),
+        { label: 'Your core element', text: 'Yang Metal' },
+        { label: 'Saju month', text: 'Yang Metal Rat, from Dec 7' },
       ],
     },
     note: {
@@ -213,6 +193,9 @@ export function actsOf(d: number, k: DayKind): DayActs {
         ? 'It’s a Fire Rooster day. The Rooster is the opposite of the Rabbit, your birth month and work sign.'
         : 'It’s an Earth Rooster day. Earth suits you best of all, and the Rooster is one of your two helper animals.',
     name: 'Earth Rooster day',
+    ...(marked ? {} : { title: 'A day to ask for help' }),
+    ties: ['awkward', 'opposite', 'same', 'none'],
+    own: 'feeds Earth',
   }
 }
 export const KEY: MonthKey = {
@@ -221,12 +204,14 @@ export const KEY: MonthKey = {
   },
   under: 'All 6 good days are Earth or Metal days.',
   signs: [
-    { part: 'Family', animal: 'Dog', from: 'birth year', art: 'dog' },
-    { part: 'Work', animal: 'Rabbit', from: 'birth month', art: 'rabbit' },
-    { part: 'Close people', animal: 'Rooster', from: 'birth day', art: 'rooster' },
-    { part: 'Projects', animal: 'Goat', from: 'birth hour', art: 'goat' },
+    { part: 'Family', animal: 'Dog', from: 'birth year', art: 'dog', at: 'year' },
+    { part: 'Work', animal: 'Rabbit', from: 'birth month', art: 'rabbit', at: 'month' },
+    { part: 'Close people', animal: 'Rooster', from: 'birth day', art: 'rooster', at: 'day' },
+    { part: 'Projects', animal: 'Goat', from: 'birth hour', art: 'goat', at: 'time' },
   ],
   helpers: ['Pig', 'Rooster'],
+  own: 'Fire',
+  west: 'Sun in Aquarius, Moon in Gemini and Aquarius rising',
 }
 
 export function makeMonth(

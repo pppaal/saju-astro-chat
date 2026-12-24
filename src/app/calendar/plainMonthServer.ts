@@ -82,7 +82,8 @@ export const PLAIN_MONTH_RANGE = 12
  *     둘 다 선택 필드라 옛 행도 그려지지만(화면이 line · because.text 로 되돌아간다) 새 글을 바로
  *     보이게 올린다. 판정 필드 · line · because.text 는 그대로.
  * p6: 할 일 하나 · 그만둘 일 하나와 저마다의 이유(PlainDay.acts), 나는 누구고 좋은 날은 무엇이 같은가
- *     (PlainMonth.key), 이름 있는 날(크리스마스이브 · 핼러윈 …). 모두 더하기만 — 판정 필드는 그대로.
+ *     (PlainMonth.key), 이름 있는 날(크리스마스이브 · 핼러윈 …), 날의 이름 · 표 · 시간의 오행
+ *     (acts.title · ties · own, hoursOf). almanac 접힘의 이유 줄은 없앴다. 판정 필드는 그대로.
  */
 export const PLAIN_MONTH_ROW_VERSION = 'p6'
 
@@ -165,6 +166,12 @@ export function balanceStableFor(birth: BirthInput, timeUnknown: boolean): boole
   }
 }
 
+/** Without a birth time the chart stands for noon, and the Sun moves about half a degree to either end. */
+const nearSignEdge = (longitude: number): boolean => {
+  const deg = ((longitude % 30) + 30) % 30
+  return deg < 0.55 || deg > 29.45
+}
+
 /** 본명 컨텍스트 → 쉬운 달력의 본명 입력(근거 카드 · 'Your chart in plain words' · almanac 접힘). */
 export function plainNatalOf(
   natal: NatalContext,
@@ -205,6 +212,7 @@ export function plainNatalOf(
       ...(p.time ? { time: gz(p.time) } : {}),
     },
     sun: sun?.sign ?? '',
+    ...(timeUnknown && sun && nearSignEdge(sun.longitude) ? { sunSure: false } : {}),
     moon: {
       sign: moon?.sign ?? '',
       degree: moon ? Math.round((moon.longitude % 30) * 100) / 100 : 0,

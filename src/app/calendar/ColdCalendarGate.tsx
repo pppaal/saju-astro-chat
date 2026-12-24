@@ -66,7 +66,7 @@ export default function ColdCalendarGate({ lang }: { lang: 'ko' | 'en' }) {
           </Suspense>
         )}
         <div data-bottom-cards-aside="">
-          <Section id={FORM_ID} title={form.title} lead={form.subtitle}>
+          <Section id={FORM_ID} title={form.title}>
             {/* 폼은 10KB(연도만 128줄) — 따로 보내야 제목과 예시 달이 기다리지 않는다(firstScreen.tsx). */}
             <Suspense fallback={<div className={styles.formSpace} />}>
               <ColdBirth locale={lang} button={form.submitLabel} />

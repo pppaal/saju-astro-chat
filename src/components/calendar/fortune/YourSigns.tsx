@@ -3,10 +3,10 @@
 /**
  * 'Your four signs' — the one place that explains what 'your work sign is the Rabbit' means, for somebody
  * who never heard of saju. It stands under the month (never on the first screen of a phone); the fold of a
- * day repeats only the rows (SignLine) next to the name of that day.
+ * day sets the day's animal beside each of the four.
  *
- * Only what is sure: without a birth time there are three signs, and helper animals are left out when the
- * unknown hour could change them (dayActs.monthKey decides, nothing is decided here). Never shared.
+ * Without a birth time there are three signs, and one sentence says at what time the birth day turns
+ * (dayActs.monthKey decides what is sure, nothing is decided here). Never shared.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { MonthKey } from '@/lib/calendar-engine/plain/plainTypes'
@@ -37,13 +37,12 @@ export function YourSigns({ monthKey: k, locale: L }: { monthKey: MonthKey; loca
         })}
       </dl>
       <p>
+        {k.year && `${k.year} `}
         {ui('signsHow', L)}
         {k.helpers.length === 2 && ` ${say.helperAnimals(k.helpers, L)}`}
+        {k.west && ` ${say.westSigns(k.west, L)}`}
+        {k.turn && ` ${k.turn}`}
       </p>
     </section>
   )
 }
-
-/** 'Family: Dog (birth year). Work: Rabbit (birth month). …' */
-export const signLine = (k: MonthKey): string =>
-  k.signs.map((s) => `${s.part}: ${s.animal} (${s.from}).`).join(' ')

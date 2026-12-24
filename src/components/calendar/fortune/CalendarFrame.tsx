@@ -15,10 +15,11 @@
  */
 import type { CSSProperties } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
-import { dowHeads, monthName, say, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { dowHeads, say, ui } from '@/lib/calendar-engine/plain/plainWords'
 import { Icon, IconSprite } from './icons'
 import { markInk } from './markInk'
 import { KeyLine } from './KeyLine'
+import { MonthTitle } from './MonthTitle'
 import { cx, whoParts } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 import frame from './calendarFrame.module.css'
@@ -138,14 +139,7 @@ export default function CalendarFrame({
             <section className={cx(styles.card, styles.monthCard)}>
               <div className={styles.mhead}>
                 <p className={styles.mtitle}>
-                  {month ? (
-                    <>
-                      <span>{monthName(month.m, L)}</span>{' '}
-                      <span className={styles.yr}>{month.y}</span>
-                    </>
-                  ) : (
-                    NBSP
-                  )}
+                  {month ? <MonthTitle y={month.y} m={month.m} locale={L} /> : NBSP}
                 </p>
                 <div className={cx(styles.arrows, frame.off)} aria-hidden="true">
                   {ARROWS.map((id) => (

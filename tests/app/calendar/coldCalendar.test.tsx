@@ -3,7 +3,7 @@
  *  - 예시 달은 받은 모델(실제 엔진 출력)만 그린다 — 이름표 'Example', 만든 인물 한 줄, 이유 한 줄,
  *    'Open this example' → /calendar/preview. 모델이 없으면 이름표 · 링크만(폼은 늘 뜬다, coldGate.test.tsx).
  *  - 압축 달력과 같은 그림: data-kind 는 엔진 종류, data-mark 는 그려지는 표시(중간인 날은 빈칸), 4 항목 열쇠 줄.
- *  - peekReasonDay: 오늘(포함)부터 다음 좋은 날 → 없으면 그 달 최고의 날 → 없으면 null.
+ *  - peekDay: 오늘(포함)부터 다음 좋은 날 → 없으면 그 달 최고의 날 → 없으면 null.
  *  - 예시 화면의 'Make yours' 는 머리 줄 링크(FortuneCalendar) — 붙어 다니던 'Make mine' 막대는 없앴다.
  */
 import React from 'react'
@@ -15,7 +15,8 @@ import type {
   PlainDay,
   PlainMonth,
 } from '@/lib/calendar-engine/plain/plainTypes'
-import SamplePeek, { SamplePeekSkeleton, peekReasonDay } from '@/app/calendar/SamplePeek'
+import SamplePeek, { SamplePeekSkeleton } from '@/app/calendar/SamplePeek'
+import { peekDay } from '@/app/calendar/preview/exampleLines'
 import { MAKE_MINE_HREF, makeMineLabel } from '@/app/calendar/preview/makeMine'
 import { drawnState } from '@/lib/calendar-engine/plain/plainWords'
 import { sampleBornLine } from '@/app/calendar/preview/sample'
@@ -48,21 +49,21 @@ const kinds: DayKind[] = Array.from({ length: 31 }, (_, i) =>
   i === 20 ? 'best' : i % 5 === 0 ? 'good' : i % 7 === 3 ? 'easy' : 'ordinary'
 )
 
-describe('peekReasonDay', () => {
+describe('peekDay', () => {
   const m = month(kinds, 21)
   it('picks the next good day from today (today included)', () => {
-    expect(peekReasonDay(m, '2026-12-11')?.d).toBe(11)
-    expect(peekReasonDay(m, '2026-12-12')?.d).toBe(16)
+    expect(peekDay(m, '2026-12-11')?.d).toBe(11)
+    expect(peekDay(m, '2026-12-12')?.d).toBe(16)
   })
   it('falls back to the best day when no good day is left', () => {
     const late = month(
       kinds.map((k, i) => (i < 20 ? k : 'ordinary')),
       6
     )
-    expect(peekReasonDay(late, '2026-12-25')?.d).toBe(6)
+    expect(peekDay(late, '2026-12-25')?.d).toBe(6)
   })
   it('returns null for a month with no good day at all', () => {
-    expect(peekReasonDay(month(Array(31).fill('ordinary'), null), '2026-12-01')).toBeNull()
+    expect(peekDay(month(Array(31).fill('ordinary'), null), '2026-12-01')).toBeNull()
   })
 })
 
