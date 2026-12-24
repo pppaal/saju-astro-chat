@@ -222,12 +222,12 @@ function tarotSubject(date: string): Subject {
 // (크리스마스·밸런타인 카드 제목에 "Horse caution" 이 박히고 "closures"·"moving around" 문장이
 // 소재로 가던 것을 막는다. 브리프의 공휴일 메모와 각도가 서로 어긋나지 않게.)
 export const ZODIAC_HOLIDAY_ANGLE_KO =
-  '오늘 가장 잘 풀리는 띠 하나만 콕 집어라 — 독자가 자기 띠부터 찾게. 행동 1개로 구체화. 오늘은 공휴일(미국 공휴일 또는 한국 설날)이라 조심할 띠는 쓰지 않는다: 어떤 띠에게도 오늘을 조심할 날·나쁜 날로 쓰지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.'
+  '오늘 가장 잘 풀리는 띠 하나만 콕 집어라 — 독자가 자기 띠부터 찾게. 행동 1개로 구체화. 오늘은 공휴일(미국 공휴일 또는 한국 설날)이라 조심할 띠는 쓰지 않는다: 어떤 띠에게도 오늘을 조심할 날·나쁜 날로 쓰지 말 것. 나머지 띠의 하루 운세는 유튜브 링크에서만 확인하게 궁금증을 남겨라(프로필 링크에는 없다).'
 // 띠운세 글의 날 이름 — 오행만. 그날의 띠를 쓰면 독자의 띠와 짝지은 궁합으로 읽힌다.
 const ZODIAC_DAY_NAMING_EN =
   'Name the day by its element only (a Wood day), never by an animal and never with hanja; say how the day treats each sign in plain words (the day backs Rat-year people), not as one animal with another.'
 export const ZODIAC_HOLIDAY_ANGLE_EN =
-  "Call out today's luckiest zodiac animal only, so readers hunt for their own sign, and anchor it with ONE concrete, kind action for the day. Today is a holiday: name no caution animal and never frame the day as careful or bad for any sign. Leave the other signs as a curiosity gap for the link. " +
+  "Call out today's luckiest zodiac animal only, so readers hunt for their own sign, and anchor it with ONE concrete, kind action for the day. Today is a holiday: name no caution animal and never frame the day as careful or bad for any sign. Leave the daily readings of the other signs as a curiosity gap for the YouTube link only (the profile link does not show them). " +
   ZODIAC_DAY_NAMING_EN
 
 /**
@@ -592,7 +592,7 @@ const CATEGORY_ANGLE_KO: Record<SocialCategory, string> = {
   calendar:
     '"오늘은 이걸 하기 좋은 날 / 이건 미루는 게 나은 날"을 딱 하나 짚어 스크린샷하고 싶게 만들어라. 오늘·이번 주 바로 쓸 행동 1개. "오늘 이거 하려던 사람 잠깐!" 같은 가벼운 타이밍 알림 톤(겁주지 말 것). 각도의 질문엔 엔진 타이밍으로 답하라 — 답이 "시작하는 날이 아니라 기반 다지는 날"이어도.',
   zodiac:
-    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 후크는 이미지에 찍히므로 가장 잘 풀리는 띠 하나만 — 조심할 띠는 캡션에만. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠는 링크에서 확인하게 궁금증만 남겨라.',
+    '오늘 가장 잘 풀리는 띠 하나와 조심할 띠 하나를 콕 집어라 — 독자가 자기 띠부터 찾게. "말띠 오늘 미뤄둔 부탁 꺼내기 좋은 날" 처럼 행동 1개로 구체화. 후크는 이미지에 찍히므로 가장 잘 풀리는 띠 하나만 — 조심할 띠는 캡션에만. 단정 대신 흐름 표현, 겁주지 말 것. 나머지 띠의 하루 운세는 유튜브 링크에서만 확인하게 궁금증을 남겨라(프로필 링크에는 없다).',
 }
 
 const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
@@ -606,7 +606,7 @@ const CATEGORY_ANGLE_EN: Record<SocialCategory, string> = {
   calendar:
     'Pin one thing that is "a good day to do X / better to hold off on Y" so it is screenshot-worthy. One action for today or this week. A light timing-alert tone ("about to do this today? hold on —"), never scary. Answer the angle question with the engine\'s timing, even when the answer is "not a launch day — do the groundwork". Never call the stem-branch relation a clash unless it says controlling.',
   zodiac:
-    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). The hook is printed on the image, so it names ONLY the luckiest animal; the take-care animal goes in the captions. Flow language, never doom; leave the other signs as a curiosity gap for the link. ' +
+    'Call out today\'s luckiest zodiac animal and the one that should take care — make readers hunt for their own sign. Anchor each with ONE concrete action ("born in a Horse year? today\'s the day to ask that favor"). The hook is printed on the image, so it names ONLY the luckiest animal; the take-care animal goes in the captions. Flow language, never doom; leave the daily readings of the other signs as a curiosity gap for the YouTube link only (the profile link does not show them). ' +
     ZODIAC_DAY_NAMING_EN,
 }
 
