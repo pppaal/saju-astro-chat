@@ -114,4 +114,17 @@ describe('useHelpFirst', () => {
     unmount()
     expect(await late).toBe('stop')
   })
+
+  it('stops a second send that comes after the answer but before the page has changed', async () => {
+    const { useHelpFirst } = await fresh()
+    const { result } = renderHook(() => useHelpFirst('en'))
+    // Inside act nothing is drawn yet, as on a slow phone: the box still holds the text.
+    await act(async () => {
+      expect(await result.current.ask(ORDINARY)).toBeNull()
+      expect(await result.current.ask(ORDINARY)).toBe('stop')
+    })
+    await act(async () => {
+      expect(await result.current.ask(ORDINARY)).toBeNull()
+    })
+  })
 })

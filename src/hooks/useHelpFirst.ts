@@ -60,6 +60,11 @@ export function useHelpFirst(siteLang: 'ko' | 'en'): HelpFirst {
   const [shown, setShown] = useState<Pick<HelpFirst, 'lang' | 'open'>>({ lang: null, open: false })
   const [focusToken, setFocusToken] = useState<number>()
   const asking = useRef(false)
+  // One send at a time. The next one may start only when the page has been drawn with the outcome of
+  // this one: until then its box still holds the text, and a second tap would send, and charge, twice.
+  useEffect(() => {
+    asking.current = false
+  }, [shown])
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -73,8 +78,10 @@ export function useHelpFirst(siteLang: 'ko' | 'en'): HelpFirst {
       if (asking.current) return 'stop'
       asking.current = true
       const found = await needsHelp(text)
-      asking.current = false
-      if (!mounted.current) return 'stop'
+      if (!mounted.current) {
+        asking.current = false
+        return 'stop'
+      }
       const lang = found ? chatReplyLang(text, siteLang, earlierUserTexts).lang : null
       setShown({ lang, open: !!lang })
       return lang

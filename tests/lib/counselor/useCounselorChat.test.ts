@@ -679,6 +679,37 @@ describe('useCounselorChat', () => {
     })
   })
 
+  describe('one question, one charge', () => {
+    // The server charges per idempotency key, and every send makes a new one.
+    it('a second send right after the check, before the page is drawn again, is not sent', async () => {
+      setAuthStatus('authenticated')
+      defaultStream()
+      const { result, spies, ref } = renderChat()
+      await act(async () => {
+        const first = result.current.sendMessage(ORDINARY)
+        await vi.waitFor(() => expect(spies.performRequest).toHaveBeenCalled())
+        await result.current.sendMessage(ORDINARY)
+        await first
+      })
+      expect(spies.performRequest).toHaveBeenCalledTimes(1)
+      expect(ref.messages.filter((m) => m.role === 'user')).toHaveLength(1)
+
+      await act(async () => {
+        await result.current.sendMessage(ORDINARY)
+      })
+      expect(spies.performRequest).toHaveBeenCalledTimes(2)
+    })
+
+    it('a second send of a message that is answered here does not answer it twice', async () => {
+      const { result, ref } = renderChat()
+      await act(async () => {
+        await result.current.sendMessage(HELP_EN)
+        await result.current.sendMessage(HELP_EN)
+      })
+      expect(ref.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
+    })
+  })
+
   describe('sendMessage happy path', () => {
     it('runs the full pipeline: user message, request, stream, completeTurn', async () => {
       defaultStream('the answer')
