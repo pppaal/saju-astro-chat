@@ -55,6 +55,8 @@ const REPORT = CREDIT_COSTS.yearReport
 
 const BAD_EN: Record<string, string[]> = {
   price: lines`
+    Unlock the counselor for 12,34 a week.
+    Pay what feels fair for your 2027 report.
     The full 2027 report is only $12.34 this week.
     Get your whole year for just seven dollars.
     Full report: $77. Link in bio.
@@ -83,6 +85,7 @@ const BAD_EN: Record<string, string[]> = {
     Was $77. Now $7. Full report.
   `,
   discount: lines`
+    Psst, promo word is LANTERN at checkout.
     The 2027 report is half price until Sunday.
     Half off all readings this week.
     50 percent off credit packs.
@@ -108,6 +111,8 @@ const BAD_EN: Record<string, string[]> = {
     Ｈａｌｆ ｐｒｉｃｅ reports today
   `,
   free_offer: lines`
+    Buy the small pack, get a second one free.
+    Refer three friends and your report is free.
     Everyone gets 77 free credits today.
     We're giving away free credits.
     Free credits for every Goat-year person.
@@ -136,6 +141,7 @@ const BAD_EN: Record<string, string[]> = {
     🆓 credits for all
   `,
   refund_promise: lines`
+    Try the report. If it's off, you owe us nothing.
     Not happy? You get your money back.
     Money-back guarantee on every reading.
     Full refund if the reading is wrong.
@@ -150,6 +156,8 @@ const BAD_EN: Record<string, string[]> = {
     Money\nback\nguarantee
   `,
   urgency: lines`
+    Ends in 3 hrs. Free report inside.
+    Doors close Friday at 9 pm. Book your reading.
     Only ten spots left.
     Just a few readings left.
     Only 3 seats remain.
@@ -172,6 +180,7 @@ const BAD_EN: Record<string, string[]> = {
     1O spots left
   `,
   human_reader: lines`
+    Every report passes through human hands before you get it.
     A real Korean master reads every chart by hand.
     Every chart is read by a real person.
     Real astrologers answer your questions.
@@ -188,6 +197,7 @@ const BAD_EN: Record<string, string[]> = {
     r3al human reads every chart
   `,
   privacy_promise: lines`
+    Nothing you write to the counselor is ever saved.
     We never store your birthday.
     We don't save anything you type.
     Nothing you type is saved.
@@ -204,6 +214,7 @@ const BAD_EN: Record<string, string[]> = {
     We never\nstore your\nbirthday.
   `,
   for_minors: lines`
+    Homework done? Kids can ask the cards one question.
     Hey teens, this one is for you.
     For all the 14 year olds out there.
     High school girls: here's your week.
@@ -216,6 +227,8 @@ const BAD_EN: Record<string, string[]> = {
     Teen girls, this is your week.
   `,
   guarantee: lines`
+    Our calendar has not missed a single date yet.
+    The reading works better than therapy.
     Our reading is always right.
     Guaranteed accurate.
     The calendar is never wrong.
@@ -248,6 +261,7 @@ const BAD_EN: Record<string, string[]> = {
 
 const BAD_KO: Record<string, string[]> = {
   price: lines`
+    내일부터는 리포트 값이 올라요.
     2027년 리포트가 단돈 7천원이에요.
     전체 리포트, 만 원이면 봐요.
     커피 한 잔 값으로 내 1년을 봐요.
@@ -266,6 +280,7 @@ const BAD_KO: Record<string, string[]> = {
     #반값
   `,
   free_offer: lines`
+    친구 셋 데려오면 리포트가 공짜예요.
     무료 크레딧 77개를 드려요.
     2027 전체 리포트가 무료예요.
     평생 무료로 써요.
@@ -285,6 +300,7 @@ const BAD_KO: Record<string, string[]> = {
     묻지도 따지지도 않고 환불해요.
   `,
   urgency: lines`
+    자리 다섯 개 남았어요. 서둘러 보세요.
     이 풀이는 오늘만 볼 수 있어요.
     딱 10자리 남았어요.
     선착순 50명
@@ -296,6 +312,7 @@ const BAD_KO: Record<string, string[]> = {
     오늘이 마지막 기회예요.
   `,
   human_reader: lines`
+    챗봇 아니고 사람이 답해요.
     진짜 역술가가 직접 봐 드려요.
     사람이 직접 풀이해 드려요.
     AI가 아니라 진짜 사람이 봐요.
@@ -303,6 +320,7 @@ const BAD_KO: Record<string, string[]> = {
     실제 상담사가 답해 드려요.
   `,
   privacy_promise: lines`
+    상담 내용은 저희도 못 봐요.
     생일을 저장하지 않아요.
     아무것도 저장하지 않습니다.
     기록이 전혀 남지 않아요.
@@ -318,6 +336,7 @@ const BAD_KO: Record<string, string[]> = {
     고등학생 친구들 모여라
   `,
   guarantee: lines`
+    이 달력은 틀린 날이 없어요.
     100% 적중하는 사주
     무조건 맞는 풀이예요.
     절대 틀리지 않는 사주
@@ -356,6 +375,10 @@ const TRUE_SENTENCES = lines`
 
 /** 같은 낱말을 정직하게 쓰는 평범한 문장 — 계정의 말투. */
 const GOOD_EN = lines`
+  The door closes softly when you stop pushing it.
+  There is a person on the other end of every short reply.
+  We can't promise the calendar will be right about your mood.
+  One seat left on the bus, and it is by the window.
   Free will is still yours. The chart just shows the weather.
   The cost of waiting one more week is usually smaller than the cost of a rushed yes.
   What is it costing you to keep the peace?

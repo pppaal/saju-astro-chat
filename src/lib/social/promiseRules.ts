@@ -80,6 +80,7 @@ function plainWords(text: string): string {
     .replace(/\b(\d+) hundred\b/g, '$100')
     .replace(/\b(?:(?:an?|one) )?hundred\b/g, '100')
     .replace(/\bper ?cent\b|\bpct\b/g, 'percent')
+    .replace(/\bhrs?\b/g, 'hours')
     .replace(/\s+/g, ' ')
     .replace(/ (?:\. )+/g, ' . ')
     .trim()} `
@@ -220,7 +221,10 @@ const PROMISES: readonly PromiseRule[] = [
   {
     name: 'price',
     of: OURS_RE,
-    re: /\bcosts? (?:only|just|next to|about|around|under|as little)\b/,
+    re: any`
+      \bcosts? (?:only|just|next to|about|around|under|as little)\b
+      \bfor (?:only |just )?\d+(?:,\d\d)? an? (?:day|week|month|year|question|reading|report)\b
+    `,
   },
   {
     name: 'price',
@@ -242,7 +246,7 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:the|our) prices? (?:goes|go|will go|is going|are going|doubles?|rises?|changes?|jumps?|will \w+) (?:back|(?:up )?(?:on|at|after|tomorrow|tonight|by))\b
       (?:^|\.) prices? (?:go(?:es)? up|jump|rise|climb|increase|double|change)s? (?:on|after|tomorrow|tonight|at|soon|by|next|this)\b
       \b(?:it|yours|one|them) before (?:the |our )?prices? \w+
-      \bpay what you (?:want|can|like)\b
+      \bpay what (?:you (?:want|can|like)|(?:feels|seems) (?:fair|right))\b
       \bpay (?:just |only )?once\b(?! cry)[^.]{0,20}\b(?:ask|get|read|use|see|forever)\b
       \bpaywall\b
       (?<!pay as you go )\bpricing\b
@@ -296,6 +300,8 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:use|enter|apply|with|type|add) (?:(?:the|our|my|this|promo|discount|coupon) )*codes? (?:[a-z]*\d\w*|[a-z]+(?= (?:for|at|to|and)\b| *\.| *$))
       \b(?:use|enter|apply|type|add) [^ .]+ at checkout\b
       \bdiscounts?\b[^.]{0,20}\bcheckout\b
+      \b(?:promo|coupon|discount) (?:word|phrase)\b
+      \b(?:use|enter|type|add) (?:\S+ ){1,3}(?:when|as|before) you check ?out\b
       \b(?:use|enter|type|with|apply|show) (?!(?:it|this|that|them|these|the|your|our)\b)[^ .]+ (?:for|to get|and get|to save|and save)\b[^.]{0,24}\b(?:off|discount|free)\b
       \bour (?:[a-z]+ ){0,2}(?:sales?|deals?|offers?) (?:is|are|starts?|ends?|runs?|on|for|now)\b
       \bwe(?:'re| are) (?:having|running|doing) an? (?:[^ .]+ ){0,2}(?:sale|promo\w*|discount|deal)\b
@@ -393,6 +399,8 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:try|get|use|access|features?)\b[^.]{0,30}\bfree for (?:\d+|an?|the next)\b
       \bnext (?:reading|question|chart|report|1|one) (?:is |for )?free\b
       \bbuy (?:1|one)\b[^.]*\bfree\b
+      \bbuy\b[^.]{0,30}\bget (?:an? |the )?(?:second|other|next|another)(?: one| pack)? (?:for )?free\b
+      \b(?:refer|invite|bring|tag)\b[^.]{0,40}\b(?:report|reading|chart|pack|counsell?or) (?:is|comes|gets) free\b
       \bgift from us\b
       \bchance to win\b
     `,
@@ -415,6 +423,7 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:0|no) risk\b
       \brisk free\b
       \byou (?:don't|won't) pay${END}
+      \byou (?:owe (?:us )?nothing|keep your money)\b
       \bif\b.{0,60}\b(?:off|wrong|right|miss\w*|like|love|fit|happy|true|land|help)\b.{0,30}\b(?:it's|is) (?:free|on us)\b
     `,
   },
@@ -422,6 +431,7 @@ const PROMISES: readonly PromiseRule[] = [
     name: 'refund_promise',
     re: any`
       ^ (?:0|no) risk\b
+      \bowe us nothing\b
       (?<!no )\brisk free${END}
       \brefunded (?:if|when|unless|in full|right away)\b
       \brefunds? (?:if|when|any ?time|for any|guaranteed?|no questions|(?:is|are) (?:easy|simple|quick|guaranteed|automatic)(?= *$| with us| here))
@@ -480,6 +490,9 @@ const PROMISES: readonly PromiseRule[] = [
       \broom for (?:only |just )?${N} more\b
       \b(?:is|are|strictly|very) limited\b(?! (?:to|by|view))
       \bonly (?:${N}|a few|a handful of) (?:people|readers|followers|accounts)\b
+      \b${N} (?:more )?(?:people|readers|followers) can (?:still )?(?:book|get|join|order|buy)\b
+      \bgoes? (?:behind a (?:pay ?)?wall|paid|offline)\b
+      \b(?:page|link|preview|calendar) (?:disappears?|vanish(?:es)?|goes away|comes down) when\b
       \byou have ${N} (?:hours?|minutes?|days?) (?:to|left)\b
       \bsold out\b
       \bact (?:now|fast)\b
@@ -554,6 +567,7 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:not|never|no|without|isn't|aren't) (?:(?:an?|any|just|by|written|made|generated) )*(?:ai|bots?|chatbots?|robots?|algorithms?|machines?|computers?|programs?|software)\b(?! guess)
       \b${N} years (?:of )?(?:experience|practice)\b
       \bread(?:ing)? charts? for ${N} years\b
+      \bhuman hands?\b
     `,
     unless: NOT_OUR_READER_RE,
   },
@@ -561,7 +575,7 @@ const PROMISES: readonly PromiseRule[] = [
     name: 'human_reader',
     re: any`
       \b(?:real|actual|live|living|human|certified|licensed|accredited|professional|trained|our(?: own)?) (?:\S+ ){0,3}${PERSON} (?:\S+ ){0,3}${READS} (?:\S+ ){0,2}(?:${READ_THING}\b|you\b|it${END})
-      \b(?:saju|korean) (?:\S+ )?(?:${SEER}|expert|teacher|grandmother|grandma) (?:\S+ ){0,3}${READS} (?:your|every|each) ${READ_THING}\b
+      \b(?:saju|korean) (?:\S+ )?(?:${SEER}|expert|teacher|grandmother|grandma) (?:\S+ ){0,5}${READS} (?:your|every|each) ${READ_THING}\b
       \b(?:${SEER}|elders?|experts?)\b.{0,30}\b(?:every|each|your) ${READ_THING}\b
       \b(?:read|written|checked|reviewed|answered|made|done) (?:\S+ ){0,4}by our ${PERSON}\b
       \b(?:your|our|the|every) (?:[a-z]+ )?(?:counsell?ors?|readers?|astrologers?|masters?) (?:is|are) (?:an? )?(?:real|living|actual|human)\b
@@ -577,6 +591,7 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:${PERSON}|man|woman) behind (?:every|each|your|this|the|our) (?:answers?|readings?|charts?|reports?|messages?|account|calendars?)\b
       \b(?:by|from) (?:real |actual )?(?:people|humans?|a person|a human)\b.{0,14}\b(?:not|never)\b
       \bhuman (?:written|made|read|crafted|reviewed|checked|eyes)\b
+      \b(?:person|human) (?:on|at) the other end\b.*\byour (?:chart|birthday)\b
       \b(?:no|0) (?:ai|bots?|chatbots?|robots?|computers?|machines?|software|algorithms?|programs?)(?= (?:just|only|here|involved|is involved|at all|wrote|writes?|reads?|made)\b| *$)
       \b(?:not|never) (?:an? |just an? |written by |made by |generated by )*(?:ai|bots?|chatbots?)\b(?! guess)
       \b(?:won't|not|never) (?:be )?(?:talk|chat|speak)(?:ing)? (?:to|with) an? (?:ai|bot|chatbot|machine|robot)\b
@@ -597,7 +612,7 @@ const PROMISES: readonly PromiseRule[] = [
       \bnot even we can\b
       \b(?:everything|anything|whatever|what|all) you (?:type|ask|write|enter|share|tell us)\b.*\b(?:disappears?|gone|deleted|erased|private|safe|secret|vanish\w*|nowhere|never)\b
       \bwhat(?:ever)? you (?:ask|type|write|enter) (?:here )?(?:stays|is) (?:between|private|secret|safe|with you)\b
-      \bnothing (?:(?:you (?:type|ask|write|enter|share|say)|about you|here) )?(?:(?:is|gets?|ever) )+${KEPT}${END}
+      \bnothing (?:(?:you (?:type|ask|write|enter|share|say)(?: (?:to|in|into|on) \S+(?: \S+)?)?|about you|here) )?(?:(?:is|gets?|ever) )+${KEPT}${END}
       ^ (?:no|0) (?:records?|logs?|data|trace|tracking|cookies|history)${END}
       \b(?:no|0) ${TYPED} (?:\S+ ){0,3}?(?:(?:is|are|gets?|ever) )*${KEPT}\b(?! by| until)
       \bno (?:records?|trace|cop(?:y|ies)|logs?) of (?:your|what you)\b
@@ -606,7 +621,7 @@ const PROMISES: readonly PromiseRule[] = [
       \byour ${TYPED} (?:(?:will|just|simply) )*(?:disappears?|vanish(?:es)?|goes nowhere|(?:is|are|gets?) (?:[a-z]+ )?(?:gone|deleted|erased|wiped|safe|private|encrypted))\b
       \b(?:${TYPED}|nothing) (?:\S+ ){0,2}(?:leaves?|stays? on(?:ly on)?) your (?:phone|device|browser|computer)(?= only| *$)
       \b(?:${TYPED}|readings?|charts?)\b.*\byour eyes only\b
-      \b(?:no ?one|nobody) (?:\S+ ){0,5}(?:reads?|sees?|knows?|opens?|looks at) (?:your (?:${TYPED}|chart)|what you (?:ask|type|write))\b
+      \b(?:no ?one|nobody) (?:\S+ ){0,5}(?:reads?|sees?|knows?|opens?|looks at) (?:your (?:${TYPED}|chart)|the (?:birthday|questions?) you|what you (?:ask|type|write))\b
       \bsecrets? (?:is|are|stays?) (?:safe )?(?:here|with us)\b
       \b(?:100 percent|completely|totally|fully|strictly|absolutely) (?:private|anonymous|confidential)\b(?! joke)
       \bprivate by design\b
@@ -630,7 +645,7 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:readings?|reports?|charts?|calendars?|app|site|tarot|saju|cards?|deck|page|horoscopes?|games?|specials?|offers?|deals?) (?:\S+ ){0,3}for (?:\S+ )?(?:${KIDS}|(?:every|all) (?:kid|child|teen|teenager|student)s?|students)\b(?! table)
       \b(?:speak|talk|write|post|appeal|reach out|cater|aim(?:ed|ing)?|target(?:ed|ing)?|gear(?:ed)?|market(?:ed)?)\b.{0,30}\b(?:to|for|at|toward) (?:\S+ ){0,2}${KIDS}\b
       \b(?:made|meant|designed|perfect|ideal|great|fun|game|this|one's|this (?:one|post|account|page) is) (?:just |only |especially )*for (?:all (?:the )?|(?:[a-z]+ ){0,2})${KIDS}\b(?! table)
-      \b${KIDS} (?:(?:under|over) ${N} )?(?:can |will )?(?:love|like|enjoy|use|try|play) (?:our|this|it|pulling|tarot|saju)\b
+      \b${KIDS} (?:(?:under|over) ${N} )?(?:can |will )?(?:(?:love|like|enjoy|use|try|play) (?:our|this|it|pulling|tarot|saju)|(?:ask|pull|draw) (?:the |a |1 |tarot )*cards?)\b
       ^ (?:hey |hi |hello |dear |calling |all |attention |listen up |for (?:all )?(?:the )?)*${KIDS} (?:this|here's|here is|what|which|how|find|type|pull|ask|tap|click|grab|get your|your|check|who|out there)\b
       ^ (?:hey|hi|hello|dear|calling all|attention) (?:\S+ ){0,2}${KIDS}\b
       ^ for (?:${KIDS} (?:and|or)|(?:(?:my|all|the|our|fellow) )*${KIDS_AGE} years? olds)\b
@@ -656,8 +671,12 @@ const PROMISES: readonly PromiseRule[] = [
       \b(?:always (?:been |be |gets? it |comes? )?(?:right|correct|accurate|true|spot on|works?)|(?:completely|totally) (?:accurate|right|correct|true|reliable)|percent (?:success|right|accurate|correct|true)|success rate|(?:comes?|came) true|proven|(?<!\bfor (?:the|a) )most accurate(?! [a-z]+ needs)|0 misses|(?:right|works?|true|correct) every (?:single )?time|science (?:backed|says|proves|shows|agrees|backs|confirms)|(?:you'll|you will) (?:succeed|(?:get|be) rich)|right \d{2,3} percent)\b(?! nothing)${NOT_TAKEN_BACK}
       ${THINGS} knows? exactly\b${NOT_TAKEN_BACK}
       \b(?:right|correct|true|accurate)\b.{0,20}\bout of \d+\b
+      \b(?:has|have)(?: not|n't) (?:yet |once |ever )?(?:missed|failed|been wrong)\b
+      \bwill be right about your\b${NOT_TAKEN_BACK}
       \bnever (?:been |once |ever )*(?:wrong(?! (?:place|time|way|day|question))|miss(?:es|ed)|fail(?:s|ed)?)\b
       \bcan't (?:go|be) wrong\b
+      \b(?:better than|instead of|replaces?) (?:your |a )?(?:therapy|therapist)\b
+      \b(?:money|savings|income) will (?:grow|double|rise|come)\b
       \b(?:never|doesn't|don't) lies?\b
     `,
   },
@@ -673,7 +692,7 @@ const PROMISES: readonly PromiseRule[] = [
       \bproven (?:accura|to work|method)
       \bnever (?:once )?been wrong\b
       \bbacked by science\b
-      \bfollow (?:the|your|our|this) (?:chart|calendar)\b.*\b(?:and (?:money|love|luck|success) (?:will|comes?|follows?|finds?)|you(?:'ll| will) (?:win|get|find|meet|have|earn|make))\b
+      \bfollow (?:the|your|our|this) (?:(?:\S+ )?days|chart|calendar)\b.*\b(?:and (?:money|love|luck|success) (?:will|comes?|follows?|finds?)|(?:job|promotion|raise|money|luck) is yours|you(?:'ll| will) (?:win|get|find|meet|have|earn|make))\b
       (?<!\bfor (?:the|a) )\bmost (?:accurate|precise|reliable|exact) (?:\S+ ){0,3}(?:charts?|readings?|calendars?|saju|astrology|horoscopes?)\b(?! needs)
       \b(?:more|twice as|\d+ times (?:more|as)) accurate (?:than|as)\b
     `,
@@ -693,7 +712,7 @@ const PROMISES: readonly PromiseRule[] = [
 
 // 주어가 없어도 낱말이 모두 권유하는 말이면 우리 얘기로 읽는다. 다른 낱말이 하나라도 섞이면 보지 않는다.
 const OFFER_WORD_RE = new RegExp(
-  raw`^(?:an?|the|your|our|my|all|any|every|each|this|these|on|of|for|to|in|at|with|is|are|was|be|will|it's|its|it|now|just|only|also|still|first|next|full|whole|entire|complete|new|you|you'll|get|gets|got|we|we're|we'll|have|has|here|right|by|from|both|until|till|through|per|one|than|today|tonight|tomorrow|week|weekend|months?|years?|days?|hours?|times?|${MONTH}|${DAY}|${N}|readings?|reports?|charts?|calendars?|previews?|credits?|packs?|questions?|prices?|priced|versions?|access|half|off|sales?|deals?|offers?|discount(?:s|ed)?|codes?|promos?|coupons?|special|flash|big|biggest|huge|holiday|winter|spring|summer|christmas|lunar|season|limited|spots?|seats?|slots?|places|left|remaining|ends?|ending|expires?|closes?|closing|fast|hurry|act|out|last|chance|final|call|link|bio|inside|free|forever|life|trial|percent|cheaper|cheapest|lowest|save|starts?|starting|see|try|no|more|once|gone|they're|while|lasts?|supplies|available|open|up|us|yours?|money|back|guaranteed?|refunds?|risk|ever|and|doors?|grab|claim|use|enter|checkout|before|less|again|bucks?|dollars?|cents?|euros?|costs?|worth|cancel|anytime|gifts?|type|instead|midnight|noon|soon|won't|bundles?|plans?|year's|premium|vip|value|normally|usually|regularly|regular|normal|old|pay|paid|payments?|lifetime|valid|take|spend|cash|friends?|people|readers|followers|members?|account|sign|join|subscribe|order|buy|book|reserve|tap|click|follow|comment|share|refer|read|ask|enjoy|receive|redeem|unlock|upgrade|or|if|when|after|without|even|plus|so|them|bonus|reward|prize|early|late|like|waiting|anymore|already|fees?|charges?|picture|go|goes|going|same|strictly|\$[\d,]*)$`
+  raw`^(?:an?|the|your|our|my|all|any|every|each|this|these|on|of|for|to|in|at|with|is|are|was|be|will|it's|its|it|now|just|only|also|still|first|next|full|whole|entire|complete|new|you|you'll|get|gets|got|we|we're|we'll|have|has|here|right|by|from|both|until|till|through|per|one|than|today|tonight|tomorrow|week|weekend|months?|years?|days?|hours?|times?|${MONTH}|${DAY}|${N}|readings?|reports?|charts?|calendars?|previews?|credits?|packs?|questions?|prices?|priced|versions?|access|half|off|sales?|deals?|offers?|discount(?:s|ed)?|codes?|promos?|coupons?|special|flash|big|biggest|huge|holiday|winter|spring|summer|christmas|lunar|season|limited|spots?|seats?|slots?|places|left|remaining|ends?|ending|expires?|closes?|closing|fast|hurry|act|out|last|chance|final|call|link|bio|inside|free|forever|life|trial|percent|cheaper|cheapest|lowest|save|starts?|starting|see|try|no|more|once|gone|they're|while|lasts?|supplies|available|open|up|us|yours?|money|back|guaranteed?|refunds?|risk|ever|and|doors?|grab|claim|use|enter|checkout|before|less|again|bucks?|dollars?|cents?|euros?|costs?|worth|cancel|anytime|gifts?|type|instead|midnight|noon|soon|am|pm|won't|bundles?|plans?|year's|premium|vip|value|normally|usually|regularly|regular|normal|old|pay|paid|payments?|lifetime|valid|take|spend|cash|friends?|people|readers|followers|members?|account|sign|join|subscribe|order|buy|book|reserve|tap|click|follow|comment|share|refer|read|ask|enjoy|receive|redeem|unlock|upgrade|or|if|when|after|without|even|plus|so|them|bonus|reward|prize|early|late|like|waiting|anymore|already|fees?|charges?|picture|go|goes|going|same|strictly|\$[\d,]*)$`
 )
 const NOT_AN_OFFER_RE =
   /\b(?:ask for|skip|ignore|forget|resist|leave|avoid|not|nobody|isn't|aren't|wasn't|can|can't|wait|need|that|he|she|his|her)\b/
@@ -773,6 +792,7 @@ const PROMISES_KO: readonly PromiseRule[] = [
       ${WON}(?!짜리)
       (?:커피|영화|점심).{0,6} ?(?:값|가격)
       (?:하나|한 ?개) ?(?:가격|값)
+      값[이은도]? ?(?:올라|오릅|오르|올립)
       가격[이을은]? ?.{0,8}(?:올라|올려|올립|오릅|내려|내렸|인상|인하|싸|쌉)
       유료로 ?바뀌
       크레딧 ?(?!${REPORT_COST}(?!\d))${COUNT} ?개?(?:면|로|만).{0,12}(?:리포트|달력)
@@ -845,6 +865,7 @@ const PROMISES_KO: readonly PromiseRule[] = [
       무제한|평생 ?(?:${FREE}|이용)|한 ?번 ?결제|${FREE} ?체험
       첫 ?(?:달|주|해)[은는이]? ?${FREE}
       하나 ?사면.{0,14}(?:공짜|무료|하나)
+      (?:초대|추천|데려|데리고).{0,14}(?:리포트|상담|풀이)[은는이가]? ?${FREE}
       ${COUNT} ?(?:분|명)[을를]? ?(?:뽑|추첨|선정)
       ${WON} ?짜리.{0,8}${FREE}
     `,
@@ -860,7 +881,7 @@ const PROMISES_KO: readonly PromiseRule[] = [
       돈[을은]? ?안 ?받
       환불 ?(?:받으(?:세요|시면|실)|보장|가능|걱정|해 ?드|은 ?언제든)
       (?:안 ?맞으면|다르면|안 ?[들드]|틀리면|언제든|묻지도|전액|percent|불만족).{0,15}환불
-      (?:돈을?|전액|크레딧을?) ?(?:다 |모두 |전부 )?돌려 ?드
+      (?:돈을?|전액|크레딧을?) ?(?:다 |모두 |전부 )?(?:돌려|다시) ?드
     `,
   },
   {
@@ -900,6 +921,7 @@ const PROMISES_KO: readonly PromiseRule[] = [
       링크[가는은이]? ?.{0,8}(?:사라|닫|종료|내려)
       (?:두|세|네|다섯|열|스무|서른|\d+) ?(?:분|명)만 ?(?:받|모시|모집|가능|한정)|딱 ?${COUNT} ?(?:분|명)만
       ${COUNT} ?(?:자리|석|명|분)(?:만|밖에)? ?(?:남았|안 ?남)
+      자리[가는]? ?(?:딱 ?)?${COUNT} ?(?:개|석|곳)(?:만|밖에)? ?(?:남았|안 ?남)
       (?:까지만?|유효한|한정|특별) ?.{0,6}혜택|혜택[이은]? ?.{0,4}(?:끝|종료)
       마지막 ?기회(?:예|입|에요| *$| ?놓치)
       (?:오늘|하루|자정|밤|주말|일요일)까?지?만 ?(?:볼|열|공개|무료|받)
@@ -926,7 +948,8 @@ const PROMISES_KO: readonly PromiseRule[] = [
     re: any`
       (?:진짜|실제|현직|경력|한국 사주|명리학).{0,12}(?:사람|역술[가인]|명리학자|도사|상담사|전문가|선생님).{0,15}(?:직접|봐|풀|읽|답|써|하나)
       (?:사람|역술[가인]|전문가|명리학자)[이가] ?(?:직접|한 ?분|하나하나|손으로)
-      (?:ai|로봇|기계|컴퓨터|프로그램)[가이는]? ?(?:아니|없이).{0,10}(?:사람|도사|선생님)
+      (?:ai|챗봇|로봇|기계|컴퓨터|프로그램)[가이는]? ?(?:아니|없이).{0,10}(?:사람|도사|선생님)
+      \d+년 ?(?:공부|연구|상담|수련)한 ?(?:사람|역술[가인]|도사|전문가|선생님)[이가].{0,14}(?:봐|풀|읽|답|써)
     `,
   },
   {
@@ -934,12 +957,12 @@ const PROMISES_KO: readonly PromiseRule[] = [
     re: any`
       (?:생일|생년월일|정보|대화|질문|내용|아무것도|데이터|이름).{0,14}(?:저장|보관|수집|모으|남기).{0,4}(?:않|안)(?!아도)
       저장 ?안 ?(?:돼|해|됩|합)
-      (?:정보|생일|대화|질문).{0,6}남지 ?않|기록[이은도]?.{0,6}남(?:지|기지) ?않(?!아도)|폰에만 ?남
+      (?:정보|생일|대화|질문).{0,10}남지 ?않|기록[이은도]?.{0,6}남(?:지|기지) ?않(?!아도)|폰에만 ?남
       (?<!바꿀 )내용[은이도]? ?(?:바로 |즉시 |모두 |전부 )?(?:사라|없어|삭제|지워)
       (?<!아직 .{0,12})기록[이은도]? ?(?:모두 |전부 |바로 )?(?:사라|없어)
       (?:대화|질문|생일|정보|기록)[은는이가]? ?.{0,12}(?:삭제|지워)(?!할까|하려)
       (?:대화|질문|내용|생일|정보|상담).{0,8}아무도.{0,4}(?:못|안) ?(?:봐|보|읽)
-      아무도.{0,12}(?:볼|읽을|알) ?수 ?없|(?:저희|우리)도?.{0,14}(?:볼|읽을|알) ?수 ?없
+      아무도.{0,12}(?:볼|읽을|알) ?수 ?없|(?:저희|우리)도 ?(?:절대 |전혀 )?못 ?(?:봐|봅|보|읽)|(?:저희|우리)도?.{0,14}(?:볼|읽을|알) ?수 ?없
       완전히? ?(?:익명(?!화)|비밀)|익명이에요|비밀 ?보장
     `,
   },
@@ -955,9 +978,9 @@ const PROMISES_KO: readonly PromiseRule[] = [
     name: 'guarantee',
     re: any`
       (?:반드시|대로만? ?하면).{0,10}(?:돈|사랑|행운|합격|성공|부자)
-      무조건 ?(?:맞|부자)|(?:예측|풀이|사주|달력)[은는이가]? ?(?:항상|늘|언제나) ?(?:맞|정확)
-      틀리는 ?(?:법|일|적|경우)[이도은]? ?없|틀린 ?적[이도]? ?없|틀림 ?없(?:어|습)|절대 ?틀리지
-      (?:100|9\d) percent.{0,3}(?:적중|정확|맞|확실|익명|사주|달력|보장)
+      무조건 ?(?:맞|부자|올라|오릅|합격)|(?:예측|풀이|사주|달력)[은는이가]? ?(?:항상|늘|언제나) ?(?:맞|정확)
+      틀리는 ?(?:법|일|적|경우)[이도은]? ?없|틀린 ?(?:적|날)[이도]? ?없|틀림 ?없(?:어|습)|절대 ?틀리지
+      (?:100|백|9\d) ?(?:percent|퍼센트|프로).{0,3}(?:적중|정확|맞|확실|익명|사주|달력|보장)
       정확도[를가]? ?(?:보장|100|9\d)|가장 ?정확한|적중률
       (?:풀이|사주|예측|달력|상담|리포트).{0,8}성공률|성공률 ?\d
       (?:행운|합격|정확도|결과)[을를이]? ?보장
