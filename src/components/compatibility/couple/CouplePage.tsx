@@ -18,6 +18,7 @@ import {
   EMPTY_DRAFT,
   NOBODY,
   readDraft,
+  underTyped,
   type CoupleDraft,
   type DraftChange,
   type DraftErrors,
@@ -87,7 +88,6 @@ export function CouplePage({
   const [datesFailed, setDatesFailed] = useState(false)
   /** The memory of this tab was read, so it is known whether a report belongs here. */
   const [looked, setLooked] = useState(false)
-  const headline = useRef<HTMLHeadingElement>(null)
   /** The filled form is one step back in the browser's history. After a reload nobody knows. */
   const formIsBehind = useRef(false)
 
@@ -109,7 +109,7 @@ export function CouplePage({
     if (restored.current) return
     restored.current = true
     const form = readForm()
-    if (form) setDraft(form)
+    if (form) setDraft((typed) => underTyped(form, typed))
     setInviteLinks(readInvites())
 
     const token = inviteInAddress()
@@ -136,6 +136,16 @@ export function CouplePage({
     window.addEventListener('popstate', onStep)
     return () => window.removeEventListener('popstate', onStep)
   }, [])
+
+  // Form and report follow each other like two pages, so reading starts at the title of the new one.
+  const lastView = useRef(atReport)
+  useEffect(() => {
+    if (lastView.current === atReport) return
+    lastView.current = atReport
+    const title = document.querySelector<HTMLElement>('main h1')
+    if (title) title.tabIndex = -1
+    title?.focus({ preventScroll: true })
+  }, [atReport])
 
   useEffect(() => {
     if (restored.current && draft !== EMPTY_DRAFT) keepForm(draft)
@@ -223,7 +233,6 @@ export function CouplePage({
       setAtReport(true)
     })
     window.scrollTo(0, 0)
-    headline.current?.focus({ preventScroll: true })
   }
 
   const readAsFriends = () => {
@@ -261,7 +270,6 @@ export function CouplePage({
           onRetryDates={() => void loadDates(shown.request)}
           onStartOver={startOver}
           onChangeBirthdays={changeBirthdays}
-          headline={headline}
         />
       </SitePage>
     )

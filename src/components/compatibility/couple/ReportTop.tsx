@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode, Ref } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { SiteLocale } from '@/components/site/links'
 import { DAY_FIELDS, dayArtSrc } from '@/lib/compatibility/couplePicture/fields'
 import type { CouplePersonView, CoupleReport, Why } from '@/lib/compatibility/coupleReport/types'
@@ -51,8 +51,6 @@ const LONG_LEAD: Record<SiteLocale, number> = { en: 56, ko: 34 }
 export interface ReportTopProps {
   report: CoupleReport
   locale: SiteLocale
-  /** Takes the focus when the report opens. */
-  headline?: Ref<HTMLHeadingElement>
   /** Above everything on a page behind a link: who made it. */
   before?: ReactNode
   /** Right under the reason: the button that sends it. */
@@ -60,7 +58,7 @@ export interface ReportTopProps {
 }
 
 /** The first screen: two drawings, one sentence about exactly these two, its reason, the button. */
-export function ReportTop({ report, locale, headline, before, children }: ReportTopProps) {
+export function ReportTop({ report, locale, before, children }: ReportTopProps) {
   const lead = report.lead.text[locale]
   return (
     <>
@@ -73,9 +71,7 @@ export function ReportTop({ report, locale, headline, before, children }: Report
         </div>
         <div className={css.opening}>
           <p className={css.pairName}>{report.pairName.text[locale]}</p>
-          <h1 ref={headline} tabIndex={-1} data-long={lead.length > LONG_LEAD[locale] || undefined}>
-            {lead}
-          </h1>
+          <h1 data-long={lead.length > LONG_LEAD[locale] || undefined}>{lead}</h1>
           <Reason why={report.lead.why} locale={locale} />
           {report.underLead && <p className={css.under}>{report.underLead[locale]}</p>}
           <div className={css.send}>{children}</div>

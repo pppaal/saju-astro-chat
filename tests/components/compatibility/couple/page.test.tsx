@@ -227,7 +227,8 @@ describe('the form', () => {
 })
 
 describe('typing before the scripts are there', () => {
-  it('keeps what stands in the fields, what the two are, and what is unfolded', async () => {
+  /** A slow phone: the page can be read and filled in, and nothing listens yet. */
+  function early(act: (page: { write: (label: string, value: string) => void }) => void) {
     const page = wrap(
       <CouplePage locale="en" example={null}>
         {null}
@@ -235,19 +236,24 @@ describe('typing before the scripts are there', () => {
     )
     const container = document.body.appendChild(document.createElement('div'))
     container.innerHTML = renderToString(page)
-    // A slow phone: the page can be read and filled in, and nothing listens yet.
-    const early = within(container)
-    const write = (label: string, value: string) => {
-      ;(early.getByLabelText(label) as HTMLInputElement).value = value
-    }
-    write('Your birthday', '03141993')
-    write('Your first name, optional', 'Maya')
-    write('Their birthday', '1102')
-    ;(early.getByLabelText('Dating') as HTMLInputElement).checked = true
-    container.querySelector('details')?.setAttribute('open', '')
-
+    act({
+      write: (label, value) => {
+        ;(within(container).getByLabelText(label) as HTMLInputElement).value = value
+      },
+    })
     render(page, { container, hydrate: true })
-    const shown = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value
+    return container
+  }
+  const shown = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value
+
+  it('keeps what stands in the fields, what the two are, and what is unfolded', async () => {
+    const container = early(({ write }) => {
+      write('Your birthday', '03141993')
+      write('Your first name, optional', 'Maya')
+      write('Their birthday', '1102')
+      ;(screen.getByLabelText('Dating') as HTMLInputElement).checked = true
+      document.querySelector('details')?.setAttribute('open', '')
+    })
     expect(shown('Your birthday')).toBe('03 / 14 / 1993')
     expect(shown('Your first name, optional')).toBe('Maya')
     expect(shown('Their birthday')).toBe('11 / 02 / ')
@@ -264,6 +270,16 @@ describe('typing before the scripts are there', () => {
       first: { name: 'Maya', birthDate: '1993-03-14' },
       second: { birthDate: '1991-11-02' },
     })
+  })
+
+  it('takes the new birthday, not the one this tab remembers', () => {
+    const them = { ...NOBODY, name: 'Ethan', birthday: '11 / 02 / 1991', time: '07:15' }
+    keepForm({ me: { ...NOBODY, birthday: '03 / 14 / 1993' }, them, kind: 'dating' })
+    early(({ write }) => write('Their birthday', '07041990'))
+    expect(shown('Your birthday')).toBe('03 / 14 / 1993')
+    expect(shown('Their birthday')).toBe('07 / 04 / 1990')
+    expect(shown('Their first name, optional')).toBe('')
+    expect((screen.getByLabelText('Dating') as HTMLInputElement).checked).toBe(true)
   })
 
   it('a press on the button before that neither leaves the page nor loses anything', () => {
@@ -301,10 +317,12 @@ describe('the report', () => {
     act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
     expect(screen.getByLabelText<HTMLInputElement>('Their birthday').value).toBe('11 / 02 / 1991')
     expect(screen.getByLabelText<HTMLInputElement>('Dating').checked).toBe(true)
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
 
     window.history.replaceState(null, '', '#report')
     act(() => void window.dispatchEvent(new PopStateEvent('popstate')))
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(DATING.lead.text.en)
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
     expect(api.fetchReport).toHaveBeenCalledTimes(1)
   })
 

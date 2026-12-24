@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  changeDraft,
   EMPTY_DRAFT,
   NOBODY,
   readDraft,
   readMe,
+  underTyped,
   type CoupleDraft,
 } from '@/components/compatibility/couple/draft'
 
@@ -66,5 +68,21 @@ describe('the form becomes a request', () => {
   it('reads the visitor alone for a link that waits for the other one', () => {
     expect(readMe(FILLED.me, CONTEXT)).toMatchObject({ person: { birthDate: '1993-03-14' } })
     expect(readMe(NOBODY, CONTEXT)).toHaveProperty('errors.me')
+  })
+})
+
+describe('what this tab still knows', () => {
+  const typed = (them: Partial<CoupleDraft['them']>) => changeDraft(EMPTY_DRAFT, { them })
+
+  it('fills what nobody has typed since', () => {
+    expect(underTyped(FILLED, EMPTY_DRAFT)).toEqual(FILLED)
+    const { them } = underTyped(FILLED, typed({ birthday: FILLED.them.birthday, name: 'Ethan' }))
+    expect(them).toEqual({ ...FILLED.them, name: 'Ethan' })
+  })
+
+  it('never gives the birth time of one person to another', () => {
+    const { me, them } = underTyped(FILLED, typed({ birthday: '07 / 04 / 1990' }))
+    expect(them).toEqual({ ...NOBODY, birthday: '07 / 04 / 1990' })
+    expect(me).toEqual(FILLED.me)
   })
 })

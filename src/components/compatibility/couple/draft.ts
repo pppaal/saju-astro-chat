@@ -41,6 +41,16 @@ export function changeDraft(now: CoupleDraft, { me, them, ...rest }: DraftChange
   return { ...now, ...rest, me: { ...now.me, ...me }, them: { ...now.them, ...them } }
 }
 
+/** What this tab still knows, under what was typed since. Another birthday is another person. */
+export function underTyped(before: CoupleDraft, typed: CoupleDraft): CoupleDraft {
+  const person = (who: 'me' | 'them'): PersonDraft => {
+    const { birthday, name } = typed[who]
+    if (birthday && birthday !== before[who].birthday) return typed[who]
+    return { ...before[who], name: name || before[who].name }
+  }
+  return { me: person('me'), them: person('them'), kind: typed.kind ?? before.kind }
+}
+
 export type DraftField = 'me' | 'them' | 'kind' | 'myCity' | 'theirCity'
 export type DraftErrors = Partial<Record<DraftField, string>>
 

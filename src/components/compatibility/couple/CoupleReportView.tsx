@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type Ref } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/site/Button'
 import type { SiteLocale } from '@/components/site/links'
 import type { CoupleReport } from '@/lib/compatibility/coupleReport/types'
@@ -26,7 +26,6 @@ export interface CoupleReportViewProps {
   onRetryDates: () => void
   onStartOver: () => void
   onChangeBirthdays: () => void
-  headline: Ref<HTMLHeadingElement>
 }
 
 /** The visitor's message. The count goes in only when it is a good one. */
@@ -54,7 +53,6 @@ export function CoupleReportView({
   onRetryDates,
   onStartOver,
   onChangeBirthdays,
-  headline,
 }: CoupleReportViewProps) {
   const w = COUPLE_WORDS[locale]
   const { report, request, dates, sealed, ticked, links } = shown
@@ -119,7 +117,7 @@ export function CoupleReportView({
 
   return (
     <>
-      <ReportTop report={report} locale={locale} headline={headline}>
+      <ReportTop report={report} locale={locale}>
         {under18 ? (
           <p>{report.basis.ageNote?.[locale]}</p>
         ) : (
