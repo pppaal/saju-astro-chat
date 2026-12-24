@@ -443,7 +443,11 @@ export async function buildCompatCoupleYearGlance(input: CoupleTurnInput): Promi
   const { viewerTz } = input
   if (input.sources.saju && !turnReadsLove(input)) return ''
   const today = ymdInTz(input.now, viewerTz)
-  const view = askedYearView(input.texts, { birthYear: Number(a.date.slice(0, 4)), today })
+  const view = askedYearView(input.texts, {
+    birthYear: Number(a.date.slice(0, 4)),
+    today,
+    whenToo: !input.sources.saju,
+  })
   if (view === null) return ''
   const two = await coupleTurnMaterials(input, a, b)
   const lang: Lang = input.lang === 'ko' ? 'ko' : 'en'

@@ -941,6 +941,8 @@ const ASKS_MONTHS =
 /** 한 해 전체를 묻는 말. 지나간 동안('1년 전', '한 지 1년이 됐어요')이나 길이('1년 더')는 아니다. */
 const ASKS_WHOLE_YEAR =
   /(?<!지\s*)(?:한\s*해|일\s*년|(?<!\d)1년)(?!\s*(?:전|동안|째|간|반|넘|만에|정도|이상|내내|가\s*지|더|차|만\s*더|이?\s*(?:됐|된|되|돼|지났|지나|흘)))|12\s*개월|열두\s*달|상반기|하반기|\b(?:whole|entire|full|coming|rest\s+of\s+the)\s+year\b|\byear\s+ahead\b|\bnext\s+(?:12|twelve)\s+months\b/i
+/** 만남과 결혼의 때 — 사랑의 해가 답한다. */
+const LOVE_TIME = /결혼|연애|사랑|만나|만날|인연|\b(?:marr(?:y|ied|iage)|love|dat(?:e|ing)|meet)\b/i
 /** 묻는 문장만 — 물음표가 하나도 없으면 글 전체. '올해 시험을 망쳤어요. 더 해도 될까요?'의 올해는 묻는 해가 아니다. */
 const askingPart = (text: string): string => {
   const asking = text.split(/(?<=[.!?。？！\n])\s+/).filter((s) => /[?？]/.test(s))
@@ -951,11 +953,12 @@ const YEAR_MIN_DAYS_LEFT = 90
 
 /**
  * 이번 질문이 한 해를 통째로 묻나 — 그 해, 해를 짚지 않았으면 'ahead'(다가올 열두 달), 아니면 null. 해 하나를
- * 짚은 질문도 그 해를 묻는 것으로 본다. 달을 짚은 질문('3월은요?')은 그 달의 날이 답한다.
+ * 짚은 질문도 그 해를 묻는 것으로 본다. 달을 짚은 질문('3월은요?')은 그 달의 날이 답한다. whenToo 는 고른 때가
+ * 없는 상담(점성만)에서 '언제가 좋아요?'도 다가올 열두 달로 답하게 한다.
  */
 export function askedYearView(
   texts: readonly TimeText[],
-  opts: MonthOptions
+  opts: MonthOptions & { whenToo?: boolean }
 ): number | 'ahead' | null {
   if (!texts.length) return null
   const thisYear = Number(opts.today.slice(0, 4))
@@ -966,7 +969,11 @@ export function askedYearView(
   const named = [...new Set([...mentionedYears(text, opts.birthYear, thisYear), ...relative])]
   const ahead = named.filter((y) => y >= thisYear)
   if (named.length && !ahead.length) return null
-  if (!whole && (named.length !== 1 || mentionedMonths(text, opts).length)) return null
+  const monthNamed = mentionedMonths(text, opts).length > 0
+  if (!whole && (named.length !== 1 || monthNamed)) {
+    const when = !!opts.whenToo && !named.length && !monthNamed
+    return when && ASKS_WHEN.test(text) && !LOVE_TIME.test(text) ? 'ahead' : null
+  }
   const asked =
     ahead[0] ??
     pickDetailYears(texts, {

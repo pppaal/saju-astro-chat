@@ -749,7 +749,7 @@ export async function buildCounselorYearGlance(
   if (!who) return ''
   const { person, birthYear, at } = who
   const today = ymdInTz(now, resolveUserTz(body))
-  const view = askedYearView(texts, { birthYear, today })
+  const view = askedYearView(texts, { birthYear, today, whenToo: !sources.saju })
   if (view === null) return ''
   const genderKnown = normalizeGender(body.gender) === person.gender
   const natal = sources.saju

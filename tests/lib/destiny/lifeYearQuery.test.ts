@@ -999,6 +999,17 @@ describe('askedYearView — a question about a whole year or its months', () => 
     expect(view('올해는 어때요?')).toBe('ahead')
     expect(view('올해는 어때요?', '2026-06-01')).toBe(2026)
   })
+  it('without picked times (astrology only) a plain "when" is the twelve months ahead', () => {
+    const when = (q: string) =>
+      askedYearView([q], { birthYear: 1956, today: '2026-12-26', whenToo: true })
+    expect(when('When would be a good time to sell the house?')).toBe('ahead')
+    expect(when('집은 언제 내놓는 게 좋을까요?')).toBe('ahead')
+    expect(when('When will I get married?')).toBeNull()
+    expect(when('언제 결혼해요?')).toBeNull()
+    expect(when('Is March 2027 a good time?')).toBeNull()
+    expect(when('Should I go?')).toBeNull()
+    expect(view('When would be a good time to sell the house?')).toBeNull()
+  })
   it('a follow-up about months keeps the year asked about just before', () => {
     expect(view(['그럼 몇 월이 좋아요?', '2028년은 어때요?'])).toBe(2028)
   })
