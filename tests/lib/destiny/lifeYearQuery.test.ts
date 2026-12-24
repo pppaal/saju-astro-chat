@@ -30,6 +30,10 @@ describe('mentionedYears', () => {
     expect(yrs('When I turn 40, will work improve?')).toEqual([2032])
     expect(yrs("when I'm 38")).toEqual([2030])
     expect(yrs('What about my 40th birthday?')).toEqual([2032])
+    expect(yrs('What changes at the age of 40?')).toEqual([2032])
+    expect(yrs('Will I find love by 40?')).toEqual([2032])
+    expect(yrs('what about when I hit 50')).toEqual([2042])
+    expect(yrs("What if I wait until I'm 40?")).toEqual([2032])
     expect(yrs('I was 27 years old then')).toEqual([2019])
     expect(yrs('45살에 뭐가 바뀌어요?')).toEqual([2037])
     expect(yrs('만 50세 때는요?')).toEqual([2042])
@@ -682,6 +686,13 @@ describe('a year in two digits', () => {
     expect(read(q)).toEqual(named)
   })
 
+  it('a long pasted text: the question at its end is read', () => {
+    expect(read(`${'We talked and talked. '.repeat(1000)}How is May '28 for us?`)).toEqual([
+      2028,
+      '2028-5',
+    ])
+  })
+
   it('the next question stays in that year', () => {
     expect(read('28년 5월은 어때요?', '6월은요?')).toEqual([2028, '2028-6'])
     expect(read("How does May '31 look?", 'And June?', 'And July?')).toEqual([2031, '2031-7'])
@@ -741,6 +752,85 @@ describe('typed on a phone, in small letters', () => {
     'does june like me?',
   ])('a verb or a person: %s', (q) => {
     expect(months(q)).toEqual([])
+  })
+})
+
+describe('a time they tell about, not ask about', () => {
+  const read = (...turns: string[]) => {
+    const texts = [...turns].reverse()
+    const o = { birthYear: 1990, today: '2026-12-26' }
+    return [
+      ...pickDetailYears(texts, { ...o, currentYear: NOW, isCovered: () => false }),
+      ...pickDetailMonths(texts, o).map((m) => `${m.year}-${m.month}`),
+    ]
+  }
+
+  it.each([
+    'I met him in October. Is he the one?',
+    'We met in October 2023. Is he the one?',
+    'We met in 2019. Is he the one?',
+    'We broke up two years ago. Will he come back?',
+    'We broke up in August, will he come back?',
+    'We met last year. Should we move in together?',
+    'I started a new job in September, will it last?',
+    "I can't believe he left me in October",
+    'Does it matter that we met in October?',
+    "I've been single since August. When will I meet someone?",
+    'We have been married since 2015. Will it last?',
+    'I met him on the 3rd of October',
+    'I quit in March. Was it right?',
+    '10월에 만난 사람인데 인연일까요?',
+    '10월에 헤어졌는데 다시 만날 수 있을까요?',
+    '3월부터 많이 힘들었어요',
+    '2023년부터 사귀고 있어요. 결혼할까요?',
+    '작년에 만났어요. 인연일까요?',
+    '3년 전에 헤어졌는데 다시 만날까요?',
+  ])('no table for what has been: %s', (q) => {
+    expect(read(q)).toEqual([])
+  })
+
+  it.each([
+    ['Tell me why he left in October', ['2026-10']],
+    ['We met in October. What was that month like for us?', ['2026-10']],
+    ['We met in 2019. What was that year like for us?', [2019]],
+    ['Tell me how I was in 2019', [2019]],
+    ['2024 was hell. why?', [2024]],
+    ['10월에 헤어진 이유가 뭘까요?', ['2026-10']],
+    ['2019년에 만났어요. 그때 저희는 어땠을까요?', [2019]],
+  ])('a question about the past keeps its table: %s', (q, named) => {
+    expect(read(q)).toEqual(named)
+  })
+
+  it.each([
+    ['Should I quit in March?', '2027-3'],
+    ['What happens after I quit in March?', '2027-3'],
+    ['If he came back in March, would it work?', '2027-3'],
+    ['He left me, and I want him back by March', '2027-3'],
+    ['I was told the job starts in March', '2027-3'],
+    ['We moved the wedding to October', '2027-10'],
+    ['I have an interview in February', '2027-2'],
+    ['How many good days are left in March?', '2027-3'],
+    ['Things went badly in May. Will June be better?', '2027-6'],
+    ['He proposed in June and we are marrying in May', '2027-5'],
+    ['5월에 결혼하기로 했어요. 괜찮을까요?', '2027-5'],
+    ['6월에 만나자고 했어요', '2027-6'],
+    ['6월에 식장을 예약했어요', '2027-6'],
+    ['5월에 이직했으면 좋겠어요', '2027-5'],
+    ['3월에 면접이 있어요', '2027-3'],
+  ])('what is still to come keeps its table: %s', (q, month) => {
+    expect(read(q)).toEqual([month])
+  })
+
+  it('the chat stays where it was', () => {
+    expect(read('I met him in October. Is he the one?', 'Is May good for a wedding?')).toEqual([
+      '2027-5',
+    ])
+    expect(read('How is 2031?', 'I met him in October.', 'How about May?')).toEqual([
+      2031,
+      '2031-5',
+    ])
+    expect(read('How is 2031?', 'We met 3 years ago.', 'And love?')).toEqual([2031])
+    expect(read('10월에 만났어요. 인연일까요?', '5월은요?')).toEqual(['2027-5'])
   })
 })
 
