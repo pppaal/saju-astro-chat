@@ -1,16 +1,17 @@
 /**
- * One order per month. The first rule that fits wins, in this order:
- * go, ask, wait, less, slow, do. The sentence comes from the same source as the reason.
+ * One order per month. The first rule that fits wins, in the order of MONTH_RULES in ../types: the
+ * sentence comes from the same source as the reason. What a month before has said is not said again.
  */
 import type { Span } from '../types'
+import { middleOf, type ReturnFacts } from './around'
 import type { ReportContext } from './context'
 import type { Contact, GoodDay } from './days'
 import { goodDays } from './days'
-import { addDays, monthOf, monthSpan, overlap, overlapDays, spanDays, workDays } from './dates'
-import type { HeavyFacts, SlowMonth } from './heavy'
+import { addDays, monthOf, monthSpan, overlap, overlapDays, spanDays } from './dates'
+import type { HeavyFacts, HeavyWeek, SlowMonth } from './heavy'
 import type { SajuMonth } from './months'
 import type { MeetingWindow } from './windows'
-import { ASK_WORK_DAYS, type AskStretch, type HoldStretch } from './work'
+import type { AskStretch, HoldStretch } from './work'
 
 interface Step extends Span {
   month: number
@@ -18,43 +19,34 @@ interface Step extends Span {
 export type PathStep =
   | (Step & { rule: 'go'; day: GoodDay; window: number })
   | (Step & { rule: 'ask'; ask: AskStretch })
-  | (Step & { rule: 'wait'; hold: HoldStretch; again: boolean })
-  | (Step & { rule: 'less'; day: GoodDay | null; segment: SajuMonth })
+  | (Step & { rule: 'wait'; hold: HoldStretch })
+  /** `day`: the one evening of the month that stands outside the heavy week. */
+  | (Step & { rule: 'less'; day: GoodDay | null; week: HeavyWeek })
+  | (Step & { rule: 'back'; back: ReturnFacts })
   | (Step & { rule: 'slow'; slow: SlowMonth })
   | (Step & { rule: 'do'; segment: SajuMonth })
+  | (Step & { rule: 'rest'; segment: SajuMonth })
 
 export interface PathInput {
   c: ReportContext
   months: readonly SajuMonth[]
   contacts: readonly Contact[]
   windows: readonly MeetingWindow[]
-  /** The one day that stands for each window. Null: left out in this version. */
-  picks: ReadonlyArray<GoodDay | null>
-  ask: readonly AskStretch[]
+  /** The months to ask for something, the same in every version. */
+  ask: ReadonlyMap<number, AskStretch>
   hold: readonly HoldStretch[]
   heavy: HeavyFacts | null
   slow: readonly SlowMonth[]
+  returns: readonly ReturnFacts[]
+  /** Weeks without a meeting in this version. */
+  avoid: readonly Span[]
 }
 
 const WAIT_DAYS = 7
 const SLOW_DAYS = 10
 const ASK_DAYS = 4
 const ASK_MONTHS = 2
-
-const enough = (s: Span, young: boolean): boolean =>
-  young ? spanDays(s) >= ASK_DAYS : workDays(s) >= ASK_WORK_DAYS
-
-/** What is left of a stretch for asking when the weeks of waiting are cut away. Null: too little. */
-function outside(s: AskStretch, hold: readonly HoldStretch[], young: boolean): AskStretch | null {
-  let { from, to } = s
-  for (const h of hold) {
-    if (h.to < from || h.from > to) continue
-    if (h.from <= from) from = addDays(h.to, 1)
-    else to = addDays(h.from, -1)
-    if (from > to) return null
-  }
-  return enough({ from, to }, young) ? { ...s, from, to } : null
-}
+const BACK_DAYS = 7
 
 /** The month that holds most of a stretch; the earlier one wins a tie. */
 function homeMonth(s: Span, year: number): number {
@@ -70,26 +62,47 @@ function homeMonth(s: Span, year: number): number {
   return best
 }
 
-export function yearPath(input: PathInput): PathStep[] {
-  const { c, windows, picks, hold, heavy, slow, months } = input
-  const go = new Map<number, { day: GoodDay; window: number }>()
-  picks.forEach((day, window) => {
-    if (day && !go.has(monthOf(day.date))) go.set(monthOf(day.date), { day, window })
-  })
-
-  const ask = new Map<number, AskStretch>()
-  for (const whole of [...input.ask].sort((x, y) => y.score - x.score)) {
-    if (ask.size >= ASK_MONTHS) break
-    const a = outside(whole, hold, c.minor)
-    if (!a) continue
+/**
+ * The two best months to ask, outside the months `taken` by a meeting. Chosen once for one person: being
+ * with somebody changes nothing about the weeks for work.
+ */
+export function askMonths(
+  c: ReportContext,
+  ask: readonly AskStretch[],
+  taken: ReadonlySet<number>
+): Map<number, AskStretch> {
+  const out = new Map<number, AskStretch>()
+  for (const a of [...ask].sort((x, y) => y.score - x.score)) {
+    if (out.size >= ASK_MONTHS) break
     const month = homeMonth(a, c.year)
-    if (go.has(month) || ask.has(month)) continue
+    if (taken.has(month) || out.has(month)) continue
+    // Two stretches that touch would read as one, and one of the two months would say nothing new.
+    if (
+      [...out.values()].some((b) =>
+        overlapDays({ from: addDays(b.from, -1), to: addDays(b.to, 1) }, a)
+      )
+    )
+      continue
     const inside = overlap(a, monthSpan(c.year, month))
-    if (inside && spanDays(inside) >= ASK_DAYS) ask.set(month, a)
+    if (inside && spanDays(inside) >= ASK_DAYS) out.set(month, a)
   }
+  return out
+}
 
+/**
+ * Nothing presses, nothing helps: the letters of the month do not touch the chart at all. Two animals of the
+ * same three are friends for every reader of a zodiac page, also when the third one is missing.
+ */
+const isQuiet = (m: SajuMonth, seat: string): boolean =>
+  !m.links.length && !m.helper && !m.love.length && !middleOf(seat, m.branch)
+
+export function yearPath(input: PathInput): PathStep[] {
+  const { c, windows, ask, hold, heavy, slow, months, returns, avoid } = input
+  const go = new Map(windows.map((w, window) => [monthOf(w.day.date), { day: w.day, window }]))
   const seenHold = new Set<HoldStretch>()
   const seenSlow = new Set<SlowMonth>()
+  let backSaid = false
+  let rested = false
   return Array.from({ length: 12 }, (_, i): PathStep => {
     const month = i + 1
     const whole = monthSpan(c.year, month)
@@ -106,22 +119,29 @@ export function yearPath(input: PathInput): PathStep[] {
     const a = ask.get(month)
     if (a) return { rule: 'ask', month, from: a.from, to: a.to, ask: a }
 
-    const h = hold.find((x) => overlapDays(x, whole) >= WAIT_DAYS)
+    const h = hold.find((x) => overlapDays(x, whole) >= WAIT_DAYS && !seenHold.has(x))
     if (h) {
-      const again = seenHold.has(h)
       seenHold.add(h)
-      const o = overlap(h, whole) as Span
-      return { rule: 'wait', month, ...o, hold: h, again }
+      return { rule: 'wait', month, ...(overlap(h, whole) as Span), hold: h }
     }
-    if (heavy?.exact.some((d) => monthOf(d) === month)) {
-      const o = overlap(heavy, whole) ?? whole
-      const best = goodDays(c, own, input.contacts).find((d) => d.date >= o.from && d.date <= o.to)
-      return { rule: 'less', month, ...o, day: c.minor ? null : (best ?? null), segment }
+    const back = returns.find((r) => r.to >= c.today && overlapDays(r, whole) >= BACK_DAYS)
+    if (back && !backSaid) {
+      backSaid = true
+      return { rule: 'back', month, ...(overlap(back, whole) as Span), back }
+    }
+    const week = heavy?.weeks.find((w) => monthOf(w.date) === month)
+    if (week) {
+      const best = c.minor ? [] : goodDays(c, own, input.contacts, [...avoid, week])
+      return { rule: 'less', month, from: week.from, to: week.to, day: best[0] ?? null, week }
     }
     const s = slow.find((x) => overlapDays(x, whole) >= SLOW_DAYS && !seenSlow.has(x))
     if (s) {
       seenSlow.add(s)
       return { rule: 'slow', month, ...(overlap(s, whole) as Span), slow: s }
+    }
+    if (isQuiet(segment, c.natal.dayBranch) && !rested) {
+      rested = true
+      return { rule: 'rest', month, ...own, segment }
     }
     return { rule: 'do', month, ...own, segment }
   })

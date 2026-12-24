@@ -9,8 +9,9 @@
  * The yearly report holds all its versions in one row, so switching between "single" and "with
  * someone" is free. Someone under 19 on January 1 gets the one version `young` and no question.
  *
- * Order on the page: top, scene, months, parts (in the given order), sure, calendar.
+ * Order on the page: top, scene, year, months, parts (in the given order), sure, calendar.
  */
+import type { PropName } from './faceArt'
 
 /** One text in both languages. */
 export interface Bi {
@@ -72,24 +73,25 @@ export type PlaceId = (typeof PLACE_IDS)[number]
 
 /**
  * The drawing of screen 1.
- * face: one of twelve portraits, with one prop that fits the place. Only with a birth time.
+ * face: one of twelve portraits, with one thing that fits the place or the job. Only with a birth time.
+ * Older for a reader over fifty.
  * thing: an object of the scene. Birth time unknown: never a face.
  * cups: two cups, for someone who has a partner. desk: a letter and a pen, for someone under 19.
+ * purse and clock stand over the parts about money and the heavy weeks.
  */
 export type TopArt =
-  | { kind: 'face'; sign: SignId; prop: PlaceId; alt: Bi }
+  | { kind: 'face'; sign: SignId; older: boolean; prop: PropName | null; alt: Bi }
   | { kind: 'thing'; place: PlaceId; alt: Bi }
   | { kind: 'cups'; alt: Bi }
-  | { kind: 'desk'; alt: Bi }
+  | { kind: 'desk' | 'purse' | 'clock'; alt: Bi }
 
 export interface ReportTop {
   /** Small line in colour: "Your 2027". */
   label: Bi
   /** The one sentence with the one date. At most about 45 letters in English. */
   headline: Bi
-  sentence: Bi
-  /** The other days of the year and the date on which something new starts. Only in the bought report. */
-  also: Bi | null
+  /** Null where the scene right under it says it better. The free page always has one. */
+  sentence: Bi | null
   why: Why
   art: TopArt
   /** Under a drawing without a face: why there is none and what helps. */
@@ -132,8 +134,16 @@ export interface Scene {
   whys: Array<{ about: Bi; why: Why }>
 }
 
+/** What kind of year it is: one sentence, then one line each for the parts of life people ask about. */
+export interface YearKind {
+  headline: Bi
+  /** Love, work, money; under 19 school, friends, easy weeks. With the good and the bad time of each. */
+  lines: Array<{ name: Bi; text: Bi }>
+  why: Why
+}
+
 /** Why a month carries its order. The first rule that fits wins, in this order. */
-export const MONTH_RULES = ['go', 'ask', 'wait', 'less', 'slow', 'do'] as const
+export const MONTH_RULES = ['go', 'ask', 'wait', 'back', 'less', 'slow', 'rest', 'do'] as const
 export type MonthRule = (typeof MONTH_RULES)[number]
 
 export interface MonthRow {
@@ -158,7 +168,7 @@ export interface MonthRow {
   why: Why
 }
 
-export type PartId = 'person' | 'together' | 'work' | 'you' | 'hard' | 'before'
+export type PartId = 'person' | 'together' | 'work' | 'money' | 'you' | 'hard' | 'before'
 
 /** The parts under the twelve months. All have the same shape, so one component draws them. */
 export interface ReportPart {
@@ -173,8 +183,6 @@ export interface ReportPart {
   facts: Array<{ name: Bi; text: Bi }>
   /** Words to say, in quotation marks already. */
   say: Bi | null
-  /** A question about a past year. A question, never a proof. */
-  question: Bi | null
   why: Why | null
 }
 
@@ -200,7 +208,7 @@ export interface CircledDay {
 
 /** A stretch or a date the grid colours behind the circled days. Not in the calendar file. */
 export interface YearMark extends Span {
-  tone: 'best' | 'hard' | 'touchy' | 'turn'
+  tone: 'best' | 'hard' | 'touchy' | 'wait' | 'turn'
   title: Bi
 }
 
@@ -209,6 +217,7 @@ export interface YearVersion {
   top: ReportTop
   share: SharePicture | null
   scene: Scene | null
+  year: YearKind
   months: { title: Bi; lead: Bi; rows: MonthRow[]; button: Bi }
   parts: ReportPart[]
   sure: SurePart
@@ -216,8 +225,8 @@ export interface YearVersion {
 }
 
 /**
- * What stays free on /2027: the drawing, the sentence and the month. No day, no words to say. The
- * picture for a friend is free as well: it never had a day on it.
+ * What stays free on /2027: the drawing, the sentence, the month and its reason, and what kind of year it
+ * is. No day. The picture for a friend is free as well: it never had a day on it.
  */
 export interface YearFree {
   version: VersionId
@@ -229,8 +238,10 @@ export interface YearFree {
   artNote: Bi | null
   promise: Bi
   share: SharePicture | null
-  /** One line out of the bought report: the headline of the part about the reader. */
-  habit: Bi
+  /** The same as in the bought report, with months in the place of days. */
+  year: YearKind
+  /** One finished month out of the bought report, chosen among those without a date. */
+  sample: Pick<MonthRow, 'month' | 'name' | 'order' | 'say' | 'detail' | 'why'> | null
   /**
    * How many days the bought report names for this headline: those of the scene, or under 19 the months
    * with days to speak up. A number, never a date. 0: the headline has no day.
@@ -268,9 +279,6 @@ export interface QuestionWords {
   title: Bi
   single: Bi
   with: Bi
-  unsaid: Bi
-  /** Under the buttons. */
-  note: Bi
   /** Asked only when the birth time is missing. */
   time: MissingWords
   /** Asked only when the time is there and the city is not. */

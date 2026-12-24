@@ -61,7 +61,7 @@ export interface MonthLink {
 
 const JOIN = new Set(['천간합', '지지육합', '반합', '지지삼합'])
 const CLASH = new Set(['천간충', '지지충'])
-const RUB = new Set(['지지형', '지지파', '지지해', '원진'])
+export const RUB: ReadonlySet<string> = new Set(['지지형', '지지파', '지지해', '원진'])
 const HOWS: ReadonlyArray<[LinkHow, ReadonlySet<string>]> = [
   ['join', JOIN],
   ['clash', CLASH],
@@ -129,7 +129,9 @@ function loveOf(
   if (day.includes('지지육합')) out.push(upper ? 'joinBoth' : 'join')
   else if (day.includes('반합') || day.includes('지지삼합')) out.push('half')
   else if (upper) out.push('self')
-  if (charmBranchOf(c) === branch) out.push('charm')
+  // The charm animal of five seats does not get along with the seat itself: then it is no plus.
+  const tied = day.includes('지지육합') || day.includes('반합') || day.includes('지지삼합')
+  if (charmBranchOf(c) === branch && (tied || !day.some((k) => RUB.has(k)))) out.push('charm')
   if (day.includes('지지충')) out.push('clash')
   return out
 }

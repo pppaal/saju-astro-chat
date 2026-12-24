@@ -1,4 +1,4 @@
-/** Someone from before, the touchy month, the year's animal, the last year of the same animal. */
+/** Someone from before, the touchy month, the year's animal. */
 import { sweLongitudeAt } from '@/lib/calendar-engine/exactContacts'
 import { periodRelations } from '@/lib/destiny/periodFacts'
 import type { LuckRelation } from '@/lib/saju/currentUnse'
@@ -35,6 +35,8 @@ export interface YearFacts {
   year: number
   stem: string
   branch: string
+  /** The upper letter of the year, seen from the birth day. */
+  role: RoleId
   seat: SeatLink
   /** The old names of that tie, for the technical line. */
   seatKinds: string[]
@@ -56,6 +58,7 @@ export function yearFacts(c: ReportContext): YearFacts {
     year: c.year,
     stem,
     branch,
+    role: roleOf(c.natal.dayStem, stem),
     seat: plain === 'none' && middleOf(c.natal.dayBranch, branch) ? 'apart' : plain,
     seatKinds: relations
       .filter((r) => r.natalPillar === 'day' && !r.kind.startsWith('천간'))
@@ -74,34 +77,6 @@ export function yearFacts(c: ReportContext): YearFacts {
           }
         : null,
   }
-}
-
-/** The last year with the same animal, twelve years ago. A question about it, never a proof. */
-export interface PastYear {
-  year: number
-  /** Age during that year. */
-  age: number
-  touch: { area: 'day' | 'month' | 'year' | 'time'; how: LinkHow }
-}
-
-export function pastYear(c: ReportContext): PastYear | null {
-  const year = c.year - 12
-  const age = c.ageOnJan1 - 12
-  // Younger than ten: nobody can answer it.
-  if (age < 10) return null
-  // Same animal, same lower-letter ties. The upper letter differs, so only lower ties count.
-  const links = linksOf(
-    periodRelations(c.natal, c.facts.year.stem, c.facts.year.branch).filter(
-      (r) => !r.kind.startsWith('천간')
-    )
-  )
-  for (const area of ['day', 'month', 'year', 'time'] as const) {
-    if (area === 'day' && c.minor) continue
-    const link =
-      links.find((l) => l.area === area && l.how !== 'rub') ?? links.find((l) => l.area === area)
-    if (link) return { year, age, touch: { area, how: link.how } }
-  }
-  return null
 }
 
 export interface TouchyMonth extends Span {

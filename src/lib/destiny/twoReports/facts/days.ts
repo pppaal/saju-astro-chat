@@ -5,8 +5,8 @@ import { SIGN_RULERS_BY_SIGN } from '@/lib/astrology/foundation/dignities'
 import { periodRelations } from '@/lib/destiny/periodFacts'
 import type { Span } from '../types'
 import { signIndex, type ReportContext } from './context'
-import { addDays, dayGap, eachDay, isFamilyDay } from './dates'
-import { charmBranchOf } from './months'
+import { addDays, dayGap, eachDay, inside, isFamilyDay } from './dates'
+import { charmBranchOf, RUB } from './months'
 
 export const SIGN_NAMES = [
   'Aries',
@@ -120,8 +120,12 @@ export function scoreDay(c: ReportContext, date: string, contacts: readonly Cont
   } else if (kinds.includes('반합')) {
     score += 0.7
     reasons.push({ id: 'half' })
+  } else if (kinds.some((k) => RUB.has(k))) {
+    // An animal that does not get along with yours is no day to sell, charm or not.
+    score -= 0.7
+    press = true
   }
-  if (charmBranchOf(c) === p.branch) {
+  if (!press && charmBranchOf(c) === p.branch) {
     score += 1
     reasons.push({ id: 'charm' })
   }
@@ -148,12 +152,17 @@ export function scoreDay(c: ReportContext, date: string, contacts: readonly Cont
 
 /**
  * Days worth printing: a clear plus, at least one reason on the day itself, nothing hard on it, and
- * never a day the site calendar calls "Take it easy", never a family holiday. Best first; the earlier
- * day wins a tie.
+ * never a day the site calendar calls "Take it easy", never a family holiday, never inside the weeks to
+ * `avoid`. Best first; the earlier day wins a tie.
  */
-export function goodDays(c: ReportContext, span: Span, contacts: readonly Contact[]): GoodDay[] {
+export function goodDays(
+  c: ReportContext,
+  span: Span,
+  contacts: readonly Contact[],
+  avoid: readonly Span[] = []
+): GoodDay[] {
   return eachDay(span)
-    .filter((d) => !isFamilyDay(d) && !c.easyDays.has(d))
+    .filter((d) => !isFamilyDay(d) && !c.easyDays.has(d) && !avoid.some((s) => inside(d, s)))
     .map((d) => scoreDay(c, d, contacts))
     .filter((x) => x.score >= 0.7 && x.reasons.length > 0 && !x.press)
     .sort((a, b) => b.score - a.score || a.date.localeCompare(b.date))

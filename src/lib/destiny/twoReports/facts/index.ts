@@ -2,29 +2,30 @@
 import type { YearReportInput } from '@/lib/destiny/yearReport/facts'
 import type { VersionId } from '../types'
 import {
-  pastYear,
   returnsOf,
   touchyMonths,
   yearFacts,
-  type PastYear,
   type ReturnFacts,
   type TouchyMonth,
   type YearFacts,
 } from './around'
 import { readContext, signIndex, type ReadOptions, type ReportContext } from './context'
-import { peopleContacts, type GoodDay } from './days'
-import { overlapDays } from './dates'
-import { heavyStretch, slowMonths, type HeavyFacts, type SlowMonth } from './heavy'
+import { peopleContacts } from './days'
+import { monthOf } from './dates'
+import { heavyWeeks, slowMonths, type HeavyFacts, type SlowMonth } from './heavy'
+import { moneyFacts, type MoneyFacts } from './money'
 import { sajuMonths, type SajuMonth } from './months'
 import { partnerFacts, type PartnerFacts } from './partner'
-import { yearPath, type PathStep } from './path'
+import { askMonths, yearPath, type PathStep } from './path'
 import { meetingWindows, type MeetingWindow } from './windows'
 import { workFacts, type WorkFacts } from './work'
 
 export interface VersionFacts {
   version: VersionId
-  /** Index of the window and its day, for the scene and the other dates, in order of time. */
-  dates: Array<{ window: number; day: GoodDay }>
+  /** The meeting days of this version, in order of time. Two people never get one in their touchy time. */
+  windows: MeetingWindow[]
+  /** Index of the window with the highest score. */
+  bestWindow: number | null
   path: PathStep[]
   /** The months to go slow in this version. */
   slow: SlowMonth[]
@@ -33,14 +34,12 @@ export interface VersionFacts {
 export interface ReportFacts {
   context: ReportContext
   year: YearFacts
-  past: PastYear | null
   partner: PartnerFacts | null
   months: SajuMonth[]
-  windows: MeetingWindow[]
-  /** Index of the window with the highest score. */
-  bestWindow: number | null
   touchy: TouchyMonth[]
   work: WorkFacts
+  /** Null under 19. */
+  money: MoneyFacts | null
   heavy: HeavyFacts | null
   slow: SlowMonth[]
   returns: ReturnFacts[]
@@ -106,62 +105,68 @@ const touchySlow = ({ from, to, stem, branch }: TouchyMonth): SlowMonth => ({
   areas: [{ area: 'day', how: 'clash', kinds: ['지지충'] }],
 })
 
+const bestOf = (windows: readonly MeetingWindow[]): number | null =>
+  windows.reduce<number | null>(
+    (top, w, i) => (top === null || w.score > windows[top].score ? i : top),
+    null
+  )
+
 /** The same without the slow first step. For tests that change one thing in the context. */
 export function yearFactsOf(c: ReportContext): ReportFacts {
   const months = sajuMonths(c)
   const contacts = c.minor ? [] : peopleContacts(c)
-  const windows = meetingWindows(c, months, contacts)
   const touchy = touchyMonths(c, months)
-  const work = workFacts(c, months)
-  const heavy = heavyStretch(c)
+  const heavy = heavyWeeks(c)
+  const weeks = heavy?.weeks ?? []
+  const work = workFacts(c, months, weeks)
   const slow = slowMonths(c, months)
+  const returns = returnsOf(c)
 
-  const versionFacts = (version: VersionId): VersionFacts => {
-    // With a partner, a night out is not planned inside the touchy month: the next best day counts.
-    const calm = (d: GoodDay) =>
-      version !== 'with' || !touchy.some((t) => overlapDays(t, { from: d.date, to: d.date }) > 0)
-    // The touchy month of two people is a month of its own on the path, before every other slow one.
-    const own =
-      version === 'with'
+  const drafts = (c.minor ? (['young'] as const) : (['single', 'with'] as const)).map(
+    (version: VersionId) => {
+      const together = version === 'with'
+      const avoid = [...weeks, ...(together ? touchy : [])]
+      const windows = meetingWindows(c, months, contacts, { avoid })
+      // The touchy month of two people is a month of its own on the path, before every other slow one.
+      const own = together
         ? [
             ...touchy.map(touchySlow),
             ...slow.filter((s) => !touchy.some((t) => t.stem === s.stem && t.branch === s.branch)),
           ]
         : slow
-    const picks = windows.map((w) => w.days.find(calm) ?? null)
-    const path = yearPath({
-      c,
-      months,
-      contacts,
-      windows,
-      picks,
-      ask: work.ask,
-      hold: work.hold,
-      heavy,
-      slow: own,
-    })
-    const dates = path.flatMap((s) => (s.rule === 'go' ? [{ window: s.window, day: s.day }] : []))
-    return { version, dates, path, slow: own }
-  }
-
-  const best = windows.reduce<number | null>(
-    (top, w, i) => (top === null || w.score > windows[top].score ? i : top),
-    null
+      return { version, avoid, windows, slow: own }
+    }
   )
+  const meetings = drafts.flatMap((d) => d.windows.map((w) => monthOf(w.day.date)))
+  const ask = askMonths(c, work.ask, new Set(meetings))
+
   return {
     context: c,
     year: yearFacts(c),
-    past: pastYear(c),
     partner: partnerFacts(c),
     months,
-    windows,
-    bestWindow: best,
     touchy,
     work,
+    money: moneyFacts(c, months, [...work.hold, ...weeks]),
     heavy,
     slow,
-    returns: returnsOf(c),
+    returns,
     timeEdge: nearEdge(c),
-    versions: (c.minor ? (['young'] as const) : (['single', 'with'] as const)).map(versionFacts),
+    versions: drafts.map(({ avoid, ...d }) => ({
+      ...d,
+      bestWindow: bestOf(d.windows),
+      path: yearPath({
+        c,
+        months,
+        contacts,
+        windows: d.windows,
+        ask,
+        hold: work.hold,
+        heavy,
+        slow: d.slow,
+        returns,
+        avoid,
+      }),
+    })),
   }
 }

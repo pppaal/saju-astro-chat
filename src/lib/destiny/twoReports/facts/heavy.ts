@@ -1,10 +1,10 @@
-/** The long heavy stretch of the year and the two months to plan less. */
+/** The heaviest weeks of the year and the two months to plan less. */
 import { heavyRunsOf } from '@/lib/destiny/counselorTiming'
 import type { HardWindow } from '@/lib/destiny/skyScan'
 import { targetWeight, transitWeight, yearSignals } from '@/lib/destiny/yearReport/signals'
 import type { Span } from '../types'
 import type { ReportContext } from './context'
-import { addDays, overlap } from './dates'
+import { addDays, dayGap, overlap } from './dates'
 import type { LinkArea, SajuMonth } from './months'
 
 export const HEAVY_BODIES = ['Saturn', 'Uranus', 'Neptune', 'Pluto'] as const
@@ -26,20 +26,22 @@ export const HEAVY_POINTS = [
 ] as const
 export type HeavyPoint = (typeof HEAVY_POINTS)[number]
 
-export interface HeavyFacts extends Span {
+/** One heavy week: a slow planet is exactly at a hard angle to a point of the chart in the middle of it. */
+export interface HeavyWeek extends Span {
+  date: string
+  point: HeavyPoint
+  aspect: string
+}
+
+export interface HeavyFacts {
   body: HeavyBody
   /** The point of the chart that is touched most. */
   point: HeavyPoint
-  /** The weeks in which it really presses, inside the year. More than one: it comes and goes. */
-  pieces: Span[]
-  /** Already there on January 1. */
-  startsBefore: boolean
-  /** Still there on December 31. */
-  runsPast: boolean
-  /** Exact dates inside the year, all points, in order. */
-  exact: string[]
-  /** What is touched on each of those dates: the strongest point of the day. */
-  hits: Array<{ date: string; point: HeavyPoint; aspect: string }>
+  /**
+   * The weeks to keep light, in order, at most three. The planet stays near for months; only around the
+   * exact dates is it worth a word, else half the year would be called hard.
+   */
+  weeks: HeavyWeek[]
 }
 
 export interface SlowMonth extends Span {
@@ -88,25 +90,13 @@ function pointOf(target: string, aspect: string): string {
   return target
 }
 
-/** Fewer days between two pieces than this, and nobody feels a break. */
-const BREAK_DAYS = 14
+/** Days before and after the exact date: seven days in all. */
+const HALF_WEEK = 3
+/** Two exact dates closer than this are one heavy time: the stronger one stands for both. */
+const APART_DAYS = 21
+const MAX_WEEKS = 3
 
-/** The windows of one run as weeks inside the year; what touches or nearly touches is one piece. */
-function piecesOf(windows: readonly HardWindow[], span: Span): Span[] {
-  const out: Span[] = []
-  const inOrder = windows
-    .map((w) => overlap({ from: iso(w.enterMs), to: iso(w.leaveMs) }, span))
-    .filter((s): s is Span => s !== null)
-    .sort((a, b) => a.from.localeCompare(b.from))
-  for (const s of inOrder) {
-    const last = out[out.length - 1]
-    if (last && s.from <= addDays(last.to, BREAK_DAYS)) last.to = s.to > last.to ? s.to : last.to
-    else out.push({ ...s })
-  }
-  return out
-}
-
-export function heavyStretch(c: ReportContext): HeavyFacts | null {
+export function heavyWeeks(c: ReportContext): HeavyFacts | null {
   const { from: y0, to: y1 } = c.span
   const windows = hardWindows(c)
   const runs = heavyRunsOf(windows, 'en').map((run) => {
@@ -136,24 +126,28 @@ export function heavyStretch(c: ReportContext): HeavyFacts | null {
   })
   const main = runs.filter((r) => r.exacts.length).sort((a, b) => b.weight - a.weight)[0]
   if (!main) return null
-  const top = [...main.exacts].sort((a, b) => b.rank - a.rank)[0]
-  const from = iso(main.run.startMs)
-  const to = iso(main.run.endMs)
-  const pieces = piecesOf(main.parts, c.span)
-  const dates = [...new Set(main.exacts.map((e) => e.date))]
+  const picked: typeof main.exacts = []
+  for (const e of [...main.exacts].sort(
+    (a, b) => b.weight - a.weight || b.rank - a.rank || a.date.localeCompare(b.date)
+  )) {
+    if (picked.length >= MAX_WEEKS) break
+    if (picked.every((p) => dayGap(p.date, e.date) > APART_DAYS)) picked.push(e)
+  }
+  const top = [...picked].sort((a, b) => b.rank - a.rank)[0]
   return {
     body: main.run.body as HeavyBody,
     point: top.point as HeavyPoint,
-    from: from < y0 ? y0 : from,
-    to: to > y1 ? y1 : to,
-    pieces,
-    startsBefore: main.run.startsIn || from < y0,
-    runsPast: main.run.open || to > y1,
-    exact: dates,
-    hits: dates.map((date) => {
-      const [hit] = main.exacts.filter((e) => e.date === date).sort((a, b) => b.rank - a.rank)
-      return { date, point: hit.point as HeavyPoint, aspect: hit.aspect }
-    }),
+    weeks: picked
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((e) => ({
+        ...(overlap(
+          { from: addDays(e.date, -HALF_WEEK), to: addDays(e.date, HALF_WEEK) },
+          c.span
+        ) as Span),
+        date: e.date,
+        point: e.point as HeavyPoint,
+        aspect: e.aspect,
+      })),
   }
 }
 

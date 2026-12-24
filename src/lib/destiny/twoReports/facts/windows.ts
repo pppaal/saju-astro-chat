@@ -1,11 +1,11 @@
 /**
  * The stretches of the year in which meeting somebody is most likely by the old rules, each with the
- * days worth printing. At most three, never two in the same saju month.
+ * one day that is printed. At most three, never two in the same saju month or calendar month.
  */
 import type { Span } from '../types'
 import type { ReportContext } from './context'
 import { goodDays, type Contact, type GoodDay } from './days'
-import { addDays, dayGap, inside, overlap, overlapDays, spanDays } from './dates'
+import { addDays, dayGap, inside, monthOf, overlap, overlapDays, spanDays } from './dates'
 import { houseSpans, type LoveSignId, type SajuMonth } from './months'
 
 export type SkySign =
@@ -19,8 +19,8 @@ export interface MeetingWindow extends Span {
   love: LoveSignId[]
   sky: SkySign[]
   score: number
-  /** Best first. Never empty. */
-  days: GoodDay[]
+  /** The best day of the stretch in a month no better stretch has taken. */
+  day: GoodDay
   /** Stem and branch of the saju month. */
   pillar: string
 }
@@ -119,30 +119,38 @@ function atLeastAWeek(s: Span, month: Span): Span {
   return { from: start < month.from ? month.from : start, to }
 }
 
+export interface WindowOptions {
+  take?: number
+  /** Weeks without a meeting: the heaviest ones of the year, and for two people the touchy time. */
+  avoid?: readonly Span[]
+}
+
 export function meetingWindows(
   c: ReportContext,
   months: readonly SajuMonth[],
   contacts: readonly Contact[],
-  take = 3
+  { take = 3, avoid = [] }: WindowOptions = {}
 ): MeetingWindow[] {
   if (c.minor) return []
   const out: MeetingWindow[] = []
+  const free = (d: GoodDay) => !out.some((o) => monthOf(o.day.date) === monthOf(d.date))
+  const daysIn = (span: Span) => goodDays(c, span, contacts, avoid).filter(free)
   for (const w of candidates(months, skySpans(c, contacts))) {
     if (out.length >= take) break
     const pillar = w.month.stem + w.month.branch
     if (out.some((o) => overlapDays(o, w) > 0 || o.pillar === pillar)) continue
     let span = atLeastAWeek(w, w.month)
-    let days = goodDays(c, span, contacts)
+    let days = daysIn(span)
     if (!days.length) {
       // No day inside passes: reach up to five days further, same saju month, for the nearest one.
       const wide = overlap({ from: addDays(span.from, -5), to: addDays(span.to, 5) }, w.month)
-      const [best] = wide ? goodDays(c, wide, contacts) : []
+      const [best] = wide ? daysIn(wide) : []
       if (!best) continue
       span = {
         from: best.date < span.from ? best.date : span.from,
         to: best.date > span.to ? best.date : span.to,
       }
-      days = goodDays(c, span, contacts)
+      days = daysIn(span)
     }
     // Only a day on which a planet really helps carries its name; without one saju stands alone.
     const backed = days.filter((d) => w.sky.some((s) => skyHolds(s, d.date)))
@@ -153,7 +161,7 @@ export function meetingWindows(
       love: w.month.love,
       sky: backed.length ? w.sky : [],
       score: Math.round(w.score * 100) / 100,
-      days,
+      day: days[0],
       pillar,
     })
   }

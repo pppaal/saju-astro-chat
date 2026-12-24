@@ -226,6 +226,11 @@ export const POINT_YOUNG: Readonly<Record<string, Bi>> = {
   Descendant: b('the point for your closest friends', '가까운 친구를 뜻하는 지점'),
   MC: b('the point for school and plans', '학교와 계획을 뜻하는 지점'),
 }
+/** For a reader who may have stopped working: no career anywhere. */
+export const POINT_LATER: Readonly<Record<string, Bi>> = {
+  ...POINT,
+  MC: b('the point for your public life', '바깥 활동을 뜻하는 지점'),
+}
 export const TECH_POINT: Readonly<Record<string, Bi>> = {
   Ascendant: b('the Ascendant', '상승점(ASC)'),
   MC: b('the MC', '중천점(MC)'),

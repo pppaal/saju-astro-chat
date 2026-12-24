@@ -1,6 +1,7 @@
 /** Asking and waiting at work, and whether the year says move or stay. */
 import type { Span } from '../types'
 import type { ReportContext } from './context'
+import { HEAVY_BODIES, type HeavyBody } from './heavy'
 import { addDays, overlap, overlapDays, spanDays, workDays } from './dates'
 import { GROUP_OF, houseSpans, type RoleId, type SajuMonth } from './months'
 
@@ -21,7 +22,7 @@ export type AskSky = 'venusCareer' | 'sunCareer' | 'venusDaily' | 'jupiterCareer
 export type HoldReason =
   /** `lower`: the two animals clash. Else only the upper letters do. */
   | { id: 'monthClash'; stem: string; branch: string; lower: boolean }
-  | { id: 'planet'; body: string; aspect: string; date: string }
+  | { id: 'planet'; body: HeavyBody; aspect: string; date: string }
 export interface HoldStretch extends Span {
   reason: HoldReason
 }
@@ -46,11 +47,10 @@ export const ASK_WORK_DAYS = 5
 /** A year of life that shares less than a month with the calendar year says nothing about it. */
 const CAREER_DAYS = 31
 
-/** More than the page needs: the month path leaves out those in a meeting month. */
-const ASK_TAKE = 6
+/** Every role may come: the month path leaves out those in a meeting month. */
+const ASK_TAKE = 10
 
 const JOINS = new Set(['천간합', '지지육합', '반합', '지지삼합'])
-const SLOW = new Set(['Saturn', 'Uranus', 'Neptune', 'Pluto'])
 
 function exactDates(c: ReportContext, t: { events: Array<{ kind: string; date: string }> }) {
   return t.events
@@ -76,14 +76,15 @@ function holdStretches(c: ReportContext, months: readonly SajuMonth[]): HoldStre
       })
   }
   for (const t of c.astro.transits) {
-    if (!SLOW.has(t.body) || t.target !== 'MC') continue
+    const body = HEAVY_BODIES.find((slow) => slow === t.body)
+    if (!body || t.target !== 'MC') continue
     if (t.aspect !== 'conjunction' && t.aspect !== 'square') continue
     for (const date of exactDates(c, t)) {
       const o = overlap({ from: addDays(date, -10), to: addDays(date, 10) }, c.span)
       if (o)
         found.push({
           ...o,
-          reason: { id: 'planet', body: t.body, aspect: t.aspect, date },
+          reason: { id: 'planet', body, aspect: t.aspect, date },
           weight: 3,
         })
     }
@@ -110,7 +111,8 @@ function holdStretches(c: ReportContext, months: readonly SajuMonth[]): HoldStre
 function askStretches(
   c: ReportContext,
   months: readonly SajuMonth[],
-  holds: readonly Span[]
+  /** Weeks of waiting and the heavy weeks: nobody asks for something there. */
+  closed: readonly Span[]
 ): AskStretch[] {
   const sky: Array<Span & { weight: number; id: AskSky }> = []
   if (c.asc !== null) {
@@ -176,11 +178,11 @@ function askStretches(
   }
 
   const enough = (q: Span) => (c.minor ? spanDays(q) >= 5 : workDays(q) >= ASK_WORK_DAYS)
-  // Cut out what falls into a waiting stretch. Under five working days left: gone.
+  // Cut out what falls into the closed weeks. Under five working days left: gone.
   const free = all
     .flatMap((a) => {
       let parts = [a]
-      for (const h of holds)
+      for (const h of closed)
         parts = parts.flatMap((p) => {
           const o = overlap(p, h)
           if (!o) return [p]
@@ -230,7 +232,11 @@ function moveOrStay(c: ReportContext): WorkFacts['shape'] {
   }
 }
 
-export function workFacts(c: ReportContext, months: readonly SajuMonth[]): WorkFacts {
+export function workFacts(
+  c: ReportContext,
+  months: readonly SajuMonth[],
+  heavy: readonly Span[] = []
+): WorkFacts {
   const hold = holdStretches(c, months)
-  return { ask: askStretches(c, months, hold), hold, shape: moveOrStay(c) }
+  return { ask: askStretches(c, months, [...hold, ...heavy]), hold, shape: moveOrStay(c) }
 }
