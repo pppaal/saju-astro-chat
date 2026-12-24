@@ -69,6 +69,13 @@ describe('vercel.json crons — Hobby-safe expressions', () => {
       expect(existsSync(file), `${p} → ${file}`).toBe(true)
     }
   })
+
+  it('keyday-push has time to work out the month of every birth that one run takes on', () => {
+    const src = readFileSync(path.join(ROOT, 'src/app/api/cron/keyday-push/route.ts'), 'utf8')
+    const value = (name: string) => Number(src.match(new RegExp(`const ${name} = (\\d+)`))?.[1])
+    // 새 달의 첫날과 릴리스 다음 실행에는 저장된 달이 없어 모두 새로 계산한다 — 본명 하나에 CPU ~0.4초.
+    expect(value('maxDuration')).toBeGreaterThan(value('MAX_BIRTHS') * 0.4)
+  })
 })
 
 describe('vercel.json crons — social schedules', () => {
