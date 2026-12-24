@@ -39,9 +39,11 @@ export function useBottomOverlay(ref: RefObject<HTMLElement | null>, visible: bo
       if (el.offsetHeight <= 0) {
         active.delete(key)
       } else {
-        // 화면 아래 가장자리부터 안내 위쪽 끝까지 = 요소 높이 + bottom 여백.
+        // 화면 아래 가장자리부터 안내 위쪽 끝까지 = 요소 높이 + bottom 여백. 카드 높이는 글줄 때문에
+        // 93.17px 처럼 소수로 끝나기도 한다(offsetHeight 는 93) — 올림해야 입력창이 카드 밑으로 들어가지 않는다.
         const bottomGap = parseFloat(window.getComputedStyle(el).bottom) || 0
-        const h = Math.max(0, Math.round(el.offsetHeight + bottomGap))
+        const height = Math.max(el.offsetHeight, el.getBoundingClientRect().height)
+        const h = Math.max(0, Math.ceil(height + bottomGap))
         active.set(key, h)
       }
       publish()

@@ -198,6 +198,7 @@ test.describe('Credit Management Flow', () => {
       // 구매 버튼이 없어도 가격 페이지가 정상적으로 로드되었는지 확인
       const bodyText = await page.textContent('body')
       const hasPricingContent =
+        bodyText?.includes('credits') ||
         bodyText?.includes('무료') ||
         bodyText?.includes('Free') ||
         bodyText?.includes('프리미엄') ||

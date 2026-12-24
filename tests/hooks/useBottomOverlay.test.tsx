@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest'
-import { act, cleanup, render, renderHook, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, render } from '@testing-library/react'
 import { useRef } from 'react'
 import fs from 'fs'
 import path from 'path'
@@ -37,7 +37,6 @@ function Overlay({
 const root = () => document.documentElement
 const flag = () => root().getAttribute('data-bottom-overlay')
 const height = () => root().style.getPropertyValue('--bottom-overlay-h')
-const reserve = () => root().style.getPropertyValue('--bottom-overlay-reserve')
 
 afterEach(() => {
   cleanup()
@@ -51,6 +50,16 @@ describe('useBottomOverlay', () => {
     unmount()
     expect(flag()).toBeNull()
     expect(height()).toBe('')
+  })
+
+  // The consent card is 93.17 px high at 1440 × 900 (three lines of 22.4 px). Rounded to the nearest
+  // pixel, the question box stood 0.17 px under it.
+  it('rounds a height with a fraction up, so that nothing ends under the card', () => {
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+    rect.mockReturnValue(new DOMRect(0, 0, 720, 93.17))
+    render(<Overlay visible height={93} bottom={20} />)
+    expect(height()).toBe('114px')
+    rect.mockRestore()
   })
 
   it('publishes nothing while hidden and clears when it hides', () => {
