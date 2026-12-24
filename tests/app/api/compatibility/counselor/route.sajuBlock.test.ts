@@ -13,6 +13,7 @@
  * 입력 쌍(재감사 repro와 동일): A = 1990-05-15 08:30 New York 여 → 庚午 辛巳 庚辰 (+시주),
  * B = 1988-11-02 London 남 → 戊辰 壬戌 辛酉. 일간 庚=Metal ↔ 辛=Metal, 서로 겁재.
  */
+import '../../../../helpers/rulesForm'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 // 로케일 스위치를 켠 상태(KO_ENABLED=true)로 돈다 — 이 파일은 한국어 서빙 경로를 검증하므로

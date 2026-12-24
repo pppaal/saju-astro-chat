@@ -8,6 +8,7 @@
  *    쓴다(아래 마지막 묶음이 두 라우트를 본다).
  *  - 고르지 않은 쪽의 낱말은 그 모드의 글에 없다.
  */
+import '../../helpers/rulesForm'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'

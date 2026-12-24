@@ -9,6 +9,7 @@
  * 실제로 계산된 자료 블록은 같은 목록으로 tests/lib/destiny/counselorNoLabels.test.ts 와
  * tests/app/api/compatibility/counselor/route.noLabels.real.node.test.ts 가 본다.
  */
+import '../../helpers/rulesForm'
 import { describe, expect, it } from 'vitest'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'

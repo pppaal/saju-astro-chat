@@ -14,6 +14,7 @@
  *
  * @vitest-environment node
  */
+import '../../../../helpers/rulesForm'
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import {
   COUPLE_LABELS,

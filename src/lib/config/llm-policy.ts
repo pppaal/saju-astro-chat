@@ -270,29 +270,29 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
   },
   // 궁합 상담사 — 두 사람의 사주·점성 원자료(원국·대운·연/월운·12개월 타임라인·
   // 일식·느린 행성 정확 날짜)를 모델이 직접 교차 판단하는 채널이라 운명 상담사와 같은
-  // COUNSELOR_MODEL. effort 'low' = 비교에서 쓴 값. cap 10000: 생각 토큰도 이 안에서 나가므로
-  // 답(최대 6500)에 생각 3500 을 더했다. 라우트도 maxTokens 10000 을 요청한다.
+  // COUNSELOR_MODEL. effort 'medium' = 짧은 부탁과 짧은 사실표가 이긴 비교에서 쓴 값. cap 10000: 생각
+  // 토큰도 이 안에서 나가므로 답(최대 6500)에 생각 3500 을 더했다. 라우트도 maxTokens 10000 을 요청한다.
   'compatibility.counselor': {
     model: COUNSELOR_MODEL,
     maxOutputTokens: 10000,
     maxContinuations: 2,
     maxTotalOutputChars: 24000,
-    effort: 'low',
+    effort: 'medium',
   },
   // 운명 실시간 상담사 — 사주+점성 통합 추론이 핵심인 간판 채널. COUNSELOR_MODEL.
-  // 생각은 끌 수 없으므로 effort 'low' 로 묶는다(정하지 않으면 'medium' = 더 느리고 비싸다).
-  // cap 10000: 풍부한 풀이판의 전체 풀이(KO 약 4,000자 + 이어지는 질문 버튼 줄)에 생각 몫을 더해
-  // 한 요청에 잘리지 않게. 라우트도 10000 을 요청한다.
+  // 생각은 끌 수 없다. effort 'medium' = 짧은 부탁과 짧은 사실표가 이긴 비교에서 쓴 값.
+  // cap 10000: 옛 모양(COUNSELOR_FORM=rules)의 전체 풀이(KO 약 4,000자 + 이어지는 질문 버튼 줄)에
+  // 생각 몫을 더해 한 요청에 잘리지 않게. 새 모양의 답은 그 절반이 안 된다. 라우트도 10000 을 요청한다.
   'counselor.realtime': {
     model: COUNSELOR_MODEL,
     maxOutputTokens: 10000,
     maxContinuations: 2,
     maxTotalOutputChars: 24000,
-    effort: 'low',
+    effort: 'medium',
   },
   // 신년 리포트(2027 丁未, /api/year-report) — 1회 결제 장문(분량은 yearReport/config 의
   // YEAR_REPORT_LENGTH: v3 본문 길 약 400단어 · 1,100자, 엔진 ref 마다 JSON 필드로 쓴다). SONNET_55
-  // · 생각 끔(between_tools). 한 번 쓰는 긴 글이라 effort 는 상담 채팅(low)보다 한 단계 높인 'medium'.
+  // · 생각 끔(between_tools). 한 번 쓰는 긴 글이라 effort 는 상담 채팅과 같은 'medium'.
   // cap 8000: 필드 상한(달마다 한 줄 · why 포함)을 다 채운 약 2,500단어 ≈ 3,300토큰에 새 토크나이저(~30%)·JSON 여유를 더해도 두 배 넘게 남아
   // 보통 한 번에 끝난다. 사실 검사에 걸리면 라우트가 같은 정책으로 한 번 다시 쓰게 한다. 잘리면 1회 이어쓰기,
   // 누적 40,000자에서 멈춘다(잘린 리포트는 라우트가 미완으로 보고 환불). 첫 토큰·청크 사이 대기

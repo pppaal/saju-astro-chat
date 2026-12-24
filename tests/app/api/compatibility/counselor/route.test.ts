@@ -1,3 +1,4 @@
+import '../../../../helpers/rulesForm'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 // 로케일 스위치를 켠 상태(KO_ENABLED=true)로 돈다 — 이 파일은 한국어 서빙 경로를 검증하므로

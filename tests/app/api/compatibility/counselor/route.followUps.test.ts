@@ -6,6 +6,7 @@
  *
  * 사주 엔진과 포매터는 실제로 돌린다(점성은 테스트 환경에서 라우트가 끈다). 차감 · 멱등 · 스트림만 막는다.
  */
+import '../../../../helpers/rulesForm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 

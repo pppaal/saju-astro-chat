@@ -1,10 +1,15 @@
 /**
  * Destiny (saju + astrology) counselor — system prompt for one person's chart.
  *
+ * Two forms (COUNSELOR_FORM): by default the short instruction in counselorFree.ts; with 'rules' the text
+ * described below. Callers do not choose, they only pass the language, the sources and the options.
+ *
  * The rules are the short shared text in counselorRules.ts; only who speaks differs here. What the
  * rows mean (roles, ten gods, relations, love years, today) is explained by the data's own legend,
  * and which system this answer may use is written into every message (buildScopeLine).
  */
+import { counselorForm } from '@/lib/config/counselorForm'
+import { buildCounselorFree } from './counselorFree'
 import {
   ALL_SOURCES,
   bi,
@@ -39,5 +44,6 @@ export function buildDestinyCounselorPrompt(
   sources: DestinySources = ALL_SOURCES,
   opts: DestinyPromptOptions = {}
 ): string {
+  if (counselorForm() === 'sheet') return buildCounselorFree('one', lang, sources, opts)
   return `${buildCounselorRules(DESTINY, lang, sources, opts)}\n\n${ONE_PERSON_EXAMPLE[modeOf(sources)][lang]}`
 }

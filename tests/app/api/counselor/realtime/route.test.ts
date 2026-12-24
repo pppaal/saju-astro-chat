@@ -346,34 +346,44 @@ describe('/api/counselor/realtime POST — 검증', () => {
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual({ saju: true, astro: false })
   })
 
-  it('사주만 → systemPrompt 에 사주-범위 지시, 점성-범위/융합 규칙 없음', async () => {
+  // 첫 문장은 두 모양(COUNSELOR_FORM)에서 다르다 — 어느 쪽이든 고르지 않은 시스템의 이름은 글 어디에도 없다.
+  const FORMS = [
+    ['sheet', '아주 잘 읽는 상담가예요.'],
+    ['rules', '잘 아는 상담가예요.'],
+  ] as const
+  afterEach(() => vi.unstubAllEnvs())
+
+  it.each(FORMS)('%s · 사주만 → systemPrompt 와 범위 줄이 사주만', async (form, who) => {
+    vi.stubEnv('COUNSELOR_FORM', form)
     const { POST } = await importRoute()
     const res = await POST(makeReq({ ...realClientPayload, sources: { saju: true, astro: false } }))
     expect(res.status).toBe(200)
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
-    expect(arg.systemPrompt).toContain('\n사주를 잘 아는 상담가예요.')
+    expect(arg.systemPrompt).toContain(`\n사주를 ${who}`)
     expect(arg.systemPrompt).not.toContain('점성')
     expect(arg.userPrompt).toContain('[이번 답변 범위] 사주만 사용.')
   })
 
-  it('점성만 → systemPrompt 에 점성-범위 지시, 일진/융합 규칙 없음', async () => {
+  it.each(FORMS)('%s · 점성만 → systemPrompt 와 범위 줄이 점성만', async (form, who) => {
+    vi.stubEnv('COUNSELOR_FORM', form)
     const { POST } = await importRoute()
     const res = await POST(makeReq({ ...realClientPayload, sources: { saju: false, astro: true } }))
     expect(res.status).toBe(200)
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual({ saju: false, astro: true })
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
-    expect(arg.systemPrompt).toContain('\n서양 점성술을 잘 아는 상담가예요.')
+    expect(arg.systemPrompt).toContain(`\n서양 점성술을 ${who}`)
     expect(arg.systemPrompt).not.toMatch(/사주|일진/)
     expect(arg.userPrompt).toContain('[이번 답변 범위] 점성만 사용.')
   })
 
-  it('sources 누락(구버전 클라) → 둘 다로 폴백, 한 이야기 지시 유지', async () => {
+  it.each(FORMS)('%s · sources 누락(구버전 클라) → 둘 다로 폴백', async (form, who) => {
+    vi.stubEnv('COUNSELOR_FORM', form)
     const { POST } = await importRoute()
     const res = await POST(makeReq(realClientPayload))
     expect(res.status).toBe(200)
     expect(mockEnsureCounselorContext.mock.calls[0][3]).toEqual({ saju: true, astro: true })
     const arg = mockStreamClaudeAsSSE.mock.calls[0][0]
-    expect(arg.systemPrompt).toContain('\n사주와 서양 점성술을 잘 아는 상담가예요.')
+    expect(arg.systemPrompt).toContain(`\n사주와 서양 점성술을 ${who}`)
     expect(arg.userPrompt).toContain('[이번 답변 범위] 사주·점성 둘 다, 한 이야기로.')
     expect(arg.userPrompt).not.toContain('최소 하나씩')
   })
@@ -621,8 +631,11 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
   const ASTRO_DAILY =
     '# Today 2026-12-12\ntransits (orb ≤ 3°): Saturn(t) [square] Venus\nfast exacts (14 days): 2026-12-15 Mars(t) [trine] Sun'
 
+  // 옛 모양(COUNSELOR_FORM=rules)의 턴 — 짧은 사실표의 턴은 sheetForm.test.ts 가 본다.
+  afterEach(() => vi.unstubAllEnvs())
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.stubEnv('COUNSELOR_FORM', 'rules')
     mockGetServerSession.mockResolvedValue({ user: { id: 'user-A' } })
     mockRateLimit.mockResolvedValue({ allowed: true, headers: new Headers() })
     mockCanUseCredits.mockResolvedValue({ allowed: true })

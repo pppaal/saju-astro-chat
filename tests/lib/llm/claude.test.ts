@@ -172,7 +172,7 @@ describe('callClaude (non-streaming HTTP)', () => {
 
     const [counselor, haiku] = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body))
     expect(counselor.model).toBe('claude-opus-5-6')
-    expect(counselor.output_config).toEqual({ effort: 'low' })
+    expect(counselor.output_config).toEqual({ effort: 'medium' })
     expect(counselor).not.toHaveProperty('thinking')
     expect(counselor).not.toHaveProperty('temperature')
     expect(haiku.model).toBe('claude-haiku-4-5-20251001')
@@ -561,7 +561,7 @@ describe('callClaudeStream (SSE streaming)', () => {
     const [counselor, haikuFeature, haikuDefault] = fetchMock.mock.calls.map((c) =>
       JSON.parse(c[1].body)
     )
-    expect(counselor.output_config).toEqual({ effort: 'low' })
+    expect(counselor.output_config).toEqual({ effort: 'medium' })
     // Haiku 4.5 rejects `effort` — it must never be sent there.
     expect(haikuFeature.model).toBe('claude-haiku-4-5-20251001')
     expect(haikuFeature).not.toHaveProperty('output_config')
@@ -721,7 +721,7 @@ describe('counselor model switch — request bodies and SSE handling', () => {
       JSON.stringify({
         model: 'claude-opus-5-6',
         max_tokens: 10000,
-        output_config: { effort: 'low' },
+        output_config: { effort: 'medium' },
         stream: true,
         system: [{ type: 'text', text: 'SYS', cache_control: CC }],
         messages: [
@@ -771,7 +771,7 @@ describe('counselor model switch — request bodies and SSE handling', () => {
     expect(bodies.map((b) => b.max_tokens)).toEqual([5000, 10000, 10000])
     for (const b of bodies) {
       expect(b.model).toBe('claude-opus-5-6')
-      expect(b.output_config).toEqual({ effort: 'low' })
+      expect(b.output_config).toEqual({ effort: 'medium' })
       expect(b).not.toHaveProperty('thinking')
       expect(b).not.toHaveProperty('temperature')
       expect(b.messages[b.messages.length - 1].role).toBe('user')
@@ -814,7 +814,7 @@ describe('counselor model switch — request bodies and SSE handling', () => {
         model: 'claude-sonnet-4-6',
         max_tokens: 3500,
         temperature: 0.7,
-        output_config: { effort: 'low' },
+        output_config: { effort: 'medium' },
         stream: true,
         system: [{ type: 'text', text: 'SYS', cache_control: CC }],
         messages: [{ role: 'user', content: 'u' }],

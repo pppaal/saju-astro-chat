@@ -78,20 +78,20 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
     expect(p.thinking).toBe('off')
   })
 
-  it('상담 정책: effort low 명시 + 생각 몫을 더한 출력 cap 10000, thinking 필드 없음', () => {
+  it('상담 정책: effort medium 명시 + 생각 몫을 더한 출력 cap 10000, thinking 필드 없음', () => {
     expect(resolveLlmPolicy('counselor.realtime')).toEqual({
       model: 'claude-opus-5-6',
       maxOutputTokens: 10000,
       maxContinuations: 2,
       maxTotalOutputChars: 24000,
-      effort: 'low',
+      effort: 'medium',
     })
     expect(resolveLlmPolicy('compatibility.counselor')).toEqual({
       model: 'claude-opus-5-6',
       maxOutputTokens: 10000,
       maxContinuations: 2,
       maxTotalOutputChars: 24000,
-      effort: 'low',
+      effort: 'medium',
     })
   })
 
