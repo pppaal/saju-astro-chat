@@ -1,13 +1,14 @@
 /** Six made-up people for the fact sheet: four in English, two in Korean, one without a birth time. */
 import easyDays from '../../../../fixtures/twoReports/sheet/easy-days.json'
-import type { AiLang, YearAnswer } from '@/lib/destiny/twoReports/ai/types'
+import type { AiLang } from '@/lib/destiny/twoReports/ai/types'
+import type { Answer } from '@/lib/destiny/twoReports/types'
 import type { YearReportInput } from '@/lib/destiny/yearReport/facts'
 
 export const SHEET_NOW = new Date('2026-12-26T18:00:00Z')
 
 export interface SheetPerson {
   id: string
-  answer: YearAnswer
+  answer: Answer
   lang: AiLang
   input: YearReportInput
   /** The days our calendar calls easy, as it gave them on one day in December. */
@@ -17,7 +18,7 @@ export interface SheetPerson {
 const one = (
   id: keyof typeof easyDays,
   lang: AiLang,
-  answer: YearAnswer,
+  answer: Answer,
   [birthDate, birthTime]: [string, string | null],
   gender: 'female' | 'male',
   [latitude, longitude, timezone]: [number, number, string]

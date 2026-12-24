@@ -6,7 +6,8 @@
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ReportFacts } from '@/lib/destiny/twoReports'
-import type { AiLang, FactSheet, YearAnswer } from '@/lib/destiny/twoReports/ai/types'
+import type { AiLang, FactSheet } from '@/lib/destiny/twoReports/ai/types'
+import type { Answer } from '@/lib/destiny/twoReports/types'
 import type { YearReportInput } from '@/lib/destiny/yearReport/facts'
 
 vi.unmock('swisseph')
@@ -22,7 +23,7 @@ const { births, NOW, YEAR } = await import('../people')
 
 const read = (input: YearReportInput) => readYear(input, { year: YEAR, now: NOW })
 const LANGS: readonly AiLang[] = ['en', 'ko']
-const ANSWERS: readonly YearAnswer[] = ['single', 'with', 'unsaid']
+const ANSWERS: readonly Answer[] = ['single', 'with', 'unsaid']
 
 interface Case {
   who: string
@@ -64,7 +65,7 @@ describeRealEphemeris('the fact sheet of made-up births', () => {
     expect(cases.flatMap((c) => faults(c).map((x) => `${c.who}: ${x}`))).toEqual([])
 
   it('gives no birth date, time, place or zone away', () => {
-    none(({ input, sheet: { text }, facts }) => {
+    none(({ input, sheet: { text } }) => {
       const [year, month, day] = input.birthDate.split('-')
       const at = new Date(`${input.birthDate}T12:00:00Z`)
       const long = at.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })
@@ -85,7 +86,7 @@ describeRealEphemeris('the fact sheet of made-up births', () => {
       const clocks = text.match(/\d{1,2}:\d{2}/g) ?? []
       return [
         ...forbidden.filter((x) => text.includes(x)),
-        ...(clocks.length > (facts.context.timeKnown ? 1 : 2) ? [`clocks ${clocks}`] : []),
+        ...(clocks.length > (input.birthTime ? 1 : 2) ? [`clocks ${clocks}`] : []),
         ...(/\b(?:born in|birthplace|time ?zone|latitude|longitude)\b|출생지|시간대|위도|경도/i.test(
           text
         )
