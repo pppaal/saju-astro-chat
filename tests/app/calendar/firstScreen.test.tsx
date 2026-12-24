@@ -64,8 +64,11 @@ const { renderToPipeableStream } = (await import(
   'next/dist/compiled/react-dom/server.node' as string
 )) as Renderer
 
-/** Next 처럼 감싸 그린다: 레이아웃 > 대기 화면 > 페이지. 지금까지 나간 HTML 과 다 나갔는지를 본다. */
-function visit(page: ReactNode) {
+/**
+ * Next 처럼 감싸 그린다: 레이아웃 > 대기 화면 > 페이지. 지금까지 나간 HTML 과 다 나갔는지를 본다.
+ * header = 달력 위에 놓이는 사이트 머리글의 글자 수.
+ */
+function visit(page: ReactNode, header = 0) {
   const sent: string[] = []
   const out = new PassThrough()
   out.on('data', (chunk) => sent.push(String(chunk)))
@@ -73,6 +76,7 @@ function visit(page: ReactNode) {
   const stream = renderToPipeableStream(
     <html>
       <body>
+        <header>{'x'.repeat(header)}</header>
         <Layout>
           <Suspense fallback={<Loading />}>{page}</Suspense>
         </Layout>
@@ -117,16 +121,33 @@ describe('a direct visit gets the first screen at once', () => {
       <PreviewPage />
     </Suspense>
   )
-  it.each([
+  const FIRST: [string, () => ReactNode, string][] = [
     ['/calendar without a birthday: the welcome', () => calendar({}), 'data-gate="showcase"'],
     ['/calendar with a birthday: the frame', () => calendar(LINK), 'data-testid="calendar-frame"'],
     ['/calendar/preview: the frame', preview, 'data-testid="calendar-frame"'],
     ['/calendar/how: the text', () => <HowPage />, 'href="/calendar"'],
-  ])('%s', async (_name, page, firstScreen) => {
+  ]
+  it.each(FIRST)('%s', async (_name, page, firstScreen) => {
     const v = visit(page())
     await turns()
     expect(v.html()).toContain(firstScreen)
     expect(v.html()).not.toContain(GREY)
+  })
+
+  // React 는 머리글까지 합쳐 12.8KB 를 넘는 첫 화면을 숨겨 보냈다가 갈아 끼운다(그 전에 한 번 그려지면
+  // 0.3초 뒤). 달력의 틀은 약 9KB 라, 머리글이 조금 길어져도 제자리에 바로 나갈 만큼 작아야 한다.
+  it.each(FIRST)('%s, in place under a longer site header', async (_name, page, firstScreen) => {
+    const v = visit(page(), 2500)
+    await turns()
+    const before = v.html().split(firstScreen)[0]
+    expect(before).not.toBe(v.html())
+    expect(before.includes('<div hidden')).toBe(false)
+  })
+
+  it.each(FIRST)('%s, and never the grey one, however long the header', async (_n, page, first) => {
+    const v = visit(page(), 20_000)
+    await turns()
+    expect([v.html().includes(first), v.html().includes(GREY)]).toEqual([true, false])
   })
 
   it('and the old screen of the emergency switch waits for nothing either', async () => {

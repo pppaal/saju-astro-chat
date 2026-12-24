@@ -8,8 +8,11 @@
  * 대개 몇 ms 뒤면 준비되므로, 서버에서 그릴 때만 그 몇 ms 동안 대기 화면을 붙잡아 둔다:
  *
  *  - FirstScreenGate(layout.tsx): 요청마다 문 하나, 닫힌 채로 시작한다.
- *  - HoldForFirstScreen(loading.tsx): 문이 열릴 때까지 대기 화면을 붙잡는다.
- *  - FirstScreenReady(각 화면): 첫 화면을 그렸으면 문을 연다. React 는 준비된 첫 화면을 보내고 대기 화면은 버린다.
+ *  - HoldForFirstScreen(loading.tsx): 문이 열릴 때까지 대기 화면을 붙잡는다. 열리면 아예 그리지 않는다.
+ *  - FirstScreenReady(각 화면): 첫 화면을 그렸으면 문을 연다.
+ *
+ * 열린 뒤에 대기 화면을 그리지 않는 까닭: React 는 껍데기(대기 화면 포함)와 첫 화면을 더해 12.8KB 를 넘으면
+ * 첫 화면을 숨겨 보냈다가 갈아 끼운다. 달력의 틀이 9KB 라, 회색 화면 2KB 를 비워야 제자리에 바로 나간다.
  *
  * 문을 여는 화면이 없거나 서버가 늦으면(막 켜졌거나 바쁘면) HOLD_MS 뒤에 대기 화면이라도 나간다 — 브라우저는
  * 그때부터 CSS · 글꼴을 받는다. 브라우저에는 문이 없다: 링크를 누른 사람에게는 대기 화면이 바로 보인다.
@@ -20,17 +23,18 @@ import { createContext, use, useContext, useState, type ReactNode } from 'react'
 const HOLD_MS = 250
 
 interface Gate {
-  opened: Promise<void>
+  /** 'ready' = 첫 화면이 준비됐다 · 'late' = 더 기다리지 않는다. */
+  opened: Promise<'ready' | 'late'>
   open: () => void
 }
 
 function closedGate(): Gate {
   let open = () => {}
-  const opened = new Promise<void>((resolve) => {
-    const late = setTimeout(resolve, HOLD_MS)
+  const opened = new Promise<'ready' | 'late'>((resolve) => {
+    const late = setTimeout(() => resolve('late'), HOLD_MS)
     open = () => {
       clearTimeout(late)
-      resolve()
+      resolve('ready')
     }
   })
   return { opened, open }
@@ -43,10 +47,9 @@ export function FirstScreenGate({ children }: { children: ReactNode }) {
   return <GateContext.Provider value={gate}>{children}</GateContext.Provider>
 }
 
-export function HoldForFirstScreen() {
+export function HoldForFirstScreen({ children }: { children: ReactNode }) {
   const gate = useContext(GateContext)
-  if (gate) use(gate.opened)
-  return null
+  return gate && use(gate.opened) === 'ready' ? null : children
 }
 
 export function FirstScreenReady() {

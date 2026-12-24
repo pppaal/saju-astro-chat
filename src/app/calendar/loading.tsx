@@ -6,9 +6,8 @@ import { HoldForFirstScreen } from './firstScreen'
 // 나간다(firstScreen.tsx).
 export default function Loading() {
   return (
-    <>
-      <HoldForFirstScreen />
+    <HoldForFirstScreen>
       <DestinyShellSkeleton />
-    </>
+    </HoldForFirstScreen>
   )
 }
