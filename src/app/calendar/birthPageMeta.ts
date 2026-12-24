@@ -49,13 +49,13 @@ const COPY = {
     en: {
       title: 'Destiny Calendar by Birth Date, Free',
       description:
-        'Your good days and take-it-easy days this month, from your birth date, by Korean saju and Western astrology, each with its reason. Free, no sign-in.',
+        'See your good days and take-it-easy days this month, each with a reason. From your birth date, by Korean and Western astrology. Free, no sign-in.',
       keywords: ['destiny calendar', 'good days by birth date', 'saju calendar', 'DestinyPal'],
     },
     ko: {
       title: '생년월일로 보는 운세 달력, 무료',
       description:
-        '생년월일로 이번 달의 좋은 날과 쉬어 갈 날을 짚어 드려요. 한국 사주와 서양 점성술로 보고, 날마다 이유도 알려 드려요. 무료이고 로그인은 필요 없어요.',
+        '이번 달 좋은 날과 쉬어 갈 날을 날마다 그 이유까지 보여 드려요. 생년월일로, 한국 사주와 서양 점성술로 봐요. 무료이고 로그인은 필요 없어요.',
       keywords: ['운세 달력', '좋은 날', '사주 달력', 'DestinyPal'],
     },
   },
@@ -63,15 +63,15 @@ const COPY = {
     path: '/destiny',
     og: '/og/destiny',
     en: {
-      title: 'Destiny Timeline by Birth Date: 10-Year Cycles',
+      title: 'Destiny by Birth Date: Life in 10-Year Cycles',
       description:
-        'Your life on one curve: 10-year cycles and your next turning point, worked out from your birth date by Korean saju and astrology. Free, no sign-in.',
-      keywords: ['destiny timeline', '10-year luck cycle', 'saju', 'birth chart', 'DestinyPal'],
+        'See your life in 10-year chapters and your next turning point, worked out from your birth date by Korean saju and astrology. Free, no sign-in.',
+      keywords: ['destiny by birth date', '10-year luck cycle', 'saju', 'DestinyPal'],
     },
     ko: {
       title: '생년월일로 보는 인생 흐름: 10년 대운',
       description:
-        '내 인생을 곡선 하나로. 10년마다 바뀌는 흐름과 다음 전환점을 생년월일로 계산해요. 무료이고 로그인은 필요 없어요.',
+        '내 인생을 10년 단위로 보고 다음 전환점까지. 생년월일로, 한국 사주와 점성술로 계산해요. 무료이고 로그인은 필요 없어요.',
       keywords: ['인생 흐름', '대운', '사주', '출생 차트', 'DestinyPal'],
     },
   },

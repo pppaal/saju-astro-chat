@@ -10,9 +10,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return generateLocalizedMetadata(
     {
       en: {
-        title: 'Korean Destiny Compatibility by Birthday, Free | DestinyPal',
+        title: 'Free Korean Compatibility Test by Birthday | DestinyPal',
         description:
-          'A free Korean compatibility test for two birth dates: where you get along, where you clash and why, by saju and Western astrology. No sign-in.',
+          'Two birthdays, one free match test: where you get along, where you clash and why, by Korean saju and Western astrology. No sign-in.',
         keywords: ['korean compatibility test', 'compatibility by birthday', 'saju', 'DestinyPal'],
       },
       ko: {

@@ -143,7 +143,11 @@ describe('BirthGate cold /calendar (sample + form copy)', () => {
       level: 1,
       name: 'Your good and take-it-easy days this month, with the reason for each.',
     })
-    expect(screen.getByText('Free, no sign-in.')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'A destiny calendar from your birth date, by Korean saju and Western astrology. Free, no sign-in.'
+      )
+    ).toBeTruthy()
     const peek = screen.getByTestId('sample-peek')
     const formTitle = await screen.findByRole('heading', { level: 2, name: 'Your birth details' })
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -245,10 +249,12 @@ describe('BirthGate cold /calendar (sample + form copy)', () => {
 })
 
 describe('coldCalendarCopy', () => {
-  it('EN is the approved wording; no money or health promises', () => {
+  it('EN is the approved wording, then what the page is; no money or health promises', () => {
     const en = coldCalendarCopy('en')
-    expect(`${en.title} ${en.subtitle}`).toBe(
-      'Your good and take-it-easy days this month, with the reason for each. Free, no sign-in.'
+    expect(en.title).toBe('Your good and take-it-easy days this month, with the reason for each.')
+    // People look for a "destiny calendar". A page can only be found by words that stand on it.
+    expect(en.subtitle).toBe(
+      'A destiny calendar from your birth date, by Korean saju and Western astrology. Free, no sign-in.'
     )
     expect(en.form.submitLabel).toBe('See my calendar')
     expect(en.form.subtitle).toMatch(/^Kept on this device/)

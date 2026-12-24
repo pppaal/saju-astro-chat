@@ -47,7 +47,7 @@ export async function generateMetadata({
       en: {
         title: 'Your 2027 Destiny Calendar by Birth Date',
         description:
-          'Your key weeks in 2027, from your birth date, by Korean saju and Western astrology. The first ones are free, no sign-in. The whole year costs credits.',
+          'Your key weeks of 2027 from your birth date, by Korean and Western astrology. The first ones are free, no sign-in. The whole year costs credits.',
         keywords: ['2027 by birth date', '2027 calendar', 'saju 2027', 'Fire Goat', 'DestinyPal'],
       },
       ko: {
