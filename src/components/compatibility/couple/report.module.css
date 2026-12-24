@@ -112,8 +112,9 @@
   margin-top: var(--site-gap-4);
 }
 
-/* A quiet button has room around its words. Here the words stand on the left edge. */
-.send > button + button {
+/* A quiet button has room around its words. Here the words stand on the left edge.
+   Four times, because the shared part insists on its own margin just as much. */
+.send.send.send.send > button + button {
   margin-left: -16px;
 }
 

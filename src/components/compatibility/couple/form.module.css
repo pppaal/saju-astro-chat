@@ -77,8 +77,9 @@ main:has(.looking:target) {
   width: 100%;
 }
 
-/* A quiet button has room around its words. Here the words stand on the left edge. */
-.other > button {
+/* A quiet button has room around its words. Here the words stand on the left edge.
+   Four times, because the shared part insists on its own margin just as much. */
+.other.other.other.other > button {
   margin-left: -16px;
 }
 
