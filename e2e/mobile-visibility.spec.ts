@@ -3,8 +3,7 @@ import { test, expect } from '@playwright/test'
 /**
  * Small-phone viewport visibility regressions.
  *
- * The default `mobile.spec.ts` only checks that `body` renders — it
- * passes even when the chat bar is positioned off-screen. These tests
+ * The default `mobile.spec.ts` only checks that `body` renders. These tests
  * assert that specific UI controls actually fit inside the visible
  * viewport on the smallest realistic phones.
  *
@@ -16,52 +15,32 @@ import { test, expect } from '@playwright/test'
  */
 
 test.describe('Main page — controls reachable on small phones', () => {
-  test('top bar and chat bar are both inside the viewport', async ({ page }) => {
+  test('the menu button and every band can be reached', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-
     const viewport = page.viewportSize()!
 
-    // The hamburger button in the top bar must be tappable at the top.
-    const hamburger = page.getByRole('button', { name: /메뉴 열기|Open menu/i })
-    await expect(hamburger).toBeVisible()
-    const topBox = await hamburger.boundingBox()
-    expect(topBox).not.toBeNull()
-    expect(topBox!.y).toBeGreaterThanOrEqual(0)
-    expect(topBox!.y + topBox!.height).toBeLessThanOrEqual(viewport.height)
+    const menu = page.getByRole('button', { name: /메뉴 열기|Open menu/i })
+    await expect(menu).toBeVisible()
+    const box = (await menu.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
 
-    // The chat textarea — the main CTA — must be inside the viewport,
-    // not clipped at the bottom. This is the regression we hit on
-    // smaller phones when the home was hard-locked to 100dvh.
-    const textarea = page.locator('textarea').first()
-    await expect(textarea).toBeVisible()
-    const chatBox = await textarea.boundingBox()
-    expect(chatBox).not.toBeNull()
-    expect(chatBox!.y + chatBox!.height).toBeLessThanOrEqual(viewport.height + 1)
+    const bands = page.locator('main nav a')
+    expect(await bands.count()).toBeGreaterThanOrEqual(4)
+    // The first band, with what to do in it, is on the screen without a scroll.
+    await expect(bands.first()).toBeInViewport({ ratio: 1 })
+    for (const band of await bands.all()) {
+      await band.scrollIntoViewIfNeeded()
+      const one = (await band.boundingBox())!
+      expect(one.height).toBeGreaterThanOrEqual(44)
+      expect(one.x).toBeGreaterThanOrEqual(0)
+      expect(one.x + one.width).toBeLessThanOrEqual(viewport.width + 1)
+    }
   })
 
-  test('service chips and send button are reachable', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' })
-
-    const viewport = page.viewportSize()!
-
-    // The send button (round arrow) lives in the bottom-right of the
-    // chat bar. If the chat bar is clipped, this gets cut off entirely.
-    // The home composer labels it "운명 상담사에게 질문하기" / "Ask the destiny
-    // counselor" (it navigates to the counselor), so the old /보내기|Send/
-    // regex never matched it (element not found) — match those labels too.
-    const send = page.getByRole('button', { name: /보내기|Send|질문하기|counselor/i })
-    await expect(send).toBeVisible()
-    const sendBox = await send.boundingBox()
-    expect(sendBox).not.toBeNull()
-    expect(sendBox!.y + sendBox!.height).toBeLessThanOrEqual(viewport.height + 1)
-    expect(sendBox!.x + sendBox!.width).toBeLessThanOrEqual(viewport.width + 1)
-  })
-
-  // A first-time visitor (cookie banner up) types a question and taps the send arrow.
-  // On touch screens the bottom cards step aside while the user types. They used to come
-  // back the moment the tap blurred the textarea (mousedown), land on top of the send
-  // button, and take the first tap's click (on Android the first tap did nothing).
-  test('one tap on send works while typing above the cookie banner', async ({ page }) => {
+  test('a birthday on this phone shows the second face, with a way to change and remove it', async ({
+    page,
+  }) => {
     await page.addInitScript(() => {
       try {
         window.localStorage.setItem(
@@ -78,31 +57,14 @@ test.describe('Main page — controls reachable on small phones', () => {
           })
         )
       } catch {
-        /* storage blocked — the test below then fails loudly on the URL */
+        /* storage blocked: the test below then fails on the face */
       }
     })
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-
-    const banner = page.locator('[data-bottom-card="consent"]')
-    await expect(banner).toBeVisible()
-    const textarea = page.locator('[data-bottom-composer] textarea')
-    await textarea.tap()
-    await page.keyboard.type('Will I change jobs next year?')
-    // While typing on a touch screen the banner steps aside.
-    await expect(banner).toBeHidden()
-
-    // Android keyboard: the layout viewport shrinks to the space above it.
-    const viewport = page.viewportSize()!
-    await page.setViewportSize({
-      width: viewport.width,
-      height: Math.round(viewport.height * 0.55),
-    })
-
-    const send = page.getByRole('button', { name: /질문하기|counselor/i })
-    await expect(send).toBeInViewport()
-    const box = (await send.boundingBox())!
-    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
-    await expect(page).toHaveURL(/destiny-counselor/)
+    await expect(page.locator('[data-face]')).toHaveAttribute('data-face', 'back')
+    await expect(page.getByRole('button', { name: /Change|바꾸기/ })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Remove|지우기/ })).toBeVisible()
+    await expect(page.locator('main nav a').first()).toHaveAttribute('href', /date=1990-05-15/)
   })
 
   test('no horizontal overflow at iPhone SE width', async ({ page }) => {
@@ -114,23 +76,11 @@ test.describe('Main page — controls reachable on small phones', () => {
 })
 
 test.describe('Main page — landscape short viewport', () => {
-  test('chat bar still reachable in landscape (scroll allowed)', async ({ page }) => {
-    // Force landscape — short height triggers the CSS branch that
-    // releases the no-scroll lock so the user can scroll to the chat
-    // bar. Verify the chat bar is actually reachable (visible after a
-    // scroll-into-view, not permanently clipped).
+  test('the last band can be reached in landscape', async ({ page }) => {
     await page.setViewportSize({ width: 667, height: 375 })
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-
-    // Just after hydration the home subtree re-renders once (birth-info
-    // read from localStorage + the overflow-lock effect), which briefly
-    // detaches the textarea node. Retry the scroll+assert so that
-    // transient detach doesn't fail the test — a real user never scrolls
-    // within that sub-second window.
-    const textarea = page.locator('textarea').first()
-    await expect(async () => {
-      await textarea.scrollIntoViewIfNeeded()
-      await expect(textarea).toBeVisible()
-    }).toPass({ timeout: 10_000 })
+    const last = page.locator('main nav a').last()
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport()
   })
 })

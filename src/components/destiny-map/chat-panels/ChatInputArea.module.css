@@ -37,12 +37,6 @@
   padding-bottom: calc(var(--bottom-overlay-h, 0px) + 8px);
 }
 
-/* 메인 홈은 입력창 바깥 래퍼(.homeChatBar = [data-bottom-composer])가 통째로 안내 위에
-   선다(main-page.module.css) — 여기서 또 올리면 두 번 뜬다. 원래 여백 그대로. */
-:global(html[data-bottom-overlay] [data-bottom-composer]) .inputArea:not([data-embedded]) {
-  padding-bottom: max(6px, env(safe-area-inset-bottom));
-}
-
 .inputBox {
   display: flex;
   flex-direction: column;

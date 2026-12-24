@@ -133,13 +133,12 @@ async function expectColdCalendarFormClear(page: Page) {
 test.describe('cookie banner never covers the main action — phone (iPhone 14 viewport)', () => {
   test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true })
 
-  test('home: composer and both hero buttons are tappable above the banner', async ({ page }) => {
+  test('home: the first three bands are tappable above the banner', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await expect(page.locator(BANNER)).toBeVisible()
-    await expectTappable(page, '[data-bottom-composer] textarea')
-    await expectTappable(page, `[data-bottom-composer] ${SEND}`)
-    await expectTappable(page, 'button[class*="homeBirthCta"]')
-    await expectTappable(page, 'button[class*="homeServiceMore"]')
+    for (const place of ['/calendar', '/destiny-counselor', '/tarot/daily']) {
+      await expectTappable(page, `main nav a[href^="${place}"]`)
+    }
     await expectBannerWorks(page)
   })
 
@@ -353,9 +352,7 @@ async function expectTarotClearBeforeAndAfterBanner(page: Page, minWholeChips: n
   await expectTarotClear(page, minWholeChips)
 }
 
-// 데스크톱 한 화면 홈은 배너(약 140px)만큼 입력창이 올라선다 — 화면이 낮으면 그만큼 히어로가
-// 줄어야 'Explore readings' 가 입력창 밑에 깔리지 않는다. 1366×657 은 1366×768 노트북의 크롬
-// 창, 1280×640 은 한 화면 홈의 거의 바닥(621px 아래는 스크롤 홈).
+// 1366×657 은 1366×768 노트북의 크롬 창.
 const DESKTOPS = [
   { width: 1440, height: 900 },
   { width: 1280, height: 800 },
@@ -368,65 +365,25 @@ for (const viewport of DESKTOPS) {
   test.describe(`cookie banner never covers the main action — desktop ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport })
 
-    test('home: both hero buttons stay clear of the composer, which sits above the banner', async ({
+    test('home: every band can be opened with the banner up, and answering it moves nothing', async ({
       page,
     }) => {
       await page.goto('/', { waitUntil: 'domcontentloaded' })
       await expect(page.locator(BANNER)).toBeVisible()
-      await expectTappable(page, 'textarea')
-      await expectTappable(page, SEND)
-      await expectTappable(page, 'button[class*="homeBirthCta"]')
-      await expectTappable(page, 'button[class*="homeServiceMore"]')
-      // 가운데·양 끝 탭만이 아니라 겹침 자체가 0 — 라벨이 버튼 아래쪽 몇 px 만 덮어도 잡는다.
-      await expect
-        .poll(() => gapBetween(page, 'button[class*="homeServiceMore"]', '[data-bottom-composer]'))
-        .toBeGreaterThanOrEqual(0)
-      await expect
-        .poll(() => gapBetween(page, '[data-bottom-composer]', BANNER))
-        .toBeGreaterThanOrEqual(0)
+      const bands = page.locator('main nav a')
+      const tops = () =>
+        bands.evaluateAll((all) =>
+          all.map((a) => Math.round(a.getBoundingClientRect().top + window.scrollY))
+        )
+      for (const place of ['/calendar', '/destiny-counselor', '/tarot/daily']) {
+        await expectTappable(page, `main nav a[href^="${place}"]`)
+      }
+      const before = await tops()
+      expect(before.length).toBeGreaterThanOrEqual(4)
       await expectBannerWorks(page)
-    })
-
-    // 배너에 답하는 순간 히어로가 다시 펴지면 1280×800 에서 'Explore readings' 가 87px(y323→410)
-    // 밀리며 입력창과 함께 화면이 한꺼번에 움직였다. 이제 그 화면에선 줄인 히어로 그대로라 두 버튼은
-    // 제자리, 입력창만 배너가 비운 자리(화면 바닥)로 내려가고 늘어난 칸은 서비스 목록이 쓴다.
-    test('home: answering the banner moves only the composer, never the hero buttons', async ({
-      page,
-    }) => {
-      await page.goto('/', { waitUntil: 'domcontentloaded' })
-      await expect(page.locator(BANNER)).toBeVisible()
-      await expectTappable(page, 'button[class*="homeServiceMore"]')
-      const top = (sel: string) =>
-        page.evaluate((s) => {
-          const b = document.querySelector(s)?.getBoundingClientRect()
-          return b ? Math.round(b.top) : -9999
-        }, sel)
-      const listHeight = () =>
-        page.evaluate(() => {
-          const ul = document.querySelector('ul[class*="homeServiceDropList"]')
-          return ul ? Math.round(ul.getBoundingClientRect().height) : 0
-        })
-      const ctaBefore = await top('button[class*="homeBirthCta"]')
-      const exploreBefore = await top('button[class*="homeServiceMore"]')
-      const composerBefore = await top('[data-bottom-composer]')
-      const listBefore = await listHeight()
       await page.locator(`${BANNER} button`).first().click()
       await expect(page.locator(BANNER)).toHaveCount(0)
-      // 입력창은 화면 바닥으로(0.24초 전환).
-      await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const b = document.querySelector('[data-bottom-composer]')!.getBoundingClientRect()
-            return Math.round(innerHeight - b.bottom)
-          })
-        )
-        .toBeLessThan(24)
-      expect(await top('[data-bottom-composer]')).toBeGreaterThan(composerBefore + 100)
-      expect(await top('button[class*="homeBirthCta"]')).toBe(ctaBefore)
-      expect(await top('button[class*="homeServiceMore"]')).toBe(exploreBefore)
-      expect(await listHeight()).toBeGreaterThan(listBefore + 100)
-      await expectTappable(page, 'textarea')
-      await expectTappable(page, SEND)
+      expect(await tops()).toEqual(before)
     })
 
     test('/calendar first visit: the in-page birth form is never covered, the banner returns after', async ({

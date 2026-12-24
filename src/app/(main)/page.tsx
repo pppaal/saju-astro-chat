@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
-import MainPageClient from './MainPageClient'
-import { getServerI18n } from '@/i18n/server'
-import { FounderLine } from '@/components/seo/FounderLine'
+import { headers } from 'next/headers'
+import { SpeedInsights } from '@vercel/speed-insights/next'
+import { fortuneToday } from '@/app/fortune/fortuneToday'
+import { MainScreen } from '@/components/home/MainScreen'
+import { homeVisitor } from '@/components/home/visitor'
 import { generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
-import { founder } from '@/lib/config/founder'
+import { SitePage } from '@/components/site/SitePage'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
-import { ABOUT_LINK, COMPANY_DESCRIPTION, HOME_DESCRIPTION, HOME_TITLE } from '@/lib/seo/siteText'
+import { HOME_DESCRIPTION, HOME_TITLE } from '@/lib/seo/siteText'
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
@@ -60,26 +61,23 @@ export async function generateMetadata({
 }
 
 export default async function MainPage() {
-  const { locale, messages } = await getServerI18n()
+  const [{ locale, ymd }, visitor, head] = await Promise.all([
+    fortuneToday(),
+    homeVisitor(),
+    headers(),
+  ])
+  const two = (n: number) => String(n).padStart(2, '0')
 
   return (
-    <MainPageClient
-      initialLocale={locale}
-      initialMessages={messages}
-      yearOpen={isYearReportEnabled()}
-      aboutLine={
-        <>
-          {/* The headline above doesn't say what the site is. This sentence does, with the name both ways. */}
-          <p>{COMPANY_DESCRIPTION[locale]}</p>
-          {founder ? (
-            <FounderLine locale={locale} />
-          ) : (
-            <Link href="/about" prefetch={false}>
-              {ABOUT_LINK[locale]}
-            </Link>
-          )}
-        </>
-      }
-    />
+    <SitePage locale={locale} action={null} width="full">
+      <MainScreen
+        locale={locale}
+        visitor={visitor}
+        day={`${ymd.y}-${two(ymd.m)}-${two(ymd.d)}`}
+        yearOpen={isYearReportEnabled()}
+        nonce={head.get('x-nonce') ?? undefined}
+      />
+      <SpeedInsights />
+    </SitePage>
   )
 }

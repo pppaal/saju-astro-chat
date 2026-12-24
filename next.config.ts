@@ -186,11 +186,8 @@ const nextConfig = {
         headers: securityHeaders,
       },
       {
-        // Cache anonymous marketing pages at the CDN edge
-        source: '/',
-        headers: marketingCacheHeaders,
-      },
-      {
+        // Cache anonymous marketing pages at the CDN edge. Not '/': the main screen knows who is looking
+        // at it, so no copy of it may be kept for everybody.
         source: '/pricing',
         headers: marketingCacheHeaders,
       },

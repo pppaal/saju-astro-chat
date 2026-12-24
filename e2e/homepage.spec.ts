@@ -85,13 +85,16 @@ test.describe('Homepage & Navigation', () => {
     expect(content).toContain('width=device-width')
   })
 
-  test('should display feature cards or sections on homepage', async ({ page }) => {
+  test('should show one link for every thing people can do here', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-
-    // Homepage should have multiple sections or feature cards
-    const sections = page.locator('section, [class*="card"], [class*="feature"]')
-    const sectionCount = await sections.count()
-    expect(sectionCount).toBeGreaterThan(0)
+    for (const place of [
+      '/calendar',
+      '/destiny-counselor',
+      '/tarot/daily',
+      '/compatibility/free',
+    ]) {
+      await expect(page.locator(`main nav a[href^="${place}"]`)).toHaveCount(1)
+    }
   })
 
   test('should have clickable links that work', async ({ page }) => {

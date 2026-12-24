@@ -7,25 +7,16 @@
  * 실제 birthInfoStorage · PATCH 스키마가 돌고, 계정은 한 줄짜리 가짜 서버다. 생일은 모두 지어낸 것.
  */
 import React from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, waitFor } from '@testing-library/react'
 
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated' }) }))
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
-vi.mock('@/i18n/I18nProvider', () => ({ useI18n: () => ({ locale: 'en', setLocale: vi.fn() }) }))
-vi.mock('@vercel/speed-insights/next', () => ({ SpeedInsights: () => null }))
-vi.mock('@/app/(main)/components', () => ({ ParticleCanvas: () => null }))
-vi.mock('@/app/(main)/components/HomeChatInput', () => ({ default: () => null }))
-vi.mock('@/app/(main)/components/BirthInfoModal', () => ({ default: () => null }))
-vi.mock('@/components/PrefetchLinks', () => ({ default: () => null }))
-vi.mock('@/components/ui/MenuDrawerPanel', () => ({ MenuDrawerPanel: () => null }))
-vi.mock('@/components/pwa/PWAInstallPrompt', () => ({ default: () => null }))
 vi.mock('@/lib/saju/timezone', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/saju/timezone')>()),
   getUserTimezone: () => 'America/Chicago',
 }))
 
-import MainPageClient from '@/app/(main)/MainPageClient'
+import { useBirthSync } from '@/components/home/useBirthSync'
 import { buildReportBirthQuery, type StoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { parseBirthOverrideQuery } from '@/app/calendar/loadTierData'
 import { profileToCalendarBirth, type CalendarProfileRow } from '@/lib/calendar-engine/profileBirth'
@@ -68,6 +59,11 @@ const OTHER: StoredBirthInfo = {
   savedAt: '2026-12-01T00:00:00.000Z',
 }
 
+function Sync() {
+  useBirthSync(() => {})
+  return null
+}
+
 let account: Record<string, unknown>
 let patches: Record<string, unknown>[]
 
@@ -88,7 +84,7 @@ async function openHome(row: Record<string, unknown>, device: Partial<StoredBirt
   }) as unknown as typeof fetch
   localStorage.clear()
   if (device) localStorage.setItem(KEY, JSON.stringify(device))
-  render(<MainPageClient initialLocale="en" initialMessages={{} as never} />)
+  render(<Sync />)
   await waitFor(() => expect(settled).toBeGreaterThan(0))
   await new Promise((r) => setTimeout(r, 20))
   return { account, patches, device: JSON.parse(localStorage.getItem(KEY) ?? 'null') }
@@ -110,13 +106,6 @@ function monthAfter(row: Record<string, unknown>) {
   return b && { ...b, birthCityUnknown: b.birthCityUnknown === true }
 }
 
-beforeEach(() => {
-  window.matchMedia = vi.fn().mockReturnValue({
-    matches: false,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  })
-})
 afterEach(cleanup)
 
 describe('home: the birthday of a guest moves into an empty account', () => {
