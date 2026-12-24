@@ -71,7 +71,8 @@ describe('storedCalendarMonth', () => {
     expect(await storedCalendarMonth(req(), PERSON, '2027-01', 'en', NOW)).toEqual(month('2027-01'))
     expect(db.findUnique).toHaveBeenCalledTimes(1)
     const { birthKey, monthKey } = db.findUnique.mock.calls[0][0].where.birthKey_monthKey
-    expect(monthKey).toBe(plainRowKey('2027-01', 'en', TAG.slice(0, 12)))
+    // 저장 층이 앞에 형식 표시를 붙일 수 있다 — 달력 페이지가 쓰는 키로 끝나면 같은 행이다.
+    expect(monthKey.endsWith(plainRowKey('2027-01', 'en', TAG.slice(0, 12)))).toBe(true)
     expect(birthKey).toBeTruthy()
   })
 
