@@ -11,12 +11,12 @@ const EFFECTIVE_DATE = '2026-05-27'
 
 const QUICK_SUMMARY: PolicyQuickSummary = {
   en: [
-    'A credit pack with zero credits used is refundable within 7 days of purchase (the payment-processing fee is withheld).',
+    'A credit pack with zero credits used is refundable within 7 days of purchase, and you get back the full amount you were charged.',
     'Once any credit has been used, the credit pack is non-refundable.',
     'If a reading fails due to a system issue on our side, the deducted credit is automatically restored to your balance.',
   ],
   ko: [
-    '크레딧을 하나도 사용하지 않은 팩은 구매 후 7일 이내 환불 가능합니다 (결제수수료 차감 후 환불).',
+    '크레딧을 하나도 사용하지 않은 팩은 구매 후 7일 이내 환불 가능하며, 결제하신 금액 전액을 돌려드립니다.',
     '크레딧을 하나라도 사용한 팩은 환불되지 않습니다.',
     '당사 시스템 장애로 리딩 제공이 실패한 경우, 차감된 크레딧을 자동으로 복구해 드립니다.',
   ],
@@ -42,8 +42,7 @@ A) UNUSED Credits (within 7 days of purchase):
 - A refund is available only if zero credits have been used.
 - The refund request must be submitted within 7 days of the purchase date.
 - After 7 days, even unused credits are non-refundable.
-- The payment-processing fee (~3.5% + ₩300) is withheld from the refund. This fee is not
-  returned by the payment processor (Stripe) on refunds.
+- We refund the full amount you were charged. No payment-processing fee is kept.
 
 B) PARTIALLY USED Credits:
 - Partially used credit packs are non-refundable.
@@ -72,8 +71,7 @@ A) 미사용 크레딧 (구매 후 7일 이내):
 - 크레딧을 하나도 사용하지 않은 경우에만 환불이 가능합니다.
 - 환불 요청은 구매일로부터 7일 이내에 접수해 주셔야 합니다.
 - 7일이 지난 후에는 사용하지 않은 크레딧도 환불되지 않습니다.
-- 환불 시 결제수수료(약 3.5% + ₩300)는 차감 후 환불됩니다. 이는 Stripe 등 결제대행사가 환불 시
-  돌려주지 않는 비용으로, 부득이한 비용(전자상거래법 제17조 단서)에 해당합니다.
+- 결제하신 금액 전액을 환불해 드립니다. 결제수수료는 당사가 부담합니다.
 
 B) 일부 사용한 크레딧:
 - 크레딧을 하나라도 사용한 팩은 환불되지 않습니다.
@@ -159,7 +157,7 @@ D) Processing Time:
 - Approved refunds: 5-10 business days (depending on the card issuer; international cards may take slightly longer)
 - Refund method: original payment method only
 - Currency: original currency (exchange-rate differences are not compensated)
-- Payment-processor fees (e.g., Stripe) are non-refundable and are deducted from the refund amount.
+- Amount: the full amount you were charged. No payment-processing fee is kept.
 
 To request an exception refund, email ${SUPPORT_EMAIL} with:
 - Account email
@@ -191,7 +189,7 @@ D) 처리 시간:
 - 승인된 환불: 영업일 기준 5-10일 소요됩니다 (카드사 처리 일정에 따라 다르며, 해외 결제의 경우 조금 더 걸릴 수 있습니다).
 - 환불 방법: 원래 결제 수단으로만 처리됩니다.
 - 통화: 원래 결제된 통화로 환불되며, 환율 차이는 보상되지 않습니다.
-- 결제 처리 수수료(예: Stripe)는 환불되지 않으며, 환불 금액에서 차감됩니다.
+- 환불 금액: 결제하신 금액 전액입니다. 결제수수료는 당사가 부담합니다.
 
 예외 환불 요청 — ${SUPPORT_EMAIL}로 다음 내용을 함께 보내주세요:
 - 계정 이메일

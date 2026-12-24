@@ -48,6 +48,39 @@ describe('content consistency guardrails', () => {
     expect(koMisc.pricing.guaranteeDesc).not.toContain('구독')
   })
 
+  // 환불은 낸 돈 전부다 — 어느 화면도 수수료를 뺀다고 말하지 않는다. (약관의 서비스 종료
+  // 조항은 남은 크레딧만큼의 비례 환불이라 다른 이야기다.)
+  it('every sentence about refunds says the whole payment goes back', () => {
+    const files = [
+      'src/app/policy/refund/page.tsx',
+      'src/app/faq/page.tsx',
+      'src/app/pricing/PricingPageClient.tsx',
+      'src/components/pricing/RefundConsentModal.tsx',
+      'src/app/profile/refundWords.ts',
+      'src/app/profile/components/PurchasesSection.tsx',
+      'src/app/admin/refunds/RefundClient.tsx',
+      'src/i18n/locales/en/misc.json',
+      'src/i18n/locales/ko/misc.json',
+    ]
+    for (const f of files) {
+      const txt = readUtf8(f)
+      expect(txt, f).not.toMatch(/3\.5 ?%|₩ ?300/)
+      expect(txt, f).not.toMatch(/fee[^.\n]*(withheld|deducted|minus)|수수료[^.\n]*(차감|빼고)/i)
+    }
+    const policy = readUtf8('src/app/policy/refund/page.tsx')
+    expect(policy).toContain('the full amount you were charged')
+    expect(policy).toContain('결제하신 금액 전액')
+    for (const lang of ['en', 'ko']) {
+      const misc = JSON.parse(readUtf8(`src/i18n/locales/${lang}/misc.json`)) as {
+        pricing: { guaranteeDesc: string; faqs: { a5: string } }
+      }
+      const full = lang === 'ko' ? '전액 환불' : 'fully refundable'
+      expect(misc.pricing.guaranteeDesc).toContain(full)
+      expect(misc.pricing.faqs.a5).toContain(full)
+      expect(readUtf8('src/app/faq/page.tsx')).toContain(full)
+    }
+  })
+
   it('avoids unlimited-reading claim on FAQ page', () => {
     const faqPage = readUtf8('src/app/faq/page.tsx').toLowerCase()
     expect(faqPage).not.toContain('unlimited readings')

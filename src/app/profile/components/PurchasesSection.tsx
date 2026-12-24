@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { Coins, Gift, Receipt } from 'lucide-react'
 import { logger } from '@/lib/logger'
+import { formatStripeMoney } from '@/lib/payments/stripeMoney'
+import { REFUND_WORDS, refundProblem } from '../refundWords'
 import {
   GOLD,
   type Locale,
@@ -20,7 +22,7 @@ interface Props {
   purchases: PurchasesResponse | null
   loading: boolean
   locale: Locale
-  /** 환불 성공 후 구매내역·크레딧 재조회 */
+  /** 환불을 시도한 뒤 구매내역·크레딧 재조회 — 실패했어도 화면이 사실과 같게. */
   onRefunded: () => Promise<void>
 }
 
@@ -28,14 +30,14 @@ interface Props {
 export function PurchasesSection({ purchases, loading, locale, onRefunded }: Props) {
   const [refundingId, setRefundingId] = useState<string | null>(null)
   const [refundError, setRefundError] = useState<string | null>(null)
+  // 돈이 나갔는지 아직 모르는 팩 — 다시 누르면 서버가 이어서 끝낸다.
+  const [unconfirmedId, setUnconfirmedId] = useState<string | null>(null)
+  const words = REFUND_WORDS[locale]
 
   const handleRefundPurchase = async (purchaseId: string, packAmount: number) => {
-    const ok = window.confirm(
-      locale === 'ko'
-        ? `${packAmount} 크레딧 팩을 환불하시겠어요?\n• 결제수수료(약 3.5% + ₩300)는 차감 후 환불됩니다.\n• 남은 크레딧은 자동으로 회수됩니다.`
-        : `Refund ${packAmount}-credit pack?\n• Payment processing fee (~3.5% + ₩300) is withheld.\n• Remaining credits are automatically revoked.`
-    )
-    if (!ok) return
+    const ask = words.ask(packAmount)
+    const say = (m: { title: string; text: string }) => setRefundError(`${m.title}. ${m.text}`)
+    if (purchaseId !== unconfirmedId && !window.confirm(`${ask.title}\n\n${ask.text}`)) return
 
     setRefundError(null)
     setRefundingId(purchaseId)
@@ -46,26 +48,25 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
         body: JSON.stringify({ purchaseId }),
       })
       const data = await res.json()
-      if (!res.ok) {
-        const errMsg = data?.error?.message || data?.error?.code || `요청 실패 (${res.status})`
-        setRefundError(String(errMsg))
+      if (res.ok) {
+        const { refundAmount, currency } = (data?.data || data) as {
+          refundAmount: number
+          currency: string
+        }
+        const done = words.done(formatStripeMoney(refundAmount, currency, locale))
+        setUnconfirmedId(null)
+        window.alert(`${done.title}\n\n${done.text}`)
         return
       }
-      const result = (data?.data || data) as { refundedKrw: number; feeWithheld: number }
-      window.alert(
-        locale === 'ko'
-          ? `환불 완료\n실제 환불액: ₩${result.refundedKrw.toLocaleString()}\n차감 수수료: ₩${result.feeWithheld.toLocaleString()}`
-          : `Refunded\nAmount: ₩${result.refundedKrw.toLocaleString()}\nFee withheld: ₩${result.feeWithheld.toLocaleString()}`
-      )
-      await onRefunded()
+      logger.warn('[profile/refund] refused', { status: res.status, error: data?.error })
+      const problem = refundProblem(words, res.status, data?.error?.message)
+      if (problem === words.unconfirmed) setUnconfirmedId(purchaseId)
+      say(problem)
     } catch (err) {
       logger.warn('[profile/refund] failed', err)
-      setRefundError(
-        locale === 'ko'
-          ? '환불 처리에 실패했어요. 잠시 후 다시 시도해 주세요.'
-          : 'Refund failed. Please try again later.'
-      )
+      say(words.noAnswer)
     } finally {
+      await onRefunded()
       setRefundingId(null)
     }
   }
@@ -131,7 +132,7 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
                     {locale === 'ko' ? '만료' : 'exp'} {formatDateOnly(p.expiresAt, locale)}
                   </span>
                 )}
-                {canRefund && (
+                {(canRefund || p.id === unconfirmedId) && (
                   <button
                     type="button"
                     onClick={() => void handleRefundPurchase(p.id, p.amount)}
@@ -142,9 +143,13 @@ export function PurchasesSection({ purchases, loading, locale, onRefunded }: Pro
                       ? locale === 'ko'
                         ? '처리 중…'
                         : 'Refunding…'
-                      : locale === 'ko'
-                        ? '환불'
-                        : 'Refund'}
+                      : p.id === unconfirmedId
+                        ? locale === 'ko'
+                          ? '다시 확인'
+                          : 'Check again'
+                        : locale === 'ko'
+                          ? '환불'
+                          : 'Refund'}
                   </button>
                 )}
               </li>
