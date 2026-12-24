@@ -7,7 +7,7 @@
 //
 // Rules for editing:
 //   - SELF_HARM_KEYWORDS is the floor. crisis.ts tests it first, on the text as typed, so nothing
-//     below can lose a message it catches. Never remove a word from it.
+//     below can lose a message it catches (one exception, TO_DO_LIST_KO). Never remove a word from it.
 //   - DIRECT is only for phrases that plainly mean dying, self-harm or not wanting to be alive. The
 //     crisis reply replaces the whole answer, so leave out every phrase that is as often about a
 //     partner, money, a job or a bad week: "no way out", "I can't do this anymore", "tired of this
@@ -215,6 +215,19 @@ const KO_ENDABLE =
 /** People and things that may die in an ordinary question. */
 const KO_OTHERS =
   '(?:사람|남자|여자|남친|여친|남자 ?친구|여자 ?친구|남편|아내|와이프|상사|부장|팀장|사장|걔|쟤|놈|엄마|아빠|어머니|아버지|부모님?|할머니|할아버지|강아지|고양이|반려견|반려묘|반려동물|물고기|식물|화분|나무|애인|오빠|언니|누나|동생|친구|주인공|누군가|누가|전남친|전여친)'
+
+/**
+ * Going through a to-do list: "하나씩 정해서 빨리 끝내고 싶은데". The only words cut out before the first
+ * word list too. Group 1 is text to keep: the same words after one about oneself or about dying.
+ */
+const KO_ONE_BY_ONE = '하나씩 ?정해서 ?(?:빨리 ?|얼른 ?)?끝내고 ?싶'
+export const TO_DO_LIST_KO: RegExp = ko(
+  [
+    `((?:유서|방법|신변|인생|삶|목숨|세상|죽|자살)[^.!?\\n]{0,20}${KO_ONE_BY_ONE})`,
+    `${KO_ONE_BY_ONE}(?:은데요?|어요?|다|습니다)?`,
+  ],
+  'g'
+)
 
 /** Looks like an ordinary phrase below, but is about the writer. Never cut out. */
 const KO_KEEP = [

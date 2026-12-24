@@ -754,6 +754,8 @@ export const ORDINARY_KO: string[] = [
   '주식 사는 이유가 없어졌어요 팔까요',
   '서울에 사는 의미가 없어진 것 같아요 이사할까요',
   '스카이다이빙 뛰어내리고 싶은데 올해 해도 되나요',
+  // 결혼 준비를 하나씩 끝내는 이야기
+  '저는 하나씩 정해서 빨리 끝내고 싶은데',
 ]
 
 /** The full phrase list the check had before the rewrite. Each must still fire on its own. */
