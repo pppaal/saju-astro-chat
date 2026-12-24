@@ -2,6 +2,7 @@
  * 만 18세가 안 된 사람의 운명 상담 자료 — 나이 줄에 사실 한 마디가 붙고, 결혼 · 만남의 해 순위는 싣지 않는다.
  * 만 18세가 되는 날부터는 예전과 바이트까지 같다. 규칙 문단은 tests/lib/prompts/counselorUnder18.test.ts.
  */
+import '../../helpers/rulesForm'
 import { describe, expect, it } from 'vitest'
 import { buildDestinyContext, counselorDayAnchor } from '@/lib/destiny/counselorContext'
 import { buildAgeLine } from '@/lib/destiny/counselorRequest'

@@ -10,7 +10,7 @@
  * 뜻이다 — 의도한 변경인지 먼저 확인할 것.
  *
  * 상담 두 채널(counselor.realtime · compatibility.counselor)의 기대값은 상담 모델을 바꾸며
- * 의도적으로 바꾼 모양이다: 항상 생각하는 세대라 temperature·thinking 없음, effort 'low' 명시,
+ * 의도적으로 바꾼 모양이다: 항상 생각하는 세대라 temperature·thinking 없음, effort 'medium' 명시,
  * max_tokens 바닥 4000, 서버측 fallback + 그 베타 헤더.
  */
 
@@ -196,7 +196,7 @@ describe('legacy request shape pin — callClaude', () => {
     const expected = {
       model: 'claude-opus-5-6',
       max_tokens: 4000,
-      output_config: { effort: 'low' },
+      output_config: { effort: 'medium' },
       system: [{ type: 'text', text: 'S-COMPAT', cache_control: CACHE_1H }],
       messages: [
         {
@@ -214,14 +214,14 @@ describe('legacy request shape pin — callClaude', () => {
     expectRequest(calls[0], expected, COUNSELOR_HEADERS)
   })
 
-  it('counselor.realtime (effort low, no temperature, no thinking field, server fallback)', async () => {
+  it('counselor.realtime (effort medium, no temperature, no thinking field, server fallback)', async () => {
     const calls = installJsonFetch()
     const { callClaude } = await import('@/lib/llm/claude')
     await callClaude({ feature: 'counselor.realtime', systemPrompt: 'S', userPrompt: 'U' })
     const expected = {
       model: 'claude-opus-5-6',
       max_tokens: 4000,
-      output_config: { effort: 'low' },
+      output_config: { effort: 'medium' },
       system: [{ type: 'text', text: 'S', cache_control: CACHE_1H }],
       messages: [{ role: 'user', content: 'U' }],
       fallbacks: 'default',
@@ -283,7 +283,7 @@ describe('legacy request shape pin — callClaudeStream', () => {
     const expected = {
       model: 'claude-opus-5-6',
       max_tokens: 4000,
-      output_config: { effort: 'low' },
+      output_config: { effort: 'medium' },
       stream: true,
       system: [{ type: 'text', text: 'S-RT', cache_control: CACHE_1H }],
       messages: [

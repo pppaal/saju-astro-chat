@@ -689,7 +689,7 @@ describe('counselor model switch — request bodies and SSE handling', () => {
     return `event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`
   }
 
-  it('destiny counselor: exact streaming body (no temperature, no thinking field, effort low, fallback, cache breakpoints)', async () => {
+  it('destiny counselor: exact streaming body (no temperature, no thinking field, effort medium, fallback, cache breakpoints)', async () => {
     const fetchMock = vi.fn().mockResolvedValue(sseResponse([]))
     global.fetch = fetchMock as unknown as typeof fetch
 

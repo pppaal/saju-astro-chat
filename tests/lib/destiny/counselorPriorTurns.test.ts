@@ -6,7 +6,8 @@
  * 전혀 못 보고 답해 "점성만 하면 내용이 안 이어진다"는 인상을 줬다. 이제 사용자 질문은 늘 남기고,
  * 꺼진 소스를 쓴 답변 본문만 결정적인 자리표시 한 줄로 바꾼다.
  */
-import { describe, it, expect } from 'vitest'
+import '../../helpers/rulesForm'
+import { describe, it, expect, vi } from 'vitest'
 import { normalizePriorTurns } from '@/lib/llm/claude'
 import { NO_CHART_SOURCES } from '@/components/destiny-map/chat-types'
 import {
@@ -170,5 +171,12 @@ describe('buildAgeLine', () => {
     expect(buildAgeLine(36, ASTRO, 'ko')).toBe(
       '[오늘 기준 만나이] 36세 (한국 37세) — 현재 나이 앵커로 사용.'
     )
+  })
+
+  it('the short sheet has no daeun word, so the line warns of none', () => {
+    vi.stubEnv('COUNSELOR_FORM', 'sheet')
+    for (const lang of ['en', 'ko'] as const)
+      expect(buildAgeLine(36, BOTH, lang)).toBe(buildAgeLine(36, ASTRO, lang))
+    vi.unstubAllEnvs()
   })
 })
