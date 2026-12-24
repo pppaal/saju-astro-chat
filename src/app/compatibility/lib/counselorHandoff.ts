@@ -19,6 +19,7 @@
  * 등 개인 정보 쿼리를 지운다(lib/analytics/redactPageUrl). 링크는 prefetch 하지 않는다.
  */
 
+import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import type { PersonData } from '../counselor/types'
 
 /** 무료 궁합 페이지의 한 사람(폼 상태) — 상담사로 넘길 최소 필드. */
@@ -38,12 +39,14 @@ export const COMPAT_COUNSELOR_PATH = '/compatibility/counselor'
 
 /** 무료 페이지 폼 상태 → 상담사 PersonData. 빈 이름은 화면 라벨(A/B)로 채운다. */
 export function toCounselorPerson(p: FreeCompatPerson, fallbackName: string): PersonData {
+  const timeUnknown = isBirthTimeUnknown(p.birthTime, p.timeUnknown)
   const out: PersonData = {
     name: p.name.trim() || fallbackName,
     date: p.birthDate,
-    // 시간 모름이면 빈 시간 + 명시 플래그(tri-state) — 상담사가 정오 앵커로 계산한다.
-    time: p.timeUnknown ? '' : p.birthTime,
-    timeUnknown: p.timeUnknown,
+    // 시간 모름(체크했거나 비워 둠)이면 상담사 피커와 같은 '00:00' + 명시 플래그(tri-state) —
+    // 상담사가 정오 앵커로 계산한다. 플래그가 false 인 '00:00' 은 실제 자정.
+    time: timeUnknown ? '00:00' : p.birthTime,
+    timeUnknown,
     city: p.city,
   }
   if (p.latitude != null) out.latitude = p.latitude

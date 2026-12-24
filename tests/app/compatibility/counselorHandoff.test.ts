@@ -14,6 +14,7 @@ import {
   COMPAT_COUNSELOR_PATH,
   type FreeCompatPerson,
 } from '@/app/compatibility/lib/counselorHandoff'
+import { compatibilityCounselorRequestSchema } from '@/lib/api/zodValidation'
 
 const base = (over: Partial<FreeCompatPerson> = {}): FreeCompatPerson => ({
   name: 'Mina',
@@ -53,7 +54,7 @@ describe('toCounselorPerson', () => {
     expect(toCounselorPerson(base({ gender: 'male' }), 'A').gender).toBe('M')
   })
 
-  it('keeps the time-unknown flag and drops the time, omits unset gender and coordinates', () => {
+  it('sends an unknown time the way the picker does (00:00 + flag), omits unset gender and coordinates', () => {
     const p = toCounselorPerson(
       base({
         timeUnknown: true,
@@ -65,12 +66,29 @@ describe('toCounselorPerson', () => {
       }),
       'B'
     )
-    expect(p.time).toBe('')
+    expect(p.time).toBe('00:00')
     expect(p.timeUnknown).toBe(true)
     expect(p).not.toHaveProperty('gender')
     expect(p).not.toHaveProperty('latitude')
     expect(p).not.toHaveProperty('longitude')
     expect(p).not.toHaveProperty('timeZone')
+  })
+
+  it('never hands over an empty time: a time left blank is unknown, a real midnight stays known', () => {
+    const time = (over: Partial<FreeCompatPerson>) => {
+      const p = toCounselorPerson(base(over), 'A')
+      return [p.time, p.timeUnknown]
+    }
+    expect(time({ birthTime: '', timeUnknown: true })).toEqual(['00:00', true])
+    expect(time({ birthTime: '', timeUnknown: false })).toEqual(['00:00', true])
+    expect(time({ birthTime: '00:00', timeUnknown: false })).toEqual(['00:00', false])
+  })
+
+  it('the counselor accepts what is handed over, with and without a birth time', () => {
+    const known = toCounselorPerson(base(), 'A')
+    const unknown = toCounselorPerson(base({ birthTime: '', timeUnknown: true }), 'B')
+    const persons = roundTrip(buildCompatCounselorHref([known, unknown]))
+    expect(compatibilityCounselorRequestSchema.safeParse({ persons }).success).toBe(true)
   })
 
   it('falls back to the on-screen label when the name is blank', () => {
