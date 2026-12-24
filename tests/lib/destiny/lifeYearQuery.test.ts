@@ -785,6 +785,17 @@ describe('a time they tell about, not ask about', () => {
     '2023년부터 사귀고 있어요. 결혼할까요?',
     '작년에 만났어요. 인연일까요?',
     '3년 전에 헤어졌는데 다시 만날까요?',
+    'Should I marry the man I met in October?',
+    'In October we broke up. Will he come back?',
+    'I applied for a visa in October, will I get it?',
+    'When I was 24 I met my husband. Do we last?',
+    'I was 24 years old when we met. Do we last?',
+    '2021 was my best year. When is the next one?',
+    'We broke up in August. Why do I still miss him?',
+    '작년부터 되는 일이 없어요',
+    '3월 이후로 연락이 없어요',
+    '스물넷에 만난 남편이랑 계속 잘 살까요?',
+    '작년에 헤어졌는데 왜 아직도 못 잊을까요?',
   ])('no table for what has been: %s', (q) => {
     expect(read(q)).toEqual([])
   })
@@ -797,6 +808,13 @@ describe('a time they tell about, not ask about', () => {
     ['2024 was hell. why?', [2024]],
     ['10월에 헤어진 이유가 뭘까요?', ['2026-10']],
     ['2019년에 만났어요. 그때 저희는 어땠을까요?', [2019]],
+    ['I lost my job in 2022. Why?', [2022]],
+    ['We broke up in August. What went wrong?', ['2026-8']],
+    ['We met in 2019. Why was 2023 so hard?', [2023]],
+    ['What was going on when I was 24?', [2014]],
+    ['2022년에 너무 힘들었어요. 왜 그랬을까요?', [2022]],
+    ['10월에 헤어졌어요. 이유가 뭘까요?', ['2026-10']],
+    ['2021년에 창업했다가 접었어요. 뭐가 문제였을까요?', [2021]],
   ])('a question about the past keeps its table: %s', (q, named) => {
     expect(read(q)).toEqual(named)
   })
@@ -817,6 +835,11 @@ describe('a time they tell about, not ask about', () => {
     ['6월에 식장을 예약했어요', '2027-6'],
     ['5월에 이직했으면 좋겠어요', '2027-5'],
     ['3월에 면접이 있어요', '2027-3'],
+    ['We picked October for the wedding. Good?', '2027-10'],
+    ['He promised to come back in April', '2027-4'],
+    ['Are we destined to marry in May?', '2027-5'],
+    ["We're engaged and getting married in June", '2027-6'],
+    ['3월부터 이직 준비해도 될까요?', '2027-3'],
   ])('what is still to come keeps its table: %s', (q, month) => {
     expect(read(q)).toEqual([month])
   })
@@ -830,7 +853,11 @@ describe('a time they tell about, not ask about', () => {
       '2031-5',
     ])
     expect(read('How is 2031?', 'We met 3 years ago.', 'And love?')).toEqual([2031])
+    // After talk about the past, "and September?" is last September, "will it be better?" the next one.
+    expect(read('How was August for us?', 'And September?')).toEqual(['2026-9'])
+    expect(read('How was August for us?', 'Will September be better?')).toEqual(['2027-9'])
     expect(read('10월에 만났어요. 인연일까요?', '5월은요?')).toEqual(['2027-5'])
+    expect(read('How will the shop I opened in 2024 do in 2027?')).toEqual([2027])
   })
 })
 
