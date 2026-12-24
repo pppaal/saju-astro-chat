@@ -8,6 +8,7 @@ import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { BONUS_CREDIT_EXPIRATION_MONTHS } from '@/lib/config/pricing'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
+import { AI_PROVIDER_COPY } from '@/lib/legal/aiProviderCopy'
 import styles from './faq.module.css'
 
 // 답변 속 숫자는 SSOT 에서 — 크레딧 소모(creditCosts.ts), 구매 크레딧 만료(pricing.ts,
@@ -197,8 +198,8 @@ const faqs: FaqItem[] = [
     icon: '🗑️',
     q: 'How do I delete my account?',
     qKo: '계정을 삭제하려면 어떻게 하나요?',
-    a: "Open your Profile page and use Delete Account. You'll be asked to confirm. Note that this action is permanent and will erase all your data, readings, and history. Any remaining credits are forfeited and cannot be refunded.",
-    aKo: '프로필 페이지에서 계정 삭제를 진행하세요. 확인이 요청됩니다. 이 작업은 영구적이며 모든 데이터, 리딩, 기록이 삭제됩니다. 남은 크레딧은 소멸되며 환불되지 않습니다.',
+    a: `Open your Profile page and use Delete Account. You'll be asked to confirm. Note that this action is permanent and will erase all your data, readings, and history here. Any remaining credits are forfeited and cannot be refunded. ${AI_PROVIDER_COPY.en}`,
+    aKo: `프로필 페이지에서 계정 삭제를 진행하세요. 확인이 요청됩니다. 이 작업은 영구적이며 모든 데이터, 리딩, 기록이 삭제됩니다. 남은 크레딧은 소멸되며 환불되지 않습니다. ${AI_PROVIDER_COPY.ko}`,
   },
   // Payment
   {
@@ -255,8 +256,8 @@ const faqs: FaqItem[] = [
     icon: '🔒',
     q: 'Is my data secure?',
     qKo: '제 데이터는 안전한가요?',
-    a: 'We apply industry-standard safeguards to protect account and payment data where supported and as applicable. Payment processing is handled by Stripe (PCI-DSS Level 1 certified). Please review our Privacy Policy for details.',
-    aKo: '당사는 지원되는 범위 및 적용되는 경우에 한해 업계 표준 보안 조치를 적용하여 계정 및 결제 데이터를 보호합니다. 결제 처리는 Stripe(PCI-DSS Level 1 인증)를 통해 이루어집니다. 자세한 내용은 개인정보처리방침을 확인해 주세요.',
+    a: `We apply industry-standard safeguards to protect account and payment data where supported and as applicable. Payment processing is handled by Stripe (PCI-DSS Level 1 certified). ${AI_PROVIDER_COPY.en} It does not use them to train its models. Please review our Privacy Policy for details.`,
+    aKo: `당사는 지원되는 범위 및 적용되는 경우에 한해 업계 표준 보안 조치를 적용하여 계정 및 결제 데이터를 보호합니다. 결제 처리는 Stripe(PCI-DSS Level 1 인증)를 통해 이루어집니다. ${AI_PROVIDER_COPY.ko} 모델 학습에는 사용하지 않습니다. 자세한 내용은 개인정보처리방침을 확인해 주세요.`,
   },
   {
     category: 'technical',
