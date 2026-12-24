@@ -5,6 +5,7 @@ import PricingPage from '@/app/pricing/page'
 import { PRICING_WORDS } from '@/app/pricing/words'
 import enMisc from '@/i18n/locales/en/misc.json'
 import koMisc from '@/i18n/locales/ko/misc.json'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { questionsOnPage, showPage } from '../../helpers/sitePage'
 
 vi.mock('next/headers', () => ({
@@ -23,7 +24,10 @@ vi.mock('@/contexts/LoginModalContext', () => ({ useRequireLogin: () => vi.fn() 
 
 const show = async () => showPage(await PricingPage()).querySelector('main') as HTMLElement
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllEnvs()
+})
 
 describe('/pricing', () => {
   it('answers its eight questions in the page itself, closed until somebody asks', async () => {
@@ -33,8 +37,21 @@ describe('/pricing', () => {
       question: faqs[`q${n}` as keyof typeof faqs],
       answer: faqs[`a${n}` as keyof typeof faqs],
     }))
+    expected[0].answer += ` ${PRICING_WORDS.en.credits.year}`
     expect(questionsOnPage(page)).toEqual(expected)
     expect(page.querySelectorAll('details[open]')).toHaveLength(0)
+  })
+
+  it('names the 25 credits of the 2027 calendar, and only while it is on sale', async () => {
+    const { counselorTurn, tarotReading, yearReport } = CREDIT_COSTS
+    const [first] = questionsOnPage(await show())
+    expect(first.answer).toContain(`uses ${counselorTurn} credit.`)
+    expect(first.answer).toContain(`${tarotReading.small} credit (1–3 cards)`)
+    expect(first.answer).toContain(`${tarotReading.large} credits (5–7 cards)`)
+    expect(first.answer).toContain(`2027 calendar costs ${yearReport} credits`)
+    cleanup()
+    vi.stubEnv('YEAR_REPORT_2027', 'off')
+    expect((await show()).textContent).not.toContain('2027')
   })
 
   it('speaks like the other pages: a heading is a sentence, not A Row Of Capitals', async () => {

@@ -19,7 +19,13 @@ export function Card({ title, as: Heading = 'h3', href, art, children }: CardPro
     <div className={href ? `${styles.card} ${styles.cardLink}` : styles.card}>
       {art && <InkArt name={art} height={88} />}
       <Heading className={styles.h3}>
-        {href ? <SmartLink href={href}>{title}</SmartLink> : title}
+        {href ? (
+          <SmartLink href={href} className={styles.linkAll}>
+            {title}
+          </SmartLink>
+        ) : (
+          title
+        )}
       </Heading>
       {children && <div className={styles.cardBody}>{children}</div>}
     </div>

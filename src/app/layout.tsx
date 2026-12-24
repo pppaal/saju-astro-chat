@@ -61,6 +61,8 @@ const cinzel = localFont({
   ],
   display: 'swap',
   variable: '--font-cinzel',
+  // Not in the first screen of any page (measured on phone and desktop), so nobody waits for it.
+  preload: false,
 })
 
 const lora = localFont({

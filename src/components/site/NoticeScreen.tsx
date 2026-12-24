@@ -29,7 +29,7 @@ export default function NoticeScreen({ header, sheet, ...notice }: NoticeScreenP
   const path = usePathname() ?? ''
   if (sheet) {
     return (
-      <div className={`${siteFonts} ${styles.ground} ${own.sheet}`}>
+      <div className={`${siteFonts} ${styles.ground} ${styles.card} ${own.sheet}`}>
         <Notice {...notice} />
       </div>
     )

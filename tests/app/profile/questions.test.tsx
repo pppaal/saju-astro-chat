@@ -201,7 +201,9 @@ describe('deleting the account', () => {
 
   it('says what is lost and what is kept, and waits for the e-mail address', async () => {
     const { baseElement, dialog, field } = await open()
-    expect(dialog).toHaveAccessibleDescription(/deleted for good.*payment records.*are kept/)
+    expect(dialog).toHaveAccessibleDescription(
+      /deleted for good.*Payment records are kept for 5 years.*Links you’ve shared.*90 days/
+    )
     expect(field).toHaveAccessibleName('To confirm, type Ann@Example.com')
     expect((await axe(baseElement)).violations).toEqual([])
     const yes = screen.getByRole('button', { name: 'Delete forever' })

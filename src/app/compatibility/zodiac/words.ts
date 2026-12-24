@@ -36,7 +36,7 @@ export const ZODIAC_WORDS: Record<SiteLocale, ZodiacWords> = {
       title: 'Chinese Zodiac Compatibility',
       about:
         'Free compatibility for every pair of the 12 zodiac signs, from classical branch relations.',
-      lead: 'Pick two signs to see a match score and reading computed from classical branch relations (harmony, clash).',
+      lead: 'Pick two signs to see how well they match, by the classic rules of harmony and clash.',
       notSure: ['Not sure of your sign? ', 'Find it by birth date', '.'],
       pick: 'Start with your sign',
       order: 'The best matches come first.',
@@ -57,7 +57,7 @@ export const ZODIAC_WORDS: Record<SiteLocale, ZodiacWords> = {
     index: {
       title: '띠 궁합 — 십이지 12띠 궁합',
       about: '12띠 모든 조합의 궁합을 고전 지지 관계로 계산해 무료로 보여줍니다.',
-      lead: '두 띠를 고르면 삼합·육합·충 같은 고전 지지 관계로 계산한 궁합 점수와 풀이가 나옵니다.',
+      lead: '두 띠를 고르면 삼합·육합·충 같은 고전 규칙으로 본 궁합 점수와 풀이가 나와요.',
       notSure: ['내 띠를 모르겠다면 ', '생년월일로 찾아보세요', '.'],
       pick: '내 띠부터 열어 보세요',
       order: '잘 맞는 띠부터 나와요.',

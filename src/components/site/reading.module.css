@@ -39,7 +39,8 @@ p:not(.facts) + .facts {
 }
 
 /* As tall as a fingertip, without pushing the lines apart, and above the line below it. */
-.facts a {
+.facts a,
+.nextStep p a {
   position: relative;
   z-index: 1;
   padding-block: 13px;
@@ -88,8 +89,8 @@ p:not(.facts) + .facts {
   margin-top: var(--site-gap-6);
 }
 
-/* On a tablet the next step ends where the text ends. */
-.article > div {
+/* On a tablet the contents and the next step end where the text ends. */
+.article > :not(article) {
   max-width: var(--site-width-text);
 }
 
@@ -104,8 +105,9 @@ p:not(.facts) + .facts {
   }
 }
 
-/* Headlines inside a text are a step smaller than those of a page. */
-.article.article > article h2 {
+/* Headlines inside a text, and over what else there is to read, are a step smaller than those of a page. */
+.article.article > article h2,
+.article ~ section > h2 {
   font-size: calc(var(--site-text-h3) * 1.15);
   letter-spacing: -0.01em;
   line-height: 1.2;
@@ -120,11 +122,6 @@ p:not(.facts) + .facts {
   margin-top: var(--site-gap-6);
 }
 
-/* What else there is to read stands back behind the text. */
-.article ~ section > h2 {
-  font-size: calc(var(--site-text-h3) * 1.15);
-}
-
 /* ---------- The main button at the top, and the next step at the end ---------- */
 
 .startHere {
@@ -137,10 +134,6 @@ p:not(.facts) + .facts {
 .nextStep {
   display: grid;
   gap: var(--site-gap-4);
-  padding: var(--site-gap-5);
-  border: var(--site-line);
-  border-radius: var(--site-corner);
-  background: var(--site-sheet);
 }
 
 .nextStep p {
@@ -152,7 +145,7 @@ p:not(.facts) + .facts {
 }
 
 @media (min-width: 768px) {
-  .nextStepWide {
+  .nextStep.nextStepWide {
     grid-template-columns: minmax(0, 1fr) clamp(17rem, 33%, 20rem);
     gap: var(--site-gap-7);
     align-items: center;
@@ -195,13 +188,6 @@ section .readList {
 .readList a {
   color: inherit;
   text-decoration: none;
-}
-
-/* The whole row is the link. */
-.readList a::after {
-  content: '';
-  position: absolute;
-  inset: 0;
 }
 
 @media (min-width: 768px) {

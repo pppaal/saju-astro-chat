@@ -1,9 +1,12 @@
 // What the server writes on /pricing. Its other words are in src/i18n/locales (pricing.*).
 import type { SiteLocale } from '@/components/site/links'
 import type { Point } from '@/components/site/Points'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 
 interface PricingWords {
-  credits: { title: string; uses: string; free: string; lasting: string }
+  /** `year`: only while /2027 is on sale. */
+  credits: { title: string; uses: string; year: string; free: string; lasting: string }
   why: { title: string; lead: string; points: readonly Point[] }
 }
 
@@ -12,6 +15,7 @@ export const PRICING_WORDS: Record<SiteLocale, PricingWords> = {
     credits: {
       title: 'How credits work',
       uses: 'What a credit buys',
+      year: `Your whole ${YEAR_REPORT_TARGET_YEAR} calendar costs ${CREDIT_COSTS.yearReport} credits, once.`,
       free: 'What’s free',
       lasting: 'How long credits last',
     },
@@ -41,6 +45,7 @@ export const PRICING_WORDS: Record<SiteLocale, PricingWords> = {
     credits: {
       title: '크레딧은 이렇게 써요',
       uses: '크레딧으로 할 수 있는 것',
+      year: `나의 ${YEAR_REPORT_TARGET_YEAR} 달력 전체는 ${CREDIT_COSTS.yearReport}크레딧이고, 한 번만 내요.`,
       free: '무료로 볼 수 있는 것',
       lasting: '크레딧 유효 기간',
     },

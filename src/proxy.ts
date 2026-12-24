@@ -178,6 +178,20 @@ function resolveLocale(request: NextRequest): {
   }
 }
 
+/**
+ * Nobody can read '/blog/100%' or '/shared/%E0', and Next answers them with a plain "Internal Server
+ * Error" as soon as a page takes that part as a name. So they lead to an address below the same page that
+ * no route has, and the usual "not found" screen shows up. Every readable address stays as it is.
+ */
+function readablePath(pathname: string): string {
+  try {
+    decodeURIComponent(pathname)
+    return pathname
+  } catch {
+    return `${pathname.replaceAll('%', '~').replace(/\/+$/, '')}/~/~/~`
+  }
+}
+
 // Next 16 renamed the `middleware` file convention to `proxy` (same runtime).
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
@@ -244,7 +258,9 @@ export function proxy(request: NextRequest) {
   // /ko 경로는 accept 와 무관하게 리라이트가 필요하다(크롤러가 text/html 을
   // 안 보내는 경우에도 404 가 아니라 페이지가 나가야 함). 그 외 경로는
   // 기존대로 HTML/RSC 요청에만 로케일을 주입한다.
-  if (koPath === null && !isHtml && !isRsc) {
+  // An address nobody can read needs its rewrite for the same reason, whoever asks.
+  const servedPath = readablePath(effectivePath)
+  if (servedPath === pathname && !isHtml && !isRsc) {
     return NextResponse.next()
   }
 
@@ -272,9 +288,9 @@ export function proxy(request: NextRequest) {
   }
 
   let response: NextResponse
-  if (koPath !== null) {
+  if (servedPath !== pathname) {
     const rewriteUrl = request.nextUrl.clone()
-    rewriteUrl.pathname = koPath
+    rewriteUrl.pathname = servedPath
     response = NextResponse.rewrite(rewriteUrl, { request: { headers: requestHeaders } })
   } else {
     response = NextResponse.next({ request: { headers: requestHeaders } })

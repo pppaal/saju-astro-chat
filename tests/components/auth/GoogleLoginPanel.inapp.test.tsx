@@ -50,6 +50,22 @@ function withUserAgent(ua: string, fn: () => void) {
   }
 }
 
+describe('GoogleLoginPanel — the box for the terms', () => {
+  afterEach(cleanup)
+
+  it('says out loud that the box is not ticked, and does not sign in', () => {
+    withUserAgent(PLAIN_CHROME_UA, () => {
+      render(<GoogleLoginPanel locale="en" />)
+      expect(screen.queryByRole('alert')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: /Google/ }))
+      expect(screen.getByRole('alert')).toHaveTextContent('Please check the consent box above')
+      expect(signIn).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('checkbox'))
+      expect(screen.queryByRole('alert')).toBeNull()
+    })
+  })
+})
+
 describe('GoogleLoginPanel — in-app browser warning', () => {
   beforeEach(() => {
     cleanup()
