@@ -97,6 +97,19 @@ describeRealEphemeris('the fact sheet of made-up births', () => {
     })
   })
 
+  it('never says that Jupiter leaves the career point alone in a year in which it touches it', () => {
+    // Only a stay exactly on the point counts as a sign to move, a tense or an easy angle does not.
+    none(({ facts, sheet: { text, lang } }) => {
+      const why =
+        text.split('\n').find((x) => /Why: |이유: /.test(x) && /change|옮길까/.test(x)) ?? ''
+      const denied = lang === 'en' ? /Jupiter does not meet/ : /목성이 [^;]*만나지 않/
+      const met = facts.context?.astro.transits.some(
+        ({ body, target }) => body === 'Jupiter' && target === 'MC'
+      )
+      return met && denied.test(why) ? [`"${why.match(denied)}" beside a real meeting`] : []
+    })
+  })
+
   it('never says on which day the birthday is', () => {
     const EN = /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d/
     none(({ sheet: { text, lang } }) => {

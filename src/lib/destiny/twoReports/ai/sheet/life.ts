@@ -131,7 +131,8 @@ function moveSigns(d: Desk, own: LetterPillar): string[] {
         `${josa(animal, '이')} 일 자리의 ${josa(d.animal(own.branch), '과')} 정반대`
       ),
     careerYear: () => l('the birthday rule is on career', '생일 규칙이 직업 자리에 있음'),
-    jupiterWork: () => l('Jupiter meets your career point', '목성이 직업 지점과 만남'),
+    jupiterWork: () =>
+      l('Jupiter is exactly on your career point', '목성이 직업 지점과 정확히 겹침'),
   }
   const no: Readonly<Record<MoveSign, string>> = {
     yearJoinsWork: l(
@@ -146,7 +147,11 @@ function moveSigns(d: Desk, own: LetterPillar): string[] {
       'the birthday rule is not on career this year',
       '생일 규칙이 올해 직업 자리에 있지 않음'
     ),
-    jupiterWork: l('Jupiter does not meet your career point', '목성이 직업 지점과 만나지 않음'),
+    // The sign is a stay exactly on the point: a tense or an easy angle may well stand in the same sheet.
+    jupiterWork: l(
+      'Jupiter is not exactly on your career point this year',
+      '목성이 올해 직업 지점과 정확히 겹치지는 않음'
+    ),
   }
   const seen: MoveSign[] = d.timed
     ? ['yearJoinsWork', 'yearClashesWork', 'careerYear', 'jupiterWork']
