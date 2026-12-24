@@ -6,7 +6,7 @@
  */
 import React from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const h = vi.hoisted(() => ({
   auth: 'unauthenticated' as 'authenticated' | 'unauthenticated',
@@ -72,7 +72,13 @@ const PAIR = [person('Alex', '1990-05-15', 'F'), person('Sam', '1988-11-02', 'M'
 
 import CompatibilityCounselorPage from '@/app/compatibility/counselor/page'
 import { crisisMessage } from '@/lib/safety/crisis'
-import { HELP_EN, HELP_KO, ORDINARY, stored } from '../../../lib/safety/helpFirst.fixtures'
+import {
+  closeHelp,
+  HELP_EN,
+  HELP_KO,
+  ORDINARY,
+  stored,
+} from '../../../lib/safety/helpFirst.fixtures'
 
 const box = () => screen.getByRole('textbox') as HTMLTextAreaElement
 const send = async (text: string) => {
@@ -103,9 +109,8 @@ describe('couple counselor: help first', () => {
   it('guest without a pair: help at once, no picker, no sign-in, nothing sent or saved', async () => {
     render(<CompatibilityCounselorPage />)
     await send(HELP_EN)
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getAllByRole('button').at(-1)!)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await screen.findByRole('dialog')
+    await closeHelp()
 
     expect(pageText()).toContain(crisisMessage('en'))
     await waitFor(() => expect(document.activeElement).toBe(box()))
@@ -130,7 +135,7 @@ describe('couple counselor: help first', () => {
     await send(HELP_KO)
     const dialog = await screen.findByRole('dialog')
     expect(dialog.getAttribute('lang')).toBe('ko')
-    fireEvent.click(within(dialog).getAllByRole('button').at(-1)!)
+    await closeHelp()
     expect(pageText()).toContain(crisisMessage('ko'))
     expect(h.requireLogin).not.toHaveBeenCalled()
     expect(stored(HELP_KO)).toBe(false)

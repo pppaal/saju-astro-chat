@@ -3,6 +3,8 @@
  * never written out: one per language that only the full list knows, not the short list the browser
  * had before, and one everyday question.
  */
+import { expect } from 'vitest'
+import { fireEvent, waitFor } from '@testing-library/react'
 import { detectCrisis } from '@/components/destiny-map/chat-i18n'
 import { CRISIS_EN, CRISIS_KO, ORDINARY_EN } from './crisis.messages'
 
@@ -16,4 +18,15 @@ export const ORDINARY = ORDINARY_EN[0]
 export const stored = (text: string) =>
   [localStorage, sessionStorage].some((s) =>
     Object.keys(s).some((k) => (s.getItem(k) ?? '').includes(JSON.stringify(text).slice(1, -1)))
+  )
+
+/** Taps the help window's own button until it closes: in its first moment the window ignores taps. */
+export const closeHelp = () =>
+  waitFor(
+    () => {
+      const helpWindow = document.querySelector('a[href="tel:988"]')?.closest('[role="dialog"]')
+      if (helpWindow) fireEvent.click([...helpWindow.querySelectorAll('button')].at(-1)!)
+      expect(helpWindow ?? null).toBeNull()
+    },
+    { timeout: 5000 }
   )

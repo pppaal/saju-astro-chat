@@ -6,7 +6,7 @@
  */
 import React from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const h = vi.hoisted(() => ({
   apiFetch: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('@/components/counselor/LastFreeQuestionNotice', () => ({
 
 import Chat from '@/components/destiny-map/Chat'
 import { crisisMessage } from '@/lib/safety/crisis'
-import { HELP_EN, HELP_KO, ORDINARY, stored } from '../../lib/safety/helpFirst.fixtures'
+import { closeHelp, HELP_EN, HELP_KO, ORDINARY, stored } from '../../lib/safety/helpFirst.fixtures'
 
 const WITH_BIRTHDAY = {
   name: 'Alex',
@@ -115,8 +115,7 @@ describe('somebody who cannot be answered yet', () => {
 
     // The answer stays in the conversation, in the words of the server.
     expect(inConversation(crisisMessage('en'))).toBe(true)
-    fireEvent.click(within(dialog).getAllByRole('button').at(-1)!)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await closeHelp()
     expect(inConversation(crisisMessage('en'))).toBe(true)
     await waitFor(() => expect(document.activeElement).toBe(box()))
     expect(box().value).toBe('')
@@ -167,8 +166,8 @@ describe('somebody who cannot be answered yet', () => {
     renderChat()
     type(HELP_EN)
     pressEnter()
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getAllByRole('button').at(-1)!)
+    await screen.findByRole('dialog')
+    await closeHelp()
 
     type(ORDINARY)
     pressEnter()

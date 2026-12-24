@@ -7,7 +7,7 @@
  */
 import React from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const h = vi.hoisted(() => ({
   apiFetch: vi.fn(),
@@ -72,15 +72,11 @@ import TarotReadingPage from '@/app/tarot/[categoryName]/[spreadId]/page'
 import { FollowupChat } from '@/app/tarot/[categoryName]/[spreadId]/components/stages/ResultsStage/FollowupChat'
 import { crisisMessage } from '@/lib/safety/crisis'
 import { loadReadingRestorePayload, storeReadingRestorePayload } from '@/lib/tarot/tarot-storage'
-import { HELP_EN, HELP_KO, ORDINARY, stored } from '../../lib/safety/helpFirst.fixtures'
+import { closeHelp, HELP_EN, HELP_KO, ORDINARY, stored } from '../../lib/safety/helpFirst.fixtures'
 
 const box = () => screen.getByRole('textbox') as HTMLTextAreaElement
 const type = (text: string) => fireEvent.change(box(), { target: { value: text } })
 const helpWindow = () => screen.queryByRole('dialog', { name: /here for you|도움을 받을 수/i })
-const closeHelp = async () => {
-  fireEvent.click(within(helpWindow()!).getAllByRole('button').at(-1)!)
-  await waitFor(() => expect(helpWindow()).toBeNull())
-}
 
 beforeAll(async () => {
   await import('@/lib/safety/crisis')
@@ -214,7 +210,7 @@ describe('small tarot window inside a chat', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Choose Manually' }))
     await waitFor(() => expect(helpWindow()).not.toBeNull())
     fireEvent.click(helpWindow()!)
-    await waitFor(() => expect(helpWindow()).toBeNull())
+    await closeHelp()
     expect(onClose).not.toHaveBeenCalled()
   })
 })
@@ -267,5 +263,18 @@ describe('follow-up box under a reading', () => {
     // A reload still brings the ordinary part of the conversation back.
     expect(loadReadingRestorePayload('r1')?.followupTurns?.[0]?.content).toBe(ORDINARY)
     expect(stored(HELP_EN)).toBe(false)
+  })
+
+  it('Enter twice before the page is drawn again: one request, one question', async () => {
+    h.requireLogin.mockReturnValue(true)
+    renderBox()
+    type(ORDINARY)
+    await act(async () => {
+      fireEvent.keyDown(box(), { key: 'Enter' })
+      await vi.waitFor(() => expect(h.apiFetch).toHaveBeenCalled())
+      fireEvent.keyDown(box(), { key: 'Enter' })
+    })
+    expect(h.apiFetch).toHaveBeenCalledTimes(1)
+    h.requireLogin.mockReturnValue(false)
   })
 })

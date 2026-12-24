@@ -45,7 +45,7 @@ describe('CrisisModal', () => {
     ])
   })
 
-  it('focus goes to the first number and back; Escape is not heard by a window behind', async () => {
+  it('focus goes to the window itself and back; Escape is not heard by a window behind', async () => {
     const behind = vi.fn()
     document.addEventListener('keydown', behind)
     function Page() {
@@ -62,7 +62,8 @@ describe('CrisisModal', () => {
     const opener = screen.getByRole('button', { name: 'open' })
     opener.focus()
     fireEvent.click(opener)
-    await waitFor(() => expect(document.activeElement).toBe(screen.getAllByRole('link')[0]))
+    // Not to the first number: the second of two quick Enters would call it.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')))
 
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -78,11 +79,32 @@ describe('CrisisModal', () => {
         <input aria-label="name" />
       </>
     )
-    const first = screen.getAllByRole('link')[0]
-    await waitFor(() => expect(document.activeElement).toBe(first))
+    const helpWindow = screen.getByRole('dialog')
+    await waitFor(() => expect(document.activeElement).toBe(helpWindow))
     // The birthday window of a member whose sign-in is known late puts the focus into its first box.
     screen.getByRole('textbox', { hidden: true }).focus()
-    expect(document.activeElement).toBe(first)
+    expect(document.activeElement).toBe(helpWindow)
+  })
+
+  it('the second of two quick taps on "send" neither closes the window nor calls', async () => {
+    const close = vi.fn()
+    render(<CrisisModal help={help({ close })} />)
+    const helpWindow = screen.getByRole('dialog')
+    const [call] = screen.getAllByRole('link')
+    const button = screen.getByRole('button')
+    // fireEvent gives false when somebody has stopped what the tap does by itself, here the call.
+    expect(fireEvent.click(call)).toBe(false)
+    fireEvent.click(button)
+    fireEvent.click(helpWindow)
+    expect(close).not.toHaveBeenCalled()
+
+    await new Promise((r) => setTimeout(r, 1100))
+    expect(fireEvent.click(call)).toBe(true)
+    // A tap beside the card does nothing at any time.
+    fireEvent.click(helpWindow)
+    expect(close).not.toHaveBeenCalled()
+    fireEvent.click(button)
+    expect(close).toHaveBeenCalledTimes(1)
   })
 
   it('closed: the help text stays only where a page asks for it', () => {

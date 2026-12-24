@@ -4,14 +4,14 @@
  */
 import React from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const push = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 
 import HomeChatInput from '@/app/(main)/components/HomeChatInput'
 import { crisisMessage } from '@/lib/safety/crisis'
-import { HELP_EN, HELP_KO, ORDINARY, stored } from '../lib/safety/helpFirst.fixtures'
+import { closeHelp, HELP_EN, HELP_KO, ORDINARY, stored } from '../lib/safety/helpFirst.fixtures'
 
 const BIRTH = {
   birthDate: '1995-02-09',
@@ -52,9 +52,8 @@ describe('home question box', () => {
     type(HELP_EN)
     fireEvent.keyDown(box(), { key: 'Enter' })
 
-    const dialog = await screen.findByRole('dialog')
-    fireEvent.click(within(dialog).getAllByRole('button').at(-1)!)
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await screen.findByRole('dialog')
+    await closeHelp()
 
     expect(screen.getByRole('status').textContent).toBe(crisisMessage('en'))
     await waitFor(() => expect(document.activeElement).toBe(box()))
