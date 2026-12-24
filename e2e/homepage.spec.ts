@@ -133,6 +133,7 @@ test.describe('Static Pages', () => {
 
     // Pricing page should have price-related content
     const hasPricingContent =
+      bodyText!.includes('credits') ||
       bodyText!.includes('₩') ||
       bodyText!.includes('가격') ||
       bodyText!.includes('구독') ||

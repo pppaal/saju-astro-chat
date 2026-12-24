@@ -67,6 +67,11 @@
   gap: var(--site-gap-5);
 }
 
+/* With very large letters a long word breaks instead of pushing the page sideways. */
+.top > * {
+  min-width: 0;
+}
+
 /* With its bars showing, a browser on a phone has room for about 660px: there the drawing gets smaller,
    so that the button under the title is on the first screen. svh stays the same when the bars go away. */
 .top > img {
@@ -698,6 +703,13 @@
   margin: 0 -10px;
   padding: 0;
   list-style: none;
+}
+
+/* On a phone the six links of the footer stand three by three, not five and a lonely one. */
+@media (max-width: 480px) {
+  .footer .smallLinks > li {
+    flex: 0 0 33.3%;
+  }
 }
 
 .smallLinks a {

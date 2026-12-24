@@ -3,6 +3,7 @@
  * 고른 카드 그대로 + 영어 가입 안내. 사전(dict)이 아직 안 왔을 때 translate 가 돌려주는
  * 폴백 문구까지 영어여야 한다(예전 폴백이 한국어라 EN 화면에 그대로 샜다).
  */
+import '@/components/site/NoticeScreen' // fetched on demand in the app
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
@@ -126,6 +127,25 @@ describe('PageContent — guest finished picking (FX-01)', () => {
     render(<PageContent {...baseProps({ gameState: 'revealing' })} />)
     expect(document.body.textContent).toContain('Spreading the cards...')
     expect(document.body.textContent ?? '').not.toMatch(HANGUL)
+  })
+})
+
+describe('PageContent — an address that names no spread', () => {
+  afterEach(cleanup)
+
+  it('says so in plain words and leads to all spreads', async () => {
+    render(<PageContent {...baseProps({ gameState: 'error', spreadInfo: null })} />)
+    const title = await screen.findByRole('heading', { level: 1 })
+    expect(title.textContent).toBe('We can’t find that spread')
+    expect(screen.getByRole('link', { name: 'See all spreads' })).toHaveAttribute('href', '/tarot')
+    expect(document.body.textContent).toContain('Nothing was charged.')
+    expect(document.body.textContent).not.toMatch(/invalid access|\p{Extended_Pictographic}/iu)
+  })
+
+  it('keeps the way to more credits when the draw failed for lack of them', () => {
+    const drawError = classifyTarotDrawError(402, { error: 'x' }, false)
+    render(<PageContent {...baseProps({ gameState: 'error', drawError })} />)
+    expect(screen.getByRole('link', { name: 'Get credits' })).toHaveAttribute('href', '/pricing')
   })
 })
 

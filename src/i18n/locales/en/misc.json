@@ -9,12 +9,12 @@
     "buyNow": "Buy now",
     "oneReadingDesc": "Each Destiny Counselor or Compatibility Counselor question uses 1 credit. A tarot reading uses 1 credit (1–3 cards) or 2 (5–7 cards); the cost is shown on each spread before you draw.",
     "freeFeature": "Free Features",
-    "freeFeatureDesc": "Reports need no credits: the Saju × astrology report, life flow, fortune calendar, compatibility report and daily tarot card.",
+    "freeFeatureDesc": "No credits needed: your good days this month, who you are from both charts, your life on one curve, how two people match, and one tarot card for today.",
     "validity": "3-Month Validity",
     "validityDesc": "Purchased credits stay valid for 3 months from the purchase date. The 5 free sign-up credits are valid for 90 days.",
     "faq": "Questions and answers",
-    "guarantee": "7-day money-back guarantee",
-    "guaranteeDesc": "Unused credit packs are fully refundable within 7 days from purchase.",
+    "guarantee": "Refunds within 7 days",
+    "guaranteeDesc": "Unused credit packs can be refunded for 7 days after you buy them. The payment company keeps its fee: about 3.5% plus 300 Korean won, which is about 20 cents.",
     "ctaTitle": "Try it free first",
     "ctaSub": "See a free report about yourself. Pay only if you want more.",
     "startFree": "Start free",
@@ -30,7 +30,7 @@
     "bestValue": "Popular",
     "faqs": {
       "q1": "How is 1 credit used?",
-      "a1": "Credits are used only for AI chat answers. Each Destiny Counselor or Compatibility Counselor question uses 1 credit. A tarot reading uses 1 credit (1–3 cards) or 2 credits (5–7 cards), and each tarot follow-up question uses 1. Reports are free: the Saju × astrology report, life flow, fortune calendar, compatibility report and daily tarot card.",
+      "a1": "Each question to the Destiny Counselor or the Compatibility Counselor uses 1 credit. A tarot reading uses 1 credit (1–3 cards) or 2 credits (5–7 cards), and each question about that reading uses 1.",
       "q2": "Do credits expire?",
       "a2": "Yes. Purchased credits are valid for 3 months from the purchase date. The 5 free sign-up credits are valid for 90 days from sign-up, and referral bonus credits for 3 months from when they are added. Credits that expire soonest are used first.",
       "q3": "Do bigger packs give a discount?",
@@ -38,7 +38,7 @@
       "q4": "What if a reading fails?",
       "a4": "If a reading fails due to a system issue on our end, the consumed credit is automatically restored to your balance. No support request needed.",
       "q5": "Can I get a refund?",
-      "a5": "Unused credit packs (0 credits used) are fully refundable within 7 days from purchase. Once any credit is consumed, the pack becomes non-refundable.",
+      "a5": "Yes, if you bought the credit pack in the last 7 days and haven’t used any of its credits. The payment company keeps its fee: about 3.5% plus 300 Korean won, which is about 20 cents. The rest goes back the way you paid. Once you’ve used one credit of a pack, it can’t be refunded.",
       "q6": "What payment methods do you accept?",
       "a6": "Major credit and debit cards (Visa, Mastercard, American Express) are processed securely through Stripe. Apple Pay and Google Pay are available in supported regions.",
       "q7": "Can I get a receipt or tax invoice?",
@@ -59,7 +59,7 @@
       "footer": "Addendum"
     },
     "refund": {
-      "title": "Refunds and Billing Policy",
+      "title": "Refund and Payment Policy",
       "effective": "Effective date",
       "footer": "Addendum"
     }

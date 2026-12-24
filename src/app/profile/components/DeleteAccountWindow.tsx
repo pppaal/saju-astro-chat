@@ -12,7 +12,7 @@ import { logger } from '@/lib/logger'
 const WORDS = {
   en: {
     title: 'Delete your account?',
-    text: 'Your profile, the people you saved, your readings, and your credits are deleted for good. We can’t bring them back. Only the payment records the law asks for are kept.',
+    text: 'Your profile, the people you saved, your readings, and your credits are deleted for good. We can’t bring them back. Payment records are kept for 5 years, because the law requires it. Links you’ve shared can work for up to 90 days.',
     credits: (n: number) => ` You still have ${n} ${n === 1 ? 'credit' : 'credits'}.`,
     type: (words: string) => `To confirm, type ${words}`,
     yes: 'Delete forever',
@@ -25,7 +25,7 @@ const WORDS = {
   },
   ko: {
     title: '정말 계정을 삭제할까요?',
-    text: '프로필, 저장한 지인, 리딩, 크레딧이 모두 영구히 삭제되고 되돌릴 수 없어요. 법에서 정한 결제 기록만 남아요.',
+    text: '프로필, 저장한 지인, 리딩, 크레딧이 모두 영구히 삭제되고 되돌릴 수 없어요. 결제 기록은 법에 따라 5년 동안 남고, 공유한 링크는 최대 90일까지 열려요.',
     credits: (n: number) => ` 아직 ${n}크레딧이 남아 있어요.`,
     type: (words: string) => `확인을 위해 ${words} 을(를) 입력해 주세요`,
     yes: '영구 삭제',

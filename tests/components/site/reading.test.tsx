@@ -19,6 +19,7 @@ vi.mock('next/link', async (original) => {
 
 import { animalArt } from '@/components/site/animalArt'
 import { Article, Facts, Verdict } from '@/components/site/Article'
+import { ButtonLink } from '@/components/site/Button'
 import { SelectField, TextField } from '@/components/site/Field'
 import { NameList } from '@/components/site/NameList'
 import { NextStep } from '@/components/site/NextStep'
@@ -115,6 +116,11 @@ describe('lists', () => {
     expect(screen.getByRole('link').getAttribute('data-prefetch')).toBe('undefined')
     cleanup()
     render(<NameList items={[{ href: '/blog/a', label: 'Gapja' }]} />)
+    expect(screen.getByRole('link').getAttribute('data-prefetch')).toBe('false')
+  })
+
+  it('leave the page alone that brings font rules from Google, until somebody opens it', () => {
+    render(<ButtonLink href="/integrated-report">See who you are</ButtonLink>)
     expect(screen.getByRole('link').getAttribute('data-prefetch')).toBe('false')
   })
 })
