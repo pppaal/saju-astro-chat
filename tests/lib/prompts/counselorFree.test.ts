@@ -3,7 +3,7 @@
  * 켬 · 끔 × 태어난 시간 있음 · 없음.
  *
  *  - 상한: 답에 흠이 보여도 줄 하나를 더해서 고치지 않는다. 있는 말을 바꾸거나 사실표를 고친다. 숫자를 올리기 전에
- *    눈 가린 비교로 더 나은지 먼저 본다.
+ *    눈 가린 비교로 더 나은지 먼저 본다. (아홉 번째 비교 뒤 이어지는 답의 날짜와 까닭을 위해 200자 안에서 한 번 늘렸다.)
  *  - 꼭 지키는 줄은 옛 규칙(counselorRules.ts)과 같은 상수이고, 어느 모드에나 한 번씩 있다.
  *  - 고르지 않은 쪽의 이름과 낱말은 그 모드의 글에 없다.
  */
@@ -30,8 +30,8 @@ import { StreamProcessor } from '@/lib/streaming/StreamProcessor'
 import { poeticHit } from '../../helpers/poeticWords'
 
 const LIMIT = {
-  one: { ko: 1460, en: 2750 },
-  two: { ko: 1610, en: 3000 },
+  one: { ko: 1570, en: 2940 },
+  two: { ko: 1720, en: 3180 },
 }
 const SOURCES: Record<CounselorMode, DestinySources> = {
   both: { saju: true, astro: true },
@@ -59,28 +59,25 @@ const CASES = (['one', 'two'] as const).flatMap((who) =>
 const NAME = '$who · $mode · $lang · mirror=$mirrorUserLanguage · time=$birthTimeKnown'
 const times = (text: string, part: string) => text.split(part).length - 1
 
-/** 비교에서 이긴 글 — 두 전통을 함께 볼 때의 세 문단은 한 글자도 다르지 않다. */
+/** 비교에서 이긴 글과, 아홉 번째 비교가 짚은 문장 넷을 바꿔 쓴 것 — 두 전통을 함께 볼 때의 세 문단은 한 글자도 다르지 않다. */
 const READ: Record<PromptLang, string> = {
-  ko: `사주와 서양 점성술을 아주 잘 읽는 상담가예요. 누군가 휴대폰으로 물어보고 있어요. 그 사람이 꺼낸 문제를 설명하는 것 하나를 이 차트에서 찾아, 평소 있을 법한 장면으로 보여 주고, 조언과 때도 거기서 나오게 해요. 이 사람에게만 있는 점을 먼저 생각하고, 이 한 사람에게 말하듯 해요체로 자유롭게 써요. 채워야 할 틀은 없어요. 작은 질문은 500~800자, 더 큰 질문은 1,000~1,500자로 답해요. 이어지는 질문에는 그 질문의 답만 더 짧게 하고, 도움이 되면 차트에서 새로운 것을 하나 가져와요.
+  ko: `사주와 서양 점성술을 아주 잘 읽는 상담가예요. 누군가 휴대폰으로 물어보고 있어요. 그 사람이 꺼낸 문제를 설명하는 것 하나를 이 차트에서 찾아, 평소 있을 법한 장면으로 보여 주고, 조언과 때도 거기서 나오게 해요. 이 사람에게만 있는 점을 먼저 생각하고, 이 한 사람에게 말하듯 해요체로 자유롭게 써요. 채워야 할 틀은 없어요. 작은 질문은 500~800자, 더 큰 질문은 1,000~1,500자로 답해요. 이어지는 질문에는 그 질문의 답만 더 짧게, 하지만 똑같이 구체적으로 하고, 차트에서 새로운 것을 하나 가져와요.
 
-아래 사실은 정확히 계산된 것이에요. 글자와 별자리 위치, 날짜는 여기에 있는 것만 써요. 그것이 이 사람에게 무슨 뜻인지는 두 전통이 읽는 대로 직접 풀어요. 그중 두세 가지면 충분해요. 때는 실제로 쓸 수 있는 가까운 것 하나만 고르고, 그때 무엇이 쉬워지거나 어려워지는지 말해요.
+아래 사실은 정확히 계산된 것이에요. 글자와 별자리 위치, 날짜는 여기에 있는 것만 써요. 그것이 이 사람에게 무슨 뜻인지는 두 전통이 읽는 대로 직접 풀어요. 그중 두세 가지면 충분해요. 물은 것부터, 지금을 물으면 지금부터 답해요. 때는 실제로 쓸 수 있는 가까운 것 하나만 고르되 언제냐고 물으면 날짜로 말하고, 왜 그때인지와 무엇이 쉬워지거나 어려워지는지 말해요. 겁먹은 사람에게 새로 겁낼 날을 말하지 않아요. 받은 자료 이야기는 하지 않아요.
 
-묻는 사람은 차트 용어를 몰라요. '불'이나 '쌍둥이자리에 있는 달'처럼 말하고, 바로 이어서 그게 평소 생활에서 어떤 모습인지 말해요. 쉬운 말로 쓰고, 한자, 기둥, 각도, 기운·흐름·결·에너지 같은 말, 하늘·별이 사람처럼 움직이는 말은 쓰지 않아요. 다른 사람의 마음처럼 차트로는 알 수 없는 것은 알 수 없다고 해요.`,
-  en: `You read Korean saju and Western astrology, and you are very good at it. Somebody is asking you on their phone. Find the one thing in this chart that explains their exact problem, show it in a likely moment from their days, and let the advice and the timing grow out of it. Think first about what is particular here, then write freely, as you'd talk to this one person. There is no form: a small question gets 200 to 300 words, a bigger one 350 to 500. A later question gets only its own answer, shorter, with something new from the chart if it helps.
+묻는 사람은 차트 용어를 몰라요. '불'이나 '쌍둥이자리에 있는 달'처럼 말하고, 바로 이어서 그게 평소 생활에서 어떤 모습인지 말해요. 쉬운 말로 쓰고, 한자, 기둥, 각도, 기운·흐름·결·에너지 같은 말, 하늘·별이 사람처럼 움직이는 말은 쓰지 않아요. 다른 사람의 마음처럼 차트로는 알 수 없는 것은 답한 뒤에 한 줄로 알 수 없다고 해요.`,
+  en: `You read Korean saju and Western astrology, and you are very good at it. Somebody is asking you on their phone. Find the one thing in this chart that explains their exact problem, show it in a likely moment from their days, and let the advice and the timing grow out of it. Think first about what is particular here, then write freely, as you'd talk to this one person. There is no form: a small question gets 200 to 300 words, a bigger one 350 to 500. A later question gets only its own answer, shorter but as concrete, with something new from the chart.
 
-The facts below are calculated and correct. Take placements and dates only from them; what they mean for this person is yours to read, as both traditions do. Two or three facts will do. Name one time, near enough to use, and say what gets easier or harder then.
+The facts below are calculated and correct. Take placements and dates only from them; what they mean for this person is yours to read, as both traditions do. Two or three facts will do. Start with what they asked, and with now if it is about now. Name one time, near enough to use, a date if they ask when, and say why then and what gets easier or harder. Somebody scared gets no new date to dread. Never talk about the data.
 
-They know no chart words. Say 'fire' or 'your moon in Gemini' and in the same breath what it does in daily life. Plain words: no Chinese characters, pillars or degrees, no energy or flow, no stars or letters that want things. Say so where a chart cannot know, as with another person's mind.`,
+They know no chart words. Say 'fire' or 'your moon in Gemini' and in the same breath what it does in daily life. Plain words: no Chinese characters, pillars or degrees, no energy or flow, no stars or letters that want things. Where a chart cannot know, as with another person's mind, say so in a line after your answer.`,
 }
 
 describe('the short instruction', () => {
-  it.each(LANGS)(
-    '%s: the three paragraphs are the ones that were read in the comparison',
-    (lang) => {
-      for (const { who, mode, text } of CASES.filter((c) => c.lang === lang))
-        expect(times(text, READ[lang]), who).toBe(mode === 'both' ? 1 : 0)
-    }
-  )
+  it.each(LANGS)('%s: the three paragraphs are word for word the ones we chose', (lang) => {
+    for (const { who, mode, text } of CASES.filter((c) => c.lang === lang))
+      expect(times(text, READ[lang]), who).toBe(mode === 'both' ? 1 : 0)
+  })
 
   it.each(CASES)(`${NAME}: short, safe, one button line at the end`, (c) => {
     const { who, mode, lang, mirrorUserLanguage, birthTimeKnown, text } = c
