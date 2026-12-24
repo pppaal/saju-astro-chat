@@ -35,8 +35,8 @@ export const GOOD_FOR: Readonly<Record<DayArea, Readonly<Record<WeekPart, readon
       {
         about: 'phones',
         any: [
-          'Phones in a drawer tonight. Ask the question you keep saving.',
-          '오늘 저녁 휴대폰은 서랍에. 아껴 둔 질문을 하세요.',
+          'Phones in a drawer. Ask the question you keep saving.',
+          '저녁에는 휴대폰을 서랍에 넣고, 아껴 둔 질문을 하세요.',
         ],
       },
       {
@@ -274,16 +274,16 @@ export const PICKED_UP = {
     '{B}의 가족과 점심 드세요. 좋은 의자는 {A} 차지예요.',
   ],
   waiterSpeaks: [
-    'Today {W} says it first. {G} counts to ten.',
-    '오늘은 {W}이 먼저 말해요. {G}은 열까지 세고요.',
+    '{W} says it first. {G} counts to ten.',
+    '이날은 {W}이 먼저 말해요. {G}은 열까지 세고요.',
   ],
   oneBooks: [
     'One of you books it. The other one gets to be surprised.',
     '한 사람이 예약하고, 다른 한 사람은 깜짝 놀라기로 해요.',
   ],
   flipCoin: [
-    'One of you says it out loud today. Flip a coin.',
-    '오늘은 한 분이 소리 내서 말하세요. 동전을 던져서 정하고요.',
+    'One of you says it out loud. Flip a coin.',
+    '이날은 한 분이 소리 내서 말하세요. 동전을 던져서 정하고요.',
   ],
 } as const satisfies Record<string, Row>
 

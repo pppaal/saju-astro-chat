@@ -1,6 +1,7 @@
 /** The tables of the argument, without a sky: is there always something to say, and never twice? */
 import { describe, expect, it } from 'vitest'
 import { TEMPER } from '@/lib/compatibility/coupleReport/text/argue'
+import * as DATES from '@/lib/compatibility/coupleReport/text/dates'
 
 const flat = (rows: readonly (readonly string[])[]) => rows.map((row) => row.join(' / '))
 
@@ -33,5 +34,19 @@ describe('how somebody argues', () => {
       const all = rows.map((row) => row[language])
       expect(all.filter((line, i) => all.indexOf(line) !== i)).toEqual([])
     }
+  })
+})
+
+describe('what to do on a date', () => {
+  it('never says today: it is read days or weeks before', () => {
+    const plans = JSON.stringify([
+      DATES.GOOD_FOR,
+      DATES.PICKED_UP,
+      DATES.SPECIAL_DAYS,
+      DATES.EASY_FIRST,
+      DATES.EASY_SECOND,
+    ])
+    expect(plans.length).toBeGreaterThan(5000)
+    expect(plans.match(/\b(today|tonight|tomorrow)\b|오늘|내일/gi) ?? []).toEqual([])
   })
 })

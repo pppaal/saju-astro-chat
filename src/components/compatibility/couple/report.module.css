@@ -1,6 +1,12 @@
 /* Layout of the couple report and its windows. Values come from site/tokens.css. The two colours of
    a person (--couple-field, --couple-pen) come from the drawing of that person's birth day. */
 
+/* Korean breaks between words, never inside one. */
+.top:lang(ko),
+.report:lang(ko) {
+  word-break: keep-all;
+}
+
 /* ---------- First screen ---------- */
 
 .top {
