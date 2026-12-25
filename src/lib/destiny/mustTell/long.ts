@@ -47,6 +47,7 @@ export interface LongAsk {
 /** 이어서 볼 종류들 — 이직을 이어 물으면 버는 돈, 연애를 이어 물으면 어떤 사람인지. */
 export const NEXT_KINDS: Readonly<Record<SoloKind, readonly SoloKind[]>> = {
   whole: ['who', 'work', 'money', 'love'],
+  general: ['who', 'work', 'money', 'love'],
   who: ['work', 'love', 'money'],
   wedding: ['love', 'who', 'family'],
   love: ['who', 'work', 'family'],

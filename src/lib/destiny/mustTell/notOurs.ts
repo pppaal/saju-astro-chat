@@ -6,6 +6,9 @@
  *   violence  맞거나 갇히거나 쫓기는 사람, 앙갚음 — 뒤의 질문에도 남는다(kind.ts)
  *   body      죽음, 병, 사고, 수술, 약, 임신 — 때만 이어 묻는 말까지
  *   other     점심, 인사, 낱말 뜻
+ *
+ * 긴 메모는 읽지 못한 질문에도 두루의 목록을 준다(kind.ts). 그래서 막을 것이 분명해야 한다: 아이를 가질지 묻는 말은
+ * asksOfChildren, 날씨 이야기로 시작한 질문은 asksBeside, 아무것도 묻지 않은 말은 asksNothing.
  */
 export type NotOurs = 'violence' | 'body' | 'other'
 
@@ -91,12 +94,20 @@ const BABY = any(
   /\b(?:(?:will|should|can|could|shall|do|when)\s+(?:i|we)\s+(?:ever\s+|be\s+)?(?:have|having)|(?:want|trying|try|ready|hoping|going|time|us|afford)\s+(?:to\s+have|for))\s+(?:(?:an?|another|our|any|more)\s+(?:first\s+)?(?:bab(?:y|ies)|child(?:ren)?|kids?)|babies|kids|children)\b/
 )
 
-const OTHER = any(
-  /점심|메뉴|맛집|날씨|뭐\s*먹|\b(?:lunch|dinner|recipe|weather|movie)\b/,
+/** 임신한 몸과 치료의 말 — 아이를 가질지 묻는 말과 다르다. */
+const CARRYING =
+  /시험관|난임|불임|유산(?!소|균|[을은이]?\s*(?:상속|받|물려))|출산(?!\s*계획)|임신\s*(?:중|초기|테스트|했|한)|\b(?:ivf|iui|miscarr\w*|abortion|(?:in)?fertil\w*|ovulat\w*|due\s+date|give\s+birth|birth\s+control|conceiv\w*|pregnancy|(?:i['’]?m|am|she['’]?s|is|are|being|while|already)\s+(?:\w+\s+)?pregnant)\b/i
+
+/** 밥과 날씨 이야기. */
+const SMALL_TALK = any(/점심|메뉴|맛집|날씨|뭐\s*먹|\b(?:lunch|dinner|recipe|weather|movie)\b/)
+/** 사주나 점성이 무엇인지, 맞는지. */
+const ABOUT_CHARTS = any(
   /(?:사주|팔자|운세|차트|점성술?|궁합|대운|십신|용신)(?:가|이|는|은|란|이란|이라는\s*게)?\s*(?:정확히\s*|대체\s*)?(?:뭐(?:야|예요|에요|죠|지|임|니|냐|고)|뭔가요|뭔지|무엇|무슨\s*뜻)/,
   /(?:사주|팔자|운세|점성술?|궁합)[가-힣]{0,2}\s*(?:정말\s*|진짜\s*)?(?:맞아\?|맞나요|맞는\s*거|믿|정확|과학)/,
   /\bwhat(?:['’]s|\s+is|\s+are|\s+does)\s+(?:an?\s+|the\s+|korean\s+)*(?:saju|astrology|birth\s+charts?|natal\s+charts?|horoscopes?|compatibility)\b(?!\s+(?:for|say|between)\b)/,
-  /\b(?:how\s+(?:does|do|accurate)|is|are)\s+(?:is\s+)?(?:saju|astrology|horoscopes?|(?:birth|natal)\s+charts?)\s+(?:work|real|true|accurate|legit|works?)\b/,
+  /\b(?:how\s+(?:does|do|accurate)|is|are)\s+(?:is\s+)?(?:saju|astrology|horoscopes?|(?:birth|natal)\s+charts?)\s+(?:work|real|true|accurate|legit|works?)\b/
+)
+const CHORES = any(
   /(?:사진|파일|이력서|문서|번역|숙제|과제|코드)[을를]?\s*(?:좀\s*)?봐/,
   /^\s*(?:안녕(?:하세요)?|고마워요?|감사(?:해요|합니다)|응|네|아니|ㅋ+|ㅎ+|hi|hello|hey|thanks?(?:\s+you)?|ok(?:ay)?|yes|no)\s*[.!~]*\s*$/
 )
@@ -106,5 +117,37 @@ export const isViolent = (text: string): boolean => VIOLENCE.test(text)
 export const notOurs = (text: string): NotOurs | null => {
   if (VIOLENCE.test(text)) return 'violence'
   if ([DEATH, ILLNESS, BABY].some((words) => words.test(text))) return 'body'
-  return OTHER.test(text) ? 'other' : null
+  return [SMALL_TALK, ABOUT_CHARTS, CHORES].some((words) => words.test(text)) ? 'other' : null
 }
+
+// ─── 긴 메모 — 막을 것만 막는다 ─────────────────────────────────────────────────────────
+
+/** 아이를 가질지, 언제가 좋은지 묻는 말 — 때 없이 집과 가족의 이야기로 답한다. 몸과 치료의 말이 있으면 아니다. */
+export const asksOfChildren = (text: string): boolean =>
+  BABY.test(text) && ![VIOLENCE, DEATH, ILLNESS, CARRYING].some((words) => words.test(text))
+
+/** '제 사주가 뭐예요?', '저희 궁합 맞나요?' — 낱말 뜻이 아니라 제 이야기를 묻는다. */
+const OWN = /(?<![가-힣])(?:제|내|나의|저의|저희|우리|둘의)\s|\b(?:my|our)\b/i
+/** 밥이나 날씨, 낱말 이야기를 하다가 제 일을 물었나 — reads 는 돈, 일, 결혼 같은 주제가 있는지. */
+export const asksBeside = (text: string, reads: (text: string) => boolean): boolean =>
+  !CHORES.test(text) &&
+  (!ABOUT_CHARTS.test(text) || OWN.test(text)) &&
+  (!SMALL_TALK.test(text) || reads(text))
+
+const TALK_ONLY = any(
+  // 낱말마다 한 가지로만 읽혀야 한다 — 겹치면 긴 글에서 끝없이 되짚는다.
+  /^(?:(?:아|오|와|네|넵|예|응|음|그래요?|그렇(?:군요|구나|네요)|알겠(?:어요?|습니다)|좋(?:아요?|네요|습니다)|맞아요?|고마워요?|고맙습니다|감사(?:해요|합니다|드려요)|안녕(?:하세요|히\s*계세요)?|반가워요?|잘\s*(?:봤|읽었)(?:어요|습니다)|대박|정말요?|진짜요?|[ㅋㅎㅠㅜ])[\s.!~,?…]*)+$/,
+  /^(?:(?:hi|hello|hey|thanks?|thank\s+you|so\s+much|a\s+lot|for\s+(?:the|your)\s+(?:help|reading|answer)|ok(?:ay)?|yes|no|yeah|yep|nope|cool|great|nice|wow|good(?:\s+(?:morning|night|evening))?|got\s+it|i\s+see|sure|perfect|awesome|bye|lol|haha+|really|that\s+(?:helps?|makes\s+sense)|love\s+(?:it|this|that))(?![a-z])[\s.!~,?…]*)+$/
+)
+/** 인사와 맞장구는 짧다. */
+const TALK_LETTERS = 80
+/** 앞 답의 말을 다시 묻는 것 — 새 이야기를 다 넣으라고 하면 그 답이 묻힌다. */
+const SAY_AGAIN = any(
+  /(?:무슨|뭔)\s*(?:뜻|말|소리)(?=\s*(?:이에요|예요|이야|야|인지|인가|이죠|이지|인데|[?？]|$))|왜\s*(?:그렇게|그런\s*말을?)\s*(?:생각|말|봐|보|나[오와])|(?:다시|한\s*번\s*더)\s*(?:한\s*번\s*)?(?:말|설명|얘기)|이해가?\s*(?:안|못|잘\s*안)|쉽게\s*(?:말|설명|풀)/,
+  /\bwhat\s+(?:do(?:es)?|did)\s+(?:you|that|this|it)\s+mean\b|\bwhy\s+(?:do|did)\s+you\s+(?:say|think)\b|\b(?:say|explain|repeat)\s+(?:that|it|this)\b|\bi\s+(?:don['’]?t|didn['’]?t)\s+(?:understand|get\s+(?:it|that))\b|\bsimpler\b/
+)
+/** 물은 것이 없는 말 — 인사, 고맙다는 말, 앞 답을 다시 설명해 달라는 말, 글자가 거의 없는 말. */
+export const asksNothing = (text: string): boolean =>
+  (text.match(/\p{L}/gu) ?? []).length < 2 ||
+  (text.trim().length <= TALK_LETTERS && TALK_ONLY.test(text.trim())) ||
+  SAY_AGAIN.test(text)

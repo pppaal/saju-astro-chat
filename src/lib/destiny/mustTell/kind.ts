@@ -1,11 +1,13 @@
 /**
  * 무엇을 묻는 질문인가 — 상담 메모(mustTell)의 종류를 낱말로 고른다. 위에서부터 처음 맞는 것이 이긴다. 아무것도 안
- * 맞으면 null 이고 메모가 없다: 틀린 메모는 없느니만 못하다. 순수: 시계도 모델도 없다.
+ * 맞으면 짧은 메모는 null 이고 메모가 없다. 긴 메모(long)는 읽지 못한 질문에도 두루의 목록을 준다(looseAsk): 이어 묻는
+ * 말이면 앞 질문의 이야기를, 두 사람이면 두 사람의 이야기를 잇는다. 순수: 시계도 모델도 없다.
  *
  * 때만 묻는 이어 묻기('그럼 언제가 좋아?', 'And 2028?')는 앞 질문의 종류를 잇는다. 앞 질문들은 지금 온 대화에서 다시
  * 읽는다 — 저장하는 것은 없다. 메모가 없어야 하는 질문은 notOurs.ts, 남의 일은 whose.ts 가 가린다.
  */
 import { askedSpan } from '@/lib/destiny/askedSpan'
+import { addDaysYmd } from '@/lib/destiny/fullDate'
 import {
   ASKS_PAST,
   ASKS_WHEN,
@@ -14,11 +16,18 @@ import {
   yearsAskedFor,
   type AgePeople,
 } from '@/lib/destiny/lifeYearQuery'
-import { isViolent, notOurs } from '@/lib/destiny/mustTell/notOurs'
+import {
+  asksBeside,
+  asksNothing,
+  asksOfChildren,
+  isViolent,
+  notOurs,
+} from '@/lib/destiny/mustTell/notOurs'
 import { HE_OR_SHE, tellsOfChild, whose, type Whose } from '@/lib/destiny/mustTell/whose'
 
 export type TellKind =
   | 'whole'
+  | 'general'
   | 'who'
   | 'couple'
   | 'quarrel'
@@ -52,9 +61,18 @@ export interface TellAsk {
   place?: true
   /** 긴 메모: 세 해보다 먼 때도 답인가 — 인생 전체, '언제부터 좀 편해질까요?'. */
   later?: true
+  /** 긴 메모, 두 사람: 둘 사이 말고 무엇을 묻나 — 그 이야기가 먼저이고, 때도 그 일의 때다. */
+  about?: CoupleTopic
+  /** 긴 메모, 두 사람: 둘의 인생 전체나 앞날을 묻나. */
+  whole?: true
 }
 /** 한 사람 질문의 주제. */
-export type SoloTopic = Exclude<TellKind, 'whole' | 'who' | 'couple' | 'quarrel' | 'year'>
+export type SoloTopic = Exclude<
+  TellKind,
+  'whole' | 'general' | 'who' | 'couple' | 'quarrel' | 'year'
+>
+/** 두 사람이 함께 묻는 생활의 주제. */
+export type CoupleTopic = 'moving' | 'work' | 'money' | 'study' | 'family'
 
 const re = (...parts: string[]) => new RegExp(parts.join('|'), 'i')
 /** 한 글자 낱말 — 앞이 한글이면 다른 낱말의 끝이다('사돈', '꿀잠'은 따로 받는다). */
@@ -127,10 +145,20 @@ const WHOLE_LONG = re(
 const WORK_LONG = re(
   WORK.source,
   '(?:어떤|무슨)\\s*일[이을]?\\s*(?:(?:저|나|제|내)(?:한테|에게|게|랑)?\\s*)?(?:(?:제일|가장|잘)\\s*)?(?:맞|어울|하면|해야)',
-  `${START}(?:내|제)\\s+일[은이도]?(?=\\s)|${START}(?:가게|카페|식당|매장|점포)[를을]?\\s*(?:하나\\s*)?(?:열|차[려리릴]|내[고도려면서]|낼|냈|시작|오픈)|${START}장사(?=[를을도]?\\s|$)`,
+  `${START}일은(?:요|\\s*(?:어때|어떨|어떤|어떻))|${START}(?:내|제)\\s+일[은이도]?(?=\\s)|${START}(?:가게|카페|식당|매장|점포)[를을]?\\s*(?:(?:하나|같이|함께|둘이|새로|언제쯤?)\\s*)*(?:열|차[려리릴]|내[고도려면서]|낼|냈|시작|오픈)|${START}장사(?=[를을도]?\\s|$)`,
   '\\bopen(?:ing)?\\s+(?:up\\s+)?(?:a|an|my|our)\\s+(?:own\\s+|new\\s+|small\\s+|little\\s+)?(?:[a-z]+\\s+)?(?:shop|store|cafe|café|restaurant|bakery|salon|studio|bar|gym|clinic)(?![a-z])'
 )
-const MONEY_LONG = re(MONEY.source, '\\b(?:loans?|mortgages?|borrow(?:ing)?)\\b')
+const MONEY_LONG = re(
+  MONEY.source,
+  '생활비|용돈|통장|적금|가계부|씀씀이|경제권',
+  '\\b(?:loans?|mortgages?|borrow(?:ing)?|bills|expenses|budget(?:ing)?|(?:joint|bank)\\s+accounts?|(?:split|share|pay)\\s+(?:the\\s+|our\\s+)?rent|spend(?:s|ing)?\\s+(?:so\\s+much|too\\s+much|money))\\b'
+)
+/** 긴 메모는 집을 구하고 사고파는 말도 더 알아듣는다 — '집은 언제 구하는 게 좋아요?', 'find a new place'. */
+const MOVING_LONG = re(
+  MOVING.source,
+  `${START}(?:집|방|아파트|빌라|오피스텔|주택)[은을도이]?\\s*(?:(?:언제쯤?|같이|함께|둘이|새로|먼저|빨리)\\s*)*(?:구[하해할]|사(?:는|도|야|면|고|려|서)|살\\s*(?:때|수|까|지)|보러|알아\\s*보|계약|팔|장만|마련)|청약|분양|새\\s?집`,
+  '\\b(?:(?:look(?:ing)?\\s+for|find(?:ing)?|get(?:ting)?|rent(?:ing)?|buy(?:ing)?|sell(?:ing)?)\\s+(?:an?|our|my|the|another)\\s+(?:[a-z]+\\s+){0,2}(?:house|home|condo|apartment|flat|place)|new\\s+place|house[\\s-]?hunt\\w*)\\b'
+)
 
 /** 한 사람의 종류 — 위에서부터. */
 const SOLO: ReadonlyArray<readonly [SoloTopic, RegExp]> = [
@@ -143,15 +171,29 @@ const SOLO: ReadonlyArray<readonly [SoloTopic, RegExp]> = [
   ['moving', MOVING],
   ['family', FAMILY],
 ]
+const LONG_WORDS: Partial<Record<SoloTopic, RegExp>> = {
+  // '운전면허 딸 수 있을까요?' 의 딸은 가족이 아니다.
+  study: re(STUDY.source, '면허'),
+  work: WORK_LONG,
+  money: MONEY_LONG,
+  moving: MOVING_LONG,
+}
 const SOLO_LONG = SOLO.map(([kind, words]): readonly [SoloTopic, RegExp] => [
   kind,
-  kind === 'work' ? WORK_LONG : kind === 'money' ? MONEY_LONG : words,
+  LONG_WORDS[kind] ?? words,
 ])
 
 /** 두 사람 사이를 묻는 말. */
 const PAIR = re(
   `궁합|결혼|${START}우리(?!나라|\\s*(?:회사|엄마|아빠|부모|집안|동네|팀|아이|아들|딸|애[는가들]|강아지|고양이))|둘이|둘은|둘\\s*다|두\\s?사람|${START}서로|${START}사이(?!즈|트|다|버|클|에\\s*끼|공)|잘\\s?맞|안\\s?맞|잘\\s?살|${LOVED}|싸우|싸워|싸움|싸웠|다투|다퉈|다툼|헤어|이별|재회|권태|남친|여친|남자\\s?친구|여자\\s?친구|애인|남편|아내|상대|걔|천생연분|${START}인연|화해|서운|그\\s?사람|${START}동거|연락(?!처)|${START}같이\\s|누가\\s*더\\s*(?:좋|사랑)|오래\\s?(?:갈|가[나는요지?]|만날|함께)`,
   '\\b(?:(?:it|this|things)\\s+(?:ever\\s+|really\\s+)?(?:last(?=\\s*(?:$|[?.!,]|long|forever|between))|work(?:ing)?\\s+out)|we|us|our|ours|together|each\\s+other|both\\s+of\\s+us|between\\s+us|compatib\\w*|(?:he|she|they)\\s+(?:still\\s+|really\\s+)?loves?|love\\s+(?:me|him|her|them)|in\\s+love|relationship|marry|married|marriage|wedding|break(?:ing)?\\s+up|broke\\s+up|with\\s+(?:him|her)|who\\s+(?:loves?|likes?)|(?:does|is|will|why\\s+(?:is|does)|should\\s+i\\s+\\w+)\\s+(?:he|she|him|her|they|them)|my\\s+(?:boyfriend|girlfriend|partner|husband|wife|ex))\\b'
+)
+
+/** 긴 메모는 두 사람을 부르는 말도, 둘의 앞날을 통째로 묻는 말도 더 알아듣는다. */
+const PAIR_LONG = re(PAIR.source, `${START}저희|${START}둘(?:의|이서|만|한테)|와이프|배우자`)
+const LIFE_TOGETHER = re(
+  `(?:인생|삶)[을은이의]?\\s*(?:전체|전부|전반)|평생|일생|앞날|미래|앞으로(?=\\s*(?:어떻|어때|어떨|계속|쭉|잘))|오래오래`,
+  '\\b(?:our\\s+(?:whole\\s+|entire\\s+)?(?:lives|life|future)(?!\\s*(?:style|insurance))|(?:whole|entire|rest\\s+of\\s+(?:our|my))\\s+(?:lives|life)|the\\s+long\\s+(?:run|term)|long[\\s-]term|grow(?:ing)?\\s+old|for\\s+life|lifetime)\\b'
 )
 
 /** 두 사람이 왜 싸우나. 잘 맞는지도 함께 물으면 두 사람 이야기 전부다. */
@@ -187,6 +229,7 @@ const onlyTime = (text: string) => !text.replace(TIME_ONLY, '').replace(/[^\p{L}
 /** 며칠이나 한 달 — 앞으로 세 해의 때는 답이 아니다. */
 const NEAR =
   /오늘|내일|모레|(?:이번|다음)\s*(?:주|달)|\b(?:today|tonight|tomorrow|(?:this|next)\s+(?:week|weekend|month))\b/i
+const NEAR_LONG = re(NEAR.source, '\\bmy\\s+week\\b')
 /** 요 며칠의 일이거나 지금 할지 묻는 말 — 긴 메모만 읽는다. */
 const JUST_NOW =
   /(?:어제|그저께|엊그제|엊저녁|어젯밤|방금|아까)|(?:지난|저번)\s*(?:주|달)|며칠\s*(?:전|째)|\b(?:yesterday|last\s+(?:night|week|weekend|month)|(?:a\s+few|two|three|couple\s+(?:of\s+)?)\s*days\s+ago|now\s+or\s+(?:later|wait|never)|(?:right|just)\s+now)\b/i
@@ -240,7 +283,7 @@ const AHEAD =
 const MOST_YEARS = 3
 
 /** still = 다음 두세 달도 대지 않는다 — 헤어짐과 투자. */
-type Seen = Pick<TellAsk, 'kind' | 'noTimes'> & { still?: boolean }
+type Seen = Pick<TellAsk, 'kind' | 'noTimes' | 'about' | 'whole'> & { still?: boolean }
 const seen = (kind: TellKind, noTimes: boolean, still = false): Seen => ({
   kind,
   ...(noTimes ? { noTimes } : {}),
@@ -265,13 +308,16 @@ const theirs = (clause: string, rest: string, who: Whose): boolean => {
 
 function soloKind(text: string, years: readonly number[], long = false): Seen | null {
   const whole = long ? WHOLE_LONG : WHOLE
-  if (OTHER_PERSON.test(text)) return null
+  // 남의 성격은 표에 없다 — 긴 메모는 그 사람과 지내는 나의 이야기를 댄다.
+  if (OTHER_PERSON.test(text)) return long ? { kind: 'who' } : null
   const owner = whose(text, theirs)
   // 가족이 치르는 일('딸 결혼', '아들 대학')은 묻는 사람의 결혼이나 시험이 아니라 가족 이야기다.
   if (owner)
-    return (owner === 'family' || owner === 'spouse') && !theirChart(text)
+    return (owner === 'family' || owner === 'spouse') && (long || !theirChart(text))
       ? { kind: 'family' }
-      : null
+      : long
+        ? { kind: 'who' }
+        : null
   const married = MARRIED.test(text)
   const all = long ? SOLO_LONG : SOLO
   const topics = married ? all.slice(1) : all
@@ -287,7 +333,8 @@ function soloKind(text: string, years: readonly number[], long = false): Seen | 
   if (married) return seen('love', true, PARTING.test(text))
   if (WHO.test(text) || (long && STRENGTHS.test(text))) return { kind: 'who' }
   if (years.length && years.length <= MOST_YEARS) return { kind: 'year' }
-  return whole.test(text) ? { kind: 'whole' } : null
+  // 여러 해를 통째로 묻는 말은 인생 전체처럼 멀리 본다.
+  return whole.test(text) || (long && years.length) ? { kind: 'whole' } : null
 }
 /**
  * 함께 물은 다른 주제 하나 — 일과 돈, 공부, 몸, 이사 가운데. 사랑이나 결혼을 물을 때는 다른 문장으로 따로 물은 것만
@@ -306,6 +353,38 @@ function alsoAsked(text: string, kind: TellKind): TellAsk['also'] {
       parts.some((x) => (life || /[?？]/.test(x)) && words.test(x))
   )?.[0]
   return topic ?? (life && STRENGTHS.test(text) ? 'who' : undefined)
+}
+/** 두 사람이 함께 하는 생활의 일 — 사랑과 결혼을 묻는 말이면 그 일은 사정일 뿐이다. */
+const TOGETHER: ReadonlyArray<readonly [CoupleTopic, RegExp]> = [
+  ['moving', MOVING_LONG],
+  ['work', WORK_LONG],
+  ['money', MONEY_LONG],
+  ['study', STUDY],
+  ['family', FAMILY],
+]
+const coupleTopic = (text: string): CoupleTopic | undefined =>
+  WEDDING.test(text) || FITS.test(text)
+    ? undefined
+    : TOGETHER.find(([, words]) => words.test(text))?.[0]
+/** 긴 메모의 두 사람 — 가족과 아이, 돈 거는 일, 헤어짐에는 때를 고르지 않는다. */
+function longPairKind(text: string, when: boolean): Seen | null {
+  const owner = whose(text, theirs)
+  const about = coupleTopic(text)
+  if (owner === 'family') return { ...seen('couple', true), about: 'family' }
+  if (owner === 'other') return seen('couple', true)
+  const parting = PARTING.test(text)
+  if (when && !parting && WEDDING.test(text)) return { kind: 'wedding' }
+  const quarrel = QUARREL.test(text)
+  if (quarrel && !parting && !FITS.test(text)) return { kind: 'quarrel' }
+  const bets = BETS.test(text)
+  const whole = LIFE_TOGETHER.test(text) || WHOLE_LONG.test(text)
+  if (![PAIR_LONG, WEDDING].some((words) => words.test(text)))
+    if (!parting && !quarrel && !about && !bets && !whole) return null
+  const topic = parting ? undefined : bets ? 'money' : about
+  return {
+    ...seen('couple', parting || bets || topic === 'family', parting || bets),
+    ...(topic ? { about: topic } : whole && !parting ? { whole: true } : {}),
+  }
 }
 function pairKind(text: string, when: boolean): Seen | null {
   // 두 사람의 표에 없는 사람의 일 — 딸의 결혼, 친구의 궁합.
@@ -351,53 +430,114 @@ const trim = (raw: string) =>
   // 붙여 넣은 긴 글은 앞뒤만 — 물음은 처음이나 끝에 있다.
   raw.length > 1200 ? `${raw.slice(0, 600)}\n${raw.slice(-600)}` : raw
 
+/** 마음과 사는 이야기 — 앞의 일('가게를 열까요?')을 잇는 말이 아니다. */
+const FEELING =
+  /마음|답답|외로|불안|두려|행복|허무|공허|자존감|자신감|지겨|재미없|사는\s*(?:게|것)|(?:내|제)가\s*왜|\b(?:happy|happiness|lost|lonely|anxious|afraid|empty|sad|confiden\w*|my\s+life|my\s+purpose)\b/i
+/** 오늘이나 이번 주를 물으면 그 두 달이 든 해들. */
+const DAYS_NEAR = 60
+const yearsNear = (today: string): number[] => [
+  ...new Set([today, addDaysYmd(today, DAYS_NEAR)].map((ymd) => Number(ymd.slice(0, 4)))),
+]
+/**
+ * 긴 메모: 읽지 못한 질문 — 앞에 물은 일이 있으면 그 이야기를 잇고, 없으면 두루의 목록이다. 막힌 질문 바로 뒤이거나 아무것도
+ * 묻지 않은 말이면 null.
+ */
+function looseAsk(text: string, { before, blocked, hurt }: Thread, pair: boolean): Seen | null {
+  if (blocked || hurt || asksNothing(text)) return null
+  if (before && !FEELING.test(text)) {
+    const { kind, noTimes, about, whole, still } = before
+    return { kind, noTimes, about, whole, still }
+  }
+  return { kind: pair ? 'couple' : 'general' }
+}
+/** 긴 메모: 목록을 주지 않을 질문인가 — 몸과 폭력의 일, 밥과 날씨, 낱말 뜻. */
+function isShut(text: string): boolean {
+  const not = notOurs(text)
+  if (not === 'other')
+    return !asksBeside(text, (x) =>
+      [...SOLO_LONG.map(([, words]) => words), QUARREL, PARTING].some((words) => words.test(x))
+    )
+  return !!not && !asksOfChildren(text)
+}
+
 /** 질문 하나의 종류. */
-function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions): Asked | null {
-  if (!text.trim() || notOurs(text) || (hurt && opts.pair)) return null
-  const { pair, birthYear, ages, today } = opts
+function askOf(text: string, thread: Thread, opts: AskOptions): Asked | null {
+  const { before, blocked, hurt } = thread
+  const { pair, birthYear, ages, today, long } = opts
+  const nearWords = long ? NEAR_LONG : NEAR
+  if (!text.trim() || (long ? isShut(text) : notOurs(text)) || (hurt && pair)) return null
   const years = yearsAskedFor(text, { birthYear, ages, currentYear: Number(today.slice(0, 4)) })
   const when = asksWhen(text)
   /** 짚은 달이나 철('여름', '3월부터 6월') — 긴 메모는 그때를 맨 앞에 적는다. */
   const months =
-    opts.long &&
-    !NEAR.test(text) &&
+    long &&
+    !nearWords.test(text) &&
     (mentionedMonths(text, { birthYear, ages, today }).length > 0 ||
       askedSpan(text, today).length > 0)
   if ((when || years.length || months) && onlyTime(text)) {
     if (blocked) return null
     // 앞 질문이 없으면 그해를 묻는 첫 질문이다('내년 어때?').
     if (before) {
-      const kind =
-        pair && when && before.kind === 'couple' && !before.noTimes ? 'wedding' : before.kind
+      const toWed = pair && when && before.kind === 'couple' && !before.noTimes && !before.about
+      // '나는 어떤 사람이야?' 다음의 '언제가 좋아?' 는 두루의 때다.
+      const kind = toWed
+        ? 'wedding'
+        : long && when && before.kind === 'who'
+          ? 'general'
+          : before.kind
       const { now: _was, small: _small, ...rest } = before
       return { ...rest, kind, when, near: false, years: years.length ? years : before.years }
     }
   }
   const asking = askingPart(text)
-  const read = (part: string): Seen | null =>
-    pair ? pairKind(part, when) : soloKind(part, years, opts.long)
+  const read = (part: string): Seen | null => {
+    if (!pair) return soloKind(part, years, long)
+    return long ? longPairKind(part, when) : pairKind(part, when)
+  }
   // 사정 이야기보다 묻는 문장이 먼저다 — '남친이랑 헤어졌어요. 이직해도 될까요?'는 일을 묻는다.
-  let found = read(asking) ?? read(text)
+  const named = read(asking) ?? read(text)
+  let found = named ?? (long ? looseAsk(text, thread, pair) : null)
+  if (long && asksOfChildren(text))
+    found = pair ? { ...seen('couple', true), about: 'family' } : seen('family', true)
   if (!found) return null
   if (pair) {
     // 'My son has an exam. Will he pass?' 의 he 는 상대가 아니다.
-    if (HE_OR_SHE.test(asking) && !read(text)) return null
+    const their = HE_OR_SHE.test(asking) ? read(text) : found
+    if (!their && !long) return null
+    if (long && their?.about === 'family' && their.noTimes) found = their
+    // 집을 사려고 한다고 말하고 '언제가 좋을까요?' 하면 집을 살 때를 묻는다.
+    else if (
+      long &&
+      when &&
+      found.kind === 'couple' &&
+      !found.noTimes &&
+      !found.about &&
+      !found.whole
+    )
+      found = { ...found, about: coupleTopic(text) }
+    // 어머니가 아프다는 말 뒤의 어머니 이야기에는 목록이 없다.
+    if (blocked && found.about === 'family') return null
   } else {
     const { kind } = found
     // 앞 문장의 아이나 '그'의 일이다 — '아들이 고3이에요. 대학 갈 수 있을까요?', 'Will he get the job?'.
     const child = (kind === 'study' || kind === 'wedding') && asking !== text && tellsOfChild(text)
     const his = HE_OR_SHE.test(asking) && !['love', 'wedding', 'family'].includes(kind)
     if (child || (his && FAMILY.test(text))) found = { kind: 'family' }
-    else if (his) return null
+    else if (his && !long) return null
+    else if (his) found = { kind: 'who' }
     // 해만 묻는 말은 바로 앞의 막힌 질문을 잇는다 — '언제 죽나요?' 뒤의 '2027년은 괜찮을까요?'.
-    if (kind === 'year' && blocked && !(opts.long ? WHOLE_LONG : WHOLE).test(text)) return null
-    if (hurt && !AFTER_HURT.includes(kind)) return null
+    if (kind === 'year' && blocked && !(long ? WHOLE_LONG : WHOLE).test(text)) return null
+    if (hurt && !AFTER_HURT.includes(found.kind)) return null
   }
-  const near = NEAR.test(asking)
-  if (near && found.kind === 'whole' && !READ_ALL.test(text)) return null
+  const near = nearWords.test(asking)
+  if (near && ['whole', 'general'].includes(found.kind) && !READ_ALL.test(text)) {
+    if (!long) return null
+    // 오늘 운세는 평생의 풀이가 아니다 — 올해와 다음 두세 달.
+    return { kind: 'year', years: yearsNear(today), when: false, near, now: true }
+  }
   const past = (LOOKS_BACK.test(asking) || ASKS_PAST.test(asking)) && !AHEAD.test(asking)
   const ask: Asked = { ...found, ...(past ? { noTimes: true } : {}), years, when, near }
-  if (!opts.long) return ask
+  if (!long) return ask
   const also = pair ? undefined : alsoAsked(text, ask.kind)
   const nowAsked =
     !past &&
@@ -405,14 +545,16 @@ function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions
     !years.length &&
     !months &&
     !['whole', 'who', 'year'].includes(ask.kind) &&
-    (NEAR.test(text) || JUST_NOW.test(text) || (!when && THESE_DAYS.test(text)))
+    (nearWords.test(text) || JUST_NOW.test(text) || (!when && THESE_DAYS.test(text)))
+  /** 두 사람의 앞날 전체 — 해나 달을 짚었거나 지금 일이면 그때가 답이다. */
+  const whole = !!found.whole && !past && !near && !nowAsked && !years.length && !months
   const later =
     !past &&
     !found.still &&
     !found.noTimes &&
     !near &&
     !nowAsked &&
-    (ask.kind === 'whole' || ((when || AHEAD.test(text)) && EASIER.test(text)))
+    (ask.kind === 'whole' || whole || ((when || AHEAD.test(text)) && EASIER.test(text)))
   // 작은 일은 앞의 사정이 아니라 묻는 문장에 있어야 한다 — '전화가 왔어요. 이직할까요?'는 이직을 묻는다. 다치게 한 사람에게
   // 연락할 날은 고르지 않는다.
   const small =
@@ -423,18 +565,25 @@ function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions
     !months &&
     !['whole', 'who', 'year'].includes(ask.kind) &&
     SMALL_STEP.test(asking)
-  const about = [ask.kind, also]
+  const about = [ask.kind, also, ask.about]
   const working = about.includes('work') || about.includes('money')
+  // 읽지 못한 이어 묻기는 앞에서 물은 가게와 자리의 이야기다.
+  const same = !named && found.kind === before?.kind ? before : null
+  const shop = working && (SHOP.test(text) || !!same?.shop)
+  const premises = working && (SHOP.test(text) || PREMISES.test(text))
   const place = pair
-    ? ask.kind !== 'quarrel' && (ONE_HOME.test(text) || MOVING.test(text))
-    : about.includes('moving') || (working && (SHOP.test(text) || PREMISES.test(text)))
+    ? ask.kind !== 'quarrel' &&
+      (ONE_HOME.test(text) || MOVING_LONG.test(text) || (ask.about === 'work' && premises))
+    : about.includes('moving') || premises
+  const { whole: _whole, ...rest } = ask
   return {
-    ...ask,
+    ...rest,
+    ...(whole ? { whole } : {}),
     ...(also ? { also } : {}),
     ...(nowAsked || small ? { now: true } : {}),
     ...(small ? { small: true } : {}),
-    ...(working && SHOP.test(text) ? { shop: true } : {}),
-    ...(place ? { place: true } : {}),
+    ...(shop ? { shop: true } : {}),
+    ...(place || same?.place ? { place: true } : {}),
     ...(later ? { later: true } : {}),
   }
 }

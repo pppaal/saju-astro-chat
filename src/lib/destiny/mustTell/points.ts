@@ -24,6 +24,7 @@ export type SoloKind = Exclude<TellKind, 'couple' | 'quarrel'>
 /** 종류마다 어떤 때를 세나 — 없으면 때를 말하지 않는다. */
 export const TIMES_OF: Readonly<Record<SoloKind, TimesTopic | null>> = {
   whole: 'general',
+  general: 'general',
   who: null,
   wedding: 'wedding',
   love: 'love',
@@ -216,7 +217,9 @@ export function pointsOf(
   }
 
   switch (kind) {
+    // 읽지 못한 질문의 목록도 인생 전체와 같은 이야기다 — 먼 10년들과 먼 해만 없다(long.ts).
     case 'whole':
+    case 'general':
       return [
         nature,
         point(
@@ -416,8 +419,8 @@ export function pointsOf(
         point(
           'giving',
           () => [f.group('resource'), f.group('companion')],
-          // 5하우스는 연애와 자녀의 자리다.
-          (book) => (adult ? [f.house(5, book)] : [])
+          // 5하우스는 연애와 자녀의 자리다 — 아이를 가질지 묻는 사람에게는 꺼내지 않는다.
+          (book) => (adult && !ask.noTimes ? [f.house(5, book)] : [])
         ),
         ...long(mind, helpers),
         cycle,

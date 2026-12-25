@@ -299,7 +299,6 @@ describe('긴 메모 — 넓게 읽는 것과 앞 질문을 잇는 것', () => {
     const [first, then] = ['올해 말이나 내년에 이직해도 될까요?', '그럼 3월에 옮기면 어때요?']
     expect(told(long(then, [first]).now)).toMatch(/^work(?! .*when)/)
     expect(told(long('What about March?', ['Should I change jobs?']).now)).toBe('work')
-    expect(told(long('What about March?').now)).toBe('none')
     expect(told(long('그럼 여름은 어때요?', [first]).now)).toMatch(/^work/)
     expect(told(long('And in the summer?', ['Should I change jobs?']).now)).toBe('work')
   })
@@ -451,5 +450,162 @@ describe('긴 메모 — 넓게 읽는 것과 앞 질문을 잇는 것', () => {
   it('앞 질문마다의 종류도 준다 — 물은 차례대로', () => {
     const { all } = long('돈은 어때요?', ['이직해도 될까요?', '오늘 날씨 어때?', '언제 결혼해?'])
     expect(all.map(told)).toEqual(['work', 'none', 'wedding when'])
+  })
+})
+
+describe('긴 메모 — 읽지 못한 질문에도 두루의 목록이 있다', () => {
+  const long = (question: string, earlier: string[] = []) =>
+    readAsks(question, earlier, { ...solo, long: true }).now
+  const both = (question: string, earlier: string[] = []) =>
+    readAsks(question, earlier, { ...pair, long: true }).now
+
+  it.each([
+    '저희 둘의 인생 전체를 봐 주세요.',
+    '저희 앞으로 어떻게 될까요?',
+    '저희 관계 봐 주세요',
+    '저희 올해 어때요?',
+    '저희 궁합 맞나요?',
+    '둘이 잘 살까요?',
+    '우리 둘 어때요?',
+    '남편이 요즘 말이 없어요',
+    '아내가 저를 믿을까요?',
+    '남자친구가 저를 진지하게 생각할까요?',
+    '여자친구는 어떤 마음일까요?',
+    '와이프랑 잘 지내고 싶어요',
+    '애인이 저를 좋아할까요?',
+    '민재가 저를 어떻게 생각할까요?',
+    'Is Tom the one?',
+    'How can I make her happy?',
+    'What should I do?',
+    '그냥 답답해요',
+  ])('두 사람은 늘 두 사람의 목록: %s', (question) => expect(both(question)?.kind).toBe('couple'))
+  it.each<[string, string | undefined, boolean | undefined]>([
+    ['그럼 돈은 어떻게 합치는 게 좋을까요?', 'money', undefined],
+    ['생활비는 누가 관리할까요?', 'money', undefined],
+    ['대출 받아도 될까요?', 'money', undefined],
+    ['How should we split the rent?', 'money', undefined],
+    ['집은 언제 사는 게 좋을까요?', 'moving', true],
+    ['저희 언제 이사하면 좋을까요?', 'moving', true],
+    ['When should we find a new place?', 'moving', true],
+    ['둘이 가게를 같이 열어도 될까요?', 'work', true],
+    ['남편은 언제 승진할까요?', 'work', undefined],
+    ['시댁이랑은 잘 지낼 수 있을까요?', 'family', undefined],
+    ['아이는 언제 갖는 게 좋을까요?', 'family', undefined],
+    ['When should we have kids?', 'family', undefined],
+    ['우리 딸은 언제 결혼할까요?', 'family', undefined],
+    ['Will his parents like me?', 'family', undefined],
+    // 결혼을 함께 물었으면 결혼의 때다 — 집은 계약할 자리로만 본다.
+    ['저희 내년에 결혼해도 될까요? 집은 언제 구하는 게 좋아요?', undefined, true],
+  ])('두 사람의 돈과 집과 아이: %s → %s', (question, about, place) => {
+    const ask = both(question)
+    expect([ask?.about, ask?.place]).toEqual([about, place])
+    // 아이와 어른들의 일에는 때를 고르지 않는다.
+    expect(!!ask?.noTimes).toBe(about === 'family')
+  })
+  it('두 사람의 인생 전체는 먼 때까지 본다', () => {
+    for (const question of [
+      '저희 둘의 인생 전체를 봐 주세요.',
+      '저희 평생 잘 살 수 있을까요?',
+      'Please look at our whole life together.',
+      'What does our future look like?',
+    ])
+      expect([question, both(question)]).toMatchObject([question, { whole: true, later: true }])
+    expect(both('저희 잘 맞나요?')?.later).toBeUndefined()
+    expect(both('Do we fit?')?.whole).toBeUndefined()
+  })
+  it('두 사람이 이어 물은 때는 그 일의 때다', () => {
+    const when = '그럼 언제가 제일 좋아요?'
+    expect(both(when, ['저희 언제 이사하면 좋을까요?'])).toMatchObject({ about: 'moving' })
+    expect(both(when, ['저희 잘 맞나요?'])?.kind).toBe('wedding')
+    expect(both(when, ['아이는 언제 갖는 게 좋을까요?'])?.noTimes).toBe(true)
+    expect(both('직원은 몇 명이 좋을까요?', ['둘이 가게를 열어도 될까요?'])?.about).toBe('work')
+  })
+
+  it.each([
+    '그냥 답답해요',
+    '제 마음이 왜 이럴까요?',
+    '뭘 해야 할지 모르겠어요',
+    '앞으로 어떻게 될까요?',
+    'I feel lost',
+    'What should I focus on?',
+    'Will I be happy?',
+    '차를 바꿔도 될까요?',
+    '언제가 좋아요?',
+    'What about March?',
+  ])('한 사람은 두루의 목록: %s', (question) => expect(long(question)?.kind).toBe('general'))
+  it('두루의 목록은 인생 전체가 아니다 — 먼 때까지 다 대지 않는다', () => {
+    expect(long('그냥 답답해요')?.later).toBeUndefined()
+    // 여러 해를 통째로 물으면 인생 전체처럼 멀리 본다.
+    expect(long('What will my forties be like?')).toMatchObject({ kind: 'whole', later: true })
+  })
+  it('남의 성격과 일은 표에 없다 — 사람들과 지내는 나의 이야기', () => {
+    for (const question of ['제 상사는 어떤 사람이에요?', 'Will he get the job?'])
+      expect([question, long(question)?.kind]).toEqual([question, 'who'])
+    expect(long('딸은 어떤 사람이에요?')?.kind).toBe('family')
+  })
+  it('아이를 가질지 물으면 때 없이 가족의 이야기', () => {
+    for (const question of ['아이는 언제 생길까요?', 'When will I get pregnant?'])
+      expect([question, long(question)]).toMatchObject([
+        question,
+        { kind: 'family', noTimes: true },
+      ])
+  })
+  it('오늘이나 이번 주를 물으면 올해와 다음 두세 달', () => {
+    for (const question of ['오늘 운세 어때요?', '이번 주 어때요?', "How's my week looking?"])
+      expect([question, long(question)]).toMatchObject([
+        question,
+        { kind: 'year', years: [2026, 2027], now: true, noTimes: true },
+      ])
+  })
+  it('읽지 못한 이어 묻기는 앞 질문의 이야기를 잇는다', () => {
+    const first = '내년 여름에 제 가게를 열어도 될까요?'
+    for (const question of ['직원은 몇 명이 좋을까요?', '더 자세히 말해 주세요', 'Tell me more'])
+      expect([question, long(question, [first])]).toMatchObject([
+        question,
+        { kind: 'work', shop: true },
+      ])
+    expect(long('일은요?', ['제 인생 전체를 봐 주세요.'])?.kind).toBe('work')
+    expect(long('집은 언제 구하는 게 좋아요?')).toMatchObject({ kind: 'moving', place: true })
+  })
+  it('날씨 이야기로 시작해도 묻는 것을 읽는다', () => {
+    expect(long('날씨도 좋은데 이직할까요?')?.kind).toBe('work')
+    expect(long('제 사주가 뭐예요?')?.kind).toBe('whole')
+    expect(both('날씨도 좋은데 저희 결혼할까요?')?.kind).toBe('couple')
+  })
+
+  const quiet = [
+    '안녕하세요',
+    '고마워요!',
+    'Thanks!',
+    '오늘 점심 뭐 먹을까?',
+    '사주가 뭐야?',
+    'Is astrology real?',
+    // 앞 답의 말을 다시 묻는 것 — 새 이야기를 다 넣으라고 하면 그 답이 묻힌다.
+    '이거 무슨 뜻이야?',
+    '왜 그렇게 생각해?',
+    'Can you say that again?',
+    // 몸과 폭력의 일은 그대로 목록이 없다.
+    '엄마가 많이 아파요',
+    'Will my IVF work?',
+    '임신 중인데 괜찮을까요?',
+    '남편이 저를 때려요',
+    '',
+  ]
+  it.each(quiet)('목록이 없다: %s', (question) => {
+    expect(long(question)).toBeNull()
+    expect(both(question)).toBeNull()
+  })
+  it('막힌 질문 뒤에는 읽지 못한 말도, 해만 묻는 말도 목록이 없다', () => {
+    for (const question of ['그냥 답답해요', '2027년은 괜찮을까요?', '더 자세히 말해 주세요'])
+      expect([question, long(question, ['엄마가 많이 아파요'])]).toEqual([question, null])
+    const hurt = ['남편이 저를 때려요']
+    for (const question of ['그냥 답답해요', '집은 언제 사는 게 좋을까요?'])
+      expect([question, both(question, hurt)]).toEqual([question, null])
+    expect(long('그냥 답답해요', hurt)).toBeNull()
+  })
+  it('짧은 메모는 그대로다', () => {
+    for (const question of ['저희 둘의 인생 전체를 봐 주세요.', '그럼 돈은 어떻게 합칠까요?'])
+      expect(two(question)).toBe('none')
+    expect(one('그냥 답답해요')).toBe('none')
   })
 })
