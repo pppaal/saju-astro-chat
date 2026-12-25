@@ -40,13 +40,22 @@ export interface BirthFieldsProps {
   own?: boolean
   /** The form can't be sent without date, time (or the tick) and gender. The city is never needed. */
   required?: boolean
+  /** For a form that works without a gender: the line under the field, which says why we ask all the same. */
+  genderNote?: string
 }
 
 /**
  * Birth date, time, gender and city, on paper. Put them in a <form> with its own button: the browser
  * itself says what is missing. We never guess a gender, because the 10-year cycles depend on it.
  */
-export function BirthFields({ locale, value, onChange, own, required = false }: BirthFieldsProps) {
+export function BirthFields({
+  locale,
+  value,
+  onChange,
+  own,
+  required = false,
+  genderNote,
+}: BirthFieldsProps) {
   const w = BIRTH_WORDS[locale]
   const { birthDate, birthTime, timeUnknown, gender, city, latitude } = value
   return (
@@ -87,9 +96,9 @@ export function BirthFields({ locale, value, onChange, own, required = false }: 
       </div>
       <SelectField
         label={w.gender}
-        hint={w.genderNote}
+        hint={genderNote ?? w.genderNote}
         value={gender}
-        required={required || birthDate !== ''}
+        required={!genderNote && (required || birthDate !== '')}
         onChange={(event) => onChange({ gender: event.target.value as BirthDraft['gender'] })}
       >
         <option value="">{w.pick.gender}</option>

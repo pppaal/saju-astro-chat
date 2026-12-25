@@ -79,6 +79,7 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   // The amber story belongs to the calendar of before (OLD_CALENDAR).
   'src/components/share/StoryShareFrame.tsx': ['colour', 'font', 'glow'],
   'src/components/tarot/TarotShareCard.tsx': ['font'],
+  'src/components/compatibility/CompatShareCard.tsx': ['font'],
   // The picture a messenger shows beside the link: drawn on the server, where no CSS variables work.
   'src/app/r/[token]/opengraph-image.tsx': ['colour', 'font', 'glow', 'icon'],
 }

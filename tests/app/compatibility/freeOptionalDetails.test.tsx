@@ -5,6 +5,7 @@
  *  - 비운 칸은 서버에 비었다고 말하고(cityUnknownA/B), 결과에 무엇을 짐작하거나 뺐는지 적는다.
  *  - 성별을 고르지 않으면 말없이 남자로 보내지 않는다.
  *  - 로그인하지 않은 사람도 이 기기에 저장된 생일을 불러온다(서버에는 묻지 않는다).
+ *  - 새 모습(종이와 잉크): 머리글 · 메뉴 · 바닥글이 있고, 결과는 두 이름의 제목에서 시작한다.
  */
 import React from 'react'
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
@@ -17,6 +18,7 @@ const DENVER = {
   lat: 39.74,
   lon: -104.99,
   region: 'Colorado',
+  timezone: 'America/Denver',
   displayEn: 'Denver, Colorado, United States',
 }
 
@@ -25,21 +27,12 @@ vi.mock('next-auth/react', () => ({
 }))
 vi.mock('@/i18n/I18nProvider', () => ({ useI18n: () => ({ locale: 'en' }) }))
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: vi.fn() }))
-vi.mock('@/hooks/calendar/useCitySearch', async () => {
-  const R = await import('react')
-  return {
-    useCitySearch: () => {
-      const [openSug, setOpenSug] = R.useState(true)
-      return {
-        suggestions: [DENVER],
-        openSug,
-        setOpenSug,
-        handleCityInputChange: vi.fn(),
-        handleCitySelect: (c: typeof DENVER) => ({ ...c, timezone: 'America/Denver' }),
-      }
-    },
-  }
-})
+vi.mock('@/components/birth/paper/useCities', () => ({
+  useCities: (typed: string) => ({
+    cities: typed.trim().length > 1 ? [DENVER] : [],
+    problem: null,
+  }),
+}))
 
 import FreeCompatibilityPage from '@/app/compatibility/free/page'
 
@@ -94,17 +87,26 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const field = (id: string) => document.getElementById(id) as HTMLInputElement & HTMLSelectElement
-const set = (id: string, value: string) => fireEvent.change(field(id), { target: { value } })
-const birthday = (p: 'cf-a' | 'cf-b', y: string, m: string, d: string) => {
-  set(`${p}-date-year`, y)
-  set(`${p}-date-month`, m)
-  set(`${p}-date-day`, d)
+type Who = 'Person A' | 'Person B'
+const of = (who: Who) => within(screen.getByRole('region', { name: who }))
+const field = (who: Who, label: string) =>
+  of(who).getByLabelText(label) as HTMLInputElement & HTMLSelectElement
+const set = (who: Who, label: string, value: string) =>
+  fireEvent.change(field(who, label), { target: { value } })
+const birthday = (who: Who, y: string, m: string, d: string) => {
+  set(who, 'Year', y)
+  set(who, 'Birth month', m)
+  set(who, 'Day', d)
+}
+const pickDenver = (who: Who) => {
+  fireEvent.focus(field(who, 'City of birth'))
+  set(who, 'City of birth', 'Denver')
+  fireEvent.click(of(who).getByRole('option', { name: /Denver/ }))
 }
 const matchButton = () => screen.getByRole('button', { name: /See our match/ })
 const twoBirthdays = () => {
-  birthday('cf-a', '1992', '4', '8')
-  birthday('cf-b', '1990', '11', '21')
+  birthday('Person A', '1992', '4', '8')
+  birthday('Person B', '1990', '11', '21')
 }
 const seeMatch = async () => {
   fireEvent.click(matchButton())
@@ -149,21 +151,20 @@ describe('/compatibility/free — 생일 둘이면 충분하다', () => {
     expect(note!.textContent).toContain('men and women')
 
     fireEvent.click(within(note!).getByRole('button', { name: 'Add the missing details' }))
-    expect(field('cf-a-date-year').value).toBe('1992')
-    expect(field('cf-b-date-year').value).toBe('1990')
+    expect(field('Person A', 'Year').value).toBe('1992')
+    expect(field('Person B', 'Year').value).toBe('1990')
   })
 
   it('한 사람 것만 비면 그 사람 이름으로 적는다 · 채운 쪽은 빠짐으로 보내지 않는다', async () => {
     render(<FreeCompatibilityPage />)
     twoBirthdays()
-    set('cf-a-name', 'Mia')
-    set('cf-b-name', 'Noah')
-    set('cf-a-time', '09:30')
-    set('cf-b-time', '18:15')
-    set('cf-a-gender', 'female')
-    set('cf-b-gender', 'male')
-    set('cf-b-city', 'Denver')
-    fireEvent.click(document.querySelector('#cf-b-city ~ [role="listbox"] button')!)
+    set('Person A', 'Name', 'Mia')
+    set('Person B', 'Name', 'Noah')
+    set('Person A', 'Birth time', '09:30')
+    set('Person B', 'Birth time', '18:15')
+    set('Person A', 'Gender', 'female')
+    set('Person B', 'Gender', 'male')
+    pickDenver('Person B')
     await seeMatch()
 
     const [report] = sent('/api/compatibility/report')
@@ -178,11 +179,10 @@ describe('/compatibility/free — 생일 둘이면 충분하다', () => {
   it('다 채우면 안내가 없다', async () => {
     render(<FreeCompatibilityPage />)
     twoBirthdays()
-    for (const p of ['cf-a', 'cf-b']) {
-      set(`${p}-time`, '09:30')
-      set(`${p}-gender`, 'female')
-      set(`${p}-city`, 'Denver')
-      fireEvent.click(document.querySelector(`#${p}-city ~ [role="listbox"] button`)!)
+    for (const who of ['Person A', 'Person B'] as const) {
+      set(who, 'Birth time', '09:30')
+      set(who, 'Gender', 'female')
+      pickDenver(who)
     }
     await seeMatch()
     expect(missing()).toBeNull()
@@ -203,19 +203,66 @@ describe('/compatibility/free — 폼', () => {
       })
     )
     render(<FreeCompatibilityPage />)
-    fireEvent.click(screen.getAllByRole('button', { name: 'Load saved info' })[1])
-    fireEvent.click(screen.getByRole('button', { name: 'My info' }))
-    expect(field('cf-b-name').value).toBe('Mia')
-    expect(field('cf-b-date-year').value).toBe('1992')
-    expect(field('cf-b-time').value).toBe('09:30')
-    expect(field('cf-b-gender').value).toBe('female')
+    set('Person B', 'Someone you saved', 'me')
+    expect(field('Person B', 'Name').value).toBe('Mia')
+    expect(field('Person B', 'Year').value).toBe('1992')
+    expect(field('Person B', 'Birth time').value).toBe('09:30')
+    expect(field('Person B', 'Gender').value).toBe('female')
+    expect(field('Person A', 'Name').value).toBe('')
     expect(calls.filter((c) => c.url.startsWith('/api/me/'))).toEqual([])
   })
 
-  it('빈 "Unknown time" 칸은 밝은 카드 위 밝은 상자다(어두운 상자는 체크된 것처럼 보인다)', () => {
+  it('성별은 비워 둘 수 있고, 왜 묻는지 적는다', () => {
     render(<FreeCompatibilityPage />)
-    const boxes = screen.getAllByRole('checkbox')
-    expect(boxes).toHaveLength(2)
-    for (const box of boxes) expect(box.className).toContain('[color-scheme:light]')
+    twoBirthdays()
+    expect(field('Person A', 'Gender').required).toBe(false)
+    expect(of('Person A').getByText(/reads partners differently/)).toBeTruthy()
+  })
+})
+
+describe('/compatibility/free — 새 모습', () => {
+  const EMOJI = /(?![©®™])\p{Extended_Pictographic}|[✦♥]/u
+
+  it('폼도 결과도 같은 머리글과 바닥글 안에 있고 그림 글자가 없다', async () => {
+    const { container } = render(<FreeCompatibilityPage />)
+    const look = () => {
+      expect(screen.getByRole('banner')).toBeTruthy()
+      expect(screen.getByRole('contentinfo')).toBeTruthy()
+      expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([
+        'Your compatibility, free right now',
+      ])
+      expect(container.textContent).not.toMatch(EMOJI)
+    }
+    look()
+    twoBirthdays()
+    await seeMatch()
+    look()
+  })
+
+  it('결과는 두 이름에서 시작한다 — 버튼이 있던 저 아래가 아니라', async () => {
+    render(<FreeCompatibilityPage />)
+    twoBirthdays()
+    set('Person A', 'Name', 'Mia')
+    set('Person B', 'Name', 'Noah')
+    await seeMatch()
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { level: 2, name: 'Mia and Noah' })
+    )
+  })
+
+  it('긴 막대가 좋은 쪽이다 — 충돌과 긴장 막대는 적은 정도라고 적는다', async () => {
+    render(<FreeCompatibilityPage />)
+    twoBirthdays()
+    await seeMatch()
+    expect(screen.getByText('Few clashes in saju')).toBeTruthy()
+    expect(screen.queryByText('Saju Clash')).toBeNull()
+  })
+
+  it('상담사 링크는 두 사람을 싣고, 미리 부르지 않는다', async () => {
+    render(<FreeCompatibilityPage />)
+    twoBirthdays()
+    await seeMatch()
+    const href = screen.getByRole('link', { name: 'Ask the counselor' }).getAttribute('href')
+    expect(href).toMatch(/^\/compatibility\/counselor\?persons=/)
   })
 })

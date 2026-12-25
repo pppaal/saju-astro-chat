@@ -15,6 +15,7 @@ export const CONVERTED_PATHS: readonly `/${string}`[] = [
   '/blog/*',
   '/calendar/*',
   '/compatibility/counselor',
+  '/compatibility/free',
   '/compatibility/zodiac/*',
   '/contact',
   '/destiny',
