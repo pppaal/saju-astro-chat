@@ -77,7 +77,8 @@ const RESIDUE: readonly RegExp[] = [
   // Fine when the same line says what it stands for: 'your birth-year Goat (family)', 'It’s easy to argue with
   // family: it’s a Pig day, which clashes with your birth-year Pig.'
   /^(?!.*\bfamily\b).*\bbirth-year (?:Rat|Ox|Tiger|Rabbit|Dragon|Snake|Horse|Goat|Monkey|Rooster|Dog|Pig)\b/i,
-  /\byour (?:birth )?(?:Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron)\b(?! sign)/,
+  // A birth planet is fine only with what it stands for right behind it: 'your birth Venus (love)'.
+  /\byour (?:birth )?(?:Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn|Uranus|Neptune|Pluto|Chiron)\b(?! sign)(?! \([a-z])/,
   /\byour chart\b/,
 ]
 
