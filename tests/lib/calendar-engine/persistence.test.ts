@@ -55,7 +55,9 @@ import {
   getFocusDayCell,
   getOrBuildDerivedRow,
   CALENDAR_ENGINE_VERSION,
+  CALENDAR_ROW_PREFIX,
 } from '@/lib/calendar-engine/persistence'
+import { decodeBlob, encodeBlob } from '@/lib/calendar-engine/blobCodec'
 
 const INPUT: BuildContextInput = {
   birthDate: '1990-05-15',
@@ -266,14 +268,14 @@ describe('getOrBuildMonthCells', () => {
     expect(range.start).toBe('2026-12-01T00:00:00.000Z')
     expect(range.end).toBe('2026-12-31T23:59:59.999Z')
     const mk = cellsUpsert.mock.calls[0][0].where.birthKey_monthKey.monthKey
-    expect(mk.startsWith('2026-12:')).toBe(true)
+    expect(mk.startsWith(`${CALENDAR_ROW_PREFIX}2026-12:`)).toBe(true)
   })
 
   it('한 자리 월은 monthKey 에서 zero-pad 된다(2026-03)', async () => {
     cellsFindUnique.mockResolvedValue({ data: CELLS })
     await getOrBuildMonthCells(INPUT, FAKE_NATAL, 2026, 3)
     const mk = cellsFindUnique.mock.calls[0][0].where.birthKey_monthKey.monthKey
-    expect(mk.startsWith('2026-03:')).toBe(true)
+    expect(mk.startsWith(`${CALENDAR_ROW_PREFIX}2026-03:`)).toBe(true)
   })
 
   it('기본 옵션은 includeEvidence:false', async () => {
@@ -297,79 +299,117 @@ describe('getOrBuildMonthCells', () => {
 describe('getFocusDayCell', () => {
   const ISO = '2026-06-21'
 
-  it('cache hit: 캐시 cells 에서 해당 날짜 셀을 찾아 반환', async () => {
-    const cached = [cell('2026-06-20'), cell('2026-06-21')]
-    cellsFindUnique.mockResolvedValue({ data: cached })
-    const res = await getFocusDayCell(INPUT, FAKE_NATAL, ISO)
-    expect(res).toBe(cached[1])
-    expect(buildCalendar).not.toHaveBeenCalled()
-  })
-
-  it('cache hit 인데 날짜가 안 맞으면 첫 셀로 폴백', async () => {
-    const cached = [cell('2026-06-19')]
-    cellsFindUnique.mockResolvedValue({ data: cached })
-    const res = await getFocusDayCell(INPUT, FAKE_NATAL, ISO)
-    expect(res).toBe(cached[0])
-  })
-
-  it('cache hit 인데 빈 배열이면 null', async () => {
-    cellsFindUnique.mockResolvedValue({ data: [] })
-    const res = await getFocusDayCell(INPUT, FAKE_NATAL, ISO)
-    expect(res).toBeNull()
-  })
-
-  it('cache miss: 1일 범위 evidence 포함 빌드 후 해당 셀 반환 + 캐시 저장', async () => {
-    cellsFindUnique.mockResolvedValue(null)
+  it('1일 범위를 evidence 포함으로 빌드해 그날 셀을 준다 — 행은 읽지도 남기지도 않는다', async () => {
     const built = [cell('2026-06-21')]
     buildCalendar.mockResolvedValue(built)
-    cellsUpsert.mockResolvedValue({})
-    const res = await getFocusDayCell(INPUT, FAKE_NATAL, ISO)
+    const res = await getFocusDayCell(FAKE_NATAL, ISO)
     expect(res).toBe(built[0])
+    expect(buildCalendar.mock.calls[0][0]).toBe(FAKE_NATAL)
     const range = buildCalendar.mock.calls[0][1]
     expect(range.start).toBe('2026-06-21T00:00:00.000Z')
     expect(range.end).toBe('2026-06-21T23:59:59.999Z')
     expect(buildCalendar.mock.calls[0][2]).toEqual({ includeEvidence: true })
-    expect(cellsUpsert).toHaveBeenCalledTimes(1)
-    // monthKey 는 day: 접두.
-    expect(cellsUpsert.mock.calls[0][0].where.birthKey_monthKey.monthKey.startsWith('day:')).toBe(
-      true
-    )
+    expect(cellsFindUnique).not.toHaveBeenCalled()
+    expect(cellsUpsert).not.toHaveBeenCalled()
   })
 
-  it('cache miss build 결과가 빈 배열이면 null', async () => {
-    cellsFindUnique.mockResolvedValue(null)
-    buildCalendar.mockResolvedValue([])
-    cellsUpsert.mockResolvedValue({})
-    const res = await getFocusDayCell(INPUT, FAKE_NATAL, ISO)
-    expect(res).toBeNull()
+  it('하루를 세는 곳을 넘기면 그 셀 위치로 빌드한다', async () => {
+    buildCalendar.mockResolvedValue([cell('2026-06-21')])
+    const la = { timeZone: 'America/Los_Angeles', latitude: 34.05, longitude: -118.24 }
+    await getFocusDayCell(FAKE_NATAL, ISO, la)
+    expect(buildCalendar.mock.calls[0][2]).toEqual({ includeEvidence: true, cellLocation: la })
   })
 
-  it('read 실패는 fail-soft → 빌드 진행', async () => {
-    cellsFindUnique.mockRejectedValue(new Error('read fail'))
-    const built = [cell('2026-06-21')]
-    buildCalendar.mockResolvedValue(built)
-    cellsUpsert.mockResolvedValue({})
-    const res = await getFocusDayCell(INPUT, FAKE_NATAL, ISO)
-    expect(res).toBe(built[0])
-    expect(warn).toHaveBeenCalled()
+  it('날짜가 안 맞으면 첫 셀, 빈 배열이면 null', async () => {
+    const other = [cell('2026-06-19')]
+    buildCalendar.mockResolvedValueOnce(other).mockResolvedValueOnce([])
+    expect(await getFocusDayCell(FAKE_NATAL, ISO)).toBe(other[0])
+    expect(await getFocusDayCell(FAKE_NATAL, ISO)).toBeNull()
   })
 
-  it('write 실패는 fail-soft → 그래도 셀 반환', async () => {
-    cellsFindUnique.mockResolvedValue(null)
-    const built = [cell('2026-06-21')]
-    buildCalendar.mockResolvedValue(built)
-    cellsUpsert.mockRejectedValue(new Error('write fail'))
-    const res = await getFocusDayCell(INPUT, FAKE_NATAL, ISO)
-    expect(res).toBe(built[0])
-    expect(warn).toHaveBeenCalled()
-  })
-
-  it('build 자체가 throw 하면 null 반환(상위 try/catch)', async () => {
-    cellsFindUnique.mockResolvedValue(null)
+  it('build 가 throw 하면 null 반환(로그만)', async () => {
     buildCalendar.mockRejectedValue(new Error('build fail'))
-    const res = await getFocusDayCell(INPUT, FAKE_NATAL, ISO)
-    expect(res).toBeNull()
-    expect(warn).toHaveBeenCalled()
+    expect(await getFocusDayCell(FAKE_NATAL, ISO)).toBeNull()
+    expect(warn).toHaveBeenCalledTimes(1)
+  })
+})
+
+// ── 압축 행은 자기 키 이름을 쓴다 ─────────────────────────────────────────────────────────
+// 평문만 아는 배포가 압축 행을 읽으면 달력이 깨진다. 그래서 키의 앞부분이 다르고, 엔진 버전이 읽힌다.
+describe('packed rows under their own key form', () => {
+  const CELLS = [{ ...cell('2026-12-01'), zebra: 1, a: { bb: 1, b: '좋은 날 ✦' } }]
+  const keyOf = (fn: ReturnType<typeof vi.fn>, i = 0) =>
+    fn.mock.calls[i][0].where.birthKey_monthKey.monthKey as string
+
+  it('the prefix names the storage form and the engine version, readable', () => {
+    expect(CALENDAR_ROW_PREFIX).toBe(`br1:${CALENDAR_ENGINE_VERSION}:`)
+  })
+
+  it('month cells: asks for and writes only the packed key, never the plain one', async () => {
+    cellsFindUnique.mockResolvedValue(null)
+    buildCalendar.mockResolvedValue(CELLS)
+    cellsUpsert.mockResolvedValue({})
+    await getOrBuildMonthCells(INPUT, FAKE_NATAL, 2026, 12)
+    const key = `${CALENDAR_ROW_PREFIX}2026-12:${JSON.stringify({ includeEvidence: false })}`
+    expect(cellsFindUnique).toHaveBeenCalledTimes(1)
+    expect(keyOf(cellsFindUnique)).toBe(key)
+    expect(keyOf(cellsUpsert)).toBe(key)
+    expect(cellsUpsert.mock.calls[0][0].create.monthKey).toBe(key)
+  })
+
+  it('stores the packed form and gives back the same text on the next visit', async () => {
+    cellsFindUnique.mockResolvedValue(null)
+    buildCalendar.mockResolvedValue(CELLS)
+    cellsUpsert.mockResolvedValue({})
+    await getOrBuildMonthCells(INPUT, FAKE_NATAL, 2026, 12)
+    const { create, update } = cellsUpsert.mock.calls[0][0]
+    expect(create.data).toMatchObject({ __c: 'br1' })
+    expect(update.data).toEqual(create.data)
+
+    cellsFindUnique.mockResolvedValue({ data: create.data })
+    const again = await getOrBuildMonthCells(INPUT, FAKE_NATAL, 2026, 12)
+    expect(JSON.stringify(again)).toBe(JSON.stringify(CELLS))
+    expect(buildCalendar).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['text that cannot be unpacked', { __c: 'br1', d: 'bm90IGJyb3RsaQ==' }],
+    ['the mark but no text', { __c: 'br1' }],
+  ])('a damaged row (%s) counts as a miss and is replaced', async (_label, data) => {
+    cellsFindUnique.mockResolvedValue({ data })
+    buildCalendar.mockResolvedValue(CELLS)
+    cellsUpsert.mockResolvedValue({})
+    expect(await getOrBuildMonthCells(INPUT, FAKE_NATAL, 2026, 12)).toBe(CELLS)
+    expect(await getOrBuildDerivedRow(INPUT, 'plain:2026-12:en:p5:abc', async () => 7)).toBe(7)
+    expect(warn).toHaveBeenCalledTimes(2)
+    expect(cellsUpsert).toHaveBeenCalledTimes(2)
+    expect(cellsUpsert.mock.calls[0][0].update.data).toEqual(encodeBlob(CELLS))
+  })
+})
+
+describe('io.store: false (the result is shown, no row is left)', () => {
+  it('month cells: builds and writes nothing, but still uses a row that is there', async () => {
+    const CELLS = [cell('2026-12-01')]
+    buildCalendar.mockResolvedValue(CELLS)
+    cellsFindUnique.mockResolvedValue(null)
+    const deferWrite = vi.fn()
+    const opts = { includeEvidence: false }
+    const io = { store: false, deferWrite }
+    expect(await getOrBuildMonthCells(INPUT, FAKE_NATAL, 2026, 12, opts, io)).toBe(CELLS)
+    expect(deferWrite).not.toHaveBeenCalled()
+    expect(cellsUpsert).not.toHaveBeenCalled()
+
+    cellsFindUnique.mockResolvedValue({ data: encodeBlob([cell('2026-12-02')]) })
+    const hit = await getOrBuildMonthCells(INPUT, FAKE_NATAL, 2026, 12, opts, io)
+    expect(hit).toEqual([cell('2026-12-02')])
+    expect(buildCalendar).toHaveBeenCalledTimes(1)
+  })
+
+  it('natal: builds and writes nothing', async () => {
+    natalFindUnique.mockResolvedValue(null)
+    buildNatalContext.mockResolvedValue(FAKE_NATAL)
+    expect(await getOrBuildNatalContext(INPUT, { store: false })).toBe(FAKE_NATAL)
+    expect(natalUpsert).not.toHaveBeenCalled()
   })
 })
 
@@ -454,7 +494,9 @@ describe('getOrBuildDerivedRow (small view-model rows)', () => {
     const res = await getOrBuildDerivedRow(INPUT, KEY, build)
     expect(res).toEqual({ ym: '2026-12' })
     expect(build).not.toHaveBeenCalled()
-    expect(cellsFindUnique.mock.calls[0][0].where.birthKey_monthKey.monthKey).toBe(KEY)
+    expect(cellsFindUnique.mock.calls[0][0].where.birthKey_monthKey.monthKey).toBe(
+      CALENDAR_ROW_PREFIX + KEY
+    )
   })
 
   it('miss: builds, then writes the same key (deferred when asked)', async () => {
@@ -468,8 +510,8 @@ describe('getOrBuildDerivedRow (small view-model rows)', () => {
     expect(cellsUpsert).not.toHaveBeenCalled()
     await tasks[0]()
     const arg = cellsUpsert.mock.calls[0][0]
-    expect(arg.where.birthKey_monthKey.monthKey).toBe(KEY)
-    expect(arg.create.data).toEqual({ ym: '2026-12' })
+    expect(arg.where.birthKey_monthKey.monthKey).toBe(CALENDAR_ROW_PREFIX + KEY)
+    expect(decodeBlob(arg.create.data)).toEqual({ ym: '2026-12' })
   })
 
   it('uses the same birth key as the natal row (engine version folded in)', async () => {
@@ -506,8 +548,15 @@ describe('getOrBuildDerivedRow (small view-model rows)', () => {
     expect(cellsDeleteMany).not.toHaveBeenCalled()
     await tasks[0]()
     const birthKey = cellsUpsert.mock.calls[0][0].where.birthKey_monthKey.birthKey
+    // 같은 형식 · 같은 엔진의 행만 — 평문 행은 밤 정리(dataRetention)가 치운다.
     expect(cellsDeleteMany).toHaveBeenCalledWith({
-      where: { birthKey, monthKey: { startsWith: 'plain:2026-12:en:', not: KEY } },
+      where: {
+        birthKey,
+        monthKey: {
+          startsWith: `${CALENDAR_ROW_PREFIX}plain:2026-12:en:`,
+          not: CALENDAR_ROW_PREFIX + KEY,
+        },
+      },
     })
   })
 

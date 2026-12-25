@@ -8,8 +8,8 @@
 // 일 티어 점수가 같은 layered.daily 척도라 두 화면이 어긋나지 않는다.
 //
 // 입력:
-//   · day=YYYY-MM-DD (필수) — 빌드할 날짜. 오늘 기준 ±370일로 제한(캐시 행
-//     증식·무한 풀빌드 방지 — 캘린더 UI 는 그 달만 보여주므로 충분).
+//   · day=YYYY-MM-DD (필수) — 빌드할 날짜. 오늘 기준 ±370일로 제한(무한 풀빌드
+//     방지 — 캘린더 UI 는 그 달만 보여주므로 충분).
 //   · 생일 override(date/time/lat/lng/tz/gender) — /calendar 페이지와 동일
 //     규약·동일 zod 검사(parseBirthOverrideQuery: 공용 date/lat/lng/tz 스키마). 검사에
 //     걸리면 422 — 범위 밖 입력(1850년 · lat=999)이 엔진 RangeError 500 으로 새지 않는다.
@@ -41,6 +41,7 @@ import {
   type BirthInput,
 } from '@/app/calendar/loadTierData'
 import { cellLocationFor } from '@/lib/calendar-engine/cellLocation'
+import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import { requestedDayZone } from '@/lib/datetime/dayBasis'
 
 export const dynamic = 'force-dynamic'
@@ -108,7 +109,8 @@ export const GET = withApiMiddleware(
     const [y, m] = dayIso.split('-').map(Number)
 
     // 본명 캐시 읽기와 월 셀 행 읽기를 한 번에(행 키는 출생 입력만 필요). 캐시 쓰기는 응답 뒤.
-    const io = { deferWrite: deferToAfter }
+    // 이 라우트는 예전 화면(킬 스위치 CALENDAR_V2=off)만 부른다 — 그 화면이 켜졌을 때만 행을 남긴다.
+    const io = { deferWrite: deferToAfter, store: !calendarV2Enabled() }
     // 하루를 세는 곳 — vtz 가 태어난 곳과 다를 때만(같으면 예전 키 · 출력 그대로).
     const cell = cellLocationFor(birth.timeZone, vtz)
     const monthOpts = cell
@@ -125,7 +127,7 @@ export const GET = withApiMiddleware(
     const [natal, cells, focusDayCell, nextMonthCells] = await Promise.all([
       natalP,
       getOrBuildMonthCells(birth, natalP, y, m, monthOpts, io),
-      natalP.then((n) => getFocusDayCell(birth, n, dayIso, cell)),
+      natalP.then((n) => getFocusDayCell(n, dayIso, cell)),
       needNextMonth
         ? getOrBuildMonthCells(birth, natalP, nmY, nmM, monthOpts, io)
         : Promise.resolve(undefined),

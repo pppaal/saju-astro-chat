@@ -29,7 +29,8 @@ import { profileToCalendarBirth } from '@/lib/calendar-engine/profileBirth'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-export const maxDuration = 60
+// 새 달의 첫날과 릴리스 다음 실행은 구독자마다 그 달을 새로 계산한다(본명 하나에 CPU ~0.4초).
+export const maxDuration = 300
 
 // 한 번에 엔진을 돌릴 동시 수 — Swiss Ephemeris 가 CPU 바운드라 작게.
 const CONCURRENCY = 3

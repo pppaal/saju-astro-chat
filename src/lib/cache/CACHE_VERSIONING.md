@@ -36,7 +36,8 @@ Rules:
   next to the constant records each one (see `CALENDAR_ENGINE_VERSION` v8).
 - **Write the reason next to the bump.** Every value has a dated history comment.
 - `dataRetention` deletes `NatalContextCache` rows whose `engineSignature` is not the current
-  `CALENDAR_ENGINE_VERSION`.
+  `CALENDAR_ENGINE_VERSION`, and `CalendarBuildCache` rows whose `monthKey` does not start with the
+  current `CALENDAR_ROW_PREFIX`. So a bump clears the old rows of both tables the next night.
 
 Keys that vary by request state carry that state too: `/api/saju` adds `:tu` for time-unknown
 requests, the calendar `birthKey` folds the time-unknown and city-unknown flags, and the in-process
@@ -119,22 +120,56 @@ The bump invalidates Redis `saju:`, `natal:` and `counselor:ctx`, and the DB `Na
 `CalendarBuildCache`, all at once. The first requests after the deploy recompute (cold start), and
 a rollback is correct but also cold once `dataRetention` has swept the old `NatalContextCache` rows.
 
+### Calendar rows (`CalendarBuildCache`, `src/lib/calendar-engine/persistence.ts`)
+
+Every `monthKey` starts with `CALENDAR_ROW_PREFIX`: the storage form and the engine version, for
+example `br1:v21:`. The value is packed (`blobCodec.ts`: brotli inside the same Json column). Code from
+before the packing looks for keys without that prefix, so a rolled-back deploy, or the old one that
+still runs while a new one starts, never meets a packed value; today's code never reads an unpacked one.
+Both simply work the month out again. The version is in the `birthKey` hash too, but the hash cannot be
+read back; the prefix can. Change `BLOB_FORM` when the packing itself changes.
+
+Only what somebody reads again is stored:
+
+| Row                 | `monthKey` after the prefix          | Packed  | Stored by                                                                                                      |
+| ------------------- | ------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------- |
+| finished month      | `plain:YYYY-MM:<locale>:pN:<deploy>` | ~23 KB  | the easy calendar, when there is a deploy tag                                                                  |
+| month cells         | `YYYY-MM:<options key>`              | ~111 KB | the key-day notice job; the old screen (`CALENDAR_V2=off`); the easy calendar only when there is no deploy tag |
+| day with its proofs | (not stored since December 2026)     |         | rebuilt on each visit of `/destiny` and the old screen                                                         |
+
+`NatalContextCache` rows are not packed: it would save about a fifth.
+
+One address stores at most `KEPT_RESULTS_PER_DAY` new results a day (`src/app/calendar/deferWrite.ts`):
+person rows, months and 2027 previews together. After that every result is still shown, it is only not
+stored, and the next visit works it out again. The count runs after the response and only when there is
+something new to store, so a visit that finds its rows asks nothing and nobody waits for it.
+
+The nightly `dataRetention` job keeps calendar rows for 35 days and deletes at once what today's code
+cannot read (another prefix). Deleting rows does not make a Postgres table smaller on disk, so rows from
+before the packing are cleared once by emptying the whole table (`src/lib/db/emptyCalendarTable.ts`);
+it only stores results that can be worked out again.
+
+The free 2027 preview in Redis uses the same packing under its own key name, `year-preview:v2:`
+(`src/app/2027/yearTeaserCache.ts`); unpacked `v1` values run out by themselves after 26 hours.
+
 ### Plain month rows (`CALENDAR_V2`, `src/app/calendar/plainMonthServer.ts`)
 
-The easy calendar stores its finished view model (`PlainMonth`, about 79 KB) in `CalendarBuildCache`
-under the same calendar `birthKey`, with monthKey `plain:YYYY-MM:<locale>:p2:<deploy>`. A hit skips
-the natal read, the month cells and `assembleTiers`. `PlainMonth` also bakes in deriver output and the
+The easy calendar stores its finished view model (`PlainMonth`) in `CalendarBuildCache` under the same
+calendar `birthKey`, with monthKey `<prefix>plain:YYYY-MM:<locale>:pN:<deploy>` (`pN` =
+`PLAIN_MONTH_ROW_VERSION`). A hit skips the natal read, the month cells and `assembleTiers`. `PlainMonth`
+also bakes in deriver output and the
 plain word tables, which `CALENDAR_ENGINE_VERSION` does not cover, so the key carries the deploy tag:
 the first 12 characters of `VERCEL_GIT_COMMIT_SHA` (a Vercel system variable). Each deploy starts with
 fresh plain rows. When a new deploy writes its row, the same deferred write deletes that person's rows
-with the same `plain:YYYY-MM:<locale>:` prefix and another tag, so rows do not pile up per deploy; any
-left behind age out through the `dataRetention` `builtAt` sweep. With no deploy tag
-(local, tests, scripts) plain rows are neither read nor written. Bump `PLAIN_MONTH_ROW_VERSION` only to
-change the row shape within one deploy. Writes run after the response (`after()`), like the natal and
-month-cell writes.
+with the same `<prefix>plain:YYYY-MM:<locale>:` start and another tag, so rows do not pile up per deploy;
+any left behind age out through the `dataRetention` `builtAt` sweep. The month cells behind a finished
+month are not stored: nobody reads them again. With no deploy tag (local, tests, scripts) finished
+months are neither read nor written, and the month cells are kept instead. Bump
+`PLAIN_MONTH_ROW_VERSION` only to change the row shape within one deploy. Writes run after the response
+(`after()`), like the natal write.
 
 Date basis (where the viewer counts days, `src/lib/datetime/dayBasis.ts`): when that zone differs from
-the birthplace, the row is `plain@<IANA zone>:YYYY-MM:<locale>:p2:<deploy>` and its stale-row prefix is
+the birthplace, the row is `plain@<IANA zone>:YYYY-MM:<locale>:pN:<deploy>` and its stale-row prefix is
 `plain@<zone>:YYYY-MM:<locale>:`, which never overlaps the birthplace prefix. The month cells built for
 that zone fold the cell location into the options key (`makeOptionsKey` adds `cellLocation` only when
 passed). Birthplace keys and outputs are unchanged. Only zones that pass `strictIanaZone` (tzdata names

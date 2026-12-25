@@ -98,7 +98,7 @@ export default async function DestinypalPreview() {
   const natal = await getOrBuildNatalContext({ ...BIRTH, now })
   const [cells, focusDayCell, nextMonthCells] = await Promise.all([
     getOrBuildMonthCells(BIRTH, natal, TARGET_YEAR, TARGET_MONTH, { includeEvidence: false }),
-    getFocusDayCell(BIRTH, natal, TARGET_DAY_ISO),
+    getFocusDayCell(natal, TARGET_DAY_ISO),
     target.nextMonth
       ? getOrBuildMonthCells(BIRTH, natal, target.nextMonth.year, target.nextMonth.month, {
           includeEvidence: false,

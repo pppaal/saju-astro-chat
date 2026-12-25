@@ -29,8 +29,24 @@ vi.mock('@/lib/logger', () => ({
   },
 }))
 
+// 보존기간 스윕은 실제 코드(tests/lib/db/dataRetention.test.ts 가 그 규칙을 본다) — 여기선 순서만 센다.
+const order = vi.hoisted(() => [] as string[])
+vi.mock('@/lib/db/dataRetention', async (orig) => {
+  const actual = await orig<typeof import('@/lib/db/dataRetention')>()
+  return {
+    ...actual,
+    sweepDataRetention: vi.fn(async (now?: Date) => {
+      order.push('sweep')
+      return actual.sweepDataRetention(now)
+    }),
+  }
+})
+vi.mock('@/lib/db/databaseSize', () => ({ readDatabaseSize: vi.fn() }))
+
 import { GET, POST } from '@/app/api/cron/reset-credits/route'
 import { resetAllExpiredCredits, expireBonusCredits } from '@/lib/credits/creditService'
+import { readDatabaseSize } from '@/lib/db/databaseSize'
+import { logger } from '@/lib/logger'
 import { rateLimit } from '@/lib/rateLimit'
 
 describe('/api/cron/reset-credits', () => {
@@ -358,6 +374,43 @@ describe('/api/cron/reset-credits', () => {
       expect(data.bonusExpiration).toEqual(bonusResult)
       // 월간 충전 모델 폐지 → monthlyReset 필드 없음.
       expect(data).not.toHaveProperty('monthlyReset')
+    })
+
+    it('notes the size of the database after the sweep, in the result and in the log', async () => {
+      vi.mocked(expireBonusCredits).mockResolvedValue({ expired: 0, totalAmount: 0 })
+      const size = {
+        totalMb: 41.2,
+        largestTables: [{ table: 'PageView', mb: 12.5 }],
+      }
+      order.length = 0
+      vi.mocked(readDatabaseSize).mockImplementationOnce(async () => {
+        order.push('size')
+        return size
+      })
+
+      const response = await GET(
+        new NextRequest('http://localhost:3000/api/cron/reset-credits', {
+          headers: { authorization: 'Bearer test-secret' },
+        })
+      )
+
+      expect(await response.json()).toMatchObject({ success: true, databaseSize: size })
+      expect(order).toEqual(['sweep', 'size'])
+      expect(logger.warn).toHaveBeenCalledWith('[Cron] Database size:', size)
+    })
+
+    it('a size that cannot be read is null and does not fail the job', async () => {
+      vi.mocked(expireBonusCredits).mockResolvedValue({ expired: 0, totalAmount: 0 })
+      vi.mocked(readDatabaseSize).mockResolvedValueOnce(null)
+
+      const response = await GET(
+        new NextRequest('http://localhost:3000/api/cron/reset-credits', {
+          headers: { authorization: 'Bearer test-secret' },
+        })
+      )
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ success: true, databaseSize: null })
     })
 
     it('should include detailed statistics in response', async () => {

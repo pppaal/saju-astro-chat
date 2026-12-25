@@ -9,12 +9,22 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createHmac } from 'node:crypto'
 
 vi.mock('next/headers', () => ({ headers: vi.fn(async () => new Headers()) }))
+// after() 대역 — 기본은 요청 밖(던진다 → 바로 쓴다). inRequest 면 맡긴 일을 모아 둔다.
+const request = vi.hoisted(() => ({ on: false, tasks: [] as Array<() => unknown> }))
+vi.mock('next/server', async (orig) => ({
+  ...(await orig<typeof import('next/server')>()),
+  after: (task: () => unknown) => {
+    if (!request.on) throw new Error('`after` was called outside a request scope')
+    request.tasks.push(task)
+  },
+}))
 vi.mock('@/i18n/server', () => ({ detectServerLocale: vi.fn(async () => 'en') }))
-const rl = vi.hoisted(() => ({ allowed: true, calls: [] as string[] }))
+const rl = vi.hoisted(() => ({ allowed: true, keep: true, calls: [] as string[] }))
 vi.mock('@/lib/cache/redis-rate-limit', () => ({
   rateLimit: vi.fn(async (key: string) => {
     rl.calls.push(key)
-    return { allowed: rl.allowed, headers: new Headers() }
+    const allowed = key.startsWith('kept-results:') ? rl.keep : rl.allowed
+    return { allowed, headers: new Headers() }
   }),
 }))
 vi.mock('@/app/calendar/loadTierData', async (orig) => {
@@ -78,6 +88,7 @@ const {
   YEAR_TEASER_CACHE_TTL_SECONDS,
 } = await import('@/app/2027/yearTeaserCache')
 const { normalizeYearReportInput } = await import('@/lib/destiny/yearReport/input')
+const { BLOB_FORM, decodeBlob } = await import('@/lib/calendar-engine/blobCodec')
 
 const NOW = new Date('2027-01-20T17:00:00Z')
 const AUSTIN = {
@@ -90,7 +101,7 @@ const AUSTIN = {
   gender: 'female',
 }
 const BIRTH_VALUES = ['1992-03-14', '08:30', '30.2672', '-97.7431']
-const KEY_RE = /^year-preview:v1:[0-9a-f]{40}$/
+const KEY_RE = /^year-preview:v2:[0-9a-f]{40}$/
 
 const snap = (viewerTz: string, birthDate = '1992-03-14') =>
   normalizeYearReportInput(
@@ -150,7 +161,7 @@ describe('yearTeaserCacheKey (pure)', () => {
     const key = yearTeaserCacheKey(p, OPTS)!
     const s = p.snapshot
     const material = JSON.stringify([
-      1,
+      2,
       OPTS.tag,
       p.targetYear,
       p.lang,
@@ -192,7 +203,10 @@ describe('loadYearTeaser with the preview cache', () => {
     process.env.YEAR_REPORT_2027 = 'on'
     process.env.VERCEL_GIT_COMMIT_SHA = '0123456789abcdef0123456789abcdef01234567'
     process.env.NEXTAUTH_SECRET = 'dev-secret-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx'
+    request.on = false
+    request.tasks = []
     rl.allowed = true
+    rl.keep = true
     rl.calls = []
     owner.session = null
     owner.rows = []
@@ -235,6 +249,44 @@ describe('loadYearTeaser with the preview cache', () => {
     expect(b.birth).toEqual(a.birth)
   })
 
+  it('is stored packed: a fraction of the size, the same preview to the letter', async () => {
+    const r = await loadYearTeaser({ ...AUSTIN, vtz: 'America/New_York' }, NOW)
+    if (r.kind !== 'ok') throw new Error(r.kind)
+    const stored = store.sets[0].value as { __c?: string }
+    expect(stored.__c).toBe(BLOB_FORM)
+    const plain = JSON.stringify({ preview: r.preview, tz: r.tz, serverToday: r.serverToday })
+    expect(JSON.stringify(decodeBlob(stored))).toBe(plain)
+    expect(JSON.stringify(stored).length).toBeLessThan(plain.length / 3)
+  })
+
+  it('is written after the answer, and only within the daily number of the address', async () => {
+    request.on = true
+    const q = { ...AUSTIN, vtz: 'America/New_York' }
+    expect((await loadYearTeaser(q, NOW)).kind).toBe('ok')
+    expect(store.sets).toHaveLength(0)
+    await Promise.all(request.tasks.map((task) => task()))
+    expect(store.sets).toHaveLength(1)
+
+    // 넘은 주소 — 미리보기는 그대로 보이고, 저장만 하지 않는다.
+    request.tasks = []
+    rl.keep = false
+    const la = await loadYearTeaser({ ...AUSTIN, vtz: 'America/Los_Angeles' }, NOW)
+    expect(la.kind).toBe('ok')
+    await Promise.all(request.tasks.map((task) => task()))
+    expect(store.sets).toHaveLength(1)
+  })
+
+  it('a stored value that cannot be unpacked is a miss: computed again and replaced', async () => {
+    const q = { ...AUSTIN, vtz: 'America/New_York' }
+    await loadYearTeaser(q, NOW)
+    const key = store.sets[0].key
+    store.map.set(key, JSON.stringify({ __c: BLOB_FORM, d: 'bm90IGJyb3RsaQ==' }))
+    expect((await loadYearTeaser(q, NOW)).kind).toBe('ok')
+    expect(facts.builds).toBe(2)
+    expect((await loadYearTeaser(q, NOW)).kind).toBe('ok')
+    expect(facts.builds).toBe(2)
+  })
+
   it('different viewer zone → miss (dates are written in that zone)', async () => {
     const ny = await loadYearTeaser({ ...AUSTIN, vtz: 'America/New_York' }, NOW)
     const la = await loadYearTeaser({ ...AUSTIN, vtz: 'America/Los_Angeles' }, NOW)
@@ -255,7 +307,7 @@ describe('loadYearTeaser with the preview cache', () => {
 
   it('the cached value holds only the engine part: no owned, no birth body, no viewer zone field', async () => {
     await loadYearTeaser({ ...AUSTIN, vtz: 'America/New_York' }, NOW)
-    expect(Object.keys(store.sets[0].value as object).sort()).toEqual([
+    expect(Object.keys(decodeBlob<object>(store.sets[0].value)).sort()).toEqual([
       'preview',
       'serverToday',
       'tz',
