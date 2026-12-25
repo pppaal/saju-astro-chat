@@ -8,7 +8,7 @@
  * rows mean (roles, ten gods, relations, love years, today) is explained by the data's own legend,
  * and which system this answer may use is written into every message (buildScopeLine).
  */
-import { counselorForm } from '@/lib/config/counselorForm'
+import { usesSheet } from '@/lib/config/counselorForm'
 import { buildCounselorFree } from './counselorFree'
 import {
   ALL_SOURCES,
@@ -44,6 +44,6 @@ export function buildDestinyCounselorPrompt(
   sources: DestinySources = ALL_SOURCES,
   opts: DestinyPromptOptions = {}
 ): string {
-  if (counselorForm() === 'sheet') return buildCounselorFree('one', lang, sources, opts)
+  if (usesSheet()) return buildCounselorFree('one', lang, sources, opts)
   return `${buildCounselorRules(DESTINY, lang, sources, opts)}\n\n${ONE_PERSON_EXAMPLE[modeOf(sources)][lang]}`
 }

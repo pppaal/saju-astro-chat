@@ -10,7 +10,7 @@
  * in the [Caller] line, and the kind of relationship in the tone block (relationConfig), both written
  * by the route.
  */
-import { counselorForm } from '@/lib/config/counselorForm'
+import { usesSheet } from '@/lib/config/counselorForm'
 import { buildCounselorFree } from './counselorFree'
 import {
   ALL_SOURCES,
@@ -59,7 +59,7 @@ export function buildCompatibilityCounselorPrompt(
   opts: CompatPromptOptions = {}
 ): string {
   const { couple = true, ...options } = opts
-  if (counselorForm() === 'sheet') return buildCounselorFree('two', lang, sources, options)
+  if (usesSheet()) return buildCounselorFree('two', lang, sources, options)
   const rules = buildCounselorRules(COUPLE, lang, sources, options)
   return couple ? `${rules}\n\n${COUPLE_EXAMPLE[modeOf(sources)][lang]}` : rules
 }

@@ -65,7 +65,7 @@ import type { MissingTable } from '@/lib/destiny/counselorSheet'
 import { ASKED_ROWS, missingNote } from '@/lib/destiny/rawTables/check'
 import { buildRawExtras } from '@/lib/destiny/rawTables/extras'
 import { answeredQuestions, buildMustTell, failedAt } from '@/lib/destiny/mustTell'
-import { counselorForm } from '@/lib/config/counselorForm'
+import { counselorForm, usesSheet } from '@/lib/config/counselorForm'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
@@ -336,8 +336,9 @@ export async function POST(req: NextRequest) {
 
   let stableContext: string
   let dailyContext: string
-  // 보내는 글의 모양 — 계산 원본 표(sheet)나 옛 표(rules). 이 요청 안에서는 하나다.
-  const sheet = counselorForm() === 'sheet'
+  // 보내는 글의 모양 — 이 요청 안에서는 하나다. 계산 원본 표는 긴 답과 짧은 답이 같이 쓴다.
+  const form = counselorForm()
+  const sheet = usesSheet(form)
   // 이번 질문이 부른 표들 — 질문마다 달라 캐시 밖, 질문 바로 앞에 싣는다.
   const turnTables: string[] = []
   let dayTables: string | undefined

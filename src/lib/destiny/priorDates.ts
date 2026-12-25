@@ -8,7 +8,7 @@
 import { redactPersonalData } from '@/lib/llm/redactPersonalData'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import { FOLLOW_UP } from '@/lib/prompts/counselorRules'
-import { counselorForm } from '@/lib/config/counselorForm'
+import { usesSheet } from '@/lib/config/counselorForm'
 import type { CounselorLang } from './counselorRequest'
 
 /** 싣는 답 — 대화의 첫 답과 가장 새 답 둘. 답 하나에서 뽑는 글자 수. */
@@ -74,8 +74,8 @@ export function buildPriorDatesLine(
     m.role === 'assistant' && typeof m.content === 'string' && m.content.trim() ? [m.content] : []
   )
   if (!answers.length) return ''
-  // 짧은 부탁(COUNSELOR_FORM=sheet)은 답의 모양을 정하지 않는다 — 앞에서 말한 때만 싣는다.
-  const followUp = counselorForm() === 'sheet' ? '' : `${FOLLOW_UP[lang]}\n\n`
+  // 계산 원본 표를 싣는 모양은 답의 모양을 여기서 정하지 않는다 — 앞에서 말한 때만 싣는다.
+  const followUp = usesSheet() ? '' : `${FOLLOW_UP[lang]}\n\n`
   const shown =
     answers.length > NEWEST_ANSWERS + 1 ? [answers[0], ...answers.slice(-NEWEST_ANSWERS)] : answers
   const said = shown.flatMap(datedSentences)

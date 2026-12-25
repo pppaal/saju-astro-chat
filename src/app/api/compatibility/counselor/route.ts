@@ -79,7 +79,7 @@ import type { MissingTable } from '@/lib/destiny/counselorSheet'
 import { answeredQuestions, failedAt } from '@/lib/destiny/mustTell'
 import { ASKED_ROWS } from '@/lib/destiny/rawTables/check'
 import { without } from '@/lib/destiny/rawTables/whole'
-import { counselorForm } from '@/lib/config/counselorForm'
+import { counselorForm, usesSheet } from '@/lib/config/counselorForm'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import {
   BIRTH_TIMEZONE_REQUIRED_MESSAGE,
@@ -484,8 +484,9 @@ export async function POST(req: NextRequest) {
     // 참여자·[Meta]·사주/점성 synastry·composite·== Timing == 은 buildCompatCounselorContext
     // 가 만든다(라우트·덤프 하네스·정확도 테스트가 같은 함수). 날짜 의존 Timing 블록은 맨 끝 —
     // 안정 prefix 뒤에 붙어 하루 단위로만 바뀐다(compatTimingCache).
-    // 계산 원본 표(COUNSELOR_FORM=sheet)는 태어난 부분과 오늘 부분을 따로 저장해 둔다(coupleSheetStore).
-    const sheet = counselorForm() === 'sheet'
+    // 계산 원본 표는 태어난 부분과 오늘 부분을 따로 저장해 둔다(coupleSheetStore). 긴 답과 짧은 답이 같이 쓴다.
+    const form = counselorForm()
+    const sheet = usesSheet(form)
     const turnTexts = timeTexts(rawUserQuestion, priorTurns)
     const turnInput = {
       seeds: [person1Seed, person2Seed],
