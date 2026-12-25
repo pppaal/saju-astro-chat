@@ -524,12 +524,22 @@ export const compatibilityAnalysisSchema = z.object({
 
 export type CompatibilityAnalysis = z.infer<typeof compatibilityAnalysisSchema>
 
+/**
+ * 상담사의 한 사람 — 빈 시각('')은 '모름'(미입력)으로 읽는다. 최근 페어(localStorage)·저장된
+ * 채팅·예전 ?persons= 링크에 '' 가 남아 있을 수 있다. 값이 없으면 birthTimeAnchor 규약대로
+ * 시각 미상(시주 제외·정오 앵커)으로 계산되고, '00:00' + timeUnknown=false 는 실제 자정 그대로.
+ */
+const counselorPersonTimeSchema = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+  timeSchema.optional()
+)
+
 export const counselorPersonSchema = z.object({
   name: z.string().max(120).optional(),
   date: dateSchema.optional(),
-  time: timeSchema.optional(),
+  time: counselorPersonTimeSchema,
   birthDate: dateSchema.optional(),
-  birthTime: timeSchema.optional(),
+  birthTime: counselorPersonTimeSchema,
   gender: genderSchema.optional(),
   city: z.string().max(120).optional(),
   latitude: latitudeSchema.optional(),

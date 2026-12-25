@@ -59,6 +59,26 @@ describe('recentPairs', () => {
     expect(list[1].persons[0].name).toBe('C')
   })
 
+  // Pairs saved from the free page before the hand-over was repaired carry time ''.
+  it.each([
+    ['empty, marked unknown', { time: '', timeUnknown: true }],
+    ['empty, not marked (left blank)', { time: '', timeUnknown: false }],
+    ['empty, from before the mark existed', { time: '' }],
+    ['old 00:00 without a mark', { time: '00:00' }],
+    ['a leftover time under the mark', { time: '03:00', timeUnknown: true }],
+  ])('an unknown birth time comes back the way the picker writes it: %s', (_label, birth) => {
+    const [a, b] = pair('A', 'B')
+    pushRecentPair([{ ...a, ...birth }, b])
+    expect(getLatestPair()?.persons[0]).toMatchObject({ time: '00:00', timeUnknown: true })
+    expect(getLatestPair()?.persons[1]).toMatchObject({ time: '10:00', timeUnknown: false })
+  })
+
+  it('a real midnight stays midnight', () => {
+    const [a, b] = pair('A', 'B')
+    pushRecentPair([{ ...a, time: '00:00', timeUnknown: false }, b])
+    expect(getLatestPair()?.persons[0]).toMatchObject({ time: '00:00', timeUnknown: false })
+  })
+
   it('최대 5개만 유지', () => {
     for (const n of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) pushRecentPair(pair(n, `${n}2`))
     const list = getRecentPairs()

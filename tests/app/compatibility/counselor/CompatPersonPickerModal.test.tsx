@@ -204,6 +204,23 @@ describe('CompatPersonPickerModal', () => {
       expect(data[1]).toMatchObject({ name: '민지', gender: 'F', relation: 'lover' })
     })
 
+    // Clearing the time field leaves '' with "Unknown time" not ticked; that is no midnight.
+    it.each([
+      ['left empty', { time: '', timeUnknown: false }, true],
+      ['midnight typed in', { time: '00:00', timeUnknown: false }, false],
+    ])('sends a birth time that is %s as what it is', (_label, birth, timeUnknown) => {
+      const saved = { ...mockPersons[0] }
+      Object.assign(mockPersons[0], birth)
+      try {
+        const onSubmit = vi.fn()
+        render(<CompatPersonPickerModal onSubmit={onSubmit} />)
+        fireEvent.click(screen.getByRole('button', { name: 'Analyze' }))
+        expect(onSubmit.mock.calls[0][0][0]).toMatchObject({ time: '00:00', timeUnknown })
+      } finally {
+        Object.assign(mockPersons[0], saved)
+      }
+    })
+
     it('shows the validation error and does not call onSubmit when invalid', () => {
       validateState.error = '생년월일을 입력해 주세요'
       const onSubmit = vi.fn()

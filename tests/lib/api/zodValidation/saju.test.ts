@@ -835,6 +835,17 @@ describe('Compatibility Schema Tests', () => {
         }).success
       ).toBe(true)
     })
+
+    // An unknown birth time may arrive as '' (old links, recent pairs kept in the browser).
+    it.each(['time', 'birthTime'])('reads an empty %s as not given, keeps a real one', (key) => {
+      for (const blank of ['', '  ']) {
+        const r = counselorPersonSchema.safeParse({ name: 'John', [key]: blank, timeUnknown: true })
+        expect(r.success && r.data).toEqual({ name: 'John', timeUnknown: true })
+      }
+      const midnight = counselorPersonSchema.safeParse({ [key]: '00:00', timeUnknown: false })
+      expect(midnight.success && midnight.data).toEqual({ [key]: '00:00', timeUnknown: false })
+      expect(counselorPersonSchema.safeParse({ [key]: '25:99' }).success).toBe(false)
+    })
   })
 
   describe('compatibilityCounselorRequestSchema', () => {
