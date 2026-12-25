@@ -25,7 +25,12 @@ export function MyInfoSection({ profile, locale, loading, onEdit }: Props) {
     <section className={`mt-9 ${cardCls}`}>
       <div className="flex items-center justify-between">
         <h2 className={sectionLabelCls}>{locale === 'ko' ? '내 정보' : 'My info'}</h2>
-        <button type="button" onClick={onEdit} className={ghostBtnCls}>
+        <button
+          type="button"
+          onClick={onEdit}
+          disabled={!profile}
+          className={`${ghostBtnCls} disabled:cursor-not-allowed disabled:opacity-40`}
+        >
           <Pencil className="h-3.5 w-3.5" />
           {locale === 'ko' ? '수정' : 'Edit'}
         </button>
