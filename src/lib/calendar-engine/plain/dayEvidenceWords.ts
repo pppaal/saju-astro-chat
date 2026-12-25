@@ -498,7 +498,7 @@ export const POINT: Readonly<Record<string, PointWords>> = {
     p('the direction you are growing in', '내가 자라 가는 방향')
   ),
   Lilith: pt(
-    p('the Moon’s far point (Lilith)', '달의 가장 먼 점 릴리스'),
+    p('your birth Lilith (the Moon’s far point)', '내 본명 릴리스(달의 가장 먼 점)'),
     p('the parts of you that you keep to yourself', '혼자 간직하는 나의 면')
   ),
   Ascendant: pt(p('your rising sign', '내 상승점'), p('how you come across', '내가 드러나는 모습')),
@@ -666,7 +666,7 @@ export interface BecausePhrase {
   /** 주어가 여럿('slower two-hour windows') — EN 동사 'are'. */
   plural?: boolean
   /**
-   * full 이 이유를 말한다(오행의 역할 — 'which your chart finds hard,') — 길면 점성 이름을 먼저
+   * full 이 이유를 말한다(오행의 역할 — 'which is hard for you,') — 길면 점성 이름을 먼저
    * 줄이고 이것은 지킨다.
    */
   keep?: boolean

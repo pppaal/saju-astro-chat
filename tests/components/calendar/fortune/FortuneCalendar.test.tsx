@@ -714,7 +714,7 @@ describe('day sheet (mobile)', () => {
     const quiet = months[0].days[27]
     expect(drawnState(quiet.k)).toBe('none')
     quiet.acts!.mark =
-      'It’s a Metal Ox day. Metal suits you, but the Ox is the opposite of your Goat.'
+      'It’s a Metal Ox day. Metal is good for you, but the Ox is the opposite of your Goat.'
     expect((await read(quiet.iso)).why).toBe(`Why no mark: ${quiet.acts!.mark}`)
     await read('2026-12-24')
     // The older lists are all under 'More about this day'.
@@ -880,10 +880,11 @@ describe('day sheet (mobile)', () => {
     await flushFrames()
     openFold()
     const card = dialog().querySelector<HTMLElement>('[data-evidence]')!
+    // What was found, and that it is about nobody in particular: no verdict and no size.
     expect(card.textContent).toContain(
-      'Only where the planets stand counted here, and that is the same for everybody.'
+      'Venus at the star Antares. That’s the same for everybody, so it says nothing about you.'
     )
-    expect(card.textContent).not.toMatch(/Moon|Antares/)
+    expect(card.textContent).not.toContain('Moon')
   })
 
   it('a row that lifts and slows at once has no tag', async () => {
@@ -912,7 +913,7 @@ describe('day sheet (mobile)', () => {
     await flushFrames()
     openFold()
     expect(fold().textContent).toContain(
-      'Best hours: 7:30 am – 11:30 am (Seoul time). On this day these are Water hours, and Water suits you.'
+      'Best hours: 7:30 am – 11:30 am (Seoul time). On this day these are Water hours. Water is good for you.'
     )
     fireEvent.click(cell('2026-12-09'))
     await flushFrames()

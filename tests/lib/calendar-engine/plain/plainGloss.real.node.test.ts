@@ -256,7 +256,7 @@ describeRealEphemeris('plain gloss: reviewed engine -> shown pairs (3 births x 3
     expect(row('sample-1995', 20)).toEqual([
       'good',
       'Support from people close to you tends to come easily.',
-      "In saju, the day's Earth, which helps your chart, is a big lift.",
+      "In saju, the day's Earth, which is good for you, is a big lift.",
     ])
     expect(row('austin-1992', 4)[2]).toBe(
       'In astrology, the Moon at a bright star adds a big lift.'

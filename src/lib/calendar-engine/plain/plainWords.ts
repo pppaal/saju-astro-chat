@@ -111,11 +111,6 @@ const UI = {
   whyLine: { en: 'Why:', ko: '이유:' },
   // A day without a mark has a name of its own ('A day to speak up'), and this sentence is not the reason of it.
   whyNoMark: { en: 'Why no mark:', ko: '표시가 없는 이유:' },
-  /** The one Western reason of a day when it is no contact with the reader's own chart. */
-  evEveryone: {
-    en: 'Only where the planets stand counted here, and that is the same for everybody.',
-    ko: '행성이 있는 자리만 셈에 들어갔어요. 누구에게나 똑같은 자리예요.',
-  },
   howDecides: { en: 'How the calendar decides', ko: '달력이 정하는 방식' },
   zoneDiffers: {
     en: 'Your device is on a different time zone, so a date here can be up to a day ahead of or behind yours.',
@@ -552,8 +547,8 @@ export const say = {
   /** Birth time unknown. A saju day turns near midnight, so one end of the date is another birth day. */
   dayTurn: (time: string, before: boolean, locale: AppLocale) =>
     locale === 'ko'
-      ? `${time} ${before ? '전' : '이후'}에 태어났다면 사주에서는 ${before ? '하루 전날' : '다음 날'}에 태어난 거라서, 시각을 넣으면 달력이 달라져요.`
-      : `Born ${before ? 'before' : 'after'} ${time}? Add your birth time: in Korean astrology you were born ${before ? 'the day before' : 'the next day'}.`,
+      ? `${time} ${before ? '전' : '이후'}에 태어났다면 사주에서는 ${before ? '아직 그 전날' : '벌써 다음 날'}이에요. 태어난 시각을 넣어 주세요.`
+      : `Born ${before ? 'before' : 'after'} ${time}? In Korean astrology that ${before ? 'still counts as the day before' : 'already counts as the next day'}. Add your birth time.`,
   /** Born between January 1 and the turn of the saju year, or between that and the Lunar New Year. */
   yearAnimal: (own: string, other: string, locale: AppLocale) =>
     locale === 'ko'
@@ -605,13 +600,29 @@ export const say = {
     locale === 'ko'
       ? `가장 좋은 시간: ${hours} (${zone} 시간).`
       : `Best hours: ${hours} (${zone} time).`,
-  /** Why these hours. `of`: the elements of the hours above. */
-  hoursWhy: (names: readonly string[], locale: AppLocale) => {
-    const of = names.join(locale === 'ko' ? ' · ' : ' and ')
+  /** Why these hours. `names`: the elements of the hours above. `best`: the reader's best one (MonthKey.best). */
+  hoursWhy: (names: readonly string[], best: string | undefined, locale: AppLocale) => {
+    const of = [...names].sort((a, b) => Number(b === best) - Number(a === best))
     return locale === 'ko'
-      ? `이날 이때는 ${of}의 시간이라 나에게 잘 맞아요.`
-      : `On this day these are ${of} hours, and ${of} ${names.length > 1 ? 'suit' : 'suits'} you.`
+      ? `이날 이때는 ${of.join(' · ')}의 시간이에요. ${of
+          .map((n, i) => {
+            const more = i < of.length - 1
+            const how = n === best ? '가장 ' : ''
+            return `${josa(n, '은/는')} ${i ? '' : '나에게 '}${how}${more ? '좋고' : '좋아요'}`
+          })
+          .join(', ')}.`
+      : `On this day these are ${of.join(' and ')} hours. ${of
+          .map((n) => `${n} is ${n === best ? 'best' : 'good'} for you`)
+          .join(', ')}.`
   },
+  /**
+   * The one Western reason of a day when it is no contact with the reader's own chart: what it is, and that it
+   * says nothing about them. Never which way it counted. `what`: 'Venus is at the same … as the star Antares'.
+   */
+  sameForAll: (what: string, locale: AppLocale) =>
+    locale === 'ko'
+      ? `${what}. 누구에게나 똑같은 일이라, 나에 대한 얘기는 아니에요.`
+      : `${what.charAt(0).toUpperCase()}${what.slice(1)}. That’s the same for everybody, so it says nothing about you.`,
   askCaption: (credits: number, locale: AppLocale) =>
     locale === 'ko'
       ? `상담 채팅이 이 질문을 채운 채 열려요. 보내기 전에 고칠 수 있어요. 질문 하나에 ${credits}크레딧을 써요.`

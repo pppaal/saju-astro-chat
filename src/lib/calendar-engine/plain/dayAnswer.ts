@@ -51,17 +51,22 @@ export function actRows(
 export function foldReasons(day: PlainDay): PlainReason[] {
   if (!day.ev) return []
   const { groups, saju } = day.ev
-  const named = (day.acts?.keys ?? []).flatMap((k) => groups.find((g) => g.key === k) ?? [])
+  const named = (day.acts?.keys ?? []).flatMap(
+    (k) => groups.find((g) => g.key === k && g.system === 'saju') ?? []
+  )
   return [...named, ...saju.filter((r) => !named.some((n) => n.key === r.key))]
 }
 
 /**
- * The Western reason of the fold: the strongest contact with the reader's own chart. 'everyone': only
- * something that is the same for everybody counted, which says nothing about the reader. null: nothing did.
+ * The Western reason of the fold: the contact with the reader's own chart the window has named, else the
+ * strongest one. Only when there is none, something that is the same for everybody (`everyone`), which says
+ * nothing about the reader. null: nothing counted.
  */
-export function westReason(ev: PlainEvidence): PlainReason | 'everyone' | null {
-  if (!ev.astro?.everyone) return ev.astro
-  return ev.groups.find((g) => g.system === 'astrology' && !g.everyone) ?? 'everyone'
+export function westReason(ev: PlainEvidence, named: readonly string[] = []): PlainReason | null {
+  const own = ev.groups.filter((g) => g.system === 'astrology' && !g.everyone)
+  return (
+    own.find((g) => named.includes(g.key)) ?? (ev.astro?.everyone ? (own[0] ?? ev.astro) : ev.astro)
+  )
 }
 
 export function dayAnswer(

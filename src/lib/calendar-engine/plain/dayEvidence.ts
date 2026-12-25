@@ -313,18 +313,23 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     [natal.yongsin.primary, natal.yongsin.secondary].filter(Boolean) as FiveElement[]
   )
   const hard = new Set(natal.yongsin.avoid)
+  /** One scale for the elements on the whole page (dayActBecause.elementClause): best, good or hard for you. */
   const role = (e: FiveElement): string | null =>
-    helps.has(e)
+    e === natal.yongsin.primary
       ? L === 'ko'
-        ? '내 차트에 도움이 돼요'
-        : 'helps your chart'
-      : hard.has(e)
+        ? '나에게 가장 좋아요'
+        : 'is best for you'
+      : helps.has(e)
         ? L === 'ko'
-          ? '내 차트가 다루기 어려워요'
-          : 'is harder for your chart'
-        : null
-  const neutralRole = L === 'ko' ? '내 차트에 중립이에요' : 'is neutral for your chart'
-  /** ', but Wood is harder for your chart' · '. 물은 내 차트에 도움이 돼요' — 중립이면 붙이지 않는다. */
+          ? '나에게 좋아요'
+          : 'is good for you'
+        : hard.has(e)
+          ? L === 'ko'
+            ? '나에게 힘들어요'
+            : 'is hard for you'
+          : null
+  const neutralRole = L === 'ko' ? '나에게 보통이에요' : 'is neither good nor hard for you'
+  /** ', but Wood is hard for you' · '. 물은 나에게 좋아요' — 중립이면 붙이지 않는다. */
   const roleClause = (e: FiveElement): string => {
     const r = role(e)
     if (!r) return ''
@@ -678,16 +683,16 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
           if (L === 'ko') {
             G.label = `${josa(`${today}의 날`, '이', '가')} ${pw.ko} ${josa(birth, '과', '와')} ${VERB[f].ko}`
             if (fe && feRole === 'avoid')
-              G.long = `${G.label} (${gl}). 둘이 모여 ${josa(el(fe), '을', '를')} 만들어요 — 내 차트에는 다루기 어려워요`
+              G.long = `${G.label} (${gl}). 둘이 모여 ${josa(el(fe), '을', '를')} 만들어요 — ${josa(el(fe), '은', '는')} ${role(fe)}`
             else if (fe && feRole === 'useful')
-              G.long = `${G.label} (${gl}). 둘이 모여 ${josa(el(fe), '을', '를')} 만들어요 — 내 차트에 도움이 돼요`
+              G.long = `${G.label} (${gl}). 둘이 모여 ${josa(el(fe), '을', '를')} 만들어요 — ${josa(el(fe), '은', '는')} ${role(fe)}`
             else G.long = `${G.label} (${gl})`
           } else {
             G.label = `${today} day ${VERB[f].en} your ${pw.en} ${birth}`
             if (fe && feRole === 'avoid')
-              G.long = `${today} day and your ${pw.en} ${birth} (${gl}) build ${el(fe)}, which is harder for your chart`
+              G.long = `${today} day and your ${pw.en} ${birth} (${gl}) build ${el(fe)}, which ${role(fe)}`
             else if (fe && feRole === 'useful')
-              G.long = `${G.label} (${gl}) to build ${el(fe)}, which helps your chart`
+              G.long = `${G.label} (${gl}) to build ${el(fe)}, which ${role(fe)}`
             else G.long = `${G.label} (${gl})`
           }
         }
@@ -706,7 +711,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
           (fams.includes('clash')
             ? ' 충은 사주에서 가장 센 당김 가운데 하나예요.'
             : fe && feRole === 'avoid'
-              ? ` 둘이 모여 ${josa(el(fe), '을', '를')} 만드는데, 내 차트에는 다루기 어려워요.`
+              ? ` 둘이 모여 ${josa(el(fe), '을', '를')} 만드는데, ${josa(el(fe), '은', '는')} ${role(fe)}.`
               : '')
       } else {
         G.mean =
@@ -714,7 +719,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
           (fams.includes('clash')
             ? '; a clash is one of the strongest pulls in saju.'
             : fe && feRole === 'avoid'
-              ? `. Together they build ${el(fe)}, which is harder for your chart.`
+              ? `. Together they build ${el(fe)}, which ${role(fe)}.`
               : '.')
       }
       return
@@ -817,11 +822,11 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       G.mean =
         L === 'ko'
           ? good
-            ? '사주의 시간 기호가 내 차트에 맞는 시간이에요.'
-            : '사주의 시간 기호가 내 차트에 버거운 시간이에요.'
+            ? '사주의 시간 기호가 나에게 좋은 시간이에요.'
+            : '사주의 시간 기호가 나에게 힘든 시간이에요.'
           : good
-            ? 'Hours whose saju sign suits your chart.'
-            : 'Hours whose saju sign is harder for your chart.'
+            ? 'Hours whose saju sign is good for you.'
+            : 'Hours whose saju sign is hard for you.'
       return
     }
     if (G.key.startsWith('pattern:')) {
@@ -1033,7 +1038,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
     })
     /**
      * 오행의 역할이 띠 방향과 같으면(도움 되는 오행 · 올림, 어려운 오행 · 내림) 그 역할이 곧 이유다 —
-     * 줄의 긴 이름('…, but Earth is harder for your chart')에 이미 있는 말. 역할이 반대거나 중립이면 null.
+     * 줄의 긴 이름('…, but Earth is hard for you')에 이미 있는 말. 역할이 반대거나 중립이면 null.
      */
     const roleOf = (e: FiveElement | undefined): 'helps' | 'hard' | null => {
       if (!e) return null
@@ -1042,9 +1047,8 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       return null
     }
     const roleEn = (r: 'helps' | 'hard') =>
-      r === 'helps' ? 'which helps your chart,' : 'which your chart finds hard,'
-    const roleKo = (r: 'helps' | 'hard') =>
-      r === 'helps' ? '내 차트에 도움이 되는' : '내 차트가 다루기 어려운'
+      r === 'helps' ? 'which is good for you,' : 'which is hard for you,'
+    const roleKo = (r: 'helps' | 'hard') => (r === 'helps' ? '나에게 좋은' : '나에게 힘든')
     const bodyWord = (b: string): string => {
       const B = BODY[b]?.[L]
       if (!B) return ko ? '행성' : 'a planet'
@@ -1139,7 +1143,7 @@ export function buildDayEvidence(input: DayEvidenceInput): DayEvidenceResult {
       const A = animal(r0.luckChar)
       const B = animal(r0.natalChar)
       // 짝 · 손잡기인데 내림 — 둘이 모여 만드는 오행이 내 차트가 다루기 어려운 오행이다(카드 줄의
-      // 긴 이름 '… build Fire, which is harder for your chart' 에 이미 있는 말). 'a pairing … is a
+      // 긴 이름 '… build Fire, which is hard for you' 에 이미 있는 말). 'a pairing … is a
       // pull' 이 앞뒤가 안 맞게 들리지 않게 그 오행을 주어로('the Fire built with your birth-hour
       // Rabbit'). 역할('which your chart finds hard')까지 넣으면 22 낱말에 들지 않아 이름만.
       const fe = COOPERATIVE_KINDS.has(r0.kind) ? formedElementOf(r0) : undefined

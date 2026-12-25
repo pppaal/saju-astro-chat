@@ -338,7 +338,13 @@ export function DayRead(props: DayReadProps) {
             {ev && (
               <>
                 <h4>{ui('everyReason', L)}</h4>
-                <EvidenceCard ev={ev} saju={foldReasons(day)} locale={L} gloss={(s) => g(t(s))} />
+                <EvidenceCard
+                  ev={ev}
+                  saju={foldReasons(day)}
+                  named={day.acts?.keys}
+                  locale={L}
+                  gloss={(s) => g(t(s))}
+                />
               </>
             )}
             {(hoursLine || evs.length > 0) && (
@@ -357,7 +363,7 @@ export function DayRead(props: DayReadProps) {
                             </EditBirthLink>
                           </>
                         ) : (
-                          `${hoursLine}${hoursOf.length > 0 ? ` ${say.hoursWhy(hoursOf, L)}` : ''}`
+                          `${hoursLine}${hoursOf.length > 0 ? ` ${say.hoursWhy(hoursOf, month.key?.best, L)}` : ''}`
                         )}
                       </span>
                     </p>

@@ -38,7 +38,7 @@ const STEM: PlainReason = {
   tag: { size: 'big', dir: 'lift' },
   lift: 9.2,
   pull: 0,
-  mean: "Earth helps your chart, and it sets the day's theme: learning and support from others.",
+  mean: "Earth is best for you, and it sets the day's theme: learning and support from others.",
 }
 const RUB: PlainReason = {
   key: 'rel:辰|year|b',
@@ -186,7 +186,7 @@ export function actsOf(d: number, k: DayKind): DayActs {
       ? null
       : k === 'easy'
         ? 'It’s a Fire Rooster day. The Rooster is the opposite of your birth-month Rabbit (work).'
-        : 'It’s an Earth Rooster day. Earth suits you best of all, and the Rooster is one of your two helper animals.',
+        : 'It’s an Earth Rooster day. Earth is best for you, and the Rooster is one of your two helper animals.',
     ...(k === 'easy'
       ? {}
       : {
@@ -196,7 +196,7 @@ export function actsOf(d: number, k: DayKind): DayActs {
 }
 export const KEY: MonthKey = {
   who: {
-    text: 'In Korean astrology you were born on a Fire day: you remember the small things people tell you. Earth and Metal days suit you best.',
+    text: 'In Korean astrology you were born on a Fire day: you remember the small things people tell you. Best for you: Earth days. Good for you: Metal days.',
   },
   signs: [
     { part: 'Family', animal: 'Dog', from: 'birth year', art: 'dog' },

@@ -13,7 +13,7 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainEvidence, PlainReason } from '@/lib/calendar-engine/plain/plainTypes'
 import { westReason } from '@/lib/calendar-engine/plain/dayAnswer'
-import { tagGlossEn, tagWords, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { say, tagGlossEn, tagWords, ui } from '@/lib/calendar-engine/plain/plainWords'
 import styles from './FortuneCalendar.module.css'
 
 const TAG_CLASS = { lift: styles.tLift, pull: styles.tPull, mix: undefined } as const
@@ -47,17 +47,20 @@ function ReasonRow({
 export function EvidenceCard({
   ev,
   saju,
+  named,
   locale: L,
   gloss,
 }: {
   ev: PlainEvidence
   /** The Korean-astrology rows to show (dayAnswer.foldReasons). */
   saju: readonly PlainReason[]
+  /** The rows the "Why:" has named (DayActs.keys). */
+  named?: readonly string[]
   locale: AppLocale
   /** 보이는 글의 화면 풀이(EN) — 부르는 쪽이 띠 기준(lunarYearAnimal) · 시제를 넣어 넘긴다. */
   gloss: (s: string) => string
 }) {
-  const west = westReason(ev)
+  const west = westReason(ev, named)
   return (
     <div data-evidence="">
       {saju.length > 0 && (
@@ -73,8 +76,9 @@ export function EvidenceCard({
       {west && (
         <>
           <h5>{ui('groupAstro', L)}</h5>
-          {west === 'everyone' ? (
-            <p>{ui('evEveryone', L)}</p>
+          {west.everyone ? (
+            // Without its first words ('Sky event for everyone: '), and without a tag: it is no verdict.
+            <p>{say.sameForAll(gloss(west.long).replace(/^[^:]+: /, ''), L)}</p>
           ) : (
             <ul className={styles.reasons}>
               <ReasonRow r={west} locale={L} gloss={gloss} />

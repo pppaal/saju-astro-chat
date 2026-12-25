@@ -656,18 +656,13 @@ function sajuPlain(c: SajuSide, locale: Locale): string {
     if (locale === 'ko') {
       const role =
         sign > 0
-          ? ` ${josa(st, '은', '는')} 내 차트에 도움이 돼요.`
+          ? ` ${josa(st, '은', '는')} 나에게 좋아요.`
           : sign < 0
-            ? ` ${josa(st, '은', '는')} 내 차트에는 다루기 어려워요.`
+            ? ` ${josa(st, '은', '는')} 나에게 힘들어요.`
             : ''
       return `${themeMechanism(c, locale, true)}. 오늘의 주제: ${theme}.${role}`
     }
-    const role =
-      sign > 0
-        ? ` ${st} is an element that helps your chart.`
-        : sign < 0
-          ? ` ${st} is an element your chart finds harder to use.`
-          : ''
+    const role = sign > 0 ? ` ${st} is good for you.` : sign < 0 ? ` ${st} is hard for you.` : ''
     return `${themeMechanism(c, locale, true)}. Today's theme: ${theme}.${role}`
   }
   const r = c.relation!
@@ -699,13 +694,13 @@ function sajuPlain(c: SajuSide, locale: Locale): string {
     if (locale === 'ko') {
       built =
         c.elementRole === 'useful'
-          ? ` 둘이 모여 ${josa(e, '을', '를')} 만들어요 — 내 차트에 도움이 돼요.`
-          : ` 둘이 모여 ${josa(e, '을', '를')} 만들어요 — 내 차트에는 다루기 어려워요.`
+          ? ` 둘이 모여 ${josa(e, '을', '를')} 만들어요 — ${josa(e, '은', '는')} 나에게 좋아요.`
+          : ` 둘이 모여 ${josa(e, '을', '를')} 만들어요 — ${josa(e, '은', '는')} 나에게 힘들어요.`
     } else {
       built =
         c.elementRole === 'useful'
-          ? ` Together they build ${e}, an element that helps your chart.`
-          : ` Together they build ${e}, an element your chart finds harder to use.`
+          ? ` Together they build ${e}, which is good for you.`
+          : ` Together they build ${e}, which is hard for you.`
     }
   }
   if (locale === 'ko') {

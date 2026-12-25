@@ -637,13 +637,13 @@ describeRealEphemeris("'Why this mark' across months and zones (synthetic people
     expect(seen).toBeGreaterThan(0)
   })
 
-  it('second saju rows say whether the element helps or is harder for the chart', () => {
+  it('second saju rows say with one word whether the element is best, good or hard for the reader', () => {
     for (const [name, b] of months) {
       for (const d of b.plain.days) {
         for (const r of d.ev?.saju.slice(1) ?? []) {
           if (r.key !== 'stem' && r.key !== 'branchFlow') continue
           expect(r.text, `${name} ${d.iso}`).toMatch(
-            /helps your chart|harder for your chart|day pairs with/
+            /(?:is|are) (?:best|good|hard|neither good nor hard) for you|day pairs with/
           )
         }
       }

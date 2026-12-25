@@ -341,7 +341,7 @@ describe('plain wording is honest and paired', () => {
         'en'
       ),
       say.shareMonth('January', 'en'),
-      say.dayTurn('11:51 pm', false, 'en'),
+      say.dayTurn('11:30 pm', false, 'en'),
       say.westSigns('Sun in Taurus', 'en'),
       say.shareNote('My best day is Monday the 4th.', 'en'),
       ...[1, 2, 3, 4].map((n) => say.signsTitle(n, 'en')),
@@ -420,11 +420,16 @@ describe('plain wording is honest and paired', () => {
     expect(say.bestHours('오전 7시 반–11시 반', 'ko')).toBe('오전 7시 반–11시 반이 가장 좋아요')
     expect(say.bestHours('3–11 pm', 'en')).toBe('best 3–11 pm')
     // The same clock hours carry another element on another day, so the sentence says that they do.
-    expect(say.hoursWhy(['Water'], 'en')).toBe(
-      'On this day these are Water hours, and Water suits you.'
+    expect(say.hoursWhy(['Water'], undefined, 'en')).toBe(
+      'On this day these are Water hours. Water is good for you.'
     )
-    expect(say.hoursWhy(['Water', 'Wood'], 'en')).toContain('Water and Wood suit you.')
-    expect(say.hoursWhy(['물', '나무'], 'ko')).toContain('물 · 나무의 시간이라 나에게 잘 맞아요.')
+    // The words of the line under the birthday, the best one first.
+    expect(say.hoursWhy(['Water', 'Wood'], 'Wood', 'en')).toBe(
+      'On this day these are Wood and Water hours. Wood is best for you, Water is good for you.'
+    )
+    expect(say.hoursWhy(['물', '나무'], '나무', 'ko')).toBe(
+      '이날 이때는 나무 · 물의 시간이에요. 나무는 나에게 가장 좋고, 물은 좋아요.'
+    )
     expect(say.signsTitle(3, 'en')).toBe('Your three signs')
     expect(say.signsTitle(4, 'ko')).toBe('내 네 자리')
     expect(say.helperAnimals(['돼지', '닭'], 'ko')).toContain('돼지 · 닭이에요.')
@@ -485,11 +490,11 @@ describe('plain wording is honest and paired', () => {
   })
 
   it('birth time unknown: the other end of the birth date is said in one sentence', () => {
-    expect(say.dayTurn('11:51 pm', false, 'en')).toBe(
-      'Born after 11:51 pm? Add your birth time: in Korean astrology you were born the next day.'
+    expect(say.dayTurn('11:30 pm', false, 'en')).toBe(
+      'Born after 11:30 pm? In Korean astrology that already counts as the next day. Add your birth time.'
     )
     expect(say.dayTurn('12:20 am', true, 'en')).toBe(
-      'Born before 12:20 am? Add your birth time: in Korean astrology you were born the day before.'
+      'Born before 12:20 am? In Korean astrology that still counts as the day before. Add your birth time.'
     )
     expect(say.dayTurn('오전 12:20', true, 'ko')).toContain('오전 12:20 전에 태어났다면')
   })

@@ -189,6 +189,8 @@ export interface MonthKey {
   /** The line under the birthday. null: the birth element depends on the unknown hour. */
   who: { text: string } | null
   signs: SignRow[]
+  /** The name of the element that is best for the reader ('Water'). Missing when the unknown hour decides it. */
+  best?: string
   /** Birth time unknown: when the saju day turns on the birth date, and what to do about it. */
   turn?: string
   /** Born near the start of a year: why the animal of the birth year is not the one the reader may know. */
