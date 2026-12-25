@@ -7,8 +7,9 @@ aliases: [자미두수, 紫微斗數, Zi Wei Dou Shu]
 
 # Zi Wei Dou Shu Doctrine (자미두수, 紫微斗數)
 
-> The rules behind the calculation engine in [`src/lib/ziwei`](../../src/lib/ziwei/index.ts). Nothing in the app reads
-> the engine yet: no screen, route, prompt or price. Settled 2026-12-23. Change a rule here first, then in code, and
+> The rules behind the calculation engine in [`src/lib/ziwei`](../../src/lib/ziwei/index.ts). The two
+> counselors read it as tables ([`rawTables/ziwei.ts`](../../src/lib/destiny/rawTables/ziwei.ts)) when saju and
+> astrology are both on; no screen shows a chart. Settled 2026-12-23. Change a rule here first, then in code, and
 > raise `ZIWEI_ENGINE_VERSION` when a result changes.
 
 Branches are counted 子=0 … 亥=11 and stems 甲=0 … 癸=9. All sums are mod 12 (mod 10 for stems).

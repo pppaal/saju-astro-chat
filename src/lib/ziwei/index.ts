@@ -1,6 +1,7 @@
 /**
- * Zi Wei Dou Shu (자미두수, 紫微斗數) calculation engine. Calculation only: no screen, route or prompt
- * reads it yet. Rules, sources and disputes: docs/doctrine/ziwei.md.
+ * Zi Wei Dou Shu (자미두수, 紫微斗數) calculation engine. Calculation only. The two counselors read it as
+ * tables (lib/destiny/rawTables/ziwei.ts); no screen shows a chart. Rules, sources and disputes:
+ * docs/doctrine/ziwei.md.
  *
  *   const result = calculateZiweiChart(birth)          // natal chart, or "needs the birth hour"
  *   if (result.status === 'ok') ziweiLayersNow(result.chart, reader, now)

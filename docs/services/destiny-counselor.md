@@ -26,14 +26,27 @@ status: living
 - **코드**가 글자와 별자리 위치, 평생의 모든 때를 계산해 표로 적는다.
 - **AI**는 그것이 묻는 사람에게 무슨 뜻인지를 읽는다. 자리와 날짜는 표에 있는 것만 쓴다.
 - 규칙과 풀어 쓴 자료가 길수록 답이 딱딱하고 얇아졌다. 그래서 짧은 부탁과 계산 원본 표를 보낸다. 환경 변수
-  `COUNSELOR_FORM` 이 정한다: `sheet`(기본) 또는 `rules`(되돌리는 길,
-  [`counselorForm.ts`](../../src/lib/config/counselorForm.ts)).
+  `COUNSELOR_FORM` 이 정한다([`counselorForm.ts`](../../src/lib/config/counselorForm.ts)): `long`(기본, 긴 답),
+  `sheet`(되돌리는 길, 자미두수 없는 같은 표와 짧은 답), `rules`(더 옛 모양).
 
-## 계산 원본 표 (기본)
+## 긴 답 (기본)
 
-- 부탁: [`counselorFree.ts`](../../src/lib/prompts/counselorFree.ts). 짧은 두 문단, 경우에 맞는 문장(두 사람, 한쪽
-  시스템만, 시간 미상), 안전 목록. 길이, 개수, 모양을 정하는 말은 없다. 답에 흠이 보여도 줄을 더하지 않는다. 글자 수는
-  [`counselorFree.test.ts`](../../tests/lib/prompts/counselorFree.test.ts)가 지킨다.
+- 부탁: [`counselorLong.ts`](../../src/lib/prompts/counselorLong.ts). 누구의 목소리인지, 긴 답이 무엇으로 채워지는지,
+  경우에 맞는 문장(두 사람, 한쪽 시스템만, 시간 미상), 안전 목록. 길이는 말이 아니라 차트의 사실로 채운다. 안전 목록은
+  어느 모양에서나 같은 글이다. [`counselorLong.test.ts`](../../tests/lib/prompts/counselorLong.test.ts)가 글자 수와 안전
+  목록을 지킨다. 짧은 답의 부탁은 [`counselorFree.ts`](../../src/lib/prompts/counselorFree.ts).
+- 자미두수: 사주와 점성술이 다 켜져 있으면 [`rawTables/ziwei.ts`](../../src/lib/destiny/rawTables/ziwei.ts)의 표 넷이 함께
+  간다. 규칙은 [[ziwei|자미두수 교리]]. 태어난 시간을 모르면 명반이 없고 자료의 한 줄이 그렇다고 말한다. 성별을 모르면 10년
+  단위(대한)만 없다. 바탕 표가 아니라서, 만들지 못하면 사주와 점성술만으로 답한다.
+- 길이의 상한은 [`llm-policy.ts`](../../src/lib/config/llm-policy.ts)와
+  [`streamLimits.ts`](../../src/lib/counselor/streamLimits.ts)에 있다. 답은 요청을 받은 때부터 285초에 스스로 멈춘다. 경로의
+  300초보다 먼저라서 그때까지 쓴 글이 저장된다. 끝나지 않은 답이 크레딧에 하는 일은 어느 모양에서나 같다.
+- 이어지는 질문에는 앞의 긴 답 전체가 아니라 짧은 기억이 간다([`priorAnswer.ts`](../../src/lib/counselor/priorAnswer.ts)):
+  제목, 제목마다 첫 문장, 날짜가 있는 문장, 마지막 문단, 많아도 4,000자. 같은 답은 늘 같은 글이 된다. 저장본과 화면에는
+  답 전체가 남는다.
+
+## 계산 원본 표
+
 - 표: [`rawTables/`](../../src/lib/destiny/rawTables/person.ts). 태어난 부분(원국, 10년 단위 전부, 태어난 해부터 만
   90세까지의 해, 출생 차트, 회귀, 프로그레션)과 오늘 부분(뒤의 두 해까지의 달, 40일, 해마다의 집, 솔라 리턴, 정확히
   닿는 날). 고르거나 풀이하지 않는다. 이름과 태어난 곳은 없다. 영어 표는 글자 표가 앞에 있다.
@@ -44,7 +57,12 @@ status: living
   크레딧을 되돌린다.
 - 다른 때를 물으면([`rawTables/extras.ts`](../../src/lib/destiny/rawTables/extras.ts)) 표에 없는 줄만 질문 앞에 붙인다. 무엇이
   언제 붙는지는 아래 '질문이 더하는 것'.
-- 메모: [`mustTell/`](../../src/lib/destiny/mustTell/index.ts). 이 답에 꼭 나와야 할 이야기를 코드가 골라 질문 바로 앞에
+- 빠지면 안 되는 것(긴 답): 아래 메모와 같은 사실에 자미두수가 더해지고([`mustTell/long.ts`](../../src/lib/destiny/mustTell/long.ts)),
+  말할 때마다 그 안의 달 전부와 정확히 닿는 날 전부가 앞에 붙는다
+  ([`longTimes.ts`](../../src/lib/destiny/mustTell/longTimes.ts)). 좋은 때는 그 안의 달도 좋아야 고른다. 달의 절반 이상이
+  부딪히거나 힘든 각이 도움 되는 각보다 많으면 '그나마 나은 때' 하나만 말한다. 이어 물으면 앞에서 부탁한 것은 모두 빼고 새
+  질문의 사실로 채운다. [`mustTellLong.real.node.test.ts`](../../tests/accuracy/mustTellLong.real.node.test.ts)가 지킨다.
+- 메모(짧은 답): [`mustTell/`](../../src/lib/destiny/mustTell/index.ts). 이 답에 꼭 나와야 할 이야기를 코드가 골라 질문 바로 앞에
   붙인다(저장하는 앞부분이 아니다). 질문의 종류는 [`kind.ts`](../../src/lib/destiny/mustTell/kind.ts)가 낱말로 읽고
   (평생 풀이, 성격, 돈, 일, 연애, 건강 습관, 한 해, 이사, 가족, 공부), 종류마다 볼 사실은
   [`points.ts`](../../src/lib/destiny/mustTell/points.ts), 좋은 때와 조심할 때를 세는 법은
@@ -86,6 +104,7 @@ status: living
 | 프로펙션, 솔라 리턴      | 점성술, 시간과 곳을 알 때    | 싣는 나이와 해마다 한 줄                                              |
 | 트랜짓                   | 점성술                       | 느린 행성마다 한 줄, 닿는 날이 없으면 `-`                             |
 | 두 사람 사이             | 두 사람                      | 사주 세 줄, 두 차트의 각도, 서로의 하우스                             |
+| 자미두수 표 넷           | 긴 답, 둘 다, 시간을 알 때   | 열두 궁, 대한(성별을 알 때), 해마다, 달마다                           |
 | 더해지는 줄              | 질문이 표에 없는 때를 부르면 | 부른 해, 달, 날, 생일, 트랜짓(빠른 행성도), 일식과 월식마다           |
 
 \* 바탕 표. 관계와 만 18세 미만은 표의 낱말만 바꾸고 어떤 표가 있는지는 바꾸지 않는다.

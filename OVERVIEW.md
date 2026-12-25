@@ -81,9 +81,11 @@ tiers). There is no dedicated `/api/calendar` route.
 
 The counselor builds (and caches) the calculated tables in two parts, birth
 and today (`src/lib/destiny/rawTables/`, reached through
-`ensureCounselorContext`), puts a short instruction in front of them
-(`src/lib/prompts/counselorFree.ts`), then streams Claude over SSE.
-`COUNSELOR_FORM=rules` goes back to the long rules and data tables. Billed per message; failed/empty streams auto-refund the charged credit.
+`ensureCounselorContext`), puts a short instruction in front of them that asks
+for a long answer (`src/lib/prompts/counselorLong.ts`), then streams Claude over
+SSE. With both systems on, the Zi Wei Dou Shu tables join them. `COUNSELOR_FORM`
+goes back: `sheet` to the short answer without Zi Wei, `rules` to the long rules
+and data tables. Billed per message; failed/empty streams auto-refund the charged credit.
 
 ### Compatibility counselor
 
