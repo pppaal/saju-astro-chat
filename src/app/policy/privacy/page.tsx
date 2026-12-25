@@ -8,7 +8,7 @@ const CONTROLLER_NAME = 'Paul Rhee (individual)'
 // 사업자 등록·정식 보호책임자 지정 완료 시 직책·전화번호를 본 페이지에 게시한다.
 const CPO_NAME = 'Paul Rhee'
 const CPO_TITLE = 'Operator (sole proprietor) acting as Privacy Officer'
-const EFFECTIVE_DATE = '2026-05-27'
+const EFFECTIVE_DATE = '2026-12-25'
 
 const sections: PolicySection[] = [
   {
@@ -124,8 +124,8 @@ const sections: PolicySection[] = [
     id: 'changes',
     title: '14. Changes to this Policy',
     titleKo: '14. 방침 변경',
-    body: `We may update this Privacy Policy from time to time. Material changes take effect after notice (7 days for minor changes, 30 days for significant changes). Continued use after the effective date constitutes acceptance.\nLast Updated: ${EFFECTIVE_DATE}`,
-    bodyKo: `본 방침은 변경될 수 있으며, 중대한 변경은 사전 고지 후 효력이 발생합니다(경미한 변경은 7일, 중대한 변경은 30일). 시행일 이후에도 계속 이용하시는 경우 변경에 동의하신 것으로 간주됩니다.\n최종 업데이트: ${EFFECTIVE_DATE}`,
+    body: `We may update this Privacy Policy from time to time. The date below shows when it last changed. Continued use after that date constitutes acceptance.\nLast Updated: ${EFFECTIVE_DATE}`,
+    bodyKo: `본 방침은 변경될 수 있으며, 마지막으로 바뀐 날짜를 아래에 적습니다. 그 날짜 이후에도 계속 이용하시는 경우 변경에 동의하신 것으로 간주됩니다.\n최종 업데이트: ${EFFECTIVE_DATE}`,
   },
 ]
 

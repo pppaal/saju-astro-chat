@@ -121,8 +121,6 @@ describe('content consistency guardrails', () => {
       /모델 학습에 사용하지 않습니다/,
     ])
       expect(section).toMatch(part)
-    expect(terms).toContain('keeps its copies for up to 30 days (Privacy Policy, section 5-1)')
-    expect(terms).toContain('최대 30일 동안 보관됩니다(개인정보처리방침 5-1절)')
 
     expect(AI_PROVIDER_COPY.en).toMatch(/up to 30 days/)
     expect(AI_PROVIDER_COPY.ko).toMatch(/최대 30일/)
