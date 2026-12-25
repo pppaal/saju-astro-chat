@@ -521,11 +521,16 @@ describe('onSendFailure', () => {
     expect(args.setError).toHaveBeenCalledWith('Please sign in to ask a question.')
   })
 
-  it('opens the credit modal on payment_required', () => {
+  it('opens the credit modal on payment_required, and leaves a line for when it is closed', () => {
     const { args, config } = setup()
     config.onSendFailure(new Error('payment_required'))
     expect(mockShowDepleted).toHaveBeenCalled()
-    expect(args.setError).not.toHaveBeenCalled()
+    expect(mockGetErrorMessage).toHaveBeenLastCalledWith(
+      new Error('INSUFFICIENT_CREDITS'),
+      expect.any(String),
+      expect.anything()
+    )
+    expect(args.setError).toHaveBeenCalledWith('localized-error')
   })
 
   it('uses the shared localizer for generic errors', () => {

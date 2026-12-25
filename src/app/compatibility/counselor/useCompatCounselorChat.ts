@@ -390,9 +390,12 @@ export function useCompatCounselorChat(
       if (errMsg === 'login_required') {
         setError(CHAT_WORDS[isKo ? 'ko' : 'en'].signInFirst)
       } else if (errMsg === 'payment_required') {
-        // 크레딧 소진 → 인라인 에러 대신 전역 크레딧 안내 모달을 띄운다
-        // (운명 상담사·타로와 동일한 UX).
+        // 크레딧 부족 → 전역 크레딧 안내 모달. 닫은 뒤에도 답이 왜 없는지 보이게
+        // 입력창 위에 한 줄을 남긴다(운명 상담사와 같다).
         showDepleted()
+        const lang = isKo ? 'ko' : 'en'
+        const noCredits = new Error('INSUFFICIENT_CREDITS')
+        setError(getCounselorErrorMessage(noCredits, lang, CHAT_I18N[lang].error))
       } else {
         // Use the shared counselor localizer — same 429/5xx/timeout
         // branches as 운명상담사. raw `[Failed (500): …]` 태그는 사용자에게
