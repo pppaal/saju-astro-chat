@@ -66,6 +66,8 @@ interface UseChatApiReturn {
   help: HelpFirst
   /** 잘린 마지막 답변 재요청 — 직전 turn idempotencyKey 재사용 (공용 훅 위임). */
   retryLastAnswer: () => void
+  /** 끊긴 답을 서버에서 가져오는 중 — "다시 시도" 대신 그 사실을 보여 준다. */
+  pickingUp: boolean
   /** 복원 시 떼어둔 '미답변 user 질문' 등록 — 인증 확인되면 1회 자동 재전송. */
   queueResumeText: (text: string) => void
   /** 자동 재전송/재시도가 거칠 바깥 send 래퍼 등록처 (Chat.tsx 의 handleSend). */
@@ -637,6 +639,7 @@ export function useChatApi({
     handleSend: chat.sendMessage,
     help: chat.help,
     retryLastAnswer: chat.retryLastAnswer,
+    pickingUp: chat.pickingUp,
     queueResumeText: chat.queueResumeText,
     outerSendRef: chat.outerSendRef,
   }

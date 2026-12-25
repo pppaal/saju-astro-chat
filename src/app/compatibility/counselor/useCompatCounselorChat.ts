@@ -53,6 +53,8 @@ const HEADER_TIMEOUT_MS = 30_000
 const CHUNK_IDLE_TIMEOUT_MS = 45_000
 const MAX_RETRY_ATTEMPTS = 2
 const RETRY_BASE_DELAY_MS = 1_000
+/** 답을 그리는 박자 — 운명 상담사(useChatApi)와 같다. */
+const DRAW_EVERY_MS = 120
 
 export interface UseCompatCounselorChatArgs {
   locale: 'ko' | 'en'
@@ -121,6 +123,31 @@ export function useCompatCounselorChat(
   useEffect(() => {
     if (!chatSessionId) metaSentRef.current = false
   }, [chatSessionId])
+
+  // 받은 글을 조각마다 그리지 않고 DRAW_EVERY_MS 에 한 번 그린다 — 긴 답은 한 번 그리는 값이 커서 느린
+  // 폰의 스크롤이 끊긴다. 끝나면 completeTurn 이 남은 글을 바로 그린다.
+  const undrawnRef = useRef<string | null>(null)
+  const drawTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const drawNow = () => {
+    if (drawTimerRef.current) clearTimeout(drawTimerRef.current)
+    drawTimerRef.current = null
+    const text = undrawnRef.current
+    undrawnRef.current = null
+    if (text === null || !mountedRef.current) return
+    setMessages((prev) => {
+      const updated = [...prev]
+      if (updated.length > 0 && updated[updated.length - 1].role === 'assistant') {
+        updated[updated.length - 1] = { ...updated[updated.length - 1], content: text }
+      }
+      return updated
+    })
+  }
+  useEffect(
+    () => () => {
+      if (drawTimerRef.current) clearTimeout(drawTimerRef.current)
+    },
+    []
+  )
 
   return useCounselorChat<ChatMessage>({
     namespace: 'compat',
@@ -244,18 +271,14 @@ export function useCompatCounselorChat(
     rearmIdleOnActivity: true,
     renderChunk: (cleaned) => {
       if (!mountedRef.current) return
-      setMessages((prev) => {
-        const updated = [...prev]
-        if (updated.length > 0 && updated[updated.length - 1].role === 'assistant') {
-          updated[updated.length - 1] = { ...updated[updated.length - 1], content: cleaned }
-        }
-        return updated
-      })
+      undrawnRef.current = cleaned
+      drawTimerRef.current ??= setTimeout(drawNow, DRAW_EVERY_MS)
     },
     onStreamError: (err) => {
       logger.warn('[CompatCounselor] stream error', { error: err })
     },
     completeTurn: ({ result, finalContent, response, turn }, helpers) => {
+      drawNow()
       // 스트림이 ||FOLLOWUP|| 마커 전에 끊겼다면(모바일 LTE drop / 서버 idle
       // abort / Claude disconnect) 메시지를 "다시 시도" 버튼이 붙는 incomplete
       // 상태로 마킹. 단, 서버가 X-Counselor-Fallback: 1 을 달아 보낸 응답

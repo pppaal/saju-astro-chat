@@ -35,6 +35,8 @@ export interface ThreadProps {
   loading: boolean
   /** How often the request was repeated after a lost connection. */
   retryCount?: number
+  /** The rest of a broken answer is being fetched: "Try again" waits, it would have it written twice. */
+  pickingUp?: boolean
   /** What stands here before the first question. */
   start: ReactNode
   /** Questions to go on with. A tap sends one at once. */
@@ -55,6 +57,7 @@ export function Thread({
   messages,
   loading,
   retryCount = 0,
+  pickingUp = false,
   start,
   next,
   onNext,
@@ -91,6 +94,7 @@ export function Thread({
                     text={message.content}
                     locale={locale}
                     writing={last && loading && message === answer}
+                    withParts
                   />
                   <Source of={message.sources} kind={kind} locale={locale} />
                 </div>
@@ -104,6 +108,7 @@ export function Thread({
                     ? w.tryingAgain(Math.min(retryCount + 1, TRIES), TRIES)
                     : w.reading[kind]
                 }
+                note={w.readingTime}
               />
             )}
             {last && loading && answer?.content && (
@@ -111,7 +116,8 @@ export function Thread({
             )}
             {last && !loading && (
               <>
-                {answer?.incomplete && (
+                {answer?.incomplete && pickingUp && <Loading locale={locale} label={w.pickingUp} />}
+                {answer?.incomplete && !pickingUp && (
                   <div className={styles.cutOff}>
                     <p>{w.cutOff}</p>
                     <Button kind="second" compact onClick={onTryAgain}>
@@ -149,7 +155,9 @@ export function Thread({
           </section>
         )
       })}
-      {turns.length === 0 && loading && <Loading locale={locale} label={w.reading[kind]} />}
+      {turns.length === 0 && loading && (
+        <Loading locale={locale} label={w.reading[kind]} note={w.readingTime} />
+      )}
     </div>
   )
 }

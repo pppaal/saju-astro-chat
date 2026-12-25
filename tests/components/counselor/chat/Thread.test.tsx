@@ -96,6 +96,8 @@ describe('Thread', () => {
     const { again } = thread({ messages: [ask('Will I move?'), say('')], loading: true })
     expect(log().getAttribute('aria-busy')).toBe('true')
     await screen.findByText('Reading your chart')
+    // How long it takes, for whoever would otherwise close the page.
+    expect(screen.getByText(/^A full reading takes a minute or two\./)).toBeTruthy()
     again({ messages: [ask('Will I move?'), say('')], loading: true, retryCount: 1 })
     await screen.findByText('Still working on it (try 2 of 3)')
   })
@@ -118,6 +120,17 @@ describe('Thread', () => {
     expect(screen.getByText('This answer stopped early. You won’t pay for it twice.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(onTryAgain).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers that only when the rest is no longer on its way', () => {
+    const messages = [ask('Will I move?'), say('Spring fi', { incomplete: true })]
+    const { again } = thread({ messages, pickingUp: true })
+    expect(
+      screen.getByText(/^The connection dropped\. The rest is still being written/)
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+    again({ messages, pickingUp: false })
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
   })
 
   it('offers one more card right after the cards were read, and says what it costs', () => {

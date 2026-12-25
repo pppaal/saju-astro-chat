@@ -176,6 +176,7 @@ function CompatibilityCounselorContent() {
     followUpQuestions,
     sendMessage,
     retryLastAnswer,
+    pickingUp,
     queueResumeText,
     help,
   } = useCompatCounselorChat({
@@ -754,6 +755,7 @@ function CompatibilityCounselorContent() {
             locale={locale}
             messages={messages}
             loading={isLoading}
+            pickingUp={pickingUp}
             start={
               <ChatStart
                 kind="compat"

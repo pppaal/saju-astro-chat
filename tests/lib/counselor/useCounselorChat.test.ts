@@ -1220,7 +1220,7 @@ describe('useCounselorChat', () => {
         ;(global as unknown as { fetch: unknown }).fetch = fetchMock
         const spies = makeSpies()
         spies.isRecoverableLastMessage = vi.fn(() => true)
-        renderChat({
+        const { result } = renderChat({
           spies,
           initialMessages: [
             { role: 'user', content: 'u' },
@@ -1231,10 +1231,12 @@ describe('useCounselorChat', () => {
           await vi.advanceTimersByTimeAsync(235_000)
         })
         expect(spies.applyRecovered).not.toHaveBeenCalled()
+        expect(result.current.pickingUp).toBe(true)
         await act(async () => {
           await vi.advanceTimersByTimeAsync(10_000)
         })
         expect(spies.applyRecovered).toHaveBeenCalledTimes(1)
+        expect(result.current.pickingUp).toBe(false)
         // Two seconds apart in the first minute, five after it.
         expect(fetchMock.mock.calls.length).toBeLessThan(75)
       } finally {

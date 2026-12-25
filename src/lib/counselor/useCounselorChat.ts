@@ -239,6 +239,8 @@ export interface UseCounselorChatReturn<TMsg extends CounselorChatMessageBase> {
   /** 잘린 마지막 답변 재요청 — 직전 turn idempotencyKey 재사용. */
   retryLastAnswer: () => void
   attemptRecover: () => Promise<void>
+  /** 끊긴 답을 서버에 묻는 동안 true — 그동안 "다시 시도"를 내놓지 않는다(같은 답을 또 쓰게 된다). */
+  pickingUp: boolean
   /**
    * 복원 시 떼어둔 '미답변 user 질문'을 등록 — 인증 확인되는 대로 1회 자동
    * 재전송("직전 질문 이어서 답변").
@@ -419,6 +421,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
   const [input, setInput] = React.useState('')
   const [loading, setLoading] = React.useState(false)
   const [followUpQuestions, setFollowUpQuestions] = React.useState<string[]>([])
+  const [pickingUp, setPickingUp] = React.useState(false)
   const { status: authStatus } = useSession()
   const help = useHelpFirst(config.lang)
   const askHelp = help.ask
@@ -500,6 +503,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
     if (!info || recoveringRef.current) return
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
     recoveringRef.current = true
+    setPickingUp(true)
     try {
       // 서버가 아직 생성 중이면 ready=false → 다시 묻는다 (보이는 동안만).
       for (const waitMs of RECOVER_WAITS_MS) {
@@ -541,6 +545,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
       }
     } finally {
       recoveringRef.current = false
+      setPickingUp(false)
     }
   }, [setFollowUpQuestions])
 
@@ -855,6 +860,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
     sendMessage,
     retryLastAnswer,
     attemptRecover,
+    pickingUp,
     queueResumeText,
     help,
     outerSendRef,

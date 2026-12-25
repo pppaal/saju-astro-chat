@@ -369,6 +369,41 @@ describe('renderChunk', () => {
     const { config } = setup()
     expect(() => config.renderChunk('streamed content')).not.toThrow()
   })
+
+  it('draws what came in at most every 120 ms, and all of it at once when the answer is complete', () => {
+    vi.useFakeTimers()
+    try {
+      renderHook(() => useCompatCounselorChat(makeArgs()))
+      const drawn = () => capturedConfig.messagesState[0].map((m: ChatMessage) => m.content)
+      act(() => capturedConfig.messagesState[1]([{ role: 'assistant', content: '' }]))
+      act(() => {
+        capturedConfig.renderChunk('Yes')
+        capturedConfig.renderChunk('Yes, in')
+        vi.advanceTimersByTime(100)
+        capturedConfig.renderChunk('Yes, in spring')
+      })
+      expect(drawn()).toEqual([''])
+      act(() => vi.advanceTimersByTime(20))
+      expect(drawn()).toEqual(['Yes, in spring'])
+      act(() => {
+        capturedConfig.renderChunk('Yes, in spring. Go.')
+        capturedConfig.completeTurn(
+          {
+            result: { success: true, truncated: false, followUps: [] },
+            finalContent: 'Yes, in spring. Go.',
+            response: makeResponse(),
+            turn: { text: 'When?', turnId: 't', idempotencyKey: 't', isRetry: false },
+          },
+          makeHelpers()
+        )
+      })
+      expect(drawn()).toEqual(['Yes, in spring. Go.'])
+      act(() => vi.advanceTimersByTime(500))
+      expect(drawn()).toEqual(['Yes, in spring. Go.'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 describe('completeTurn', () => {

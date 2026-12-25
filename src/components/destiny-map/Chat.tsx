@@ -118,6 +118,7 @@ const Chat = memo(function Chat({
     handleSend: apiHandleSend,
     help,
     retryLastAnswer,
+    pickingUp,
     queueResumeText,
     outerSendRef,
   } = useChatApi({
@@ -363,6 +364,7 @@ const Chat = memo(function Chat({
         messages={messages}
         loading={loading}
         retryCount={retryCount}
+        pickingUp={pickingUp}
         start={start?.(fillInput, opening)}
         next={followUpQuestions}
         onNext={handleFollowUp}
