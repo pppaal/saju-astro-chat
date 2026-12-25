@@ -38,18 +38,21 @@ const POLICIES = {
     page: TermsPage,
     layout: termsLayout,
     titles: { en: 'Terms of Service', ko: '이용약관' },
+    since: '2026-05-27',
     ids: 'agreement definitions eligibility service acceptable-use ip billing disclaimer third-party conduct privacy termination changes dispute indemnification misc contact',
   },
   privacy: {
     page: PrivacyPage,
     layout: privacyLayout,
     titles: { en: 'Privacy Policy', ko: '개인정보처리방침' },
-    ids: 'overview information-we-collect how-we-collect how-we-use retention sharing international-transfers rights cookies security children controller-and-complaints adsense changes',
+    since: '2026-12-25',
+    ids: 'overview information-we-collect how-we-collect how-we-use retention ai-provider-copies sharing international-transfers rights cookies security children controller-and-complaints adsense changes',
   },
   refund: {
     page: RefundPage,
     layout: refundLayout,
     titles: { en: 'Refund and Payment Policy', ko: '환불 및 결제 정책' },
+    since: '2026-05-27',
     ids: 'overview credit-pack-purchases ai-reading-no-refunds exceptions chargebacks termination price-changes consumer-rights contact',
   },
 }
@@ -138,7 +141,7 @@ describe('the policies', () => {
 
   it.each(everyPage)('$name in $locale says from when it counts and whom to ask', async (page) => {
     const main = await show(page.name, page.locale)
-    const date = `${page.locale === 'ko' ? '시행일' : 'Effective date'}: 2026-05-27`
+    const date = `${page.locale === 'ko' ? '시행일' : 'Effective date'}: ${POLICIES[page.name].since}`
     expect(main.querySelector('h1')?.parentElement).toHaveTextContent(date)
     expect(main.querySelector('h1')?.parentElement?.querySelector('a')).toHaveAttribute(
       'href',

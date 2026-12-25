@@ -114,7 +114,7 @@ describe('content consistency guardrails', () => {
   it('every page says the same about the copies our AI provider keeps', () => {
     const privacy = readUtf8('src/app/policy/privacy/page.tsx')
     const terms = readUtf8('src/app/policy/terms/page.tsx')
-    const pages = [privacy, terms, 'src/app/faq/words.ts', 'public/llms.txt'].map((f) =>
+    const pages = [privacy, terms, 'src/app/faq/words.ts', 'src/app/llms.txt/route.ts'].map((f) =>
       f.length < 60 ? readUtf8(f) : f
     )
     for (const text of pages)
