@@ -9,6 +9,8 @@
  * 가장 최근 = index 0. 같은 페어가 다시 들어오면 위로 끌어올림(중복 X).
  */
 
+import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
+
 const STORAGE_KEY = 'compat_recent_pairs_v1'
 const MAX_PAIRS = 5
 
@@ -44,6 +46,15 @@ function pairKey(p: RecentPair): string {
   return [a.name.trim(), a.date, b.name.trim(), b.date].join('|')
 }
 
+/**
+ * 읽을 때 '시간 모름'을 피커와 같은 표기('00:00' + 명시 플래그)로 맞춘다. 예전에 저장된 페어엔
+ * 빈 시각('')이나 플래그 없는 '00:00' 이 남아 있다. 플래그가 false 인 '00:00' 은 실제 자정 그대로.
+ */
+function withTimeMark(p: RecentPairPerson): RecentPairPerson {
+  const timeUnknown = isBirthTimeUnknown(p.time, p.timeUnknown)
+  return { ...p, time: timeUnknown ? '00:00' : p.time, timeUnknown }
+}
+
 export function getRecentPairs(): RecentPair[] {
   if (!isBrowser()) return []
   try {
@@ -51,17 +62,19 @@ export function getRecentPairs(): RecentPair[] {
     if (!raw) return []
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) return []
-    return parsed.filter((entry): entry is RecentPair => {
-      if (!entry || typeof entry !== 'object') return false
-      const e = entry as Partial<RecentPair>
-      return (
-        Array.isArray(e.persons) &&
-        e.persons.length === 2 &&
-        !!e.persons[0]?.name &&
-        !!e.persons[1]?.name &&
-        typeof e.lastUsedAt === 'number'
-      )
-    })
+    return parsed
+      .filter((entry): entry is RecentPair => {
+        if (!entry || typeof entry !== 'object') return false
+        const e = entry as Partial<RecentPair>
+        return (
+          Array.isArray(e.persons) &&
+          e.persons.length === 2 &&
+          !!e.persons[0]?.name &&
+          !!e.persons[1]?.name &&
+          typeof e.lastUsedAt === 'number'
+        )
+      })
+      .map((e) => ({ ...e, persons: [withTimeMark(e.persons[0]), withTimeMark(e.persons[1])] }))
   } catch {
     return []
   }

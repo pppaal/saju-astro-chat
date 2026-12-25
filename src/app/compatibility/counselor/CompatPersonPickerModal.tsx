@@ -276,9 +276,9 @@ export function CompatPersonPickerModal({
       // 시간 모름 시 '00:00' *표기* — 앱 전체 저장 컨벤션(types.ts/useCompatibilityForm).
       // 계산 시엔 birthTimeAnchor SSOT 가 timeUnknown 플래그(tri-state)를 보고
       // 정오 앵커로 바꾼다 — 플래그를 함께 실어야 실제 자정 출생('00:00' + false)이
-      // "시간 모름"으로 오분류되지 않는다.
+      // "시간 모름"으로 오분류되지 않는다. 비워 둔 시각은 플래그와 무관하게 '모름'.
       time: p.time || '00:00',
-      timeUnknown: p.timeUnknown ?? isBirthTimeUnknown(p.time),
+      timeUnknown: isBirthTimeUnknown(p.time, p.timeUnknown),
       city: p.cityQuery || '',
       latitude: p.lat ?? undefined,
       longitude: p.lon ?? undefined,

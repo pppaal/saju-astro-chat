@@ -26,6 +26,7 @@ import { sexUnknownLine } from '@/lib/destiny/sexUnknown'
 import { normalizeGender } from '@/lib/utils/gender'
 import { logger } from '@/lib/logger'
 import { isPlaceUnreliable } from '@/lib/astrology/foundation/placeMask'
+import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import type { Chart } from '@/lib/astrology/foundation/types'
 import { timingLabels } from '@/lib/destiny/astroSlim'
 import { formatMoonPoint, moonDayMajority, type MoonDayRange } from '@/lib/destiny/natalMoonRange'
@@ -84,6 +85,7 @@ export interface CompatContextPerson {
   timeZone?: string
   latitude?: number
   longitude?: number
+  timeUnknown?: boolean
 }
 
 /** 라우트의 buildPersonSeed 결과(앞 두 사람) — 구조 타입. */
@@ -570,8 +572,9 @@ export async function buildCompatCounselorContext(
       const ageNote =
         age != null ? (normalizedLang === 'ko' ? ` (만 ${age}세)` : ` (age ${age})`) : ''
       const rel = i > 0 ? ` - ${relationLabel(normalizedLang, p.relation, p.relationNote)}` : ''
-      // 시간 미상(앞 두 사람 — seed 판정)은 계산 앵커나 '00:00' 대신 '시간 미상'(C1).
-      const unknownTime = i === 0 ? timeUnknownA : i === 1 ? timeUnknownB : false
+      // 시간 미상(앞 두 사람 — seed 판정, 그 뒤 — 같은 규약)은 계산 앵커나 '00:00' 대신 '시간 미상'(C1).
+      const unknownTime =
+        [timeUnknownA, timeUnknownB][i] ?? isBirthTimeUnknown(p.time, p.timeUnknown)
       const time = unknownTime ? (normalizedLang === 'ko' ? '시간 미상' : 'time unknown') : p.time
       const minor = isUnder18(p.date, { now, timeZone: viewerTz })
       return `${head}: ${p.date} ${time}${ageNote}${rel}${sexNote(normalizedLang, p.gender, minor)}`
