@@ -4,7 +4,14 @@
  */
 import React from 'react'
 import { render } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn() }),
+  usePathname: () => '/calendar',
+  useSearchParams: () => new URLSearchParams(),
+}))
+
 import BirthRequiredFallback from '@/app/calendar/birth-required'
 
 const HANGUL = /[가-힣ㄱ-ㆎ]/
