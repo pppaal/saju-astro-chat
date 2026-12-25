@@ -910,6 +910,7 @@ interface PickedDay {
 }
 const WHO: readonly Who[] = ['A', 'B']
 const suits = (d: PickedDay) => WHO.filter((w) => d.trine || d.why[w].length).length
+const rubs = (d: Pick<PickedDay, 'but'>) => WHO.filter((w) => d.but[w].length).length
 
 /**
  * 날마다의 셈은 달의 셈(scoreCoupleMonths) 그대로고, 그날이 든 달의 점수를 더해 줄을 세운다 — 결혼식 줄이 피하라고
@@ -948,7 +949,7 @@ function scoreDays(
           ).length
       )
       const why = each((_, w) => (joins[w] ? [JOINED[lang]] : []))
-      const count = joins.A + joins.B - WHO.filter((w) => but[w].length).length
+      const count = joins.A + joins.B - rubs({ but })
       return { ...base, count, score: count, why, but, trine: false, hardMonth: false }
     }
     const [w] = monthWindows({ start: ymd, end: ymd }, v.timeZone)
@@ -999,7 +1000,8 @@ function dayLines(
   const open = all.filter((d) => !d.clash.length && suits(d) && d.count > 0 && d.ymd >= from)
   const calm = open.filter((d) => !d.hardMonth)
   const ranked = [...(calm.length ? calm : open)].sort(
-    (x, y) => y.score - x.score || suits(y) - suits(x) || x.ymd.localeCompare(y.ymd)
+    (x, y) =>
+      y.score - x.score || rubs(x) - rubs(y) || suits(y) - suits(x) || x.ymd.localeCompare(y.ymd)
   )
   const best = ranked.slice(0, opts.best)
   const day = (ymd: string) => {

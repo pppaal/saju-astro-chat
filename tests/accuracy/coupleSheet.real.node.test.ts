@@ -643,6 +643,12 @@ describe('couple sheet: our count', () => {
           others.every((d) => d.count <= counts.at(-1)!),
           about
         ).toBe(true)
+        // Between equal days, the one on which less rubs comes first.
+        const rubs = (d: (typeof good)[number]) => Number(d.A.friction) + Number(d.B.friction)
+        for (const [i, d] of best.entries())
+          for (const x of [...best.slice(i + 1), ...others])
+            if (x.count === d.count)
+              expect(rubs(x), `${line} ${about}`).toBeGreaterThanOrEqual(rubs(d))
         best.forEach((d, i) => {
           const both = d.A.joins && d.B.joins
           const only = d.A.joins ? '{A}' : '{B}'
@@ -655,13 +661,12 @@ describe('couple sheet: our count', () => {
               : `only for ${only}`
           expect(days[i], about).toContain(`(${whom}`)
           const said = days[i].split(ko ? '다만 ' : 'but ')[1] ?? ''
-          const rubs = (['A', 'B'] as const).filter((w) => d[w].friction)
           for (const w of ['A', 'B'] as const)
             expect(said.includes(`{${w}}`) || /both|모두/.test(said), `${days[i]} ${about}`).toBe(
               d[w].friction
             )
           seen[both ? 'both' : 'one']++
-          if (rubs.length) seen.but++
+          if (rubs(d)) seen.but++
         })
         // A tie is called one, in the line and with the days it has no room for.
         const more = others.filter((d) => d.count === counts.at(-1)).length
