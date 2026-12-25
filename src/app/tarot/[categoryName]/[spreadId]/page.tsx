@@ -16,6 +16,7 @@ import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useLoginModal, useRequireLogin } from '@/contexts/LoginModalContext'
 import { triggerCreditUpdate } from '@/components/ui/CreditBadge'
 import { buildPicksReturnUrl } from '@/lib/tarot/pendingPicks'
+import { buildReadingSignature } from '@/lib/tarot/readingSignature'
 import { loginRequiredNotice } from '@/lib/auth/loginPrompt'
 import { useHelpFirst } from '@/hooks/useHelpFirst'
 import { enabledLocale } from '@/i18n/localeSwitch'
@@ -104,12 +105,12 @@ function TarotReadingPage() {
     if (!readingResult) {
       return ''
     }
-    const spreadKey = readingResult.spread?.id || spreadId || 'spread'
-    const cardsKey = readingResult.drawnCards
-      .map((dc) => `${dc.card.id}:${dc.isReversed ? 'r' : 'u'}`)
-      .join('|')
-    return `${spreadKey}:${cardsKey}`
-  }, [readingResult, spreadId])
+    return buildReadingSignature(
+      readingResult.spread?.id || spreadId || 'spread',
+      readingResult.drawnCards,
+      gameHook.userTopic
+    )
+  }, [readingResult, spreadId, gameHook.userTopic])
 
   // 항상 최신 readingSignature 를 가리키는 ref — 비동기 복원이 끝났을 때
   // "지금 화면의 리딩" 과 같은지 비교하기 위함(아래 복원 effect 참조).

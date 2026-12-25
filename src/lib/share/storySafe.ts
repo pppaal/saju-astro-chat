@@ -14,7 +14,7 @@ import type { LifeShareData } from '@/components/calendar/ShareLifeButton'
 import type { ReportShareData } from '@/components/report/integrated/viral/ReportShareCard'
 
 export function storySafeTarot(data: ShareCardData): ShareCardData {
-  return { ...data, question: '', qrDataUrl: undefined }
+  return { ...data, question: '', privateQuestion: undefined, qrDataUrl: undefined }
 }
 
 export function storySafeCompat(data: CompatShareCardData): CompatShareCardData {

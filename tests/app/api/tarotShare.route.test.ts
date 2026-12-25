@@ -197,6 +197,24 @@ describe('POST /api/tarot/share', () => {
     expect(payload.v).toBe(1)
   })
 
+  it('문장 가운데서 이름만 부른 말도 공개 페이지에서 지운다', async () => {
+    ctxOverride.userId = 'user_9'
+    getUserDisplayName.mockResolvedValue('Maya Lopez' as any)
+
+    await POST(
+      makeReq({
+        ...validBody,
+        keyMessage: 'He writes first, Maya',
+        body: 'I lean yes, Maya, I think he reaches out.',
+      })
+    )
+
+    expect((createShareLink.mock.calls[0] as any)[0]).toMatchObject({
+      keyMessage: 'He writes first',
+      body: 'I lean yes, I think he reaches out.',
+    })
+  })
+
   it('createShareLink 가 null 이면 INTERNAL_ERROR(share_create_failed)', async () => {
     createShareLink.mockResolvedValue(null as any)
     const res = await POST(makeReq(validBody))

@@ -143,20 +143,15 @@ export function buildShareDataFromReading(
   userTopic: string,
   isKo: boolean
 ): ShareCardData {
-  const question = truncate(
-    stripMarkdown(userTopic) ||
-      (isKo
-        ? readingResult.spread.titleKo || readingResult.spread.title
-        : readingResult.spread.title),
-    90
-  )
+  const spreadTitle = isKo
+    ? readingResult.spread.titleKo || readingResult.spread.title
+    : readingResult.spread.title
   // LLM 펀치라인(정곡+여운)을 방탄 정리해 우선 사용. 비면 overall 첫 문장 폴백.
   const hook = cleanShareHook(interpretation?.hook)
   return {
-    question,
-    spreadTitle: isKo
-      ? readingResult.spread.titleKo || readingResult.spread.title
-      : readingResult.spread.title,
+    question: spreadTitle,
+    privateQuestion: truncate(stripMarkdown(userTopic), 90),
+    spreadTitle,
     cards: readingResult.drawnCards.map((dc) => ({
       image: dc.card.image,
       name: isKo ? dc.card.nameKo || dc.card.name : dc.card.name,
@@ -178,13 +173,11 @@ export function buildShareDataFromSavedReading(
   reading: SavedReadingShareInput,
   isKo: boolean
 ): ShareCardData {
+  const spreadTitle = isKo ? reading.spread.titleKo || reading.spread.title : reading.spread.title
   return {
-    question: truncate(
-      stripMarkdown(reading.question) ||
-        (isKo ? reading.spread.titleKo || reading.spread.title : reading.spread.title),
-      90
-    ),
-    spreadTitle: isKo ? reading.spread.titleKo || reading.spread.title : reading.spread.title,
+    question: spreadTitle,
+    privateQuestion: truncate(stripMarkdown(reading.question), 90),
+    spreadTitle,
     cards: reading.cards.map((c, idx) => {
       const full = findCardImageBySavedName(c, idx)
       return {

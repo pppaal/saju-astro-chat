@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { Sparkles, Loader2 } from 'lucide-react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { apiFetch } from '@/lib/api'
+import { deviceTimeZone } from '@/lib/datetime/dayBasisShared'
 import { tarotLogger } from '@/lib/logger'
 import { ShareTarotButton } from '@/components/tarot/ShareTarotButton'
 import { ReferralInviteButton } from '@/components/referral/ReferralInviteButton'
@@ -49,9 +50,11 @@ function getGuestId(): string {
   }
 }
 
+// 카드는 보는 사람의 자정에 바뀐다 — 기기 타임존을 함께 보낸다(서버가 검사하고 날짜를 센다).
 function dailyHeaders(): Record<string, string> {
   const g = getGuestId()
-  return g ? { 'x-dp-guest': g } : {}
+  const tz = deviceTimeZone()
+  return { ...(g ? { 'x-dp-guest': g } : {}), ...(tz ? { 'x-dp-tz': tz } : {}) }
 }
 
 export default function DailyTarotPage() {

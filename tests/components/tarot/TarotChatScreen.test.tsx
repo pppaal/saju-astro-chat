@@ -424,6 +424,23 @@ describe('TarotChatScreen', () => {
     expect(await screen.findByRole('heading', { name: '카드 매수 선택' })).toBeInTheDocument()
   })
 
+  it('shows every spread name in full — the cost sits under it, not beside it', async () => {
+    i18nState.locale = 'en'
+    render(<TarotChatScreen />)
+    fireEvent.click(screen.getByRole('button', { name: /Deck & Spread/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Spread/ }))
+    for (const [title, cost] of [
+      ['1-Card Reading', '1 credit'],
+      ['3-Card Reading', '1 credit'],
+      ['7-Card Reading', '2 credits'],
+    ]) {
+      const name = await screen.findByText(title)
+      expect(name).not.toHaveClass('truncate')
+      expect(name).toHaveClass('block')
+      expect(name.nextElementSibling).toHaveTextContent(cost)
+    }
+  })
+
   it('auto-resumes a pending reading once authenticated', async () => {
     sessionState.status = 'authenticated'
     loadPendingChat.mockReturnValue({

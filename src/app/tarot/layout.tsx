@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
       en: {
         title: 'AI Tarot Reading — Free Online Tarot Cards & Spreads',
         description:
-          'AI tarot readings with 78 Rider-Waite cards and curated spreads for love, career, and life guidance. Get an instant online tarot reading powered by AI.',
+          'AI tarot readings with a full 78-card deck and curated spreads for love, career, and life guidance. Get an instant online tarot reading powered by AI.',
         keywords: [
           'ai tarot reading',
           'free tarot reading',
@@ -27,14 +27,13 @@ export async function generateMetadata(): Promise<Metadata> {
           'tarot spread',
           'love tarot',
           'career tarot',
-          'rider waite tarot',
           'daily tarot',
         ],
       },
       ko: {
         title: 'AI 타로 — 무료 온라인 타로 카드 리딩',
         description:
-          '78장 라이더-웨이트 카드와 엄선된 스프레드로 연애, 커리어, 인생 가이드를 제공하는 AI 타로 리딩. 지금 바로 온라인에서 타로점을 받아보세요.',
+          '78장 타로 카드와 엄선된 스프레드로 연애, 커리어, 인생 가이드를 제공하는 AI 타로 리딩. 지금 바로 온라인에서 타로점을 받아보세요.',
         keywords: [
           'AI 타로',
           '무료 타로',
@@ -49,7 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
       canonicalUrl: `${baseUrl}/tarot`,
       ogImage: '/og-image.png',
     },
-    locale,
+    locale
   )
 }
 

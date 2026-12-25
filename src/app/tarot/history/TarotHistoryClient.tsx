@@ -616,7 +616,9 @@ export default function TarotHistoryClient() {
                   </span>
                   <span style={{ color: 'var(--ds-dark-text-subtle)' }}>·</span>
                   <span>
-                    {isKo ? `카드 ${reading.cards.length}장` : `${reading.cards.length} cards`}
+                    {isKo
+                      ? `카드 ${reading.cards.length}장`
+                      : `${reading.cards.length} ${reading.cards.length === 1 ? 'card' : 'cards'}`}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -639,7 +641,7 @@ export default function TarotHistoryClient() {
                       }
                       title={isKo ? card.nameKo || card.name : card.name}
                     >
-                      {(isKo ? card.nameKo || card.name : card.name).slice(0, 8)}
+                      {isKo ? card.nameKo || card.name : card.name}
                       {card.isReversed && ' ↓'}
                     </span>
                   ))}

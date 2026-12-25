@@ -38,4 +38,4 @@ Tarot points to *possibilities and tendencies*, not fixed fate. Use it the way y
 
 ## Try an AI Tarot Reading
 
-DestinyPal's AI tarot draws from the full 78-card Rider-Waite-Smith deck, reads each card in its position, and ties everything back to your question — with follow-up questions and an optional clarifier card when you want to dig deeper. You can try a free reading before deciding to go further.
+DestinyPal's AI tarot draws from a full 78-card deck, reads each card in its position, and ties everything back to your question — with follow-up questions and an optional clarifier card when you want to dig deeper. You can try a free reading before deciding to go further.
