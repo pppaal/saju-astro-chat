@@ -133,7 +133,12 @@ describeRealEphemeris('no good/bad label reaches the model', () => {
       'no help 2027-01-05~2027-02-03',
     ])
       expect(hit(t, 'en')).not.toBeNull()
-    for (const t of ['[잔잔함]', '[버거움: 연애와 인간관계에 흔들림]', '[순함: 일에 도움]'])
+    for (const t of [
+      '[잔잔함]',
+      '[버거움: 연애와 인간관계에 흔들림]',
+      '[순함: 일에 도움]',
+      '일에 도움이 되는',
+    ])
       expect(hit(t, 'ko')).not.toBeNull()
     for (const t of ['버거움 연애- 일- 집+, 새 시작 약함', '연애와 인간관계: 온기 2027-01-05'])
       expect(hit(t, 'ko')).not.toBeNull()

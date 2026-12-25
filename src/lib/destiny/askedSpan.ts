@@ -1,11 +1,10 @@
 /**
- * 질문이 말한 구간과 철, 요일, 마감, 하루 — 사실지에 덧붙는 줄(sheetExtras)이 읽는다(순수, 시계 없음).
+ * 질문이 말한 구간과 철, 요일, 마감, 하루 — 어떤 때의 줄을 덧붙일지(sheetExtras)가 읽는다(순수, 시계 없음).
  *
- * lifeYearQuery 는 달 하나하나를 읽고 '9월부터 3월까지'나 '2028년 봄'은 읽지 않는다: 옛 표에는 그 달들의 줄이 늘
- * 있었다. 사실지는 열세 달뿐이라 "2027년 가을부터 2028년 봄 사이 토요일"에 그 봄의 줄도, 토요일도 없이 나갔다.
+ * lifeYearQuery 는 달 하나하나를 읽고 '9월부터 3월까지'나 '2028년 봄 사이 토요일'은 읽지 않는다.
  */
-import type { NamedMonth } from '@/lib/destiny/lifeYearQuery'
 import { addDaysYmd } from '@/lib/destiny/fullDate'
+import { isToldTime, type NamedMonth } from '@/lib/destiny/lifeYearQuery'
 
 export interface DayRange {
   from: string
@@ -45,6 +44,7 @@ const JOINED = [
     'g'
   ),
 ]
+const EN_SEASON = 'spring|summer|fall|autumn|winter'
 /** 철 하나 — 해나 'next', 'in the' 가 붙은 것만('fall in love', 'spring clean' 이 아니게). */
 const ONE_SEASON = [
   new RegExp(
@@ -55,7 +55,18 @@ const ONE_SEASON = [
     `\\b(?<CUE1>next|this)\\s+(?<WORD1>spring|summer|fall|autumn|winter)\\b|\\b(?<WORD2>spring|summer|fall|autumn|winter)\\s+(?:of\\s+)?(?<YEAR_AFTER2>${YEAR})\\b`,
     'gi'
   ),
-  /(?:(?<YEAR_BEFORE1>(?:19|20|21)\d{2})\s*년|(?<CUE1>내후년|후년|내년|올해|다가오는|오는|이번))\s*(?<WORD1>봄|여름|가을|겨울)/g,
+  // 'and summer?', 'spring or fall?' — 철만으로 된 짧은 물음.
+  new RegExp(
+    `^\\s*(?:(?:and|or|so|then|what\\s+about|how\\s+about)\\s+)*(?:the\\s+)?(?<WORD1>${EN_SEASON})\\s*(?:(?:or|and|vs\\.?)\\s+(?:the\\s+)?(?<WORD2>${EN_SEASON})\\s*)?[?.!]*\\s*$`,
+    'gi'
+  ),
+  // 'a summer wedding, which saturday?' — 전치사 없이 일에 붙은 철.
+  new RegExp(`\\b(?<WORD1>${EN_SEASON})\\s+(?:wedding|move|trip|vacation|launch)\\b`, 'gi'),
+  // 'last summer', '지난 여름' — 지난 일을 물을 때만 읽는다.
+  new RegExp(`\\b(?<CUE1>last)\\s+(?<WORD1>${EN_SEASON})\\b`, 'gi'),
+  /(?:(?<YEAR_BEFORE1>(?:19|20|21)\d{2})\s*년|(?<CUE1>내후년|후년|내년|올해|다가오는|오는|이번|지난))\s*(?<WORD1>봄|여름|가을|겨울)/g,
+  // 해 없이 말한 철 — '가을에 결혼하려는데', '봄 토요일'. '봄날', '가을 타나' 는 아니다.
+  /(?<![가-힣\d])(?<!(?:년|해|전|는|은|번|난|올)\s*)(?<WORD1>봄|여름|가을|겨울)(?=(?:에|엔|에는|쯤|즈음|까지|이나)(?![가-힣])|(?:이|가)\s*(?:나[을은아]|낫|좋)|\s+(?:[월화수목금토일]요일|주말|평일|결혼|이사|여행|휴가)|휴가)/g,
 ]
 
 interface Point {
@@ -65,14 +76,19 @@ interface Point {
 }
 const RELATIVE: Readonly<Record<string, number>> = { 내후년: 2, 후년: 2, 내년: 1, 올해: 0 }
 
-/** 'next' 와 '오는'은 해가 아니라 다음에 오는 그때다. 지난 때를 말하면 null. */
-function pointOf(g: Record<string, string | undefined>, tag: string, thisYear: number) {
+/** 'next' 와 '오는'은 해가 아니라 다음에 오는 그때다. 지난 때를 말하면 null — 지난 일을 물을 때(over)만 받는다. */
+function pointOf(
+  g: Record<string, string | undefined>,
+  tag: string,
+  thisYear: number,
+  over = false
+) {
   const word = (g[`WORD${tag}`] ?? '').toLowerCase()
   const digits = g[`MONTH${tag}`]
   const month = digits ? Number(digits) : (SEASON[word] ?? EN_MONTHS.indexOf(word.slice(0, 3)) + 1)
   if (!month) return null
   const cue = (g[`CUE${tag}`] ?? '').toLowerCase()
-  if (/last|작년|지난/.test(cue)) return null
+  if (!over && /last|작년|지난/.test(cue)) return null
   const said = (g[`YEAR_BEFORE${tag}`] ?? g[`YEAR_AFTER${tag}`] ?? '').toLowerCase()
   const year = /^\d/.test(said)
     ? Number(said)
@@ -93,15 +109,22 @@ const lastOf = (p: Point) => (p.season ? 2 : 0)
 /** 이보다 길면 달이 아니라 해를 묻는 말이다. */
 const MOST = 12
 
-/** 달들 — 지난 달은 빼고, 다 지났거나 한 해가 넘으면 빈 목록. */
-function monthsFrom(from: number, through: number, now: number): NamedMonth[] {
-  const first = Math.max(from, now)
-  const n = through - first + 1
+/** 달들 — 지난 달은 빼고(지난 일을 물으면 오는 달을 빼고), 남는 것이 없거나 한 해가 넘으면 빈 목록. */
+function monthsFrom(from: number, through: number, now: number, over = false): NamedMonth[] {
+  const [first, last] = over ? [from, Math.min(through, now)] : [Math.max(from, now), through]
+  const n = last - first + 1
   return n > 0 && n <= MOST ? Array.from({ length: n }, (_, i) => monthAt(first + i)) : []
 }
 
+export interface SpanTalk {
+  /** 앞 대화가 짚은 한 해 — "how's 2031?" 뒤의 'and in the fall?' 은 2031년 가을이다. */
+  year?: number
+  /** 지난 일을 묻나 — 'why was last summer so hard', '올해 여름에 왜 헤어졌을까'. */
+  over?: boolean
+}
+
 /** 질문이 말한 구간이나 철의 달들 — 없으면 []. today 는 보는 사람의 날짜. */
-export function askedSpan(text: string, today: string): NamedMonth[] {
+export function askedSpan(text: string, today: string, talk: SpanTalk = {}): NamedMonth[] {
   const [ty, tm] = today.split('-').map(Number)
   const now = at(ty, tm)
   /** 해가 없으면 다음에 오는 그때 — 철은 아직 안 끝났으면 지금의 것. */
@@ -128,19 +151,52 @@ export function askedSpan(text: string, today: string): NamedMonth[] {
           if (from > through) from -= 12
         }
       }
-      return monthsFrom(from, through + lastOf(b), now)
+      if (talk.over && a.year === undefined && b.year === undefined && from > now) {
+        from -= 12
+        through -= 12
+      }
+      return monthsFrom(from, through + lastOf(b), now, talk.over)
     }
+  /** 철 하나의 석 달. */
+  const seasonMonths = (p: Point, cue: string): NamedMonth[] => {
+    if (talk.over) {
+      // 작년 봄은 그해 열두 달이 답한다(lifeYearQuery) — 여기서는 올해나 가장 최근의 그 철만.
+      if (/작년/.test(cue) || (p.year !== undefined && p.year !== ty)) return []
+      const k = at(ty, p.month)
+      // '지난 겨울'은 지금의 겨울이 아니라 그 앞의 겨울이다.
+      const from = k > now || (/last|지난/.test(cue) && k + lastOf(p) >= now) ? k - 12 : k
+      return monthsFrom(from, from + lastOf(p), now, true)
+    }
+    const lateYear = cue === '올해' && at(ty, p.month) + lastOf(p) < now
+    const from =
+      p.year === undefined && talk.year !== undefined && !/next|this|오는|이번/.test(cue)
+        ? at(talk.year, p.month)
+        : lateYear
+          ? at(ty + 1, p.month)
+          : upcoming(p)
+    return monthsFrom(from, from + lastOf(p), now)
+  }
+  // 철은 둘까지 — 'spring or fall?' 은 두 철을 견주는 말이다.
+  const seasons: NamedMonth[][] = []
   for (const re of ONE_SEASON)
     for (const m of text.matchAll(re)) {
       const g = m.groups ?? {}
-      const p = pointOf(g, '1', ty) ?? pointOf(g, '2', ty)
-      if (!p) continue
-      const from = upcoming(p)
-      const months = monthsFrom(from, from + lastOf(p), now)
-      if (months.length) return months
+      const end = (m.index ?? 0) + m[0].length
+      if (!talk.over && isToldTime(text, m.index ?? 0, end)) continue
+      for (const tag of ['1', '2']) {
+        const p = pointOf(g, tag, ty, talk.over)
+        const months = p ? seasonMonths(p, (g[`CUE${tag}`] ?? '').toLowerCase()) : []
+        if (months.length && !seasons.some((s) => sameStart(s, months))) seasons.push(months)
+      }
+      if (seasons.length > 1) break
     }
-  return []
+  return seasons
+    .slice(0, 2)
+    .flat()
+    .sort((a, b) => at(a.year, a.month) - at(b.year, b.month))
 }
+const sameStart = (a: readonly NamedMonth[], b: readonly NamedMonth[]): boolean =>
+  a[0].year === b[0].year && a[0].month === b[0].month
 
 // ─── 요일 ─────────────────────────────────────────────────────────────────────────────
 
@@ -221,20 +277,4 @@ export function deadlineOf(texts: readonly string[], today: string): string | nu
     if (ymd && ymd <= last) return ymd
   }
   return null
-}
-
-const UNTIL = [
-  new RegExp(
-    `\\b(?:by|before|until|till|til|thru|through)\\s+(?:(?:early|mid|late|the|end|start|middle|beginning|of|next)[\\s-]+)*(?:${EN_MONTH})\\b`,
-    'gi'
-  ),
-  /(?<!\d)(?:1[0-2]|[1-9])\s*월\s*(?:초|말|중순)?\s*(?:까지|전(?![체반부화]))/g,
-]
-// 'may' 는 조동사일 때가 더 많다.
-const ANY_MONTH = new RegExp(`\\b(?!may\\b)(?:${EN_MONTH})\\b|(?<!\\d)(?:1[0-2]|[1-9])\\s*월`, 'i')
-const withoutEnds = (text: string): string => UNTIL.reduce((t, re) => t.replace(re, ' '), text)
-/** 달을 말한 가장 가까운 글이 끝나는 때로만 말했나 — 'stay till march', '3월까지 있겠대요'. 그 달에 무엇을 하려는 말이 아니다. */
-export function monthOnlyAsEnd(texts: readonly string[]): boolean {
-  const text = texts.find((t) => ANY_MONTH.test(t) || withoutEnds(t) !== t)
-  return !!text && !ANY_MONTH.test(withoutEnds(text))
 }

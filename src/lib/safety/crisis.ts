@@ -14,6 +14,7 @@ import {
   ORDINARY_EN,
   ORDINARY_KO,
   SELF_HARM_KEYWORDS,
+  TWO_WORDS_KO,
 } from './crisisPhrases'
 
 /** Every character people type (or phones insert) for an apostrophe. iPhones default to U+2019. */
@@ -106,8 +107,9 @@ function hasCrisisPhrase(text: string): boolean {
 /**
  * True if the text shows self-harm / suicidal intent (KO or EN).
  *
- * 1. The word list, on the text as typed. It is the first version of this check, unchanged, so
- *    nothing added later can lose a message it catches.
+ * 1. The word list, on the text as typed. It is the first version of this check, so nothing added
+ *    later can lose a message it catches. The one thing cut out before it is '자해' that comes from
+ *    two other words (투자해도, 헤어지자 해요).
  * 2. Phrases that plainly mean dying, self-harm or not wanting to be alive, on text cleaned of phone
  *    typing (curly apostrophes, missing spaces, emoji), with ordinary look-alikes cut out first.
  *
@@ -116,7 +118,8 @@ function hasCrisisPhrase(text: string): boolean {
  */
 export function isSelfHarm(text: string): boolean {
   const message = text || ''
-  if (hasKeyword(message, SELF_HARM_KEYWORDS) || hasCrisisPhrase(message)) return true
+  const typed = message.replace(TWO_WORDS_KO, ' | ')
+  if (hasKeyword(typed, SELF_HARM_KEYWORDS) || hasCrisisPhrase(message)) return true
   // A line break or "..." can end a sentence or fall in the middle of one ("I want to... die"),
   // so read it both ways.
   const joined = message.replace(/[\r\n\u2026]+|\.{2,}/g, ' ')

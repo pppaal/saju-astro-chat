@@ -1,13 +1,13 @@
 // Shared by both counselors (destiny MessageRow + compatibility page) so
 // their answer formatting never drifts apart. The counselor is a
 // conversation, not a report. The LLM occasionally slips and uses markdown
-// — `## headings`, tables, numbered "1️⃣" labels — which the rich
+// — `## headings`, tables, "1️⃣" labels — which the rich
 // `MarkdownMessage` renderer then surfaces as colored, bordered sections
 // that flip the reading from "chat" to "report" mid-message. Strip those
 // structural cues so the message reads as a single flow regardless of the
 // LLM's formatting choices. Keeps the *content*; removes only the
 // syntactic envelope (a `## heading` keeps its words as a bold line).
-// Bold/italic are intentionally preserved.
+// Bold/italic and real lists ("- ", "1. ") are intentionally preserved.
 
 // Unicode emoji used as pseudo-headings. The LLM bypassed the markdown
 // ban by using "🎯 구조적 정체성", "💫 현재 상태" etc. so we have to catch
@@ -15,6 +15,10 @@
 // English heading-like phrase) regardless of which emoji it picks.
 const EMOJI_PATTERN = '[\\u2600-\\u27BF\\u{1F300}-\\u{1F9FF}\\u{1FA70}-\\u{1FAFF}]'
 const EMOJI_LEAD_RE = new RegExp(`^${EMOJI_PATTERN}`, 'u')
+
+// A list item: its mark, then its words. A longer number at the start of a line is a year
+// ("2027. ..."), not an item.
+const LIST_ITEM_RE = /^[ \t]*([-*+•]|\d{1,2}[.)])[ \t]+(\S.*)$/
 
 export function stripReportMarkdown(input: string): string {
   let text = input
@@ -87,9 +91,21 @@ export function stripReportMarkdown(input: string): string {
   // "사주 정인격 + 점성 MC/10궁 강조" or "1. 자아: 정격(정인격)".
   text = text.replace(
     /^([ \t]*)([^\n]{2,30})[ \t]*\n([ \t]*\n)/gm,
-    (m, _indent: string, line: string, blank: string) => {
+    (m, _indent: string, line: string, blank: string, at: number, whole: string) => {
       const trimmed = line.trim()
       if (!trimmed) return m
+      // A short list item is content, not a label.
+      if (LIST_ITEM_RE.test(trimmed)) return m
+      // The line a list hangs on ("Good fits:") says what the list is.
+      if (
+        LIST_ITEM_RE.test(
+          whole
+            .slice(at + m.length)
+            .trimStart()
+            .split('\n', 1)[0]
+        )
+      )
+        return m
       // Sentence-final punctuation / 종결 어미 → real sentence.
       if (/[.?!~…」』》)]$/.test(trimmed)) return m
       if (/(다|요|까|죠|네|음|함|임)$/.test(trimmed)) return m
@@ -109,13 +125,13 @@ export function stripReportMarkdown(input: string): string {
   // `**hello` showed raw asterisks until the closing `**` arrived,
   // after which the markers vanished into plain text.
 
-  // Bullet / numbered list markers at line start + decorative arrow
-  // bullets the LLM substitutes when standard bullets are banned.
-  text = text.replace(/^[ \t]*[-*+][ \t]+/gm, '')
-  text = text.replace(/^[ \t]*\d+\.[ \t]+/gm, '')
+  // Decorative arrow bullets.
   text = text.replace(/^[ \t]*[→▶●■▷▸▪◆※][ \t]+/gm, '')
   // ASCII arrow "->" used as a pseudo-bullet at line start.
   text = text.replace(/^[ \t]*->[ \t]+/gm, '')
+
+  // Real lists stay lists.
+  text = keepLists(text)
 
   // Inline backticks rarely matter for chat; drop the ticks.
   text = text.replace(/`([^`\n]+)`/g, '$1')
@@ -140,6 +156,29 @@ export function stripReportMarkdown(input: string): string {
   text = dropConsecutiveDuplicates(text)
 
   return text.trim()
+}
+
+// A list item shows its dot or its number ("-" or "1."), and a list stands apart from the text right
+// above and below it, so CommonMark never runs the two into one paragraph. All items sit on one
+// level. A mark whose words have not arrived yet (a stream that stops there) is not shown.
+function keepLists(text: string): string {
+  const out: string[] = []
+  let inList = false
+  for (const raw of text.replace(/(?:^|\n)[ \t]*(?:[-*+•]|\d{1,2}[.)])[ \t]*$/, '').split('\n')) {
+    const item = raw.match(LIST_ITEM_RE)
+    const above = out[out.length - 1]
+    if (item) {
+      if (!inList && above?.trim()) out.push('')
+      const [, mark, words] = item
+      out.push(`${/\d/.test(mark) ? `${parseInt(mark, 10)}.` : '-'} ${words}`)
+    } else {
+      // An indented line belongs to the item above it.
+      if (inList && above?.trim() && /^\S/.test(raw)) out.push('')
+      out.push(raw.replace(/^([ \t]*\d{3,})\.(?=[ \t])/, '$1\\.'))
+    }
+    inList = item !== null || (inList && /^[ \t]+\S/.test(raw))
+  }
+  return out.join('\n')
 }
 
 // Remove blocks/lines that are byte-for-byte repeats of the one immediately

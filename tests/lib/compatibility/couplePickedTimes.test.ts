@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CoupleMonth, CoupleYear, CoupleYears } from '@/lib/compatibility/coupleTimeline'
 import {
-  bestMonths,
+  pickBestMonths,
   formatCouplePickedTimes,
   formatCoupleYearGlance,
   hardMonths,
@@ -169,7 +169,7 @@ describe('counting a month for two', () => {
       '2027-02-04',
     ])
     // 배우자 자리가 충인 달은 점수가 높아도 가장 좋은 달이 아니다.
-    expect(bestMonths([m('2027-05-06', half('clash', 4), half(null, 2))])).toEqual([])
+    expect(pickBestMonths([m('2027-05-06', half('clash', 4), half(null, 2))]).best).toEqual([])
   })
 })
 
@@ -433,7 +433,7 @@ describe('the year at a glance for two', () => {
       expect(/: take care/.test(r), r).toBe(hard.includes(scored[i]))
       expect(r).not.toMatch(/in between|: $|: \./)
     })
-    const best = bestMonths(scored).map((m) => m.from)
+    const best = pickBestMonths(scored).best.map((m) => m.from)
     for (const r of rows.filter((x) => x.includes('(the best)')))
       expect(best).toContain(r.slice(2, 12))
     const ko = formatCoupleYearGlance(2027, months, ANN, BEN, 'ko')

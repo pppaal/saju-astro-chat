@@ -29,6 +29,8 @@ const JD_EPS = 1 / 1440
 const MEMO_MAX = 64
 /** 한 표본 열의 길이(일) — 12개월 창 + 여유. 14일 창도 같은 열의 앞부분을 쓴다. */
 export const SERIES_DAYS = 370
+/** 긴 동안은 이만큼씩 끊어 본다(slowExactsIn). */
+const SCAN_DAYS = 365
 
 /** 느린 트랜짓 천체(정확각 12개월 목록·in-orb 줄 상한 제외). 교점 이름은 엔진 설정을 따른다. */
 export function slowBodies(): string[] {
@@ -235,6 +237,21 @@ function sampleRange(series: SkySample[], fromMs: number, toMs: number): [number
   const i0 = Math.max(0, Math.floor((fromMs - t0) / DAY_MS))
   const i1 = Math.min(series.length - 1, Math.ceil((toMs - t0) / DAY_MS))
   return [i0, i1]
+}
+
+/**
+ * 이 동안의 자리를 읽지 못하는 천체가 있으면 던진다 — findExacts 는 그 천체를 말없이 건너뛰어, 닿는 날이 없는
+ * 것처럼 보인다. slowExactsIn 과 같은 날에서 끊어 읽으므로 표본은 그 스캔이 다시 쓴다.
+ */
+export function needPlaces(
+  bodies: readonly string[],
+  { from, through }: { from: string; through: string },
+  timeZone: string
+): void {
+  for (let d = from; d <= through; d = addDaysYmd(d, SCAN_DAYS)) {
+    const lost = bodies.filter((b) => !skySeries(b, dayStartUtcMs(d, timeZone)))
+    if (lost.length) throw new Error(`no places for ${lost.join(', ')} from ${d}`)
+  }
 }
 
 /**
@@ -520,8 +537,8 @@ export function slowExactsIn(
   const targets = keyTargets(side)
   const end = addDaysYmd(rows[rows.length - 1].through, 1)
   const out: ExactHit[] = []
-  for (let from = rows[0].from; from < end; from = addDaysYmd(from, 365)) {
-    const next = addDaysYmd(from, 365)
+  for (let from = rows[0].from; from < end; from = addDaysYmd(from, SCAN_DAYS)) {
+    const next = addDaysYmd(from, SCAN_DAYS)
     const [t0, t1] = [from, next < end ? next : end].map((d) => dayStartUtcMs(d, timeZone))
     for (const body of SLOW_PLANETS) out.push(...findExacts(body, targets, t0, t1, timeZone))
   }

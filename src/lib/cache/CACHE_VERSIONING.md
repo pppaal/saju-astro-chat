@@ -109,16 +109,19 @@ every value in the table.
 
 ### Counselor sheet versions (`SHEET_STORE_VERSION`)
 
-With `COUNSELOR_FORM=sheet` (the default) both counselors read a short sheet of facts instead of the
-blocks above. It is kept in a store of its own, so neither form ever reads the text of the other one:
+With `COUNSELOR_FORM=sheet` (the default) both counselors read the calculated tables instead of the
+blocks above. They are kept in a store of their own, so neither form ever reads the text of the other one:
 `counselor:sheet:{one|two}:{birth|today}:{vN}:{ENGINE_VERSION_TAG}:{lang}:s{saju}{astro}:…`
-(`src/lib/destiny/sheetStore.ts`). The birth part (30 days) also carries the saju year and an under-18
-mark, the part of the day (1 day) the viewer's date; a sheet that misses a side or the ten-year table is kept 60 seconds. Bump
-`vN` when a line of either sheet changes for the same engine output.
+(`src/lib/destiny/sheetStore.ts`). The birth part (30 days) also carries the last year of the year table
+and an under-18 mark (`rawBirthStamp`, for two people `coupleRawBirthStamp` with the relation), the part of
+the day (1 day) the viewer's date and what is missing; tables that miss a side or one table are kept 60
+seconds. A copy that does not hold what `rawTables/manifest.ts` lists is thrown away on reading. Bump `vN`
+when a line of any table changes for the same engine output.
 
-| Version | Change                                     |
-| ------- | ------------------------------------------ |
-| v1      | First version, for one person and for two. |
+| Version | Change                                                                                                                         |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| v1      | First version, for one person and for two: a short sheet in plain words.                                                       |
+| v2      | The calculated tables themselves (`src/lib/destiny/rawTables/`, `src/lib/compatibility/coupleRawTables.ts`) replace the sheet. |
 
 ### Compat block format versions (`COMPAT_TIMING_FORMAT_VERSION`, `COMPAT_YEARS_FORMAT_VERSION`)
 

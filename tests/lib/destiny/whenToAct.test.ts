@@ -1,14 +1,13 @@
 /**
  * "When?" as a question about what to do soon (sheetExtras.askedTimes, turnNeeds.asksWhenToAct). Only then
- * come the next fourteen days, for two people the best three of them: a line of good days under "when will
- * he text me?" reads like a forecast of his text. Every question here follows a "should I?", because that is
- * what makes a bare "when?" a question about doing it.
+ * does a question ask for the next fourteen days: rows of single days under "when will he text me?" read like
+ * a forecast of his text. Every question here follows a "should I?", because that is what makes a bare
+ * "when?" a question about doing it.
  *
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
 import { askedTimes } from '@/lib/destiny/sheetExtras'
-import { asksOfLoveDay } from '@/lib/destiny/turnNeeds'
 
 const ACT = [
   ['ok and when', 'is it worth asking for a raise'],
@@ -180,16 +179,13 @@ const at = {
   timeZone: 'Asia/Seoul',
   names: ['지수', '민호'],
 }
-/** One person gets the fourteen days, two people the best of them. */
-const near = ([said, before]: readonly string[]) => {
-  const texts = before ? [said, before] : [said]
-  return [true, false].map((fortnight) => askedTimes(texts, { ...at, fortnight }).soon)
-}
+const near = ([said, before]: readonly string[]) =>
+  askedTimes(before ? [said, before] : [said], at).soon
 const first = (rows: ReadonlyArray<readonly string[]>) =>
   rows.map((r) => [r.join(' < '), r] as const)
 
 describe('when to do it: the next days', () => {
-  it.each(first(ACT))('%s', (_, row) => expect(near(row)).toEqual([true, true]))
+  it.each(first(ACT))('%s', (_, row) => expect(near(row)).toBe(true))
 })
 describe.each([
   ['the past', PAST],
@@ -197,7 +193,7 @@ describe.each([
   ['what somebody else does', OTHERS],
   ['when as a joining word', JOINING],
 ] as const)('%s: no days', (_, rows) => {
-  it.each(first(rows))('%s', (_name, row) => expect(near(row)).toEqual([false, false]))
+  it.each(first(rows))('%s', (_name, row) => expect(near(row)).toBe(false))
 })
 
 it('has thirty questions and more in each language', () => {
@@ -210,27 +206,4 @@ it('has thirty questions and more in each language', () => {
 it('a day word still brings the days, whoever acts', () => {
   expect(askedTimes(['그 사람 오늘 언제 연락 올까요?'], at).soon).toBe(true)
   expect(askedTimes(['when will he call, today or tomorrow?'], at).soon).toBe(true)
-})
-
-describe('a talk is no love day, whatever it is about', () => {
-  it.each([
-    ['언제쯤이 좋아요?', '결혼하기로 했는데 부모님께 언제 말씀드려야 할까요?'],
-    ['부모님께 결혼한다고 언제 말해요?'],
-    ['So when?', "We're getting married. Should I tell my ex?"],
-    ['when do we tell my mom about the engagement'],
-    ['프러포즈를 받았는데 부모님께는 언제 말할까요?'],
-    ['그럼 언제 말해요?', '봄에 식을 올리는데 예식장 얘기를 아직 못 했어요.'],
-  ])('%s', (...texts) => expect(asksOfLoveDay(texts)).toBe(false))
-  it.each([
-    ['언제가 좋아요?', '프러포즈하면서 뭐라고 말할까요?'],
-    ['언제 결혼하자고 말할까요?'],
-    ['when do i ask her to marry me'],
-    ['Which day?', 'He told my dad already. When should we have the wedding?'],
-    ['when should i ask her out on a second date'],
-    // 'Tell me' is said to the counselor.
-    ['결혼식을 5월에 하려는데 언제가 좋을지 알려주세요'],
-    ['5월에 결혼하려고 해요. 언제가 좋은지 말해 주세요'],
-    ['tell me when we should get married in may'],
-    ['We want to marry in June. Can you tell me when?'],
-  ])('%s: a love day', (...texts) => expect(asksOfLoveDay(texts)).toBe(true))
 })

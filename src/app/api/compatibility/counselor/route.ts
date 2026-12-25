@@ -52,6 +52,7 @@ import {
   buildNextDaysLine,
   buildScopeLine,
   resolveCounselorSources,
+  switchedSources,
 } from '@/lib/destiny/counselorRequest'
 import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
@@ -68,7 +69,16 @@ import {
   type CompatContextPerson,
   type CoupleTurnInput,
 } from '@/lib/compatibility/compatCounselorContext'
-import { buildCoupleSheetExtras, ensureCoupleSheet } from '@/lib/compatibility/coupleSheetStore'
+import {
+  buildCoupleSheetExtras,
+  buildCoupleSheetNotes,
+  coupleMissingNote,
+  ensureCoupleSheet,
+} from '@/lib/compatibility/coupleSheetStore'
+import type { MissingTable } from '@/lib/destiny/counselorSheet'
+import { answeredQuestions, failedAt } from '@/lib/destiny/mustTell'
+import { ASKED_ROWS } from '@/lib/destiny/rawTables/check'
+import { without } from '@/lib/destiny/rawTables/whole'
 import { counselorForm } from '@/lib/config/counselorForm'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import {
@@ -418,9 +428,6 @@ export async function POST(req: NextRequest) {
       typeof cvText === 'string'
         ? sanitizeForXmlTagBoundary(redactPersonalData(cvText).trim().slice(0, 8000))
         : ''
-    const userQuestion = attachmentText
-      ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${rawUserQuestion}`
-      : rawUserQuestion
 
     // System prompt — minimal. The previous build pulled in the full
     // counselorVoiceBase (identity + listening protocol + 16 signature
@@ -477,7 +484,7 @@ export async function POST(req: NextRequest) {
     // 참여자·[Meta]·사주/점성 synastry·composite·== Timing == 은 buildCompatCounselorContext
     // 가 만든다(라우트·덤프 하네스·정확도 테스트가 같은 함수). 날짜 의존 Timing 블록은 맨 끝 —
     // 안정 prefix 뒤에 붙어 하루 단위로만 바뀐다(compatTimingCache).
-    // 짧은 사실지(COUNSELOR_FORM=sheet)는 태어난 부분과 오늘 부분을 따로 저장해 둔다(coupleSheetStore).
+    // 계산 원본 표(COUNSELOR_FORM=sheet)는 태어난 부분과 오늘 부분을 따로 저장해 둔다(coupleSheetStore).
     const sheet = counselorForm() === 'sheet'
     const turnTexts = timeTexts(rawUserQuestion, priorTurns)
     const turnInput = {
@@ -492,12 +499,13 @@ export async function POST(req: NextRequest) {
       texts: turnTexts,
       names: persons.map((p) => p.name),
     } satisfies CoupleTurnInput
+    // 두 번 세어도 없는 표 — 덧붙는 표 뒤에서 이름을 말한다(원본 표에서만).
+    const missingTables: MissingTable[] = []
     const { cachedUserContext, skyDetail, unavailable } = sheet
-      ? await ensureCoupleSheet(turnInput).then((s) => ({
-          cachedUserContext: s.text,
-          skyDetail: '',
-          unavailable: s.unavailable,
-        }))
+      ? await ensureCoupleSheet(turnInput).then((s) => {
+          missingTables.push(...s.missing)
+          return { cachedUserContext: s.text, skyDetail: '', unavailable: s.unavailable }
+        })
       : await buildCompatCounselorContext({
           persons: promptPersons as CompatContextPerson[],
           seeds: turnInput.seeds,
@@ -517,10 +525,12 @@ export async function POST(req: NextRequest) {
     // prefix 라 차트 데이터만으로 캐시 안정.
     // 누가 묻는지와 어떻게 부르는지는 이 줄이 다 말한다(시스템 프롬프트에는 없다). 인사로 열라는 줄은
     // 두지 않는다 — 예전에 매 턴 같은 인사로 열게 했다.
+    // 표에는 묻는 사람도 "소연 님"으로 적혀 있어서, 이름 없이 말하라고 예까지 들지 않으면 답마다 이름이
+    // 스무 번 넘게 나왔다.
     const callerName = await getUserDisplayName(context.userId)
     const callerLine = callerName
       ? lang === 'ko'
-        ? `[호출자(질문자)] ${callerName} — 묻는 사람이에요. 이 사람에게만 말해요. 둘 중 한 사람이면 처음 한 번만 "${callerName} 님"이라고 부르고, 상대는 늘 이름에 "님"을 붙여요. 인사로 열지 않아요.\n\n`
+        ? `[호출자(질문자)] ${callerName} — 묻는 사람이고, 지금 마주 앉아 있는 사람이에요. 둘 중 한 사람이면 "${callerName} 님"은 처음 한 번만 부르고, 그다음부터는 앞에 있는 사람에게 말할 때처럼 이름 없이 말해요("${callerName} 님은 먼저 말하는 편"이 아니라 "먼저 말하는 편이시죠"). 표에 적힌 "${callerName} 님"은 모두 이 사람이에요. 상대는 이름에 "님"을 붙이되, 누구 이야기인지 알 수 있으면 자꾸 되풀이하지 않아요. 인사로 열지 않아요.\n\n`
         : `[Caller] ${callerName} — the asker. Talk only to them. If they are one of the two, they are always "you"; the other always goes by name and is never spoken to. Never open with "Hi".\n\n`
       : ''
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
@@ -530,8 +540,14 @@ export async function POST(req: NextRequest) {
     // 커플 달마다 밖의 해·나이·나이대면 그해 커플 달, 달이면 그 달의 날마다. 실패해도 답은 계속 — 경고만.
     // 식 · 나머지 느린 트랜짓 · 정확각은 질문이나 바로 앞 질문이 행성을 말할 때만 싣는다(turnNeeds).
     let turnTables = skyDetail && asksAboutPlanets(turnTexts) ? `${skyDetail}\n\n` : ''
+    const rawExtras = async (turn: typeof turnInput) => {
+      const left = without(sources, unavailable ?? [])
+      const { text, missing } = await buildCoupleSheetExtras({ ...turn, sources: left })
+      missingTables.push(...missing)
+      return text
+    }
     for (const [name, build] of sheet
-      ? ([['couple sheet extras', buildCoupleSheetExtras]] as const)
+      ? ([['couple raw extras', rawExtras]] as const)
       : ([
           ['couple year glance', buildCompatCoupleYearGlance],
           ['couple year detail', buildCompatCoupleYearDetail],
@@ -541,25 +557,45 @@ export async function POST(req: NextRequest) {
         const table = await build(turnInput)
         if (table) turnTables += `${table}\n\n`
       } catch (err) {
-        logger.warn(`[compat counselor] ${name} failed`, {
+        if (sheet) missingTables.push(ASKED_ROWS)
+        logger[sheet ? 'error' : 'warn'](`[compat counselor] ${name} failed`, {
           err: err instanceof Error ? err.message : String(err),
         })
       }
     }
+    turnTables += coupleMissingNote(missingTables, turnInput)
     // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
     // 요일은 코드가 센다 — 보는 사람의 오늘부터 이레.
     const nextDays = buildNextDaysLine(ymdInTz(now, viewerTz), lang === 'ko' ? 'ko' : 'en')
     // 앞 답이 이미 말한 때 — 창(clampMessages)과 글자 수에 잘리기 전의 대화 전부에서 뽑는다.
     const lastUserAt = messages.map((m) => m.role).lastIndexOf('user')
-    const priorDates = buildPriorDatesLine(
-      messages.slice(0, Math.max(lastUserAt, 0)),
-      lang === 'ko' ? 'ko' : 'en'
-    )
-    // 한쪽만 켠 채 이어 묻는데 앞의 답이 다른 쪽을 봤을 수 있을 때(이 대화의 턴에는 무엇을 봤는지 표시가 없다).
+    const before = messages.slice(0, Math.max(lastUserAt, 0))
+    const priorDates = buildPriorDatesLine(before, lang === 'ko' ? 'ko' : 'en')
+    // 앞의 답이 지금과 다른 쪽을 보고 쓴 것인가(표시가 없는 답은 둘 다 본 것으로 친다).
+    const switched = switchedSources(before, sources)
     const scopeLine =
-      sheet && sources.saju !== sources.astro && priorTurns.some((t) => t.role === 'assistant')
-        ? buildScopeLine(sources, lang)
-        : ''
+      sheet && sources.saju !== sources.astro && switched ? buildScopeLine(sources, lang) : ''
+    // 이 질문에서 빠지면 안 되는 이야기 — 같은 표에서 코드가 고른다(mustTell). 못 만들어도 답은 간다. 빠진
+    // 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다.
+    let notes = ''
+    if (sheet && !missingTables.length) {
+      try {
+        notes = await buildCoupleSheetNotes({
+          ...turnInput,
+          question: rawUserQuestion,
+          earlier: answeredQuestions(before),
+          fresh: switched,
+          sources: without(sources, unavailable ?? []),
+          asker: callerName,
+        })
+      } catch (err) {
+        logger.warn('[compat counselor] must-tell list failed', { err: failedAt(err) })
+      }
+    }
+    const question = notes ? `${notes}\n\n${rawUserQuestion}` : rawUserQuestion
+    const userQuestion = attachmentText
+      ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${question}`
+      : question
     const userPrompt = `${callerLine}${scopeLine}${dataNote}${turnTables}${nextDays}${priorDates}${replyLanguageTurnLine(reply)}${userQuestion}`
 
     try {

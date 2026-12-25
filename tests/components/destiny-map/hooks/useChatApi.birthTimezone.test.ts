@@ -149,8 +149,8 @@ describe('destiny counselor uses the profile birth timezone (H3)', () => {
     )
     const screenHour = `${screen.timePillar.heavenlyStem.name}${screen.timePillar.earthlyBranch.name}`
     expect(screenHour).toBe('辛巳')
-    // The short sheet says the same letters in words: 辛 is yin metal, 巳 the snake.
-    expect(await birthText('sheet')).toMatch(/^- Hour \([^)]+\): yin metal = .*\. Snake \(/m)
+    // The calculated tables carry the same letters with their English names.
+    expect(await birthText('sheet')).toMatch(/^hour: 辛巳 Yin Metal Snake /m)
     const stableContext = await birthText('rules')
     expect(stableContext).toMatch(/^\s+hour 辛巳 /m)
     expect(stableContext).toContain(`timezone: ${LA}`)

@@ -348,7 +348,7 @@ describe('/api/counselor/realtime POST — 검증', () => {
 
   // 첫 문장은 두 모양(COUNSELOR_FORM)에서 다르다 — 어느 쪽이든 고르지 않은 시스템의 이름은 글 어디에도 없다.
   const FORMS = [
-    ['sheet', '아주 잘 읽는 상담가예요.'],
+    ['sheet', '오래 본 상담가예요.'],
     ['rules', '잘 아는 상담가예요.'],
   ] as const
   afterEach(() => vi.unstubAllEnvs())
@@ -460,8 +460,8 @@ describe('/api/counselor/realtime — [Age today] 는 상담사 날짜 D 기준'
     expect(p).toContain('[오늘 기준 만나이] 36세 —')
   })
 
-  // 짧은 사실지는 보는 사람의 날짜로 쓴다 — '다음 생일' 줄과 나이가 어긋나지 않게 이 줄도 같은 날을 읽는다.
-  it('짧은 사실지: 서울 출생, LA 에서 봄 → LA 05-14(생일 전날) → 35', async () => {
+  // 계산 원본 표는 보는 사람의 날짜로 쓴다 — '다음 생일' 줄과 나이가 어긋나지 않게 이 줄도 같은 날을 읽는다.
+  it('계산 원본 표: 서울 출생, LA 에서 봄 → LA 05-14(생일 전날) → 35', async () => {
     vi.stubEnv('COUNSELOR_FORM', 'sheet')
     const p = await agePrompt({ userTimezone: 'America/Los_Angeles' })
     expect(p).toContain('[오늘 기준 만나이] 35세 —')
@@ -642,7 +642,7 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
   const ASTRO_DAILY =
     '# Today 2026-12-12\ntransits (orb ≤ 3°): Saturn(t) [square] Venus\nfast exacts (14 days): 2026-12-15 Mars(t) [trine] Sun'
 
-  // 옛 모양(COUNSELOR_FORM=rules)의 턴 — 짧은 사실표의 턴은 sheetForm.real.node.test.ts 가 본다.
+  // 옛 모양(COUNSELOR_FORM=rules)의 턴 — 계산 원본 표의 턴은 sheetForm.real.node.test.ts 가 본다.
   afterEach(() => vi.unstubAllEnvs())
   beforeEach(() => {
     vi.clearAllMocks()

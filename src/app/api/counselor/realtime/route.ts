@@ -61,7 +61,10 @@ import { timeTexts } from '@/lib/destiny/lifeYearQuery'
 import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { sheetAge, sheetPersonOf } from '@/lib/destiny/sheetContext'
-import { buildSheetExtras } from '@/lib/destiny/sheetExtras'
+import type { MissingTable } from '@/lib/destiny/counselorSheet'
+import { ASKED_ROWS, missingNote } from '@/lib/destiny/rawTables/check'
+import { buildRawExtras } from '@/lib/destiny/rawTables/extras'
+import { answeredQuestions, buildMustTell, failedAt } from '@/lib/destiny/mustTell'
 import { counselorForm } from '@/lib/config/counselorForm'
 import {
   resolveCounselorLang,
@@ -333,7 +336,7 @@ export async function POST(req: NextRequest) {
 
   let stableContext: string
   let dailyContext: string
-  // 보내는 글의 모양 — 짧은 사실지(sheet)나 옛 표(rules). 이 요청 안에서는 하나다.
+  // 보내는 글의 모양 — 계산 원본 표(sheet)나 옛 표(rules). 이 요청 안에서는 하나다.
   const sheet = counselorForm() === 'sheet'
   // 이번 질문이 부른 표들 — 질문마다 달라 캐시 밖, 질문 바로 앞에 싣는다.
   const turnTables: string[] = []
@@ -341,6 +344,8 @@ export async function POST(req: NextRequest) {
   let skyDetail: string | undefined
   // 요청했지만 이번 빌드에서 못 만든 소스 — 현재 턴에 [Data note] 로 알린다(H6). 과금은 그대로.
   let unavailableSources: Array<'saju' | 'astro'> | undefined
+  // 두 번 세어도 없는 표 — 이름을 같은 자리에서 말한다(missingNote).
+  const missingTables: MissingTable[] = []
   try {
     const ctx = await ctxP
     stableContext = ctx.stableContext
@@ -348,6 +353,7 @@ export async function POST(req: NextRequest) {
     dayTables = ctx.dayTables
     skyDetail = ctx.skyDetail
     unavailableSources = ctx.unavailable
+    missingTables.push(...(ctx.missing ?? []))
   } catch (err) {
     logger.error('[counselor/realtime] context compute failed', { err })
     return NextResponse.json({ error: 'cross_failed' }, { status: 500 })
@@ -375,16 +381,18 @@ export async function POST(req: NextRequest) {
   const turnTableBuilders: ReadonlyArray<readonly [string, () => string | Promise<string>]> = sheet
     ? [
         [
-          'sheet extras',
-          () =>
-            buildSheetExtras(sheetPersonOf(body), {
+          'raw extras',
+          async () => {
+            const { text, missing } = await buildRawExtras(sheetPersonOf(body), {
               texts: turnTexts,
               now,
               viewerTimeZone: resolveUserTz(body),
               lang,
               sources: turnSources,
-              loadMonth,
-            }),
+            })
+            missingTables.push(...missing)
+            return text
+          },
         ],
       ]
     : [
@@ -399,9 +407,29 @@ export async function POST(req: NextRequest) {
       const table = await build()
       if (table) turnTables.push(table)
     } catch (err) {
-      logger.warn(`[counselor/realtime] ${name} failed`, {
+      if (sheet) missingTables.push(ASKED_ROWS)
+      logger[sheet ? 'error' : 'warn'](`[counselor/realtime] ${name} failed`, {
         err: err instanceof Error ? err.message : String(err),
       })
+    }
+  }
+  // 이 질문에서 빠지면 안 되는 이야기 — 같은 표에서 코드가 고른다(mustTell). 질문 바로 앞에 싣는다. 못 만들어도 답은
+  // 간다. 빠진 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다.
+  let notes = ''
+  if (sheet && !missingTables.length) {
+    const before = body.messages.slice(0, -1)
+    try {
+      notes = await buildMustTell(sheetPersonOf(body), {
+        question: userMessage,
+        earlier: answeredQuestions(before),
+        fresh: switchedSources(before, sources),
+        now,
+        viewerTimeZone: resolveUserTz(body),
+        lang,
+        sources: turnSources,
+      })
+    } catch (err) {
+      logger.warn('[counselor/realtime] must-tell list failed', { err: failedAt(err) })
     }
   }
 
@@ -573,7 +601,7 @@ export async function POST(req: NextRequest) {
     // 만나이 앵커 — 상담사 컨텍스트가 보는 그 날짜 D(위에서 한 번 읽은 now 의 출생 tz 민용
     // 날짜)의 기준 순간(counselorDayAnchor — 출생 tz 의 D 정오)에서 출생 tz 기준 만 나이를 잰다.
     // 대운 '(now)' 표시·프로펙션 나이가 같은 순간을 읽으므로 셋이 늘 같은 나이다(G12). tz 해석은
-    // ensureCounselorContext 와 같은 resolver·같은 순서. 짧은 사실지는 보는 사람의 날짜로 쓰므로 나이도 그날에서.
+    // ensureCounselorContext 와 같은 resolver·같은 순서. 계산 원본 표는 보는 사람의 날짜로 쓰므로 나이도 그날에서.
     const [aby, abm, abd] = (body.birthDate ?? '').split('-').map(Number)
     const birthKnown = Number.isFinite(aby) && Number.isFinite(abm) && Number.isFinite(abd)
     const onSheet = sheet && birthKnown ? sheetAge(body, now) : null
@@ -620,22 +648,23 @@ export async function POST(req: NextRequest) {
       : sheet
         ? `${turnTables.join('\n\n')}\n\n`
         : `<question_context>\n${turnTables.map((t) => t.trim()).join('\n\n')}\n</question_context>\n\n`
+    const question = notes ? `${notes}\n\n${rawUserPrompt}` : rawUserPrompt
     const userPromptBody = attachmentText
-      ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${rawUserPrompt}`
-      : rawUserPrompt
+      ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${question}`
+      : question
     // 단일 소스(사주만/점성만)면 현재 턴 맨앞에 범위를 다시 못박는다. 시스템 프롬프트에도
     // scope guard 가 있지만, priorTurns 로 *직전 사주/점성 답변이 그대로 재생*되면 모델이
     // 그걸 이어가기 쉽다(도중 토글 전환 시). 가장 가중치 높은 현재 user 턴에서 재차단.
     // 단일 소스든 둘 다든 현재 턴에 범위를 명시한다. 특히 "둘 다"는 직전 단일
     // 소스 답변을 recency 로 이어가지 않게 반드시 양시스템 지시를 박는다(시퀀스 버그).
-    // 사실지에는 켠 쪽만 있고 부탁도 그쪽만 말하므로, 앞의 답이 다른 쪽을 봤을 때만 싣는다.
+    // 원본 표에는 켠 쪽만 있고 부탁도 그쪽만 말하므로, 앞의 답이 다른 쪽을 봤을 때만 싣는다.
     const scopeLine =
       sheet && !switchedSources(dialogTurns.slice(0, -1), sources)
         ? ''
         : buildScopeLine(sources, lang === 'en' ? 'en' : 'ko')
     // 점성/사주 절이 빌드에 실패했으면 범위 줄 바로 뒤에 한 줄로 알린다 — 범위 줄은 여전히
     // "둘 다"라 이게 없으면 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''.
-    const dataNote = buildDataNote(sources, unavailableSources, lang === 'en' ? 'en' : 'ko')
+    const dataNote = `${buildDataNote(sources, unavailableSources, lang === 'en' ? 'en' : 'ko')}${missingNote(missingTables, lang === 'en' ? 'en' : 'ko')}`
     // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
     const replyLangLine = replyLanguageTurnLine(reply)
     // 요일은 코드가 센다 — 보는 사람의 오늘부터 이레.

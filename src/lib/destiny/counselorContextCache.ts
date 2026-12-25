@@ -31,6 +31,7 @@ import { slowExactsIn, slowHardRunsIn } from './skyScan'
 import { calendarGlanceMonths, formatYearGlance, glanceMonths } from './yearGlance'
 import { sexUnknownLine } from './sexUnknown'
 import { needsSingleDays } from './turnNeeds'
+import type { MissingTable } from './counselorSheet'
 import { ensureSheetContext } from './sheetContext'
 import { counselorForm } from '@/lib/config/counselorForm'
 import { koStructuralLabels } from '@/lib/llm/koStructuralLabels'
@@ -149,6 +150,8 @@ export interface CounselorContextResult {
    * 라우트가 현재 턴에 [Data note] 한 줄로 알린다(라이브 핫픽스 H6). 정상 빌드면 필드 자체가 없다.
    */
   unavailable?: CounselorDataSource[]
+  /** 이번에 만들지 못한 표(계산 원본 표에서만) — 라우트가 같은 자리에서 이름을 말한다(missingNote). */
+  missing?: MissingTable[]
 }
 
 /** 하루치 자료의 세 부분 — Redis 에는 한 값으로 넣는다. */

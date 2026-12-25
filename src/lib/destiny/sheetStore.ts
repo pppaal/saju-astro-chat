@@ -1,18 +1,23 @@
 /**
- * 사실지(COUNSELOR_FORM=sheet)의 저장 — 한 사람(sheetContext)과 두 사람(coupleSheetStore)이 함께 쓴다.
+ * 계산 원본 표(COUNSELOR_FORM=sheet)의 저장 — 한 사람(sheetContext)과 두 사람(coupleSheetStore)이 함께 쓴다.
  *
- * 태어난 부분은 30일, 오늘 부분은 하루. 한쪽이나 표 하나라도 계산하지 못한 사실지는 60초만 두고 곧 다시 만든다. 한 부분만
- * 없어도 둘을 함께 다시 쓴다 — 같은 입력은 같은 글이라 남아 있던 부분은 그대로다. 저장소가 읽히지 않아도 만든 글을
- * 돌려준다.
+ * 태어난 부분은 30일, 오늘 부분은 하루. 한쪽이나 표 하나라도 계산하지 못한 글은 60초만 두고 곧 다시 만든다. 한 부분만
+ * 없어도 둘을 함께 다시 쓴다 — 같은 입력은 같은 글이라 남아 있던 부분은 그대로다. 꺼낸 글도 있어야 하는 목록과 맞춰
+ * 보고, 상했으면 버리고 새로 만든다. 저장소가 읽히지 않아도 만든 글을 돌려준다.
  */
 import type { CounselorSheet } from '@/lib/destiny/counselorSheet'
-import type { SheetOptions, SheetPerson } from '@/lib/destiny/sheetRows'
+import { gapsIn, newGaps } from '@/lib/destiny/rawTables/check'
+import { tableNames, wholeSheet, without, type SheetPlan } from '@/lib/destiny/rawTables/whole'
+import type { SheetPerson } from '@/lib/destiny/sheetRows'
 import { ENGINE_VERSION_TAG } from '@/lib/cache/engineVersions'
 import { cacheGet, cacheSet, CACHE_TTL } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 
-/** 사실지의 글이 바뀌면(sheetRows · sheetWords · counselorSheet · coupleSheet) 올린다 — CACHE_VERSIONING.md. */
-export const SHEET_STORE_VERSION = 'v1'
+/**
+ * 표의 글이 바뀌면(rawTables · coupleRawTables · sheetRows · sheetWords) 올린다 — CACHE_VERSIONING.md.
+ * v2: 뜻을 풀어 쓴 짧은 사실지에서 계산 원본 표로.
+ */
+export const SHEET_STORE_VERSION = 'v2'
 const FAILED_TTL_SEC = 60
 
 export interface SheetKeys {
@@ -52,7 +57,7 @@ export const sheetFingerprint = (p: SheetPerson): string =>
     p.birthCityUnknown ? 'cU' : 'cK',
   ].join('|')
 
-type StoredToday = Pick<CounselorSheet, 'today' | 'unavailable'>
+type StoredToday = Omit<CounselorSheet, 'birth'>
 
 /** 저장소가 잘못돼도 답은 간다. */
 async function quiet<T>(what: 'read' | 'write', work: () => Promise<T>): Promise<T | null> {
@@ -69,38 +74,37 @@ async function quiet<T>(what: 'read' | 'write', work: () => Promise<T>): Promise
 // 같은 키를 동시에 만드는 요청(들어올 때의 워밍과 첫 질문)은 하나로 — 이 서버 안에서만.
 const running = new Map<string, Promise<CounselorSheet>>()
 
-/**
- * 고른 쪽을 하나도 계산하지 못했으면 던진다: 자료 없는 답은 팔지 않는다. 저장되지 않아 다음 질문은 새로 센다.
- */
-export function withSomeData(sheet: CounselorSheet, sources: SheetOptions['sources']) {
-  const chosen = (['saju', 'astro'] as const).filter((s) => sources[s])
-  if (chosen.length && chosen.every((s) => sheet.unavailable.includes(s)))
-    throw new Error('sheet: none of the chosen systems could be calculated')
-  return sheet
+/** 저장된 두 부분 — 만들 때 이미 알던 것 말고 더 빠진 것이 있으면 상한 글이라 쓰지 않는다. */
+async function stored(keys: SheetKeys, plan: SheetPlan): Promise<CounselorSheet | null> {
+  const [birth, day] = await Promise.all([
+    cacheGet<string>(keys.birth),
+    cacheGet<StoredToday>(keys.today),
+  ])
+  if (!birth || !day) return null
+  const sheet = { birth: String(birth), ...day, today: String(day.today) }
+  const { unavailable = [], missing } = sheet
+  const on = without(plan.sources, unavailable)
+  // 고른 쪽이 모두 꺼진 글은 저장한 적이 없다(그때는 던진다) — 자료 없는 답이 된다.
+  if (!on.saju && !on.astro) return null
+  const damage = newGaps(gapsIn(plan.needs(on), sheet), missing)
+  if (!damage.length) return { ...sheet, unavailable }
+  logger.warn('[sheetStore] a damaged copy is made anew', { tables: tableNames(damage) })
+  return null
 }
 
-export async function storedSheet(
-  keys: SheetKeys,
-  build: () => Promise<CounselorSheet>
-): Promise<CounselorSheet> {
-  const [birth, day] = await Promise.all([
-    quiet('read', () => cacheGet<string>(keys.birth)),
-    quiet('read', () => cacheGet<StoredToday>(keys.today)),
-  ])
-  if (birth && day?.today) return { birth, today: day.today, unavailable: day.unavailable ?? [] }
+export async function storedSheet(keys: SheetKeys, plan: SheetPlan): Promise<CounselorSheet> {
+  const copy = await quiet('read', () => stored(keys, plan))
+  if (copy) return copy
 
   const same = running.get(keys.today)
   if (same) return same
   const work = (async () => {
-    const sheet = await build()
-    const { today, unavailable, partial } = sheet
-    const ttl = (whole: number) => (unavailable.length || partial ? FAILED_TTL_SEC : whole)
+    const sheet = await wholeSheet(plan)
+    const { birth, ...day } = sheet
+    const ttl = (whole: number) => (day.unavailable.length || day.missing ? FAILED_TTL_SEC : whole)
     await Promise.all([
-      quiet('write', () => cacheSet(keys.birth, sheet.birth, ttl(CACHE_TTL.NATAL_CHART))),
-      quiet('write', () => {
-        const day: StoredToday = { today, unavailable }
-        return cacheSet(keys.today, day, ttl(CACHE_TTL.CALENDAR_DATA))
-      }),
+      quiet('write', () => cacheSet(keys.birth, birth, ttl(CACHE_TTL.NATAL_CHART))),
+      quiet('write', () => cacheSet(keys.today, day, ttl(CACHE_TTL.CALENDAR_DATA))),
     ])
     return sheet
   })()

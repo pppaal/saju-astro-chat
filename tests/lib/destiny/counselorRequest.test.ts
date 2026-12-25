@@ -125,12 +125,13 @@ describe('the short form (COUNSELOR_FORM=sheet)', () => {
       vi.unstubAllEnvs()
     }
   }
-  it('names no Seollal beside the next seven days: the sheet has a line with the holidays', () => {
+  it('names the next Seollal or Chuseok in Korean, as the older form does: the tables hold no holidays', () => {
     const line = inSheet(() => buildNextDaysLine('2027-02-01', 'ko'))
     expect(line).toMatch(/^\[다가올 7일\] 오늘 2월 1일 월요일 · /)
-    expect(line).not.toContain('다가오는')
+    expect(line).toContain('다가오는 설날은 2월 7일 일요일')
+    expect(inSheet(() => buildNextDaysLine('2027-02-01', 'en'))).not.toMatch(/Seollal|Chuseok/)
   })
-  it('does not speak of daeun in the age line', () => {
+  it('needs no word on daeun in the age line: the tables give the ages and dates of each', () => {
     const both = { saju: true, astro: true }
     for (const lang of ['ko', 'en'] as const)
       expect(inSheet(() => buildAgeLine(30, both, lang))).not.toMatch(/대운|daeun/)

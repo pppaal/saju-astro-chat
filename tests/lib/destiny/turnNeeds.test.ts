@@ -3,7 +3,7 @@
  * 삶을 묻는 보통 질문에는 싣지 않는다. 놓치는 쪽이 더 나쁘므로 묻는 말의 목록이 더 길다.
  */
 import { describe, expect, it } from 'vitest'
-import { asksAboutPlanets, asksOfLoveDay, needsSingleDays } from '@/lib/destiny/turnNeeds'
+import { asksAboutPlanets, needsSingleDays } from '@/lib/destiny/turnNeeds'
 import { counselorNeedsDays } from '@/lib/destiny/counselorContextCache'
 
 const DAYS = [
@@ -130,20 +130,4 @@ describe('counselorNeedsDays', () => {
   it('does not fail without a birth date', () => {
     expect(counselorNeedsDays({}, ['How is December for me?'], now)).toBe(false)
   })
-})
-
-describe('a day the two spend as a couple', () => {
-  it.each([
-    'Which Saturday in May is best for the wedding?',
-    'he wants to propose in april',
-    'i was gonna surprise her with a weekend away in april, just us',
-    '3월에 상견례해도 돼요?',
-    '언제 고백해요?',
-  ])('%s', (q) => expect(asksOfLoveDay([q])).toBe(true))
-  it.each([
-    'her mom wants to stay till march. now what',
-    'When do I tell him about the loan?',
-    'Is March a good time to move the shop?',
-    '3월에 엄마한테 말해도 될까요?',
-  ])('%s: no', (q) => expect(asksOfLoveDay([q])).toBe(false))
 })

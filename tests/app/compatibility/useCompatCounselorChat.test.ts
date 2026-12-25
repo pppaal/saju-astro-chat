@@ -156,7 +156,13 @@ describe('useCompatCounselorChat — wiring', () => {
   it('makeUserMessage / makeAssistantMessage shape messages', () => {
     const { config } = setup()
     expect(config.makeUserMessage('hi')).toEqual({ role: 'user', content: 'hi' })
-    expect(config.makeAssistantMessage()).toEqual({ role: 'assistant', content: '' })
+    // 앞 답이 무엇을 보고 쓴 것인지 — 사주/점성을 바꿔 이어 물을 때 서버가 이것으로 안다.
+    const only = setup({ sources: { saju: true, astro: false } }).config
+    expect(only.makeAssistantMessage()).toEqual({
+      role: 'assistant',
+      content: '',
+      sources: { saju: true, astro: false },
+    })
   })
 
   it('onSendStart clears the error', () => {

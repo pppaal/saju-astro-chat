@@ -6,8 +6,8 @@
 // doubled letters in the patterns the same way, so write normal spelling here, without apostrophes.
 //
 // Rules for editing:
-//   - SELF_HARM_KEYWORDS is the floor. crisis.ts tests it first, on the text as typed, so nothing
-//     below can lose a message it catches. Never remove a word from it.
+//   - SELF_HARM_KEYWORDS is the floor. crisis.ts tests it first, on the text as typed (only
+//     TWO_WORDS_KO is cut out), so nothing below can lose a message it catches. Never remove a word.
 //   - DIRECT is only for phrases that plainly mean dying, self-harm or not wanting to be alive. The
 //     crisis reply replaces the whole answer, so leave out every phrase that is as often about a
 //     partner, money, a job or a bad week: "no way out", "I can't do this anymore", "tired of this
@@ -50,6 +50,14 @@ export const SELF_HARM_KEYWORDS = [
   'self-harm',
   'kms',
 ]
+
+/**
+ * '자해' that is only the end of one word and the start of the next: 투자해도, 결혼하자해요, 헤어지자 해요,
+ * 혼자 해결. A short list on purpose: whole words, and only before what a verb goes on with. A word like
+ * 나자해, 저자해 or 가자해 (내가 자해) is not here, nor is anything that names a scar or a wrist after it.
+ */
+export const TWO_WORDS_KO =
+  /(?:투|혼|각|하|헤어지|만나|사귀)자 ?해(?=요|서|도|야|주|줘|달|볼|봐|보|외|결|석)(?!.{0,20}(?:흉터|상처|손목|칼|피가))/g
 
 /** One regex from English alternatives. Doubled letters fold to match the normalized text. */
 function en(alternatives: string[], flags = ''): RegExp {

@@ -158,3 +158,59 @@ describe('every rich answer sample: finished = streamed, no raw markup', () => {
     }
   })
 })
+
+describe('lists in an answer stay lists', () => {
+  const items = (html: string, tag: 'ul' | 'ol') => {
+    const box = document.createElement('div')
+    box.innerHTML = html
+    return [...box.querySelectorAll(tag)].map((list) => ({
+      start: list.getAttribute('start'),
+      items: [...list.querySelectorAll('li')].map((li) => li.textContent?.trim()),
+    }))
+  }
+
+  it('dots, numbers and bold beginnings, with the text above and below in its own paragraph', () => {
+    const raw = [
+      '이런 때가 있어요.',
+      '- **3월 초**: 일이 잘 풀려요.',
+      '- **4월 중순**: 새 약속을 잡아요.',
+      '- 배송 준비',
+      '',
+      '이렇게 해 보세요.',
+      '',
+      '1. **먼저**: 돈부터 적어요.',
+      '2. 그다음 역할을 나눠요.',
+      '급하지 않아요.',
+    ].join('\n')
+    const shown = expectSameAndClean(raw)
+    expect(items(shown.html, 'ul')).toEqual([
+      {
+        start: null,
+        items: ['3월 초: 일이 잘 풀려요.', '4월 중순: 새 약속을 잡아요.', '배송 준비'],
+      },
+    ])
+    expect(items(shown.html, 'ol')).toEqual([
+      { start: null, items: ['먼저: 돈부터 적어요.', '그다음 역할을 나눠요.'] },
+    ])
+    expect(shown.paragraphs).toEqual(['이런 때가 있어요.', '이렇게 해 보세요.', '급하지 않아요.'])
+  })
+
+  it('numbers go on after a paragraph between two items', () => {
+    const raw = '1. **Talk first**\n\nSay it at dinner.\n\n2. **Then plan**\n\nPick a month.'
+    const shown = expectSameAndClean(raw)
+    expect(items(shown.html, 'ol')).toEqual([
+      { start: null, items: ['Talk first'] },
+      { start: '2', items: ['Then plan'] },
+    ])
+  })
+
+  it('a stream that stops at a bare mark never turns the line above into a heading', () => {
+    for (const cut of ['This suits you.\n-', 'This suits you.\n- ', 'This suits you.\n1.'])
+      expect(bubble(cut).html).toBe(bubble('This suits you.').html)
+  })
+
+  it('a year at the start of a line stays a year', () => {
+    const shown = expectSameAndClean('2031. That year asks for patience.')
+    expect(shown.paragraphs).toEqual(['2031. That year asks for patience.'])
+  })
+})

@@ -12,6 +12,7 @@ import {
   pickStretchYears,
   pickDetailYears,
   timeTexts,
+  yearsAskedFor,
 } from '@/lib/destiny/lifeYearQuery'
 
 const BIRTH = 1992
@@ -71,6 +72,11 @@ describe('mentionedYears', () => {
     expect(yrs('2000원 내기')).toEqual([])
     expect(yrs('21세기 이야기')).toEqual([])
     expect(yrs('3세대 가족')).toEqual([])
+    // 2세는 아이다 — 두 살 때는 '때', '에'가 붙거나 '살'이라 쓴다.
+    expect(yrs('우리 2세는 언제 볼까?')).toEqual([])
+    expect(yrs('2세 계획은 언제가 좋을까요?')).toEqual([])
+    expect(yrs('2세 때 무슨 일이 있었나요?')).toEqual([1994])
+    expect(yrs('두 살 때는요? 아니, 2살 때요')).toEqual([1994])
     // 태어나기 전·100살 넘은 해는 버린다.
     expect(yrs('What about 1985?')).toEqual([])
     expect(yrs('at 120')).toEqual([])
@@ -1045,5 +1051,19 @@ describe('askedYearView — a question about a whole year or its months', () => 
   })
   it('a follow-up about months keeps the year asked about just before', () => {
     expect(view(['그럼 몇 월이 좋아요?', '2028년은 어때요?'])).toBe(2028)
+  })
+})
+
+describe('yearsAskedFor — the years a question names, this year only when it is asked about', () => {
+  it.each<[string, number[]]>([
+    ['내년 운세 어때?', [2027]],
+    ['올해는 어떤 해야?', [2026]],
+    ['What will 2028 and 2030 be like?', [2028, 2030]],
+    ['How is this year for me?', [2026]],
+    ['올해 시험을 망쳤어요. 한 번 더 봐도 될까요?', []],
+    ['I lost my job this year. Should I change field?', []],
+    ['언제 결혼해요?', []],
+  ])('%s → %j', (text, years) => {
+    expect(yearsAskedFor(text, { birthYear: BIRTH, currentYear: NOW })).toEqual(years)
   })
 })
