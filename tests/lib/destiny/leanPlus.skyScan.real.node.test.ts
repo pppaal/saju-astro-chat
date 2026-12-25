@@ -55,6 +55,47 @@ describeRealEphemeris('skyScan — exact and station instants (real ephemeris)',
     expect(h.retro).toBe(false)
   })
 
+  it('the True Node can pass a degree twice within a day; the day is still listed, once', async () => {
+    // Synthetic birth 1989-07-01 07:20 Busan. In 2027 the node wobbles over the point opposite its
+    // Ascendant three times: once on 11-18 and twice on 11-21. One sample a day missed the pair.
+    const { calculateNatalChart } = await import('@/lib/astrology/foundation/astrologyService')
+    const natal = await calculateNatalChart({
+      year: 1989,
+      month: 7,
+      date: 1,
+      hour: 7,
+      minute: 20,
+      latitude: 35.1796,
+      longitude: 129.0756,
+      timeZone: 'Asia/Seoul',
+    })
+    const lon = natal.ascendant.longitude
+    const from = dayStartUtcMs('2027-01-01', 'Asia/Seoul')
+    const to = dayStartUtcMs('2028-01-01', 'Asia/Seoul')
+    const hits = sky
+      .findExacts(
+        sky.nodeName(),
+        [{ name: 'Ascendant', lon, varies: false }],
+        from,
+        to,
+        'Asia/Seoul'
+      )
+      .filter((h) => h.aspect === 'opposition')
+    expect(hits.map((h) => h.ymd)).toEqual(['2027-11-18', '2027-11-21'])
+    // Half-hourly scan of the same body, written out here.
+    const f = (ms: number) =>
+      sky.signedArc(sky.bodyAt(sky.nodeName(), sky.msToJd(ms))!.lon, (lon + 180) % 360)
+    const changes: number[] = []
+    for (let t = Date.UTC(2027, 10, 10); t < Date.UTC(2027, 11, 1); t += HOUR / 2) {
+      if (f(t) >= 0 !== f(t + HOUR / 2) >= 0) changes.push(t)
+    }
+    expect(changes).toHaveLength(3)
+    hits.forEach((h, i) => {
+      expect(h.instantMs).toBeGreaterThanOrEqual(changes[i] - 60_000)
+      expect(h.instantMs).toBeLessThanOrEqual(changes[i] + HOUR / 2 + 60_000)
+    })
+  })
+
   it('stations: Saturn turns direct 2026-12-11 (Seoul) / 2026-12-10 (LA); speed changes sign at the instant', () => {
     const from = Date.UTC(2026, 11, 1)
     const to = Date.UTC(2027, 0, 1)
@@ -81,6 +122,60 @@ describeRealEphemeris('skyScan — exact and station instants (real ephemeris)',
     })
     for (const b of ['Sun', 'Moon', sky.nodeName()])
       expect(sky.findStations(b, from, to, 'Asia/Seoul')).toEqual([])
+  })
+
+  it('a hard contact runs from the first to the last day within 3°, and every exact day lies inside', async () => {
+    const { calculateNatalChart, toChart } =
+      await import('@/lib/astrology/foundation/astrologyService')
+    const natal = await calculateNatalChart({
+      year: 1987,
+      month: 2,
+      date: 26,
+      hour: 20,
+      minute: 10,
+      latitude: 37.5665,
+      longitude: 126.978,
+      timeZone: 'Asia/Seoul',
+    })
+    const side = { chart: toChart(natal), placeUnreliable: false, timeUnknown: false }
+    const year = [{ from: '2027-01-01', through: '2027-12-31' }]
+    const runs = sky.slowHardRunsIn(side, year, 'Asia/Seoul')
+    expect(runs.map((r) => r.body)).toContain('Saturn')
+    expect(runs.every((r) => r.body !== 'Jupiter')).toBe(true)
+    // 이름의 각이 아니라 하늘에서 다시 잰다: 구간의 날마다 3° 안, 구간 밖의 앞뒤 이틀은 3° 밖.
+    const lonOf = new Map(sky.keyTargets(side).map((t) => [t.name, t.lon]))
+    const ANGLE = { conjunction: 0, square: 90, opposition: 180 } as Record<string, number>
+    for (const r of runs) {
+      const gap = (ymd: string) => {
+        const noon = dayStartUtcMs(ymd, 'Asia/Seoul') + 12 * HOUR
+        const away = Math.abs(
+          sky.signedArc(sky.bodyAt(r.body, sky.msToJd(noon))!.lon, lonOf.get(r.target)!)
+        )
+        return Math.abs(away - ANGLE[r.aspect])
+      }
+      const name = `${r.body} ${r.aspect} ${r.target}`
+      for (let d = addDaysYmd(r.from, 1); d < r.through; d = addDaysYmd(d, 1))
+        expect(gap(d), `${name} ${d}`).toBeLessThanOrEqual(3)
+      if (r.from > year[0].from) expect(gap(addDaysYmd(r.from, -2)), name).toBeGreaterThan(3)
+      if (r.through < year[0].through)
+        expect(gap(addDaysYmd(r.through, 2)), name).toBeGreaterThan(3)
+    }
+    const hard = sky
+      .slowExactsIn(side, year, 'Asia/Seoul')
+      .filter((h) => h.body !== 'Jupiter' && h.aspect in ANGLE)
+    expect(hard.length).toBeGreaterThan(0)
+    for (const h of hard)
+      expect(
+        runs.filter(
+          (r) =>
+            r.body === h.body &&
+            r.aspect === h.aspect &&
+            r.target === h.target &&
+            r.from <= h.ymd &&
+            h.ymd <= r.through
+        ),
+        `${h.body} ${h.aspect} ${h.target} ${h.ymd}`
+      ).toHaveLength(1)
   })
 
   it('is deterministic (memoized series give the same hits)', () => {

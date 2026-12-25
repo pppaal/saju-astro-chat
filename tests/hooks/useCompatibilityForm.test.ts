@@ -95,6 +95,17 @@ describe('useCompatibilityForm', () => {
     expect(result.current.persons[0].suggestions).toEqual([]);
   });
 
+  it("takes the city's own time zone, by the row and by its coordinates", () => {
+    const { result } = renderHook(() => useCompatibilityForm());
+    const yuma = { name: 'Yuma', country: 'US', lat: 32.72532, lon: -114.6244 };
+
+    act(() => result.current.onPickCity(0, { ...yuma, timezone: 'America/Phoenix' }));
+    expect(result.current.persons[0].timeZone).toBe('America/Phoenix');
+
+    act(() => result.current.onPickCity(1, yuma));
+    expect(result.current.persons[1].timeZone).toBe('America/Phoenix');
+  });
+
   it('should map relations correctly', () => {
     const { result } = renderHook(() => useCompatibilityForm());
 

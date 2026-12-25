@@ -5,6 +5,7 @@
  * 2) 로그인 맨몸 진입: 예전처럼 picker 를 바로 연다(닫기 버튼 없음).
  * 3) 비로그인이 두 사람 없이 보내면: picker 가 열리고(닫을 수 있음), 두 사람을 넣으면 그 질문을
  *    이어 보낸다 — 그 전송이 훅의 beforeSend 에서 '질문은 저장해 뒀어요' 가입 안내로 이어진다.
+ * 4) 최근 본 두 사람으로 바꿀 때 성별을 모르는 사람은 모르는 채로 넘긴다.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -16,6 +17,7 @@ const h = vi.hoisted(() => ({
   sendMessage: vi.fn(async () => {}),
   setInput: vi.fn(),
   onNeedPair: null as null | ((text: string) => void),
+  onSwitchPair: null as null | ((pair: { persons: unknown[] }) => void),
 }))
 
 // 훅 반환값은 렌더마다 같은 참조여야 한다 — 페이지 effect 가 [searchParams] 등에 걸려 있어
@@ -76,7 +78,12 @@ vi.mock('@/components/ui/AppHeader', () => ({
   AppHeader: () => <header />,
   AppHeaderIconButton: () => null,
 }))
-vi.mock('@/app/compatibility/counselor/ProfileStickyBar', () => ({ ProfileStickyBar: () => null }))
+vi.mock('@/app/compatibility/counselor/ProfileStickyBar', () => ({
+  ProfileStickyBar: (p: { onSwitchPair: (pair: { persons: unknown[] }) => void }) => {
+    h.onSwitchPair = p.onSwitchPair
+    return null
+  },
+}))
 vi.mock('@/app/compatibility/counselor/useCompatCounselorChat', () => {
   const v = {
     messages: [],
@@ -160,6 +167,7 @@ beforeEach(() => {
   h.sendMessage.mockClear()
   h.setInput.mockReset()
   h.onNeedPair = null
+  h.onSwitchPair = null
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => new Response('{}', { status: 500 }))
@@ -235,5 +243,23 @@ describe('compatibility counselor — guests see the page before any form or sig
       stable.searchParams = new URLSearchParams('')
       window.history.replaceState(null, '', '/')
     }
+  })
+
+  it('switching to a recent pair keeps an unknown sex unknown', async () => {
+    render(<CompatibilityCounselorPage />)
+    await screen.findByTestId('chat-area')
+    fireEvent.click(screen.getByText('send-without-pair'))
+    fireEvent.click(await screen.findByText('submit-pair'))
+    await waitFor(() => expect(h.onSwitchPair).not.toBeNull())
+    const person = { date: '1990-05-15', time: '14:30', cityQuery: '', lat: null, lon: null }
+    h.onSwitchPair!({
+      persons: [
+        { ...person, name: 'Kim', gender: 'F' },
+        { ...person, name: 'Lee' },
+      ],
+    })
+    const url = String(h.replace.mock.calls.at(-1)![0])
+    const sent = JSON.parse(new URLSearchParams(url.split('?')[1]).get('persons')!)
+    expect(sent.map((p: { gender?: string }) => p.gender)).toEqual(['F', undefined])
   })
 })

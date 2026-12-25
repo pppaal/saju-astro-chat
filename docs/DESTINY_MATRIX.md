@@ -72,6 +72,9 @@ locale, displayTz?): Promise<{ stable, daily }>` assembles the natal
 - `src/lib/destiny/counselorContextCache.ts` -> `ensureCounselorContext()`
   caches both halves in Redis (stable keyed by birth fingerprint, daily
   keyed additionally by local date).
+- `src/lib/destiny/periodFacts.ts` writes each period row as computed facts only
+  (no verdict); `src/lib/destiny/loveYears.ts` ranks the marriage and meeting
+  years. The counselor weighs the rest itself.
 
 ### LLM
 
@@ -87,6 +90,8 @@ locale, displayTz?): Promise<{ stable, daily }>` assembles the natal
 
 - `src/lib/prompts/destinyCounselorPrompt.ts` -> `buildDestinyCounselorPrompt(lang)`.
 - `src/lib/prompts/compatibilityCounselorPrompt.ts` -> `buildCompatibilityCounselorPrompt(lang)`.
+- `src/lib/prompts/counselorFree.ts` -> the short instruction both counselors speak by
+  (`counselorRules.ts` with `COUNSELOR_FORM=rules`).
 
 ## Service Wiring
 

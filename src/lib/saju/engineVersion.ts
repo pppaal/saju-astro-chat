@@ -30,5 +30,8 @@
  *       00:15 KDT 庚午 → 己巳)의 일주·시주가 바뀐다. lunar-javascript sect 1 외부 대조
  *       (tests/lib/saju/pillars.externalCrossCheck.test.ts). #1704 의 s5 는 子 버그가 남은
  *       엔진이고 프리뷰가 그 키에 썼을 수 있어 그 번호를 다시 쓰지 않는다 — 다음 엔진 변경은 7 이상.
+ *   v7: 1970년 전 역사가 Intl 에 합쳐진 존(오슬로·레이캬비크·암스테르담·아프리카·카리브 등 96곳)의
+ *       1970년 전 출생은 제 역사의 offset 으로 읽는다(lib/datetime/pre1970Offsets). 1962-07-10
+ *       12:10 베르겐 午 → 巳. 그 밖의 존과 1970년 이후 출생은 결과가 같다.
  */
-export const SAJU_ENGINE_VERSION = 6
+export const SAJU_ENGINE_VERSION = 7

@@ -13,7 +13,7 @@
 // chart 는 출생 순간·좌표(meta)를 싣는다 — 시너스트리 추가점(카이런·릴리스·행운점·버텍스·
 // 남교점)이 jdUT 를 요구한다(재감사 CS-5). 시간·도시 미상 마스킹은 포매터가 placeMask 로 한다.
 
-import { toChart } from '@/lib/astrology/foundation/astrologyService'
+import { toChart, type NatalChartData } from '@/lib/astrology/foundation/astrologyService'
 import { cachedCalculateNatalChart } from '@/lib/astrology/cached'
 import type { Chart } from '@/lib/astrology/foundation/types'
 import { parseHourMinute } from '@/lib/saju/timeParse'
@@ -34,6 +34,11 @@ export interface CompatAstroPersonInput {
 interface PersonCompatAstroFacts {
   /** formatAstroSynastry / formatCompositeChart 가 받는 chart 인스턴스. */
   chart: Chart
+  /**
+   * 엔진 원본 natal(= /api/astrology 의 chartData 와 같은 계산·같은 캐시 키). 코드 판정
+   * (compatCodeVerdict)이 차트 팝업과 같은 buildCompatReport 입력을 쓰도록 싣는다.
+   */
+  natal: NatalChartData
   /** 위·경도 — formatAstroSynastry 가 같이 받음 (house overlay 계산). */
   latitude: number
   longitude: number
@@ -110,6 +115,7 @@ async function collectOne(seed: CompatAstroPersonInput): Promise<PersonCompatAst
     : null
   return {
     chart,
+    natal: natalRaw,
     latitude: seed.latitude,
     longitude: seed.longitude,
     moonRange,

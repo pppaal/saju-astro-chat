@@ -14,11 +14,8 @@ import { describe, it, expect } from 'vitest'
 import { render } from '@testing-library/react'
 import ChatBubbleContent from '@/components/chat/ChatBubbleContent'
 import { normalizeCounselorResponse } from '@/lib/counselor/responseContract'
-import {
-  buildDestinyCounselorPrompt,
-  type DestinySources,
-  type PromptLang,
-} from '@/lib/prompts/destinyCounselorPrompt'
+import type { PromptLang } from '@/lib/prompts/destinyCounselorPrompt'
+import { RICH_ANSWERS } from '../../fixtures/counselor/richAnswers'
 
 const LANGS: PromptLang[] = ['en', 'ko']
 
@@ -149,30 +146,15 @@ describe('finished answer renders its headings exactly as the stream did', () =>
   })
 })
 
-const MODES: Array<[string, DestinySources]> = [
-  ['both', { saju: true, astro: true }],
-  ['saju-only', { saju: true, astro: false }],
-  ['astro-only', { saju: false, astro: true }],
-]
-
-function exampleAnswers(lang: PromptLang, sources: DestinySources): string[] {
-  const prompt = buildDestinyCounselorPrompt(lang, sources)
-  return [...prompt.matchAll(/<example>\n[\s\S]*?\n(?:답|Answer):\n([\s\S]*?)\n<\/example>/g)].map(
-    (m) => m[1]
-  )
-}
-
-describe('every style C example answer in the prompt: finished = streamed, no raw markup', () => {
-  for (const [name, sources] of MODES) {
-    it.each(LANGS)(`${name} %s`, (lang) => {
-      const answers = exampleAnswers(lang, sources)
-      expect(answers).toHaveLength(3)
-      for (const a of answers) {
-        const shown = expectSameAndClean(a)
-        // 굵은 한 줄 답과 작은 제목은 제 줄에 굵게 — 예시의 굵은 줄 수만큼.
-        const boldOnly = a.split('\n').filter((l) => /^\*\*[^*\n]+\*\*$/.test(l))
-        expect(shown.boldLines).toEqual(boldOnly.map((l) => l.slice(2, -2)))
-      }
-    })
-  }
+describe('every rich answer sample: finished = streamed, no raw markup', () => {
+  it.each(LANGS)('%s', (lang) => {
+    const answers = RICH_ANSWERS[lang]
+    expect(answers).toHaveLength(3)
+    for (const a of answers) {
+      const shown = expectSameAndClean(a)
+      // 굵은 한 줄 답과 굵은 제목은 제 줄에 굵게 — 표본의 굵은 줄 수만큼.
+      const boldOnly = a.split('\n').filter((l) => /^\*\*[^*\n]+\*\*$/.test(l))
+      expect(shown.boldLines).toEqual(boldOnly.map((l) => l.slice(2, -2)))
+    }
+  })
 })

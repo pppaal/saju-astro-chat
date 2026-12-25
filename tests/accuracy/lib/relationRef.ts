@@ -119,6 +119,24 @@ export function parseRelationTokens(tail: string): {
   return { tokens, voids, none: false }
 }
 
+/**
+ * The full trine a luck branch makes through a natal *day* branch, against the textbook groups:
+ * present exactly when luck + the natal branches hold all three, and naming every pillar in it.
+ */
+export function trineIssues(luck: string, natal: NatalPillars, tail: string): string[] {
+  const lb = luck[1]
+  const group = TRINES.find((t) => t.group.includes(lb))!
+  const inIt = (['year', 'month', 'day', 'hour'] as PillarWord[]).filter((p) => {
+    const b = natal[p]?.[1]
+    return !!b && b !== lb && group.group.includes(b)
+  })
+  const full =
+    inIt.includes('day') && new Set(inIt.map((p) => natal[p]![1])).size === 2
+      ? `${lb}${inIt.map((p) => natal[p]![1]).join('')} trine ${inIt.join(',')} (${group.element})`
+      : ''
+  return tail === full ? [] : [`trine "${tail}", want "${full}"`]
+}
+
 const STEMS = '甲乙丙丁戊己庚辛壬癸'
 
 /**
@@ -212,4 +230,52 @@ export function relationIssues(luck: string, natal: NatalPillars, tail: string):
     }
   }
   return issues
+}
+
+const PARTS_OF_LIFE = [
+  ['home', 'year', null],
+  ['work', 'month', null],
+  ['close ties', 'day', 'branch'],
+  ['self', 'day', 'stem'],
+  ['plans', 'hour', null],
+] as const
+
+/**
+ * The words a period row says by part of life (`home: lightly opposed, work: joined x2`), written
+ * again from the pillars: combine, union and a full trine join, a half-trine joins lightly, a clash
+ * opposes, break, punishment, harm and resentment oppose lightly; `x2` = the stem and the branch
+ * both. Several things at one pillar are all said; a light one is not said beside the strong one of
+ * its kind.
+ */
+export function areaIssues(luck: string, natal: NatalPillars, areas: string): string[] {
+  const group = TRINES.find((t) => t.group.includes(luck[1]))!.group
+  const others = Object.values(natal).flatMap((p) =>
+    p && p[1] !== luck[1] && group.includes(p[1]) ? [p[1]] : []
+  )
+  const full = new Set(others).size === 2
+  // 半合 needs the group's middle branch (子 卯 午 酉) as one of the two
+  const heart = (b: string) => [luck[1], b].includes(group[1])
+  const want = PARTS_OF_LIFE.flatMap(([name, pillar, only]) => {
+    const p = natal[pillar]
+    if (!p) return []
+    const layers = [
+      only === 'branch' ? [] : pairKinds(luck[0], p[0], 'stem'),
+      only === 'stem'
+        ? []
+        : [
+            ...pairKinds(luck[1], p[1], 'branch'),
+            ...(!others.includes(p[1]) ? [] : full ? ['trine'] : heart(p[1]) ? ['half-trine'] : []),
+          ],
+    ]
+    const count = (kinds: string[]) => layers.filter((l) => l.some((k) => kinds.includes(k))).length
+    const strong = (n: number, word: string) => (n === 2 ? `${word} x2` : n ? word : '')
+    const joined = strong(count(['combine', 'union', 'trine']), 'joined')
+    const opposed = strong(count(['clash']), 'opposed')
+    const words = [
+      joined || (count(['half-trine']) ? 'lightly joined' : ''),
+      opposed || (count(['break', 'punishment', 'harm', 'resentment']) ? 'lightly opposed' : ''),
+    ].filter(Boolean)
+    return words.length ? [`${name}: ${words.join(' + ')}`] : []
+  }).join(', ')
+  return areas === want ? [] : [`parts of life "${areas}", want "${want}"`]
 }

@@ -18,9 +18,11 @@ import { ELEMENT_KO_TO_EN } from '@/lib/saju/constants'
 import { DOHWA_BY_DAY_BRANCH } from '@/lib/saju/shinsal'
 import { SIBSIN_EN } from '@/lib/saju/sibsinLabels'
 import { shinsalNameEn } from '@/lib/calendar-engine/derivers/signalI18n'
+import { josa } from '@/lib/utils/josa'
 import {
   type SajuPillarInput,
   type SajuSynastryInput,
+  HONGYEOM_BY_DAY_STEM,
   STEM_HAP,
   STEM_CHUNG,
   BRANCH_HAP,
@@ -35,7 +37,6 @@ import {
   sibseongFor,
   BRANCH_EL,
   EL_CONTROLS,
-  SIBSIN_GLOSS,
   CHEONULGWIIN,
   sibsinOf,
   gongmangOf,
@@ -53,17 +54,42 @@ export * from './sajuSynastryFacts'
 // ── EN render maps — 한국어 라벨이 영어 응답에 새지 않게 (lang==='en' 일 때만 사용) ──
 // 기둥 이름은 단어로 — 운명 상담 컨텍스트(R1)와 같은 year/month/day/hour(한 글자 Y/M/D/H 는 안 쓴다).
 const PILLAR_LABELS_EN = ['year', 'month', 'day', 'hour'] as const
-const SIBSIN_GLOSS_EN: Record<string, string> = {
-  비견: 'peer, ally',
-  겁재: 'rivalry, cooperation',
-  식신: 'expression, ease',
-  상관: 'talent, free-spirited',
-  편재: 'drive, desire',
-  정재: 'stability, diligence',
-  편관: 'pressure, challenge',
-  정관: 'responsibility, norms',
-  편인: 'protection, learning',
-  정인: 'support, stability',
+/** 십성 cross 의 말 — 보는 사람(me)이 상대(you)를 어떻게 대하거나 느끼기 쉬운가. 방향을 이름으로 적는다. */
+type CrossRole = {
+  ko: (me: string, you: string) => string
+  en: (me: string, you: string) => string
+}
+const PEER: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${josa(you, '을/를')} 대등한 상대로 대하기 쉬움`,
+  en: (me, you) => `${me} tends to treat ${you} as an equal`,
+}
+const GIVES: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${josa(you, '을/를')} 챙기고 거들기 쉬움`,
+  en: (me, you) => `${me} tends to look after ${you}`,
+}
+const LEADS: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${josa(you, '을/를')} 이끌고 정해 주려 하기 쉬움`,
+  en: (me, you) => `${me} tends to take the lead with ${you}`,
+}
+const PRESSED: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${you}의 기대를 부담으로 느끼기 쉬움`,
+  en: (me, you) => `${me} tends to feel under pressure from ${you}`,
+}
+const HELPED: CrossRole = {
+  ko: (me, you) => `${josa(me, '이/가')} ${you}에게 도움과 보살핌을 받기 쉬움`,
+  en: (me, you) => `${me} tends to be looked after by ${you}`,
+}
+const CROSS_ROLE: Record<string, CrossRole> = {
+  비견: PEER,
+  겁재: PEER,
+  식신: GIVES,
+  상관: GIVES,
+  편재: LEADS,
+  정재: LEADS,
+  편관: PRESSED,
+  정관: PRESSED,
+  편인: HELPED,
+  정인: HELPED,
 }
 // 신살 cross 블록의 EN 이름 — 정본 SHINSAL_NAME_EN(상담 프롬프트 · Life · 상담사와 같은 이름).
 // 음역('Hongyeom' · 'Baekho' · 'Cheoneul-nobleman')을 쓰지 않는다(G14 후속).
@@ -94,6 +120,7 @@ const TWELVE_SINSAL_EN: Record<string, string> = {
 const YANG_STEMS = new Set(['甲', '丙', '戊', '庚', '壬'])
 
 export function formatSajuSynastry(input: SajuSynastryInput): string {
+  const { friends } = input
   // 최소 년·월·일 3기둥. 시각 미상이면 compatSajuFacts 가 시주를 아예 빼고 3기둥을
   // 넘긴다(삼주 판정 — 결정 9 / CONVENTIONS §5). 예전 가드는 4기둥을 요구해, 시간
   // 모르는 한 사람만 있어도 상담사 사주 블록이 통째로 비었다(재감사 CS-1).
@@ -120,7 +147,6 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   // stripAux 를 통과하게 한다(KO 는 원래 괄호가 아니라 영향 없음).
   const se = (stem: string, el: string) => (en ? `${stem}=${elD(el)}` : `${stem}${el}`)
   const sibD = (s: string) => (en ? (SIBSIN_EN[s] ?? s) : s)
-  const glossD = (s: string) => (en ? (SIBSIN_GLOSS_EN[s] ?? '') : (SIBSIN_GLOSS[s] ?? ''))
   const twD = (lbl: string) => (en ? (TWELVE_SINSAL_EN[lbl] ?? lbl) : lbl)
 
   // 라벨에 실명을 고정한다. "A", "B"만 주면 모델이 어느 쪽이 누구인지,
@@ -151,8 +177,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         b = nmB || 'B'
       critical.push(
         L(
-          `${dm} — ${elA}극${elB} · 통제 방향 ${a}=${elA} → ${b}=${elB} (${a}이(가) ${b}을(를) 정리·다듬는 흐름, ${b}은(는) 따끔·제약처럼 느낄 수 있음) ※오행·방향 반대로 쓰지 말 것`,
-          `${dm} — ${elD(elA)} controls ${elD(elB)} · control direction ${a}=${elD(elA)} → ${b}=${elD(elB)} (${a} files down / refines ${b}; ${b} may feel it as a sting / constraint) ※never reverse the element or direction`
+          `${dm} — ${elA}극${elB} · 통제 방향 ${a}=${elA} → ${b}=${elB} (${a}이(가) ${b}을(를) 정리하고 고치려 드는 쪽, ${b}은(는) 따끔·제약처럼 느낄 수 있음) ※오행·방향 반대로 쓰지 말 것`,
+          `${dm} — ${elD(elA)} controls ${elD(elB)} · control direction ${a}=${elD(elA)} → ${b}=${elD(elB)} (${a} tends to correct ${b}; ${b} may feel criticized or held back) ※never reverse the element or direction`
         )
       )
     } else if (EL_CONTROLS[elB] === elA) {
@@ -160,8 +186,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
         b = nmB || 'B'
       critical.push(
         L(
-          `${dm} — ${elB}극${elA} · 통제 방향 ${b}=${elB} → ${a}=${elA} (${b}이(가) ${a}을(를) 정리·다듬는 흐름, ${a}은(는) 따끔·제약처럼 느낄 수 있음) ※오행·방향 반대로 쓰지 말 것`,
-          `${dm} — ${elD(elB)} controls ${elD(elA)} · control direction ${b}=${elD(elB)} → ${a}=${elD(elA)} (${b} files down / refines ${a}; ${a} may feel it as a sting / constraint) ※never reverse the element or direction`
+          `${dm} — ${elB}극${elA} · 통제 방향 ${b}=${elB} → ${a}=${elA} (${b}이(가) ${a}을(를) 정리하고 고치려 드는 쪽, ${a}은(는) 따끔·제약처럼 느낄 수 있음) ※오행·방향 반대로 쓰지 말 것`,
+          `${dm} — ${elD(elB)} controls ${elD(elA)} · control direction ${b}=${elD(elB)} → ${a}=${elD(elA)} (${b} tends to correct ${a}; ${a} may feel criticized or held back) ※never reverse the element or direction`
         )
       )
     } else {
@@ -172,15 +198,18 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   }
 
   // 1-2. 십성 cross — 상대 일간이 내 사주에서 무슨 십성인가. 오행 상생/극만으론
-  // 정관 vs 편관 같은 관계의 질감이 안 잡힌다 → 양방향 십성으로 보강.
+  // 정관 vs 편관 같은 관계의 질감이 안 잡힌다 → 양방향 십성으로 보강. 누가 누구에게 그러는지까지
+  // 말로 적는다 — 십성 이름만 주면 답에서 방향이 뒤집혔다(괄호는 stripAux 가 지우므로 쓰지 않는다).
   {
     const aSeesB = sibsinOf(aDay.stem, bDay.stem) // A 일간 입장에서 B 일간은
     const bSeesA = sibsinOf(bDay.stem, aDay.stem) // B 일간 입장에서 A 일간은
     if (aSeesB && bSeesA) {
+      const a = nmA || 'A'
+      const b = nmB || 'B'
       critical.push(
         L(
-          `십성 cross — ${labelA} 입장에서 ${labelB}는 ${aSeesB}(${SIBSIN_GLOSS[aSeesB] ?? ''}), ${labelB} 입장에서 ${labelA}는 ${bSeesA}(${SIBSIN_GLOSS[bSeesA] ?? ''})`,
-          `ten-gods cross — from ${labelA}'s view ${labelB} is ${sibD(aSeesB)}(${glossD(aSeesB)}), from ${labelB}'s view ${labelA} is ${sibD(bSeesA)}(${glossD(bSeesA)})`
+          `십성 cross — ${labelA} 입장에서 ${josa(labelB, '은/는')} ${aSeesB}: ${CROSS_ROLE[aSeesB]?.ko(a, b)} · ${labelB} 입장에서 ${josa(labelA, '은/는')} ${bSeesA}: ${CROSS_ROLE[bSeesA]?.ko(b, a)}`,
+          `ten-gods cross — from ${labelA}'s view ${labelB} is ${sibD(aSeesB)}: ${CROSS_ROLE[aSeesB]?.en(a, b)} · from ${labelB}'s view ${labelA} is ${sibD(bSeesA)}: ${CROSS_ROLE[bSeesA]?.en(b, a)}`
         )
       )
     }
@@ -196,8 +225,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       if (hap && hap.other === bS) {
         critical.push(
           L(
-            `A ${PILLAR_LABELS[i]}천간 ${aS} + B ${PILLAR_LABELS[j]}천간 ${bS} — ${aS}${bS}合化${hap.element} (천간합 — 화학적 끌림)`,
-            `A ${PL[i]}-stem ${aS} + B ${PL[j]}-stem ${bS} — ${aS}${bS} combine→${elD(hap.element)} (stem-combine — chemical attraction)`
+            `A ${PILLAR_LABELS[i]}천간 ${aS} + B ${PILLAR_LABELS[j]}천간 ${bS} — ${aS}${bS}合化${hap.element} (천간합${friends ? '' : ' — 화학적 끌림'})`,
+            `A ${PL[i]}-stem ${aS} + B ${PL[j]}-stem ${bS} — ${aS}${bS} combine→${elD(hap.element)} (stem-combine${friends ? '' : ' — chemical attraction'})`
           )
         )
       }
@@ -330,7 +359,11 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     }
   }
 
-  // 5. 12신살 → IMPORTANT (방향별 1줄 압축)
+  // 5. 12신살 → IMPORTANT (방향별 1줄 압축). 친구 · 가족으로만 읽을 땐 년살(도화)을 적지 않는다.
+  const twelveOf = (from: string, to: string) => {
+    const lbl = twelveShinsalLabel(from, to)
+    return friends && (lbl === '년살' || lbl === '도화') ? null : lbl
+  }
   // 각 항목을 `${pillar}지 ${branch}=${label}` 형태로 — 과거 `오육해`
   // 처럼 branch+label 을 붙여 쓰면 "오 육해" 인지 "오육해(한 단어)" 인지
   // 구분 안 돼 LLM 이 잘못 파싱. = 로 명확히 분리.
@@ -338,7 +371,7 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     const items: string[] = []
     for (let j = 0; j < B.length; j++) {
       if (!B[j].branch) continue
-      const lbl = twelveShinsalLabel(aDay.branch, B[j].branch)
+      const lbl = twelveOf(aDay.branch, B[j].branch)
       if (lbl) items.push(`${PL[j]}${L('지', '-branch')} ${B[j].branch}=${twD(lbl)}`)
     }
     if (items.length)
@@ -353,7 +386,7 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
     const items: string[] = []
     for (let i = 0; i < A.length; i++) {
       if (!A[i].branch) continue
-      const lbl = twelveShinsalLabel(bDay.branch, A[i].branch)
+      const lbl = twelveOf(bDay.branch, A[i].branch)
       if (lbl) items.push(`${PL[i]}${L('지', '-branch')} ${A[i].branch}=${twD(lbl)}`)
     }
     if (items.length)
@@ -533,7 +566,7 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
       )
     }
   }
-  if (aDay.stem && bDay.stem) {
+  if (aDay.stem && bDay.stem && !friends) {
     findSpouseSignals(labelA, aDay, B, labelB, input.genderA)
     findSpouseSignals(labelB, bDay, A, labelA, input.genderB)
   }
@@ -546,19 +579,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   //   - 홍염 (일간별 특정 지지): A 일간 홍염 지지가 B 지지에 있으면 색기·끌림.
   //   - 백호일주: 둘 다 백호 또는 한쪽 백호 + 상대 일지가 그 백호 일지와 충 → 격정.
   //   - 괴강일주: 둘 다 괴강이면 강력 충돌·자극.
-  const DOHWA = DOHWA_BY_DAY_BRANCH
-  const HONGYEOM: Record<string, string> = {
-    甲: '午',
-    乙: '午',
-    丙: '寅',
-    丁: '未',
-    戊: '辰',
-    己: '辰',
-    庚: '戌',
-    辛: '酉',
-    壬: '子',
-    癸: '申',
-  }
+  const DOHWA: Record<string, string> = friends ? {} : DOHWA_BY_DAY_BRANCH
+  const HONGYEOM: Record<string, string> = friends ? {} : HONGYEOM_BY_DAY_STEM
   const BAEKHO = new Set(['甲辰', '乙未', '丙戌', '丁丑', '戊辰', '壬戌', '癸丑'])
   const GOEGANG = new Set(['庚辰', '庚戌', '壬辰', '壬戌', '戊戌'])
   // BRANCH_CHUNG 은 파일 상단(line ~52) 에 이미 정의됨 — 재사용.
@@ -772,8 +794,8 @@ export function formatSajuSynastry(input: SajuSynastryInput): string {
   if (shinsalCrossLines.length) {
     out.push(
       L(
-        '[CRITICAL · 신살 (도화·홍염·백호·괴강)]',
-        `[CRITICAL · sinsal (${SINSAL_EN.dohwa}·${SINSAL_EN.hongyeom}·${SINSAL_EN.baekho}·${SINSAL_EN.goegang})]`
+        `[CRITICAL · 신살 (${friends ? '' : '도화·홍염·'}백호·괴강)]`,
+        `[CRITICAL · sinsal (${friends ? '' : `${SINSAL_EN.dohwa}·${SINSAL_EN.hongyeom}·`}${SINSAL_EN.baekho}·${SINSAL_EN.goegang})]`
       )
     )
     out.push(...shinsalCrossLines)

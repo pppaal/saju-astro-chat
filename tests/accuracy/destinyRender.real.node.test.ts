@@ -41,7 +41,7 @@ const { natalRef, destinySpec } = await import('./lib/natal')
 const { parseDestiny, lonOfPoint, progressedRange, STEMS, BRANCHES } =
   await import('./lib/parseLeanPlus')
 const saju = await import('./lib/sajuRef')
-const { relationIssues } = await import('./lib/relationRef')
+const { areaIssues, relationIssues } = await import('./lib/relationRef')
 
 const RULER: Record<string, string> = {
   Aries: 'Mars',
@@ -123,6 +123,10 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
           expect(r.pillar, r.raw).toBe(saju.monthPillarOn(r.ymd, tz))
           expect(r.ymd, r.raw).toBe(sky.ymdIn(saju.termInstantFor(r.pillar[1], r.ymd), tz))
           expect(r.ymd > today).toBe(true)
+          // each row also gives its last day: the day before the next 節
+          const nextTerm = BRANCHES[(BRANCHES.indexOf(r.pillar[1]) + 1) % 12]
+          const turn = sky.ymdIn(saju.termInstantFor(nextTerm, sky.addDaysYmd(r.ymd, 30)), tz)
+          expect(r.through, r.raw).toBe(sky.addDaysYmd(turn, -1))
           expect(r.tenGods, `${r.raw}: ten gods`).toBeTruthy()
           expect(
             r.relations.trim().length,
@@ -210,6 +214,8 @@ run('destiny render: saju timing (A1, A2, daeun)', () => {
         const issues = rows.flatMap(([luck, tail, raw]) =>
           relationIssues(luck, natal, tail).map((i) => `${i}  <- ${raw}`)
         )
+        for (const r of [...d.monthsAhead.filter((x) => !x.sameAsAnnual), ...d.daily])
+          issues.push(...areaIssues(r.pillar, natal, r.areas).map((i) => `${i}  <- ${r.raw}`))
         expect(issues).toEqual([])
       })
 

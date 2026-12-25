@@ -19,6 +19,7 @@
 import type { NatalContext } from '../context/types'
 import { getSibsinKo } from '@/lib/saju/cycleRelations'
 import { SIGN_KO as SIGN_KO_SSOT } from '@/lib/astrology/signLabels'
+import { eitherSign } from '@/lib/astrology/unknownTimeSign'
 import { STEM_KO, BRANCH_KO, ganjiToKorean, ganjiToRoman } from '@/lib/saju/ganjiKo'
 import { getStemElement } from '@/lib/saju/stemBranchUtils'
 // FiveElement 한글(목/화/토/금/수) → Elem 키(wood/fire/...) — 정본 파생 표(D8)
@@ -932,7 +933,11 @@ export function deriveLifetimeFlow(
   // 소개 문장에 넣지 않는다 — 태양 별자리만(CONVENTIONS §5, 엔진 감사 F1).
   const placeUnreliable = natal.astro?.placeUnreliable === true
   const planets = (natal.astro?.chart?.planets ?? []) as Array<{ name?: string; sign?: string }>
-  const sunSign = planets.find((p) => p.name === 'Sun')?.sign
+  // 시각을 모르고 그날 태양이 사인을 넘었으면 두 사인을 함께 말한다(natalSignChange).
+  const sunChange = natal.astro?.signChanges?.Sun
+  const sunSign = sunChange
+    ? eitherSign(sunChange.from, sunChange.to, isEn ? 'en' : 'ko')
+    : planets.find((p) => p.name === 'Sun')?.sign
   const ascSign = placeUnreliable
     ? undefined
     : (natal.astro?.chart?.ascendant as { sign?: string } | undefined)?.sign

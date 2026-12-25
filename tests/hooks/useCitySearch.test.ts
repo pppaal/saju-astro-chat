@@ -359,6 +359,19 @@ describe('useCitySearch', () => {
     expect(returned?.timezone).toBe('Asia/Tokyo')
   })
 
+  it("handleCitySelect uses the city's own zone when tz-lookup would give a neighbour's", () => {
+    const { result } = renderHook(() => useCitySearch('en'))
+    const yuma = { name: 'Yuma', country: 'US', lat: 32.72532, lon: -114.6244 }
+
+    let returned: ReturnType<typeof result.current.handleCitySelect> | undefined
+    act(() => {
+      returned = result.current.handleCitySelect(yuma)
+    })
+
+    expect(mockedTz).not.toHaveBeenCalled()
+    expect(returned?.timezone).toBe('America/Phoenix')
+  })
+
   it('handleCitySelect returns the original city and sets an error when tzLookup throws (ko)', () => {
     mockedTz.mockImplementation(() => {
       throw new Error('tz fail')

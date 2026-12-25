@@ -21,6 +21,7 @@ import { collectAstroFacts } from '@/lib/destiny/astroFacts'
 import { resolveUserTz } from '@/lib/destiny/counselorRequest'
 import { addDaysYmd, civilBirthdayIn, dayStartUtcMs, ymdInTz } from '@/lib/destiny/fullDate'
 import { moonRangeOverBirthDay, type MoonDayRange } from '@/lib/destiny/natalMoonRange'
+import type { NatalSignChange } from '@/lib/destiny/natalSignChange'
 import {
   natalPillarStability,
   type DaeunStartAlt,
@@ -271,6 +272,8 @@ export interface YearAstroFacts {
       house: number | null
       retrograde: boolean
       varies: boolean
+      /** 출생시각 미상이고 출생일에 사인을 넘은 행성만 — sign(정오) 대신 두 사인과 넘은 현지 시각. */
+      signs?: NatalSignChange
     }>
     /** 출생시각 미상 — 출생일 00:00–23:59 달 범위. */
     moonRange: MoonDayRange | null
@@ -527,6 +530,7 @@ async function buildAstro(args: {
       house: placeUnreliable ? null : (p.house ?? null),
       retrograde: !!p.retrograde,
       varies: variesOf.get(p.name) ?? false,
+      ...(aFacts.natal.signChanges?.[p.name] ? { signs: aFacts.natal.signChanges[p.name] } : {}),
     })
   }
   if (!placeUnreliable) {

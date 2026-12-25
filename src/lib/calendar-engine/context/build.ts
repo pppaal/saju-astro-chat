@@ -288,6 +288,7 @@ export async function buildNatalContext(
       // 출생시각/출생지 미상 — buildCalendar 가 ASC·MC·하우스 의존 신호를 걸러 낸다
       // (house-transit·angle-contact·profection·ZR·lot, ASC/MC 대상 어스펙트).
       ...(placeUnreliable ? { placeUnreliable: true } : {}),
+      ...(astroFacts.natal.signChanges ? { signChanges: astroFacts.natal.signChanges } : {}),
       extraPoints,
       sect,
       location: {

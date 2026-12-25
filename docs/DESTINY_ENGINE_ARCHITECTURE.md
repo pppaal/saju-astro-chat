@@ -21,11 +21,12 @@ separately testable deterministic modules that feed streaming LLM surfaces:
 2. Cross fusion — Saju <-> Astrology correspondences are looked up and ranked.
 3. Calendar engine — facts become time-windowed signals, cells, and patterns.
 4. Context builders — facts/signals are assembled into prompt text.
-5. LLM layer — Claude narrates the structured context (counselor, compatibility,
-   tarot) and produces the streamed answer.
+5. LLM layer — Claude writes the streamed answer (counselor, compatibility, tarot).
 
-The deterministic layers own all meaning. The LLM only narrates the structured
-context it is handed; it does not compute astrology or saju.
+The deterministic layers own every placement, every date, what helps or weighs on
+a person, and which times are good or hard. The LLM computes none of this. In the
+two counselors it reads what those facts mean for the person who asks (owner
+decision, see section 6).
 
 ## 2. Deterministic calculation
 
@@ -135,7 +136,28 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
 
 ## 6. Context builders
 
-### Counselor context
+### Counselor sheet (default, `COUNSELOR_FORM=sheet`)
+
+- `src/lib/destiny/counselorSheet.ts` -> `buildCounselorSheet(person, opts)`:
+  one short sheet of exact facts in plain words, in two parts. `birth` = the
+  birth letters, the planets, what is not known, the ten-year periods and three
+  years. `today` = thirteen months, the slow planets, the times our count picked,
+  and the holidays people keep. `src/lib/compatibility/coupleSheet.ts` writes the same for two people.
+- The sheet says which elements help and which weigh, and names the good and the
+  hard times. What this means for the person is left to the model.
+- `src/lib/destiny/sheetContext.ts` and `src/lib/compatibility/coupleSheetStore.ts`
+  store both parts (`sheetStore.ts`: birth 30 days, today one day; the couple part
+  without names) and add the rows a question about another time calls for
+  (`sheetExtras.ts`): months, a year month by month and, when a day is asked for,
+  the days of at most two months. `askedSpan.ts` reads stretches and seasons, a weekday
+  they wish for, one date and a deadline; two people asking for days get up to
+  five good ones, with whom each is good for, and the ones to leave out, counted
+  like the picked months. A sheet without any chosen system is never sent.
+- `tests/accuracy/counselorSheet.real.node.test.ts` and
+  `tests/accuracy/coupleSheet.real.node.test.ts` read the sheets back and compare
+  them with an independent calculation.
+
+### Counselor context (the way back, `COUNSELOR_FORM=rules`)
 
 - `src/lib/destiny/counselorContext.ts` -> `buildDestinyContext(birth, now,
 locale, displayTz?): Promise<DestinyContextSplit>` (`{ stable, daily }`).
@@ -145,7 +167,17 @@ locale, displayTz?): Promise<DestinyContextSplit>` (`{ stable, daily }`).
 - `src/lib/destiny/counselorContextCache.ts` -> `ensureCounselorContext(body,
 userId, lang): Promise<{ stableContext, dailyContext }>`. Caches both halves
   in Redis — stable keyed by birth fingerprint, daily keyed additionally by
-  local date.
+  local date. In the default form the same function returns the sheet.
+- Period rows (ten-year cycles, years, months, days, year detail) carry facts
+  only, from `src/lib/destiny/periodFacts.ts`: the element the period brings and
+  its role in this chart (balancing / helper / burdening / rival / neither), the
+  relations to the natal pillars, and love signs. No good/bad label reaches the
+  model; `tests/lib/destiny/counselorNoLabels.test.ts` locks that for every mode
+  and language. The data legend says what each role and
+  relation means; the counselor weighs them itself.
+- `src/lib/destiny/loveYears.ts` -> `rankLoveYears()` is the one place where code
+  still picks: `## LOVE YEARS` ranks the next twelve years by the love signs in
+  the year table, so "when will I marry" gets the same years every time.
 
 ### Compatibility facts and report
 
@@ -180,6 +212,16 @@ astro, lang)` builds the deterministic chart summary text.
   `buildDestinyCounselorPrompt(lang)`.
 - `src/lib/prompts/compatibilityCounselorPrompt.ts` ->
   `buildCompatibilityCounselorPrompt(lang)`.
+- Both speak by one short instruction, `src/lib/prompts/counselorFree.ts`: three free
+  paragraphs, the sentences for the case (two people, one system, no birth time), and
+  the safety list. `tests/lib/prompts/counselorFree.test.ts` locks its size.
+- With `COUNSELOR_FORM=rules` both speak by the longer rule text,
+  `src/lib/prompts/counselorRules.ts` (at most
+  2,250 characters in Korean, 4,400 in English). How to answer a follow-up is
+  written beside the question instead (`src/lib/destiny/priorDates.ts`). A fault in an answer is fixed by
+  changing a line, a data label or code, not by adding a rule;
+  `tests/lib/prompts/counselorRules.test.ts` locks the size and the lines that
+  must stay.
 
 ## 8. Service wiring (real routes)
 
@@ -198,8 +240,8 @@ astro, lang)` builds the deterministic chart summary text.
 
 ### Compatibility counselor
 
-- `src/app/api/compatibility/counselor/route.ts` (POST, SSE). Builds compat
-  saju/astro facts, then `buildCompatibilityCounselorPrompt()` ->
+- `src/app/api/compatibility/counselor/route.ts` (POST, SSE).
+  `ensureCoupleSheet()` -> `buildCompatibilityCounselorPrompt()` ->
   `streamClaudeAsSSE()`; credit consume + refund-once like the destiny
   counselor.
 - `src/app/api/compatibility/counselor/result/route.ts` (GET) recovers the
@@ -224,7 +266,7 @@ astro, lang)` builds the deterministic chart summary text.
 ## 9. Design principles
 
 - Deterministic facts are the single source of truth; the LLM never invents
-  saju/astrology values.
+  saju/astrology values, dates or picks. It reads what they mean for the person.
 - `collectSajuFacts` / `collectAstroFacts` are the funnel — counselor,
   compatibility, calendar, and report all read from the same fact shape rather
   than recomputing.

@@ -43,11 +43,16 @@ const PERSONAL_SHINSAL_MEAN_EN: Record<string, string> = {
   천덕귀인: 'protection, virtue',
   월덕귀인: 'protection, virtue',
 }
+/** 친구 · 가족으로만 읽는 두 사람(만 18세가 안 된 사람이 있음)에게 달리 적는 뜻 — 배우자 이야기를 뺀다. */
+const FRIENDS_MEAN: Readonly<Record<string, { ko: string; en: string }>> = {
+  금여성: { ko: '기품', en: 'grace' },
+}
 
 export function formatPersonalShinsal(
   label: string,
   shinsal: unknown,
-  lang: 'ko' | 'en' = 'ko'
+  lang: 'ko' | 'en' = 'ko',
+  friends = false
 ): string | null {
   if (!Array.isArray(shinsal) || shinsal.length === 0) return null
   const en = lang === 'en'
@@ -62,12 +67,13 @@ export function formatPersonalShinsal(
   if (byKind.size === 0) return null
   const parts = [...byKind.entries()].map(([kind, ps]) => {
     const loc = [...ps].join('·')
+    const friendly = friends ? FRIENDS_MEAN[kind] : undefined
     if (en) {
       const nm = shinsalNameEn(kind) ?? kind
-      const mn = PERSONAL_SHINSAL_MEAN_EN[kind] ?? ''
+      const mn = friendly?.en ?? PERSONAL_SHINSAL_MEAN_EN[kind] ?? ''
       return `${nm}(${loc ? `${loc}, ` : ''}${mn})`
     }
-    return `${kind}(${loc ? `${loc}, ` : ''}${PERSONAL_SHINSAL_KEEP[kind]})`
+    return `${kind}(${loc ? `${loc}, ` : ''}${friendly?.ko ?? PERSONAL_SHINSAL_KEEP[kind]})`
   })
   return `${label}: ${parts.join(' · ')}`
 }

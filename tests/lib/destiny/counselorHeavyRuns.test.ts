@@ -1,5 +1,5 @@
 /**
- * 무거운 구간(heavy runs) — 3차 블라인드(chat10 r3): 접촉 하나가 오브를 벗어나는 날을 그 행성의 무게가
+ * 느린 구간(slow runs) — 3차 블라인드(chat10 r3): 접촉 하나가 오브를 벗어나는 날을 그 행성의 무게가
  * 걷히는 날로 읽었다('토성은 2월 말 풀린다' — 그날 토성은 금성에 정확, 이어 카이런·해왕성·달). 엔진이
  * 토성~명왕성의 합·긴장·대립 3° 창을 천체별로 잇고(3주 안의 틈은 한 구간), 그 끝을 적는다.
  */
@@ -11,7 +11,6 @@ import {
   oppositeAngleGloss,
   skyAreaOf,
   skyByArea,
-  skyRunsByArea,
 } from '@/lib/destiny/counselorTiming'
 import type { ExactHit, HardWindow } from '@/lib/destiny/skyScan'
 
@@ -107,7 +106,7 @@ describe('formatHeavyRunLines', () => {
 
   it('EN: one line per body, now / past the last scanned day at the open ends', () => {
     expect(formatHeavyRunLines(runs, 'en', 'Asia/Seoul', '2027-12-16')).toEqual([
-      'heavy runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):',
+      'slow runs (A~B = from A through B; Saturn, Uranus, Neptune or Pluto conjunct, square or opposite a natal planet, angle or Chiron within 3°; gaps under 3 weeks joined):',
       '  Saturn(t): now~2027-04-05 ([square] Jupiter) · 2027-05-03~past 2027-12-16 ([square] Moon)',
       '  Pluto(t): now~past 2027-12-16 ([square] ASC)',
     ])
@@ -119,7 +118,7 @@ describe('formatHeavyRunLines', () => {
       'ko'
     )
     const lines = formatHeavyRunLines(ko, 'ko', 'Asia/Seoul', '2027-12-16')
-    expect(lines[0]).toMatch(/^무거운 구간 \(/)
+    expect(lines[0]).toMatch(/^느린 구간 \(/)
     expect(lines[1]).toMatch(/^ {2}토성\(t\): 지금~2027-04-05 \(\[긴장\] 목성\)$/)
     expect(
       formatHeavyRunLines(
@@ -129,6 +128,20 @@ describe('formatHeavyRunLines', () => {
         '2027-12-16'
       )[1]
     ).toMatch(/: 2027-01-23~2027-12-16 이후까지 \(/)
+  })
+
+  it('gives a point that is touched twice both of its own spans, never the span of the run', () => {
+    const twice = heavyRunsOf(
+      [
+        win('Saturn', 'Sun', '2027-01-01', '2027-02-01'),
+        win('Saturn', 'Moon', '2027-01-20', '2027-05-01'),
+        win('Saturn', 'Sun', '2027-04-20', '2027-06-01'),
+      ],
+      'ko'
+    )
+    expect(formatHeavyRunLines(twice, 'ko', 'Asia/Seoul', '2027-12-16')[1]).toBe(
+      '  토성(t): 2027-01-01~2027-06-01 ([긴장] 태양 2027-01-01~2027-02-01, 2027-04-20~2027-06-01, [긴장] 달 2027-01-20~2027-05-01)'
+    )
   })
 
   it('no runs, no block', () => {
@@ -163,7 +176,9 @@ describe('formatHeavyRunLines', () => {
         hit('Jupiter', '2027-06-01'), // after the run
         hit('Venus', '2027-02-01', 'trine'), // not a hard contact
       ])[1]
-    ).toBe('  Saturn(t): now~2027-04-05 ([square] Jupiter 2027-01-22, [square] Venus 2027-02-24)')
+    ).toBe(
+      '  Saturn(t): now~2027-04-05 ([square] Jupiter now~2027-02-24 exact 2027-01-22, [square] Venus 2027-01-22~2027-04-05 exact 2027-02-24)'
+    )
   })
 })
 
@@ -186,7 +201,7 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
   it('maps each point to love, work or home (opposite angles flip)', () => {
     expect(skyAreaOf('Venus', 'square')).toBe('people')
     expect(skyAreaOf('ASC', 'opposition')).toBe('people')
-    expect(skyAreaOf('ASC', 'conjunction')).toBeNull() // their own pace: left to the heavy runs
+    expect(skyAreaOf('ASC', 'conjunction')).toBeNull() // their own pace: left to the slow runs
     expect(skyAreaOf('MC', 'conjunction')).toBe('work')
     expect(skyAreaOf('MC', 'opposition')).toBe('home')
     expect(skyAreaOf('Moon', 'square')).toBe('home')
@@ -196,7 +211,7 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
     expect(skyAreaOf('Chiron', 'square')).toBeNull()
   })
 
-  it('groups the heavy windows by part of life, one run per body, open ends past the last day', () => {
+  it('groups the heavy windows by part of life, one item per contact with its own span, open ends past the last day', () => {
     const sky = skyByArea(
       [
         win('Saturn', 'Venus', '2027-01-22', '2027-03-21'),
@@ -220,7 +235,8 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
         'Saturn 2027-01-22~2027-03-21 ([square] Venus)',
       ],
       work: [
-        'Saturn 2027-04-14~2027-07-01 ([conjunction] MC, [square] Jupiter)',
+        'Saturn 2027-04-14~2027-06-06 ([conjunction] MC)',
+        'Saturn 2027-05-20~2027-07-01 ([square] Jupiter)',
         'Saturn 2027-10-15~past 2027-12-16 ([conjunction] MC)',
       ],
     })
@@ -264,9 +280,8 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
   })
 
   // 스타일 C 사실 점검(KO): '(금성)'만 적힌 토성 사각을 '토성이 금성 위에'로, '(짝의 자리)'를 '짝의
-  // 자리 맞은편'으로 읽었다 — 줄에 관계어를 적고('[긴장] 금성', '짝의 자리 위'), 같은 묶음을 구조로도
-  // 내어 '한눈에'의 움직일 때가 겹치는 하늘을 꼬리로 적게 한다.
-  it('names the aspect on each point and gives the same runs as structure', () => {
+  // 자리 맞은편'으로 읽었다 — 줄에 관계어를 적는다('[긴장] 금성', '짝의 자리 위').
+  it('names the aspect on each point, in both languages', () => {
     const windows = [
       win('Saturn', 'Venus', '2027-01-22', '2027-03-21'),
       win('Pluto', 'ASC', '2026-12-17', '2027-12-17', {
@@ -279,23 +294,9 @@ describe('opposite angles and the part of life a heavy contact touches', () => {
       '명왕성 지금~2027-12-16 이후까지 (짝의 자리 위)',
       '토성 2027-01-22~2027-03-21 ([긴장] 금성)',
     ])
-    const runs = skyRunsByArea(windows, 'en', 'Asia/Seoul', '2027-12-16')
-    expect(runs.people).toEqual([
-      {
-        text: 'Pluto now~past 2027-12-16 (on the partnership point)',
-        body: 'Pluto',
-        start: null,
-        end: null,
-      },
-      {
-        text: 'Saturn 2027-01-22~2027-03-21 ([square] Venus)',
-        body: 'Saturn',
-        start: '2027-01-22',
-        end: '2027-03-21',
-      },
+    expect(skyByArea(windows, 'en', 'Asia/Seoul', '2027-12-16').people).toEqual([
+      'Pluto now~past 2027-12-16 (on the partnership point)',
+      'Saturn 2027-01-22~2027-03-21 ([square] Venus)',
     ])
-    expect(runs.people?.map((r) => r.text)).toEqual(
-      skyByArea(windows, 'en', 'Asia/Seoul', '2027-12-16').people
-    )
   })
 })

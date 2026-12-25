@@ -178,15 +178,17 @@ function QuickRead({
   accent,
   saju,
   astro,
+  timeUnknown,
   lang,
 }: {
   name: string
   accent: 'rose' | 'sky'
   saju?: Record<string, unknown>
   astro?: Record<string, unknown>
+  timeUnknown?: boolean
   lang: 'ko' | 'en'
 }) {
-  const line = generateChartSummary(saju, astro, lang)
+  const line = generateChartSummary(saju, astro, lang, { timeUnknown })
   if (!line) return null
   // A/B 구분 — rose/sky 라이트 칩 (10% tint bg + 700 ink text, 종이 위 대비).
   const chipStyle =
@@ -479,7 +481,14 @@ export function CompatChartModal({
                 {isKo ? '두 사람의 궁합을 분석하고 있어요…' : 'Analyzing your compatibility…'}
               </div>
             ) : (
-              <ScoreBreakdown breakdown={ssotBand} lang={lang} variant="band" theme="light" />
+              // 판정 총점 = 무료 궁합 페이지 큰 숫자와 같은 headlineScore — 페이지·팝업·상담이 한 판정.
+              <ScoreBreakdown
+                total={report?.headlineScore ?? undefined}
+                breakdown={ssotBand}
+                lang={lang}
+                variant="band"
+                theme="light"
+              />
             )}
             {/* 동·서 교차 종합 — 사주와 별자리가 한 방향인지 먼저(목록보다 위) */}
             {report?.crossVerdict && (
@@ -523,8 +532,22 @@ export function CompatChartModal({
             className="chart-rise-in grid grid-cols-1 gap-3 sm:grid-cols-2"
             style={{ ['--i' as string]: 1 } as React.CSSProperties}
           >
-            <QuickRead name={labelA} accent="rose" saju={sajuA} astro={astroA} lang={lang} />
-            <QuickRead name={labelB} accent="sky" saju={sajuB} astro={astroB} lang={lang} />
+            <QuickRead
+              name={labelA}
+              accent="rose"
+              saju={sajuA}
+              astro={astroA}
+              timeUnknown={timeUnknownA}
+              lang={lang}
+            />
+            <QuickRead
+              name={labelB}
+              accent="sky"
+              saju={sajuB}
+              astro={astroB}
+              timeUnknown={timeUnknownB}
+              lang={lang}
+            />
           </div>
 
           {/* 사주 관계 요약 — 두 사람 기둥 사이 합/충/형 등을 읽히는 줄로. */}
@@ -763,6 +786,8 @@ export function CompatChartModal({
               astroB={astroB as never}
               nameA={labelA}
               nameB={labelB}
+              timeUnknownA={timeUnknownA}
+              timeUnknownB={timeUnknownB}
               lang={lang}
             />
 

@@ -3,8 +3,6 @@
 
 export * from './types'
 
-
-
 // --- API Search functions (from cities.js) ---
 
 let apiOrigin: string | null = null
@@ -57,6 +55,7 @@ export async function searchCities(
     country: string
     lat: number
     lon: number
+    timezone?: string
     nameKr?: string
     countryKr?: string
     displayKr?: string

@@ -39,6 +39,7 @@ import {
   calculateAlmutenFiguris,
   type AlmutenFigurisResult,
 } from '@/lib/astrology/foundation/almutenFiguris'
+import { natalSignChangesOverBirthDay, type NatalSignChanges } from './natalSignChange'
 import { currentManAge } from '@/lib/datetime/currentAge'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
 import { logger } from '@/lib/logger'
@@ -109,6 +110,11 @@ export interface AstroFacts {
      * 호출처가 플래그를 잊어도 엔진 출력 자체가 자기보호적.
      */
     placeUnreliable: boolean
+    /**
+     * 출생시각 미상이고 출생일 하루 안에 사인을 넘은 행성만 — 정오 사인 하나 대신 두 사인을
+     * 보여야 한다(natalSignChange). 시각을 알거나 바뀐 행성이 없으면 필드 자체가 없다.
+     */
+    signChanges?: NatalSignChanges
   }
   aspects: {
     /** orb 0-2° (가장 강한). */
@@ -173,7 +179,6 @@ export interface AstroHellenisticFacts {
   almutenFiguris: AlmutenFigurisResult | null
 }
 
-const MAJOR_TYPES = new Set(['conjunction', 'sextile', 'square', 'trine', 'opposition'])
 const ANG_DEGREES: Array<{ deg: number; t: string }> = [
   { deg: 0, t: 'conjunction' },
   { deg: 60, t: 'sextile' },
@@ -271,10 +276,15 @@ export async function collectAstroFacts(
   }))
 
   // 어스펙트 수집 — 행성-행성 (엔진) + 행성↔ASC/MC (placeUnreliable 면 skip).
-  // orb < 5 만 살리고 strong (0-2) / mid (2-5) 로 분할.
+  // orb < 5 만 살리고 strong (0-2) / mid (2-5) 로 분할. 엔진의 orb 는 소수 둘째 자리로 반올림된
+  // 값이라(4.996 → 5) 한계는 두 경도에서 다시 잰 값으로 본다 — ASC/MC 줄과 같은 기준.
   const allAspects: AspectFact[] = []
   for (const a of findNatalAspects(chart)) {
-    if (MAJOR_TYPES.has(a.type) && a.orb < 5) {
+    const target = ANG_DEGREES.find((x) => x.t === a.type)?.deg
+    if (target === undefined) continue
+    let sep = Math.abs(a.from.longitude - a.to.longitude) % 360
+    if (sep > 180) sep = 360 - sep
+    if (Math.abs(sep - target) < 5) {
       allAspects.push({ from: a.from.name, to: a.to.name, type: a.type, orb: a.orb })
     }
   }
@@ -294,7 +304,7 @@ export async function collectAstroFacts(
     }
   }
   const strong = allAspects.filter((a) => a.orb <= 2).sort((x, y) => x.orb - y.orb)
-  const mid = allAspects.filter((a) => a.orb > 2 && a.orb < 5).sort((x, y) => x.orb - y.orb)
+  const mid = allAspects.filter((a) => a.orb > 2).sort((x, y) => x.orb - y.orb)
 
   // Profection — 만 나이 기반 활성 하우스 + 군주 행성. whole-sign 이라 활성 사인·연주는
   // ASC 사인에서 세고, 활성 하우스의 뜻도 그 사인 위에 선다 → placeUnreliable 면 셋 다 null
@@ -363,6 +373,21 @@ export async function collectAstroFacts(
     hellenistic = maskSectDependentHellenistic(hellenistic)
   }
 
+  // 시간 미상 — 하루 안에 사인을 넘는 행성은 정오 사인 하나로 말하지 않는다. 아는 시각이면 계산 없음.
+  const signChanges = input.birthTimeUnknown
+    ? natalSignChangesOverBirthDay(
+        {
+          year: Y,
+          month: M,
+          date: D,
+          latitude: input.latitude,
+          longitude: input.longitude,
+          timeZone: safeTz,
+        },
+        [...planets.map((p) => p.name), 'Chiron', 'Lilith']
+      )
+    : null
+
   return {
     natal: {
       planets,
@@ -373,6 +398,7 @@ export async function collectAstroFacts(
         : { sign: natal.ascendant.sign, longitude: natal.ascendant.longitude },
       mc: placeUnreliable ? null : { sign: natal.mc.sign, longitude: natal.mc.longitude },
       placeUnreliable,
+      ...(signChanges ? { signChanges } : {}),
     },
     aspects: { strong, mid },
     profection,

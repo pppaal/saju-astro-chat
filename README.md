@@ -25,11 +25,11 @@
 
 ## Why DestinyPal
 
-Most "AI fortune" apps are a thin wrapper around a single prompt: they paste a birth date into an LLM and hope. DestinyPal is the opposite. The **judgment** — which signals matter, how Saju and astrology reinforce or contradict each other, what the timing is — is computed by a **deterministic engine** in code. The LLM only puts that judgment into warm, readable language.
+Most "AI fortune" apps are a thin wrapper around a single prompt: they paste a birth date into an LLM and hope. DestinyPal is the opposite. The **judgment** — which signals matter, how Saju and astrology reinforce or contradict each other, what the timing is — is computed by a **deterministic engine** in code. The LLM puts it into warm, readable language; in the two AI counselors it also reads what the computed facts mean for the person who asks.
 
 That split is the whole point:
 
-- **Reproducible.** The same input yields the same verdict — it's code, not vibes.
+- **Reproducible.** The same input yields the same facts, dates and good or hard times — it's code, not vibes.
 - **One source of truth, many surfaces.** The same deterministic Saju + astrology facts power the calendar, the counselors, and the reports, so they never disagree with each other.
 - **Honest money model.** Credits are charged once per result, failed AI streams refund automatically, and pack sizes have a single source of truth.
 

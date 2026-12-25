@@ -13,6 +13,7 @@
  * 입력 쌍(재감사 repro와 동일): A = 1990-05-15 08:30 New York 여 → 庚午 辛巳 庚辰 (+시주),
  * B = 1988-11-02 London 남 → 戊辰 壬戌 辛酉. 일간 庚=Metal ↔ 辛=Metal, 서로 겁재.
  */
+import '../../../../helpers/rulesForm'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 // 로케일 스위치를 켠 상태(KO_ENABLED=true)로 돈다 — 이 파일은 한국어 서빙 경로를 검증하므로
@@ -306,7 +307,8 @@ describe('compat counselor route — 요청 경계 now 주입 (현재 대운·�
    * 고정한 '지금'에서 라우트가 낸 == Timing == 의 대운 줄·세운 줄 = 같은 날짜 규칙으로 엔진을
    * 직접 돌린 값. 보는 사람 tz 가 없으면 '오늘' D 는 A 의 출생 tz(뉴욕) 날짜, 세운은 D·그 시계,
    * 대운은 각자 출생 tz 의 D 정오(운명상담사와 같은 규칙, 오너 결정 17). LEAN+ C2/C3: 옛
-   * 'current daeun:' 줄과 '(this year: …)' 세운 cross 는 Timing 블록으로 대체됐다.
+   * 'current daeun:' 줄과 '(this year: …)' 세운 cross 는 Timing 블록으로 대체됐다. 바뀌는 날은 정밀
+   * 날짜('from around …')이고, 칸은 정수 나이가 정한다 — 정밀 날짜가 아직이면 둘을 함께 적는다.
    */
   async function expectLinesAt(iso: string) {
     const pinned = new Date(iso)
@@ -325,9 +327,11 @@ describe('compat counselor route — 요청 경계 now 주입 (현재 대운·�
       const dB = facts.b.currentDaeun!
       expect(dA, 'A 현재 대운').toBeTruthy()
       expect(dB, 'B 현재 대운').toBeTruthy()
+      const from =
+        'from (?:around \\d{4}-\\d{2}-\\d{2}|\\d{4}-\\d{2}-\\d{2} \\(exact turn around [^)]+\\))'
       expect(ctx).toMatch(
         new RegExp(
-          `^daeun: A ${dA.age}~${dA.age! + 9} ${dA.stem}${dA.branch} from \\d{4}-\\d{2}-\\d{2} · next \\S\\S from \\d{4}-\\d{2}-\\d{2} \\| B ${dB.age}~${dB.age! + 9} ${dB.stem}${dB.branch} from `,
+          `^daeun: A ${dA.age}~${dA.age! + 9} ${dA.stem}${dA.branch} ${from} · next \\S\\S from around \\d{4}-\\d{2}-\\d{2} \\| B ${dB.age}~${dB.age! + 9} ${dB.stem}${dB.branch} from `,
           'm'
         )
       )
@@ -445,7 +449,7 @@ describe('立春 날 세운 — 궁합은 보는 사람 시계, 운명상담사�
   it('LA 에서 보는 전날 2/2 21:00 — 궁합(LA 2/2)은 아직 乙巳, 운명(출생 tz 뉴욕 2/3 = 立春 날)은 丙午; 각자 시계를 밝힌다', async () => {
     const r = await bothAt('2026-02-03T05:00:00Z', 'America/Los_Angeles')
     expect(r.compat).toBe('2025 乙巳')
-    expect(r.compatClock).toBe('one clock: America/Los_Angeles; today 2026-02-02')
+    expect(r.compatClock).toBe('one clock: America/Los_Angeles; today 2026-02-02 Mon')
     // 운명상담사의 날짜 기준은 A 의 출생 tz 하나 — 같은 순간 뉴욕은 2/3(立春 날)이라 새 세운.
     expect(r.destiny).toBe('2026 丙午')
     expect(r.destinyHeader).toBe(
@@ -522,8 +526,8 @@ describe('compat counselor route — context comes from buildCompatCounselorCont
         expect(ctx.endsWith(`\n${built.timing}`)).toBe(true)
         expect(built.timing.split('\n')[0]).toBe(
           lang === 'en'
-            ? '== Timing (one clock: America/Los_Angeles; today 2026-12-06) =='
-            : '== 시기 (기준 시계 하나: America/Los_Angeles; 오늘 2026-12-06) =='
+            ? '== Timing (one clock: America/Los_Angeles; today 2026-12-06 Sun) =='
+            : '== 시기 (기준 시계 하나: America/Los_Angeles; 오늘 2026-12-06 일요일) =='
         )
         // 시간 미상 B — 참여자 줄은 00:00 이 아니라 'time unknown'.
         expect(ctx).toMatch(
@@ -699,6 +703,34 @@ describe('compat counselor route — prior turns and question reach Claude intac
     const assistant = arg.priorTurns.find((t) => t.role === 'assistant')
     expect(assistant?.content).toBe(longAnswer)
     expect(assistant?.content).not.toContain('[filtered]')
+  })
+
+  // 창(최근 8개) 밖으로 밀려난 첫 답의 때도 이어 묻는 턴에 남는다 — 첫 턴에는 줄이 없다.
+  it('dates the first answer gave stay with the follow-up, even past the replay window', async () => {
+    const turns = Array.from({ length: 5 }, (_, i) => [
+      { role: 'user', content: `Question ${i + 1}` },
+      {
+        role: 'assistant',
+        content:
+          i === 0
+            ? 'Your good time is **March 5 to April 4, 2027**. Talk on Tuesday, December 29.'
+            : 'You both like a slow start to the day.',
+      },
+    ]).flat()
+    const last = { role: 'user', content: 'And who should start the talk?' }
+    await POST(request([ANN, BOB_NO_TIME], 'en', { messages: [...turns, last] }))
+    const arg = vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as unknown as {
+      priorTurns: Array<{ content: string }>
+      userPrompt: string
+    }
+    expect(JSON.stringify(arg.priorTurns)).not.toContain('March 5')
+    expect(arg.userPrompt).toMatch(
+      /\[Dates you already gave\] [^\n]+\n- Your good time is March 5 to April 4, 2027\.\n- Talk on Tuesday, December 29\.\n\n/
+    )
+    vi.mocked(streamClaudeAsSSE).mockClear()
+    await POST(request([ANN, BOB_NO_TIME], 'en', { messages: [last] }))
+    const first = vi.mocked(streamClaudeAsSSE).mock.calls[0][0] as unknown as { userPrompt: string }
+    expect(first.userPrompt).not.toContain('[Dates you already gave]')
   })
 
   it('a long question (>600 chars) reaches the prompt in full', async () => {

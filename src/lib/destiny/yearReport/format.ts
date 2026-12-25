@@ -503,9 +503,14 @@ export function formatYearReportFacts(
   const pt = (n: string) =>
     timingLabels.point(n === 'True Node' || n === 'Mean Node' ? 'Node' : n, locale)
   out.push(L('## 점성 원국 (트로피컬)', '## ASTRO NATAL (tropical)'))
-  const items = a.natal.points.map(
-    (p) =>
-      `${p.varies ? '~' : ''}${pt(p.name)} ${sg(p.sign)} ${p.degree}°${p.house ? ` H${p.house}` : ''}${p.retrograde ? ' R' : ''}`
+  // 시간 미상 + 그날 사인을 넘은 행성은 정오 사인·도수 대신 두 사인과 넘은 시각을 적는다.
+  const items = a.natal.points.map((p) =>
+    p.signs
+      ? `~${pt(p.name)} ${L(
+          `${sg(p.signs.from)} 또는 ${sg(p.signs.to)} (출생일 ${p.signs.at}쯤 ${sg(p.signs.to)}로 넘어감)`,
+          `${sg(p.signs.from)} or ${sg(p.signs.to)} (entered ${sg(p.signs.to)} about ${p.signs.at} on the birth day)`
+        )}${p.retrograde ? ' R' : ''}`
+      : `${p.varies ? '~' : ''}${pt(p.name)} ${sg(p.sign)} ${p.degree}°${p.house ? ` H${p.house}` : ''}${p.retrograde ? ' R' : ''}`
   )
   out.push(items.join(' · '))
   if (a.natal.moonRange) {

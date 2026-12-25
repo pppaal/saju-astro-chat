@@ -19,7 +19,7 @@ import {
 import { isPlaceDependentPoint } from '@/lib/astrology/foundation/placeMask'
 import type { AspectType, Chart, PlanetBase } from '@/lib/astrology/foundation/types'
 import { variesOverBirthDay } from '@/lib/destiny/natalMoonRange'
-import { ymdInTz } from '@/lib/destiny/fullDate'
+import { addDaysYmd, dayStartUtcMs, ymdInTz } from '@/lib/destiny/fullDate'
 
 const DAY_MS = 86_400_000
 const JD_UNIX_EPOCH = 2440587.5
@@ -34,6 +34,8 @@ export const SERIES_DAYS = 370
 export function slowBodies(): string[] {
   return ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', nodeName()]
 }
+/** 달·날 줄에 적는 느린 행성 — slowBodies 에서 교점을 뺀 것(교점은 방향이라 줄마다 적을 일이 아니다). */
+export const SLOW_PLANETS = ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'] as const
 /** 빠른 트랜짓 천체(14일 정확각 목록). 달은 하루 ~13° 라 넣지 않는다. */
 export const FAST_BODIES = ['Sun', 'Mercury', 'Venus', 'Mars'] as const
 /** 정지를 보는 천체 — 해·달은 역행하지 않고 교점의 '정지'는 흔들림이다. */
@@ -115,6 +117,29 @@ export function clearSkySeriesMemo(): void {
   memo.clear()
 }
 
+const nodeSteps = new WeakMap<SkySample[], SkySample[]>()
+
+/**
+ * 진교점용 6시간 간격 표본 — 진교점은 하루 안에도 흔들려 한 각을 두 번 지나므로 하루 간격이면 그 두
+ * 번이 통째로 빠진다. 하루 표본 열마다 한 번 만든다. 천체력 실패면 하루 표본 그대로.
+ */
+function nodeSeries(body: string, series: SkySample[]): SkySample[] {
+  const hit = nodeSteps.get(series)
+  if (hit) return hit
+  const out: SkySample[] = []
+  for (let i = 0; i < series.length; i++) {
+    out.push(series[i])
+    if (i === series.length - 1) break
+    for (const q of [0.25, 0.5, 0.75]) {
+      const s = bodyAt(body, series[i].jd + q * (series[i + 1].jd - series[i].jd))
+      if (!s) return series
+      out.push(s)
+    }
+  }
+  nodeSteps.set(series, out)
+  return out
+}
+
 /** 부호 있는 각거리 (lon − point), −180..180. */
 export const signedArc = (lon: number, point: number) => ((((lon - point) % 360) + 540) % 360) - 180
 
@@ -171,6 +196,27 @@ export function natalTargets(
   return out
 }
 
+/** 한 사람의 본명 차트와 마스크(시각·장소 미상이면 앵글 없음, 시각 미상이면 달 없음). */
+export interface NatalSkySide {
+  chart: Chart
+  placeUnreliable: boolean
+  timeUnknown: boolean
+}
+
+const KEY_POINTS: ReadonlySet<string> = new Set([
+  'Sun',
+  'Moon',
+  'Mercury',
+  'Venus',
+  'Mars',
+  'Ascendant',
+  'MC',
+])
+
+/** 달·날 줄에 적는 본명 점 — 사람의 삶에서 바로 읽히는 일곱 점(마스크 적용). */
+export const keyTargets = (side: NatalSkySide): NatalTarget[] =>
+  natalTargets(side.chart, [], side).filter((t) => KEY_POINTS.has(t.name))
+
 export interface ExactHit {
   body: string
   aspect: AspectType
@@ -202,10 +248,12 @@ export function findExacts(
   toMs: number,
   timeZone: string
 ): ExactHit[] {
-  const series = skySeries(body, fromMs)
-  if (!series) return []
-  const [i0, i1] = sampleRange(series, fromMs, toMs)
+  const daily = skySeries(body, fromMs)
+  if (!daily) return []
   const node = isNode(body)
+  const series = node ? nodeSeries(body, daily) : daily
+  const perDay = (series.length - 1) / (daily.length - 1)
+  const [i0, i1] = sampleRange(daily, fromMs, toMs).map((i) => i * perDay)
   const out: ExactHit[] = []
   for (const t of targets) {
     for (const [aspect, angle] of MAJOR_ASPECTS) {
@@ -235,7 +283,16 @@ export function findExacts(
       }
     }
   }
-  return out.sort((x, y) => x.instantMs - y.instantMs)
+  out.sort((x, y) => x.instantMs - y.instantMs)
+  if (!node) return out
+  // 진교점이 같은 날 같은 각을 두 번 지나면 날짜는 하나다 — 이른 순간만 남긴다.
+  const days = new Set<string>()
+  return out.filter((h) => {
+    const key = `${h.aspect}|${h.target}|${h.ymd}`
+    if (days.has(key)) return false
+    days.add(key)
+    return true
+  })
 }
 
 export interface StationHit {
@@ -447,4 +504,64 @@ export function findHardWindows(
     }
   }
   return out.sort((a, b) => a.enterMs - b.enterMs)
+}
+
+/**
+ * 달 줄들이 덮는 구간에서 느린 행성이 그 사람의 본명 점과 정확한 각을 이루는 순간 — == 시기 ==의 느린
+ * 정확각과 같은 스캔(skyScan.findExacts), 날짜는 timeZone 의 민용 날짜. 한 번에 370일까지만 볼 수 있어
+ * 1년씩 끊어 잇는다.
+ */
+export function slowExactsIn(
+  side: NatalSkySide,
+  rows: ReadonlyArray<{ from: string; through: string }>,
+  timeZone: string
+): ExactHit[] {
+  if (!rows.length) return []
+  const targets = keyTargets(side)
+  const end = addDaysYmd(rows[rows.length - 1].through, 1)
+  const out: ExactHit[] = []
+  for (let from = rows[0].from; from < end; from = addDaysYmd(from, 365)) {
+    const next = addDaysYmd(from, 365)
+    const [t0, t1] = [from, next < end ? next : end].map((d) => dayStartUtcMs(d, timeZone))
+    for (const body of SLOW_PLANETS) out.push(...findExacts(body, targets, t0, t1, timeZone))
+  }
+  return out
+}
+
+/** 느린 행성(목성 빼고)이 본명 점과 힘든 각으로 닿아 있는 동안 — 그 사람의 시계로 적은 첫날과 마지막 날. */
+export interface HardRun {
+  body: string
+  aspect: AspectType
+  target: string
+  varies: boolean
+  from: string
+  through: string
+}
+/** 닿아 있다고 보는 거리(°) — 트랜짓 줄 · 느린 구간과 같다. */
+const RUN_ORB = 3
+
+/**
+ * 달 줄들이 덮는 구간에서 토성 · 천왕성 · 해왕성 · 명왕성이 본명 점과 결합 · 긴장 · 맞은편으로 닿아 있는 동안.
+ * 정확한 날만 보면 닿아 있는 채로 지나가는 달이 빈 달로 보인다. 구간은 SERIES_DAYS 일 이내여야 한다(열두 달).
+ * 처음부터 닿아 있거나 끝까지 닿아 있으면 구간의 첫날 · 마지막 날로 적는다.
+ */
+export function slowHardRunsIn(
+  side: NatalSkySide,
+  rows: ReadonlyArray<{ from: string; through: string }>,
+  timeZone: string
+): HardRun[] {
+  if (!rows.length) return []
+  const targets = keyTargets(side)
+  const [first, last] = [rows[0].from, rows[rows.length - 1].through]
+  const [t0, t1] = [first, addDaysYmd(last, 1)].map((d) => dayStartUtcMs(d, timeZone))
+  return SLOW_PLANETS.filter((body) => body !== 'Jupiter').flatMap((body) =>
+    findHardWindows(body, targets, t0, t1, RUN_ORB).map((w) => ({
+      body: w.body,
+      aspect: w.aspect,
+      target: w.target,
+      varies: w.varies,
+      from: w.startsIn ? first : ymdInTz(w.enterMs, timeZone),
+      through: w.open ? last : ymdInTz(w.leaveMs, timeZone),
+    }))
+  )
 }

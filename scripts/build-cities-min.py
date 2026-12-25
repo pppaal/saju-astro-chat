@@ -16,6 +16,9 @@ source:
 region 은 dr5hn state.name (영문). KR 보강분의 region 은 9개 도(province)
 중 lat/lon nearest 로 지정. KO 표시는 lookups.ts:REGION_NAME_KR 에서
 한글화.
+
+다시 만든 뒤에는 augment-cities-population.py(인구) → add-city-timezones.py(국경 가까운 도시의
+제 시간대) 순으로 돌린다. 둘 다 이 스크립트가 지운 칸을 다시 붙인다.
 """
 
 import json

@@ -124,14 +124,18 @@ describe('destiny counselor uses the profile birth timezone (H3)', () => {
   it('R1 (LA 1995-03-10 09:15, city unknown): counselor hour pillar is 辛巳, same as /api/saju', async () => {
     const { realtime } = await capturedBodies(R1_PROFILE)
     expect(counselorRealtimeRequestSchema.safeParse(realtime).success).toBe(true)
-
-    const { stableContext } = await ensureCounselorContext(
-      realtime,
-      'user-r1',
-      'en',
-      { saju: true, astro: false },
-      NOW
-    )
+    const birthText = async (form: 'sheet' | 'rules') => {
+      vi.stubEnv('COUNSELOR_FORM', form)
+      const built = await ensureCounselorContext(
+        realtime,
+        'user-r1',
+        'en',
+        { saju: true, astro: false },
+        NOW
+      )
+      vi.unstubAllEnvs()
+      return built.stableContext
+    }
     // What /api/saju computes for the same profile (timezone + longitude as useCounselorData sends).
     const screen = calculateSajuData(
       R1_PROFILE.birthDate,
@@ -145,6 +149,9 @@ describe('destiny counselor uses the profile birth timezone (H3)', () => {
     )
     const screenHour = `${screen.timePillar.heavenlyStem.name}${screen.timePillar.earthlyBranch.name}`
     expect(screenHour).toBe('辛巳')
+    // The short sheet says the same letters in words: 辛 is yin metal, 巳 the snake.
+    expect(await birthText('sheet')).toMatch(/^- Hour \([^)]+\): yin metal = .*\. Snake \(/m)
+    const stableContext = await birthText('rules')
     expect(stableContext).toMatch(/^\s+hour 辛巳 /m)
     expect(stableContext).toContain(`timezone: ${LA}`)
     expect(stableContext).not.toContain('timezone: Asia/Seoul')

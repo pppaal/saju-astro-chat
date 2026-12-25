@@ -99,3 +99,39 @@ export function phaseBoundaries(
   }
   return out
 }
+
+export interface MoonOnDate {
+  /** 정확한 순간이 있는 날은 삭·상현·망·하현, 나머지 날은 그 사이의 초승·차오름·기움·그믐. */
+  phase: MoonPhase
+  /** 삭·상현·망·하현의 정확한 순간 — 그 현지 날짜에 있을 때만. */
+  exact: { atMs: number; time: string; moonLongitude: number } | null
+}
+
+/**
+ * 한 현지 날짜의 달 위상(쉬운 말 기준). 삭·상현·망·하현은 정확한 순간이 그 현지 날짜에 드는
+ * *하루*만이다 — 달력의 ● ○ 표시와 같은 phaseBoundaries 를 쓰므로 둘이 어긋나지 않는다. 다른 날은
+ * 이각이 든 사분면의 이름(그날 안에 90° 배수가 없으므로 하루 내내 같다).
+ */
+export function moonOnDate(
+  ymd: string,
+  timeZone: string,
+  longitudeAt: (body: FastBody, utcMs: number) => number = sweLongitudeAt
+): MoonOnDate {
+  const wallNoon = Date.parse(`${ymd}T12:00:00.000Z`)
+  const noon = wallNoon - utcOffsetMinutesAt(wallNoon, timeZone) * MINUTE
+  const day = 24 * 60 * MINUTE
+  const hit = phaseBoundaries(noon - day, noon + day, timeZone, longitudeAt).find(
+    (b) => b.date === ymd && PHASE_ORDER.indexOf(b.phase) % 2 === 0
+  )
+  if (hit)
+    return {
+      phase: hit.phase,
+      exact: {
+        atMs: hit.atMs,
+        time: hit.time,
+        moonLongitude: n360(longitudeAt('Moon', hit.atMs)),
+      },
+    }
+  const e = n360(longitudeAt('Moon', noon) - longitudeAt('Sun', noon))
+  return { phase: PHASE_ORDER[Math.floor(e / 90) * 2 + 1], exact: null }
+}

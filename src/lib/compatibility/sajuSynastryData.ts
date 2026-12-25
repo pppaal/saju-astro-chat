@@ -125,6 +125,20 @@ export const BANG_HAP = [
   { branches: ['亥', '子', '丑'], element: '수' },
 ]
 
+/** 홍염살 — 일간별 끌림 자리(지지). 궁합 신살 cross(포매터)와 상담 판정(compatCodeVerdict)이 같이 쓴다. */
+export const HONGYEOM_BY_DAY_STEM: Readonly<Record<string, string>> = {
+  甲: '午',
+  乙: '午',
+  丙: '寅',
+  丁: '未',
+  戊: '辰',
+  己: '辰',
+  庚: '戌',
+  辛: '酉',
+  壬: '子',
+  癸: '申',
+}
+
 // 천간(한자) → 오행 한글 — 정본 파생 표 STEM_ELEMENT_KO(saju/constants) 재노출. 표 중복 금지.
 export const STEM_EL: Record<string, string> = STEM_ELEMENT_KO
 
@@ -178,20 +192,6 @@ export const BRANCH_EL: Record<string, string> = BRANCH_ELEMENT_KO
 
 // 오행 극(克) 방향 — SSOT FIVE_ELEMENT_RELATIONS.극하는관계 재노출. 표 중복 금지.
 export const EL_CONTROLS: Record<string, string> = FIVE_ELEMENT_RELATIONS.극하는관계
-
-// 십성 짧은 글로싱 — 관계의 질감을 LLM이 곧장 읽게.
-export const SIBSIN_GLOSS: Record<string, string> = {
-  비견: '대등·동지',
-  겁재: '경쟁·협력',
-  식신: '표현·여유',
-  상관: '재능·자유분방',
-  편재: '활동·욕망',
-  정재: '안정·성실',
-  편관: '압박·도전',
-  정관: '책임·규범',
-  편인: '보호·배움',
-  정인: '후원·안정',
-}
 
 // 천을귀인 — constants.CHEONEUL_GWIIN_MAP(SSOT) 재사용. 로컬 복제 금지(드리프트
 // 방지). 소비처는 .includes 로만 보므로 두 지지의 순서는 무관.
@@ -289,6 +289,8 @@ export interface SajuPillarInput {
 }
 
 export interface SajuSynastryInput {
+  /** 연인으로 읽지 않는 두 사람(친구 · 가족 · 동료, 만 18세가 안 된 사람이 있는 두 사람) — 배우자성 · 도화 · 홍염 · 끌림을 싣지 않는다. */
+  friends?: boolean
   /** 년/월/일/시 순서 4 pillars — 시각 미상이면 년/월/일 3 pillars(시주 없음)도 받는다. */
   pillarsA: SajuPillarInput[]
   pillarsB: SajuPillarInput[]

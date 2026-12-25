@@ -9,7 +9,8 @@
  * 未 양을 손으로 대조한 값).
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
+import type { DestinyBirth } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 
 const NOW = new Date(Date.UTC(2026, 10, 25, 12))
 const SAJU_ONLY = { saju: true, astro: false }
@@ -28,7 +29,7 @@ const STAGES =
 describe('상담사 EN 라벨 띄어쓰기 (SI-6)', () => {
   it('EN: day master 와 12 stages 가 띄어 쓴 영어', async () => {
     const { stable } = await buildDestinyContext(SAMPLE, NOW, 'en', undefined, SAJU_ONLY)
-    expect(stable).toContain('day_master: 壬 (yang Water) weak rooted')
+    expect(stable).toContain('day_master: 壬 (yang Water) weak, own element in the branches')
     expect(stable).toContain(
       '12 stages (rel. to day master 壬): year decline · month death · day coming-of-age · hour nurture'
     )

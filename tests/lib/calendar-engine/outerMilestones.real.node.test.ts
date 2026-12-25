@@ -29,7 +29,7 @@ vi.unmock('@/lib/astrology/foundation/ephe')
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 
 const { calculateNatalChart, toChart } = await import('@/lib/astrology/foundation/astrologyService')
-const { calculateOuterPlanetMilestones } =
+const { calculateFourthJupiterReturn, calculateOuterPlanetMilestones } =
   await import('@/lib/calendar-engine/lifecycle/outerMilestones')
 const { currentManAge } = await import('@/lib/datetime/currentAge')
 
@@ -126,7 +126,14 @@ async function milestonesFor(date: string, time = '12:00', place = SEOUL) {
       location: { latitude: place.lat, longitude: place.lon, timeZone: place.tz },
     },
   } as unknown as NatalArg
-  return { birthMs, year, month, day, milestones: await calculateOuterPlanetMilestones(natal) }
+  return {
+    birthMs,
+    year,
+    month,
+    day,
+    milestones: await calculateOuterPlanetMilestones(natal),
+    fourthJupiter: await calculateFourthJupiterReturn(natal),
+  }
 }
 
 /** Every zero of wrap180(λ(t) − λ₀ − angle) in [fromMs, toMs] (5-day scan + bisection). */
@@ -216,6 +223,59 @@ describeRealEphemeris('calculateOuterPlanetMilestones — real ephemeris', () =>
       expect(misses).toEqual([])
     })
   }
+
+  // 네 번째 목성 회귀는 상담사의 평생 지도만 쓴다 — 캘린더가 읽는 목록에 들어가면 캘린더 신호·점수가 바뀐다.
+  it('fourth Jupiter return: the first exact pass at 47, and never in the list the calendar reads', async () => {
+    const misses: string[] = []
+    for (const date of BIRTHS) {
+      const { birthMs, milestones, fourthJupiter: m } = await milestonesFor(date)
+      expect(milestones.map((x) => x.kind as string)).not.toContain('jupiter_return_4')
+      const ref = firstExactPass(
+        'Jupiter',
+        lonAt('Jupiter', birthMs),
+        birthMs + 45 * YEAR_MS,
+        birthMs + 52 * YEAR_MS
+      )
+      if (m?.kind !== 'jupiter_return_4' || !m.exactDateISO) {
+        misses.push(`${date}: no milestone`)
+        continue
+      }
+      const errDays = Math.abs(Date.parse(`${m.exactDateISO}T12:00:00+09:00`) - ref) / DAY_MS
+      if (errDays > 2) misses.push(`${date}: ${m.exactDateISO} vs ${new Date(ref).toISOString()}`)
+      if (m.age !== 47) misses.push(`${date}: age ${m.age}`)
+    }
+    expect(misses).toEqual([])
+  })
+
+  it('a short double pass around a station is the first pass, not the one months later', async () => {
+    // Jupiter crosses the degree and turns back within one 5-day step. The old scan skipped both
+    // passes and gave the last one (1987-01-29, 2015-07-06, 2012-03-18, 2016-08-07).
+    const cases = [
+      ['1951-03-22', 'jupiter_return_3', 33],
+      ['1956-05-15', 'jupiter_return_5', 57],
+      ['1976-05-09', 'jupiter_return_3', 33],
+      ['1992-09-09', 'jupiter_return_2', 21],
+    ] as const
+    for (const [date, kind, fromAge] of cases) {
+      const { birthMs, milestones } = await milestonesFor(date)
+      const m = milestones.find((x) => x.kind === kind)!
+      // astronomy-engine, 6-hour samples: every pass from the window start for six years.
+      const natalLon = lonAt('Jupiter', birthMs)
+      const f = (ms: number) => wrap180(lonAt('Jupiter', ms) - natalLon)
+      const ref: number[] = []
+      const from = birthMs + fromAge * YEAR_MS
+      for (let t = from; t < from + 6 * YEAR_MS; t += DAY_MS / 4) {
+        const a = f(t)
+        const b = f(t + DAY_MS / 4)
+        if (Math.sign(a) !== Math.sign(b) && Math.abs(a - b) < 10) ref.push(t)
+      }
+      expect(ref, date).toHaveLength(3)
+      expect(m.passCount, date).toBe(3)
+      // The two passes are hours to days apart and barely cross, so allow a day.
+      expect(Math.abs(Date.parse(m.exactAt!) - ref[0]) / DAY_MS, date).toBeLessThan(1)
+      expect(Math.abs(Date.parse(m.lastExactAt!) - ref[2]) / DAY_MS, date).toBeLessThan(1)
+    }
+  }, 60_000)
 
   it('the audit repro births: 1980-01-25 → 2009-10, age 29; 1957-03-20 → 1986-12, age 29', async () => {
     const a = (await milestonesFor('1980-01-25')).milestones.find(

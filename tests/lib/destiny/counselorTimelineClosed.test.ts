@@ -5,12 +5,12 @@
  * '101~ 庚寅(now …)' 처럼 열려 있어, LLM 이 그 대운이 끝없이 이어진다고 읽을 수 있었다.
  * 100세+ 차트(목록 11칸, 마지막 칸이 지금 대운)와 보통 차트(10칸) 둘 다 ko/en 으로 본다.
  *
- * EN 시스템 프롬프트의 천간 규칙도 같이 고정한다 — 컨텍스트에 없는 로마자 음(Geng 등)을
- * 요구하지 않고, EN 컨텍스트가 실제로 싣는 'day_master: 庚 (yang Metal)' 꼴을 가리킨다.
+ * 일간 줄의 꼴도 같이 고정한다 — EN 은 로마자 음(Geng 등) 없이 'day_master: 庚 (yang Metal)',
+ * KO 는 한글 음을 병기한 '일간: 庚경(…'.
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext, type DestinyBirth } from '@/lib/destiny/counselorContext'
-import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
+import type { DestinyBirth } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 
 const SAJU_ONLY = { saju: true, astro: false }
 
@@ -81,14 +81,8 @@ describe('상담사 대운 타임라인 — 닫힌 칸', () => {
   )
 })
 
-describe('EN 프롬프트 천간 규칙 — 컨텍스트가 싣는 것만 요구', () => {
-  it('EN 규칙은 로마자 음을 요구하지 않고, EN 컨텍스트의 day_master 꼴과 맞다', async () => {
-    const en = buildDestinyCounselorPrompt('en')
-    expect(en).not.toMatch(/\b(Geng|Jia|Bing|Ding|Xin|Ren|Gui)\b/)
-    // 프롬프트는 천간을 음양+오행으로 부르라 한다 — EN 컨텍스트가 싣는 '<한자> (<음양> <오행>)' 꼴 그대로.
-    expect(en).toContain('name a stem by polarity and element ("yin Wood")')
-    expect(en).toContain('keep 庚 (yang Metal) and 辛 (yin Metal) apart')
-
+describe('천간 표기 — 컨텍스트가 싣는 꼴', () => {
+  it('EN 일간 줄은 한자와 음양 · 오행이고 로마자 음이 없다', async () => {
     const ctx = await buildDestinyContext(ORDINARY, ORDINARY_DAY, 'en', undefined, SAJU_ONLY)
     const all = `${ctx.stable}\n${ctx.daily}`
     // EN 컨텍스트의 일간 줄 = '<한자> (<yin|yang> <Element>)' — 로마자 음 없음.
@@ -98,11 +92,7 @@ describe('EN 프롬프트 천간 규칙 — 컨텍스트가 싣는 것만 요구
     expect(all).not.toMatch(/day_master: \S+ = /)
   })
 
-  it('KO 규칙은 KO 컨텍스트가 싣는 한글 음 병기(예: 일간: 庚경)를 그대로 가리킨다', async () => {
-    const ko = buildDestinyCounselorPrompt('ko')
-    // 프롬프트의 간지 음 표가 KO 컨텍스트의 병기(庚경)와 같은 음을 쓴다.
-    expect(ko).toContain('庚경')
-    expect(ko).toContain('辛신')
+  it('KO 일간 줄은 한글 음을 병기한다(예: 일간: 庚경)', async () => {
     const ctx = await buildDestinyContext(ORDINARY, ORDINARY_DAY, 'ko', undefined, SAJU_ONLY)
     expect(`${ctx.stable}\n${ctx.daily}`).toMatch(/일간: [甲乙丙丁戊己庚辛壬癸][가-힣]\(/)
   })

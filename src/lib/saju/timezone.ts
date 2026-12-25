@@ -1,6 +1,7 @@
 // src/lib/Saju/timezone.ts
 
 import { logger } from '@/lib/logger'
+import { pre1970OffsetMs } from '@/lib/datetime/pre1970Offsets'
 import { normalizeTimeZone } from '@/lib/datetime/timezone'
 import { ZONE_REFERENCE_POINTS, ZONE_LINKS } from './zoneReference.generated'
 
@@ -82,6 +83,9 @@ const dtfCache = new Map<string, Intl.DateTimeFormat>()
  * 유효하지 않은 timeZone 등 오류 시 0을 반환(UTC와 구분 필요하면 로직을 number | null로 바꿔도 됨)
  */
 export function getOffsetMinutes(instantUTC: Date, timeZone: string): number {
+  // 1970년 전 역사가 Intl 에 합쳐진 존은 표를 먼저 — resolveBirthInstant 와 같은 offset 이어야 한다.
+  const historic = pre1970OffsetMs(instantUTC.getTime(), timeZone)
+  if (historic !== undefined) return Math.round(historic / 60000)
   // 캐시 먼저 — 포매터를 새로 만들 때만 유효성을 본다(잘못된 timeZone 이면 생성이 던져 0 리턴,
   // 캐시에는 들어가지 않는다). 예전엔 호출마다 검증용 포매터를 새로 만들어 월 빌드 한 번에
   // ~900개를 버렸다(cal3 perf: getOffsetMinutes 가 self time 17%).

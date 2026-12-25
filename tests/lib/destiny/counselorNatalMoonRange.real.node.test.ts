@@ -16,7 +16,7 @@ vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 
 const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
-const { buildDestinyContext } = await import('@/lib/destiny/counselorContext')
+const { buildWholeContext: buildDestinyContext } = await import('../../helpers/wholeContext')
 const { moonRangeOverBirthDay, formatMoonPoint } = await import('@/lib/destiny/natalMoonRange')
 
 type Birth = Parameters<typeof buildDestinyContext>[0]

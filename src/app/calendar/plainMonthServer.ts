@@ -74,8 +74,10 @@ export const PLAIN_MONTH_RANGE = 12
  * p5: 압축 달력 — 하루 줄의 틀 없는 글(PlainDay.lineParts)과 짧은 'Why:'(ev.because.short).
  *     둘 다 선택 필드라 옛 행도 그려지지만(화면이 line · because.text 로 되돌아간다) 새 글을 바로
  *     보이게 올린다. 판정 필드 · line · because.text 는 그대로.
+ * p6: 출생시각을 모르고 그날 태양이 사인을 넘은 차트는 'Your chart in plain words' 의 태양 줄에
+ *     두 사인을 함께 말한다. 시각을 아는 차트의 행은 그대로.
  */
-export const PLAIN_MONTH_ROW_VERSION = 'p5'
+export const PLAIN_MONTH_ROW_VERSION = 'p6'
 
 /**
  * 배포 태그 — 이 배포의 커밋(Vercel 시스템 변수 VERCEL_GIT_COMMIT_SHA, 빌드 · 실행 모두 노출).
@@ -197,6 +199,9 @@ export function plainNatalOf(
       ...(p.time ? { time: gz(p.time) } : {}),
     },
     sun: sun?.sign ?? '',
+    ...(timeUnknown && natal.astro.signChanges?.Sun
+      ? { sunChange: natal.astro.signChanges.Sun }
+      : {}),
     moon: {
       sign: moon?.sign ?? '',
       degree: moon ? Math.round((moon.longitude % 30) * 100) / 100 : 0,

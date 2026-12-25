@@ -10,7 +10,11 @@
  * 모듈 하나로 모으면 호출부가 늘어도 같은 규칙을 공유해 어긋날 수가 없다.
  */
 import type { NextRequest } from 'next/server'
+import { ADULT_AGE } from '@/lib/compatibility/minors'
+import { counselorForm } from '@/lib/config/counselorForm'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
+import { addDaysYmd, dayInWords } from '@/lib/destiny/fullDate'
+import { lunarToSolar } from '@/lib/saju/lunarDate'
 import { enabledLocale } from '@/i18n/localeSwitch'
 
 export type CounselorLang = 'ko' | 'en'
@@ -87,15 +91,15 @@ export function resolveCounselorSources(
 }
 
 /**
- * 현재 턴 맨앞에 박는 "이번 답변 범위" 한 줄. 시스템 프롬프트에도 scope/balance
- * 가드가 있지만, priorTurns 로 *직전 답변이 그대로 재생*되면 모델이 그걸 이어가기
- * 쉽다(도중 토글 전환 시) — 가장 가중치 높은 현재 user 턴에서 재차단/재지시한다.
+ * 현재 턴 맨앞에 박는 "이번 답변 범위" 한 줄 — 범위를 말하는 곳은 여기뿐이다(시스템 프롬프트에는
+ * 없다). priorTurns 로 *직전 답변이 그대로 재생*되면 모델이 그걸 이어가기 쉬워(도중 토글 전환 시),
+ * 가장 가중치 높은 현재 user 턴에서 말한다.
  *
  * ★ 둘 다(both) 도 반드시 한 줄을 박는다. 예전엔 single-source 만 scopeLine 을
  * 가졌고 both 는 빈 값('')이라, "점성만 답한 직후 → 둘 다 전환" 시 현재 턴에 아무
  * 지시가 없어 직전 점성 답변의 recency 로 점성만 이어가는 버그가 있었다(ko/en 공통).
  * 둘 다 줄은 "한 이야기로" 엮으라고만 한다 — 예전의 "각각 최소 하나씩" 할당은 가장 가까운
- * 자리에서 매 턴 되풀이돼 답을 '사주 단락 + 점성 단락'으로 갈랐다(시스템 프롬프트의 F+ 말투와 같은 결).
+ * 자리에서 매 턴 되풀이돼 답을 '사주 단락 + 점성 단락'으로 갈랐다.
  * 한쪽만 줄엔 용어 목록(일간·오행·십성·행성·하우스…)을 싣지 않는다 — 매 턴 가장 가까운 자리에서
  * 용어를 늘어놓으면 답이 그 낱말을 그대로 옮겼다(감사 Phase 0 #5).
  */
@@ -114,6 +118,57 @@ export function buildScopeLine(sources: DestinySources, lang: CounselorLang): st
   return lang === 'en'
     ? `[Scope for THIS answer] Saju only. Even if astrology came up earlier in this chat, don't continue it; answer from the saju data alone.\n\n`
     : `[이번 답변 범위] 사주만 사용. 이전 대화에 점성이 나왔더라도 이어 가지 말고, 사주 자료만으로 답해.\n\n`
+}
+
+/** 명절 이야기를 미리 꺼내는 거리 — 설을 두 달 앞두고 묻는 사람까지. */
+const FEAST_DAYS_AHEAD = 75
+
+/** 다가오는 설날이나 추석 — 답이 "설에는"이라고만 하고 날짜를 못 대서 코드가 적는다. 없으면 ''. */
+function nextFeast(today: string): string {
+  const year = Number(today.slice(0, 4))
+  const last = addDaysYmd(today, FEAST_DAYS_AHEAD)
+  for (const [name, y, month, day] of [
+    ['설날', year, 1, 1],
+    ['추석', year, 8, 15],
+    ['설날', year + 1, 1, 1],
+  ] as const) {
+    const r = lunarToSolar(y, month, day)
+    if (!r.ok) continue
+    const { solar } = r
+    const ymd = `${solar.year}-${String(solar.month).padStart(2, '0')}-${String(solar.day).padStart(2, '0')}`
+    if (ymd >= today && ymd <= last)
+      return `. 다가오는 ${name}은 ${dayInWords(ymd, 'ko', solar.year !== year)}`
+  }
+  return ''
+}
+
+/**
+ * 다가올 7일 — 오늘과 그 뒤 이레를 답에 그대로 옮길 말로('내일 12월 27일 일요일' / 'Tuesday, December 29').
+ * 요일을 모델이 셈하면 토요일에 '이번 주 화요일'이라고 지난 날을 말했다. 그래서 다음 주가 시작되는 날에는 '다음 주'를
+ * 붙인다(한국어는 월요일부터, 영어는 일요일을 지난 월요일부터 — 일요일이 이번 주인지 다음 주인지는 사람마다 다르다).
+ * 해가 바뀌는 이레에는 '내년'이 지금은 몇 년이고 1월부터는 몇 년인지도 적는다 — 1월 2일에 하라고 적어 준 말의 '내년
+ * 안에'가 한 해 뒤를 뜻했다. 한국어로는 가까운 명절도 적는다. today 는 보는 사람의 현지 날짜.
+ */
+export function buildNextDaysLine(today: string, lang: CounselorLang): string {
+  const ko = lang === 'ko'
+  const names = ko ? ['오늘 ', '내일 '] : ['today ', 'tomorrow ']
+  const days = Array.from({ length: 8 }, (_, i) => {
+    const ymd = addDaysYmd(today, i)
+    const monday = i > 0 && new Date(`${ymd}T00:00:00Z`).getUTCDay() === 1
+    // 일요일에 영어로 '다음 주'는 내일이기도 하고 여드레 뒤이기도 하다.
+    const week = !monday || (!ko && i === 1) ? '' : ko ? '다음 주: ' : 'next week: '
+    return `${week}${names[i] ?? ''}${dayInWords(ymd, lang, ymd.slice(0, 4) !== today.slice(0, 4))}`
+  })
+  const year = Number(addDaysYmd(today, 7).slice(0, 4))
+  const turn =
+    year === Number(today.slice(0, 4))
+      ? ''
+      : ko
+        ? `. '내년'은 올해 안에 말하면 ${year}년, 1월 1일부터 말하면 ${year + 1}년`
+        : `. "Next year" is ${year} if they say it before January 1, and ${year + 1} from then on`
+  // 사실지에는 쉬는 날의 줄이 있다.
+  const feast = ko && counselorForm() === 'rules' ? nextFeast(today) : ''
+  return `[${ko ? '다가올 7일' : 'The next seven days'}] ${days.join(' · ')}${turn}${feast}\n\n`
 }
 
 /**
@@ -150,11 +205,20 @@ export function buildDataNote(
  * 만나이 앵커 줄(ko/en 짝) — 매 턴 userPrompt 앞에 붙는다. 대운 단서("대운 시작 나이와 혼동 금지")는
  * 사주가 켜져 있을 때만 — 점성만 답변에 사주 낱말(대운)을 싣지 않는다. 라우트와 정확도 하네스가
  * 같은 문구를 쓰도록 여기 한 곳에 둔다.
+ * 만 18세 미만이면 그 사실을 한 마디 덧붙인다 — 시스템 프롬프트의 '만 18세 미만' 줄이 읽는 말이다.
+ * 세는나이는 적지 않는다: 생일 전과 후에 셈이 다르고, 답은 만 나이로 말한다.
  */
-export function buildAgeLine(age: number, sources: DestinySources, lang: CounselorLang): string {
+export function buildAgeLine(
+  age: number,
+  sources: DestinySources,
+  lang: CounselorLang,
+  under18 = age < ADULT_AGE
+): string {
+  // 사실지는 대운이라는 낱말을 쓰지 않는다.
+  const daeun = sources.saju && counselorForm() === 'rules'
   return lang === 'en'
-    ? `[Age today] ${age} (use as the 'current age' anchor${sources.saju ? '; do not confuse with daeun start ages' : ''}).`
-    : `[오늘 기준 만나이] ${age}세 (한국 ${age + 1}세) — 현재 나이 앵커로 사용${sources.saju ? ', 대운 시작 나이와 혼동 금지' : ''}.`
+    ? `[Age today] ${age} (use as the 'current age' anchor${daeun ? '; do not confuse with daeun start ages' : ''}).${under18 ? ' They are under 18 today.' : ''}`
+    : `[오늘 기준 만나이] ${age}세 — 현재 나이 앵커로 사용${daeun ? ', 대운 시작 나이와 혼동 금지' : ''}.${under18 ? ' 오늘 만 18세 미만이다.' : ''}`
 }
 
 /**
@@ -171,6 +235,18 @@ export function turnUsedOffSource(turn: TurnSources, sources: DestinySources): b
   return (usedSaju && !sources.saju) || (usedAstro && !sources.astro)
 }
 
+/** 앞의 답 가운데 지금과 다른 쪽을 보고 쓴 것이 있는가 — 사실지에서는 이때만 범위 줄을 싣는다. */
+export const switchedSources = (
+  prior: ReadonlyArray<{ role: string; content: unknown; sources?: TurnSources }>,
+  sources: DestinySources
+): boolean =>
+  prior.some((m) => {
+    if (m.role !== 'assistant' || typeof m.content !== 'string' || !m.content.trim()) return false
+    const [saju, astro] = [m.sources?.saju !== false, m.sources?.astro !== false]
+    // 차트를 보지 않은 답(타로 결과 요약)은 세지 않는다.
+    return (saju || astro) && (saju !== sources.saju || astro !== sources.astro)
+  })
+
 /**
  * 꺼진 소스를 썼을 수 있는 과거 *답변* 자리에 넣는 한 줄(ko/en 짝). 그 답변 본문엔 지금 꺼진 시스템의
  * 말이 섞여 있어, 그대로 재생하면 모델이 이어 간다(프롬프트로 "무시해"는 새어 나왔다). 예전엔 전환
@@ -184,7 +260,7 @@ export function offScopeReplyStub(lang: CounselorLang): string {
   if (lang === 'en') {
     return `[Earlier answer not shown: it may draw on data that is switched off for this answer. The user's questions above still show what we talked about.]`
   }
-  return `[이전 답변 생략: 이번 답변에선 꺼 둔 자료를 썼을 수 있어 여기엔 싣지 않는다. 위의 사용자 질문으로 대화 흐름은 이어 간다.]`
+  return `[이전 답변 생략: 이번 답변에선 꺼 둔 자료를 썼을 수 있어 여기엔 싣지 않는다. 위의 사용자 질문으로 대화는 이어 간다.]`
 }
 
 /**

@@ -30,36 +30,22 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
     read('app/api/counselor/realtime/route.ts') +
     read('lib/prompts/destinyCounselorPrompt.ts') +
     read('lib/destiny/counselorContextCache.ts')
+  const rules = read('lib/prompts/counselorRules.ts')
 
-  it('system prompt 에 다정한 말투 한 줄 (#293 → F+)', () => {
-    // #293 의 "다정한 멘토" 한 줄은 F+ 에서 "다정하고 솔직한 친구"로, V2 에서 "차트를 잘 읽는 따뜻하고
-    // 솔직한 친구"로 바뀌었다.
-    expect(route).toMatch(/차트를 잘 읽는 따뜻하고 솔직한 친구/)
-    expect(route).toMatch(/warm, honest friend who happens to read charts well/i)
+  it('system prompt 의 말투 · 시간 미상 · ||FOLLOWUP|| 줄 (#293, B4, #306)', () => {
+    // 규칙 글은 counselorRules 한 곳에 있다 — 모드 × 언어마다의 검사는 tests/lib/prompts/counselorRules.test.ts.
+    expect(rules).toMatch(/친한 친구와 마주 앉아 이야기하듯 해요체로 답해요/)
+    expect(rules).toMatch(/Talk as to a good friend across a cafe table/)
+    expect(rules).toMatch(/태어난 시간을 모르면/)
+    expect(rules).toMatch(/Birth time unknown/)
+    expect(rules).toMatch(/\|\|FOLLOWUP\|\|\["질문1", "질문2"\]/)
+    expect(rules).toMatch(/\|\|FOLLOWUP\|\|\["q1", "q2"\]/)
   })
 
-  it('system prompt 에 두 시스템 통합 디테일 (#293 → F+)', () => {
-    // 같은 쪽을 가리키면 한 이야기로 한 번에 — F+ 의 '두 체계, 한 이야기'. 4차(r5): 같은 삶의 영역에서만.
-    expect(route).toMatch(
-      /둘이 만나는 곳에서 한 이야기로 엮어요\. 같은 영역에서 같은 쪽을 가리키면 한 번에 말하고/
-    )
-    expect(route).toMatch(
-      /tell one story where they meet.*when they agree on a part of life, say it once/i
-    )
-  })
-
-  it('system prompt 에 출생시간 모름 룰 (#293, B4)', () => {
-    // [Meta] 줄의 birthTimeUnknown 플래그를 읽는 규칙 — 시주·관계(·앵글·하우스)만 빼고 일진은 유효.
-    expect(route).toMatch(/birthTimeUnknown=true이면 시주와 시주 관계.*\(일진은 유효\)/)
-    expect(route).toMatch(
-      /birthTimeUnknown=true: no hour pillar or its relations.*\(daily rows still hold\)/
-    )
-  })
-
-  it('system prompt 에 ||FOLLOWUP|| 마커 룰 (#306)', () => {
-    expect(route).toContain('||FOLLOWUP||')
-    expect(route).toMatch(/정확히 2개/)
-    expect(route).toMatch(/Exactly 2\b/)
+  it('두 시스템 통합 — 턴마다 붙는 범위 줄 (#293 → F+)', () => {
+    const request = read('lib/destiny/counselorRequest.ts')
+    expect(request).toMatch(/사주·점성 둘 다, 한 이야기로/)
+    expect(request).toMatch(/Use both saju and astrology, told as one story/)
   })
 
   it('[Meta] 라인에 raw birthDate / birthTime / location / timezone (#306)', () => {
@@ -73,11 +59,9 @@ describe('운명상담사 (route.ts) — system prompt + cachedUserContext', () 
     expect(route).toMatch(/const tz = body\.timezone \?\?/)
   })
 
-  it('birthCityUnknown 시 위치 의존 결론 금지 — prompt rule (#298)', () => {
-    // formatAstroSelf/skipAngles 체인은 slim 리팩터(#426)로 제거됨. 이제
-    // birthCityUnknown 가드는 시스템 프롬프트 룰로 enforce.
-    expect(route).toMatch(/birthCityUnknown=true이면 장소에 따른 말은 빼요/)
-    expect(route).toMatch(/birthCityUnknown=true: skip place-dependent claims/i)
+  it('birthCityUnknown 시 위치 의존 결론 금지 — 자료의 머리 줄 (#298)', () => {
+    // 도시를 모르면 계산이 상승점과 하우스를 빼고, 자료의 머리 줄이 그렇게 말한다(프롬프트 규칙은 없다).
+    expect(route).toMatch(/Birth city unknown — avoid location-dependent conclusions/)
   })
 
   it('priorTurns 가 frontend 메시지 그대로 (clamp 없음)', () => {
@@ -112,26 +96,11 @@ describe('궁합상담사 (route.ts) — system prompt + cachedUserContext', () 
     read('lib/prompts/compatibilityCounselorPrompt.ts') +
     read('lib/compatibility/compatCounselorContext.ts')
 
-  it('system prompt 에 "다정한 멘토" 톤 한 줄 (#306)', () => {
-    expect(route).toMatch(/다정.*공감.*따뜻한 멘토/)
-    expect(route).toMatch(/warm.*empathetic mentor/i)
-  })
-
-  it('system prompt 에 두 시스템 통합 디테일 (#306)', () => {
-    expect(route).toMatch(/같은 방향을 가리킬 때.*하나의 비유\/스토리/)
-    expect(route).toMatch(/same way for one side.*one metaphor\/story/i)
-  })
-
-  it('system prompt 에 [Meta] 룰 (운명과 동일 패턴) (#306)', () => {
-    // 필드명이 timeUnknown / cityUnknown 으로 단순화됨 (KO/EN 동일).
-    expect(route).toMatch(/\[Meta\] timeUnknown=true →.*시주/)
-    expect(route).toMatch(/\[Meta\] timeUnknown=true →.*hour pillar/i)
-  })
-
-  it('system prompt 에 ||FOLLOWUP|| 마커 룰 (#306)', () => {
-    expect(route).toContain('||FOLLOWUP||')
-    expect(route).toMatch(/정확히 2개/)
-    expect(route).toMatch(/Exactly 2\b/)
+  it('system prompt 는 운명 상담사와 같은 규칙 글을 쓴다 (#306)', () => {
+    expect(route).toMatch(/buildCounselorRules\(COUPLE,/)
+    // 두 사람의 문장(누구로서 말하나)만 이 파일에 있고, 말하는 법은 규칙 글 한 곳에 있다.
+    expect(route).toMatch(/manner: twoPeople/)
+    expect(route).not.toMatch(/사주와 점성술을 번갈아|Don't take saju and astrology in turns/)
   })
 
   it('[Meta] cachedUserContext 안에 A/B 각자 emit (#306)', () => {

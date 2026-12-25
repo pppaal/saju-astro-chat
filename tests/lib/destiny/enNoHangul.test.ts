@@ -6,7 +6,7 @@
  * 실제 출력으로 잠근다.
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext } from '@/lib/destiny/counselorContext'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
 import { slimAstroSelf } from '@/lib/destiny/astroSlim'
 
@@ -76,6 +76,8 @@ describe('EN locale — no Hangul leaks', () => {
     })
     const blob = JSON.stringify(ctx)
     expect(hangulHits(blob), blob).toEqual([])
+    // 코드가 고른 때도 이 글에 들어 있다.
+    expect(ctx.daily).toContain('## PICKED BY THE CALCULATION (')
   })
 
   it('EN saju+astro context is Hangul-free (skips if ephemeris unavailable)', async () => {

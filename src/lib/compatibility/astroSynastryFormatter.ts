@@ -144,6 +144,31 @@ const CRITICAL_POINTS = new Set(['Sun', 'Moon', 'Venus', 'Mars', 'Ascendant'])
 // 근대 추가점 — 고전 행성/앵글/교점보다 관계 해석 비중이 낮다. 상한 있는 목록에서
 // 자리 경쟁 시 한 단계 뒤로 민다(카이런-수성 0.0° 가 달-토성 4.8° 를 밀어내던 문제).
 const EXTRA_POINTS = new Set(['Chiron', 'Lilith', 'PartOfFortune', 'Vertex'])
+// 한 티어 내리는 점 — 교점·근대 추가점. 이런 점이 낀 각은 CRITICAL 이 될 수 없고(→ IMPORTANT),
+// IMPORTANT 감이면 [MINOR] 로 내려간다. 예전엔 '노드 □ 태양 0.1°' · '남교점 □ 태양 0.1°' ·
+// '상승점 ☌ 릴리스 0.3°' 가 CRITICAL 맨 위를 차지해, 달-화성 0.5° 같은 관계 핵심 접촉이 뒤로 밀렸다.
+const MINOR_POINTS = new Set([...EXTRA_POINTS, 'True Node', 'South Node'])
+// MINOR 티어 표시 상한 — 나머지는 수만 알린다.
+const MINOR_TOP = 6
+
+/**
+ * 관계 해석 무게 순위(작을수록 무겁다) — CRITICAL·IMPORTANT·MINOR 정렬의 1순위(그다음 orb).
+ *   0 = 양쪽 다 개인행성·앵글(태양·달·수성·금성·화성·ASC·MC)
+ *   1 = 한쪽만 개인행성, 상대는 고전·외행성(목성~명왕성)
+ *   2 = 개인행성 + 교점·근대 추가점
+ *   3 = 개인행성 없음(외행성끼리·특수점끼리)
+ */
+function contactRank(a: string, b: string): number {
+  const pa = PERSONAL_POINTS.has(a)
+  const pb = PERSONAL_POINTS.has(b)
+  if (!pa && !pb) return 3
+  if (MINOR_POINTS.has(a) || MINOR_POINTS.has(b)) return 2
+  return pa && pb ? 0 : 1
+}
+
+/** 한 티어 내리는 각 — 교점·근대 추가점이 끼었거나, 양쪽 다 개인행성이 아닌(외행성끼리) 각. */
+const isDemoted = (a: string, b: string) =>
+  MINOR_POINTS.has(a) || MINOR_POINTS.has(b) || (!PERSONAL_POINTS.has(a) && !PERSONAL_POINTS.has(b))
 
 function extraToPlanet(name: string, ep: ExtraPoint | undefined): PlanetBase | null {
   if (!ep) return null
@@ -351,9 +376,24 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
   type AspCand = { line: string; orb: number; personal: boolean; rank: number }
   const critical: AspCand[] = []
   const important: AspCand[] = []
+  const minor: AspCand[] = []
+  /** 본래 티어(CRITICAL/IMPORTANT)에 넣되, 교점·추가점·외행성끼리면 한 티어 아래로. */
+  const place = (c: AspCand, isCritical: boolean, demoted: boolean) =>
+    (isCritical ? (demoted ? important : critical) : demoted ? minor : important).push(c)
+  // 남교점은 늘 북교점의 정반대 — 북교점 각이 있으면 같은 상대 점·같은 orb 의 남교점 각은 같은
+  // 사실의 거울이라 싣지 않는다('노드 □ 태양 0.1°' 와 '남교점 □ 태양 0.1°' 가 둘 다 실리던 중복).
+  const nodeKeys = new Set<string>()
+  for (const asp of synastry.aspects) {
+    if (asp.from.name === 'True Node') nodeKeys.add(`A>${asp.to.name}>${asp.orb.toFixed(1)}`)
+    if (asp.to.name === 'True Node') nodeKeys.add(`B>${asp.from.name}>${asp.orb.toFixed(1)}`)
+  }
+  const mirrorsNode = (asp: (typeof synastry.aspects)[number]) =>
+    (asp.from.name === 'South Node' && nodeKeys.has(`A>${asp.to.name}>${asp.orb.toFixed(1)}`)) ||
+    (asp.to.name === 'South Node' && nodeKeys.has(`B>${asp.from.name}>${asp.orb.toFixed(1)}`))
   const generationalNames = new Set<string>()
   let generationalCount = 0
   for (const asp of synastry.aspects) {
+    if (mirrorsNode(asp)) continue
     // 미상인 쪽의 앵글·앵글 파생점(ASC/MC/행운점/버텍스)이 낀 aspect 는 날조라 제외
     // (from=A, to=B). 상대(앎) 쪽 앵글에 닿는 미상 쪽 행성 각은 유효하다.
     if (maskA && isPlaceDependentPoint(asp.from.name)) continue
@@ -375,18 +415,12 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
     const isCritical =
       (CRITICAL_POINTS.has(asp.from.name) || CRITICAL_POINTS.has(asp.to.name)) && asp.orb <= 3
     // personal = 관계 해석의 무게가 실리는 점(개인행성·앵글)이 한쪽이라도 걸린 각.
-    // IMPORTANT 정렬 우선순위로 쓴다 — 아래 sort 주석 참고.
     const personal = PERSONAL_POINTS.has(asp.from.name) || PERSONAL_POINTS.has(asp.to.name)
-    const hasExtra = EXTRA_POINTS.has(asp.from.name) || EXTRA_POINTS.has(asp.to.name)
-    // 표시 우선순위: 0 = 개인행성·고전점만 / 1 = 개인행성이지만 근대 특수점 낀 것 /
-    // 2 = 개인행성 없음. 같은 rank 안에서는 orb 오름차순.
-    const rank = personal ? (hasExtra ? 1 : 0) : 2
-    ;(isCritical ? critical : important).push({
-      line: aspLine(asp),
-      orb: asp.orb,
-      personal,
-      rank,
-    })
+    place(
+      { line: aspLine(asp), orb: asp.orb, personal, rank: contactRank(asp.from.name, asp.to.name) },
+      isCritical,
+      isDemoted(asp.from.name, asp.to.name)
+    )
   }
   // 시간 미상 쪽 달의 범위 줄 — 'A ~Moon [opposition] B Ascendant 0.3–9.8°'. 하루 중 최소 orb 가
   // 표시 상한 안이면 싣고, 티어·정렬도 최소 orb 로 정한다. 양쪽 다 미상이면 달-달은 한 번(A 쪽).
@@ -414,13 +448,11 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
           side === 'A'
             ? `${labelA} ${mo} ${aspD(type)} ${labelB} ${oName} ${orbTxt}`
             : `${labelA} ${oName} ${aspD(type)} ${labelB} ${mo} ${orbTxt}`
-        const hasExtra = EXTRA_POINTS.has(o.name)
-        ;(min <= 3 ? critical : important).push({
-          line,
-          orb: min,
-          personal: true,
-          rank: hasExtra ? 1 : 0,
-        })
+        place(
+          { line, orb: min, personal: true, rank: contactRank('Moon', o.name) },
+          min <= 3,
+          MINOR_POINTS.has(o.name)
+        )
       }
     }
   }
@@ -449,20 +481,23 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
       maskA
     )
 
-  critical.sort((a, b) => a.orb - b.orb)
+  // 상한이 있는 목록이므로 *정렬이 곧 취사선택*이다. 예전엔 orb 만으로 정렬해
+  // "1.5° 외행성↔외행성"이 "2.7° 상승점-토성 합"을 밀어냈다 — 오차는 작아도 관계
+  // 해석에는 후자가 훨씬 무겁다. 세 티어 모두 무게 순위(contactRank)를 먼저, 그 안에서
+  // orb 오름차순으로 둔다(같은 줄 수로 개인행성 포착이 늘어난다).
+  const byWeight = (a: AspCand, b: AspCand) => a.rank - b.rank || a.orb - b.orb
+  critical.sort(byWeight)
   // CRITICAL이 14줄까지 늘어 "반드시 해석" 무게가 흐려짐 → 타이트 상위 10만
   // CRITICAL로 두고, 넘치는 건(여전히 orb≤3) 버리지 않고 IMPORTANT로 강등.
   const criticalShown = critical.slice(0, CRITICAL_TOP)
   important.push(...critical.slice(CRITICAL_TOP))
-  // 상한이 있는 목록이므로 *정렬이 곧 취사선택*이다. 예전엔 orb 만으로 정렬해
-  // "1.5° 외행성↔외행성"이 "2.7° 상승점-토성 합"을 밀어냈다 — 오차는 작아도 관계
-  // 해석에는 후자가 훨씬 무겁다. 개인행성·앵글이 걸린 각을 먼저 채우고 그 안에서
-  // orb 오름차순으로 둔다(같은 줄 수로 개인행성 포착이 늘어난다).
-  important.sort((a, b) => a.rank - b.rank || a.orb - b.orb)
+  important.sort(byWeight)
   const importantShown = important.slice(0, IMPORTANT_TOP)
+  minor.sort(byWeight)
+  const minorShown = minor.slice(0, MINOR_TOP)
   // 상한으로 잘린 나머지 — *조용히 버리지 않는다*. 안내가 없으면 모델이 목록을
   // 전부로 믿고 "그런 접촉은 없다"고 단정한다(하우스 오버레이에서 실제로 났던 사고).
-  const omitted = important.slice(IMPORTANT_TOP)
+  const omitted = [...important.slice(IMPORTANT_TOP), ...minor.slice(MINOR_TOP)]
 
   // House overlay — 정통 점성 궁합의 핵심. "A 의 금성이 B 의 7번 하우스
   // (배우자궁) 에 떨어짐 = 결혼 매력" 식 절대적 신호. 이전 구현은 "양쪽
@@ -474,6 +509,10 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
   // 상대의 출생 시각이 정하므로 동세대 공통이 아니다 — 자세한 근거는 상수 주석.
   const overlayLinesAtoB: string[] = []
   const overlayLinesBtoA: string[] = []
+  // 교점·카이런 오버레이 — 각처럼 한 티어 내려 IMPORTANT 로 따로 싣는다.
+  const overlayMinor: string[] = []
+  const pushOverlay = (into: string[], planet: string, line: string) =>
+    (MINOR_POINTS.has(planet) ? overlayMinor : into).push(line)
   // overlay A→B 는 B 의 하우스 경계가 필요 → B 시간·도시 미상이면 통째 제외.
   // 시간 미상 쪽 행성은 출생일 하루 범위의 양 끝 하우스 — 커스프를 넘으면 '6H..7H'(critic gap 4).
   const overlayHouses = (
@@ -506,7 +545,7 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
     for (const o of synastry.houseOverlaysAtoB) {
       if (!OVERLAY_POINTS.has(o.planet)) continue
       const oh = overlayHouses(o.planet, o.inHouse, chartA, unknownA, input.moonRangeA, chartB)
-      overlayLinesAtoB.push(overlayLine(labelA, o.planet, labelB, oh))
+      pushOverlay(overlayLinesAtoB, o.planet, overlayLine(labelA, o.planet, labelB, oh))
     }
   }
   // overlay B→A 는 A 의 하우스가 필요 → A 시간·도시 미상이면 제외.
@@ -514,7 +553,7 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
     for (const o of synastry.houseOverlaysBtoA) {
       if (!OVERLAY_POINTS.has(o.planet)) continue
       const oh = overlayHouses(o.planet, o.inHouse, chartB, unknownB, input.moonRangeB, chartA)
-      overlayLinesBtoA.push(overlayLine(labelB, o.planet, labelA, oh))
+      pushOverlay(overlayLinesBtoA, o.planet, overlayLine(labelB, o.planet, labelA, oh))
     }
   }
   // ASC 는 시각·장소 의존 → 미상인 쪽은 '미상'으로 표기(날조 별자리 노출 금지).
@@ -536,6 +575,15 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
   if (importantShown.length) {
     out.push(`[IMPORTANT · orb≤5°]`)
     out.push(importantShown.map((c) => c.line).join('\n'))
+  }
+  if (minorShown.length) {
+    out.push(
+      L(
+        '[비중 낮음 · 교점·특수점·외행성끼리, orb≤5°]',
+        '[MINOR · nodes, special points, outer pairs, orb≤5° — low weight]'
+      )
+    )
+    out.push(minorShown.map((c) => c.line).join('\n'))
   }
   // 상한 초과분 고지 — 조용히 버리면 모델이 "그런 접촉은 없다"고 단정한다.
   // 정렬이 개인행성 우선이므로 생략분은 대부분 특수점·외행성 조합(비중 낮음)이다.
@@ -569,6 +617,12 @@ export function formatAstroSynastry(input: AstroSynastryInput): string {
     out.push(`[CRITICAL · House overlay] ${ascLine}`)
     out.push(...overlayLinesAtoB)
     out.push(...overlayLinesBtoA)
+  }
+  if (overlayMinor.length) {
+    out.push(
+      L('[IMPORTANT · House overlay: 교점·카이런]', '[IMPORTANT · House overlay: Node, Chiron]')
+    )
+    out.push(...overlayMinor)
   }
 
   return out.join('\n')

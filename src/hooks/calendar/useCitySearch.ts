@@ -1,7 +1,7 @@
 // src/hooks/calendar/useCitySearch.ts
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { searchCities } from '@/lib/cities'
-import tzLookup from 'tz-lookup'
+import { timezoneFromCoordinates } from '@/lib/datetime/resolveTimezone'
 import { logger } from '@/lib/logger'
 
 interface CityHit {
@@ -124,7 +124,8 @@ export function useCitySearch(locale = 'ko'): UseCitySearchReturn {
   const handleCitySelect = useCallback(
     (city: CityHit): CityHit => {
       try {
-        const tz = city.timezone || tzLookup(city.lat, city.lon)
+        const tz = city.timezone || timezoneFromCoordinates(city.lat, city.lon)
+        if (!tz) throw new Error('no time zone for the coordinates')
         const enrichedCity = { ...city, timezone: tz }
 
         setSelectedCity(enrichedCity)

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { signOut } from 'next-auth/react'
 import { Trash2 } from 'lucide-react'
 import { clearClientCache } from '@/lib/auth/clearClientCache'
+import { AI_PROVIDER_COPY } from '@/lib/legal/aiProviderCopy'
 import { logger } from '@/lib/logger'
 import { type Locale, ghostBtnCls, sectionLabelCls, serifStyle } from './profileShared'
 
@@ -74,7 +75,8 @@ export function AccountDangerZone({ locale, email }: Props) {
         <p className="mt-3 text-[13px] leading-relaxed text-[#78716c]">
           {locale === 'ko'
             ? '계정을 삭제하면 프로필·지인·기록·크레딧 등 모든 데이터가 영구 삭제되며 되돌릴 수 없습니다.'
-            : 'Deleting your account permanently removes all your data (profile, circle, history, credits) and cannot be undone.'}
+            : 'Deleting your account permanently removes all your data (profile, circle, history, credits) and cannot be undone.'}{' '}
+          {AI_PROVIDER_COPY[locale]}
         </p>
         <button
           type="button"
@@ -110,7 +112,8 @@ export function AccountDangerZone({ locale, email }: Props) {
             <p className="mt-2 text-[13px] leading-relaxed text-[#57534e]">
               {locale === 'ko'
                 ? '이 작업은 되돌릴 수 없어요. 모든 데이터가 영구적으로 삭제됩니다.'
-                : 'This cannot be undone. All your data will be permanently deleted.'}
+                : 'This cannot be undone. All your data will be permanently deleted.'}{' '}
+              {AI_PROVIDER_COPY[locale]}
             </p>
             <p className="mt-3 text-[12px] text-[#78716c]">
               {locale === 'ko' ? (

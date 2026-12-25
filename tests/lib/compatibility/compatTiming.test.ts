@@ -5,8 +5,8 @@
  *    반합, 같은 천간/지지/기둥). 판정어 없이 관계 이름만 싣는다.
  *  - formatSlowExactsByBody: 느린 행성 12개월 정확각을 천체마다 한 줄로(역행 통과 R, 첫 날짜 순,
  *    같은 각·같은 날짜의 대상은 'Sun/Uranus' 로 묶음, 시간 미상 쪽 빠른 점은 '~').
- *  - compatTimingCacheKey / cachedCompatTiming: v1 키 grammar, 하루 TTL, 실패 섹션은 60 s, 캐시
- *    계층이 던져도 빌드 결과를 돌려준다.
+ *  - compatTimingCacheKey · compatYearsCacheKey / cachedCompatBlock: 키 grammar, 하루 TTL, 실패 섹션은
+ *    60 s, 캐시 계층이 던져도 빌드 결과를 돌려준다.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
@@ -20,8 +20,10 @@ vi.mock('@/lib/cache/redis-cache', () => ({
 import { luckPairTokens, formatSlowExactsByBody } from '@/lib/compatibility/compatTiming'
 import {
   COMPAT_TIMING_FORMAT_VERSION,
-  cachedCompatTiming,
+  COMPAT_YEARS_FORMAT_VERSION,
+  cachedCompatBlock,
   compatTimingCacheKey,
+  compatYearsCacheKey,
 } from '@/lib/compatibility/compatTimingCache'
 import type { ExactHit } from '@/lib/destiny/skyScan'
 
@@ -114,7 +116,7 @@ describe('formatSlowExactsByBody — one line per slow body, all exact dates', (
   })
 })
 
-describe('compatTimingCache — v1 key and TTL', () => {
+describe('compatTimingCache — keys and TTL', () => {
   const person = {
     date: '1995-03-10',
     time: '12:00',
@@ -142,25 +144,27 @@ describe('compatTimingCache — v1 key and TTL', () => {
     mockSet.mockReset()
   })
 
-  it('key = compat:timing:v2:<engine>:<lang>:<src>:<fpA>|<fpB>:<viewerTz>:<localDate>', () => {
+  it('key = compat:<block>:<vN>:<engine>:<lang>:<src + love>:<fpA>|<fpB>:<viewerTz>:<localDate>', () => {
     const k = compatTimingCacheKey({
       lang: 'en',
       saju: true,
       astro: true,
+      love: true,
       a: person,
       b: other,
       viewerTz: 'America/Los_Angeles',
       localDate: '2026-12-06',
     })
-    expect(COMPAT_TIMING_FORMAT_VERSION).toBe('v2')
+    expect(COMPAT_TIMING_FORMAT_VERSION).toBe('v9')
     expect(k).toMatch(
-      /^compat:timing:v2:[^:]+:en:s11:1995-03-10\|12:00\|female\|America\/Los_Angeles\|34\.05\|-118\.24\|tU\|cU\|1992-07-21\|19:45\|male\|Europe\/London\|51\.5\|-0\.13\|tK\|cK:America\/Los_Angeles:2026-12-06$/
+      /^compat:timing:v9:[^:]+:en:s11l1:1995-03-10\|12:00\|female\|America\/Los_Angeles\|34\.05\|-118\.24\|tU\|cU\|1992-07-21\|19:45\|male\|Europe\/London\|51\.5\|-0\.13\|tK\|cK:America\/Los_Angeles:2026-12-06$/
     )
-    // 다음 날·다른 시계·소스·언어는 다른 키.
+    // 다음 날·다른 시계·소스·언어·연애 신호를 싣는지는 다른 키.
     const base = {
       lang: 'en' as const,
       saju: true,
       astro: true,
+      love: true,
       a: person,
       b: other,
       viewerTz: 'America/Los_Angeles',
@@ -170,21 +174,29 @@ describe('compatTimingCache — v1 key and TTL', () => {
     expect(compatTimingCacheKey({ ...base, viewerTz: 'Asia/Seoul' })).not.toBe(k)
     expect(compatTimingCacheKey({ ...base, astro: false })).not.toBe(k)
     expect(compatTimingCacheKey({ ...base, lang: 'ko' })).not.toBe(k)
+    expect(compatTimingCacheKey({ ...base, love: false })).not.toBe(k)
+    // 커플 해마다 블록은 같은 규칙의 다른 키(제 포맷 버전을 가진다).
+    expect(COMPAT_YEARS_FORMAT_VERSION).toBe('v8')
+    // 성별을 받지 못한 사람은 기본값과 계산이 같아도 다른 글을 받는다.
+    const unsexed = { ...base, b: { ...other, sexUnknown: true } }
+    expect(compatYearsCacheKey(unsexed)).not.toBe(compatYearsCacheKey(base))
+    expect(compatYearsCacheKey({ ...base, married: true })).not.toBe(compatYearsCacheKey(base))
+    expect(compatYearsCacheKey(base)).toBe(k.replace('compat:timing:v9:', 'compat:years:v8:'))
   })
 
   it('hit returns the cached text without building', async () => {
     mockGet.mockResolvedValue('== Timing (cached) ==')
     const build = vi.fn()
-    expect(await cachedCompatTiming('k1', build)).toBe('== Timing (cached) ==')
+    expect(await cachedCompatBlock('k1', build)).toBe('== Timing (cached) ==')
     expect(build).not.toHaveBeenCalled()
   })
 
   it('miss builds once, stores for a day; a degraded build is stored for 60 s', async () => {
     mockGet.mockResolvedValue(null)
     mockSet.mockResolvedValue(true)
-    expect(await cachedCompatTiming('k2', async () => ({ text: 'T', degraded: false }))).toBe('T')
+    expect(await cachedCompatBlock('k2', async () => ({ text: 'T', degraded: false }))).toBe('T')
     expect(mockSet).toHaveBeenCalledWith('k2', 'T', 86_400)
-    expect(await cachedCompatTiming('k3', async () => ({ text: 'D', degraded: true }))).toBe('D')
+    expect(await cachedCompatBlock('k3', async () => ({ text: 'D', degraded: true }))).toBe('D')
     expect(mockSet).toHaveBeenCalledWith('k3', 'D', 60)
   })
 
@@ -193,8 +205,8 @@ describe('compatTimingCache — v1 key and TTL', () => {
     mockSet.mockRejectedValue(new Error('redis down'))
     const build = vi.fn(async () => ({ text: 'T', degraded: false }))
     const [a, b] = await Promise.all([
-      cachedCompatTiming('k4', build),
-      cachedCompatTiming('k4', build),
+      cachedCompatBlock('k4', build),
+      cachedCompatBlock('k4', build),
     ])
     expect([a, b]).toEqual(['T', 'T'])
     expect(build).toHaveBeenCalledTimes(1)

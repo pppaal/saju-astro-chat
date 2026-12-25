@@ -331,12 +331,66 @@ describe('formatAstroSynastry — South Node 분기 (True Node + 180)', () => {
     // South Node 분기는 expandChart 가 jdUT!=null 일 때만 돈다. jdUT 주입 시
     // extendChartWithExtraPoints 는 Sun/Moon 없어 throw→catch 되지만, 그와
     // 무관하게 South Node(= True Node + 180°)는 추가된다.
-    // A True Node 0° → South Node 180°. B Sun 180° → South Node 와 conjunction.
+    // A True Node 0° → South Node 180°. B Sun 330° → South Node 와 quincunx(150°) — 북교점과는
+    // 30°라 각이 없어 거울 줄이 아니다.
+    const A = chartA([planet('True Node', 0)])
+    ;(A as unknown as { meta: { jdUT: number } }).meta = { jdUT: 2451545 }
+    const B = chartB([planet('Sun', 330)])
+    const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, lang: 'ko' })
+    expect(out).toMatch(/A 남교점 \[미세조정\] B 태양 0\.0°/)
+  })
+
+  it('북교점 각의 거울인 남교점 각은 싣지 않는다', () => {
+    // B Sun 180°: 북교점 [대립] 0.0° 와 남교점 [결합] 0.0° 는 같은 사실 — 북교점 줄만.
     const A = chartA([planet('True Node', 0)])
     ;(A as unknown as { meta: { jdUT: number } }).meta = { jdUT: 2451545 }
     const B = chartB([planet('Sun', 180)])
     const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, lang: 'ko' })
-    expect(out).toContain('남교점')
+    expect(out).toMatch(/A 북교점 \[대립\] B 태양 0\.0°/)
+    expect(out).not.toMatch(/남교점 \[결합\] B 태양/)
+  })
+})
+
+describe('formatAstroSynastry — 티어 무게 순위·강등', () => {
+  it('CRITICAL 은 개인행성 무게 순위 먼저, 그다음 orb', () => {
+    // A Moon 100 – B Mars 101.5 (둘 다 개인행성, 1.5°) 가 A Venus 160 – B Pluto 160.3
+    // (한쪽만 개인행성, 0.3°) 보다 앞선다 — 예전 orb 만의 정렬에선 뒤였다.
+    const A = chartA([planet('Moon', 100), planet('Venus', 160)])
+    const B = chartB([planet('Mars', 101.5), planet('Pluto', 160.3)])
+    const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, lang: 'en' })
+    const crit = out.split('[CRITICAL · personal-planet cross orb≤3°]')[1] ?? ''
+    const moonMars = crit.indexOf('A Moon [conjunction] B Mars 1.5°')
+    const venusPluto = crit.indexOf('A Venus [conjunction] B Pluto 0.3°')
+    expect(moonMars).toBeGreaterThanOrEqual(0)
+    expect(venusPluto).toBeGreaterThan(moonMars)
+  })
+
+  it('교점이 낀 각은 orb≤3 이라도 CRITICAL 이 아니라 IMPORTANT', () => {
+    const A = chartA([planet('True Node', 0)])
+    const B = chartB([planet('Sun', 1)])
+    const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, lang: 'en' })
+    expect(out).not.toContain('[CRITICAL · personal-planet cross')
+    expect(out).toMatch(/\[IMPORTANT · orb≤5°\]\nA Node \[conjunction\] B Sun 1\.0°/)
+  })
+
+  it('외행성끼리(합 아닌) 각은 IMPORTANT 가 아니라 MINOR', () => {
+    const A = chartA([planet('Saturn', 0)])
+    const B = chartB([planet('Neptune', 120)])
+    const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, lang: 'en' })
+    expect(out).not.toContain('[IMPORTANT · orb≤5°]')
+    expect(out).toMatch(
+      /\[MINOR · nodes, special points, outer pairs, orb≤5° — low weight\]\nA Saturn \[trine\] B Neptune 0\.0°/
+    )
+  })
+
+  it('교점 하우스 오버레이는 IMPORTANT 오버레이 줄로 따로', () => {
+    const A = chartA([planet('Sun', 95), planet('True Node', 5)])
+    const B = chartB([planet('Venus', 200)])
+    const out = formatAstroSynastry({ ...baseInput, chartA: A, chartB: B, lang: 'en' })
+    const [main, minorPart] = out.split('[IMPORTANT · House overlay: Node, Chiron]')
+    expect(main).toContain('A Sun → B 4H')
+    expect(main).not.toContain('A Node →')
+    expect(minorPart).toContain('A Node → B 1H')
   })
 })
 

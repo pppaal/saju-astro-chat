@@ -1,14 +1,12 @@
 /**
- * 운명상담사 데이터 소스 토글(사주만/점성만/둘 다) — LLM 에 들어가는 컨텍스트·
- * 시스템 프롬프트가 선택한 소스만 담는지 검증한다.
+ * 운명상담사 데이터 소스 토글(사주만/점성만/둘 다) — LLM 에 들어가는 컨텍스트가 선택한 소스만
+ * 담는지 검증한다(시스템 프롬프트 쪽은 tests/lib/prompts/counselorRules.test.ts).
  *
- * 실제 Anthropic 호출은 비결정적이라 CI 에 못 박는다. 대신 모델 *입력*(컨텍스트
- * 데이터 + 시스템 프롬프트)에서 선택 안 한 시스템이 통째로 빠지는지를 결정론적으로
- * 검증한다 — 입력에 점성 데이터·지시가 없으면 모델이 점성을 근거로 답할 수 없다.
+ * 실제 모델 호출은 비결정적이라 CI 에 못 박는다. 대신 모델 *입력*에서 선택 안 한 시스템이 통째로
+ * 빠지는지를 결정론적으로 검증한다 — 입력에 점성 데이터가 없으면 모델이 점성을 근거로 답할 수 없다.
  */
 import { describe, it, expect } from 'vitest'
-import { buildDestinyContext } from '@/lib/destiny/counselorContext'
-import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
+import { buildWholeContext as buildDestinyContext } from '../../helpers/wholeContext'
 
 const NOW = new Date('2026-06-22T12:00:00')
 const BIRTH = {
@@ -105,53 +103,15 @@ describe('counselor source toggle — astro-only gets every astrology fact that 
       saju: false,
       astro: true,
     })
-    const natalBoth = between(both.stable, '## ASTRO', '## LEGEND')
+    // 본명 점성 블록은 다음 '## ' 머리(둘 다 = ## LIFE MAP, 점성만 = ## LIFE MILESTONES)까지.
+    const natalBoth = between(both.stable, '## ASTRO', '\n## ')
     expect(natalBoth.length).toBeGreaterThan(200)
-    expect(between(astro.stable, '## ASTRO', '## LEGEND')).toBe(natalBoth)
+    expect(between(astro.stable, '## ASTRO', '\n## ')).toBe(natalBoth)
 
     const timingBoth = between(both.daily, 'transits (orb', '## MONTHS AHEAD')
     expect(timingBoth).toMatch(/eclipses/)
-    expect(astro.daily).toContain(timingBoth)
-  })
-})
-
-describe('counselor source toggle — 시스템 프롬프트 지시', () => {
-  it('사주만: 사주-범위 지시 + 한 이야기 지시 제거 + 일진 규칙 유지, 점성-범위 지시 없음', () => {
-    const ko = buildDestinyCounselorPrompt('ko', { saju: true, astro: false })
-    expect(ko).toContain('사주만\n이번 상담은 사주만 써요.')
-    expect(ko).toContain('일진 목록은 14일까지') // 일진 규칙 유지(사주 데이터 존재)
-    expect(ko).toContain("배우자 시기: '한눈에'의 배우자 별 줄") // 사주 전용 배우자 별 줄 안내(O2)
-    expect(ko).toContain('앞에서 점성 얘기가 나왔더라도') // 대화 누수 차단
-    expect(ko).not.toContain('두 체계, 한 이야기') // 둘 다 전용 지시 제거
-    expect(ko).not.toContain('이번 상담은 서양 점성술만 써요')
-  })
-
-  it('점성만: 점성-범위 지시 + 한 이야기/일진 규칙 제거, 사주-범위 지시 없음', () => {
-    const ko = buildDestinyCounselorPrompt('ko', { saju: false, astro: true })
-    expect(ko).toContain('점성만\n이번 상담은 서양 점성술만 써요.')
-    expect(ko).toContain('앞에서 사주 얘기가 나왔더라도')
-    expect(ko).not.toContain('일진') // 일진 규칙 제거(일진 데이터 없음)
-    expect(ko).not.toContain('배우자 시기') // 사주 데이터 없음 → 배우자성 규칙도 제거
-    expect(ko).not.toContain('두 체계, 한 이야기')
-    expect(ko).not.toContain('이번 상담은 사주만 써요')
-  })
-
-  it('둘 다(기본): 한 이야기 지시 유지(할당 없음), 단일-소스 범위 지시 없음', () => {
-    const ko = buildDestinyCounselorPrompt('ko')
-    expect(ko).toContain('두 체계, 한 이야기')
-    expect(ko).toContain('둘이 만나는 곳에서 한 이야기로 엮어요')
-    expect(ko).not.toContain('사주에서 최소 하나') // 옛 할당 규칙은 사라졌다
-    expect(ko).not.toContain('이번 상담은 사주만 써요')
-    expect(ko).not.toContain('이번 상담은 서양 점성술만 써요')
-  })
-
-  it('EN 단일 소스도 ko/en 모두 비지 않는다 (드리프트 가드)', () => {
-    for (const s of [
-      { saju: true, astro: false },
-      { saju: false, astro: true },
-    ]) {
-      expect(buildDestinyCounselorPrompt('en', s).length).toBeGreaterThan(100)
-      expect(buildDestinyCounselorPrompt('ko', s).length).toBeGreaterThan(100)
-    }
+    // '둘 다'에서 질문이 부를 때만 가는 줄까지 되돌려 놓고 견준다 — 줄의 차례만 다르다.
+    const lines = new Set(astro.daily.split('\n'))
+    for (const line of timingBoth.split('\n')) expect(lines, line).toContain(line)
   })
 })

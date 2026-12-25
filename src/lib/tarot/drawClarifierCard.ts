@@ -40,9 +40,8 @@ export function drawClarifierCard(exclude: string[] = []): ClarifierCard {
 
 // 채팅 사용자 메시지로 보낼 텍스트 — 카드 이름·방향 + 카드 그림(markdown
 // 이미지). MarkdownMessage 의 img 컴포넌트가 채팅 버블 안에 카드를 그려
-// 사용자가 어떤 카드가 떴는지 한눈에 본다. AI 지시문은 realtime route
-// 시스템 프롬프트가 "🃏 보충 카드 패턴 감지 시 같은 톤으로 한 단락
-// 보충 해석" 으로 처리하므로 사용자 버블엔 따로 안 넣는다.
+// 사용자가 어떤 카드가 떴는지 한눈에 본다. 머리말이 스스로 무엇인지 밝히므로
+// 상담사의 규칙에도, 사용자 버블에도 따로 지시문을 넣지 않는다.
 export function buildClarifierUserMessage(card: ClarifierCard, language: 'ko' | 'en'): string {
   const isKo = language === 'ko'
   const displayName = isKo && card.nameKo ? card.nameKo : card.name

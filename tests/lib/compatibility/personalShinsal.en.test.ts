@@ -1,13 +1,12 @@
 /**
  * 궁합 상담사 EN 신살 이름 = 정본 SHINSAL_NAME_EN (G14 후속, wave-12 open item).
  *
- * 개별(self) 신살 블록 · 상담 프롬프트 · 시너스트리 신살 cross 블록이 음역('Yangin' · 'Gwimun' ·
+ * 개별(self) 신살 블록 · 시너스트리 신살 cross 블록이 음역('Yangin' · 'Gwimun' ·
  * 'Dohwa' · 'Hongyeom' · 'Baekho' · 'Goegang' · 'Cheoneul')이 아니라 Life · 상담사 · 캘린더와 같은
  * EN 이름('Blade Edge' · 'Spirit Gate' …)을 쓴다. KO 블록은 그대로.
  */
 import { describe, it, expect } from 'vitest'
 import { formatPersonalShinsal, PERSONAL_SHINSAL_KEEP } from '@/lib/compatibility/personalShinsal'
-import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
 import { formatSajuSynastry } from '@/lib/compatibility/sajuSynastryFormatter'
 import { SHINSAL_NAME_EN } from '@/lib/calendar-engine/derivers/signalI18n'
 
@@ -49,26 +48,6 @@ describe('formatPersonalShinsal — EN 이름은 SHINSAL_NAME_EN', () => {
   it('남길 신살이 없으면 null', () => {
     expect(formatPersonalShinsal('A', [{ kind: '도화' }], 'en')).toBeNull()
     expect(formatPersonalShinsal('A', [], 'en')).toBeNull()
-  })
-})
-
-describe('compatibilityCounselorPrompt — EN 개별 신살 규칙이 데이터 블록과 같은 이름', () => {
-  it('en: 개별 · cross 신살 목록과 예시가 정본 EN 이름, 음역 없음', () => {
-    const en = buildCompatibilityCounselorPrompt('en')
-    expect(en).toContain(
-      '(Blade Edge · Spirit Gate · Resentment Star · Solitary Star · Golden Carriage Star · Heavenly Virtue/Monthly Virtue)'
-    )
-    expect(en).toContain(
-      '(Peach Blossom / Red Charm Star / White Tiger / Strong-Willed Star / Heavenly Benefactor)'
-    )
-    expect(en).toContain('A Blade Edge → once locked in, all-in; B Spirit Gate →')
-    expect(en).not.toMatch(ROMANIZED)
-  })
-
-  it('ko: 한글 규칙 그대로', () => {
-    expect(buildCompatibilityCounselorPrompt('ko')).toContain(
-      '양인·귀문관·원진·고신·금여성·천덕/월덕귀인'
-    )
   })
 })
 

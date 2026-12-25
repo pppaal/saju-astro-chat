@@ -12,7 +12,11 @@
  * The caller's test file must run under `@vitest-environment node` with swisseph unmocked.
  * The destiny cache layer runs on its in-memory fallback (no Redis in tests); each build
  * uses its own user id when `fresh` is set so a cache hit cannot mask a rebuild.
+ *
+ * This is the text of the old form (COUNSELOR_FORM=rules). The short sheet has its own readers:
+ * counselorSheet and coupleSheet in this folder.
  */
+import '../../helpers/rulesForm'
 import { vi } from 'vitest'
 import { CASES, PINNED_NOW, type CompatPerson } from './cases'
 import { importSrcIfPresent } from './gates'
@@ -20,8 +24,13 @@ import { importSrcIfPresent } from './gates'
 export interface CaseContext {
   /** `<birth_data>…</birth_data>` (the cached first user content block). */
   stableContext: string
-  /** The `<daily_context>` body as the cache layer returns it (tags added when absent). */
+  /**
+   * Everything the cache layer returns for the day (tags added when absent): the part every turn
+   * carries, with the day tables and planet lines a question can call for put back in place.
+   */
   dailyContext: string
+  /** The part of it every turn carries (no tags). */
+  everyTurn: string
 }
 
 export interface PairContext {
@@ -29,8 +38,10 @@ export interface PairContext {
   stable: string
   /** The `== Timing (one clock: …) ==` block. */
   timing: string
-  /** What the route sends as the cached first user content block. */
+  /** The cached first user content block, with the planet lines a question can call for put back. */
   cachedUserContext: string
+  /** The block as the route sends it. */
+  everyTurn: string
   /** The viewer clock the Timing block uses. */
   viewerTz: string
 }
@@ -96,7 +107,14 @@ export function buildCaseContext(id: string, opts: BuildOpts = {}): Promise<Case
         now
       )
     )
-    return { stableContext: r.stableContext, dailyContext: wrapDaily(r.dailyContext) }
+    const { wholeDaily } = await import('../../helpers/wholeContext')
+    const { dayTables, skyDetail } = r as { dayTables?: string; skyDetail?: string }
+    const daily = wholeDaily({ daily: r.dailyContext, dayTables, skyDetail })
+    return {
+      stableContext: r.stableContext,
+      dailyContext: wrapDaily(daily),
+      everyTurn: r.dailyContext.trim(),
+    }
   })()
   memo.set(key, p)
   return p
@@ -154,8 +172,14 @@ export function buildPairContext(id: string, opts: BuildOpts = {}): Promise<Pair
         sources: opts.sources ?? { saju: true, astro: true },
         withAstro: true,
       })
-    )) as { stable: string; timing: string; cachedUserContext: string }
-    return { ...r, viewerTz }
+    )) as { stable: string; timing: string; cachedUserContext: string; skyDetail?: string }
+    const { wholeCoupleContext } = await import('../../helpers/wholeContext')
+    return {
+      ...r,
+      cachedUserContext: wholeCoupleContext(r),
+      everyTurn: r.cachedUserContext,
+      viewerTz,
+    }
   })()
   memo.set(key, p)
   return p
@@ -165,9 +189,9 @@ export function buildPairContext(id: string, opts: BuildOpts = {}): Promise<Pair
 
 export interface DestinyRequestParts {
   system: string
-  /** messages[0] content block 1 (cached). */
+  /** messages[0] content block 1 (cached): the birth data, then `<daily_context>`. */
   stable: string
-  /** messages[0] content block 2: `<daily_context>` + [Age today] + scope line + question. */
+  /** messages[0] content block 2: [Age today] + scope line + question. */
   user: string
 }
 
@@ -207,12 +231,11 @@ export async function buildDestinyRequest(
     birthTimeZone: birthTz,
     now: counselorDayAnchor(day, birthTz),
   })
-  const daily = ctx.dailyContext.replace(/^<daily_context>\n?|\n?<\/daily_context>$/g, '').trim()
   const ageLine = buildAgeLine(age, sources, lang)
   return {
     system: buildDestinyCounselorPrompt(lang, sources),
-    stable: ctx.stableContext,
-    user: `<daily_context>\n${daily}\n</daily_context>\n\n${ageLine}\n\n${buildScopeLine(sources, lang)}${question}`,
+    stable: `${ctx.stableContext}\n\n<daily_context>\n${ctx.everyTurn}\n</daily_context>`,
+    user: `${ageLine}\n\n${buildScopeLine(sources, lang)}${question}`,
   }
 }
 
@@ -240,7 +263,7 @@ export async function buildCompatRequest(
     system:
       buildCompatibilityCounselorPrompt(lang, sources) +
       buildRelationToneBlock(rel as never, lang, undefined),
-    cachedUserContext: ctx.cachedUserContext,
+    cachedUserContext: ctx.everyTurn,
     user: question,
   }
 }

@@ -9,6 +9,7 @@ import { isSelfHarm, crisisMessage } from '@/lib/safety/crisis'
 import { logger } from '@/lib/logger'
 import { HTTP_STATUS } from '@/lib/constants/http'
 import { compatibilityCounselorRequestSchema } from '@/lib/api/zodValidation'
+import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
 import { replyLanguageTurnLine } from '@/lib/prompts/replyLanguage'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
@@ -46,13 +47,29 @@ const idemStore = createIdempotencyStore('compatibility-counselor')
 /** Current question cap (chars) — prior turns use sanitizePriorTurns' own cap (H5). */
 const MAX_QUESTION_CHARS = 2000
 
-import { resolveCounselorSources, buildDataNote } from '@/lib/destiny/counselorRequest'
+import {
+  buildDataNote,
+  buildNextDaysLine,
+  buildScopeLine,
+  resolveCounselorSources,
+} from '@/lib/destiny/counselorRequest'
+import { ymdInTz } from '@/lib/destiny/fullDate'
+import { timeTexts } from '@/lib/destiny/lifeYearQuery'
+import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
+import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { resolveViewerTimezone } from '@/lib/datetime/resolveTimezone'
-import { buildRelationToneBlock } from '@/lib/compatibility/counselor/relationConfig'
+import { buildRelationToneBlock, mayBeACouple } from '@/lib/compatibility/counselor/relationConfig'
+import { anyUnder18 } from '@/lib/compatibility/minors'
 import {
   buildCompatCounselorContext,
+  buildCompatCoupleMonthDays,
+  buildCompatCoupleYearDetail,
+  buildCompatCoupleYearGlance,
   type CompatContextPerson,
+  type CoupleTurnInput,
 } from '@/lib/compatibility/compatCounselorContext'
+import { buildCoupleSheetExtras, ensureCoupleSheet } from '@/lib/compatibility/coupleSheetStore'
+import { counselorForm } from '@/lib/config/counselorForm'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import {
   BIRTH_TIMEZONE_REQUIRED_MESSAGE,
@@ -61,7 +78,8 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-export const maxDuration = 90
+// 생각을 먼저 하는 모델이라 긴 답 하나가 2분에 닿을 수 있다. 환불이 돌 틈까지 둔다.
+export const maxDuration = 180
 
 import { clampMessages, buildPersonSeed } from './routeSupport'
 
@@ -424,14 +442,21 @@ export async function POST(req: NextRequest) {
       return typeof note === 'string' ? { ...p, relationNote: redactPersonalData(note) } : p
     })
     const counterpart = promptPersons[1] as { relation?: string; relationNote?: string } | undefined
+    const minor = anyUnder18(
+      persons.map((p) => p.date),
+      { now, timeZone: viewerTz }
+    )
     const relationToneBlock = buildRelationToneBlock(
       counterpart?.relation,
       counselorLang,
-      counterpart?.relationNote
+      counterpart?.relationNote,
+      minor
     )
     const systemPrompt =
       buildCompatibilityCounselorPrompt(counselorLang, sources, {
         mirrorUserLanguage: reply.mirrorUserLanguage,
+        birthTimeKnown: persons.every((p) => !isBirthTimeUnknown(p.time, p.timeUnknown)),
+        couple: !minor && mayBeACouple(counterpart?.relation),
       }) + relationToneBlock
 
     // User prompt를 두 블록으로 분할 — multi-turn caching:
@@ -440,18 +465,17 @@ export async function POST(req: NextRequest) {
     //
     // 테마/품질가이드/시기 흐름(wolun/ilun이 테마 의존)을 변동 블록으로 옮겨
     // 같은 페어로 테마만 바꿔도 캐시 prefix가 hit하도록 한다.
-    // cached에는 raw 차트만 둔다. 매트릭스/종합/사주심화/점성심화 등
-    // 우리 엔진이 만든 2차 분석 텍스트는 더 이상 계산하지 않는다:
-    //   1. 토큰 ~60% 감축 (12,400 → ~5,000자)
-    //   2. 모델이 우리 점수/등급을 그대로 받아쓰는 환각 차단
-    //   3. raw에서 직접 추론하게 함
-    //   4. 호출당 계산 비용 절감 (cross-rules / 9-layer matrix 패스 스킵)
+    // cached에는 계산된 사실과, 맨 앞의 == 판정 (코드가 내림) == 한 블록(궁합 페이지와 같은 점수·말)만
+    // 둔다. 매트릭스/종합/사주심화/점성심화 같은 2차 분석 텍스트는 만들지 않는다 — 해석은 모델이 사실에서
+    // 직접 한다.
     // ── 컨텍스트 조립 ──
     // 참여자·[Meta]·사주/점성 synastry·composite·== Timing == 은 buildCompatCounselorContext
     // 가 만든다(라우트·덤프 하네스·정확도 테스트가 같은 함수). 날짜 의존 Timing 블록은 맨 끝 —
     // 안정 prefix 뒤에 붙어 하루 단위로만 바뀐다(compatTimingCache).
-    const { cachedUserContext, unavailable } = await buildCompatCounselorContext({
-      persons: promptPersons as CompatContextPerson[],
+    // 짧은 사실지(COUNSELOR_FORM=sheet)는 태어난 부분과 오늘 부분을 따로 저장해 둔다(coupleSheetStore).
+    const sheet = counselorForm() === 'sheet'
+    const turnTexts = timeTexts(rawUserQuestion, priorTurns)
+    const turnInput = {
       seeds: [person1Seed, person2Seed],
       viewerTz,
       now,
@@ -459,7 +483,25 @@ export async function POST(req: NextRequest) {
       sources,
       // 천체력 계산은 테스트 환경에서 끈다(예전 인라인 게이트와 같은 동작).
       withAstro: process.env.NODE_ENV !== 'test',
-    })
+      relation: counterpart?.relation,
+      texts: turnTexts,
+      names: persons.map((p) => p.name),
+    } satisfies CoupleTurnInput
+    const { cachedUserContext, skyDetail, unavailable } = sheet
+      ? await ensureCoupleSheet(turnInput).then((s) => ({
+          cachedUserContext: s.text,
+          skyDetail: '',
+          unavailable: s.unavailable,
+        }))
+      : await buildCompatCounselorContext({
+          persons: promptPersons as CompatContextPerson[],
+          seeds: turnInput.seeds,
+          viewerTz,
+          now,
+          lang,
+          sources,
+          withAstro: turnInput.withAstro,
+        })
 
     // 시기 데이터는 cachedUserContext 맨 끝의 == Timing == 블록(한 시계 기준 대운·세운·
     // 월운·향후 월운·일월식·느린 트랜짓, 사람별 원국 관계 토큰)이 담당한다. 일진·리턴 같은
@@ -468,17 +510,52 @@ export async function POST(req: NextRequest) {
     // 이 cached prefix 안에 들어가서 (a) 유저 간 prompt-cache 공유 불가,
     // (b) 이름 변경시 다음 세션 캐시 무효화. 이제 휘발성 userPrompt
     // prefix 라 차트 데이터만으로 캐시 안정.
+    // 누가 묻는지와 어떻게 부르는지는 이 줄이 다 말한다(시스템 프롬프트에는 없다). 인사로 열라는 줄은
+    // 두지 않는다 — 예전에 매 턴 같은 인사로 열게 했다.
     const callerName = await getUserDisplayName(context.userId)
     const callerLine = callerName
       ? lang === 'ko'
-        ? `[호출자(질문자)] ${callerName} — 한국어로 답할 때 '${callerName}님'으로 호명한다.\n\n`
-        : `[Caller] ${callerName} — address as 'Hi ${callerName},' naturally.\n\n`
+        ? `[호출자(질문자)] ${callerName} — 묻는 사람이에요. 이 사람에게만 말해요. 둘 중 한 사람이면 처음 한 번만 "${callerName} 님"이라고 부르고, 상대는 늘 이름에 "님"을 붙여요. 인사로 열지 않아요.\n\n`
+        : `[Caller] ${callerName} — the asker. Talk only to them. If they are one of the two, they are always "you"; the other always goes by name and is never spoken to. Never open with "Hi".\n\n`
       : ''
     // 사주/점성 블록이 빌드 실패로 빠졌으면 질문 앞에 한 줄로 알린다 — 시스템 프롬프트는 여전히
     // 두 시스템을 쓰라고 해 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''. 과금은 그대로.
     const dataNote = buildDataNote(sources, unavailable, lang)
+    // 질문(없으면 앞 대화 — timeTexts)이 짚은 때의 표를 턴마다 붙인다(캐시 밖, 운명상담사와 같은 파서):
+    // 커플 달마다 밖의 해·나이·나이대면 그해 커플 달, 달이면 그 달의 날마다. 실패해도 답은 계속 — 경고만.
+    // 식 · 나머지 느린 트랜짓 · 정확각은 질문이나 바로 앞 질문이 행성을 말할 때만 싣는다(turnNeeds).
+    let turnTables = skyDetail && asksAboutPlanets(turnTexts) ? `${skyDetail}\n\n` : ''
+    for (const [name, build] of sheet
+      ? ([['couple sheet extras', buildCoupleSheetExtras]] as const)
+      : ([
+          ['couple year glance', buildCompatCoupleYearGlance],
+          ['couple year detail', buildCompatCoupleYearDetail],
+          ['couple month days', buildCompatCoupleMonthDays],
+        ] as const)) {
+      try {
+        const table = await build(turnInput)
+        if (table) turnTables += `${table}\n\n`
+      } catch (err) {
+        logger.warn(`[compat counselor] ${name} failed`, {
+          err: err instanceof Error ? err.message : String(err),
+        })
+      }
+    }
     // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
-    const userPrompt = `${callerLine}${dataNote}${replyLanguageTurnLine(reply)}${userQuestion}`
+    // 요일은 코드가 센다 — 보는 사람의 오늘부터 이레.
+    const nextDays = buildNextDaysLine(ymdInTz(now, viewerTz), lang === 'ko' ? 'ko' : 'en')
+    // 앞 답이 이미 말한 때 — 창(clampMessages)과 글자 수에 잘리기 전의 대화 전부에서 뽑는다.
+    const lastUserAt = messages.map((m) => m.role).lastIndexOf('user')
+    const priorDates = buildPriorDatesLine(
+      messages.slice(0, Math.max(lastUserAt, 0)),
+      lang === 'ko' ? 'ko' : 'en'
+    )
+    // 한쪽만 켠 채 이어 묻는데 앞의 답이 다른 쪽을 봤을 수 있을 때(이 대화의 턴에는 무엇을 봤는지 표시가 없다).
+    const scopeLine =
+      sheet && sources.saju !== sources.astro && priorTurns.some((t) => t.role === 'assistant')
+        ? buildScopeLine(sources, lang)
+        : ''
+    const userPrompt = `${callerLine}${scopeLine}${dataNote}${turnTables}${nextDays}${priorDates}${replyLanguageTurnLine(reply)}${userQuestion}`
 
     try {
       return await streamClaudeAsSSE({
@@ -551,10 +628,10 @@ export async function POST(req: NextRequest) {
         // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — feature 라벨만 넘긴다.
         // 운명 상담사와 같은 깊이·톤. 캐싱(1h)으로 컨텍스트 비용 회수.
         feature: 'compatibility.counselor',
-        // maxTokens 6500 + continuation hook — 6500 도달해도 자동으로 이어
+        // maxTokens 10000(생각 포함) + continuation hook — 도달해도 자동으로 이어
         // 써서 답이 절대 중간에 안 잘림 (최대 2회 continuation, 누적 24000
         // chars 절대 cap). claudeWithContinuation 참고.
-        maxTokens: 6500,
+        maxTokens: 10000,
         enableContinuation: true,
         temperature: 0.7,
         timeoutMs: 80000,

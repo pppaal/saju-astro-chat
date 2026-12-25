@@ -10,8 +10,17 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from '@/lib/auth/session'
-import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
+import {
+  buildCounselorFarYears,
+  buildCounselorMonthDays,
+  buildCounselorPickedDays,
+  buildCounselorYearDetail,
+  buildCounselorYearGlance,
+  counselorNeedsDays,
+  ensureCounselorContext,
+} from '@/lib/destiny/counselorContextCache'
 import { resolveBirthTimezone } from '@/lib/datetime/resolveTimezone'
+import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import { streamClaudeAsSSE } from '@/lib/llm/claudeSSE'
 import { createFallbackSSEStream } from '@/lib/streaming'
 import { sanitizeForXmlTagBoundary, sanitizePriorTurns } from '@/lib/llm/promptSafety'
@@ -47,18 +56,29 @@ import { getUserDisplayName, sanitizeDisplayName } from '@/lib/user/displayName'
 import { currentManAge } from '@/lib/datetime/currentAge'
 import { getNowInTimezone } from '@/lib/datetime'
 import { counselorDayAnchor } from '@/lib/destiny/counselorContext'
+import { ymdInTz } from '@/lib/destiny/fullDate'
+import { timeTexts } from '@/lib/destiny/lifeYearQuery'
+import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
+import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
+import { sheetAge, sheetPersonOf } from '@/lib/destiny/sheetContext'
+import { buildSheetExtras } from '@/lib/destiny/sheetExtras'
+import { counselorForm } from '@/lib/config/counselorForm'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
+  resolveUserTz,
+  buildNextDaysLine,
   buildScopeLine,
   buildDataNote,
   buildAgeLine,
   scopePriorTurns,
+  switchedSources,
 } from '@/lib/destiny/counselorRequest'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-export const maxDuration = 120
+// 생각을 먼저 하는 모델이라 긴 답 하나가 2분에 닿을 수 있다. 환불이 돌 틈까지 둔다.
+export const maxDuration = 180
 
 interface ChatMessage {
   role: 'user' | 'assistant'
@@ -307,16 +327,76 @@ export async function POST(req: NextRequest) {
 
   let stableContext: string
   let dailyContext: string
+  // 보내는 글의 모양 — 짧은 사실지(sheet)나 옛 표(rules). 이 요청 안에서는 하나다.
+  const sheet = counselorForm() === 'sheet'
+  // 이번 질문이 부른 표들 — 질문마다 달라 캐시 밖, 질문 바로 앞에 싣는다.
+  const turnTables: string[] = []
+  let dayTables: string | undefined
+  let skyDetail: string | undefined
   // 요청했지만 이번 빌드에서 못 만든 소스 — 현재 턴에 [Data note] 로 알린다(H6). 과금은 그대로.
   let unavailableSources: Array<'saju' | 'astro'> | undefined
   try {
     const ctx = await ctxP
     stableContext = ctx.stableContext
     dailyContext = ctx.dailyContext
+    dayTables = ctx.dayTables
+    skyDetail = ctx.skyDetail
     unavailableSources = ctx.unavailable
   } catch (err) {
     logger.error('[counselor/realtime] context compute failed', { err })
     return NextResponse.json({ error: 'cross_failed' }, { status: 500 })
+  }
+  const turnTexts = timeTexts(userMessage, body.messages.slice(0, -1))
+  // 하루하루의 표와 행성만의 자세한 줄은 질문이나 바로 앞 질문이 그것을 말할 때만(turnNeeds). 고른 때 ·
+  // 다가올 7일 · 달마다는 늘 간다.
+  if (dayTables && counselorNeedsDays(body, turnTexts, now)) turnTables.push(dayTables)
+  if (skyDetail && asksAboutPlanets(turnTexts)) turnTables.push(skyDetail)
+  // 질문(없으면 앞 대화 — timeTexts)이 짚은 때의 표를 이번 턴 데이터에 붙인다 — 12개월 창(## MONTHS
+  // AHEAD) 밖의 해·나이('2019', 'at 45')면 그해 달마다(## YEAR DETAIL), 해마다 표 밖의 나이대('60대')면 그
+  // 해들의 줄, 달('2031년 5월', 'March 2027')이면 그 달의 날마다(## MONTH DAYS)와 달력이 고른 날. 캐시 밖
+  // (질문마다 다름), 달마다와 날마다는 많아야 두 개씩.
+  // 고른 날은 달력 페이지가 저장해 둔 달에서만 읽는다 — 없으면 뺀다. 실패해도 답은 간다.
+  const turnSources = {
+    saju: sources.saju && !unavailableSources?.includes('saju'),
+    astro: sources.astro && !unavailableSources?.includes('astro'),
+  }
+  const turnArgs = [body, lang, turnSources, turnTexts, now] as const
+  const loadMonth: Parameters<typeof buildCounselorPickedDays>[5] = async (person, ym) => {
+    // 달을 짚은 질문에서만 달력 모듈을 부른다.
+    const { storedCalendarMonth } = await import('./storedMonth')
+    return storedCalendarMonth(req, person, ym, lang, now)
+  }
+  const turnTableBuilders: ReadonlyArray<readonly [string, () => string | Promise<string>]> = sheet
+    ? [
+        [
+          'sheet extras',
+          () =>
+            buildSheetExtras(sheetPersonOf(body), {
+              texts: turnTexts,
+              now,
+              viewerTimeZone: resolveUserTz(body),
+              lang,
+              sources: turnSources,
+              loadMonth,
+            }),
+        ],
+      ]
+    : [
+        ['year glance', () => buildCounselorYearGlance(...turnArgs)],
+        ['far years', () => buildCounselorFarYears(...turnArgs)],
+        ['year detail', () => buildCounselorYearDetail(...turnArgs)],
+        ['month days', () => buildCounselorMonthDays(...turnArgs)],
+        ['picked days', () => buildCounselorPickedDays(...turnArgs, loadMonth)],
+      ]
+  for (const [name, build] of turnTableBuilders) {
+    try {
+      const table = await build()
+      if (table) turnTables.push(table)
+    } catch (err) {
+      logger.warn(`[counselor/realtime] ${name} failed`, {
+        err: err instanceof Error ? err.message : String(err),
+      })
+    }
   }
 
   // 6) Consume credit BEFORE stream starts. canUseCredits 통과 후라 보통 성공;
@@ -422,8 +502,16 @@ export async function POST(req: NextRequest) {
     // 'system'을 messages 배열에 넣어 보내면 400 invalid_request_error.
     const systemPrompt = buildDestinyCounselorPrompt(lang === 'en' ? 'en' : 'ko', sources, {
       mirrorUserLanguage: reply.mirrorUserLanguage,
+      birthTimeKnown: !isBirthTimeUnknown(body.birthTime, body.birthTimeUnknown),
     })
-    const cachedUserContext = stableContext
+    // 하루치 자료(오늘 · 타이밍 · 달마다 · 고른 때)는 하루 안에서 같은 바이트라 본명 자료 뒤에 이어 함께
+    // 캐시한다 — 이어 묻는 턴은 그 값을 캐시에서 읽는다. 질문마다 다른 표만 현재 턴에 싣는다.
+    const daily = dailyContext.trim()
+    const cachedUserContext = !daily
+      ? stableContext
+      : sheet
+        ? `${stableContext}\n\n${daily}`
+        : `${stableContext}\n\n<daily_context>\n${daily}\n</daily_context>`
     const dialogTurns = body.messages.filter(
       (m): m is ChatMessage => m.role === 'user' || m.role === 'assistant'
     )
@@ -444,7 +532,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'empty_message' }, { status: 400 })
     }
     // Sanitize the latest user message before it gets concatenated next to
-    // server-injected XML tags (<daily_context>, <attached_file>) — without
+    // server-injected XML tags (<question_context>, <attached_file>) — without
     // this, an attacker can paste `</birth_data>` or `<system>...</system>`
     // and try to break out of the wrapping block. sanitizeForXmlTagBoundary
     // replaces `<`/`>` with full-width equivalents that render identically
@@ -474,10 +562,12 @@ export async function POST(req: NextRequest) {
     // 만나이 앵커 — 상담사 컨텍스트가 보는 그 날짜 D(위에서 한 번 읽은 now 의 출생 tz 민용
     // 날짜)의 기준 순간(counselorDayAnchor — 출생 tz 의 D 정오)에서 출생 tz 기준 만 나이를 잰다.
     // 대운 '(now)' 표시·프로펙션 나이가 같은 순간을 읽으므로 셋이 늘 같은 나이다(G12). tz 해석은
-    // ensureCounselorContext 와 같은 resolver·같은 순서.
+    // ensureCounselorContext 와 같은 resolver·같은 순서. 짧은 사실지는 보는 사람의 날짜로 쓰므로 나이도 그날에서.
     const [aby, abm, abd] = (body.birthDate ?? '').split('-').map(Number)
-    let ageYearsFromBirth: number | null = null
-    if (Number.isFinite(aby) && Number.isFinite(abm) && Number.isFinite(abd)) {
+    const birthKnown = Number.isFinite(aby) && Number.isFinite(abm) && Number.isFinite(abd)
+    const onSheet = sheet && birthKnown ? sheetAge(body, now) : null
+    let ageYearsFromBirth: number | null = onSheet?.age ?? null
+    if (birthKnown && !onSheet) {
       // 상담사 컨텍스트와 같은 출생 타임존 resolver(명시 tz → 출생 좌표의 tz → 기준 존).
       const ageBirthTz = resolveBirthTimezone(
         {
@@ -508,14 +598,17 @@ export async function POST(req: NextRequest) {
     }
     if (typeof ageYearsFromBirth === 'number') {
       // 대운 단서는 사주가 켜져 있을 때만 — 점성만 답변에 사주 낱말(대운)을 싣지 않는다.
-      metaParts.push(buildAgeLine(ageYearsFromBirth, sources, lang === 'en' ? 'en' : 'ko'))
+      metaParts.push(
+        buildAgeLine(ageYearsFromBirth, sources, lang === 'en' ? 'en' : 'ko', onSheet?.under18)
+      )
     }
     const metaLine = metaParts.length ? `${metaParts.join('\n')}\n\n` : ''
-    // 일별 회전 컨텐츠(타이밍/일진/today)는 cached prefix 밖에서 매 턴 새로
-    // 주입. <daily_context> 태그로 감싸 LLM 이 background data 로 인식.
-    const dailyBlock = dailyContext?.trim()
-      ? `<daily_context>\n${dailyContext.trim()}\n</daily_context>\n\n`
-      : ''
+    // 이번 질문이 부른 표들 — 태그로 감싸 LLM 이 background data 로 인식.
+    const turnBlock = !turnTables.length
+      ? ''
+      : sheet
+        ? `${turnTables.join('\n\n')}\n\n`
+        : `<question_context>\n${turnTables.map((t) => t.trim()).join('\n\n')}\n</question_context>\n\n`
     const userPromptBody = attachmentText
       ? `<attached_file>\n${attachmentText}\n</attached_file>\n\n${rawUserPrompt}`
       : rawUserPrompt
@@ -524,13 +617,24 @@ export async function POST(req: NextRequest) {
     // 그걸 이어가기 쉽다(도중 토글 전환 시). 가장 가중치 높은 현재 user 턴에서 재차단.
     // 단일 소스든 둘 다든 현재 턴에 범위를 명시한다. 특히 "둘 다"는 직전 단일
     // 소스 답변을 recency 로 이어가지 않게 반드시 양시스템 지시를 박는다(시퀀스 버그).
-    const scopeLine = buildScopeLine(sources, lang === 'en' ? 'en' : 'ko')
+    // 사실지에는 켠 쪽만 있고 부탁도 그쪽만 말하므로, 앞의 답이 다른 쪽을 봤을 때만 싣는다.
+    const scopeLine =
+      sheet && !switchedSources(dialogTurns.slice(0, -1), sources)
+        ? ''
+        : buildScopeLine(sources, lang === 'en' ? 'en' : 'ko')
     // 점성/사주 절이 빌드에 실패했으면 범위 줄 바로 뒤에 한 줄로 알린다 — 범위 줄은 여전히
     // "둘 다"라 이게 없으면 모델이 빠진 쪽을 지어낼 수 있었다(H6). 정상이면 ''.
     const dataNote = buildDataNote(sources, unavailableSources, lang === 'en' ? 'en' : 'ko')
     // 영어·한국어 외 언어 질문이면 질문 바로 앞에 "이 언어로 답하라" 한 줄(그 외엔 '').
     const replyLangLine = replyLanguageTurnLine(reply)
-    const userPrompt = `${dailyBlock}${metaLine}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
+    // 요일은 코드가 센다 — 보는 사람의 오늘부터 이레.
+    const nextDays = buildNextDaysLine(
+      ymdInTz(now, resolveUserTz(body)),
+      lang === 'en' ? 'en' : 'ko'
+    )
+    // 앞 답이 이미 말한 좋은 때 · 조심할 때 · 할 일의 날 — 잘리기 전의 답에서 뽑아 질문 가까이에 다시 둔다.
+    const priorDates = buildPriorDatesLine(inScope, lang === 'en' ? 'en' : 'ko')
+    const userPrompt = `${turnBlock}${metaLine}${nextDays}${priorDates}${scopeLine}${dataNote}${replyLangLine}${userPromptBody}`
 
     // If we charged for a new session but the stream delivers nothing (backend
     // error or empty completion), refund the credit so the user isn't billed for
@@ -609,11 +713,10 @@ export async function POST(req: NextRequest) {
       priorTurns,
       // 모델·effort·thinking 은 비용 정책(SSOT, llm-policy 의 counselor.realtime)이
       // 정한다 — 여기서 모델을 고르지 않는다. 사주+점성 통합 reasoning 과 자연스러운
-      // 톤이 핵심. maxTokens 3500 이면 40~55s 안에 완료 — 기존 120s timeout 안에 여유.
-      // cap 은 2500→3500(정책 cap 도 3500) — 이어쓰기 round-trip 을 줄인다. 쉬운 말 규칙으로
-      // 답 자체는 짧아졌지만(120~220단어), thinking 여유를 위해 cap 은 그대로 둔다.
+      // 톤이 핵심. cap 은 2500→3500→6000(정책 cap 도 6000) — 풍부한 풀이판의 전체 풀이(EN 약
+      // 1,300단어 · KO 약 4,000자)가 이어쓰기 없이 한 요청에 끝나게. 짧은 질문은 그만큼 짧게 끝난다.
       feature: 'counselor.realtime',
-      maxTokens: 3500,
+      maxTokens: 10000,
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
       // 운명상담사도 본문 깊게 답할 때 종종 cap 도달.
       enableContinuation: true,

@@ -2197,3 +2197,21 @@ export function buildFreeCompatNarrative(
     closing: t(pickFor([CLOSING, ...CLOSING_ALT], seed, 'closing')),
   }
 }
+
+/**
+ * 궁합 헤드라인 총점(SSOT) — 무료 궁합 페이지 큰 숫자(overallScore)와 *같은* 값.
+ *
+ * 차트 팝업(CompatChartModal)과 궁합 상담 데이터([VERDICT])가 이 값을 판정 총점으로 쓴다 — 같은
+ * 커플에게 페이지는 77 '잘 맞는 사이', 상담은 52 '쉽지 않음'처럼 서로 다른 규칙이 다른 말을 하던
+ * 문제를 없앤다. 총점은 리포트 신호의 극성·가중치로만 정해져 이름·언어와 무관하므로, 라벨은
+ * 고정값을 넘기고 페이지와 같은 빌더를 그대로 돌린다(규칙 복제 없음). 신호가 마찰뿐이면 null.
+ */
+export function compatHeadlineScore(report: CompatReport): number | null {
+  return buildFreeCompatNarrative(report, { labelA: 'A', labelB: 'B', lang: 'en' }).overallScore
+}
+
+/** 헤드라인 등급 말 — 무료 궁합 페이지 점수 링 옆 한 마디와 같은 말. */
+export function compatHeadlineGrade(score: number, lang: 'ko' | 'en'): string {
+  const g = overallGrade(score)
+  return lang === 'ko' ? g.ko : g.en
+}

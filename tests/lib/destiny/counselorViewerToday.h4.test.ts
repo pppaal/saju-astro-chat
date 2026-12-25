@@ -8,8 +8,9 @@
  * at 2026-12-07T03:00Z (LA 12-06 19:00, Seoul 12-07 12:00) got the 12-07 row tagged "(today)".
  *
  * Now the tags follow the viewer's local date when it differs (12-06 today, 12-07 tomorrow), the
- * rows and header stay on the birth-tz clock, and the prompt states that convention (ko/en).
+ * rows and header stay on the birth-tz clock, and the '# Today' line of the data says so (ko/en).
  */
+import '../../helpers/rulesForm'
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('@/lib/cache/redis-cache', async (importOriginal) => {
@@ -17,9 +18,15 @@ vi.mock('@/lib/cache/redis-cache', async (importOriginal) => {
   return { ...actual, cacheGet: vi.fn(async () => null), cacheSet: vi.fn(async () => true) }
 })
 
-import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
-import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
+import { ensureCounselorContext as ensure } from '@/lib/destiny/counselorContextCache'
+import { wholeDaily } from '../../helpers/wholeContext'
 import { formatTransitRows, type TransitRow } from '@/lib/destiny/counselorTiming'
+
+/** 하루하루의 표(질문이 날짜를 부를 때만 실린다)를 제자리에 되돌려 놓은 한 덩어리로 읽는다. */
+async function ensureCounselorContext(...args: Parameters<typeof ensure>) {
+  const r = await ensure(...args)
+  return { ...r, dailyContext: wholeDaily({ ...r, daily: r.dailyContext }) }
+}
 
 const NOW = new Date('2026-12-07T03:00:00Z')
 const SEOUL_BORN = {
@@ -108,19 +115,19 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
       NOW
     )
     const lines = todayLines(dailyContext, /\btoday\b/i)
-    // V2: the today's-sky line is measured on the viewer's date, so it may say today too.
+    // V2: the today's-planets line is measured on the viewer's date, so it may say today too.
     expect(lines.filter((l) => /^2026-12-06 Sun \(today\) /.test(l))).toHaveLength(1)
-    expect(lines.filter((l) => /^today's sky \(2026-12-06\): Moon in /.test(l))).toHaveLength(1)
+    expect(lines.filter((l) => /^today's planets \(2026-12-06\): Moon in /.test(l))).toHaveLength(1)
     expect(lines).toHaveLength(2)
     // The month that began on the Seoul date 12-07 keeps its date, without a relative word.
-    expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 \[[^\]]+\] · next /m)
+    expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 · next /m)
     // The Moon row (if the sky puts the Moon within 3°) is labelled by the date it was measured on.
     for (const moon of dailyContext.split('\n').filter((l) => l.startsWith('  Moon(t) '))) {
       expect(moon).toMatch(/ \(2026-12-07\)$/)
     }
   })
 
-  it("KO: only 12-06 lines say 오늘 — the DAILY row and the '오늘 하늘' line", async () => {
+  it("KO: only 12-06 lines say 오늘 — the DAILY row and the '오늘 행성' line", async () => {
     const { dailyContext } = await ensureCounselorContext(
       { ...SEOUL_BORN, userTimezone: 'America/Los_Angeles' },
       'user-h4-both-ko',
@@ -130,9 +137,9 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
     )
     const lines = todayLines(dailyContext, /오늘/)
     expect(lines.filter((l) => /^2026-12-06 일 \(오늘\) /.test(l))).toHaveLength(1)
-    expect(lines.filter((l) => /^오늘 하늘 \(2026-12-06\): 달 /.test(l))).toHaveLength(1)
+    expect(lines.filter((l) => /^오늘 행성 \(2026-12-06\): 달 /.test(l))).toHaveLength(1)
     expect(lines).toHaveLength(2)
-    expect(dailyContext).toMatch(/^월운 庚子 .* 2026-12-07부터 \[[^\]]+\] · 다음 /m)
+    expect(dailyContext).toMatch(/^월운 庚子 .* 2026-12-07부터 · 다음 /m)
   })
 
   it('viewer in the birth zone: unchanged — the month still began today, the Moon row says today', async () => {
@@ -143,10 +150,8 @@ describe('every today marker in the daily block follows the viewer date (H4 foll
       BOTH,
       NOW
     )
-    expect(dailyContext).toMatch(
-      /^Monthly 庚子 .* from 2026-12-07 \(began today\) \[[^\]]+\] · next /m
-    )
-    expect(dailyContext).toMatch(/^today's sky \(2026-12-07\): Moon in /m)
+    expect(dailyContext).toMatch(/^Monthly 庚子 .* from 2026-12-07 \(began today\) · next /m)
+    expect(dailyContext).toMatch(/^today's planets \(2026-12-07\): Moon in /m)
     for (const moon of dailyContext.split('\n').filter((l) => l.startsWith('  Moon(t) '))) {
       expect(moon).toMatch(/ \(today\)$/)
     }
@@ -175,25 +180,5 @@ describe('formatTransitRows — Moon row label (H4 follow-up)', () => {
     expect(formatTransitRows([moonRow], 'en', '2026-12-07', '2026-12-07')[1]).toMatch(/ \(today\)$/)
     expect(formatTransitRows([moonRow], 'en', '2026-12-07')[1]).toMatch(/ \(today\)$/)
     expect(formatTransitRows([moonRow], 'ko', '2026-12-07')[1]).toMatch(/ \(오늘\)$/)
-  })
-})
-
-describe('destiny system prompt states the date convention truthfully (H4)', () => {
-  it('EN: dated lines are birth-timezone dates; the user today is the viewer date, which the tags follow', () => {
-    const p = buildDestinyCounselorPrompt('en', { saju: true, astro: true })
-    expect(p).not.toContain("(the user's local dates)")
-    expect(p).toContain('sits on one timeline in the birth time zone named on that line')
-    expect(p).toContain(
-      'Today is the "# Today" date, or the viewer\'s local date if that line shows one, and the (today)/(tomorrow) tags follow it.'
-    )
-  })
-
-  it('KO: same rule, paired', () => {
-    const p = buildDestinyCounselorPrompt('ko', { saju: true, astro: true })
-    expect(p).not.toContain('(사용자 현지 날짜)')
-    expect(p).toContain('그 줄에 적힌 출생 시간대 기준의 한 타임라인이에요')
-    expect(p).toContain(
-      "오늘은 '# 오늘' 줄의 날짜, 그 줄에 보는 사람의 현지 날짜가 있으면 그 날짜이고, (오늘)/(내일) 표시도 그걸 따라요."
-    )
   })
 })
