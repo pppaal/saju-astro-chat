@@ -65,6 +65,13 @@
   --site-el-earth: #d3a440;
   --site-el-metal: #cfd8de;
 
+  /* The ground of a day, as the marks of the calendar tint it on a sheet (fortune/markInk.ts): good, best,
+     take it easy, no mark. For the pictures of the thirteen kinds of days (KindPicture). */
+  --site-day-good: #eddcb8;
+  --site-day-best: #d9b365;
+  --site-day-easy: #ccd3d7;
+  --site-day-none: #ebe3d3;
+
   /* Type: text never below 16px, legal lines never below 14px */
   --site-text-legal: 0.875rem;
   --site-text-small: 1rem;
