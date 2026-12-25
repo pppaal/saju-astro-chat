@@ -991,11 +991,12 @@ function dayLines(
   v: CoupleView,
   dates: readonly string[],
   lang: SheetLang,
-  opts: { best: number; rows: boolean; forLove?: boolean; soon?: boolean }
+  opts: { best: number; rows: boolean; from?: string; forLove?: boolean; soon?: boolean }
 ): string[] {
   const forLove = v.love && opts.forLove !== false
   const all = scoreDays(v, dates, lang, forLove)
-  const open = all.filter((d) => !d.clash.length && suits(d) && d.count > 0)
+  const { from = v.today } = opts
+  const open = all.filter((d) => !d.clash.length && suits(d) && d.count > 0 && d.ymd >= from)
   const calm = open.filter((d) => !d.hardMonth)
   const ranked = [...(calm.length ? calm : open)].sort(
     (x, y) => y.score - x.score || suits(y) - suits(x) || x.ymd.localeCompare(y.ymd)
@@ -1062,6 +1063,8 @@ export interface CoupleWanted {
   soon?: readonly string[]
   /** 짚은 달에 무엇을 하려는 말인가 — 'till march' 면 false. */
   plan?: boolean
+  /** 고른 날의 첫날 — 오늘이 거의 지났으면 내일(firstOpenDay). 없으면 오늘. */
+  from?: string
   /** plan 과 soon 의 날을 짝의 글자로 고르나 — 결혼식이나 데이트의 날일 때만. */
   forLove?: boolean
 }
@@ -1106,7 +1109,7 @@ export function coupleExtraRows(v: CoupleView, wanted: CoupleWanted, lang: Sheet
   const asked = wanted.dates ?? []
   // 달을 한둘만 말했으면 그 달의 고른 날을 — 날을 묻지 않았어도 할 일의 날짜 하나는 말할 수 있다.
   const named = wanted.months ?? []
-  const { soon = [], forLove } = wanted
+  const { soon = [], forLove, from } = wanted
   const plan =
     asked.length || named.length > 2 || wanted.plan === false
       ? []
@@ -1128,12 +1131,14 @@ export function coupleExtraRows(v: CoupleView, wanted: CoupleWanted, lang: Sheet
       ],
       lang
     ),
-    ...sheetLine('extra days', () => dayLines(v, asked, lang, { best: BEST_DAYS, rows: true })),
+    ...sheetLine('extra days', () =>
+      dayLines(v, asked, lang, { best: BEST_DAYS, rows: true, from })
+    ),
     ...sheetLine('plan days', () =>
-      dayLines(v, plan, lang, { best: PLAN_DAYS, rows: false, forLove })
+      dayLines(v, plan, lang, { best: PLAN_DAYS, rows: false, from, forLove })
     ),
     ...sheetLine('soon days', () =>
-      dayLines(v, soon, lang, { best: PLAN_DAYS, rows: false, forLove, soon: true })
+      dayLines(v, soon, lang, { best: PLAN_DAYS, rows: false, from, forLove, soon: true })
     ),
     ...sky,
   ]

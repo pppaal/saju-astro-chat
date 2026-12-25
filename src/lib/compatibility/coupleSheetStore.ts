@@ -13,7 +13,14 @@ import {
 } from '@/lib/compatibility/coupleSheet'
 import { monthOnlyAsEnd } from '@/lib/destiny/askedSpan'
 import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
-import { askedTimes, datesOf, eclipseLine, extrasBlock, SOON_DAYS } from '@/lib/destiny/sheetExtras'
+import {
+  askedTimes,
+  datesOf,
+  eclipseLine,
+  extrasBlock,
+  firstOpenDay,
+  SOON_DAYS,
+} from '@/lib/destiny/sheetExtras'
 import { sheetLine, type SheetPerson, type SheetSource } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 import { sheetFingerprint, sheetKeys, storedSheet, withSomeData } from '@/lib/destiny/sheetStore'
@@ -115,6 +122,7 @@ export async function buildCoupleSheetExtras(turn: Turn): Promise<string> {
       years: [...new Set(years)],
       soon: soon ? datesOf({ from: today, through: addDaysYmd(today, SOON_DAYS - 1) }) : [],
       plan: !monthOnlyAsEnd(texts.map((t) => (typeof t === 'string' ? t : t.text))),
+      from: firstOpenDay(turn.now, timeZone),
       forLove: asksOfLoveDay(texts),
     },
     lang

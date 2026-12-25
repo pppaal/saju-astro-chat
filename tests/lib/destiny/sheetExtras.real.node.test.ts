@@ -191,6 +191,32 @@ describeRealEphemeris('rows added for one question', () => {
     expect(loadMonth).toHaveBeenCalledTimes(1)
   })
 
+  it('from eight in the evening, in the time zone of the reader, today is no longer a marked good day', async () => {
+    const marked = (iso: string, k: string) => ({
+      iso,
+      k,
+      score: 5,
+      lineParts: { rest: 'x.' },
+      good: [],
+    })
+    const loadMonth = async () => ({
+      days: [
+        marked('2026-12-05', 'best'),
+        marked('2026-12-05', 'easy'),
+        marked('2026-12-29', 'good'),
+      ],
+    })
+    const line = async (now: string, viewerTimeZone = 'Asia/Seoul') => {
+      const opts = { loadMonth, now: new Date(now), viewerTimeZone }
+      const said = await ask(['Which day in December 2026 is best?'], opts)
+      expect(said).toContain("- Days to go easy in this site's calendar: Sat, Dec 5, 2026")
+      return /- Good days in this site's calendar: ([^\n]*)/.exec(said)![1]
+    }
+    expect(await line('2026-12-05T10:59:00Z')).toBe('Sat, Dec 5, 2026: x; Tue, Dec 29, 2026: x')
+    expect(await line('2026-12-05T11:00:00Z')).toBe('Tue, Dec 29, 2026: x')
+    expect(await line('2026-12-05T11:00:00Z', 'Europe/London')).toContain('Dec 5')
+  })
+
   it('astrology alone: exact dates, no saju word', async () => {
     const sources = { saju: false, astro: true }
     for (const q of ['Which day in March 2027 is good to sign?', 'How is 2030 for me?']) {

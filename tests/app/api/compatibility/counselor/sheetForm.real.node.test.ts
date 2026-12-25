@@ -201,6 +201,22 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     expect(trip.userPrompt).toMatch(/\n- Good days in the time asked about/)
   })
 
+  it('from eight in the evening of the one who asks, today is no longer a good day to tell somebody', async () => {
+    const good = async (now: string, userTimezone: string) => {
+      vi.setSystemTime(new Date(now))
+      const { userPrompt } = await send('When do I tell her about the loan?', { userTimezone })
+      return userPrompt.match(/\n- Good days in the next two weeks [^\n]*/)?.[0] ?? ''
+    }
+    // December 30 joins the day letters of both.
+    const today = 'Wed, Dec 30, 2026 (for both)'
+    expect(await good('2026-12-31T01:59:00Z', 'America/Chicago')).toContain(today)
+    const late = await good('2026-12-31T02:00:00Z', 'America/Chicago')
+    expect(late).toMatch(/(?:Dec \d+, 2026|Jan \d+, 2027)/)
+    expect(late).not.toContain('Dec 30')
+    // The same moment is six o'clock further west.
+    expect(await good('2026-12-31T02:00:00Z', 'America/Los_Angeles')).toContain(today)
+  })
+
   it('June the person is not June the month', async () => {
     const { userPrompt } = await send('Is June good for me?')
     expect(userPrompt).not.toContain('More of the data')

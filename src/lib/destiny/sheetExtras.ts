@@ -454,9 +454,19 @@ export function eclipseLine(v: SheetView, lang: SheetLang, who = ''): string {
     : ''
 }
 
-/** 이 사이트의 달력이 표시한 날 — 날마다 까닭 하나. */
-function markedLines(days: readonly MarkedDay[], today: string, lang: SheetLang): string[] {
-  const { best, hard } = pickDays(days, today)
+/** 고른 좋은 날의 첫날 — 저녁 여덟 시부터는 오늘 할 일이 거의 끝났으니 내일부터다. */
+export const firstOpenDay = (now: Date, timeZone: string): string =>
+  ymdInTz(now.getTime() + 4 * 60 * 60_000, timeZone)
+
+/** 이 사이트의 달력이 표시한 날 — 날마다 까닭 하나. from = 좋은 날의 첫날. */
+function markedLines(
+  days: readonly MarkedDay[],
+  today: string,
+  from: string,
+  lang: SheetLang
+): string[] {
+  const { best } = pickDays(days, from)
+  const { hard } = pickDays(days, today)
   const row = (label: string, xs: readonly MarkedDay[]) =>
     xs.length
       ? [
@@ -486,6 +496,7 @@ async function markedRows(
   v: SheetView,
   months: readonly NamedMonth[],
   loadMonth: LoadMonth | undefined,
+  from: string,
   lang: SheetLang
 ): Promise<string[]> {
   if (!v.saju || !v.sky || !loadMonth) return []
@@ -494,7 +505,7 @@ async function markedRows(
   const got = await Promise.all(
     months.map((m) => loadMonth(person, monthRange(m).from.slice(0, 7)))
   )
-  return got.flatMap((m) => (m ? markedLines(m.days, v.today, lang) : []))
+  return got.flatMap((m) => (m ? markedLines(m.days, v.today, from, lang) : []))
 }
 
 export interface SheetExtrasOptions {
@@ -515,7 +526,8 @@ export async function buildSheetExtras(
 ): Promise<string> {
   const { texts, lang, now, sources, loadMonth } = opts
   const { timeZone } = person
-  const today = ymdInTz(now, opts.viewerTimeZone ?? timeZone)
+  const clock = opts.viewerTimeZone ?? timeZone
+  const today = ymdInTz(now, clock)
   const birthYear = Number(person.birthDate.slice(0, 4))
   const asked = askedTimes(texts, { birthYear, today, timeZone })
   // 식은 이번 질문이 식을 물을 때만 — 겁먹고 토성을 묻는 사람에게 묻지 않은 날들을 주지 않는다.
@@ -546,7 +558,7 @@ export async function buildSheetExtras(
       },
     ],
     ['sky', () => skyRows(v, asked, lang)],
-    ['marked days', () => markedRows(v, days, loadMonth, lang)],
+    ['marked days', () => markedRows(v, days, loadMonth, firstOpenDay(now, clock), lang)],
     ['days', () => dayRows(v, asked, lang)],
     ['eclipses', () => (eclipses ? sheetLine('eclipses', () => eclipseLine(v, lang)) : [])],
   ]

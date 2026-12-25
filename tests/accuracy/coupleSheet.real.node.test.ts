@@ -679,6 +679,21 @@ describe('couple sheet: our count', () => {
     for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(0)
   })
 
+  it('takes the good days from the first day the caller names', async () => {
+    let today = 0
+    for (const c of cases) {
+      const v = await viewOf(c)
+      const soon = Array.from({ length: 14 }, (_, i) => sky.addDaysYmd(v.today, i))
+      const good = (from?: string) =>
+        coupleExtraRows(v, { soon, from, forLove: false }, 'en')
+          .filter((l) => l.startsWith('- Good days'))
+          .flatMap((l) => read.datesIn(l, 'en'))
+      if (good().includes(v.today)) today++
+      expect(good(soon[1]), describeCouple(c)).not.toContain(v.today)
+    }
+    expect(today).toBeGreaterThan(0)
+  })
+
   it('brings the rows of any other time that is asked for, once', async () => {
     const tenDays = Array.from({ length: 10 }, (_, i) => sky.addDaysYmd('2027-01-05', i))
     const v = await loadCoupleView(pair, { now, sources: SAJU })
