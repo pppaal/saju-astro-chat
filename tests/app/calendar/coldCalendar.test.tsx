@@ -1,9 +1,9 @@
 /**
  * 처음 온 /calendar 의 'Example' 달(SamplePeek)과 /calendar/preview 의 'Make yours, free'(성장 계획 #4).
  *  - 예시 달은 받은 모델(실제 엔진 출력)만 그린다 — 이름표 'Example', 만든 인물 한 줄, 이유 한 줄,
- *    'See an example first' → /calendar/preview. 모델이 없으면 이름표 · 링크만(폼은 늘 뜬다, coldGate.test.tsx).
+ *    'Open this example' → /calendar/preview. 모델이 없으면 이름표 · 링크만(폼은 늘 뜬다, coldGate.test.tsx).
  *  - 압축 달력과 같은 그림: data-kind 는 엔진 종류, data-mark 는 그려지는 표시(중간인 날은 빈칸), 4 항목 열쇠 줄.
- *  - peekReasonDay: 오늘(포함)부터 다음 좋은 날 → 없으면 그 달 최고의 날 → 없으면 null.
+ *  - peekDay: 오늘(포함)부터 다음 좋은 날 → 없으면 그 달 최고의 날 → 없으면 null.
  *  - 예시 화면의 'Make yours' 는 머리 줄 링크(FortuneCalendar) — 붙어 다니던 'Make mine' 막대는 없앴다.
  */
 import React from 'react'
@@ -15,7 +15,8 @@ import type {
   PlainDay,
   PlainMonth,
 } from '@/lib/calendar-engine/plain/plainTypes'
-import SamplePeek, { SamplePeekSkeleton, peekReasonDay } from '@/app/calendar/SamplePeek'
+import SamplePeek, { SamplePeekSkeleton } from '@/app/calendar/SamplePeek'
+import { peekDay } from '@/app/calendar/preview/exampleLines'
 import { MAKE_MINE_HREF, makeMineLabel } from '@/app/calendar/preview/makeMine'
 import { drawnState } from '@/lib/calendar-engine/plain/plainWords'
 import { sampleBornLine } from '@/app/calendar/preview/sample'
@@ -48,21 +49,21 @@ const kinds: DayKind[] = Array.from({ length: 31 }, (_, i) =>
   i === 20 ? 'best' : i % 5 === 0 ? 'good' : i % 7 === 3 ? 'easy' : 'ordinary'
 )
 
-describe('peekReasonDay', () => {
+describe('peekDay', () => {
   const m = month(kinds, 21)
   it('picks the next good day from today (today included)', () => {
-    expect(peekReasonDay(m, '2026-12-11')?.d).toBe(11)
-    expect(peekReasonDay(m, '2026-12-12')?.d).toBe(16)
+    expect(peekDay(m, '2026-12-11')?.d).toBe(11)
+    expect(peekDay(m, '2026-12-12')?.d).toBe(16)
   })
   it('falls back to the best day when no good day is left', () => {
     const late = month(
       kinds.map((k, i) => (i < 20 ? k : 'ordinary')),
       6
     )
-    expect(peekReasonDay(late, '2026-12-25')?.d).toBe(6)
+    expect(peekDay(late, '2026-12-25')?.d).toBe(6)
   })
   it('returns null for a month with no good day at all', () => {
-    expect(peekReasonDay(month(Array(31).fill('ordinary'), null), '2026-12-01')).toBeNull()
+    expect(peekDay(month(Array(31).fill('ordinary'), null), '2026-12-01')).toBeNull()
   })
 })
 
@@ -106,10 +107,62 @@ describe('SamplePeek', () => {
     expect(why.textContent).toBe('For this person: reason 16')
     const link = screen.getByTestId('see-example')
     expect(link.getAttribute('href')).toBe('/calendar/preview')
-    expect(link.textContent).toContain('See an example first')
+    expect(link.textContent).toContain('Open this example')
     // 칸은 누를 수 없다(버튼 · 링크 없음 — 링크는 예시 전체 하나뿐).
     expect(peek.querySelectorAll('button').length).toBe(0)
     expect(peek.querySelectorAll('a').length).toBe(1)
+  })
+
+  const studyDay = (skyState: string, skyWhy: string) => {
+    const [m] = model.months
+    const days = m.days.map((d) =>
+      d.d === 16
+        ? ({
+            ...d,
+            acts: {
+              kind: 'study',
+              side: 'do',
+              title: 'Good day for studying',
+              lead: 'do',
+              sajuWhy: 'Korean astrology (saju): one.',
+              skyWhy,
+              skyState,
+              words: ['reading', 'test prep', 'a language'],
+              do: { text: 'Take the free trial class.', why: 'Korean astrology (saju): one.' },
+              note: null,
+              next: null,
+              keys: [],
+            },
+          } as unknown as PlainDay)
+        : d
+    )
+    render(<SamplePeek model={{ ...model, months: [{ ...m, days }] }} locale="en" />)
+    return screen.getByTestId('sample-peek')
+  }
+
+  it('shows the picture, the name, one line and one reason of each system', () => {
+    const peek = studyDay('help', 'Western astrology: two.')
+    const picture = peek.querySelector('[data-kind="study"][data-state="good"]')!
+    // Beside its name the picture needs no words, and it comes only when it is near.
+    expect(picture.querySelector('img')!.getAttribute('alt')).toBe('')
+    expect(picture.querySelector('img')!.getAttribute('loading')).toBe('lazy')
+    expect(screen.getByText('Good day for studying')).toBeTruthy()
+    expect(screen.getByText('Take the free trial class.').textContent).toBe(
+      'For this person: Take the free trial class.'
+    )
+    expect(peek.textContent).toContain('Wed, Dec 16')
+    // The title above it promises the reasons, so this day has them.
+    expect(screen.getByText('Korean astrology (saju):').parentElement!.textContent).toBe(
+      'Korean astrology (saju): one.'
+    )
+    expect(peek.textContent!.match(/Western astrology/g)).toHaveLength(1)
+    expect(peek.textContent).toContain('Western astrology: two.')
+  })
+
+  it('leaves out Western astrology when it has nothing to say about that day', () => {
+    const peek = studyDay('none', 'Western astrology: nothing.')
+    expect(peek.textContent).toContain('Korean astrology (saju): one.')
+    expect(peek.textContent).not.toContain('Western astrology')
   })
 
   it('without a model: badge and link only', () => {

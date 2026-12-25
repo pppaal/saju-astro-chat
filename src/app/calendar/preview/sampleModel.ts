@@ -2,7 +2,8 @@
    예시 인물(sample.ts)의 그 달 쉬운 달력 모델 — 서버 전용.
    ───────────────────────────────────────────────────────────
    /calendar/preview(예시 달력 전체)와 처음 온 /calendar(폼 위 'Example' 달, 성장 계획 #4)가 같은
-   길을 쓴다 — 두 화면의 예시 달이 같은 엔진 출력이다(지어낸 데이터 없음).
+   길을 쓴다 — 두 화면의 예시 달이 같은 엔진 출력이다(지어낸 데이터 없음). 맨 먼저 보이는 할 일 한 줄만
+   예시 전용이다(exampleLines.ts) — 방문자의 달에서 같은 말을 다시 만나지 않게.
 
    - 예시도 보는 사람의 시계로 센다(정식 화면과 같은 하루 기준) — LA 에서 보면 LA 날짜.
    - 태어난 곳이 아닌 존의 새 빌드는 IP 당 분당 한도(allowSampleZoneBuild) — 넘으면 태어난 곳
@@ -33,6 +34,7 @@ import { deferToAfter } from '../deferWrite'
 import { letPageOut } from '../letPageOut'
 import { pageDayZoneInput } from '../dayBasisRequest'
 import { SAMPLE_BIRTH, samplePlace, sampleWhoLine } from './sample'
+import { withExampleLine } from './exampleLines'
 
 export async function loadSampleCalendarModel(
   lang: 'ko' | 'en',
@@ -93,7 +95,7 @@ export async function loadSampleCalendarModel(
     balanceStable: true,
     sample: true,
     who: `${sampleWhoLine(lang)} · ${samplePlace(lang)}`,
-    months: [month],
+    months: [withExampleLine(month, day.iso, locale)],
     birthDate: BIRTH.birthDate,
   })
 }

@@ -13,12 +13,13 @@
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
-import { dowHeads, longDate, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { dowHeads, longDate, say, ui } from '@/lib/calendar-engine/plain/plainWords'
 import { Button, IconButton } from '@/components/site/Button'
 import { Icon, MarkIcon } from './icons'
 import { Press } from './Press'
 import { cx, drawnState, drawnTitle, holidayOf, iconClass, markClass } from './calendarView'
 import { KeyLine } from './KeyLine'
+import { MonthTitle } from './MonthTitle'
 import styles from './FortuneCalendar.module.css'
 
 export interface MonthGridProps {
@@ -37,6 +38,10 @@ export interface MonthGridProps {
   onNextIntent: () => void
   onToday: () => void
   onOpen: (iso: string, trigger?: HTMLElement | null) => void
+  /** The plan of the month (calendarView.monthPlan). Left out: only the hint to tap a day. */
+  under?: string | null
+  /** The day itself stands right under the month, so the hint takes one line and no more. */
+  brief?: boolean
 }
 
 /** 칸의 읽기 이름 — 'Friday, December 18, today: In-between day, Christmas'. */
@@ -62,7 +67,7 @@ export function MonthGrid(p: MonthGridProps) {
     <section className={cx(styles.card, styles.monthCard)} aria-labelledby="fc-mtitle">
       <div className={styles.mhead}>
         <h1 id="fc-mtitle" className={styles.mtitle} aria-live="polite">
-          <span>{m.name}</span> <span className={styles.yr}>{m.y}</span>
+          <MonthTitle y={m.y} m={m.m} locale={L} />
         </h1>
         {!inMonth && (
           <Button kind="second" compact onClick={p.onToday}>
@@ -99,7 +104,7 @@ export function MonthGrid(p: MonthGridProps) {
       <div
         className={styles.grid}
         role="group"
-        aria-label={`${m.name} ${m.y}`}
+        aria-label={say.monthYear(m.y, m.m, L)}
         aria-busy={p.loading}
         data-rows={Math.ceil((m.firstDow + m.days.length) / 7)}
       >
@@ -140,7 +145,14 @@ export function MonthGrid(p: MonthGridProps) {
           )
         })}
       </div>
-      <p className={styles.mnote}>{ui('tapWhy', L)}</p>
+      <p className={cx(styles.mnote, p.brief && styles.brief)}>
+        {p.under && (
+          <>
+            <span data-engine-text="">{p.under}</span>{' '}
+          </>
+        )}
+        <span className={styles.whole}>{ui('tapWhy', L)}</span>
+      </p>
     </section>
   )
 }

@@ -1,11 +1,15 @@
 /**
- * What the main screen says about today: the same day, the same mark and the same sentence as the Today card
- * of the calendar (TodayCard.tsx), short enough for one band. Only the names of the three marked days are
- * the main screen's own. Pure: the month comes from loadPlainMonth(), the date from the caller.
+ * What the main screen says about today: the same day, the same mark, the same name, picture and things as
+ * the calendar (TodayCard.tsx and DayFace.tsx), short enough for one band. Pure: the month comes from
+ * loadPlainMonth(), the date from the caller.
+ *
+ * A month stored before the thirteen kinds has the name of the mark and one sentence (dayAnswer).
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
-import type { PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
-import { drawnState, gloss, say, shortDate } from '@/lib/calendar-engine/plain/plainWords'
+import type { DayActs, KindId, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
+import { dayAnswer } from '@/lib/calendar-engine/plain/dayAnswer'
+import { drawnState, say, shortDate } from '@/lib/calendar-engine/plain/plainWords'
+import { dayTitle } from './calendarView'
 
 export interface TodayAnswer {
   /** 'YYYY-MM-DD' */
@@ -14,6 +18,21 @@ export interface TodayAnswer {
   kind: 'best' | 'good' | 'easy' | 'plain'
   title: string
   line: string
+  /** What the day is about: its picture. Missing in a day stored before the thirteen kinds. */
+  about?: KindId | 'any'
+  /** Under 19: the picture of school instead of work. */
+  young?: true
+}
+
+/** Two rows of the band. */
+const ROOM = 48
+
+/** The things of the day, as many as the band has room for. A sun day without one kind has its line. */
+function thingsOf(acts: DayActs): string {
+  const words = acts.words ?? []
+  const all = words.join(' · ')
+  if (!all) return acts.do?.text ?? acts.leave?.text ?? ''
+  return all.length <= ROOM ? all : words.slice(0, 2).join(' · ')
 }
 
 const TITLES: Record<TodayAnswer['kind'], Record<AppLocale, string>> = {
@@ -22,10 +41,6 @@ const TITLES: Record<TodayAnswer['kind'], Record<AppLocale, string>> = {
   easy: { en: 'Take it easy', ko: '쉬어 가는 날' },
   plain: { en: 'In-between day', ko: '중간인 날' },
 }
-
-/** The calendar's own sentence for a day, as its Today card writes it. */
-export const dayLine = (day: PlainDay, locale: AppLocale, lunarYearAnimal?: string): string =>
-  gloss(day.lineParts?.rest ?? day.line, locale, { lunarYearAnimal })
 
 /** null when the month does not hold that date. */
 export function todayAnswer(
@@ -38,6 +53,11 @@ export function todayAnswer(
   if (!day) return null
   const mark = drawnState(day.k)
   const kind = mark === 'none' ? 'plain' : mark
+  if (day.acts?.kind) {
+    const { kind: about, young } = day.acts
+    const line = thingsOf(day.acts)
+    return { date, kind, title: dayTitle(day, locale), line, about, ...(young && { young }) }
+  }
   const next =
     kind === 'plain'
       ? month.days.find((d) => d.iso > date && ['good', 'best'].includes(drawnState(d.k)))?.iso
@@ -48,6 +68,6 @@ export function todayAnswer(
     title: TITLES[kind][locale],
     line: next
       ? `${say.nextGoodLead(locale)} ${shortDate(next, locale)}${locale === 'en' ? '.' : ''}`
-      : dayLine(day, locale, lunarYearAnimal),
+      : dayAnswer(day, locale, { isToday: true, lunarYearAnimal }).line,
   }
 }

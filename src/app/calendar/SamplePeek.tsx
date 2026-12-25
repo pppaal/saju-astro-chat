@@ -4,50 +4,40 @@
    낯선 사람이 달력을 한 번도 못 보고 생년월일 폼부터 만났다. 이제 폼 위에 /calendar/preview 의
    예시 인물(sample.ts) 그 달을 작게 그린다 — 실제 엔진 출력(sampleModel.ts), 지어낸 데이터 없음.
 
-   - 상태 없는 표시 컴포넌트(서버에서 그린다). 칸은 누를 수 없고, 'See an example first' 링크가
+   - 상태 없는 표시 컴포넌트(서버에서 그린다). 칸은 누를 수 없고, 'Open this example' 링크가
      예시 달력 전체(/calendar/preview)로 간다.
    - 진짜 달력의 카드 · 격자 · 열쇠 줄을 그대로 쓴다(FortuneCalendar.module.css · KeyLine) — 두 달이
      다르게 보일 수 없다. 표시는 drawnState(엔진 PlainDay.k)뿐. 이 카드만의 것은 samplePeek.module.css.
-   - 이유 한 줄 = 오늘부터 다음 좋은 날의 'Why:' 짧은 문장(because.short, 없으면 그날 한 줄)을 화면
-     풀이(gloss, EN 만)에 넣어. 앞에 'For this person:' — 엔진 문장은 2인칭이라 내 이야기로 읽히지 않게.
+   - 격자 아래 = 오늘부터 다음 좋은 날 하루: 그날의 그림 · 이름 · 할 일 한 줄(exampleLines) · 이유. 이유는
+     사주 한 줄과 서양 점성술 한 줄이고, 할 말이 없는 쪽은 여기서 아예 뺀다(제목이 약속한 'with the reason
+     for each' 를 여기서 보인다). 할 일 앞에 'For this person:' — 내 이야기로 읽히지 않게.
+     종류(acts.kind)가 없는 옛 달은 그림 없이 예전처럼 할 일과 이유 한 줄(dayAnswer).
    - 예시 달을 못 만들면(model null) 이름표와 링크만 — 폼은 늘 뜬다.
    ============================================================ */
 
 import type { AppLocale } from '@/i18n/localeSwitch'
-import type {
-  PlainCalendarModel,
-  PlainDay,
-  PlainMonth,
-} from '@/lib/calendar-engine/plain/plainTypes'
+import type { PlainCalendarModel } from '@/lib/calendar-engine/plain/plainTypes'
+import { dowHeads, drawnState, say, shortDate, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { dayAnswer } from '@/lib/calendar-engine/plain/dayAnswer'
 import {
-  dowHeads,
-  drawnState,
-  drawnTitle,
-  say,
-  shortDate,
-} from '@/lib/calendar-engine/plain/plainWords'
-import { gloss } from '@/lib/calendar-engine/plain/plainGloss'
-import { undateText } from '@/lib/calendar-engine/derivers/datedText'
-import { cx, iconClass, isGood, markClass } from '@/components/calendar/fortune/calendarView'
+  cx,
+  dayTitle,
+  iconClass,
+  markClass,
+  wholeTimes,
+} from '@/components/calendar/fortune/calendarView'
+import { WhyText, dayWhy } from '@/components/calendar/fortune/DayFace'
 import calendar from '@/components/calendar/fortune/FortuneCalendar.module.css'
 import { IconSprite, MarkIcon } from '@/components/calendar/fortune/icons'
 import { KeyLine } from '@/components/calendar/fortune/KeyLine'
+import { MonthTitle } from '@/components/calendar/fortune/MonthTitle'
 import { markInk } from '@/components/calendar/fortune/markInk'
+import { KindPicture } from '@/components/site/KindPicture'
 import { Loading } from '@/components/site/Loading'
 import { COLD_CALENDAR_EXAMPLE_HREF, samplePeekCopy, samplePeekGridLabel } from './coldGateCopy'
+import { peekDay } from './preview/exampleLines'
 import { sampleBornLine } from './preview/sample'
 import styles from './samplePeek.module.css'
-
-/**
- * 이유를 보여 줄 하루 — 오늘(포함)부터 그 달의 다음 좋은 날, 없으면 그 달 최고의 날, 그것도 없으면
- * null. 순수 함수(오늘은 모델의 todayIso).
- */
-export function peekReasonDay(month: PlainMonth, todayIso: string): PlainDay | null {
-  const next = month.days.find((d) => d.iso >= todayIso && isGood(d))
-  if (next) return next
-  if (month.best) return month.days.find((d) => d.d === month.best) ?? null
-  return null
-}
 
 function ExampleLink({ locale }: { locale: AppLocale }) {
   return (
@@ -62,7 +52,7 @@ function Top({ locale, who }: { locale: AppLocale; who?: string }) {
   return (
     <p className={styles.top}>
       <b>{samplePeekCopy(locale).badge}</b>
-      {who && <span>{who}</span>}
+      {who && <span>{wholeTimes(who)}</span>}
     </p>
   )
 }
@@ -101,9 +91,13 @@ export default function SamplePeek({
   const L = model.locale
   const todayIso = model.todayIso
   const blanks = Array.from({ length: m.firstDow }, (_, i) => i)
-  const why = peekReasonDay(m, todayIso)
-  const whyIsToday = why?.iso === todayIso
-  const whyText = why ? (why.ev?.because.short ?? why.line) : ''
+  const why = peekDay(m, todayIso)
+  const answer = why
+    ? dayAnswer(why, L, { isToday: why.iso === todayIso, lunarYearAnimal: model.lunarYearAnimal })
+    : null
+  const reasons = why?.acts?.kind
+    ? dayWhy(why.acts, L).shown.filter((x) => x !== ui('skyNone', L))
+    : []
   const gridLabel = samplePeekGridLabel(m.name, m.y, m.counts.good, m.counts.easy, L)
 
   return (
@@ -117,7 +111,7 @@ export default function SamplePeek({
       <IconSprite lines={[]} />
       <Top locale={L} who={sampleBornLine(L)} />
       <h2 id="sample-peek-title" className={calendar.mtitle}>
-        {m.name} <span className={calendar.yr}>{m.y}</span>
+        <MonthTitle y={m.y} m={m.m} locale={L} />
         <span className={styles.zone}> · {say.zoneTime(model.zone, L)}</span>
       </h2>
       <div className={calendar.grid} aria-hidden="true">
@@ -155,16 +149,29 @@ export default function SamplePeek({
       <KeyLine locale={L} />
       {why ? (
         <div className={styles.why}>
-          <p>
+          {why.acts?.kind && (
+            <KindPicture
+              kind={why.acts.kind}
+              young={why.acts.young}
+              state={drawnState(why.k)}
+              size="large"
+              className={styles.pic}
+            />
+          )}
+          <p>{shortDate(why.iso, L)}</p>
+          <p className={styles.name}>
+            <span className={calendar.verdict}>{dayTitle(why, L)}</span>
             <MarkIcon mark={drawnState(why.k)} className={iconClass(drawnState(why.k))} />
-            <b>{shortDate(why.iso, L)}</b> · {drawnTitle(why.k, L)}
           </p>
           <p>
-            <b>{samplePeekCopy(L).forWho}</b>{' '}
-            {gloss(whyIsToday ? whyText : undateText(whyText, L === 'ko'), L, {
-              lunarYearAnimal: model.lunarYearAnimal,
-            })}
+            <b>{samplePeekCopy(L).forWho}</b> {answer?.line}
+            {!why.acts?.kind && answer?.why && ` ${answer.why}`}
           </p>
+          {reasons.map((x) => (
+            <p key={x} className={styles.reason}>
+              <WhyText text={x} />
+            </p>
+          ))}
         </div>
       ) : null}
       <ExampleLink locale={L} />

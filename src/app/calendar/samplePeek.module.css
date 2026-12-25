@@ -5,6 +5,7 @@
 .peek {
   margin-inline: -6px;
   padding: 14px 6px 4px;
+  word-break: keep-all;
 }
 
 @media (min-width: 672px) {
@@ -51,28 +52,40 @@
   height: 42px;
 }
 
+/* One day of the example under the month: its picture, its name and one thing to do. */
 .why {
-  margin: 6px 6px 0;
-  padding-top: 10px;
-  border-top: var(--site-line-thin);
+  margin: 10px 6px 0;
   font-size: var(--site-text-small);
   line-height: 1.4;
+}
+
+.pic {
+  margin-bottom: 10px;
+  border: var(--site-line);
 }
 
 .why p {
   margin: 0;
 }
 
-.why p + p {
-  margin-top: 4px;
+.why .name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--site-gap-2);
+  margin-bottom: 6px;
+  color: var(--site-ink);
 }
 
-.why svg {
-  display: inline-block;
-  width: 22px;
-  height: 22px;
-  margin: -3px 6px 0 0;
-  vertical-align: middle;
+.why .reason {
+  margin-top: 6px;
+  color: var(--site-ink-2);
+}
+
+.name svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
 }
 
 .link {
@@ -88,9 +101,9 @@
   text-underline-offset: 4px;
 }
 
-/* As high as a month of five weeks with its reason. */
+/* As high as a month of five weeks with its day. */
 .waiting {
   display: grid;
   place-content: center;
-  min-height: 400px;
+  min-height: 39.5rem;
 }

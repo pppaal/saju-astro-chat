@@ -18,6 +18,7 @@ import {
   clearBirthRouteFailure,
   sameBirthQuery,
 } from '@/components/birth/birthRouteFailure'
+import { START_WORDS } from '@/components/birth/paper/words'
 import type { AppLocale } from '@/i18n/localeSwitch'
 
 /** 다른 사람의 달력(받은 링크)을 고칠 때 — 내 저장 정보는 그대로 둔다. */
@@ -73,9 +74,16 @@ export default function EditBirth({
       persist={own}
       signedIn={signedIn}
       title={copy.title}
-      // 'Kept on this device, not in an account.' 는 손님에게만 맞는 말이다.
-      subtitle={own ? (signedIn === false ? copy.subtitle : undefined) : OTHER_PERSON_NOTE[locale]}
+      // START_WORDS.kept(이 기기에 저장)는 손님에게만 맞는 말이다.
+      subtitle={
+        own
+          ? signedIn === false
+            ? START_WORDS[locale].kept
+            : undefined
+          : OTHER_PERSON_NOTE[locale]
+      }
       submitLabel={copy.submitLabel}
+      goTo={addTime ? 'time' : undefined}
       onClose={onClose}
       onDeleted={() => window.location.assign('/calendar')}
       onSaved={(info) => {

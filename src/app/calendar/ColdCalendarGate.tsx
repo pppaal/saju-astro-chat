@@ -3,7 +3,7 @@
    ───────────────────────────────────────────────────────────
    약속 한 줄('Your good and take-it-easy days this month, with the reason for each.') · 'Free, no
    sign-in.' · 예시 인물의 그 달('Example', 실제 엔진 출력 — sampleModel.ts) · 그 아래(넓은 화면은 옆)
-   폼. 'See an example first' 는 예시 달력 전체(/calendar/preview)로 간다.
+   폼. 'Open this example' 은 예시 달력 전체(/calendar/preview)로 간다.
 
    - 예시 달은 Suspense 로 흘려 보낸다 — 폼(클라이언트)은 예시를 기다리지 않는다.
    - 예시를 못 만들면(엔진 오류) 이름표 · 링크만 — 폼은 늘 뜬다.
@@ -66,7 +66,7 @@ export default function ColdCalendarGate({ lang }: { lang: 'ko' | 'en' }) {
           </Suspense>
         )}
         <div data-bottom-cards-aside="">
-          <Section id={FORM_ID} title={form.title} lead={form.subtitle}>
+          <Section id={FORM_ID} title={form.title}>
             {/* 폼은 10KB(연도만 128줄) — 따로 보내야 제목과 예시 달이 기다리지 않는다(firstScreen.tsx). */}
             <Suspense fallback={<div className={styles.formSpace} />}>
               <ColdBirth locale={lang} button={form.submitLabel} />
