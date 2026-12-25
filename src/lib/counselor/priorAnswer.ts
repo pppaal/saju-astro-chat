@@ -1,7 +1,7 @@
 /**
  * 다음 질문에 함께 보내는 앞 답의 짧은 기억(순수) — 긴 답을 통째로 다시 보내면 질문마다 값이 붙고, 앞에서부터 잘라
  * 보내면(promptSafety 의 8,000자) 뒤쪽의 때와 맺음말을 잊는다. 그래서 제목, 제목 아래 첫 문장, 해나 달을 말한 문장,
- * 첫 문단과 끝 문단만 원래 순서로 남긴다. 표는 뺀다: 계산표가 요청마다 다시 실린다.
+ * 첫 문단과 끝 문단만 원래 순서로 남긴다. 표는 때를 말한 줄만 남긴다: 달마다의 표에 그 답이 권한 때와 할 일이 있다.
  *
  * 같은 답은 언제나 같은 글이 된다 — 지난 대화의 앞부분이 턴마다 달라지면 저장해 둔 앞부분(prompt cache)을 버린다.
  */
@@ -21,6 +21,14 @@ const MARK = {
 const HEADING = /^#{1,6}\s+\S/
 /** 표의 줄과 가로줄. */
 const NOT_TEXT = /^(?:\||[-*_]{3,}$)/
+/** '| 2028년 봄 | **계약** |' → '2028년 봄 / 계약.' */
+const cellsOf = (row: string): string =>
+  `${row
+    .replace(/\*\*|__/g, '')
+    .split('|')
+    .map((cell) => cell.trim())
+    .filter(Boolean)
+    .join(' / ')}.`
 
 interface Piece {
   text: string
@@ -47,6 +55,10 @@ function piecesOf(answer: string): Piece[] {
     if (HEADING.test(line)) {
       first = true
       return [{ text: line, heading: true, rank: 0 }]
+    }
+    if (line.startsWith('|')) {
+      const [text, weight] = [cellsOf(line).slice(0, MAX_SENTENCE_CHARS), weightOf(line)]
+      return weight ? [{ text, heading: false, rank: 5 - weight }] : []
     }
     if (!isText(line)) return []
     return sentencesOf(line).map((said) => {

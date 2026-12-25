@@ -155,7 +155,9 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
   answer.
 - `src/lib/destiny/mustTell/` picks what the answer must not leave out and puts it
   right before the question. In the long form it also gives, for every named good
-  or careful time, all its months and all exact contacts, for and against.
+  or careful time, all its months and all exact contacts, for and against. A season
+  the question names comes first; a question about something of now gets the next
+  two or three months; a follow-up gets no time that was given before.
 - The tables hold values and names, no advice. What they mean for the person is
   left to the model.
 - `src/lib/destiny/sheetContext.ts` and `src/lib/compatibility/coupleSheetStore.ts`

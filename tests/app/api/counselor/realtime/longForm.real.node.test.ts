@@ -151,7 +151,7 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     })
     // The days inside the times, the list, the question last.
     const [days, list, question] = [
-      '[MONTHS AND DAYS INSIDE THE TIMES BELOW]',
+      '[MONTHS AND DAYS TO CHOOSE FROM]',
       '[Must not be left out]',
       'Should I change jobs next year?',
     ].map((x) => sent.userPrompt.indexOf(x))
@@ -239,4 +239,41 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     expect(next.userPrompt).toMatch(/\n- The month they ask about \(March 2027\): /)
     expect(next.userPrompt).not.toMatch(/\n- (?:Core nature|Work and talent|Good time)/)
   }, 60_000)
+
+  it('a follow-up that asks when gets other times than the answer before', async () => {
+    const asked = 'Should I open my own shop next summer? I would need a loan too.'
+    const listOf = (sent: Sent) =>
+      sent.userPrompt
+        .slice(sent.userPrompt.indexOf('[Must not be left out]'))
+        .split('\n')
+        .filter((row) => row.startsWith('- '))
+    const first = listOf(await send(asked))
+    // The season they name leads, with both of their matters after it.
+    expect(first[0]).toMatch(/^- The time they ask about: June to August 2027.* \/ hard then: /)
+    expect(first.join('\n')).toMatch(/\n- Work and talent: [\s\S]*\n- Money: /)
+    const sent = await send([
+      { role: 'user', content: asked, sources: BOTH },
+      { role: 'assistant', content: LONG_ANSWER, sources: BOTH },
+      { role: 'user', content: 'So when does money get easier?', sources: BOTH },
+    ])
+    const next = listOf(sent)
+    const topics = (rows: string[]) => rows.map((r) => r.split(': ')[0])
+    expect(topics(next).filter((t) => topics(first).includes(t))).toEqual([])
+    const seasons = (rows: string[]) =>
+      rows.filter((r) => /(?:time|ask about)[^:]*: /i.test(r)).map((r) => r.split(/: | \/ /)[1])
+    expect(seasons(next).length).toBeGreaterThan(0)
+    expect(next.join('\n')).toMatch(/\n- Another good time 1: /)
+    expect(seasons(next).filter((s) => seasons(first).includes(s))).toEqual([])
+    // The dates of the answer they have read go along, named as read.
+    expect(sent.userPrompt).toMatch(
+      /\[Dates you already gave\][^\n]*They have read these[^\n]*\n(?:- [^\n]*\n)*- Sign between October 8/
+    )
+  }, 60_000)
+
+  it('something that happened last week gets the next two or three months', async () => {
+    const sent = await send('My ex texted me last week. Should I answer?')
+    expect(sent.userPrompt).toMatch(
+      /\[Must not be left out\][^\n]*\n- The next two or three months: now to February 2027/
+    )
+  }, 30_000)
 })

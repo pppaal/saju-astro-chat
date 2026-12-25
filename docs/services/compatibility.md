@@ -34,7 +34,7 @@ status: living
   모은 짧은 목록이 따로 있다. 읽는 법과 메모가 없는 물음은 [[destiny-counselor|운명 상담사]]의 메모와 같다. 헤어질 때는
   고르지 않는다. 연인이나 부부가 아니면 끌리는 점과 때가 없고, 한 사람이라도 만 18세 미만이면 메모가 없다. 답마다 어느
   시스템으로 답했는지 기록해서(`sources`), 대화 도중에 시스템을 바꾸면 메모를 처음부터 다시 쓴다. 긴 답이면 두 사람의
-  자미두수와, 말할 때마다 그 안의 두 사람의 달과 정확히 닿는 날이 함께 붙는다
+  자미두수와, 말할 때마다 그 안의 두 사람의 달과 정확히 닿는 날이 함께 붙고, 질문이 짚은 철('this summer')이 맨 앞에 온다
 - 사주 cross 포맷: `sajuSynastryFormatter` · 점성: `synastry.ts` / `compositeChartFormatter`
 - 개인 사주 facts 재사용: `collectSajuFacts` ([[destiny-counselor|운명 상담사]]와 SSOT 공유)
 - 커플 표(해마다 · 연애의 해 · 달마다): `coupleTimeline.ts` — 사실만 적고 판정은 없다

@@ -8,7 +8,7 @@
 import { redactPersonalData } from '@/lib/llm/redactPersonalData'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 import { FOLLOW_UP } from '@/lib/prompts/counselorRules'
-import { usesSheet } from '@/lib/config/counselorForm'
+import { isLong, usesSheet } from '@/lib/config/counselorForm'
 import type { CounselorLang } from './counselorRequest'
 
 /** 싣는 답 — 대화의 첫 답과 가장 새 답 둘. 답 하나에서 뽑는 글자 수. */
@@ -88,5 +88,11 @@ export function buildPriorDatesLine(
     lang === 'ko'
       ? '[앞 답에서 이미 말한 때] 좋은 때, 조심할 때, 할 일의 날은 아래와 같게 둔다. 다른 일을 물으면 그 일의 때를 새로 말해도 되지만 아래와 부딪치지 않게 한다. 하나라도 바꾸면 바꾼다고 말하고 까닭을 적는다.'
       : '[Dates you already gave] Keep the same good time, careful time and task date. A different matter may have its own time, as long as it does not clash with these. If you change one, say that you are changing it and why.'
-  return `${head}\n${lines.join('\n')}\n\n${followUp}`
+  // 긴 답은 같은 때를 처음부터 다시 풀 자리가 넉넉해서, 이어지는 답이 앞의 답과 닮아졌다.
+  const again = !isLong()
+    ? ''
+    : lang === 'ko'
+      ? ' 이미 읽은 말이니 다시 풀지 않는다.'
+      : " They have read these, so don't go through them again."
+  return `${head}${again}\n${lines.join('\n')}\n\n${followUp}`
 }

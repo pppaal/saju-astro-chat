@@ -32,7 +32,8 @@ status: living
 ## 긴 답 (기본)
 
 - 부탁: [`counselorLong.ts`](../../src/lib/prompts/counselorLong.ts). 누구의 목소리인지, 긴 답이 무엇으로 채워지는지,
-  경우에 맞는 문장(두 사람, 한쪽 시스템만, 시간 미상), 안전 목록. 길이는 말이 아니라 차트의 사실로 채운다. 안전 목록은
+  경우에 맞는 문장(두 사람, 한쪽 시스템만, 시간 미상), 안전 목록. 길이는 말이 아니라 차트의 사실로 채우고, 차례는
+  시스템이 아니라 생활의 부분을 따른다. 날짜는 할 일이 달라지는 것만 말한다. 안전 목록은
   어느 모양에서나 같은 글이다. [`counselorLong.test.ts`](../../tests/lib/prompts/counselorLong.test.ts)가 글자 수와 안전
   목록을 지킨다. 짧은 답의 부탁은 [`counselorFree.ts`](../../src/lib/prompts/counselorFree.ts).
 - 자미두수: 사주와 점성술이 다 켜져 있으면 [`rawTables/ziwei.ts`](../../src/lib/destiny/rawTables/ziwei.ts)의 표 넷이 함께
@@ -42,7 +43,7 @@ status: living
   [`streamLimits.ts`](../../src/lib/counselor/streamLimits.ts)에 있다. 답은 요청을 받은 때부터 285초에 스스로 멈춘다. 경로의
   300초보다 먼저라서 그때까지 쓴 글이 저장된다. 끝나지 않은 답이 크레딧에 하는 일은 어느 모양에서나 같다.
 - 이어지는 질문에는 앞의 긴 답 전체가 아니라 짧은 기억이 간다([`priorAnswer.ts`](../../src/lib/counselor/priorAnswer.ts)):
-  제목, 제목마다 첫 문장, 날짜가 있는 문장, 마지막 문단, 많아도 4,000자. 같은 답은 늘 같은 글이 된다. 저장본과 화면에는
+  제목, 제목마다 첫 문장, 날짜가 있는 문장과 표의 줄, 마지막 문단, 많아도 4,000자. 같은 답은 늘 같은 글이 된다. 저장본과 화면에는
   답 전체가 남는다.
 
 ## 계산 원본 표
@@ -60,8 +61,10 @@ status: living
 - 빠지면 안 되는 것(긴 답): 아래 메모와 같은 사실에 자미두수가 더해지고([`mustTell/long.ts`](../../src/lib/destiny/mustTell/long.ts)),
   말할 때마다 그 안의 달 전부와 정확히 닿는 날 전부가 앞에 붙는다
   ([`longTimes.ts`](../../src/lib/destiny/mustTell/longTimes.ts)). 좋은 때는 그 안의 달도 좋아야 고른다. 달의 절반 이상이
-  부딪히거나 힘든 각이 도움 되는 각보다 많으면 '그나마 나은 때' 하나만 말한다. 이어 물으면 앞에서 부탁한 것은 모두 빼고 새
-  질문의 사실로 채운다. [`mustTellLong.real.node.test.ts`](../../tests/accuracy/mustTellLong.real.node.test.ts)가 지킨다.
+  부딪히거나 힘든 각이 도움 되는 각보다 많으면 '그나마 나은 때' 하나만 말하고, 일주와 부딪히는 앞뒤의 달은 좋은 때에서 잘라
+  낸다. 질문이 철이나 구간을 짚으면('내년 여름') 그때가 목록의 맨 앞에 오고, 지난주나 요즘의 일을 물으면 지금부터 두세 달이
+  온다. 한 질문에 주제가 둘이면(가게와 대출) 둘 다 담는다. 이어 물으면 앞에서 부탁한 이야기와 때는 모두 빼고 새 질문의
+  사실로 채운다. [`mustTellLong.real.node.test.ts`](../../tests/accuracy/mustTellLong.real.node.test.ts)가 지킨다.
 - 메모(짧은 답): [`mustTell/`](../../src/lib/destiny/mustTell/index.ts). 이 답에 꼭 나와야 할 이야기를 코드가 골라 질문 바로 앞에
   붙인다(저장하는 앞부분이 아니다). 질문의 종류는 [`kind.ts`](../../src/lib/destiny/mustTell/kind.ts)가 낱말로 읽고
   (평생 풀이, 성격, 돈, 일, 연애, 건강 습관, 한 해, 이사, 가족, 공부), 종류마다 볼 사실은

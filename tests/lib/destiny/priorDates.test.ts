@@ -105,6 +105,24 @@ describe('buildPriorDatesLine', () => {
     expect(buildPriorDatesLine([user('Hi'), answer('You may be tired. I am here.')], 'en')).toBe('')
   })
 
+  it('the long form names them without going through them again; the short form does not say it', () => {
+    const again = {
+      en: "They have read these, so don't go through them again",
+      ko: '이미 읽은 말이니 다시 풀지 않는다',
+    }
+    for (const [lang, text] of [
+      ['en', EN],
+      ['ko', KO],
+    ] as const) {
+      expect(buildPriorDatesLine([answer(text)], lang).split('\n')[0]).toContain(again[lang])
+      for (const form of ['sheet', 'rules']) {
+        vi.stubEnv('COUNSELOR_FORM', form)
+        expect(buildPriorDatesLine([answer(text)], lang)).not.toContain(again[lang])
+      }
+      vi.stubEnv('COUNSELOR_FORM', '')
+    }
+  })
+
   it('the old form ends with how to answer a follow-up, right before the question', () => {
     vi.stubEnv('COUNSELOR_FORM', 'rules')
     for (const [lang, text] of [

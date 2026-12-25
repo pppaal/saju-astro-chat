@@ -131,7 +131,7 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
       maxTotalOutputChars: 60_000,
       deadlineAt: Date.now() + SOFT_STOP_MS,
     })
-    expect(sent.userPrompt).toContain('[MONTHS AND DAYS INSIDE THE TIMES BELOW]')
+    expect(sent.userPrompt).toContain('[MONTHS AND DAYS TO CHOOSE FROM]')
     // Both people, month by month, inside every named time.
     for (const name of ['Leo', 'June'])
       for (const row of ['saju months', 'Zi Wei months'])
@@ -144,6 +144,16 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
     expect(h.consume).toHaveBeenCalledTimes(1)
     expect(h.consume.mock.calls[0]).toContain(CREDIT_COSTS.compatibilityTurn)
     expect(h.refund).not.toHaveBeenCalled()
+  }, 30_000)
+
+  it('moving in this summer: the summer first, and the Property Palace of both', async () => {
+    const sent = await send('Should we move in together this summer?')
+    expect(sent.userPrompt).toMatch(
+      /\[Must not be left out\][^\n]*\n- The time they ask about: June to August 2027/
+    )
+    expect(sent.userPrompt).toMatch(
+      /\n- Home and money together: [^\n]*Zi Wei Leo Property Palace: [^\n]*June Property Palace: /
+    )
   }, 30_000)
 
   it('the way back sends no Zi Wei and the old length', async () => {
