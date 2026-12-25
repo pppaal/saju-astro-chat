@@ -70,6 +70,11 @@ jobs:
           npx wait-on http://localhost:3000 -t 60000
         env:
           NODE_ENV: production
+          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-test-secret-32-characters-long-test-secret' }}
+          NEXTAUTH_URL: http://localhost:3000
+          # The main screen asks who is signed in, and the sign-in part refuses to start without a key.
+          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       - name: Install k6
         run: |
@@ -183,6 +188,11 @@ jobs:
           npx wait-on http://localhost:3000 -t 60000
         env:
           NODE_ENV: production
+          NEXTAUTH_SECRET: ${{ secrets.NEXTAUTH_SECRET || 'ci-test-secret-32-characters-long-test-secret' }}
+          NEXTAUTH_URL: http://localhost:3000
+          # The main screen asks who is signed in, and the sign-in part refuses to start without a key.
+          TOKEN_ENCRYPTION_KEY: ${{ secrets.TOKEN_ENCRYPTION_KEY || 'k8Xm9Rv3Pn7Q2wL5sT0uY4bC6dF8gHjWe1' }}
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
       - name: Install k6
         run: |
