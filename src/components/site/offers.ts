@@ -1,10 +1,46 @@
-// What is free and what costs credits, with its words. One list for About and the FAQ, so the two pages
-// can never say different things. The numbers are the constants the code charges with.
+// What there is here, what is free and what costs credits, with its words. One place for the main screen,
+// the menu, About and the FAQ, so they can never say different things. The numbers are the constants the
+// code charges with.
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import type { SiteLocale } from './links'
 
 /** `yearOpen`: /2027 is on sale. When it is not, that page is a 404 and no list may name it. */
 type Year = { yearOpen: boolean }
+
+/** The five bands of the main screen, in their order. The menu starts with the same five. */
+export const BANDS = {
+  calendar: { href: '/calendar', en: 'Good days', ko: '좋은 날' },
+  ask: { href: '/destiny-counselor', en: 'Ask AI', ko: 'AI 상담' },
+  tarot: { href: '/tarot/daily', en: 'Tarot', ko: '타로' },
+  year: { href: '/2027', en: '2027', ko: '2027' },
+  pair: { href: '/compatibility/free', en: 'You two', ko: '우리 둘' },
+} as const
+
+/** What costs credits from the first question or card on, and has no band of its own. */
+export const DEEPER = {
+  askPair: {
+    href: '/compatibility/counselor',
+    en: 'Ask AI about you two',
+    ko: '우리 둘 AI 상담',
+  },
+  reading: { href: '/tarot', en: 'Full tarot reading', ko: '타로 리딩' },
+} as const
+
+/** The big links of the menu. "Ask AI" says there once what it is called on its own page. */
+export function menuPlaces(
+  locale: SiteLocale,
+  { yearOpen }: Year
+): { href: string; label: string }[] {
+  return Object.values({ ...BANDS, ...DEEPER })
+    .filter((place) => yearOpen || place !== BANDS.year)
+    .map((place) => ({
+      href: place.href,
+      label:
+        place === BANDS.ask
+          ? `${place[locale]} (${locale === 'ko' ? '운명 상담사' : 'Destiny Counselor'})`
+          : place[locale],
+    }))
+}
 
 const FREE = [
   { href: '/calendar', en: 'Your good days this month', ko: '이번 달 좋은 날' },

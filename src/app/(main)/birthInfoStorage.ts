@@ -166,7 +166,7 @@ export function buildBirthQuery(info: StoredBirthInfo | null): string {
  * Birth query for the report/calendar/destiny pages. These read a DIFFERENT
  * param schema than the counselor (`date`/`time`/`lat`/`lng`/`tz` +
  * `gender=male|female`), so buildBirthQuery (counselor schema) must NOT be
- * reused here. Single source for MainPageClient's deep-links AND the
+ * reused here. Single source for the main screen's links (BandLink) AND the
  * BirthGate redirect so the two can't drift. Empty info → just `lang`.
  */
 export function buildReportBirthQuery(info: StoredBirthInfo | null, locale: 'ko' | 'en'): string {

@@ -81,7 +81,10 @@ const ALLOWED: Record<string, readonly Rule[]> = {
 
 const name = (file: string) => relative(ROOT, file)
 
-/** Windows a converted page opens that are still to be redrawn. Neither they nor what they bring is checked. */
+/**
+ * Windows a converted page opens that are still to be redrawn. Neither they nor what they bring is checked.
+ * The last two stand in the folder of the main screen, which does not open them: /calendar and /2027 do.
+ */
 const STILL_OLD = [
   'src/components/destiny-map/InlineTarotModal.tsx',
   'src/components/tarot/ClarifierCardModal.tsx',
@@ -89,6 +92,7 @@ const STILL_OLD = [
   'src/app/compatibility/counselor/CompatNatalOverlay.tsx',
   'src/app/compatibility/counselor/CompatRadarOverlay.tsx',
   'src/app/(main)/components/BirthInfoModal.tsx',
+  'src/app/(main)/components/BirthInfoModal.module.css',
 ]
 
 /** The doors to the calendar of before, behind its switch (CALENDAR_V2=off). Neither they nor what is behind them. */

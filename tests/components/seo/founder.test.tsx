@@ -27,18 +27,16 @@ async function load(founder: Founder | null) {
   return { FounderLine, ArticleByline, generateJsonLd }
 }
 
-/** The home page as the server hands it over. The client part draws only what it is given. */
-async function homePage(founder: Founder | null) {
+/** The part of the main screen below the bands. Two things in it need a browser and are left out. */
+async function belowTheBands(founder: Founder | null) {
   vi.resetModules()
   vi.doMock('@/lib/config/founder', () => ({ founder, companyProfiles: [] }))
-  vi.doMock('@/i18n/server', () => ({
-    getServerI18n: async () => ({ locale: 'en', messages: {} }),
+  vi.doMock('@/components/pwa/PWAInstallPrompt', () => ({ default: () => null }))
+  vi.doMock('@/components/home/MoreTaps', () => ({
+    MoreTaps: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   }))
-  vi.doMock('@/app/(main)/MainPageClient', () => ({
-    default: ({ aboutLine }: { aboutLine?: ReactNode }) => <main>{aboutLine}</main>,
-  }))
-  const { default: Page } = await import('@/app/(main)/page')
-  return renderToStaticMarkup(await Page())
+  const { HomeMore } = await import('@/components/home/HomeMore')
+  return renderToStaticMarkup(<HomeMore locale="en" yearOpen />)
 }
 
 function parts(html: string) {
@@ -56,8 +54,8 @@ function parts(html: string) {
 
 afterEach(() => {
   vi.doUnmock('@/lib/config/founder')
-  vi.doUnmock('@/i18n/server')
-  vi.doUnmock('@/app/(main)/MainPageClient')
+  vi.doUnmock('@/components/pwa/PWAInstallPrompt')
+  vi.doUnmock('@/components/home/MoreTaps')
   vi.resetModules()
 })
 
@@ -73,9 +71,11 @@ describe('while nobody is named', () => {
   })
 
   it('the home page says what the site is, with our name both ways, and links to /about', async () => {
-    expect(await homePage(null)).toBe(
-      `<main><p>${COMPANY_DESCRIPTION.en}</p><a href="/about">About DestinyPal</a></main>`
+    const html = await belowTheBands(null)
+    expect(parts(html).text).toMatch(
+      new RegExp(`${COMPANY_DESCRIPTION.en.replace(/[().]/g, '\\$&')} About DestinyPal$`)
     )
+    expect(html.match(/href="\/about/g)).toEqual(['href="/about'])
     expect(COMPANY_DESCRIPTION.en).toMatch(/^DestinyPal \(also written Destiny Pal\) /)
   })
 })
@@ -96,12 +96,12 @@ describe('once a person is named', () => {
     expect(data.founder).not.toHaveProperty('sameAs')
   })
 
-  it('home: the page hands the line to the part people see, and puts nothing beside it', async () => {
-    const html = await homePage(TEST_PERSON)
-    expect(html).toMatch(/^<main>.*<\/main>$/)
-    expect(parts(html).text).toBe(
-      `${COMPANY_DESCRIPTION.en} DestinyPal was founded by Test Person.`
-    )
+  it('home: the line takes the place of the link to /about, right after what the site is', async () => {
+    const html = await belowTheBands(TEST_PERSON)
+    expect(
+      parts(html).text.endsWith(`${COMPANY_DESCRIPTION.en} DestinyPal was founded by Test Person.`)
+    ).toBe(true)
+    expect(html.match(/href="\/about/g)).toEqual(['href="/about'])
   })
 
   it('about: the line about the person and the links, on the page and in the data', async () => {

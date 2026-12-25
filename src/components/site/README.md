@@ -12,6 +12,7 @@ Parts bring their own space around them. Put them under each other and the page 
 | ----------------------------------------------------- | ---------------------------------------------------------------------- |
 | **The page**                                          |                                                                        |
 | A whole page: header, menu, h1, main, footer          | `SitePage`, once per screen; `width="text"` for reading                |
+| The main screen, from edge to edge                    | `SitePage` with `width="full"`; its bands live in `components/home`    |
 | A headline and what belongs to it                     | `Section`; inside `SideTitles` the headlines stand at the left         |
 | `loading.tsx` of a page that waits for something      | `PageLoading` with the title of the page; for a piece of it `Loading`  |
 | **Things to read**                                    |                                                                        |

@@ -57,6 +57,14 @@
   --site-shade: rgba(30, 26, 22, 0.55); /* behind a dialog */
   --site-paper-shaded: #7e7972; /* the page as it looks through that shade */
 
+  /* The five elements of saju, for the bands of the main screen. Paper stands on water and fire, ink on
+     the other three. The drawings are printed for these grounds (src/components/home/art.ts). */
+  --site-el-water: #2f5c94;
+  --site-el-wood: #7ba57c;
+  --site-el-fire: #b03f2c;
+  --site-el-earth: #d3a440;
+  --site-el-metal: #cfd8de;
+
   /* Type: text never below 16px, legal lines never below 14px */
   --site-text-legal: 0.875rem;
   --site-text-small: 1rem;

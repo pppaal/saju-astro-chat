@@ -7,6 +7,7 @@
 /** '/contact' is that page only. '/policy/*' is /policy and everything below it. */
 export const CONVERTED_PATHS: readonly `/${string}`[] = [
   // One per line, in alphabetical order.
+  '/',
   '/2027',
   '/about',
   '/api-docs',

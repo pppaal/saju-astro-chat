@@ -15,6 +15,7 @@ import { ConsentBanner } from '@/components/consent/ConsentBanner'
 
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd } from '@/components/seo/SEO'
+import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { HOME_DESCRIPTION, HOME_TITLE, LOGO_PICTURE_ALT } from '@/lib/seo/siteText'
 import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics'
 import { MicrosoftClarity } from '@/components/analytics/MicrosoftClarity'
@@ -226,6 +227,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       lang={serverLocale}
       data-theme="dark"
       data-scroll-behavior="smooth"
+      // /2027 is switched off: the menu, which runs in the browser, does not name it then.
+      data-year-closed={isYearReportEnabled() ? undefined : ''}
       style={{ colorScheme: 'dark', backgroundColor: '#07091a' }}
     >
       <head>

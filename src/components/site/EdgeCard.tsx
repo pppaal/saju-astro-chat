@@ -7,7 +7,7 @@ import styles from './site.module.css'
 
 export interface EdgeCardProps {
   /** Which card it is. globals.css shows one at a time, consent first, and none beside an open window. */
-  'data-bottom-card': 'consent' | 'install' | 'push'
+  'data-bottom-card': 'consent' | 'push'
   /** The title gets `${id}-title`, the text `${id}-desc`. */
   id: string
   title: string

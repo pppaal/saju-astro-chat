@@ -58,6 +58,23 @@ export type FunnelEvent =
   // 두 무료 도구 사이 건너가기 — '/calendar 에서 온 2027 미리보기' 비율을 재려고(링크엔 꼬리표 없음).
   | 'calendar.year_click' // 내 달력 → 'When does your 2027 start? Free'
   | 'year.calendar_click' // 2027 미리보기 → "See this month's days, free"
+  // 홈 — 처음 온 얼굴(home_new)과 생일을 아는 얼굴(home_back). 보임(탭에 한 번) · 다섯 칸 · 아래 목록 ·
+  // 'Remove'. 이름만 남긴다.
+  | 'home_new.view'
+  | 'home_new.calendar'
+  | 'home_new.door_ask'
+  | 'home_new.door_tarot'
+  | 'home_new.door_year'
+  | 'home_new.door_pair'
+  | 'home_new.more'
+  | 'home_back.view'
+  | 'home_back.calendar'
+  | 'home_back.door_ask'
+  | 'home_back.door_tarot'
+  | 'home_back.door_year'
+  | 'home_back.door_pair'
+  | 'home_back.more'
+  | 'home_back.not_you'
 
 export function trackFunnel(event: FunnelEvent): void {
   try {

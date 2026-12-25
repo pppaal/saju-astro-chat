@@ -5,23 +5,25 @@ import { useI18n } from '@/i18n/I18nProvider'
 import { isStandalonePWA } from '@/lib/auth/detectPWA'
 import { getStoredBirthInfo } from '@/app/(main)/birthInfoStorage'
 import { Button, IconButton } from '@/components/site/Button'
-import { EdgeCard } from '@/components/site/EdgeCard'
 import { CloseMark } from '@/components/site/icons'
+import { isInAppBrowser } from '@/lib/auth/detectInAppBrowser'
+import styles from '@/components/home/home.module.css'
 
 /**
- * "앱으로 설치하기" 안내 배너.
+ * "앱으로 설치하기" 한 줄 — 홈의 다섯 칸 아래, 맨 끝에 조용히 선다(띠를 가리는 카드가 아니다).
  *
  * 표시 조건:
  *   - 이미 PWA 모드면 X (`isStandalonePWA`)
+ *   - 인앱 브라우저(인스타그램 등)면 X — 거기서는 설치할 수 없다
  *   - 영구 dismiss (`destinypal:pwa:dismissed`) 안 했을 때
  *   - 생일 입력해서 1회 이상 서비스를 써본 사용자 (가치 체험 후)
  *
  * 플랫폼별 분기:
  *   - Chrome / Edge — `beforeinstallprompt` 이벤트 → 네이티브 다이얼로그
  *   - iOS Safari — 다이얼로그 미지원. "공유 → 홈 화면에 추가" 가이드
- *   - Firefox / Samsung / in-app webview — 자동 미노출 (지원 X)
+ *   - Firefox / Samsung — 자동 미노출 (지원 X)
  *
- * 사용처: MainPageClient (메인 페이지에서만 노출).
+ * 사용처: HomeMore (메인 페이지에서만 노출).
  */
 
 interface BeforeInstallPromptEvent extends Event {
@@ -53,18 +55,14 @@ function isIOSSafari(): boolean {
   return isIOS && isSafari
 }
 
-/**
- * locale prop 은 MainPageClient 가 useI18n 으로 이미 가지고 있는 값을
- * 그대로 전달 — useI18n() 추가 호출은 t() 만 위해서.
- */
-export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
+export default function PWAInstallPrompt() {
   const { t } = useI18n()
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [showBanner, setShowBanner] = useState(false)
   const [variant, setVariant] = useState<'install' | 'ios'>('install')
 
   useEffect(() => {
-    if (isStandalonePWA()) return
+    if (isStandalonePWA() || isInAppBrowser()) return
     if (isDismissed()) return
     if (!getStoredBirthInfo()?.birthDate) return
 
@@ -107,30 +105,27 @@ export default function PWAInstallPrompt(_props: { locale: 'ko' | 'en' }) {
 
   const install = variant === 'install'
   return (
-    <EdgeCard
-      data-bottom-card="install"
-      id="install-card"
-      title={
-        install
-          ? t('pwa.installTitle', 'Install DestinyPal as an app')
-          : t('pwa.iosTitle', 'Put DestinyPal on your home screen')
-      }
-      text={
-        install
-          ? t('pwa.installDescription', 'It gets its own icon, so you can open it right away.')
-          : t('pwa.iosGuide', 'In Safari, tap Share, then “Add to Home Screen”.')
-      }
-      cross={
-        <IconButton label={t('common.close', 'Close')} onClick={dismiss}>
-          <CloseMark />
-        </IconButton>
-      }
-    >
+    <section aria-labelledby="install-title" className={styles.install}>
+      <div>
+        <strong id="install-title">
+          {install
+            ? t('pwa.installTitle', 'Install DestinyPal as an app')
+            : t('pwa.iosTitle', 'Put DestinyPal on your home screen')}
+        </strong>
+        <p>
+          {install
+            ? t('pwa.installDescription', 'It gets its own icon, so you can open it right away.')
+            : t('pwa.iosGuide', 'In Safari, tap Share, then “Add to Home Screen”.')}
+        </p>
+      </div>
       {install && (
-        <Button compact onClick={handleInstall}>
+        <Button kind="second" compact onClick={handleInstall}>
           {t('pwa.installButton', 'Install')}
         </Button>
       )}
-    </EdgeCard>
+      <IconButton label={t('common.close', 'Close')} onClick={dismiss}>
+        <CloseMark />
+      </IconButton>
+    </section>
   )
 }

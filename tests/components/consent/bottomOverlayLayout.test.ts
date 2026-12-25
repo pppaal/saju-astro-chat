@@ -62,7 +62,6 @@ function rulesOf(file: string): FlatRule[] {
 const INPUT_CSS = rulesOf('src/components/destiny-map/chat-panels/ChatInputArea.module.css')
 const CHAT_CSS = rulesOf('src/components/counselor/chat/chat.module.css')
 const CAL_CSS = rulesOf('src/components/calendar/fortune/FortuneCalendar.module.css')
-const HOME_CSS = rulesOf('src/app/(main)/main-page.module.css')
 const GLOBAL_CSS = rulesOf('src/app/globals.css')
 
 const topLevel = (rules: FlatRule[], selector: string) =>
@@ -76,28 +75,13 @@ describe('chat composers stand above the cookie banner (tarot · destiny · comp
       (r) =>
         r.media.length === 0 &&
         r.selector.includes('html[data-bottom-overlay]') &&
-        r.selector.includes('.inputArea') &&
-        !r.selector.includes('[data-bottom-composer]')
+        r.selector.includes('.inputArea')
     )
     expect(lift).toBeDefined()
     expect(lift!.decls['padding-bottom']).toContain('var(--bottom-overlay-h')
     // 입력창이 화면 맨 아래(sticky bottom:0 · 100dvh 칸 끝)에 있어야 위 여백이 "배너 위"가 된다.
     expect(base?.decls.position).toBe('sticky')
     expect(base?.decls.bottom).toBe('0')
-  })
-
-  it('does not lift the home composer twice (its wrapper already stands above the banner)', () => {
-    const reset = INPUT_CSS.find(
-      (r) =>
-        r.media.length === 0 &&
-        r.selector.includes('[data-bottom-composer]') &&
-        r.selector.includes('.inputArea')
-    )
-    expect(reset).toBeDefined()
-    expect(reset!.decls['padding-bottom']).toBeDefined()
-    expect(reset!.decls['padding-bottom']).not.toContain('--bottom-overlay-h')
-    // 제외 규칙은 홈 래퍼의 data-bottom-composer 에 걸린다.
-    expect(read('src/app/(main)/components/HomeChatInput.tsx')).toContain('data-bottom-composer=""')
   })
 
   it('lifts the box of the counselors, which stands at the end of a screen that does not scroll', () => {
@@ -263,123 +247,6 @@ describe('the in-page birth form (cold /calendar) is never covered by the cookie
       'src/components/pwa/PWAInstallPrompt.tsx',
     ]) {
       expect(read(file), file).not.toContain('data-bottom-cards-aside=')
-    }
-  })
-})
-
-describe('home stands above the cookie banner on desktop too', () => {
-  const desktop = (r: FlatRule) =>
-    r.media.some((m) => /min-width:\s*768px/.test(m) && /pointer:\s*fine/.test(m))
-  const maxHeight = (r: FlatRule) =>
-    Math.min(...r.media.map((m) => Number(m.match(/max-height:\s*(\d+)px/)?.[1] ?? Infinity)))
-  const ON_BANNER = ':global(html[data-bottom-overlay])'
-  const SEEN = '.homeBodyBannerSeen'
-  /** 히어로를 줄이는 데스크톱 단계 — 한 화면 홈(621px 이상)에서 배너 또는 "배너를 봤음" 에 걸린 규칙. */
-  const heroSteps = HOME_CSS.filter(
-    (r) =>
-      desktop(r) &&
-      r.media.some((m) => /min-height:\s*621px/.test(m)) &&
-      !r.media.some((m) => /prefers-reduced-motion/.test(m))
-  )
-  /** `part`(예: '.homeOrnament')로 끝나는 선택자를 가진 단계 규칙. */
-  const stepFor = (rules: FlatRule[], part: string) =>
-    rules.find((r) => r.selectors.some((sel) => sel.endsWith(part)))
-
-  it('pads the one-screen home body by the overlay height outside any media query', () => {
-    const rule = topLevel(HOME_CSS, ':global(html[data-bottom-overlay]) .homeBody')[0]
-    expect(rule?.decls['padding-bottom']).toContain('var(--bottom-overlay-h')
-  })
-
-  it('tightens the hero further on short desktops (up to 760px) while the banner is up', () => {
-    // 1366×657(1366×768 노트북의 크롬 창) · 1280×640 에서 'Explore readings' 가 입력창 밑에
-    // 깔렸다. 낮은 데스크톱 단계는 760px 까지 걸리고, 로고를 더 줄이고 입력창 안쪽 위아래
-    // 여백을 뺀다 — 배너가 떠 있는 동안(과 그 뒤 같은 화면).
-    const short = heroSteps.filter(
-      (r) =>
-        maxHeight(r) >= 720 &&
-        maxHeight(r) !== Infinity &&
-        r.selector.includes('html[data-bottom-overlay]')
-    )
-    const ornament = stepFor(short, '.homeOrnament')
-    expect(parseFloat(ornament?.decls.height ?? '')).toBeLessThanOrEqual(45)
-    const inner = stepFor(short, '.homeChatBarInner')
-    expect(inner?.decls['padding-top']).toBe('0')
-    expect(inner?.decls['padding-bottom']).toBe('0')
-    const body = stepFor(short, '.homeBody')
-    expect(parseFloat(body?.decls['padding-top'] ?? '')).toBeLessThan(1)
-  })
-
-  it('never changes the desktop home on a visit where no banner has shown', () => {
-    // 히어로를 줄이는 데스크톱 단계의 선택자는 모두 배너(data-bottom-overlay)나 "이 화면에서 배너를
-    // 봤음"(.homeBodyBannerSeen) 아래에서만 건다 — 재방문(배너 없음) 데스크톱 홈은 원래 모습 그대로.
-    expect(heroSteps.length).toBeGreaterThan(0)
-    for (const r of heroSteps) {
-      for (const sel of r.selectors) {
-        expect(sel.startsWith(ON_BANNER) || sel.includes(SEEN), sel).toBe(true)
-      }
-    }
-  })
-
-  it('keeps the tightened hero after the banner is answered, so only the composer moves', () => {
-    // 배너에 답하는 순간 히어로가 다시 펴지면 1280×800 에서 'Explore readings' 가 y323→410,
-    // 입력창이 y488→627 로 한꺼번에 밀렸다. 배너에 거는 선택자마다 같은 규칙 안에 "봤음" 짝이 있어야
-    // 답한 뒤에도 같은 값이 남는다(높이 · 여백 · 간격 하나라도 빠지면 그만큼 다시 밀린다).
-    const onBanner = heroSteps.filter((r) => r.selectors.some((sel) => sel.startsWith(ON_BANNER)))
-    expect(onBanner.length).toBeGreaterThanOrEqual(7)
-    for (const r of onBanner) {
-      for (const sel of r.selectors.filter((x) => x.startsWith(ON_BANNER))) {
-        const target = sel.slice(ON_BANNER.length).trim()
-        const twin = target === '.homeBody' ? `.homeBody${SEEN}` : `${SEEN} ${target}`
-        expect(r.selectors, `${r.media.join(' / ')} ${target}`).toContain(twin)
-      }
-    }
-    // 클래스는 홈이 "이 화면에서 하단 안내가 한 번이라도 떴는지"로 단다.
-    const page = read('src/app/(main)/MainPageClient.tsx')
-    expect(page).toContain('useBottomOverlaySeen()')
-    expect(page).toMatch(/styles\.homeBody\}[^`]*\?\s*styles\.homeBodyBannerSeen/)
-  })
-
-  it('slides the composer down into the place the banner leaves, and lifts it at once', () => {
-    const motion = HOME_CSS.filter(
-      (r) => desktop(r) && r.media.some((m) => /prefers-reduced-motion:\s*no-preference/.test(m))
-    )
-    const settle = motion.find((r) => r.selector === '.homeBody')
-    expect(settle?.decls.transition).toMatch(/^padding-bottom\s/)
-    // 전환은 바뀐 뒤 스타일을 따른다 — 배너가 뜰 때(속성이 붙은 쪽)는 전환 없음.
-    const lift = motion.find((r) => r.selector === squash(`${ON_BANNER} .homeBody`))
-    expect(lift?.decls.transition).toBe('none')
-    // 움직임 줄이기를 켠 사람에게는 어디서도 전환을 걸지 않는다.
-    const anyMotion = HOME_CSS.filter(
-      (r) =>
-        r.selector.includes('.homeBody') &&
-        /padding-bottom/.test(r.decls.transition ?? '') &&
-        !r.media.some((m) => /prefers-reduced-motion:\s*no-preference/.test(m))
-    )
-    expect(anyMotion).toEqual([])
-  })
-})
-
-describe('short phones keep both hero buttons above the sticky composer', () => {
-  const phone = HOME_CSS.filter((r) =>
-    r.media.some((m) => /max-width:\s*767px\)\s*and\s*\(max-height:\s*800px/.test(m))
-  )
-
-  it('shrinks the hero and the composer padding on phones up to 800px tall', () => {
-    const ornament = phone.find((r) => r.selector === '.homeOrnament')
-    expect(parseFloat(ornament?.decls.height ?? '')).toBeLessThan(81)
-    const inner = phone.find((r) => r.selector === '.homeChatBarInner')
-    expect(inner?.decls['padding-top']).toBe('0')
-    expect(inner?.decls['padding-bottom']).toBe('0')
-  })
-
-  // 같은 특이도라 소스 순서가 이긴다 — 위쪽 "Short viewports" 블록의 히어로 값이 뒤의 기본
-  // 규칙에 덮여 죽어 있던 것처럼 되지 않게, 이 블록은 기본 규칙들보다 뒤에 있어야 한다.
-  it('comes after the base hero rules it overrides', () => {
-    for (const sel of ['.homeHero', '.homeOrnament', '.homeHeadline', '.homeChatBarInner']) {
-      const baseAt = HOME_CSS.findIndex((r) => r.media.length === 0 && r.selector === sel)
-      const overrideAt = HOME_CSS.findIndex((r) => phone.includes(r) && r.selector === sel)
-      expect(baseAt, sel).toBeGreaterThan(-1)
-      expect(overrideAt, sel).toBeGreaterThan(baseAt)
     }
   })
 })

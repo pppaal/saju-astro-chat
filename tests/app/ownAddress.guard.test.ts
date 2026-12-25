@@ -29,7 +29,8 @@ vi.mock('next/headers', () => ({
 
 vi.mock('next/font/local', () => ({ default: () => ({ variable: '', className: '' }) }))
 // The big screens and the engine behind them. Only the page data is read here.
-vi.mock('@/app/(main)/MainPageClient', () => ({ default: () => null }))
+vi.mock('@/components/home/MainScreen', () => ({ MainScreen: () => null }))
+vi.mock('@/components/home/visitor', () => ({ homeVisitor: vi.fn() }))
 vi.mock('@/app/(main)/integrated-report/buildReportContext', () => ({
   buildReportContext: vi.fn(),
 }))
