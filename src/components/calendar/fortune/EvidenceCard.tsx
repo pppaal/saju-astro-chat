@@ -13,10 +13,9 @@
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainEvidence, PlainReason } from '@/lib/calendar-engine/plain/plainTypes'
 import { tagGlossEn, tagWords, ui, verdictWords } from '@/lib/calendar-engine/plain/plainWords'
-import { cx } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
-const TAG_CLASS = { lift: styles.tLift, pull: styles.tPull, mix: styles.tMix } as const
+const TAG_CLASS = { lift: styles.tLift, pull: styles.tPull, mix: undefined } as const
 export const tagClass = (r: Pick<PlainReason, 'tag'>) => TAG_CLASS[r.tag.dir]
 
 /** 줄 띠 — EN 은 쉬운 말('lifts a lot'), KO 는 엔진 띠 말 그대로. */
@@ -64,8 +63,8 @@ export function EvidenceCard({
   const v = verdictWords(ev, L)
   const mean = meaningOf(ev)
   return (
-    <div className={styles.evCard}>
-      <p className={styles.verdictText}>{gloss(v.sub ? `${v.text} ${v.sub}` : v.text)}</p>
+    <div data-evidence="">
+      <p className={styles.sumUp}>{gloss(v.sub ? `${v.text} ${v.sub}` : v.text)}</p>
       {ev.saju.length > 0 && (
         <>
           <h5>{ui('groupSaju', L)}</h5>
@@ -86,7 +85,7 @@ export function EvidenceCard({
         </>
       ) : (
         <ul className={styles.reasons}>
-          <li className={cx(styles.tNone)}>
+          <li>
             <span>
               {ui('evNoAstro', L)}.{' '}
               {ui(ev.astroNone === 'none' ? 'evNoAstroNone' : 'evNoAstroSmall', L)}

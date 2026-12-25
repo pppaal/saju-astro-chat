@@ -41,7 +41,6 @@ vi.mock('@/app/calendar/plainMonthServer', () => ({}))
 vi.mock('@/app/calendar/assembleTiers', () => ({}))
 vi.mock('@/app/calendar/preview/sampleModel', () => ({}))
 vi.mock('@/lib/calendar-engine/persistence', () => ({}))
-vi.mock('@/components/birth/BirthGate', () => ({ default: () => null }))
 vi.mock('@/components/calendar/fortune/FortuneCalendar', () => ({ default: () => null }))
 
 const BASE = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'

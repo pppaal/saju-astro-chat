@@ -1,24 +1,18 @@
 /* ============================================================
-   /calendar — BirthRequiredFallback
+   달력 대신 서는 안내 — 읽을 생일이 없거나, 짧은 사이에 너무 많이 열었을 때.
    ───────────────────────────────────────────────────────────
-   본명(생년월일·시·좌표) 정보가 부족할 때 보여주는 안내 카드.
-
-   세 가지 케이스:
-     · reason="login"        → 비로그인 — 로그인 안내 + signIn CTA
-     · reason="no-birth"     → 로그인 OK, 본명 미입력 — 이 기기의 생일로 열고(DeviceBirthFirst),
-                               없으면 /profile 안내
-     · reason="rate-limited" → 익명 override 빌드 IP 한도 초과
-
-   모두 destinypal-ink 톤 (라이트 베이지 + 주사 + 쪽빛) 으로
-   동일 카드 레이아웃을 공유. 샘플(/calendar/preview) 링크는 항상 노출
-   (실데이터가 없어도 디자인을 미리 보고 싶은 사용자 배려).
-
-   문구는 ko/en 쌍 — 예전엔 login·no-birth 가 한국어뿐이라 EN 사용자(신규 Google
-   로그인 직후 /calendar)가 전부 한국어 카드를 봤다(캘린더 감사 ui-run-02).
+     · login        비로그인: 로그인하면 저장해 둔 정보를 읽는다(예전 5-tier 화면에서만)
+     · no-birth     로그인했지만 생일이 없다: 이 기기의 생일로 열고(DeviceBirthFirst), 없으면 /profile 로
+     · rate-limited 한 네트워크에서 출생 주소를 너무 많이 열었다
+   예시 달력(/calendar/preview)으로 가는 길을 늘 함께 둔다.
    ============================================================ */
 
-import Link from 'next/link'
-import styles from './birth-required.module.css'
+import type { ReactNode } from 'react'
+import { Loading } from '@/components/site/Loading'
+import { Notice, type NoticeProps } from '@/components/site/Notice'
+import { SitePage } from '@/components/site/SitePage'
+import styles from './calendar.module.css'
+import { COLD_CALENDAR_EXAMPLE_HREF } from './coldGateCopy'
 import DeviceBirthFirst from './DeviceBirthFirst'
 import { sampleBirthProseEn } from './preview/sample'
 
@@ -30,65 +24,53 @@ export interface BirthRequiredFallbackProps {
   callbackUrl?: string
   /** 안내 문구 로케일. 기본 ko. */
   locale?: 'ko' | 'en'
+  /** 이미 SitePage 안일 때 — 이 기기의 생일을 보는 동안 설 것. 안내는 머리와 꼬리 없이 나온다. */
+  waiting?: ReactNode
 }
 
 const COPY = {
   ko: {
-    seal: '命 · 본명',
-    tooManyTitle: '요청이 많아요',
-    tooManyBody: '잠시 사이에 너무 많은 차트 요청이 들어왔어요. 잠깐 기다렸다 다시 시도해 주세요.',
-    loginTitle: '본명 정보가 필요합니다',
-    loginBody:
-      'destinypal 은 사주 본명(생년월일·시·출생지)을 기반으로 월·일 흐름을 짜드립니다. 먼저 로그인하여 저장된 본명을 불러오세요.',
-    loginCta: '로그인하고 본명 불러오기',
-    sampleCta: '샘플 차트 미리보기',
+    tooMany: {
+      title: '잠시만 기다려 주세요',
+      text: '방금 같은 인터넷 연결에서 차트 요청이 많이 들어왔어요. 몇 분 뒤에 다시 시도해 주세요.',
+    },
+    login: {
+      title: '생년월일 정보가 필요해요',
+      text: '태어난 날과 시각, 태어난 곳으로 달력을 만들어요. 로그인하면 저장해 둔 정보를 불러와요.',
+    },
+    loginAction: '로그인하고 불러오기',
+    loginSample: '예시 달력 보기',
     sampleNote:
-      '샘플은 가상의 인물(1995-02-09 06:40 서울 출생, 남) 기준이에요 — 화면 구성을 그대로 둘러볼 수 있습니다.',
-    noBirthTitle: '본명을 입력하면 시작됩니다',
-    noBirthLead: '계정은 확인했어요. 다만 사주를 세우려면 ',
-    noBirthDate: '생년월일',
-    noBirthTime: '출생 시각',
-    noBirthPlace: '출생지',
-    noBirthTail:
-      '이 필요합니다. 프로필에서 한 번만 저장해두면 캘린더·상담사가 자동으로 같은 정보를 씁니다.',
-    needed: '필요한 정보',
-    neededDate: '생년월일 (YYYY-MM-DD)',
-    neededTime: '출생 시각 (HH:mm) — 모르면 비워 두세요. 정오(12:00) 기준으로 시주 없이 계산해요',
-    neededPlace: '출생지 — 도시 자동완성에서 선택 (좌표·시간대 자동 채움)',
-    profileCta: '프로필에서 본명 입력하기',
-    sampleFirst: '샘플 차트 먼저 보기',
-    noBirthNote:
-      '본명은 진태양시(진경도) 보정에 사용되며, 캘린더·상담사 전체에서 동일하게 재사용됩니다.',
+      '예시는 가상의 인물(1995년 2월 9일 오전 6시 40분 서울 출생, 남)이에요. 먼저 둘러봐도 돼요.',
+    noBirth: {
+      title: '생년월일을 넣으면 시작돼요',
+      text: '로그인은 됐어요. 태어난 날과 시각, 태어난 곳만 있으면 달력을 만들 수 있어요. 프로필에 한 번 저장하면 달력과 상담사가 함께 써요.',
+    },
+    noTime: '태어난 시각을 몰라도 괜찮아요. 비워 두면 정오를 기준으로 계산해요.',
+    noBirthAction: '생년월일 넣기',
+    noBirthSample: '예시 달력 먼저 보기',
   },
   en: {
-    // EN 은 한자 없이(EN 운세 페이지가 일진 한자를 숨기는 것과 같은 규칙).
-    seal: 'Birth chart',
-    tooManyTitle: 'Too many requests',
-    tooManyBody:
-      'This chart view is being requested too quickly. Please wait a moment and try again.',
-    loginTitle: 'Your birth details are needed',
-    loginBody:
-      'destinypal builds your month and day timing from your birth date, time and place. Sign in to load the details you saved.',
-    loginCta: 'Sign in to load your chart',
-    sampleCta: 'Preview a sample chart',
-    // 예시 화면(preview/sample.ts)과 같은 미국식 표기(리뷰 6번) — 예전엔 '1995-02-09, 06:40'.
-    sampleNote: `The sample belongs to a fictional person (born ${sampleBirthProseEn()}, Seoul, male), so you can look around before adding your own.`,
-    noBirthTitle: 'Add your birth details to start',
-    noBirthLead: "You're signed in. To build your chart we still need your ",
-    noBirthDate: 'birth date',
-    noBirthTime: 'birth time',
-    noBirthPlace: 'birthplace',
-    noBirthTail:
-      '. Save them once in your profile and the calendar and the counselor will both use them.',
-    needed: 'What we need',
-    neededDate: 'Birth date (YYYY-MM-DD)',
-    neededTime:
-      "Birth time (HH:mm) — leave it blank if you don't know it; we use noon and skip the hour pillar",
-    neededPlace: 'Birthplace — pick a city from the list (fills in coordinates and time zone)',
-    profileCta: 'Add your birth details',
-    sampleFirst: 'See a sample chart first',
-    noBirthNote:
-      'Your birth details set the local solar-time correction and are reused everywhere — calendar and counselor alike.',
+    tooMany: {
+      title: 'One moment, please',
+      text: 'A lot of charts were asked for from your connection just now. Please try again in a few minutes.',
+    },
+    login: {
+      title: 'Your birth details are needed',
+      text: 'We make your calendar from your birth date, time, and place. Sign in to load the details you saved.',
+    },
+    loginAction: 'Sign in to load your chart',
+    loginSample: 'See a sample chart',
+    // 예시 화면(preview/sample.ts)과 같은 미국식 표기(리뷰 6번).
+    sampleNote: `The sample belongs to a made-up person (born ${sampleBirthProseEn()}, Seoul, male), so you can look around first.`,
+    noBirth: {
+      title: 'Add your birth details to start',
+      text: 'You’re signed in. We still need your birth date, birth time, and birthplace. Save them once in your profile, and the calendar and the counselor both use them.',
+    },
+    noTime:
+      'Don’t know your birth time? Leave it blank. We count from noon and leave out what depends on the hour.',
+    noBirthAction: 'Add your birth details',
+    noBirthSample: 'See a sample chart first',
   },
 } as const
 
@@ -96,90 +78,55 @@ export default function BirthRequiredFallback({
   reason,
   callbackUrl = '/calendar',
   locale = 'ko',
+  waiting,
 }: BirthRequiredFallbackProps) {
-  const t = COPY[locale === 'en' ? 'en' : 'ko']
-  // signIn 진입 URL — buildSignInUrl 은 client only(window 의존) 라
-  // 서버에서 직접 만들지 못한다. 수동 구성.
-  const signinHref = `/auth/signin?callbackUrl=${encodeURIComponent(
-    `${callbackUrl}?authRefresh=1`
-  )}`
-
-  if (reason === 'rate-limited') {
-    return (
-      <div className={styles.page}>
-        <article className={styles.card}>
-          <span className={styles.seal}>{t.seal}</span>
-          <h1 className={styles.title}>{t.tooManyTitle}</h1>
-          <p className={styles.subtitle}>{t.tooManyBody}</p>
-        </article>
-      </div>
-    )
+  const t = COPY[locale]
+  // buildSignInUrl 은 브라우저에서만 돈다(window 의존). 서버에서는 직접 만든다.
+  const signIn = `/auth/signin?callbackUrl=${encodeURIComponent(`${callbackUrl}?authRefresh=1`)}`
+  const notices: Record<BirthRequiredReason, Omit<NoticeProps, 'locale'>> = {
+    'rate-limited': { kind: 'offline', ...t.tooMany },
+    login: {
+      kind: 'noAccess',
+      art: 'key',
+      ...t.login,
+      children: <p className={styles.more}>{t.sampleNote}</p>,
+      actions: [
+        { label: t.loginAction, href: signIn },
+        { label: t.loginSample, href: COLD_CALENDAR_EXAMPLE_HREF },
+      ],
+    },
+    'no-birth': {
+      kind: 'empty',
+      art: 'sunrise',
+      ...t.noBirth,
+      children: <p className={styles.more}>{t.noTime}</p>,
+      actions: [
+        { label: t.noBirthAction, href: '/profile' },
+        { label: t.noBirthSample, href: COLD_CALENDAR_EXAMPLE_HREF },
+      ],
+    },
   }
-
-  if (reason === 'login') {
-    return (
-      <div className={styles.page}>
-        <article className={styles.card}>
-          <span className={styles.seal}>{t.seal}</span>
-          <h1 className={styles.title}>{t.loginTitle}</h1>
-          <p className={styles.subtitle}>{t.loginBody}</p>
-
-          <div className={styles.actions}>
-            <Link href={signinHref} className={styles.btnPrimary}>
-              {t.loginCta}
-            </Link>
-            <Link href="/calendar/preview" className={styles.btnSecondary}>
-              {t.sampleCta}
-            </Link>
-          </div>
-
-          <p className={styles.note}>{t.sampleNote}</p>
-        </article>
-      </div>
-    )
-  }
-
-  // reason === 'no-birth'
-  const card = (
-    <div className={styles.page}>
-      <article className={styles.card}>
-        <span className={styles.seal}>{t.seal}</span>
-        <h1 className={styles.title}>{t.noBirthTitle}</h1>
-        <p className={styles.subtitle}>
-          {t.noBirthLead}
-          <strong>{t.noBirthDate}</strong>, <strong>{t.noBirthTime}</strong>,{' '}
-          <strong>{t.noBirthPlace}</strong>
-          {t.noBirthTail}
-        </p>
-
-        <hr className={styles.hr} />
-        <p className={styles.helper}>{t.needed}</p>
-        <ul
-          style={{
-            margin: 0,
-            paddingLeft: 18,
-            fontSize: 14,
-            lineHeight: 1.75,
-            color: '#4d4334',
-          }}
-        >
-          <li>{t.neededDate}</li>
-          <li>{t.neededTime}</li>
-          <li>{t.neededPlace}</li>
-        </ul>
-
-        <div className={styles.actions} style={{ marginTop: 22 }}>
-          <Link href="/profile" className={styles.btnPrimary}>
-            {t.profileCta}
-          </Link>
-          <Link href="/calendar/preview" className={styles.btnSecondary}>
-            {t.sampleFirst}
-          </Link>
-        </div>
-
-        <p className={styles.note}>{t.noBirthNote}</p>
-      </article>
-    </div>
+  const notice = <Notice {...notices[reason]} locale={locale} as="h1" />
+  const onPage = (content: ReactNode) => (
+    <SitePage locale={locale} action={null}>
+      {content}
+    </SitePage>
   )
-  return <DeviceBirthFirst locale={locale}>{card}</DeviceBirthFirst>
+  const card = waiting ? notice : onPage(notice)
+  if (reason !== 'no-birth') return card
+  return (
+    <DeviceBirthFirst
+      locale={locale}
+      waiting={
+        waiting ??
+        onPage(
+          <div className={styles.wait}>
+            <Loading locale={locale} />
+          </div>
+        )
+      }
+    >
+      {card}
+    </DeviceBirthFirst>
+  )
 }

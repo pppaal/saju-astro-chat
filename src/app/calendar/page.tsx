@@ -12,14 +12,14 @@
    보는 사람이 고르면 태어난 곳). 예전 5-tier 화면(킬 스위치)은 태어난 곳 그대로다.
    캐시 쓰기는 두 화면 모두 응답 뒤로(deferToAfter).
 
-   쉬운 달력은 틀을 먼저 보낸다(CalendarFrame — 브랜드 · 내 차트 줄 · 달 이름 · 날짜 숫자). 표시와
-   이유는 준비되는 대로 같은 자리에 흘러 들어온다.
+   쉬운 달력은 틀을 먼저 보낸다(CalendarFrame — 내 차트 줄 · 달 이름 · 날짜 숫자, 사이트 머리와 꼬리는
+   그 바깥 SitePage). 표시와 이유는 준비되는 대로 같은 자리에 흘러 들어온다.
 
    무엇이 먼저 보일지는 이 페이지가 안다(생일이 있는지). 첫 화면마다 FirstScreenReady 를 달아 둔다 —
    그래야 주소로 바로 들어온 사람에게 loading.tsx 의 회색 화면이 먼저 뜨지 않는다(firstScreen.tsx).
    ============================================================ */
 
-import { Suspense } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import type { Metadata } from 'next'
 import { birthPageMetadata } from './birthPageMeta'
 import { getServerLocale } from '@/components/seo/SEO'
@@ -33,6 +33,8 @@ import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import CalendarFrame, { type CalendarFrameProps } from '@/components/calendar/fortune/CalendarFrame'
 import DestinyShellSkeleton from '@/components/calendar/DestinyShellSkeleton'
+import { MAIN_ID } from '@/components/site/RootParts'
+import { SitePage } from '@/components/site/SitePage'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 import { detectServerLocale } from '@/i18n/server'
 import type { AppLocale } from '@/i18n/localeSwitch'
@@ -61,16 +63,19 @@ export async function generateMetadata({
 
 /**
  * 쉬운 달력 한 장 — 가드(IP 한도 · 세션 본명)와 그 달을 기다린다. 페이지는 이걸 Suspense 로 감싸
- * 틀(CalendarFrame)을 먼저 보낸다.
+ * 틀(CalendarFrame)을 먼저 보낸다. frame: 그 틀 — 있으면 이미 SitePage 안이라 안내에 머리 · 꼬리가 또
+ * 필요 없고, 안내가 이 기기의 생일을 보는 동안에도 같은 틀이 선다.
  */
 async function PlainCalendar({
   override,
   viewer,
   now,
+  frame,
 }: {
   override: BirthOverride | null
   viewer: RequestDayZoneInput
   now: Date
+  frame?: ReactNode
 }) {
   await letFirstPageOut()
   const plain = await loadPlainCalendar(override, now, {
@@ -79,9 +84,9 @@ async function PlainCalendar({
     viewer,
   })
   if (plain.kind === 'no-birth')
-    return <BirthRequiredFallback reason="no-birth" locale={plain.lang} />
+    return <BirthRequiredFallback reason="no-birth" locale={plain.lang} waiting={frame} />
   if (plain.kind === 'rate-limited')
-    return <BirthRequiredFallback reason="rate-limited" locale={plain.lang} />
+    return <BirthRequiredFallback reason="rate-limited" locale={plain.lang} waiting={frame} />
   // 처음 온 사람 — 약속 한 줄 · 예시 달(실제 엔진 출력) · 폼(성장 계획 #4, ColdCalendarGate).
   if (plain.kind === 'guest') return <ColdCalendarGate lang={plain.lang} />
   return (
@@ -135,16 +140,17 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
       detectServerLocale(),
       override ? null : getServerSession(),
     ])
-    const calendar = <PlainCalendar override={override} viewer={viewer} now={now} />
+    const of = { override, viewer, now }
     // 생일도 로그인도 없으면 기다릴 달이 없다 — 바로 처음 화면(예시 달만 따로 흘려 보낸다).
-    if (!override && !session?.user?.id) return calendar
+    if (!override && !session?.user?.id) return <PlainCalendar {...of} />
+    const frame = <CalendarFrame {...frameOf(override, viewer, lang, now)} />
     return (
-      <>
-        <Suspense fallback={<CalendarFrame {...frameOf(override, viewer, lang, now)} />}>
-          {calendar}
+      <SitePage locale={plainLocale(lang)} action={null}>
+        <Suspense fallback={frame}>
+          <PlainCalendar {...of} frame={frame} />
         </Suspense>
         <FirstScreenReady />
-      </>
+      </SitePage>
     )
   }
 
@@ -174,7 +180,7 @@ async function TierCalendar({ override }: { override: BirthOverride | null }) {
   // 셸 뒤에 두면 스크롤로 닿지 않았다(캘린더 감사 ui-run-01). CTA 는 이 화면이 그린
   // 사람(override/세션)을 싣는다 — localStorage 의 다른 사람이 아니라(consistency-10).
   return (
-    <>
+    <main id={MAIN_ID}>
       <PreviewClient
         topbar={topbar}
         user={user}
@@ -200,6 +206,6 @@ async function TierCalendar({ override }: { override: BirthOverride | null }) {
       {/* 매일 아침 오늘의 운세 푸시 옵트인 — 화면 하단 고정(position: fixed)이라 셸 밖에
           둬도 보인다. 티어마다 넣으면 고정 배너가 두 벌 생긴다. VAPID 미설정/미지원이면 숨음. */}
       <DailyFortunePushBanner locale={lang} />
-    </>
+    </main>
   )
 }

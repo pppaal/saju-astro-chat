@@ -172,9 +172,13 @@ describe('never stuck, never in a circle', () => {
     limit.mockRestore()
   })
 
-  it('waiting is one short line in the language of the page', () => {
-    expect(render(card()).container.textContent).toBe('Loading…')
+  it('waiting is one word in the language of the page, or the frame of the calendar', () => {
+    const waiting = (container: HTMLElement) => container.querySelector('main')?.textContent
+    expect(waiting(render(card()).container)).toBe('Loading')
     cleanup()
-    expect(render(card('ko')).container.textContent).toBe('불러오는 중…')
+    expect(waiting(render(card('ko')).container)).toBe('불러오는 중이에요')
+    cleanup()
+    const inFrame = <BirthRequiredFallback reason="no-birth" locale="en" waiting={<p>frame</p>} />
+    expect(render(inFrame).container.innerHTML).toBe('<p>frame</p>')
   })
 })

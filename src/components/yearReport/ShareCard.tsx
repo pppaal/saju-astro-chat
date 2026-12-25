@@ -3,9 +3,10 @@
 /* "나, 한 장의 그림" + 공유 카드 — 캔버스(1080×1920)에 그려 이미지로 저장. 출생 정보 없음. */
 
 import { useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/site/Button'
 import type { ViewLang, YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { SHARE_H, SHARE_W, drawShareCard } from './shareCardDraw'
-import { WhyFold, cx, pick, sealFor } from './ui'
+import { WhyFold, pick, sealFor } from './ui'
 import styles from './yearCalendar.module.css'
 
 export function ShareCanvas({ share, lang }: { share: YearCalendarView['share']; lang: ViewLang }) {
@@ -59,14 +60,9 @@ export function ShareCanvas({ share, lang }: { share: YearCalendarView['share'];
         role="img"
         aria-label={`${L('공유 카드', 'Share card')}: ${share.label}. ${share.count}. ${share.line}`}
       />
-      <button
-        type="button"
-        className={cx(styles.btn, styles.primary)}
-        onClick={save}
-        disabled={!ready}
-      >
+      <Button kind="second" onClick={save} disabled={!ready}>
         {L('카드 저장하기', 'Save the card')}
-      </button>
+      </Button>
       <p className={styles.fine}>
         {L('이 카드엔 생년월일이 없어요.', 'No birth date on this card.')}
       </p>

@@ -10,6 +10,7 @@
 
 import { Suspense } from 'react'
 import dynamic from 'next/dynamic'
+import { sampleNote } from './sample'
 
 export const PreviewClient = dynamic(() => import('./PreviewClient'))
 
@@ -24,5 +25,25 @@ export function DailyFortunePushBanner(props: { locale: 'ko' | 'en' }) {
     <Suspense fallback={null}>
       <PushBanner {...props} />
     </Suspense>
+  )
+}
+
+/** 예전 화면의 예시 달 아래 한 줄. */
+export function SampleFooter({ lang }: { lang: 'ko' | 'en' }) {
+  return (
+    <p
+      style={{
+        margin: '24px 16px',
+        fontSize: 13,
+        lineHeight: 1.5,
+        color: '#54585f',
+        textAlign: 'center',
+      }}
+    >
+      {sampleNote(lang)}{' '}
+      <a href="/calendar" style={{ color: '#6f592a', fontWeight: 700 }}>
+        {lang === 'ko' ? '내 달력 보기' : 'See my calendar'}
+      </a>
+    </p>
   )
 }

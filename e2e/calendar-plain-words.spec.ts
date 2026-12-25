@@ -437,7 +437,7 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
       )
       const fixed = await page.evaluate(() => {
         let r = document.querySelector('#fc-mtitle') as HTMLElement | null
-        while (r && !r.querySelector('footer')) r = r.parentElement
+        while (r && !r.querySelector('[data-testid="calendar-foot"]')) r = r.parentElement
         if (!r) return ['no page root']
         return Array.from(r.querySelectorAll<HTMLElement>('*'))
           .filter((e) => /fixed|sticky/.test(getComputedStyle(e).position))
@@ -457,15 +457,16 @@ test.describe('Compact layout word budgets (iPhone 14, 390x664)', () => {
       expect(w.engine, 'the Today card shows its engine sentences').toBeGreaterThan(0)
 
       if (p.name === 'sample') {
-        const screens = await page.evaluate(
-          () => document.documentElement.scrollHeight / window.innerHeight
-        )
-        expect(screens, 'the sample page is at most 1.25 phone screens').toBeLessThanOrEqual(1.25)
+        // Down to the end of the calendar; the site's own footer comes after it on every page.
+        const foot = await page.getByTestId('calendar-foot').boundingBox()
+        const screens = (foot!.y + foot!.height) / 664
+        expect(screens, 'the sample is at most 1.25 phone screens').toBeLessThanOrEqual(1.25)
       }
 
       // The page with every fold open: no banned wording, no gloss residue, no jargon.
       await openAllFolds(page, 'body')
-      const all = await wordsOnScreen(page, undefined, true)
+      // The part of the calendar only: the footer below it is the same on every page of the site.
+      const all = await wordsOnScreen(page, 'main', true)
       expectNoBannedOrResidue(
         all.filter((t) => !t.startsWith('[title]')),
         `${p.name} page (all folds open)`

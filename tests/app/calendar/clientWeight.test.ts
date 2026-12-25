@@ -47,10 +47,15 @@ function staticImports(entry: string): Set<string> {
 }
 
 describe('what the birth form and the calendar page pull in', () => {
-  it('the birth form does not import the Korean city and region tables', () => {
-    const files = [...staticImports('src/components/birth/BirthGate.tsx')]
-    expect(files).toContain('src/lib/cities/countryNames.ts')
-    expect(files.filter((f) => /(city|region)-names-kr\.json$/.test(f))).toEqual([])
+  it('the birth forms do not import the Korean city and region tables', () => {
+    for (const [form, cityField] of [
+      ['src/components/birth/paper/BirthStart.tsx', 'src/components/birth/paper/CityField.tsx'],
+      ['src/app/(main)/components/BirthInfoModal.tsx', 'src/components/birth/BirthInfoFields.tsx'],
+    ]) {
+      const files = [...staticImports(form)]
+      expect(files).toContain(cityField)
+      expect(files.filter((f) => /(city|region)-names-kr\.json$/.test(f))).toEqual([])
+    }
   })
 
   it('the calendar page does not import the old tier screens', () => {

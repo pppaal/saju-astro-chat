@@ -8,6 +8,7 @@
  */
 
 import { useRef, useState } from 'react'
+import { Button } from '@/components/site/Button'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import {
   Y27_CARD_PATH,
@@ -15,7 +16,7 @@ import {
   type Year2027CardData,
 } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { Y27_CARD_SIZE, drawYear2027Card, type Year2027CardFormat } from './shareCardDraw'
-import { cx, pick } from './ui'
+import { PenMark, Press, cx, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
 export type CardSaveOutcome = 'shared' | 'downloaded' | 'aborted' | 'failed'
@@ -123,39 +124,28 @@ export default function Year2027Card({
 
   return (
     <section className={styles.cardSave} aria-label={L('나의 2027 카드', 'My 2027 card')}>
-      <button
-        type="button"
-        className={cx(styles.btn, styles.primary, styles.big)}
+      <Button
+        kind="second"
         data-testid="y27-card-save"
         onClick={() => void save()}
         disabled={busy}
         aria-busy={busy || undefined}
       >
-        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-          <path
-            d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM4 15l4.5-4.5 4 4 2.5-2.5L20 17"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <PenMark id="picture" className={styles.mark} />
         {busy
           ? L('카드를 만드는 중…', 'Making your card…')
           : L('내 2027 카드 저장', 'Save my 2027 card')}
-      </button>
+      </Button>
       <div className={styles.cardSizes} role="group" aria-label={L('카드 크기', 'Card size')}>
         {sizes.map((s) => (
-          <button
+          <Press
             key={s.id}
-            type="button"
             className={cx(styles.sizeBtn, format === s.id && styles.sizeOn)}
             aria-pressed={format === s.id}
             onClick={() => setFormat(s.id)}
           >
             {s.label}
-          </button>
+          </Press>
         ))}
       </div>
       <p className={styles.fine} data-testid="y27-card-note">

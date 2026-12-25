@@ -8,6 +8,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { SitePage } from '@/components/site/SitePage'
 import { detectServerLocale } from '@/i18n/server'
 import { YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import { loadYearReportList } from './loadYearReportList'
@@ -56,19 +57,15 @@ export default async function YearReportListPage() {
 
   if (data.kind === 'login') {
     return (
-      <main className={`${styles.page} ${styles.underSiteHeader}`}>
-        <div className={styles.wrap}>
-          <div className={styles.paper}>
-            <p className={styles.status}>
-              {L(
-                `내 ${year} 리포트는 산 계정으로 로그인하면 보여요.`,
-                `Sign in to the account that bought it to see your ${year} report.`
-              )}
-            </p>
-            <SignInPrompt lang={data.lang} back="/year-report" />
-          </div>
-        </div>
-      </main>
+      <SitePage locale={data.lang} action={null} width="text">
+        <p className={styles.status}>
+          {L(
+            `내 ${year} 리포트는 산 계정으로 로그인하면 보여요.`,
+            `Sign in to the account that bought it to see your ${year} report.`
+          )}
+        </p>
+        <SignInPrompt lang={data.lang} back="/year-report" />
+      </SitePage>
     )
   }
 
@@ -82,36 +79,36 @@ export default async function YearReportListPage() {
           : L('끝내지 못함', 'Not finished')
         : L('쓰는 중', 'Being written')
   return (
-    <main className={`${styles.page} ${styles.underSiteHeader}`}>
-      <div className={styles.wrap}>
-        <div className={styles.paper}>
-          <h1 className={styles.status}>{L(`내 ${year} 리포트`, `Your ${year} reports`)}</h1>
-          {items.length === 0 ? (
-            <p className={styles.small}>
-              {L('아직 산 리포트가 없어요. ', 'You don’t have a report yet. ')}
-              {salesOpen && (
-                <Link href="/2027" className={styles.link}>
-                  {L(`${year} 미리보기 보기`, `See your free ${year} preview`)}
-                </Link>
-              )}
-            </p>
-          ) : (
-            <ul className={styles.reportList}>
-              {items.map((it) => (
-                <li key={it.id} className={styles.reportItem}>
-                  <Link href={`/year-report/${it.id}`} className={styles.link}>
-                    {L(`${year} 신년 리포트`, `${year} Fire Goat Year report`)}
-                  </Link>
-                  <span className={styles.small}>
-                    {' · '}
-                    {L('구매', 'bought')} {purchasedLabel(it.createdAt, lang)} · {statusText(it)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+    <SitePage
+      locale={lang}
+      action={null}
+      width="text"
+      title={L(`내 ${year} 리포트`, `Your ${year} reports`)}
+    >
+      {items.length === 0 ? (
+        <p className={styles.small}>
+          {L('아직 산 리포트가 없어요. ', 'You don’t have a report yet. ')}
+          {salesOpen && (
+            <Link href="/2027" className={styles.link}>
+              {L(`${year} 미리보기 보기`, `See your free ${year} preview`)}
+            </Link>
           )}
-        </div>
-      </div>
-    </main>
+        </p>
+      ) : (
+        <ul className={styles.reportList}>
+          {items.map((it) => (
+            <li key={it.id} className={styles.reportItem}>
+              <Link href={`/year-report/${it.id}`} className={styles.link}>
+                {L(`${year} 신년 리포트`, `${year} Fire Goat Year report`)}
+              </Link>
+              <span className={styles.small}>
+                {' · '}
+                {L('구매', 'bought')} {purchasedLabel(it.createdAt, lang)} · {statusText(it)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </SitePage>
   )
 }

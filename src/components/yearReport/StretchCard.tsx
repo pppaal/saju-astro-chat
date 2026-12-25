@@ -4,7 +4,7 @@
 
 import type { ViewLang, ViewStretch } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { useYearCalendar } from './YearCalendarContext'
-import { AddButtons, DateTile, IconChev, Pill, WhyFold, pick } from './ui'
+import { AddButtons, DateTile, PenMark, Pill, Press, WhyFold, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
 export default function StretchCard({
@@ -28,8 +28,8 @@ export default function StretchCard({
       </div>
       <p className={styles.stDates}>
         {s.fromLabel}
-        <span className={styles.arr} aria-label={L('부터', 'to')}>
-          →
+        <span className={styles.arr} role="img" aria-label={L('부터', 'to')}>
+          <PenMark id="to" />
         </span>
         {s.toLabel}
         <small>{s.lengthLabel}</small>
@@ -40,16 +40,16 @@ export default function StretchCard({
       <p className={styles.stLine}>{s.line}</p>
       <p className={styles.stDo}>{s.do}</p>
       {s.peak ? (
-        <button type="button" className={styles.peak} onClick={() => openDay(s.peak!.ref)}>
+        <Press className={styles.peak} onClick={() => openDay(s.peak!.ref)}>
           <DateTile tile={s.peak.tile} />
           <span>
             <b>{s.peak.label}</b>
             <span className={styles.peakSub}>{s.peak.title}</span>
           </span>
           <span className={styles.go}>
-            <IconChev />
+            <PenMark id="right" />
           </span>
-        </button>
+        </Press>
       ) : null}
       <AddButtons ev={s.ics} stamp={stamp} href={icsHref?.(s.ref)} />
       <WhyFold

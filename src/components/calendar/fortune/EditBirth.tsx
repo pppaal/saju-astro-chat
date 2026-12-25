@@ -18,9 +18,9 @@ import {
   clearBirthRouteFailure,
   sameBirthQuery,
 } from '@/components/birth/birthRouteFailure'
+import { BIRTH_WORDS } from '@/components/birth/paper/words'
 import type { AppLocale } from '@/i18n/localeSwitch'
-import { cx } from './calendarView'
-import styles from './FortuneCalendar.module.css'
+import paperWindow from '@/app/2027/paperWindow.module.css'
 
 /** 다른 사람의 달력(받은 링크)을 고칠 때 — 내 저장 정보는 그대로 둔다. */
 const OTHER_PERSON_NOTE = {
@@ -61,6 +61,7 @@ export default function EditBirth({
   onClose: () => void
 }) {
   const copy = coldCalendarCopy(locale).form
+  const words = BIRTH_WORDS[locale]
   const [opening, setOpening] = useState(false)
   const [own] = useState(() =>
     isOwnCalendar(window.location.search, getStoredBirthInfo(), signedIn, locale)
@@ -75,7 +76,7 @@ export default function EditBirth({
   }, [onClose])
 
   return (
-    <div className={cx(styles.birthWindow, !own && styles.othersBirth)}>
+    <div className={paperWindow.paper}>
       <BirthInfoModal
         open
         locale={locale}
@@ -92,9 +93,9 @@ export default function EditBirth({
           own ? (signedIn === false ? copy.subtitle : undefined) : OTHER_PERSON_NOTE[locale]
         }
         submitLabel={opening ? OPENING[locale] : copy.submitLabel}
-        nameLast={copy.nameLast}
-        cityPlaceholder={copy.cityPlaceholder}
-        genderNote={copy.genderNote}
+        nameLast
+        cityPlaceholder={words.cityExample}
+        genderNote={words.genderNote}
         onClose={onClose}
         onDeleted={() => window.location.assign('/calendar')}
         onSaved={(info) => {

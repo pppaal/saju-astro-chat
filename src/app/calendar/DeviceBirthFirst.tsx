@@ -17,9 +17,12 @@ import { birthRouteFailedRecently, sameBirthQuery } from '@/components/birth/bir
 
 export default function DeviceBirthFirst({
   locale,
+  waiting,
   children,
 }: {
   locale: 'ko' | 'en'
+  /** 기기와 계정을 보는 동안 설 것. */
+  waiting: ReactNode
   children: ReactNode
 }) {
   const router = useRouter()
@@ -54,10 +57,5 @@ export default function DeviceBirthFirst({
     }
   }, [base, search, locale, router])
 
-  if (ask) return children
-  return (
-    <main className="flex min-h-[60vh] items-center justify-center text-sm opacity-70">
-      {locale === 'ko' ? '불러오는 중…' : 'Loading…'}
-    </main>
-  )
+  return ask ? children : waiting
 }

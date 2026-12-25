@@ -14,6 +14,7 @@ import {
   saveBirthInfo,
   type StoredBirthInfo,
 } from '@/app/(main)/birthInfoStorage'
+import { BIRTH_WORDS } from '@/components/birth/paper/words'
 import { makeModel, makeMonth } from './fixture'
 
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: vi.fn() }))
@@ -87,10 +88,11 @@ describe('a visitor corrects the birthday on the calendar', () => {
     openOwn()
     fireEvent.click(screen.getByRole('link', { name: 'Change your birth details' }))
     const box = await birthDialog()
-    expect(box.closest('[class*="othersBirth"]')).toBeNull()
     const day = box.querySelector<HTMLSelectElement>('select[id$="date-day"]')!
     expect(day.value).toBe('8')
     expect(box.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('09:30')
+    // The window says why it asks for the gender, in the words of the birthday form.
+    expect(within(box).getByText(BIRTH_WORDS.en.genderNote)).toBeTruthy()
 
     fireEvent.change(day, { target: { value: '18' } })
     await act(async () => {
@@ -133,7 +135,7 @@ describe('a visitor corrects the birthday on the calendar', () => {
     const box = await birthDialog()
     await waitFor(() => expect(sheet.hidden).toBe(true))
     // 시트가 닫힌 뒤에도 뒤 화면은 잠겨 있고, 창은 쓸 수 있다.
-    expect((document.querySelector('header') as HTMLElement).closest('[inert]')).toBeTruthy()
+    expect(document.querySelector('[data-iso="2026-12-21"]')!.closest('[inert]')).toBeTruthy()
     expect(box.closest('[inert]')).toBeNull()
   })
 
@@ -177,9 +179,4 @@ describe('whose calendar is it', () => {
     expect(isOwnCalendar(query, { ...mine, birthDate: '1980-01-02' }, false, 'en')).toBe(false)
     expect(isOwnCalendar(query, null, true, 'en')).toBe(false)
   })
-})
-
-it('the name at the top leads home', () => {
-  render(<FortuneCalendar model={makeModel()} counselorBirth={AUSTIN} />)
-  expect(screen.getByRole('link', { name: 'DestinyPal' }).getAttribute('href')).toBe('/')
 })

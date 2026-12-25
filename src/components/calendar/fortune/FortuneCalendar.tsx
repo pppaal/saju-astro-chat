@@ -14,9 +14,10 @@
  * 넓은 화면(≥960px): 왼쪽 고정 패널이 고른 날을 보여 주고 오늘 카드는 숨는다(CSS 가 둘 중 하나만
  * 보인다 — 서버 렌더와 첫 하이드레이션이 같은 마크업을 내도록 화면 폭은 누를 때만 읽는다).
  *
- * 압축 달력(K1r2r3): 머리(브랜드 · 내 차트/예시 줄 · 한 줄 소개) → 오늘 카드(버튼 하나) → 달 카드(열쇠
+ * 압축 달력(K1r2r3): 머리(내 차트/예시 줄 · 한 줄 소개) → 오늘 카드(버튼 하나) → 달 카드(열쇠
  * 줄 한 줄 · 격자) → 달 줄(내 달력만: 이달 공유 · 남은 좋은 날 넣기) → 꼬리 접힘 'How this calendar
- * works' + 2027 링크. 표시는 엔진 종류(PlainDay.k)에서만.
+ * works' + 2027 링크. 표시는 엔진 종류(PlainDay.k)에서만. 사이트 머리 · 꼬리와 글꼴 · 색은 이 화면을
+ * 감싸는 SitePage(components/site)가 준다.
  *
  * 개인정보: 퍼널 이벤트는 이름만 보낸다(출생 정보 · 날짜 없음). 캘린더 파일에도 출생 정보는 없다.
  * 다른 달 fetch 에는 서버가 정한 fetchParams(검사를 통과한 override 의 계산 필드만)만 싣는다 —
@@ -33,7 +34,6 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import dynamic from 'next/dynamic'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import type {
@@ -66,7 +66,12 @@ import {
   type DayBasis,
 } from '@/lib/datetime/dayBasisShared'
 import { MAKE_MINE_HREF, makeMineLabel } from '@/app/calendar/preview/makeMine'
+import { Button, IconButton } from '@/components/site/Button'
+import { CloseMark } from '@/components/site/icons'
 import { Icon, IconSprite } from './icons'
+import { markInk } from './markInk'
+import { Fold } from './Fold'
+import { Press } from './Press'
 import { MonthGrid } from './MonthGrid'
 import { TodayCard } from './TodayCard'
 import { DayRead } from './DayRead'
@@ -907,47 +912,41 @@ export default function FortuneCalendar({
   }
 
   return (
-    <div className={styles.root} ref={rootRef}>
+    <div className={styles.root} ref={rootRef} style={markInk}>
       <IconSprite />
-      <div className={styles.page}>
-        <header className={styles.top}>
-          <Link className={styles.brand} href="/" prefetch={false} data-testid="calendar-brand">
-            <span className={styles.logo} aria-hidden="true">
-              <Icon id="logo" className={styles.ic} />
-            </span>
-            <span className={styles.bname}>DestinyPal</span>
-          </Link>
+      <div>
+        <div>
           {model.sample ? (
             <p className={styles.who}>
               <b>{ui('sampleTag', L)}</b>
               <a className={styles.mine} href={MAKE_MINE_HREF} data-testid="make-mine">
                 {ui('makeYours', L)}
-                <Icon id="right" className={styles.ic} />
+                <Icon id="right" className={styles.arrow} />
               </a>
             </p>
           ) : (
             model.who && (
-              <p className={styles.who}>
-                <span className={styles.whoHead}>
-                  <b>{ui('yourChart', L)}</b>
-                  {counselorBirth && (
-                    <EditBirthLink
-                      className={styles.change}
-                      label={ui('changeBirth', L)}
-                      onOpen={() => setEditBirth('change')}
-                    >
-                      {ui('clockChange', L)}
-                    </EditBirthLink>
-                  )}
+              <p className={cx(styles.who, styles.own)}>
+                <b>{ui('yourChart', L)}</b>
+                <span>
+                  {who.city
+                    ? say.bornLine(who.city, who.date, who.time, L)
+                    : [who.date, who.time].filter(Boolean).join(' · ')}
                 </span>
-                {who.city
-                  ? say.bornLine(who.city, who.date, who.time, L)
-                  : [who.date, who.time].filter(Boolean).join(' · ')}
+                {counselorBirth && (
+                  <EditBirthLink
+                    className={cx(styles.mine, styles.change)}
+                    label={ui('changeBirth', L)}
+                    onOpen={() => setEditBirth('change')}
+                  >
+                    {ui('clockChange', L)}
+                  </EditBirthLink>
+                )}
               </p>
             )
           )}
           <p className={styles.lede}>{ui(model.timeUnknown ? 'ledeNoTime' : 'lede', L)}</p>
-        </header>
+        </div>
 
         <div className={styles.main}>
           {/* 왼쪽 칸 — 휴대폰: 오늘 카드(패널은 숨는다) · 넓은 화면: 하루 패널(오늘 카드는 숨는다). 오늘 카드는
@@ -1002,27 +1001,26 @@ export default function FortuneCalendar({
             {!model.sample && (
               <div className={styles.monthActions}>
                 <div className={styles.maRow}>
-                  <button
-                    type="button"
-                    className={styles.pill}
+                  <Button
+                    kind="second"
+                    compact
                     data-share="month"
-                    disabled={sharingMonth}
-                    aria-busy={sharingMonth || undefined}
+                    busy={sharingMonth}
                     onClick={() => onShareMonth(month)}
                   >
-                    <Icon id="share" className={styles.ic} />
+                    <Icon id="share" className={styles.mark} />
                     {sharingMonth ? ui('shareMaking', L) : ui('shareMonth', L)}
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.pill}
+                  </Button>
+                  <Button
+                    kind="second"
+                    compact
                     data-add="month"
                     disabled={!goodsLeft.length}
                     onClick={() => onAddMonth(goodsLeft.map((d) => d.iso))}
                   >
-                    <Icon id="cal" className={styles.ic} />
+                    <Icon id="cal" className={styles.mark} />
                     {say.addMonth(month.name, L)}
-                  </button>
+                  </Button>
                 </div>
                 <p className={styles.small}>{ui('shareNote', L)}</p>
               </div>
@@ -1037,25 +1035,19 @@ export default function FortuneCalendar({
                     {ui('addBirthTime', L)}
                   </EditBirthLink>
                 </p>
-                <details className={styles.tuMore}>
-                  <summary>
-                    {ui('tuMore', L)} <Icon id="right" className={styles.ic} />
-                  </summary>
+                <Fold title={ui('tuMore', L)} className={styles.tuMore}>
                   <p>
                     {ui('tuNoteText', L)}
                     {!model.balanceStable && <> {ui('tuNoteUnstable', L)}</>}
                   </p>
-                </details>
+                </Fold>
               </div>
             )}
           </div>
         </div>
 
-        <footer className={styles.foot}>
-          <details className={styles.howFold}>
-            <summary>
-              {ui('howCalendar', L)} <Icon id="right" className={styles.ic} />
-            </summary>
+        <div className={styles.foot} data-testid="calendar-foot">
+          <Fold title={ui('howCalendar', L)}>
             {model.sample && (
               <p>
                 {say.sampleBorn(who.date, who.time ?? '', who.city ?? dayBasis.birthCity, L)}{' '}
@@ -1069,15 +1061,14 @@ export default function FortuneCalendar({
               {dayBasis.canSwitch && (
                 <>
                   {' '}
-                  <button
-                    type="button"
+                  <Press
                     className={styles.footBtn}
                     aria-label={ui('clockChangeLabel', L)}
                     aria-haspopup="dialog"
                     onClick={(e) => openClock(e.currentTarget)}
                   >
                     {ui('clockChange', L)}
-                  </button>
+                  </Press>
                 </>
               )}
             </p>
@@ -1086,7 +1077,7 @@ export default function FortuneCalendar({
                 <a href="/destiny">{ui('biggerPicture', L)}</a>
               </p>
             )}
-          </details>
+          </Fold>
           {yearHref && (
             <p className={styles.yearLine}>
               <a href={yearHref} data-cross="year" referrerPolicy="origin" onClick={onYearClick}>
@@ -1094,7 +1085,7 @@ export default function FortuneCalendar({
               </a>
             </p>
           )}
-        </footer>
+        </div>
       </div>
 
       <div
@@ -1173,22 +1164,16 @@ export default function FortuneCalendar({
               {toast.link}
             </span>
             <span className={styles.toastActs}>
-              <button
-                type="button"
-                className={styles.toastBtn}
+              <Button
+                compact
                 data-testid="share-copy-link"
                 onClick={() => void copyShownLink(toast.link!)}
               >
                 {ui('shareCopyLink', L)}
-              </button>
-              <button
-                type="button"
-                className={styles.toastClose}
-                aria-label={ui('close', L)}
-                onClick={closeToast}
-              >
-                ×
-              </button>
+              </Button>
+              <IconButton label={ui('close', L)} onClick={closeToast}>
+                <CloseMark />
+              </IconButton>
             </span>
           </>
         ) : null}

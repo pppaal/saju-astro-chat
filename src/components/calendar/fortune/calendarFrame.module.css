@@ -1,40 +1,40 @@
-/* 달력의 틀(CalendarFrame)에만 있는 것 — 상자 크기는 모두 FortuneCalendar.module.css 가 정한다.
-   글자 자리(막대)는 빈 글자 한 줄 위에 얹는다: 줄 높이가 그대로라 글이 오면 같은 자리에 놓인다. */
+/* What only the frame of the calendar has (CalendarFrame.tsx). The size of every box comes from
+   FortuneCalendar.module.css. A bar lies on an empty line of text, so the line keeps its height and the
+   words land in the same place. */
+
+/* The footer waits below the screen, so that nothing jumps when the longer page arrives. */
+.root {
+  min-height: 100svh;
+}
+
 .bar {
+  position: relative;
   display: block;
   flex: 1;
-  position: relative;
 }
+
 .bar::before {
   content: '';
   position: absolute;
-  left: 0;
   top: 50%;
+  left: 0;
   width: var(--w, 100%);
   height: 0.7em;
+  border-radius: 3px;
+  background: var(--site-paper-deep);
   transform: translateY(-50%);
-  border-radius: 6px;
-  background: var(--line-2);
 }
+
 .verdict {
-  width: 9em;
+  width: 7em;
 }
-.still {
-  cursor: default;
-}
+
 .off {
   opacity: 0.35;
-  cursor: default;
 }
+
 .panel {
   min-height: 358px;
-}
-/* 넓은 화면의 진짜 버튼은 전역 button 규칙의 최소 높이(--touch-target-min)를 받는다(휴대폰에선
-   달력 CSS 가 지운다) — 버튼이 아닌 이 자리도 같게. */
-@media (min-width: 769px) {
-  .off.off {
-    min-height: var(--touch-target-min, 44px);
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -42,6 +42,7 @@
     animation: frame-breathe 1.6s ease-in-out infinite;
   }
 }
+
 @keyframes frame-breathe {
   50% {
     opacity: 0.45;

@@ -5,8 +5,9 @@
    돌려준다. 열려 있는 동안 페이지 스크롤을 잠근다. */
 
 import { useEffect, useRef } from 'react'
+import { CloseMark } from '@/components/site/icons'
 import type { ViewDay, ViewLang } from '@/lib/destiny/yearReport/calendarViewTypes'
-import { AddButtons, IconX, Pill, WhyFold, pick } from './ui'
+import { AddButtons, Pill, Press, WhyFold, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
 export default function DaySheet({
@@ -91,15 +92,14 @@ export default function DaySheet({
       >
         <div className={styles.grab} />
         <div className={styles.shBar}>
-          <button
+          <Press
             ref={closeRef}
-            type="button"
             className={styles.iconbtn}
             onClick={onClose}
             aria-label={L('닫기', 'Close')}
           >
-            <IconX />
-          </button>
+            <CloseMark />
+          </Press>
         </div>
         <p className={styles.shDate}>{dateLine}</p>
         <h3 id={`yr-sheet-${day.ref}`} className={styles.shTitle}>

@@ -1,210 +1,125 @@
-/* /year-report/[id] — 읽기 레이아웃 + 인쇄. destinypal-ink 톤. */
-
-.page {
-  background: #f4ecdb;
-  color: #2a2318;
-  min-height: 100vh;
-  padding: 32px 16px 72px;
-}
-
-/* 목록(/year-report)에만 — 이 화면 위에는 공용 머리글이 떠 있다(리포트 화면은 자기 막대). */
-.underSiteHeader {
-  padding-top: 64px;
-}
-
-.wrap {
-  max-width: 680px;
-  margin: 0 auto;
-}
+/* The list of bought reports, a report that is still being written or could not be finished, and the
+   older reports that are one long text. Colours, type and gaps come from components/site/tokens.css. */
 
 .back {
-  display: inline-block;
-  font-size: 14px;
-  color: #2e4a7a;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 2px;
+  margin-bottom: var(--site-gap-4);
+}
+
+.link {
+  color: var(--site-ink);
   text-decoration: underline;
-  text-underline-offset: 3px;
-  margin-bottom: 20px;
-}
-
-.paper {
-  background: #fffbf2;
-  border: 1px solid rgba(58, 46, 28, 0.14);
-  border-radius: 10px;
-  padding: 36px 32px;
-  box-shadow: 0 10px 30px rgba(58, 46, 28, 0.06);
-}
-
-.meta {
-  font-size: 13px;
-  line-height: 1.6;
-  color: #6b5f4c;
-  margin: 28px 0 0;
-  padding-top: 16px;
-  border-top: 1px dashed rgba(58, 46, 28, 0.2);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
 }
 
 .status {
-  font-size: 17px;
-  line-height: 1.65;
-  margin: 0 0 12px;
+  margin: 0 0 var(--site-gap-5);
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  line-height: 1.5;
+}
+
+.small,
+.meta {
+  margin: 0;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.small .link {
+  display: inline-block;
+  padding-block: 10px;
+}
+
+.meta {
+  margin-top: var(--site-gap-6);
+  padding-top: var(--site-gap-4);
+  border-top: var(--site-line);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: var(--site-gap-3);
   align-items: center;
-  margin: 24px 0 0;
+  margin-top: var(--site-gap-6);
 }
 
 .actions .small {
   flex-basis: 100%;
 }
 
-.button,
-.buttonGhost {
-  border-radius: 999px;
-  font-size: 15px;
-  font-weight: 700;
-  padding: 11px 18px;
-  cursor: pointer;
-}
-
-.button {
-  border: 0;
-  background: #b03a22;
-  color: #fffaf0;
-}
-
-.buttonGhost {
-  border: 1px solid #2e4a7a;
-  background: transparent;
-  color: #2e4a7a;
-}
-
-.button:focus-visible,
-.buttonGhost:focus-visible {
-  outline: 3px solid #2e4a7a;
-  outline-offset: 3px;
-}
-
-.buttonGhost:disabled {
-  opacity: 0.6;
-}
-
-.small {
-  font-size: 13px;
-  line-height: 1.6;
-  color: #6b5f4c;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.link {
-  color: #2e4a7a;
-  text-decoration: underline;
-}
-
-@media (max-width: 480px) {
-  .paper {
-    padding: 24px 18px;
-  }
-}
-
-@media print {
-  .page {
-    background: #fff;
-    padding: 0;
-    min-height: 0;
-  }
-  .wrap {
-    max-width: none;
-  }
-  .paper {
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    padding: 0;
-    background: #fff;
-  }
-  .back,
-  .actions {
-    display: none;
-  }
-  .meta {
-    color: #333;
-    border-top-color: #999;
-  }
-}
-
-/* "나의 네 기둥" 카드 — 엔진 사실(본문이 부르는 기둥 이름의 기준표). */
+/* "Your four pillars": the names that the text uses. */
 .pillars {
-  margin: 0 0 28px;
-  padding: 0 0 18px;
-  border-bottom: 1px dashed rgba(58, 46, 28, 0.2);
+  margin-bottom: var(--site-gap-6);
 }
 
 .pillarsTitle {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #6b5f4c;
-  margin: 0 0 10px;
+  margin: 0 0 var(--site-gap-3);
+  color: var(--site-ink);
+  font: 500 var(--site-text-h3) / 1.2 var(--site-serif);
 }
 
 .pillarGrid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--site-gap-2);
+  margin: 0 0 var(--site-gap-3);
+}
+
+@media (min-width: 560px) {
+  .pillarGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .pillarCell {
-  border: 1px solid rgba(58, 46, 28, 0.14);
-  border-radius: 8px;
-  padding: 8px 10px;
   min-width: 0;
+  padding: var(--site-gap-2) var(--site-gap-3);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
 }
 
-.pillarLabel {
-  font-size: 12px;
-  color: #6b5f4c;
-  margin: 0 0 2px;
-}
-
-.pillarWords {
-  font-size: 15px;
-  line-height: 1.4;
-  margin: 0;
-  overflow-wrap: anywhere;
+.pillarLabel,
+.pillarHanja {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-legal);
 }
 
 .pillarHanja {
   display: block;
-  font-size: 12px;
-  color: #8a7d66;
-  margin-top: 2px;
 }
 
-@media (max-width: 480px) {
-  .pillarGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.pillarWords {
+  margin: 0;
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
-/* /year-report 목록 */
 .reportList {
-  list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
+  border-bottom: var(--site-line-thin);
+  list-style: none;
 }
 
 .reportItem {
-  padding: 10px 0;
-  border-top: 1px dashed rgba(58, 46, 28, 0.18);
+  padding: var(--site-gap-2) 0;
+  border-top: var(--site-line-thin);
 }
 
-.reportItem:first-child {
-  border-top: 0;
+.reportItem .link {
+  display: inline-block;
+  padding-block: 10px;
+  font-weight: 600;
 }

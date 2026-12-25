@@ -32,10 +32,14 @@ import { birthQueryKey, sameBirthQuery } from '@/components/birth/birthRouteFail
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
 import { previewYearReportStream } from '@/lib/destiny/yearReport/streamPreview'
 import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
-import { IconCheck, cx } from '@/components/yearReport/ui'
+import { siteFonts } from '@/components/site/fonts'
+import { Button } from '@/components/site/Button'
+import { CheckMark } from '@/components/site/icons'
+import { Press, cx } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import { birthForForm, birthInWords } from './birthInWords'
 import { packCoverLine } from './packCover'
+import paperWindow from './paperWindow.module.css'
 import { yearLandingCopy } from './yearLandingCopy'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
@@ -288,7 +292,7 @@ export default function UnlockYearReport({
       <ul>
         {inside.map((x) => (
           <li key={x}>
-            <IconCheck />
+            <CheckMark />
             <span>{x}</span>
           </li>
         ))}
@@ -301,22 +305,20 @@ export default function UnlockYearReport({
             {L('이 생일로 만들어요', 'For')}: {who.replace(/\.$/, '')}.{' '}
             <span className={styles.payAsk}>
               {L('다른가요?', 'Not right?')}{' '}
-              <button
-                type="button"
+              <Press
                 className={styles.payLink}
                 aria-label={L('생일 바꾸기', 'Change birthday')}
                 onClick={() => setFormOpen(true)}
                 disabled={working}
               >
                 {L('바꾸기', 'Change')}
-              </button>
+              </Press>
             </span>
           </>
         )}
       </p>
-      <button
-        type="button"
-        className={styles.payBtn}
+      <Button
+        wide
         onClick={() => {
           // 퍼널(성장 계획 #3) — '열기'를 누름(로그인 전 클릭 포함). 이름만 — 구매 흐름은 그대로.
           // unlock() 이 아무것도 안 하는 누름(진행 중 · 세션 확인 중)은 세지 않는다.
@@ -328,7 +330,7 @@ export default function UnlockYearReport({
         {working
           ? L('달력을 만드는 중…', 'Making your calendar…')
           : L(`${price}크레딧으로 열기`, `Unlock for ${price} credits`)}
-      </button>
+      </Button>
       {/* 크레딧이 실제로 얼마인지 — pricing.ts 의 팩 값(표시만, 결제 흐름과 무관). */}
       {cover ? (
         <p className={cx(styles.payCover, styles.payCoverCenter)} data-testid="year-price-cover">
@@ -353,27 +355,29 @@ export default function UnlockYearReport({
           <StreamProgress text={phase.text} lang={lang} />
         </div>
       )}
-      {/* 화면 스타일(.root)의 버튼 초기화가 창까지 덮지 않게 body 에 그린다(YearLanding 과 같은 이유).
+      {/* 화면 스타일(.root)의 제목 · 문단 규칙이 창까지 덮지 않게 body 에 그린다(YearLanding 과 같은 이유).
           열 때마다 새로 만든다 — 폼은 처음 그릴 때의 값으로 채워진다. */}
       {formBirth &&
         createPortal(
-          <BirthInfoModal
-            open
-            initial={formBirth}
-            persist={isMyBirthday(lang)}
-            // 좌표로만 아는 출생지는 도시 칸을 비우고, 그 좌표를 연한 글씨로 보여 준다.
-            cityPlaceholder={formBirth.city ? undefined : (place ?? undefined)}
-            locale={lang}
-            onClose={() => setFormOpen(false)}
-            onSaved={openPreview}
-            onDeleted={() => {
-              setFormOpen(false)
-              startMove(() => router.push('/2027'))
-            }}
-            title={form.formTitle}
-            submitLabel={L('바꾸기', 'Update')}
-            signedIn={status !== 'unauthenticated'}
-          />,
+          <div className={`${siteFonts} ${paperWindow.paper}`}>
+            <BirthInfoModal
+              open
+              initial={formBirth}
+              persist={isMyBirthday(lang)}
+              // 좌표로만 아는 출생지는 도시 칸을 비우고, 그 좌표를 연한 글씨로 보여 준다.
+              cityPlaceholder={formBirth.city ? undefined : (place ?? undefined)}
+              locale={lang}
+              onClose={() => setFormOpen(false)}
+              onSaved={openPreview}
+              onDeleted={() => {
+                setFormOpen(false)
+                startMove(() => router.push('/2027'))
+              }}
+              title={form.formTitle}
+              submitLabel={L('바꾸기', 'Update')}
+              signedIn={status !== 'unauthenticated'}
+            />
+          </div>,
           document.body
         )}
     </section>

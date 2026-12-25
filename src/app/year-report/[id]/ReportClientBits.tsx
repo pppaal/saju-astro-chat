@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Button } from '@/components/site/Button'
 import { apiFetch } from '@/lib/api/ApiClient'
 import { useLoginModal } from '@/contexts/LoginModalContext'
 import styles from './report.module.css'
@@ -27,9 +28,9 @@ export function SignInPrompt({
     showLogin(back)
   }, [showLogin, back])
   return (
-    <button type="button" className={styles.button} onClick={() => showLogin(back)}>
+    <Button onClick={() => showLogin(back)}>
       {pick(lang, '로그인하고 리포트 보기', 'Sign in to see your report')}
-    </button>
+    </Button>
   )
 }
 
@@ -92,17 +93,12 @@ export function ReportActions({ lang, id }: { lang: Lang; id: string }) {
 
   return (
     <div className={styles.actions} data-print-hide>
-      <button type="button" className={styles.button} onClick={() => window.print()}>
+      <Button onClick={() => window.print()}>
         {pick(lang, '인쇄 / PDF 저장', 'Print / save as PDF')}
-      </button>
-      <button
-        type="button"
-        className={styles.buttonGhost}
-        onClick={makeShare}
-        disabled={share.k === 'busy'}
-      >
+      </Button>
+      <Button kind="second" onClick={makeShare} disabled={share.k === 'busy'}>
         {pick(lang, '공유 링크 만들기', 'Create a share link')}
-      </button>
+      </Button>
       <p className={styles.small}>
         {pick(
           lang,

@@ -7,10 +7,12 @@
 /** '/contact' is that page only. '/policy/*' is /policy and everything below it. */
 export const CONVERTED_PATHS: readonly `/${string}`[] = [
   // One per line, in alphabetical order.
+  '/2027',
   '/about',
   '/api-docs',
   '/auth/*',
   '/blog/*',
+  '/calendar/*',
   '/compatibility/counselor',
   '/compatibility/zodiac/*',
   '/contact',
@@ -28,6 +30,7 @@ export const CONVERTED_PATHS: readonly `/${string}`[] = [
   '/success',
   '/tarot/cards/*',
   '/tarot/history',
+  '/year-report/*',
 ]
 
 export function isConvertedPath(

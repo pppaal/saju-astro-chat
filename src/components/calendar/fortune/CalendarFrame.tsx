@@ -2,7 +2,7 @@
  * 달력의 틀 — 그날 표시와 이유가 오기 전에 먼저 보내는 화면(캘린더 속도, 2026-12).
  *
  * 처음 온 사람의 달은 서버가 몇백 ms 를 계산한다. 그동안 빈 화면 대신, 계산이 필요 없는 것을 먼저
- * 보인다: 브랜드 · 누구의 차트인지 · 이번 달 이름 · 날짜 숫자 · 오늘. 표시(해 · 별 · 구름)와 문장은
+ * 보인다: 누구의 차트인지 · 이번 달 이름 · 날짜 숫자 · 오늘. 표시(해 · 별 · 구름)와 문장은
  * 그리지 않는다 — 아직 모르는 것을 아는 것처럼 보이지 않게, 자리만 비워 둔다.
  *
  * 크기: 진짜 달력(FortuneCalendar)과 같은 CSS 모듈의 같은 상자를 쓴다. 달력이 오면 자리가 그대로다.
@@ -10,12 +10,14 @@
  * 이유의 94 %, 다음 좋은 날 66 %)으로 잡는다. 다른 모양이면 아래 달 카드가 한두 줄만큼만 움직인다.
  *
  * 서버에서만 그린다('use client' 없음) — 자바스크립트를 기다리지 않는다. data-iso · data-k · 버튼이
- * 없어 진짜 달력으로 오해할 것이 없다. 순수(시계를 읽지 않는다 — todayIso 를 받는다).
+ * 없어 진짜 달력으로 오해할 것이 없다. 순수(시계를 읽지 않는다 — todayIso 를 받는다). 선 그림은 쓰는
+ * 것만 싣는다: 틀이 작아야 서버가 첫 조각에 함께 보낸다(React 는 12.8 KB 가 넘으면 나눠 보낸다).
  */
 import type { CSSProperties } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import { dowHeads, monthName, say, ui } from '@/lib/calendar-engine/plain/plainWords'
 import { Icon, IconSprite } from './icons'
+import { markInk } from './markInk'
 import { KeyLine } from './KeyLine'
 import { cx, whoParts } from './calendarView'
 import styles from './FortuneCalendar.module.css'
@@ -23,6 +25,9 @@ import frame from './calendarFrame.module.css'
 
 /** 줄바꿈 없는 빈칸 — 글이 없어도 줄 높이는 남는다. */
 const NBSP = '\u00a0'
+
+/** 달을 넘기는 두 화살표 — 자리만, 아직 누를 수 없다. */
+const ARROWS = ['left', 'right'] as const
 
 export interface CalendarFrameProps {
   locale: AppLocale
@@ -65,19 +70,18 @@ export default function CalendarFrame({
   const cells = month ? month.len : 35
 
   return (
-    <div className={styles.root} aria-busy="true" data-testid="calendar-frame">
-      <IconSprite />
+    <div
+      className={cx(styles.root, frame.root)}
+      style={markInk}
+      aria-busy="true"
+      data-testid="calendar-frame"
+    >
+      <IconSprite lines={ARROWS} />
       <p className={styles.vh} role="status">
         {ui('loadingCalendar', L)}
       </p>
-      <div className={styles.page}>
-        <header className={styles.top}>
-          <div className={styles.brand}>
-            <span className={styles.logo} aria-hidden="true">
-              <Icon id="logo" className={styles.ic} />
-            </span>
-            <span className={styles.bname}>DestinyPal</span>
-          </div>
+      <div>
+        <div>
           <p className={styles.who}>
             <b>{ui('yourChart', L)}</b>
             {chart
@@ -87,12 +91,12 @@ export default function CalendarFrame({
               : NBSP}
           </p>
           <p className={styles.lede}>{ui(timeUnknown ? 'ledeNoTime' : 'lede', L)}</p>
-        </header>
+        </div>
 
         <div className={styles.main}>
           <div className={styles.col}>
             <section className={cx(styles.card, styles.todayCard)} aria-hidden="true">
-              <div className={cx(styles.tbtn, frame.still)}>
+              <div className={cx(styles.press, styles.tbtn)}>
                 <span className={styles.thead}>
                   <span className={styles.chip}>
                     <span className={styles.cb}>{ui('today', L)}</span>
@@ -112,7 +116,7 @@ export default function CalendarFrame({
                   <Bar width="48%" />
                 </span>
               </div>
-              <div className={cx(styles.ng, frame.still)}>
+              <div className={cx(styles.press, styles.ng)}>
                 <Bar width="46%" />
               </div>
             </section>
@@ -132,20 +136,22 @@ export default function CalendarFrame({
                 <p className={styles.mtitle}>
                   {month ? (
                     <>
-                      <span className={styles.mname}>{monthName(month.m, L)}</span>{' '}
+                      <span>{monthName(month.m, L)}</span>{' '}
                       <span className={styles.yr}>{month.y}</span>
                     </>
                   ) : (
                     NBSP
                   )}
                 </p>
-                {(['left', 'right'] as const).map((id) => (
-                  <span key={id} className={cx(styles.iconbtn, frame.off)} aria-hidden="true">
-                    <Icon id={id} className={styles.ic} />
-                  </span>
-                ))}
+                <div className={cx(styles.arrows, frame.off)} aria-hidden="true">
+                  {ARROWS.map((id) => (
+                    <span key={id}>
+                      <Icon id={id} className={styles.arrow} />
+                    </span>
+                  ))}
+                </div>
               </div>
-              <KeyLine locale={L} />
+              <KeyLine locale={L} waiting />
               <div className={styles.grid} aria-hidden="true">
                 {dowHeads(L).map((d, i) => (
                   <span key={`w${i}`} className={styles.wd}>
@@ -159,8 +165,8 @@ export default function CalendarFrame({
                   <span
                     key={i}
                     className={cx(
+                      styles.press,
                       styles.cell,
-                      frame.still,
                       month !== null && i + 1 === month.today && styles.isToday,
                       month !== null && i + 1 < month.today && styles.isPast
                     )}

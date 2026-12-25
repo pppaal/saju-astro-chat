@@ -8,7 +8,16 @@ import { Icon } from './icons'
 import { cx, iconClass, markClass } from './calendarView'
 import styles from './FortuneCalendar.module.css'
 
-export function KeyLine({ locale: L, className }: { locale: AppLocale; className?: string }) {
+export function KeyLine({
+  locale: L,
+  className,
+  waiting = false,
+}: {
+  locale: AppLocale
+  className?: string
+  /** 표시가 아직 오는 중 — 빈칸이 'No mark' 라는 말은 숨기고 자리만 남긴다. */
+  waiting?: boolean
+}) {
   const items = (['good', 'best', 'easy'] as const).map((k) => [k, KIND_WORDS[k].word[L]] as const)
   return (
     <div className={cx(styles.keyLine, className)} role="list" aria-label={ui('keyAria', L)}>
@@ -20,7 +29,7 @@ export function KeyLine({ locale: L, className }: { locale: AppLocale; className
           {label}
         </span>
       ))}
-      <span className={styles.ki} role="listitem" data-mark="none">
+      <span className={cx(styles.ki, waiting && styles.later)} role="listitem" data-mark="none">
         {ui('keyNone', L)}
       </span>
     </div>

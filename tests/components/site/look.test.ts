@@ -60,6 +60,19 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/site/SiteHeader.tsx': ['header'],
   'src/components/site/SiteFooter.tsx': ['footer'],
   'src/components/site/Button.tsx': ['button'],
+  // A day of the month, today's card: whole boxes to tap, which Button does not have.
+  'src/components/calendar/fortune/Press.tsx': ['button'],
+  // The picture a messenger shows for a link. It is a picture of its own, not a page.
+  'src/app/calendar/opengraph-image.tsx': ['colour', 'font', 'glow'],
+  'src/app/2027/opengraph-image.tsx': ['colour', 'font', 'glow'],
+  // The marks of a year (clear, mixed, "your call", closed): colours that stand for something.
+  'src/components/yearReport/yearCalendar.module.css': ['colour', 'glow'],
+  // The same marks on the pictures to save.
+  'src/components/yearReport/shareCardDraw.ts': ['colour'],
+  // A month, a day, a line, a word: things to tap which are not buttons.
+  'src/components/yearReport/ui.tsx': ['button'],
+  // Dresses the birthday window of before (STILL_OLD) for this page, until it is redrawn.
+  'src/app/2027/paperWindow.module.css': ['font', 'glow'],
   // A couple's link keeps its old colours until the couple report brings its own view.
   'src/app/r/[token]/CoupleView.tsx': ['colour', 'glow', 'icon'],
   // The picture a messenger shows beside the link: drawn on the server, where no CSS variables work.
@@ -75,6 +88,19 @@ const STILL_OLD = [
   'src/app/compatibility/counselor/CompatChartModal.tsx',
   'src/app/compatibility/counselor/CompatNatalOverlay.tsx',
   'src/app/compatibility/counselor/CompatRadarOverlay.tsx',
+  'src/app/(main)/components/BirthInfoModal.tsx',
+]
+
+/** The doors to the calendar of before, behind its switch (CALENDAR_V2=off). Neither they nor what is behind them. */
+const OLD_CALENDAR = [
+  'src/app/calendar/assembleDayTier.ts',
+  'src/app/calendar/assembleTiers.ts',
+  'src/app/calendar/loadTierData.ts',
+  'src/app/calendar/preview/PreviewClient.tsx',
+  'src/app/calendar/preview/tierView.tsx',
+  'src/components/calendar/DestinyShellSkeleton.tsx',
+  'src/components/calendar/adapters/index.ts',
+  'src/components/report/CounselorCTA.tsx',
 ]
 
 function codeFiles(dir: string, skip: (sub: string) => boolean = () => false): string[] {
@@ -109,8 +135,8 @@ function withImports(files: string[]): string[] {
   const queue = [...files]
   while (queue.length) {
     const file = queue.pop() as string
-    if (seen.has(file) || file.startsWith(SITE)) continue
-    if (STILL_OLD.includes(name(file)) || ENDS.has(file)) continue
+    if (seen.has(file) || file.startsWith(SITE) || ENDS.has(file)) continue
+    if (STILL_OLD.includes(name(file)) || OLD_CALENDAR.includes(name(file))) continue
     seen.add(file)
     for (const [, spec] of withoutComments(file).matchAll(
       /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g
