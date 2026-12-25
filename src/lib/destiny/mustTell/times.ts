@@ -18,6 +18,7 @@ import {
   yearPair,
   type TellPerson,
 } from '@/lib/destiny/mustTell/facts'
+import { contactPlain, meant, meetingPlain } from '@/lib/destiny/mustTell/plain'
 import {
   GROUPS,
   halves,
@@ -141,6 +142,9 @@ export const godsFor = (p: TellPerson, topic: TimesTopic) => {
   return gods === 'partner' ? partnerGroup(p) : gods
 }
 
+const isHardHit = ({ body, aspect }: Pick<Extract<Hit, { what: 'sky' }>, 'body' | 'aspect'>) =>
+  isHard(aspect) || (body === 'Saturn' && aspect === 'conjunction')
+
 function countSeason(p: TellPerson, who: number, s: Season, topic: TimesTopic) {
   const { house, more } = RULE[topic]
   const { today, person, saju } = p.view
@@ -165,10 +169,7 @@ function countSeason(p: TellPerson, who: number, s: Season, topic: TimesTopic) {
     if (hit) hit.days.push(ymd)
     else met.set(key, { who, what: 'sky', body, aspect, target, days: [ymd] })
   }
-  for (const hit of met.values()) {
-    const hard = isHard(hit.aspect) || (hit.body === 'Saturn' && hit.aspect === 'conjunction')
-    ;(hard ? minus : plus).push(hit)
-  }
+  for (const hit of met.values()) (isHardHit(hit) ? minus : plus).push(hit)
   return { plus, minus }
 }
 
@@ -265,7 +266,8 @@ export function whyOf(
   const meetings = hits.flatMap((h) => {
     if (h.what !== 'day') return []
     const [first] = [...h.meetings].sort((a, b) => meetingRank(a.kind) - meetingRank(b.kind))
-    return [`${pillarName('day', lang)} ${first.natalChar} ${relationName(first.kind, lang)}`]
+    const name = `${pillarName('day', lang)} ${first.natalChar} ${relationName(first.kind, lang)}`
+    return [p.long ? meant(meetingPlain(first.kind, 'day', lang), name, lang) : name]
   })
   return [...letters, ...meetings]
 }
@@ -325,11 +327,14 @@ export function deciding(
       if (h.what === 'sky') {
         const [body, target] = [bodyName(h.body, lang), bodyName(h.target, lang)]
         const aspect = plainAspect(h.aspect, lang)
-        const text = L(
+        const name = L(
           lang,
           `transiting ${body} ${aspect} ${target}`,
           `트랜짓 ${body} ${target} ${aspect}`
         )
+        const text = p.long
+          ? meant(contactPlain({ ...h, easy: !isHardHit(h) }, lang), name, lang)
+          : name
         const rank = [1, TARGETS.indexOf(h.target), h.body === 'Jupiter' ? 0 : 1, who]
         sky.push({ who, rank, text })
       }

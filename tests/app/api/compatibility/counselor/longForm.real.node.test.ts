@@ -164,12 +164,18 @@ describeRealEphemeris('the long form of the counselor for two people', () => {
   }, 30_000)
 
   it('one birth time unknown: the chart of the other one only', async () => {
-    const sent = await send('Why do we keep fighting?', {
+    const sent = await send('Should we get married next year?', {
       persons: [LEO, { ...JUNE, time: '', timeUnknown: true, relation: 'lover' }],
     })
     expect(count(sent.cachedUserContext, 'ZI WEI BIRTH CHART]')).toBe(1)
     expect(sent.userPrompt).toContain('\nLeo Zi Wei months: ')
     expect(sent.userPrompt).not.toContain('\nJune Zi Wei months: ')
+  }, 30_000)
+
+  it('a question without a time gets the points alone, no months and days to choose from', async () => {
+    const sent = await send('Why do we keep fighting?')
+    expect(sent.userPrompt).toContain('[Must not be left out]')
+    expect(sent.userPrompt).not.toContain('[MONTHS AND DAYS TO CHOOSE FROM')
   }, 30_000)
 
   it('without the Zi Wei tables the rest answers as before', async () => {

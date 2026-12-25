@@ -385,6 +385,42 @@ describe('긴 메모 — 넓게 읽는 것과 앞 질문을 잇는 것', () => {
     'When should I change jobs?',
     'What am I actually good at?',
   ])('먼 때까지는 아니다: %s', (question) => expect(long(question).now?.later).toBeUndefined())
+  it.each([
+    'My ex texted me last week. Should I answer?',
+    '지난주에 전 남자친구한테 연락이 왔어요. 답할까요?',
+    '좋아하는 사람한테 먼저 연락해도 될까요?',
+    '엄마한테 먼저 사과할까요?',
+    '상사한테 월급 얘기를 꺼내도 될까요?',
+    'Can I ask my boss for a raise?',
+    'Should I call my mom back?',
+  ])('며칠 안에 할 작은 일: %s', (question) =>
+    expect(long(question).now).toMatchObject({ small: true, now: true })
+  )
+  it.each([
+    // 작은 일은 앞의 사정일 뿐이고 묻는 것은 다른 일이다.
+    '어제 회사에서 전화가 왔어요. 이직할까요?',
+    'My ex texted me last week. Will I ever get married?',
+    '내년에 고백해도 될까요?',
+    '이직해도 될까요?',
+    'Should I quit my job?',
+    '제 인생 전체를 봐 주세요.',
+  ])('작은 일이 아니다: %s', (question) => expect(long(question).now?.small).toBeUndefined())
+  it('작은 일은 다음 질문으로 이어지지 않고, 다치게 한 사람에게 연락할 날은 고르지 않는다', () => {
+    const first = '좋아하는 사람한테 먼저 연락해도 될까요?'
+    expect(long('그럼 언제가 좋아요?', [first]).now?.small).toBeUndefined()
+    const hurt = ['남자친구가 자꾸 때려요']
+    for (const question of ['답장할까요?', first, '상사한테 월급 얘기를 꺼내도 될까요?'])
+      expect(long(question, hurt).now?.small).toBeUndefined()
+  })
+  it.each([
+    ['내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.', true],
+    ['Should I open my own shop next summer? I would need a loan too.', true],
+    ['카페 창업하면 돈을 벌까요?', true],
+    ['이직해도 될까요?', undefined],
+    ['Will I ever have enough money?', undefined],
+  ])('손님이 찾아오는 일인가: %s → %s', (question, shop) =>
+    expect(long(question).now?.shop).toBe(shop)
+  )
   it('두 사람도 — 지금 벌어진 일은 다음 두세 달', () => {
     const both = (question: string) =>
       readAsks(question, [], { ...pair, long: true }).now as TellAsk

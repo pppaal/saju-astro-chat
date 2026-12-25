@@ -16,8 +16,8 @@ const HEAD: Pair = {
 
 /** 긴 메모의 첫 줄 — 긴 풀이는 제목과 표로 나뉘므로 묶는 법은 맡긴다. */
 export const LONG_HEAD: Pair = {
-  ko: '[빠지면 안 되는 것] 아래 이야기는 답에 다 나와야 해요. 차트 이름까지 다 옮기지는 않아도 되고, 차례와 묶음은 자유예요. 묻는 사람은 이 목록을 못 봐요.',
-  en: "[Must not be left out] Every point below has to come up in the answer; its chart names don't all have to. Order and grouping are up to you. The person asking can't see this list.",
+  ko: '[빠지면 안 되는 것] 아래 이야기는 답에 다 나와야 해요. 차트 이름은 이야기마다 하나면 되고, 차례와 묶음은 자유예요. 묻는 사람은 이 목록을 못 봐요.',
+  en: "[Must not be left out] Every point below has to come up in the answer; one chart name per point is enough. Order and grouping are up to you. The person asking can't see this list.",
 }
 
 const TOPIC = {
@@ -57,9 +57,17 @@ const TOPIC = {
   shared: p('Home and money together', '함께 사는 집과 돈'),
   // 긴 메모에만 있는 주제 — 자미두수의 부부궁, 화록과 화기.
   partnerSeat: p('How each of them treats a partner', '짝을 대하는 방식'),
-  changes: p('What comes easily and where it gets stuck', '잘 풀리는 곳과 걸리는 곳'),
+  changes: p('What comes easily and what keeps going wrong', '쉽게 되는 일과 자꾸 막히는 일'),
   cyclesAhead: p('The ten-year periods ahead', '앞으로의 10년들'),
   laterCycles: p('The ten-year periods after those', '그 뒤의 10년들'),
+  // 긴 메모: 그 일을 하는 동안의 나머지 생활.
+  helpers: p('People who help them and work with them', '돕는 사람과 같이 일하는 사람'),
+  backing: p('Home, loved ones and rest meanwhile', '그동안의 집과 가까운 사람, 쉬는 시간'),
+  keeping: p('Where money stays and where it leaks out', '돈이 남는 곳과 새는 곳'),
+  customers: p('Who buys and why they come back', '손님과 다시 오는 까닭'),
+  suits: p('What kind of partner suits them', '어떤 사람이 잘 맞나'),
+  firstYear: p('The first year after they start', '시작하고 나서 첫해'),
+  smallStep: p('A small step, like a reply, a call or an apology', '답장, 전화, 사과 같은 작은 일'),
 } satisfies Record<string, Pair>
 /** 주제 — 해마다의 주제는 그 해('2027')다. 사람의 이름은 주제가 되지 않는다: 적어 넣은 말이 항목 이름으로 보인다. */
 export type TopicKey = keyof typeof TOPIC | `${number}`

@@ -44,6 +44,10 @@ export interface TellAsk {
   also?: SoloTopic | 'who'
   /** 긴 메모: 지금 벌어진 일을 묻나 — 다음 두세 달이 그 질문의 답이다. */
   now?: true
+  /** 긴 메모: 며칠 안에 할 작은 일을 묻나 — 답장, 전화, 사과, 물어보기. */
+  small?: true
+  /** 긴 메모: 가게를 여는 일인가 — 손님 이야기도 답이다. */
+  shop?: true
   /** 긴 메모: 세 해보다 먼 때도 답인가 — 인생 전체, '언제부터 좀 편해질까요?'. */
   later?: true
 }
@@ -187,6 +191,16 @@ const JUST_NOW =
 /** 요즘의 형편 — 언제인지 묻는 말('지금 스물아홉인데 언제 결혼할까요?')에서는 배경일 뿐이다. */
 const THESE_DAYS =
   /(?<![가-힣])지금(?!까지|부터|껏)|요즘|요새|최근|\b(?:these\s+days|lately|recently|currently|at\s+the\s+moment)\b|(?<!,\s)\bnow\s*(?:[?.!]|$)/i
+/** 손님이 찾아오는 일을 여나 — 긴 메모만 읽는다. */
+const SHOP = re(
+  `${START}(?:가게|카페|식당|매장|점포|장사|공방|학원|미용실|쇼핑몰)|창업|개업`,
+  '\\b(?:shop|store|cafe|café|restaurant|bakery|salon|studio|food\\s+truck|start(?:ing)?\\s+(?:a|my)\\s+(?:own\\s+|small\\s+)?business)(?![a-z])'
+)
+/** 며칠 안에 할 작은 일 — '답장할까요?', 'Should I answer?'. 긴 메모만 읽는다. */
+const SMALL_STEP = re(
+  '답장|답을?\\s*(?:해|할|보내|줘|줄)|연락(?!처)|전화|문자|카톡|메시지|사과(?=[를할하해]|\\s*(?:해|할|하))|미안하다|(?:말|얘기|이야기)[을를]?\\s*(?:걸|꺼내|해\\s*(?:볼|도)|할까)|물어\\s*(?:볼|봐)|고백',
+  '\\b(?:(?:should|can|do|could)\\s+i\\s+(?:just\\s+|even\\s+|still\\s+)?(?:answer|reply|respond|text|call|message|write|apologi[sz]e|reach\\s+out|ask|tell|say|invite|talk\\s+to)|(?:text|call|write|message)\\s+(?:him|her|them)?\\s*back|say(?:ing)?\\s+sorry)\\b'
+)
 /** 언제부터 나아지는지 묻는 말 — 답이 앞으로 세 해 안에 있으란 법이 없다. 긴 메모만 읽는다. */
 const EASIER = re(
   '(?:편해|나아|좋아)[지질져진]|풀[리릴려린]|(?:트[이일]|트여)|숨통|안정\\s*[을이]?\\s*(?:되|될|돼|찾)|자리[를]?\\s*잡|여유[가]?\\s*생[기길긴]|(?:벗어|빠져)\\s*나|고생[은이]?\\s*(?:끝|언제)',
@@ -343,7 +357,7 @@ function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions
     if (before) {
       const kind =
         pair && when && before.kind === 'couple' && !before.noTimes ? 'wedding' : before.kind
-      const { now: _was, ...rest } = before
+      const { now: _was, small: _small, ...rest } = before
       return { ...rest, kind, when, near: false, years: years.length ? years : before.years }
     }
   }
@@ -387,10 +401,24 @@ function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions
     !near &&
     !nowAsked &&
     (ask.kind === 'whole' || ((when || AHEAD.test(text)) && EASIER.test(text)))
+  // 작은 일은 앞의 사정이 아니라 묻는 문장에 있어야 한다 — '전화가 왔어요. 이직할까요?'는 이직을 묻는다. 다치게 한 사람에게
+  // 연락할 날은 고르지 않는다.
+  const small =
+    !hurt &&
+    !past &&
+    !found.still &&
+    !years.length &&
+    !months &&
+    !['whole', 'who', 'year'].includes(ask.kind) &&
+    SMALL_STEP.test(asking)
   return {
     ...ask,
     ...(also ? { also } : {}),
-    ...(nowAsked ? { now: true } : {}),
+    ...(nowAsked || small ? { now: true } : {}),
+    ...(small ? { small: true } : {}),
+    ...([ask.kind, also].some((x) => x === 'work' || x === 'money') && SHOP.test(text)
+      ? { shop: true }
+      : {}),
     ...(later ? { later: true } : {}),
   }
 }

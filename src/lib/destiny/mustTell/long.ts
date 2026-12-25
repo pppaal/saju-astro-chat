@@ -11,6 +11,7 @@ import { Book, type TellPerson } from '@/lib/destiny/mustTell/facts'
 import type { TellAsk } from '@/lib/destiny/mustTell/kind'
 import {
   detailsText,
+  firstYear,
   longMonth,
   longSpan,
   longTimes,
@@ -21,6 +22,7 @@ import {
 import { addDaysYmd } from '@/lib/destiny/fullDate'
 import { laterCycles, laterYears } from '@/lib/destiny/mustTell/longYears'
 import type { Point, SoloKind } from '@/lib/destiny/mustTell/points'
+import { smallStep } from '@/lib/destiny/mustTell/smallStep'
 import { listText, LONG_HEAD, topicName } from '@/lib/destiny/mustTell/text'
 import type { TimesTopic } from '@/lib/destiny/mustTell/times'
 import { contactSpan } from '@/lib/destiny/rawTables/load'
@@ -71,10 +73,10 @@ export const bearsOn = (kind: string, [topic]: Point): boolean =>
   !PRACTICAL.has(kind) || !CHARACTER.has(topic)
 
 /** 이어지는 답의 줄이 적어도 이만큼. */
-const LINES_FOR_FOLLOW_UP = 3
-/** 때를 짚어 물었으면 다른 때는 그 뒤 한 해 안에서만 고른다. 지금 벌어진 일이면 넉 달 안에 시작하는 때만. */
-const DAYS_AROUND = { asked: 365, now: 120 }
-/** 언제인지 묻지 않았으면 앞으로 한 해 반 안에서 하나만 — 두 해 뒤의 철은 그 질문의 답이 아니다. */
+const LINES_FOR_FOLLOW_UP = 4
+/** 때를 짚어 물었으면 다른 때는 그 뒤 한 해 안에서만 고른다. */
+const DAYS_AROUND = 365
+/** 언제인지 묻지 않았으면 앞으로 한 해 반 안에서 하나만, 한 줄로 — 남는 자리는 생활의 다른 이야기에 쓴다. */
 const DAYS_UNASKED = 548
 /** 언제인지 말하지 않아도 앞일을 묻는 종류들. */
 const ABOUT_AHEAD: ReadonlySet<string> = new Set(['whole', 'year', 'wedding'])
@@ -131,6 +133,7 @@ function write(
   const counted = {
     topic: plan.topic ?? (ask.kind === 'money' ? 'money' : 'general'),
     judged: !!plan.topic,
+    light: ask.small,
   } as const
   const spanned = (ask.now ? [nextMonths(today)] : spans).map((span) => {
     const key = `${span.from} ${span.through}`
@@ -149,15 +152,16 @@ function write(
   const unasked =
     !firstAsked && !ask.when && !ask.later && !ask.years.length && !ABOUT_AHEAD.has(ask.kind)
   const until = near
-    ? addDaysYmd(firstAsked, ask.now ? DAYS_AROUND.now : DAYS_AROUND.asked)
+    ? addDaysYmd(firstAsked, DAYS_AROUND)
     : unasked
       ? addDaysYmd(today, DAYS_UNASKED)
       : undefined
   // 같은 주제, 같은 해의 때를 이미 말했으면 때를 물을 때만, 아직 말하지 않은 때를 꺼낸다.
   const key = `${plan.topic} ${ask.years.join()}`
   const again = said.times.has(key) && !ask.when
+  // 지금 벌어진 일이면 다음 두세 달이 답이다 — 먼 때를 더 꺼내지 않는다.
   const times: LongTimes | null =
-    plan.topic && !again
+    plan.topic && !again && !ask.now
       ? longTimes(
           people,
           plan.topic,
@@ -166,7 +170,8 @@ function write(
             skip: said.seasons,
             another,
             until,
-            most: ask.now || unasked ? 1 : 2,
+            most: unasked ? 1 : 2,
+            light: unasked,
             ...(asked.length
               ? { asked: { result: spanned.length === 1 ? spanned[0].result : undefined } }
               : {}),
@@ -176,11 +181,19 @@ function write(
       : null
   said.times.add(key)
   times?.seasons.forEach((s) => said.seasons.add(s))
+  // 시작하고 나서 한 해 — 물은 때부터, 아니면 고른 때부터. 이 대화에서 한 번만.
+  const start = ask.now || unasked ? undefined : near ? firstAsked : times?.start
+  const steps =
+    start && plan.topic && !said.times.has('first year')
+      ? [{ lines: firstYear(people, start, plan.topic, lang) }]
+      : []
+  if (steps[0]?.lines.length) said.times.add('first year')
+  const small = ask.small ? [{ lines: smallStep(people, lang) }] : []
   said.asks += 1
   // 이 대화에서 고른 때가 든 해는 '나은 해', '힘든 해'로 다시 부르지 않는다.
   const chosen = new Set([...said.seasons].map((s) => Number(s.split('-')[0])))
   const years = far ? [laterYears(people, far, chosen, lang)] : []
-  const all = [asked, [{ lines }], times ? [times] : [], years].flatMap((xs) =>
+  const all = [small, asked, [{ lines }], times ? [times] : [], steps, years].flatMap((xs) =>
     xs.flatMap((x) => x.lines)
   )
   const details = [asked, times ? [times] : [], years].flatMap((xs) => xs.flatMap((x) => x.details))

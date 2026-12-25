@@ -242,7 +242,21 @@ function couplePoints(
     (book) => each(book, (x) => x.returnsSoon())
   )
   // 긴 메모에는 짝을 대하는 방식(부부궁 — 짝으로 읽는 사이만)과 저마다 지금 지나는 10년도 있다.
-  const more: Point[] = long ? [...(love ? [point('partnerSeat', none, none)] : []), cycle] : []
+  // 두 사람 말고의 생활도: 돕는 사람들, 혼자 쉬는 자리, 짝이면 저마다의 돈.
+  const helpers = point(
+    'helpers',
+    (book) => each(book, (x) => [x.group('companion')]),
+    (book) => each(book, (x) => [x.house(11, book)])
+  )
+  const resting = point('resting', none, (book) => each(book, (x) => [x.house(12, book, ['Moon'])]))
+  const money = point(
+    'money',
+    (book) => each(book, (x) => [x.group('wealth')]),
+    (book) => each(book, (x) => [x.house(2, book)])
+  )
+  const more: Point[] = long
+    ? [...(love ? [point('partnerSeat', none, none), money] : []), helpers, resting, cycle]
+    : []
 
   const couple: Point[] = [
     natures,

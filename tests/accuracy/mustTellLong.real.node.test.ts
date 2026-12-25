@@ -83,6 +83,13 @@ const isJoined = (c: string) => / (?:합|conjunction) /.test(c)
 const isHard = (c: string) =>
   /사각|대립|square|opposition/.test(c) ||
   (isJoined(c) && /토성|명왕성|Saturn|Pluto/.test(planetOf(c)))
+/** '2027-06-19 말과 서류가 …(목성 삼각 수성)' → '2027-06-19 목성 삼각 수성': the meaning comes first, the chart after it. */
+const DATE =
+  /^(?:\{[AB]\} )?((?:around )?(?:\d{4}-\d\d-\d\d(?:~\d{4}-\d\d-\d\d)?|\d{4}년 \d+월쯤?|[A-Z][a-z]+ \d{4})) /
+const chartOf = (item: string) => {
+  const named = /\(([^()]+)\)$/.exec(item)?.[1]
+  return named ? `${DATE.exec(item)![1]} ${named}` : item
+}
 const isSoft = (c: string) =>
   /삼각|육분|trine|sextile/.test(c) || (isJoined(c) && /목성|Jupiter/.test(planetOf(c)))
 interface Usable {
@@ -95,11 +102,13 @@ interface Usable {
 interface Block {
   title: string
   usable: Usable[]
+  /** The four months before it. */
+  ahead?: Usable
   rows: Array<{ who: string; label: string; items: string[] }>
 }
 const USABLE = /^(?:쓸 수 있는 동안|usable spans): (.+)$/
 const SPAN = /(\d{4}-\d\d-\d\d)~(\d{4}-\d\d-\d\d)( ?\((?:엇갈림|mixed)\))?/
-/** '2027-06-06~2027-07-23(엇갈림) | 도움: … | 걸림: …' */
+/** '2027-06-06~2027-07-23(엇갈림) | 도움: … | 힘듦: …' */
 function usableOf(text: string): Usable {
   const [head, ...sides] = text.split(' | ')
   const [, from, through, mixed] = SPAN.exec(head)!
@@ -112,12 +121,13 @@ function usableOf(text: string): Usable {
     through,
     mixed: !!mixed,
     plus: side(/^(?:도움|for): /),
-    minus: side(/^(?:걸림|against): /),
+    minus: side(/^(?:힘듦|against): /),
   }
 }
 /** The spans at the end of a line of the list. */
 const usableIn = (line: TellLine): string[] =>
   /(?:쓸 수 있는 동안|usable spans): ([^/]+)/.exec(line.text)?.[1].trim().split(', ') ?? []
+const AHEAD = /^(?:그 앞 넉 달|four months before it): (.+)$/
 const LABELS =
   /^(\{[AB]\} )?(월운|유월|도움 되는 각|힘든 각|그 밖의 각|saju months|Zi Wei months|helpful contacts|hard contacts|other contacts): (.+)$/
 const TEN_YEARS = /^(?:앞으로 열 해를 하나씩|The next ten years one by one)/
@@ -134,12 +144,14 @@ function blocksOf(above: string): Block[] {
     if (TEN_YEARS.test(line)) break
     const m = LABELS.exec(line)
     const usable = USABLE.exec(line)?.[1]
-    if (usable) out[out.length - 1].usable = usable.split(' // ').map(usableOf)
+    const ahead = AHEAD.exec(line)?.[1]
+    if (ahead) out[out.length - 1].ahead = usableOf(ahead)
+    else if (usable) out[out.length - 1].usable = usable.split(' // ').map(usableOf)
     else if (m)
       out[out.length - 1].rows.push({
         who: (m[1] ?? '').trim(),
         label: m[2],
-        items: m[3].split(' // '),
+        items: m[3].split(' // ').map((x) => (isContacts(m[2]) ? chartOf(x) : x)),
       })
     else out.push({ title: line, usable: [], rows: [] })
   }
@@ -148,6 +160,17 @@ function blocksOf(above: string): Block[] {
 const isContacts = (label: string) => /각$|contacts$/.test(label)
 const isSaju = (label: string) => /월운|saju/.test(label)
 
+/** A clash or a punishment with the day pillar, and the letter it meets. */
+const DAY_CLASH = /(?:^|, )(?:\S+·)?(?:일|day)(?:·\S+)? (\S)\S* [^,]*(?:충|형|clash|punishment)/
+/** The month rows of the saju table of one person. */
+const monthTable = (tables: string, who: string): string[] =>
+  (
+    tables
+      .split(/\n\n+/)
+      .find((b) => new RegExp(`^\\[${who ? `${who}: ` : ''}(?:월운|MONTHS)\\]`).test(b)) ?? ''
+  )
+    .split('\n')
+    .filter((x) => /^\d{4}-\d\d-\d\d~/.test(x))
 const dayCount = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1
 /** First and last day of a named time, the first not before today. */
@@ -187,7 +210,58 @@ function goodPart(line: TellLine, day: string): [string, string] | null {
 }
 
 describeRealEphemeris('the must-tell list of the long form', () => {
-  const spans = { all: 0, mixed: 0 }
+  const spans = { all: 0, mixed: 0, ahead: 0 }
+  /**
+   * The four months before a time: from the first of the fourth month before it (or today) to the day before
+   * it begins, with every contact of the tables on its side and every month that clashes for half a month.
+   */
+  function wrongAhead(
+    line: TellLine,
+    block: Block,
+    tables: string,
+    people: string[],
+    day: string,
+    first: boolean
+  ) {
+    const { ahead } = block
+    if (!ahead) return []
+    const [start] = daysOf(line, day)
+    const wrong: string[] = []
+    const early = new Date(Date.parse(`${start.slice(0, 7)}-01`))
+    early.setUTCMonth(early.getUTCMonth() - 4)
+    const from = early.toISOString().slice(0, 10)
+    if (ahead.from !== (from > day ? from : day)) wrong.push(`ahead from ${ahead.from}`)
+    if (dayCount(ahead.through, start) !== 2) wrong.push(`ahead through ${ahead.through}`)
+    for (const who of people) {
+      const mine = (all: string[]) => all.filter((f) => !who || f.startsWith(`${who} `)).join()
+      for (const c of tableContacts(tables, who)) {
+        if (c.slice(0, 10) < ahead.from || c.slice(0, 10) > ahead.through) continue
+        const words = c.split(' ').slice(1).join(' ')
+        if (isHard(c) && !mine(ahead.minus).includes(words)) wrong.push(`ahead without ${c}`)
+        // The later times only say what is hard before them.
+        if (first && isSoft(c) && !mine(ahead.plus).includes(words))
+          wrong.push(`ahead without ${c}`)
+      }
+      for (const row of monthTable(tables, who)) {
+        const [a, b] = [row.slice(0, 10), row.slice(11, 21)]
+        const days = dayCount(
+          a > ahead.from ? a : ahead.from,
+          b < ahead.through ? b : ahead.through
+        )
+        const [letter] = DAY_CLASH.exec(row.split(' | ').pop()!)?.slice(1) ?? []
+        if (days >= 15 && letter && !new RegExp(`(?:일|day) ${letter} `).test(mine(ahead.minus)))
+          wrong.push(`ahead without ${row}`)
+      }
+    }
+    // The line has at most three of the hard ones, the same as above.
+    const said =
+      /(?:준비하는 앞 넉 달에 힘든 때|hard in the four months of preparing before it): ([^/]+)/
+    const listed = said.exec(line.text)?.[1].trim() ?? ''
+    if (!listed !== !ahead.minus.length) wrong.push(`ahead: ${listed} <> ${ahead.minus.join()}`)
+    const times = (listed.match(/\([^()]+\)/g) ?? []).map((x) => ahead.minus.join().includes(x))
+    if (times.length > 3 || times.includes(false)) wrong.push(`ahead: ${listed}`)
+    return wrong
+  }
   /** What is wrong with the usable spans of one time: too near to something hard, or a side left out. */
   function wrongSpans(line: TellLine, block: Block, tables: string, people: string[]): string[] {
     const [from, to] = daysOf(line, block.usable[0]?.from ?? today)
@@ -235,22 +309,34 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     return wrong
   }
   /** What is wrong with the seasons of one note, against the tables of the same request. */
-  function wrongIn(note: string, tables: string, day: string, people: string[]): string[] {
+  function wrongIn(
+    note: string,
+    tables: string,
+    day: string,
+    people: string[],
+    // They did not ask when: the time is one line, without its months and days.
+    bare = false
+  ): string[] {
     const { above, list } = split(note)
     const blocks = blocksOf(above)
     const seasons = linesOf(list).filter(
       (x) => isTime(x) || isAsked(x) || /^(?:그나마|Least)/.test(x.topic)
     )
     const wrong: string[] = []
-    if (blocks.length !== seasons.length) wrong.push(`${blocks.length} blocks`)
+    if (blocks.length !== (bare ? 0 : seasons.length)) wrong.push(`${blocks.length} blocks`)
     // Nothing is said to be missing: a side without a fact is not in the line.
-    if (/(?:^|[/:,]) *(?:없음|none)? *(?:\/|$)/m.test(list)) wrong.push('an empty fact')
+    if (/(?:^|[/:,]) *(?:없음|none)? *(?:\/|$)/m.test(list.replace(/ \/\/ /g, ' | ')))
+      wrong.push('an empty fact')
     seasons.forEach((line, i) => {
-      const block = blocks[i]
+      const block: Block = bare ? { title: `${line.topic}, `, usable: [], rows: [] } : blocks[i]
       if (!block?.title.startsWith(`${line.topic}, `)) return wrong.push(`no block: ${line.topic}`)
       const [from, to] = daysOf(line, day)
       const called = goodPart(line, day)
       wrong.push(...wrongSpans(line, block, tables, people).map((x) => `${line.topic} ${x}`))
+      wrong.push(
+        ...wrongAhead(line, block, tables, people, day, !i).map((x) => `${line.topic} ${x}`)
+      )
+      if (block.ahead) spans.ahead++
       // Only the first time has its exact days: many dates in the data become many dates in the answer.
       const dated = block.rows.some((r) => isContacts(r.label) && /^\d{4}-/.test(r.items[0]))
       if (dated && i) wrong.push(`${line.topic}: exact days again`)
@@ -265,7 +351,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
         const words = (c: string) => c.split(' ').slice(-3).join(' ')
         const exact = got.every((c) => /^\d{4}-\d\d-\d\d /.test(c))
         const [a, b] = exact ? [want, got] : [want, got].map((xs) => [...new Set(xs.map(words))])
-        if ([...a].sort().join() !== [...b].sort().join())
+        if (!bare && [...a].sort().join() !== [...b].sort().join())
           wrong.push(`${line.topic} ${who}: ${a.join()} <> ${b.join()}`)
         const [start, end] = called ?? [from, to]
         const near = want.filter((c) => c >= start && c.slice(0, 10) <= end)
@@ -273,27 +359,23 @@ describeRealEphemeris('the must-tell list of the long form', () => {
         soft += new Set(near.filter(isSoft).map(words)).size
         // Month rows: no gap, and the rows the tables have are the same rows.
         const saju = rows.filter((r) => isSaju(r.label)).flatMap((r) => r.items)
-        const own =
-          tables
-            .split(/\n\n+/)
-            .find((b) => new RegExp(`^\\[${who ? `${who}: ` : ''}(?:월운|MONTHS)\\]`).test(b)) ?? ''
+        const own = monthTable(tables, who)
         let next = ''
         for (const row of saju) {
           const [first, last] = row.slice(0, 21).split('~')
           if (next && dayCount(next, first) !== 2) wrong.push(`gap before ${row}`)
           next = last
-          const same = own.split('\n').find((x) => x.startsWith(`${first}~`))
+          const same = own.find((x) => x.startsWith(`${first}~`))
           if (same && same !== row) wrong.push(`row ${row} <> ${same}`)
           const inside = dayCount(first > start ? first : start, last < end ? last : end)
           if (inside < 1) continue
-          const relations = row.split(' | ').pop()!
-          const clash = /(?:^|, )(?:\S+·)?(?:일|day)(?:·\S+)? \S+ [^,]*(?:충|형|clash|punishment)/
+          const clash = DAY_CLASH.test(row.split(' | ').pop()!)
           // A good time does not begin or end in a month that clashes with their day.
           const edge = (first <= start && start <= last) || (first <= end && end <= last)
-          if (called && edge && clash.test(relations)) wrong.push(`${line.text}: edge ${row}`)
+          if (called && edge && clash) wrong.push(`${line.text}: edge ${row}`)
           if (inside < 10) continue
           const id = first.slice(0, 7)
-          months.set(id, !!months.get(id) || clash.test(relations))
+          months.set(id, !!months.get(id) || clash)
         }
         if (saju.length && (saju[0].slice(0, 10) > from || next < to)) wrong.push('months missing')
       }
@@ -339,7 +421,10 @@ describeRealEphemeris('the must-tell list of the long form', () => {
         least += lines.filter((x) => /^(?:그나마|Least)/.test(x.topic)).length
         asked += lines.filter((x) => isAsked(x) && goodPart(x, day)).length
         cut += lines.filter((x) => isTime(x) && !/-01$/.test(daysOf(x, day)[0])).length
-        wrong.push(...wrongIn(note, tables, day, ['']).map((x) => `${describeCase(c)} | ${x}`))
+        const bare = /돈 많이|have money|texted/.test(question)
+        wrong.push(
+          ...wrongIn(note, tables, day, [''], bare).map((x) => `${describeCase(c)} | ${x}`)
+        )
       }
     }
     expect(wrong).toEqual([])
@@ -350,6 +435,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     expect(spans.all).toBeGreaterThan(60)
     expect(spans.mixed).toBeGreaterThan(20)
     expect(spans.mixed).toBeLessThan(spans.all)
+    expect(spans.ahead).toBeGreaterThan(100)
   }, 240_000)
 
   it('the season they name comes first, for and against, with other times only around it', async () => {
@@ -381,15 +467,143 @@ describeRealEphemeris('the must-tell list of the long form', () => {
   })
 
   it('a thing of now gets the next two or three months, a thing of the past does not', async () => {
-    const lines = linesOf(
-      split(await ask('지난주에 전 남자친구한테 연락이 왔어요. 답할까요?')).list
-    )
-    expect(lines[0].topic).toBe('지금부터 두세 달')
-    expect(daysOf(lines[0], today)).toEqual([today, '2027-02-28'])
+    const text = await ask('지난주에 전 남자친구한테 연락이 왔어요. 답할까요?')
+    const lines = linesOf(split(text).list)
+    expect(lines[1].topic).toBe('지금부터 두세 달')
+    expect(daysOf(lines[1], today)).toEqual([today, '2027-02-28'])
     const two = linesOf(split(await askTwo('어제 크게 싸웠어. 어떻게 하지?')).list)
     expect(two[0].topic).toBe('지금부터 두세 달')
     for (const question of ['작년에 왜 그렇게 힘들었을까요?', '제 인생 전체를 봐 주세요.'])
       expect(topics(await ask(question)).join()).not.toMatch(/지금부터/)
+  })
+
+  it('a small step gets a day of the next ten, with its reason, and no calendar', async () => {
+    for (const [question, lang] of [
+      ['지난주에 전 남자친구한테 연락이 왔어요. 답할까요?', 'ko'],
+      ['My ex texted me last week. Should I answer?', 'en'],
+    ] as const) {
+      for (const c of sheetCases(14, 321)) {
+        const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
+        const own = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone, lang }
+        const note = await buildMustTell(c.person, { ...own, question })
+        if (!note) continue
+        const [{ above }, lines] = [split(note), linesOf(split(note).list)]
+        expect(above).toBe('')
+        const days = [...lines[0].text.matchAll(/\d{4}-\d\d-\d\d/g)].map((m) => m[0])
+        expect(days.length).toBeGreaterThan(0)
+        expect(days.length).toBeLessThan(3)
+        for (const x of days) {
+          expect(dayCount(day, x)).toBeGreaterThan(1)
+          expect(dayCount(day, x)).toBeLessThan(12)
+          expect(x).not.toMatch(/-(?:12-24|12-25|12-31|01-01)$/)
+        }
+        // Each day has its reason, and the hard months are for big decisions.
+        for (const part of lines[0].text.split(' / ').slice(0, days.length))
+          expect(part).toMatch(/\((?:일|day) \S .+\)|걸리는 것이 없음|nothing against it/)
+        expect(lines[0].text).toMatch(/답장을 미룰 까닭이 아님$|not a reply$/)
+        expect(lines.filter(isTime)).toEqual([])
+      }
+    }
+    // Not after they told of violence, and not for a big decision.
+    expect(topics(await ask('회사에서 크게 혼났어요. 계속 다녀도 될까요?')).join()).not.toMatch(
+      /작은 일/
+    )
+    expect(
+      await ask('상사한테 월급 얘기를 꺼내도 될까요?', { earlier: ['남자친구가 자꾸 때려요'] })
+    ).not.toMatch(/작은 일|가장 나은 날/)
+  }, 60_000)
+
+  it('the first year after the start: four quarters, no day outside them, rarely one month on both sides', async () => {
+    let [seen, all, same] = [0, 0, 0]
+    for (const c of sheetCases(20, 77)) {
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
+      const own = { ...LONG, now: c.now, viewerTimeZone: c.viewerTimeZone }
+      const note = await buildMustTell(c.person, { ...own, question: '이직 언제가 좋아?' })
+      const lines = linesOf(split(note).list)
+      const year = lines.find((x) => x.topic === '시작하고 나서 첫해')
+      if (!year) continue
+      seen++
+      const good = lines.find((x) => /^좋은 때/.test(x.topic))!
+      const quarters = year.text.split(' // ')
+      expect(quarters.length).toBeLessThan(5)
+      expect(quarters[0].slice(0, 5)).toBe(daysOf(good, day)[0].slice(0, 4) + '년')
+      for (const q of quarters) {
+        const [name, ...sides] = q.split(' | ')
+        const [, y1, m1, y2, m2] = /^(\d+)년 (\d+)월~(\d+)년 (\d+)월$/.exec(name)!.map(Number)
+        const at = (y: number, m: number) => y * 12 + m
+        expect(at(y2, m2) - at(y1, m1)).toBe(2)
+        expect(sides.length).toBeGreaterThan(0)
+        const starts = sides.map((x) => {
+          expect(x).toMatch(/^(?:도움|힘듦): .+\(.+\)$/)
+          const [, y, m] = /: (\d{4})(?:년 |-)(\d+)/.exec(x)!.map(Number)
+          expect(at(y, m)).toBeGreaterThanOrEqual(at(y1, m1))
+          expect(at(y, m)).toBeLessThanOrEqual(at(y2, m2))
+          return x.slice(x.indexOf(': ') + 2).split(' ')[0]
+        })
+        all++
+        if (new Set(starts).size < starts.length) same++
+      }
+      // Once in a conversation.
+      const next = await buildMustTell(c.person, {
+        ...own,
+        question: '그럼 언제가 제일 좋아요?',
+        earlier: ['이직 언제가 좋아?'],
+      })
+      expect(next).not.toMatch(/시작하고 나서 첫해/)
+    }
+    expect(seen).toBeGreaterThan(8)
+    // Only where the three months have nothing else to say.
+    expect(same / all).toBeLessThan(0.1)
+  }, 60_000)
+
+  it('an everyday question brings the people, the home and the money around it', async () => {
+    const shop = topics(await ask('내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.'))
+    expect(shop).toEqual(
+      expect.arrayContaining([
+        '손님과 다시 오는 까닭',
+        '돕는 사람과 같이 일하는 사람',
+        '그동안의 집과 가까운 사람, 쉬는 시간',
+        '돈이 남는 곳과 새는 곳',
+        '시작하고 나서 첫해',
+      ])
+    )
+    expect(topics(await ask('이직해도 될까요?'))).not.toContain('손님과 다시 오는 까닭')
+    const work = topics(await ask('What work fits me?', { lang: 'en' }))
+    expect(work).toEqual(
+      expect.arrayContaining([
+        'People who help them and work with them',
+        'Home, loved ones and rest meanwhile',
+      ])
+    )
+    const love = topics(await ask('좋아하는 사람이 저를 좋아할까요?'))
+    expect(love).toContain('어떤 사람이 잘 맞나')
+    // Two people: the money and the ones who help, and nothing more for a pair that is not a couple.
+    const both = topics(await askTwo('우리 결혼해도 될까요?'))
+    expect(both).toEqual(expect.arrayContaining(['돈', '돕는 사람과 같이 일하는 사람']))
+    // Under eighteen the partner is not in it.
+    const teen = await ask('시험 붙을까?', {}, born('2011-03-02', '09:10', 'female'))
+    expect(teen).not.toMatch(/배우자|부부궁|연인/)
+    // And none of it in the short form.
+    expect(await ask('이직해도 될까요?', { long: false })).not.toMatch(/돕는 사람|첫해|그동안의 집/)
+  })
+
+  it('no meaning is left out where a sign is named, and no sign stands for its own meaning', async () => {
+    const wrong: string[] = []
+    for (const lang of ['ko', 'en'] as const)
+      for (const question of lang === 'ko'
+        ? ['내 사주 봐줘', '이직 언제가 좋아?', '내년 여름에 가게를 열어도 될까?']
+        : ['Read my chart', 'When should I change jobs?', 'Should I open a shop next summer?']) {
+        const note = await ask(question, { lang })
+        const text = note.replace(/^.*\[(?:MONTHS|고르라고).*$/m, '')
+        // A change of the Zi Wei chart is always in brackets, behind what it means.
+        for (const line of text.split('\n').filter((x) => !/^(?:유월|Zi Wei months):/.test(x)))
+          for (const m of line.matchAll(
+            /화[록기] [가-힣]{2} [가-힣]{2}궁|\b(?:Lu|Ji) [A-Z][\w ]+ in [\w-]+/g
+          ))
+            if (line[m.index - 1] !== '(') wrong.push(line.slice(m.index - 20, m.index + 40))
+        if (/\((?:gain|snag)\)|이득|걸림/.test(text)) wrong.push(question)
+      }
+    expect(wrong).toEqual([])
   })
 
   it('what they are good at comes together with the work it is asked with', async () => {
@@ -434,7 +648,9 @@ describeRealEphemeris('the must-tell list of the long form', () => {
         if (!note) continue
         seasons += linesOf(split(note).list).filter(isTime).length
         wrong.push(
-          ...wrongIn(note, tables, day, ['{A}', '{B}']).map((x) => `${describeCouple(c)} | ${x}`)
+          ...wrongIn(note, tables, day, ['{A}', '{B}'], /왜/.test(question)).map(
+            (x) => `${describeCouple(c)} | ${x}`
+          )
         )
       }
     }
@@ -492,18 +708,14 @@ describeRealEphemeris('the must-tell list of the long form', () => {
           new RegExp(`^${pair.slice(0, 2)}.*${gods}$`)
         )
         expect(plus).toMatch(good)
-        // The table says '화록 태음(자녀궁)' and 'Lu Moon (Children)', the row 'Lu (gain) Moon Children Palace'.
+        // The table says '화록 태음(자녀궁)' and 'Lu Moon (Children)', the row 'Lu Moon in Children Palace'.
         const flat = ziwei.replace(/ ?\(([^()]*)\)/g, ' $1')
         for (const half of [plus, minus]) {
           const change = half
-            .replace(/^.+?: /, '')
-            .split(', ')
+            .match(/\([^()]+\)/g)!
+            .map((x) => x.slice(1, -1))
             .find((x) => /^화|^Lu |^Ji /.test(x))!
-          expect(flat).toContain(
-            change
-              .replace(/ \([^)]*\)/, '')
-              .replace(/ in | Palace/g, (x) => (x === ' in ' ? ' ' : ''))
-          )
+          expect(flat).toContain(change.replace(/ in | Palace/g, (x) => (x === ' in ' ? ' ' : '')))
         }
         expect(house).toMatch(new RegExp(`${year - 1988}`))
       })

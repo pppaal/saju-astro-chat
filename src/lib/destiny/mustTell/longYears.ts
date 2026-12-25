@@ -45,6 +45,8 @@ interface YearOf {
   result: number
   /** '{A} 세운 …' — 이름은 붙이지 않은 한 사람의 칸들. */
   cells: string[]
+  /** 그해를 한마디로 말할 때의 도움 되는 점 하나와 힘든 점 하나 — 뜻이 가장 또렷한 화록과 화기부터. */
+  one: { good?: string; hard?: string }
 }
 /** 한 사람의 한 해 — 세운, 유년, 프로펙션, 그 해의 목성·토성 회귀를 도움 되는 쪽과 힘든 쪽으로. */
 function yearOf(p: TellPerson, year: number, topic: TimesTopic, lang: SheetLang): YearOf {
@@ -71,6 +73,7 @@ function yearOf(p: TellPerson, year: number, topic: TimesTopic, lang: SheetLang)
   const side = (en: string, ko: string, xs: readonly string[]) =>
     xs.length ? [`${L(lang, en, ko)}: ${xs.join(', ')}`] : []
   return {
+    one: { good: texts('lu')[0] ?? good[0], hard: texts('ji')[0] ?? hard[0] },
     result:
       plus.length -
       minus.length +
@@ -138,13 +141,22 @@ export function laterYears(
       .filter((x) => x.result * side > 0)
       .sort((a, b) => (b.result - a.result) * side || a.year - b.year)
       .slice(0, most)
-      .map((x) => x.year)
-      .sort((a, b) => a - b)
+      .sort((a, b) => a.year - b.year)
   const [better, harder] = [pick(1, MOST.better), pick(-1, MOST.harder)]
-  const named = (en: string, ko: string, xs: readonly number[]) =>
-    xs.length
-      ? [L(lang, `${en} ${xs.join(', ')}`, `${ko} ${xs.map((x) => `${x}년`).join(', ')}`)]
-      : []
+  /** '2029년: 도움 …, 힘듦 …' — 해의 이름만 적으면 답도 이름만 말한다. */
+  const oneOf = ({ year, each }: (typeof free)[number]) => {
+    const side = (label: string, of: (x: (typeof each)[number]) => string | undefined) => {
+      const x = each.find(of)
+      return x ? [`${label} ${nameOf(x.p)}${of(x)}`] : []
+    }
+    const both = [
+      ...side(L(lang, 'for', '도움'), (x) => x.one.good),
+      ...side(L(lang, 'against', '힘듦'), (x) => x.one.hard),
+    ]
+    return `${year}${L(lang, '', '년')}${both.length ? `: ${both.join(', ')}` : ''}`
+  }
+  const named = (en: string, ko: string, xs: typeof free) =>
+    xs.length ? [`${L(lang, en, ko)} ${xs.map(oneOf).join(' // ')}`] : []
   const text = [
     ...named('better', '나은 해', better),
     ...named('harder', '힘든 해', harder),

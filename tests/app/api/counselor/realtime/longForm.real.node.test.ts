@@ -284,10 +284,11 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     )
   }, 60_000)
 
-  it('something that happened last week gets the next two or three months', async () => {
+  it('something that happened last week gets the best near day, then the next two or three months', async () => {
     const sent = await send('My ex texted me last week. Should I answer?')
     expect(sent.userPrompt).toMatch(
-      /\[Must not be left out\][^\n]*\n- The next two or three months: now to February 2027/
+      /\[Must not be left out\][^\n]*\n- A small step[^\n]*\n- The next two or three months: now to February 2027/
     )
+    expect(sent.userPrompt).not.toContain('[MONTHS AND DAYS TO CHOOSE FROM')
   }, 30_000)
 })

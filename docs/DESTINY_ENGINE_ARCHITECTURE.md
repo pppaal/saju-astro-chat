@@ -147,7 +147,8 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
   `src/lib/compatibility/coupleRawTables.ts` does the same for two people and adds
   the tables between them.
 - `src/lib/destiny/rawTables/ziwei.ts` writes the Zi Wei Dou Shu tables (birth
-  chart, ten-year periods, years, months) from `src/lib/ziwei`. They go along when
+  chart, ten-year periods, years, months) from `src/lib/ziwei`; the months run as
+  far as the saju months. They go along when
   saju and astrology are both on and the birth time is known; without the sex the
   ten-year periods are left out. They are never a base table: if they cannot be
   made, saju and astrology answer alone.
@@ -157,7 +158,11 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
   right before the question. In the long form it also gives, for every named good
   or careful time, all its months and all exact contacts, for and against. A season
   the question names comes first; a question about something of now gets the next
-  two or three months; a follow-up gets no time that was given before.
+  two or three months; a follow-up gets no time that was given before. Every fact
+  is written as what it means in daily life, with the chart name in brackets
+  (`plain.ts`). Months and days to choose from go along only when the question
+  asks for a time; a small step (a reply, a call) gets one day of the next ten
+  (`smallStep.ts`).
 - The tables hold values and names, no advice. What they mean for the person is
   left to the model.
 - `src/lib/destiny/sheetContext.ts` and `src/lib/compatibility/coupleSheetStore.ts`
