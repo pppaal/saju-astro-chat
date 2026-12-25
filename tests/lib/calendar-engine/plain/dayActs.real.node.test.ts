@@ -1162,7 +1162,7 @@ describeRealEphemeris('dayActs with the real engine', () => {
     // Every line that means it carries its mark, and none of them stands on such a day.
     const tagged = new Set(
       ALL_LINES.filter((r) =>
-        r.slice(2).some((t) => ['start', 'begin', 'wait'].includes(t as string))
+        r.slice(2).some((t) => ['start', 'begin', 'wait', 'lead'].includes(t as string))
       ).flatMap((r) => [r[0], r[1]])
     )
     expect(tagged.size).toBeGreaterThan(40)
@@ -1177,7 +1177,9 @@ describeRealEphemeris('dayActs with the real engine', () => {
         if (row.side === 'do') expect(row.text, at).not.toMatch(START[L])
         expect(row.text, at).not.toMatch(L === 'en' ? /^Don’t wait/ : /기다리지 마세요/)
         expect(row.because ?? '', at).not.toMatch(
-          L === 'en' ? /start what you’ve put off|wait too long/ : /손대기가 쉬워요|미루기 쉬워요/
+          L === 'en'
+            ? /start what you’ve put off|wait too long|take charge/
+            : /손대기가 쉬워요|미루기 쉬워요|앞장서기가 쉬워요/
         )
       }
     })

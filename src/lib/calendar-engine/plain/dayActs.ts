@@ -461,8 +461,8 @@ const LEVEL: Readonly<Record<DayKind, number>> = {
   best: 2,
 }
 
-/** Tags of lines, and keys of their reasons, that mean "start now". */
-const STARTS = ['start', 'begin', 'wait'] as const
+/** Tags of lines, and keys of their reasons, that mean "start now" or "take charge". */
+const STARTS = ['start', 'begin', 'wait', 'lead'] as const
 
 /** Would the two lines of a window argue with each other? */
 const argue = (a: string, b: string): boolean =>
