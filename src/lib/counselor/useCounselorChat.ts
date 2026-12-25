@@ -44,6 +44,15 @@ import {
   isGenericFollowUp,
 } from '@/components/destiny-map/chat-followups'
 
+/**
+ * 끊긴 답을 다시 묻는 사이의 시간 — 첫 1분은 2초마다, 그 뒤로 5초마다, 모두 5분. 긴 답은 4분 넘게 걸릴 수 있고
+ * 라우트는 285초에 스스로 멈추므로(counselor/streamLimits) 5분이면 답이 있거나 끝내 없다.
+ */
+export const RECOVER_WAITS_MS: readonly number[] = [
+  ...Array<number>(30).fill(2_000),
+  ...Array<number>(48).fill(5_000),
+]
+
 /** 두 상담사 메시지 타입의 공통 분모 (destiny 는 id/streaming 도 사용). */
 export interface CounselorChatMessageBase {
   role: 'system' | 'user' | 'assistant'
@@ -166,8 +175,8 @@ export interface UseCounselorChatConfig<TMsg extends CounselorChatMessageBase> {
   /** 스트림 chunk 사이 idle 허용 시간 — 초과 시 abort → truncated 마무리. */
   chunkIdleTimeoutMs: number
   /**
-   * true 면 heartbeat 등 모든 바이트 활동에 idle 타이머 재무장(destiny).
-   * false 면 content chunk 에만 재무장(compat 기존 동작).
+   * true 면 heartbeat 등 모든 바이트 활동에 idle 타이머 재무장(두 상담사 모두).
+   * false 면 content chunk 에만 재무장.
    */
   rearmIdleOnActivity: boolean
   /** 토큰 렌더 — destiny 는 버퍼링/스로틀, compat 은 직접 setMessages. */
@@ -492,8 +501,8 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
     if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
     recoveringRef.current = true
     try {
-      // 서버가 아직 생성 중이면 ready=false → 2초 간격 재시도 (보이는 동안만).
-      for (let i = 0; i < 30; i++) {
+      // 서버가 아직 생성 중이면 ready=false → 다시 묻는다 (보이는 동안만).
+      for (const waitMs of RECOVER_WAITS_MS) {
         if (typeof document !== 'undefined' && document.visibilityState !== 'visible') break
         if (recoverableTurnRef.current?.turnId !== info.turnId) break // 새 턴이 덮어씀
         try {
@@ -528,7 +537,7 @@ export function useCounselorChat<TMsg extends CounselorChatMessageBase>(
         } catch {
           /* 네트워크 흔들림 — 다음 루프에서 재시도 */
         }
-        await new Promise((r) => setTimeout(r, 2000))
+        await new Promise((r) => setTimeout(r, waitMs))
       }
     } finally {
       recoveringRef.current = false

@@ -81,8 +81,8 @@ describe('pendingTurn (끊긴 턴 복원 영속 식별자)', () => {
     expect(readPendingTurn('compat')).toBeNull()
   })
 
-  it('TTL 상수는 10분', () => {
-    expect(PENDING_TURN_TTL_MS).toBe(10 * 60 * 1000)
+  it('TTL 상수는 30분 — 서버의 result 캐시와 같다', () => {
+    expect(PENDING_TURN_TTL_MS).toBe(30 * 60 * 1000)
   })
 
   it('덮어쓰기 — 마지막 write 가 이긴다', () => {

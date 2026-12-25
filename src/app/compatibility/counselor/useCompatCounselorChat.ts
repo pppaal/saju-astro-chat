@@ -239,9 +239,9 @@ export function useCompatCounselorChat(
       })
     },
     chunkIdleTimeoutMs: CHUNK_IDLE_TIMEOUT_MS,
-    // compat 기존 동작 유지 — content chunk 에만 idle 타이머 재무장 (heartbeat
-    // 만 흐르는 동안엔 재무장하지 않음).
-    rearmIdleOnActivity: false,
+    // 살아 있다는 신호(heartbeat)에도 타이머를 다시 센다 — 긴 답은 첫 글자 전에 45초 넘게 생각할 수 있다.
+    // 한 사람 상담과 같다.
+    rearmIdleOnActivity: true,
     renderChunk: (cleaned) => {
       if (!mountedRef.current) return
       setMessages((prev) => {

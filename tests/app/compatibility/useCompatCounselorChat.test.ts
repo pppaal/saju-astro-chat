@@ -135,7 +135,7 @@ describe('useCompatCounselorChat — wiring', () => {
     const { config } = setup()
     expect(config.namespace).toBe('compat')
     expect(config.chunkIdleTimeoutMs).toBe(45_000)
-    expect(config.rearmIdleOnActivity).toBe(false)
+    expect(config.rearmIdleOnActivity).toBe(true)
     expect(config.haltOnUnmount).toBe(true)
     expect(config.retryUsesHistoryOverride).toBe(true)
     expect(typeof config.resultEndpoint).toBe('function')

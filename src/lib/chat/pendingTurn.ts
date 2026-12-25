@@ -7,7 +7,7 @@
  * 만으로는 크레딧 구매 등으로 페이지를 떠났다 돌아오는 풀 네비게이션을 못 견디므로
  * localStorage 에 같이 남긴다.
  *
- * TTL 은 서버 result 캐시(10분)와 맞춘다 — 그 뒤엔 캐시가 비어 복원 불가.
+ * TTL 은 서버 result 캐시(30분)와 맞춘다 — 그 뒤엔 캐시가 비어 복원 불가.
  */
 
 export type PendingTurnKind = 'compat' | 'destiny'
@@ -16,7 +16,7 @@ export type PendingTurn = { turnId: string; userText: string; ts: number }
 
 const KEY = (kind: PendingTurnKind) =>
   kind === 'destiny' ? 'destinyCounselor:pendingTurn' : 'compatCounselor:pendingTurn'
-const TTL_MS = 10 * 60 * 1000
+const TTL_MS = 30 * 60 * 1000
 
 export function readPendingTurn(kind: PendingTurnKind): PendingTurn | null {
   if (typeof window === 'undefined') return null
