@@ -183,7 +183,7 @@ describe('the times', () => {
     for (const person of [PERSON, early]) {
       const c = ziweiChartOf(person)!
       const rows = ziweiYearTable(ziweiYearsFrom(c, TODAY), person, 'en', true).slice(1)
-      expect(rows).toHaveLength(10)
+      expect(rows).toHaveLength(11)
       expect(rows[0]).toMatch(/^2026 age 36 \| 2026-02-17~2027-02-06 \| /)
       const [first] = ziweiDecadeTable(c, person, 'en', true).slice(1).map(cells)
       const [ages, years] = [first[0], first[1]].map((x) => x.split('~').map(Number))
@@ -253,7 +253,7 @@ describe('what is not known', () => {
     expect(ziweiDecadeTable(c, p, 'en', true)).toEqual([])
     expect(listOf(p)).toEqual(ALL.filter((x) => x !== 'ziwei periods'))
     const years = ziweiYearTable(ziweiYearsFrom(c, TODAY), p, 'en', true).slice(1)
-    expect(years.map((r) => cells(r).at(-1))).toEqual(Array(10).fill('-'))
+    expect(years.map((r) => cells(r).at(-1))).toEqual(Array(11).fill('-'))
     // Everything else is the same for a woman and a man.
     expect(ziweiNatalTable(c, 'en', true)).toEqual(ziweiNatalTable(chart(), 'en', true))
   })

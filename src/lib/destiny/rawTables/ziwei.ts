@@ -28,8 +28,8 @@ import {
 
 /** 이 나이가 넘어 시작하는 10년은 적지 않는다. */
 export const ZIWEI_LAST_AGE = 100
-/** 앞으로 열 해와 열두 달. */
-export const ZIWEI_YEARS = 10
+/** 올해와 앞으로 열 해, 그리고 열두 달. */
+export const ZIWEI_YEARS = 11
 export const ZIWEI_MONTHS = 12
 /** 엔진이 세는 태어난 해 — 음력 표가 있는 동안이다. */
 const BIRTH_YEARS = { from: 1900, through: 2050 }

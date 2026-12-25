@@ -40,7 +40,7 @@ export function wordOf<T>(table: Readonly<Record<string, T>>, key: string, name:
 // ─── 글자 ─────────────────────────────────────────────────────────────────────────────
 
 export const SHEET_ELEMENTS = ['wood', 'fire', 'earth', 'metal', 'water'] as const
-type SheetElement = (typeof SHEET_ELEMENTS)[number]
+export type SheetElement = (typeof SHEET_ELEMENTS)[number]
 const ELEMENT: Readonly<Record<SheetElement, Pair>> = {
   wood: p('wood', '나무'),
   fire: p('fire', '불'),

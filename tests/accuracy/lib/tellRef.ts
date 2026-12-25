@@ -80,8 +80,11 @@ type Owner = '' | '{A}' | '{B}'
 /** The facts of a list that the tables do not hold. */
 export function notInTables(list: string, tables: string, today: string): string[] {
   const blocks = tables.split(/\n\n+/)
+  // '수 0(월·일지 안에 숨어 있음)': the count is the fact, the long list has the words beside it.
+  const counted = (s: string) =>
+    s.replace(/\([연월일시·]+지 안에 숨어 있음\)| \(hidden inside the [a-z·]+ branch(?:es)?\)/g, '')
   const ownText = (who: Owner) =>
-    who ? blocks.filter((b) => b.startsWith(`[${who}: `)).join('\n\n') : tables
+    counted(who ? blocks.filter((b) => b.startsWith(`[${who}: `)).join('\n\n') : tables)
   const cache = new Map<Owner, string>()
   const own = (who: Owner) => cache.get(who) ?? (cache.set(who, ownText(who)), cache.get(who)!)
   const row = (who: Owner, pattern: string) => new RegExp(`^(?:${pattern})`, 'm').exec(own(who))

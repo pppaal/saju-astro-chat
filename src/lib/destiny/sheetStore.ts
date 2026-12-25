@@ -17,7 +17,7 @@ import { ZIWEI_ENGINE_VERSION } from '@/lib/ziwei'
 /**
  * 표의 글이 바뀌면(rawTables · coupleRawTables · sheetRows · sheetWords) 올린다 — CACHE_VERSIONING.md.
  * v2: 뜻을 풀어 쓴 짧은 사실지에서 계산 원본 표로. v3: 한국어 표의 이름 '연주(프로펙션)'를 '프로펙션'으로(사주의
- * 연주와 헷갈렸다), 자미두수 표.
+ * 연주와 헷갈렸다), 자미두수 표, 0개로 센 오행이 지지 안에 숨어 있으면 그 말.
  */
 export const SHEET_STORE_VERSION = 'v3'
 const FAILED_TTL_SEC = 60
