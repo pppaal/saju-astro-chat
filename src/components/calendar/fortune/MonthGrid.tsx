@@ -13,9 +13,10 @@
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
-import { KIND_WORDS, dowHeads, longDate, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { dowHeads, longDate, ui } from '@/lib/calendar-engine/plain/plainWords'
 import { Icon, MarkIcon } from './icons'
 import { cx, drawnState, drawnTitle, holidayOf, iconClass, markClass } from './calendarView'
+import { KeyLine } from './KeyLine'
 import styles from './FortuneCalendar.module.css'
 
 export interface MonthGridProps {
@@ -34,26 +35,6 @@ export interface MonthGridProps {
   onNextIntent: () => void
   onToday: () => void
   onOpen: (iso: string, trigger?: HTMLElement | null) => void
-}
-
-/** 열쇠 줄 — 달 카드와 처음 온 /calendar 의 예시 달(SamplePeek)이 같이 쓴다. */
-export function KeyLine({ locale: L, className }: { locale: AppLocale; className?: string }) {
-  const items = (['good', 'best', 'easy'] as const).map((k) => [k, KIND_WORDS[k].word[L]] as const)
-  return (
-    <div className={cx(styles.keyLine, className)} role="list" aria-label={ui('keyAria', L)}>
-      {items.map(([mark, label]) => (
-        <span key={mark} className={styles.ki} role="listitem" data-mark={mark}>
-          <i className={cx(styles.sw, markClass(mark))}>
-            <Icon id={mark} className={cx(styles.ic, iconClass(mark))} />
-          </i>
-          {label}
-        </span>
-      ))}
-      <span className={styles.ki} role="listitem" data-mark="none">
-        {ui('keyNone', L)}
-      </span>
-    </div>
-  )
 }
 
 /** 칸의 읽기 이름 — 'Friday, December 18, today: In-between day, Christmas'. */

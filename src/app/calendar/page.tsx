@@ -11,23 +11,37 @@
    그 달의 PlainMonth(캐시 행 우선)만 만든다. 하루는 지금 있는 곳의 시계로 센다(dp_tz 쿠키 → IP 존,
    보는 사람이 고르면 태어난 곳). 예전 5-tier 화면(킬 스위치)은 태어난 곳 그대로다.
    캐시 쓰기는 두 화면 모두 응답 뒤로(deferToAfter).
+
+   쉬운 달력은 틀을 먼저 보낸다(CalendarFrame — 브랜드 · 내 차트 줄 · 달 이름 · 날짜 숫자). 표시와
+   이유는 준비되는 대로 같은 자리에 흘러 들어온다.
+
+   무엇이 먼저 보일지는 이 페이지가 안다(생일이 있는지). 첫 화면마다 FirstScreenReady 를 달아 둔다 —
+   그래야 주소로 바로 들어온 사람에게 loading.tsx 의 회색 화면이 먼저 뜨지 않는다(firstScreen.tsx).
    ============================================================ */
 
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { birthPageMetadata } from './birthPageMeta'
 import { getServerLocale } from '@/components/seo/SEO'
-import PreviewClient from './preview/PreviewClient'
+import { DailyFortunePushBanner, PreviewClient } from './preview/tierView'
 import BirthRequiredFallback from './birth-required'
 import ColdCalendarGate from './ColdCalendarGate'
 import CounselorCTA from '@/components/report/CounselorCTA'
 import { monthCounselorSuggestions } from '@/lib/funnel/counselorSuggestions'
-import DailyFortunePushBanner from '@/components/push/DailyFortunePushBanner'
-import { loadTierData, parseBirthOverride } from './loadTierData'
+import { loadTierData, overridePlace, parseBirthOverride, type BirthOverride } from './loadTierData'
 import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
-import { loadPlainCalendar } from './plainMonthServer'
+import CalendarFrame, { type CalendarFrameProps } from '@/components/calendar/fortune/CalendarFrame'
+import DestinyShellSkeleton from '@/components/calendar/DestinyShellSkeleton'
+import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
+import { detectServerLocale } from '@/i18n/server'
+import type { AppLocale } from '@/i18n/localeSwitch'
+import { getServerSession } from '@/lib/auth/session'
+import { loadPlainCalendar, plainToday, plainWho, viewerTodayIso } from './plainMonthServer'
 import { deferToAfter } from './deferWrite'
-import { pageDayZoneInput } from './dayBasisRequest'
+import { letFirstPageOut, letPageOut } from './letPageOut'
+import { FirstScreenReady } from './firstScreen'
+import { pageDayZoneInput, type RequestDayZoneInput } from './dayBasisRequest'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 
 // 서버 컴포넌트 — Swiss Ephemeris 비용 서버에서 한 번에 치름.
@@ -45,6 +59,66 @@ export async function generateMetadata({
   return birthPageMetadata('calendar', await searchParams, await getServerLocale())
 }
 
+/**
+ * 쉬운 달력 한 장 — 가드(IP 한도 · 세션 본명)와 그 달을 기다린다. 페이지는 이걸 Suspense 로 감싸
+ * 틀(CalendarFrame)을 먼저 보낸다.
+ */
+async function PlainCalendar({
+  override,
+  viewer,
+  now,
+}: {
+  override: BirthOverride | null
+  viewer: RequestDayZoneInput
+  now: Date
+}) {
+  await letFirstPageOut()
+  const plain = await loadPlainCalendar(override, now, {
+    deferWrite: deferToAfter,
+    beforeBuild: letPageOut,
+    viewer,
+  })
+  if (plain.kind === 'no-birth')
+    return <BirthRequiredFallback reason="no-birth" locale={plain.lang} />
+  if (plain.kind === 'rate-limited')
+    return <BirthRequiredFallback reason="rate-limited" locale={plain.lang} />
+  // 처음 온 사람 — 약속 한 줄 · 예시 달(실제 엔진 출력) · 폼(성장 계획 #4, ColdCalendarGate).
+  if (plain.kind === 'guest') return <ColdCalendarGate lang={plain.lang} />
+  return (
+    <>
+      {/* key = 하루를 세는 존 — 시계를 바꾸거나 기기 존을 맞춰 새로 그리면 처음부터 다시 그린다. */}
+      <FortuneCalendar
+        key={plain.model.timeZone}
+        model={plain.model}
+        counselorBirth={plain.counselorBirth}
+        fetchParams={plain.fetchParams}
+        // 성장 계획 #2 — 무료 2027 미리보기로 가는 길(판매 플래그가 꺼지면 /2027 이 404 라 숨긴다).
+        yearHref={isYearReportEnabled() ? '/2027' : undefined}
+      />
+      <DailyFortunePushBanner locale={plain.lang} />
+    </>
+  )
+}
+
+/**
+ * 틀에 넣을 것 — 계산도 조회도 없이 아는 것만. 주소에 생일이 있으면 머리글 한 줄과 오늘까지, 세션
+ * 본명이면 지금 있는 곳의 오늘까지(태어난 곳 시계를 골랐으면 그 존을 아직 몰라 날짜 없이).
+ */
+function frameOf(
+  override: BirthOverride | null,
+  viewer: RequestDayZoneInput,
+  lang: AppLocale,
+  now: Date
+): CalendarFrameProps {
+  const locale = plainLocale(lang)
+  if (override) {
+    const { todayIso } = plainToday(override.timeZone, viewer, now)
+    const who = plainWho(override, override.timeUnknown, overridePlace(override, lang), lang)
+    return { locale, todayIso, who, timeUnknown: override.timeUnknown }
+  }
+  return { locale, todayIso: viewerTodayIso(viewer, now) }
+}
+
 export default async function DestinypalPage({ searchParams }: { searchParams: Promise<SP> }) {
   // ?date=&time=&lat=&lng=&tz=&gender= 가 있으면 로그인 없이 그 사람 기준으로.
   const override = parseBirthOverride(await searchParams)
@@ -53,32 +127,39 @@ export default async function DestinypalPage({ searchParams }: { searchParams: P
   // 이 화면이 그린 사람(counselorBirth)을 싣는다(consistency-10).
   // 하루 기준(date basis): 지금 있는 곳(dp_tz 쿠키 → IP 존) 또는 고른 태어난 곳(dp_basis).
   if (calendarV2Enabled()) {
-    const plain = await loadPlainCalendar(override, undefined, {
-      deferWrite: deferToAfter,
-      viewer: await pageDayZoneInput(),
-    })
-    if (plain.kind === 'no-birth')
-      return <BirthRequiredFallback reason="no-birth" locale={plain.lang} />
-    if (plain.kind === 'rate-limited')
-      return <BirthRequiredFallback reason="rate-limited" locale={plain.lang} />
-    // 처음 온 사람 — 약속 한 줄 · 예시 달(실제 엔진 출력) · 폼(성장 계획 #4, ColdCalendarGate).
-    if (plain.kind === 'guest') return <ColdCalendarGate lang={plain.lang} />
+    // 여기서 기다리는 것은 요청 안에 있는 것뿐(쿠키 · 헤더 · JWT) — 네트워크 왕복이 없다. 그래서 틀이
+    // 첫 바이트와 함께 나간다. 시계는 한 번만 읽는다(틀과 달력의 오늘이 같게).
+    const now = new Date()
+    const [viewer, lang, session] = await Promise.all([
+      pageDayZoneInput(),
+      detectServerLocale(),
+      override ? null : getServerSession(),
+    ])
+    const calendar = <PlainCalendar override={override} viewer={viewer} now={now} />
+    // 생일도 로그인도 없으면 기다릴 달이 없다 — 바로 처음 화면(예시 달만 따로 흘려 보낸다).
+    if (!override && !session?.user?.id) return calendar
     return (
       <>
-        {/* key = 하루를 세는 존 — 시계를 바꾸거나 기기 존을 맞춰 새로 그리면 처음부터 다시 그린다. */}
-        <FortuneCalendar
-          key={plain.model.timeZone}
-          model={plain.model}
-          counselorBirth={plain.counselorBirth}
-          fetchParams={plain.fetchParams}
-          // 성장 계획 #2 — 무료 2027 미리보기로 가는 길(판매 플래그가 꺼지면 /2027 이 404 라 숨긴다).
-          yearHref={isYearReportEnabled() ? '/2027' : undefined}
-        />
-        <DailyFortunePushBanner locale={plain.lang} />
+        <Suspense fallback={<CalendarFrame {...frameOf(override, viewer, lang, now)} />}>
+          {calendar}
+        </Suspense>
+        <FirstScreenReady />
       </>
     )
   }
 
+  return (
+    <>
+      <Suspense fallback={<DestinyShellSkeleton />}>
+        <TierCalendar override={override} />
+      </Suspense>
+      <FirstScreenReady />
+    </>
+  )
+}
+
+/** 예전 5 티어 화면(킬 스위치 CALENDAR_V2=off). */
+async function TierCalendar({ override }: { override: BirthOverride | null }) {
   const data = await loadTierData(override, undefined, { deferWrite: deferToAfter })
   if (data.kind === 'login') return <BirthRequiredFallback reason="login" locale={data.lang} />
   if (data.kind === 'no-birth')

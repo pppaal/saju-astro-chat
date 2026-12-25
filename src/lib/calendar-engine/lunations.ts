@@ -13,7 +13,7 @@
  */
 import type { MoonPhase } from '@/lib/astrology/foundation/electional'
 import { utcOffsetMinutesAt } from '@/lib/datetime/resolveBirthInstant'
-import { sweLongitudeAt, type FastBody } from './exactContacts'
+import { SKY_GRID_STEP, skyLongitudeAt, type FastBody } from './exactContacts'
 
 /** getMoonPhase 의 8칸 순서(이각 0°부터 45°씩). */
 export const PHASE_ORDER: readonly MoonPhase[] = [
@@ -39,7 +39,7 @@ export interface PhaseBoundary {
 }
 
 const MINUTE = 60_000
-const STEP = 2 * 60 * MINUTE
+const STEP = SKY_GRID_STEP
 
 const n360 = (x: number) => ((x % 360) + 360) % 360
 const n180 = (x: number) => {
@@ -52,7 +52,7 @@ export function phaseBoundaries(
   fromMs: number,
   toMs: number,
   timeZone: string,
-  longitudeAt: (body: FastBody, utcMs: number) => number = sweLongitudeAt
+  longitudeAt: (body: FastBody, utcMs: number) => number = skyLongitudeAt
 ): PhaseBoundary[] {
   if (!(toMs > fromMs)) return []
   const elong = (t: number) => n360(longitudeAt('Moon', t) - longitudeAt('Sun', t))
@@ -115,7 +115,7 @@ export interface MoonOnDate {
 export function moonOnDate(
   ymd: string,
   timeZone: string,
-  longitudeAt: (body: FastBody, utcMs: number) => number = sweLongitudeAt
+  longitudeAt: (body: FastBody, utcMs: number) => number = skyLongitudeAt
 ): MoonOnDate {
   const wallNoon = Date.parse(`${ymd}T12:00:00.000Z`)
   const noon = wallNoon - utcOffsetMinutesAt(wallNoon, timeZone) * MINUTE

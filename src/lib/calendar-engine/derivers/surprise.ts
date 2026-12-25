@@ -23,7 +23,9 @@ import { STATIC_NATAL_KINDS } from '../signalTaxonomy'
  * 이벤트를 한 버킷으로. 예: "지지충 申↔寅 (월주)" → "saju|hyeongchung|지지충 申↔寅".
  */
 export function signalTypeKey(s: ActiveSignal): string {
-  const raw = (s.korean ?? s.name ?? '').replace(/\s*\([^)]*\)\s*$/u, '').trim()
+  // 닫는 괄호로 끝나지 않으면 뗄 것이 없다 — 한 달에 수만 번 불리는 자리라 정규식을 아낀다.
+  const full = (s.korean ?? s.name ?? '').trim()
+  const raw = full.endsWith(')') ? full.replace(/\s*\([^)]*\)$/u, '').trim() : full
   return `${s.source}|${s.kind}|${raw}`
 }
 
@@ -66,7 +68,10 @@ function signalRarity(s: ActiveSignal, rates: BaseRateTable): number {
 
 /** 기여 = 희소도 × 중요도(|polarity|·weight). pol 0 또는 늘켜짐 → 0. */
 export function signalImportance(s: ActiveSignal, rates: BaseRateTable): number {
-  const rarity = signalRarity(s, rates)
+  return importanceOf(s, signalRarity(s, rates))
+}
+
+function importanceOf(s: ActiveSignal, rarity: number): number {
   if (rarity <= 0) return 0
   return rarity * Math.abs(s.polarity) * (s.weight ?? 1)
 }
@@ -91,14 +96,17 @@ export interface CellSurprise {
  */
 export function cellSurprise(cell: CalendarCell, rates: BaseRateTable, topK = 8): CellSurprise {
   const scored = cell.signals
-    .map((s) => ({
-      name: (s.korean ?? s.name ?? '').trim(),
-      source: s.source,
-      layer: s.layer,
-      importance: signalImportance(s, rates),
-      rarity: signalRarity(s, rates),
-      polarity: s.polarity,
-    }))
+    .map((s) => {
+      const rarity = signalRarity(s, rates)
+      return {
+        name: (s.korean ?? s.name ?? '').trim(),
+        source: s.source,
+        layer: s.layer,
+        importance: importanceOf(s, rarity),
+        rarity,
+        polarity: s.polarity,
+      }
+    })
     .filter((x) => x.importance > 0)
     .sort((a, b) => b.importance - a.importance)
   const top = scored.slice(0, topK)

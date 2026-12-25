@@ -19,6 +19,7 @@ import { calendarV2Enabled } from '@/lib/config/calendarV2'
 import { logger } from '@/lib/logger'
 import type { PlainCalendarModel } from '@/lib/calendar-engine/plain/plainTypes'
 import { COLD_CALENDAR_EXAMPLE_HREF, coldCalendarCopy } from './coldGateCopy'
+import { FirstScreenReady } from './firstScreen'
 import SamplePeek, { SamplePeekSkeleton } from './SamplePeek'
 import { loadSampleCalendarModel } from './preview/sampleModel'
 
@@ -42,16 +43,19 @@ export default function ColdCalendarGate({ lang }: { lang: 'ko' | 'en' }) {
     </Suspense>
   ) : undefined
   return (
-    <BirthGate
-      base="/calendar"
-      locale={lang}
-      signedIn={false}
-      formViewEvent="calendar.form_view"
-      title={copy.title}
-      subtitle={copy.subtitle}
-      form={copy.form}
-      cancelHref={COLD_CALENDAR_EXAMPLE_HREF}
-      sample={sample}
-    />
+    <>
+      <BirthGate
+        base="/calendar"
+        locale={lang}
+        signedIn={false}
+        formViewEvent="calendar.form_view"
+        title={copy.title}
+        subtitle={copy.subtitle}
+        form={copy.form}
+        cancelHref={COLD_CALENDAR_EXAMPLE_HREF}
+        sample={sample}
+      />
+      <FirstScreenReady />
+    </>
   )
 }
