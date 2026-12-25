@@ -10,11 +10,12 @@ import {
   type Attraction,
   type Everyday,
   type Mix,
+  type Pairing,
 } from '../facts/easy'
 import { BIG_PICTURES, starter, type Starter } from '../facts/habits'
 import { letterTie, type LetterTie } from '../facts/letterTies'
 import { PICTURE_NAME } from '../facts/letters'
-import { elementOfSign, type SkyElement } from '../facts/sky'
+import { elementOfSign, SIGNS, type Sign, type SkyElement } from '../facts/sky'
 import {
   EASY_BY_DAYS,
   EASY_RULE,
@@ -23,6 +24,7 @@ import {
   HOW_ATTRACTION,
   KIND_RULE,
   PLANET_JOB,
+  PULL_BY_MARS,
   PULL_SCENES,
   PULL_TITLE,
   WHY_ATTRACTION,
@@ -34,7 +36,7 @@ import {
   type Scenes,
   type WorkByStart,
 } from '../text/easy'
-import { bi, fill, type Row } from '../text/fill'
+import { bi, fill, type Holes, type Row } from '../text/fill'
 import { HOW } from '../text/why'
 import { PLANET_NAME, SIGN_NAME, SKY_ELEMENT } from '../text/words'
 import type { InShort, InShortLine, Who, Why } from '../types'
@@ -43,7 +45,7 @@ import { hold, otherOf, versionFor, type Couple } from './couple'
 import type { Opening } from './lead'
 import { phoneOf } from './phones'
 import { reason } from './reason'
-import type { Findings } from './verdict'
+import type { Finding, Findings } from './verdict'
 
 /** What the report has said before it comes to this part. */
 export interface Before {
@@ -73,6 +75,8 @@ type Seats = Record<string, Who>
 interface Half<Key> {
   /** What it is about, by name. */
   key: Key
+  /** The kinds of the two signs, when a planet says it. */
+  pairing?: Pairing
   id: string
   title: Row
   scenes: Scenes
@@ -82,6 +86,16 @@ interface Half<Key> {
   /** Which of the versions comes first. */
   turn: number
 }
+
+/**
+ * Which scene comes first, from the signs themselves. Three signs share an element, so of two pairs
+ * that differ in one sign no two begin with the same scene.
+ */
+const stepsOf = (...signs: readonly Sign[]): number =>
+  signs.reduce((sum, sign) => sum + Math.floor(SIGNS.indexOf(sign) / 4), 0)
+/** From all four signs of the pull. Whether they fit or not, their places add up to an even number. */
+const halfSumOf = (signs: readonly Sign[]): number =>
+  Math.floor(signs.reduce((sum, sign) => sum + SIGNS.indexOf(sign), 0) / 2)
 
 const LETTER: Readonly<Record<SkyElement, string>> = { fire: 'F', earth: 'E', air: 'A', water: 'W' }
 
@@ -109,18 +123,28 @@ export function writeInShort(couple: Couple, before: Before): ShortAnswer {
     front: effort || !work ? before.front : (work.seats.G ?? 'even'),
     hopes: [first, second].flatMap((half) => half?.hopes ?? []),
     found: {
-      pull: pull && pull.kind,
-      easy: easy.key,
-      work: work && work.key,
-      holes: hold(couple, easy.seats),
+      pull,
+      easy: findingOf(couple, easy),
+      work: work && findingOf(couple, work),
+      opened: Boolean(contrast),
     },
   }
 }
 
+const findingOf = <Key>(couple: Couple, half: Half<Key>): Finding<Key> => ({
+  key: half.key,
+  pairing: half.pairing,
+  turn: half.turn,
+  holes: hold(couple, half.seats),
+})
+
 /* ------------------------------------------------------------ the pull -- */
 
 /** Dating and married only, and only when all four signs are sure. */
-function writePull(couple: Couple, before: Before): { kind: Attraction; line: InShortLine } | null {
+function writePull(
+  couple: Couple,
+  before: Before
+): { kind: Attraction; holes: Holes; line: InShortLine } | null {
   if (couple.form !== 'couple' || couple.under18) return null
   const found = attractionOf(...couple.people)
   if (!found) return null
@@ -130,9 +154,14 @@ function writePull(couple: Couple, before: Before): { kind: Attraction; line: In
   if (kind === 'slow' && told) return null
   const names = hold(couple, { A: 0, B: 1, M: from, V: otherOf(from) })
   const said = quotesIn(before.quotes)
-  const scenes = PULL_SCENES[kind]
-  /** Both birthdays pick it, in steps that go neither with "easy" nor with "work". */
-  const from0 = Math.floor(couple.turn / 8) % scenes.length
+  const { Mars } = couple.people[from].sky
+  const { Venus } = couple.people[otherOf(from)].sky
+  const scenes = kind === 'one' ? PULL_BY_MARS[elementOfSign(Mars.sign)] : PULL_SCENES[kind]
+  const signs =
+    kind === 'one'
+      ? stepsOf(Mars.sign, Venus.sign, Venus.sign)
+      : halfSumOf(couple.people.flatMap(({ sky }) => [sky.Venus.sign, sky.Mars.sign]))
+  const from0 = signs % scenes.length
   const order = scenes.map((_, step) => (from0 + step) % scenes.length)
   const index =
     order.find((i) => !quotesIn(scenes[i].any[0]).some((quote) => said.includes(quote))) ?? from0
@@ -141,8 +170,9 @@ function writePull(couple: Couple, before: Before): { kind: Attraction; line: In
   const holes = { ...names, S, T, P, Q }
   return {
     kind,
+    holes: names,
     line: {
-      id: `short.pull.${kind}.${index}`,
+      id: `short.pull.${kind === 'one' ? `one.${elementOfSign(Mars.sign)}` : kind}.${index}`,
       title: fill(PULL_TITLE[kind], names),
       text: fill(versionFor(couple.voice, scenes[index]), names),
       why: { ...reason(WHY_ATTRACTION[kind], holes, 'sky'), how: fill(HOW_ATTRACTION, holes) },
@@ -338,12 +368,13 @@ function byPlanet(couple: Couple, mix: Mix, half: 'easy' | 'work'): Half<Everyda
   }
   return {
     key: planet,
+    pairing,
     id: `short.${half}.${planet}.${pairing}`,
     title: (half === 'easy' ? EASY_TITLE : WORK_TITLE)[planet],
     scenes: EASY_SCENES[planet][pairing],
     seats,
     why,
-    turn: half === 'easy' ? couple.turn : Math.floor(couple.turn / 2),
+    turn: stepsOf(...couple.people.map(({ sky }) => sky[planet].sign)),
   }
 }
 

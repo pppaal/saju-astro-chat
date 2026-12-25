@@ -737,7 +737,8 @@ export const PULL_TITLE: Readonly<Record<Attraction, Row>> = {
   slow: ['The pull: it takes a while', '끌림: 시간이 좀 걸려요'],
 }
 
-export const PULL_SCENES: Readonly<Record<Attraction, Scenes>> = {
+/** `one` stands in PULL_BY_MARS. */
+export const PULL_SCENES: Readonly<Record<Exclude<Attraction, 'one'>, Scenes>> = {
   both: [
     {
       any: [
@@ -780,62 +781,6 @@ export const PULL_SCENES: Readonly<Record<Attraction, Scenes>> = {
       ],
     },
   ],
-  one: [
-    {
-      any: [
-        '{M} winks, and it works. {V} winks, and {M} asks, “Something in your eye?”',
-        '{M}이 윙크하면 통해요. {V}이 윙크하면 {M}은 “눈에 뭐 들어갔어?” 해요.',
-      ],
-    },
-    {
-      any: [
-        '{M} says, “Nice jacket,” and {V} beams all day. {V} says it, and {M} looks for a stain.',
-        '{M}이 “그 옷 예쁘다” 하면 {V}은 하루 종일 웃어요. {V}이 그러면 {M}은 뭐 묻었나 봐요.',
-      ],
-    },
-    {
-      any: [
-        '{M}’s compliments land. {V}’s come out like a weather report.',
-        '{M}의 칭찬은 딱 꽂혀요. {V}의 칭찬은 날씨 예보처럼 들려요.',
-      ],
-    },
-    {
-      any: [
-        '{M} takes {V}’s hand, and it’s smooth. {V} tries it and knocks over a glass.',
-        '{M}은 자연스럽게 {V}의 손을 잡아요. {V}이 따라 하다가 컵을 엎어요.',
-      ],
-    },
-    {
-      any: [
-        '{M} leans on the doorframe, and {V} forgets the question. {V} leans on it and misses.',
-        '{M}이 문틀에 기대면 {V}은 하려던 말을 잊어요. {V}이 기대다가는 문틀을 놓쳐요.',
-      ],
-    },
-    {
-      any: [
-        '{M} sends a heart, and {V} shows three friends. {V} sends one, and {M} asks, “Wrong person?”',
-        '{M}이 하트를 보내면 {V}은 친구 셋에게 자랑해요. {V}이 보내면 {M}은 “잘못 보냈어?” 해요.',
-      ],
-    },
-    {
-      any: [
-        '{M} makes one joke, and {V} blushes. {V} practices one all day and forgets the ending.',
-        '{M}이 농담 한마디 하면 {V}은 얼굴이 빨개져요. {V}은 온종일 연습하고도 끝을 까먹어요.',
-      ],
-    },
-    {
-      any: [
-        '{M} looks up from the menu, and {V} orders the wrong soup. {V} looks up, and {M} asks, “What?”',
-        '{M}이 메뉴판 너머로 쳐다보면 {V}은 엉뚱한 걸 시켜요. {V}이 쳐다보면 {M}은 “왜?” 해요.',
-      ],
-    },
-    {
-      any: [
-        '{V} wore the good sweater. {M} wore any old one, and {V} stared all evening.',
-        '{V}은 제일 좋은 스웨터를 입었어요. {M}은 아무거나 입었는데, {V}이 저녁 내내 쳐다봤어요.',
-      ],
-    },
-  ],
   slow: [
     {
       any: [
@@ -871,6 +816,94 @@ export const PULL_SCENES: Readonly<Record<Attraction, Scenes>> = {
       any: [
         'Something always goes wrong at the fancy dinner. Doing the dishes together never does.',
         '근사한 저녁은 꼭 뭐가 하나 꼬여요. 같이 하는 설거지는 한 번도 안 그래요.',
+      ],
+    },
+  ],
+}
+
+/** When only one of them flirts the way the other one likes it: by the Mars of that one. */
+export const PULL_BY_MARS: Readonly<Record<SkyElement, Scenes>> = {
+  /** Goes for it. */
+  fire: [
+    {
+      any: [
+        '{M} winks, and it works. {V} winks, and {M} asks, “Something in your eye?”',
+        '{M}이 윙크하면 통해요. {V}이 윙크하면 {M}은 “눈에 뭐 들어갔어?” 해요.',
+      ],
+    },
+    {
+      any: [
+        '{M} takes {V}’s hand, and it’s smooth. {V} tries it and knocks over a glass.',
+        '{M}은 자연스럽게 {V}의 손을 잡아요. {V}이 따라 하다가 컵을 엎어요.',
+      ],
+    },
+    {
+      any: [
+        '{M} leans on the doorframe, and {V} forgets the question. {V} leans on it and misses.',
+        '{M}이 문틀에 기대면 {V}은 하려던 말을 잊어요. {V}이 기대다가는 문틀을 놓쳐요.',
+      ],
+    },
+  ],
+  /** Lets things speak: clothes, a favor. */
+  earth: [
+    {
+      any: [
+        '{M} says, “Nice jacket,” and {V} beams all day. {V} says it, and {M} looks for a stain.',
+        '{M}이 “그 옷 예쁘다” 하면 {V}은 하루 종일 웃어요. {V}이 그러면 {M}은 뭐 묻었나 봐요.',
+      ],
+    },
+    {
+      any: [
+        '{V} wore the good sweater. {M} wore any old one, and {V} stared all evening.',
+        '{V}은 제일 좋은 스웨터를 입었어요. {M}은 아무거나 입었는데, {V}이 저녁 내내 쳐다봤어요.',
+      ],
+    },
+    {
+      any: [
+        '{M} carries the groceries, and {V} blushes. {V} carries them, and the bag rips.',
+        '{M}이 장바구니를 들어 주면 {V}은 얼굴이 빨개져요. {V}이 들면 봉투가 찢어져요.',
+      ],
+    },
+  ],
+  /** Does it with words. Their Venus is in a fire or an air sign, so they like to tell others. */
+  air: [
+    {
+      any: [
+        '{M}’s compliments land. {V}’s come out like a weather report.',
+        '{M}의 칭찬은 딱 꽂혀요. {V}의 칭찬은 날씨 예보처럼 들려요.',
+      ],
+    },
+    {
+      any: [
+        '{M} sends a heart, and {V} shows three friends. {V} sends one, and {M} asks, “Wrong person?”',
+        '{M}이 하트를 보내면 {V}은 친구 셋에게 자랑해요. {V}이 보내면 {M}은 “잘못 보냈어?” 해요.',
+      ],
+    },
+    {
+      any: [
+        '{M} makes one joke, and {V} blushes. {V} practices one all day and forgets the ending.',
+        '{M}이 농담 한마디 하면 {V}은 얼굴이 빨개져요. {V}은 온종일 연습하고도 끝을 까먹어요.',
+      ],
+    },
+  ],
+  /** Hardly moves. */
+  water: [
+    {
+      any: [
+        '{M} looks up from the menu, and {V} orders the wrong soup. {V} looks up, and {M} asks, “What?”',
+        '{M}이 메뉴판 너머로 쳐다보면 {V}은 엉뚱한 걸 시켜요. {V}이 쳐다보면 {M}은 “왜?” 해요.',
+      ],
+    },
+    {
+      any: [
+        '{M} sits a little closer, and {V} loses track of the movie. {V} does it, and {M} asks, “Cold?”',
+        '{M}이 조금 붙어 앉으면 {V}은 영화 내용을 놓쳐요. {V}이 그러면 {M}은 “추워?” 해요.',
+      ],
+    },
+    {
+      any: [
+        '{M} whispers something, and {V} blushes. {V} whispers, and {M} says, “Louder, please.”',
+        '{M}이 귓속말을 하면 {V}은 얼굴이 빨개져요. {V}이 하면 {M}은 “크게 말해 줘” 해요.',
       ],
     },
   ],
@@ -1199,7 +1232,7 @@ export const WHY_ATTRACTION: Readonly<Record<Attraction, Row>> = {
     '근거: 다가가는 방식(화성)이 서로 상대가 끌리는 쪽(금성)과 맞아요.',
   ],
   one: [
-    'Why: {M} flirts (Mars) the way {V} likes it (Venus). The other way round it takes longer.',
+    'Why: {M} flirts (Mars) the way {V} likes it (Venus). The other way around takes longer.',
     '근거: {M}이 다가가는 방식(화성)이 {V}이 끌리는 쪽(금성)과 맞아요. 반대쪽은 시간이 더 걸려요.',
   ],
   slow: [

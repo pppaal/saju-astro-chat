@@ -57,9 +57,13 @@ together.
 ## In short: the pull, the easy part, the work
 
 The first line under the headline answers the question everybody comes with, in plain words: "There's
-a spark, and showing you care is easy. Arguing is the hard part." (`underLead`, `write/verdict.ts`).
-It is made of the same findings as the three lines that follow, so it can never say something else,
-and it has no score.
+a spark thanks to Nora, and a short text is all you need. The hard part: Nora shows love out loud, Eli
+keeps it private." (`underLead`, `write/verdict.ts`). It is made of the same findings as the three
+lines that follow, so it can never say something else, and it has no score. When the headline has just
+shown the hard part as a scene, the line only gives it a name: "Arguing is the hard part."
+
+Which scene and which wording two people read comes from their signs, not from a counter: of two pairs
+that differ in one of the signs that count, no two begin with the same one.
 
 Those three lines say what the two are as a couple (`inShort`, `write/easy.ts`, `write/pull.ts`).
 The pull compares what one likes (Venus) with how the other one flirts (Mars),

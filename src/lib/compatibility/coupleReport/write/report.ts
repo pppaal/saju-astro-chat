@@ -64,7 +64,7 @@ function writeForTwo(couple: Couple): CoupleReport {
     dates: null,
     picture,
     messages: writeMessages(couple, picture, argument),
-    ask: writeAsk(couple, found.work),
+    ask: writeAsk(couple, found.work && found.work.key),
     basis: writeBasis(couple, { lead, alsoRare }),
   }
 }

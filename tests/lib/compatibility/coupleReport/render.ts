@@ -84,7 +84,7 @@ export function renderReport(report: CoupleReport, language: Language): string {
       )
     }
     add(
-      t({ en: 'It ends when you both say one sentence:', ko: '서로 한마디씩 하면 끝나요:' }),
+      t({ en: 'It ends when you both say this:', ko: '서로 이렇게 말하면 끝나요:' }),
       ...argument.closes.map(({ speaker, say }) => `${name(speaker)}: ${quote(say)}`)
     )
   }

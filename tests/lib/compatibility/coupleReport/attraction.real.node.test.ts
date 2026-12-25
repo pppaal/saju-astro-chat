@@ -13,6 +13,7 @@ import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
 import {
   EASY_SCENES,
   EASY_TITLE,
+  PULL_BY_MARS,
   PULL_SCENES,
   PULL_TITLE,
   WHY_ATTRACTION,
@@ -60,7 +61,7 @@ const NOT_FOR_THEM: Row[] = [
   ...Object.values(KEEPS).flatMap(({ scenes }) =>
     scenes.flatMap(({ line, note, noteMarried }) => rowsOf([line, note, noteMarried]))
   ),
-  ...rowsOf([PULL_TITLE, PULL_SCENES, WHY_ATTRACTION]),
+  ...rowsOf([PULL_TITLE, PULL_BY_MARS, PULL_SCENES, WHY_ATTRACTION]),
   ...rowsOf(EASY_SCENES.Venus),
   EASY_TITLE.Venus,
   WORK_TITLE.Venus,

@@ -178,7 +178,10 @@ export const NOTES: Readonly<Record<Sign, readonly Note[]>> = {
       young: ['I looked it up. You were right.', '내가 찾아봤어. 네 말이 맞더라.'],
     },
     {
-      couple: ['Nobody knows. Nobody will.', '아무도 몰라. 앞으로도 모를 거야.'],
+      couple: [
+        'I left something out before. Want to hear it?',
+        '아까 빼놓고 말한 거 있어. 들어 볼래?',
+      ],
       young: ['I saved your seat. It’s the one next to mine.', '네 자리 맡아 놨어. 내 옆자리야.'],
     },
     {

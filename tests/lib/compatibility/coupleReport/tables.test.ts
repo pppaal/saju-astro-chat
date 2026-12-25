@@ -5,6 +5,7 @@ import * as DATES from '@/lib/compatibility/coupleReport/text/dates'
 import { MISREAD } from '@/lib/compatibility/coupleReport/text/misread'
 import { PHONES } from '@/lib/compatibility/coupleReport/text/phones'
 import * as HABITS from '@/lib/compatibility/coupleReport/text/habits'
+import { GETS, KEEPS } from '@/lib/compatibility/coupleReport/text/pull'
 
 const scenes = Object.values(ARGUE_SCENES).flat()
 const exchanges = scenes.flatMap(({ quick, slow }) => [quick, slow])
@@ -58,6 +59,30 @@ describe('how two people argue', () => {
   it('ends with one sentence from each, about oneself and never a reproach', () => {
     for (const [en] of scenes.flatMap(({ end }) => end)) {
       expect(en).not.toMatch(/\byou (always|never)\b/i)
+    }
+  })
+})
+
+describe('what wins somebody over and what keeps somebody', () => {
+  const lines = [
+    ...Object.values(GETS).flat(),
+    ...Object.values(KEEPS).flatMap(({ scenes: rows }) => [...rows]),
+  ].map(({ line }) => line)
+
+  /** "Company that asks nothing." is a riddle. "Sit down next to Eli" says what to do. */
+  it('says in one plain sentence what to do', () => {
+    const DO =
+      /^(Ask|Be|Book|Brag|Bring|Call|Change|Check|Cook|Count|Cry|Don’t|Drive|Finish|Fix|Get|Give|Go|Have|Keep|Laugh|Make|Never say|Notice|Offer|Order|Pause|Put|Read|Save|Say|See|Send|Sit|Spend|Split|Stay|Stop|Take|Tell|Text|Try|Turn|Walk|Watch)\b/
+    for (const [en, ko] of lines) {
+      expect(en).toMatch(DO)
+      expect(en).toMatch(/[.”]$/)
+      expect(ko).toMatch(/때\.$/)
+    }
+  })
+
+  it('never says it twice', () => {
+    for (const language of [0, 1] as const) {
+      expect(twice(lines.map((row) => row[language]))).toEqual([])
     }
   })
 })

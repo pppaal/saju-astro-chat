@@ -221,6 +221,62 @@ function seatOf({ stem, branch }: { stem: string; branch: string }): string {
   return TEN[steps * 2 + (me % 2 === other % 2 ? 0 : 1)]
 }
 
+/** The kinds of the signs behind a finding: "fire+water", or "" where the birth days say it. */
+const kindsOf = (id = '') => /[a-z]+\+[a-z]+/.exec(id)?.[0] ?? id.replace(/\.\d+$/, '')
+
+describeRealEphemeris('two pairs with other facts', () => {
+  /** The sentence without the names, so that only its words count. */
+  const nameless = ({ people }: CoupleReport, text = '') =>
+    people.reduce((left, { label }) => left.replaceAll(label.en, 'N'), text)
+
+  it('read another line under the headline', () => {
+    const facts = new Map<string, Set<string>>()
+    const seen = new Map<string, number>()
+    for (const { report } of made) {
+      const line = nameless(report, report.underLead!.en)
+      const { pull, easy } = report.inShort!
+      const found = [pull?.id.split('.')[2], easy.id.split('.')[2], kindsOf(easy.id)]
+      // When the headline shows the hard part as a scene, the line only gives it a name.
+      const opened = report.lead.id.startsWith('lead.contrast')
+      const work = workOf(report)?.id
+      const hard = opened ? work?.split('.')[2] : [work?.split('.')[2], kindsOf(work)]
+      facts.set(line, (facts.get(line) ?? new Set()).add(JSON.stringify([found, hard])))
+      seen.set(line, (seen.get(line) ?? 0) + 1)
+    }
+    const mixed = [...facts].filter(([, { size }]) => size > 1).map(([line]) => line)
+    expect(mixed).toEqual([])
+    // It was the same one for every eighth pair of friends.
+    expect(Math.max(...seen.values()) / made.length).toBeLessThan(0.05)
+  })
+
+  it('see the one who flirts better do it the way of that Mars', () => {
+    const kinds = new Map<string, Set<string>>()
+    for (const { couple, report } of couples()) {
+      const pull = report.inShort!.pull
+      if (!pull?.id.startsWith('short.pull.one')) continue
+      const [mine, theirs] = couple.people.map(({ sky }) => KIND_OF_SIGN[sky.Mars.sign])
+      const first = report.people[0].label.en
+      const mars = pull.title.en.includes(`${first} flirts better`) ? mine : theirs
+      kinds.set(pull.id, (kinds.get(pull.id) ?? new Set()).add(mars))
+    }
+    expect(kinds.size).toBeGreaterThan(8)
+    for (const [id, found] of kinds) expect([...found], id).toHaveLength(1)
+  })
+
+  it('never share three of the first five lines', () => {
+    const lines = made.map(({ report }) => {
+      const { pull, easy, work } = report.inShort!
+      const five = [report.lead.text, report.underLead!, pull?.text, easy.text, work?.text]
+      return five.map((text) => nameless(report, text?.en))
+    })
+    const shared = lines.flatMap((one, i) =>
+      lines.slice(0, i).map((other) => one.filter((line, k) => line && line === other[k]).length)
+    )
+    expect(shared.filter((count) => count >= 2).length / shared.length).toBeLessThan(0.01)
+    expect(shared.filter((count) => count >= 3).length / shared.length).toBeLessThan(0.001)
+  })
+})
+
 describeRealEphemeris('what wins each of the two over', () => {
   it('has two cards for every adult couple, with what keeps the person and a text to send', () => {
     expect(couples().length).toBe(200)

@@ -14,7 +14,7 @@ import type {
 } from '../types'
 import { hold, otherOf, type Couple } from './couple'
 import { phoneOf } from './phones'
-import type { Findings } from './verdict'
+import type { Hard } from './verdict'
 
 /** A quote in the middle of a sentence ends with a comma instead of a period. */
 const inside = ({ en, ko }: Bi): Bi => ({ en: en.replace(/\.$/, ','), ko })
@@ -86,7 +86,7 @@ export function writeMessages(
 }
 
 /** One ready question for the counselor's box. Nobody under 18 is sent there. */
-export function writeAsk(couple: Couple, hard: Findings['work']): Bi | null {
+export function writeAsk(couple: Couple, hard: Hard | null): Bi | null {
   if (couple.under18) return null
   const names = hold(couple, { O: otherOf(couple.you) })
   return hard ? fill(ASK.hard, { ...names, h: bi(HARD_PART[hard]) }) : fill(ASK.plain, names)

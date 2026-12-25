@@ -155,7 +155,7 @@ const en = {
   askHowMany: (other: string) => `Ask ${other} how many`,
   says: (name: string) => `${name} says`,
   hears: (name: string) => `${name} hears`,
-  bothEnd: 'It ends when you both say one sentence',
+  bothEnd: 'It ends when you both say this',
   note: 'One text to send',
   noteTo: (name: string) => `One text for ${name}`,
   /** A friend reads it and is asked what to do. */
@@ -450,7 +450,7 @@ const ko: CoupleWords = {
   askHowMany: (other) => `${other}에게도 물어보기`,
   says: (name) => `${name}의 말`,
   hears: (name) => `${name}에게 들리는 말`,
-  bothEnd: '서로 한마디씩 하면 끝나요',
+  bothEnd: '서로 이렇게 말하면 끝나요',
   note: '보낼 문자 한 통',
   noteTo: (name) => `${name}에게 보낼 문자 한 통`,
   noteBetween: (from, to) => `${from}이 ${to}에게`,
