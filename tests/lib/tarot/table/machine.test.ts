@@ -306,15 +306,20 @@ describe('answering the reader', () => {
 
   it('names a request so that the same words never cost twice', () => {
     const first = go([REPLY], answered)
-    // 크레딧이 쓰였는지 모른다: 같은 말은 몇 번을 보내도 같은 이름으로, 다른 말은 새 이름으로.
+    // 크레딧이 쓰였는지 모른다: 같은 말은 몇 번을 보내도 같은 이름으로.
     const unsure = go([failed('checking')], first)
     const again = go([REPLY], unsure)
     expect(replyKey(again)).toBe(replyKey(first))
     expect(replyKey(go([failed('checking'), REPLY], again))).toBe(replyKey(first))
-    expect(replyKey(go([{ type: 'REPLY', text: 'Not much' }], unsure))).not.toBe(replyKey(first))
-    // 돌려받았거나 쓰이지 않았다(환불도 이름 하나에 한 번이다): 같은 말이라도 새 이름으로.
-    for (const refund of ['back', 'notCharged'] as const) {
-      expect(replyKey(go([failed(refund), REPLY], first))).not.toBe(replyKey(first))
+    // 돌려받았다(환불은 이름 하나에 한 번이다): 같은 말이라도 새 이름으로.
+    expect(replyKey(go([failed('back'), REPLY], first))).not.toBe(replyKey(first))
+    // 서버가 받지 않았다(429·401·402): 남은 표시가 없으니 같은 이름으로 — 앞선 시도가 쓰였더라도 두 번은 아니다.
+    expect(replyKey(go([failed('notCharged'), REPLY], first))).toBe(replyKey(first))
+    expect(replyKey(go([failed('notCharged'), REPLY], again))).toBe(replyKey(first))
+    // 그 사이 다른 말을 보냈다가 돌아와도 같은 이름(서버는 이름에 말과 카드를 섞는다).
+    for (const refund of ['checking', 'notCharged', 'back'] as const) {
+      const other = go([{ type: 'REPLY', text: 'Not much' }, failed(refund)], unsure)
+      expect(replyKey(go([REPLY], other))).toBe(replyKey(first))
     }
     // 다음 말은 또 다른 이름.
     const second = go([{ type: 'REPLY_DONE', answer: 'Start there.' }, REPLY], first)

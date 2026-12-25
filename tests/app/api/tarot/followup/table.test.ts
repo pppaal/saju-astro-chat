@@ -273,6 +273,25 @@ describe('the table', () => {
     h.write.mockResolvedValue({ text: 'Start with the people.' })
     expect(await reply({}, 'unsure-1')).toMatchObject({ kind: 'done' })
     expect(h.charge).toHaveBeenCalledTimes(1)
+    // 크레딧을 쓴 답이라 저장된 리딩에도 남는다 — 앞선 시도가 이미 남겼으면 그대로 둔다.
+    expect(h.append).toHaveBeenCalledTimes(1)
+    expect(h.append).toHaveBeenCalledWith(
+      'tr_1',
+      'user-1',
+      [
+        { role: 'user', content: expect.any(String) },
+        { role: 'assistant', content: 'Start with the people.' },
+      ],
+      { unlessAsked: true }
+    )
+  })
+
+  it('never charges one name twice for the same words, and charges other words under it', async () => {
+    await reply({}, 'one-name')
+    await reply({}, 'one-name')
+    expect(h.charge).toHaveBeenCalledTimes(1)
+    await reply({ said: 'The money' }, 'one-name')
+    expect(h.charge).toHaveBeenCalledTimes(2)
   })
 
   it('without a credit nothing is written', async () => {

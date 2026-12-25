@@ -86,7 +86,7 @@ export interface ReplyTurn {
   readonly problem: DealProblem | null
   /** 'checking' = 쓰였는지 모른다. 같은 말을 다시 보내면 같은 요청 이름(replyKey)이라 두 번 쓰이지 않는다. */
   readonly refund: RefundState | null
-  /** 새 요청 이름이 필요할 때마다 늘어난다: 돌려받았거나, 쓰이지 않았거나, 다른 말을 보낼 때. */
+  /** 새 요청 이름이 필요할 때만 늘어난다: 크레딧을 돌려받은 같은 말을 다시 보낼 때(replyKey). */
   readonly attempt: number
 }
 
@@ -540,14 +540,14 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
       if (!said) return state
       const done = state.replies.filter((r) => r.status === 'done')
       const failed = state.replies.find((r) => r.status === 'failed')
-      const sameAgain = failed?.refund === 'checking' && failed.said === said
+      const givenBack = failed?.refund === 'back' && failed.said === said
       const reply: ReplyTurn = {
         said,
         status: 'sending',
         answer: '',
         problem: null,
         refund: null,
-        attempt: !failed ? 0 : sameAgain ? failed.attempt : failed.attempt + 1,
+        attempt: (failed?.attempt ?? 0) + (givenBack ? 1 : 0),
       }
       return { ...state, draft: null, replies: [...done, reply] }
     }
@@ -615,9 +615,9 @@ export function isWaiting(state: TableState): boolean {
 }
 
 /**
- * 지금 보내는 답의 요청 이름(x-idempotency-key). 상태만으로 정해지므로 새로고침한 뒤에도 같다 — 크레딧이
- * 쓰였는지 모르는 말을 그대로 다시 보내면 두 번 쓰이지 않는다. 돌려받았거나 쓰이지 않았으면 attempt 가 늘어
- * 새 이름이 된다.
+ * 지금 보내는 답의 요청 이름(x-idempotency-key). 상태만으로 정해지므로 새로고침한 뒤에도 같다 — 같은 말을
+ * 다시 보내면, 그 사이 거절(429·401)이나 다른 말이 끼어도 두 번 쓰이지 않는다. 다른 말은 이름이 같아도
+ * 서버가 따로 센다(followup 라우트의 contentTag). 크레딧을 돌려받은 말만 attempt 가 늘어 새 이름이 된다.
  */
 export function replyKey(state: TableState): string {
   const nth = state.replies.filter((r) => r.status === 'done').length

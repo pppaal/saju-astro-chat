@@ -400,6 +400,17 @@ ${overallMessage ? `\n## Overall reading (reference)\n${overallMessage}` : ''}`
           { role: 'user', content: question },
           { role: 'assistant', content: answer },
         ])
+      } else if (table && rawData.readingId && context.userId) {
+        // 테이블: 앞선 시도가 크레딧만 쓰고 답을 못 남겼을 수 있다 — 지금 답을 남긴다(이미 있으면 그대로).
+        await appendTarotFollowupTurns(
+          rawData.readingId,
+          context.userId,
+          [
+            { role: 'user', content: question },
+            { role: 'assistant', content: answer },
+          ],
+          { unlessAsked: true }
+        )
       }
       return NextResponse.json({ answer })
     } catch (err: unknown) {
