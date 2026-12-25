@@ -6,6 +6,8 @@
 
 **Saju · Astrology · Tarot · AI counseling — built on a deterministic destiny engine, not a prompt wrapper.**
 
+DestinyPal (also written Destiny Pal) reads your birth date in two old ways, Korean saju and Western astrology, and shows your good days with the reason for each.
+
 [![CI](https://github.com/pppaal/saju-astro-chat/actions/workflows/ci.yml/badge.svg)](https://github.com/pppaal/saju-astro-chat/actions/workflows/ci.yml)
 [![PR Checks](https://github.com/pppaal/saju-astro-chat/actions/workflows/pr-checks.yml/badge.svg)](https://github.com/pppaal/saju-astro-chat/actions/workflows/pr-checks.yml)
 [![Security Scan](https://github.com/pppaal/saju-astro-chat/actions/workflows/security.yml/badge.svg)](https://github.com/pppaal/saju-astro-chat/actions/workflows/security.yml)

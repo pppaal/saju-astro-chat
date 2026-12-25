@@ -4,8 +4,8 @@
  *  - /calendar(출생 쿼리가 있어도) · /calendar/preview · /calendar/how 는 예시 달 그림
  *    (/calendar/opengraph-image — 개인 데이터 없음)을 쓴다. 파일 OG 는 이 단계 메타가 images 를 주면
  *    붙지 않아서(Next 메타 병합) 경로를 직접 넘긴다.
- *  - /calendar/how: 제 경로 canonical(예전엔 루트 '/'), 제목은 루트 템플릿이 '| DestinyPal' 을 붙이는
- *    'How the calendar decides'(예전엔 손으로 '· DestinyPal').
+ *  - /calendar/how: 제 경로 canonical(예전엔 루트 '/'), 제목은 검색 결과에서 읽히는 말
+ *    'How the Calendar Picks Your Good Days' 이고 '| DestinyPal' 은 루트 템플릿이 붙인다.
  *  - /2027: 입춘 순간 그림(/2027/opengraph-image) — 글은 'Your 2027 starts Wed, Feb 3, 8:46 PM ET' 와
  *    이름 붙은 존(Eastern time), 같은 순간의 다른 두 시계. 'your time' 이라고 하지 않는다.
  *
@@ -61,16 +61,21 @@ describe('calendar link previews', () => {
     }
   })
 
-  it('/destiny keeps the site image (unchanged)', () => {
-    expect(images(birthPageMetadata('destiny', {}, 'en')).og).toEqual([`${BASE}/og-image.png`])
+  it('/destiny and /integrated-report have a picture of their own, with or without a birth query', () => {
+    for (const sp of [{}, { date: '1992-03-14', name: 'Sam' }]) {
+      expect(images(birthPageMetadata('destiny', sp, 'en')).og).toEqual([`${BASE}/og/destiny`])
+      expect(images(birthPageMetadata('report', sp, 'en')).og).toEqual([
+        `${BASE}/og/integrated-report`,
+      ])
+    }
   })
 
   it('/calendar/how: own canonical, template title, example month image', async () => {
     const m = await howMeta()
-    expect(m.title).toBe('How the calendar decides')
+    expect(m.title).toBe('How the Calendar Picks Your Good Days')
     expect(String(m.alternates?.canonical)).toBe(`${BASE}/calendar/how`)
     expect(images(m).og).toEqual([`${BASE}/calendar/opengraph-image`])
-    expect(m.openGraph?.title).toBe('How the calendar decides | DestinyPal')
+    expect(m.openGraph?.title).toBe('How the Calendar Picks Your Good Days | DestinyPal')
   })
 
   it('/calendar/preview: own canonical, example title, example month image', async () => {
@@ -99,7 +104,7 @@ describe('/2027 link preview text', () => {
   it('/2027 metadata points at the Ipchun image', async () => {
     const { generateMetadata } = await import('@/app/2027/page')
     const m = await generateMetadata({ searchParams: Promise.resolve({}) })
-    expect(m.title).toBe('Your 2027 Calendar')
+    expect(m.title).toBe('Your 2027 Destiny Calendar by Birth Date')
     expect(images(m).og).toEqual([`${BASE}/2027/opengraph-image`])
     expect(String(m.alternates?.canonical)).toBe(`${BASE}/2027`)
   })

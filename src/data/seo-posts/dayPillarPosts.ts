@@ -4,14 +4,14 @@
  * 데이터 SSOT:
  * - 일주 해석(성격·장단점·직업·연애, ko·en): chart-dictionary/ilju-60.json
  *   (iljuDictionary 어댑터 경유 — 직접 JSON 을 또 파싱해 드리프트 만들지 않는다)
- * - 천간/지지/오행 메타: yearly-fortune-generator 의 테이블 재사용(export 추가)
+ * - 천간/지지/오행 메타: ./ganjiTables
  *
  * 슬러그는 영미권 검색 차별화를 위해 로마자 간지 + 영어 오행-띠 동물을 모두
  * 포함한다(예: gapja-day-pillar-wood-rat → "gapja day pillar" + "wood rat day
  * pillar" 두 검색 패턴 커버). 순수 함수 — 모듈 초기화 시 서버에서 실행됨.
  */
 import { getIljuArchetype } from '@/lib/saju/iljuDictionary'
-import { HEAVENLY_STEMS, EARTHLY_BRANCHES, ELEMENT_TRAITS } from '@/data/yearly-fortune-generator'
+import { HEAVENLY_STEMS, EARTHLY_BRANCHES, ELEMENT_TRAITS } from './ganjiTables'
 import { iga, eulReul } from '@/lib/i18n/koParticle'
 import type { BlogPost } from '@/data/blog-posts-sync'
 
@@ -130,7 +130,7 @@ ${romanTitle} pairs the heavenly stem ${stem.hanja} — ${yinYang} ${element}, t
 
 ## Find Your Own Day Pillar
 
-Not sure whether ${romanTitle} is your day pillar? Get a [free Saju reading](/destiny-map) on DestinyPal to see your exact day pillar and your full Four Pillars chart.
+Not sure whether ${romanTitle} is your day pillar? Get a [free Saju reading](/integrated-report) on DestinyPal to see your exact day pillar and your full Four Pillars chart.
 `
 
     const contentKo = `${ganjiKo}일주(${hanja})는 사주명리학 60갑자 일주 중 하나입니다. 일주는 태어난 날의 천간과 지지로, 사주팔자에서 나 자신을 가장 직접적으로 보여주는 기둥입니다. ${ganjiKo}일주의 성격·장단점·직업·연애 스타일을 정리했습니다.
@@ -161,7 +161,7 @@ ${ganjiKo}일주는 천간 ${stem.ko}(${stem.hanja}, ${yinYangKo}${elementKo})�
 
 ## 내 일주 확인하기
 
-내 일주가 ${ganjiKo}일주인지 확실하지 않다면, [무료 사주 풀이](/destiny-map)에서 정확한 일주와 사주 원국 전체를 확인해 보세요.
+내 일주가 ${ganjiKo}일주인지 확실하지 않다면, [무료 사주 풀이](/integrated-report)에서 정확한 일주와 사주 원국 전체를 확인해 보세요.
 `
 
     posts.push({

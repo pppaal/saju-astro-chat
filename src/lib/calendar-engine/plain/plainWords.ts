@@ -334,8 +334,8 @@ export const HOW_DECIDES: {
 } = {
   title: { en: 'How the calendar decides', ko: '달력이 정하는 방식' },
   intro: {
-    en: 'A fixed set of rules reads each day. The same birth details always give the same calendar. The writing on the sheet never changes the mark.',
-    ko: '정해진 규칙이 하루하루를 읽어요. 같은 출생 정보면 늘 같은 달력이 나와요. 시트의 글이 표시를 바꾸는 일은 없어요.',
+    en: 'A destiny calendar marks your good days and your take-it-easy days for the month, worked out from your birth date. A fixed set of rules reads each day, so the same birth details, read in the same time zone, give the same calendar. The writing on the sheet never changes the mark.',
+    ko: '운세 달력은 생년월일로 이번 달의 좋은 날과 쉬어 갈 날을 표시해요. 정해진 규칙이 하루하루를 읽어서, 같은 출생 정보를 같은 시간대에서 보면 같은 달력이 나와요. 시트의 글이 표시를 바꾸는 일은 없어요.',
   },
   back: { en: 'Back to the calendar', ko: '달력으로 돌아가기' },
   sections: [

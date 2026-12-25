@@ -68,4 +68,4 @@ Saju is used in Korea for:
 
 Saju offers a structured lens on your life's blueprint. Classical practitioners are clear that the chart is not a script: it describes the field of energies you were born into, while choices, environment, and effort decide how that field plays out. Understanding your Saju is less about being told what will happen and more about recognizing your raw materials — the elements you have a lot of, the ones you lack, and the timing of the seasons ahead.
 
-Ready to discover your Four Pillars? Try our AI-powered Saju analysis for personalized insights.
+Want to see your own Four Pillars? Our [free saju reading](/integrated-report) works them out from your birth date and sets them beside your Western birth chart. No sign-in needed.

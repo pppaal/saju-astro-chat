@@ -240,16 +240,21 @@ const nextConfig = {
 
   async redirects() {
     return [
+      // The couple counselor's old entry. There was a page here that jumped after a second, and search
+      // engines took it for a real one.
+      { source: '/compatibility', destination: '/compatibility/counselor', permanent: true },
+      // Every tarot card had a second page in the blog with nearly the same text. The card page stays.
       {
-        source: '/ai-report',
-        destination: '/premium-reports',
-        permanent: false,
+        source: '/blog/:card([a-z0-9-]+)-tarot-card-meaning',
+        destination: '/tarot/cards/:card',
+        permanent: true,
       },
-      {
-        source: '/premium-reports/result',
-        destination: '/premium-reports',
-        permanent: false,
-      },
+      // The article of the year is gone. The page that works out 2027 from a birth date takes its place.
+      { source: '/blog/saju-2026-year-of-red-horse', destination: '/2027', permanent: true },
+      // Old names of pages that live on in another form.
+      { source: '/saju', destination: '/integrated-report', permanent: true },
+      { source: '/astrology', destination: '/integrated-report', permanent: true },
+      { source: '/destiny-pal', destination: '/', permanent: true },
       {
         source: '/blog/numerology-life-path-numbers-explained',
         destination: '/blog',

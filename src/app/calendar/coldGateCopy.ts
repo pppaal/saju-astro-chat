@@ -17,7 +17,7 @@ type Lang = 'ko' | 'en'
 export interface ColdCalendarCopy {
   /** 약속 한 줄(페이지 제목). */
   title: string
-  /** 제목 아래 — 무료 · 로그인 없음. */
+  /** 제목 아래: 이 달력이 무엇이고 무엇으로 보는지, 그리고 무료 · 로그인 없음. */
   subtitle: string
   /** 폼 카드 문구 · 칸 손질. */
   form: Required<BirthGateFormCopy>
@@ -27,7 +27,8 @@ export function coldCalendarCopy(lang: Lang): ColdCalendarCopy {
   if (lang === 'ko') {
     return {
       title: '이번 달 좋은 날과 쉬어 갈 날, 날마다 그 이유까지.',
-      subtitle: '무료, 로그인 없이.',
+      subtitle:
+        '생년월일로 보는 운세 달력이에요. 한국 사주와 서양 점성술로 봐요. 무료, 로그인 없이.',
       form: {
         title: '내 출생 정보',
         subtitle: '계정이 아니라 이 기기에 저장돼요.',
@@ -41,7 +42,8 @@ export function coldCalendarCopy(lang: Lang): ColdCalendarCopy {
   }
   return {
     title: 'Your good and take-it-easy days this month, with the reason for each.',
-    subtitle: 'Free, no sign-in.',
+    subtitle:
+      'A destiny calendar from your birth date, by Korean saju and Western astrology. Free, no sign-in.',
     form: {
       title: 'Your birth details',
       subtitle: 'Kept on this device, not in an account.',

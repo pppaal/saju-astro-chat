@@ -23,15 +23,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return generateLocalizedMetadata(
     {
       en: {
-        title: HOW_DECIDES.title.en,
+        title: 'How the Calendar Picks Your Good Days',
         description:
-          'How the DestinyPal fortune calendar sets each mark: the 8 strongest signals, fixed size bands, and the saju and astrology share.',
-        keywords: ['fortune calendar', 'how it works', 'saju', 'astrology', 'DestinyPal'],
+          'How we mark your good days: the 8 strongest signs of a day, from Korean saju and Western astrology, measured against the rest of your month.',
+        keywords: ['destiny calendar', 'how it works', 'saju', 'astrology', 'DestinyPal'],
       },
       ko: {
-        title: HOW_DECIDES.title.ko,
+        title: '달력이 좋은 날을 고르는 방식',
         description:
-          'DestinyPal 운세 달력이 날마다 표시를 정하는 방식 — 가장 센 신호 8개, 고정된 크기 띠, 사주와 점성의 몫.',
+          '좋은 날은 이렇게 정해요. 하루마다 한국 사주와 서양 점성술에서 가장 강한 신호 8개를 보고, 그달의 다른 날과 견줘요.',
         keywords: ['운세 달력', '작동 방식', '사주', '점성', 'DestinyPal'],
       },
       canonicalUrl: `${baseUrl}/calendar/how`,

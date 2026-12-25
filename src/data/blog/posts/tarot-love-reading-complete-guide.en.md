@@ -244,4 +244,4 @@ Avoid readings when you are panicked, intoxicated, or trying to manipulate an ou
 
 Tarot offers a mirror for your heart, reflecting both conscious desires and hidden patterns. Use love readings as tools for understanding and growth, not as predictive absolutes. The cards illuminate possibilities; you create your love story.
 
-Ready for your love reading? Get a personalized tarot consultation for relationship insights, and pair it with a [compatibility analysis](/compatibility) to see how your charts and the cards' messages line up.
+Ready for your love reading? Get a personalized tarot consultation for relationship insights, and pair it with a [compatibility analysis](/compatibility/free) to see how your charts and the cards' messages line up.

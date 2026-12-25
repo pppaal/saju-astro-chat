@@ -1,6 +1,14 @@
 import { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { KO_ENABLED, enabledLocale } from '@/i18n/localeSwitch'
+import { companyProfiles, founder, type Founder } from '@/lib/config/founder'
+import {
+  COMPANY_DESCRIPTION,
+  LOGO_PICTURE_ALT,
+  SITE_NAME,
+  SITE_OTHER_NAMES,
+} from '@/lib/seo/siteText'
+import { storyBrandHandle } from '@/lib/share/storyBrand'
 
 export interface SEOProps {
   title: string
@@ -67,7 +75,9 @@ export function generateLocalizedMetadata(
     title: pick.title,
     description: pick.description,
     keywords: pick.keywords,
-    ogImage: input.ogImage,
+    // The pictures under /og (lib/share/pageCards.tsx) exist once per language.
+    ogImage:
+      locale === 'ko' && input.ogImage?.startsWith('/og/') ? `${input.ogImage}-ko` : input.ogImage,
     ogType: input.ogType,
     twitterCard: input.twitterCard,
     canonicalUrl: input.canonicalUrl,
@@ -89,6 +99,9 @@ export function toKoUrl(url: string, baseUrl: string): string {
   if (url.startsWith(`${baseUrl}/`)) return `${baseUrl}/ko${url.slice(baseUrl.length)}`
   return url
 }
+
+/** Share pictures that show only our logo. Every other picture belongs to one page. */
+const LOGO_PICTURES: readonly string[] = ['/og-image.png', '/og-card-v2.png']
 
 function generateMetadata({
   title,
@@ -137,7 +150,7 @@ function generateMetadata({
           url: fullOgImage,
           width: 1200,
           height: 630,
-          alt: title,
+          alt: LOGO_PICTURES.includes(ogImage) ? LOGO_PICTURE_ALT : title,
         },
       ],
       ...(publishedTime && { publishedTime }),
@@ -187,39 +200,95 @@ function generateMetadata({
 // JSON-LD inLanguage — 서빙하는 언어만(영어 전용 중엔 en-US).
 const SITE_LANGUAGES: string[] = KO_ENABLED ? ['en-US', 'ko-KR'] : ['en-US']
 
-// Generate JSON-LD structured data
+// ---------------------------------------------------------------- page data (JSON-LD)
+//
+// Page data is the block that search engines and AI answers read next to the text. It may only say what the
+// page itself shows. The site and the company each have one fixed address (@id), so a robot can join what it
+// finds on different pages.
+
+const siteBase = () => process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
+const websiteId = (baseUrl: string) => `${baseUrl}/#website`
+const companyId = (baseUrl: string) => `${baseUrl}/#organization`
+/** Also the place on the page where the founder is named (FounderLine). */
+export const FOUNDER_PLACE = '/about#founder'
+
+/** Our own public profiles: what is set in the environment, plus the list in lib/config/founder.ts. */
+function companyLinks(): string[] {
+  const instagram = storyBrandHandle()
+  const links = [
+    process.env.NEXT_PUBLIC_X_URL,
+    process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() ||
+      (instagram ? `https://www.instagram.com/${instagram}/` : undefined),
+    process.env.NEXT_PUBLIC_FACEBOOK_URL,
+    process.env.NEXT_PUBLIC_YOUTUBE_URL,
+    ...companyProfiles,
+  ]
+  return [...new Set(links.map((link) => link?.trim()).filter((link): link is string => !!link))]
+}
+
+function company(baseUrl: string, locale: 'ko' | 'en') {
+  const links = companyLinks()
+  return {
+    '@type': 'Organization',
+    '@id': companyId(baseUrl),
+    name: SITE_NAME,
+    alternateName: SITE_OTHER_NAMES,
+    url: baseUrl,
+    logo: `${baseUrl}/logo.png`,
+    description: COMPANY_DESCRIPTION[locale],
+    ...(links.length > 0 ? { sameAs: links } : {}),
+  }
+}
+
+/**
+ * The company together with the person who founded it. Only FounderLine uses it, because the same page must
+ * show the sentence. `full` is for the page that also shows the line about the person, the photo and the links.
+ */
+export function founderJsonLd(person: Founder, locale: 'ko' | 'en', full: boolean) {
+  const baseUrl = siteBase()
+  return {
+    '@context': 'https://schema.org',
+    ...company(baseUrl, locale),
+    founder: {
+      '@type': 'Person',
+      '@id': `${baseUrl}${FOUNDER_PLACE}`,
+      name: person.name,
+      jobTitle: 'Founder',
+      url: `${baseUrl}${FOUNDER_PLACE}`,
+      worksFor: { '@id': companyId(baseUrl) },
+      ...(full && person.line[locale] ? { description: person.line[locale] } : {}),
+      ...(full && person.photo ? { image: `${baseUrl}${person.photo}` } : {}),
+      ...(full && person.links.length > 0 ? { sameAs: person.links } : {}),
+    },
+  }
+}
+
+/** The person who writes the articles, or null: then the company is the author. */
+export const articleWriter = founder?.writesArticles ? founder : null
+
 export function generateJsonLd(data: {
   type:
     | 'WebSite'
     | 'WebPage'
+    | 'AboutPage'
     | 'Article'
     | 'Organization'
-    | 'Person'
     | 'BreadcrumbList'
     | 'FAQPage'
-    | 'Service'
-    | 'SoftwareApplication'
-    | 'HowTo'
   name?: string
   url?: string
   description?: string
-  author?: { name: string; url?: string }
   datePublished?: string
   dateModified?: string
   image?: string
   breadcrumbs?: Array<{ name: string; url: string }>
   faqs?: Array<{ question: string; answer: string }>
-  service?: { name: string; description: string; provider?: string; category?: string }
-  howTo?: { steps: Array<{ name: string; text: string }> }
+  /** Language of the sentence about the company. */
+  locale?: 'ko' | 'en'
   [key: string]: unknown
 }) {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
-  const socialLinks = [
-    process.env.NEXT_PUBLIC_X_URL,
-    process.env.NEXT_PUBLIC_INSTAGRAM_URL,
-    process.env.NEXT_PUBLIC_FACEBOOK_URL,
-    process.env.NEXT_PUBLIC_YOUTUBE_URL,
-  ].filter((value): value is string => Boolean(value?.trim()))
+  const baseUrl = siteBase()
+  const locale = data.locale ?? 'en'
   const searchUrlTemplate = process.env.NEXT_PUBLIC_SITE_SEARCH_URL_TEMPLATE?.trim()
 
   const baseSchema = {
@@ -231,12 +300,13 @@ export function generateJsonLd(data: {
     case 'WebSite':
       return {
         ...baseSchema,
-        name: data.name || 'DestinyPal',
-        alternateName: ['Destiny Pal', 'DestinyPal AI'],
+        '@id': websiteId(baseUrl),
+        name: SITE_NAME,
+        alternateName: SITE_OTHER_NAMES,
         url: baseUrl,
-        description:
-          data.description || 'AI fortune guidance for Saju, Tarot, Astrology, and Compatibility.',
+        // The sentence about us stands in the company block, which is on every page too. Once is enough.
         inLanguage: SITE_LANGUAGES,
+        publisher: { '@id': companyId(baseUrl) },
         ...(searchUrlTemplate
           ? {
               potentialAction: {
@@ -252,6 +322,7 @@ export function generateJsonLd(data: {
       }
 
     case 'WebPage':
+    case 'AboutPage':
       return {
         ...baseSchema,
         name: data.name,
@@ -260,9 +331,11 @@ export function generateJsonLd(data: {
         inLanguage: SITE_LANGUAGES,
         isPartOf: {
           '@type': 'WebSite',
-          name: 'DestinyPal',
+          '@id': websiteId(baseUrl),
+          name: SITE_NAME,
           url: baseUrl,
         },
+        ...(data.type === 'AboutPage' ? { mainEntity: { '@id': companyId(baseUrl) } } : {}),
       }
 
     case 'Article':
@@ -273,14 +346,24 @@ export function generateJsonLd(data: {
         image: data.image,
         datePublished: data.datePublished,
         dateModified: data.dateModified || data.datePublished,
-        author: {
-          '@type': 'Person',
-          name: data.author?.name || 'Anonymous',
-          url: data.author?.url,
-        },
+        // The company, unless a real person writes the articles. Never a person's name that is no person.
+        author: articleWriter
+          ? {
+              '@type': 'Person',
+              '@id': `${baseUrl}${FOUNDER_PLACE}`,
+              name: articleWriter.name,
+              url: `${baseUrl}${FOUNDER_PLACE}`,
+            }
+          : {
+              '@type': 'Organization',
+              '@id': companyId(baseUrl),
+              name: SITE_NAME,
+              url: `${baseUrl}/about`,
+            },
         publisher: {
           '@type': 'Organization',
-          name: 'DestinyPal',
+          '@id': companyId(baseUrl),
+          name: SITE_NAME,
           logo: {
             '@type': 'ImageObject',
             url: `${baseUrl}/logo.png`,
@@ -289,15 +372,7 @@ export function generateJsonLd(data: {
       }
 
     case 'Organization':
-      return {
-        ...baseSchema,
-        name: 'DestinyPal',
-        url: baseUrl,
-        logo: `${baseUrl}/logo.png`,
-        description:
-          'DestinyPal is an AI fortune platform for Saju, Tarot, Astrology, Compatibility, and practical timing guidance.',
-        ...(socialLinks.length > 0 ? { sameAs: socialLinks } : {}),
-      }
+      return { '@context': 'https://schema.org', ...company(baseUrl, locale) }
 
     case 'BreadcrumbList':
       return {
@@ -306,7 +381,8 @@ export function generateJsonLd(data: {
           '@type': 'ListItem',
           position: index + 1,
           name: crumb.name,
-          item: `${baseUrl}${crumb.url}`,
+          // Some pages hand in a whole address, some only the path.
+          item: crumb.url.startsWith('http') ? crumb.url : `${baseUrl}${crumb.url}`,
         })),
       }
 
@@ -323,79 +399,14 @@ export function generateJsonLd(data: {
         })),
       }
 
-    case 'Service':
-      return {
-        ...baseSchema,
-        name: data.service?.name || data.name,
-        description: data.service?.description || data.description,
-        provider: {
-          '@type': 'Organization',
-          name: data.service?.provider || 'DestinyPal',
-          url: baseUrl,
-        },
-        serviceType: data.service?.category || 'Spiritual Consultation',
-        areaServed: 'Worldwide',
-        availableChannel: {
-          '@type': 'ServiceChannel',
-          serviceUrl: data.url || baseUrl,
-          serviceType: 'OnlineService',
-        },
-      }
-
-    case 'SoftwareApplication':
-      return {
-        ...baseSchema,
-        name: data.name || 'DestinyPal',
-        description: data.description,
-        applicationCategory: 'LifestyleApplication',
-        operatingSystem: 'Web Browser',
-        offers: {
-          '@type': 'Offer',
-          price: '0',
-          priceCurrency: 'USD',
-        },
-        // aggregateRating 제거: 페이지에 실제로 노출되는 후기 없이 별점만 박으면
-        // 구글 구조화 데이터 정책 위반(가짜 평점)이라 리치결과 거부·수동 패널티
-        // 위험. 실제 사용자 후기가 쌓이고 화면에 노출되면 그때 실측값으로 복원.
-      }
-
-    case 'HowTo':
-      return {
-        ...baseSchema,
-        name: data.name,
-        description: data.description,
-        step: data.howTo?.steps.map((step, index) => ({
-          '@type': 'HowToStep',
-          position: index + 1,
-          name: step.name,
-          text: step.text,
-        })),
-      }
-
     default:
       return baseSchema
   }
 }
 
-// Pre-built FAQ schemas for common pages
+// Questions for the page data of /about and /pricing. Add one only if it also stands on the page.
 export const SERVICE_FAQS = {
-  destinyMap: [
-    {
-      question: 'What is Destiny Map?',
-      answer:
-        'Destiny Map combines Eastern Saju (Four Pillars) and Western Astrology to provide comprehensive life guidance based on your birth date, time, and location.',
-    },
-    {
-      question: 'How accurate is Destiny Map?',
-      answer:
-        'Destiny Map uses precise astronomical calculations and traditional interpretation methods refined over thousands of years. It provides personalized insights based on your unique birth data.',
-    },
-    {
-      question: 'What information do I need?',
-      answer:
-        'You need your birth date, exact birth time, and birth location (city or coordinates) for the most accurate reading.',
-    },
-  ],
+  // No page uses this block any more. An open branch still edits a line of it; delete it once that is in.
   tarot: [
     {
       question: 'How does AI Tarot reading work?',
@@ -406,45 +417,6 @@ export const SERVICE_FAQS = {
       question: 'Is online Tarot as accurate as in-person?',
       answer:
         'Yes, Tarot readings depend on the symbolic meanings of cards drawn. Our AI provides detailed interpretations that many users find insightful and helpful.',
-    },
-  ],
-  saju: [
-    {
-      question: 'What is Saju?',
-      answer:
-        'Saju is the Korean Four Pillars of Destiny system based on your birth date and time.',
-    },
-    {
-      question: 'Do I need an exact birth time?',
-      answer:
-        'Exact time improves accuracy, but a close estimate can still provide helpful insights.',
-    },
-  ],
-  astrology: [
-    {
-      question: 'What do I need for a birth chart?',
-      answer: 'We use your birth date, exact time, and place to calculate planetary positions.',
-    },
-    {
-      question: 'How should I use astrology insights?',
-      answer: 'Astrology is best used as a reflective tool for guidance and self-understanding.',
-    },
-  ],
-  compatibility: [
-    {
-      question: 'How does AI compatibility analysis work?',
-      answer:
-        'We combine Eastern Saju (Four Pillars) and Western astrology synastry for two people, comparing birth charts to read relationship strengths, friction points, and timing for love, partnership, or friendship.',
-    },
-    {
-      question: 'What information do I need for a compatibility reading?',
-      answer:
-        "You provide each person's birth date, and ideally exact birth time and place, for the most accurate synastry and Saju comparison.",
-    },
-    {
-      question: 'Can it be used for friendships or work, not just romance?',
-      answer:
-        'Yes. The same Saju and astrology comparison applies to any relationship — romantic, friendship, family, or work partnerships.',
     },
   ],
   pricing: [
@@ -473,7 +445,7 @@ export const SERVICE_FAQS = {
     {
       question: 'What is DestinyPal?',
       answer:
-        'DestinyPal is an AI self-understanding platform that combines Eastern Saju (Four Pillars), Western astrology, and tarot to give personalized, reflective readings in Korean and English.',
+        'DestinyPal is an AI self-understanding platform that combines Eastern Saju (Four Pillars), Western astrology, and tarot to give personalized, reflective readings.',
     },
     {
       question: 'Does DestinyPal predict the future?',
@@ -482,7 +454,10 @@ export const SERVICE_FAQS = {
     },
     {
       question: 'What languages does DestinyPal support?',
-      answer: 'DestinyPal is fully available in Korean and English.',
+      // The same answer as on /faq. Korean comes back with the switch.
+      answer: KO_ENABLED
+        ? 'DestinyPal is available in English and Korean.'
+        : 'DestinyPal is currently available in English.',
     },
     {
       question: 'Is my birth data kept private?',
@@ -490,52 +465,4 @@ export const SERVICE_FAQS = {
         'Your birth and reading data are handled according to our Privacy Policy. See the Privacy Policy page for details.',
     },
   ],
-}
-
-// Generate service schema for specific pages
-export function generateServiceSchema(
-  serviceType: 'destiny-map' | 'tarot' | 'saju' | 'astrology' | 'compatibility',
-  // 실제 라우트가 serviceType 키와 다른 경우(예: destiny-map → /destiny-counselor)
-  // 정확한 경로를 넘긴다. 없으면 `/${serviceType}` 폴백.
-  urlPath?: string
-) {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
-  const services = {
-    'destiny-map': {
-      name: 'Destiny Map - Korean Astrology × Western Zodiac',
-      description:
-        'Comprehensive life guidance combining Eastern Four Pillars and Western Astrology for personalized insights.',
-      category: 'Spiritual Consultation',
-    },
-    compatibility: {
-      name: 'Compatibility Analysis - Korean Astrology Synastry',
-      description:
-        'AI relationship compatibility combining Eastern Saju (Four Pillars) and Western astrology synastry for love, partnership, and friendship.',
-      category: 'Spiritual Consultation',
-    },
-    tarot: {
-      name: 'AI Tarot Reading',
-      description:
-        'Professional tarot readings with 78 cards, advanced spreads, and AI-powered interpretations for love, career, and life guidance.',
-      category: 'Tarot Reading',
-    },
-    saju: {
-      name: 'Saju - Four Pillars of Destiny',
-      description:
-        'Traditional Korean fortune telling based on your birth date and time using the Four Pillars system.',
-      category: 'Eastern Astrology',
-    },
-    astrology: {
-      name: 'Western Astrology',
-      description:
-        'Detailed astrological charts and interpretations based on planetary positions at your birth.',
-      category: 'Western Astrology',
-    },
-  }
-
-  return generateJsonLd({
-    type: 'Service',
-    service: services[serviceType],
-    url: `${baseUrl}${urlPath ?? `/${serviceType}`}`,
-  })
 }

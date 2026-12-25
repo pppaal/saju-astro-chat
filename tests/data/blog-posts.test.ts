@@ -2,7 +2,7 @@
  * Tests for src/data/blog-posts.ts
  * Validates blog post data structure and content
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { blogPosts, type BlogPost } from '@/data/blog-posts';
 
 describe('Blog Posts Data', () => {
@@ -213,15 +213,20 @@ describe('Blog Posts Data', () => {
       expect(sajuPost?.category).toBe('Saju');
     });
 
-    it('should include yearly fortune posts (dynamically generated)', () => {
-      // The yearly fortune post is generated from yearly-fortune-generator
-      const currentYear = new Date().getFullYear();
-      const yearlyPost = blogPosts.find((post) =>
-        post.slug.includes(`saju-${currentYear}`)
-      );
-      // May or may not exist depending on if it's dynamically added
-      // Just verify the array handles it properly
-      expect(Array.isArray(blogPosts)).toBe(true);
+    // Until December 2026 one article was written by the clock: on 1 January its address would have
+    // disappeared, and the same text would have stood at a new one.
+    it('is the same list on 2 January as today', async () => {
+      const short = (posts: BlogPost[]) =>
+        posts.map((p) => `${p.slug} ${p.date} ${p.title} ${p.content.length}`);
+      vi.resetModules();
+      vi.useFakeTimers({ now: new Date('2027-01-02T12:00:00Z'), toFake: ['Date'] });
+      try {
+        const later = await import('@/data/blog-posts');
+        expect(later.blogPosts).not.toBe(blogPosts);
+        expect(short(later.blogPosts)).toEqual(short(blogPosts));
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

@@ -11,12 +11,13 @@
 //
 // 서버 전용. INDEXNOW_KEY 미설정이면 조용히 스킵(선택 기능).
 
+import { cacheGetResult, cacheSetResult } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
 import { siteBaseUrl } from '@/lib/tarot/shareLink'
 
 const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow'
-// 프로토콜 상한은 10,000 — 방어적으로 훨씬 낮게 자른다(우리 일일 갱신은 ~30개).
-const MAX_URLS_PER_PING = 1000
+// 프로토콜 상한. 우리는 하루 13개이고, 모든 페이지가 바뀐 날에도 약 260개다.
+const MAX_URLS_PER_PING = 10_000
 
 export function indexNowKey(): string | null {
   const key = (process.env.INDEXNOW_KEY || '').trim()
@@ -75,4 +76,49 @@ export async function pingIndexNow(urls: string[]): Promise<IndexNowResult> {
     logger.warn('[seo/indexnow] ping failed', { error })
     return { ok: false, submitted: 0, error: error instanceof Error ? error.message : 'unknown' }
   }
+}
+
+// ── Pages that changed ──────────────────────────────────────────────────────
+// The rule of IndexNow: send an address when its page changed, not again and again. So we keep a note in our
+// store (Redis): address → the day of the change that we told them about.
+
+const TOLD_KEY = 'indexnow:told'
+/** The longest our store keeps anything. If the note gets lost, every page is told once more. */
+const TOLD_SECONDS = 365 * 24 * 60 * 60
+/** An older change is no news. */
+const NEWS_DAYS = 60
+
+export interface ChangedPage {
+  path: string
+  /** The day of the change, YYYY-MM-DD. */
+  day: string
+}
+
+type Told = Record<string, string>
+
+/** The pages whose last change we have not told yet. */
+export async function untoldPages(
+  pages: ChangedPage[],
+  now: Date = new Date()
+): Promise<ChangedPage[]> {
+  const note = await cacheGetResult<Told>(TOLD_KEY)
+  if (!note.hit && note.error) return []
+  const told = note.data ?? {}
+  const oldest = new Date(now.getTime() - NEWS_DAYS * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10)
+  const news = pages.filter(({ path, day }) => day >= oldest && told[path] !== day)
+  if (news.length === 0) return []
+  // "No note yet" and "no store" look the same when we read. Writing shows the difference. Without a store we
+  // would send the same pages every night, so then we send none.
+  const written = await cacheSetResult(TOLD_KEY, told, TOLD_SECONDS)
+  return written.ok ? news : []
+}
+
+/** Notes that they know these changes. Call it only after they took the list. */
+export async function markTold(pages: ChangedPage[]): Promise<void> {
+  if (pages.length === 0) return
+  const note = await cacheGetResult<Told>(TOLD_KEY)
+  const told = { ...note.data, ...Object.fromEntries(pages.map(({ path, day }) => [path, day])) }
+  await cacheSetResult(TOLD_KEY, told, TOLD_SECONDS)
 }

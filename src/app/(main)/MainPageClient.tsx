@@ -1,7 +1,7 @@
 'use client'
 
 import { SpeedInsights } from '@vercel/speed-insights/next'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
@@ -44,6 +44,9 @@ interface MainPageClientProps {
   /** /2027 무료 미리보기 항목 노출 — 서버(page.tsx)가 판매 플래그(isYearReportEnabled)를 읽어 넘긴다.
    *  꺼지면 그 페이지가 404 라 항목도 뺀다. 기본 false(플래그를 모르면 숨김). */
   yearOpen?: boolean
+  /** 이 사이트가 무엇인지 한 문장과 그 아래 한 줄(창업자 이름이 채워지면 FounderLine, 그 전엔 /about 링크). 서버(page.tsx)가 넘긴다.
+   *  목록의 마지막 줄로 그린다: 이 컴포넌트 밖에 두면 데스크톱 한 화면(고정 레이아웃) 뒤에 가려 못 읽는다. */
+  aboutLine?: ReactNode
 }
 
 // 생년월일 칩 표기 — "1995년 2월 9일 6:40am (남)". 시는 앞 0 없이(4am), 분만
@@ -104,7 +107,7 @@ const MORE_SERVICES: readonly MoreService[] = [
     desc: { ko: '타로 카드 리딩', en: 'Tarot card reading' },
   },
   {
-    href: '/compatibility',
+    href: '/compatibility/counselor',
     icon: '💬',
     tint: '#f472b6',
     title: { ko: '궁합 상담사', en: 'Compatibility Counselor' },
@@ -157,7 +160,11 @@ const MORE_SERVICES: readonly MoreService[] = [
   },
 ]
 
-export default function MainPageClient({ initialLocale, yearOpen = false }: MainPageClientProps) {
+export default function MainPageClient({
+  initialLocale,
+  yearOpen = false,
+  aboutLine,
+}: MainPageClientProps) {
   const { locale: activeLocale, setLocale } = useI18n()
   const locale = (activeLocale || initialLocale) as Locale
   const { status } = useSession()
@@ -497,6 +504,7 @@ export default function MainPageClient({ initialLocale, yearOpen = false }: Main
                     </motion.li>
                   )
                 })}
+                {aboutLine && <li className={styles.homeAboutLine}>{aboutLine}</li>}
               </motion.ul>
             )}
           </AnimatePresence>

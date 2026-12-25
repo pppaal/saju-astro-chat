@@ -18,8 +18,8 @@ vi.mock('@/components/report/integrated/viral/ReportInviteTracker', () => ({
 }))
 vi.mock('@/components/birth/BirthGate', () => ({ default: () => null }))
 
-import IntegratedReportPage from '@/app/(main)/integrated-report/page'
 import { IntegratedReport } from '@/components/report/integrated/IntegratedReport'
+import { openReport } from './openReport'
 
 function findReport(node: ReactNode): ReactElement | null {
   if (Array.isArray(node)) return node.map(findReport).find(Boolean) ?? null
@@ -28,15 +28,13 @@ function findReport(node: ReactNode): ReactElement | null {
 }
 
 async function reportText(extra: Record<string, string>): Promise<string> {
-  const tree = await IntegratedReportPage({
-    searchParams: Promise.resolve({
-      date: '1992-04-08',
-      time: '09:30',
-      tu: '0',
-      tz: 'America/Chicago',
-      gender: 'female',
-      ...extra,
-    }),
+  const tree = await openReport({
+    date: '1992-04-08',
+    time: '09:30',
+    tu: '0',
+    tz: 'America/Chicago',
+    gender: 'female',
+    ...extra,
   })
   return renderToStaticMarkup(findReport(tree)!)
     .replace(/<[^>]+>/g, ' ')
