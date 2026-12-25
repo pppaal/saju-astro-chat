@@ -30,6 +30,7 @@ export const CONVERTED_PATHS: readonly `/${string}`[] = [
   '/shared/*',
   '/success',
   '/tarot/cards/*',
+  '/tarot/daily',
   '/tarot/history',
   '/year-report/*',
 ]

@@ -1,0 +1,38 @@
+/* The windows for sending a result: the picture in the middle, and the button that opens them. */
+
+.preview > img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(48dvh, 24rem);
+  margin-inline: auto;
+  border: var(--site-line-thin);
+}
+
+/* The next picture is being made: the last one stays until then. */
+.preview[aria-busy='true'] > img {
+  opacity: 0.5;
+}
+
+.note {
+  margin-top: var(--site-gap-2);
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+.problem {
+  margin-top: var(--site-gap-2);
+  color: var(--site-seal-deep);
+  font-size: var(--site-text-small);
+}
+
+/* A picture is photographed at its full size, far beside the page. */
+.studio {
+  position: fixed;
+  top: 0;
+  left: -99999px;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+}

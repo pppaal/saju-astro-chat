@@ -5,15 +5,17 @@
  *
  * html-to-image 로 이 DOM 노드를 그대로 PNG 캡처한다(ShareTarotButton).
  * 캡처 호환성을 위해:
- *  - CSS 변수 대신 명시 hex 색을 쓴다(html-to-image 가 커스텀 프로퍼티를
- *    항상 인라인하지 못함).
+ *  - CSS 변수 대신 색 상수를 쓴다(html-to-image 가 커스텀 프로퍼티를
+ *    항상 인라인하지 못함). 종이·먹 색은 사이트·소셜 카드와 같은 ink/tokens.ts.
  *  - next/image 가 아니라 평범한 <img> 로 카드/로고를 그린다(srcset/lazy 회피).
- *  - 웹폰트 임베드 이슈를 피하려 제목은 시스템 serif(Georgia) 폴백.
+ *  - 글꼴은 사이트의 두 가지(pictureFonts.ts). 파일을 못 실으면 시스템 글꼴로 떨어진다.
  *
  * 부모가 화면 밖(off-screen)에 1080×1080 으로 렌더해 두고 ref 로 캡처한다.
  */
 
 import React from 'react'
+import { PICTURE_SANS, PICTURE_SERIF } from '@/components/share/pictureFonts'
+import { INK, INK_2, INK_3, PAPER, SEAL } from '@/lib/social/cardDesign/ink/tokens'
 
 export interface ShareCardData {
   /** 맨 위 한 줄 — 누구에게 보여도 되는 말(데일리의 날짜). 스프레드 이름과 같으면 그리지 않는다. */
@@ -37,11 +39,6 @@ export interface ShareCardData {
    */
   qrDataUrl?: string
 }
-
-const GOLD = '#e8cc8a'
-const GOLD_SOFT = '#d4b572'
-const TEXT = '#f1f3f9'
-const MUTED = '#9aa3b8'
 
 export const SHARE_CARD_SIZE = 1080
 
@@ -70,52 +67,55 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
           width: SHARE_CARD_SIZE,
           height: SHARE_CARD_SIZE,
           boxSizing: 'border-box',
-          padding: 64,
+          padding: '76px 72px 64px',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'space-between',
           position: 'relative',
           overflow: 'hidden',
-          background:
-            'radial-gradient(900px 620px at 25% 8%, rgba(99,124,200,0.18), transparent 60%),' +
-            'radial-gradient(820px 700px at 85% 100%, rgba(212,181,114,0.16), transparent 60%),' +
-            'linear-gradient(160deg, #0b1022 0%, #070a1a 58%, #0a0e1f 100%)',
-          color: TEXT,
-          fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+          background: PAPER,
+          color: INK,
+          fontFamily: PICTURE_SANS,
         }}
       >
-        {/* 골드 내부 프레임 */}
+        {/* 먹선 테두리 — 바깥은 굵게, 안쪽은 가늘게. */}
         <div
           style={{
             position: 'absolute',
             inset: 28,
-            border: `1px solid rgba(212,181,114,0.28)`,
-            borderRadius: 28,
+            border: `3px solid ${INK}`,
+            pointerEvents: 'none',
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 38,
+            border: `1px solid ${INK}`,
             pointerEvents: 'none',
           }}
         />
 
-        {/* 상단 브랜드는 제거 — 카드/문구에 시선 집중. 브랜드는 하단 푸터에만. */}
-
         {/* 질문 — 맥락 라인(작게). 주인공은 아래 펀치라인. */}
-        <div style={{ zIndex: 1, textAlign: 'center', maxWidth: 880 }}>
+        <div style={{ zIndex: 1, textAlign: 'center', maxWidth: 860 }}>
           <div
             style={{
-              fontSize: 20,
-              letterSpacing: '0.22em',
+              fontSize: 22,
+              fontWeight: 600,
+              letterSpacing: '0.18em',
               textTransform: 'uppercase',
-              color: GOLD_SOFT,
-              marginBottom: 14,
+              color: SEAL,
+              marginBottom: 12,
             }}
           >
             {eyebrowLabel}
           </div>
           <div
             style={{
-              fontSize: 27,
+              fontSize: 29,
               lineHeight: 1.35,
-              color: MUTED,
+              color: INK_2,
               // 한국어 단어 중간 분리 방지 + 일반 줄바꿈(캡처 line-clamp 미동작).
               // 영어 긴 토큰(URL 등)은 넘치지 않게 anywhere 폴백.
               wordBreak: 'keep-all',
@@ -132,7 +132,7 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
           style={{
             zIndex: 1,
             display: 'flex',
-            gap: shown.length > 4 ? 14 : 20,
+            gap: shown.length > 4 ? 14 : 24,
             alignItems: 'flex-start',
             justifyContent: 'center',
           }}
@@ -146,11 +146,9 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
                 style={{
                   width: cardW,
                   height: cardH,
-                  borderRadius: 14,
+                  boxSizing: 'border-box',
                   overflow: 'hidden',
-                  boxShadow: '0 10px 30px rgba(0,0,0,0.45)',
-                  border: '1px solid rgba(212,181,114,0.35)',
-                  background: 'rgba(255,255,255,0.04)',
+                  border: `3px solid ${INK}`,
                   transform: c.isReversed ? 'rotate(180deg)' : 'none',
                 }}
               >
@@ -165,8 +163,8 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
               </div>
               <span
                 style={{
-                  fontSize: 18,
-                  color: c.isReversed ? '#f3bcc6' : MUTED,
+                  fontSize: 20,
+                  color: INK_2,
                   maxWidth: cardW + 8,
                   textAlign: 'center',
                   // 긴 이름은 두 줄로 — 자르면 뒤집힘 표시 (R) 까지 사라진다. 표시는 이름 끝 단어에 붙인다.
@@ -182,17 +180,17 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
         </div>
 
         {/* 펀치라인 — 카드의 주인공(가장 큼). 이게 캡처·재공유되는 한 줄. */}
-        <div style={{ zIndex: 1, maxWidth: 920, textAlign: 'center' }}>
+        <div style={{ zIndex: 1, maxWidth: 880, textAlign: 'center' }}>
           {keyMessage ? (
             <div
               style={{
-                fontWeight: 800,
+                fontFamily: PICTURE_SERIF,
+                fontWeight: 500,
                 // 짧을수록 더 크게. 한국어 22자/영어 ~40자 기준 2단계.
-                fontSize: keyMessage.length > 22 ? 48 : 58,
-                lineHeight: 1.4,
-                letterSpacing: isKo ? '-0.01em' : '0',
-                color: GOLD,
-                textShadow: '0 2px 24px rgba(212,181,114,0.18)',
+                fontSize: keyMessage.length > 22 ? 56 : 66,
+                lineHeight: isKo ? 1.35 : 1.18,
+                letterSpacing: '-0.01em',
+                color: INK,
                 // 한국어는 어절 보존(keep-all). 단, 공백 없는 초장문 어절은
                 // 프레임 밖으로 삐져나가지 않게 anywhere 로 폴백.
                 wordBreak: 'keep-all',
@@ -207,10 +205,10 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
           {showTeaser ? (
             <div
               style={{
-                marginTop: 22,
+                marginTop: 20,
                 fontSize: 27,
-                lineHeight: 1.55,
-                color: '#c7cedd',
+                lineHeight: 1.5,
+                color: INK_2,
                 wordBreak: 'keep-all',
                 overflowWrap: 'anywhere',
               }}
@@ -226,14 +224,13 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
             zIndex: 1,
             display: 'flex',
             alignItems: 'center',
-            gap: 14,
-            fontSize: 20,
-            color: MUTED,
+            gap: 12,
+            fontSize: 21,
+            color: INK_3,
           }}
         >
-          <span style={{ color: GOLD_SOFT }}>✦</span>
           <span>{spreadTitle}</span>
-          <span style={{ color: 'rgba(154,163,184,0.5)' }}>·</span>
+          <span>·</span>
           <span>destinypal.com</span>
         </div>
 
@@ -243,27 +240,18 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
           <div
             style={{
               position: 'absolute',
-              right: 52,
-              bottom: 48,
+              right: 58,
+              bottom: 54,
               zIndex: 3,
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: 6,
+              gap: 4,
             }}
           >
-            <div
-              style={{
-                padding: 8,
-                background: '#ffffff',
-                borderRadius: 12,
-                boxShadow: '0 6px 20px rgba(0,0,0,0.4)',
-              }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qrDataUrl} alt="" width={104} height={104} style={{ display: 'block' }} />
-            </div>
-            <span style={{ fontSize: 16, fontWeight: 600, color: GOLD_SOFT }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={qrDataUrl} alt="" width={112} height={112} style={{ display: 'block' }} />
+            <span style={{ fontSize: 17, fontWeight: 600, color: INK_2 }}>
               {isKo ? '스캔 · 무료' : 'Scan · free'}
             </span>
           </div>

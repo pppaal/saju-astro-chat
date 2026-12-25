@@ -11,6 +11,8 @@
 
 import React from 'react'
 import { STORY_HEIGHT, STORY_WIDTH } from '@/lib/share/storyBrand'
+import { INK, INK_3, PAPER } from '@/lib/social/cardDesign/ink/tokens'
+import { PICTURE_SANS, PICTURE_SERIF } from './pictureFonts'
 
 export interface StoryTheme {
   /** 프레임 배경(카드 배경과 같은 계열). */
@@ -19,22 +21,22 @@ export interface StoryTheme {
   accent: string
   /** 핸들 등 보조 글자색. */
   muted: string
-  /** 강조색 버튼 위 글자색. */
-  onAccent: string
+  /** 종이처럼 평평하게 — 빛·그림자·둥근 모서리 없이 먹선만. */
+  flat?: boolean
 }
 
-export const STORY_THEME_NIGHT: StoryTheme = {
-  background: '#070a1a',
-  accent: '#e8cc8a',
-  muted: '#9aa3b8',
-  onAccent: '#1a1305',
+/** Printed on paper, like the site. The cards inside bring their own frame. */
+export const STORY_THEME_PAPER: StoryTheme = {
+  background: PAPER,
+  accent: INK,
+  muted: INK_3,
+  flat: true,
 }
 
 export const STORY_THEME_AMBER: StoryTheme = {
   background: '#1c0f0a',
   accent: '#ffd9a3',
   muted: '#a98c74',
-  onAccent: '#2a1c08',
 }
 
 const SAFE_ZONE = 250
@@ -68,27 +70,43 @@ export const StoryShareFrame = React.forwardRef<HTMLDivElement, StoryShareFrameP
           justifyContent: 'center',
           gap: 56,
           overflow: 'hidden',
-          background:
-            `radial-gradient(900px 700px at 50% 0%, rgba(255,255,255,0.06), transparent 65%),` +
-            theme.background,
+          background: theme.flat
+            ? theme.background
+            : `radial-gradient(900px 700px at 50% 0%, rgba(255,255,255,0.06), transparent 65%),${theme.background}`,
           color: theme.accent,
-          fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+          fontFamily: theme.flat
+            ? PICTURE_SANS
+            : "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo/logo.png" alt="" width={60} height={60} style={{ display: 'block' }} />
-          <span style={{ fontSize: 40, fontWeight: 700, letterSpacing: '0.06em' }}>DestinyPal</span>
+          {!theme.flat && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/logo/logo.png" alt="" width={60} height={60} style={{ display: 'block' }} />
+          )}
+          <span
+            style={
+              theme.flat
+                ? { fontFamily: PICTURE_SERIF, fontSize: 52, fontWeight: 500 }
+                : { fontSize: 40, fontWeight: 700, letterSpacing: '0.06em' }
+            }
+          >
+            DestinyPal
+          </span>
         </div>
 
         <div
           style={{
             width: CARD_SHOWN,
             height: CARD_SHOWN,
-            borderRadius: 36,
             overflow: 'hidden',
-            boxShadow: '0 30px 80px rgba(0,0,0,0.55)',
-            border: `1px solid ${theme.accent}40`,
+            ...(theme.flat
+              ? {}
+              : {
+                  borderRadius: 36,
+                  boxShadow: '0 30px 80px rgba(0,0,0,0.55)',
+                  border: `1px solid ${theme.accent}40`,
+                }),
             flexShrink: 0,
           }}
         >
@@ -107,7 +125,7 @@ export const StoryShareFrame = React.forwardRef<HTMLDivElement, StoryShareFrameP
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
           <span
             data-testid="story-domain"
-            style={{ fontSize: 46, fontWeight: 700, letterSpacing: '0.02em' }}
+            style={{ fontSize: 46, fontWeight: 600, letterSpacing: '0.02em' }}
           >
             {domain}
           </span>

@@ -11,10 +11,13 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { useSession } from 'next-auth/react'
 import * as htmlToImage from 'html-to-image'
-import { Share2, Download, Loader2, X, Link2, Check } from 'lucide-react'
+import { Button } from '@/components/site/Button'
+import { TickField } from '@/components/site/Field'
+import { ShareWindow, type LinkPhase } from '@/components/share/ShareWindow'
+import styles from '@/components/share/share.module.css'
+import { SHARE_WORDS } from '@/components/share/words'
 import { apiFetch } from '@/lib/api'
 import { tarotLogger } from '@/lib/logger'
 import { makeShareQr } from '@/lib/share/qr'
@@ -23,7 +26,7 @@ import { storySafeTarot } from '@/lib/share/storySafe'
 import { hideName } from '@/lib/tarot/hideName'
 import { getUserProfile } from '@/lib/userProfile'
 import { StoryShareButton } from '@/components/share/StoryShareButton'
-import { STORY_THEME_NIGHT } from '@/components/share/StoryShareFrame'
+import { STORY_THEME_PAPER } from '@/components/share/StoryShareFrame'
 import { TarotShareCard, SHARE_CARD_SIZE, type ShareCardData } from './TarotShareCard'
 
 interface ShareTarotButtonProps {
@@ -62,7 +65,7 @@ export function ShareTarotButton({ data: shareData, language, body }: ShareTarot
   const [error, setError] = useState<string | null>(null)
   const [qrDataUrl, setQrDataUrl] = useState<string | undefined>(undefined)
   // 링크 공유: 'idle' | 'creating'(토큰 발급 중) | 'copied'(클립보드 복사 완료)
-  const [linkPhase, setLinkPhase] = useState<'idle' | 'creating' | 'copied'>('idle')
+  const [linkPhase, setLinkPhase] = useState<LinkPhase>('idle')
   // 빠른 더블클릭으로 토큰이 두 번 발급되지 않게 하는 동기 가드(state 는 비동기).
   const linkBusyRef = useRef(false)
   const { data: session } = useSession()
@@ -180,7 +183,7 @@ export function ShareTarotButton({ data: shareData, language, body }: ShareTarot
         height: SHARE_CARD_SIZE,
         pixelRatio: 1,
         cacheBust: true,
-        backgroundColor: '#070a1a',
+        backgroundColor: STORY_THEME_PAPER.background,
       })
       if (!out) throw new Error('toBlob returned null')
       return out
@@ -282,199 +285,69 @@ export function ShareTarotButton({ data: shareData, language, body }: ShareTarot
     ...(hasName ? [{ key: 'name', label: isKo ? '이름 보이기' : 'Show my name' } as const] : []),
   ]
 
+  const words = SHARE_WORDS[isKo ? 'ko' : 'en']
+
   return (
-    <>
-      <div className="flex flex-col items-center gap-2">
-        {/* 단일 진입 — 누르면 미리보기 카드를 먼저 보여주고, 그 안에서 링크/이미지 선택. */}
-        <button
-          type="button"
-          onClick={onClickShare}
-          disabled={phase === 'rendering'}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-          style={{ background: '#e8cc8a', color: '#1a1305' }}
-        >
-          {phase === 'rendering' ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Share2 className="w-4 h-4" />
-          )}
-          {phase === 'rendering'
-            ? isKo
-              ? '미리보기 만드는 중…'
-              : 'Preparing preview…'
-            : isKo
-              ? '결과 공유하기'
-              : 'Share result'}
-        </button>
-        {error && phase !== 'preview' && (
-          <span className="text-[11px] text-rose-300/80 text-center max-w-xs">{error}</span>
-        )}
-      </div>
+    <div>
+      {/* 단일 진입 — 누르면 미리보기 카드를 먼저 보여주고, 그 안에서 링크/이미지 선택. */}
+      <Button
+        kind="second"
+        onClick={onClickShare}
+        busy={phase === 'rendering'}
+        busyLabel={words.opening}
+      >
+        {words.open}
+      </Button>
+      {error && phase !== 'preview' && (
+        <p role="alert" className={styles.problem}>
+          {error}
+        </p>
+      )}
 
       {/* 캡처용 화면 밖 카드 — rendering/preview 동안만 마운트. */}
       {phase !== 'idle' && (
-        <div
-          aria-hidden
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: -99999,
-            width: SHARE_CARD_SIZE,
-            height: SHARE_CARD_SIZE,
-            pointerEvents: 'none',
-            opacity: 0,
-            zIndex: -1,
-          }}
-        >
+        <div aria-hidden className={styles.studio}>
           <TarotShareCard ref={cardRef} data={{ ...shown, qrDataUrl }} />
         </div>
       )}
 
-      {/* 미리보기 모달 — 고정 헤더가 닫기 버튼을 덮지 않게 body 에 붙이고, 작은 폰에서는
-          판 안에서 스크롤한다. */}
-      {phase !== 'idle' &&
-        previewUrl &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={isKo ? '공유 카드 미리보기' : 'Share card preview'}
-            className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center p-4"
-            style={{ background: 'rgba(7, 9, 26, 0.88)', backdropFilter: 'blur(6px)' }}
-            onClick={closeModal}
-          >
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="relative max-h-full w-full max-w-sm overflow-y-auto rounded-2xl border p-5"
-              style={{
-                background: 'rgba(17, 24, 39, 0.95)',
-                borderColor: 'rgba(212,181,114,0.35)',
-                boxShadow: '0 24px 60px rgba(0,0,0,0.5)',
+      {phase !== 'idle' && previewUrl && (
+        <ShareWindow
+          locale={isKo ? 'ko' : 'en'}
+          title={isKo ? '카드 공유하기' : 'Share your cards'}
+          previewUrl={previewUrl}
+          drawing={phase === 'rendering'}
+          link={linkPhase}
+          error={error}
+          onLink={() => void handleShareLink()}
+          onPicture={canNativeShare ? () => void handleNativeShare() : null}
+          onSave={handleDownload}
+          onClose={closeModal}
+        >
+          {choices.map(({ key, label }) => (
+            <TickField
+              key={key}
+              checked={show[key]}
+              onChange={(e) => {
+                setError(null)
+                setShow({ ...show, [key]: e.target.checked })
+                setPhase('rendering')
               }}
             >
-              <button
-                type="button"
-                onClick={closeModal}
-                aria-label={isKo ? '닫기' : 'Close'}
-                className="absolute top-3 right-3 p-1.5 rounded-full hover:bg-slate-700 transition-colors"
-                style={{ background: 'rgba(30,41,59,0.9)', color: '#e2e8f0' }}
-              >
-                <X className="w-4 h-4" />
-              </button>
-
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={previewUrl}
-                alt={isKo ? '공유 카드 미리보기' : 'Share card preview'}
-                className="w-full rounded-xl mb-3 transition-opacity"
-                style={{
-                  aspectRatio: '1 / 1',
-                  objectFit: 'cover',
-                  opacity: phase === 'rendering' ? 0.5 : 1,
-                }}
-              />
-
-              {choices.length > 0 && (
-                <div className="mx-auto mb-2 flex w-fit flex-wrap gap-x-5">
-                  {choices.map(({ key, label }) => (
-                    <label
-                      key={key}
-                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-sm"
-                      style={{ color: '#e2e8f0' }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={show[key]}
-                        onChange={(e) => {
-                          setError(null)
-                          setShow({ ...show, [key]: e.target.checked })
-                          setPhase('rendering')
-                        }}
-                        style={{ width: 20, height: 20, accentColor: '#e8cc8a' }}
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-              )}
-
-              {/* 링크로 공유 — 받는 사람이 한 번 탭하면 우리 사이트로(가장 바이럴). */}
-              <button
-                type="button"
-                onClick={() => void handleShareLink()}
-                disabled={linkPhase === 'creating'}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed mb-2"
-                style={{ background: '#e8cc8a', color: '#1a1305' }}
-              >
-                {linkPhase === 'creating' ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : linkPhase === 'copied' ? (
-                  <Check className="w-4 h-4" />
-                ) : (
-                  <Link2 className="w-4 h-4" />
-                )}
-                {linkPhase === 'creating'
-                  ? isKo
-                    ? '링크 만드는 중…'
-                    : 'Creating link…'
-                  : linkPhase === 'copied'
-                    ? isKo
-                      ? '링크 복사됨!'
-                      : 'Link copied!'
-                    : isKo
-                      ? '링크로 공유'
-                      : 'Share link'}
-              </button>
-              {error && <p className="mb-2 text-[11px] text-center text-rose-300/80">{error}</p>}
-
-              <div className="flex gap-2">
-                {canNativeShare && (
-                  <button
-                    type="button"
-                    onClick={() => void handleNativeShare()}
-                    disabled={phase === 'rendering'}
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors disabled:opacity-60"
-                    style={{ background: '#e8cc8a', color: '#1a1305' }}
-                  >
-                    <Share2 className="w-4 h-4" />
-                    {isKo ? '이미지 공유' : 'Share image'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleDownload}
-                  disabled={phase === 'rendering'}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors disabled:opacity-60"
-                  style={{
-                    background: canNativeShare ? 'rgba(212,181,114,0.14)' : '#e8cc8a',
-                    border: '1px solid rgba(212,181,114,0.4)',
-                    color: canNativeShare ? '#e8cc8a' : '#1a1305',
-                  }}
-                >
-                  <Download className="w-4 h-4" />
-                  {isKo ? '이미지 저장' : 'Save image'}
-                </button>
-              </div>
-              {/* 스토리용 9:16 — 질문·QR 없이(이름·사정이 들어가기 쉬운 질문은 빼고). */}
-              <div className="mt-2">
-                <StoryShareButton
-                  kind="tarot"
-                  isKo={isKo}
-                  theme={STORY_THEME_NIGHT}
-                  card={<TarotShareCard data={storySafeTarot(nameless)} />}
-                  preload={shareData.cards.map((c) => c.image)}
-                  shareTitle={isKo ? 'DestinyPal 타로' : 'My DestinyPal Tarot Reading'}
-                />
-              </div>
-              <p className="mt-3 text-[11px] text-center" style={{ color: '#9aa3b8' }}>
-                {isKo
-                  ? '저장한 이미지를 인스타그램 스토리·피드나 카카오톡에 올려보세요.'
-                  : 'Post the saved image to Instagram or share it on any app.'}
-              </p>
-            </div>
-          </div>,
-          document.body
-        )}
-    </>
+              {label}
+            </TickField>
+          ))}
+          {/* 스토리용 9:16 — 질문·QR 없이(이름·사정이 들어가기 쉬운 질문은 빼고). */}
+          <StoryShareButton
+            kind="tarot"
+            isKo={isKo}
+            theme={STORY_THEME_PAPER}
+            card={<TarotShareCard data={storySafeTarot(nameless)} />}
+            preload={shareData.cards.map((c) => c.image)}
+            shareTitle={isKo ? 'DestinyPal 타로' : 'My DestinyPal Tarot Reading'}
+          />
+        </ShareWindow>
+      )}
+    </div>
   )
 }

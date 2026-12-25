@@ -25,7 +25,7 @@ import {
 import type { CompatInviter } from '@/lib/tarot/shareLink'
 import { storySafeCompat } from '@/lib/share/storySafe'
 import { StoryShareButton } from '@/components/share/StoryShareButton'
-import { STORY_THEME_NIGHT } from '@/components/share/StoryShareFrame'
+import { STORY_THEME_PAPER } from '@/components/share/StoryShareFrame'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
 export type CompatShareData = CompatShareCardData
@@ -417,7 +417,7 @@ export function ShareCompatibilityButton({
               <StoryShareButton
                 kind="compatibility"
                 isKo={isKo}
-                theme={STORY_THEME_NIGHT}
+                theme={STORY_THEME_PAPER}
                 card={<CompatShareCard data={storySafeCompat(data)} />}
                 shareTitle={isKo ? 'DestinyPal 궁합' : 'Our DestinyPal Match'}
               />

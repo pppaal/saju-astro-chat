@@ -75,6 +75,10 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/app/2027/paperWindow.module.css': ['font', 'glow'],
   // A couple's link keeps its old colours until the couple report brings its own view.
   'src/app/r/[token]/CoupleView.tsx': ['colour', 'glow', 'icon'],
+  // The pictures to save and post: photographed from the page, where CSS variables get lost.
+  // The amber story belongs to the calendar of before (OLD_CALENDAR).
+  'src/components/share/StoryShareFrame.tsx': ['colour', 'font', 'glow'],
+  'src/components/tarot/TarotShareCard.tsx': ['font'],
   // The picture a messenger shows beside the link: drawn on the server, where no CSS variables work.
   'src/app/r/[token]/opengraph-image.tsx': ['colour', 'font', 'glow', 'icon'],
 }

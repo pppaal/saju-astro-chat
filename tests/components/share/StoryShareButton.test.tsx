@@ -13,14 +13,14 @@ vi.mock('html-to-image', () => ({
 }))
 
 import { StoryShareButton } from '@/components/share/StoryShareButton'
-import { STORY_THEME_NIGHT } from '@/components/share/StoryShareFrame'
+import { STORY_THEME_PAPER } from '@/components/share/StoryShareFrame'
 
 function renderButton() {
   return render(
     <StoryShareButton
       kind="tarot"
       isKo={false}
-      theme={STORY_THEME_NIGHT}
+      theme={STORY_THEME_PAPER}
       card={<div data-testid="safe-card">safe</div>}
       preload={['/images/tarot/fool.webp']}
       shareTitle="My DestinyPal Tarot Reading"
