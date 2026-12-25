@@ -47,25 +47,23 @@ export const AnswerText = memo(function AnswerText({
   // While an answer is being written, the list comes in together with the first title under it. Later
   // it would push away what somebody is reading, and so would taking it out of a shorter answer.
   const listed = parts.length >= PARTS_FOR_A_LIST || (grewHere && parts[0]?.marked)
+  const lang = langOf(text)
+  let title: string | undefined
   return (
-    <div className={styles.answer} lang={langOf(text)}>
+    <div className={styles.answer} lang={lang}>
       <Prose>
         {blocks.flatMap((block, i) => {
+          if (i === opening?.at || block.kind === 'heading') title = `${id}${i}`
           const drawn =
             i === opening?.at ? (
-              <h3 key={i} className={styles.opening}>
+              <h3 key={i} id={title} className={styles.opening}>
                 {drawWords(opening.words, locale)}
               </h3>
             ) : (
-              <Drawn
-                key={i}
-                block={block}
-                locale={locale}
-                id={withParts && block.kind === 'heading' ? `${id}${i}` : undefined}
-              />
+              <Drawn key={i} block={block} locale={locale} title={title} reached={withParts} />
             )
           return listed && i === parts[0].at
-            ? [<PartList key="parts" parts={parts} locale={locale} />, drawn]
+            ? [<PartList key="parts" parts={parts} locale={locale} lang={lang} />, drawn]
             : [drawn]
         })}
       </Prose>
@@ -112,24 +110,32 @@ export function langOf(text: string): SiteLocale {
 
 /** One piece of the answer. What already stands is not drawn again for every word that comes in. */
 const Drawn = memo(
-  function Drawn({ block, locale, id }: { block: Block; locale: SiteLocale; id?: string }) {
-    return blockDrawer(locale, id)(block, 0)
+  function Drawn({ block, ...place }: Place & { block: Block }) {
+    return blockDrawer(place)(block, 0)
   },
   (before, now) =>
     before.locale === now.locale &&
-    before.id === now.id &&
+    before.title === now.title &&
+    before.reached === now.reached &&
     JSON.stringify(before.block) === JSON.stringify(now.block)
 )
 
-/** `id`: the list of the parts jumps to this title. */
-function blockDrawer(locale: SiteLocale, id?: string): (block: Block, key: number) => ReactNode {
+interface Place {
+  locale: SiteLocale
+  /** The id of the last title: this one, or the one that stands above. A table is called by it. */
+  title?: string
+  /** The list of the parts jumps to the titles. */
+  reached?: boolean
+}
+
+function blockDrawer({ locale, title, reached }: Place): (block: Block, key: number) => ReactNode {
   const words = (line: Words) => drawWords(line, locale)
   const draw = (block: Block, key: number): ReactNode => {
     switch (block.kind) {
       case 'heading': {
         const Heading = block.level === 3 ? 'h3' : 'h4'
         return (
-          <Heading key={key} id={id} tabIndex={id ? -1 : undefined}>
+          <Heading key={key} id={title} tabIndex={reached ? -1 : undefined}>
             {words(block.words)}
           </Heading>
         )
@@ -154,7 +160,7 @@ function blockDrawer(locale: SiteLocale, id?: string): (block: Block, key: numbe
         )
       }
       case 'table':
-        return <Table key={key} block={block} locale={locale} />
+        return <Table key={key} block={block} locale={locale} title={title} />
     }
   }
   return draw
@@ -165,22 +171,24 @@ const COLUMNS_THAT_FIT = 3
 
 /**
  * Up to three columns always fit the width. More of them move sideways inside their own frame, which
- * then takes the keyboard. Every part says its role: with very large letters the cells stand below
+ * then takes the keyboard. It is called by the title above it. Every part says its role: with very large letters the cells stand below
  * each other, and without the roles a browser would no longer call that a table.
  */
 function Table({
   block,
   locale,
+  title,
 }: {
   block: Extract<Block, { kind: 'table' }>
   locale: SiteLocale
+  title?: string
 }) {
   const columns = block.head.length
-  const frame =
-    columns > COLUMNS_THAT_FIT
-      ? { tabIndex: 0, role: 'group', 'aria-label': CHAT_WORDS[locale].table }
-      : {}
   const names = block.head.map(plainWords)
+  const called = title
+    ? { 'aria-labelledby': title }
+    : { 'aria-label': CHAT_WORDS[langOf(names.join(' '))].table }
+  const frame = columns > COLUMNS_THAT_FIT ? { tabIndex: 0, role: 'group', ...called } : {}
   return (
     <div
       className={styles.table}
@@ -188,7 +196,7 @@ function Table({
       style={{ '--columns': columns } as CSSProperties}
       {...frame}
     >
-      <table role="table">
+      <table role="table" {...called}>
         <thead role="rowgroup">
           <tr role="row">
             {block.head.map((cell, i) => (
@@ -230,7 +238,10 @@ function drawWords(line: Words, locale: SiteLocale): ReactNode[] {
     return (
       <a key={i} href={part.href} target="_blank" rel="noopener noreferrer">
         {inner}
-        <span className={styles.unseen}> {CHAT_WORDS[locale].newTab}</span>
+        <span className={styles.unseen} lang={locale}>
+          {' '}
+          {CHAT_WORDS[locale].newTab}
+        </span>
       </a>
     )
   })

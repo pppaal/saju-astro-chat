@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Thread, type ThreadMessage, type ThreadProps } from '@/components/counselor/chat/Thread'
 import { buildClarifierUserMessage } from '@/lib/tarot/clarifierMessage'
@@ -122,6 +122,17 @@ describe('Thread', () => {
     ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(onTryAgain).toHaveBeenCalledTimes(1)
+  })
+
+  it('hides the row that broke off, now and when the saved chat is opened again', () => {
+    const table = '| When | Do |\n| --- | --- |\n| Spring | Sign |\n| Summer | Mo'
+    for (const broken of [{ incomplete: true }, { cut: true }]) {
+      const { again } = thread({ messages: [ask('When?'), say(table, broken)] })
+      expect(screen.getAllByRole('rowheader').map((one) => one.textContent)).toEqual(['Spring'])
+      again({ messages: [ask('When?'), say(`${table}ve |`)] })
+      expect(screen.getAllByRole('rowheader')).toHaveLength(2)
+      cleanup()
+    }
   })
 
   it('offers that only when the rest is no longer on its way', () => {

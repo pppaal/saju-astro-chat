@@ -105,7 +105,8 @@
 }
 
 /* A table takes the width it finds and shares it out before the first row stands, so nothing moves
-   while the others come in. Four columns and more move sideways inside this frame; the page never does. */
+   while the others come in. Four columns and more move sideways inside this frame; the page never does.
+   On a phone the edge of the frame always cuts through a column, so everybody sees that more follows. */
 .table {
   container: answer-table / inline-size;
   margin-top: var(--site-gap-4);
@@ -123,7 +124,14 @@
 }
 
 .table[tabindex] > table {
-  min-width: calc(var(--columns) * 7.5rem);
+  min-width: calc(var(--columns) * min(30cqi, 7.5rem));
+}
+
+/* Large letters or a very small phone: two columns and the beginning of the third. */
+@container answer-table (max-width: 19.5rem) {
+  .table[tabindex] > table {
+    min-width: calc(var(--columns) * 45cqi);
+  }
 }
 
 .answer .table :is(th, td) {

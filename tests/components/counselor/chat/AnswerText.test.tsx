@@ -17,6 +17,9 @@ const ANSWER = [
   '| Spring | warm |',
 ].join('\n')
 
+const nameOf = (one: Element, inside: Element) =>
+  inside.querySelector(`[id="${one.getAttribute('aria-labelledby')}"]`)?.textContent
+
 describe('AnswerText', () => {
   it('sets the first line and the titles as headings under the answer', () => {
     render(<AnswerText text={ANSWER} locale="en" />)
@@ -54,12 +57,12 @@ describe('AnswerText', () => {
     expect(container.textContent).not.toMatch(/\*\*|\|/)
     expect(screen.getByText('generously').tagName).toBe('STRONG')
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2)
-    const table = screen.getByRole('table')
+    const table = screen.getByRole('table', { name: 'How you love' })
     expect(within(table).getByRole('columnheader', { name: 'Love' })).toBeTruthy()
     expect(within(table).getByRole('rowheader', { name: 'Spring' })).toBeTruthy()
     expect(within(table).getByRole('cell', { name: 'warm' })).toBeTruthy()
     // It fits the width, so nobody has to stop at it with the keyboard.
-    expect(screen.queryByRole('group', { name: 'Table' })).toBeNull()
+    expect(screen.queryByRole('group')).toBeNull()
   })
 
   it('lets a table with more than three columns move sideways, with the keyboard too', () => {
@@ -67,6 +70,23 @@ describe('AnswerText', () => {
       <AnswerText text={'| A | B | C | D |\n| - | - | - | - |\n| 1 | 2 | 3 | 4 |'} locale="en" />
     )
     expect(screen.getByRole('group', { name: 'Table' }).tabIndex).toBe(0)
+  })
+
+  it('calls a table by the title that stands above it, also in another language than the page', () => {
+    const table = '| 때 | 일 | 돈 | 할 일 |\n| - | - | - | - |\n| 봄 | 바빠요 | 들어와요 | 쉬기 |'
+    const text = `# 네, 봄에 하세요.\n\n${table}\n\n## 2027년 여름\n\n날짜예요.\n\n${table}\n\n### 대출\n\n${table}`
+    for (const withParts of [false, true]) {
+      const { container, unmount } = render(
+        <AnswerText text={text} locale="en" withParts={withParts} />
+      )
+      const names = ['네, 봄에 하세요.', '2027년 여름', '대출']
+      expect(screen.getAllByRole('table').map((one) => nameOf(one, container))).toEqual(names)
+      expect(screen.getAllByRole('group').map((one) => nameOf(one, container))).toEqual(names)
+      unmount()
+    }
+    // Without a title above it, it is called what it is, in the language it is written in.
+    render(<AnswerText text={table} locale="en" />)
+    expect(screen.getByRole('group', { name: '표' })).toBeTruthy()
   })
 
   it('tells the browser which language the answer is in, whatever the page is in', () => {
@@ -89,6 +109,12 @@ describe('AnswerText', () => {
     const link = screen.getByRole('link', { name: 'the calendar (opens in a new tab)' })
     expect(link.getAttribute('target')).toBe('_blank')
     expect(link.getAttribute('rel')).toContain('noopener')
+  })
+
+  it('marks the words of the page inside an answer in another language', () => {
+    render(<AnswerText text="봄이 좋아요. [달력](/calendar)을 보세요." locale="en" />)
+    expect(screen.getByText('(opens in a new tab)').getAttribute('lang')).toBe('en')
+    expect(screen.getByRole('link').getAttribute('lang')).toBeNull()
   })
 
   it('waits with half a line while the answer is being written', () => {
@@ -131,6 +157,16 @@ describe('the list of the parts of a long answer', () => {
     unmount()
     render(<AnswerText text={answer(4)} locale="en" />)
     expect(list()).toBeNull()
+  })
+
+  it('says in the language of the page what it is, and the titles in that of the answer', () => {
+    const korean = Array.from({ length: 4 }, (_, i) => `## ${i + 1}월의 일\n\n천천히 하세요.\n\n`)
+    render(draw(`# 네, 봄에 하세요.\n\n${korean.join('')}`))
+    const nav = list() as HTMLElement
+    const langAt = (element: Element | null) => element?.closest('[lang]')?.getAttribute('lang')
+    expect(langAt(nav)).toBe('en')
+    expect(langAt(within(nav).getByText('In this answer'))).toBe('en')
+    expect(langAt(within(nav).getByText('1월의 일'))).toBe('ko')
   })
 
   it('goes to a part and leaves the address as it is', () => {

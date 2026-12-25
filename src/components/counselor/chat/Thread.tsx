@@ -21,6 +21,8 @@ export interface ThreadMessage {
   content: string
   /** The connection broke before the answer was complete. */
   incomplete?: boolean
+  /** The same, in a chat that was saved. */
+  cut?: boolean
   /** What this answer was read from. */
   sources?: { saju: boolean; astro: boolean }
   /** Message about hurting oneself and its answer with the help lines (see CounselorChatMessageBase). */
@@ -93,7 +95,10 @@ export function Thread({
                   <AnswerText
                     text={message.content}
                     locale={locale}
-                    writing={last && loading && message === answer}
+                    // What broke off looks as it did while it was written: no half row, no half word.
+                    writing={
+                      (last && loading && message === answer) || message.incomplete || message.cut
+                    }
                     withParts
                   />
                   <Source of={message.sources} kind={kind} locale={locale} />

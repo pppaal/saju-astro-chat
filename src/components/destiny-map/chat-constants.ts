@@ -42,6 +42,8 @@ export type Message = {
    * user can re-send the previous question without retyping.
    */
   incomplete?: boolean
+  /** The same, in a chat that was saved. */
+  cut?: boolean
   /** Message about hurting oneself and its answer with the help lines (see CounselorChatMessageBase). */
   help?: 'local' | 'sent'
   /**

@@ -12,17 +12,28 @@ export interface AnswerPart {
   title: string
 }
 
-/** The titles of a long answer, folded into one line. A tap goes to that part. */
-export function PartList({ parts, locale }: { parts: readonly AnswerPart[]; locale: SiteLocale }) {
+/**
+ * The titles of a long answer, folded into one line. A tap goes to that part. The line is in the
+ * language of the page, the titles are in the one of the answer (`lang`).
+ */
+export function PartList({
+  parts,
+  locale,
+  lang,
+}: {
+  parts: readonly AnswerPart[]
+  locale: SiteLocale
+  lang: SiteLocale
+}) {
   const w = CHAT_WORDS[locale]
   return (
-    <nav className={styles.parts} aria-label={w.parts}>
+    <nav className={styles.parts} aria-label={w.parts} lang={locale}>
       <details>
         <summary>
           <span>{w.parts}</span>
           <PlusMark />
         </summary>
-        <ol>
+        <ol lang={lang}>
           {parts.map(({ id, title }) => (
             <li key={id}>
               <a href={`#${id}`} onClick={(event) => goTo(event, id)}>
