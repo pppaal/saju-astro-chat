@@ -79,8 +79,8 @@ describe('deploy tag and row key', () => {
   })
 
   it("p4: rows written before the 'Why:' sentence (p3) are never read back", () => {
-    expect(PLAIN_MONTH_ROW_VERSION).toBe('p6')
-    expect(plainRowKey('2026-12', 'en', 'abc1234')).toContain(':p6:')
+    expect(PLAIN_MONTH_ROW_VERSION).toBe('p9')
+    expect(plainRowKey('2026-12', 'en', 'abc1234')).toContain(':p9:')
     expect(plainRowKey('2026-12', 'en', 'abc1234')).not.toContain(':p3:')
   })
 
@@ -95,10 +95,10 @@ describe('deploy tag and row key', () => {
 describe('date basis: rows and cells per counting zone', () => {
   it('a zone other than the birthplace gets its own row; the birthplace key is unchanged', () => {
     const born = plainRowKey('2026-12', 'en', 'abc1234')
-    expect(born).toBe('plain:2026-12:en:p6:abc1234')
+    expect(born).toBe('plain:2026-12:en:p9:abc1234')
     expect(plainRowKey('2026-12', 'en', 'abc1234', null)).toBe(born)
     const la = plainRowKey('2026-12', 'en', 'abc1234', 'America/Los_Angeles')
-    expect(la).toBe('plain@America/Los_Angeles:2026-12:en:p6:abc1234')
+    expect(la).toBe('plain@America/Los_Angeles:2026-12:en:p9:abc1234')
     expect(la.startsWith(plainRowPrefix('2026-12', 'en', 'America/Los_Angeles'))).toBe(true)
     // 지난 배포 행 지우기 접두가 서로 겹치지 않는다(출생지 행이 존 행을, 그 반대도 지우지 않는다).
     expect(la.startsWith(plainRowPrefix('2026-12', 'en'))).toBe(false)
@@ -126,7 +126,7 @@ describe('date basis: rows and cells per counting zone', () => {
       expect((await keyFor(z)).key, String(z)).toBe(born)
     }
     const la = await keyFor('US/Pacific')
-    expect(la.key).toBe('plain@America/Los_Angeles:2026-12:en:p6:abc1234')
+    expect(la.key).toBe('plain@America/Los_Angeles:2026-12:en:p9:abc1234')
     expect(la.prefix).toBe('plain@America/Los_Angeles:2026-12:en:')
   })
 
@@ -184,7 +184,7 @@ describe('date basis: rows and cells per counting zone', () => {
         hereInput: 'Asia/Seoul',
         canSwitch: true,
       })
-      expect(derived.mock.calls[0][1]).toBe('plain@Asia/Seoul:2026-12:en:p6:abc1234')
+      expect(derived.mock.calls[0][1]).toBe('plain@Asia/Seoul:2026-12:en:p9:abc1234')
     })
 
     it('dp_basis=birth: New York dates and the birthplace row, switch still offered', async () => {
@@ -195,7 +195,7 @@ describe('date basis: rows and cells per counting zone', () => {
       expect(r.model.todayIso).toBe('2026-12-10')
       expect(r.model.timeZone).toBe('America/New_York')
       expect(r.model.dayBasis).toMatchObject({ basis: 'birth', role: 'born', canSwitch: true })
-      expect(derived.mock.calls[0][1]).toBe('plain:2026-12:en:p6:abc1234')
+      expect(derived.mock.calls[0][1]).toBe('plain:2026-12:en:p9:abc1234')
     })
 
     it('an invalid cookie falls to the IP header; both invalid means the birthplace', async () => {
@@ -213,7 +213,7 @@ describe('date basis: rows and cells per counting zone', () => {
       expect(b.model.todayIso).toBe('2026-12-10')
       expect(b.model.timeZone).toBe('America/New_York')
       expect(b.model.dayBasis).toMatchObject({ role: 'born', canSwitch: false, hereInput: null })
-      expect(derived.mock.calls[0][1]).toBe('plain:2026-12:en:p6:abc1234')
+      expect(derived.mock.calls[0][1]).toBe('plain:2026-12:en:p9:abc1234')
     })
   })
 })

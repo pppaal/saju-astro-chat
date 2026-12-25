@@ -149,7 +149,7 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
             .map((t) => [`${d.iso} ev`, t] as [string, string])
         ),
         [`${d.iso} share`, ev.share.text],
-        ...[...ev.agree, ...ev.also, ev.astroMore ?? '', ev.astroNone ?? '']
+        ...[...ev.agree, ...ev.also, ev.astroNone ?? '']
           .filter(Boolean)
           .map((t) => [`${d.iso} ev fold`, t] as [string, string])
       )
@@ -165,20 +165,9 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
       expect(HANJA.test(t), `${label}: ${t}`).toBe(false)
       expect(honestyViolations(t), `${label}: ${t}`).toEqual([])
     }
-    // 'For checking against an almanac' 도 쉬운 말 — 한자 · 한글 · 로마자 · 엔진 점수 없이.
-    const fold = [
-      ...plain.days.flatMap((d) => d.why.details.map((r) => [d.iso, r] as const)),
-      ...plain.details.map((r) => ['month', r] as const),
-    ]
-    for (const [at, r] of fold) {
-      const t = `${r.label} ${r.head ?? ''} ${r.text}`
-      expect(HANGUL.test(t), `${at}: ${t}`).toBe(false)
-      expect(HANJA.test(t), `${at}: ${t}`).toBe(false)
-      expect(t, `${at}: ${t}`).not.toMatch(/\b(lift|pull) \d|\d+ of 100|ten god|day master/i)
-    }
   })
 
-  it("gives all 31 days a 'Why this mark' card, no caption, and engine-free details", () => {
+  it("gives all 31 days a 'Why this mark' card and no caption", () => {
     expect(plain.days).toHaveLength(31)
     for (const d of plain.days) {
       expect(d.ev, d.iso).not.toBeNull()
@@ -190,14 +179,6 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
         ev.verdict
       )
       expect(ev.share.text).toMatch(/^(About \d+ of 10 parts saju|All 10 parts from saju)/)
-      for (const r of d.why.details) {
-        expect(r.text, `${d.iso} ${r.label}`).not.toMatch(/polarity|point row/)
-      }
-      // Every reason on the card has its own Chart details row to open.
-      const keys = new Set(d.why.details.map((r) => r.key).filter(Boolean))
-      for (const r of [...ev.saju, ...(ev.astro ? [ev.astro] : [])]) {
-        expect(keys.has(r.key), `${d.iso} ${r.key}`).toBe(true)
-      }
     }
   })
 
@@ -208,10 +189,6 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
     expect(labels).toContain('Helps your chart')
     expect(labels).toContain('Astrology')
     expect(plain.chart!.rows.find((r) => r.label === 'Saju')!.text).toContain('core element Metal')
-    const d = plain.days[19]
-    expect(d.why.details.find((r) => r.label === 'Birth pillars')?.text).toBe(
-      'Year Yin Wood Pig · month Yang Earth Tiger · day Yin Metal Goat · hour Yin Metal Rabbit'
-    )
   })
 
   it('puts public calendar dates on their birthplace-zone day', () => {
@@ -244,6 +221,20 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
     const again = buildPlainMonth(input)
     expect(again).toEqual(plain)
     expect(JSON.stringify(input.month)).toBe(before)
+  })
+
+  it('names both signs for the reader born on a day when the Sun changed signs, without a birth time', () => {
+    const natal = input.natal!
+    const born = (over: object, timeUnknown: boolean) =>
+      buildPlainMonth({
+        ...input,
+        timeUnknown,
+        natal: { ...natal, ...over, evidence: { ...natal.evidence, timeUnknown } },
+      }).key?.west
+    const sunChange = { from: 'Aries', to: 'Taurus', at: '2:14 pm' }
+    expect(born({ sun: 'Aries', sunChange }, true)).toBe('Sun in Aries or Taurus')
+    expect(born({ sun: 'Aries' }, true)).toBe('Sun in Aries')
+    expect(born({}, false)).toMatch(/^Sun in \w+, Moon in \w+ and \w+ rising$/)
   })
 
   it('no birth time: keeps the hours when the helpful element is stable, hides them when not', () => {

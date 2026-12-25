@@ -56,6 +56,30 @@ export function koreanFixedHolidays(y: number): PublicHoliday[] {
   ]
 }
 
+/**
+ * Dates everybody knows that are no days off. Shown by name next to the day, never as a public holiday,
+ * and never counted anywhere: marks, scores and lines do not read this list.
+ */
+export function knownDays(y: number, locale: AppLocale): PublicHoliday[] {
+  const everywhere = [
+    { iso: iso(y, 2, 14), key: 'valentine' },
+    { iso: iso(y, 12, 24), key: 'christmasEve' },
+    { iso: iso(y, 12, 31), key: 'newYearsEve' },
+  ]
+  if (locale === 'ko') return [...everywhere, { iso: iso(y, 5, 8), key: 'krParents' }]
+  return [
+    ...everywhere,
+    { iso: iso(y, 5, nthWeekday(y, 5, 0, 2)), key: 'mothersDay' },
+    { iso: iso(y, 6, nthWeekday(y, 6, 0, 3)), key: 'fathersDay' },
+    { iso: iso(y, 10, 31), key: 'halloween' },
+  ]
+}
+
+export function knownDaysInMonth(y: number, m: number, locale: AppLocale): PublicHoliday[] {
+  const prefix = `${y}-${pad(m)}-`
+  return knownDays(y, locale).filter((h) => h.iso.startsWith(prefix))
+}
+
 /** 그 달의 공휴일 — 화면 로케일이 고른다(EN = US, KO = 한국). */
 export function holidaysInMonth(y: number, m: number, locale: AppLocale): PublicHoliday[] {
   const all = locale === 'ko' ? koreanFixedHolidays(y) : usFederalHolidays(y)

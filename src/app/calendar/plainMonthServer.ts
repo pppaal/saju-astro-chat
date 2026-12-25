@@ -30,6 +30,7 @@ import {
   readDerivedRow,
   type DeferWrite,
 } from '@/lib/calendar-engine/persistence'
+import { monthSky } from '@/lib/calendar-engine/daySky'
 import { phaseBoundaries } from '@/lib/calendar-engine/lunations'
 import { buildPlainMonth, type PlainNatal } from '@/lib/calendar-engine/plain/buildPlainMonth'
 import { evidenceNatalOf } from '@/lib/calendar-engine/plain/dayCrossOfCell'
@@ -83,8 +84,22 @@ export const PLAIN_MONTH_RANGE = 12
  *     보이게 올린다. 판정 필드 · line · because.text 는 그대로.
  * p6: 출생시각을 모르고 그날 태양이 사인을 넘은 차트는 'Your chart in plain words' 의 태양 줄에
  *     두 사인을 함께 말한다. 시각을 아는 차트의 행은 그대로.
+ * p7: 할 일 하나 · 그만둘 일 하나와 저마다의 이유(PlainDay.acts), 나는 누구고 이번 달은 무엇을 하면
+ *     되는가(PlainMonth.key), 이름 있는 날(크리스마스이브 · 핼러윈 …), 최고의 날의 주중 대안, 모두에게
+ *     같은 이유의 표시(PlainReason.everyone). almanac 접힘(why.details · 달 details)은 없앴다. 판정
+ *     필드는 그대로.
+ * p8: '어떤 날이 필요하세요?' — 여섯 가지 일마다 맞는 날과 피할 날, 저마다의 이유(PlainMonth.purposes).
+ *     선택 필드. 하루의 글은 규칙 넷이 바뀌었다: 작은 할 일도 표시의 이유를 함께 싣고(날의 이름만은
+ *     이유가 아니다), 이유 속 띠에는 쉬는 날에도 삶의 부분을 붙이고, 이름 있는 이유가 없는 표시는
+ *     목록이 있는 곳을 말하고, 일(학교)과 부딪치는 평일에는 회의 줄이 없다. 최고의 날을 못 쓸 때의 다른 날은
+ *     따로 선다(PlainDay.acts.next): 지난 날에는 화면이 뺀다. 달력이 그 일의 이름을 붙인 날에는 표가 있고
+ *     (PurposeDay.own), 같은 이유의 두 번째 날은 앞머리만 있다(again). 판정 필드는 그대로.
+ * p9: 날마다 열세 종류 중 하나(PlainDay.acts.kind · side · young)와 그 이유 두 줄(sajuWhy · skyWhy), 무엇이
+ *     이유인지(basis)와 덧붙는 줄(skyExtra · note). 쉬는 날에도 이름이 있다(title). 할 일 · 그만둘 일은 주제가
+ *     아니라 종류로 나뉜다(DayAct.kind). 목록에 운동과 여행이 더 있다(PurposeId sport · travel, DayPurpose.kind ·
+ *     hint · empty). 옛 행에는 이 필드가 없다: 화면은 kind 가 없으면 그림 없이 그린다. 판정 필드는 그대로.
  */
-export const PLAIN_MONTH_ROW_VERSION = 'p6'
+export const PLAIN_MONTH_ROW_VERSION = 'p9'
 
 /**
  * 배포 태그 — 이 배포의 커밋(Vercel 시스템 변수 VERCEL_GIT_COMMIT_SHA, 빌드 · 실행 모두 노출).
@@ -166,7 +181,7 @@ export function balanceStableFor(birth: BirthInput, timeUnknown: boolean): boole
   }
 }
 
-/** 본명 컨텍스트 → 쉬운 달력의 본명 입력(근거 카드 · 'Your chart in plain words' · almanac 접힘). */
+/** 본명 컨텍스트 → 쉬운 달력의 본명 입력(근거 카드 · 네 자리 · 그날의 이유). */
 export function plainNatalOf(
   natal: NatalContext,
   birth: BirthInput,
@@ -222,6 +237,13 @@ export function plainNatalOf(
   }
 }
 
+/** 'YYYY-MM' 의 모든 날짜. */
+const datesOf = (ym: string): string[] => {
+  const [y, m] = ym.split('-').map(Number)
+  const len = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return Array.from({ length: len }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`)
+}
+
 /** 이미 어셈블한 월 티어(+ 그 달 셀) → PlainMonth. */
 export function plainMonthFromAssembled(args: {
   locale: AppLocale
@@ -233,6 +255,8 @@ export function plainMonthFromAssembled(args: {
   balanceStable?: boolean
   natal?: PlainNatal | null
 }): PlainMonth {
+  const { natal } = args
+  const facts = new Map(args.cells.map((c) => [c.datetime.slice(0, 10), c.dayFacts]))
   return buildPlainMonth({
     locale: args.locale,
     month: args.month,
@@ -243,6 +267,16 @@ export function plainMonthFromAssembled(args: {
     balanceStable: args.balanceStable,
     natal: args.natal ?? null,
     lunations: lunationsFor(args.month.ym, args.timeZone),
+    ...(natal
+      ? {
+          sky: monthSky({
+            dates: datesOf(args.month.ym),
+            timeZone: args.timeZone,
+            contactsOf: (iso) => facts.get(iso)?.contacts,
+            natal,
+          }),
+        }
+      : {}),
   })
 }
 

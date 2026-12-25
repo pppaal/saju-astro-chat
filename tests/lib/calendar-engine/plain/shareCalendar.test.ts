@@ -11,7 +11,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   dayShareBody,
+  dayShareText,
   monthShareBody,
+  monthShareText,
   shareClause,
   TONE_OF_MARK,
 } from '@/lib/calendar-engine/plain/shareCalendar'
@@ -116,6 +118,102 @@ describe('dayShareBody', () => {
       expect((b.subline ?? '').length).toBeLessThanOrEqual(160)
       expect(Number.isInteger(b.score) && b.score >= 0 && b.score <= 100).toBe(true)
     }
+  })
+})
+
+describe('a month with one thing to do and one to leave', () => {
+  const m = makeMonth('2026-12', { acts: true })
+  const best = m.days.find((d) => d.k === 'best')!
+  const easy = m.days.find((d) => d.k === 'easy')!
+
+  it('a day keeps its kind, so nobody has to work it out again', () => {
+    expect(dayShareBody(best, 'en').act).toEqual({
+      kind: best.acts!.kind,
+      side: 'do',
+      title: best.acts!.title,
+    })
+    expect(dayShareBody(easy, 'en').act).toEqual({
+      kind: easy.acts!.kind,
+      side: 'leave',
+      title: easy.acts!.title,
+    })
+    // A sun without one kind has a picture of its own, and under 19 two kinds have other ones.
+    const as = (o: object) => dayShareBody({ ...best, acts: { ...best.acts!, ...o } }, 'en').act
+    expect(as({ kind: 'any' })?.kind).toBe('any')
+    expect(as({ kind: 'date', young: true })?.young).toBe(true)
+    expect(as({ kind: 'chores', young: true })).not.toHaveProperty('young')
+    // A row stored before the kinds has none.
+    expect(as({ kind: undefined, side: undefined })).toBeUndefined()
+    expect(dayShareBody({ ...best, acts: undefined }, 'en')).not.toHaveProperty('act')
+  })
+
+  it('a month keeps the kind and the name of its best day, and nothing more about it', () => {
+    expect(monthShareBody(m, 'en').best).toEqual(dayShareBody(best, 'en').act)
+    expect(monthShareBody({ ...m, best: null }, 'en')).not.toHaveProperty('best')
+    expect(monthShareBody(makeMonth('2026-12'), 'en')).not.toHaveProperty('best')
+  })
+
+  /** The reasons and the four signs would tell the birth animals to whoever gets the link. */
+  const WHY = /\bsigns?\b|helper animal|born on|Rooster|Rabbit|Dog\b|Goat|자리|사주|Why:|왜:/
+
+  it('shares what to do or to leave, never why', () => {
+    const month = monthShareBody(m, 'en')
+    expect(month.highlights[0]).toBe('Best day: Sun, Dec 20. Ask for the big favor (day 20).')
+    const day = dayShareBody(best, 'en')
+    expect(day.headline).toBe(best.acts!.do!.text)
+    expect(day.subline).toBe(best.acts!.leave!.text)
+    expect(dayShareBody(easy, 'en').headline).toBe(easy.acts!.leave!.text)
+    // 'Good day for rest' on a day to take it easy: the line is about resting, not the thing to leave.
+    const rest = { ...easy, acts: { ...easy.acts!, kind: 'rest' as const, side: 'do' as const } }
+    expect(rest.acts.lead).toBe('leave')
+    expect(dayShareBody(rest, 'en').headline).toBe(rest.acts.do!.text)
+    expect(dayShareBody(rest, 'en').subline).toBe(rest.acts.leave!.text)
+    expect(dayShareText(rest, 'en')).toContain(rest.acts.do!.text)
+    const one = { ...best, acts: { ...best.acts!, leave: null } }
+    expect(dayShareBody(one, 'en').subline).toBeUndefined()
+    for (const L of ['en', 'ko'] as const) {
+      expect(JSON.stringify(monthShareBody(m, L))).not.toMatch(WHY)
+      expect(monthShareText(m, '2026-12-01', L)).not.toMatch(WHY)
+      for (const d of m.days) {
+        expect(JSON.stringify(dayShareBody(d, L))).not.toMatch(WHY)
+        expect(dayShareText(d, L)).not.toMatch(WHY)
+      }
+    }
+  })
+
+  it('sends a message that asks back, in the right tense', () => {
+    // Two friends can have the same best day, so the message says what the day is for.
+    expect(monthShareText(m, '2026-12-11', 'en')).toBe(
+      'Sunday, December 20 is my best day to ask a favor. What’s yours for?'
+    )
+    // The best day is over: nobody sends a friend a day of last week. The next good one, or the headline.
+    expect(monthShareText(m, '2026-12-24', 'en')).toBe(
+      'Saturday, December 26 is my next good day. When is yours?'
+    )
+    expect(monthShareText(m, '2026-12-26', 'en')).toMatch(/^Saturday, December 26 /)
+    expect(monthShareText(m, '2026-12-30', 'en')).toBe(monthShareBody(m, 'en').headline)
+    const title = '도움을 청하기 가장 좋은 날'
+    const ko = {
+      ...m,
+      days: m.days.map((d) => (d === best ? { ...d, acts: { ...d.acts!, title } } : d)),
+    }
+    expect(monthShareText(ko, '2026-12-11', 'ko')).toBe(
+      '12월 20일 일요일은 나한테 도움을 청하기 가장 좋은 날이야. 너는 뭐 하기 좋은 날이야?'
+    )
+    expect(monthShareText(m, '2026-12-24', 'ko')).toBe(
+      '12월 26일 토요일이 내 다음 좋은 날이야. 너는 언제야?'
+    )
+    // A day without a line of its own (an older row): only the date.
+    expect(monthShareText(makeMonth('2026-12'), '2026-12-11', 'en')).toBe(
+      'Sunday, December 20 is my best day. When is yours?'
+    )
+    expect(dayShareText(best, 'en')).toBe(
+      'My calendar for Sun, Dec 20: “Ask for the big favor (day 20).” What does yours say?'
+    )
+    // No best day: the headline goes along, nothing is made up.
+    expect(monthShareText({ ...m, best: null }, '2026-12-01', 'en')).toBe(
+      `My December: ${m.counts.good} good days`
+    )
   })
 })
 

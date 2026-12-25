@@ -6,7 +6,7 @@
  *     date basis (tests/golden/calendar-date-basis-golden.json). The server path with the birth
  *     zone as the counting zone gives the same PlainMonth.
  *  2. A Seoul-born viewer in Los Angeles: 'today', the moon phase and season dates, the smoother
- *     hours and the Clock row follow Los Angeles time; the birth chart (pillars, natal sky) stays
+ *     hours follow Los Angeles time; the birth chart (pillars, natal sky) stays
  *     Seoul. The .ics notes carry the Los Angeles dates.
  *
  * Synthetic people only: the sample person (1995-02-09 06:40, Seoul) and a made-up Los Angeles
@@ -16,6 +16,7 @@
  */
 import { createHash } from 'node:crypto'
 import { it, expect, vi } from 'vitest'
+import type { PlainMonth, PlainReason } from '@/lib/calendar-engine/plain/plainTypes'
 import golden from './calendar-date-basis-golden.json'
 
 vi.unmock('swisseph')
@@ -133,6 +134,38 @@ const PEOPLE: Record<keyof typeof golden.people, Birth> = {
   },
 }
 
+/**
+ * Everything the engine decides about the month and none of our words: the marks, the points, the counts, the
+ * best day, the hours, and every reason with its side and size. Its hash comes from the code before the words
+ * of p7 changed, so it proves that new words moved no mark. `plain` is the whole month, words included.
+ */
+const reason = (r: PlainReason) => [r.key, r.tag, r.lift, r.pull]
+const marksOf = (pm: PlainMonth): unknown => ({
+  ym: pm.ym,
+  counts: pm.counts,
+  best: pm.best,
+  shift: pm.shift?.d ?? null,
+  segs: pm.segs.map((s) => [s.from, s.to]),
+  events: pm.events.map((e) => [e.d, e.kind]),
+  days: pm.days.map((d) => ({
+    iso: d.iso,
+    k: d.k,
+    score: d.score,
+    hours: d.hours,
+    area: d.lineParts?.area ?? null,
+    good: d.good.map((g) => g.g),
+    ev: d.ev && {
+      verdict: d.ev.verdict,
+      balance: d.ev.balance,
+      parts: d.ev.share.sajuParts,
+      saju: d.ev.saju.map(reason),
+      astro: d.ev.astro && reason(d.ev.astro),
+      groups: d.ev.groups.map(reason),
+    },
+    title: d.note.title,
+  })),
+})
+
 describeRealEphemeris('calendar date basis on the real engine', () => {
   it('birth-zone outputs stay byte-identical (goldens from before the date basis)', async () => {
     // 버전이 바뀌면 골든도 함께 다시 만든다(파일 _about).
@@ -177,6 +210,7 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
         natal: srv.plainNatalOf(natal, birth, tu),
       })
       check(pm, want.plain, `${id}.plain`)
+      check(marksOf(pm), want.marks, `${id}.marks`)
       // 서버 길 — 하루 존 = 태어난 곳(또는 그 링크 이름)이면 같은 PlainMonth.
       for (const dayZone of [undefined, birth.timeZone]) {
         const viaServer = await srv.loadPlainMonth({
@@ -211,7 +245,9 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
       })
     const [seoul, la] = await Promise.all([load(), load('America/Los_Angeles')])
     const events = (m: typeof seoul) =>
-      m.events.filter((e) => e.kind !== 'holiday').map((e) => [e.d, e.kind, e.text] as const)
+      m.events
+        .filter((e) => e.kind !== 'holiday' && e.kind !== 'day')
+        .map((e) => [e.d, e.kind, e.text] as const)
 
     // 달 위상 · 절기 날짜는 그 존의 날짜로(같은 순간, 하루 앞).
     expect(events(seoul)).toEqual([
@@ -221,21 +257,14 @@ describeRealEphemeris('calendar date basis on the real engine', () => {
     ])
     expect(events(la)).toEqual([
       [6, 'season', expect.stringContaining('Major Snow')],
-      [8, 'new', 'New moon at 4:52 pm (Los Angeles time)'],
-      [23, 'full', 'Full moon at 5:28 pm (Los Angeles time)'],
+      [8, 'new', 'New moon at 4:52 pm (US Pacific time)'],
+      [23, 'full', 'Full moon at 5:28 pm (US Pacific time)'],
     ])
 
     // 수월한 시간은 LA 시계(LA 의 시진 경계).
     expect(seoul.days[2].hours).toBe('7:30 pm – 11:30 pm')
     expect(la.days[2].hours).toBe('7:00 pm – 11:00 pm')
 
-    // Chart details 의 Clock 줄 — 하루는 LA, 출생 차트는 서울.
-    const clock = JSON.stringify(la.days[19])
-    expect(clock).toContain('Days and hours: Los Angeles time, where you are now.')
-    expect(clock).toContain('Your birth chart always uses where you were born.')
-    expect(JSON.stringify(seoul.days[19])).toContain(
-      'Days and hours: Seoul time, where you were born.'
-    )
     // 출생 차트(본명 표)는 같다.
     expect(la.chart).toEqual(seoul.chart)
 

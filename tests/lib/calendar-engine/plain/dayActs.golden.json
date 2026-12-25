@@ -1,0 +1,1170 @@
+{
+  "en": {
+    "who": "In Korean astrology you were born on a Fire day: you remember small things people say. Best for you: Earth days. Good for you: Metal days. Hard for you: Fire days, because you have a lot of Fire already.",
+    "days": {
+      "2027-01-01": {
+        "k": "mixed",
+        "title": "Okay day for a date",
+        "kind": "date",
+        "saju": "Korean astrology (saju): it’s the day of the Dragon, a close match for your birth-day Rooster (love).",
+        "west": "Western astrology: nothing for or against this that day.",
+        "westExtra": "By Western astrology it is also a good day for exercise (Moon and Mars, 12:24 pm).",
+        "mark": "It’s a Metal Dragon day. It evens out: Metal is good for you, but the Dragon is the opposite of your birth-year Dog (family).",
+        "1 do": {
+          "text": "Cook one person their favorite dish.",
+          "kind": "date",
+          "why": "Love goes easier than usual: it’s the day of the Dragon, a close match for your birth-day Rooster.",
+          "short": "It’s easier to show how you feel: the Dragon is a close match for your birth-day Rooster."
+        },
+        "2 leave": null
+      },
+      "2027-01-02": {
+        "k": "good",
+        "title": "Good day for a date",
+        "kind": "date",
+        "saju": "Korean astrology (saju): it’s the day of the Snake, a good match for your birth-day Rooster (love).",
+        "west": "Western astrology: nothing for or against this that day.",
+        "westExtra": "By Western astrology it is also a good day for asking a favor (Moon and Jupiter, 8:11 am).",
+        "mark": "It’s a Metal Snake day. Metal is good for you, and the Snake is a good match for your birth-day Rooster (love).",
+        "1 do": {
+          "text": "Put both phones in a drawer for an hour.",
+          "kind": "date",
+          "why": "Love goes easier than usual: it’s the day of the Snake, a good match for your birth-day Rooster.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "Don’t stay with the family all day.",
+          "kind": "family",
+          "why": "Family needs more patience: it’s the day of the Snake, a bad match for your birth-year Dog.",
+          "short": "Family needs more patience: the Snake is a bad match for your birth-year Dog."
+        }
+      },
+      "2027-01-03": {
+        "k": "mixed",
+        "title": "Okay day to make something",
+        "kind": "project",
+        "saju": "Korean astrology (saju): it’s the day of the Horse, a close match for your birth-hour Goat (your projects).",
+        "west": "Western astrology: good and hard angles on the same day, so we don’t count it.",
+        "westExtra": "By Western astrology it is also a good day for asking a favor (Mercury and Jupiter, 1:17 pm).",
+        "mark": "It’s a Water Horse day. It evens out: the Horse is a close match for your birth-hour Goat (your projects), but the Horse and your birth-year Dog (family) add up to more Fire than you need.",
+        "1 do": {
+          "text": "Give two whole hours to your own thing.",
+          "kind": "project",
+          "why": "Your own ideas come easier: it’s the day of the Horse, a close match for your birth-hour Goat.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "Don’t read the whole manual at once.",
+          "kind": "paper",
+          "why": "Small print gets tiring fast: it’s a Water day, and you’re Fire.",
+          "short": "Small print gets tiring fast when the day is Water and you’re Fire."
+        }
+      },
+      "2027-01-04": {
+        "k": "mixed",
+        "title": "Okay day to ask a favor",
+        "kind": "favor",
+        "saju": "Korean astrology (saju): nothing on this that day.",
+        "west": "Western astrology: the Sun makes a good angle to your birth Jupiter (help) at 6:31 pm.",
+        "mark": "It’s a Water Goat day. The Goat is not a good match for your birth-year Dog (family), but that alone isn’t enough for a cloud.",
+        "1 do": {
+          "text": "Ask someone who has done it before.",
+          "kind": "favor",
+          "why": "The Sun makes a good angle to your birth Jupiter (help) at 6:31 pm.",
+          "short": "The Sun makes a good angle to your birth Jupiter (help) at 6:31 pm."
+        },
+        "2 leave": {
+          "text": "Don’t plan the whole month at once.",
+          "kind": "paper",
+          "why": "Rules and forms are more of a pain: it’s a Water day, and you’re Fire.",
+          "short": "Rules and forms are more of a pain on a Water day."
+        }
+      },
+      "2027-01-05": {
+        "k": "mixed",
+        "title": "Okay day for friends",
+        "kind": "friends",
+        "saju": "Korean astrology (saju): nothing on this that day.",
+        "west": "Western astrology: the Moon makes a good angle to your birth Mercury (in charge of friends) at 5:50 pm.",
+        "mark": "It’s a Wood Monkey day. Wood is hard for you, and the Monkey is a bad match for your birth-month Rabbit (work). Still not enough for a cloud.",
+        "1 do": {
+          "text": "Have lunch with a friend, phones away.",
+          "kind": "friends",
+          "why": "The Moon makes a good angle to your birth Mercury (in charge of friends) at 5:50 pm.",
+          "short": "The Moon makes a good angle to your birth Mercury (in charge of friends) at 5:50 pm."
+        },
+        "2 leave": {
+          "text": "Don’t stay late just to look busy.",
+          "kind": "work",
+          "why": "Work needs more patience: it’s the day of the Monkey, a bad match for your birth-month Rabbit.",
+          "short": null
+        }
+      },
+      "2027-01-06": {
+        "k": "ordinary",
+        "title": "Okay day to ask a favor",
+        "kind": "favor",
+        "saju": "Korean astrology (saju): it’s a Rooster day, one of your two helper animals.",
+        "west": "Western astrology: nothing for or against this that day.",
+        "westExtra": "By Western astrology it is also a good day for paperwork (Moon and Saturn, 1:43 pm).",
+        "mark": "It’s a Wood Rooster day. Wood is hard for you, and the Rooster is the opposite of your birth-month Rabbit (work), but it’s one of your two helper animals.",
+        "1 do": {
+          "text": "Ask someone to take half of your list.",
+          "kind": "favor",
+          "why": "It’s a good day to ask: it’s the day of the Rooster, one of your two helper animals.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "Don’t ask “Are you mad at me?” twice.",
+          "kind": "date",
+          "why": "Love needs more patience: the Rooster clashes with your birth-day Rooster, as two Roosters do.",
+          "short": "It’s easy to hurt the one you love: the Rooster clashes with your birth-day Rooster, as two Roosters do."
+        }
+      },
+      "2027-01-07": {
+        "k": "mixed",
+        "title": "Okay day for chores",
+        "kind": "chores",
+        "saju": "Korean astrology (saju): nothing on this that day.",
+        "west": "Western astrology: the Moon is in your house of chores and makes a good angle to Jupiter in your birth chart (8:33 am).",
+        "mark": "It’s a Fire Dog day. Fire is hard for you, but the Moon is in a good spot for your birth Jupiter (growth).",
+        "1 do": {
+          "text": "Empty the one drawer you never open.",
+          "kind": "chores",
+          "why": "The Moon is in your house of chores and makes a good angle to Jupiter in your birth chart (8:33 am).",
+          "short": null
+        },
+        "2 leave": {
+          "text": "Don’t turn a chat into a contest.",
+          "kind": "friends",
+          "why": "It’s easy to turn things into a contest: it’s a Fire day, and you’re Fire too.",
+          "short": "It’s easy to turn things into a contest when the day and you are both Fire."
+        }
+      },
+      "2027-01-08": {
+        "k": "easy",
+        "title": "Friend plans: another day",
+        "kind": "friends",
+        "saju": "Korean astrology (saju): it’s a Fire day, and you’re Fire too. It’s easy to insist on being right.",
+        "west": "Western astrology: nothing for or against this that day.",
+        "mark": "It’s a Fire Pig day. Fire is hard for you, and the Pig and your birth-month Rabbit (work) add up to more Wood than you need.",
+        "1 leave": {
+          "text": "Don’t fight for the last word.",
+          "kind": "friends",
+          "why": "It’s easy to insist on being right: it’s a Fire day, and you’re Fire too.",
+          "short": "It’s easy to insist on being right on a Fire day."
+        },
+        "2 do": {
+          "text": "Read something just for fun.",
+          "kind": "rest",
+          "why": "The Pig and your birth-month Rabbit (work) add up to more Wood than you need.",
+          "short": null
+        }
+      },
+      "2027-01-09": {
+        "k": "mixed",
+        "title": "Okay day for a talk",
+        "kind": "talk",
+        "saju": "Korean astrology (saju): it’s an Earth day, and you’re Fire. Words come easier than usual.",
+        "west": "Western astrology: nothing for or against this that day.",
+        "mark": "It’s an Earth Rat day. It evens out: Earth is best for you, but the Rat is a bad match for your birth-hour Goat (your projects) and not a good match for your birth-month Rabbit (work).",
+        "1 do": {
+          "text": "Call one person just to ask how they are.",
+          "kind": "talk",
+          "why": "Words come easier than usual: it’s an Earth day, and you’re Fire.",
+          "short": "Words come easier than usual when the day is Earth and you’re Fire."
+        },
+        "2 leave": {
+          "text": "Don’t do a week’s workouts in one day.",
+          "kind": "sport",
+          "why": "It’s a Rat day, one of the two animals where your own element (Fire) is weakest.",
+          "short": "The Rat is one of the two animals where your own element (Fire) is weakest."
+        }
+      },
+      "2027-01-10": {
+        "k": "good",
+        "title": "Good day for a talk",
+        "kind": "talk",
+        "saju": "Korean astrology (saju): it’s an Earth day, and you’re Fire. It’s easier to speak up first.",
+        "west": "Western astrology: the Moon meets your birth Mercury (talking) at 7:16 pm. We don’t count that either way.",
+        "mark": "It’s an Earth Ox day. Earth is best for you. That counts for more than the Ox, the opposite of your birth-hour Goat (your projects).",
+        "1 do": {
+          "text": "Be the first to suggest a plan.",
+          "kind": "talk",
+          "why": "It’s easier to speak up first: it’s an Earth day, and you’re Fire.",
+          "short": "It’s easier to speak up first on an Earth day."
+        },
+        "2 leave": {
+          "text": "Don’t judge what you made last week.",
+          "kind": "project",
+          "why": "Your projects need more patience: it’s the day of the Ox, the opposite of your birth-hour Goat.",
+          "short": null
+        }
+      },
+      "2027-01-11": {
+        "k": "easy",
+        "title": "Dates: another day",
+        "kind": "date",
+        "saju": "Korean astrology (saju): it’s the day of the Tiger, a bad match for your birth-day Rooster (love).",
+        "west": "Western astrology: nothing for or against this that day.",
+        "mark": "It’s a Metal Tiger day. Metal is good for you, but the Tiger is a bad match for your birth-day Rooster (love), and the Moon is in a bad spot for your birth Mars (drive). A few other things speak against it too.",
+        "1 leave": {
+          "text": "Don’t have the big talk over text.",
+          "kind": "date",
+          "why": "Love needs more patience: it’s the day of the Tiger, a bad match for your birth-day Rooster.",
+          "short": null
+        },
+        "2 do": {
+          "text": "Eat lunch away from your screen.",
+          "kind": "rest",
+          "why": "It’s the day of the Tiger, a bad match for your birth-day Rooster (love).",
+          "short": null
+        }
+      },
+      "2027-01-12": {
+        "k": "mixed",
+        "title": "Okay day to ask a favor",
+        "kind": "favor",
+        "saju": "Korean astrology (saju): nothing on this that day.",
+        "west": "Western astrology: the Moon makes a good angle to your birth Jupiter (help) at 9:05 am.",
+        "mark": "It’s a Metal Rabbit day. It evens out: Metal is good for you, but the Rabbit is the opposite of your birth-day Rooster (love).",
+        "1 do": {
+          "text": "Tell someone what you’re looking for.",
+          "kind": "favor",
+          "why": "The Moon makes a good angle to your birth Jupiter (help) at 9:05 am.",
+          "short": "The Moon makes a good angle to your birth Jupiter (help) at 9:05 am."
+        },
+        "2 leave": null
+      },
+      "2027-01-13": {
+        "k": "easy",
+        "title": "Family plans: another day",
+        "kind": "family",
+        "saju": "Korean astrology (saju): it’s the day of the Dragon, the opposite of your birth-year Dog (family).",
+        "west": "Western astrology: the Moon meets your birth Moon (family) at 11:43 am. We don’t count that either way.",
+        "mark": "It’s a Water Dragon day. The Dragon is a close match for your birth-day Rooster (love), but it’s the opposite of your birth-year Dog (family), and that counts for more.",
+        "1 leave": {
+          "text": "Don’t tell a relative how to live.",
+          "kind": "family",
+          "why": "Family needs more patience: it’s the day of the Dragon, the opposite of your birth-year Dog.",
+          "short": null
+        },
+        "2 do": {
+          "text": "Say no to one thing, and rest.",
+          "kind": "rest",
+          "why": "It’s the day of the Dragon, the opposite of your birth-year Dog (family).",
+          "short": null
+        }
+      },
+      "2027-01-14": {
+        "k": "mixed",
+        "title": "Okay day for a date",
+        "kind": "date",
+        "saju": "Korean astrology (saju): it’s the day of the Snake, a good match for your birth-day Rooster (love).",
+        "west": "Western astrology: the only angle for this was at 1:15 am, too early for us to count.",
+        "mark": "It’s a Water Snake day. It evens out: the Snake is a good match for your birth-day Rooster (love), but it’s a bad match for your birth-year Dog (family).",
+        "1 do": {
+          "text": "Eat with the one who makes you laugh.",
+          "kind": "date",
+          "why": "Love goes easier than usual: it’s the day of the Snake, a good match for your birth-day Rooster.",
+          "short": null
+        },
+        "2 leave": null
+      },
+      "2027-01-15": {
+        "k": "ordinary",
+        "title": "Okay day to make something",
+        "kind": "project",
+        "saju": "Korean astrology (saju): it’s the day of the Horse, a close match for your birth-hour Goat (your projects).",
+        "west": "Western astrology: nothing for or against this that day.",
+        "westExtra": "By Western astrology it is also a good day for a talk (Moon and Mercury, 2:20 pm).",
+        "mark": "It’s a Wood Horse day. The Horse is a close match for your birth-hour Goat (your projects), but Wood is hard for you.",
+        "1 do": {
+          "text": "Write the first page. Only the first.",
+          "kind": "project",
+          "why": "Your own ideas come easier: it’s the day of the Horse, a close match for your birth-hour Goat.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "Don’t read the same page five times.",
+          "kind": "study",
+          "why": "It’s easy to think in circles: it’s a Wood day, and you’re Fire.",
+          "short": "It’s easy to think in circles when the day is Wood and you’re Fire."
+        }
+      },
+      "2027-01-16": {
+        "k": "mixed",
+        "title": "Okay day for exercise",
+        "kind": "sport",
+        "saju": "Korean astrology (saju): nothing on this that day.",
+        "west": "Western astrology: the Moon makes a good angle to your birth Mars (being active) at 6:16 am.",
+        "mark": "It’s a Wood Goat day. Wood is hard for you, but that alone isn’t enough for a cloud.",
+        "1 do": {
+          "text": "Jog to the park and walk back.",
+          "kind": "sport",
+          "why": "The Moon makes a good angle to your birth Mars (being active) at 6:16 am.",
+          "short": "The Moon makes a good angle to your birth Mars (being active) at 6:16 am."
+        },
+        "2 leave": null
+      },
+      "2027-01-17": {
+        "k": "mixed",
+        "title": "Okay day for rest",
+        "kind": "rest",
+        "saju": "Korean astrology (saju): nothing on this that day.",
+        "west": "Western astrology: the Moon makes a good angle to your birth Moon (in charge of rest) at 11:29 pm.",
+        "mark": "It’s a Fire Monkey day. Fire is hard for you, and the Monkey is a bad match for your birth-month Rabbit (work), but the Moon is in a good spot for your birth Sun (who you are).",
+        "1 do": {
+          "text": "Take a twenty-minute nap.",
+          "kind": "rest",
+          "why": "The Moon makes a good angle to your birth Moon (in charge of rest) at 11:29 pm.",
+          "short": "The Moon makes a good angle to your birth Moon (in charge of rest) at 11:29 pm."
+        },
+        "2 leave": {
+          "text": "Don’t compare weekends with a friend.",
+          "kind": "friends",
+          "why": "It’s easy to compare yourself with others: it’s a Fire day, and you’re Fire too.",
+          "short": "It’s easy to compare yourself with others when the day and you are both Fire."
+        }
+      },
+      "2027-01-18": {
+        "k": "mixed",
+        "title": "Okay day to ask a favor",
+        "kind": "favor",
+        "saju": "Korean astrology (saju): it’s a Rooster day, one of your two helper animals.",
+        "west": "Western astrology: nothing for or against this that day.",
+        "mark": "It’s a Fire Rooster day. Fire is hard for you, and the Rooster is the opposite of your birth-month Rabbit (work), but it’s one of your two helper animals.",
+        "1 do": {
+          "text": "Ask for a ride.",
+          "kind": "favor",
+          "why": "It’s easier to get help: it’s the day of the Rooster, one of your two helper animals.",
+          "short": null
+        },
+        "2 leave": null
+      },
+      "2027-01-19": {
+        "k": "good",
+        "title": "Good day for a talk",
+        "kind": "talk",
+        "saju": "Korean astrology (saju): it’s an Earth day, and you’re Fire. It’s easier to talk in front of people.",
+        "west": "Western astrology: the Moon makes a good angle to your birth Mercury (talking) at 7:53 pm.",
+        "mark": "It’s an Earth Dog day. Earth is best for you, and it’s a good day to listen to your gut.",
+        "1 do": {
+          "text": "Pitch the idea you’ve been sitting on.",
+          "kind": "talk",
+          "why": "It’s easier to talk in front of people: it’s an Earth day, and you’re Fire.",
+          "short": "It’s easier to talk in front of people when the day is Earth and you’re Fire."
+        },
+        "2 leave": {
+          "text": "Don’t post it the minute it’s done.",
+          "kind": "project",
+          "why": "Your projects need more patience: it’s the day of the Dog, not a good match for your birth-hour Goat.",
+          "short": "It’s easy to doubt your own project: the Dog is not a good match for your birth-hour Goat."
+        }
+      },
+      "2027-01-20": {
+        "k": "ordinary",
+        "title": "Okay day for a trip",
+        "kind": "travel",
+        "saju": "Korean astrology (saju): it’s a Pig day. For someone born on a Rooster day, the Pig stands for being on the move.",
+        "west": "Western astrology: the Moon makes a hard angle to your birth Venus (in charge of short trips) at 11:45 am. We don’t count that against it.",
+        "westExtra": "By Western astrology it is also a good day for paperwork (Moon and Saturn, 11:32 am).",
+        "mark": "It’s an Earth Pig day. Earth is best for you, and the Pig is one of your two helper animals, but the Pig and your birth-month Rabbit (work) add up to more Wood than you need.",
+        "1 do": {
+          "text": "Mark one place to see on the map.",
+          "kind": "travel",
+          "why": "It’s a Pig day. For someone born on a Rooster day, the Pig stands for being on the move.",
+          "short": "For someone born on a Rooster day, the Pig stands for being on the move."
+        },
+        "2 leave": null
+      },
+      "2027-01-21": {
+        "k": "easy",
+        "title": "Making things: another day",
+        "kind": "project",
+        "saju": "Korean astrology (saju): it’s the day of the Rat, a bad match for your birth-hour Goat (your projects).",
+        "west": "Western astrology: Mercury makes a hard angle to your birth Jupiter (in charge of making things) at 1:42 pm.",
+        "mark": "It’s a Metal Rat day. Metal is good for you, but the Rat is a bad match for your birth-hour Goat (your projects) and not a good match for your birth-month Rabbit (work), and that counts for more.",
+        "1 leave": {
+          "text": "Don’t add one more thing to your project.",
+          "kind": "project",
+          "why": "Your projects need more patience: it’s the day of the Rat, a bad match for your birth-hour Goat.",
+          "short": null
+        },
+        "2 do": {
+          "text": "Walk around the block once.",
+          "kind": "rest",
+          "why": "It’s the day of the Rat, a bad match for your birth-hour Goat (your projects).",
+          "short": null
+        }
+      },
+      "2027-01-22": {
+        "k": "mixed",
+        "title": "Okay day for a date",
+        "kind": "date",
+        "saju": "Korean astrology (saju): it’s the day of the Ox, a good match for your birth-day Rooster (love).",
+        "west": "Western astrology: the Moon makes a good angle to your birth Venus (love) at 11:06 am.",
+        "mark": "It’s a Metal Ox day. It evens out: Metal is good for you, but the Ox is the opposite of your birth-hour Goat (your projects).",
+        "1 do": {
+          "text": "Compliment someone you like at dinner.",
+          "kind": "date",
+          "why": "Love goes easier than usual: it’s the day of the Ox, a good match for your birth-day Rooster.",
+          "short": "It’s easier to show how you feel: the Ox is a good match for your birth-day Rooster."
+        },
+        "2 leave": null
+      },
+      "2027-01-23": {
+        "k": "easy",
+        "title": "Paperwork: another day",
+        "kind": "paper",
+        "saju": "Korean astrology (saju): it’s a Water day, and you’re Fire. Rules and forms are more of a pain.",
+        "west": "Western astrology: nothing for or against this that day.",
+        "westExtra": "By Western astrology a hard talk is better another day, too (Moon and Mercury, 7:09 pm).",
+        "mark": "It’s a Water Tiger day. The Tiger is a bad match for your birth-day Rooster (love).",
+        "1 leave": {
+          "text": "Don’t hunt for one receipt all day.",
+          "kind": "paper",
+          "why": "Rules and forms are more of a pain: it’s a Water day, and you’re Fire.",
+          "short": "Rules and forms are more of a pain when the day is Water and you’re Fire."
+        },
+        "2 do": {
+          "text": "Watch a movie you already love.",
+          "kind": "rest",
+          "why": "It’s a Water Tiger day. The Tiger is a bad match for your birth-day Rooster (love).",
+          "short": null
+        }
+      },
+      "2027-01-24": {
+        "k": "easy",
+        "title": "Dates: another day",
+        "kind": "date",
+        "saju": "Korean astrology (saju): it’s the day of the Rabbit, the opposite of your birth-day Rooster (love).",
+        "west": "Western astrology: nothing for or against this that day.",
+        "westExtra": "By Western astrology housework is better another day, too (Moon and Saturn, 11:11 am).",
+        "mark": "It’s a Water Rabbit day. The Rabbit is the opposite of your birth-day Rooster (love), and the Moon is in a bad spot for your birth Saturn (duty).",
+        "1 leave": {
+          "text": "Don’t say “you always” or “you never.”",
+          "kind": "date",
+          "why": "Love needs more patience: it’s the day of the Rabbit, the opposite of your birth-day Rooster.",
+          "short": null
+        },
+        "2 do": {
+          "text": "Take a long, warm shower.",
+          "kind": "rest",
+          "why": "It’s the day of the Rabbit, the opposite of your birth-day Rooster (love).",
+          "short": null
+        }
+      },
+      "2027-01-25": {
+        "k": "mixed",
+        "title": "Okay day for a date",
+        "kind": "date",
+        "saju": "Korean astrology (saju): it’s the day of the Dragon, a close match for your birth-day Rooster (love).",
+        "west": "Western astrology: the Sun makes a good angle to your birth Venus (love) at 6:08 am.",
+        "mark": "It’s a Wood Dragon day. Wood is hard for you, and the Dragon is the opposite of your birth-year Dog (family), but it’s a close match for your birth-day Rooster (love).",
+        "1 do": {
+          "text": "Take a walk for two, phones in pockets.",
+          "kind": "date",
+          "why": "Love goes easier than usual: it’s the day of the Dragon, a close match for your birth-day Rooster.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "Don’t ask five people the same question.",
+          "kind": "study",
+          "why": "It’s easy to keep looking for more: it’s a Wood day, and you’re Fire.",
+          "short": "It’s easy to keep looking for more when the day is Wood and you’re Fire."
+        }
+      },
+      "2027-01-26": {
+        "k": "mixed",
+        "title": "Okay day for a date",
+        "kind": "date",
+        "saju": "Korean astrology (saju): it’s the day of the Snake, a good match for your birth-day Rooster (love).",
+        "west": "Western astrology: the Moon makes a hard angle to your birth Venus (love) at 2:27 pm. We went with Korean astrology here.",
+        "mark": "It’s a Wood Snake day. The Snake is a good match for your birth-day Rooster (love), but Wood is hard for you.",
+        "1 do": {
+          "text": "Bring one person their favorite snack.",
+          "kind": "date",
+          "why": "Love goes easier than usual: it’s the day of the Snake, a good match for your birth-day Rooster.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "Don’t ask who left the dishes.",
+          "kind": "family",
+          "why": "Family needs more patience: it’s the day of the Snake, a bad match for your birth-year Dog.",
+          "short": "It’s easy to argue with family: the Snake is a bad match for your birth-year Dog."
+        }
+      },
+      "2027-01-27": {
+        "k": "mixed",
+        "title": "Okay day to make something",
+        "kind": "project",
+        "saju": "Korean astrology (saju): it’s the day of the Horse, a close match for your birth-hour Goat (your projects).",
+        "west": "Western astrology: nothing for or against this that day.",
+        "mark": "It’s a Fire Horse day. The Horse is a close match for your birth-hour Goat (your projects), but Fire is hard for you.",
+        "1 do": {
+          "text": "Sketch your idea on paper first.",
+          "kind": "project",
+          "why": "Your own ideas come easier: it’s the day of the Horse, a close match for your birth-hour Goat.",
+          "short": null
+        },
+        "2 leave": null
+      },
+      "2027-01-28": {
+        "k": "mixed",
+        "title": "Okay day for studying",
+        "kind": "study",
+        "saju": "Korean astrology (saju): nothing on this that day.",
+        "west": "Western astrology: the Moon makes a good angle to your birth Mars (in charge of learning) at 7:19 pm.",
+        "mark": "It’s a Fire Goat day. Fire is hard for you, but that alone isn’t enough for a cloud.",
+        "1 do": {
+          "text": "Watch a how-to video, then try it once.",
+          "kind": "study",
+          "why": "The Moon makes a good angle to your birth Mars (in charge of learning) at 7:19 pm.",
+          "short": "The Moon makes a good angle to your birth Mars (in charge of learning) at 7:19 pm."
+        },
+        "2 leave": null
+      },
+      "2027-01-29": {
+        "k": "mixed",
+        "title": "Okay day for a talk",
+        "kind": "talk",
+        "saju": "Korean astrology (saju): it’s an Earth day, and you’re Fire. It’s easier to say what you mean.",
+        "west": "Western astrology: nothing for or against this that day.",
+        "westExtra": "By Western astrology it is also a good day for making something (Moon and Jupiter, 2:46 pm).",
+        "mark": "It’s an Earth Monkey day. Earth is best for you, but the Monkey is a bad match for your birth-month Rabbit (work).",
+        "1 do": {
+          "text": "Give a clear yes or a clear no.",
+          "kind": "talk",
+          "why": "It’s easier to say what you mean: it’s an Earth day, and you’re Fire.",
+          "short": "It’s easier to say what you mean when the day is Earth and you’re Fire."
+        },
+        "2 leave": {
+          "text": "Don’t read work chat before breakfast.",
+          "kind": "work",
+          "why": "Work needs more patience: it’s the day of the Monkey, a bad match for your birth-month Rabbit.",
+          "short": null
+        }
+      },
+      "2027-01-30": {
+        "k": "best",
+        "title": "Best day for a talk",
+        "kind": "talk",
+        "saju": "Korean astrology (saju): it’s an Earth day, and you’re Fire. It feels good to let things out.",
+        "west": "Western astrology: good and hard angles on the same day, so we don’t count it.",
+        "mark": "It’s an Earth Rooster day. The Rooster is the opposite of your birth-month Rabbit (work), but it’s one of your two helper animals, and Earth is best for you.",
+        "1 do": {
+          "text": "Tell someone a story you’ve never told.",
+          "kind": "talk",
+          "why": "It feels good to let things out: it’s an Earth day, and you’re Fire.",
+          "short": "It feels good to let things out on an Earth day."
+        },
+        "2 leave": {
+          "text": "Don’t stay out late on a date.",
+          "kind": "date",
+          "why": "Love needs more patience: the Rooster clashes with your birth-day Rooster, as two Roosters do.",
+          "short": "It’s easy to argue with the one you love: the Rooster clashes with your birth-day Rooster, as two Roosters do."
+        }
+      },
+      "2027-01-31": {
+        "k": "mixed",
+        "title": "Okay day for a trip",
+        "kind": "travel",
+        "saju": "Korean astrology (saju): nothing on this that day.",
+        "west": "Western astrology: the Moon makes a good angle to your birth Venus (in charge of short trips) at 7:43 am.",
+        "mark": "It’s a Metal Dog day. Metal is good for you, but the Dog is not a good match for your birth-hour Goat (your projects).",
+        "1 do": {
+          "text": "Go see the beach, a lake or a river.",
+          "kind": "travel",
+          "why": "The Moon makes a good angle to your birth Venus (in charge of short trips) at 7:43 am.",
+          "short": "The Moon makes a good angle to your birth Venus (in charge of short trips) at 7:43 am."
+        },
+        "2 leave": null
+      }
+    }
+  },
+  "ko": {
+    "who": "사주로 보면 나는 불의 날에 태어났어요. 사람들이 한 작은 말까지 기억하는 사람이에요. 흙의 날이 가장 좋고, 쇠의 날도 좋아요. 불은 이미 많아서 불의 날은 힘들어요.",
+    "days": {
+      "2027-01-01": {
+        "k": "mixed",
+        "title": "데이트하기 괜찮은 날",
+        "kind": "date",
+        "saju": "사주: 이날의 용은 태어난 날의 닭(사랑)과 딱 맞는 짝이에요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "westExtra": "서양 점성술로는 운동하기에도 좋은 날이에요 (오후 12:24, 달과 화성).",
+        "mark": "쇠 용의 날이에요. 쇠는 나에게 좋지만, 용은 태어난 해의 개(가족)와 정반대예요. 둘이 비슷해서 표시는 없어요.",
+        "1 do": {
+          "text": "한 사람이 제일 좋아하는 요리를 해 주세요.",
+          "kind": "date",
+          "why": "마음을 보여 주기 쉬워요. 이날의 용은 태어난 날의 닭과 딱 맞는 짝이에요.",
+          "short": "마음을 보여 주기 쉬워요. 용은 태어난 날의 닭과 딱 맞는 짝이에요."
+        },
+        "2 leave": null
+      },
+      "2027-01-02": {
+        "k": "good",
+        "title": "데이트하기 좋은 날",
+        "kind": "date",
+        "saju": "사주: 이날의 뱀은 태어난 날의 닭(사랑)과 잘 맞아요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "westExtra": "서양 점성술로는 부탁하기에도 좋은 날이에요 (오전 8:11, 달과 목성).",
+        "mark": "쇠 뱀의 날이에요. 쇠는 나에게 좋고, 뱀은 태어난 날의 닭(사랑)과 잘 맞아요.",
+        "1 do": {
+          "text": "한 시간만 두 사람 휴대폰을 서랍에 넣어 두세요.",
+          "kind": "date",
+          "why": "사랑하는 사람과 평소보다 잘 통해요. 이날의 뱀은 태어난 날의 닭과 잘 맞아요.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "가족 집에 하루 종일 있지는 마세요.",
+          "kind": "family",
+          "why": "가족과 부딪치기 쉬워요. 이날의 뱀은 태어난 해의 개와 사이가 나빠요.",
+          "short": "가족과 부딪치기 쉬워요. 뱀은 태어난 해의 개와 사이가 나빠요."
+        }
+      },
+      "2027-01-03": {
+        "k": "mixed",
+        "title": "뭔가 만들기 괜찮은 날",
+        "kind": "project",
+        "saju": "사주: 이날의 말은 태어난 시의 양(내 프로젝트)과 딱 맞는 짝이에요.",
+        "west": "서양 점성술: 좋은 각도와 나쁜 각도가 같이 있어서 세지 않았어요.",
+        "westExtra": "서양 점성술로는 부탁하기에도 좋은 날이에요 (오후 1:17, 수성과 목성).",
+        "mark": "물 말의 날이에요. 말은 태어난 시의 양(내 프로젝트)과 딱 맞는 짝이지만, 말과 태어난 해의 개(가족)가 만나면 이미 넉넉한 불이 더 늘어요. 둘이 비슷해서 표시는 없어요.",
+        "1 do": {
+          "text": "두 시간을 통째로 내가 하고 싶던 것에 쓰세요.",
+          "kind": "project",
+          "why": "뭔가 만들기 좋아요. 이날의 말은 태어난 시의 양과 딱 맞는 짝이에요.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "설명서를 한 번에 다 읽지 마세요.",
+          "kind": "paper",
+          "why": "작은 글씨가 금방 지루해지기 쉬워요. 나는 불의 날에 태어났고, 이날은 물의 날이라서요.",
+          "short": "작은 글씨가 금방 지루해지기 쉬워요. 불의 날에 태어난 사람에게 물의 날은 그래요."
+        }
+      },
+      "2027-01-04": {
+        "k": "mixed",
+        "title": "부탁하기 괜찮은 날",
+        "kind": "favor",
+        "saju": "사주: 이 일에 대해 나온 것이 없어요.",
+        "west": "서양 점성술: 오후 6:31에 태양이 태어난 때의 목성(도움)과 좋은 각도예요.",
+        "mark": "물 양의 날이에요. 양은 태어난 해의 개(가족)와 잘 안 맞지만, 그것만으로는 구름 표시가 붙지 않아요.",
+        "1 do": {
+          "text": "먼저 해 본 사람에게 물어보세요.",
+          "kind": "favor",
+          "why": "오후 6:31에 태양이 태어난 때의 목성(도움)과 좋은 각도예요.",
+          "short": "오후 6:31에 태양이 태어난 때의 목성(도움)과 좋은 각도예요."
+        },
+        "2 leave": {
+          "text": "한 달 계획을 한 번에 다 짜지 마세요.",
+          "kind": "paper",
+          "why": "규칙이나 서류가 더 귀찮게 느껴지기 쉬워요. 나는 불의 날에 태어났고, 이날은 물의 날이라서요.",
+          "short": "규칙이나 서류가 더 귀찮게 느껴지기 쉬워요. 나에게 물의 날은 그런 날이에요."
+        }
+      },
+      "2027-01-05": {
+        "k": "mixed",
+        "title": "친구 만나기 괜찮은 날",
+        "kind": "friends",
+        "saju": "사주: 이 일에 대해 나온 것이 없어요.",
+        "west": "서양 점성술: 오후 5:50에 달이 태어난 때의 수성(친구 담당)과 좋은 각도예요.",
+        "mark": "나무 원숭이의 날이에요. 나무는 나에게 힘들고, 원숭이는 태어난 달의 토끼(일)와 사이가 나빠요. 그래도 구름 표시가 붙을 만큼은 아니에요.",
+        "1 do": {
+          "text": "친구와 점심을 드세요. 휴대폰은 엎어 놓고요.",
+          "kind": "friends",
+          "why": "오후 5:50에 달이 태어난 때의 수성(친구 담당)과 좋은 각도예요.",
+          "short": "오후 5:50에 달이 태어난 때의 수성(친구 담당)과 좋은 각도예요."
+        },
+        "2 leave": {
+          "text": "바빠 보이려고 늦게까지 남지 마세요.",
+          "kind": "work",
+          "why": "일이 더디기 쉬워요. 이날의 원숭이는 태어난 달의 토끼와 사이가 나빠요.",
+          "short": null
+        }
+      },
+      "2027-01-06": {
+        "k": "ordinary",
+        "title": "부탁하기 괜찮은 날",
+        "kind": "favor",
+        "saju": "사주: 이날의 닭은 나를 돕는 동물 둘 중 하나예요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "westExtra": "서양 점성술로는 서류 처리하기에도 좋은 날이에요 (오후 1:43, 달과 토성).",
+        "mark": "나무 닭의 날이에요. 나무는 나에게 힘들고, 닭은 태어난 달의 토끼(일)와 정반대지만, 나를 돕는 동물 둘 중 하나예요.",
+        "1 do": {
+          "text": "할 일 절반을 맡아 달라고 하세요.",
+          "kind": "favor",
+          "why": "남이 도와주기 쉬워요. 이날의 닭은 나를 돕는 동물 둘 중 하나예요.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "“나한테 화났어?”를 두 번 묻지 마세요.",
+          "kind": "date",
+          "why": "사랑하는 사람을 서운하게 하기 쉬워요. 이날의 닭은 닭끼리 부딪쳐서 태어난 날의 닭과 사이가 나빠요.",
+          "short": "사랑하는 사람을 서운하게 하기 쉬워요. 닭은 닭끼리 부딪쳐서 태어난 날의 닭과 사이가 나빠요."
+        }
+      },
+      "2027-01-07": {
+        "k": "mixed",
+        "title": "집안일 하기 괜찮은 날",
+        "kind": "chores",
+        "saju": "사주: 이 일에 대해 나온 것이 없어요.",
+        "west": "서양 점성술: 달이 내 집안일 칸을 지나고, 거기서 태어난 때의 목성과 좋은 각도예요 (오전 8:33).",
+        "mark": "불 개의 날이에요. 불은 나에게 힘들지만, 달이 태어난 때의 목성(성장)과 좋은 자리에 있어요.",
+        "1 do": {
+          "text": "절대 안 여는 그 서랍을 비우세요.",
+          "kind": "chores",
+          "why": "달이 내 집안일 칸을 지나고, 거기서 태어난 때의 목성과 좋은 각도예요 (오전 8:33).",
+          "short": null
+        },
+        "2 leave": {
+          "text": "얘기를 경쟁으로 만들지 마세요.",
+          "kind": "friends",
+          "why": "별일 아닌데 이기고 싶어지기 쉬워요. 내가 태어난 날도 이날도 불의 날이라서요.",
+          "short": "별일 아닌데 이기고 싶어지기 쉬워요. 불의 날에 태어난 사람이 불의 날을 만나면 그래요."
+        }
+      },
+      "2027-01-08": {
+        "k": "easy",
+        "title": "친구 약속은 다른 날에",
+        "kind": "friends",
+        "saju": "사주: 내가 태어난 날도 이날도 불의 날이에요. 내가 맞다고 우기기 쉬워요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "mark": "불 돼지의 날이에요. 불은 나에게 힘들고, 돼지와 태어난 달의 토끼(일)가 만나면 이미 넉넉한 나무가 더 늘어요.",
+        "1 leave": {
+          "text": "마지막 말을 하려고 다투지 마세요.",
+          "kind": "friends",
+          "why": "내가 맞다고 우기기 쉬워요. 내가 태어난 날도 이날도 불의 날이라서요.",
+          "short": "내가 맞다고 우기기 쉬워요. 나에게 불의 날은 그런 날이에요."
+        },
+        "2 do": {
+          "text": "재미로만 읽는 책을 펴세요.",
+          "kind": "rest",
+          "why": "돼지와 태어난 달의 토끼(일)가 만나면 이미 넉넉한 나무가 더 늘어요.",
+          "short": null
+        }
+      },
+      "2027-01-09": {
+        "k": "mixed",
+        "title": "대화하기 괜찮은 날",
+        "kind": "talk",
+        "saju": "사주: 나는 불의 날에 태어났고, 이날은 흙의 날이에요. 말이 평소보다 잘 나와요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "mark": "흙 쥐의 날이에요. 흙은 나에게 가장 좋지만, 쥐는 태어난 시의 양(내 프로젝트)과 사이가 나쁘고, 태어난 달의 토끼(일)와도 잘 안 맞아요. 둘이 비슷해서 표시는 없어요.",
+        "1 do": {
+          "text": "한 사람에게 전화해서 안부만 물어보세요.",
+          "kind": "talk",
+          "why": "말이 평소보다 잘 나와요. 나는 불의 날에 태어났고, 이날은 흙의 날이라서요.",
+          "short": "말이 평소보다 잘 나와요. 불의 날에 태어난 사람에게 흙의 날은 그래요."
+        },
+        "2 leave": {
+          "text": "일주일 치 운동을 하루에 몰아서 하지 마세요.",
+          "kind": "sport",
+          "why": "쥐의 날이에요. 내 오행(불)이 가장 약한 두 동물 중 하나예요.",
+          "short": "쥐는 내 오행(불)이 가장 약한 두 동물 중 하나예요."
+        }
+      },
+      "2027-01-10": {
+        "k": "good",
+        "title": "대화하기 좋은 날",
+        "kind": "talk",
+        "saju": "사주: 나는 불의 날에 태어났고, 이날은 흙의 날이에요. 먼저 말을 꺼내기가 쉬워요.",
+        "west": "서양 점성술: 오후 7:16에 달이 태어난 때의 수성(말)과 만나요. 좋다 나쁘다로는 세지 않아요.",
+        "mark": "흙 소의 날이에요. 소는 태어난 시의 양(내 프로젝트)과 정반대지만, 흙은 나에게 가장 좋아요. 이날은 뒤의 이유가 더 커요.",
+        "1 do": {
+          "text": "기다리지 말고 먼저 약속을 제안하세요.",
+          "kind": "talk",
+          "why": "먼저 말을 꺼내기가 쉬워요. 나는 불의 날에 태어났고, 이날은 흙의 날이라서요.",
+          "short": "먼저 말을 꺼내기가 쉬워요. 나에게 흙의 날은 그런 날이에요."
+        },
+        "2 leave": {
+          "text": "지난주에 만든 걸 평가하지 마세요.",
+          "kind": "project",
+          "why": "내 프로젝트에 자신이 없어지기 쉬워요. 이날의 소는 태어난 시의 양과 정반대예요.",
+          "short": null
+        }
+      },
+      "2027-01-11": {
+        "k": "easy",
+        "title": "데이트는 다른 날에",
+        "kind": "date",
+        "saju": "사주: 이날의 호랑이는 태어난 날의 닭(사랑)과 사이가 나빠요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "mark": "쇠 호랑이의 날이에요. 쇠는 나에게 좋지만, 호랑이는 태어난 날의 닭(사랑)과 사이가 나쁘고, 달이 태어난 때의 화성(추진력)과 나쁜 자리에 있어요. 걸리는 이유가 몇 개 더 있어요.",
+        "1 leave": {
+          "text": "중요한 얘기를 문자로 하지 마세요.",
+          "kind": "date",
+          "why": "사랑하는 사람과 부딪치기 쉬워요. 이날의 호랑이는 태어난 날의 닭과 사이가 나빠요.",
+          "short": null
+        },
+        "2 do": {
+          "text": "점심은 화면 없이 드세요.",
+          "kind": "rest",
+          "why": "이날의 호랑이는 태어난 날의 닭(사랑)과 사이가 나빠요.",
+          "short": null
+        }
+      },
+      "2027-01-12": {
+        "k": "mixed",
+        "title": "부탁하기 괜찮은 날",
+        "kind": "favor",
+        "saju": "사주: 이 일에 대해 나온 것이 없어요.",
+        "west": "서양 점성술: 오전 9:05에 달이 태어난 때의 목성(도움)과 좋은 각도예요.",
+        "mark": "쇠 토끼의 날이에요. 쇠는 나에게 좋지만, 토끼는 태어난 날의 닭(사랑)과 정반대예요. 둘이 비슷해서 표시는 없어요.",
+        "1 do": {
+          "text": "무엇을 찾고 있는지 누군가에게 말하세요.",
+          "kind": "favor",
+          "why": "오전 9:05에 달이 태어난 때의 목성(도움)과 좋은 각도예요.",
+          "short": "오전 9:05에 달이 태어난 때의 목성(도움)과 좋은 각도예요."
+        },
+        "2 leave": null
+      },
+      "2027-01-13": {
+        "k": "easy",
+        "title": "가족 모임은 다른 날에",
+        "kind": "family",
+        "saju": "사주: 이날의 용은 태어난 해의 개(가족)와 정반대예요.",
+        "west": "서양 점성술: 오전 11:43에 달이 태어난 때의 달(가족)과 만나요. 좋다 나쁘다로는 세지 않아요.",
+        "mark": "물 용의 날이에요. 용은 태어난 날의 닭(사랑)과 딱 맞는 짝이지만, 태어난 해의 개(가족)와 정반대예요. 이날은 뒤의 이유가 더 커요.",
+        "1 leave": {
+          "text": "친척에게 이래라저래라 하지 마세요.",
+          "kind": "family",
+          "why": "가족 말에 욱하기 쉬워요. 이날의 용은 태어난 해의 개와 정반대예요.",
+          "short": null
+        },
+        "2 do": {
+          "text": "하나는 거절하고 쉬세요.",
+          "kind": "rest",
+          "why": "이날의 용은 태어난 해의 개(가족)와 정반대예요.",
+          "short": null
+        }
+      },
+      "2027-01-14": {
+        "k": "mixed",
+        "title": "데이트하기 괜찮은 날",
+        "kind": "date",
+        "saju": "사주: 이날의 뱀은 태어난 날의 닭(사랑)과 잘 맞아요.",
+        "west": "서양 점성술: 이 일과 이어지는 각도는 오전 1:15에 지나가서 세지 않았어요.",
+        "mark": "물 뱀의 날이에요. 뱀은 태어난 날의 닭(사랑)과 잘 맞지만, 태어난 해의 개(가족)와 사이가 나빠요. 둘이 비슷해서 표시는 없어요.",
+        "1 do": {
+          "text": "나를 웃게 하는 그 사람과 밥을 드세요.",
+          "kind": "date",
+          "why": "둘이서 보내기 좋아요. 이날의 뱀은 태어난 날의 닭과 잘 맞아요.",
+          "short": null
+        },
+        "2 leave": null
+      },
+      "2027-01-15": {
+        "k": "ordinary",
+        "title": "뭔가 만들기 괜찮은 날",
+        "kind": "project",
+        "saju": "사주: 이날의 말은 태어난 시의 양(내 프로젝트)과 딱 맞는 짝이에요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "westExtra": "서양 점성술로는 대화하기에도 좋은 날이에요 (오후 2:20, 달과 수성).",
+        "mark": "나무 말의 날이에요. 말은 태어난 시의 양(내 프로젝트)과 딱 맞는 짝이지만, 나무는 나에게 힘들어요.",
+        "1 do": {
+          "text": "첫 쪽을 쓰세요. 첫 쪽만요.",
+          "kind": "project",
+          "why": "내 아이디어가 잘 떠올라요. 이날의 말은 태어난 시의 양과 딱 맞는 짝이에요.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "같은 쪽을 다섯 번 읽지 마세요.",
+          "kind": "study",
+          "why": "같은 생각을 되풀이하기 쉬워요. 나는 불의 날에 태어났고, 이날은 나무의 날이라서요.",
+          "short": "같은 생각을 되풀이하기 쉬워요. 불의 날에 태어난 사람에게 나무의 날은 그래요."
+        }
+      },
+      "2027-01-16": {
+        "k": "mixed",
+        "title": "운동하기 괜찮은 날",
+        "kind": "sport",
+        "saju": "사주: 이 일에 대해 나온 것이 없어요.",
+        "west": "서양 점성술: 오전 6:16에 달이 태어난 때의 화성(몸 쓰는 일)과 좋은 각도예요.",
+        "mark": "나무 양의 날이에요. 나무는 나에게 힘들지만, 그것만으로는 구름 표시가 붙지 않아요.",
+        "1 do": {
+          "text": "공원까지 뛰고, 돌아올 때는 걸으세요.",
+          "kind": "sport",
+          "why": "오전 6:16에 달이 태어난 때의 화성(몸 쓰는 일)과 좋은 각도예요.",
+          "short": "오전 6:16에 달이 태어난 때의 화성(몸 쓰는 일)과 좋은 각도예요."
+        },
+        "2 leave": null
+      },
+      "2027-01-17": {
+        "k": "mixed",
+        "title": "쉬기 괜찮은 날",
+        "kind": "rest",
+        "saju": "사주: 이 일에 대해 나온 것이 없어요.",
+        "west": "서양 점성술: 오후 11:29에 달이 태어난 때의 달(쉬는 시간 담당)과 좋은 각도예요.",
+        "mark": "불 원숭이의 날이에요. 불은 나에게 힘들고, 원숭이는 태어난 달의 토끼(일)와 사이가 나쁘지만, 달이 태어난 때의 태양(나라는 사람)과 좋은 자리에 있어요.",
+        "1 do": {
+          "text": "20분만 낮잠을 주무세요.",
+          "kind": "rest",
+          "why": "오후 11:29에 달이 태어난 때의 달(쉬는 시간 담당)과 좋은 각도예요.",
+          "short": "오후 11:29에 달이 태어난 때의 달(쉬는 시간 담당)과 좋은 각도예요."
+        },
+        "2 leave": {
+          "text": "내 주말을 친구의 주말과 비교하지 마세요.",
+          "kind": "friends",
+          "why": "남과 나를 비교하기 쉬워요. 내가 태어난 날도 이날도 불의 날이라서요.",
+          "short": "남과 나를 비교하기 쉬워요. 불의 날에 태어난 사람이 불의 날을 만나면 그래요."
+        }
+      },
+      "2027-01-18": {
+        "k": "mixed",
+        "title": "부탁하기 괜찮은 날",
+        "kind": "favor",
+        "saju": "사주: 이날의 닭은 나를 돕는 동물 둘 중 하나예요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "mark": "불 닭의 날이에요. 불은 나에게 힘들고, 닭은 태어난 달의 토끼(일)와 정반대지만, 나를 돕는 동물 둘 중 하나예요.",
+        "1 do": {
+          "text": "주말 동안만 빌려 달라고 해 보세요.",
+          "kind": "favor",
+          "why": "부탁하기 좋아요. 이날의 닭은 나를 돕는 동물 둘 중 하나예요.",
+          "short": null
+        },
+        "2 leave": null
+      },
+      "2027-01-19": {
+        "k": "good",
+        "title": "대화하기 좋은 날",
+        "kind": "talk",
+        "saju": "사주: 나는 불의 날에 태어났고, 이날은 흙의 날이에요. 사람들 앞에서 말하기가 쉬워요.",
+        "west": "서양 점성술: 오후 7:53에 달이 태어난 때의 수성(말)과 좋은 각도예요.",
+        "mark": "흙 개의 날이에요. 흙은 나에게 가장 좋고, 직감을 믿어 보기 좋은 날이에요.",
+        "1 do": {
+          "text": "묵혀 둔 그 아이디어를 제안하세요.",
+          "kind": "talk",
+          "why": "사람들 앞에서 말하기가 쉬워요. 나는 불의 날에 태어났고, 이날은 흙의 날이라서요.",
+          "short": "사람들 앞에서 말하기가 쉬워요. 불의 날에 태어난 사람에게 흙의 날은 그래요."
+        },
+        "2 leave": {
+          "text": "만들자마자 올리지 마세요.",
+          "kind": "project",
+          "why": "내 프로젝트에 자신이 없어지기 쉬워요. 이날의 개는 태어난 시의 양과 잘 안 맞아요.",
+          "short": "내 프로젝트에 자신이 없어지기 쉬워요. 개는 태어난 시의 양과 잘 안 맞아요."
+        }
+      },
+      "2027-01-20": {
+        "k": "ordinary",
+        "title": "여행하기 괜찮은 날",
+        "kind": "travel",
+        "saju": "사주: 돼지의 날이에요. 닭의 날에 태어난 사람에게 돼지는 움직임을 뜻해요 (역마).",
+        "west": "서양 점성술: 오전 11:45에 달이 태어난 때의 금성(짧은 여행 담당)과 나쁜 각도예요. 이 일을 말리는 이유로는 세지 않아요.",
+        "westExtra": "서양 점성술로는 서류 처리하기에도 좋은 날이에요 (오전 11:32, 달과 토성).",
+        "mark": "흙 돼지의 날이에요. 흙은 나에게 가장 좋고, 돼지는 나를 돕는 동물 둘 중 하나지만, 돼지와 태어난 달의 토끼(일)가 만나면 이미 넉넉한 나무가 더 늘어요.",
+        "1 do": {
+          "text": "가 보고 싶은 곳 하나를 지도에 표시하세요.",
+          "kind": "travel",
+          "why": "돼지의 날이에요. 닭의 날에 태어난 사람에게 돼지는 움직임을 뜻해요 (역마).",
+          "short": "닭의 날에 태어난 사람에게 돼지는 움직임을 뜻해요 (역마)."
+        },
+        "2 leave": null
+      },
+      "2027-01-21": {
+        "k": "easy",
+        "title": "만들기는 다른 날에",
+        "kind": "project",
+        "saju": "사주: 이날의 쥐는 태어난 시의 양(내 프로젝트)과 사이가 나빠요.",
+        "west": "서양 점성술: 오후 1:42에 수성이 태어난 때의 목성(만들기 담당)과 나쁜 각도예요.",
+        "mark": "쇠 쥐의 날이에요. 쇠는 나에게 좋지만, 쥐는 태어난 시의 양(내 프로젝트)과 사이가 나쁘고, 태어난 달의 토끼(일)와도 잘 안 맞아요. 이날은 뒤의 이유가 더 커요.",
+        "1 leave": {
+          "text": "내 프로젝트에 하나 더 붙이지 마세요.",
+          "kind": "project",
+          "why": "내 프로젝트가 막히기 쉬워요. 이날의 쥐는 태어난 시의 양과 사이가 나빠요.",
+          "short": null
+        },
+        "2 do": {
+          "text": "동네를 한 바퀴만 걸으세요.",
+          "kind": "rest",
+          "why": "이날의 쥐는 태어난 시의 양(내 프로젝트)과 사이가 나빠요.",
+          "short": null
+        }
+      },
+      "2027-01-22": {
+        "k": "mixed",
+        "title": "데이트하기 괜찮은 날",
+        "kind": "date",
+        "saju": "사주: 이날의 소는 태어난 날의 닭(사랑)과 잘 맞아요.",
+        "west": "서양 점성술: 오전 11:06에 달이 태어난 때의 금성(사랑)과 좋은 각도예요.",
+        "mark": "쇠 소의 날이에요. 쇠는 나에게 좋지만, 소는 태어난 시의 양(내 프로젝트)과 정반대예요. 둘이 비슷해서 표시는 없어요.",
+        "1 do": {
+          "text": "저녁 먹으면서 좋아하는 사람을 칭찬하세요.",
+          "kind": "date",
+          "why": "마음을 보여 주기 쉬워요. 이날의 소는 태어난 날의 닭과 잘 맞아요.",
+          "short": "마음을 보여 주기 쉬워요. 소는 태어난 날의 닭과 잘 맞아요."
+        },
+        "2 leave": null
+      },
+      "2027-01-23": {
+        "k": "easy",
+        "title": "서류는 다른 날에",
+        "kind": "paper",
+        "saju": "사주: 나는 불의 날에 태어났고, 이날은 물의 날이에요. 규칙이나 서류가 더 귀찮게 느껴지기 쉬워요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "westExtra": "서양 점성술로는 어려운 대화는 다른 날이 나아요 (오후 7:09, 달과 수성).",
+        "mark": "물 호랑이의 날이에요. 호랑이는 태어난 날의 닭(사랑)과 사이가 나빠요.",
+        "1 leave": {
+          "text": "영수증 하나 찾느라 하루를 다 쓰지 마세요.",
+          "kind": "paper",
+          "why": "규칙이나 서류가 더 귀찮게 느껴지기 쉬워요. 나는 불의 날에 태어났고, 이날은 물의 날이라서요.",
+          "short": "규칙이나 서류가 더 귀찮게 느껴지기 쉬워요. 불의 날에 태어난 사람에게 물의 날은 그래요."
+        },
+        "2 do": {
+          "text": "좋아해서 또 보는 영화를 트세요.",
+          "kind": "rest",
+          "why": "물 호랑이의 날이에요. 호랑이는 태어난 날의 닭(사랑)과 사이가 나빠요.",
+          "short": null
+        }
+      },
+      "2027-01-24": {
+        "k": "easy",
+        "title": "데이트는 다른 날에",
+        "kind": "date",
+        "saju": "사주: 이날의 토끼는 태어난 날의 닭(사랑)과 정반대예요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "westExtra": "서양 점성술로는 집안일은 다른 날이 나아요 (오전 11:11, 달과 토성).",
+        "mark": "물 토끼의 날이에요. 토끼는 태어난 날의 닭(사랑)과 정반대이고, 달이 태어난 때의 토성(책임)과 나쁜 자리에 있어요.",
+        "1 leave": {
+          "text": "“너는 맨날”이라는 말은 하지 마세요.",
+          "kind": "date",
+          "why": "사랑하는 사람과 말다툼하기 쉬워요. 이날의 토끼는 태어난 날의 닭과 정반대예요.",
+          "short": null
+        },
+        "2 do": {
+          "text": "따뜻한 물로 천천히 씻으세요.",
+          "kind": "rest",
+          "why": "이날의 토끼는 태어난 날의 닭(사랑)과 정반대예요.",
+          "short": null
+        }
+      },
+      "2027-01-25": {
+        "k": "mixed",
+        "title": "데이트하기 괜찮은 날",
+        "kind": "date",
+        "saju": "사주: 이날의 용은 태어난 날의 닭(사랑)과 딱 맞는 짝이에요.",
+        "west": "서양 점성술: 오전 6:08에 태양이 태어난 때의 금성(사랑)과 좋은 각도예요.",
+        "mark": "나무 용의 날이에요. 나무는 나에게 힘들고, 용은 태어난 해의 개(가족)와 정반대지만, 태어난 날의 닭(사랑)과 딱 맞는 짝이에요.",
+        "1 do": {
+          "text": "둘이서 걸으세요. 휴대폰은 주머니에 넣고요.",
+          "kind": "date",
+          "why": "사랑하는 사람과 평소보다 잘 통해요. 이날의 용은 태어난 날의 닭과 딱 맞는 짝이에요.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "같은 질문을 다섯 사람에게 하지 마세요.",
+          "kind": "study",
+          "why": "자꾸 더 알아보기만 하기 쉬워요. 나는 불의 날에 태어났고, 이날은 나무의 날이라서요.",
+          "short": "자꾸 더 알아보기만 하기 쉬워요. 불의 날에 태어난 사람에게 나무의 날은 그래요."
+        }
+      },
+      "2027-01-26": {
+        "k": "mixed",
+        "title": "데이트하기 괜찮은 날",
+        "kind": "date",
+        "saju": "사주: 이날의 뱀은 태어난 날의 닭(사랑)과 잘 맞아요.",
+        "west": "서양 점성술: 오후 2:27에 달이 태어난 때의 금성(사랑)과 나쁜 각도예요. 여기서는 사주를 따랐어요.",
+        "mark": "나무 뱀의 날이에요. 뱀은 태어난 날의 닭(사랑)과 잘 맞지만, 나무는 나에게 힘들어요.",
+        "1 do": {
+          "text": "한 사람이 제일 좋아하는 간식을 사다 주세요.",
+          "kind": "date",
+          "why": "마음을 보여 주기 쉬워요. 이날의 뱀은 태어난 날의 닭과 잘 맞아요.",
+          "short": null
+        },
+        "2 leave": {
+          "text": "설거지를 누가 안 했는지 묻지 마세요.",
+          "kind": "family",
+          "why": "가족과 말다툼하기 쉬워요. 이날의 뱀은 태어난 해의 개와 사이가 나빠요.",
+          "short": "가족과 말다툼하기 쉬워요. 뱀은 태어난 해의 개와 사이가 나빠요."
+        }
+      },
+      "2027-01-27": {
+        "k": "mixed",
+        "title": "뭔가 만들기 괜찮은 날",
+        "kind": "project",
+        "saju": "사주: 이날의 말은 태어난 시의 양(내 프로젝트)과 딱 맞는 짝이에요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "mark": "불 말의 날이에요. 말은 태어난 시의 양(내 프로젝트)과 딱 맞는 짝이지만, 불은 나에게 힘들어요.",
+        "1 do": {
+          "text": "아이디어를 종이에 먼저 그려 보세요.",
+          "kind": "project",
+          "why": "내 프로젝트가 평소보다 잘 풀려요. 이날의 말은 태어난 시의 양과 딱 맞는 짝이에요.",
+          "short": null
+        },
+        "2 leave": null
+      },
+      "2027-01-28": {
+        "k": "mixed",
+        "title": "공부하기 괜찮은 날",
+        "kind": "study",
+        "saju": "사주: 이 일에 대해 나온 것이 없어요.",
+        "west": "서양 점성술: 오후 7:19에 달이 태어난 때의 화성(공부 담당)과 좋은 각도예요.",
+        "mark": "불 양의 날이에요. 불은 나에게 힘들지만, 그것만으로는 구름 표시가 붙지 않아요.",
+        "1 do": {
+          "text": "방법 영상을 하나 보고 따라 해 보세요.",
+          "kind": "study",
+          "why": "오후 7:19에 달이 태어난 때의 화성(공부 담당)과 좋은 각도예요.",
+          "short": "오후 7:19에 달이 태어난 때의 화성(공부 담당)과 좋은 각도예요."
+        },
+        "2 leave": null
+      },
+      "2027-01-29": {
+        "k": "mixed",
+        "title": "대화하기 괜찮은 날",
+        "kind": "talk",
+        "saju": "사주: 나는 불의 날에 태어났고, 이날은 흙의 날이에요. 속마음을 말하기가 쉬워요.",
+        "west": "서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.",
+        "westExtra": "서양 점성술로는 뭔가 만들기에도 좋은 날이에요 (오후 2:46, 달과 목성).",
+        "mark": "흙 원숭이의 날이에요. 흙은 나에게 가장 좋지만, 원숭이는 태어난 달의 토끼(일)와 사이가 나빠요.",
+        "1 do": {
+          "text": "된다, 안 된다를 분명히 말하세요.",
+          "kind": "talk",
+          "why": "속마음을 말하기가 쉬워요. 나는 불의 날에 태어났고, 이날은 흙의 날이라서요.",
+          "short": "속마음을 말하기가 쉬워요. 불의 날에 태어난 사람에게 흙의 날은 그래요."
+        },
+        "2 leave": {
+          "text": "아침 먹기 전에 업무 메시지를 읽지 마세요.",
+          "kind": "work",
+          "why": "일터에서 부딪치기 쉬워요. 이날의 원숭이는 태어난 달의 토끼와 사이가 나빠요.",
+          "short": null
+        }
+      },
+      "2027-01-30": {
+        "k": "best",
+        "title": "대화하기 가장 좋은 날",
+        "kind": "talk",
+        "saju": "사주: 나는 불의 날에 태어났고, 이날은 흙의 날이에요. 담아 둔 말을 꺼내면 후련해요.",
+        "west": "서양 점성술: 좋은 각도와 나쁜 각도가 같이 있어서 세지 않았어요.",
+        "mark": "흙 닭의 날이에요. 닭은 태어난 달의 토끼(일)와 정반대지만, 나를 돕는 동물 둘 중 하나고, 흙은 나에게 가장 좋아요.",
+        "1 do": {
+          "text": "한 번도 안 한 그 얘기를 한 사람에게 들려주세요.",
+          "kind": "talk",
+          "why": "담아 둔 말을 꺼내면 후련해요. 나는 불의 날에 태어났고, 이날은 흙의 날이라서요.",
+          "short": "담아 둔 말을 꺼내면 후련해요. 나에게 흙의 날은 그런 날이에요."
+        },
+        "2 leave": {
+          "text": "데이트하느라 늦게까지 있지 마세요.",
+          "kind": "date",
+          "why": "사랑하는 사람과 말다툼하기 쉬워요. 이날의 닭은 닭끼리 부딪쳐서 태어난 날의 닭과 사이가 나빠요.",
+          "short": "사랑하는 사람과 말다툼하기 쉬워요. 닭은 닭끼리 부딪쳐서 태어난 날의 닭과 사이가 나빠요."
+        }
+      },
+      "2027-01-31": {
+        "k": "mixed",
+        "title": "여행하기 괜찮은 날",
+        "kind": "travel",
+        "saju": "사주: 이 일에 대해 나온 것이 없어요.",
+        "west": "서양 점성술: 오전 7:43에 달이 태어난 때의 금성(짧은 여행 담당)과 좋은 각도예요.",
+        "mark": "쇠 개의 날이에요. 쇠는 나에게 좋지만, 개는 태어난 시의 양(내 프로젝트)과 잘 안 맞아요.",
+        "1 do": {
+          "text": "바다든 호수든 강이든 보러 가세요.",
+          "kind": "travel",
+          "why": "오전 7:43에 달이 태어난 때의 금성(짧은 여행 담당)과 좋은 각도예요.",
+          "short": "오전 7:43에 달이 태어난 때의 금성(짧은 여행 담당)과 좋은 각도예요."
+        },
+        "2 leave": null
+      }
+    }
+  }
+}
