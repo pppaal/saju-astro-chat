@@ -27,6 +27,21 @@ export const BODY_LIMITS = {
   MINIMAL: 8 * 1024,
   /** Stream request body limit */
   STREAM: 64 * 1024,
+  /** One saved counselor chat with all its long answers (the platform takes 4.5 MB at most) */
+  COUNSELOR_CHAT: 3 * 1024 * 1024,
+} as const
+
+/**
+ * Lengths of one message in the two counselor chats. An answer may be far longer than a question:
+ * the output cap is 60,000 characters (llm-policy.ts) and the last piece of the stream may run a
+ * little over it, so the wall stands above the cap.
+ */
+export const COUNSELOR_MESSAGE_LIMITS = {
+  ANSWER: 64_000,
+  /** What a visitor writes in the couple chat, and in a saved chat */
+  QUESTION: 10_000,
+  /** What a visitor writes in the one-person chat */
+  LONG_QUESTION: 20_000,
 } as const
 
 /**

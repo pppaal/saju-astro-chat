@@ -33,7 +33,7 @@ export const POST = withApiMiddleware(
   async (req: NextRequest, context: ApiContext) => {
     const userId = context.userId!
 
-    const oversized = enforceBodySize(req, BODY_LIMITS.LARGE)
+    const oversized = enforceBodySize(req, BODY_LIMITS.COUNSELOR_CHAT)
     if (oversized) {
       return oversized
     }

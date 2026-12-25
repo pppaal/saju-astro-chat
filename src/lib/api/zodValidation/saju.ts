@@ -32,6 +32,7 @@ import {
   transitAspectSchema,
   extraPointSchema,
 } from './domains/astro-domain'
+import { COUNSELOR_MESSAGE_LIMITS } from '@/lib/constants/api-limits'
 import { counselorChatMessageSchema } from './user'
 
 // ============ Saju API Schema ============
@@ -623,10 +624,16 @@ const realtimeCounselorTurnSchema = z
     // `m.content ?? ''` 처리와 동일하게 관대히 받는다. 길이는 abuse 방지 캡만
     // 둔다 — prior 턴은 sanitizePriorTurns 가 8,000자로 자르고, 현재(마지막)
     // user 메시지는 예전엔 어떤 캡도 없이 프롬프트로 들어가 1크레딧에 수 MB
-    // 입력 토큰을 태울 수 있었다. cvText(12,000자)보다 여유 있게 20,000자.
-    content: z.string().max(20_000).nullish(),
+    // 입력 토큰을 태울 수 있었다. cvText(12,000자)보다 여유 있게 20,000자. 우리의 긴 답은 더 길다 —
+    // 답 하나가 20,000자를 넘으면 그 뒤의 모든 질문이 422 였다.
+    content: z.string().max(COUNSELOR_MESSAGE_LIMITS.ANSWER).nullish(),
   })
   .passthrough()
+  .refine(
+    ({ role, content }) =>
+      role === 'assistant' || (content?.length ?? 0) <= COUNSELOR_MESSAGE_LIMITS.LONG_QUESTION,
+    { path: ['content'], message: 'Message is too long' }
+  )
 
 // 출생/지오 필드는 사주·점성 엔진에 그대로 흘러가므로 *경계*를 잠근다 — 직전엔
 // passthrough 로 latitude:9999 / longitude:"x" / timezone:"garbage" 가 무검증으로

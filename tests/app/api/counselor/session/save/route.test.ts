@@ -50,11 +50,6 @@ vi.mock('@/lib/http', () => ({
   enforceBodySize: (...args: any[]) => mockEnforceBodySize(...args),
 }))
 
-// Mock body limits
-vi.mock('@/lib/constants/api-limits', () => ({
-  BODY_LIMITS: { LARGE: 1024 * 1024 },
-}))
-
 // Mock Zod validation schema
 vi.mock('@/lib/api/zodValidation', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>
@@ -190,6 +185,19 @@ describe('/api/counselor/session/save', () => {
       expect(response.status).toBe(413)
       expect(result.error).toBe('payload_too_large')
       expect(mockEnforceBodySize).toHaveBeenCalled()
+    })
+
+    it('takes a chat with several long answers (3 MB, below what the platform takes)', async () => {
+      mockEnforceBodySize.mockReturnValue(
+        NextResponse.json({ error: 'payload_too_large' }, { status: 413 })
+      )
+      const req = new NextRequest('http://localhost:3000/api/counselor/session/save', {
+        method: 'POST',
+        body: JSON.stringify(validSessionData),
+      })
+      const { POST } = await import('@/app/api/counselor/session/save/route')
+      await POST(req)
+      expect(mockEnforceBodySize).toHaveBeenCalledWith(expect.anything(), 3 * 1024 * 1024)
     })
 
     it('should allow request when body size is within limits', async () => {
