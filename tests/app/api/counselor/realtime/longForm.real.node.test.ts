@@ -235,9 +235,9 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     )
     expect(later.priorTurns.slice(0, 2)).toEqual(next.priorTurns)
     expect(later.cachedUserContext).toBe(next.cachedUserContext)
-    // The month they name, and nothing the list of the first question had.
+    // The month they name leads, then their matter again with other facts than the first list.
     expect(next.userPrompt).toMatch(/\n- The month they ask about \(March 2027\): /)
-    expect(next.userPrompt).not.toMatch(/\n- (?:Core nature|Work and talent|Good time)/)
+    expect(next.userPrompt).not.toMatch(/\n- (?:Core nature|Good time)/)
   }, 60_000)
 
   it('a follow-up that asks when gets other times than the answer before', async () => {
@@ -258,9 +258,23 @@ describeRealEphemeris('the long form of the counselor for one person', () => {
     ])
     const next = listOf(sent)
     const topics = (rows: string[]) => rows.map((r) => r.split(': ')[0])
-    expect(topics(next).filter((t) => topics(first).includes(t))).toEqual([])
+    // Money leads although the first answer had it too, with facts it did not have.
+    expect(topics(next)[0]).toBe('- Money')
+    const facts = (rows: string[]) =>
+      rows
+        .filter((r) => /^- (?:Money|Work and talent): /.test(r))
+        .flatMap((r) => r.replace(/^- [^:]+: /, '').split(/ \/ |, (?![^(]*\))/))
+        .map((f) => f.replace(/^(?:Saju|Astrology|Zi Wei) /, ''))
+    expect(facts(next).length).toBeGreaterThan(1)
+    expect(facts(next).filter((f) => facts(first).includes(f))).toEqual([])
+    // The answer may lie past the three years with exact days: ten years, both halves of each.
+    expect(topics(next).join()).toMatch(/- The years after that/)
+    const years = sent.userPrompt.match(/\n20\d\d, age \d+ \| year .* \| hard: /g)
+    expect(years?.length).toBeGreaterThan(6)
     const seasons = (rows: string[]) =>
-      rows.filter((r) => /(?:time|ask about)[^:]*: /i.test(r)).map((r) => r.split(/: | \/ /)[1])
+      rows
+        .filter((r) => /\btime(?: |:)[^:]*:? /i.test(r) && !/ten-year/.test(r))
+        .map((r) => r.split(/: | \/ /)[1])
     expect(seasons(next).length).toBeGreaterThan(0)
     expect(next.join('\n')).toMatch(/\n- Another good time 1: /)
     expect(seasons(next).filter((s) => seasons(first).includes(s))).toEqual([])

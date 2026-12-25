@@ -22,6 +22,7 @@ import {
 } from '@/lib/destiny/rawTables/load'
 import {
   ageOn,
+  hiddenElement,
   natalMeetings,
   natalMeetingText,
   starsByPillar,
@@ -84,10 +85,14 @@ export interface TellPerson {
   exact: ExactHit[]
   /** 자미두수 명반 — 긴 메모에서, 표에 실렸을 때만. */
   ziwei: ZiweiChart | null
+  /** 긴 메모인가. */
+  long: boolean
 }
 
 /** 짝을 뜻하는 글자가 오는 해를 이만큼 앞까지 본다. */
 const PARTNER_YEARS = 5
+/** 긴 메모가 해마다 적는 앞날(longYears.ts). */
+export const YEARS_AHEAD = 10
 
 /** 메모에 드는 것만 계산한다 — 프로그레션과 솔라 리턴은 없다. years 는 질문이 짚은 해. */
 export async function loadTellPerson(
@@ -108,7 +113,10 @@ export async function loadTellPerson(
     ...opts,
     years: {
       back: Math.max(1, ...named.map((y) => thisYear - y + 1)),
-      ahead: Math.max(PARTNER_YEARS + 1, ...named.map((y) => y - thisYear + 1)),
+      ahead: Math.max(
+        (opts.long ? YEARS_AHEAD : PARTNER_YEARS) + 1,
+        ...named.map((y) => y - thisYear + 1)
+      ),
     },
   })
   const { today } = view
@@ -128,6 +136,7 @@ export async function loadTellPerson(
     contacts: exact.filter((h) => h.body === 'Jupiter' || h.body === 'Saturn'),
     exact: opts.long ? exact : [],
     ziwei: opts.long && withZiwei(opts) ? ziweiChartOf(person) : null,
+    long: !!opts.long,
     shaky:
       birthTimeUnknown && view.saju
         ? natalPillarStability(birth).pillars.flatMap((x) => (x.pillar === 'day' ? [] : [x.pillar]))
@@ -137,7 +146,7 @@ export async function loadTellPerson(
 }
 
 /** 대운 표에 있는 대운 — 표는 만 90세쯤에서 끝난다. 월주나 연주가 그날 바뀌면 대운도 달라서 없다. */
-const cyclesOf = ({ view, shaky }: TellPerson): LifeCycle[] => {
+export const cyclesOf = ({ view, shaky }: TellPerson): LifeCycle[] => {
   if (shaky.length) return []
   const last = Number(view.today.slice(0, 4)) + wholeLife(view.person, view.today).ahead
   return view.saju && view.person.sex
@@ -562,7 +571,10 @@ export function tellFacts(p: TellPerson, lang: SheetLang) {
         ? fact(
             SAJU.helpful,
             'elements',
-            `${L(lang, 'elements', '오행')} ${SHEET_ELEMENTS.map((e) => `${elementName(e, lang)} ${saju.facts.fiveElements[e]}`).join(' ')}`
+            `${L(lang, 'elements', '오행')} ${SHEET_ELEMENTS.map(
+              (e) =>
+                `${elementName(e, lang)} ${saju.facts.fiveElements[e]}${p.long ? hiddenElement(view, e, lang) : ''}`
+            ).join(' ')}`
           )
         : null,
     cycleNow: () => cycle(current, 'now'),

@@ -1,6 +1,6 @@
 /**
- * 긴 메모(mustTell/long)의 자미두수 — 주제마다 그 주제의 궁 하나, 지금 10년과 다음 10년, 올해와 내년(또는 물은 해),
- * 어느 기간의 유월들. 엔진이 준 것을 그대로 적고 판단은 없다. 명반이 없으면(시간 모름, 사주만, 점성만, 짧은 메모)
+ * 긴 메모(mustTell/long)의 자미두수 — 주제마다 그 주제의 궁과 그 안의 별이 얼마나 밝은지, 지금 10년과 그 뒤의 10년들,
+ * 올해와 내년(또는 물은 해), 어느 기간의 유월들. 엔진이 준 것을 그대로 적고 판단은 없다. 명반이 없으면(시간 모름, 사주만, 점성만, 짧은 메모)
  * 사실도 없다. 순수.
  */
 import type { Fact, TellPerson } from '@/lib/destiny/mustTell/facts'
@@ -18,7 +18,7 @@ import {
   ziweiMonthsIn,
 } from '@/lib/destiny/rawTables/ziwei'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
-import { ziweiYear, ziweiYearAt } from '@/lib/ziwei'
+import { ziweiYear, ziweiYearAt, type ZiweiLayer, type ZiweiPalace } from '@/lib/ziwei'
 
 /** 주제마다의 궁. */
 const PALACE_OF: Partial<Record<TopicKey, string>> = {
@@ -43,6 +43,24 @@ const PALACE_OF: Partial<Record<TopicKey, string>> = {
   giving: 'parents',
 }
 
+/** 밝기의 일곱 단계를 쉬운 말로 — 이름만 적으면('왕', 'Settled') 어느 쪽이 밝은지 거꾸로 읽는다. */
+const BRIGHT: Readonly<Record<string, readonly [en: string, ko: string]>> = {
+  miao: ['very bright', '아주 밝음'],
+  wang: ['very bright', '아주 밝음'],
+  dedi: ['bright', '밝음'],
+  liyi: ['bright', '밝음'],
+  pinghe: ['middling', '보통'],
+  budedi: ['dim', '흐림'],
+  xiandi: ['very dim', '아주 흐림'],
+}
+
+/** 어느 때의 화록이나 화기 하나 — 들어가는 타고난 궁의 id 와 글. */
+export interface ZiweiChange {
+  id: 'lu' | 'ji'
+  palace: string
+  text: string
+}
+
 export function ziweiFacts(
   { ziwei: chart, name, view: { person, today, who } }: TellPerson,
   lang: SheetLang
@@ -54,14 +72,27 @@ export function ziweiFacts(
     text,
   })
   const changesIn = (xs: readonly string[]) => (xs.length ? ` (${xs.join(', ')})` : '')
+  const changesOf = (l: ZiweiLayer): ZiweiChange[] => {
+    const texts = gainAndSnag(l, lang, love)
+    return l.transformations
+      .filter((t) => t.transformation.id === 'lu' || t.transformation.id === 'ji')
+      .map((t, i) => ({
+        id: t.transformation.id as 'lu' | 'ji',
+        palace: t.palace.id,
+        text: texts[i],
+      }))
+  }
 
-  /** '관록궁: 丁酉(정유) 염정·탐랑 (타고난 화록 염정)'. 주성이 없으면 맞은편 궁의 것. */
+  /** '관록궁: 丁酉(정유) 염정(보통)·탐랑(보통) (타고난 화록 염정)'. 주성이 없으면 맞은편 궁의 것. */
   function palace(id: string): Fact | null {
     const p = chart?.palaces.find((x) => x.id === id)
     if (!chart || !p) return null
-    const names = (x: typeof p) =>
+    const names = (x: ZiweiPalace) =>
       mainStars(x)
-        .map((s) => starName(s, lang))
+        .map((s) => {
+          const [en, ko] = BRIGHT[s.brightness?.id ?? ''] ?? []
+          return `${starName(s, lang)}${en ? L(lang, ` (${en})`, `(${ko})`) : ''}`
+        })
         .join(L(lang, ' and ', '·'))
     const across = p.borrowed && chart.palaces.find((x) => x.id === p.borrowed!.from.id)
     const main =
@@ -83,12 +114,18 @@ export function ziweiFacts(
   const at = decades.findIndex(
     ({ decade: { lunarYears: y } }) => y.from <= thisYear && thisYear <= y.to
   )
-  function decade(i: 0 | 1): Fact | null {
+  /** 지금의 것(0), 다음 것(1), 그 뒤의 것들. */
+  function decade(i: number): Fact | null {
     const d = at < 0 ? undefined : decades[at + i]
     if (!d) return null
     const { from, through } = decadeAges(d, person)
     const seat = `${palaceName(d.natalPalace, lang, love)}${changesIn(gainAndSnag(d, lang, love))}`
-    const which = i ? L(lang, 'next period', '다음 대한') : L(lang, 'period now', '지금 대한')
+    const which =
+      i > 1
+        ? L(lang, 'period', '대한')
+        : i
+          ? L(lang, 'next period', '다음 대한')
+          : L(lang, 'period now', '지금 대한')
     return fact(
       `decade:${from}`,
       L(
@@ -112,6 +149,27 @@ export function ziweiFacts(
           return `${m.dates.from}~${m.dates.to} ${seat}`
         })
       : []
+  /** 그 음력 해의 화록과 화기. */
+  const yearChanges = (y: number): ZiweiChange[] =>
+    chart && y >= chart.birth.lunar.year ? changesOf(ziweiYear(chart, y)) : []
+  /** 이 동안에 걸친 유월마다의 화록과 화기, 그 유월의 첫날과 끝날. */
+  const monthChanges = (from: string, through: string) =>
+    chart
+      ? ziweiMonthsIn(chart, from, through).flatMap((m) =>
+          changesOf(m).map((x) => ({ ...x, from: m.dates.from!, through: m.dates.to! }))
+        )
+      : []
+  /** 다음 10년부터 — 그 나이가 되기 전에 시작하는 것만. 앞의 답에서 말한 다음 10년도 다시 나올 수 있게 열쇠가 다르다. */
+  const decadesAhead = (before: number): Fact[] =>
+    at < 0
+      ? []
+      : decades
+          .slice(at + 1)
+          .filter((d) => decadeAges(d, person).from < before)
+          .flatMap((_, i) => {
+            const x = decade(i + 1)
+            return x ? [{ ...x, key: `ahead:${x.key}` }] : []
+          })
   /** 타고난 화록과 화기가 있는 궁. */
   const changes = (): Array<Fact | null> =>
     ['lu', 'ji'].map((id) => {
@@ -141,5 +199,5 @@ export function ziweiFacts(
     const id = PALACE_OF[topic]
     return id ? [palace(id)] : []
   }
-  return { of, months }
+  return { of, palace, months, yearChanges, monthChanges, decadesAhead }
 }

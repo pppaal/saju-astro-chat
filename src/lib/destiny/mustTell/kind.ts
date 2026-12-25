@@ -44,6 +44,8 @@ export interface TellAsk {
   also?: SoloTopic | 'who'
   /** 긴 메모: 지금 벌어진 일을 묻나 — 다음 두세 달이 그 질문의 답이다. */
   now?: true
+  /** 긴 메모: 세 해보다 먼 때도 답인가 — 인생 전체, '언제부터 좀 편해질까요?'. */
+  later?: true
 }
 /** 한 사람 질문의 주제. */
 export type SoloTopic = Exclude<TellKind, 'whole' | 'who' | 'couple' | 'quarrel' | 'year'>
@@ -115,11 +117,11 @@ const WHOLE_LONG = re(
   '\\b(?:(?:about|read)\\s+my\\s+(?:whole\\s+|entire\\s+)?life(?!\\s*(?:style|insurance|partner))|my\\s+(?:whole|entire)\\s+life)\\b'
 )
 
-/** 긴 메모는 가게를 여는 말과 빌리는 말을 더 알아듣는다 — 'open a shop', '가게를 하나 내고', 'a loan'. */
+/** 긴 메모는 가게를 여는 말과 빌리는 말을 더 알아듣는다 — 'open a shop', '가게를 하나 내고', '제 일은', 'a loan'. */
 const WORK_LONG = re(
   WORK.source,
   '(?:어떤|무슨)\\s*일[이을]?\\s*(?:(?:저|나|제|내)(?:한테|에게|게|랑)?\\s*)?(?:(?:제일|가장|잘)\\s*)?(?:맞|어울|하면|해야)',
-  `${START}(?:가게|카페|식당|매장|점포)[를을]?\\s*(?:하나\\s*)?(?:열|차[려리릴]|내[고도려면서]|낼|냈|시작|오픈)|${START}장사(?=[를을도]?\\s|$)`,
+  `${START}(?:내|제)\\s+일[은이도]?(?=\\s)|${START}(?:가게|카페|식당|매장|점포)[를을]?\\s*(?:하나\\s*)?(?:열|차[려리릴]|내[고도려면서]|낼|냈|시작|오픈)|${START}장사(?=[를을도]?\\s|$)`,
   '\\bopen(?:ing)?\\s+(?:up\\s+)?(?:a|an|my|our)\\s+(?:own\\s+|new\\s+|small\\s+|little\\s+)?(?:[a-z]+\\s+)?(?:shop|store|cafe|café|restaurant|bakery|salon|studio|bar|gym|clinic)(?![a-z])'
 )
 const MONEY_LONG = re(MONEY.source, '\\b(?:loans?|mortgages?|borrow(?:ing)?)\\b')
@@ -185,6 +187,11 @@ const JUST_NOW =
 /** 요즘의 형편 — 언제인지 묻는 말('지금 스물아홉인데 언제 결혼할까요?')에서는 배경일 뿐이다. */
 const THESE_DAYS =
   /(?<![가-힣])지금(?!까지|부터|껏)|요즘|요새|최근|\b(?:these\s+days|lately|recently|currently|at\s+the\s+moment)\b|(?<!,\s)\bnow\s*(?:[?.!]|$)/i
+/** 언제부터 나아지는지 묻는 말 — 답이 앞으로 세 해 안에 있으란 법이 없다. 긴 메모만 읽는다. */
+const EASIER = re(
+  '(?:편해|나아|좋아)[지질져진]|풀[리릴려린]|(?:트[이일]|트여)|숨통|안정\\s*[을이]?\\s*(?:되|될|돼|찾)|자리[를]?\\s*잡|여유[가]?\\s*생[기길긴]|(?:벗어|빠져)\\s*나|고생[은이]?\\s*(?:끝|언제)',
+  '\\b(?:(?:gets?|getting|be|become|feel)\\s+(?:any\\s+|a\\s+(?:bit|little)\\s+|much\\s+)?(?:better|easier|lighter|less\\s+tight)|improves?|eases?\\s+(?:up|off)|turns?\\s+around|picks?\\s+up|on\\s+my\\s+feet|stable|stability|catch\\s+a\\s+break)\\b'
+)
 /** 오늘 운세는 평생의 풀이가 아니다 — 사주나 차트를 봐 달라는 말이면 풀이다. */
 const READ_ALL = /사주|팔자|차트|풀이|\b(?:charts?|reading|saju)\b/i
 /** 투자와 돈 거는 일은 때를 골라 주지 않는다 — 답의 규칙도 그렇다(counselorRules). */
@@ -373,7 +380,19 @@ function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions
     !months &&
     !['whole', 'who', 'year'].includes(ask.kind) &&
     (NEAR.test(text) || JUST_NOW.test(text) || (!when && THESE_DAYS.test(text)))
-  return { ...ask, ...(also ? { also } : {}), ...(nowAsked ? { now: true } : {}) }
+  const later =
+    !past &&
+    !found.still &&
+    !found.noTimes &&
+    !near &&
+    !nowAsked &&
+    (ask.kind === 'whole' || ((when || AHEAD.test(text)) && EASIER.test(text)))
+  return {
+    ...ask,
+    ...(also ? { also } : {}),
+    ...(nowAsked ? { now: true } : {}),
+    ...(later ? { later: true } : {}),
+  }
 }
 const told = (ask: Asked | null): TellAsk | null => {
   if (!ask) return null

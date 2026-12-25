@@ -47,7 +47,7 @@ import type { LuckRelation } from '@/lib/saju/currentUnse'
 export type TimesTopic = 'general' | 'wedding' | 'love' | 'money' | 'work' | 'study' | 'moving'
 
 /** 주제마다 더 세는 것 — 십신 묶음, 프로펙션의 하우스, 태양·달·상승점 말고 더 보는 자리. */
-const RULE: Readonly<
+export const RULE: Readonly<
   Record<TimesTopic, { gods?: Group | 'partner'; house?: number; more: string[]; later?: boolean }>
 > = {
   general: { more: ['Venus', 'MC'] },
@@ -64,14 +64,14 @@ const ALWAYS = ['Sun', 'Moon', 'Ascendant']
 const TARGETS = ['Sun', 'Moon', 'Ascendant', 'MC', 'Venus', 'Mercury']
 
 /** 센 사실 하나. */
-type Hit = { who: number } & (
+export type Hit = { who: number } & (
   | { what: 'letter'; row: Row; char: string }
   | { what: 'day'; row: Row; meetings: LuckRelation[] }
   | { what: 'god'; row: Row }
   | { what: 'house'; age: number }
   | { what: 'sky'; body: string; aspect: string; target: string; days: string[] }
 )
-type Row = 'year' | 'cycle'
+export type Row = 'year' | 'cycle'
 
 export interface CountedSeason extends Season {
   plus: Hit[]
@@ -96,7 +96,7 @@ export function seasonsFrom(today: string): Season[] {
 }
 
 /** 한 줄의 간지에서 — 용신·희신은 더하고 기신·구신은 뺀다(조후용신이면 세지 않는다), 일주와의 합과 그 밖의 만남, 주제의 십신. */
-function countPair(
+export function countPair(
   p: TellPerson,
   who: number,
   row: Row,
@@ -135,10 +135,16 @@ function countPair(
   return { plus, minus }
 }
 
+/** 그 주제의 십신 묶음 — 짝을 뜻하는 것은 사람마다 다르다. */
+export const godsFor = (p: TellPerson, topic: TimesTopic) => {
+  const { gods } = RULE[topic]
+  return gods === 'partner' ? partnerGroup(p) : gods
+}
+
 function countSeason(p: TellPerson, who: number, s: Season, topic: TimesTopic) {
-  const { gods, house, more } = RULE[topic]
+  const { house, more } = RULE[topic]
   const { today, person, saju } = p.view
-  const group = gods === 'partner' ? partnerGroup(p) : gods
+  const group = godsFor(p, topic)
   const pair = saju && rowOf(p, 'year', s)
   const cycle = saju && rowOf(p, 'cycle', s)
   const counted = [
@@ -233,18 +239,14 @@ export function rankSeasons(
 
 // ─── 글 ──────────────────────────────────────────────────────────────────────────────
 
-/**
- * '세운 2027 丁未(정미) 상관/정재(未 토 구신·일 戌 형)' — 괄호에는 센 글자와, 일주와의 만남 가운데 앞선 것 하나. 그 앞
- * 해에도 온 오행이면 그렇다고 적는다('丁 화 용신 2026년에도') — 그해에 처음 온다고 읽지 않게.
- */
-function rowText(p: TellPerson, row: Row, s: Season, hits: readonly Hit[], lang: SheetLang) {
-  const x = rowOf(p, row, s)!
-  const cycle = cycleOn(p, firstDay(p, s))
-  const age = (ymd: string) => ageOn(p.view.person.birthDate, ymd)
-  const label =
-    row === 'year'
-      ? `${L(lang, 'year', '세운')} ${yearIn(s)}`
-      : `${L(lang, 'ten-year cycle ages', '대운')} ${age(cycle!.from)}~${age(cycle!.through)}${L(lang, '', '세')}`
+/** 센 까닭들 — 글자('未 토 구신')와, 일주와의 만남 가운데 앞선 것 하나('일 戌 형'). */
+export function whyOf(
+  p: TellPerson,
+  row: Row,
+  s: Season,
+  hits: readonly Hit[],
+  lang: SheetLang
+): string[] {
   const last = yearIn(s) - 1
   const lastPair = row === 'year' ? yearPair(p, last) : null
   const again = (char: string) =>
@@ -265,7 +267,22 @@ function rowText(p: TellPerson, row: Row, s: Season, hits: readonly Hit[], lang:
     const [first] = [...h.meetings].sort((a, b) => meetingRank(a.kind) - meetingRank(b.kind))
     return [`${pillarName('day', lang)} ${first.natalChar} ${relationName(first.kind, lang)}`]
   })
-  const why = [...letters, ...meetings].join('·')
+  return [...letters, ...meetings]
+}
+
+/**
+ * '세운 2027 丁未(정미) 상관/정재(未 토 구신·일 戌 형)' — 괄호에는 센 까닭들. 그 앞 해에도 온 오행이면 그렇다고
+ * 적는다('丁 화 용신 2026년에도') — 그해에 처음 온다고 읽지 않게.
+ */
+export function rowText(p: TellPerson, row: Row, s: Season, hits: readonly Hit[], lang: SheetLang) {
+  const x = rowOf(p, row, s)!
+  const cycle = cycleOn(p, firstDay(p, s))
+  const age = (ymd: string) => ageOn(p.view.person.birthDate, ymd)
+  const label =
+    row === 'year'
+      ? `${L(lang, 'year', '세운')} ${yearIn(s)}`
+      : `${L(lang, 'ten-year cycle ages', '대운')} ${age(cycle!.from)}~${age(cycle!.through)}${L(lang, '', '세')}`
+  const why = whyOf(p, row, s, hits, lang).join('·')
   const gods = godsOf(p, x)
     .map((g) => tenGodName(g, lang))
     .join('/')

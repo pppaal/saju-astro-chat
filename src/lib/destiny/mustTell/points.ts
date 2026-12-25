@@ -46,7 +46,13 @@ export function pointsOf(
   kind: SoloKind,
   p: TellPerson,
   lang: SheetLang,
-  ask: { years: readonly number[]; when: boolean; noTimes?: boolean }
+  ask: {
+    years: readonly number[]
+    when: boolean
+    noTimes?: boolean
+    /** 긴 메모: 앞의 답들이 말한 주제 — 다시 물었으면 이어서 꺼낼 사실(further)도 댄다. */
+    told?: ReadonlySet<string>
+  }
 ): Point[] {
   const f = tellFacts(p, lang)
   const adult = !p.view.who.young
@@ -54,19 +60,79 @@ export function pointsOf(
   // 명반은 긴 메모에만 있다 — 없으면 아무 사실도 더하지 않는다.
   const ziwei = ziweiFacts(p, lang)
   type Facts = Parameters<Book['take']>[0]
+  /**
+   * 같은 주제를 다시 물었을 때 이어서 꺼내는 사실 — 이것이 없으면 '그럼 돈은 언제부터 편해질까요?'의 메모에 돈 이야기가
+   * 하나도 없다: 첫 답이 돈의 사실을 다 썼다. 주제마다의 사실 뒤에 선다.
+   */
+  const further: Partial<Record<TopicKey, () => { saju?: Facts; sky?: Facts; seats?: string[] }>> =
+    {
+      money: () => ({
+        saju: [f.group('companion'), f.helpful()],
+        sky: [...f.contacts(['Venus', 'Jupiter']).slice(0, 2), f.planet('Jupiter')],
+        seats: ['property'],
+      }),
+      earning: () => ({ saju: [f.structure()], sky: [f.angle('MC')], seats: ['career'] }),
+      talent: () => ({
+        saju: [f.group('resource'), ...f.dayMeetings().slice(0, 1)],
+        sky: [...f.contacts(['MC', 'Sun']).slice(0, 2), f.planet('Saturn')],
+        seats: ['travel'],
+      }),
+      duty: () => ({
+        saju: [f.helpful(), f.group('companion')],
+        sky: f.contacts(['Mercury', 'Saturn']).slice(0, 2),
+        seats: ['friends'],
+      }),
+      love: () => ({
+        saju: [...f.dayMeetings().slice(0, 2), f.helpful()],
+        sky: [f.planet('Mars'), ...f.contacts(['Venus', 'Mars']).slice(0, 2)],
+        seats: ['fortune'],
+      }),
+      marriageSeat: () => ({
+        saju: f.dayMeetings().slice(0, 2),
+        sky: f.contacts(['Venus']).slice(0, 2),
+        seats: ['property'],
+      }),
+      learning: () => ({
+        saju: [f.structure(), f.helpful()],
+        sky: f.contacts(['Mercury']).slice(0, 2),
+        seats: ['parents'],
+      }),
+      habits: () => ({
+        saju: f.dayMeetings().slice(0, 2),
+        sky: [f.planet('Moon'), ...f.contacts(['Moon']).slice(0, 1)],
+        seats: ['health'],
+      }),
+      place: () => ({
+        saju: [f.helpful()],
+        sky: f.contacts(['Moon']).slice(0, 2),
+        seats: ['travel'],
+      }),
+      home: () => ({
+        saju: [f.group('resource')],
+        sky: f.contacts(['Moon']).slice(0, 2),
+        seats: ['parents', 'siblings'],
+      }),
+    }
   const point = (
     topic: TopicKey,
     saju: () => Facts,
     sky: (book: Book) => Facts = () => []
   ): Point => [
     topic,
-    (book) =>
-      halves(
-        book.take(saju()),
-        book.take(sky(book)),
+    (book) => {
+      const more = ask.told?.has(topic) ? further[topic]?.() : undefined
+      const behind = (facts: Facts = []): Facts =>
+        facts.map((x) => x && { ...x, order: x.order + 10 })
+      return halves(
+        book.take([...saju(), ...behind(more?.saju)]),
+        book.take([...sky(book), ...behind(more?.sky)]),
         lang,
-        book.take(ziwei.of(topic, ask.years), ZIWEI_MOST)
-      ),
+        book.take(
+          [...ziwei.of(topic, ask.years), ...(more?.seats ?? []).map((id) => ziwei.palace(id))],
+          ZIWEI_MOST
+        )
+      )
+    },
   ]
 
   const nature = point(

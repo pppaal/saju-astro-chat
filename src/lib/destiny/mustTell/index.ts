@@ -5,7 +5,8 @@
  *   kind.ts   무엇을 묻나(낱말)          points.ts  그 질문의 주제와 사실
  *   facts.ts  사실 한 줄과 그 차례       times.ts   앞으로 세 해의 계절을 세어 좋은 때 둘, 조심할 때 하나
  *   text.ts   한국어와 영어의 낱말       두 사람은 src/lib/compatibility/coupleMustTell.ts
- *   long.ts   긴 답의 메모(COUNSELOR_FORM=long): 자미두수, 때마다 그 안의 달과 날, 이어 물으면 새 이야기
+ *   long.ts   긴 답의 메모(COUNSELOR_FORM=long): 자미두수, 때마다 그 안의 달과 쓸 수 있는 동안(longTimes.ts), 세 해 뒤의
+ *             해와 10년들(longYears.ts), 이어 물으면 새 질문의 주제에서 아직 하지 않은 이야기
  *
  * 저장하는 것은 없다. 앞 질문의 메모는 그 질문에서 다시 만들어, 이미 있던 주제와 사실을 뺀다. 순수: '지금'은
  * opts.now 로만 들어온다.
@@ -15,7 +16,7 @@ import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
 import { pickDetailMonths } from '@/lib/destiny/lifeYearQuery'
 import { Book, loadTellPerson, type TellPerson } from '@/lib/destiny/mustTell/facts'
 import { readAsks, type AskOptions, type TellAsk } from '@/lib/destiny/mustTell/kind'
-import { NEXT_KINDS, writeLongList, type LongAsk } from '@/lib/destiny/mustTell/long'
+import { bearsOn, NEXT_KINDS, writeLongList, type LongAsk } from '@/lib/destiny/mustTell/long'
 import type { AskedTime } from '@/lib/destiny/mustTell/longTimes'
 import { isViolent } from '@/lib/destiny/mustTell/notOurs'
 import { pointsOf, TIMES_OF, type Point, type SoloKind } from '@/lib/destiny/mustTell/points'
@@ -150,13 +151,13 @@ export async function buildMustTell(
   if (young && grown(asks.now)) return ''
   const years = [asks.now, asks.before, ...(long ? asks.all : [])].flatMap((x) => x?.years ?? [])
   const p = await loadTellPerson(person, { now, viewerTimeZone, sources, years, long, ziwei })
-  const plan = (ask: TellAsk): TellPlan =>
+  const plan = (ask: TellAsk, told?: ReadonlySet<string>): TellPlan =>
     young && grown(ask)
       ? { points: [], topic: null }
       : {
           // 두 주제를 물었으면 두 주제의 이야기 — 겹치는 주제는 long.ts 가 한 번만 적는다.
           points: [ask.kind as SoloKind, ...(ask.also ? [ask.also] : [])].flatMap((kind) =>
-            pointsOf(kind, p, lang, ask).filter(
+            pointsOf(kind, p, lang, { ...ask, told }).filter(
               ([topic]) => kind !== 'who' || ask.kind === 'who' || STRENGTH_TOPICS.has(topic)
             )
           ),
@@ -168,13 +169,15 @@ export async function buildMustTell(
     const next = (ask: TellAsk) =>
       hurt
         ? []
-        : NEXT_KINDS[ask.kind as SoloKind].flatMap(
-            (kind) => plan({ ...ask, kind, also: undefined, years: [], noTimes: true }).points
-          )
+        : NEXT_KINDS[ask.kind as SoloKind]
+            .flatMap(
+              (kind) => plan({ ...ask, kind, also: undefined, years: [], noTimes: true }).points
+            )
+            .filter((point) => bearsOn(ask.kind, point))
     return writeLongList(
       [p],
       asksInOrder(opts, asks, { birthYear, today }),
-      (ask) => ({ ...plan(ask), next: next(ask) }),
+      (ask, told) => ({ ...plan(ask, told), next: next(ask) }),
       lang
     )
   }

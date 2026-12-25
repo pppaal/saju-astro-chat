@@ -368,6 +368,23 @@ describe('긴 메모 — 넓게 읽는 것과 앞 질문을 잇는 것', () => {
     '어제 남편이랑 싸웠는데 이혼해야 할까요?',
     'Now, will I ever get married?',
   ])('지금 벌어진 일이 아니다: %s', (question) => expect(long(question).now?.now).toBeUndefined())
+  it.each([
+    '그럼 돈은 언제부터 좀 편해질까요?',
+    '제 일은 언제쯤 풀릴까요?',
+    '앞으로 돈 사정이 나아질까요?',
+    '제 인생 전체를 봐 주세요.',
+    'When will money get easier for me?',
+    'When does my career finally pick up?',
+    'Tell me about my whole life',
+  ])('먼 때까지 본다: %s', (question) => expect(long(question).now?.later).toBe(true))
+  it.each([
+    '언제 이직하는 게 좋아요?',
+    '내년에 이직해도 될까요?',
+    '요즘 돈이 너무 안 모여요',
+    '작년에 돈이 왜 안 풀렸을까요?',
+    'When should I change jobs?',
+    'What am I actually good at?',
+  ])('먼 때까지는 아니다: %s', (question) => expect(long(question).now?.later).toBeUndefined())
   it('두 사람도 — 지금 벌어진 일은 다음 두세 달', () => {
     const both = (question: string) =>
       readAsks(question, [], { ...pair, long: true }).now as TellAsk

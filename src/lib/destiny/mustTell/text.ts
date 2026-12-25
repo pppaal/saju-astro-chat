@@ -58,6 +58,8 @@ const TOPIC = {
   // 긴 메모에만 있는 주제 — 자미두수의 부부궁, 화록과 화기.
   partnerSeat: p('How each of them treats a partner', '짝을 대하는 방식'),
   changes: p('What comes easily and where it gets stuck', '잘 풀리는 곳과 걸리는 곳'),
+  cyclesAhead: p('The ten-year periods ahead', '앞으로의 10년들'),
+  laterCycles: p('The ten-year periods after those', '그 뒤의 10년들'),
 } satisfies Record<string, Pair>
 /** 주제 — 해마다의 주제는 그 해('2027')다. 사람의 이름은 주제가 되지 않는다: 적어 넣은 말이 항목 이름으로 보인다. */
 export type TopicKey = keyof typeof TOPIC | `${number}`
