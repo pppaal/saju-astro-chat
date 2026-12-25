@@ -168,16 +168,22 @@ function countSeason(p: TellPerson, who: number, s: Season, topic: TimesTopic) {
 
 export const firstDay = (p: TellPerson, s: Season) =>
   s.from > p.view.today ? s.from : p.view.today
+const yearIn = (s: Season) => sajuYearOf(s.middle ?? s.from)
 /** 그 계절에 지나는 세운이나 대운. */
 const rowOf = (p: TellPerson, row: Row, s: Season) =>
-  row === 'cycle' ? cycleOn(p, firstDay(p, s)) : yearPair(p, sajuYearOf(s.from))
+  row === 'cycle' ? cycleOn(p, firstDay(p, s)) : yearPair(p, yearIn(s))
 
-/** 계절마다의 셈 — 두 사람이면 두 사람의 것을 더한다. */
+/** 한 계절이나 한 동안의 셈 — 두 사람이면 두 사람의 것을 더한다. */
+export function countOne(
+  people: readonly TellPerson[],
+  s: Season,
+  topic: TimesTopic
+): CountedSeason {
+  const each = people.map((p, i) => countSeason(p, i, s, topic))
+  return { ...s, plus: each.flatMap((x) => x.plus), minus: each.flatMap((x) => x.minus) }
+}
 export const countSeasons = (people: readonly TellPerson[], topic: TimesTopic): CountedSeason[] =>
-  seasonsFrom(people[0].view.today).map((s) => {
-    const each = people.map((p, i) => countSeason(p, i, s, topic))
-    return { ...s, plus: each.flatMap((x) => x.plus), minus: each.flatMap((x) => x.minus) }
-  })
+  seasonsFrom(people[0].view.today).map((s) => countOne(people, s, topic))
 
 /** 지금 지나는 계절은 이만큼은 남아 있어야 한다. */
 const DAYS_LEFT = 30
@@ -237,9 +243,9 @@ function rowText(p: TellPerson, row: Row, s: Season, hits: readonly Hit[], lang:
   const age = (ymd: string) => ageOn(p.view.person.birthDate, ymd)
   const label =
     row === 'year'
-      ? `${L(lang, 'year', '세운')} ${sajuYearOf(s.from)}`
+      ? `${L(lang, 'year', '세운')} ${yearIn(s)}`
       : `${L(lang, 'ten-year cycle ages', '대운')} ${age(cycle!.from)}~${age(cycle!.through)}${L(lang, '', '세')}`
-  const last = sajuYearOf(s.from) - 1
+  const last = yearIn(s) - 1
   const lastPair = row === 'year' ? yearPair(p, last) : null
   const again = (char: string) =>
     lastPair && [lastPair.stem, lastPair.branch].some((c) => elementOf(c) === elementOf(char))

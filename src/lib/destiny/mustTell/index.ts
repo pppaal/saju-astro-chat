@@ -10,15 +10,18 @@
  * 저장하는 것은 없다. 앞 질문의 메모는 그 질문에서 다시 만들어, 이미 있던 주제와 사실을 뺀다. 순수: '지금'은
  * opts.now 로만 들어온다.
  */
-import { ymdInTz } from '@/lib/destiny/fullDate'
+import { askedSpan } from '@/lib/destiny/askedSpan'
+import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
 import { pickDetailMonths } from '@/lib/destiny/lifeYearQuery'
 import { Book, loadTellPerson, type TellPerson } from '@/lib/destiny/mustTell/facts'
 import { readAsks, type AskOptions, type TellAsk } from '@/lib/destiny/mustTell/kind'
 import { NEXT_KINDS, writeLongList, type LongAsk } from '@/lib/destiny/mustTell/long'
+import type { AskedTime } from '@/lib/destiny/mustTell/longTimes'
 import { isViolent } from '@/lib/destiny/mustTell/notOurs'
 import { pointsOf, TIMES_OF, type Point, type SoloKind } from '@/lib/destiny/mustTell/points'
 import { listText, topicName } from '@/lib/destiny/mustTell/text'
 import { timeLines, type TimesTopic } from '@/lib/destiny/mustTell/times'
+import { monthRange } from '@/lib/destiny/sheetExtras'
 import { sheetYoung, type SheetOptions, type SheetPerson } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 
@@ -88,6 +91,23 @@ export function writeList(
   return listText([...lines, ...times], lang)
 }
 
+const SEASON_NAME = /^(?:spring|summer|autumn|fall|winter|봄|여름|가을|겨울)$/i
+/** 질문이 짚은 철과 구간 — 이어진 달들을 한 동안으로 묶는다('봄이나 가을에'는 둘). */
+function spansAsked(
+  text: string,
+  { today, names }: { today: string; names?: ReadonlyArray<string | null | undefined> }
+): AskedTime[] {
+  // 이름이 여름인 사람이 있으면 철로 읽지 않는다.
+  if (names?.some((n) => SEASON_NAME.test(n?.trim() ?? ''))) return []
+  return askedSpan(text, today).reduce<AskedTime[]>((spans, m) => {
+    const { from, through } = monthRange(m)
+    const last = spans[spans.length - 1]
+    return last && addDaysYmd(last.through, 1) === from
+      ? [...spans.slice(0, -1), { from: last.from, through }]
+      : [...spans, { from, through }]
+  }, [])
+}
+
 /** 이 대화의 질문들을 물은 차례로 — 종류를 모르는 것은 빼고, 마지막이 이번 질문이다. 앞의 답이 다른 쪽을 봤으면 이번만. */
 export function asksInOrder(
   { question, earlier, fresh }: Pick<TellQuestion, 'question' | 'earlier' | 'fresh'>,
@@ -96,8 +116,16 @@ export function asksInOrder(
     names?: ReadonlyArray<string | null | undefined>
   }
 ): LongAsk[] {
-  const asked = (text: string, ask: TellAsk | null): LongAsk[] =>
-    ask ? [{ ask, months: ask.noTimes ? [] : pickDetailMonths([text], opts) }] : []
+  const asked = (text: string, ask: TellAsk | null): LongAsk[] => {
+    if (!ask) return []
+    if (ask.noTimes) return [{ ask, months: [] }]
+    const spans = spansAsked(text, opts)
+    const months = pickDetailMonths([text], opts).filter((m) => {
+      const { from } = monthRange(m)
+      return !spans.some((x) => x.from <= from && from <= x.through)
+    })
+    return [{ ask, months, spans }]
+  }
   return [
     ...(fresh ? [] : earlier.flatMap((text, i) => asked(text, all[i]))),
     ...asked(question, now),
@@ -123,7 +151,10 @@ export async function buildMustTell(
     young && grown(ask)
       ? { points: [], topic: null }
       : {
-          points: pointsOf(ask.kind as SoloKind, p, lang, ask),
+          // 두 주제를 물었으면 두 주제의 이야기 — 겹치는 주제는 long.ts 가 한 번만 적는다.
+          points: [ask.kind as SoloKind, ...(ask.also ? [ask.also] : [])].flatMap((kind) =>
+            pointsOf(kind, p, lang, ask)
+          ),
           topic: ask.noTimes ? null : TIMES_OF[ask.kind as SoloKind],
         }
   if (long) {
@@ -133,7 +164,7 @@ export async function buildMustTell(
       hurt
         ? []
         : NEXT_KINDS[ask.kind as SoloKind].flatMap(
-            (kind) => plan({ ...ask, kind, years: [], noTimes: true }).points
+            (kind) => plan({ ...ask, kind, also: undefined, years: [], noTimes: true }).points
           )
     return writeLongList(
       [p],

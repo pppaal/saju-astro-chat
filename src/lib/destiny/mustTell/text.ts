@@ -16,8 +16,8 @@ const HEAD: Pair = {
 
 /** 긴 메모의 첫 줄 — 긴 풀이는 제목과 표로 나뉘므로 묶는 법은 맡긴다. */
 export const LONG_HEAD: Pair = {
-  ko: '[빠지면 안 되는 것] 아래 이야기는 답에 다 나와야 해요. 차례와 묶음은 자유예요. 묻는 사람은 이 목록을 못 봐요.',
-  en: "[Must not be left out] Everything below has to come up in the answer. Order and grouping are up to you. The person asking can't see this list.",
+  ko: '[빠지면 안 되는 것] 아래 이야기는 답에 다 나와야 해요. 차트 이름까지 다 옮기지는 않아도 되고, 차례와 묶음은 자유예요. 묻는 사람은 이 목록을 못 봐요.',
+  en: "[Must not be left out] Every point below has to come up in the answer; its chart names don't all have to. Order and grouping are up to you. The person asking can't see this list.",
 }
 
 const TOPIC = {
@@ -108,15 +108,41 @@ export function monthText(ymd: string, lang: SheetLang): string {
 }
 const SEASON: Readonly<Record<number, string>> = { 3: '봄', 6: '여름', 9: '가을', 12: '겨울' }
 
+/** 'June 6' / '6월 6일'. */
+export function dayText(ymd: string, lang: SheetLang): string {
+  const [, m, d] = ymd.split('-').map(Number)
+  return L(lang, `${MONTHS[m - 1]} ${d}`, `${m}월 ${d}일`)
+}
+
 export interface Season {
   /** 시작하는 해와 달(3, 6, 9, 12). */
   year: number
   month: number
   from: string
   through: string
+  /** 일주와 부딪히는 앞뒤의 달을 뺀 계절인가 — 그러면 달이 아니라 날까지 적는다. */
+  cut?: boolean
+  /** 계절이 아닌 동안이면 그 가운데 날 — 어느 해의 세운인지는 이날로 정한다. */
+  middle?: string
 }
 /** 'March to May 2027' / '2027년 봄(3월~5월)' · 지금 지나는 계절은 끝나는 달까지. */
-export function seasonText({ year, month, from, through }: Season, today: string, lang: SheetLang) {
+export function seasonText(season: Season, today: string, lang: SheetLang) {
+  const { year, month, from, through, cut } = season
+  if (cut) {
+    const yearOf = (ymd: string) => ymd.slice(0, 4)
+    const day = (ymd: string) =>
+      L(lang, `${dayText(ymd, lang)}, ${yearOf(ymd)}`, `${yearOf(ymd)}년 ${dayText(ymd, lang)}`)
+    const name = `${year}년 ${SEASON[month]}`
+    if (from <= today)
+      return L(lang, `now to ${day(through)}`, `${name}(지금부터 ${day(through)}까지)`)
+    return yearOf(from) === yearOf(through) && month !== 12
+      ? L(
+          lang,
+          `${dayText(from, lang)} to ${day(through)}`,
+          `${name}(${dayText(from, lang)}~${dayText(through, lang)})`
+        )
+      : L(lang, `${day(from)} to ${day(through)}`, `${name}(${day(from)}~${day(through)})`)
+  }
   const end = monthText(through, lang)
   if (from <= today)
     return L(lang, `now to ${end}`, `${year}년 ${SEASON[month]}(지금부터 ${end}까지)`)
@@ -150,11 +176,18 @@ export const halves = (
     .filter(Boolean)
     .join(' / ')
 
-/** 좋은 때 둘과 조심할 때 하나 — 판단하는 말은 이것뿐이다. */
-export const timeLabel = (n: 1 | 2 | 'care', lang: SheetLang) =>
+/**
+ * 좋은 때 둘과 조심할 때 하나 — 판단하는 말은 이것과, 물은 때가 그 가운데 무엇인지뿐이다. another = 앞의 답이 다른 때를
+ * 이미 말했다: 새로 꺼내는 때가 앞의 것보다 좋다고 읽히지 않게 한다.
+ */
+export const timeLabel = (n: 1 | 2 | 'care', lang: SheetLang, another = false) =>
   n === 'care'
-    ? L(lang, 'Time to be careful', '조심할 때')
-    : L(lang, `Good time ${n}`, `좋은 때 ${n}`)
+    ? another
+      ? L(lang, 'Another time to be careful', '또 조심할 때')
+      : L(lang, 'Time to be careful', '조심할 때')
+    : another
+      ? L(lang, `Another good time ${n}`, `또 다른 좋은 때 ${n}`)
+      : L(lang, `Good time ${n}`, `좋은 때 ${n}`)
 
 export const listText = (
   lines: ReadonlyArray<readonly [string, string]>,

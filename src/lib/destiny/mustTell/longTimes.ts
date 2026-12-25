@@ -1,23 +1,33 @@
 /**
- * 긴 메모(long.ts)의 때 — 고른 때마다 까닭과 그 반대쪽, 그 안의 달(월운 · 유월)과 느린 행성이 정확히 닿는 날을 다
- * 적는다. 짧은 메모는 좋은 까닭만 적어서, 답이 권한 날에서 하루나 아흐레 떨어진 힘든 날이 빠졌고, 표에 없는 먼 해의
- * 달은 읽을 수 없었다.
+ * 긴 메모(long.ts)의 때 — 물은 때(달, 철, 지금부터 두세 달)와 고른 때마다 까닭과 그 반대쪽, 그 안의 달(월운 · 유월)과
+ * 느린 행성이 정확히 닿는 날을 다 적는다. 짧은 메모는 좋은 까닭만 적어서, 답이 권한 날에서 하루나 아흐레 떨어진 힘든
+ * 날이 빠졌고, 표에 없는 먼 해의 달은 읽을 수 없었다.
  *
- * 계절의 셈은 times.ts 그대로다. 다만 좋은 때는 그 안의 달도 좋아야 한다: 일주와 부딪히는 달이 절반이 넘거나 힘든 각이
- * 도움 되는 각보다 많으면 좋은 때라고 하지 않는다. 그런 계절뿐이면 하나를 '그나마 나은 때'라고 부른다. 순수.
+ * 계절의 셈은 times.ts 그대로다. 다만 좋은 때는 그 안의 달도 좋아야 한다: 일주와 부딪히는 앞뒤의 달은 잘라 내고, 부딪히는
+ * 달이 절반이 넘거나 힘든 각이 도움 되는 각보다 많으면 좋은 때라고 하지 않는다. 그런 계절뿐이면 하나를 '그나마 나은 때'라고
+ * 부른다. 순수.
  */
 import { monthWindows, type PeriodWindow } from '@/lib/calendar-engine/periodPillars'
 import type { DayRange } from '@/lib/destiny/askedSpan'
 import { addDaysYmd } from '@/lib/destiny/fullDate'
 import type { NamedMonth } from '@/lib/destiny/lifeYearQuery'
 import { isHard, plainAspect, type TellPerson } from '@/lib/destiny/mustTell/facts'
-import { halves, monthText, seasonText, timeLabel, type Season } from '@/lib/destiny/mustTell/text'
 import {
+  dayText as dayName,
+  halves,
+  monthText,
+  seasonText,
+  timeLabel,
+  type Season,
+} from '@/lib/destiny/mustTell/text'
+import {
+  countOne,
   deciding,
   firstDay,
   nameOf,
   rankSeasons,
   resultOf,
+  seasonsFrom,
   type CountedSeason,
   type TimesTopic,
 } from '@/lib/destiny/mustTell/times'
@@ -34,9 +44,11 @@ import type { ExactHit } from '@/lib/destiny/skyScan'
 export interface LongTimes {
   lines: Array<[string, string]>
   details: string[]
-  /** 고른 계절이 시작하는 날들 — 이어 묻는 답에서 되풀이하지 않는다. */
+  /** 말한 계절들(seasonKey) — 이어 묻는 답에서 되풀이하지 않는다. */
   seasons: string[]
 }
+/** 앞뒤를 잘라 내도 같은 계절이다. */
+const seasonKey = ({ year, month }: Season): string => `${year}-${month}`
 
 // ─── 그 안의 달과 날 ───────────────────────────────────────────────────────────────────
 
@@ -73,6 +85,25 @@ const spanOf = (people: readonly TellPerson[], s: Season): DayRange => ({
   from: firstDay(people[0], s),
   through: s.through,
 })
+
+/** 좋은 때는 적어도 이만큼. */
+const SHORTEST = 30
+/**
+ * 일주와 부딪히는 달이 앞이나 뒤에 걸치면 그 달을 뺀 동안 — '좋은 때'의 첫 주나 마지막 주가 부딪히는 달이면 그 주를 권하게
+ * 된다. 남는 것이 한 달이 안 되면 null.
+ */
+function withoutEdges(people: readonly TellPerson[], s: CountedSeason, topic: TimesTopic) {
+  let { from, through } = spanOf(people, s)
+  const crossed = people.flatMap((p) => monthsOf(p, { from, through }).filter((w) => clashes(p, w)))
+  const at = (ymd: string) => crossed.find((w) => w.startDate <= ymd && ymd <= w.endDate)
+  for (let w = at(from); w && from <= through; w = at(from)) from = addDaysYmd(w.endDate, 1)
+  for (let w = at(through); w && from <= through; w = at(through))
+    through = addDaysYmd(w.startDate, -1)
+  if (from === firstDay(people[0], s) && through === s.through) return s
+  return through < addDaysYmd(from, SHORTEST - 1)
+    ? null
+    : countOne(people, { year: s.year, month: s.month, from, through, cut: true }, topic)
+}
 
 /** 좋은 때라고 부를 수 없는 까닭의 수 — 부딪히는 달, 힘든 각. */
 function troubles(people: readonly TellPerson[], s: Season): number {
@@ -149,8 +180,8 @@ export const detailsText = (details: readonly string[], lang: SheetLang): string
     ? [
         L(
           lang,
-          '[MONTHS AND DAYS INSIDE THE TIMES BELOW] every month and every exact contact of the slow planets, for and against',
-          '[아래에서 말하는 때 안의 달과 날] 그 안의 달 전부와 느린 행성이 정확히 닿는 날 전부, 도움 되는 것과 힘든 것'
+          '[MONTHS AND DAYS TO CHOOSE FROM] every month and every exact contact of the slow planets inside the times named below, for and against. Say only the few that change what they do',
+          '[고르라고 적은 달과 날] 아래에서 말하는 때 안의 달 전부와 느린 행성이 정확히 닿는 날 전부, 도움 되는 것과 힘든 것이에요. 할 일이 달라지는 몇 개만 말해요'
         ),
         ...details,
       ].join('\n')
@@ -163,7 +194,7 @@ const APART = 10
 const MOST_DAYS = 3
 /**
  * 그때 안에서 고를 만한 날 — 목성이나 토성이 도움 되는 각으로 닿고, 두 사람 누구에게도 앞뒤 열흘 안에 힘든 날이 없고,
- * 일주와 부딪히는 달이 아닌 날. 없으면 없다고 적는다: 적지 않으면 가까이에 있는 힘든 날을 빼고 권한다.
+ * 일주와 부딪히는 달이 아닌 날. 없으면 ''.
  */
 function clearDays(people: readonly TellPerson[], span: DayRange, lang: SheetLang): string {
   const wide = { from: addDaysYmd(span.from, -APART), through: addDaysYmd(span.through, APART) }
@@ -188,36 +219,63 @@ function clearDays(people: readonly TellPerson[], span: DayRange, lang: SheetLan
     'days with no hard contact within ten days',
     '앞뒤 열흘 안에 힘든 각이 없는 날'
   )
-  return `${label}: ${clear.join(', ') || L(lang, 'none', '없음')}`
+  return clear.length ? `${label}: ${clear.join(', ')}` : ''
 }
+/** 돈의 때와, 태어난 시간을 모르는 사람의 때에는 날을 고르지 않는다. */
+const clearDaysOf = (
+  people: readonly TellPerson[],
+  s: Season,
+  topic: TimesTopic,
+  lang: SheetLang
+): string =>
+  topic !== 'money' &&
+  people.every((p) => formOf(p, topic) === 'day') &&
+  people.some((p) => p.view.sky)
+    ? clearDays(people, spanOf(people, s), lang)
+    : ''
 
 // ─── 때를 고르기 ─────────────────────────────────────────────────────────────────────────
 
 export interface LongTimesOptions {
   years: readonly number[]
-  /** 앞 답이 이미 말한 계절 — 때를 묻는 질문이 아니면 다시 꺼내지 않는다. */
+  /** 이 답과 앞의 답이 이미 말한 계절(seasonKey) — 다시 꺼내지 않는다. */
   skip: ReadonlySet<string>
+  /** 이날 앞에 시작하는 계절만 — '내년 여름'이나 지금을 묻는 말에 2029년으로 답하지 않는다. */
+  until?: string
+  /** 앞의 답이 이미 다른 때를 말했나. */
+  another?: boolean
 }
 
 /** 좋은 때 둘까지(없으면 그나마 나은 때 하나)와 조심할 때 하나. */
 export function pickLongSeasons(
   people: readonly TellPerson[],
   topic: TimesTopic,
-  { years, skip }: LongTimesOptions
+  { years, skip, until }: LongTimesOptions
 ): { good: CountedSeason[]; least: CountedSeason | null; care: CountedSeason | null } {
   const { best, worst } = rankSeasons(people, topic, years)
-  const fresh = (s: Season) => !skip.has(s.from)
-  const rows = best.filter(fresh).map((s) => ({ s, n: troubles(people, s) }))
-  const fine = rows.filter((x) => !x.n && resultOf(x.s) >= 1).map((x) => x.s)
-  const good = fine.slice(0, 2)
+  const fresh = (s: Season) => !skip.has(seasonKey(s)) && (!until || s.from < until)
+  const rows = best.filter(fresh)
+  const good = rows
+    .flatMap((s) => withoutEdges(people, s, topic) ?? [])
+    .filter((s) => resultOf(s) >= 1 && !troubles(people, s))
+    .sort((a, b) => resultOf(b) - resultOf(a))
+    .slice(0, 2)
   // 이미 좋은 때를 말했으면 '그나마 나은 때'를 새로 꺼내지 않는다.
   const least =
-    good.length || skip.size ? null : ([...rows].sort((a, b) => a.n - b.n)[0]?.s ?? null)
+    good.length || skip.size
+      ? null
+      : (rows.map((s) => ({ s, n: troubles(people, s) })).sort((a, b) => a.n - b.n)[0]?.s ?? null)
   const named = least ? [least] : good
   const below = named.length ? Math.min(...named.map(resultOf)) : Infinity
-  const care = worst.find((s) => fresh(s) && !named.includes(s) && resultOf(s) < below) ?? null
+  const taken = new Set(named.map(seasonKey))
+  const care =
+    worst.find((s) => fresh(s) && !taken.has(seasonKey(s)) && resultOf(s) < below) ?? null
   return { good, least, care }
 }
+
+const helpfulThen = (lang: SheetLang) => L(lang, 'helpful then', '그때 도움 되는 점')
+const hardThen = (lang: SheetLang) => L(lang, 'hard then', '그때 힘든 점')
+const lineOf = (parts: readonly string[]) => parts.filter(Boolean).join(' / ')
 
 export function longTimes(
   people: readonly TellPerson[],
@@ -227,36 +285,124 @@ export function longTimes(
 ): LongTimes {
   const { good, least, care } = pickLongSeasons(people, topic, opts)
   const { today } = people[0].view
-  const exactDays = topic !== 'money' && people.every((p) => formOf(p, topic) === 'day')
-  const seen = people.some((p) => p.view.sky)
+  const label = (n: 1 | 2 | 'care') => timeLabel(n, lang, opts.another)
   const chosen: Array<readonly [label: string, s: CountedSeason, isCare: boolean]> = [
-    ...good.map((s, i) => [timeLabel(i ? 2 : 1, lang), s, false] as const),
+    ...good.map((s, i) => [label(i ? 2 : 1), s, false] as const),
     ...(least ? [[L(lang, 'Least difficult time', '그나마 나은 때'), least, false] as const] : []),
-    ...(care ? [[timeLabel('care', lang), care, true] as const] : []),
+    ...(care ? [[label('care'), care, true] as const] : []),
   ]
   return {
-    lines: chosen.map(([label, s, isCare]) => {
-      const why = deciding(people, s, isCare ? s.minus : s.plus, lang)
+    lines: chosen.map(([name, s, isCare]) => {
       const other = deciding(people, s, isCare ? s.plus : s.minus, lang)
-      const beside = isCare
-        ? L(lang, 'helpful then', '그때 도움 되는 점')
-        : L(lang, 'hard then', '그때 힘든 점')
       return [
-        label,
-        [
+        name,
+        lineOf([
           seasonText(s, today, lang),
-          why,
-          other ? `${beside}: ${other}` : '',
-          !isCare && seen && exactDays ? clearDays(people, spanOf(people, s), lang) : '',
-        ]
-          .filter(Boolean)
-          .join(' / '),
+          deciding(people, s, isCare ? s.minus : s.plus, lang),
+          other ? `${(isCare ? helpfulThen : hardThen)(lang)}: ${other}` : '',
+          isCare ? '' : clearDaysOf(people, s, topic, lang),
+        ]),
       ]
     }),
-    details: chosen.map(([label, s]) =>
-      detail(`${label}, ${seasonText(s, today, lang)}`, people, spanOf(people, s), topic, lang)
+    details: chosen.map(([name, s]) =>
+      detail(`${name}, ${seasonText(s, today, lang)}`, people, spanOf(people, s), topic, lang)
     ),
-    seasons: chosen.map(([, s]) => s.from),
+    seasons: chosen.map(([, s]) => seasonKey(s)),
+  }
+}
+
+// ─── 물은 때 ─────────────────────────────────────────────────────────────────────────
+
+/** 질문이 짚은 동안 — 이어진 달들의 첫날과 마지막 날. now 는 '지난주에', '요즘'처럼 지금 벌어진 일을 물은 것. */
+export interface AskedTime extends DayRange {
+  now?: boolean
+}
+/** 지금부터 다음다음 달 끝까지 — 두세 달. */
+export function nextMonths(today: string): AskedTime {
+  const [year, month] = today.split('-').map(Number)
+  return { from: today, through: monthRange(after({ year, month }, 2)).through, now: true }
+}
+
+/** 물은 때가 고른 때와 같은 셈으로 어느 쪽인지 — 좋은 때, 조심할 때, 반반. */
+function standing(
+  people: readonly TellPerson[],
+  s: CountedSeason,
+  topic: TimesTopic,
+  lang: SheetLang
+): string {
+  const good = withoutEdges(people, s, topic)
+  if (good && resultOf(good) >= 1 && !troubles(people, good)) {
+    const [from, through] = [dayName(good.from, lang), dayName(good.through, lang)]
+    const [late, early] = [good.from > spanOf(people, s).from, good.through < s.through]
+    if (late && early)
+      return L(lang, `a good time from ${from} to ${through}`, `${from}~${through}이 좋은 때`)
+    if (late) return L(lang, `a good time from ${from}`, `${from}부터 좋은 때`)
+    if (early) return L(lang, `a good time until ${through}`, `${through}까지 좋은 때`)
+    return L(lang, 'a good time', '좋은 때')
+  }
+  return resultOf(s) < 0
+    ? L(lang, 'a time to be careful', '조심할 때')
+    : L(lang, 'as much against it as for it', '좋은 점과 힘든 점이 반반')
+}
+
+/**
+ * 물은 철이나 구간, 지금부터 두세 달 — 도움 되는 점과 힘든 점을 다 적는다. judged = 어느 쪽인지도 적는가(때를 고르지 않는
+ * 질문이면 사실만).
+ */
+export function longSpan(
+  people: readonly TellPerson[],
+  asked: AskedTime,
+  { topic, judged }: { topic: TimesTopic; judged: boolean },
+  lang: SheetLang
+): LongTimes {
+  const { today } = people[0].view
+  const from = asked.from > today ? asked.from : today
+  const { through } = asked
+  const [year, month] = asked.from.split('-').map(Number)
+  const all = seasonsFrom(today)
+  const whole = all.find((s) => s.from === asked.from && s.through === through)
+  const days = (Date.parse(through) - Date.parse(from)) / 86_400_000
+  const middle = addDaysYmd(from, Math.floor(days / 2))
+  const span: Season = whole ?? { year, month, from, through, middle }
+  const [first, last] = [monthText(from, lang), monthText(through, lang)]
+  const name = whole
+    ? seasonText(whole, today, lang)
+    : from === today
+      ? L(lang, `now to ${last}`, `지금부터 ${last}까지`)
+      : L(lang, `${first} to ${last}`, `${first}~${last}`)
+  const label = asked.now
+    ? L(lang, 'The next two or three months', '지금부터 두세 달')
+    : L(lang, 'The time they ask about', '물은 때')
+  // 정확한 날을 센 세 해 밖이면 그 달들만 적는다.
+  if (through > contactSpan(today).through) {
+    const each = (of: (p: TellPerson) => string[]) =>
+      people.flatMap((p) => of(p).map((text, i) => (i ? text : nameOf(p) + text)))
+    const months = halves(
+      each((p) => monthsOf(p, span).map((w) => monthRow(p.view, w, lang))),
+      [],
+      lang,
+      each((p) => ziweiFacts(p, lang).months(from, through))
+    )
+    return { lines: months ? [[label, lineOf([name, months])]] : [], details: [], seasons: [] }
+  }
+  const s = countOne(people, span, topic)
+  const [plus, minus] = [s.plus, s.minus].map((hits) => deciding(people, s, hits, lang))
+  return {
+    lines: [
+      [
+        label,
+        lineOf([
+          judged ? `${name}, ${standing(people, s, topic, lang)}` : name,
+          plus && `${helpfulThen(lang)}: ${plus}`,
+          minus && `${hardThen(lang)}: ${minus}`,
+          clearDaysOf(people, s, topic, lang),
+        ]),
+      ],
+    ],
+    details: [detail(`${label}, ${name}`, people, { from, through }, topic, lang)],
+    seasons: all
+      .filter((x) => firstDay(people[0], x) >= from && x.through <= through)
+      .map(seasonKey),
   }
 }
 

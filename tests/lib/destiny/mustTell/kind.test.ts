@@ -300,6 +300,59 @@ describe('긴 메모 — 넓게 읽는 것과 앞 질문을 잇는 것', () => {
     expect(told(long(then, [first]).now)).toMatch(/^work(?! .*when)/)
     expect(told(long('What about March?', ['Should I change jobs?']).now)).toBe('work')
     expect(told(long('What about March?').now)).toBe('none')
+    expect(told(long('그럼 여름은 어때요?', [first]).now)).toMatch(/^work/)
+    expect(told(long('And in the summer?', ['Should I change jobs?']).now)).toBe('work')
+  })
+  it.each<[string, string, string | undefined]>([
+    ['내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.', 'work', 'money'],
+    ['Can I open a shop next summer? I also need a loan.', 'work', 'money'],
+    ['가게를 하나 내고 싶은데 대출을 받아도 될까요?', 'money', 'work'],
+    ['Should I change jobs and move to another city?', 'work', 'moving'],
+    ['회사 때문에 잠이 안 와요', 'work', 'health'],
+    ['이직해도 될까요? 그리고 결혼은 언제 할까요?', 'wedding', 'work'],
+    ['이직해도 될까요?', 'work', undefined],
+    // 사정으로 말한 사랑은 주제가 아니고, 사랑을 묻는 말 속의 회사도 주제가 아니다.
+    ['남자친구랑 헤어졌어요. 이직해도 될까요?', 'work', undefined],
+    ['회사에서 만난 사람을 좋아하는데 고백해도 될까요?', 'love', undefined],
+    ['내 사주 봐줘. 돈도 궁금해', 'money', undefined],
+  ])('주제가 둘이면 둘 다: %s', (question, kind, also) => {
+    const { now } = long(question)
+    expect([now?.kind, now?.also]).toEqual([kind, also])
+  })
+  it('짧은 메모는 주제 하나 그대로다', () => {
+    const question = '내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.'
+    expect(readAsks(question, [], solo).now).toEqual({ kind: 'work', years: [2027], when: false })
+    expect(one('Can I open a shop next summer?')).toBe('none')
+  })
+  it.each([
+    'My ex texted me last week. Should I answer?',
+    '어제 남자친구랑 싸웠어요. 먼저 연락해도 될까요?',
+    '지금 이직해도 될까요?',
+    '요즘 돈이 너무 안 모여요',
+    'Should I quit my job now or wait?',
+    '내일 면접인데 잘 볼까요?',
+    '오늘 돈 써도 돼?',
+    '며칠 전에 엄마랑 싸웠어요. 어떻게 하죠?',
+    '요즘 남편이랑 자꾸 싸워요',
+  ])('지금 벌어진 일: %s', (question) => expect(long(question).now?.now).toBe(true))
+  it.each([
+    '이직해도 될까요?',
+    '지금 스물아홉인데 언제 결혼할까요?',
+    '지금까지 돈을 못 모았어요. 나아질까요?',
+    '지난주에 면접을 봤어요. 내년 여름에 옮기면 어때요?',
+    '요즘 회사가 힘든데 2028년에 이직해도 될까요?',
+    '내 사주 봐줘. 요즘 궁금해졌어',
+    // 때를 고르지 않는 질문에는 가까운 달도 고르지 않는다.
+    '오늘 로또 사도 돼?',
+    '어제 남편이랑 싸웠는데 이혼해야 할까요?',
+    'Now, will I ever get married?',
+  ])('지금 벌어진 일이 아니다: %s', (question) => expect(long(question).now?.now).toBeUndefined())
+  it('두 사람도 — 지금 벌어진 일은 다음 두세 달', () => {
+    const both = (question: string) =>
+      readAsks(question, [], { ...pair, long: true }).now as TellAsk
+    expect(both('어제 크게 싸웠어요. 우리 화해할 수 있을까요?').now).toBe(true)
+    expect(both('Should we move in together this summer?').now).toBeUndefined()
+    expect(both('우리 헤어질까요? 어제 싸웠어요').now).toBeUndefined()
   })
   it('앞 질문마다의 종류도 준다 — 물은 차례대로', () => {
     const { all } = long('돈은 어때요?', ['이직해도 될까요?', '오늘 날씨 어때?', '언제 결혼해?'])

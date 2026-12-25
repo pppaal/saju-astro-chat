@@ -37,6 +37,8 @@ const PALACE_OF: Partial<Record<TopicKey, string>> = {
   friends: 'friends',
   home: 'property',
   place: 'property',
+  // 두 사람의 '함께 사는 집과 돈'.
+  shared: 'property',
   far: 'travel',
   giving: 'parents',
 }

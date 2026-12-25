@@ -8,10 +8,21 @@
 import type { NamedMonth } from '@/lib/destiny/lifeYearQuery'
 import { Book, type TellPerson } from '@/lib/destiny/mustTell/facts'
 import type { TellAsk } from '@/lib/destiny/mustTell/kind'
-import { detailsText, longMonth, longTimes, type LongTimes } from '@/lib/destiny/mustTell/longTimes'
+import {
+  detailsText,
+  longMonth,
+  longSpan,
+  longTimes,
+  nextMonths,
+  type AskedTime,
+  type LongTimes,
+} from '@/lib/destiny/mustTell/longTimes'
+import { addDaysYmd } from '@/lib/destiny/fullDate'
 import type { Point, SoloKind } from '@/lib/destiny/mustTell/points'
 import { listText, LONG_HEAD, topicName } from '@/lib/destiny/mustTell/text'
 import type { TimesTopic } from '@/lib/destiny/mustTell/times'
+import { contactSpan } from '@/lib/destiny/rawTables/load'
+import { monthRange } from '@/lib/destiny/sheetExtras'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 
 /** 질문 하나가 긴 메모에 대는 것. */
@@ -25,6 +36,8 @@ export interface LongAsk {
   ask: TellAsk
   /** 질문이 짚은 달. */
   months: readonly NamedMonth[]
+  /** 질문이 짚은 철이나 구간('내년 여름', '3월부터 6월까지'). */
+  spans?: readonly AskedTime[]
 }
 
 /** 이 종류의 주제를 다 말했을 때 이어서 볼 종류들 — 이직을 이어 물으면 버는 돈, 연애를 이어 물으면 어떤 사람인지. */
@@ -44,6 +57,8 @@ export const NEXT_KINDS: Readonly<Record<SoloKind, readonly SoloKind[]>> = {
 
 /** 이어지는 답에 새 주제가 적어도 이만큼. */
 const NEW_FOR_FOLLOW_UP = 3
+/** 때를 짚어 물었으면 다른 때는 그 뒤 한 해 안에서만 고른다. */
+const DAYS_AROUND = 365
 
 /** 앞의 답들이 이미 말한 것. */
 interface Said {
@@ -56,7 +71,7 @@ interface Said {
 
 function write(
   people: readonly TellPerson[],
-  { ask, months }: LongAsk,
+  { ask, months, spans = [] }: LongAsk,
   plan: LongPlan,
   said: Said,
   lang: SheetLang
@@ -77,8 +92,30 @@ function write(
   if (said.asks) add(plan.next, NEW_FOR_FOLLOW_UP)
   book.used.forEach((key) => said.facts.add(key))
 
-  const asked = months.map((m) => longMonth(people, m, plan.topic, lang))
-  // 같은 주제, 같은 해의 때를 이미 말했으면 때를 물을 때만 다시 말한다.
+  const { today } = people[0].view
+  const another = said.seasons.size > 0
+  // 때를 고르지 않는 질문이면 두루의 사실만 — 결혼한 사람에게 짝을 만날 때를 세지 않는다. 돈이면 날을 말하지 않는다.
+  const counted = {
+    topic: plan.topic ?? (ask.kind === 'money' ? 'money' : 'general'),
+    judged: !!plan.topic,
+  } as const
+  const asked = [
+    ...(ask.now ? [nextMonths(today)] : spans).map((span) => {
+      const key = `${span.from} ${span.through}`
+      const x = longSpan(people, span, counted, lang)
+      // 같은 때를 다시 물으면 달과 날만 다시 놓는다 — 그 까닭은 앞의 답에 있다.
+      const lines = said.times.has(key) ? [] : x.lines
+      said.times.add(key)
+      x.seasons.forEach((s) => said.seasons.add(s))
+      return { ...x, lines }
+    }),
+    ...months.map((m) => longMonth(people, m, plan.topic, lang)),
+  ]
+  const firstAsked = ask.now
+    ? today
+    : [...spans.map((x) => x.from), ...months.map((m) => monthRange(m).from)].sort()[0]
+  const near = firstAsked && firstAsked <= contactSpan(today).through
+  // 같은 주제, 같은 해의 때를 이미 말했으면 때를 물을 때만, 아직 말하지 않은 때를 꺼낸다.
   const key = `${plan.topic} ${ask.years.join()}`
   const again = said.times.has(key) && !ask.when
   const times: LongTimes | null =
@@ -86,7 +123,12 @@ function write(
       ? longTimes(
           people,
           plan.topic,
-          { years: ask.years, skip: ask.when ? new Set() : said.seasons },
+          {
+            years: near ? [] : ask.years,
+            skip: said.seasons,
+            another,
+            ...(near ? { until: addDaysYmd(firstAsked, DAYS_AROUND) } : {}),
+          },
           lang
         )
       : null
