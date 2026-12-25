@@ -260,13 +260,18 @@ describeRealEphemeris('the must-tell list of the long form', () => {
           wrong.push(`ahead without ${row}`)
       }
     }
-    // The line has at most three of the hard ones, the same as above.
+    // The line has at most three of the hard ones, the same as above. What goes wrong with papers and
+    // promises is all in it (mustTellLongAnswers.real.node.test.ts), and one more thing at least.
     const said =
       /(?:준비하는 앞 넉 달에 힘든 때|hard in the four months of preparing before it): ([^/]+)/
     const listed = said.exec(line.text)?.[1].trim() ?? ''
     if (!listed !== !ahead.minus.length) wrong.push(`ahead: ${listed} <> ${ahead.minus.join()}`)
-    const times = (listed.match(/\([^()]+\)/g) ?? []).map((x) => ahead.minus.join().includes(x))
-    if (times.length > 3 || times.includes(false)) wrong.push(`ahead: ${listed}`)
+    const items = listed.match(/\([^()]+\)/g) ?? []
+    // A paper month of two people is one item, without the palace.
+    const known = items.filter((x) => ahead.minus.join().includes(x.slice(0, -1)))
+    const papers = items.filter((x) => /화기 문[창곡]|Ji Literary|(?:수성|Mercury)\)$/.test(x))
+    if (items.length > Math.max(3, papers.length + 1) || known.length < items.length)
+      wrong.push(`ahead: ${listed}`)
     return wrong
   }
   /** What is wrong with the usable spans of one time: too near to something hard, or a side left out. */
@@ -530,7 +535,8 @@ describeRealEphemeris('the must-tell list of the long form', () => {
       const year = lines.find((x) => x.topic === '시작하고 나서 첫해')
       if (!year) continue
       seen++
-      const good = lines.find((x) => /^좋은 때/.test(x.topic))!
+      // The first good time, or the least difficult one when no time is good.
+      const good = lines.find((x) => /^(?:좋은 때|그나마)/.test(x.topic))!
       const quarters = year.text.split(' // ')
       expect(quarters.length).toBeLessThan(5)
       expect(quarters[0].slice(0, 5)).toBe(daysOf(good, day)[0].slice(0, 4) + '년')
@@ -559,8 +565,8 @@ describeRealEphemeris('the must-tell list of the long form', () => {
       expect(next).not.toMatch(/시작하고 나서 첫해/)
     }
     expect(seen).toBeGreaterThan(8)
-    // Only where the three months have nothing else to say.
-    expect(same / all).toBeLessThan(0.1)
+    // Only where the three months have nothing else to say, a little more often after a difficult time.
+    expect(same / all).toBeLessThan(0.12)
   }, 60_000)
 
   it('the months before a shop or a home look at the premises, and the weeks to sign have both sides', async () => {
@@ -697,9 +703,10 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     expect(weeks.plus.length).toBeGreaterThan(0)
     expect(weeks.minus.length).toBeGreaterThan(0)
     expect(good.text).toMatch(/준비하는 앞 넉 달에 힘든 때: [^/]*전택궁/)
-    const year = told.find((x) => x.topic === '시작하고 나서 첫해')!
-    const winter = year.text.split(' // ').find((x) => x.startsWith('2027년 12월'))!
-    expect(winter).toMatch(/힘듦: [^|]*전택궁/)
+    // The first year is that of the time it recommends, with the autumn in which money gets stuck there.
+    const year = told.find((x) => /^시작하고 나서 첫해\(좋은 때 1, 2028년 3월/.test(x.topic))!
+    const autumn = year.text.split(' // ').find((x) => x.startsWith('2028년 9월'))!
+    expect(autumn).toMatch(/힘듦: [^|]*돈 문제로 막힘[^|]*전택궁/)
     const [start] = daysOf(good, today)
     const early = new Date(Date.parse(`${start.slice(0, 7)}-01`))
     early.setUTCMonth(early.getUTCMonth() - 4)
@@ -720,9 +727,9 @@ describeRealEphemeris('the must-tell list of the long form', () => {
         '돕는 사람과 같이 일하는 사람',
         '그동안의 집과 가까운 사람, 쉬는 시간',
         '돈이 남는 곳과 새는 곳',
-        '시작하고 나서 첫해',
       ])
     )
+    expect(shop.join()).toMatch(/시작하고 나서 첫해/)
     expect(topics(await ask('이직해도 될까요?'))).not.toContain('손님과 다시 오는 까닭')
     const work = topics(await ask('What work fits me?', { lang: 'en' }))
     expect(work).toEqual(

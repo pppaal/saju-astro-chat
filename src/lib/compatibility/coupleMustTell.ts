@@ -41,7 +41,7 @@ import {
   type Fact,
   type TellPerson,
 } from '@/lib/destiny/mustTell/facts'
-import { readAsks, type TellAsk } from '@/lib/destiny/mustTell/kind'
+import { readAsks, type CoupleTopic, type TellAsk } from '@/lib/destiny/mustTell/kind'
 import { isViolent } from '@/lib/destiny/mustTell/notOurs'
 import { writeLongList } from '@/lib/destiny/mustTell/long'
 import type { Point } from '@/lib/destiny/mustTell/points'
@@ -254,6 +254,57 @@ function couplePoints(
     (book) => each(book, (x) => [x.group('wealth')]),
     (book) => each(book, (x) => [x.house(2, book)])
   )
+  /** 저마다의 이야기 — 이어 물어도 새 사실이 남게 넉넉히 대고 둘씩 고른다. */
+  const own = (
+    topic: TopicKey,
+    saju: (x: Facts) => Maybe[],
+    sky: (x: Facts, book: Book) => Maybe[]
+  ): Point =>
+    point(
+      topic,
+      (book) => each(book, saju, 2),
+      (book) => each(book, (x) => sky(x, book), 2)
+    )
+  const purses = own(
+    'money',
+    (x) => [x.group('wealth'), x.group('output'), x.group('companion'), x.helpful()],
+    (x, book) => [x.house(2, book), x.house(8, book), x.planet('Venus'), x.planet('Jupiter')]
+  )
+  const where = own(
+    'place',
+    (x) => [x.month(), x.year(), x.group('resource')],
+    (x, book) => [x.house(4, book), x.planet('Moon'), x.house(9, book)]
+  )
+  const working = own(
+    'talent',
+    (x) => [x.structure(), x.month(), x.group('officer')],
+    (x, book) => [x.angle('MC'), x.inHouse(10), x.planet('Mercury'), x.house(6, book)]
+  )
+  /** 집과 돈, 일, 가족을 물으면 그 이야기가 두 사람 이야기의 앞에 선다. */
+  const about: Readonly<Record<CoupleTopic, Point[]>> = {
+    moving: [...(love ? [home] : []), where, purses],
+    money: [purses, ...(love ? [home] : [])],
+    work: [working, purses, helpers],
+    study: [
+      own(
+        'learning',
+        (x) => [x.group('resource'), x.group('output'), x.structure()],
+        (x, book) => [x.planet('Mercury'), x.house(3, book), x.house(9, book)]
+      ),
+    ],
+    family: [
+      own(
+        'home',
+        (x) => [x.year(), x.group('resource')],
+        (x, book) => [x.house(4, book), x.planet('Moon')]
+      ),
+      own(
+        'giving',
+        (x) => [x.group('companion'), x.group('output')],
+        (x) => [x.planet('Venus'), ...x.contacts(['Moon']).slice(0, 1)]
+      ),
+    ],
+  }
   const more: Point[] = long
     ? [...(love ? [point('partnerSeat', none, none), money] : []), helpers, resting, cycle]
     : []
@@ -296,7 +347,7 @@ function couplePoints(
       : []),
     cycle,
   ]
-  return { couple, quarrel, wedding }
+  return { couple, quarrel, wedding, about }
 }
 
 /** 결혼 날을 잡는 사이가 아니면 지금 지나는 계절부터 센다 — 부부, 헤어진 사이, 짝사랑. */
@@ -334,21 +385,40 @@ export async function buildCoupleMustTell(
   }
   if (long) {
     // 긴 답은 왜 싸우는지 묻는 말에도 때를 말한다. 짝으로 읽지 않는 어른에게는 결혼이나 사랑이 아니라 두루의 때다.
-    const topicOf = (ask: TellAsk) =>
-      ask.noTimes ? null : !love ? 'general' : wed && ask.kind !== 'quarrel' ? 'wedding' : 'love'
-    const hurt = [question, ...earlier].some(isViolent)
-    const next = ({ noTimes }: TellAsk) =>
-      hurt
-        ? []
+    const topicOf = (ask: TellAsk) => {
+      if (ask.noTimes) return null
+      if (ask.about && ask.about !== 'family') return ask.about
+      return !love ? 'general' : wed && ask.kind !== 'quarrel' ? 'wedding' : 'love'
+    }
+    // 결혼할 때를 물어도, 집이나 돈을 물어도 두 사람의 이야기가 다 있다 — 물은 것이 앞에 설 뿐이다.
+    const pointsOf = (ask: TellAsk): Point[] =>
+      ask.kind === 'quarrel'
+        ? points.quarrel
         : [
+            ...(ask.about ? points.about[ask.about] : []),
+            ...(ask.kind === 'wedding' && love && wed
+              ? points.wedding(!ask.noTimes).filter(([topic]) => topic !== 'cycle')
+              : []),
             ...points.couple,
-            ...points.quarrel,
-            ...(love && wed && !noTimes ? points.wedding(true) : []),
           ]
+    const hurt = [question, ...earlier].some(isViolent)
+    // 돈이나 집을 이어 물으면 끌리는 점보다 살림의 다른 이야기가 먼저다.
+    const living = (['money', 'moving', 'work'] as const).flatMap((x) => points.about[x])
+    const next = ({ noTimes, about }: TellAsk): Point[] => {
+      if (hurt) return []
+      const between = [
+        ...points.couple,
+        ...points.quarrel,
+        ...(love && wed && !noTimes ? points.wedding(true) : []),
+      ]
+      return about && about !== 'family'
+        ? [...living, ...between]
+        : [...between, ...living, ...points.about.family]
+    }
     return writeLongList(
       [a, b],
       asksInOrder(opts, asks, { ...at, names }),
-      (ask) => ({ points: plan(ask).points, topic: topicOf(ask), next: next(ask) }),
+      (ask) => ({ points: pointsOf(ask), topic: topicOf(ask), next: next(ask) }),
       lang
     )
   }

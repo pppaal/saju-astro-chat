@@ -167,18 +167,19 @@ export async function buildMustTell(
   if (long) {
     // 맞거나 쫓긴다고 말한 사람에게는 묻지 않은 이야기를 더하지 않는다.
     const hurt = [question, ...earlier].some(isViolent)
-    const next = (ask: TellAsk) =>
+    const next = (ask: TellAsk, told: ReadonlySet<string>) =>
       hurt
         ? []
         : NEXT_KINDS[ask.kind as SoloKind]
             .flatMap(
-              (kind) => plan({ ...ask, kind, also: undefined, years: [], noTimes: true }).points
+              (kind) =>
+                plan({ ...ask, kind, also: undefined, years: [], noTimes: true }, told).points
             )
             .filter((point) => bearsOn(ask.kind, point))
     return writeLongList(
       [p],
       asksInOrder(opts, asks, { birthYear, today }),
-      (ask, told) => ({ ...plan(ask, told), next: next(ask) }),
+      (ask, told) => ({ ...plan(ask, told), next: next(ask, told) }),
       lang
     )
   }
