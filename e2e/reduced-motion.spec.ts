@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page, type Route } from '@playwright/test'
 
 /**
  * prefers-reduced-motion: reduce regressions.
@@ -9,85 +9,128 @@ import { test, expect } from '@playwright/test'
  * animation will stay permanently invisible if the animation is killed
  * but the base style isn't pinned to the final visible state.
  *
- * We hit this exact bug on the tarot results page: result cards and the
- * 3D-flipped card faces never appeared. These tests assert the CSS
- * contract by inspecting the loaded stylesheets directly — much faster
- * and more reliable than driving the full deck-pick-reveal flow.
+ * We hit this exact bug on the tarot results page: the drawn cards never
+ * appeared. So this test draws a card and looks at it, whatever the
+ * classes are called. The answers of our own API are made up here: no
+ * sign-in, no credits and no AI are needed.
  *
  * Runs under the `reduced-motion` Playwright project, which sets
  * `reducedMotion: 'reduce'` on the browser context.
  */
 
+// The made-up answers below must reach the page, so no service worker may answer in between.
+test.use({ serviceWorkers: 'block' })
+
 const TAROT_ROUTE = '/tarot/general-insight/quick-reading?question=test'
 
-/**
- * Walk every loaded stylesheet on the page, find every rule block that
- * lives inside an `@media (prefers-reduced-motion: reduce)` block, and
- * return the combined cssText. Used to assert that the reduced-motion
- * branch pins animated-in elements to their visible end state.
- */
-async function getReducedMotionRules(page: import('@playwright/test').Page) {
-  return page.evaluate(() => {
-    const collected: string[] = []
-    const visit = (rules: CSSRuleList | undefined) => {
-      if (!rules) return
-      for (const rule of Array.from(rules)) {
-        if (rule instanceof CSSMediaRule) {
-          if (
-            rule.conditionText.includes('prefers-reduced-motion') &&
-            rule.conditionText.includes('reduce')
-          ) {
-            for (const child of Array.from(rule.cssRules)) {
-              collected.push(child.cssText)
-            }
-          } else {
-            // Could be a nested @media — keep walking.
-            visit(rule.cssRules)
-          }
-        }
-      }
-    }
-    for (const sheet of Array.from(document.styleSheets)) {
-      try {
-        visit(sheet.cssRules)
-      } catch {
-        // Cross-origin sheets throw on cssRules access — ignore.
-      }
-    }
-    return collected.join('\n')
-  })
+const json = (route: Route, body: unknown) =>
+  route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+
+const MEANING = { keywords: ['Doubt'], keywordsKo: ['의심'], meaning: '', meaningKo: '' }
+const MOON = {
+  id: 18,
+  name: 'The Moon',
+  nameKo: '달',
+  arcana: 'major',
+  suit: 'major',
+  image: '/images/tarot/18-moon.webp',
+  upright: MEANING,
+  reversed: MEANING,
 }
 
-test.describe('Tarot — reduced-motion CSS contract', () => {
-  test('result card classes are pinned to a visible end state', async ({ page }) => {
+async function asMemberWithOneCard(page: Page) {
+  await page.addInitScript(() => localStorage.setItem('destinypal-consent', 'denied'))
+  await page.route('**/api/track/**', (route) => route.abort())
+  await page.route('**/api/auth/session', (route) =>
+    json(route, { user: { id: 'u_test', name: 'Test' }, expires: '2099-01-01T00:00:00.000Z' })
+  )
+  await page.route('**/api/me/legal-consent', (route) =>
+    json(route, { data: { needsConsent: false } })
+  )
+  await page.route('**/api/me/credit-rewards', (route) => json(route, { rewards: [] }))
+  await page.route('**/api/me/credits', (route) =>
+    json(route, {
+      success: true,
+      data: {
+        isLoggedIn: true,
+        credits: { monthly: 0, used: 0, bonus: 9, remaining: 9, total: 9 },
+      },
+    })
+  )
+  await page.route('**/api/tarot/prefetch', (route) => json(route, {}))
+  await page.route('**/api/tarot/save**', (route) =>
+    json(route, { success: true, readingId: 'r1' })
+  )
+  await page.route('**/api/tarot', (route) =>
+    json(route, {
+      category: 'general-insight',
+      spread: { id: 'quick-reading', title: 'One card', cardCount: 1, positions: [] },
+      drawnCards: [{ card: MOON, isReversed: false }],
+    })
+  )
+  const reading = JSON.stringify({
+    overall: 'Wait for one more fact before you decide.',
+    cards: [{ position: 'Your card', card: 'The Moon', interpretation: 'Something is not clear.' }],
+    advice: [],
+  })
+  await page.route('**/api/tarot/interpret-stream**', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'text/event-stream',
+      body: `data: ${JSON.stringify({ content: reading })}\n\ndata: [DONE]\n\n`,
+    })
+  )
+}
+
+/** What a person sees of the element: every step up to the page counts, not only its own style. */
+const seen = (page: Page, selector: string) =>
+  page
+    .locator(selector)
+    .first()
+    .evaluate((element) => {
+      let opacity = 1
+      let shown = true
+      for (let node: Element | null = element; node; node = node.parentElement) {
+        const style = getComputedStyle(node)
+        opacity *= Number(style.opacity)
+        shown = shown && style.display !== 'none' && style.visibility !== 'hidden'
+      }
+      const { width, height } = element.getBoundingClientRect()
+      return shown && width > 40 && height > 40 ? opacity : 0
+    })
+
+test.describe('Tarot under reduced motion', () => {
+  test('the cards to pick, the drawn card and the reading are all visible', async ({ page }) => {
+    await asMemberWithOneCard(page)
     await page.goto(TAROT_ROUTE, { waitUntil: 'domcontentloaded' })
+    await page.getByTestId('tarot-start-reading').click()
 
-    const reducedMotionCss = await getReducedMotionRules(page)
-    expect(reducedMotionCss.length).toBeGreaterThan(0)
+    const back = page.getByRole('button', { name: 'Card 17', exact: true })
+    await expect(back).toBeVisible()
+    await expect.poll(() => seen(page, 'button[aria-label="Card 17"]')).toBe(1)
+    await back.click({ position: { x: 14, y: 60 } })
 
-    // The fix: when motion is suppressed, the card grid must NOT stay
-    // invisible. The CSS should both reference the affected classes and
-    // force their opacity to 1 inside the reduced-motion branch.
-    expect(reducedMotionCss).toMatch(/resultCardHorizontal/)
-    expect(reducedMotionCss).toMatch(/opacity:\s*1/)
-
-    // The 3D flip wrapper has to land at rotateY(180deg) so the front
-    // face is the one showing. Without this, only the card back is
-    // visible forever.
-    expect(reducedMotionCss).toMatch(/cardFlipInnerSlow/)
-    expect(reducedMotionCss).toMatch(/rotateY\(180deg\)/)
+    const drawn = 'main ol li img'
+    await expect(page.locator(drawn).first()).toBeVisible({ timeout: 15_000 })
+    await expect.poll(() => seen(page, drawn)).toBe(1)
+    await expect(page.getByText('The Moon').first()).toBeVisible()
+    await expect(page.getByText('Wait for one more fact before you decide.')).toBeVisible()
   })
 
-  test('animations are suppressed under reduced motion', async ({ page }) => {
+  test('nothing keeps moving', async ({ page }) => {
     await page.goto(TAROT_ROUTE, { waitUntil: 'domcontentloaded' })
-    const reducedMotionCss = await getReducedMotionRules(page)
-    // Sanity check — the reduced-motion branch must actually disable
-    // animations (otherwise the keyframe still runs and the !important
-    // pins above lose to specificity at certain points in time).
-    // CSSOM serializes `animation: none` into its longhand
-    // (`animation: auto ease 0s 1 normal none running none`), so match the
-    // animation-name `none` inside the shorthand rather than the literal
-    // source string.
-    expect(reducedMotionCss).toMatch(/animation:[^;]*\bnone\b/)
+    await expect(page.getByTestId('tarot-start-reading')).toBeVisible()
+    // Endless movement is what makes people ill; a change of colour that is over at once is not.
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document
+              .getAnimations()
+              .filter((animation) => animation.effect?.getComputedTiming().iterations === Infinity)
+              .length
+        )
+      )
+      .toBe(0)
   })
 })
