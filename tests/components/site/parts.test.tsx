@@ -174,6 +174,13 @@ describe('Button', () => {
     expect(button).toBeEnabled()
   })
 
+  it('says that it is used up when the screen says so', () => {
+    render(<Button aria-disabled>No more draws</Button>)
+    const button = screen.getByRole('button', { name: 'No more draws' })
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).not.toHaveAttribute('aria-busy')
+  })
+
   it('links out with a plain link and a safe new tab', () => {
     render(
       <ButtonLink href="https://example.com" newTab>

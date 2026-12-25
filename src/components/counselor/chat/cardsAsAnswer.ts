@@ -4,7 +4,8 @@ import type { SiteLocale } from '@/components/site/links'
 export interface CardsRead {
   question: string
   spreadTitle: string
-  cards: readonly { name: string; isReversed: boolean; position: string }[]
+  /** Our spreads have no named places today, so `position` is often missing. */
+  cards: readonly { name: string; isReversed: boolean; position?: string }[]
   overallMessage: string
   guidance?: string
   affirmation?: string
@@ -41,7 +42,7 @@ export function cardsAsAnswer(read: CardsRead, locale: SiteLocale, who?: string)
   const w = WORDS[locale]
   const cards = read.cards.map(
     ({ position, name, isReversed }) =>
-      `• ${position}: ${name}${isReversed ? ` (${w.reversed})` : ''}`
+      `• ${position ? `${position}: ` : ''}${name}${isReversed ? ` (${w.reversed})` : ''}`
   )
   return [
     `${MARK} **${who ? `${w.title} — ${who}` : w.title}** (${read.spreadTitle})`,

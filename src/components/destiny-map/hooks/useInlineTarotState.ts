@@ -149,6 +149,9 @@ export function useInlineTarotState({ isOpen, initialConcern }: UseInlineTarotSt
           guidance: '',
           affirmation: '',
           interpretFailed: false,
+          // The next reading is a new one: it is saved on its own, and its follow-ups belong to it.
+          isSaved: false,
+          readingId: null,
           step: 'card-draw',
         })),
     }),

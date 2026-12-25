@@ -69,6 +69,8 @@ function TarotReadingPage() {
   const detailedSectionRef = useRef<HTMLDivElement | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [interpretationFailed, setInterpretationFailed] = useState(false)
+  // '다시 시도' 횟수. 실패한 해석은 이미 fallback=true 라 되돌려도 값이 안 바뀐다 — 이 숫자가 바뀌어야 아래 effect 가 다시 돈다.
+  const [retries, setRetries] = useState(0)
   const requestedInterpretationKeyRef = useRef<string | null>(null)
   const isInterpretationFetchingRef = useRef(false)
   // 진행 중인 interpret-stream 요청의 abort 컨트롤러 — 재시도 시 이전 요청을
@@ -258,6 +260,7 @@ function TarotReadingPage() {
     cacheKeyFor,
     language,
     showDepleted,
+    retries,
   ])
 
   // 끊긴 해석 복원 — 해석이 실패/끊김으로 끝난 상태에서 사용자가 다른 앱에서
@@ -375,7 +378,7 @@ function TarotReadingPage() {
 
   const handleReset = () => router.push('/tarot')
 
-  // 재시도: ref 를 비워서 useEffect 가 다시 fetchInterpretation 트리거.
+  // 재시도: ref 를 비우고 retries 를 올려서 useEffect 가 다시 fetchInterpretation 트리거.
   // 캐시는 fallback/실패는 저장 안 했지만, 사용자가 의도적으로 retry 한
   // 이상 혹시 모를 잔여 캐시도 함께 지워서 항상 새 호출이 가도록 한다.
   const handleRetryInterpretation = useCallback(() => {
@@ -406,6 +409,7 @@ function TarotReadingPage() {
       affirmation: '',
       fallback: true,
     })
+    setRetries((n) => n + 1)
   }, [gameHook.readingResult, setInterpretation, readingSignature, cacheKeyFor])
 
   // 타로는 유료 서비스 — 리딩 시작 전에 로그인 가드. 비로그인이면 카드 뽑기로

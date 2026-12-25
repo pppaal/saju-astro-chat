@@ -3,7 +3,7 @@
  * 같은 질문의 새로고침은 예전처럼 캐시로 이어진다(재호출 · 재과금 없음).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { act, cleanup, render, waitFor } from '@testing-library/react'
 import TarotReadingPageWrapper from '@/app/tarot/[categoryName]/[spreadId]/page'
 
 const drawn = {
@@ -13,6 +13,7 @@ const drawn = {
 const setInterpretation = vi.fn()
 const fetchInterpretation = vi.fn()
 let userTopic = ''
+let page: { handleRetryInterpretation?: () => void; interpretationFailed?: boolean } = {}
 
 vi.mock('next/navigation', () => ({
   useParams: () => ({ categoryName: 'general-insight', spreadId: 'quick-reading' }),
@@ -20,9 +21,11 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated' }) }))
-vi.mock('@/contexts/CreditModalContext', () => ({
-  useCreditModal: () => ({ showDepleted: vi.fn() }),
-}))
+// The same function on every render, as in the real app: a new one would start the effect by itself.
+vi.mock('@/contexts/CreditModalContext', () => {
+  const modal = { showDepleted: () => {} }
+  return { useCreditModal: () => modal }
+})
 vi.mock('@/contexts/LoginModalContext', () => ({
   useRequireLogin: () => vi.fn(),
   useLoginModal: () => ({ showLogin: vi.fn(), hideLogin: vi.fn() }),
@@ -52,7 +55,10 @@ vi.mock('@/app/tarot/[categoryName]/[spreadId]/hooks', () => ({
   }),
 }))
 vi.mock('@/app/tarot/[categoryName]/[spreadId]/components/PageContent', () => ({
-  PageContent: () => null,
+  PageContent: (props: typeof page) => {
+    page = props
+    return null
+  },
 }))
 vi.mock('@/app/tarot/[categoryName]/[spreadId]/utils', () => ({ smoothScrollTo: vi.fn() }))
 
@@ -102,5 +108,28 @@ describe('해석 캐시 — 질문까지 같아야 같은 리딩', () => {
     expect(thisMonth.key).toMatch(/^[\x20-\x7e]+$/)
     expect(nextMonth.key).toMatch(/^[\x20-\x7e]+$/)
     expect(nextMonth.key).not.toBe(thisMonth.key)
+  })
+})
+
+describe('다시 시도', () => {
+  it('실패한 뒤 누르면 정말 다시 묻는다', async () => {
+    userTopic = 'Should I take the new job?'
+    setInterpretation.mockClear()
+    fetchInterpretation.mockReset()
+    fetchInterpretation.mockResolvedValueOnce({ ...reading(''), fallback: true })
+    fetchInterpretation.mockResolvedValue(
+      reading('A long enough reading for the second try, at last.')
+    )
+    render(<TarotReadingPageWrapper />)
+    await waitFor(() => expect(page.interpretationFailed).toBe(true))
+    expect(fetchInterpretation).toHaveBeenCalledTimes(1)
+
+    act(() => page.handleRetryInterpretation?.())
+    await waitFor(() => expect(fetchInterpretation).toHaveBeenCalledTimes(2))
+    await waitFor(() =>
+      expect(setInterpretation.mock.calls.at(-1)?.[0].overall_message).toContain('second try')
+    )
+    expect(page.interpretationFailed).toBe(false)
+    cleanup()
   })
 })
