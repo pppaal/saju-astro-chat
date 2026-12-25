@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import type { SiteLocale } from '@/components/site/links'
-import { HOME_ART, HOME_ART_FOLDER } from './art'
+import type { HOME_ART } from './art'
 import { BandLink, type Place } from './BandLink'
 import { DayWord } from './DayWord'
+import { Drawing } from './Drawing'
 import { Go } from './Go'
 import { HomeFace } from './HomeFace'
 import { HomeMore } from './HomeMore'
@@ -11,24 +12,6 @@ import styles from './home.module.css'
 import { TodayFace } from './TodayFace'
 import type { HomeVisitor } from './visitor'
 import { HOME_WORDS } from './words'
-
-function Drawing({ of, first }: { of: keyof typeof HOME_ART; first?: boolean }) {
-  const [width, height] = HOME_ART[of]
-  return (
-    <span className={styles.art} data-art={of}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- one small printed file for every screen */}
-      <img
-        src={`${HOME_ART_FOLDER}/${of}.webp`}
-        width={width}
-        height={height}
-        alt=""
-        decoding="async"
-        fetchPriority={first ? 'high' : undefined}
-        draggable={false}
-      />
-    </span>
-  )
-}
 
 function Tag({ children }: { children: ReactNode }) {
   return <span className={styles.tag}>{children}</span>
@@ -95,11 +78,8 @@ export function MainScreen({ locale, visitor, day, yearOpen, nonce }: MainScreen
                 <Go>{w.calendar.start}</Go>
               </p>
             </div>
-            {/* The answer comes a moment later. A screen reader says it when it is there. */}
-            <div className={styles.words} data-f="back" aria-live="polite">
-              <TodayFace />
-            </div>
-            <Drawing of="calendar" first />
+            <Drawing of="calendar" first face="new" />
+            <TodayFace />
           </BandLink>
           {small('ask', styles.wood, 'teapot')}
           {small('tarot', styles.fire, 'cards')}

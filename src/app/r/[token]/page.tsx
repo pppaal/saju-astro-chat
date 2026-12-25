@@ -78,8 +78,9 @@ async function shareMetadata(token: string): Promise<Metadata> {
     }
   }
   if (isDayShare(reading)) {
-    const dayTitle = `${reading.headline} — DestinyPal`
-    const dayDesc = (reading.subline || reading.headline).slice(0, 160)
+    const { act, headline, subline } = reading
+    const dayTitle = `${act?.title ?? headline} — DestinyPal`
+    const dayDesc = (act ? headline : subline || headline).slice(0, 160)
     return {
       title: dayTitle,
       description: dayDesc,

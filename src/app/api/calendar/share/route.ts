@@ -23,6 +23,7 @@ import { recordCounter } from '@/lib/metrics/index'
 import { bumpShareCreated } from '@/lib/metrics/shareCounts'
 import { logger } from '@/lib/logger'
 import { MARKS_RE } from '@/lib/share/dayMarks'
+import { sharedActSchema } from '@/lib/share/sharedActSchema'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -36,6 +37,7 @@ const bodySchema = z.object({
   markerIndex: z.number().int().min(0).max(30).optional(),
   marks: z.string().regex(MARKS_RE).optional(),
   firstDow: z.number().int().min(0).max(6).optional(),
+  best: sharedActSchema.optional(),
 })
 
 export const POST = withApiMiddleware(
@@ -66,6 +68,7 @@ export const POST = withApiMiddleware(
         parsed.data.marks && parsed.data.firstDow !== undefined ? parsed.data.marks : undefined,
       firstDow:
         parsed.data.marks && parsed.data.firstDow !== undefined ? parsed.data.firstDow : undefined,
+      best: parsed.data.best,
     }
 
     const token = await createShareLink(payload)

@@ -191,6 +191,55 @@ describe('somebody whose birthday is on this device', () => {
     expect(tracked).toEqual(['home_back.view'])
   })
 
+  it('shows the picture of the day in a circle once its kind is known, and no picture before', async () => {
+    let go = () => {}
+    today = () =>
+      new Promise((ok) => {
+        go = () =>
+          ok(
+            json({
+              data: {
+                today: {
+                  ...ANSWER,
+                  kind: 'easy',
+                  title: 'Big work stuff: another day',
+                  line: 'job interviews · a big meeting',
+                  about: 'work',
+                  young: true,
+                },
+              },
+            })
+          )
+      })
+    show()
+    const back = () => bands()[0].querySelector('[data-f="back"][data-art]')!
+    expect(back()).toHaveAttribute('data-art', 'today')
+    expect(back().querySelector('img')).toBeNull()
+    await act(async () => go())
+    expect(await screen.findByRole('heading', { name: /^Big work stuff/ })).toBeTruthy()
+    expect(back().querySelector('[data-kind="work"]')).toHaveAttribute('data-state', 'easy')
+    expect(back().querySelector('img')!.getAttribute('src')).toMatch(/work-under19-small\.webp$/)
+    expect(back().querySelector('[data-sign="cross"]')).not.toBeNull()
+    cleanup()
+    // The kept answer brings the same picture back.
+    show()
+    expect(back().querySelector('[data-kind="work"]')).not.toBeNull()
+    expect(asked).toHaveLength(1)
+  })
+
+  it('keeps the drawing of the calendar for an answer without a kind, and for no answer', async () => {
+    show()
+    await screen.findByRole('heading', { name: 'In-between day' })
+    const back = () => bands()[0].querySelector('[data-f="back"][data-art]')!
+    expect(back()).toHaveAttribute('data-art', 'calendar')
+    expect(back().querySelector('img')!.getAttribute('src')).toMatch(/calendar\.webp$/)
+    cleanup()
+    localStorage.removeItem(TODAY_ANSWER_KEY)
+    today = async () => json({}, 500)
+    show()
+    await waitFor(() => expect(back()).toHaveAttribute('data-art', 'calendar'))
+  })
+
   it('asks once a day, without the name and the town, and keeps the answer', async () => {
     show()
     await screen.findByRole('heading', { name: 'In-between day' })
@@ -207,6 +256,21 @@ describe('somebody whose birthday is on this device', () => {
     vi.setSystemTime(new Date(2027, 0, 6, 9, 0))
     show()
     await waitFor(() => expect(asked).toHaveLength(2))
+  })
+
+  it('does not show an answer that was kept before the answers had pictures', async () => {
+    show()
+    await screen.findByRole('heading', { name: 'In-between day' })
+    const kept = JSON.parse(localStorage.getItem(TODAY_ANSWER_KEY)!)
+    cleanup()
+    // As the version before this one wrote it: the same question without a version at its end.
+    const of = kept.of.split('|').slice(0, 5).join('|')
+    const old = { of, today: { ...kept.today, title: 'An old title' } }
+    localStorage.setItem(TODAY_ANSWER_KEY, JSON.stringify(old))
+    show()
+    await screen.findByRole('heading', { name: 'In-between day' })
+    expect(screen.queryByText('An old title')).toBeNull()
+    expect(asked).toHaveLength(2)
   })
 
   it('keeps nothing when the days are counted where they were born', async () => {

@@ -1,17 +1,37 @@
 import { Curve } from '@/components/personal/Curve'
 import { DayMark, DayMarkShapes, markOf } from '@/components/personal/DayMark'
+import { KindPicture } from '@/components/site/KindPicture'
 import type { SiteLocale } from '@/components/site/links'
-import { drawnTitle } from '@/lib/calendar-engine/plain/plainWords'
+import { drawnState, drawnTitle } from '@/lib/calendar-engine/plain/plainWords'
 import type { DayShareLinkPayload } from '@/lib/tarot/shareLink'
 import { SharedPage } from './SharedPage'
 import styles from './shared.module.css'
 import { SHARED_WORDS } from './words'
 
-/** One of somebody's days. Links from before the marks have a number and a curve instead. */
+/**
+ * One of somebody's days: its name, its picture and one line. Links from before the thirteen kinds have the
+ * mark and their sentence, and links from before the marks have a number and a curve.
+ */
 export function DayView({ reading, locale }: { reading: DayShareLinkPayload; locale: SiteLocale }) {
-  const { dateLabel, headline, subline, mark, score, curve, markerIndex } = reading
+  const { dateLabel, headline, subline, mark, act, score, curve, markerIndex } = reading
   const words = SHARED_WORDS[locale].day
   const drawn = mark && markOf(mark)
+  if (mark && act)
+    return (
+      <SharedPage locale={locale} kind="day" title={act.title} own="/calendar">
+        <div className={styles.pictured} data-testid="share-day-kind">
+          <KindPicture
+            kind={act.kind}
+            young={act.young}
+            state={drawnState(mark)}
+            size="large"
+            first
+          />
+          <p>{dateLabel}</p>
+          <p className={styles.lead}>{headline}</p>
+        </div>
+      </SharedPage>
+    )
   return (
     <SharedPage locale={locale} kind="day" title={headline} own="/calendar">
       <div

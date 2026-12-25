@@ -77,6 +77,7 @@ describe('POST /api/calendar/share with the plain month', () => {
     const row = stored()
     expect(Object.keys(row).sort()).toEqual(
       [
+        'best',
         'curve',
         'firstDow',
         'headline',
@@ -99,6 +100,16 @@ describe('POST /api/calendar/share with the plain month', () => {
     })
     const s = JSON.stringify(row)
     for (const re of NO_BIRTH) expect(s, `matched ${re}`).not.toMatch(re)
+  })
+
+  it('stores the kind and the name of the best day, and drops everything else about it', async () => {
+    const body = monthShareBody(makeMonth('2026-12', { acts: true }), 'en')
+    expect(body.best?.kind).toBeTruthy()
+    const best = { ...body.best, sajuWhy: 'Rooster' }
+    expect((await POST_MONTH(req('/api/calendar/share', { ...body, best }))).status).toBe(200)
+    expect(stored().best).toEqual(body.best)
+    const wrong = { ...body, best: { ...body.best, kind: 'money' } }
+    expect((await POST_MONTH(req('/api/calendar/share', wrong))).status).toBe(422)
   })
 
   it('rejects marks that are not one code per day', async () => {
@@ -136,6 +147,27 @@ describe('POST /api/calendar/day/share with a plain day', () => {
     })
     const s = JSON.stringify(row)
     for (const re of NO_BIRTH) expect(s, `matched ${re}`).not.toMatch(re)
+  })
+
+  it('stores the kind of the day, and still takes a page from before the kinds', async () => {
+    const day = makeMonth('2026-12', { acts: true }).days.find((d) => d.k === 'best')!
+    const body = dayShareBody(day, 'en')
+    expect(body.act?.kind).toBe(day.acts!.kind)
+    expect((await POST_DAY(req('/api/calendar/day/share', body))).status).toBe(200)
+    expect(stored().act).toEqual(body.act)
+    const { act: _a, ...old } = body
+    expect((await POST_DAY(req('/api/calendar/day/share', old))).status).toBe(200)
+    expect(stored().act).toBeUndefined()
+    for (const act of [
+      { ...body.act, kind: 'money' },
+      { ...body.act, side: 'both' },
+      { ...body.act, title: 'x'.repeat(81) },
+    ])
+      expect((await POST_DAY(req('/api/calendar/day/share', { ...body, act }))).status).toBe(422)
+    // Nothing that was not asked for is kept.
+    const more = { ...body, act: { ...body.act, sajuWhy: 'Rooster' } }
+    expect((await POST_DAY(req('/api/calendar/day/share', more))).status).toBe(200)
+    expect(JSON.stringify(stored())).not.toContain('Rooster')
   })
 
   it('rejects an unknown mark', async () => {

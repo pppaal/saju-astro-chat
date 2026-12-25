@@ -8,11 +8,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ShareLinkPayload } from '@/lib/tarot/shareLink'
-import { BARE_ROWS, FRIENDS_ROW, SHARED_ROWS } from './rows'
+import { BARE_ROWS, FRIENDS_ROW, KIND_ROWS, SHARED_ROWS } from './rows'
 
 const rows: Record<string, ShareLinkPayload> = {
   ...SHARED_ROWS,
   ...BARE_ROWS,
+  ...KIND_ROWS,
   friends: FRIENDS_ROW,
   'one-reversed': {
     ...SHARED_ROWS.tarot,
@@ -69,6 +70,17 @@ describe('the picture of a shared link', () => {
       expect(asked).toEqual([])
     }
   )
+
+  it('a day with a kind brings the drawing of that kind, on the ground of its mark', async () => {
+    const [sun, cloud, plain] = await Promise.all(['kind-day', 'kind-cloud', 'day'].map(draw))
+    expect(sun.equals(cloud)).toBe(false)
+    expect(sun.equals(plain)).toBe(false)
+    // The files are read on request, so the build has to bring them along (next.config.ts).
+    const { outputFileTracingIncludes: files } = (await import('../../../next.config')).default as {
+      outputFileTracingIncludes: Record<string, string[]>
+    }
+    expect(files['/opengraph-image']).toContain('./public/ink/kinds/v1/*-small.webp')
+  })
 
   it('a name in another script fetches its letters, and the picture comes even without them', async () => {
     rows.korean = { ...SHARED_ROWS.compatibility, nameA: '지우' }

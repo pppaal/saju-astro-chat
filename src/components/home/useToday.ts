@@ -13,6 +13,9 @@ const WAIT_MS = 6000
 /** null while we wait, 'none' when there is no answer to be had. */
 export type Today = TodayAnswer | 'none' | null
 
+/** Goes up when the answer says something new, so that no phone shows yesterday's kind of answer. */
+const ANSWER = 'a2'
+
 interface Kept {
   /** The question it answers: whose birthday, which clock, which day. */
   of: string
@@ -46,7 +49,9 @@ export function useToday(): Today {
   const zone = asks ? deviceTimeZone() : null
   // "Count days where I was born" has its own midnight, which this device cannot know.
   const bornClock = asks && readBrowserCookie(DAY_BASIS_COOKIE) === 'birth'
-  const of = asks ? [who || `account ${accountStamp}`, locale, zone, day, bornClock].join('|') : ''
+  const of = asks
+    ? [who || `account ${accountStamp}`, locale, zone, day, bornClock, ANSWER].join('|')
+    : ''
 
   useEffect(() => {
     if (!of) return

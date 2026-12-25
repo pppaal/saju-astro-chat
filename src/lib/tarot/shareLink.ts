@@ -13,6 +13,7 @@
 import { randomBytes } from 'crypto'
 import { enabledLocale } from '@/i18n/localeSwitch'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
+import type { SharedAct } from '@/lib/calendar-engine/plain/plainTypes'
 import { logger } from '@/lib/logger'
 
 // 공유 링크 보존 기간 — 90일. 바이럴 링크는 단발성이라 영구일 필요 없다.
@@ -105,6 +106,8 @@ export interface CalendarShareLinkPayload {
   marks?: string
   /** marks 의 1일 요일(0=일). */
   firstDow?: number
+  /** What the best day of the month is about. Links from before the thirteen kinds have none. */
+  best?: SharedAct
 }
 
 export type DayShareTone = 'positive' | 'mixed' | 'caution'
@@ -135,6 +138,8 @@ export interface DayShareLinkPayload {
    * ('Good day')과 아이콘을 그린다(달력 화면은 숫자를 보여 주지 않는다).
    */
   mark?: 'best' | 'good' | 'mixed' | 'ordinary' | 'easy'
+  /** What kind of day it is. Links from before the thirteen kinds have none. */
+  act?: SharedAct
 }
 
 /**

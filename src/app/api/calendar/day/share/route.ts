@@ -19,6 +19,7 @@ import {
   type ApiContext,
 } from '@/lib/api/middleware'
 import { createShareLink, siteBaseUrl, type DayShareLinkPayload } from '@/lib/tarot/shareLink'
+import { sharedActSchema } from '@/lib/share/sharedActSchema'
 import { recordCounter } from '@/lib/metrics/index'
 import { bumpShareCreated } from '@/lib/metrics/shareCounts'
 import { logger } from '@/lib/logger'
@@ -36,6 +37,7 @@ const bodySchema = z.object({
   curve: z.array(z.number().min(0).max(100)).min(2).max(31).optional(),
   markerIndex: z.number().int().min(0).max(30).optional(),
   mark: z.enum(['best', 'good', 'mixed', 'ordinary', 'easy']).optional(),
+  act: sharedActSchema.optional(),
 })
 
 export const POST = withApiMiddleware(
@@ -65,6 +67,7 @@ export const POST = withApiMiddleware(
       curve: d.curve?.length ? d.curve.map((n) => Math.round(n)) : undefined,
       markerIndex: d.markerIndex,
       mark: d.mark,
+      act: d.act,
     }
 
     const token = await createShareLink(payload)
