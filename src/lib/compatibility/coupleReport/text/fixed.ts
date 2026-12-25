@@ -83,10 +83,10 @@ export const OUR_RULES = {
     'The signs, the animals and what they stand for are old. The little scenes and how we pick the days are our own.',
     '별자리와 동물, 그 뜻은 오래된 거예요. 짧은 장면과 날을 고르는 방법은 저희가 정했어요.',
   ],
-  /** Only when a number stands in the report. */
+  /** Only when a number stands in the report, and then with that number. */
   numbers: [
-    'A number like “1 in 45” says how rare that one thing is, counted on pairs of made-up birthdays. Rare doesn’t mean better.',
-    '“45쌍에 1쌍” 같은 숫자는 그 한 가지가 얼마나 드문지예요. 지어낸 생일 여러 쌍으로 세었어요. 드물다고 더 좋은 건 아니에요.',
+    'A number like “1 in {n}” says how rare that one thing is, counted on pairs of made-up birthdays. Rare doesn’t mean better.',
+    '“{n}쌍에 1쌍” 같은 숫자는 그 한 가지가 얼마나 드문지예요. 지어낸 생일 여러 쌍으로 세었어요. 드물다고 더 좋은 건 아니에요.',
   ],
 } as const satisfies Record<string, Row>
 

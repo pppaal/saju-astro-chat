@@ -300,6 +300,17 @@ const capital = ({ en, ko }: Bi): Bi => ({ en: en.charAt(0).toUpperCase() + en.s
 const nameOf = ({ kind, day }: DayFact): Bi =>
   BY_ELEMENT.includes(kind) ? capital(ELEMENT_NAME[day.element]) : ANIMAL_NAME[day.animal]
 
+/** Somebody without a name goes by the picture of the birth day. */
+export const isPictureOnly = ({ names, labels }: Couple, who: Who, picture: Bi) =>
+  names[who] === null && labels[who].en === `the ${picture.en}`
+
+/** "Ana, the Candle", and "the Candle" for somebody without a name. */
+function asPicture(couple: Couple, who: Who, picture: Bi): Bi {
+  if (isPictureOnly(couple, who, picture)) return { en: `the ${picture.en}`, ko: picture.ko }
+  const { en, ko } = couple.labels[who]
+  return { en: `${en}, the ${picture.en}`, ko: `${picture.ko}인 ${ko}` }
+}
+
 function holesOf(couple: Couple, fact: DayFact) {
   const { kind, day, who, Y } = fact
   const Z = nameOf(fact)
@@ -312,6 +323,7 @@ function holesOf(couple: Couple, fact: DayFact) {
     y: withArticle(Y),
     W: capital(Y),
     w: withArticle(capital(Y)),
+    ...(kind === 'helper' && who !== 'both' && { P: asPicture(couple, who, Y) }),
     ...(kind === 'feeds' && { F: bi(FEEDS_DAY[day.element]) }),
     ...(kind === 'holds' && { F: bi(HOLDS_DAY[day.element]) }),
     ...(kind === 'drains' && { F: bi(DRAINS_DAY[day.element]) }),
@@ -321,7 +333,9 @@ function holesOf(couple: Couple, fact: DayFact) {
 function sayFact(couple: Couple, fact: DayFact, told: Told): Bi {
   const holes = holesOf(couple, fact)
   const i = fillPart(DAY_IS[told.daysNamed(fact) > 0 ? 'again' : 'first'], holes)
-  const which = told.timesOf(fact) > 0 ? 'again' : fact.who === 'both' ? 'both' : 'one'
+  const { kind, who, Y } = fact
+  const isKnown = kind === 'helper' && who !== 'both' && isPictureOnly(couple, who, Y)
+  const which = told.timesOf(fact) > 0 || isKnown ? 'again' : who === 'both' ? 'both' : 'one'
   return fillPart(DAY_FACT[fact.kind][which], { ...holes, i })
 }
 

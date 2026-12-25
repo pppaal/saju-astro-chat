@@ -173,7 +173,7 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
     const named = [...sentence.matchAll(new RegExp(`(${pattern})`, 'g'))].map(([name]) =>
       names.indexOf(name)
     )
-    const shared = /you were both|both of you|both your|either birthday/.test(sentence)
+    const shared = /you were both|you’re both|both of you|both your|either birthday/i.test(sentence)
     const who = shared ? [0, 1] : [...new Set(named)]
     let known = Boolean(opening ?? two)
     const side = (way: 'kind' | 'hard') => {
@@ -219,12 +219,18 @@ function faultsOf({ couple, marks }: Case, item: MarkedDate): string[] {
       sentence
     )
     if (too && !known && before?.about.includes(too[1]) && too[1] !== day?.animal) side(before.way)
-    const helped = /the helper of the (\w+)/.exec(sentence)
+    /** Every birth day has two of them, so none is ever "the helper". */
+    if (/\bthe helper\b/.test(item.why.text.en)) bad('as if there were one helper')
+    const helped =
+      /(?:is|both) the (\w+), and the \w+ is one of its two helpers|two helpers of (?:\w+, )?the (\w+)/.exec(
+        sentence
+      )
     if (helped) {
       if (who.some((i) => !day || !helpersOf(couple.people[i]).includes(day.animal))) {
         bad('no helper')
       }
-      if (who.some((i) => pictureOf(couple.people[i]) !== helped[1])) bad('another picture')
+      const picture = helped[1] ?? helped[2]
+      if (who.some((i) => pictureOf(couple.people[i]) !== picture)) bad('another picture')
       side('kind')
     }
     /** From the element of the day to the one of the birthday: 1 feeds it, 2 holds it, 4 drains it. */
@@ -368,7 +374,9 @@ describeRealEphemeris('the dates for two', () => {
   it('speak of both people under "good for both" and "take it easy"', () => {
     for (const [{ couple }, { mark, why, label }] of everyDay) {
       if (/^Good for .+, fine for/.test(mark.en)) continue
-      const isShared = /you were both|both of you|both your|either birthday/.test(why.text.en)
+      const isShared = /you were both|you’re both|both of you|both your|either birthday/i.test(
+        why.text.en
+      )
       const isEach = couple.names.every((name) => why.text.en.includes(String(name)))
       expect(isShared || isEach || /it’s another/.test(why.text.en), label.en + why.text.en).toBe(
         true
@@ -466,14 +474,16 @@ describeRealEphemeris('the dates for two', () => {
       if (!text) continue
       const [, month, said] = /^Why: it’s the month of the (\w+), (.+)\.$/.exec(text)!
       if (said === 'the only one that’s hard on neither of you') continue
-      for (const half of said.split(/ and (?=the |on )/)) {
+      for (const half of said
+        .replace(/ and of /, ' and one of the two helpers of ')
+        .split(/ and (?=the |on |one )/)) {
         const [, name, birth, of, shared] =
-          /(?:(\w+)’s|of the) (\w+)(?: (day|month|year))?( you were both)?/.exec(half)!
+          /(?:(\w+)’s|of the(?! two)) (\w+)(?: (day|month|year))?( you were both)?/.exec(half)!
         const about = shared
           ? couple.people
           : [couple.people[couple.names.map(String).indexOf(name)]]
         for (const person of about) {
-          if (half.startsWith('the helper of')) {
+          if (half.startsWith('one of the two helpers of')) {
             expect(helpersOf(person), text).toContain(month)
             expect(pictureOf(person), text).toBe(birth)
             continue

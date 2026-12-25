@@ -616,9 +616,9 @@ export const MONEY_CLAUSE: Readonly<
     },
   },
   none: {
-    sure: { en: 'nothing for money', mid: '돈의 글자가 없고', end: '돈의 글자가 없어요' },
+    sure: { en: 'no letter for money', mid: '돈의 글자가 없고', end: '돈의 글자가 없어요' },
     mostly: {
-      en: 'hardly anything for money',
+      en: 'hardly a letter for money',
       mid: '돈의 글자가 조금뿐이고',
       end: '돈의 글자가 조금뿐이에요',
     },

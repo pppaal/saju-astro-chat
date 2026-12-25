@@ -46,7 +46,10 @@ const STEADY = '정재'
 const QUICK = '편재'
 const SHARING = new Set(['비견', '겁재'])
 
-/** Money, from what every letter is to the day letter. Null without a birth time. */
+/**
+ * Money, from what every letter is to the day letter. Null without a birth time, and null when one
+ * single letter says one kind and a hidden one the other: "mostly" takes more than that.
+ */
 export function moneyHabit(person: PersonFacts): MoneyHabit | null {
   if (!person.timeKnown) return null
   const me = person.day.stem
@@ -66,7 +69,9 @@ export function moneyHabit(person: PersonFacts): MoneyHabit | null {
     return { type: 'none', allAgree: !hides(STEADY) && !hides(QUICK) }
   }
   if (sharing >= 3 && steady + quick <= 1) return { type: 'shares', allAgree: true }
-  if (steady > quick) return { type: 'steady', allAgree: quick === 0 && !hides(QUICK) }
-  if (quick > steady) return { type: 'quick', allAgree: steady === 0 && !hides(STEADY) }
+  const mainly = (type: 'steady' | 'quick', letters: number, allAgree: boolean) =>
+    allAgree || letters > 1 ? { type, allAgree } : null
+  if (steady > quick) return mainly('steady', steady, quick === 0 && !hides(QUICK))
+  if (quick > steady) return mainly('quick', quick, steady === 0 && !hides(STEADY))
   return { type: 'mixed', allAgree: true }
 }

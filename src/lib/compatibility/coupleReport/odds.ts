@@ -88,18 +88,18 @@ const RARE_FROM = 40
 /** For sorting: how many of 100 random pairs have it. */
 export const percentOf = (id: RareId) => (100 * HITS[id]) / PAIRS
 
-/** Rounded so that a fact never looks rarer than it is. */
-const roundedDown = (n: number) => {
+/** To the nearest 5, 10 or 100. */
+const rounded = (n: number) => {
   const step = n < 100 ? 5 : n < 1000 ? 10 : 100
-  return Math.floor(n / step) * step
+  return Math.round(n / step) * step
 }
 
 /** Undefined when the fact is too common to be worth a number. */
 export function oddsOf(id: RareId): Odds | undefined {
   if (WITHOUT_NUMBER.has(id)) return undefined
   const exact = EXACT[id]
-  const oneIn = exact ?? roundedDown(PAIRS / HITS[id])
-  if (oneIn < RARE_FROM) return undefined
+  const oneIn = exact ?? rounded(PAIRS / HITS[id])
+  if (!isRare(id)) return undefined
   const how = exact ? 'exact' : 'counted'
   const n = String(oneIn)
   return { oneIn, how, text: fill(ODDS[how], { n: { en: n, ko: n } }) }

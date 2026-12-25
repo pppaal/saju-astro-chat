@@ -1042,7 +1042,10 @@ export const TIE_CLAUSE = {
   ],
   teamDay: ['the {X} is on the team of {N}’s {Y} day', '{X|은} {N}이 태어난 {Y}의 날과 한편이에요'],
   /** {W} is somebody's picture: every picture has two animals that help it. */
-  helper: ['the {X} is the helper of {W}', '{X|은} {W|을} 돕는 동물이에요'],
+  helper: [
+    'the {X} is one of the two helpers of {W}',
+    '{X|은} {W|을} 돕는 두 동물 가운데 하나예요',
+  ],
 } as const satisfies Record<string, Row>
 
 /**
@@ -1076,7 +1079,10 @@ export const WHY_MONTH = {
 export const MONTH_TIE = {
   partner: ['the old partner of {o}', '{o|과} 오래된 짝'],
   team: ['on the team of {o}', '{o|과} 한편'],
-  helper: ['the helper of {N}’s {Y}', '{N}의 {Y|을} 돕는 동물'],
+  /** {P} is "Ana’s Candle": every picture has two animals that help it. */
+  helper: ['one of the two helpers of {P}', '{P|을} 돕는 두 동물 가운데 하나'],
+  /** The same animal helps both. */
+  helperToo: ['of {P}', '{P|을} 돕는 두 동물 가운데 하나'],
 } as const satisfies Record<string, Row>
 
 export const BIRTH_ANIMAL = {

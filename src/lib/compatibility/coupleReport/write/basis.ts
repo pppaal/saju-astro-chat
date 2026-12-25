@@ -81,11 +81,13 @@ export function writeDayNote(couple: Couple): Bi | undefined {
 
 type Written = Pick<CoupleReport, 'lead' | 'alsoRare'>
 
+const sameIn = (n: number): Bi => ({ en: String(n), ko: String(n) })
+
 function writeRules(couple: Couple, { lead, alsoRare }: Written): Bi[] {
-  const counted = [lead, ...alsoRare].some(({ why }) => why.odds)
+  const odds = [lead, ...alsoRare].flatMap(({ why }) => why.odds ?? []).at(0)
   return [
     bi(OUR_RULES[couple.form === 'crush' ? 'crush' : 'two']),
-    ...(counted ? [bi(OUR_RULES.numbers)] : []),
+    ...(odds ? [fill(OUR_RULES.numbers, { n: sameIn(odds.oneIn) })] : []),
   ]
 }
 

@@ -17,6 +17,13 @@ import { describeRealEphemeris } from '../../../helpers/realEphemeris'
 import { CITIES, dice, OPTIONS, person, placeOf } from './people'
 
 const DAY = 86_400_000
+const COUNTED: readonly RareId[] = [
+  ...(['Mars-Mars', 'Mercury-Mercury', 'Venus-Venus', 'Moon-Moon'] as const).flatMap(
+    (pair) => [`${pair}.same`, `${pair}.easy`] as const
+  ),
+  ...(['Sun-Moon.same', 'Sun-Venus.same', 'Moon-Venus.same', 'Sun-Jupiter.same'] as const),
+  ...(['both-full-moon', 'three-signs', 'four-warm', 'sun-venus-signs'] as const),
+]
 const iso = (time: number) => new Date(time).toISOString().slice(0, 10)
 
 /** Every pair once: how many have the fact. */
@@ -90,6 +97,21 @@ describeRealEphemeris('numbers that were counted', () => {
       .map(([id, found]) => ({ id, times: (100 * found) / pairs / percentOf(id) }))
       .filter(({ times }) => times < 0.8 || times > 1.2)
     expect(far).toEqual([])
+  })
+
+  it('are the nearest round number, not one that makes the fact look more common', () => {
+    const said = COUNTED.map((id) => ({
+      id,
+      really: 100 / percentOf(id),
+      oneIn: oddsOf(id)?.oneIn,
+    }))
+    for (const { id, really, oneIn } of said) {
+      if (!oneIn) continue
+      const step = really < 100 ? 5 : really < 1000 ? 10 : 100
+      expect(Math.abs(oneIn - really), id).toBeLessThanOrEqual(step / 2)
+    }
+    // 2.22 of 100 pairs, so one in 45.
+    expect(oddsOf('Mars-Mars.easy')).toMatchObject({ how: 'counted', oneIn: 45 })
   })
 
   it('are never printed when the fact is ordinary, or depends on how old the two may be', () => {

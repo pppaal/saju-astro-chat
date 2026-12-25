@@ -10,6 +10,7 @@ vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 import { dayTurnOf } from '@/lib/compatibility/coupleReport/facts/dayTurn'
 import { PICTURE_OF_STEM } from '@/lib/compatibility/coupleReport/facts/letters'
+import { moneyHabit } from '@/lib/compatibility/coupleReport/facts/habits'
 import { letterTie } from '@/lib/compatibility/coupleReport/facts/letterTies'
 import { readPerson, seatLetter } from '@/lib/compatibility/coupleReport/facts/person'
 import { rareFacts } from '@/lib/compatibility/coupleReport/facts/rare'
@@ -58,6 +59,45 @@ describeRealEphemeris('the six people of the samples', () => {
     expect(tie(RUTH, OMAR)).toEqual({ kind: 'feeds', from: 1 })
     // The strongest sample: half of Dana's birth day holds rain, and Luis is the Rain.
     expect(PICTURE_OF_STEM[seatLetter(read(DANA))]).toBe('rain')
+  })
+})
+
+describeRealEphemeris('what a chart says about money', () => {
+  const STEMS = '甲乙丙丁戊己庚辛壬癸'
+  const MAIN: Readonly<Record<string, string>> = {
+    ...{ 子: '癸', 丑: '己', 寅: '甲', 卯: '乙', 辰: '戊', 巳: '丙' },
+    ...{ 午: '丁', 未: '己', 申: '庚', 酉: '辛', 戌: '戊', 亥: '壬' },
+  }
+
+  it('is "mostly" one kind only when more than one letter is that kind', () => {
+    let mostly = 0
+    let dropped = 0
+    for (let i = 0; i < 400; i++) {
+      for (const one of randomPair(3000 + i).map(read)) {
+        const me = STEMS.indexOf(one.day.stem)
+        /** Money is the element that the one of the birth day holds: two steps on in the circle. */
+        const isMoney = (letter: string) =>
+          (Math.floor(STEMS.indexOf(letter) / 2) - Math.floor(me / 2) + 5) % 5 === 2
+        const isSteady = (letter: string) => STEMS.indexOf(letter) % 2 !== me % 2
+        const letters = one.pillars
+          .flatMap(({ stem, branch }) => [stem, MAIN[branch]])
+          .filter(isMoney)
+        const steady = letters.filter(isSteady).length
+        const quick = letters.length - steady
+        const habit = moneyHabit(one)
+        if (!habit) {
+          // One letter on top and the other kind hidden below: too little for any sentence.
+          expect(Math.max(steady, quick)).toBe(1)
+          dropped += 1
+          continue
+        }
+        if (habit.allAgree || !['steady', 'quick'].includes(habit.type)) continue
+        expect(habit.type === 'steady' ? steady : quick).toBeGreaterThan(1)
+        mostly += 1
+      }
+    }
+    expect(mostly).toBeGreaterThan(20)
+    expect(dropped).toBeGreaterThan(20)
   })
 })
 

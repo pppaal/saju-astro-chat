@@ -15,7 +15,7 @@ import { bi, fill, fillPart, joined } from '../text/fill'
 import type { Bi, DateGroup, Who } from '../types'
 import { hold, type Couple } from './couple'
 import type { Proposed } from './dayList'
-import { animalFacts, isHard, STRENGTH } from './dayReasons'
+import { animalFacts, isHard, isPictureOnly, STRENGTH } from './dayReasons'
 import { reason, wordsIn } from './reason'
 
 const BOTH = [0, 1] as const
@@ -37,10 +37,18 @@ function tiesOf(couple: Couple, { branch }: MonthForTwo): AnimalFact[] {
   return BOTH.flatMap((who) => (found[who][0] ? [{ ...found[who][0], who }] : []))
 }
 
-/** "the old partner of Ana's Dog day", "the helper of the Candle, and that's Ben" */
-function sayTie(couple: Couple, { kind, who, Y }: AnimalFact): Bi {
-  if (kind === 'helper')
-    return fillPart(MONTH_TIE.helper, { ...hold(couple, { N: who as Who }), Y })
+/** "Ben's Candle", and "the Candle" for somebody without a name. */
+const pictureOf = (couple: Couple, who: Who, Y: Bi): Bi =>
+  isPictureOnly(couple, who, Y)
+    ? { en: `the ${Y.en}`, ko: Y.ko }
+    : { en: `${couple.labels[who].en}’s ${Y.en}`, ko: `${couple.labels[who].ko}의 ${Y.ko}` }
+
+/** "the old partner of Ana's Dog day", "one of the two helpers of Ben's Candle" */
+function sayTie(couple: Couple, { kind, who, Y }: AnimalFact, i: number, all: AnimalFact[]): Bi {
+  if (kind === 'helper') {
+    const row = i > 0 && all[0].kind === 'helper' ? MONTH_TIE.helperToo : MONTH_TIE.helper
+    return fillPart(row, { P: pictureOf(couple, who as Who, Y) })
+  }
   const half = kind.endsWith('Year') ? 'year' : kind.endsWith('Month') ? 'month' : 'day'
   const o =
     who === 'both'
@@ -57,7 +65,7 @@ export function writeMonths(
 ): DateGroup | null {
   if (!best) return null
   const X = ANIMAL_NAME[ANIMAL_OF_BRANCH[best.branch]]
-  const [p, q] = tiesOf(couple, best).map((fact) => sayTie(couple, fact))
+  const [p, q] = tiesOf(couple, best).map((fact, i, all) => sayTie(couple, fact, i, all))
   if (!p && !only) return null
   const whys = [
     ...(q ? [reason(WHY_MONTH.two, { X, p, q }, 'saju')] : []),

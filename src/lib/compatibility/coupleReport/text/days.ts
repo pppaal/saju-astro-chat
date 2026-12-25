@@ -117,17 +117,23 @@ export const DAY_FACT: Readonly<Record<DayFactKind, FactRows>> = {
     ],
     again: ['{i}, and {X} and {Y} are on the same team.', '{i}. {X|과} {Y|은} 한편이니까요.'],
   },
-  /** {Y} is the picture of the birthday here: every picture has two animals that help it. */
+  /**
+   * {Y} is the picture of the birthday here: every picture has two animals that help it. Somebody
+   * without a name is that picture already, so `again` says it for them.
+   */
   helper: {
     one: [
-      '{i}. The {X} is the helper of the {Y}, and that’s {N}.',
-      '{i}. {X|은} {Y|을} 돕는 동물이고, {N}이 {Y|이에요}.',
+      '{i}. {N} is the {Y}, and the {X} is one of its two helpers.',
+      '{i}. {N}은 {Y|이에요}. {X|은} {Y|을} 돕는 두 동물 가운데 하나고요.',
     ],
     both: [
-      '{i}. The {X} is the helper of the {Y}, and that’s both of you.',
-      '{i}. {X|은} {Y|을} 돕는 동물이고, 두 분 다 {Y|이에요}.',
+      '{i}. You’re both the {Y}, and the {X} is one of its two helpers.',
+      '{i}. 두 분 다 {Y|이에요}. {X|은} {Y|을} 돕는 두 동물 가운데 하나고요.',
     ],
-    again: ['{i}, the helper of the {Y}.', '{i}. {Y|을} 돕는 동물이니까요.'],
+    again: [
+      '{i}, one of the two helpers of the {Y}.',
+      '{i}. {Y|을} 돕는 두 동물 가운데 하나니까요.',
+    ],
   },
   /** {F} from FEEDS_DAY, {w} is the element of the birthday with its article. */
   feeds: {
@@ -268,12 +274,16 @@ export const DAY_FACT_TOO: Readonly<Record<DayFactKind, AlsoRows>> = {
       '{N}이 태어난 {Y}의 달과{J} 한편이에요.',
     ],
   },
+  /** {P} is "Ana, the Candle", or the picture alone for somebody without a name. */
   helper: {
     also: [
-      'It’s also {z} day, the helper of the {Y}, and that’s {N}.',
-      '{Z}의 날이기도 해요. {Y}인 {N}을 돕는 동물이에요.',
+      'It’s also {z} day, one of the two helpers of {P}.',
+      '{Z}의 날이기도 해요. {P|을} 돕는 두 동물 가운데 하나예요.',
     ],
-    same: ['It’s the helper of the {Y}, too, and that’s {N}.', '{Y}인 {N}을 돕는 동물이기도 해요.'],
+    same: [
+      'It’s also one of the two helpers of {P}.',
+      '{P|을} 돕는 두 동물 가운데 하나이기도 해요.',
+    ],
   },
   feeds: {
     also: [
