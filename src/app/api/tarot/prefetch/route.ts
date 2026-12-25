@@ -45,9 +45,10 @@ export const POST = withApiMiddleware(
     const spreadCardCount = tarotThemes
       .find((t) => t.id === categoryId)
       ?.spreads.find((s) => s.id === spreadId)?.cardCount
-    const creditResult = await checkCreditsOnly('reading', tarotCreditCostFor(spreadCardCount ?? 1))
+    const creditCost = tarotCreditCostFor(spreadCardCount ?? 1)
+    const creditResult = await checkCreditsOnly('reading', creditCost)
     if (!creditResult.allowed) {
-      return creditErrorResponse(creditResult)
+      return creditErrorResponse(creditResult, creditCost)
     }
 
     // 예전엔 여기서 apiClient.post('/api/tarot/prefetch', …) 로 *자기 자신* 경로에

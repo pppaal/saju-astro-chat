@@ -115,8 +115,13 @@
   "close": "Close",
   "credits": {
     "depleted": {
-      "title": "You're out of credits",
-      "description": "You've used all your credits. Top up to keep getting readings and counseling."
+      "title": "Not enough credits",
+      "description": "This needs more credits than you have, so it didn’t start. No credits were used.",
+      "titleNone": "You're out of credits",
+      "takesHas": "This takes {required} credits. You have {remaining}.",
+      "takesOneHas": "This takes 1 credit. You have {remaining}.",
+      "takes": "This takes {required} credits. That’s more than you have, so it didn’t start. No credits were used.",
+      "takesOne": "This takes 1 credit. That’s more than you have, so it didn’t start. No credits were used."
     },
     "low": {
       "title": "You have {count} credits left",
@@ -131,6 +136,10 @@
       "title": "Starter pack",
       "meta": "{credits} credits · the cheapest way to start",
       "cta": "Start now"
+    },
+    "pack": {
+      "enough": "Enough for this",
+      "credits": "{credits} credits"
     },
     "seeAllPacks": "See all packs",
     "purchase": "Buy credits"

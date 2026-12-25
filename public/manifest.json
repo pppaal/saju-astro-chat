@@ -1,7 +1,7 @@
 {
   "name": "DestinyPal - AI Fortune & Astrology",
   "short_name": "DestinyPal",
-  "description": "AI Spiritual Mental Care Platform - Diagnose with Fate, Analyze with Psychology, Heal with Spirituality",
+  "description": "Your saju (Korean astrology) and your birth chart, read together. Ask a question, draw tarot cards, compare two people, and see your good days.",
   "start_url": "/",
   "id": "/",
   "display": "standalone",

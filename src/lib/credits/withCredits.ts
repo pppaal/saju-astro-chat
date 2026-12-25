@@ -163,8 +163,11 @@ export async function checkCreditsOnly(
 
 /**
  * NextResponse 에러 반환 헬퍼
+ *
+ * `required` 는 거절된 동작에 드는 크레딧(라우트가 방금 확인하려던 그 값)이다. 답에 싣기만 한다 —
+ * 화면이 "2크레딧이 드는데 1개 있어요" 라고 말할 수 있게. 과금 판단에는 쓰지 않는다.
  */
-export function creditErrorResponse(result: CreditCheckResult): NextResponse {
+export function creditErrorResponse(result: CreditCheckResult, required?: number): NextResponse {
   // 비로그인 → 401. 클라이언트(apiFetch)가 전역 "로그인 유도" 모달을 띄운다.
   if (result.errorCode === 'not_authenticated') {
     return NextResponse.json({ error: result.error, code: result.errorCode }, { status: 401 })
@@ -174,6 +177,7 @@ export function creditErrorResponse(result: CreditCheckResult): NextResponse {
     {
       error: result.error,
       code: result.errorCode,
+      required,
       remaining: result.remaining,
       limitInfo: result.limitInfo,
       upgradeUrl: '/pricing',

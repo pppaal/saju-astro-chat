@@ -110,7 +110,7 @@ export const POST = withApiMiddleware(
       const creditResult = await checkCreditsOnly('reading', creditCost)
       if (!creditResult.allowed) {
         recordApiRequest('tarot', 'generate', 'error')
-        return creditErrorResponse(creditResult)
+        return creditErrorResponse(creditResult, creditCost)
       }
 
       const drawnCards = drawCards(spread.cardCount)

@@ -731,9 +731,9 @@ export function useTarotGame(options: UseTarotGameOptions = {}): UseTarotGameRet
           const errorData = await response.json().catch(() => ({ error: 'Unknown error' }))
           handledApiError = true
           tarotLogger.error('Tarot API error', { status: response.status, errorData })
-          // 크레딧 소진(402) → 인라인 에러 화면 대신 전역 크레딧 안내 모달.
+          // 크레딧 소진(402) → 인라인 에러 화면 대신 전역 크레딧 안내 모달(답에 있던 수와 함께).
           if (response.status === 402) {
-            if (mountedRef.current) showDepleted()
+            if (mountedRef.current) showDepleted(errorData)
             creditExhausted = true
           } else if (response.status === 401) {
             // 세션이 끝났거나 아직 확인 전에 뽑음 — 에러 화면 대신 가입·로그인 안내(고른 자리 유지).
