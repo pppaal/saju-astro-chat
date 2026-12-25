@@ -240,6 +240,11 @@ export function rankSeasons(
 
 // ─── 글 ──────────────────────────────────────────────────────────────────────────────
 
+/** 같은 오행이 몇 해째인가 — 두 해째면 '2026년에도'로 적는다. 육십갑자에서 한 오행은 많아야 네 해를 잇는다. */
+const NTH: Readonly<Record<number, readonly [en: string, ko: string]>> = {
+  1: ['third', '세'],
+  2: ['fourth', '네'],
+}
 /** 센 까닭들 — 글자('未 토 구신')와, 일주와의 만남 가운데 앞선 것 하나('일 戌 형'). */
 export function whyOf(
   p: TellPerson,
@@ -249,11 +254,20 @@ export function whyOf(
   lang: SheetLang
 ): string[] {
   const last = yearIn(s) - 1
-  const lastPair = row === 'year' ? yearPair(p, last) : null
-  const again = (char: string) =>
-    lastPair && [lastPair.stem, lastPair.branch].some((c) => elementOf(c) === elementOf(char))
-      ? L(lang, ` as in ${last}`, ` ${last}년에도`)
-      : ''
+  const brings = (year: number, char: string) => {
+    const pair = row === 'year' ? yearPair(p, year) : null
+    return !!pair && [pair.stem, pair.branch].some((c) => elementOf(c) === elementOf(char))
+  }
+  const again = (char: string) => {
+    if (!brings(last, char)) return ''
+    // 긴 메모는 몇 해째인지도 센다 — 앞의 한 해만 적으면 답이 세 해째를 두 해째라고 한다.
+    let first = last
+    while (p.long && brings(first - 1, char)) first--
+    const [en, ko] = NTH[last - first] ?? []
+    return en
+      ? L(lang, ` for the ${en} year in a row since ${first}`, ` ${first}년부터 ${ko} 해째`)
+      : L(lang, ` as in ${last}`, ` ${last}년에도`)
+  }
   const letters = hits.flatMap((h) => {
     // 용신이 태어난 시간에 기대면 세기만 하고 이름은 적지 않는다.
     if (h.what !== 'letter' || !p.helpfulKnown) return []

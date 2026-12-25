@@ -4,7 +4,7 @@
  * 사실도 없다. 순수.
  */
 import type { Fact, TellPerson } from '@/lib/destiny/mustTell/facts'
-import { changePlain, meant } from '@/lib/destiny/mustTell/plain'
+import { changePlain, meant, snagPlain } from '@/lib/destiny/mustTell/plain'
 import { both, type TopicKey } from '@/lib/destiny/mustTell/text'
 import { L } from '@/lib/destiny/rawTables/words'
 import {
@@ -63,8 +63,11 @@ const BRIGHT: Readonly<Record<string, readonly [en: string, ko: string]>> = {
 /** 어느 때의 화록이나 화기 하나 — 들어가는 타고난 궁의 id 와 글. */
 export interface ZiweiChange {
   id: 'lu' | 'ji'
+  star: string
   palace: string
   text: string
+  /** 어디에서인지 뺀 글 — '서류에 빠진 것이나 실수가 생김(화기 문창)'. 화기에만. */
+  bare?: string
 }
 
 export function ziweiFacts(
@@ -85,7 +88,21 @@ export function ziweiFacts(
       .map((t, i) => {
         const id = t.transformation.id as 'lu' | 'ji'
         const plain = changePlain({ id, star: t.star.id, palace: t.palace.id }, lang, love)
-        return { id, palace: t.palace.id, text: meant(plain, names[i], lang) }
+        return {
+          id,
+          star: t.star.id,
+          palace: t.palace.id,
+          text: meant(plain, names[i], lang),
+          ...(id === 'ji'
+            ? {
+                bare: meant(
+                  snagPlain(t.star.id, lang),
+                  `${changeName(t.transformation, lang).split(' ')[0]} ${starName(t.star, lang)}`,
+                  lang
+                ),
+              }
+            : {}),
+        }
       })
   }
   /** 그때가 놓이는 궁과, 그때의 화록과 화기. */

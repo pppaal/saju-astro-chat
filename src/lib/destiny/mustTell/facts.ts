@@ -93,6 +93,8 @@ export interface TellPerson {
 const PARTNER_YEARS = 5
 /** 긴 메모가 해마다 적는 앞날(longYears.ts). */
 export const YEARS_AHEAD = 10
+/** 올해의 오행이 몇 해째인지 셀 만큼 — 한 오행은 많아야 네 해를 잇는다. */
+const YEARS_BACK = 3
 
 /** 메모에 드는 것만 계산한다 — 프로그레션과 솔라 리턴은 없다. years 는 질문이 짚은 해. */
 export async function loadTellPerson(
@@ -112,7 +114,7 @@ export async function loadTellPerson(
   const view = await loadSheetView(person, {
     ...opts,
     years: {
-      back: Math.max(1, ...named.map((y) => thisYear - y + 1)),
+      back: Math.max(opts.long ? YEARS_BACK : 1, ...named.map((y) => thisYear - y + 1)),
       ahead: Math.max(
         (opts.long ? YEARS_AHEAD : PARTNER_YEARS) + 1,
         ...named.map((y) => y - thisYear + 1)

@@ -61,6 +61,9 @@ const SNAG: Readonly<Record<string, Pair>> = {
   tanlang: p('wanting too much at once costs them', '한꺼번에 욕심내다 손해 봄'),
 }
 
+/** 화기 하나가 무엇에 걸리나 — 두 사람에게 같은 달이면 자리 없이 한 번만 적는다. */
+export const snagPlain = (star: string, lang: SheetLang): string => pick(SNAG, star, lang)
+
 /** '집이나 가게 자리에서 돈 문제로 막힘' / 'money gets stuck around home or business premises'. */
 export function changePlain(
   { id, star, palace }: { id: 'lu' | 'ji'; star: string; palace: string },
@@ -124,7 +127,7 @@ const TARGET: Readonly<Record<string, Pair>> = {
 const PASSING: Readonly<Record<string, readonly [easy: Pair, hard: Pair]>> = {
   Jupiter: [
     p('grow and get help', '커지고 도움을 받음'),
-    p('get bigger than they can handle', '감당하기 어렵게 커지기 쉬움'),
+    p('get bigger than they can handle', '감당하기 어렵게 커짐'),
   ],
   Saturn: [
     p('settle into something steady', '차분히 자리를 잡음'),
@@ -132,15 +135,15 @@ const PASSING: Readonly<Record<string, readonly [easy: Pair, hard: Pair]>> = {
   ],
   Uranus: [
     p('do well with something new', '새로운 방식으로 잘됨'),
-    p('change without warning', '예고 없이 바뀌기 쉬움'),
+    p('change without warning', '예고 없이 바뀜'),
   ],
   Neptune: [
     p('improve with imagination and kindness', '상상과 배려로 나아짐'),
-    p('get unclear and easy to misread', '분명하지 않아 잘못 보기 쉬움'),
+    p('get unclear and easy to misread', '분명하지 않아 잘못 보게 됨'),
   ],
   Pluto: [
     p('change deeply for the better', '깊은 데서부터 나아짐'),
-    p('turn into a struggle over control', '누가 정하느냐로 다투기 쉬움'),
+    p('turn into a struggle over control', '누가 정하느냐로 다투게 됨'),
   ],
 }
 /** '말과 서류가 늦어지고 부담이 됨' / 'talks and paperwork get slower and heavier'. */
