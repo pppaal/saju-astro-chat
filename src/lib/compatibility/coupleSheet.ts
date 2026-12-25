@@ -890,21 +890,30 @@ const BEST_DAYS = 5
 /** 날을 묻지 않고 달만 말했을 때('계약은 2월에 하려고요') — 답이 날짜 하나를 말할 수 있게. */
 const PLAN_DAYS = 3
 const JOINS = new Set(['천간합', '지지육합', '지지삼합', '반합'])
+const JOINED = { en: 'a join with the day letters', ko: '일주와 합' }
 
 interface PickedDay {
   ymd: string
+  /** 그날만의 셈 — 0 이하면 좋은 날이 아니다. */
+  count: number
+  /** 순서 — 사랑의 일이면 그날이 든 달의 점수를 더한 것. */
   score: number
-  /** 두 사람에게 왜 맞는지 — 없으면 ''. */
-  why: string
+  /** 저마다의 까닭과 걸리는 것. */
+  why: Readonly<Record<Who, readonly string[]>>
+  but: Readonly<Record<Who, readonly string[]>>
+  /** 두 배우자 자리와 삼합. */
+  trine: boolean
   /** 일지가 부딪히는 사람. */
   clash: Who[]
   /** 그날이 든 달이 두 사람에게 조심할 때인가. */
   hardMonth: boolean
 }
+const WHO: readonly Who[] = ['A', 'B']
+const suits = (d: PickedDay) => WHO.filter((w) => d.trine || d.why[w].length).length
 
 /**
- * 날마다의 셈은 달의 셈(scoreCoupleMonths) 그대로고, 그날이 든 달의 점수를 더한다 — 결혼식 줄이 피하라고 한 달의
- * 날을 권하지 않게. 짝이 아닌 두 사람과 사랑의 일이 아닌 날(forLove: false)은 저마다의 일주와 만나는 일만 센다.
+ * 날마다의 셈은 달의 셈(scoreCoupleMonths) 그대로고, 그날이 든 달의 점수를 더해 줄을 세운다 — 결혼식 줄이 피하라고
+ * 한 달의 날을 권하지 않게. 짝이 아닌 두 사람과 사랑의 일이 아닌 날(forLove: false)은 저마다의 일주와 만나는 일만 센다.
  */
 function scoreDays(
   v: CoupleView,
@@ -919,35 +928,62 @@ function scoreDays(
   return dates.map((ymd) => {
     const { stem, branch } = dayPillarOf(ymd)
     const day = score({ from: ymd, through: ymd, stem, branch })
-    const clash = (['A', 'B'] as const).filter((w) => (w === 'A' ? day.a : day.b).seat === 'clash')
+    const each = <T>(say: (h: PickedHalf, w: Who) => T) => ({
+      A: say(day.a, 'A'),
+      B: say(day.b, 'B'),
+    })
+    const hit = each((h) => h.seat === 'clash')
+    const base = { ymd, clash: WHO.filter((w) => hit[w]) }
+    // 띠(연지)와 부딪히는 날도 식을 올리는 날로는 덜 좋다.
+    const but = each((h) => [
+      ...(h.seat === 'light' ? [L(lang, 'small friction', '작은 마찰')] : []),
+      ...(h.self ? [L(lang, 'a clash with the self letter', '본인 글자와 충')] : []),
+      ...(forLove && h.home ? [L(lang, 'a clash with the year letters', '연주와 충')] : []),
+    ])
     if (!forLove) {
-      const joined = (w: Who) =>
-        periodRelations(natal[w], stem, branch).filter(
-          (r) => r.natalPillar === 'day' && JOINS.has(r.kind)
-        ).length
-      const own = { A: joined('A'), B: joined('B') }
-      const word = (n: number) => (n ? [L(lang, 'a join with the day letters', '일주와 합')] : [])
-      const self = [day.a, day.b].filter((h) => h.self || h.seat === 'light').length
-      const why = perPerson({ A: word(own.A), B: word(own.B) }, lang)
-      return { ymd, score: own.A + own.B - self, why, clash, hardMonth: false }
+      const joins = each(
+        (_, w) =>
+          periodRelations(natal[w], stem, branch).filter(
+            (r) => r.natalPillar === 'day' && JOINS.has(r.kind)
+          ).length
+      )
+      const why = each((_, w) => (joins[w] ? [JOINED[lang]] : []))
+      const count = joins.A + joins.B - WHO.filter((w) => but[w].length).length
+      return { ...base, count, score: count, why, but, trine: false, hardMonth: false }
     }
     const [w] = monthWindows({ start: ymd, end: ymd }, v.timeZone)
     const month = monthOf.get(w.startDate) ?? score({ ...w, from: w.startDate, through: w.endDate })
     monthOf.set(w.startDate, month)
-    const why = [
-      perPerson({ A: signReasons(day.a.love, lang), B: signReasons(day.b.love, lang) }, lang),
-      day.trine ? TRIO[lang] : '',
-    ]
-    // 띠(연지)와 부딪히는 날도 식을 올리는 날로는 덜 좋다.
-    const home = [day.a, day.b].filter((h) => h.home).length
+    const count = day.score - [day.a, day.b].filter((h) => h.home).length
     return {
-      ymd,
-      score: day.score + month.score - home,
-      why: why.filter(Boolean).join('; '),
-      clash,
+      ...base,
+      count,
+      score: count + month.score,
+      why: each((h) => signReasons(h.love, lang)),
+      but,
+      trine: day.trine,
       hardMonth: strains(month),
     }
   })
+}
+
+/** 누구에게 좋은 날인지부터 — '(only for {A}; but {B}: small friction)', '(for both, {A}: … / {B}: …)'. */
+function whoseDay(d: PickedDay, lang: SheetLang, forLove: boolean): string {
+  const one = suits(d) === 2 ? null : d.why.A.length ? NAME.A : NAME.B
+  const whom = one
+    ? L(lang, `only for ${one}`, `${one}에게만`)
+    : L(lang, 'for both', '두 사람 모두에게')
+  // 할 말의 날은 까닭이 하나뿐이라 줄 앞에 한 번 적는다.
+  const [a, b] = [d.why.A.join(', '), d.why.B.join(', ')]
+  const same = !!one || a === b
+  const why = !forLove ? '' : same ? a || b : perPerson(d.why, lang)
+  const but = perPerson(d.but, lang)
+  const said = [
+    `${whom}${why && (same ? ': ' : ', ')}${why}`,
+    d.trine ? TRIO[lang] : '',
+    but ? L(lang, `but ${but}`, `다만 ${but}`) : '',
+  ]
+  return paren(said, lang)
 }
 
 /** 고른 날과 뺄 날 한 줄씩, 그다음 날마다의 줄 — 많이 물었으면 고른 날의 줄만. */
@@ -959,11 +995,12 @@ function dayLines(
 ): string[] {
   const forLove = v.love && opts.forLove !== false
   const all = scoreDays(v, dates, lang, forLove)
-  const open = all.filter((d) => !d.clash.length && d.why)
+  const open = all.filter((d) => !d.clash.length && suits(d) && d.count > 0)
   const calm = open.filter((d) => !d.hardMonth)
-  const best = [...(calm.length ? calm : open)]
-    .sort((x, y) => y.score - x.score || x.ymd.localeCompare(y.ymd))
-    .slice(0, opts.best)
+  const ranked = [...(calm.length ? calm : open)].sort(
+    (x, y) => y.score - x.score || suits(y) - suits(x) || x.ymd.localeCompare(y.ymd)
+  )
+  const best = ranked.slice(0, opts.best)
   const day = (ymd: string) => {
     const [wd, date] = [weekdayOf(ymd, lang), dateWords(ymd, lang)]
     return L(lang, `${wd}, ${date}`, `${date}(${wd})`)
@@ -979,9 +1016,7 @@ function dayLines(
   return [
     ...(best.length
       ? [
-          `- ${L(lang, `Days that fit both best in ${time}, the best first`, `${time} 가운데 두 사람에게 가장 맞는 날, 좋은 것부터`)}: ${best
-            .map((d) => `${day(d.ymd)}${paren([d.why], lang)}`)
-            .join('; ')}`,
+          `- ${L(lang, `Good days in ${time}`, `${time} 가운데 좋은 날`)}${forLove ? '' : paren([JOINED[lang]], lang)}${byRank(ranked, best.length, lang, (d) => `${day(d.ymd)}${whoseDay(d, lang, forLove)}`)}`,
         ]
       : []),
     ...(out.length && out.length < all.length
@@ -993,6 +1028,26 @@ function dayLines(
       : []),
     ...rows.flatMap((d) => sheetLine('extra day', () => coupleDayRow(v, d, lang))),
   ]
+}
+
+/** 점수가 같은 날은 같다고 적는다 — ', the best first: X; then, equally good: Y; Z'. 자리가 없는 같은 날은 수만. */
+function byRank(
+  ranked: readonly PickedDay[],
+  n: number,
+  lang: SheetLang,
+  say: (d: PickedDay) => string
+): string {
+  const best = ranked.slice(0, n)
+  const scores = [...new Set(best.map((d) => d.score))]
+  const more = ranked.slice(n).filter((d) => d.score === scores.at(-1)).length
+  const groups = scores.map((score, i) => {
+    const days = best.filter((d) => d.score === score).map(say)
+    if (more && i === scores.length - 1) days.push(L(lang, `and ${more} more`, `그 밖에 ${more}일`))
+    const equal = days.length > 1 ? L(lang, 'equally good: ', '똑같이 좋음: ') : ''
+    return `${equal}${days.join('; ')}`
+  })
+  const first = groups.length > 1 ? L(lang, ', the best first', ', 좋은 것부터') : ''
+  return `${first}: ${groups.join(L(lang, '; then ', '; 다음 '))}`
 }
 
 // ─── 질문에 따라 덧붙는 줄 ────────────────────────────────────────────────────────────────

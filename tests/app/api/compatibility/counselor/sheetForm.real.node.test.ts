@@ -175,7 +175,7 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
     const day = await send(['Yes, July.', 'Go on.', 'Which day in October 2028 is best?'])
     // The best days of the time asked about, chosen by code, each with its own row; no whole month.
     expect(day.userPrompt).toMatch(
-      /\n- Days that fit both best in the time asked about, the best first: [^\n]*Oct \d+, 2028/
+      /\n- Good days in the time asked about, the best first: [^\n]*Oct \d+, 2028 \((?:for both|only for \w+)/
     )
     const rows = day.userPrompt.match(
       /\n- [A-Z][a-z]{2}, Oct \d+, 2028: [^\n]*Leo: [^\n]* \/ June: /g
@@ -189,15 +189,16 @@ describeRealEphemeris('the short form of the counselor for two people', () => {
   it('"when do I tell her?" gets days of the next two weeks, "till march" none of March', async () => {
     const turns = ['Her mom has been here a month. Should I say something?', 'Yes.']
     const when = await send([...turns, 'ok when do i tell her'])
-    const near = /\n- Days that fit both best in the next two weeks, the best first: ([^\n]*)/
+    const near =
+      /\n- Good days in the next two weeks \(a join with the day letters\)[^:]*: ([^\n]*)/
     expect(when.userPrompt.match(near)?.[1]).toMatch(/(?:Dec \d+, 2026|Jan \d+, 2027)/)
     expect(when.userPrompt).not.toMatch(/partner's place/)
     const till = await send([...turns, 'she wants to stay till march. now what'])
     // The month itself is in the stored sheet.
     expect(till.cachedUserContext).toMatch(/\n- Mar \d+ to Apr \d+, 2027: /)
-    expect(till.userPrompt).not.toContain('Days that fit both')
+    expect(till.userPrompt).not.toContain('Good days in')
     const trip = await send('Is a romantic weekend away in april a good idea?')
-    expect(trip.userPrompt).toMatch(/\n- Days that fit both best in the time asked about/)
+    expect(trip.userPrompt).toMatch(/\n- Good days in the time asked about/)
   })
 
   it('June the person is not June the month', async () => {

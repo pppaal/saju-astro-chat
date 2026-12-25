@@ -364,7 +364,7 @@ const pickLine = (lines: readonly string[] | undefined, ...starts: string[]) =>
 const seatsOf = (c: CoupleCase) => [natalOf(c, 'A').day![1], natalOf(c, 'B').day![1]]
 
 /** Lines in our own words, not rows of letters. */
-const OWN_WORDS = /^- (Wedding|사주의|Days |물은 때|그 가운데)/
+const OWN_WORDS = /^- (Wedding|사주의|Good days|Days |물은 때|앞으로 두 주|그 가운데)/
 
 describe('couple sheet: our count', () => {
   const adults = coupleCases(420, 909)
@@ -563,7 +563,7 @@ describe('couple sheet: our count', () => {
     for (const lang of LANGS) {
       const extra = coupleExtraRows(v, { dates }, lang)
       const line = (start: RegExp) => extra.find((l) => start.test(l))!
-      const best = read.datesIn(line(/^- (Days that fit|물은 때 가운데)/), lang)
+      const best = read.datesIn(line(/^- (Good days|물은 때 가운데)/), lang)
       expect(best).toHaveLength(5)
       expect(best.filter((d) => bad.includes(d) || !dates.includes(d))).toEqual([])
       expect(read.datesIn(line(/^- (Days to leave out|그 가운데 뺄)/), lang)).toEqual(bad)
@@ -581,7 +581,7 @@ describe('couple sheet: our count', () => {
     const LOVE = /partner|love|romance|배우자|연인|애인|연애/i
     for (const lang of LANGS) {
       const fits = (extra: string[]) =>
-        extra.filter((l) => /^- (Days that fit|(?:물은 때|앞으로 두 주) 가운데)/.test(l))
+        extra.filter((l) => /^- (Good days|(?:물은 때|앞으로 두 주) 가운데)/.test(l))
       const [line, ...rest] = fits(coupleExtraRows(v, { soon, forLove: false }, lang))
       expect(rest).toEqual([])
       expect(line).toContain(lang === 'ko' ? '앞으로 두 주' : 'the next two weeks')
@@ -596,6 +596,87 @@ describe('couple sheet: our count', () => {
       // 'She stays till March': nothing is planned in March.
       expect(fits(coupleExtraRows(v, { ...march, plan: false }, lang))).toEqual([])
     }
+  })
+
+  /** What a day does to the day letters of one person, from the textbook tables. */
+  const talkOf = (ymd: string, natal: Partial<Record<Place, string>>) => {
+    const gz = sky.dayPillarByAnchor(ymd)
+    const met = meetsRef(gz, natal, false).filter((m) => m.split(' ')[1] === 'day')
+    const rubs = pairKinds(gz[1], natal.day![1], 'branch').some((k) =>
+      /harm|rese|brea|puni/.test(k)
+    )
+    return {
+      joins: met.filter((m) => /^(join|trio|half) /.test(m)).length,
+      clash: clashes(gz[1], natal.day![1]),
+      friction: rubs || pairKinds(gz[0], natal.day![0], 'stem').includes('clash'),
+    }
+  }
+
+  it('says for whom each good day is, what is equal, and what rubs; a day that counts nothing is none', async () => {
+    const seen = { both: 0, one: 0, but: 0, equal: 0, then: 0, more: 0 }
+    for (const c of cases) {
+      const v = await viewOf(c)
+      const soon = Array.from({ length: 14 }, (_, i) => sky.addDaysYmd(v.today, i))
+      const natal = { A: natalOf(c, 'A'), B: natalOf(c, 'B') }
+      const all = soon.map((ymd) => {
+        const [A, B] = [talkOf(ymd, natal.A), talkOf(ymd, natal.B)]
+        const count = A.joins + B.joins - Number(A.friction) - Number(B.friction)
+        return { ymd, A, B, count: A.clash || B.clash ? 0 : count }
+      })
+      const good = all.filter((d) => d.count > 0)
+      for (const lang of LANGS) {
+        const about = `${lang} ${describeCouple(c)}`
+        const ko = lang === 'ko'
+        const line = coupleExtraRows(v, { soon, forLove: false }, lang).find((l) =>
+          l.startsWith(ko ? '- 앞으로 두 주 가운데 좋은 날' : '- Good days in the next two weeks')
+        )!
+        const [, label, tail] = /^(.*?): (.*)$/.exec(line)!
+        const parts = tail.split(/; (?![^()]*\))/)
+        const days = parts.filter((p) => read.datesIn(p, lang).length)
+        const best = days.map((p) => good.find((d) => d.ymd === read.datesIn(p, lang)[0])!)
+        expect(best.every(Boolean), `${line} ${about}`).toBe(true)
+        expect(best).toHaveLength(Math.min(3, good.length))
+        const counts = best.map((d) => d.count)
+        const others = good.filter((d) => !best.includes(d))
+        expect(counts, about).toEqual([...counts].sort((x, y) => y - x))
+        expect(
+          others.every((d) => d.count <= counts.at(-1)!),
+          about
+        ).toBe(true)
+        best.forEach((d, i) => {
+          const both = d.A.joins && d.B.joins
+          const only = d.A.joins ? '{A}' : '{B}'
+          const whom = both
+            ? ko
+              ? '두 사람 모두에게'
+              : 'for both'
+            : ko
+              ? `${only}에게만`
+              : `only for ${only}`
+          expect(days[i], about).toContain(`(${whom}`)
+          const said = days[i].split(ko ? '다만 ' : 'but ')[1] ?? ''
+          const rubs = (['A', 'B'] as const).filter((w) => d[w].friction)
+          for (const w of ['A', 'B'] as const)
+            expect(said.includes(`{${w}}`) || /both|모두/.test(said), `${days[i]} ${about}`).toBe(
+              d[w].friction
+            )
+          seen[both ? 'both' : 'one']++
+          if (rubs.length) seen.but++
+        })
+        // A tie is called one, in the line and with the days it has no room for.
+        const more = others.filter((d) => d.count === counts.at(-1)).length
+        const same = (n: number) =>
+          counts.filter((x) => x === n).length + (n === counts.at(-1) ? more : 0)
+        const ties = [...new Set(counts)].filter((n) => same(n) > 1).length
+        expect(line.split(ko ? '똑같이 좋음' : 'equally good').length - 1, line).toBe(ties)
+        expect(/(?:and|그 밖에) (\d+)/.exec(parts.at(-1)!)?.[1] ?? '0', line).toBe(String(more))
+        expect(/best first|좋은 것부터/.test(label), line).toBe(new Set(counts).size > 1)
+        if (ties) seen.equal++
+        if (more) seen.more++
+        if (new Set(counts).size > 1) seen.then++
+      }
+    }
+    for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(0)
   })
 
   it('brings the rows of any other time that is asked for, once', async () => {
