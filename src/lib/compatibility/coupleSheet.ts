@@ -28,6 +28,8 @@ export interface CoupleInput {
 export type CoupleOptions = Omit<SheetOptions, 'love'> & {
   /** 이미 짝이 아니라고 아는 호출자만 false 로 끈다. 켜는 값은 없다. */
   love?: boolean
+  /** 자미두수도 싣나 — 사주와 점성을 함께 볼 때만 듣는다(rawTables/load withZiwei). */
+  ziwei?: boolean
 }
 /** 두 사람이 함께 보는 시계. */
 export const zoneOf = (input: CoupleInput, opts: Pick<CoupleOptions, 'viewerTimeZone'>) =>

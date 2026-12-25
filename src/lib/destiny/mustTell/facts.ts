@@ -467,7 +467,7 @@ export function tellFacts(p: TellPerson, lang: SheetLang) {
       L(
         lang,
         `yearly house (profection) at age ${age} ${n} ${sign} ruled by ${ruler}`,
-        `연주(프로펙션) ${age}세 ${n} ${sign} ${ruler}`
+        `프로펙션 ${age}세 ${n} ${sign} ${ruler}`
       )
     )
   }

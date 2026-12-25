@@ -1,7 +1,8 @@
 /**
  * 두 사람 상담의 계산 원본 표 — 저장된 글을 꺼내거나 만들고(coupleRawTables), 이번 질문에 덧붙는 표를 만든다
- * (COUNSELOR_FORM=sheet). 저장하는 글에는 이름이 없다: 이름 자리({A} · {B})는 꺼낸 뒤에 채운다.
+ * (COUNSELOR_FORM=long · sheet). 저장하는 글에는 이름이 없다: 이름 자리({A} · {B})는 꺼낸 뒤에 채운다.
  */
+import { isLong } from '@/lib/config/counselorForm'
 import type { CoupleTurnInput } from '@/lib/compatibility/compatCounselorContext'
 import { coupleNeeds } from '@/lib/compatibility/coupleManifest'
 import { buildCoupleMustTell } from '@/lib/compatibility/coupleMustTell'
@@ -50,7 +51,8 @@ function materials(turn: Turn) {
     relation: relationOf(turn.relation),
   }
   const sources = { saju: turn.sources.saju, astro: turn.sources.astro && turn.withAstro }
-  return { input, opts: { now: turn.now, viewerTimeZone: turn.viewerTz, sources } }
+  const opts = { now: turn.now, viewerTimeZone: turn.viewerTz, sources, ziwei: isLong() }
+  return { input, opts }
 }
 
 const named = (text: string, { names, lang }: Turn) => {
@@ -72,12 +74,17 @@ export async function ensureCoupleSheet(
     turn.viewerTz,
     coupleRawBirthStamp(input, opts),
   ]
-  const keys = sheetKeys('two', turn.lang, opts.sources, {
-    birth: who,
-    today: [...who, ymdInTz(turn.now, turn.viewerTz)],
-  })
+  const { sources, ziwei } = opts
+  const keys = sheetKeys(
+    'two',
+    turn.lang,
+    { ...sources, ziwei },
+    {
+      birth: who,
+      today: [...who, ymdInTz(turn.now, turn.viewerTz)],
+    }
+  )
   const { lang } = turn
-  const { sources } = opts
   const {
     birth,
     today,

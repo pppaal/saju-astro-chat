@@ -19,3 +19,5 @@ export function counselorForm(
 
 /** 계산 원본 표를 싣는 모양인가 — 긴 답과 짧은 답이 같은 표를 쓴다. */
 export const usesSheet = (form: CounselorForm = counselorForm()): boolean => form !== 'rules'
+/** 긴 답인가 — 긴 부탁, 자미두수, 때마다 그 안의 날과 달을 다 적은 메모가 함께 간다. */
+export const isLong = (form: CounselorForm = counselorForm()): boolean => form === 'long'

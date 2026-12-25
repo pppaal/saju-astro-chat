@@ -242,7 +242,7 @@ export function notInTables(list: string, tables: string, today: string): string
       },
     ],
     [
-      /^(?:연주\(프로펙션\) (\d+)세 (\S+) (\S+) (\S+)|yearly house \(profection\) at age (\d+) (house \d+) (\w+) ruled by (\w+))$/,
+      /^(?:프로펙션 (\d+)세 (\S+) (\S+) (\S+)|yearly house \(profection\) at age (\d+) (house \d+) (\w+) ruled by (\w+))$/,
       (m, w) => {
         const [age, n, sign, ruler] = m[1] ? m.slice(1, 5) : m.slice(5, 9)
         return row(w, `${age}세? \\| ${n} \\| ${sign} \\| ${ruler}$`)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { counselorForm, usesSheet } from '@/lib/config/counselorForm'
+import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
 
 describe('COUNSELOR_FORM', () => {
   it('is long unless the value is exactly "sheet" or "rules"', () => {
@@ -13,5 +13,6 @@ describe('COUNSELOR_FORM', () => {
 
   it('sends the calculated tables in the long and in the short form', () => {
     expect((['long', 'sheet', 'rules'] as const).map(usesSheet)).toEqual([true, true, false])
+    expect((['long', 'sheet', 'rules'] as const).map(isLong)).toEqual([true, false, false])
   })
 })

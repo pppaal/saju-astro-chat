@@ -1,6 +1,7 @@
 /**
  * 상담 데이터로 보내는 계산 원본 표 — 한 사람. 엔진이 계산한 값을 고르거나 풀이하지 않고 표로 다 싣는다:
- * 원국, 대운 전부, 태어난 해부터 만 90세까지의 해, 뒤의 두 해까지의 달, 40일, 서양 출생 차트와 그 시기.
+ * 원국, 대운 전부, 태어난 해부터 만 90세까지의 해, 뒤의 두 해까지의 달, 40일, 서양 출생 차트와 그 시기, 그리고
+ * 둘을 함께 볼 때의 자미두수(ziwei.ts).
  *
  * 두 부분으로 나눈다(sheetStore 가 따로 저장한다): birth 는 태어난 순간에서 나오는 것이라 rawBirthStamp 가
  * 같으면 그대로고, today 는 오늘 하루 같다. 계산은 한 번(load.ts), 글은 언어마다 여기서 — 두 언어는 같은 재료에서
@@ -40,6 +41,15 @@ import {
 } from '@/lib/destiny/rawTables/sky'
 import type { LifeYear } from '@/lib/destiny/lifeMap'
 import { L, letterLegend } from '@/lib/destiny/rawTables/words'
+import {
+  ziweiDecadeTable,
+  ziweiMonthsFrom,
+  ziweiMonthTable,
+  ziweiNatalTable,
+  ziweiOff,
+  ziweiYearsFrom,
+  ziweiYearTable,
+} from '@/lib/destiny/rawTables/ziwei'
 import { sheetLine, sheetYoung, type SheetPerson, type SheetView } from '@/lib/destiny/sheetRows'
 import { upperFirst, type SheetLang } from '@/lib/destiny/sheetWords'
 import { logger } from '@/lib/logger'
@@ -65,7 +75,10 @@ export function rawBirthStamp(
 }
 
 /** 태어난 시간, 곳, 성별을 몰라 없는 것과 달라질 수 있는 것 — 날짜가 얼마나 다를지는 그 표의 머리에 있다. */
-export function unknownLines(v: SheetView, lang: SheetLang): string[] {
+export function unknownLines(
+  { view: v, ziwei }: Pick<RawBase, 'view' | 'ziwei'>,
+  lang: SheetLang
+): string[] {
   const { birthTimeUnknown: noTime, birthCityUnknown: noCity, sex } = v.person
   const placed = sheetLine('unknown hour', () => {
     const missing = [
@@ -75,7 +88,7 @@ export function unknownLines(v: SheetView, lang: SheetLang): string[] {
             L(
               lang,
               'Ascendant, Midheaven, houses, yearly house, solar return',
-              '상승점, 중천점, 하우스, 연주(프로펙션), 솔라 리턴'
+              '상승점, 중천점, 하우스, 프로펙션, 솔라 리턴'
             ),
           ]
         : []),
@@ -94,17 +107,39 @@ export function unknownLines(v: SheetView, lang: SheetLang): string[] {
       .map((x, i) => (i ? `${upperFirst(x)}.` : x))
       .join(' ')
   })
+  const lost = [
+    L(lang, 'no ten-year cycles', '대운'),
+    ...(ziwei ? [L(lang, 'no Zi Wei ten-year or small periods', '자미두수 대한과 소한')] : []),
+  ]
   const cycles =
     v.saju && !sex
       ? [
           L(
             lang,
-            'Sex not given: no ten-year cycles (they run in opposite directions for a woman and a man).',
-            '성별 모름: 대운 없음(여자와 남자가 반대 방향으로 셈).'
+            `Sex not given: ${lost.join(', ')} (they run in opposite directions for a woman and a man).`,
+            `성별 모름: ${lost.join(', ')} 없음(여자와 남자가 반대 방향으로 셈).`
           ),
         ]
       : []
-  return [...placed, ...cycles]
+  return [...placed, ...cycles, ...(ziwei === undefined ? [] : noChartLine(v.person, lang))]
+}
+/** 자미두수 명반이 없다는 줄 — 없으면 상담이 없는 명반을 지어낸다. 셀 수 있는 사람이면 []. */
+function noChartLine(person: SheetPerson, lang: SheetLang): string[] {
+  const why = ziweiOff(person)
+  if (!why) return []
+  return [
+    why === 'time'
+      ? L(
+          lang,
+          'No Zi Wei Dou Shu chart: it needs the birth time.',
+          '자미두수 명반 없음: 태어난 시간을 알아야 셀 수 있음.'
+        )
+      : L(
+          lang,
+          'No Zi Wei Dou Shu chart: this birth date is outside the years it can be counted for.',
+          '자미두수 명반 없음: 셀 수 있는 해가 아님.'
+        ),
+  ]
 }
 
 /** 표 하나 — 이름과, 머리와 줄을 만드는 일. */
@@ -130,7 +165,8 @@ export const written = (part: RawTable['part'], tables: readonly Rows[]): RawTab
   })
 
 /** 태어난 순간에서 나오는 표 — 두 사람 표도 쓴다. */
-export function birthTables({ view: v }: RawBase, lang: SheetLang): Rows[] {
+export function birthTables({ view: v, ziwei }: RawBase, lang: SheetLang): Rows[] {
+  const { love } = v.who
   const years = v.map?.years ?? []
   // 만 90세까지, 해마다 표가 더 길면 거기까지 — 오늘이 아니라 해로 가른다(rawBirthStamp).
   const last = Math.max(Number(v.person.birthDate.slice(0, 4)) + LAST_AGE, years.at(-1)?.year ?? 0)
@@ -150,6 +186,12 @@ export function birthTables({ view: v }: RawBase, lang: SheetLang): Rows[] {
     ['years', () => yearsTable(v, years, lang)],
     ['chart', () => chartTable(v, lang)],
     ['returns', () => returnsTable(v, lang)],
+    ...(ziwei
+      ? ([
+          ['ziwei birth', () => ziweiNatalTable(ziwei, lang, love)],
+          ['ziwei periods', () => ziweiDecadeTable(ziwei, v.person, lang, love)],
+        ] satisfies Rows[])
+      : []),
   ]
 }
 /** 해마다 — 덧붙는 해도 같은 꼴이다. */
@@ -192,7 +234,17 @@ export const todayTables = (raw: RawPerson, lang: SheetLang): Rows[] => [
   ['yearly house', () => lordsTable(raw, lang)],
   ['solar return', () => solarReturnTable(raw.solarReturns, lang)],
   ['transits', () => contactTable(raw, raw.contacts, contactSpan(raw.view.today), lang)],
+  ...ziweiTimes(raw, lang),
 ]
+/** 자미두수의 열 해와 열두 달. */
+function ziweiTimes({ view, ziwei }: RawBase, lang: SheetLang): Rows[] {
+  if (!ziwei) return []
+  const { person, today, who } = view
+  return [
+    ['ziwei years', () => ziweiYearTable(ziweiYearsFrom(ziwei, today), person, lang, who.love)],
+    ['ziwei months', () => ziweiMonthTable(ziweiMonthsFrom(ziwei, today), lang, who.love)],
+  ]
+}
 
 const joinTables = (tables: readonly RawTable[], part: RawTable['part']): string =>
   tables
@@ -212,7 +264,7 @@ export function writeRawPerson(raw: RawPerson, lang: SheetLang): RawTables {
   const { view: v } = raw
   return sheetOf([
     ...written('birth', [
-      ['head', () => [headLine(v, lang), ...unknownLines(v, lang)]],
+      ['head', () => [headLine(v, lang), ...unknownLines(raw, lang)]],
       ['legend', () => (v.saju ? letterLegend(lang, v.who.young) : [])],
       ...birthTables(raw, lang),
       ['progressions', () => progressedTable(raw, lang)],

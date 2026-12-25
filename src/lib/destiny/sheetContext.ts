@@ -1,7 +1,9 @@
 /**
  * 한 사람 상담의 계산 원본 표 — 요청 몸에서 사람을 읽고(sheetPersonOf), 저장된 글을 꺼내거나 만든다. 첫 질문과
- * 들어올 때의 워밍이 ensureCounselorContext 를 지나 같은 키로 여기에 온다(COUNSELOR_FORM=sheet).
+ * 들어올 때의 워밍이 ensureCounselorContext 를 지나 같은 키로 여기에 온다(COUNSELOR_FORM=long · sheet). 긴 답에는
+ * 자미두수 표도 있다.
  */
+import { isLong } from '@/lib/config/counselorForm'
 import type {
   CounselorBirthInput,
   CounselorContextResult,
@@ -64,11 +66,17 @@ export async function ensureSheetContext(
   const person = sheetPersonOf(body)
   const viewerTimeZone = resolveUserTz(body)
   const who = [userId, sheetFingerprint(person), rawBirthStamp(person, { now, viewerTimeZone })]
-  const keys = sheetKeys('one', lang, sources, {
-    birth: who,
-    today: [...who, ymdInTz(now, viewerTimeZone)],
-  })
-  const opts = { now, viewerTimeZone, lang }
+  const ziwei = isLong()
+  const keys = sheetKeys(
+    'one',
+    lang,
+    { ...sources, ziwei },
+    {
+      birth: who,
+      today: [...who, ymdInTz(now, viewerTimeZone)],
+    }
+  )
+  const opts = { now, viewerTimeZone, lang, ziwei }
   const { birth, today, unavailable, missing } = await storedSheet(keys, {
     people: [person],
     lang,

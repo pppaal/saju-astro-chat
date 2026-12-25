@@ -161,7 +161,7 @@ export function lordsTable({ lords }: Pick<RawPerson, 'lords'>, lang: SheetLang)
         L(
           lang,
           '[YEARLY HOUSE (PROFECTION)] age, from that birthday for a year | house | its sign | ruling planet',
-          '[연주(프로펙션)] 만 나이, 그 생일부터 한 해 | 하우스 | 별자리 | 주인 행성'
+          '[프로펙션] 만 나이, 그 생일부터 한 해 | 하우스 | 별자리 | 주인 행성'
         ),
         ...lords.map((x) =>
           [

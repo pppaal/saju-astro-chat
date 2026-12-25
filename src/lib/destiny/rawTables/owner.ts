@@ -16,6 +16,7 @@ const stems = STEMS.map((s) => s.name)
 const branches = BRANCHES.map((b) => b.name)
 const LETTERS = [...stems, ...branches].join('')
 const PAIR = new RegExp(`[${stems.join('')}][${branches.join('')}]`)
+const cellsOf = (row: string) => row.split(' | ')
 
 // ─── 육십갑자 ──────────────────────────────────────────────────────────────────────────
 
@@ -38,6 +39,9 @@ const monthPair = (from: string) => {
   const [y, m] = from.split('-').map(Number)
   return pairOf(12 * (y - 4) + m)
 }
+/** 자미두수의 궁은 달과 같은 차례로 간지를 얻는다 — 寅궁이 정월이고 子와 丑은 그 뒤를 잇는다. */
+const palacePair = (year: number, branch: string) =>
+  pairOf(12 * (year - 4) + 2 + ((branches.indexOf(branch) + 10) % 12))
 /** 줄의 날짜와 간지가 맞나 — '2027 age 39', '2027-02-04~2027-03-05', '2027-02-11(목)'. */
 const PAIR_OF_TIME: Partial<Record<TableNeed['table'], (time: string) => string>> = {
   years: (t) => yearPair(Number(t.slice(0, 4))),
@@ -133,7 +137,7 @@ export function isStrange(
   { natal, chart }: Birth
 ): boolean {
   if (!born) return false
-  const cells = rows.map((r) => r.split(' | '))
+  const cells = rows.map(cellsOf)
   const pillars = natal ? pillarsIn(natal) : pillarsBorn(born)
   const sunAt = (days: number) => sunOn(addDaysYmd(born, days))
   switch (table) {
@@ -164,6 +168,16 @@ export function isStrange(
       })
     case 'yearly house':
       return !rows.every((r) => isHouseOf(r, chart))
+    case 'ziwei birth': {
+      // 음력 해의 천간이 열두 궁의 간지를 정한다 — 설 전에 태어났으면 앞 해다.
+      const palaces = rows.flatMap((r) =>
+        r.includes(' | ') ? (PAIR.exec(cellsOf(r)[0]) ?? []) : []
+      )
+      const year = Number(born.slice(0, 4))
+      return ![year, year - 1].some((y) => palaces.every((x) => x === palacePair(y, x[1])))
+    }
+    case 'ziwei years':
+      return cells.some(([year, , , pair = '']) => !pair.startsWith(yearPair(parseInt(year, 10))))
     case 'solar return':
       return rows.some((r) => {
         const sign = SUN_SIGN.exec(r)?.[1]

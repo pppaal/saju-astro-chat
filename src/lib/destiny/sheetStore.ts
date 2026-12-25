@@ -1,5 +1,5 @@
 /**
- * 계산 원본 표(COUNSELOR_FORM=sheet)의 저장 — 한 사람(sheetContext)과 두 사람(coupleSheetStore)이 함께 쓴다.
+ * 계산 원본 표(COUNSELOR_FORM=long · sheet)의 저장 — 한 사람(sheetContext)과 두 사람(coupleSheetStore)이 함께 쓴다.
  *
  * 태어난 부분은 30일, 오늘 부분은 하루. 한쪽이나 표 하나라도 계산하지 못한 글은 60초만 두고 곧 다시 만든다. 한 부분만
  * 없어도 둘을 함께 다시 쓴다 — 같은 입력은 같은 글이라 남아 있던 부분은 그대로다. 꺼낸 글도 있어야 하는 목록과 맞춰
@@ -12,12 +12,14 @@ import type { SheetPerson } from '@/lib/destiny/sheetRows'
 import { ENGINE_VERSION_TAG } from '@/lib/cache/engineVersions'
 import { cacheGet, cacheSet, CACHE_TTL } from '@/lib/cache/redis-cache'
 import { logger } from '@/lib/logger'
+import { ZIWEI_ENGINE_VERSION } from '@/lib/ziwei'
 
 /**
  * 표의 글이 바뀌면(rawTables · coupleRawTables · sheetRows · sheetWords) 올린다 — CACHE_VERSIONING.md.
- * v2: 뜻을 풀어 쓴 짧은 사실지에서 계산 원본 표로.
+ * v2: 뜻을 풀어 쓴 짧은 사실지에서 계산 원본 표로. v3: 한국어 표의 이름 '연주(프로펙션)'를 '프로펙션'으로(사주의
+ * 연주와 헷갈렸다), 자미두수 표.
  */
-export const SHEET_STORE_VERSION = 'v2'
+export const SHEET_STORE_VERSION = 'v3'
 const FAILED_TTL_SEC = 60
 
 export interface SheetKeys {
@@ -25,11 +27,14 @@ export interface SheetKeys {
   today: string
 }
 
+/** 자미두수의 표가 든 글인가 — 사주와 점성을 함께 볼 때만이다. */
+const withZiwei = ({ saju, astro, ziwei }: { saju: boolean; astro: boolean; ziwei?: boolean }) =>
+  !!ziwei && saju && astro
 /** 두 부분의 키 — 앞의 넷은 늘 같고, rest 는 그 부분의 글을 가르는 것 전부. */
 export function sheetKeys(
   kind: 'one' | 'two',
   lang: 'ko' | 'en',
-  sources: { saju: boolean; astro: boolean },
+  sources: { saju: boolean; astro: boolean; ziwei?: boolean },
   rest: { birth: readonly string[]; today: readonly string[] }
 ): SheetKeys {
   const key = (part: keyof SheetKeys) =>
@@ -38,7 +43,7 @@ export function sheetKeys(
       SHEET_STORE_VERSION,
       ENGINE_VERSION_TAG,
       lang,
-      `s${sources.saju ? 1 : 0}${sources.astro ? 1 : 0}`,
+      `s${sources.saju ? 1 : 0}${sources.astro ? 1 : 0}${withZiwei(sources) ? `z${ZIWEI_ENGINE_VERSION}` : ''}`,
       ...rest[part],
     ].join(':')
   return { birth: key('birth'), today: key('today') }

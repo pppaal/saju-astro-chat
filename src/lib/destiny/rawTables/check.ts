@@ -139,6 +139,7 @@ export function gapsIn(needs: readonly TableNeed[], text: SheetText): Gap[] {
     const labels = [
       ...wrong.map((r) => r.label),
       ...(n.span ? spanGaps(rows, n.span) : []),
+      ...(n.least && rows.length - 1 < n.least ? [`${rows.length - 1}/${n.least}`] : []),
       ...(n.cycles ? cycleGaps(rows, month, n.cycles) : []),
     ]
     return labels.length

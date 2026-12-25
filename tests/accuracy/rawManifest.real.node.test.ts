@@ -62,7 +62,8 @@ describeRealEphemeris('the list of the tables and the check against it', () => {
   beforeAll(async () => {
     for (const [i, c] of manyCases(60, 31415).entries())
       for (const mode of ['both', ...(i < 30 ? [i % 2 ? 'saju' : 'astro'] : [])] as Mode[]) {
-        const opts = { ...c, sources: MODES[mode] }
+        // Two of three with Zi Wei, as the long form asks for it; the others as the short form does.
+        const opts = { ...c, sources: MODES[mode], ziwei: i % 3 !== 0 }
         const raw = await loadRawPerson(c.person, opts)
         for (const lang of LANGS)
           made.push({
@@ -85,7 +86,7 @@ describeRealEphemeris('the list of the tables and the check against it', () => {
         viewerTimeZone,
       }
       const mode = (['both', 'both', 'saju', 'both', 'astro'] as const)[i % 5]
-      const opts = { now, viewerTimeZone, sources: MODES[mode] }
+      const opts = { now, viewerTimeZone, sources: MODES[mode], ziwei: i % 3 !== 0 }
       const raw = await loadCoupleRaw(coupleInput(c), opts)
       for (const lang of LANGS)
         pairs.push({
@@ -100,6 +101,10 @@ describeRealEphemeris('the list of the tables and the check against it', () => {
     expect([made.length, pairs.length]).toEqual([180, 60])
     for (const { about, needs, tables } of [...made, ...pairs])
       expect(gapsIn(needs, sheetOf(tables)), about).toEqual([])
+    // Zi Wei is among them: with every table, without the ten-year periods, and without a chart.
+    const whole = [...made, ...pairs].map((x) => sheetOf(x.tables).birth)
+    for (const opens of ['ZI WEI BIRTH CHART', '자미두수 대한', 'No Zi Wei Dou Shu chart'])
+      expect(whole.filter((t) => t.includes(opens)).length, opens).toBeGreaterThan(5)
   })
 
   it('lists exactly the tables that are written: a new table has to be listed too', () => {
@@ -137,8 +142,9 @@ describeRealEphemeris('the list of the tables and the check against it', () => {
     for (const { about, needs, tables } of someOf([...made, ...pairs]))
       for (const [i, t] of tables.entries()) {
         const rows = t.text.split('\n')
-        // A pair of people may complete three letters together; the line is there only then.
-        const optional = /^(?:Three letters the two complete|둘이 함께 채우는)/
+        // A pair of people may complete three letters together, and a Zi Wei chart may have a note on the
+        // birth moment; the line is there only then.
+        const optional = /^(?:Three letters the two complete|둘이 함께 채우는|Note: |참고: )/
         rows.forEach((row, k) => {
           if (!k || optional.test(row)) return
           const left = rows.filter((_, j) => j !== k).join('\n')
@@ -154,7 +160,11 @@ describeRealEphemeris('the list of the tables and the check against it', () => {
 
   it('a row cut short is noticed, and one return of a lifetime less', () => {
     for (const { about, needs, tables } of someOf([...made, ...pairs])) {
-      for (const name of ['years', 'months', 'days', 'cycles', 'yearly house', 'chart']) {
+      const ZIWEI = ['ziwei birth', 'ziwei periods', 'ziwei years', 'ziwei months']
+      for (const name of [
+        ...['years', 'months', 'days', 'cycles', 'yearly house', 'chart'],
+        ...ZIWEI,
+      ]) {
         const i = tables.findIndex((t) => plain(t.name) === name)
         if (i < 0) continue
         const rows = tables[i].text.split('\n')
