@@ -846,106 +846,6 @@ body {
   }
 }
 
-/* ============ Destiny / Couple chart modal animations ============ */
-@keyframes chart-backdrop-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.chart-backdrop-in {
-  animation: chart-backdrop-in 0.25s ease-out both;
-}
-
-@keyframes chart-pop-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.97);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-.chart-pop-in {
-  animation: chart-pop-in 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* 차트 모달 스크롤바 시각적으로 숨김 — 스크롤 동작은 유지. 모달이 navy
-   glass 라 OS 기본 회색 스크롤바가 떠 보였음. WebKit/Firefox/IE 다 커버. */
-.chart-modal-scroll {
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE/Edge */
-}
-.chart-modal-scroll::-webkit-scrollbar {
-  display: none; /* Chrome/Safari/Edge new */
-}
-
-@keyframes chart-rise-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-/* staggered children: set --i on each item */
-.chart-rise-in {
-  animation: chart-rise-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 80ms);
-}
-
-/* SVG groups grow from their own center */
-@keyframes chart-grow-in {
-  from {
-    opacity: 0;
-    transform: scale(0.65);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-.chart-grow-in {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: chart-grow-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes chart-spin-in {
-  from {
-    opacity: 0;
-    transform: rotate(-14deg) scale(0.88);
-  }
-  to {
-    opacity: 1;
-    transform: rotate(0deg) scale(1);
-  }
-}
-.chart-spin-in {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: chart-spin-in 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* glyphs/points fade in slightly after the wheel */
-@keyframes chart-twinkle-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-.chart-twinkle-in {
-  animation: chart-twinkle-in 0.5s ease-out both;
-  animation-delay: 0.35s;
-}
-
 /* ============ Mobile-Optimized Dropdown & Select Styling ============ */
 @media (max-width: 768px) {
   /* Ensure dropdowns are easy to tap */
@@ -1010,13 +910,6 @@ body {
   }
 }
 
-/* ============ The site header steps aside for a page's own bar ============
-   맨 위에 자기 막대나 이름표를 단 화면([data-own-header] — /destiny 결과 · /r/<token>)에서는
-   떠 있는 공용 머리글을 감춘다. 둘이 겹치면 서로 읽히지 않는다. */
-body:has([data-own-header]) [data-header-theme] {
-  display: none;
-}
-
 /* ============ One bottom card at a time — cookie consent first ============
    쿠키 배너와 앱 설치 · 매일 운세 알림 안내(EdgeCard)는 같은 자리(화면 아래)에 뜬다. 같이 뜨면
    배너가 안내의 버튼을 덮었다. 동의 배너가 떠 있는 동안 다른 안내는 기다렸다가,
@@ -1050,8 +943,8 @@ html:has(
 }
 
 /* ============ ...and while an in-page birth form stands where that dialog stood ============
-   처음 온 /calendar 는 생년월일 대화창 대신 예시 달 옆(폰에선 아래)에 같은 카드를 페이지 안에 둔다
-   (BirthInfoModal inline — data-bottom-cards-aside, 성장 계획 #4). 대화창이 아니어도 대화창일 때처럼
+   처음 온 /calendar 는 생년월일 대화창 대신 예시 달 옆(폰에선 아래)에 폼을 페이지 안에 둔다
+   (ColdCalendarGate — data-bottom-cards-aside, 성장 계획 #4). 대화창이 아니어도 대화창일 때처럼
    하단 카드는 비켜 선다. 안 그러면 첫 방문 쿠키 배너가 폼 아래쪽을 덮었다 — 1440×900 에서 배너
    y761–880 이 Cancel · 'See my calendar'(y739–793)를, 1366×657 에선 시간 모름 · 성별 설명 · 도시 칸을.
    배너가 뜨는 때도 대화창 시절과 같다: 폼을 보는 동안은 비켜 있고, 폼을 보내 결과 화면으로 가거나

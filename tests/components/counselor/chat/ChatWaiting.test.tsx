@@ -72,4 +72,11 @@ describe('cardsAsAnswer', () => {
     expect(korean).toContain('Six of Swords (역방향)')
     expect(korean).toMatch(/\*\*확언:\*\* _괜찮아요_$/)
   })
+
+  it('names only the card when the spread has no named places', () => {
+    const cards = read.cards.map(({ name, isReversed }) => ({ name, isReversed }))
+    expect(cardsAsAnswer({ ...read, cards }, 'en')).toContain(
+      '**Cards:**\n• The Star\n• Six of Swords (reversed)\n'
+    )
+  })
 })

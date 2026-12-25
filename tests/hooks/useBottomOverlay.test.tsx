@@ -123,14 +123,10 @@ describe('bottom cards step aside while typing', () => {
     expect(css).not.toMatch(/textarea:focus\)\s*\[data-bottom-card\]/)
   })
 
-  it('is wired to the box of the counselors, and not to inputs that focus themselves', () => {
+  it('is wired to the box of the counselors', () => {
     const src = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8')
     expect(src('src/components/counselor/chat/Composer.tsx')).toContain(
       'useBottomCardsStepAside(place)'
-    )
-    // 이 입력창은 열리자마자 자동 포커스한다 — 여기 붙이면 동의 배너가 안 보이게 된다.
-    expect(src('src/components/destiny-map/chat-panels/ChatInputArea.tsx')).not.toContain(
-      'useBottomCardsStepAside'
     )
     expect(src('src/components/consent/ConsentBanner.tsx')).toContain('data-bottom-card="consent"')
   })

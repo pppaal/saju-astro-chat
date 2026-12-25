@@ -1,26 +1,13 @@
 'use client'
 
-/**
- * 공유 카드(ShareCardData) 빌더 — 라이브 결과(ReadingResponse)와 저장 기록
- * (SavedTarotReading) 두 경로에서 같은 1:1 공유 카드를 만들도록 공통화.
- */
+/** 공유 카드(ShareCardData) 빌더 — 방금 받은 결과(ReadingResponse)로 만든다. 저장된 기록은 자기 창이 있다
+    (app/tarot/history/ShareReading.tsx). */
 
 import type {
   ReadingResponse,
   InterpretationResult,
 } from '@/app/tarot/[categoryName]/[spreadId]/types'
-// 공유 카드도 이미지/이름만 필요 — 전체 덱(의미 텍스트 ~400KB) 대신 경량 인덱스.
-import { findCardImageBySavedName } from '@/lib/tarot/cardNameIndex'
 import type { ShareCardData } from './TarotShareCard'
-
-// 저장 기록 입력의 최소 구조적 타입 — historyClientUtils / tarot-storage 의
-// SavedTarotReading 변형 둘 다와 호환되도록 필요한 필드만 받는다.
-interface SavedReadingShareInput {
-  question: string
-  spread: { title: string; titleKo?: string }
-  cards: Array<{ name: string; nameKo?: string; isReversed: boolean }>
-  interpretation: { overallMessage: string }
-}
 
 function truncate(text: string, max: number): string {
   const t = (text || '').trim()
@@ -164,29 +151,6 @@ export function buildShareDataFromReading(
     teaser: hook
       ? pickTeaser(interpretation?.overall_message || interpretation?.affirmation)
       : undefined,
-    isKo,
-  }
-}
-
-/** 저장된 과거 기록(히스토리 모달)용 — 카드 이미지는 이름으로 역추적. */
-export function buildShareDataFromSavedReading(
-  reading: SavedReadingShareInput,
-  isKo: boolean
-): ShareCardData {
-  const spreadTitle = isKo ? reading.spread.titleKo || reading.spread.title : reading.spread.title
-  return {
-    question: spreadTitle,
-    privateQuestion: truncate(stripMarkdown(reading.question), 90),
-    spreadTitle,
-    cards: reading.cards.map((c, idx) => {
-      const full = findCardImageBySavedName(c, idx)
-      return {
-        image: full.image,
-        name: isKo ? c.nameKo || full.nameKo || c.name : c.name || full.name,
-        isReversed: c.isReversed,
-      }
-    }),
-    keyMessage: pickKeyMessage(reading.interpretation.overallMessage),
     isKo,
   }
 }

@@ -1,5 +1,5 @@
 /**
- * 궁합 판정(SSOT) — 무료 궁합 페이지, 차트 팝업(ScoreBreakdown), 궁합 상담 데이터(compatCodeVerdict)가
+ * 궁합 판정(SSOT) — 무료 궁합 페이지, 차트 팝업(CompatChartModal), 궁합 상담 데이터(compatCodeVerdict)가
  * 같은 숫자·같은 말로 판정하게 하는 순수 함수. 밴드 값(0~100)은 buildCompatReport 가 만든다.
  *
  * 판정 총점 = 궁합 페이지 헤드라인 점수(compatHeadlineScore, 리포트의 headlineScore)가 있으면 그 값,
@@ -39,7 +39,7 @@ export function compatBandTotal(band: CompatBandScores | null | undefined): numb
 
 /**
  * 판정 총점 — 헤드라인 점수(궁합 페이지 큰 숫자)가 있으면 그 값(0~100 로 자름), 없으면 막대 평균.
- * 페이지(ScoreBreakdown total=overallScore)·팝업(total=headlineScore)·상담([VERDICT])이 모두 이 규칙.
+ * 페이지(overallScore)·팝업(headlineScore)·상담([VERDICT])이 모두 이 규칙.
  */
 export function compatVerdictTotal(
   headline: number | null | undefined,

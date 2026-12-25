@@ -1,7 +1,8 @@
 import type { SiteLocale } from '@/components/site/links'
 import type { ShareKind } from '@/lib/share/shareUtm'
+import type { CompatVerdictTone } from '@/lib/tarot/shareLink'
 
-/** What a link can hold. A couple's result has a view of its own, CoupleView. */
+/** What a link can hold. A couple's result has words of its own, COUPLE_WORDS. */
 export type SharedKind = Exclude<ShareKind, 'compatibility'>
 
 interface KindWords {
@@ -182,5 +183,87 @@ export const SHARED_WORDS: Record<SiteLocale, SharedWords> = {
       both: '둘 다 맞아요.',
     },
     tarot: { title: '함께 보는 타로 리딩', reversed: '거꾸로' },
+  },
+}
+
+interface CoupleKindWords {
+  /** Under the title: whose result this is and where it comes from. */
+  lead: (pair: string) => string
+  title: string
+  text: string
+  /** The sender is one of the two already. '' when the link doesn't say who sent it. */
+  withSender: (sender: string) => string
+  button: string
+}
+
+interface CoupleWords {
+  pair: (a: string, b: string) => string
+  match: CoupleKindWords
+  friends: CoupleKindWords
+  /** For links from before the grades. */
+  tones: Record<CompatVerdictTone, string>
+  of: string
+  filledIn: (sender: string) => string
+  free: string
+}
+
+export const COUPLE_WORDS: Record<SiteLocale, CoupleWords> = {
+  en: {
+    pair: (a, b) => `${a} and ${b}`,
+    match: {
+      lead: (pair) =>
+        `Someone shared a match with you: ${pair}, read from two birth dates by Korean saju and Western astrology.`,
+      title: 'How do you two match?',
+      text: 'See your score, what pulls you together and where it rubs.',
+      withSender: (sender) => (sender ? `See your match with ${sender}` : 'See how you two match'),
+      button: 'Check your match free',
+    },
+    friends: {
+      lead: (pair) =>
+        `For friends and family: ${pair}, read from two birth dates by Korean saju and Western astrology.`,
+      title: 'How do you two get along?',
+      text: 'See what comes easily between you and where it rubs.',
+      withSender: (sender) => `See how you ${sender ? `and ${sender}` : 'two'} get along`,
+      button: 'Read two birthdays free',
+    },
+    tones: {
+      aligned: 'Well aligned',
+      tension: 'High tension',
+      mixed: 'Push and pull',
+      neutral: 'Easy chemistry',
+    },
+    of: 'of 100',
+    filledIn: (sender) =>
+      `${sender ? `${sender} is` : 'Their birth date is'} already filled in. Just add your own birth date.`,
+    free: 'Free, and no sign-in needed. Two birth dates are enough.',
+  },
+  ko: {
+    pair: (a, b) => `${a} · ${b}`,
+    match: {
+      lead: (pair) =>
+        `누군가가 궁합을 보내 줬어요. ${pair}, 두 사람의 생년월일을 사주와 서양 점성술로 읽은 결과예요.`,
+      title: '우리 둘은 얼마나 맞을까요?',
+      text: '점수와 함께, 무엇이 둘을 끌어당기고 어디서 부딪히는지 볼 수 있어요.',
+      withSender: (sender) => (sender ? `${sender}님과 내 궁합 보기` : '우리 둘의 궁합 보기'),
+      button: '우리 궁합도 무료로 보기',
+    },
+    friends: {
+      lead: (pair) =>
+        `친구와 가족을 위한 풀이예요. ${pair}, 두 사람의 생년월일을 사주와 서양 점성술로 읽었어요.`,
+      title: '우리 둘은 어떻게 지낼까요?',
+      text: '둘 사이에 무엇이 편하고 어디서 부딪히는지 볼 수 있어요.',
+      withSender: (sender) => `${sender ? `${sender}님과 나` : '우리 둘'}, 어떻게 지내는지 보기`,
+      button: '두 사람 생일로 무료로 보기',
+    },
+    tones: {
+      aligned: '결이 잘 맞아요',
+      tension: '팽팽한 긴장',
+      mixed: '끌림과 충돌',
+      neutral: '담백한 케미',
+    },
+    of: '100점 중',
+    filledIn: (sender) =>
+      `${sender ? `${sender}님` : '보낸 사람'} 정보는 채워져 있어요. 내 생년월일만 넣으면 돼요.`,
+    free: '무료이고 로그인은 필요 없어요. 두 사람 생년월일만 있으면 돼요.',
   },
 }

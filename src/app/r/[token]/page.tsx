@@ -18,7 +18,7 @@ import {
 } from '@/lib/tarot/shareLink'
 import { recordCounter } from '@/lib/metrics/index'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
-import { CoupleView, type CoupleReading } from './CoupleView'
+import { CoupleView } from './CoupleView'
 import { DayView } from './DayView'
 import { LifeView } from './LifeView'
 import { MonthView } from './MonthView'
@@ -46,15 +46,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 async function shareMetadata(token: string): Promise<Metadata> {
   const reading = await getShareLink(token)
   if (!reading) {
-    return { title: 'DestinyPal Tarot', robots: { index: false, follow: false } }
+    // 없어진 링크 — 무엇이었는지 모르니 타로라고 하지 않는다.
+    return { title: 'Shared reading | DestinyPal', robots: { index: false, follow: false } }
   }
   // 화면 문구 언어 — 공유한 사람의 언어(isKo)를 따르되, 영어 전용(KO_ENABLED=false) 중엔
   // 옛 한국어 공유도 UI 문구는 영어로. 저장된 본문(헤드라인 등)은 공유 당시 언어 그대로다.
   const isKo = KO_ENABLED && reading.isKo
   if (isCompatShare(reading)) {
     const headline = reading.verdict || (isKo ? 'DestinyPal 궁합' : 'DestinyPal Compatibility')
-    const between = (reading as CoupleReading).friends ? '&' : '\u2665'
-    const compatTitle = `${reading.nameA} ${between} ${reading.nameB} — DestinyPal`
+    const compatTitle = `${reading.nameA} & ${reading.nameB} — DestinyPal`
     const compatDesc = (reading.verdict || reading.headline || '').slice(0, 160)
     return {
       title: headline.length > 60 ? compatTitle : `${headline} — DestinyPal`,
@@ -100,7 +100,7 @@ async function shareMetadata(token: string): Promise<Metadata> {
     }
   }
   if (isReportShare(reading)) {
-    const repTitle = `${reading.emoji} ${reading.typeName} — DestinyPal`
+    const repTitle = `${reading.typeName} — DestinyPal`
     const repDesc = reading.oneLiner.slice(0, 160)
     return {
       title: repTitle,
@@ -149,8 +149,8 @@ export default async function SharedReadingPage({ params }: PageProps) {
       <CoupleView
         reading={reading}
         token={token}
-        isKo={isKo}
-        socialProof={await openedLine(token, isKo)}
+        locale={locale}
+        opened={await openedLine(token, isKo)}
       />
     )
   }

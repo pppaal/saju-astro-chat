@@ -1,5 +1,5 @@
 /**
- * The shared birth window (home, counselor, calendar gate, /2027): "Load saved info" also lists the people the
+ * The shared birth window (calendar, /2027, error pages): "Load saved info" also lists the people the
  * member saved. Loading one of them fills the fields for this visit only. The member's own birthday, in the
  * account and on this device, stays as it is, and the window says so.
  *
@@ -47,6 +47,8 @@ const open = (props: Partial<React.ComponentProps<typeof BirthInfoModal>> = {}) 
       open
       initial={null}
       locale="en"
+      title="Your birth details"
+      submitLabel="Save"
       onClose={() => {}}
       onSaved={onSaved}
       onDeleted={() => {}}
@@ -54,11 +56,11 @@ const open = (props: Partial<React.ComponentProps<typeof BirthInfoModal>> = {}) 
     />
   )
 async function load(who: RegExp) {
-  fireEvent.click(await screen.findByRole('button', { name: /Load saved info/ }))
-  fireEvent.click(await screen.findByRole('button', { name: who }))
+  const person = await screen.findByRole<HTMLOptionElement>('option', { name: who })
+  fireEvent.change(screen.getByLabelText('Load saved info'), { target: { value: person.value } })
 }
 const save = async () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Save & start' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
 }
 const STAYS = /This won’t change your own saved info\./
@@ -130,7 +132,7 @@ describe('birth window: a saved person never replaces the member', () => {
 
   it('says that my own info stays, and offers no Delete while somebody else is loaded', async () => {
     open()
-    expect(screen.getByText(/Saved once, reused across every service/)).toBeInTheDocument()
+    expect(screen.getByText(/Saved once, used on every page/)).toBeInTheDocument()
     expect(screen.queryByText(STAYS)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument()
 
@@ -151,5 +153,29 @@ describe('birth window: a saved person never replaces the member', () => {
     cleanup()
     open({ persist: false, locale: 'ko' })
     expect(screen.getByText(/저장된 내 정보는 바뀌지 않아요\./)).toBeInTheDocument()
+  })
+
+  it('the account cannot be reached: the birthday is kept on this device and the page goes on', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('offline')))
+    )
+    open()
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '14' } })
+    await save()
+    expect(getStoredBirthInfo()).toMatchObject({ name: 'Dana', birthDate: '1991-07-14' })
+  })
+
+  it('Escape closes it, and the focus goes back to where it was', async () => {
+    const onClose = vi.fn()
+    const change = document.body.appendChild(document.createElement('button'))
+    change.focus()
+    const { unmount } = open({ onClose })
+    await waitFor(() => expect(document.activeElement).not.toBe(change))
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    unmount()
+    await waitFor(() => expect(document.activeElement).toBe(change))
+    change.remove()
   })
 })

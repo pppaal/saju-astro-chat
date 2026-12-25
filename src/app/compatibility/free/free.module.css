@@ -80,16 +80,6 @@
   margin-top: var(--site-gap-2);
 }
 
-/* ---------- Bars: a pen line, filled as far as the number goes ---------- */
-
-.parts {
-  display: grid;
-  gap: var(--site-gap-4);
-  margin: var(--site-gap-5) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
 .partHead {
   display: flex;
   align-items: baseline;
@@ -102,25 +92,6 @@
   flex: none;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-.bar {
-  height: 10px;
-  margin-top: var(--site-gap-2);
-  border: 1.5px solid var(--site-ink);
-  border-radius: 6px 5px 6px 4px;
-}
-
-.bar > span {
-  display: block;
-  height: 100%;
-  background: var(--site-ink);
-}
-
-@media (forced-colors: active) {
-  .bar > span {
-    background: CanvasText;
-  }
 }
 
 /* ---------- One question after the other ---------- */

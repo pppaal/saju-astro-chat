@@ -1,0 +1,25 @@
+/* One more card, shown in a small window. Layout only. */
+
+.card {
+  display: grid;
+  justify-items: center;
+  gap: var(--site-gap-3);
+  text-align: center;
+}
+
+/* On a low screen the card gets smaller, so that both buttons stay in sight. */
+.card > :first-child {
+  width: min(10.5rem, 30dvh);
+}
+
+.card > p {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.card small {
+  display: block;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  font-weight: 400;
+}

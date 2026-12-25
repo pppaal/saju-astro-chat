@@ -1,0 +1,46 @@
+/* The cards inside a chat. Layout only. */
+
+.asked {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  margin-bottom: var(--site-gap-4);
+  color: var(--site-ink);
+  overflow-wrap: anywhere;
+}
+
+.asked > span {
+  display: block;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+.failed {
+  padding: var(--site-gap-4);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+}
+
+.failed > * + * {
+  margin-top: var(--site-gap-3);
+}
+
+.wish {
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  line-height: 1.45;
+}
+
+/* The parts come from the tarot page. In a window their titles are a step smaller and closer. */
+.result > * + * {
+  margin-top: var(--site-gap-5);
+}
+
+.result.result section > h2 {
+  font-size: var(--site-text-h3);
+}
+
+.result.result section > h2 + div {
+  margin-top: var(--site-gap-3);
+}

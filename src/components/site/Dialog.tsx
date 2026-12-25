@@ -22,10 +22,21 @@ export interface DialogProps {
   cross?: string
   /** Only when its words are in another language than the page. */
   lang?: string
+  /** For a long text or pictures side by side, where the screen has the room. */
+  wide?: boolean
 }
 
 /** A small sheet that asks or tells one thing. Render it only while it is open. */
-export function Dialog({ title, text, children, actions, onClose, cross, lang }: DialogProps) {
+export function Dialog({
+  title,
+  text,
+  children,
+  actions,
+  onClose,
+  cross,
+  lang,
+  wide,
+}: DialogProps) {
   const id = useId()
   return (
     <Overlay
@@ -33,6 +44,7 @@ export function Dialog({ title, text, children, actions, onClose, cross, lang }:
       labelledBy={`${id}-title`}
       describedBy={text || children ? `${id}-text` : undefined}
       lang={lang}
+      wide={wide}
       onClose={onClose}
     >
       {cross && (

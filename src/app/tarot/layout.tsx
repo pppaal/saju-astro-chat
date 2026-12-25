@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
         ],
       },
       canonicalUrl: `${baseUrl}/tarot`,
-      ogImage: '/og-image.png',
+      ogImage: '/og/tarot',
     },
     locale
   )

@@ -121,7 +121,7 @@ Everything that decides a locale goes through it:
 | Prisma `locale` columns (`PushSubscription`, `CounselorChatSession`, `TarotReading`)                     | Writers store `en`; push readers send English to legacy `'ko'` rows (the `"ko"` column default is legacy — no migration).                                                           |
 | Share links (`createShareLink`, `/r/[token]` page + OG)                                                  | `isKo` is stored as `false`; old Korean shares render English UI copy (the stored user text is unchanged).                                                                          |
 | SEO (`sitemap.ts`, `robots.ts`, `SEO.tsx`, root layout, blog, indexnow, manifest)                        | English URLs only, hreflang `en-US` + `x-default`, `og:locale` `en_US`, no `/ko` entries.                                                                                           |
-| UI                                                                                                       | The EN/KO toggle (GlobalHeader, AppShell, home header, calendar topbar) is hidden; the components stay.                                                                             |
+| UI                                                                                                       | The EN/KO toggle (calendar topbar) is hidden; the component stays.                                                                                                                  |
 
 Payments are not locale-driven: checkout uses one Stripe Price per pack, so the switch never
 changes what a user is charged. Only the on-screen price label (₩ / $) follows the client locale.

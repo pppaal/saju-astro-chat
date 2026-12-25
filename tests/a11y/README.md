@@ -9,7 +9,6 @@ tests/a11y/
 ├── axe-helper.ts           # axe-core 헬퍼 설정
 ├── components.test.tsx     # UI 컴포넌트 접근성 테스트
 ├── pages.test.tsx          # 페이지 컴포넌트 접근성 테스트
-├── GlobalHeader.test.tsx   # 헤더 컴포넌트 테스트
 └── ErrorBoundary.test.tsx  # 에러 처리 접근성 테스트
 ```
 
@@ -58,7 +57,6 @@ npm run test:a11y -- components.test.tsx
 
 ### 3. 글로벌 컴포넌트
 
-- **GlobalHeader**: 탐색, 언어 전환, 사용자 메뉴
 - **ErrorBoundary**: 에러 상태 접근성
 
 ## WCAG 2.1 Level AA 체크리스트

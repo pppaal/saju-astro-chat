@@ -44,9 +44,6 @@ vi.mock('@/contexts/LoginModalContext', () => ({
   useRequireLogin: () => h.requireLogin,
   useLoginModal: () => ({ showLogin: h.showLogin, hideLogin: vi.fn() }),
 }))
-vi.mock('@/components/ui/AppShell', () => ({
-  AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}))
 vi.mock('next/image', () => ({ default: () => null }))
 // The card table of the reading page.
 vi.mock('@/app/tarot/[categoryName]/[spreadId]/hooks', () => ({
@@ -188,7 +185,7 @@ describe('small tarot window inside a chat', () => {
     const onClose = vi.fn()
     render(<InlineTarotModal isOpen onClose={onClose} lang="en" profile={{}} />)
     type(HELP_EN)
-    fireEvent.click(screen.getByRole('button', { name: 'Choose Manually' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose how many cards' }))
     await waitFor(() => expect(helpWindow()).not.toBeNull())
 
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
@@ -199,15 +196,15 @@ describe('small tarot window inside a chat', () => {
     expect(stored(HELP_EN)).toBe(false)
 
     type(ORDINARY)
-    fireEvent.click(screen.getByRole('button', { name: 'Choose Manually' }))
-    expect(await screen.findByText('Choose a spread')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Choose how many cards' }))
+    expect(await screen.findByRole('dialog', { name: 'How many cards?' })).toBeInTheDocument()
   })
 
   it('a click in the help window does not close the tarot window behind it', async () => {
     const onClose = vi.fn()
     render(<InlineTarotModal isOpen onClose={onClose} lang="en" profile={{}} />)
     type(HELP_EN)
-    fireEvent.click(screen.getByRole('button', { name: 'Choose Manually' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Choose how many cards' }))
     await waitFor(() => expect(helpWindow()).not.toBeNull())
     fireEvent.click(helpWindow()!)
     await closeHelp()

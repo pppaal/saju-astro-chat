@@ -100,7 +100,6 @@ describe('useInlineTarotState', () => {
       // from the general-insight category.
       expect(result.current.recommendedSpreads.length).toBe(3)
     })
-
   })
 
   describe('actions', () => {
@@ -374,6 +373,17 @@ describe('useInlineTarotState', () => {
         expect(result.current.state.step).toBe('card-draw')
       })
 
+      it('forgets the saved row, so the next reading is saved as its own', () => {
+        const { result } = renderHook(() => useInlineTarotState(defaultOptions))
+        act(() => {
+          result.current.actions.setReadingId('row-1')
+          result.current.actions.setIsSaved(true)
+        })
+        act(() => result.current.actions.resetForDrawAgain())
+        expect(result.current.state.isSaved).toBe(false)
+        expect(result.current.state.readingId).toBeNull()
+      })
+
       it('should preserve concern and selectedSpread', () => {
         const { result } = renderHook(() => useInlineTarotState(defaultOptions))
 
@@ -392,7 +402,6 @@ describe('useInlineTarotState', () => {
         expect(result.current.state.selectedSpread).toEqual(spread)
       })
     })
-
   })
 
   describe('reset on modal open', () => {

@@ -516,7 +516,9 @@ export default function FortuneCalendar({
         if (
           sib !== node &&
           sib instanceof HTMLElement &&
-          !/^(SCRIPT|STYLE|LINK)$/.test(sib.tagName)
+          !/^(SCRIPT|STYLE|LINK)$/.test(sib.tagName) &&
+          // 출생 정보 창은 body 끝에 걸린다 — 창까지 잠그면 아무것도 누를 수 없다.
+          sib.getAttribute('aria-modal') !== 'true'
         ) {
           targets.push(sib)
         }

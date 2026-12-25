@@ -79,7 +79,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         ],
       },
       canonicalUrl: `${baseUrl}/fortune/${slug}`,
-      ogImage: '/og-card-v2.png',
+      ogImage: '/og/home',
     },
     locale
   )

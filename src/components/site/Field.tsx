@@ -11,7 +11,10 @@ interface FieldWords {
   error?: string
 }
 
-type Native<Tag extends 'input' | 'select'> = Omit<ComponentProps<Tag>, 'className' | 'style'>
+type Native<Tag extends 'input' | 'select' | 'textarea'> = Omit<
+  ComponentProps<Tag>,
+  'className' | 'style'
+>
 
 function Field({
   id,
@@ -48,6 +51,23 @@ export function TextField({ label, hint, error, id, ...native }: FieldWords & Na
   return (
     <Field id={own.id} label={label} hint={hint} error={error}>
       <input type="text" {...native} {...own} />
+    </Field>
+  )
+}
+
+/** Several lines to type in. It grows with the words where the browser can do that. */
+export function TextBoxField({
+  label,
+  hint,
+  error,
+  id,
+  ...native
+}: FieldWords & Native<'textarea'>) {
+  const made = useId()
+  const own = joined(id ?? made, { hint, error })
+  return (
+    <Field id={own.id} label={label} hint={hint} error={error}>
+      <textarea rows={3} {...native} {...own} />
     </Field>
   )
 }

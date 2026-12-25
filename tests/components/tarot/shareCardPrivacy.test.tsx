@@ -3,10 +3,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import {
-  buildShareDataFromReading,
-  buildShareDataFromSavedReading,
-} from '@/components/tarot/shareCardData'
+import { buildShareDataFromReading } from '@/components/tarot/shareCardData'
 import { ShareTarotButton } from '@/components/tarot/ShareTarotButton'
 import type {
   InterpretationResult,
@@ -95,23 +92,6 @@ describe('공유 그림 — 켜지 않으면 질문도 이름도 없다', () => 
     expect(text).not.toContain('Maya')
     // 스프레드 이름은 아래 한 번만.
     expect(text.split('3-Card Reading')).toHaveLength(2)
-  })
-
-  it('저장된 기록에서 만든 그림도 같다', async () => {
-    await openPreview(
-      buildShareDataFromSavedReading(
-        {
-          question: QUESTION,
-          spread: { title: '3-Card Reading' },
-          cards: [{ name: 'The Star', isReversed: false }],
-          interpretation: { overallMessage: READING },
-        },
-        false
-      )
-    )
-    expect(square()[0].text).toContain('I lean yes, I think he reaches out.')
-    expect(square()[0].text).not.toContain(QUESTION)
-    expect(square()[0].text).not.toContain('Maya')
   })
 
   it('그림과 함께 보내는 말에도 없다', async () => {

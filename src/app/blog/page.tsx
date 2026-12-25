@@ -41,7 +41,7 @@ export const metadata: Metadata = {
     siteName: 'DestinyPal',
     images: [
       {
-        url: `${baseUrl}/og-image.png`,
+        url: `${baseUrl}/og/home`,
         width: 1200,
         height: 630,
         alt: 'DestinyPal',
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: `${TITLE} | DestinyPal`,
     description: DESCRIPTION,
-    images: [`${baseUrl}/og-image.png`],
+    images: [`${baseUrl}/og/home`],
   },
   alternates: {
     canonical: `${baseUrl}/blog`,

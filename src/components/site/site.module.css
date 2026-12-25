@@ -319,6 +319,12 @@
   cursor: progress;
 }
 
+/* Used up, but still there for the keyboard. A busy button keeps its full colour. */
+.button[aria-disabled='true']:not([aria-busy='true']) {
+  opacity: 0.55;
+  cursor: default;
+}
+
 @media (hover: hover) {
   .buttonMain:not(:disabled, [aria-busy='true']):hover::before {
     background: var(--site-seal-deep);
@@ -786,6 +792,10 @@ html:has([data-paper]):has(.middle) body::-webkit-scrollbar-track {
 .middle > .sheet {
   width: min(100%, 27rem);
   margin: auto;
+}
+
+.middle > .wide {
+  width: min(100%, 46rem);
 }
 
 /* A phone page zoomed in to 200 %: the words get the room of the edges. */

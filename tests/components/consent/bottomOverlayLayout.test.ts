@@ -5,7 +5,7 @@
  * (e2e/consent-banner-overlap.spec.ts)로 확인한다. 여기서는 그 결과를 만든 규칙이 사라지거나
  * 엉뚱하게 바뀌지 않게 묶는다 — CSS 는 postcss 로 읽어 공백 · 줄바꿈 · 주석 같은 모양 차이에는
  * 흔들리지 않고, 규칙의 뜻(어디에 걸리고 무엇을 하는지)만 본다:
- *  - 타로 입력창(ChatInputArea)과 두 상담사의 입력칸(counselor/chat/Composer)은 배너 위로 올라선다
+ *  - 두 상담사의 입력칸(counselor/chat/Composer)은 배너 위로 올라선다
  *    (메인 홈은 바깥 래퍼가 이미 올라서므로 제외 — 두 번 뜨면 안 된다).
  *  - 열린 모달 대화창(aria-modal)이 있는 동안 배너는 비켜 서고, 닫히면 돌아온다 — 생년월일 창,
  *    궁합 상담사의 두 사람 정보 창, 메뉴 서랍 등 어떤 대화창이든. 닫힌 채 DOM 에 남는 대화창
@@ -59,7 +59,6 @@ function rulesOf(file: string): FlatRule[] {
   return out
 }
 
-const INPUT_CSS = rulesOf('src/components/destiny-map/chat-panels/ChatInputArea.module.css')
 const CHAT_CSS = rulesOf('src/components/counselor/chat/chat.module.css')
 const CAL_CSS = rulesOf('src/components/calendar/fortune/FortuneCalendar.module.css')
 const GLOBAL_CSS = rulesOf('src/app/globals.css')
@@ -67,23 +66,7 @@ const GLOBAL_CSS = rulesOf('src/app/globals.css')
 const topLevel = (rules: FlatRule[], selector: string) =>
   rules.filter((r) => r.media.length === 0 && r.selector === squash(selector))
 
-describe('chat composers stand above the cookie banner (tarot · destiny · compatibility)', () => {
-  const base = topLevel(INPUT_CSS, '.inputArea')[0]
-
-  it('lifts the shared input box by the published overlay height', () => {
-    const lift = INPUT_CSS.find(
-      (r) =>
-        r.media.length === 0 &&
-        r.selector.includes('html[data-bottom-overlay]') &&
-        r.selector.includes('.inputArea')
-    )
-    expect(lift).toBeDefined()
-    expect(lift!.decls['padding-bottom']).toContain('var(--bottom-overlay-h')
-    // 입력창이 화면 맨 아래(sticky bottom:0 · 100dvh 칸 끝)에 있어야 위 여백이 "배너 위"가 된다.
-    expect(base?.decls.position).toBe('sticky')
-    expect(base?.decls.bottom).toBe('0')
-  })
-
+describe('chat composers stand above the cookie banner (destiny · compatibility)', () => {
   it('lifts the box of the counselors, which stands at the end of a screen that does not scroll', () => {
     expect(topLevel(CHAT_CSS, '.composer')[0]?.decls['margin-bottom']).toBe(
       'var(--bottom-overlay-h, 0px)'
@@ -101,31 +84,6 @@ describe('chat composers stand above the cookie banner (tarot · destiny · comp
     expect(low?.media).toEqual(['(max-height: 440px)'])
     expect(low?.decls).toMatchObject({ position: 'sticky', bottom: '0', 'margin-bottom': '0' })
     expect(low?.decls['padding-block']).toContain('var(--bottom-overlay-h, 0px)')
-  })
-
-  it('applies to the tarot composer (shared styles kept, not embedded)', () => {
-    for (const file of ['src/components/tarot/TarotChatScreen.tsx']) {
-      const src = read(file)
-      const at = src.indexOf('<ChatInputArea')
-      expect(at, file).toBeGreaterThan(-1)
-      const props = src.slice(at, src.indexOf('/>', src.indexOf('onSend', at)))
-      expect(props, file).not.toMatch(/\bembedded\b/)
-      // styles 를 넘기면 공용 클래스를 통째로 펼친 위에 덧붙이기만 한다(타로 — 낮은 화면 고리). 배너 위로
-      // 올라서는 규칙이 걸린 .inputArea 는 공용 그대로여야 한다.
-      const styled = /\bstyles=\{(\w+)\}/.exec(props)
-      if (!styled) {
-        expect(props, file).not.toMatch(/\bstyles=/)
-        continue
-      }
-      const decl = new RegExp(`const ${styled[1]}\\b[^=]*=\\s*\\{([\\s\\S]*?)\\n\\}`).exec(src)
-      expect(decl, file).not.toBeNull()
-      const spread = /^\s*\.\.\.(\w+),/.exec(decl![1])
-      expect(spread, file).not.toBeNull()
-      expect(src, file).toContain(
-        `import ${spread![1]} from '@/components/destiny-map/chat-panels/ChatInputArea.module.css'`
-      )
-      expect(decl![1], file).not.toMatch(/\binputArea\s*:/)
-    }
   })
 })
 
@@ -189,13 +147,10 @@ describe('an open modal dialog is never covered by the cookie banner', () => {
   })
 
   it('covers the dialogs on the main actions — birth form and the two people of a couple chat', () => {
+    // 창은 모두 공용 Dialog — 닫히면 렌더하지 않는다 → 규칙이 풀려 배너가 돌아온다.
     const birth = read('src/app/(main)/components/BirthInfoModal.tsx')
-    // 닫히면 렌더하지 않는다 → 규칙이 풀려 배너가 돌아온다.
-    const closed = birth.indexOf('if (!open) return null')
-    expect(closed).toBeGreaterThan(-1)
-    expect(birth.indexOf('aria-modal="true"')).toBeGreaterThan(closed)
-
-    // 상담사의 창은 모두 공용 Dialog — 닫히면 렌더하지 않는다.
+    expect(birth).toContain('if (!open) return null')
+    expect(birth).toContain('<Dialog')
     expect(read('src/components/site/Overlay.tsx')).toMatch(/role="dialog"\s+aria-modal="true"/)
     expect(read('src/components/counselor/chat/PairWindow.tsx')).toContain('<Dialog')
     expect(read('src/app/compatibility/counselor/page.tsx')).toMatch(
@@ -206,8 +161,7 @@ describe('an open modal dialog is never covered by the cookie banner', () => {
 })
 
 describe('the in-page birth form (cold /calendar) is never covered by the cookie banner', () => {
-  // 처음 온 /calendar 는 생년월일 대화창 대신 예시 달 옆에 같은 카드를 페이지 안에 둔다(BirthInfoModal
-  // inline). 1440×900 에서 배너(y761–880)가 그 카드의 Cancel · 'See my calendar'(y739–793)를 덮었다 —
+  // 처음 온 /calendar 는 생년월일 대화창 대신 예시 달 옆에 폼을 페이지 안에 둔다(ColdCalendarGate). 1440×900 에서 배너(y761–880)가 그 카드의 Cancel · 'See my calendar'(y739–793)를 덮었다 —
   // 대화창일 땐 배너가 비켜 섰다. 같은 자리에 선 카드도 대화창처럼 하단 카드를 비키게 한다.
   const aside = GLOBAL_CSS.filter(
     (r) =>
@@ -228,21 +182,10 @@ describe('the in-page birth form (cold /calendar) is never covered by the cookie
     expect(notList.split(',')).toEqual(expect.arrayContaining(['[hidden]', '[hidden]*']))
   })
 
-  it('is set only by the inline birth card, never by the modal or the cards themselves', () => {
-    const birth = read('src/app/(main)/components/BirthInfoModal.tsx')
-    const inline = birth.indexOf('if (inline) {')
-    const modal = birth.indexOf('aria-modal="true"')
-    const marker = birth.indexOf('data-bottom-cards-aside=""')
-    expect(inline).toBeGreaterThan(-1)
-    // 표시는 inline 분기 안(대화창 분기보다 앞)에 한 번 — 대화창은 aria-modal 규칙이 맡는다.
-    expect(marker).toBeGreaterThan(inline)
-    expect(marker).toBeLessThan(modal)
-    expect(birth.split('data-bottom-cards-aside=""')).toHaveLength(2)
-    // 닫히면 렌더하지 않는다(if (!open) return null 이 inline 분기보다 앞) → 규칙이 풀려 배너가 돌아온다.
-    const closed = birth.indexOf('if (!open) return null')
-    expect(closed).toBeGreaterThan(-1)
-    expect(closed).toBeLessThan(inline)
+  it('is set only by the form in the page, never by the window or the cards themselves', () => {
+    expect(read('src/app/calendar/ColdCalendarGate.tsx')).toContain('data-bottom-cards-aside=""')
     for (const file of [
+      'src/app/(main)/components/BirthInfoModal.tsx',
       'src/components/consent/ConsentBanner.tsx',
       'src/components/pwa/PWAInstallPrompt.tsx',
     ]) {

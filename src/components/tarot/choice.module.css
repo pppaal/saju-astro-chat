@@ -1,0 +1,82 @@
+/* One thing to choose: rows, or card backs side by side. */
+
+.lines,
+.pictures {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.lines > label,
+.pictures > label {
+  color: var(--site-ink);
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.lines > label {
+  display: flex;
+  gap: var(--site-gap-3);
+  padding-block: 12px;
+  border-top: var(--site-line-thin);
+}
+
+.lines > label:last-child {
+  border-bottom: var(--site-line-thin);
+}
+
+.pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--site-gap-4);
+}
+
+.pictures > label {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  justify-items: center;
+  gap: var(--site-gap-3);
+  padding: var(--site-gap-3);
+  border: var(--site-line-thin);
+  border-radius: var(--site-corner);
+  text-align: center;
+}
+
+.pictures > label > input {
+  order: 1;
+}
+
+.pictures > label > span {
+  order: 2;
+}
+
+.pictures > label:has(:checked) {
+  outline: 2px solid var(--site-ink);
+}
+
+.lines input,
+.pictures input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 1px 0 0;
+  accent-color: var(--site-ink);
+}
+
+.lines small,
+.pictures small {
+  display: block;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  font-weight: 400;
+}

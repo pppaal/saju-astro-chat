@@ -36,9 +36,9 @@ export async function generateMetadata(): Promise<Metadata> {
         ],
       },
       canonicalUrl: `${baseUrl}/contact`,
-      ogImage: '/og-image.png',
+      ogImage: '/og/home',
     },
-    locale,
+    locale
   )
 }
 

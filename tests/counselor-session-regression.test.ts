@@ -9,7 +9,8 @@
  *
  * 관련 PR:
  *   #298 birthCityUnknown skipAngles
- *   #306 [Meta] raw birthDate + BirthInfoModal PATCH + ||FOLLOWUP|| 룰
+ *   #306 [Meta] raw birthDate + ||FOLLOWUP|| 룰 (BirthInfoModal PATCH 는
+ *        tests/components/birth/BirthInfoModal.*.test.tsx 가 실제 창으로 본다)
  *   #306 궁합 prompt 정합 (말투/통합/[Meta])
  *   #319 사주 측 세운/월운/일진 timingBlock 복구
  */
@@ -135,33 +136,6 @@ describe('궁합 timingBlock — 사주 시기 (세운/월운/일진) (#319)', (
     // sajuTableFormatter 는 Phase D (2026-06-06) 에 dead 로 제거됐지만,
     // 옛 가정 코멘트가 다시 들어오면 같은 stale 패턴 반복 가능 → 가드 유지.
     expect(support).not.toMatch(/already in the cached saju table/)
-  })
-})
-
-describe('BirthInfoModal handleSave — DB sync (#306)', () => {
-  const modal = read('app/(main)/components/BirthInfoModal.tsx')
-
-  it('handleSave 가 async (PATCH await 필요)', () => {
-    expect(modal).toMatch(/const handleSave = async \(\)/)
-  })
-
-  it('PATCH /api/me/profile 호출', () => {
-    expect(modal).toMatch(/fetch\(['"]\/api\/me\/profile['"][\s\S]*method:\s*['"]PATCH['"]/)
-  })
-
-  it('payload 에 birthDate / birthTime / gender / birthCity', () => {
-    expect(modal).toMatch(
-      /JSON\.stringify\(\{[\s\S]*birthDate[\s\S]*birthTime[\s\S]*gender[\s\S]*birthCity/
-    )
-  })
-
-  it('PATCH 실패 catch (게스트 401 swallow)', () => {
-    // try { fetch... } catch { /* localStorage already saved */ } 패턴.
-    expect(modal).toMatch(/try \{[\s\S]*fetch\(['"]\/api\/me\/profile[\s\S]*\} catch/)
-  })
-
-  it('localStorage 저장 (saveBirthInfo) 도 그대로 유지', () => {
-    expect(modal).toMatch(/saveBirthInfo\(payload\)/)
   })
 })
 

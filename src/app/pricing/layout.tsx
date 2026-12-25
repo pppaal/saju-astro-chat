@@ -38,7 +38,7 @@ export async function generateMetadata(): Promise<Metadata> {
         ],
       },
       canonicalUrl: `${baseUrl}/pricing`,
-      ogImage: '/og-image.png',
+      ogImage: '/og/home',
     },
     locale
   )

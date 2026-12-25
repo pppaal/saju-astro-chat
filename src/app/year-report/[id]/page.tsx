@@ -36,17 +36,21 @@ export default async function YearReportPage({ params }: { params: Promise<{ id:
   const { id } = await params
   const data = await loadYearReportView(id)
   if (data.kind === 'missing') notFound()
+  const year = YEAR_REPORT_TARGET_YEAR
   const L = (ko: string, en: string) => (data.lang === 'ko' ? ko : en)
 
   if (data.kind === 'login') {
     return (
-      <SitePage locale={data.lang} action={null} width="text">
-        <p className={styles.status}>
-          {L(
-            '내 리포트는 로그인한 계정에서만 열려요.',
-            'Your report opens only when you’re signed in to the account that bought it.'
-          )}
-        </p>
+      <SitePage
+        locale={data.lang}
+        action={null}
+        width="text"
+        title={L(`나의 ${year} 달력`, `Your ${year} calendar`)}
+        lead={L(
+          '내 리포트는 로그인한 계정에서만 열려요.',
+          'Your report opens only when you’re signed in to the account that bought it.'
+        )}
+      >
         <SignInPrompt lang={data.lang} id={id} />
       </SitePage>
     )
@@ -66,7 +70,6 @@ export default async function YearReportPage({ params }: { params: Promise<{ id:
       </SitePage>
     )
   }
-  const year = YEAR_REPORT_TARGET_YEAR
   return (
     <SitePage locale={lang} action={null} width="text">
       <div data-print-area>

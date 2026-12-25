@@ -33,14 +33,14 @@ export async function generateMetadata({
   }
 
   const enTypeLabel: Record<string, string> = {
-    saju: 'Saju Analysis',
-    tarot: 'Tarot Reading',
-    astrology: 'Astrology Reading',
-    compatibility: 'Compatibility Analysis',
-    personality: 'Personality Analysis',
-    persona: 'Personality Analysis',
-    icp: 'ICP Analysis',
-    'year-report': '2027 Year Report',
+    saju: 'saju analysis',
+    tarot: 'tarot reading',
+    astrology: 'astrology reading',
+    compatibility: 'compatibility analysis',
+    personality: 'personality analysis',
+    persona: 'personality analysis',
+    icp: 'ICP analysis',
+    'year-report': '2027 year report',
   }
   const koTypeLabel: Record<string, string> = {
     saju: '사주 분석',
@@ -53,22 +53,18 @@ export async function generateMetadata({
     'year-report': '2027 신년 리포트',
   }
 
-  const enType = (resultType && enTypeLabel[resultType]) || 'Shared Reading'
-  const koType = (resultType && koTypeLabel[resultType]) || '공유된 결과'
+  const enType = (resultType && enTypeLabel[resultType]) || 'reading'
+  const koType = (resultType && koTypeLabel[resultType]) || '결과'
 
-  const enTitle = resultTitle
-    ? `${resultTitle} — Shared ${enType}`
-    : `Shared ${enType} from DestinyPal`
-  const koTitle = resultTitle
-    ? `${resultTitle} — 공유된 ${koType}`
-    : `DestinyPal에서 공유된 ${koType}`
+  const enTitle = resultTitle ? `${resultTitle} — Shared ${enType}` : `Shared ${enType}`
+  const koTitle = resultTitle ? `${resultTitle} — 공유된 ${koType}` : `공유된 ${koType}`
 
   return {
     ...generateLocalizedMetadata(
       {
         en: {
           title: enTitle,
-          description: `Someone shared their ${enType.toLowerCase()} from DestinyPal. Open the link to read it, then get your own free AI reading.`,
+          description: `Someone shared their ${enType} from DestinyPal. Open the link to read it, then get your own free AI reading.`,
         },
         ko: {
           title: koTitle,

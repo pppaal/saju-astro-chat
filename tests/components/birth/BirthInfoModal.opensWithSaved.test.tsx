@@ -54,10 +54,10 @@ const value = (label: string | RegExp) =>
   screen.getByLabelText<HTMLInputElement | HTMLSelectElement>(label).value
 const shown = () => ({
   name: value(/^Name/),
-  date: [value('Year'), value('Month'), value('Day')],
+  date: [value('Year'), value('Birth month'), value('Day')],
   time: value('Birth time'),
   gender: value('Gender'),
-  city: value(/^Birth city/),
+  city: value('City of birth'),
 })
 
 /** The window as a page holds it: always there, `open` says whether it shows. */
@@ -67,6 +67,8 @@ function hold(open: boolean, props: Partial<React.ComponentProps<typeof BirthInf
       open={open}
       initial={null}
       locale="en"
+      title="Your birth details"
+      submitLabel="Save"
       onClose={() => {}}
       onSaved={onSaved}
       {...props}
@@ -74,7 +76,6 @@ function hold(open: boolean, props: Partial<React.ComponentProps<typeof BirthInf
   )
 }
 const MINE = {}
-const SOMEONE_ELSE = { persist: false, startBlank: true }
 
 beforeEach(() => {
   account = null
@@ -102,7 +103,7 @@ describe('birth window: it opens with what is saved now', () => {
     rerender(hold(true, MINE))
     expect(shown()).toEqual(FILLED)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save & start' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
     expect(saved).toEqual([
       expect.objectContaining({
@@ -130,13 +131,6 @@ describe('birth window: it opens with what is saved now', () => {
       time: '08:00',
       city: 'Reno, Nevada',
     })
-  })
-
-  it('for another person it opens blank, although my own birthday is on this device', () => {
-    saveBirthInfo(SAVED)
-    const { rerender } = render(hold(false, MINE))
-    rerender(hold(true, SOMEONE_ELSE))
-    expect(shown()).toEqual(BLANK)
   })
 
   it('opened again after Cancel: the saved values, not the ones that were given up', () => {
@@ -170,14 +164,8 @@ describe('birth window: this device has no copy, but the account has a birthday'
   it('but never over something that was typed already', async () => {
     render(hold(true, MINE))
     fireEvent.change(screen.getByLabelText('Year'), { target: { value: '1988' } })
-    await screen.findByRole('button', { name: /Load saved info/ })
+    await screen.findByLabelText('Load saved info')
     expect(shown()).toEqual({ ...BLANK, date: ['1988', '', ''] })
-  })
-
-  it('and never in the window for another person', async () => {
-    render(hold(true, SOMEONE_ELSE))
-    await screen.findByRole('button', { name: /Load saved info/ })
-    expect(shown()).toEqual(BLANK)
   })
 })
 
@@ -189,7 +177,7 @@ describe('birth window: this device keeps an older birthday than the account', (
     account = NEWER
     render(hold(true, MINE))
     await waitFor(() => expect(value('Day')).toBe('14'))
-    fireEvent.click(screen.getByRole('button', { name: 'Save & start' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0]).toMatchObject({ birthDate: '1991-07-14', birthCity: 'Reno, United States' })
   })
@@ -217,7 +205,7 @@ describe('birth window: opened to add the birth time', () => {
     expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(false)
 
     fireEvent.change(timeField(), { target: { value: '07:15' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save & start' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(saved).toHaveLength(1))
     expect(saved[0]).toMatchObject({
       birthDate: '1991-07-14',

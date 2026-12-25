@@ -122,8 +122,10 @@ function openForm(): HTMLElement {
   return screen.getByRole('dialog')
 }
 async function load(dialog: HTMLElement, who: RegExp) {
-  fireEvent.click(await within(dialog).findByRole('button', { name: /Load saved info/ }))
-  fireEvent.click(await within(dialog).findByRole('button', { name: who }))
+  const person = await within(dialog).findByRole<HTMLOptionElement>('option', { name: who })
+  fireEvent.change(within(dialog).getByLabelText('Load saved info'), {
+    target: { value: person.value },
+  })
 }
 const setDay = (dialog: HTMLElement, day: string) =>
   fireEvent.change(within(dialog).getByLabelText('Day'), { target: { value: day } })
@@ -227,7 +229,7 @@ describe('/2027 pay card, Change: a birthplace that is known only by its coordin
   it('is no town name: the field is empty, and the place itself is kept', async () => {
     const dialog = openForm()
     await act(async () => {})
-    const city = within(dialog).getByLabelText<HTMLInputElement>(/^Birth city/)
+    const city = within(dialog).getByLabelText<HTMLInputElement>('City of birth')
     expect(city.value).toBe('')
     expect(city.placeholder).toBe(COORDS)
 
@@ -251,7 +253,7 @@ describe('/2027 pay card, Change: a birthplace that is known only by its coordin
 
   it('and it goes when another town is typed', async () => {
     const dialog = openForm()
-    const city = within(dialog).getByLabelText<HTMLInputElement>(/^Birth city/)
+    const city = within(dialog).getByLabelText<HTMLInputElement>('City of birth')
     fireEvent.change(city, { target: { value: 'Reno' } })
     fireEvent.change(city, { target: { value: '' } })
     await update(dialog)

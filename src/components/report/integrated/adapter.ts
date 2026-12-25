@@ -180,7 +180,7 @@ export interface ReportGeokgukMeta {
   fallback: boolean
 }
 // ReportData 에 얹는 어댑터 전용 확장 필드(타입은 reportTypes 가 SSOT 라 손대지
-// 않고 옵셔널로만 덧붙임). IntegratedReport 가 옵셔널로 읽는다.
+// 않고 옵셔널로만 덧붙임). 리포트 화면이 옵셔널로 읽는다.
 export interface ReportDataExtras {
   geokgukMeta?: ReportGeokgukMeta
   sibsinCategoryCount?: Record<string, number>

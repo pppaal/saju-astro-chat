@@ -14,8 +14,8 @@ export const SITE_NAME = 'DestinyPal'
 /** Other ways to write the name. Google wants the same list in the site data and in the company data. */
 export const SITE_OTHER_NAMES: readonly string[] = ['Destiny Pal', 'destinypal.com']
 
-/** What the two plain share pictures show (public/og-card-v2.png, public/og-image.png): the logo and the name. */
-export const LOGO_PICTURE_ALT = `${SITE_NAME} logo`
+/** What the share picture of the main screen says (/og/home). Pages without a picture of their own use it too. */
+export const HOME_PICTURE_ALT = `${SITE_NAME}: Korean and Western astrology`
 
 export const HOME_TITLE: Pair = {
   en: 'DestinyPal: Free Calendar of Your Good Days, by Birth Date',

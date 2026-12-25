@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
         keywords: ['환불 정책', '결제 정책', '디스티니팔 환불', '크레딧 환불'],
       },
       canonicalUrl: `${baseUrl}/policy/refund`,
-      ogImage: '/og-image.png',
+      ogImage: '/og/home',
     },
     locale
   )

@@ -1,30 +1,39 @@
 'use client'
 
-import React from 'react'
-import { X } from 'lucide-react'
-import { SajuChart } from '@/components/report/SajuChart'
-import { ChartReading } from '@/components/report/ChartReading'
-import { ScoreBreakdown } from '@/components/report/atoms/ScoreBreakdown'
-import { generateChartSummary } from '@/lib/report/local-report-generator'
-import { CompatNatalOverlay } from './CompatNatalOverlay'
-import { CompatRadarOverlay } from './CompatRadarOverlay'
-import type { SynastryTone } from '@/lib/compatibility/synastryView'
-import type { SajuPillarInput } from '@/lib/compatibility/sajuSynastryFormatter'
-import type { CompatReport } from '@/lib/compatibility/compatReport'
+import { useEffect, useState, type ReactNode } from 'react'
+import { MatchBars } from '@/components/compatibility/MatchBars'
+import { TermList } from '@/components/personal/TermList'
+import { ToneMark } from '@/components/report/paper/ToneMark'
+import { REPORT_WORDS } from '@/components/report/paper/words'
+import { Accordion } from '@/components/site/Accordion'
+import { Button } from '@/components/site/Button'
+import { Dialog } from '@/components/site/Dialog'
+import type { SiteLocale } from '@/components/site/links'
+import { Loading } from '@/components/site/Loading'
+import site from '@/components/site/site.module.css'
+import { compatVerdictText, compatVerdictTotal } from '@/lib/compatibility/compatBandVerdict'
 import {
-  elLabel,
-  tagLabel,
-  sibsinLabel,
   dayMasterRelationText,
+  elLabel,
+  sibsinLabel,
   spouseFeeling,
+  tagLabel,
 } from '@/lib/compatibility/compatChartLabels'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
+import type { CompatReport } from '@/lib/compatibility/compatReport'
+import type { SajuPillarInput } from '@/lib/compatibility/sajuSynastryFormatter'
+import { capital } from '@/lib/report/facts/labels'
+import { generateChartSummary } from '@/lib/report/local-report-generator'
+import styles from './coupleChart.module.css'
+import { COUPLE_CHART_WORDS, PILLAR_KEY, strongestArea, tieText } from './coupleChartWords'
+import { CoupleElements } from './CoupleElements'
+import { CouplePillars } from './CouplePillars'
+import { CoupleWheel, type Sky } from './CoupleWheel'
 
 /**
  * 궁합 차트 모달 — 두 사람 차트를 따로 쌓지 않고 하나로 합쳐 보여준다.
- *   1) 사주 좌우 비교: A·B 사주팔자를 두 칸으로 나란히 (동양은 사주가 먼저)
- *   2) 오행 비교: 한 레이더에 두 사람 오행을 겹쳐 그림
- *   3) 점성 시너스트리: 한 황도 위에 두 사람 행성을 색으로 겹쳐 그림
+ *   1) 판정과 막대, 사주 관계
+ *   2) 사주: 본질, 각자의 여덟 글자, 오행을 같은 척도로
+ *   3) 별자리: 한 황도 위에 두 사람 행성을 겹쳐 그림
  *
  * 입력은 compat 페이지가 들고 있는 raw API 응답:
  *   personNSaju  = /api/saju 응답   { data: { yearPillar… fiveElements… } }
@@ -53,7 +62,7 @@ interface CompatChartModalProps {
   /** 배우자성 판정용 성별(남=재성이 처, 여=관성이 부). 서버가 정규화한다. */
   genderA?: string
   genderB?: string
-  lang?: 'ko' | 'en'
+  lang?: SiteLocale
 }
 
 function unwrapSaju(raw: unknown): Record<string, unknown> | undefined {
@@ -92,187 +101,31 @@ function sajuToPillars(saju: Record<string, unknown> | undefined): SajuPillarInp
   return out
 }
 
-// 한글 받침 유무로 주제 조사(은/는) 선택 — "준영는"(X) → "준영은"(O).
-// 비한글(영문 등)은 '는' 기본. (KO 문장에만 사용)
-function withNeun(name: string): string {
-  if (!name) return name
-  const c = name.charCodeAt(name.length - 1)
-  if (c >= 0xac00 && c <= 0xd7a3) return name + ((c - 0xac00) % 28 !== 0 ? '은' : '는')
-  return name + '는'
-}
+/** Linked rings for a pull, rings apart for a clash. The words beside it say the same. */
+const MARK = {
+  bond: 'resonant',
+  harmony: 'resonant',
+  clash: 'tension',
+  tension: 'tension',
+  friction: 'tension',
+} as const
+const markOf = (tone: string) => MARK[tone as keyof typeof MARK] ?? 'neutral'
 
-// 배우자성(십신)별 "어떻게 다가오는지" 동사 — 본질 4줄이 같은 어미로 반복되던 걸
-// 십신마다 다르게. 없으면 기본 표현 폴백.
-const SPOUSE_VERB: Record<string, { ko: string; en: string }> = {
-  정관: { ko: '듬직하게 자리 잡아요', en: 'settles in as a steady presence' },
-  편관: { ko: '강하게 끌어당겨요', en: 'pulls you in hard' },
-  정재: { ko: '안정감으로 스며들어요', en: 'seeps in with a settling calm' },
-  편재: { ko: '활달하게 다가와요', en: 'comes lively and open' },
-  정인: { ko: '포근하게 감싸줘요', en: 'wraps around you warmly' },
-  편인: { ko: '묘하게 끌려요', en: 'draws you in a curious way' },
-  식신: { ko: '편안하게 어울려요', en: 'fits easy and comfortable' },
-  상관: { ko: '톡톡 튀게 자극해요', en: 'sparks and stimulates' },
-  비견: { ko: '동지처럼 나란히 서요', en: 'stands beside you like an ally' },
-  겁재: { ko: '경쟁하듯 부딪혀요', en: 'meets you with a competitive edge' },
-}
-
-// 하우스 오버레이 — 칩만 잔뜩 던지지 말고 관계에서 가장 의미 큰 1개를 문장으로 승격.
-const OVERLAY_NOTE: Record<number, { ko: string; en: string }> = {
-  7: {
-    ko: '동반자·결혼 자리에 — 관계를 진지하게 끌고 가는 인력',
-    en: 'the partner & marriage seat — pulling toward commitment',
-  },
-  8: {
-    ko: '깊은 결합·변환 자리에 — 강렬하게 얽히는 끌림',
-    en: 'the depth & merge seat — an intense, entangling pull',
-  },
-  5: {
-    ko: '연애·즐거움 자리에 — 설렘과 로맨스가 살아나는 곳',
-    en: 'the romance & play seat — where the spark comes alive',
-  },
-  1: {
-    ko: '자아·인상 자리에 — 첫인상부터 강하게 각인',
-    en: 'the self & image seat — a strong first imprint',
-  },
-  4: {
-    ko: '가정·뿌리 자리에 — 함께 안식처를 만드는 결',
-    en: 'the home & roots seat — building a refuge together',
-  },
-  10: {
-    ko: '커리어·지위 자리에 — 사회적으로 끌어주는 결',
-    en: 'the career & status seat — a socially elevating pull',
-  },
-}
-const OVERLAY_PRIORITY = [7, 8, 5, 1, 4, 10]
-function topOverlay<T extends { house: number }>(rows: T[]): T | null {
-  for (const h of OVERLAY_PRIORITY) {
-    const hit = rows.find((r) => r.house === h)
-    if (hit) return hit
-  }
-  return rows[0] ?? null
-}
-
-// 사주 관계 유형별 의미 — "끌어당기는 결/부딪히는 결" 2종 반복 대신 합/충/형…마다 다른 한 줄.
-const REL_MEANING: Record<string, { ko: string; en: string }> = {
-  천간합: { ko: '천간이 손잡아 뜻·명분이 통하는 결', en: 'stems clasp — aims and ideals align' },
-  천간충: { ko: '천간이 정면으로 부딪혀 자극하는 결', en: 'stems collide head-on — stimulating' },
-  육합: { ko: '속궁합이 부드럽게 맞물리는 결', en: 'inner fit clicks gently' },
-  삼합: { ko: '같은 목표로 뭉치는 결', en: 'rallying toward a shared goal' },
-  방합: { ko: '계절처럼 한 방향으로 모이는 결', en: 'gathering one way like a season' },
-  충: { ko: '삶의 기반이 흔들리는 충돌', en: 'a clash that shakes your footing' },
-  형: { ko: '가까울수록 거슬리는 형', en: 'the closer you get, the more it grates' },
-  자형: { ko: '스스로 안고 가는 내적 마찰', en: 'an inner friction you carry yourself' },
-  해: { ko: '은근히 갉아먹는 결', en: 'a quiet wearing-away' },
-  파: { ko: '깨고 흩어놓는 결', en: 'a breaking, scattering edge' },
-}
-// 여러 태그면 가장 결정적인 것 우선(충돌 > 결속 > 기타).
-const REL_PRIORITY = ['충', '형', '자형', '천간충', '천간합', '육합', '삼합', '방합', '파', '해']
-function relGloss(tags: string[], isKo: boolean): string {
-  const key = REL_PRIORITY.find((t) => tags.includes(t)) ?? tags[0]
-  const m = key ? REL_MEANING[key] : undefined
-  return m ? (isKo ? m.ko : m.en) : isKo ? '두 기둥이 엮이는 결' : 'a tie between the pillars'
-}
-
-function QuickRead({
-  name,
-  accent,
-  saju,
-  astro,
-  timeUnknown,
-  lang,
-}: {
-  name: string
-  accent: 'rose' | 'sky'
-  saju?: Record<string, unknown>
-  astro?: Record<string, unknown>
-  timeUnknown?: boolean
-  lang: 'ko' | 'en'
-}) {
-  const line = generateChartSummary(saju, astro, lang, { timeUnknown })
-  if (!line) return null
-  // A/B 구분 — rose/sky 라이트 칩 (10% tint bg + 700 ink text, 종이 위 대비).
-  const chipStyle =
-    accent === 'rose'
-      ? { background: 'rgba(225,29,72,0.10)', color: '#be123c' }
-      : { background: 'rgba(2,132,199,0.10)', color: '#0369a1' }
+function Part({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
   return (
-    <div
-      className="rounded-2xl p-3"
-      style={{
-        background: 'var(--ds-light-surface)',
-        border: '1px solid var(--ds-light-border)',
-      }}
-    >
-      <span
-        className="mb-1.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold"
-        style={chipStyle}
-      >
-        {name}
-      </span>
-      <ChartReading
-        text={line}
-        theme="light"
-        className="text-sm leading-relaxed"
-        style={{ color: 'var(--ds-light-text)' }}
-      />
-    </div>
-  )
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  // 운세차트 .secTitle 처럼 serif(Cinzel) — 섹션 헤드가 "구성된" 느낌.
-  return (
-    <h3
-      className="border-l-2 px-2 text-[15px] font-semibold"
-      style={{
-        borderColor: 'var(--ds-gold)',
-        color: 'var(--ds-light-text)',
-        fontFamily: 'var(--font-cinzel), Georgia, serif',
-        letterSpacing: '0.01em',
-      }}
-    >
+    <section className={styles.part}>
+      <h3 className={site.h3}>{title}</h3>
+      {lead && <p>{lead}</p>}
       {children}
-    </h3>
+    </section>
   )
 }
 
-// 서브 블록 라벨 — 골드 tick + 페이드 hairline. 밋밋한 uppercase 텍스트가
-// "디버그 덤프"처럼 보이던 걸 운세차트 .subcap 처럼 designed marker 로.
-function SubLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mb-2 flex items-center gap-2">
-      <span className="h-3 w-0.5 shrink-0 rounded-full" style={{ background: 'var(--ds-gold)' }} />
-      <span
-        className="text-[11px] font-bold"
-        style={{ color: 'var(--ds-gold)', letterSpacing: '0.04em' }}
-      >
-        {children}
-      </span>
-      <span
-        className="ml-1 h-px flex-1"
-        style={{ background: 'linear-gradient(90deg, var(--ds-gold), transparent)' }}
-      />
-    </div>
-  )
+export function CompatChartModal(props: CompatChartModalProps) {
+  return props.open ? <CoupleChartWindow {...props} /> : null
 }
 
-// 데이터 블록 카드 — 섹션 배경 위에 한 겹 더 얹어 layered 느낌 (운세차트 .card).
-function DataCard({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      className="rounded-xl p-3"
-      style={{
-        background: 'var(--ds-light-bg-soft, #f5f5f4)',
-        border: '1px solid var(--ds-light-border)',
-      }}
-    >
-      {children}
-    </div>
-  )
-}
-
-export function CompatChartModal({
-  open,
+function CoupleChartWindow({
   onClose,
   person1Saju,
   person2Saju,
@@ -288,27 +141,14 @@ export function CompatChartModal({
   genderB,
   lang = 'ko',
 }: CompatChartModalProps) {
-  const isKo = lang === 'ko'
-  const trapRef = useFocusTrap(open)
-
-  React.useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
   // 계산은 서버(/api/compatibility/report)에서 — 시너스트리·사주 cross·점수
   // 로직을 클라 번들에서 빼 엣지(IP)를 보호한다. 차트는 결과만 받아 그린다.
-  const [report, setReport] = React.useState<CompatReport | null>(null)
-  const [reportLoading, setReportLoading] = React.useState(false)
-  React.useEffect(() => {
-    if (!open) return
+  const [report, setReport] = useState<CompatReport | null>(null)
+  const [loading, setLoading] = useState(true)
+  useEffect(() => {
     let cancelled = false
     setReport(null)
-    setReportLoading(true)
+    setLoading(true)
     const body = {
       astroA: unwrapAstro(person1Astro) ?? null,
       astroB: unwrapAstro(person2Astro) ?? null,
@@ -338,13 +178,12 @@ export function CompatChartModal({
         if (!cancelled) setReport(null)
       })
       .finally(() => {
-        if (!cancelled) setReportLoading(false)
+        if (!cancelled) setLoading(false)
       })
     return () => {
       cancelled = true
     }
   }, [
-    open,
     person1Saju,
     person2Saju,
     person1Astro,
@@ -358,556 +197,251 @@ export function CompatChartModal({
     lang,
   ])
 
-  if (!open) return null
-
-  const sajuA = unwrapSaju(person1Saju)
-  const sajuB = unwrapSaju(person2Saju)
-  const astroA = unwrapAstro(person1Astro)
-  const astroB = unwrapAstro(person2Astro)
+  const words = COUPLE_CHART_WORDS[lang]
+  const isKo = lang === 'ko'
   const labelA = nameA || 'A'
   const labelB = nameB || 'B'
-  // 서버 리포트에서 — 시너스트리 뷰·일간·배우자성·밴드 (계산은 서버).
-  const synView = report?.synView ?? null
-  const dayMaster = report?.dayMaster ?? null
-  const spouseTop = report?.spouseStars ?? []
-  const ssotBand = report?.band
-  // 사주 관계 요약 — 거미줄 선(옛 CompatLines) 대신 읽히는 줄. 일주 관여 우선 상위 6.
-  const relRows = (report?.pillarRelations ?? [])
-    .slice()
-    .sort((a, b) => Number(b.isDayInvolved) - Number(a.isDayInvolved))
-    .slice(0, 6)
-  // 답 먼저 — 가장 결정적인 신호 한 줄. 일주 배우자성(가장 강한 정통 신호)이
-  // 있으면 그걸, 없으면 가장 강한 시너스트리 어스펙트를 평이한 말로.
-  const headlineReason: string | null = (() => {
-    const sp = spouseTop[0]
-    if (sp?.isDayPillar) {
-      const feeling = spouseFeeling(sp.sibsin, sp.role, isKo)
-      const who = sp.from === 'A' ? labelA : labelB
-      const other = sp.from === 'A' ? labelB : labelA
-      return isKo
-        ? `${who}에게 ${withNeun(other)} ‘${feeling}’의 짝으로 와요. 게다가 바로 배우자 자리에 떠 있고요.`
-        : `${other} lands right in ${who}'s spouse seat — a "${feeling}" match.`
-    }
-    const a0 = synView?.aspects[0]
-    if (a0) {
-      return isKo
-        ? `${labelA} ${a0.a}와 ${labelB} ${a0.b}가 ${a0.label}로 ${a0.strength} 이어져 있어요.`
-        : `${labelA}'s ${a0.a} and ${labelB}'s ${a0.b} connect in ${a0.label}, ${a0.strength}.`
-    }
-    return null
-  })()
+  const people = [
+    {
+      id: 'couple-a',
+      name: labelA,
+      saju: unwrapSaju(person1Saju),
+      astro: unwrapAstro(person1Astro),
+      noTime: timeUnknownA,
+    },
+    {
+      id: 'couple-b',
+      name: labelB,
+      saju: unwrapSaju(person2Saju),
+      astro: unwrapAstro(person2Astro),
+      noTime: timeUnknownB,
+    },
+  ]
+  const [a, b] = people
+  const lines = people.flatMap(({ id, name, saju, astro, noTime }) => {
+    const text = saju && generateChartSummary(saju, astro, lang, { timeUnknown: noTime })
+    return text ? [{ id, name, text }] : []
+  })
 
-  const toneColor = (tone: SynastryTone): string =>
-    tone === 'harmony'
-      ? 'var(--ds-gold)'
-      : tone === 'tension'
-        ? '#c0564a'
-        : 'var(--ds-light-text-muted)'
+  // 서버 리포트에서 — 시너스트리 뷰·일간·배우자성·밴드 (계산은 서버).
+  const stars = report?.synView ?? null
+  const dayMaster = report?.dayMaster ?? null
+  // 같은 사람이 같은 배우자성으로 여러 글자에 서면 한 번만 — 서버가 일주부터 내려 주므로 첫 줄이 가장 강하다.
+  const spouses = (report?.spouseStars ?? [])
+    .filter(
+      (star, i, all) =>
+        all.findIndex(({ from, sibsin }) => from === star.from && sibsin === star.sibsin) === i
+    )
+    .map((star) => ({
+      ...star,
+      feeling: spouseFeeling(star.sibsin, star.role, isKo),
+      who: star.from === 'A' ? labelA : labelB,
+      other: star.from === 'A' ? labelB : labelA,
+    }))
+  // 판정 총점 = 무료 궁합 페이지 큰 숫자와 같은 headlineScore — 페이지·팝업·상담이 한 판정.
+  const total = compatVerdictTotal(report?.headlineScore, report?.band)
+  // 일주 관여 우선 상위 6.
+  const ties = (report?.pillarRelations ?? [])
+    .slice()
+    .sort((x, y) => Number(y.isDayInvolved) - Number(x.isDayInvolved))
+    .slice(0, 6)
+  const contact = ({ a: from, b: to }: { a: string; b: string }) =>
+    words.contact(labelA, from, labelB, to)
+  // 답 먼저 — 일주 배우자성(가장 강한 정통 신호)이 있으면 그걸, 없으면 가장 강한 어스펙트를.
+  const strongest = stars?.aspects[0]
+  const reason = spouses[0]?.isDayPillar
+    ? words.seatLead(spouses[0].who, spouses[0].other, spouses[0].feeling)
+    : strongest
+      ? isKo
+        ? words.aspectLead(
+            `${labelA}의 ${strongest.a}`,
+            `${labelB}의 ${strongest.b}`,
+            strongest.label,
+            strongest.strength
+          )
+        : words.aspectLead(
+            `${labelA}’s ${strongest.a}`,
+            `${labelB}’s ${strongest.b}`,
+            strongest.label,
+            strongest.strength
+          )
+      : null
+  const areas = stars
+    ? [
+        { id: 'a', from: labelA, to: labelB, rows: stars.overlaysAtoB },
+        { id: 'b', from: labelB, to: labelA, rows: stars.overlaysBtoA },
+      ].filter(({ rows }) => rows.length > 0)
+    : []
+  const noHour = people.some(({ saju }) => saju && !sajuToPillars(saju)?.[3].stem)
 
   return (
-    <div
-      ref={trapRef}
-      className="chart-backdrop-in fixed inset-0 z-[100] flex items-center justify-center p-4 backdrop-blur-sm"
-      style={{ background: 'rgba(7, 9, 26, 0.85)' }}
-      onClick={onClose}
+    <Dialog
+      title={words.title}
+      text={words.lead}
+      cross={words.close}
+      wide
+      onClose={onClose}
+      actions={
+        <Button kind="second" onClick={onClose}>
+          {words.close}
+        </Button>
+      }
     >
-      <div
-        className="chart-pop-in relative w-full max-w-2xl overflow-y-auto rounded-2xl p-6"
-        style={{
-          // 종이 셸 — 운세차트(IntegratedReport)와 같은 paper 톤 + 미세 dot 텍스처.
-          // 궁합 상담사가 라이트(흰색)라 차트도 라이트/종이로 맞춘다.
-          background: '#f4f1ea',
-          backgroundImage:
-            'radial-gradient(circle at 1px 1px, rgba(120, 110, 90, 0.05) 1px, transparent 0)',
-          backgroundSize: '22px 22px',
-          border: '1px solid var(--ds-gold)',
-          boxShadow: '0 24px 60px rgba(40, 30, 10, 0.22)',
-          maxHeight: '96dvh',
-        }}
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={isKo ? '궁합 차트' : 'Couple chart'}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={isKo ? '닫기' : 'Close'}
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full transition-colors hover:bg-black/5"
-          style={{ color: 'var(--ds-light-text-muted)' }}
-        >
-          <X size={18} />
-        </button>
-
-        <div className="mb-5 space-y-1 text-center">
-          <h2
-            className="text-xl font-semibold"
-            style={{
-              color: 'var(--ds-light-text)',
-              fontFamily: 'var(--font-cinzel), Georgia, serif',
-              letterSpacing: '-0.01em',
-            }}
-          >
-            {isKo ? '궁합 차트' : 'Couple Chart'}
-          </h2>
-          <p className="text-xs" style={{ color: 'var(--ds-gold)' }}>
-            {isKo
-              ? '두 사람의 사주와 네이탈을 하나로 겹쳐 비교'
-              : 'Both charts overlaid for a side-by-side read'}
-          </p>
-        </div>
-
-        <div className="space-y-6">
-          {/* Level 0 — 히어로: verdict 밴드 + 분해 바(사주 합/충·오행 보완·
-              시너 조화/긴장). 산식이 휴리스틱이라 "N/100" 숫자는 안 박고(가짜
-              정밀 회피) 밴드 라벨 + 근거 바만. */}
-          <div className="chart-rise-in" style={{ ['--i' as string]: 0 } as React.CSSProperties}>
-            {reportLoading && !report ? (
-              <div
-                className="flex items-center justify-center gap-2 rounded-xl py-6 text-[13px]"
-                style={{
-                  background: 'var(--ds-gold-soft-bg, rgba(160,122,60,0.08))',
-                  border: '1px solid var(--ds-light-border)',
-                  color: 'var(--ds-light-text-muted)',
-                }}
-                role="status"
-                aria-live="polite"
-              >
-                <span
-                  aria-hidden="true"
-                  className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
-                  style={{ color: 'var(--ds-gold)' }}
-                />
-                {isKo ? '두 사람의 궁합을 분석하고 있어요…' : 'Analyzing your compatibility…'}
-              </div>
-            ) : (
-              // 판정 총점 = 무료 궁합 페이지 큰 숫자와 같은 headlineScore — 페이지·팝업·상담이 한 판정.
-              <ScoreBreakdown
-                total={report?.headlineScore ?? undefined}
-                breakdown={ssotBand}
-                lang={lang}
-                variant="band"
-                theme="light"
-              />
+      <div className={styles.top}>
+        {loading ? (
+          <Loading locale={lang} label={words.loading} />
+        ) : !report ? (
+          <p role="status">{words.failed}</p>
+        ) : (
+          <>
+            {total !== null && (
+              <p className={styles.verdict}>
+                <strong>{compatVerdictText(total, lang)}</strong>
+              </p>
             )}
             {/* 동·서 교차 종합 — 사주와 별자리가 한 방향인지 먼저(목록보다 위) */}
-            {report?.crossVerdict && (
-              <p
-                className="mt-2.5 px-1 text-center text-[14px] font-semibold leading-relaxed"
-                style={{
-                  color:
-                    report.crossVerdict.tone === 'aligned'
-                      ? 'var(--ds-gold)'
-                      : report.crossVerdict.tone === 'tension'
-                        ? '#be123c'
-                        : report.crossVerdict.tone === 'mixed'
-                          ? '#b45309'
-                          : 'var(--ds-light-text)',
-                }}
-              >
-                {report.crossVerdict.text}
-              </p>
-            )}
-            {/* 답 먼저 — 가장 결정적인 신호 한 줄 (밴드 바로 밑) */}
-            {headlineReason && (
-              <p
-                className="mt-2.5 px-1 text-center text-[13px] font-medium leading-relaxed"
-                style={{ color: 'var(--ds-light-text)' }}
-              >
-                {headlineReason}
-              </p>
-            )}
-            <p
-              className="mt-1.5 px-1 text-center text-[11px] leading-relaxed"
-              style={{ color: 'var(--ds-light-text-muted)' }}
-            >
-              {isKo
-                ? '이 막대는 두 사람의 사주와 별자리에서 끌어당기는 기운과 부딪히는 기운을 함께 본 거예요. 더 깊은 이야기는 상담사가 풀어드려요.'
-                : 'These bars weigh what pulls you together and what rubs — across both your Saju and stars. For the deeper read, ask the counselor.'}
-            </p>
-          </div>
-
-          {/* 한 줄 해석 — 두 사람 나란히 */}
-          <div
-            className="chart-rise-in grid grid-cols-1 gap-3 sm:grid-cols-2"
-            style={{ ['--i' as string]: 1 } as React.CSSProperties}
-          >
-            <QuickRead
-              name={labelA}
-              accent="rose"
-              saju={sajuA}
-              astro={astroA}
-              timeUnknown={timeUnknownA}
-              lang={lang}
-            />
-            <QuickRead
-              name={labelB}
-              accent="sky"
-              saju={sajuB}
-              astro={astroB}
-              timeUnknown={timeUnknownB}
-              lang={lang}
-            />
-          </div>
-
-          {/* 사주 관계 요약 — 두 사람 기둥 사이 합/충/형 등을 읽히는 줄로. */}
-          {relRows.length > 0 && (
-            <div className="chart-rise-in" style={{ ['--i' as string]: 2 } as React.CSSProperties}>
-              <DataCard>
-                <SubLabel>{isKo ? '사주 관계 — 어디서 끌리고 부딪히나' : 'Saju ties'}</SubLabel>
-                <ul className="space-y-1.5">
-                  {relRows.map((r, i) => {
-                    const meta =
-                      r.tone === 'bond'
-                        ? {
-                            emoji: '💛',
-                            color: 'var(--ds-gold)',
-                            gloss: isKo ? '끌어당기는 결' : 'pull',
-                          }
-                        : r.tone === 'clash'
-                          ? {
-                              emoji: '⚡',
-                              color: '#c0564a',
-                              gloss: isKo ? '부딪히는 결' : 'friction',
-                            }
-                          : r.tone === 'friction'
-                            ? {
-                                emoji: '〰️',
-                                color: '#d97706',
-                                gloss: isKo ? '미묘한 거리감' : 'subtle gap',
-                              }
-                            : {
-                                emoji: '·',
-                                color: 'var(--ds-light-text-muted)',
-                                gloss: isKo ? '사소한 파열' : 'small break',
-                              }
-                    const same = r.aPillar === r.bPillar
-                    return (
-                      <li
-                        key={`rel-${r.aPillar}-${r.bPillar}-${r.aChar}-${r.bChar}-${i}`}
-                        className="flex flex-col gap-1 rounded-lg px-2.5 py-1.5 text-[12.5px]"
-                        style={{ background: 'rgba(0,0,0,0.025)', color: 'var(--ds-light-text)' }}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span aria-hidden="true" className="shrink-0">
-                            {meta.emoji}
-                          </span>
-                          <span className="flex-1 leading-snug">
-                            {same ? (
-                              <>{isKo ? `둘의 ${r.aPillar}주` : `both ${r.aPillar}`}</>
-                            ) : (
-                              <>
-                                <b style={{ color: '#be123c' }}>
-                                  {labelA} {r.aPillar}
-                                </b>{' '}
-                                ↔{' '}
-                                <b style={{ color: '#0369a1' }}>
-                                  {labelB} {r.bPillar}
-                                </b>
-                              </>
-                            )}{' '}
-                            <span style={{ color: meta.color, fontWeight: 600 }}>
-                              {r.tags.map((t) => tagLabel(t, isKo)).join('·')}
-                            </span>
-                          </span>
-                        </div>
-                        {/* 관계 유형별 의미 — "끌어당기는/부딪히는 결" 2종 반복 제거 */}
-                        <span
-                          className="pl-6 text-[11.5px] leading-snug"
-                          style={{ color: 'var(--ds-light-text-muted)' }}
-                        >
-                          {relGloss(r.tags, isKo)}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </DataCard>
-            </div>
-          )}
-
-          {/* 동양 — 오행 · 사주팔자 비교 (한 그룹으로 묶음) */}
-          <section
-            className="chart-rise-in space-y-4 rounded-2xl p-4"
-            style={
-              {
-                ['--i' as string]: 1,
-                background: 'var(--ds-light-surface)',
-                border: '1px solid var(--ds-light-border)',
-              } as React.CSSProperties
-            }
-          >
-            <SectionTitle>
-              {isKo ? '동양 — 사주·오행 겹쳐 보기' : 'Eastern — Saju & Five Elements'}
-            </SectionTitle>
-            <p
-              className="px-2 text-[13px] leading-relaxed"
-              style={{ color: 'var(--ds-light-text)' }}
-            >
-              {isKo
-                ? '두 사람의 여덟 글자가 만났을 때, 어디서 끌어당기고(합), 어디서 부딪히고(충·형), 한쪽에 부족한 기운을 상대가 채워주는지를 봐요.'
-                : "Where your eight characters meet — where they pull together, where they clash, and whether one's missing energy is what the other brings."}
-            </p>
-
-            {/* 사주 궁합 핵심 — 상담사와 같은 computeSajuSynastryFacts 결과.
-                일간 관계 + 배우자성(가장 강한 정통 신호). */}
-            {dayMaster && (
-              <DataCard>
-                <SubLabel>{isKo ? '두 사람의 본질(일간)' : 'Your core natures'}</SubLabel>
-                <p
-                  className="px-1 text-[13px] leading-relaxed"
-                  style={{ color: 'var(--ds-light-text)' }}
-                >
-                  {labelA} <b>{dayMaster.aStem}</b>({elLabel(dayMaster.aEl, isKo)}) ↔ {labelB}{' '}
-                  <b>{dayMaster.bStem}</b>({elLabel(dayMaster.bEl, isKo)}) —{' '}
-                  {dayMasterRelationText(dayMaster.relation, dayMaster.aEl, dayMaster.bEl, isKo)}
-                </p>
-                {spouseTop.length > 0 && (
-                  <ul className="mt-2 space-y-1.5">
-                    {spouseTop.map((s) => {
-                      const feeling = spouseFeeling(s.sibsin, s.role, isKo)
-                      const who = s.from === 'A' ? labelA : labelB
-                      const other = s.from === 'A' ? labelB : labelA
-                      return (
-                        <li
-                          key={`spouse-${s.from}-${s.pillar}-${s.source}-${s.char}`}
-                          className="flex items-center gap-2 rounded-lg px-2.5 py-1.5"
-                          style={{ background: 'rgba(0,0,0,0.03)' }}
-                        >
-                          {s.isDayPillar && (
-                            <span
-                              className="shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold"
-                              style={{
-                                background: 'rgba(212,175,106,0.15)',
-                                color: 'var(--ds-gold)',
-                              }}
-                            >
-                              {isKo ? '배우자 자리' : 'spouse seat'}
-                            </span>
-                          )}
-                          <span
-                            className="text-[12.5px] leading-snug"
-                            style={{ color: 'var(--ds-light-text)' }}
-                          >
-                            {isKo
-                              ? `${who}에게 ${withNeun(other)} ‘${feeling}’의 짝 — ${SPOUSE_VERB[s.sibsin]?.ko ?? '으로 다가와요'}`
-                              : `To ${who}, ${other} ${SPOUSE_VERB[s.sibsin]?.en ?? 'reads as a partner'} — a “${feeling}” match`}
-                            <span
-                              className="ml-1 text-[11px]"
-                              style={{ color: 'var(--ds-light-text-muted)' }}
-                            >
-                              ({sibsinLabel(s.sibsin, isKo)})
-                            </span>
-                          </span>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-              </DataCard>
-            )}
-
-            {/* 솔로 상세(각자 원국)는 관계 신호보다 아래 + 기본 접힘 — 위계상
-                "둘 사이"가 먼저, 각자 차트는 펼쳐 보는 근거 자료. */}
-            <details className="group">
-              <summary
-                className="flex cursor-pointer list-none items-center gap-2 py-1 text-[12px] font-semibold [&::-webkit-details-marker]:hidden"
-                style={{ color: 'var(--ds-gold)' }}
-              >
-                <span
-                  aria-hidden="true"
-                  className="transition-transform group-open:rotate-90"
-                  style={{ color: 'var(--ds-gold)' }}
-                >
-                  ▸
-                </span>
-                {isKo ? '각자의 사주 원국 펼쳐 보기' : 'Show each chart (four pillars)'}
-              </summary>
-              <div className="mt-2 grid grid-cols-1 gap-4 md:grid-cols-2">
-                <div className="space-y-1.5">
-                  <span
-                    className="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold"
-                    style={{ background: 'rgba(225,29,72,0.10)', color: '#be123c' }}
-                  >
-                    {labelA}
-                  </span>
-                  <SajuChart saju={sajuA as never} lang={lang} theme="light" />
-                </div>
-                <div className="space-y-1.5">
-                  <span
-                    className="inline-block rounded-full px-2.5 py-0.5 text-xs font-bold"
-                    style={{ background: 'rgba(2,132,199,0.10)', color: '#0369a1' }}
-                  >
-                    {labelB}
-                  </span>
-                  <SajuChart saju={sajuB as never} lang={lang} theme="light" />
-                </div>
-              </div>
-            </details>
-
-            <div>
-              <SubLabel>
-                {isKo ? '오행 — 서로 채워주는 결' : 'Five elements — who fills whom'}
-              </SubLabel>
-              <CompatRadarOverlay
-                sajuA={sajuA}
-                sajuB={sajuB}
-                nameA={labelA}
-                nameB={labelB}
-                lang={lang}
-              />
-            </div>
-          </section>
-
-          {/* 서양 — 시너스트리 (네이탈 겹침) */}
-          <section
-            className="chart-rise-in space-y-2 rounded-2xl p-4"
-            style={
-              {
-                ['--i' as string]: 2,
-                background: 'var(--ds-light-surface)',
-                border: '1px solid var(--ds-light-border)',
-              } as React.CSSProperties
-            }
-          >
-            <SectionTitle>
-              {isKo ? '서양 — 별자리 겹쳐 보기' : 'Western — your charts overlaid'}
-            </SectionTitle>
-            <p
-              className="px-2 text-[13px] leading-relaxed"
-              style={{ color: 'var(--ds-light-text)' }}
-            >
-              {isKo
-                ? '두 사람의 별을 한 자리에 겹쳐, 어디서 끌리고 어디서 부딪히는지, 또 누가 상대의 어느 삶의 영역에 들어오는지 봐요.'
-                : "Both your charts on one wheel — where you're drawn together, where you rub, and whose planets enter the other's life areas."}
-            </p>
-            <CompatNatalOverlay
-              astroA={astroA as never}
-              astroB={astroB as never}
-              nameA={labelA}
-              nameB={labelB}
-              timeUnknownA={timeUnknownA}
-              timeUnknownB={timeUnknownB}
-              lang={lang}
-            />
-
-            {/* 핵심 시너스트리 — 상담사와 동일한 calculateSynastry 결과(어스펙트별
-                orb·가중). 차트 숫자 = 상담사가 추론한 그 값. */}
-            {synView && synView.aspects.length > 0 && (
-              <DataCard>
-                <SubLabel>
-                  {isKo ? '별자리 — 끌림과 마찰' : 'Your stars — pull & friction'}
-                </SubLabel>
-                <ul className="space-y-1.5">
-                  {synView.aspects.map((asp) => (
-                    <li
-                      key={`asp-${asp.a}-${asp.b}-${asp.orb}`}
-                      className="flex flex-col gap-1 rounded-lg px-2.5 py-1.5 text-[12.5px]"
-                      style={{
-                        background: 'var(--ds-light-bg-soft, #f5f5f4)',
-                        borderLeft: `2px solid ${toneColor(asp.tone)}`,
-                      }}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex-1" style={{ color: 'var(--ds-light-text)' }}>
-                          <b style={{ color: '#be123c' }}>
-                            {labelA} {asp.a}
-                          </b>
-                          <span className="mx-1.5" style={{ color: toneColor(asp.tone) }}>
-                            {asp.label}
-                          </span>
-                          <b style={{ color: '#0369a1' }}>
-                            {labelB} {asp.b}
-                          </b>
-                        </span>
-                        <span
-                          className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px]"
-                          style={{
-                            background: 'rgba(0,0,0,0.05)',
-                            color: 'var(--ds-light-text-muted)',
-                          }}
-                          title={`${asp.orb}°`}
-                        >
-                          {asp.strength}
-                        </span>
-                      </div>
-                      {/* raw 데이터에 해석 한 줄 — "받쳐줌/긴장"이 어떤 영역을 뜻하는지 */}
-                      <span
-                        className="text-[11.5px] leading-snug"
-                        style={{ color: 'var(--ds-light-text-muted)' }}
-                      >
-                        {asp.meaning}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </DataCard>
-            )}
-
-            {/* 하우스 오버레이 — "A의 금성이 B의 '동반자·결혼' 자리에" 정통 신호 */}
-            {synView && (synView.overlaysAtoB.length > 0 || synView.overlaysBtoA.length > 0) && (
-              <DataCard>
-                <SubLabel>
-                  {isKo ? '누가 상대의 어느 자리에' : 'Whose planet enters whose area'}
-                </SubLabel>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {[
-                    { rows: synView.overlaysAtoB, from: labelA, to: labelB, accent: '#be123c' },
-                    { rows: synView.overlaysBtoA, from: labelB, to: labelA, accent: '#0369a1' },
-                  ]
-                    .filter((col) => col.rows.length > 0)
-                    .map((col) => (
-                      <div key={col.from}>
-                        <div
-                          className="mb-1.5 text-[10px] font-semibold"
-                          style={{ color: col.accent }}
-                        >
-                          {col.from} → {col.to}
-                        </div>
-                        {/* 핵심 1개를 문장으로 — 칩 더미보다 "무슨 뜻"을 먼저 */}
-                        {(() => {
-                          const top = topOverlay(col.rows)
-                          const note = top ? OVERLAY_NOTE[top.house] : null
-                          if (!top || !note) return null
-                          return (
-                            <p
-                              className="mb-1.5 text-[11.5px] leading-snug"
-                              style={{ color: 'var(--ds-light-text)' }}
-                            >
-                              <b style={{ color: col.accent }}>{top.planet}</b>
-                              {isKo
-                                ? `이 ${col.to}의 ${note.ko}`
-                                : ` lands in ${col.to}'s ${note.en}`}
-                            </p>
-                          )
-                        })()}
-                        <div className="flex flex-wrap gap-1.5">
-                          {col.rows.slice(0, 4).map((o) => (
-                            <span
-                              key={`${col.from}-${o.planet}-${o.house}`}
-                              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px]"
-                              style={{
-                                background: 'rgba(0,0,0,0.04)',
-                                border: '1px solid var(--ds-light-border)',
-                                color: 'var(--ds-light-text)',
-                              }}
-                            >
-                              <b>{o.planet}</b>
-                              <span style={{ color: 'var(--ds-gold)' }}>
-                                {o.meaning || `${o.house}H`}
-                              </span>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              </DataCard>
-            )}
-          </section>
-        </div>
+            {report.crossVerdict && <p>{report.crossVerdict.text}</p>}
+            {reason && <p>{reason}</p>}
+            <MatchBars band={report.band} locale={lang} />
+            {total !== null && <p className={styles.note}>{words.barsNote}</p>}
+          </>
+        )}
       </div>
-    </div>
+
+      {lines.length > 0 && (
+        <Part title={words.each}>
+          <div className={styles.columns}>
+            {lines.map(({ id, name, text }) => (
+              <div key={id}>
+                <h4>{name}</h4>
+                <p>{text}</p>
+              </div>
+            ))}
+          </div>
+        </Part>
+      )}
+
+      {ties.length > 0 && (
+        <Part title={words.ties}>
+          <TermList
+            items={ties.map(({ aPillar, bPillar, aChar, bChar, tags, tone }, i) => ({
+              key: `${aPillar} ${bPillar} ${aChar} ${bChar} ${i}`,
+              term:
+                aPillar === bPillar
+                  ? words.bothPillars(PILLAR_KEY[aPillar])
+                  : words.twoPillars(labelA, PILLAR_KEY[aPillar], labelB, PILLAR_KEY[bPillar]),
+              note: (
+                <span className={styles.tie}>
+                  <ToneMark tone={markOf(tone)} />
+                  {tags.map((tag) => tagLabel(tag, isKo)).join(', ')}
+                </span>
+              ),
+              text: tieText(tags, lang),
+            }))}
+          />
+        </Part>
+      )}
+
+      <Part title={words.saju.title} lead={words.saju.lead}>
+        {/* 사주 궁합 핵심 — 상담사와 같은 computeSajuSynastryFacts 결과.
+            일간 관계 + 배우자성(가장 강한 정통 신호). */}
+        {dayMaster && (
+          <>
+            <h4>{words.natures}</h4>
+            <p>
+              {words.natureLine(
+                { name: labelA, element: `${elLabel(dayMaster.aEl, isKo)} (${dayMaster.aStem})` },
+                { name: labelB, element: `${elLabel(dayMaster.bEl, isKo)} (${dayMaster.bStem})` }
+              )}{' '}
+              {capital(
+                dayMasterRelationText(dayMaster.relation, dayMaster.aEl, dayMaster.bEl, isKo)
+              )}
+              .
+            </p>
+            <TermList
+              items={spouses.map(
+                ({ from, pillar, source, char, sibsin, feeling, who, other, isDayPillar }) => ({
+                  key: `${from} ${pillar} ${source} ${char}`,
+                  term: words.spouse(who, other),
+                  note: [isDayPillar && words.seat, sibsinLabel(sibsin, isKo)]
+                    .filter(Boolean)
+                    .join(', '),
+                  text: words.comes(other, sibsin, feeling),
+                })
+              )}
+            />
+          </>
+        )}
+        <h4>{words.elements.title}</h4>
+        <CoupleElements sajuA={a.saju} sajuB={b.saju} nameA={labelA} nameB={labelB} locale={lang} />
+        {/* 각자 원국은 "둘 사이" 다음 — 펼쳐 보는 근거 자료. */}
+        <Accordion
+          items={people.map(({ id, name, saju }) => ({
+            id,
+            title: words.pillars(name),
+            body: <CouplePillars saju={saju} locale={lang} />,
+          }))}
+        />
+        {noHour && <p className={styles.note}>{REPORT_WORDS[lang].pillars.noHour}</p>}
+      </Part>
+
+      <Part title={words.stars.title} lead={words.stars.lead}>
+        <CoupleWheel
+          astroA={a.astro as Sky | undefined}
+          astroB={b.astro as Sky | undefined}
+          nameA={labelA}
+          nameB={labelB}
+          timeUnknownA={timeUnknownA}
+          timeUnknownB={timeUnknownB}
+          cityUnknownA={cityUnknownA}
+          cityUnknownB={cityUnknownB}
+          aspects={stars?.aspects}
+          locale={lang}
+        />
+        {/* 상담사와 동일한 calculateSynastry 결과. 차트 줄 = 상담사가 추론한 그 값. */}
+        {stars && stars.aspects.length > 0 && (
+          <>
+            <h4>{words.stars.contacts}</h4>
+            <TermList
+              items={stars.aspects.map((aspect) => ({
+                key: `${aspect.a} ${aspect.b} ${aspect.orb}`,
+                term: contact(aspect),
+                note: (
+                  <span className={styles.tie}>
+                    <ToneMark tone={markOf(aspect.tone)} />
+                    {aspect.label}, {aspect.strength}
+                  </span>
+                ),
+                text: aspect.meaning,
+              }))}
+            />
+          </>
+        )}
+        {areas.length > 0 && (
+          <>
+            <h4>{words.stars.areas}</h4>
+            <div className={styles.columns}>
+              {areas.map(({ id, from, to, rows }) => {
+                const top = strongestArea(rows, lang)
+                return (
+                  <div key={id}>
+                    <h4>{words.into(from, to)}</h4>
+                    {top && <p>{words.lands(top.row.planet, to, top.text)}</p>}
+                    <TermList
+                      items={rows.slice(0, 4).map(({ planet, house, meaning }) => ({
+                        key: `${planet} ${house}`,
+                        term: planet,
+                        text: meaning ? meaning.replace(/·/g, ', ') : `${house}`,
+                      }))}
+                    />
+                  </div>
+                )
+              })}
+            </div>
+          </>
+        )}
+      </Part>
+    </Dialog>
   )
 }
 

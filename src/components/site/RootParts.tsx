@@ -1,8 +1,8 @@
 'use client'
 
 // What the root layout needs while old and converted pages live side by side. Every part asks the
-// same question, "is this path converted?" (convertedPaths.ts). When the last page is converted,
-// the old header, footer and stars go, and with them this file.
+// same question, "is this path converted?" (convertedPaths.ts). Only /admin is left. When
+// it is converted, the old footer and stars go, and with them this file.
 
 import { createContext, useContext, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
@@ -26,7 +26,7 @@ export function PaperHead() {
   return isConvertedPath(usePathname()) ? <PaperMark /> : null
 }
 
-/** Holds the old header, footer, stars and back button: gone on a converted path, untouched elsewhere. */
+/** Holds the old footer and stars: gone on a converted path, untouched elsewhere. */
 export function OldShell({ children }: { children: ReactNode }) {
   if (isConvertedPath(usePathname())) return null
   return (

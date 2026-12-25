@@ -1,5 +1,4 @@
 import type { SiteLocale } from '@/components/site/links'
-import type { CompatBandScores } from '@/lib/compatibility/compatBandVerdict'
 
 interface MatchWords {
   title: string
@@ -20,8 +19,6 @@ interface MatchWords {
   lifted: (list: string) => string
   weighed: (list: string) => string
   missing: { title: string; text: string; button: string }
-  /** The five measured parts. The two about friction count the other way round: a long bar is little of it. */
-  parts: Record<keyof CompatBandScores, { label: string; none: string }>
   themes: string
   themesLead: (count: number) => string
   more: (count: number) => string
@@ -57,13 +54,6 @@ export const MATCH_WORDS: Record<SiteLocale, MatchWords> = {
       title: 'What we had to guess or leave out',
       text: 'Fill these in and the score can change.',
       button: 'Add the missing details',
-    },
-    parts: {
-      eastern_hap: { label: 'Bonds in saju', none: 'none' },
-      eastern_chung: { label: 'Few clashes in saju', none: 'many clashes' },
-      elements_match: { label: 'Elements that fill each other’s gaps', none: 'few' },
-      synastry_harmonic: { label: 'Ease between the birth charts', none: 'little' },
-      synastry_tension: { label: 'Little tension between the birth charts', none: 'much tension' },
     },
     themes: 'Start with what you’re curious about',
     themesLead: (count) => (count === 1 ? 'One question.' : `${count} questions.`),
@@ -105,13 +95,6 @@ export const MATCH_WORDS: Record<SiteLocale, MatchWords> = {
       title: '비어 있어서 짐작하거나 뺀 것',
       text: '채우면 점수가 달라질 수 있어요.',
       button: '빠진 칸 채우기',
-    },
-    parts: {
-      eastern_hap: { label: '사주의 합', none: '없음' },
-      eastern_chung: { label: '사주의 충이 적은 정도', none: '충이 많음' },
-      elements_match: { label: '오행을 서로 채워 주는 정도', none: '적음' },
-      synastry_harmonic: { label: '두 출생 차트의 조화', none: '적음' },
-      synastry_tension: { label: '두 출생 차트의 긴장이 적은 정도', none: '긴장이 많음' },
     },
     themes: '궁금한 것부터',
     themesLead: (count) => `질문 ${count}가지예요.`,

@@ -4,7 +4,14 @@
 import { elementSvg } from '@/lib/social/cardDesign/ink/art/elements'
 import { sm, type P } from '@/lib/social/cardDesign/ink/art/draw'
 import { planetSvg, type Planet } from '@/lib/social/cardDesign/ink/art/sky'
-import { groupSvg, nestSvg, plate, starPath, type Inks } from '@/lib/social/cardDesign/ink/art/svg'
+import {
+  groupSvg,
+  nestSvg,
+  plate,
+  starPath,
+  svgUri,
+  type Inks,
+} from '@/lib/social/cardDesign/ink/art/svg'
 import { tarotSvg } from '@/lib/social/cardDesign/ink/art/tarot'
 import {
   ELEMENT_INK,
@@ -15,9 +22,14 @@ import {
 } from '@/lib/social/cardDesign/ink/tokens'
 
 export interface CardArt {
-  svg: string
+  /** Ready for <img>. */
+  src: string
   width: number
   height: number
+  /** The colour it was printed for. Without it: paper. */
+  ground?: string
+  /** It stands this far above the lower edge. Without it: in the middle. */
+  above?: number
 }
 
 const inks = (accent: string): Inks => ({ ink: INK, paper: PAPER, accent })
@@ -70,7 +82,7 @@ export function pillarsInWheel(): CardArt {
       })
     ),
   ]
-  return { svg: groupSvg(600, 600, parts), width: 430, height: 430 }
+  return { src: svgUri(groupSvg(600, 600, parts)), width: 430, height: 430 }
 }
 
 /** A life as one line: a tick every ten years, a dot for today and a star for the next turn. */
@@ -109,7 +121,7 @@ export function lifeCurve(): CardArt {
     wobble: 2.4,
     register: 'translate(4 3)',
   })
-  return { svg, width: 450, height: 310 }
+  return { src: svgUri(svg), width: 450, height: 310 }
 }
 
 const LENS = 'M300 96 A150 150 0 0 1 300 350 A150 150 0 0 1 300 96 Z'
@@ -135,7 +147,7 @@ function rings(seed: number): string {
 }
 
 export function twoRings(): CardArt {
-  return { svg: rings(31), width: 470, height: 349 }
+  return { src: svgUri(rings(31)), width: 470, height: 349 }
 }
 
 /** The same two rings inside a speech bubble: a question about two people. */
@@ -154,10 +166,15 @@ export function askAboutTwo(): CardArt {
     nestSvg(bubble, 0, 0, 600, 520),
     nestSvg(rings(32), 92, 66, 416, 309),
   ])
-  return { svg, width: 450, height: 390 }
+  return { src: svgUri(svg), width: 450, height: 390 }
 }
+
+const card = (id: number) => svgUri(tarotSvg(id, inks(ELEMENT_INK.earth), PAPER_SHADE))
 
 /** One card, The Star, drawn by us. */
 export function oneCard(): CardArt {
-  return { svg: tarotSvg(17, inks(ELEMENT_INK.earth), PAPER_SHADE), width: 306, height: 490 }
+  return { src: card(17), width: 306, height: 490 }
 }
+
+/** Any card of the deck, by its id. */
+export const cardFace = card

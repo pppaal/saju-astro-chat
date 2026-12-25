@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
         keywords: ['운명 상담', 'AI 상담', '사주 상담', '점성 상담', 'DestinyPal'],
       },
       canonicalUrl: `${baseUrl}/destiny-counselor`,
-      ogImage: '/og-image.png',
+      ogImage: '/og/destiny-counselor',
     },
     locale
   )

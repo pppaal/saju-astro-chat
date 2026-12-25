@@ -240,7 +240,7 @@ type SB = { stem: string; branch: string }
 // Inlined from the now-deleted routeSupportCommon (which served the
 // retired results/narrative-stream flow). Keep in lockstep with Relation in
 // src/app/api/compatibility/types and the <select> in
-// src/app/compatibility/components/form/PersonCard.tsx.
+// src/components/counselor/chat/PairWindow.tsx.
 function relationLabel(locale: Lang, relation?: string, note?: string): string {
   if (!relation) return locale === 'ko' ? '관계' : 'related'
   const opt = getRelation(relation)

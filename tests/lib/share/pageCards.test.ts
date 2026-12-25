@@ -4,6 +4,7 @@
  *
  * @vitest-environment node
  */
+import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -19,6 +20,9 @@ const IDS = Object.keys(PAGE_CARDS) as PageCardId[]
 
 /** The file that names the picture of each page. */
 const USED_IN: Record<PageCardId, string> = {
+  home: 'src/app/(main)/page.tsx',
+  'destiny-counselor': 'src/app/destiny-counselor/layout.tsx',
+  tarot: 'src/app/tarot/layout.tsx',
   'integrated-report': 'src/app/calendar/birthPageMeta.ts',
   destiny: 'src/app/calendar/birthPageMeta.ts',
   'compatibility-free': 'src/app/compatibility/free/layout.tsx',
@@ -44,16 +48,24 @@ describe('page share pictures', () => {
   it('writes "free" only where it is true', () => {
     for (const id of IDS) {
       const { en, ko } = PAGE_CARDS[id]
-      const paid = id === 'compatibility-counselor'
+      const paid = ['destiny-counselor', 'tarot', 'compatibility-counselor'].includes(id)
       expect(/no sign-in/i.test(en.price), id).toBe(!paid)
       expect(ko.price.includes('로그인 없이'), id).toBe(!paid)
     }
   })
 
-  it('says on the picture of the couple counselor that an AI writes the answer', () => {
-    const { en, ko } = PAGE_CARDS['compatibility-counselor']
-    expect(en.sub).toMatch(/\bAI\b/)
-    expect(ko.sub).toContain('AI')
+  it.each(['destiny-counselor', 'tarot', 'compatibility-counselor'] as const)(
+    'says on the picture of %s that an AI writes the answer',
+    (id) => {
+      const { en, ko } = PAGE_CARDS[id]
+      expect(en.sub).toMatch(/\bAI\b/)
+      expect(ko.sub).toContain('AI')
+    }
+  )
+
+  it('no page shows the pictures of the old look any more', () => {
+    const old = execSync("grep -rlE 'og-card-v2|og-image\\.png' src || true", { encoding: 'utf8' })
+    expect(old).toBe('')
   })
 })
 
@@ -120,6 +132,6 @@ describe('when Korean is switched on', () => {
       )
     expect(picture('en', '/og/destiny')).toMatch(/\/og\/destiny$/)
     expect(picture('ko', '/og/destiny')).toMatch(/\/og\/destiny-ko$/)
-    expect(picture('ko', '/og-image.png')).toMatch(/\/og-image\.png$/)
+    expect(picture('ko', '/some-picture.png')).toMatch(/\/some-picture\.png$/)
   })
 })

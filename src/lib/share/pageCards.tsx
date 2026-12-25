@@ -1,5 +1,4 @@
-/* eslint-disable @next/next/no-img-element -- the program that draws the picture knows only plain <img> */
-// Share pictures (1200x630) for pages that only had the logo or the picture of the page above them.
+// Share pictures (1200x630) of our pages. A page without one of its own takes the one of the main screen.
 //
 // One look for all of them: paper, ink and one drawing, with the fonts that ship in the repo, so no
 // network call can break a picture. No birth date, no name and no result of a person goes into a picture,
@@ -12,10 +11,8 @@ import { ImageResponse } from 'next/og'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 import { loadOgFonts } from '@/lib/share/ogFont'
-import { paperMarksSvg, paperStyle } from '@/lib/social/cardDesign/ink/art/paper'
-import { svgUri } from '@/lib/social/cardDesign/ink/art/svg'
 import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
-import { FONT, INK, INK_2, INK_3, PAPER, SEAL } from '@/lib/social/cardDesign/ink/tokens'
+import { bandArt } from './bandArt'
 import {
   askAboutTwo,
   lifeCurve,
@@ -24,9 +21,7 @@ import {
   twoRings,
   type CardArt,
 } from './pageCardArt'
-
-const WIDTH = 1200
-const HEIGHT = 630
+import { PAPER_CARD_SIZE, PaperCard } from './paperCard'
 
 interface CardWords {
   headline: string
@@ -37,14 +32,60 @@ interface CardWords {
 interface PageCard {
   /** The page the picture belongs to. */
   path: string
-  art: () => CardArt
+  art: () => CardArt | Promise<CardArt>
   en: CardWords
   ko: CardWords
 }
 
 const FREE = { en: 'Free, no sign-in', ko: '무료, 로그인 없이' }
+const WITH_CREDITS = {
+  en: `${SIGNUP_BONUS_CREDITS} free credits with a new account`,
+  ko: `새 계정은 무료 크레딧 ${SIGNUP_BONUS_CREDITS}개`,
+}
 
 export const PAGE_CARDS = {
+  home: {
+    path: '',
+    art: () => bandArt('calendar'),
+    en: {
+      headline: 'Korean and Western astrology',
+      sub: 'Is today a good day for you? See it from your birth date.',
+      price: 'Free calendar, no sign-in',
+    },
+    ko: {
+      headline: '한국 사주와 서양 점성술',
+      sub: '오늘은 나에게 좋은 날일까요? 생년월일로 봐요.',
+      price: '달력은 무료, 로그인 없이',
+    },
+  },
+  'destiny-counselor': {
+    path: '/destiny-counselor',
+    art: () => bandArt('teapot'),
+    en: {
+      headline: 'Ask about love, work or timing',
+      sub: 'Your question, your birth chart, an answer written by AI.',
+      price: WITH_CREDITS.en,
+    },
+    ko: {
+      headline: '사랑도 일도 물어보세요',
+      sub: '내 출생 차트를 보고 AI가 글로 답해요.',
+      price: WITH_CREDITS.ko,
+    },
+  },
+  tarot: {
+    path: '/tarot',
+    art: () => bandArt('cards'),
+    en: {
+      headline: 'What do you want to ask the cards?',
+      sub: 'Your question, your cards, a reading written by AI.',
+      price: WITH_CREDITS.en,
+    },
+    ko: {
+      headline: '카드에 무엇을 물어볼까요?',
+      sub: '질문하고 카드를 뽑으면 AI가 풀이를 써요.',
+      price: WITH_CREDITS.ko,
+    },
+  },
   'integrated-report': {
     path: '/integrated-report',
     art: pillarsInWheel,
@@ -93,12 +134,12 @@ export const PAGE_CARDS = {
     en: {
       headline: 'Ask about the two of you',
       sub: 'Your question, both birth charts, an answer written by AI.',
-      price: `${SIGNUP_BONUS_CREDITS} free credits with a new account`,
+      price: WITH_CREDITS.en,
     },
     ko: {
       headline: '두 사람에 대해 물어보세요',
       sub: '두 사람의 차트를 보고 AI가 글로 답해요.',
-      price: `새 계정은 무료 크레딧 ${SIGNUP_BONUS_CREDITS}개`,
+      price: WITH_CREDITS.ko,
     },
   },
   'tarot-daily': {
@@ -137,83 +178,14 @@ export async function pageCardImage(id: PageCardId, locale: 'en' | 'ko'): Promis
   const card: PageCard = PAGE_CARDS[id]
   const words = card[locale]
   const address = `destinypal.com${card.path}`
-  const art = card.art()
+  const art = await card.art()
   const korean =
     locale === 'ko' ? await loadOgFonts(words.headline, words.sub, words.price, address) : []
 
-  return new ImageResponse(
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        position: 'relative',
-        color: INK,
-        fontFamily: `${FONT.sans}, NotoKR`,
-        ...paperStyle('day', PAPER),
-      }}
-    >
-      <img
-        src={svgUri(paperMarksSvg(WIDTH, HEIGHT, 'day', 9))}
-        alt=""
-        width={WIDTH}
-        height={HEIGHT}
-        style={{ position: 'absolute', top: 0, left: 0 }}
-      />
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          width: 660,
-          padding: '64px 0 60px 72px',
-          wordBreak: 'keep-all', // Korean words stay whole at the end of a line
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <div style={{ display: 'flex', width: 18, height: 18, background: SEAL }} />
-          <div style={{ display: 'flex', fontSize: 30, fontWeight: 600 }}>DestinyPal</div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
-          <div
-            style={{
-              display: 'flex',
-              fontFamily: `${FONT.serif}, HeavyKR`,
-              fontWeight: 500,
-              fontSize: 82,
-              lineHeight: 1.04,
-              letterSpacing: -1,
-            }}
-          >
-            {words.headline}
-          </div>
-          <div style={{ display: 'flex', fontSize: 32, lineHeight: 1.38, color: INK_2 }}>
-            {words.sub}
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', fontSize: 28, fontWeight: 600 }}>{words.price}</div>
-          <div style={{ display: 'flex', fontSize: 26, color: INK_3 }}>{address}</div>
-        </div>
-      </div>
-      <div
-        style={{
-          display: 'flex',
-          flex: 1,
-          alignItems: 'center',
-          justifyContent: 'center',
-          paddingRight: 48,
-        }}
-      >
-        <img src={svgUri(art.svg)} alt="" width={art.width} height={art.height} />
-      </div>
-    </div>,
-    {
-      width: WIDTH,
-      height: HEIGHT,
-      fonts: [...inkFonts(), ...korean],
-      // One day: a picture may change with a release, and its address stays the same.
-      headers: { 'Cache-Control': 'public, max-age=86400' },
-    }
-  )
+  return new ImageResponse(<PaperCard {...words} address={address} picture={art} />, {
+    ...PAPER_CARD_SIZE,
+    fonts: [...inkFonts(), ...korean],
+    // One day: a picture may change with a release, and its address stays the same.
+    headers: { 'Cache-Control': 'public, max-age=86400' },
+  })
 }

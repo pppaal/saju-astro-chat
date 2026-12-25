@@ -17,7 +17,6 @@
      더한다 — 구매 요청(본문 · 키)은 그대로고, 새 미리보기가 열리는 동안 구매 버튼은 쉰다. */
 
 import { useRef, useState, useTransition } from 'react'
-import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { apiFetch } from '@/lib/api/ApiClient'
@@ -32,14 +31,12 @@ import { birthQueryKey, sameBirthQuery } from '@/components/birth/birthRouteFail
 import ReportMarkdown from '@/components/yearReport/ReportMarkdown'
 import { previewYearReportStream } from '@/lib/destiny/yearReport/streamPreview'
 import type { YearReportBirthBody } from '@/lib/destiny/yearReport/input'
-import { siteFonts } from '@/components/site/fonts'
 import { Button } from '@/components/site/Button'
 import { CheckMark } from '@/components/site/icons'
 import { Press, cx } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import { birthForForm, birthInWords } from './birthInWords'
 import { packCoverLine } from './packCover'
-import paperWindow from './paperWindow.module.css'
 import { yearLandingCopy } from './yearLandingCopy'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
@@ -355,31 +352,26 @@ export default function UnlockYearReport({
           <StreamProgress text={phase.text} lang={lang} />
         </div>
       )}
-      {/* 화면 스타일(.root)의 제목 · 문단 규칙이 창까지 덮지 않게 body 에 그린다(YearLanding 과 같은 이유).
-          열 때마다 새로 만든다 — 폼은 처음 그릴 때의 값으로 채워진다. */}
-      {formBirth &&
-        createPortal(
-          <div className={`${siteFonts} ${paperWindow.paper}`}>
-            <BirthInfoModal
-              open
-              initial={formBirth}
-              persist={isMyBirthday(lang)}
-              // 좌표로만 아는 출생지는 도시 칸을 비우고, 그 좌표를 연한 글씨로 보여 준다.
-              cityPlaceholder={formBirth.city ? undefined : (place ?? undefined)}
-              locale={lang}
-              onClose={() => setFormOpen(false)}
-              onSaved={openPreview}
-              onDeleted={() => {
-                setFormOpen(false)
-                startMove(() => router.push('/2027'))
-              }}
-              title={form.formTitle}
-              submitLabel={L('바꾸기', 'Update')}
-              signedIn={status !== 'unauthenticated'}
-            />
-          </div>,
-          document.body
-        )}
+      {/* 열 때마다 새로 만든다 — 폼은 처음 그릴 때의 값으로 채워진다. */}
+      {formBirth && (
+        <BirthInfoModal
+          open
+          initial={formBirth}
+          persist={isMyBirthday(lang)}
+          // 좌표로만 아는 출생지는 도시 칸을 비우고, 그 좌표를 연한 글씨로 보여 준다.
+          cityExample={formBirth.city ? undefined : (place ?? undefined)}
+          locale={lang}
+          onClose={() => setFormOpen(false)}
+          onSaved={openPreview}
+          onDeleted={() => {
+            setFormOpen(false)
+            startMove(() => router.push('/2027'))
+          }}
+          title={form.formTitle}
+          submitLabel={L('바꾸기', 'Update')}
+          signedIn={status !== 'unauthenticated'}
+        />
+      )}
     </section>
   )
 }

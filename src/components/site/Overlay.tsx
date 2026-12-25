@@ -17,6 +17,8 @@ interface OverlayProps {
   describedBy?: string
   /** Only when its words are in another language than the page. */
   lang?: string
+  /** For a long text or pictures side by side, where the screen has the room. */
+  wide?: boolean
   children: ReactNode
 }
 
@@ -33,6 +35,7 @@ export function Overlay({
   labelledBy,
   describedBy,
   lang,
+  wide = false,
   children,
 }: OverlayProps) {
   const ref = useFocusTrap(true, { autoFocus: false })
@@ -59,7 +62,7 @@ export function Overlay({
         }
       }}
     >
-      <div className={styles.sheet}>{children}</div>
+      <div className={wide ? `${styles.sheet} ${styles.wide}` : styles.sheet}>{children}</div>
     </div>,
     document.body
   )

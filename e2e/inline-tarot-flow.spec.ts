@@ -16,6 +16,10 @@ for (const width of [390, 1366]) {
     await tools.getByRole('button', { name: /^Ask the cards/ }).click()
 
     await expect(tools).toHaveCount(0)
-    await expect(page.locator('[aria-labelledby="tarot-modal-title"]')).toBeVisible()
+    const cards = page.getByRole('dialog', { name: 'What do you want to ask the cards?' })
+    await expect(cards).toBeVisible()
+    await cards.getByLabel('Your question').fill('Should I take the new job?')
+    await cards.getByRole('button', { name: 'Choose how many cards' }).click()
+    await expect(page.getByRole('dialog', { name: 'How many cards?' })).toBeVisible()
   })
 }

@@ -260,20 +260,6 @@ const CASES: Case[] = [
   },
   // 천간·지지 이름 배열
   {
-    files: ['src/components/report/atoms/interpretations.ts'],
-    name: 'STEM_CHARS',
-    kind: 'array',
-    expected: STEM_NAMES,
-    kept: 'main-copy: E17 교체는 엔진 전용 PR 밖 — 값만 잠근다',
-  },
-  {
-    files: ['src/components/report/atoms/interpretations.ts'],
-    name: 'BRANCH_CHARS',
-    kind: 'array',
-    expected: BRANCH_NAMES,
-    kept: 'main-copy: E17 교체는 엔진 전용 PR 밖 — 값만 잠근다',
-  },
-  {
     files: ['src/lib/compatibility/sajuSynastryData.ts'],
     name: 'STEM_ORDER',
     kind: 'array',
@@ -528,20 +514,6 @@ const CASES: Case[] = [
     expected: ELEMENT_KO_TO_KEY,
     via: 'ELEMENT_KO_TO_KEY',
     from: ELEMENT_NAMES,
-  },
-  {
-    files: ['src/components/report/ChartReading.tsx'],
-    name: 'HANJA_EL',
-    kind: 'record',
-    expected: ELEMENT_KO_TO_KEY,
-    kept: 'main-copy: E17 교체는 엔진 전용 PR 밖 — 값만 잠근다',
-  },
-  {
-    files: ['src/components/report/ChartReading.tsx'],
-    name: 'EN_EL',
-    kind: 'record',
-    expected: Object.fromEntries(Object.entries(ELEMENT_KEY_TO_EN).map(([k, en]) => [en, k])),
-    kept: 'main-copy: E17 교체는 엔진 전용 PR 밖 — 값만 잠근다',
   },
 ]
 

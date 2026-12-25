@@ -149,17 +149,18 @@ describe('/2027 pay card: Change', () => {
     const dialog = openForm()
     expect(container.contains(dialog)).toBe(false)
     expect(field(dialog, 'Year').value).toBe('1991')
-    expect(field(dialog, 'Month').value).toBe('7')
+    expect(field(dialog, 'Birth month').value).toBe('7')
+    expect(within(dialog).getByRole('option', { name: 'July', selected: true })).toBeInTheDocument()
     expect(field(dialog, 'Day').value).toBe('4')
     expect(field(dialog, 'Birth time').value).toBe('20:00')
     expect(field(dialog, 'Gender').value).toBe('female')
-    expect(field(dialog, /^Birth city/).value).toBe('Tallahassee')
+    expect(field(dialog, 'City of birth').value).toBe('Tallahassee')
   })
 
   it('an unknown time stays unknown in the form', () => {
     render(card(NO_TIME))
     const dialog = openForm()
-    expect(within(dialog).getByRole('checkbox', { name: /Unknown time/ })).toBeChecked()
+    expect(within(dialog).getByRole('checkbox', { name: 'I don’t know the time' })).toBeChecked()
     expect(field(dialog, 'Birth time').value).toBe('')
   })
 
@@ -209,10 +210,20 @@ describe('/2027 pay card: Change', () => {
   it('Cancel closes the form and changes nothing', () => {
     render(card())
     const dialog = openForm()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Cancel' }).at(-1)!)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(h.push).not.toHaveBeenCalled()
     expect(screen.getByTestId('year-unlock-for')).toHaveTextContent('July 4, 1991, 8:00 PM')
+  })
+
+  it('so does Escape, and the focus goes back to "Change"', async () => {
+    render(card())
+    const change = screen.getByRole('button', { name: 'Change birthday' })
+    change.focus()
+    fireEvent.keyDown(openForm(), { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(change)
+    expect(h.push).not.toHaveBeenCalled()
   })
 })
 

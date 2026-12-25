@@ -63,7 +63,7 @@ describe('root layout', () => {
   })
 
   it('on any other path: exactly what was there before', () => {
-    vi.mocked(usePathname).mockReturnValue('/tarot')
+    vi.mocked(usePathname).mockReturnValue('/admin')
     const { queryByTestId } = render(<Layout>text</Layout>)
     expect(mark()?.getAttribute('content')).toBe('#07091a')
     expect(mark()?.hasAttribute('data-paper')).toBe(false)
@@ -72,7 +72,7 @@ describe('root layout', () => {
   })
 
   it('an error page in our look on an old path: paper, and no second main', () => {
-    vi.mocked(usePathname).mockReturnValue('/tarot')
+    vi.mocked(usePathname).mockReturnValue('/admin')
     render(
       <Layout>
         <SiteMain className="page">text</SiteMain>

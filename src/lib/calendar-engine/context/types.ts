@@ -122,7 +122,7 @@ interface NatalSajuContext {
   }>
   /**
    * 오행 분포 — 사주 8글자(시간 미상이면 6글자)가 가진 wood/fire/earth/metal/water 개수.
-   * 운명/궁합 차트의 ElementRadar + PersonaCard 부족 오행 진단의 source.
+   * 궁합 차트의 오행 표(CoupleElements) + PersonaCard 부족 오행 진단의 source.
    * 사주 raw에서 그대로 (별도 계산 X) — buildNatalContext가 sajuResult.fiveElements 직패스.
    */
   fiveElements: {

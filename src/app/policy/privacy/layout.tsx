@@ -22,9 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
         keywords: ['개인정보 처리방침', '개인정보 보호', '디스티니팔 개인정보', '쿠키 정책'],
       },
       canonicalUrl: `${baseUrl}/policy/privacy`,
-      ogImage: '/og-image.png',
+      ogImage: '/og/home',
     },
-    locale,
+    locale
   )
 }
 

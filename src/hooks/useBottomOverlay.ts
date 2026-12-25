@@ -8,8 +8,8 @@ import { useEffect, type RefObject } from 'react'
  * - `data-bottom-overlay` — 하나라도 떠 있으면 붙는다.
  * - `--bottom-overlay-h` — 떠 있는 것 중 가장 큰 높이(요소 높이 + 화면 아래 여백, px).
  *
- * 하단에 붙는 UI 가 이걸 보고 그 바로 위에 선다 — 타로 · 운명 상담사 · 궁합 상담사의 공용 입력창
- * (ChatInputArea.module.css). 여러 안내가 동시에 떠도 서로의 값을 지우지 않도록
+ * 하단에 붙는 UI 가 이걸 보고 그 바로 위에 선다 — 두 상담사의 공용 입력창
+ * (counselor/chat/chat.module.css). 여러 안내가 동시에 떠도 서로의 값을 지우지 않도록
  * 모듈 단위 레지스트리로 모아서 낸다.
  *
  * 마운트돼 있어도 화면에서 빠져 있으면(높이 0 — 예: 폰에서 입력창에 글을 쓰는

@@ -1,6 +1,6 @@
 // The one list of pages that already use the paper and ink look.
 //
-// On these paths the old header, footer, stars and back button step aside, the root <main> hands its
+// On these paths the old footer and stars step aside, the root <main> hands its
 // place to the page's own <main> (SitePage), and the paper ground is there from the first paint.
 // Every other path stays exactly as it was. Add a path in the same commit that converts its page.
 
@@ -30,9 +30,7 @@ export const CONVERTED_PATHS: readonly `/${string}`[] = [
   '/r/*',
   '/shared/*',
   '/success',
-  '/tarot/cards/*',
-  '/tarot/daily',
-  '/tarot/history',
+  '/tarot/*',
   '/year-report/*',
 ]
 

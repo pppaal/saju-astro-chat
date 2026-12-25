@@ -613,12 +613,9 @@ export function generateChartSummary(
 
     // s5 — 용신 보충 처방
     let s5 = ''
+    // 용신은 '모자란 오행' 이 아닐 수 있다. 바로 아래 개수 표와 어긋나지 않게 '부족하다' 고 하지 않는다.
     if (remedy && remedyElName) {
-      // remedyElName 은 항상 '목/화/토/금/수' 중 하나 → 마지막 종성 유무로 이/가 결정
-      const cd = remedyElName.charCodeAt(remedyElName.length - 1)
-      const hasJong = cd >= 0xac00 && cd <= 0xd7a3 ? (cd - 0xac00) % 28 !== 0 : false
-      const subj = hasJong ? '이' : '가'
-      s5 = `다만 ${remedyElName}(${remedy.color.ko}·${remedy.direction.ko})${subj} 부족해서 ${remedy.activity.ko}이 균형을 잡아줘요.`
+      s5 = `균형을 잡아 주는 오행은 ${remedyElName}(${remedy.color.ko}·${remedy.direction.ko})예요. ${remedy.activity.ko} 같은 게 도움이 돼요.`
     }
 
     // s6 — 태양/달 (기존 s3)
@@ -662,7 +659,7 @@ export function generateChartSummary(
   if (topCategory) {
     const pair = SIBSIN_CATEGORY_PAIR_EN[topCategory]
     const hint = shortSibsinHint(topCategory, false)
-    s3 = `${pair} (${topCategory}) shows up ${topCount} times — your field of ${hint} is highly active.`
+    s3 = `${pair} shows up ${topCount} times — your field of ${hint} is highly active.`
   }
 
   // s4 — surrounding element
@@ -671,7 +668,7 @@ export function generateChartSummary(
   // s5 — remedy
   let s5 = ''
   if (remedy && remedyElName) {
-    s5 = `That said, ${remedyElName} (${remedy.color.en}, ${remedy.direction.en}) is thin — ${remedy.activity.en} help restore balance.`
+    s5 = `What balances this chart is ${remedyElName} (${remedy.color.en}, ${remedy.direction.en}): ${remedy.activity.en}.`
   }
 
   // s6 — sun/moon

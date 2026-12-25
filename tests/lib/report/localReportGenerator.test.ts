@@ -114,8 +114,9 @@ describe('generateChartSummary', () => {
         analyses: { yongsin: { primaryYongsin: '화' } },
       })
       const out = generateChartSummary(saju, makeAstro([]), 'ko')
-      expect(out).toContain('다만 화(빨강·남쪽)')
-      expect(out).toContain('부족해서')
+      expect(out).toContain('균형을 잡아 주는 오행은 화(빨강·남쪽)예요')
+      // The number table right below may show plenty of it, so nothing here says it is missing.
+      expect(out).not.toContain('부족')
     })
 
     it('falls back to the weakest fiveElement for the remedy when no yongsin given', () => {
@@ -124,7 +125,7 @@ describe('generateChartSummary', () => {
         fiveElements: { wood: 3, fire: 2, earth: 2, metal: 0, water: 2 },
       })
       const out = generateChartSummary(saju, makeAstro([]), 'ko')
-      expect(out).toContain('다만 금(흰색·서쪽)')
+      expect(out).toContain('오행은 금(흰색·서쪽)예요')
     })
 
     it('renders matching sun/moon element meaning when both share an element', () => {
@@ -172,7 +173,9 @@ describe('generateChartSummary', () => {
       const out = generateChartSummary(saju, astro, 'en')
       expect(out).toContain('At the core')
       expect(out).toContain('strong day-master')
-      expect(out).toContain('(비겁) shows up 4 times')
+      expect(out).toContain('shows up 4 times')
+      expect(out).not.toMatch(/[가-힣]/)
+      expect(out).not.toContain(' is thin')
       expect(out).toContain('Sun in Leo')
       expect(out).toContain('Moon in Cancer')
     })

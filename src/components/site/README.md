@@ -70,6 +70,6 @@ It cannot see one trap: old global rules match on words in class names. Don't pu
 
 ## When the last old page is converted
 
-These go: `RootParts.tsx` and `convertedPaths.ts`, `NoticeSheet`, `src/components/auth/loginLooks.ts`, the old
-`GlobalHeader`, `MenuDrawerPanel`, `Footer`, `StarrySky` and `BackButtonWrapper`, the old fonts in
-`src/app/layout.tsx`, and the old rules in `globals.css` and `src/styles`.
+Only `/admin` is left; no page draws the old header or back button any more, so those are gone already. With
+`/admin` go also: `RootParts.tsx` and `convertedPaths.ts`, `NoticeSheet`, `src/components/auth/loginLooks.ts`, the old
+`Footer` and `StarrySky`, the old fonts in `src/app/layout.tsx`, and the old rules in `globals.css` and `src/styles`.

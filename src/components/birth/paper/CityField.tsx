@@ -22,11 +22,13 @@ export interface CityFieldProps {
   value: string
   /** null: there is a name, but no place on the map yet. */
   latitude?: number | null
+  /** What stands in the empty field, instead of the usual example. */
+  example?: string
   onChange: (patch: Partial<PickedCity>) => void
 }
 
 /** Type a few letters, pick the city. Only a picked city has a time zone, and the field says so. */
-export function CityField({ locale, value, latitude, onChange }: CityFieldProps) {
+export function CityField({ locale, value, latitude, example, onChange }: CityFieldProps) {
   const w = BIRTH_WORDS[locale]
   const listId = useId()
   /** Only what is typed now is searched for, never a stored city. */
@@ -106,7 +108,7 @@ export function CityField({ locale, value, latitude, onChange }: CityFieldProps)
         hint={picked ?? (notPicked ? w.cityPick : value ? undefined : w.cityNote)}
         error={problem ? w.cityProblem[problem] : undefined}
         value={value}
-        placeholder={w.cityExample}
+        placeholder={example ?? w.cityExample}
         autoComplete="off"
         role="combobox"
         aria-autocomplete="list"

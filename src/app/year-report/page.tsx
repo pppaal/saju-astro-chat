@@ -57,13 +57,16 @@ export default async function YearReportListPage() {
 
   if (data.kind === 'login') {
     return (
-      <SitePage locale={data.lang} action={null} width="text">
-        <p className={styles.status}>
-          {L(
-            `내 ${year} 리포트는 산 계정으로 로그인하면 보여요.`,
-            `Sign in to the account that bought it to see your ${year} report.`
-          )}
-        </p>
+      <SitePage
+        locale={data.lang}
+        action={null}
+        width="text"
+        title={L(`내 ${year} 리포트`, `Your ${year} reports`)}
+        lead={L(
+          `내 ${year} 리포트는 산 계정으로 로그인하면 보여요.`,
+          `Sign in to the account that bought it to see your ${year} report.`
+        )}
+      >
         <SignInPrompt lang={data.lang} back="/year-report" />
       </SitePage>
     )

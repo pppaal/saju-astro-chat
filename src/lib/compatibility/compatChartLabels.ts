@@ -14,7 +14,7 @@ import { ELEMENT_KO_TO_EN } from '@/lib/saju/elementNames'
 const ELEMENT_EN: Record<string, string> = ELEMENT_KO_TO_EN
 export const elLabel = (el: string, isKo: boolean): string => (isKo ? el : (ELEMENT_EN[el] ?? el))
 
-/** 기둥 관계 태그 KO → EN. CompatChartModal 의 REL_MEANING/REL_PRIORITY 와 같은 키 집합. */
+/** 기둥 관계 태그 KO → EN. coupleChartWords 의 TIES 와 같은 키 집합. */
 const TAG_EN: Record<string, string> = {
   천간합: 'stem harmony',
   천간충: 'stem clash',
