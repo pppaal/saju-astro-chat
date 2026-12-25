@@ -15,6 +15,7 @@ export const CONVERTED_PATHS: readonly `/${string}`[] = [
   '/blog/*',
   '/calendar/*',
   '/compatibility/counselor',
+  '/compatibility/free',
   '/compatibility/zodiac/*',
   '/contact',
   '/destiny',
@@ -30,6 +31,7 @@ export const CONVERTED_PATHS: readonly `/${string}`[] = [
   '/shared/*',
   '/success',
   '/tarot/cards/*',
+  '/tarot/daily',
   '/tarot/history',
   '/year-report/*',
 ]

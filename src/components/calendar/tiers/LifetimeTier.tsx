@@ -648,7 +648,9 @@ export function LifetimeTier({ user, lifetime, onDive }: LifetimeTierProps) {
         >
           <ShareLifeButton data={lifeShare} />
           {/* 결과 자랑(위)과 별개로 "친구 데려오면 크레딧" 동기 — 로그인 유저만 렌더됨. */}
-          <ReferralInviteButton isKo={ko} />
+          <div style={{ padding: 16, background: 'var(--site-paper)' }}>
+            <ReferralInviteButton isKo={ko} />
+          </div>
         </div>
       )}
 

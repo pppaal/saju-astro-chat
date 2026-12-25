@@ -1,4 +1,5 @@
 import QRCode from 'qrcode'
+import { INK, PAPER } from '@/lib/social/cardDesign/ink/tokens'
 
 /**
  * 공유 카드에 박을 QR data URL 을 만든다 — 현재 오리진 + path 로 생성하므로
@@ -14,7 +15,7 @@ export async function makeShareQr(path: string): Promise<string | undefined> {
     return await QRCode.toDataURL(`${origin}${path}`, {
       margin: 1,
       width: 208,
-      color: { dark: '#0b1022', light: '#ffffff' },
+      color: { dark: INK, light: PAPER },
     })
   } catch {
     return undefined

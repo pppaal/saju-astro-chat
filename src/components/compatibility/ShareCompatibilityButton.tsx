@@ -12,7 +12,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import * as htmlToImage from 'html-to-image'
-import { Share2, Download, Loader2, X, Link2, Check } from 'lucide-react'
+import { Button } from '@/components/site/Button'
+import { TickField } from '@/components/site/Field'
+import { ShareWindow, type LinkPhase } from '@/components/share/ShareWindow'
+import styles from '@/components/share/share.module.css'
+import { SHARE_WORDS } from '@/components/share/words'
 import { apiFetch } from '@/lib/api'
 import { logger } from '@/lib/logger'
 import { makeShareQr } from '@/lib/share/qr'
@@ -25,7 +29,7 @@ import {
 import type { CompatInviter } from '@/lib/tarot/shareLink'
 import { storySafeCompat } from '@/lib/share/storySafe'
 import { StoryShareButton } from '@/components/share/StoryShareButton'
-import { STORY_THEME_NIGHT } from '@/components/share/StoryShareFrame'
+import { STORY_THEME_PAPER } from '@/components/share/StoryShareFrame'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 
 export type CompatShareData = CompatShareCardData
@@ -50,7 +54,7 @@ export function ShareCompatibilityButton({
   const [error, setError] = useState<string | null>(null)
   const [qrDataUrl, setQrDataUrl] = useState<string | undefined>(undefined)
   // 링크 공유: 'idle' | 'creating' | 'copied'
-  const [linkPhase, setLinkPhase] = useState<'idle' | 'creating' | 'copied'>('idle')
+  const [linkPhase, setLinkPhase] = useState<LinkPhase>('idle')
   // 더블클릭으로 토큰이 두 번 발급되지 않게 하는 동기 가드.
   const linkBusyRef = useRef(false)
 
@@ -100,7 +104,7 @@ export function ShareCompatibilityButton({
       // 계측 분리 — 링크 공유(가장 바이럴)를 이미지 저장과 따로 잰다. 어느 경로가
       // 실제 재유입을 만드는지 알아야 다음 최적화 방향이 잡힌다.
       trackFunnel('compat_free.share_link')
-      const shareText = data.verdict || `${data.nameA} ♥ ${data.nameB}`
+      const shareText = data.verdict || `${data.nameA} & ${data.nameB}`
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         try {
           await navigator.share({
@@ -155,7 +159,7 @@ export function ShareCompatibilityButton({
         height: COMPAT_SHARE_CARD_SIZE,
         pixelRatio: 1,
         cacheBust: true,
-        backgroundColor: '#070a1a',
+        backgroundColor: STORY_THEME_PAPER.background,
       })
       if (!out) throw new Error('toBlob returned null')
       const url = URL.createObjectURL(out)
@@ -212,7 +216,7 @@ export function ShareCompatibilityButton({
     const shareData: ShareData = {
       files: [file],
       title: isKo ? 'DestinyPal 궁합 결과' : 'Our DestinyPal Compatibility',
-      text: data.verdict || `${data.nameA} ♥ ${data.nameB}`,
+      text: data.verdict || `${data.nameA} & ${data.nameB}`,
     }
     try {
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -241,196 +245,64 @@ export function ShareCompatibilityButton({
 
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
+  const words = SHARE_WORDS[isKo ? 'ko' : 'en']
+
   return (
-    <>
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-        <button
-          type="button"
-          onClick={onClickShare}
-          disabled={phase === 'rendering'}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '12px 24px',
-            borderRadius: 999,
-            background: '#e8cc8a',
-            color: '#1a1305',
-            border: 'none',
-            fontSize: 15,
-            fontWeight: 700,
-            cursor: phase === 'rendering' ? 'wait' : 'pointer',
-          }}
-        >
-          {phase === 'rendering' ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Share2 className="w-4 h-4" />
-          )}
-          {phase === 'rendering'
-            ? isKo
-              ? '미리보기 만드는 중…'
-              : 'Preparing preview…'
-            : isKo
-              ? '결과 공유하기'
-              : 'Share result'}
-        </button>
-        {error && phase !== 'preview' ? (
-          <span style={{ fontSize: 12, color: '#fda4af', textAlign: 'center' }}>{error}</span>
-        ) : null}
-      </div>
+    <div>
+      <Button
+        kind="second"
+        onClick={onClickShare}
+        busy={phase === 'rendering'}
+        busyLabel={words.opening}
+      >
+        {words.open}
+      </Button>
+      {error && phase !== 'preview' && (
+        <p role="alert" className={styles.problem}>
+          {error}
+        </p>
+      )}
 
       {/* 캡처용 화면 밖 카드 — rendering/preview 동안만 마운트. */}
-      {phase !== 'idle' ? (
-        <div
-          aria-hidden
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: -99999,
-            width: COMPAT_SHARE_CARD_SIZE,
-            height: COMPAT_SHARE_CARD_SIZE,
-            pointerEvents: 'none',
-            opacity: 0,
-            zIndex: -1,
-          }}
-        >
+      {phase !== 'idle' && (
+        <div aria-hidden className={styles.studio}>
           <CompatShareCard ref={cardRef} data={{ ...data, qrDataUrl }} />
         </div>
-      ) : null}
+      )}
 
-      {/* 미리보기 모달 */}
-      {phase === 'preview' && previewUrl ? (
-        <div
-          className="fixed inset-0 z-[60] flex items-center justify-center p-4"
-          style={{ background: 'rgba(7, 9, 26, 0.88)', backdropFilter: 'blur(6px)' }}
-          onClick={closeModal}
+      {phase === 'preview' && previewUrl && (
+        <ShareWindow
+          locale={isKo ? 'ko' : 'en'}
+          title={isKo ? '우리 궁합 공유하기' : 'Share your match'}
+          previewUrl={previewUrl}
+          link={linkPhase}
+          error={error}
+          onLink={() => void handleShareLink()}
+          onPicture={canNativeShare ? () => void handleNativeShare() : null}
+          onSave={handleDownload}
+          onClose={closeModal}
         >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-sm rounded-2xl border p-5"
-            style={{
-              background: 'rgba(17, 24, 39, 0.95)',
-              borderColor: 'rgba(212,181,114,0.35)',
-              boxShadow: '0 24px 60px rgba(0,0,0,0.5)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={closeModal}
-              aria-label={isKo ? '닫기' : 'Close'}
-              className="absolute top-3 right-3 p-1.5 rounded-full hover:bg-slate-700 transition-colors"
-              style={{ background: 'rgba(30,41,59,0.9)', color: '#e2e8f0' }}
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewUrl}
-              alt={isKo ? '공유 카드 미리보기' : 'Share card preview'}
-              className="w-full rounded-xl mb-4"
-              style={{ aspectRatio: '1 / 1', objectFit: 'cover' }}
-            />
-
-            {/* 켜면 링크에 내 출생정보가 실려, 친구가 자기 생일만 넣고 바로
-                "우리 궁합"을 본다(2-player 프리필). 기본 ON — 문구에 포함 사실을
-                명시하고 체크박스로 언제든 끌 수 있다. */}
-            {inviter ? (
-              <label
-                className="flex items-start gap-2 mb-3 text-xs cursor-pointer"
-                style={{ color: '#b9a8e6' }}
-              >
-                <input
-                  type="checkbox"
-                  checked={allowInvite}
-                  onChange={(e) => setAllowInvite(e.target.checked)}
-                  className="mt-0.5 accent-[#e8cc8a]"
-                />
-                <span>
-                  {isKo
-                    ? '친구가 나와의 궁합을 바로 보게 하기 (내 생년월일이 링크에 포함돼요)'
-                    : 'Let friends check their match with me (your birth date is included in the link)'}
-                </span>
-              </label>
-            ) : null}
-
-            {/* 링크로 공유 — 받는 사람이 한 번 탭하면 우리 사이트로(가장 바이럴). */}
-            <button
-              type="button"
-              onClick={() => void handleShareLink()}
-              disabled={linkPhase === 'creating'}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed mb-2"
-              style={{ background: '#e8cc8a', color: '#1a1305' }}
-            >
-              {linkPhase === 'creating' ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : linkPhase === 'copied' ? (
-                <Check className="w-4 h-4" />
-              ) : (
-                <Link2 className="w-4 h-4" />
-              )}
-              {linkPhase === 'creating'
-                ? isKo
-                  ? '링크 만드는 중…'
-                  : 'Creating link…'
-                : linkPhase === 'copied'
-                  ? isKo
-                    ? '링크 복사됨!'
-                    : 'Link copied!'
-                  : isKo
-                    ? '링크로 공유'
-                    : 'Share link'}
-            </button>
-            {error ? (
-              <p className="mb-2 text-[11px] text-center text-rose-300/80">{error}</p>
-            ) : null}
-
-            <div className="flex gap-2">
-              {canNativeShare ? (
-                <button
-                  type="button"
-                  onClick={() => void handleNativeShare()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
-                  style={{ background: '#e8cc8a', color: '#1a1305' }}
-                >
-                  <Share2 className="w-4 h-4" />
-                  {isKo ? '이미지 공유' : 'Share image'}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={handleDownload}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors"
-                style={{
-                  background: canNativeShare ? 'rgba(212,181,114,0.14)' : '#e8cc8a',
-                  border: '1px solid rgba(212,181,114,0.4)',
-                  color: canNativeShare ? '#e8cc8a' : '#1a1305',
-                }}
-              >
-                <Download className="w-4 h-4" />
-                {isKo ? '이미지 저장' : 'Save image'}
-              </button>
-            </div>
-            {/* 스토리용 9:16 — 두 사람 이름 대신 '나 / 너', 이름 섞인 한 줄 제외. */}
-            <div className="mt-2">
-              <StoryShareButton
-                kind="compatibility"
-                isKo={isKo}
-                theme={STORY_THEME_NIGHT}
-                card={<CompatShareCard data={storySafeCompat(data)} />}
-                shareTitle={isKo ? 'DestinyPal 궁합' : 'Our DestinyPal Match'}
-              />
-            </div>
-            <p className="mt-3 text-[11px] text-center" style={{ color: '#9aa3b8' }}>
+          {/* 켜면 링크에 내 출생정보가 실려, 친구가 자기 생일만 넣고 바로
+              "우리 궁합"을 본다(2-player 프리필). 기본 ON — 문구에 포함 사실을
+              명시하고 체크박스로 언제든 끌 수 있다. */}
+          {inviter && (
+            <TickField checked={allowInvite} onChange={(e) => setAllowInvite(e.target.checked)}>
               {isKo
-                ? '저장한 이미지를 인스타그램 스토리·피드나 카카오톡에 올려보세요.'
-                : 'Post the saved image to Instagram or share it on any app.'}
-            </p>
-          </div>
-        </div>
-      ) : null}
-    </>
+                ? '친구가 나와의 궁합을 바로 보게 하기 (내 생년월일이 링크에 포함돼요)'
+                : 'Let friends check their match with me (your birth date is included in the link)'}
+            </TickField>
+          )}
+          {/* 스토리용 9:16 — 두 사람 이름 대신 '나 / 너', 이름 섞인 한 줄 제외. */}
+          <StoryShareButton
+            kind="compatibility"
+            isKo={isKo}
+            theme={STORY_THEME_PAPER}
+            card={<CompatShareCard data={storySafeCompat(data)} />}
+            shareTitle={isKo ? 'DestinyPal 궁합' : 'Our DestinyPal Match'}
+          />
+        </ShareWindow>
+      )}
+    </div>
   )
 }
 

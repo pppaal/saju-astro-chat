@@ -76,7 +76,12 @@ export function useSavedPeople(wanted = true): SavedPerson[] {
   const [people, setPeople] = useState(() => (wanted ? (signedIn && heard) || onThisDevice() : []))
 
   useEffect(() => {
-    if (!signedIn || !wanted) return
+    if (!wanted) return
+    if (!signedIn) {
+      // A page drawn on the server asks only once it is here.
+      setPeople((known) => (known.length ? known : onThisDevice()))
+      return
+    }
     let left = false
     void askAccount().then((all) => {
       if (!left) setPeople(all)

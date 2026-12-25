@@ -56,28 +56,6 @@ import FreeCompatibilityPage from '@/app/compatibility/free/page'
 
 const DEFAULT_DARK_CARD_HINT = 'text-[rgba(245,247,251,0.85)]'
 
-describe('/compatibility/free — 고른 출생지 줄', () => {
-  it('크림 카드 위에서 먹색으로 보인다(기본 연한 글씨 아님)', () => {
-    render(<FreeCompatibilityPage />)
-    const cityInputs = screen
-      .getAllByRole('textbox')
-      .filter((el) => (el as HTMLInputElement).id.endsWith('-city'))
-    expect(cityInputs.length).toBe(2)
-    fireEvent.change(cityInputs[0], { target: { value: 'Portland' } })
-    const option = Array.from(document.querySelectorAll('[role="listbox"] button')).find(
-      (b) => b.textContent === 'Portland, Oregon, United States'
-    ) as HTMLElement | undefined
-    expect(option).toBeDefined()
-    fireEvent.click(option!)
-
-    const line = document.querySelector('[data-city-picked]') as HTMLElement | null
-    expect(line).not.toBeNull()
-    expect(line!.textContent).toBe('Birth place: Portland, Oregon, United States · Pacific Time')
-    expect(line!.className).toContain('text-[#44403c]')
-    expect(line!.className).not.toContain(DEFAULT_DARK_CARD_HINT)
-  })
-})
-
 // ── 소스 가드: classes 로 폼을 다시 칠하는 곳은 모두 어두운 hint 를 넘긴다 ─────────
 function walk(dir: string, out: string[] = []): string[] {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -113,12 +91,7 @@ describe('BirthInfoFields 호출처 hint 가드', () => {
 
   it('classes 를 넘기는 호출처가 있다(가드가 비어 있지 않음)', () => {
     const rel = callers.map((f) => path.relative(root, f).split(path.sep).join('/')).sort()
-    expect(rel).toEqual(
-      expect.arrayContaining([
-        'app/(main)/components/BirthInfoModal.tsx',
-        'app/compatibility/free/page.tsx',
-      ])
-    )
+    expect(rel).toEqual(expect.arrayContaining(['app/(main)/components/BirthInfoModal.tsx']))
   })
 
   it.each(callers.map((f) => [path.relative(root, f), f]))(

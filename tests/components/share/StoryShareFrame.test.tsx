@@ -4,7 +4,7 @@ import { render, screen, cleanup } from '@testing-library/react'
 import {
   StoryShareFrame,
   STORY_THEME_AMBER,
-  STORY_THEME_NIGHT,
+  STORY_THEME_PAPER,
 } from '@/components/share/StoryShareFrame'
 import { TarotShareCard } from '@/components/tarot/TarotShareCard'
 import { CompatShareCard } from '@/components/compatibility/CompatShareCard'
@@ -23,7 +23,7 @@ afterEach(() => cleanup())
 describe('StoryShareFrame (1080x1920)', () => {
   it('is a 9:16 frame with the brand domain and the optional @handle', () => {
     render(
-      <StoryShareFrame theme={STORY_THEME_NIGHT} domain="destinypal.com" handle="destinypal">
+      <StoryShareFrame theme={STORY_THEME_PAPER} domain="destinypal.com" handle="destinypal">
         <div data-testid="square-card" />
       </StoryShareFrame>
     )
@@ -37,7 +37,7 @@ describe('StoryShareFrame (1080x1920)', () => {
 
   it('omits the handle line when no handle is configured', () => {
     render(
-      <StoryShareFrame theme={STORY_THEME_NIGHT} domain="destinypal.com" handle={null}>
+      <StoryShareFrame theme={STORY_THEME_PAPER} domain="destinypal.com" handle={null}>
         <div />
       </StoryShareFrame>
     )

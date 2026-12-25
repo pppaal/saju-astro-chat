@@ -130,8 +130,10 @@
   box-shadow: none;
 }
 
-.paper [class*='modalLoadItem'],
-.paper [role='option'] {
+/* The cities to pick are buttons with pale letters of their own. */
+.paper [role='listbox'] button,
+.paper [role='listbox'] button *,
+.paper [class*='modalLoadItem'] {
   color: var(--site-ink);
   font-size: 1rem;
 }

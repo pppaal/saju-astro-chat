@@ -483,7 +483,7 @@ export function ShareLifeButton({ data }: { data: LifeShareData }) {
               </button>
             </div>
             {/* 스토리용 9:16 — 생년~수명 구간·연도 축·나이 문구 없이. */}
-            <div style={{ marginTop: 8 }}>
+            <div style={{ marginTop: 8, padding: '0 12px', background: 'var(--site-paper)' }}>
               <StoryShareButton
                 kind="life"
                 isKo={isKo}

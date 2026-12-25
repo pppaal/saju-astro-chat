@@ -19,33 +19,14 @@
 
 import { useCallback, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { Gift, Check, Loader2 } from 'lucide-react'
+import { Button } from '@/components/site/Button'
+import styles from '@/components/share/share.module.css'
 import { apiFetch } from '@/lib/api'
 import { trackFunnel } from '@/lib/metrics/trackFunnel'
 import { logger } from '@/lib/logger'
 import { REFERRER_CREDITS, REFEREE_CREDITS } from '@/lib/referral/rewards'
 import { useOptionalLoginModal } from '@/contexts/LoginModalContext'
 import { buildSignInUrl } from '@/lib/auth/signInUrl'
-
-const BUTTON_STYLE = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: 8,
-  padding: '11px 22px',
-  borderRadius: 999,
-  background: 'rgba(212,181,114,0.12)',
-  color: '#d4b572',
-  border: '1px solid rgba(212,181,114,0.4)',
-  fontSize: 14,
-  fontWeight: 700,
-} as const
-
-const RULE_STYLE = {
-  fontSize: 11.5,
-  lineHeight: 1.5,
-  color: '#9aa3b8',
-  textAlign: 'center',
-} as const
 
 export function ReferralInviteButton({
   isKo,
@@ -125,12 +106,11 @@ export function ReferralInviteButton({
       else if (typeof window !== 'undefined') window.location.href = buildSignInUrl(here)
     }
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-        <button type="button" onClick={handleSignIn} style={{ ...BUTTON_STYLE, cursor: 'pointer' }}>
-          <Gift className="w-4 h-4" />
+      <div>
+        <Button kind="second" onClick={handleSignIn}>
           {isKo ? '로그인하고 내 초대 링크 받기' : 'Sign in to get your invite link'}
-        </button>
-        <p style={RULE_STYLE}>
+        </Button>
+        <p className={styles.note}>
           {isKo
             ? `친구가 내 링크로 가입해 첫 결제를 하면 나 +${REFERRER_CREDITS} · 친구 +${REFEREE_CREDITS} 크레딧.`
             : `When a friend signs up with your link and makes their first purchase: you +${REFERRER_CREDITS}, they +${REFEREE_CREDITS} credits.`}
@@ -140,20 +120,13 @@ export function ReferralInviteButton({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-      <button
-        type="button"
+    <div>
+      <Button
+        kind="second"
         onClick={() => void handleInvite()}
-        disabled={phase === 'creating'}
-        style={{ ...BUTTON_STYLE, cursor: phase === 'creating' ? 'wait' : 'pointer' }}
+        busy={phase === 'creating'}
+        busyLabel={isKo ? '초대 링크 만드는 중…' : 'Creating your invite link…'}
       >
-        {phase === 'creating' ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : phase === 'copied' ? (
-          <Check className="w-4 h-4" />
-        ) : (
-          <Gift className="w-4 h-4" />
-        )}
         {phase === 'copied'
           ? isKo
             ? '초대 링크 복사됨!'
@@ -161,13 +134,17 @@ export function ReferralInviteButton({
           : isKo
             ? `친구 초대하고 ${REFERRER_CREDITS} 크레딧 받기`
             : `Invite a friend, earn ${REFERRER_CREDITS} credits`}
-      </button>
-      <p style={RULE_STYLE}>
+      </Button>
+      <p className={styles.note}>
         {isKo
           ? `친구가 첫 결제하면 나 +${REFERRER_CREDITS} · 친구 +${REFEREE_CREDITS} 크레딧.`
           : `When your friend makes their first purchase: you +${REFERRER_CREDITS}, they +${REFEREE_CREDITS} credits.`}
       </p>
-      {error ? <span style={{ fontSize: 12, color: '#fda4af' }}>{error}</span> : null}
+      {error ? (
+        <p role="alert" className={styles.problem}>
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

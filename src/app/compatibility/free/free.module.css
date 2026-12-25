@@ -1,0 +1,203 @@
+/* The free match: two birthdays, then the reading. Layout only: looks come from the site's parts. */
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  align-items: start;
+  gap: var(--site-gap-5);
+  margin-top: var(--site-gap-6);
+}
+
+.person {
+  display: grid;
+  gap: var(--site-gap-4);
+}
+
+.go {
+  margin-top: var(--site-gap-5);
+}
+
+.go > * + * {
+  margin-top: var(--site-gap-3);
+}
+
+.problem {
+  color: var(--site-seal-deep);
+}
+
+.note {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+/* ---------- The reading ---------- */
+
+.result {
+  margin-top: var(--site-gap-5);
+}
+
+.result > * + * {
+  margin-top: var(--site-gap-5);
+}
+
+.result > section,
+.result > .again {
+  margin-top: var(--site-gap-7);
+}
+
+.pair:focus {
+  outline: none;
+}
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: var(--site-gap-4);
+}
+
+.number {
+  font-size: calc(var(--site-text-h1) * 1.7);
+  line-height: 0.95;
+}
+
+.of {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+.grade {
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  font-weight: 600;
+}
+
+.missing ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.missing li + li {
+  margin-top: var(--site-gap-2);
+}
+
+/* ---------- Bars: a pen line, filled as far as the number goes ---------- */
+
+.parts {
+  display: grid;
+  gap: var(--site-gap-4);
+  margin: var(--site-gap-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.partHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--site-gap-3);
+  color: var(--site-ink);
+}
+
+.value {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  height: 10px;
+  margin-top: var(--site-gap-2);
+  border: 1.5px solid var(--site-ink);
+  border-radius: 6px 5px 6px 4px;
+}
+
+.bar > span {
+  display: block;
+  height: 100%;
+  background: var(--site-ink);
+}
+
+@media (forced-colors: active) {
+  .bar > span {
+    background: CanvasText;
+  }
+}
+
+/* ---------- One question after the other ---------- */
+
+.theme {
+  padding-block: var(--site-gap-5);
+  border-top: var(--site-line);
+}
+
+.theme:last-child {
+  border-bottom: var(--site-line);
+}
+
+.theme > * + * {
+  margin-top: var(--site-gap-3);
+}
+
+.themeHead {
+  display: flex;
+  align-items: center;
+  gap: var(--site-gap-3);
+}
+
+.themeHead > img {
+  flex: none;
+  width: 48px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.themeHead > h3 {
+  flex: 1;
+}
+
+.hook {
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--site-ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more > p + p {
+  margin-top: var(--site-gap-3);
+}
+
+.terms {
+  display: grid;
+  gap: var(--site-gap-4);
+  margin: 0;
+}
+
+.terms dt {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.terms dd {
+  margin: var(--site-gap-1) 0 0;
+}
+
+.send {
+  display: grid;
+  justify-items: start;
+  gap: var(--site-gap-4);
+}

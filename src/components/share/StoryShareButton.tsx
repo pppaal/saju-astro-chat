@@ -14,7 +14,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import * as htmlToImage from 'html-to-image'
-import { Download, Loader2, Share2, Smartphone, X } from 'lucide-react'
+import { Button } from '@/components/site/Button'
+import { Dialog } from '@/components/site/Dialog'
 import { logger } from '@/lib/logger'
 import type { ShareKind } from '@/lib/share/shareUtm'
 import {
@@ -23,7 +24,9 @@ import {
   shareBrandDomain,
   storyBrandHandle,
 } from '@/lib/share/storyBrand'
+import styles from './share.module.css'
 import { StoryShareFrame, type StoryTheme } from './StoryShareFrame'
+import { SHARE_WORDS } from './words'
 
 export interface StoryShareButtonProps {
   kind: ShareKind
@@ -61,6 +64,7 @@ export function StoryShareButton({
   preload,
   shareTitle,
 }: StoryShareButtonProps) {
+  const { story: words, close: closeLabel, save: saveLabel } = SHARE_WORDS[isKo ? 'ko' : 'en']
   const frameRef = useRef<HTMLDivElement>(null)
   const [phase, setPhase] = useState<Phase>('idle')
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
@@ -92,14 +96,10 @@ export function StoryShareButton({
       setPhase('ready')
     } catch (err) {
       logger.error('[StoryShare] capture failed', err instanceof Error ? err : undefined)
-      setError(
-        isKo
-          ? '스토리 이미지를 만들지 못했어요. 다시 시도해 주세요.'
-          : 'Could not create the story image. Please try again.'
-      )
+      setError(words.failed)
       setPhase('idle')
     }
-  }, [preload, theme.background, isKo])
+  }, [preload, theme.background, words])
 
   useEffect(() => {
     if (phase !== 'rendering') return
@@ -155,48 +155,19 @@ export function StoryShareButton({
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={start}
-        disabled={phase === 'rendering'}
-        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-        style={{
-          background: 'transparent',
-          border: `1px dashed ${theme.accent}80`,
-          color: theme.accent,
-        }}
-      >
-        {phase === 'rendering' ? (
-          <Loader2 className="w-4 h-4 animate-spin" />
-        ) : (
-          <Smartphone className="w-4 h-4" />
-        )}
-        {phase === 'rendering'
-          ? isKo
-            ? '스토리 이미지 만드는 중…'
-            : 'Making story image…'
-          : isKo
-            ? '스토리용 (9:16)'
-            : 'Story size (9:16)'}
-      </button>
-      {error ? <p className="mt-1 text-[11px] text-center text-rose-300/80">{error}</p> : null}
+    <div>
+      <Button kind="quiet" onClick={start} busy={phase === 'rendering'} busyLabel={words.opening}>
+        {words.open}
+      </Button>
+      {error ? (
+        <p role="alert" className={styles.problem}>
+          {error}
+        </p>
+      ) : null}
 
       {/* 캡처용 화면 밖 프레임 — rendering/ready 동안만 마운트. */}
       {phase !== 'idle' ? (
-        <div
-          aria-hidden
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: -99999,
-            width: STORY_WIDTH,
-            height: STORY_HEIGHT,
-            pointerEvents: 'none',
-            opacity: 0,
-            zIndex: -1,
-          }}
-        >
+        <div aria-hidden className={styles.studio}>
           <StoryShareFrame
             ref={frameRef}
             theme={theme}
@@ -209,74 +180,29 @@ export function StoryShareButton({
       ) : null}
 
       {phase === 'ready' && previewUrl ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={isKo ? '스토리 이미지 미리보기' : 'Story image preview'}
-          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
-          style={{ background: 'rgba(7, 9, 26, 0.92)', backdropFilter: 'blur(6px)' }}
-          onClick={close}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-xs rounded-2xl border p-4"
-            style={{
-              background: 'rgba(17, 24, 39, 0.96)',
-              borderColor: `${theme.accent}59`,
-              boxShadow: '0 24px 60px rgba(0,0,0,0.5)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={close}
-              aria-label={isKo ? '닫기' : 'Close'}
-              className="absolute top-3 right-3 p-1.5 rounded-full transition-colors"
-              style={{ background: 'rgba(30,41,59,0.9)', color: '#e2e8f0' }}
-            >
-              <X className="w-4 h-4" />
-            </button>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewUrl}
-              alt={isKo ? '스토리 이미지 미리보기' : 'Story image preview'}
-              className="mx-auto mb-3 rounded-xl"
-              style={{ aspectRatio: '9 / 16', maxHeight: '58vh', width: 'auto' }}
-            />
-            <div className="flex gap-2">
+        <Dialog
+          title={words.title}
+          text={words.text}
+          cross={closeLabel}
+          onClose={close}
+          actions={
+            <>
               {canNativeShare ? (
-                <button
-                  type="button"
-                  onClick={() => void handleShare()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium"
-                  style={{ background: theme.accent, color: theme.onAccent }}
-                >
-                  <Share2 className="w-4 h-4" />
-                  {isKo ? '스토리에 공유' : 'Share to story'}
-                </button>
+                <Button onClick={() => void handleShare()}>{words.share}</Button>
               ) : null}
-              <button
-                type="button"
-                onClick={handleDownload}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium"
-                style={{
-                  background: canNativeShare ? 'transparent' : theme.accent,
-                  border: `1px solid ${theme.accent}66`,
-                  color: canNativeShare ? theme.accent : theme.onAccent,
-                }}
-              >
-                <Download className="w-4 h-4" />
-                {isKo ? '이미지 저장' : 'Save image'}
-              </button>
-            </div>
-            <p className="mt-3 text-[11px] text-center" style={{ color: theme.muted }}>
-              {isKo
-                ? '저장한 세로 이미지를 인스타그램·스레드 스토리에 올려보세요.'
-                : 'Add the saved image to your Instagram or Threads story.'}
-            </p>
+              <Button kind={canNativeShare ? 'second' : 'main'} onClick={handleDownload}>
+                {saveLabel}
+              </Button>
+            </>
+          }
+        >
+          <div className={styles.preview}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- made on this device a moment ago */}
+            <img src={previewUrl} alt={words.title} width={STORY_WIDTH} height={STORY_HEIGHT} />
           </div>
-        </div>
+        </Dialog>
       ) : null}
-    </>
+    </div>
   )
 }
 
