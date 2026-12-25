@@ -41,7 +41,8 @@ vi.mock('@/lib/chat/pendingTurn', () => ({
   writePendingTurn: (kind: string, t: { turnId: string; userText: string; ts: number }) =>
     writePendingTurn(kind, t),
   clearPendingTurn: (kind: string) => clearPendingTurn(kind),
-  PENDING_TURN_TTL_MS: 30 * 60 * 1000,
+  isPendingTurnOver: (t: { ts: number }) => Date.now() - t.ts > 30 * 60 * 1000,
+  isPaidKeyOver: () => false,
 }))
 
 const savePendingChat = vi.fn()

@@ -5,6 +5,11 @@
 // replay 캐시란: 새로고침·뒤로가기·다른 탭 등으로 같은 user turn 이 재진입할 때
 // 크레딧을 다시 차감하거나 Claude 를 다시 호출하지 않고, 저장해 둔 원본 답변을
 // 그대로 단발 재생하는 것. 차감 멱등 claim TTL(6h)과 창을 맞춘다.
+//
+// 도중에 끊긴 답은 재생하지 않는다: 같은 질문이 다시 오면 라우트가 새로 쓰고, 선점이 남아 있으니 크레딧은
+// 다시 들지 않는다. 거기까지의 글은 돌아온 사람을 위해 '끊긴 답'이라는 표시와 함께만 남는다.
+
+import { cacheSet } from '@/lib/cache/redis-cache'
 
 /**
  * 완성 답변 텍스트를 counselor SSE 형식(content 청크 1개 + done)으로 단발
@@ -47,5 +52,66 @@ export function makeReplayCacheKeys(namespace: string) {
     turnResultKey: (userId: string, turnId: string) =>
       `${namespace}:turn-result:${userId}:${turnId}`,
     replayResultKey: (scopedIdemKey: string) => `${namespace}:replay-result:${scopedIdemKey}`,
+    /** 값을 치렀지만 답이 끊긴 질문이라는 표시 — 잔액 확인이 이 질문을 돌려보내지 않게 한다. */
+    cutOffKey: (scopedIdemKey: string) => `${namespace}:cut-off:${scopedIdemKey}`,
   }
 }
+
+/** 도중에 끊긴 답. 온전한 답은 글 그대로(문자열) 저장한다. */
+interface CutOffAnswer {
+  content: string
+  incomplete: true
+}
+
+/** 답이 끊겼는지. 이어 물을 질문 목록(||FOLLOWUP||)만 잘렸으면 답은 온전하다 — 화면도 같은 표시로 안다. */
+export const isCutOff = (text: string, meta?: { incomplete?: boolean }): boolean =>
+  !!meta?.incomplete && !text.includes('||FOLLOWUP||')
+
+/**
+ * 다 쓴 답(또는 끊긴 답)을 남긴다. 저장에 실패해도 던지지 않는다 — 복원과 재생이 안 될 뿐, 답은 이미 나갔다.
+ */
+export async function keepAnswer(answer: {
+  text: string
+  cutOff?: boolean
+  /** 끊겼다 돌아온 사람이 찾아가는 키. 없으면 남기지 않는다. */
+  turnKey: string | null
+  turnTtlSec: number
+  /** 같은 질문이 다시 왔을 때 재생할 키. 끊긴 답은 여기 남기지 않는다. */
+  replayKey?: string | null
+  /** 끊긴 답이면 이 키에 표시를 남긴다. */
+  cutOffKey?: string | null
+}): Promise<void> {
+  const { text, cutOff = false, turnKey, turnTtlSec, replayKey, cutOffKey } = answer
+  const kept: string | CutOffAnswer = cutOff ? { content: text, incomplete: true } : text
+  try {
+    if (turnKey) await cacheSet(turnKey, kept, turnTtlSec)
+  } catch {
+    /* 복원이 안 될 뿐이다 */
+  }
+  try {
+    if (replayKey && !cutOff) await cacheSet(replayKey, text, REPLAY_RESULT_TTL_SEC)
+    if (cutOffKey && cutOff) await cacheSet(cutOffKey, true, REPLAY_RESULT_TTL_SEC)
+  } catch {
+    /* 재생 대신 새로 쓴다 */
+  }
+}
+
+/** 돌아온 사람에게 줄 것 — result 엔드포인트의 답. 끊긴 답이면 그렇다고 함께 알린다. */
+export function keptAnswer(
+  kept: unknown
+): { ready: true; content: string; incomplete?: true } | { ready: false } {
+  if (typeof kept === 'string' && kept.length > 0) return { ready: true, content: kept }
+  const { content, incomplete } = (kept ?? {}) as Partial<CutOffAnswer>
+  if (typeof content === 'string' && content.length > 0 && incomplete) {
+    return { ready: true, content, incomplete: true }
+  }
+  return { ready: false }
+}
+
+/**
+ * 저장된 대화에 남는 글. 화면이 답을 받지 못한 채 닫혔으면 이 글이 대화에 남으니, 끊긴 답이면 그 사실을 적는다.
+ */
+export const savedText = (text: string, cutOff: boolean, lang: 'ko' | 'en'): string =>
+  cutOff
+    ? `${text}\n\n${lang === 'ko' ? '답이 중간에 끊겼어요.' : 'This answer stopped early.'}`
+    : text

@@ -280,6 +280,7 @@ export function useChatApi({
   const chat = useCounselorChat<Message>({
     namespace: 'destiny',
     messagesState: [messages, setMessages],
+    setInput,
     lang: effectiveLang,
     missingInfo: !profile.birthDate || !profile.birthTime,
     // 과도하게 긴 입력은 운명 상담사만 클램프 (기존 동작).
@@ -572,7 +573,7 @@ export function useChatApi({
     resultEndpoint: (turnId) =>
       `/api/counselor/realtime/result?turnId=${encodeURIComponent(turnId)}`,
     applyRecovered: (
-      { userText, assistantMsgId, cleanContent, followUps, earlierUserTexts },
+      { userText, assistantMsgId, cleanContent, followUps, incomplete, earlierUserTexts },
       recoverHelpers
     ) => {
       const normalized = normalizeCounselorResponse(cleanContent, effectiveLang)
@@ -594,7 +595,7 @@ export function useChatApi({
           updated[idx] = {
             ...updated[idx],
             content: normalized,
-            incomplete: false,
+            incomplete: !!incomplete,
             streaming: false,
           }
         }

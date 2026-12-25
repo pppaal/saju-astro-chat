@@ -22,11 +22,12 @@ import { rememberAnswers } from '@/lib/counselor/priorAnswer'
 import { counselorStreamLimits } from '@/lib/counselor/streamLimits'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
 import {
-  streamCachedAnswer,
-  REPLAY_RESULT_TTL_SEC,
+  isCutOff,
+  keepAnswer,
   makeReplayCacheKeys,
+  streamCachedAnswer,
 } from '@/lib/api/counselorReplayCache'
-import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
+import { cacheGet } from '@/lib/cache/redis-cache'
 
 // 끊긴 턴 복원용 캐시 키 — userId 를 포함해 ownership 검증 (다른 사용자가
 // turnId 알아도 조회 불가). replay 키는 scopedIdemKey(=차감 멱등키) 로 완성
@@ -38,9 +39,6 @@ export { compatTurnResultKey }
 
 // 30분 — 크레딧 충전하러 갔다 오는 왕복도 복구되게 (10→30분).
 export const COMPAT_TURN_RESULT_TTL_SEC = 1800
-
-// replay 캐시 TTL — 공유 상수(6h) 를 라우트 로컬 이름으로 별칭.
-const COMPAT_REPLAY_RESULT_TTL_SEC = REPLAY_RESULT_TTL_SEC
 
 // 새로고침/뒤로가기/다른 탭 등으로 같은 user turn 이 재진입할 때 크레딧
 // 중복 차감 방지. 클라이언트가 매 메시지에 UUID 를 x-idempotency-key 헤더로
@@ -284,6 +282,14 @@ export async function POST(req: NextRequest) {
           logger.info('[compat/counselor] idempotent replay, serving cached answer', {
             userId: context.userId,
           })
+          // "다시 시도"는 새 turnId 로 온다 — 또 끊기면 그 값으로 찾는다.
+          if (turnId) {
+            await keepAnswer({
+              text: cachedAnswer,
+              turnKey: compatTurnResultKey(context.userId, turnId),
+              turnTtlSec: COMPAT_TURN_RESULT_TTL_SEC,
+            })
+          }
           return streamCachedAnswer(cachedAnswer, { 'X-Counselor-Replay': '1' })
         }
         logger.info('[compat/counselor] idempotent replay, no cache — regenerating uncharged', {
@@ -632,36 +638,15 @@ export async function POST(req: NextRequest) {
         //      에서 뽑는다.
         onComplete: recoverUserId
           ? async (full, meta) => {
-              // 도중에 끊긴 부분 답이면 끊김 마커를 붙여 저장 — 복원 시 잘린 답을
-              // 완성본으로 오인(+과금)하지 않게.
-              const persisted = meta?.incomplete
-                ? `${full}\n\n${lang === 'ko' ? '⚠️ 답변이 도중에 끊겼어요. 이어가려면 다시 시도해 주세요.' : '⚠️ This answer was cut off. Please retry to continue.'}`
-                : full
-              if (turnId) {
-                try {
-                  await cacheSet(
-                    compatTurnResultKey(recoverUserId, turnId),
-                    persisted,
-                    COMPAT_TURN_RESULT_TTL_SEC
-                  )
-                } catch {
-                  /* 캐시 실패는 무시 — 단순히 복원이 안 될 뿐, 스트림엔 영향 없음 */
-                }
-              }
-              // replay 캐시 저장 — 같은 질문의 재진입이 이 "이미 결제한 답변" 을
-              // 그대로 받아, Claude 재호출로 다른 답변을 무과금 재생성하던 re-roll
-              // 누수를 막는다. scopedIdemKey 는 replay 판정과 같은 키.
-              if (scopedIdemKey) {
-                try {
-                  await cacheSet(
-                    compatReplayResultKey(scopedIdemKey),
-                    persisted,
-                    COMPAT_REPLAY_RESULT_TTL_SEC
-                  )
-                } catch {
-                  /* 캐시 실패 무시 — replay 시 재생성으로 폴백 */
-                }
-              }
+              // 끊긴 답은 그렇다는 표시와 함께 남고, 같은 질문의 재생본은 되지 않는다("다시 시도"가 새로 쓴다).
+              await keepAnswer({
+                text: full,
+                cutOff: isCutOff(full, meta),
+                turnKey: turnId ? compatTurnResultKey(recoverUserId, turnId) : null,
+                turnTtlSec: COMPAT_TURN_RESULT_TTL_SEC,
+                // scopedIdemKey 는 replay 판정과 같은 키.
+                replayKey: scopedIdemKey ? compatReplayResultKey(scopedIdemKey) : null,
+              })
               try {
                 await ensureCounselorSessionRecord({
                   sessionId: persistSessionId,

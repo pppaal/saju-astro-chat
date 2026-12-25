@@ -110,7 +110,7 @@ export const POST = withApiMiddleware(
       })
     }
 
-    const { sessionId, userMessage, assistantMessage, type, meta, create } = validation.data
+    const { sessionId, userMessage, assistantMessage, type, meta, create, cut } = validation.data
     // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 'en' 으로 저장(컬럼 기본값 'ko' 는 레거시).
     const locale = enabledLocale(validation.data.locale, 'ko')
     const sessionType = type ?? 'destiny'
@@ -130,6 +130,7 @@ export const POST = withApiMiddleware(
         role: 'assistant',
         content: assistantMessage,
         timestamp: now.toISOString(),
+        ...(cut ? { cut: true as const } : {}),
       })
     }
 
@@ -146,11 +147,19 @@ export const POST = withApiMiddleware(
       // 강제(남의/없는 세션이면 0행). title 은 null 일 때만 backfill(COALESCE),
       // meta 는 클라가 실어 보내면 갱신(COALESCE(new, 기존)). updatedAt 은 raw 가
       // @updatedAt 을 우회하므로 명시적으로 설정.
+      // 끊긴 답(cut)을 다시 물어 새 답을 받았으면 그 쌍은 새 쌍으로 바뀐다. 읽고 쓰지 않고 같은 UPDATE 안에서 뺀다.
+      const kept = userMessage
+        ? Prisma.sql`CASE
+            WHEN "messages" #>> '{-1,cut}' = 'true' AND "messages" #>> '{-2,content}' = ${userMessage}
+            THEN "messages" - (-1) - (-1)
+            ELSE COALESCE("messages", '[]'::jsonb)
+          END`
+        : Prisma.sql`COALESCE("messages", '[]'::jsonb)`
       const appendSql = (): Promise<number> =>
         prisma.$executeRaw`
           UPDATE "CounselorChatSession"
-          SET "messages" = COALESCE("messages", '[]'::jsonb) || ${JSON.stringify(newMessages)}::jsonb,
-              "messageCount" = jsonb_array_length(COALESCE("messages", '[]'::jsonb)) + ${newMessages.length},
+          SET "messages" = (${kept}) || ${JSON.stringify(newMessages)}::jsonb,
+              "messageCount" = jsonb_array_length(${kept}) + ${newMessages.length},
               "lastMessageAt" = ${now},
               "updatedAt" = ${now},
               "title" = COALESCE("title", ${candidateTitle}),

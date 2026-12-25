@@ -183,7 +183,7 @@ describe('궁합 follow-up UI — chip render + sendMessage refactor (#306, 공�
   it('끊긴 턴 복원 — pendingTurn TTL 가드 유지', () => {
     // 마운트 복원은 localStorage pendingTurn 의 TTL(서버 result 캐시와 동기)
     // 안에서만 시도해야 한다.
-    expect(hook).toMatch(/PENDING_TURN_TTL_MS/)
+    expect(hook).toMatch(/isPendingTurnOver\(pending\)/)
   })
 })
 

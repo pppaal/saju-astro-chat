@@ -407,14 +407,17 @@ export function useCompatCounselorChat(
     haltOnUnmount: true,
     resultEndpoint: (turnId) =>
       `/api/compatibility/counselor/result?turnId=${encodeURIComponent(turnId)}`,
-    applyRecovered: ({ userText, cleanContent, followUps, earlierUserTexts }, recoverHelpers) => {
+    applyRecovered: (
+      { userText, cleanContent, followUps, incomplete, earlierUserTexts },
+      recoverHelpers
+    ) => {
       if (!mountedRef.current) return false
       setMessages((prev) => {
         const updated = [...prev]
-        // 마지막 assistant 메시지를 완성본으로 교체 + incomplete 해제.
+        // 마지막 assistant 메시지를 서버의 글로 교체. 서버도 끝내지 못했으면 끊긴 표시는 남는다.
         for (let idx = updated.length - 1; idx >= 0; idx--) {
           if (updated[idx].role === 'assistant') {
-            updated[idx] = { ...updated[idx], content: cleanContent, incomplete: false }
+            updated[idx] = { ...updated[idx], content: cleanContent, incomplete: !!incomplete }
             break
           }
         }
@@ -444,6 +447,8 @@ export function useCompatCounselorChat(
         assistantMessage: cleanContent,
         type: 'compat',
         create: true,
+        // 끊긴 답이라는 표시 — "다시 시도"로 쓴 답이 저장될 때 이 쌍이 그 답으로 바뀐다(질문이 두 번 남지 않는다).
+        ...(incomplete ? { cut: true } : {}),
       }
       if (includeMeta) {
         body.meta = { persons, person1Saju, person2Saju, person1Astro, person2Astro }

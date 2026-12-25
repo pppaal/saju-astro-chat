@@ -35,9 +35,11 @@ import { canUseCredits, consumeCredits } from '@/lib/credits/creditService'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
 import {
-  streamCachedAnswer,
-  REPLAY_RESULT_TTL_SEC,
+  isCutOff,
+  keepAnswer,
   makeReplayCacheKeys,
+  savedText,
+  streamCachedAnswer,
 } from '@/lib/api/counselorReplayCache'
 import { counselorRealtimeRequestSchema } from '@/lib/api/zodValidation'
 import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
@@ -53,7 +55,7 @@ import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
 import { rememberAnswers } from '@/lib/counselor/priorAnswer'
 import { counselorStreamLimits } from '@/lib/counselor/streamLimits'
-import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
+import { cacheGet } from '@/lib/cache/redis-cache'
 import { getUserDisplayName, sanitizeDisplayName } from '@/lib/user/displayName'
 import { currentManAge } from '@/lib/datetime/currentAge'
 import { getNowInTimezone } from '@/lib/datetime'
@@ -138,8 +140,11 @@ interface RealtimeBody {
 // 과금만 건너뛰고 Claude(Sonnet)를 통째로 재생성해 1회 결제로 6h claim 창 동안
 // 매번 다른 유료 답변을 무제한 재생성하던 수익 누수였다. 이제 저장본을 돌려준다.
 // 키 포맷·streamCachedAnswer·TTL 은 compat-counselor 와 공유(counselorReplayCache).
-const { turnResultKey: counselorTurnResultKey, replayResultKey: counselorReplayResultKey } =
-  makeReplayCacheKeys('counselor')
+const {
+  turnResultKey: counselorTurnResultKey,
+  replayResultKey: counselorReplayResultKey,
+  cutOffKey: counselorCutOffKey,
+} = makeReplayCacheKeys('counselor')
 export { counselorTurnResultKey }
 
 // 돌아와서 받아갈 시간을 충분히 (30분) — 크레딧 충전하러 갔다 오는 왕복도
@@ -324,8 +329,22 @@ export async function POST(req: NextRequest) {
   const bodyName = sanitizeDisplayName(body.name)
   const displayNameP = bodyName ? null : getUserDisplayName(userId).catch(() => null)
 
+  // contentTag 로 "같은 키 + 같은 질문"만 replay 로 인정 → 키를 재사용한
+  // free-replay 차단. 진짜 새로고침/탭 복제는 같은 마지막 질문이라 그대로 dedupe.
+  // 아래의 선점·환불(refundKey)·재생이 모두 이 키를 쓴다.
+  const scopedIdemKey = idemStore.keyFor(req, `user:${userId}`, idemContentTag(userMessage))
+  const turnId = typeof body.turnId === 'string' ? body.turnId.slice(0, 80) : ''
+
   const credit = await canUseCredits(userId, 'reading', CREDIT_COSTS.counselorTurn)
-  if (!credit.allowed) {
+  // 이미 값을 치른 질문이면 잔액이 없어도 "다시 시도"할 수 있다. 여기서는 들여보내기만 한다:
+  // 차감은 아래 선점이 정하고, 선점이 이미 풀렸으면 consumeCredits 가 잔액 부족으로 막는다.
+  const paidBefore = async () =>
+    !!scopedIdemKey &&
+    !!(
+      (await cacheGet<boolean>(counselorCutOffKey(scopedIdemKey))) ||
+      (await cacheGet<string>(counselorReplayResultKey(scopedIdemKey)))
+    )
+  if (!credit.allowed && !(await paidBefore())) {
     // 드는 크레딧과 방금 읽은 잔액을 함께 — 화면이 짐작하지 않고 그대로 말한다.
     return NextResponse.json(
       {
@@ -445,10 +464,6 @@ export async function POST(req: NextRequest) {
   // race(다른 탭) 등으로 실패해도 block 보다 observability 우선.
   // 새로고침/탭 복제 등 idempotent replay 면 차감 스킵 (스트림은 정상 진행).
   let chargedThisTurn = false
-  // contentTag 로 "같은 키 + 같은 질문"만 replay 로 인정 → 키를 재사용한
-  // free-replay 차단. 진짜 새로고침/탭 복제는 같은 마지막 질문이라 그대로 dedupe.
-  // 블록 밖에 선언 — 아래 refundKey 가 차감 멱등키와 정렬되도록 재사용한다.
-  const scopedIdemKey = idemStore.keyFor(req, `user:${userId}`, idemContentTag(userMessage))
   {
     // 원자적 선점 — 동시 요청(더블클릭/탭 복제) 중 하나만 첫 진입으로 차감.
     // 선점 실패(replay)면 차감 스킵, 스트림은 정상 진행. 키 없으면 차감 진행.
@@ -462,6 +477,14 @@ export async function POST(req: NextRequest) {
       const cachedAnswer = await cacheGet<string>(counselorReplayResultKey(scopedIdemKey))
       if (cachedAnswer && cachedAnswer.trim() !== '') {
         logger.info('[counselor/realtime] idempotent replay, serving cached answer', { userId })
+        // "다시 시도"는 새 turnId 로 온다 — 또 끊기면 그 값으로 찾는다.
+        if (turnId) {
+          await keepAnswer({
+            text: cachedAnswer,
+            turnKey: counselorTurnResultKey(userId, turnId),
+            turnTtlSec: TURN_RESULT_TTL_SEC,
+          })
+        }
         return streamCachedAnswer(cachedAnswer, { 'X-Counselor-Replay': '1' })
       }
       logger.info('[counselor/realtime] idempotent replay, no cache — regenerating uncharged', {
@@ -514,7 +537,6 @@ export async function POST(req: NextRequest) {
   // throw 하면 onFailure(스트림 실패 콜백)는 안 불린다 — 차감만 되고 결과는 없다.
   // compat/counselor 처럼 outer-catch 로 잡아 환불한다. refundKey 는 스트림
   // onFailure 와 공유해 이중 환불 없음(refundCreditsOnce 가 dedupe).
-  const turnId = typeof body.turnId === 'string' ? body.turnId.slice(0, 80) : ''
   // 클라가 자동 저장(useChatAutoSave → session/save)에 쓰는 정본 세션 id 와
   // 동일한 값이 여기 x-session-id 로 온다. 답변이 완료되면(=과금 확정) 이 id 로
   // 세션 행을 없으면 생성해, 클라 자동 저장이 끝내 도착하지 않아도 "차감됐는데
@@ -711,33 +733,17 @@ export async function POST(req: NextRequest) {
       //   2) 세션 행 안전망 — 클라 자동 저장이 끝내 안 와도 활동 기록이 남도록
       //      같은 세션 id 로 행을 없으면 생성(차감-기록 불일치 방지).
       onComplete: async (full, meta) => {
-        // 도중에 끊긴 부분 답이면 끊김 마커를 붙여 영속한다 — 복원 시 사용자가
-        // 잘린 답을 완성본으로 오인(+과금)하지 않고 이어가기/재시도를 알 수 있게.
-        const persisted = meta?.incomplete
-          ? `${full}\n\n${lang === 'ko' ? '⚠️ 답변이 도중에 끊겼어요. 이어가려면 다시 시도해 주세요.' : '⚠️ This answer was cut off. Please retry to continue.'}`
-          : full
-        if (turnId) {
-          try {
-            await cacheSet(counselorTurnResultKey(userId, turnId), persisted, TURN_RESULT_TTL_SEC)
-          } catch {
-            /* 캐시 실패는 무시 — 단순히 복원이 안 될 뿐, 스트림엔 영향 없음 */
-          }
-        }
-        // replay 캐시 저장 — 같은 질문의 재진입(새로고침/탭 복제)이 이 "이미
-        // 결제한 답변" 을 그대로 받아, Claude 재호출로 다른 답변을 무과금
-        // 재생성하던 re-roll 누수를 막는다. scopedIdemKey 는 replay 판정과 같은
-        // 키라 turnId 유무·불일치와 무관하게 매칭된다.
-        if (scopedIdemKey) {
-          try {
-            await cacheSet(
-              counselorReplayResultKey(scopedIdemKey),
-              persisted,
-              REPLAY_RESULT_TTL_SEC
-            )
-          } catch {
-            /* 캐시 실패 무시 — replay 시 재생성으로 폴백 */
-          }
-        }
+        // 끊긴 답은 그렇다는 표시와 함께 남고, 같은 질문의 재생본은 되지 않는다("다시 시도"가 새로 쓴다).
+        const cutOff = isCutOff(full, meta)
+        await keepAnswer({
+          text: full,
+          cutOff,
+          turnKey: turnId ? counselorTurnResultKey(userId, turnId) : null,
+          turnTtlSec: TURN_RESULT_TTL_SEC,
+          // scopedIdemKey 는 replay 판정과 같은 키라 turnId 유무·불일치와 무관하게 매칭된다.
+          replayKey: scopedIdemKey ? counselorReplayResultKey(scopedIdemKey) : null,
+          cutOffKey: scopedIdemKey ? counselorCutOffKey(scopedIdemKey) : null,
+        })
         // body.messages 는 마지막 user 질문까지의 대화. 거기에 방금 생성한
         // assistant 답변을 더해 이 턴까지의 기록으로 만든다. 행이 이미 있으면
         // (클라 저장 성공) 헬퍼가 건드리지 않는다.
@@ -753,7 +759,10 @@ export async function POST(req: NextRequest) {
           await ensureCounselorSessionRecord({
             sessionId: clientSessionId,
             userId,
-            messages: [...priorDialog, { role: 'assistant', content: persisted, sources }],
+            messages: [
+              ...priorDialog,
+              { role: 'assistant', content: savedText(full, cutOff, lang), sources },
+            ],
             locale: lang,
             type: 'destiny',
           })
