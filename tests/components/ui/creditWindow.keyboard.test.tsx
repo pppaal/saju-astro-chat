@@ -21,13 +21,15 @@ vi.mock('next/navigation', () => ({
 import { CreditModalProvider, useCreditModal } from '@/contexts/CreditModalContext'
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { apiFetch } from '@/lib/api/ApiClient'
+// The site fetches the window's code when it opens. Here it is there from the start: no test waits for it.
+import '@/components/ui/CreditDepletedModal'
 
 // The dictionary is loaded once per file; on a busy computer that takes longer than the usual second.
 configure({ asyncUtilTimeout: 10_000 })
 
 const { id, credits, pricing } = CREDIT_PACKS.starter
 const STARTER = { id, credits, krw: pricing.krw, usd: pricing.usd }
-const BUY_STARTER = `$${pricing.usd.toFixed(2)} Start now`
+const BUY_STARTER = `Get it for $${pricing.usd.toFixed(2)}`
 
 /** Gives the server's answer to "may this account buy the first-purchase pack?". */
 let answer: (mayBuy: boolean) => void
@@ -80,6 +82,10 @@ function page() {
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 
+/** The sheet itself has the focus after opening, so a screen reader begins with its title and its sentence. */
+const onTheSheet = () =>
+  waitFor(() => expect(document.activeElement).toBe(screen.getByRole('dialog')))
+
 async function closeWithEscape() {
   fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -112,35 +118,23 @@ afterEach(() => {
 })
 
 describe('the answer about the first-purchase pack comes while somebody uses the window', () => {
+  /** The window waits a moment for the answer and then opens without it. */
   async function openWaiting() {
     refusal = { error: 'x', required: 1, remaining: 0 }
-    vi.useFakeTimers({ shouldAdvanceTime: true })
     page()
     await act(async () => void fireEvent.click(button('Unlock')))
-    await screen.findByRole('dialog')
-    expect(document.activeElement).toBe(button(/Buy credits/))
+    await onTheSheet()
   }
 
-  it('the focus goes along to its button while it is still on "Buy credits"', async () => {
-    await openWaiting()
-    await act(async () => answer(true))
-    expect(document.activeElement).toBe(await screen.findByRole('button', { name: BUY_STARTER }))
-  })
-
-  it.each(['Later', 'Close'])('the focus stays on "%s"', async (name) => {
+  it.each([
+    ['Later', 'Later'],
+    ['Buy credits', 'See all packs'],
+  ])('the focus stays on "%s"', async (name, then) => {
     await openWaiting()
     act(() => button(name).focus())
     await act(async () => answer(true))
     await screen.findByRole('button', { name: BUY_STARTER })
-    expect(document.activeElement).toBe(button(name))
-  })
-
-  it('the focus is not lost with the card that makes room for it', async () => {
-    await openWaiting()
-    await act(async () => void (await vi.advanceTimersByTimeAsync(2000)))
-    act(() => button(/Mini Pack/).focus())
-    await act(async () => answer(true))
-    expect(document.activeElement).toBe(await screen.findByRole('button', { name: BUY_STARTER }))
+    expect(document.activeElement).toBe(button(then))
   })
 })
 
@@ -149,8 +143,7 @@ describe('after the window is closed', () => {
     page()
     act(() => button('Unlock').focus())
     fireEvent.click(button('Unlock'))
-    await screen.findByRole('dialog')
-    expect(document.activeElement).toBe(button(/Buy credits/))
+    await onTheSheet()
     await closeWithEscape()
     expect(document.activeElement).toBe(button('Unlock'))
   })
@@ -164,7 +157,7 @@ describe('after the window is closed', () => {
     const box = screen.getByRole('textbox')
     act(() => box.focus())
     fireEvent.keyDown(box, { key: 'Enter' })
-    await screen.findByRole('dialog')
+    await onTheSheet()
     await closeWithEscape()
     if (touchScreen) expect(document.activeElement).not.toBe(box)
     else expect(document.activeElement).toBe(box)
@@ -176,6 +169,7 @@ describe('after the window is closed', () => {
     act(() => button('See options').focus())
     fireEvent.click(button('See options'))
     await screen.findByRole('dialog', { name: 'You have 1 credit left' })
+    await onTheSheet()
     await closeWithEscape()
     expect(document.activeElement).toBe(button('See options'))
   })

@@ -1,5 +1,3 @@
-'use client'
-
 import PolicyDocument, { type PolicySection } from '../_components/PolicyDocument'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
 
@@ -142,12 +140,9 @@ const sections: PolicySection[] = [
 export default function TermsPage() {
   return (
     <PolicyDocument
-      titleKey="policy.terms.title"
-      titleFallbackEn="Terms of Service"
-      titleFallbackKo="이용약관"
-      effectiveKey="policy.terms.effective"
+      name="terms"
+      art="scales"
       effectiveDate={EFFECTIVE_DATE}
-      footerKey="policy.terms.footer"
       contactEmail={SUPPORT_EMAIL}
       sections={sections}
     />

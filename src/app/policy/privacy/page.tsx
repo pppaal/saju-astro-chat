@@ -1,5 +1,3 @@
-'use client'
-
 import PolicyDocument, { type PolicySection } from '../_components/PolicyDocument'
 import { SUPPORT_EMAIL } from '@/lib/config/contact'
 
@@ -132,12 +130,9 @@ const sections: PolicySection[] = [
 export default function PrivacyPage() {
   return (
     <PolicyDocument
-      titleKey="policy.privacy.title"
-      titleFallbackEn="Privacy Policy"
-      titleFallbackKo="개인정보처리방침"
-      effectiveKey="policy.privacy.effective"
+      name="privacy"
+      art="lock"
       effectiveDate={EFFECTIVE_DATE}
-      footerKey="policy.privacy.footer"
       contactEmail={SUPPORT_EMAIL}
       sections={sections}
     />

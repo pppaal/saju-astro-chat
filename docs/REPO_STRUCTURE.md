@@ -1,6 +1,6 @@
 # Repo Structure
 
-Last updated: 2026-05-17 (Asia/Hong_Kong)
+Last updated: 2026-12-23 (Asia/Seoul)
 
 ## Intent
 
@@ -39,6 +39,14 @@ Top-level `data/` should not be used for mixed test inputs and generated output.
 - `public/images/<feature>/`: feature-owned visual assets. Prefer WebP. Resize source to ~1.2× the largest UI render size — don't ship 4× retina source for a 100px card thumbnail.
 - Animated WebP is allowed when the animation is intentional UX (e.g. tarot card shimmer). Audit frame count + per-file size annually.
 - See `docs/TAROT_OVERVIEW.md` § Card Assets for current sizing and the 2026-05-17 compression baseline.
+- `public/ink/v1/`: the ink drawings of the site, written by `scripts/site/ink-art.ts`. Never edit them by hand.
+- `public/fonts/v1/`: the two fonts of the site with their licence texts. Browsers keep both folders for a year, so a changed file goes into a new folder (`v2`).
+
+## One Look
+
+- `src/components/site/`: every part a page is made of (header, menu, footer, buttons, cards, questions, windows, error screens). Which part to use when, and how to convert the next page: `src/components/site/README.md`.
+- `src/components/site/convertedPaths.ts`: the pages that already have this look. All other pages still use the old header, footer and dark ground from `src/components/ui/` and `src/app/globals.css`, until they are converted too.
+- `tests/components/site/look.test.ts`: fails when a page makes up its own colour, font, header, footer or button.
 
 ## Git Policy
 

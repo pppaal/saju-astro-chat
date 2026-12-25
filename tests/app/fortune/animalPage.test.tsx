@@ -1,5 +1,5 @@
 /**
- * /fortune/[animal] 상세 페이지 — 영어 관사와 쉬운 풀이(사이트 점검 FX-09 후속).
+ * /fortune 과 /fortune/[animal] — 영어 관사와 쉬운 풀이(사이트 점검 FX-09 후속).
  *
  * 'Your week as a Ox' → 'an Ox'. 같은 띠의 날엔 오행 문장이 겹치지 않고, 'Yin Wood Ox' 옆
  * 'Earth sign' 이 왜 다른지 한 줄로 푼다. 날짜는 주입(결정론) — 2026-12-17 = 乙丑(소의 날).
@@ -19,12 +19,20 @@ vi.mock('@/app/fortune/fortuneToday', () => ({
 vi.mock('@/components/fortune/FortuneZoneSync', () => ({ default: () => null }))
 vi.mock('@/components/seo/JsonLd', () => ({ JsonLd: () => null }))
 
+import FortuneIndexPage from '@/app/fortune/page'
 import ZodiacFortunePage from '@/app/fortune/[animal]/page'
 
 async function renderAnimal(slug: string) {
   const el = await ZodiacFortunePage({ params: Promise.resolve({ animal: slug }) })
   return render(el)
 }
+
+describe('/fortune', () => {
+  it('"내 띠 찾기" 아래에서 띠는 1월 1일이 아니라 입춘에 바뀐다고 한 줄로 말한다', async () => {
+    render(await FortuneIndexPage())
+    expect(screen.getByText(/starts at Ipchun.*not on January 1/)).toBeTruthy()
+  })
+})
 
 describe('/fortune/[animal]', () => {
   it('소: "Your week as an Ox" — "a Ox" 아님', async () => {

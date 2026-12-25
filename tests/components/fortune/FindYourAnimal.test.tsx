@@ -1,6 +1,6 @@
 /**
- * "Find your animal" picker (site audit FX-09) — year → animal, the Ipchun line, and the
- * boundary copy naming both dates when the viewer's day and the Korean day differ.
+ * "Find your animal" picker (site audit FX-09) — year → animal, and the boundary copy naming
+ * both dates when the viewer's day and the Korean day differ.
  */
 import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
@@ -25,9 +25,7 @@ const NAMES: Record<string, string> = {
 const animals: FindAnimalCard[] = ANIMAL_SLUG_ORDER.map((slug) => ({
   slug,
   name: NAMES[slug],
-  emoji: '*',
   todayLabel: 'Good',
-  tint: '#000',
 }))
 const table = buildIpchunTable(1985, 1995, 'America/New_York')
 
@@ -41,9 +39,15 @@ function setup() {
 }
 
 describe('FindYourAnimal', () => {
-  it('explains the Ipchun boundary in one plain line', () => {
-    setup()
-    expect(screen.getByText(/starts at Ipchun.*not on January 1/)).toBeTruthy()
+  it('leads to the reading of the animal found, or of both it can be', () => {
+    const { pick } = setup()
+    const links = () => screen.queryAllByRole('link').map((a) => a.getAttribute('href'))
+    expect(screen.getByRole('status').textContent).toBe('')
+    pick('fya-year', '1990')
+    expect(links()).toEqual(['/fortune/horse', '/fortune/snake'])
+    pick('fya-month', '6')
+    expect(links()).toEqual(['/fortune/horse'])
+    expect(screen.getByRole('status').textContent).toContain('Today: Good')
   })
 
   it('year only: most likely that year, with the earlier animal for January/early February', () => {
@@ -67,7 +71,7 @@ describe('FindYourAnimal', () => {
     pick('fya-month', '2')
     pick('fya-day', '4')
     const text = screen.getByRole('status').textContent ?? ''
-    expect(text).toMatch(/Snake or \* Horse/)
+    expect(text).toMatch(/Snake or Horse/)
     expect(text).toMatch(/Ipchun \(Feb 3–4, 1990, depending on time zone\)/)
     expect(text).not.toMatch(/Ipchun day \(Feb 3, 1990\)/)
   })
@@ -87,6 +91,6 @@ describe('FindYourAnimal', () => {
     expect(screen.getByRole('status').textContent).toMatch(/You’re an Ox/)
     pick('fya-year', '1986')
     pick('fya-month', '')
-    expect(screen.getByRole('status').textContent).toMatch(/Then you’re an \* Ox\./)
+    expect(screen.getByRole('status').textContent).toMatch(/Then you’re an Ox\./)
   })
 })

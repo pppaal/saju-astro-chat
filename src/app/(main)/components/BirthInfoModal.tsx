@@ -12,6 +12,7 @@ import {
   type StoredBirthInfo,
 } from '../birthInfoStorage'
 import { BirthInfoFields, type BirthFieldsPatch } from '@/components/birth/BirthInfoFields'
+import { useDialog } from '@/components/site/useDialog'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { josa } from '@/lib/utils/josa'
 
@@ -104,6 +105,7 @@ function BirthInfoWindow({
   const accountApis = signedIn !== false
   // 페이지 안 카드(inline)는 대화창이 아니라 포커스를 가두지 않는다.
   const trapRef = useFocusTrap(open && !inline)
+  const { ask, dialog } = useDialog(locale)
   // initial 이 안 넘어와도(메인 '생년월일 입력하세요' CTA 처럼) 저장된 내
   // 생년월일이 있으면 그걸로 폼을 채운다 — "매번 비어 보임" 회귀 fix.
   // 단 startBlank("다른 사람으로 보기")면 내 정보로 채우지 않고 빈 폼으로 둔다.
@@ -419,14 +421,20 @@ function BirthInfoWindow({
   }
 
   const handleDelete = async () => {
-    const ok =
-      typeof window === 'undefined' ||
-      window.confirm(
-        isKo
-          ? '저장된 생년월일 정보를 삭제할까요? 다음 상담을 시작할 때 다시 입력해야 해요.'
-          : 'Delete your saved birth info? You will need to enter it again next time.'
-      )
-    if (!ok) return
+    const yes = await ask(
+      isKo
+        ? {
+            title: '저장된 생년월일 정보를 삭제할까요?',
+            text: '다음 상담을 시작할 때 다시 입력해야 해요.',
+            yes: '삭제',
+          }
+        : {
+            title: 'Delete your birth info?',
+            text: 'You’ll need to enter it again next time.',
+            yes: 'Delete',
+          }
+    )
+    if (!yes) return
     clearBirthInfo()
     // 로그인 사용자는 서버 프로필도 비워야 다음 동기화 때 옛 값이 다시
     // 살아나지 않음. 게스트는 401 — 로컬 삭제로 충분하니 swallow.
@@ -474,6 +482,7 @@ function BirthInfoWindow({
 
   const card = (
     <div className={styles.modalCard}>
+      {dialog}
       <h2 id="birth-info-title" className={styles.modalTitle}>
         {title ?? (isKo ? '생년월일 정보 입력' : 'Enter birth info')}
       </h2>

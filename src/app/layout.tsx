@@ -3,10 +3,13 @@
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
 import '../styles/mobile-touch.css'
+import '../components/site/tokens.css'
+import { OldShell, PaperHead, RootMain } from '@/components/site/RootParts'
+import { Toasts } from '@/components/site/Toast'
 import StarrySky from '@/components/ui/StarrySky'
 import BackButtonWrapper from '@/components/ui/BackButtonWrapper'
 import Footer from '@/components/ui/Footer'
-import { ErrorBoundaryProvider } from '@/components/providers/ErrorBoundaryProvider'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ConsentProvider } from '@/contexts/ConsentContext'
 import { ConsentBanner } from '@/components/consent/ConsentBanner'
 
@@ -59,6 +62,8 @@ const cinzel = localFont({
   ],
   display: 'swap',
   variable: '--font-cinzel',
+  // Not in the first screen of any page (measured on phone and desktop), so nobody waits for it.
+  preload: false,
 })
 
 const lora = localFont({
@@ -229,7 +234,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="DestinyPal" />
-        <meta name="theme-color" content="#07091a" />
+        <PaperHead />
         <JsonLd data={websiteJsonLd} />
         <JsonLd data={organizationJsonLd} />
       </head>
@@ -259,7 +264,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <MicrosoftClarity clarityId={process.env.NEXT_PUBLIC_CLARITY_ID || ''} nonce={nonce} />
           </Suspense>
 
-          <ErrorBoundaryProvider>
+          <ErrorBoundary>
             <AuthProvider>
               <WebVitalsReporter />
               <Suspense fallback={null}>
@@ -267,15 +272,20 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               </Suspense>
               <ScrollRestoration />
               <ClientProviders initialLocale={serverLocale}>
-                <StarrySky />
-                <BackButtonWrapper />
-                <GlobalHeader />
-                <main id="main-content">{children}</main>
-                <Footer />
+                <OldShell>
+                  <StarrySky />
+                  <BackButtonWrapper />
+                  <GlobalHeader />
+                </OldShell>
+                <RootMain>{children}</RootMain>
+                <OldShell>
+                  <Footer />
+                  <Toasts locale={serverLocale} />
+                </OldShell>
                 <ConsentBanner />
               </ClientProviders>
             </AuthProvider>
-          </ErrorBoundaryProvider>
+          </ErrorBoundary>
         </ConsentProvider>
       </body>
     </html>

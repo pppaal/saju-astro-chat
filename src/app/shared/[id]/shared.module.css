@@ -1,0 +1,4 @@
+/* The words come as plain text with its own line breaks. */
+.words {
+  white-space: pre-line;
+}

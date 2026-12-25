@@ -33,6 +33,21 @@ describe('content consistency guardrails', () => {
     expect(enMisc.pricing.guaranteeDesc.toLowerCase()).not.toContain('subscription')
   })
 
+  // src/app/api/me/refund-credit-pack/route.ts keeps the card fee, and the 2027 calendar costs credits.
+  it.each(['en', 'ko'])('promises no full refund and no free 2027 calendar (%s prices)', (lang) => {
+    const { pricing } = JSON.parse(readUtf8(`src/i18n/locales/${lang}/misc.json`)) as {
+      pricing: { guaranteeDesc: string; freeFeatureDesc: string; faqs: Record<string, string> }
+    }
+    expect(JSON.stringify(pricing)).not.toMatch(/fully refundable|full refund|전액/i)
+    for (const text of [pricing.guaranteeDesc, pricing.faqs.a5]) {
+      expect(text).toContain('3.5%')
+      expect(text).toContain('300')
+    }
+    for (const text of [pricing.freeFeatureDesc, pricing.faqs.a1]) {
+      expect(text).not.toMatch(/only for AI|Reports (are free|need no)|AI 채팅 답변에만|리포트는/i)
+    }
+  })
+
   it('keeps pricing FAQ/refund phrasing aligned in Korean copy', () => {
     const koMisc = JSON.parse(readUtf8('src/i18n/locales/ko/misc.json')) as {
       pricing: {
@@ -49,9 +64,10 @@ describe('content consistency guardrails', () => {
     expect(koMisc.pricing.guaranteeDesc).not.toContain('구독')
   })
 
-  it('avoids unlimited-reading claim on FAQ page', () => {
-    const faqPage = readUtf8('src/app/faq/page.tsx').toLowerCase()
-    expect(faqPage).not.toContain('unlimited readings')
+  it('avoids unlimited-reading claim on the FAQ and About pages', () => {
+    for (const f of ['src/app/faq/words.ts', 'src/app/about/words.ts']) {
+      expect(readUtf8(f).toLowerCase(), f).not.toContain('unlimited readings')
+    }
   })
 
   // 없는 상품을 약속하지 않는다 — 캘린더엔 과금 코드가 없고(확장 기간 1크레딧 없음),
@@ -61,7 +77,8 @@ describe('content consistency guardrails', () => {
     const files = [
       'src/i18n/locales/en/misc.json',
       'src/i18n/locales/ko/misc.json',
-      'src/app/faq/page.tsx',
+      'src/app/faq/words.ts',
+      'src/app/about/words.ts',
       'src/app/(main)/page.tsx',
     ]
     for (const f of files) {
@@ -76,10 +93,11 @@ describe('content consistency guardrails', () => {
       expect(txt, f).not.toContain("'Forgot Password'")
       expect(txt, f).not.toContain('비밀번호 찾기')
     }
-    // 커플 리딩 언급은 주석 처리된(숨긴) 항목 밖에서는 없어야 한다.
-    const faqLive = readUtf8('src/app/faq/page.tsx').replace(/\/\*[\s\S]*?\*\//g, '')
-    expect(faqLive.toLowerCase()).not.toContain('couple reading')
-    expect(faqLive).not.toContain('커플 리딩')
+    // 커플 타로는 비활성 — FAQ·소개 어디에도 나오면 안 된다.
+    for (const f of ['src/app/faq/words.ts', 'src/app/about/words.ts']) {
+      expect(readUtf8(f).toLowerCase(), f).not.toContain('couple reading')
+      expect(readUtf8(f), f).not.toContain('커플 리딩')
+    }
   })
 
   it('policy pages do not contain personal gmail addresses', () => {
@@ -96,7 +114,7 @@ describe('content consistency guardrails', () => {
   it('every page says the same about the copies our AI provider keeps', () => {
     const privacy = readUtf8('src/app/policy/privacy/page.tsx')
     const terms = readUtf8('src/app/policy/terms/page.tsx')
-    const pages = [privacy, terms, 'src/app/faq/page.tsx', 'public/llms.txt'].map((f) =>
+    const pages = [privacy, terms, 'src/app/faq/words.ts', 'public/llms.txt'].map((f) =>
       f.length < 60 ? readUtf8(f) : f
     )
     for (const text of pages)
@@ -126,10 +144,11 @@ describe('content consistency guardrails', () => {
     expect(AI_PROVIDER_COPY.ko).toMatch(/최대 30일/)
     // 지우면 모두 사라진다고 말하는 곳마다 그 문장이 함께 있다.
     for (const [file, times] of [
-      ['src/app/faq/page.tsx', 4],
-      ['src/app/profile/components/AccountDangerZone.tsx', 2],
+      ['src/app/faq/words.ts', 4],
+      ['src/app/profile/components/AccountDangerZone.tsx', 1],
+      ['src/app/profile/components/DeleteAccountWindow.tsx', 2],
     ] as const)
-      expect(readUtf8(file).match(/\{AI_PROVIDER_COPY[.[]/g), file).toHaveLength(times)
+      expect(readUtf8(file).match(/AI_PROVIDER_COPY[.[]/g), file).toHaveLength(times)
   })
 
   it('pricing entry copy remains conversion-ready', () => {

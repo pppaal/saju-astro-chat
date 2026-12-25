@@ -12,7 +12,8 @@ import { useEffect, useCallback, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useI18n } from '@/i18n/I18nProvider'
-import { ErrorBoundary, ChatErrorFallback } from '@/components/ErrorBoundary'
+import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ChatErrorFallback } from '@/components/counselor/ChatErrorFallback'
 import CreditBadge from '@/components/ui/CreditBadge'
 import { useToast } from '@/components/ui/Toast'
 import CounselorSidebar from '@/components/destiny-map/CounselorSidebar'
@@ -472,10 +473,16 @@ export default function CounselorPage() {
 
       <div className={styles.chatWrapper}>
         <ErrorBoundary
+          // A new chat, or another one from the list, gets a fresh try after a crash.
+          resetKey={`${chatResetKey}/${initialSessionId ?? ''}`}
           fallback={
             <ChatErrorFallback
-              error={new Error(lang === 'ko' ? '채팅 오류' : 'Chat error')}
-              reset={handleChatReset}
+              locale={lang}
+              onNewChat={() => {
+                // The chat that just broke must not come back by itself.
+                autoResumeAttemptedRef.current = true
+                handleChatReset()
+              }}
             />
           }
           onError={(error) => {

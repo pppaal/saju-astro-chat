@@ -133,6 +133,7 @@ test.describe('Static Pages', () => {
 
     // Pricing page should have price-related content
     const hasPricingContent =
+      bodyText!.includes('credits') ||
       bodyText!.includes('₩') ||
       bodyText!.includes('가격') ||
       bodyText!.includes('구독') ||
@@ -191,13 +192,8 @@ test.describe('Static Pages', () => {
     expect(hasTermsContent).toBe(true)
   })
 
-  test('should load contact page with form', async ({ page }) => {
+  test('should load contact page with a way to write to us', async ({ page }) => {
     await page.goto('/contact', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-
-    // Contact page should have form elements or contact info
-    const formElements = page.locator('form, input, textarea, [class*="contact"]')
-    const count = await formElements.count()
-    expect(count).toBeGreaterThan(0)
+    await expect(page.locator('main a[href^="mailto:"]').first()).toBeVisible()
   })
 })

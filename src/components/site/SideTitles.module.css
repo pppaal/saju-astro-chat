@@ -1,0 +1,29 @@
+/* Layout only. The left column and the gap fill what a reading column leaves free of a wide page. */
+.sideTitles {
+  margin-top: var(--site-gap-7);
+}
+
+@media (min-width: 1024px) {
+  .sideTitles > section {
+    display: grid;
+    grid-template-columns: minmax(0, 20rem) minmax(0, var(--site-width-text));
+    column-gap: var(--site-gap-7);
+    justify-content: space-between;
+  }
+
+  .sideTitles > section > * {
+    grid-column: 2;
+  }
+
+  .sideTitles > section > h2 {
+    position: sticky;
+    top: var(--site-gap-5);
+    grid-row: 1 / 3;
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .sideTitles > section > h2 + * {
+    margin-top: 0;
+  }
+}

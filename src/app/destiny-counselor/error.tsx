@@ -1,53 +1,23 @@
 'use client'
 
-import { useEffect } from 'react'
-import { logger } from '@/lib/logger'
-import { useStaleChunkReload } from '@/hooks/useStaleChunkReload'
-import { useI18n } from '@/i18n/I18nProvider'
-import { ErrorScreen } from '@/components/ui/ErrorScreen'
+import { RouteError } from '@/components/site/RouteError'
 
-export default function DestinyMapError({
-  error,
-  reset,
-}: {
+// A broken-off answer is kept on the server and fetched again by its own number (useChatApi), so
+// trying again shows it and never pays twice.
+const WORDS = {
+  en: {
+    title: 'The counselor page stopped working',
+    text: 'This one’s on us. Opening the page never uses credits. If an answer was on its way, try again first: it may already be there, and you won’t pay for it twice.',
+  },
+  ko: {
+    title: '상담 페이지가 멈췄어요',
+    text: '저희 쪽 문제예요. 페이지를 여는 데는 크레딧이 들지 않아요. 답변을 받던 중이었다면 먼저 다시 시도해 주세요. 이미 도착해 있을 수 있고, 두 번 결제되지 않아요.',
+  },
+}
+
+export default function DestinyMapError(props: {
   error: Error & { digest?: string }
   reset: () => void
 }) {
-  const reloadingStaleChunk = useStaleChunkReload(error)
-  const { locale } = useI18n()
-  const isKo = locale === 'ko'
-
-  useEffect(() => {
-    logger.error('Destiny Counselor error:', {
-      message: error.message,
-      digest: error.digest,
-      stack: error.stack,
-    })
-  }, [error])
-
-  // 배포로 사라진 청크 에러 — 자동 리로드 1회로 복구 중. 에러 UI 깜빡임 방지.
-  if (reloadingStaleChunk) {
-    return <div className="min-h-[100svh]" aria-hidden="true" />
-  }
-
-  return (
-    <ErrorScreen
-      variant="dark"
-      title={isKo ? '운명 상담사 오류' : 'Destiny Counselor Error'}
-      message={
-        isKo
-          ? '운명 상담사를 불러오는 중 오류가 발생했어요. 다시 시도해 주세요.'
-          : 'Something went wrong loading Destiny Counselor. Please try again.'
-      }
-      primaryAction={{
-        label: isKo ? '다시 시도' : 'Try again',
-        onClick: reset,
-      }}
-      secondaryAction={{
-        label: isKo ? '홈으로' : 'Home',
-        href: '/',
-      }}
-      diagnosticId={error.digest}
-    />
-  )
+  return <RouteError {...props} log="Destiny Counselor error:" words={WORDS} />
 }

@@ -28,6 +28,8 @@ import { ToastProvider } from '@/components/ui/Toast'
 import { CreditModalProvider, useCreditModal } from '@/contexts/CreditModalContext'
 import { LoginModalProvider } from '@/contexts/LoginModalContext'
 import { I18nProvider } from '@/i18n/I18nProvider'
+// The site fetches the window's code when it opens. Here it is there from the start: no test waits for it.
+import '@/components/ui/CreditDepletedModal'
 
 // The dictionary is loaded once per file; on a busy computer that takes longer than the usual second.
 configure({ asyncUtilTimeout: 10_000 })
@@ -56,16 +58,19 @@ function Refusal({ numbers }: { numbers?: CreditNumbers }) {
   return <button onClick={() => credit.showDepleted(numbers)}>ask</button>
 }
 
-/** Opens the window with the numbers of a refusal, presses a button in it and gives back where it leads. */
-async function leadsTo(button: string, numbers?: CreditNumbers): Promise<string> {
+/** Opens the window with the numbers of a refusal, presses a button or the pack in it and gives back where it leads. */
+async function leadsTo(name: string, numbers?: CreditNumbers): Promise<string> {
+  localStorage.clear()
   app(<Refusal numbers={numbers} />)
   fireEvent.click(screen.getByText('ask'))
-  const dialog = await screen.findByRole('dialog')
-  await waitFor(() => expect(dialog.querySelector('[aria-busy="true"]')).toBeNull())
-  fireEvent.click(await screen.findByRole('button', { name: new RegExp(button) }))
+  await screen.findByRole('dialog')
+  const way = screen.queryByRole('link', { name }) ?? screen.getByRole('button', { name })
+  fireEvent.click(way)
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(push).toHaveBeenCalledTimes(1)
-  return String(push.mock.calls[0][0])
+  expect(localStorage.getItem('checkout_return_url')).toBe('/2027')
+  const link = way.getAttribute('href')
+  expect(push).toHaveBeenCalledTimes(link ? 0 : 1)
+  return link ?? String(push.mock.calls[0][0])
 }
 
 async function pricePageAt(address: string) {
