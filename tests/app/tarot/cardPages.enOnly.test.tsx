@@ -59,7 +59,7 @@ describe('EN-only (KO_ENABLED=false) — 한국어 카드 이름 없음', () => 
     const html = await renderCard('the-empress')
     expect(html).toContain('src="/images/tarot/posters/03-empress.webp"')
     expect(html).not.toContain('src="/images/tarot/03-empress.webp"')
-    expect(visibleText(html)).toContain('Tap the card to see it move')
+    expect(visibleText(html)).toContain('See it move')
   })
 
   it.each(['the-fool', 'death', 'the-lovers', 'king-of-pentacles'])(

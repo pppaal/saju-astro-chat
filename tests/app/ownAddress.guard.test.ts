@@ -319,7 +319,6 @@ describe('waiting screens (loading.tsx)', () => {
     'calendar/preview',
     'compatibility/counselor',
     'destiny-counselor',
-    'tarot',
   ]
 
   // With that file Next sends the waiting screen first and the real page after it, in a hidden part. Robots of

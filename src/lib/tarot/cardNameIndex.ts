@@ -110,6 +110,14 @@ export const CARD_NAME_INDEX: ReadonlyArray<CardNameEntry> = [
   { id: 77, name: 'King of Pentacles', nameKo: '펜타클 왕' },
 ]
 
+/** 'The Fool' → 'the-fool', 'Ace of Cups' → 'ace-of-cups' — /tarot/cards/ 아래의 주소. */
+export function cardSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '')
+}
+
 /**
  * 저장된 카드(name/nameKo)에서 이미지/이름만 가볍게 매칭한다. findCardBySavedName
  * 의 매칭 규칙(영/한 양방향 정규화)과 동일하되, 의미 텍스트가 없는 경량 표만 본다.

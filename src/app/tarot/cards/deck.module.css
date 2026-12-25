@@ -1,0 +1,69 @@
+/* All 78 cards in rows: three on a phone, seven on a wide screen, so a suit fills two rows. */
+.deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(6rem, 45%), 1fr));
+  gap: var(--site-gap-5) var(--site-gap-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck a {
+  display: block;
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  font-weight: 500;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.deck a > span {
+  display: block;
+  margin-top: var(--site-gap-2);
+}
+
+/* The way down to a suit, one row as wide as the page. */
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--site-gap-2);
+  margin-top: var(--site-gap-6);
+  border-block: var(--site-line);
+}
+
+.jump > a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 52px;
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+@media (min-width: 768px) {
+  .deck {
+    column-gap: var(--site-gap-4);
+  }
+
+  .jump {
+    justify-content: flex-start;
+    column-gap: var(--site-gap-6);
+  }
+}
+
+@media (min-width: 1024px) {
+  .deck {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--site-gap-6) var(--site-gap-5);
+  }
+}
+
+@media (hover: hover) {
+  .deck a:hover,
+  .jump > a:hover {
+    color: var(--site-seal-deep);
+  }
+}

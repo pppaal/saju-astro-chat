@@ -247,43 +247,6 @@ export function storeReadingRestorePayload(reading: SavedTarotReading): string |
   }
 }
 
-function formatReadingDate(timestamp: number, isKo: boolean): string {
-  const date = new Date(timestamp)
-  if (isKo) {
-    return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`
-  }
-
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
-}
-
-export function formatRelativeTime(timestamp: number, isKo: boolean): string {
-  const now = Date.now()
-  const diff = now - timestamp
-
-  const minutes = Math.floor(diff / 60000)
-  const hours = Math.floor(diff / 3600000)
-  const days = Math.floor(diff / 86400000)
-
-  if (minutes < 1) {
-    return isKo ? '방금 전' : 'Just now'
-  }
-  if (minutes < 60) {
-    return isKo ? `${minutes}분 전` : `${minutes} min ago`
-  }
-  if (hours < 24) {
-    return isKo ? `${hours}시간 전` : `${hours}h ago`
-  }
-  if (days < 7) {
-    return isKo ? `${days}일 전` : `${days}d ago`
-  }
-
-  return formatReadingDate(timestamp, isKo)
-}
-
 export function mapServerReadingToSavedReading(reading: ServerSavedReading): SavedTarotReading {
   const cards = Array.isArray(reading.cards) ? reading.cards : []
   const cardInsights = Array.isArray(reading.cardInsights) ? reading.cardInsights : []
