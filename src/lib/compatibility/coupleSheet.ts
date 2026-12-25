@@ -1045,7 +1045,9 @@ function byRank(
   const more = ranked.slice(n).filter((d) => d.score === scores.at(-1)).length
   const groups = scores.map((score, i) => {
     const days = best.filter((d) => d.score === score).map(say)
-    if (more && i === scores.length - 1) days.push(L(lang, `and ${more} more`, `그 밖에 ${more}일`))
+    // '그 밖에 1일'은 1일이라는 날짜로 읽힌다.
+    if (more && i === scores.length - 1)
+      days.push(L(lang, `and ${more} more`, `그 밖에 ${more}개 더`))
     const equal = days.length > 1 ? L(lang, 'equally good: ', '똑같이 좋음: ') : ''
     return `${equal}${days.join('; ')}`
   })

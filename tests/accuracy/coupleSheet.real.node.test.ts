@@ -674,7 +674,9 @@ describe('couple sheet: our count', () => {
           counts.filter((x) => x === n).length + (n === counts.at(-1) ? more : 0)
         const ties = [...new Set(counts)].filter((n) => same(n) > 1).length
         expect(line.split(ko ? '똑같이 좋음' : 'equally good').length - 1, line).toBe(ties)
-        expect(/(?:and|그 밖에) (\d+)/.exec(parts.at(-1)!)?.[1] ?? '0', line).toBe(String(more))
+        // Not '1일', which reads like the first of the month.
+        const rest = ko ? /그 밖에 (\d+)개 더$/ : /and (\d+) more$/
+        expect(rest.exec(parts.at(-1)!)?.[1] ?? '0', line).toBe(String(more))
         expect(/best first|좋은 것부터/.test(label), line).toBe(new Set(counts).size > 1)
         if (ties) seen.equal++
         if (more) seen.more++
