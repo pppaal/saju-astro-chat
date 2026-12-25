@@ -57,6 +57,22 @@ const ACT = [
   ['서류는 언제 접수해요?'],
   ['부모님 언제 찾아뵐까요?', '부모님 댁에 갈까요?'],
   ['회사는 언제 그만둘까요?', '이직해도 될까요?'],
+  ['when do u think i should tell her'],
+  ['when am i allowed to text him again'],
+  ['when shud i text him'],
+  ['Should I tell my landlord about the leak before the holidays? If so when?'],
+  ['He asked for space. Should I message him? When?'],
+  ['Tell me when.', 'should i sell the piano'],
+  ['언제가 좋을지 알려주세요', '편지를 써도 될까요?'],
+  ['언제 헤어지자고 해요?', '헤어지는 게 맞을까요?'],
+  ['언제 시작하죠?', '운동을 해야 할까요?'],
+  ['언제로 잡을까요?', '여행을 가도 될까요?'],
+  ['언제쯤 만나는 게 좋아요?', '한번 더 만나 볼까요?'],
+  ['승진 얘기 언제 꺼낼까요?'],
+  ['그럼 언제쯤 말 걸까요?', '제가 먼저 말 걸어도 될까요?'],
+  ['가게 언제 접어요?', '가게를 접는 게 나을까요?'],
+  ['언제 알려줄까요?', '친구한테 알려줘도 될까요?'],
+  ['엄마한테 언제 말해 줘야 해요?'],
 ] as const
 
 /** About the past. */
@@ -73,6 +89,7 @@ const PAST = [
   ['처음 만난 게 언제죠?', '다시 연락해도 될까요?'],
   ['제가 언제 그런 말을 했어요?'],
   ['며칠 전에 연락했어요'],
+  ['언제부터 잘못된 걸까요', '헤어질까요?'],
 ] as const
 
 /** When something will come by itself. */
@@ -100,6 +117,16 @@ const HAPPENS = [
   ['그럼 언제 돈이 들어와요?', '가게를 해도 될까요?'],
   ['그 사람 마음은 언제 바뀔까요?', '기다려도 될까요?'],
   ['언제쯤요?', '저 이번에 합격할까요?'],
+  ['when do i get my money back', 'should i call the bank'],
+  ['when can i start trusting him again', 'should i take him back'],
+  ['언제쯤 잊을 수 있을까요?', '번호를 지울까요?'],
+  ['언제 살 빠져요?', '다이어트를 시작할까요?'],
+  ['승진 언제 해요?', '이 회사를 계속 다녀도 될까요?'],
+  ['언제쯤 다시 잘 지낼 수 있을까요?', '제가 먼저 연락할까요?'],
+  ['언제쯤이면 덜 힘들까요', '헤어지는 게 나을까요?'],
+  ['언제 자리 잡을까요?', '이직해도 될까요?'],
+  ['언제 빚 다 갚아요?', '가게를 접을까요?'],
+  ['언제쯤 안 싸울까요?', '같이 살아도 될까요?'],
 ] as const
 
 /** What somebody else will do. */
@@ -121,6 +148,14 @@ const OTHERS = [
   ['언제 저한테 연락할까요?'],
   ['언제쯤 답장을 받을 수 있을까요?'],
   ['언제 돌아와요?', '기다려도 될까요?'],
+  ['Will she text me first? If yes when?'],
+  ['Is he going to leave me? When?', 'Should I apologize?'],
+  ['그 사람이 연락할까요? 언제요?', '기다려도 될까요?'],
+  ['남편이 먼저 말할까요? 언제쯤요?'],
+  ['저한테 언제 솔직하게 말할까요 그 사람'],
+  ['언제 전화한대요?'],
+  ['결과 언제 알려줘요?', '다시 물어봐도 될까요?'],
+  ['언제 용서해 줄까요?', '먼저 사과할까요?'],
 ] as const
 
 /** "When" that asks nothing. */
@@ -192,5 +227,10 @@ describe('a talk is no love day, whatever it is about', () => {
     ['when do i ask her to marry me'],
     ['Which day?', 'He told my dad already. When should we have the wedding?'],
     ['when should i ask her out on a second date'],
+    // 'Tell me' is said to the counselor.
+    ['결혼식을 5월에 하려는데 언제가 좋을지 알려주세요'],
+    ['5월에 결혼하려고 해요. 언제가 좋은지 말해 주세요'],
+    ['tell me when we should get married in may'],
+    ['We want to marry in June. Can you tell me when?'],
   ])('%s: a love day', (...texts) => expect(asksOfLoveDay(texts)).toBe(true))
 })
