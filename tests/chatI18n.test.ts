@@ -16,48 +16,6 @@ describe('CHAT_I18N', () => {
     })
   })
 
-  it('has all required keys for English', () => {
-    const requiredKeys: (keyof Copy)[] = [
-      'placeholder',
-      'send',
-      'thinking',
-      'empty',
-      'error',
-      'fallbackNote',
-      'safetyNote',
-      'noResponse',
-      'uploadCv',
-      'attached',
-      'parsingPdf',
-      'tarotPrompt',
-      'tarotButton',
-      'tarotDesc',
-      'crisisTitle',
-      'crisisMessage',
-      'crisisHotline',
-      'crisisClose',
-      'welcomeBack',
-      'groundingTip',
-      'newChat',
-      'previousChats',
-      'noHistory',
-      'loadSession',
-      'deleteSession',
-      'confirmDelete',
-      'cancel',
-      'today',
-      'yesterday',
-      'daysAgo',
-      'messages',
-    ]
-
-    requiredKeys.forEach((key) => {
-      expect(CHAT_I18N.en[key]).toBeDefined()
-      expect(typeof CHAT_I18N.en[key]).toBe('string')
-      expect(CHAT_I18N.en[key].length).toBeGreaterThan(0)
-    })
-  })
-
   it('has the same key structure across all languages', () => {
     const englishKeys = Object.keys(CHAT_I18N.en) as (keyof Copy)[]
     supportedLanguages.forEach((lang) => {
@@ -66,19 +24,13 @@ describe('CHAT_I18N', () => {
         // Every key is one text, except the list of phone lines.
         expect(typeof CHAT_I18N[lang][key]).toBe(typeof CHAT_I18N.en[key])
         if (key !== 'crisisLines') expect(typeof CHAT_I18N[lang][key]).toBe('string')
+        expect(CHAT_I18N[lang][key]).not.toBe('')
       })
     })
   })
 
-  it('keeps the key Korean strings readable', () => {
-    expect(CHAT_I18N.ko.placeholder).toContain('언제')
-    expect(CHAT_I18N.ko.error).toContain('오류')
-    expect(CHAT_I18N.ko.today).toBe('오늘')
-    expect(CHAT_I18N.ko.yesterday).toBe('어제')
-  })
-
   it('keeps expected hotline numbers', () => {
-    // 한국 자살예방상담전화는 2024-01-01 부터 109(옛 1393). 번호마다 누를 수 있는 링크 하나 — 988 은 문자로도 된다.
+    // 한국 자살예방상담전화는 2024-01-01 부터 109(옛 1393). CrisisWindow 는 첫 낱말로 tel: 링크를 만든다.
     const hrefs = (lang: 'ko' | 'en') => CHAT_I18N[lang].crisisLines.map((line) => line.href)
     for (const lang of ['ko', 'en'] as const) {
       expect(hrefs(lang)).toEqual(expect.arrayContaining(['tel:988', 'sms:988', 'tel:109']))

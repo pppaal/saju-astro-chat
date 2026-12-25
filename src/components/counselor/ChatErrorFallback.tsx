@@ -1,7 +1,8 @@
 'use client'
 
-import { NoticeSheet } from '@/components/site/NoticePage'
 import type { SiteLocale } from '@/components/site/links'
+import { Notice } from '@/components/site/Notice'
+import styles from './chat/chat.module.css'
 
 const WORDS = {
   en: {
@@ -18,7 +19,10 @@ const WORDS = {
   },
 }
 
-/** In place of a chat that broke. Loading the page again opens the saved chat and fetches a finished answer. */
+/**
+ * In place of a chat that broke. Loading the page again opens the saved chat and fetches a finished
+ * answer. It comes with the page: after a crash nothing should have to be fetched first.
+ */
 export function ChatErrorFallback({
   locale,
   onNewChat,
@@ -28,15 +32,17 @@ export function ChatErrorFallback({
 }) {
   const w = WORDS[locale]
   return (
-    <NoticeSheet
-      kind="error"
-      locale={locale}
-      title={w.title}
-      text={w.text}
-      actions={[
-        { label: w.open, onClick: () => window.location.reload() },
-        { label: w.fresh, onClick: onNewChat },
-      ]}
-    />
+    <div className={styles.thread}>
+      <Notice
+        kind="error"
+        locale={locale}
+        title={w.title}
+        text={w.text}
+        actions={[
+          { label: w.open, onClick: () => window.location.reload() },
+          { label: w.fresh, onClick: onNewChat },
+        ]}
+      />
+    </div>
   )
 }

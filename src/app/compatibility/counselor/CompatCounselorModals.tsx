@@ -1,29 +1,56 @@
 'use client'
 
-// 궁합 상담사 모달 묶음 — 타로 / 클래리파이어 / 인물 피커 / 궁합 차트 /
-// ⋮ 메뉴(Rename·Delete). page.tsx 분해로 추출 — 마크업/문구는 원본 그대로.
+// 궁합 상담사가 여는 큰 창 — 타로 / 클래리파이어 / 궁합 차트. (두 사람 정보 · 메뉴 · 이름 변경 ·
+// 삭제는 두 상담사가 같이 쓰는 components/counselor/chat 의 것을 page.tsx 가 바로 연다.)
 
+import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
-// InlineTarotModal 은 dynamic 이 아니라 직접 import — 이전엔 dynamic ssr:false
-// 였는데 첫 클릭 시 chunk download 로 모달이 "지지직" 거리며 늦게 떴음.
-// 직접 import 로 즉시 열리게. (~50KB 초기 번들 증가는 수용 — UX 우선.)
-import InlineTarotModal, {
-  type TarotResultSummary,
-} from '@/components/destiny-map/InlineTarotModal'
-import ChatActionModals from '@/components/counselor/ChatActionModals'
-import type { useChatActions } from '@/lib/counselor/useChatActions'
+import type { TarotResultSummary } from '@/components/destiny-map/InlineTarotModal'
 import type { useClarifierCard } from '@/hooks/useClarifierCard'
 import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
-import { CompatChartModal } from './CompatChartModal'
-import { CompatPersonPickerModal, type PickedPersonData } from './CompatPersonPickerModal'
 import type { PersonData } from './types'
 
+const InlineTarotModal = dynamic(() => import('@/components/destiny-map/InlineTarotModal'), {
+  ssr: false,
+})
 const ClarifierCardModal = dynamic(() => import('@/components/tarot/ClarifierCardModal'), {
   ssr: false,
 })
+const CompatChartModal = dynamic(
+  () => import('./CompatChartModal').then((file) => file.CompatChartModal),
+  { ssr: false }
+)
+const GET_READY_AFTER_MS = 2000
+
+/**
+ * 카드 78장과 차트 사전이 든 큰 창들이라 첫 화면에 싣지 않는다. 화면이 준비되면 받아서 닫힌 채로
+ * 만들어 두니 누르면 바로 열린다. 그 전에 누르면 그때 만들고, 받지 못했으면 누를 때 다시 받는다.
+ */
+function useWindowsMade(anyOpen: boolean): boolean {
+  const [made, setMade] = useState(false)
+  if (anyOpen && !made) setMade(true)
+  useEffect(() => {
+    let left = false
+    const later = window.setTimeout(() => {
+      Promise.all([
+        import('@/components/destiny-map/InlineTarotModal'),
+        import('@/components/tarot/ClarifierCardModal'),
+        import('./CompatChartModal'),
+      ])
+        .then(() => {
+          if (!left) setMade(true)
+        })
+        .catch(() => {})
+    }, GET_READY_AFTER_MS)
+    return () => {
+      left = true
+      window.clearTimeout(later)
+    }
+  }, [])
+  return made
+}
 
 interface CompatCounselorModalsProps {
-  isKo: boolean
   locale: 'ko' | 'en'
   persons: PersonData[]
   // 🃏 타로
@@ -32,11 +59,6 @@ interface CompatCounselorModalsProps {
   onTarotComplete: (result: TarotResultSummary) => void
   // 🃏 클래리파이어
   clarifierModalProps: ReturnType<typeof useClarifierCard>['modalProps']
-  // 인물 피커
-  showPicker: boolean
-  onPickerSubmit: (picked: PickedPersonData[]) => void
-  /** 피커 닫기 — 비로그인 방문자에게만 넘긴다(로그인 사용자는 기존처럼 닫기 없음). */
-  onPickerClose?: () => void
   // 궁합 차트
   showChartModal: boolean
   onCloseChart: () => void
@@ -44,38 +66,32 @@ interface CompatCounselorModalsProps {
   person2Saju: Record<string, unknown> | null
   person1Astro: Record<string, unknown> | null
   person2Astro: Record<string, unknown> | null
-  // ⋮ 메뉴 Rename / Delete
-  chatTitle: string | null
-  chatActions: ReturnType<typeof useChatActions>
 }
 
 export function CompatCounselorModals({
-  isKo,
   locale,
   persons,
   showTarotModal,
   onCloseTarot,
   onTarotComplete,
   clarifierModalProps,
-  showPicker,
-  onPickerSubmit,
-  onPickerClose,
   showChartModal,
   onCloseChart,
   person1Saju,
   person2Saju,
   person1Astro,
   person2Astro,
-  chatTitle,
-  chatActions,
 }: CompatCounselorModalsProps) {
+  const isKo = locale === 'ko'
+  const made = useWindowsMade(showTarotModal || showChartModal || clarifierModalProps.isOpen)
+  if (!made) return null
   return (
     <>
       <InlineTarotModal
         isOpen={showTarotModal}
         onClose={onCloseTarot}
         onComplete={onTarotComplete}
-        lang={isKo ? 'ko' : 'en'}
+        lang={locale}
         profile={{
           name: persons[0]?.name,
           birthDate: persons[0]?.date,
@@ -94,16 +110,6 @@ export function CompatCounselorModals({
       />
 
       <ClarifierCardModal {...clarifierModalProps} />
-
-      {showPicker && (
-        <CompatPersonPickerModal
-          onSubmit={onPickerSubmit}
-          onClose={onPickerClose}
-          subtitle={
-            isKo ? '두 사람의 정보로 채팅을 시작해요.' : 'Enter two profiles to start chatting.'
-          }
-        />
-      )}
 
       <CompatChartModal
         open={showChartModal}
@@ -125,20 +131,7 @@ export function CompatCounselorModals({
         nameB={persons[1]?.name || ''}
         genderA={persons[0]?.gender}
         genderB={persons[1]?.gender}
-        lang={isKo ? 'ko' : 'en'}
-      />
-
-      {/* ⋮ 메뉴 Rename / Delete 모달 — 공용 ChatActionModals. window.prompt/
-          window.confirm 에서 인앱 PromptModal 로 마이그레이션(인앱 웹뷰 호환). */}
-      <ChatActionModals
         lang={locale}
-        currentTitle={chatTitle}
-        renameOpen={chatActions.renameModalOpen}
-        onCloseRename={chatActions.closeRenameModal}
-        onConfirmRename={chatActions.handleRenameConfirm}
-        deleteOpen={chatActions.deleteModalOpen}
-        onCloseDelete={chatActions.closeDeleteModal}
-        onConfirmDelete={chatActions.handleDeleteConfirm}
       />
     </>
   )

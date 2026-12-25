@@ -283,6 +283,40 @@ describe('useCounselorData — profile-fallback merge precedence', () => {
     expect(result.current.profileLoading).toBe(true)
   })
 
+  it('somebody else asked about on this page gets nothing of the visitor’s own birthday', () => {
+    mockStoredBirthInfo = {
+      name: 'Stored Name',
+      birthDate: '1980-08-08',
+      birthTime: '03:03',
+      birthTimeUnknown: false,
+      gender: 'female',
+      city: 'Busan',
+      timeZone: 'Asia/Seoul',
+      latitude: 35.1,
+      longitude: 129.0,
+    }
+    // The page stays open while the address changes: the visitor's own details are still in memory.
+    const { result, rerender } = renderHook((sp: Record<string, string>) => useCounselorData(sp), {
+      initialProps: {} as Record<string, string>,
+    })
+    expect(result.current.parsedParams.city).toBe('Busan')
+    rerender({ birthDate: '1995-02-09', birthTime: '06:40' })
+    const p = result.current.parsedParams
+    expect(p).toMatchObject({ name: '', birthDate: '1995-02-09', city: '', birthCityUnknown: true })
+    expect(p.latitude).not.toBeCloseTo(35.1)
+    expect(p.genderUnknown).toBe(true)
+    expect(result.current.ownBirth.birthCity).toBe('Busan')
+  })
+
+  it('says when nobody has told us a gender; the calculation still has its default', () => {
+    const { result, rerender } = renderHook((sp: Record<string, string>) => useCounselorData(sp), {
+      initialProps: { birthDate: '1995-02-09', birthTime: '06:40' } as Record<string, string>,
+    })
+    expect(result.current.parsedParams).toMatchObject({ gender: 'male', genderUnknown: true })
+    rerender({ birthDate: '1995-02-09', birthTime: '06:40', gender: 'M' })
+    expect(result.current.parsedParams).toMatchObject({ gender: 'male', genderUnknown: false })
+  })
+
   it('server profile overrides localStorage seed, but preserves seed for fields the server lacks', async () => {
     mockStoredBirthInfo = {
       name: 'Stored Name',

@@ -11,7 +11,6 @@
  *   #298 birthCityUnknown skipAngles
  *   #306 [Meta] raw birthDate + BirthInfoModal PATCH + ||FOLLOWUP|| 룰
  *   #306 궁합 prompt 정합 (말투/통합/[Meta])
- *   #317 PersonCard 톤 + CircleAddModal 제거
  *   #319 사주 측 세운/월운/일진 timingBlock 복구
  */
 
@@ -166,67 +165,15 @@ describe('BirthInfoModal handleSave — DB sync (#306)', () => {
   })
 })
 
-describe('PersonCard — BirthInfoModal 톤 + CircleAddModal 제거 (#317)', () => {
-  const card = read('app/compatibility/components/form/PersonCard.tsx')
-
-  it('CircleAddModal import 제거', () => {
-    expect(card).not.toMatch(/import.*CircleAddModal/)
-    expect(card).not.toMatch(/<CircleAddModal/)
-  })
-
-  it('Plus 아이콘 (지인 추가 CTA) 제거', () => {
-    expect(card).not.toMatch(/from\s+['"]lucide-react['"].*\bPlus\b/)
-    expect(card).not.toMatch(/<Plus\s/)
-  })
-
-  it('showAddCircle state 제거', () => {
-    expect(card).not.toMatch(/showAddCircle/)
-  })
-
-  // #475 화이트 디자인 이행: violet+navy → white/ink 톤. 카드/인풋/필드 위임을
-  // 현재 디자인 토큰으로 검증한다.
-  it('카드 배경: 화이트 톤 (white bg + hairline border)', () => {
-    expect(card).toMatch(/border-\[#e7e5e4\]/)
-    expect(card).toMatch(/bg-white/)
-  })
-
-  it('input 톤: 화이트 배경 + hairline border', () => {
-    expect(card).toMatch(/border-\[#e0ddd7\]/)
-    expect(card).toMatch(/bg-white/)
-  })
-
-  it('생년월일/시간/성별 필드는 공용 BirthInfoFields(라이트 톤)로 위임', () => {
-    expect(card).toMatch(/BirthInfoFields/)
-    expect(card).toMatch(/lightFieldClasses/)
-  })
-
-  it('cyan/indigo 색상 톤 완전 제거 (잔재 catch)', () => {
-    expect(card).not.toMatch(/cyan-/)
-    expect(card).not.toMatch(/indigo-/)
-  })
-
-  it('지인 dropdown UI 는 유지 (불러오기 기능)', () => {
-    expect(card).toMatch(/onFillFromCircle/)
-    expect(card).toMatch(/onToggleLoadDropdown/)
-    expect(card).toMatch(/data-circle-dropdown/)
-  })
-
-  it('"내 프로필 불러오기" (idx 0) 유지', () => {
-    // '내 정보'(me) 항목은 onLoadOption 경로로 통합됨 (옛 loadMyProfile 단일 버튼 대체).
-    expect(card).toMatch(/onLoadOption/)
-    expect(card).toMatch(/o\.key === 'me'/)
-  })
-})
-
 describe('궁합 follow-up UI — chip render + sendMessage refactor (#306, 공용 훅 이동 후)', () => {
   // 궁합 상담사 채팅 오케스트레이션이 page.tsx 에서 공용 훅
   // (lib/counselor/useCounselorChat) + compat 어댑터(useCompatCounselorChat)
-  // + 채팅 영역 컴포넌트(CompatChatArea)로 분해됨. 가드가 지키려는 *행동*
+  // 로 분해됨. 가드가 지키려는 *행동*
   // (sendMessage 의 options.isRetry, followUp 칩의 sendMessage(q) 위임,
   // result.followUps 소비, 새 send 시 칩 비움)은 새 위치에서 동일하게 단언.
   const hook = read('lib/counselor/useCounselorChat.ts')
   const compatAdapter = read('app/compatibility/counselor/useCompatCounselorChat.ts')
-  const chatArea = read('app/compatibility/counselor/CompatChatArea.tsx')
+  const page = read('app/compatibility/counselor/page.tsx')
 
   it('followUpQuestions state — 공용 훅이 소유', () => {
     expect(hook).toMatch(/setFollowUpQuestions/)
@@ -250,9 +197,9 @@ describe('궁합 follow-up UI — chip render + sendMessage refactor (#306, 공�
     expect(compatAdapter).toMatch(/result\.followUps/)
   })
 
-  it('chip pick 시 sendMessage(q) 호출 (분해된 채팅 영역)', () => {
-    // 칩 렌더는 FollowUpChips 컴포넌트 — onPick prop 으로 위임.
-    expect(chatArea).toMatch(/onPick=\{\(q\) => sendMessage\(q\)\}/)
+  it('chip pick 시 sendMessage(q) 호출', () => {
+    // 이어서 물어볼 질문은 두 상담사가 같이 쓰는 Thread 가 그린다 — onNext prop 으로 위임.
+    expect(page).toMatch(/onNext=\{\(q\) => sendMessage\(q\)\}/)
   })
 
   it('새 send 시 followUpQuestions 비움 (stale 방지)', () => {

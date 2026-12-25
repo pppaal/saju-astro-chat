@@ -8,7 +8,7 @@ import type { StoredBirthInfo } from '../birthInfoStorage'
 import { buildCounselorHref } from '../birthInfoStorage'
 import { ChatInputArea, DataSourceToggles } from '@/components/destiny-map/chat-panels'
 import type { DestinySources } from '@/components/destiny-map/chat-types'
-import CrisisModal from '@/components/destiny-map/modals/CrisisModal'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import { useBottomCardsStepAside } from '@/hooks/useBottomCardsStepAside'
 import { useHelpFirst } from '@/hooks/useHelpFirst'
 
@@ -118,7 +118,7 @@ export default function HomeChatInput({
             {isKo ? '현재 서비스' : 'Current service'}
           </span>
         </p>
-        <CrisisModal help={help} note />
+        <CrisisWindow help={help} note />
         {/* 운명/궁합 상담사와 동일한 공용 입력창. 메인은 첨부/타로/차트 도구가
             없어 ⋮ 메뉴는 자동으로 숨겨지고, 보내기=상담사로 네비게이트.
             생년월일은 입력창 밖 상단 바(MainPageClient)로 분리됨. */}

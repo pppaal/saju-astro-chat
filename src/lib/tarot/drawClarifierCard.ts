@@ -11,13 +11,9 @@
 
 import tarotDeck from '@/lib/tarot/data'
 import { TAROT_REVERSED_PROBABILITY } from '@/lib/tarot/reversedProbability'
+import type { ClarifierCard } from './clarifierMessage'
 
-export interface ClarifierCard {
-  name: string
-  nameKo?: string
-  image: string
-  isReversed: boolean
-}
+export { buildClarifierUserMessage, type ClarifierCard } from './clarifierMessage'
 
 // exclude — 이미 테이블에 깔린 카드 이름들(스프레드 + 앞서 뽑은 클래리파이어).
 // 클래리파이어도 같은 리딩에 합류(followup 컨텍스트·TarotReading.clarifierCard 로
@@ -36,19 +32,4 @@ export function drawClarifierCard(exclude: string[] = []): ClarifierCard {
     image: card.image,
     isReversed: Math.random() < TAROT_REVERSED_PROBABILITY,
   }
-}
-
-// 채팅 사용자 메시지로 보낼 텍스트 — 카드 이름·방향 + 카드 그림(markdown
-// 이미지). MarkdownMessage 의 img 컴포넌트가 채팅 버블 안에 카드를 그려
-// 사용자가 어떤 카드가 떴는지 한눈에 본다. 머리말이 스스로 무엇인지 밝히므로
-// 상담사의 규칙에도, 사용자 버블에도 따로 지시문을 넣지 않는다.
-export function buildClarifierUserMessage(card: ClarifierCard, language: 'ko' | 'en'): string {
-  const isKo = language === 'ko'
-  const displayName = isKo && card.nameKo ? card.nameKo : card.name
-  const reversedTag = card.isReversed ? (isKo ? ' (역방향)' : ' (reversed)') : ''
-  const header = isKo
-    ? `🃏 보충 카드 한 장을 더 뽑았어요: **${displayName}${reversedTag}**`
-    : `🃏 One more clarifier card drawn: **${displayName}${reversedTag}**`
-
-  return `${header}\n\n![${displayName}](${card.image})`
 }

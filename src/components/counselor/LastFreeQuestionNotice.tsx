@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
+import { ChatButton } from '@/components/counselor/chat/ChatButton'
 import { useOptionalCreditModal } from '@/contexts/CreditModalContext'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import {
@@ -99,26 +100,10 @@ export default function LastFreeQuestionNotice({
   const copy = lastFreeQuestionCopy(offer, lang)
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-testid="last-free-question-notice"
-      style={{
-        flex: '1 1 100%',
-        textAlign: 'left',
-        padding: '6px 10px',
-        borderRadius: 10,
-        border: '1px solid rgba(169, 131, 59, 0.28)',
-        background: 'rgba(169, 131, 59, 0.07)',
-        color: '#6b5a33',
-        fontSize: 12.5,
-        lineHeight: 1.45,
-        cursor: 'pointer',
-      }}
-    >
-      <span style={{ fontWeight: 600 }}>{copy.lead}</span>
+    <ChatButton look="line" data-testid="last-free-question-notice" onClick={onClick}>
+      <strong>{copy.lead}</strong>
       <span aria-hidden="true"> · </span>
-      <span>{copy.offer}</span>
-    </button>
+      {copy.offer}
+    </ChatButton>
   )
 }

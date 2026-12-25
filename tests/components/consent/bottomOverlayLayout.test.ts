@@ -5,7 +5,7 @@
  * (e2e/consent-banner-overlap.spec.ts)로 확인한다. 여기서는 그 결과를 만든 규칙이 사라지거나
  * 엉뚱하게 바뀌지 않게 묶는다 — CSS 는 postcss 로 읽어 공백 · 줄바꿈 · 주석 같은 모양 차이에는
  * 흔들리지 않고, 규칙의 뜻(어디에 걸리고 무엇을 하는지)만 본다:
- *  - 타로 · 운명 상담사 · 궁합 상담사의 공용 입력창(ChatInputArea)은 배너 위로 올라선다
+ *  - 타로 입력창(ChatInputArea)과 두 상담사의 입력칸(counselor/chat/Composer)은 배너 위로 올라선다
  *    (메인 홈은 바깥 래퍼가 이미 올라서므로 제외 — 두 번 뜨면 안 된다).
  *  - 열린 모달 대화창(aria-modal)이 있는 동안 배너는 비켜 서고, 닫히면 돌아온다 — 생년월일 창,
  *    궁합 상담사의 두 사람 정보 창, 메뉴 서랍 등 어떤 대화창이든. 닫힌 채 DOM 에 남는 대화창
@@ -60,6 +60,7 @@ function rulesOf(file: string): FlatRule[] {
 }
 
 const INPUT_CSS = rulesOf('src/components/destiny-map/chat-panels/ChatInputArea.module.css')
+const CHAT_CSS = rulesOf('src/components/counselor/chat/chat.module.css')
 const CAL_CSS = rulesOf('src/components/calendar/fortune/FortuneCalendar.module.css')
 const HOME_CSS = rulesOf('src/app/(main)/main-page.module.css')
 const GLOBAL_CSS = rulesOf('src/app/globals.css')
@@ -99,12 +100,27 @@ describe('chat composers stand above the cookie banner (tarot · destiny · comp
     expect(read('src/app/(main)/components/HomeChatInput.tsx')).toContain('data-bottom-composer=""')
   })
 
-  it('applies to the three counselor composers (shared styles kept, not embedded)', () => {
+  it('lifts the box of the counselors, which stands at the end of a screen that does not scroll', () => {
+    expect(topLevel(CHAT_CSS, '.composer')[0]?.decls['margin-bottom']).toBe(
+      'var(--bottom-overlay-h, 0px)'
+    )
     for (const file of [
-      'src/components/tarot/TarotChatScreen.tsx',
       'src/components/destiny-map/Chat.tsx',
-      'src/app/compatibility/counselor/CompatChatArea.tsx',
+      'src/app/compatibility/counselor/page.tsx',
     ]) {
+      expect(read(file), file).toMatch(/<Composer\b/)
+    }
+  })
+
+  it('lifts it on a phone on its side too, where it sticks and a margin would do nothing', () => {
+    const low = CHAT_CSS.find((r) => r.selector === '.composer' && r.media.length === 1)
+    expect(low?.media).toEqual(['(max-height: 440px)'])
+    expect(low?.decls).toMatchObject({ position: 'sticky', bottom: '0', 'margin-bottom': '0' })
+    expect(low?.decls['padding-block']).toContain('var(--bottom-overlay-h, 0px)')
+  })
+
+  it('applies to the tarot composer (shared styles kept, not embedded)', () => {
+    for (const file of ['src/components/tarot/TarotChatScreen.tsx']) {
       const src = read(file)
       const at = src.indexOf('<ChatInputArea')
       expect(at, file).toBeGreaterThan(-1)
@@ -188,18 +204,18 @@ describe('an open modal dialog is never covered by the cookie banner', () => {
     )
   })
 
-  it('covers the dialogs on the main actions — birth form and the compatibility person picker', () => {
+  it('covers the dialogs on the main actions — birth form and the two people of a couple chat', () => {
     const birth = read('src/app/(main)/components/BirthInfoModal.tsx')
     // 닫히면 렌더하지 않는다 → 규칙이 풀려 배너가 돌아온다.
     const closed = birth.indexOf('if (!open) return null')
     expect(closed).toBeGreaterThan(-1)
     expect(birth.indexOf('aria-modal="true"')).toBeGreaterThan(closed)
 
-    expect(read('src/app/compatibility/counselor/CompatPersonPickerModal.tsx')).toMatch(
-      /role="dialog"[^>]*aria-modal="true"/
-    )
-    expect(read('src/app/compatibility/counselor/CompatCounselorModals.tsx')).toMatch(
-      /\{showPicker && \(\s*<CompatPersonPickerModal/
+    // 상담사의 창은 모두 공용 Dialog — 닫히면 렌더하지 않는다.
+    expect(read('src/components/site/Overlay.tsx')).toMatch(/role="dialog"\s+aria-modal="true"/)
+    expect(read('src/components/counselor/chat/PairWindow.tsx')).toContain('<Dialog')
+    expect(read('src/app/compatibility/counselor/page.tsx')).toMatch(
+      /\{pairWindow && \(\s*<PairWindow/
     )
     expect(read('src/components/consent/ConsentBanner.tsx')).toContain('data-bottom-card="consent"')
   })

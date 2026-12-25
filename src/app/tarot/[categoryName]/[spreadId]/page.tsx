@@ -10,7 +10,7 @@ import { useTarotGame, useTarotInterpretation } from './hooks'
 import { smoothScrollTo } from './utils'
 import { PageContent } from './components/PageContent'
 import TarotLoading from '@/components/branding/TarotLoading'
-import CrisisModal from '@/components/destiny-map/modals/CrisisModal'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import { CosmicBackdrop } from '@/components/ui/CosmicBackdrop'
 import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useLoginModal, useRequireLogin } from '@/contexts/LoginModalContext'
@@ -465,7 +465,7 @@ function TarotReadingPage() {
       <div className="relative min-h-screen">
         <CosmicBackdrop />
         <div className="relative z-10 mx-auto max-w-md px-5 pt-24 text-center text-slate-100">
-          <CrisisModal help={help} note />
+          <CrisisWindow help={help} note />
           <Link href="/tarot" className="underline">
             {translate('tarot.reading.backToHome', 'Back to Home')}
           </Link>

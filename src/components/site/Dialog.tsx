@@ -20,16 +20,19 @@ export interface DialogProps {
   onClose: () => void
   /** Also puts a cross into the corner, with these words for a screen reader. */
   cross?: string
+  /** Only when its words are in another language than the page. */
+  lang?: string
 }
 
 /** A small sheet that asks or tells one thing. Render it only while it is open. */
-export function Dialog({ title, text, children, actions, onClose, cross }: DialogProps) {
+export function Dialog({ title, text, children, actions, onClose, cross, lang }: DialogProps) {
   const id = useId()
   return (
     <Overlay
       place="middle"
       labelledBy={`${id}-title`}
       describedBy={text || children ? `${id}-text` : undefined}
+      lang={lang}
       onClose={onClose}
     >
       {cross && (

@@ -15,6 +15,8 @@ interface OverlayProps {
   label?: string
   labelledBy?: string
   describedBy?: string
+  /** Only when its words are in another language than the page. */
+  lang?: string
   children: ReactNode
 }
 
@@ -30,6 +32,7 @@ export function Overlay({
   label,
   labelledBy,
   describedBy,
+  lang,
   children,
 }: OverlayProps) {
   const ref = useFocusTrap(true, { autoFocus: false })
@@ -43,6 +46,7 @@ export function Overlay({
       aria-label={label}
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
+      lang={lang}
       tabIndex={-1}
       className={`${siteFonts} ${styles.ground} ${styles.overlay} ${styles[place]}`}
       onClick={(event) => {

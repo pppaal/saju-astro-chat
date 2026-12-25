@@ -19,7 +19,7 @@ import { tarotThemes, tarotCreditCostFor } from '@/lib/tarot/tarot-spreads-data'
 import type { Spread } from '@/lib/tarot/tarot.types'
 import { AppShell } from '@/components/ui/AppShell'
 import { ChatInputArea } from '@/components/destiny-map/chat-panels'
-import CrisisModal from '@/components/destiny-map/modals/CrisisModal'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import { useHelpFirst } from '@/hooks/useHelpFirst'
 import inputAreaStyles from '@/components/destiny-map/chat-panels/ChatInputArea.module.css'
 import styles from './TarotChatScreen.module.css'
@@ -315,7 +315,7 @@ export default function TarotChatScreen() {
           {/* 유도 질문 칩 — 입력창 바로 위. 한 줄 가로 스크롤(오른쪽 끝이 흐려 옆에 더 있다는 걸
             보인다), 클릭 = 그 질문으로 바로 리딩 시작(startReading). */}
           <div className="w-full max-w-xl mx-auto px-3 mb-2">
-            <CrisisModal help={help} note />
+            <CrisisWindow help={help} note />
             <div
               className={`${styles.chipScroller} flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
               data-tarot-chips

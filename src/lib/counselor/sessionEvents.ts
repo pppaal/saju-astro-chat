@@ -1,10 +1,10 @@
 // 세션 삭제를 컴포넌트 간에 알리는 경량 이벤트 버스.
 //
 // 문제: 상담사 화면엔 세션 목록을 들고 있는 곳이 둘이다 —
-//   (1) CounselorSidebar (3단바 드로어) 의 자체 `sessions` state
+//   (1) 메뉴의 채팅 목록 — components/counselor/chat/useSavedChats 의 자체 state
 //   (2) Chat 의 useChatSession `sessionHistory` state
 // 한쪽에서 삭제해도 다른 쪽은 모른 채 stale 목록을 그대로 보여준다
-// (특히 보던 세션을 지우면 사이드바가 activeSessionId 로 그 행을 되살림).
+// (특히 보던 세션을 지우면 메뉴가 활성 세션으로 그 행을 되살림).
 //
 // 해결: 삭제 시 window CustomEvent 를 쏘고, 목록을 든 컴포넌트가 구독해
 // 즉시 그 id 를 목록에서 제거 + 재주입 차단. destiny·compat 공용 경로라

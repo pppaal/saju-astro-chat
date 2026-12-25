@@ -194,20 +194,15 @@ export interface ChatProps {
   userContext?: UserContext
   chatSessionId?: string
   onSaveMessage?: (userMsg: string, assistantMsg: string) => void
-  autoScroll?: boolean
   // RAG session ID from /counselor/init prefetch
   ragSessionId?: string
   // Auto-send initial seeded question
   autoSendSeed?: boolean
   // 마운트 시 입력창에 미리 채울 문자열(자동 전송 안 함). /destiny-counselor?draft= 용.
   initialInput?: string
-  // Auto-focus the chat input on mount (pops mobile keyboard where the
-  // platform allows it, e.g. Android/desktop).
-  autoFocus?: boolean
   // When set, the chat resumes a past CounselorChatSession by id on
-  // mount — same effect as clicking the row in the sidebar's history
-  // modal. Used by the destiny counselor page to honor `?session=…` in
-  // the URL (e.g. when navigating from the sidebar's past-chats list).
+  // mount. Used by the destiny counselor page to honor `?session=…` in
+  // the URL (e.g. when opening an earlier chat from the menu).
   initialSessionId?: string
   // 마운트 시 데이터 소스 토글 초기값(메인에서 고른 사주/점성). 미지정 시 둘 다.
   // 이후엔 사용자가 입력창 토글로 자유롭게 바꾼다.
@@ -215,21 +210,18 @@ export interface ChatProps {
   // 소스 선택이 바뀔 때(입력창 토글, 또는 불러온 대화의 마지막 범위로 복원) 부모에 알린다 —
   // 사람 전환·새 채팅으로 Chat 이 다시 마운트돼도 같은 선택으로 시작하게.
   onSourcesChange?: (sources: DestinySources) => void
-  // 페이지 헤더가 현재 채팅의 제목 + ⋮ 메뉴(Rename/Delete) 를 표시할 수
+  // 페이지 상단이 현재 채팅의 제목을, 메뉴가 이름 변경 · 삭제를 보여줄 수
   // 있도록 활성 세션 정보를 노출. id 는 항상 있고, title 은 저장 전이거나
   // 아직 로드 안 됐을 때 null.
   onSessionChange?: (info: { sessionId: string; title: string | null }) => void
   // 전송 직전 부모가 가로채는 가드. true 를 반환하면 전송을 막는다(입력은
   // 그대로 보존). 운명 상담사에서 생년월일·출생시간이 없는 채로 첫 메시지를
-  // 보내려 할 때 BirthInfoModal 을 대신 띄우는 용도. 미지정 시 항상 전송.
+  // 보내려 할 때 생년월일 창을 대신 띄우는 용도. 미지정 시 항상 전송.
   onSendBlocked?: (text: string) => boolean
-  // 입력창(.inputBox)에 줄 view-transition-name. 메인 홈 입력창과 같은 이름을
-  // 주면 라우트 전환 시 입력창이 하나로 이어져(morph) 보인다. 운명 상담사
-  // 페이지에서만 넘기고, 타로/궁합 인라인처럼 입력창이 여러 개인 곳엔 넘기지 말 것.
-  inputViewTransitionName?: string
-  // 빈 채팅(메시지 0개) 인사말 아래에 덧붙일 안내 — 비로그인 방문자용 '무엇을 해 주는지 ·
-  // 진행 순서 · 예시 질문'(CounselorGuestIntro). fillInput 은 입력창에만 채운다(자동 전송 없음).
-  emptyStateExtra?: (api: { fillInput: (text: string) => void }) => ReactNode
+  // 첫 질문 전(메시지 0개)에 대화 자리에 서는 것 — 인사말, 비로그인 방문자에겐 '무엇을 해
+  // 주는지 · 예시 질문'. fillInput 은 입력창에만 채운다(자동 전송 없음). opening 은 저장된
+  // 대화(initialSessionId)를 아직 불러오는 중일 때 true.
+  start?: (fillInput: (text: string) => void, opening: boolean) => ReactNode
 }
 
 // Chat API request payload

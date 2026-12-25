@@ -51,7 +51,7 @@ export function guestIntroCopy(kind: GuestIntroKind, locale: 'ko' | 'en'): Guest
       headline: ko ? '두 사람에 대해 무엇이든 물어보세요' : 'Ask anything about the two of you',
       how: ko
         ? '두 사람의 사주와 별자리 차트를 나란히 놓고 읽어, 쉬운 말로 풀어 드려요.'
-        : 'We read both people’s Saju (Korean four pillars) and birth charts side by side, then explain it in plain words.',
+        : 'We read both people’s saju (Korean four pillars) and birth charts side by side, then explain it in plain words.',
       steps: ko
         ? ['질문을 적어요', '두 사람의 생년월일·시간·도시를 넣어요', '무료로 가입하고 답을 받아요']
         : [
@@ -82,7 +82,7 @@ export function guestIntroCopy(kind: GuestIntroKind, locale: 'ko' | 'en'): Guest
       : 'Ask about love, work, money or timing',
     how: ko
       ? '당신의 사주와 별자리 차트를 함께 읽어, 쉬운 말로 답해 드려요.'
-      : 'We read your Saju (Korean four pillars) and your birth chart together, then answer in plain words.',
+      : 'We read your saju (Korean four pillars) and your birth chart together, then answer in plain words.',
     steps: ko
       ? ['질문을 적어요', '생년월일·시간·도시를 넣어요', '무료로 가입하고 답을 받아요']
       : [

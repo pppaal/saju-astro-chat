@@ -1,13 +1,14 @@
 /**
  * 운명상담사 페이지 — 고른 데이터 소스가 Chat 재마운트를 넘어 유지된다.
  *
- * 1) 새 채팅(chatResetKey 증가로 Chat 재마운트)은 칩에서 마지막으로 고른 범위로 시작한다.
- * 2) URL 의 saju/astro 는 첫 마운트의 초기값으로만 쓴다 — 사이드바의 과거 채팅 링크(?session=<id>)가
- *    saju=0 을 떨어뜨려도 페이지 값이 '둘 다'로 몰래 바뀌지 않는다(예전엔 칩은 그대로인데 다음 새
- *    채팅이 둘 다로 시작했다).
+ * 1) 새 채팅(chatResetKey 증가로 Chat 재마운트)은 마지막으로 고른 범위로 시작한다.
+ * 2) URL 의 saju/astro 는 첫 마운트의 초기값으로만 쓴다 — 메뉴의 과거 채팅 링크(?session=<id>)가
+ *    saju=0 을 떨어뜨려도 페이지 값이 '둘 다'로 몰래 바뀌지 않는다(예전엔 고른 것은 그대로인데
+ *    다음 새 채팅이 둘 다로 시작했다).
  * 3) 사람 전환(내 정보 수정) URL 에도 고른 범위를 싣는다.
+ * 4) 바꾼 채팅 이름은 다음 질문 뒤에도 남는다.
  *
- * Chat 은 가짜 — 마운트 때 받은 initialSources 를 그대로 보여 주고, 칩 선택(onSourcesChange)을 흉내 낸다.
+ * Chat 은 가짜 — 마운트 때 받은 initialSources 를 그대로 보여 주고, 선택(onSourcesChange)을 흉내 낸다.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
@@ -17,6 +18,7 @@ const h = vi.hoisted(() => ({
   push: vi.fn(),
   replace: vi.fn(),
   mounts: 0,
+  onRenamed: undefined as undefined | ((title: string) => void),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -24,17 +26,16 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(h.search),
 }))
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: 'authenticated' }) }))
-vi.mock('@/i18n/I18nProvider', () => ({
-  useI18n: () => ({ t: (_key: string, fallback?: string) => fallback ?? _key }),
-}))
 vi.mock('@/components/ErrorBoundary', () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 vi.mock('@/components/counselor/ChatErrorFallback', () => ({ ChatErrorFallback: () => null }))
-vi.mock('@/components/ui/CreditBadge', () => ({ default: () => null }))
-vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ error: vi.fn() }) }))
-vi.mock('@/components/destiny-map/CounselorSidebar', () => ({
-  default: ({ onNewChat }: { onNewChat: () => void }) => (
+vi.mock('@/components/ui/Toast', async (original) => ({
+  ...(await original<typeof import('@/components/ui/Toast')>()),
+  useToast: () => ({ error: vi.fn() }),
+}))
+vi.mock('@/components/counselor/chat/ChatMenu', () => ({
+  ChatMenu: ({ onNewChat }: { onNewChat: () => void }) => (
     <button type="button" onClick={onNewChat}>
       new-chat
     </button>
@@ -42,19 +43,19 @@ vi.mock('@/components/destiny-map/CounselorSidebar', () => ({
 }))
 vi.mock('@/components/counselor/ChatActionModals', () => ({ default: () => null }))
 vi.mock('@/lib/counselor/useChatActions', () => ({
-  useChatActions: () => ({
-    chatMenuRef: { current: null },
-    chatMenuOpen: false,
-    toggleChatMenu: vi.fn(),
-    openRenameModal: vi.fn(),
-    openDeleteModal: vi.fn(),
-    renameModalOpen: false,
-    closeRenameModal: vi.fn(),
-    handleRenameConfirm: vi.fn(),
-    deleteModalOpen: false,
-    closeDeleteModal: vi.fn(),
-    handleDeleteConfirm: vi.fn(),
-  }),
+  useChatActions: ({ onRenamed }: { onRenamed: (title: string) => void }) => {
+    h.onRenamed = onRenamed
+    return {
+      openRenameModal: vi.fn(),
+      openDeleteModal: vi.fn(),
+      renameModalOpen: false,
+      closeRenameModal: vi.fn(),
+      handleRenameConfirm: vi.fn(),
+      deleteModalOpen: false,
+      closeDeleteModal: vi.fn(),
+      handleDeleteConfirm: vi.fn(),
+    }
+  },
 }))
 vi.mock('@/contexts/LoginModalContext', () => ({ useLoginModal: () => ({ showLogin: vi.fn() }) }))
 vi.mock('@/app/destiny-counselor/useCounselorData', () => ({
@@ -85,6 +86,7 @@ vi.mock('@/components/destiny-map/Chat', async () => {
       initialSources?: { saju: boolean; astro: boolean }
       initialSessionId?: string
       onSourcesChange?: (s: { saju: boolean; astro: boolean }) => void
+      onSessionChange?: (now: { sessionId: string; title: string | null }) => void
     }) {
       // 진짜 Chat 처럼 initialSources 는 마운트 때만 읽는다.
       const [mountSources] = React.useState(props.initialSources)
@@ -102,30 +104,29 @@ vi.mock('@/components/destiny-map/Chat', async () => {
           >
             pick-saju-only
           </button>
+          <button
+            type="button"
+            onClick={() => props.onSessionChange?.({ sessionId: 'chat-1', title: 'First words' })}
+          >
+            ask
+          </button>
         </div>
       )
     },
   }
 })
-vi.mock('@/components/branding/CounselorLoading', () => ({ default: () => null }))
-vi.mock('@/app/(main)/components/BirthInfoModal', () => ({
-  default: ({
-    open,
-    onSaved,
-  }: {
-    open: boolean
-    onSaved: (info: Record<string, unknown>) => void
-  }) =>
-    open ? (
-      <button
-        type="button"
-        onClick={() =>
-          onSaved({ name: 'Other', birthDate: '1988-02-03', birthTime: '10:00', gender: 'female' })
-        }
-      >
-        save-birth
-      </button>
-    ) : null,
+vi.mock('@/components/counselor/chat/BirthWindow', () => ({
+  savedPeopleReady: async () => {},
+  default: ({ onSaved }: { onSaved: (info: Record<string, unknown>) => void }) => (
+    <button
+      type="button"
+      onClick={() =>
+        onSaved({ name: 'Other', birthDate: '1988-02-03', birthTime: '10:00', gender: 'female' })
+      }
+    >
+      save-birth
+    </button>
+  ),
 }))
 vi.mock('@/lib/counselor/latestSession', () => ({ fetchLatestSessionId: async () => null }))
 vi.mock('@/lib/counselor/useCounselorNewChat', () => ({
@@ -135,22 +136,6 @@ vi.mock('@/lib/chat/pendingChat', () => ({
   loadPendingChat: () => null,
   savePendingChat: vi.fn(),
 }))
-vi.mock('@/components/ui/AppHeader', () => ({
-  AppHeader: ({
-    titleChip,
-    rightSlot,
-  }: {
-    titleChip?: React.ReactNode
-    rightSlot?: React.ReactNode
-  }) => (
-    <header>
-      {titleChip}
-      {rightSlot}
-    </header>
-  ),
-  AppHeaderIconButton: ({ children }: { children?: React.ReactNode }) => <span>{children}</span>,
-}))
-vi.mock('@/hooks/useBodyScrollLock', () => ({ useBodyScrollLock: () => {} }))
 
 import CounselorPage from '@/app/destiny-counselor/page'
 
@@ -193,18 +178,36 @@ describe('destiny counselor page — the source choice sticks', () => {
     expect(chatSources()).toEqual({ saju: false, astro: true })
   })
 
-  it('switching the person carries the chosen sources in the new URL', () => {
+  it('switching the person carries the chosen sources in the new URL', async () => {
     h.search = BIRTH_QS
     render(<CounselorPage />)
     fireEvent.click(screen.getByText('pick-saju-only'))
-    fireEvent.click(screen.getByRole('button', { name: 'Subject' }))
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit my info' }))
-    fireEvent.click(screen.getByText('save-birth'))
+    fireEvent.click(screen.getByRole('button', { name: 'Test, born May 15, 1990' }))
+    // 시트가 열릴 때 창을 미리 받는다 — 가짜 모듈은 같은 순간에 두 번 부르면 두 번째가 끝나지 않는다.
+    await act(async () => {})
+    fireEvent.click(screen.getByRole('button', { name: 'Ask about someone else' }))
+    fireEvent.click(await screen.findByText('save-birth'))
     expect(h.push).toHaveBeenCalledTimes(1)
     const href = String(h.push.mock.calls[0][0])
     expect(href).toContain('astro=0')
     expect(href).not.toContain('saju=0')
     // 정보가 바뀌면 새 대화 — 다시 마운트된 Chat 도 고른 범위로 시작한다.
     expect(chatSources()).toEqual({ saju: true, astro: false })
+  })
+})
+
+describe('destiny counselor page — the name of a chat', () => {
+  it('starts as the first question and keeps the new name after the next one', () => {
+    h.search = BIRTH_QS
+    render(<CounselorPage />)
+    const title = () => screen.getByRole('heading', { level: 1 }).textContent
+    expect(title()).toBe('Destiny Counselor')
+    fireEvent.click(screen.getByText('ask'))
+    expect(title()).toBe('First words')
+
+    act(() => h.onRenamed?.('Moving to Denver'))
+    expect(title()).toBe('Moving to Denver')
+    fireEvent.click(screen.getByText('ask'))
+    expect(title()).toBe('Moving to Denver')
   })
 })

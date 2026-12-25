@@ -1,17 +1,16 @@
 import React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
-import '@/components/site/NoticeScreen' // fetched lazily: loaded here first, so no test waits for it
 import { ChatErrorFallback } from '@/components/counselor/ChatErrorFallback'
 
 describe('ChatErrorFallback', () => {
-  it('says what is kept, opens the chat again, or starts a new one', async () => {
+  it('says what is kept, opens the chat again, or starts a new one', () => {
     const reload = vi.fn()
     vi.stubGlobal('location', { ...window.location, reload })
     const onNewChat = vi.fn()
     render(<ChatErrorFallback locale="en" onNewChat={onNewChat} />)
 
-    const alert = await screen.findByRole('alert')
+    const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent('The chat stopped working')
     expect(alert).toHaveTextContent('If you’re signed in, your chat is saved')
     expect(alert).toHaveTextContent('you won’t pay for it twice')

@@ -37,7 +37,9 @@ const RULES = {
   header: [/<header\b|role=["']banner["']/],
   footer: [/<footer\b|role=["']contentinfo["']/],
   button: [/<button\b|role=["']button["']|\bbtn-(?:primary|ghost|soft)\b/],
-  glow: [/gradient\(|bg-gradient|backdrop-filter|backdrop-blur|text-shadow|box-shadow|\bblur\(/],
+  glow: [
+    /gradient\(|bg-gradient|backdrop-filter|backdrop-blur|text-shadow|box-shadow|(?<![.\w])blur\(/,
+  ],
   browserWindow: [/(?<![\w.$])(?:window\.)?(?:alert|confirm|prompt)\(/],
   icon: [/(?![©®™])[\p{Extended_Pictographic}←-⇿✓✕✗]/u],
 } satisfies Record<string, RegExp[]>
@@ -51,12 +53,25 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/site/PlainScreen.tsx': ['font'],
   'src/lib/pwa/offlinePage.ts': ['button'],
   'src/components/site/RootParts.tsx': ['colour'], // the old dark ground, until the last page is converted
+  // A whole row and a line of words to tap, which a conversation needs and Button does not have.
+  'src/components/counselor/chat/ChatButton.tsx': ['button'],
+  // The mark that saved chats and the server know a card answer by. Nobody sees it.
+  'src/components/counselor/chat/cardsAsAnswer.ts': ['icon'],
   'src/components/site/SiteHeader.tsx': ['header'],
   'src/components/site/SiteFooter.tsx': ['footer'],
   'src/components/site/Button.tsx': ['button'],
 }
 
 const name = (file: string) => relative(ROOT, file)
+
+/** Windows a converted page opens that are still to be redrawn. Neither they nor what they bring is checked. */
+const STILL_OLD = [
+  'src/components/destiny-map/InlineTarotModal.tsx',
+  'src/components/tarot/ClarifierCardModal.tsx',
+  'src/app/compatibility/counselor/CompatChartModal.tsx',
+  'src/app/compatibility/counselor/CompatNatalOverlay.tsx',
+  'src/app/compatibility/counselor/CompatRadarOverlay.tsx',
+]
 
 function codeFiles(dir: string, skip: (sub: string) => boolean = () => false): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -89,7 +104,7 @@ function withImports(files: string[]): string[] {
   const queue = [...files]
   while (queue.length) {
     const file = queue.pop() as string
-    if (seen.has(file) || file.startsWith(SITE)) continue
+    if (seen.has(file) || file.startsWith(SITE) || STILL_OLD.includes(name(file))) continue
     seen.add(file)
     for (const [, spec] of withoutComments(file).matchAll(
       /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g
@@ -166,6 +181,10 @@ describe('one look', () => {
       for (const rule of rules)
         expect(breaks(join(ROOT, file), rule), `${file}: ${rule}`).not.toBeNull()
     }
+    for (const file of STILL_OLD) {
+      const old = (Object.keys(RULES) as Rule[]).some((rule) => breaks(join(ROOT, file), rule))
+      expect(old, `${file} is redrawn: take it off the list`).toBe(true)
+    }
   })
 
   it.each(CONVERTED_PATHS)('%s is really converted: its page stands in a SitePage', (path) => {
@@ -173,7 +192,7 @@ describe('one look', () => {
     expect(pages.length).toBeGreaterThan(0)
     for (const page of pages) {
       const code = withImports([page]).map(withoutComments).join('\n')
-      expect(code, name(page)).toMatch(/<(?:SitePage|PageLoading)\b/)
+      expect(code, name(page)).toMatch(/<(?:SitePage|PageLoading|ChatScreen)\b/)
     }
   })
 })

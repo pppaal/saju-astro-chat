@@ -28,7 +28,6 @@ const emptyDict = { default: {} }
 const enCommonMod = { default: { home: { headline: 'Your day, read plainly' } } }
 
 vi.mock('@/i18n/locales/en/common.json', () => enCommonMod)
-vi.mock('@/i18n/locales/en/chat.json', () => emptyDict)
 vi.mock('@/i18n/locales/en/services.json', () => emptyDict)
 vi.mock('@/i18n/locales/en/tarot.json', () => emptyDict)
 vi.mock('@/i18n/locales/en/calendar.json', () => emptyDict)
