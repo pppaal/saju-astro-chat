@@ -6,7 +6,14 @@
 import type { Sign } from '../facts/sky'
 import { turnOfPerson } from '../labels'
 import type { Row } from '../text/fill'
-import { LOUD_PHONES, PHONES, PHONES_MARRIED, PHONES_SAME, type Phone } from '../text/phones'
+import {
+  LOUD_PHONES,
+  PHONES,
+  PHONES_MARRIED,
+  PHONES_SAME,
+  PHONES_SAME_SOON,
+  type Phone,
+} from '../text/phones'
 import { MERCURY_GLOSS, WHY_PHONES, WHY_SIGNS_AGAIN } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import { bi, fill, joined } from '../text/fill'
@@ -15,7 +22,7 @@ import { hold, otherOf, type Couple } from './couple'
 import { toldPlanets } from './easy'
 import type { Opening } from './lead'
 import { reason } from './reason'
-import { signLike } from './signs'
+import { hatesToWait, signLike } from './signs'
 
 /** Quicker phones first: the slower one reads better as the answer. */
 const QUICK_FIRST: readonly Sign[] = [
@@ -33,20 +40,44 @@ const QUICK_FIRST: readonly Sign[] = [
   'Taurus',
 ]
 
+/** The first wording from `from` on that suits this person and is not taken. */
+function indexOf(couple: Couple, who: Who, from: number, taken?: number): number {
+  const rows = PHONES[couple.people[who].sky.Mercury.sign]
+  const soon = hatesToWait(couple, who)
+  /** The reason calls a slow sign slow, so there the words that join the two have to stand. */
+  const joined = rows.some((row) => row.joined)
+  const suits = (row: Phone) => !soon || (joined ? Boolean(row.joined) : !row.late)
+  const order = rows.map((_, step) => (from + step) % rows.length)
+  return order.find((index) => index !== taken && suits(rows[index])) ?? from
+}
+
 /** The wording one person gets, or null when Mercury changed signs on that birthday. */
 export function phoneOf(couple: Couple, who: Who): { phone: Phone; row: string } | null {
   const { sign, signSure } = couple.people[who].sky.Mercury
   if (!signSure) return null
   const twin = couple.people[otherOf(who)].sky.Mercury
-  const shared = twin.signSure && twin.sign === sign
+  const rows = PHONES[sign]
+  const first = indexOf(couple, 0, turnOfPerson(couple.people[0], rows.length))
   /** Two people with one sign never get the same words. */
-  const versions = PHONES[sign].length
   const index =
-    shared && who === 1
-      ? (turnOfPerson(couple.people[0], versions) + 1) % versions
-      : turnOfPerson(couple.people[who], versions)
+    who === 0
+      ? first
+      : twin.signSure && twin.sign === sign
+        ? indexOf(couple, 1, first + 1, first)
+        : indexOf(couple, 1, turnOfPerson(couple.people[1], rows.length))
   const atHome = couple.voice === 'married' && index === 0 ? PHONES_MARRIED[sign] : undefined
-  return { phone: atHome ?? PHONES[sign][index], row: `${sign}.${atHome ? 'home' : index}` }
+  const phone = atHome ?? rows[index]
+  return {
+    phone: hatesToWait(couple, who) ? { ...phone, ...phone.joined } : phone,
+    row: `${sign}.${atHome ? 'home' : index}`,
+  }
+}
+
+/** One line about both, when they text the same way. */
+function sameLine(couple: Couple, sign: Sign): Row {
+  const soon = ([0, 1] as const).filter((who) => hatesToWait(couple, who)).length
+  const joined = soon ? PHONES_SAME_SOON[sign] : undefined
+  return joined ? joined[soon === 2 ? 'both' : 'one'] : PHONES_SAME[sign]
 }
 
 /** The opening says that both are quiet when they argue, so a loud phone needs a bridge. */
@@ -68,7 +99,7 @@ export function writePhones(couple: Couple, opening: Opening): Line | null {
   if (first.sign === second?.sign) {
     return {
       id: `week.texting.${first.sign}.same`,
-      text: fill(PHONES_SAME[first.sign]),
+      text: fill(sameLine(couple, first.sign)),
       why: reason(
         (told ? WHY_SIGNS_AGAIN : WHY_PHONES).same,
         { S, g: bi(MERCURY_GLOSS[first.sign]) },

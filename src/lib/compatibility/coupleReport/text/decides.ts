@@ -656,7 +656,7 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
       '{A} won’t pick first. Neither will {B}. The pizza place knows the order.',
       '{A}도 먼저 안 고르고 {B}도 안 골라요. 피자집이 두 분 주문을 외우고 있어요.',
     ],
-    so: ['So you each wait for the other one.', '그래서 둘 다 상대가 먼저 하길 기다려요.'],
+    so: ['So neither of you wants to go first.', '그래서 둘 다 먼저 정하기 싫어해요.'],
     row: [
       'Nobody moves first. By now the pizza place knows the order for both of you.',
       '아무도 먼저 안 움직여요. 이제는 피자집이 두 분 주문을 외우고 있어요.',
@@ -678,7 +678,7 @@ export const DECIDES: Readonly<Record<string, Decides>> = {
       '{A} and {B} decide in under a minute. The group photo took twenty.',
       '{A}과 {B}은 일 분이면 정해요. 단체 사진은 이십 분이 걸렸어요.',
     ],
-    so: ['So neither of you likes to wait.', '그래서 둘 다 오래 끄는 걸 싫어해요.'],
+    so: ['So neither of you thinks about it for long.', '그래서 둘 다 오래 고민하지 않아요.'],
     row: [
       'Both of you, in under a minute. The group photo still took twenty.',
       '둘 다요, 일 분 안에요. 그래도 단체 사진은 이십 분이 걸렸어요.',

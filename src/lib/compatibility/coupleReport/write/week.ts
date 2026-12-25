@@ -18,6 +18,7 @@ import { startsInShort } from './easy'
 import type { Opening } from './lead'
 import { writePhones } from './phones'
 import { reason } from './reason'
+import { hatesToWait } from './signs'
 
 /** Something from the week that one of the good days can come back to. */
 export interface PickUp {
@@ -93,6 +94,9 @@ function startRow(couple: Couple, opening: Opening): LastRow | null {
   const kind = startKind(habits[front]!, habits[otherOf(front)]!)
   if (!kind) return null
 
+  /** Nobody of whom another part says "hates to wait" is the one who waits. */
+  const slower = kind === 'goBoth' ? [] : kind === 'waitBoth' ? ([0, 1] as const) : [otherOf(front)]
+  if (slower.some((who) => hatesToWait(couple, who))) return null
   /** Whoever another part shows acting must be ahead here, too. */
   if (opening.actors.some((who) => rank(who) <= rank(otherOf(who)))) return null
   const firstMove = opening.facts.some(({ id }) => id === 'venus-mars-signs')

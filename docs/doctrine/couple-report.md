@@ -116,7 +116,9 @@ what stands in quotation marks anywhere in a report is not said again in it.
 Everybody stays the same person from the first line to the last. A table row says what it claims
 about somebody: who goes ahead (`ahead`), who overlooks something (`careless`), who sees everything.
 `write/acts.ts` compares these before a row is taken, so nobody forgets the dentist in one part and
-keeps the calendar in another, or is quick here and slow there without a word about it. An argument
+keeps the calendar in another. Somebody of whom the page says "hates to wait" (`hatesToWait` in
+`write/signs.ts`) is never the one who waits, and a slow answer on the phone gets the words that join
+the two: "wants an answer right away, but gives one tomorrow." An argument
 names the signs that would never do what sets it off (`unlike` in `text/argue.ts`): whoever "takes a
 plan seriously" in the reason does not change the plan an hour before in the scene. What "in short"
 says about getting up first is not told a second time in the week, and nobody is asleep yet at eight,
@@ -135,7 +137,8 @@ born on a day when Venus changed signs. Add the birth time ..."), not only in th
   of Ben is not told, or he would ask why it isn't good for him. For the same reason one report never says
   that a Rabbit day helps Ben and that another Rabbit day is only fine for him. When both dates of a
   pair would be better for Ana, one of them makes room for one that is better for Ben.
-- What speaks against a day that is still good stands one tap away, by name (`DAY_AGAINST`). A day
+- What speaks against a day that is still good always stands one tap away, by name
+  (`DAY_AGAINST`), and an easiest month names its days to take easy. A day
   to keep small has nothing kind in it for either of the two.
 - An element counts for somebody only when our calendar counts it for that chart, and that takes a
   birth time. Being born on a Fire day does not make a Fire day good. A tie between two animals is not

@@ -298,8 +298,8 @@ export const START_BESIDE: StartRows = {
       '{A}은 벌써 문 앞이에요. {B}은 엘리베이터를 잡고 있고요.',
     ],
     [
-      'Two fingers on one doorbell. Neither of you likes to wait.',
-      '초인종 하나에 손가락이 둘이에요. 둘 다 기다리는 걸 싫어해요.',
+      'You both reach for the doorbell. It rings twice.',
+      '둘 다 초인종에 손이 가요. 그래서 두 번 울려요.',
     ],
     [
       'Nobody says, “After you.” You’re both already inside.',

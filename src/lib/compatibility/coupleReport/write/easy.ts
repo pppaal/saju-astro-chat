@@ -45,6 +45,7 @@ import { hold, otherOf, versionFor, type Couple } from './couple'
 import type { Opening } from './lead'
 import { phoneOf } from './phones'
 import { reason } from './reason'
+import { hatesToWait } from './signs'
 import type { Finding, Findings } from './verdict'
 
 /** What the report has said before it comes to this part. */
@@ -430,6 +431,7 @@ function byStart(couple: Couple, { actors }: Opening): Half<WorkByStart> | null 
   let seats: Seats = { A: 0, B: 1 }
   if (x === y) {
     if (actors.length || (x === 'first' && mover === 'nobody')) return null
+    if (x !== 'first' && ([0, 1] as const).some((who) => hatesToWait(couple, who))) return null
     const still = mover === 'nobody' || mover === 'beside'
     kind = x === 'first' ? 'bothGo' : still ? 'nobodyMoves' : 'nobodyAsks'
     why = WHY_WORK[x === 'first' ? 'bothGo' : x === 'waits' ? 'bothWait' : 'bothHalf']
@@ -437,7 +439,7 @@ function byStart(couple: Couple, { actors }: Opening): Half<WorkByStart> | null 
     const ahead: Who = RANK[x] > RANK[y] ? 0 : 1
     const behind = otherOf(ahead)
     if (mover === 'nobody' || mover === 'both' || moverOf(couple) === behind) return null
-    if (actors.includes(behind)) return null
+    if (actors.includes(behind) || hatesToWait(couple, behind)) return null
     kind = 'oneGoes'
     why = WHY_WORK[quick[ahead] && !quick[behind] ? 'quickSign' : 'bigDay']
     seats = { G: ahead, W: behind }

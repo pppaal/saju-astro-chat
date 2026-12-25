@@ -10,6 +10,7 @@ vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 })
 import { buildCoupleReport } from '@/lib/compatibility/coupleReport'
+import { starter } from '@/lib/compatibility/coupleReport/facts/habits'
 import { NOTES } from '@/lib/compatibility/coupleReport/text/notes'
 import type { CoupleKind, CoupleReport } from '@/lib/compatibility/coupleReport/types'
 import { readCouple, type Couple } from '@/lib/compatibility/coupleReport/write/couple'
@@ -220,6 +221,53 @@ function seatOf({ stem, branch }: { stem: string; branch: string }): string {
   const steps = (Math.floor(other / 2) - Math.floor(me / 2) + 5) % 5
   return TEN[steps * 2 + (me % 2 === other % 2 ? 0 : 1)]
 }
+
+describeRealEphemeris('somebody who hates to wait', () => {
+  /** The page says it about Aries: in the couples' cards by Venus, in the argument by Mars. */
+  const hates = ({ people, kind }: Couple) =>
+    people.map(({ sky }) =>
+      (COUPLES.includes(kind) ? [sky.Mars, sky.Venus] : [sky.Mars]).some(
+        ({ sign, signSure }) => signSure && sign === 'Aries'
+      )
+    )
+  const LATE =
+    /tomorrow|next day|(at|after|until) dinner|that night|(finishes|after) lunch|from Tuesday|end of the day|for a day|in the spring|on Friday|right moment/
+  /** The word that joins the two: quick to want an answer, slow to give one. */
+  const JOINED = /wants an answer right away|can’t wait for|on the first ring|hates? to wait/
+
+  it('is not slow on the phone without a word about it', () => {
+    let joined = 0
+    for (const { couple, report } of made) {
+      const texting = report.week.find(({ topic }) => topic === 'texting')
+      if (!texting) continue
+      hates(couple).forEach((soon, who) => {
+        if (!soon) return
+        const { en } = report.people[who].label
+        /** The part about this person: from the name on, up to where the other one starts. */
+        const about = texting.text.en
+          .split(/(?<=[.”?]) (?=[A-Z])/)
+          .filter((part) => part.startsWith(en) || /^(You|And|Two|Five|“)/.test(part))
+          .join(' ')
+        if (JOINED.test(about)) joined += 1
+        else expect(about).not.toMatch(LATE)
+      })
+    }
+    expect(joined).toBeGreaterThan(3)
+  })
+
+  it('is not the one who stands and waits', () => {
+    const RANK = { first: 2, sometimes: 1, waits: 0 }
+    for (const { couple, report } of made) {
+      const start = report.week.find(({ id }) => id.startsWith('week.start'))
+      const inShort = report.inShort?.work?.id.startsWith('short.work.start')
+      if (!start && !inShort) continue
+      const [x, y] = couple.people.map((person) => RANK[starter(person)!])
+      hates(couple).forEach((soon, who) => {
+        if (soon) expect([x, y][who], start?.id).toBeGreaterThanOrEqual(Math.max(x, y, 1))
+      })
+    }
+  })
+})
 
 /** The kinds of the signs behind a finding: "fire+water", or "" where the birth days say it. */
 const kindsOf = (id = '') => /[a-z]+\+[a-z]+/.exec(id)?.[0] ?? id.replace(/\.\d+$/, '')

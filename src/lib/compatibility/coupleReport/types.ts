@@ -20,7 +20,7 @@
  */
 
 /** Grows when a report has other parts than before. A stored report of an older version still opens. */
-export const COUPLE_REPORT_VERSION = 4 as const
+export const COUPLE_REPORT_VERSION = 5 as const
 
 /** One visible string in both languages. */
 export interface Bi {

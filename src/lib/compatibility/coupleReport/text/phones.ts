@@ -14,6 +14,10 @@ export interface Phone {
   tell: Row
   /** Asks what {O} left out, so no other part may say that {N} knows it without asking. */
   asks?: true
+  /** The answer takes its time. Never next to "hates to wait" without a word that joins the two. */
+  late?: true
+  /** The same phone for somebody who hates to wait: quick to want an answer, slow to give one. */
+  joined?: { line: Row; you: Row }
 }
 
 export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
@@ -73,6 +77,17 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
   ],
   Taurus: [
     {
+      late: true,
+      joined: {
+        line: [
+          '{N} wants an answer right away, but gives one tomorrow.',
+          '{N}은 답을 바로 받고 싶어 하는데, 본인은 내일 답해요.',
+        ],
+        you: [
+          'want an answer right away but give one the next day',
+          '답은 바로 받고 싶어 하면서 정작 다음 날 답한대',
+        ],
+      },
       line: [
         '{N} answers tomorrow, and it’s a real answer.',
         '{N}은 내일 답해요. 대신 제대로 된 답이에요.',
@@ -87,6 +102,17 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
       ],
     },
     {
+      late: true,
+      joined: {
+        line: [
+          '{N} can’t wait for an answer, but takes until dinner to send one.',
+          '{N}은 답이 안 오면 못 기다려요. 그런데 본인 답은 저녁에 보내요.',
+        ],
+        you: [
+          'can’t wait for my answer but take until dinner to send yours',
+          '내 답은 못 기다리면서 네 답은 저녁에 보낸대',
+        ],
+      },
       line: [
         '{N} reads it at breakfast and answers at dinner, in full sentences.',
         '{N}은 아침에 읽고 저녁에 답해요. 그것도 온전한 문장으로요.',
@@ -129,6 +155,17 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
       ],
     },
     {
+      late: true,
+      joined: {
+        line: [
+          '{N} wants {O} to pick up on the first ring, but calls back after lunch.',
+          '{N}은 {O}이 전화를 바로 받아 주길 바라요. 그런데 본인은 점심을 다 먹고 다시 걸어요.',
+        ],
+        you: [
+          'want me to pick up on the first ring but call me back after lunch',
+          '내가 바로 받아 주길 바라면서 정작 점심 다 먹고 다시 건대',
+        ],
+      },
       line: [
         '{N} lets it ring, finishes lunch, and calls back.',
         '{N}은 벨이 울려도 먹던 점심을 다 먹고 다시 걸어요.',
@@ -201,6 +238,7 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
       ],
     },
     {
+      late: true,
       line: [
         '{N} answers a message from Tuesday as if it just came in.',
         '{N}은 화요일에 온 메시지에 방금 온 것처럼 답해요.',
@@ -214,6 +252,7 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
   ],
   Cancer: [
     {
+      late: true,
       line: [
         '{N} reads it right away and answers after dinner, because it mattered.',
         '{N}은 바로 읽고 저녁을 먹고 나서 답해요. 중요한 말이라서요.',
@@ -598,6 +637,7 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
       ],
     },
     {
+      late: true,
       line: [
         '{N} answers on Monday what {O} asked on Friday, with a great story.',
         '{N}은 {O}이 금요일에 물은 걸 월요일에 답해요. 재밌는 얘기랑 같이요.',
@@ -644,6 +684,7 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
       ],
     },
     {
+      late: true,
       line: [
         '{N} answers everything in one go at the end of the day.',
         '{N}은 하루가 끝날 때 한꺼번에 다 답해요.',
@@ -685,6 +726,7 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
       ],
     },
     {
+      late: true,
       line: [
         '{N} disappears for a day and comes back with a better idea.',
         '{N}은 하루 사라졌다가 더 좋은 생각을 들고 돌아와요.',
@@ -713,6 +755,7 @@ export const PHONES: Readonly<Record<Sign, readonly Phone[]>> = {
       ],
     },
     {
+      late: true,
       line: [
         '{N} answers a question {O} asked in the spring.',
         '{N}은 {O}이 봄에 물어본 걸 이제 답해요.',
@@ -872,4 +915,28 @@ export const PHONES_SAME: Readonly<Record<Sign, Row>> = {
     'You both typed something long, deleted it, and sent the same song.',
     '둘 다 길게 썼다가 지우고, 같은 노래를 보냈어요.',
   ],
+}
+
+/** The same when one of the two, or both, hate to wait. */
+export const PHONES_SAME_SOON: Partial<Record<Sign, Readonly<Record<'one' | 'both', Row>>>> = {
+  Taurus: {
+    one: [
+      'You both answer the next day, even the one who hates to wait.',
+      '둘 다 다음 날 답해요. 기다리기 싫어하는 사람까지요.',
+    ],
+    both: [
+      'You both hate to wait, and you both answer the next day.',
+      '둘 다 기다리는 건 싫어하면서, 답은 둘 다 다음 날 해요.',
+    ],
+  },
+  Cancer: {
+    one: [
+      'You both still have the first message the other one sent.',
+      '둘 다 상대가 처음 보낸 메시지를 아직 갖고 있어요.',
+    ],
+    both: [
+      'You both still have the first message the other one sent.',
+      '둘 다 상대가 처음 보낸 메시지를 아직 갖고 있어요.',
+    ],
+  },
 }
