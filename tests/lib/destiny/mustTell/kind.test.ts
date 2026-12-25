@@ -421,6 +421,26 @@ describe('긴 메모 — 넓게 읽는 것과 앞 질문을 잇는 것', () => {
   ])('손님이 찾아오는 일인가: %s → %s', (question, shop) =>
     expect(long(question).now?.shop).toBe(shop)
   )
+  it('서명할 자리가 있는 일인가 — 가게, 사무실, 두 사람의 살림', () => {
+    for (const question of [
+      '내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.',
+      'Should I open my own shop next summer? I would need a loan too.',
+      '상가를 임대해서 사업을 시작해도 될까요?',
+      'Should I start a business and sign a lease on an office?',
+    ])
+      expect([question, long(question).now?.place]).toEqual([question, true])
+    for (const question of ['이직해도 될까요?', '무슨 일이 저한테 맞을까요?', 'Will I be rich?'])
+      expect([question, long(question).now?.place]).toEqual([question, undefined])
+    // 때만 묻는 이어 묻기도 같은 자리의 일이다.
+    expect(long('그럼 언제가 제일 좋아요?', ['가게를 열어도 될까요?']).now?.place).toBe(true)
+    const both = (question: string) => readAsks(question, [], { ...pair, long: true }).now?.place
+    expect(both('Should we move in together this summer?')).toBe(true)
+    expect(both('우리 내년 여름에 같이 살아도 될까요?')).toBe(true)
+    expect(both('우리 결혼해도 될까요?')).toBeUndefined()
+    expect(both('같이 살면서 왜 자꾸 싸울까요?')).toBeUndefined()
+    // 짧은 메모는 읽지 않는다.
+    expect(readAsks('가게를 열어도 될까요?', [], solo).now?.place).toBeUndefined()
+  })
   it('두 사람도 — 지금 벌어진 일은 다음 두세 달', () => {
     const both = (question: string) =>
       readAsks(question, [], { ...pair, long: true }).now as TellAsk

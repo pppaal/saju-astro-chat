@@ -48,6 +48,8 @@ export interface LongTimes {
   details: string[]
   /** 말한 계절들(seasonKey) — 이어 묻는 답에서 되풀이하지 않는다. */
   seasons: string[]
+  /** 고른 때를 준비하는 계절들 — 서명하라고 한 철을 이어 묻는 답이 '조심할 때'라고 부르지 않는다. */
+  before?: string[]
   /** 첫 번째 좋은 때가 시작하는 날 — 그 뒤 한 해를 적는다(firstYear). */
   start?: string
 }
@@ -216,8 +218,14 @@ const APART = 7
 /** 이보다 짧은 동안은 말하지 않는다. 물은 때이거나 지금 벌어진 일이면 며칠이라도 답이 된다. */
 const LEAST_DAYS = { chosen: 14, asked: 7 }
 const LEAST_OVERLAP = 5
+/** 무엇의 때인가. */
+export interface Matter {
+  topic: TimesTopic
+  /** 가게나 함께 살 집처럼 계약할 자리가 있는 일인가. */
+  place?: boolean
+}
 /** 주제마다 유월과 유년의 화록·화기가 들면 그 일에 닿는 궁들. */
-export const SEATS: Readonly<Record<TimesTopic, readonly string[]>> = {
+const SEATS: Readonly<Record<TimesTopic, readonly string[]>> = {
   general: ['life', 'career', 'wealth', 'travel'],
   work: ['career', 'life', 'wealth'],
   money: ['wealth', 'property', 'career'],
@@ -226,25 +234,17 @@ export const SEATS: Readonly<Record<TimesTopic, readonly string[]>> = {
   study: ['career', 'life', 'parents'],
   moving: ['property', 'travel', 'life'],
 }
+/** 계약할 자리가 있으면 전택궁도 — 그 자리에서 돈이 막히는 달을 빼고 말하면 이어 물었을 때 제 말을 거둬들인다. */
+export const seatsOf = ({ topic, place }: Matter): readonly string[] =>
+  place ? [...new Set([...SEATS[topic], 'property'])] : SEATS[topic]
 
 interface Usable extends DayRange {
   /** 그 안의 도움 되는 점과 걸리는 점 — 저마다 제 날짜가 있다. */
   plus: string[]
   minus: string[]
 }
-/**
- * 그때 안에서 실제로 쓸 수 있는 동안 — 일주와 부딪히는 달과, 힘든 각의 앞뒤 한 주를 뺀 나머지다. 하루를 골라 적으면 답이
- * 그날을 마감으로 읽어 앞뒤가 맞지 않는 차례를 짜거나, 그날에 걸린 다른 달력의 힘든 점을 빠뜨렸다. 그래서 동안마다 두
- * 달력의 달까지 양쪽을 다 적는다.
- */
-function usableSpans(
-  people: readonly TellPerson[],
-  span: DayRange,
-  topic: TimesTopic,
-  least: number,
-  form: DayForm,
-  lang: SheetLang
-): Usable[] {
+/** 일주와 부딪히는 달과, 힘든 각의 앞뒤 한 주를 뺀 나머지. */
+function freeDays(people: readonly TellPerson[], span: DayRange): DayRange[] {
   const wide = { from: addDaysYmd(span.from, -APART), through: addDaysYmd(span.through, APART) }
   const blocked: DayRange[] = people
     .flatMap((p) => [
@@ -263,17 +263,33 @@ function usableSpans(
     if (b.through >= from) from = addDaysYmd(b.through, 1)
   }
   free.push({ from, through: span.through })
-  return free
-    .map((x) => ({ ...x, through: x.through < span.through ? x.through : span.through }))
-    .filter((x) => x.through >= addDaysYmd(x.from, least - 1))
+  return free.map((x) => ({
+    ...x,
+    through: x.through < span.through ? x.through : span.through,
+  }))
+}
+const lasts = ({ from, through }: DayRange, days: number) => through >= addDaysYmd(from, days - 1)
+/**
+ * 그때 안에서 실제로 쓸 수 있는 동안(freeDays). 하루를 골라 적으면 답이 그날을 마감으로 읽어 앞뒤가 맞지 않는 차례를 짜거나,
+ * 그날에 걸린 다른 달력의 힘든 점을 빠뜨렸다. 그래서 동안마다 두 달력의 달까지 양쪽을 다 적는다.
+ */
+const usableSpans = (
+  people: readonly TellPerson[],
+  span: DayRange,
+  matter: Matter,
+  least: number,
+  form: DayForm,
+  lang: SheetLang
+): Usable[] =>
+  freeDays(people, span)
+    .filter((x) => lasts(x, least))
     .map((x) => {
-      const { plus, minus } = sidesIn(people, x, topic, form, lang)
+      const { plus, minus } = sidesIn(people, x, matter, form, lang)
       return { ...x, plus: grouped(plus), minus: grouped(minus) }
     })
-}
 /** 한 동안의 한 가지 — 몇 가지만 말할 때는 rank 가 작은 것부터. */
-interface Sided {
-  from: string
+interface Sided extends DayRange {
+  /** 0 은 일주와 부딪히는 달과, 계약할 자리에 든 화록과 화기. */
   rank: number
   /** 날짜와 차트 이름을 뺀 글 — 같은 말을 되풀이하지 않는다. */
   what: string
@@ -282,7 +298,7 @@ interface Sided {
   /** 뜻과 차트 이름. */
   says: string
 }
-const sidedText = ({ who, when, says }: Sided): string => `${who}${when} ${says}`
+const sidedText = ({ who, when, says }: Sided): string => `${who}${when && `${when} `}${says}`
 /** 같은 말은 한 번만 쓰고 날짜를 모은다 — 'Ivy 2027-03-09·2027-05-17 …'. 되풀이가 답까지 되풀이하게 한다. */
 const grouped = (xs: readonly Sided[]): string[] => {
   const same = new Map<string, Sided[]>()
@@ -301,11 +317,12 @@ const grouped = (xs: readonly Sided[]): string[] => {
 function sidesIn(
   people: readonly TellPerson[],
   span: DayRange,
-  topic: TimesTopic,
+  matter: Matter,
   form: DayForm | null,
   lang: SheetLang,
   { all = false, least = LEAST_OVERLAP }: { all?: boolean; least?: number } = {}
 ): { plus: Sided[]; minus: Sided[] } {
+  const seats = seatsOf(matter)
   const plus: Sided[] = []
   const minus: Sided[] = []
   /** 달은 이 동안에 걸친 날들만 — 끝에 며칠만 걸친 달은 이 동안의 이야기가 아니다. */
@@ -318,8 +335,8 @@ function sidesIn(
   ) => {
     const from = own.from > span.from ? own.from : span.from
     const through = own.through < span.through ? own.through : span.through
-    if (through >= addDaysYmd(from, least - 1))
-      to.push({ from, rank, what: who + what, who, when: `${from}~${through}`, says })
+    if (lasts({ from, through }, least))
+      to.push({ from, through, rank, what: who + what, who, when: `${from}~${through}`, says })
   }
   for (const p of people) {
     const who = nameOf(p)
@@ -328,10 +345,11 @@ function sidesIn(
       if (side === 'other' || (side === 'hard' && !all)) continue
       ;(side === 'soft' ? plus : minus).push({
         from: h.ymd,
+        through: h.ymd,
         rank: 2,
         what: `${who}${h.body} ${h.target}`,
         who,
-        when: dayText(h.ymd, form ?? formOf(p, topic), lang),
+        when: dayText(h.ymd, form ?? formOf(p, matter.topic), lang),
         says: contactSays(h, lang),
       })
     }
@@ -347,8 +365,10 @@ function sidesIn(
           during(minus, pillar === 'day' ? 0 : 3, who, own, text)
       }
     for (const x of ziweiFacts(p, lang).monthChanges(span.from, span.through))
-      if (SEATS[topic].includes(x.palace))
-        during(x.id === 'lu' ? plus : minus, 1, who, x, [x.text, x.text])
+      if (seats.includes(x.palace)) {
+        const rank = matter.place && x.palace === 'property' ? 0 : 1
+        during(x.id === 'lu' ? plus : minus, rank, who, x, [x.text, x.text])
+      }
   }
   return { plus, minus }
 }
@@ -372,32 +392,102 @@ const HALF_MONTH = 15
 const MONTHS_AHEAD_OF = 4
 /** 이보다 짧게 남았으면 그때가 곧 지금이다. */
 const LEAST_AHEAD = 14
-/** 목록의 줄에는 힘든 것 셋까지. */
-const HARD_AHEAD = 3
+/** 목록의 줄에는 힘든 것 둘까지, 계약할 자리가 있으면 하나 더. */
+const HARD_AHEAD = 2
+
+/** 서명한 뒤에 이만큼은 남긴다 — 심사와 공사, 짐 싸기가 그 뒤에 있다. */
+const AFTER_SIGNING = 28
+/** 서명할 동안은 두 주에서 한 달. */
+const SIGNING = { least: 14, most: 31 }
+/** 이어진 날들을 달이 바뀌는 날에서 끊어, 거기서 나오는 동안을 다. */
+function stretches({ from, through }: DayRange, turns: readonly string[]): DayRange[] {
+  const starts = [...new Set([from, ...turns.filter((d) => d > from && d <= through)])].sort()
+  const ends = [...starts.slice(1).map((d) => addDaysYmd(d, -1)), through]
+  return starts.flatMap((start, i) => {
+    const last = addDaysYmd(start, SIGNING.most - 1)
+    return ends
+      .slice(i)
+      .map((end) => ({ from: start, through: end < last ? end : last }))
+      .filter((x) => lasts(x, SIGNING.least))
+  })
+}
 /**
- * 그 앞 넉 달의 양쪽과, 그 가운데 힘든 것 몇. 때만 적으면 답이 준비할 일을 그 앞의 힘든 달에 놓고, 이어 물으면 제 말을
+ * 고른 때의 앞에서 계약하고 서명하기 가장 나은 두 주에서 한 달 — 양쪽을 다 적는다. 앞 넉 달의 힘든 것만 적으면 답이 가장
+ * 큰 서명을 하필 그 일로 힘든 주에 놓고, 그 말을 하지 않는다. 부딪히는 달과 힘든 각을 피할 데가 없으면 그렇다고 적는다.
+ */
+function signing(
+  people: readonly TellPerson[],
+  span: DayRange,
+  matter: Matter,
+  lang: SheetLang
+): string {
+  if (!matter.place && matter.topic !== 'work') return ''
+  if (people.some((p) => formOf(p, matter.topic) !== 'day')) return ''
+  const turns = people.flatMap((p) => [
+    ...monthsOf(p, span).map((w) => w.startDate),
+    ...ziweiFacts(p, lang)
+      .monthChanges(span.from, span.through)
+      .map((x) => x.from),
+  ])
+  const weigh = (xs: readonly Sided[]) =>
+    [...new Map(xs.map((x) => [x.what, x])).values()].reduce((n, x) => n + (x.rank ? 1 : 2), 0)
+  const best = (from: readonly DayRange[], all: boolean) =>
+    from
+      .flatMap((x) => stretches(x, turns))
+      .map((x) => {
+        const { plus, minus } = sidesIn(people, x, matter, 'day', lang, { all })
+        return { ...x, plus, minus, good: weigh(plus), result: weigh(plus) - weigh(minus) }
+      })
+      .sort(
+        (a, b) =>
+          b.result - a.result ||
+          b.good - a.good ||
+          Date.parse(b.through) - Date.parse(b.from) - Date.parse(a.through) + Date.parse(a.from) ||
+          a.from.localeCompare(b.from)
+      )[0]
+  const clear = best(freeDays(people, span), false)
+  const x = clear ?? best([span], true)
+  if (!x) return ''
+  // 그 동안 내내인 것에는 같은 날짜를 되풀이하지 않는다.
+  const sideText = (xs: readonly Sided[]) =>
+    grouped(xs.map((y) => (y.from === x.from && y.through === x.through ? { ...y, when: '' } : y)))
+  const weeks: Usable = { ...x, plus: sideText(x.plus), minus: sideText(x.minus) }
+  const label = clear
+    ? L(lang, 'best weeks before it to sign', '그 앞에 계약하고 서명하기 가장 나은 때')
+    : L(
+        lang,
+        'no good weeks before it to sign, the least difficult',
+        '그 앞에 계약하고 서명하기 좋은 때는 없음, 그나마 나은 때'
+      )
+  return `${label}: ${sidesRow(weeks, spanName(weeks, lang), lang)}`
+}
+/**
+ * 그 앞 넉 달의 양쪽과, 서명하기 나은 동안, 힘든 것 몇. 때만 적으면 답이 준비할 일을 그 앞의 힘든 달에 놓고, 이어 물으면 제 말을
  * 거둬들인다.
  */
 function aheadOf(
   people: readonly TellPerson[],
   start: string,
-  topic: TimesTopic,
+  matter: Matter,
   lang: SheetLang
-): { span: Usable; hard: string } | null {
+): { span: Usable; sign: string; hard: string } | null {
   const { today } = people[0].view
   const [year, month] = start.split('-').map(Number)
   const first = monthRange(after({ year, month }, -MONTHS_AHEAD_OF)).from
   const from = first > today ? first : today
   const through = addDaysYmd(start, -1)
   if (through < addDaysYmd(from, LEAST_AHEAD - 1)) return null
-  const { plus, minus } = sidesIn(people, { from, through }, topic, null, lang, {
+  const { plus, minus } = sidesIn(people, { from, through }, matter, null, lang, {
     all: true,
     least: HALF_MONTH,
   })
   if (!plus.length && !minus.length) return null
-  const hard = few(minus, HARD_AHEAD).map(sidedText).join(', ')
+  const hard = few(minus, HARD_AHEAD + Number(!!matter.place))
+    .map(sidedText)
+    .join(', ')
   return {
     span: { from, through, plus: grouped(plus), minus: grouped(minus) },
+    sign: signing(people, { from, through: addDaysYmd(start, -AFTER_SIGNING) }, matter, lang),
     hard: hard
       ? `${L(lang, 'hard in the four months of preparing before it', '준비하는 앞 넉 달에 힘든 때')}: ${hard}`
       : '',
@@ -412,25 +502,29 @@ const STARTS: ReadonlySet<TimesTopic> = new Set(['work', 'money', 'moving', 'wed
 export function firstYear(
   people: readonly TellPerson[],
   start: string,
-  topic: TimesTopic,
+  matter: Matter,
   lang: SheetLang
 ): Array<[string, string]> {
-  if (!STARTS.has(topic)) return []
+  if (!STARTS.has(matter.topic)) return []
   const { through: last } = contactSpan(people[0].view.today)
   const [year, month] = start.split('-').map(Number)
   const said = new Set<string>()
+  const sameDays = (x: Sided, y: Sided) => y.rank < 2 && x.from <= y.through && y.from <= x.through
   const rows = Array.from({ length: STEPS }, (_, i) => {
     const from = i ? monthRange(after({ year, month }, 3 * i)).from : start
     const { through } = monthRange(after({ year, month }, 3 * i + 2))
     if (through > last) return ''
-    const { plus, minus } = sidesIn(people, { from, through }, topic, 'month', lang, {
+    const { plus, minus } = sidesIn(people, { from, through }, matter, 'month', lang, {
       all: true,
       least: HALF_MONTH,
     })
-    // 같은 달을 좋다고도 힘들다고도 하지 않는다 — 다른 달의 것이 있으면.
-    const apart = plus.filter((x) => minus.some((y) => y.from !== x.from))
-    const good = few(apart.length ? apart : plus, 1, said)
-    const other = minus.filter((x) => x.from !== good[0]?.from)
+    // 도움 되는 날들에 힘든 것이 걸리지 않은 것을 먼저 고르고, 다 걸렸으면 바로 그 힘든 것을 말한다.
+    const fresh = plus.filter((x) => !said.has(x.what))
+    const clear = fresh.filter((x) => !minus.some((y) => sameDays(x, y)))
+    const good = few(clear.length ? clear : fresh, 1)
+    const other = minus.filter((y) =>
+      good.every((x) => (clear.length ? y.from !== x.from : sameDays(x, y)))
+    )
     const hard = few(other.length ? other : minus, 1, said)
     ;[...good, ...hard].forEach((x) => said.add(x.what))
     const [one, two] = [good, hard].map((xs) => xs.map(sidedText))
@@ -465,12 +559,12 @@ const usableRow = (spans: readonly Usable[], lang: SheetLang): string[] =>
 const usableOf = (
   people: readonly TellPerson[],
   span: DayRange,
-  topic: TimesTopic,
+  matter: Matter,
   lang: SheetLang,
   { asked, form = 'day' }: { asked?: boolean; form?: DayForm } = {}
 ): Usable[] =>
-  people.every((p) => formOf(p, topic) === 'day') && people.some((p) => p.view.sky)
-    ? usableSpans(people, span, topic, asked ? LEAST_DAYS.asked : LEAST_DAYS.chosen, form, lang)
+  people.every((p) => formOf(p, matter.topic) === 'day') && people.some((p) => p.view.sky)
+    ? usableSpans(people, span, matter, asked ? LEAST_DAYS.asked : LEAST_DAYS.chosen, form, lang)
     : []
 
 // ─── 때를 고르기 ─────────────────────────────────────────────────────────────────────────
@@ -479,6 +573,8 @@ export interface LongTimesOptions {
   years: readonly number[]
   /** 이 답과 앞의 답이 이미 말한 계절(seasonKey) — 다시 꺼내지 않는다. */
   skip: ReadonlySet<string>
+  /** 앞의 답이 고른 때를 준비하는 계절 — 조심할 때로 꺼내지 않는다(LongTimes.before). */
+  prepared?: ReadonlySet<string>
   /** 이날 앞에 시작하는 계절만 — '내년 여름'이나 지금을 묻는 말에 2029년으로 답하지 않는다. */
   until?: string
   /** 앞의 답이 이미 다른 때를 말했나. */
@@ -495,7 +591,7 @@ export interface LongTimesOptions {
 export function pickLongSeasons(
   people: readonly TellPerson[],
   topic: TimesTopic,
-  { years, skip, until, most = 2 }: LongTimesOptions
+  { years, skip, prepared, until, most = 2 }: LongTimesOptions
 ): { good: CountedSeason[]; least: CountedSeason | null; care: CountedSeason | null } {
   const { best, worst } = rankSeasons(people, topic, years)
   const fresh = (s: Season) => !skip.has(seasonKey(s)) && (!until || s.from < until)
@@ -514,9 +610,18 @@ export function pickLongSeasons(
   const below = named.length ? Math.min(...named.map(resultOf)) : Infinity
   const taken = new Set(named.map(seasonKey))
   const care =
-    worst.find((s) => fresh(s) && !taken.has(seasonKey(s)) && resultOf(s) < below) ?? null
+    worst.find((s) => {
+      const key = seasonKey(s)
+      return fresh(s) && !taken.has(key) && !prepared?.has(key) && resultOf(s) < below
+    }) ?? null
   return { good, least, care }
 }
+
+/** 이 동안들에 걸친 계절들. */
+const preparing = (today: string, spans: readonly DayRange[]): string[] =>
+  seasonsFrom(today)
+    .filter((s) => spans.some((x) => s.from <= x.through && x.from <= s.through))
+    .map(seasonKey)
 
 const helpfulThen = (lang: SheetLang) => L(lang, 'helpful then', '그때 도움 되는 점')
 const hardThen = (lang: SheetLang) => L(lang, 'hard then', '그때 힘든 점')
@@ -532,10 +637,11 @@ const against = (more: number, lang: SheetLang): string =>
 
 export function longTimes(
   people: readonly TellPerson[],
-  topic: TimesTopic,
+  matter: Matter,
   opts: LongTimesOptions,
   lang: SheetLang
 ): LongTimes {
+  const { topic } = matter
   const { good, least, care } = pickLongSeasons(people, topic, opts)
   const { today } = people[0].view
   const { light } = opts
@@ -551,10 +657,10 @@ export function longTimes(
   const usable = chosen.map(([, s, isCare], i) =>
     isCare || light
       ? []
-      : usableOf(people, spanOf(people, s), topic, lang, { form: isPlain(i) ? 'month' : 'day' })
+      : usableOf(people, spanOf(people, s), matter, lang, { form: isPlain(i) ? 'month' : 'day' })
   )
   const ahead = chosen.map(([, s, isCare]) =>
-    isCare || light ? null : aheadOf(people, firstDay(people[0], s), topic, lang)
+    isCare || light ? null : aheadOf(people, firstDay(people[0], s), matter, lang)
   )
   /** 뒤의 때에는 앞 넉 달의 힘든 것만 — 준비할 일을 그 달에 놓지 않으면 된다. */
   const aheadRow = (i: number): Usable | undefined => {
@@ -573,6 +679,7 @@ export function longTimes(
           deciding(people, s, isCare ? s.minus : s.plus, lang),
           other ? `${(isCare ? helpfulThen : hardThen)(lang)}: ${other}` : '',
           usableText(usable[i], lang),
+          ahead[i]?.sign ?? '',
           ahead[i]?.hard ?? '',
         ]),
       ]
@@ -587,6 +694,10 @@ export function longTimes(
           })
         ),
     seasons: chosen.map(([, s]) => seasonKey(s)),
+    before: preparing(
+      today,
+      ahead.flatMap((x) => x?.span ?? [])
+    ),
     start: good[0] ? firstDay(people[0], good[0]) : undefined,
   }
 }
@@ -637,9 +748,10 @@ function standing(
 export function longSpan(
   people: readonly TellPerson[],
   asked: AskedTime,
-  { topic, judged, light }: { topic: TimesTopic; judged: boolean; light?: boolean },
+  { judged, light, ...matter }: Matter & { judged: boolean; light?: boolean },
   lang: SheetLang
 ): LongTimes & { result?: number } {
+  const { topic } = matter
   const { today } = people[0].view
   const from = asked.from > today ? asked.from : today
   const { through } = asked
@@ -672,8 +784,8 @@ export function longSpan(
   }
   const s = countOne(people, span, topic)
   const [plus, minus] = [s.plus, s.minus].map((hits) => deciding(people, s, hits, lang))
-  const usable = light ? [] : usableOf(people, { from, through }, topic, lang, { asked: true })
-  const ahead = asked.now ? null : aheadOf(people, from, topic, lang)
+  const usable = light ? [] : usableOf(people, { from, through }, matter, lang, { asked: true })
+  const ahead = asked.now ? null : aheadOf(people, from, matter, lang)
   return {
     ...(judged && !asked.now ? { result: resultOf(goodPart(people, s, topic) ?? s) } : {}),
     lines: [
@@ -684,10 +796,12 @@ export function longSpan(
           plus && `${helpfulThen(lang)}: ${plus}`,
           minus && `${hardThen(lang)}: ${minus}`,
           usableText(usable, lang),
+          ahead?.sign ?? '',
           ahead?.hard ?? '',
         ]),
       ],
     ],
+    before: preparing(today, ahead ? [ahead.span] : []),
     details: light
       ? []
       : [
@@ -714,9 +828,10 @@ const after = ({ year, month }: NamedMonth, n: number): NamedMonth => {
 export function longMonth(
   people: readonly TellPerson[],
   month: NamedMonth,
-  topic: TimesTopic | null,
+  matter: Matter | null,
   lang: SheetLang
-): Pick<LongTimes, 'lines' | 'details'> {
+): Pick<LongTimes, 'lines' | 'details' | 'before'> {
+  const topic = matter?.topic ?? null
   const asked = monthRange(month)
   const last = monthRange(after(month, MONTHS_AFTER))
   const { today } = people[0].view
@@ -744,18 +859,19 @@ export function longMonth(
         '정확한 날과 그다음 석 달은 위에 있음'
       )
     : ''
-  const usable = counted && topic ? usableOf(people, span, topic, lang, { asked: true }) : []
-  const ahead = counted && topic ? aheadOf(people, span.from, topic, lang) : null
+  const usable = counted && matter ? usableOf(people, span, matter, lang, { asked: true }) : []
+  const ahead = counted && matter ? aheadOf(people, span.from, matter, lang) : null
   return {
     lines:
       text || more
         ? [
             [
               L(lang, `The month they ask about (${name})`, `물은 달(${name})`),
-              lineOf([text, usableText(usable, lang), ahead?.hard ?? '', more]),
+              lineOf([text, usableText(usable, lang), ahead?.sign ?? '', ahead?.hard ?? '', more]),
             ],
           ]
         : [],
+    before: preparing(today, ahead ? [ahead.span] : []),
     details: counted
       ? [
           detail(

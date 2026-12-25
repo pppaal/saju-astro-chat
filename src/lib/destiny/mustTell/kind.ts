@@ -48,6 +48,8 @@ export interface TellAsk {
   small?: true
   /** 긴 메모: 가게를 여는 일인가 — 손님 이야기도 답이다. */
   shop?: true
+  /** 긴 메모: 계약할 자리가 있는 일인가 — 가게와 사무실, 이사, 두 사람이 함께 살 집. */
+  place?: true
   /** 긴 메모: 세 해보다 먼 때도 답인가 — 인생 전체, '언제부터 좀 편해질까요?'. */
   later?: true
 }
@@ -195,6 +197,16 @@ const THESE_DAYS =
 const SHOP = re(
   `${START}(?:가게|카페|식당|매장|점포|장사|공방|학원|미용실|쇼핑몰)|창업|개업`,
   '\\b(?:shop|store|cafe|café|restaurant|bakery|salon|studio|food\\s+truck|start(?:ing)?\\s+(?:a|my)\\s+(?:own\\s+|small\\s+)?business)(?![a-z])'
+)
+/** 빌리는 자리 — 긴 메모만 읽는다. */
+const PREMISES = re(
+  '임대|상가|권리금|사무실[을를]?\\s*(?:얻|구하|구해|내[고도려면]|차리|계약)',
+  '\\b(?:leas(?:e|ing)|storefront|office\\s+space|rent(?:ing)?\\s+(?:an?\\s+|the\\s+)?(?:office|space|shop|place))\\b'
+)
+/** 두 사람이 함께 살 집 — 긴 메모만 읽는다. */
+const ONE_HOME = re(
+  '(?:같이|함께)\\s*살(?!면서|다가)|동거|살림[을]?\\s*합|신혼\\s?집|합가',
+  '\\b(?:mov(?:e|ing)\\s+in|liv(?:e|ing)\\s+together)\\b'
 )
 /** 며칠 안에 할 작은 일 — '답장할까요?', 'Should I answer?'. 긴 메모만 읽는다. */
 const SMALL_STEP = re(
@@ -411,14 +423,18 @@ function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions
     !months &&
     !['whole', 'who', 'year'].includes(ask.kind) &&
     SMALL_STEP.test(asking)
+  const about = [ask.kind, also]
+  const working = about.includes('work') || about.includes('money')
+  const place = pair
+    ? ask.kind !== 'quarrel' && (ONE_HOME.test(text) || MOVING.test(text))
+    : about.includes('moving') || (working && (SHOP.test(text) || PREMISES.test(text)))
   return {
     ...ask,
     ...(also ? { also } : {}),
     ...(nowAsked || small ? { now: true } : {}),
     ...(small ? { small: true } : {}),
-    ...([ask.kind, also].some((x) => x === 'work' || x === 'money') && SHOP.test(text)
-      ? { shop: true }
-      : {}),
+    ...(working && SHOP.test(text) ? { shop: true } : {}),
+    ...(place ? { place: true } : {}),
     ...(later ? { later: true } : {}),
   }
 }

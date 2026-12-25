@@ -127,6 +127,13 @@ function usableOf(text: string): Usable {
 /** The spans at the end of a line of the list. */
 const usableIn = (line: TellLine): string[] =>
   /(?:쓸 수 있는 동안|usable spans): ([^/]+)/.exec(line.text)?.[1].trim().split(', ') ?? []
+/** The best weeks for a signature in the months before a time; one of the first groups is there when none are good. */
+const SIGN =
+  /(?:그 앞에 계약하고 서명하기 (?:가장 나은 때|(좋은 때는 없음), 그나마 나은 때)|(?:best weeks|(no good weeks)) before it to sign(?:, the least difficult)?): ([^/]+)/
+const signOf = (text: string) => {
+  const m = SIGN.exec(text)
+  return m && { none: !!(m[1] ?? m[2]), weeks: usableOf(m[3].trim()) }
+}
 const AHEAD = /^(?:그 앞 넉 달|four months before it): (.+)$/
 const LABELS =
   /^(\{[AB]\} )?(월운|유월|도움 되는 각|힘든 각|그 밖의 각|saju months|Zi Wei months|helpful contacts|hard contacts|other contacts): (.+)$/
@@ -555,6 +562,155 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     // Only where the three months have nothing else to say.
     expect(same / all).toBeLessThan(0.1)
   }, 60_000)
+
+  it('the months before a shop or a home look at the premises, and the weeks to sign have both sides', async () => {
+    const wrong: string[] = []
+    const seen = { all: 0, mixed: 0, none: 0, snag: 0 }
+    /** The days in which money gets stuck at the premises, from the Zi Wei months of the tables. */
+    const stuck = (tables: string, who: string) =>
+      (
+        tables
+          .split(/\n\n+/)
+          .find((b) =>
+            new RegExp(`^\\[${who ? `${who}: ` : ''}(?:자미두수 유월|ZI WEI MONTHS)`).test(b)
+          ) ?? ''
+      )
+        .split('\n')
+        .filter((x) => /화기 [^,|]+\(전택궁\)|Ji [A-Z][\w ]+ \(Property\)/.test(x))
+        .map((x) => [x.slice(0, 10), x.slice(11, 21)] as const)
+    const shared = (a: readonly [string, string], b: readonly [string, string]) =>
+      dayCount(a[0] > b[0] ? a[0] : b[0], a[1] < b[1] ? a[1] : b[1])
+    function check(note: string, tables: string, people: string[], day: string, name: string) {
+      const { above, list } = split(note)
+      for (const block of blocksOf(above)) {
+        const { ahead } = block
+        const line = linesOf(list).find((x) => block.title.startsWith(`${x.topic}, `))!
+        const said = signOf(line.text)
+        const [start] = daysOf(line, day)
+        if (!ahead || dayCount(ahead.from, start) < 28 + 14) {
+          if (said) wrong.push(`${name} | ${line.topic}: weeks to sign without months before it`)
+          continue
+        }
+        const own = (all: string[], who: string) =>
+          all.filter((f) => !who || f.startsWith(`${who} `))
+        for (const who of people)
+          for (const row of stuck(tables, who))
+            if (shared(row, [ahead.from, ahead.through]) >= 15) {
+              seen.snag++
+              if (!own(ahead.minus, who).some((f) => /전택궁|Property/.test(f)))
+                wrong.push(`${name} | ${line.topic}: premises left out ${row.join()}`)
+            }
+        if (!said) {
+          wrong.push(`${name} | ${line.topic}: no weeks to sign`)
+          continue
+        }
+        const { weeks } = said
+        const days = [weeks.from, weeks.through] as const
+        seen.all++
+        if (said.none) seen.none++
+        if (weeks.mixed) seen.mixed++
+        const at = `${name} | ${line.topic} ${days.join('~')}`
+        if (weeks.mixed !== (weeks.plus.length > 0 && weeks.minus.length > 0))
+          wrong.push(`${at}: mark`)
+        const length = dayCount(...days)
+        if (length < 14 || length > 31) wrong.push(`${at}: ${length} days`)
+        // Time is left for the loan, the works and the boxes.
+        if (weeks.from < ahead.from || dayCount(weeks.through, start) < 29)
+          wrong.push(`${at}: outside`)
+        for (const who of people) {
+          for (const row of stuck(tables, who))
+            if (
+              shared(row, days) >= 5 &&
+              !own(weeks.minus, who).some((f) => /전택궁|Property/.test(f))
+            )
+              wrong.push(`${at}: the premises are not in it`)
+          if (said.none) continue
+          const near = tableContacts(tables, who).filter(
+            (c) =>
+              isHard(c) &&
+              dayCount(weeks.from, c.slice(0, 10)) > -6 &&
+              dayCount(c.slice(0, 10), weeks.through) > -6
+          )
+          if (near.length) wrong.push(`${at}: near ${near.join()}`)
+          for (const row of monthTable(tables, who))
+            if (
+              DAY_CLASH.test(row.split(' | ').pop()!) &&
+              shared([row.slice(0, 10), row.slice(11, 21)], days) > 0
+            )
+              wrong.push(`${at}: in a clashing month`)
+        }
+      }
+    }
+    for (const [i, c] of sheetCases(24, 505).entries()) {
+      if (c.person.birthTimeUnknown) continue
+      const lang = i % 2 ? 'ko' : 'en'
+      const own = {
+        now: c.now,
+        viewerTimeZone: c.viewerTimeZone,
+        sources: BOTH,
+        ziwei: true,
+        lang,
+      } as const
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
+      const question =
+        lang === 'ko' ? '내년 가을에 가게를 열어도 될까요?' : 'Should I open my own shop next fall?'
+      const note = await buildMustTell(c.person, { ...LONG, ...own, question })
+      if (!note) continue
+      check(note, textOf(await buildRawTables(c.person, own)), [''], day, describeCase(c))
+    }
+    for (const c of coupleCases(16, 41)) {
+      const input = coupleInput(c)
+      if (input.a.birthTimeUnknown || input.b.birthTimeUnknown) continue
+      const own = {
+        now: c.now,
+        viewerTimeZone: c.viewerTimeZone,
+        sources: BOTH,
+        ziwei: true,
+        lang: 'ko',
+      } as const
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: c.viewerTimeZone }).format(c.now)
+      const question = '우리 내년 가을에 같이 살아도 될까요?'
+      const note = await buildCoupleMustTell(
+        { ...input, relation: 'lover' },
+        { ...LONG, ...own, question }
+      )
+      if (!note) continue
+      const tables = textOf(await buildCoupleRawTables({ ...input, relation: 'lover' }, own))
+      check(note, tables, ['{A}', '{B}'], day, describeCouple(c))
+    }
+    expect(wrong).toEqual([])
+    expect(seen.all).toBeGreaterThan(25)
+    expect(seen.mixed).toBeGreaterThan(5)
+    expect(seen.snag).toBeGreaterThan(5)
+    // Nothing to sign: no such weeks. About money no day is said.
+    expect(await ask('언제 결혼해?')).not.toMatch(SIGN)
+    expect(await ask('돈은 언제 좋아져요?')).not.toMatch(SIGN)
+  }, 240_000)
+
+  it('the next answer brings no new warning about the weeks the first one gave for signing', async () => {
+    const owner = born('1985-05-09', '13:20', 'female')
+    const first = '내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.'
+    const told = linesOf(split(await ask(first, {}, owner)).list)
+    const good = told.find((x) => /^좋은 때 1/.test(x.topic))!
+    const { weeks } = signOf(good.text)!
+    // One good and one hard thing about them, and the snag at the premises is told in the first answer.
+    expect(weeks.plus.length).toBeGreaterThan(0)
+    expect(weeks.minus.length).toBeGreaterThan(0)
+    expect(good.text).toMatch(/준비하는 앞 넉 달에 힘든 때: [^/]*전택궁/)
+    const year = told.find((x) => x.topic === '시작하고 나서 첫해')!
+    const winter = year.text.split(' // ').find((x) => x.startsWith('2027년 12월'))!
+    expect(winter).toMatch(/힘듦: [^|]*전택궁/)
+    const [start] = daysOf(good, today)
+    const early = new Date(Date.parse(`${start.slice(0, 7)}-01`))
+    early.setUTCMonth(early.getUTCMonth() - 4)
+    const from = early.toISOString().slice(0, 10)
+    const next = await ask('그럼 돈은 언제부터 좀 편해질까요?', { earlier: [first] }, owner)
+    const care = linesOf(split(next).list).filter((x) => /조심할 때/.test(x.topic))
+    for (const x of care) {
+      const [a, b] = daysOf(x, today)
+      expect(b < from || a >= start, x.text).toBe(true)
+    }
+  })
 
   it('an everyday question brings the people, the home and the money around it', async () => {
     const shop = topics(await ask('내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.'))

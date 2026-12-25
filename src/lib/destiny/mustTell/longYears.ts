@@ -15,7 +15,7 @@ import {
   type Fact,
   type TellPerson,
 } from '@/lib/destiny/mustTell/facts'
-import { SEATS, type LongTimes } from '@/lib/destiny/mustTell/longTimes'
+import { seatsOf, type LongTimes, type Matter } from '@/lib/destiny/mustTell/longTimes'
 import type { Point } from '@/lib/destiny/mustTell/points'
 import { halves, type Season } from '@/lib/destiny/mustTell/text'
 import {
@@ -49,7 +49,8 @@ interface YearOf {
   one: { good?: string; hard?: string }
 }
 /** 한 사람의 한 해 — 세운, 유년, 프로펙션, 그 해의 목성·토성 회귀를 도움 되는 쪽과 힘든 쪽으로. */
-function yearOf(p: TellPerson, year: number, topic: TimesTopic, lang: SheetLang): YearOf {
+function yearOf(p: TellPerson, year: number, matter: Matter, lang: SheetLang): YearOf {
+  const { topic } = matter
   const s = inYear(year)
   const pair = yearPair(p, year)
   const { plus, minus } = pair
@@ -61,7 +62,7 @@ function yearOf(p: TellPerson, year: number, topic: TimesTopic, lang: SheetLang)
   const inHouse = p.lords.some((x) => x.age === age && x.activatedHouse === RULE[topic].house)
   const changes = ziweiFacts(p, lang).yearChanges(year)
   const seated = (id: 'lu' | 'ji') =>
-    changes.some((x) => x.id === id && SEATS[topic].includes(x.palace))
+    changes.some((x) => x.id === id && seatsOf(matter).includes(x.palace))
   const texts = (id: 'lu' | 'ji') => changes.filter((x) => x.id === id).map((x) => x.text)
   const good = [...(pair ? whyOf(p, 'year', s, plus, lang) : []), ...texts('lu')]
   const hard = [...(pair ? whyOf(p, 'year', s, minus, lang) : []), ...texts('ji')]
@@ -100,14 +101,14 @@ const MOST = { better: 3, harder: 2 }
  */
 export function laterYears(
   people: readonly TellPerson[],
-  topic: TimesTopic,
+  matter: Matter,
   told: ReadonlySet<number>,
   lang: SheetLang
 ): Pick<LongTimes, 'lines' | 'details'> {
   const { today } = people[0].view
   const first = sajuYearOf(today) + 1
   const years = Array.from({ length: YEARS_AHEAD }, (_, i) => first + i).map((year) => {
-    const each = people.map((p) => ({ p, ...yearOf(p, year, topic, lang) }))
+    const each = people.map((p) => ({ p, ...yearOf(p, year, matter, lang) }))
     return { year, each, result: each.reduce((n, x) => n + x.result, 0) }
   })
   const rows = years.flatMap(({ year, each }) =>

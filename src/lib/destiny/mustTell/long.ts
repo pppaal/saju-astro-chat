@@ -91,6 +91,8 @@ interface Said {
   facts: Set<string>
   times: Set<string>
   seasons: Set<string>
+  /** 앞의 답들이 고른 때를 준비하는 계절. */
+  prepared: Set<string>
 }
 
 function write(
@@ -130,8 +132,11 @@ function write(
 
   const another = said.seasons.size > 0
   // 때를 고르지 않는 질문이면 두루의 사실만 — 결혼한 사람에게 짝을 만날 때를 세지 않는다. 돈이면 날을 말하지 않는다.
+  const { place } = ask
+  const matter = plan.topic && { topic: plan.topic, place }
   const counted = {
     topic: plan.topic ?? (ask.kind === 'money' ? 'money' : 'general'),
+    place,
     judged: !!plan.topic,
     light: ask.small,
   } as const
@@ -144,7 +149,7 @@ function write(
     x.seasons.forEach((s) => said.seasons.add(s))
     return { ...x, lines }
   })
-  const asked = [...spanned, ...months.map((m) => longMonth(people, m, plan.topic, lang))]
+  const asked = [...spanned, ...months.map((m) => longMonth(people, m, matter, lang))]
   const firstAsked = ask.now
     ? today
     : [...spans.map((x) => x.from), ...months.map((m) => monthRange(m).from)].sort()[0]
@@ -161,13 +166,14 @@ function write(
   const again = said.times.has(key) && !ask.when
   // 지금 벌어진 일이면 다음 두세 달이 답이다 — 먼 때를 더 꺼내지 않는다.
   const times: LongTimes | null =
-    plan.topic && !again && !ask.now
+    matter && !again && !ask.now
       ? longTimes(
           people,
-          plan.topic,
+          matter,
           {
             years: near ? [] : ask.years,
             skip: said.seasons,
+            prepared: new Set(said.prepared),
             another,
             until,
             most: unasked ? 1 : 2,
@@ -181,18 +187,20 @@ function write(
       : null
   said.times.add(key)
   times?.seasons.forEach((s) => said.seasons.add(s))
+  for (const x of [...asked, ...(times ? [times] : [])])
+    x.before?.forEach((s) => said.prepared.add(s))
   // 시작하고 나서 한 해 — 물은 때부터, 아니면 고른 때부터. 이 대화에서 한 번만.
   const start = ask.now || unasked ? undefined : near ? firstAsked : times?.start
   const steps =
-    start && plan.topic && !said.times.has('first year')
-      ? [{ lines: firstYear(people, start, plan.topic, lang) }]
+    start && matter && !said.times.has('first year')
+      ? [{ lines: firstYear(people, start, matter, lang) }]
       : []
   if (steps[0]?.lines.length) said.times.add('first year')
   const small = ask.small ? [{ lines: smallStep(people, lang) }] : []
   said.asks += 1
   // 이 대화에서 고른 때가 든 해는 '나은 해', '힘든 해'로 다시 부르지 않는다.
   const chosen = new Set([...said.seasons].map((s) => Number(s.split('-')[0])))
-  const years = far ? [laterYears(people, far, chosen, lang)] : []
+  const years = far ? [laterYears(people, { topic: far, place }, chosen, lang)] : []
   const all = [small, asked, [{ lines }], times ? [times] : [], steps, years].flatMap((xs) =>
     xs.flatMap((x) => x.lines)
   )
@@ -214,6 +222,7 @@ export function writeLongList(
     facts: new Set(),
     times: new Set(),
     seasons: new Set(),
+    prepared: new Set(),
   }
   return asks.reduce(
     (_, x) => write(people, x, planOf(x.ask, new Set(said.topics)), said, lang),
