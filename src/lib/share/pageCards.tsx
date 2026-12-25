@@ -13,14 +13,8 @@ import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
 import { loadOgFonts } from '@/lib/share/ogFont'
 import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
 import { bandArt } from './bandArt'
-import {
-  askAboutTwo,
-  lifeCurve,
-  oneCard,
-  pillarsInWheel,
-  twoRings,
-  type CardArt,
-} from './pageCardArt'
+import { oneDeckCard } from './deckCardArt'
+import { askAboutTwo, lifeCurve, pillarsInWheel, twoRings, type CardArt } from './pageCardArt'
 import { PAPER_CARD_SIZE, PaperCard } from './paperCard'
 
 interface CardWords {
@@ -144,7 +138,7 @@ export const PAGE_CARDS = {
   },
   'tarot-daily': {
     path: '/tarot/daily',
-    art: oneCard,
+    art: () => oneDeckCard(),
     en: {
       headline: 'Your tarot card for today',
       sub: 'One card and a short message. A new draw every day.',

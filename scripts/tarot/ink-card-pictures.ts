@@ -1,12 +1,12 @@
 // Presses the pictures of the ink deck (src/lib/tarot/inkDeck), so that a page shows a card with a
 // plain <img> and no drawing code reaches the browser.
 //
-//   npx tsx scripts/tarot/ink-card-pictures.ts                             all 78, into public/
+//   npx tsx scripts/tarot/ink-card-pictures.ts                             all 78 and the back, into public/
 //   npx tsx scripts/tarot/ink-card-pictures.ts --deck <folder> --out <folder> 0 9 24
 //
 // writes a large and a small webp per card, at the addresses src/lib/tarot/cardPicture.ts gives them.
-// With all 78 in place, set CARD_LOOK in that file to 'ink'. When a card is drawn anew, raise the
-// number in INK_FOLDER there first: browsers keep the old picture for a year.
+// Pages show them while TAROT_TABLE is on. When a card is drawn anew, raise the number in INK_FOLDER
+// there first: browsers keep the old picture for a year.
 //
 // The deck draws on a browser canvas, so this starts a browser: the one Playwright brings, or the one
 // at CHROMIUM_PATH.
@@ -18,7 +18,7 @@ import { parseArgs } from 'node:util'
 import { chromium } from '@playwright/test'
 import sharp from 'sharp'
 import ts from 'typescript'
-import { CARD_COUNT, cardPicture } from '@/lib/tarot/cardPicture'
+import { CARD_COUNT, cardPicture, INK_BACK } from '@/lib/tarot/cardPicture'
 
 const ROOT = resolve(__dirname, '../..')
 const FONT = join(ROOT, 'src/lib/social/cardDesign/ink/fonts/InkSerif-500.ttf')
@@ -33,9 +33,18 @@ const { values, positionals } = parseArgs({
 })
 const deck = resolve(values.deck)
 const out = resolve(values.out)
+const BACK = -1
 const cardIds = positionals.length
   ? positionals.map(Number)
-  : Array.from({ length: CARD_COUNT }, (_, id) => id)
+  : [...Array.from({ length: CARD_COUNT }, (_, id) => id), BACK]
+
+/** The files of one card. The back is only ever shown small. */
+function filesOf(id: number) {
+  if (id === BACK) return { small: { src: INK_BACK, width: 300, height: 500 } }
+  const [large, small] = (['large', 'small'] as const).map((size) => cardPicture(id, size, 'ink'))
+  if (!large || !small) throw new Error(`There is no card ${id}`)
+  return { large, small }
+}
 
 /** Nobody else sees this address: every request to it is answered below. */
 const HOME = 'http://ink.deck/'
@@ -44,7 +53,7 @@ const PAGE = `<!doctype html><script type="module">
   import { drawInk, INK_PRESS_FONT, makeCanvas } from '/press'
   document.fonts.add(await new FontFace(INK_PRESS_FONT, 'url(/font)', { weight: '500' }).load())
   window.pressCard = async (cardId, width, height) => {
-    const { default: card } = await import('/cards/' + inkIdOf(cardId))
+    const { default: card } = await import('/cards/' + (cardId < 0 ? 'back' : inkIdOf(cardId)))
     const canvas = makeCanvas(width, height)
     drawInk(canvas.getContext('2d'), card, 0, 0, width)
     return canvas.toDataURL('image/png')
@@ -78,13 +87,10 @@ async function main() {
 
     let bytes = 0
     for (const id of cardIds) {
-      const [large, small] = (['large', 'small'] as const).map((s) => cardPicture(id, s, 'ink'))
-      if (!large || !small) throw new Error(`There is no card ${id}`)
-      const url = await page.evaluate<string>(
-        `window.pressCard(${id}, ${large.width}, ${large.height})`
-      )
+      const files = filesOf(id)
+      const url = await page.evaluate<string>(`window.pressCard(${id}, 600, 1000)`)
       const png = Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')
-      for (const [size, { src, width, height }] of Object.entries({ large, small })) {
+      for (const [size, { src, width, height }] of Object.entries(files)) {
         const file = join(out, src)
         await mkdir(dirname(file), { recursive: true })
         const { size: written } = await sharp(png)
@@ -93,9 +99,9 @@ async function main() {
           .toFile(file)
         bytes += written
       }
-      process.stdout.write(`  ${large.src}\n`)
+      process.stdout.write(`  ${files.small.src}\n`)
     }
-    process.stdout.write(`  ${cardIds.length} cards, ${Math.round(bytes / 1024)} KB\n`)
+    process.stdout.write(`  ${cardIds.length} pictures, ${Math.round(bytes / 1024)} KB\n`)
   } finally {
     await browser.close()
   }

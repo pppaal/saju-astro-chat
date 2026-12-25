@@ -21,6 +21,7 @@ import {
   SUIT_LABELS,
   SUIT_ORDER,
 } from '@/lib/tarot/cardPages'
+import { cardLookNow } from '@/lib/tarot/table/flag'
 import { DailyStep } from './DailyStep'
 import styles from './deck.module.css'
 import { CARD_WORDS } from './words'
@@ -61,7 +62,7 @@ export async function generateMetadata(): Promise<Metadata> {
         ],
       },
       canonicalUrl: `${baseUrl}/tarot/cards`,
-      ogImage: '/og/home',
+      ogImage: cardLookNow() === 'ink' ? '/og/tarot' : '/og/home',
     },
     locale
   )

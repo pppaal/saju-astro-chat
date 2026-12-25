@@ -1,0 +1,5 @@
+/* 말이 다 나온 다음 글 끝에. */
+.fine {
+  composes: fine from './TarotTable.module.css';
+  margin: 14px 0 0;
+}

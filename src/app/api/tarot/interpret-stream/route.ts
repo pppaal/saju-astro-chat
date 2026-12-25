@@ -36,6 +36,15 @@ import { refundCreditsOnce } from '@/lib/credits/refundOnce'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import { ensureTarotReadingRecord } from '@/lib/tarot/ensureReadingRecord'
+import { careFor } from '@/lib/tarot/table/care'
+import { typedText } from '@/lib/tarot/table/request'
+import {
+  buildTablePrompts,
+  tableMaxTokens,
+  tableRequestIn,
+  visitorToday,
+  withSeats,
+} from '@/lib/tarot/table/server'
 import { createHash } from 'crypto'
 
 // 단일 Claude 호출의 최대 wall-clock — Sonnet 4.5 + 7장 streaming 기준
@@ -44,6 +53,7 @@ const CLAUDE_TIMEOUT_MS = 60000
 
 // 모델은 비용 정책(SSOT)이 정한다. 메트릭/로그 태그에 쓸 모델명만 여기서 해석.
 const TAROT_INTERPRET_MODEL = resolveLlmPolicy('tarot.interpret').model
+const TAROT_TABLE_MODEL = resolveLlmPolicy('tarot.table').model
 
 // 끊긴 턴의 완성 리딩(raw JSON 문자열)을 잠깐 보관하는 캐시 키 — result
 // 엔드포인트가 같은 키로 읽음. userId 를 키에 포함해 ownership 검증 (다른
@@ -62,7 +72,7 @@ const TURN_RESULT_TTL_SEC = 1800
 // "이미 결제한 그 리딩" 을 그대로 돌려주고, 캐시가 없을 때만 재생성으로 폴백한다.
 // ownerKey(로그인=user, 게스트=fingerprint)를 키에 포함해 타인 조회 차단.
 // nonce 는 이미 ownerKey 스코프라 여기선 nonce 만으로 충분하지만 방어적으로 함께.
-const tarotDrawResultKey = (ownerKey: string, nonce: string) =>
+export const tarotDrawResultKey = (ownerKey: string, nonce: string) =>
   `tarot:draw-result:${ownerKey}:${nonce}`
 
 // nonce replay 캐시 TTL — draw-nonce TTL(6h) 과 맞춰, replay 가 유효한 창
@@ -102,17 +112,18 @@ function streamRawReading(jsonText: string, extraHeaders?: Record<string, string
 const drawNonceStore = createDrawNonceStore('tarot-draw')
 
 // 차감 후 Claude 호출이 실패해 사용자가 가치를 못 받은 경우 호출 — refundCredits.
+// 이번 호출로 실제로 돌려줬을 때만 true.
 async function refundOnFailure(
   creditResult: Awaited<ReturnType<typeof checkAndConsumeCredits>> | null,
   reason: string,
   amount: number,
   errorMessage?: string,
   idempotencyKey?: string | null
-) {
-  if (!creditResult?.userId || !creditResult.chargedAs) return
+): Promise<boolean> {
+  if (!creditResult?.userId || !creditResult.chargedAs) return false
   try {
     // Idempotent: every failure path may call this, but a turn refunds once.
-    await refundCreditsOnce(idempotencyKey ?? null, {
+    return await refundCreditsOnce(idempotencyKey ?? null, {
       userId: creditResult.userId,
       creditType: creditResult.chargedAs,
       amount,
@@ -126,6 +137,7 @@ async function refundOnFailure(
       reason,
       userId: creditResult.userId,
     })
+    return false
   }
 }
 
@@ -135,13 +147,16 @@ function streamJsonPayload(
     cards: { position: string; interpretation: string }[]
     advice: string
   },
-  extraHeaders?: Record<string, string>
+  extraHeaders?: Record<string, string>,
+  // 테이블 요청에만: 이 턴의 크레딧을 돌려줬는지 한 줄 더 보낸다.
+  refunded?: boolean
 ): Response {
   const encoder = new TextEncoder()
   const jsonText = JSON.stringify(payload)
   const stream = new ReadableStream({
     start(controller) {
       controller.enqueue(encoder.encode(createSSEEvent({ content: jsonText })))
+      if (refunded !== undefined) controller.enqueue(encoder.encode(createSSEEvent({ refunded })))
       controller.enqueue(encoder.encode(createSSEDoneEvent()))
       controller.close()
     },
@@ -224,18 +239,19 @@ function isUsableReading(fullText: string, expectedCardCount: number): boolean {
 // Vercel 런타임 설정 — 누락되면 default 10s 함수 timeout 에 걸려 Claude
 // 응답 받기 전에 함수가 죽는다 (운영에서 "카드를 해석하고 있어요..." 무한
 // 루프의 원인이었음). counselor/realtime 과 동일하게 nodejs runtime,
-// force-dynamic, 60s maxDuration 으로 통일.
+// force-dynamic 으로 통일.
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// 90s — Sonnet 4.5 가 5+ 카드 스프레드에서 6000+ 토큰 생성 시 시간이
-// 길어질 수 있어 충분히 여유. compatibility/counselor (90s) 와 통일.
-export const maxDuration = 90
+// 180s — 테이블의 모델은 생각을 먼저 한 뒤에 쓴다. 7장이면 1분을 넘길 수 있고, 환불이 돌 틈까지 둔다.
+// 예전 타로(1분 안팎)는 이 한계에 닿지 않는다.
+export const maxDuration = 180
 
 export async function POST(req: NextRequest) {
   let creditResult: Awaited<ReturnType<typeof checkAndConsumeCredits>> | null = null
   let creditCost = 1
   // Hoisted so the outer catch can pass the same per-turn idempotent refund key.
   let refundKey: string | null = null
+  let fromTable = false
 
   try {
     const guardOptions = {
@@ -272,17 +288,23 @@ export async function POST(req: NextRequest) {
     }
 
     const body = validationResult.data
+    // 새 타로 테이블이 보낸 요청이면 그 부분, 아니면(스위치가 꺼졌거나 "table" 필드가 없으면) null.
+    // null 이면 아래는 모두 예전 그대로다 — 테이블은 프롬프트 · 모델 · 자리 이름만 바꾼다.
+    const table = tableRequestIn(rawBody)
+    fromTable = table !== null
 
     // 안전 가드 — 자살/자해 등 위험 질문이 들어오면 AI 호출 없이 위기 페이로드만
     // 즉시 응답하고 크레딧도 차감하지 않는다 (src/lib/tarot/safety.ts).
-    const safetyQuestion = (body.userQuestion || '').trim()
+    // 테이블에서는 되묻는 질문에 직접 쓴 답도 같이 본다.
+    const safetyQuestion = typedText((body.userQuestion || '').trim(), table?.told ?? null)
     // 로케일 스위치 — 영어 전용(KO_ENABLED=false) 중엔 language 가 'ko' 여도 'en'. 단 위기 안내도
     // 리딩과 같이 질문 언어를 따른다(chatReplyLang) — 한국어로 물으면 한국어 안내(미국 988 · 한국 109).
     const safetyLanguage: 'ko' | 'en' = chatReplyLang(
       safetyQuestion,
       enabledLocale(body.language, 'ko')
     ).lang
-    if (safetyQuestion && isDangerousQuestion(safetyQuestion)) {
+    const needsHelp = table ? careFor(safetyQuestion) !== null : isDangerousQuestion(safetyQuestion)
+    if (safetyQuestion && needsHelp) {
       logger.info('Tarot stream blocked by safety guard', {
         route: 'interpret-stream',
         cards: Array.isArray(body.cards) ? body.cards.length : 0,
@@ -412,8 +434,8 @@ export async function POST(req: NextRequest) {
       cost: number,
       detail: string,
       key: string | null
-    ): Promise<void> => {
-      await refundOnFailure(cr, reason, cost, detail, key)
+    ): Promise<boolean> => {
+      const refunded = await refundOnFailure(cr, reason, cost, detail, key)
       if (drawNonce && consumeResult === 'first') {
         try {
           await drawNonceStore.release(drawNonce, ownerKey)
@@ -421,6 +443,7 @@ export async function POST(req: NextRequest) {
           /* release 실패 무시 — 최악의 경우 replay 는 캐시(없음)→재생성 폴백 */
         }
       }
+      return refunded
     }
 
     const categoryId = body.categoryId
@@ -455,7 +478,7 @@ export async function POST(req: NextRequest) {
     // boolean 이라 안전. 아래 buildInterpretStreamPrompts / buildFallbackPayload
     // 둘 다 이 배열을 사용한다.
     const sani = (s?: string) => (s ? sanitizeForXmlTagBoundary(s) : s)
-    const rawCards: PromptCardInput[] = serverCards
+    const drawnCards: PromptCardInput[] = serverCards
       ? serverCards
       : body.cards.map((c) => ({
           ...c,
@@ -468,6 +491,8 @@ export async function POST(req: NextRequest) {
           keywords: c.keywords?.map((k) => sanitizeForXmlTagBoundary(k)),
           keywordsKo: c.keywordsKo?.map((k) => sanitizeForXmlTagBoundary(k)),
         }))
+    // 테이블은 자리 이름을 질문에서 정한다 — 프롬프트 · 대체 문구 · 저장 기록이 같은 이름을 쓴다.
+    const rawCards = table ? withSeats(drawnCards, body.userQuestion ?? '') : drawnCards
 
     // 끊김 복구용 turnId. 로그인 사용자(context.userId) + turnId 가 둘 다
     // 있을 때만 "복구 가능한 턴". counselor 와 동일하게 slice(0,80).
@@ -498,29 +523,40 @@ export async function POST(req: NextRequest) {
       hasQuestion: Boolean(userQuestion),
     })
 
-    const { systemPrompt, userPrompt: rawUserPrompt } = buildInterpretStreamPrompts({
-      language,
-      spreadTitle,
-      cards: rawCards,
-      userQuestion,
-      // 한국어로 물었는데 화면은 영어 — 화면에 보이는 영어 카드 이름을 한 번 곁들이게.
-      glossScreenCardNames: language === 'ko' && siteLanguage === 'en',
-    })
-
     // 로그인 사용자면 메인페이지 저장 이름으로 호명. context.userId 가
     // 인증 세션을 통과한 유저 ID — 게스트는 null 이라 헬퍼가 자동 null 반환.
     const callerName = await getUserDisplayName(context.userId)
+
+    const { systemPrompt, userPrompt: rawUserPrompt } = table
+      ? await buildTablePrompts({
+          language,
+          today: visitorToday(req, language),
+          cards: rawCards,
+          userQuestion,
+          told: table.told,
+          callerName,
+        })
+      : buildInterpretStreamPrompts({
+          language,
+          spreadTitle,
+          cards: rawCards,
+          userQuestion,
+          // 한국어로 물었는데 화면은 영어 — 화면에 보이는 영어 카드 이름을 한 번 곁들이게.
+          glossScreenCardNames: language === 'ko' && siteLanguage === 'en',
+        })
+
     const callerHeader = callerName
       ? language === 'ko'
         ? `[호출자] ${callerName} — '${callerName}님'으로 정중히 호명하라.\n\n`
         : `[Caller] ${callerName} — address as 'Hi ${callerName},' naturally.\n\n`
       : ''
-    const userPrompt = callerHeader + rawUserPrompt
+    // 테이블 프롬프트에는 이름이 이미 들어 있다.
+    const userPrompt = table ? rawUserPrompt : callerHeader + rawUserPrompt
 
     // Claude 없으면 정적 fallback 으로 즉시 응답 + 크레딧 환불.
     if (!isClaudeAvailable()) {
       logger.warn('Tarot stream missing ANTHROPIC_API_KEY, using fallback')
-      await refundTurn(
+      const refunded = await refundTurn(
         creditResult,
         'tarot_llm_unavailable',
         creditCost,
@@ -528,13 +564,16 @@ export async function POST(req: NextRequest) {
         refundKey
       )
       const fallback = buildFallbackPayload(rawCards, language)
-      return streamJsonPayload(fallback, { 'X-Fallback': '1' })
+      return streamJsonPayload(fallback, { 'X-Fallback': '1' }, table ? refunded : undefined)
     }
 
     // 카드당 ~500 tokens + overall/advice 여유 1200. 7장에서 ~4700 tokens
     // → Haiku 4.5 ~30-45s 안 완료 (이전 6050 tokens 는 60s 한계 직전까지
     // 가서 "예상보다 오래 걸리고 있어요" 무한 루프 회귀의 한 원인).
-    const maxTokens = Math.min(6000, 1200 + rawCards.length * 500)
+    const maxTokens = table
+      ? tableMaxTokens(rawCards.length)
+      : Math.min(6000, 1200 + rawCards.length * 500)
+    const model = table ? TAROT_TABLE_MODEL : TAROT_INTERPRET_MODEL
     const claudeStartTime = Date.now()
 
     logger.info('Tarot stream Claude streaming request', {
@@ -571,22 +610,22 @@ export async function POST(req: NextRequest) {
         abortSignal: upstreamSignal,
         systemPrompt,
         userPrompt,
-        feature: 'tarot.interpret',
+        feature: table ? 'tarot.table' : 'tarot.interpret',
         maxTokens,
         temperature: 0.7,
         timeoutMs: CLAUDE_TIMEOUT_MS,
-        label: 'tarot-stream',
+        label: table ? 'tarot-table' : 'tarot-stream',
         // 하드캡 잘림 신호 — 완성본으로 저장/replay 하지 않도록 아래에서 사용.
         onTruncated: () => {
           truncated = true
         },
       })
     } catch (claudeErr) {
-      recordExternalCall('anthropic', TAROT_INTERPRET_MODEL, 'error', Date.now() - claudeStartTime)
+      recordExternalCall('anthropic', model, 'error', Date.now() - claudeStartTime)
       logger.error('[tarot-stream] Claude initial call failed', {
         error: claudeErr instanceof Error ? claudeErr.message : String(claudeErr),
       })
-      await refundTurn(
+      const refunded = await refundTurn(
         creditResult,
         'tarot_claude_error',
         creditCost,
@@ -594,7 +633,7 @@ export async function POST(req: NextRequest) {
         refundKey
       )
       const fallback = buildFallbackPayload(rawCards, language)
-      return streamJsonPayload(fallback, { 'X-Fallback': '1' })
+      return streamJsonPayload(fallback, { 'X-Fallback': '1' }, table ? refunded : undefined)
     }
 
     // Claude SDK stream → SSE 형식으로 forward. 각 token delta 가 도착하는
@@ -638,6 +677,15 @@ export async function POST(req: NextRequest) {
             /* 캐시 실패 무시 */
           }
         }
+        // 테이블 요청에만 한 줄 더 — 화면이 짐작하지 않고 "돌려드렸다"고 말할 수 있게.
+        const tellRefund = (refunded: boolean): void => {
+          if (!table || clientGone) return
+          try {
+            controller.enqueue(encoder.encode(createSSEEvent({ refunded })))
+          } catch {
+            /* may already be closed */
+          }
+        }
         // Claude 첫 토큰까지 시간이 걸려도 SSE 자체가 살아있음을 확인할 수
         // 있게 즉시 빈 content 이벤트 emit — Vercel/네트워크 buffering 도
         // 깨우는 효과. (한 줄 emit 이라 클라 parser 는 무시 가능 — 빈 content
@@ -663,12 +711,7 @@ export async function POST(req: NextRequest) {
               safeEnqueue(encoder.encode(createSSEEvent({ content: value })))
             }
           }
-          recordExternalCall(
-            'anthropic',
-            TAROT_INTERPRET_MODEL,
-            'success',
-            Date.now() - claudeStartTime
-          )
+          recordExternalCall('anthropic', model, 'success', Date.now() - claudeStartTime)
           // "delivered" 정의 강화: 스트림이 정상 종료했어도 fullText 가 쓸 수
           // 있는 리딩(비어있지 않은 cards 의 유효 JSON)으로 파싱되지 않으면 —
           // 예: 빈 cards 배열 / 파싱 불가 JSON / 필수 필드 누락 — "과금했지만
@@ -682,7 +725,7 @@ export async function POST(req: NextRequest) {
               fullTextLen: fullText.length,
               isRecoverable,
             })
-            await refundTurn(
+            const refunded = await refundTurn(
               creditResult,
               'tarot_empty_reading',
               creditCost,
@@ -693,6 +736,7 @@ export async function POST(req: NextRequest) {
             // 복구 턴에서 클라가 사라졌어도 enqueue 는 안전하게 무시되어야 하므로
             // safeEnqueue 사용 (기존 success path 와 동일 동작).
             safeEnqueue(encoder.encode(createSSEEvent({ content: JSON.stringify(fallback) })))
+            tellRefund(refunded)
             safeEnqueue(encoder.encode(createSSEDoneEvent()))
           } else if (truncated) {
             // 하드 토큰캡에 잘린 리딩 — isUsableReading 은 통과(카드+overall 존재)
@@ -764,12 +808,7 @@ export async function POST(req: NextRequest) {
             safeEnqueue(encoder.encode(createSSEDoneEvent()))
           }
         } catch (streamErr) {
-          recordExternalCall(
-            'anthropic',
-            TAROT_INTERPRET_MODEL,
-            'error',
-            Date.now() - claudeStartTime
-          )
+          recordExternalCall('anthropic', model, 'error', Date.now() - claudeStartTime)
           logger.error('[tarot-stream] Claude stream interrupted', {
             error: streamErr instanceof Error ? streamErr.message : String(streamErr),
             receivedAny,
@@ -784,7 +823,7 @@ export async function POST(req: NextRequest) {
           // 클라가 렌더 못 함).
           const deliveredUsable = receivedAny && isUsableReading(fullText, rawCards.length)
           if (!deliveredUsable) {
-            await refundTurn(
+            const refunded = await refundTurn(
               creditResult,
               receivedAny ? 'tarot_claude_stream_partial' : 'tarot_claude_stream_no_content',
               creditCost,
@@ -807,6 +846,7 @@ export async function POST(req: NextRequest) {
                 /* may already be closed */
               }
             }
+            tellRefund(refunded)
           } else {
             // 쓸 수 있는 리딩이 실제로 전달됨 — 끊김만 알리고(클라가 누적
             // 텍스트로 복원) 과금 유지.
@@ -862,7 +902,7 @@ export async function POST(req: NextRequest) {
     // Charge-without-delivery guard: refund a consumed credit if we threw
     // before the stream started. The inner fallback paths refund-and-return,
     // so this only fires for un-refunded pre-stream failures (no double refund).
-    await refundOnFailure(
+    const refunded = await refundOnFailure(
       creditResult,
       'tarot_handler_error',
       creditCost,
@@ -874,6 +914,8 @@ export async function POST(req: NextRequest) {
       code: ErrorCodes.INTERNAL_ERROR,
       route: 'tarot/interpret-stream',
       originalError: err instanceof Error ? err : new Error(String(err)),
+      // 테이블 요청에만 — 화면이 "확인하고 있어요" 대신 돌려드렸다고 말할 수 있게.
+      headers: fromTable && refunded ? { 'x-tarot-refunded': '1' } : undefined,
     })
   }
 }

@@ -1,0 +1,416 @@
+{
+  "back": { "alt": "The back of a tarot card.", "altKo": "타로 카드의 뒷면." },
+  "m0": {
+    "alt": "A young man with a bundle on a stick stands at the edge of a rock with a rose in his hand, looking up at the sun. A white dog sits behind him.",
+    "altKo": "막대에 보따리를 맨 젊은이가 한 손에 장미를 들고 바위 끝에 서서 해를 올려다본다. 뒤에는 흰 개가 앉아 있다.",
+    "spots": {
+      "light": [150, 196, 112, 108],
+      "face": [318, 292, 74, 78],
+      "dog": [478, 716, 84, 104],
+      "pack": [496, 362, 66, 84],
+      "feet": [306, 786, 142, 40]
+    }
+  },
+  "m1": {
+    "alt": "A young man in a red cloak lifts a wand high in one hand and points at the ground with the other. A sword, a cup, a coin and a staff lie on the table in front of him, the sign of infinity floats above his head, and a lily and two roses grow beside the table.",
+    "altKo": "붉은 망토를 두른 젊은 남자가 한 손으로 지팡이를 높이 들고 다른 손으로 땅을 가리킨다. 앞의 탁자에는 검과 컵, 동전, 막대가 놓여 있고 머리 위에는 무한대 기호가 떠 있다. 탁자 옆에는 백합 한 송이와 장미 두 송이가 피어 있다."
+  },
+  "m2": {
+    "alt": "A calm woman with a moon on her crown sits between a black pillar and a white one, in front of a blue cloth with pomegranates on it. A scroll lies in her lap and a crescent moon at her feet.",
+    "altKo": "머리에 달 관을 쓴 차분한 여자가 검은 기둥과 흰 기둥 사이에 앉아 있다. 뒤에는 석류가 그려진 푸른 천이 걸려 있다. 무릎에는 두루마리가, 발치에는 초승달이 놓여 있다."
+  },
+  "m3": {
+    "alt": "A woman with a long braid and a crown of twelve stars leans back on soft cushions in front of dark trees, a scepter in her hand and pomegranates on her dress. Wheat grows in front of her, and her other hand rests on a heart-shaped shield with the sign of Venus.",
+    "altKo": "긴 머리를 땋고 별 열두 개의 관을 쓴 여자가 짙은 나무들 앞에서 푹신한 방석에 기대앉아 있다. 손에는 홀을 들었고 옷에는 석류가 그려져 있다. 앞에는 밀이 자라고, 다른 손은 금성 기호가 있는 하트 모양 방패에 얹었다.",
+    "spots": {
+      "crown-of-stars": [318, 238, 134, 90],
+      "scepter": [114, 340, 46, 136],
+      "cushions": [502, 500, 54, 102],
+      "wheat": [202, 754, 142, 82],
+      "heart-shield": [440, 734, 108, 104]
+    }
+  },
+  "m4": {
+    "alt": "An old ruler with a black crown and a long white beard sits on a stone throne with two ram heads. He wears a red robe over armor, with a scepter in one hand and a globe with a cross on top in the other. Bare black mountains stand behind him.",
+    "altKo": "검은 왕관을 쓰고 흰 수염을 길게 기른 늙은 왕이 숫양 머리 두 개가 달린 돌 왕좌에 앉아 있다. 갑옷 위에 붉은 옷을 입고, 한 손에는 홀을, 다른 손에는 꼭대기에 십자가가 달린 둥근 구슬을 들었다. 뒤에는 헐벗은 검은 산이 서 있다.",
+    "spots": {
+      "ram-head": [130, 652, 90, 72],
+      "scepter": [106, 392, 50, 104],
+      "globe": [497, 412, 57, 80],
+      "armor": [300, 738, 88, 106],
+      "mountains": [498, 284, 58, 46]
+    }
+  },
+  "m5": {
+    "alt": "An old priest with a kind, round face and a triple crown raises two fingers in blessing and holds a staff with three crossbars. A monk and a girl with a braid stand in front of him, seen from behind, with two crossed keys between them.",
+    "altKo": "둥근 얼굴에 삼층 관을 쓴 온화한 늙은 사제가 두 손가락을 들어 축복하고, 다른 손에는 가로대가 셋인 지팡이를 들었다. 앞에는 수도사와 머리 땋은 소녀가 등을 보이고 서 있고, 둘 사이에 열쇠 두 개가 엇갈려 있다."
+  },
+  "m6": {
+    "alt": "A woman and a man dressed in leaves hold hands under an angel with wide wings and a big red sun. Behind her stand a fruit tree and a smiling snake, behind him a tree of small flames, and a mountain rises between them.",
+    "altKo": "나뭇잎 옷을 입은 여자와 남자가 날개를 활짝 편 천사와 크고 붉은 해 아래에서 손을 잡고 있다. 여자 뒤에는 과일나무와 웃는 뱀이, 남자 뒤에는 작은 불꽃이 달린 나무가 있고, 둘 사이로 산이 보인다."
+  },
+  "m7": {
+    "alt": "A curly-haired young man with a star on his crown stands in a chariot under a cloth full of stars, a short wand in one hand and no reins. A black sphinx and a white sphinx rest in front of the wheels, and two towers stand far behind.",
+    "altKo": "별 관을 쓴 곱슬머리 젊은이가 별무늬 천 아래 전차에 서서 한 손에 짧은 지팡이를 들고 있다. 고삐는 없다. 바퀴 앞에는 검은 스핑크스와 흰 스핑크스가 엎드려 있고, 멀리 뒤에 탑 두 개가 보인다."
+  },
+  "m8": {
+    "alt": "A calm woman with flowers in her dark curls gently holds the jaws of a big golden lion, which wears a garland of flowers around its neck. The sign of infinity floats above her head.",
+    "altKo": "짙은 곱슬머리에 꽃을 꽂은 차분한 여자가 커다란 황금빛 사자의 입을 두 손으로 부드럽게 잡고 있다. 사자는 목에 꽃목걸이를 둘렀고, 여자의 머리 위에는 무한대 기호가 떠 있다.",
+    "spots": {
+      "sign-of-infinity": [212, 152, 80, 38],
+      "woman": [180, 300, 92, 104],
+      "hands": [308, 520, 54, 120],
+      "lion": [412, 474, 142, 136],
+      "garland": [396, 638, 88, 34]
+    }
+  },
+  "m9": {
+    "alt": "An old man with a long white beard stands in the snow at night, holding up a lit lantern with a star in it and leaning on a staff.",
+    "altKo": "긴 흰 수염의 노인이 밤의 눈밭에 서서 별이 든 등불을 들어 올리고, 다른 손으로는 지팡이를 짚고 있다.",
+    "spots": {
+      "light": [196, 376, 82, 104],
+      "face": [312, 262, 78, 88],
+      "hand": [456, 482, 50, 56],
+      "staff": [470, 560, 40, 274],
+      "snow": [138, 790, 94, 76]
+    }
+  },
+  "m10": {
+    "alt": "A sphinx with a sword sits on top of a big green wheel. A snake slides down on the left, and a figure with a jackal’s head climbs up on the right. In the corners an angel, an eagle, a bull and a lion, all with wings, read their books.",
+    "altKo": "커다란 초록 바퀴 꼭대기에 검을 든 스핑크스가 앉아 있다. 왼쪽에서는 뱀이 미끄러져 내려가고, 오른쪽에서는 자칼 머리를 한 이가 기어오른다. 네 귀퉁이에서는 날개 달린 천사와 독수리, 황소, 사자가 책을 읽는다."
+  },
+  "m11": {
+    "alt": "A calm woman with a flat crown and a gray cape sits between two black pillars. She holds a sword upright in one hand and level scales in the other, and the tips of two white shoes show under her black robe.",
+    "altKo": "납작한 관을 쓰고 회색 망토를 두른 차분한 여자가 검은 기둥 두 개 사이에 앉아 있다. 한 손에는 똑바로 세운 검을, 다른 손에는 수평을 이룬 저울을 들었다. 검은 옷자락 아래로 흰 신발 코 두 개가 보인다."
+  },
+  "m12": {
+    "alt": "A man hangs upside down by one foot from a wooden beam with small leaves, his other leg bent behind it, eyes closed, light all around his head.",
+    "altKo": "한 남자가 작은 잎이 돋은 나무 기둥에 한쪽 발이 묶여 거꾸로 매달려 있다. 다른 다리는 그 뒤로 굽혔고, 눈은 감았고, 머리 둘레가 환하다.",
+    "spots": {
+      "light": [300, 718, 134, 126],
+      "face": [300, 730, 72, 74],
+      "foot": [302, 212, 72, 82],
+      "leg": [356, 420, 66, 74],
+      "leaves": [112, 332, 70, 132]
+    }
+  },
+  "m13": {
+    "alt": "A skeleton in black armor rides a white horse and carries a black flag with a white rose. A king lies at rest on the ground, a bishop prays, and a child holds a flower up to the horse while the sun comes up between two towers.",
+    "altKo": "검은 갑옷을 입은 해골이 흰 말을 타고 흰 장미가 그려진 검은 깃발을 들고 있다. 땅에는 왕이 고이 누워 있고, 주교는 기도하고, 아이는 말에게 꽃을 들어 보인다. 두 탑 사이로 해가 떠오른다."
+  },
+  "m14": {
+    "alt": "A blue-haired angel with raised wings pours a long stream of water from one cup into another, one foot in a blue pool and one on land. A path leads to the sun coming up between two hills, and two irises grow on the bank.",
+    "altKo": "푸른 머리의 천사가 날개를 치켜들고 한 컵에서 다른 컵으로 길게 물을 따른다. 한 발은 푸른 물에, 한 발은 땅에 두었다. 언덕 두 개 사이로 떠오르는 해까지 길이 이어지고, 물가에는 붓꽃 두 송이가 피어 있다."
+  },
+  "m15": {
+    "alt": "A horned devil with bat wings and goat legs squats on a block, an upside-down star between his horns, one hand raised and a torch pointing down in the other. A woman and a man stand in front with chains hanging loose around their necks, and she is lifting hers off.",
+    "altKo": "뿔과 박쥐 날개, 염소 다리를 한 악마가 돌덩이 위에 쪼그려 앉아 있다. 뿔 사이에는 뒤집힌 별이 있고, 한 손은 들고 다른 손으로는 횃불을 아래로 향하게 들었다. 앞에 선 여자와 남자의 목에는 사슬이 헐겁게 걸려 있고, 여자는 목에 걸린 사슬을 스스로 벗는 중이다."
+  },
+  "m16": {
+    "alt": "Lightning knocks the crown off a tall tower on a rock. Fire burns in its three windows, and a man and a woman fall through a night sky full of small drops of light.",
+    "altKo": "번개가 바위 위 높은 탑의 왕관을 쳐서 떨어뜨린다. 창문 세 개에서 불이 타오르고, 작은 빛 방울이 가득한 밤하늘로 남자와 여자가 떨어진다."
+  },
+  "m17": {
+    "alt": "A woman in white kneels by a pool, pouring from two jugs at the same time, one into the pool and one onto the ground, one great star and seven small ones above her and a white bird beside her.",
+    "altKo": "흰옷을 입은 여자가 물가에 무릎을 꿇고 두 항아리의 물을 한꺼번에, 하나는 물에 하나는 땅에 따른다. 머리 위에는 큰 별 하나와 작은 별 일곱 개가, 곁에는 흰 새가 있다.",
+    "spots": {
+      "light": [300, 198, 112, 110],
+      "water": [174, 690, 74, 118],
+      "bird": [112, 640, 84, 88],
+      "face": [322, 366, 78, 86],
+      "small-stars": [132, 314, 78, 90]
+    }
+  },
+  "m18": {
+    "alt": "A moon with a sleeping face between two towers, a dog and a wolf howling below it, a path winding up between them and a crayfish climbing out of a pool.",
+    "altKo": "두 탑 사이에 잠든 얼굴의 달이 떠 있다. 그 아래에서 개와 늑대가 울고, 둘 사이로 길이 굽이져 올라가며, 물에서는 가재가 기어 나온다.",
+    "spots": {
+      "light": [300, 262, 160, 158],
+      "dog-and-wolf": [300, 612, 230, 136],
+      "crayfish": [300, 816, 96, 78],
+      "path": [316, 650, 58, 104]
+    }
+  },
+  "m19": {
+    "alt": "A sun with a smiling face shines over a child who rides a white horse and holds a flag, sunflowers looking over a garden wall.",
+    "altKo": "웃는 얼굴의 해가 깃발을 들고 흰 말을 탄 아이를 비춘다. 정원 담 너머로 해바라기들이 내다본다.",
+    "spots": {
+      "light": [300, 208, 126, 122],
+      "rider": [322, 430, 128, 104],
+      "flowers": [486, 500, 84, 82],
+      "horse": [282, 640, 216, 190],
+      "flag": [470, 392, 82, 62]
+    }
+  },
+  "m20": {
+    "alt": "An angel with flying red hair leans out of a cloud and blows a long trumpet with a flag on it. Below, an old man with a long white beard, a child and a woman rise from open boxes with their arms up, in front of dark mountains.",
+    "altKo": "붉은 머리를 날리는 천사가 구름에서 몸을 내밀고 깃발 달린 긴 나팔을 분다. 아래에서는 흰 수염을 길게 기른 노인과 아이와 여자가 열린 상자에서 두 팔을 들고 일어선다. 뒤에는 어두운 산이 있다."
+  },
+  "m21": {
+    "alt": "A dancer wrapped in a flowing scarf holds a short wand in each hand inside an oval wreath of leaves. An angel, an eagle, a bull and a lion fill the four corners.",
+    "altKo": "흐르는 스카프를 두른 무용수가 타원형 잎 화환 안에서 양손에 짧은 지팡이를 들고 춤춘다. 네 귀퉁이에는 천사와 독수리, 황소, 사자가 있다."
+  },
+  "w1": {
+    "alt": "A hand reaches out of a cloud and holds up a thick staff with fresh black leaves and a red glow around its top. A small caterpillar on the lowest leaf looks up, and a castle stands on a hill by quiet water.",
+    "altKo": "구름에서 나온 손이 굵은 지팡이를 들어 올린다. 지팡이 끝에는 검은 새잎이 돋았고 둘레가 붉게 빛난다. 맨 아래 잎에서는 작은 애벌레가 위를 올려다보고, 잔잔한 물가 언덕에는 성이 서 있다."
+  },
+  "w2": {
+    "alt": "A bearded man in a red coat and cap stands at a castle wall above the sea, a globe on one palm and his other hand on a tall staff. A second staff is fixed to the wall behind him.",
+    "altKo": "붉은 외투와 모자 차림의 수염 난 남자가 바다가 내려다보이는 성벽에 서 있다. 한 손바닥에는 지구본을 얹고, 다른 손으로는 긴 지팡이를 짚었다. 뒤쪽 성벽에는 지팡이가 하나 더 고정되어 있다."
+  },
+  "w3": {
+    "alt": "A long-haired person stands between three tall staffs with their back to us, one hand on a staff, watching ships on a red sea under a low sun.",
+    "altKo": "긴 머리의 사람이 높은 지팡이 세 개 사이에 등을 보이고 서 있다. 한 손은 지팡이를 짚고, 낮은 해 아래 붉은 바다의 배들을 바라본다.",
+    "spots": {
+      "light": [160, 330, 84, 84],
+      "ships": [140, 546, 74, 122],
+      "head": [300, 330, 78, 104],
+      "hand": [428, 462, 50, 48]
+    }
+  },
+  "w4": {
+    "alt": "A young woman in a red dress and a man in a red head wrap hold hands and swing each other around, flowers raised in their free hands. A garland of leaves and flowers hangs on four tall staffs above them, and a castle stands on the hill behind.",
+    "altKo": "빨간 치마를 입은 젊은 여자와 빨간 두건을 쓴 남자가 손을 맞잡고 빙글빙글 춤춘다. 남은 손으로는 꽃을 높이 들었다. 위에는 높은 지팡이 네 개에 잎과 꽃을 엮은 줄이 걸려 있고, 뒤 언덕에는 성이 있다."
+  },
+  "w5": {
+    "alt": "Five friends push five red staffs against each other in play until they make a star. One jumps right into the middle, one is down on one knee, one has fallen over and laughs, and one waves.",
+    "altKo": "다섯 친구가 붉은 지팡이 다섯 개를 장난스럽게 맞대어 별 모양을 만든다. 한 사람은 한가운데로 뛰어들고, 한 사람은 한쪽 무릎을 꿇었고, 한 사람은 넘어져서 웃고, 한 사람은 손을 흔든다."
+  },
+  "w6": {
+    "alt": "A rider with a laurel wreath on his head lifts a staff with a second wreath and a red ribbon on it. His white horse walks along a red road with fallen leaves, and people with five more staffs stand behind him.",
+    "altKo": "머리에 월계관을 쓴 사람이 흰 말을 타고, 또 하나의 월계관과 붉은 리본이 달린 지팡이를 들어 올린다. 말은 나뭇잎이 떨어진 붉은 길을 걷고, 뒤에는 지팡이 다섯 개를 든 사람들이 서 있다."
+  },
+  "w7": {
+    "alt": "A broad, bald man with a black beard stands on top of a rock, a boot on one foot and a shoe on the other. He holds a staff across his body with both hands while six more staffs push up at him from below.",
+    "altKo": "검은 수염에 머리가 벗어진 듬직한 남자가 바위 꼭대기에 서 있다. 한 발에는 장화를, 다른 발에는 단화를 신었다. 두 손으로 지팡이를 몸 앞에 가로로 들었고, 아래에서는 지팡이 여섯 개가 치고 올라온다.",
+    "spots": {
+      "face": [310, 206, 62, 78],
+      "staff-across-his-body": [290, 352, 238, 112],
+      "boot-and-shoe": [340, 586, 162, 56],
+      "six-staffs": [300, 766, 246, 108]
+    }
+  },
+  "w8": {
+    "alt": "Eight staffs with small leaves fly down side by side through a red sky, over a white river, dark hills and a small house. A sealed letter hangs from the lowest one.",
+    "altKo": "작은 잎이 달린 지팡이 여덟 개가 붉은 하늘을 나란히 날아 내려온다. 아래에는 흰 강과 어두운 언덕, 작은 집이 있다. 맨 아래 지팡이에는 봉한 편지가 매달려 있다."
+  },
+  "w9": {
+    "alt": "A tired man with red curls and a white bandage around his head holds on to a thick staff with both hands, a patch on his red coat. Eight more staffs stand behind him like a fence, two of them with new leaves.",
+    "altKo": "붉은 곱슬머리에 흰 붕대를 감은 지친 남자가 굵은 지팡이를 두 손으로 붙들고 서 있다. 붉은 외투에는 기운 자국이 있다. 뒤에는 지팡이 여덟 개가 울타리처럼 서 있고, 그중 둘에는 새잎이 돋았다."
+  },
+  "w10": {
+    "alt": "A man walks bent over with ten sticks in his arms toward a small house, a low red sun in front of his face.",
+    "altKo": "한 남자가 막대 열 개를 끌어안고 허리를 굽힌 채 작은 집을 향해 걷는다. 얼굴 앞에는 낮고 붉은 해가 있다.",
+    "spots": {
+      "light": [150, 300, 124, 120],
+      "face": [206, 378, 88, 80],
+      "arms": [326, 512, 158, 76],
+      "load": [348, 420, 212, 300],
+      "house": [102, 606, 60, 70]
+    }
+  },
+  "w11": {
+    "alt": "A girl with red curls and a long red feather in her black cap stands on tiptoe, both hands on a tall staff planted in a small heap of earth. She looks up at the new leaves at its top, which bend down toward her.",
+    "altKo": "붉은 곱슬머리에 검은 모자를 쓴 소녀가 발끝으로 서서, 작은 흙더미에 꽂힌 긴 지팡이를 두 손으로 잡고 있다. 모자에는 긴 붉은 깃털이 달려 있다. 소녀는 지팡이 끝에서 자기 쪽으로 굽은 새잎을 올려다본다."
+  },
+  "w12": {
+    "alt": "A knight with a flame for a plume lifts a sprouting staff while his wild-eyed red horse rears up, front hooves in the air. Three small pyramids stand far behind.",
+    "altKo": "투구에 불꽃 장식을 단 기사가 싹이 난 지팡이를 치켜든다. 눈을 부릅뜬 붉은 말은 앞발을 들고 일어섰고, 멀리 뒤에는 작은 피라미드 세 개가 있다."
+  },
+  "w13": {
+    "alt": "A broad-shouldered woman with black curls and a crown sits square on a red throne topped with flames, a sprouting staff in one hand and a sunflower in the other. A small lion’s head decorates each side of the throne, and a black cat sits between her feet.",
+    "altKo": "검은 곱슬머리에 왕관을 쓴 듬직한 여자가 불꽃이 타오르는 붉은 왕좌에 똑바로 앉아 있다. 한 손에는 싹이 난 지팡이를, 다른 손에는 해바라기를 들었다. 왕좌 양옆에는 작은 사자 머리가 있고, 두 발 사이에는 검은 고양이가 앉아 있다."
+  },
+  "w14": {
+    "alt": "A big man with long red hair and a black crown sits sideways on his throne and leans forward, one hand on a sprouting staff and one fist on his knee. There are white lizards on his black cloak, a lion’s head on the side of the throne and a red salamander at his feet.",
+    "altKo": "긴 붉은 머리에 검은 왕관을 쓴 큰 남자가 왕좌에 옆으로 앉아 몸을 앞으로 기울인다. 한 손은 싹이 난 지팡이를 잡고 한 주먹은 무릎에 얹었다. 검은 망토에는 흰 도마뱀 무늬가 있고, 왕좌 옆면에는 사자 머리가, 발치에는 붉은 도롱뇽이 있다."
+  },
+  "c1": {
+    "alt": "A hand reaches out of a cloud with a black cup on its open palm. The cup runs over in five streams into a pond with water lilies, and a white dove flies down with a twig in its beak.",
+    "altKo": "구름에서 나온 손이 펼친 손바닥 위에 검은 컵을 받치고 있다. 컵에서 넘친 물이 다섯 줄기로 수련이 뜬 연못에 떨어지고, 흰 비둘기가 부리에 잔가지를 물고 내려온다."
+  },
+  "c2": {
+    "alt": "A young man and a young woman face each other, each holding up a cup. Between them two snakes wind around a staff under a lion’s head with wings, and a small house stands on the hill behind.",
+    "altKo": "젊은 남자와 젊은 여자가 마주 보고 서서 컵을 하나씩 들어 올린다. 둘 사이에는 날개 달린 사자 머리 아래로 뱀 두 마리가 지팡이를 감고 있고, 뒤 언덕에는 작은 집이 있다."
+  },
+  "c3": {
+    "alt": "Three women of different ages raise three cups until they touch. The oldest stands in the middle, one has a hand on her friend’s waist, and one wears a wreath of leaves. A pumpkin, an apple and grapes lie at their feet.",
+    "altKo": "나이가 서로 다른 세 여자가 컵 세 개를 높이 들어 맞댄다. 가장 나이 든 여자가 가운데 서 있고, 한 사람은 친구의 허리에 손을 얹었고, 한 사람은 잎 화관을 썼다. 발치에는 호박과 사과와 포도가 있다."
+  },
+  "c4": {
+    "alt": "A young man sits under a big tree with his arms folded and his eyes shut. Three cups stand in front of him, and a hand from a cloud holds out a fourth.",
+    "altKo": "젊은 남자가 큰 나무 아래에서 팔짱을 끼고 눈을 감은 채 앉아 있다. 앞에는 컵 세 개가 놓여 있고, 구름에서 나온 손이 네 번째 컵을 내민다."
+  },
+  "c5": {
+    "alt": "A person in a long black cloak stands with bowed head and closed eyes by three spilled cups. Two full cups stand behind them, and a bridge leads across the river to a house.",
+    "altKo": "긴 검은 망토를 두른 사람이 엎질러진 컵 세 개 옆에서 눈을 감고 고개를 숙이고 있다. 뒤에는 가득 찬 컵 두 개가 서 있고, 강 건너 집으로 다리가 이어진다."
+  },
+  "c6": {
+    "alt": "A girl with a braid gives a small boy a cup with a white flower in it, in front of an old house. Five more cups with flowers stand around them, and a cat sits on the roof.",
+    "altKo": "오래된 집 앞에서 머리 땋은 소녀가 작은 소년에게 흰 꽃이 담긴 컵을 건넨다. 둘레에는 꽃이 담긴 컵 다섯 개가 더 있고, 지붕 위에는 고양이가 앉아 있다."
+  },
+  "c7": {
+    "alt": "A person seen from behind throws up both hands in front of seven cups on clouds. The cups hold a snake, a shining figure under a veil, a head, a castle, a wreath, a jewel and a dragon.",
+    "altKo": "등을 보인 사람이 구름 위의 컵 일곱 개 앞에서 두 손을 번쩍 든다. 컵에는 뱀, 베일을 쓰고 빛나는 사람, 머리, 성, 화환, 보석, 용이 하나씩 들어 있다."
+  },
+  "c8": {
+    "alt": "A person in a dark cloak walks off toward the hills with a staff, under a moon with its eyes closed. Eight cups are left behind, with a gap in the top row.",
+    "altKo": "어두운 망토를 두른 사람이 눈 감은 달 아래 지팡이를 짚고 산 쪽으로 걸어간다. 뒤에는 컵 여덟 개가 남아 있고 윗줄에 빈자리가 하나 있다.",
+    "spots": {
+      "moon": [300, 215, 108, 106],
+      "walker": [355, 500, 82, 156],
+      "gap": [351, 678, 84, 58],
+      "cups": [300, 744, 256, 136]
+    }
+  },
+  "c9": {
+    "alt": "A round man with a big mustache sits on a bench with his eyes shut and his arms folded, smiling. Behind him nine cups stand in a curved row above a hanging black cloth.",
+    "altKo": "콧수염이 덥수룩한 둥근 몸집의 남자가 벤치에 앉아 눈을 감고 팔짱을 낀 채 웃고 있다. 뒤에는 늘어뜨린 검은 천 위로 컵 아홉 개가 둥글게 줄지어 있다."
+  },
+  "c10": {
+    "alt": "A couple seen from behind stands with an arm around each other, raising their other arms to a rainbow with ten cups in it. Two children dance beside them, near a river, trees and a small house.",
+    "altKo": "등을 보인 두 사람이 서로 한 팔로 감싸고, 다른 팔은 컵 열 개가 걸린 무지개를 향해 들어 올린다. 곁에서는 아이 둘이 춤추고, 강과 나무와 작은 집이 보인다."
+  },
+  "c11": {
+    "alt": "A smiling page in a blue head wrap and a black tunic with white flowers holds up a cup, the other hand on the hip, eyes straight ahead. A fish leans out over the rim of the cup, its mouth pointing up past the page, and blue waves roll in front.",
+    "altKo": "파란 두건을 쓰고 흰 꽃무늬 검은 옷을 입은 시종이 정면을 보고 웃으며 한 손으로 컵을 들고, 다른 손은 허리에 얹었다. 컵에서는 물고기가 시종이 아니라 위를 향해 몸을 내밀고, 앞에는 푸른 물결이 넘실댄다."
+  },
+  "c12": {
+    "alt": "A knight with long black hair and shut eyes holds out a blue cup from the back of a white horse. The horse bows its head and lifts one hoof beside a stream.",
+    "altKo": "긴 검은 머리의 기사가 눈을 감은 채 흰 말 위에서 파란 컵을 내민다. 말은 고개를 숙이고 시냇가에서 한쪽 앞발을 들었다."
+  },
+  "c13": {
+    "alt": "A small old woman with a crown sits on a throne of shells by the water, pebbles at her feet. She looks calmly at a closed cup with two small wings, which she holds in both hands.",
+    "altKo": "왕관을 쓴 자그마한 노부인이 물가의 조개 왕좌에 앉아 있다. 발치에는 조약돌이 깔려 있다. 노부인은 작은 날개가 달린 뚜껑 덮인 컵을 두 손으로 들고 차분히 바라본다."
+  },
+  "c14": {
+    "alt": "A broad man with a long black beard sits on a tilting shell throne in the middle of the sea, a level cup in one hand and a scepter with a shell on top in the other. A wave rises beside him, a fish jumps, and a small ship sails behind.",
+    "altKo": "긴 검은 수염의 듬직한 왕이 바다 한가운데 기우뚱한 조개 왕좌에 앉아 있다. 한 손에는 반듯하게 든 컵을, 다른 손에는 조개가 달린 홀을 들었다. 옆에서는 파도가 솟고 물고기가 뛰어오르며, 뒤로 작은 배가 지나간다."
+  },
+  "s1": {
+    "alt": "A hand comes out of a cloud and holds a sword upright through a crown. An olive branch and a palm branch hang from the crown, above mountains that are half in the light and half in the dark.",
+    "altKo": "구름에서 나온 손이 왕관을 꿰뚫은 검을 똑바로 들고 있다. 왕관에는 올리브 가지와 종려 가지가 걸려 있고, 아래의 산은 반은 빛 속에, 반은 어둠 속에 있다."
+  },
+  "s2": {
+    "alt": "A blindfolded woman sits on a stone bench by the evening sea, arms crossed over her chest, a sword in each hand, the two blades pointing up and apart. A thin moon hangs above her, rocks stand in the water, and a small crab sits on the sand.",
+    "altKo": "눈을 가린 여자가 저녁 바닷가 돌 의자에 앉아 두 팔을 가슴 앞에 엇갈린 채 양손에 검을 들고 있다. 검 두 자루는 위로, 서로 다른 쪽을 향한다. 하늘에는 가는 달이 떠 있고, 물에는 바위가, 모래 위에는 작은 게 한 마리가 있다."
+  },
+  "s3": {
+    "alt": "A big dark heart with three swords through it stands under gray clouds and rain. In the wet ground below, a small plant has started to grow.",
+    "altKo": "검 세 자루가 꽂힌 크고 검은 심장이 잿빛 구름과 비 아래 서 있다. 젖은 땅에서는 작은 싹이 돋아나고 있다."
+  },
+  "s4": {
+    "alt": "A stone knight lies on a stone bed with his hands folded and a small dog asleep at his feet. Three swords hang on the wall above him beside a window with a white dove, and one sword lies below him.",
+    "altKo": "돌로 된 기사가 돌 침대에 누워 두 손을 모으고 있다. 발치에는 작은 개가 잠들어 있다. 위쪽 벽에는 검 세 자루가 걸려 있고, 그 옆 창에는 흰 비둘기가 있다. 침대 아래에는 검 한 자루가 놓여 있다."
+  },
+  "s5": {
+    "alt": "A young man with a crooked smile rests two swords on his shoulder and leans on a third, while two more lie on the ground. Behind him two people walk away together by the sea, under torn dark clouds.",
+    "altKo": "젊은 남자가 비뚜름하게 웃으며 검 두 자루를 어깨에 메고 또 한 자루를 짚고 서 있다. 땅에는 검 두 자루가 떨어져 있다. 뒤에서는 두 사람이 찢어진 듯한 먹구름 아래 바닷가를 함께 걸어 멀어진다."
+  },
+  "s6": {
+    "alt": "A ferryman pushes a boat with six swords standing in it toward a calm shore with a small house. A mother sits in front of him with one hand on her child, and the rough water stays behind them.",
+    "altKo": "뱃사공이 검 여섯 자루가 꽂힌 배를 밀어 작은 집이 있는 잔잔한 물가로 간다. 앞에는 어머니가 아이에게 한 손을 얹고 앉아 있고, 거친 물은 뒤에 남는다."
+  },
+  "s7": {
+    "alt": "A man in a cap tiptoes away from some tents at night with five swords in his arms, looking back with a grin. Two swords are left standing in the ground.",
+    "altKo": "모자를 쓴 남자가 밤에 검 다섯 자루를 안고 발끝으로 천막에서 멀어지며 씩 웃는 얼굴로 뒤를 돌아본다. 땅에는 검 두 자루가 꽂힌 채 남아 있다."
+  },
+  "s8": {
+    "alt": "A blindfolded woman with a loose band around her body stands on wet ground among eight upright swords, holding the free end of the band in her own hand. An open, dry path lies in front of her, and a castle stands on a cliff far behind.",
+    "altKo": "눈을 가린 여자가 똑바로 꽂힌 검 여덟 자루 사이 젖은 땅에 서 있다. 몸에 감긴 띠는 헐겁고, 그 끝은 자기 손에 쥐고 있다. 앞에는 마른 길이 트여 있고, 멀리 절벽 위에는 성이 있다."
+  },
+  "s9": {
+    "alt": "A person sits up in bed at night with their face in their hands, below nine swords on the dark wall. A striped cat sits close by on a patchwork quilt.",
+    "altKo": "한 사람이 밤에 침대에서 일어나 앉아 두 손에 얼굴을 묻고 있다. 어두운 벽에는 검 아홉 자루가 걸려 있다. 조각보 이불 위에는 줄무늬 고양이가 가까이 앉아 있다."
+  },
+  "s10": {
+    "alt": "A bearded man lies face down under a dark cloak with his eyes shut and one hand open beside his face, ten swords standing in his back. The night sky lifts, the sun comes up over calm water, and a small bird sits on the last sword.",
+    "altKo": "수염 난 남자가 어두운 망토를 덮고 엎드려 있다. 눈을 감았고 한 손은 얼굴 옆에 펴져 있다. 등에는 검 열 자루가 서 있다. 밤하늘이 걷히고 잔잔한 물 위로 해가 떠오르며, 맨 끝 검에는 작은 새가 앉아 있다."
+  },
+  "s11": {
+    "alt": "A girl stands on a windy hilltop with both hands on a raised sword, her hair and scarf blowing to one side. Heavy clouds hang behind her and three birds fly above.",
+    "altKo": "바람 부는 언덕 꼭대기에서 소녀가 두 손으로 검을 치켜들고 서 있다. 머리카락과 목도리가 한쪽으로 날린다. 뒤에는 무거운 구름이 깔렸고 위에는 새 세 마리가 난다."
+  },
+  "s12": {
+    "alt": "A knight with a raised sword gallops through a dark storm, his plume streaming behind him. His white horse has its ears laid back and its front hooves in the air, and the wind bends two small trees.",
+    "altKo": "기사가 검을 치켜들고 어두운 폭풍 속을 내달린다. 투구 장식이 뒤로 휘날린다. 흰 말은 귀를 뒤로 눕히고 앞발이 땅에서 떠 있으며, 작은 나무 두 그루가 바람에 휜다."
+  },
+  "s13": {
+    "alt": "A tall old woman with a crown sits in profile in a long cloak covered with clouds, a sword upright in one hand and the other hand held out open. There is a butterfly on the dark arch behind her and a single bird in the sky.",
+    "altKo": "왕관을 쓴 키 큰 노부인이 구름무늬 긴 망토를 두르고 옆모습으로 앉아 있다. 한 손에는 검을 똑바로 세웠고, 다른 손은 펴서 내밀었다. 뒤쪽 어두운 아치에는 나비 한 마리가, 하늘에는 새 한 마리가 있다."
+  },
+  "s14": {
+    "alt": "A lean older man with long black hair and a crown faces us from a high white throne under a dark sky, a raised sword in one hand and the other fist on his knee. There is a butterfly on the throne above his crown.",
+    "altKo": "긴 검은 머리에 왕관을 쓴 마른 중년 남자가 어두운 하늘 아래 높은 흰 왕좌에서 정면을 바라본다. 한 손에는 검을 들고 다른 주먹은 무릎에 얹었다. 왕관 위쪽 왕좌에는 나비가 있다."
+  },
+  "p1": {
+    "alt": "A hand comes out of a cloud and holds up one large gold coin with a star on it. Below is a dark garden hedge with a flower arch, an open gate and a lily, and a gold path that leads out to far mountains.",
+    "altKo": "구름에서 나온 손이 별이 새겨진 커다란 금화 하나를 들어 보인다. 아래에는 꽃 아치와 열린 문과 백합이 있는 짙은 정원 울타리가 있고, 금빛 길이 먼 산으로 이어진다."
+  },
+  "p2": {
+    "alt": "A young man in a very tall hat dances on one foot and juggles two coins inside a band shaped like a figure eight on its side. Two small ships ride the high and low waves behind him.",
+    "altKo": "아주 높은 모자를 쓴 젊은이가 한 발로 춤추며, 옆으로 누운 8자 모양 띠 안에서 동전 두 개를 굴린다. 뒤에서는 작은 배 두 척이 높고 낮은 파도를 탄다."
+  },
+  "p3": {
+    "alt": "A mason with a mallet and a chisel stands on a bench and carves the edge of a church arch with three coins in it. A monk and a person in a gold hood hold up the plan.",
+    "altKo": "석공이 받침대에 올라서서 망치와 끌로 교회 아치 가장자리를 새긴다. 아치 안에는 동전 세 개가 있다. 수도사와 금빛 두건을 쓴 사람이 설계도를 펴 들고 있다."
+  },
+  "p4": {
+    "alt": "A king with a hard stare sits on a stone bench, one coin on his crown, one held tight to his chest and one under each foot.",
+    "altKo": "굳은 눈빛의 왕이 돌 의자에 앉아 있다. 동전 하나는 왕관 위에, 하나는 가슴에 꼭 끌어안고, 두 발로 하나씩 밟고 있다.",
+    "spots": {
+      "crown": [300, 184, 76, 82],
+      "face": [299, 304, 66, 62],
+      "coin": [300, 484, 98, 86],
+      "arms": [300, 502, 148, 112],
+      "feet": [300, 826, 134, 56]
+    }
+  },
+  "p5": {
+    "alt": "Two poor people walk through falling snow below a lit church window with five coins in it. A woman wrapped in a shawl goes in front, and a man on crutches follows with a bandaged head and foot.",
+    "altKo": "가난한 두 사람이 동전 다섯 개가 그려진 불 켜진 교회 창 아래로 눈을 맞으며 걷는다. 숄을 두른 여자가 앞서고, 머리와 발에 붕대를 감은 남자가 목발을 짚고 따라간다."
+  },
+  "p6": {
+    "alt": "A merchant with a white head wrap and a long black beard holds scales with two coins in one hand and lets coins fall from the other. A person in a hood and a person with dark curls kneel on either side of him, each holding a coin.",
+    "altKo": "흰 두건에 긴 검은 수염을 한 상인이 한 손에는 동전 두 개가 담긴 저울을 들고, 다른 손으로는 동전을 떨어뜨린다. 양옆에는 두건을 쓴 사람과 검은 곱슬머리의 사람이 무릎을 꿇고 동전을 하나씩 들고 있다."
+  },
+  "p7": {
+    "alt": "A gardener in a straw hat leans on his hoe and looks at a dark round bush with six coins in it and a seventh coin on the ground. A small bird sits on his hat.",
+    "altKo": "밀짚모자를 쓴 정원사가 괭이에 기대어, 동전 여섯 개가 열린 둥글고 짙은 덤불을 바라본다. 땅에는 일곱 번째 동전이 있고, 모자 위에는 작은 새가 앉아 있다."
+  },
+  "p8": {
+    "alt": "A person at a workbench cuts a star into a coin with a hammer and a chisel. Six finished coins hang beside them and one more lies under the bench.",
+    "altKo": "한 사람이 작업대에 앉아 망치와 끌로 동전에 별을 새긴다. 옆에는 다 만든 동전 여섯 개가 걸려 있고 의자 밑에 하나가 더 있다.",
+    "spots": {
+      "coins": [134, 466, 76, 352],
+      "face": [382, 296, 76, 88],
+      "hammer": [494, 322, 64, 96],
+      "work": [286, 536, 88, 86],
+      "coin-on-the-floor": [453, 780, 54, 48]
+    }
+  },
+  "p9": {
+    "alt": "A woman in a long flowered robe stands among grapevines with nine coins in them, one hand over the coins and a hooded falcon on the glove of the other. A snail crawls on the ground.",
+    "altKo": "긴 꽃무늬 옷을 입은 여자가 동전 아홉 개가 열린 포도 덩굴 사이에 서 있다. 한 손은 동전 위에 얹고, 장갑 낀 다른 손에는 눈가리개를 쓴 매를 앉혔다. 땅에는 달팽이가 기어간다."
+  },
+  "p10": {
+    "alt": "A white-bearded old man in a cloak with moons on it sits under a stone arch with ten coins in it and strokes a white dog. A couple stands arm in arm behind him, and a child hugs a black dog.",
+    "altKo": "달무늬 망토를 두른 흰 수염의 노인이 동전 열 개가 박힌 돌 아치 아래 앉아 흰 개를 쓰다듬는다. 뒤에는 남녀가 팔짱을 끼고 서 있고, 아이는 검은 개를 끌어안고 있다."
+  },
+  "p11": {
+    "alt": "A boy with a big round head of black curls holds a large gold coin up to his eyes with both hands, in a field of young plants with one round tree. There is a mended patch on his white tunic.",
+    "altKo": "검은 곱슬머리가 둥글게 부푼 소년이 어린 싹이 자라는 밭에서 커다란 금화를 두 손으로 눈앞까지 들어 올린다. 흰 옷에는 기운 자국이 있고, 멀리 둥근 나무 한 그루가 있다."
+  },
+  "p12": {
+    "alt": "A bearded knight in a golden coat, a sprig of leaves on his helmet, sits on a heavy black horse and looks at the gold coin in his hand. The horse stands still in a field on broad hooves, and a small bird rests on its back.",
+    "altKo": "금빛 옷을 입고 투구에 잎 달린 가지를 꽂은 수염 난 기사가 묵직한 검은 말에 앉아 손에 든 금화를 바라본다. 말은 밭에 굵은 발굽을 딛고 가만히 서 있고, 등에는 작은 새가 앉아 있다."
+  },
+  "p13": {
+    "alt": "A woman with long golden hair and a crown of leaves sits on the grass under an arch of roses. She looks down at the coin she holds in her lap, and a rabbit sits beside her.",
+    "altKo": "긴 금발에 잎 왕관을 쓴 여자가 장미 아치 아래 풀밭에 앉아 있다. 무릎에 안은 동전을 내려다보고, 곁에는 토끼가 앉아 있다."
+  },
+  "p14": {
+    "alt": "A very broad man with a black mustache and a crown sits in a black robe covered with grapes, one arm around a coin on his knee and the other hand on the head of a bull. A castle stands on a hill behind him.",
+    "altKo": "검은 콧수염에 왕관을 쓴 아주 듬직한 남자가 포도무늬 검은 옷을 입고 앉아 있다. 한 팔로는 무릎 위의 동전을 감싸고, 다른 손은 황소 머리에 얹었다. 뒤쪽 언덕에는 성이 있다."
+  }
+}

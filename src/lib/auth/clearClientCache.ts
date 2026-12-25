@@ -30,6 +30,18 @@ export type ClearClientCacheResult = {
 }
 
 /**
+ * The tarot table keeps an open reading for this tab (RESUME_KEY in
+ * src/lib/tarot/table/resume.ts). The next person on this tab must not see it.
+ */
+function clearTarotTable(): void {
+  try {
+    window.sessionStorage.removeItem('tarot:table')
+  } catch {
+    // Blocked storage: nothing was kept there either.
+  }
+}
+
+/**
  * Delete every entry in `window.caches`.
  *
  * - Safe to call in non-browser environments (SSR, older browsers
@@ -175,6 +187,7 @@ export async function clearClientCacheAndSignOut(
 ): Promise<void> {
   // From the tap until the next page is there: nothing about this person is written any more.
   signingOut = true
+  clearTarotTable()
   try {
     await clearClientCache()
     forgetOnThisDevice({ keepReadings: !(await moveReadingsToAccount()) })

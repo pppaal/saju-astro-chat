@@ -71,6 +71,29 @@ describe('/api/tarot/interpret-stream/result GET', () => {
     expect(mockCacheGet).toHaveBeenCalledWith(expect.stringContaining('turn-1'))
   })
 
+  it('새 타로 테이블: 턴 캐시가 지나면 뽑기 열쇠로 이미 낸 리딩을 찾는다', async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-A' } })
+    mockCacheGet.mockImplementation(async (key: string) =>
+      key === 'tarot:draw-result:user-A:key-1' ? '{"cards":[]}' : null
+    )
+    const { GET } = await importRoute()
+    const ask = async (nonce: string) => {
+      const url = 'http://localhost/api/tarot/interpret-stream/result?turnId=turn-1'
+      return (await GET(new NextRequest(url, { headers: { 'x-draw-nonce': nonce } }))).json()
+    }
+    // 스위치가 꺼져 있으면 예전 그대로다.
+    vi.stubEnv('TAROT_TABLE', 'off')
+    expect(await ask('key-1')).toEqual({ ready: false })
+    expect(mockCacheGet).toHaveBeenCalledTimes(1)
+    vi.stubEnv('TAROT_TABLE', 'on')
+    expect(await ask('key-1')).toEqual({ ready: true, content: '{"cards":[]}' })
+    // 다른 사람의 열쇠로는 찾지 못한다 — 자기 id 로만 찾는다.
+    mockGetServerSession.mockResolvedValue({ user: { id: 'user-B' } })
+    expect(await ask('key-1')).toEqual({ ready: false })
+    expect(mockCacheGet).toHaveBeenLastCalledWith('tarot:draw-result:user-B:key-1')
+    vi.unstubAllEnvs()
+  })
+
   it('캐시 miss → ready=false', async () => {
     mockGetServerSession.mockResolvedValue({ user: { id: 'user-B' } })
     mockCacheGet.mockResolvedValue(null)

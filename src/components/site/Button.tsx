@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react'
+import Link from 'next/link'
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode, Ref } from 'react'
 import { SmartLink } from './SmartLink'
 import styles from './site.module.css'
 
@@ -38,6 +39,7 @@ export interface ButtonProps
    */
   busy?: boolean
   busyLabel?: string
+  ref?: Ref<HTMLButtonElement>
 }
 
 /** Pressing it again does nothing, and does not send its form a second time. */
@@ -82,6 +84,15 @@ export function IconButton({
     <button {...rest} type="button" aria-label={label} className={styles.iconButton}>
       {children}
     </button>
+  )
+}
+
+/** The same mark, going somewhere: the way back to another page. */
+export function IconLink(props: { label: string; href: string; children: ReactNode }) {
+  return (
+    <Link href={props.href} aria-label={props.label} className={styles.iconButton}>
+      {props.children}
+    </Link>
   )
 }
 

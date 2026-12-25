@@ -125,6 +125,14 @@ export function extractPartialHook(buffer: string): string | null {
   return extractStringFrom(buffer, openQuote).value
 }
 
+/** 누적 버퍼에서 "opening"(카드보다 먼저 하는 말)을 뽑는다. 다 오기 전에는 null. */
+export function extractOpening(buffer: string): string | null {
+  const openQuote = findValueOpenQuote(buffer, 'opening')
+  if (openQuote === null) return null
+  const { value, closed } = extractStringFrom(buffer, openQuote)
+  return closed ? value : null
+}
+
 /**
  * 부분 JSON 안의 cards[].interpretation 값들을 progressive 하게 뽑아낸다.
  * 카드별 streaming UX 용 — 청크마다 호출되어, 지금까지 도착한 카드 해석들을 배열로 반환.

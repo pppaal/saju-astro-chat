@@ -1,0 +1,15 @@
+/* 약관 줄이 위의 글과 떨어져 보이고, 그 안의 두 링크도 엄지로 누를 만큼 높다(줄 사이는 그대로 둔다). */
+.signIn {
+  margin-top: 20px;
+}
+
+.signIn label a {
+  position: relative;
+  display: inline-block;
+}
+
+.signIn label a::after {
+  content: '';
+  position: absolute;
+  inset: -13px -4px;
+}

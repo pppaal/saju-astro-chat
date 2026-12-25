@@ -5,16 +5,21 @@
 // 짧은 연출 시간(약 1초) 동안 받아 두어 카드 뒤집기 애니메이션이 빈 칸 없이 이어지게 한다.
 // 클라이언트 전용(브라우저 Image) — 서버·테스트 환경에선 아무 것도 하지 않는다.
 
+import { cardPicture, DEFAULT_LOOK, type CardLook } from './cardPicture'
 import { getCardImagePath } from './tarot.types'
 
 /** 같은 앞면을 두 번 받지 않도록 세션 동안 기억(브라우저 HTTP 캐시와 별개로 요청 자체를 줄임). */
 const requested = new Set<string>()
 
-export function preloadDrawnCardImages(cards: ReadonlyArray<{ card: { id: number } }>): string[] {
+export function preloadDrawnCardImages(
+  cards: ReadonlyArray<{ card: { id: number } }>,
+  look: CardLook = DEFAULT_LOOK
+): string[] {
   if (typeof window === 'undefined' || typeof window.Image !== 'function') return []
   const started: string[] = []
   for (const { card } of cards) {
-    const src = getCardImagePath(card.id)
+    const ink = look === 'ink' ? cardPicture(card.id, 'large', look) : null
+    const src = ink?.src ?? getCardImagePath(card.id)
     if (requested.has(src)) continue
     requested.add(src)
     const img = new window.Image()

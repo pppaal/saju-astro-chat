@@ -665,6 +665,37 @@
   margin-right: -11px;
 }
 
+.header > .iconButton:first-child {
+  margin: 0 -8px 0 -14px;
+}
+
+/* Words that find no room beside the name break into two lines. When two lines have no room either,
+   they fall below the tall ::before into the hidden part, and only a screen reader still finds them. */
+.headerNote {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  height: 2.2em;
+  overflow: hidden;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.05;
+  text-align: right;
+}
+
+.headerNote::before {
+  content: '';
+  height: 100%;
+}
+
+.headerNote > div {
+  flex-grow: 1;
+  width: min-content;
+}
+
 /* Above the bands of the main screen: lower, as wide as they are, and without the line of the pen. */
 .page[data-full] > .header {
   max-width: none;

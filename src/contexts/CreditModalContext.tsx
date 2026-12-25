@@ -9,8 +9,11 @@ import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
 import { rememberCheckoutReturn } from '@/lib/payments/checkoutReturn'
 
 interface CreditModalContextType {
-  /** 서버가 크레딧 부족으로 거절했다. 답에 있던 수를 넘기면 창이 말하고, 없으면 말하지 않는다. */
-  showDepleted: (numbers?: CreditNumbers) => void
+  /**
+   * 서버가 크레딧 부족으로 거절했다. 답에 있던 수를 넘기면 창이 말하고, 없으면 말하지 않는다.
+   * counted = 화면이 이미 스스로 말하고 센 거절이다. 창은 다시 세지 않는다.
+   */
+  showDepleted: (numbers?: CreditNumbers, how?: { counted?: boolean }) => void
   showLowCredits: (remaining: number) => void
   checkAndShowModal: (remaining: number, threshold?: number) => boolean
 }
@@ -37,7 +40,7 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
   const [credit, setCredit] = useState<OpenWindow | null>(null)
   useFocusBack(credit !== null)
 
-  const showDepleted = useCallback((answer?: CreditNumbers) => {
+  const showDepleted = useCallback((answer?: CreditNumbers, how?: { counted?: boolean }) => {
     const numbers = readCreditNumbers(answer)
     // 같은 거절이 두 번 온다 — apiFetch 가 수를 실어 먼저, 그 화면이 수 없이 한 번 더. 두 번째가
     // 첫 번째가 아는 수를 지우면 안 된다. 창을 닫은 뒤의 새 거절은 옛 수를 물려받지 않는다.
@@ -47,7 +50,7 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
         : { type: 'depleted', ...numbers }
     )
     // 결제 길목 계측 — 크레딧 소진 안내가 뜬 순간(영구 저장).
-    trackFunnelEvent('credits_depleted_shown')
+    if (!how?.counted) trackFunnelEvent('credits_depleted_shown')
   }, [])
 
   const showLowCredits = useCallback((remaining: number) => {

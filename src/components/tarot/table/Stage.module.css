@@ -1,0 +1,115 @@
+.stage,
+.calm {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+}
+
+/* 뒤집고 읽는 동안에는 글보다 위에 있어야 카드를 잡을 수 있다. 카드 밖은 손을 막지 않는다. */
+.stage[data-view='open'],
+.calm[data-view='open'] {
+  z-index: 2;
+}
+
+/* 넓은 화면의 답에서는 글만 스크롤되고 카드 줄은 그대로 있다(AnswerScreen.module.css 와 같은 조건). */
+@media (min-width: 900px) and (min-height: 700px) {
+  .stage[data-view='row'],
+  .calm[data-view='row'] {
+    position: fixed;
+  }
+}
+
+/* 답 위의 작은 카드에서는 빨간 줄을 조금 굵게 그어야 보인다. */
+.stage[data-view='row'],
+.calm[data-view='row'] {
+  --pencil: 15;
+}
+
+.card,
+.seat {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.stage .card {
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.card {
+  filter: drop-shadow(2px 6px 6px var(--shadow));
+}
+
+/* 휘는 동안에는 BendCard 가 종이도 그림자도 스스로 그린다. */
+.card[data-bending] {
+  filter: none;
+}
+
+.card[data-bending] > .still {
+  visibility: hidden;
+}
+
+.still {
+  position: relative;
+}
+
+.seat {
+  aspect-ratio: 3 / 5;
+  transition: opacity 0.3s;
+}
+
+.seat svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.seat path {
+  fill: var(--lift);
+  stroke: var(--ink3);
+  stroke-width: 1.6;
+  stroke-dasharray: 6 5;
+  stroke-linecap: round;
+}
+
+.seat[data-gone] {
+  opacity: 0;
+}
+
+.label {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  width: calc(100% + 24px);
+  transform: translateX(-50%);
+  font: italic 500 18px/1.08 var(--italic);
+  color: var(--ink2);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* 섞으려고 펼치는 카드가 이 위를 지나간 다음에 보인다(MixScreen.module.css 의 --after 와 같은 때). */
+.stage .label {
+  animation: label 0.3s 0.5s backwards;
+}
+
+@keyframes label {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 그림이 나오는 동안 아무 데나 누르면 기다리지 않는다. */
+.skip {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  pointer-events: auto;
+}

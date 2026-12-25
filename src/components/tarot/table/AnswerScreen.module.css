@@ -1,0 +1,180 @@
+/* 카드 줄은 Stage 가 그린다(--row = 그 줄의 아래 끝, AnswerScreen 이 재서 넘긴다). 답이 길어지면 문서가
+   스크롤되고 카드 줄도 함께 올라간다. 넓은 화면에서는 왼쪽 칸(카드와 잇는 말)이 그대로 있다. */
+
+.answer {
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.left {
+  padding-top: calc(var(--row) - var(--bar) - 12px);
+}
+
+/* 카드 줄 위의 투명한 단추들. */
+.cards {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+}
+
+.hear {
+  --min: 0;
+  --pad: 0;
+
+  position: absolute;
+  border-radius: 6px;
+}
+
+/* ── 카드들을 잇는 말 ── */
+
+.thread {
+  padding-top: 12px;
+}
+
+.answer .thread:focus,
+.answer .body:focus,
+.answer .wait:focus {
+  outline: none;
+}
+
+.thread p {
+  margin: 0;
+  color: var(--ink2);
+  font: italic 500 21px/1.28 var(--italic);
+}
+
+.thread [role='button'] {
+  font-weight: inherit;
+  text-decoration-thickness: 1.5px;
+}
+
+/* ── 답 ── */
+
+.wait {
+  padding-top: 18px;
+}
+
+/* 잇는 말을 다 듣기 전에는 자리만 잡고 있다가 차례로 올라온다. */
+.head,
+.body {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+.answer[data-told] .head,
+.answer[data-told] .body {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.5s ease-out,
+    transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.answer[data-told] .body {
+  transition-delay: 0.17s;
+}
+
+.head {
+  transition-delay: 0.45s;
+}
+
+.head {
+  margin: 0;
+  padding: 16px 0 8px;
+  font: 500 43px/1 var(--serif);
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+
+.answer .head:focus {
+  outline: none;
+}
+
+/* 앞에 큰 줄이 없으면 카드 줄이나 여는 말에서 떨어져 시작한다. */
+.body:first-child {
+  padding-top: 16px;
+}
+
+.body p {
+  margin: 0 0 12px;
+  line-height: 1.47;
+  text-wrap: pretty;
+}
+
+/* ── 간직하기 ── */
+
+.end {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: var(--site-line);
+}
+
+.end h2 {
+  margin: 0 0 10px;
+  font: 500 27px/1.12 var(--serif);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+@media (max-height: 639px), (max-width: 374px) {
+  .head {
+    font-size: 39px;
+  }
+}
+
+/* ── 두 칸 ── */
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .answer {
+    display: grid;
+    grid-template-columns: 460px minmax(0, 1fr);
+    gap: 72px;
+    align-items: start;
+    max-width: min(1040px, 100vw - 80px);
+  }
+
+  .right {
+    max-width: 500px;
+    padding-top: 18px;
+  }
+
+  .thread {
+    padding-top: 22px;
+  }
+
+  .thread p {
+    font-size: 25px;
+  }
+
+  .head {
+    padding-top: 0;
+    font-size: 58px;
+  }
+
+  .wait,
+  .body:first-child {
+    padding-top: 0;
+  }
+}
+
+/* 카드 줄과 잇는 말이 한 화면에 다 들어갈 때만 붙들어 둔다. Stage.module.css 의 줄도 같은 조건이다. */
+@media (min-width: 900px) and (min-height: 700px) {
+  .left {
+    position: sticky;
+    top: calc(var(--bar) + 12px);
+  }
+
+  .cards {
+    position: fixed;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer[data-told] .head,
+  .answer[data-told] .body {
+    transition: none;
+  }
+}

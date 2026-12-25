@@ -16,10 +16,12 @@ import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd } from '@/components/seo/SEO'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
 import { HOME_DESCRIPTION, HOME_TITLE, HOME_PICTURE_ALT } from '@/lib/seo/siteText'
+import { cardLookNow } from '@/lib/tarot/table/flag'
 import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics'
 import { MicrosoftClarity } from '@/components/analytics/MicrosoftClarity'
 import { VisitorBeacon } from '@/components/analytics/VisitorBeacon'
 import AuthProvider from '@/components/AuthProvider'
+import { CardLookProvider } from '@/components/tarot/cards/CardLook'
 import ScrollRestoration from '@/components/ui/ScrollRestoration'
 import { WebVitalsReporter } from '@/components/performance/WebVitalsReporter'
 import { ReactNode, Suspense } from 'react'
@@ -276,7 +278,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <OldShell>
                   <StarrySky />
                 </OldShell>
-                <RootMain>{children}</RootMain>
+                {/* Which deck of tarot cards is shown: the browser cannot read the switch. */}
+                <CardLookProvider look={cardLookNow()}>
+                  <RootMain>{children}</RootMain>
+                </CardLookProvider>
                 <OldShell>
                   <Footer />
                   <Toasts locale={serverLocale} />

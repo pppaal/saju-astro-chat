@@ -1,0 +1,28 @@
+.trouble {
+  display: grid;
+  gap: 12px;
+  max-width: 460px;
+}
+
+.trouble h2 {
+  margin: 0;
+  font: 500 29px/1.12 var(--serif);
+  letter-spacing: -0.018em;
+}
+
+.trouble p {
+  margin: 0 0 4px;
+  line-height: 1.47;
+}
+
+@media (max-height: 639px) {
+  .trouble h2 {
+    font-size: 26px;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .trouble h2 {
+    font-size: 42px;
+  }
+}

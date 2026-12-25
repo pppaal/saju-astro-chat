@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { START_READING } from './fixtures/tarot'
 
 /**
  * 첫 방문 쿠키 배너가 각 페이지의 메인 동작을 덮지 않는다.
@@ -153,7 +154,7 @@ test.describe('cookie banner never covers the main action — phone (iPhone 14 v
     await page.goto('/tarot', { waitUntil: 'domcontentloaded' })
     await expect(page.locator(BANNER)).toBeVisible()
     await page.locator('textarea').fill('Should I move?')
-    await page.getByRole('button', { name: 'Start reading' }).evaluate((button) => {
+    await page.getByRole('button', { name: START_READING }).evaluate((button) => {
       button.setAttribute('data-e2e-send', '')
       button.scrollIntoView({ block: 'center' })
     })

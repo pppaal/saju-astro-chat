@@ -1,20 +1,14 @@
-// The card pages in both decks: the painted one of today, and the ink deck that follows. The deck is
-// switched here by replacing the one place that decides it (src/lib/tarot/cardPicture.ts).
+// The card pages in both decks: the painted one while the switch TAROT_TABLE is off, and the ink deck of
+// the tarot table while it is on.
 
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CardLookProvider } from '@/components/tarot/cards/CardLook'
 import { cardSlug } from '@/lib/tarot/cardPages'
 import { tarotDeck } from '@/lib/tarot/data'
+import { cardLookNow } from '@/lib/tarot/table/flag'
 
-const deck = vi.hoisted(() => ({ look: 'painted' as 'painted' | 'ink' }))
-vi.mock('@/lib/tarot/cardPicture', async (original) => {
-  const real = await original<typeof import('@/lib/tarot/cardPicture')>()
-  return {
-    ...real,
-    cardPicture: (id: number, size?: 'large' | 'small') => real.cardPicture(id, size, deck.look),
-  }
-})
 vi.mock('next/headers', () => ({ headers: async () => new Headers() }))
 vi.mock('next/link', async (original) => {
   const { default: Link } = await original<typeof import('next/link')>()
@@ -32,14 +26,18 @@ vi.mock('next/navigation', () => ({
   },
 }))
 
+/** As the root layout does it: the server reads the switch and tells the page. */
+const render = (page: ReactNode) =>
+  renderToStaticMarkup(<CardLookProvider look={cardLookNow()}>{page}</CardLookProvider>)
+
 async function renderList() {
   const { default: Page } = await import('@/app/tarot/cards/page')
-  return renderToStaticMarkup(await Page())
+  return render(await Page())
 }
 
 async function renderCard(slug: string) {
   const { default: Page } = await import('@/app/tarot/cards/[slug]/page')
-  return renderToStaticMarkup(await Page({ params: Promise.resolve({ slug }) }))
+  return render(await Page({ params: Promise.resolve({ slug }) }))
 }
 
 const pictures = (html: string) =>
@@ -59,9 +57,8 @@ const text = (html: string) =>
 describe.each(['painted', 'ink'] as const)('the %s deck', (look) => {
   const folder = look === 'ink' ? '/images/tarot/ink-v1' : '/images/tarot/posters'
 
-  beforeEach(() => {
-    deck.look = look
-  })
+  beforeEach(() => void vi.stubEnv('TAROT_TABLE', look === 'ink' ? 'on' : 'off'))
+  afterEach(() => void vi.unstubAllEnvs())
 
   it('lists all 78 cards, each with its own small picture and a link', async () => {
     const html = await renderList()
@@ -93,6 +90,16 @@ describe.each(['painted', 'ink'] as const)('the %s deck', (look) => {
       look === 'ink' ? `${folder}/03-empress.webp` : '/images/tarot/03-empress.webp'
     )
   })
+
+  it('has a link preview with cards of this deck', async () => {
+    const list = await import('@/app/tarot/cards/page')
+    const card = await import('@/app/tarot/cards/[slug]/page')
+    const params = Promise.resolve({ slug: 'the-empress' })
+    for (const meta of [await list.generateMetadata(), await card.generateMetadata({ params })]) {
+      const image = JSON.stringify(meta.openGraph?.images)
+      expect(image).toContain(look === 'ink' ? '/og/tarot' : '/og/home')
+    }
+  })
 })
 
 it('asks the server for none of the 78 pages before somebody taps a card', async () => {
@@ -101,7 +108,6 @@ it('asks the server for none of the 78 pages before somebody taps a card', async
 
 describe('what a card page says', () => {
   it('is all of the deck: every word, for both ways up, on all 78 pages', async () => {
-    deck.look = 'painted'
     for (const card of tarotDeck) {
       const html = await renderCard(cardSlug(card.name))
       const words = text(html)

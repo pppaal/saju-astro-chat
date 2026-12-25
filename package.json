@@ -81,6 +81,8 @@
     "test:e2e:api": "cross-env VITEST_INCLUDE_E2E=1 vitest run tests/e2e",
     "test:e2e:auth": "playwright test e2e/critical-flows/01-registration-auth.spec.ts",
     "test:e2e:tarot": "playwright test e2e/critical-flows/02-tarot-reading.spec.ts",
+    "test:e2e:tarot:table": "cross-env TAROT_TABLE=on playwright test --config=playwright.tarot.config.ts",
+    "test:e2e:tarot:table:off": "cross-env TAROT_TABLE=off playwright test --config=playwright.tarot.config.ts",
     "test:e2e:saju": "playwright test e2e/critical-flows/03-saju-analysis.spec.ts",
     "test:e2e:compatibility": "playwright test e2e/critical-flows/04-compatibility-flow.spec.ts",
     "test:e2e:credits": "playwright test e2e/critical-flows/05-credit-management.spec.ts",

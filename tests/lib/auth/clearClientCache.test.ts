@@ -6,6 +6,7 @@ import {
   PERSONAL_KEYS,
 } from '@/lib/auth/clearClientCache'
 import { markBirthRouteFailed } from '@/components/birth/birthRouteFailure'
+import { RESUME_KEY } from '@/lib/tarot/table/resume'
 
 // Regression: shared-device sign-out used to leave the service-worker
 // Cache Storage populated with user A's API responses and profile
@@ -142,6 +143,18 @@ describe('clearClientCacheAndSignOut', () => {
 
     expect(signOutFn).toHaveBeenCalledTimes(1)
     expect(order).toEqual(['delete', 'signOut'])
+  })
+
+  it('clears the open tarot table of this tab before anything else', async () => {
+    window.sessionStorage.setItem(RESUME_KEY, '{}')
+    let left: string | null = 'not asked yet'
+    const fakeCaches = window.caches as unknown as FakeCacheStorage
+    fakeCaches.keys.mockImplementation(async () => {
+      left = window.sessionStorage.getItem(RESUME_KEY)
+      return []
+    })
+    await clearClientCacheAndSignOut(vi.fn())
+    expect(left).toBeNull()
   })
 
   it('still calls signOut even if cache clearing throws', async () => {

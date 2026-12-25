@@ -1,0 +1,58 @@
+.care {
+  max-width: 460px;
+  margin: 8px auto 0;
+}
+
+.title {
+  composes: title from './TarotTable.module.css';
+}
+
+.words {
+  margin: 12px 0;
+  font-size: 18px;
+  line-height: 1.42;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines a {
+  display: block;
+  margin-top: 9px;
+  padding: 11px 14px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--site-corner);
+  background: var(--stock);
+  color: var(--ink);
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.lines b {
+  display: block;
+  font-weight: 600;
+  font-size: 20px;
+}
+
+.lines span {
+  color: var(--ink2);
+  font-size: 16px;
+}
+
+.lines li:first-child a {
+  border-color: var(--seal);
+  background: var(--seal);
+  color: var(--paper);
+}
+
+.lines li:first-child span {
+  color: var(--paper);
+}
+
+.fine {
+  composes: fine from './TarotTable.module.css';
+  margin: 12px 0 0;
+}

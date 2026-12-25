@@ -11,7 +11,8 @@ import { buildCurveSvg, curveSvgDataUri } from '@/lib/share/curveSvg'
 import { decodeMarks } from '@/lib/share/dayMarks'
 import { MarkPicture, MonthPicture, monthPictureWords } from '@/lib/share/monthPicture'
 import { loadOgFonts } from '@/lib/share/ogFont'
-import { cardFace, oneCard, pillarsInWheel, twoRings } from '@/lib/share/pageCardArt'
+import { deckCard, oneDeckCard } from '@/lib/share/deckCardArt'
+import { pillarsInWheel, twoRings, type CardArt } from '@/lib/share/pageCardArt'
 import { PAPER_CARD_SIZE, PaperCard, type PaperCardProps } from '@/lib/share/paperCard'
 import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
 import {
@@ -130,25 +131,28 @@ function CurvePicture({ src, ends }: { src: string; ends?: string[] }) {
 }
 
 /** Up to three of the cards that were drawn, turned as they lay. */
-function Cards({ cards }: { cards: TarotShareLinkPayload['cards'] }) {
-  const faces = cards
+async function drawnCards(cards: TarotShareLinkPayload['cards']): Promise<ReactElement | CardArt> {
+  const known = cards
     .slice(0, 3)
     .map(({ name, isReversed }) => ({
       id: tarotDeck.find((each) => each.name === name)?.id,
       isReversed,
     }))
     .filter((face): face is { id: number; isReversed: boolean } => face.id !== undefined)
-  if (faces.length === 0) return <Art {...oneCard()} />
+  if (known.length === 0) return oneDeckCard()
+  const faces = await Promise.all(
+    known.map(async ({ id, isReversed }) => ({ ...(await deckCard(id)), isReversed }))
+  )
   const width = faces.length === 1 ? 290 : faces.length === 2 ? 212 : 146
   return (
     <div style={{ display: 'flex', gap: 10 }}>
-      {faces.map(({ id, isReversed }, i) => (
+      {faces.map(({ src, ratio, isReversed }, i) => (
         <img
           key={i}
-          src={cardFace(id)}
+          src={src}
           alt=""
           width={width}
-          height={width * 1.6}
+          height={width * ratio}
           style={isReversed ? { transform: 'rotate(180deg)' } : {}}
         />
       ))}
@@ -160,7 +164,7 @@ const Art = ({ src, width, height }: { src: string; width: number; height: numbe
   <img src={src} alt="" width={width} height={height} />
 )
 
-function cardOf(reading: ShareLinkPayload, locale: Locale): Card {
+async function cardOf(reading: ShareLinkPayload, locale: Locale): Promise<Card> {
   const words = SHARED_WORDS[locale]
 
   if (isDayShare(reading)) {
@@ -259,7 +263,7 @@ function cardOf(reading: ShareLinkPayload, locale: Locale): Card {
     headline: clamp(keyMessage || question || words.tarot.title, 72),
     sub: keyMessage ? clamp(question, 90) : '',
     price: words.kinds.tarot.own.button,
-    picture: <Cards cards={cards} />,
+    picture: await drawnCards(cards),
   }
 }
 
@@ -273,8 +277,12 @@ export default async function Image({ params }: { params: Promise<{ token: strin
   const locale: Locale = KO_ENABLED && (reading?.isKo ?? true) ? 'ko' : 'en'
   const words = SHARED_WORDS[locale]
   const card: Card = reading
-    ? cardOf(reading, locale)
-    : { headline: words.tarot.title, price: words.kinds.tarot.own.button, picture: oneCard() }
+    ? await cardOf(reading, locale)
+    : {
+        headline: words.tarot.title,
+        price: words.kinds.tarot.own.button,
+        picture: await oneDeckCard(),
+      }
 
   const written = [card.over, card.headline, card.sub, card.more, card.price].join(' ')
   const others =

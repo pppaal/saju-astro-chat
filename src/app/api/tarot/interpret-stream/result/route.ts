@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getServerSession } from '@/lib/auth/session'
 import { cacheGet } from '@/lib/cache/redis-cache'
+import { drawNonceOwnerKey } from '@/lib/api/idempotency'
 import { turnIdSchema } from '@/lib/api/zodValidation'
-import { tarotTurnResultKey } from '../route'
+import { tarotTableEnabled } from '@/lib/tarot/table/flag'
+import { tarotDrawResultKey, tarotTurnResultKey } from '../route'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -36,7 +38,13 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
   // 캐시 키는 기존과 동일하게 80자 캡 — POST 측 저장 키와 어긋나지 않게.
   const turnId = parsed.data.slice(0, 80)
-  const content = await cacheGet<string>(tarotTurnResultKey(userId, turnId))
+  let content = await cacheGet<string>(tarotTurnResultKey(userId, turnId))
+  // 새 타로 테이블은 뽑기 열쇠도 같이 보낸다. 턴 캐시(30분)가 지난 뒤에도 이미 낸 리딩을 찾아 준다 —
+  // 같은 사람의 열쇠로만, 이미 저장된 글만 돌려준다(소비 · 차감 · 생성 없음).
+  const drawNonce = tarotTableEnabled() ? req.headers.get('x-draw-nonce')?.trim() : ''
+  if (!content && drawNonce && drawNonce.length <= 200) {
+    content = await cacheGet<string>(tarotDrawResultKey(drawNonceOwnerKey(req, userId), drawNonce))
+  }
   if (typeof content === 'string' && content.length > 0) {
     return NextResponse.json({ ready: true, content })
   }

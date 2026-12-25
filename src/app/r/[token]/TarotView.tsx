@@ -1,15 +1,18 @@
 import type { SiteLocale } from '@/components/site/links'
-import { getCardImagePath, getCardPosterPath } from '@/lib/tarot/tarot.types'
+import { cardIdOfImage, cardPicture } from '@/lib/tarot/cardPicture'
 import type { TarotShareLinkPayload } from '@/lib/tarot/shareLink'
+import { cardLookNow } from '@/lib/tarot/table/flag'
 import { SharedPage } from './SharedPage'
 import { paragraphs } from './paragraphs'
 import styles from './shared.module.css'
 import { SHARED_WORDS } from './words'
 
 /** Links hold the moving pictures, 0.3 to 2.2 MB each. The still ones show the same card with 20 KB. */
-const STILLS = new Map(
-  Array.from({ length: 78 }, (_, id) => [getCardImagePath(id), getCardPosterPath(id)])
-)
+function stillOf(image: string) {
+  const id = cardIdOfImage(image)
+  const still = id === null ? null : cardPicture(id, 'small', cardLookNow())
+  return { src: still?.src ?? image, width: still?.width ?? 280, height: still?.height ?? 420 }
+}
 
 /** A tarot reading somebody asked for, or their card of the day. */
 export function TarotView({
@@ -33,10 +36,8 @@ export function TarotView({
           <li key={i}>
             {/* eslint-disable-next-line @next/next/no-img-element -- a small file in the right size */}
             <img
-              src={STILLS.get(image) ?? image}
+              {...stillOf(image)}
               alt=""
-              width={280}
-              height={420}
               decoding="async"
               data-turned={isReversed || undefined}
             />
