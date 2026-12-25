@@ -14,6 +14,7 @@ import {
 import type { TellKind } from '@/lib/destiny/mustTell/kind'
 import { halves, type TopicKey } from '@/lib/destiny/mustTell/text'
 import type { TimesTopic } from '@/lib/destiny/mustTell/times'
+import { ziweiFacts } from '@/lib/destiny/mustTell/ziwei'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 
 /** 주제 하나 — 글은 앞 주제들이 사실을 고른 뒤에 만든다. 사실이 없으면 ''. */
@@ -36,6 +37,8 @@ export const TIMES_OF: Readonly<Record<SoloKind, TimesTopic | null>> = {
   family: null,
 }
 
+/** 자미두수는 한 주제에 많아야 넷 — 지금 10년과 다음 10년, 두 해. */
+const ZIWEI_MOST = 4
 const TALK_ENDS = 'Sun Moon Mercury Venus Mars Jupiter Saturn Ascendant MC'.split(' ')
 const SELF = ['Sun', 'Moon', 'Ascendant']
 
@@ -48,12 +51,23 @@ export function pointsOf(
   const f = tellFacts(p, lang)
   const adult = !p.view.who.young
   const partner = partnerGroup(p)
+  // 명반은 긴 메모에만 있다 — 없으면 아무 사실도 더하지 않는다.
+  const ziwei = ziweiFacts(p, lang)
   type Facts = Parameters<Book['take']>[0]
   const point = (
     topic: TopicKey,
     saju: () => Facts,
     sky: (book: Book) => Facts = () => []
-  ): Point => [topic, (book) => halves(book.take(saju()), book.take(sky(book)), lang)]
+  ): Point => [
+    topic,
+    (book) =>
+      halves(
+        book.take(saju()),
+        book.take(sky(book)),
+        lang,
+        book.take(ziwei.of(topic, ask.years), ZIWEI_MOST)
+      ),
+  ]
 
   const nature = point(
     'nature',
@@ -66,6 +80,8 @@ export function pointsOf(
     (book) => [f.house(6, book)]
   )
   const stars: Point = ['stars', (book) => halves(f.stars(book), [], lang)]
+  /** 자미두수에만 있는 주제 — 명반이 없으면 빠진다. */
+  const changes = point('changes', () => [])
   const cycle = point(
     'cycle',
     () => [f.cycleNow()],
@@ -129,6 +145,7 @@ export function pointsOf(
         home,
         habits,
         stars,
+        changes,
         cycles,
       ]
     case 'who': {
@@ -178,6 +195,7 @@ export function pointsOf(
         ),
         habits,
         stars,
+        changes,
       ]
     }
     case 'wedding':

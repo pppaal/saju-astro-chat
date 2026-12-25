@@ -282,3 +282,27 @@ describe('이어 묻는 말', () => {
     expect(two('그럼 언제가 좋아?', ['우리 언제 이사하는 게 좋아?'])).toBe('couple when no times')
   })
 })
+
+describe('긴 메모 — 넓게 읽는 것과 앞 질문을 잇는 것', () => {
+  const long = (question: string, earlier: string[] = []) =>
+    readAsks(question, earlier, { ...solo, long: true })
+
+  it.each(['Tell me about my whole life.', '제 인생 전체를 봐 주세요', '평생 풀이 해줘요'])(
+    '인생 전체를 묻는 말: %s',
+    (question) => expect(told(long(question).now)).toBe('whole')
+  )
+  it('인생을 말해도 전체를 묻는 것이 아니면 그대로다', () => {
+    for (const question of ['How do I change my lifestyle?', '생명 보험 들까요?'])
+      expect(told(long(question).now)).not.toBe('whole')
+  })
+  it('달만 대면 앞 질문을 잇는다 — 때를 묻는 것은 아니다', () => {
+    const [first, then] = ['올해 말이나 내년에 이직해도 될까요?', '그럼 3월에 옮기면 어때요?']
+    expect(told(long(then, [first]).now)).toMatch(/^work(?! .*when)/)
+    expect(told(long('What about March?', ['Should I change jobs?']).now)).toBe('work')
+    expect(told(long('What about March?').now)).toBe('none')
+  })
+  it('앞 질문마다의 종류도 준다 — 물은 차례대로', () => {
+    const { all } = long('돈은 어때요?', ['이직해도 될까요?', '오늘 날씨 어때?', '언제 결혼해?'])
+    expect(all.map(told)).toEqual(['work', 'none', 'wedding when'])
+  })
+})

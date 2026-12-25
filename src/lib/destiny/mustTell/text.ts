@@ -14,6 +14,12 @@ const HEAD: Pair = {
   en: "[Notes I made before the session] These are the things this answer must not leave out. The person asking can't see the notes. Don't use the labels as headings or go through them in order. Weave them into three or four parts of one story so that all of them come up.",
 }
 
+/** 긴 메모의 첫 줄 — 긴 풀이는 제목과 표로 나뉘므로 묶는 법은 맡긴다. */
+export const LONG_HEAD: Pair = {
+  ko: '[빠지면 안 되는 것] 아래 이야기는 답에 다 나와야 해요. 차례와 묶음은 자유예요. 묻는 사람은 이 목록을 못 봐요.',
+  en: "[Must not be left out] Everything below has to come up in the answer. Order and grouping are up to you. The person asking can't see this list.",
+}
+
 const TOPIC = {
   nature: p('Core nature', '타고난 나'),
   inner: p('Inner self', '속마음'),
@@ -49,6 +55,9 @@ const TOPIC = {
   lasting: p('What lasts', '오래 함께하는 점'),
   fills: p('What they give each other', '서로 채워 주는 점'),
   shared: p('Home and money together', '함께 사는 집과 돈'),
+  // 긴 메모에만 있는 주제 — 자미두수의 부부궁, 화록과 화기.
+  partnerSeat: p('How each of them treats a partner', '짝을 대하는 방식'),
+  changes: p('What comes easily and where it gets stuck', '잘 풀리는 곳과 걸리는 곳'),
 } satisfies Record<string, Pair>
 /** 주제 — 해마다의 주제는 그 해('2027')다. 사람의 이름은 주제가 되지 않는다: 적어 넣은 말이 항목 이름으로 보인다. */
 export type TopicKey = keyof typeof TOPIC | `${number}`
@@ -127,9 +136,15 @@ export function seasonText({ year, month, from, through }: Season, today: string
 // ─── 줄 ──────────────────────────────────────────────────────────────────────────────
 
 /** '사주 …, … / 점성 …, …' — 사실이 없는 쪽은 빠진다. */
-export const halves = (saju: readonly string[], sky: readonly string[], lang: SheetLang): string =>
+export const halves = (
+  saju: readonly string[],
+  sky: readonly string[],
+  lang: SheetLang,
+  ziwei: readonly string[] = []
+): string =>
   [
     saju.length ? `${L(lang, 'Saju', '사주')} ${saju.join(', ')}` : '',
+    ziwei.length ? `${L(lang, 'Zi Wei', '자미두수')} ${ziwei.join(', ')}` : '',
     sky.length ? `${L(lang, 'Astrology', '점성')} ${sky.join(', ')}` : '',
   ]
     .filter(Boolean)
@@ -141,5 +156,9 @@ export const timeLabel = (n: 1 | 2 | 'care', lang: SheetLang) =>
     ? L(lang, 'Time to be careful', '조심할 때')
     : L(lang, `Good time ${n}`, `좋은 때 ${n}`)
 
-export const listText = (lines: ReadonlyArray<readonly [string, string]>, lang: SheetLang) =>
-  lines.length ? [HEAD[lang], ...lines.map(([name, text]) => `- ${name}: ${text}`)].join('\n') : ''
+export const listText = (
+  lines: ReadonlyArray<readonly [string, string]>,
+  lang: SheetLang,
+  head: Pair = HEAD
+) =>
+  lines.length ? [head[lang], ...lines.map(([name, text]) => `- ${name}: ${text}`)].join('\n') : ''

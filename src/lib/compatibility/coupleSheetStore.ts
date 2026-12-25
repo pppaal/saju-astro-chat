@@ -131,9 +131,17 @@ export async function buildCoupleSheetNotes(
 ): Promise<string> {
   const m = materials(turn)
   if (!m || (!m.opts.sources.saju && !m.opts.sources.astro)) return ''
-  const { question, earlier, lang, fresh, names } = turn
-  const own = { ...m.opts, names }
-  const list = await buildCoupleMustTell(m.input, { ...own, question, earlier, lang, fresh })
+  const { question, earlier, lang, fresh, names, long, ziwei } = turn
+  const list = await buildCoupleMustTell(m.input, {
+    ...m.opts,
+    names,
+    question,
+    earlier,
+    lang,
+    fresh,
+    long,
+    ziwei,
+  })
   const place = lang === 'ko' ? askersPlace(turn) : null
   return named(place ? list.replaceAll(place, '묻는 사람') : list, turn)
 }

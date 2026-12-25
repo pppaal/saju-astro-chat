@@ -78,7 +78,7 @@ import {
 } from '@/lib/compatibility/coupleSheetStore'
 import type { MissingTable } from '@/lib/destiny/counselorSheet'
 import { answeredQuestions, failedAt } from '@/lib/destiny/mustTell'
-import { ASKED_ROWS } from '@/lib/destiny/rawTables/check'
+import { ASKED_ROWS, readableFor } from '@/lib/destiny/rawTables/check'
 import { without } from '@/lib/destiny/rawTables/whole'
 import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
 import { getUserDisplayName } from '@/lib/user/displayName'
@@ -579,9 +579,10 @@ export async function POST(req: NextRequest) {
     const scopeLine =
       sheet && sources.saju !== sources.astro && switched ? buildScopeLine(sources, lang) : ''
     // 이 질문에서 빠지면 안 되는 이야기 — 같은 표에서 코드가 고른다(mustTell). 못 만들어도 답은 간다. 빠진
-    // 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다.
+    // 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다(자미두수만 빠졌으면 그것만 뺀다).
     let notes = ''
-    if (sheet && !missingTables.length) {
+    const readable = readableFor(missingTables)
+    if (sheet && readable.tell) {
       try {
         notes = await buildCoupleSheetNotes({
           ...turnInput,
@@ -590,6 +591,8 @@ export async function POST(req: NextRequest) {
           fresh: switched,
           sources: without(sources, unavailable ?? []),
           asker: callerName,
+          long: isLong(form),
+          ziwei: readable.ziwei,
         })
       } catch (err) {
         logger.warn('[compat counselor] must-tell list failed', { err: failedAt(err) })

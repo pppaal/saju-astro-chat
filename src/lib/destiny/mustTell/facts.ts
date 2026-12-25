@@ -18,6 +18,7 @@ import {
   lordAges,
   lordsAt,
   wholeLife,
+  withZiwei,
 } from '@/lib/destiny/rawTables/load'
 import {
   ageOn,
@@ -26,6 +27,7 @@ import {
   starsByPillar,
   type NatalMeeting,
 } from '@/lib/destiny/rawTables/saju'
+import { ziweiChartOf } from '@/lib/destiny/rawTables/ziwei'
 import {
   aspectName,
   bodyName,
@@ -59,11 +61,14 @@ import {
   type SheetPillar,
 } from '@/lib/destiny/sheetWords'
 import type { ExactHit } from '@/lib/destiny/skyScan'
+import type { ZiweiChart } from '@/lib/ziwei'
 
 // ─── 한 사람의 재료 ──────────────────────────────────────────────────────────────────────
 
 export interface TellPerson {
   view: SheetView
+  /** 달과 날을 세는 시간대 — 표와 같다. */
+  timeZone: string
   /** 두 사람일 때의 이름 자리('{A}'), 한 사람이면 ''. */
   name: string
   /** 오늘의 만 나이. */
@@ -75,6 +80,10 @@ export interface TellPerson {
   shaky: SheetPillar[]
   /** 용신이 태어난 시간에 기대지 않는가. */
   helpfulKnown: boolean
+  /** 오늘부터 세 해 동안 느린 행성 다섯이 정확히 닿는 날 — 긴 메모만 쓴다. 짧은 메모면 비어 있다. */
+  exact: ExactHit[]
+  /** 자미두수 명반 — 긴 메모에서, 표에 실렸을 때만. */
+  ziwei: ZiweiChart | null
 }
 
 /** 짝을 뜻하는 글자가 오는 해를 이만큼 앞까지 본다. */
@@ -87,6 +96,10 @@ export async function loadTellPerson(
     timeZone?: string
     years?: readonly number[]
     name?: string
+    /** 긴 메모인가(long.ts). */
+    long?: boolean
+    /** 자미두수 표가 실렸나 — 긴 메모에서만 읽는다. */
+    ziwei?: boolean
   }
 ): Promise<TellPerson> {
   const thisYear = opts.now.getUTCFullYear()
@@ -102,15 +115,19 @@ export async function loadTellPerson(
   const age = Math.max(0, ageOn(person.birthDate, today))
   const { birthDate, longitude, birthTimeUnknown } = person
   const birth = { birthDate, longitude, timeZone: person.timeZone, gender: person.sex ?? 'male' }
+  const timeZone = opts.timeZone ?? person.timeZone
+  const exact = contactsIn({ view, timeZone }, contactSpan(today)).filter((h) =>
+    isRawAspect(h.aspect)
+  )
   return {
     view,
+    timeZone,
     name: opts.name ?? '',
     age,
     lords: lordsAt(view, lordAges(age)),
-    contacts: contactsIn(
-      { view, timeZone: opts.timeZone ?? person.timeZone },
-      contactSpan(today)
-    ).filter((h) => (h.body === 'Jupiter' || h.body === 'Saturn') && isRawAspect(h.aspect)),
+    contacts: exact.filter((h) => h.body === 'Jupiter' || h.body === 'Saturn'),
+    exact: opts.long ? exact : [],
+    ziwei: opts.long && withZiwei(opts) ? ziweiChartOf(person) : null,
     shaky:
       birthTimeUnknown && view.saju
         ? natalPillarStability(birth).pillars.flatMap((x) => (x.pillar === 'day' ? [] : [x.pillar]))

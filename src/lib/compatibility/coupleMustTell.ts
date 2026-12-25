@@ -23,7 +23,7 @@ import {
   type Who,
 } from '@/lib/compatibility/coupleSheet'
 import { ymdInTz } from '@/lib/destiny/fullDate'
-import { writeList, type TellPlan, type TellQuestion } from '@/lib/destiny/mustTell'
+import { asksInOrder, writeList, type TellPlan, type TellQuestion } from '@/lib/destiny/mustTell'
 import {
   godsOf,
   isHard,
@@ -42,7 +42,10 @@ import {
   type TellPerson,
 } from '@/lib/destiny/mustTell/facts'
 import { readAsks, type TellAsk } from '@/lib/destiny/mustTell/kind'
+import { isViolent } from '@/lib/destiny/mustTell/notOurs'
+import { writeLongList } from '@/lib/destiny/mustTell/long'
 import type { Point } from '@/lib/destiny/mustTell/points'
+import { ziweiFacts } from '@/lib/destiny/mustTell/ziwei'
 import { both, halves, type TopicKey } from '@/lib/destiny/mustTell/text'
 import {
   bodyName,
@@ -67,12 +70,22 @@ const CLASHES = 4
 
 type Maybe = Fact | null
 
-function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLang) {
+function couplePoints(
+  a: TellPerson,
+  b: TellPerson,
+  { love, long, lang }: { love: boolean; long?: boolean; lang: SheetLang }
+) {
   const two = [a, b] as const
   const f = { A: tellFacts(a, lang), B: tellFacts(b, lang) }
   type Facts = typeof f.A
   const saju = a.view.saju && b.view.saju ? [a.view.saju, b.view.saju] : null
   const between = skyBetween({ a, b })
+  /** 주제의 궁이나 때(자미두수) — 두 사람에게서. 명반이 없으면(짧은 메모에는 늘) 비어 있다. */
+  const palaces = [a, b].map((p) => ziweiFacts(p, lang))
+  const ofBoth = (book: Book, topic: TopicKey): string[] =>
+    palaces.flatMap((x, i) =>
+      book.take(x.of(topic, []), topic === 'cycle' ? 1 : 2).map((text) => `${two[i].name} ${text}`)
+    )
   /** 두 사람에게서 하나씩 — '{A} 일간 …'. */
   const each = (book: Book, of: (x: Facts) => Maybe[], n = 1): string[] =>
     (['A', 'B'] as const).flatMap((who) =>
@@ -82,7 +95,7 @@ function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLa
     topic: TopicKey,
     mine: (book: Book) => string[],
     sky: (book: Book) => string[]
-  ): Point => [topic, (book) => halves(mine(book), sky(book), lang)]
+  ): Point => [topic, (book) => halves(mine(book), sky(book), lang, ofBoth(book, topic))]
   const none = () => []
 
   /** 상대의 일간이 나에게 무슨 십신인가. */
@@ -223,6 +236,14 @@ function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLa
   const filling = point('fills', (book) => book.take([fills(0), fills(1)]), none)
   const home = point('shared', (book) => each(book, (x) => [x.seat()]), shared)
 
+  const cycle = point(
+    'cycle',
+    (book) => each(book, (x) => [x.cycleNow()]),
+    (book) => each(book, (x) => x.returnsSoon())
+  )
+  // 긴 메모에는 짝을 대하는 방식(부부궁 — 짝으로 읽는 사이만)과 저마다 지금 지나는 10년도 있다.
+  const more: Point[] = long ? [...(love ? [point('partnerSeat', none, none)] : []), cycle] : []
+
   const couple: Point[] = [
     natures,
     meant,
@@ -231,8 +252,9 @@ function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLa
     lasting,
     filling,
     ...(love ? [home] : []),
+    ...more,
   ]
-  const quarrel: Point[] = [natures, meant, arguing('clash', CLASHES), lasting, filling]
+  const quarrel: Point[] = [natures, meant, arguing('clash', CLASHES), lasting, filling, ...more]
 
   const group = (x: Facts, p: TellPerson) => {
     const partner = partnerGroup(p)
@@ -258,11 +280,7 @@ function couplePoints(a: TellPerson, b: TellPerson, love: boolean, lang: SheetLa
           ),
         ]
       : []),
-    point(
-      'cycle',
-      (book) => each(book, (x) => [x.cycleNow()]),
-      (book) => each(book, (x) => x.returnsSoon())
-    ),
+    cycle,
   ]
   return { couple, quarrel, wedding }
 }
@@ -275,23 +293,20 @@ export async function buildCoupleMustTell(
   input: CoupleInput,
   opts: CoupleOptions & TellQuestion & { names?: ReadonlyArray<string | null | undefined> }
 ): Promise<string> {
-  const { now, question, earlier, lang, fresh, names } = opts
+  const { now, question, earlier, lang, fresh, names, long, ziwei } = opts
   const viewerTimeZone = zoneOf(input, opts)
   if ([input.a, input.b].some((p) => sheetYoung(p, { now, viewerTimeZone }))) return ''
-  const asks = readAsks(question, earlier, {
-    pair: true,
-    ...coupleBirths(input, names),
-    today: ymdInTz(now, viewerTimeZone),
-  })
+  const at = { ...coupleBirths(input, names), today: ymdInTz(now, viewerTimeZone) }
+  const asks = readAsks(question, earlier, { pair: true, ...at, long })
   if (!asks.now) return ''
   const own = personOptions(input, opts)
-  const years = [...asks.now.years, ...(asks.before?.years ?? [])]
+  const years = [asks.now, asks.before, ...(long ? asks.all : [])].flatMap((x) => x?.years ?? [])
   const [a, b] = await Promise.all([
-    loadTellPerson(input.a, { ...own, years, name: NAME.A }),
-    loadTellPerson(input.b, { ...own, years, name: NAME.B }),
+    loadTellPerson(input.a, { ...own, years, name: NAME.A, long, ziwei }),
+    loadTellPerson(input.b, { ...own, years, name: NAME.B, long, ziwei }),
   ])
   const love = readsAsCouple(input, opts)
-  const points = couplePoints(a, b, love, lang)
+  const points = couplePoints(a, b, { love, long, lang })
   const wed = !NOT_TO_BE_WED.includes(input.relation ?? '')
   const plan = (ask: TellAsk): TellPlan => {
     const times = love && !ask.noTimes
@@ -302,6 +317,26 @@ export async function buildCoupleMustTell(
       points: love && wed && ask.kind === 'wedding' ? points.wedding(times) : points.couple,
       topic: !times ? null : wed ? 'wedding' : 'love',
     }
+  }
+  if (long) {
+    // 긴 답은 왜 싸우는지 묻는 말에도 때를 말한다. 짝으로 읽지 않는 어른에게는 결혼이나 사랑이 아니라 두루의 때다.
+    const topicOf = (ask: TellAsk) =>
+      ask.noTimes ? null : !love ? 'general' : wed && ask.kind !== 'quarrel' ? 'wedding' : 'love'
+    const hurt = [question, ...earlier].some(isViolent)
+    const next = ({ noTimes }: TellAsk) =>
+      hurt
+        ? []
+        : [
+            ...points.couple,
+            ...points.quarrel,
+            ...(love && wed && !noTimes ? points.wedding(true) : []),
+          ]
+    return writeLongList(
+      [a, b],
+      asksInOrder(opts, asks, { ...at, names }),
+      (ask) => ({ points: plan(ask).points, topic: topicOf(ask), next: next(ask) }),
+      lang
+    )
   }
   return writeList([a, b], { now: asks.now, before: fresh ? null : asks.before }, plan, lang)
 }

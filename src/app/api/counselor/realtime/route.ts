@@ -63,7 +63,7 @@ import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
 import { knownOf } from '@/lib/destiny/rawTables/known'
 import { sheetAge, sheetPersonOf } from '@/lib/destiny/sheetContext'
 import type { MissingTable } from '@/lib/destiny/counselorSheet'
-import { ASKED_ROWS, missingNote } from '@/lib/destiny/rawTables/check'
+import { ASKED_ROWS, missingNote, readableFor } from '@/lib/destiny/rawTables/check'
 import { buildRawExtras } from '@/lib/destiny/rawTables/extras'
 import { answeredQuestions, buildMustTell, failedAt } from '@/lib/destiny/mustTell'
 import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
@@ -416,9 +416,10 @@ export async function POST(req: NextRequest) {
     }
   }
   // 이 질문에서 빠지면 안 되는 이야기 — 같은 표에서 코드가 고른다(mustTell). 질문 바로 앞에 싣는다. 못 만들어도 답은
-  // 간다. 빠진 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다.
+  // 간다. 빠진 표가 있으면 메모도 없다: 없는 표의 자리를 말하게 된다(자미두수만 빠졌으면 그것만 뺀다).
   let notes = ''
-  if (sheet && !missingTables.length) {
+  const readable = readableFor(missingTables)
+  if (sheet && readable.tell) {
     const before = body.messages.slice(0, -1)
     try {
       notes = await buildMustTell(sheetPersonOf(body), {
@@ -429,6 +430,8 @@ export async function POST(req: NextRequest) {
         viewerTimeZone: resolveUserTz(body),
         lang,
         sources: turnSources,
+        long: isLong(form),
+        ziwei: readable.ziwei,
       })
     } catch (err) {
       logger.warn('[counselor/realtime] must-tell list failed', { err: failedAt(err) })

@@ -77,7 +77,7 @@ export interface CountedSeason extends Season {
   plus: Hit[]
   minus: Hit[]
 }
-const resultOf = (s: CountedSeason) => s.plus.length - s.minus.length
+export const resultOf = (s: CountedSeason) => s.plus.length - s.minus.length
 
 /** 지금 지나는 계절부터, 세 해 안에 다 드는 마지막 계절까지. */
 export function seasonsFrom(today: string): Season[] {
@@ -166,7 +166,8 @@ function countSeason(p: TellPerson, who: number, s: Season, topic: TimesTopic) {
   return { plus, minus }
 }
 
-const firstDay = (p: TellPerson, s: Season) => (s.from > p.view.today ? s.from : p.view.today)
+export const firstDay = (p: TellPerson, s: Season) =>
+  s.from > p.view.today ? s.from : p.view.today
 /** 그 계절에 지나는 세운이나 대운. */
 const rowOf = (p: TellPerson, row: Row, s: Season) =>
   row === 'cycle' ? cycleOn(p, firstDay(p, s)) : yearPair(p, sajuYearOf(s.from))
@@ -190,24 +191,38 @@ export function pickSeasons(
   topic: TimesTopic,
   years: readonly number[] = []
 ): { good: CountedSeason[]; care: CountedSeason[] } {
+  const { best, worst } = rankSeasons(people, topic, years)
+  const good = best.slice(0, 2).filter((s, i) => !i || resultOf(s) >= 1)
+  const below = good.length ? resultOf(good[good.length - 1]) : Infinity
+  const care = worst.filter((s) => !good.includes(s) && resultOf(s) < below)
+  return { good, care: care.slice(0, 1) }
+}
+
+/** 고를 수 있는 계절을 두 차례로 — 더한 것이 많은 순서와 뺀 것이 많은 순서. 긴 메모(longTimes)도 여기서 고른다. */
+export function rankSeasons(
+  people: readonly TellPerson[],
+  topic: TimesTopic,
+  years: readonly number[] = []
+): { best: CountedSeason[]; worst: CountedSeason[] } {
   const { today } = people[0].view
   const rows = countSeasons(people, topic).filter((s) => !years.length || years.includes(s.year))
   const enough = (s: Season) => s.through >= addDaysYmd(today, DAYS_LEFT)
-  const best = rows
-    .filter((s) => s.plus.length && (RULE[topic].later ? s.from > today : enough(s)))
-    .sort(
-      (a, b) =>
-        resultOf(b) - resultOf(a) || a.minus.length - b.minus.length || a.from.localeCompare(b.from)
-    )
-  const good = best.slice(0, 2).filter((s, i) => !i || resultOf(s) >= 1)
-  const below = good.length ? resultOf(good[good.length - 1]) : Infinity
-  const care = rows
-    .filter((s) => s.minus.length && !good.includes(s) && resultOf(s) < below && enough(s))
-    .sort(
-      (a, b) =>
-        resultOf(a) - resultOf(b) || a.plus.length - b.plus.length || a.from.localeCompare(b.from)
-    )
-  return { good, care: care.slice(0, 1) }
+  return {
+    best: rows
+      .filter((s) => s.plus.length && (RULE[topic].later ? s.from > today : enough(s)))
+      .sort(
+        (a, b) =>
+          resultOf(b) - resultOf(a) ||
+          a.minus.length - b.minus.length ||
+          a.from.localeCompare(b.from)
+      ),
+    worst: rows
+      .filter((s) => s.minus.length && enough(s))
+      .sort(
+        (a, b) =>
+          resultOf(a) - resultOf(b) || a.plus.length - b.plus.length || a.from.localeCompare(b.from)
+      ),
+  }
 }
 
 // ─── 글 ──────────────────────────────────────────────────────────────────────────────
@@ -262,7 +277,7 @@ const byRank = (a: Reason, b: Reason): number => {
 }
 
 /** 그때를 정한 줄 — 사주 하나와 점성 하나, 두 사람이면 되도록 서로 다른 사람의 것. 한쪽이 없으면 다른 쪽 둘. */
-function deciding(
+export function deciding(
   people: readonly TellPerson[],
   s: CountedSeason,
   hits: readonly Hit[],
@@ -317,7 +332,7 @@ function deciding(
   const text = (xs: Reason[]) => xs.map((x) => nameOf(people[x.who]) + x.text)
   return halves(text(rows.saju), text(rows.sky), lang)
 }
-const nameOf = (p: TellPerson) => (p.name ? `${p.name} ` : '')
+export const nameOf = (p: TellPerson) => (p.name ? `${p.name} ` : '')
 
 /**
  * 센 날 — 한 사람에 셋까지, 달력 순서로. 태어난 시간을 모르면 정확한 날이 며칠에서 몇 주까지 다를 수 있어 달까지만.

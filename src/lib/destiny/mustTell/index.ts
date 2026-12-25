@@ -5,13 +5,16 @@
  *   kind.ts   무엇을 묻나(낱말)          points.ts  그 질문의 주제와 사실
  *   facts.ts  사실 한 줄과 그 차례       times.ts   앞으로 세 해의 계절을 세어 좋은 때 둘, 조심할 때 하나
  *   text.ts   한국어와 영어의 낱말       두 사람은 src/lib/compatibility/coupleMustTell.ts
+ *   long.ts   긴 답의 메모(COUNSELOR_FORM=long): 자미두수, 때마다 그 안의 달과 날, 이어 물으면 새 이야기
  *
  * 저장하는 것은 없다. 앞 질문의 메모는 그 질문에서 다시 만들어, 이미 있던 주제와 사실을 뺀다. 순수: '지금'은
  * opts.now 로만 들어온다.
  */
 import { ymdInTz } from '@/lib/destiny/fullDate'
+import { pickDetailMonths } from '@/lib/destiny/lifeYearQuery'
 import { Book, loadTellPerson, type TellPerson } from '@/lib/destiny/mustTell/facts'
-import { readAsks, type TellAsk } from '@/lib/destiny/mustTell/kind'
+import { readAsks, type AskOptions, type TellAsk } from '@/lib/destiny/mustTell/kind'
+import { NEXT_KINDS, writeLongList, type LongAsk } from '@/lib/destiny/mustTell/long'
 import { isViolent } from '@/lib/destiny/mustTell/notOurs'
 import { pointsOf, TIMES_OF, type Point, type SoloKind } from '@/lib/destiny/mustTell/points'
 import { listText, topicName } from '@/lib/destiny/mustTell/text'
@@ -26,6 +29,10 @@ export interface TellQuestion {
   lang: SheetLang
   /** 앞의 답이 다른 쪽(사주만, 점성만)을 보고 쓰였으면 true — 이미 한 이야기로 치지 않는다. */
   fresh?: boolean
+  /** 긴 답의 메모인가. */
+  long?: boolean
+  /** 자미두수 표가 실렸나 — 긴 메모만 읽는다. */
+  ziwei?: boolean
 }
 
 const QUESTIONS_BACK = 12
@@ -81,21 +88,37 @@ export function writeList(
   return listText([...lines, ...times], lang)
 }
 
+/** 이 대화의 질문들을 물은 차례로 — 종류를 모르는 것은 빼고, 마지막이 이번 질문이다. 앞의 답이 다른 쪽을 봤으면 이번만. */
+export function asksInOrder(
+  { question, earlier, fresh }: Pick<TellQuestion, 'question' | 'earlier' | 'fresh'>,
+  { now, all }: Pick<ReturnType<typeof readAsks>, 'now' | 'all'>,
+  opts: Pick<AskOptions, 'birthYear' | 'ages' | 'today'> & {
+    names?: ReadonlyArray<string | null | undefined>
+  }
+): LongAsk[] {
+  const asked = (text: string, ask: TellAsk | null): LongAsk[] =>
+    ask ? [{ ask, months: ask.noTimes ? [] : pickDetailMonths([text], opts) }] : []
+  return [
+    ...(fresh ? [] : earlier.flatMap((text, i) => asked(text, all[i]))),
+    ...asked(question, now),
+  ]
+}
+
 /** 한 사람 상담의 메모 — 종류를 모르는 질문이면 ''. */
 export async function buildMustTell(
   person: SheetPerson,
   opts: Pick<SheetOptions, 'now' | 'viewerTimeZone' | 'sources'> & TellQuestion
 ): Promise<string> {
-  const { now, viewerTimeZone, sources, question, earlier, lang, fresh } = opts
+  const { now, viewerTimeZone, sources, question, earlier, lang, fresh, long, ziwei } = opts
   const today = ymdInTz(now, viewerTimeZone ?? person.timeZone)
   const birthYear = Number(person.birthDate.slice(0, 4))
-  const asks = readAsks(question, earlier, { pair: false, birthYear, today })
+  const asks = readAsks(question, earlier, { pair: false, birthYear, today, long })
   if (!asks.now) return ''
   const young = sheetYoung(person, { now, viewerTimeZone })
   const grown = (ask: TellAsk) => ask.kind === 'wedding' || ask.kind === 'love'
   if (young && grown(asks.now)) return ''
-  const years = [...asks.now.years, ...(asks.before?.years ?? [])]
-  const p = await loadTellPerson(person, { now, viewerTimeZone, sources, years })
+  const years = [asks.now, asks.before, ...(long ? asks.all : [])].flatMap((x) => x?.years ?? [])
+  const p = await loadTellPerson(person, { now, viewerTimeZone, sources, years, long, ziwei })
   const plan = (ask: TellAsk): TellPlan =>
     young && grown(ask)
       ? { points: [], topic: null }
@@ -103,5 +126,21 @@ export async function buildMustTell(
           points: pointsOf(ask.kind as SoloKind, p, lang, ask),
           topic: ask.noTimes ? null : TIMES_OF[ask.kind as SoloKind],
         }
+  if (long) {
+    // 맞거나 쫓긴다고 말한 사람에게는 묻지 않은 이야기를 더하지 않는다.
+    const hurt = [question, ...earlier].some(isViolent)
+    const next = (ask: TellAsk) =>
+      hurt
+        ? []
+        : NEXT_KINDS[ask.kind as SoloKind].flatMap(
+            (kind) => plan({ ...ask, kind, years: [], noTimes: true }).points
+          )
+    return writeLongList(
+      [p],
+      asksInOrder(opts, asks, { birthYear, today }),
+      (ask) => ({ ...plan(ask), next: next(ask) }),
+      lang
+    )
+  }
   return writeList([p], { now: asks.now, before: fresh ? null : asks.before }, plan, lang)
 }

@@ -9,6 +9,7 @@ import {
   ASKS_PAST,
   ASKS_WHEN,
   askingPart,
+  mentionedMonths,
   yearsAskedFor,
   type AgePeople,
 } from '@/lib/destiny/lifeYearQuery'
@@ -93,6 +94,13 @@ const WHO = re(
 const WHOLE = re(
   `${START}사주|팔자|운세|차트|풀이|총평|전체적?으?로?\\s*(?:봐|어때|풀|설명|알려)|(?:^|좀\\s*|한번\\s*)봐\\s?(?:줘|주세요|줄래|주실)|${START}(?:내|제)\\s*(?:인생|앞날|미래)(?=[이은을]?\\s*(?:언제|어떻|어때|어떨|풀))|${START}(?:내|제)\\s*운(?=[이은을도]|\\s|$|\\?)`,
   '\\b(?:my\\s+(?:full\\s+|whole\\s+|birth\\s+|natal\\s+)?(?:reading|charts?|saju|horoscope|fortune|future|life\\s+path)|(?:a|full|general|whole|complete|quick)\\s+reading|read\\s+me\\b|(?:do|happens?|going)\\s+(?:with|in|on\\s+in)\\s+my\\s+life|reading\\s+(?:for\\s+me|please)|saju|horoscope|(?:birth|natal)\\s+chart|overview)\\b'
+)
+
+/** 긴 메모는 '인생 전체'를 달리 말한 것도 알아듣는다 — 'Tell me about my whole life', '평생 풀이'. */
+const WHOLE_LONG = re(
+  WHOLE.source,
+  '(?:인생|일생|평생)\\s*(?:전체|전부|전반|이야기|풀이)|종합\\s*(?:풀이|해석)',
+  '\\b(?:(?:about|read)\\s+my\\s+(?:whole\\s+|entire\\s+)?life(?!\\s*(?:style|insurance|partner))|my\\s+(?:whole|entire)\\s+life)\\b'
 )
 
 /** 한 사람의 종류 — 위에서부터. */
@@ -185,7 +193,7 @@ const theirs = (clause: string, rest: string, who: Whose): boolean => {
   return theirChart(clause) || [WEDDING, LOVE, PARTING].some((words) => words.test(clause))
 }
 
-function soloKind(text: string, years: readonly number[]): Seen | null {
+function soloKind(text: string, years: readonly number[], whole: RegExp): Seen | null {
   if (OTHER_PERSON.test(text)) return null
   const owner = whose(text, theirs)
   // 가족이 치르는 일('딸 결혼', '아들 대학')은 묻는 사람의 결혼이나 시험이 아니라 가족 이야기다.
@@ -206,7 +214,7 @@ function soloKind(text: string, years: readonly number[]): Seen | null {
   if (married) return seen('love', true)
   if (WHO.test(text)) return { kind: 'who' }
   if (years.length && years.length <= MOST_YEARS) return { kind: 'year' }
-  return WHOLE.test(text) ? { kind: 'whole' } : null
+  return whole.test(text) ? { kind: 'whole' } : null
 }
 function pairKind(text: string, when: boolean): Seen | null {
   // 두 사람의 표에 없는 사람의 일 — 딸의 결혼, 친구의 궁합.
@@ -230,6 +238,8 @@ export interface AskOptions {
   ages?: AgePeople
   /** 묻는 사람의 오늘 'YYYY-MM-DD'. */
   today: string
+  /** 긴 메모인가 — 달만 묻는 이어 묻기('그럼 3월에 옮기면 어때요?')도 앞 질문을 잇는다. */
+  long?: boolean
 }
 
 /** near = 이 질문만 며칠이나 한 달을 묻는다 — 뒤에 '언제'를 물으면 때를 고른다. */
@@ -256,7 +266,9 @@ function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions
   const { pair, birthYear, ages, today } = opts
   const years = yearsAskedFor(text, { birthYear, ages, currentYear: Number(today.slice(0, 4)) })
   const when = asksWhen(text)
-  if ((when || years.length) && onlyTime(text)) {
+  const months =
+    opts.long && !NEAR.test(text) && mentionedMonths(text, { birthYear, ages, today }).length > 0
+  if ((when || years.length || months) && onlyTime(text)) {
     if (blocked) return null
     // 앞 질문이 없으면 그해를 묻는 첫 질문이다('내년 어때?').
     if (before) {
@@ -266,7 +278,9 @@ function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions
     }
   }
   const asking = askingPart(text)
-  const read = (part: string): Seen | null => (pair ? pairKind(part, when) : soloKind(part, years))
+  const whole = opts.long ? WHOLE_LONG : WHOLE
+  const read = (part: string): Seen | null =>
+    pair ? pairKind(part, when) : soloKind(part, years, whole)
   // 사정 이야기보다 묻는 문장이 먼저다 — '남친이랑 헤어졌어요. 이직해도 될까요?'는 일을 묻는다.
   let found = read(asking) ?? read(text)
   if (!found) return null
@@ -281,7 +295,7 @@ function askOf(text: string, { before, blocked, hurt }: Thread, opts: AskOptions
     if (child || (his && FAMILY.test(text))) found = { kind: 'family' }
     else if (his) return null
     // 해만 묻는 말은 바로 앞의 막힌 질문을 잇는다 — '언제 죽나요?' 뒤의 '2027년은 괜찮을까요?'.
-    if (kind === 'year' && blocked && !WHOLE.test(text)) return null
+    if (kind === 'year' && blocked && !whole.test(text)) return null
     if (hurt && !AFTER_HURT.includes(kind)) return null
   }
   const near = NEAR.test(asking)
@@ -295,21 +309,23 @@ const told = (ask: Asked | null): TellAsk | null => {
   return near ? { ...rest, noTimes: true } : rest
 }
 
-/** 이번 질문과 바로 앞 질문의 종류. earlier 는 오래된 것부터, 묻는 사람의 말만. */
+/** 이번 질문과 바로 앞 질문의 종류. earlier 는 오래된 것부터, 묻는 사람의 말만. all 은 앞 질문들마다의 종류. */
 export function readAsks(
   question: string,
   earlier: readonly string[],
   opts: AskOptions
-): { now: TellAsk | null; before: TellAsk | null } {
+): { now: TellAsk | null; before: TellAsk | null; all: Array<TellAsk | null> } {
   let thread = START_OF
+  const all: Array<TellAsk | null> = []
   for (const raw of earlier) {
     const text = trim(raw)
     const ask = askOf(text, thread, opts)
+    all.push(told(ask))
     thread = {
       before: ask ?? thread.before,
       blocked: ask ? false : thread.blocked || notOurs(text) === 'body',
       hurt: thread.hurt || isViolent(text),
     }
   }
-  return { now: told(askOf(trim(question), thread, opts)), before: told(thread.before) }
+  return { now: told(askOf(trim(question), thread, opts)), before: told(thread.before), all }
 }

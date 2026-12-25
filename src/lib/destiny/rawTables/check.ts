@@ -184,6 +184,17 @@ export const missingOf = (gaps: readonly Gap[], asked = false): MissingTable[] =
 /** 질문이 부른 때의 줄을 만드는 일이 통째로 멈췄다 — 어떤 표였는지도 모른다. */
 export const ASKED_ROWS: MissingTable = { table: 'asked', asked: true }
 
+/**
+ * 메모(mustTell)가 읽는 표가 다 있나 — 빠진 표의 자리를 말하게 되면 안 된다. 자미두수 표만 빠졌으면 메모에서 자미두수만
+ * 뺀다.
+ */
+export const readableFor = (
+  missing: readonly MissingTable[]
+): { tell: boolean; ziwei: boolean } => {
+  const lost = missing.filter((m) => !m.table.startsWith('ziwei'))
+  return { tell: !lost.length, ziwei: lost.length === missing.length }
+}
+
 /** 줄이 많으면 처음과 끝만 — 한 줄로 알리는 말이다. */
 const MOST_LABELS = 4
 const labelsOf = (rows: readonly string[]) =>
