@@ -1,8 +1,14 @@
+import type { Metadata } from 'next'
 import { getServerLocale } from '@/components/seo/SEO'
 import { NoticePage } from '@/components/site/NoticePage'
 import { SHARE_TTL_SECONDS } from '@/lib/tarot/shareLink'
 
 const DAYS = SHARE_TTL_SECONDS / 86_400
+
+// Without it the page is sent out under the title of the main screen.
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getServerLocale()) === 'ko' ? '공유된 결과' : 'Shared reading' }
+}
 
 /** A shared reading, chart or day that ran out, or an address that was cut short. */
 export default async function SharedLinkNotFound() {

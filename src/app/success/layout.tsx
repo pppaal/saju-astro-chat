@@ -10,17 +10,17 @@ export async function generateMetadata(): Promise<Metadata> {
     ...generateLocalizedMetadata(
       {
         en: {
-          title: 'Payment successful — credits on the way',
-          description:
-            'Your DestinyPal payment was confirmed. Credits are being added to your account.',
+          // The page finds out only after it opened whether there was a payment.
+          title: 'Your payment',
+          description: 'Where your DestinyPal payment stands.',
         },
         ko: {
-          title: '결제 완료 — 크레딧 지급 중',
-          description: 'DestinyPal 결제가 확인되었습니다. 크레딧을 계정에 지급 중이에요.',
+          title: '결제',
+          description: 'DestinyPal 결제가 어디까지 됐는지 보여 드려요.',
         },
         canonicalUrl: `${baseUrl}/success`,
       },
-      locale,
+      locale
     ),
     // 결제 완료 페이지는 검색 인덱스 제외 — 개인 결제 후 화면.
     robots: {

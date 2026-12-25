@@ -11,7 +11,6 @@ import { arePropsEqual } from '@/app/tarot/[categoryName]/[spreadId]/components/
 import type { DrawnCard } from '@/lib/tarot/tarot.types'
 
 const drawn = { card: { id: 1 } } as unknown as DrawnCard
-const translate = (_k: string, f: string) => f
 
 // 공통 베이스 props — 테스트마다 한 값만 바꿔 비교.
 function base() {
@@ -19,7 +18,6 @@ function base() {
     drawnCard: drawn,
     index: 0,
     positionTitle: '지금 마음',
-    positionMeaning: undefined,
     cardInsight: {
       position: '지금 마음',
       card_name: 'A',
@@ -27,8 +25,6 @@ function base() {
       interpretation: '안녕',
     },
     language: 'ko',
-    selectedDeckStyle: 'celestial' as const,
-    translate,
     aiPending: true,
   }
 }
@@ -66,17 +62,12 @@ describe('DetailedCardItem.arePropsEqual', () => {
     expect(arePropsEqual(base(), { ...base(), positionTitle: '상대 반응' })).toBe(false)
   })
 
-  it('언어/덱/카드/인덱스가 바뀌면 리렌더(false)', () => {
+  it('언어/카드/인덱스가 바뀌면 리렌더(false)', () => {
     expect(arePropsEqual(base(), { ...base(), language: 'en' })).toBe(false)
-    expect(arePropsEqual(base(), { ...base(), selectedDeckStyle: 'classic' as const })).toBe(false)
     expect(
       arePropsEqual(base(), { ...base(), drawnCard: { card: { id: 2 } } as unknown as DrawnCard })
     ).toBe(false)
     expect(arePropsEqual(base(), { ...base(), index: 1 })).toBe(false)
-  })
-
-  it('translate 함수 identity 가 바뀌어도 출력은 언어에만 의존 → skip(true)', () => {
-    expect(arePropsEqual(base(), { ...base(), translate: (_k, f) => f })).toBe(true)
   })
 
   it('빈 해석(undefined cardInsight)끼리는 skip(true)', () => {

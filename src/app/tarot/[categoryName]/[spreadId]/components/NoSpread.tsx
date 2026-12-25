@@ -1,4 +1,4 @@
-import { NoticeSheet } from '@/components/site/NoticePage'
+import { Notice } from '@/components/site/Notice'
 import { enabledLocale } from '@/i18n/localeSwitch'
 
 const WORDS = {
@@ -19,16 +19,13 @@ export function NoSpread({ language }: { language: string }) {
   const locale = enabledLocale(language)
   const { title, text, all } = WORDS[locale]
   return (
-    // The old header lies over the top of this page.
-    <div className="pt-14">
-      <NoticeSheet
-        kind="notFound"
-        as="h1"
-        locale={locale}
-        title={title}
-        text={text}
-        actions={[{ label: all, href: '/tarot' }]}
-      />
-    </div>
+    <Notice
+      kind="notFound"
+      as="h1"
+      locale={locale}
+      title={title}
+      text={text}
+      actions={[{ label: all, href: '/tarot' }]}
+    />
   )
 }

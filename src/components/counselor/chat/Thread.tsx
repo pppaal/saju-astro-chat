@@ -170,7 +170,7 @@ function turnsOf(messages: readonly ThreadMessage[]): Turn[] {
 }
 
 /** What a visitor typed stands as it is. A card that was drawn stands as its name and its picture. */
-function Question({ text, label }: { text: string; label: string }) {
+export function Question({ text, label }: { text: string; label: string }) {
   const clean = repairMojibakeText(text).trim()
   const lang = langOf(clean)
   const card = readClarifierUserMessage(clean)

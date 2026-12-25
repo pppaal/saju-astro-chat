@@ -67,7 +67,8 @@ describe('first load of every page', () => {
     // The walk works: it finds the boxes and the check itself, and most of the client code.
     expect(names).toEqual(
       expect.arrayContaining([
-        'components/destiny-map/chat-panels/ChatInputArea.tsx',
+        'components/counselor/chat/Composer.tsx',
+        'components/tarot/TarotChatScreen.tsx',
         'hooks/useHelpFirst.ts',
         'lib/safety/crisisMessage.ts',
       ])

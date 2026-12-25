@@ -81,7 +81,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       siteName: 'DestinyPal',
       images: [
         {
-          url: `${baseUrl}/og-image.png`,
+          url: `${baseUrl}/og/home`,
           width: 1200,
           height: 630,
           alt: post.title,
@@ -92,7 +92,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       card: 'summary_large_image',
       title: post.title,
       description: post.excerpt,
-      images: [`${baseUrl}/og-image.png`],
+      images: [`${baseUrl}/og/home`],
     },
     alternates: {
       // hreflang 은 /ko 경로 프리픽스 규약(proxy.ts·SEO.tsx)을 따른다.
@@ -135,7 +135,7 @@ export default async function BlogPostPage({ params }: Props) {
     description: post.excerpt,
     datePublished: post.date,
     dateModified: post.date,
-    image: `${baseUrl}/og-image.png`,
+    image: `${baseUrl}/og/home`,
     url: `${baseUrl}/blog/${post.slug}`,
   })
 

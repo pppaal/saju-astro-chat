@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, type ReactNode } from 'react'
+import { Bar, MatchBars } from '@/components/compatibility/MatchBars'
 import {
   ShareCompatibilityButton,
   type CompatShareData,
@@ -12,11 +13,7 @@ import type { SiteLocale } from '@/components/site/links'
 import { Section } from '@/components/site/Section'
 import site from '@/components/site/site.module.css'
 import { SmartLink } from '@/components/site/SmartLink'
-import {
-  COMPAT_BAND_KEYS,
-  compatVerdictText,
-  compatVerdictTotal,
-} from '@/lib/compatibility/compatBandVerdict'
+import { compatVerdictText, compatVerdictTotal } from '@/lib/compatibility/compatBandVerdict'
 import type { CompatReport } from '@/lib/compatibility/compatReport'
 import {
   buildFreeCompatNarrative,
@@ -115,10 +112,6 @@ export function MatchResult({
   }
 
   // 판정 말은 헤드라인 총점과 같은 점수로 쓴다(FX-04). 막대는 엔진 값 그대로.
-  const parts = COMPAT_BAND_KEYS.flatMap((key) => {
-    const value = report.band?.[key]
-    return value === undefined ? [] : [{ key, value }]
-  })
   const total = compatVerdictTotal(overallScore, report.band)
 
   const listed = (drivers: { label: string; score: number }[]) =>
@@ -179,21 +172,7 @@ export function MatchResult({
               <p>{verdict.expansion}</p>
             </>
           )}
-          {parts.length > 0 && (
-            <ul className={styles.parts}>
-              {parts.map(({ key, value }) => (
-                <li key={key}>
-                  <p className={styles.partHead}>
-                    <span>{words.parts[key].label}</span>
-                    <span className={styles.value}>
-                      {value <= 5 ? words.parts[key].none : Math.round(value)}
-                    </span>
-                  </p>
-                  <Bar value={value} />
-                </li>
-              ))}
-            </ul>
-          )}
+          <MatchBars band={report.band} locale={locale} />
         </Section>
       )}
 
@@ -264,15 +243,6 @@ export function MatchResult({
           {words.again}
         </Button>
       </div>
-    </div>
-  )
-}
-
-/** The number stands beside it in words, so a screen reader skips the drawing. */
-function Bar({ value }: { value: number }) {
-  return (
-    <div aria-hidden="true" className={styles.bar}>
-      <span style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
     </div>
   )
 }

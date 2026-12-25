@@ -6,13 +6,14 @@
  * 페이지 경로를 그대로 흉내 낸다: 페이지가 /api/saju · /api/astrology 에 보내는 값(정오 앵커·출생 tz·
  * 좌표 없으면 tz 기준점) → 그 라우트들이 부르는 calculateSajuData · calculateNatalChart → sajuToPillars
  * (시간 미상이면 시주 칸이 빈 문자열) → buildCompatReport → JSON 으로 내려간 리포트를 무료 페이지가
- * buildFreeCompatNarrative 로 그린 큰 숫자·등급 + 두 화면의 ScoreBreakdown 판정 말. 상담 쪽은 라우트가
+ * buildFreeCompatNarrative 로 그린 큰 숫자·등급 + 두 화면의 판정 말과 막대. 상담 쪽은 라우트가
  * 부르는 buildCompatCounselorContext 그대로. (무료 페이지는 도시를 골라야 넘어가서 cityUnknown 을 보내지
  * 않는다 — 여기 쌍은 모두 좌표가 있어 두 화면의 리포트 입력이 같다.)
  *
  * @vitest-environment node
  */
 import { it, expect, vi } from 'vitest'
+import type { CompatBandScores } from '@/lib/compatibility/compatBandVerdict'
 
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
@@ -23,12 +24,12 @@ const { resolveCounselorSources } = await import('@/lib/destiny/counselorRequest
 const { buildPersonSeed } = await import('@/app/api/compatibility/counselor/routeSupport')
 const { buildCompatCounselorContext } = await import('@/lib/compatibility/compatCounselorContext')
 const { buildCompatReport } = await import('@/lib/compatibility/compatReport')
-const { compatVerdictText, compatVerdictTier } =
+const { compatVerdictText, compatVerdictTier, compatVerdictTotal } =
   await import('@/lib/compatibility/compatBandVerdict')
 const { TONE_WORDS, VERDICT_WORDS, counselorGrade } =
   await import('@/lib/compatibility/compatCodeVerdict')
 const { buildFreeCompatNarrative } = await import('@/lib/compatibility/freeReport/buildNarrative')
-const { ScoreBreakdown } = await import('@/components/report/atoms/ScoreBreakdown')
+const { MatchBars } = await import('@/components/compatibility/MatchBars')
 const { createElement } = await import('react')
 const { renderToStaticMarkup } = await import('react-dom/server')
 const { calculateSajuData } = await import('@/lib/saju/saju')
@@ -220,16 +221,15 @@ async function chatStable(pair: (typeof PAIRS)['P1'], lang: 'en' | 'ko') {
   return stable
 }
 
-/** 두 화면이 그리는 판정 카드(ScoreBreakdown 밴드 모드) — 같은 props 면 같은 HTML. */
-function bandCard(total: number | null | undefined, band: unknown, lang: 'en' | 'ko') {
+/** 두 화면이 그리는 판정: 판정 말(compatVerdictText)과 막대(MatchBars). */
+function verdictHtml(total: number | null | undefined, band: CompatBandScores, lang: 'en' | 'ko') {
   return renderToStaticMarkup(
-    createElement(ScoreBreakdown, {
-      total: total ?? undefined,
-      breakdown: band as never,
-      lang,
-      variant: 'band',
-      theme: 'light',
-    })
+    createElement(
+      'div',
+      null,
+      compatVerdictText(compatVerdictTotal(total, band), lang),
+      createElement(MatchBars, { band, locale: lang })
+    )
   )
 }
 
@@ -253,8 +253,8 @@ describeRealEphemeris('compat verdict — free page = couple chart pop-up = chat
         if (PINNED[name] !== undefined) expect(score).toBe(PINNED[name])
         // 팝업 — 리포트의 headlineScore 로 판정. 페이지 카드와 HTML 까지 같다.
         expect(report.headlineScore).toBe(score)
-        const popupCard = bandCard(report.headlineScore, report.band, lang)
-        expect(popupCard).toBe(bandCard(page.overallScore, wire.band, lang))
+        const popupCard = verdictHtml(report.headlineScore, report.band!, lang)
+        expect(popupCard).toBe(verdictHtml(page.overallScore, wire.band, lang))
         expect(popupCard).toContain(compatVerdictText(score, lang))
         // 상담 — 같은 숫자·같은 구간(상담용 보통 말)·같은 등급.
         const stable = await chatStable(pair, lang)

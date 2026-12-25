@@ -65,11 +65,6 @@ vi.mock('@/hooks/useChatAutoScroll', () => ({
   useChatAutoScroll: () => ({ endRef: { current: null } }),
 }))
 
-// ChatBubbleContent rendering details don't matter here.
-vi.mock('@/components/chat/ChatBubbleContent', () => ({
-  default: ({ content }: { content: string }) => <div data-testid="bubble">{content}</div>,
-}))
-
 // FollowupChat reads the restoreKey via useSearchParams and (login) gating —
 // stub both so the component renders without router / login providers.
 vi.mock('next/navigation', () => ({

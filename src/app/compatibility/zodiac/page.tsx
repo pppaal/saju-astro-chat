@@ -42,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
         keywords: ['띠 궁합', '띠별 궁합', '십이지 궁합', '띠 궁합표', '무료 궁합'],
       },
       canonicalUrl: `${baseUrl}/compatibility/zodiac`,
-      ogImage: '/og-card-v2.png',
+      ogImage: '/og/home',
     },
     locale
   )

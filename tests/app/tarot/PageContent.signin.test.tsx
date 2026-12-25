@@ -1,12 +1,11 @@
 /**
  * FX-01: 비로그인 방문자가 카드를 다 고른 뒤 화면 — 한국어 '인증이 필요합니다' 에러 대신
- * 고른 카드 그대로 + 영어 가입 안내. 사전(dict)이 아직 안 왔을 때 translate 가 돌려주는
- * 폴백 문구까지 영어여야 한다(예전 폴백이 한국어라 EN 화면에 그대로 샜다).
+ * 고른 카드 그대로 + 영어 가입 안내.
  */
 import '@/components/site/NoticeScreen' // fetched on demand in the app
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { act, render, screen, fireEvent, cleanup } from '@testing-library/react'
 import {
   PageContent,
   type PageContentProps,
@@ -30,14 +29,12 @@ function baseProps(over: Partial<PageContentProps> = {}): PageContentProps {
     gameState: 'picking',
     spreadInfo: spread,
     selectedColor: CARD_COLORS[0],
-    selectedDeckStyle: CARD_COLORS[0].id,
     selectedIndices: [],
     selectionOrderMap: new Map(),
     revealedCards: [],
     isSpreading: false,
     userTopic: 'What should I focus on this month?',
     questionAnalysis: null,
-    personalizationOptions: { includeSaju: false, includeAstrology: false },
     readingResult: null,
     interpretation: null,
     drawError: null,
@@ -57,10 +54,7 @@ function baseProps(over: Partial<PageContentProps> = {}): PageContentProps {
     canRevealCard: () => false,
     handleSaveReading: vi.fn(async () => {}),
     handleReset: vi.fn(),
-    handlePersonalizationChange: vi.fn(),
     language: 'en',
-    // 사전이 아직 안 온 순간 — 폴백 문구가 그대로 화면에 나간다.
-    translate: (_key: string, fallback: string) => fallback,
     ...over,
   }
 }
@@ -92,7 +86,9 @@ describe('PageContent — guest finished picking (FX-01)', () => {
     expect(panel.textContent).toContain('Sign up free to see your reading.')
     expect(document.body.textContent ?? '').not.toMatch(HANGUL)
     // 고른 카드 3장이 위 슬롯에 그대로 있다.
-    expect(screen.getAllByAltText(/^Selected \d$/)).toHaveLength(3)
+    expect(screen.getAllByText(/^Card \d, picked$/)).toHaveLength(3)
+    // 더 고를 것이 없으니 덱은 자리를 비켜 준다.
+    expect(screen.queryByRole('group', { name: 'The deck, face down' })).toBeNull()
     expect(screen.queryByText(/sign in again/i)).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign up free to see my reading' }))
@@ -101,31 +97,64 @@ describe('PageContent — guest finished picking (FX-01)', () => {
     expect(onRedraw).toHaveBeenCalledTimes(1)
   })
 
+  it('the deck: a tap picks a card, a picked one and a full table take no more', () => {
+    const handleCardClick = vi.fn()
+    const { rerender } = render(<PageContent {...baseProps({ handleCardClick })} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Pick 3 cards')
+    const shuffle = () => screen.getByRole('button', { name: 'Shuffle again' })
+    expect(shuffle()).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Card 5' }))
+    expect(handleCardClick).toHaveBeenCalledWith(4)
+
+    const picked = (indices: number[]) => ({
+      handleCardClick,
+      selectedIndices: indices,
+      selectionOrderMap: new Map(indices.map((index, i) => [index, i + 1])),
+    })
+    rerender(<PageContent {...baseProps(picked([4]))} />)
+    expect(screen.getByRole('status')).toHaveTextContent('1 of 3 picked')
+    expect(screen.getByRole('button', { name: 'Card 5' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Card 6' })).toBeEnabled()
+    expect(shuffle()).toBeEnabled()
+
+    rerender(<PageContent {...baseProps(picked([4, 9, 20]))} />)
+    expect(screen.getByRole('button', { name: 'Card 6' })).toBeDisabled()
+    expect(shuffle()).toBeDisabled()
+  })
+
+  it('every step starts at the top of the page', () => {
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const { rerender } = render(<PageContent {...baseProps({ gameState: 'loading' })} />)
+    act(() => rerender(<PageContent {...baseProps({ gameState: 'color-select' })} />))
+    expect(scrollTo).not.toHaveBeenCalled() // a reload keeps its place
+    act(() => rerender(<PageContent {...baseProps({ gameState: 'picking' })} />))
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 })
+    scrollTo.mockRestore()
+  })
+
   it('no prompt while still picking', () => {
     render(<PageContent {...baseProps({ handleSignInForCards: vi.fn() })} />)
     expect(screen.queryByTestId('saved-cards-signin-panel')).toBeNull()
   })
 
-  it.each([401, 402, 403, 500])(
-    'draw error %i renders English copy even before the dictionary loads',
-    (status) => {
-      render(
-        <PageContent
-          {...baseProps({
-            gameState: 'error',
-            drawError: classifyTarotDrawError(status, { error: '인증이 필요합니다' }, false),
-          })}
-        />
-      )
-      const text = document.body.textContent ?? ''
-      expect(text).not.toMatch(HANGUL)
-      expect(text.length).toBeGreaterThan(20)
-    }
-  )
+  it.each([401, 402, 403, 500])('draw error %i renders English copy', async (status) => {
+    render(
+      <PageContent
+        {...baseProps({
+          gameState: 'error',
+          drawError: classifyTarotDrawError(status, { error: '인증이 필요합니다' }, false),
+        })}
+      />
+    )
+    await screen.findByRole('heading', { level: 1 })
+    const text = document.body.textContent ?? ''
+    expect(text).not.toMatch(HANGUL)
+    expect(text.length).toBeGreaterThan(20)
+  })
 
-  it('the "revealing" loader falls back to English too', () => {
+  it('while the cards are laid out it says so, in English', () => {
     render(<PageContent {...baseProps({ gameState: 'revealing' })} />)
-    expect(document.body.textContent).toContain('Spreading the cards...')
+    expect(document.body.textContent).toContain('Laying out your cards')
     expect(document.body.textContent ?? '').not.toMatch(HANGUL)
   })
 })
@@ -142,10 +171,33 @@ describe('PageContent — an address that names no spread', () => {
     expect(document.body.textContent).not.toMatch(/invalid access|\p{Extended_Pictographic}/iu)
   })
 
-  it('keeps the way to more credits when the draw failed for lack of them', () => {
+  it('keeps the way to more credits when the draw failed for lack of them', async () => {
     const drawError = classifyTarotDrawError(402, { error: 'x' }, false)
     render(<PageContent {...baseProps({ gameState: 'error', drawError })} />)
-    expect(screen.getByRole('link', { name: 'Get credits' })).toHaveAttribute('href', '/pricing')
+    expect(await screen.findByRole('link', { name: 'Get credits' })).toHaveAttribute(
+      'href',
+      '/pricing'
+    )
+    // Trying again would fail again.
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('asks for a new sign-in when the old one ran out', async () => {
+    const drawError = classifyTarotDrawError(401, { error: 'x' }, false)
+    render(<PageContent {...baseProps({ gameState: 'error', drawError })} />)
+    expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveAttribute(
+      'href',
+      '/auth/signin'
+    )
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+  })
+
+  it('offers to try again when the draw failed for a moment', async () => {
+    const handleRetryDraw = vi.fn()
+    const drawError = classifyTarotDrawError(500, { error: 'x' }, false)
+    render(<PageContent {...baseProps({ gameState: 'error', drawError, handleRetryDraw })} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+    expect(handleRetryDraw).toHaveBeenCalledTimes(1)
   })
 })
 

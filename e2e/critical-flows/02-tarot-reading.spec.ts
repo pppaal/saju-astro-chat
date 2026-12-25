@@ -34,8 +34,7 @@ test.describe('Complete Tarot Reading Flow', () => {
       await submitButton.click()
       await helpers.waitForAnyText(['tarot', 'card', 'interpretation', 'result'], 15000)
 
-      const hasCards =
-        (await page.locator('.card, .tarot-card, [data-testid*="card"]').count()) > 0
+      const hasCards = (await page.locator('.card, .tarot-card, [data-testid*="card"]').count()) > 0
       const body = await page.locator('body').textContent()
       const hasResults = hasAny(body, ['interpretation', 'result', 'tarot'])
       expect(hasCards || hasResults).toBe(true)
@@ -61,7 +60,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('Tell me about my past, present, and future')
-    await page.locator('button[type="submit"]').first().click()
+    await page.getByRole('button', { name: 'Start reading' }).click()
 
     await helpers.waitForAnyText(['past', 'present', 'future', 'card', 'tarot'], 15000)
 
@@ -88,7 +87,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('Test question for history')
-    await page.locator('button[type="submit"]').first().click()
+    await page.getByRole('button', { name: 'Start reading' }).click()
     await helpers.waitForAnyText(['tarot', 'result', 'card', 'save'], 15000)
 
     const saveButton = page
@@ -169,7 +168,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('What should I know today?')
-    await page.locator('button[type="submit"]').first().click()
+    await page.getByRole('button', { name: 'Start reading' }).click()
     await helpers.waitForAnyText(['interpretation', 'meaning', 'card', 'tarot', 'result'], 20000)
 
     const bodyText = await page.locator('body').textContent()
@@ -187,14 +186,11 @@ test.describe('Complete Tarot Reading Flow', () => {
       return
     }
 
-    const submitButton = page.locator('button[type="submit"]').first()
-    await submitButton.click()
-
-    const hasError = await helpers.hasError()
-    const buttonDisabled = await submitButton.isDisabled().catch(() => false)
-    const stillOnPage = page.url().includes('tarot')
-
-    expect(hasError || buttonDisabled || stillOnPage).toBe(true)
+    // Nothing to send while the box is empty.
+    const submitButton = page.getByRole('button', { name: 'Start reading' })
+    await expect(submitButton).toBeDisabled()
+    await questionInput.fill('Should I move?')
+    await expect(submitButton).toBeEnabled()
   })
 
   test('should handle different spread types', async ({ page }) => {
@@ -219,7 +215,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('Show me the cards')
-    await page.locator('button[type="submit"]').first().click()
+    await page.getByRole('button', { name: 'Start reading' }).click()
     await helpers.waitForAnyText(['card', 'tarot', 'the'], 12000)
 
     const hasImages = (await page.locator('img').count()) > 0
@@ -239,7 +235,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('What challenges might I face?')
-    await page.locator('button[type="submit"]').first().click()
+    await page.getByRole('button', { name: 'Start reading' }).click()
     await helpers.waitForAnyText(['tarot', 'card', 'result', 'reversed', 'reverse'], 12000)
 
     const bodyText = await page.locator('body').textContent()
@@ -257,7 +253,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('A reading to share')
-    await page.locator('button[type="submit"]').first().click()
+    await page.getByRole('button', { name: 'Start reading' }).click()
     await helpers.waitForAnyText(['tarot', 'card', 'result', 'share'], 12000)
 
     const shareButton = page
@@ -285,7 +281,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('Credit test question')
-    await page.locator('button[type="submit"]').first().click()
+    await page.getByRole('button', { name: 'Start reading' }).click()
     await helpers.waitForAnyText(['tarot', 'result', 'card', 'interpretation'], 15000)
 
     const finalCredits = await helpers.getCreditBalance()
@@ -321,7 +317,7 @@ test.describe('Complete Tarot Reading Flow', () => {
 
     await followupInput.fill('What should I focus on first?')
 
-    const sendButton = page.locator('button[aria-label="Send"]').first()
+    const sendButton = page.getByRole('button', { name: 'Send', exact: true })
     await expect(sendButton).toBeVisible()
     await sendButton.click()
 
@@ -339,7 +335,7 @@ test.describe('Complete Tarot Reading Flow', () => {
 
   test('should draw a clarifier card from the results chat', async ({ page }) => {
     // 클래리파이어("한 장 더 뽑기") 카드도 결과 화면의 followup 영역에서 버튼으로 열린다.
-    // 버튼 라벨: "카드 한 장 더 뽑기" / "Draw one more card", 모달: id="clarifier-modal-title".
+    // 버튼 라벨: "카드 한 장 더 뽑기" / "Draw one more card", 창 제목: "한 장 더" / "One more card".
     // followup 과 동일하게 결과 미도달 환경에선 graceful 처리.
     await page.goto('/tarot/general-insight/past-present-future?question=Should I take the offer', {
       waitUntil: 'domcontentloaded',
@@ -362,9 +358,8 @@ test.describe('Complete Tarot Reading Flow', () => {
     await clarifierButton.click()
 
     // 클래리파이어 모달이 열려야 한다.
-    const modalTitle = page.locator(
-      '#clarifier-modal-title, :text("클래리파이어 카드"), :text("Clarifier card")'
-    )
-    await expect(modalTitle.first()).toBeVisible({ timeout: 8000 })
+    await expect(page.getByRole('dialog', { name: /One more card|한 장 더/ })).toBeVisible({
+      timeout: 8000,
+    })
   })
 })

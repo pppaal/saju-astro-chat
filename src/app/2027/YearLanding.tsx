@@ -20,7 +20,6 @@ import {
   getStoredBirthInfo,
   type StoredBirthInfo,
 } from '@/app/(main)/birthInfoStorage'
-import { siteFonts } from '@/components/site/fonts'
 import { Button } from '@/components/site/Button'
 import { CheckMark } from '@/components/site/icons'
 import { InkArt } from '@/components/site/InkArt'
@@ -28,7 +27,6 @@ import { WhoseYear, cx, pick } from '@/components/yearReport/ui'
 import styles from '@/components/yearReport/yearCalendar.module.css'
 import { deviceTimeZone } from '@/lib/datetime/dayBasisShared'
 import { cityZoneOrNull, newYearClockIn } from '@/lib/destiny/yearReport/newYearClock'
-import paperWindow from './paperWindow.module.css'
 import { ipchunLine, yearLandingCopy } from './yearLandingCopy'
 import { currentViewKey, trackFunnelOnce } from '@/lib/metrics/funnelOnce'
 
@@ -101,7 +99,6 @@ export default function YearLanding({
       : L(`${stored.birthDate} 생일로 보기`, `Continue with ${stored.birthDate}`)
     : null
 
-  // 생년월일 창은 .root 밖에 둔다 — .root 의 제목 · 문단 규칙이 창까지 덮지 않게.
   return (
     <>
       <div className={styles.root} data-testid={mode === 'error' ? 'year-error' : 'year-landing'}>
@@ -208,18 +205,16 @@ export default function YearLanding({
         </div>
       </div>
 
-      <div className={`${siteFonts} ${paperWindow.paper}`}>
-        <BirthInfoModal
-          open={formOpen}
-          initial={null}
-          locale={lang}
-          onClose={() => setFormOpen(false)}
-          onSaved={openPreview}
-          title={copy.formTitle}
-          submitLabel={copy.formSubmit}
-          signedIn={signedIn}
-        />
-      </div>
+      <BirthInfoModal
+        open={formOpen}
+        initial={null}
+        locale={lang}
+        onClose={() => setFormOpen(false)}
+        onSaved={openPreview}
+        title={copy.formTitle}
+        submitLabel={copy.formSubmit}
+        signedIn={signedIn}
+      />
     </>
   )
 }

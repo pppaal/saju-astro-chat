@@ -4,8 +4,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import BirthInfoModal from '@/app/(main)/components/BirthInfoModal'
 import { getStoredBirthInfo, saveBirthInfo } from '@/app/(main)/birthInfoStorage'
 
-vi.mock('@/components/birth/BirthInfoFields', () => ({ BirthInfoFields: () => null }))
-
 const ann = {
   name: 'Ann',
   birthDate: '1992-03-14',
@@ -16,7 +14,7 @@ const ann = {
 } as const
 
 const onDeleted = vi.fn()
-const open = (props: { signedIn?: boolean; inline?: boolean; locale?: 'ko' | 'en' }) =>
+const open = (props: { signedIn?: boolean }) =>
   render(
     <BirthInfoModal
       open
@@ -25,6 +23,8 @@ const open = (props: { signedIn?: boolean; inline?: boolean; locale?: 'ko' | 'en
       onSaved={vi.fn()}
       onDeleted={onDeleted}
       locale="en"
+      title="Your birth details"
+      submitLabel="Save"
       {...props}
     />
   )
@@ -53,8 +53,8 @@ afterEach(() => {
 })
 
 describe('deleting the saved birth info', () => {
-  it.each([false, true])('keeps it after "Cancel" (card inside the page: %s)', async (inline) => {
-    open({ inline, signedIn: true })
+  it('keeps it after "Cancel"', async () => {
+    open({ signedIn: true })
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     const question = await screen.findByRole('dialog', { name: 'Delete your birth info?' })
     expect(question).toHaveAccessibleDescription('You’ll need to enter it again next time.')

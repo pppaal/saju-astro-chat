@@ -7,7 +7,6 @@ import '../components/site/tokens.css'
 import { OldShell, PaperHead, RootMain } from '@/components/site/RootParts'
 import { Toasts } from '@/components/site/Toast'
 import StarrySky from '@/components/ui/StarrySky'
-import BackButtonWrapper from '@/components/ui/BackButtonWrapper'
 import Footer from '@/components/ui/Footer'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ConsentProvider } from '@/contexts/ConsentContext'
@@ -16,13 +15,12 @@ import { ConsentBanner } from '@/components/consent/ConsentBanner'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { generateJsonLd } from '@/components/seo/SEO'
 import { isYearReportEnabled } from '@/lib/destiny/yearReport/config'
-import { HOME_DESCRIPTION, HOME_TITLE, LOGO_PICTURE_ALT } from '@/lib/seo/siteText'
+import { HOME_DESCRIPTION, HOME_TITLE, HOME_PICTURE_ALT } from '@/lib/seo/siteText'
 import { GoogleAnalytics } from '@/components/analytics/GoogleAnalytics'
 import { MicrosoftClarity } from '@/components/analytics/MicrosoftClarity'
 import { VisitorBeacon } from '@/components/analytics/VisitorBeacon'
 import AuthProvider from '@/components/AuthProvider'
 import ScrollRestoration from '@/components/ui/ScrollRestoration'
-import GlobalHeader from '@/components/ui/GlobalHeader'
 import { WebVitalsReporter } from '@/components/performance/WebVitalsReporter'
 import { ReactNode, Suspense } from 'react'
 import localFont from 'next/font/local'
@@ -173,10 +171,10 @@ export const metadata: Metadata = {
     description: HOME_DESCRIPTION.en,
     images: [
       {
-        url: '/og-card-v2.png',
+        url: '/og/home',
         width: 1200,
         height: 630,
-        alt: LOGO_PICTURE_ALT,
+        alt: HOME_PICTURE_ALT,
       },
     ],
   },
@@ -184,7 +182,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: HOME_TITLE.en,
     description: HOME_DESCRIPTION.en,
-    images: ['/og-card-v2.png'],
+    images: ['/og/home'],
     ...(X_HANDLE ? { creator: X_HANDLE, site: X_HANDLE } : {}),
   },
   robots: {
@@ -277,8 +275,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <ClientProviders initialLocale={serverLocale}>
                 <OldShell>
                   <StarrySky />
-                  <BackButtonWrapper />
-                  <GlobalHeader />
                 </OldShell>
                 <RootMain>{children}</RootMain>
                 <OldShell>

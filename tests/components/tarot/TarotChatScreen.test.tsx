@@ -1,12 +1,15 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 
 // --- mocks ------------------------------------------------------------------
 
 const push = vi.fn()
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, prefetch: vi.fn() }),
+  usePathname: () => '/tarot',
 }))
 
 const i18nState = vi.hoisted(() => ({ locale: 'ko' as 'ko' | 'en' }))
@@ -38,15 +41,6 @@ vi.mock('@/lib/chat/pendingChat', () => ({
   clearPendingChat: (...a: unknown[]) => clearPendingChat(...a),
 }))
 
-// AppShell — render children plainly; keep the props so layout wiring can be checked.
-const appShellProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
-vi.mock('@/components/ui/AppShell', () => ({
-  AppShell: (props: { children: React.ReactNode } & Record<string, unknown>) => {
-    appShellProps.current = props
-    return <div data-testid="app-shell">{props.children}</div>
-  },
-}))
-
 // next/image → plain img.
 vi.mock('next/image', () => ({
   default: (props: Record<string, unknown>) => {
@@ -55,46 +49,13 @@ vi.mock('next/image', () => ({
   },
 }))
 
-// framer-motion → passthrough divs, keep AnimatePresence rendering children.
-vi.mock('framer-motion', () => ({
-  motion: new Proxy(
-    {},
-    {
-      get: () => (props: Record<string, unknown>) => {
-        const { children, ...rest } = props as { children?: React.ReactNode }
-        return <div {...(rest as React.HTMLAttributes<HTMLDivElement>)}>{children}</div>
-      },
-    }
-  ),
-  AnimatePresence: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}))
-
-// Capture the props ChatInputArea receives so we can drive send/keydown.
-const chatInputProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
-vi.mock('@/components/destiny-map/chat-panels', () => ({
-  ChatInputArea: (props: Record<string, unknown>) => {
-    chatInputProps.current = props
-    const labels = props.labels as { placeholder?: string; send?: string }
-    return (
-      <div data-testid="chat-input-area">
-        {props.topSlot as React.ReactNode}
-        <textarea
-          data-testid="chat-textarea"
-          value={props.input as string}
-          placeholder={labels?.placeholder}
-          onChange={(e) => (props.onInputChange as (v: string) => void)(e.target.value)}
-          onKeyDown={props.onKeyDown as React.KeyboardEventHandler}
-        />
-        <button data-testid="chat-send" onClick={props.onSend as () => void}>
-          {labels?.send}
-        </button>
-      </div>
-    )
-  },
-}))
-
 import TarotChatScreen from '@/components/tarot/TarotChatScreen'
 import { DECK_STYLES, DECK_STYLE_INFO } from '@/lib/tarot/tarot.types'
+import { tarotThemes } from '@/lib/tarot/tarot-spreads-data'
+
+const box = () => screen.getByRole<HTMLTextAreaElement>('textbox')
+const type = (text: string) => fireEvent.change(box(), { target: { value: text } })
+const send = () => screen.getByRole('button', { name: /^(Start reading|리딩 시작)$/ })
 
 describe('TarotChatScreen', () => {
   // Every question passes the help check, a download of its own in the browser: have it here first.
@@ -107,28 +68,33 @@ describe('TarotChatScreen', () => {
     savePendingChat.mockReset()
     loadPendingChat.mockReset()
     clearPendingChat.mockReset()
-    chatInputProps.current = null
     i18nState.locale = 'ko'
     sessionState.status = 'unauthenticated'
     loadPendingChat.mockReturnValue(null)
   })
   afterEach(() => cleanup())
 
-  it('renders the hero heading and seed-question chips (ko)', () => {
+  it('asks one thing, with eight questions to tap (ko)', () => {
     render(<TarotChatScreen />)
     expect(
-      screen.getByRole('heading', { name: '타로 마스터가 기다리고 있습니다' })
+      screen.getByRole('heading', { level: 1, name: '카드에 무엇을 물어볼까요?' })
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: '헤어진 그 사람, 다시 연락 올까요?' })
     ).toBeInTheDocument()
-    expect(screen.getByTestId('chat-input-area')).toBeInTheDocument()
+    expect(box()).toBeInTheDocument()
   })
 
-  it('renders English copy when locale=en', () => {
+  it('stands on the page of the site: its header, menu and footer (en)', () => {
     i18nState.locale = 'en'
-    render(<TarotChatScreen />)
-    expect(screen.getByRole('heading', { name: 'The Tarot Master Awaits' })).toBeInTheDocument()
+    const { container } = render(<TarotChatScreen />)
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'What do you want to ask the cards?' })
+    ).toBeInTheDocument()
+    expect(container.querySelectorAll('[data-paper]')).toHaveLength(1)
+    expect(screen.getByRole('banner')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeInTheDocument()
+    expect(screen.getByRole('contentinfo')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Will my ex reach out again?' })).toBeInTheDocument()
   })
 
@@ -154,9 +120,9 @@ describe('TarotChatScreen', () => {
       render(<TarotChatScreen />)
       await vi.advanceTimersByTimeAsync(5000)
       expect(requested.filter((src) => src.includes('/images/tarot/'))).toEqual([])
-      // The only card art on screen is the selected deck's back (rendered by <Image>).
+      // The backs come with the window they are chosen in.
       const imgs = Array.from(document.querySelectorAll('img')).map((i) => i.getAttribute('src'))
-      expect(imgs.every((src) => !src || src.includes('/images/tarot/backs/'))).toBe(true)
+      expect(imgs.filter((src) => src?.includes('/images/tarot/'))).toEqual([])
     } finally {
       window.Image = RealImage
       ;(window as unknown as { requestIdleCallback?: unknown }).requestIdleCallback = ric
@@ -164,94 +130,21 @@ describe('TarotChatScreen', () => {
     }
   })
 
-  // 짧은 데스크톱(1366×657 · 배너)에서 덱 그림이 칩 줄을 덮었다 — 히어로는 남는 높이에 맞춰 접히는
-  // 칸(TarotChatScreen.module.css)이고, 칩 줄 · 입력창은 그 칸 밖(뒤)에 있어 덮일 수 없다.
-  it('keeps the question chips and composer outside the folding hero', () => {
+  it('has a plain link to the free card of the day', () => {
     i18nState.locale = 'en'
     render(<TarotChatScreen />)
-    const hero = document.querySelector('[data-tarot-hero]')
-    const chips = document.querySelector('[data-tarot-chips]')
-    const deck = document.querySelector('[data-tarot-deck]')
-    const composer = screen.getByTestId('chat-input-area')
-    expect(hero).not.toBeNull()
-    expect(chips).not.toBeNull()
-    expect(deck).not.toBeNull()
-    expect(hero!.contains(screen.getByRole('heading', { level: 1 }))).toBe(true)
-    expect(hero!.contains(deck)).toBe(true)
-    expect(hero!.contains(chips)).toBe(false)
-    expect(hero!.contains(composer)).toBe(false)
-    // 위에서 아래로: 히어로 → 칩 줄 → 입력창.
-    expect(hero!.compareDocumentPosition(chips!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(chips!.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(chips!.querySelectorAll('button')).toHaveLength(8)
-    // 덱 그림은 장식 — 접혀 숨어도 읽기 도구에서 잃는 게 없다.
-    expect(deck!.getAttribute('aria-hidden')).toBe('true')
-    // 본문 위 여백은 히어로 안으로 옮겨(먼저 줄어들도록) 본문 자체는 pt-0.
-    expect(String(appShellProps.current?.bodyClassName)).toMatch(/(^|\s)pt-0(\s|$)/)
+    expect(screen.getByRole('link', { name: 'See today’s card' })).toHaveAttribute(
+      'href',
+      '/tarot/daily'
+    )
   })
 
-  // 가로로 눕힌 폰(Pixel 7 가로 863×360 · 배너): 입력창(sticky bottom:0)이 화면 바닥에 붙으려 헤더
-  // 바로 밑까지 올라서 제목 · 오늘의 타로를 덮었다. 칩 줄과 입력창을 한 묶음(.dock)에 넣어 입력창이
-  // 그 묶음 위끝(칩 줄 위)보다 위로 못 가게 한다 — 히어로는 묶음 밖, 묶음보다 앞. 높이와 상관없이 그대로다
-  // (묶음을 푸는 규칙이 없는지는 tarotHeroFit).
-  it('docks the chips and the composer together, after (never over) the hero', () => {
+  it('says what the reading costs before it is started', () => {
     i18nState.locale = 'en'
     render(<TarotChatScreen />)
-    const hero = document.querySelector('[data-tarot-hero]')
-    const dock = document.querySelector('[data-tarot-dock]')
-    const chips = document.querySelector('[data-tarot-chips]')
-    const composer = screen.getByTestId('chat-input-area')
-    expect(dock).not.toBeNull()
-    expect(dock!.contains(chips)).toBe(true)
-    expect(dock!.contains(composer)).toBe(true)
-    expect(dock!.contains(hero)).toBe(false)
-    expect(hero!.contains(dock)).toBe(false)
-    expect(hero!.compareDocumentPosition(dock!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    // 묶음은 본문 안 히어로의 형제 — 같은 세로 줄(flex column)에서 히어로 바로 다음.
-    expect(dock!.parentElement).toBe(hero!.parentElement)
-  })
-
-  it('opens the Deck & Spread menu with the short-screen placement class', async () => {
-    i18nState.locale = 'en'
-    render(<TarotChatScreen />)
-    fireEvent.click(screen.getByRole('button', { name: /Deck & Spread/ }))
-    const menu = await screen.findByRole('menu')
-    // 위로 여는 기본 배치(Tailwind) + 아주 낮은 화면에서 옆으로 여는 모듈 클래스.
-    expect(menu.className).toMatch(/(^|\s)bottom-full(\s|$)/)
-    expect(menu.className).toMatch(/optionsMenu/)
-  })
-
-  // 가로로 눕힌 폰(높이 440px 이하)에서 덱 · 스프레드 버튼을 보내기 줄로(345px 이하면 질문 칸과 한 줄로)
-  // 내리는 고리 — 공용 입력창 클래스는 그대로 두고 네 칸에만 타로 클래스를 덧붙인다.
-  it('hands the shared composer its own classes plus the tarot short-screen hooks', async () => {
-    const shared = (await import('@/components/destiny-map/chat-panels/ChatInputArea.module.css'))
-      .default as Record<string, string>
-    render(<TarotChatScreen />)
-    const passed = chatInputProps.current?.styles as Record<string, string> | undefined
-    expect(passed).toBeDefined()
-    const hooked: Record<string, RegExp> = {
-      inputBox: /composerBox/,
-      inputBoxTop: /composerTop/,
-      textarea: /composerText/,
-      inputBoxActions: /composerActions/,
-    }
-    for (const [key, cls] of Object.entries(shared)) {
-      const tokens = passed![key]?.split(/\s+/) ?? []
-      expect(tokens[0], key).toBe(cls)
-      if (hooked[key]) {
-        expect(tokens, key).toHaveLength(2)
-        expect(tokens[1], key).toMatch(hooked[key])
-      } else {
-        expect(tokens, key).toHaveLength(1)
-      }
-    }
-    for (const key of Object.keys(hooked)) expect(shared[key], key).toBeTruthy()
-  })
-
-  it('navigates to /tarot/daily when the daily-tarot chip is clicked', () => {
-    render(<TarotChatScreen />)
-    fireEvent.click(screen.getByRole('button', { name: /오늘의 타로/ }))
-    expect(push).toHaveBeenCalledWith('/tarot/daily')
+    expect(screen.getByRole('button', { name: /^How many cards/ })).toHaveTextContent(
+      '3-Card Reading, 1 credit'
+    )
   })
 
   it('pushes to the reading route after a successful prefetch (typed question)', async () => {
@@ -259,8 +152,8 @@ describe('TarotChatScreen', () => {
     apiFetch.mockResolvedValue({ ok: true, status: 200 })
     render(<TarotChatScreen />)
 
-    fireEvent.change(screen.getByTestId('chat-textarea'), { target: { value: '연애운 어때요?' } })
-    fireEvent.click(screen.getByTestId('chat-send'))
+    type('연애운 어때요?')
+    fireEvent.click(send())
 
     await waitFor(() => expect(push).toHaveBeenCalled())
     const dest = push.mock.calls[0][0] as string
@@ -287,7 +180,8 @@ describe('TarotChatScreen', () => {
 
   it('does not navigate when the question is blank', () => {
     render(<TarotChatScreen />)
-    fireEvent.click(screen.getByTestId('chat-send')) // input is empty
+    fireEvent.click(send()) // nothing written yet
+    fireEvent.keyDown(box(), { key: 'Enter' })
     expect(apiFetch).not.toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
   })
@@ -297,8 +191,8 @@ describe('TarotChatScreen', () => {
     apiFetch.mockResolvedValue({ ok: false, status: 401 })
     render(<TarotChatScreen />)
 
-    fireEvent.change(screen.getByTestId('chat-textarea'), { target: { value: '취업운 알려줘' } })
-    fireEvent.click(screen.getByTestId('chat-send'))
+    type('취업운 알려줘')
+    fireEvent.click(send())
 
     await waitFor(() => expect(savePendingChat).toHaveBeenCalled())
     expect(savePendingChat).toHaveBeenCalledWith(
@@ -313,8 +207,8 @@ describe('TarotChatScreen', () => {
     apiFetch.mockRejectedValue(new Error('offline'))
     render(<TarotChatScreen />)
 
-    fireEvent.change(screen.getByTestId('chat-textarea'), { target: { value: '건강운?' } })
-    fireEvent.click(screen.getByTestId('chat-send'))
+    type('건강운?')
+    fireEvent.click(send())
 
     await waitFor(() => expect(push).toHaveBeenCalled())
   })
@@ -323,9 +217,8 @@ describe('TarotChatScreen', () => {
     sessionState.status = 'authenticated'
     apiFetch.mockResolvedValue({ ok: true, status: 200 })
     render(<TarotChatScreen />)
-    const ta = screen.getByTestId('chat-textarea')
-    fireEvent.change(ta, { target: { value: '결혼운?' } })
-    fireEvent.keyDown(ta, { key: 'Enter', shiftKey: false })
+    type('결혼운?')
+    fireEvent.keyDown(box(), { key: 'Enter', shiftKey: false })
     await waitFor(() => expect(push).toHaveBeenCalled())
   })
 
@@ -352,10 +245,8 @@ describe('TarotChatScreen', () => {
 
     it('typed question → same direct route, encoded question kept', async () => {
       render(<TarotChatScreen />)
-      fireEvent.change(screen.getByTestId('chat-textarea'), {
-        target: { value: '  연애운 & 이직?  ' },
-      })
-      fireEvent.click(screen.getByTestId('chat-send'))
+      type('  연애운 & 이직?  ')
+      fireEvent.click(send())
 
       await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
       const dest = push.mock.calls[0][0] as string
@@ -366,10 +257,14 @@ describe('TarotChatScreen', () => {
     it('keeps the chosen deck in the reading URL', async () => {
       i18nState.locale = 'en'
       render(<TarotChatScreen />)
-      fireEvent.click(screen.getByRole('button', { name: /Deck & Spread/ }))
-      fireEvent.click(await screen.findByRole('menuitem', { name: /Deck/ }))
+      fireEvent.click(screen.getByRole('button', { name: /^Card backs/ }))
       const second = DECK_STYLE_INFO[DECK_STYLES[1]]
-      fireEvent.click(await screen.findByRole('button', { name: new RegExp(`^${second.name}`) }))
+      const sheet = screen.getByRole('dialog', { name: 'Choose your card backs' })
+      expect(within(sheet).getAllByRole('radio')).toHaveLength(DECK_STYLES.length)
+      fireEvent.click(within(sheet).getByRole('radio', { name: new RegExp(`^${second.name}`) }))
+      fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByRole('button', { name: /^Card backs/ })).toHaveTextContent(second.name)
       fireEvent.click(screen.getByRole('button', { name: 'Which way on this choice?' }))
 
       await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
@@ -404,41 +299,43 @@ describe('TarotChatScreen', () => {
 
   it('does NOT submit on Shift+Enter', () => {
     render(<TarotChatScreen />)
-    const ta = screen.getByTestId('chat-textarea')
-    fireEvent.change(ta, { target: { value: '결혼운?' } })
-    fireEvent.keyDown(ta, { key: 'Enter', shiftKey: true })
+    type('결혼운?')
+    fireEvent.keyDown(box(), { key: 'Enter', shiftKey: true })
     expect(apiFetch).not.toHaveBeenCalled()
   })
 
-  it('opens the deck modal from the options popover', async () => {
-    render(<TarotChatScreen />)
-    fireEvent.click(screen.getByRole('button', { name: /덱·스프레드 선택/ }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: /덱 선택/ }))
-    expect(await screen.findByRole('heading', { name: '타로 덱 선택' })).toBeInTheDocument()
-  })
-
-  it('opens the spread modal and selects a spread', async () => {
-    render(<TarotChatScreen />)
-    fireEvent.click(screen.getByRole('button', { name: /덱·스프레드 선택/ }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: /스프레드 선택/ }))
-    expect(await screen.findByRole('heading', { name: '카드 매수 선택' })).toBeInTheDocument()
-  })
-
-  it('shows every spread name in full — the cost sits under it, not beside it', async () => {
+  it('shows every spread name in full, with its cost under it', () => {
     i18nState.locale = 'en'
     render(<TarotChatScreen />)
-    fireEvent.click(screen.getByRole('button', { name: /Deck & Spread/ }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: /Spread/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^How many cards/ }))
+    const sheet = screen.getByRole('dialog', { name: 'How many cards?' })
     for (const [title, cost] of [
-      ['1-Card Reading', '1 credit'],
-      ['3-Card Reading', '1 credit'],
-      ['7-Card Reading', '2 credits'],
+      ['1-Card Reading', '1 credit.'],
+      ['3-Card Reading', '1 credit.'],
+      ['7-Card Reading', '2 credits.'],
     ]) {
-      const name = await screen.findByText(title)
-      expect(name).not.toHaveClass('truncate')
-      expect(name).toHaveClass('block')
-      expect(name.nextElementSibling).toHaveTextContent(cost)
+      expect(
+        within(sheet).getByRole('radio', { name: new RegExp(`^${title}`) })
+      ).toHaveAccessibleName(expect.stringContaining(cost))
     }
+  })
+
+  it('reads with the number of cards that was chosen; Escape leaves the window', async () => {
+    i18nState.locale = 'en'
+    render(<TarotChatScreen />)
+    fireEvent.click(screen.getByRole('button', { name: /^How many cards/ }))
+    fireEvent.click(screen.getByRole('radio', { name: /^7-Card Reading/ }))
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('button', { name: /^How many cards/ })).toHaveTextContent(
+      '7-Card Reading, 2 credits'
+    )
+
+    type('Should I move?')
+    fireEvent.click(send())
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1))
+    const seven = tarotThemes.flatMap((theme) => theme.spreads).find((s) => s.cardCount === 7)!
+    expect(push.mock.calls[0][0] as string).toContain(`/${seven.id}?`)
   })
 
   it('auto-resumes a pending reading once authenticated', async () => {
@@ -453,5 +350,17 @@ describe('TarotChatScreen', () => {
     await waitFor(() => expect(push).toHaveBeenCalled())
     expect(clearPendingChat).toHaveBeenCalledWith('tarot')
     expect(push.mock.calls[0][0] as string).toContain('autostart=1')
+  })
+
+  it('keeps words that were written before the page woke up', async () => {
+    i18nState.locale = 'en'
+    const place = document.body.appendChild(document.createElement('div'))
+    place.innerHTML = renderToString(<TarotChatScreen />)
+    place.querySelector('textarea')!.value = 'Will it work out?'
+    const root = await act(async () => hydrateRoot(place, <TarotChatScreen />))
+    expect(place.querySelector('textarea')!.value).toBe('Will it work out?')
+    expect(send()).toBeEnabled()
+    await act(async () => root.unmount())
+    place.remove()
   })
 })

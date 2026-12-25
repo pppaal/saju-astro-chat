@@ -2,7 +2,7 @@ import React from 'react'
 
 /**
  * 마커 스트립 helper — LLM 이 답변에 박는 `**bold**` / `*emph*` 마커를 plain
- * text 로 정리한다. 옛 동작 (renderHighlighted 가 amber 강조) 은 사용자 요청
+ * text 로 정리한다. 옛 동작 (renderHighlighted 가 색으로 강조) 은 사용자 요청
  * (옵션 B) 에 따라 끔. 결과 일관성 — "마지막 문장만 강조" 가 유일한 강조 룰.
  */
 function stripMarkers(text: string): string {
@@ -10,7 +10,7 @@ function stripMarkers(text: string): string {
 }
 
 /**
- * 옛 동작: LLM 마커를 amber 강조로 변환.
+ * 옛 동작: LLM 마커를 강조로 변환.
  * 새 동작: 마커 제거 후 plain text — "마지막 문장만 강조" 정책 (UX 일관성).
  *
  * 다른 곳에서 직접 호출하는 경우를 위해 sig 는 유지. 호출자는 일반 텍스트만 받음.
@@ -39,7 +39,7 @@ const LAST_SENTENCE_MAX_CHARS = 200
  * 마지막 문장 자동 하이라이트 — 유일한 강조 룰.
  *
  * 각 텍스트 블록 (타로 overall_message / 카드 interpretation / advice item) 마다
- * 마지막 문장 (= 결론/액션) 을 amber 톤 highlight 로 시각 분리. 사용자가
+ * 마지막 문장 (= 결론/액션) 을 굵게 해 눈에 띄게 한다. 사용자가
  * 결론만 빠르게 훑어볼 수 있게 한다.
  *
  * 안전장치:
@@ -50,7 +50,7 @@ const LAST_SENTENCE_MAX_CHARS = 200
  * plain text 에서 제거됨.
  *
  * `enableHighlight=false` (스트리밍 진행 중) 면 강조를 건너뛰고 plain text 만
- * 반환한다 — 스트리밍 중엔 "마지막 문장" 이 토큰마다 늘어나 amber 박스가
+ * 반환한다 — 스트리밍 중엔 "마지막 문장" 이 토큰마다 늘어나 굵은 글자가
  * 계속 밀려 보이는 회귀를 막기 위함. 스트리밍이 끝난(=aiPending false) 뒤에만
  * 최종 문장을 자연스럽게 강조한다.
  */
@@ -83,9 +83,7 @@ export function renderWithLastSentenceHighlight(
   return (
     <>
       {lead}
-      <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-amber-100 font-medium ring-1 ring-amber-400/30">
-        {last}
-      </span>
+      <strong>{last}</strong>
     </>
   )
 }

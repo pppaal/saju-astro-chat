@@ -44,3 +44,17 @@
     display: none;
   }
 }
+
+/* ---------- CardBack ---------- */
+
+.back {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  max-width: 100%;
+  aspect-ratio: 2 / 3;
+}
+
+.back > img {
+  object-fit: cover;
+}

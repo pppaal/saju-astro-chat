@@ -43,12 +43,20 @@ export interface CreditModalDetail extends CreditNumbers {
 }
 
 /**
- * 잔액 위젯(CreditBadge) 재조회 신호. 크레딧을 차감(또는 환불)하는 라우트의
- * 응답이 돌아온 시점에 쏘면, 화면 어디의 뱃지든 최신 잔액으로 갱신된다.
+ * 잔액 표시(CreditsLink) 재조회 신호. 크레딧을 차감(또는 환불)하는 라우트의
+ * 응답이 돌아온 시점에 쏘면, 화면 어디의 잔액이든 최신으로 갱신된다.
  * (직전엔 결제 성공 페이지만 이 이벤트를 쏴서, 상담 채팅 등 장수명 화면에서
  * 턴마다 차감돼도 마운트 시점 숫자가 그대로 남는 stale 표시가 났다.)
  */
 export const CREDIT_UPDATE_EVENT = 'credit-update'
+
+/**
+ * Asks every balance on the screen to look again. The routes below do it by themselves; this is for the
+ * other changes.
+ */
+export function triggerCreditUpdate(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(CREDIT_UPDATE_EVENT))
+}
 
 // 크레딧을 차감/환불하는 내부 라우트. POST 응답이 오면 잔액이 변했을 수
 // 있으므로 CREDIT_UPDATE_EVENT 를 쏜다. 차감은 스트림 본문 전에 커밋되므로

@@ -57,48 +57,29 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/counselor/chat/ChatButton.tsx': ['button'],
   // The mark that saved chats and the server know a card answer by. Nobody sees it.
   'src/components/counselor/chat/cardsAsAnswer.ts': ['icon'],
+  // The same mark, looked for in the questions of a saved tarot reading.
+  'src/app/tarot/[categoryName]/[spreadId]/hooks/useTarotGame.ts': ['icon'],
   'src/components/site/SiteHeader.tsx': ['header'],
   'src/components/site/SiteFooter.tsx': ['footer'],
   'src/components/site/Button.tsx': ['button'],
   // A day of the month, today's card: whole boxes to tap, which Button does not have.
   'src/components/calendar/fortune/Press.tsx': ['button'],
-  // The picture a messenger shows for a link. It is a picture of its own, not a page.
-  'src/app/calendar/opengraph-image.tsx': ['colour', 'font', 'glow'],
-  'src/app/2027/opengraph-image.tsx': ['colour', 'font', 'glow'],
   // The marks of a year (clear, mixed, "your call", closed): colours that stand for something.
   'src/components/yearReport/yearCalendar.module.css': ['colour', 'glow'],
   // The same marks on the pictures to save.
   'src/components/yearReport/shareCardDraw.ts': ['colour'],
   // A month, a day, a line, a word: things to tap which are not buttons.
   'src/components/yearReport/ui.tsx': ['button'],
-  // Dresses the birthday window of before (STILL_OLD) for this page, until it is redrawn.
-  'src/app/2027/paperWindow.module.css': ['font', 'glow'],
-  // A couple's link keeps its old colours until the couple report brings its own view.
-  'src/app/r/[token]/CoupleView.tsx': ['colour', 'glow', 'icon'],
   // The pictures to save and post: photographed from the page, where CSS variables get lost.
   // The amber story belongs to the calendar of before (OLD_CALENDAR).
   'src/components/share/StoryShareFrame.tsx': ['colour', 'font', 'glow'],
   'src/components/tarot/TarotShareCard.tsx': ['font'],
   'src/components/compatibility/CompatShareCard.tsx': ['font'],
   // The picture a messenger shows beside the link: drawn on the server, where no CSS variables work.
-  'src/app/r/[token]/opengraph-image.tsx': ['colour', 'font', 'glow', 'icon'],
+  'src/app/r/[token]/opengraph-image.tsx': ['font'],
 }
 
 const name = (file: string) => relative(ROOT, file)
-
-/**
- * Windows a converted page opens that are still to be redrawn. Neither they nor what they bring is checked.
- * The last two stand in the folder of the main screen, which does not open them: /calendar and /2027 do.
- */
-const STILL_OLD = [
-  'src/components/destiny-map/InlineTarotModal.tsx',
-  'src/components/tarot/ClarifierCardModal.tsx',
-  'src/app/compatibility/counselor/CompatChartModal.tsx',
-  'src/app/compatibility/counselor/CompatNatalOverlay.tsx',
-  'src/app/compatibility/counselor/CompatRadarOverlay.tsx',
-  'src/app/(main)/components/BirthInfoModal.tsx',
-  'src/app/(main)/components/BirthInfoModal.module.css',
-]
 
 /** The doors to the calendar of before, behind its switch (CALENDAR_V2=off). Neither they nor what is behind them. */
 const OLD_CALENDAR = [
@@ -145,7 +126,7 @@ function withImports(files: string[]): string[] {
   while (queue.length) {
     const file = queue.pop() as string
     if (seen.has(file) || file.startsWith(SITE) || ENDS.has(file)) continue
-    if (STILL_OLD.includes(name(file)) || OLD_CALENDAR.includes(name(file))) continue
+    if (OLD_CALENDAR.includes(name(file))) continue
     seen.add(file)
     for (const [, spec] of withoutComments(file).matchAll(
       /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g
@@ -228,10 +209,6 @@ describe('one look', () => {
       for (const rule of rules)
         expect(breaks(join(ROOT, file), rule), `${file}: ${rule}`).not.toBeNull()
     }
-    for (const file of STILL_OLD) {
-      const old = (Object.keys(RULES) as Rule[]).some((rule) => breaks(join(ROOT, file), rule))
-      expect(old, `${file} is redrawn: take it off the list`).toBe(true)
-    }
   })
 
   it.each(CONVERTED_PATHS)('%s is really converted: its page stands in a SitePage', (path) => {
@@ -239,6 +216,7 @@ describe('one look', () => {
     expect(pages.length).toBeGreaterThan(0)
     for (const page of pages) {
       const code = withImports([page]).map(withoutComments).join('\n')
+      if (/\bredirect\(/.test(code) && !/<[A-Z]/.test(code)) continue // An old address, sent on.
       expect(code, name(page)).toMatch(/<(?:SitePage|PageLoading|ChatScreen)\b/)
     }
   })

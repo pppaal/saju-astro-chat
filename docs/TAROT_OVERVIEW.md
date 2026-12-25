@@ -51,28 +51,19 @@ Current rules (KO/EN parity required):
 Followup rules are tighter: 3–6 sentences, no new cards, close with one
 concrete action + time anchor.
 
-## Result Page Typography
+## Look
 
-Bumped in PR #260 (2026-05-17) — readability complaint baseline.
-
-| Selector / scope                                                                | Before  | After   |
-| ------------------------------------------------------------------------------- | ------- | ------- |
-| `.chatText` (main counselor body)                                               | 1.12rem | 1.28rem |
-| `.cardQuickLine` (per-card core/explanation)                                    | 1rem    | 1.15rem |
-| `.adviceText`                                                                   | 1.12rem | 1.28rem |
-| Overall / card AI text (Tailwind in `ResultsStage.tsx`, `DetailedCardItem.tsx`) | 17px md | 19px md |
-| Advice / followup chat (Tailwind)                                               | 15px    | 17px    |
-| `InlineTarotModal` `.resultText`                                                | 1.05rem | 1.2rem  |
-
-Mobile media queries scaled proportionally.
+The start page, the reading and the daily card stand on the shared parts of
+`src/components/site`; letter sizes and colours come from `tokens.css` there. The page's own rules
+are in `[spreadId]/reading.module.css` (deck, result, follow-up) and
+`src/components/tarot/picking.module.css` (the row of cards), the words in `[spreadId]/words.ts`.
 
 ## Card Assets
 
-| Folder                                      | Format        | Frames | Resolution | Per-file | Total            | Use                           |
-| ------------------------------------------- | ------------- | ------ | ---------- | -------- | ---------------- | ----------------------------- |
-| `public/images/tarot/*.webp`                | animated WebP | 125    | 280×420    | ~0.9MB   | ~73MB (79 files) | Card faces — all readings     |
-| `public/images/tarot/backs/*.webp`          | static WebP   | 1      | 280×420    | ~28KB    | ~215KB (8 files) | Deck back (active when drawn) |
-| `public/images/tarot/backs/previews/*.webp` | static WebP   | 1      | small      | ~20KB    | ~160KB (8 files) | Deck selector thumbnails      |
+| Folder                             | Format        | Frames | Resolution | Per-file | Total            | Use                           |
+| ---------------------------------- | ------------- | ------ | ---------- | -------- | ---------------- | ----------------------------- |
+| `public/images/tarot/*.webp`       | animated WebP | 125    | 280×420    | ~0.9MB   | ~73MB (79 files) | Card faces — all readings     |
+| `public/images/tarot/backs/*.webp` | static WebP   | 1      | 280×420    | ~28KB    | ~215KB (8 files) | Deck back (active when drawn) |
 
 Total assets ≈ **73MB** (from 591MB before 2026-05-17).
 

@@ -2,7 +2,7 @@
  * tallyCrossRows — 리포트 교차 톤 집계 단일 규칙 (plan B4, 엔진 감사 E6).
  *
  * 예전엔 도입부 문장(synthesize: karmaAxis 로 제외, neutral 미집계)과 톤 막대
- * (IntegratedReport: 카테고리 이름으로 제외, neutral 집계)가 서로 다른 규칙이라 같은
+ * (예전 리포트 화면: 카테고리 이름으로 제외, neutral 집계)가 서로 다른 규칙이라 같은
  * 리포트에서 7/6/1 과 7·5·1·2 가 함께 보였다. 이제 둘 다 tallyCrossRows 하나로 센다:
  * karmaAxis 행(공망/카르마·성장 방향)은 빼고, neutral 은 unrelated 로 센다.
  *

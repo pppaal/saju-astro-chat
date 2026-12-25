@@ -52,6 +52,29 @@
   margin: 0;
 }
 
+/* ---------- Two people ---------- */
+
+.score {
+  display: flex;
+  align-items: center;
+  gap: var(--site-gap-4);
+}
+
+.score p {
+  margin: 0;
+}
+
+.number {
+  font-size: calc(var(--site-text-h1) * 1.7);
+  line-height: 0.95;
+}
+
+.score .grade {
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  font-weight: 600;
+}
+
 /* ---------- What the two systems say ---------- */
 
 .sides {

@@ -50,7 +50,7 @@ describe('what the birth form and the calendar page pull in', () => {
   it('the birth forms do not import the Korean city and region tables', () => {
     for (const [form, cityField] of [
       ['src/components/birth/paper/BirthStart.tsx', 'src/components/birth/paper/CityField.tsx'],
-      ['src/app/(main)/components/BirthInfoModal.tsx', 'src/components/birth/BirthInfoFields.tsx'],
+      ['src/app/(main)/components/BirthInfoModal.tsx', 'src/components/birth/paper/CityField.tsx'],
     ]) {
       const files = [...staticImports(form)]
       expect(files).toContain(cityField)

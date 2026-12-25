@@ -140,7 +140,8 @@ export const LIFE_WORDS: Record<SiteLocale, LifeWords> = {
       button: 'See my life curve',
       points: [
         {
-          art: 'waves',
+          // The waves are three thin lines: at this size they run together.
+          art: 'mountain',
           title: 'Your highs and lows',
           text: 'One line from birth to age 90, with a mark for today and the next high.',
         },
@@ -326,7 +327,8 @@ export const LIFE_WORDS: Record<SiteLocale, LifeWords> = {
       button: '내 인생 곡선 보기',
       points: [
         {
-          art: 'waves',
+          // The waves are three thin lines: at this size they run together.
+          art: 'mountain',
           title: '나의 높고 낮은 때',
           text: '태어나서 90세까지를 한 줄로 그리고, 지금과 다음 높은 때를 표시해 드려요.',
         },

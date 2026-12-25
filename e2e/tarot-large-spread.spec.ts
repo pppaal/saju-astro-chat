@@ -1,246 +1,104 @@
 import { test, expect, type Page } from '@playwright/test'
 import { tarotThemes } from '../src/lib/tarot/tarot-spreads-data'
 
-type SpreadConfig = {
-  categoryId: string
-  spreadId: string
-  cardCount: number
-  positions: string[]
+// The two large spreads, five and seven cards, from the card backs to the reading. The server is a
+// stand-in; the number of cards comes from the real list of spreads.
+const LARGE = ['general-cross', 'celtic-cross']
+const THEME = tarotThemes.find((theme) => theme.id === 'general-insight')
+
+function spreadOf(id: string) {
+  const spread = THEME?.spreads.find((each) => each.id === id)
+  if (!spread) throw new Error(`There is no spread ${id} in tarotThemes`)
+  return spread
 }
 
-// 스프레드 설정을 정식 데이터(tarotThemes = SSOT)에서 도출 — 카드 장수가 실제
-// 앱과 어긋나지 않도록. (이전엔 celtic-cross 를 10장으로, 존재하지도 않는
-// daily-reading/weekly-forecast 를 하드코딩해 실제 데이터와 드리프트했음.
-// 실제 celtic-cross 는 7장이고 weekly-forecast 스프레드는 없음.)
-// 실제 positions 는 빈 배열(LLM 이 질문 맥락에 맞춰 자리명 부여)이라 모킹용으로
-// cardCount 만큼 placeholder 자리명을 생성한다.
-function spreadConfigFromData(categoryId: string, spreadId: string): SpreadConfig {
-  const theme = tarotThemes.find((t) => t.id === categoryId)
-  const spread = theme?.spreads.find((s) => s.id === spreadId)
-  if (!spread) {
-    throw new Error(`Spread not found in tarotThemes (SSOT): ${categoryId}/${spreadId}`)
-  }
-  const positions = Array.from({ length: spread.cardCount }, (_, i) => `Position ${i + 1}`)
-  return { categoryId, spreadId, cardCount: spread.cardCount, positions }
-}
-
-// 실제 데이터의 두 큰 스프레드(5장·7장) — general-insight 테마의 general-cross/celtic-cross.
-const CELTIC_CROSS = spreadConfigFromData('general-insight', 'celtic-cross') // 7장
-const GENERAL_CROSS = spreadConfigFromData('general-insight', 'general-cross') // 5장
-
-function buildMockDrawnCards(cardCount: number) {
-  return Array.from({ length: cardCount }, (_, index) => ({
+function drawn(cards: number) {
+  const side = (n: number, word: string) => ({
+    meaning: `${word} meaning ${n}.`,
+    meaningKo: `${word} meaning ${n}.`,
+    keywords: [`${word}-${n}`],
+    keywordsKo: [`${word}-${n}`],
+  })
+  return Array.from({ length: cards }, (_, i) => ({
     card: {
-      id: `mock-card-${index + 1}`,
-      name: `Mock Card ${index + 1}`,
-      nameKo: `모의 카드 ${index + 1}`,
-      upright: {
-        meaning: `Upright meaning ${index + 1}`,
-        meaningKo: `정방향 의미 ${index + 1}`,
-        keywords: [`up-${index + 1}`],
-        keywordsKo: [`정-${index + 1}`],
-      },
-      reversed: {
-        meaning: `Reversed meaning ${index + 1}`,
-        meaningKo: `역방향 의미 ${index + 1}`,
-        keywords: [`rev-${index + 1}`],
-        keywordsKo: [`역-${index + 1}`],
-      },
+      id: i,
+      name: `Example Card ${i + 1}`,
+      nameKo: `예시 카드 ${i + 1}`,
+      upright: side(i + 1, 'upright'),
+      reversed: side(i + 1, 'reversed'),
     },
-    isReversed: index % 2 === 1,
+    isReversed: i % 2 === 1,
   }))
 }
 
-async function setupMocks(
-  page: Page,
-  spread: SpreadConfig,
-  interpretBodies: Array<Record<string, unknown>>
-) {
-  await page.route('**/api/auth/session', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
+async function standInServer(page: Page, id: string, cards: number) {
+  const json = (body: unknown) => ({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  })
+  const asked: Array<{ cards?: unknown[] }> = []
+  await page.route('**/api/auth/session', (route) =>
+    route.fulfill(
+      json({
         user: { name: 'E2E User', email: 'e2e@example.com' },
         expires: '2099-01-01T00:00:00.000Z',
-      }),
-    })
-  })
-
-  await page.route('**/api/me/profile', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        user: {
-          birthDate: '1990-02-01',
-          birthTime: '09:00',
-          birthCity: 'Seoul, KR',
-        },
-      }),
-    })
-  })
-
-  await page.route('**/api/me/saju', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        success: true,
-        data: {
-          hasSaju: true,
-          saju: {
-            dayMaster: '갑',
-            dayMasterElement: '목',
-            dayMasterYinYang: '양',
-          },
-        },
-      }),
-    })
-  })
-
-  await page.route('**/api/tarot/prefetch', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
-  })
-
-  await page.route('**/api/tarot', async (route) => {
-    const spreadPayload = {
-      id: spread.spreadId,
-      title: `Mock ${spread.spreadId}`,
-      titleKo: `모의 ${spread.spreadId}`,
-      cardCount: spread.cardCount,
-      positions: spread.positions.map((title, index) => ({
-        title,
-        titleKo: `위치 ${index + 1}`,
+      })
+    )
+  )
+  await page.route('**/api/tarot/prefetch', (route) => route.fulfill(json({})))
+  await page.route('**/api/tarot/save', (route) =>
+    route.fulfill(json({ success: true, data: { readingId: 'reading-1' } }))
+  )
+  await page.route('**/api/tarot', (route) =>
+    route.fulfill(
+      json({
+        category: 'general-insight',
+        spread: { ...spreadOf(id), positions: [] },
+        drawnCards: drawn(cards),
+      })
+    )
+  )
+  await page.route('**/api/tarot/interpret-stream', (route) => {
+    asked.push(route.request().postDataJSON() ?? {})
+    const reading = {
+      overall: `The whole reading of ${id}.`,
+      cards: drawn(cards).map(({ card }, i) => ({
+        position: `Place ${i + 1}`,
+        interpretation: `What card ${i + 1} says to the question.`,
       })),
+      advice: [{ title: 'One thing', detail: 'Sleep on it.' }],
     }
-
-    await route.fulfill({
+    return route.fulfill({
       status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        category: spread.categoryId,
-        spread: spreadPayload,
-        drawnCards: buildMockDrawnCards(spread.cardCount),
-      }),
+      contentType: 'text/event-stream',
+      body: `data: ${JSON.stringify({ content: JSON.stringify(reading) })}\n\ndata: [DONE]\n\n`,
     })
   })
-
-  await page.route('**/api/tarot/interpret', async (route) => {
-    const requestBody = (route.request().postDataJSON() || {}) as Record<string, unknown>
-    interpretBodies.push(requestBody)
-
-    const cards = Array.isArray(requestBody.cards)
-      ? (requestBody.cards as Array<Record<string, unknown>>)
-      : []
-
-    const cardInsights = cards.map((card, index) => ({
-      position: (card.position as string) || spread.positions[index] || `Card ${index + 1}`,
-      interpretation: `Mock interpretation ${index + 1} for ${spread.spreadId}`,
-    }))
-
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        overall_message: `Mock overall for ${spread.spreadId}`,
-        card_insights: cardInsights,
-        guidance: 'Mock guidance',
-        affirmation: 'Mock affirmation',
-      }),
-    })
-  })
-
-  await page.route('**/api/tarot/interpret-stream', async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        overall_message: `Mock stream overall for ${spread.spreadId}`,
-        card_insights: spread.positions.map((position, index) => ({
-          position,
-          interpretation: `Mock stream interpretation ${index + 1}`,
-        })),
-        guidance: 'Mock stream guidance',
-      }),
-    })
-  })
+  return asked
 }
 
-async function completeLargeSpreadFlow(page: Page, spread: SpreadConfig) {
-  await page.goto(`/tarot/${spread.categoryId}/${spread.spreadId}?question=e2e-test`, {
-    waitUntil: 'domcontentloaded',
-  })
+test.describe('Tarot, large spreads', () => {
+  for (const id of LARGE) {
+    const cards = spreadOf(id).cardCount
 
-  await expect(page.getByTestId('tarot-start-reading')).toBeVisible()
-  await page.getByTestId('tarot-start-reading').click()
+    test(`${id}: ${cards} cards from the deck to the reading`, async ({ page }) => {
+      const asked = await standInServer(page, id, cards)
+      await page.goto(`/tarot/general-insight/${id}?question=e2e-test`, {
+        waitUntil: 'domcontentloaded',
+      })
+      await page.getByTestId('tarot-start-reading').click()
 
-  for (let i = 0; i < spread.cardCount; i++) {
-    await page.getByTestId(`tarot-card-${i}`).click({ force: true })
+      // From the middle of the row outwards: these lie on the screen of a phone too.
+      for (let i = 0; i < cards; i++) {
+        await page
+          .getByRole('button', { name: `Card ${18 + i}`, exact: true })
+          .click({ position: { x: 6, y: 60 } })
+      }
+
+      await expect(page.getByText(`The whole reading of ${id}.`)).toBeVisible({ timeout: 15000 })
+      await expect(page.getByText(`What card ${cards} says to the question.`)).toBeVisible()
+      expect(asked.at(-1)?.cards).toHaveLength(cards)
+    })
   }
-}
-
-test.describe('Tarot Large Spread E2E', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => {
-      localStorage.setItem('tarot_card_picking_tooltip_seen', 'true')
-    })
-  })
-
-  test('celtic-cross (7 cards) returns interpretations with personalization enabled', async ({
-    page,
-  }) => {
-    const interpretBodies: Array<Record<string, unknown>> = []
-    await setupMocks(page, CELTIC_CROSS, interpretBodies)
-
-    await completeLargeSpreadFlow(page, CELTIC_CROSS)
-
-    await expect(page.getByText('Mock overall for celtic-cross')).toBeVisible({ timeout: 15000 })
-    expect(interpretBodies.length).toBeGreaterThan(0)
-
-    const body = interpretBodies.at(-1) || {}
-    expect(Array.isArray(body.cards)).toBe(true)
-    expect((body.cards as unknown[]).length).toBe(CELTIC_CROSS.cardCount)
-    expect(body.includeSaju).toBe(true)
-    expect(body.includeAstrology).toBe(true)
-    expect(typeof body.sajuContext).toBe('string')
-    expect(body).toHaveProperty('birthdate')
-  })
-
-  test('general-cross (5 cards) respects toggles when personalization is disabled', async ({
-    page,
-  }) => {
-    const interpretBodies: Array<Record<string, unknown>> = []
-    await setupMocks(page, GENERAL_CROSS, interpretBodies)
-
-    await page.goto(`/tarot/${GENERAL_CROSS.categoryId}/${GENERAL_CROSS.spreadId}?question=e2e-test`, {
-      waitUntil: 'domcontentloaded',
-    })
-
-    const sajuToggle = page.getByTestId('tarot-toggle-saju')
-    const astrologyToggle = page.getByTestId('tarot-toggle-astrology')
-    await expect(sajuToggle).toBeChecked()
-    await expect(astrologyToggle).toBeChecked()
-
-    await sajuToggle.uncheck()
-    await astrologyToggle.uncheck()
-    await expect(sajuToggle).not.toBeChecked()
-    await expect(astrologyToggle).not.toBeChecked()
-
-    await page.getByTestId('tarot-start-reading').click()
-    for (let i = 0; i < GENERAL_CROSS.cardCount; i++) {
-      await page.getByTestId(`tarot-card-${i}`).click({ force: true })
-    }
-
-    await expect(page.getByText('Mock overall for general-cross')).toBeVisible({ timeout: 15000 })
-    expect(interpretBodies.length).toBeGreaterThan(0)
-
-    const body = interpretBodies.at(-1) || {}
-    expect(Array.isArray(body.cards)).toBe(true)
-    expect((body.cards as unknown[]).length).toBe(GENERAL_CROSS.cardCount)
-    expect(body.includeSaju).toBe(false)
-    expect(body.includeAstrology).toBe(false)
-    expect(body).not.toHaveProperty('birthdate')
-    expect(body).not.toHaveProperty('sajuContext')
-  })
 })

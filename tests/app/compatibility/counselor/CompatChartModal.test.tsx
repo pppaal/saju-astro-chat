@@ -1,22 +1,23 @@
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { CompatChartModal } from '@/app/compatibility/counselor/CompatChartModal'
+import { REPORT_WORDS } from '@/components/report/paper/words'
 import type { CompatReport } from '@/lib/compatibility/compatReport'
 
 /**
  * 궁합 차트 모달 — open 시 /api/compatibility/report 로 POST 해 서버 리포트를
  * 받아 밴드·사주관계·시너스트리를 그린다. fetch 를 mock 해 리포트 분기를 검증한다.
- * 차트 child(SajuChart/오버레이/ScoreBreakdown)는 실제 컴포넌트로 렌더된다.
+ * 안쪽 그림과 표(막대·기둥·오행·황도)는 실제 컴포넌트로 렌더된다.
  */
 
 // 라이트 모달 안에서 unwrap → sajuToPillars 가 일주(index 2) 필요. pillars shape 제공.
 const sajuRaw = (dayStem: string, dayBranch: string) => ({
   data: {
-    yearPillar: { heavenlyStem: { name: '갑' }, earthlyBranch: { name: '자' } },
-    monthPillar: { heavenlyStem: { name: '을' }, earthlyBranch: { name: '축' } },
+    yearPillar: { heavenlyStem: { name: '甲' }, earthlyBranch: { name: '子' } },
+    monthPillar: { heavenlyStem: { name: '乙' }, earthlyBranch: { name: '丑' } },
     dayPillar: { heavenlyStem: { name: dayStem }, earthlyBranch: { name: dayBranch } },
-    timePillar: { heavenlyStem: { name: '정' }, earthlyBranch: { name: '묘' } },
+    timePillar: { heavenlyStem: { name: '丁' }, earthlyBranch: { name: '卯' } },
     fiveElements: { wood: 3, fire: 1, earth: 2, metal: 1, water: 1 },
   },
 })
@@ -52,9 +53,9 @@ const fullReport: CompatReport = {
     tension: 1,
   },
   dayMaster: {
-    aStem: '병',
+    aStem: '丙',
     aEl: '화',
-    bStem: '임',
+    bStem: '壬',
     bEl: '수',
     relation: 'bControlsA',
     relationLabel: '서로 끌리는 관계',
@@ -107,8 +108,8 @@ const mockFetchResolving = (report: CompatReport | null) => {
 
 const baseProps = {
   onClose: vi.fn(),
-  person1Saju: sajuRaw('병', '자'),
-  person2Saju: sajuRaw('임', '오'),
+  person1Saju: sajuRaw('丙', '子'),
+  person2Saju: sajuRaw('壬', '午'),
   person1Astro: astroRaw(45),
   person2Astro: astroRaw(300),
   nameA: '준영',
@@ -141,16 +142,16 @@ describe('CompatChartModal', () => {
       mockFetchResolving(fullReport)
       render(<CompatChartModal open {...baseProps} lang="en" />)
       expect(screen.getByRole('dialog', { name: 'Couple chart' })).toBeInTheDocument()
-      expect(screen.getByText('Couple Chart')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Couple chart' })).toBeInTheDocument()
     })
   })
 
   describe('loading + fetch', () => {
-    it('shows the analyzing spinner before the report resolves', () => {
+    it('says that it is comparing before the report resolves', () => {
       // never-resolving fetch keeps loading state visible
       global.fetch = vi.fn(() => new Promise(() => {})) as unknown as typeof fetch
       render(<CompatChartModal open {...baseProps} />)
-      expect(screen.getByText('두 사람의 궁합을 분석하고 있어요…')).toBeInTheDocument()
+      expect(screen.getByRole('status')).toHaveTextContent('두 사람의 차트를 견주고 있어요')
     })
 
     it('POSTs to /api/compatibility/report on open', async () => {
@@ -180,17 +181,30 @@ describe('CompatChartModal', () => {
       mockFetchResolving(null)
       render(<CompatChartModal open {...baseProps} />)
       await waitFor(() =>
-        expect(screen.queryByText('두 사람의 궁합을 분석하고 있어요…')).not.toBeInTheDocument()
+        expect(screen.getByRole('status')).toHaveTextContent('비교한 내용을 받지 못했어요')
       )
-      // still renders the dialog shell
+      // each chart on its own is still there
       expect(screen.getByRole('dialog', { name: '궁합 차트' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: '준영의 사주 여덟 글자' })).toBeInTheDocument()
+    })
+
+    it('says nothing about a person whose saju chart did not come through', async () => {
+      mockFetchResolving(null)
+      const { rerender } = render(<CompatChartModal open {...baseProps} lang="en" />)
+      expect(await screen.findByRole('heading', { name: 'Each of you' })).toBeInTheDocument()
+      rerender(
+        <CompatChartModal open {...baseProps} lang="en" person1Saju={null} person2Saju={null} />
+      )
+      expect(screen.queryByRole('heading', { name: 'Each of you' })).toBeNull()
+      expect(screen.getByRole('dialog')).not.toHaveTextContent('unknown')
     })
 
     it('handles a rejected fetch gracefully', async () => {
       global.fetch = vi.fn().mockRejectedValue(new Error('network')) as unknown as typeof fetch
       render(<CompatChartModal open {...baseProps} />)
-      await waitFor(() => expect(global.fetch).toHaveBeenCalled())
-      expect(screen.getByRole('dialog', { name: '궁합 차트' })).toBeInTheDocument()
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent('비교한 내용을 받지 못했어요')
+      )
     })
   })
 
@@ -240,11 +254,16 @@ describe('CompatChartModal', () => {
     it('renders the saju ties section header and tags', async () => {
       mockFetchResolving(fullReport)
       render(<CompatChartModal open {...baseProps} />)
-      expect(await screen.findByText('사주 관계 — 어디서 끌리고 부딪히나')).toBeInTheDocument()
-      // 충 / 천간합 태그 등장
-      const dialog = screen.getByRole('dialog', { name: '궁합 차트' })
-      expect(dialog.textContent).toContain('충')
-      expect(dialog.textContent).toContain('천간합')
+      const ties = (await screen.findByRole('heading', { name: '사주가 어디서 이어지는지' }))
+        .parentElement as HTMLElement
+      const terms = within(ties).getAllByRole('term')
+      // 일주가 얽힌 관계가 먼저
+      expect(terms.map((term) => term.textContent)).toEqual([
+        '둘의 일주',
+        '준영의 연주와 민지의 월주',
+      ])
+      expect(ties).toHaveTextContent('충삶의 기반이 흔들리는 충돌이에요.')
+      expect(ties).toHaveTextContent('천간합뜻과 명분이 통해요.')
     })
 
     it('renders the day-master core-natures block', async () => {
@@ -257,37 +276,136 @@ describe('CompatChartModal', () => {
       expect(dialog.textContent).toContain('수극화, 다듬어주는 흐름')
     })
 
-    it('renders the spouse-seat badge for a day-pillar spouse star', async () => {
+    it('says which partner star stands in the partner seat', async () => {
       mockFetchResolving(fullReport)
       render(<CompatChartModal open {...baseProps} />)
-      expect(await screen.findByText('배우자 자리')).toBeInTheDocument()
+      const star = (await screen.findByText('준영에게 민지는')).parentElement
+      expect(star).toHaveTextContent('배우자 자리, 정관')
+      expect(star).toHaveTextContent('듬직하게 자리 잡아요')
+    })
+
+    it('says once what one is for the other, also when several characters say it', async () => {
+      const [star] = fullReport.spouseStars
+      mockFetchResolving({
+        ...fullReport,
+        spouseStars: [
+          star,
+          { ...star, source: 'stem', char: '계' },
+          { ...star, pillar: '년', isDayPillar: false },
+          { ...star, sibsin: '편관' },
+          { ...star, from: 'B' },
+        ],
+      })
+      render(<CompatChartModal open {...baseProps} lang="en" nameA="Mia" nameB="Noah" />)
+      expect(await screen.findAllByText('What Noah is for Mia')).toHaveLength(2)
+      expect(screen.getAllByText('What Mia is for Noah')).toHaveLength(1)
+      expect(screen.getAllByText(/^partner seat, /)).toHaveLength(3)
     })
 
     it('renders the synastry aspect list', async () => {
       mockFetchResolving(fullReport)
       render(<CompatChartModal open {...baseProps} />)
-      expect(await screen.findByText('별자리 — 끌림과 마찰')).toBeInTheDocument()
-      const dialog = screen.getByRole('dialog', { name: '궁합 차트' })
-      expect(dialog.textContent).toContain('서로 받쳐주는 결')
+      expect(await screen.findByRole('heading', { name: '끌림과 마찰' })).toBeInTheDocument()
+      expect(screen.getByText('준영의 태양과 민지의 금성').parentElement).toHaveTextContent(
+        '삼각, 강함서로 받쳐주는 결'
+      )
     })
 
     it('renders the house-overlay section', async () => {
       mockFetchResolving(fullReport)
       render(<CompatChartModal open {...baseProps} />)
-      expect(await screen.findByText('누가 상대의 어느 자리에')).toBeInTheDocument()
+      expect(
+        await screen.findByRole('heading', { name: '누가 상대의 어느 자리에' })
+      ).toBeInTheDocument()
+      expect(screen.getByText('민지의 삶 속 준영').parentElement).toHaveTextContent(
+        '금성이 민지의 동반자·결혼 자리에 있어요.'
+      )
     })
 
     it('renders both Eastern and Western section titles', async () => {
       mockFetchResolving(fullReport)
       render(<CompatChartModal open {...baseProps} />)
-      expect(screen.getByText('동양 — 사주·오행 겹쳐 보기')).toBeInTheDocument()
-      expect(screen.getByText('서양 — 별자리 겹쳐 보기')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: '사주를 겹쳐 보면' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: '별자리를 겹쳐 보면' })).toBeInTheDocument()
     })
 
-    it('renders the collapsed per-chart details summary', async () => {
+    it('folds away the eight characters of each person, also when both have one name', async () => {
       mockFetchResolving(fullReport)
-      render(<CompatChartModal open {...baseProps} />)
-      expect(screen.getByText('각자의 사주 원국 펼쳐 보기')).toBeInTheDocument()
+      render(<CompatChartModal open {...baseProps} nameB="준영" />)
+      const [first, second] = screen
+        .getAllByRole('heading', { name: '준영의 사주 여덟 글자' })
+        .map((heading) => heading.closest('details') as HTMLDetailsElement)
+      expect([first.open, second.open]).toEqual([false, false])
+      expect(first).toHaveTextContent('甲子')
+      expect(second.id).not.toBe(first.id)
+    })
+  })
+
+  describe('the English window', () => {
+    /** What the server sends for English visitors: names of planets in English, pillars still as Korean keys. */
+    const english: CompatReport = {
+      ...fullReport,
+      synView: {
+        aspects: [
+          {
+            a: 'Sun',
+            b: 'Venus',
+            label: 'trine',
+            tone: 'harmony',
+            orb: 2.1,
+            strength: 'strong',
+            meaning: 'You back each other up',
+          },
+        ],
+        overlaysAtoB: [{ planet: 'Venus', house: 7, meaning: 'partner seat' }],
+        overlaysBtoA: [{ planet: 'Mars', house: 5, meaning: 'romance' }],
+        harmony: 5,
+        tension: 1,
+      },
+      crossVerdict: { tone: 'aligned', text: 'Both sides point one way' },
+    }
+
+    it('has no Korean word, no arrow and no picture letter anywhere', async () => {
+      mockFetchResolving(english)
+      render(<CompatChartModal open {...baseProps} nameA="Mia" nameB="Theo" lang="en" />)
+      await screen.findByText('Both day pillars')
+      const words = screen.getByRole('dialog').textContent ?? ''
+      expect(words).not.toMatch(/[가-힣]/)
+      expect(words).not.toMatch(/[←-⇿✓✕✗]|\p{Extended_Pictographic}/u)
+    })
+
+    it('says whose planet stands in which part of the other life', async () => {
+      mockFetchResolving(english)
+      render(<CompatChartModal open {...baseProps} nameA="Mia" nameB="Theo" lang="en" />)
+      expect(
+        await screen.findByText(
+          'Venus lands in Theo’s area of partnership and marriage: it pulls toward commitment.'
+        )
+      ).toBeInTheDocument()
+      expect(
+        screen.getByText('Mia’s year pillar and Theo’s month pillar').parentElement
+      ).toHaveTextContent('Your aims and ideals line up.')
+    })
+  })
+
+  describe('birth time', () => {
+    it('says why the fourth pillar is missing, only when it is', async () => {
+      const noHour = sajuRaw('壬', '午')
+      mockFetchResolving(fullReport)
+      const { rerender } = render(<CompatChartModal open {...baseProps} lang="en" />)
+      await screen.findByText('Both day pillars')
+      const why = REPORT_WORDS.en.pillars.noHour
+      expect(screen.queryByText(why)).toBeNull()
+      rerender(
+        <CompatChartModal
+          open
+          {...baseProps}
+          person2Saju={{ data: { ...noHour.data, timePillar: null } }}
+          timeUnknownB
+          lang="en"
+        />
+      )
+      expect(await screen.findByText(why)).toBeInTheDocument()
     })
   })
 
@@ -301,12 +419,12 @@ describe('CompatChartModal', () => {
       } as CompatReport)
       render(<CompatChartModal open {...baseProps} />)
       await waitFor(() =>
-        expect(screen.queryByText('두 사람의 궁합을 분석하고 있어요…')).not.toBeInTheDocument()
+        expect(screen.queryByText('두 사람의 차트를 견주고 있어요')).not.toBeInTheDocument()
       )
-      expect(screen.queryByText('사주 관계 — 어디서 끌리고 부딪히나')).not.toBeInTheDocument()
+      expect(screen.queryByText('사주가 어디서 이어지는지')).not.toBeInTheDocument()
       expect(screen.queryByText('두 사람의 본질(일간)')).not.toBeInTheDocument()
       // section frames still render
-      expect(screen.getByText('동양 — 사주·오행 겹쳐 보기')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: '사주를 겹쳐 보면' })).toBeInTheDocument()
     })
   })
 
@@ -315,24 +433,25 @@ describe('CompatChartModal', () => {
       mockFetchResolving(fullReport)
       const onClose = vi.fn()
       render(<CompatChartModal open {...baseProps} onClose={onClose} />)
-      fireEvent.click(screen.getByRole('button', { name: '닫기' }))
-      expect(onClose).toHaveBeenCalledTimes(1)
+      const [cross, below] = screen.getAllByRole('button', { name: '닫기' })
+      fireEvent.click(cross)
+      fireEvent.click(below)
+      expect(onClose).toHaveBeenCalledTimes(2)
     })
 
     it('calls onClose when the backdrop is clicked', async () => {
       mockFetchResolving(fullReport)
       const onClose = vi.fn()
-      const { container } = render(<CompatChartModal open {...baseProps} onClose={onClose} />)
-      // backdrop is the outermost ref container
-      fireEvent.click(container.firstChild as HTMLElement)
+      render(<CompatChartModal open {...baseProps} onClose={onClose} />)
+      fireEvent.click(screen.getByRole('dialog', { name: '궁합 차트' }))
       expect(onClose).toHaveBeenCalled()
     })
 
-    it('does not call onClose when the dialog body is clicked (stopPropagation)', async () => {
+    it('does not call onClose when the sheet itself is clicked', async () => {
       mockFetchResolving(fullReport)
       const onClose = vi.fn()
       render(<CompatChartModal open {...baseProps} onClose={onClose} />)
-      fireEvent.click(screen.getByRole('dialog', { name: '궁합 차트' }))
+      fireEvent.click(screen.getByRole('heading', { name: '궁합 차트' }))
       expect(onClose).not.toHaveBeenCalled()
     })
 
@@ -340,7 +459,7 @@ describe('CompatChartModal', () => {
       mockFetchResolving(fullReport)
       const onClose = vi.fn()
       render(<CompatChartModal open {...baseProps} onClose={onClose} />)
-      fireEvent.keyDown(window, { key: 'Escape' })
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
       expect(onClose).toHaveBeenCalled()
     })
   })
@@ -349,11 +468,7 @@ describe('CompatChartModal', () => {
     it('uses A / B placeholders when names are blank', async () => {
       mockFetchResolving(fullReport)
       render(<CompatChartModal open {...baseProps} nameA="" nameB="" />)
-      const dialog = screen.getByRole('dialog', { name: '궁합 차트' })
-      // labels default to A / B and appear in the saju-ties rows (different pillars)
-      await screen.findByText('사주 관계 — 어디서 끌리고 부딪히나')
-      expect(dialog.textContent).toContain('A')
-      expect(dialog.textContent).toContain('B')
+      expect(await screen.findByText('A의 연주와 B의 월주')).toBeInTheDocument()
     })
   })
 })

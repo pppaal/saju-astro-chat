@@ -4,7 +4,7 @@ import { KO_ENABLED, enabledLocale } from '@/i18n/localeSwitch'
 import { companyProfiles, founder, type Founder } from '@/lib/config/founder'
 import {
   COMPANY_DESCRIPTION,
-  LOGO_PICTURE_ALT,
+  HOME_PICTURE_ALT,
   SITE_NAME,
   SITE_OTHER_NAMES,
 } from '@/lib/seo/siteText'
@@ -100,14 +100,14 @@ export function toKoUrl(url: string, baseUrl: string): string {
   return url
 }
 
-/** Share pictures that show only our logo. Every other picture belongs to one page. */
-const LOGO_PICTURES: readonly string[] = ['/og-image.png', '/og-card-v2.png']
+/** The share picture of a page that has none of its own. */
+const HOME_PICTURE = '/og/home'
 
 function generateMetadata({
   title,
   description,
   keywords = [],
-  ogImage = '/og-image.png',
+  ogImage = HOME_PICTURE,
   ogType = 'website',
   twitterCard = 'summary_large_image',
   canonicalUrl,
@@ -150,7 +150,7 @@ function generateMetadata({
           url: fullOgImage,
           width: 1200,
           height: 630,
-          alt: LOGO_PICTURES.includes(ogImage) ? LOGO_PICTURE_ALT : title,
+          alt: ogImage === HOME_PICTURE ? HOME_PICTURE_ALT : title,
         },
       ],
       ...(publishedTime && { publishedTime }),

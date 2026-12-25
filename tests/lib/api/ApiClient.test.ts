@@ -4,7 +4,13 @@
  */
 
 import { vi } from 'vitest'
-import { ApiClient, apiFetch, createApiClient } from '@/lib/api/ApiClient'
+import {
+  ApiClient,
+  apiFetch,
+  createApiClient,
+  CREDIT_UPDATE_EVENT,
+  triggerCreditUpdate,
+} from '@/lib/api/ApiClient'
 
 // Mock logger
 vi.mock('@/lib/logger', () => ({
@@ -335,5 +341,15 @@ describe('ApiResponse types', () => {
     expect(result.ok).toBe(true)
     expect(result.data?.id).toBe(1)
     expect(result.data?.name).toBe('test')
+  })
+})
+
+describe('triggerCreditUpdate', () => {
+  it('asks every balance on the screen to look again', () => {
+    const look = vi.fn()
+    window.addEventListener(CREDIT_UPDATE_EVENT, look)
+    triggerCreditUpdate()
+    window.removeEventListener(CREDIT_UPDATE_EVENT, look)
+    expect(look).toHaveBeenCalledTimes(1)
   })
 })

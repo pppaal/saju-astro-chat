@@ -86,7 +86,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         ],
       },
       canonicalUrl: `${baseUrl}/tarot/cards/${slug}`,
-      ogImage: '/og-card-v2.png',
+      ogImage: '/og/home',
     },
     locale
   )

@@ -2,8 +2,8 @@
  * 결과 화면의 뒤집힌 카드 — 첫 줄에서도 그림은 거꾸로, "Reversed" 글자는 바로.
  */
 import React from 'react'
-import { describe, it, expect } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { HorizontalCardsGrid } from '@/app/tarot/[categoryName]/[spreadId]/components/ResultsView/HorizontalCardsGrid'
 import { DetailedCardItem } from '@/app/tarot/[categoryName]/[spreadId]/components/ResultsView/DetailedCardItem'
 import { CARD_COLORS } from '@/app/tarot/[categoryName]/[spreadId]/constants'
@@ -14,11 +14,10 @@ const drawnCards = [
   { card: tarotDeck[0], isReversed: false },
   { card: tarotDeck[1], isReversed: true },
 ]
-const translate = (_key: string, fallback: string) => fallback
 
-/** 자신이나 container 안의 조상이 뒤집혀 있나. */
-function isTurned(el: HTMLElement): boolean {
-  return el.closest('.rotate-180') !== null
+/** 자신이나 조상이 뒤집혀 있나. */
+function isTurned(el: Element | null): boolean {
+  return el!.closest('[class*="turned"]') !== null
 }
 
 describe('뒤집힌 카드', () => {
@@ -27,38 +26,48 @@ describe('뒤집힌 카드', () => {
       <HorizontalCardsGrid
         readingResult={{ drawnCards } as unknown as ReadingResult}
         selectedColor={CARD_COLORS[0]}
-        selectedDeckStyle="celestial"
         language="en"
         revealedCards={[0, 1]}
         onCardReveal={() => {}}
         canRevealCard={() => true}
         isCardRevealed={() => true}
-        translate={translate}
       />
     )
-    const [first, second] = screen.getAllByRole('button')
-    expect(isTurned(within(first).getByRole('img'))).toBe(false)
+    const [first, second] = screen.getAllByRole('listitem')
+    expect(isTurned(first.querySelector('img'))).toBe(false)
     expect(within(first).queryByText('Reversed')).toBeNull()
 
-    expect(isTurned(within(second).getByRole('img'))).toBe(true)
+    expect(isTurned(second.querySelector('img'))).toBe(true)
     expect(isTurned(within(second).getByText('Reversed'))).toBe(false)
   })
 
   it('아래 상세 — 그림은 거꾸로, 글자는 바로', () => {
+    const { container } = render(
+      <DetailedCardItem drawnCard={drawnCards[1]} index={1} positionTitle="Card 2" language="en" />
+    )
+    expect(isTurned(container.querySelector('img'))).toBe(true)
+    const name = screen.getByRole('heading', { level: 3 })
+    expect(name).toHaveTextContent('(Reversed)')
+    expect(isTurned(name)).toBe(false)
+  })
+
+  it('아직 엎어진 카드 — 이름 대신 뒤집는 버튼, 차례가 아니면 버튼도 없다', () => {
+    const onCardReveal = vi.fn()
     render(
-      <DetailedCardItem
-        drawnCard={drawnCards[1]}
-        index={1}
-        positionTitle="Card 2"
+      <HorizontalCardsGrid
+        readingResult={{ drawnCards } as unknown as ReadingResult}
+        selectedColor={CARD_COLORS[0]}
         language="en"
-        selectedDeckStyle="celestial"
-        translate={translate}
+        revealedCards={[]}
+        onCardReveal={onCardReveal}
+        canRevealCard={(index) => index === 0}
+        isCardRevealed={() => false}
       />
     )
-    expect(isTurned(screen.getByRole('img'))).toBe(true)
-    expect(isTurned(screen.getByText('Reversed'))).toBe(false)
-    // 이름과 (Reversed) 는 긴 카드에서도 잘리지 않는다.
-    expect(screen.getByRole('heading')).toHaveTextContent('(Reversed)')
-    expect(screen.getByRole('heading')).not.toHaveClass('truncate')
+    expect(document.body.textContent).not.toContain(tarotDeck[0].name)
+    fireEvent.click(screen.getByRole('button', { name: 'Turn it over' }))
+    expect(onCardReveal).toHaveBeenCalledWith(0)
+    const [, second] = screen.getAllByRole('listitem')
+    expect(within(second).queryByRole('button')).toBeNull()
   })
 })

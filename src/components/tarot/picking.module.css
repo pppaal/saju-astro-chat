@@ -1,0 +1,128 @@
+/* Picking the cards: places for the picked ones, and the deck spread out below. Layout only: colours,
+   letters and gaps come from tokens.css. */
+
+.table {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--site-gap-4);
+  margin-top: var(--site-gap-5);
+}
+
+.unseen {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seats > li {
+  position: relative;
+  display: grid;
+  width: 4rem;
+  aspect-ratio: 2 / 3;
+  place-items: center;
+}
+
+.seats.many > li {
+  width: 2.75rem;
+}
+
+.seats > li:not([data-picked]) {
+  border: 1.5px dashed var(--site-ink-3);
+  border-radius: var(--site-corner);
+  color: var(--site-ink-3);
+}
+
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--site-gap-3);
+}
+
+.state > p {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+/* A window onto the row: as wide as the page, on a phone from edge to edge. What sticks out is cut off
+   and can't be scrolled to; the row itself is what moves. */
+.fan {
+  overflow: hidden;
+  overflow: clip;
+  height: 17rem;
+  margin-inline: calc(-1 * var(--site-edge));
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.fan:active {
+  cursor: grabbing;
+}
+
+.fan > div {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: 100%;
+  padding-top: 2.75rem;
+}
+
+.card.card.card.card {
+  position: absolute;
+  width: 5.25rem;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--site-corner);
+  background: none;
+  cursor: inherit;
+  will-change: transform;
+}
+
+/* Which one it was: first, second, third. */
+.card > span:last-child:not(:first-child) {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--site-ink);
+  color: var(--site-paper);
+  font-size: var(--site-text-small);
+  line-height: 1;
+  place-items: center;
+}
+
+@media (min-width: 640px) {
+  .seats > li {
+    width: 5rem;
+  }
+
+  .seats.many > li {
+    width: 4rem;
+  }
+
+  .fan {
+    height: 20rem;
+    margin-inline: 0;
+  }
+
+  .card.card.card.card {
+    width: 7rem;
+  }
+}

@@ -788,6 +788,10 @@ html:has([data-paper]):has(.middle) body::-webkit-scrollbar-track {
   margin: auto;
 }
 
+.middle > .wide {
+  width: min(100%, 46rem);
+}
+
 /* A phone page zoomed in to 200 %: the words get the room of the edges. */
 @media (max-width: 260px) {
   .middle {

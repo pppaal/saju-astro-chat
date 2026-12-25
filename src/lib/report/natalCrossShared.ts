@@ -60,7 +60,7 @@ export interface CrossVerdict {
 
 /**
  * 교차 행 톤 집계 — 결핍(karmaAxis) 축을 뺀 나머지 행을 톤별로 센다. 리포트 도입부
- * 문장(synthesize)과 톤 막대(IntegratedReport)가 같은 함수(tallyCrossRows)로 세어
+ * 문장(synthesize)과 톤 막대(리포트 화면)가 같은 함수(tallyCrossRows)로 세어
  * 두 숫자가 어긋나지 않게 한다. same=resonant · supportive=complement ·
  * twoPulls=tension · unrelated=neutral, total=네 값의 합.
  */

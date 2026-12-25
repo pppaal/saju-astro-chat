@@ -51,10 +51,7 @@ export async function generateMetadata({
         keywords: ['DestinyPal', '데스티니팔', '운세 달력', '무료 사주', '사주 풀이', '출생 차트'],
       },
       canonicalUrl: baseUrl,
-      // 새 DestinyPal 헥사곤 로고 (1200×630, RGB). 카톡/와츠앱이 옛 og:image
-      // URL 의 "이미지 없음" 결과를 며칠~몇 주 캐시하는 회귀를 우회하기 위해
-      // 파일명을 og-card-v2 로 변경 — 크롤러 입장에서 완전 새 URL = 새 fetch.
-      ogImage: '/og-card-v2.png',
+      ogImage: '/og/home',
     },
     locale
   )

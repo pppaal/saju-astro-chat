@@ -88,8 +88,10 @@ describe('a visitor corrects the birthday on the calendar', () => {
     openOwn()
     fireEvent.click(screen.getByRole('link', { name: 'Change your birth details' }))
     const box = await birthDialog()
-    const day = box.querySelector<HTMLSelectElement>('select[id$="date-day"]')!
+    const day = within(box).getByLabelText<HTMLSelectElement>('Day')
     expect(day.value).toBe('8')
+    // The month has its name.
+    expect(within(box).getByRole('option', { name: 'April', selected: true })).toBeTruthy()
     expect(box.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('09:30')
     // The window says why it asks for the gender, in the words of the birthday form.
     expect(within(box).getByText(BIRTH_WORDS.en.genderNote)).toBeTruthy()
@@ -134,7 +136,7 @@ describe('a visitor corrects the birthday on the calendar', () => {
     fireEvent.click(within(sheet).getByRole('link', { name: 'Add it', hidden: true }))
     const box = await birthDialog()
     await waitFor(() => expect(sheet.hidden).toBe(true))
-    // 시트가 닫힌 뒤에도 뒤 화면은 잠겨 있고, 창은 쓸 수 있다.
+    // 시트가 닫힌 뒤에도 뒤 화면은 잠겨 있고, 창은 쓸 수 있다(두 번째부터는 창이 잠금보다 먼저 선다).
     expect(document.querySelector('[data-iso="2026-12-21"]')!.closest('[inert]')).toBeTruthy()
     expect(box.closest('[inert]')).toBeNull()
   })

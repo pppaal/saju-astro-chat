@@ -7,12 +7,13 @@
 
 import { ImageResponse } from 'next/og'
 import { enabledLocale } from '@/i18n/localeSwitch'
-import { DARK_MARKS, MARK_KINDS, MARK_WORDS, decodeMarks, markDataUri } from '@/lib/share/dayMarks'
-import { MonthMarksOg } from '@/lib/share/monthMarksOg'
-import { dowHeads } from '@/lib/calendar-engine/plain/plainWords'
+import { decodeMarks } from '@/lib/share/dayMarks'
+import { MonthPicture, monthPictureWords } from '@/lib/share/monthPicture'
 import { loadOgFonts } from '@/lib/share/ogFont'
+import { PAPER_CARD_SIZE, PaperCard } from '@/lib/share/paperCard'
+import { inkFonts } from '@/lib/social/cardDesign/ink/fonts'
 
-export const size = { width: 1200, height: 630 }
+export const size = PAPER_CARD_SIZE
 export const contentType = 'image/png'
 export const alt =
   'DestinyPal fortune calendar: an example month of good days and take-it-easy days'
@@ -23,117 +24,42 @@ const EXAMPLE_FIRST_DOW = 2
 
 const COPY = {
   en: {
-    eyebrow: 'FORTUNE CALENDAR',
-    headline: 'Good days and take-it-easy days, every month',
+    headline: 'Your good days, every month',
     sub: 'From Korean saju and your birth chart, with the reason behind each day.',
+    price: 'Free, no sign-in',
     example: 'Example month',
-    cta: 'Free, no sign-in · destinypal.com/calendar',
   },
   ko: {
-    eyebrow: '운세 달력',
     headline: '매달 좋은 날과 쉬어 갈 날',
-    sub: '사주와 내 출생 차트로 — 날마다 그 이유까지.',
+    sub: '한국 사주와 내 출생 차트로, 날마다 그 이유까지.',
+    price: '무료, 로그인 없이',
     example: '예시 달',
-    cta: '무료 · 로그인 없이 · destinypal.com/calendar',
   },
 } as const
-
-const BG = 'linear-gradient(155deg, #14101c 0%, #0b0812 56%, #120a14 100%)'
-const CELL_BG = '#211b28'
+const ADDRESS = 'destinypal.com/calendar'
 
 export default async function Image() {
-  const L = enabledLocale('en') === 'ko' ? 'ko' : 'en'
-  const C = COPY[L]
-  const kinds = decodeMarks(EXAMPLE_MARKS) ?? []
-  const heads = dowHeads(L).map((h) => (L === 'ko' ? h : h.slice(0, 1)))
-  const legend = MARK_KINDS.map((k) => ({ k, word: MARK_WORDS[k].word[L] }))
-  const fonts = await loadOgFonts(
-    C.eyebrow,
-    C.headline,
-    C.sub,
-    C.example,
-    C.cta,
-    heads.join(''),
-    legend.map((x) => x.word).join(' '),
-    '0123456789'
-  )
+  const locale = enabledLocale('en') === 'ko' ? 'ko' : 'en'
+  const { headline, sub, price, example } = COPY[locale]
+  const korean =
+    locale === 'ko'
+      ? await loadOgFonts(headline, sub, price, example, ...monthPictureWords(locale))
+      : []
   return new ImageResponse(
-    <div
-      style={{
-        width: '100%',
-        height: '100%',
-        display: 'flex',
-        padding: 56,
-        gap: 44,
-        background: BG,
-        color: '#f3eee6',
-        fontFamily: 'NotoKR, sans-serif',
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'space-between',
-          flex: 1,
-        }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <div style={{ display: 'flex', fontSize: 26, letterSpacing: 3, color: '#f2ae45' }}>
-            {C.eyebrow}
-          </div>
-          <div
-            style={{
-              display: 'flex',
-              fontSize: 58,
-              fontWeight: 800,
-              lineHeight: 1.12,
-              fontFamily: 'HeavyKR, sans-serif',
-              color: '#fbf7ef',
-            }}
-          >
-            {C.headline}
-          </div>
-          <div style={{ display: 'flex', fontSize: 28, color: '#b6aec0', lineHeight: 1.4 }}>
-            {C.sub}
-          </div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', fontSize: 28, color: '#d9d2e2' }}>DestinyPal</div>
-          <div style={{ display: 'flex', fontSize: 24, color: '#8a8398' }}>{C.cta}</div>
-        </div>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14 }}>
-        <div style={{ display: 'flex', fontSize: 22, letterSpacing: 1, color: '#8a8398' }}>
-          {C.example}
-        </div>
-        <MonthMarksOg
-          kinds={kinds}
+    <PaperCard
+      headline={headline}
+      sub={sub}
+      price={price}
+      address={ADDRESS}
+      picture={
+        <MonthPicture
+          locale={locale}
+          title={example}
+          kinds={decodeMarks(EXAMPLE_MARKS) ?? []}
           firstDow={EXAMPLE_FIRST_DOW}
-          heads={heads}
-          cell={60}
-          gap={7}
-          palette={DARK_MARKS}
-          cellBg={CELL_BG}
-          softBg={{ best: '#6a4a12', good: '#33291a', easy: '#222c38' }}
-          numColor="#a39cae"
-          headColor="#8a8398"
         />
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, maxWidth: 470 }}>
-          {legend.map(({ k, word }) => (
-            <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <img
-                src={markDataUri(k, { ...DARK_MARKS, cutout: '#14101c' }, 22)}
-                alt=""
-                width={22}
-                height={22}
-              />
-              <div style={{ display: 'flex', fontSize: 20, color: '#b6aec0' }}>{word}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>,
-    { ...size, fonts: fonts.length ? fonts : undefined }
+      }
+    />,
+    { ...size, fonts: [...inkFonts(), ...korean] }
   )
 }

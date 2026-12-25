@@ -94,8 +94,9 @@ describe('/2027 link preview text', () => {
     expect(t.sub).toMatch(
       /Ipchun, the first day of spring\. Not Jan 1\. Times shown in Eastern time\./
     )
-    expect(t.same).toBe('Same moment: Wed, Feb 3, 5:46\u00a0PM PT · Thu, Feb 4, 10:46\u00a0AM KST')
-    expect(t.cta).toBe('See your first key weeks free · destinypal.com/2027')
+    expect(t.more).toBe('Same moment: Wed, Feb 3, 5:46\u00a0PM PT · Thu, Feb 4, 10:46\u00a0AM KST')
+    expect(t.price).toBe('See your first key weeks free')
+    expect(t.address).toBe('destinypal.com/2027')
     const all = Object.values(t).join(' ')
     expect(all).not.toMatch(/your time|agree|proof|accurate|confirmed|\$|credit/i)
     expect(all).not.toMatch(/[\u3131-\u318e\uac00-\ud7a3\u4e00-\u9fff]/)

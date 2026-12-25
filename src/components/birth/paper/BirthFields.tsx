@@ -7,7 +7,7 @@ import styles from './birthFields.module.css'
 import { CityField } from './CityField'
 import { BIRTH_WORDS } from './words'
 
-/** What the fields hold. The names are those of the old BirthInfoFields, so a form can change over. */
+/** What the fields hold. */
 export interface BirthDraft {
   /** 'YYYY-MM-DD', or '' while a part of the date is missing. */
   birthDate: string
@@ -42,6 +42,8 @@ export interface BirthFieldsProps {
   required?: boolean
   /** For a form that works without a gender: the line under the field, which says why we ask all the same. */
   genderNote?: string
+  /** What stands in the empty city field, when it knows better than an example. */
+  cityExample?: string
 }
 
 /**
@@ -55,6 +57,7 @@ export function BirthFields({
   own,
   required = false,
   genderNote,
+  cityExample,
 }: BirthFieldsProps) {
   const w = BIRTH_WORDS[locale]
   const { birthDate, birthTime, timeUnknown, gender, city, latitude } = value
@@ -105,7 +108,13 @@ export function BirthFields({
         <option value="female">{w.female}</option>
         <option value="male">{w.male}</option>
       </SelectField>
-      <CityField locale={locale} value={city} latitude={latitude} onChange={onChange} />
+      <CityField
+        locale={locale}
+        value={city}
+        latitude={latitude}
+        example={cityExample}
+        onChange={onChange}
+      />
     </div>
   )
 }

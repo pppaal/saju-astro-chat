@@ -615,14 +615,14 @@ export function useInlineTarotAPI({ stateManager, lang, origin }: UseInlineTarot
   // 그대로 두고 (이미 화면에 있음) 'result' 유지하면서 fetchInterpretation
   // 만 재호출. interpretFailed 만 false 로 리셋해 ResultStep 의 로딩
   // 인디케이터가 다시 뜨도록.
-  const retryInterpretation = useCallback(() => {
+  const retryInterpretation = useCallback(async () => {
     if (drawnCards.length === 0) {
       return
     }
     // 'interpreting' step 더 이상 안 씀 (orb step deprecated). 'result' 유지
     // 하면서 ResultStep 안 로딩 인디케이터로 진행 표시.
     actions.setInterpretFailed(false)
-    void fetchInterpretation(drawnCards)
+    await fetchInterpretation(drawnCards)
   }, [drawnCards, actions, fetchInterpretation])
 
   // 자동 저장 — interpretation 이 정상 결과로 끝나면 (interpretFailed=false)

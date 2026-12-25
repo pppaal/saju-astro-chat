@@ -1,7 +1,6 @@
 'use client'
 
 import React, { Suspense, useEffect, useCallback, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
 import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { useI18n } from '@/i18n/I18nProvider'
@@ -9,23 +8,24 @@ import { buildSignInUrl } from '@/lib/auth/signInUrl'
 import { useTarotGame, useTarotInterpretation } from './hooks'
 import { smoothScrollTo } from './utils'
 import { PageContent } from './components/PageContent'
-import TarotLoading from '@/components/branding/TarotLoading'
 import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
-import { CosmicBackdrop } from '@/components/ui/CosmicBackdrop'
+import { SitePage } from '@/components/site/SitePage'
+import { TextLink } from '@/components/site/TextLink'
 import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useLoginModal, useRequireLogin } from '@/contexts/LoginModalContext'
-import { triggerCreditUpdate } from '@/components/ui/CreditBadge'
+import { triggerCreditUpdate } from '@/lib/api/ApiClient'
 import { buildPicksReturnUrl } from '@/lib/tarot/pendingPicks'
 import { buildReadingSignature } from '@/lib/tarot/readingSignature'
 import { loginRequiredNotice } from '@/lib/auth/loginPrompt'
 import { useHelpFirst } from '@/hooks/useHelpFirst'
 import { enabledLocale } from '@/i18n/localeSwitch'
+import TarotLoading from './loading'
+import styles from './reading.module.css'
+import { READING_WORDS } from './words'
 
 export default function TarotReadingPageWrapper() {
   return (
-    // 타로 배경색과 같은 "보이지 않는" 로더 — useSearchParams suspend 등으로
-    // 잠깐 fallback 이 떠도 우주 스플래시(BrandSplash)가 결과 화면을 덮지
-    // 않도록. (route loading.tsx 와 동일 정책)
+    // route loading.tsx 와 같은 화면 — useSearchParams suspend 로 잠깐 떠도 튀지 않는다.
     <Suspense fallback={<TarotLoading />}>
       <TarotReadingPage />
     </Suspense>
@@ -37,7 +37,7 @@ function TarotReadingPage() {
   const params = useParams()
   const searchParams = useSearchParams()
   const { status: sessionStatus } = useSession()
-  const { translate, language } = useI18n()
+  const { language } = useI18n()
   const { showDepleted } = useCreditModal()
   const requireLogin = useRequireLogin()
   const { showLogin } = useLoginModal()
@@ -462,66 +462,44 @@ function TarotReadingPage() {
 
   if (help.lang) {
     return (
-      <div className="relative min-h-screen">
-        <CosmicBackdrop />
-        <div className="relative z-10 mx-auto max-w-md px-5 pt-24 text-center text-slate-100">
-          <CrisisWindow help={help} note />
-          <Link href="/tarot" className="underline">
-            {translate('tarot.reading.backToHome', 'Back to Home')}
-          </Link>
-        </div>
-      </div>
+      <SitePage locale={enabledLocale(language)} action={null}>
+        <CrisisWindow help={help} note />
+        <p className={styles.back}>
+          <TextLink href="/tarot">{READING_WORDS[enabledLocale(language)].problem.back}</TextLink>
+        </p>
+      </SitePage>
     )
   }
 
   // Session loading state — 단, 이미 뽑은 리딩이 화면에 있으면 절대 전체를
   // 로더로 갈아엎지 않는다. 세션 리페치 등으로 status 가 잠깐 'loading' 으로
-  // 돌아가도 결과 페이지가 "starry sky" 로더로 사라지던 회귀 방지.
+  // 돌아가도 결과 페이지가 로더로 사라지던 회귀 방지.
   if (status === 'loading' && !readingResult) {
     return <TarotLoading />
   }
   return (
-    <div className="relative min-h-screen">
-      {/* 공용 cosmic gradient backdrop — 메인/타로 entry/타로 history 와 같은
-          톤. 카드 stage 인터랙션은 안 건드리고 배경 레이어만 추가. */}
-      <CosmicBackdrop />
-      <div className="relative z-10">
-        {creditNotice && (
-          <div
-            role="status"
-            style={{
-              position: 'sticky',
-              top: 0,
-              zIndex: 50,
-              padding: '10px 16px',
-              background: '#fdfbf6',
-              borderBottom: '1px solid #ece4d4',
-              color: '#57534e',
-              fontSize: 13,
-              textAlign: 'center',
-            }}
-          >
-            {creditNotice}
-          </div>
-        )}
-        <PageContent
-          {...gameHook}
-          {...interpretationHook}
-          detailedSectionRef={detailedSectionRef}
-          isSaving={isSaving}
-          isGuestUser={isGuestUser}
-          signInUrl={signInUrl}
-          handleStartReading={gatedStartReading}
-          handleSignInForCards={handleSignInForCards}
-          handleCardReveal={handleCardReveal}
-          handleSaveReading={handleSaveReading}
-          handleReset={handleReset}
-          interpretationFailed={interpretationFailed}
-          handleRetryInterpretation={handleRetryInterpretation}
-          language={language}
-          translate={translate}
-        />
-      </div>
-    </div>
+    <SitePage locale={enabledLocale(language)} action={null}>
+      {creditNotice && (
+        <p role="status" className={styles.notice}>
+          {creditNotice}
+        </p>
+      )}
+      <PageContent
+        {...gameHook}
+        {...interpretationHook}
+        detailedSectionRef={detailedSectionRef}
+        isSaving={isSaving}
+        isGuestUser={isGuestUser}
+        signInUrl={signInUrl}
+        handleStartReading={gatedStartReading}
+        handleSignInForCards={handleSignInForCards}
+        handleCardReveal={handleCardReveal}
+        handleSaveReading={handleSaveReading}
+        handleReset={handleReset}
+        interpretationFailed={interpretationFailed}
+        handleRetryInterpretation={handleRetryInterpretation}
+        language={language}
+      />
+    </SitePage>
   )
 }

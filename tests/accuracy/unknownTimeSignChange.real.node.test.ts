@@ -37,7 +37,7 @@ const { buildCrossRows, natalToReportData } = await import('@/components/report/
 const { ReportView } = await import('@/components/report/paper/ReportView')
 const { ToastProvider } = await import('@/components/ui/Toast')
 const { I18nProvider } = await import('@/i18n/I18nProvider')
-const { CompatNatalOverlay } = await import('@/app/compatibility/counselor/CompatNatalOverlay')
+const { CoupleWheel } = await import('@/app/compatibility/counselor/CoupleWheel')
 const { generateChartSummary } = await import('@/lib/report/local-report-generator')
 const { buildYearReportFacts } = await import('@/lib/destiny/yearReport/facts')
 const { formatYearReportFacts } = await import('@/lib/destiny/yearReport/format')
@@ -341,15 +341,17 @@ describeRealEphemeris('unknown birth time — signs that change during the birth
     const legend = (timeUnknownA: boolean) =>
       text(
         renderToStaticMarkup(
-          React.createElement(CompatNatalOverlay, {
+          React.createElement(CoupleWheel, {
             astroA: astro,
             astroB: astro,
+            nameA: 'Mia',
+            nameB: 'Theo',
             timeUnknownA,
-            lang: 'en',
+            locale: 'en',
           })
         )
       )
-    expect(legend(true).match(/♈\/♉/g)).toHaveLength(1)
-    expect(legend(false)).not.toContain('♈/♉')
+    expect(legend(true).match(/Aries or Taurus/g)).toHaveLength(1)
+    expect(legend(false)).not.toContain('Aries or Taurus')
   })
 })

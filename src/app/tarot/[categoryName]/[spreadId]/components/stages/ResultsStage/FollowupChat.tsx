@@ -3,19 +3,27 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
-import { MessageCircle, Send, Loader2, Sparkles } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { tarotLogger } from '@/lib/logger'
 import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { updateRestorePayloadFollowup } from '@/lib/tarot/tarot-storage'
-import ChatBubbleContent from '@/components/chat/ChatBubbleContent'
+import { AnswerText } from '@/components/counselor/chat/AnswerText'
 import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
+import { Question } from '@/components/counselor/chat/Thread'
+import { Button } from '@/components/site/Button'
+import { TextBoxField } from '@/components/site/Field'
+import { Loading } from '@/components/site/Loading'
+import { Section } from '@/components/site/Section'
+import site from '@/components/site/site.module.css'
 import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
 import { preloadHelpCheck, useHelpFirst } from '@/hooks/useHelpFirst'
 import { crisisMessage, withoutHelpTurns } from '@/lib/safety/crisisMessage'
 import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useRequireLogin } from '@/contexts/LoginModalContext'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import styles from '../../../reading.module.css'
 import type { ReadingResponse, InterpretationResult } from '../../../types'
+import { READING_WORDS } from '../../../words'
 import { loginRequiredNotice } from '@/lib/auth/loginPrompt'
 
 const ClarifierCardModal = dynamic(() => import('@/components/tarot/ClarifierCardModal'), {
@@ -29,12 +37,6 @@ interface FollowupChatProps {
   language: string
   /** 자동 저장된 리딩의 서버 ID. null 이면 미저장 (게스트 등) — PATCH 호출 skip. */
   readingId?: string | null
-  /**
-   * 표시 테마. 기본 'dark' = 단독 타로 결과 페이지(어두운 배경) 그대로.
-   * 'light' = 운명/궁합 상담사 안 인라인 타로(흰 모달) — 채팅창이 어두워
-   * 안 보이던 것을 흰색 계열로.
-   */
-  theme?: 'dark' | 'light'
   /**
    * "이 리딩 다시 열기" 복원 시 채워짐 — 저장돼 있던 followup 대화 turn 들.
    * 채팅창을 그대로 복원해 사용자가 직전 대화를 다시 본다.
@@ -59,98 +61,17 @@ function fnv1a(str: string): string {
   return (h >>> 0).toString(36)
 }
 
-// 테마별 색 팔레트 — dark 는 기존 CSS 변수 그대로(단독 페이지 무변화),
-// light 는 인라인 모달의 흰 배경에 맞춘 라이트 톤.
-interface FollowupPalette {
-  panelBg: string
-  panelBorder: string
-  panelBlur: string
-  accent: string
-  accentSoft: string
-  userBubbleBg: string
-  userBubbleBorder: string
-  bubbleText: string
-  asstBubbleBg: string
-  asstBubbleBorder: string
-  inputBg: string
-  inputBorder: string
-  inputText: string
-  inputFocusBorder: string
-  sendActiveBg: string
-  sendActiveText: string
-  sendIdleBg: string
-  sendIdleText: string
-  noticeBg: string
-  noticeBorder: string
-  hint: string
-  placeholderClass: string
-  bubbleTheme: 'dark' | 'light'
-}
-
-const DARK_PALETTE: FollowupPalette = {
-  panelBg: 'rgba(17, 24, 39, 0.42)',
-  panelBorder: 'var(--ds-gold-line)',
-  panelBlur: 'blur(16px)',
-  accent: 'var(--ds-gold-on-dark)',
-  accentSoft: 'var(--ds-gold-on-dark-soft)',
-  userBubbleBg: 'rgba(212, 181, 114, 0.15)',
-  userBubbleBorder: 'var(--ds-gold-line)',
-  bubbleText: 'var(--ds-dark-text)',
-  asstBubbleBg: 'var(--ds-dark-surface-strong)',
-  asstBubbleBorder: 'var(--ds-dark-border)',
-  inputBg: 'var(--ds-dark-surface-strong)',
-  inputBorder: 'var(--ds-dark-border)',
-  inputText: 'var(--ds-dark-text)',
-  inputFocusBorder: 'var(--ds-gold-line)',
-  sendActiveBg: 'var(--ds-gold-on-dark)',
-  sendActiveText: 'var(--ds-dark-bg)',
-  sendIdleBg: 'var(--ds-dark-surface-strong)',
-  sendIdleText: 'var(--ds-dark-text-subtle)',
-  noticeBg: 'rgba(212, 181, 114, 0.10)',
-  noticeBorder: 'var(--ds-gold-line)',
-  hint: 'var(--ds-dark-text-subtle)',
-  placeholderClass: 'placeholder-slate-500',
-  bubbleTheme: 'dark',
-}
-
-const LIGHT_PALETTE: FollowupPalette = {
-  panelBg: '#ffffff',
-  panelBorder: '#e7e5e4',
-  panelBlur: 'none',
-  accent: '#a07a3c',
-  accentSoft: '#8a6730',
-  userBubbleBg: 'rgba(160, 122, 60, 0.12)',
-  userBubbleBorder: '#e7d8b8',
-  bubbleText: '#1c1917',
-  asstBubbleBg: '#f5f5f4',
-  asstBubbleBorder: '#e7e5e4',
-  inputBg: '#ffffff',
-  inputBorder: '#e7e5e4',
-  inputText: '#1c1917',
-  inputFocusBorder: '#a07a3c',
-  sendActiveBg: '#a07a3c',
-  sendActiveText: '#ffffff',
-  sendIdleBg: '#f5f5f4',
-  sendIdleText: '#a8a29e',
-  noticeBg: 'rgba(160, 122, 60, 0.08)',
-  noticeBorder: '#e7d8b8',
-  hint: '#78716c',
-  placeholderClass: 'placeholder-stone-400',
-  bubbleTheme: 'light',
-}
-
 export function FollowupChat({
   readingResult,
   interpretation,
   userTopic,
   language,
   readingId,
-  theme = 'dark',
   initialFollowupTurns,
   initialClarifierUsed = false,
 }: FollowupChatProps) {
   const isKo = language === 'ko'
-  const pal = theme === 'light' ? LIGHT_PALETTE : DARK_PALETTE
+  const words = READING_WORDS[isKo ? 'ko' : 'en'].followUp
   const { showDepleted } = useCreditModal()
   const requireLogin = useRequireLogin()
   // 라이브 세션 복원 슬롯 키 — useTarotGame 이 첫 드로우 때 URL 에 심는다.
@@ -526,156 +447,73 @@ export function FollowupChat({
     excludeCardNames: readingResult.drawnCards.map((dc) => dc.card.name),
   })
 
+  // The hook dims its own button with inline styles; ours says the same with aria-disabled.
+  const { style: _style, ...drawButton } = clarifier.buttonProps
+
   return (
-    <section
-      className="rounded-2xl p-5 md:p-6 space-y-4 border"
-      style={{
-        background: pal.panelBg,
-        borderColor: pal.panelBorder,
-        backdropFilter: pal.panelBlur,
-        WebkitBackdropFilter: pal.panelBlur,
-      }}
-    >
-      <div className="flex items-center gap-2">
-        <MessageCircle className="w-4 h-4" style={{ color: pal.accent }} />
-        <h2 className="text-sm font-medium tracking-wider uppercase" style={{ color: pal.accent }}>
-          {isKo ? '이 리딩에 대해 더 묻기' : 'Ask about this reading'}
-        </h2>
+    <Section title={words.title}>
+      <div className={styles.talk}>
+        {history.length > 0 && (
+          <div className={styles.thread} role="log" aria-label={words.title} tabIndex={0}>
+            {history.map((turn, i) =>
+              turn.role === 'user' ? (
+                <Question key={i} text={turn.content} label={words.asked} />
+              ) : turn.pending ? (
+                <Loading key={i} locale={isKo ? 'ko' : 'en'} label={words.thinking} />
+              ) : (
+                <div key={i}>
+                  <h3 className={styles.unseen}>{words.answer}</h3>
+                  <AnswerText text={turn.content} locale={isKo ? 'ko' : 'en'} />
+                </div>
+              )
+            )}
+            <div ref={endRef} />
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit}>
+          <TextBoxField
+            ref={inputRef}
+            label={words.label}
+            placeholder={words.box}
+            hint={`${words.cost(CREDIT_COSTS.tarotFollowup)}${history.length === 0 ? ` ${words.example}` : ''}`}
+            rows={2}
+            enterKeyHint="send"
+            value={input}
+            readOnly={submitting}
+            onChange={(e) => {
+              void preloadHelpCheck()
+              setInput(e.target.value)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault()
+                handleSubmit(e)
+              }
+            }}
+          />
+          <div className={site.actions}>
+            <Button
+              type="submit"
+              busy={submitting}
+              busyLabel={words.thinking}
+              disabled={!submitting && !input.trim()}
+            >
+              {words.send}
+            </Button>
+            <Button kind="second" {...drawButton}>
+              {clarifier.buttonLabel}
+            </Button>
+          </div>
+        </form>
+        {clarifierNotice && (
+          <p role="status" className={styles.note}>
+            {clarifierNotice}
+          </p>
+        )}
       </div>
-
-      {history.length > 0 && (
-        <div className="max-h-[60vh] min-h-[200px] overflow-y-auto space-y-3 pr-1">
-          {history.map((t, i) => (
-            <div key={i} className={`flex ${t.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div
-                className="max-w-[88%] rounded-xl px-4 py-2.5 text-[17px] leading-relaxed whitespace-pre-wrap border"
-                style={
-                  t.role === 'user'
-                    ? {
-                        background: pal.userBubbleBg,
-                        borderColor: pal.userBubbleBorder,
-                        color: pal.bubbleText,
-                      }
-                    : {
-                        background: pal.asstBubbleBg,
-                        borderColor: pal.asstBubbleBorder,
-                        color: pal.bubbleText,
-                      }
-                }
-              >
-                <ChatBubbleContent
-                  role={t.role}
-                  content={t.content}
-                  pending={t.pending}
-                  pendingNode={
-                    <div
-                      className="flex items-center gap-2 text-sm"
-                      style={{ color: pal.accentSoft }}
-                    >
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      {isKo ? '답변 준비 중…' : 'Thinking…'}
-                    </div>
-                  }
-                  theme={pal.bubbleTheme}
-                />
-              </div>
-            </div>
-          ))}
-          <div ref={endRef} />
-        </div>
-      )}
-
-      {clarifierNotice && (
-        <p
-          className="text-xs rounded-md px-3 py-2 border"
-          style={{
-            background: pal.noticeBg,
-            borderColor: pal.noticeBorder,
-            color: pal.accentSoft,
-          }}
-        >
-          {clarifierNotice}
-        </p>
-      )}
-
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          {...clarifier.buttonProps}
-          className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-          style={{
-            background: pal.noticeBg,
-            borderColor: pal.noticeBorder,
-            color: pal.accentSoft,
-          }}
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          {clarifier.buttonLabel}
-        </button>
-      </div>
-
-      <form onSubmit={handleSubmit} className="flex items-end gap-2">
-        <textarea
-          ref={inputRef}
-          value={input}
-          onChange={(e) => {
-            void preloadHelpCheck()
-            setInput(e.target.value)
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              handleSubmit(e)
-            }
-          }}
-          placeholder={isKo ? '더 궁금한 점을 적어주세요' : 'Ask another question'}
-          rows={1}
-          className={`flex-1 rounded-full px-4 py-2.5 text-sm h-11 max-h-32 outline-none resize-none transition-colors leading-6 border ${pal.placeholderClass}`}
-          style={{
-            background: pal.inputBg,
-            borderColor: pal.inputBorder,
-            color: pal.inputText,
-          }}
-          onFocus={(e) => {
-            e.currentTarget.style.borderColor = pal.inputFocusBorder
-          }}
-          onBlur={(e) => {
-            e.currentTarget.style.borderColor = pal.inputBorder
-          }}
-          disabled={submitting}
-        />
-        <button
-          type="submit"
-          disabled={!input.trim() || submitting}
-          className="p-2.5 rounded-xl transition-all"
-          style={
-            input.trim() && !submitting
-              ? {
-                  background: pal.sendActiveBg,
-                  color: pal.sendActiveText,
-                  cursor: 'pointer',
-                }
-              : {
-                  background: pal.sendIdleBg,
-                  color: pal.sendIdleText,
-                  cursor: 'not-allowed',
-                }
-          }
-          aria-label="Send"
-        >
-          {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-        </button>
-      </form>
-
-      {history.length === 0 && (
-        <p className="text-xs" style={{ color: pal.hint }}>
-          {isKo
-            ? '예: "3번 카드가 왜 거기 떴나요?", "지금 결정 미루는 게 나아요?"'
-            : 'e.g. "Why did the 3rd card land there?", "Should I wait on the decision?"'}
-        </p>
-      )}
       <ClarifierCardModal {...clarifier.modalProps} />
       <CrisisWindow help={help} />
-    </section>
+    </Section>
   )
 }

@@ -26,27 +26,27 @@ export function year2027OgText(lang: 'ko' | 'en') {
     : []
   if (lang === 'ko') {
     return {
-      eyebrow: `DESTINYPAL · 나의 ${Y} 달력`,
       headline: main
         ? `나의 ${Y}은 ${main.date} ${main.time}(${main.zone})에 시작돼요`
         : `나의 ${Y}은 1월 1일이 아니라 입춘에 시작돼요`,
       sub: '사주는 봄의 첫날, 입춘에 새해를 시작해요. 1월 1일이 아니에요.',
-      same: others.length
+      more: others.length
         ? `같은 순간: ${others.map((c) => `${c.date} ${c.time} ${c.abbr}`).join(' · ')}`
         : '',
-      cta: `첫 중요한 몇 주는 무료 · destinypal.com/${Y}`,
+      price: '첫 중요한 몇 주는 무료',
+      address: `destinypal.com/${Y}`,
     }
   }
   return {
-    eyebrow: `DESTINYPAL · YOUR ${Y} CALENDAR`,
     // 날짜 · 시각 · 존은 한 덩어리 — 1200px 그림에서 'Wed, Feb' / '3, 8:46 PM ET' 로 갈리지 않고 둘째 줄에 통째로.
     headline: main
       ? `Your ${Y} starts ${keepTogether(`${main.date}, ${main.time} ${main.abbr}`)}`
       : `Your ${Y} starts at Ipchun, not Jan 1`,
     sub: `Korean saju starts the year at Ipchun, the first day of spring. Not Jan 1.${main ? ` Times shown in ${main.zone}.` : ''}`,
-    same: others.length
+    more: others.length
       ? `Same moment: ${others.map((c) => `${c.date}, ${c.time} ${c.abbr}`).join(' · ')}`
       : '',
-    cta: `See your first key weeks free · destinypal.com/${Y}`,
+    price: 'See your first key weeks free',
+    address: `destinypal.com/${Y}`,
   }
 }

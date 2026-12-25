@@ -117,18 +117,31 @@ describe('what the pages show', () => {
     expect(cards[2].querySelector('img')).toHaveAttribute('data-turned')
   })
 
-  it('a couple keeps its page and its line about how often it was opened', async () => {
+  it('a couple stands on the same page as the others, with its score and the way to match the sender', async () => {
     const main = await open('compatibility')
     expect(seen.counted).toEqual(['share.viewed', 'compatibility.share.viewed'])
+    expect(within(main).getByRole('heading', { level: 1 })).toHaveTextContent(
+      'You steady each other without trying.'
+    )
+    expect(main).toHaveTextContent('Someone shared a match with you: Mia and Leo')
+    expect(main).toHaveTextContent('72Strong pullof 100')
     expect(main).toHaveTextContent('Opened 12 times so far')
+    expect(main).toHaveTextContent('Mia is already filled in.')
+    expect(
+      within(main)
+        .getAllByRole('link')
+        .map((link) => link.textContent)
+    ).toEqual(['See your match with Mia', 'See your match with Mia', 'What is DestinyPal?'])
+    expect(main.textContent).not.toMatch(/[\p{Extended_Pictographic}→]/u)
+    expect((await axe(document.body)).violations).toEqual([])
   })
 
   it('friends and family read nothing about love, in the page or in its title', async () => {
     const main = await open('friends')
     expect(main).toHaveTextContent('For friends and family')
-    expect(main).toHaveTextContent('Leo & Ava')
+    expect(main).toHaveTextContent('Leo and Ava')
     // Links without a name used to say "A", which is no name.
-    expect(within(main).getByRole('link')).toHaveTextContent('See how you two get along')
+    expect(within(main).getAllByRole('link')[0]).toHaveTextContent('See how you two get along')
     const { openGraph } = await generateMetadata({ params: Promise.resolve({ token: 'friends' }) })
     expect(openGraph?.title).toBe('Leo & Ava — DestinyPal')
     expect(main.textContent).not.toMatch(/♥|match|compatib|chemistry|love|\/100/i)
