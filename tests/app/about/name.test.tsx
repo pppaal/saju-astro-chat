@@ -2,6 +2,7 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AboutPage from '@/app/about/page'
+import { founder } from '@/lib/config/founder'
 import { showPage } from '../../helpers/sitePage'
 
 vi.mock('next/headers', () => ({ headers: vi.fn(async () => new Headers()) }))
@@ -22,9 +23,11 @@ describe('/about', () => {
     expect(main.textContent?.match(/Destiny Pal/g)).toHaveLength(1)
   })
 
-  it('names no founder while lib/config/founder.ts is empty', async () => {
+  it('names the founder that lib/config/founder.ts names, and nobody while it is empty', async () => {
     const page = showPage(await AboutPage())
-    expect(page.querySelector('#founder')).toBeNull()
+    const section = page.querySelector('#founder')
+    if (founder) return expect(section?.textContent).toContain(founder.name)
+    expect(section).toBeNull()
     expect(page.innerHTML).not.toMatch(/founded|"founder"/)
   })
 })

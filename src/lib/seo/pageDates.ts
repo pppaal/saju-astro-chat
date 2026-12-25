@@ -18,10 +18,10 @@
  * The change of December 2026 that gave every page its own address, title and description. Search engines see it
  * on the day it goes live, so if that is a later day, write that day here. Never a day that is still to come.
  */
-const OWN_ADDRESSES = '2026-12-24'
+const OWN_ADDRESSES = '2026-12-28'
 
 /** The day on which the pages in the new look went live, with new words, headlines and links. The same rule. */
-const NEW_LOOK = '2026-12-24'
+const NEW_LOOK = '2026-12-28'
 
 const PAGES: Readonly<Record<string, string>> = {
   '/': OWN_ADDRESSES,
@@ -39,7 +39,7 @@ const PAGES: Readonly<Record<string, string>> = {
   '/faq': NEW_LOOK,
   '/free': NEW_LOOK,
   '/integrated-report': OWN_ADDRESSES,
-  '/policy/privacy': '2026-12-10',
+  '/policy/privacy': '2026-12-25',
   '/policy/terms': '2026-12-10',
   '/pricing': NEW_LOOK,
   '/tarot': OWN_ADDRESSES,
