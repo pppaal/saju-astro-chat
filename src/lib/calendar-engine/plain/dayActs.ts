@@ -8,9 +8,11 @@
  *
  * The reason of a day (`mark`, the "Why:" of the window):
  *  1. It names what counted: the element, the animal, and only when those two do not explain the mark the
- *     rest (the Western side, or the small Korean reasons together). An animal that helps one sign and
- *     argues with another counts by what is left over (PlainEvidence.groups).
- *  2. An element stands on one side all month: it suits this birthday, it is hard on it, or it says nothing.
+ *     strongest thing left that has a name: another animal, one of the reader's own planets, an old named
+ *     day (`extra`). What cannot be named is left out: no "small things add up", no verdict of a whole
+ *     system, nothing that is the same for everybody. An animal that helps one sign and argues with another
+ *     counts by what is left over (PlainEvidence.groups), and a big tie is never passed over for a small one.
+ *  2. An element stands on one side all month: best, good or hard for this birthday, or it says nothing.
  *     Only the kind that pairs up with the reader's own element is another case, and the sentence says so.
  *  3. Two days with the same reasons and different marks never read alike: a third reason says what tips it
  *     (tipOf). A day without a mark says what evens out, or that one reason is not enough.
@@ -20,7 +22,8 @@
  *
  * The two lines:
  *  5. good and best days lead with "do", take-it-easy days with "leave", the others with "do". An element
- *     that is hard on the reader gives a line to leave, every other one a line to do.
+ *     that is hard on the reader gives a line to leave, every other one a line to do. No line of a
+ *     take-it-easy day asks for a start (`start`).
  *  6. The two lines never share a part of life. When the first one is about the animal of the day and that
  *     animal argues with another sign (or the other way round), the second line says so.
  *  7. A part of life comes up a few times a month at most (`often`). A day that has nothing new to say gets a
@@ -30,9 +33,10 @@
  *  9. Under 19: school instead of work, close friends instead of love, and no line meant for grown-ups.
  * 10. A line with a time of day ("before lunch", "at dinner") never fights the best hours of that day, and
  *     two lines that argue never stand on one day (NOT_TOGETHER).
- * 11. `title` names the day by its line to do ("A day for friends", "Good day for family", "Best day for
+ * 11. The best day names another one only when that one is still to come and good for the same part of life.
+ * 12. `title` names the day by its line to do ("A day for friends", "Good day for family", "Best day for
  *     love"). The month line and the shared text use the same name.
- * 12. The birth pillars choose the order of a list and the month where it starts: one birthday always reads
+ * 13. The birth pillars choose the order of a list and the month where it starts: one birthday always reads
  *     the same, two birthdays do not read alike, and a month does not repeat the one before.
  *
  * Pure: no clock, no locale switch, same input, same text.
@@ -50,34 +54,33 @@ import {
   PULL_TIES,
   aloneWays,
   an,
+  andBut,
   bestSentence,
   both,
   butAnd,
   butAlone,
   butWhole,
+  elementClause as sayElement,
   evensOut,
   fitting,
-  goodClauses,
-  hardClauses,
   helperClause,
   helperRow,
-  listEn,
-  listKo,
   makesClause,
+  namedDay,
   notEnough,
   pairClause,
+  planetClause,
   quietWays,
-  restClauses,
   secondSign,
   signKey,
   signRow,
-  smallSentence,
   strength,
   suits,
   themeRow,
   tieClause,
   tieRow,
   unsureWays,
+  usuallyHard,
   weighs,
   whole,
   type Balance,
@@ -231,6 +234,11 @@ type Reason =
   | { kind: 'theme'; key: 'stem'; side: Side; size: number; topic: ThemeTopic }
   | { kind: 'small'; key: ''; side: Side; size: 0; topic: 'small' }
 type Row = Exclude<Reason, { kind: 'makes' }>
+/** Something else the window can name: another animal of the day, or a finished sentence about one row. */
+type Extra = { size: number; key: string } & (
+  | { animal: Reason; said?: undefined }
+  | { animal?: undefined; said: Clause }
+)
 
 /** The part of life a sign stands for (under 19 the birth month is school: duties). */
 const topicOf = (sign: Sign, minor: boolean): ActTopic =>
@@ -453,6 +461,9 @@ const LEVEL: Readonly<Record<DayKind, number>> = {
   best: 2,
 }
 
+/** Tags of lines, and keys of their reasons, that mean "start now". */
+const STARTS = ['start', 'begin', 'wait'] as const
+
 /** Would the two lines of a window argue with each other? */
 const argue = (a: string, b: string): boolean =>
   !!NOT_TOGETHER[a]?.includes(b) || !!NOT_TOGETHER[b]?.includes(a)
@@ -465,12 +476,6 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
   const monthNo = Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5))
   const off = daysOff(ym, L)
   const pulls = elementPulls(input)
-  /** The element that weighs most against this birthday, when it is clearly one. */
-  const heavy = [...pulls].sort((a, b) => a[1] - b[1])
-  const hardest =
-    heavy.length && heavy[0][1] < 0 && (heavy.length < 2 || heavy[1][1] - heavy[0][1] >= 1)
-      ? heavy[0][0]
-      : null
   /** Lines and sentences already read this month, and how often a part of life came up. */
   const used = new Set<string>()
   const times = new Map<string, number>()
@@ -484,13 +489,6 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
     return best
   }
 
-  /** The end of the reason of the best day: the day that comes next. */
-  const nextBest = (best: ActsDay): string | null => {
-    const second = input.days
-      .filter((d) => d !== best && (d.k === 'good' || d.k === 'best'))
-      .reduce<ActsDay | null>((m, d) => (!m || d.score > m.score ? d : m), null)
-    return second && bestSentence(dayInMonth(second.iso, L), best.score - second.score <= 3, L)
-  }
   const out = new Map<string, DayActs>()
 
   // The best day chooses first, then the other marked days: a part of life that has come up often enough
@@ -519,33 +517,85 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
     const pair = !!c.own && pairsUp(facts) && stemNet > 0
     const good = suits(e, c)
     const hard = !good && !pair && (c.stable ? c.avoid.includes(e) : (pulls.get(e) ?? 0) < 0)
-    const elementWays = pair
-      ? [pairClause(e, c.own as FiveElement, c.stable && c.avoid.includes(e))]
+    const elementWay = pair
+      ? pairClause(e, c.own as FiveElement, c.stable && c.avoid.includes(e))
       : good
-        ? goodClauses(e, c)
-        : hard
-          ? hardClauses(e, theme, c, e === hardest)
-          : []
+        ? sayElement(e, c.helps[0] === e ? 'best' : 'good')
+        : !hard
+          ? null
+          : c.stable
+            ? sayElement(e, 'hard')
+            : c.own && ['duty', 'things', 'talk'].includes(theme ?? '')
+              ? usuallyHard(e, c.own)
+              : null
     /** The element of the day, on the one side it stands on all month. null: it says nothing about the day. */
-    const element: { side: Side; size: number } | null = elementWays.length
+    const element: { side: Side; size: number } | null = elementWay
       ? { side: good || pair ? 'do' : 'leave', size: Math.max(1, Math.abs(stemNet)) }
       : null
     const animals = animalsOf(day.ev, facts, c, minor, quiet)
-    /** What else speaks for (or against) the day: the Western side, or the small Korean reasons together. */
-    const rest = (forIt: boolean, from = 1.5): Clause[] | null => {
-      const of = (system: 'saju' | 'astrology') =>
-        groups
-          .filter((g) => g.system === system && g !== stem && !animals.some((r) => r.key === g.key))
-          .map((g) => (forIt ? g.lift - g.pull : g.pull - g.lift))
-      const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
-      const [west, small] = [of('astrology'), of('saju')]
-      const [w, s] = [sum(west), sum(small)]
-      if (Math.max(w, s) < from) return null
-      const several = small.filter((v) => v > 0.5).length > 1
-      if (several && Math.min(w, s) >= 1.5) return restClauses('both', forIt)
-      return restClauses(w >= s ? 'west' : several ? 'small' : 'one', forIt)
+    /** What each row of the evidence adds on one side, without the ones the window has named already. */
+    const left = (forIt: boolean, told: ReadonlySet<string>) =>
+      groups.flatMap((g) => {
+        const size = forIt ? g.lift - g.pull : g.pull - g.lift
+        return size > 0 && !told.has(g.key) ? [{ g, size }] : []
+      })
+    /**
+     * The strongest thing left on one side that has a name. What is the same for everybody (a planet at a
+     * bright star) is no reason of the reader's, so it is never one. `old`: an old named day will do as well,
+     * when no animal and no planet is left.
+     */
+    const extra = (forIt: boolean, told: ReadonlySet<string>, old: boolean): Extra | null => {
+      const rows = left(forIt, told).filter((r) => r.size >= 1 && !r.g.everyone)
+      const first = (xs: Extra[]) => xs.sort((a, b) => b.size - a.size)[0]
+      /** What the animal of the day does with the signs on that side has been said already. */
+      const tied = animals.some(
+        (r) => r.kind === 'animal' && r.side === (forIt ? 'do' : 'leave') && told.has(r.key)
+      )
+      const own = rows.flatMap(({ g, size }): Extra[] => {
+        const animal = animals.find((r) => r.key === g.key && r.kind !== 'makes')
+        if (animal) return tied ? [] : [{ size, key: g.key, animal }]
+        const m = /^astro:(\S+) \S (\S+)$/u.exec(g.key)
+        // Without a birth time nobody knows exactly where the Moon stood.
+        const said =
+          m && (natal.pillars.time || m[2] !== 'Moon') && planetClause(m[1], m[2], forIt, minor)
+        return said ? [{ size, key: g.key, said }] : []
+      })
+      const named = (): Extra[] =>
+        rows.flatMap(({ g, size }) => {
+          const said = namedDay(g.key, forIt)
+          return said ? [{ size, key: g.key, said }] : []
+        })
+      return first(own) ?? (old ? first(named()) : undefined) ?? null
     }
-    return { facts, minor, part, quiet, e, x, theme, stem, elementWays, element, animals, rest }
+    /** Is there a big reason the page has to keep to itself, because the birth time could change it? */
+    const blind = (forIt: boolean | null) =>
+      !(c.sure && c.stable) &&
+      groups.some((g) => {
+        const net = g.lift - g.pull
+        if (Math.abs(net) < 2.5 || (forIt !== null && net > 0 !== forIt)) return false
+        const sign = /^rel:.\|(\w+)\|b$/.exec(g.key)?.[1] as Sign | undefined
+        return sign
+          ? !c.signs[sign]
+          : g === stem
+            ? !elementWay
+            : g.key === 'marker:천을귀인' && !c.helpers.has(x)
+      })
+    return {
+      facts,
+      minor,
+      part,
+      quiet,
+      e,
+      x,
+      theme,
+      stem,
+      elementWay,
+      element,
+      animals,
+      left,
+      extra,
+      blind,
+    }
   }
   const readings = new Map(input.days.map((d) => [d.iso, read(d)] as const))
   /**
@@ -574,33 +624,37 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
       return step(o) !== step(d) && !(c.stable && up.e === c.helps[0] && low.e !== c.helps[0])
     })
   }
-  const tipOf = (d: ActsDay): Clause[] | null => {
+  /** Which side needs a third reason: true for the day, false against it, null for none. */
+  const tipOf = (d: ActsDay): boolean | null => {
     const others = alike(d)
     if (!others.length) return null
-    const own = (o: ActsDay) => readings.get(o.iso)?.rest(step(o) > 1, 0.8) ?? null
-    if (step(d) !== 1) return own(d)
+    if (step(d) !== 1) return step(d) > 1
+    const own = (o: ActsDay) => {
+      const r = readings.get(o.iso)
+      const told = r?.animals.find((a) => a.side !== r.element?.side)?.key ?? ''
+      return !!r?.extra(step(o) > 1, new Set([told]), true)
+    }
     const open = others.find((o) => !own(o))
-    return open ? (readings.get(d.iso)?.rest(step(open) < 1, 0.8) ?? null) : null
+    return open ? step(open) < 1 : null
   }
 
   for (const day of order) {
     const reading = readings.get(day.iso)
     if (!reading || !day.ev) continue
-    const { facts, minor, part, quiet, e, x, theme, stem, elementWays, element, animals, rest } =
-      reading
-    const tip = tipOf(day)
+    const { facts, minor, part, quiet, e, x, theme, stem, elementWay, element, animals } = reading
     const span = longestSpan(day.hours)
-    const not = new Set<ActNeed>([
+    const not = new Set<string>([
       ...(off.shut.has(day.iso) ? (['open'] as const) : []),
       ...(minor ? (['grown'] as const) : []),
       ...(span && span.from >= 15 * 60 ? (['early'] as const) : []),
       ...(span && span.to > span.from && span.to <= 17 * 60 ? (['late'] as const) : []),
+      // A day to take it easy never says "start now", and never gives a reason to.
+      ...(day.k === 'easy' ? STARTS : []),
     ])
-    const fits = ([, , ...tags]: ActRow) => !tags.some((t) => not.has(t as ActNeed))
+    const fits = ([, , ...tags]: ActRow) => !tags.some((t) => not.has(t))
 
     const n = Number(day.iso.slice(8))
     const fresh = (ways: readonly string[]) => least(ways, (w) => w, n)
-    const freshClause = (ways: readonly Clause[]) => least(ways, (w) => w.en, n)
     const markSide: Side | null =
       day.k === 'good' || day.k === 'best' ? 'do' : day.k === 'easy' ? 'leave' : null
 
@@ -668,7 +722,7 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
     const BIG = 2.5
     const elementClause = (): Clause => {
       if (stem) cover('stem')
-      return freshClause(elementWays)
+      return elementWay as Clause
     }
     /** The other signs the same animal touches on that side: named in the same breath. */
     const mates = (r: Reason) =>
@@ -687,11 +741,12 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
       )
       return more.filter((m) => m.fact.y === r.fact.y || m.fact === second)
     }
-    const animalClause = (r: Reason): Clause => {
+    /** `brief`: one sign only, where the sentence has three parts already. */
+    const animalClause = (r: Reason, brief = false): Clause => {
       cover(r.key)
       if (r.kind === 'makes') return r.clause
       if (r.kind !== 'animal') return helperClause(x)
-      const more = named(r)
+      const more = named(r).filter((m) => !brief || m.fact.y === r.fact.y)
       more.forEach((m) => cover(m.key))
       return tieClause(
         r.fact,
@@ -701,8 +756,23 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
     }
     const sizeOf = (r: Reason | undefined): number =>
       r ? named(r).reduce((sum, m) => sum + m.size, r.size) : 0
+    /**
+     * Is `a` the biggest animal tie of the day? Then it is never left out: a helper animal is no tie, and two
+     * smaller ties do not hide a bigger one.
+     */
+    const biggest = (a: Reason, b: Reason) =>
+      a.kind === 'animal' && a.size >= BIG && (b.kind !== 'animal' || a.size > b.size)
 
-    /** The element and the animal of one side, as far as they are on it. */
+    /** The strongest thing left that has a name, once the rest of the sentence stands. */
+    const extra = (forIt: boolean, old = false): Clause | null => {
+      const x = reading.extra(forIt, covers, old)
+      if (!x) return null
+      if (x.animal) return animalClause(x.animal)
+      cover(x.key)
+      return x.said
+    }
+
+    /** The element and the animal of one side, as far as they are on it, and the bigger one of the two. */
     const sideOf = (side: Side) => {
       const animal = side === 'do' ? up : down
       const el = element?.side === side ? element : null
@@ -711,80 +781,117 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
     const whyMark = (): string | null => {
       const plus = sideOf('do')
       const minus = sideOf('leave')
+      const tip = tipOf(day)
       if (markSide) {
         const forIt = markSide === 'do'
         const [mine, other] = forIt ? [plus, minus] : [minus, plus]
+        const elFirst = (s: typeof mine) => !!s.el && s.el.size >= sizeOf(s.animal)
         if (!mine.size) {
-          // Neither speaks for the mark: say what does, and what stands against it.
-          const more = rest(forIt)
-          if (!more) return c.sure ? smallSentence(forIt, L) : fresh(unsureWays(L))
-          if (!other.size || other.size < 1.5) return whole(freshClause(more), L)
-          const against = other.el ? elementClause() : animalClause(other.animal as Reason)
-          return butWhole(against, freshClause(more), L)
+          // Neither speaks for the mark: name what does, and what stands against it.
+          const more = extra(forIt, true)
+          if (!more) return reading.blind(forIt) ? fresh(unsureWays(L)) : null
+          if (other.size < 1.5) return whole(more, L)
+          const against = elFirst(other) ? elementClause() : animalClause(other.animal as Reason)
+          return butWhole(against, more, L)
         }
         // The other side is left out only when it is small and nobody would miss it: the reader knows from
         // the line under the birthday, and from every other day, on which side an element stands.
         // An animal that helps one sign and argues with another counts by what is left over.
         const paid =
-          (!!mine.animal && sizeOf(mine.animal) >= sizeOf(other.animal)) ||
+          (!!mine.animal &&
+            sizeOf(mine.animal) >= sizeOf(other.animal) &&
+            !(other.animal && biggest(other.animal, mine.animal))) ||
           // The best day does not open with an odd reason that did not matter.
           (day.k === 'best' && other.animal?.kind === 'makes')
-        const loud = other.el
-          ? 'el'
-          : other.animal && sizeOf(other.animal) >= BIG && !(mine.el && paid)
-            ? 'animal'
-            : null
-        if (loud) {
-          const against = loud === 'el' ? elementClause() : animalClause(other.animal as Reason)
-          const weight = loud === 'el' ? (other.el?.size ?? 0) : sizeOf(other.animal)
-          const pro = mine.el ? elementClause() : animalClause(mine.animal as Reason)
-          if ((mine.el ? mine.el.size : sizeOf(mine.animal)) > weight)
-            return tip ? butAnd(against, pro, freshClause(tip), L) : weighs(pro, against, forIt, L)
-          const more = tip ?? rest(forIt)
-          return `${butWhole(against, pro, L)}${more ? ` ${whole(freshClause(more), L)}` : ''}`
+        const loud = !!other.animal && sizeOf(other.animal) >= BIG && !(mine.el && paid)
+        // For the day the element and a helper animal, against it a big tie of the same animal: all three.
+        if (loud && !other.el && mine.el && mine.animal?.kind === 'helper')
+          return butAnd(
+            animalClause(other.animal as Reason, true),
+            animalClause(mine.animal),
+            elementClause(),
+            L
+          )
+        if (other.el || loud) {
+          const weight = (other.el?.size ?? 0) + (loud ? sizeOf(other.animal) : 0)
+          const first = elFirst(mine)
+          const enough = (first ? (mine.el?.size ?? 0) : sizeOf(mine.animal)) > weight
+          const two = !!other.el && loud && !elFirst(other)
+          const brief = two || !enough || tip !== null
+          const against = [
+            ...(other.el ? [elementClause()] : []),
+            ...(!other.el || two ? [animalClause(other.animal as Reason, brief)] : []),
+          ]
+          const pro = first ? elementClause() : animalClause(mine.animal as Reason, brief)
+          if (against.length > 1) return andBut(against[0], against[1], pro, L)
+          if (!brief) return weighs(pro, against[0], forIt, L)
+          const third = !first && mine.el ? elementClause() : extra(forIt, true)
+          return third
+            ? butAnd(against[0], pro, third, L)
+            : enough
+              ? weighs(pro, against[0], forIt, L)
+              : butWhole(against[0], pro, L)
         }
         if (mine.el && mine.animal) {
           const two = both(elementClause(), animalClause(mine.animal), L)
-          return tip ? `${two} ${whole(freshClause(tip), L)}` : two
+          const more = tip === null ? null : extra(forIt, true)
+          return more ? `${two} ${whole(more, L)}` : two
         }
         const one = mine.el ? elementClause() : animalClause(mine.animal as Reason)
-        const more = tip ?? rest(forIt, 0.5)
-        return more ? both(one, freshClause(more), L) : whole(one, L)
+        const more = extra(forIt, tip !== null)
+        return more ? both(one, more, L) : whole(one, L)
       }
       // No mark.
       if (plus.size && minus.size) {
+        // The element and an animal on one side, another animal on the other: the bigger tie is never left out.
+        const [strong, weak] = plus.el ? [plus, minus] : [minus, plus]
+        if (
+          strong.el &&
+          strong.animal &&
+          strong.animal.kind !== 'makes' &&
+          weak.animal &&
+          (sizeOf(strong.animal) >= sizeOf(weak.animal) || biggest(strong.animal, weak.animal))
+        )
+          return andBut(
+            elementClause(),
+            animalClause(strong.animal, true),
+            animalClause(weak.animal, true),
+            L
+          )
         const pro = plus.el ? elementClause() : animalClause(plus.animal as Reason)
-        const con =
-          minus.el && minus.el.size >= sizeOf(minus.animal)
-            ? elementClause()
-            : minus.animal && !(plus.animal && plus.el === null && minus.el)
-              ? animalClause(minus.animal)
-              : elementClause()
-        if (!tip) return evensOut(pro, con, L)
+        const con = minus.el ? elementClause() : animalClause(minus.animal as Reason)
+        const third = tip === null ? null : extra(tip, true)
         // The tip stands beside the side it speaks for.
-        return alike(day).some((o) => step(o) < 1)
-          ? butAnd(con, pro, freshClause(tip), L)
-          : butAnd(pro, con, freshClause(tip), L)
+        if (third) return tip ? butAnd(con, pro, third, L) : butAnd(pro, con, third, L)
+        const [small, big] = [plus.size, minus.size].sort((a, b) => a - b)
+        return small >= big * 0.6 ? evensOut(pro, con, L) : butWhole(pro, con, L)
       }
       const some = plus.size ? plus : minus
-      if (!some.size) return c.sure ? fresh(quietWays(L)) : null
+      const most = (forIt: boolean) =>
+        Math.max(0, ...reading.left(forIt, covers).map((r) => r.size))
+      if (!some.size)
+        return fresh(
+          reading.blind(null)
+            ? unsureWays(L)
+            : quietWays(Math.max(most(true), most(false)) < BIG, L)
+        )
       const forIt = some === plus
-      const more = rest(!forIt)
-      const sides = (a: Clause, b: Clause): [Clause, Clause] => (forIt ? [a, b] : [b, a])
-      const end = (a: Clause) =>
-        more
-          ? alike(day).length
-            ? evensOut(...sides(a, freshClause(more)), L, true)
-            : butWhole(a, freshClause(more), L)
-          : butAlone(a, fresh(aloneWays(forIt, !rest(forIt), L)), L)
+      const one = some.el ? elementClause() : animalClause(some.animal as Reason)
       if (some.el && some.animal && some.animal.size >= BIG) {
-        const [a, b] = [elementClause(), animalClause(some.animal)]
-        const other = more ?? rest(!forIt, 0.3)
-        return other
-          ? `${whole(a, L)} ${butWhole(b, freshClause(other), L)}`
-          : `${both(a, b, L)} ${notEnough(forIt, L)}`
+        const two = animalClause(some.animal)
+        const more = extra(!forIt)
+        return more ? andBut(one, two, more, L) : `${both(one, two, L)} ${notEnough(forIt, L)}`
       }
-      return end(some.el ? elementClause() : animalClause(some.animal as Reason))
+      const more = extra(!forIt)
+      return more
+        ? butWhole(one, more, L)
+        : butAlone(
+            one,
+            fresh(
+              aloneWays(forIt, reading.left(forIt, covers).reduce((n, r) => n + r.size, 0) < BIG, L)
+            ),
+            L
+          )
     }
     const reason = whyMark()
 
@@ -844,7 +951,8 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
         if (r.kind === 'helper') return helperRow(x, named, L)
         if (r.kind === 'theme' && key)
           return themeRow(r.topic, r.side, key, e, c.own as FiveElement, named, L)
-        const what = elementWays.length ? whole(elementWays[0], L) : ''
+        // Without a "Why:" above it, an element that speaks against the day is no reason for the line.
+        const what = elementWay && element?.side === r.side ? whole(elementWay, L) : ''
         return [[dayIntro(facts!, L), what].filter(Boolean).join(' ')]
       }
       return {
@@ -855,20 +963,19 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
       }
     }
 
-    const why = reason && [reason, day.k === 'best' && nextBest(day)].filter(Boolean).join(' ')
     const under = (r: Row, words: string) =>
       r.kind === 'small' || (r.kind !== 'theme' && covers.has(r.key)) ? null : words
     const lines: Record<Side, DayAct | null> = { do: null, leave: null }
-    lines[lead] = { ...a, ...(why ? { short: under(first, aSaid) } : {}) }
+    lines[lead] = { ...a, ...(reason ? { short: under(first, aSaid) } : {}) }
     if (bAct && other) {
       const { reason: bSaid, ...b } = bAct
-      lines[second] = { ...b, ...(why ? { short: under(other, bSaid) } : {}) }
+      lines[second] = { ...b, ...(reason ? { short: under(other, bSaid) } : {}) }
     }
 
     out.set(day.iso, {
       lead,
       ...lines,
-      mark: why ? `${dayIntro(facts, L)} ${why}` : null,
+      mark: reason ? `${dayIntro(facts, L)} ${reason}` : null,
       keys: [...from],
       ...(lead === 'do'
         ? {
@@ -881,6 +988,25 @@ export function monthActs(input: MonthActsInput): Map<string, DayActs> {
           }
         : {}),
     })
+  }
+
+  // The best day ends with the day to take when it can't be this one: still to come, good for the same part
+  // of life, and with nothing against that part.
+  const best = input.days.find((d) => d.k === 'best')
+  const top = best && out.get(best.iso)
+  if (best && top?.mark && top.do) {
+    const { topic } = top.do
+    const next = input.days
+      .filter(
+        (d) =>
+          d.k === 'good' &&
+          d.iso > best.iso &&
+          out.get(d.iso)?.do?.topic === topic &&
+          !readings.get(d.iso)?.animals.some((r) => r.side === 'leave' && r.topic === topic)
+      )
+      .reduce<ActsDay | null>((m, d) => (!m || d.score > m.score ? d : m), null)
+    if (next)
+      top.mark += ` ${bestSentence(dayInMonth(next.iso, L), best.score - next.score <= 3, L)}`
   }
   return new Map(input.days.flatMap((d) => (out.has(d.iso) ? [[d.iso, out.get(d.iso)!]] : [])))
 }
@@ -914,6 +1040,7 @@ export function monthKey(input: MonthActsInput, minor: boolean): MonthKey {
   const helps = c.helps.map((e) => ELEMENT_WORD[e][L])
   const timed = !!natal.pillars.time
 
+  const best = c.stable ? helps[0] : undefined
   const turns = natal.pillarAlts.some((a) => a.pillar === 'day' && altMinutes(a) >= 120)
   const person = turns ? undefined : PERSON[natal.pillars.day[0]]
   const lines = [
@@ -925,8 +1052,10 @@ export function monthKey(input: MonthActsInput, minor: boolean): MonthKey {
     own &&
       timed &&
       (ko
-        ? `${listKo(helps, 'and')}의 날이 가장 잘 맞아요.`
-        : `${listEn(helps, 'and')} days suit you best.`),
+        ? helps[1]
+          ? `${helps[0]}의 날이 가장 좋고, ${helps[1]}의 날도 좋아요.`
+          : `${helps[0]}의 날이 가장 좋아요.`
+        : `Best for you: ${helps[0]} days.${helps[1] ? ` Good for you: ${helps[1]} days.` : ''}`),
     !timed &&
       (ko
         ? '태어난 시각이 없으면 가장 좋은 날도 바뀔 수 있어요.'
@@ -940,11 +1069,13 @@ export function monthKey(input: MonthActsInput, minor: boolean): MonthKey {
     if (b) signs.push(signRow(signKey(s, minor), b, L))
   }
   const helpers = [...c.helpers].map((b) => ANIMAL[b][L])
-  const turn = natal.pillarAlts.find((a) => a.pillar === 'day')
+  // A few minutes around midnight are no question worth asking.
+  const turn = natal.pillarAlts.find((a) => a.pillar === 'day' && altMinutes(a) >= 15)
   const other = c.signs.year ? otherYearAnimal(natal, c.signs.year) : null
   return {
     who,
     signs,
+    ...(best ? { best } : {}),
     ...(turn ? { turn: pageWords.dayTurn(clock(turn.switchHm, L), turn.altBefore, L) } : {}),
     ...(other && c.signs.year
       ? { year: pageWords.yearAnimal(ANIMAL[c.signs.year][L], ANIMAL[other][L], L) }
