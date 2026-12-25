@@ -20,9 +20,9 @@ leaf [`src/lib/saju/engineVersion.ts`](../saju/engineVersion.ts), which `engineV
 | ----------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `SAJU_ENGINE_VERSION`         | `saju:v{N}:…` (`CacheKeys.saju`, `/api/saju`)                                         | `calculateSajuData` output changes (pillars, 대운, strength, …). Defined in `src/lib/saju/engineVersion.ts` |
 | `CALENDAR_ENGINE_VERSION`     | calendar `birthKey` → `NatalContextCache`, `CalendarBuildCache`, `day:` focus entries | any extractor or deriver output changes (`'v22'` today; history in the file)                                |
-| `NATAL_CHART_CACHE_VERSION`   | `natal:v{N}:…` (`CacheKeys.natalChart`)                                               | the natal chart for the same input changes                                                                  |
-| `TRANSIT_CHART_CACHE_VERSION` | `ephe:transit:v{N}:…` (`calendar-engine/ephe-cache.ts`)                               | the transit chart behind an ISO key changes (e.g. `isoToJD` instant rules)                                  |
-| `HELLENISTIC_CACHE_VERSION`   | `hellenistic:v{N}:…` (`destiny/astroFacts.ts`)                                        | lots, ZR, sect, almuten or other hellenistic output changes                                                 |
+| `NATAL_CHART_CACHE_VERSION`   | `natal:v{N}:…` (`CacheKeys.natalChart`; in-process only, no Redis)                    | the natal chart for the same input changes                                                                  |
+| `TRANSIT_CHART_CACHE_VERSION` | only `ENGINE_VERSION_TAG` (charts are shared within one build, not stored)            | the transit chart behind an ISO key changes (e.g. `isoToJD` instant rules)                                  |
+| `HELLENISTIC_CACHE_VERSION`   | `hellenistic:v{N}:…` (`destiny/astroFacts.ts`; in-process only, no Redis)             | lots, ZR, sect, almuten or other hellenistic output changes                                                 |
 | `ENGINE_VERSION_TAG`          | `counselor:ctx:stable` / `counselor:ctx:daily` / `counselor:sheet`                    | never by hand: it is built from the five values above, e.g. `s7.cv22.n4.t3.h3`                              |
 
 Rules:

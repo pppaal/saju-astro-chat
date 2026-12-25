@@ -6,7 +6,7 @@
  */
 import React from 'react'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 const h = vi.hoisted(() => ({
   auth: 'unauthenticated' as 'authenticated' | 'unauthenticated',
@@ -33,31 +33,31 @@ vi.mock('@/contexts/CreditModalContext', () => ({
   useCreditModal: () => ({ showDepleted: vi.fn() }),
 }))
 vi.mock('@/contexts/LoginModalContext', () => ({ useRequireLogin: () => h.requireLogin }))
-vi.mock('@/components/ui/CreditBadge', () => ({ default: () => null }))
-vi.mock('@/components/ui/AppHeader', () => ({
-  AppHeader: () => <header />,
-  AppHeaderIconButton: () => null,
-}))
-vi.mock('@/components/destiny-map/CounselorSidebar', () => ({ default: () => null }))
-vi.mock('@/components/destiny-map/InlineTarotModal', () => ({ default: () => null }))
+vi.mock('@/components/ui/Toast', async (original) => {
+  const v = { error: vi.fn() }
+  return {
+    ...(await original<typeof import('@/components/ui/Toast')>()),
+    useToast: () => v,
+  }
+})
+vi.mock('@/components/counselor/chat/ChatMenu', () => ({ ChatMenu: () => null }))
 vi.mock('@/components/counselor/LastFreeQuestionNotice', () => ({
   default: ({ answerCount }: { answerCount: number }) => (
     <span data-testid="answer-count">{answerCount}</span>
   ),
 }))
-vi.mock('@/app/compatibility/counselor/ProfileStickyBar', () => ({ ProfileStickyBar: () => null }))
 vi.mock('@/app/compatibility/counselor/CompatCounselorModals', () => ({
-  CompatCounselorModals: (props: {
-    showPicker: boolean
-    onPickerSubmit: (people: unknown[]) => void
-  }) =>
-    props.showPicker ? (
-      <div data-testid="picker">
-        <button type="button" onClick={() => props.onPickerSubmit(PAIR)}>
-          submit-pair
-        </button>
-      </div>
-    ) : null,
+  CompatCounselorModals: () => null,
+}))
+vi.mock('@/components/counselor/chat/PairWindow', () => ({
+  savedPeopleReady: async () => {},
+  default: ({ onSubmit }: { onSubmit: (people: unknown[]) => void }) => (
+    <div data-testid="picker">
+      <button type="button" onClick={() => onSubmit(PAIR)}>
+        submit-pair
+      </button>
+    </div>
+  ),
 }))
 
 const person = (name: string, date: string, gender: string) => ({
@@ -82,7 +82,9 @@ import {
 
 const box = () => screen.getByRole('textbox') as HTMLTextAreaElement
 const send = async (text: string) => {
-  fireEvent.change(await screen.findByRole('textbox'), { target: { value: text } })
+  // While the page waits, the box has its place but cannot be used.
+  await waitFor(() => expect(box().closest('[inert]')).toBeNull())
+  fireEvent.change(box(), { target: { value: text } })
   fireEvent.keyDown(box(), { key: 'Enter' })
 }
 const pageText = () => (document.body.textContent ?? '').replace(/\s+/g, ' ')
@@ -128,8 +130,9 @@ describe('couple counselor: help first', () => {
 
   it('guest with a pair: help instead of sign-in, and a later question is saved without it', async () => {
     render(<CompatibilityCounselorPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Add the two of you' }))
-    fireEvent.click(screen.getByText('submit-pair'))
+    const thread = within(await screen.findByRole('log'))
+    fireEvent.click(thread.getByRole('button', { name: 'Add the two of you' }))
+    fireEvent.click(await screen.findByText('submit-pair'))
     await waitFor(() => expect(screen.queryByTestId('picker')).toBeNull())
 
     await send(HELP_KO)

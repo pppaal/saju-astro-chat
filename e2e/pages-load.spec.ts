@@ -180,7 +180,6 @@ test.describe('Compatibility Pages', () => {
   })
 })
 
-
 test.describe('User Account Pages', () => {
   test('should load profile page', async ({ page }) => {
     await page.goto('/profile', { waitUntil: 'domcontentloaded' })
@@ -293,14 +292,9 @@ test.describe('Static & Info Pages', () => {
     expect(bodyText!.length).toBeGreaterThan(100)
   })
 
-  test('should load contact page with form', async ({ page }) => {
+  test('should load contact page with a way to write to us', async ({ page }) => {
     await page.goto('/contact', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-
-    // Should have contact form or info
-    const formElements = page.locator('form, input, textarea')
-    const count = await formElements.count()
-    expect(count).toBeGreaterThan(0)
+    await expect(page.locator('main a[href^="mailto:"]').first()).toBeVisible()
   })
 
   test('should load blog page', async ({ page }) => {

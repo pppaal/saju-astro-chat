@@ -97,7 +97,7 @@ export const HorizontalCardsGrid = React.memo(function HorizontalCardsGrid({
                       alt={drawnCard.card.name}
                       width={180}
                       height={315}
-                      className={styles.resultCardImageLarge}
+                      className={`${styles.resultCardImageLarge} ${drawnCard.isReversed ? 'rotate-180' : ''}`}
                       placeholder="empty"
                       // 일부 카드는 애니메이션 webp(움직이는 그림). next/image 최적화를
                       // 거치면 애니메이션이 잘리거나 첫 프레임으로 튀며 버벅임 → 원본을

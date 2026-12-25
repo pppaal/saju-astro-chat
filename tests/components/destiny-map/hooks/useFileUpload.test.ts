@@ -5,6 +5,7 @@
 
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { renderHook, act, waitFor } from '@testing-library/react'
+import { CHAT_TIMINGS } from '@/components/destiny-map/chat-constants'
 import { useFileUpload } from '@/components/destiny-map/hooks/useFileUpload'
 
 // Mock logger
@@ -85,7 +86,7 @@ describe('useFileUpload', () => {
         await result.current.handleFileUpload(evt)
       })
 
-      expect(setNotice).toHaveBeenCalledWith(expect.stringContaining('too large'))
+      expect(setNotice).toHaveBeenCalledWith('This file is too big. The limit is 10 MB.')
       // input value reset so the user can pick another file immediately
       expect((evt.target as unknown as { value: string }).value).toBe('')
       expect(result.current.cvName).toBe('')
@@ -118,7 +119,8 @@ describe('useFileUpload', () => {
       expect(result.current.cvText).toBe('Resume text content')
       expect(result.current.cvName).toBe('cv.pdf')
       expect(result.current.parsingPdf).toBe(false)
-      expect(setNotice).toHaveBeenCalledWith(expect.stringContaining('CV loaded'))
+      // Its name in the box says that it worked. An earlier problem is gone.
+      expect(setNotice).toHaveBeenLastCalledWith(null)
     })
 
     it('should detect PDF by .pdf extension when the type is empty', async () => {
@@ -134,7 +136,7 @@ describe('useFileUpload', () => {
       expect(result.current.cvText).toBe('Extracted')
     })
 
-    it('should clamp the extracted text to MAX_CV_CHARS (6000)', async () => {
+    it('should clamp the extracted text to MAX_CV_CHARS (6000), and say so', async () => {
       mockExtractTextFromPDF.mockResolvedValue('a'.repeat(10000))
       const { result } = renderHook(() => useFileUpload({ lang: 'en', setNotice }))
       const pdf = makeFile('%PDF', 'cv.pdf', 'application/pdf', 1000)
@@ -144,10 +146,13 @@ describe('useFileUpload', () => {
       })
 
       expect(result.current.cvText.length).toBe(6000)
+      expect(setNotice).toHaveBeenLastCalledWith(
+        'This file is long, so we read about the first 1,000 words.'
+      )
     })
 
-    it('should auto-dismiss the success notice after NOTICE_DISMISS', async () => {
-      mockExtractTextFromPDF.mockResolvedValue('Resume text content')
+    it('should take the note about a long file away after NOTICE_DISMISS', async () => {
+      mockExtractTextFromPDF.mockResolvedValue('a'.repeat(10000))
       const { result } = renderHook(() => useFileUpload({ lang: 'en', setNotice }))
       const pdf = makeFile('%PDF', 'cv.pdf', 'application/pdf', 1000)
 
@@ -157,7 +162,7 @@ describe('useFileUpload', () => {
 
       setNotice.mockClear()
       act(() => {
-        vi.advanceTimersByTime(3000)
+        vi.advanceTimersByTime(CHAT_TIMINGS.NOTICE_DISMISS)
       })
       expect(setNotice).toHaveBeenCalledWith(null)
     })
@@ -172,7 +177,9 @@ describe('useFileUpload', () => {
       })
 
       expect(result.current.cvText).toBe('')
-      expect(setNotice).toHaveBeenCalledWith(expect.stringContaining('Could not extract text'))
+      // Nothing goes with the question, so no file name stands in the box either.
+      expect(result.current.cvName).toBe('')
+      expect(setNotice).toHaveBeenCalledWith('We found no words in this file.')
     })
 
     it('should report a Korean message for a scanned PDF (SCANNED_PDF)', async () => {
@@ -198,11 +205,12 @@ describe('useFileUpload', () => {
         await result.current.handleFileUpload(makeChangeEvent(pdf))
       })
 
-      expect(setNotice).toHaveBeenCalledWith('PDF parsing failed')
+      expect(setNotice).toHaveBeenCalledWith('We couldn’t read this file.')
+      expect(result.current.cvName).toBe('')
       expect(result.current.parsingPdf).toBe(false)
     })
 
-    it('should mark the previous file as replaced on a second upload (en)', async () => {
+    it('should keep only the newest file', async () => {
       mockExtractTextFromPDF.mockResolvedValue('first')
       const { result } = renderHook(() => useFileUpload({ lang: 'en', setNotice }))
 
@@ -221,8 +229,8 @@ describe('useFileUpload', () => {
         )
       })
 
-      expect(setNotice).toHaveBeenCalledWith(expect.stringContaining('replaced previous file'))
       expect(result.current.cvName).toBe('second.pdf')
+      expect(result.current.cvText).toBe('second')
     })
   })
 
@@ -240,7 +248,7 @@ describe('useFileUpload', () => {
         expect(result.current.cvText).toBe('hello world')
       })
       expect(result.current.cvName).toBe('cv.txt')
-      expect(setNotice).toHaveBeenCalledWith(expect.stringContaining('File loaded'))
+      expect(setNotice).toHaveBeenLastCalledWith(null)
     })
 
     it('should clamp text-file contents to MAX_CV_CHARS', async () => {
@@ -286,7 +294,7 @@ describe('useFileUpload', () => {
           await vi.advanceTimersByTimeAsync(1)
         })
 
-        expect(setNotice).toHaveBeenCalledWith('File reading failed')
+        expect(setNotice).toHaveBeenCalledWith('We couldn’t read this file.')
         expect(result.current.cvText).toBe('')
         expect(result.current.cvName).toBe('')
       } finally {

@@ -1010,19 +1010,26 @@ body {
   }
 }
 
+/* ============ The site header steps aside for a page's own bar ============
+   맨 위에 자기 막대나 이름표를 단 화면([data-own-header] — /destiny 결과 · /r/<token>)에서는
+   떠 있는 공용 머리글을 감춘다. 둘이 겹치면 서로 읽히지 않는다. */
+body:has([data-own-header]) [data-header-theme] {
+  display: none;
+}
+
 /* ============ One bottom card at a time — cookie consent first ============
-   쿠키 배너와 앱 설치 안내는 같은 자리(화면 아래)에 뜬다. 둘이 같이 뜨면 배너가 설치
-   안내의 "나중에"/닫기 버튼을 덮었다. 동의 배너가 떠 있는 동안 설치 안내는 기다렸다가,
+   쿠키 배너와 앱 설치 · 매일 운세 알림 안내(EdgeCard)는 같은 자리(화면 아래)에 뜬다. 같이 뜨면
+   배너가 안내의 버튼을 덮었다. 동의 배너가 떠 있는 동안 다른 안내는 기다렸다가,
    답하면(배너가 사라지면) 그때 뜬다 — useBottomOverlay 는 그동안 높이 0 이라 셈하지
    않고, 다시 보이면 ResizeObserver 로 다시 잰다. */
-html:has([data-bottom-card='consent']) [data-bottom-card='install'] {
+html:has([data-bottom-card='consent']) [data-bottom-card]:not([data-bottom-card='consent']) {
   display: none;
 }
 
 /* ============ Bottom cards step aside while a modal dialog is open ============
    하단 안내 카드(z-index 1000)는 어떤 모달 대화창보다 위에 떠, 대화창 맨 아래 버튼을 덮었다
    — 첫 방문 /calendar · /2027 · /destiny 생년월일 창의 'See my reading' / Cancel, 궁합 상담사에서
-   보내기를 누르면 뜨는 두 사람 정보 창(CompatPersonPickerModal)의 'Analyze Compatibility',
+   보내기를 누르면 뜨는 두 사람 정보 창(PairWindow)의 'Analyze Compatibility',
    메뉴 서랍 · 로그인 · 크레딧 창의 아래쪽. 열린 aria-modal 대화창이 하나라도 있으면 카드는
    잠시 비켜 섰다가, 대화창이 닫히면(DOM 에서 빠지거나 hidden 이 되면) 다시 뜬다. 동의 상태는
    그대로다(답한 것도 거절한 것도 아님). 숨은 동안 useBottomOverlay 는 높이 0 을 "안내 없음"으로

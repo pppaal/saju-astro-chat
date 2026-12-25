@@ -1,7 +1,9 @@
 'use client'
 
 import * as React from 'react'
-import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { Button } from '@/components/site/Button'
+import { Dialog } from '@/components/site/Dialog'
+import { TextField } from '@/components/site/Field'
 
 // /api/checkout 의 isValidEmail 과 동일한 정규식. zod 스키마 (서버) 와도
 // 동일. 클라이언트에서 미리 invalid 를 거르고, 서버는 최종 가드.
@@ -31,8 +33,7 @@ interface EmailCollectionModalProps {
 // .update() 로 세션 강제 갱신 → (4) RefundConsentModal 로 진행, 라는
 // 흐름의 첫 단계를 담당한다.
 //
-// 디자인은 RefundConsentModal 과 동일한 톤 (white sheet, rounded-3xl,
-// amber primary). close 동선은 배경 + ESC + X + 취소 4개 모두 지원.
+// close 동선은 배경 + ESC + X + 취소 4개 모두 지원.
 export function EmailCollectionModal({
   open,
   onClose,
@@ -44,7 +45,6 @@ export function EmailCollectionModal({
   const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const inputRef = React.useRef<HTMLInputElement | null>(null)
-  const trapRef = useFocusTrap(open)
 
   // 모달 close 시 state reset — 다음에 다시 열 때 깨끗하게.
   React.useEffect(() => {
@@ -54,16 +54,6 @@ export function EmailCollectionModal({
       setSubmitting(false)
     }
   }, [open])
-
-  // ESC 키 close
-  React.useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
 
   // 모달 오픈 시 input autofocus — 키보드 사용자 한 번 덜 누름.
   React.useEffect(() => {
@@ -141,102 +131,52 @@ export function EmailCollectionModal({
   }
 
   return (
-    <div
-      ref={trapRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="email-collection-title"
-      onClick={onClose}
-      className="fixed inset-0 z-[180] flex items-end justify-center bg-black/60 backdrop-blur-sm px-4 pb-6 pt-12 sm:items-center sm:p-6"
+    <Dialog
+      title={isKo ? '영수증을 받을 이메일을 알려주세요' : 'Where should we send your receipt?'}
+      onClose={onClose}
+      cross={isKo ? '닫기' : 'Close'}
+      actions={
+        <>
+          <Button type="submit" form="email-collection-form" disabled={!canSubmit}>
+            {submitting
+              ? isKo
+                ? '저장 중…'
+                : 'Saving…'
+              : isKo
+                ? '저장하고 결제 진행'
+                : 'Save and continue'}
+          </Button>
+          <Button kind="second" onClick={onClose} disabled={submitting}>
+            {isKo ? '취소' : 'Cancel'}
+          </Button>
+        </>
+      }
     >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-md rounded-3xl bg-white p-6 text-stone-900 shadow-2xl"
-      >
-        {/* X 버튼 — backdrop / ESC 와 동등한 close 동선 (UX 가이드 준수) */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={isKo ? '닫기' : 'Close'}
-          className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-stone-400 transition hover:bg-stone-100 hover:text-stone-700"
-        >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path
-              d="M3 3l10 10M13 3L3 13"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
+      <p>
+        {isKo
+          ? '결제 영수증과 주문 내역을 보내드리려면 이메일이 필요해요. 가입 시 이메일이 등록되지 않은 경우에만 한 번 입력하시면 돼요.'
+          : "We need your email to send the receipt and order details. You'll only see this once if your account didn't include an email."}
+      </p>
 
-        <h2 id="email-collection-title" className="pr-8 text-lg font-bold">
-          {isKo ? '영수증을 받을 이메일을 알려주세요' : 'Where should we send your receipt?'}
-        </h2>
-
-        <p className="mt-3 text-[14px] leading-relaxed text-stone-700">
-          {isKo
-            ? '결제 영수증과 주문 내역을 보내드리려면 이메일이 필요해요. 가입 시 이메일이 등록되지 않은 경우에만 한 번 입력하시면 돼요.'
-            : "We need your email to send the receipt and order details. You'll only see this once if your account didn't include an email."}
-        </p>
-
-        <form onSubmit={handleSubmit} className="mt-5">
-          <label
-            htmlFor="email-collection-input"
-            className="block text-[13px] font-medium text-stone-700"
-          >
-            {isKo ? '이메일 주소' : 'Email address'}
-          </label>
-          <input
-            id="email-collection-input"
-            ref={inputRef}
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value)
-              if (error) setError(null)
-            }}
-            placeholder={isKo ? 'you@example.com' : 'you@example.com'}
-            maxLength={254}
-            disabled={submitting}
-            className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3.5 py-2.5 text-[15px] text-stone-900 outline-none transition focus:border-amber-700 focus:ring-2 focus:ring-amber-700/20 disabled:cursor-not-allowed disabled:bg-stone-50"
-            aria-invalid={error ? 'true' : 'false'}
-            aria-describedby={error ? 'email-collection-error' : undefined}
-          />
-          {error && (
-            <p id="email-collection-error" role="alert" className="mt-2 text-[13px] text-red-700">
-              {error}
-            </p>
-          )}
-
-          <div className="mt-6 flex gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={submitting}
-              className="flex-1 rounded-full border border-stone-300 px-4 py-3 text-sm font-medium text-stone-700 transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {isKo ? '취소' : 'Cancel'}
-            </button>
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              className="flex-[2] rounded-full bg-amber-700 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:bg-amber-800 disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-500 disabled:shadow-none"
-            >
-              {submitting
-                ? isKo
-                  ? '저장 중…'
-                  : 'Saving…'
-                : isKo
-                  ? '저장하고 결제 진행'
-                  : 'Save and continue'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      <form id="email-collection-form" onSubmit={handleSubmit}>
+        <TextField
+          id="email-collection-input"
+          ref={inputRef}
+          label={isKo ? '이메일 주소' : 'Email address'}
+          error={error ?? undefined}
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            if (error) setError(null)
+          }}
+          placeholder="you@example.com"
+          maxLength={254}
+          disabled={submitting}
+        />
+      </form>
+    </Dialog>
   )
 }

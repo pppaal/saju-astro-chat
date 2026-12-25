@@ -1,12 +1,12 @@
 'use client'
 
 import { Suspense, useEffect, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { useI18n } from '@/i18n/I18nProvider'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { AppHeader, AppHeaderIconButton } from './AppHeader'
 import { MenuDrawerPanel } from './MenuDrawerPanel'
-import { headerThemeForPath } from './headerTheme'
+import { headerThemeForPath, type HeaderTheme } from './headerTheme'
 
 /** 이만큼 내려가면 헤더에 바탕을 깐다 — 본문 글자가 워드마크 · ☰ 밑으로 지나가며 겹쳐 읽히지 않게. */
 const SCROLLED_AT_PX = 8
@@ -29,7 +29,7 @@ function useScrolled(): boolean {
 // 같은 X 좌표에 위치하도록 통일한다. 드로어 내용은 MenuDrawerPanel 이
 // 위임받아 처리(타로 경로일 땐 자동으로 "타로 리딩 기록" 항목 추가).
 
-function GlobalHeaderContent() {
+function GlobalHeaderContent({ pageTheme }: { pageTheme?: HeaderTheme }) {
   const { locale, setLocale } = useI18n()
   const pathname = usePathname()
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -63,7 +63,7 @@ function GlobalHeaderContent() {
 
   // 밝은(크림 · 흰) 페이지 위에선 진한 글자(light), 어두운 cosmic 페이지에선 흰 글자(cosmic).
   // 목록은 headerThemeForPath(헤더 대비 — 사이트 점검 FX-11).
-  const theme = headerThemeForPath(pathname)
+  const theme = pageTheme ?? headerThemeForPath(pathname)
   const isLightPage = theme === 'light'
   const drawerVariant: 'dark' | 'light' = isLightPage ? 'light' : 'dark'
 
@@ -119,6 +119,18 @@ function GlobalHeaderContent() {
   )
 }
 
+/**
+ * /integrated-report 는 한 주소가 두 화면이다 — 생일(?date=)이 있으면 크림색 결과, 없으면 어두운 생일 창.
+ * useSearchParams 는 여기서만 부른다(공용 머리글에서 부르면 정적 페이지의 머리글이 서버 HTML 에서 빠진다).
+ */
+function ReportHeader() {
+  return <GlobalHeaderContent pageTheme={useSearchParams().has('date') ? 'light' : 'cosmic'} />
+}
+
+function HeaderForPage() {
+  return usePathname() === '/integrated-report' ? <ReportHeader /> : <GlobalHeaderContent />
+}
+
 // Suspense fallback — 헤더 영역의 reserved 공간만 표시(레이아웃 점프 방지).
 function GlobalHeaderSkeleton() {
   return (
@@ -135,7 +147,7 @@ function GlobalHeaderSkeleton() {
 export default function GlobalHeader() {
   return (
     <Suspense fallback={<GlobalHeaderSkeleton />}>
-      <GlobalHeaderContent />
+      <HeaderForPage />
     </Suspense>
   )
 }

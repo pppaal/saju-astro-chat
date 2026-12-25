@@ -18,7 +18,6 @@ vi.mock('next-auth/react', () => ({
     'email-code': { id: 'email-code', name: 'Email code', type: 'credentials' },
   })),
 }))
-vi.mock('next/navigation', () => ({ usePathname: () => '/2027' }))
 vi.mock('next/link', () => ({
   default: ({ children, ...rest }: { children: React.ReactNode }) => (
     <a {...(rest as React.AnchorHTMLAttributes<HTMLAnchorElement>)}>{children}</a>
@@ -34,6 +33,7 @@ vi.mock('@/i18n/I18nProvider', () => ({
 }))
 vi.mock('@/lib/metrics/trackFunnelEvent', () => ({ trackFunnelEvent: vi.fn() }))
 
+import '@/components/auth/LoginRequiredModal' // fetched on demand: read once here, a slow machine cannot fail a test
 import { LoginModalProvider, useLoginModal } from '@/contexts/LoginModalContext'
 import { loginPromptCopy } from '@/lib/auth/loginPrompt'
 
@@ -71,6 +71,7 @@ async function openPrompt() {
     </LoginModalProvider>
   )
   fireEvent.click(screen.getByText('unlock'))
+  await screen.findByRole('dialog')
   await act(async () => {
     await new Promise((r) => setTimeout(r, 0))
   })
@@ -92,7 +93,7 @@ describe('/2027 unlock login prompt', () => {
       setUserAgent(ua)
       await openPrompt()
       expect(screen.getByRole('heading', { name: copy.title })).toBeInTheDocument()
-      expect(screen.getByText(copy.body)).toBeInTheDocument()
+      expect(screen.getByText(`${copy.body} ${copy.note}`)).toBeInTheDocument()
       expect(screen.getByText(/Your free preview stays\./)).toBeInTheDocument()
       if (name === 'safari') {
         // 일반 브라우저: 구글 아래 접힌 'Continue with email'.

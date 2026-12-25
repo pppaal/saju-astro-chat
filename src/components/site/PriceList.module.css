@@ -1,0 +1,27 @@
+.priceList {
+  margin: 0;
+  border-top: var(--site-line);
+}
+
+.priceList > div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--site-gap-4);
+  min-height: 46px;
+  padding-block: var(--site-gap-2);
+  border-bottom: var(--site-line-thin);
+  color: var(--site-ink);
+  line-height: 1.3;
+}
+
+.priceList > div:last-child {
+  border-bottom: var(--site-line);
+}
+
+.priceList dd {
+  flex: none;
+  margin: 0;
+  font-weight: 600;
+}

@@ -1,0 +1,318 @@
+/* The saved readings. Layout only: colours, letters and gaps come from tokens.css. */
+
+.list,
+.open {
+  margin-top: var(--site-gap-6);
+}
+
+/* Fills the first screen, so the footer stays below it and nothing jumps when the readings come. */
+.list {
+  min-height: calc(100dvh - 14rem);
+}
+
+/* ---------- The list ---------- */
+
+.find {
+  display: grid;
+  gap: var(--site-gap-2);
+}
+
+.count {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--site-gap-4);
+  min-height: 48px;
+}
+
+/* Chrome draws the cross that empties the field in blue. */
+.find input::-webkit-search-cancel-button {
+  filter: grayscale(1) brightness(0);
+}
+
+.nothing {
+  margin-top: var(--site-gap-5);
+}
+
+.more {
+  margin-top: var(--site-gap-6);
+}
+
+.more > p {
+  margin-top: var(--site-gap-3);
+  color: var(--site-seal-deep);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  border-top: var(--site-line);
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  isolation: isolate;
+  padding-block: var(--site-gap-4);
+  border-bottom: var(--site-line);
+}
+
+/* A long question ends after three lines. Open, it is there in full. */
+.row h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  padding-right: 46px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  text-wrap: pretty;
+}
+
+.row h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The whole row opens the reading: this lies over the words and the pictures. */
+.row a::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+}
+
+.row > div + p {
+  margin-top: var(--site-gap-1);
+}
+
+.cards > p,
+.most p,
+.who {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.45;
+}
+
+.delete {
+  position: absolute;
+  z-index: 2;
+  top: 9px;
+  right: -11px;
+  color: var(--site-ink-3);
+}
+
+/* The names stand beside the pictures, or under them where less than 12rem is left. */
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--site-gap-2) var(--site-gap-4);
+  margin-top: var(--site-gap-3);
+}
+
+.cards > p {
+  flex: 1 1 12rem;
+}
+
+/* Each card lies a little over the one before it, with a thread of paper between them. */
+.hand {
+  display: flex;
+}
+
+.hand > span {
+  position: relative;
+  width: 44px;
+}
+
+.hand > span + span {
+  width: 46px;
+  margin-left: -16px;
+  padding-left: 2px;
+  border-radius: var(--site-corner);
+  background: var(--site-paper);
+}
+
+@media (hover: hover) {
+  .row:hover h3 a {
+    color: var(--site-seal-deep);
+  }
+}
+
+.most {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: var(--site-gap-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.most > li {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+  gap: var(--site-gap-4);
+}
+
+/* ---------- One reading ---------- */
+
+.open {
+  scroll-margin-top: var(--site-gap-4);
+}
+
+.back {
+  display: inline-flex;
+  margin-right: var(--site-gap-2);
+  transform: scaleX(-1);
+}
+
+.title {
+  display: grid;
+  gap: var(--site-gap-2);
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-4);
+}
+
+.title[data-long] h2 {
+  font-size: var(--site-text-h3);
+  line-height: 1.3;
+}
+
+.beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--site-gap-6);
+  margin-top: var(--site-gap-5);
+}
+
+/* Many cards are small, with numbers under them that lead to the texts. */
+.spread {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 6rem));
+  gap: var(--site-gap-4) var(--site-gap-3);
+  align-content: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Up to three stand in one row, or two in a row when the letters are set very large. */
+.spread[data-few] {
+  grid-template-columns: repeat(auto-fill, minmax(min(6rem, 45%), 1fr));
+  max-width: 28rem;
+}
+
+.spread[data-cards='1'] {
+  grid-template-columns: minmax(0, 11rem);
+}
+
+.spread p {
+  margin-top: var(--site-gap-1);
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  line-height: 1.35;
+}
+
+.spread[data-few] p {
+  margin-top: var(--site-gap-2);
+}
+
+.spread p > span {
+  display: block;
+  color: var(--site-ink-3);
+}
+
+.folded {
+  margin-top: var(--site-gap-3);
+}
+
+/* The way to the page of a card: as tall as a fingertip, without pushing the lines apart. */
+.about a {
+  padding-block: 13px;
+}
+
+.later {
+  display: grid;
+  gap: var(--site-gap-5);
+  margin-top: var(--site-gap-6);
+}
+
+.who {
+  margin-bottom: var(--site-gap-1);
+}
+
+.asked {
+  padding-left: var(--site-gap-4);
+  border-left: var(--site-line);
+}
+
+.extra {
+  display: grid;
+  grid-template-columns: min(7rem, 40%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--site-gap-4);
+  max-width: var(--site-width-text);
+  margin: 0;
+  color: var(--site-ink);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-3) var(--site-gap-4);
+  margin-top: var(--site-gap-6);
+}
+
+.last {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--site-gap-5);
+  margin-top: var(--site-gap-5);
+  padding-top: var(--site-gap-2);
+  border-top: var(--site-line);
+}
+
+/* On a wide screen the cards of an open reading stay in view while the text beside them scrolls. */
+@media (min-width: 1024px) {
+  .find {
+    max-width: var(--site-width-text);
+  }
+
+  .beside {
+    grid-template-columns: minmax(0, 20rem) minmax(0, var(--site-width-text));
+    column-gap: var(--site-gap-7);
+    justify-content: space-between;
+  }
+
+  .spread {
+    position: sticky;
+    top: var(--site-gap-5);
+    align-self: start;
+  }
+
+  /* Two full rows: three and two, four and three. */
+  .spread:not([data-few]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .spread[data-cards='5'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---------- The picture to share ---------- */
+
+.preview {
+  display: grid;
+  height: min(44dvh, 24rem);
+  place-items: center;
+}
+
+.preview > img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: min(44dvh, 24rem);
+  border: var(--site-line-thin);
+}

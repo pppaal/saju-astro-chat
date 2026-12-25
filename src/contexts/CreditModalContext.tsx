@@ -1,11 +1,12 @@
 'use client'
 
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react'
-import CreditDepletedModal from '@/components/ui/CreditDepletedModal'
+import { lazyWindow } from '@/components/site/lazyWindow'
 import { useFocusBack } from '@/hooks/useFocusBack'
 import { CREDIT_MODAL_EVENT, type CreditModalDetail } from '@/lib/api/ApiClient'
 import { readCreditNumbers, type CreditNumbers } from '@/lib/credits/shortfall'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
+import { rememberCheckoutReturn } from '@/lib/payments/checkoutReturn'
 
 interface CreditModalContextType {
   /** 서버가 크레딧 부족으로 거절했다. 답에 있던 수를 넘기면 창이 말하고, 없으면 말하지 않는다. */
@@ -16,29 +17,41 @@ interface CreditModalContextType {
 
 const CreditModalContext = createContext<CreditModalContextType | null>(null)
 
-interface CreditWindow extends CreditNumbers {
-  isOpen: boolean
+/** 창의 코드를 못 받았을 때(그 사이 배포) — 요금 페이지에서 같은 일을 할 수 있다. */
+function ToPricingPage() {
+  useEffect(() => {
+    rememberCheckoutReturn()
+    window.location.assign('/pricing')
+  }, [])
+  return null
+}
+
+const CreditWindow = lazyWindow(() => import('@/components/ui/CreditDepletedModal'), ToPricingPage)
+
+interface OpenWindow extends CreditNumbers {
   type: 'depleted' | 'low'
 }
 
 export function CreditModalProvider({ children }: { children: ReactNode }) {
-  const [credit, setCredit] = useState<CreditWindow>({ isOpen: false, type: 'depleted' })
+  /** 떠 있는 창. null 이면 닫혀 있다. */
+  const [credit, setCredit] = useState<OpenWindow | null>(null)
+  useFocusBack(credit !== null)
 
   const showDepleted = useCallback((answer?: CreditNumbers) => {
     const numbers = readCreditNumbers(answer)
     // 같은 거절이 두 번 온다 — apiFetch 가 수를 실어 먼저, 그 화면이 수 없이 한 번 더. 두 번째가
     // 첫 번째가 아는 수를 지우면 안 된다. 창을 닫은 뒤의 새 거절은 옛 수를 물려받지 않는다.
-    setCredit((shown) =>
-      shown.isOpen && shown.type === 'depleted' && Object.keys(numbers).length === 0
-        ? shown
-        : { isOpen: true, type: 'depleted', ...numbers }
+    setCredit((open) =>
+      open?.type === 'depleted' && Object.keys(numbers).length === 0
+        ? open
+        : { type: 'depleted', ...numbers }
     )
     // 결제 길목 계측 — 크레딧 소진 안내가 뜬 순간(영구 저장).
     trackFunnelEvent('credits_depleted_shown')
   }, [])
 
   const showLowCredits = useCallback((remaining: number) => {
-    setCredit({ isOpen: true, type: 'low', remaining })
+    setCredit({ type: 'low', remaining })
   }, [])
 
   // Utility: check remaining credits and show appropriate modal
@@ -58,11 +71,8 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
     [showDepleted, showLowCredits]
   )
 
-  useFocusBack(credit.isOpen)
-
-  // 닫히는 동안에도 같은 글이 보이도록 열림만 끈다.
   const close = useCallback(() => {
-    setCredit((shown) => ({ ...shown, isOpen: false }))
+    setCredit(null)
   }, [])
 
   // 단일 표시 지점 — apiFetch 가 크레딧(402)/게스트 한도(401) 응답을 감지해
@@ -84,13 +94,14 @@ export function CreditModalProvider({ children }: { children: ReactNode }) {
   return (
     <CreditModalContext.Provider value={{ showDepleted, showLowCredits, checkAndShowModal }}>
       {children}
-      <CreditDepletedModal
-        isOpen={credit.isOpen}
-        onClose={close}
-        type={credit.type}
-        requiredCredits={credit.required}
-        remainingCredits={credit.remaining}
-      />
+      {credit && (
+        <CreditWindow
+          onClose={close}
+          type={credit.type}
+          requiredCredits={credit.required}
+          remainingCredits={credit.remaining}
+        />
+      )}
     </CreditModalContext.Provider>
   )
 }

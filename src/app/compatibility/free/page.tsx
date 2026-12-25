@@ -24,7 +24,12 @@ import {
   type BirthFieldsClasses,
   type BirthFieldsPatch,
 } from '@/components/birth/BirthInfoFields'
-import { getStoredBirthInfo, normGender, timeToState } from '@/app/(main)/birthInfoStorage'
+import {
+  getStoredBirthInfo,
+  normGender,
+  timeToState,
+  type StoredBirthInfo,
+} from '@/app/(main)/birthInfoStorage'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
 import { ScoreBreakdown } from '@/components/report/atoms/ScoreBreakdown'
 import { ShareCompatibilityButton } from '@/components/compatibility/ShareCompatibilityButton'
@@ -47,6 +52,7 @@ import {
 import { logger } from '@/lib/logger'
 import { defaultLatitudeFor, defaultLongitudeFor, getUserTimezone } from '@/lib/saju/timezone'
 import { resolveBirthTimezoneOnDevice } from '@/lib/datetime/resolveTimezone'
+import { hasBirthPlace, missingDetailLines } from './missingDetails'
 import s from './freeCompat.module.css'
 
 /**
@@ -72,7 +78,8 @@ const lightFieldClasses: Required<BirthFieldsClasses> = {
     'w-full rounded-xl border border-[#e2dccf] bg-white px-3 py-2.5 text-[16px] text-[#211f1b] outline-none transition focus:border-[#c9a85f] disabled:cursor-not-allowed disabled:opacity-50',
   row: 'grid grid-cols-2 gap-2.5',
   checkboxLabel: 'mt-1.5 flex cursor-pointer items-center gap-1.5 text-[12px] text-[#6c665b]',
-  checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a9833b]',
+  // color-scheme:light — 없으면 사이트의 어두운 색 구성이 빈 상자를 어둡게 칠해 체크된 것처럼 보인다.
+  checkbox: 'h-3.5 w-3.5 cursor-pointer accent-[#a9833b] [color-scheme:light]',
   suggestionList:
     'absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-56 overflow-auto rounded-xl border border-[#e2dccf] bg-white p-1 shadow-[0_16px_40px_rgba(60,48,40,0.18)]',
   suggestionItem:
@@ -105,8 +112,8 @@ const emptyPerson = (): Person => ({
   timeZone: null,
 })
 
-// "저장된 정보 불러오기" 옵션 — 내 정보(DB 프로필) + 등록된 지인. 로그인 시에만.
-// 상담사 CompatPersonPickerModal 과 동일 셰이프 — 같은 패턴이 갈리지 않게.
+// "저장된 정보 불러오기" 옵션 — 로그인: 내 정보(DB 프로필) + 등록된 지인. 비로그인: 이 기기에 저장된 생일.
+// 상담사의 두 사람 창(PairWindow)과 동일 셰이프 — 같은 패턴이 갈리지 않게.
 interface LoadOption {
   key: string
   label: string
@@ -121,6 +128,21 @@ interface LoadOption {
   longitude: number | null
   timeZone: string | null
 }
+
+// 이 기기에 저장된 생일(localStorage) → "내 정보" 옵션.
+const storedToOption = (seed: StoredBirthInfo, isKo: boolean): LoadOption => ({
+  key: 'me',
+  label: isKo ? '내 정보' : 'My info',
+  name: seed.name || '',
+  birthDate: seed.birthDate,
+  // tri-state SSOT — 명시 플래그가 있으면 신뢰(false + '00:00' = 실제 자정).
+  ...timeToState(seed.birthTime, seed.birthTimeUnknown),
+  gender: normGender(seed.gender),
+  city: seed.city || '',
+  latitude: seed.latitude ?? null,
+  longitude: seed.longitude ?? null,
+  timeZone: seed.timeZone ?? null,
+})
 
 // LoadOption → free 페이지 Person 매핑. 좌표·타임존까지 실어 도시 재선택 경고 방지.
 const optionToPerson = (o: LoadOption): Person => ({
@@ -195,38 +217,19 @@ export default function FreeCompatibilityPage() {
   const [cameFromInvite, setCameFromInvite] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // ── 저장된 정보 불러오기 (로그인 시에만) ───────────────────────────────
-  const { data: session, status } = useSession()
-  const isAuthed = !!session
+  // ── 저장된 정보 불러오기 ─────────────────────────────────────────────
+  const { status } = useSession()
   const [loadOptions, setLoadOptions] = useState<LoadOption[]>([])
   const [openDropdown, setOpenDropdown] = useState<'a' | 'b' | null>(null)
 
   useEffect(() => {
-    if (status !== 'authenticated') {
-      setLoadOptions([])
-      return
-    }
+    // 이 기기에 저장된 생일을 먼저 — 로그인했으면 서버 목록이 오면 바뀌고, 아니면 이것이 전부다.
+    const stored = getStoredBirthInfo()
+    const seed = stored?.birthDate ? storedToOption(stored, isKo) : null
+    setLoadOptions(seed ? [seed] : [])
+    // 로그인 전에는 서버 목록(/api/me/*)을 부르지 않는다(401).
+    if (status !== 'authenticated') return
     let cancelled = false
-
-    // 즉시 로컬 seed — DB 응답 기다리지 않게 "내 정보" 먼저 노출.
-    const seed = getStoredBirthInfo()
-    if (seed?.birthDate) {
-      setLoadOptions([
-        {
-          key: 'me',
-          label: isKo ? '내 정보' : 'My info',
-          name: seed.name || '',
-          // tri-state SSOT — 명시 플래그가 있으면 신뢰(false + '00:00' = 실제 자정).
-          ...timeToState(seed.birthTime, seed.birthTimeUnknown),
-          birthDate: seed.birthDate,
-          gender: normGender(seed.gender),
-          city: seed.city || '',
-          latitude: seed.latitude ?? null,
-          longitude: seed.longitude ?? null,
-          timeZone: seed.timeZone ?? null,
-        },
-      ])
-    }
 
     const collect = async () => {
       const opts: LoadOption[] = []
@@ -255,20 +258,7 @@ export default function FreeCompatibilityPage() {
       } catch {
         /* fall through to local seed */
       }
-      if (!opts.some((o) => o.key === 'me') && seed?.birthDate) {
-        opts.push({
-          key: 'me',
-          label: isKo ? '내 정보' : 'My info',
-          name: seed.name || '',
-          birthDate: seed.birthDate,
-          ...timeToState(seed.birthTime, seed.birthTimeUnknown),
-          gender: normGender(seed.gender),
-          city: seed.city || '',
-          latitude: seed.latitude ?? null,
-          longitude: seed.longitude ?? null,
-          timeZone: seed.timeZone ?? null,
-        })
-      }
+      if (seed && !opts.some((o) => o.key === 'me')) opts.push(seed)
       // 등록된 지인
       try {
         const res = await fetch('/api/me/circle?limit=50')
@@ -330,7 +320,7 @@ export default function FreeCompatibilityPage() {
           birthDate: p.birthDate || '',
           birthTime: p.timeUnknown ? '' : p.birthTime || '',
           timeUnknown: !!p.timeUnknown,
-          gender: p.gender === 'female' ? 'female' : 'male',
+          gender: normGender(p.gender),
           city: p.city || '',
           latitude: typeof p.lat === 'number' ? p.lat : null,
           longitude: typeof p.lon === 'number' ? p.lon : null,
@@ -373,11 +363,8 @@ export default function FreeCompatibilityPage() {
       timeZone: p.timeZone !== undefined ? p.timeZone : prev.timeZone,
     }))
 
-  const ready =
-    !!personA.birthDate &&
-    !!personB.birthDate &&
-    personA.latitude != null &&
-    personB.latitude != null
+  // 생일 둘이면 충분하다 — 시각 · 도시 · 성별은 선택이고, 비면 결과가 무엇을 뺐는지 적는다.
+  const ready = !!personA.birthDate && !!personB.birthDate
 
   const analyze = useCallback(async () => {
     setError(null)
@@ -391,7 +378,8 @@ export default function FreeCompatibilityPage() {
         birthTime: anchorOf(p),
         // 미상이면 /api/saju 가 삼주로 분석하고 시주를 null 로 낸다(CONVENTIONS §5).
         birthTimeUnknown: resolveBirthTimeAnchor(p.birthTime, p.timeUnknown).timeUnknown,
-        gender: p.gender === 'female' ? 'female' : 'male',
+        // 고르지 않았으면 '남'으로 채우지 않는다(이 화면이 쓰는 네 기둥은 성별과 무관하다).
+        gender: p.gender || 'prefer_not',
         calendarType: 'solar' as const,
         timezone: birthTzOf(p),
         // 좌표 미상 → 출생 타임존 기준점(존 기준 좌표, OD-2·SAJU-9).
@@ -431,6 +419,9 @@ export default function FreeCompatibilityPage() {
         // 플래그 미체크여도 시간이 빈 값이면 미상 — 앵커와 같은 판정(SSOT)으로 통일.
         timeUnknownA: resolveBirthTimeAnchor(personA.birthTime, personA.timeUnknown).timeUnknown,
         timeUnknownB: resolveBirthTimeAnchor(personB.birthTime, personB.timeUnknown).timeUnknown,
+        // 도시를 고르지 않았으면 좌표는 시간대 기준점일 뿐이다 — 상승궁 · 하우스를 가리게 알린다.
+        cityUnknownA: !hasBirthPlace(personA),
+        cityUnknownB: !hasBirthPlace(personB),
         // 배우자성은 성별로 갈린다(남=재성이 처, 여=관성이 부) — 서버가 정규화한다.
         genderA: personA.gender,
         genderB: personB.gender,
@@ -466,7 +457,8 @@ export default function FreeCompatibilityPage() {
   // 결정적 신호 한 줄 — 일주 배우자성 우선, 없으면 가장 강한 시너스트리. (모달과 동일 결)
   const headlineReason: string | null = (() => {
     const sp = report?.spouseStars?.[0]
-    if (sp?.isDayPillar) {
+    // 성별을 모르면 남녀 양쪽 자리를 다 센 값이다 — 공유 카드에서 '배우자 자리'라고 단정하지 않는다.
+    if (sp?.isDayPillar && (sp.from === 'A' ? personA : personB).gender) {
       const feeling = spouseFeeling(sp.sibsin, sp.role, isKo)
       const who = sp.from === 'A' ? labelA : labelB
       const other = sp.from === 'A' ? labelB : labelA
@@ -505,7 +497,8 @@ export default function FreeCompatibilityPage() {
             labelB={labelB}
             isKo={isKo}
             locale={locale}
-            timeUnknown={personA.timeUnknown || personB.timeUnknown}
+            missing={missingDetailLines(personA, personB, locale)}
+            onAddMissing={() => setPhase('input')}
             // 유료 상담사로 두 사람을 그대로 — 다시 입력하지 않게(상담사가 받는 ?persons= 형식).
             counselorHref={buildCompatCounselorHref([
               toCounselorPerson(personA, labelA),
@@ -541,8 +534,8 @@ export default function FreeCompatibilityPage() {
           <>
             <p className={s.lead}>
               {isKo
-                ? '두 사람의 생년월일·출생지를 넣으면 사주와 별자리로 본 케미를 바로 보여드려요.'
-                : 'Enter both birth dates and places — see your chemistry from Saju and the stars.'}
+                ? '두 사람의 생일만 있으면 돼요. 태어난 시간과 도시를 넣으면 더 정확해져요.'
+                : 'Two birthdays are enough. Birth times and cities make it more exact.'}
             </p>
 
             <PersonForm
@@ -553,7 +546,6 @@ export default function FreeCompatibilityPage() {
               onChange={patch(setPersonA)}
               locale={locale}
               idPrefix="cf-a"
-              isAuthenticated={isAuthed}
               loadOptions={loadOptions}
               showDropdown={openDropdown === 'a'}
               onToggleDropdown={() => setOpenDropdown((d) => (d === 'a' ? null : 'a'))}
@@ -567,7 +559,6 @@ export default function FreeCompatibilityPage() {
               onChange={patch(setPersonB)}
               locale={locale}
               idPrefix="cf-b"
-              isAuthenticated={isAuthed}
               loadOptions={loadOptions}
               showDropdown={openDropdown === 'b'}
               onToggleDropdown={() => setOpenDropdown((d) => (d === 'b' ? null : 'b'))}
@@ -597,8 +588,8 @@ export default function FreeCompatibilityPage() {
             {!ready ? (
               <p className={s.hint}>
                 {isKo
-                  ? '두 사람의 생년월일과 출생 도시(목록에서 선택)를 모두 채워주세요.'
-                  : 'Fill in both birth dates and pick each birth city from the list.'}
+                  ? '두 사람의 생년월일을 넣으면 볼 수 있어요.'
+                  : 'Add both birth dates to see your match.'}
               </p>
             ) : null}
           </>
@@ -617,7 +608,6 @@ function PersonForm({
   onChange,
   locale,
   idPrefix,
-  isAuthenticated,
   loadOptions,
   showDropdown,
   onToggleDropdown,
@@ -630,7 +620,6 @@ function PersonForm({
   onChange: (p: BirthFieldsPatch) => void
   locale: 'ko' | 'en'
   idPrefix: string
-  isAuthenticated: boolean
   loadOptions: LoadOption[]
   showDropdown: boolean
   onToggleDropdown: () => void
@@ -643,8 +632,8 @@ function PersonForm({
         <p className={s.personTitle} style={{ color: accent }}>
           {title}
         </p>
-        {/* 저장된 정보 불러오기 — 로그인 시에만 (내 정보 + 등록한 지인) */}
-        {isAuthenticated && loadOptions.length > 0 ? (
+        {/* 저장된 정보 불러오기 — 이 기기에 저장된 생일, 로그인했으면 등록한 지인까지 */}
+        {loadOptions.length > 0 ? (
           <div className={s.loadWrap} data-load-dropdown>
             <button type="button" onClick={onToggleDropdown} className={s.loadBtn}>
               <Download className="w-3 h-3" />
@@ -691,6 +680,11 @@ function PersonForm({
         onChange={onChange}
         classes={lightFieldClasses}
         idPrefix={idPrefix}
+        genderNote={
+          isKo
+            ? '선택. 사주는 남녀에 따라 짝의 자리를 다르게 봐요.'
+            : 'Optional. Saju reads partners differently for men and women.'
+        }
       />
     </div>
   )
@@ -785,7 +779,8 @@ function ResultView({
   labelB,
   isKo,
   locale,
-  timeUnknown,
+  missing,
+  onAddMissing,
   counselorHref,
   cameFromInvite,
   inviter,
@@ -797,7 +792,9 @@ function ResultView({
   labelB: string
   isKo: boolean
   locale: 'ko' | 'en'
-  timeUnknown: boolean
+  /** 비운 칸 때문에 짐작하거나 뺀 것(missingDetails) — 없으면 빈 배열. */
+  missing: string[]
+  onAddMissing: () => void
   /** 두 사람을 실은 유료 궁합 상담사 링크(counselorHandoff). */
   counselorHref: string
   cameFromInvite?: boolean
@@ -874,13 +871,24 @@ function ResultView({
       {/* 리포트 도입 — 어떻게 읽는지 */}
       <p className={s.intro}>{view.intro}</p>
 
-      {/* 출생시각 미상 — 시주(時柱)가 바뀌면 배우자성·궁합 점수가 달라질 수 있어 추정임을 알림 */}
-      {timeUnknown ? (
-        <p className={s.timeNote}>
-          {isKo
-            ? '출생 시각을 모르는 분이 있어, 태어난 시(時) 기둥에 기대는 배우자성·점수는 대략적인 추정이에요. 시각을 넣으면 더 또렷해져요.'
-            : 'One birth time is unknown, so spouse-star and score that lean on the birth-hour pillar are rough estimates. Add the time for a sharper read.'}
-        </p>
+      {/* 비운 칸(시각 · 도시 · 성별) — 무엇을 짐작하거나 뺐는지, 그리고 채우러 돌아가는 길 */}
+      {missing.length ? (
+        <section className={s.missing} aria-labelledby="compat-missing">
+          <h2 id="compat-missing" className={s.missingTitle}>
+            {isKo ? '비어 있어서 짐작하거나 뺀 것' : 'What we had to guess or leave out'}
+          </h2>
+          <ul className={s.missingList}>
+            {missing.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+          <p>
+            {isKo ? '채우면 점수가 달라질 수 있어요.' : 'Fill these in and the score can change.'}
+          </p>
+          <button type="button" onClick={onAddMissing} className={s.missingBtn}>
+            {isKo ? '빠진 칸 채우기' : 'Add the missing details'}
+          </button>
+        </section>
       ) : null}
 
       {/* 끌림/마찰 밴드 — 가짜 정밀 점수(N/100) 대신 verdict 밴드 + 분해 바.

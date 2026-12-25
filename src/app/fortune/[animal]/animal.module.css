@@ -1,0 +1,27 @@
+/* The seven days: the day at the left, how it looks at the right, the dots under each other. */
+
+.week {
+  max-width: var(--site-width-text);
+  margin: var(--site-gap-4) 0 0;
+  padding: 0;
+  border-top: var(--site-line-thin);
+  list-style: none;
+}
+
+.week > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--site-gap-4);
+  padding-block: 10px;
+  border-bottom: var(--site-line-thin);
+}
+
+.week > li:first-child {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.week > li > :last-child {
+  width: 11rem;
+}

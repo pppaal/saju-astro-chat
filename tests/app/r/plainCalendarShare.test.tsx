@@ -117,7 +117,8 @@ describe('/r/{token} — a shared plain month', () => {
   })
 
   it('the call to action is the plain /calendar link with share tags only', async () => {
-    const h = await html('m1')
+    // Header and footer are the same on every page and carry no tags (as in shareCtaUtm.test.ts).
+    const h = /<main[\s\S]*<\/main>/.exec(await html('m1'))![0]
     const hrefs = [...h.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&'))
     const cal = hrefs.filter((x) => x.startsWith('/calendar'))
     expect(cal.length).toBeGreaterThan(0)

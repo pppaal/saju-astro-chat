@@ -1,28 +1,25 @@
 {
   "pricing": {
-    "eyebrow": "Pricing",
-    "heroTitle": "Simple, Pay-As-You-Go Pricing",
+    "heroTitle": "Simple, pay-as-you-go pricing",
     "heroSub": "Pay only for what you use. No subscription, no auto-renewal.",
-    "creditPacks": "Credit Packs",
-    "creditPacksDesc": "Buy credits once, use whenever you want",
+    "creditPacks": "Credit packs",
+    "creditPacksDesc": "Buy a pack once and use the credits when you need them.",
     "readings": "credits",
     "perReading": "per credit",
-    "buyNow": "Buy Now",
-    "howItWorks": "How Credits Work",
-    "oneReading": "1 Credit",
+    "buyNow": "Buy now",
     "oneReadingDesc": "Each Destiny Counselor or Compatibility Counselor question uses 1 credit. A tarot reading uses 1 credit (1–3 cards) or 2 (5–7 cards); the cost is shown on each spread before you draw.",
     "freeFeature": "Free Features",
-    "freeFeatureDesc": "These need no credits: the Saju × astrology report, life flow, fortune calendar, compatibility report and daily tarot card.",
+    "freeFeatureDesc": "No credits needed: your good days this month, who you are from both charts, your life on one curve, how two people match, and one tarot card for today.",
     "validity": "3-Month Validity",
     "validityDesc": "Purchased credits stay valid for 3 months from the purchase date. The 5 free sign-up credits are valid for 90 days.",
-    "faq": "FAQ",
-    "guarantee": "7-Day Money Back Guarantee",
-    "guaranteeDesc": "Unused credit packs are fully refundable within 7 days from purchase.",
-    "ctaTitle": "Start Today",
-    "ctaSub": "Try free features first, then pay only for what you use",
-    "startFree": "Start Free",
-    "learnMore": "Learn More",
-    "paymentError": "Payment service temporarily unavailable",
+    "faq": "Questions and answers",
+    "guarantee": "Refunds within 7 days",
+    "guaranteeDesc": "Unused credit packs can be refunded for 7 days after you buy them. The payment company keeps its fee: about 3.5% plus 300 Korean won, which is about 20 cents.",
+    "ctaTitle": "Try it free first",
+    "ctaSub": "See a free report about yourself. Pay only if you want more.",
+    "startFree": "Start free",
+    "learnMore": "What is DestinyPal?",
+    "paymentError": "We couldn’t open the payment page. Nothing was charged. Please try again in a moment.",
     "creditPackNames": {
       "mini": "Mini Pack",
       "standard": "Standard Pack",
@@ -33,7 +30,7 @@
     "bestValue": "Popular",
     "faqs": {
       "q1": "How is 1 credit used?",
-      "a1": "Credits are used for AI chat answers and for your whole 2027 calendar. Each Destiny Counselor or Compatibility Counselor question uses 1 credit. A tarot reading uses 1 credit (1–3 cards) or 2 credits (5–7 cards), and each tarot follow-up question uses 1. The whole 2027 calendar uses 25 credits. These are free: the Saju × astrology report, life flow, fortune calendar, compatibility report and daily tarot card.",
+      "a1": "Each question to the Destiny Counselor or the Compatibility Counselor uses 1 credit. A tarot reading uses 1 credit (1–3 cards) or 2 credits (5–7 cards), and each question about that reading uses 1.",
       "q2": "Do credits expire?",
       "a2": "Yes. Purchased credits are valid for 3 months from the purchase date. The 5 free sign-up credits are valid for 90 days from sign-up, and referral bonus credits for 3 months from when they are added. Credits that expire soonest are used first.",
       "q3": "Do bigger packs give a discount?",
@@ -41,7 +38,7 @@
       "q4": "What if a reading fails?",
       "a4": "If a reading fails due to a system issue on our end, the consumed credit is automatically restored to your balance. No support request needed.",
       "q5": "Can I get a refund?",
-      "a5": "Unused credit packs (0 credits used) are fully refundable within 7 days from purchase. Once any credit is consumed, the pack becomes non-refundable.",
+      "a5": "Yes, if you bought the credit pack in the last 7 days and haven’t used any of its credits. The payment company keeps its fee: about 3.5% plus 300 Korean won, which is about 20 cents. The rest goes back the way you paid. Once you’ve used one credit of a pack, it can’t be refunded.",
       "q6": "What payment methods do you accept?",
       "a6": "Major credit and debit cards (Visa, Mastercard, American Express) are processed securely through Stripe. Apple Pay and Google Pay are available in supported regions.",
       "q7": "Can I get a receipt or tax invoice?",
@@ -62,7 +59,7 @@
       "footer": "Addendum"
     },
     "refund": {
-      "title": "Refunds and Billing Policy",
+      "title": "Refund and Payment Policy",
       "effective": "Effective date",
       "footer": "Addendum"
     }
@@ -73,23 +70,6 @@
     "birthTimeOptional": "Optional - for more accurate analysis",
     "birthCity": "Birth City",
     "cityPlaceholder": "Search your city..."
-  },
-  "success": {
-    "title": "Payment complete",
-    "message": "Your payment was processed.",
-    "creditsAdded": "{credits} credits have been added.",
-    "packLabel": "Pack",
-    "orderRef": "Order",
-    "startReading": "Back to your reading",
-    "goHome": "Go home",
-    "emailNote": "A confirmation email has been sent to your registered address.",
-    "packs": {
-      "mini": "Mini",
-      "standard": "Standard",
-      "plus": "Plus",
-      "mega": "Mega",
-      "ultimate": "Ultimate"
-    }
   },
   "common": {
     "terms": "Terms of Service",
@@ -113,9 +93,7 @@
   "auth": {
     "signInRequired": "Sign in required",
     "signInDescription": "Please sign in to continue.",
-    "signIn": "Sign in",
-    "inAppBrowserBlockedTitle": "Google sign-in is blocked in this view.",
-    "inAppBrowserBlockedGuide": "Open this page in Chrome or Safari (via the top-right menu → \"Open in browser\") to continue."
+    "signIn": "Sign in"
   },
   "consent": {
     "title": "Help us improve",
@@ -138,21 +116,20 @@
     "secondaryPricingCta": "Recharge Credits"
   },
   "push": {
-    "dailyFortuneAriaLabel": "Daily fortune notifications",
     "dailyFortuneTitle": "Get your daily fortune",
-    "dailyFortuneDescription": "One line of fortune for your day, sent once a day.",
+    "dailyFortuneDescription": "One line, once a day.",
     "dailyFortuneEnabled": "Daily fortune notifications are on.",
     "enableButton": "Turn on",
     "disableButton": "Turn off",
     "permissionDenied": "Notifications are blocked. Allow them in your browser settings."
   },
   "pwa": {
-    "installAriaLabel": "Install as app",
-    "installTitle": "Quick access — install as app",
-    "installDescription": "Opens faster than the browser, and you can get answer notifications.",
+    "installTitle": "Install DestinyPal as an app",
+    "installDescription": "It gets its own icon, so you can open it right away.",
     "installButton": "Install",
-    "iosGuide": "Tap the share icon (↑) below → \"Add to Home Screen\".",
-    "loginWarningTitle": "Google sign-in from the installed app may not return correctly.",
-    "loginWarningGuide": "If sign-in fails, copy this link and open it in Chrome / Safari to log in. The session will carry back into the app."
+    "iosTitle": "Put DestinyPal on your home screen",
+    "iosGuide": "In Safari, tap Share, then “Add to Home Screen”.",
+    "loginWarningTitle": "Google may not bring you back to this app.",
+    "loginWarningGuide": "If that happens, copy this link and sign in with Chrome or Safari instead."
   }
 }

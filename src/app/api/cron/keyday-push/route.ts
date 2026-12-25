@@ -1,17 +1,17 @@
 // /api/cron/keyday-push — "오늘의 큰 날" 개인화 푸시.
 //
-// 구독자 중 본명(생년월일+시간+좌표+tz)이 완비된 사람만 대상으로, 캘린더
+// 구독자 중 본명(생년월일 + 출생 타임존 또는 도시)을 아는 사람만 대상으로, 캘린더
 // 엔진으로 오늘이 그 사람의 큰 날인지 판정해(buildKeyDayPayload) 해당될 때만
 // 보낸다. 엔진 빌드는 CPU 비용이 크므로 동시성 제한 + 동일 본명 1회 계산 +
 // 처리 상한으로 cron 시간을 가둔다.
 //
 // 본명은 웹 캘린더(loadTierData.loadSessionBirth)와 같은 profileToCalendarBirth 로
-// 만든다 — 시간 미상 프로필은 정오 앵커 + birthTimeUnknown(삼주·placeUnreliable)이라
-// 푸시와 웹이 같은 본명·같은 birthKey 를 본다(엔진 감사 F1).
+// 만든다 — 시간 미상은 정오 앵커 + birthTimeUnknown(삼주·placeUnreliable), 도시 미상은 존 기준점 +
+// birthCityUnknown 이라 푸시와 웹이 같은 본명·같은 birthKey 를 본다(엔진 감사 F1).
 //
 // 보안은 다른 cron 과 동일: IP 레이트리밋 → timing-safe CRON_SECRET.
 // Vercel cron: 매일 13:10 UTC (= 미국 동부 오전 8:10 EST / 9:10 EDT, 데일리 운세 직후).
-// '오늘' 은 본명 타임존(profileToCalendarBirth 가 tzId 를 요구) 기준이라, 13:10 UTC 엔
+// '오늘' 은 본명 타임존(profileToCalendarBirth 가 타임존 없는 프로필을 거른다) 기준이라, 13:10 UTC 엔
 // 미국 사용자의 날짜가 UTC 날짜와 같다. 예전 22:10 UTC 는 한국 아침이지만 미국 오후였다.
 
 import { NextResponse } from 'next/server'
@@ -89,7 +89,7 @@ async function handle(request: Request): Promise<NextResponse> {
     orderBy: { createdAt: 'asc' },
   })
 
-  // 본명 완비 구독만(웹 캘린더와 같은 규칙), 그리고 동일 본명은 한 번만 계산하도록 그룹화.
+  // 본명을 아는 구독만(웹 캘린더와 같은 규칙), 그리고 동일 본명은 한 번만 계산하도록 그룹화.
   type Sub = (typeof subs)[number]
   const birthOf = new Map<string, KeyDayBirth>()
   const complete: Sub[] = []
@@ -103,7 +103,7 @@ async function handle(request: Request): Promise<NextResponse> {
   // 해석된 본명(정오 앵커·미상 플래그 포함) 기준 그룹 키 — 같은 원시 시각이라도
   // 미상 여부가 다르면 다른 본명이다.
   const groupKey = (b: KeyDayBirth) =>
-    `${b.birthDate}|${b.birthTime}|${b.latitude}|${b.longitude}|${b.timeZone}|${b.gender}|${b.birthTimeUnknown ? 'tu' : ''}`
+    `${b.birthDate}|${b.birthTime}|${b.latitude}|${b.longitude}|${b.timeZone}|${b.gender}|${b.birthTimeUnknown ? 'tu' : ''}|${b.birthCityUnknown ? 'cu' : ''}`
 
   // 본명 → 그 본명을 쓰는 구독들. (한 사람 여러 기기)
   const byBirth = new Map<string, Sub[]>()

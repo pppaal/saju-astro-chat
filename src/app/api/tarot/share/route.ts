@@ -19,6 +19,7 @@ import {
 } from '@/lib/api/middleware'
 import { createShareLink, siteBaseUrl, type ShareLinkPayload } from '@/lib/tarot/shareLink'
 import { getUserDisplayName } from '@/lib/user/displayName'
+import { hideName } from '@/lib/tarot/hideName'
 import { recordCounter } from '@/lib/metrics/index'
 import { bumpShareCreated } from '@/lib/metrics/shareCounts'
 import { logger } from '@/lib/logger'
@@ -46,18 +47,13 @@ const cardSchema = z.object({
 // 공개 페이지에도 적용한다.
 function redactName(text: string | undefined, name: string | null): string | undefined {
   if (!text) return text
-  let s = text
-  if (name && name.length >= 2) {
-    const esc = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    // "이준영님," · "이준영 님께서" · "Hi Alice," 의 이름 토큰을 통째로 제거.
-    s = s.replace(
-      new RegExp(`${esc}\\s*님?(?:께서|에게|한테|은|는|이|가|을|를|의|,|，|!)?`, 'g'),
-      ''
-    )
-  }
-  // 이름을 못 찾았을 때를 위한 방어 — 앞머리 일반 호명("OOO님,")도 제거.
-  s = s.replace(/^[가-힣A-Za-z·\s]{1,12}님(?:께서|은|는|이|가|,|，|!|\s)+/, '')
-  return s.replace(/\s{2,}/g, ' ').trim()
+  return (
+    hideName(text, name)
+      // 이름을 못 찾았을 때를 위한 방어 — 앞머리 일반 호명("OOO님,")도 제거.
+      .replace(/^[가-힣A-Za-z·\s]{1,12}님(?:께서|은|는|이|가|,|，|!|\s)+/, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim()
+  )
 }
 
 const bodySchema = z.object({

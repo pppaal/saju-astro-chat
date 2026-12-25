@@ -1,11 +1,23 @@
 import { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
-import { blogPosts } from '@/data/blog-posts'
-import { isBlockedBlogPost } from '@/data/blog/publicFilters'
+import { ArticleByline } from '@/components/seo/FounderLine'
 import { JsonLd } from '@/components/seo/JsonLd'
-import { generateJsonLd, toKoUrl } from '@/components/seo/SEO'
-import BlogPostClient from './BlogPostClient'
+import { generateJsonLd, getServerLocale, toKoUrl } from '@/components/seo/SEO'
+import { Article, Facts } from '@/components/site/Article'
+import { LinkList } from '@/components/site/LinkList'
+import type { SiteLocale } from '@/components/site/links'
+import { NextStep } from '@/components/site/NextStep'
+import { NEXT_STEPS } from '@/components/site/nextSteps'
+import { Section } from '@/components/site/Section'
+import { SitePage } from '@/components/site/SitePage'
+import { TextLink } from '@/components/site/TextLink'
+import { blogPosts, type BlogPost } from '@/data/blog-posts'
+import { isBlockedBlogPost } from '@/data/blog/publicFilters'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
+import { getCategoryRoute } from '@/lib/constants/routes'
+import { postArt, postHref, postNextStep } from '../posts'
+import { BLOG_WORDS } from '../words'
+import { PostText } from './PostText'
 
 type Props = {
   params: Promise<{ slug: string }>
@@ -125,7 +137,6 @@ export default async function BlogPostPage({ params }: Props) {
     dateModified: post.date,
     image: `${baseUrl}/og-image.png`,
     url: `${baseUrl}/blog/${post.slug}`,
-    author: { name: 'DestinyPal', url: baseUrl },
   })
 
   const breadcrumbJsonLd = generateJsonLd({
@@ -141,11 +152,75 @@ export default async function BlogPostPage({ params }: Props) {
     .filter((p) => p.category === post.category && p.slug !== post.slug)
     .slice(0, 3)
 
+  const locale = await getServerLocale()
+  const w = BLOG_WORDS[locale]
+  const titleOf = (p: BlogPost) => (locale === 'ko' ? p.titleKo : p.title)
+  // The page of the topic. When the next step leads somewhere else, it stays as the quieter link.
+  const topicPage = getCategoryRoute(post.category)
+  const nextStep = postNextStep(post)
+
   return (
-    <>
+    <SitePage
+      locale={locale}
+      title={titleOf(post)}
+      lead={locale === 'ko' ? post.excerptKo : post.excerpt}
+      art={postArt(post)}
+      intro={
+        <Facts
+          items={[
+            <TextLink key="blog" href="/blog">
+              {w.blog}
+            </TextLink>,
+            locale === 'ko' ? post.categoryKo : post.category,
+            <ArticleByline key="by" locale={locale} />,
+            <time key="date" dateTime={post.date}>
+              {longDate(post.date, locale)}
+            </time>,
+            w.minutes(post.readTime),
+          ]}
+        />
+      }
+    >
       <JsonLd data={articleJsonLd} />
       <JsonLd data={breadcrumbJsonLd} />
-      <BlogPostClient post={post} relatedPosts={relatedPosts} />
-    </>
+      <Article
+        next={
+          <NextStep
+            topic={nextStep}
+            locale={locale}
+            also={
+              NEXT_STEPS[nextStep].href === topicPage
+                ? undefined
+                : { href: topicPage, label: w.also[topicPage] }
+            }
+          />
+        }
+        more={
+          relatedPosts.length > 0 && (
+            <Section title={w.related}>
+              <LinkList
+                items={relatedPosts.map((p) => ({
+                  href: postHref(p),
+                  label: titleOf(p),
+                  note: w.minutes(p.readTime),
+                }))}
+              />
+            </Section>
+          )
+        }
+      >
+        <PostText markdown={locale === 'ko' ? post.contentKo : post.content} />
+      </Article>
+    </SitePage>
   )
+}
+
+/** 'June 11, 2026'. The date of a post is a day, not a moment, so it is read as UTC. */
+function longDate(date: string, locale: SiteLocale): string {
+  return new Date(date).toLocaleDateString(locale === 'ko' ? 'ko-KR' : 'en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
 }

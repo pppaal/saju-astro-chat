@@ -1,13 +1,8 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'API Documentation | Saju Astro Chat',
-  description:
-    'Complete API documentation for Saju Astro Chat - Eastern and Western divination services including Saju, Astrology, Tarot, Dream Analysis, I Ching, and more.',
-  openGraph: {
-    title: 'Saju Astro Chat API Documentation',
-    description: 'Comprehensive API for divination services',
-  },
+  title: 'API docs',
+  description: 'For developers: an early description of how our own pages talk to our server.',
   robots: {
     index: false,
     follow: false,

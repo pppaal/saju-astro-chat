@@ -258,10 +258,12 @@ describe('free-result pages wire the suggestions and the click beacon', () => {
   const read = (p: string) => readFileSync(path.join(process.cwd(), p), 'utf8')
 
   it('/destiny passes lifetime suggestions + the rendered person', () => {
-    const src = read('src/app/destiny/page.tsx')
-    expect(src).toMatch(/suggestions=\{lifetimeCounselorSuggestions\(lifetime\)\}/)
+    // LifeView.test.tsx draws the page and taps the questions; this is only the wiring.
+    expect(read('src/app/destiny/page.tsx')).toMatch(/birth=\{counselorBirth\}/)
+    const src = read('src/app/destiny/LifeView.tsx')
+    expect(src).toMatch(/questions = lifetimeCounselorSuggestions\(lifetime\)/)
+    expect(src).toMatch(/suggestions=\{questions\}/)
     expect(src).toMatch(/suggestionEvent="destiny\.counselor_question"/)
-    expect(src).toMatch(/birth=\{counselorBirth\}/)
   })
 
   it('/calendar passes month suggestions from today on', () => {

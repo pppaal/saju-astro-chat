@@ -17,7 +17,7 @@
  */
 
 import { useState, useCallback, useMemo } from 'react'
-import { buildClarifierUserMessage, type ClarifierCard } from '@/lib/tarot/drawClarifierCard'
+import { buildClarifierUserMessage, type ClarifierCard } from '@/lib/tarot/clarifierMessage'
 
 type LangKey = 'ko' | 'en'
 

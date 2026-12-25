@@ -36,6 +36,7 @@ import { CALENDAR_ENGINE_VERSION } from '@/lib/cache/engineVersions'
 import { loadSessionBirth } from '@/app/calendar/loadTierData'
 import { getOrBuildNatalContext } from '@/lib/calendar-engine/persistence'
 import { profileToCalendarBirth } from '@/lib/calendar-engine/profileBirth'
+import { defaultLatitudeFor, defaultLongitudeFor } from '@/lib/saju/timezone'
 import { GET as keydayPush } from '@/app/api/cron/keyday-push/route'
 
 type Profile = {
@@ -189,5 +190,49 @@ describe('keyday-push birthKey = 웹 캘린더 birthKey (F1)', () => {
     const res = await keydayPush(cronRequest())
     expect(res.status).toBe(200)
     expect(natalKeys).toHaveLength(0)
+  })
+})
+
+describe('태어난 시각 · 도시를 모르는 사람(계정에는 NULL) — 알림과 달력이 같은 사람을 본다', () => {
+  const row = (over: Record<string, unknown>) => ({ ...BASE, ...over }) as unknown as Profile
+  const NO_CITY = { birthCity: null, latitude: null, longitude: null }
+
+  it.each<[string, Profile]>([
+    ['시각 모름', row({ birthTime: null, birthTimeUnknown: true })],
+    ['도시 모름', row({ birthTime: '09:15', birthTimeUnknown: false, ...NO_CITY })],
+    ['둘 다 모름', row({ birthTime: null, birthTimeUnknown: true, ...NO_CITY })],
+  ])('%s — 같은 키', async (_label, profile) => {
+    expect(await pushBirthKey(profile)).toBe(await webBirthKey(profile))
+  })
+
+  it('존도 도시도 모르면 달력은 묻고, 알림은 보내지 않는다', async () => {
+    const nowhere = row({ birthTime: '09:15', birthTimeUnknown: false, ...NO_CITY, tzId: null })
+    db.user.findUnique.mockResolvedValueOnce({ profile: nowhere })
+    await expect(loadSessionBirth()).resolves.toEqual({ kind: 'no-birth' })
+    expect(profileToCalendarBirth(nowhere)).toBeNull()
+  })
+
+  it('도시를 모르는 사람은 존 기준점에서 태어난 사람과 따로 계산한다', async () => {
+    const atReference = row({
+      birthTime: '09:15',
+      birthTimeUnknown: false,
+      latitude: defaultLatitudeFor('Asia/Seoul'),
+      longitude: defaultLongitudeFor('Asia/Seoul'),
+    })
+    const noCity = row({ birthTime: '09:15', birthTimeUnknown: false, ...NO_CITY })
+    db.pushSubscription.findMany.mockResolvedValueOnce(
+      [atReference, noCity].map((profile, i) => ({
+        id: `s${i}`,
+        endpoint: `https://push.example/s${i}`,
+        p256dh: 'k',
+        auth: 'a',
+        failCount: 0,
+        locale: 'en',
+        user: { profile },
+      }))
+    )
+    natalKeys.length = 0
+    expect((await keydayPush(cronRequest())).status).toBe(200)
+    expect(new Set(natalKeys).size).toBe(2)
   })
 })

@@ -45,7 +45,7 @@ test.describe('Fortune calendar (CALENDAR_V2 off)', () => {
     await prepare(page)
     await page.goto('/calendar', { waitUntil: 'domcontentloaded' })
     await expect(
-      page.getByRole('heading', { name: 'Enter your birth info to see your reading' })
+      page.getByRole('heading', { name: 'Your good and take-it-easy days this month' })
     ).toBeVisible({ timeout: 60_000 })
     await expect(dayButtons(page)).toHaveCount(0)
   })
@@ -65,8 +65,11 @@ test.describe('Fortune calendar (CALENDAR_V2 off)', () => {
     await page.goto('/calendar/preview', { waitUntil: 'domcontentloaded' })
     const day = page.getByRole('button', { name: 'View day 2', exact: true })
     await expect(day).toBeVisible({ timeout: 60_000 })
-    await day.click()
-    await expect(day).toHaveAttribute('aria-pressed', 'true')
+    // The days are part of the first HTML, so they can be seen before the page reacts to a tap.
+    await expect(async () => {
+      await day.click()
+      await expect(day).toHaveAttribute('aria-pressed', 'true', { timeout: 1_000 })
+    }).toPass({ timeout: 30_000 })
   })
 
   test('a birth query draws that person without a login', async ({ page }) => {

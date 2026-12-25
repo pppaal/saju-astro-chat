@@ -1,0 +1,29 @@
+/* With the tag, because the space between the parts of a fold would weigh the same as the class. */
+dl.terms {
+  max-width: var(--site-width-text);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.terms > div {
+  padding-block: var(--site-gap-3);
+  border-top: var(--site-line-thin);
+}
+
+.terms > div:first-child {
+  border-top: 0;
+}
+
+.terms dt {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.terms dd {
+  margin: 2px 0 0;
+}
+
+.terms .note {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}

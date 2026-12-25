@@ -36,11 +36,6 @@ vi.mock('@/contexts/ConsentContext', () => ({
   }),
 }))
 
-// Mock CSS module
-vi.mock('@/components/consent/consentBanner.module.css', () => ({
-  default: new Proxy({}, { get: (_, prop) => String(prop) }),
-}))
-
 import { ConsentBanner } from '@/components/consent/ConsentBanner'
 
 describe('Accessibility: ConsentBanner', () => {

@@ -89,46 +89,41 @@ const POOL: Record<Lang, Record<Bucket, string[]>> = {
   },
   en: {
     dawn: [
-      'Up at this hour?',
-      'A quiet hour.',
-      'Something on your mind tonight?',
-      '{name}, still awake?',
-      '{name}, are you alright at this hour?',
+      'What’s keeping you up?',
+      'It’s a quiet hour. What’s on your mind?',
+      '{name}, what’s keeping you up?',
     ],
     morning: [
-      'Good morning.',
-      "How's the day starting?",
-      'Sleep well?',
-      'What kind of day do you want this to be?',
-      '{name}, good morning.',
-      "{name}, how's the morning treating you?",
+      'Good morning. What’s on your mind?',
+      'What kind of day do you want today to be?',
+      'Good morning, {name}. What’s on your mind?',
     ],
-    noon: ['Midday already.', 'Had lunch?', "What's on your mind today?", '{name}, take a breath.'],
+    noon: [
+      'What’s on your mind today?',
+      'How’s your day so far?',
+      'Hi, {name}. How’s your day so far?',
+    ],
     afternoon: [
-      'Afternoon.',
-      "How's it going so far?",
-      "What's sitting with you right now?",
-      "{name}, hope you're easing through.",
+      'How’s your day going?',
+      'What’s on your mind right now?',
+      'Good afternoon, {name}. What’s on your mind?',
     ],
     evening: [
-      'Evening. How was today?',
-      'Off work?',
-      'Time to put the day down.',
-      'Anything from today still lingering?',
-      '{name}, you made it through.',
+      'Good evening. How was your day?',
+      'What’s still on your mind from today?',
+      'Good evening, {name}. How was your day?',
     ],
     night: [
-      'Long day. How are you?',
-      'Anything sticking with you?',
-      'A quiet night.',
-      '{name}, wind it down gently.',
+      'What’s on your mind tonight?',
+      'Long day? What stayed with you?',
+      '{name}, what’s on your mind tonight?',
     ],
   },
 }
 
 const FALLBACK: Record<Lang, string> = {
   ko: '오늘 어떤 게 궁금하세요?',
-  en: "What's on your mind today?",
+  en: 'What’s on your mind today?',
 }
 
 export interface PickGreetingInput {

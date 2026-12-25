@@ -10,6 +10,7 @@
 // 운명 상담사(useChatApi)와 단일 출처.
 
 import { useEffect, useRef, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { logger } from '@/lib/logger'
 import { apiFetch } from '@/lib/api'
 import { getErrorMessage as getCounselorErrorMessage } from '@/lib/counselor/errorMessage'
@@ -23,6 +24,8 @@ import {
   mergeCounselorFollowUps,
   type UseCounselorChatReturn,
 } from '@/lib/counselor/useCounselorChat'
+import { CHAT_WORDS } from '@/components/counselor/chat/words'
+import { CHAT_I18N } from '@/components/destiny-map/chat-i18n'
 import type { DestinySources } from '@/components/destiny-map/chat-types'
 import type { ChatMessage, PersonData } from './types'
 import { getUserTimezone } from '@/lib/saju/timezone'
@@ -76,6 +79,8 @@ export interface UseCompatCounselorChatArgs {
    * 질문 → 정보 → (비로그인이면) '질문은 저장해 뒀어요 · 무료 가입'.
    */
   onNeedPair?: (text: string) => void
+  /** 로그인 여부를 아직 모른다 — 질문은 입력창에 그대로 있고, 페이지가 알게 되는 대로 다시 보낸다. */
+  onSignInUnknown?: () => void
 }
 
 export function useCompatCounselorChat(
@@ -98,9 +103,11 @@ export function useCompatCounselorChat(
     mountedRef,
     setError,
     onNeedPair,
+    onSignInUnknown,
   } = args
   const { showDepleted } = useCreditModal()
   const requireLogin = useRequireLogin()
+  const signInUnknown = useSession().status === 'loading'
 
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const lang = locale === 'ko' ? 'ko' : 'en'
@@ -126,6 +133,10 @@ export function useCompatCounselorChat(
       // 두 사람 정보가 먼저 — 없으면 로그인보다 앞서 입력 폼을 연다(질문은 페이지가 기억).
       if (persons.length < 2 && onNeedPair) {
         onNeedPair(text)
+        return false
+      }
+      if (signInUnknown && onSignInUnknown) {
+        onSignInUnknown()
         return false
       }
       // 두 사람이 다 있어야 아래에서 질문을 저장하므로, 그때만 '질문 저장됨' 맥락.
@@ -353,9 +364,7 @@ export function useCompatCounselorChat(
       logger.error('Chat error:', { error: e })
       const errMsg = (e as Error).message || ''
       if (errMsg === 'login_required') {
-        setError(
-          isKo ? '로그인이 필요한 프리미엄 기능입니다.' : 'Login required for this premium feature.'
-        )
+        setError(CHAT_WORDS[isKo ? 'ko' : 'en'].signInFirst)
       } else if (errMsg === 'payment_required') {
         // 크레딧 소진 → 인라인 에러 대신 전역 크레딧 안내 모달을 띄운다
         // (운명 상담사·타로와 동일한 UX).
@@ -364,10 +373,8 @@ export function useCompatCounselorChat(
         // Use the shared counselor localizer — same 429/5xx/timeout
         // branches as 운명상담사. raw `[Failed (500): …]` 태그는 사용자에게
         // 노출하지 않는다 (위에서 디버깅용으로만 로깅).
-        const fallback = isKo
-          ? '오류가 발생했습니다. 다시 시도해 주세요.'
-          : 'An error occurred. Please try again.'
-        setError(getCounselorErrorMessage(e, isKo ? 'ko' : 'en', fallback))
+        const lang = isKo ? 'ko' : 'en'
+        setError(getCounselorErrorMessage(e, lang, CHAT_I18N[lang].error))
       }
     },
     haltOnUnmount: true,

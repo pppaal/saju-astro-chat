@@ -478,7 +478,7 @@ export function useChatApi({
         const normalizedContent = normalizeCounselorResponse(result.content, effectiveLang)
         flushFinalMessage(normalizedContent)
         // 스트림이 ||FOLLOWUP|| 마커 전에 끊겼다면(모바일 LTE drop / 서버 idle
-        // abort) 이 메시지에 incomplete 마킹 — MessageRow 가 "다시 시도" 칩을
+        // abort) 이 메시지에 incomplete 마킹 — Thread 가 "다시 시도" 칩을
         // 노출. truncated 는 finalMessage flush 직후 같은 lastAssistant 에 덧씌움.
         if (truncated) {
           setMessages((prev) => {
@@ -613,7 +613,9 @@ export function useChatApi({
       setNotice(null)
     },
     isRecoverableLastMessage: (last) => last.role === 'assistant' && !!last.incomplete,
-    retryUsesHistoryOverride: false,
+    // 다시 물을 때 잘린 답과 그 질문을 뺀 대화를 그대로 넘긴다 — 아니면 화면이 아직 새로 그려지기
+    // 전의 대화 끝에 같은 질문이 한 번 더 붙는다.
+    retryUsesHistoryOverride: true,
     // 게스트 진행 채팅 드래프트 — 서버 세션(chatSessionId)이 생기면 서버가
     // 정본이므로 정리. user/assistant 메시지만 저장 (system 제외).
     draft: {

@@ -243,18 +243,18 @@ describe('ShareTarotButton', () => {
     await waitFor(() => expect(screen.queryByAltText('공유 카드 미리보기')).not.toBeInTheDocument())
   })
 
-  it('offers a 9:16 story image built without the question', async () => {
+  it('offers a 9:16 story image built without the top line', async () => {
     render(<ShareTarotButton data={shareData} language="ko" />)
     await openPreview()
     fireEvent.click(screen.getByRole('button', { name: '스토리용 (9:16)' }))
-    await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument())
+    await screen.findByRole('dialog', { name: '스토리 이미지 미리보기' })
 
     expect(toBlob).toHaveBeenCalledTimes(2)
     const [node, opts] = toBlob.mock.calls[1] as [HTMLElement, Record<string, unknown>]
     expect(opts).toMatchObject({ width: 1080, height: 1920 })
     const storyCard = node.querySelector('[data-testid="share-card"]')
     expect(storyCard?.getAttribute('data-question')).toBe('')
-    // 정사각 카드(첫 캡처)는 기존 그대로 질문을 싣는다.
+    // 정사각 카드(첫 캡처)는 맨 위 한 줄(데일리의 날짜 등)을 싣는다.
     const [squareNode] = toBlob.mock.calls[0] as [HTMLElement]
     expect(squareNode.getAttribute('data-question')).toBe('이직해도 될까요?')
   })

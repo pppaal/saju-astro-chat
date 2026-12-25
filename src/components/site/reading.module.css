@@ -1,0 +1,234 @@
+/* The pages people come to read: one article layout, one list layout, one next step.
+   Used by Article, StartHere, NextStep, ReadList and NameList. */
+
+.facts {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.facts + .facts {
+  margin-top: var(--site-gap-2);
+}
+
+.facts + p:not(.facts) {
+  margin-top: var(--site-gap-4);
+}
+
+p:not(.facts) + .facts {
+  margin-top: var(--site-gap-3);
+}
+
+/* Each dot stands in front of its fact. At the start of a line it falls outside the edge, so no line
+   begins or ends with a dot. The room above and below is for fingertips and the focus ring. */
+.factRow {
+  margin-left: -14px;
+  clip-path: inset(-20px -20px -20px 8px);
+}
+
+.fact {
+  position: relative;
+  display: inline-block;
+  padding-left: 14px;
+}
+
+.dot {
+  position: absolute;
+  left: 4px;
+}
+
+/* As tall as a fingertip, without pushing the lines apart, and above the line below it. */
+.facts a,
+.nextStep p a {
+  position: relative;
+  z-index: 1;
+  padding-block: 13px;
+}
+
+/* ---------- The answer in a word, and its ink dots ---------- */
+
+.verdict.verdict {
+  margin: 0;
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.meter {
+  display: inline-flex;
+  gap: 5px;
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+.meter > span {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--site-ink);
+  border-radius: 50% 46% 52% 48%;
+}
+
+.meter > [data-full] {
+  background: var(--site-ink);
+}
+
+@media (forced-colors: active) {
+  .meter > [data-full] {
+    background: CanvasText;
+  }
+}
+
+/* ---------- Article: the text, and its next step beside it on a wide screen ---------- */
+
+.article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--site-gap-7);
+  margin-top: var(--site-gap-6);
+}
+
+/* On a tablet the contents and the next step end where the text ends. */
+.article > :not(article) {
+  max-width: var(--site-width-text);
+}
+
+@media (min-width: 1024px) {
+  .article {
+    grid-template-columns: minmax(0, var(--site-width-text)) minmax(16rem, 1fr);
+  }
+
+  .article > div > * {
+    position: sticky;
+    top: var(--site-gap-5);
+  }
+}
+
+/* Headlines inside a text, and over what else there is to read, are a step smaller than those of a page. */
+.article.article > article h2,
+.article ~ section > h2 {
+  font-size: calc(var(--site-text-h3) * 1.15);
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.article.article > article h3 {
+  font-size: 1.1875rem;
+  line-height: 1.3;
+}
+
+.article > article > div > h2 {
+  margin-top: var(--site-gap-6);
+}
+
+/* ---------- The main button at the top, and the next step at the end ---------- */
+
+.startHere {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--site-gap-3) var(--site-gap-4);
+}
+
+.nextStep {
+  display: grid;
+  gap: var(--site-gap-4);
+}
+
+.nextStep p {
+  margin-top: var(--site-gap-3);
+}
+
+.nextStepWide {
+  margin-top: var(--site-gap-7);
+}
+
+@media (min-width: 768px) {
+  .nextStep.nextStepWide {
+    grid-template-columns: minmax(0, 1fr) clamp(17rem, 33%, 20rem);
+    gap: var(--site-gap-7);
+    align-items: center;
+    padding: var(--site-gap-6);
+  }
+}
+
+/* ---------- Things to read ---------- */
+
+.readList {
+  display: grid;
+  margin: var(--site-gap-6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+section .readList {
+  margin-top: 0;
+}
+
+.readList > li {
+  position: relative;
+  display: flow-root;
+  padding-block: var(--site-gap-4);
+  border-top: var(--site-line);
+}
+
+/* The words run around the drawing. */
+.readList > li > img {
+  float: right;
+  max-width: 28%;
+  height: auto;
+  margin: 0 0 var(--site-gap-2) var(--site-gap-4);
+}
+
+.readList p {
+  margin-top: var(--site-gap-2);
+}
+
+.readList a {
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (min-width: 768px) {
+  .readList {
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--site-gap-7);
+  }
+}
+
+/* ---------- Many short names ---------- */
+
+.nameList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  column-gap: var(--site-gap-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nameList a {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  min-height: 48px;
+  padding-block: var(--site-gap-2);
+  border-bottom: var(--site-line-thin);
+  color: var(--site-ink);
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.nameList a > span {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+@media (hover: hover) {
+  .readList > li:hover a,
+  .nameList a:hover {
+    color: var(--site-seal-deep);
+  }
+}

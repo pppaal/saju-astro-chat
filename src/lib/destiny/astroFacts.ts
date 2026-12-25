@@ -13,7 +13,7 @@
 import { toChart, type NatalChartData } from '@/lib/astrology/foundation/astrologyService'
 import { cachedCalculateNatalChart } from '@/lib/astrology/cached'
 import { getSwissephLoadError } from '@/lib/astrology/foundation/ephe'
-import { cacheOrCalculate, CACHE_TTL } from '@/lib/cache/redis-cache'
+import { calculateOrRecall, CACHE_TTL } from '@/lib/cache/redis-cache'
 import { HELLENISTIC_CACHE_VERSION } from '@/lib/cache/engineVersions'
 import { findNatalAspects } from '@/lib/astrology/foundation/aspects'
 import {
@@ -234,9 +234,8 @@ export async function collectAstroFacts(
     latitude: input.latitude,
     longitude: input.longitude,
   })
-  // 본명 차트는 출생정보가 같으면 불변 — Redis 30일 캐시(cachedCalculateNatalChart)
-  // 를 거쳐 리포트·캘린더·운명이 매 로드마다 Swiss Ephemeris 풀계산(~500ms)을
-  // 반복하지 않게 한다. 캐시 없거나 미스면 cacheOrCalculate 가 그대로 계산(graceful).
+  // 본명 차트는 출생정보가 같으면 불변 — 한 장 ~0.7 ms 라 Redis 왕복 없이 계산하고 이
+  // 인스턴스 안에서만 기억한다(cachedCalculateNatalChart).
   let natal: NatalChartData
   try {
     natal = await cachedCalculateNatalChart({
@@ -342,14 +341,13 @@ export async function collectAstroFacts(
 
   // ─── Hellenistic (option 켜야 계산, default 비용 0) ──────────────────────
   // 본명 불변이라 결과도 출생정보의 결정함수 — 통합 리포트가 force-dynamic 로
-  // 매 요청 ZR×2·Almuten·7 Arabic Lots·행성별 5단계 존엄을 재계산하던 것을
-  // Redis 30일 캐시로 막는다(미스/Redis 없으면 graceful 재계산). 결과는 순수
-  // 데이터라 JSON 직렬화 안전.
+  // 매 요청 ZR×2·Almuten·7 Arabic Lots·행성별 5단계 존엄을 재계산하던 것을 인스턴스 안
+  // 기억으로 막는다(~5 ms 라 Redis 왕복보다 훨씬 싸다). 결과는 순수 데이터라 JSON 직렬화 안전.
   // placeUnreliable 이면 캐시에서 꺼낸 뒤 ASC·하우스 의존 항목을 가린다(단일 출처 —
   // 리포트·캘린더 컨텍스트가 각자 가리지 않아도 된다). 캐시 값 자체는 출생정보만의
   // 함수라 키·버전은 그대로.
   const hellenisticRaw = input.includeHellenistic
-    ? await cacheOrCalculate(
+    ? await calculateOrRecall(
         `hellenistic:v${HELLENISTIC_CACHE_VERSION}:${input.birthDate}:${birthTime}:${input.latitude.toFixed(2)}:${input.longitude.toFixed(2)}:${safeTz}`,
         async () =>
           buildHellenistic(chart, natal, {

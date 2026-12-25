@@ -11,7 +11,7 @@ import type {
   YearPreviewView,
 } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { useYearCalendar } from './YearCalendarContext'
-import { AddButtons, DateTile, IconChev, Pill, WhyFold, cx, pick } from './ui'
+import { AddButtons, DateTile, PenMark, Pill, Press, WhyFold, cx, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
 type Cross = NonNullable<YearPreviewView['cross']>
@@ -27,38 +27,26 @@ function sameLine(text: string, range: string) {
   )
 }
 
-function SideIcon({ side }: { side: Cross['rows'][number]['side'] | 'same' }) {
-  if (side === 'saju')
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <g fill="currentColor">
-          <rect x="3" y="5" width="3.2" height="14" rx="1.2" />
-          <rect x="8.1" y="5" width="3.2" height="14" rx="1.2" />
-          <rect x="13.2" y="5" width="3.2" height="14" rx="1.2" />
-          <rect x="18.3" y="5" width="3.2" height="14" rx="1.2" opacity=".45" />
-        </g>
-      </svg>
-    )
-  if (side === 'sky')
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-        <ellipse
-          cx="12"
-          cy="12"
-          rx="9.5"
-          ry="4.2"
-          transform="rotate(-20 12 12)"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        />
-        <circle cx="12" cy="12" r="3.4" fill="currentColor" />
-        <circle cx="20" cy="8.6" r="1.7" fill="currentColor" />
-      </svg>
-    )
+/** 네 기둥 · 고리 있는 별 · 같음표. */
+const SIDES = {
+  saju: 'M4.2 5.2c-.2 4.6.1 9.2-.1 13.7M9.4 5c.2 4.7-.1 9.3.1 14M14.7 5.1c-.2 4.6.1 9.3-.1 13.9M19.8 5c.1 4.7-.1 9.3.1 14',
+  sky: 'M12.1 7.6c2.6-.1 4.5 1.9 4.4 4.4 0 2.6-2 4.5-4.5 4.4-2.6 0-4.5-2-4.4-4.5 0-2.5 2-4.3 4.5-4.3zM7.9 13.2c-3.6 1.8-5.6 3.2-5.2 4 .5 1 5.1-.6 10.6-3.3 5.3-2.7 9.1-5.4 8.6-6.4-.4-.8-2.7-.3-6.2 1',
+  same: 'M5 9.3c4.7-.4 9.3.3 14-.1M5.1 14.8c4.7.3 9.2-.3 13.9 0',
+} as const
+
+function SideIcon({ side }: { side: keyof typeof SIDES }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <path d="M6 9.5h12M6 14.5h12" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={SIDES[side]} />
     </svg>
   )
 }
@@ -97,13 +85,10 @@ export default function FirstWeeksCard({
       </p>
       <ul className={styles.cross} data-testid="year-preview-cross">
         {cross.rows.map((r) => (
-          <li key={r.side} className={r.side === 'saju' ? styles.crossSaju : styles.crossSky}>
+          <li key={r.side}>
             <SideIcon side={r.side} />
             <span>
-              {r.who}{' '}
-              <span className={styles.crossArr} aria-hidden="true">
-                →
-              </span>
+              {r.who} <PenMark id="to" className={styles.crossArr} />
               <span className={styles.sr}>{L(' 가리키는 쪽: ', ' points at ')}</span> {r.area}
             </span>
           </li>
@@ -117,16 +102,16 @@ export default function FirstWeeksCard({
       <p className={styles.stLine}>{s.line}</p>
       <p className={styles.stDo}>{s.do}</p>
       {s.peak ? (
-        <button type="button" className={styles.peak} onClick={() => openDay(s.peak!.ref)}>
+        <Press className={styles.peak} onClick={() => openDay(s.peak!.ref)}>
           <DateTile tile={s.peak.tile} />
           <span>
             <b>{s.peak.label}</b>
             <span className={styles.peakSub}>{s.peak.title}</span>
           </span>
           <span className={styles.go}>
-            <IconChev />
+            <PenMark id="right" />
           </span>
-        </button>
+        </Press>
       ) : null}
       <AddButtons ev={s.ics} stamp={stamp} href={icsHref?.(s.ref)} />
       <WhyFold

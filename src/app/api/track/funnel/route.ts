@@ -71,6 +71,21 @@ const FUNNEL_EVENTS = [
   'year.card_saved',
   'calendar.year_click',
   'year.calendar_click',
+  'home_new.view',
+  'home_new.calendar',
+  'home_new.door_ask',
+  'home_new.door_tarot',
+  'home_new.door_year',
+  'home_new.door_pair',
+  'home_new.more',
+  'home_back.view',
+  'home_back.calendar',
+  'home_back.door_ask',
+  'home_back.door_tarot',
+  'home_back.door_year',
+  'home_back.door_pair',
+  'home_back.more',
+  'home_back.not_you',
 ] as const
 
 const funnelSchema = z.object({ event: z.enum(FUNNEL_EVENTS) })

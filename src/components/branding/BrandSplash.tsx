@@ -27,12 +27,7 @@ interface BrandSplashProps {
  */
 // 스트리밍 중 부모(타로 페이지)가 부분 해석 업데이트로 자주 리렌더돼도, props 가
 // 같으면 이 로딩 화면은 다시 그리지 않는다 — 로딩 애니메이션 렉 방지.
-function BrandSplash({
-  message,
-  submessage,
-  size = 120,
-  variant = 'dark',
-}: BrandSplashProps) {
+function BrandSplash({ message, submessage, size = 120, variant = 'dark' }: BrandSplashProps) {
   const isLight = variant === 'light'
   return (
     <main
@@ -55,7 +50,7 @@ function BrandSplash({
         zIndex: 50,
         // 다크 우주 로더가 이전 페이지 위로 부드럽게 페이드인 — 전/후 페이지
         // 색감이 다를 때(예: 라이트 페이지 → 이 다크 로더) 갑자기 검게 튀지
-        // 않고 자연스럽게 덮인다. (흰 로더 CounselorLoading 은 건드리지 않음.)
+        // 않고 자연스럽게 덮인다.
         animation: 'splash-fade-in 0.45s ease-out',
       }}
     >

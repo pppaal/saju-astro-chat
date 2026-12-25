@@ -16,7 +16,7 @@ import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainDayBasis } from '@/lib/calendar-engine/plain/plainTypes'
 import { say, ui } from '@/lib/calendar-engine/plain/plainWords'
 import type { DayBasis } from '@/lib/datetime/dayBasisShared'
-import { cx } from './calendarView'
+import { Button } from '@/components/site/Button'
 import styles from './FortuneCalendar.module.css'
 
 export interface ClockChoiceProps {
@@ -104,22 +104,12 @@ export function ClockChoice({
           </p>
         )}
         <div className={styles.popActions}>
-          <button
-            type="button"
-            className={cx(styles.btn, styles.ghost)}
-            disabled={applying}
-            onClick={onClose}
-          >
+          <Button kind="second" disabled={applying} onClick={onClose}>
             {ui('clockCancel', L)}
-          </button>
-          <button
-            type="button"
-            className={styles.btn}
-            disabled={applying}
-            onClick={() => onApply(choice)}
-          >
+          </Button>
+          <Button disabled={applying} onClick={() => onApply(choice)}>
             {ui('clockDone', L)}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

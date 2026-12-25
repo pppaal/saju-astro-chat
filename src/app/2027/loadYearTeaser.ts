@@ -5,7 +5,7 @@
    모델(buildYearPreviewView — 만나는 횟수 · 해 막대 · 나의 그림 · 사주 새해 · 첫 구간을 결정론 템플릿
    글로). 점성이 빠진 사실(degraded)이면 미리보기도 열지 않는다(구매 라우트도 503 이다).
    출생 입력은 캘린더·인생 흐름과 같은 두 경로를 쓴다.
-     1) ?date=&time=&tu=&lat=&lng=&tz=&gender= 쿼리(BirthGate 가 localStorage 에서 붙여 준다)
+     1) ?date=&time=&tu=&lat=&lng=&tz=&gender= 쿼리(BirthStart 가 localStorage 에서 붙여 준다)
         — 익명 풀빌드 남용을 IP 한도로 막는다(캘린더와 같은 규약, 키만 다름).
      2) 쿼리가 없으면 로그인 사용자의 저장된 본명(loadSessionBirth).
    날짜는 보는 사람의 tz(?vtz=)로 쓴다 — 입춘 2027 은 UTC 2월 4일 01:46 이라 미국 시간대에선
@@ -46,7 +46,7 @@ type Lang = 'ko' | 'en'
 export type YearTeaserLoad =
   /** 플래그 꺼짐 — 페이지는 404. */
   | { kind: 'off' }
-  /** 출생 입력 없음 — BirthGate(저장본 자동 이동 또는 입력 폼). */
+  /** 출생 입력 없음 — BirthStart(저장본 자동 이동 또는 입력 폼). */
   | { kind: 'gate'; lang: Lang; signedIn: boolean }
   /** 출생 입력은 있는데 보는 사람 tz 를 아직 모른다 — 기기 tz 를 붙여 다시 연다. */
   | { kind: 'need-tz'; lang: Lang }
@@ -121,6 +121,10 @@ export async function loadYearTeaser(sp: SP, now: Date = new Date()): Promise<Ye
     const session = await loadSessionBirth()
     if (session.kind === 'anonymous') return { kind: 'gate', lang, signedIn: false }
     if (session.kind === 'no-birth') return { kind: 'gate', lang, signedIn: true }
+    // 도시 이름만 있고 좌표가 없는 계정(예전 홈 복사)은 첫 화면 그대로 — '도시 모름'으로 열면, 좌표로
+    // 이미 산 달력과 다른 사람으로 보여 값을 다시 묻는다.
+    if (session.birth.birthCityUnknown && session.place)
+      return { kind: 'gate', lang, signedIn: true }
     birth = session.birth
     city = session.place
     fromSession = true

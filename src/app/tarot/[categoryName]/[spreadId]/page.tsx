@@ -10,12 +10,13 @@ import { useTarotGame, useTarotInterpretation } from './hooks'
 import { smoothScrollTo } from './utils'
 import { PageContent } from './components/PageContent'
 import TarotLoading from '@/components/branding/TarotLoading'
-import CrisisModal from '@/components/destiny-map/modals/CrisisModal'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import { CosmicBackdrop } from '@/components/ui/CosmicBackdrop'
 import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useLoginModal, useRequireLogin } from '@/contexts/LoginModalContext'
 import { triggerCreditUpdate } from '@/components/ui/CreditBadge'
 import { buildPicksReturnUrl } from '@/lib/tarot/pendingPicks'
+import { buildReadingSignature } from '@/lib/tarot/readingSignature'
 import { loginRequiredNotice } from '@/lib/auth/loginPrompt'
 import { useHelpFirst } from '@/hooks/useHelpFirst'
 import { enabledLocale } from '@/i18n/localeSwitch'
@@ -104,12 +105,12 @@ function TarotReadingPage() {
     if (!readingResult) {
       return ''
     }
-    const spreadKey = readingResult.spread?.id || spreadId || 'spread'
-    const cardsKey = readingResult.drawnCards
-      .map((dc) => `${dc.card.id}:${dc.isReversed ? 'r' : 'u'}`)
-      .join('|')
-    return `${spreadKey}:${cardsKey}`
-  }, [readingResult, spreadId])
+    return buildReadingSignature(
+      readingResult.spread?.id || spreadId || 'spread',
+      readingResult.drawnCards,
+      gameHook.userTopic
+    )
+  }, [readingResult, spreadId, gameHook.userTopic])
 
   // 항상 최신 readingSignature 를 가리키는 ref — 비동기 복원이 끝났을 때
   // "지금 화면의 리딩" 과 같은지 비교하기 위함(아래 복원 effect 참조).
@@ -464,7 +465,7 @@ function TarotReadingPage() {
       <div className="relative min-h-screen">
         <CosmicBackdrop />
         <div className="relative z-10 mx-auto max-w-md px-5 pt-24 text-center text-slate-100">
-          <CrisisModal help={help} note />
+          <CrisisWindow help={help} note />
           <Link href="/tarot" className="underline">
             {translate('tarot.reading.backToHome', 'Back to Home')}
           </Link>

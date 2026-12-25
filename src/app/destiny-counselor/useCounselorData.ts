@@ -88,6 +88,7 @@ export function useCounselorData(sp: SearchParams) {
       longitude: stored.longitude,
     }
   })
+  const forgetBirth = useCallback(() => setProfileFallback({}), [])
   const [profileLoading, setProfileLoading] = useState(!hasUrlBirthInfo)
 
   useEffect(() => {
@@ -196,7 +197,11 @@ export function useCounselorData(sp: SearchParams) {
   // 깜빡이고 재계산되는 낭비 방지). 로딩이 끝나면: subject 가 있으면 그걸,
   // 없으면(옛 세션) 본인 프로필로 폴백.
   const resolvingSubject = shouldLoadSessionSubject && sessionSubjectLoading
-  const birthSource: ProfileFallback = sessionSubject ?? (resolvingSubject ? {} : profileFallback)
+  // URL 에 생년이 있으면 그 사람 이야기뿐이다. 이 화면에서 "다른 사람에 대해 묻기"로 넘어왔을 때(새로
+  // 고치지 않음) 비워 둔 도시·이름에 방문자 본인 것이 들어가, 남의 차트를 내 도시로 계산했다.
+  const birthSource: ProfileFallback = hasUrlBirthInfo
+    ? {}
+    : (sessionSubject ?? (resolvingSubject ? {} : profileFallback))
 
   // Merged values — URL params win, then resumed subject, then own profile.
   const name = urlName || birthSource.name || ''
@@ -606,6 +611,8 @@ export function useCounselorData(sp: SearchParams) {
     birthTimeUnknown,
     city,
     gender: normalizedGender,
+    /** 성별을 들은 적이 없다. 위 gender 는 계산용 기본값이라 화면이 사실처럼 보여 주면 안 된다. */
+    genderUnknown: !normalizeGender(effectiveGender),
     lang,
     initialQuestion,
     latitude: resolvedLatitude,
@@ -620,6 +627,10 @@ export function useCounselorData(sp: SearchParams) {
     chatSessionId,
     handleSaveMessage,
     parsedParams,
+    /** 방문자 본인의 생년 정보(계정 > 이 기기) — 지금 보는 사람이 본인인지 가릴 때만. URL 생년 진입이면 비어 있다. */
+    ownBirth: profileFallback,
+    /** 본인 생년 정보를 지운 뒤 — 이 페이지에 남은 값도 비운다. */
+    forgetBirth,
     // 재개 subject 로딩 중에도 게이트(생일 폼)를 띄우지 않도록 loading 에 포함.
     profileLoading: profileLoading || resolvingSubject,
   }

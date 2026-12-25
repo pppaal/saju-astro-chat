@@ -1,8 +1,13 @@
-import DestinyShellSkeleton from '@/components/calendar/DestinyShellSkeleton'
+import { PageLoading } from '@/components/site/PageLoading'
+import { HoldForFirstScreen } from './firstScreen'
 
-// 운흐름 캘린더(월/일)는 서버 컴포넌트가 Swiss Ephemeris + 사주/점성 빌드를
-// 동기로 수행해 cold 진입이 느릴 수 있다. 흰 깜빡임 대신 셸 결을 미리 잡는
-// 스켈레톤을 Suspense fallback 으로 보여 흐름을 끊지 않는다.
+// 다른 페이지에서 달력 링크를 누르면 서버가 답할 때까지 보이는 화면(Next 가 미리 받아 두어 바로 뜬다). 없으면
+// 느린 연결에서 눌러도 아무 일이 없는 것처럼 보인다. 주소로 바로 들어온 사람에게는 페이지의 첫 화면이 대신
+// 나간다(firstScreen.tsx).
 export default function Loading() {
-  return <DestinyShellSkeleton />
+  return (
+    <HoldForFirstScreen>
+      <PageLoading action={null} />
+    </HoldForFirstScreen>
+  )
 }

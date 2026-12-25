@@ -1,16 +1,19 @@
 'use client'
 
-import Link from 'next/link'
-import { useCallback, useState, useEffect } from 'react'
+import { useCallback, useState, useEffect, type ReactNode } from 'react'
 import { useSession } from 'next-auth/react'
 import { useI18n } from '@/i18n/I18nProvider'
-import EngineMoatBanner from '@/components/marketing/EngineMoatBanner'
 import { useRequireLogin } from '@/contexts/LoginModalContext'
 import { isPlaceholderTranslation, toSafeFallbackText } from '@/i18n/utils'
-import BackButton from '@/components/ui/BackButton'
-import { useToast } from '@/components/ui/Toast'
+import { useToast } from '@/components/site/Toast'
 import { logger } from '@/lib/logger'
-import styles from './pricing.module.css'
+import { Facts } from '@/components/site/Article'
+import { Button } from '@/components/site/Button'
+import { Card, CardGrid } from '@/components/site/Card'
+import { Pack, PackList } from '@/components/site/PackList'
+import { Section } from '@/components/site/Section'
+import { SideTitles } from '@/components/site/SideTitles'
+import { StepSheet } from '@/components/site/StepSheet'
 import {
   CREDIT_PACKS,
   BASE_CREDIT_PRICE_KRW,
@@ -47,11 +50,9 @@ const creditPacks: CreditPackDisplay[] = (
   popular: CREDIT_PACKS[packId].popular,
 }))
 
-const faqKeys = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8']
 const PRICING_FALLBACKS: Record<string, string> = {
-  heroTitle: 'Simple, Pay-As-You-Go Pricing',
-  heroSub: 'Pay only for what you use. No subscription, no auto-renewal.',
-  paymentError: 'Payment service temporarily unavailable',
+  paymentError:
+    'We couldn’t open the payment page. Nothing was charged. Please try again in a moment.',
 }
 const SSR_PRICING_INDEX: Record<string, number> = SSR_PRICING_KEYS.reduce(
   (acc, key, idx) => {
@@ -61,55 +62,20 @@ const SSR_PRICING_INDEX: Record<string, number> = SSR_PRICING_KEYS.reduce(
   {} as Record<string, number>
 )
 
-// 인라인 장식 아이콘 — i18n/외부 의존 없는 순수 SVG. stroke 색은 CSS 에서 지정.
-function Check() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" strokeWidth={2} strokeLinecap="round" aria-hidden="true">
-      <polyline points="20 6 9 17 4 12" />
-    </svg>
-  )
-}
-
-function ShieldCheck() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M12 2 L20 6 V11 C20 16 16.5 20 12 22 C7.5 20 4 16 4 11 V6 Z" />
-      <polyline points="9 12 11 14 15 9.5" />
-    </svg>
-  )
-}
-
-function ClockIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <polyline points="12 7 12 12 15.5 14" />
-    </svg>
-  )
-}
-
 type Locale = 'en' | 'ko'
 
 interface PricingPageClientProps {
   initialLocale: Locale
   initialCopy: readonly string[]
+  /** What the server writes below the packs: how credits work, and the questions. */
+  children?: ReactNode
 }
 
-export default function PricingPageClient({ initialLocale, initialCopy }: PricingPageClientProps) {
+export default function PricingPageClient({
+  initialLocale,
+  initialCopy,
+  children,
+}: PricingPageClientProps) {
   const { locale: activeLocale, hydrated, t } = useI18n()
   const locale = activeLocale || initialLocale
   const isKo = locale === 'ko'
@@ -122,7 +88,6 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
   // 비로그인 결제 시도 → 바로 구글로 튕기지 않고 로그인 유도 모달(LoginRequiredModal)
   // 을 띄운다. 앱 다른 유료 액션(타로·상담사)과 동일한 UX.
   const requireLogin = useRequireLogin()
-  const [openFaq, setOpenFaq] = useState<number | null>(null)
   const [loadingCredit, setLoadingCredit] = useState<string | null>(null)
   // 전자상거래법 §17 ②항 5호 — 디지털 콘텐츠 청약철회 제한은 사용자가
   // 명시적으로 동의한 경우에만 적용된다. 이전엔 페이지 상단의 인라인 체크
@@ -294,246 +259,92 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
   }
 
   return (
-    <div className={styles.page}>
-      <div className={styles.backButton}>
-        <BackButton />
-      </div>
+    <>
+      {/* 동의는 구매 버튼을 누른 직후 RefundConsentModal 에서 받는다 (전상법 §17 ②항 5호 + EU CRD
+          Art.16(m)). 이 화면에 체크박스를 두면 못 보고 "결제가 안 열린다"는 문의가 온다. */}
+      <Section title={pt('creditPacks')} lead={pt('creditPacksDesc')}>
+        <PackList>
+          {creditPacks.map((pack) => {
+            const discountPercent = getCreditPackDiscount(pack.id)
 
-      <main className={styles.main}>
-        <div className={styles.stars} aria-hidden />
-
-        {/* Hero */}
-        <section className={styles.hero}>
-          <p className={styles.eyebrow}>{pt('eyebrow')}</p>
-          <h1 className={styles.mainTitle}>{pt('heroTitle')}</h1>
-          <p className={styles.mainSubtitle}>{pt('heroSub')}</p>
-          <div className={styles.nosub}>
-            {(isKo
-              ? ['구독 없음', '자동결제 없음', '무료 기능으로 시작']
-              : ['No subscription', 'No auto-renewal', 'Free features to start']
-            ).map((label) => (
-              <span key={label}>
-                <Check />
-                {label}
-              </span>
-            ))}
-          </div>
-        </section>
-
-        {/* 해자 — 결제 결정 직전에 "왜 ChatGPT보다 나은가"를 한눈에 */}
-        <EngineMoatBanner locale={isKo ? 'ko' : 'en'} />
-
-        {/* Credit Packs */}
-        <section className={styles.creditSection}>
-          <div className={styles.sectionHeader}>
-            <h2 className={styles.sectionTitle}>{pt('creditPacks')}</h2>
-            <p className={styles.sectionDesc}>{pt('creditPacksDesc')}</p>
-          </div>
-
-          {/* 인라인 동의 체크박스는 제거 — 결제 버튼 클릭 직후 RefundConsent
-              Modal 에서 명시 동의를 받는다 (전상법 §17 ②항 5호 + EU CRD
-              Art.16(m) 요구 충족). 이전엔 사용자가 체크박스 인지 못한 채
-              결제 버튼 누르고 "결제가 안 열린다"고 보고하는 회귀가 잦았다. */}
-
-          <div className={styles.creditGrid}>
-            {creditPacks.map((pack) => {
-              const discountPercent = getCreditPackDiscount(pack.id)
-
-              return (
-                <div
-                  key={pack.id}
-                  className={`${styles.creditCard} ${pack.popular ? styles.popularCredit : ''} ${
-                    pack.id === offeredPack ? styles.offeredCredit : ''
-                  }`}
+            return (
+              <Pack
+                key={pack.id}
+                id={packAnchor(pack.id)}
+                name={pt(`creditPackNames.${pack.nameKey}`)}
+                mark={pack.popular ? pt('bestValue') : undefined}
+                offered={pack.id === offeredPack}
+                price={isKo ? formatKrw(pack.price) : formatUsd(pack.priceEn)}
+                priceNote={isKo ? 'VAT 포함' : 'Tax included'}
+                amount={pack.readings}
+                unit={pt('readings')}
+                rate={
+                  <>
+                    {pt('perReading')}{' '}
+                    {isKo
+                      ? `${formatKrw(CREDIT_PACKS[pack.id].perCreditKrw)}`
+                      : `${formatUsd(CREDIT_PACKS[pack.id].perCreditUsd)}`}
+                    {discountPercent > 0 && <strong> -{discountPercent}%</strong>}
+                  </>
+                }
+              >
+                <Button
+                  kind={pack.popular ? 'main' : 'second'}
+                  compact
+                  data-testid={`buy-pack-${pack.id}`}
+                  aria-describedby={packAnchor(pack.id)}
+                  onClick={() => handleBuyCredit(pack.id)}
+                  disabled={loadingCredit !== null}
                 >
-                  {pack.popular && (
-                    <div className={styles.popularCreditBadge}>{pt('bestValue')}</div>
-                  )}
-                  <div className={styles.creditHeader}>
-                    <h3 id={packAnchor(pack.id)} tabIndex={-1} className={styles.creditName}>
-                      {pt(`creditPackNames.${pack.nameKey}`)}
-                    </h3>
-                    <div className={styles.creditPrice}>
-                      {isKo ? formatKrw(pack.price) : formatUsd(pack.priceEn)}
-                    </div>
-                    <div className={styles.vatNote}>{isKo ? 'VAT 포함' : 'Tax included'}</div>
-                  </div>
-                  <div className={styles.creditBody}>
-                    <div className={styles.creditReadings}>
-                      <span className={styles.creditNumber}>{pack.readings}</span>
-                      <span className={styles.creditLabel}>{pt('readings')}</span>
-                    </div>
-                    <div className={styles.perReading}>
-                      {pt('perReading')}{' '}
-                      {isKo
-                        ? `${formatKrw(CREDIT_PACKS[pack.id].perCreditKrw)}`
-                        : `${formatUsd(CREDIT_PACKS[pack.id].perCreditUsd)}`}
-                      {discountPercent > 0 && (
-                        <span className={styles.discountInline}>-{discountPercent}%</span>
-                      )}
-                    </div>
-                    <button
-                      className={`${styles.creditButton} ${pack.popular ? styles.creditButtonPopular : ''}`}
-                      data-testid={`buy-pack-${pack.id}`}
-                      onClick={() => handleBuyCredit(pack.id)}
-                      disabled={loadingCredit !== null}
-                    >
-                      {loadingCredit === pack.id ? '...' : pt('buyNow')}
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+                  {loadingCredit === pack.id ? '...' : pt('buyNow')}
+                </Button>
+              </Pack>
+            )
+          })}
+        </PackList>
 
-          {/* 팩 바로 아래 정직한 한 줄 — 일회성·갱신 없음 + 크레딧 종류별 실제 만료 규칙.
-              구매분: addBonusCredits 의 +3개월(= BONUS_CREDIT_EXPIRATION_MONTHS),
-              가입 보너스: initializeUserCredits 의 +90일(signupBonus.ts 거울, 테스트로 대조). */}
-          <p className={styles.packsNote} data-testid="packs-terms">
-            {isKo
-              ? `일회성 팩이에요 — 구독 없음, 자동 갱신 없음. 구매한 크레딧은 구매일로부터 ${BONUS_CREDIT_EXPIRATION_MONTHS}개월, 가입 보너스 ${SIGNUP_BONUS_CREDITS}크레딧은 가입일로부터 ${SIGNUP_BONUS_VALID_DAYS}일 동안 쓸 수 있어요.`
-              : `One-time packs — no subscription, nothing renews. Purchased credits expire ${BONUS_CREDIT_EXPIRATION_MONTHS} months after purchase; the ${SIGNUP_BONUS_CREDITS} free sign-up credits expire ${SIGNUP_BONUS_VALID_DAYS} days after sign-up.`}
-          </p>
-        </section>
-
-        {/* How It Works */}
-        <section className={styles.howItWorks}>
-          <div className={styles.sectionHeader}>
-            <h2 className={styles.sectionTitle}>{pt('howItWorks')}</h2>
-          </div>
-          <div className={styles.howItWorksGrid}>
-            <div className={styles.howItWorksCard}>
-              <div className={styles.howIcon}>1</div>
-              <h4>{pt('oneReading')}</h4>
-              <p>{pt('oneReadingDesc')}</p>
-            </div>
-            <div className={styles.howItWorksCard}>
-              <div className={styles.howIcon}>FREE</div>
-              <h4>{pt('freeFeature')}</h4>
-              <p>{pt('freeFeatureDesc')}</p>
-            </div>
-            <div className={styles.howItWorksCard}>
-              <div className={styles.howIcon}>3M</div>
-              <h4>{pt('validity')}</h4>
-              <p>{pt('validityDesc')}</p>
-            </div>
-          </div>
-        </section>
-
-        {/* FAQ */}
-        <section className={styles.faqSection}>
-          <div className={styles.sectionHeader}>
-            <h2 className={styles.sectionTitle}>{pt('faq')}</h2>
-          </div>
-
-          <ul className={styles.faqList}>
-            {faqKeys.map((key, idx) => {
-              const isOpen = openFaq === idx
-              const questionId = `faq-question-${idx}`
-              const answerId = `faq-answer-${idx}`
-
-              return (
-                <li key={key} className={`${styles.faqItem} ${isOpen ? styles.open : ''}`}>
-                  <button
-                    id={questionId}
-                    className={styles.faqQuestion}
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    aria-expanded={isOpen}
-                    aria-controls={answerId}
-                    type="button"
-                  >
-                    <span>{pt(`faqs.${key}`)}</span>
-                    <svg
-                      className={styles.faqArrow}
-                      viewBox="0 0 16 16"
-                      width="14"
-                      height="14"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <path
-                        d="M4 6l4 4 4-4"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                  </button>
-                  <div
-                    id={answerId}
-                    className={styles.faqAnswer}
-                    role="region"
-                    aria-labelledby={questionId}
-                    hidden={!isOpen}
-                  >
-                    {pt(`faqs.a${key.slice(1)}`)}
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-
-        {/* Trust strip — 환불 보장 + 사용한 만큼만 결제 */}
-        <section className={styles.trust}>
-          <div className={styles.trustCard}>
-            <div className={styles.trustIcon}>
-              <ShieldCheck />
-            </div>
-            <div>
-              <div className={styles.trustPill}>{isKo ? '안전' : 'Safe'}</div>
-              <h4>{pt('guarantee')}</h4>
-              <p>{pt('guaranteeDesc')}</p>
-            </div>
-          </div>
-          <div className={styles.trustCard}>
-            <div className={styles.trustIcon}>
-              <ClockIcon />
-            </div>
-            <div>
-              <div className={styles.trustPill}>{isKo ? '유연' : 'Flexible'}</div>
-              <h4>{isKo ? '사용한 만큼만 결제' : 'Pay only for what you use'}</h4>
-              <p>
-                {isKo
-                  ? '구독도, 자동결제도, 깜짝 청구도 없습니다. 리딩이 필요할 때 팩을 구매하면 끝입니다.'
-                  : 'No subscription, no auto-renewal, no surprise charges. Buy a pack when you want a reading — that’s it.'}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* CTA */}
-        <section className={styles.cta}>
-          <h2 className={styles.ctaTitle}>{pt('ctaTitle')}</h2>
-          <p className={styles.ctaSub}>{pt('ctaSub')}</p>
-          <div className={styles.ctaButtons}>
-            {/* 무료로 시작 — 로그인·크레딧 없이 바로 결과가 나오는 통합 리포트(/free 히어로와
-                같은 목적지). '/' 는 로그인이 필요한 상담 채팅이라 '무료' 약속과 어긋났다. */}
-            <Link href="/integrated-report" className={styles.ctaPrimary}>
-              {pt('startFree')}
-            </Link>
-            <Link href="/about" className={styles.ctaSecondary}>
-              {pt('learnMore')}
-            </Link>
-          </div>
-        </section>
-
-        {/* Footer — 기준 단가 + 공통 안내 (guarantee 카드에서 이동) */}
-        <footer className={styles.footer}>
-          <div className={styles.footerRef}>
-            {isKo
+        {/* 팩 바로 아래 정직한 한 줄 — 일회성·갱신 없음 + 크레딧 종류별 실제 만료 규칙.
+            구매분: addBonusCredits 의 +3개월(= BONUS_CREDIT_EXPIRATION_MONTHS),
+            가입 보너스: initializeUserCredits 의 +90일(signupBonus.ts 거울, 테스트로 대조). */}
+        <p data-testid="packs-terms">
+          {isKo
+            ? `일회성 팩이에요 — 구독 없음, 자동 갱신 없음. 구매한 크레딧은 구매일로부터 ${BONUS_CREDIT_EXPIRATION_MONTHS}개월, 가입 보너스 ${SIGNUP_BONUS_CREDITS}크레딧은 가입일로부터 ${SIGNUP_BONUS_VALID_DAYS}일 동안 쓸 수 있어요.`
+            : `One-time packs — no subscription, nothing renews. Purchased credits expire ${BONUS_CREDIT_EXPIRATION_MONTHS} months after purchase; the ${SIGNUP_BONUS_CREDITS} free sign-up credits expire ${SIGNUP_BONUS_VALID_DAYS} days after sign-up.`}
+        </p>
+        <Facts
+          items={[
+            isKo
               ? `기준 단가: 1 크레딧 ≈ ${formatKrw(BASE_CREDIT_PRICE_KRW)} (VAT 포함)`
-              : `Reference rate: 1 credit ≈ ${formatUsd(baseCreditPriceUsd)} (tax included)`}
-          </div>
-          <div>
+              : `Reference rate: 1 credit ≈ ${formatUsd(baseCreditPriceUsd)} (tax included)`,
+            isKo ? '모든 가격 VAT 포함' : 'All prices include tax',
+          ]}
+        />
+      </Section>
+
+      <SideTitles>{children}</SideTitles>
+
+      <CardGrid>
+        <Card as="h2" art="cups" title={pt('guarantee')}>
+          <p>{pt('guaranteeDesc')}</p>
+        </Card>
+        <Card as="h2" art="scales" title={isKo ? '한 번만 결제해요' : 'You pay once'}>
+          <p>
             {isKo
-              ? '© 2026 destinypal.com · 모든 가격 VAT 포함 · 크레딧은 구매일로부터 3개월 유효'
-              : '© 2026 destinypal.com · All prices include tax · Credits valid 3 months from purchase'}
-          </div>
-        </footer>
-      </main>
+              ? '리딩이 필요할 때 팩을 사면 끝이에요. 다음 달에 청구되는 금액은 없어요.'
+              : 'Buy a pack when you want a reading. There’s no bill next month.'}
+          </p>
+        </Card>
+      </CardGrid>
+
+      {/* 무료로 시작 — 로그인·크레딧 없이 바로 결과가 나오는 통합 리포트(/free 히어로와
+          같은 목적지). '/' 는 로그인이 필요한 상담 채팅이라 '무료' 약속과 어긋났다. */}
+      <StepSheet
+        wide
+        title={pt('ctaTitle')}
+        text={pt('ctaSub')}
+        button={{ href: '/integrated-report', label: pt('startFree') }}
+        also={{ href: '/about', label: pt('learnMore') }}
+      />
 
       {/* 이메일 보충 모달 — session.user.email 이 비어 있을 때만 노출.
           저장 성공 시 handleEmailSaved 에서 세션 갱신 후 RefundConsentModal
@@ -569,6 +380,6 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
         })()}
         locale={isKo ? 'ko' : 'en'}
       />
-    </div>
+    </>
   )
 }

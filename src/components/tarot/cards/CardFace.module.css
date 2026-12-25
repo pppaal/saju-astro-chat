@@ -1,0 +1,46 @@
+/* A tarot card lying on the page, as wide as the place it lies in. */
+.card {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+}
+
+.turned {
+  transform: rotate(180deg);
+}
+
+/* No picture known for this name: the back of a sheet, never the wrong card. */
+.empty {
+  aspect-ratio: 2 / 3;
+  background: var(--site-paper-deep);
+}
+
+/* ---------- MovingCard ---------- */
+
+.layers {
+  position: relative;
+}
+
+.over {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+
+.waiting {
+  visibility: hidden;
+}
+
+.ask {
+  margin-top: var(--site-gap-1);
+}
+
+/* People who asked their device for less motion are not offered any. */
+@media (prefers-reduced-motion: reduce) {
+  .ask {
+    display: none;
+  }
+}

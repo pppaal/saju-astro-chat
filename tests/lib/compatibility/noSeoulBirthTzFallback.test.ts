@@ -14,10 +14,9 @@ import { join } from 'node:path'
 const ROOT = join(__dirname, '..', '..', '..')
 
 const BIRTH_TZ_PATHS = [
-  'src/hooks/useCompatibilityForm.ts',
   'src/app/compatibility/lib/helpers.ts',
   'src/app/compatibility/counselor/page.tsx',
-  'src/app/compatibility/counselor/CompatPersonPickerModal.tsx',
+  'src/components/counselor/chat/PairWindow.tsx',
   'src/app/compatibility/counselor/useCompatCounselorChat.ts',
   'src/app/compatibility/free/page.tsx',
   'src/app/api/compatibility/counselor/route.ts',
@@ -38,9 +37,8 @@ describe('궁합·초대 출생 tz 경로 — Asia/Seoul 리터럴 없음 (G13)'
 
   it('화면 경로는 같은 resolver(resolveBirthTimezoneOnDevice)를 쓴다', () => {
     for (const rel of [
-      'src/hooks/useCompatibilityForm.ts',
       'src/app/compatibility/counselor/page.tsx',
-      'src/app/compatibility/counselor/CompatPersonPickerModal.tsx',
+      'src/components/counselor/chat/PairWindow.tsx',
       'src/app/compatibility/counselor/useCompatCounselorChat.ts',
       'src/app/compatibility/free/page.tsx',
     ]) {

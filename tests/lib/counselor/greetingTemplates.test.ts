@@ -104,7 +104,7 @@ describe('pickGreeting (운명상담사 hero 인사 픽)', () => {
     for (let s = 0; s < 12; s++) {
       seen.add(pickGreeting({ lang: 'en', tz: 'UTC', seed: s }))
     }
-    expect(seen).toContain('Good morning.')
+    expect(seen).toContain('Good morning. What’s on your mind?')
   })
 
   it('영어 + 이름 → {name} 치환', () => {

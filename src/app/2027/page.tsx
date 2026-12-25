@@ -14,6 +14,8 @@ import { notFound } from 'next/navigation'
 import { generateLocalizedMetadata, getServerLocale } from '@/components/seo/SEO'
 import YearPreview from '@/components/yearReport/YearPreview'
 import styles from '@/components/yearReport/yearCalendar.module.css'
+import { ButtonLink } from '@/components/site/Button'
+import { SitePage } from '@/components/site/SitePage'
 import BirthRequiredFallback from '../calendar/birth-required'
 import { hasBirthQuery } from '../calendar/birthPageMeta'
 import {
@@ -45,15 +47,15 @@ export async function generateMetadata({
   const meta = generateLocalizedMetadata(
     {
       en: {
-        title: 'Your 2027 Calendar',
+        title: 'Your 2027 Destiny Calendar by Birth Date',
         description:
-          'Your 2027 as a real calendar: the weeks when Korean saju and your birth chart land on the same part of your life, in plain words. See your first key weeks free.',
-        keywords: ['2027 horoscope', 'Fire Goat 2027', 'saju 2027', 'Ipchun', 'DestinyPal'],
+          'Your key weeks of 2027 from your birth date, by Korean and Western astrology. The first ones are free, no sign-in. The whole year costs credits.',
+        keywords: ['2027 by birth date', '2027 calendar', 'saju 2027', 'Fire Goat', 'DestinyPal'],
       },
       ko: {
-        title: '나의 2027 달력',
+        title: '생년월일로 보는 나의 2027 달력',
         description:
-          '사주와 내 출생 차트가 같은 삶의 쪽에 닿는 몇 주를 진짜 달력으로. 첫 중요한 몇 주는 무료로 봐요.',
+          '2027년에 나에게 중요한 몇 주를 생년월일로 짚어 드려요. 첫 몇 주는 무료이고 로그인은 필요 없어요. 한 해 전체는 크레딧이 들어요.',
         keywords: ['2027 운세', '정미년', '2027 사주', '입춘', 'DestinyPal'],
       },
       canonicalUrl: `${baseUrl}/2027`,
@@ -89,20 +91,26 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
   // 먼저 보여 주고 버튼으로 폼을 연다. 닫으면 이 화면에 남는다(FX-07).
   if (data.kind === 'gate') {
     return (
-      <YearLanding
-        lang={data.lang}
-        year={YEAR_REPORT_TARGET_YEAR}
-        price={YEAR_REPORT_PRICE_CREDITS}
-        signedIn={data.signedIn}
-        newYear={await landingNewYear(data.lang)}
-      />
+      <SitePage locale={data.lang} action={null}>
+        <YearLanding
+          lang={data.lang}
+          year={YEAR_REPORT_TARGET_YEAR}
+          price={YEAR_REPORT_PRICE_CREDITS}
+          signedIn={data.signedIn}
+          newYear={await landingNewYear(data.lang)}
+        />
+      </SitePage>
     )
   }
   if (data.kind === 'need-tz') {
     return (
-      <Suspense fallback={null}>
-        <ViewerTzBridge lang={data.lang} />
-      </Suspense>
+      <SitePage locale={data.lang} action={null}>
+        <div className={styles.opening}>
+          <Suspense fallback={null}>
+            <ViewerTzBridge lang={data.lang} />
+          </Suspense>
+        </div>
+      </SitePage>
     )
   }
   if (data.kind === 'rate-limited') {
@@ -111,13 +119,15 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
   // 계산 실패 — 같은 안내에 '다시 시도'와 '생년 정보 고치기'를 단다(예전엔 문장 하나뿐).
   if (data.kind === 'error') {
     return (
-      <YearLanding
-        lang={data.lang}
-        year={YEAR_REPORT_TARGET_YEAR}
-        price={YEAR_REPORT_PRICE_CREDITS}
-        signedIn={data.signedIn}
-        mode="error"
-      />
+      <SitePage locale={data.lang} action={null}>
+        <YearLanding
+          lang={data.lang}
+          year={YEAR_REPORT_TARGET_YEAR}
+          price={YEAR_REPORT_PRICE_CREDITS}
+          signedIn={data.signedIn}
+          mode="error"
+        />
+      </SitePage>
     )
   }
 
@@ -134,9 +144,11 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
           `You already have your ${year} calendar for this birth profile`
         )}
       </h2>
-      <Link href={`/year-report/${data.owned.reportId}`} className={styles.payBtn}>
-        {L(`내 ${year} 달력 열기`, `Open your ${year} calendar`)}
-      </Link>
+      <div className={styles.payOpen}>
+        <ButtonLink wide href={`/year-report/${data.owned.reportId}`}>
+          {L(`내 ${year} 달력 열기`, `Open your ${year} calendar`)}
+        </ButtonLink>
+      </div>
     </section>
   ) : (
     <UnlockYearReport
@@ -151,7 +163,7 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
   )
   const ownedNote =
     !data.owned.reportId && data.owned.hasAny ? (
-      <p className={styles.fine} style={{ marginTop: 40 }}>
+      <p className={styles.fineGap}>
         <Link href="/year-report">
           {L(`계정에 보관된 ${year} 달력 보기`, `See the ${year} calendars saved to your account`)}
         </Link>
@@ -159,12 +171,14 @@ export default async function YearTeaserPage({ searchParams }: { searchParams: P
     ) : null
 
   return (
-    <YearPreview
-      view={preview}
-      tz={data.tz}
-      serverToday={data.serverToday}
-      pay={pay}
-      ownedNote={ownedNote}
-    />
+    <SitePage locale={lang} action={null}>
+      <YearPreview
+        view={preview}
+        tz={data.tz}
+        serverToday={data.serverToday}
+        pay={pay}
+        ownedNote={ownedNote}
+      />
+    </SitePage>
   )
 }

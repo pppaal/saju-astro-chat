@@ -70,8 +70,9 @@ export interface ExactContactsInput {
 }
 
 const MINUTE = 60_000
-/** 샘플 격자 — 2시간(달 ~1.1°). */
-const STEP = 2 * 60 * MINUTE
+/** 샘플 격자 — 2시간(달 ~1.1°). 달 위상(lunations)도 같은 격자를 쓴다. */
+export const SKY_GRID_STEP = 2 * 60 * MINUTE
+const STEP = SKY_GRID_STEP
 
 const n360 = (x: number) => ((x % 360) + 360) % 360
 /** −180 < x ≤ 180 */
@@ -87,6 +88,32 @@ export function sweLongitudeAt(body: FastBody, utcMs: number): number {
   if (typeof id !== 'number') throw new Error(`unknown body ${body}`)
   const jd = utcMs / 86_400_000 + 2_440_587.5
   return extractSwissLongitude(sw.swe_calc_ut(jd, id, sw.SEFLG_SPEED))
+}
+
+/**
+ * 격자 순간의 황경 기억 — 하늘은 누구에게나 같다. 격자는 절대 시각(2시간 배수)이라 같은 달을 여는
+ * 사람은 모두 같은 ~1,900 개를 계산했다(새 사람 한 달 계산의 약 1/6). 한 번 계산한 값은 그 서버가
+ * 다시 쓴다. 입력(천체 · 순간)이 답을 정하므로 결과는 같다. 격자 밖(이분법의 분)은 기억하지 않는다.
+ * 약 한 해치를 넘으면 비우고 다시 채운다.
+ */
+const GRID_LON_MAX = 24_000
+const gridLon = new Map<FastBody, Map<number, number>>()
+let gridLonSize = 0
+
+export function skyLongitudeAt(body: FastBody, utcMs: number): number {
+  if (utcMs % SKY_GRID_STEP !== 0) return sweLongitudeAt(body, utcMs)
+  const hit = gridLon.get(body)?.get(utcMs)
+  if (hit !== undefined) return hit
+  const lon = sweLongitudeAt(body, utcMs)
+  if (gridLonSize >= GRID_LON_MAX) {
+    gridLon.clear()
+    gridLonSize = 0
+  }
+  const byTime = gridLon.get(body) ?? new Map<number, number>()
+  if (byTime.size === 0) gridLon.set(body, byTime)
+  byTime.set(utcMs, lon)
+  gridLonSize++
+  return lon
 }
 
 /** 현지 벽시계 자정 → UTC ms. 자정이 서머타임 공백이면 그 뒤 첫 순간. */
@@ -115,7 +142,7 @@ function addDays(dateIso: string, n: number): string {
  */
 export function exactFastContacts(input: ExactContactsInput): ExactContact[] {
   const { points, ascLongitude, timeZone, firstDate, lastDate } = input
-  const lonAt = input.longitudeAt ?? sweLongitudeAt
+  const lonAt = input.longitudeAt ?? skyLongitudeAt
   const t0 = localMidnightUtc(firstDate, timeZone)
   const t1 = localMidnightUtc(addDays(lastDate, 1), timeZone)
   if (!(t1 > t0) || points.length === 0) return []

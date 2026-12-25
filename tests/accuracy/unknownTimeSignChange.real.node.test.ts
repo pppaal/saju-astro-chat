@@ -16,11 +16,13 @@ import { beforeAll, expect, it, vi } from 'vitest'
 vi.unmock('swisseph')
 vi.unmock('@/lib/astrology/foundation/ephe')
 
-vi.mock('@/components/report/integrated/IntegratedReport.module.css', () => ({
-  default: new Proxy({}, { get: (_t, k) => k }),
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/integrated-report',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }))
-vi.mock('@/components/report/integrated/viral/ViralTopCard.module.css', () => ({
-  default: new Proxy({}, { get: (_t, k) => k }),
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ status: 'unauthenticated', data: null }),
 }))
 
 const { describeRealEphemeris } = await import('../helpers/realEphemeris')
@@ -32,7 +34,9 @@ const { buildPlainMonth } = await import('@/lib/calendar-engine/plain/buildPlain
 const { plainNatalOf } = await import('@/app/calendar/plainMonthServer')
 const { buildReportContext } = await import('@/app/(main)/integrated-report/buildReportContext')
 const { buildCrossRows, natalToReportData } = await import('@/components/report/integrated/adapter')
-const { IntegratedReport } = await import('@/components/report/integrated/IntegratedReport')
+const { ReportView } = await import('@/components/report/paper/ReportView')
+const { ToastProvider } = await import('@/components/ui/Toast')
+const { I18nProvider } = await import('@/i18n/I18nProvider')
 const { CompatNatalOverlay } = await import('@/app/compatibility/counselor/CompatNatalOverlay')
 const { generateChartSummary } = await import('@/lib/report/local-report-generator')
 const { buildYearReportFacts } = await import('@/lib/destiny/yearReport/facts')
@@ -104,6 +108,26 @@ const text = (html: string) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, ' ')
+
+/** The words of the full report, folded parts too, as /integrated-report draws them. */
+const reportText = (ctx: Record<string, unknown>, lang: 'en' | 'ko') => {
+  const data = natalToReportData(ctx, lang, NOW)
+  const view = React.createElement(ReportView, {
+    data,
+    cross: buildCrossRows(ctx, lang, NOW),
+    lang,
+    query: '',
+  })
+  return text(
+    renderToStaticMarkup(
+      React.createElement(
+        I18nProvider,
+        { initialLocale: lang } as never,
+        React.createElement(ToastProvider, null as never, view)
+      )
+    )
+  ).replace(/\u2060/g, '')
+}
 
 const factsOf = (birthDate: string, timezone: string, latitude: number, longitude: number) =>
   collectAstroFacts(
@@ -203,17 +227,9 @@ describeRealEphemeris('unknown birth time — signs that change during the birth
       from: 'Can',
       to: 'Leo',
     })
-    const html = text(
-      renderToStaticMarkup(
-        React.createElement(IntegratedReport, {
-          data,
-          cross: buildCrossRows(ctx, 'en', NOW),
-          lang: 'en',
-        })
-      )
-    )
-    expect(html).toMatch(/Lilith Cancer \/ Leo/)
-    expect(html).toMatch(/True Node, Lilith changed sign on the day you were born/)
+    const html = reportText(ctx, 'en')
+    expect(html).toContain('Cancer or Leo')
+    expect(html).toMatch(/your .*North Node.* and .* changed sign on the day you were born/)
   })
 
   it('calendar page: the chart in plain words and the life intro name both Sun signs', async () => {
@@ -271,23 +287,15 @@ describeRealEphemeris('unknown birth time — signs that change during the birth
     )
     expect(cross.rows.length).toBeGreaterThan(3)
     for (const lang of ['en', 'ko'] as const) {
-      const html = text(
-        renderToStaticMarkup(
-          React.createElement(IntegratedReport, {
-            data: natalToReportData(ctx, lang, NOW),
-            cross: buildCrossRows(ctx, lang, NOW),
-            lang,
-          })
-        )
-      )
+      const html = reportText(ctx, lang)
       if (lang === 'en') {
-        expect(html).toContain('Aries / Taurus')
-        expect(html).toMatch(/Your Sun moved from Aries to Taurus at about 02:2\d on the day/)
-        expect(html).toContain('Sun changed sign on the day you were born')
-        expect(html).not.toContain('star placements are all still accurate')
+        expect(html).toContain('Aries or Taurus')
+        expect(html).toMatch(/Your Sun moved from Aries to Taurus at about 2:2\d AM on the day/)
+        expect(html).toContain('your Sun changed sign on the day you were born')
+        expect(html).toContain('we show both signs instead of picking one')
       } else {
-        expect(html).toContain('양 / 황소')
-        expect(html).toMatch(/02:2\d쯤 태양의 자리가 양 자리에서 황소 자리로 옮겨 갔어요/)
+        expect(html).toContain('양자리 또는 황소자리')
+        expect(html).toMatch(/2:2\d쯤 태양의 자리가 양자리에서 황소자리로 옮겨 갔어요/)
       }
     }
   })

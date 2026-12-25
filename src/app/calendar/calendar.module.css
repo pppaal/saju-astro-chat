@@ -1,0 +1,54 @@
+/* The first visit to /calendar: the example month, and the form below it or beside it. */
+
+.cold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--site-gap-7);
+  margin-top: var(--site-gap-6);
+}
+
+/* As high as the form, which is sent a moment after the rest. */
+.formSpace {
+  min-height: 54.75rem;
+}
+
+@media (min-width: 480px) {
+  .formSpace {
+    min-height: 44.8rem;
+  }
+}
+
+/* Down to the form. On a wide screen the form is already there. */
+@media (min-width: 960px) {
+  .cold {
+    grid-template-columns: minmax(0, 27rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .jump {
+    display: none;
+  }
+}
+
+/* The text of /calendar/how, under its first sentences. */
+.how {
+  margin-top: var(--site-gap-6);
+}
+
+/* A second sentence in a notice (birth-required.tsx). */
+.more {
+  max-width: 34rem;
+  margin-top: var(--site-gap-3);
+}
+
+/* While this device is asked for a birthday: as high as the card that may follow. */
+.wait {
+  display: grid;
+  place-items: center;
+  min-height: 60svh;
+}
+
+.how .back {
+  display: inline-block;
+  padding-block: 11px;
+}

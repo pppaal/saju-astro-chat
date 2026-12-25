@@ -55,7 +55,7 @@ function ruleFor(pathname: string, params: URLSearchParams): ResultRule | null {
 }
 
 /**
- * 지금 화면이 출생 쿼리 결과면 가상 경로, 아니면 null. 'date' 가 비어 있지 않고(BirthGate · /2027
+ * 지금 화면이 출생 쿼리 결과면 가상 경로, 아니면 null. 'date' 가 비어 있지 않고(BirthStart · /2027
  * 폼이 만드는 쿼리 — buildReportBirthQuery) 그 경로가 요구하는 쿼리(/2027 의 vtz)가 있을 때만.
  */
 export function resultViewPath(pathname: string | null | undefined, search: string): string | null {

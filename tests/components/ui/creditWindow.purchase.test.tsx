@@ -22,13 +22,15 @@ vi.mock('next/navigation', () => ({
 import { I18nProvider, useI18n } from '@/i18n/I18nProvider'
 import { CreditModalProvider, useCreditModal } from '@/contexts/CreditModalContext'
 import { apiFetch } from '@/lib/api/ApiClient'
+// The site fetches the window's code when it opens. Here it is there from the start: no test waits for it.
+import '@/components/ui/CreditDepletedModal'
 
 // The dictionary is loaded once per file; on a busy computer that takes longer than the usual second.
 configure({ asyncUtilTimeout: 10_000 })
 
 const starter = CREDIT_PACKS.starter
 /** The button that buys the first-purchase pack, with the price of the price list. */
-const BUY = `$${starter.pricing.usd.toFixed(2)} Start now`
+const BUY = `Get it for $${starter.pricing.usd.toFixed(2)}`
 const HERE = '/destiny-counselor?name=Dana&question=What%20now'
 
 /** What the server says to a question when the account is empty. */
@@ -247,7 +249,7 @@ describe('the way to the price page', () => {
     }
   )
 
-  it.each(['Later', 'Close'])('"%s" writes nothing and buys nothing', async (name) => {
+  it.each(['Later'])('"%s" writes nothing and buys nothing', async (name) => {
     await open('ask')
     await starterButton()
     storage.length = 0

@@ -14,7 +14,7 @@ If you don't know your exact birth time, you can still get a useful reading from
 
 ## How to Read Your Saju for Free, Step by Step
 
-1. **Get your Four Pillars calculated.** An online Saju calculator turns your birth data into the eight characters (사주팔자) of the four pillars.
+1. **Get your Four Pillars calculated.** An online Saju calculator turns your birth data into the eight characters (사주팔자) of the four pillars. Ours is free and needs no sign-in: [see your saju reading](/integrated-report).
 2. **Find your Day Master.** The Heavenly Stem of your day pillar represents *you* — your core self. Everything else is read in relation to it.
 3. **Look at the Five Elements balance.** Which elements are strong, and which are missing? Balance and imbalance hint at natural strengths and the areas you may want to develop.
 4. **Read the relationships between pillars.** Elements that support or clash with your Day Master shape how you experience people, work, and timing.

@@ -5,35 +5,12 @@ import { generateJsonLd, generateLocalizedMetadata, getServerLocale } from '@/co
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
 
-const faqs = [
-  {
-    question: 'How accurate is DestinyPal?',
-    answer:
-      'We combine Saju, Western Astrology, Tarot, and advanced AI to provide integrated readings, cross-referencing Eastern and Western systems for deeper insights.',
-  },
-  {
-    question: 'What is the Destiny Counselor?',
-    answer:
-      'The Destiny Counselor is our signature AI counseling feature that reads your Saju chart together with your astrological birth chart to give practical guidance.',
-  },
-  {
-    question: 'Is my data secure?',
-    answer:
-      'We apply industry-standard safeguards to protect account and payment data where supported and as applicable.',
-  },
-  {
-    question: 'What payment methods are accepted?',
-    answer:
-      'We accept major credit/debit cards through Stripe. Local payment methods may be available by region.',
-  },
-]
-
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale()
   return generateLocalizedMetadata(
     {
       en: {
-        title: 'FAQ — DestinyPal AI Saju, Tarot & Astrology Help',
+        title: 'DestinyPal FAQ: Readings, Credits, Refunds, Account',
         description:
           'Find answers to common questions about DestinyPal AI Saju, tarot, astrology readings, payments, accounts, and technical support.',
         keywords: [
@@ -74,15 +51,9 @@ export default function FaqLayout({ children }: { children: ReactNode }) {
     url: `${baseUrl}/faq`,
   })
 
-  const faqJsonLd = generateJsonLd({
-    type: 'FAQPage',
-    faqs,
-  })
-
   return (
     <>
       <JsonLd data={pageJsonLd} />
-      <JsonLd data={faqJsonLd} />
       {children}
     </>
   )

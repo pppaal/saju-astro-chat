@@ -1,0 +1,124 @@
+/* What a friend sees behind a shared link. */
+
+/* Stronger than the rule for every paragraph of a page. */
+.lead.lead {
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  line-height: 1.45;
+}
+
+.note {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+/* ---------- One day ---------- */
+
+.day {
+  display: grid;
+  gap: var(--site-gap-3) var(--site-gap-5);
+  align-items: center;
+  padding: var(--site-gap-5);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+}
+
+/* With its mark. On a phone the sentence runs below both: beside the mark it would be a thin strip. */
+.day[data-drawn] {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.day[data-drawn] > p {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 640px) {
+  .day[data-drawn] > svg {
+    grid-row: 1 / 3;
+  }
+
+  .day[data-drawn] > p {
+    grid-column: 2;
+  }
+}
+
+.day > svg {
+  stroke-width: 1.4;
+}
+
+.day p,
+.day h2 {
+  margin: 0;
+}
+
+/* ---------- What the two systems say ---------- */
+
+.sides {
+  display: grid;
+  gap: var(--site-gap-3);
+}
+
+.sides p {
+  margin: 0;
+}
+
+.sides b {
+  display: block;
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+@media (min-width: 640px) {
+  .sides {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sides .note {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Cards ---------- */
+
+.asked {
+  color: var(--site-ink);
+  font-size: var(--site-text-lead);
+  line-height: 1.4;
+}
+
+.asked .note {
+  display: block;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+  gap: var(--site-gap-4) var(--site-gap-3);
+  padding: 0;
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  line-height: 1.3;
+  list-style: none;
+}
+
+.cards[data-few] {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 172px));
+}
+
+.cards img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: var(--site-gap-2);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+}
+
+.cards [data-turned] {
+  transform: rotate(180deg);
+}
+
+.cards .note {
+  display: block;
+}

@@ -29,7 +29,7 @@
  * 복사본은 'main-copy' kept 로 두고 1단계처럼 리터럴 값을 정본과 비교한다. 예외: 캘린더 어댑터
  * toDay(3acdecb)·shared(c871fdd)는 계획 1.4 대로 교체를 가져와 via 로 잠근다. v9 · SEO 전용
  * 파일(viralArchetype · crossType · iljuProfile · ilganCompat · elementCounts)은 이 브랜치에 없어
- * 목록에서 뺐다. main 의 toHourMoon 에는 BRANCH_HANGUL 복사본이 없고, yearly-fortune-generator 의
+ * 목록에서 뺐다. main 의 toHourMoon 에는 BRANCH_HANGUL 복사본이 없고, seo-posts/ganjiTables 의
  * 객체 배열은 아래 import 값 비교가 잠근다.
  */
 import { describe, it, expect } from 'vitest'
@@ -63,7 +63,7 @@ import { EL_EN as NATAL_CROSS_EL_EN } from '@/lib/report/natalCrossShared'
 import { ELEMENT_EN as CALENDAR_VIEW_ELEMENT_EN } from '@/components/calendar/adapters/shared'
 import { elLabel } from '@/lib/compatibility/compatChartLabels'
 import { STEM_ORDER, BRANCH_ORDER } from '@/lib/saju/pillar-lookup/constants'
-import { HEAVENLY_STEMS, EARTHLY_BRANCHES } from '@/data/yearly-fortune-generator'
+import { HEAVENLY_STEMS, EARTHLY_BRANCHES } from '@/data/seo-posts/ganjiTables'
 import { KO_TO_SAJU_ELEMENT } from '@/lib/saju/elementBridge'
 import { normalizeStem, normalizeBranch } from '@/lib/saju/stemBranchUtils'
 import { normalizeBranchName as relationsNormalizeBranch } from '@/lib/saju/relations'
@@ -785,7 +785,7 @@ describe('table SSOT — export 된 복사본이 정본과 같다', () => {
     expect(BRANCH_ORDER).toEqual(BRANCH_NAMES)
   })
 
-  it('yearly-fortune-generator HEAVENLY_STEMS: 순서·한글 음·오행(Wood 표기)·음양', () => {
+  it('seo-posts/ganjiTables HEAVENLY_STEMS: 순서·한글 음·오행(Wood 표기)·음양', () => {
     expect(HEAVENLY_STEMS.map((s) => s.hanja)).toEqual(STEM_NAMES)
     expect(HEAVENLY_STEMS.map((s) => s.ko)).toEqual(STEM_HANGUL)
     expect(HEAVENLY_STEMS.map((s) => s.element)).toEqual(
@@ -794,7 +794,7 @@ describe('table SSOT — export 된 복사본이 정본과 같다', () => {
     expect(HEAVENLY_STEMS.map((s) => s.yin)).toEqual(STEMS.map((s) => s.yin_yang === '음'))
   })
 
-  it('yearly-fortune-generator EARTHLY_BRANCHES: 순서·한글 음', () => {
+  it('seo-posts/ganjiTables EARTHLY_BRANCHES: 순서·한글 음', () => {
     expect(EARTHLY_BRANCHES.map((b) => b.hanja)).toEqual(BRANCH_NAMES)
     expect(EARTHLY_BRANCHES.map((b) => b.ko)).toEqual(BRANCH_HANGUL)
   })

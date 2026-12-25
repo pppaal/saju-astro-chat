@@ -3,9 +3,10 @@
 /* 한 파일로 전부 달력에 — 표시한 날(생일 빼고) + 모든 구간. Apple · Outlook · 컴퓨터의 Google.
    보관된 리포트면 서버 라우트 링크(?ref=all — 주인만), 아니면 기기에서 파일을 만든다. */
 
+import { Button, buttonLook } from '@/components/site/Button'
 import type { ViewLang, YearCalendarView } from '@/lib/destiny/yearReport/calendarViewTypes'
 import { useYearCalendar } from './YearCalendarContext'
-import { IconPlus, cx, downloadIcs, pick } from './ui'
+import { PenMark, downloadIcs, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
 export default function AddAll({
@@ -51,19 +52,16 @@ export default function AddAll({
         )}
       </p>
       {icsHref ? (
-        <a className={cx(styles.btn, styles.big, styles.primary)} href={icsHref('all')}>
-          <IconPlus />
+        // 파일을 받는 서버 주소 — 앱 안 이동(next/link)이 아니라 보통 링크.
+        <a className={buttonLook({})} href={icsHref('all')}>
+          <PenMark id="add" className={styles.mark} />
           {L('날짜 전부 받기 (.ics)', 'Download all dates (.ics)')}
         </a>
       ) : (
-        <button
-          type="button"
-          className={cx(styles.btn, styles.big, styles.primary)}
-          onClick={() => downloadIcs(files.all, files.stamp, files.name)}
-        >
-          <IconPlus />
+        <Button onClick={() => downloadIcs(files.all, files.stamp, files.name)}>
+          <PenMark id="add" className={styles.mark} />
           {L('날짜 전부 받기 (.ics)', 'Download all dates (.ics)')}
-        </button>
+        </Button>
       )}
     </section>
   )

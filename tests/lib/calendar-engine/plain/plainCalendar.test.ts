@@ -24,13 +24,14 @@ import {
   KIND_WORDS,
   HOW_DECIDES,
   UI_KEYS,
+  drawnState,
   drawnTitle,
   tagWords,
   verdictWords,
   ui,
   say,
 } from '@/lib/calendar-engine/plain/plainWords'
-import type { PlainEvidence, ReasonTag } from '@/lib/calendar-engine/plain/plainTypes'
+import type { DayKind, PlainEvidence, ReasonTag } from '@/lib/calendar-engine/plain/plainTypes'
 import {
   dayActionPoolEntries,
   deriveDayActionRefs,
@@ -388,6 +389,23 @@ describe('plain wording is honest and paired', () => {
         else cleanKo('how head', p.ko)
       }
     }
+  })
+
+  it('the help page and the no-time note name only the marks the calendar draws', () => {
+    // 칸에 그리지 않는 종류의 이름('Uneven' · 'Ordinary')은 달력 어디에도 없다 — 설명에도 없어야 한다.
+    const undrawn = (Object.keys(KIND_WORDS) as DayKind[]).filter((k) => drawnState(k) === 'none')
+    expect(undrawn).toEqual(['mixed', 'ordinary'])
+    const marks = HOW_DECIDES.sections[0].items ?? []
+    const texts = [ui('tuNoteText', 'en'), ...marks.flatMap((i) => [i.lead.en, i.text.en])]
+    for (const k of undrawn) {
+      for (const t of texts) expect(t).not.toContain(KIND_WORDS[k].word.en)
+      for (const i of marks) expect(i.lead.ko).not.toContain(KIND_WORDS[k].word.ko)
+    }
+    // 열쇠 줄의 네 이름을 모두 설명한다: Good · Best · Take it easy · No mark.
+    const all = texts.join(' ')
+    for (const k of ['good', 'best', 'easy'] as const) expect(all).toContain(KIND_WORDS[k].word.en)
+    expect(marks.map((i) => i.lead.en)).toContain('No mark (in-between):')
+    expect(ui('keyNone', 'en')).toBe('No mark: in-between')
   })
 
   it('sentence helpers are clean and grammatical in English', () => {

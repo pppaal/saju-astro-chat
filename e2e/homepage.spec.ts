@@ -31,33 +31,22 @@ test.describe('Homepage & Navigation', () => {
     expect(linkCount).toBeGreaterThan(0)
   })
 
-  test('should navigate to key pages', async ({ page }) => {
-    // Navigate to saju page
-    await page.goto('/saju', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-    expect(page.url()).toContain('/saju')
+  test('old addresses still lead to a page that lives', async ({ request }) => {
+    // Without a browser: the pages behind them have tests of their own.
+    for (const [old, now] of [
+      ['/saju', '/integrated-report'],
+      ['/destiny-map', '/destiny-counselor'],
+    ]) {
+      const answer = await request.get(old, { maxRedirects: 0 })
+      expect(answer.status()).toBe(308)
+      expect(new URL(answer.headers().location, answer.url()).pathname).toBe(now)
+    }
+  })
 
-    // Verify saju page has content
-    const sajuText = await page.locator('body').textContent()
-    expect(sajuText!.includes('사주') || sajuText!.includes('Saju') || sajuText!.length > 100).toBe(
-      true
-    )
-
-    // Navigate to tarot page
+  test('should open the tarot page', async ({ page }) => {
     await page.goto('/tarot', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-    expect(page.url()).toContain('/tarot')
-
-    // Verify tarot page has content
-    const tarotText = await page.locator('body').textContent()
-    expect(
-      tarotText!.includes('타로') || tarotText!.includes('Tarot') || tarotText!.length > 100
-    ).toBe(true)
-
-    // Navigate to destiny-map page
-    await page.goto('/destiny-map', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-    expect(page.url()).toContain('/destiny-map')
+    await expect(page).toHaveURL(/\/tarot/)
+    await expect(page.locator('body')).toContainText(/tarot|타로/i)
   })
 
   test('should be responsive on mobile', async ({ page }) => {
@@ -85,13 +74,16 @@ test.describe('Homepage & Navigation', () => {
     expect(content).toContain('width=device-width')
   })
 
-  test('should display feature cards or sections on homepage', async ({ page }) => {
+  test('should show one link for every thing people can do here', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
-
-    // Homepage should have multiple sections or feature cards
-    const sections = page.locator('section, [class*="card"], [class*="feature"]')
-    const sectionCount = await sections.count()
-    expect(sectionCount).toBeGreaterThan(0)
+    for (const place of [
+      '/calendar',
+      '/destiny-counselor',
+      '/tarot/daily',
+      '/compatibility/free',
+    ]) {
+      await expect(page.locator(`main nav a[href^="${place}"]`)).toHaveCount(1)
+    }
   })
 
   test('should have clickable links that work', async ({ page }) => {
@@ -133,6 +125,7 @@ test.describe('Static Pages', () => {
 
     // Pricing page should have price-related content
     const hasPricingContent =
+      bodyText!.includes('credits') ||
       bodyText!.includes('₩') ||
       bodyText!.includes('가격') ||
       bodyText!.includes('구독') ||
@@ -191,13 +184,8 @@ test.describe('Static Pages', () => {
     expect(hasTermsContent).toBe(true)
   })
 
-  test('should load contact page with form', async ({ page }) => {
+  test('should load contact page with a way to write to us', async ({ page }) => {
     await page.goto('/contact', { waitUntil: 'domcontentloaded' })
-    await expect(page.locator('body')).toBeVisible()
-
-    // Contact page should have form elements or contact info
-    const formElements = page.locator('form, input, textarea, [class*="contact"]')
-    const count = await formElements.count()
-    expect(count).toBeGreaterThan(0)
+    await expect(page.locator('main a[href^="mailto:"]').first()).toBeVisible()
   })
 })

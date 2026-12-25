@@ -1,0 +1,116 @@
+/* On a phone every pack is three short lines with the price and the button at the right.
+   From 768px on it is one line, and the same things stand under each other. */
+.packs {
+  margin: 0;
+  padding: 0;
+  border-top: var(--site-line);
+  list-style: none;
+}
+
+.pack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, auto);
+  grid-template-areas:
+    'name price'
+    'amount price'
+    'rate buy';
+  gap: 2px var(--site-gap-4);
+  align-items: center;
+  padding-block: var(--site-gap-4);
+  border-bottom: var(--site-line-thin);
+}
+
+.pack:last-child {
+  border-bottom: var(--site-line);
+}
+
+.marked,
+.offered {
+  margin-inline: calc(-1 * var(--site-gap-3));
+  padding-inline: var(--site-gap-3);
+}
+
+.marked {
+  background: var(--site-sheet);
+}
+
+/* The frame says where the focus is, so the name needs no second one. */
+.offered {
+  border-radius: var(--site-corner);
+  outline: 3px solid var(--site-ink);
+}
+
+.offered h3:focus-visible {
+  outline: none !important;
+}
+
+.name {
+  grid-area: name;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--site-gap-3);
+}
+
+.name > span {
+  color: var(--site-seal-deep);
+  font-size: var(--site-text-small);
+  font-weight: 600;
+}
+
+.amount {
+  grid-area: amount;
+  color: var(--site-ink);
+}
+
+.amount > strong {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.rate {
+  grid-area: rate;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.35;
+}
+
+.rate > strong {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.price {
+  grid-area: price;
+  align-self: start;
+  text-align: right;
+}
+
+.price > :last-child {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.35;
+}
+
+.buy {
+  grid-area: buy;
+  display: grid;
+}
+
+@media (min-width: 768px) {
+  .pack {
+    grid-template-columns: minmax(0, 1fr) 6.25rem 10.25rem 6rem 6.5rem;
+    grid-template-areas: 'name amount rate price buy';
+  }
+
+  .price {
+    align-self: center;
+  }
+}
+
+@media (min-width: 1024px) {
+  .pack {
+    grid-template-columns: 2fr 1.2fr 1.7fr 1.2fr 7rem;
+    column-gap: var(--site-gap-5);
+  }
+}

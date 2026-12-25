@@ -3,10 +3,6 @@
 
 // Timing constants (in milliseconds)
 export const CHAT_TIMINGS = {
-  /** Debounce delay for auto-saving messages */
-  DEBOUNCE_SAVE: 2000,
-  /** Duration to show welcome back banner */
-  WELCOME_BANNER_DURATION: 5000,
   // 단일 absolute timeout 은 길게 이어진 답변(특히 continuation 활성)을 중간에 잘랐다.
   // 응답 헤더까지의 한도와, 스트림 chunk 사이 idle 한도를 분리해서 관리.
   /** 응답 헤더 도착까지 허용 시간 — TTFB 가 이걸 넘으면 abort */
@@ -15,8 +11,8 @@ export const CHAT_TIMINGS = {
   CHUNK_IDLE_TIMEOUT: 45000,
   /** Base delay for exponential backoff retry */
   RETRY_BASE_DELAY: 1000,
-  /** Notice auto-dismiss duration */
-  NOTICE_DISMISS: 3000,
+  /** How long a note stands that asks for nothing. Long enough to read it twice. */
+  NOTICE_DISMISS: 8000,
 } as const
 
 // Limits
@@ -55,9 +51,6 @@ export type Message = {
   sources?: { saju: boolean; astro: boolean }
 }
 
-// Feedback types
-export type FeedbackType = 'up' | 'down' | null
-
 // User context for returning users (premium feature)
 export type UserContext = {
   persona?: {
@@ -72,25 +65,4 @@ export type UserContext = {
     keyTopics?: string[]
     lastMessageAt?: string
   }>
-}
-
-// Chat request/response types
-export type ChatRequest = {
-  profile: {
-    name?: string
-    birthDate?: string
-    birthTime?: string
-    city?: string
-    gender?: string
-    latitude?: number
-    longitude?: number
-  }
-  lang: string
-  messages: Message[]
-}
-
-export type ApiResponse = {
-  reply?: string
-  fallback?: boolean
-  safety?: boolean
 }

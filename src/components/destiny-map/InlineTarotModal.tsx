@@ -11,7 +11,7 @@ import styles from './InlineTarotModal.module.css'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
 import { preloadHelpCheck, useHelpFirst, type HelpFirst } from '@/hooks/useHelpFirst'
 import { useInlineTarotState, useInlineTarotAPI, getTarotTranslations, type LangKey } from './hooks'
-import CrisisModal from './modals/CrisisModal'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import type {
   ReadingResponse,
   InterpretationResult,
@@ -366,7 +366,7 @@ function ConcernStep({ tr, concern, onConcernChange, onNext, help }: ConcernStep
         rows={3}
         autoFocus
       />
-      <CrisisModal help={help} note />
+      <CrisisWindow help={help} note />
       <p className={styles.hint}>{tr.concernHint}</p>
       <div className={styles.concernButtons}>
         <button className={styles.primaryButton} onClick={onNext} disabled={!concern.trim()}>

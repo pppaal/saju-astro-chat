@@ -20,12 +20,15 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 
+// The site fetches the window's code when it opens. Here it is there from the start: no test waits for it.
+import '@/components/ui/CreditDepletedModal'
+
 // The dictionary is loaded anew for every test; on a busy computer that takes longer than the usual second.
 configure({ asyncUtilTimeout: 10_000 })
 
 const starter = CREDIT_PACKS.starter
 /** The button that buys the first-purchase pack. */
-const BUY = `$${starter.pricing.usd.toFixed(2)} Start now`
+const BUY = `Get it for $${starter.pricing.usd.toFixed(2)}`
 
 let refusal: { status: number; body: string | null }
 let eligibility: () => Promise<Response> | Response
@@ -111,12 +114,11 @@ async function refuse(doors: Doors, r: CreditRefusal) {
   await act(async () => {
     await doors.request(r.url)
   })
-  await screen.findByRole('dialog')
+  await opened()
 }
 
-/** Waits until the window has decided what to offer. */
-const offerSettled = () =>
-  waitFor(() => expect(screen.getByRole('dialog').querySelector('[aria-busy="true"]')).toBeNull())
+/** The window is drawn once it has decided what to offer. */
+const opened = () => screen.findByRole('dialog')
 
 beforeEach(() => {
   refusal = { status: 402, body: null }
@@ -174,7 +176,6 @@ describe('every refusal of a route', () => {
       for (const eligible of [true, false]) {
         eligibility = mayBuyStarter(eligible)
         await refuse(await site(), r)
-        await offerSettled()
         const text = words()
         const open = Object.values(CREDIT_PACKS)
           .filter((p) => !p.firstPurchaseOnly || eligible)
@@ -196,12 +197,11 @@ describe('every refusal of a route', () => {
 describe('the 2027 report with the five credits of a new member', () => {
   it('says 25 and 5, and offers no pack that would not open it', async () => {
     await refuse(await site(), CREDIT_REFUSALS.yearReportChecked)
-    await offerSettled()
     const text = words()
     expect(text).toContain('This takes 25 credits. You have 5.')
     expect(text).not.toMatch(/\b0\b/)
     expect(text).not.toContain('Starter pack')
-    expect(text).not.toContain('First purchase only')
+    expect(text).not.toContain('first purchase')
     // Not shown, so not counted as shown, and the server is not asked for it.
     expect(askedForStarter()).toBe(0)
     expect(events().map((e) => e.type)).toEqual(['credits_depleted_shown'])
@@ -229,6 +229,7 @@ describe('a refusal that is told twice', () => {
     await act(async () => {
       await doors.request('/api/counselor/realtime').then(() => doors.depleted())
     })
+    await opened()
     expect(words()).toContain('This takes 1 credit. You have 0.')
   })
 
@@ -245,7 +246,7 @@ describe('a refusal that is told twice', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Later' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     act(() => doors.depleted())
-    await screen.findByRole('dialog')
+    await opened()
     expect(words()).not.toMatch(/25|You have \d/)
   })
 })
@@ -259,6 +260,7 @@ describe('a screen that shows the refusal itself', () => {
       expect(screen.queryByRole('dialog')).toBeNull()
       doors.depleted(await res.json())
     })
+    await opened()
     expect(words()).toContain('This takes 2 credits. You have 1.')
   })
 })
@@ -276,8 +278,7 @@ describe('a number that nobody knows', () => {
     await act(async () => {
       await doors.request('/api/anything')
     })
-    await screen.findByRole('dialog')
-    await offerSettled()
+    await opened()
     const text = words()
     expect(title()).toBe('Not enough credits')
     expect(text).toContain('This needs more credits than you have')
@@ -287,16 +288,17 @@ describe('a number that nobody knows', () => {
     expect(screen.queryByRole('button', { name: BUY })).toBeNull()
   })
 
-  it('a balance alone is shown as a balance, without a claim about the price', async () => {
+  it('a balance alone: nothing is claimed about what it takes, and no pack is called enough', async () => {
     const doors = await site()
     refusal = { status: 402, body: '{"error":"x","remaining":3}' }
     await act(async () => {
       await doors.request('/api/anything')
     })
+    await opened()
     const text = words()
     expect(title()).toBe('Not enough credits')
-    expect(text).toMatch(/Credits left ?3 ?credits/)
-    expect(text).not.toContain('This takes')
+    expect(text).not.toMatch(/This takes|Enough for this/)
+    expect(askedForStarter()).toBe(0)
   })
 })
 
@@ -308,9 +310,8 @@ describe('an empty account', () => {
       shown = doors.check(0)
     })
     expect(shown).toBe(true)
-    await screen.findByRole('dialog')
+    await opened()
     expect(title()).toBe("You're out of credits")
-    expect(words()).toMatch(/Credits left ?0 ?credits/)
   })
 })
 
@@ -318,7 +319,8 @@ describe('the note about the last free question', () => {
   it('opens the calm window: one left, nothing refused, the first pack on offer', async () => {
     const doors = await site()
     act(() => doors.low(1))
-    await screen.findByRole('button', { name: BUY })
+    await opened()
+    expect(screen.getByRole('button', { name: BUY })).toBeTruthy()
     const text = words()
     expect(title()).toBe('You have 1 credit left')
     expect(text).toContain('You can keep going with what you have')
@@ -328,16 +330,18 @@ describe('the note about the last free question', () => {
 })
 
 describe('the answer about the first-purchase pack', () => {
-  it('while it is awaited the window keeps its place free and names no price', async () => {
+  it('while it is awaited nothing is drawn, so nothing moves under a finger', async () => {
     let give!: (r: Response) => void
     eligibility = () => new Promise<Response>((resolve) => (give = resolve))
-    await refuse(await site(), CREDIT_REFUSALS.counselorChecked)
-    const dialog = screen.getByRole('dialog')
-    expect(dialog.querySelector('[aria-busy="true"]')).not.toBeNull()
-    expect(words()).not.toContain('$')
+    const doors = await site()
+    refusal = { status: 402, body: JSON.stringify(CREDIT_REFUSALS.counselorChecked.body) }
+    await act(async () => {
+      await doors.request('/api/counselor/realtime')
+    })
+    await waitFor(() => expect(askedForStarter()).toBe(1))
+    expect(screen.queryByRole('dialog')).toBeNull()
     await act(async () => give(mayBuyStarter(true)()))
-    await offerSettled()
-    expect(screen.getByRole('button', { name: BUY })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: BUY })).toBeTruthy()
   })
 
   it.each([
@@ -347,7 +351,6 @@ describe('the answer about the first-purchase pack', () => {
   ])('%s: the smallest pack of the price page is offered instead', async (_, answer) => {
     eligibility = answer as () => Promise<Response>
     await refuse(await site(), CREDIT_REFUSALS.counselorChecked)
-    await offerSettled()
     expect(words()).toContain(`${CREDIT_PACKS.mini.credits} credits`)
     expect(events().map((e) => e.type)).toEqual(['credits_depleted_shown'])
   })
@@ -385,7 +388,6 @@ describe('Korean, for the day the switch is turned', () => {
   it('says the same in Korean, with prices in won', async () => {
     eligibility = mayBuyStarter(false)
     await refuse(await site('ko'), CREDIT_REFUSALS.yearReportChecked)
-    await offerSettled()
     const text = words()
     expect(title()).toBe('크레딧이 모자라요')
     expect(text).toContain('크레딧 25개가 필요해요')
@@ -399,7 +401,7 @@ describe('Korean, for the day the switch is turned', () => {
     await act(async () => {
       await doors.request('/api/anything')
     })
-    await screen.findByRole('dialog')
+    await opened()
     expect(words()).not.toMatch(/\d/)
     expect(words()).toContain('크레딧은 쓰지 않았어요')
   })

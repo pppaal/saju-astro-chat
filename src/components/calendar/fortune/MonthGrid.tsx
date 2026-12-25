@@ -13,9 +13,12 @@
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
 import type { PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
-import { KIND_WORDS, dowHeads, longDate, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { dowHeads, longDate, ui } from '@/lib/calendar-engine/plain/plainWords'
+import { Button, IconButton } from '@/components/site/Button'
 import { Icon, MarkIcon } from './icons'
+import { Press } from './Press'
 import { cx, drawnState, drawnTitle, holidayOf, iconClass, markClass } from './calendarView'
+import { KeyLine } from './KeyLine'
 import styles from './FortuneCalendar.module.css'
 
 export interface MonthGridProps {
@@ -34,26 +37,6 @@ export interface MonthGridProps {
   onNextIntent: () => void
   onToday: () => void
   onOpen: (iso: string, trigger?: HTMLElement | null) => void
-}
-
-/** 열쇠 줄 — 달 카드와 처음 온 /calendar 의 예시 달(SamplePeek)이 같이 쓴다. */
-export function KeyLine({ locale: L, className }: { locale: AppLocale; className?: string }) {
-  const items = (['good', 'best', 'easy'] as const).map((k) => [k, KIND_WORDS[k].word[L]] as const)
-  return (
-    <div className={cx(styles.keyLine, className)} role="list" aria-label={ui('keyAria', L)}>
-      {items.map(([mark, label]) => (
-        <span key={mark} className={styles.ki} role="listitem" data-mark={mark}>
-          <i className={cx(styles.sw, markClass(mark))}>
-            <Icon id={mark} className={cx(styles.ic, iconClass(mark))} />
-          </i>
-          {label}
-        </span>
-      ))}
-      <span className={styles.ki} role="listitem" data-mark="none">
-        {ui('keyNone', L)}
-      </span>
-    </div>
-  )
 }
 
 /** 칸의 읽기 이름 — 'Friday, December 18, today: In-between day, Christmas'. */
@@ -79,35 +62,33 @@ export function MonthGrid(p: MonthGridProps) {
     <section className={cx(styles.card, styles.monthCard)} aria-labelledby="fc-mtitle">
       <div className={styles.mhead}>
         <h1 id="fc-mtitle" className={styles.mtitle} aria-live="polite">
-          <span className={styles.mname}>{m.name}</span> <span className={styles.yr}>{m.y}</span>
+          <span>{m.name}</span> <span className={styles.yr}>{m.y}</span>
         </h1>
         {!inMonth && (
-          <button type="button" className={styles.todaybtn} onClick={p.onToday}>
+          <Button kind="second" compact onClick={p.onToday}>
             {ui('today', L)}
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className={styles.iconbtn}
-          aria-label={ui('prevMonth', L)}
-          aria-disabled={!p.canPrev}
-          aria-busy={p.loading || undefined}
-          onClick={p.onPrev}
-        >
-          <Icon id="left" className={styles.ic} />
-        </button>
-        <button
-          type="button"
-          className={styles.iconbtn}
-          aria-label={ui('nextMonth', L)}
-          aria-disabled={!p.canNext}
-          aria-busy={p.loading || undefined}
-          onClick={p.onNext}
-          onPointerEnter={p.onNextIntent}
-          onFocus={p.onNextIntent}
-        >
-          <Icon id="right" className={styles.ic} />
-        </button>
+        <div className={styles.arrows}>
+          <IconButton
+            label={ui('prevMonth', L)}
+            aria-disabled={!p.canPrev}
+            aria-busy={p.loading || undefined}
+            onClick={p.onPrev}
+          >
+            <Icon id="left" className={styles.arrow} />
+          </IconButton>
+          <IconButton
+            label={ui('nextMonth', L)}
+            aria-disabled={!p.canNext}
+            aria-busy={p.loading || undefined}
+            onClick={p.onNext}
+            onPointerEnter={p.onNextIntent}
+            onFocus={p.onNextIntent}
+          >
+            <Icon id="right" className={styles.arrow} />
+          </IconButton>
+        </div>
       </div>
       <KeyLine locale={L} />
       {p.status && (
@@ -136,8 +117,7 @@ export function MonthGrid(p: MonthGridProps) {
           const mark = drawnState(d.k)
           const sel = p.selected === d.iso
           return (
-            <button
-              type="button"
+            <Press
               key={d.iso}
               data-iso={d.iso}
               data-k={d.k}
@@ -156,7 +136,7 @@ export function MonthGrid(p: MonthGridProps) {
             >
               <span className={styles.num}>{d.d}</span>
               <MarkIcon mark={mark} className={cx(styles.ic, styles.ci, iconClass(mark))} />
-            </button>
+            </Press>
           )
         })}
       </div>

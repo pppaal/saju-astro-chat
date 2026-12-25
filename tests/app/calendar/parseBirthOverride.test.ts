@@ -177,7 +177,7 @@ describe('parseBirthOverride — 쿼리파라미터 → 생일 override (로그�
   })
 
   // 리뷰 UI-1 — 프로필 PATCH(timeSchema)는 'HH:MM AM/PM' 을 그대로 저장하고, buildReportBirthQuery 는
-  // 그 값을 ?time= 에 싣는다. 24h 전용 검사면 그 링크가 BirthGate 루프 · /api/calendar/day 422 였다.
+  // 그 값을 ?time= 에 싣는다. 24h 전용 검사면 그 링크가 BirthStart 루프 · /api/calendar/day 422 였다.
   it.each([
     ['02:30 PM', '02:30 PM'],
     ['2:30pm', '2:30pm'],

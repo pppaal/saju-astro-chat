@@ -1,0 +1,714 @@
+/* The main screen: five printed bands, then the calm part. Sizes are in rem, so larger letters in a
+   phone's settings make larger letters here, and the bands grow with them. Widths are asked in em for the
+   same reason. */
+
+.home {
+  --band-line: 2.5px solid var(--site-ink);
+  --band-edge: var(--site-edge);
+}
+
+.home[data-face='new'] [data-f='back'],
+.home[data-face='back'] [data-f='new'] {
+  display: none;
+}
+
+/* Title, bands and the line under them fill the window under the header. */
+.firstScreen {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100svh - 54px);
+}
+
+.firstScreen > h1 {
+  padding: 0 var(--band-edge) 13px;
+  color: var(--site-ink);
+  font: 600 1.125rem/1.3 var(--site-sans);
+  letter-spacing: -0.005em;
+}
+
+.bands {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  max-height: 55rem;
+  border-top: var(--band-line);
+  font-weight: 500;
+}
+
+/* ---------- One band ---------- */
+
+/* Words on the left, drawing on the right. When the letters are so large that both do not fit side by
+   side, the drawing goes under the words, so no word ever stands on a drawing. */
+
+.band {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  overflow: hidden;
+  overflow: clip;
+  border-bottom: var(--band-line);
+  color: var(--site-ink);
+  text-decoration: none;
+}
+
+/* The ink wears thin toward the right edge, as in a print from a wooden block. */
+.band::before {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  background: url('/ink/print/v1/worn.webp') right top / 210px 230px repeat-y;
+  content: '';
+}
+
+.art {
+  position: relative;
+  z-index: -1;
+  flex: 0 0 100px;
+  min-height: 88px;
+  margin-left: auto;
+}
+
+.art > img {
+  position: absolute;
+  max-width: none;
+  width: auto;
+}
+
+.words {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 98px;
+  padding: 6px 0 6px var(--band-edge);
+}
+
+.band h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 11px;
+  font: 500 2.3125rem/1 var(--site-serif);
+  letter-spacing: -0.026em;
+}
+
+.tag {
+  padding: 4px 9px 5px;
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink);
+  font: 600 1rem/1.15 var(--site-sans);
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.band p {
+  margin-top: 8px;
+  font-size: 1.0625rem;
+  line-height: 1.35;
+}
+
+.arrow {
+  white-space: nowrap;
+}
+
+.arrow > svg {
+  display: inline-block;
+  width: 25px;
+  height: 13px;
+  margin-left: 9px;
+  vertical-align: 0;
+  stroke-width: 2.2;
+}
+
+.water {
+  flex: 2 1 0;
+  background: var(--site-el-water);
+  color: var(--site-paper);
+}
+
+.wood {
+  background: var(--site-el-wood);
+}
+
+.fire {
+  background: var(--site-el-fire);
+  color: var(--site-paper);
+}
+
+.earth {
+  background: var(--site-el-earth);
+}
+
+.metal {
+  background: var(--site-el-metal);
+}
+
+/* ---------- The first band ---------- */
+
+.water .words {
+  min-height: 176px;
+}
+
+.water .words > .day {
+  margin: 0 0 8px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.water h2 {
+  font-size: 2.6875rem;
+}
+
+.water .words > .line {
+  max-width: 12.75rem;
+  margin-top: 12px;
+  font-size: 1.125rem;
+  line-height: 1.32;
+}
+
+.water .words > .go {
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+/* Somebody we know: today's mark, and up to three rows of the calendar's own sentence. The room for them
+   is there before the answer comes, so nothing moves. */
+
+.water .words[data-f='back'] h2 {
+  max-width: 100%;
+  font-size: 2.3125rem;
+}
+
+.water .words[data-f='back'] > .line {
+  max-width: 11.5rem;
+  min-height: 3.96rem;
+}
+
+.water .words[data-f='back'] > .lineLong {
+  font-size: 1rem;
+}
+
+/* On a phone the date does not press against the edge of the block. */
+@media (max-width: 68.7em) {
+  .water .words[data-f='back'] {
+    padding-block: 12px 8px;
+  }
+
+  .water .words[data-f='back'] > .day {
+    margin-bottom: 5px;
+  }
+
+  .water .words[data-f='back'] > .go {
+    margin-top: 9px;
+  }
+}
+
+/* Two quiet strokes where the sentence will stand. */
+.line[data-waiting]::before,
+.line[data-waiting]::after {
+  display: block;
+  width: 9.5rem;
+  height: 3px;
+  margin-top: 0.85rem;
+  border-radius: 50% / 2px;
+  background: currentColor;
+  content: '';
+  opacity: 0.4;
+}
+
+.line[data-waiting]::after {
+  width: 6.5rem;
+}
+
+/* ---------- Touch, pointer, keyboard ---------- */
+
+/* A pressed block moves a little into the paper, gets a little darker and stays so until the next page is
+   ready. */
+.band:active,
+.band:has([data-going]) {
+  filter: brightness(0.93);
+}
+
+.band:active .words,
+.band:has([data-going]) .words {
+  transform: translate(3px, 2px);
+}
+
+.band:active .art,
+.band:has([data-going]) .art {
+  transform: translate(-2px, 2px);
+}
+
+@media (hover: hover) {
+  .band:hover .arrow > svg {
+    transform: translateX(5px);
+  }
+}
+
+.band:focus-visible {
+  outline-color: var(--site-ink) !important;
+  outline-offset: -7px !important;
+}
+
+.water:focus-visible,
+.fire:focus-visible {
+  outline-color: var(--site-sheet) !important;
+}
+
+/* ---------- Drawings on a phone ---------- */
+
+.art[data-art='calendar'] {
+  flex-basis: 108px;
+  min-height: 156px;
+}
+
+.art[data-art='cards'] {
+  flex-basis: 118px;
+}
+
+.art[data-art='goat'] {
+  flex-basis: 84px;
+}
+
+.art[data-art='two'] {
+  flex-basis: 120px;
+}
+
+.art[data-art='calendar'] > img {
+  right: 5px;
+  bottom: 9px;
+  height: min(77.5%, 45vw, 196px); /* the red edge stays under the label and beside the sentence */
+}
+
+.art[data-art='teapot'] > img {
+  right: 1px;
+  bottom: -2px;
+  height: min(76%, 90px);
+}
+
+.art[data-art='cards'] > img {
+  right: 0;
+  bottom: 0;
+  height: min(88%, 23vw, 92px);
+}
+
+.art[data-art='goat'] > img {
+  right: 20px;
+  bottom: 1px;
+  height: min(93%, 112px);
+}
+
+.art[data-art='two'] > img {
+  right: 6px;
+  bottom: 0;
+  height: min(76%, 88px);
+}
+
+/* ---------- The line under the bands ---------- */
+
+.say {
+  padding: 13px var(--band-edge) 15px;
+  font-size: var(--site-text-small);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.say p:focus {
+  outline: none;
+}
+
+.sayButtons {
+  --button-room: 6px; /* the words stand under the sentence above, not further in */
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--site-gap-5);
+}
+
+/* ---------- Below ---------- */
+
+.more {
+  width: 100%;
+  max-width: calc(var(--site-width-wide) + 2 * var(--band-edge));
+  margin-inline: auto;
+  padding: var(--site-gap-6) var(--band-edge) var(--site-gap-8);
+}
+
+.more > p {
+  max-width: var(--site-width-text);
+}
+
+.more > * + p {
+  margin-top: var(--site-gap-4);
+}
+
+.more > h2 {
+  margin: var(--site-gap-7) 0 var(--site-gap-5);
+  color: var(--site-ink);
+  font: 500 var(--site-text-h2) / 1.1 var(--site-serif);
+  letter-spacing: -0.02em;
+}
+
+.more > ul + p {
+  margin-top: var(--site-gap-6);
+}
+
+/* One link alone on its line: as tall as a finger. */
+.aboutLink > a {
+  display: inline-block;
+  padding-block: 11px;
+}
+
+.install {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--site-gap-3) var(--site-gap-4);
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-6);
+  padding-block: var(--site-gap-4);
+  border-block: var(--site-line-thin);
+}
+
+.install > div {
+  flex: 1 1 14rem;
+}
+
+.install strong {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+/* ---------- Low and narrow windows ---------- */
+
+@media (max-height: 700px) and (max-width: 68.7em) {
+  .firstScreen {
+    min-height: calc(100svh - 48px);
+  }
+
+  .firstScreen > h1 {
+    padding-bottom: 9px;
+  }
+
+  .words {
+    min-height: 93px;
+    padding-block: 5px;
+  }
+
+  .water .words {
+    min-height: 166px;
+  }
+
+  .band h2 {
+    font-size: 2.1875rem;
+  }
+
+  .band p {
+    margin-top: 6px;
+  }
+
+  .water h2 {
+    font-size: 2.1875rem;
+  }
+
+  .water .words > .day {
+    margin-bottom: 5px;
+    font-size: 1rem;
+  }
+
+  .water .words > .line {
+    margin-top: 8px;
+    font-size: 1.0625rem;
+  }
+
+  .water .words > .go {
+    margin-top: 8px;
+  }
+
+  .water .words[data-f='back'] {
+    padding-block: 10px 6px;
+  }
+
+  .water .words[data-f='back'] > .day {
+    margin-bottom: 3px;
+  }
+
+  .water .words[data-f='back'] > .line,
+  .water .words[data-f='back'] > .go {
+    margin-top: 6px;
+  }
+
+  .say {
+    padding-block: 9px 10px;
+  }
+}
+
+@media (max-width: 23.4em) {
+  .band h2 {
+    column-gap: 8px;
+    font-size: 2.0625rem;
+  }
+
+  .water h2 {
+    font-size: 2.3125rem;
+  }
+
+  .water .words[data-f='back'] h2 {
+    font-size: 2.0625rem;
+  }
+
+  .tag {
+    padding-inline: 8px;
+  }
+
+  .water .words > .line,
+  .water .words[data-f='back'] > .line {
+    max-width: 11.125rem;
+  }
+
+  .art[data-art='two'] {
+    flex-basis: 106px;
+  }
+
+  .art[data-art='calendar'] > img {
+    right: 2px;
+    height: min(77.5%, 142px);
+  }
+
+  .art[data-art='cards'] > img {
+    height: 82px;
+  }
+
+  .art[data-art='teapot'] > img {
+    height: 80px;
+  }
+
+  .art[data-art='goat'] > img {
+    right: 12px;
+  }
+
+  .art[data-art='two'] > img {
+    height: 70px;
+  }
+}
+
+/* Without 2027 the bands are taller; the sun stays clear of the label "Free". */
+@media (max-width: 34.99em) {
+  .bandsFour .art[data-art='calendar'] > img {
+    height: min(77.5%, 45vw, 172px);
+  }
+}
+
+/* The narrowest phones: the label goes under its name before the drawing goes under both. */
+@media (max-width: 21.2em) {
+  .words {
+    flex-basis: 11rem;
+  }
+}
+
+/* ---------- Tablet: the same bands, wider ---------- */
+
+@media (min-width: 35em) and (max-width: 68.7em) {
+  .art {
+    margin-right: 24px;
+  }
+
+  .water .words > .line,
+  .water .words[data-f='back'] > .line {
+    max-width: min(26rem, calc(100vw - 16rem)); /* never as far as the drawing */
+  }
+
+  .water .words[data-f='back'] > .line {
+    min-height: 2.7rem;
+  }
+}
+
+/* ---------- Computer: one grid, the first band over both rows ---------- */
+
+@media (min-width: 68.75em) {
+  .home {
+    --band-edge: 48px;
+  }
+
+  .firstScreen {
+    min-height: min(calc(100svh - 76px), 54rem);
+  }
+
+  .firstScreen > h1 {
+    padding-bottom: 24px;
+    font: 500 2.875rem/1.05 var(--site-serif);
+    letter-spacing: -0.024em;
+  }
+
+  .bands {
+    display: grid;
+    grid-template: minmax(max-content, 1fr) minmax(max-content, 1fr) / 1.25fr 1fr 1fr;
+    max-height: none;
+  }
+
+  /* Without 2027: two under each other in the middle, "You two" over both rows on the right. */
+  .bandsFour > :last-child {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+
+  .band {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    border-right: var(--band-line);
+  }
+
+  /* No line along the edge of the window. */
+  .bands > :last-child,
+  .bands:not(.bandsFour) > :nth-child(3) {
+    border-right: 0;
+  }
+
+  .water {
+    grid-row: 1 / 3;
+  }
+
+  .words {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    min-height: 0;
+    padding: 30px 34px 8px;
+  }
+
+  .water .words {
+    min-height: 0;
+    padding: 44px 48px 8px;
+  }
+
+  .band h2 {
+    font-size: 2.875rem;
+  }
+
+  .band p {
+    font-size: 1.125rem;
+  }
+
+  .tag {
+    font-size: 1.0625rem;
+  }
+
+  .water h2 {
+    column-gap: 18px;
+    font-size: clamp(3.5rem, 5.4vw, 4.5rem);
+  }
+
+  .water .words[data-f='back'] h2 {
+    font-size: clamp(3.25rem, 4.8vw, 4rem);
+  }
+
+  .water .words > .day {
+    font-size: 1.1875rem;
+  }
+
+  .water .words > .line {
+    max-width: none;
+    margin-top: 22px;
+    font-size: 1.4375rem;
+  }
+
+  .water .words[data-f='back'] > .line,
+  .water .words[data-f='back'] > .lineLong {
+    max-width: 26.25rem;
+    min-height: 3.5rem;
+    font-size: 1.3125rem;
+  }
+
+  .water .words > .go {
+    margin-top: 20px;
+    font-size: 1.25rem;
+  }
+
+  .arrow > svg {
+    margin-left: 12px;
+  }
+
+  .say {
+    display: flex;
+    flex-wrap: wrap;
+    padding-block: 18px 26px;
+    font-size: 1.0625rem;
+  }
+
+  .say > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--site-gap-5);
+  }
+
+  /* Words above, drawing below in what is left of the block. */
+  .art {
+    flex: 1 1 6.25rem;
+    width: 100%;
+    min-height: 6.25rem;
+  }
+
+  .art[data-art] {
+    flex-basis: 6.25rem;
+  }
+
+  .water .art {
+    min-height: 13rem;
+    margin-top: -2.25rem;
+  }
+
+  .art[data-art='calendar'] > img {
+    right: 30px;
+    bottom: 26px;
+    height: min(calc(100% - 26px), 400px);
+  }
+
+  .art[data-art='teapot'] > img {
+    right: 14px;
+    height: min(100%, 226px);
+  }
+
+  .art[data-art='cards'] > img {
+    right: 8px;
+    height: min(100%, 236px);
+  }
+
+  .art[data-art='goat'] > img {
+    right: 26px;
+    bottom: 6px;
+    height: min(calc(100% - 6px), 250px);
+  }
+
+  .art[data-art='two'] > img {
+    right: 20px;
+    bottom: 6px;
+    height: min(92%, 190px);
+  }
+}
+
+@media (min-width: 68.75em) and (max-height: 700px) {
+  .firstScreen {
+    min-height: calc(100svh - 48px);
+  }
+}
+
+/* A low or narrow computer window. */
+@media (min-width: 68.75em) and (max-height: 740px), (min-width: 68.75em) and (max-width: 81.2em) {
+  .words {
+    padding: 24px 28px 8px;
+  }
+
+  .water .words {
+    padding-top: 32px;
+  }
+
+  .water h2 {
+    font-size: clamp(3.125rem, 4.8vw, 4rem); /* with the label beside it */
+  }
+
+  .water .art {
+    margin-top: 0;
+  }
+}

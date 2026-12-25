@@ -110,7 +110,7 @@ function DetailedCardItemBase({
           <div className="mt-2 text-[10px] uppercase tracking-wider text-slate-500 mb-0.5">
             {isKo ? '카드명' : 'Card'}
           </div>
-          <h3 className="text-xl md:text-2xl font-semibold text-slate-100 truncate">
+          <h3 className="text-xl md:text-2xl font-semibold text-slate-100">
             {cardName}
             <span className="ml-2 text-sm font-normal text-slate-400">({orientationLabel})</span>
           </h3>
@@ -134,7 +134,7 @@ function DetailedCardItemBase({
             isReversed={drawnCard.isReversed}
           />
           {drawnCard.isReversed && (
-            <div className="absolute top-2 right-2 rotate-180 px-2 py-0.5 bg-rose-500/20 border border-rose-500/40 text-rose-200 text-[10px] rounded">
+            <div className="absolute top-2 right-2 px-2 py-0.5 bg-rose-500/20 border border-rose-500/40 text-rose-200 text-[10px] rounded">
               {translate('tarot.results.reversed', 'Reversed')}
             </div>
           )}

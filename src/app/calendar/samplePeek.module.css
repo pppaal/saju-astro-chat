@@ -1,354 +1,96 @@
-/* 처음 온 /calendar 의 'Example' 달(SamplePeek) — 압축 달력(K1r2r3)과 같은 표시 색을 이 카드에 둔다
-   (IconSprite 심볼은 currentColor — .icGood · .icBest · .icEasy 가 색을 정한다). 칸은 누를 수 없는 작은
-   격자. 좋음 = 따뜻한 칠 + 해, 최고 = 따로 된 금빛 칠 + 별 + 테, 쉬어 가기 = 차가운 칠 + 구름, 중간인 날은
-   빈칸. 지난 날은 칠 없이 흐린 회색(표시는 남긴다). 토큰 값은 FortuneCalendar.module.css 와 같다. */
+/* What only the example month of the first visit has (SamplePeek.tsx). Card, days, marks and key are
+   those of the calendar itself: components/calendar/fortune/FortuneCalendar.module.css. */
 
+/* A little past the lines of text on a phone, like the cards of the calendar. */
 .peek {
-  color-scheme: light;
-  --sun: #c26a00;
-  --sun-ink: #8f4c00;
-  --good: #fcefd7;
-  --best: #f6cd6a;
-  --best-ink: #7a3d00;
-  --best-line: #d9a63a;
-  --slate: #6a8096;
-  --easy: #e5ebf1;
-  --past: #c6bfb2;
-  --pk-surface: #ffffff;
-  --pk-ink: #1d1b18;
-  --pk-ink-2: #4a463f;
-  --pk-ink-3: #6b655b;
-  --pk-line: #e6e1d6;
-  --pk-today: #1d1b18;
-  --pk-on-today: #ffffff;
-  --pk-wash-good: #fff6e3;
-  --pk-badge-bg: #1d1b18;
-  --pk-badge-ink: #ffffff;
-
-  position: relative;
-  box-sizing: border-box;
-  width: 100%;
-  border-radius: 20px;
-  border: 1px solid var(--pk-line);
-  background: var(--pk-surface);
-  color: var(--pk-ink);
-  padding: 14px 14px 12px;
-  box-shadow:
-    0 1px 2px rgba(30, 25, 15, 0.05),
-    0 6px 22px rgba(30, 25, 15, 0.05);
+  margin-inline: -6px;
+  padding: 14px 6px 4px;
 }
 
-@media (prefers-color-scheme: dark) {
+@media (min-width: 672px) {
   .peek {
-    color-scheme: dark;
-    --sun: #f2ae45;
-    --sun-ink: #f2ae45;
-    --good: #33291a;
-    --best: #6a4a12;
-    --best-ink: #ffd27a;
-    --best-line: #a77a2a;
-    --slate: #97aec6;
-    --easy: #222c38;
-    --past: #4f4b45;
-    --pk-surface: #1b1a18;
-    --pk-ink: #eeeae3;
-    --pk-ink-2: #c3bdb2;
-    --pk-ink-3: #9a9488;
-    --pk-line: #2f2d29;
-    --pk-today: #eeeae3;
-    --pk-on-today: #141312;
-    --pk-wash-good: #2a2316;
-    --pk-badge-bg: #eeeae3;
-    --pk-badge-ink: #141312;
+    margin-inline: 0;
+    padding-inline: 12px;
+  }
+
+  .peek [role='list'] {
+    gap: 0.7em;
+    font-size: var(--site-text-legal);
   }
 }
 
-.peek *,
-.peek *::before,
-.peek *::after {
-  box-sizing: border-box;
-}
-
-.ic {
-  width: 1em;
-  height: 1em;
-  display: inline-block;
-  vertical-align: middle;
-  flex: none;
+.peek b {
+  color: var(--site-ink);
+  font-weight: 600;
 }
 
 .top {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  column-gap: 10px;
+  margin: 0 0 var(--site-gap-2);
+  padding-inline: 6px;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  line-height: 1.4;
 }
 
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--pk-badge-bg);
-  color: var(--pk-badge-ink);
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.who {
-  font-size: 12.5px;
-  color: var(--pk-ink-3);
-  line-height: 1.35;
-}
-
-.month {
-  margin: 8px 0 6px;
-  font-family: Fraunces, Georgia, 'Times New Roman', serif;
-  font-optical-sizing: auto;
-  font-size: 19px;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.yr {
-  font-weight: 400;
-  color: var(--pk-ink-2);
+.peek h2 {
+  padding-inline: 6px;
+  white-space: normal;
 }
 
 .zone {
-  font-family:
-    Figtree,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    sans-serif;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--pk-ink-3);
+  color: var(--site-ink-3);
+  font: 400 var(--site-text-small) / 1.4 var(--site-sans);
+  letter-spacing: 0;
 }
 
-.dow,
-.grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-}
-
-.dow span {
-  text-align: center;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--pk-ink-3);
-  padding-bottom: 2px;
-}
-
-.cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0;
-  min-height: 38px;
-  padding: 2px 0 3px;
-  border-radius: 9px;
-  border: 2px solid transparent;
-}
-
-.mGood {
-  background: var(--good);
-}
-.mBest {
-  background: var(--best);
-}
-.mEasy {
-  background: var(--easy);
-}
-.icGood {
-  color: var(--sun);
-}
-.icBest {
-  color: var(--best-ink);
-}
-.icEasy {
-  color: var(--slate);
-}
-.cell.mBest {
-  box-shadow: inset 0 0 0 1px var(--best-line);
-}
-
-.num {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  font-size: 12.5px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.cell .ic {
-  font-size: 12px;
-}
-
-.today .num {
-  background: var(--pk-today);
-  color: var(--pk-on-today);
-}
-
-/* 지난 날: 칠 없음, 숫자 · 표시는 흐린 회색 — 표시는 남긴다(달력과 같다). */
-.cell.past {
-  background: none;
-  box-shadow: none;
-}
-
-.past .num {
-  color: var(--past);
-  font-weight: 500;
-}
-
-.past .ic {
-  color: var(--past);
-  opacity: 0.75;
-}
-
-.cell.picked {
-  border-color: var(--sun);
-}
-
-/* 열쇠 줄 — 달력과 같은 4 항목, 한 줄(좁은 폰에서는 글자를 줄인다). */
-.key {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0 0;
-  padding-top: 8px;
-  border-top: 1px solid var(--pk-line);
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--pk-ink-2);
-  white-space: nowrap;
-}
-
-.ki {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.sw {
-  width: 16px;
-  height: 16px;
-  border-radius: 5px;
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-}
-
-.sw .ic {
-  font-size: 10px;
-}
-
-.sw.mBest {
-  box-shadow: inset 0 0 0 1px var(--best-line);
-}
-
-@media (max-width: 389px) {
-  .key {
-    font-size: 11px;
-    gap: 5px;
-  }
-  .ki {
-    gap: 3px;
-  }
-  .sw {
-    width: 14px;
-    height: 14px;
-  }
-}
-
-@media (max-width: 339px) {
-  .key {
-    font-size: 10px;
-    gap: 4px;
-  }
+/* Nobody taps these days, so they can be lower than in the calendar. */
+.days > span {
+  height: 42px;
 }
 
 .why {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--pk-wash-good);
+  margin: 6px 6px 0;
+  padding-top: 10px;
+  border-top: var(--site-line-thin);
+  font-size: var(--site-text-small);
+  line-height: 1.4;
 }
 
-.whyHead {
+.why p {
   margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--pk-ink-2);
 }
 
-.whyHead .ic {
-  font-size: 16px;
+.why p + p {
+  margin-top: 4px;
 }
 
-.whyHead b {
-  color: var(--pk-ink);
-}
-
-.whyText {
-  margin: 4px 0 0;
-  font-size: 14px;
-  line-height: 1.45;
-  color: var(--pk-ink);
-}
-
-.forWho {
-  font-weight: 600;
-  color: var(--pk-ink-2);
+.why svg {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin: -3px 6px 0 0;
+  vertical-align: middle;
 }
 
 .link {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  margin-top: 4px;
-  font-size: 14.5px;
-  font-weight: 600;
-  color: var(--sun-ink);
+  min-height: 48px;
+  padding-inline: 6px;
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  font-weight: 500;
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 4px;
 }
 
-.link:focus-visible {
-  outline: 3px solid var(--sun);
-  outline-offset: 2px;
-  border-radius: 6px;
-}
-
-.skeleton {
-  height: 252px;
-  margin-top: 10px;
-  border-radius: 14px;
-  background: linear-gradient(90deg, var(--pk-line), var(--pk-surface), var(--pk-line));
-  opacity: 0.5;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .skeleton {
-    background-size: 200% 100%;
-    animation: shimmer 1.4s ease-in-out infinite;
-  }
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: -100% 0;
-  }
+/* As high as a month of five weeks with its reason. */
+.waiting {
+  display: grid;
+  place-content: center;
+  min-height: 400px;
 }

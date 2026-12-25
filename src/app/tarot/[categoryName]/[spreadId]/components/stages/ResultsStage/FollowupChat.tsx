@@ -9,7 +9,7 @@ import { tarotLogger } from '@/lib/logger'
 import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { updateRestorePayloadFollowup } from '@/lib/tarot/tarot-storage'
 import ChatBubbleContent from '@/components/chat/ChatBubbleContent'
-import CrisisModal from '@/components/destiny-map/modals/CrisisModal'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
 import { preloadHelpCheck, useHelpFirst } from '@/hooks/useHelpFirst'
 import { crisisMessage, withoutHelpTurns } from '@/lib/safety/crisisMessage'
@@ -675,7 +675,7 @@ export function FollowupChat({
         </p>
       )}
       <ClarifierCardModal {...clarifier.modalProps} />
-      <CrisisModal help={help} />
+      <CrisisWindow help={help} />
     </section>
   )
 }

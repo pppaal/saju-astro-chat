@@ -58,11 +58,12 @@ vi.mock('@/contexts/LoginModalContext', () => ({
   useLoginModal: () => ({ showLogin: h.showLogin }),
 }))
 vi.mock('@/components/counselor/LastFreeQuestionNotice', () => ({ default: () => null }))
-vi.mock('@/components/ui/CreditBadge', () => ({ default: () => null }))
-vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ error: vi.fn() }) }))
-vi.mock('@/components/destiny-map/CounselorSidebar', () => ({ default: () => null }))
+vi.mock('@/components/ui/Toast', async (original) => ({
+  ...(await original<typeof import('@/components/ui/Toast')>()),
+  useToast: () => ({ error: vi.fn() }),
+}))
+vi.mock('@/components/counselor/chat/ChatMenu', () => ({ ChatMenu: () => null }))
 vi.mock('@/components/counselor/ChatActionModals', () => ({ default: () => null }))
-vi.mock('@/components/branding/CounselorLoading', () => ({ default: () => null }))
 // A look for the last chat takes its time, as every request does; the page shows a loader meanwhile.
 vi.mock('@/lib/counselor/latestSession', () => ({
   fetchLatestSessionId: () =>
@@ -70,8 +71,8 @@ vi.mock('@/lib/counselor/latestSession', () => ({
       setTimeout(() => resolve(null), 20)
     }),
 }))
-vi.mock('@/app/(main)/components/BirthInfoModal', () => ({
-  default: ({ open }: { open: boolean }) => (open ? <div data-testid="birth-window" /> : null),
+vi.mock('@/components/counselor/chat/BirthWindow', () => ({
+  default: () => <div data-testid="birth-window" />,
 }))
 vi.mock('@/app/destiny-counselor/useCounselorData', () => ({
   useCounselorData: (sp: { q?: string }) => ({

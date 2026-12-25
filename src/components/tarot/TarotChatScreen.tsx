@@ -19,7 +19,7 @@ import { tarotThemes, tarotCreditCostFor } from '@/lib/tarot/tarot-spreads-data'
 import type { Spread } from '@/lib/tarot/tarot.types'
 import { AppShell } from '@/components/ui/AppShell'
 import { ChatInputArea } from '@/components/destiny-map/chat-panels'
-import CrisisModal from '@/components/destiny-map/modals/CrisisModal'
+import { CrisisWindow } from '@/components/counselor/chat/CrisisWindow'
 import { useHelpFirst } from '@/hooks/useHelpFirst'
 import inputAreaStyles from '@/components/destiny-map/chat-panels/ChatInputArea.module.css'
 import styles from './TarotChatScreen.module.css'
@@ -315,7 +315,7 @@ export default function TarotChatScreen() {
           {/* 유도 질문 칩 — 입력창 바로 위. 한 줄 가로 스크롤(오른쪽 끝이 흐려 옆에 더 있다는 걸
             보인다), 클릭 = 그 질문으로 바로 리딩 시작(startReading). */}
           <div className="w-full max-w-xl mx-auto px-3 mb-2">
-            <CrisisModal help={help} note />
+            <CrisisWindow help={help} note />
             <div
               className={`${styles.chipScroller} flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
               data-tarot-chips
@@ -344,12 +344,14 @@ export default function TarotChatScreen() {
             parsingPdf={false}
             usedFallback={false}
             labels={{
-              placeholder: isKo ? '어떤 고민이 있으신가요?' : 'What is on your mind?',
+              placeholder: isKo ? '어떤 고민이 있으신가요?' : "What's on your mind?",
               send: isKo ? '리딩 시작' : 'Start reading',
               uploadCv: '',
               parsingPdf: '',
             }}
             lang={isKo ? 'ko' : 'en'}
+            // 빈 목록 — 안 넘기면 사주 상담 채팅의 예시 문구가 나온다.
+            placeholderPrompts={[]}
             onInputChange={setQuestion}
             onKeyDown={handleKeyDown}
             onSend={handleSend}
@@ -556,7 +558,7 @@ export default function TarotChatScreen() {
                                   })
                                   setIsSpreadModalOpen(false)
                                 }}
-                                className="flex-1 flex items-center gap-3 text-left min-w-0"
+                                className="flex-1 flex items-center gap-3 text-left min-w-0 !px-0"
                               >
                                 <span
                                   className={`inline-flex items-center justify-center min-w-12 px-2 py-0.5 rounded-full text-[11px] font-semibold tracking-wide ${
@@ -569,20 +571,20 @@ export default function TarotChatScreen() {
                                     ? `${sp.cardCount}장`
                                     : `${sp.cardCount} ${sp.cardCount === 1 ? 'Card' : 'Cards'}`}
                                 </span>
-                                <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                                <span className="min-w-0 flex-1">
                                   <span
-                                    className={`truncate text-[15px] font-medium ${
+                                    className={`block text-[15px] font-medium ${
                                       selected ? 'text-amber-300' : 'text-slate-100'
                                     }`}
                                   >
                                     {title}
                                   </span>
                                   <span
-                                    className={`shrink-0 text-[11px] tracking-wide ${
+                                    className={`block text-[11px] tracking-wide ${
                                       selected ? 'text-amber-300/80' : 'text-slate-400'
                                     }`}
                                   >
-                                    · {costLabel}
+                                    {costLabel}
                                   </span>
                                 </span>
                               </button>

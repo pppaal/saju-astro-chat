@@ -1,12 +1,12 @@
-/* "나의 2027 달력" 라우트 전용 layout — 글꼴 link 만 넣는다(YearFonts). */
+/* "나의 2027 달력" 라우트 전용 layout — 사이트의 두 글꼴을 글보다 먼저 부른다. */
 
 import type { ReactNode } from 'react'
-import YearFonts from '@/components/yearReport/YearFonts'
+import { EarlyFonts } from '@/components/calendar/EarlyFonts'
 
 export default function YearCalendarLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <YearFonts />
+      <EarlyFonts />
       {children}
     </>
   )

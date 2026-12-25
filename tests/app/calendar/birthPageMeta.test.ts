@@ -17,20 +17,34 @@ describe('calendar/destiny metadata (ui-run-22)', () => {
   it('a birth-query calendar URL is noindex with a calendar title and canonical', () => {
     const m = birthPageMetadata('calendar', BIRTH, 'en')
     expect(m.robots).toEqual({ index: false, follow: false })
-    expect(m.title).toBe('Fortune Calendar')
+    expect(m.title).toBe('Destiny Calendar by Birth Date, Free')
     expect(String(m.alternates?.canonical ?? '')).toMatch(/\/calendar$/)
   })
 
   it('the bare calendar URL stays indexable', () => {
     const m = birthPageMetadata('calendar', {}, 'en')
     expect(m.robots).not.toEqual({ index: false, follow: false })
-    expect(m.title).toBe('Fortune Calendar')
+    expect(m.title).toBe('Destiny Calendar by Birth Date, Free')
   })
 
   it('a birth-query destiny URL is noindex too', () => {
     const m = birthPageMetadata('destiny', { date: '1995-03-10' }, 'en')
     expect(m.robots).toEqual({ index: false, follow: false })
     expect(String(m.alternates?.canonical ?? '')).toMatch(/\/destiny$/)
+  })
+
+  // The free reading had no page data at all: it named the home page as the original, and an address with
+  // somebody's birth date in it said "index, follow".
+  it('the free reading names itself, and a view with birth details stays out of search', () => {
+    const open = birthPageMetadata('report', {}, 'en')
+    expect(open.title).toBe('Free Saju Reading: Korean Destiny by Birth Date')
+    expect(String(open.alternates?.canonical ?? '')).toMatch(/\/integrated-report$/)
+    expect(open.robots).not.toEqual({ index: false, follow: false })
+
+    const own = birthPageMetadata('report', BIRTH, 'en')
+    expect(own.robots).toEqual({ index: false, follow: false })
+    expect(String(own.alternates?.canonical ?? '')).toMatch(/\/integrated-report$/)
+    expect(JSON.stringify(own)).not.toMatch(/1990|Sample Visitor|Seoul/)
   })
 
   it('hasBirthQuery ignores blank values', () => {
@@ -52,8 +66,12 @@ describe('calendar/destiny metadata (ui-run-22)', () => {
     expect(ko).not.toMatch(/함께|돈|건강/)
   })
 
-  it('both pages export generateMetadata through the helper', () => {
-    for (const p of ['src/app/calendar/page.tsx', 'src/app/destiny/page.tsx']) {
+  it('all three pages export generateMetadata through the helper', () => {
+    for (const p of [
+      'src/app/calendar/page.tsx',
+      'src/app/destiny/page.tsx',
+      'src/app/(main)/integrated-report/page.tsx',
+    ]) {
       const src = readFileSync(path.resolve(process.cwd(), p), 'utf8')
       expect(src).toMatch(/export async function generateMetadata/)
       expect(src).toMatch(/birthPageMetadata\(/)

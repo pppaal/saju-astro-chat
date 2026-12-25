@@ -1,5 +1,5 @@
 /**
- * 실패한 출생 주소 기억(사이트 점검 FX-15) — 오류 화면이 적고, BirthGate 가 읽는다.
+ * 실패한 출생 주소 기억(사이트 점검 FX-15) — 오류 화면이 적고, BirthStart 가 읽는다.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import {

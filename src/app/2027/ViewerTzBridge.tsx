@@ -7,6 +7,7 @@
 
 import { useEffect, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { Loading } from '@/components/site/Loading'
 
 export default function ViewerTzBridge({ lang }: { lang: 'ko' | 'en' }) {
   const router = useRouter()
@@ -28,9 +29,5 @@ export default function ViewerTzBridge({ lang }: { lang: 'ko' | 'en' }) {
     router.replace(`${pathname}?${next.toString()}`)
   }, [router, pathname, sp])
 
-  return (
-    <main className="flex min-h-[60vh] items-center justify-center text-sm opacity-70">
-      {lang === 'ko' ? '불러오는 중…' : 'Loading…'}
-    </main>
-  )
+  return <Loading locale={lang} />
 }

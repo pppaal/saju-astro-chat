@@ -111,6 +111,11 @@ afterEach(() => {
 })
 
 describe('useChatApi', () => {
+  it('trying again starts from the conversation without the cut answer and its question', () => {
+    renderHook(() => useChatApi(makeOptions()))
+    expect(capturedConfig.retryUsesHistoryOverride).toBe(true)
+  })
+
   describe('return surface mapping', () => {
     it('maps the shared hook outputs onto its own return shape', () => {
       const { result } = renderHook(() => useChatApi(makeOptions()))
@@ -262,7 +267,7 @@ describe('useChatApi', () => {
       act(() => capturedConfig.onResponse(res))
 
       expect(result.current.usedFallback).toBe(true)
-      expect(setNotice).toHaveBeenCalledWith('Using backup response temporarily.')
+      expect(setNotice).toHaveBeenCalledWith('This answer is simpler than usual.')
     })
 
     it('onResponse leaves fallback off when header is absent', () => {
@@ -452,7 +457,7 @@ describe('useChatApi', () => {
       const setNotice = vi.fn()
       renderHook(() => useChatApi(makeOptions({ setNotice })))
       act(() => capturedConfig.onStreamError(new Error('x')))
-      expect(setNotice).toHaveBeenCalledWith('An error occurred. Please try again.')
+      expect(setNotice).toHaveBeenCalledWith('Something went wrong. Please ask again.')
     })
   })
 

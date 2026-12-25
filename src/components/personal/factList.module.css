@@ -1,0 +1,42 @@
+/* With the tag, because the space between the parts of a fold would weigh the same as the class. */
+dl.facts {
+  max-width: var(--site-width-text);
+  margin: 0;
+  border-top: var(--site-line);
+}
+
+.facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--site-gap-4);
+  align-items: baseline;
+  min-height: 48px;
+  padding-block: 11px;
+  border-bottom: var(--site-line-thin);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.facts > div:last-child {
+  border-bottom: var(--site-line);
+}
+
+.facts dt {
+  flex: 0 1 8.5rem;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+/* Beside the label from 320 px on. With letters at twice the size there is no room: then below it. */
+.facts dd {
+  flex: 1 1 8rem;
+  margin: 0;
+  color: var(--site-ink);
+  font-weight: 500;
+}
+
+/* Inside a fold, which has its own lines above and below. */
+details .facts,
+details .facts > div:last-child {
+  border-block: 0;
+}

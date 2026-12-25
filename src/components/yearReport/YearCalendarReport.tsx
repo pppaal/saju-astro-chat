@@ -21,7 +21,7 @@ import WallCalendar from './WallCalendar'
 import { YearCalendarProvider } from './YearCalendarContext'
 import YearHero from './YearHero'
 import YourCallCard from './YourCallCard'
-import { Topbar, pick } from './ui'
+import { WhoseYear, cx, pick } from './ui'
 import styles from './yearCalendar.module.css'
 
 export default function YearCalendarReport({
@@ -47,7 +47,7 @@ export default function YearCalendarReport({
   return (
     <div className={styles.root} data-testid="year-calendar">
       <div className={styles.app}>
-        <Topbar lang={lang} year={view.year} tzName={view.tzName} />
+        <WhoseYear lang={lang} year={view.year} tzName={view.tzName} />
         <YearCalendarProvider
           lang={lang}
           tz={tz}
@@ -57,7 +57,7 @@ export default function YearCalendarReport({
           serverToday={serverToday}
           now={now}
         >
-          <main>
+          <div>
             <YearHero view={view} />
             <NextUpCard view={view} tz={tz} now={now} />
             <ThreeSentences lang={lang} sentences={view.sentences} />
@@ -91,7 +91,7 @@ export default function YearCalendarReport({
               ) : null}
               {view.yourCall ? (
                 <>
-                  <h2 className={styles.h2} style={{ marginTop: 34 }}>
+                  <h2 className={cx(styles.h2, styles.landingGap)}>
                     {L('만나지 않는 때', 'Where they don’t')}
                   </h2>
                   <p className={styles.lede}>
@@ -116,7 +116,7 @@ export default function YearCalendarReport({
             </section>
             <AddAll view={view} lang={lang} />
             <HowMade lang={lang} tzName={view.tzName} year={view.year} />
-          </main>
+          </div>
         </YearCalendarProvider>
       </div>
     </div>

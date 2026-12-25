@@ -15,7 +15,7 @@ import PromptModal from '@/components/ui/PromptModal'
 type ChatActionModalsProps = {
   /** 'ko' | 'en' — 모달 라벨/문구 분기 */
   lang: 'ko' | 'en'
-  /** 현재 활성 세션 제목 — Rename 모달 초기값 */
+  /** 대화 제목 — Rename 모달 초기값, Delete 모달이 묻는 대화 */
   currentTitle?: string | null
 
   // Rename 모달
@@ -60,11 +60,11 @@ export default function ChatActionModals({
       <PromptModal
         mode="confirm"
         open={deleteOpen}
-        title={isKo ? '대화 삭제' : 'Delete chat'}
+        title={isKo ? '이 대화를 삭제할까요?' : 'Delete this chat?'}
         message={
           isKo
-            ? '이 대화를 삭제할까요? 되돌릴 수 없어요.'
-            : 'Delete this chat? Cannot be undone.'
+            ? `${currentTitle ? `‘${currentTitle}’ 대화가` : '대화가'} 사라지고, 되돌릴 수 없어요.`
+            : `${currentTitle ? `“${currentTitle}”` : 'It'} will be gone for good.`
         }
         confirmLabel={isKo ? '삭제' : 'Delete'}
         cancelLabel={isKo ? '취소' : 'Cancel'}

@@ -18,6 +18,8 @@
  *   gap immediately while the new SW rolls out.
  */
 
+import { DAY_BASIS_COOKIE } from '@/lib/datetime/dayBasisShared'
+
 export type ClearClientCacheResult = {
   /** Whether the Cache Storage API was available in this environment. */
   supported: boolean
@@ -60,30 +62,105 @@ export async function clearClientCache(): Promise<ClearClientCacheResult> {
   }
 }
 
-/**
- * Per-user data persisted in localStorage that must NOT survive a
- * sign-out. Cache Storage (above) only covered SW-cached API responses;
- * the birth info / profile a user typed lives in localStorage and was
- * lingering after logout — so "Load saved info" kept showing for the
- * next (signed-out) visitor, and their name/birthdate leaked on shared
- * devices. Keys mirror their owning modules:
- *   - 'destinypal:birthInfo:v1'   → src/app/(main)/birthInfoStorage.ts (KEY)
- *   - 'destinypal_user_profile'   → src/lib/userProfile.ts (USER_PROFILE_KEY)
- */
-const LOCAL_USER_DATA_KEYS = ['destinypal:birthInfo:v1', 'destinypal_user_profile'] as const
+/** What the main screen keeps of today's answer from the calendar (src/components/home/useToday.ts). */
+export const TODAY_ANSWER_KEY = 'destinypal:today:v1'
+
+const TAROT_READINGS_KEY = 'tarot_saved_readings'
 
 /**
- * Remove per-user birth/profile data from localStorage. Safe in
- * non-browser environments and never throws.
+ * Everything of one person that this browser keeps in localStorage. The next visitor of a shared device
+ * must not find any of it after a sign-out, nor after "Remove" on the main screen. One list for both.
+ * Each key belongs to the module named beside it.
  */
-function clearLocalUserData(): void {
-  if (typeof window === 'undefined' || !('localStorage' in window)) return
-  for (const key of LOCAL_USER_DATA_KEYS) {
+export const PERSONAL_KEYS: readonly string[] = [
+  'destinypal:birthInfo:v1', // src/app/(main)/birthInfoStorage.ts
+  'destinypal_user_profile', // src/lib/userProfile.ts
+  TODAY_ANSWER_KEY,
+  'compat_recent_pairs_v1', // src/app/compatibility/lib/recentPairs.ts
+  TAROT_READINGS_KEY, // src/lib/tarot/tarot-storage.ts
+  'tarot_personalization_options', // useTarotGame.ts
+  'destinyCounselor:pendingTurn', // src/lib/chat/pendingTurn.ts
+  'compatCounselor:pendingTurn',
+  'pending_chat:destiny', // src/lib/chat/pendingChat.ts
+  'pending_chat:compat',
+  'pending_chat:tarot',
+  'checkout_return_url', // the page before paying: its address can hold a birthday and a question
+  'personaResult', // an old quiz result, still told to the counselor (useCounselorData.ts)
+]
+
+/** The same for sessionStorage, where the names go on after these beginnings. */
+const PERSONAL_SESSION_KEYS = [
+  'destinyChartData', // src/lib/cache/chartDataCache.ts
+  'dp_cal_keep_day', // FortuneCalendar.tsx
+  'tarotContext', // InlineTarotModal.tsx
+  'tarot_restore_reading:', // src/lib/tarot/tarot-storage.ts
+  'tarot:interp:', // tarot/[categoryName]/[spreadId]/page.tsx
+  'tarot:recoverTurn:', // useTarotInterpretation.ts
+  'tarot:pendingPicks', // src/lib/tarot/pendingPicks.ts
+  'dp_birth_page_failed', // src/components/birth/birthRouteFailure.ts: the birthday of a page that failed
+]
+
+let timesForgotten = 0
+let signingOut = false
+
+/**
+ * A question to our server can still be on its way when the person is forgotten, and its late answer must
+ * not write them back. Take this before asking, and call what it gives before writing the answer.
+ */
+export function samePersonAsNow(): () => boolean {
+  const before = timesForgotten
+  return () => !signingOut && timesForgotten === before
+}
+
+/**
+ * Forgets everything in the two lists above and the chosen clock, now and for good. `keepReadings`: they could not be moved to
+ * the account, and there is no other copy.
+ */
+export function forgetOnThisDevice({
+  keepReadings = false,
+}: { keepReadings?: boolean } = {}): void {
+  if (typeof window === 'undefined') return
+  timesForgotten += 1
+  for (const key of PERSONAL_KEYS) {
+    if (keepReadings && key === TAROT_READINGS_KEY) continue
     try {
       window.localStorage.removeItem(key)
     } catch {
-      // Best-effort: a single failing key must not block sign-out.
+      // Storage is blocked, so there is nothing in it either. A sign-out must not stop here.
     }
+  }
+  try {
+    for (const key of Object.keys(window.sessionStorage)) {
+      if (PERSONAL_SESSION_KEYS.some((start) => key.startsWith(start))) {
+        window.sessionStorage.removeItem(key)
+      }
+    }
+  } catch {
+    // The same.
+  }
+  // "Count days where I was born": without that birth the days belong to where the visitor is.
+  document.cookie = `${DAY_BASIS_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`
+}
+
+/** A sign-out does not wait longer than this for the readings. */
+const MOVE_READINGS_MS = 5000
+
+/**
+ * A tarot reading whose saving failed is only on this device. Before a sign-out removes it, it goes to the
+ * account. True when nothing would be lost.
+ */
+async function moveReadingsToAccount(): Promise<boolean> {
+  try {
+    if (!window.localStorage.getItem(TAROT_READINGS_KEY)) return true
+    // The mark says "moved once already". A reading that is here now came after that.
+    window.localStorage.removeItem('tarot_local_to_server_migrated_v1')
+    const { migrateLocalReadingsToServer } = await import('@/app/tarot/history/historyClientUtils')
+    const late = new Promise<{ failed: number }>((done) =>
+      setTimeout(() => done({ failed: 1 }), MOVE_READINGS_MS)
+    )
+    return (await Promise.race([migrateLocalReadingsToServer(), late])).failed === 0
+  } catch {
+    return false
   }
 }
 
@@ -96,11 +173,18 @@ function clearLocalUserData(): void {
 export async function clearClientCacheAndSignOut(
   signOutFn: () => Promise<unknown> | unknown
 ): Promise<void> {
+  // From the tap until the next page is there: nothing about this person is written any more.
+  signingOut = true
   try {
     await clearClientCache()
-    clearLocalUserData()
+    forgetOnThisDevice({ keepReadings: !(await moveReadingsToAccount()) })
   } catch {
     // Never let cache clearing block sign-out.
   }
-  await signOutFn()
+  try {
+    await signOutFn()
+  } catch (error) {
+    signingOut = false
+    throw error
+  }
 }

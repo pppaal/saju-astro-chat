@@ -8,7 +8,7 @@
  *    실어 이어 보낸다(홈 흐름과 같은 순서).
  * 4) 비로그인 + 생년 정보 있음: 보내면 질문을 저장하고 '질문은 저장해 뒀어요'(counselor) 안내.
  *
- * Chat 은 가짜 — emptyStateExtra 를 그리고, 'send' 버튼으로 onSendBlocked 를 흉내 낸다.
+ * Chat 은 가짜 — start 를 그리고, 'send' 버튼으로 onSendBlocked 를 흉내 낸다.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -21,6 +21,8 @@ const h = vi.hoisted(() => ({
   replace: vi.fn(),
   showLogin: vi.fn(),
   savePendingChat: vi.fn(),
+  forgetBirth: vi.fn(),
+  resets: 0,
   blocked: [] as boolean[],
 }))
 
@@ -29,22 +31,18 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(h.search),
 }))
 vi.mock('next-auth/react', () => ({ useSession: () => ({ status: h.auth }) }))
-vi.mock('@/i18n/I18nProvider', () => ({
-  useI18n: () => ({ t: (_key: string, fallback?: string) => fallback ?? _key }),
-}))
 vi.mock('@/components/ErrorBoundary', () => ({
   ErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  ChatErrorFallback: () => null,
 }))
-vi.mock('@/components/ui/CreditBadge', () => ({ default: () => null }))
-vi.mock('@/components/ui/Toast', () => ({ useToast: () => ({ error: vi.fn() }) }))
-vi.mock('@/components/destiny-map/CounselorSidebar', () => ({ default: () => null }))
+vi.mock('@/components/counselor/ChatErrorFallback', () => ({ ChatErrorFallback: () => null }))
+vi.mock('@/components/ui/Toast', async (original) => ({
+  ...(await original<typeof import('@/components/ui/Toast')>()),
+  useToast: () => ({ error: vi.fn() }),
+}))
+vi.mock('@/components/counselor/chat/ChatMenu', () => ({ ChatMenu: () => null }))
 vi.mock('@/components/counselor/ChatActionModals', () => ({ default: () => null }))
 vi.mock('@/lib/counselor/useChatActions', () => ({
   useChatActions: () => ({
-    chatMenuRef: { current: null },
-    chatMenuOpen: false,
-    toggleChatMenu: vi.fn(),
     openRenameModal: vi.fn(),
     openDeleteModal: vi.fn(),
     renameModalOpen: false,
@@ -63,6 +61,8 @@ vi.mock('@/app/destiny-counselor/useCounselorData', () => ({
     chartData: null,
     userContext: undefined,
     profileLoading: false,
+    ownBirth: h.birth ? { name: 'Test', birthDate: '1990-05-15', gender: 'F' } : {},
+    forgetBirth: h.forgetBirth,
     parsedParams: {
       name: h.birth ? 'Test' : undefined,
       birthDate: h.birth ? '1990-05-15' : undefined,
@@ -82,11 +82,11 @@ vi.mock('@/app/destiny-counselor/useCounselorData', () => ({
 vi.mock('@/components/destiny-map/Chat', () => ({
   default: function ChatStub(props: {
     onSendBlocked?: (text: string) => boolean
-    emptyStateExtra?: (api: { fillInput: (t: string) => void }) => React.ReactNode
+    start?: (fillInput: (t: string) => void, opening: boolean) => React.ReactNode
   }) {
     return (
       <div data-testid="chat">
-        {props.emptyStateExtra?.({ fillInput: () => {} })}
+        {props.start?.(() => {}, false)}
         <button
           type="button"
           onClick={() => h.blocked.push(Boolean(props.onSendBlocked?.('Will I move this year?')))}
@@ -97,53 +97,56 @@ vi.mock('@/components/destiny-map/Chat', () => ({
     )
   },
 }))
-vi.mock('@/components/branding/CounselorLoading', () => ({ default: () => null }))
-vi.mock('@/app/(main)/components/BirthInfoModal', () => ({
+vi.mock('@/components/counselor/chat/BirthWindow', () => ({
   default: ({
-    open,
+    own,
+    start,
     onSaved,
     onClose,
+    onDeleted,
   }: {
-    open: boolean
+    own: boolean
+    start?: Record<string, unknown>
     onSaved: (info: Record<string, unknown>) => void
     onClose: () => void
-  }) =>
-    open ? (
-      <div data-testid="birth-modal">
-        <button
-          type="button"
-          onClick={() =>
-            onSaved({
-              name: 'Alex',
-              birthDate: '1990-05-15',
-              birthTime: '14:30',
-              gender: 'female',
-              city: 'New York',
-              timeZone: 'America/New_York',
-            })
-          }
-        >
-          save-birth
-        </button>
-        <button type="button" onClick={onClose}>
-          close-birth
-        </button>
-      </div>
-    ) : null,
+    onDeleted: () => void
+  }) => (
+    <div data-testid="birth-window" data-own={own} data-start={JSON.stringify(start ?? null)}>
+      <button
+        type="button"
+        onClick={() =>
+          onSaved({
+            name: 'Alex',
+            birthDate: '1990-05-15',
+            birthTime: '14:30',
+            gender: 'female',
+            city: 'New York',
+            timeZone: 'America/New_York',
+          })
+        }
+      >
+        save-birth
+      </button>
+      <button type="button" onClick={onClose}>
+        close-birth
+      </button>
+      <button type="button" onClick={onDeleted}>
+        delete-birth
+      </button>
+    </div>
+  ),
 }))
 vi.mock('@/lib/counselor/latestSession', () => ({ fetchLatestSessionId: async () => null }))
 vi.mock('@/lib/counselor/useCounselorNewChat', () => ({
-  useCounselorNewChat: () => (afterReset: () => void) => afterReset(),
+  useCounselorNewChat: () => (afterReset: () => void) => {
+    h.resets += 1
+    afterReset()
+  },
 }))
 vi.mock('@/lib/chat/pendingChat', () => ({
   loadPendingChat: () => null,
   savePendingChat: (...a: unknown[]) => h.savePendingChat(...a),
 }))
-vi.mock('@/components/ui/AppHeader', () => ({
-  AppHeader: () => <header />,
-  AppHeaderIconButton: () => null,
-}))
-vi.mock('@/hooks/useBodyScrollLock', () => ({ useBodyScrollLock: () => {} }))
 
 import CounselorPage from '@/app/destiny-counselor/page'
 
@@ -155,14 +158,17 @@ beforeEach(() => {
   h.replace.mockReset()
   h.showLogin.mockReset()
   h.savePendingChat.mockReset()
+  h.forgetBirth.mockReset()
+  h.resets = 0
   h.blocked = []
+  window.localStorage.clear()
 })
 
 describe('destiny counselor — guests see the page before any sign-in prompt', () => {
   it('guest without birth info: no modal on load, the intro explains the product', async () => {
     render(<CounselorPage />)
     await screen.findByTestId('chat')
-    expect(screen.queryByTestId('birth-modal')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('birth-window')).not.toBeInTheDocument()
     expect(h.showLogin).not.toHaveBeenCalled()
     expect(screen.getByTestId('counselor-guest-intro')).toBeInTheDocument()
     expect(screen.getByText('Sign up free to get your answer')).toBeInTheDocument()
@@ -171,7 +177,7 @@ describe('destiny counselor — guests see the page before any sign-in prompt', 
   it('signed-in user without birth info still gets the birth form right away', async () => {
     h.auth = 'authenticated'
     render(<CounselorPage />)
-    expect(await screen.findByTestId('birth-modal')).toBeInTheDocument()
+    expect(await screen.findByTestId('birth-window')).toBeInTheDocument()
     expect(screen.queryByTestId('counselor-guest-intro')).not.toBeInTheDocument()
   })
 
@@ -179,14 +185,14 @@ describe('destiny counselor — guests see the page before any sign-in prompt', 
     h.auth = 'loading'
     render(<CounselorPage />)
     await screen.findByTestId('chat')
-    expect(screen.queryByTestId('birth-modal')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('birth-window')).not.toBeInTheDocument()
   })
 
   it('guest send without birth info: birth form first, then the question carries over as ?q=', async () => {
     render(<CounselorPage />)
     fireEvent.click(await screen.findByText('send'))
     expect(h.blocked).toEqual([true])
-    expect(screen.getByTestId('birth-modal')).toBeInTheDocument()
+    expect(await screen.findByTestId('birth-window')).toBeInTheDocument()
     // 로그인은 아직 묻지 않는다 — 생년 정보 → (이어 보낸 질문에서) 가입 안내 순서.
     expect(h.showLogin).not.toHaveBeenCalled()
     expect(h.savePendingChat).not.toHaveBeenCalled()
@@ -202,12 +208,13 @@ describe('destiny counselor — guests see the page before any sign-in prompt', 
   it('closing the birth form drops the held question (no surprise send later)', async () => {
     render(<CounselorPage />)
     fireEvent.click(await screen.findByText('send'))
-    fireEvent.click(screen.getByText('close-birth'))
-    expect(screen.queryByTestId('birth-modal')).not.toBeInTheDocument()
-    // '내 정보 수정' 같은 다른 경로로 저장해도 질문이 실리지 않는다.
-    fireEvent.click(screen.getByText('send'))
-    fireEvent.click(screen.getByText('close-birth'))
-    expect(h.push).not.toHaveBeenCalled()
+    fireEvent.click(await screen.findByText('close-birth'))
+    expect(screen.queryByTestId('birth-window')).not.toBeInTheDocument()
+    // 상단의 'Add your birthday' 같은 다른 경로로 저장해도 질문이 실리지 않는다.
+    fireEvent.click(screen.getByRole('button', { name: 'Add your birthday' }))
+    fireEvent.click(await screen.findByText('save-birth'))
+    expect(h.push).toHaveBeenCalledTimes(1)
+    expect(String(h.push.mock.calls[0][0])).not.toContain('q=')
   })
 
   it('guest send with birth info: saves the question and shows the "question saved" sign-up prompt', async () => {
@@ -233,5 +240,50 @@ describe('destiny counselor — guests see the page before any sign-in prompt', 
     fireEvent.click(await screen.findByText('send'))
     expect(h.blocked).toEqual([false])
     expect(h.showLogin).not.toHaveBeenCalled()
+  })
+})
+
+describe('destiny counselor — whose birthday is corrected', () => {
+  const correct = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /born May 15, 1990/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Correct this' }))
+    return screen.findByTestId('birth-window')
+  }
+
+  it('the visitor’s own: kept on the device and in the account', async () => {
+    h.auth = 'authenticated'
+    h.birth = true
+    h.search = 'session=chat-1'
+    render(<CounselorPage />)
+    const form = await correct()
+    expect(form).toHaveAttribute('data-own', 'true')
+    expect(JSON.parse(form.getAttribute('data-start')!)).toMatchObject({
+      name: 'Test',
+      birthDate: '1990-05-15',
+      latitude: 40.7,
+    })
+  })
+
+  it('somebody else’s from the address never takes the place of the visitor’s own', async () => {
+    h.auth = 'authenticated'
+    h.birth = true
+    h.search = 'birthDate=1990-05-15&birthTime=14:30&lang=en'
+    window.localStorage.setItem(
+      'destinypal:birthInfo:v1',
+      JSON.stringify({ name: 'Me', birthDate: '1985-01-02', birthTime: '08:00', gender: 'male' })
+    )
+    render(<CounselorPage />)
+    expect(await correct()).toHaveAttribute('data-own', 'false')
+  })
+
+  it('after deleting it the page is empty, and does not ask for it again by itself', async () => {
+    h.auth = 'authenticated'
+    render(<CounselorPage />)
+    fireEvent.click(await screen.findByText('delete-birth'))
+    expect(h.forgetBirth).toHaveBeenCalledTimes(1)
+    expect(h.replace).toHaveBeenCalledWith('/destiny-counselor')
+    expect(h.resets).toBe(1)
+    await waitFor(() => expect(screen.queryByTestId('birth-window')).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Add your birthday' })).toBeInTheDocument()
   })
 })

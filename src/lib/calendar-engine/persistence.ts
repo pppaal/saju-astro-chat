@@ -242,12 +242,27 @@ export async function getOrBuildMonthCells(
 }
 
 /**
+ * 파생 행 읽기만(계산 · 쓰기 없음) — 없거나 읽기에 실패하면 null. 던지지 않으므로 다른 조회와
+ * 나란히 띄워 두고 결과를 나중에 봐도(또는 버려도) 된다.
+ */
+export async function readDerivedRow<T>(
+  input: BuildContextInput,
+  key: string,
+  now: Date = new Date()
+): Promise<T | null> {
+  return readRow<T>(natalCacheKeyFor(input, now), key, 'derived row')
+}
+
+/**
  * 엔진 출력에서 파생된 작은 화면 모델(쉬운 달력 PlainMonth) — DB 캐시 우선.
  * CalendarBuildCache 의 별도 monthKey 행(CALENDAR_ROW_PREFIX + `key`, 호출부가 버전 · 배포 태그를
  * 접는다)이라 마이그레이션이 없다. birthKey 는 본명 행과 같은 키(입력 + 엔진 버전 + 대운 목록 조각)라 엔진
  * bump 때 함께 무효화되고, dataRetention 의 builtAt 스윕이 같이 치운다.
  *
  * 반복 방문은 이 작은 행 하나만 읽는다 — 본명 읽기와 월 셀 · 월 티어 계산을 건너뛴다.
+ *
+ * `row` — 이미 띄워 둔 읽기(readDerivedRow). 호출부가 다른 조회(IP 한도 등)와 나란히 먼저 읽었으면
+ * 넘긴다 — 같은 행을 두 번 묻지 않는다.
  *
  * `stalePrefix` — miss 로 새 행을 쓸 때, 같은 사람의 같은 접두(예: 'plain:2026-12:en:') 행 중
  * 이 키가 아닌 것(지난 배포의 행)을 같은 연기 쓰기 안에서 지운다. 배포마다 행이 쌓이지 않게.
@@ -256,12 +271,13 @@ export async function getOrBuildDerivedRow<T>(
   input: BuildContextInput,
   key: string,
   build: () => Promise<T>,
-  io: CacheIoOptions & { now?: Date; stalePrefix?: string } = {}
+  io: CacheIoOptions & { now?: Date; stalePrefix?: string; row?: PromiseLike<T | null> } = {}
 ): Promise<T> {
-  const birthKey = natalCacheKeyFor(input, io.now ?? new Date())
-  const row = await readRow<T>(birthKey, key, 'derived row')
+  const now = io.now ?? new Date()
+  const row = await (io.row ?? readDerivedRow<T>(input, key, now))
   if (row !== null) return row
 
+  const birthKey = natalCacheKeyFor(input, now)
   const value = await build()
 
   await writeCache(async () => {

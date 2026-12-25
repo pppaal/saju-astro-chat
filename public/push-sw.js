@@ -32,7 +32,8 @@ const DEFAULT_NOTIFICATION_URL = '/calendar'
 const OFFLINE_URL = '/offline'
 // 버전 문자열을 올리면 activate 가 옛 캐시를 지우고 /offline 을 새로 받는다.
 // v2: 오프라인 화면을 영어(로케일 스위치) + 자체 완결 문서로 교체(FX-10) — 옛 한국어 캐시 폐기.
-const OFFLINE_CACHE = 'destinypal-offline-v2'
+// v3: 종이와 먹 디자인으로 교체 — 옛 어두운 화면 캐시 폐기.
+const OFFLINE_CACHE = 'destinypal-offline-v3'
 
 // 새 SW 가 곧장 활성화되도록(설치 후 대기 없이) + /offline 프리캐시.
 self.addEventListener('install', (event) => {

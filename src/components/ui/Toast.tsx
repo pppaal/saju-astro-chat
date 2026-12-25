@@ -1,106 +1,65 @@
-"use client";
+'use client'
 
-import { createContext, useContext, useState, useCallback, ReactNode } from "react";
-import styles from "./Toast.module.css";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 
-type ToastType = "success" | "error" | "info" | "warning";
+/** How long a message stays, in milliseconds. An error says what to do now, so it stays longer. */
+const STAYS = { success: 5_000, error: 10_000 }
 
 interface Toast {
-  id: string;
-  message: string;
-  type: ToastType;
-  duration?: number;
+  id: number
+  message: string
+  type: keyof typeof STAYS
 }
 
-interface ToastContextType {
-  showToast: (message: string, type?: ToastType, duration?: number) => void;
-  success: (message: string, duration?: number) => void;
-  error: (message: string, duration?: number) => void;
-  info: (message: string, duration?: number) => void;
-  warning: (message: string, duration?: number) => void;
-}
+const ToastContext = createContext<Record<Toast['type'], (message: string) => void> | null>(null)
 
-const ToastContext = createContext<ToastContextType | null>(null);
+/** The open messages, for Toasts in components/site/Toast, which draws them. */
+export const ToastListContext = createContext<{
+  toasts: readonly Toast[]
+  close: (id: number) => void
+}>({ toasts: [], close: () => undefined })
 
+/** Keeps the short messages, also when the page changes. Around the whole app in ClientProviders. */
 export function ToastProvider({ children }: { children: ReactNode }) {
-  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [toasts, setToasts] = useState<readonly Toast[]>([])
+  const lastId = useRef(0)
 
-  const removeToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((toast) => toast.id !== id));
-  }, []);
+  const close = useCallback((id: number) => {
+    setToasts((open) => open.filter((toast) => toast.id !== id))
+  }, [])
 
-  const showToast = useCallback(
-    (message: string, type: ToastType = "info", duration: number = 3000) => {
-      const id = Math.random().toString(36).substring(2, 9);
-      const newToast: Toast = { id, message, type, duration };
+  const show = useMemo(() => {
+    const add = (type: Toast['type']) => (message: string) => {
+      const id = ++lastId.current
+      // The same message a second time takes the place of the first.
+      setToasts((open) => [
+        ...open.filter((toast) => toast.message !== message),
+        { id, message, type },
+      ])
+      setTimeout(() => close(id), STAYS[type])
+    }
+    return { success: add('success'), error: add('error') }
+  }, [close])
 
-      setToasts((prev) => [...prev, newToast]);
-
-      if (duration > 0) {
-        setTimeout(() => {
-          removeToast(id);
-        }, duration);
-      }
-    },
-    [removeToast]
-  );
-
-  const success = useCallback(
-    (message: string, duration?: number) => showToast(message, "success", duration),
-    [showToast]
-  );
-
-  const error = useCallback(
-    (message: string, duration?: number) => showToast(message, "error", duration),
-    [showToast]
-  );
-
-  const info = useCallback(
-    (message: string, duration?: number) => showToast(message, "info", duration),
-    [showToast]
-  );
-
-  const warning = useCallback(
-    (message: string, duration?: number) => showToast(message, "warning", duration),
-    [showToast]
-  );
+  const list = useMemo(() => ({ toasts, close }), [toasts, close])
 
   return (
-    <ToastContext.Provider value={{ showToast, success, error, info, warning }}>
-      {children}
-      <div className={styles.toastContainer} role="region" aria-live="polite" aria-label="Notifications">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`${styles.toast} ${styles[toast.type]}`}
-            role="alert"
-            aria-atomic="true"
-          >
-            <div className={styles.toastIcon}>
-              {toast.type === "success" && "✓"}
-              {toast.type === "error" && "✕"}
-              {toast.type === "info" && "ℹ"}
-              {toast.type === "warning" && "⚠"}
-            </div>
-            <div className={styles.toastMessage}>{toast.message}</div>
-            <button
-              className={styles.toastClose}
-              onClick={() => removeToast(toast.id)}
-              aria-label="Close notification"
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-      </div>
+    <ToastContext.Provider value={show}>
+      <ToastListContext.Provider value={list}>{children}</ToastListContext.Provider>
     </ToastContext.Provider>
-  );
+  )
 }
 
 export function useToast() {
-  const context = useContext(ToastContext);
-  if (!context) {
-    throw new Error("useToast must be used within ToastProvider");
-  }
-  return context;
+  const show = useContext(ToastContext)
+  if (!show) throw new Error('useToast must be used within ToastProvider')
+  return show
 }

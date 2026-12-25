@@ -14,8 +14,7 @@ import { test, expect } from '@playwright/test'
  * id, etc.), pass a `mask` array to toHaveScreenshot. Keep the masked
  * set small — masking too much defeats the point of the snapshot.
  *
- * Why reducedMotion: the home page has a canvas particle layer + chat
- * input typewriter prompt + chip pulse animations. They never settle
+ * Why reducedMotion: the tarot page has animations that never settle
  * to a stable pixel state, so without disabling motion the screenshot
  * test flakes on every run.
  */
@@ -40,8 +39,7 @@ test.describe('Visual regression — high-traffic routes', () => {
     await page.goto(HOME_ROUTE, { waitUntil: 'domcontentloaded' })
     await settle(page)
 
-    // The hex DP logo is the most stable above-the-fold anchor — wait
-    // for it before snapping so we don't catch a half-painted hero.
+    // Wait for the headline, so we don't catch a half-painted page.
     await expect(page.locator('[id="home-headline"]')).toBeVisible()
 
     await expect(page).toHaveScreenshot('home.png', {

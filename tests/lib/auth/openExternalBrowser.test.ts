@@ -11,6 +11,7 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest'
 import {
   canTrySafariScheme,
+  externalBrowserName,
   externalCopyUrl,
   iosMajorVersion,
   openInExternalBrowser,
@@ -192,5 +193,19 @@ describe('openInExternalBrowser', () => {
       expect(canTrySafariScheme(UA_KAKAO_IOS)).toBe(false)
       expect(canTrySafariScheme(UA_FB_ANDROID)).toBe(false)
     })
+  })
+
+  // 버튼에 적는 이름은 openInExternalBrowser 가 실제로 여는 것과 같아야 한다.
+  it.each([
+    [UA_KAKAO, 'browser', /^kakaotalk:/],
+    [UA_KAKAO_IOS, 'browser', /^kakaotalk:/],
+    [UA_FB_ANDROID, 'Chrome', /package=com\.android\.chrome/],
+    [UA_INSTAGRAM_IOS, 'Safari', /^x-safari-https:/],
+    [UA_INSTAGRAM_IOS_16, null, /^https:\/\/destinypal\.com\/start$/],
+  ])('%#: externalBrowserName names what opens', (ua, name, address) => {
+    setUA(ua)
+    expect(externalBrowserName()).toBe(name)
+    openInExternalBrowser()
+    expect(hrefValue).toMatch(address)
   })
 })

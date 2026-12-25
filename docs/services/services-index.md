@@ -15,11 +15,11 @@ status: auto-generated
 
 ### 활성 서비스
 
-|     | 서비스                                | 경로                 | ID              |
-| --- | ------------------------------------- | -------------------- | --------------- |
-| 🗺️  | 운명 상담사 / Destiny Counselor       | `/destiny-counselor` | `destinyMap`    |
-| 🔮  | 타로 상담사 / Tarot Counselor         | `/tarot`             | `tarot`         |
-| 💕  | 궁합 상담사 / Compatibility Counselor | `/compatibility`     | `compatibility` |
+|     | 서비스                                | 경로                       | ID              |
+| --- | ------------------------------------- | -------------------------- | --------------- |
+| 🗺️  | 운명 상담사 / Destiny Counselor       | `/destiny-counselor`       | `destinyMap`    |
+| 🔮  | 타로 상담사 / Tarot Counselor         | `/tarot`                   | `tarot`         |
+| 💕  | 궁합 상담사 / Compatibility Counselor | `/compatibility/counselor` | `compatibility` |
 
 ### 제거된 경로 (404)
 

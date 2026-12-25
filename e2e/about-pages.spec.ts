@@ -27,25 +27,12 @@ test.describe('About Pages', () => {
     })
   })
 
-  test.describe('About Features Page', () => {
-    test('should load features page', async ({ page }) => {
-      await page.goto('/about/features', { waitUntil: 'domcontentloaded' })
-      await expect(page.locator('body')).toBeVisible()
-
-      const bodyText = await page.locator('body').textContent()
-      expect(bodyText!.length).toBeGreaterThan(50)
-    })
-
-    test('should display feature content', async ({ page }) => {
-      await page.goto('/about/features', { waitUntil: 'domcontentloaded' })
-
-      const bodyText = await page.locator('body').textContent()
-      const hasFeatureContent =
-        bodyText!.includes('기능') ||
-        bodyText!.includes('Feature') ||
-        bodyText!.includes('사주') ||
-        bodyText!.includes('타로')
-      expect(hasFeatureContent).toBe(true)
+  test.describe('An address under /about that has no page', () => {
+    test('should say so and lead back', async ({ page }) => {
+      const response = await page.goto('/about/features', { waitUntil: 'domcontentloaded' })
+      expect(response?.status()).toBe(404)
+      await expect(page.locator('h1').first()).toBeVisible()
+      await expect(page.locator('main a[href="/"]').first()).toBeVisible()
     })
   })
 
@@ -69,14 +56,11 @@ test.describe('About Pages', () => {
     test('should expand FAQ on click', async ({ page }) => {
       await page.goto('/faq', { waitUntil: 'domcontentloaded' })
 
-      const faqItem = page
-        .locator('details summary, button[aria-expanded], [class*="question"]')
-        .first()
-      if ((await faqItem.count()) > 0 && (await faqItem.isVisible())) {
-        await faqItem.click()
-        await page.waitForTimeout(300)
-        await expect(page.locator('body')).toBeVisible()
-      }
+      const first = page.locator('main details').first()
+      const answer = first.locator('p').first()
+      await expect(answer).toBeHidden()
+      await first.locator('summary').click()
+      await expect(answer).toBeVisible()
     })
   })
 
@@ -104,6 +88,25 @@ test.describe('About Pages', () => {
       const count = await formElements.count()
       expect(count).toBeGreaterThan(0)
     })
+  })
+
+  // Search engines read a page as it comes. With a loading.tsx the text is hidden until a script runs.
+  test.describe('Text without scripts', () => {
+    test.use({ javaScriptEnabled: false })
+
+    for (const path of [
+      '/about',
+      '/faq',
+      '/contact',
+      '/policy/terms',
+      '/policy/privacy',
+      '/policy/refund',
+    ]) {
+      test(`should be there on ${path}`, async ({ page }) => {
+        await page.goto(path, { waitUntil: 'domcontentloaded' })
+        expect((await page.locator('main').innerText()).length).toBeGreaterThan(500)
+      })
+    }
   })
 
   test.describe('About Mobile Experience', () => {
@@ -139,6 +142,27 @@ test.describe('About Pages', () => {
       const viewportWidth = await page.evaluate(() => window.innerWidth)
       expect(bodyWidth).toBeLessThanOrEqual(viewportWidth + 20)
     })
+  })
+
+  // 390 x 664 is what an iPhone shows of a page while the browser's bars are there.
+  test.describe('The cookie question leaves the main button free', () => {
+    for (const [width, height] of [
+      [390, 664],
+      [844, 390],
+    ]) {
+      test(`on /about, at ${width} x ${height}`, async ({ page }) => {
+        await page.setViewportSize({ width, height })
+        await page.goto('/about', { waitUntil: 'domcontentloaded' })
+        const card = page.locator('[data-bottom-card="consent"]')
+        await expect(card).toBeVisible({ timeout: 30_000 })
+        const button = await page.locator('main a[href="/calendar"]').first().boundingBox()
+        const over = await card.boundingBox()
+        expect(button!.y + button!.height).toBeLessThanOrEqual(height)
+        expect(button!.y + button!.height <= over!.y || button!.x + button!.width <= over!.x).toBe(
+          true
+        )
+      })
+    }
   })
 
   test.describe('About Page Load Performance', () => {

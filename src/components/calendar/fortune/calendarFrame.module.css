@@ -1,0 +1,50 @@
+/* What only the frame of the calendar has (CalendarFrame.tsx). The size of every box comes from
+   FortuneCalendar.module.css. A bar lies on an empty line of text, so the line keeps its height and the
+   words land in the same place. */
+
+/* The footer waits below the screen, so that nothing jumps when the longer page arrives. */
+.root {
+  min-height: 100svh;
+}
+
+.bar {
+  position: relative;
+  display: block;
+  flex: 1;
+}
+
+.bar::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--w, 100%);
+  height: 0.7em;
+  border-radius: 3px;
+  background: var(--site-paper-deep);
+  transform: translateY(-50%);
+}
+
+.verdict {
+  width: 7em;
+}
+
+.off {
+  opacity: 0.35;
+}
+
+.panel {
+  min-height: 358px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar::before {
+    animation: frame-breathe 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes frame-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}

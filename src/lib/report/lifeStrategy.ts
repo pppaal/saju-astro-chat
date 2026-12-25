@@ -17,12 +17,15 @@ import type { SibsinCategoryCount } from '@/lib/saju/sibsinAnalysis'
 
 interface LifeStrategyLucky {
   colors: string[]
+  colorsEn: string[]
   direction: string
+  directionEn: string
   numbers: number[]
 }
 interface LifeStrategyGuin {
-  /** 천을귀인 띠(한글) — 예: ['호랑이띠','말띠']. */
+  /** 천을귀인 띠 — 예: ['호랑이띠','말띠'] / ['Tiger','Horse']. */
   animals: string[]
+  animalsEn: string[]
 }
 interface LifeStrategyCaution {
   /** 곡선 저점(주의) 구간 — 미래 우선, 최대 2개. */
@@ -40,9 +43,31 @@ export interface LifeStrategy {
   wealth?: LifeStrategyWealth
 }
 
-const BRANCH_TO_ANIMAL_KO: Record<string, string> = Object.fromEntries(
-  ZODIAC_ANIMALS.map((a) => [a.branch, a.ko])
-)
+const ANIMAL_BY_BRANCH = new Map(ZODIAC_ANIMALS.map((a) => [a.branch, a]))
+
+/** 엔진이 내는 행운 색 · 방향(yongsin.ts getLuckyColors · getLuckyDirection)의 영어 이름. */
+const LUCKY_EN: Record<string, string> = {
+  초록: 'Green',
+  청록: 'Teal',
+  연두: 'Light green',
+  빨강: 'Red',
+  주황: 'Orange',
+  보라: 'Purple',
+  노랑: 'Yellow',
+  갈색: 'Brown',
+  베이지: 'Beige',
+  흰색: 'White',
+  은색: 'Silver',
+  금색: 'Gold',
+  검정: 'Black',
+  파랑: 'Blue',
+  남색: 'Navy',
+  동쪽: 'East',
+  남쪽: 'South',
+  중앙: 'Center',
+  서쪽: 'West',
+  북쪽: 'North',
+}
 
 export interface BuildLifeStrategyInput {
   yongsin?: { luckyColors?: string[]; luckyDirection?: string; luckyNumbers?: number[] } | null
@@ -107,9 +132,13 @@ export function buildLifeStrategy(input: BuildLifeStrategyInput): LifeStrategy |
   // 행운 요소 — 엔진 값 그대로(수동 매핑 없음).
   const y = input.yongsin
   if (y && (y.luckyColors?.length || y.luckyDirection || y.luckyNumbers?.length)) {
+    const colors = (y.luckyColors ?? []).slice(0, 3)
     out.lucky = {
-      colors: (y.luckyColors ?? []).slice(0, 3),
+      colors,
+      // 표에 없는 말은 영어 화면에서 뺀다 — 한글을 그대로 보여 주지 않는다.
+      colorsEn: colors.map((c) => LUCKY_EN[c]).filter(Boolean),
       direction: y.luckyDirection ?? '',
+      directionEn: LUCKY_EN[y.luckyDirection ?? ''] ?? '',
       numbers: (y.luckyNumbers ?? []).slice(0, 4),
     }
   }
@@ -118,8 +147,9 @@ export function buildLifeStrategy(input: BuildLifeStrategyInput): LifeStrategy |
   const rawStem = (input.dayStemHanja ?? '').trim()
   const stem = STEM_KO_TO_HAN[rawStem] ?? rawStem
   const gwiinBranches = stem ? (CHEONEUL_GWIIN_MAP[stem] ?? []) : []
-  const animals = gwiinBranches.map((b) => BRANCH_TO_ANIMAL_KO[b]).filter(Boolean)
-  if (animals.length > 0) out.guin = { animals }
+  const animals = gwiinBranches.flatMap((b) => ANIMAL_BY_BRANCH.get(b) ?? [])
+  if (animals.length > 0)
+    out.guin = { animals: animals.map((a) => a.ko), animalsEn: animals.map((a) => a.en) }
 
   // 주의 구간 — 엔진 곡선 저점(마디) 그대로.
   if (input.curveTroughs && input.curveTroughs.length > 0) {

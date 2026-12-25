@@ -21,6 +21,8 @@ import { test, expect, type Page } from '@playwright/test'
 const BANNER = '[data-bottom-card="consent"]'
 const MODAL = '[role="dialog"][aria-modal="true"]'
 const SEND = 'button[class*="sendButton"]'
+/** 두 상담 화면(src/components/counselor/chat)의 보내기 버튼. */
+const CHAT_SEND = '[class*="sendPlace"] button'
 
 /**
  * 마지막으로 보이는 `selector` 요소의 왼끝 · 가운데 · 오른끝이 그 요소로 잡히면 'ok'.
@@ -82,45 +84,42 @@ function gapBetween(page: Page, upper: string, lower: string): Promise<number> {
 }
 
 /**
- * 궁합 상담사의 메인 동작 — 손님이 질문을 쓰고 보내면 두 사람 정보 창(CompatPersonPickerModal,
- * aria-modal 대화창)이 뜬다. 창이 떠 있는 동안 배너는 비켜 서서 창의 'Analyze' 버튼을 덮지
+ * 궁합 상담사의 메인 동작 — 손님이 질문을 쓰고 보내면 두 사람 정보 창(PairWindow,
+ * aria-modal 대화창)이 뜬다. 창이 떠 있는 동안 배너는 비켜 서서 창의 'Start the chat' 버튼을 덮지
  * 않고, 창을 닫으면 돌아온다(globals.css — 열린 aria-modal 대화창이면 어떤 것이든).
  */
 async function expectPickerClearOfBanner(page: Page) {
   await page.goto('/compatibility/counselor', { waitUntil: 'domcontentloaded' })
   await expect(page.locator(BANNER)).toBeVisible()
+  // 기다리는 화면에도 같은 입력창이 있지만 아직 쓸 수 없다 — 메뉴가 켜지면 채팅이 준비된 것.
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeEnabled({ timeout: 60_000 })
   await page.locator('textarea').last().fill('Where do we fit?')
-  await page.locator(SEND).last().click()
+  await page.locator(CHAT_SEND).last().click()
   await expect(page.locator(MODAL)).toBeVisible()
   await expect(page.locator(BANNER)).toBeHidden()
-  const submit = page.locator(`${MODAL} form button[type="submit"]`)
+  const submit = page.locator(`${MODAL} button[type="submit"]`)
   await submit.scrollIntoViewIfNeeded()
-  await expectTappable(page, `${MODAL} form button[type="submit"]`)
-  await page.locator(`${MODAL} button[aria-label="Close"]`).click()
+  await expectTappable(page, `${MODAL} button[type="submit"]`)
+  await page.locator(`${MODAL} button[aria-label="Cancel"]`).click()
   await expect(page.locator(MODAL)).toHaveCount(0)
   await expectBannerWorks(page)
   expect(await page.evaluate(() => localStorage.getItem('destinypal-consent'))).toBeNull()
 }
 
 /**
- * 처음 온 /calendar — 생년월일 대화창 대신 예시 달 옆(폰에선 아래)에 페이지 안 카드가 선다. 대화창일 때처럼
- * 그 카드가 떠 있는 동안 배너는 (DOM 에 있지만) 비켜 서고, 취소로 예시 달력(/calendar/preview)에 가면
- * 다시 뜬다. 동의 상태는 그대로(답한 게 아니다).
+ * 처음 온 /calendar — 생년월일 폼은 대화창이 아니라 페이지 안의 한 단락이다(폰에선 예시 달 아래). 대화창일
+ * 때처럼 폼이 서 있는 동안 배너는 (DOM 에 있지만) 비켜 서고, 예시 달력(/calendar/preview)에 가면 다시
+ * 뜬다. 동의 상태는 그대로(답한 게 아니다).
  */
 async function expectColdCalendarFormClear(page: Page) {
-  const CARD = '[data-bottom-cards-aside]'
+  const SUBMIT = '[data-bottom-cards-aside] form button[type="submit"]'
   await page.goto('/calendar', { waitUntil: 'domcontentloaded' })
-  await expect(page.locator(`${CARD} button[class*="modalSave"]`)).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator(SUBMIT)).toBeVisible({ timeout: 60_000 })
   await expect(page.locator(BANNER)).toHaveCount(1)
   await expect(page.locator(BANNER)).toBeHidden()
-  for (const sel of [
-    `${CARD} button[class*="modalCancel"]`,
-    `${CARD} button[class*="modalSave"]`,
-  ]) {
-    await page.locator(sel).scrollIntoViewIfNeeded()
-    await expectTappable(page, sel)
-  }
-  await page.locator(`${CARD} button[class*="modalCancel"]`).click()
+  await page.locator(SUBMIT).scrollIntoViewIfNeeded()
+  await expectTappable(page, SUBMIT)
+  await page.getByTestId('see-example').click()
   await page.waitForURL(/\/calendar\/preview/)
   await expectBannerWorks(page)
   expect(await page.evaluate(() => localStorage.getItem('destinypal-consent'))).toBeNull()
@@ -129,22 +128,36 @@ async function expectColdCalendarFormClear(page: Page) {
 test.describe('cookie banner never covers the main action — phone (iPhone 14 viewport)', () => {
   test.use({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true })
 
-  test('home: composer and both hero buttons are tappable above the banner', async ({ page }) => {
+  test('home: the first three bands are tappable above the banner', async ({ page }) => {
     await page.goto('/', { waitUntil: 'domcontentloaded' })
     await expect(page.locator(BANNER)).toBeVisible()
-    await expectTappable(page, '[data-bottom-composer] textarea')
-    await expectTappable(page, `[data-bottom-composer] ${SEND}`)
-    await expectTappable(page, 'button[class*="homeBirthCta"]')
-    await expectTappable(page, 'button[class*="homeServiceMore"]')
+    for (const place of ['/calendar', '/destiny-counselor', '/tarot/daily']) {
+      await expectTappable(page, `main nav a[href^="${place}"]`)
+    }
     await expectBannerWorks(page)
   })
 
-  for (const path of ['/tarot', '/destiny-counselor', '/compatibility/counselor']) {
+  for (const [path, send] of [
+    ['/tarot', SEND],
+    ['/destiny-counselor', CHAT_SEND],
+    ['/compatibility/counselor', CHAT_SEND],
+  ]) {
     test(`${path}: question box and send button sit above the banner`, async ({ page }) => {
       await page.goto(path, { waitUntil: 'domcontentloaded' })
       await expect(page.locator(BANNER)).toBeVisible()
       await expectTappable(page, 'textarea')
-      await expectTappable(page, SEND)
+      await expectTappable(page, send)
+      await expectBannerWorks(page)
+    })
+  }
+
+  for (const path of ['/destiny-counselor', '/compatibility/counselor']) {
+    test(`${path}: on its side as well`, async ({ page }) => {
+      await page.setViewportSize({ width: 844, height: 390 })
+      await page.goto(path, { waitUntil: 'domcontentloaded' })
+      await expect(page.locator(BANNER)).toBeVisible()
+      await expectTappable(page, 'textarea')
+      await expectTappable(page, CHAT_SEND)
       await expectBannerWorks(page)
     })
   }
@@ -334,9 +347,7 @@ async function expectTarotClearBeforeAndAfterBanner(page: Page, minWholeChips: n
   await expectTarotClear(page, minWholeChips)
 }
 
-// 데스크톱 한 화면 홈은 배너(약 140px)만큼 입력창이 올라선다 — 화면이 낮으면 그만큼 히어로가
-// 줄어야 'Explore readings' 가 입력창 밑에 깔리지 않는다. 1366×657 은 1366×768 노트북의 크롬
-// 창, 1280×640 은 한 화면 홈의 거의 바닥(621px 아래는 스크롤 홈).
+// 1366×657 은 1366×768 노트북의 크롬 창.
 const DESKTOPS = [
   { width: 1440, height: 900 },
   { width: 1280, height: 800 },
@@ -349,65 +360,25 @@ for (const viewport of DESKTOPS) {
   test.describe(`cookie banner never covers the main action — desktop ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport })
 
-    test('home: both hero buttons stay clear of the composer, which sits above the banner', async ({
+    test('home: every band can be opened with the banner up, and answering it moves nothing', async ({
       page,
     }) => {
       await page.goto('/', { waitUntil: 'domcontentloaded' })
       await expect(page.locator(BANNER)).toBeVisible()
-      await expectTappable(page, 'textarea')
-      await expectTappable(page, SEND)
-      await expectTappable(page, 'button[class*="homeBirthCta"]')
-      await expectTappable(page, 'button[class*="homeServiceMore"]')
-      // 가운데·양 끝 탭만이 아니라 겹침 자체가 0 — 라벨이 버튼 아래쪽 몇 px 만 덮어도 잡는다.
-      await expect
-        .poll(() => gapBetween(page, 'button[class*="homeServiceMore"]', '[data-bottom-composer]'))
-        .toBeGreaterThanOrEqual(0)
-      await expect
-        .poll(() => gapBetween(page, '[data-bottom-composer]', BANNER))
-        .toBeGreaterThanOrEqual(0)
+      const bands = page.locator('main nav a')
+      const tops = () =>
+        bands.evaluateAll((all) =>
+          all.map((a) => Math.round(a.getBoundingClientRect().top + window.scrollY))
+        )
+      for (const place of ['/calendar', '/destiny-counselor', '/tarot/daily']) {
+        await expectTappable(page, `main nav a[href^="${place}"]`)
+      }
+      const before = await tops()
+      expect(before.length).toBeGreaterThanOrEqual(4)
       await expectBannerWorks(page)
-    })
-
-    // 배너에 답하는 순간 히어로가 다시 펴지면 1280×800 에서 'Explore readings' 가 87px(y323→410)
-    // 밀리며 입력창과 함께 화면이 한꺼번에 움직였다. 이제 그 화면에선 줄인 히어로 그대로라 두 버튼은
-    // 제자리, 입력창만 배너가 비운 자리(화면 바닥)로 내려가고 늘어난 칸은 서비스 목록이 쓴다.
-    test('home: answering the banner moves only the composer, never the hero buttons', async ({
-      page,
-    }) => {
-      await page.goto('/', { waitUntil: 'domcontentloaded' })
-      await expect(page.locator(BANNER)).toBeVisible()
-      await expectTappable(page, 'button[class*="homeServiceMore"]')
-      const top = (sel: string) =>
-        page.evaluate((s) => {
-          const b = document.querySelector(s)?.getBoundingClientRect()
-          return b ? Math.round(b.top) : -9999
-        }, sel)
-      const listHeight = () =>
-        page.evaluate(() => {
-          const ul = document.querySelector('ul[class*="homeServiceDropList"]')
-          return ul ? Math.round(ul.getBoundingClientRect().height) : 0
-        })
-      const ctaBefore = await top('button[class*="homeBirthCta"]')
-      const exploreBefore = await top('button[class*="homeServiceMore"]')
-      const composerBefore = await top('[data-bottom-composer]')
-      const listBefore = await listHeight()
       await page.locator(`${BANNER} button`).first().click()
       await expect(page.locator(BANNER)).toHaveCount(0)
-      // 입력창은 화면 바닥으로(0.24초 전환).
-      await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const b = document.querySelector('[data-bottom-composer]')!.getBoundingClientRect()
-            return Math.round(innerHeight - b.bottom)
-          })
-        )
-        .toBeLessThan(24)
-      expect(await top('[data-bottom-composer]')).toBeGreaterThan(composerBefore + 100)
-      expect(await top('button[class*="homeBirthCta"]')).toBe(ctaBefore)
-      expect(await top('button[class*="homeServiceMore"]')).toBe(exploreBefore)
-      expect(await listHeight()).toBeGreaterThan(listBefore + 100)
-      await expectTappable(page, 'textarea')
-      await expectTappable(page, SEND)
+      expect(await tops()).toEqual(before)
     })
 
     test('/calendar first visit: the in-page birth form is never covered, the banner returns after', async ({
@@ -421,7 +392,7 @@ for (const viewport of DESKTOPS) {
         await page.goto('/destiny-counselor', { waitUntil: 'domcontentloaded' })
         await expect(page.locator(BANNER)).toBeVisible()
         await expectTappable(page, 'textarea')
-        await expectTappable(page, SEND)
+        await expectTappable(page, CHAT_SEND)
         await expectBannerWorks(page)
       })
 

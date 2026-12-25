@@ -14,23 +14,18 @@ vi.mock('next/headers', () => ({
 }))
 vi.mock('@/components/seo/SEO', () => ({ getServerLocale: async () => 'en' }))
 vi.mock('@/lib/metrics', () => ({ recordCounter: vi.fn() }))
-vi.mock('@/components/report/integrated/IntegratedReport', () => ({
-  IntegratedReport: function IntegratedReport() {
+vi.mock('@/components/report/paper/ReportView', () => ({
+  ReportView: function ReportView() {
     return null
   },
-}))
-vi.mock('@/components/report/CounselorCTA', () => ({ default: () => null }))
-vi.mock('@/components/referral/ReferralInviteButton', () => ({
-  default: () => null,
-  ReferralInviteButton: () => null,
 }))
 vi.mock('@/components/report/integrated/viral/ReportInviteTracker', () => ({
   default: () => null,
 }))
-vi.mock('@/components/birth/BirthGate', () => ({ default: () => null }))
+vi.mock('@/components/birth/paper/StartPage', () => ({ StartPage: () => null }))
 
-import IntegratedReportPage from '@/app/(main)/integrated-report/page'
-import { IntegratedReport } from '@/components/report/integrated/IntegratedReport'
+import { openReport } from './openReport'
+import { ReportView } from '@/components/report/paper/ReportView'
 
 const ROMANCE_OR_WEALTH = new Set(['Love & Magnetism', 'Wealth Capacity'])
 
@@ -49,27 +44,25 @@ function findReportProps(node: ReactNode): ReportProps | null {
     return null
   }
   const el = node as ReactElement<{ children?: ReactNode }>
-  if (el.type === IntegratedReport) return el.props as unknown as ReportProps
+  if ((el.type as unknown) === ReportView) return el.props as unknown as ReportProps
   return findReportProps(el.props?.children)
 }
 
 async function renderAt(iso: string): Promise<ReportProps> {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date(iso))
-  const tree = await IntegratedReportPage({
+  const tree = await openReport({
     // 2012-12-01 생 — 2026-12-01 에 만 14세(미성년 안전 모드 경계).
-    searchParams: Promise.resolve({
-      date: '2012-12-01',
-      time: '09:20',
-      tz: 'America/New_York',
-      lat: '40.7128',
-      lng: '-74.006',
-      gender: 'female',
-      lang: 'en',
-    }),
+    date: '2012-12-01',
+    time: '09:20',
+    tz: 'America/New_York',
+    lat: '40.7128',
+    lng: '-74.006',
+    gender: 'female',
+    lang: 'en',
   })
   const props = findReportProps(tree)
-  expect(props, 'IntegratedReport 렌더').not.toBeNull()
+  expect(props, 'ReportView 렌더').not.toBeNull()
   return props!
 }
 

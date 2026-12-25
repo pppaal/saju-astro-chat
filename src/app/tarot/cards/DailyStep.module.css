@@ -1,0 +1,4 @@
+/* The link under the button: as tall as a fingertip, without pushing the lines apart. */
+.step p a {
+  padding-block: 13px;
+}
