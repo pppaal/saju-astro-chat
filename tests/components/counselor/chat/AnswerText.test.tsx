@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { AnswerText, langOf } from '@/components/counselor/chat/AnswerText'
 
 const ANSWER = [
@@ -54,10 +54,19 @@ describe('AnswerText', () => {
     expect(container.textContent).not.toMatch(/\*\*|\|/)
     expect(screen.getByText('generously').tagName).toBe('STRONG')
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2)
-    const table = within(screen.getByRole('group', { name: 'Table' })).getByRole('table')
+    const table = screen.getByRole('table')
     expect(within(table).getByRole('columnheader', { name: 'Love' })).toBeTruthy()
     expect(within(table).getByRole('rowheader', { name: 'Spring' })).toBeTruthy()
     expect(within(table).getByRole('cell', { name: 'warm' })).toBeTruthy()
+    // It fits the width, so nobody has to stop at it with the keyboard.
+    expect(screen.queryByRole('group', { name: 'Table' })).toBeNull()
+  })
+
+  it('lets a table with more than three columns move sideways, with the keyboard too', () => {
+    render(
+      <AnswerText text={'| A | B | C | D |\n| - | - | - | - |\n| 1 | 2 | 3 | 4 |'} locale="en" />
+    )
+    expect(screen.getByRole('group', { name: 'Table' }).tabIndex).toBe(0)
   })
 
   it('tells the browser which language the answer is in, whatever the page is in', () => {
@@ -89,5 +98,59 @@ describe('AnswerText', () => {
     expect(container.textContent).toBe('Calm.')
     rerender(<AnswerText text={'Calm.\n\n**How you love**\n\nWarmly.'} locale="en" />)
     expect(container.textContent).toBe('Calm.How you loveWarmly.')
+  })
+})
+
+describe('the list of the parts of a long answer', () => {
+  const part = (n: number) => `## Part ${n}\n\nWords.\n\n### Inside ${n}\n\nMore.\n\n`
+  const answer = (parts: number) =>
+    `# Yes, in spring.\n\nWell.\n\n${Array.from({ length: parts }, (_, i) => part(i + 1)).join('')}`
+  const list = () => screen.queryByRole('navigation', { name: 'In this answer' })
+  const draw = (text: string, writing = false) => (
+    <AnswerText text={text} locale="en" writing={writing} withParts />
+  )
+
+  it('stands folded between the beginning and the first part, with the titles of the parts only', () => {
+    const { container } = render(draw(answer(4)))
+    const nav = list() as HTMLElement
+    expect(nav.querySelector('details')?.open).toBe(false)
+    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      'Part 1',
+      'Part 2',
+      'Part 3',
+      'Part 4',
+    ])
+    expect(nav.previousElementSibling?.textContent).toBe('Well.')
+    expect(nav.nextElementSibling?.textContent).toBe('Part 1')
+    expect(container.querySelectorAll('h4')).toHaveLength(4)
+  })
+
+  it('is there from four parts on, and only where it is asked for', () => {
+    const { unmount } = render(draw(answer(3)))
+    expect(list()).toBeNull()
+    unmount()
+    render(<AnswerText text={answer(4)} locale="en" />)
+    expect(list()).toBeNull()
+  })
+
+  it('goes to a part and leaves the address as it is', () => {
+    render(draw(answer(4)))
+    const title = screen.getByRole('heading', { name: 'Part 3' })
+    title.scrollIntoView = vi.fn()
+    fireEvent.click(within(list() as HTMLElement).getByText('Part 3'))
+    expect(title.scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
+    expect(document.activeElement).toBe(title)
+    expect(window.location.hash).toBe('')
+  })
+
+  it('comes in together with the first part while the answer is written, and then stays', () => {
+    const { rerender } = render(draw('# Yes, in spring.\n\nWell.\n\n## Part', true))
+    expect(list()).toBeNull()
+    rerender(draw('# Yes, in spring.\n\nWell.\n\n## Part 1\n\nWor', true))
+    expect(list()?.nextElementSibling?.textContent).toBe('Part 1')
+    rerender(draw(answer(2), true))
+    expect(list()?.querySelectorAll('a')).toHaveLength(2)
+    rerender(draw(answer(2)))
+    expect(list()).toBeTruthy()
   })
 })

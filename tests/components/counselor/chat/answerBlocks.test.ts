@@ -172,6 +172,37 @@ describe('parseAnswer: the shapes a counselor writes', () => {
     expect(kinds('Love | Work')).toEqual(['paragraph'])
   })
 
+  it('takes a table without its line of dashes, and shows a single row as words', () => {
+    expect(parseAnswer('| When | Love |\n| Spring | warm |')).toEqual([
+      { kind: 'table', head: [['When'], ['Love']], rows: [[['Spring'], ['warm']]] },
+    ])
+    expect(shown(parseAnswer('| Spring | warm |'))).toEqual(['Spring · warm'])
+    expect(parseAnswer('| --- | --- |')).toEqual([])
+    expect(parseAnswer('|  |  |')).toEqual([])
+  })
+
+  it('breaks the line inside a cell where the counselor wrote <br>', () => {
+    expect(
+      shown(parseAnswer('| When | Love |\n| --- | --- |\n| Spring | warm<br>and calm |'))
+    ).toEqual(['When', 'Love', 'Spring', 'warm\nand calm'])
+  })
+
+  it('knows a part of a long answer from a title inside it', () => {
+    const answer =
+      '# Yes, in spring.\n\nWell.\n\n### Early\n\n## The timing\n\n### Spring\n\n**Fall**\n\n#### Late'
+    const titles = parseAnswer(answer).flatMap((b) =>
+      b.kind === 'heading' ? [[plainWords(b.words), b.level, b.part ?? false]] : []
+    )
+    expect(titles).toEqual([
+      ['Yes, in spring.', 3, false],
+      ['Early', 3, false],
+      ['The timing', 3, true],
+      ['Spring', 4, false],
+      ['Fall', 4, false],
+      ['Late', 4, false],
+    ])
+  })
+
   it('leaves out rules and code fences and keeps quotes together', () => {
     expect(kinds('One\n\n---\n\n```\nTwo\n```\n\n> Three\n> four')).toEqual([
       'paragraph',
@@ -267,12 +298,17 @@ describe('standing', () => {
     expect(standing('Calm.\n**Love** is near')).toBe('Calm.\n**Love** is ')
   })
 
-  it('waits with a table until it is complete, so its columns never move', () => {
-    const table = '| When | Love |\n| --- | --- |\n| Spring | warm |\n'
+  it('brings a table in with its first row, then row by row, never half a row', () => {
+    const head = '| When | Love |\n| --- | --- |\n'
+    const row = '| Spring | warm |\n'
+    expect(standing('| When | Lo')).toBe('')
     expect(standing('| When | Love |\n')).toBe('')
-    expect(standing(`Look.\n\n${table}`)).toBe('Look.\n\n')
-    expect(standing(`Look.\n\n${table}| Fall`)).toBe('Look.\n\n')
-    expect(standing(`${table}\n`)).toBe(`${table}\n`)
-    expect(standing(`${table}T`)).toBe(table)
+    expect(standing('| When | Love |\n| --')).toBe('')
+    expect(standing(`Look.\n\n${head}`)).toBe('Look.\n\n')
+    expect(standing(`Look.\n\n${head}| Spr`)).toBe('Look.\n\n')
+    expect(standing(`Look.\n\n${head}${row}`)).toBe(`Look.\n\n${head}${row}`)
+    expect(standing(`Look.\n\n${head}${row}| Fall | sl`)).toBe(`Look.\n\n${head}${row}`)
+    expect(standing(`${head}${row}\n`)).toBe(`${head}${row}\n`)
+    expect(standing(`${head}${row}T`)).toBe(`${head}${row}`)
   })
 })

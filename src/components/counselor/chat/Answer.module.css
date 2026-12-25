@@ -40,8 +40,74 @@
   margin-top: var(--site-gap-2);
 }
 
-/* A wide table moves inside this frame; the page never does. */
+.answer :is(h3, h4) + .table {
+  margin-top: var(--site-gap-4);
+}
+
+/* The titles of a long answer, folded into one line between its beginning and its first part. */
+.answer .parts {
+  margin-top: var(--site-gap-5);
+  border-block: var(--site-line-thin);
+}
+
+.answer .parts + h3 {
+  margin-top: var(--site-gap-5);
+}
+
+.parts summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--site-gap-4);
+  min-height: 48px;
+  color: var(--site-ink);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.parts summary::-webkit-details-marker {
+  display: none;
+}
+
+.parts summary > svg {
+  flex: none;
+}
+
+.parts [open] > summary > svg {
+  transform: rotate(45deg);
+}
+
+.answer .parts ol {
+  margin: 0 0 var(--site-gap-2);
+  padding: 0;
+  list-style: none;
+}
+
+.answer .parts li {
+  margin: 0;
+}
+
+.answer .parts a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 6px;
+  color: var(--site-ink-2);
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .answer .parts a:hover {
+    color: var(--site-seal-deep);
+  }
+}
+
+/* A table takes the width it finds and shares it out before the first row stands, so nothing moves
+   while the others come in. Four columns and more move sideways inside this frame; the page never does. */
 .table {
+  container: answer-table / inline-size;
   margin-top: var(--site-gap-4);
   overflow-x: auto;
   overscroll-behavior-x: contain;
@@ -52,13 +118,34 @@
   width: 100%;
   margin: 0;
   overflow: visible;
-  line-height: 1.45;
+  line-height: 1.4;
+  table-layout: fixed;
+}
+
+.table[tabindex] > table {
+  min-width: calc(var(--columns) * 7.5rem);
 }
 
 .answer .table :is(th, td) {
-  min-width: 6.5rem;
+  padding: 9px 12px 9px 0;
   color: var(--site-ink-2);
   font-weight: 400;
+  hyphens: auto;
+  hyphenate-limit-chars: 9 4 4;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.answer .table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.table[data-columns='2'] thead th:first-child {
+  width: 36%;
+}
+
+.table[data-columns='3'] thead th:first-child {
+  width: 31%;
 }
 
 .answer .table thead th {
@@ -66,12 +153,48 @@
   border-bottom: var(--site-line);
   color: var(--site-ink);
   font-weight: 600;
+  vertical-align: bottom;
 }
 
 .answer .table tbody th {
-  min-width: 5.5rem;
   color: var(--site-ink);
   font-weight: 600;
+}
+
+/* Very large letters on a phone: a column would hold one syllable. The cells stand below each other. */
+@container answer-table (max-width: 17rem) {
+  .answer .table table {
+    min-width: 0;
+  }
+
+  .answer .table :is(table, tbody, tr, tbody th, td) {
+    display: block;
+    width: auto;
+  }
+
+  .answer .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .answer .table tbody tr {
+    padding-block: 10px;
+    border-bottom: var(--site-line-thin);
+  }
+
+  .answer .table tbody :is(th, td) {
+    padding: 2px 0;
+    border: 0;
+  }
+
+  .answer .table td::before {
+    content: attr(data-name);
+    display: block;
+    color: var(--site-ink-3);
+  }
 }
 
 /* Korean lines break between words, not inside them. */

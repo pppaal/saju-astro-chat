@@ -20,7 +20,8 @@ export interface ListItem {
 }
 
 export type Block =
-  | { kind: 'heading'; level: 3 | 4; words: Words }
+  /** `part`: a "## Title", which begins a part of a long answer. */
+  | { kind: 'heading'; level: 3 | 4; words: Words; part?: true }
   | { kind: 'paragraph'; words: Words }
   | { kind: 'list'; ordered: boolean; start: number; items: readonly ListItem[] }
   | { kind: 'table'; head: readonly Words[]; rows: readonly (readonly Words[])[] }
@@ -46,7 +47,7 @@ const LONE_MARK = /^\s*(?:[-*+\u2022]|\d{1,3}[.)]?)?\s*\**$/
 const WHOLE_WORDS = /^.*(?:\s|[.!?…,;:)。][’”"']*)/
 /** A line that opens with a marked phrase, once the phrase has ended and another word follows it. */
 const AFTER_MARKED = /^['"‘“]?(?:\*\*[^*]+\*\*|\*[^*]+\*(?!\*)).*[\p{L}\p{N}]/u
-const TABLE_ROW = /^\s*\|.*\|?\s*$/
+const TABLE_ROW = /^\s*\|/
 const TABLE_LINE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/
 const QUOTE = /^\s{0,3}>\s?(.*)$/
 const FENCE = /^\s{0,3}(?:```|~~~)/
@@ -59,14 +60,14 @@ export function parseAnswer(text: string, writing = false): Block[] {
 
 /**
  * What can be shown of a text that stops in the middle of a line. Whole words only, and nothing whose
- * look is not decided yet: a heading, a table and a first bold phrase wait until they are complete.
- * So a line, once shown, stays as it is.
+ * look is not decided yet: a heading, a row of a table and a first bold phrase wait until they are
+ * complete. So a line, once shown, stays as it is.
  */
 export function standing(text: string): string {
   const cut = text.lastIndexOf('\n') + 1
   const last = text.slice(cut)
   const start = last.trimStart()
-  const done = /^[^|]/.test(start) ? text.slice(0, cut) : withoutOpenTable(text.slice(0, cut))
+  const done = /^[^|]/.test(start) ? text.slice(0, cut) : withoutLoneHead(text.slice(0, cut))
 
   if (/^[#|>【[`~]/.test(start) || EMOJI.test(start)) return done
   const whole = last.match(WHOLE_WORDS)?.[0] ?? ''
@@ -76,18 +77,20 @@ export function standing(text: string): string {
   return done + whole
 }
 
-/** The columns of a table find their width with its last row, so until then it is left out. */
-function withoutOpenTable(done: string): string {
+/** A table comes in with its first row, then row by row: its columns have their width from the start. */
+function withoutLoneHead(done: string): string {
   const lines = done.split('\n')
   const end = lines.length - 1 // `done` ends with a line break
   let at = end
   while (at > 0 && TABLE_ROW.test(lines[at - 1])) at--
-  return at === end ? done : [...lines.slice(0, at), ''].join('\n')
+  const first = TABLE_LINE.test(lines[at + 1] ?? '') ? at + 2 : at + 1
+  return at === end || first < end ? done : [...lines.slice(0, at), ''].join('\n')
 }
 
 function blocksOf(lines: readonly string[], writing: boolean): Block[] {
   const blocks: Block[] = []
   let paragraph: string[] = []
+  let inParts = false
   const flush = (last = false) => {
     if (paragraph.length) {
       const words = wordsOf(paragraph.join(' '), writing && last)
@@ -102,22 +105,20 @@ function blocksOf(lines: readonly string[], writing: boolean): Block[] {
       flush()
       continue
     }
-    const alone = loneLine(line)
+    const alone = loneLine(line, inParts)
     if (alone) {
       flush()
       blocks.push(alone)
+      if (alone.kind === 'heading' && alone.part) inParts = true
       continue
     }
-    if (TABLE_ROW.test(line) && TABLE_LINE.test(lines[i + 1] ?? '')) {
+    if (TABLE_ROW.test(line)) {
       flush()
-      const head = cellsOf(line)
-      const rows: Words[][] = []
-      for (i += 2; i < lines.length && TABLE_ROW.test(lines[i]); i++) {
-        const cells = cellsOf(lines[i])
-        rows.push(head.map((_, column) => cells[column] ?? []))
-      }
-      i--
-      blocks.push({ kind: 'table', head, rows })
+      let end = i + 1
+      while (end < lines.length && TABLE_ROW.test(lines[end])) end++
+      const table = tableOf(lines.slice(i, end))
+      if (table) blocks.push(table)
+      i = end - 1
       continue
     }
     if (QUOTE.test(line)) {
@@ -143,13 +144,20 @@ function blocksOf(lines: readonly string[], writing: boolean): Block[] {
   return blocks
 }
 
-/** A line that stands on its own whatever is around it: a title, or a whole sentence in bold. */
-function loneLine(line: string): Block | null {
+/**
+ * A line that stands on its own whatever is around it: a title, or a whole sentence in bold. `inParts`:
+ * a "## Title" stands above it, so any other title is one inside that part.
+ */
+function loneLine(line: string, inParts = false): Block | null {
   const hashes = line.match(HEADING)
   if (hashes) {
     const words = wordsOf(hashes[2].replace(EMOJI, '').replace(/\*\*|__/g, ''))
-    return words.length ? { kind: 'heading', level: hashes[1].length > 3 ? 4 : 3, words } : null
+    if (!words.length) return null
+    const depth = hashes[1].length
+    if (depth === 2) return { kind: 'heading', level: 3, words, part: true }
+    return { kind: 'heading', level: depth > 3 || (depth === 3 && inParts) ? 4 : 3, words }
   }
+  const level = inParts ? 4 : 3
   const bold = line.replace(EMOJI, '').match(BOLD_LINE)
   if (bold) {
     const [, before, sentence, after] = bold
@@ -158,28 +166,52 @@ function loneLine(line: string): Block | null {
       return { kind: 'paragraph', words: [{ mark: 'strong', words }] }
     }
     const title = sentence.trim().replace(/[:：]$/, '')
-    return { kind: 'heading', level: 3, words: wordsOf(`${before}${title}${after}`) }
+    return { kind: 'heading', level, words: wordsOf(`${before}${title}${after}`) }
   }
   const framed = line.match(FRAMED_LINE)
-  if (framed) return { kind: 'heading', level: 3, words: wordsOf(framed[1] ?? framed[2]) }
+  if (framed) return { kind: 'heading', level, words: wordsOf(framed[1] ?? framed[2]) }
   const plain = line.trim()
   if (EMOJI.test(plain) && plain.length <= LONGEST_EMOJI_HEADING && !/[.!?]$/.test(plain)) {
     return {
       kind: 'heading',
-      level: 3,
+      level,
       words: wordsOf(plain.replace(EMOJI, '').replace(/\*\*/g, '')),
     }
   }
   return null
 }
 
+/** Lines that begin with a bar. A row that stands alone is no table; it shows without its bars. */
+function tableOf([first, ...others]: readonly string[]): Block | null {
+  const head = TABLE_LINE.test(first) ? [] : cellsOf(first)
+  const rows = others.filter((line, i) => i > 0 || !TABLE_LINE.test(line)).map(cellsOf)
+  if (!rows.length || !head.length) {
+    const cells = [head, ...rows].flat().filter((cell) => cell.length)
+    const words = cells.flatMap((cell, i) => (i ? [' · ', ...cell] : cell))
+    return words.length ? { kind: 'paragraph', words } : null
+  }
+  return {
+    kind: 'table',
+    head,
+    rows: rows.map((cells) => head.map((_, column) => cells[column] ?? [])),
+  }
+}
+
+/** A line break inside a cell comes as <br>. */
 const cellsOf = (row: string): Words[] =>
   row
     .trim()
-    .replace(/^\||\|$/g, '')
     .replace(/\\\|/g, '\0')
+    .replace(/^\||\|$/g, '')
     .split('|')
-    .map((cell) => wordsOf(cell.trim().replace(/\0/g, '|')))
+    .map((cell) =>
+      wordsOf(
+        cell
+          .replace(/\0/g, '|')
+          .replace(/\s*<br\s*\/?>\s*/gi, '\n')
+          .trim()
+      )
+    )
 
 const indentOf = (line: string) => line.length - line.trimStart().length
 
