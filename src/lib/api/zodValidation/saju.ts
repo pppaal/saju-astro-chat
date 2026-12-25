@@ -623,7 +623,7 @@ const realtimeCounselorTurnSchema = z
     // 일부 복원/저장 경로에서 content 가 비거나 null 일 수 있어 라우트의
     // `m.content ?? ''` 처리와 동일하게 관대히 받는다. 길이는 abuse 방지 캡만
     // 둔다 — prior 턴은 sanitizePriorTurns 가 8,000자로 자르고, 현재(마지막)
-    // user 메시지는 예전엔 어떤 캡도 없이 프롬프트로 들어가 1크레딧에 수 MB
+    // user 메시지는 예전엔 어떤 캡도 없이 프롬프트로 들어가 질문 하나 값에 수 MB
     // 입력 토큰을 태울 수 있었다. cvText(12,000자)보다 여유 있게 20,000자. 우리의 긴 답은 더 길다 —
     // 답 하나가 20,000자를 넘으면 그 뒤의 모든 질문이 422 였다.
     content: z.string().max(COUNSELOR_MESSAGE_LIMITS.ANSWER).nullish(),
@@ -637,7 +637,7 @@ const realtimeCounselorTurnSchema = z
 
 // 출생/지오 필드는 사주·점성 엔진에 그대로 흘러가므로 *경계*를 잠근다 — 직전엔
 // passthrough 로 latitude:9999 / longitude:"x" / timezone:"garbage" 가 무검증으로
-// ensureCounselorContext 까지 갔다(이 라우트는 1 크레딧 과금 경로). 알 수 없는
+// ensureCounselorContext 까지 갔다(이 라우트는 과금 경로). 알 수 없는
 // 컨텍스트 필드는 계속 passthrough.
 // gender 는 라우트가 normalizeGender 로 관대히 처리(불명 → male 폴백)하므로 여기서
 // 잠그지 않고 passthrough — 잘못된 gender 는 엔진에 garbage 가 아니라 기본값으로

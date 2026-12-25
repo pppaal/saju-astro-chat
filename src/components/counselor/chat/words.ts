@@ -29,7 +29,7 @@ const EN = {
   /** The connection broke while the server writes on: the browser asks for the finished answer. */
   pickingUp: 'The connection dropped. The rest is still being written and will show up here.',
   /** Trying again sends the same question with the same key, which is never charged twice. */
-  cutOff: 'This answer stopped early. You won’t pay for it twice.',
+  cutOff: 'This answer stopped early. You can try again without paying more.',
   tryAgain: 'Try again',
   onlySaju: 'From your saju only',
   onlyAstro: 'From your birth chart only',
@@ -192,10 +192,10 @@ const KO: Words = {
   asked: '내 질문',
   answer: '답변',
   reading: { destiny: '차트를 읽고 있어요', compat: '두 사람의 차트를 읽고 있어요' },
-  readingTime: '긴 답이라 다 나오기까지 2분 안팎 걸려요. 나오는 대로 바로 읽을 수 있어요.',
+  readingTime: '긴 답이라 다 나오기까지 2~3분 걸려요. 나오는 대로 바로 읽을 수 있어요.',
   tryingAgain: (n, of) => `다시 연결하고 있어요 (${of}번 중 ${n}번째)`,
   pickingUp: '연결이 끊겼어요. 나머지는 계속 쓰고 있고, 다 되면 여기에 나와요.',
-  cutOff: '답이 중간에 끊겼어요. 크레딧은 두 번 들지 않아요.',
+  cutOff: '답이 중간에 끊겼어요. 다시 시도해도 크레딧은 더 들지 않아요.',
   tryAgain: '다시 시도',
   onlySaju: '사주만으로 본 답',
   onlyAstro: '점성만으로 본 답',

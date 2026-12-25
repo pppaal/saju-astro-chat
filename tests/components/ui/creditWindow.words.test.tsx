@@ -194,7 +194,7 @@ describe('every refusal of a route', () => {
   )
 })
 
-describe('the 2027 report with the five credits of a new member', () => {
+describe('the 2027 report for a member with five credits', () => {
   it('says 25 and 5, and offers no pack that would not open it', async () => {
     await refuse(await site(), CREDIT_REFUSALS.yearReportChecked)
     const text = words()

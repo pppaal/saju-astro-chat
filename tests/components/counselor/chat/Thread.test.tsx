@@ -117,7 +117,9 @@ describe('Thread', () => {
     const { onTryAgain } = thread({
       messages: [ask('Will I move?'), say('Spring fi', { incomplete: true })],
     })
-    expect(screen.getByText('This answer stopped early. You won’t pay for it twice.')).toBeTruthy()
+    expect(
+      screen.getByText('This answer stopped early. You can try again without paying more.')
+    ).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(onTryAgain).toHaveBeenCalledTimes(1)
   })
