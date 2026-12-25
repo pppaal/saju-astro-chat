@@ -242,10 +242,10 @@ astro, lang)` builds the deterministic chart summary text.
 
 ### Destiny counselor
 
-- `src/app/api/counselor/realtime/route.ts` (POST, SSE). Billed 1 credit per
+- `src/app/api/counselor/realtime/route.ts` (POST, SSE). Billed 3 credits per
   message. Flow: auth + rate-limit + credit pre-check ->
   `ensureCounselorContext()` -> `buildDestinyCounselorPrompt()` ->
-  `streamClaudeAsSSE()`. The credit is consumed just before the stream starts
+  `streamClaudeAsSSE()`. The credits are consumed just before the stream starts
   and refunded once on failure.
 - `src/app/api/counselor/warm/route.ts` pre-warms the context cache under the
   same key when the user enters the chat.

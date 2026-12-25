@@ -29,7 +29,10 @@ status: living
 
 ## 상담사 비용
 
-- 운명 상담사 · 궁합 상담사: 메시지당 **1 크레딧**
+- 운명 상담사 · 궁합 상담사: 메시지당 **3 크레딧** — [`creditCosts.ts`](../../src/lib/config/creditCosts.ts)의
+  `counselorTurn` · `compatibilityTurn`
+- 새 계정은 6 크레딧을 받는다(상담 질문 2번, 90일) — `creditService.ts` 의 `SIGNUP_BONUS`, 글에 쓰는 거울은
+  [`signupBonus.ts`](../../src/lib/config/signupBonus.ts). 전에 가입한 사람에게 더 주지 않는다.
 
 ## 크레딧이 모자랄 때 (402)
 

@@ -98,9 +98,9 @@ locale, displayTz?): Promise<{ stable, daily }>` assembles the natal
 ### Counselor
 
 - Route: `src/app/api/counselor/realtime/route.ts` (POST, SSE). Billed
-  1 credit per message. Flow: auth + rate-limit + credit pre-check ->
+  3 credits per message. Flow: auth + rate-limit + credit pre-check ->
   `ensureCounselorContext()` -> `buildDestinyCounselorPrompt()` ->
-  `streamClaudeAsSSE()`. Credit is consumed just before the stream starts and
+  `streamClaudeAsSSE()`. Credits are consumed just before the stream starts and
   refunded once on failure.
 - `src/app/api/counselor/warm/route.ts` pre-warms the context cache under the
   same key when the user enters the chat.
