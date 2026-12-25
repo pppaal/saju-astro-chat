@@ -394,7 +394,7 @@ const Chat = memo(function Chat({
         notice={notice}
         offline={connectionStatus === 'offline'}
         focusKey={focusTurn + (help.focusToken ?? 0)}
-        // 무료 질문 1개 남음 — 답이 끝난 뒤 크레딧 1 + 첫구매 자격일 때만 한 줄.
+        // 무료 질문 1개 남음 — 답이 끝난 뒤 질문 1개만큼 남았고 첫구매 자격일 때만 한 줄.
         above={
           <LastFreeQuestionNotice
             lang={effectiveLang}

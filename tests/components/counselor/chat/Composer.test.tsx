@@ -120,13 +120,13 @@ describe('what a question costs', () => {
   it('stands below the box before anything is sent, and belongs to the box', () => {
     composer()
     const cost = document.getElementById(box().getAttribute('aria-describedby') as string)
-    expect(cost?.textContent).toBe('1 credit per question.')
+    expect(cost?.textContent).toBe('3 credits per question.')
   })
 
   it('tells a guest about the free start', () => {
     session('unauthenticated')
     composer()
-    expect(screen.getByText(/^1 credit per question\. First \d+ free\.$/)).toBeTruthy()
+    expect(screen.getByText('3 credits per question. First 2 free.')).toBeTruthy()
   })
 
   it('the note after the last free question has a place of its own above the box', () => {
@@ -144,7 +144,7 @@ describe('what a question costs', () => {
       notice: 'Something went wrong. Please ask again.',
     })
     expect(screen.getByRole('alert').textContent).toMatch(/^We lost the connection\./)
-    expect(screen.getByText(/^1 credit per question\./)).toBeTruthy()
+    expect(screen.getByText(/^3 credits per question\./)).toBeTruthy()
     unmount()
     composer({ offline: true, busy: true })
     expect(screen.queryByRole('alert')).toBeNull()
@@ -232,5 +232,5 @@ it('speaks Korean', () => {
   composer({ locale: 'ko', value: '이직해도 될까요?' })
   expect(screen.getByRole('textbox', { name: '질문을 적어 주세요' })).toBeTruthy()
   expect(button('보내기')).toBeTruthy()
-  expect(screen.getByText('질문 1개에 1 크레딧이에요.')).toBeTruthy()
+  expect(screen.getByText('질문 1개에 3 크레딧이에요.')).toBeTruthy()
 })

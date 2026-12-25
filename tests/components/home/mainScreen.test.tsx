@@ -152,7 +152,7 @@ describe('somebody new', () => {
 
   it('signed in without a birthday: the price of a question, and no word about signing in', () => {
     show({ visitor: { signedIn: true, accountStamp: '' } })
-    expect(words(1)).toMatch(/^Ask AI 1 credit each/)
+    expect(words(1)).toMatch(new RegExp(`^Ask AI ${CREDIT_COSTS.counselorTurn} credits each`))
     expect(screen.queryByText(HOME_WORDS.en.signIn)).toBeNull()
   })
 

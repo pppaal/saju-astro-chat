@@ -86,7 +86,7 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: 'What is the Destiny Counselor?',
           answer: [
-            `It’s a chat about your own life. Ask in your own words, and the answer is built on your saju and your birth chart, or on just one of the two if you prefer. Each question uses ${credits(counselorTurn)}. [Ask a question](/destiny-counselor)`,
+            `It’s a chat about your own life. Ask in your own words and get a full reading, built on your saju and your birth chart, or on just one of the two if you prefer. With both of them and your birth time, it reads your Zi Wei chart too, a third way that comes from China. Each question uses ${credits(counselorTurn)}. [Ask a question](/destiny-counselor)`,
           ],
         },
         {
@@ -189,9 +189,9 @@ const en = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
           ],
         },
         {
-          title: 'What happens to my credit if a reading fails?',
+          title: 'What happens to my credits if a reading fails?',
           answer: [
-            'If no answer comes because something went wrong on our side, the credit comes back by itself. Refresh the page and try again.',
+            'If no answer comes because something went wrong on our side, your credits come back by themselves. Refresh the page and try again.',
             'If an answer stops halfway, [write to us](/contact) and tell us when it happened. A finished reading that you don’t like isn’t refunded.',
           ],
         },
@@ -343,7 +343,7 @@ const ko = ({ yearOpen, emailCode }: FaqSwitches): FaqWords => ({
         {
           title: '운명 상담사가 무엇인가요?',
           answer: [
-            `내 인생에 대해 나누는 채팅이에요. 궁금한 걸 그대로 물어보면 사주와 출생 차트를 바탕으로 답해요. 둘 중 하나만 고를 수도 있어요. 질문 하나에 ${counselorTurn}크레딧이에요. [질문하기](/destiny-counselor)`,
+            `내 인생에 대해 나누는 채팅이에요. 궁금한 걸 그대로 물어보면 사주와 출생 차트를 바탕으로 길고 자세하게 답해요. 둘 중 하나만 고를 수도 있어요. 둘 다 보고 태어난 시간도 알면 자미두수까지 함께 봐요. 질문 하나에 ${counselorTurn}크레딧이에요. [질문하기](/destiny-counselor)`,
           ],
         },
         {

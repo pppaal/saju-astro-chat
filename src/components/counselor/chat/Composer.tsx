@@ -16,7 +16,7 @@ import { CloseMark, PlusMark } from '@/components/site/icons'
 import type { SiteLocale } from '@/components/site/links'
 import { useBottomCardsStepAside } from '@/hooks/useBottomCardsStepAside'
 import { preloadHelpCheck } from '@/hooks/useHelpFirst'
-import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { signupQuestions } from '@/lib/config/signupBonus'
 import { ChatButton } from './ChatButton'
 import { SourceSheet, sourceOf, type ChatSources } from './SourceSheet'
 import { CHAT_WORDS, QUESTION_COST, type ChatKind } from './words'
@@ -204,7 +204,7 @@ export function Composer({
       </div>
       <p id="chat-cost" className={styles.cost}>
         {w.cost(QUESTION_COST[kind])}
-        {guest && ` ${w.newAccounts(SIGNUP_BONUS_CREDITS)}`}
+        {guest && ` ${w.newAccounts(signupQuestions(QUESTION_COST[kind]))}`}
         {source !== 'both' && <span className={styles.costSource}> {w.sources[source][0]}.</span>}
       </p>
       <p role="status" className={styles.unseen}>

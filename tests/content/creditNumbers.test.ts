@@ -112,6 +112,16 @@ const RULES: Rule[] = [
     expected: () => [REFERRER_CREDITS, REFEREE_CREDITS],
   },
   {
+    what: 'credits for a counselor question (en)',
+    pattern: /Counselor(?: question)? uses (\d+) credits?/g,
+    expected: () => [CREDIT_COSTS.counselorTurn],
+  },
+  {
+    what: 'credits for a counselor question (ko)',
+    pattern: /상담사는 질문 (?:1개|하나)에 (\d+) ?크레딧/g,
+    expected: () => [CREDIT_COSTS.counselorTurn],
+  },
+  {
     what: 'credits for the 2027 calendar (en)',
     pattern: /2027 calendar uses (\d+) credits/gi,
     expected: () => [CREDIT_COSTS.yearReport],

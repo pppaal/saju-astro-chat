@@ -10,7 +10,7 @@
 import type { DestinyLifetime } from '@/types/calendar/lifetime'
 import type { DestinyMonth } from '@/types/calendar/month'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
-import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { signupQuestions } from '@/lib/config/signupBonus'
 import { firstUpcoming } from '@/lib/calendar-engine/derivers/upcomingDays'
 
 export interface CounselorSuggestion {
@@ -192,12 +192,12 @@ export function monthCounselorSuggestions(
 }
 
 /**
- * '첫 질문은 무료' 한 줄 — 가입 보너스(SIGNUP_BONUS_CREDITS)로 상담 질문을 실제로 그만큼 할 수
- * 있을 때만(상담 1턴 = 1 크레딧). 보너스는 새 계정에만 주므로 게스트에게만 보여준다.
+ * '첫 질문은 무료' 한 줄 — 가입 보너스로 상담 질문을 실제로 할 수 있는 만큼만 말한다
+ * (signupQuestions). 보너스는 새 계정에만 주므로 게스트에게만 보여준다.
  */
 export function firstQuestionsFreeLine(lang: 'ko' | 'en'): string | null {
-  if (CREDIT_COSTS.counselorTurn !== 1 || SIGNUP_BONUS_CREDITS <= 0) return null
-  const n = SIGNUP_BONUS_CREDITS
+  const n = signupQuestions(CREDIT_COSTS.counselorTurn)
+  if (n < 1) return null
   return lang === 'ko'
     ? `가입하면 첫 질문 ${n}개는 무료예요.`
     : `Your first ${n} questions are free when you sign up.`

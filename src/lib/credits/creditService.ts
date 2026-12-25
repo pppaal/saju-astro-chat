@@ -38,11 +38,11 @@ function getNextPeriodEnd(): Date {
   return new Date(now.getFullYear(), now.getMonth() + 1, 1)
 }
 
-// 유저 크레딧 초기화 (신규 가입 시) — 가입 시 5 크레딧 일회성 보너스.
-// 8 에서 5 로 축소: 어뷰징(여러 구글 계정 만들기로 가입 보너스 파밍)
-// 인센티브 줄이기 위해. 신규 사용자 진입은 referral 보너스 (친구 첫
-// 결제 시 +5) 로 보완.
-const SIGNUP_BONUS = 5
+// 유저 크레딧 초기화 (신규 가입 시) — 가입 시 6 크레딧 일회성 보너스.
+// 상담 질문 2번 값이다(질문 하나에 3, creditCosts.ts). 8 에서 5 로 줄인 적이 있다:
+// 어뷰징(여러 구글 계정 만들기로 가입 보너스 파밍) 인센티브를 줄이려고. 신규 사용자
+// 진입은 referral 보너스 (친구 첫 결제 시 +5) 로 보완. 이미 받은 사람에게 더 주지 않는다.
+const SIGNUP_BONUS = 6
 
 export async function initializeUserCredits(userId: string) {
   const now = new Date()

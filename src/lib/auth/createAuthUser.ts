@@ -1,7 +1,7 @@
 // 신규 회원 생성 — 구글(OAuth) 가입과 이메일 코드 가입이 *같은* 함수를 쓴다.
 //
 // 가입 보너스·추천 연결은 여기서 하지 않는다(구글 가입도 마찬가지):
-//   - 가입 보너스 5 크레딧: 첫 크레딧 조회 때 getUserCredits → initializeUserCredits 가
+//   - 가입 보너스(signupBonus.ts): 첫 크레딧 조회 때 getUserCredits → initializeUserCredits 가
 //     UserCredits 행이 없으면 만든다(lazy, P2002 로 1회 보장).
 //   - 추천 연결: 로그인 직후 클라이언트 ReferralLinker 가 dp_ref 쿠키를 보고
 //     POST /api/referral/link (가입 24시간 이내만, updateMany referrerId:null 로 1회 보장).

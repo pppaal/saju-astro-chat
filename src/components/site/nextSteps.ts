@@ -1,7 +1,7 @@
 // Where a page that answers a general question can lead: one honest next step for each topic.
 // Every line is checked against the code, and the numbers are the constants the code charges with.
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
-import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { SIGNUP_BONUS_CREDITS, signupQuestions } from '@/lib/config/signupBonus'
 import { YEAR_REPORT_PRICE_CREDITS, YEAR_REPORT_TARGET_YEAR } from '@/lib/destiny/yearReport/config'
 import type { SiteLocale } from './links'
 
@@ -21,7 +21,7 @@ interface NextStepWords {
 
 const year = YEAR_REPORT_TARGET_YEAR
 const credits = SIGNUP_BONUS_CREDITS
-const questions = Math.floor(SIGNUP_BONUS_CREDITS / CREDIT_COSTS.counselorTurn)
+const questions = signupQuestions(CREDIT_COSTS.counselorTurn)
 const { small, large } = CREDIT_COSTS.tarotReading
 
 export const NEXT_STEPS: Record<

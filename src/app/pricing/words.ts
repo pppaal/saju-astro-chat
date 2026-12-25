@@ -14,7 +14,7 @@ export const PRICING_WORDS: Record<SiteLocale, PricingWords> = {
   en: {
     credits: {
       title: 'How credits work',
-      uses: 'What a credit buys',
+      uses: 'What credits buy',
       year: `Your whole ${YEAR_REPORT_TARGET_YEAR} calendar costs ${CREDIT_COSTS.yearReport} credits, once.`,
       free: 'What’s free',
       lasting: 'How long credits last',

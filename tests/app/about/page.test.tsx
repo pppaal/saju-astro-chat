@@ -62,7 +62,7 @@ describe('/about', () => {
     const text = (await show()).textContent
     const { counselorTurn, tarotReading, tarotFollowup, yearReport } = CREDIT_COSTS
     const { mini } = CREDIT_PACKS
-    expect(text).toContain(`A question to a counselor${counselorTurn} credit`)
+    expect(text).toContain(`A question to a counselor${counselorTurn} credits`)
     expect(text).toContain(`A tarot reading${tarotReading.small} or ${tarotReading.large} credits`)
     expect(text).toContain(`A question about that reading${tarotFollowup} credit`)
     expect(text).toContain(`Your whole 2027 calendar${yearReport} credits`)

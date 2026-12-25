@@ -802,7 +802,7 @@ function CompatibilityCounselorContent() {
             notice={error ?? fileNotice}
             // 창이 떠 있는 동안엔 커서를 옮기지 않고, 닫히면 다시 입력창으로.
             focusKey={pairWindow ? undefined : focusTurn + (help.focusToken ?? 0)}
-            // 무료 질문 1개 남음 — 답이 끝난 뒤 크레딧 1 + 첫구매 자격일 때만 한 줄.
+            // 무료 질문 1개 남음 — 답이 끝난 뒤 질문 1개만큼 남았고 첫구매 자격일 때만 한 줄.
             above={
               <LastFreeQuestionNotice
                 lang={locale}

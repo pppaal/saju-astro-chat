@@ -886,8 +886,8 @@ describe('ask and add to calendar (inside the fold)', () => {
     expect(href).toContain(`draft=${encodeURIComponent('What is Dec 20 good for, in my chart?')}`)
     expect(href).not.toContain('&q=')
     const caption = dialog().textContent ?? ''
-    expect(caption).toContain('Each question uses 1 credit.')
-    expect(caption).toContain('Your first 5 questions are free when you sign up.')
+    expect(caption).toContain('Each question uses 3 credits.')
+    expect(caption).toContain('Your first 2 questions are free when you sign up.')
     fireEvent.click(ask)
     expect(trackFunnel).toHaveBeenCalledWith('calendar.counselor_day')
   })

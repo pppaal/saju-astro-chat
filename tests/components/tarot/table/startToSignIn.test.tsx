@@ -372,7 +372,7 @@ describe('sign-in under the cards', () => {
     expect(title()).toBe('Sign in and we’ll turn them.')
     expect(screen.getByText('google panel to /tarot')).toBeTruthy()
     expect(document.body.textContent).toContain(
-      'They stay right where you put them. New accounts get 5 free credits, good for 90 days. This reading uses\u00a01.'
+      'They stay right where you put them. New accounts get 6 free credits, good for 90 days. This reading uses\u00a01.'
     )
     expect(document.querySelectorAll('[data-seat]')).toHaveLength(3)
     expect(deal).not.toHaveBeenCalled()

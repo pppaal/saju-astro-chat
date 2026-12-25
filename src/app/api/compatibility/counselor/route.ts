@@ -354,7 +354,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Claude 호출 실패 시 차감된 1 크레딧 환불 (인증 사용자 + 이번 turn 에
+    // Claude 호출 실패 시 차감된 크레딧 환불 (인증 사용자 + 이번 turn 에
     // 실제 차감한 경우만). idempotent replay 일 땐 chargedUserId === null
     // 이므로 no-op. 환불 불변식(creditType='reading' + refundKey dedupe)은
     // 공유 헬퍼가 고정한다 — 전엔 이 클로저와 outer-catch 에 각각 복붙돼 있었다.

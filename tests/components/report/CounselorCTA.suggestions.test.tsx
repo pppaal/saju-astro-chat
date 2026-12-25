@@ -12,7 +12,8 @@ const trackFunnel = vi.fn()
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: (e: string) => trackFunnel(e) }))
 
 import CounselorCTA, { counselorCtaHref } from '@/components/report/CounselorCTA'
-import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { signupQuestions } from '@/lib/config/signupBonus'
 
 const BIRTH = {
   name: 'SynthB',
@@ -98,7 +99,7 @@ describe('CounselorCTA suggestions', () => {
   it('shows the free-questions line to guests only, with the signup bonus number', () => {
     const { unmount } = render(<CounselorCTA lang="en" birth={BIRTH} />)
     expect(screen.getByTestId('counselor-free-line').textContent).toBe(
-      `Your first ${SIGNUP_BONUS_CREDITS} questions are free when you sign up.`
+      `Your first ${signupQuestions(CREDIT_COSTS.counselorTurn)} questions are free when you sign up.`
     )
     unmount()
 

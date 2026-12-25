@@ -20,7 +20,7 @@ describe('ChatWaiting', () => {
     page.innerHTML = html
     expect(page.querySelector('h1')?.textContent).toBe(title)
     expect(page.querySelector('h2')?.textContent).toBeTruthy()
-    expect(page.textContent).toContain('1 credit per question.')
+    expect(page.textContent).toContain('3 credits per question.')
   })
 
   it('the box has its place, but nobody lands in it before it works', () => {

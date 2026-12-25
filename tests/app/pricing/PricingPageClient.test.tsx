@@ -158,7 +158,7 @@ describe('PricingPageClient', () => {
   it('states one-time packs, no renewal and the real expiry for paid vs sign-up credits', () => {
     renderPage('en')
     expect(screen.getByTestId('packs-terms')).toHaveTextContent(
-      'One-time packs — no subscription, nothing renews. Purchased credits expire 3 months after purchase; the 5 free sign-up credits expire 90 days after sign-up.'
+      'One-time packs — no subscription, nothing renews. Purchased credits expire 3 months after purchase; the 6 free sign-up credits expire 90 days after sign-up.'
     )
     cleanup()
     renderPage('ko')

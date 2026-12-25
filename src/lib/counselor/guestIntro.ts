@@ -8,11 +8,11 @@
 // 주장은 코드로 확인한 것만:
 //  - 보낼 때 묻는 순서: 운명 = 질문 → 생년 정보(BirthInfoModal) → 가입(loginPromptCopy
 //    'counselor'), 궁합 = 질문 → 두 사람 정보(picker) → 가입('compatibility').
-//  - 가입 보너스 액수는 signupBonus.ts(creditService 거울), '질문 N개'는 1 크레딧 = 질문 1개일
-//    때만(creditCosts.ts) — loginPrompt.ts 와 같은 규칙. 새 계정에만 주므로 'New accounts'.
+//  - '질문 N개'는 가입 보너스(signupBonus.ts, creditService 거울)를 질문 하나에 드는 크레딧
+//    (creditCosts.ts)으로 나눈 수. 새 계정에만 주므로 'New accounts'.
 
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
-import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+import { signupQuestions } from '@/lib/config/signupBonus'
 
 export type GuestIntroKind = 'destiny' | 'compat'
 
@@ -34,17 +34,12 @@ export interface GuestIntroCopy {
 
 export function guestIntroCopy(kind: GuestIntroKind, locale: 'ko' | 'en'): GuestIntroCopy {
   const ko = locale === 'ko'
-  const n = SIGNUP_BONUS_CREDITS
-  const perQuestion =
+  const n = signupQuestions(
     kind === 'compat' ? CREDIT_COSTS.compatibilityTurn : CREDIT_COSTS.counselorTurn
-  const note =
-    perQuestion === 1
-      ? ko
-        ? `새로 가입하면 질문 ${n}개가 무료예요. 카드 등록은 필요 없어요.`
-        : `New accounts get ${n} questions free. No card needed.`
-      : ko
-        ? `새로 가입하면 ${n} 크레딧을 드려요. 카드 등록은 필요 없어요.`
-        : `New accounts get ${n} free credits. No card needed.`
+  )
+  const note = ko
+    ? `새로 가입하면 질문 ${n}개가 무료예요. 카드 등록은 필요 없어요.`
+    : `New accounts get ${n} questions free. No card needed.`
 
   if (kind === 'compat') {
     return {

@@ -152,8 +152,7 @@ const MAX_ATTACHMENT_CHARS = 12000
 
 const RATE_LIMIT_PER_MIN = 12
 
-// Billing: 매 메시지 1 credit 차감. 팩 크레딧 자체가 2배라서 사용자 입장
-// 가치는 동일하면서 "질문 1개 = 1 credit" 단순 모델 유지. 옛 30분/20턴
+// Billing: 질문 하나에 정해진 크레딧을 한 번 뺀다(CREDIT_COSTS.counselorTurn). 옛 30분/20턴
 // 세션 모델은 worst case 적자라 제거됨.
 
 // DestinyPal warm-counselor system prompts.
