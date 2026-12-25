@@ -406,19 +406,6 @@ export function generateJsonLd(data: {
 
 // Questions for the page data of /about and /pricing. Add one only if it also stands on the page.
 export const SERVICE_FAQS = {
-  // No page uses this block any more. An open branch still edits a line of it; delete it once that is in.
-  tarot: [
-    {
-      question: 'How does AI Tarot reading work?',
-      answer:
-        'Our AI Tarot system uses a full 78-card deck. You ask a question and draw your cards, and our AI provides a detailed reading based on card positions, combinations, and your question.',
-    },
-    {
-      question: 'Is online Tarot as accurate as in-person?',
-      answer:
-        'Yes, Tarot readings depend on the symbolic meanings of cards drawn. Our AI provides detailed interpretations that many users find insightful and helpful.',
-    },
-  ],
   pricing: [
     {
       question: 'Is there a subscription or auto-renewal?',

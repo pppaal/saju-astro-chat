@@ -21,12 +21,13 @@ describe.each(['en', 'ko'] as const)('덱을 라이더-웨이트라고 부르지
     locale = l
   })
 
-  it('/tarot — 검색 설명과 구조화 데이터', async () => {
+  // 이 페이지에는 구조화 데이터가 따로 없다(화면에 없는 질문답은 지웠다) — 검색 설명만 본다.
+  it('/tarot — 검색 설명', async () => {
     const { default: Layout, generateMetadata } = await import('@/app/tarot/layout')
-    expect(JSON.stringify(await generateMetadata())).not.toMatch(CLAIM)
-    const html = renderToStaticMarkup(<Layout>{null}</Layout>)
-    expect(html).toContain('FAQPage')
-    expect(html).not.toMatch(CLAIM)
+    const description = JSON.stringify(await generateMetadata())
+    expect(description).toContain('78')
+    expect(description).not.toMatch(CLAIM)
+    expect(renderToStaticMarkup(<Layout>{null}</Layout>)).not.toMatch(CLAIM)
   })
 
   it('/tarot/cards — 검색 설명과 화면', async () => {
