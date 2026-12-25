@@ -127,7 +127,7 @@
 }
 
 .answer .table :is(th, td) {
-  padding: 9px 12px 9px 0;
+  padding: 9px 10px 9px 0;
   color: var(--site-ink-2);
   font-weight: 400;
   hyphens: auto;
@@ -144,8 +144,9 @@
   width: 36%;
 }
 
+/* Wide enough on a phone of 360 px for one long word such as "Independent". */
 .table[data-columns='3'] thead th:first-child {
-  width: 31%;
+  width: 34%;
 }
 
 .answer .table thead th {
