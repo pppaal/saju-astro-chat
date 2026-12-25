@@ -14,6 +14,7 @@ import { useChatAutoSave } from '@/hooks/useChatAutoSave'
 import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { loadPendingChat } from '@/lib/chat/pendingChat'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
+import { isBirthTimeUnknown } from '@/lib/saju/birthTimeAnchor'
 import { type TarotResultSummary } from './InlineTarotModal'
 import type { Message } from './chat-constants'
 import {
@@ -382,6 +383,7 @@ const Chat = memo(function Chat({
         waiting={opening}
         sources={sources}
         onSources={changeSources}
+        timeKnown={!isBirthTimeUnknown(profile?.birthTime, profile?.birthTimeUnknown)}
         file={{
           name: cvName,
           reading: parsingPdf,

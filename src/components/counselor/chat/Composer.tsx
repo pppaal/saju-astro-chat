@@ -18,7 +18,7 @@ import { useBottomCardsStepAside } from '@/hooks/useBottomCardsStepAside'
 import { preloadHelpCheck } from '@/hooks/useHelpFirst'
 import { signupQuestions } from '@/lib/config/signupBonus'
 import { ChatButton } from './ChatButton'
-import { SourceSheet, sourceOf, type ChatSources } from './SourceSheet'
+import { SourceSheet, sourceOf, sourceWords, type ChatSources } from './SourceSheet'
 import { CHAT_WORDS, QUESTION_COST, type ChatKind } from './words'
 import styles from './chat.module.css'
 
@@ -32,6 +32,8 @@ export interface ComposerProps {
   busy: boolean
   sources: ChatSources
   onSources: (sources: ChatSources) => void
+  /** Somebody's birth time is known, so both sources together are read with the Zi Wei chart. */
+  timeKnown?: boolean
   /** One file that goes with the question. */
   file: {
     name: string
@@ -70,6 +72,7 @@ export function Composer({
   busy,
   sources,
   onSources,
+  timeKnown = false,
   file,
   onTarot,
   onChart,
@@ -90,6 +93,7 @@ export function Composer({
   const guest = useSession().status === 'unauthenticated'
   const close = () => setOpen(null)
   const source = sourceOf(sources)
+  const [sourceName] = sourceWords(source, locale, timeKnown)
   const problem = offline && !busy ? w.offline : notice
   useBottomCardsStepAside(place)
 
@@ -187,7 +191,7 @@ export function Composer({
             onClick={() => setOpen('sources')}
           >
             <span className={styles.unseen}>{w.source}: </span>
-            {w.sources[source][0]}
+            {sourceName}
           </ChatButton>
         </div>
         <div className={styles.sendPlace}>
@@ -205,7 +209,7 @@ export function Composer({
       <p id="chat-cost" className={styles.cost}>
         {w.cost(QUESTION_COST[kind])}
         {guest && ` ${w.newAccounts(signupQuestions(QUESTION_COST[kind]))}`}
-        {source !== 'both' && <span className={styles.costSource}> {w.sources[source][0]}.</span>}
+        {source !== 'both' && <span className={styles.costSource}> {sourceName}.</span>}
       </p>
       <p role="status" className={styles.unseen}>
         {file.reading ? w.readingFile : file.name && w.attached(file.name)}
@@ -266,7 +270,13 @@ export function Composer({
         </Dialog>
       )}
       {open === 'sources' && (
-        <SourceSheet locale={locale} sources={sources} onSources={onSources} onClose={close} />
+        <SourceSheet
+          locale={locale}
+          timeKnown={timeKnown}
+          sources={sources}
+          onSources={onSources}
+          onClose={close}
+        />
       )}
     </div>
   )

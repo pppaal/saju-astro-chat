@@ -789,6 +789,7 @@ function CompatibilityCounselorContent() {
             busy={isLoading || sendWhenKnown}
             sources={sources}
             onSources={setSources}
+            timeKnown={persons.some((p) => !isBirthTimeUnknown(p.time, p.timeUnknown))}
             file={{
               name: cvName,
               reading: parsingPdf,

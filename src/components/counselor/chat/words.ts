@@ -81,6 +81,12 @@ const EN = {
     saju: ['Saju only', 'The Korean reading: who you are and how your years change.'],
     astro: ['Birth chart only', 'Western astrology: how you feel, love and live now.'],
   },
+  // With both and a birth time, the Zi Wei chart is read too.
+  sourceTextZiwei: 'We recommend all three. When they say the same, you can trust it more.',
+  withZiwei: [
+    'Saju, birth chart and Zi Wei',
+    'Three old ways of reading a birthday, checked against each other. Zi Wei comes from China and is only read with the other two.',
+  ],
   done: 'Done',
 
   // What we know about you
@@ -242,6 +248,11 @@ const KO: Words = {
     saju: ['사주만', '한국의 방식이에요. 어떤 사람인지, 해마다 어떻게 달라지는지 봐요.'],
     astro: ['점성만', '서양 점성술이에요. 지금 어떻게 느끼고 사랑하고 지내는지 봐요.'],
   },
+  sourceTextZiwei: '셋 다 보는 걸 추천해요. 셋이 같은 말을 하면 더 믿을 만해요.',
+  withZiwei: [
+    '사주, 점성, 자미두수',
+    '생일을 읽는 세 가지 오래된 방법을 서로 견주어 봐요. 중국에서 온 자미두수는 사주와 점성을 둘 다 볼 때만 함께 봐요.',
+  ],
   done: '완료',
 
   about: { destiny: '우리가 알고 있는 내 정보', compat: '이 대화의 두 사람' },

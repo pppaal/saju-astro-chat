@@ -23,14 +23,21 @@ const SOURCES: Record<Source, ChatSources> = {
 export const sourceOf = ({ saju, astro }: ChatSources): Source =>
   saju === astro ? 'both' : saju ? 'saju' : 'astro'
 
+/** The name of a choice and one sentence about it. */
+export const sourceWords = (source: Source, locale: SiteLocale, timeKnown: boolean) =>
+  source === 'both' && timeKnown ? CHAT_WORDS[locale].withZiwei : CHAT_WORDS[locale].sources[source]
+
 /** One choice of three. It counts from the next question on. */
 export function SourceSheet({
   locale,
+  timeKnown,
   sources,
   onSources,
   onClose,
 }: {
   locale: SiteLocale
+  /** Somebody's birth time is known, so both together are read with the Zi Wei chart. */
+  timeKnown: boolean
   sources: ChatSources
   onSources: (sources: ChatSources) => void
   onClose: () => void
@@ -40,26 +47,29 @@ export function SourceSheet({
   return (
     <Dialog
       title={w.source}
-      text={w.sourceText}
+      text={timeKnown ? w.sourceTextZiwei : w.sourceText}
       onClose={onClose}
       actions={<Button onClick={onClose}>{w.done}</Button>}
     >
       <fieldset className={styles.choices}>
         <legend className={styles.unseen}>{w.source}</legend>
-        {(Object.keys(SOURCES) as Source[]).map((source) => (
-          <label key={source}>
-            <input
-              type="radio"
-              name="chat-source"
-              checked={source === chosen}
-              onChange={() => onSources(SOURCES[source])}
-            />
-            <span>
-              {w.sources[source][0]}
-              <small>{w.sources[source][1]}</small>
-            </span>
-          </label>
-        ))}
+        {(Object.keys(SOURCES) as Source[]).map((source) => {
+          const [name, about] = sourceWords(source, locale, timeKnown)
+          return (
+            <label key={source}>
+              <input
+                type="radio"
+                name="chat-source"
+                checked={source === chosen}
+                onChange={() => onSources(SOURCES[source])}
+              />
+              <span>
+                {name}
+                <small>{about}</small>
+              </span>
+            </label>
+          )
+        })}
       </fieldset>
     </Dialog>
   )
