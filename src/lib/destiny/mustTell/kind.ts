@@ -41,7 +41,7 @@ export interface TellAsk {
   /** 때를 고르지 않는 질문인가 — 이미 결혼한 사람의 결혼, 두 사람의 이사나 돈의 때, 투자, 오늘이나 이번 달. */
   noTimes?: boolean
   /** 긴 메모: 함께 물은 다른 주제 — '가게를 열어도 될까요? 대출도 받아야 해요.' */
-  also?: SoloTopic
+  also?: SoloTopic | 'who'
   /** 긴 메모: 지금 벌어진 일을 묻나 — 다음 두세 달이 그 질문의 답이다. */
   now?: true
 }
@@ -98,6 +98,11 @@ const WHO = re(
   `(?:어떤|뭐\\s?하는|무슨|어떠한)\\s*사람|성격|성향|기질|나는?\\s*(?:대체\\s*|도대체\\s*)?누구|내가\\s*(?:뭘|뭐를?|무엇을)\\s*잘|내가\\s*누구|(?:나|저)에\\s*대해|(?:내|제|나의|저의)\\s*(?:장점|단점|강점|약점|매력|재능|본모습)|타고난`,
   '\\b(?:who\\s+am\\s+i|what\\s+(?:kind|sort|type)\\s+of\\s+person|personality|my\\s+(?:strengths?|weakness(?:es)?|talents?|gifts?|character|purpose)|what\\s+am\\s+i\\s+(?:like|good\\s+at)|(?:tell\\s+me(?:\\s+(?:something|more|a\\s+(?:bit|little)))?|know|learn|what\\s+(?:do\\s+you\\s+see|does\\s+(?:it|my\\s+chart)\\s+say))\\s+about\\s+(?:me|myself))\\b'
 )
+/** 무엇을 잘하는 사람인지 묻나 — 일이나 돈과 함께 묻는 때가 많다. */
+const STRENGTHS = re(
+  '(?:내|제)가\\s*(?:(?:제일|가장)\\s*)?잘하는(?!\\s*(?:걸까|건가|건지|거))|(?:(?:내|제)가|나는|저는)\\s*(?:뭘|뭐를?|무엇을)\\s*(?:(?:제일|가장)\\s*)?잘|(?:내|제|나의|저의)\\s*(?:장점|강점)|재능|소질|적성',
+  "\\b(?:(?:am\\s+i|(?:what|things?|something)\\s+i(?:['’]m|\\s+am))\\s+(?:(?:actually|really|truly|naturally|most)\\s+)?(?:good|best)\\s+at|my\\s+(?:(?:real|natural|best|biggest|true)\\s+)?(?:strengths?|talents?|gifts?))\\b"
+)
 const WHOLE = re(
   `${START}사주|팔자|운세|차트|풀이|총평|전체적?으?로?\\s*(?:봐|어때|풀|설명|알려)|(?:^|좀\\s*|한번\\s*)봐\\s?(?:줘|주세요|줄래|주실)|${START}(?:내|제)\\s*(?:인생|앞날|미래)(?=[이은을]?\\s*(?:언제|어떻|어때|어떨|풀))|${START}(?:내|제)\\s*운(?=[이은을도]|\\s|$|\\?)`,
   '\\b(?:my\\s+(?:full\\s+|whole\\s+|birth\\s+|natal\\s+)?(?:reading|charts?|saju|horoscope|fortune|future|life\\s+path)|(?:a|full|general|whole|complete|quick)\\s+reading|read\\s+me\\b|(?:do|happens?|going)\\s+(?:with|in|on\\s+in)\\s+my\\s+life|reading\\s+(?:for\\s+me|please)|saju|horoscope|(?:birth|natal)\\s+chart|overview)\\b'
@@ -113,6 +118,7 @@ const WHOLE_LONG = re(
 /** 긴 메모는 가게를 여는 말과 빌리는 말을 더 알아듣는다 — 'open a shop', '가게를 하나 내고', 'a loan'. */
 const WORK_LONG = re(
   WORK.source,
+  '(?:어떤|무슨)\\s*일[이을]?\\s*(?:(?:저|나|제|내)(?:한테|에게|게|랑)?\\s*)?(?:(?:제일|가장|잘)\\s*)?(?:맞|어울|하면|해야)',
   `${START}(?:가게|카페|식당|매장|점포)[를을]?\\s*(?:하나\\s*)?(?:열|차[려리릴]|내[고도려면서]|낼|냈|시작|오픈)|${START}장사(?=[를을도]?\\s|$)`,
   '\\bopen(?:ing)?\\s+(?:up\\s+)?(?:a|an|my|our)\\s+(?:own\\s+|new\\s+|small\\s+|little\\s+)?(?:[a-z]+\\s+)?(?:shop|store|cafe|café|restaurant|bakery|salon|studio|bar|gym|clinic)(?![a-z])'
 )
@@ -246,26 +252,27 @@ function soloKind(text: string, years: readonly number[], long = false): Seen | 
   }
   if (bets) return seen('money', true, true)
   if (married) return seen('love', true, PARTING.test(text))
-  if (WHO.test(text)) return { kind: 'who' }
+  if (WHO.test(text) || (long && STRENGTHS.test(text))) return { kind: 'who' }
   if (years.length && years.length <= MOST_YEARS) return { kind: 'year' }
   return whole.test(text) ? { kind: 'whole' } : null
 }
 /**
  * 함께 물은 다른 주제 하나 — 일과 돈, 공부, 몸, 이사 가운데. 사랑이나 결혼을 물을 때는 다른 문장으로 따로 물은 것만
- * ('회사에서 만난 사람을 좋아하는데 고백해도 될까요?' 는 일을 묻지 않는다).
+ * ('회사에서 만난 사람을 좋아하는데 고백해도 될까요?' 는 일을 묻지 않는다). 없으면 그 사람이 잘하는 것.
  */
-function alsoAsked(text: string, kind: TellKind): SoloTopic | undefined {
+function alsoAsked(text: string, kind: TellKind): TellAsk['also'] {
   const life = LIFE_TOPICS.includes(kind as SoloTopic)
   if (!life && kind !== 'love' && kind !== 'wedding') return undefined
   const parts = life
     ? [text]
     : text.split(/(?<=[?？])/).filter((x) => !LOVE.test(x) && !WEDDING.test(x))
-  return SOLO_LONG.find(
+  const topic = SOLO_LONG.find(
     ([topic, words]) =>
       topic !== kind &&
       LIFE_TOPICS.includes(topic) &&
       parts.some((x) => (life || /[?？]/.test(x)) && words.test(x))
   )?.[0]
+  return topic ?? (life && STRENGTHS.test(text) ? 'who' : undefined)
 }
 function pairKind(text: string, when: boolean): Seen | null {
   // 두 사람의 표에 없는 사람의 일 — 딸의 결혼, 친구의 궁합.

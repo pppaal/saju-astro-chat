@@ -315,10 +315,31 @@ describe('긴 메모 — 넓게 읽는 것과 앞 질문을 잇는 것', () => {
     ['남자친구랑 헤어졌어요. 이직해도 될까요?', 'work', undefined],
     ['회사에서 만난 사람을 좋아하는데 고백해도 될까요?', 'love', undefined],
     ['내 사주 봐줘. 돈도 궁금해', 'money', undefined],
+    // 무엇을 잘하는지도 물었으면 그 사람 이야기도 — 한 문장에 있든 두 문장에 있든.
+    ['What am I actually good at, and what work fits me?', 'work', 'who'],
+    ['제가 뭘 제일 잘하나요? 어떤 직업이 맞을까요?', 'work', 'who'],
+    ['제 적성에 맞는 직업이 뭐예요?', 'work', 'who'],
+    ['How can I use my strengths to earn more money?', 'money', 'who'],
+    ['제가 잘하는 일로 돈을 벌 수 있을까요?', 'money', 'who'],
+    ['저는 타고난 재물운이 있나요?', 'money', undefined],
+    ["I'm good at my job. Should I quit anyway?", 'work', undefined],
+    ['회사를 옮겼어요. 제가 잘하는 걸까요?', 'work', undefined],
+    ['Is this a good time to look at a new job?', 'work', undefined],
+    // 다른 삶의 주제를 물었으면 그것이 먼저다.
+    ['What am I good at? Should I change jobs and move to another city?', 'work', 'moving'],
   ])('주제가 둘이면 둘 다: %s', (question, kind, also) => {
     const { now } = long(question)
     expect([now?.kind, now?.also]).toEqual([kind, also])
   })
+  it('어떤 일이 맞는지 묻는 말은 일 이야기다', () => {
+    for (const question of ['어떤 일이 맞을까요?', '어떤 일이 저한테 잘 맞나요?'])
+      expect(long(question).now?.kind).toBe('work')
+    expect(long('올해 저한테 어떤 일이 생길까요?').now?.kind).not.toBe('work')
+  })
+  it.each(['What am I actually good at?', '제가 뭘 잘하나요?', '저는 뭘 가장 잘해요?'])(
+    '잘하는 것만 물으면 그 사람 이야기다: %s',
+    (question) => expect(long(question).now?.kind).toBe('who')
+  )
   it('짧은 메모는 주제 하나 그대로다', () => {
     const question = '내년 여름에 제 가게를 열어도 될까요? 대출도 받아야 해요.'
     expect(readAsks(question, [], solo).now).toEqual({ kind: 'work', years: [2027], when: false })

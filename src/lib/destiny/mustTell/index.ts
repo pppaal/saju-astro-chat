@@ -25,6 +25,9 @@ import { monthRange } from '@/lib/destiny/sheetExtras'
 import { sheetYoung, type SheetOptions, type SheetPerson } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 
+/** 일이나 돈과 함께 '내가 뭘 잘하나'를 물었을 때 더하는 주제 — 사람 사이나 하루 습관은 묻지 않았다. */
+const STRENGTH_TOPICS: ReadonlySet<string> = new Set(['inner', 'mind', 'pull', 'stars'])
+
 export interface TellQuestion {
   question: string
   /** 앞서 묻고 답을 받은 말 — 오래된 것부터(answeredQuestions). */
@@ -153,7 +156,9 @@ export async function buildMustTell(
       : {
           // 두 주제를 물었으면 두 주제의 이야기 — 겹치는 주제는 long.ts 가 한 번만 적는다.
           points: [ask.kind as SoloKind, ...(ask.also ? [ask.also] : [])].flatMap((kind) =>
-            pointsOf(kind, p, lang, ask)
+            pointsOf(kind, p, lang, ask).filter(
+              ([topic]) => kind !== 'who' || ask.kind === 'who' || STRENGTH_TOPICS.has(topic)
+            )
           ),
           topic: ask.noTimes ? null : TIMES_OF[ask.kind as SoloKind],
         }

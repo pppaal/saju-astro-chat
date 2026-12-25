@@ -297,6 +297,15 @@ describeRealEphemeris('the must-tell list of the long form', () => {
       expect(topics(await ask(question)).join()).not.toMatch(/지금부터/)
   })
 
+  it('what they are good at comes together with the work it is asked with', async () => {
+    const work = topics(await ask('어떤 일이 맞을까요?'))
+    const both = topics(await ask('제가 뭘 제일 잘하나요? 어떤 일이 맞을까요?'))
+    const added = both.filter((x) => !work.includes(x))
+    expect(added).toEqual(expect.arrayContaining(['속마음', '생각하고 말하는 방식', '작은 별']))
+    expect(added).not.toContain('하루 습관과 쉼')
+    expect(work.filter((x) => !both.includes(x))).toEqual([])
+    expect(new Set(both).size).toBe(both.length)
+  })
   it('two people who ask about a home get both Property Palaces', async () => {
     const both = { ...pair, b: { ...pair.b, birthTime: '10:20', birthTimeUnknown: false } }
     const note = await buildCoupleMustTell(
