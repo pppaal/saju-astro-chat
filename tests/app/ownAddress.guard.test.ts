@@ -34,7 +34,7 @@ vi.mock('@/app/(main)/integrated-report/buildReportContext', () => ({
   buildReportContext: vi.fn(),
 }))
 vi.mock('@/components/report/integrated/adapter', () => ({}))
-vi.mock('@/components/report/integrated/IntegratedReport', () => ({}))
+vi.mock('@/components/report/paper/ReportView', () => ({ ReportView: () => null }))
 vi.mock('@/app/2027/loadYearTeaser', () => ({ loadYearTeaser: vi.fn() }))
 vi.mock('@/app/calendar/loadTierData', () => ({}))
 vi.mock('@/app/calendar/plainMonthServer', () => ({}))

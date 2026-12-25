@@ -8,6 +8,11 @@ import React, { type ReactElement, type ReactNode } from 'react'
 import { describe, it, expect, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/integrated-report',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'en' }) }) }))
 vi.mock('@/components/seo/SEO', () => ({ getServerLocale: async () => 'en' }))
 vi.mock('@/lib/metrics', () => ({ recordCounter: vi.fn() }))
@@ -16,15 +21,18 @@ vi.mock('@/components/referral/ReferralInviteButton', () => ({ default: () => nu
 vi.mock('@/components/report/integrated/viral/ReportInviteTracker', () => ({
   default: () => null,
 }))
-vi.mock('@/components/birth/BirthGate', () => ({ default: () => null }))
+vi.mock('@/components/birth/paper/StartPage', () => ({ StartPage: () => null }))
 
-import { IntegratedReport } from '@/components/report/integrated/IntegratedReport'
+import { ReportView } from '@/components/report/paper/ReportView'
+import { ToastProvider } from '@/components/ui/Toast'
+import { I18nProvider } from '@/i18n/I18nProvider'
+import { REPORT_WORDS } from '@/components/report/paper/words'
 import { openReport } from './openReport'
 
 function findReport(node: ReactNode): ReactElement | null {
   if (Array.isArray(node)) return node.map(findReport).find(Boolean) ?? null
   if (!React.isValidElement<{ children?: ReactNode }>(node)) return null
-  return node.type === IntegratedReport ? node : findReport(node.props.children)
+  return node.type === ReportView ? node : findReport(node.props.children)
 }
 
 async function reportText(extra: Record<string, string>): Promise<string> {
@@ -36,7 +44,11 @@ async function reportText(extra: Record<string, string>): Promise<string> {
     gender: 'female',
     ...extra,
   })
-  return renderToStaticMarkup(findReport(tree)!)
+  return renderToStaticMarkup(
+    <I18nProvider initialLocale="en">
+      <ToastProvider>{findReport(tree)}</ToastProvider>
+    </I18nProvider>
+  )
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
 }
@@ -46,10 +58,10 @@ describe('통합 리포트 — 적지 않은 칸', () => {
     const text = await reportText({})
     expect(text).not.toContain('Seoul')
     expect(text).not.toContain('Client')
-    expect(text).not.toContain('Coordinates')
-    expect(text).not.toContain('We turned your birthplace')
-    // 이름이 없으면 가운뎃점도 없다 — 성별과 생일만 남는다.
-    expect(text).toMatch(/on one page\s+F\s+Gregorian/)
+    expect(text).not.toMatch(/\d°\s?[NSEW]\b/)
+    expect(text).not.toContain(REPORT_WORDS.en.birth.spot)
+    expect(text).not.toContain(REPORT_WORDS.en.birth.spotNote)
+    expect(text).not.toContain('undefined')
   }, 60_000)
 
   it('적은 이름과 도시는 그대로 나온다', async () => {
@@ -59,8 +71,8 @@ describe('통합 리포트 — 적지 않은 칸', () => {
       lat: '30.2672',
       lng: '-97.7431',
     })
-    expect(text).toMatch(/Test Person\s+·\s+F\s+Gregorian/)
+    expect(text).toContain('Test Person')
     expect(text).toContain('Austin, Texas, US')
-    expect(text).toContain('30.27°N')
+    expect(text).toContain('30.27° N')
   }, 60_000)
 })

@@ -145,8 +145,8 @@ describe('content consistency guardrails', () => {
     // 지우면 모두 사라진다고 말하는 곳마다 그 문장이 함께 있다.
     for (const [file, times] of [
       ['src/app/faq/words.ts', 4],
-      ['src/app/profile/components/AccountDangerZone.tsx', 1],
       ['src/app/profile/components/DeleteAccountWindow.tsx', 2],
+      ['src/app/profile/words.ts', 2],
     ] as const)
       expect(readUtf8(file).match(/AI_PROVIDER_COPY[.[]/g), file).toHaveLength(times)
   })

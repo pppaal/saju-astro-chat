@@ -5,15 +5,16 @@ import { useId, useState, type FormEvent } from 'react'
 import { Button } from '@/components/site/Button'
 import { Dialog } from '@/components/site/Dialog'
 import { TextField } from '@/components/site/Field'
+import type { SiteLocale } from '@/components/site/links'
 import { clearClientCache } from '@/lib/auth/clearClientCache'
 import { AI_PROVIDER_COPY } from '@/lib/legal/aiProviderCopy'
 import { logger } from '@/lib/logger'
-import type { Locale } from './profileShared'
 
 const WORDS = {
   en: {
     title: 'Delete your account?',
     text: `Your profile, the people you saved, your readings, and your credits are deleted for good. We can’t bring them back. Payment records are kept for 5 years, because the law requires it. Links you’ve shared can work for up to 90 days. ${AI_PROVIDER_COPY.en}`,
+    credits: (n: number) => ` You still have ${n} ${n === 1 ? 'credit' : 'credits'}.`,
     type: (words: string) => `To confirm, type ${words}`,
     yes: 'Delete forever',
     busy: 'Deleting…',
@@ -26,6 +27,7 @@ const WORDS = {
   ko: {
     title: '정말 계정을 삭제할까요?',
     text: `프로필, 저장한 지인, 리딩, 크레딧이 모두 영구히 삭제되고 되돌릴 수 없어요. 결제 기록은 법에 따라 5년 동안 남고, 공유한 링크는 최대 90일까지 열려요. ${AI_PROVIDER_COPY.ko}`,
+    credits: (n: number) => ` 아직 ${n}크레딧이 남아 있어요.`,
     type: (words: string) => `확인을 위해 ${words} 을(를) 입력해 주세요`,
     yes: '영구 삭제',
     busy: '삭제하는 중이에요',
@@ -38,15 +40,18 @@ const WORDS = {
 } as const
 
 interface DeleteAccountWindowProps {
-  locale: Locale
+  locale: SiteLocale
   /** What has to be typed: the e-mail address, or DELETE for an account without one. */
   expected: string
+  /** The credits that would be lost, if we know. */
+  credits?: number
   onClose: () => void
 }
 
 export default function DeleteAccountWindow({
   locale,
   expected,
+  credits,
   onClose,
 }: DeleteAccountWindowProps) {
   const words = WORDS[locale]
@@ -55,9 +60,11 @@ export default function DeleteAccountWindow({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
   const confirm = typed.trim()
+  const matches = confirm.toLowerCase() === expected.toLowerCase()
 
   const deleteAccount = async (event: FormEvent) => {
     event.preventDefault()
+    if (!matches) return
     setBusy(true)
     setError(undefined)
     try {
@@ -89,19 +96,13 @@ export default function DeleteAccountWindow({
   return (
     <Dialog
       title={words.title}
-      text={words.text}
+      text={credits ? words.text + words.credits(credits) : words.text}
       onClose={() => {
         if (!busy) onClose()
       }}
       actions={
         <>
-          <Button
-            type="submit"
-            form={form}
-            busy={busy}
-            busyLabel={words.busy}
-            disabled={confirm.toLowerCase() !== expected.toLowerCase()}
-          >
+          <Button type="submit" form={form} busy={busy} busyLabel={words.busy} disabled={!matches}>
             {words.yes}
           </Button>
           <Button kind="second" disabled={busy} onClick={onClose}>

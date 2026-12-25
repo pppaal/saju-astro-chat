@@ -1,60 +1,109 @@
 /**
- * React 통합 리포트를 실데이터로 정적 HTML 렌더 → 파일 출력 (시각 QA용).
- * CSS 모듈은 "키=클래스명"으로 목킹하고 원본 .module.css 를 인라인.
+ * /integrated-report as the server sends it, on the real sky (destiny release gate): the values pinned in
+ * integratedReport.real.test.ts are the ones a visitor reads on the page, in folds that nobody has opened yet.
+ *
+ * @vitest-environment node
  */
-import { describe, it, expect, vi } from 'vitest'
-import React from 'react'
+import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
-// CSS 모듈 → 키를 그대로 클래스명으로 반환 (원본 CSS 의 .elWood 등과 매칭)
-vi.mock('@/components/report/integrated/IntegratedReport.module.css', () => ({
-  default: new Proxy({}, { get: (_t, k) => k }),
+vi.unmock('swisseph')
+vi.unmock('@/lib/astrology/foundation/ephe')
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: () => undefined }),
+  headers: async () => new Headers(),
 }))
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/integrated-report',
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}))
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ status: 'unauthenticated', data: null }),
+}))
+vi.mock('@/lib/metrics', () => ({ recordCounter: vi.fn(), recordTiming: vi.fn() }))
 
-import { buildNatalContext } from '@/lib/calendar-engine/context/build'
-import { getTwelveStagesForPillars } from '@/lib/saju/shinsal'
-import { natalToReportData, buildCrossRows } from '@/components/report/integrated/adapter'
-import { IntegratedReport } from '@/components/report/integrated/IntegratedReport'
+const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
+const { openReport } = await import('../../app/integrated-report/openReport')
+const { ToastProvider } = await import('@/components/ui/Toast')
+const { I18nProvider } = await import('@/i18n/I18nProvider')
 
-describe('통합 리포트 — 정적 HTML 렌더', () => {
-  it('실데이터로 HTML 파일 생성', async () => {
-    const ctx = (await buildNatalContext({
-      birthDate: '1992-03-15',
-      birthTime: '09:20',
+async function sent(who: Record<string, string>) {
+  const inToast = { children: await openReport({ lang: 'en', ...who }) }
+  const inPage = { initialLocale: 'en' as const, children: createElement(ToastProvider, inToast) }
+  const html = renderToStaticMarkup(createElement(I18nProvider, inPage))
+  const words = html
+    .slice(html.indexOf('<main'), html.indexOf('</main>'))
+    .replace(/<style.*?<\/style>|<[^>]+>/gs, '\n')
+    .replace(/&#x27;/g, "'")
+    .replace(/&amp;/g, '&')
+    .replace(/\u2060/g, '')
+  return words
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+}
+
+describeRealEphemeris('/integrated-report on the real sky', () => {
+  beforeAll(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-24T03:00:00Z') })
+  })
+  afterAll(() => {
+    vi.useRealTimers()
+  })
+
+  it('says what the engine worked out, each value where it belongs', async () => {
+    const page = await sent({
+      date: '1992-03-15',
+      time: '09:20',
       gender: 'female',
-      latitude: 37.5665,
-      longitude: 126.978,
-      timeZone: 'Asia/Seoul',
-    })) as Record<string, unknown>
-    const saju = ctx.saju as Record<string, unknown>
-    saju.twelveStages = getTwelveStagesForPillars(saju.pillars as never)
-    ctx.input = {
-      ...(ctx.input as object),
-      name: '내담자',
-      gender: 'female',
-      place: '대한민국 서울',
-      timeZone: 'Asia/Seoul (UTC+9)',
-      isoUTC: '1992-03-15T00:20:00Z',
+      place: 'Seoul',
+      lat: '37.5665',
+      lng: '126.978',
+      tz: 'Asia/Seoul',
+    })
+    const after = (title: string) => page.slice(page.indexOf(title) + 1)
+
+    // Under each part of the birth time its two characters, in the order of the page.
+    const pillars = after('Your four pillars')
+    const pair = (name: string) =>
+      pillars
+        .slice(pillars.indexOf(name))
+        .filter((line) => /^\p{Script=Han}$/u.test(line))
+        .slice(0, 2)
+        .join('')
+    expect(['Year', 'Month', 'Day', 'Hour'].map(pair)).toEqual(['壬申', '癸卯', '庚寅', '庚辰'])
+
+    // Under each name its sign and its house.
+    const sky = after('Your birth sky')
+    const place = (name: string) =>
+      sky.slice(sky.indexOf(name) + 1, sky.indexOf(name) + 3).join(' ')
+    expect(sky.join(' ')).toContain('First Point of Contact · Taurus 21°57′')
+    expect(sky.join(' ')).toContain('Public Identity · Aquarius 2°33′')
+    const seen = {
+      Sun: ['Pisces', 11],
+      Moon: ['Leo', 4],
+      Mercury: ['Aries', 12],
+      Venus: ['Pisces', 11],
+      Mars: ['Aquarius', 10],
+      Jupiter: ['Virgo', 5],
+      Saturn: ['Aquarius', 10],
+      Uranus: ['Capricorn', 9],
+      Neptune: ['Capricorn', 9],
+      Pluto: ['Scorpio', 7],
+      'North Node': ['Capricorn', 8],
     }
+    for (const [name, [sign, house]] of Object.entries(seen))
+      expect(place(name), name).toMatch(new RegExp(`· ${sign} \\d+°\\d\\d′ · ${house}th house`))
 
-    const data = natalToReportData(ctx)
-    const cross = buildCrossRows(ctx)
-    const markup = renderToStaticMarkup(React.createElement(IntegratedReport, { data, cross }))
-
-    const cssPath = resolve(
-      __dirname,
-      '../../../src/components/report/integrated/IntegratedReport.module.css'
-    )
-    const css = readFileSync(cssPath, 'utf8')
-
-    const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="UTF-8">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;500;600;700&family=Noto+Sans+Symbols+2&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>body{margin:0}${css}</style></head><body>${markup}</body></html>`
-
-    writeFileSync(resolve(process.cwd(), 'report-render.html'), html, 'utf8')
-    expect(markup.length).toBeGreaterThan(1000)
-  }, 30000)
+    // The two systems next to each other: 16 of the 18 rows, the two about karma have a place of their own.
+    const [same, helping, against, apart] = [
+      'Both say the same',
+      'Different, but they help each other',
+      'They pull two ways',
+      'Not related',
+    ].map((tone) => Number(page[page.indexOf(tone) - 1]))
+    expect([same, helping, against, apart]).toEqual([6, 8, 1, 1])
+  })
 })

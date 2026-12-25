@@ -60,6 +60,10 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/site/SiteHeader.tsx': ['header'],
   'src/components/site/SiteFooter.tsx': ['footer'],
   'src/components/site/Button.tsx': ['button'],
+  // A couple's link keeps its old colours until the couple report brings its own view.
+  'src/app/r/[token]/CoupleView.tsx': ['colour', 'glow', 'icon'],
+  // The picture a messenger shows beside the link: drawn on the server, where no CSS variables work.
+  'src/app/r/[token]/opengraph-image.tsx': ['colour', 'font', 'glow', 'icon'],
 }
 
 const name = (file: string) => relative(ROOT, file)
@@ -90,10 +94,11 @@ function withoutComments(file: string): string {
 /** The files of one converted path: its folder, without the routes below it unless it ends in "/*". */
 function filesOfPath(path: string): string[] {
   const below = path.endsWith('/*')
-  const folder = path.replace(/\/\*$/, '').slice(1) || '(main)'
-  const dir = join(ROOT, 'src/app', folder)
-  if (!existsSync(dir))
-    throw new Error(`${path} is in CONVERTED_PATHS, but src/app/${folder} is not there`)
+  const folder = path.replace(/\/\*$/, '').slice(1)
+  const dir = [folder || '(main)', `(main)/${folder}`]
+    .map((each) => join(ROOT, 'src/app', each))
+    .find((each) => existsSync(each))
+  if (!dir) throw new Error(`${path} is in CONVERTED_PATHS, but src/app/${folder} is not there`)
   const isRoute = (sub: string) => ['page.tsx', 'route.ts'].some((f) => existsSync(join(sub, f)))
   return codeFiles(dir, (sub) => !below && isRoute(sub))
 }
@@ -104,7 +109,8 @@ function withImports(files: string[]): string[] {
   const queue = [...files]
   while (queue.length) {
     const file = queue.pop() as string
-    if (seen.has(file) || file.startsWith(SITE) || STILL_OLD.includes(name(file))) continue
+    if (seen.has(file) || file.startsWith(SITE)) continue
+    if (STILL_OLD.includes(name(file)) || ENDS.has(file)) continue
     seen.add(file)
     for (const [, spec] of withoutComments(file).matchAll(
       /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g
@@ -148,6 +154,12 @@ const EVERYWHERE = [
   'src/components/ui/Toast.tsx',
   'src/lib/pwa/offlinePage.ts',
 ].map((file) => join(ROOT, file))
+
+/** Works out numbers and words for several pages and draws nothing. Behind it is the whole calendar. */
+const DATA = [join(ROOT, 'src/app/calendar/loadTierData.ts')]
+
+/** Here the reading stops: the files above, and what they import, are not part of the page. */
+const ENDS = new Set([...EVERYWHERE, ...DATA])
 
 function breaks(file: string, rule: Rule): string | null {
   const code = withoutComments(file)

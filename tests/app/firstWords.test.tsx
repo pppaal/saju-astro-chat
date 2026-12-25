@@ -21,16 +21,14 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('@/lib/auth/session', () => ({ getServerSession: async () => visitor.session }))
-// The form is a window that opens after the check. Here only the page under it counts.
-vi.mock('@/app/(main)/components/BirthInfoModal', () => ({ default: () => null }))
 // The results and the engine behind them.
 vi.mock('@/app/(main)/integrated-report/buildReportContext', () => ({
   buildReportContext: vi.fn(),
 }))
 vi.mock('@/components/report/integrated/adapter', () => ({}))
-vi.mock('@/components/report/integrated/IntegratedReport', () => ({}))
+vi.mock('@/components/report/paper/ReportView', () => ({ ReportView: () => null }))
 vi.mock('@/components/report/integrated/viral/ReportInviteTracker', () => ({ default: () => null }))
-vi.mock('@/app/destiny/DestinyLifeClient', () => ({ default: () => null }))
+vi.mock('@/app/destiny/LifeView', () => ({ LifeView: () => null }))
 vi.mock('@/app/calendar/loadTierData', () => ({
   parseBirthOverride: (sp: Record<string, string>) => (sp.date ? { birthDate: sp.date } : null),
   loadLifetimeData: async () => ({ kind: 'guest', lang: 'en' }),

@@ -15,7 +15,7 @@ import { describe, it, expect } from 'vitest'
 import { canonicalTwelveStage, getTwelveStage, TWELVE_STAGE_SYNONYMS } from '@/lib/saju/shinsal'
 import { getTwelveStageInterpretation } from '@/lib/saju/interpretations'
 import { evalStrength } from '@/lib/report/natalCross'
-import { stageLabel, stageHover } from '@/components/report/integrated/integratedReportLabels'
+import { stageOf } from '@/lib/report/facts/labels'
 
 const STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'] as const
 const BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'] as const
@@ -116,11 +116,11 @@ describe('60갑자 일주 전부 — 엔진 이름 정규화 = 고전 이름, �
     for (const [stem, branch] of SIXTY) {
       const raw = getTwelveStage(stem, branch)
       const canon = canonicalTwelveStage(raw)
-      expect(stageLabel(raw, 'ko')).toBe(canon)
-      expect(stageLabel(raw, 'en')).toBe(stageLabel(canon, 'en'))
-      expect(HANGUL.test(stageLabel(raw, 'en')), `${stem}${branch} ${raw}`).toBe(false)
-      expect(stageHover(raw, 'en')).toBe(stageHover(canon, 'en'))
-      expect(stageHover(raw, 'en').length).toBeGreaterThan(0)
+      const en = stageOf(raw, 'en')!
+      expect(stageOf(raw, 'ko')!.name).toBe(canon)
+      expect(en).toEqual(stageOf(canon, 'en'))
+      expect(HANGUL.test(en.name), `${stem}${branch} ${raw}`).toBe(false)
+      expect(en.meaning.length).toBeGreaterThan(0)
     }
   })
 })

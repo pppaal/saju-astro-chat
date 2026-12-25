@@ -27,7 +27,6 @@ vi.mock('@/lib/cities/formatter', () => ({
 
 import { ShareDayButton } from '@/components/calendar/ShareDayButton'
 import { ShareCalendarButton } from '@/components/calendar/ShareCalendarButton'
-import { ShareReportButton } from '@/components/report/integrated/viral/ShareReportButton'
 import { SHARE_BUTTON_TEXT, SHARE_ERROR_TEXT } from '@/components/calendar/shareColors'
 import { BirthInfoFields } from '@/components/birth/BirthInfoFields'
 import { TIME_UNKNOWN_ANCHOR } from '@/lib/saju/birthTimeAnchor'
@@ -61,7 +60,7 @@ function toRgb(color: string): [number, number, number] {
 }
 
 describe('share buttons are readable on the light calendar shell (ui-run-12)', () => {
-  it('Share today / Share this month / Share my type card / Share as link clear WCAG AA', () => {
+  it('Share today / Share this month text clears WCAG AA', () => {
     render(
       <>
         <ShareDayButton
@@ -70,11 +69,10 @@ describe('share buttons are readable on the light calendar shell (ui-run-12)', (
           }
         />
         <ShareCalendarButton data={{ isKo: false } as never} />
-        <ShareReportButton summary={{} as never} name="" dateLabel="1992-04-08" isKo={false} />
       </>
     )
     const buttons = screen.getAllByRole('button')
-    expect(buttons.length).toBe(4)
+    expect(buttons.length).toBe(2)
     for (const b of buttons) {
       // happy-dom 은 var() 값을 style.color 에서 비운다 — 인라인 style 원문에서 color 만 읽는다.
       const css = b.getAttribute('style') ?? ''

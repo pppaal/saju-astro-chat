@@ -54,14 +54,6 @@ export interface MarkPalette {
   cutout: string
 }
 
-/** 달력 화면 라이트 토큰(FortuneCalendar.module.css 의 --sun · --cloud · --plain · --cutout). */
-export const LIGHT_MARKS: MarkPalette = {
-  sun: '#c26a00',
-  cloud: '#557089',
-  plain: '#8a857c',
-  cutout: '#ffffff',
-}
-
 /** 달력 화면 다크 토큰 — 어두운 링크 미리보기용. */
 export const DARK_MARKS: MarkPalette = {
   sun: '#f2ae45',

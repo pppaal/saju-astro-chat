@@ -1,0 +1,123 @@
+/* A month on a sheet of paper, and the three marks of the calendar drawn with a pen. */
+
+.shapes {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.best,
+.good,
+.easy {
+  flex: none;
+  overflow: visible;
+  stroke: var(--site-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.good {
+  fill: none;
+}
+
+.best {
+  fill: var(--site-seal);
+}
+
+.easy {
+  fill: var(--site-paper-deep);
+}
+
+.sheet {
+  position: relative;
+  padding: var(--site-gap-4) var(--site-gap-2) var(--site-gap-3);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink);
+}
+
+.sheet .month {
+  margin: 0;
+  padding-inline: var(--site-gap-2);
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-1) var(--site-gap-4);
+  margin: var(--site-gap-3) 0 0;
+  padding: 0 var(--site-gap-2);
+  font-size: var(--site-text-small);
+  line-height: 1.4;
+  list-style: none;
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.days {
+  width: 100%;
+  margin-top: var(--site-gap-3);
+  border-collapse: collapse;
+  table-layout: fixed;
+  text-align: center;
+}
+
+.days th {
+  padding: 0 0 var(--site-gap-1);
+  color: var(--site-ink-3);
+  /* Seven words share the width of a phone, also when somebody reads with very large letters. */
+  font-size: min(var(--site-text-small), 4.5vw);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.days td {
+  position: relative;
+  height: 58px;
+  padding: 7px 0 0;
+  vertical-align: top;
+}
+
+.days b {
+  display: block;
+  font-size: var(--site-text-body);
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.days td > svg:not(.ring) {
+  display: block;
+  margin: 1px auto 0;
+}
+
+.ring {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 52px;
+  height: 60px;
+  margin-left: -26px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--site-seal);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+@media (min-width: 640px) {
+  .sheet {
+    padding: var(--site-gap-5) var(--site-gap-4) var(--site-gap-4);
+  }
+
+  .days td {
+    height: 66px;
+    padding-top: 9px;
+  }
+}

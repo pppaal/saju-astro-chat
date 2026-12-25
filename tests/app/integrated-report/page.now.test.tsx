@@ -14,23 +14,18 @@ vi.mock('next/headers', () => ({
 }))
 vi.mock('@/components/seo/SEO', () => ({ getServerLocale: async () => 'en' }))
 vi.mock('@/lib/metrics', () => ({ recordCounter: vi.fn() }))
-vi.mock('@/components/report/integrated/IntegratedReport', () => ({
-  IntegratedReport: function IntegratedReport() {
+vi.mock('@/components/report/paper/ReportView', () => ({
+  ReportView: function ReportView() {
     return null
   },
-}))
-vi.mock('@/components/report/CounselorCTA', () => ({ default: () => null }))
-vi.mock('@/components/referral/ReferralInviteButton', () => ({
-  default: () => null,
-  ReferralInviteButton: () => null,
 }))
 vi.mock('@/components/report/integrated/viral/ReportInviteTracker', () => ({
   default: () => null,
 }))
-vi.mock('@/components/birth/BirthGate', () => ({ default: () => null }))
+vi.mock('@/components/birth/paper/StartPage', () => ({ StartPage: () => null }))
 
 import { openReport } from './openReport'
-import { IntegratedReport } from '@/components/report/integrated/IntegratedReport'
+import { ReportView } from '@/components/report/paper/ReportView'
 
 const ROMANCE_OR_WEALTH = new Set(['Love & Magnetism', 'Wealth Capacity'])
 
@@ -49,7 +44,7 @@ function findReportProps(node: ReactNode): ReportProps | null {
     return null
   }
   const el = node as ReactElement<{ children?: ReactNode }>
-  if (el.type === IntegratedReport) return el.props as unknown as ReportProps
+  if ((el.type as unknown) === ReportView) return el.props as unknown as ReportProps
   return findReportProps(el.props?.children)
 }
 
@@ -67,7 +62,7 @@ async function renderAt(iso: string): Promise<ReportProps> {
     lang: 'en',
   })
   const props = findReportProps(tree)
-  expect(props, 'IntegratedReport 렌더').not.toBeNull()
+  expect(props, 'ReportView 렌더').not.toBeNull()
   return props!
 }
 

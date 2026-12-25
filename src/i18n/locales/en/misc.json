@@ -71,23 +71,6 @@
     "birthCity": "Birth City",
     "cityPlaceholder": "Search your city..."
   },
-  "success": {
-    "title": "Payment complete",
-    "message": "Your payment was processed.",
-    "creditsAdded": "{credits} credits have been added.",
-    "packLabel": "Pack",
-    "orderRef": "Order",
-    "startReading": "Back to your reading",
-    "goHome": "Go home",
-    "emailNote": "A confirmation email has been sent to your registered address.",
-    "packs": {
-      "mini": "Mini",
-      "standard": "Standard",
-      "plus": "Plus",
-      "mega": "Mega",
-      "ultimate": "Ultimate"
-    }
-  },
   "common": {
     "terms": "Terms of Service",
     "privacy": "Privacy Policy",

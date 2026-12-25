@@ -11,14 +11,14 @@ import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { birthPageMetadata } from '@/app/calendar/birthPageMeta'
 import { buildReportContext } from './buildReportContext'
-import ReportSkeleton from './ReportSkeleton'
 import { resolveBirthTimeAnchor } from '@/lib/saju/birthTimeAnchor'
-import { natalToReportData, buildCrossRows } from '@/components/report/integrated/adapter'
-import { IntegratedReport } from '@/components/report/integrated/IntegratedReport'
-import CounselorCTA from '@/components/report/CounselorCTA'
-import ReferralInviteButton from '@/components/referral/ReferralInviteButton'
+import { natalToReportData, buildCrossRows } from '@/lib/report/facts'
+import { ReportView } from '@/components/report/paper/ReportView'
+import { REPORT_WORDS } from '@/components/report/paper/words'
 import ReportInviteTracker from '@/components/report/integrated/viral/ReportInviteTracker'
-import BirthGate from '@/components/birth/BirthGate'
+import { isEditing, queryOf } from '@/components/birth/paper/birthQuery'
+import { StartPage } from '@/components/birth/paper/StartPage'
+import { PageLoading } from '@/components/site/PageLoading'
 import { getServerLocale } from '@/components/seo/SEO'
 import { enabledLocale } from '@/i18n/localeSwitch'
 import { cookies } from 'next/headers'
@@ -84,18 +84,28 @@ export default async function IntegratedReportPage({
   // 생년월일 입력이 없으면(쿼리에 ?date= 없음) 임의 샘플로 풀이를 띄우지 않고
   // 입력 게이트를 보여준다. localStorage 에 저장된 생일이 있으면 클라이언트가
   // 자동으로 ?date=... 를 붙여 다시 연다.
-  if (!one(sp.date)) {
+  // ?edit= 가 있으면 결과 대신 채워진 폼 — 틀린 생일을 고치러 온 길.
+  if (!one(sp.date) || isEditing(sp)) {
     // 초대 랜딩 계측 — 생일 입력 전 단계에서도 ?invite= 를 잡아 플래그를 저장해,
     // 게이트→결과 네비게이션을 넘어 전환까지 귀속되게 한다.
     return (
       <>
         <ReportInviteTracker hasResult={false} />
-        <BirthGate base="/integrated-report" locale={lang} {...INTRO[lang]} />
+        <StartPage
+          base="/integrated-report"
+          locale={lang}
+          {...INTRO[lang]}
+          {...REPORT_WORDS[lang].start}
+          art="book"
+          editing={isEditing(sp)}
+        />
       </>
     )
   }
   return (
-    <Suspense fallback={<ReportSkeleton lang={lang} />}>
+    <Suspense
+      fallback={<PageLoading title={{ en: REPORT_WORDS.en.title, ko: REPORT_WORDS.ko.title }} />}
+    >
       <Report sp={sp} lang={lang} now={now} />
     </Suspense>
   )
@@ -187,18 +197,7 @@ async function Report({ sp, lang, now }: { sp: SP; lang: 'ko' | 'en'; now: Date 
     <>
       {/* 결과 렌더 — 초대에서 온 흐름이면 invite_converted 를 1회 쏜다(K 계산). */}
       <ReportInviteTracker hasResult />
-      <IntegratedReport data={data} cross={cross} lang={lang} />
-      <CounselorCTA
-        lang={lang}
-        funnelEvent="integrated_report.counselor_cta"
-        question={{
-          ko: '지금 시기에 제 리포트가 어떻게 작동하는지, 무엇부터 하면 좋을지 짚어주세요.',
-          en: 'Show me how my report plays out in this season, and what to do first.',
-        }}
-      />
-      <div style={{ display: 'flex', justifyContent: 'center', margin: '0 auto 48px' }}>
-        <ReferralInviteButton isKo={lang === 'ko'} />
-      </div>
+      <ReportView data={data} cross={cross} lang={lang} query={queryOf(sp)} />
     </>
   )
 }

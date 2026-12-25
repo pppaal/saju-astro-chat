@@ -3,11 +3,12 @@ import { readFileSync } from 'fs'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { signOut } from 'next-auth/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AccountDangerZone } from '@/app/profile/components/AccountDangerZone'
-import { CircleSection } from '@/app/profile/components/CircleSection'
+import { AccountSection } from '@/app/profile/components/AccountSection'
+import { PeopleSection } from '@/app/profile/components/PeopleSection'
 import { PurchasesSection } from '@/app/profile/components/PurchasesSection'
 import type { PurchaseRow, SavedPerson } from '@/app/profile/components/profileShared'
 import { REFUND_WORDS, refundProblem } from '@/app/profile/refundWords'
+import { ToastProvider } from '@/components/ui/Toast'
 import { axe } from '../../a11y/axe-helper'
 
 const push = vi.hoisted(() => vi.fn())
@@ -36,23 +37,24 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('removing somebody from the circle', () => {
+describe('removing somebody', () => {
   const mina: SavedPerson = { id: 'p1', name: 'Mina', relation: 'friend' }
   const onRemoved = vi.fn()
-  const show = (circle: SavedPerson[] | null) =>
+  const show = (people: SavedPerson[] | null) =>
     render(
-      <CircleSection
-        circle={circle}
-        loading={false}
+      <PeopleSection
+        people={people}
         locale="en"
-        onAdd={vi.fn()}
+        onAdded={vi.fn()}
         onRemoved={onRemoved}
-      />
+        onTryAgain={vi.fn()}
+      />,
+      { wrapper: ToastProvider }
     )
 
   it('asks first, and says what is lost and what is not', async () => {
     const { baseElement } = show([mina])
-    tap('Delete')
+    tap('Remove Mina')
     const dialog = await screen.findByRole('dialog', { name: 'Remove Mina?' })
     expect(dialog).toHaveAccessibleDescription(/birth details are deleted.*Past readings stay/)
     expect((await axe(baseElement)).violations).toEqual([])
@@ -64,7 +66,7 @@ describe('removing somebody from the circle', () => {
   it('removes after a yes', async () => {
     vi.mocked(fetch).mockResolvedValue(answer(200, {}) as Response)
     show([mina])
-    tap('Delete')
+    tap('Remove Mina')
     await screen.findByRole('dialog')
     tap('Remove')
     await waitFor(() => expect(onRemoved).toHaveBeenCalledWith('p1'))
@@ -74,7 +76,7 @@ describe('removing somebody from the circle', () => {
   it('says so when it did not work', async () => {
     vi.mocked(fetch).mockResolvedValue(answer(500, {}) as Response)
     show([mina])
-    tap('Delete')
+    tap('Remove Mina')
     await screen.findByRole('dialog')
     tap('Remove')
     expect(await screen.findByRole('dialog', { name: 'We couldn’t remove Mina' })).toBeVisible()
@@ -82,13 +84,12 @@ describe('removing somebody from the circle', () => {
   })
 
   it('does not call a list empty that could not be loaded', () => {
-    const { rerender } = show(null)
-    expect(screen.getByText(/couldn’t load your circle/)).toBeVisible()
-    expect(screen.queryByText('No one in your circle yet')).not.toBeInTheDocument()
-    rerender(
-      <CircleSection circle={[]} loading={false} locale="en" onAdd={vi.fn()} onRemoved={vi.fn()} />
-    )
-    expect(screen.getByText('No one in your circle yet')).toBeVisible()
+    const { unmount } = show(null)
+    expect(screen.getByRole('alert')).toHaveTextContent(/couldn’t load the people you saved/)
+    expect(screen.queryByText('Nobody yet.')).not.toBeInTheDocument()
+    unmount()
+    show([])
+    expect(screen.getByText('Nobody yet.')).toBeVisible()
   })
 })
 
@@ -103,13 +104,13 @@ describe('refunding a pack', () => {
     source: 'purchase',
   })
   const onRefunded = vi.fn(async () => undefined)
-  const show = () =>
+  const show = (purchases: PurchaseRow[] | null = [pack()]) =>
     render(
       <PurchasesSection
-        purchases={{ purchases: [pack()] }}
-        loading={false}
+        purchases={purchases}
         locale="en"
         onRefunded={onRefunded}
+        onTryAgain={vi.fn()}
       />
     )
   const askForIt = async () => {
@@ -182,17 +183,18 @@ describe('refunding a pack', () => {
   })
 
   it('does not say that nothing was bought when the list could not be loaded', () => {
-    render(
-      <PurchasesSection purchases={null} loading={false} locale="en" onRefunded={onRefunded} />
-    )
-    expect(screen.getByText(/couldn’t load your purchases/)).toBeVisible()
-    expect(screen.queryByText('No purchases yet')).not.toBeInTheDocument()
+    const { unmount } = show(null)
+    expect(screen.getByRole('alert')).toHaveTextContent(/couldn’t load your purchases/)
+    expect(screen.queryByText('No purchases yet.')).not.toBeInTheDocument()
+    unmount()
+    show([])
+    expect(screen.getByText('No purchases yet.')).toBeVisible()
   })
 })
 
 describe('deleting the account', () => {
   const open = async (email: string | null = 'Ann@Example.com') => {
-    const view = render(<AccountDangerZone locale="en" email={email} />)
+    const view = render(<AccountSection locale="en" email={email} credits={27} />)
     tap('Delete account')
     const dialog = await screen.findByRole('dialog', { name: 'Delete your account?' })
     return { ...view, dialog, field: within(dialog).getByRole('textbox') }
@@ -202,7 +204,7 @@ describe('deleting the account', () => {
   it('says what is lost and what is kept, and waits for the e-mail address', async () => {
     const { baseElement, dialog, field } = await open()
     expect(dialog).toHaveAccessibleDescription(
-      /deleted for good.*Payment records are kept for 5 years.*Links you’ve shared.*90 days/
+      /deleted for good.*Payment records are kept for 5 years.*Links you’ve shared.*90 days.*You still have 27 credits\.$/
     )
     expect(field).toHaveAccessibleName('To confirm, type Ann@Example.com')
     expect((await axe(baseElement)).violations).toEqual([])
@@ -210,6 +212,7 @@ describe('deleting the account', () => {
     expect(yes).toBeDisabled()
     type(field, 'someone@example.com')
     expect(yes).toBeDisabled()
+    fireEvent.submit(field)
     type(field, ' ann@example.com ')
     expect(yes).toBeEnabled()
     tap('Keep my account')

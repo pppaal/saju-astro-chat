@@ -1,0 +1,50 @@
+.share {
+  max-width: var(--site-width-text);
+  margin-top: var(--site-gap-5);
+}
+
+.share > p {
+  margin: 0;
+}
+
+.share > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-3);
+  margin-top: var(--site-gap-3);
+}
+
+/* ---------- The window with the picture ---------- */
+
+.forms {
+  display: flex;
+  gap: var(--site-gap-2);
+}
+
+.preview {
+  display: grid;
+  height: min(52vh, 26rem);
+  margin-top: var(--site-gap-4);
+  place-items: center;
+}
+
+.preview img {
+  max-width: 100%;
+  max-height: min(52vh, 26rem);
+  border: var(--site-line-thin);
+}
+
+.preview + p {
+  margin: var(--site-gap-3) 0 0;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+}
+
+/* Where the picture is drawn before it becomes a file: nobody sees or hears it. */
+.studio {
+  position: fixed;
+  top: 0;
+  left: -99999px;
+  opacity: 0;
+  pointer-events: none;
+}

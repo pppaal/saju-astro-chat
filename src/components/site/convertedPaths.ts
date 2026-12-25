@@ -8,18 +8,24 @@
 export const CONVERTED_PATHS: readonly `/${string}`[] = [
   // One per line, in alphabetical order.
   '/about',
+  '/api-docs',
   '/auth/*',
   '/blog/*',
   '/compatibility/counselor',
   '/compatibility/zodiac/*',
   '/contact',
+  '/destiny',
   '/destiny-counselor',
   '/faq',
   '/fortune/*',
   '/free',
+  '/integrated-report',
   '/policy/*',
   '/pricing',
+  '/profile',
+  '/r/*',
   '/shared/*',
+  '/success',
 ]
 
 export function isConvertedPath(

@@ -1,0 +1,114 @@
+/* A life or a month as one pen line on a sheet of paper. */
+
+.curve {
+  --foot: 34px; /* under the line, so that the word "Now" never touches it */
+  max-width: var(--site-width-text);
+  padding: 2.875rem 0 var(--site-gap-3);
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+  line-height: 1.3;
+}
+
+.plot {
+  position: relative;
+  height: 200px;
+  margin-inline: var(--site-gap-4);
+  border-bottom: var(--site-line);
+}
+
+.plot > svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--foot));
+  overflow: visible;
+}
+
+.high,
+.now {
+  position: absolute;
+  top: calc((100% - var(--foot)) * var(--y) / 100);
+  left: var(--x);
+  white-space: nowrap;
+}
+
+.high::before,
+.now::before {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--site-ink);
+  border-radius: 50% 46% 52% 48%;
+  background: var(--site-sheet);
+  content: '';
+}
+
+.now::before {
+  border-color: var(--site-seal);
+  background: var(--site-seal);
+}
+
+/* The words stand above their place, in two lines when somebody reads with large letters. */
+.high > span {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  width: max-content;
+  max-width: 160px;
+  font-weight: 600;
+  text-align: center;
+  white-space: normal;
+  transform: translateX(-50%);
+}
+
+.high[data-anchor='start'] > span {
+  left: -8px;
+  text-align: start;
+  transform: none;
+}
+
+.high[data-anchor='end'] > span {
+  right: -8px;
+  left: auto;
+  text-align: end;
+  transform: none;
+}
+
+/* Today: a red line down to the word. */
+.now {
+  bottom: 0;
+  border-left: 1.5px solid var(--site-seal);
+}
+
+.now > span {
+  position: absolute;
+  bottom: 6px;
+  left: 8px;
+  color: var(--site-seal-deep);
+  font-weight: 600;
+}
+
+.now[data-anchor='end'] > span {
+  right: 8px;
+  left: auto;
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--site-gap-2);
+  margin: var(--site-gap-2) var(--site-gap-4) 0;
+  color: var(--site-ink-3);
+}
+
+@media (min-width: 640px) {
+  .plot {
+    height: 240px;
+  }
+}
