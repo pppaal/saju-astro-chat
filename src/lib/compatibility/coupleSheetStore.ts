@@ -1,30 +1,25 @@
 /**
- * 두 사람 상담의 사실지 — 저장된 글을 꺼내거나 만들고(coupleSheet), 이번 질문에 덧붙는 줄을 만든다
+ * 두 사람 상담의 계산 원본 표 — 저장된 글을 꺼내거나 만들고(coupleRawTables), 이번 질문에 덧붙는 표를 만든다
  * (COUNSELOR_FORM=sheet). 저장하는 글에는 이름이 없다: 이름 자리({A} · {B})는 꺼낸 뒤에 채운다.
  */
 import type { CoupleTurnInput } from '@/lib/compatibility/compatCounselorContext'
+import { coupleNeeds } from '@/lib/compatibility/coupleManifest'
+import { buildCoupleMustTell } from '@/lib/compatibility/coupleMustTell'
 import { withCoupleNames } from '@/lib/compatibility/couplePickedTimes'
 import {
-  buildCoupleSheet,
-  coupleBirthStamp,
-  coupleExtraRows,
-  loadCoupleView,
-  type CoupleInput,
-} from '@/lib/compatibility/coupleSheet'
-import { monthOnlyAsEnd } from '@/lib/destiny/askedSpan'
-import { addDaysYmd, ymdInTz } from '@/lib/destiny/fullDate'
-import {
-  askedTimes,
-  datesOf,
-  eclipseLine,
-  extrasBlock,
-  firstOpenDay,
-  SOON_DAYS,
-} from '@/lib/destiny/sheetExtras'
-import { sheetLine, type SheetPerson, type SheetSource } from '@/lib/destiny/sheetRows'
+  buildCoupleRawExtras,
+  buildCoupleRawTables,
+  coupleRawBirthStamp,
+} from '@/lib/compatibility/coupleRawTables'
+import { NAME, type CoupleInput } from '@/lib/compatibility/coupleSheet'
+import { ymdInTz } from '@/lib/destiny/fullDate'
+import type { MissingTable } from '@/lib/destiny/counselorSheet'
+import type { TellQuestion } from '@/lib/destiny/mustTell'
+import { missingNote } from '@/lib/destiny/rawTables/check'
+import { NO_EXTRAS, type RawExtras } from '@/lib/destiny/rawTables/extras'
+import type { SheetPerson, SheetSource } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
-import { sheetFingerprint, sheetKeys, storedSheet, withSomeData } from '@/lib/destiny/sheetStore'
-import { asksAboutEclipses, asksOfLoveDay } from '@/lib/destiny/turnNeeds'
+import { sheetFingerprint, sheetKeys, storedSheet } from '@/lib/destiny/sheetStore'
 import { sanitizeForXmlTagBoundary } from '@/lib/llm/promptSafety'
 
 /** 라우트의 언어는 ko 나 en 이다. */
@@ -66,7 +61,7 @@ const named = (text: string, { names, lang }: Turn) => {
 /** 첫 블록 전체 — 태어난 부분, 빈 줄, 오늘 부분. 자료가 하나도 없으면 던진다(라우트가 크레딧을 되돌린다). */
 export async function ensureCoupleSheet(
   turn: Turn
-): Promise<{ text: string; unavailable: SheetSource[] }> {
+): Promise<{ text: string; unavailable: SheetSource[]; missing: MissingTable[] }> {
   const m = materials(turn)
   if (!m) throw new Error('couple sheet: a birth date could not be read')
   const { input, opts } = m
@@ -75,65 +70,60 @@ export async function ensureCoupleSheet(
     sheetFingerprint(input.b),
     input.relation || '-',
     turn.viewerTz,
-    coupleBirthStamp(input, opts),
+    coupleRawBirthStamp(input, opts),
   ]
   const keys = sheetKeys('two', turn.lang, opts.sources, {
     birth: who,
     today: [...who, ymdInTz(turn.now, turn.viewerTz)],
   })
-  const { birth, today, unavailable } = await storedSheet(keys, async () =>
-    withSomeData(await buildCoupleSheet(input, { ...opts, lang: turn.lang }), opts.sources)
-  )
-  return { text: named(`${birth}\n\n${today}`, turn), unavailable }
+  const { lang } = turn
+  const { sources } = opts
+  const {
+    birth,
+    today,
+    unavailable,
+    missing = [],
+  } = await storedSheet(keys, {
+    people: [input.a, input.b],
+    lang,
+    sources,
+    make: (on) => buildCoupleRawTables(input, { ...opts, lang, sources: on }),
+    needs: (on) => coupleNeeds(input, { ...opts, lang, sources: on }),
+  })
+  return { text: named(`${birth}\n\n${today}`, turn), unavailable, missing }
 }
 
-/** 이번 질문에 덧붙는 한 덩이 — 없으면 ''. 어떤 때를 부르는지는 한 사람 상담과 같은 잣대다(askedTimes). */
-export async function buildCoupleSheetExtras(turn: Turn): Promise<string> {
+/** 이번 질문에 덧붙는 표. 어떤 때를 부르는지는 한 사람 상담과 같은 잣대다(askedTimes). */
+export async function buildCoupleSheetExtras(turn: Turn): Promise<RawExtras> {
+  const m = materials(turn)
+  if (!m || (!m.opts.sources.saju && !m.opts.sources.astro)) return NO_EXTRAS
+  const { texts, names, lang } = turn
+  const { text, missing } = await buildCoupleRawExtras(m.input, { ...m.opts, texts, names, lang })
+  return { text: named(text, turn), missing }
+}
+
+/** 메모에서 묻는 사람의 자리. 둘 중 꼭 한 사람의 이름이 묻는 사람의 이름일 때만 안다. */
+const askersPlace = ({ names, asker }: Pick<Turn, 'names'> & { asker?: string | null }) => {
+  const same = [0, 1].map((i) => !!asker && names?.[i]?.trim() === asker.trim())
+  return same[0] === same[1] ? null : same[0] ? NAME.A : NAME.B
+}
+
+/**
+ * 이 질문에서 빠지면 안 되는 이야기 — 표에서 코드가 고른 메모(coupleMustTell). 없으면 ''.
+ * 한국어 메모는 묻는 사람을 이름이 아니라 "묻는 사람"으로 적는다: 이름으로 적으면 답도 그 이름을 되풀이했다.
+ */
+export async function buildCoupleSheetNotes(
+  turn: Turn & Omit<TellQuestion, 'lang'> & { asker?: string | null }
+): Promise<string> {
   const m = materials(turn)
   if (!m || (!m.opts.sources.saju && !m.opts.sources.astro)) return ''
-  const { input, opts } = m
-  const { lang, texts, viewerTz: timeZone, names } = turn
-  // 둘 다 태어난 뒤의 해만.
-  const from = [input.a.birthDate, input.b.birthDate].sort()[1]
-  const today = ymdInTz(turn.now, timeZone)
-  const { months, dates, yearMonths, stretch, soon } = askedTimes(texts, {
-    birthYear: Number(from.slice(0, 4)),
-    today,
-    timeZone,
-    names,
-    fortnight: false,
-  })
-  const eclipses = opts.sources.astro && asksAboutEclipses(texts.slice(0, 1))
-  if (![months, dates, yearMonths, stretch].some((x) => x.length) && !soon && !eclipses) return ''
-
-  const v = await loadCoupleView(input, opts)
-  // 사주의 해는 2월 초에 바뀐다.
-  const years = [
-    ...stretch,
-    ...yearMonths,
-    ...months.map((x) => (x.month === 1 ? x.year - 1 : x.year)),
-  ]
-  const rows = coupleExtraRows(
-    v,
-    {
-      months,
-      dates,
-      yearMonths,
-      years: [...new Set(years)],
-      soon: soon ? datesOf({ from: today, through: addDaysYmd(today, SOON_DAYS - 1) }) : [],
-      plan: !monthOnlyAsEnd(texts.map((t) => (typeof t === 'string' ? t : t.text))),
-      from: firstOpenDay(turn.now, timeZone),
-      forLove: asksOfLoveDay(texts),
-    },
-    lang
-  )
-  if (eclipses && v.sky)
-    for (const [who, one] of [
-      ['{A}', v.a],
-      ['{B}', v.b],
-    ] as const) {
-      const side = { ...one, person: { ...one.person, timeZone } }
-      rows.push(...sheetLine('eclipses', () => eclipseLine(side, lang, who)))
-    }
-  return named(extrasBlock(rows, lang), turn)
+  const { question, earlier, lang, fresh, names } = turn
+  const own = { ...m.opts, names }
+  const list = await buildCoupleMustTell(m.input, { ...own, question, earlier, lang, fresh })
+  const place = lang === 'ko' ? askersPlace(turn) : null
+  return named(place ? list.replaceAll(place, '묻는 사람') : list, turn)
 }
+
+/** 이번에 없는 표를 알리는 한 줄 — 없으면 ''. */
+export const coupleMissingNote = (missing: readonly MissingTable[], turn: Turn): string =>
+  named(missingNote(missing, turn.lang), turn)

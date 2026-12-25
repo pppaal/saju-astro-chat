@@ -8,6 +8,8 @@ export type ChatMessage = {
   incomplete?: boolean
   /** Message about hurting oneself and its answer with the help lines (see CounselorChatMessageBase). */
   help?: 'local' | 'sent'
+  /** What this answer was read from (saju and/or astrology). No mark: may be both. */
+  sources?: { saju: boolean; astro: boolean }
 }
 
 export type PersonData = {

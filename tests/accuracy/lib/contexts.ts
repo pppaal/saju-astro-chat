@@ -13,8 +13,8 @@
  * The destiny cache layer runs on its in-memory fallback (no Redis in tests); each build
  * uses its own user id when `fresh` is set so a cache hit cannot mask a rebuild.
  *
- * This is the text of the old form (COUNSELOR_FORM=rules). The short sheet has its own readers:
- * counselorSheet and coupleSheet in this folder.
+ * This is the text of the old form (COUNSELOR_FORM=rules). The raw tables of today's form have their own
+ * tests: rawTables and coupleRawTables in tests/accuracy.
  */
 import '../../helpers/rulesForm'
 import { vi } from 'vitest'

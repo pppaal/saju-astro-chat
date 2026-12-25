@@ -136,26 +136,28 @@ preComputed?)` builds the `NatalContext` the engine consumes. It reuses
 
 ## 6. Context builders
 
-### Counselor sheet (default, `COUNSELOR_FORM=sheet`)
+### Counselor tables (default, `COUNSELOR_FORM=sheet`)
 
-- `src/lib/destiny/counselorSheet.ts` -> `buildCounselorSheet(person, opts)`:
-  one short sheet of exact facts in plain words, in two parts. `birth` = the
-  birth letters, the planets, what is not known, the ten-year periods and three
-  years. `today` = thirteen months, the slow planets, the times our count picked,
-  and the holidays people keep. `src/lib/compatibility/coupleSheet.ts` writes the same for two people.
-- The sheet says which elements help and which weigh, and names the good and the
-  hard times. What this means for the person is left to the model.
+- `src/lib/destiny/rawTables/person.ts` -> `buildRawTables(person, opts)`: what
+  the engine calculated, as tables, in two parts. `birth` = the birth pillars,
+  all ten-year periods, every year from birth to 90, the birth chart, returns and
+  progressions. `today` = the months of this year and the two after it, 40 days,
+  the house and lord of the year, the solar return and the exact contacts.
+  `load.ts` calculates once, the text is written per language.
+  `src/lib/compatibility/coupleRawTables.ts` does the same for two people and adds
+  the tables between them.
+- The tables hold values and names, no advice. What they mean for the person is
+  left to the model.
 - `src/lib/destiny/sheetContext.ts` and `src/lib/compatibility/coupleSheetStore.ts`
   store both parts (`sheetStore.ts`: birth 30 days, today one day; the couple part
   without names) and add the rows a question about another time calls for
-  (`sheetExtras.ts`): months, a year month by month and, when a day is asked for,
-  the days of at most two months. `askedSpan.ts` reads stretches and seasons, a weekday
-  they wish for, one date and a deadline; two people asking for days get up to
-  five good ones, with whom each is good for, and the ones to leave out, counted
-  like the picked months. A sheet without any chosen system is never sent.
-- `tests/accuracy/counselorSheet.real.node.test.ts` and
-  `tests/accuracy/coupleSheet.real.node.test.ts` read the sheets back and compare
-  them with an independent calculation.
+  (`rawTables/extras.ts`): a year month by month with its slow planets, one or two
+  named months with their days, the days around a named date. `sheetExtras.ts`
+  (`askedTimes`) and `askedSpan.ts` read which time is meant. Tables without any
+  chosen system are never sent.
+- `tests/accuracy/rawTables.real.node.test.ts` and
+  `tests/accuracy/coupleRawTables.real.node.test.ts` read the tables back and
+  compare them with an independent calculation.
 
 ### Counselor context (the way back, `COUNSELOR_FORM=rules`)
 

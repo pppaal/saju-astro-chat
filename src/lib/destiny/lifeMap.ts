@@ -363,6 +363,9 @@ const MILESTONE_NAME: Record<LifeMilestoneKind, { en: string; ko: string }> = {
   uranus_return: { en: 'Uranus return', ko: '천왕성 회귀' },
 }
 
+/** 마디 전부. 1900–2050년에 태어난 사람은 하나도 빠지지 않는다(outerMilestones 의 탐색 창). */
+export const LIFE_MILESTONES = Object.keys(MILESTONE_NAME) as LifeMilestoneKind[]
+
 /** 생애 마디의 이름 — 'first Saturn return' / '첫 토성 회귀'(궁합 커플 표도 날짜와 함께 쓴다). */
 export const milestoneName = (m: Pick<LifeMilestone, 'kind'>, locale: Locale): string =>
   MILESTONE_NAME[m.kind][locale]

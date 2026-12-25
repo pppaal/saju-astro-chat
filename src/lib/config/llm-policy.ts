@@ -268,9 +268,9 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxContinuations: 0,
     maxTotalOutputChars: 8000,
   },
-  // 궁합 상담사 — 짧은 사실표(옛 모양은 긴 자료 표)를 두 사람에게 읽어 주는 채널이라 운명 상담사와 같은
-  // COUNSELOR_MODEL. effort 'medium' = 짧은 부탁과 짧은 사실표가 이긴 비교에서 쓴 값. cap 10000: 생각
-  // 토큰도 이 안에서 나가므로 답(최대 6500)에 생각 3500 을 더했다. 라우트도 maxTokens 10000 을 요청한다.
+  // 궁합 상담사 — 두 사람의 계산 원본 표를 읽어 주는 채널이라 운명 상담사와 같은 COUNSELOR_MODEL.
+  // effort 'medium' = 짧은 부탁이 이긴 비교에서 쓴 값. cap 10000: 생각 토큰도 이 안에서 나가므로 답(최대
+  // 6500)에 생각 3500 을 더했다. 라우트도 maxTokens 10000 을 요청한다.
   'compatibility.counselor': {
     model: COUNSELOR_MODEL,
     maxOutputTokens: 10000,
@@ -279,9 +279,9 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     effort: 'medium',
   },
   // 운명 실시간 상담사 — 사주+점성 통합 추론이 핵심인 간판 채널. COUNSELOR_MODEL.
-  // 생각은 끌 수 없다. effort 'medium' = 짧은 부탁과 짧은 사실표가 이긴 비교에서 쓴 값.
-  // cap 10000: 옛 모양(COUNSELOR_FORM=rules)의 전체 풀이(KO 약 4,000자 + 이어지는 질문 버튼 줄)에
-  // 생각 몫을 더해 한 요청에 잘리지 않게. 새 모양의 답은 그 절반이 안 된다. 라우트도 10000 을 요청한다.
+  // 생각은 끌 수 없다. effort 'medium' = 짧은 부탁이 이긴 비교에서 쓴 값.
+  // cap 10000: 전체 풀이(KO 약 4,000자 + 이어지는 질문 버튼 줄)에 생각 몫을 더해 한 요청에 잘리지
+  // 않게. 라우트도 10000 을 요청한다.
   'counselor.realtime': {
     model: COUNSELOR_MODEL,
     maxOutputTokens: 10000,

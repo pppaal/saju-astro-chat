@@ -54,10 +54,9 @@ Main entry points:
   fuse them into shared meanings (`SAJU_ASTRO_MAPPINGS`).
 - Calendar / compatibility report / report: presentation only. They format the facts
   and shape the tone.
-- The two counselors: the code computes every placement and date, what helps or
-  weighs on a person, and which years and months are good or hard. It writes that
-  down as a short sheet. Claude takes placements and dates only from the sheet and
-  reads what they mean for the person who asks.
+- The two counselors: the code computes every placement and every date, for the
+  whole life, and writes the results down as tables. Claude takes placements and
+  dates only from the tables and reads what they mean for the person who asks.
 
 This split keeps surfaces from judging the same input differently: the same
 birth data yields the same facts, dates and picks everywhere.
@@ -80,9 +79,9 @@ tiers). There is no dedicated `/api/calendar` route.
 - Session persistence: `src/app/api/counselor/session/{save,load,list}/route.ts`
 - Prompt: `src/lib/prompts/destinyCounselorPrompt.ts` (`buildDestinyCounselorPrompt`)
 
-The counselor builds (and caches) a short sheet of exact facts in two parts, birth
-and today (`src/lib/destiny/counselorSheet.ts`, reached through
-`ensureCounselorContext`), puts a short instruction in front of it
+The counselor builds (and caches) the calculated tables in two parts, birth
+and today (`src/lib/destiny/rawTables/`, reached through
+`ensureCounselorContext`), puts a short instruction in front of them
 (`src/lib/prompts/counselorFree.ts`), then streams Claude over SSE.
 `COUNSELOR_FORM=rules` goes back to the long rules and data tables. Billed per message; failed/empty streams auto-refund the charged credit.
 
@@ -90,7 +89,7 @@ and today (`src/lib/destiny/counselorSheet.ts`, reached through
 
 - API route: `src/app/api/compatibility/counselor/route.ts` (POST, SSE)
 - Result recovery: `src/app/api/compatibility/counselor/result/route.ts` (GET)
-- Sheet for the counselor: `src/lib/compatibility/coupleSheet.ts`, stored by
+- Tables for the counselor: `src/lib/compatibility/coupleRawTables.ts`, stored by
   `coupleSheetStore.ts`
 - Builders of the free report: `compatSajuFacts.ts`, `compatAstroFacts.ts`, `compatReport.ts`
 - Prompt: `src/lib/prompts/compatibilityCounselorPrompt.ts`

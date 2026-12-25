@@ -1,7 +1,8 @@
 /**
- * How the short sheet is stored (COUNSELOR_FORM=sheet): the birth part for 30 days, the part of the day
- * for one, a sheet with a missing side for 60 seconds; what tells one stored text from another; and that
- * a store that does not answer never costs an answer.
+ * How the raw tables are stored (COUNSELOR_FORM=sheet): the birth part for 30 days, the part of the day
+ * for one, a text with something missing for 60 seconds; what tells one stored text from another; that a
+ * store that does not answer never costs an answer; and what happens when a table is not there: one more
+ * calculation, a damaged copy thrown away, the missing table said, the alarm once an hour.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,22 +13,44 @@ const h = vi.hoisted(() => ({
     store.set(key, value)
     return true
   }),
+  once: vi.fn(async (_key: string, _value: string, _ttl: number): Promise<boolean | null> => null),
   build: vi.fn(),
+  /** Tables that cannot be made, each with how many calculations it fails. */
+  lost: {} as Record<string, number>,
 }))
 vi.mock('@/lib/cache/redis-cache', () => ({
   cacheGet: h.get,
   cacheSet: h.set,
+  cacheSetNx: h.once,
   CACHE_TTL: { NATAL_CHART: 2592000, CALENDAR_DATA: 86400 },
 }))
-vi.mock('@/lib/destiny/counselorSheet', async (original) => ({
-  ...(await original<typeof import('@/lib/destiny/counselorSheet')>()),
-  buildCounselorSheet: h.build,
+vi.mock('@/lib/destiny/rawTables/person', async (original) => ({
+  ...(await original<typeof import('@/lib/destiny/rawTables/person')>()),
+  buildRawTables: h.build,
+}))
+// A small list in the place of the real one (that one is tested in rawManifest.real.node.test.ts).
+const TABLES = [
+  { table: 'natal', part: 'birth', system: 'saju', base: true, opens: 'NATAL' },
+  { table: 'years', part: 'birth', system: 'saju', opens: 'YEARS' },
+  { table: 'chart', part: 'birth', system: 'astro', base: true, opens: 'CHART' },
+  { table: 'days', part: 'today', system: 'saju', opens: 'DAYS' },
+  { table: 'transits', part: 'today', system: 'astro', opens: 'SKY' },
+] as const
+type On = { sources: { saju: boolean; astro: boolean } }
+const tablesOf = ({ sources }: On) => TABLES.filter((t) => sources[t.system])
+vi.mock('@/lib/destiny/rawTables/manifest', async (original) => ({
+  ...(await original<typeof import('@/lib/destiny/rawTables/manifest')>()),
+  personNeeds: (_: unknown, on: On) => tablesOf(on).map((t) => ({ ...t, rows: [] })),
+}))
+vi.mock('@/lib/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }))
 
 import { ensureCounselorContext } from '@/lib/destiny/counselorContextCache'
 import { sheetPersonOf } from '@/lib/destiny/sheetContext'
 import { SHEET_STORE_VERSION } from '@/lib/destiny/sheetStore'
 import { ENGINE_VERSION_TAG } from '@/lib/cache/engineVersions'
+import { logger } from '@/lib/logger'
 
 const NOW = new Date('2026-12-26T03:00:00Z')
 const BOTH = { saju: true, astro: true }
@@ -44,17 +67,34 @@ const BODY = {
 const ensure = (over: object = {}, now = NOW, lang: 'ko' | 'en' = 'en', sources = BOTH) =>
   ensureCounselorContext({ ...BODY, ...over }, 'user-1', lang, sources, now)
 const keys = () => h.set.mock.calls.map(([key]) => key)
+const ttls = () => h.set.mock.calls.map(([, , ttl]) => ttl)
+const BIRTH = 'NATAL\n\nYEARS\n\nCHART'
+const TODAY = 'DAYS\n\nSKY'
+const WHOLE = { stableContext: BIRTH, dailyContext: TODAY }
 
 beforeEach(() => {
   store.clear()
   vi.clearAllMocks()
-  h.build.mockImplementation(async () => ({ birth: 'BIRTH', today: 'TODAY', unavailable: [] }))
+  h.lost = {}
+  h.build.mockImplementation(async (_: unknown, on: On) => {
+    const made = tablesOf(on).filter(({ table }) => {
+      const lost = h.lost[table] ?? 0
+      if (lost) h.lost[table] -= 1
+      return !lost
+    })
+    const text = (part: string) =>
+      made
+        .filter((t) => t.part === part)
+        .map((t) => t.opens)
+        .join('\n\n')
+    return { birth: text('birth'), today: text('today') }
+  })
 })
 
-describe('the stored sheet of one person', () => {
+describe('the stored tables of one person', () => {
   it('keeps the birth part 30 days and the part of the day one day', async () => {
-    expect(await ensure()).toEqual({ stableContext: 'BIRTH', dailyContext: 'TODAY' })
-    expect(h.set.mock.calls.map(([, , ttl]) => ttl)).toEqual([2592000, 86400])
+    expect(await ensure()).toEqual(WHOLE)
+    expect(ttls()).toEqual([2592000, 86400])
     const [birth, today] = keys()
     for (const key of [birth, today]) {
       expect(key).toContain(`:${SHEET_STORE_VERSION}:${ENGINE_VERSION_TAG}:en:s11:user-1:`)
@@ -65,9 +105,19 @@ describe('the stored sheet of one person', () => {
     expect(today).toMatch(/^counselor:sheet:one:today:.*:2026-12-25$/)
   })
 
+  it('never reads what an older version stored', async () => {
+    // v1 was the short sheet in everyday words. Its rows live up to 30 days beside the new ones.
+    expect(SHEET_STORE_VERSION).not.toBe('v1')
+    await ensure()
+    for (const key of keys()) store.set(key.replace(`:${SHEET_STORE_VERSION}:`, ':v1:'), 'OLD')
+    for (const key of keys()) store.delete(key)
+    expect(await ensure()).toEqual(WHOLE)
+    expect(h.build).toHaveBeenCalledTimes(2)
+  })
+
   it('the first question finds what the page stored on entry', async () => {
     await ensure()
-    expect(await ensure()).toEqual({ stableContext: 'BIRTH', dailyContext: 'TODAY' })
+    expect(await ensure()).toEqual(WHOLE)
     expect(h.build).toHaveBeenCalledTimes(1)
   })
 
@@ -84,13 +134,17 @@ describe('the stored sheet of one person', () => {
     expect(today2).not.toBe(today)
   })
 
-  it('a new saju year and an 18th birthday change the birth part', async () => {
-    const child = { birthDate: '2009-01-20' }
-    await ensure(child, new Date('2027-01-19T18:00:00Z'))
-    await ensure(child, new Date('2027-01-20T18:00:00Z'))
-    await ensure(child, new Date('2027-02-10T18:00:00Z'))
-    const births = keys().filter((k) => k.includes(':birth:'))
-    expect(new Set(births).size).toBe(3)
+  it('an 18th birthday changes the birth part, a new saju year does not', async () => {
+    // The birth part holds every year and cycle of the life and marks none as "now", so only love and marriage
+    // (from 18 on) and, late in life, the last year of the table depend on the day.
+    const births = async (birthDate: string, ...days: string[]) => {
+      h.set.mockClear()
+      for (const day of days) await ensure({ birthDate }, new Date(`${day}T18:00:00Z`))
+      return new Set(keys().filter((k) => k.includes(':birth:'))).size
+    }
+    expect(await births('2009-01-20', '2027-01-19', '2027-01-20')).toBe(2)
+    expect(await births('2009-01-20', '2027-01-20', '2027-02-10')).toBe(1)
+    expect(await births('1936-05-05', '2026-12-30', '2027-01-02')).toBe(2)
   })
 
   it('language, system, birth time and the person asking are never mixed', async () => {
@@ -104,49 +158,17 @@ describe('the stored sheet of one person', () => {
     expect(h.build).toHaveBeenCalledTimes(5)
   })
 
-  it('a missing side is said and stored for 60 seconds only', async () => {
-    h.build.mockImplementation(async () => ({ birth: 'B', today: 'T', unavailable: ['astro'] }))
-    expect(await ensure()).toMatchObject({ unavailable: ['astro'] })
-    expect(h.set.mock.calls.map(([, , ttl]) => ttl)).toEqual([60, 60])
-    // Read back from the store it is still said.
-    expect(await ensure()).toMatchObject({ unavailable: ['astro'] })
-    expect(h.build).toHaveBeenCalledTimes(1)
-  })
-
-  it('a sheet without the table of the ten-year periods is stored for 60 seconds only', async () => {
-    h.build.mockImplementation(async () => ({
-      birth: 'B',
-      today: 'T',
-      unavailable: [],
-      partial: true,
-    }))
-    expect(await ensure()).toEqual({ stableContext: 'B', dailyContext: 'T' })
-    expect(h.set.mock.calls.map(([, , ttl]) => ttl)).toEqual([60, 60])
-  })
-
-  it('none of the chosen systems: no text to answer from, and nothing is stored', async () => {
-    h.build.mockImplementation(async () => ({
-      birth: 'B',
-      today: 'T',
-      unavailable: ['saju', 'astro'],
-    }))
-    await expect(ensure()).rejects.toThrow(/none of the chosen systems/)
-    h.build.mockImplementation(async () => ({ birth: 'B', today: 'T', unavailable: ['saju'] }))
-    await expect(ensure({}, NOW, 'en', { saju: true, astro: false })).rejects.toThrow()
-    expect(h.set).not.toHaveBeenCalled()
-  })
-
   it('a store that throws costs no answer', async () => {
     h.get.mockRejectedValueOnce(new Error('away')).mockRejectedValueOnce(new Error('away'))
     h.set.mockRejectedValueOnce(new Error('away'))
-    expect(await ensure()).toEqual({ stableContext: 'BIRTH', dailyContext: 'TODAY' })
+    expect(await ensure()).toEqual(WHOLE)
   })
 
   it('a build that fails is not stored and the next one tries again', async () => {
     h.build.mockRejectedValueOnce(new Error('engine'))
     await expect(ensure()).rejects.toThrow('engine')
     expect(h.set).not.toHaveBeenCalled()
-    expect(await ensure()).toMatchObject({ stableContext: 'BIRTH' })
+    expect(await ensure()).toEqual(WHOLE)
   })
 
   it('COUNSELOR_FORM=rules does not touch this store', async () => {
@@ -160,7 +182,99 @@ describe('the stored sheet of one person', () => {
   })
 })
 
-describe('the person of the sheet', () => {
+describe('a table that is not there', () => {
+  const errors = () => vi.mocked(logger.error).mock.calls
+
+  it('is calculated once more, and then nobody hears of it', async () => {
+    h.lost = { transits: 1 }
+    expect(await ensure()).toEqual(WHOLE)
+    expect(h.build).toHaveBeenCalledTimes(2)
+    expect(ttls()).toEqual([2592000, 86400])
+    expect(errors()).toEqual([])
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('whole after a second calculation'),
+      expect.objectContaining({ tables: 'transits' })
+    )
+  })
+
+  it('is named when it is still missing, for 60 seconds, also out of the store', async () => {
+    h.lost = { transits: 2 }
+    const without = { ...WHOLE, dailyContext: 'DAYS', missing: [{ table: 'transits' }] }
+    expect(await ensure()).toEqual(without)
+    expect(h.build).toHaveBeenCalledTimes(2)
+    expect(ttls()).toEqual([60, 60])
+    // What is known to be missing is not a damaged copy.
+    expect(await ensure()).toEqual(without)
+    expect(h.build).toHaveBeenCalledTimes(2)
+  })
+
+  it('rings the alarm once an hour, with table names and the situation but no birth data', async () => {
+    h.lost = { transits: 4 }
+    h.once.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    await ensure({ birthTimeUnknown: true })
+    await ensureCounselorContext(BODY, 'user-2', 'ko', BOTH, NOW)
+    expect(errors()).toEqual([
+      [
+        '[counselor data] tables missing after a second calculation',
+        { tables: 'transits', situation: 'one person, en, saju+astro, birth time unknown' },
+      ],
+    ])
+    const [first, second] = h.once.mock.calls
+    expect(first).toEqual(['alarm:sheet:tables:transits', '1', 3600])
+    expect(second).toEqual(first)
+    const said = JSON.stringify([errors(), vi.mocked(logger.warn).mock.calls, h.once.mock.calls])
+    expect(said).not.toMatch(/1991|04-12|08:20|41\.88|87\.63|Chicago|user-/)
+  })
+
+  it('a birth table: that system is left out, as when it cannot be calculated at all', async () => {
+    h.lost = { chart: 2 }
+    const { stableContext, dailyContext, unavailable, ...rest } = await ensure()
+    expect([stableContext, dailyContext]).toEqual(['NATAL\n\nYEARS', 'DAYS'])
+    expect(unavailable).toEqual(['astro'])
+    expect(rest).toEqual({})
+    expect(ttls()).toEqual([60, 60])
+    expect(errors()).toHaveLength(1)
+    // Read back from the store it is still said.
+    expect(await ensure()).toMatchObject({ unavailable: ['astro'] })
+    expect(h.build).toHaveBeenCalledTimes(3)
+  })
+
+  it('the birth tables of every chosen system: no text to answer from, and nothing is stored', async () => {
+    h.lost = { chart: 2, natal: 2 }
+    await expect(ensure()).rejects.toThrow(/none of the chosen systems/)
+    h.lost = { natal: 2 }
+    await expect(ensure({}, NOW, 'en', { saju: true, astro: false })).rejects.toThrow()
+    expect(h.set).not.toHaveBeenCalled()
+    expect(errors()).toHaveLength(2)
+  })
+
+  it('a damaged stored copy is thrown away and made new', async () => {
+    await ensure()
+    const [birth, today] = keys()
+    const damaged: Array<[string, unknown]> = [
+      [birth, 'NATAL\n\nCHART'],
+      [birth, { not: 'a text' }],
+      [today, { today: 'DAYS', unavailable: [] }],
+      [today, { unavailable: [] }],
+      [today, 'DAYS\n\nSKY'],
+      [today, { today: '', unavailable: [] }],
+      // Says that nothing could be calculated: such a text was never stored, and nothing can be answered from it.
+      [today, { today: '', unavailable: ['saju', 'astro'] }],
+      // Says that the chart is missing for a reason, but the days are not there either.
+      [today, { today: 'SKY', unavailable: [], missing: [{ table: 'transits' }] }],
+    ]
+    for (const [i, [key, value]] of damaged.entries()) {
+      store.set(key, value)
+      expect(await ensure(), `copy ${i}`).toEqual(WHOLE)
+      expect(h.build, `copy ${i}`).toHaveBeenCalledTimes(i + 2)
+      expect(await ensure(), `copy ${i}`).toEqual(WHOLE)
+      expect(h.build, `copy ${i}`).toHaveBeenCalledTimes(i + 2)
+    }
+    expect(errors()).toEqual([])
+  })
+})
+
+describe('the person of the tables', () => {
   it('unknown time is noon, an unknown city takes the zone, no sex stays open', () => {
     expect(sheetPersonOf({ ...BODY, birthTimeUnknown: true })).toMatchObject({
       birthTime: '12:00',

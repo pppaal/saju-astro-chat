@@ -43,6 +43,15 @@
   padding-left: 1.6em;
 }
 
+/* 앱의 기본 스타일이 목록 표시를 지운다 — 답의 목록에는 점과 번호가 보인다. */
+.list {
+  list-style: disc;
+}
+
+.orderedList {
+  list-style: decimal;
+}
+
 .listItem {
   margin: 0.25em 0;
   line-height: 1.55;

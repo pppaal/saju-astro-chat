@@ -171,7 +171,7 @@ describe('buildAgeLine', () => {
     expect(buildAgeLine(36, ASTRO, 'ko')).toBe('[오늘 기준 만나이] 36세 — 현재 나이 앵커로 사용.')
   })
 
-  it('the short sheet has no daeun word, so the line warns of none', () => {
+  it('beside the calculated tables the line is short: each ten-year row says its own ages', () => {
     vi.stubEnv('COUNSELOR_FORM', 'sheet')
     for (const lang of ['en', 'ko'] as const)
       expect(buildAgeLine(36, BOTH, lang)).toBe(buildAgeLine(36, ASTRO, lang))

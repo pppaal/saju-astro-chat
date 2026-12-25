@@ -74,7 +74,7 @@ export function buildPriorDatesLine(
     m.role === 'assistant' && typeof m.content === 'string' && m.content.trim() ? [m.content] : []
   )
   if (!answers.length) return ''
-  // 짧은 부탁(COUNSELOR_FORM=sheet)에는 이어지는 답을 말하는 제 문장이 있다 — 날짜만 싣는다.
+  // 짧은 부탁(COUNSELOR_FORM=sheet)은 답의 모양을 정하지 않는다 — 앞에서 말한 때만 싣는다.
   const followUp = counselorForm() === 'sheet' ? '' : `${FOLLOW_UP[lang]}\n\n`
   const shown =
     answers.length > NEWEST_ANSWERS + 1 ? [answers[0], ...answers.slice(-NEWEST_ANSWERS)] : answers

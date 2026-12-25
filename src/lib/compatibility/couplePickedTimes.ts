@@ -190,7 +190,6 @@ export function pickBestMonths(months: readonly PickedMonth[]): {
     why: 'one',
   }
 }
-export const bestMonths = (months: readonly PickedMonth[]) => pickBestMonths(months).best
 
 /** 연애 신호를 뺀 점수 — 신호가 좋다고 부딪힘이 가려지지 않게. */
 const strain = (m: PickedMonth) =>

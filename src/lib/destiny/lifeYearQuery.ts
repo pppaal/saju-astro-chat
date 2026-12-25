@@ -41,37 +41,63 @@ const KO_NUMBER: Record<string, number> = {
   ...{ 하나: 1, 한: 1, 둘: 2, 두: 2, 셋: 3, 세: 3, 넷: 4, 네: 4 },
   ...{ 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9 },
 }
-const koNumber = (word: string): number => KO_NUMBER[word] ?? Number(word)
+const koNumber = (word: string): number =>
+  KO_NUMBER[word] ?? (/^십./.test(word) ? 10 + KO_NUMBER[word.slice(1)] : Number(word))
 
 /** 나이로 읽히는 자리의 순우리말 수 — '마흔에는', '서른다섯 살', '쉰 넘어서'('서른 명', '쉰 목소리'는 아니다). */
 const KO_AGE_WORD =
   /(스무|스물|서른|마흔|쉰|예순|일흔|여든|아흔)\s?(하나|한|둘|두|셋|세|넷|네|다섯|여섯|일곱|여덟|아홉)?(?=\s*(?:살|에|엔|은|는|이\s*(?:되|넘)|되|넘|쯤|즈음|무렵|부터|까지|전|이후))/g
 
+/** '살' 없이 쓴 나이 — '45에 은퇴', '40 넘으면', '사십에 결혼'. 나이에 하는 일이 붙거나 넘고 되는 말일 때만. */
+const KO_AGE_BARE =
+  /(?<![\d.,/:가-힣])([3-9]\d|삼십|사십|오십|육십|칠십|팔십)(?=(?:에|엔)\s*(?:은퇴|퇴직|결혼|재혼|창업|임신|출산|애|아이|첫|이직|시작|독립|집)|\s*(?:넘으면|넘어서|넘기|되면|되기\s*전))/g
+
 const EN_MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ')
 const EN_MONTH =
   'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
 
-/** 태어난 해를 말하는 자리 — 'I was born in 1990', '1990년생이에요'. 묻는 해가 아니다. */
-const BORN_BEFORE = /(?<!\bbe\s)\b(?:born|dob)\b[^.?!]{0,20}$/i
+/** 태어난 해를 말하는 자리 — 'I was born in 1990', 'my bday is 9/12/1990', '1990년생이에요'. 묻는 해가 아니다. */
+const BORN_BEFORE =
+  /(?<!\bbe\s)\b(?:born|dob)\b[^.?!]{0,20}$|(?:\b(?:birthday|b-?day|birth\s*date)(?:\s+(?:is|was|:))?|생일(?:은|이)?|생년월일(?:은|이)?)\s*:?\s*[\d/.\s년월-]*$/i
 const BORN_AFTER =
   /^\s*년?(?:\s*\d{1,2}\s*월)?(?:\s*\d{1,2}\s*일)?\s*(?:생(?![각활기일])|출생|에\s*태어났)/
 const isBirthYear = (text: string, at: number, length: number): boolean =>
   BORN_BEFORE.test(text.slice(Math.max(0, at - 40), at)) || BORN_AFTER.test(text.slice(at + length))
 
+/** 받침이 ㅆ인 글자('났·했·졌') — '있다'와 '겠'은 지난 일이 아니다. */
+const KO_PAST_SYLLABLE = Array.from({ length: 19 * 21 }, (_, i) =>
+  String.fromCharCode(0xac00 + i * 28 + 20)
+)
+  .filter((c) => c !== '있' && c !== '겠')
+  .join('')
+
 /**
  * 지난 일을 묻는 말 — 'How was …', 'Why did …', '어땠어요', '왜 그렇게 힘들었어요'. 12월 하순의 '올해'와 해
  * 없이 말한 달은 앞날로 읽지만, 지난 일을 물으면 지나온 쪽이다. 'What did you say …' 는 상담사에게 묻는 말.
  */
-const ASKS_PAST =
-  /(?:^|,\s*|\b(?:how|why|what|when|where|who|and|but|so)\s+)(?:was|were|did)\b(?!\s+your?\b)|\b(?:happened|went\s+wrong|what\s+made)\b|어땠|있었(?:나|을까|죠|지|던)|왜.{0,30}[았었였했졌렸웠났랬됐]|[았었였했졌렸웠났랬됐]던\s*(?:이유|까닭)/i
+export const ASKS_PAST = new RegExp(
+  [
+    `(?:^|,\\s*|\\b(?:how|why|what|when|where|who|and|but|so)\\s+)(?:was|were|did)\\b(?!\\s+your?\\b)`,
+    `\\bwhy\\s+(?:has|have|had)\\b|\\b(?:happened|went\\s+wrong|what\\s+made)\\b`,
+    `어땠|있었(?:나|을까|죠|지|던)|왜.{0,30}[${KO_PAST_SYLLABLE}]|[${KO_PAST_SYLLABLE}]던\\s*(?:이유|까닭)`,
+  ].join('|'),
+  'i'
+)
 /** 앞날을 묻는 말 — 'Will March be better?', '3월엔 나아질까요?'. */
 const ASKS_AHEAD = /\bwill\b|\bgoing\s+to\b|\bgonna\b|나아질|좋아질|될까|할까|(?:좋|괜찮)을까/i
 
-/** at 자리의 말이 든 문장 — 'Why was this year so hard? Will March be better?' 의 3월은 앞날이다. */
+/**
+ * at 자리의 말이 든 문장 — 'Why was this year so hard? Will March be better?' 의 3월은 앞날이다. 문장부호 없이
+ * 길게 이어 쓴 글은 그 앞뒤만 본다: 때마다 글 전체를 다시 훑지 않게.
+ */
+const LONGEST_SENTENCE = 400
 function sentenceAt(text: string, at: number): string {
-  const from = Math.max(...['.', '?', '!', '\n'].map((c) => text.lastIndexOf(c, at))) + 1
-  const rest = text.slice(at).search(/[.?!\n]/)
-  return text.slice(from, rest < 0 ? undefined : at + rest).trim()
+  const start = Math.max(0, at - LONGEST_SENTENCE)
+  const near = text.slice(start, at + LONGEST_SENTENCE)
+  const here = at - start
+  const from = Math.max(...['.', '?', '!', '\n'].map((c) => near.lastIndexOf(c, here))) + 1
+  const rest = near.slice(here).search(/[.?!\n]/)
+  return near.slice(from, rest < 0 ? undefined : here + rest).trim()
 }
 const asksPast = (text: string, at: number): boolean => ASKS_PAST.test(sentenceAt(text, at))
 
@@ -108,15 +134,9 @@ const HAS_ITS_TIME = new RegExp(
 const OPENS_WITH_TIME =
   /^\s*(?:(?:and|but|so)\s+)?(?:(?:back\s+)?(?:in|on|around|during)\s+|last\s+)?(?:early\s+|late\s+|mid[\s-])?$/i
 
-/** 받침이 ㅆ인 글자('났·했·졌') — '있다'와 '겠'은 지난 일이 아니다. */
-const KO_PAST_SYLLABLE = Array.from({ length: 19 * 21 }, (_, i) =>
-  String.fromCharCode(0xac00 + i * 28 + 20)
-)
-  .filter((c) => c !== '있' && c !== '겠')
-  .join('')
 /** 달 뒤에서 지난 일을 말하는 말 — '10월에 만난 사람', '10월에 헤어졌는데', '3월부터 사귀고 있어요'. */
 const KO_TOLD = new RegExp(
-  `만난|사귄|헤어진|시작한|그만둔|떠난|(?:이혼|결혼|약혼|이별|고백|재회|이사|입사|퇴사|이직|창업|개업|졸업|수술)한|옮긴|들어간|생긴|낳은|잃은|차인|[${KO_PAST_SYLLABLE}](?!으면)|^\\s*년?\\s*(?:부터.*(?:고\\s*있|는\\s*중)|이후로|이래)`
+  `만난|사귄|헤어진|시작한|그만둔|떠난|(?:이혼|결혼|약혼|이별|고백|재회|이사|입사|퇴사|이직|창업|개업|졸업|수술)한(?![다대]|$)|옮긴|들어간|생긴|낳은|잃은|차인|[${KO_PAST_SYLLABLE}](?!으면)|^\\s*년?\\s*(?:부터.*(?:고\\s*있|는\\s*중)|이후로|이래)`
 )
 /** 지난 꼴이지만 앞날인 말 — '5월에 결혼하기로 했어요', '6월에 식장을 예약했어요'. */
 const KO_NOT_TOLD = /기로|려고|예정|계획|예약|잡[았혔]|정[했해]|[자다라]고/
@@ -165,7 +185,7 @@ const KO_ASKS_ABOUT_IT = `이유|까닭|원인|의미|무슨\\s*일이?\\s*[있�
 const ASKS_ABOUT_IT = new RegExp(
   [
     `\\b(?:why|what|how|whether)\\s+(?:i|we|he|she|they|it|that|this|things?|everything|(?:my|our|his|her|the)\\s+\\w+)\\b`,
-    `\\bwhat\\s+(?:changed|broke|ended|started|led|caused)\\b|\\bwhich\\b.{0,30}\\b(?:was|were|did)\\b|\\bwhy$`,
+    `\\bwhat\\s+(?:changed|broke|ended|started|led|caused)\\b|\\bwhich\\b.{0,30}\\b(?:was|were|did)\\b|\\bwhy(?:\\s+so\\s+[a-z]+)?$`,
     KO_ASKS_ABOUT_IT,
   ].join('|'),
   'i'
@@ -186,8 +206,10 @@ const OWN_TIME =
 /** 'Was it right?' 는 그때가 어땠는지가 아니라 그 일이 옳았는지를 묻는다. */
 const YES_OR_NO = /^(?:was|were|did)\b/i
 
-const asksBack = (sentence: string): boolean =>
-  ASKS_BACK.test(sentence) || (ASKS_PAST.test(sentence) && !YES_OR_NO.test(sentence))
+const asksBack = (asking: string): boolean => {
+  const sentence = asking.trim().replace(/[\s.?!~]+$/, '')
+  return ASKS_BACK.test(sentence) || (ASKS_PAST.test(sentence) && !YES_OR_NO.test(sentence))
+}
 
 /**
  * 묻기 전에 말해 둔 지난 일의 때인가 — 'We met in 2019. Is he the one?'. 표를 붙이면 상담사가 묻지도 않은
@@ -204,15 +226,128 @@ function isTold(text: string, at: number, end: number, over: boolean): boolean {
     .some((s) => s !== own && !OWN_TIME.test(s) && asksBack(s))
 }
 
+// ─── 해가 아닌 네 자리 ──────────────────────────────────────────────────────────────────
+
+/** 이 말 뒤의 네 자리는 번호나 값이다 — '번호 2031', 'bus 2031', 'rent is 2000', '010-2031-5512', 'UA2031'. */
+const NUMBER_BEFORE = new RegExp(
+  [
+    `(?:번호|비번|번지|코드|끝\\s*자리)(?:가|는|은|이|를)?\\s*:?\\s*$`,
+    `(?<!\\b(?:look|looking|looked)\\s)\\bat\\s+$`,
+    `(?<!\\d)\\d{2,3}[-–]\\s?$`,
+    `\\b(?:number|numbers|no\\.|code|pin|zip|apartment|apt\\.?|unit|room|suite|flight|bus|train|route|gate|locker|plate)\\s*(?:is\\s+)?[#:]?\\s*$`,
+    `\\b(?:rent|salary|price|cost|costs|bill|fee|paid|paying|spent|owes?|owed|weigh(?:s|ed)?|earns?|earned)\\s+(?:(?:is|was|of|me|about|around)\\s+)?$`,
+  ].join('|'),
+  'i'
+)
+const CODE_BEFORE = /(?:\b[A-Z]{1,3}|#)$/
+/** 이 말 앞의 네 자리도 마찬가지다 — '2031호', '2045번 버스', '2030 세대', '2045 Oak street', '2000 a month'. */
+const NUMBER_AFTER = new RegExp(
+  [
+    `^\\s*(?:호(?![황전기감])|번(?![창영거])|동(?![안의네])|세대|단지|가구|호선)`,
+    `^\\s*(?:k|grams?|g|kg|lbs?|pounds?|sq|sqft|feet|ft)\\b`,
+    `^\\s*(?:(?:a|per|each)\\s+(?:day|week|month|year)|/\\s*(?:mo|month|week|yr|year))\\b`,
+    `^[-–]\\d{3,}`,
+    `^\\s+(?:(?!(?:on|in|at|to|and|or|will|is|for)\\b)[a-z][\\w'.]*\\s+){0,2}(?:street|st|avenue|ave|road|rd|blvd|boulevard|drive|lane|ln|court)\\b`,
+    `^\\s+(?:for|on)\\s+(?:the|a|an|this|that|my)\\s+(?:car|bike|phone|laptop|ring|dress|bag|couch|sofa|watch|tv|ticket|tickets|tattoo|repair|repairs)\\b`,
+  ].join('|'),
+  'i'
+)
+/** 이 자리의 네 자리 수가 해인가. */
+const isYearNumber = (text: string, at: number, length: number): boolean => {
+  const before = text.slice(Math.max(0, at - 30), at)
+  return !(
+    NUMBER_BEFORE.test(before) ||
+    CODE_BEFORE.test(before) ||
+    NUMBER_AFTER.test(text.slice(at + length, at + length + 60))
+  )
+}
+
+// ─── 누구의 나이인가 ────────────────────────────────────────────────────────────────────
+
+/**
+ * 나이를 셀 사람 — 묻는 사람의 태어난 해, 두 사람 상담이면 상대의 태어난 해와 이름. 그 밖의 사람('애가 8살',
+ * 'my mom turns 70')의 나이로는 해를 세지 않는다: 그 사람이 언제 태어났는지 모른다.
+ */
+export interface AgePeople {
+  self: number
+  partner?: number
+  partnerNames?: readonly string[]
+  /** 두 사람이 남녀일 때 저마다의 태어난 해 — '남친'·'he' 는 남자다, 묻는 이가 누구든. */
+  bySex?: { he: number; she: number }
+}
+/** 상대는 부른 말로 적는다 — '남친', 'she', 이름. */
+type Whose = 'self' | 'other' | { mate: string }
+const HE = /^(?:he|him|husband|boyfriend|bf|남편|신랑|남친|남자\s*친구|오빠|형)$/i
+const SHE = /^(?:she|her|wife|girlfriend|gf|아내|와이프|신부|여친|여자\s*친구)$/i
+const partnerBorn = ({ mate }: { mate: string }, { partner, bySex }: AgePeople) =>
+  (bySex && (HE.test(mate) ? bySex.he : SHE.test(mate) ? bySex.she : undefined)) ?? partner
+
+const KO_KIN =
+  '아이|애기|애|아기|아들|딸|자식|조카|손주|손자|손녀|엄마|아빠|어머니|아버지|어머님|아버님|부모님|할머니|할아버지|시어머니|시아버지|장모|장인|언니|누나|동생|친구|상사|사장|팀장|선배|후배|남자|여자|남성|여성|사람|막내|첫째|둘째|전남친|전여친|전남편|전처|강아지|고양이|건물|회사'
+const KO_MATE =
+  '남편|아내|와이프|신랑|신부|남친|여친|남자\\s*친구|여자\\s*친구|애인|연인|상대방?|그\\s*사람|그분|걔|쟤|얘|그이|오빠|형|자기'
+const EN_KIN =
+  'sons?|daughters?|kids?|child(?:ren)?|baby|mom|mum|mother|dad|father|parents?|brothers?|sisters?|grand\\w+|uncle|aunt|niece|nephew|cousin|boss|friends?|guys?|man|men|woman|women|girls?|boys?|dude|lady|someone|somebody|coworker|cat|dog|car|house|building|company|ex|they'
+const EN_MATE = 'he|she|him|her|husband|wife|boyfriend|girlfriend|bf|gf|partner|fianc[eé]e?|spouse'
+const words = (names: readonly string[]): string[] =>
+  names.map((n) => n.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).filter(Boolean)
+const anyOf = (list: string): RegExp => new RegExp(`^(?:${list})$`, 'i')
+
+/** 한국어 — 나이 앞의 마지막 임자말, 또는 나이에 바로 붙은 사람('28살 남자', '우리 아들 12살'). */
+function whoseKo(before: string, after: string, partner: readonly string[]): Whose {
+  if (/^\s*(?:짜리|연하|연상|차이|차(?![례가])|많|적은|적어|어린|어려|위|아래)/.test(after))
+    return 'other'
+  const next = new RegExp(`^\\s*(?:된\\s*|먹은\\s*)?(?:${KO_KIN}|${KO_MATE})`).exec(after)
+  if (next) return 'other'
+  const mates = [...partner, KO_MATE].join('|')
+  const subject = new RegExp(
+    `(?<![가-힣])(?:(제가|내가|나는|난|저는|전|나도|저도|우리가|우리는|우린)(?=\\s)|(${KO_KIN})|(${mates}))((?:님|씨)?(?:이가|이는|이|가|은|는|도|께서|께서는)?(?=\\s)|(?:님|씨)?\\s*(?:만\\s*)?$)`,
+    'g'
+  )
+  const last = [...before.matchAll(subject)]
+    .filter((m) => m[1] || m[4] || /\s$/.test(before))
+    .at(-1)
+  if (!last || last[1]) return 'self'
+  // 조사 없이 떨어져 있으면('아이 낳고 마흔에') 임자말이 아니다.
+  const beside = !before.slice((last.index ?? 0) + last[0].length).trim()
+  if (!last[4]?.replace(/님|씨|만|\s/g, '') && !beside) return 'self'
+  return last[3] && !last[2] ? { mate: last[3] } : 'other'
+}
+
+/** 영어 — 'he turns 45', 'my son is 8 years old', 'a 29 year old guy', 'guy at 45'. */
+function whoseEn(before: string, said: string, after: string, partner: readonly string[]): Whose {
+  if (/\bi(?:['’]?m|\s)/i.test(said)) return 'self'
+  if (new RegExp(`^[\\s-]*(?:${EN_KIN}|${EN_MATE})\\b`, 'i').test(after)) return 'other'
+  const mates = [...partner, EN_MATE].join('|')
+  const third = /^turns\b|\bold$|y\/o$/i.test(said)
+  if (!third) {
+    // 'at 45' · 'by 45' — 바로 앞의 사람만('guy at 45 wants a baby').
+    const near = new RegExp(`\\b(${EN_KIN}|${mates})\\s+$`, 'i').exec(before)
+    return near ? (anyOf(mates).test(near[1]) ? { mate: near[1] } : 'other') : 'self'
+  }
+  const subject = [
+    ...before.matchAll(
+      new RegExp(
+        `\\b(i|i['’]?m|im|we|who|whos|(?:${EN_KIN})(?=['’\\s])|(?:${mates})(?=['’\\s]))(?![a-z])`,
+        'gi'
+      )
+    ),
+  ].at(-1)?.[1]
+  if (!subject) return /^turns\b/i.test(said) ? 'other' : 'self'
+  if (/^(?:i|i['’]?m|im|we)$/i.test(subject)) return /\ban?\s+$/i.test(before) ? 'other' : 'self'
+  return anyOf(mates).test(subject) ? { mate: subject } : 'other'
+}
+
 /**
  * 한 질문에서 뽑은 후보 해(글에 나온 순서, 중복 없음). lastYear 는 앞 대화가 짚은 한 해 — '그다음 해'를
- * 여기서 센다.
+ * 여기서 센다. 나이는 말하는 사람의 것만 센다(AgePeople) — 따로 주지 않으면 birthYear 에 태어난 한 사람이다.
  */
 export function mentionedYears(
   text: string,
   birthYear: number,
   currentYear: number,
-  lastYear?: number
+  lastYear?: number,
+  ages: AgePeople = { self: birthYear }
 ): number[] {
   if (!text || !Number.isFinite(birthYear)) return []
   const hits: Array<{ at: number; years: number[] }> = []
@@ -223,28 +358,45 @@ export function mentionedYears(
     if (inLife(year) && !isTold(text, at, at + m[0].length, year < currentYear))
       hits.push({ at, years: [year] })
   }
-  const ageYear = (age: number) => (age >= 0 && age <= 100 ? birthYear + age : NaN)
+  const ageYear = (age: number, whose: Whose = 'self') => {
+    const born =
+      whose === 'self' ? ages.self : whose === 'other' ? undefined : partnerBorn(whose, ages)
+    return born !== undefined && age >= 0 && age <= 100 ? born + age : NaN
+  }
+  const partner = words(ages.partnerNames ?? [])
+  /** 나이가 든 문장의 앞뒤. */
+  const around = (m: RegExpMatchArray) => {
+    const at = m.index ?? 0
+    const before = text.slice(0, at)
+    const from = Math.max(...['.', '?', '!', '\n'].map((c) => before.lastIndexOf(c))) + 1
+    return { before: before.slice(from), after: text.slice(at + m[0].length) }
+  }
 
   // 1) 네 자리 해 — 1900~2199, 앞뒤에 숫자가 없을 때만('2031', '2031년'; "in '31"·'31년'은 fullYears 가 편다).
   //    돈·수량('$2000', '2000 dollars', '2000원', '2000명')은 해가 아니다.
   for (const m of text.matchAll(
     /(?<![\d$€£₩.,])((?:19|20|21)\d{2})(?![\d,.]\d|\d|\s*(?:%|원|만|명|개|won|dollars?|bucks|usd|krw|people|words|calories|km|miles?)(?![a-z]))/gi
   )) {
-    if (!isBirthYear(text, m.index ?? 0, m[0].length)) add(m, Number(m[1]))
+    const at = m.index ?? 0
+    if (!isBirthYear(text, at, m[0].length) && isYearNumber(text, at, m[0].length))
+      add(m, Number(m[1]))
   }
 
   // 2) 나이 — 'at 45', 'age 45', 'aged 45', 'turn(ing) forty', "when I'm 45", '45 years old'.
   //    시각('at 5 pm', 'at 5:30')은 나이가 아니다. 맨 'at N' 은 N 이 13 이상일 때만 나이로 본다 —
   //    'meeting at 3' 처럼 시각을 단위 없이 쓴 말이 세 살 해의 달 표를 끌어오지 않게.
-  const notClock = (rest: string) => !/^\s*(?:[ap]\.?m\b|o'?clock|:\d)/i.test(rest)
+  const notClock = (rest: string) =>
+    !/^\s*(?:[ap]\.?m\b|o'?clock|:\d|%|[.,]\d|(?:percent|mph|km\/?h?|kph|miles?|kg|lbs?|pounds?|degrees?|dollars?|bucks|k|people|minutes?|hours?|days?|weeks?|months?|points?)\b)/i.test(
+      rest
+    )
   const ageRes: Array<{ re: string; min: number }> = [
     { re: `\\bat\\s+(${EN_NUMBER})\\b`, min: 13 },
     { re: `\\b(?:age(?:\\s+of)?|aged|turn|turns|turning)\\s+(${EN_NUMBER})\\b`, min: 0 },
     {
-      re: `\\b(?:when|until|till|before|after|once)\\s+i(?:['’]m|\\s+(?:am|was|turn|hit|reach))\\s+(${EN_NUMBER})\\b`,
+      re: `\\b(?:when|until|till|before|after|once)\\s+i(?:['’]?m|\\s+(?:am|was|turn|hit|reach))\\s+(${EN_NUMBER})\\b`,
       min: 0,
     },
-    { re: `\\bby\\s+(${EN_NUMBER})(?=\\s*(?:[?.!,]|$))`, min: 20 },
+    { re: `\\bby\\s+(${EN_NUMBER})(?=\\s*(?:[?.!,]|$)|\\s+(?:will|can|do|am)\\s+i\\b)`, min: 20 },
     { re: `\\b(?:i\\s+was\\s+)?(${EN_NUMBER})\\s*(?:years?\\s+old|yrs?\\s+old|y\\/o)\\b`, min: 0 },
     { re: `\\bmy\\s+(\\d{1,3})(?:st|nd|rd|th)\\s+birthday\\b`, min: 0 },
   ]
@@ -252,16 +404,36 @@ export function mentionedYears(
     for (const m of text.matchAll(new RegExp(re, 'gi'))) {
       const after = text.slice((m.index ?? 0) + m[0].length)
       const age = enNumber(m[1])
-      if (notClock(after) && age >= min) add(m, ageYear(age))
+      if (notClock(after) && age >= min)
+        add(m, ageYear(age, whoseEn(around(m).before, m[0], after, partner)))
     }
-  // KO 나이 — '45살', '45세', '만 45세'(세기·세대는 아님), '마흔에', '서른다섯 살'.
-  for (const m of text.matchAll(/(?<!\d)(\d{1,3})\s*(?:살|세)(?![기대])/g))
-    add(m, ageYear(Number(m[1])))
+  // 상대의 나이 — "when he's 50", 'when Tom hits 45'. 태어난 해를 아는 두 사람 상담에서만.
+  if (ages.partner !== undefined)
+    for (const m of text.matchAll(
+      new RegExp(
+        `\\b(?:when|until|till|before|after|once|by\\s+the\\s+time)\\s+(${[...partner, 'he', 'she'].join('|')})(?:['’]?s|\\s+(?:is|hits|reaches))\\s+(${EN_NUMBER})\\b`,
+        'gi'
+      )
+    ))
+      if (notClock(text.slice((m.index ?? 0) + m[0].length)))
+        add(m, ageYear(enNumber(m[2]), { mate: m[1] }))
+  // KO 나이 — '45살', '45세', '만 45세'(세기·세대는 아님), '마흔에', '서른다섯 살'. '2세'는 아이라는 말이다.
+  const koAge = (m: RegExpMatchArray, age: number, unit: RegExp) => {
+    const { before, after } = around(m)
+    // '지금 3살이야' 는 지금의 나이를 알리는 말이다.
+    if (/(?:지금|현재)\s*(?:만\s*)?$/.test(before)) return
+    add(m, ageYear(age, whoseKo(before, after.replace(unit, ''), partner)))
+  }
+  for (const m of text.matchAll(
+    /(?<!\d)(?!2세(?!\s*(?:때|에|쯤|경|무렵)))(\d{1,3})\s*(?:살|세)(?![기대])/g
+  ))
+    koAge(m, Number(m[1]), /^/)
   for (const m of text.matchAll(KO_AGE_WORD))
-    add(m, ageYear(koNumber(m[1]) + (m[2] ? koNumber(m[2]) : 0)))
+    koAge(m, koNumber(m[1]) + (m[2] ? koNumber(m[2]) : 0), /^\s*살/)
+  for (const m of text.matchAll(KO_AGE_BARE)) koAge(m, koNumber(m[1]), /^/)
 
   // 3) 나이대 — 'my 40s', "my 40's", 'my forties', 'my late 30s' / '40대', '사십대', '40대 후반'.
-  const decadeYears = (decade: number, part?: string): number[] => {
+  const decadeYears = (decade: number, part?: string, both = false): number[] => {
     let lo = decade
     let hi = decade + 9
     const p = (part ?? '').toLowerCase()
@@ -271,31 +443,34 @@ export function mentionedYears(
       hi = decade + 6
     } else if (p === 'late' || p === '후반') lo = decade + 6
     const all: number[] = []
-    for (let a = lo; a <= hi; a++) {
-      const y = ageYear(a)
-      if (inLife(y)) all.push(y)
-    }
+    // '우리 60대엔' — 두 사람의 60대.
+    const born = both && ages.partner !== undefined ? [ages.self, ages.partner] : [ages.self]
+    for (let y = Math.min(...born) + lo; y <= Math.max(...born) + hi; y++)
+      if (inLife(y) && born.some((b) => y - b >= lo && y - b <= hi)) all.push(y)
     // 지금 그 나이대(또는 앞으로)면 올해부터, 통째로 지났으면 처음부터.
     const fromNow = all.filter((y) => y >= currentYear)
     return fromNow.length ? fromNow : all
   }
   const wordDecade = (word: string) => enNumber(word.toLowerCase().replace(/ies$/, 'y'))
   for (const m of text.matchAll(
-    /\bmy\s+(?:(early|mid|late)[\s-]+)?(?:([1-9]0)['’]?s\b|(twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b)/gi
+    /\b(?:my|our)\s+(?:(early|mid|late)[\s-]+)?(?:([1-9]0)['’]?s\b|(twenties|thirties|forties|fifties|sixties|seventies|eighties|nineties)\b)/gi
   )) {
     const decade = m[2] ? Number(m[2]) : wordDecade(m[3])
-    if (decade) hits.push({ at: m.index ?? 0, years: decadeYears(decade, m[1]) })
+    if (decade)
+      hits.push({ at: m.index ?? 0, years: decadeYears(decade, m[1], /^our/i.test(m[0])) })
   }
   for (const m of text.matchAll(
     /(?<!\d)([1-9]0|이십|삼십|사십|오십|육십|칠십|팔십|구십)\s*대(?:\s*(초반|중반|후반))?/g
   )) {
-    hits.push({ at: m.index ?? 0, years: decadeYears(koNumber(m[1]), m[2]) })
+    const both = /우리(?:가|는|의)?\s*$/.test(text.slice(0, m.index))
+    hits.push({ at: m.index ?? 0, years: decadeYears(koNumber(m[1]), m[2], both) })
   }
 
   // 4) 오늘에서 센 해 — 'next year'·'내년'·'in 3 years'. '올해'는 지난 일을 물을 때만('올해 왜 그렇게
   //    힘들었어요?') — 앞일이면 지금 달부터의 달 줄이 이미 있다.
+  const pastHere = (at: number) => asksPast(text, at) || whyOfPast(text, sentenceAt(text, at))
   for (const r of askedRelativeYears(text))
-    if ((r.offset !== 0 || asksPast(text, r.at)) && inLife(currentYear + r.offset))
+    if ((r.offset !== 0 || pastHere(r.at)) && inLife(currentYear + r.offset))
       hits.push({ at: r.at, years: [currentYear + r.offset] })
   if (lastYear !== undefined)
     for (const [re, n] of YEARS_FROM_LAST)
@@ -341,7 +516,7 @@ export interface AnsweredQuestion {
 export type TimeText = string | AnsweredQuestion
 
 /** 때를 묻는 말 — 'When will …', 'which month', '언제', '몇 월'. '언제나'·'몇 년째'는 아니다. */
-const ASKS_WHEN =
+export const ASKS_WHEN =
   /\bwhen(?:['’]s|\s+(?:will|would|should|shall|can|could|might|may|is|are|am|do|does|did|was|were|exactly|else|then))\b|\bwhen\s*\?|\bhow\s+soon\b|\b(?:which|what)\s+(?:year|month|age|season)s?\b|\b(?:best|good|right|ideal|better|strongest|luckiest)\s+(?:year|month|time|season|moment)s?\b|언제(?!나|든)|몇\s*(?:월|살|년(?!\s*(?:째|동안|간|전|뒤|후|씩|이나)))|(?:어느|무슨)\s*(?:해|달|때|시기|계절)|(?:좋은|맞는|적당한|알맞은)\s*(?:해|달|때|시기|시점)/i
 
 /**
@@ -367,6 +542,7 @@ export function timeTexts(
   return [question, ...asked]
 }
 
+const YEAR4 = '(?:19|20|21)\\d{2}'
 /** 달·'도'·철이 붙어 해일 수밖에 없는 두 자리 — '28년 5월', '28년도', '28년 봄'('10년도 더'는 아니다). */
 const KO_SHORT_YEAR =
   /(?<![\d.])(\d{2})(?=\s?년(?:\s*\d{1,2}\s*월(?!\s*[급세])|도(?!\s*(?:더|넘|안|못|채))|\s*(?:초|말|봄|여름|가을|겨울|[상하]반기)))/g
@@ -388,15 +564,59 @@ function fullYears(text: string, thisYear: number): string {
     })
 }
 
+const KO_MONTH_WORD: Readonly<Record<string, number>> = {
+  ...{ 일월: 1, 이월: 2, 삼월: 3, 사월: 4, 오월: 5, 유월: 6, 육월: 6, 칠월: 7, 팔월: 8, 구월: 9 },
+  ...{ 시월: 10, 십월: 10, 십일월: 11, 십이월: 12 },
+}
+/** 점으로 쓴 날짜 뒤에 오면 날짜가 아닌 것 — '3.15억', '4.25점'. */
+const KO_UNIT =
+  '억|만|천|원|점|배|프로|퍼|킬로|키로|평|시간|년|개월|미터|도(?![가-힣])|인치|그램|리터|대(?![가-힣])|명|개|위|등급|학점'
+/**
+ * 때를 말하는 다른 꼴을 하나로 — '유월에' → '6월에', '3.15 계약' → '3월 15일 계약', '다담달' → '다다음달',
+ * '올 하반기' → '올해 하반기', '토욜' → '토요일', 'the year after 2030' → '2031'. 읽는 쪽은 한 꼴만 안다.
+ */
+const plainTimes = (text: string): string =>
+  text
+    .replace(
+      /(?<![가-힣])(십[일이]월|[삼사오유육칠팔구시십]월)(?=\s|에|엔|은|는|로|까지|부터|쯤|말|초|중|달|[?.!,]|$)/g,
+      (w) => `${KO_MONTH_WORD[w]}월`
+    )
+    .replace(
+      /(?<![가-힣])([일이]월)(?=에(?!서)|엔|\s*(?:초|말|중순)|\s*(?:\d{1,2}|[일이삼]?십[일이삼사오육칠팔구]?)\s*일)/g,
+      (w) => `${KO_MONTH_WORD[w]}월`
+    )
+    .replace(
+      new RegExp(
+        `(?<![\\d.])(?<!(?:학점|평점|평균|점수|금리|이자|[가-힣]{1,3}[률율]|지수|도수|시력|버전|몸무게|가격|키)(?:이|가|은|는)?\\s*)(1[0-2]|0?[1-9])\\.(0[1-9]|[12]\\d|3[01])(?![\\d.%])(?=\\s*(?!${KO_UNIT})(?:[가-힣]|\\())`,
+        'g'
+      ),
+      (m, month: string, day: string) =>
+        Number(day) <= new Date(Date.UTC(2000, Number(month), 0)).getUTCDate()
+          ? `${Number(month)}월 ${Number(day)}일`
+          : m
+    )
+    .replace(
+      new RegExp(`(?<![\\d.])(0?[1-9]|1[0-2])\\.(1[3-9]|2\\d|3[01])\\.(${YEAR4})(?!\\d)`, 'g'),
+      '$1/$2/$3'
+    )
+    .replace(/다음\s*다음\s*(?=[달주])|(?<!다)다담\s*(?=[달주])|담담\s*(?=[달주])/g, '다다음')
+    .replace(/(?<![가-힣])담(?=[달주](?![가-힣]*[다라]))/g, '다음')
+    .replace(/(?<![가-힣])올\s*(?=한\s*해|[상하]반기|봄|여름|가을|겨울)/g, '올해 ')
+    .replace(/([월화수목금토일])욜/g, '$1요일')
+    .replace(
+      new RegExp(`\\bthe\\s+year\\s+(after|before)\\s+(${YEAR4})\\b`, 'gi'),
+      (_, side, year) => String(Number(year) + (/after/i.test(side) ? 1 : -1))
+    )
+
 /** 붙여 넣은 긴 글은 앞뒤만 읽는다 — 물음은 처음이나 끝에 있고, 때마다 글 전체를 다시 훑는 일이 길어지지 않게. */
 const readable = (text: string): string =>
   text.length > 4000 ? `${text.slice(0, 2000)}\n${text.slice(-2000)}` : text
 
 const askedOf = (t: TimeText, thisYear: number): AnsweredQuestion => {
   const { text, answer } = typeof t === 'string' ? { text: t, answer: '' } : t
-  return { text: fullYears(readable(text), thisYear), answer }
+  return { text: fullYears(plainTimes(readable(text)), thisYear), answer }
 }
-/** 때를 읽을 글 그대로 — 두 자리 해는 네 자리로, 긴 글은 앞뒤만. 질문이 없으면 ''. */
+/** 때를 읽을 글 — 한 꼴로 고친 것(plainTimes), 두 자리 해는 네 자리로, 긴 글은 앞뒤만. 질문이 없으면 ''. */
 export const timeWords = (t: TimeText | undefined, thisYear: number): string =>
   t === undefined ? '' : askedOf(t, thisYear).text
 
@@ -427,6 +647,7 @@ function answerYear(answer: string, currentYear: number): number | undefined {
 interface YearOptions {
   birthYear: number
   currentYear: number
+  ages?: AgePeople
 }
 
 /**
@@ -437,7 +658,7 @@ function askedYears(texts: readonly TimeText[], opts: YearOptions): number[] {
   let years: number[] = []
   for (const { text, answer } of texts.map((t) => askedOf(t, opts.currentYear)).reverse()) {
     const last = years.length === 1 ? years[0] : undefined
-    const named = mentionedYears(text, opts.birthYear, opts.currentYear, last)
+    const named = mentionedYears(text, opts.birthYear, opts.currentYear, last, opts.ages)
     // 해를 새로 짚었으면(창 안의 해나 '올해'뿐이어도) 앞의 해를 끌어오지 않는다.
     if (named.length || askedRelativeYears(text).length) years = named
     else if (answer) {
@@ -484,7 +705,6 @@ export interface NamedMonth {
   month: number
 }
 
-const YEAR4 = '(?:19|20|21)\\d{2}'
 const DAY_NO = '\\d{1,2}(?:st|nd|rd|th)?'
 /** 달 이름으로만 쓰는 온전한 낱말 — 앞뒤 말이 없어도 달이다. */
 const EN_SURE = /^(?:january|february|july|september|october|november|december)$/i
@@ -522,6 +742,9 @@ const EN_MONTH_NEXT = new RegExp(
 /** 'June'·'April'이 사람 이름인 말 — 'Will April come back?', 'Is June the one?', 'about June and me'. */
 const EN_PERSON_AFTER =
   /^\s+(?:and\s+(?:i|me)\b|(?:the\s+one|my\s+(?:soul\s?mate|type|person))\b|(?:(?:ever|still|really|actually|secretly)\s+)?(?:(?:like(?!\s*(?:for|in|at|with|[?.!,]|$))|love|miss|trust|forgive|marry|dump|cheat|cheating|flirting|jealous|honest|loyal|faithful|single|married)\b|(?:come|coming)\s+back\b|(?:call|text|leave|want|hate|cheated\s+on|mad\s+at|angry\s+(?:at|with)|into|over)\s+me\b|in\s+love\b|reach\s+out\b))/i
+/** 때를 말하는 문장의 임자말 — 'April is your month', 'June looks best'. */
+const EN_MONTH_IS =
+  /^\s+(?:is|looks|would\s+be|brings|has|gives|opens|comes)\b[^.?!\n]{0,40}\b(?:month|days?|best|strongest|better|window|smooth(?:er|est)?|open|ahead|first)\b/i
 const EN_PERSON_BEFORE = /\b(?:i|me|you|he|him|she|her|they|them)\s+and\s+$/i
 /** 둘 중 한 사람의 이름과 같은 달 이름은 이 말 뒤나 해·날짜가 붙은 자리에서만 달이다('in June', 'June 5'). */
 const EN_CUE_FOR_NAME = /(?:^|[^a-z])(?:in|by|until|till|during|early|late|mid|next|last)[\s-]+$/i
@@ -626,6 +849,7 @@ function monthHits(
       ? EN_CUE_FOR_NAME.test(before)
       : EN_SURE.test(m[1]) ||
         (alone && EN_ONLY_BEFORE.test(before)) ||
+        (/^[A-Z]/.test(m[1]) && EN_MONTH_IS.test(after)) ||
         EN_CUE.test(before) ||
         next ||
         (!verb &&
@@ -735,12 +959,13 @@ const RELATIVE_YEARS: ReadonlyArray<readonly [RegExp, number]> = [
 ]
 
 /** 햇수로 센 해와 그 방향 — 'in 3 years', 'ten years from now', '2 years ago', '3년 뒤', '5년 전'. */
-const KO_COUNT = '(?<![\\d십~–-])(\\d{1,2}|이십|삼십|[일이삼사오육칠팔구십])\\s*년\\s*'
+const KO_COUNT =
+  '(?<![\\d십~–-])(\\d{1,2}|이십|삼십|(?<![일이삼사오육칠팔구])십[일이삼사오육칠팔구]|[일이삼사오육칠팔구십])\\s*년\\s*'
 const COUNTED_YEARS: ReadonlyArray<readonly [RegExp, 1 | -1]> = [
-  [new RegExp(`\\bin\\s+(?:about\\s+)?(${EN_NUMBER})\\s+years?\\b(?!\\s+of\\b)`, 'gi'), 1],
-  [new RegExp(`\\b(${EN_NUMBER})\\s+years?\\s+from\\s+(?:now|today)\\b`, 'gi'), 1],
-  [new RegExp(`\\b(${EN_NUMBER})\\s+years?\\s+ago\\b`, 'gi'), -1],
-  [new RegExp(`${KO_COUNT}(?:뒤|후(?![배반원]))`, 'g'), 1],
+  [new RegExp(`\\bin\\s+(?:about\\s+)?(${EN_NUMBER})\\s+(?:years?|yrs?)\\b(?!\\s+of\\b)`, 'gi'), 1],
+  [new RegExp(`\\b(${EN_NUMBER})\\s+(?:years?|yrs?)\\s+from\\s+(?:now|today)\\b`, 'gi'), 1],
+  [new RegExp(`\\b(${EN_NUMBER})\\s+(?:years?|yrs?)\\s+ago\\b`, 'gi'), -1],
+  [new RegExp(`${KO_COUNT}(?:쯤|정도)?\\s*(?:뒤|후(?![배반원])|있다가)`, 'g'), 1],
   [new RegExp(`${KO_COUNT}전(?![세쟁역공문])`, 'g'), -1],
 ]
 
@@ -767,6 +992,7 @@ const askedRelativeYears = (text: string) =>
 const singleYears = (text: string): Array<{ at: number; year?: number; offset?: number }> => [
   ...[...text.matchAll(new RegExp(`(?<![\\d$€£₩.,])(${YEAR4})(?!\\d)`, 'g'))]
     .filter((m) => !isBirthYear(text, m.index ?? 0, m[0].length))
+    .filter((m) => isYearNumber(text, m.index ?? 0, m[0].length))
     .map((m) => ({ at: m.index ?? 0, year: Number(m[1]) })),
   ...relativeYears(text),
 ]
@@ -788,14 +1014,29 @@ interface MonthOptions {
   lastMonth?: NamedMonth
   /** 이야기하는 사람들의 이름 낱말(소문자) — 'June'이 짝의 이름이면 'Is June the one?'은 6월이 아니다. */
   names?: readonly string[]
+  ages?: AgePeople
 }
 
 /** 해를 글이나 앞 대화에서 얻은 달인가(dated) — 아니면 오늘에서 센 달이다. told 는 isTold 의 달. */
-type DatedMonth = NamedMonth & { dated: boolean; told: boolean }
+type DatedMonth = NamedMonth & {
+  at: number
+  end: number
+  dated: boolean
+  told: boolean
+  fromToday: boolean
+}
 const isAsked = (m: DatedMonth): boolean => !m.told
 
-/** 글이 짚은 달들. 구간은 달 줄이 답하므로 내지 않는다(ranges 면 낸다 — 답이 말한 '8월 초부터 9월 초'). */
-function datedMonths(text: string, opts: MonthOptions, ranges = false): DatedMonth[] {
+/**
+ * 글이 짚은 달들. 구간은 달 줄이 답하므로 내지 않는다(ranges 면 낸다 — 답이 말한 '8월 초부터 9월 초'). everyPlace 면
+ * 같은 달을 두 번 말한 자리도 다 낸다.
+ */
+function datedMonths(
+  text: string,
+  opts: MonthOptions,
+  ranges = false,
+  everyPlace = false
+): DatedMonth[] {
   if (!text) return []
   const [ty, tm, td] = opts.today.split('-').map(Number)
   const hits = monthHits(text, { year: ty, month: tm }, opts.lastMonth, opts.names)
@@ -843,11 +1084,13 @@ function datedMonths(text: string, opts: MonthOptions, ranges = false): DatedMon
   }
   const out: DatedMonth[] = []
   for (const h of hits) {
-    const when = { month: h.month, ...yearFor(h) }
+    const place = { at: h.at, end: h.end, fromToday: !!h.fromToday }
+    const when = { ...place, month: h.month, ...yearFor(h) }
     const over = when.year < ty || (when.year === ty && when.month < tm)
     const named = { ...when, told: isTold(text, h.at, h.end, over) }
     if (named.year < opts.birthYear || named.year > opts.birthYear + 100) continue
-    if (!out.some((x) => x.year === named.year && x.month === named.month)) out.push(named)
+    if (everyPlace || !out.some((x) => x.year === named.year && x.month === named.month))
+      out.push(named)
   }
   return out
 }
@@ -886,7 +1129,7 @@ function focusOf(earlier: readonly TimeText[], opts: MonthOptions): TimeFocus {
       fallbackYear: focus.year,
       lastMonth: focus.months.at(-1),
     }).filter(isAsked)
-    const years = mentionedYears(text, opts.birthYear, thisYear, focus.year)
+    const years = mentionedYears(text, opts.birthYear, thisYear, focus.year, opts.ages)
     if (named.length) {
       focus = focusOn(named)
       continue
@@ -907,9 +1150,9 @@ function focusOf(earlier: readonly TimeText[], opts: MonthOptions): TimeFocus {
   return focus
 }
 
-/** 달을 새로 짚지 않고 '며칠이 좋아요?'처럼 날을 이어 묻는 말. */
+/** 달을 새로 짚지 않고 '며칠이 좋아요?', 'give me dates'처럼 날을 이어 묻는 말. */
 export const ASKS_FOR_DAYS =
-  /\b(?:which|what|best|worst|good|bad|lucky|exact|specific)\b[^.?!]{0,24}\b(?:days?|dates?)\b|며칠|몇\s*일|날짜|무슨\s*날|어느\s*날|좋은\s*날|나쁜\s*날|피할\s*날|길일|택일/i
+  /\b(?:which|what|best|worst|good|bad|lucky|exact|specific)\b[^.?!]{0,24}\b(?:days?|dates?)\b|\b(?:give|show|pick|send)\s+(?:me\s+)?(?:(?:some|a\s+few|the|exact)\s+)?(?:days|dates)\b|\b(?:which|what)\s+week\b|며칠|몇\s*일|날짜|무슨\s*날|어느\s*날|좋은\s*날|나쁜\s*날|피할\s*날|길일|택일/i
 /** 달 없이 말한 날 — 'the 15th', '23일은요?'. 차례('the 2nd house')와 기간('3일 뒤')은 아니다. */
 export const DAY_ALONE =
   /\bthe\s+([12]?\d|3[01])(?:st|nd|rd|th)\b(?!\s+(?:of|century|house|birthday|anniversary|grade|floor|street|avenue|time|child|kid|baby|son|daughter|marriage|wife|husband|date|job|person|place|year|month|week|day|one|card|sign|degree|half|quarter|round)\b)|(?<!\d|월\s*)([12]?\d|3[01])\s*일(?=\s*(?:$|[?.!,~]|(?:은|는|에|이|날|쯤|까지|부터|엔|도|밤|낮|아침|저녁|오전|오후|어때|괜찮)))/i
@@ -947,6 +1190,7 @@ export function pickDetailMonths(
     today: string
     /** 이야기하는 사람들의 이름 — 달과 같은 이름('June')을 달로 읽지 않게. */
     names?: ReadonlyArray<string | null | undefined>
+    ages?: AgePeople
     /** 이미 다른 줄이 그 달의 남은 날을 다 싣는가(## DAILY 14일). */
     isCovered?: (m: NamedMonth) => boolean
     max?: number
@@ -975,6 +1219,78 @@ export function pickDetailMonths(
   return day && focus.year === undefined ? pick([nextMonthWithDay(day, opts.today)]) : []
 }
 
+/** 이번 질문이 달을 말한 자리마다 — 해가 정해진 달과 그 자리. 사정으로만 나온 달과 말해 둔 지난 일은 없다. */
+export interface SaidMonth extends NamedMonth {
+  at: number
+  end: number
+  /** 어느 해의 달인지 정해졌나 — 아니면 해 없이 말한 달이라 오늘 뒤에 처음 오는 그달이다. */
+  dated: boolean
+}
+/** 날짜를 읽는 쪽(askedDays)이 달과 같은 잣대로 해를 알게. 구간의 달들도 낸다. */
+export function saidMonths(
+  texts: readonly TimeText[],
+  opts: Pick<MonthOptions, 'birthYear' | 'today' | 'ages'> & {
+    names?: ReadonlyArray<string | null | undefined>
+  }
+): SaidMonth[] {
+  const text = timeWords(texts[0], Number(opts.today.slice(0, 4)))
+  if (!text) return []
+  const names = (opts.names ?? []).flatMap((n) => (n ?? '').toLowerCase().split(/[^a-z]+/))
+  const focus = focusOf(texts.slice(1), { ...opts, names })
+  const own = { ...opts, names, fallbackYear: focus.year, lastMonth: focus.months.at(-1) }
+  if (namedInPassing(text, own)) return []
+  return datedMonths(text, own, true, true)
+    .filter(isAsked)
+    .map(({ year, month, at, end, dated, fromToday }) => ({
+      ...{ year, month, at, end },
+      dated: dated || fromToday,
+    }))
+}
+
+/** 앞 대화가 짚고 있는 때 — 이번 질문이 때를 새로 말하지 않을 때 이어지는 해와 달들. */
+export function talkedTime(
+  earlier: readonly TimeText[],
+  opts: Pick<MonthOptions, 'birthYear' | 'today' | 'ages'> & {
+    names?: ReadonlyArray<string | null | undefined>
+  }
+): { year?: number; months: NamedMonth[] } {
+  const names = (opts.names ?? []).flatMap((n) => (n ?? '').toLowerCase().split(/[^a-z]+/))
+  return focusOf(earlier, { ...opts, names })
+}
+
+/** 따로 선 '왜?' — 앞에서 지난 일을 말했을 때만 그 일을 묻는 말이다. */
+const WHY_ALONE =
+  /\bwhy(?:\s+(?:though|exactly|so(?:\s+[a-z]+)?))?$|\bhow\s+come$|^왜\s*(?:요|죠|일까요?|그랬\S*)?$/i
+const TOLD_PAST = new RegExp(
+  `${PAST_VERB.source}|\\b(?:sucked|failed|crashed|flopped|collapsed)\\b|[${KO_PAST_SYLLABLE}](?!으면)`,
+  'i'
+)
+/** 'this year sucked. why?' — 지난 일을 말한 문장과 따로 선 '왜?'. */
+const whyOfPast = (text: string, told: string): boolean =>
+  TOLD_PAST.test(told) && text.split(/[.?!\n]/).some((s) => WHY_ALONE.test(s.trim()))
+/**
+ * 지난 일을 묻나 — '올해 왜 이렇게 힘들었어?', 'oct 3 was a nightmare. why?'. 그러면 지난 쪽의 줄이 답이다. 'only' 는
+ * 앞날을 함께 묻지 않을 때('올해 왜 힘들었어? 3월엔 나아질까?' 는 둘 다 묻는다).
+ */
+export function asksOfPast(text: string): 'only' | 'too' | null {
+  const all = text
+    .split(/[.?!\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+  const past = all.some((s) => ASKS_PAST.test(s)) || whyOfPast(text, text)
+  if (!past) return null
+  return all.some((s) => ASKS_AHEAD.test(s) && !ASKS_PAST.test(s)) ? 'too' : 'only'
+}
+
+/** 이 자리의 때가 묻기 전에 말해 둔 지난 일인가 — 'We met at Christmas. Is he the one?'. */
+export const isToldTime = (text: string, at: number, end: number): boolean =>
+  isTold(text, at, end, false)
+
+/** 이번 질문이 해나 나이를 스스로 말하나 — 말하면 앞 대화의 때를 잇지 않는다. */
+export const namesYear = (text: string, opts: YearOptions): boolean =>
+  mentionedYears(text, opts.birthYear, opts.currentYear, undefined, opts.ages).length > 0 ||
+  singleYears(text).length > 0
+
 // ─── 한 해를 통째로 묻는 말 ─────────────────────────────────────────────────────────────
 
 /** 달을 견주어 묻는 말 — '월별로', '몇 월이', '어느 달', 'month by month', 'which month'. */
@@ -986,9 +1302,17 @@ const ASKS_WHOLE_YEAR =
 /** 만남과 결혼의 때 — 사랑의 해가 답한다. */
 const LOVE_TIME = /결혼|연애|사랑|만나|만날|인연|\b(?:marr(?:y|ied|iage)|love|dat(?:e|ing)|meet)\b/i
 /** 묻는 문장만 — 물음표가 하나도 없으면 글 전체. '올해 시험을 망쳤어요. 더 해도 될까요?'의 올해는 묻는 해가 아니다. */
-const askingPart = (text: string): string => {
+export const askingPart = (text: string): string => {
   const asking = text.split(/(?<=[.!?。？！\n])\s+/).filter((s) => /[?？]/.test(s))
   return asking.length ? asking.join(' ') : text
+}
+/** 이 글이 묻는 해 — 묻는 문장의 '올해'까지. 때를 고를 때 그 해 안에서만 고르는 곳이 읽는다(mustTell). */
+export function yearsAskedFor(text: string, opts: YearOptions): number[] {
+  const { birthYear, currentYear, ages } = opts
+  const said = timeWords(text, currentYear)
+  const now = askedRelativeYears(askingPart(said)).some((y) => y.offset === 0)
+  const named = mentionedYears(said, birthYear, currentYear, undefined, ages)
+  return [...new Set([...named, ...(now ? [currentYear] : [])])].sort((a, b) => a - b)
 }
 /** 올해가 이만큼도 남지 않았으면 다가올 열두 달로 본다. */
 const YEAR_MIN_DAYS_LEFT = 90
@@ -1008,7 +1332,8 @@ export function askedYearView(
   const text = askingPart(said)
   const whole = ASKS_MONTHS.test(said) || ASKS_WHOLE_YEAR.test(text)
   const relative = askedRelativeYears(text).map((y) => thisYear + y.offset)
-  const named = [...new Set([...mentionedYears(text, opts.birthYear, thisYear), ...relative])]
+  const own = mentionedYears(text, opts.birthYear, thisYear, undefined, opts.ages)
+  const named = [...new Set([...own, ...relative])]
   const ahead = named.filter((y) => y >= thisYear)
   if (named.length && !ahead.length) return null
   const monthNamed = mentionedMonths(text, opts).length > 0
@@ -1021,6 +1346,7 @@ export function askedYearView(
     pickDetailYears(texts, {
       birthYear: opts.birthYear,
       currentYear: thisYear,
+      ages: opts.ages,
       isCovered: (y) => y < thisYear,
     })[0]
   const daysLeft = (Date.UTC(thisYear, 11, 31) - Date.parse(`${opts.today}T00:00:00Z`)) / 86_400_000

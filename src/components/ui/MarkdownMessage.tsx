@@ -24,7 +24,12 @@ const MARKDOWN_COMPONENTS: Components = {
   em: ({ children }) => <em className={styles.em}>{children}</em>,
   p: ({ children }) => <p className={styles.paragraph}>{children}</p>,
   ul: ({ children }) => <ul className={styles.list}>{children}</ul>,
-  ol: ({ children }) => <ol className={styles.orderedList}>{children}</ol>,
+  // start: 번호 항목 사이에 문단이 끼면 목록이 나뉜다 — 다음 목록이 1부터 다시 세지 않게.
+  ol: ({ children, start }) => (
+    <ol className={styles.orderedList} start={start}>
+      {children}
+    </ol>
+  ),
   li: ({ children }) => <li className={styles.listItem}>{children}</li>,
   code: ({ children }) => <code className={styles.code}>{children}</code>,
   a: ({ children, href }) => (

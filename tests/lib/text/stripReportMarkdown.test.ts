@@ -76,6 +76,15 @@ describe('stripReportMarkdown', () => {
       expect(stripReportMarkdown(input)).toBe('이것은 충분히 긴 본문 문단입니다.')
     })
 
+    it('쌍점이 든 짧은 라벨 줄, 여러 이모지 제목 줄도 제거한다', () => {
+      expect(
+        stripReportMarkdown('현재 당신의 상태: 표면화되는 시기\n\n그 안에서 흔들리고 있어요.')
+      ).toBe('그 안에서 흔들리고 있어요.')
+      expect(
+        stripReportMarkdown('🎯 구조적 정체성\n첫 문단이에요.\n\n🌱 당신의 강점\n둘째 문단이에요.')
+      ).toBe('첫 문단이에요.\n\n둘째 문단이에요.')
+    })
+
     it('종결 어미("~다")로 끝나는 짧은 줄은 라벨이 아니므로 보존한다', () => {
       const input = '이건 문장이다\n\n다음 문단입니다.'
       expect(stripReportMarkdown(input)).toBe('이건 문장이다\n\n다음 문단입니다.')
@@ -94,11 +103,42 @@ describe('stripReportMarkdown', () => {
       expect(stripReportMarkdown('위\n___\n아래')).toBe('위\n아래')
     })
 
-    it('불릿/번호 리스트 마커를 제거하고 내용은 보존한다', () => {
-      expect(stripReportMarkdown('- 첫 항목\n* 둘째 항목\n+ 셋째 항목')).toBe(
-        '첫 항목\n둘째 항목\n셋째 항목'
+    // 답이 목록을 쓰면 목록으로 보인다 — 예전엔 표시를 지워 줄들이 한 문단으로 붙었다. 표시는 '-' 하나로 맞춘다.
+    it('목록의 점과 번호는 남긴다', () => {
+      expect(stripReportMarkdown('- 첫 항목\n* 둘째 항목\n+ 셋째 항목\n• 넷째 항목')).toBe(
+        '- 첫 항목\n- 둘째 항목\n- 셋째 항목\n- 넷째 항목'
       )
-      expect(stripReportMarkdown('1. 하나\n2. 둘')).toBe('하나\n둘')
+      expect(stripReportMarkdown('1. 하나\n2) 둘')).toBe('1. 하나\n2. 둘')
+      expect(stripReportMarkdown('- **2월**: 쉬어요.\n- **3월**: 만나요.')).toBe(
+        '- **2월**: 쉬어요.\n- **3월**: 만나요.'
+      )
+    })
+
+    it('빈 줄 앞의 짧은 마지막 항목도 남는다 (라벨 줄이 아니다)', () => {
+      expect(
+        stripReportMarkdown('이런 일이 맞아요.\n\n- 가게 운영\n- 배송 준비\n\n하나씩 해 봐요.')
+      ).toBe('이런 일이 맞아요.\n\n- 가게 운영\n- 배송 준비\n\n하나씩 해 봐요.')
+      expect(stripReportMarkdown('Good fits:\n\n1. Editing\n2. Teaching\n\nPick one.')).toBe(
+        'Good fits:\n\n1. Editing\n2. Teaching\n\nPick one.'
+      )
+    })
+
+    it('목록은 위아래 글과 떨어진다 — 붙여 쓴 목록도 제 줄에 선다', () => {
+      expect(stripReportMarkdown('이렇게 해요.\n2. 둘째\n3. 셋째\n그다음 이야기예요.')).toBe(
+        '이렇게 해요.\n\n2. 둘째\n3. 셋째\n\n그다음 이야기예요.'
+      )
+    })
+
+    it('해나 날짜로 시작하는 줄은 번호 목록이 아니다', () => {
+      expect(stripReportMarkdown('2027. 봄에 만나요.')).toBe('2027\\. 봄에 만나요.')
+      expect(stripReportMarkdown('3.5년쯤 걸려요.')).toBe('3.5년쯤 걸려요.')
+      expect(stripReportMarkdown('-3도예요.')).toBe('-3도예요.')
+    })
+
+    it('아직 글이 오지 않은 표시는 보이지 않는다 (흘러오는 중)', () => {
+      expect(stripReportMarkdown('이런 일이 맞아요.\n- ')).toBe('이런 일이 맞아요.')
+      expect(stripReportMarkdown('이런 일이 맞아요.\n-')).toBe('이런 일이 맞아요.')
+      expect(stripReportMarkdown('- 가게 운영\n2.')).toBe('- 가게 운영')
     })
 
     it('장식 화살표/도형 불릿(→ ▶ ※)과 ASCII "->" 도 제거한다', () => {
@@ -170,7 +210,7 @@ describe('stripReportMarkdown', () => {
     })
   })
 
-  it('복합 입력: 헤딩+테이블+불릿+백틱이 섞여도 대화체 산문만 남는다', () => {
+  it('복합 입력: 헤딩+테이블+불릿+백틱이 섞여도 말과 목록만 남는다', () => {
     const input = [
       '## 종합 해석',
       '',
@@ -183,6 +223,8 @@ describe('stripReportMarkdown', () => {
     const out = stripReportMarkdown(input)
     // '## 종합 해석' 은 굵은 한 줄로 남는다 — 예전엔 # 제거 뒤 빈 줄 앞 라벨 휴리스틱에 걸려 통째로
     // 사라져, 같은 답이 '**종합 해석**'으로 왔을 때(남는다)와 달리 보였다.
-    expect(out).toBe('**종합 해석**\n\n영역 · 평가\n애정운 · 상승\n\n결론: 지금은 기다릴 때입니다.')
+    expect(out).toBe(
+      '**종합 해석**\n\n영역 · 평가\n애정운 · 상승\n\n- 결론: 지금은 기다릴 때입니다.'
+    )
   })
 })

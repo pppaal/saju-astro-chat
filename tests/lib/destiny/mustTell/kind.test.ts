@@ -1,0 +1,284 @@
+/** 상담 메모의 종류 — 무엇을 묻는 질문인가. 틀린 메모는 없느니만 못하므로 '없음'도 같은 무게로 본다. */
+import { describe, expect, it } from 'vitest'
+import { readAsks, type TellAsk } from '@/lib/destiny/mustTell/kind'
+
+const solo = { pair: false, birthYear: 1988, today: '2026-12-26' }
+const pair = { ...solo, pair: true }
+const told = (ask: TellAsk | null) =>
+  ask
+    ? [ask.kind, ...ask.years, ask.when ? 'when' : '', ask.noTimes ? 'no times' : '']
+        .filter(Boolean)
+        .join(' ')
+    : 'none'
+const one = (question: string, earlier: string[] = []) =>
+  told(readAsks(question, earlier, solo).now)
+const two = (question: string, earlier: string[] = []) =>
+  told(readAsks(question, earlier, pair).now)
+
+describe('한 사람 — 질문의 종류', () => {
+  it.each<[string, string]>([
+    // 사주 전체
+    ['내 사주 좀 봐줘', 'whole'],
+    ['제 운세가 궁금해요', 'whole'],
+    ['전체적으로 봐주세요', 'whole'],
+    ['Can you read my chart?', 'whole'],
+    ['Give me a full reading', 'whole'],
+    ['What does my birth chart say?', 'whole'],
+    ['Can I get a general overview?', 'whole'],
+    // 어떤 사람
+    ['나는 뭐하는 사람이야?', 'who'],
+    ['제 성격이 어떤가요?', 'who'],
+    ['내가 뭘 잘해?', 'who'],
+    ['Tell me something about myself', 'who'],
+    ['내가 타고난 재능이 뭐예요?', 'who'],
+    ['Who am I, really?', 'who'],
+    ['What kind of person am I?', 'who'],
+    ['What are my strengths?', 'who'],
+    // 결혼
+    ['저 언제 결혼해요?', 'wedding when'],
+    ['내 배우자는 어떤 사람일까?', 'wedding'],
+    ['When will I get married?', 'wedding when'],
+    ['What will my future husband be like?', 'wedding'],
+    // 사랑
+    ['올해 연애할 수 있을까?', 'love 2026'],
+    ['남자친구랑 자꾸 싸워요', 'love'],
+    ['어떤 사람을 만나야 해?', 'love'],
+    ['When will I meet someone?', 'love when'],
+    ['Will I find love?', 'love'],
+    ['Is my ex coming back?', 'love'],
+    ['남편이랑 자꾸 부딪쳐요', 'love no times'],
+    ['My husband and I keep arguing', 'love no times'],
+    // 돈
+    ['돈은 언제 벌까요?', 'money when'],
+    ['큰돈 만질 수 있을까?', 'money'],
+    ['월급이 오를까?', 'money'],
+    ['Will I ever have enough money?', 'money'],
+    ['Will I be rich?', 'money'],
+    ['I have kids now. Can I afford a house?', 'money'],
+    // 일
+    ['요즘 너무 지치는데 이직해도 될까?', 'work'],
+    ['내년에 이직해도 돼?', 'work 2027'],
+    ['회사 그만두고 싶어요', 'work'],
+    ['나한테 맞는 일자리가 뭘까', 'work'],
+    ['Should I quit my job?', 'work'],
+    ['Is 2027 a good year to start a business?', 'work 2027 when'],
+    ['남편이랑 같이 가게를 열까 해요, 사업 괜찮을까요?', 'work'],
+    ['상사랑 안 맞아요', 'work'],
+    ['프리랜서 해도 될까?', 'work'],
+    ['그 사람이 날 좋아해?', 'love'],
+    ['Will he come back?', 'love'],
+    ['내 인생 언제 풀려?', 'whole when'],
+    ['What should I do with my life?', 'whole'],
+    // 가족이 치르는 일은 묻는 사람의 결혼이나 시험이 아니다.
+    ['딸 결혼은 언제쯤 할까요?', 'family when'],
+    ['아들 대학 갈 수 있을까', 'family'],
+    ['남편 사업 잘 될까?', 'family'],
+    ['Will my daughter pass her exams?', 'family'],
+    ["How is my brother's marriage?", 'family'],
+    ['Should I start a business with my brother?', 'work'],
+    ['엄마랑 사업해도 될까?', 'work'],
+    // 투자는 때를 고르지 않는다.
+    ['주식 언제 팔아?', 'money when no times'],
+    ['When should I invest?', 'money when no times'],
+    // 오늘이나 이번 달의 물음에는 앞으로 세 해의 때가 없다.
+    ['오늘 돈 써도 돼?', 'money no times'],
+    ['How is my love life this month?', 'love no times'],
+    // 공부
+    ['시험에 합격할까?', 'study'],
+    ['유학 가도 될까요?', 'study'],
+    ['Will I pass my exam?', 'study'],
+    ['Should I go to grad school?', 'study'],
+    // 몸
+    ['잠이 안 와요', 'health'],
+    ['요즘 너무 피곤해', 'health'],
+    ['Why am I always so tired?', 'health'],
+    ['How can I sleep better?', 'health'],
+    // 이사
+    ['이사 언제 가는 게 좋아?', 'moving when'],
+    ['집을 사도 될까?', 'moving'],
+    ['올해 안에 집을 살 수 있을까?', 'moving 2026'],
+    ['이사 괜찮을까요', 'moving'],
+    ['Should I move to a new city next year?', 'moving 2027'],
+    ['Is it a good time to buy a house?', 'moving when'],
+    // 가족
+    ['엄마랑 사이가 안 좋아', 'family'],
+    ['아이가 말을 안 들어요', 'family'],
+    ['How do I get along with my mom?', 'family'],
+    // 해
+    ['내년 운세 어때?', 'year 2027'],
+    ['올해는 어떤 해야?', 'year 2026'],
+    ['What will 2028 be like for me?', 'year 2028'],
+    ['What does next year look like?', 'year 2027'],
+  ])('%s → %s', (question, kind) => expect(one(question)).toBe(kind))
+
+  it.each([
+    '안녕하세요',
+    '고마워요!',
+    'Thanks!',
+    'hi',
+    '오늘 점심 뭐 먹을까?',
+    'What should I have for lunch?',
+    '사주가 뭐야?',
+    '사주 진짜 맞아?',
+    'What is saju?',
+    'What is a birth chart?',
+    'Is astrology real?',
+    '몸값을 올리고 싶은 건 아니고 그냥 궁금해서',
+    '일은 일이고 그냥 그렇다고',
+    '잠깐만, 다시 설명해 줄래?',
+    '이사님이 재밌는 말을 했어',
+    '돈독한 게 뭐지',
+    '아이디어가 안 떠올라',
+    '우리나라 역사 이야기 해줘',
+    'The house was full of dust',
+    'I was reading a book about weekends',
+    'I am moving on from that topic',
+    'I am tired of this weather',
+    'Every single song sounds the same',
+    'Can you say that again?',
+    '더 자세히 말해줘',
+    '왜 그렇게 생각해?',
+    '이거 무슨 뜻이야?',
+    '의사랑 상담했어',
+    '오늘 운세 어때?',
+    '날 좋아서 산책했어',
+    '이동거리 계산해 줘',
+    'How many kids will I have?',
+    'I feel lost',
+    '다음 달 운세 알려줘',
+    "What's my horoscope for today?",
+    "How's my week looking?",
+    '아빠가 많이 아파요',
+    'My mom is in the hospital',
+    '임신은 언제 될까요?',
+    'When will I get pregnant?',
+    '수술해도 될까요?',
+    '남편이 저를 때려요',
+    'My boyfriend hits me',
+    '그 사람은 어떤 사람이야?',
+    '',
+  ])('%s → 메모 없음', (question) => expect(one(question)).toBe('none'))
+
+  it('사정 이야기보다 묻는 문장이 먼저다', () => {
+    expect(one('남친이랑 헤어졌어요. 이직해도 될까요?')).toBe('work')
+    expect(one('I just broke up with my boyfriend. Should I change jobs?')).toBe('work')
+  })
+
+  it('지나치게 긴 글도 곧바로 읽는다', () => {
+    const start = performance.now()
+    expect(one(`${'그래서 그때 그렇게 되었는데 '.repeat(2000)}이직해도 될까?`)).toBe('work')
+    expect(one('when '.repeat(4000))).toBe('none')
+    expect(one('a'.repeat(20_000))).toBe('none')
+    expect(performance.now() - start).toBeLessThan(500)
+  })
+})
+
+describe('두 사람 — 질문의 종류', () => {
+  it.each<[string, string]>([
+    ['우리 결혼해도 잘 살까?', 'couple'],
+    ['우리 자꾸 싸우는데 왜 그럴까?', 'quarrel'],
+    ['우리 돈 때문에 맨날 싸워요', 'quarrel'],
+    ['왜 이렇게 자꾸 부딪칠까?', 'quarrel'],
+    ['싸우고 나면 어떻게 화해해?', 'quarrel'],
+    ['우리 맨날 싸우다가 헤어졌어. 다시 만날까?', 'quarrel'],
+    ['우리 맨날 싸우는데 언제 결혼하면 좋을까?', 'wedding when'],
+    ['둘이 잘 맞아?', 'couple'],
+    ['오늘 우리 사이 어때?', 'couple no times'],
+    ['동거해도 될까?', 'couple'],
+    ['누가 더 좋아해?', 'couple'],
+    ['같이 사업해도 돼?', 'couple'],
+    ['Should I move in with him?', 'couple'],
+    ['Who loves more?', 'couple'],
+    ['궁합 봐줘', 'couple'],
+    ['그 사람 마음은 어떨까? 상대가 날 좋아해?', 'couple'],
+    ['언제 결혼하는 게 좋을까?', 'wedding when'],
+    ['우리 언제 이사하는 게 좋아?', 'couple when no times'],
+    ['내년에 결혼해도 될까?', 'couple 2027'],
+    ['Are we good together?', 'couple'],
+    ['Does he love me?', 'couple'],
+    ['Why do we keep fighting?', 'quarrel'],
+    ['How do we make up after a fight?', 'quarrel'],
+    // 잘 맞는 데와 부딪히는 데를 함께 묻는 말은 둘 다 들어야 한다.
+    ['Where do we fit, and where do we clash?', 'couple'],
+    ['우리는 어디서 잘 맞고 어디서 부딪혀요?', 'couple'],
+    ['How can we argue less?', 'quarrel'],
+    ['Will it last?', 'couple'],
+    ['And will this last long?', 'couple'],
+    ['Can it work out?', 'couple'],
+    ['오래 갈 수 있을까?', 'couple'],
+    ['How did last week go?', 'none'],
+    ['It was the last movie. Is it good?', 'none'],
+    ['Will I make up my mind about him?', 'none'],
+    ['Are we compatible?', 'couple'],
+    ['When should we get married?', 'wedding when'],
+    ['When should we move in to a new apartment?', 'couple when no times'],
+  ])('%s → %s', (question, kind) => expect(two(question)).toBe(kind))
+
+  it.each([
+    '안녕',
+    'Thanks!',
+    'The house is nice this week',
+    'Use a bus or a train?',
+    'What a weird week',
+    '우리나라 날씨 어때',
+    '사이즈가 어떻게 돼?',
+    '내 월급 오를까?',
+    'What is compatibility?',
+    'When should we have a baby?',
+    '우리 아이는 언제 가질까?',
+    '저 사람이 저를 때려요, 우리 괜찮을까요',
+    'He keeps threatening me, should we stay together?',
+  ])('%s → 메모 없음', (question) => expect(two(question)).toBe('none'))
+})
+
+describe('두 사람 — 나이는 그 사람의 태어난 해로 센다', () => {
+  const ages = { self: 1988, partner: 1984, partnerNames: ['Tom'], bySex: { he: 1984, she: 1988 } }
+  it.each<[string, string]>([
+    ['Will we still be good together when he turns 45?', 'couple 2029'],
+    ['Will we still be good together when Tom is 45?', 'couple 2029'],
+    ['Will we still be good together when I turn 45?', 'couple 2033'],
+    ['남편이 45살이 되면 우리 사이 어때?', 'couple 2029'],
+    // 태어난 해를 모르는 사람의 나이로는 해를 세지 않는다.
+    ['우리 잘 맞아? 엄마가 60살이야', 'couple'],
+  ])('%s → %s', (question, want) => {
+    expect(told(readAsks(question, [], { ...pair, ages }).now)).toBe(want)
+  })
+})
+
+describe('이어 묻는 말', () => {
+  it.each<[string, string[], string]>([
+    ['그럼 언제가 좋아?', ['이직해도 될까?'], 'work when'],
+    ['몇 월이 제일 좋을까요?', ['돈은 언제 벌까요?'], 'money when'],
+    ['2028년은?', ['내년에 이직해도 돼?'], 'work 2028'],
+    ['그럼 내년은 어때?', ['연애운 봐줘'], 'love 2027'],
+    // 앞 질문이 없으면 그해를 묻는 말이다.
+    ['내년 어때?', [], 'year 2027'],
+    ['2027년은 어때요?', [], 'year 2027'],
+    ['What about 2027?', [], 'year 2027'],
+    ['언제가 좋아?', [], 'none'],
+    ['So when is the best time?', ['Should I change jobs?'], 'work when'],
+    ['And 2028?', ['What does next year look like?'], 'year 2028'],
+    ['And next year?', ['Will I ever have enough money?'], 'money 2027'],
+    // 사이에 종류 없는 말이 있어도 앞 질문을 찾는다.
+    ['그럼 언제가 좋아?', ['이직해도 될까?', '더 자세히 말해줘'], 'work when'],
+    // 앞 질문이 짚은 해를 잇는다.
+    ['몇 월이 좋아?', ['내년에 이직해도 돼?'], 'work 2027 when'],
+    // 이번 달을 물은 뒤의 '언제'는 다시 세 해에서 고른다.
+    ['그럼 언제가 좋아?', ['이번 달에 이직해도 될까?'], 'work when'],
+    // 새 주제가 있으면 새 질문이다.
+    ['그럼 연애는 언제?', ['이직해도 될까?'], 'love when'],
+    ['When will I meet someone?', ['Can you read my chart?'], 'love when'],
+  ])('%s ← %j → %s', (question, earlier, kind) => expect(one(question, earlier)).toBe(kind))
+
+  it('앞 질문이 없으면 때만으로는 메모가 없다', () => {
+    expect(one('그럼 언제가 좋아?')).toBe('none')
+    expect(one('When?')).toBe('none')
+  })
+
+  it('두 사람 — 사이를 물은 뒤의 때는 결혼의 때다', () => {
+    expect(two('그럼 언제 하는 게 좋아?', ['우리 결혼해도 잘 살까?'])).toBe('wedding when')
+    expect(two('So when?', ['When should we get married?'])).toBe('wedding when')
+    // 이사의 때를 이어 물으면 결혼의 때로 바꾸지 않는다.
+    expect(two('그럼 언제가 좋아?', ['우리 언제 이사하는 게 좋아?'])).toBe('couple when no times')
+  })
+})

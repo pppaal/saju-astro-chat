@@ -166,8 +166,7 @@ export function buildNextDaysLine(today: string, lang: CounselorLang): string {
       : ko
         ? `. '내년'은 올해 안에 말하면 ${year}년, 1월 1일부터 말하면 ${year + 1}년`
         : `. "Next year" is ${year} if they say it before January 1, and ${year + 1} from then on`
-  // 사실지에는 쉬는 날의 줄이 있다.
-  const feast = ko && counselorForm() === 'rules' ? nextFeast(today) : ''
+  const feast = ko ? nextFeast(today) : ''
   return `[${ko ? '다가올 7일' : 'The next seven days'}] ${days.join(' · ')}${turn}${feast}\n\n`
 }
 
@@ -214,7 +213,7 @@ export function buildAgeLine(
   lang: CounselorLang,
   under18 = age < ADULT_AGE
 ): string {
-  // 사실지는 대운이라는 낱말을 쓰지 않는다.
+  // 시작 나이만 적은 옛 표에서만 — 계산 원본 표의 대운에는 첫날과 끝날의 나이와 날짜가 다 있다.
   const daeun = sources.saju && counselorForm() === 'rules'
   return lang === 'en'
     ? `[Age today] ${age} (use as the 'current age' anchor${daeun ? '; do not confuse with daeun start ages' : ''}).${under18 ? ' They are under 18 today.' : ''}`
@@ -235,7 +234,7 @@ export function turnUsedOffSource(turn: TurnSources, sources: DestinySources): b
   return (usedSaju && !sources.saju) || (usedAstro && !sources.astro)
 }
 
-/** 앞의 답 가운데 지금과 다른 쪽을 보고 쓴 것이 있는가 — 사실지에서는 이때만 범위 줄을 싣는다. */
+/** 앞의 답 가운데 지금과 다른 쪽을 보고 쓴 것이 있는가 — 짧은 부탁에서는 이때만 범위 줄을 싣는다. */
 export const switchedSources = (
   prior: ReadonlyArray<{ role: string; content: unknown; sources?: TurnSources }>,
   sources: DestinySources

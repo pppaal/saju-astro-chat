@@ -32,6 +32,7 @@ import {
   transitAspectSchema,
   extraPointSchema,
 } from './domains/astro-domain'
+import { counselorChatMessageSchema } from './user'
 
 // ============ Saju API Schema ============
 
@@ -586,7 +587,9 @@ export const compatibilityCounselorRequestSchema = z.object({
   lang: z.enum(['ko', 'en']).optional(),
   // 이번 답변에 넣을 시너스트리 도메인(체크박스). 누락 시 서버가 둘 다로 폴백.
   sources: counselorSourcesSchema,
-  messages: z.preprocess(dropEmptyHistoryTurns, z.array(chatMessageSchema).max(50)).optional(),
+  messages: z
+    .preprocess(dropEmptyHistoryTurns, z.array(counselorChatMessageSchema).max(50))
+    .optional(),
   // Parsed text of a user-attached file (notes/chat log). Injected into the
   // current turn so the LLM can reference it. Client trims to ~6000 chars.
   cvText: z.string().max(8000).optional(),

@@ -159,7 +159,8 @@ export function useCompatCounselorChat(
       }
     },
     makeUserMessage: (text) => ({ role: 'user', content: text }),
-    makeAssistantMessage: () => ({ role: 'assistant', content: '' }),
+    // 답마다 무엇을 보고 쓴 것인지 남긴다 — 서버가 사주/점성을 바꿔 이어 물은 것을 이것으로 안다.
+    makeAssistantMessage: () => ({ role: 'assistant', content: '', sources: { ...sources } }),
     applyUserMessage: ({ setMessages: set, userMessage }) => {
       set((prev) => [...prev, userMessage])
     },
