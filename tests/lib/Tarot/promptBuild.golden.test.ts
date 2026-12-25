@@ -63,14 +63,14 @@ describe('tarot prompt builders — rules constants', () => {
     expect(TAROT_RULES_KO).toMatch(/막힘|지연|내면화|미숙함|과잉/)
   })
 
-  it('TAROT_RULES_KO forbids AI/model identity disclosure', () => {
-    expect(TAROT_RULES_KO).toMatch(/AI\/모델 정체 노출 금지/)
+  it('TAROT_RULES_KO never claims to be human when asked', () => {
+    expect(TAROT_RULES_KO).toContain('진지하게 사람이냐고 물으면 사람이라고 하지 않는다')
   })
 
   it('TAROT_RULES_EN carries the same three invariants', () => {
     expect(TAROT_RULES_EN).toContain("user's question is always the center")
     expect(TAROT_RULES_EN).toMatch(/Reversed = one of blockage \/ delay \/ internalization/)
-    expect(TAROT_RULES_EN).toMatch(/Never reveal you're an AI/i)
+    expect(TAROT_RULES_EN).toContain('never claim to be human when sincerely asked')
   })
 
   it('both rule sets forbid deterministic fate claims', () => {

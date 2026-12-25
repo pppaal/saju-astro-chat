@@ -456,7 +456,7 @@ export const SERVICE_FAQS = {
     {
       question: 'What can I use credits for?',
       answer:
-        'Credits work across all features — AI Saju, Tarot readings, Compatibility analysis, and the Fortune Calendar.',
+        'Questions to the Destiny Counselor and the Compatibility Counselor, tarot readings, and your whole 2027 calendar. The Saju × astrology report, the compatibility report and the fortune calendar are free.',
     },
     {
       question: 'Can I try DestinyPal for free?',

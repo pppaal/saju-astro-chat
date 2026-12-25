@@ -3,6 +3,7 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import type { LangKey } from '../chat-i18n'
+import { preloadHelpCheck } from '@/hooks/useHelpFirst'
 import { useTypewriterPlaceholder } from '@/hooks/useTypewriterPlaceholder'
 import internalStyles from './ChatInputArea.module.css'
 
@@ -209,6 +210,11 @@ export const ChatInputArea = React.memo(function ChatInputArea({
       textareaRef.current?.focus()
     }
   }, [focusToken])
+
+  // 글이 들어오기 시작하면 위기 확인 목록을 미리 받아 둔다 — 보낼 때 기다리지 않게.
+  React.useEffect(() => {
+    if (input.trim()) void preloadHelpCheck()
+  }, [input])
 
   // textarea auto-grow (Claude 식) — 내용 높이만큼 위로 늘리되, CSS max-height
   // (40vh) 를 넘으면 거기서 멈추고 내부 스크롤. height 를 auto 로 리셋한 뒤

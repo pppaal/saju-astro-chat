@@ -20,7 +20,9 @@ import {
 } from '@/lib/config/pricing'
 import { SIGNUP_BONUS_CREDITS, SIGNUP_BONUS_VALID_DAYS } from '@/lib/config/signupBonus'
 import { fetchWithRetry } from '@/lib/http'
+import { packAnchor } from '@/lib/credits/shortfall'
 import { SSR_PRICING_KEYS } from './pricingCopyKeys'
+import { useOfferedPack } from './useOfferedPack'
 import { RefundConsentModal } from '@/components/pricing/RefundConsentModal'
 import { EmailCollectionModal } from '@/components/pricing/EmailCollectionModal'
 import { trackFunnelEvent } from '@/lib/metrics/trackFunnelEvent'
@@ -135,6 +137,7 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
   // 로 진행.
   const [emailPendingPack, setEmailPendingPack] = useState<CreditPackType | null>(null)
   const baseCreditPriceUsd = CREDIT_PACKS.mini.perCreditUsd
+  const offeredPack = useOfferedPack()
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -339,13 +342,17 @@ export default function PricingPageClient({ initialLocale, initialCopy }: Pricin
               return (
                 <div
                   key={pack.id}
-                  className={`${styles.creditCard} ${pack.popular ? styles.popularCredit : ''}`}
+                  className={`${styles.creditCard} ${pack.popular ? styles.popularCredit : ''} ${
+                    pack.id === offeredPack ? styles.offeredCredit : ''
+                  }`}
                 >
                   {pack.popular && (
                     <div className={styles.popularCreditBadge}>{pt('bestValue')}</div>
                   )}
                   <div className={styles.creditHeader}>
-                    <h3 className={styles.creditName}>{pt(`creditPackNames.${pack.nameKey}`)}</h3>
+                    <h3 id={packAnchor(pack.id)} tabIndex={-1} className={styles.creditName}>
+                      {pt(`creditPackNames.${pack.nameKey}`)}
+                    </h3>
                     <div className={styles.creditPrice}>
                       {isKo ? formatKrw(pack.price) : formatUsd(pack.priceEn)}
                     </div>

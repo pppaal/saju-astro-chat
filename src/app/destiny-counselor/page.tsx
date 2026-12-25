@@ -34,6 +34,7 @@ import { loadPendingChat, savePendingChat } from '@/lib/chat/pendingChat'
 import { AppHeader, AppHeaderIconButton } from '@/components/ui/AppHeader'
 import CounselorGuestIntro from '@/components/counselor/CounselorGuestIntro'
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock'
+import { preloadHelpCheck } from '@/hooks/useHelpFirst'
 import {
   COUNSELOR_DRAFT_PARAM,
   counselorPathWithoutDraft,
@@ -153,7 +154,9 @@ export default function CounselorPage() {
   const [resumeChecking, setResumeChecking] = useState(bareEntry)
   useEffect(() => {
     if (!bareEntry) {
-      // 세션/질문/생년 파라미터가 붙은 진입 — resume 안 함.
+      // 세션/질문/생년 파라미터가 붙은 진입 — resume 안 함. ?q= 는 보낸 뒤 URL 에서 빠져 맨몸이
+      // 되므로, 그때도 최근 채팅을 찾지 않는다(로딩 화면이 방금 시작한 대화를 지운다).
+      if (initialQuestion) autoResumeAttemptedRef.current = true
       setResumeChecking(false)
       return
     }
@@ -187,7 +190,7 @@ export default function CounselorPage() {
     return () => {
       cancelled = true
     }
-  }, [bareEntry, router])
+  }, [bareEntry, initialQuestion, router])
 
   // Claude-style new chat: drop the chat instance in place by bumping a
   // remount key. No page reload, no loading screen — the Chat tree just
@@ -268,8 +271,19 @@ export default function CounselorPage() {
     if (birthDate && birthTime) return
     if (autoBirthPromptedRef.current) return
     autoBirthPromptedRef.current = true
+    // ?q= 로 온 질문은 곧 전송된다 — 정보가 없으면 그때 onSendBlocked 가 이 창을 연다. 여기서 먼저 열면
+    // 위기 메시지에도 도움 전화보다 생일 창이 먼저 뜬다.
+    if (initialQuestion) return
     setBirthModalOpen(true)
-  }, [profileLoading, resumeChecking, authStatus, initialSessionId, birthDate, birthTime])
+  }, [
+    profileLoading,
+    resumeChecking,
+    authStatus,
+    initialSessionId,
+    birthDate,
+    birthTime,
+    initialQuestion,
+  ])
 
   // Localized failure messages for rename/delete actions — used both by
   // the in-chat ⋮ menu and the sidebar's swipe actions. We prefer the
@@ -603,6 +617,7 @@ function InitialQuestionSender({ question }: { question: string }) {
     // strict-mode 더블 invoke / 리렌더로 effect 가 다시 돌아도 1회만.
     if (sentRef.current) return
     sentRef.current = true
+    void preloadHelpCheck()
     const timer = setTimeout(() => {
       // useSeedEvent 는 detail.text 를 읽는다 — 문자열을 그대로 보내면
       // detail.text 가 undefined 라 자동 전송이 안 됨. { text } 형태로 보낼 것.

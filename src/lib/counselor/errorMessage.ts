@@ -10,6 +10,8 @@
 // the raw stack tag to end users. Promoting it here keeps a single source
 // of truth; the original path re-exports for backward compatibility.
 
+import { SIGNUP_BONUS_CREDITS } from '@/lib/config/signupBonus'
+
 export type CounselorErrorLang = 'en' | 'ko'
 
 /**
@@ -37,9 +39,10 @@ export function getErrorMessage(
   ) {
     // "만료" 라고 단정하면 한 번도 로그인 안 한 비회원에게 어색함. 회원가입
     // 인센티브(무료 크레딧)도 같이 안내해서 비회원이 다음 행동을 알게 함.
+    // 액수는 signupBonus.ts 가 정한다 — 문장에 숫자를 적지 않는다.
     return lang === 'ko'
-      ? '상담사 이용에는 로그인이 필요해요. 회원가입 시 무료 크레딧 2개로 시작할 수 있어요.'
-      : 'Sign-in required to use the counselor. New accounts get 2 free credits to start.'
+      ? `상담사 이용에는 로그인이 필요해요. 회원가입 시 무료 크레딧 ${SIGNUP_BONUS_CREDITS}개로 시작할 수 있어요.`
+      : `Sign-in required to use the counselor. New accounts get ${SIGNUP_BONUS_CREDITS} free credits to start.`
   }
 
   if (message.includes('API_ERROR:403') || message.toLowerCase().includes('csrf')) {

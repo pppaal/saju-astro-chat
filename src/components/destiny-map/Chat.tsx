@@ -23,6 +23,7 @@ import { useFileUpload } from './hooks/useFileUpload'
 import { useChatApi } from './hooks/useChatApi'
 import { useSeedEvent } from '@/components/chat'
 import { MessagesPanel, ChatInputArea, DataSourceToggles } from './chat-panels'
+import CrisisModal from './modals/CrisisModal'
 import { useI18n } from '@/i18n/I18nProvider'
 import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
@@ -31,7 +32,6 @@ import LastFreeQuestionNotice from '@/components/counselor/LastFreeQuestionNotic
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 
 const InlineTarotModal = dynamic(() => import('./InlineTarotModal'), { ssr: false })
-const CrisisModal = dynamic(() => import('./modals/CrisisModal'), { ssr: false })
 const ClarifierCardModal = dynamic(() => import('@/components/tarot/ClarifierCardModal'), {
   ssr: false,
 })
@@ -130,8 +130,7 @@ const Chat = memo(function Chat({
     followUpQuestions,
     setFollowUpQuestions,
     handleSend: apiHandleSend,
-    showCrisisModal,
-    setShowCrisisModal,
+    help,
     retryLastAnswer,
     queueResumeText,
     outerSendRef,
@@ -153,6 +152,8 @@ const Chat = memo(function Chat({
     messagesEndRef,
     onSaveMessage,
     setNotice,
+    setInput,
+    onSendBlocked,
     // 게스트 진행 드래프트 보존/정리는 공용 훅(useCounselorChat)으로 이동 —
     // 서버 세션이 생기면(_chatSessionId) 서버가 정본이라 드래프트 제거.
     chatSessionId: _chatSessionId,
@@ -204,16 +205,11 @@ const Chat = memo(function Chat({
         )
         return
       }
-      // 부모 가드 — 생년월일·출생시간이 없으면 전송 대신 입력 모달을 띄운다.
-      // 입력은 지우지 않고 그대로 둬, 모달에서 정보 저장 후 그대로 다시 보낼
-      // 수 있게 한다(운명 상담사 게이트 화면 대체).
-      if (onSendBlocked?.(text)) {
-        return
-      }
-      setInput('')
+      // 위기 확인 → 부모 가드(생일·로그인 창) → 전송은 useChatApi 가 이 순서로 한다. 가드에 막히면
+      // 입력은 지우지 않고 그대로 둬, 모달에서 정보 저장 후 그대로 다시 보낼 수 있게 한다.
       await apiHandleSend(text, options)
     },
-    [input, apiHandleSend, onSendBlocked, loading, lang]
+    [input, apiHandleSend, loading, lang]
   )
 
   const handleSendRef = React.useRef<
@@ -286,11 +282,13 @@ const Chat = memo(function Chat({
 
   // sessionIdRef 를 그대로 넘기면 새 채팅 시작(startNewChat) 시 ref 가 바뀌어도
   // 다음 저장에 새 id 가 사용된다 (current 평가는 effect 안).
+  // 브라우저만의 도움 답(help 'local')은 저장하지 않는다.
+  const serverMessages = React.useMemo(() => messages.filter((m) => m.help !== 'local'), [messages])
   useChatAutoSave({
     enabled: sessionLoaded,
     sessionId: sessionIdRef,
     locale: lang || 'ko',
-    messages,
+    messages: serverMessages,
     extra: autoSaveExtra,
   })
 
@@ -464,7 +462,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
   }, [sessionHistory])
 
   const extractConcernFromMessages = React.useCallback(() => {
-    const userMessages = messages.filter((m) => m.role === 'user').map((m) => m.content)
+    const userMessages = messages.filter((m) => m.role === 'user' && !m.help).map((m) => m.content)
     return userMessages.slice(-2).join(' ').slice(0, 200)
   }, [messages])
 
@@ -477,7 +475,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
 
   const visibleMessages = messages.filter((m) => m.role !== 'system')
   // 끝난 상담 답 개수 — '무료 질문 1개 남음' 안내가 새 답 뒤에만 크레딧을 다시 확인한다.
-  const answerCount = messages.filter((m) => m.role === 'assistant' && !!m.content).length
+  const answerCount = serverMessages.filter((m) => m.role === 'assistant' && !!m.content).length
 
   return (
     <div className={`${styles.chatContainer} ${styles.lightTheme}`}>
@@ -487,12 +485,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
         </div>
       )}
 
-      <CrisisModal
-        isOpen={showCrisisModal}
-        onClose={() => setShowCrisisModal(false)}
-        tr={tr}
-        styles={styles}
-      />
+      <CrisisModal help={help} />
 
       <div className={styles.chatLayout}>
         <aside className={styles.historyRail} aria-label={tr.previousChats}>
@@ -691,6 +684,7 @@ ${result.overallMessage}${result.guidance ? `\n\n**\uC870\uC5B8:** ${result.guid
               onOpenChart={goToChart}
               onOpenFlow={goToFlow}
               autoFocus={autoFocus}
+              focusToken={help.focusToken}
               theme="light"
               viewTransitionName={inputViewTransitionName}
               // 무료 질문 1개 남음 — 답이 끝난 뒤 크레딧 1 + 첫구매 자격일 때만 한 줄.

@@ -9,7 +9,10 @@ import { tarotLogger } from '@/lib/logger'
 import { useClarifierCard } from '@/hooks/useClarifierCard'
 import { updateRestorePayloadFollowup } from '@/lib/tarot/tarot-storage'
 import ChatBubbleContent from '@/components/chat/ChatBubbleContent'
+import CrisisModal from '@/components/destiny-map/modals/CrisisModal'
 import { useChatAutoScroll } from '@/hooks/useChatAutoScroll'
+import { preloadHelpCheck, useHelpFirst } from '@/hooks/useHelpFirst'
+import { crisisMessage, withoutHelpTurns } from '@/lib/safety/crisisMessage'
 import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useRequireLogin } from '@/contexts/LoginModalContext'
 import type { ReadingResponse, InterpretationResult } from '../../../types'
@@ -164,6 +167,10 @@ export function FollowupChat({
   const [submitting, setSubmitting] = useState(false)
   const [clarifierNotice, setClarifierNotice] = useState<string | null>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const help = useHelpFirst(isKo ? 'ko' : 'en')
+  useEffect(() => {
+    if (help.focusToken) inputRef.current?.focus({ preventScroll: true })
+  }, [help.focusToken])
   // Track mount lifecycle so the post-await setHistory / setSubmitting
   // inside sendQuestionText below bail when the user navigates away
   // mid-call. Without this, navigating off the results page while
@@ -266,10 +273,10 @@ export function FollowupChat({
 
   // 대화가 바뀔 때마다 라이브 복원 슬롯(sessionStorage)에 followup turn 을
   // 반영 → 새로고침해도 결과 화면 대화창이 그대로 복원된다(서버 readingId 가
-  // 없는 게스트/저장 전 상태에서도 동작). pending placeholder 는 제외.
+  // 없는 게스트/저장 전 상태에서도 동작). pending placeholder 와 도움 답변(그 위기 메시지)은 제외.
   useEffect(() => {
     if (!restoreKey) return
-    const turns = history
+    const turns = withoutHelpTurns(history)
       .filter((t) => !t.pending && t.content.trim().length > 0)
       .map((t) => ({ role: t.role, content: t.content }))
     if (turns.length === 0) return
@@ -439,6 +446,22 @@ export function FollowupChat({
     const q = input.trim()
     if (!q || submitting) return
 
+    // 도움 전화가 먼저 — 위기 메시지면 로그인 창도 서버 호출도 없이 여기서 답한다.
+    const helpLang = await help.ask(
+      q,
+      history.filter((t) => t.role === 'user').map((t) => t.content)
+    )
+    if (helpLang === 'stop') return
+    if (helpLang) {
+      setInput('')
+      setHistory((prev) => [
+        ...prev,
+        { role: 'user', content: q },
+        { role: 'assistant', content: crisisMessage(helpLang) },
+      ])
+      return
+    }
+
     // 비로그인 → 로그인 모달 ("Sign in, it's FREE!") 먼저, API 호출 skip.
     if (!requireLogin()) return
 
@@ -595,7 +618,10 @@ export function FollowupChat({
         <textarea
           ref={inputRef}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={(e) => {
+            void preloadHelpCheck()
+            setInput(e.target.value)
+          }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault()
@@ -649,6 +675,7 @@ export function FollowupChat({
         </p>
       )}
       <ClarifierCardModal {...clarifier.modalProps} />
+      <CrisisModal help={help} />
     </section>
   )
 }

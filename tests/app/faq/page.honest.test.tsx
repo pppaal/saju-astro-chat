@@ -14,10 +14,11 @@ afterEach(() => cleanup())
 
 // FAQ 답변이 코드로 확인한 사실만 말하는지 — 실제 렌더 텍스트로 확인.
 describe('FAQ page (honest copy)', () => {
-  it('says the calendar and reports are free and states real credit costs and expiry', () => {
+  it('says what is free, what takes credits and how long they last', () => {
     render(<FaqPage />)
     const text = document.body.textContent ?? ''
-    expect(text).toContain('All reports are free and need no credits')
+    expect(text).toContain('These are free and need no credits: the Saju × astrology report')
+    expect(text).toContain('for your whole 2027 calendar (25 credits)')
     expect(text).toContain('Each counselor question uses 1 credit')
     expect(text).toContain('Purchased credits are valid for 3 months from the purchase date')
     expect(text).toContain('the 5 free sign-up credits for 90 days')
