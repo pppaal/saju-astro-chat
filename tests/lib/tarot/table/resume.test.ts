@@ -150,7 +150,6 @@ describe('coming back to dealt cards', () => {
       status: 'failed',
       problem: 'error',
       refund: 'checking',
-      lost: true,
     })
     const resent = go([DONE, { type: 'REPLY', text: 'My team' }], again)
     expect(replyKey(resent)).toBe(replyKey(waiting))

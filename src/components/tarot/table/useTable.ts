@@ -200,10 +200,10 @@ export function useTable({ api, lang, user }: UseTableInput): UseTable {
         if (latestTurn.current !== turnId) return
         if (result.kind === 'done') return send({ type: 'REPLY_DONE', answer: result.answer })
         if (result.kind === 'failed') {
-          const { refund, problem, lost } = result
-          return send({ type: 'REPLY_FAILED', refund, problem, lost })
+          const { refund, problem } = result
+          return send({ type: 'REPLY_FAILED', refund, problem })
         }
-        send({ type: 'REPLY_FAILED', refund: 'notCharged', problem: null, lost: false })
+        send({ type: 'REPLY_FAILED', refund: 'notCharged', problem: null })
         send({ type: 'CARE' })
       })
   }, [api, sending, answer, drawn, turnId, question, told, count, lang, state])

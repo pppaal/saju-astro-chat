@@ -67,7 +67,7 @@ interface Resume {
 /** 답을 기다리던 말은 "못 받은 말"로 남긴다. 저절로 다시 보내지 않고, 손님이 다시 보내면 같은 요청이 된다. */
 const interrupted = (reply: ReplyTurn): ReplyTurn =>
   reply.status === 'sending'
-    ? { ...reply, status: 'failed', problem: 'error', refund: 'checking', lost: true }
+    ? { ...reply, status: 'failed', problem: 'error', refund: 'checking' }
     : reply
 
 function stepOf(state: TableState): Resume['step'] | null {
@@ -161,13 +161,12 @@ function repliesFrom(v: unknown): ReplyTurn[] {
     const attempt = isInt(r?.attempt, 0, 99) ? r.attempt : 0
     if (!said) return []
     if (r?.status === 'done' && answer) {
-      return [{ said, answer, status: 'done', problem: null, refund: null, lost: false, attempt }]
+      return [{ said, answer, status: 'done', problem: null, refund: null, attempt }]
     }
     if (r?.status !== 'failed' || i !== v.length - 1 || !r.problem) return []
-    const lost = r.lost === true
     // 이유는 다시 들어온 지금은 달라졌을 수 있다. 크레딧이 어떻게 됐는지만 남긴다.
     const refund = r.refund === 'back' || r.refund === 'notCharged' ? r.refund : 'checking'
-    return [{ said, answer: '', status: 'failed', problem: 'error', refund, lost, attempt }]
+    return [{ said, answer: '', status: 'failed', problem: 'error', refund, attempt }]
   })
 }
 

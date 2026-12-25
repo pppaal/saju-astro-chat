@@ -38,8 +38,8 @@ export function tryAgainLabel(refund: RefundState | null, cost: number): Pair {
 }
 
 /**
- * 답장이 끊겼을 때. 서버가 환불을 확인해 준 경우(back)에만 돌려드렸다고 말한다. 모를 때는 모른다고
- * 하고 볼 곳을 알려 준다: 여기서 따로 확인하는 것은 없고, 다시 보내면 새 요청이다.
+ * 답장이 끊겼을 때. 서버가 환불을 확인해 준 경우(back)에만 돌려드렸다고 말한다. 쓰였는지 모를 때는 같은
+ * 말을 다시 보내 달라고 한다: 같은 요청이라(replyKey) 크레딧이 두 번 쓰이지 않는다.
  */
 export function failedLine(refund: RefundState | null, cost: number): Pair {
   if (refund === 'back') {
@@ -55,7 +55,7 @@ export function failedLine(refund: RefundState | null, cost: number): Pair {
     }
   }
   return {
-    en: 'I lost my place, and I can’t tell whether a credit was used. Look at your credits in your profile before you send it again.',
-    ko: '읽다가 끊겼어요. 크레딧이 쓰였는지 여기서는 알 수 없어요. 다시 보내기 전에 프로필에서 남은 크레딧을 확인해 주세요.',
+    en: 'My answer didn’t get here. Send the same words again. If a credit was used, it won’t be used twice.',
+    ko: '제 답이 닿지 못했어요. 같은 말을 그대로 다시 보내 주세요. 크레딧이 이미 쓰였어도 두 번 쓰이지는 않아요.',
   }
 }

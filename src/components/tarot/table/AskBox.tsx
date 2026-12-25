@@ -53,17 +53,11 @@ const SIGNED_OUT: Pair = {
   ko: '로그인이 풀렸어요. 쓰인 크레딧은 없어요. 다시 로그인하고 보내 주세요.',
 }
 
-/** 서버의 답을 못 받았다. 같은 말은 같은 요청이라(replyKey) 크레딧이 두 번 쓰이지 않는다. */
-const LINE_DROPPED: Pair = {
-  en: 'The line dropped before my answer got here. Send the same words again. If a credit was used, it won’t be used twice.',
-  ko: '제 답이 닿기 전에 연결이 끊겼어요. 같은 말을 그대로 다시 보내 주세요. 크레딧이 이미 쓰였어도 두 번 쓰이지는 않아요.',
-}
-
-function troubleLine({ problem, refund, lost }: ReplyTurn): Pair {
+function troubleLine({ problem, refund }: ReplyTurn): Pair {
   if (problem === 'credits') return OUT
   if (problem === 'signIn') return SIGNED_OUT
   if (problem === 'busy') return BUSY_LINE
-  return lost ? LINE_DROPPED : failedLine(refund, COST)
+  return failedLine(refund, COST)
 }
 
 /** 보내지 못한 답. 도움 안내로 간 것(problem 이 null)은 말하지 않는다. */

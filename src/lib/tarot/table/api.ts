@@ -90,8 +90,6 @@ export type ReplyResult =
       readonly kind: 'failed'
       readonly refund: RefundState
       readonly problem: DealProblem
-      /** 서버의 답을 아예 못 받았다 — 쓰였는지 모르므로 다시 보낼 때 같은 key 를 써야 한다. */
-      readonly lost: boolean
     }
 
 export interface SaveRequest {
@@ -112,7 +110,8 @@ export interface TableApi {
   recover(req: RecoverRequest): Promise<TableReading | null>
   /**
    * 리더의 질문에 답한다(1크레딧). 같은 key 와 같은 글이면 두 번 쓰이지 않는다. 대신 환불도 key 하나에
-   * 한 번뿐이라, 서버가 실패라고 답한 뒤에는 새 key 로 보내야 한다(lost 일 때만 같은 key).
+   * 한 번뿐이라, 돌려받았거나 쓰이지 않은 뒤에는 새 key 로 보내야 한다. 쓰였는지 모르면(refund: 'checking')
+   * 같은 key 로 보낸다.
    */
   reply(req: ReplyRequest, key: string): Promise<ReplyResult>
   /** 예전 저장 요청 그대로. 저장된 id, 실패면 null. 주고받은 말은 followup 서버가 그 줄에 붙인다. */

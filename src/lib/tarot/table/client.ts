@@ -247,10 +247,10 @@ export const tableApi: TableApi = {
       // 4xx 는 모두 차감 전이다. 그 밖에는 서버가 돌려줬다고 한 것만 돌려준 것이다.
       const refused = res.status >= 400 && res.status < 500
       const refund = data.refunded ? 'back' : refused ? 'notCharged' : 'checking'
-      return { kind: 'failed', refund, problem: problemOf(res.status), lost: false }
+      return { kind: 'failed', refund, problem: problemOf(res.status) }
     } catch (error) {
       logger.warn('[tarot-table] reply failed', { error: String(error) })
-      return { kind: 'failed', refund: 'checking', problem: 'error', lost: true }
+      return { kind: 'failed', refund: 'checking', problem: 'error' }
     }
   },
 

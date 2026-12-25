@@ -188,9 +188,9 @@ describe('TarotTable with a stand-in server', () => {
     expect(new Set(turns).size).toBe(2)
   })
 
-  it('sends a lost answer again under the same key, and a refused one under a new key', async () => {
-    const lost = { kind: 'failed', refund: 'checking', problem: 'error', lost: true } as const
-    const api = fakeApi({ reply: async () => lost })
+  it('sends the same words under the same key until the credit is known to be back', async () => {
+    const unsure = { kind: 'failed', refund: 'checking', problem: 'error' } as const
+    const api = fakeApi({ reply: async () => unsure })
     const reply = vi.spyOn(api, 'reply')
     await toFirstCard(api)
     fireEvent.click(await screen.findByRole('button', { name: /uses 1 credit/ }))
@@ -204,7 +204,7 @@ describe('TarotTable with a stand-in server', () => {
       await screen.findByRole('alert')
     }
     await send(1)
-    reply.mockResolvedValue({ ...lost, refund: 'back', lost: false })
+    reply.mockResolvedValue({ ...unsure, refund: 'back' })
     await send(2)
     await send(3)
     const keys = reply.mock.calls.map(([, key]) => key)

@@ -255,19 +255,18 @@ describe('answering the reader', () => {
   })
 
   it.each([
-    ['credits', false, 'notCharged', 'You’re out of credits. Nothing was used'],
-    ['busy', false, 'notCharged', 'Nothing was used'],
-    ['error', false, 'back', 'Your credit is back.'],
-    ['error', true, 'checking', 'it won’t be used twice.'],
-    // Nothing on this page checks it, and the same words would be a new request.
+    ['credits', 'notCharged', 'You’re out of credits. Nothing was used'],
+    ['busy', 'notCharged', 'Nothing was used'],
+    ['error', 'notCharged', 'Nothing was used'],
+    ['error', 'back', 'Your credit is back.'],
+    // The same words are the same request, so they can be sent again without a second credit.
     [
       'error',
-      false,
       'checking',
-      'I can’t tell whether a credit was used. Look at your credits in your profile',
+      'Send the same words again. If a credit was used, it won’t be used twice.',
     ],
-  ] as const)('hands the words back after %s (lost: %s)', async (problem, lost, refund, line) => {
-    await atAnswer({}, { reply: async () => ({ kind: 'failed', problem, refund, lost }) })
+  ] as const)('hands the words back after %s (refund: %s)', async (problem, refund, line) => {
+    await atAnswer({}, { reply: async () => ({ kind: 'failed', problem, refund }) })
     say('I’d miss the people')
     tap('Send 1 credit')
     expect((await screen.findByRole('alert')).textContent).toContain(line)
@@ -453,7 +452,6 @@ describe('keeping the page', () => {
           status: 'done',
           problem: null,
           refund: null,
-          lost: false,
           attempt: 0,
         },
       ],

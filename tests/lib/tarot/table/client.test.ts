@@ -311,7 +311,7 @@ describe('the other requests', () => {
   ])('a reply that failed with %i %o', async (status, body, refund, problem) => {
     fetchMock.mockResolvedValue(Response.json(body, { status }))
     const result = await tableApi.reply(REPLY, 'k')
-    expect(result).toEqual({ kind: 'failed', refund, problem, lost: false })
+    expect(result).toEqual({ kind: 'failed', refund, problem })
   })
 
   it('puts the cards down when a reply asks for help', async () => {

@@ -264,6 +264,17 @@ describe('the table', () => {
     expect(await reply()).toMatchObject({ kind: 'failed', refund: 'checking' })
   })
 
+  it('answers the same words again without a second credit when the refund did not go through', async () => {
+    h.write.mockRejectedValue(new Error('529'))
+    h.refund.mockResolvedValue(false)
+    expect(await reply({}, 'unsure-1')).toMatchObject({ kind: 'failed', refund: 'checking' })
+    expect(await reply({}, 'unsure-1')).toMatchObject({ kind: 'failed', refund: 'checking' })
+
+    h.write.mockResolvedValue({ text: 'Start with the people.' })
+    expect(await reply({}, 'unsure-1')).toMatchObject({ kind: 'done' })
+    expect(h.charge).toHaveBeenCalledTimes(1)
+  })
+
   it('without a credit nothing is written', async () => {
     h.charge.mockResolvedValue({ allowed: false })
     expect(await reply()).toMatchObject({ refund: 'notCharged', problem: 'credits' })

@@ -84,10 +84,9 @@ export interface ReplyTurn {
   readonly answer: string
   /** 왜 못 보냈는지. 도움 안내(care)로 간 것이면 null — 화면은 아무 말도 하지 않는다. */
   readonly problem: DealProblem | null
+  /** 'checking' = 쓰였는지 모른다. 같은 말을 다시 보내면 같은 요청 이름(replyKey)이라 두 번 쓰이지 않는다. */
   readonly refund: RefundState | null
-  /** 서버의 답을 아예 못 받았다. 같은 말을 다시 보내면 같은 요청 이름(replyKey)이라 두 번 쓰이지 않는다. */
-  readonly lost: boolean
-  /** 서버가 실패라고 답한 횟수만큼 늘어난다 → 그때마다 새 요청 이름. */
+  /** 새 요청 이름이 필요할 때마다 늘어난다: 돌려받았거나, 쓰이지 않았거나, 다른 말을 보낼 때. */
   readonly attempt: number
 }
 
@@ -186,7 +185,6 @@ export type TableEvent =
       readonly type: 'REPLY_FAILED'
       readonly refund: RefundState
       readonly problem: DealProblem | null
-      readonly lost: boolean
     }
   | { readonly type: 'READING_ID'; readonly readingId: string }
   /** 저장해 본 결과. 못 했으면 null. */
@@ -542,14 +540,13 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
       if (!said) return state
       const done = state.replies.filter((r) => r.status === 'done')
       const failed = state.replies.find((r) => r.status === 'failed')
-      const sameAgain = failed?.lost && failed.said === said
+      const sameAgain = failed?.refund === 'checking' && failed.said === said
       const reply: ReplyTurn = {
         said,
         status: 'sending',
         answer: '',
         problem: null,
         refund: null,
-        lost: false,
         attempt: !failed ? 0 : sameAgain ? failed.attempt : failed.attempt + 1,
       }
       return { ...state, draft: null, replies: [...done, reply] }
@@ -567,7 +564,6 @@ export function tableReducer(state: TableState, event: TableEvent): TableState {
                 status: 'failed',
                 problem: event.problem,
                 refund: event.refund,
-                lost: event.lost,
               }
         }),
       }
@@ -619,8 +615,9 @@ export function isWaiting(state: TableState): boolean {
 }
 
 /**
- * 지금 보내는 답의 요청 이름(x-idempotency-key). 상태만으로 정해지므로 새로고침한 뒤에도 같다 — 답을 못 받은
- * 말을 그대로 다시 보내면 크레딧이 두 번 쓰이지 않는다. 서버가 실패라고 답했으면 attempt 가 늘어 새 이름이 된다.
+ * 지금 보내는 답의 요청 이름(x-idempotency-key). 상태만으로 정해지므로 새로고침한 뒤에도 같다 — 크레딧이
+ * 쓰였는지 모르는 말을 그대로 다시 보내면 두 번 쓰이지 않는다. 돌려받았거나 쓰이지 않았으면 attempt 가 늘어
+ * 새 이름이 된다.
  */
 export function replyKey(state: TableState): string {
   const nth = state.replies.filter((r) => r.status === 'done').length

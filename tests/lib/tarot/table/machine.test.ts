@@ -6,6 +6,7 @@ import {
   nextSeat,
   replyKey,
   tableReducer,
+  type RefundState,
   type TableEvent,
   type TableState,
 } from '@/lib/tarot/table/machine'
@@ -292,27 +293,29 @@ describe('answering the reader', () => {
     expect(done.replies[0]).toMatchObject({ status: 'done', answer: 'Start there.' })
   })
 
-  const failed = (lost: boolean): TableEvent => ({
+  const failed = (refund: RefundState): TableEvent => ({
     type: 'REPLY_FAILED',
-    refund: lost ? 'checking' : 'back',
+    refund,
     problem: 'error',
-    lost,
   })
 
   it('replaces a failed one instead of piling up', () => {
-    const s = go([REPLY, failed(false), REPLY], answered)
+    const s = go([REPLY, failed('back'), REPLY], answered)
     expect(s.replies.map((r) => r.status)).toEqual(['sending'])
   })
 
-  it('names a request so that the same lost words never cost twice', () => {
+  it('names a request so that the same words never cost twice', () => {
     const first = go([REPLY], answered)
-    // 답을 아예 못 받았다: 같은 말은 같은 이름으로, 다른 말은 새 이름으로.
-    const lost = go([failed(true)], first)
-    expect(replyKey(go([REPLY], lost))).toBe(replyKey(first))
-    expect(replyKey(go([{ type: 'REPLY', text: 'Not much' }], lost))).not.toBe(replyKey(first))
-    // 서버가 실패라고 답했다(환불도 이름 하나에 한 번이다): 같은 말이라도 새 이름으로.
-    const refunded = go([failed(false), REPLY], first)
-    expect(replyKey(refunded)).not.toBe(replyKey(first))
+    // 크레딧이 쓰였는지 모른다: 같은 말은 몇 번을 보내도 같은 이름으로, 다른 말은 새 이름으로.
+    const unsure = go([failed('checking')], first)
+    const again = go([REPLY], unsure)
+    expect(replyKey(again)).toBe(replyKey(first))
+    expect(replyKey(go([failed('checking'), REPLY], again))).toBe(replyKey(first))
+    expect(replyKey(go([{ type: 'REPLY', text: 'Not much' }], unsure))).not.toBe(replyKey(first))
+    // 돌려받았거나 쓰이지 않았다(환불도 이름 하나에 한 번이다): 같은 말이라도 새 이름으로.
+    for (const refund of ['back', 'notCharged'] as const) {
+      expect(replyKey(go([failed(refund), REPLY], first))).not.toBe(replyKey(first))
+    }
     // 다음 말은 또 다른 이름.
     const second = go([{ type: 'REPLY_DONE', answer: 'Start there.' }, REPLY], first)
     expect(replyKey(second)).not.toBe(replyKey(first))
