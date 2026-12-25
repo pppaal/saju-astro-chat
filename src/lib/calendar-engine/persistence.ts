@@ -9,17 +9,21 @@
    계층:
      · NatalContextCache  — 본명차트(사주+점성). birthKey 단위 영구. 입력+엔진
        버전만의 순수 함수라 round-trip 출력 동일.
-     · CalendarBuildCache — 그 해 파생 cells. (birthKey, year:options) 단위.
-       buildCalendar 결과를 그대로 보존 → salience(연 단위 base-rate) 포함 출력 동일.
+     · CalendarBuildCache — 그 달 파생 결과. (birthKey, 형식:엔진:달…) 단위, 압축해서(blobCodec).
+       쉬운 달력의 완성된 한 달 화면(~23 KB)과, 매일 다시 읽는 곳(큰 날 알림)이 쓰는 월 셀(~111 KB).
+
+   남기는 기준: 다시 읽을 사람이 있는 것만 남긴다. 완성된 한 달 화면을 남기는 길은 월 셀을 남기지
+   않고(io.store: false), 하루 근거 빌드(getFocusDayCell)는 아예 남기지 않는다.
 
    무효화: birthKey 에 CALENDAR_ENGINE_VERSION 을 접어, 엔진 산식이 바뀌어
-   버전을 bump 하면 키가 달라져 자동으로 cache-miss → 재계산·재저장된다.
+   버전을 bump 하면 키가 달라져 자동으로 cache-miss → 재계산·재저장된다. 달력 행은 키 앞부분에도
+   버전이 읽히게 들어가(CALENDAR_ROW_PREFIX) 밤 정리가 옛 엔진 행을 골라 지운다.
    캐시 읽기/쓰기 실패는 전부 fail-soft (로그만, 계산은 진행) — 캐시는
    최적화이지 정합성 의존이 아니다.
 
    쓰기 연기(io.deferWrite): 페이지 · 라우트는 캐시 쓰기를 응답 뒤로 미룬다(next/server
-   after() — src/app/calendar/deferWrite.ts). 월 셀 행은 ~3 MB 라 upsert 직렬화만 120 ms+ 였다
-   (perf 보고 권고 2). 연기를 넘기지 않는 호출부(크론 · 테스트)는 예전처럼 기다려 쓴다.
+   after() — src/app/calendar/deferWrite.ts) — 압축 · 직렬화와 DB 왕복을 방문자가 기다리지 않게.
+   연기를 넘기지 않는 호출부(크론 · 테스트)는 기다려 쓴다.
    ============================================================ */
 
 import { createHash } from 'node:crypto'
@@ -27,6 +31,7 @@ import { prisma, Prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
 import { buildNatalContext, type BuildContextInput } from './context/build'
 import { buildCalendar, makeOptionsKey } from './index'
+import { CALENDAR_ROW_PREFIX, decodeBlob, encodeBlob } from './blobCodec'
 import type { NatalContext } from './context/types'
 import type { CalendarCell, CalendarBuildOptions, CalendarRange } from './types'
 import type { CellLocation } from './cellLocation'
@@ -43,7 +48,7 @@ import { lunarDateToSolarString } from '@/lib/saju/lunarDate'
 // extractor·deriver 산식이 출력에 영향 주게 바뀌면 거기서 bump → birthKey 가 달라져
 // 모든 캐시가 무효화된다. 운명상담사 컨텍스트 키도 같은 값을 접는다(ENGINE_VERSION_TAG).
 // (re-export — dataRetention 스윕이 옛 버전 NatalContextCache 고아 행을 지우는 기준.)
-export { CALENDAR_ENGINE_VERSION }
+export { CALENDAR_ENGINE_VERSION, CALENDAR_ROW_PREFIX }
 
 /** 캐시 쓰기를 맡기는 함수 — 페이지 · 라우트는 after() 로 응답 뒤에 돌린다. */
 export type DeferWrite = (task: () => Promise<void>) => void
@@ -51,15 +56,53 @@ export type DeferWrite = (task: () => Promise<void>) => void
 export interface CacheIoOptions {
   /** 있으면 캐시 쓰기를 여기에 맡기고 기다리지 않는다(없으면 기다려 쓴다). */
   deferWrite?: DeferWrite
+  /** false 면 새 행을 남기지 않는다 — 다시 읽을 사람이 없는 결과. 있는 행은 그대로 읽는다. */
+  store?: boolean
 }
 
 /** 쓰기 한 번 — 연기 함수가 있으면 맡기고, 없으면 기다린다. task 는 스스로 실패를 삼킨다. */
 async function writeCache(task: () => Promise<void>, io: CacheIoOptions): Promise<void> {
+  if (io.store === false) return
   if (io.deferWrite) {
     io.deferWrite(task)
     return
   }
   await task()
+}
+
+/** 달력 행 하나 읽기 — 없거나 · 못 읽거나 · 풀리지 않으면 null(호출부가 다시 계산한다). */
+async function readRow<T>(birthKey: string, key: string, what: string): Promise<T | null> {
+  try {
+    const row = await prisma.calendarBuildCache.findUnique({
+      where: { birthKey_monthKey: { birthKey, monthKey: CALENDAR_ROW_PREFIX + key } },
+    })
+    return row ? decodeBlob<T>(row.data) : null
+  } catch (err) {
+    logger.warn(`[calendar-cache] ${what} read failed — building fresh`, err)
+    return null
+  }
+}
+
+/** 달력 행 하나 쓰기(압축) — 실패는 로그만 남기고 false. */
+async function writeRow(
+  birthKey: string,
+  key: string,
+  value: unknown,
+  what: string
+): Promise<boolean> {
+  const monthKey = CALENDAR_ROW_PREFIX + key
+  try {
+    const data = encodeBlob(value)
+    await prisma.calendarBuildCache.upsert({
+      where: { birthKey_monthKey: { birthKey, monthKey } },
+      create: { birthKey, monthKey, data },
+      update: { data, builtAt: new Date() },
+    })
+    return true
+  } catch (err) {
+    logger.warn(`[calendar-cache] ${what} write failed — continuing uncached`, err)
+    return false
+  }
 }
 
 /**
@@ -162,8 +205,8 @@ export async function getOrBuildNatalContext(
  *
  * 캘린더(월/일)는 1년을 굽지 않고 *보고 있는 그 달*(~30일)만 계산한다
  * (연 7.8s → 월 ~0.3s). 점수·salience 는 그 달 모집단 대비로 정규화된다
- * ("그 달 기준"). monthKey 는 `${year}-MM:${optionsHash}` (스키마 주석의
- * YYYY-MM 의미 그대로). (10년·1년 티어 제거로 연 풀빌드 경로는 삭제됨.)
+ * ("그 달 기준"). monthKey 는 CALENDAR_ROW_PREFIX + `${year}-MM:${optionsHash}`.
+ * (10년·1년 티어 제거로 연 풀빌드 경로는 삭제됨.)
  *
  * `natal` 은 Promise 여도 된다 — 행 키는 출생 입력만으로 정해지므로, 본명 캐시 읽기와 이
  * 행 읽기를 한 번에 띄우고(DB 왕복 1회 절약) 본명은 miss 로 빌드할 때만 기다린다.
@@ -178,16 +221,10 @@ export async function getOrBuildMonthCells(
 ): Promise<CalendarCell[]> {
   const birthKey = birthKeyFor(input)
   const mm = String(month).padStart(2, '0')
-  const monthKey = `${year}-${mm}:${makeOptionsKey(options)}`
+  const key = `${year}-${mm}:${makeOptionsKey(options)}`
 
-  try {
-    const row = await prisma.calendarBuildCache.findUnique({
-      where: { birthKey_monthKey: { birthKey, monthKey } },
-    })
-    if (row) return row.data as unknown as CalendarCell[]
-  } catch (err) {
-    logger.warn('[calendar-cache] month cells read failed — building fresh', err)
-  }
+  const cached = await readRow<CalendarCell[]>(birthKey, key, 'month cells')
+  if (cached !== null) return cached
 
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
   const range: CalendarRange = {
@@ -198,28 +235,19 @@ export async function getOrBuildMonthCells(
   const cells = await buildCalendar(await natal, range, options)
 
   await writeCache(async () => {
-    try {
-      const data = cells as unknown as Prisma.InputJsonValue
-      await prisma.calendarBuildCache.upsert({
-        where: { birthKey_monthKey: { birthKey, monthKey } },
-        create: { birthKey, monthKey, data },
-        update: { data, builtAt: new Date() },
-      })
-    } catch (err) {
-      logger.warn('[calendar-cache] month cells write failed — continuing uncached', err)
-    }
+    await writeRow(birthKey, key, cells, 'month cells')
   }, io)
 
   return cells
 }
 
 /**
- * 엔진 출력에서 파생된 작은 화면 모델(쉬운 달력 PlainMonth — 셀 행의 ~2 %) — DB 캐시 우선.
- * CalendarBuildCache 의 별도 monthKey 행(`key`, 호출부가 버전 · 배포 태그를 접는다)이라
- * 마이그레이션이 없다. birthKey 는 본명 행과 같은 키(입력 + 엔진 버전 + 대운 목록 조각)라 엔진
+ * 엔진 출력에서 파생된 작은 화면 모델(쉬운 달력 PlainMonth) — DB 캐시 우선.
+ * CalendarBuildCache 의 별도 monthKey 행(CALENDAR_ROW_PREFIX + `key`, 호출부가 버전 · 배포 태그를
+ * 접는다)이라 마이그레이션이 없다. birthKey 는 본명 행과 같은 키(입력 + 엔진 버전 + 대운 목록 조각)라 엔진
  * bump 때 함께 무효화되고, dataRetention 의 builtAt 스윕이 같이 치운다.
  *
- * 반복 방문은 이 작은 행 하나만 읽는다 — 본명 · 월 셀(~3 MB) 읽기와 월 티어 어셈블을 건너뛴다.
+ * 반복 방문은 이 작은 행 하나만 읽는다 — 본명 읽기와 월 셀 · 월 티어 계산을 건너뛴다.
  *
  * `stalePrefix` — miss 로 새 행을 쓸 때, 같은 사람의 같은 접두(예: 'plain:2026-12:en:') 행 중
  * 이 키가 아닌 것(지난 배포의 행)을 같은 연기 쓰기 안에서 지운다. 배포마다 행이 쌓이지 않게.
@@ -231,33 +259,23 @@ export async function getOrBuildDerivedRow<T>(
   io: CacheIoOptions & { now?: Date; stalePrefix?: string } = {}
 ): Promise<T> {
   const birthKey = natalCacheKeyFor(input, io.now ?? new Date())
-  try {
-    const row = await prisma.calendarBuildCache.findUnique({
-      where: { birthKey_monthKey: { birthKey, monthKey: key } },
-    })
-    if (row) return row.data as unknown as T
-  } catch (err) {
-    logger.warn('[calendar-cache] derived row read failed — building fresh', err)
-  }
+  const row = await readRow<T>(birthKey, key, 'derived row')
+  if (row !== null) return row
 
   const value = await build()
 
   await writeCache(async () => {
-    try {
-      const data = value as unknown as Prisma.InputJsonValue
-      await prisma.calendarBuildCache.upsert({
-        where: { birthKey_monthKey: { birthKey, monthKey: key } },
-        create: { birthKey, monthKey: key, data },
-        update: { data, builtAt: new Date() },
-      })
-    } catch (err) {
-      logger.warn('[calendar-cache] derived row write failed — continuing uncached', err)
-      return
-    }
+    if (!(await writeRow(birthKey, key, value, 'derived row'))) return
     if (!io.stalePrefix || !key.startsWith(io.stalePrefix)) return
     try {
       await prisma.calendarBuildCache.deleteMany({
-        where: { birthKey, monthKey: { startsWith: io.stalePrefix, not: key } },
+        where: {
+          birthKey,
+          monthKey: {
+            startsWith: CALENDAR_ROW_PREFIX + io.stalePrefix,
+            not: CALENDAR_ROW_PREFIX + key,
+          },
+        },
       })
     } catch (err) {
       logger.warn('[calendar-cache] stale derived rows cleanup failed — left for retention', err)
@@ -268,13 +286,12 @@ export async function getOrBuildDerivedRow<T>(
 }
 
 /**
- * 포커스된 하루만 evidence 포함으로 빌드 — DB 캐시 우선.
+ * 포커스된 하루만 evidence 포함으로 빌드 — 저장하지 않는다.
  *
- * 월 캐시(getOrBuildMonthCells)는 evidence 를 빼고 저장한다 — 셀당 수백 신호 ×
- * 원시 evidence 는 큰 블롭이라 캐시 읽기/쓰기·직렬화가 느려지는데, 정작 evidence
- * 를 쓰는 건 *포커스된 그 하루*(근거카드·교차·시진)뿐이다. 그래서 그 하루만 1일
- * 범위로 evidence 포함 빌드한다. (점수는 월 layered map 에서 오므로 이 1일 빌드의
- * 점수는 쓰지 않는다.)
+ * 월 셀(getOrBuildMonthCells)은 evidence 없이 만든다 — 셀당 수백 신호 × 원시 evidence 는
+ * 큰데, 정작 evidence 를 쓰는 건 *포커스된 그 하루*(근거카드·교차·시진)뿐이다. 그래서 그
+ * 하루만 1일 범위로 evidence 포함 빌드한다. (점수는 월 layered map 에서 오므로 이 1일
+ * 빌드의 점수는 쓰지 않는다.)
  *
  * 1일 범위로 빌드해도 그날 셀의 신호·교차는 월 빌드의 그날 셀과 같다 — 엔진이 범위
  * 불변이다(트랜짓·품위·달 위상 창을 범위 밖까지 잇고, 子時는 민용일 안에서 나누고,
@@ -282,34 +299,18 @@ export async function getOrBuildDerivedRow<T>(
  * 다른 것은 셀 묶음 모집단에 대한 상대값(derivedScore·salience)뿐이다. 그래서 일 화면
  * 교차·인생 화면 10년 교차가 월 리드아웃과 같은 사실을 말한다.
  *
- * 이 하루(보통 '오늘')는 같은 유저가 반복 방문하므로, 1일치 evidence(작은 블롭)는
- * `day:${dateIso}` 키로 따로 캐싱한다 — 매 방문 Swiss Ephemeris 재계산 방지.
+ * 행을 남기지 않는 까닭: 이 결과를 다시 읽는 건 같은 사람이 같은 날 같은 화면을 다시 열 때뿐인데,
+ * 압축해도 하루 ~29 KB 다 — 달 내내 쓰는 한 달 화면(~23 KB)보다 크다. 다시 계산은 월의 1/6 이다.
  */
 export async function getFocusDayCell(
-  input: BuildContextInput,
   natal: NatalContext,
   dateIso: string,
-  /** 하루를 세는 곳(date basis) — 없으면 출생지. 넘기면 키에도 접힌다(makeOptionsKey). */
+  /** 하루를 세는 곳(date basis) — 없으면 출생지. */
   cellLocation?: CellLocation
 ): Promise<CalendarCell | null> {
-  const birthKey = birthKeyFor(input)
   const options: CalendarBuildOptions = cellLocation
     ? { includeEvidence: true, cellLocation }
     : { includeEvidence: true }
-  const monthKey = `day:${dateIso}:${makeOptionsKey(options)}`
-
-  try {
-    const row = await prisma.calendarBuildCache.findUnique({
-      where: { birthKey_monthKey: { birthKey, monthKey } },
-    })
-    if (row) {
-      const cached = row.data as unknown as CalendarCell[]
-      return cached.find((c) => c.datetime.slice(0, 10) === dateIso) ?? cached[0] ?? null
-    }
-  } catch (err) {
-    logger.warn('[calendar-cache] focus-day read failed — building fresh', err)
-  }
-
   const range: CalendarRange = {
     start: `${dateIso}T00:00:00.000Z`,
     end: `${dateIso}T23:59:59.999Z`,
@@ -317,16 +318,6 @@ export async function getFocusDayCell(
   }
   try {
     const cells = await buildCalendar(natal, range, options)
-    try {
-      const data = cells as unknown as Prisma.InputJsonValue
-      await prisma.calendarBuildCache.upsert({
-        where: { birthKey_monthKey: { birthKey, monthKey } },
-        create: { birthKey, monthKey, data },
-        update: { data, builtAt: new Date() },
-      })
-    } catch (err) {
-      logger.warn('[calendar-cache] focus-day write failed — continuing uncached', err)
-    }
     return cells.find((c) => c.datetime.slice(0, 10) === dateIso) ?? cells[0] ?? null
   } catch (err) {
     logger.warn('[calendar] focus-day build failed — evidence card may be sparse', err)

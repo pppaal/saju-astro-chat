@@ -6,7 +6,7 @@
  * 부르지 않는다 — 예전엔 date=1850-01-01 이 절입표 RangeError 로 500 이 됐다.
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NextRequest, NextResponse } from 'next/server'
 
 const STATUS_MAP: Record<string, number> = {
@@ -50,11 +50,11 @@ vi.mock('@/lib/api/middleware', () => ({
 
 vi.mock('@/i18n/server', () => ({ detectServerLocale: vi.fn(async () => 'en') }))
 
-const getOrBuildNatalContext = vi.fn(async (_birth: unknown) => ({ natal: true }))
+const getOrBuildNatalContext = vi.fn(async (..._args: unknown[]) => ({ natal: true }))
 const getOrBuildMonthCells = vi.fn(async (..._args: unknown[]) => [])
 const getFocusDayCell = vi.fn(async (..._args: unknown[]) => null)
 vi.mock('@/lib/calendar-engine/persistence', () => ({
-  getOrBuildNatalContext: (b: unknown) => getOrBuildNatalContext(b),
+  getOrBuildNatalContext: (...a: unknown[]) => getOrBuildNatalContext(...a),
   getOrBuildMonthCells: (...a: unknown[]) => getOrBuildMonthCells(...a),
   getFocusDayCell: (...a: unknown[]) => getFocusDayCell(...a),
 }))
@@ -147,13 +147,15 @@ describe('GET /api/calendar/day — override 쿼리 zod 검증(422, 500 아님)'
         longitude: 126.978,
         timeZone: 'Asia/Seoul',
         birthCityUnknown: false,
-      })
+      }),
+      expect.anything()
     )
 
     const blank = await call({ ...BASE, lat: '', lng: '' })
     expect(blank.status).toBe(200)
     expect(getOrBuildNatalContext).toHaveBeenLastCalledWith(
-      expect.objectContaining({ birthCityUnknown: true })
+      expect.objectContaining({ birthCityUnknown: true }),
+      expect.anything()
     )
   })
 
@@ -185,7 +187,7 @@ describe('GET /api/calendar/day — override 쿼리 zod 검증(422, 500 아님)'
         const r = await call({ ...SEOUL, ...extra })
         expect(r.status).toBe(200)
         expect(getOrBuildMonthCells.mock.calls[0][4]).toEqual({ includeEvidence: false })
-        expect(getFocusDayCell.mock.calls.at(-1)![3]).toBeUndefined()
+        expect(getFocusDayCell.mock.calls.at(-1)![2]).toBeUndefined()
         expect(assembleDayTier.mock.calls.at(-1)![0]).not.toHaveProperty('cell')
       }
     })
@@ -195,8 +197,34 @@ describe('GET /api/calendar/day — override 쿼리 zod 검증(422, 500 아님)'
       expect(r.status).toBe(200)
       const opts = getOrBuildMonthCells.mock.calls[0][4] as { cellLocation: { timeZone: string } }
       expect(opts.cellLocation.timeZone).toBe('America/Los_Angeles')
-      expect(getFocusDayCell.mock.calls.at(-1)![3]).toEqual(opts.cellLocation)
+      expect(getFocusDayCell.mock.calls.at(-1)![2]).toEqual(opts.cellLocation)
       expect(assembleDayTier.mock.calls.at(-1)![0]).toMatchObject({ cell: opts.cellLocation })
     })
+  })
+
+  // 이 라우트는 예전 화면(킬 스위치)만 부른다 — 새 달력이 켜져 있으면 다시 읽을 사람이 없다.
+  describe('GET /api/calendar/day — what it leaves in the table', () => {
+    beforeEach(() => {
+      getOrBuildNatalContext.mockClear()
+      getOrBuildMonthCells.mockClear()
+    })
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it.each([
+      ['the new calendar is on', 'on', false],
+      ['the old screen is on', 'off', true],
+    ])(
+      'when %s (CALENDAR_V2=%s): store = %s, and the answer is the same',
+      async (_label, flag, store) => {
+        vi.stubEnv('CALENDAR_V2', flag)
+        const r = await call(BASE)
+        expect(r.status).toBe(200)
+        expect(r.body.data.day).toEqual({ date: '11-24' })
+        expect(getOrBuildNatalContext.mock.calls[0][1]).toMatchObject({ store })
+        for (const c of getOrBuildMonthCells.mock.calls) expect(c[5]).toMatchObject({ store })
+      }
+    )
   })
 })

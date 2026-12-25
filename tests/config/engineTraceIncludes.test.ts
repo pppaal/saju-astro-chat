@@ -25,10 +25,7 @@ const ENGINE_ENTRY = path.join(SRC, 'lib/astrology/foundation/ephe.ts')
  * import 로는 엔진에 닿지만 엔진을 부르지 않는 라우트 — 상수 하나만 가져와 빌드가 엔진 코드를
  * 떨궈 낸다(실제 추적에 swisseph 가 없다). 새로 넣을 땐 이유를 적는다.
  */
-const IMPORTS_ENGINE_BUT_NEVER_CALLS: Record<string, string> = {
-  'api/cron/reset-credits/route':
-    'dataRetention 이 CALENDAR_ENGINE_VERSION 상수만 가져온다(persistence → build 정적 import)',
-}
+const IMPORTS_ENGINE_BUT_NEVER_CALLS: Record<string, string> = {}
 
 const EXTENSIONS = ['.ts', '.tsx', '.js', '.mjs', '.cjs', '.jsx']
 

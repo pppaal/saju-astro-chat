@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { expireBonusCredits } from '@/lib/credits/creditService'
 import { sweepExpiredIdempotency } from '@/lib/credits/sweepExpiredIdempotency'
+import { readDatabaseSize } from '@/lib/db/databaseSize'
 import { sweepDataRetention } from '@/lib/db/dataRetention'
 import { logger } from '@/lib/logger'
 import { createErrorResponse, ErrorCodes } from '@/lib/api/errorHandler'
@@ -67,12 +68,17 @@ export async function GET(request: Request) {
     const retention = await sweepDataRetention()
     logger.warn('[Cron] Data retention sweep completed:', retention)
 
+    // 정리가 끝난 뒤의 크기 — 차오르는 것을 미리 보게 결과와 로그에 남긴다. 못 읽으면 null.
+    const databaseSize = await readDatabaseSize()
+    logger.warn('[Cron] Database size:', databaseSize)
+
     return NextResponse.json({
       success: true,
       message: 'Credit maintenance completed',
       bonusExpiration: bonusResult,
       idempotencySweep: sweep,
       dataRetention: retention,
+      databaseSize,
     })
   } catch (err: unknown) {
     logger.error('[Cron Reset error]', err)

@@ -3,8 +3,8 @@
  *
  * DB 감사에서 확인된, INSERT 만 있고 정리가 없어 영원히 자라는 테이블들:
  *   · PageView          — 방문(익명 포함)마다 1행. 앱 최다 쓰기 볼륨.
- *   · CalendarBuildCache — birthKey 당 월/일 셀 JSON 블롭(월 수백 KB). 엔진 버전이
- *     birthKey 에 접혀 있어 버전 bump 때마다 옛 행 전부가 영구 고아가 된다.
+ *   · CalendarBuildCache — 생일 · 달마다 한 행(압축한 달력 화면). 엔진 버전이 키에 들어 있어
+ *     버전을 올릴 때마다, 저장 형식을 바꿀 때마다 옛 행 전부가 다시는 읽히지 않는 고아가 된다.
  *   · NatalContextCache  — 현행 버전 행은 영구가 맞지만(본명은 불변), 옛
  *     engineSignature 행은 다시는 조회되지 않는 고아.
  *   · SharedResult       — expiresAt 이 지난 공유 링크가 방치됨(null=영구는 유지).
@@ -17,7 +17,10 @@
  */
 import { prisma } from '@/lib/db/prisma'
 import { logger } from '@/lib/logger'
-import { CALENDAR_ENGINE_VERSION } from '@/lib/calendar-engine/persistence'
+// 상수는 leaf 에서 — 밤 정리 라우트가 달력 엔진을 끌어오지 않게.
+import { CALENDAR_ENGINE_VERSION } from '@/lib/cache/engineVersions'
+import { CALENDAR_ROW_PREFIX } from '@/lib/calendar-engine/blobCodec'
+import { emptyCalendarTable } from '@/lib/db/emptyCalendarTable'
 
 const DAY_MS = 86_400_000
 
@@ -25,8 +28,8 @@ const DAY_MS = 86_400_000
 export const RETENTION = {
   /** 방문 로그 — 어드민 지표는 최근 창만 본다(overview/funnel 30~90d). */
   pageViewDays: 180,
-  /** 캘린더 셀 캐시 — 재방문 시 그 달만 재빌드(~0.3s)라 부담 없음. */
-  calendarCacheDays: 90,
+  /** 달력 행 — 한 달을 다 쓰고 며칠 더. 다시 오면 그 달만 다시 계산한다(1초 안팎). */
+  calendarCacheDays: 35,
   /**
    * 본명 컨텍스트 캐시 — 현행 버전 행이라도 오래 안 쓰이면 정리한다. 익명·일회성
    * 조회(다시는 같은 birthKey 로 안 옴)가 현행 버전으로 들어오면 옛-버전 스윕에
@@ -58,9 +61,10 @@ async function deleteInBatches(
 export interface RetentionSweepResult {
   pageViewsDeleted: number
   calendarCacheDeleted: number
+  /** 이 밤에 달력 표를 통째로 비웠나(emptyCalendarTable) — 읽지 못하는 행이 표를 채운 밤에만 true. */
+  calendarCacheEmptied: boolean
   natalOrphansDeleted: number
   expiredSharesDeleted: number
-  yearBlobsDeleted: number
   stripeEventLogsDeleted: number
 }
 
@@ -68,9 +72,9 @@ export async function sweepDataRetention(now: Date = new Date()): Promise<Retent
   const result: RetentionSweepResult = {
     pageViewsDeleted: 0,
     calendarCacheDeleted: 0,
+    calendarCacheEmptied: false,
     natalOrphansDeleted: 0,
     expiredSharesDeleted: 0,
-    yearBlobsDeleted: 0,
     stripeEventLogsDeleted: 0,
   }
 
@@ -92,14 +96,20 @@ export async function sweepDataRetention(now: Date = new Date()): Promise<Retent
     })
   }
 
-  // 2) CalendarBuildCache — 오래 안 쓰인 셀 블롭. @@index([builtAt]).
-  //    (birthKey 에 엔진 버전이 접혀 있어 버전 고아도 이 스윕으로 함께 수렴.)
+  // 2) CalendarBuildCache — 보존창을 넘긴 행과, 이 코드가 읽지 못하는 행(CALENDAR_ROW_PREFIX 로
+  //    시작하지 않는다 = 옛 저장 형식 · 옛 엔진 버전). 읽지 못하는 행이 표를 채우고 있으면 먼저 통째로
+  //    비운다. 비우기가 실패한 밤엔 옛 행을 남긴다 — 지워 버리면 표는 디스크에서 그대로 큰데
+  //    다음 밤에 비울 이유(옛 행)가 사라진다.
+  const emptying = await emptyCalendarTable()
+  result.calendarCacheEmptied = emptying === 'emptied'
   try {
     const cutoff = new Date(now.getTime() - RETENTION.calendarCacheDays * DAY_MS)
+    const tooOld = { builtAt: { lt: cutoff } }
+    const unreadable = { NOT: { monthKey: { startsWith: CALENDAR_ROW_PREFIX } } }
     result.calendarCacheDeleted = await deleteInBatches(
       (take) =>
         prisma.calendarBuildCache.findMany({
-          where: { builtAt: { lt: cutoff } },
+          where: emptying === 'failed' ? tooOld : { OR: [tooOld, unreadable] },
           select: { id: true },
           take,
         }),
@@ -134,25 +144,6 @@ export async function sweepDataRetention(now: Date = new Date()): Promise<Retent
     )
   } catch (err) {
     logger.error('[dataRetention] natalContextCache sweep failed', {
-      err: err instanceof Error ? err.message : String(err),
-    })
-  }
-
-  // 3b) 연(year) 셀 블롭 — monthKey 가 `${year}:{hash}` 형태(sentinel). /destiny
-  //     경량화로 프로덕션 writer/reader 가 사라졌고 행당 ~39MB(실측)라 나이와
-  //     무관하게 즉시 정리한다. (월 `YYYY-MM:`·일 `day:` 키와 형태가 구분됨.)
-  try {
-    result.yearBlobsDeleted = await deleteInBatches(
-      (take) =>
-        prisma.$queryRawUnsafe<Array<{ id: string }>>(
-          `SELECT id FROM "CalendarBuildCache" WHERE "monthKey" ~ '^[0-9]{4}:' LIMIT ${Math.trunc(take)}`
-        ),
-      (ids) => prisma.calendarBuildCache.deleteMany({ where: { id: { in: ids } } }),
-      // 대형 블롭 행 — 배치를 작게 잡아 삭제 트랜잭션을 짧게 유지.
-      { batchSize: 50, maxBatches: 20 }
-    )
-  } catch (err) {
-    logger.error('[dataRetention] year blob sweep failed', {
       err: err instanceof Error ? err.message : String(err),
     })
   }
