@@ -60,12 +60,13 @@ import { ymdInTz } from '@/lib/destiny/fullDate'
 import { timeTexts } from '@/lib/destiny/lifeYearQuery'
 import { buildPriorDatesLine } from '@/lib/destiny/priorDates'
 import { asksAboutPlanets } from '@/lib/destiny/turnNeeds'
+import { knownOf } from '@/lib/destiny/rawTables/known'
 import { sheetAge, sheetPersonOf } from '@/lib/destiny/sheetContext'
 import type { MissingTable } from '@/lib/destiny/counselorSheet'
 import { ASKED_ROWS, missingNote } from '@/lib/destiny/rawTables/check'
 import { buildRawExtras } from '@/lib/destiny/rawTables/extras'
 import { answeredQuestions, buildMustTell, failedAt } from '@/lib/destiny/mustTell'
-import { counselorForm, usesSheet } from '@/lib/config/counselorForm'
+import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
 import {
   resolveCounselorLang,
   resolveCounselorSources,
@@ -543,6 +544,9 @@ export async function POST(req: NextRequest) {
     const systemPrompt = buildDestinyCounselorPrompt(lang === 'en' ? 'en' : 'ko', sources, {
       mirrorUserLanguage: reply.mirrorUserLanguage,
       birthTimeKnown: !isBirthTimeUnknown(body.birthTime, body.birthTimeUnknown),
+      ...(isLong(form)
+        ? knownOf([sheetPersonOf(body)], { now, viewerTimeZone: resolveUserTz(body) })
+        : {}),
     })
     // 하루치 자료(오늘 · 타이밍 · 달마다 · 고른 때)는 하루 안에서 같은 바이트라 본명 자료 뒤에 이어 함께
     // 캐시한다 — 이어 묻는 턴은 그 값을 캐시에서 읽는다. 질문마다 다른 표만 현재 턴에 싣는다.

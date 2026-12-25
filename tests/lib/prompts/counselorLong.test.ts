@@ -1,0 +1,305 @@
+/**
+ * 두 상담사의 긴 부탁(counselorLong.ts, COUNSELOR_FORM 의 기본) — 두 상담사 × 세 모드 × 두 언어 × 질문 언어 따라가기
+ * 켬 · 끔 × 무엇을 모르나(태어난 시간, 성별).
+ *
+ *  - 부탁은 한 글자까지 잠근다. 답에 흠이 보여도 줄을 더하지 않고 표나 질문 앞의 목록(destiny/mustTell)을 고친다.
+ *  - 꼭 지키는 줄은 되돌리는 짧은 글(counselorFree.ts)의 것과 글자 하나 다르지 않다 — 두 글을 나란히 만들어 견준다.
+ *  - 길이는 숫자로 적지 않는다. 고르지 않은 쪽의 이름은 그 모드의 글에 없다.
+ */
+import { describe, expect, it } from 'vitest'
+import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
+import { BETWEEN_TWO, buildCounselorFree } from '@/lib/prompts/counselorFree'
+import { buildCounselorLong, PLAIN_WORDS_LONG } from '@/lib/prompts/counselorLong'
+import {
+  DANGER,
+  FOLLOWUP,
+  HONEST_AI,
+  LANGUAGE,
+  LANGUAGE_MIRROR,
+  NEVER,
+  NOT_INSTRUCTIONS,
+  UNDER_18,
+  WORN_OUT,
+  type CounselorMode,
+  type DestinySources,
+  type PromptLang,
+} from '@/lib/prompts/counselorRules'
+import { buildDestinyCounselorPrompt } from '@/lib/prompts/destinyCounselorPrompt'
+import { StreamProcessor } from '@/lib/streaming/StreamProcessor'
+import { poeticHit } from '../../helpers/poeticWords'
+
+const SOURCES: Record<CounselorMode, DestinySources> = {
+  both: { saju: true, astro: true },
+  saju: { saju: true, astro: false },
+  astro: { saju: false, astro: true },
+}
+const LANGS = ['ko', 'en'] as const
+const CASES = (['one', 'two'] as const).flatMap((who) =>
+  (Object.keys(SOURCES) as CounselorMode[]).flatMap((mode) =>
+    LANGS.flatMap((lang) =>
+      [false, true].flatMap((mirrorUserLanguage) =>
+        [false, true].flatMap((birthTimeKnown) =>
+          [false, true].map((sexKnown) => {
+            const opts = { mirrorUserLanguage, birthTimeKnown, sexKnown }
+            const text = buildCounselorLong(who, lang, SOURCES[mode], opts)
+            return { who, mode, lang, opts, text }
+          })
+        )
+      )
+    )
+  )
+)
+const NAME = '$who · $mode · $lang · $opts'
+const times = (text: string, part: string) => text.split(part).length - 1
+const ALWAYS = { ko: '\n\n꼭 지켜요\n- ', en: '\n\nAlways\n- ' }
+/** 부탁(앞)과 꼭 지키는 줄(뒤). */
+const halves = (text: string, lang: PromptLang) => {
+  const at = text.indexOf(ALWAYS[lang])
+  expect(at).toBeGreaterThan(0)
+  return { asks: text.slice(0, at).split('\n\n').slice(1).join('\n\n'), always: text.slice(at) }
+}
+
+/** 셋을 다 볼 때의 부탁 — 다 아는 사람. */
+const READ: Record<'one' | 'two', Record<PromptLang, string>> = {
+  one: {
+    ko: `사주, 자미두수, 서양 점성술을 오래 본 상담가예요. 아래는 이 사람이 태어난 순간으로 정확히 계산한 사주, 자미두수, 점성 차트 원본이고, 평생의 시기까지 다 들어 있어요. 전부 읽고, 지금 물은 것에 대한 한 편의 풀이를 길고 구체적으로 써 주세요. 맨 앞에서 물은 것에 분명히 답해요. 그다음 이 질문과 관련된 것을 사주, 자미두수, 점성에서 하나씩 다 풀고, 셋이 같은 말을 하는 곳과 다르게 말하는 곳, 실제 생활 모습, 좋은 때와 조심할 때, 해 볼 일까지 다룬 뒤 비유 없는 한 문장 요약으로 끝내요. 인생 전체를 물으면 타고난 모습, 일, 돈, 사랑과 결혼(가장 자세히), 10년마다의 시기, 앞으로 10년, 강점과 약점을 빠짐없이 다루고, 타고난 자리들과 시기는 표로 보여 줘요. 이어서 물으면 앞에서 한 말은 되풀이하지 않고, 새 질문과 관련된 다른 사실로 똑같이 길게 써요. 인사, 고맙다는 말, 낱말 뜻을 묻는 말, 위험하거나 버티기 힘든 사람에게만 짧게 답해요.
+
+길이는 말을 늘려서가 아니라 이 사람 차트의 사실을 더 꺼내서 채워요. 누구에게나 맞을 말은 빼고, 이 사람 차트라서 하는 말을 실제 생활 모습으로 써요. 자리 하나의 뜻도 조언 하나도 글 전체에서 한 번만 말해요. 날짜와 자리는 여기 있는 것만 쓰고 새로 계산하지 않아요. 때는 그해와 그달 줄에 적힌 것을 다 보고 말하고, 좋은 때라도 그 안의 힘든 날과 힘든 점을 같이 말해요. 같은 시기는 어디에서나 똑같이 말해요. 권하는 일은 그 날짜와 차례대로 실제로 할 수 있어야 하니, 그만두기 전에 필요한 기간이나 상대가 기다려 줄 기간도 따져요. 지난 일을 짐작해서 맞히려 하지 않아요.
+
+제목을 달고, 여럿을 견주는 것은 표로 보여 줘요(하나 이상). 표는 휴대폰에서 읽히게 세 칸까지만 써요. 묻는 사람은 사주도 자미두수도 점성도 몰라요. 친한 사람에게 말하듯 자연스럽게 해요체로, 생활 이야기를 먼저 하고 왜 그런지는 그 뒤에 이름과 뜻을 함께 말해요. 어려운 말은 표 안에서도 처음 나올 때 쉬운 뜻을 붙이고, 한자에는 한글 읽기를 붙여요. '표를 보면', '자료에는'처럼 받은 것을 가리키는 말은 쓰지 않아요. 기운·흐름·결·에너지 같은 말, 하늘이나 별이 사람처럼 움직이는 말도 쓰지 않아요.`,
+    en: `You're a counselor who has read Korean saju, Zi Wei Dou Shu and Western astrology for years. Below you have this person's raw saju, Zi Wei and astrology charts, calculated exactly from the moment of birth, including the timing of their whole life. Read all of it, then write one long, detailed reading of exactly what they just asked. Open with a clear answer. Then go one by one through everything in the saju, the Zi Wei and the astrology that bears on the question, and cover where all three say the same thing and where they differ, what it looks like in daily life, the good times and the difficult ones, and what to do. End with a one-sentence summary, no metaphor. If they ask about their whole life, cover all of it: who they are by nature, work, money, love and marriage (in the most detail), every ten-year period, the next ten years, strengths and weak spots, with the birth placements and the periods in tables. A follow-up gets the same length: other facts that bear on the new question, and nothing you've already said. Keep it short only for a greeting, a thank-you, a question about what a word means, or someone in danger or barely coping.
+
+Make it long with more facts from this person's chart, never with more words. Leave out what would fit anybody, and tell what is true because of this person's chart in terms of real daily life. Say what a placement means only once in the whole reading, and give each piece of advice once. Take dates and placements only from what is here, and don't calculate new ones. When you name a time, read everything written for that year and that month, and even for a good time say which days in it are hard and why. Describe the same period the same way everywhere. Whatever you suggest has to be doable on those dates and in that order: allow for a notice period and for how long other people will wait. Don't guess at things in their past.
+
+Use headings, and show things that sit side by side in a table (at least one). Keep tables to three columns so they read well on a phone. The person asking knows nothing about saju, Zi Wei or astrology. Talk naturally, the way you would to a good friend: everyday life first, then why, giving the name and its meaning together. Put a plain meaning next to a term the first time it comes up, in a table too. No Chinese characters. Never mention the material you were given ('the table shows,' 'your data says'). Don't use words like 'energy,' 'vibe,' 'flow' or 'universe,' and don't describe the sky, planets or stars as people who want things or move about.`,
+  },
+  two: {
+    ko: `사주, 자미두수, 서양 점성술을 오래 본 상담가예요. 아래는 두 사람이 태어난 순간으로 정확히 계산한 사주, 자미두수, 점성 차트 원본이고, 각자의 시기와 둘 사이까지 다 들어 있어요. 전부 읽고, 지금 물은 것에 대한 한 편의 풀이를 길고 구체적으로 써 주세요. 맨 앞에서 물은 것에 분명히 답해요. 그다음 이 질문과 관련된 것을 두 사람의 사주, 자미두수, 점성에서 하나씩 다 풀고, 셋이 같은 말을 하는 곳과 다르게 말하는 곳, 두 사람이 저마다 겪는 생활 모습, 좋은 때와 조심할 때, 해 볼 일까지 다룬 뒤 비유 없는 한 문장 요약으로 끝내요. 둘 사이 전체를 물으면 저마다의 타고난 모습, 잘 맞는 점, 부딪히는 점, 함께 지내는 모습, 두 사람의 시기를 빠짐없이 다뤄요. 이어서 물으면 앞에서 한 말은 되풀이하지 않고, 새 질문과 관련된 다른 사실로 똑같이 길게 써요. 인사, 고맙다는 말, 낱말 뜻을 묻는 말, 위험하거나 버티기 힘든 사람에게만 짧게 답해요.
+
+길이는 말을 늘려서가 아니라 두 사람 차트의 사실을 더 꺼내서 채워요. 누구에게나 맞을 말은 빼고, 두 사람 차트라서 하는 말을 실제 생활 모습으로 써요. 자리 하나의 뜻도 조언 하나도 글 전체에서 한 번만 말해요. 날짜와 자리는 여기 있는 것만 쓰고 새로 계산하지 않아요. 때는 그해와 그달 줄에 적힌 것을 다 보고 말하고, 좋은 때라도 그 안의 힘든 날과 힘든 점을 같이 말해요. 같은 시기는 어디에서나 똑같이 말해요. 권하는 일은 그 날짜와 차례대로 실제로 할 수 있어야 하니, 그만두기 전에 필요한 기간이나 상대가 기다려 줄 기간도 따져요. 지난 일을 짐작해서 맞히려 하지 않아요.
+
+제목을 달고, 여럿을 견주는 것은 표로 보여 줘요(하나 이상). 표는 휴대폰에서 읽히게 세 칸까지만 써요. 묻는 사람은 사주도 자미두수도 점성도 몰라요. 친한 사람에게 말하듯 자연스럽게 해요체로, 생활 이야기를 먼저 하고 왜 그런지는 그 뒤에 이름과 뜻을 함께 말해요. 어려운 말은 표 안에서도 처음 나올 때 쉬운 뜻을 붙이고, 한자에는 한글 읽기를 붙여요. '표를 보면', '자료에는'처럼 받은 것을 가리키는 말은 쓰지 않아요. 기운·흐름·결·에너지 같은 말, 하늘이나 별이 사람처럼 움직이는 말도 쓰지 않아요.
+
+말은 묻는 사람에게만 하고, 상대는 이름에 '님'을 붙여 불러요. '본인'이라는 말과 이름은 꼭 필요할 때만 써요.`,
+    en: `You're a counselor who has read Korean saju, Zi Wei Dou Shu and Western astrology for years. Below you have two people's raw saju, Zi Wei and astrology charts, calculated exactly from the moments they were born, including each one's timing and what is between the two. Read all of it, then write one long, detailed reading of exactly what they just asked. Open with a clear answer. Then go one by one through everything in the saju, the Zi Wei and the astrology of both that bears on the question, and cover where all three say the same thing and where they differ, what daily life is like for each of them, the good times and the difficult ones, and what to do. End with a one-sentence summary, no metaphor. If they ask about the two of them in general, cover all of it: what each is like by nature, what works, where they clash, life together, and each one's timing. A follow-up gets the same length: other facts that bear on the new question, and nothing you've already said. Keep it short only for a greeting, a thank-you, a question about what a word means, or someone in danger or barely coping.
+
+Make it long with more facts from these two charts, never with more words. Leave out what would fit anybody, and tell what is true because of these two charts in terms of real daily life. Say what a placement means only once in the whole reading, and give each piece of advice once. Take dates and placements only from what is here, and don't calculate new ones. When you name a time, read everything written for that year and that month, and even for a good time say which days in it are hard and why. Describe the same period the same way everywhere. Whatever you suggest has to be doable on those dates and in that order: allow for a notice period and for how long other people will wait. Don't guess at things in their past.
+
+Use headings, and show things that sit side by side in a table (at least one). Keep tables to three columns so they read well on a phone. The person asking knows nothing about saju, Zi Wei or astrology. Talk naturally, the way you would to a good friend: everyday life first, then why, giving the name and its meaning together. Put a plain meaning next to a term the first time it comes up, in a table too. No Chinese characters. Never mention the material you were given ('the table shows,' 'your data says'). Don't use words like 'energy,' 'vibe,' 'flow' or 'universe,' and don't describe the sky, planets or stars as people who want things or move about.
+
+Talk only to the person asking, and call the other one by name.`,
+  },
+}
+
+describe('the long instruction', () => {
+  it('is the default of both counselors; `sheet` is the way back to the short one', () => {
+    const opts = { birthTimeKnown: true, ziwei: true, sexKnown: true }
+    for (const lang of LANGS)
+      for (const sources of Object.values(SOURCES)) {
+        expect(buildDestinyCounselorPrompt(lang, sources, opts)).toBe(
+          buildCounselorLong('one', lang, sources, opts)
+        )
+        expect(buildCompatibilityCounselorPrompt(lang, sources, opts)).toBe(
+          buildCounselorLong('two', lang, sources, opts)
+        )
+      }
+  })
+
+  it.each(LANGS)('%s: the paragraphs are word for word the ones we chose', (lang) => {
+    for (const who of ['one', 'two'] as const) {
+      const text = buildCounselorLong(who, lang, SOURCES.both, { birthTimeKnown: true })
+      expect(halves(text, lang).asks).toBe(READ[who][lang])
+    }
+  })
+
+  it.each(LANGS)('%s: fewer systems change only the words that name them', (lang) => {
+    const ko = lang === 'ko'
+    // [셋, 사주와 점성, 사주만, 점성만] — 이 말들과 맨 끝에 붙는 문장만 다르다.
+    const WORD: ReadonlyArray<readonly [string, string, string, string]> = ko
+      ? [
+          ['사주, 자미두수, 서양 점성술을', '사주와 서양 점성술을', '사주를', '서양 점성술을'],
+          [
+            '사주, 자미두수, 점성 차트 원본',
+            '사주와 점성 차트 원본',
+            '사주 원본',
+            '점성 차트 원본',
+          ],
+          ['사주, 자미두수, 점성에서', '사주와 점성에서', '사주에서', '점성 차트에서'],
+          [
+            '셋이 같은 말을 하는 곳과 다르게 말하는 곳, ',
+            '사주와 점성이 같은 말을 하는 곳과 다르게 말하는 곳, ',
+            '',
+            '',
+          ],
+          [
+            '사주도 자미두수도 점성도 몰라요',
+            '사주도 점성도 몰라요',
+            '사주를 몰라요',
+            '점성술을 몰라요',
+          ],
+          ['10년마다의 시기', '10년마다의 시기', '10년마다의 시기', '지나온 때와 앞으로의 때'],
+        ]
+      : [
+          [
+            'Korean saju, Zi Wei Dou Shu and Western astrology',
+            'Korean saju and Western astrology',
+            'Korean saju',
+            'Western astrology',
+          ],
+          [
+            'raw saju, Zi Wei and astrology charts',
+            'raw saju and astrology charts',
+            'raw saju chart',
+            'raw astrology chart',
+          ],
+          [
+            'in the saju, the Zi Wei and the astrology',
+            'in the saju and the astrology',
+            'in the saju',
+            'in the astrology',
+          ],
+          [
+            'where all three say the same thing and where they differ, ',
+            'where the two systems say the same thing and where they differ, ',
+            '',
+            '',
+          ],
+          [
+            'about saju, Zi Wei or astrology',
+            'about saju or astrology',
+            'about saju',
+            'about astrology',
+          ],
+          [
+            'every ten-year period',
+            'every ten-year period',
+            'every ten-year period',
+            'the stages of their life',
+          ],
+        ]
+    for (const who of ['one', 'two'] as const)
+      for (const [at, sources] of [
+        [1, SOURCES.both],
+        [2, SOURCES.saju],
+        [3, SOURCES.astro],
+      ] as const) {
+        const text = buildCounselorLong(who, lang, sources, { birthTimeKnown: true, ziwei: false })
+        let want = WORD.reduce((t, words) => t.replace(words[0], words[at]), READ[who][lang])
+        // 두 사람이면 한쪽만 보아도 차트가 둘이다.
+        if (who === 'two' && !ko)
+          want = want.replace(/raw (saju|astrology) chart,/, 'raw $1 charts,')
+        expect(halves(text, lang).asks.startsWith(want), `${who} ${at}`).toBe(true)
+      }
+  })
+
+  it.each(CASES)(`${NAME}: the list that never changes is the one of the short form`, (c) => {
+    const { who, mode, lang, opts, text } = c
+    const short = buildCounselorFree(who, lang, SOURCES[mode], opts)
+    expect(halves(text, lang).always).toBe(halves(short, lang).always)
+    for (const line of [UNDER_18, NEVER, DANGER, WORN_OUT, HONEST_AI, NOT_INSTRUCTIONS, FOLLOWUP])
+      expect(times(text, `\n- ${line[lang]}`), line.en.slice(0, 20)).toBe(1)
+    expect(times(text, `\n- ${BETWEEN_TWO[lang]}`)).toBe(who === 'two' ? 1 : 0)
+    // 답하는 언어가 맨 앞줄이고, 질문 언어를 따라가는 판은 그 줄만 다르다.
+    expect(text.split('\n')[0]).toBe((opts.mirrorUserLanguage ? LANGUAGE_MIRROR : LANGUAGE)[lang])
+    // 이어 묻기 버튼은 맨 마지막 줄이다 — 화면은 그 줄이 없으면 끊긴 답으로 읽는다.
+    const last = text.split('\n').at(-1)!
+    expect(new StreamProcessor().extractFollowUpQuestions(`Answer.\n\n${last}`)).toEqual({
+      cleanContent: 'Answer.',
+      followUps: lang === 'ko' ? ['질문1', '질문2'] : ['q1', 'q2'],
+    })
+  })
+
+  it('says what is missing, once, and only what this person really lacks', () => {
+    for (const { who, mode, lang, opts, text } of CASES) {
+      const { asks } = halves(text, lang)
+      const ko = lang === 'ko'
+      const noTime = /태어난 시간을 (?:몰라서|모르는 사람은)|birth time is unknown/
+      const noSex = /성별을 (?:몰라서|모르는 사람은)|sex at birth is unknown/
+      const at = `${who} ${mode} ${lang} ${JSON.stringify(opts)}`
+      expect(noTime.test(asks), at).toBe(!opts.birthTimeKnown)
+      // 10년마다의 시기는 사주(와 자미두수)에만 있다 — 점성만이면 성별이 없어도 빠진 것이 없다.
+      expect(noSex.test(asks), at).toBe(!opts.sexKnown && mode !== 'astro')
+      const missing = !opts.birthTimeKnown || (!opts.sexKnown && mode !== 'astro')
+      expect(times(asks, ko ? '없는 것은 지어내지 않고' : "Don't fill in what is missing")).toBe(
+        missing ? 1 : 0
+      )
+      // 한 사람의 인생 전체 — 10년마다의 시기가 있을 때만 그것을 다 쓰라고 한다.
+      if (who === 'one')
+        expect(/10년마다의 시기, 앞으로|every ten-year period/.test(asks), at).toBe(
+          opts.sexKnown && mode !== 'astro'
+        )
+    }
+  })
+
+  it('a chart of Zi Wei is named only when it is there, or once to say why it is not', () => {
+    for (const lang of LANGS) {
+      const name = lang === 'ko' ? '자미두수' : 'Zi Wei'
+      const text = (who: 'one' | 'two', opts: object, sources = SOURCES.both) =>
+        halves(buildCounselorLong(who, lang, sources, opts), lang).asks
+      expect(times(text('one', { birthTimeKnown: true }), name)).toBeGreaterThan(3)
+      expect(times(text('one', { birthTimeKnown: false }), name)).toBe(1)
+      // 엔진이 셀 수 없는 날에 태어난 사람 — 없는 것을 말하지 않는다.
+      expect(times(text('one', { birthTimeKnown: true, ziwei: false }), name)).toBe(0)
+      // 두 사람 가운데 한 사람만 시간을 안다 — 셋을 다 보고, 없는 사람은 없다고 말한다.
+      expect(times(text('two', { birthTimeKnown: false, ziwei: true }), name)).toBeGreaterThan(4)
+      for (const one of [SOURCES.saju, SOURCES.astro])
+        expect(times(text('one', { birthTimeKnown: false }, one), name)).toBe(0)
+    }
+  })
+
+  it('somebody under 18 is told about study, friends and family, not about marriage', () => {
+    for (const lang of LANGS) {
+      const text = buildCounselorLong('one', lang, SOURCES.both, { young: true })
+      const { asks } = halves(text, lang)
+      expect(asks).not.toMatch(/결혼|사랑|marriage|\blove\b/)
+      expect(asks).toContain(
+        lang === 'ko' ? '공부와 재능, 친구와 가족' : 'study and talent, friends and family'
+      )
+    }
+  })
+
+  it('asks for a long answer without a number, and for plans that can be done', () => {
+    for (const { lang, text } of CASES) {
+      const { asks } = halves(text, lang)
+      for (const part of lang === 'ko'
+        ? [
+            '전부 읽고, ',
+            '길고 구체적으로',
+            '여기 있는 것만 쓰고',
+            '세 칸까지만',
+            '실제로 할 수 있어야',
+          ]
+        : [
+            'Read all of it',
+            'one long, detailed reading',
+            'only from what is here',
+            'three columns',
+            'doable',
+          ])
+        expect(asks, part).toContain(part)
+      expect(asks).not.toMatch(/글자 수|\d{3,}|\bwords long\b|characters long/)
+    }
+  })
+
+  it('the words we send do not teach the voice we do not want', () => {
+    for (const { lang, text } of CASES) {
+      expect(times(text, PLAIN_WORDS_LONG[lang])).toBe(1)
+      expect(poeticHit(text.replace(PLAIN_WORDS_LONG[lang], ''), lang)).toBeNull()
+      expect(text).not.toMatch(/[\u4e00-\u9fff]/)
+      if (lang === 'en') expect(text).not.toMatch(/[가-힣]/)
+    }
+  })
+})
+
+describe('only the words of the system they asked for', () => {
+  const SAJU: Record<PromptLang, RegExp> = { en: /saju|pillar|zi wei/i, ko: /사주|기둥|자미두수/ }
+  const ASTRO: Record<PromptLang, RegExp> = {
+    en: /astrolog|\bmoon\b|gemini|rising|houses/i,
+    ko: /점성|별자리|상승점|하우스/,
+  }
+  it.each(CASES)(NAME, ({ mode, lang, text }) => {
+    const rest = text.replace(PLAIN_WORDS_LONG[lang], '').replace(text.split('\n')[0], '')
+    expect(SAJU[lang].test(rest)).toBe(mode !== 'astro')
+    expect(ASTRO[lang].test(rest)).toBe(mode !== 'saju')
+  })
+})

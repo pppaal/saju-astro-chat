@@ -1,6 +1,6 @@
 /**
- * The short instruction both counselors (destiny and couple) speak by — the default form
- * (COUNSELOR_FORM, config/counselorForm.ts).
+ * The short instruction both counselors (destiny and couple) speak by with COUNSELOR_FORM=sheet
+ * (config/counselorForm.ts). The default is the long reading in counselorLong.ts.
  *
  * 왜 이렇게 짧은가: 쓰는 법을 길게 적을수록 답이 짧고 서로 닮아졌다. 계산한 표를 전부 주고(rawTables · coupleRawTables),
  * 마주 앉아 이야기해 달라고 짧게 부탁한 답이 가장 풍부하고 구체적이었다. 그래서 길이, 사실의 개수, 틀은 적지 않는다. 그

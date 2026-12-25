@@ -18,6 +18,7 @@ import type { MissingTable } from '@/lib/destiny/counselorSheet'
 import type { TellQuestion } from '@/lib/destiny/mustTell'
 import { missingNote } from '@/lib/destiny/rawTables/check'
 import { NO_EXTRAS, type RawExtras } from '@/lib/destiny/rawTables/extras'
+import { knownOf } from '@/lib/destiny/rawTables/known'
 import type { SheetPerson, SheetSource } from '@/lib/destiny/sheetRows'
 import type { SheetLang } from '@/lib/destiny/sheetWords'
 import { sheetFingerprint, sheetKeys, storedSheet } from '@/lib/destiny/sheetStore'
@@ -53,6 +54,12 @@ function materials(turn: Turn) {
   const sources = { saju: turn.sources.saju, astro: turn.sources.astro && turn.withAstro }
   const opts = { now: turn.now, viewerTimeZone: turn.viewerTz, sources, ziwei: isLong() }
   return { input, opts }
+}
+
+/** 두 사람에게 무엇이 있고 없나 — 긴 부탁이 읽는다(knownOf). 날짜를 읽지 못하면 비어 있다. */
+export function coupleKnown(turn: Turn): Partial<ReturnType<typeof knownOf>> {
+  const m = materials(turn)
+  return m ? knownOf([m.input.a, m.input.b], { now: turn.now, viewerTimeZone: turn.viewerTz }) : {}
 }
 
 const named = (text: string, { names, lang }: Turn) => {

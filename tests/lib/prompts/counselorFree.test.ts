@@ -1,5 +1,5 @@
 /**
- * 두 상담사의 짧은 부탁(counselorFree.ts, COUNSELOR_FORM 의 기본) — 두 상담사 × 세 모드 × 두 언어 × 질문 언어 따라가기
+ * 두 상담사의 짧은 부탁(counselorFree.ts, 되돌리는 길 COUNSELOR_FORM=sheet) — 두 상담사 × 세 모드 × 두 언어 × 질문 언어 따라가기
  * 켬 · 끔 × 태어난 시간 있음 · 없음.
  *
  *  - 두 문단은 한 글자까지 잠근다: 시험에서 고른 글 그대로다. 다른 모드는 전통의 이름만, 두 사람이면 표의
@@ -8,6 +8,7 @@
  *  - 꼭 지키는 줄은 옛 규칙(counselorRules.ts)과 같은 상수이고, 어느 모드에나 한 번씩 있다.
  *  - 고르지 않은 쪽의 이름과 낱말은 그 모드의 글에 없다.
  */
+import '../../helpers/sheetForm'
 import { describe, expect, it } from 'vitest'
 import { buildCompatibilityCounselorPrompt } from '@/lib/prompts/compatibilityCounselorPrompt'
 import { BETWEEN_TWO, PLAIN_WORDS } from '@/lib/prompts/counselorFree'

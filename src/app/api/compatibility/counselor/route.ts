@@ -72,6 +72,7 @@ import {
 import {
   buildCoupleSheetExtras,
   buildCoupleSheetNotes,
+  coupleKnown,
   coupleMissingNote,
   ensureCoupleSheet,
 } from '@/lib/compatibility/coupleSheetStore'
@@ -79,7 +80,7 @@ import type { MissingTable } from '@/lib/destiny/counselorSheet'
 import { answeredQuestions, failedAt } from '@/lib/destiny/mustTell'
 import { ASKED_ROWS } from '@/lib/destiny/rawTables/check'
 import { without } from '@/lib/destiny/rawTables/whole'
-import { counselorForm, usesSheet } from '@/lib/config/counselorForm'
+import { counselorForm, isLong, usesSheet } from '@/lib/config/counselorForm'
 import { getUserDisplayName } from '@/lib/user/displayName'
 import {
   BIRTH_TIMEZONE_REQUIRED_MESSAGE,
@@ -464,13 +465,6 @@ export async function POST(req: NextRequest) {
       counterpart?.relationNote,
       minor
     )
-    const systemPrompt =
-      buildCompatibilityCounselorPrompt(counselorLang, sources, {
-        mirrorUserLanguage: reply.mirrorUserLanguage,
-        birthTimeKnown: persons.every((p) => !isBirthTimeUnknown(p.time, p.timeUnknown)),
-        couple: !minor && mayBeACouple(counterpart?.relation),
-      }) + relationToneBlock
-
     // User prompt를 두 블록으로 분할 — multi-turn caching:
     //  - cachedUserContext: 두 사람의 차트와 분석 (테마·세션 무관, 진짜 안정)
     //  - userPrompt: 테마·시기 흐름·가이드·이력·질문 (테마 바뀌면 변동)
@@ -500,6 +494,14 @@ export async function POST(req: NextRequest) {
       texts: turnTexts,
       names: persons.map((p) => p.name),
     } satisfies CoupleTurnInput
+    const systemPrompt =
+      buildCompatibilityCounselorPrompt(counselorLang, sources, {
+        mirrorUserLanguage: reply.mirrorUserLanguage,
+        birthTimeKnown: persons.every((p) => !isBirthTimeUnknown(p.time, p.timeUnknown)),
+        couple: !minor && mayBeACouple(counterpart?.relation),
+        ...(isLong(form) ? coupleKnown(turnInput) : {}),
+      }) + relationToneBlock
+
     // 두 번 세어도 없는 표 — 덧붙는 표 뒤에서 이름을 말한다(원본 표에서만).
     const missingTables: MissingTable[] = []
     const { cachedUserContext, skyDetail, unavailable } = sheet
