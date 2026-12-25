@@ -611,9 +611,9 @@ export const say = {
             return `${josa(n, '은/는')} ${i ? '' : '나에게 '}${how}${more ? '좋고' : '좋아요'}`
           })
           .join(', ')}.`
-      : `On this day these are ${of.join(' and ')} hours. ${of
-          .map((n) => `${n} is ${n === best ? 'best' : 'good'} for you`)
-          .join(', ')}.`
+      : `On this day these are ${of
+          .map((n) => `${n} hours, ${n === best ? 'best' : 'good'} for you`)
+          .join(', and ')}.`
   },
   /**
    * The one Western reason of a day when it is no contact with the reader's own chart: what it is, and that it

@@ -913,7 +913,7 @@ describe('day sheet (mobile)', () => {
     await flushFrames()
     openFold()
     expect(fold().textContent).toContain(
-      'Best hours: 7:30 am – 11:30 am (Seoul time). On this day these are Water hours. Water is good for you.'
+      'Best hours: 7:30 am – 11:30 am (Seoul time). On this day these are Water hours, good for you.'
     )
     fireEvent.click(cell('2026-12-09'))
     await flushFrames()

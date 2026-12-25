@@ -421,11 +421,11 @@ describe('plain wording is honest and paired', () => {
     expect(say.bestHours('3–11 pm', 'en')).toBe('best 3–11 pm')
     // The same clock hours carry another element on another day, so the sentence says that they do.
     expect(say.hoursWhy(['Water'], undefined, 'en')).toBe(
-      'On this day these are Water hours. Water is good for you.'
+      'On this day these are Water hours, good for you.'
     )
     // The words of the line under the birthday, the best one first.
     expect(say.hoursWhy(['Water', 'Wood'], 'Wood', 'en')).toBe(
-      'On this day these are Wood and Water hours. Wood is best for you, Water is good for you.'
+      'On this day these are Wood hours, best for you, and Water hours, good for you.'
     )
     expect(say.hoursWhy(['물', '나무'], '나무', 'ko')).toBe(
       '이날 이때는 나무 · 물의 시간이에요. 나무는 나에게 가장 좋고, 물은 좋아요.'
