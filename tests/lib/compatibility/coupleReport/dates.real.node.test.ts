@@ -17,6 +17,7 @@ vi.mock('@/lib/db/prisma', () => {
 import { monthWindows } from '@/lib/calendar-engine/periodPillars'
 import { loadPlainMonth, natalLoader } from '@/app/calendar/plainMonthServer'
 import { markDays, monthsBetween } from '@/lib/compatibility/coupleReport/dates/dayMarks'
+import { daysLabel } from '@/lib/compatibility/coupleReport/dates/labels'
 import {
   pickEasyDay,
   pickGoodDays,
@@ -31,10 +32,11 @@ import {
   type PersonFacts,
 } from '@/lib/compatibility/coupleReport/facts/person'
 import type { CouplePersonInput } from '@/lib/compatibility/coupleReport/types'
-import { todayIn } from '@/lib/compatibility/coupleReport/write/dates'
+import { readCouple } from '@/lib/compatibility/coupleReport/write/couple'
+import { markForBoth, todayIn, writeDates } from '@/lib/compatibility/coupleReport/write/dates'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
 import { madeUpMarks } from './marks'
-import { DANA, dice, MAYA, NOW, OPTIONS, person, randomPair, SAMPLES } from './people'
+import { DANA, dice, inputOf, MAYA, NOW, OPTIONS, person, randomPair, SAMPLES } from './people'
 
 const read = (input: CouplePersonInput) => readPerson(input, OPTIONS)
 
@@ -206,6 +208,35 @@ describeRealEphemeris('the months we name', () => {
     expect(equal).toBeGreaterThan(0)
     expect(equal).toBeLessThan(easy / 2)
   })
+
+  it('say which of their days both calendars mark "take it easy"', async () => {
+    const grace = person('Grace', '1986-11-19', '11:30')
+    const tom = person('Tom', '1985-02-26', '03:10')
+    /** One month in the next eight weeks, and one that lies months away. */
+    const pairs = [[grace, tom] as const, SAMPLES.dating.people]
+    let far = 0
+    for (const people of pairs) {
+      const couple = readCouple(inputOf('married', people), OPTIONS)
+      const marked = await markForBoth(couple, OPTIONS)
+      const { months } = writeDates(couple, marked)
+      const { from, to, text } = months!.items[0]
+      far += from > marked.to ? 1 : 0
+      const [a, b] = await Promise.all(
+        couple.people.map((one) => markDays(one, { from, to, ...OPTIONS }))
+      )
+      const easy = [...a.keys()].filter((date) => a.get(date)!.easy && b.get(date)!.easy)
+      expect(marked.easyInMonth).toEqual(easy)
+      const said = /But take it easy on (.+)\.$/.exec(text.en)?.[1] ?? ''
+      expect(said.match(/\d+/g)?.map(Number) ?? []).toEqual(
+        easy.map((date) => Number(date.slice(8)))
+      )
+    }
+    expect(far).toBe(1)
+    expect(daysLabel(['2027-01-13', '2027-01-14', '2027-01-31', '2027-02-02'])).toEqual({
+      en: 'January 13, 14 and 31 and February 2',
+      ko: '1월 13일, 14일, 31일, 2월 2일',
+    })
+  }, 180_000)
 
   it('never need a clock of their own', () => {
     const twins = [person('A', '1990-02-04'), person('B', '1990-02-04')].map(read)

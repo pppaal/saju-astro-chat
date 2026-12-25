@@ -415,29 +415,44 @@ export const SAME_ANIMAL_TOO = {
 } as const satisfies Record<'day' | 'month' | 'year', Row>
 
 /**
- * Our calendar adds up everything about a day, and a good one can still have something against it. That
- * stands one tap away. {x} is what the day is for this birthday, from the rows below.
+ * Our calendar adds up everything about a day, and a good one can still have something against it. All
+ * of that stands one tap away, for both people. {x} is a list from the rows below.
  */
 export const DAY_AGAINST: Row = [
-  'Not everything speaks for it: {x}. Our calendar counts that, too, and the day is still good.',
-  '걸리는 것도 있어요. {x}. 저희 달력은 그것까지 따졌고, 그래도 좋은 날이에요.',
+  'Not everything speaks for it. {x} Our calendar counts all of that, and the day is still good.',
+  '걸리는 것도 있어요. {x} 저희 달력은 그것까지 다 따졌고, 그래도 좋은 날이에요.',
 ]
+/** The same under two days with one reason. */
+export const DAYS_AGAINST = {
+  day: ['Not everything speaks for {D}. {x}', '{D}에는 걸리는 것도 있어요. {x}'],
+  end: [
+    'Our calendar counts all of that, and it’s still a good time to ask.',
+    '저희 달력은 그것까지 다 따졌고, 그래도 물어보기 좋은 때예요.',
+  ],
+} as const satisfies Record<string, Row>
 
-export const AGAINST: Readonly<Record<HardFact, Row>> = {
-  acrossDay: [
-    'the {X} is the opposite of {N}’s {Y} day',
-    '{X|은} {N}이 태어난 {Y}의 날과 정반대예요',
-  ],
-  acrossYear: ['the {X} is the opposite of {N}’s {Y} year', '{X|은} {N}의 {Y}띠와 정반대예요'],
-  oddsDay: [
-    'the {X} doesn’t get along with {N}’s {Y} day',
-    '{X|은} {N}이 태어난 {Y}의 날과 사이가 나빠요',
-  ],
-  oddsYear: ['the {X} doesn’t get along with {N}’s {Y} year', '{X|은} {N}의 {Y}띠와 사이가 나빠요'],
-  holds: ['{Z} is hard on {N}’s birthday', '{N}의 사주에는 {Z|이} 부담이에요'],
-  drains: ['{Z} is hard on {N}’s birthday', '{N}의 사주에는 {Z|이} 부담이에요'],
-  weighs: ['{Z} is hard on {N}’s birthday', '{N}의 사주에는 {Z|이} 부담이에요'],
+/**
+ * What the animal of the day is to the animals of two birthdays. {S} is "the Ox", then "it". {o} is a
+ * list: "Ana’s Dog day or Pig year or with Ben’s Goat day".
+ */
+export const AGAINST = {
+  across: ['{S} is the opposite of {o}.', '{S}{o|과} 정반대예요.'],
+  odds: ['{S} doesn’t get along with {o}.', '{S}{o|과} 사이가 나빠요.'],
+  /** Their own kind, or the animal of the other one: nobody reads here that the two don't get along. */
+  rubs: ['{S} is hard on {o}.', '{S}{o}에는 부담이에요.'],
+} as const satisfies Record<string, Row>
+
+/** Between two animals of one person, and before the ones of the other person. */
+export const AGAINST_AND: Readonly<Record<keyof typeof AGAINST, readonly [string, string]>> = {
+  across: ['and', 'and of'],
+  odds: ['or', 'or with'],
+  rubs: ['and', 'and on'],
 }
+
+export const AGAINST_BIRTHDAY = {
+  one: ['{Z} is hard on {N}’s birthday.', '{N}의 사주에는 {Z|이} 부담이에요.'],
+  both: ['{Z} is hard on both your birthdays.', '두 분 사주에 다 {Z|이} 부담이에요.'],
+} as const satisfies Record<string, Row>
 
 /** One tap away, under the first date that names an animal or an element. */
 export const DAY_HOW: Row = [

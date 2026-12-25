@@ -16,12 +16,15 @@ import {
   ELEMENT_NAME,
   FEEDS,
   holds,
+  rubs,
   type SajuElement,
 } from '../facts/letters'
-import { rubsBirthday, yearIsSure, type PersonFacts } from '../facts/person'
+import { yearIsSure, type PersonFacts } from '../facts/person'
 import {
   AGAIN_TOO,
   AGAINST,
+  AGAINST_AND,
+  AGAINST_BIRTHDAY,
   DAY_AGAINST,
   DAY_FACT,
   DAY_FACT_TOO,
@@ -37,6 +40,7 @@ import {
   type DayFactKind,
   type HardFact,
 } from '../text/days'
+import { BIRTH_ANIMAL } from '../text/dates'
 import { bi, fill, fillPart, joined, withArticle } from '../text/fill'
 import { PICTURE_DAY } from '../text/why'
 import type { Bi, IsoDate, Who, Why } from '../types'
@@ -222,13 +226,72 @@ function agreeingFacts(couple: Couple, day: DayLetters, sides: Sides): DayFact[]
   ]
 }
 
-/** What points the other way than the mark, for the people the mark is about, the strongest first. */
-const against = (couple: Couple, day: DayLetters, sides: Sides): DayFact[] =>
-  (standing(sides)?.about ?? [])
-    .flatMap((who) =>
-      factsFor(couple, who, day).filter(({ kind }) => isHard(kind) !== (sides[who] === 'slow'))
-    )
-    .sort((p, q) => q.strength - p.strength)
+interface AgainstDay {
+  relation: keyof typeof AGAINST
+  half: 'day' | 'month' | 'year'
+  Y: Bi
+}
+
+/**
+ * Every letter of a birthday that the animal of the day is hard on, in all the ways our calendar
+ * counts. Snake and Monkey are old partners first of all, and so are Tiger and Pig.
+ */
+function animalsAgainst({ people }: Couple, who: Who, branch: string): AgainstDay[] {
+  const person = people[who]
+  const born: Array<[AgainstDay['half'], string]> = [['day', person.day.branch]]
+  if (person.timeKnown) born.push(['month', person.month.branch])
+  if (yearIsSure(person)) born.push(['year', person.year.branch])
+  return born.flatMap(([half, own]) => {
+    const tie = animalTie(branch, own)
+    if (tie === 'partner' || tie === 'team' || !rubs(branch, own)) return []
+    const isTheirs = tie === 'same' || hasAnimal(people[otherOf(who)], branch)
+    const relation = tie === 'across' ? tie : isTheirs ? 'rubs' : 'odds'
+    return [{ relation, half, Y: ANIMAL_NAME[ANIMAL_OF_BRANCH[own]] }]
+  })
+}
+
+/** The people whose birthday the element of the day is hard on, as our calendar counts it. */
+const pressedBy = ({ people }: Couple, { element }: DayLetters) =>
+  BOTH.filter((who) => people[who].presses.includes(element))
+
+/** "Dog day", "Dog day or Pig year", "Dog day, Rat month or Pig year" */
+const listed = (words: string[], last: string) =>
+  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${last} ${words.at(-1)}`
+
+/** Everything that speaks against a good day, for both people, whomever the mark is about. */
+export function sayAgainst(couple: Couple, day: DayLetters): Bi | null {
+  const said: Bi[] = []
+  const all = BOTH.map((who) => animalsAgainst(couple, who, day.branch))
+  for (const relation of ['across', 'odds', 'rubs'] as const) {
+    const [inside, between] = AGAINST_AND[relation]
+    const groups = BOTH.flatMap((who) => {
+      const N = hold(couple, { N: who })
+      const [first, ...others] = all[who]
+        .filter((fact) => fact.relation === relation)
+        .map(({ half, Y }) => fillPart(BIRTH_ANIMAL[half], { ...N, Y }))
+      if (!first) return []
+      /** "Ana’s Dog day or Pig year": her name once is enough. */
+      const more = others.map(({ en }) => en.slice(`${N.N.en}’s `.length))
+      const ko = [first, ...others].map((one) => one.ko).join(', ')
+      return [{ en: listed([first.en, ...more], inside), ko }]
+    })
+    if (!groups.length) continue
+    const o: Bi = {
+      en: groups.map(({ en }) => en).join(` ${between} `),
+      ko: groups.map(({ ko }) => ko).join(', '),
+    }
+    const X = ANIMAL_NAME[day.animal]
+    const S = said.length ? { en: 'it', ko: '' } : fillPart(['the {X}', '{X|은} '], { X })
+    said.push(fill(AGAINST[relation], { S, o }))
+  }
+  const Z = capital(ELEMENT_NAME[day.element])
+  const [first, second] = pressedBy(couple, day)
+  if (first !== undefined) {
+    const N = hold(couple, { N: first })
+    said.push(fill(AGAINST_BIRTHDAY[second === undefined ? 'one' : 'both'], { Z, ...N }))
+  }
+  return said.length ? joined(...said) : null
+}
 
 /**
  * How well the letters of a day explain its mark. 2: a fact for everybody the mark is about, and
@@ -241,14 +304,15 @@ export function explained(couple: Couple, day: DayLetters, sides: Sides): 0 | 1 
   const { mark, about } = found
   const facts = agreeingFacts(couple, day, sides)
   if (!about.every((who) => facts.some((one) => one.who === who || one.who === 'both'))) return 0
-  const isRubbed = about.some((who) => rubsBirthday(couple.people[who], day.branch))
-  const isAgainst = against(couple, day, sides).length > 0
-  if (mark === 'slowBoth') return isAgainst ? 0 : 2
+  if (mark === 'slowBoth') {
+    const isKind = about.some((who) => factsFor(couple, who, day).some(({ kind }) => !isHard(kind)))
+    return isKind ? 0 : 2
+  }
   /** Why is it only fine for Ben, when the same day is kind to him? Better one where it isn't. */
   const isKindToo =
     mark === 'goodAndFine' &&
     factsFor(couple, otherOf(about[0]), day).some(({ kind }) => !isHard(kind))
-  return isAgainst || isRubbed || isKindToo ? 1 : 2
+  return isKindToo || sayAgainst(couple, day) ? 1 : 2
 }
 
 /* ------------------------------------------------------------- the reason -- */
@@ -359,11 +423,8 @@ function sayFactToo(couple: Couple, fact: DayFact, before: DayFact, told: Told):
 /** One tap away: what speaks against a day that is still good, and how days are read, once. */
 function howOf(couple: Couple, day: DayLetters, sides: Sides, told: Told): Bi | undefined {
   const parts: Bi[] = []
-  const [other] = standing(sides)?.mark === 'slowBoth' ? [] : against(couple, day, sides)
-  if (other) {
-    const x = fillPart(AGAINST[other.kind as HardFact], holesOf(couple, other))
-    parts.push(fill(DAY_AGAINST, { x }))
-  }
+  const x = standing(sides)?.mark === 'slowBoth' ? null : sayAgainst(couple, day)
+  if (x) parts.push(fill(DAY_AGAINST, { x }))
   if (!told.explained) parts.push(bi(DAY_HOW))
   told.explained = true
   return parts.length ? joined(...parts) : undefined

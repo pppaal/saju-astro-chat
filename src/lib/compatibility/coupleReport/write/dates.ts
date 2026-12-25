@@ -72,17 +72,34 @@ export interface MarkedDays {
   to: IsoDate
   timeZone: string
   marks: readonly [DaysOf, DaysOf]
+  /** The days of the easiest month that both calendars mark "take it easy". */
+  easyInMonth: readonly IsoDate[]
 }
 
 export async function markForBoth(
-  { people: [a, b] }: Couple,
+  { form, people: [a, b] }: Couple,
   options: CoupleReportOptions
 ): Promise<MarkedDays> {
+  const { timeZone } = options
   const today = todayIn(options)
   const [from, to] = [plusDays(today, 1), plusDays(today, DAYS_SEARCHED)]
-  const range = { from, to, ...options }
-  const marks = [await markDays(a, range), await markDays(b, range)] as const
-  return { today, from, to, timeZone: options.timeZone, marks }
+  const mark = async (range: { from: IsoDate; to: IsoDate }) =>
+    [
+      await markDays(a, { ...range, ...options }),
+      await markDays(b, { ...range, ...options }),
+    ] as const
+  const marks = await mark({ from, to })
+
+  const best = form === 'crush' ? null : pickMonths(a, b, { today, timeZone }).best
+  const isMarked = best && best.from >= from && best.to <= to
+  const [ofA, ofB] = !best || isMarked ? marks : await mark(best)
+  const easyInMonth = best
+    ? [...ofA.keys()]
+        .filter((date) => date >= best.from && date <= best.to)
+        .filter((date) => ofA.get(date)!.easy && ofB.get(date)?.easy)
+        .sort()
+    : []
+  return { today, from, to, timeZone, marks, easyInMonth }
 }
 
 export function writeDates(couple: Couple, marked: MarkedDays): SharedDates {
@@ -110,7 +127,8 @@ export function writeDates(couple: Couple, marked: MarkedDays): SharedDates {
     months: writeMonths(
       couple,
       pickMonths(couple.people[0], couple.people[1], { today, timeZone }),
-      proposed
+      proposed,
+      marked.easyInMonth
     ),
     together: writeTogether(couple, today),
   }

@@ -3,10 +3,12 @@ import { dayLabel, monthDay, weekdayName } from '../dates/labels'
 import { lettersOf, type DayLetters } from '../dates/letters'
 import { weekdayOf, type DayForTwo } from '../dates/pickDays'
 import { ASK_DAY, DATES_TITLE, WHY_GOOD } from '../text/dates'
-import { bi, fill, withArticle } from '../text/fill'
+import { DAYS_AGAINST } from '../text/days'
+import { bi, fill, joined, withArticle } from '../text/fill'
 import type { Bi, DateGroup, IsoDate, Why } from '../types'
 import type { Couple } from './couple'
 import { kindClauses, type DayClause } from './dayClauses'
+import { sayAgainst } from './dayReasons'
 import { reason, wordsIn } from './reason'
 
 /** Two of them name a day: "January 4". */
@@ -47,6 +49,15 @@ function whyGood(couple: Couple, days: DayLetters[]): Why {
   )
 }
 
+/** One tap away: what speaks against these days, for both people. */
+function howOf(couple: Couple, days: DayLetters[]): Bi | undefined {
+  const said = days.flatMap((day) => {
+    const x = sayAgainst(couple, day)
+    return x ? [fill(DAYS_AGAINST.day, { D: monthDay(day.date), x })] : []
+  })
+  return said.length ? joined(...said, bi(DAYS_AGAINST.end)) : undefined
+}
+
 /** Only a day with something kind to say about one of the two. */
 export const canAskFor = (couple: Couple, date: IsoDate) =>
   kindClauses(couple, lettersOf(date)).length > 0
@@ -57,6 +68,8 @@ export function writeDaysToAsk(couple: Couple, found: DayForTwo[]): DateGroup | 
   const isFriday = ({ date }: DayForTwo) => weekdayOf(date) === FRIDAY
   const days = [...found].sort((p, q) => Number(isFriday(q)) - Number(isFriday(p)))
   const firstOther = days.find((day) => !isFriday(day))
+  const letters = days.map(({ date }) => lettersOf(date))
+  const how = howOf(couple, letters)
   return {
     title: bi(DATES_TITLE.ask),
     items: days.map(({ date }) => ({
@@ -70,9 +83,6 @@ export function writeDaysToAsk(couple: Couple, found: DayForTwo[]): DateGroup | 
               D: weekdayName(date),
             }),
     })),
-    why: whyGood(
-      couple,
-      days.map(({ date }) => lettersOf(date))
-    ),
+    why: { ...whyGood(couple, letters), ...(how && { how }) },
   }
 }

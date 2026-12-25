@@ -1,5 +1,5 @@
 /** The easiest month of the year for two. */
-import { yearSpanLabel } from '../dates/labels'
+import { daysLabel, yearSpanLabel } from '../dates/labels'
 import type { MonthForTwo, PickedMonths } from '../dates/pickMonths'
 import { ANIMAL_NAME, ANIMAL_OF_BRANCH } from '../facts/letters'
 import {
@@ -8,11 +8,12 @@ import {
   BEST_MONTH_FRAME,
   BIRTH_ANIMAL,
   DATES_TITLE,
+  EASY_IN_MONTH,
   MONTH_TIE,
   WHY_MONTH,
 } from '../text/dates'
 import { bi, fill, fillPart, joined } from '../text/fill'
-import type { Bi, DateGroup, Who } from '../types'
+import type { Bi, DateGroup, IsoDate, Who } from '../types'
 import { hold, type Couple } from './couple'
 import type { Proposed } from './dayList'
 import { animalFacts, isHard, isPictureOnly, STRENGTH } from './dayReasons'
@@ -61,7 +62,8 @@ function sayTie(couple: Couple, { kind, who, Y }: AnimalFact, i: number, all: An
 export function writeMonths(
   couple: Couple,
   { year, rest, best, only, tied }: PickedMonths,
-  proposed: Proposed
+  proposed: Proposed,
+  easyDays: readonly IsoDate[]
 ): DateGroup | null {
   if (!best) return null
   const X = ANIMAL_NAME[ANIMAL_OF_BRANCH[best.branch]]
@@ -85,7 +87,11 @@ export function writeMonths(
         to,
         /** The month is often a year away, and the days above it are next week. */
         label: yearSpanLabel(from, to),
-        text: joined(fill(frame, { Y }), idea),
+        text: joined(
+          fill(frame, { Y }),
+          idea,
+          ...(easyDays.length ? [fill(EASY_IN_MONTH, { D: daysLabel(easyDays) })] : [])
+        ),
       },
     ],
     why: whys.find(({ text }) => wordsIn(text.en) <= MOST_WORDS) ?? whys[whys.length - 1],

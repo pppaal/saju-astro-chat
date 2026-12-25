@@ -989,6 +989,12 @@ export const BEST_MONTH: readonly ToDo[] = [
   },
 ]
 
+/** The easiest month has days that both calendars mark "take it easy", and it says which. */
+export const EASY_IN_MONTH: Row = [
+  'But take it easy on {D}.',
+  '다만 {D|은} 둘 다 쉬어 가는 날이에요.',
+]
+
 /** Couples who live together do their taxes in April. */
 export const BEST_MONTH_APRIL: Row = [
   'The taxes are due in it, so do them at one table.',

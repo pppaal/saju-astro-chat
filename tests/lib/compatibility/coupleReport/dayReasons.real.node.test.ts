@@ -65,6 +65,17 @@ const QUARREL =
   )
 const quarrel = (a: string, b: string) =>
   QUARREL.includes(`${a}-${b}`) || QUARREL.includes(`${b}-${a}`)
+/** Two more lists of the old books, and an animal that is hard on its own kind. */
+const HARM_AND_BREAK =
+  'Rat-Goat Ox-Horse Rabbit-Dragon Monkey-Pig Rooster-Dog Rat-Rooster Ox-Dragon Rabbit-Horse Dog-Goat'
+const HARD_ON_ITSELF = ['Dragon', 'Horse', 'Rooster', 'Pig']
+const isHardOn = (a: string, b: string) =>
+  !partners(a, b) &&
+  !oneTeam(a, b) &&
+  (opposite(a, b) ||
+    quarrel(a, b) ||
+    HARM_AND_BREAK.split(' ').some((pair) => pair === `${a}-${b}` || pair === `${b}-${a}`) ||
+    (a === b && HARD_ON_ITSELF.includes(a)))
 
 /* ------------------------------------------------- what a sentence says -- */
 
@@ -278,24 +289,47 @@ function markFor([a, b]: Side[], names: string[]): string | null {
   return a === 'fine' && b === 'good' ? `Good for ${names[1]}, fine for ${names[0]}` : null
 }
 
-/** What stands one tap away when something speaks against a day that is still good. */
-function againstOf({ couple }: Case, item: MarkedDate): string[] {
-  const said = /^Not everything speaks for it: (.+?)\. Our calendar/.exec(item.why.how?.en ?? '')
+/** Everything the letters of a day have against the two of them, in this file's own words. */
+function hardOnThem({ couple }: Case, date: string): string[] {
+  const day = dayOf(date)
+  return couple.people.flatMap((person, i) => {
+    const births = [
+      ['day', title(person.animal)],
+      ...(person.timeKnown ? [['month', monthOf(person)]] : []),
+      ['year', title(person.yearAnimal)],
+    ]
+    const presses: readonly string[] = person.presses
+    return [
+      ...births
+        .filter(([, animal]) => isHardOn(day.animal, animal))
+        .map(([half, animal]) => `${couple.names[i]} ${animal} ${half}`),
+      ...(presses.includes(calendarName(day.element)) ? [`${couple.names[i]} ${day.element}`] : []),
+    ]
+  })
+}
+
+/** The same, read from what stands one tap away. */
+function saidAgainst({ couple }: Case, item: MarkedDate): string[] {
+  const said = /^Not everything speaks for it\. (.+) Our calendar counts all of that/.exec(
+    item.why.how?.en ?? ''
+  )
   if (!said) return []
-  const day = dayOf(item.from)
-  const wrong = (person: PersonFacts) => {
-    const element = /^(\w+) is hard on .+ birthday$/.exec(said[1])
-    if (element) {
-      const presses: readonly string[] = person.presses
-      return element[1] !== day.element || !presses.includes(calendarName(day.element))
-    }
-    const [, animal, birth, half] = /^the (\w+) .+’s (\w+) (day|year)$/.exec(said[1])!
-    const own = title(half === 'day' ? person.animal : person.yearAnimal)
-    const isTrue = said[1].includes('opposite') ? opposite(animal, birth) : quarrel(animal, birth)
-    return animal !== day.animal || own !== birth || !isTrue
+  const names = couple.names.map(String)
+  const found: string[] = []
+  let who = ''
+  for (const [, name, animal, half, element, of] of said[1].matchAll(
+    new RegExp(
+      `(${names.join('|')})’s (?=\\w+ (?:day|month|year))|(${ANIMALS.join('|')}) (day|month|year)|(\\w+) is hard on (${names.map((name) => `${name}’s birthday`).join('|')}|both your birthdays)`,
+      'g'
+    )
+  )) {
+    if (name) who = name
+    if (animal) found.push(`${who} ${animal} ${half}`)
+    if (!element) continue
+    const about = of.startsWith('both') ? names : [of.split('’')[0]]
+    found.push(...about.map((one) => `${one} ${element}`))
   }
-  const about = couple.people.filter((_, i) => said[1].includes(`${couple.names[i]}’s`))
-  return about.length === 1 && !wrong(about[0]) ? [] : [`${item.label.en} | ${said[0]}`]
+  return found
 }
 
 /* ------------------------------------------------------------ the dates -- */
@@ -320,7 +354,8 @@ function casesOn(today: string, count: number, from = 0): Case[] {
     const [first, last] = [plusDays(today, 1), plusDays(today, 56)]
     const marks = [madeUpMarks(next, first, last), madeUpMarks(next, first, last)] as const
     const { timeZone } = options
-    const dates = writeDates(couple, { today, from: first, to: last, timeZone, marks })
+    const range = { today, from: first, to: last, timeZone, marks }
+    const dates = writeDates(couple, { ...range, easyInMonth: [] })
     return { couple, marks, dates }
   })
 }
@@ -384,10 +419,43 @@ describeRealEphemeris('the dates for two', () => {
     }
   })
 
-  it('name one tap away what speaks against a day that is still good, and it is true', () => {
-    const named = everyDay.filter(([, { why }]) => why.how?.en.startsWith('Not everything'))
-    expect(named.length).toBeGreaterThan(10)
-    expect(everyDay.flatMap(([one, item]) => againstOf(one, item))).toEqual([])
+  it('name one tap away everything that speaks against a good day, and nothing else', () => {
+    const good = everyDay.filter(([, { mark }]) => mark.en.startsWith('Good for'))
+    const named = good.filter(([one, { from }]) => hardOnThem(one, from).length > 0)
+    expect(named.length).toBeGreaterThan(50)
+    for (const [one, item] of good) {
+      const said = saidAgainst(one, item).sort()
+      expect(said, item.why.how?.en).toEqual(hardOnThem(one, item.from).sort())
+    }
+    expect(everyDay.some(([, { why }]) => /undefined|\{/.test(why.how?.ko ?? ''))).toBe(false)
+  })
+
+  it('tell a crush, too, what speaks against the days to ask for', () => {
+    const options = { now: new Date('2026-12-23T18:00:00Z'), timeZone: 'America/New_York' }
+    const [from, to] = ['2026-12-24', '2027-02-17']
+    let seen = 0
+    for (let i = 0; i < 60; i++) {
+      const couple = readCouple(inputOf('crush', randomPair(i)), options)
+      const next = dice(i)
+      const marks = [madeUpMarks(next, from, to), madeUpMarks(next, from, to)] as const
+      const { timeZone } = options
+      const range = { today: '2026-12-23', from, to, timeZone, marks, easyInMonth: [] }
+      const { good } = writeDates(couple, range)
+      if (!good) continue
+      const how = good.why.how?.en ?? ''
+      for (const { from: date, label } of good.items) {
+        const [, day] = label.en.split(', ')
+        const against = hardOnThem({ couple, marks, dates: writeDates(couple, range) }, date)
+        expect(how.includes(`Not everything speaks for ${day}. `), how).toBe(against.length > 0)
+        seen += against.length > 0 ? 1 : 0
+      }
+    }
+    expect(seen).toBeGreaterThan(20)
+  })
+
+  it('never say of a day that is hard on them that not everything speaks for it', () => {
+    const slow = everyDay.filter(([, { mark }]) => !mark.en.startsWith('Good for'))
+    expect(slow.some(([, { why }]) => why.how?.en.startsWith('Not everything'))).toBe(false)
   })
 
   it('never call a day only fine for somebody whom another date said it helps', () => {
@@ -511,6 +579,7 @@ describeRealEphemeris('the dates for two', () => {
       to,
       timeZone: options.timeZone,
       marks,
+      easyInMonth: [],
     })
     expect(dates.days).toBeNull()
     expect(dates.good?.items.length).toBeGreaterThan(0)

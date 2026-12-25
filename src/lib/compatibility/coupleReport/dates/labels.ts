@@ -73,6 +73,24 @@ export function spanLabel(from: IsoDate, to: IsoDate): Bi {
     : { en: `${start.en} to ${end.en}`, ko: `${start.ko}부터 ${end.ko}까지` }
 }
 
+/** "January 13, 14 and 31 and February 2" */
+export function daysLabel(dates: readonly IsoDate[]): Bi {
+  const months = [...new Set(dates.map((date) => partsOf(date).month))]
+  const inWords = months.map((month) => {
+    const numbers = dates.map(partsOf).flatMap((date) => (date.month === month ? date.day : []))
+    const last = numbers.length > 1 ? ` and ${numbers.at(-1)}` : ''
+    const first = numbers.length > 1 ? numbers.slice(0, -1) : numbers
+    return {
+      en: `${MONTHS[month - 1]} ${first.join(', ')}${last}`,
+      ko: `${month}월 ${numbers.map((day) => `${day}일`).join(', ')}`,
+    }
+  })
+  return {
+    en: inWords.map(({ en }) => en).join(' and '),
+    ko: inWords.map(({ ko }) => ko).join(', '),
+  }
+}
+
 /** "June 5 to July 6, 2027", "December 7, 2027 to January 4, 2028" */
 export function yearSpanLabel(from: IsoDate, to: IsoDate): Bi {
   const [first, last] = [partsOf(from).year, partsOf(to).year]

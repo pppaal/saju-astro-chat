@@ -76,7 +76,15 @@ function madeUpDates(input: CoupleReportInput, seed: number): SharedDates {
   const marks = [madeUpMarks(next, FROM, TO), madeUpMarks(next, FROM, TO)] as const
   const { timeZone } = OPTIONS
   const couple = readCouple(input, OPTIONS)
-  return writeDates(couple, { today: '2026-12-23', from: FROM, to: TO, timeZone, marks })
+  const easyInMonth = seed % 2 ? [] : ['2027-01-13', '2027-01-14', '2027-02-02']
+  return writeDates(couple, {
+    today: '2026-12-23',
+    from: FROM,
+    to: TO,
+    timeZone,
+    marks,
+    easyInMonth,
+  })
 }
 
 beforeAll(async () => {
