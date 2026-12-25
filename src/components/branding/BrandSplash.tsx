@@ -27,12 +27,7 @@ interface BrandSplashProps {
  */
 // 스트리밍 중 부모(타로 페이지)가 부분 해석 업데이트로 자주 리렌더돼도, props 가
 // 같으면 이 로딩 화면은 다시 그리지 않는다 — 로딩 애니메이션 렉 방지.
-function BrandSplash({
-  message,
-  submessage,
-  size = 120,
-  variant = 'dark',
-}: BrandSplashProps) {
+function BrandSplash({ message, submessage, size = 120, variant = 'dark' }: BrandSplashProps) {
   const isLight = variant === 'light'
   return (
     <main
