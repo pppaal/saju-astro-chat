@@ -46,6 +46,8 @@ export interface ClaudeSSEOptions extends CallClaudeOptions {
   maxContinuations?: number
   /** Continuation 누적 출력 절대 cap (chars). 기본 24000 (~12k tokens). */
   maxTotalOutputChars?: number
+  /** 이 시각(ms)에 쓰던 답을 멈춘다 — enableContinuation 일 때만(claudeWithContinuation). */
+  deadlineAt?: number
   /**
    * 라우트의 `req.signal` 을 넘기면 클라이언트 연결이 끊겼을 때 (탭 닫기,
    * 컴포넌트 unmount, 사용자 abort) 업스트림 Anthropic fetch 도 같이 abort
@@ -72,6 +74,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
     enableContinuation,
     maxContinuations,
     maxTotalOutputChars,
+    deadlineAt,
     abortSignal,
     ...claudeOpts
   } = opts
@@ -103,6 +106,7 @@ export async function streamClaudeAsSSE(opts: ClaudeSSEOptions): Promise<Respons
         ...claudeOpts,
         maxContinuations,
         maxTotalOutputChars,
+        deadlineAt,
         abortSignal: pipelineAbort.signal,
         onTruncated: () => {
           truncated = true

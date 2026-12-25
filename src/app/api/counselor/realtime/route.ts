@@ -51,6 +51,8 @@ const idemStore = createIdempotencyStore('counselor-realtime')
 
 import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
+import { rememberAnswers } from '@/lib/counselor/priorAnswer'
+import { counselorStreamLimits } from '@/lib/counselor/streamLimits'
 import { cacheGet, cacheSet } from '@/lib/cache/redis-cache'
 import { getUserDisplayName, sanitizeDisplayName } from '@/lib/user/displayName'
 import { currentManAge } from '@/lib/datetime/currentAge'
@@ -81,8 +83,9 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// 생각을 먼저 하는 모델이라 긴 답 하나가 2분에 닿을 수 있다. 환불이 돌 틈까지 둔다.
-export const maxDuration = 180
+// 긴 답 하나가 4분을 넘을 수 있다. 답은 285초에 스스로 멈추고 저장된다(counselor/streamLimits). 무료 요금제의 끝이
+// 300초라, 요금제를 확인하기 전에는 더 올리지 않는다: 허락보다 큰 값은 배포 전체를 막는다.
+export const maxDuration = 300
 
 interface ChatMessage {
   role: 'user' | 'assistant'
@@ -177,6 +180,7 @@ export async function POST(req: NextRequest) {
   // 이 요청의 시계 — 한 번만 읽어 컨텍스트('오늘'·세운·트랜짓)와 [Age today] 가 같은 순간을
   // 본다. 예전엔 두 곳이 따로 new Date() 를 읽어 자정·생일 경계에서 나이와 날짜가 갈릴 수 있었다.
   const now = new Date()
+  const startedAt = now.getTime()
   // 0) CSRF — this route bypasses withApiMiddleware, so guard the origin
   // explicitly. Without it, any third-party page could POST in a logged-in
   // user's browser (cookie auth) and burn their session credits.
@@ -573,7 +577,10 @@ export async function POST(req: NextRequest) {
     // 턴마다 박힌 sources 태그로 판정하고, 태그 없는 옛 턴은 '둘 다'로 본다(보수적).
     const inScope = scopePriorTurns(dialogTurns.slice(0, -1), sources, lang === 'en' ? 'en' : 'ko')
     // 연락처·ID 번호는 모델에 보내기 전에 가린다(H9) — 질문·첨부·이전 턴 모두.
-    const priorTurns = redactPersonalDataInTurns(sanitizePriorTurns(inScope))
+    // 긴 답은 짧은 기억으로 바꿔 싣는다(counselor/priorAnswer) — 8,000자에서 자르면 뒤쪽을 잊는다.
+    const priorTurns = redactPersonalDataInTurns(
+      sanitizePriorTurns(rememberAnswers(inScope, { long: isLong(form) }))
+    )
     const rawUserPromptRaw = dialogTurns[dialogTurns.length - 1]?.content ?? ''
     if (!rawUserPromptRaw.trim()) {
       return NextResponse.json({ error: 'empty_message' }, { status: 400 })
@@ -761,12 +768,10 @@ export async function POST(req: NextRequest) {
       priorTurns,
       // 모델·effort·thinking 은 비용 정책(SSOT, llm-policy 의 counselor.realtime)이
       // 정한다 — 여기서 모델을 고르지 않는다. 사주+점성 통합 reasoning 과 자연스러운
-      // 톤이 핵심. cap 은 2500→3500→6000(정책 cap 도 6000) — 풍부한 풀이판의 전체 풀이(EN 약
-      // 1,300단어 · KO 약 4,000자)가 이어쓰기 없이 한 요청에 끝나게. 짧은 질문은 그만큼 짧게 끝난다.
+      // 톤이 핵심. 길이와 멈추는 시각은 두 상담 라우트가 함께 쓴다(counselor/streamLimits).
       feature: 'counselor.realtime',
-      maxTokens: 10000,
+      ...counselorStreamLimits('counselor.realtime', form, startedAt),
       // maxTokens 도달해도 자동 이어쓰기 — 답이 중간에 안 잘림.
-      // 운명상담사도 본문 깊게 답할 때 종종 cap 도달.
       enableContinuation: true,
       // 0.5 → 0.7 — 비유·스토리텔링이 핵심인 채널이라 약간 풀어준다.
       // (타로 interpret-stream 도 0.7 사용 중) 샘플링 파라미터를 거부하는 모델이면

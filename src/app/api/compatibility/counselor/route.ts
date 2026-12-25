@@ -18,6 +18,8 @@ import { consumeCredits } from '@/lib/credits/creditService'
 import { makeChargedRefunder } from '@/lib/api/chargedRefund'
 import { CREDIT_COSTS } from '@/lib/config/creditCosts'
 import { ensureCounselorSessionRecord } from '@/lib/counselor/ensureSessionRecord'
+import { rememberAnswers } from '@/lib/counselor/priorAnswer'
+import { counselorStreamLimits } from '@/lib/counselor/streamLimits'
 import { createIdempotencyStore, idemContentTag } from '@/lib/api/idempotency'
 import {
   streamCachedAnswer,
@@ -89,12 +91,13 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// 생각을 먼저 하는 모델이라 긴 답 하나가 2분에 닿을 수 있다. 환불이 돌 틈까지 둔다.
-export const maxDuration = 180
+// 긴 답 하나가 4분을 넘을 수 있다 — 운명 상담사 라우트와 같은 까닭, 같은 값.
+export const maxDuration = 300
 
 import { clampMessages, buildPersonSeed } from './routeSupport'
 
 export async function POST(req: NextRequest) {
+  const startedAt = Date.now()
   // Hoisted to function scope so the outer catch can refund a credit that was
   // charged before a failure (e.g. a throw during chart building, which the
   // stream's own onFailure/claudeErr refunds never reach). refundKey is the
@@ -410,9 +413,16 @@ export async function POST(req: NextRequest) {
     // is for the user's new question (containsForbidden above), not for replays.
     // Contact details / ID numbers are masked before anything reaches the model (H9) — the
     // question, the attachment and the replayed turns alike.
+    const form = counselorForm()
     const priorTurns =
       lastUserIdxInDialog >= 0
-        ? redactPersonalDataInTurns(sanitizePriorTurns(dialogTurns.slice(0, lastUserIdxInDialog)))
+        ? redactPersonalDataInTurns(
+            sanitizePriorTurns(
+              // Long answers go back as a short memory (counselor/priorAnswer): cut at 8000 they
+              // would lose their later parts.
+              rememberAnswers(dialogTurns.slice(0, lastUserIdxInDialog), { long: isLong(form) })
+            )
+          )
         : []
     // sanitizeForXmlTagBoundary replaces `<`/`>` with full-width chars so
     // attacker text in the question can't break out of the adjacent
@@ -479,7 +489,6 @@ export async function POST(req: NextRequest) {
     // 가 만든다(라우트·덤프 하네스·정확도 테스트가 같은 함수). 날짜 의존 Timing 블록은 맨 끝 —
     // 안정 prefix 뒤에 붙어 하루 단위로만 바뀐다(compatTimingCache).
     // 계산 원본 표는 태어난 부분과 오늘 부분을 따로 저장해 둔다(coupleSheetStore). 긴 답과 짧은 답이 같이 쓴다.
-    const form = counselorForm()
     const sheet = usesSheet(form)
     const turnTexts = timeTexts(rawUserQuestion, priorTurns)
     const turnInput = {
@@ -675,10 +684,9 @@ export async function POST(req: NextRequest) {
         // 모델은 비용 정책(SSOT, llm-policy)이 정한다 — feature 라벨만 넘긴다.
         // 운명 상담사와 같은 깊이·톤. 캐싱(1h)으로 컨텍스트 비용 회수.
         feature: 'compatibility.counselor',
-        // maxTokens 10000(생각 포함) + continuation hook — 도달해도 자동으로 이어
-        // 써서 답이 절대 중간에 안 잘림 (최대 2회 continuation, 누적 24000
-        // chars 절대 cap). claudeWithContinuation 참고.
-        maxTokens: 10000,
+        // 길이와 멈추는 시각은 두 상담 라우트가 함께 쓴다(counselor/streamLimits). maxTokens 에 닿아도
+        // 자동으로 이어 쓴다(claudeWithContinuation).
+        ...counselorStreamLimits('compatibility.counselor', form, startedAt),
         enableContinuation: true,
         temperature: 0.7,
         timeoutMs: 80000,

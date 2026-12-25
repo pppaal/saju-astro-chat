@@ -236,8 +236,9 @@ function chartOrNull(person: SheetPerson): ZiweiChart | null {
   try {
     return ziweiChartOf(person)
   } catch (err) {
+    // 엔진의 글에는 받은 출생이 들어갈 수 있다 — 어떤 오류인지만 적는다.
     logger.warn('[rawTables] Zi Wei chart unavailable', {
-      err: err instanceof Error ? err.message : String(err),
+      err: err instanceof Error ? err.name : 'unknown',
     })
     return null
   }

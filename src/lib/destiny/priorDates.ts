@@ -23,14 +23,15 @@ const WEEKDAY = /\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b|[월화수목금
 const YEAR = /(?<!\d)20\d\d(?!\d)/
 
 /** 달이나 요일을 말한 문장 2, 해만 말한 문장 1, 때가 없으면 0. */
-const weightOf = (s: string): number =>
+export const weightOf = (s: string): number =>
   EN_MONTH.test(s) || KO_MONTH.test(s) || WEEKDAY.test(s) ? 2 : YEAR.test(s) ? 1 : 0
 
-/** 답 → 문장들. 화면 표시(굵게 · 머리말 · 목록)와 끝의 이어 묻기 줄은 뺀다. */
-function sentencesOf(answer: string): string[] {
+/** 답 → 문장들. 화면 표시(굵게 · 머리말 · 목록), 표의 줄, 끝의 이어 묻기 줄은 뺀다. */
+export function sentencesOf(answer: string): string[] {
   return answer
     .split('||FOLLOWUP||')[0]
     .split('\n')
+    .filter((l) => !/^\s*\|/.test(l))
     .map((l) =>
       l
         .replace(/^\s*(?:#{1,6}\s+|[-*•]\s+|\d+\.\s+|>\s+)/, '')

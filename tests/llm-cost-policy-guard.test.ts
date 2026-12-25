@@ -20,6 +20,8 @@ import {
   modelSupportsPrefill,
 } from '@/lib/config/llm-policy'
 import { PREMIUM_CLAUDE_MODEL } from '@/lib/llm/claude'
+import { COUNSELOR_MESSAGE_LIMITS } from '@/lib/constants/api-limits'
+import { counselorStreamLimits, SOFT_STOP_MS } from '@/lib/counselor/streamLimits'
 
 const API_ROOT = resolve(process.cwd(), 'src/app/api')
 
@@ -78,32 +80,56 @@ describe('LLM 비용 정책 가드(=훅) — 모델 선택 분산 재발 방지'
     expect(p.thinking).toBe('off')
   })
 
-  it('상담 정책: effort medium 명시 + 생각 몫을 더한 출력 cap 10000, thinking 필드 없음', () => {
+  it('상담 정책: effort medium 명시 + 긴 답과 생각 몫이 든 출력 cap 32000, thinking 필드 없음', () => {
     expect(resolveLlmPolicy('counselor.realtime')).toEqual({
       model: 'claude-opus-5-6',
-      maxOutputTokens: 10000,
-      maxContinuations: 2,
-      maxTotalOutputChars: 24000,
+      maxOutputTokens: 32000,
+      maxContinuations: 1,
+      maxTotalOutputChars: 60000,
       effort: 'medium',
     })
     expect(resolveLlmPolicy('compatibility.counselor')).toEqual({
       model: 'claude-opus-5-6',
-      maxOutputTokens: 10000,
-      maxContinuations: 2,
-      maxTotalOutputChars: 24000,
+      maxOutputTokens: 32000,
+      maxContinuations: 1,
+      maxTotalOutputChars: 60000,
       effort: 'medium',
     })
   })
 
-  it('두 상담 라우트는 정책 cap 을 그대로 요청한다 (라우트 값이 낮으면 생각이 답을 자른다)', () => {
+  it('두 상담 라우트는 정책 cap 을 그대로 요청하고, 함수가 죽기 전에 스스로 멈춘다', () => {
     for (const [route, feature] of [
       ['counselor/realtime', 'counselor.realtime'],
       ['compatibility/counselor', 'compatibility.counselor'],
     ] as const) {
+      const policy = resolveLlmPolicy(feature)
+      // 라우트 값이 낮으면 생각이 답을 자른다.
+      expect(counselorStreamLimits(feature, 'long', 1_000)).toEqual({
+        maxTokens: policy.maxOutputTokens,
+        maxContinuations: policy.maxContinuations,
+        maxTotalOutputChars: policy.maxTotalOutputChars,
+        deadlineAt: 1_000 + SOFT_STOP_MS,
+      })
+      // 짧은 모양들은 전과 같다.
+      for (const form of ['sheet', 'rules'] as const)
+        expect(counselorStreamLimits(feature, form, 0)).toEqual({
+          maxTokens: 10000,
+          maxContinuations: 2,
+          maxTotalOutputChars: 24000,
+          deadlineAt: SOFT_STOP_MS,
+        })
       const src = readFileSync(join(API_ROOT, route, 'route.ts'), 'utf8')
-      expect(src, route).toContain(`maxTokens: ${resolveLlmPolicy(feature).maxOutputTokens},`)
-      expect(Number(/maxDuration = (\d+)/.exec(src)?.[1]), route).toBeGreaterThanOrEqual(180)
+      expect(src, route).toContain(`...counselorStreamLimits('${feature}', form, startedAt),`)
+      expect(src, route).not.toMatch(/maxTokens: \d/)
+      const seconds = Number(/maxDuration = (\d+)/.exec(src)?.[1])
+      expect(seconds, route).toBe(300)
+      // 저장하고 닫을 시간이 남는다.
+      expect(seconds * 1000 - SOFT_STOP_MS).toBeGreaterThanOrEqual(10_000)
     }
+    // 저장하는 쪽이 받아 주는 길이 안에 있다.
+    expect(resolveLlmPolicy('counselor.realtime').maxTotalOutputChars).toBeLessThan(
+      COUNSELOR_MESSAGE_LIMITS.ANSWER
+    )
   })
 
   it("thinking 'off' 정책은 effort 를 high 이하로 둔다 (between_tools 는 xhigh/max 에서 400)", () => {

@@ -895,8 +895,9 @@ describe('/api/counselor/realtime — astro-only data path and the rich voice', 
         { role: 'user', content: 'What if she says no?' },
       ],
     })
-    // 8,000자에서 잘린 답에는 그 문장이 없지만, 줄에는 남는다.
-    expect(JSON.stringify(arg.priorTurns)).not.toContain('March 5')
+    // 8,000자를 넘는 답은 앞에서 자르지 않고 짧은 기억으로 간다 — 끝의 날도 남고, 줄에도 있다.
+    expect(arg.priorTurns[1].content.length).toBeLessThan(4_001)
+    expect(arg.priorTurns[1].content).toContain('Your good time is March 5 to April 4, 2027.')
     expect(arg.userPrompt).toMatch(
       /\n\[Dates you already gave\] [^\n]+\n- Your good time is March 5 to April 4, 2027\.\n- Send the email on Tuesday, December 29\.\n\n/
     )
