@@ -18,6 +18,11 @@
   background: var(--site-paper-deep);
 }
 
+/* The ink deck is a little taller. */
+.card[data-look='ink'] {
+  aspect-ratio: 3 / 5;
+}
+
 /* ---------- MovingCard ---------- */
 
 .layers {

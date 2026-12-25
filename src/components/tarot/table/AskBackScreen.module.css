@@ -1,0 +1,110 @@
+/* 적은 질문은 작게 다시 보여 준다. 긴 글은 석 줄까지. */
+.recap {
+  display: -webkit-box;
+  margin: 0 0 8px;
+  overflow: hidden;
+  color: var(--ink3);
+  font: italic 500 19px/1.25 var(--italic);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.title {
+  composes: title from './TarotTable.module.css';
+}
+
+.options {
+  margin-top: 14px;
+  border-top: var(--site-line);
+}
+
+.option {
+  --min: 56px;
+  --pad: 6px 0;
+
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border-bottom: var(--site-line);
+  font: 400 19px/1.2 var(--sans);
+  text-align: left;
+}
+
+.option svg {
+  flex: none;
+  opacity: 0.75;
+}
+
+.option:active {
+  background: var(--lift);
+}
+
+.own {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 2px;
+  border-bottom: 2px solid var(--ink);
+}
+
+.own textarea {
+  flex: 1;
+  min-width: 0;
+  height: 54px;
+  max-height: 104px;
+  padding: 13px 0 8px;
+  border: 0;
+  background: none;
+  caret-color: var(--seal);
+  color: var(--ink);
+  font: italic 500 21px/1.35 var(--italic);
+  resize: none;
+  field-sizing: content;
+}
+
+@supports (field-sizing: content) {
+  .own textarea {
+    height: auto;
+    min-height: 54px;
+  }
+}
+
+.own textarea::placeholder {
+  color: var(--ink3);
+  opacity: 1;
+}
+
+/* 아래 여백은 이 단추 몫이다(scene.module.css). */
+.skip {
+  padding-bottom: max(4px, env(safe-area-inset-bottom, 0px));
+}
+
+/* 화면을 읽어 주는 기능에만 들린다. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-height: 639px) {
+  .option {
+    --min: 51px;
+
+    font-size: 18px;
+  }
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .recap {
+    font-size: 21px;
+  }
+
+  .option:hover {
+    background: var(--lift);
+  }
+}

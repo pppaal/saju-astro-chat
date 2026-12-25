@@ -1,0 +1,33 @@
+/* 메뉴는 상 밖(<body> 끝)에 걸린다. 그래서 상의 이름 대신 사이트의 이름(--site-…)만 쓴다. */
+.top {
+  display: grid;
+  padding-block: var(--site-gap-2);
+  border-top: var(--site-line);
+}
+
+.row,
+.set {
+  --min: 48px;
+  --pad: 0;
+
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  color: var(--site-ink);
+  font-size: 1.125rem;
+  text-align: left;
+  text-decoration: none;
+}
+
+.set {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .row:hover {
+    color: var(--site-seal-deep);
+  }
+}

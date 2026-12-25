@@ -1,5 +1,6 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useI18n } from '@/i18n/I18nProvider'
 import { KO_ENABLED } from '@/i18n/localeSwitch'
 import { Button, IconButton } from './Button'
@@ -14,8 +15,15 @@ import styles from './site.module.css'
 
 const LOGIN_PANEL_ID = 'site-menu-login'
 
-/** The menu: our services, the visitor's own things, then the small links. */
-export default function SiteMenu({ locale, onClose }: { locale: SiteLocale; onClose: () => void }) {
+interface SiteMenuProps {
+  locale: SiteLocale
+  onClose: () => void
+  /** What this page adds (SiteHeader's menuTop). */
+  top?: ReactNode
+}
+
+/** The menu: what this page adds, our services, the visitor's own things, then the small links. */
+export default function SiteMenu({ locale, onClose, top }: SiteMenuProps) {
   const { isAuthed, userName, loginPanelOpen, openLoginPanel, accountLinks, signOutNow } =
     useMenuAccount(true, onClose)
   const { setLocale } = useI18n()
@@ -33,6 +41,8 @@ export default function SiteMenu({ locale, onClose }: { locale: SiteLocale; onCl
           <CloseMark />
         </IconButton>
       </div>
+
+      {top}
 
       <nav aria-label={ko ? '메뉴' : 'Menu'}>
         <ul className={styles.menuPlaces}>

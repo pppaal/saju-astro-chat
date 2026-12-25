@@ -186,3 +186,6 @@ npm test            # vitest run (~2.5 min for the full suite)
 ## License
 
 [MIT](LICENSE) © 2026 DestinyPal
+
+The pictures of the ink tarot deck (`public/images/tarot/ink-v1`, `src/lib/tarot/inkDeck`) are not under the MIT
+License: all rights reserved. See the exception at the end of [`LICENSE`](LICENSE).

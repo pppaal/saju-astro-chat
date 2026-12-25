@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 
+import { START_READING } from '../fixtures/tarot'
 import { TestHelpers } from '../fixtures/test-helpers'
 
 const hasAny = (text: string | null, keywords: string[]) => {
@@ -60,7 +61,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('Tell me about my past, present, and future')
-    await page.getByRole('button', { name: 'Start reading' }).click()
+    await page.getByRole('button', { name: START_READING }).click()
 
     await helpers.waitForAnyText(['past', 'present', 'future', 'card', 'tarot'], 15000)
 
@@ -87,7 +88,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('Test question for history')
-    await page.getByRole('button', { name: 'Start reading' }).click()
+    await page.getByRole('button', { name: START_READING }).click()
     await helpers.waitForAnyText(['tarot', 'result', 'card', 'save'], 15000)
 
     const saveButton = page
@@ -168,7 +169,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('What should I know today?')
-    await page.getByRole('button', { name: 'Start reading' }).click()
+    await page.getByRole('button', { name: START_READING }).click()
     await helpers.waitForAnyText(['interpretation', 'meaning', 'card', 'tarot', 'result'], 20000)
 
     const bodyText = await page.locator('body').textContent()
@@ -186,9 +187,9 @@ test.describe('Complete Tarot Reading Flow', () => {
       return
     }
 
-    // Nothing to send while the box is empty.
-    const submitButton = page.getByRole('button', { name: 'Start reading' })
-    await expect(submitButton).toBeDisabled()
+    // Nothing to send while the box is empty: the button is dead, or (on the table) not there yet.
+    const submitButton = page.getByRole('button', { name: START_READING })
+    await expect(submitButton.and(page.locator(':enabled'))).toHaveCount(0)
     await questionInput.fill('Should I move?')
     await expect(submitButton).toBeEnabled()
   })
@@ -215,7 +216,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('Show me the cards')
-    await page.getByRole('button', { name: 'Start reading' }).click()
+    await page.getByRole('button', { name: START_READING }).click()
     await helpers.waitForAnyText(['card', 'tarot', 'the'], 12000)
 
     const hasImages = (await page.locator('img').count()) > 0
@@ -235,7 +236,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('What challenges might I face?')
-    await page.getByRole('button', { name: 'Start reading' }).click()
+    await page.getByRole('button', { name: START_READING }).click()
     await helpers.waitForAnyText(['tarot', 'card', 'result', 'reversed', 'reverse'], 12000)
 
     const bodyText = await page.locator('body').textContent()
@@ -253,7 +254,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('A reading to share')
-    await page.getByRole('button', { name: 'Start reading' }).click()
+    await page.getByRole('button', { name: START_READING }).click()
     await helpers.waitForAnyText(['tarot', 'card', 'result', 'share'], 12000)
 
     const shareButton = page
@@ -281,7 +282,7 @@ test.describe('Complete Tarot Reading Flow', () => {
     }
 
     await questionInput.fill('Credit test question')
-    await page.getByRole('button', { name: 'Start reading' }).click()
+    await page.getByRole('button', { name: START_READING }).click()
     await helpers.waitForAnyText(['tarot', 'result', 'card', 'interpretation'], 15000)
 
     const finalCredits = await helpers.getCreditBalance()

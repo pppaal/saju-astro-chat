@@ -90,9 +90,13 @@ const nextConfig = {
 
   // Swiss Ephemeris(네이티브 애드온 + 천체력 파일)를 엔진을 부르는 모든 서버리스 함수에 싣는다.
   // 키 · 파일 목록과 그 이유는 위 ENGINE_TRACE_ROUTES 주석 참고.
-  outputFileTracingIncludes: Object.fromEntries(
-    ENGINE_TRACE_ROUTES.map((route) => [route, [...SWISS_EPHEMERIS_TRACE_FILES]])
-  ),
+  outputFileTracingIncludes: {
+    ...Object.fromEntries(
+      ENGINE_TRACE_ROUTES.map((route) => [route, [...SWISS_EPHEMERIS_TRACE_FILES]])
+    ),
+    // 공유 링크의 미리보기 그림 — 요청 때 잉크 카드 그림을 읽는다(src/lib/share/deckCardArt.ts).
+    '/opengraph-image': ['./public/images/tarot/ink-v1/small/*.webp'],
+  },
   outputFileTracingExcludes: {
     '/app/api/**': [
       './public/images/**/*',

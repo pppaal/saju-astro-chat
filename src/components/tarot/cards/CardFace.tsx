@@ -1,5 +1,8 @@
+'use client'
+
 import { cardPicture } from '@/lib/tarot/cardPicture'
 import styles from './CardFace.module.css'
+import { useCardLook } from './CardLook'
 
 export interface CardFaceProps {
   /** Its number in the deck, 0 to 77. Any other number gives an empty sheet. */
@@ -21,13 +24,15 @@ export function CardFace({
   reversed = false,
   first = false,
 }: CardFaceProps) {
-  const picture = cardPicture(cardId, size)
+  const look = useCardLook()
+  const picture = cardPicture(cardId, size, look)
   if (!picture) {
     return (
       <span
         role={alt ? 'img' : undefined}
         aria-label={alt || undefined}
         className={`${styles.card} ${styles.empty}`}
+        data-look={look === 'ink' ? look : undefined}
       />
     )
   }

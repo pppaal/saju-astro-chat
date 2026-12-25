@@ -179,6 +179,8 @@ export function worstCaseCallUsd(input: {
 export type LlmFeature =
   | 'tarot.interpret'
   | 'tarot.followup'
+  | 'tarot.table'
+  | 'tarot.table.followup'
   | 'tarot.daily'
   | 'compatibility.counselor'
   | 'counselor.realtime'
@@ -260,6 +262,25 @@ export const LLM_POLICY: Record<Exclude<LlmFeature, 'default'>, LlmPolicy> = {
     maxOutputTokens: 700,
     maxContinuations: 0,
     maxTotalOutputChars: 8000,
+  },
+  // 새 타로 테이블(TAROT_TABLE 이 켜져 있고 테이블이 보낸 요청)의 리딩. 카드마다 그림을 짚고 앞의
+  // 카드와 이어 말하는 글이라 COUNSELOR_MODEL 을 쓴다. 생각은 끌 수 없고, effort 'medium' 은 블라인드
+  // 비교에서 'low' 보다 나았던 값이다. 라우트는 장수에 맞춰 5100 + 카드*600 을 요청한다(table/server.ts 의
+  // tableMaxTokens): 글에 1600 + 카드*600, 생각에 3500. 여기 값은 그 위의 안전선이다. 이어쓰기는 1번.
+  'tarot.table': {
+    model: COUNSELOR_MODEL,
+    maxOutputTokens: 10000,
+    maxContinuations: 1,
+    maxTotalOutputChars: 24000,
+    effort: 'medium',
+  },
+  // 테이블에서 리더의 질문에 답하기 — 단일 호출. 짧은 문단 넷(한국어 800자)에 1500, 생각에 3500.
+  'tarot.table.followup': {
+    model: COUNSELOR_MODEL,
+    maxOutputTokens: 5000,
+    maxContinuations: 0,
+    maxTotalOutputChars: 8000,
+    effort: 'medium',
   },
   // 무료 데일리 타로 — 이미 유저·날짜별 Redis 캐시. 싸게 유지.
   'tarot.daily': {

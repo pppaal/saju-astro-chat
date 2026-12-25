@@ -6,7 +6,7 @@
  * x-locale 'ko' 를 넘겨도 getServerLocale()(= enabledLocale) 은 'en' 이므로 한글이 없어야 한다.
  * 스위치를 켜면(KO 재활성화) 한국어 이름 + 영어 원명 부제가 그대로 돌아와야 한다.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 let xLocale: string | null = 'ko'
@@ -46,6 +46,7 @@ describe('EN-only (KO_ENABLED=false) — 한국어 카드 이름 없음', () => 
   beforeEach(() => {
     xLocale = 'ko' // 한국어를 요청해도 스위치가 영어로 내린다
   })
+  afterEach(() => vi.unstubAllEnvs())
 
   it('/tarot/cards 목록: 78장 영어 이름만, 한글 0자', async () => {
     const text = visibleText(await renderIndex())
@@ -56,6 +57,7 @@ describe('EN-only (KO_ENABLED=false) — 한국어 카드 이름 없음', () => 
   })
 
   it('/tarot/cards/the-empress: 2MB 애니메이션 대신 정지 포스터를 먼저 띄운다(FX-06)', async () => {
+    vi.stubEnv('TAROT_TABLE', 'off') // 움직이는 그림은 옛 덱에만 있다
     const html = await renderCard('the-empress')
     expect(html).toContain('src="/images/tarot/posters/03-empress.webp"')
     expect(html).not.toContain('src="/images/tarot/03-empress.webp"')

@@ -10,6 +10,8 @@ import { Prose } from '@/components/site/Prose'
 import { TextLink } from '@/components/site/TextLink'
 import { CardFace } from '@/components/tarot/cards/CardFace'
 import { cardSlug } from '@/lib/tarot/cardNameIndex'
+import { isTableSeat } from '@/lib/tarot/table/seats'
+import { mayShare } from '@/lib/tarot/table/topic'
 import { fullDay } from './days'
 import { FollowUps } from './FollowUps'
 import type { SavedTarotReading } from './historyClientUtils'
@@ -61,6 +63,14 @@ export function OpenReading({
   const { cards, interpretation } = reading
   const title = readingTitle(reading, locale)
   const few = cards.length <= FEW
+
+  // A reading from the tarot table doesn't fit the old reading room, and a heavy one gets no picture.
+  const fromTable = cards.some((card) => isTableSeat(card.position))
+  const typed = [
+    reading.question,
+    ...(reading.followupTurns ?? []).map((turn) => (turn.role === 'user' ? turn.content : '')),
+  ]
+  const share = !fromTable || typed.every(mayShare)
 
   // Readings from this browser's storage may be older than these fields.
   const meanings = cards.map((card, i) => ({
@@ -160,10 +170,12 @@ export function OpenReading({
           <FollowUps reading={reading} locale={locale} />
 
           <div className={styles.actions}>
-            <Button onClick={onAskMore}>{words.askMore}</Button>
-            <Button kind="second" onClick={onShare}>
-              {words.share}
-            </Button>
+            {!fromTable && <Button onClick={onAskMore}>{words.askMore}</Button>}
+            {share && (
+              <Button kind="second" onClick={onShare}>
+                {words.share}
+              </Button>
+            )}
           </div>
           <div className={styles.last}>
             <Button kind="quiet" onClick={onBack}>

@@ -1,0 +1,269 @@
+/* 카드는 Stage 가 그린다. 여기서는 카드 자리(ReadScreen 이 재서 넘기는 top · --under)를 피해 앉는다. */
+
+.read {
+  position: absolute;
+  inset: 0;
+}
+
+.seat {
+  position: absolute;
+  margin: 0;
+  transform: translateX(-50%);
+  font: italic 500 23px/1.15 var(--italic);
+  white-space: nowrap;
+  transition: opacity 0.2s;
+}
+
+/* 카드가 크게 들리면 그 밑의 글은 비켜 준다(BendCard 가 켠다). */
+:global([data-lifting]) .seat,
+:global([data-lifting]) .turn {
+  opacity: 0;
+}
+
+/* ── 뒤집기 ── */
+
+.turn {
+  position: absolute;
+  top: var(--under);
+  right: 20px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  transition: opacity 0.2s;
+}
+
+.line {
+  min-height: 27px;
+  margin: 0 0 10px;
+  font: 500 23px/1.15 var(--serif);
+  text-wrap: balance;
+}
+
+/* 단추 하나. 넓은 화면에서도 카드보다 넓어지지 않는다. */
+.turn > button {
+  max-width: 360px;
+}
+
+.turn small {
+  font-weight: 400;
+  font-size: 16px;
+}
+
+.price {
+  composes: fine from './TarotTable.module.css';
+  margin: 8px 0 0;
+}
+
+/* ── 읽기 ── */
+
+/* 글 상자와 단추 줄. 단추의 글이 두 줄이 되면 그만큼 글 상자가 낮아진다. */
+.lower {
+  position: absolute;
+  top: var(--under);
+  right: 0;
+  bottom: var(--foot);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.words {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 20px 26px;
+  overscroll-behavior: contain;
+  /* 글이 카드 밑과 단추 위에서 뚝 잘리지 않고 옅어진다. 위쪽은 내려 읽는 동안에만. */
+  --above: 0px;
+
+  mask-image: linear-gradient(
+    transparent,
+    black var(--above),
+    black calc(100% - 20px),
+    transparent
+  );
+  animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+.words[data-cut] {
+  --above: 20px;
+}
+
+.read .words:focus {
+  outline: none;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.title {
+  margin: 0 0 6px;
+  font: 500 29px/1.12 var(--serif);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+/* 카드보다 먼저 하는 말. 첫 카드의 말이 와도 그 자리에 그대로 서 있다. 문단은 리더가 나눈 대로. */
+.opening {
+  margin: 0 0 16px;
+  padding-bottom: 14px;
+  border-bottom: var(--site-line-thin);
+  font: 500 21px/1.32 var(--serif);
+  white-space: pre-line;
+  text-wrap: pretty;
+  animation: rise 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+
+/* 길면 첫 카드의 말이 너무 멀어진다. 카드의 말과 같은 크기로. */
+.opening[data-long] {
+  font: 500 17px/1.47 var(--sans);
+}
+
+.words[data-before] {
+  animation: none;
+}
+
+.bar {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  min-height: 54px;
+  margin: 0 20px;
+  text-wrap: balance;
+}
+
+.more {
+  --min: 46px;
+  --pad: 0;
+
+  display: grid;
+  flex: none;
+  align-self: center;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1.6px solid var(--ink);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  animation: nudge 1.8s ease-in-out 3;
+}
+
+.more[data-up] {
+  background: none;
+  color: var(--ink);
+  animation: none;
+}
+
+.more[data-up] svg {
+  transform: rotate(180deg);
+}
+
+.more svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes nudge {
+  50% {
+    transform: translateY(4px);
+  }
+}
+
+/* 두 단추와 둥근 화살표가 한 줄에. */
+@media (max-width: 374px) {
+  .bar {
+    gap: 8px;
+  }
+}
+
+@media (max-height: 639px) {
+  .seat,
+  .line {
+    font-size: 21px;
+  }
+
+  .line {
+    margin-bottom: 6px;
+  }
+
+  .title {
+    font-size: 26px;
+  }
+}
+
+/* ── 카드가 왼쪽, 글이 오른쪽(isBeside) ── */
+
+.read[data-beside] .turn,
+.read[data-beside] .lower {
+  right: auto;
+  left: 57%;
+  width: min(460px, 38%);
+}
+
+.read[data-beside] .turn {
+  top: calc(var(--bar) + 40px);
+  align-items: flex-start;
+  text-align: left;
+}
+
+.read[data-beside] .lower {
+  top: calc(var(--bar) + 14px);
+}
+
+.read[data-beside] .words {
+  padding: 0 4px 26px 0;
+}
+
+.read[data-beside] .bar {
+  margin: 0;
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .seat {
+    font-size: 30px;
+  }
+
+  .read[data-beside] .turn {
+    top: 32%;
+  }
+
+  .line {
+    margin-bottom: 22px;
+    font-size: 36px;
+  }
+
+  .read[data-beside] .lower {
+    top: 15%;
+    bottom: 7%;
+    gap: 12px;
+  }
+
+  .title {
+    margin-bottom: 14px;
+    font-size: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .words,
+  .opening,
+  .more {
+    animation: none;
+  }
+
+  .seat,
+  .turn {
+    transition: none;
+  }
+}

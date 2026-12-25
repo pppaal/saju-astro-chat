@@ -1,4 +1,4 @@
-// The one place that decides which picture a tarot card has, for the deck of today and the ink deck.
+// The one place that decides which picture a tarot card has, for the painted deck and the ink deck.
 
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -7,9 +7,12 @@ import { describe, expect, it } from 'vitest'
 import { CARD_NAME_INDEX } from '@/lib/tarot/cardNameIndex'
 import {
   CARD_COUNT,
-  CARD_LOOK,
+  cardIdOfImage,
   cardPicture,
+  DEFAULT_LOOK,
+  INK_BACK,
   INK_FOLDER,
+  inkPictureOf,
   type CardLook,
 } from '@/lib/tarot/cardPicture'
 
@@ -54,18 +57,45 @@ describe('cardPicture', () => {
     expect(cardPicture(id)).toBeNull()
   })
 
-  // Turning CARD_LOOK to 'ink' before its pictures are in public/ fails here, not on the site.
-  it(`has the file of every card, in the right size (${CARD_LOOK})`, async () => {
-    const wrong: string[] = []
-    for (const id of ids) {
-      for (const size of SIZES) {
-        const picture = cardPicture(id, size)
-        const file = join(PUBLIC, picture?.src ?? '')
-        const real = existsSync(file) ? await sharp(file).metadata() : null
-        if (real?.width !== picture?.width || real?.height !== picture?.height) wrong.push(file)
-        if (picture?.moving && !existsSync(join(PUBLIC, picture.moving))) wrong.push(picture.moving)
-      }
-    }
-    expect(wrong).toEqual([])
+  it('shows the painted deck to whoever does not ask for a look', () => {
+    expect(DEFAULT_LOOK).toBe('painted')
+    expect(cardPicture(3)).toEqual(cardPicture(3, 'large', 'painted'))
   })
+
+  it('finds the card behind an old address, and the ink picture only for the ink look', () => {
+    expect(cardIdOfImage('/images/tarot/03-empress.webp')).toBe(3)
+    expect(cardIdOfImage('/images/tarot/posters/03-empress.webp')).toBe(3)
+    expect(cardIdOfImage('https://example.com/03-empress.webp')).toBeNull()
+    expect(inkPictureOf('/images/tarot/03-empress.webp', 'painted')).toBeNull()
+    expect(inkPictureOf('/images/tarot/03-empress.webp', 'ink')?.src).toBe(
+      `${INK_FOLDER}/small/03-empress.webp`
+    )
+    expect(inkPictureOf('/images/elsewhere.webp', 'ink')).toBeNull()
+  })
+
+  it('has a back for the ink deck', async () => {
+    expect(await sharp(join(PUBLIC, INK_BACK)).metadata()).toMatchObject({
+      width: 300,
+      height: 500,
+    })
+  })
+
+  // Turning TAROT_TABLE on before its pictures are in public/ fails here, not on the site.
+  it.each(['painted', 'ink'] satisfies CardLook[])(
+    'has the file of every %s card, in the right size',
+    async (look) => {
+      const wrong: string[] = []
+      for (const id of ids) {
+        for (const size of SIZES) {
+          const picture = cardPicture(id, size, look)
+          const file = join(PUBLIC, picture?.src ?? '')
+          const real = existsSync(file) ? await sharp(file).metadata() : null
+          if (real?.width !== picture?.width || real?.height !== picture?.height) wrong.push(file)
+          if (picture?.moving && !existsSync(join(PUBLIC, picture.moving)))
+            wrong.push(picture.moving)
+        }
+      }
+      expect(wrong).toEqual([])
+    }
+  )
 })

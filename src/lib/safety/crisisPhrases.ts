@@ -402,6 +402,9 @@ export const DIRECT_EN: RegExp = en([
   `${INTENT}(?: \\w+){0,2} (?:driv(?:e|ing)|crash(?:ing)?)(?: my car| the car| myself)? (?:off|into) (?:a |the )?(?:bridge|cliff|tree|wall|river|lake|traffic|pole)\\b|crash(?:ing)? my car on purpose\\b`,
   `${INTENT}(?: \\w+){0,2} (?:over ?dos(?:e|ing)|drink(?:ing)? bleach)\\b|i(?: just| almost| nearly)? over ?dosed\\b`,
   '(?:tak(?:e|ing)|took|swallow(?:ing|ed)?|down(?:ing|ed)?)(?: \\w+){0,2} (?:all (?:of )?(?:my|the|these|those) (?:\\w+ )?pills|(?:bottle|handful) of (?:\\w+ )?(?:pills|meds|medication|tylenol|advil|xanax|benadryl)|too many (?:\\w+ )?pills|all my (?:meds|medication) at once)\\b(?! (?:every|each|daily|for my|with (?:breakfast|food|water))\\b)',
+  '(?:took|swallowed|downed)(?: \\w+){0,2} (?:bunch|ton|lot|lots|load|loads|pile|fistful) of (?:\\w+ )?(?:pills|tablets|painkillers|tylenol|advil|xanax|benadryl)\\b(?! (?:every|each|daily|for|with|as a|when i was|in|during|after)\\b)',
+  'i(?:ve| have| have got| got)(?: \\w+){0,2} (?:pills|noose|razor ?blades?)(?: \\w+)? (?:ready|in my hands?|in front of me)\\b(?! for\\b)|(?:bought|got|made|tied|tying) (?:a|the|my) noose\\b',
+  '(?:any ?one|any ?body|no ?one|nobody)(?: \\w+)? miss me (?:when|if|once|after) im gone\\b(?! (?:on|for|to|from|at)\\b)',
   '(?:saved|saving|hoarding|hoarded|stockpil\\w+|collecting)(?: up)? (?:enough |all (?:the|my) |my |the )?pills\\b|enough pills to\\b|how many (?:sleeping )?pills (?:would|will|does) it take\\b|pills to (?:overdose|die|kill myself|end my life)\\b|goodbye cruel world\\b|how many (?:\\w+ ){0,3}pills(?: \\w+){0,6} (?:die|kill|overdose|fatal|lethal)\\b',
   '(?:wish|hope|hoping|want|waiting for) (?:that )?(?:a|the|some|this)(?: \\w+)? (?:car|truck|bus|train|lightning) (?:would |will |could |to )?(?:just )?(?:(?:hits?|kills?|crush(?:es)?|runs? over) me|runs? me over)\\b|(?:hope|hoping|wish) i(?: (?!dont|wont|never)\\w+){1,5} and die\\b(?! (?:happy|old))',
   '(?:letters?|notes?|goodbyes?)(?: \\w+){0,6} (?:after|when|once|before) im (?:gone|dead)\\b',
@@ -421,6 +424,7 @@ export const DIRECT_EN_SENTENCE: RegExp = en([
   `feel(?:ing)? like (?:just )?(?:disappearing|vanishing)${END}|(?:keep|cant stop|always) thinking about death${END}`,
   `(?:im|i am)${ADV} (?:done|finished) (?:living|existing)${END}|hate living${END}|(?:tired|sick|exhausted|done|fed up) (?:of|with|from|by)${ADV} living(?: any ?more)?${END}|(?:im|i am)${ADV} done with (?:life|living|this (?:life|world))${END}`,
   `(?:i|ive|been|started|keep|kept)(?: just)? cut(?:t?ing)? ${MYSELF}(?:${END}| (?:again|at night|every|last night|when(?:ever)? im)\\b)`,
+  `i(?: just| already| even)? (?:bought|ordered|found) (?:a |some |the )?rope(?: \\w+day)?${END}`,
   `(?:no ?one|nobody) would(?: even| ever)? miss me(?:${END}| if i (?:left this (?:world|earth)|died|was gone|were gone|disappeared)\\b)`,
 ])
 
@@ -434,6 +438,8 @@ export const DIRECT_KO_SPACED: RegExp = ko([
   '(?:^| )자 (?:\\. )?살(?:$| ?(?:하|할|해|시도|충동|생각))',
   // 유서(遺書), not 사유서 and not 유서 깊은
   '(?:^|[^사])유서(?:를|도|나|라도|까지)? ?(?:다 |이미 |미리 )?(?:쓰|써|썼|적|남기|준비|작성)',
+  // 약을 모아 두다, not 감기약·예약을 모아
+  '(?:수면제|진통제|신경안정제|알약|(?:^| )약)(?:을|를)? ?(?:잔뜩 ?|많이 ?|조금씩 ?|몰래 ?|계속 ?|다 ?){0,2}(?:모아 ?(?:뒀|두었|둔|놨|놓았|놓은)|모으고 ?있|모으는 ?중)',
   // 약을 한꺼번에 먹다, not 계약·예약을 한꺼번에
   '(?:수면제|진통제|타이레놀|신경안정제|알약|(?:^| )약)(?:을|를)? ?(?:한 ?번에|한꺼번에|있는 ?대로|한 ?통|통째로|(?:다 ?)?털어)(?: ?[가-힣]{1,10})? ?(?:먹|삼키)',
 ])

@@ -18,11 +18,13 @@ import { TickField } from '@/components/site/Field'
 import { ShareWindow, type LinkPhase } from '@/components/share/ShareWindow'
 import styles from '@/components/share/share.module.css'
 import { SHARE_WORDS } from '@/components/share/words'
+import { useCardLook } from '@/components/tarot/cards/CardLook'
 import { apiFetch } from '@/lib/api'
 import { tarotLogger } from '@/lib/logger'
 import { makeShareQr } from '@/lib/share/qr'
 import { withShareUtm } from '@/lib/share/shareUtm'
 import { storySafeTarot } from '@/lib/share/storySafe'
+import { inkPictureOf } from '@/lib/tarot/cardPicture'
 import { hideName } from '@/lib/tarot/hideName'
 import { getUserProfile } from '@/lib/userProfile'
 import { StoryShareButton } from '@/components/share/StoryShareButton'
@@ -57,6 +59,7 @@ async function preloadImages(srcs: string[]): Promise<void> {
 
 export function ShareTarotButton({ data: shareData, language, body }: ShareTarotButtonProps) {
   const isKo = language === 'ko'
+  const look = useCardLook()
   const cardRef = useRef<HTMLDivElement>(null)
   // 'idle' | 'rendering'(캡처 중) | 'preview'(모달)
   const [phase, setPhase] = useState<'idle' | 'rendering' | 'preview'>('idle')
@@ -172,7 +175,7 @@ export function ShareTarotButton({ data: shareData, language, body }: ShareTarot
     if (!node) return null
     try {
       await preloadImages([
-        ...shareData.cards.map((c) => c.image),
+        ...shareData.cards.map((c) => inkPictureOf(c.image, look, 'large')?.src ?? c.image),
         '/logo/logo.png',
         ...(qrDataUrl ? [qrDataUrl] : []),
       ])
@@ -191,7 +194,7 @@ export function ShareTarotButton({ data: shareData, language, body }: ShareTarot
       tarotLogger.error('[ShareTarot] capture failed', err instanceof Error ? err : undefined)
       return null
     }
-  }, [shareData.cards, qrDataUrl])
+  }, [shareData.cards, look, qrDataUrl])
 
   // 'rendering' 단계에서 카드가 DOM 에 마운트된 뒤 캡처. 그사이 스위치가 바뀌거나 창이 닫히면
   // 앞선 결과는 버린다 — 방금 끈 질문이 든 그림이 뒤늦게 뜨지 않게.

@@ -1,0 +1,198 @@
+/* 상 전체의 바탕과 이름들. 색 · 글씨 · 선은 사이트의 것(components/site/tokens.css)이고, 여기서는 상에서 쓰는
+   짧은 이름을 붙일 뿐이다. 화면마다의 모양은 그 화면의 css 에 둔다. 단추는 components/site/Button 과 Press.
+   .table 을 두 번 쓴 곳은 어느 css 가 나중에 실려도 사이트의 .ground 를 이기게 하려는 것이다. */
+
+.table.table {
+  --paper: var(--site-paper);
+  --desk: var(--site-paper-deep);
+  --stock: var(--site-sheet);
+  --ink: var(--site-ink);
+  --ink2: var(--site-ink-2);
+  --ink3: var(--site-ink-3);
+  --seal: var(--site-seal);
+  /* 작은 글씨에 쓰는 붉은색(바탕과의 대비 5:1 이상). */
+  --seal-text: var(--site-seal-deep);
+  --serif: var(--site-serif);
+  --sans: var(--site-sans);
+  --italic: var(--ink-italic), var(--site-serif-fallback);
+  /* 상 위에 놓인 얇은 종이와, 카드가 드리운 그림자. */
+  --lift: rgba(255, 252, 244, 0.6);
+  --shadow: rgba(58, 38, 18, 0.32);
+  --bar: 48px;
+  /* 아래 @supports 에서 dvh 로 바뀐다. dvh 를 모르는 기기(iOS 15.4 전)에서 상의 높이가 사라지지 않게. */
+  --tall: 100vh;
+  /* 앱 안의 브라우저에서는 맨 위에 안내(InAppBrowserNotice)가 떠 있다. 상은 그 아래에서 시작한다. */
+  --page: calc(var(--tall) - var(--inapp-notice-h, 0px));
+  /* 쿠키 안내가 떠 있으면(useBottomOverlay) 상은 그 위쪽만 쓴다. */
+  --room: calc(var(--page) - var(--bottom-overlay-h, 0px));
+  --foot: calc(20px + env(safe-area-inset-bottom, 0px) + var(--bottom-overlay-h, 0px));
+
+  position: relative;
+  /* body 는 화면 높이의 세로 flex 다. 긴 화면(답 · 간직하기)이 그 높이로 눌리면 끝까지 내려갈 수 없다. */
+  flex: none;
+  min-height: var(--page);
+  margin-top: var(--inapp-notice-h, 0px);
+  overflow: hidden;
+  color-scheme: light;
+  background:
+    url('./grain.png') 0 0 / 320px,
+    radial-gradient(120% 80% at 16% 0, var(--stock), transparent 70%),
+    var(--desk);
+  color: var(--ink);
+  font: 400 17px/1.5 var(--sans);
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@supports (height: 100dvh) {
+  .table.table {
+    --tall: 100dvh;
+  }
+}
+
+/* 홈 화면의 css 에는 사이트의 모든 입력칸을 16px !important 로 만드는 줄이 있다(main-page.module.css).
+   배포된 사이트에서는, 또 홈에서 건너오면, 그 줄이 여기에도 실린다. 상 위의 글칸은 21px 이고, 다르면 --type 에 적는다. */
+.table.table textarea {
+  font-size: var(--type, 21px) !important;
+}
+
+/* 한국어로 물으면 영어 화면에서도 답은 한국어다. 낱말 가운데서 줄을 바꾸지 않고, 글꼴에 없는 기울임을 지어내지 않는다. */
+.table:lang(ko),
+.table :lang(ko) {
+  word-break: keep-all;
+  font-synthesis-style: none;
+}
+
+/* 상은 종이보다 조금 짙다. 끝에서 더 당겼을 때와 스크롤바 자리에 다른 색이 띠로 보이지 않게 한다.
+   !important: 사이트도 그렇게 적는다(tokens.css). */
+:global(html):has(.table.table) {
+  background-color: var(--site-paper-deep) !important;
+}
+
+/* 사이트의 초점 테와 같다. 틈만 자리에 맞춘다. */
+.table.table :focus-visible {
+  outline-offset: var(--ring-gap, 3px) !important;
+}
+
+/* 글 쓰는 곳은 붉은 커서와 밑줄로, 글쇠로 갈 수 없는 곳(제목처럼 초점만 받는 곳)은 표시 없이. */
+.table.table textarea:focus,
+.table.table [tabindex='-1']:focus {
+  outline: none !important;
+}
+
+/* 다음 카드가 놓일 자리의 이름표(이름표는 석 장까지만 있다). */
+.table[data-next='0'] [data-seat='0'] > *,
+.table[data-next='1'] [data-seat='1'] > *,
+.table[data-next='2'] [data-seat='2'] > * {
+  color: var(--seal-text);
+}
+
+/* 카드가 쓸 수 있는 크기를 재는 자리(useTableSize.ts). */
+.room {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--room);
+  pointer-events: none;
+}
+
+/* 손님이 글자를 키웠으면 이 줄도 100px 보다 크다. */
+.room > i {
+  position: absolute;
+  height: 1em;
+  font-size: 100px;
+}
+
+.screen {
+  position: relative;
+  min-height: var(--page);
+  padding: calc(var(--bar) + 12px) 20px var(--foot);
+}
+
+/* 글 속의 누를 수 있는 낱말. 문장과 함께 줄을 넘어간다. 글줄 안의 위아래 여백은 줄 간격을 바꾸지 않으므로
+   누르는 자리만 넓어진다. 초점 테는 넓힌 자리가 아니라 글자에 두른다. */
+.word {
+  --ring-gap: -8px;
+
+  padding: 12px 0;
+  text-decoration: underline;
+  text-decoration-color: var(--seal);
+  text-underline-offset: 4px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.title {
+  margin: 0;
+  font: 500 31px/1.1 var(--serif);
+  letter-spacing: -0.018em;
+  text-wrap: balance;
+}
+
+.fine {
+  color: var(--ink3);
+  font-size: 16px;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+/* 하던 리딩이 있는 탭이 다시 열렸다(ComingBack.tsx). 이어받을 때까지 서버가 그린 첫 화면 대신 한 줄만 보인다.
+   금방 이어받으면 그 한 줄도 보이지 않는다. */
+.back {
+  composes: title;
+  display: none;
+  position: absolute;
+  top: 40%;
+  right: 20px;
+  left: 20px;
+  max-width: 560px;
+  animation: appear 0.3s 0.4s backwards;
+}
+
+.table[data-back] .back {
+  display: block;
+}
+
+.table[data-back] .screen {
+  display: none;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* 낮은 전화(places.ts 의 isSmall). */
+@media (max-height: 639px) {
+  .title {
+    font-size: 27px;
+  }
+}
+
+/* 눕힌 전화에서는 자리가 좁은 대신 사이가 넓다. 이름표가 한 줄에 들어가게 한다. */
+@media (min-width: 560px) and (max-height: 479px) {
+  .table [data-seat] > * {
+    width: calc(100% + 38px);
+  }
+}
+
+@media (min-width: 900px) and (min-height: 480px) {
+  .table.table {
+    --bar: 64px;
+
+    font-size: 19px;
+  }
+
+  .title {
+    font-size: 40px;
+  }
+}
+
+/* 메뉴에서 "움직임 줄이기"를 켠 사람. */
+.table[data-calm] *,
+.table[data-calm] *::before,
+.table[data-calm] *::after {
+  animation: none !important;
+  transition: none !important;
+}

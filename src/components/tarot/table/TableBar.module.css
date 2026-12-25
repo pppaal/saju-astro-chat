@@ -1,0 +1,78 @@
+/* 카드가 이 줄 밑을 지나간다. 높이는 places.ts 가 아는 --bar 다. */
+.bar {
+  position: absolute;
+  z-index: 30;
+  inset: 0 0 auto;
+}
+
+/* 글자를 크게 해도 한 줄이다. 자리가 모자라면 메뉴 옆의 말이 먼저, 그다음 이름이 준다. */
+.bar > header {
+  flex-wrap: nowrap;
+  max-width: none;
+  min-height: var(--bar);
+  padding-block: 0;
+}
+
+.bar > header > a[href='/'] {
+  order: 0;
+  width: auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: min(1.375rem, 7vw);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* 두 줄이 되어도 줄의 높이를 넘지 않는다. */
+.bar > header > div {
+  height: 2em;
+  line-height: 1;
+}
+
+.bar > header > :is(button, a[aria-label]) {
+  flex-shrink: 0;
+}
+
+.progress {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 2px;
+}
+
+.progress i {
+  width: 11px;
+  height: 18px;
+  border: 1.6px solid var(--ink2);
+  border-radius: 2px;
+}
+
+.progress [data-done] {
+  background: var(--ink2);
+}
+
+.progress [data-now] {
+  border-color: var(--seal);
+  outline: 1.5px solid var(--seal);
+}
+
+/* 화면을 읽어 주는 기능에만 들린다. */
+.heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 340px) {
+  .progress {
+    gap: 3px;
+  }
+
+  .progress i {
+    width: 8px;
+    height: 14px;
+  }
+}

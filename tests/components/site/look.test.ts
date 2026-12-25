@@ -45,6 +45,32 @@ const RULES = {
 } satisfies Record<string, RegExp[]>
 type Rule = keyof typeof RULES
 
+/** The card table is a drawn scene: paper on a desk, cards that throw a shadow, ink that spreads. Its
+ *  words, lines, header, menu and buttons are the site's. */
+const CARD_TABLE: Record<string, readonly Rule[]> = {
+  // The light over the desk, a thin sheet, and the shadow of a card.
+  'src/components/tarot/table/TarotTable.module.css': ['colour', 'glow'],
+  'src/components/tarot/table/pilePaint.ts': ['colour'],
+  'src/components/tarot/table/bendPaint.ts': ['colour'],
+  // The shadow of a lifted card, the ruled line to write on, and cards that go under the buttons.
+  'src/components/tarot/table/BendCard.module.css': ['glow'],
+  'src/components/tarot/table/StartScreen.module.css': ['glow'],
+  'src/components/tarot/table/MixScreen.module.css': ['glow'],
+  // The lines run out softly at both ends of their window.
+  'src/components/tarot/table/ReadScreen.module.css': ['glow'],
+  // Sheets lying on the desk: the kept page and the picture to share.
+  'src/components/tarot/table/KeepScreen.module.css': ['glow'],
+  'src/components/tarot/table/SharePicture.module.css': ['glow'],
+  // One of the three grounds of the picture to share, drawn where no CSS variables work.
+  'src/components/tarot/table/drawSharePicture.ts': ['colour'],
+  // The slanted hand of the reader, only on the table.
+  'src/components/tarot/table/fonts.ts': ['font'],
+  // A card, a seat, a word inside a sentence: things to tap which are not buttons.
+  'src/components/tarot/table/Press.tsx': ['button'],
+  'src/components/tarot/table/ReaderWords.tsx': ['button'],
+  'src/components/tarot/table/AnswerScreen.module.css': ['button'],
+}
+
 /** The only files that may decide these things. */
 const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/site/tokens.css': ['colour', 'font'],
@@ -77,6 +103,7 @@ const ALLOWED: Record<string, readonly Rule[]> = {
   'src/components/compatibility/CompatShareCard.tsx': ['font'],
   // The picture a messenger shows beside the link: drawn on the server, where no CSS variables work.
   'src/app/r/[token]/opengraph-image.tsx': ['font'],
+  ...CARD_TABLE,
 }
 
 const name = (file: string) => relative(ROOT, file)

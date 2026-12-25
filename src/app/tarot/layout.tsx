@@ -11,7 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
       en: {
         title: 'AI Tarot Reading: Ask a Question, Draw Cards | DestinyPal',
         description:
-          'AI tarot readings with a full 78-card deck and curated spreads for love, career, and life guidance. Get an instant online tarot reading powered by AI.',
+          'Ask about love, career, or life, pick your own cards from a full 78-card deck, and get an online tarot reading that answers your question. Powered by AI.',
         keywords: [
           'ai tarot reading',
           'free tarot reading',
@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
       ko: {
         title: 'AI 타로: 질문하고 카드를 뽑아 보세요 | DestinyPal',
         description:
-          '78장 타로 카드와 엄선된 스프레드로 연애, 커리어, 인생 가이드를 제공하는 AI 타로 리딩. 지금 바로 온라인에서 타로점을 받아보세요.',
+          '연애, 커리어, 인생 고민을 묻고 78장 타로 카드에서 직접 골라 보세요. 내 질문에 답하는 AI 타로 리딩을 지금 바로 온라인에서 받아보세요.',
         keywords: [
           'AI 타로',
           '무료 타로',

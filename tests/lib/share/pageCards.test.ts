@@ -99,6 +99,19 @@ describe('drawing', () => {
     expect(remote).toEqual([])
   })
 
+  it('the daily card shows the ink deck while the tarot table is on', async () => {
+    const draw = async () => (await pageCardImage('tarot-daily', 'en')).arrayBuffer()
+    vi.stubEnv('TAROT_TABLE', 'off')
+    const drawn = Buffer.from(await draw())
+    vi.stubEnv('TAROT_TABLE', 'on')
+    const ink = Buffer.from(await draw())
+    vi.stubEnv('TAROT_TABLE', 'off')
+    expect(Buffer.from(await draw()).equals(drawn)).toBe(true)
+    vi.unstubAllEnvs()
+    expect(ink.equals(drawn)).toBe(false)
+    expect(remote).toEqual([])
+  })
+
   it('may be kept for a day, not for a year: the address stays the same when the picture changes', async () => {
     const res = await pageCardImage('destiny', 'en')
     expect(res.headers.get('cache-control')).toBe('public, max-age=86400')

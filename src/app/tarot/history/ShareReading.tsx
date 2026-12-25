@@ -7,6 +7,7 @@ import { Dialog } from '@/components/site/Dialog'
 import { SelectField, TickField } from '@/components/site/Field'
 import type { SiteLocale } from '@/components/site/links'
 import { useToast } from '@/components/site/Toast'
+import { useCardLook } from '@/components/tarot/cards/CardLook'
 import { apiFetch } from '@/lib/api'
 import { tarotLogger } from '@/lib/logger'
 import { shareBrandDomain } from '@/lib/share/storyBrand'
@@ -42,13 +43,14 @@ function canShareFiles(): boolean {
 
 /** Draws again whenever something changes. The last picture stays until the new one is ready. */
 function usePicture(content: PictureContent) {
+  const deck = useCardLook()
   const place = useRef<HTMLDivElement>(null)
   const [picture, setPicture] = useState<Drawn | 'none' | null>(null)
   useEffect(() => {
     let live = true
     const element = place.current
     if (!element) return
-    void drawReading(content, readLook(element))
+    void drawReading(content, readLook(element), deck)
       .catch((error: unknown) => {
         tarotLogger.error('[history] picture failed', error instanceof Error ? error : undefined)
         return null
@@ -59,7 +61,7 @@ function usePicture(content: PictureContent) {
     return () => {
       live = false
     }
-  }, [content])
+  }, [content, deck])
   useEffect(() => {
     if (!picture || picture === 'none') return
     return () => URL.revokeObjectURL(picture.url)

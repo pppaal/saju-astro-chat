@@ -119,6 +119,16 @@ describe('appendTarotFollowupTurns', () => {
     expect(values).toContain('user-1')
   })
 
+  it('unlessAsked: 같은 질문이 이미 남아 있으면 붙이지 않는 조건을 WHERE 에 단다', async () => {
+    await appendTarotFollowupTurns('tr_x', 'user-1', turns, { unlessAsked: true })
+    expect(mockExecuteRaw).toHaveBeenCalledTimes(1)
+    const [strings, ...values] = mockExecuteRaw.mock.calls[0]
+    expect(strings.join('?')).toMatch(
+      /AND NOT COALESCE\("followupTurns", '\[\]'::jsonb\) @> \?::jsonb/
+    )
+    expect(values).toEqual([JSON.stringify(turns), 'tr_x', 'user-1', JSON.stringify([turns[0]])])
+  })
+
   it('빈 turn 배열 / readingId·userId 없음은 쿼리조차 안 친다', async () => {
     await appendTarotFollowupTurns('tr_x', 'user-1', [])
     await appendTarotFollowupTurns('', 'user-1', turns)

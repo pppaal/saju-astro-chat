@@ -482,6 +482,47 @@ describe('an open reading', () => {
     fireEvent.click(within(reading).getByRole('button', { name: 'Share' }))
     expect(await screen.findByText('Sharing Question a')).toBeVisible()
   })
+
+  // A reading from the tarot table: its cards and seats don't fit the old reading room.
+  describe('from the tarot table', () => {
+    const table = (question: string, over: Raw = {}) =>
+      raw('t', { question, cards: [card('The Fool', 'What to hear')], ...over })
+    const buttons = async (question: string, reading: Raw) => {
+      serve([reading])
+      show()
+      const page = within(await openIt(question))
+      return {
+        more: page.queryByRole('button', { name: 'Ask more about this reading' }),
+        share: page.queryByRole('button', { name: 'Share' }),
+      }
+    }
+
+    it('does not open in the old reading room', async () => {
+      const question = 'What do I need to hear?'
+      const { more, share } = await buttons(question, table(question))
+      expect(more).toBeNull()
+      expect(share).toBeInTheDocument()
+    })
+
+    it.each([
+      ['a loss', 'My dog died on Friday. What now?', {}],
+      ['someone on guard at home', 'My roommate blows up over dishes and I tiptoe around', {}],
+      [
+        'a loss that came up later',
+        'What do I need to hear?',
+        { followupTurns: [{ role: 'user', content: 'My mom passed away in May' }] },
+      ],
+    ])('offers no picture for %s', async (_, question, over) => {
+      expect((await buttons(question, table(question, over))).share).toBeNull()
+    })
+
+    it('changes nothing for a reading from the old page', async () => {
+      const question = 'My dog died on Friday. What now?'
+      const { more, share } = await buttons(question, raw('o', { question }))
+      expect(more).toBeInTheDocument()
+      expect(share).toBeInTheDocument()
+    })
+  })
 })
 
 describe('deleting', () => {

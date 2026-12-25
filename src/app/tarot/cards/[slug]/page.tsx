@@ -28,6 +28,7 @@ import {
   SUIT_LABELS,
 } from '@/lib/tarot/cardPages'
 import { cardPicture } from '@/lib/tarot/cardPicture'
+import { cardLookNow } from '@/lib/tarot/table/flag'
 import type { Card } from '@/lib/tarot/data'
 import { DailyStep } from '../DailyStep'
 import { CARD_WORDS } from '../words'
@@ -86,7 +87,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         ],
       },
       canonicalUrl: `${baseUrl}/tarot/cards/${slug}`,
-      ogImage: '/og/home',
+      ogImage: cardLookNow() === 'ink' ? '/og/tarot' : '/og/home',
     },
     locale
   )
@@ -150,7 +151,7 @@ export default async function TarotCardPage({ params }: Props) {
   const { prev, next } = neighborCards(card)
   const altName = cardAltName(card, locale)
   const title = w.title(card)
-  const picture = cardPicture(card.id)
+  const picture = cardPicture(card.id, 'large', cardLookNow())
 
   const articleJsonLd = generateJsonLd({
     type: 'Article',

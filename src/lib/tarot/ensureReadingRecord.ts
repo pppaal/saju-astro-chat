@@ -111,8 +111,8 @@ export interface TarotFollowupTurn {
  *
  * 중복 안 됨: 클라 PATCH(/api/tarot/save/[id])는 followupTurns 를 *replace* 한다.
  * 클라가 정상 저장하면 같은 내용으로 덮어써 turn 이 한 번만 남고, 유실되면 이
- * append 가 남는다. 호출 측은 첫 과금(claimed)일 때만 호출해야 한다 — 멱등 replay
- * 는 이미 append 됐으므로.
+ * append 가 남는다. 호출 측은 첫 과금(claimed)일 때만 그대로 호출한다 — 멱등 replay 는
+ * 이미 append 됐을 수 있으니 `unlessAsked` 로 부른다: 같은 질문이 남아 있으면 붙이지 않는다.
  *
  * 소유권 가드: readingId 가 호출자 소유가 아니면 아무것도 하지 않는다. 절대
  * throw 하지 않는다(답변 응답 경로를 깨면 안 됨).
@@ -120,7 +120,8 @@ export interface TarotFollowupTurn {
 export async function appendTarotFollowupTurns(
   readingId: string,
   userId: string,
-  newTurns: TarotFollowupTurn[]
+  newTurns: TarotFollowupTurn[],
+  { unlessAsked = false }: { unlessAsked?: boolean } = {}
 ): Promise<void> {
   if (!readingId || !userId || newTurns.length === 0) return
   if (readingId.length > MAX_READING_ID_LEN) return
@@ -132,6 +133,15 @@ export async function appendTarotFollowupTurns(
     // WHERE "userId" 로 강제(남의 리딩이면 0행 갱신=no-op). updateMany 가 아닌
     // raw 라 count 로 적용 여부만 확인.
     const turnsJson = JSON.stringify(newTurns)
+    if (unlessAsked) {
+      await prisma.$executeRaw`
+        UPDATE "TarotReading"
+        SET "followupTurns" = COALESCE("followupTurns", '[]'::jsonb) || ${turnsJson}::jsonb
+        WHERE "id" = ${readingId} AND "userId" = ${userId}
+          AND NOT COALESCE("followupTurns", '[]'::jsonb) @> ${JSON.stringify([newTurns[0]])}::jsonb
+      `
+      return
+    }
     await prisma.$executeRaw`
       UPDATE "TarotReading"
       SET "followupTurns" = COALESCE("followupTurns", '[]'::jsonb) || ${turnsJson}::jsonb

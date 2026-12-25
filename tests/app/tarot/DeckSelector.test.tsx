@@ -4,30 +4,47 @@
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { CardLookProvider } from '@/components/tarot/cards/CardLook'
 import DeckSelector from '@/app/tarot/[categoryName]/[spreadId]/components/DeckSelector'
 import { CARD_COLORS } from '@/app/tarot/[categoryName]/[spreadId]/constants'
 import { tarotThemes } from '@/lib/tarot/tarot-spreads-data'
 
-function open(cardCount: number, over: Partial<React.ComponentProps<typeof DeckSelector>> = {}) {
+function open(
+  cardCount: number,
+  over: Partial<React.ComponentProps<typeof DeckSelector>> = {},
+  look: 'painted' | 'ink' = 'painted'
+) {
   const spreadInfo = tarotThemes[0].spreads.find((spread) => spread.cardCount === cardCount)!
   render(
-    <DeckSelector
-      spreadInfo={spreadInfo}
-      selectedColor={CARD_COLORS[0]}
-      userTopic=""
-      language="en"
-      isGuestUser={false}
-      signInUrl="/auth/signin"
-      onColorSelect={() => {}}
-      onStartReading={() => {}}
-      {...over}
-    />
+    <CardLookProvider look={look}>
+      <DeckSelector
+        spreadInfo={spreadInfo}
+        selectedColor={CARD_COLORS[0]}
+        userTopic=""
+        language="en"
+        isGuestUser={false}
+        signInUrl="/auth/signin"
+        onColorSelect={() => {}}
+        onStartReading={() => {}}
+        {...over}
+      />
+    </CardLookProvider>
   )
 }
 
 afterEach(cleanup)
 
 describe('DeckSelector', () => {
+  it('asks for no back with the ink deck, which has only one', () => {
+    const onStartReading = vi.fn()
+    open(3, { onStartReading }, 'ink')
+    expect(screen.queryAllByRole('radio')).toEqual([])
+    expect(screen.queryByText(/card backs/i)).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Pick 3 cards' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Pick my cards' }))
+    expect(onStartReading).toHaveBeenCalledTimes(1)
+  })
+
   it('one card', () => {
     open(1)
     expect(screen.getByText('Then you pick one card yourself, face down.')).toBeInTheDocument()

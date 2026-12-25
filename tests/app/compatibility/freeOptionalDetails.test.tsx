@@ -245,8 +245,11 @@ describe('/compatibility/free — 새 모습', () => {
     set('Person A', 'Name', 'Mia')
     set('Person B', 'Name', 'Noah')
     await seeMatch()
-    expect(document.activeElement).toBe(
-      screen.getByRole('heading', { level: 2, name: 'Mia and Noah' })
+    // The focus moves in an effect after the result is painted, so a slow machine needs a moment.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 2, name: 'Mia and Noah' })
+      )
     )
   })
 

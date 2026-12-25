@@ -2,7 +2,7 @@
 // Drawn on the visitor's own device; nothing is sent anywhere. Colours and letters are handed in by
 // the page (readLook), so this file has none of its own.
 
-import { cardPicture } from './cardPicture'
+import { cardPicture, DEFAULT_LOOK, type CardLook } from './cardPicture'
 
 const WIDTH = 1080
 const EDGE = 84
@@ -139,7 +139,8 @@ const LEADING = 1.08
 /** A PNG, or null in a browser that can't draw. */
 export async function drawReading(
   content: PictureContent,
-  look: PictureLook
+  look: PictureLook,
+  deck: CardLook = DEFAULT_LOOK
 ): Promise<Blob | null> {
   const shape = PICTURE_SHAPES[content.shape]
   const canvas = document.createElement('canvas')
@@ -150,7 +151,7 @@ export async function drawReading(
 
   const serif = (size: number) => `500 ${size}px ${look.serif}`
   const sans = (size: number, weight = 400) => `${weight} ${size}px ${look.sans}`
-  const pictures = content.cards.map(({ id }) => cardPicture(id))
+  const pictures = content.cards.map(({ id }) => cardPicture(id, 'large', deck))
   const [faces] = await Promise.all([
     Promise.all(pictures.map((picture) => (picture ? loadImage(picture.src) : null))),
     ...[serif(shape.letters), sans(30), sans(34, 600)].map((font) =>

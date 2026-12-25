@@ -22,6 +22,7 @@ import {
 } from '@/lib/tarot/tarot-storage'
 import { flattenTarotGuidance } from '@/lib/tarot/tarot-save-request'
 import { preloadDrawnCardImages } from '@/lib/tarot/cardImagePreload'
+import { useCardLook } from '@/components/tarot/cards/CardLook'
 import {
   PICKS_PARAM,
   buildPicksReturnUrl,
@@ -158,6 +159,7 @@ export function useTarotGame(options: UseTarotGameOptions = {}): UseTarotGameRet
   const router = useRouter()
   const pathname = usePathname()
   const { showDepleted } = useCreditModal()
+  const cardLook = useCardLook()
   const categoryName = params?.categoryName as string | undefined
   const spreadId = params?.spreadId as string | undefined
   const questionFromUrl = searchParams?.get('question') || ''
@@ -749,7 +751,7 @@ export function useTarotGame(options: UseTarotGameOptions = {}): UseTarotGameRet
         setDrawError(null)
         // 뽑힌 카드 앞면만 지금 받기 시작 — 아래 1초 연출 동안 받아 두어 결과 화면의
         // 뒤집기 애니메이션이 빈 칸 없이 이어진다(78장 프리페치 대신, FX-06).
-        if (Array.isArray(data?.drawnCards)) preloadDrawnCardImages(data.drawnCards)
+        if (Array.isArray(data?.drawnCards)) preloadDrawnCardImages(data.drawnCards, cardLook)
         // 로그인 왕복으로 이어 뽑은 경우 — 자리 표시(?picks= 와 이 탭의 표시)는 이제 필요 없다.
         clearPendingPicksMarker()
         const latest = latestUrlRef.current
@@ -844,6 +846,7 @@ export function useTarotGame(options: UseTarotGameOptions = {}): UseTarotGameRet
     questionAnalysis,
     showDepleted,
     authStatus,
+    cardLook,
   ])
 
   return {

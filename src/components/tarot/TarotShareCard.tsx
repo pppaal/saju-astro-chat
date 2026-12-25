@@ -15,7 +15,9 @@
 
 import React from 'react'
 import { PICTURE_SANS, PICTURE_SERIF } from '@/components/share/pictureFonts'
+import { useCardLook } from '@/components/tarot/cards/CardLook'
 import { INK, INK_2, INK_3, PAPER, SEAL } from '@/lib/social/cardDesign/ink/tokens'
+import { inkPictureOf } from '@/lib/tarot/cardPicture'
 
 export interface ShareCardData {
   /** 맨 위 한 줄 — 누구에게 보여도 되는 말(데일리의 날짜). 스프레드 이름과 같으면 그리지 않는다. */
@@ -57,8 +59,9 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
     // 티저가 후크와 같으면(중복) 숨김.
     const showTeaser = !!teaser && teaser.trim() !== keyMessage.trim()
     const shown = cards.slice(0, 5)
+    const look = useCardLook()
     const cardW = cardWidthFor(shown.length)
-    const cardH = Math.round(cardW * 1.6)
+    const cardH = Math.round(cardW * (look === 'ink' ? 5 / 3 : 1.6))
 
     return (
       <div
@@ -154,7 +157,7 @@ export const TarotShareCard = React.forwardRef<HTMLDivElement, { data: ShareCard
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={c.image}
+                  src={inkPictureOf(c.image, look, 'large')?.src ?? c.image}
                   alt={c.name}
                   width={cardW}
                   height={cardH}

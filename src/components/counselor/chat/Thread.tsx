@@ -5,6 +5,8 @@ import { Button } from '@/components/site/Button'
 import { Loading } from '@/components/site/Loading'
 import type { SiteLocale } from '@/components/site/links'
 import site from '@/components/site/site.module.css'
+import { useCardLook } from '@/components/tarot/cards/CardLook'
+import { inkPictureOf } from '@/lib/tarot/cardPicture'
 import { readClarifierUserMessage } from '@/lib/tarot/clarifierMessage'
 import { repairMojibakeText } from '@/lib/text/mojibake'
 import { AnswerText, langOf } from './AnswerText'
@@ -174,6 +176,7 @@ export function Question({ text, label }: { text: string; label: string }) {
   const clean = repairMojibakeText(text).trim()
   const lang = langOf(clean)
   const card = readClarifierUserMessage(clean)
+  const ink = inkPictureOf(card?.image ?? '', useCardLook())
   return (
     <div className={styles.question} data-question="" lang={lang}>
       <h2 className={styles.unseen}>{label}</h2>
@@ -181,10 +184,10 @@ export function Question({ text, label }: { text: string; label: string }) {
       {card?.image && (
         // eslint-disable-next-line @next/next/no-img-element -- a small card picture at a known size
         <img
-          src={card.image}
+          src={ink?.src ?? card.image}
           alt={card.name}
-          width={132}
-          height={224}
+          width={ink?.width ?? 132}
+          height={ink?.height ?? 224}
           loading="lazy"
           className={card.isReversed ? styles.turned : undefined}
         />

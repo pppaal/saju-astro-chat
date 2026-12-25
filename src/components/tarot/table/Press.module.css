@@ -1,0 +1,70 @@
+/* globals.css 의 폰 규칙(button:not(.btn-primary)… 특이도 0,3,1)이 모든 단추의 안쪽 여백과 최소 크기를 정한다.
+   이기려고 이름을 네 번 쓴다. 쓰는 쪽은 padding 대신 --pad, 최소 크기는 --min 으로 준다. */
+.press.press.press.press {
+  min-width: var(--min, 44px);
+  min-height: var(--min, 44px);
+  padding: var(--pad, 8px 20px);
+}
+
+.press {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.press:disabled {
+  cursor: default;
+}
+
+.seal {
+  --min: 54px;
+
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  color: var(--paper);
+  font: 600 18px/1.2 var(--sans);
+}
+
+/* 손으로 찢은 가장자리. 단추를 자르면 초점 테까지 잘리므로 바탕만 자른다. */
+.seal::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--seal);
+  clip-path: var(--site-cut);
+  content: '';
+}
+
+@media (hover: hover) {
+  .seal:hover::before {
+    background: var(--seal-text);
+  }
+}
+
+/* 글칸 옆의 작은 단추. 적은 것이 없으면 단추가 아니라 글씨로만 있다 — 값은 그때도 읽혀야 한다. */
+.send {
+  --min: 46px;
+  --pad: 0 16px;
+
+  flex: none;
+  background: var(--ink);
+  clip-path: var(--site-cut);
+  color: var(--paper);
+  font: 600 17px/1.2 var(--sans);
+}
+
+.send small {
+  margin-left: 4px;
+  font-weight: 400;
+  font-size: 16px;
+}
+
+.send:disabled {
+  opacity: 1;
+  background: none;
+  color: var(--ink3);
+}
