@@ -36,8 +36,12 @@ export interface ArgueScene {
   ahead?: 'N' | 'O'
   /** Doesn't ask, or doesn't notice. */
   careless?: 'O'
-  /** Signs of Mars whose own words, in the reason below, say the opposite of what {O} does here. */
+  /** Signs of Mars that never do what {O} does here. */
   unlike?: readonly Sign[]
+  /** Something two people who live together argue about. A married pair gets one of these. */
+  home?: true
+  /** Why this sets {N} off, where the words for the sign in MARS_GLOSS don't say it. */
+  because?: Row
 }
 
 /**
@@ -54,6 +58,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       ],
       unlike: ['Aries'],
       ahead: 'N',
+      home: true,
       says: ['Are you coming or not?', '갈 거야, 말 거야?'],
       quick: {
         hears: ['I’m leaving without you.', '나 혼자 간다.'],
@@ -79,6 +84,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N}이 “피자?” 하고 묻는데 {O}이 “생각 좀 해 보고” 할 때',
       ],
       unlike: ['Aries'],
+      home: true,
       says: ['It’s pizza, not a tattoo.', '피자잖아. 문신이 아니라.'],
       quick: {
         hears: ['You make everything hard.', '넌 뭐든 어렵게 만들어.'],
@@ -119,6 +125,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     },
     {
       when: ['{O} tells {N} to calm down', '{O}이 {N}에게 “진정해” 할 때'],
+      because: ['heats up fast', '금방 뜨거워지는'],
       says: ['I’m perfectly calm.', '나 완전 차분한데.'],
       quick: {
         hears: ['And this is your fault.', '그리고 이건 네 탓이야.'],
@@ -150,6 +157,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       ],
       unlike: ['Taurus'],
       ahead: 'O',
+      home: true,
       says: ['It’s done when it’s done.', '다 되면 다 되는 거야.'],
       quick: {
         hears: ['Now it takes twice as long.', '이제 두 배로 걸릴 거야.'],
@@ -172,6 +180,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N}이 남겨 둔 마지막 한 조각을 {O}이 먹었을 때',
       ],
       careless: 'O',
+      home: true,
+      because: ['is serious about food', '먹는 일에 진심인'],
       says: ['I was saving that.', '그거 내가 아껴 둔 거야.'],
       quick: {
         hears: ['You thief.', '이 도둑아.'],
@@ -197,6 +207,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     {
       when: ['{O} changes the plan an hour before', '{O}이 한 시간 전에 계획을 바꾸자고 할 때'],
       unlike: ['Capricorn'],
+      home: true,
       says: ['But we had a plan.', '우리 계획 있었잖아.'],
       quick: {
         hears: ['You just spoiled my day.', '너 때문에 하루 망쳤어.'],
@@ -221,6 +232,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} says, “Just try it,” and moves the plate closer',
         '{O}이 “한 입만 먹어 봐” 하면서 접시를 들이밀 때',
       ],
+      because: ['doesn’t like to be pushed', '떠미는 걸 싫어하는'],
       says: ['I know what I like.', '난 내가 뭘 좋아하는지 알아.'],
       quick: {
         hears: ['Stop telling me what to eat.', '먹는 걸로 이래라저래라 하지 마.'],
@@ -245,6 +257,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     {
       when: ['{N} tells a story and {O} looks at a phone', '{N}이 얘기하는데 {O}이 휴대폰을 볼 때'],
       careless: 'O',
+      home: true,
       says: ['So what did I just say?', '내가 방금 뭐라고 했게?'],
       quick: {
         hears: ['This is a test.', '이건 시험이야.'],
@@ -266,6 +279,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     },
     {
       when: ['{N} asks why and {O} says, “Because.”', '{N}이 왜냐고 묻는데 {O}이 “그냥” 할 때'],
+      because: ['wants to know why', '이유가 궁금한'],
       says: ['That’s not an answer.', '그건 대답이 아니야.'],
       quick: {
         hears: ['You’re hiding something.', '너 뭐 숨기지.'],
@@ -337,6 +351,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N} cooks and {O} says, “I already ate.”',
         '{N}이 밥을 해 놨는데 {O}이 “나 먹고 왔어” 할 때',
       ],
+      home: true,
       says: ['It’s fine. I’ll eat alone.', '괜찮아. 혼자 먹으면 돼.'],
       quick: {
         hears: ['You did this on purpose.', '너 일부러 그랬지.'],
@@ -384,6 +399,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N}이 어땠냐고 묻는데 {O}이 “길었어” 하고 말 때',
       ],
       unlike: ['Gemini'],
+      home: true,
       says: ['Okay. I won’t ask.', '알았어. 안 물어볼게.'],
       quick: {
         hears: ['You’re being rude.', '너 참 무뚝뚝하다.'],
@@ -412,6 +428,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N}에게 중요한 날이었는데 {O}이 어땠냐고 안 물을 때',
       ],
       careless: 'O',
+      home: true,
       says: ['Never mind. It wasn’t important.', '됐어. 별일 아니었어.'],
       quick: {
         hears: ['There’s nothing to tell you.', '너한테 할 얘기 없어.'],
@@ -457,6 +474,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N} cooks for everybody and {O} reaches for the salt',
         '{N}이 다 같이 먹을 걸 만들었는데 {O}이 소금부터 찾을 때',
       ],
+      home: true,
+      because: ['likes a compliment', '칭찬을 좋아하는'],
       says: ['You haven’t even tried it.', '아직 먹어 보지도 않았잖아.'],
       quick: {
         hears: ['You have no manners.', '넌 예의가 없어.'],
@@ -507,6 +526,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '파티가 끝나고 {N}이 다 치웠는데 {O}이 그냥 지나갈 때',
       ],
       careless: 'O',
+      home: true,
       says: ['And who did all of this?', '이거 다 누가 했는데?'],
       quick: {
         hears: ['You’re lazy.', '넌 게을러.'],
@@ -531,6 +551,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} 차례였는데 {N}이 먼저 말을 꺼내야 했을 때',
       ],
       unlike: ['Capricorn'],
+      home: true,
+      because: ['keeps track of what’s left to do', '남은 일이 눈에 보이는'],
       says: ['I’ll just do it myself.', '그냥 내가 할게.'],
       quick: {
         hears: ['You can’t do anything right.', '넌 제대로 하는 게 없어.'],
@@ -559,6 +581,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O}은 액자를 걸고 “이 정도면 됐어” 하는데 {N}이 보기엔 아닐 때',
       ],
       unlike: ['Virgo'],
+      home: true,
       says: ['It’s crooked.', '삐뚤어졌잖아.'],
       quick: {
         hears: ['You did a bad job.', '넌 대충 했어.'],
@@ -580,6 +603,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N} writes a list and {O} asks what’s on it',
         '{N}이 목록을 써 줬는데 {O}이 뭐라고 적었냐고 물을 때',
       ],
+      home: true,
       says: ['Did you read it?', '읽어 보긴 했어?'],
       quick: {
         hears: ['You weren’t paying attention.', '넌 신경도 안 썼지.'],
@@ -598,6 +622,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     },
     {
       when: ['{O} tells {N}, “You worry too much.”', '{O}이 {N}에게 “걱정도 많다” 할 때'],
+      home: true,
+      because: ['sees what could go wrong', '잘못될 일부터 보이는'],
       says: ['Somebody has to.', '누군가는 해야지.'],
       quick: {
         hears: ['You’re careless.', '넌 너무 태평해.'],
@@ -624,6 +650,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       ahead: 'O',
       careless: 'O',
       unlike: ['Libra'],
+      home: true,
       says: ['Did anybody ask me?', '나한테 물어본 사람 있어?'],
       quick: {
         hears: ['You’re bossy.', '넌 네 마음대로야.'],
@@ -698,6 +725,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N} asks, “Which shirt?” and {O} says, “Both.”',
         '{N}이 “어느 셔츠?” 하고 묻는데 {O}이 “둘 다” 할 때',
       ],
+      home: true,
+      because: ['has a hard time choosing', '고르는 게 어려운'],
       says: ['I can’t wear both.', '둘 다 입을 순 없잖아.'],
       quick: {
         hears: ['You’re no help at all.', '넌 도움이 안 돼.'],
@@ -722,6 +751,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N}이 {O}의 소식을 다른 사람에게 먼저 들을 때',
       ],
       unlike: ['Scorpio'],
+      home: true,
       says: ['When were you going to tell me?', '나한텐 언제 말하려고 했어?'],
       quick: {
         hears: ['You went behind my back.', '나 몰래 그랬지.'],
@@ -774,6 +804,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O}이 “이따 말해 줄게” 하고는 말을 안 할 때',
       ],
       unlike: ['Scorpio'],
+      home: true,
       says: ['It’s later now.', '지금이 그 “이따”야.'],
       quick: {
         hears: ['You broke a promise.', '너 약속 어겼어.'],
@@ -798,6 +829,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} asks, “Are you mad?” and doesn’t believe the answer',
         '{O}이 “화났어?” 하고 묻고는 대답을 안 믿을 때',
       ],
+      home: true,
+      because: ['goes quiet when it’s mad', '화나면 말이 없어지는'],
       says: ['I’m not mad.', '나 화 안 났어.'],
       quick: {
         hears: ['Ask me again. I dare you.', '한 번만 더 물어봐.'],
@@ -821,6 +854,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
   Sagittarius: [
     {
       when: ['{O} tells {N} to take a jacket', '{O}이 {N}에게 겉옷 챙기라고 할 때'],
+      home: true,
       says: ['I’m not cold.', '나 안 추워.'],
       quick: {
         hears: ['Don’t treat me like a kid.', '나 애 아니거든.'],
@@ -839,6 +873,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     },
     {
       when: ['{O} asks {N} the same question twice', '{O}이 {N}에게 같은 걸 두 번 물을 때'],
+      because: ['hates to be checked up on', '확인받는 걸 싫어하는'],
       says: ['You just asked me that.', '방금 물어봤잖아.'],
       quick: {
         hears: ['You’re annoying.', '너 귀찮아.'],
@@ -860,6 +895,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} wants to know exactly when {N} will be back',
         '{O}이 {N}에게 정확히 몇 시에 오냐고 할 때',
       ],
+      home: true,
+      because: ['hates to be checked up on', '확인받는 걸 싫어하는'],
       says: ['When it’s over.', '끝나면 오지.'],
       quick: {
         hears: ['Mind your own business.', '네 일이나 신경 써.'],
@@ -882,6 +919,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N}은 그냥 걷자는데 {O}이 지도를 켤 때',
       ],
       unlike: ['Sagittarius'],
+      because: ['likes to go without a plan', '계획 없이 가는 걸 좋아하는'],
       says: ['We don’t need a map to walk.', '걷는 데 지도까지 필요해?'],
       quick: {
         hears: ['You take the fun out of it.', '넌 재미를 다 깨.'],
@@ -907,6 +945,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       when: ['{O} shows up ten minutes late', '{O}이 십 분 늦게 나타날 때'],
       unlike: ['Capricorn'],
       ahead: 'N',
+      home: true,
       says: ['We said seven.', '일곱 시라고 했잖아.'],
       quick: {
         hears: ['You ruined the evening.', '네가 저녁을 다 망쳤어.'],
@@ -934,6 +973,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N} says you agreed on Thursday and {O} is sure it was Friday',
         '{N}은 목요일로 정했다는데 {O}은 분명히 금요일이었다고 할 때',
       ],
+      home: true,
       says: ['I wrote it down.', '내가 적어 놨어.'],
       quick: {
         hears: ['You’re wrong, and I have proof.', '네가 틀렸어. 증거도 있어.'],
@@ -958,6 +998,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{N} carries all the bags and {O} carries the keys',
         '{N}이 짐을 다 들었는데 {O}은 열쇠만 들고 있을 때',
       ],
+      home: true,
+      because: ['would rather do it alone than ask', '부탁하느니 혼자 하는'],
       says: ['No, no, I’ve got it.', '됐어, 내가 들게.'],
       quick: {
         hears: ['You just stand around.', '넌 서 있기만 하네.'],
@@ -1002,7 +1044,8 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
   ],
   Aquarius: [
     {
-      when: ['{O} shows {N} how to do it', '{O}이 {N}에게 하는 법을 가르치려 들 때'],
+      when: ['{O} shows {N} how to hang a shelf', '{O}이 {N}에게 선반 다는 법을 가르치려 들 때'],
+      home: true,
       says: ['I have my own way.', '난 내 방식이 있어.'],
       quick: {
         hears: ['Your way is wrong.', '네 방식은 틀렸어.'],
@@ -1046,6 +1089,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     },
     {
       when: ['{O} tells {N}, “You always say that.”', '{O}이 {N}에게 “넌 맨날 그 소리야” 할 때'],
+      because: ['hates to be predictable', '뻔하다는 말을 싫어하는'],
       says: ['I have never said that before.', '나 그 말 처음 하는데.'],
       quick: {
         hears: ['You make things up.', '넌 지어내기만 해.'],
@@ -1067,6 +1111,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
     },
     {
       when: ['{O} tells {N}, “Be serious.”', '{O}이 {N}에게 “진지하게 좀 해” 할 때'],
+      because: ['jokes when it gets serious', '심각해지면 농담하는'],
       says: ['I am serious.', '나 진지한데.'],
       quick: {
         hears: ['You don’t get me.', '넌 날 이해 못 해.'],
@@ -1095,6 +1140,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
       ],
       ahead: 'O',
       careless: 'O',
+      home: true,
       says: ['No, whatever you like.', '아냐, 너 좋은 걸로 해.'],
       quick: {
         hears: ['Perfect, you decide.', '좋아, 네가 정해.'],
@@ -1119,6 +1165,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} asks, “Are you okay?” with one hand on the door',
         '{O}이 “괜찮아?” 하고 묻는데 손은 벌써 문고리에 가 있을 때',
       ],
+      home: true,
       says: ['Sure. Go ahead.', '응. 가 봐.'],
       quick: {
         hears: ['I’m fine, bye.', '난 괜찮아, 잘 가.'],
@@ -1143,6 +1190,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} talks through the sad part of {N}’s movie',
         '{N}이 보던 영화의 슬픈 장면에서 {O}이 말을 걸 때',
       ],
+      home: true,
       says: ['It’s okay, I wasn’t really watching.', '괜찮아, 제대로 안 보고 있었어.'],
       quick: {
         hears: ['The movie is boring.', '이 영화 지루해.'],
@@ -1167,6 +1215,7 @@ export const ARGUE_SCENES: Readonly<Record<Sign, readonly ArgueScene[]>> = {
         '{O} asks, “What are you thinking?” and looks at the TV',
         '{O}이 “무슨 생각 해?” 하고는 텔레비전을 볼 때',
       ],
+      home: true,
       says: ['Nothing.', '아무 생각 안 해.'],
       quick: {
         hears: ['I’m bored.', '나 심심해.'],

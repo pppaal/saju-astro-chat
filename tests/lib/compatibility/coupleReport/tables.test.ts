@@ -18,6 +18,12 @@ describe('how two people argue', () => {
     }
   })
 
+  it('has something at home for every sign, for two who live together', () => {
+    for (const [sign, rows] of Object.entries(ARGUE_SCENES)) {
+      expect(rows.filter(({ home }) => home).length, sign).toBeGreaterThanOrEqual(1)
+    }
+  })
+
   it('has a scene in character for every sign of the other one', () => {
     const signs = Object.keys(ARGUE_SCENES) as Array<keyof typeof ARGUE_SCENES>
     for (const sign of signs) {

@@ -19,7 +19,9 @@ import type {
   Why,
 } from '@/lib/compatibility/coupleReport/types'
 import { OUR_RULES } from '@/lib/compatibility/coupleReport/text/fixed'
+import { elementOfSign, type Sign } from '@/lib/compatibility/coupleReport/facts/sky'
 import { ARGUE_SCENES } from '@/lib/compatibility/coupleReport/text/argue'
+import { MARS_GLOSS } from '@/lib/compatibility/coupleReport/text/why'
 import { readCouple, type Couple } from '@/lib/compatibility/coupleReport/write/couple'
 import { writeDates } from '@/lib/compatibility/coupleReport/write/dates'
 import { describeRealEphemeris } from '../../../helpers/realEphemeris'
@@ -231,6 +233,40 @@ describeRealEphemeris('five hundred reports', () => {
       if (scene.unlike?.includes(other)) seen += 1
     }
     expect(seen).toBe(0)
+  })
+
+  it('explain the argument by the one it sets off, and by the other one only how the answer comes', () => {
+    let seen = 0
+    for (const { report, couple } of made) {
+      const starts = report.argument?.starts
+      if (!starts) continue
+      const [, , sign, index] = starts.id.split('.') as [string, string, Sign, string]
+      const signs = couple.people.map(({ sky }) => sky.Mars.sign)
+      const { because } = ARGUE_SCENES[sign][Number(index)]
+      const { en, ko } = starts.why!.text
+      expect(en).toContain((because ?? MARS_GLOSS[sign])[0])
+      expect(ko).toContain((because ?? MARS_GLOSS[sign])[1])
+      if (signs[0] === signs[1]) continue
+      // "Aries hates to wait" is no reason for "Everybody does it that way."
+      const other = signs[1 - signs.indexOf(sign)]
+      const quick = ['fire', 'air'].includes(elementOfSign(other))
+      expect(en).toMatch(
+        new RegExp(`${other}(?:,| is) a ${quick ? 'quick' : 'slow'} sign that [^.,]+\\.$`)
+      )
+      seen += 1
+    }
+    expect(seen).toBeGreaterThan(300)
+  })
+
+  it('let two married people argue about something at home', () => {
+    let seen = 0
+    for (const { report, couple } of made.filter(({ couple: { voice } }) => voice === 'married')) {
+      const [, , sign, index] = report.argument?.starts.id.split('.') ?? []
+      if (!sign) continue
+      expect(ARGUE_SCENES[sign as Sign][Number(index)].home, couple.turn + sign).toBe(true)
+      seen += 1
+    }
+    expect(seen).toBeGreaterThan(80)
   })
 
   it('call somebody asleep only when the other one has the hours after nine', () => {

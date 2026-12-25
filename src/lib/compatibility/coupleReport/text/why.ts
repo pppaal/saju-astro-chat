@@ -459,7 +459,10 @@ export const MERCURY_GLOSS: Readonly<Record<Sign, Row>> = {
   Pisces: ['goes by feeling', '느낌을 따라가는'],
 }
 
-/** And for an argument. It fits every scene and every reply in text/argue.ts. */
+/**
+ * And for an argument: why a scene of text/argue.ts sets this sign off. A scene for which these words
+ * are no reason brings its own.
+ */
 export const MARS_GLOSS: Readonly<Record<Sign, Row>> = {
   Aries: ['hates to wait', '기다리는 걸 싫어하는'],
   Taurus: ['hates to be rushed', '재촉을 싫어하는'],
@@ -655,14 +658,22 @@ export const WHY_SIGNS_AGAIN = {
 /** {g} and {h} as for the phones. */
 export const WHY_ARGUMENT = {
   two: [
-    'Why: {A}’s Mars, the planet of temper, is in {S}{g}. {B}’s is in {T}{h}.',
+    'Why: {A}’s Mars, the planet of temper, is in {S}, which {g}. {B}’s is in {T}, {h}.',
     '근거: 욱하는 마음의 별 화성이 {A}은 {g} {S}, {B}은 {h} {T}에 있어요.',
   ],
+  /** The page has already said where Mars is. */
+  again: ['Why: {S} {g}. {T} is {h}.', '근거: {S|은} {g} 별자리, {T|은} {h} 별자리예요.'],
   same: [
     'Why: Mars, the planet of temper, is in {S} for both of you, the sign that {g}.',
     '근거: 욱하는 마음의 별 화성이 두 분 다 {g} {S}에 있어요.',
   ],
 } as const satisfies Record<string, Row>
+
+/** What the code reads from the Mars of the one who answers: a quick sign or a slow one. */
+export const ANSWERS_BY: Readonly<Record<'quick' | 'slow', Row>> = {
+  quick: ['a quick sign that talks right back', '바로 맞받아치는'],
+  slow: ['a slow sign that would rather not fight', '한발 물러서는'],
+}
 
 /* ------------------------------------------------------------ one text each -- */
 

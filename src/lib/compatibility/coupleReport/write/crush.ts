@@ -178,6 +178,9 @@ function whenToWrite(animal: Animal, names: Holes): Line {
   }
 }
 
+const QUICK_SIGN: Bi = { en: 'quick', ko: '빠른' }
+const SLOW_SIGN: Bi = { en: 'slow', ko: '느린' }
+
 /** One sentence of the visitor that the other one would hear differently. */
 function writeMisread(couple: Couple): CoupleReport['misread'] {
   const [own, other] = [marsOf(couple, 0), marsOf(couple, OTHER)]
@@ -201,7 +204,7 @@ function writeMisread(couple: Couple): CoupleReport['misread'] {
           ...names,
           ...{ S: mine, T: theirs },
           g: signLike(couple.people[0], 'Mars'),
-          h: signLike(couple.people[OTHER], 'Mars'),
+          h: isQuick(elementOfSign(other)) ? QUICK_SIGN : SLOW_SIGN,
         },
         'sky',
         { ours: true }

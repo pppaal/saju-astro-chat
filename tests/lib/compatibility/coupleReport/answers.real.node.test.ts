@@ -128,22 +128,33 @@ describeRealEphemeris('what is easy and what takes work', () => {
     expect(silent / made.length).toBeLessThan(0.25)
   })
 
-  it('describes one kind of sign with one planet always in the same words', () => {
-    const said = new Map<string, Set<string>>()
+  it('never explains with one fact what is easy for one pair and hard for another', () => {
+    const said = { easy: new Map<string, Set<string>>(), work: new Map<string, Set<string>>() }
     for (const { report } of made) {
-      for (const line of [report.inShort!.easy, workOf(report)]) {
+      const halves = { easy: report.inShort!.easy, work: workOf(report) }
+      for (const [half, line] of Object.entries(halves)) {
         const planet = /Mercury|Venus|Mars/.exec(line?.id ?? '')?.[0]
         if (!line?.why || !planet) continue
-        for (const [, kind, words] of line.why.text.en.matchAll(
-          /(fire|earth|air|water) signs (?!get along)([^,.]+)/gi
-        )) {
-          const key = `${planet} ${kind.toLowerCase()}`
-          said.set(key, (said.get(key) ?? new Set()).add(words))
+        for (const { en, ko } of [line.why.text]) {
+          for (const [, kind, words] of en.matchAll(
+            /((?:(?:Fire|Earth|Air|Water) and )?(?:fire|earth|air|water)) signs ([^,.]+)/gi
+          )) {
+            const seen = said[half as 'easy' | 'work']
+            const key = `${planet} ${kind.toLowerCase().split(' and ').sort()}`
+            seen.set(key, (seen.get(key) ?? new Set()).add(words))
+          }
+          expect(ko).toMatch(half === 'easy' ? /별자리(끼리)?는 둘 다 / : /별자리는 (?!둘 다)/)
         }
       }
     }
-    expect(said.size).toBeGreaterThan(6)
-    for (const [key, words] of said) expect([key, [...words]]).toEqual([key, [expect.any(String)]])
+    expect(said.easy.size).toBeGreaterThan(8)
+    expect(said.work.size).toBeGreaterThan(8)
+    const words = (half: 'easy' | 'work') => [...said[half].values()].flatMap((all) => [...all])
+    // Each half says one thing about one kind of sign, and never the same thing as the other half.
+    expect(words('easy')).toHaveLength(said.easy.size)
+    expect(words('work')).toHaveLength(said.work.size)
+    expect(words('easy').filter((one) => words('work').includes(one))).toEqual([])
+    for (const one of words('easy')) expect(one).toMatch(/^both /)
   })
 
   it('speaks of the pull between two adults as Venus and Mars have it', () => {

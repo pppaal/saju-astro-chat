@@ -3,13 +3,12 @@ import { elementOfSign, type SkyElement } from '../facts/sky'
 import { ARGUE_SCENES, type ArgueScene } from '../text/argue'
 import { bi, fill, fillPart } from '../text/fill'
 import { ARGUMENT_TITLE, STARTS } from '../text/fixed'
-import { MARS_GLOSS, WHY_ARGUMENT, WHY_SIGNS_AGAIN } from '../text/why'
+import { ANSWERS_BY, MARS_GLOSS, WHY_ARGUMENT, WHY_SIGNS_AGAIN } from '../text/why'
 import { SIGN_NAME } from '../text/words'
 import type { Argument, Line, Who } from '../types'
 import { againstOthers, fitsDecides, looksOut, quotesIn } from './acts'
 import { hold, otherOf, type Couple } from './couple'
 import { reason } from './reason'
-import { signLike } from './signs'
 
 const QUICK: ReadonlySet<SkyElement> = new Set(['fire', 'air'])
 export const isQuick = (element: SkyElement) => QUICK.has(element)
@@ -65,14 +64,18 @@ interface Picked {
 
 /**
  * Both birthdays say who it sets off and by what, so that two friends who compare their reports with
- * the same visitor don't read one and the same argument. Somebody who "takes a plan seriously" in the
- * reason below doesn't change it an hour before, as long as another scene fits.
+ * the same visitor don't read one and the same argument. Somebody whose sign takes a plan seriously
+ * doesn't change it an hour before, as long as another scene fits. Two married people argue about
+ * something at home.
  */
 function pickScene(couple: Couple, shown: ShownSoFar): Picked | null {
   const first: Who = couple.turn % 2 === 0 ? 0 : 1
   const signs = [marsOf(couple, 0), marsOf(couple, 1)] as const
   const fitting: Picked[] = []
-  for (const who of [first, otherOf(first)]) {
+  const atHome = couple.voice === 'married' ? [true, false] : [false]
+  for (const [home, who] of atHome.flatMap((home) =>
+    [first, otherOf(first)].map((who) => [home, who] as const)
+  )) {
     const [sign, others] = [signs[who], signs[otherOf(who)]]
     if (!sign || !others) return null
     const scenes = ARGUE_SCENES[sign]
@@ -80,7 +83,7 @@ function pickScene(couple: Couple, shown: ShownSoFar): Picked | null {
     for (let step = 0; step < scenes.length; step += 1) {
       const index = (from + step) % scenes.length
       const scene = scenes[index]
-      if (!fits(couple, who, scene, shown)) continue
+      if ((home && !scene.home) || !fits(couple, who, scene, shown)) continue
       const picked = { who, scene, id: `${sign}.${index}` }
       if (!scene.unlike?.includes(others)) return picked
       fitting.push(picked)
@@ -90,23 +93,22 @@ function pickScene(couple: Couple, shown: ShownSoFar): Picked | null {
   throw new Error('couple report: every sign has two scenes that fit everywhere')
 }
 
-/** The one it sets off comes first in the reason, too: that sign explains the scene. */
+/**
+ * The sign of the one it sets off says why it sets that person off, and the sign of the other one
+ * only how the answer comes, because that is all the code reads from it.
+ */
 function writeStart(couple: Couple, { who, scene, id }: Picked, told: boolean): Line {
   const other = otherOf(who)
   const [N, O] = [who, other].map((one) => couple.people[one].sky.Mars.sign)
   const [S, T] = [N, O].map((sign) => bi(SIGN_NAME[sign]))
-  const kind = N === O ? 'same' : 'two'
-  /** "is in Leo, which wants to be noticed", but "Leo wants to be noticed". */
-  const [g, h] = [who, other].map((one) =>
-    told || kind === 'same'
-      ? bi(MARS_GLOSS[couple.people[one].sky.Mars.sign])
-      : signLike(couple.people[one], 'Mars')
-  )
+  const same = told ? WHY_SIGNS_AGAIN.same : WHY_ARGUMENT.same
+  const g = bi(scene.because ?? MARS_GLOSS[N])
+  const h = bi(ANSWERS_BY[quickMars(couple, other) ? 'quick' : 'slow'])
   return {
     id: `argument.starts.${id}`,
     text: fill(STARTS, { a: fillPart(scene.when, hold(couple, { N: who, O: other })) }),
     why: reason(
-      (told ? WHY_SIGNS_AGAIN : WHY_ARGUMENT)[kind],
+      N === O ? same : WHY_ARGUMENT[told ? 'again' : 'two'],
       { ...hold(couple, { A: who, B: other }), S, T, g, h },
       'sky',
       { ours: true }

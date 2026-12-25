@@ -381,8 +381,8 @@ export const CRUSH = {
     '근거: {N}은 {X}의 날에 태어났고, {X}의 시간은 아주 늦은 밤이에요.',
   ],
   whyMisread: [
-    'Why: your Mars, the planet of temper, is in {S}{g}. {N}’s is in {T}{h}.',
-    '근거: 욱하는 마음의 별 화성이 나는 {g} {S}, {N}은 {h} {T}에 있어요.',
+    'Why: your Mars, the planet of temper, is in {S}{g}. {N}’s is in {T}, a {h} sign.',
+    '근거: 욱하는 마음의 별 화성이 나는 {g} {S}, {N}은 {h} 별자리인 {T}에 있어요.',
   ],
   whyMisreadSame: [
     'Why: Mars, the planet of temper, is in {S}{g}, for you and {N} alike.',

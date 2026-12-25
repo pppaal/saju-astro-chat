@@ -17,6 +17,7 @@ import { PICTURE_NAME } from '../facts/letters'
 import { elementOfSign, type SkyElement } from '../facts/sky'
 import {
   EASY_BY_DAYS,
+  EASY_RULE,
   EASY_SCENES,
   EASY_TITLE,
   HOW_ATTRACTION,
@@ -328,8 +329,9 @@ function byPlanet(couple: Couple, mix: Mix, half: 'easy' | 'work'): Half<Everyda
         X: bi(PLANET_NAME[planet]),
         x: bi(PLANET_JOB[planet]),
         ...{ S, T, E, F },
-        r: { en: one.en, ko: half === 'work' ? one.mid : one.end },
-        s: { en: other.en, ko: other.end },
+        ...(half === 'work'
+          ? { r: { en: one.en, ko: one.mid }, s: { en: other.en, ko: other.end } }
+          : { r: bi(EASY_RULE[planet][pairing]!) }),
       },
       'sky'
     )

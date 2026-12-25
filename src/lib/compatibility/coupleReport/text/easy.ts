@@ -1149,18 +1149,18 @@ export const WORK_BY_START: Readonly<Record<WorkByStart, { title: Row; scenes: S
 
 /** Every line has its own reason. {A} is whoever the scene names first, {S} and {T} are the signs. */
 export const WHY_EASY = {
-  /** {r} is what this kind of sign does with this planet, from KIND_RULE. */
+  /** {r} is what the two do alike with this planet, from EASY_RULE. */
   same: [
-    'Why: {X}, {x}, is in {S} for both of you. {E} signs {r}.',
-    '근거: {x} {X|이} 두 분 다 {S}에 있어요. {E}의 별자리는 {r}.',
+    'Why: {X}, {x}, is in {S} for both of you. Two {E} signs {r}.',
+    '근거: {x} {X|이} 두 분 다 {S}에 있어요. {E}의 별자리끼리는 {r}.',
   ],
   alike: [
-    'Why: {A}’s {X}, {x}, is in {S}, {B}’s in {T}. {E} signs {r}.',
-    '근거: {x} {X|이} {A}은 {S}, {B}은 {T}에 있어요. {E}의 별자리는 {r}.',
+    'Why: {A}’s {X}, {x}, is in {S}, {B}’s in {T}. Two {E} signs {r}.',
+    '근거: {x} {X|이} {A}은 {S}, {B}은 {T}에 있어요. {E}의 별자리끼리는 {r}.',
   ],
   friendly: [
-    'Why: {A}’s {X}, {x}, is in {S}, {B}’s in {T}. {E} and {F} signs get along.',
-    '근거: {x} {X|이} {A}은 {S}, {B}은 {T}에 있어요. {E|과} {F}의 별자리는 서로 잘 맞아요.',
+    'Why: {A}’s {X}, {x}, is in {S}, {B}’s in {T}. {E} and {F} signs {r}.',
+    '근거: {x} {X|이} {A}은 {S}, {B}은 {T}에 있어요. {E|과} {F}의 별자리는 {r}.',
   ],
 } as const satisfies Record<string, Row>
 
@@ -1221,9 +1221,40 @@ export const PLANET_JOB: Readonly<Record<Everyday, Row>> = {
 }
 
 /**
- * What the four kinds of signs do with a planet, after "Fire signs ...". One fixed wording each,
- * whether it makes things easy or hard. mid and end are the Korean endings in the middle and at the
- * end of the sentence.
+ * Why it is easy: what the two do alike, after "Two fire signs ..." or "Fire and air signs ...".
+ * Never a wording of KIND_RULE, because one fact can't explain what is easy for one pair and hard
+ * for another.
+ */
+export const EASY_RULE: Readonly<Record<Everyday, Readonly<Partial<Record<Pairing, Row>>>>> = {
+  Mercury: {
+    'fire+fire': ['both talk fast', '둘 다 말이 빨라요'],
+    'earth+earth': ['both say only what’s needed', '둘 다 필요한 말만 해요'],
+    'air+air': ['both love to talk', '둘 다 얘기하는 걸 좋아해요'],
+    'water+water': ['both hear what isn’t said', '둘 다 말하지 않은 것도 알아들어요'],
+    'fire+air': ['both think out loud', '둘 다 생각을 바로 말로 해요'],
+    'earth+water': ['both listen closely', '둘 다 귀 기울여 들어요'],
+  },
+  Venus: {
+    'fire+fire': ['both say it first', '둘 다 먼저 표현해요'],
+    'earth+earth': ['both know what a favor means', '둘 다 챙겨 주는 뜻을 알아요'],
+    'air+air': ['both like to hear it said', '둘 다 말로 듣는 걸 좋아해요'],
+    'water+water': ['both notice without being told', '둘 다 말 안 해도 알아채요'],
+    'fire+air': ['both show it openly', '둘 다 숨기지 않고 표현해요'],
+    'earth+water': ['both show it in small ways', '둘 다 작은 일로 표현해요'],
+  },
+  Mars: {
+    'fire+fire': ['both get over it fast', '둘 다 금방 풀려요'],
+    'earth+earth': ['both calm down before they talk', '둘 다 가라앉힌 다음에 얘기해요'],
+    'air+air': ['both drop it once it’s said', '둘 다 할 말을 하고 나면 끝이에요'],
+    'water+water': ['both feel sorry fast', '둘 다 금방 미안해져요'],
+    'fire+air': ['both want it over today', '둘 다 그날 안에 끝내고 싶어 해요'],
+    'earth+water': ['both make peace without a big talk', '둘 다 긴말 없이 화해해요'],
+  },
+}
+
+/**
+ * Why it takes work: what the two do differently, after "Fire signs ...". One fixed wording each.
+ * mid and end are the Korean endings in the middle and at the end of the sentence.
  */
 export const KIND_RULE: Readonly<
   Record<Everyday, Readonly<Record<SkyElement, { en: string; mid: string; end: string }>>>
