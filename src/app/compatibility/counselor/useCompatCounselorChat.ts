@@ -14,6 +14,7 @@ import { logger } from '@/lib/logger'
 import { apiFetch } from '@/lib/api'
 import { getErrorMessage as getCounselorErrorMessage } from '@/lib/counselor/errorMessage'
 import { savePendingChat } from '@/lib/chat/pendingChat'
+import { withoutHelpTurns } from '@/lib/safety/crisisMessage'
 import { useCreditModal } from '@/contexts/CreditModalContext'
 import { useRequireLogin } from '@/contexts/LoginModalContext'
 import {
@@ -117,6 +118,8 @@ export function useCompatCounselorChat(
   return useCounselorChat<ChatMessage>({
     namespace: 'compat',
     messagesState: [messages, setMessages],
+    lang,
+    missingInfo: persons.length < 2,
     // 궁합 상담은 유료 서비스 — 비로그인이면 전송 대신 로그인 모달.
     // (게스트 무료 체험 제거: 로그인해야만 사용 가능.)
     beforeSend: (text) => {
@@ -137,7 +140,7 @@ export function useCompatCounselorChat(
             person2Saju,
             person1Astro,
             person2Astro,
-            messages: [...messages, { role: 'user', content: text }],
+            messages: [...withoutHelpTurns(messages), { role: 'user', content: text }],
             chatTitle,
           })
         }
@@ -232,10 +235,7 @@ export function useCompatCounselorChat(
       setMessages((prev) => {
         const updated = [...prev]
         if (updated.length > 0 && updated[updated.length - 1].role === 'assistant') {
-          updated[updated.length - 1] = {
-            role: 'assistant',
-            content: cleaned,
-          }
+          updated[updated.length - 1] = { ...updated[updated.length - 1], content: cleaned }
         }
         return updated
       })

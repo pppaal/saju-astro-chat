@@ -271,7 +271,10 @@ export function CompatChatArea({
               <LastFreeQuestionNotice
                 lang={isKo ? 'ko' : 'en'}
                 busy={isLoading}
-                answerCount={messages.filter((m) => m.role === 'assistant' && m.content).length}
+                answerCount={
+                  messages.filter((m) => m.role === 'assistant' && m.content && m.help !== 'local')
+                    .length
+                }
                 questionCost={CREDIT_COSTS.compatibilityTurn}
               />
               <DataSourceToggles

@@ -6,8 +6,8 @@
 // setStates are skipped.
 
 import React from 'react'
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, fireEvent, act } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
+import { render, fireEvent, act, waitFor } from '@testing-library/react'
 
 let abortedSignals = 0
 let resolveFetch: ((value: unknown) => void) | null = null
@@ -96,6 +96,10 @@ const readingResult = {
 } as never
 
 describe('FollowupChat — unmount safety', () => {
+  // A download of its own in the browser; have it here before the clock of the test runs.
+  beforeAll(async () => {
+    await import('@/lib/safety/crisis')
+  })
   beforeEach(() => {
     abortedSignals = 0
     resolveFetch = null
@@ -128,13 +132,10 @@ describe('FollowupChat — unmount safety', () => {
 
     await act(async () => {
       fireEvent.submit(form)
-      // Let the awaited apiFetch register the controller.
-      await Promise.resolve()
-      await Promise.resolve()
     })
 
-    // Request is in-flight.
-    expect(typeof resolveFetch).toBe('function')
+    // Request is in-flight (after the help check, which comes first).
+    await waitFor(() => expect(typeof resolveFetch).toBe('function'))
 
     // Tear down — should fire abort on the signal.
     unmount()

@@ -9,7 +9,9 @@ import type { Spread } from '@/lib/tarot/tarot.types'
 import { splitReadableText } from '@/lib/tarot/splitReadableText'
 import styles from './InlineTarotModal.module.css'
 import { useFocusTrap } from '@/hooks/useFocusTrap'
+import { preloadHelpCheck, useHelpFirst, type HelpFirst } from '@/hooks/useHelpFirst'
 import { useInlineTarotState, useInlineTarotAPI, getTarotTranslations, type LangKey } from './hooks'
+import CrisisModal from './modals/CrisisModal'
 import type {
   ReadingResponse,
   InterpretationResult,
@@ -145,9 +147,11 @@ const InlineTarotModal = memo(function InlineTarotModal({
     }
   }, [isOpen, onClose])
 
-  // Handle concern submission (manual select)
-  const handleConcernNext = () => {
-    if (state.concern.trim()) {
+  // Handle concern submission (manual select). 도움 전화가 먼저 — 위기 메시지면 카드로 넘어가지 않는다.
+  const help = useHelpFirst(lang)
+  const handleConcernNext = async () => {
+    const concern = state.concern.trim()
+    if (concern && !(await help.ask(concern))) {
       actions.setStep('spread-select')
     }
   }
@@ -261,7 +265,8 @@ const InlineTarotModal = memo(function InlineTarotModal({
                   tr={tr}
                   concern={state.concern}
                   onConcernChange={actions.setConcern}
-                  onNext={handleConcernNext}
+                  onNext={() => void handleConcernNext()}
+                  help={help}
                 />
               )}
 
@@ -337,20 +342,31 @@ interface ConcernStepProps {
   concern: string
   onConcernChange: (value: string) => void
   onNext: () => void
+  help: HelpFirst
 }
 
-function ConcernStep({ tr, concern, onConcernChange, onNext }: ConcernStepProps) {
+function ConcernStep({ tr, concern, onConcernChange, onNext, help }: ConcernStepProps) {
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    if (help.focusToken) inputRef.current?.focus()
+  }, [help.focusToken])
+
   return (
     <div className={styles.stepContent}>
       <h3 className={styles.stepTitle}>{tr.concernTitle}</h3>
       <textarea
+        ref={inputRef}
         className={styles.concernInput}
         value={concern}
-        onChange={(e) => onConcernChange(e.target.value)}
+        onChange={(e) => {
+          void preloadHelpCheck()
+          onConcernChange(e.target.value)
+        }}
         placeholder={tr.concernPlaceholder}
         rows={3}
         autoFocus
       />
+      <CrisisModal help={help} note />
       <p className={styles.hint}>{tr.concernHint}</p>
       <div className={styles.concernButtons}>
         <button className={styles.primaryButton} onClick={onNext} disabled={!concern.trim()}>

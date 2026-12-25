@@ -61,6 +61,8 @@ import {
   type CounselorChatMessageBase,
 } from '@/lib/counselor/useCounselorChat'
 import { useSession } from 'next-auth/react'
+import { crisisMessage } from '@/lib/safety/crisis'
+import { HELP_EN, HELP_KO, ORDINARY } from '../safety/helpFirst.fixtures'
 
 // next-auth/react is globally mocked in tests/setup.ts (default unauthenticated).
 // Toggle the return value per-test via this typed handle.
@@ -146,13 +148,18 @@ function renderChat(
 ) {
   const spies = opts.spies ?? makeSpies()
   // expose the latest messages snapshot to the test
-  const ref: { messages: TMsg[] } = { messages: opts.initialMessages ?? [] }
+  const ref: { messages: TMsg[]; setMessages: React.Dispatch<React.SetStateAction<TMsg[]>> } = {
+    messages: opts.initialMessages ?? [],
+    setMessages: () => {},
+  }
   const { result, unmount, rerender } = renderHook(() => {
     const messagesState = React.useState<TMsg[]>(opts.initialMessages ?? [])
-    ref.messages = messagesState[0]
+    ;[ref.messages, ref.setMessages] = messagesState
     const config: UseCounselorChatConfig<TMsg> = {
       namespace: 'destiny',
       messagesState,
+      lang: 'en',
+      missingInfo: false,
       prepareText: spies.prepareText,
       beforeSend: spies.beforeSend,
       makeUserMessage: spies.makeUserMessage,
@@ -566,6 +573,140 @@ describe('useCounselorChat', () => {
         res: { ok: true, headers: new Headers() } as unknown as Response,
         controller: c,
       })
+    })
+  })
+
+  describe('help first', () => {
+    const roles = (messages: TMsg[]) => messages.map((m) => `${m.role}:${m.help ?? ''}`)
+
+    it('guest or missing information: answered here, before the gates of the page', async () => {
+      for (const person of [
+        { auth: 'unauthenticated', missingInfo: false },
+        { auth: 'authenticated', missingInfo: true },
+      ] as const) {
+        setAuthStatus(person.auth)
+        const { result, spies, ref, unmount } = renderChat({
+          configOver: { missingInfo: person.missingInfo },
+        })
+        await act(async () => {
+          await result.current.sendMessage(HELP_EN)
+        })
+        expect(result.current.help).toMatchObject({ lang: 'en', open: true })
+        expect(roles(ref.messages)).toEqual(['user:local', 'assistant:local'])
+        expect(ref.messages[1]).toMatchObject({ content: crisisMessage('en'), streaming: false })
+        expect(spies.beforeSend).not.toHaveBeenCalled()
+        expect(spies.performRequest).not.toHaveBeenCalled()
+        expect(writePendingTurn).not.toHaveBeenCalled()
+        expect(result.current.loading).toBe(false)
+        unmount()
+      }
+    })
+
+    it('after signing in, the message answered here is not part of the next request', async () => {
+      defaultStream()
+      const { result, spies, ref } = renderChat()
+      await act(async () => {
+        await result.current.sendMessage(HELP_KO)
+      })
+      expect(result.current.help).toMatchObject({ lang: 'ko' })
+      setAuthStatus('authenticated')
+      await act(async () => {
+        await result.current.sendMessage(ORDINARY)
+      })
+      const { history } = spies.performRequest.mock.calls[0][0] as unknown as { history: TMsg[] }
+      expect(history.map((m) => m.content)).toEqual([ORDINARY])
+      // On the screen it stays.
+      expect(roles(ref.messages).slice(0, 3)).toEqual(['user:local', 'assistant:local', 'user:'])
+      expect(result.current.help).toMatchObject({ lang: null, open: false })
+    })
+
+    it('member: sent as today, without the text in the browser’s storage', async () => {
+      setAuthStatus('authenticated')
+      defaultStream()
+      const { result, spies, ref } = renderChat()
+      await act(async () => {
+        await result.current.sendMessage(HELP_EN)
+      })
+      expect(result.current.help).toMatchObject({ lang: 'en', open: true })
+      expect(spies.performRequest).toHaveBeenCalledTimes(1)
+      expect(roles(ref.messages)).toEqual(['user:sent', 'assistant:sent'])
+      expect(writePendingTurn).not.toHaveBeenCalled()
+      expect(clearPendingTurn).toHaveBeenCalledWith('destiny')
+    })
+
+    it('a chat that comes in while a message is being checked is not lost', async () => {
+      setAuthStatus('authenticated')
+      defaultStream()
+      const { result, spies, ref } = renderChat()
+      let sent: Promise<void> | undefined
+      act(() => {
+        sent = result.current.sendMessage(ORDINARY)
+      })
+      act(() => ref.setMessages([{ role: 'assistant', content: 'From an earlier day' }]))
+      await act(async () => {
+        await sent
+      })
+      expect(ref.messages.map((m) => m.content).slice(0, 2)).toEqual([
+        'From an earlier day',
+        ORDINARY,
+      ])
+      const { history } = spies.performRequest.mock.calls[0][0] as unknown as { history: TMsg[] }
+      expect(history).toHaveLength(2)
+    })
+
+    it('member whose request fails still has the help text in the conversation', async () => {
+      setAuthStatus('authenticated')
+      const spies = makeSpies()
+      spies.performRequest.mockRejectedValue(new Error('offline'))
+      const { result, ref } = renderChat({ spies })
+      await act(async () => {
+        await result.current.sendMessage(HELP_EN)
+      })
+      expect(ref.messages.at(-1)?.content).toBe(crisisMessage('en'))
+      expect(result.current.loading).toBe(false)
+    })
+
+    it('the draft for after signing in leaves the message and its answer out', async () => {
+      const build = vi.fn((messages: TMsg[]) => ({ messages }))
+      const { result } = renderChat({
+        configOver: { draft: { hasServerSession: false, build } },
+      })
+      await act(async () => {
+        await result.current.sendMessage(HELP_EN)
+      })
+      expect(build.mock.calls.length).toBeGreaterThan(0)
+      expect(build.mock.calls.flatMap(([messages]) => messages)).toEqual([])
+    })
+  })
+
+  describe('one question, one charge', () => {
+    // The server charges per idempotency key, and every send makes a new one.
+    it('a second send right after the check, before the page is drawn again, is not sent', async () => {
+      setAuthStatus('authenticated')
+      defaultStream()
+      const { result, spies, ref } = renderChat()
+      await act(async () => {
+        const first = result.current.sendMessage(ORDINARY)
+        await vi.waitFor(() => expect(spies.performRequest).toHaveBeenCalled())
+        await result.current.sendMessage(ORDINARY)
+        await first
+      })
+      expect(spies.performRequest).toHaveBeenCalledTimes(1)
+      expect(ref.messages.filter((m) => m.role === 'user')).toHaveLength(1)
+
+      await act(async () => {
+        await result.current.sendMessage(ORDINARY)
+      })
+      expect(spies.performRequest).toHaveBeenCalledTimes(2)
+    })
+
+    it('a second send of a message that is answered here does not answer it twice', async () => {
+      const { result, ref } = renderChat()
+      await act(async () => {
+        await result.current.sendMessage(HELP_EN)
+        await result.current.sendMessage(HELP_EN)
+      })
+      expect(ref.messages.map((m) => m.role)).toEqual(['user', 'assistant'])
     })
   })
 
