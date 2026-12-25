@@ -23,8 +23,8 @@ export const STARTS: Row = ['It starts when {a}.', '{a} 시작돼요.']
 
 /** Right after a reason. It belongs to that one fact, never to the two people. */
 export const ODDS = {
-  counted: ['About 1 in {n} pairs of birthdays.', '생일 약 {n}쌍에 1쌍이에요.'],
-  exact: ['1 in {n} pairs of birthdays.', '생일 {n}쌍에 1쌍이에요.'],
+  counted: ['Only about 1 in {n} pairs have that.', '이런 쌍은 약 {n}쌍에 1쌍뿐이에요.'],
+  exact: ['Only 1 in {n} pairs have that.', '이런 쌍은 {n}쌍에 1쌍뿐이에요.'],
 } as const satisfies Record<string, Row>
 
 /* --------------------------------------------------- where this comes from -- */

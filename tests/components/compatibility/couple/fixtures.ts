@@ -26,7 +26,10 @@ function why(en: string, ko: string, oneIn?: number): Why {
       odds: {
         oneIn,
         how: 'counted' as const,
-        text: bi(`About 1 in ${oneIn} pairs of birthdays.`, `생일 약 ${oneIn}쌍에 1쌍이에요.`),
+        text: bi(
+          `Only about 1 in ${oneIn} pairs have that.`,
+          `이런 쌍은 약 ${oneIn}쌍에 1쌍뿐이에요.`
+        ),
       },
     }),
   }

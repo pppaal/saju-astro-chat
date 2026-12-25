@@ -104,7 +104,7 @@ export interface Odds {
   oneIn: number
   /** exact: follows from the calendar alone. counted: counted on random pairs of birthdays. */
   how: 'exact' | 'counted'
-  /** "About 1 in 45 pairs of birthdays." Printed right after the reason. */
+  /** "Only about 1 in 45 pairs have that." Printed right after the reason. */
   text: Bi
 }
 

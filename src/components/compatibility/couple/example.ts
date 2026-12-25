@@ -90,7 +90,7 @@ export const EXAMPLE: {
       },
       why: why(
         'sky',
-        'Why: Mercury is how you talk. Paula’s is in Sagittarius, which says it first and thinks later. Sam’s is in Virgo, which checks twice.',
+        'Why: Mercury shows how each of you talks. Paula’s is in Sagittarius, which says it first and thinks later. Sam’s is in Virgo, which checks twice.',
         '근거: 말하는 방식은 수성으로 봐요. 폴라 님은 말부터 하고 보는 사수자리, 샘 님은 두 번 확인하는 처녀자리예요.'
       ),
     },

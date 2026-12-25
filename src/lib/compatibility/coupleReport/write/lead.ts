@@ -12,21 +12,23 @@ import {
   rareFacts,
   SHARED_FACTS,
   skyElements,
+  type MeetingPair,
   type RareFact,
   type SharedFact,
 } from '../facts/rare'
 import { elementOfSign, type Planet, type SkyElement } from '../facts/sky'
-import { bi, fill, pickRow, rowOf, withArticle, type Holes, type Row } from '../text/fill'
+import { bi, fill, fillPart, pickRow, rowOf, withArticle, type Holes, type Row } from '../text/fill'
 import { KIND_RULE, PLANET_JOB } from '../text/easy'
 import { ARGUE_ALIKE, leadRowsOf } from '../text/lead'
 import {
   HOW,
+  HOW_CLOSE,
+  MEETING_IS,
   SHORT_CONTRAST,
   SHORT_MEETING,
   WHY_ARGUE_ALIKE,
   WHY_MEETING,
   WHY_SHARED,
-  WHY_TWIN_MEETING,
 } from '../text/why'
 import { NUMBER_WORDS, PLANET_GLOSS, PLANET_NAME, SIGN_NAME, SKY_ELEMENT } from '../text/words'
 import type { Bi, Line, Who, Why } from '../types'
@@ -121,41 +123,36 @@ const saysTheSame = (a: RareFact, b: RareFact) => {
 }
 
 /** What Venus stands for depends on who is asking. */
-function glossOf(couple: Couple, planet: Planet, met: Planet): Holes[string] {
-  if (planet === 'Sun') return { en: '', ko: '' }
-  let key: keyof typeof PLANET_GLOSS = planet
-  if (planet === 'Venus') {
-    if (couple.form === 'friends') key = 'liking'
-    else if (met === 'Sun' || met === 'Mars') key = 'attraction'
-  }
-  return bi(PLANET_GLOSS[key])
+function glossOf(couple: Couple, planet: Exclude<Planet, 'Sun'>, met: Planet): Bi {
+  if (planet !== 'Venus') return bi(PLANET_GLOSS[planet])
+  if (couple.form === 'friends') return bi(PLANET_GLOSS.liking)
+  return bi(PLANET_GLOSS[met === 'Sun' ? 'attraction' : 'Venus'])
 }
 
+const NONE: Bi = { en: '', ko: '' }
+
+/** One sentence that explains the headline, and one tap away how the two planets stand. */
 function whyMeeting(couple: Couple, fact: RareFact): { why: Why; short: Bi } {
-  const [pair, kind] = fact.id.split('.') as [string, 'same' | 'easy']
-  const [x, y] = pair.split('-') as [Planet, Planet]
-  const [glossX, glossY] = [glossOf(couple, x, y), glossOf(couple, y, x)]
-  const inBrackets = (gloss: Bi) => (gloss.ko ? `(${gloss.ko})` : '')
+  const [pair, kind] = fact.id.split('.') as [MeetingPair, 'same' | 'easy']
+  const [x, y] = pair.split('-') as [Planet, Exclude<Planet, 'Sun'>]
+  const { is, x: tail } = MEETING_IS[pair]
   const names = hold(couple, { A: fact.a, B: fact.b })
-  const twin = x === y
+  const gloss = glossOf(couple, y, x)
   const holes: Holes = {
     ...names,
-    X: twin && x === 'Moon' ? { en: 'the Moon', ko: '달' } : bi(PLANET_NAME[x]),
+    X: bi(PLANET_NAME[x]),
     Y: bi(PLANET_NAME[y]),
-    x: { en: glossX.en && `, ${glossX.en},`, ko: inBrackets(glossX) },
-    y: { en: glossY.en && `, ${glossY.en}`, ko: inBrackets(glossY) },
+    is: bi(is),
+    x: tail ? fillPart(tail, names) : NONE,
+    y: { en: `, ${gloss.en}`, ko: `(${gloss.ko})` },
+    d: bi(HOW_CLOSE[fact.off <= EXACT ? 'exact' : 'near']),
   }
-  const exact = fact.off <= EXACT ? (`${kind}Exact` as const) : kind
-  const row = (twin ? WHY_TWIN_MEETING : WHY_MEETING)[exact]
-
-  const plainX = { ...holes, X: bi(PLANET_NAME[x]) }
-  const shortRow = SHORT_MEETING[exact === 'easyExact' ? 'easy' : exact]
-  const full = fill(shortRow, plainX)
+  const row = x === y ? (`${kind}Twin` as const) : kind
+  const full = fill(SHORT_MEETING[row], holes)
   const fits = wordsIn(full.en) <= MOST_WORDS_ON_PICTURE
-  const none = { en: '', ko: '' }
   return {
-    why: reason(row, holes, 'sky', { odds: oddsOf(fact.id) }),
-    short: fits ? full : fill(shortRow, { ...plainX, y: none }),
+    why: reason(WHY_MEETING[row], holes, 'sky', { odds: oddsOf(fact.id), how: HOW[kind] }),
+    short: fits ? full : fill(SHORT_MEETING[row], { ...holes, y: NONE }),
   }
 }
 

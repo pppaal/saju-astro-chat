@@ -116,6 +116,19 @@ describeRealEphemeris('five hundred reports', () => {
     expect(everywhere(({ report, dates }) => saidTwice({ ...report, dates }))).toEqual([])
   })
 
+  it('explain a headline about two planets in one full sentence, and the angle only on a tap', () => {
+    const met = made.filter(({ report }) => /^lead\.[A-Z]\w+-[A-Z]/.test(report.lead.id))
+    expect(met.length).toBeGreaterThan(50)
+    for (const { report } of met) {
+      const { text, how, odds } = report.lead.why
+      expect(text.en).toMatch(/^Why: (the )?[A-Z]\w+ is (how|what|your) [^.]+, and [^.]+\.$/)
+      expect(text.ko).toMatch(/^근거: \S+은 [^.]+데, [^.]+요\.$/)
+      expect(text.en).not.toMatch(/degree/)
+      expect(how!.en).toMatch(/degree/)
+      if (odds) expect(odds.text.en).toMatch(/^Only (about )?1 in \d+ pairs have that\.$/)
+    }
+  })
+
   it('never show one of the two as quicker in one place and slower in another', () => {
     expect(everywhere(({ report }) => disagreements(report))).toEqual([])
     // With a changed table the check could go blind, so it has to find such scenes at all.

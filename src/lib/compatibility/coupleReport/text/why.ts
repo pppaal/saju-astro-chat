@@ -8,12 +8,12 @@
  * hour is. That the scenes are ours is said once, at "Where this comes from" (OUR_RULES in
  * text/fixed.ts), not under every sentence.
  *
- * Planets that stand 60 or 120 degrees apart "line up with" each other. Up to three degrees apart
- * they "sit close to" each other, and only within half a degree they "sit right on" each other.
+ * Planets that stand 60 or 120 degrees apart, give or take one, "line up with" each other. Planets
+ * in one spot, give or take one degree, "sit close to" each other.
  */
 import type { SajuElement } from '../facts/letters'
 import type { MoneyType } from '../facts/habits'
-import type { SharedFact } from '../facts/rare'
+import type { MeetingPair, SharedFact } from '../facts/rare'
 import type { Sign } from '../facts/sky'
 import type { DayPicture } from '../types'
 import type { Row } from './fill'
@@ -270,40 +270,60 @@ export const WHY_SHARED: Readonly<Record<SharedFact, SharedReason>> = {
 }
 
 /**
- * Two planets of two people. {X} and {Y} are the planets, {x} and {y} what they stand for, with the
- * commas or the brackets already on. The Sun needs no word of explanation.
+ * Two planets of two people that meet, as one sentence that explains the headline: what the second
+ * planet stands for, and how {B}'s stands to {A}'s first one. How the two are measured is one tap
+ * away. {x} is what the first planet stands for, where the headline needs it.
  */
+export const MEETING_IS: Readonly<Record<MeetingPair, { is: Row; x?: Row }>> = {
+  'Sun-Moon': { is: ['the Moon is how you calm down', '달은 마음이 쉬는 방식인데'] },
+  'Moon-Venus': {
+    is: ['Venus is how you show you care', '금성은 마음을 보여 주는 방식인데'],
+    x: [', which stands for mood', '기분을 뜻하는 '],
+  },
+  'Venus-Mars': {
+    is: ['Mars is what gets you moving', '화성은 몸을 움직이게 하는 별인데'],
+    x: [', the planet of attraction', '끌리는 마음을 뜻하는 '],
+  },
+  'Sun-Venus': {
+    is: ['Venus is what you like in people', '금성은 어떤 사람을 좋아하는지 말해 주는데'],
+  },
+  'Venus-Venus': { is: ['Venus is what you like', '금성은 뭘 좋아하는지 말해 주는데'] },
+  'Moon-Moon': { is: ['the Moon is your mood', '달은 기분을 말해 주는데'] },
+  'Mercury-Mercury': { is: ['Mercury is how you talk', '수성은 말하는 방식인데'] },
+  'Moon-Mercury': {
+    is: ['Mercury is how you find words', '수성은 말로 옮기는 방식인데'],
+    x: [', which stands for mood', '기분을 뜻하는 '],
+  },
+  'Sun-Mercury': { is: ['Mercury is how you find words', '수성은 말로 옮기는 방식인데'] },
+  'Mercury-Venus': {
+    is: ['Venus is what you like', '금성은 뭘 좋아하는지 말해 주는데'],
+    x: [', which is how {A} talks', '말하는 방식인 '],
+  },
+  'Sun-Mars': { is: ['Mars is how you get things done', '화성은 일을 해내는 방식인데'] },
+  'Mars-Mars': { is: ['Mars is how you get things done', '화성은 일을 해내는 방식인데'] },
+  'Venus-Jupiter': {
+    is: ['Jupiter is what makes you generous', '목성은 손이 커지게 하는 별인데'],
+    x: [', which is what {A} likes', '좋아하는 것을 뜻하는 '],
+  },
+  'Moon-Jupiter': {
+    is: ['Jupiter is how you cheer people up', '목성은 남을 웃게 하는 방식인데'],
+    x: [', which stands for mood', '기분을 뜻하는 '],
+  },
+  'Sun-Jupiter': { is: ['Jupiter is how you cheer people on', '목성은 남을 응원하는 방식인데'] },
+}
+
 export const WHY_MEETING = {
   easy: [
-    'Why: {A}’s {X}{x} lines up with {B}’s {Y}{y}.',
-    '근거: {A}의 {X}{x}과 {B}의 {Y}{y}이 좋은 각도로 이어져요.',
-  ],
-  easyExact: [
-    'Why: {A}’s {X}{x} lines up with {B}’s {Y}{y}, almost to the exact degree.',
-    '근거: {A}의 {X}{x}과 {B}의 {Y}{y}이 거의 정확하게 좋은 각도로 이어져요.',
+    'Why: {is}, and {B}’s lines up with {A}’s {X}{x}.',
+    '근거: {is}, {B}의 {Y|은} {x}{A}의 {X|과} 잘 맞아요.',
   ],
   same: [
-    'Why: {A}’s {X}{x} sits close to {B}’s {Y}{y}.',
-    '근거: {A}의 {X}{x}과 {B}의 {Y}{y}이 가까이 있어요.',
+    'Why: {is}, and {B}’s sits close to {A}’s {X}{x}.',
+    '근거: {is}, {B}의 {Y|은} {x}{A}의 {X|과} 가까이 있어요.',
   ],
-  sameExact: [
-    'Why: {A}’s {X}{x} sits right on {B}’s {Y}{y}, almost to the exact degree.',
-    '근거: {A}의 {X}{x}과 {B}의 {Y}{y}이 거의 정확하게 같은 자리에 있어요.',
-  ],
-} as const satisfies Record<string, Row>
-
-/** The same planet twice: Venus and Venus. {X} is "Venus" or "the Moon". */
-export const WHY_TWIN_MEETING = {
-  easy: ['Why: {X}{y}. {A}’s lines up with {B}’s.', '근거: 두 분의 {X}{y}이 좋은 각도로 이어져요.'],
-  easyExact: [
-    'Why: {X}{y}. {A}’s lines up with {B}’s, almost to the exact degree.',
-    '근거: 두 분의 {X}{y}이 거의 정확하게 좋은 각도로 이어져요.',
-  ],
-  same: ['Why: {X}{y}. {A}’s sits close to {B}’s.', '근거: 두 분의 {X}{y}이 가까이 있어요.'],
-  sameExact: [
-    'Why: {X}{y}. {A}’s sits right on {B}’s, almost to the exact degree.',
-    '근거: 두 분의 {X}{y}이 거의 정확하게 같은 자리에 있어요.',
-  ],
+  /** The same planet twice. */
+  easyTwin: ['Why: {is}, and yours pull the same way.', '근거: {is}, 두 분은 그게 서로 잘 맞아요.'],
+  sameTwin: ['Why: {is}, and yours nearly match.', '근거: {is}, 두 분은 그게 거의 똑같아요.'],
 } as const satisfies Record<string, Row>
 
 /** For the picture: no "Why:", at most 12 words, so {y} is empty when the names are long. */
@@ -313,10 +333,8 @@ export const SHORT_MEETING = {
     '{A}의 {X}과 {B}의 {Y}{y}이 좋은 각도로 이어져요.',
   ],
   same: ['{A}’s {X} sits close to {B}’s {Y}{y}.', '{A}의 {X}과 {B}의 {Y}{y}이 가까이 있어요.'],
-  sameExact: [
-    '{A}’s {X} sits right on {B}’s {Y}{y}.',
-    '{A}의 {X}과 {B}의 {Y}{y}이 같은 자리에 있어요.',
-  ],
+  easyTwin: ['{is}. Both pull the same way.', '{is}, 둘이 서로 잘 맞아요.'],
+  sameTwin: ['{is}. Both nearly match.', '{is}, 둘이 거의 똑같아요.'],
 } as const satisfies Record<string, Row>
 
 /** For the picture, when the headline is what the two do in opposite ways. */
@@ -700,7 +718,22 @@ export const WHY_NOTES = {
 /* ----------------------------------------------------------- how we know -- */
 
 /** One tap away: what adds something to the reason above it. */
+/** How near two planets are to their angle, for the two rows below. */
+export const HOW_CLOSE = {
+  exact: ['almost to the exact degree', '거의 정확히'],
+  near: ['give or take one degree', '거의'],
+} as const satisfies Record<string, Row>
+
 export const HOW = {
+  /** {d} from HOW_CLOSE. */
+  easy: [
+    '{A}’s {X} and {B}’s {Y} stand 60 or 120 degrees apart, {d}. Astrology calls both a good angle.',
+    '{A}의 {X|과} {B}의 {Y|은} {d} 60도나 120도 떨어져 있어요. 점성술에서는 둘 다 좋은 각도예요.',
+  ],
+  same: [
+    '{A}’s {X} and {B}’s {Y} stand in the same spot, {d}.',
+    '{A}의 {X|과} {B}의 {Y|은} {d} 같은 자리에 있어요.',
+  ],
   decides: [
     'In saju every birth day has one of ten pictures. {A}’s is {P}, {B}’s is {Q}. How two of them meet is an old rule.',
     '사주에서 태어난 날은 열 가지 그림 가운데 하나예요. {A}은 {P}, {B}은 {Q|이에요}. 두 그림이 어떻게 만나는지는 오래된 규칙이에요.',
