@@ -427,6 +427,19 @@ describe('the extra line', () => {
     expect(on({ k: 'good' })).toEqual(['rest'])
   })
 
+  it('never tells anybody to put the family off on Christmas and the like', () => {
+    const off = { free: true, shut: true } as const
+    expect(canShow(day({ ...off, k: 'easy' }), 'family')).toBe(false)
+    expect(canShow(day({ ...off, k: 'good' }), 'family', 'leave')).toBe(false)
+    // A good day for family stays one, and so does a day off that is not a family holiday.
+    expect(canShow(day({ ...off, k: 'good' }), 'family')).toBe(true)
+    expect(canShow(day({ ...off, k: 'easy' }), 'family', 'do')).toBe(true)
+    expect(canShow(day({ free: true, k: 'easy' }), 'family')).toBe(true)
+    const moon = sky(angle('Moon', 'square', 'Moon'))
+    expect(extraSky(day({ k: 'easy', sky: moon }), 'rest')?.kind).toBe('family')
+    expect(extraSky(day({ ...off, k: 'easy', sky: moon }), 'rest')?.kind).not.toBe('family')
+  })
+
   it('stays quiet when saju holds something against it, on a day off and where offices are closed', () => {
     const tie = { day: { leave: '지지파' as const, net: -0.4 } }
     const got = extraSky(day({ sky: sky(venus), ties: tie }), 'talk')

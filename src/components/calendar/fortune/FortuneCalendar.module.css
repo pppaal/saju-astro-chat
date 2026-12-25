@@ -882,10 +882,6 @@
   line-height: 1.4;
 }
 
-.piece {
-  display: inline-block;
-}
-
 .words > .ic {
   width: 24px;
   height: 24px;

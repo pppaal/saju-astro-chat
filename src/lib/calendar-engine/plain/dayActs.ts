@@ -1402,7 +1402,7 @@ export function monthDays(input: MonthActsInput): {
       (k) =>
         k !== kind &&
         k !== 'rest' &&
-        canShow(d, k) &&
+        canShow(d, k, other) &&
         !(other === 'do' && day.k === 'easy' && NOT_EASY.includes(k)) &&
         !(other === 'do' && rest && k === 'chores') &&
         sajuOf(d, k).side === other &&

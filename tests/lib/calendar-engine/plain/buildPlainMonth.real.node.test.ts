@@ -167,6 +167,12 @@ describeRealEphemeris('buildPlainMonth on the real engine (sample person, Dec 20
     }
   })
 
+  it('keeps the list a page that was open before the thirteen kinds still reads', () => {
+    // That page asks for `why.details.length` on every day it draws. Without the list a tab that stays open
+    // during a release breaks as soon as it asks for another month.
+    for (const d of plain.days) expect(d.why.details, d.iso).toEqual([])
+  })
+
   it("gives all 31 days a 'Why this mark' card and no caption", () => {
     expect(plain.days).toHaveLength(31)
     for (const d of plain.days) {

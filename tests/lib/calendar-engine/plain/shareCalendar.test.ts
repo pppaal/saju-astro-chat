@@ -190,7 +190,9 @@ describe('a month with one thing to do and one to leave', () => {
     expect(monthShareText(m, '2026-12-24', 'en')).toBe(
       'Saturday, December 26 is my next good day. When is yours?'
     )
-    expect(monthShareText(m, '2026-12-26', 'en')).toMatch(/^Saturday, December 26 /)
+    // The next good one is the day it is sent: nobody calls today 'my next good day'.
+    expect(monthShareText(m, '2026-12-26', 'en')).toBe('Today is a good day for me. When is yours?')
+    expect(monthShareText(m, '2026-12-26', 'ko')).toBe('오늘이 나한테 좋은 날이야. 너는 언제야?')
     expect(monthShareText(m, '2026-12-30', 'en')).toBe(monthShareBody(m, 'en').headline)
     const title = '도움을 청하기 가장 좋은 날'
     const ko = {

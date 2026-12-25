@@ -253,7 +253,7 @@ function prove(c: Case, id: string, iso: string, said: string): { kind: string; 
     return { kind: 'moves', good: true }
   }
   m =
-    /^(?:The )?(\w+) (?:is in your house of ([\w ]+) and )?(makes a good angle to|meets) (?:your birth (\w+) \((in charge of )?([\w ]+)\)|(\w+) in your birth chart)(?: at [\d:]+ [ap]m| \([\d:]+ [ap]m\))?\.$/.exec(
+    /^(?:The )?(\w+) (?:is in your house of ([\w ]+) and )?(makes a good angle to|meets) (?:your birth (\w+) \((in charge of )?([\w ]+)\)|(?:the )?(\w+) in your birth chart)(?: at [\d:]+ [ap]m| \([\d:]+ [ap]m\))?\.$/.exec(
       said
     )
   if (m) {

@@ -27,7 +27,7 @@ export function DateChip({
  * 'New Year’s Day · best 9 am–3 pm' — 회색 줄(calendarView.dayNote). 조각은 저마다 한 덩어리로 다음 줄로
  * 넘어가고, 줄 첫머리에는 점이 서지 않는다(CSS). 조각이 없으면 그리지 않는다.
  */
-export function DayNote({ parts, className }: { parts: string[]; className: string }) {
+export function DayNote({ parts, className }: { parts: string[]; className?: string }) {
   if (parts.length === 0) return null
   return (
     <span className={cx(styles.note, className)}>

@@ -21,6 +21,7 @@ import {
 } from '@/lib/calendar-engine/plain/dayKinds'
 import { honestyViolations } from '@/lib/calendar-engine/plain/plainCalendar'
 import type { DayKind, KindId } from '@/lib/calendar-engine/plain/plainTypes'
+import { ui } from '@/lib/calendar-engine/plain/plainWords'
 import { jargonHits } from '../../../helpers/plainEnWords'
 
 const L2 = ['en', 'ko'] as const
@@ -81,7 +82,7 @@ function everything(): [string, string, string][] {
                   )
                 )
       for (const word of ['mixed', 'none', 'unknown'] as const)
-        add(`sky ${at} ${word}`, (L) => skyLine(kind, { ...base, word, missing: 'time' }, L))
+        add(`sky ${at} ${word}`, (L) => skyLine(kind, { ...base, young, word, missing: 'time' }, L))
       add(`sky ${at} place`, (L) =>
         skyLine(kind, { ...base, word: 'unknown', missing: 'place' }, L)
       )
@@ -97,6 +98,7 @@ function everything(): [string, string, string][] {
               kind,
               {
                 ...base,
+                young,
                 timed,
                 count,
                 word: 'night',
@@ -235,6 +237,19 @@ describe('the words of the kinds', () => {
     }
   })
 
+  it('names no office on a day it is closed', () => {
+    for (let turn = 0; turn < 8; turn++)
+      for (const L of L2) {
+        const o = { young: false, side: 'do', turn } as const
+        const office = L === 'en' ? 'renewing a passport' : '여권 갱신'
+        expect(kindThings('paper', { ...o, free: true }, L)).not.toContain(office)
+      }
+    const week = [0, 1, 2].flatMap((turn) =>
+      kindThings('paper', { young: false, side: 'do', turn, free: false }, 'en')
+    )
+    expect(week).toContain('renewing a passport')
+  })
+
   it('under 19: a close friend and school, and nothing meant for grown-ups', () => {
     for (const L of L2)
       for (const kind of KIND_IDS)
@@ -321,6 +336,47 @@ describe('the sentences', () => {
     )
   })
 
+  it('names the thing it did not count, because the next line may speak for another one', () => {
+    const f = { timed: true, missing: null, young: false } as const
+    const early = angle('Moon', 'trine', 'Moon', '03:04')
+    expect(skyLine('family', { ...f, word: 'night', count: 1, angle: early }, 'en')).toBe(
+      'Western astrology: the only angle for family time was at 3:04 am, too early for us to count.'
+    )
+    expect(skyLine('family', { ...f, word: 'night', count: 1, angle: early }, 'ko')).toBe(
+      '서양 점성술: 가족과 이어지는 각도는 오전 3:04에 지나가서 세지 않았어요.'
+    )
+    expect(skyLine('date', { ...f, young: true, word: 'night', count: 2 }, 'en')).toBe(
+      'Western astrology: the only angles for seeing a close friend were before 6 am, too early for us to count.'
+    )
+    expect(skyLine('work', { ...f, word: 'mixed', angle: early }, 'en')).toBe(
+      'Western astrology: good and hard angles for work on the same day, so we don’t count them.'
+    )
+    expect(skyLine('work', { ...f, word: 'mixed', angle: early }, 'ko')).toBe(
+      '서양 점성술: 회사 일과 이어지는 좋은 각도와 나쁜 각도가 같이 있어서 세지 않았어요.'
+    )
+  })
+
+  it('says plainly that there is nothing, the same words on the page and in the engine', () => {
+    const none = { word: 'none', timed: true, missing: null, young: false } as const
+    for (const L of L2) expect(skyLine('travel', none, L)).toBe(ui('skyNone', L))
+    expect(ui('skyNone', 'en')).toBe('Western astrology: nothing for or against it that day.')
+    expect(sajuLine('寅', { by: 'nothing' }, 'en')).toBe(
+      'Korean astrology (saju): nothing on it that day.'
+    )
+  })
+
+  it('an angle that lowers the day a little is not counted for the thing, and says so', () => {
+    const f = { word: 'touch', source: 'planet', timed: true, missing: null, young: false } as const
+    const hard = angle('Moon', 'square', 'Mars')
+    expect(skyLine('sport', { ...f, angle: hard, marked: true }, 'en')).toMatch(
+      / It lowers the day a little, but we don’t count it against exercise\.$/
+    )
+    const flat = angle('Venus', 'square', 'Venus')
+    expect(skyLine('date', { ...f, angle: flat, marked: true }, 'en')).toMatch(
+      / It lowers the day a little, but we don’t count it for or against a date\.$/
+    )
+  })
+
   it('reads like this', () => {
     const f = { timed: true, missing: null, young: false } as const
     const saturn = angle('Moon', 'trine', 'Saturn', '19:17')
@@ -333,6 +389,11 @@ describe('the sentences', () => {
     const venus = angle('Moon', 'trine', 'Venus', '09:24')
     expect(skyLine('friends', { ...f, word: 'help', source: 'moon', angle: venus }, 'en')).toBe(
       'Western astrology: the Moon is in your house of friends and makes a good angle to Venus in your birth chart (9:24 am).'
+    )
+    // The Sun and the Moon keep their "the" at both ends of the sentence.
+    const moon = angle('Moon', 'trine', 'Moon', '20:18')
+    expect(skyLine('rest', { ...f, word: 'help', source: 'moon', angle: moon }, 'en')).toBe(
+      'Western astrology: the Moon is in your house of rest and makes a good angle to the Moon in your birth chart (8:18 pm).'
     )
     const mars = angle('Moon', 'conjunction', 'Mars', '10:20')
     expect(skyLine('sport', { ...f, word: 'help', source: 'planet', angle: mars }, 'ko')).toBe(

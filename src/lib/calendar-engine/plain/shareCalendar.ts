@@ -205,6 +205,10 @@ export function monthShareText(m: PlainMonth, todayIso: string, L: AppLocale): s
   if (best < todayIso) {
     const next = m.days.find((d) => d.k === 'good' && d.iso >= todayIso)
     if (!next) return shareWords.monthHeadline(m, L)
+    if (next.iso === todayIso)
+      return L === 'ko'
+        ? '오늘이 나한테 좋은 날이야. 너는 언제야?'
+        : 'Today is a good day for me. When is yours?'
     return L === 'ko'
       ? `${longDate(next.iso, L)}이 내 다음 좋은 날이야. 너는 언제야?`
       : `${longDate(next.iso, L)} is my next good day. When is yours?`

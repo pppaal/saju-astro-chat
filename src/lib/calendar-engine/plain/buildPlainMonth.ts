@@ -494,6 +494,7 @@ function buildDay(cell: DestinyCalendarCell, ctx: Ctx): PlainDay {
       theme: themeLines(theme, L),
       background,
       notes,
+      details: [],
     },
     note: { title: `${title} · DestinyPal`, lines: noteLines },
     ask: askQuestion(k, iso, L),

@@ -139,6 +139,11 @@ export interface PlainWhy {
   background: PlainRow[]
   /** 달 · 절기 · 식(蝕) 메모. */
   notes: string[]
+  /**
+   * Always empty. The page before the thirteen kinds reads its length on every day, and a tab that was open
+   * during the release asks this server for months. It can go once no such tab is left.
+   */
+  details: []
 }
 
 /**

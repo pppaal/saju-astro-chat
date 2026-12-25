@@ -146,6 +146,7 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
         { label: 'This year', text: 'Responsibility and reputation. It asks a bit more of you.' },
       ],
       notes: [],
+      details: [],
     },
     note: {
       title: 'Good day · DestinyPal',

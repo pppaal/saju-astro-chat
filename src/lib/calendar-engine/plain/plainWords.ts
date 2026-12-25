@@ -119,7 +119,7 @@ const UI = {
   hoursLabel: { en: 'Best hours', ko: '좋은 시간' },
   /** What the engine says when Western astrology has nothing on the thing of the day (dayKinds.skyLine). */
   skyNone: {
-    en: 'Western astrology: nothing for or against this that day.',
+    en: 'Western astrology: nothing for or against it that day.',
     ko: '서양 점성술: 이날은 이 일에 좋다 나쁘다 할 게 없어요.',
   },
   howDecides: { en: 'How the calendar decides', ko: '달력이 정하는 방식' },

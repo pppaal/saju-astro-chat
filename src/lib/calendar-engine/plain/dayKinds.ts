@@ -182,10 +182,11 @@ export const restNote = (L: AppLocale): string => pick(KINDS.rest.leave, L)
 // ── Three things of a kind ──────────────────────────────────────────
 
 /**
- * What a thing needs. `grown`: not under 19. `young`: only under 19. `free`: only on a day off. `good`: not on
- * a day that leaves the kind for another one (nobody puts off a birthday, and "catching up" is no hard talk).
- * `hard`: a talk somebody may not like. Only where the line of the day asks for one, or crossed out: the list
- * under the month ("A hard talk with someone close") would turn down any other day (dayPurpose.ts).
+ * What a thing needs. `grown`: not under 19. `young`: only under 19. `free`: only on a day off. `week`: only on
+ * a working day (an office has to be open, or the thing needs no day off). `good`: not on a day that leaves the
+ * kind for another one (nobody puts off a birthday, and "catching up" is no hard talk). `hard`: a talk somebody
+ * may not like. Only where the line of the day asks for one, or crossed out: the list under the month ("A hard
+ * talk with someone close") would turn down any other day (dayPurpose.ts).
  */
 type Need = 'grown' | 'young' | 'free' | 'week' | 'good' | 'hard'
 type Thing = readonly [en: string, ko: string, ...needs: Need[]]
@@ -283,7 +284,7 @@ export const KIND_THINGS: Readonly<Record<KindId, readonly Thing[]>> = {
   ],
   paper: [
     ['filling out a form', '신청서 쓰기'],
-    ['renewing a passport', '여권 갱신', 'grown'],
+    ['renewing a passport', '여권 갱신', 'grown', 'week'],
     ['booking something', '예약하기', 'grown'],
     ['setting a date', '날짜 정하기'],
     ['making a schedule', '계획표 짜기'],
@@ -471,7 +472,7 @@ export function sajuLine(x: string, r: SajuFact, L: AppLocale): string {
     case 'learning':
       return (ko ? SAJU.ko : SAJU.en) + small(sajuRow(x, r, false, L))
     case 'nothing':
-      return say('nothing on this that day.', '이 일에 대해 나온 것이 없어요.')
+      return say('nothing on it that day.', '이 일에 대해 나온 것이 없어요.')
     default:
       return r.side === 'do'
         ? say('no good thing to do stands out that day.', '이날 특별히 하기 좋은 일은 안 나왔어요.')
@@ -532,6 +533,9 @@ const isGood = (a: SkyAngle) =>
 export function skyLine(kind: KindId, f: SkyFact, L: AppLocale): string {
   const say = (en: string, ko: string) => (L === 'ko' ? WEST.ko + ko : WEST.en + en)
   const house = kind === 'work' && f.young ? SCHOOL_HOUSE : HOUSE[kind]
+  const w = wordsOf(kind, f.young)
+  // An angle that does not count is told with its thing: the next line may speak for another one.
+  const about = josa(w.name[1], '과', '와')
   const [houseEn, houseKo] = house ? [`house of ${house.thing[0]}`, `${house.ko} 칸`] : ['', '']
   const a = f.angle
   switch (f.word) {
@@ -547,8 +551,8 @@ export function skyLine(kind: KindId, f: SkyFact, L: AppLocale): string {
           )
     case 'mixed':
       return say(
-        'good and hard angles on the same day, so we don’t count it.',
-        '좋은 각도와 나쁜 각도가 같이 있어서 세지 않았어요.'
+        `good and hard angles for ${w.also[0]} on the same day, so we don’t count them.`,
+        `${about} 이어지는 좋은 각도와 나쁜 각도가 같이 있어서 세지 않았어요.`
       )
     case 'short':
       return say(
@@ -564,13 +568,13 @@ export function skyLine(kind: KindId, f: SkyFact, L: AppLocale): string {
       const one = (f.count ?? 1) === 1
       const time = one && f.timed && a ? clock(a.time, L) : null
       return say(
-        `the only ${one ? 'angle' : 'angles'} for this ${one ? 'was' : 'were'} ${time ? `at ${time}` : 'before 6 am'}, too early for us to count.`,
-        `이 일과 이어지는 각도는 ${time ?? '새벽 6시 전'}에 지나가서 세지 않았어요.`
+        `the only ${one ? 'angle' : 'angles'} for ${w.also[0]} ${one ? 'was' : 'were'} ${time ? `at ${time}` : 'before 6 am'}, too early for us to count.`,
+        `${about} 이어지는 각도는 ${time ?? '새벽 6시 전'}에 지나가서 세지 않았어요.`
       )
     }
   }
   if (f.word === 'none' || !a)
-    return say('nothing for or against this that day.', '이날은 이 일에 좋다 나쁘다 할 게 없어요.')
+    return say('nothing for or against it that day.', '이날은 이 일에 좋다 나쁘다 할 게 없어요.')
 
   const [T, B] = [BODY[a.target], BODY[a.body]]
   const wa = josa(T.ko, '과', '와').slice(T.ko.length)
@@ -597,25 +601,24 @@ export function skyLine(kind: KindId, f: SkyFact, L: AppLocale): string {
   const inside = f.source === 'moon' && !!house
 
   const fact = inside
-    ? `the Moon is in your ${houseEn} and ${how} ${T.en} in your birth chart${time ? ` (${time})` : ''}.`
+    ? `the Moon is in your ${houseEn} and ${how} ${the(a.target)} in your birth chart${time ? ` (${time})` : ''}.`
     : `${the(a.body)} ${how} ${target}${time ? ` at ${time}` : ''}.`
   const factKo = inside
     ? `달이 내 ${houseKo}을 지나고, 거기서 ${targetKo} ${howKo}${time ? ` (${time})` : ''}.`
     : `${time ? `${time}에 ` : ''}${josa(B.ko, '이', '가')} ${targetKo} ${howKo}.`
-  const w = wordsOf(kind, f.young)
   const tail: Two | null =
     f.word === 'touch'
       ? meets || flat
         ? f.marked
           ? [
-              `It counted a little for the day’s mark, not for ${w.also[0]}.`,
-              `이날의 표시에는 조금 들어갔지만, ${w.day[1]} 좋다는 이유로는 세지 않아요.`,
+              `It lowers the day a little, but we don’t count it for or against ${w.also[0]}.`,
+              '이날을 조금 낮추지만, 이 일에 좋다 나쁘다로는 세지 않아요.',
             ]
           : ['We don’t count that either way.', '좋다 나쁘다로는 세지 않아요.']
         : f.marked
           ? [
-              `It counted a little for the day’s mark, not against ${w.also[0]}.`,
-              '이날의 표시에는 조금 들어갔지만, 이 일을 말리는 이유로는 세지 않아요.',
+              `It lowers the day a little, but we don’t count it against ${w.also[0]}.`,
+              '이날을 조금 낮추지만, 이 일을 말리는 이유로는 세지 않아요.',
             ]
           : ['We don’t count that against it.', '이 일을 말리는 이유로는 세지 않아요.']
       : f.over

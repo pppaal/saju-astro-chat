@@ -161,7 +161,7 @@ const FIXED: ReadonlyArray<
     'travel',
     'do',
     'help',
-    /nothing on this/,
+    /nothing on it/,
     /birth Saturn \(in charge of short trips\) at 7:17 pm/,
   ],
   ['m2', '01-20', 'study', 'do', 'against', ELEMENT, /12:41 pm.*We went with Korean/],
@@ -305,11 +305,11 @@ describeRealEphemeris('the kind of a day, with the real engine', () => {
         const at = `${key} ${d.iso}: ${a.sajuWhy} | ${a.skyWhy}`
         if (a.basis === 'both') {
           expect(a.skyWhy, at).toMatch(YES)
-          expect(a.sajuWhy, at).not.toMatch(/nothing on this/)
+          expect(a.sajuWhy, at).not.toMatch(/nothing on it/)
         }
-        if (a.basis === 'sky') expect(a.sajuWhy, at).toMatch(/nothing on this that day/)
+        if (a.basis === 'sky') expect(a.sajuWhy, at).toMatch(/nothing on it that day/)
         if (a.basis === 'saju') {
-          expect(a.sajuWhy, at).not.toMatch(/nothing on this/)
+          expect(a.sajuWhy, at).not.toMatch(/nothing on it/)
           expect(a.skyState, at).not.toBe(a.side === 'do' ? 'help' : 'against')
           if (YES.test(a.skyWhy!))
             expect(a.skyWhy, at).toMatch(/don’t count|not (?:for|against)|We went with/)

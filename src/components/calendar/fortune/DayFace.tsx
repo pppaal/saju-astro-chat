@@ -6,7 +6,7 @@
  * Only for a day whose kind is known (`acts.kind`). A month stored before the thirteen kinds has none: DayRead
  * then shows the day as it always did, and no kind is guessed.
  */
-import { Fragment, type CSSProperties, type ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { AppLocale } from '@/i18n/localeSwitch'
 import { longestSpan } from '@/lib/calendar-engine/plain/hourSpan'
 import type { DayActs, PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
@@ -152,15 +152,7 @@ export function DayFace({
           <Icon id={crossed ? 'no' : 'yes'} className={cx(styles.ic, !crossed && styles.yes)} />
           <span>
             <span className={styles.vh}>{ui(crossed ? 'rowLeave' : 'rowDo', L)}: </span>
-            <span data-engine-text="">
-              {/* A row ends between two things, never inside one. */}
-              {words.map((x, i) => (
-                <Fragment key={x}>
-                  {i > 0 && ' '}
-                  <span className={styles.piece}>{i < words.length - 1 ? `${x} ·` : x}</span>
-                </Fragment>
-              ))}
-            </span>
+            <DayNote parts={words} />
           </span>
         </p>
       )}

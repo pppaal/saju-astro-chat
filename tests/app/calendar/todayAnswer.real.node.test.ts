@@ -82,7 +82,9 @@ describeRealEphemeris('the main screen and the calendar agree about today', () =
           const face = renderToStaticMarkup(createElement(DayFace, { ...same, acts: day.acts! }))
           const name = new RegExp(`class="${styles.verdict}">(.*?)</`)
           const things = plain(
-            new RegExp(`class="${styles.words}">.*?data-engine-text="">(.*?)</p>`).exec(face)![1]
+            new RegExp(`class="${styles.words}">.*?data-engine-text=""[^>]*>(.*?)</p>`).exec(
+              face
+            )![1]
           )
           const label = `${ym} ${day.iso} ${today.title}`
           expect(today.date).toBe(day.iso)

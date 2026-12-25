@@ -1,6 +1,5 @@
 'use client'
 
-import { Fragment } from 'react'
 import { KindPicture } from '@/components/site/KindPicture'
 import { Drawing } from './Drawing'
 import { Go } from './Go'
@@ -73,13 +72,12 @@ function wholeDate(line: string): string {
   return line.replace(/\w{3}, \w{3} \d+\.$/, (date) => date.replaceAll(' ', '\u00a0'))
 }
 
-/** "golf · the gym · a hike": a row ends between two things, never inside one. */
+/** "golf · the gym · a hike": a row ends between two things, never inside one, and never with the dot. */
 function wholeThings(line: string) {
-  const things = line.split(' · ')
-  return things.map((thing, i) => (
-    <Fragment key={thing}>
-      {i > 0 && ' '}
-      <span>{i < things.length - 1 ? `${thing} ·` : thing}</span>
-    </Fragment>
+  return line.split(' · ').map((thing, i) => (
+    <span key={thing}>
+      {i > 0 && <i> · </i>}
+      {thing}
+    </span>
   ))
 }

@@ -393,16 +393,20 @@ export function skyOf(d: KindDay, kind: KindId): SkySays {
   return { word: 'none' }
 }
 
-/** No office on a day off; no form where the door is closed, and nobody cleans the house on Christmas. */
-export const canShow = (d: KindDay, kind: KindId): boolean =>
+/** The side a mark asks for: a cloud asks what to leave for another day. */
+export const sideOfMark = (k: DayKind): Side => (k === 'easy' ? 'leave' : 'do')
+
+/**
+ * No office on a day off; no form where the door is closed, and nobody cleans the house on Christmas. Nobody
+ * is told to put the family off on such a day either: everybody is at the table already.
+ */
+export const canShow = (d: KindDay, kind: KindId, side: Side = sideOfMark(d.k)): boolean =>
   !(
     (kind === 'rest' && (d.k === 'best' || d.k === 'good')) ||
     (kind === 'work' && (d.free || d.shut)) ||
-    ((kind === 'paper' || kind === 'chores') && d.shut)
+    ((kind === 'paper' || kind === 'chores') && d.shut) ||
+    (kind === 'family' && side === 'leave' && d.shut)
   )
-
-/** The side a mark asks for: a cloud asks what to leave for another day. */
-export const sideOfMark = (k: DayKind): Side => (k === 'easy' ? 'leave' : 'do')
 
 const SOURCES = ['planet', 'moon', 'ruler'] as const
 export type SkyFor = SkySays & {

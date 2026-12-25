@@ -431,6 +431,8 @@ const calls = (rule: Rule, a: DayActs | undefined): boolean =>
   a?.side === 'do' && a.kind === rule.kind && (!rule.lines || rule.lines.has(a.do?.text ?? ''))
 
 /**
+ * The lists alone, for the tests: the page takes them from monthWithLists, settled with the days.
+ *
  * Everything the page can say about the days of this month. `acts`: the two lines of each day. `kinds`: what the
  * table of the kinds says about each day (dayActs.monthDays).
  */

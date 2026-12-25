@@ -220,6 +220,13 @@ describe('somebody whose birthday is on this device', () => {
     expect(back().querySelector('[data-kind="work"]')).toHaveAttribute('data-state', 'easy')
     expect(back().querySelector('img')!.getAttribute('src')).toMatch(/work-under19-small\.webp$/)
     expect(back().querySelector('[data-sign="cross"]')).not.toBeNull()
+    // The dot stands in front of a thing, so that no row ends with a loose one.
+    const line = screen.getByText('job interviews').parentElement!
+    expect(line.textContent).toBe('job interviews · a big meeting')
+    expect([...line.children].map((x) => x.textContent)).toEqual([
+      'job interviews',
+      ' · a big meeting',
+    ])
     cleanup()
     // The kept answer brings the same picture back.
     show()

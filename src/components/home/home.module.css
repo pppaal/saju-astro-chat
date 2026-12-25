@@ -208,9 +208,25 @@
   font-size: 1rem;
 }
 
-/* One thing stays on one row. */
+/* One thing stays on one row. Its dot stands in the room on its left. Where a row begins, that room lies
+   outside and is cut off, so no row starts or ends with a loose dot. */
+.water .answer > .things {
+  margin-left: -0.8em;
+  clip-path: inset(0 0 0 0.8em);
+}
+
 .things > span {
+  position: relative;
   display: inline-block;
+  padding-left: 0.8em;
+}
+
+.things i {
+  position: absolute;
+  left: 0;
+  width: 0.8em;
+  text-align: center;
+  font-style: normal;
 }
 
 /* On a phone the date does not press against the edge of the block. */

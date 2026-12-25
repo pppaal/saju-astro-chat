@@ -58,6 +58,16 @@ describe('the face of a day', () => {
     expect(at('img').getAttribute('alt')).toBe('')
   })
 
+  it('puts the dot in front of a thing, so that no row can end with a loose one', () => {
+    const pieces = [...draw(dayOf('good')).querySelectorAll(`.${styles.words} .${styles.part}`)]
+    expect(pieces).toHaveLength(3)
+    for (const [i, p] of pieces.entries()) {
+      expect(p.textContent).not.toMatch(/·\s*$/)
+      // It has a box of its own: at the start of a row that box stands outside and is cut off.
+      expect(p.querySelector(`.${styles.dot}`)?.textContent ?? null).toBe(i ? ' · ' : null)
+    }
+  })
+
   it('crosses out what is better another day, and tells no good hours for it', () => {
     const el = draw(dayOf('easy'))
     expect(el.querySelector('[data-sign="cross"]')).not.toBeNull()

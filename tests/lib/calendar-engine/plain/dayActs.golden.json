@@ -7,7 +7,7 @@
         "title": "Okay day for a date",
         "kind": "date",
         "saju": "Korean astrology (saju): it’s the day of the Dragon, a close match for your birth-day Rooster (love).",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "westExtra": "By Western astrology it is also a good day for exercise (Moon and Mars, 12:24 pm).",
         "mark": "It’s a Metal Dragon day. It evens out: Metal is good for you, but the Dragon is the opposite of your birth-year Dog (family).",
         "1 do": {
@@ -23,7 +23,7 @@
         "title": "Good day for a date",
         "kind": "date",
         "saju": "Korean astrology (saju): it’s the day of the Snake, a good match for your birth-day Rooster (love).",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "westExtra": "By Western astrology it is also a good day for asking a favor (Moon and Jupiter, 8:11 am).",
         "mark": "It’s a Metal Snake day. Metal is good for you, and the Snake is a good match for your birth-day Rooster (love).",
         "1 do": {
@@ -44,7 +44,7 @@
         "title": "Okay day to make something",
         "kind": "project",
         "saju": "Korean astrology (saju): it’s the day of the Horse, a close match for your birth-hour Goat (your projects).",
-        "west": "Western astrology: good and hard angles on the same day, so we don’t count it.",
+        "west": "Western astrology: good and hard angles for making something on the same day, so we don’t count them.",
         "westExtra": "By Western astrology it is also a good day for asking a favor (Mercury and Jupiter, 1:17 pm).",
         "mark": "It’s a Water Horse day. It evens out: the Horse is a close match for your birth-hour Goat (your projects), but the Horse and your birth-year Dog (family) add up to more Fire than you need.",
         "1 do": {
@@ -64,7 +64,7 @@
         "k": "mixed",
         "title": "Okay day to ask a favor",
         "kind": "favor",
-        "saju": "Korean astrology (saju): nothing on this that day.",
+        "saju": "Korean astrology (saju): nothing on it that day.",
         "west": "Western astrology: the Sun makes a good angle to your birth Jupiter (help) at 6:31 pm.",
         "mark": "It’s a Water Goat day. The Goat is not a good match for your birth-year Dog (family), but that alone isn’t enough for a cloud.",
         "1 do": {
@@ -84,7 +84,7 @@
         "k": "mixed",
         "title": "Okay day for friends",
         "kind": "friends",
-        "saju": "Korean astrology (saju): nothing on this that day.",
+        "saju": "Korean astrology (saju): nothing on it that day.",
         "west": "Western astrology: the Moon makes a good angle to your birth Mercury (in charge of friends) at 5:50 pm.",
         "mark": "It’s a Wood Monkey day. Wood is hard for you, and the Monkey is a bad match for your birth-month Rabbit (work). Still not enough for a cloud.",
         "1 do": {
@@ -105,7 +105,7 @@
         "title": "Okay day to ask a favor",
         "kind": "favor",
         "saju": "Korean astrology (saju): it’s a Rooster day, one of your two helper animals.",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "westExtra": "By Western astrology it is also a good day for paperwork (Moon and Saturn, 1:43 pm).",
         "mark": "It’s a Wood Rooster day. Wood is hard for you, and the Rooster is the opposite of your birth-month Rabbit (work), but it’s one of your two helper animals.",
         "1 do": {
@@ -125,7 +125,7 @@
         "k": "mixed",
         "title": "Okay day for chores",
         "kind": "chores",
-        "saju": "Korean astrology (saju): nothing on this that day.",
+        "saju": "Korean astrology (saju): nothing on it that day.",
         "west": "Western astrology: the Moon is in your house of chores and makes a good angle to Jupiter in your birth chart (8:33 am).",
         "mark": "It’s a Fire Dog day. Fire is hard for you, but the Moon is in a good spot for your birth Jupiter (growth).",
         "1 do": {
@@ -146,7 +146,7 @@
         "title": "Friend plans: another day",
         "kind": "friends",
         "saju": "Korean astrology (saju): it’s a Fire day, and you’re Fire too. It’s easy to insist on being right.",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "mark": "It’s a Fire Pig day. Fire is hard for you, and the Pig and your birth-month Rabbit (work) add up to more Wood than you need.",
         "1 leave": {
           "text": "Don’t fight for the last word.",
@@ -166,7 +166,7 @@
         "title": "Okay day for a talk",
         "kind": "talk",
         "saju": "Korean astrology (saju): it’s an Earth day, and you’re Fire. Words come easier than usual.",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "mark": "It’s an Earth Rat day. It evens out: Earth is best for you, but the Rat is a bad match for your birth-hour Goat (your projects) and not a good match for your birth-month Rabbit (work).",
         "1 do": {
           "text": "Call one person just to ask how they are.",
@@ -206,7 +206,7 @@
         "title": "Dates: another day",
         "kind": "date",
         "saju": "Korean astrology (saju): it’s the day of the Tiger, a bad match for your birth-day Rooster (love).",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "mark": "It’s a Metal Tiger day. Metal is good for you, but the Tiger is a bad match for your birth-day Rooster (love), and the Moon is in a bad spot for your birth Mars (drive). A few other things speak against it too.",
         "1 leave": {
           "text": "Don’t have the big talk over text.",
@@ -225,7 +225,7 @@
         "k": "mixed",
         "title": "Okay day to ask a favor",
         "kind": "favor",
-        "saju": "Korean astrology (saju): nothing on this that day.",
+        "saju": "Korean astrology (saju): nothing on it that day.",
         "west": "Western astrology: the Moon makes a good angle to your birth Jupiter (help) at 9:05 am.",
         "mark": "It’s a Metal Rabbit day. It evens out: Metal is good for you, but the Rabbit is the opposite of your birth-day Rooster (love).",
         "1 do": {
@@ -261,7 +261,7 @@
         "title": "Okay day for a date",
         "kind": "date",
         "saju": "Korean astrology (saju): it’s the day of the Snake, a good match for your birth-day Rooster (love).",
-        "west": "Western astrology: the only angle for this was at 1:15 am, too early for us to count.",
+        "west": "Western astrology: the only angle for a date was at 1:15 am, too early for us to count.",
         "mark": "It’s a Water Snake day. It evens out: the Snake is a good match for your birth-day Rooster (love), but it’s a bad match for your birth-year Dog (family).",
         "1 do": {
           "text": "Eat with the one who makes you laugh.",
@@ -276,7 +276,7 @@
         "title": "Okay day to make something",
         "kind": "project",
         "saju": "Korean astrology (saju): it’s the day of the Horse, a close match for your birth-hour Goat (your projects).",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "westExtra": "By Western astrology it is also a good day for a talk (Moon and Mercury, 2:20 pm).",
         "mark": "It’s a Wood Horse day. The Horse is a close match for your birth-hour Goat (your projects), but Wood is hard for you.",
         "1 do": {
@@ -296,7 +296,7 @@
         "k": "mixed",
         "title": "Okay day for exercise",
         "kind": "sport",
-        "saju": "Korean astrology (saju): nothing on this that day.",
+        "saju": "Korean astrology (saju): nothing on it that day.",
         "west": "Western astrology: the Moon makes a good angle to your birth Mars (being active) at 6:16 am.",
         "mark": "It’s a Wood Goat day. Wood is hard for you, but that alone isn’t enough for a cloud.",
         "1 do": {
@@ -311,7 +311,7 @@
         "k": "mixed",
         "title": "Okay day for rest",
         "kind": "rest",
-        "saju": "Korean astrology (saju): nothing on this that day.",
+        "saju": "Korean astrology (saju): nothing on it that day.",
         "west": "Western astrology: the Moon makes a good angle to your birth Moon (in charge of rest) at 11:29 pm.",
         "mark": "It’s a Fire Monkey day. Fire is hard for you, and the Monkey is a bad match for your birth-month Rabbit (work), but the Moon is in a good spot for your birth Sun (who you are).",
         "1 do": {
@@ -332,7 +332,7 @@
         "title": "Okay day to ask a favor",
         "kind": "favor",
         "saju": "Korean astrology (saju): it’s a Rooster day, one of your two helper animals.",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "mark": "It’s a Fire Rooster day. Fire is hard for you, and the Rooster is the opposite of your birth-month Rabbit (work), but it’s one of your two helper animals.",
         "1 do": {
           "text": "Ask for a ride.",
@@ -418,7 +418,7 @@
         "title": "Paperwork: another day",
         "kind": "paper",
         "saju": "Korean astrology (saju): it’s a Water day, and you’re Fire. Rules and forms are more of a pain.",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "westExtra": "By Western astrology a hard talk is better another day, too (Moon and Mercury, 7:09 pm).",
         "mark": "It’s a Water Tiger day. The Tiger is a bad match for your birth-day Rooster (love).",
         "1 leave": {
@@ -439,7 +439,7 @@
         "title": "Dates: another day",
         "kind": "date",
         "saju": "Korean astrology (saju): it’s the day of the Rabbit, the opposite of your birth-day Rooster (love).",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "westExtra": "By Western astrology housework is better another day, too (Moon and Saturn, 11:11 am).",
         "mark": "It’s a Water Rabbit day. The Rabbit is the opposite of your birth-day Rooster (love), and the Moon is in a bad spot for your birth Saturn (duty).",
         "1 leave": {
@@ -500,7 +500,7 @@
         "title": "Okay day to make something",
         "kind": "project",
         "saju": "Korean astrology (saju): it’s the day of the Horse, a close match for your birth-hour Goat (your projects).",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "mark": "It’s a Fire Horse day. The Horse is a close match for your birth-hour Goat (your projects), but Fire is hard for you.",
         "1 do": {
           "text": "Sketch your idea on paper first.",
@@ -514,7 +514,7 @@
         "k": "mixed",
         "title": "Okay day for studying",
         "kind": "study",
-        "saju": "Korean astrology (saju): nothing on this that day.",
+        "saju": "Korean astrology (saju): nothing on it that day.",
         "west": "Western astrology: the Moon makes a good angle to your birth Mars (in charge of learning) at 7:19 pm.",
         "mark": "It’s a Fire Goat day. Fire is hard for you, but that alone isn’t enough for a cloud.",
         "1 do": {
@@ -530,7 +530,7 @@
         "title": "Okay day for a talk",
         "kind": "talk",
         "saju": "Korean astrology (saju): it’s an Earth day, and you’re Fire. It’s easier to say what you mean.",
-        "west": "Western astrology: nothing for or against this that day.",
+        "west": "Western astrology: nothing for or against it that day.",
         "westExtra": "By Western astrology it is also a good day for making something (Moon and Jupiter, 2:46 pm).",
         "mark": "It’s an Earth Monkey day. Earth is best for you, but the Monkey is a bad match for your birth-month Rabbit (work).",
         "1 do": {
@@ -551,7 +551,7 @@
         "title": "Best day for a talk",
         "kind": "talk",
         "saju": "Korean astrology (saju): it’s an Earth day, and you’re Fire. It feels good to let things out.",
-        "west": "Western astrology: good and hard angles on the same day, so we don’t count it.",
+        "west": "Western astrology: good and hard angles for a talk on the same day, so we don’t count them.",
         "mark": "It’s an Earth Rooster day. The Rooster is the opposite of your birth-month Rabbit (work), but it’s one of your two helper animals, and Earth is best for you.",
         "1 do": {
           "text": "Tell someone a story you’ve never told.",
@@ -570,7 +570,7 @@
         "k": "mixed",
         "title": "Okay day for a trip",
         "kind": "travel",
-        "saju": "Korean astrology (saju): nothing on this that day.",
+        "saju": "Korean astrology (saju): nothing on it that day.",
         "west": "Western astrology: the Moon makes a good angle to your birth Venus (in charge of short trips) at 7:43 am.",
         "mark": "It’s a Metal Dog day. Metal is good for you, but the Dog is not a good match for your birth-hour Goat (your projects).",
         "1 do": {
@@ -628,7 +628,7 @@
         "title": "뭔가 만들기 괜찮은 날",
         "kind": "project",
         "saju": "사주: 이날의 말은 태어난 시의 양(내 프로젝트)과 딱 맞는 짝이에요.",
-        "west": "서양 점성술: 좋은 각도와 나쁜 각도가 같이 있어서 세지 않았어요.",
+        "west": "서양 점성술: 만들기와 이어지는 좋은 각도와 나쁜 각도가 같이 있어서 세지 않았어요.",
         "westExtra": "서양 점성술로는 부탁하기에도 좋은 날이에요 (오후 1:17, 수성과 목성).",
         "mark": "물 말의 날이에요. 말은 태어난 시의 양(내 프로젝트)과 딱 맞는 짝이지만, 말과 태어난 해의 개(가족)가 만나면 이미 넉넉한 불이 더 늘어요. 둘이 비슷해서 표시는 없어요.",
         "1 do": {
@@ -845,7 +845,7 @@
         "title": "데이트하기 괜찮은 날",
         "kind": "date",
         "saju": "사주: 이날의 뱀은 태어난 날의 닭(사랑)과 잘 맞아요.",
-        "west": "서양 점성술: 이 일과 이어지는 각도는 오전 1:15에 지나가서 세지 않았어요.",
+        "west": "서양 점성술: 데이트와 이어지는 각도는 오전 1:15에 지나가서 세지 않았어요.",
         "mark": "물 뱀의 날이에요. 뱀은 태어난 날의 닭(사랑)과 잘 맞지만, 태어난 해의 개(가족)와 사이가 나빠요. 둘이 비슷해서 표시는 없어요.",
         "1 do": {
           "text": "나를 웃게 하는 그 사람과 밥을 드세요.",
@@ -1135,7 +1135,7 @@
         "title": "대화하기 가장 좋은 날",
         "kind": "talk",
         "saju": "사주: 나는 불의 날에 태어났고, 이날은 흙의 날이에요. 담아 둔 말을 꺼내면 후련해요.",
-        "west": "서양 점성술: 좋은 각도와 나쁜 각도가 같이 있어서 세지 않았어요.",
+        "west": "서양 점성술: 대화와 이어지는 좋은 각도와 나쁜 각도가 같이 있어서 세지 않았어요.",
         "mark": "흙 닭의 날이에요. 닭은 태어난 달의 토끼(일)와 정반대지만, 나를 돕는 동물 둘 중 하나고, 흙은 나에게 가장 좋아요.",
         "1 do": {
           "text": "한 번도 안 한 그 얘기를 한 사람에게 들려주세요.",
