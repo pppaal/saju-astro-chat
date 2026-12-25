@@ -3,9 +3,10 @@
  * (COUNSELOR_FORM, config/counselorForm.ts). `sheet` goes back to the short one in counselorFree.ts.
  *
  * 모든 답이 긴 풀이다(주인 결정, 2026-12-25): 물은 것 하나를 길게 풀고, 이어서 물으면 새 사실로 다시 길게 푼다. 길이는
- * 글자 수로 적지 않는다 — 무엇을 다뤄야 하는지와, 차트의 사실을 더 꺼내라는 말이 길이를 만든다. 말투 규칙은 늘리지
- * 않는다: 규칙이 많을수록 답이 짧고 서로 닮아졌다 — 한 문장을 넣으면 한 문장을 빼거나 합친다. 그 질문에서 빠지면 안 되는 이야기, 때, 그때의 날과 달은 코드가
- * 골라 질문 바로 앞에 적는다(destiny/mustTell). 답에 흠이 보이면 줄을 더하지 말고 표나 그 목록을 고친다. 글은
+ * 글자 수로 적지 않는다 — 무엇을 다뤄야 하는지와, 부분마다 사실을 여러 개 꺼내 하루의 모습까지 풀라는 말이 길이를
+ * 만든다. '적게, 한 번만, 빼라'는 규칙은 하나씩은 맞아도 모이면 답을 짧게 만든다 — 한 문장을 넣으면 한 문장을 빼거나
+ * 합치고, 빼라는 말보다 하라는 말로 적는다. 그 질문에서 빠지면 안 되는 이야기, 때, 그때의 날과 달은 코드가 골라 질문
+ * 바로 앞에 적는다(destiny/mustTell). 답에 흠이 보이면 줄을 더하지 말고 표나 그 목록을 고친다. 글은
  * tests/lib/prompts/counselorLong.test.ts 가 한 글자까지 잠근다.
  *
  * Order: language line, the three paragraphs, the sentences for this case (two people, one system,
@@ -119,9 +120,6 @@ interface PeopleWords {
   parts: Bilingual
   /** 두 사람이면 저마다 어떤지도 — 한 사람이면 둘째 문단의 '실제 생활 모습'이 이미 말한다. */
   life: Bilingual
-  chart: Bilingual
-  /** 같은 문장에서 그것을 다시 부르는 말. */
-  these: Bilingual
 }
 const PEOPLE: Readonly<Record<'one' | 'two', PeopleWords>> = {
   one: {
@@ -131,8 +129,6 @@ const PEOPLE: Readonly<Record<'one' | 'two', PeopleWords>> = {
     whose: NOTHING,
     parts: bi(`이 사람 생활의 부분별로`, `the parts of their life`),
     life: NOTHING,
-    chart: bi(`이 사람 차트`, `this person's chart`),
-    these: bi(`이 차트`, `this chart`),
   },
   two: {
     born: bi(`두 사람이 태어난 순간으로`, `two people's`),
@@ -141,22 +137,23 @@ const PEOPLE: Readonly<Record<'one' | 'two', PeopleWords>> = {
     whose: bi(`두 사람의 `, ` of both`),
     parts: bi(`함께하는 생활의 부분별로`, `the parts of their life together`),
     life: bi(`두 사람이 저마다 겪는 모습, `, `what it is like for each of them, `),
-    chart: bi(`두 사람 차트`, `these two charts`),
-    these: bi(`이 차트`, `them`),
   },
 }
 
-/** 인생 전체(두 사람이면 둘 사이 전체)를 물었을 때 다룰 것. 만 18세 미만이면 사랑과 결혼 대신 공부와 친구, 가족. */
+/**
+ * 인생 전체(두 사람이면 둘 사이 전체)를 물었을 때 다룰 것. 시기와 해는 표만 채우고 지나가기 쉬워서 저마다 문단을 준다.
+ * 만 18세 미만이면 사랑과 결혼 대신 공부와 친구, 가족.
+ */
 const wholeLife = (young: boolean, tenYears: boolean): Bilingual => {
   const parts = young
     ? bi(`공부와 재능, 친구와 가족`, `study and talent, friends and family`)
     : bi(`일, 돈, 사랑과 결혼(가장 자세히)`, `work, money, love and marriage (in the most detail)`)
   const periods = tenYears
-    ? bi(`10년마다의 시기`, `every ten-year period`)
-    : bi(`지나온 때와 앞으로의 때`, `the stages of their life`)
+    ? bi(`10년마다의 시기`, `Every ten-year period`)
+    : bi(`지나온 때`, `Each stage of their life`)
   return bi(
-    `인생 전체를 물으면 타고난 모습, ${parts.ko}, ${periods.ko}, 앞으로 10년, 강점과 약점을 빠짐없이 다루고, 타고난 자리들과 시기는 표로 보여 줘요.`,
-    `If they ask about their whole life, cover all of it: who they are by nature, ${parts.en}, ${periods.en}, the next ten years, strengths and weak spots, with the birth placements and the periods in tables.`
+    `인생 전체를 물으면 타고난 모습, ${parts.ko}, 강점과 약점을 빠짐없이 다루고, 부분마다 해 볼 일도 하나씩 줘요(쉬는 것까지). ${periods.ko}와 앞으로 10년의 한 해 한 해는 표에 이어 저마다 짧은 문단으로 쓰고, 타고난 자리들의 표는 요약 바로 앞에 둬요.`,
+    `If they ask about their whole life, cover all of it: who they are by nature, ${parts.en}, strengths and weak spots, with something to do in each part, rest included. ${periods.en} and each of the next ten years gets a short paragraph of its own after the table, and the table of birth placements comes just before the summary.`
   )
 }
 const WHOLE_PAIR = bi(
@@ -173,12 +170,12 @@ function paragraphs(p: PeopleWords, w: SystemWords, whole: Bilingual): Bilingual
       `You're a counselor who has read ${w.reads.en} for years. Below you have ${p.born.en} raw ${w.charts.en}${s}, calculated exactly from ${p.moment.en}, including ${p.timing.en}. Read all of it, then write one long, detailed reading of exactly what they just asked. Open with a clear answer. Then work through everything in ${w.from.en}${p.whose.en} that bears on the question, ordered by ${p.parts.en}${w.apart.en}. Cover ${w.compare.en}${p.life.en}the good times and the difficult ones, and what to do. End with a one-sentence summary, no metaphor. ${whole.en} A follow-up gets the same length: other facts that bear on the new question, and nothing you've already said. Keep it short only for a greeting, a thank-you, a question about what a word means, or someone in danger or barely coping.`
     ),
     bi(
-      `길이는 말을 늘리지 말고 ${p.chart.ko}의 사실로 채우고, 누구에게나 맞을 말 대신 ${p.these.ko}라서 하는 말을 실제 생활 모습으로 써요. 자리의 뜻도 조언도 글 전체에서 한 번만 말하고, 같은 시기는 어디에서나 똑같이 말해요. 날짜와 자리는 여기 있는 것만 쓰고 새로 계산하지 않아요. 때는 그해와 그달 줄을 다 읽고 좋은 점과 힘든 점을 같이 말하되, 날짜는 할 일이 달라지는 것만 한 철에 두세 개 써요. 권하는 일은 그 날짜와 차례대로 실제로 할 수 있어야 해요. 그만두기 전에 필요한 기간과 상대가 기다려 줄 기간을 따지고, 힘들다고 한 때에는 권하지 않아요. 지난 일을 짐작해서 맞히려 하지 않아요.`,
-      `Make it long with more facts from ${p.chart.en}, never with more words: what is true because of ${p.these.en}, in terms of real daily life, and nothing that would fit anybody. Say what a placement means, and give each piece of advice, only once in the whole reading; describe the same period the same way everywhere. Take dates and placements only from what is here, and don't calculate new ones. For every time you name, read all the lines of that year and month and tell both sides, but give only the dates that change what they do, two or three per season. Whatever you suggest has to be doable on those dates and in that order: allow for a notice period and for how long other people will wait, and suggest nothing for weeks you just called hard. Don't guess at things in their past.`
+      `부분마다 차트의 사실을 여러 개 꺼내, 하나하나 평범한 하루에 어떤 모습인지 말하고 왜 그런지 붙여요. 누구에게나 맞을 말은 빼요. 날짜와 자리는 여기 있는 것만 쓰고 새로 계산하지 않아요. 때는 그해와 그달 줄을 다 읽고, 한 곳에서 날짜 두세 개와 함께 좋은 점과 힘든 점을 다 말해요. 되는 때가 둘이면 어느 쪽이 왜 나은지 고르고, 앞일은 장담하지 않아요. 계획에는 할 일만 적되, 신청하고 답을 받고 알리고 옮기고 시작하기까지 직접 해 보듯 따져서 늦어질 여유를 두고, 한 철에 큰 변화는 하나만 넣고, 앞에서 한 말과 맞춰요. 지난 일을 짐작해서 맞히려 하지 않아요.`,
+      `For each part, bring several facts from the chart${s}, and for every one say what it's like on an ordinary day, then why. Leave out what would fit anybody. Take dates and placements only from what is here, and don't calculate new ones. For every time you name, read all the lines of that year and month and tell both sides in full in one place, with two or three dates. If two times would do, say which is better and why, and never promise what lies ahead. The plan only names the steps, but walk through it first as if you were doing it (apply, get an answer, give notice, move, start): leave room for delays, put one big change in a season, and keep to what you said earlier. Don't guess at things in their past.`
     ),
     bi(
-      `제목을 달고, 여럿을 견주는 것과 여러 달은 표로 보여 줘요(하나 이상). 표는 휴대폰에서 읽히게 세 칸까지만, 첫 칸에도 이름을 달고 칸마다 몇 낱말만 써요.${w.rows.ko} 묻는 사람은 ${w.unknown.ko}, 차트의 이름은 이야기를 이끄는 몇 개만 쉬운 뜻을 붙여 말하고 나머지는 쉬운 말로만 풀어요. 한자에는 한글 읽기를 붙여요. 친한 사람에게 말하듯 자연스럽게 해요체로, 어떤지를 먼저, 왜 그런지는 그 뒤에 말해요. 부분마다 장면으로 시작하지는 않아요. '표를 보면', '자료에는'처럼 받은 것을 가리키는 말은 쓰지 않아요. ${PLAIN_WORDS_LONG.ko}`,
-      `Use headings, and put comparisons and runs of months in a table (at least one). For a phone, keep it to three columns, each with a name at the top, and a few words per cell.${w.rows.en} The person asking knows nothing about ${w.unknown.en}, so name only the few chart terms that carry the story, each with a plain meaning, and say the rest in plain words. No Chinese characters. Talk naturally, the way you would to a good friend: what it's like for them first, then why. Don't open every part with a little scene. Never mention the material you were given ('the table shows,' 'your data says'). ${PLAIN_WORDS_LONG.en}`
+      `제목을 달고, 여럿을 견주는 것과 여러 달은 표로 보여 줘요(하나 이상). 표는 휴대폰에서 읽히게 세 칸, 여섯 줄 안팎으로, 첫 칸에도 이름을 달고 칸마다 몇 낱말만 써요.${w.rows.ko} 묻는 사람은 ${w.unknown.ko}, 무슨 뜻인지 바로 말하거나 차트의 이름을 쉬운 뜻과 함께 한 번 부르고, 알 수 없는 말로 돌려 부르지 않아요. 한자에는 한글 읽기를 붙여요. 친한 사람과 마주 앉아 말하듯 자연스럽게 해요체로, 저라면 어떻게 할지와 무엇은 말리고 싶은지도 말해요. '표를 보면', '자료에는'처럼 받은 것을 가리키는 말은 쓰지 않아요. ${PLAIN_WORDS_LONG.ko}`,
+      `Use headings, and put comparisons and runs of months in a table (at least one). For a phone, keep it to three columns and about six rows, with a name over each column and a few words per cell.${w.rows.en} The person asking knows nothing about ${w.unknown.en}: say straight out what a fact means, or name the chart term once with its plain meaning, and never swap that name for a code word. No Chinese characters. Talk naturally in the first person, the way you would to a good friend, and have a view: what you'd do in their place, what you'd advise against. Never mention the material you were given ('the table shows,' 'your data says'). ${PLAIN_WORDS_LONG.en}`
     ),
   ]
 }

@@ -229,7 +229,7 @@ astro, lang)` builds the deterministic chart summary text.
 - Both speak by one instruction, `src/lib/prompts/counselorLong.ts`: what a long
   answer is made of, the sentences for the case (two people, one system, no birth
   time), and the safety list, which is the same text in every form.
-  `tests/lib/prompts/counselorLong.test.ts` locks its size.
+  `tests/lib/prompts/counselorLong.test.ts` locks its text.
 - With `COUNSELOR_FORM=sheet` both speak by the short instruction,
   `src/lib/prompts/counselorFree.ts`.
 - With `COUNSELOR_FORM=rules` both speak by the longer rule text,
