@@ -74,6 +74,8 @@ export interface RawBase {
   /** 오늘의 만 나이. */
   age: number
   months: PeriodWindow[]
+  /** 달의 줄이 끝나는 날 — 월운과 유월이 같은 날까지다. */
+  monthsEnd: string
   days: string[]
   /** 자미두수 명반 — 싣지 않으면 없고(undefined), 세울 수 없거나 계산이 실패하면 null. */
   ziwei?: ZiweiChart | null
@@ -227,6 +229,7 @@ export async function loadRawBase(person: SheetPerson, opts: RawPersonOptions): 
     timeZone,
     age: Math.max(0, ageOn(person.birthDate, today)),
     months: view.saju ? monthWindows({ start: months.from, end: months.through }, timeZone) : [],
+    monthsEnd: months.through,
     days: view.saju ? datesOf(days) : [],
     ...(withZiwei(opts) ? { ziwei: chartOrNull(person) } : {}),
   }

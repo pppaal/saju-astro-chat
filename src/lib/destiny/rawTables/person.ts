@@ -43,7 +43,7 @@ import type { LifeYear } from '@/lib/destiny/lifeMap'
 import { L, letterLegend } from '@/lib/destiny/rawTables/words'
 import {
   ziweiDecadeTable,
-  ziweiMonthsFrom,
+  ziweiMonthsIn,
   ziweiMonthTable,
   ziweiNatalTable,
   ziweiOff,
@@ -236,13 +236,13 @@ export const todayTables = (raw: RawPerson, lang: SheetLang): Rows[] => [
   ['transits', () => contactTable(raw, raw.contacts, contactSpan(raw.view.today), lang)],
   ...ziweiTimes(raw, lang),
 ]
-/** 자미두수의 열 해와 열두 달. */
-function ziweiTimes({ view, ziwei }: RawBase, lang: SheetLang): Rows[] {
+/** 자미두수의 열 해와, 월운 표가 끝나는 날까지의 유월. */
+function ziweiTimes({ view, ziwei, monthsEnd }: RawBase, lang: SheetLang): Rows[] {
   if (!ziwei) return []
   const { person, today, who } = view
   return [
     ['ziwei years', () => ziweiYearTable(ziweiYearsFrom(ziwei, today), person, lang, who.love)],
-    ['ziwei months', () => ziweiMonthTable(ziweiMonthsFrom(ziwei, today), lang, who.love)],
+    ['ziwei months', () => ziweiMonthTable(ziweiMonthsIn(ziwei, today, monthsEnd), lang, who.love)],
   ]
 }
 

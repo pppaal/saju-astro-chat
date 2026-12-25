@@ -1,7 +1,7 @@
 /**
  * 자미두수의 표 — 한 사람의 명반과 때를 엔진(lib/ziwei)이 준 그대로 적는다. 판단은 없다.
  *
- * 명반과 10년은 평생 같고(birth), 열 해와 열두 달은 하루 동안 같다(today). 나이는 다른 표와 같은 셈이다: 그해 생일에
+ * 명반과 10년은 평생 같고(birth), 열 해와 달들은 하루 동안 같다(today). 나이는 다른 표와 같은 셈이다: 그해 생일에
  * 되는 만 나이 = 음력 해 - 태어난 양력 해(엔진의 세는나이에서 하나를 빼면 1월생이 틀린다). 사주와 점성을 함께 볼
  * 때만 싣는다 — 하나만 고른 사람에게는 이 표도 이름도 없다. 태어난 시간을 모르면 명반이 없고, 성별을 모르면 10년과
  * 소한이 없다(여자와 남자가 반대로 센다): 지어내지 않고 없다고 적는다(ziweiOff · person.ts unknownLines).
@@ -28,9 +28,8 @@ import {
 
 /** 이 나이가 넘어 시작하는 10년은 적지 않는다. */
 export const ZIWEI_LAST_AGE = 100
-/** 올해와 앞으로 열 해, 그리고 열두 달. */
+/** 올해와 앞으로 열 해. 달은 월운 표가 끝나는 날까지다(calendarSpans) — 한쪽만 짧으면 그 뒤의 때를 반만 읽는다. */
 export const ZIWEI_YEARS = 11
-export const ZIWEI_MONTHS = 12
 /** 엔진이 세는 태어난 해 — 음력 표가 있는 동안이다. */
 const BIRTH_YEARS = { from: 1900, through: 2050 }
 /** 짝으로 읽지 않을 때(만 18세 미만, 친구, 가족) 적지 않는 별 — 도화와 혼인의 별. 사주 표도 뺀다. */
@@ -155,13 +154,16 @@ export function ziweiNatalTable(c: ZiweiChart, lang: SheetLang, love: boolean): 
 
 // ─── 때 ─────────────────────────────────────────────────────────────────────────────
 
-/** 때의 사화 중 얻는 것과 걸리는 것 — 메모에 적는 둘. '화록 탐랑 재백궁' / 'Lu (gain) Greedy Wolf in Wealth Palace'. */
+/** 뜻을 뺀 이름만 — 'Lu'. */
+const plainChange = (t: { id: string; ko: string }, lang: SheetLang) =>
+  changeName(t, lang).split(' ')[0]
+/** 때의 사화 중 얻는 것과 걸리는 것 — 메모가 뜻 뒤에 적는 이름. '화록 탐랑 재백궁' / 'Lu Greedy Wolf in Wealth Palace'. */
 export const gainAndSnag = (l: ZiweiLayer, lang: SheetLang, love: boolean): string[] =>
   l.transformations
     .filter((t) => t.transformation.id === 'lu' || t.transformation.id === 'ji')
     .map((t) =>
       [
-        changeName(t.transformation, lang),
+        plainChange(t.transformation, lang),
         starName(t.star, lang),
         ...(lang === 'en' ? ['in'] : []),
         palaceName(t.palace, lang, love),
@@ -172,7 +174,7 @@ const allChanges = (l: ZiweiLayer, lang: SheetLang, love: boolean): string =>
   list(
     l.transformations.map(
       (t) =>
-        `${changeName(t.transformation, lang).split(' ')[0]} ${starName(t.star, lang)}${L(lang, ' ', '')}(${seat(t.palace, lang, love)})`
+        `${plainChange(t.transformation, lang)} ${starName(t.star, lang)}${L(lang, ' ', '')}(${seat(t.palace, lang, love)})`
     )
   )
 const cells = (l: ZiweiLayer, lang: SheetLang, love: boolean): string[] => [
@@ -257,9 +259,6 @@ export function ziweiMonthsIn(c: ZiweiChart, from: string, through: string): Ziw
     .flatMap((y) => ziweiMonths(c, y))
     .filter(({ dates }) => !!dates.from && !!dates.to && dates.from <= through && dates.to >= from)
 }
-/** 오늘이 든 유월부터 열두 달. */
-export const ziweiMonthsFrom = (c: ZiweiChart, today: string): ZiweiMonthLayer[] =>
-  ziweiMonthsIn(c, today, `${Number(today.slice(0, 4)) + 1}-12-31`).slice(0, ZIWEI_MONTHS)
 export const ziweiMonthTable = (
   months: readonly ZiweiMonthLayer[],
   lang: SheetLang,

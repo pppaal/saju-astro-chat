@@ -25,7 +25,7 @@ import {
 } from '@/lib/destiny/rawTables/load'
 import { ageOn } from '@/lib/destiny/rawTables/saju'
 import { bodyName, elementName, L, pillarName } from '@/lib/destiny/rawTables/words'
-import { palaceName, ZIWEI_MONTHS, ZIWEI_YEARS, ziweiOff } from '@/lib/destiny/rawTables/ziwei'
+import { palaceName, ZIWEI_YEARS, ziweiOff } from '@/lib/destiny/rawTables/ziwei'
 import { sheetYoung, type SheetPerson, type SheetSource } from '@/lib/destiny/sheetRows'
 import { SHEET_ELEMENTS, SHEET_PILLARS, type SheetLang } from '@/lib/destiny/sheetWords'
 import { FAST_BODIES, SLOW_PLANETS } from '@/lib/destiny/skyScan'
@@ -326,8 +326,7 @@ function ziweiNeeds(p: SheetPerson, opts: NeedOptions, today: string, who?: Who)
       least: ZIWEI_YEARS,
     }),
     add('today', null, 'ziwei months', {
-      span: { at: 0, cells: ZIWEI_CELLS.months, from: today, through: today },
-      least: ZIWEI_MONTHS,
+      span: { at: 0, cells: ZIWEI_CELLS.months, ...calendarSpans(today, opts).months },
     }),
   ]
 }

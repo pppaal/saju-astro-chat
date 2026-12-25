@@ -5,12 +5,12 @@
  */
 import { describe, expect, it } from 'vitest'
 import { gapsIn } from '@/lib/destiny/rawTables/check'
+import { calendarSpans } from '@/lib/destiny/rawTables/load'
 import { ownNeeds, unknownRows } from '@/lib/destiny/rawTables/manifest'
 import { unknownLines } from '@/lib/destiny/rawTables/person'
 import {
   ziweiChartOf,
   ziweiDecadeTable,
-  ziweiMonthsFrom,
   ziweiMonthsIn,
   ziweiMonthTable,
   ziweiNatalTable,
@@ -27,6 +27,7 @@ import { chartOf } from '../../ziwei/support'
 const LANGS = ['en', 'ko'] as const
 const NOW = new Date('2026-12-26T03:00:00Z')
 const TODAY = '2026-12-26'
+const MONTHS_END = calendarSpans(TODAY, {}).months.through
 // Made-up birth.
 const PERSON: SheetPerson = {
   birthDate: '1990-05-03',
@@ -165,7 +166,7 @@ describe('the birth chart table', () => {
         ...ziweiNatalTable(chart(), lang, false),
         ...ziweiDecadeTable(chart(), PERSON, lang, false),
         ...ziweiYearTable(ziweiYearsFrom(chart(), TODAY), PERSON, lang, false),
-        ...ziweiMonthTable(ziweiMonthsFrom(chart(), TODAY), lang, false),
+        ...ziweiMonthTable(ziweiMonthsIn(chart(), TODAY, MONTHS_END), lang, false),
       ].join('\n')
       expect(plain).not.toMatch(
         /Spouse|부부|부처|홍란|천희|함지\(|천요|Red Phoenix|Sky Joy|Peach|Charm/
@@ -191,15 +192,19 @@ describe('the times', () => {
     }
   })
 
-  it('twelve months in a row from today on, every day of eleven years', () => {
+  it('months in a row from today to the last day of the saju months, every day of eleven years', () => {
     const c = chart()
     for (let i = 0; i < 4_000; i += 7) {
       const day = new Date(Date.UTC(2026, 0, 1) + i * 86_400_000).toISOString().slice(0, 10)
-      const spans = ziweiMonthsFrom(c, day).map((m) => m.dates)
-      expect(spans).toHaveLength(12)
-      expect(spans[0].from! <= day && spans[0].to! >= day).toBe(true)
-      for (const [k, s] of spans.slice(1).entries())
-        expect(Date.parse(s.from!) - Date.parse(spans[k].to!)).toBe(86_400_000)
+      for (const monthsThrough of [undefined, 1]) {
+        const { through } = calendarSpans(day, { monthsThrough }).months
+        const spans = ziweiMonthsIn(c, day, through).map((m) => m.dates)
+        expect(spans.length).toBeGreaterThan(monthsThrough ? 11 : 23)
+        expect(spans[0].from! <= day && spans[0].to! >= day).toBe(true)
+        expect(spans.at(-1)!.from! <= through && spans.at(-1)!.to! >= through).toBe(true)
+        for (const [k, s] of spans.slice(1).entries())
+          expect(Date.parse(s.from!) - Date.parse(spans[k].to!)).toBe(86_400_000)
+      }
     }
     // Before the first lunar year of the life there is nothing.
     const baby = chart({ birthDate: '2026-01-10' })
@@ -273,7 +278,7 @@ describe('the check', () => {
       .join('\n\n'),
     today: [
       ziweiYearTable(ziweiYearsFrom(c, TODAY), person, lang, true),
-      ziweiMonthTable(ziweiMonthsFrom(c, TODAY), lang, true),
+      ziweiMonthTable(ziweiMonthsIn(c, TODAY, MONTHS_END), lang, true),
     ]
       .map((t) => t.join('\n'))
       .join('\n\n'),
