@@ -802,7 +802,8 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
           </div>
           <div className={s.rhRight}>
             <div>
-              {input.name} · <b>{input.gender === 'male' ? t('male') : t('female')}</b>
+              {input.name && `${input.name} · `}
+              <b>{input.gender === 'male' ? t('male') : t('female')}</b>
             </div>
             <div>
               {input.calendar} <b>{input.date}</b>
@@ -927,22 +928,27 @@ export function IntegratedReport({ data, cross, lang = 'ko' }: IntegratedReportP
               [t('metaPlace'), input.place],
               [
                 t('metaCoord'),
+                // 도시를 고르지 않았으면 좌표는 시간대 기준점일 뿐이다 — 출생지처럼 적지 않는다.
                 // 부호로 반구 분기 — 남반구(-lat)는 S, 서경(-lng)은 W (C7).
-                `${Math.abs(input.lat).toFixed(2)}°${input.lat < 0 ? 'S' : 'N'} · ${Math.abs(input.lng).toFixed(2)}°${input.lng < 0 ? 'W' : 'E'}`,
+                input.birthCityUnknown
+                  ? ''
+                  : `${Math.abs(input.lat).toFixed(2)}°${input.lat < 0 ? 'S' : 'N'} · ${Math.abs(input.lng).toFixed(2)}°${input.lng < 0 ? 'W' : 'E'}`,
               ],
               [t('metaTz'), tzLabel(input.timeZone)],
               [
                 t('metaHouse'),
                 `${houseSysLabel(A.houseSystem)}${A.sect ? ` · ${A.sect === 'day' ? t('day') : t('night')}` : ''}`,
               ],
-            ].map(([k, v]) => (
-              <div className={s.metaCell} key={k}>
-                <span className={s.metaK}>{k}</span>
-                <span className={s.metaV}>{v}</span>
-              </div>
-            ))}
+            ]
+              .filter(([, v]) => v)
+              .map(([k, v]) => (
+                <div className={s.metaCell} key={k}>
+                  <span className={s.metaK}>{k}</span>
+                  <span className={s.metaV}>{v}</span>
+                </div>
+              ))}
           </div>
-          <p className={s.metaNote}>{t('metaNote')}</p>
+          {!input.birthCityUnknown && <p className={s.metaNote}>{t('metaNote')}</p>}
 
           {/* 01 사주 명식 */}
           <section className={s.section}>

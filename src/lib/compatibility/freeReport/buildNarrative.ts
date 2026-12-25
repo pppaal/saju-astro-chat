@@ -1470,7 +1470,8 @@ export function buildFreeCompatNarrative(
   }
   const planet = (key: string, displayName: string): string => {
     const f = PLANET_FLAVOR[key]
-    return f ? `${displayName}(${t(f)})` : displayName
+    if (!f) return displayName
+    return isKo ? `${displayName}(${t(f)})` : `${displayName} (${t(f)})`
   }
 
   // 커플별 결정적 seed — 스캐폴딩(verdict/intro/closing/hook/primer) 변형을 커플마다 다르게 고른다.

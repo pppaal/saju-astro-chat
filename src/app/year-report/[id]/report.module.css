@@ -7,6 +7,11 @@
   padding: 32px 16px 72px;
 }
 
+/* 목록(/year-report)에만 — 이 화면 위에는 공용 머리글이 떠 있다(리포트 화면은 자기 막대). */
+.underSiteHeader {
+  padding-top: 64px;
+}
+
 .wrap {
   max-width: 680px;
   margin: 0 auto;

@@ -1111,6 +1111,8 @@
   color: var(--ink-3);
 }
 .themeBadge {
+  /* 줄지 않는다 — 폰에서 'Unrelated' 가 글자 중간에서 끊겼다(.report 의 overflow-wrap:anywhere). */
+  flex: none;
   margin-left: auto;
   font-family: var(--mono);
   font-size: 12px;
@@ -1747,7 +1749,7 @@
 /* 초보자용 "쉽게 풀이" 더보기 — 섹션 헤더 아래. 골드 톤 박스로 본문과 구분.
    기본 접힘, 펼치면 용어 한 줄 풀이 목록. */
 .explain {
-  margin: -8px 0 18px;
+  margin: 10px 0 18px;
   border: 1px solid var(--plum-wash);
   border-radius: var(--radius-sm);
   background: var(--plum-wash);

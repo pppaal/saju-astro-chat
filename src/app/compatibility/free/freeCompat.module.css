@@ -38,7 +38,8 @@
 .container {
   max-width: 660px;
   margin: 0 auto;
-  padding: 28px 20px 96px;
+  /* 위 64px — 떠 있는 공용 머리글이 '← Free tools' 를 덮지 않게. */
+  padding: 64px 20px 96px;
 }
 
 .back {
@@ -226,19 +227,40 @@
   color: #b3415f;
 }
 
-/* 출생시각 미상 안내 — 시주(時柱)·배우자성·점수가 추정임을 알린다 */
-.timeNote {
-  margin: 16px auto 0;
-  max-width: 34em;
-  padding: 10px 14px;
-  border-radius: var(--radius-md, 12px);
+/* 비운 칸 안내 — 시각 · 도시 · 성별이 없어서 짐작하거나 뺀 것 */
+.missing {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-radius: var(--radius);
   background: rgba(201, 168, 95, 0.12);
   border: 1px solid rgba(201, 168, 95, 0.34);
-  text-align: center;
-  font-size: 12.5px;
+  font-size: 16px;
   line-height: 1.6;
-  color: var(--ink-2);
+  color: var(--ink);
   word-break: keep-all;
+}
+.missingTitle {
+  font-size: 16px;
+  font-weight: 700;
+}
+.missingList {
+  margin: 8px 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+.missingList li + li {
+  margin-top: 6px;
+}
+.missingBtn {
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 10px 16px;
+  border: 1px solid var(--gold-text);
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gold-text);
+  cursor: pointer;
 }
 
 /* ── 결과 ── */

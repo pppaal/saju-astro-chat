@@ -16,6 +16,7 @@ vi.mock('@/i18n/I18nProvider', () => ({
 import { I18nProvider } from '@/i18n/I18nProvider'
 import { LifetimeTier, type LifetimeTierProps } from '@/components/calendar/tiers/LifetimeTier'
 import type { DestinyLifetime } from '@/types/calendar'
+import { buildLifeStrategy } from '@/lib/report/lifeStrategy'
 
 // ── real dumps ───────────────────────────────────────────────────────────────
 const SCRATCH = process.cwd() + '/tests/fixtures/calendar'
@@ -134,6 +135,24 @@ describe('LifetimeTier (인생 전체 · LIGHT)', () => {
     expect(
       screen.getByText('정체성과 내면 깊은 곳이 강하게 재구성되는 시기예요.')
     ).toBeInTheDocument()
+  })
+
+  it('"Odds in your favor" speaks English when locale=en (colours, direction, animals)', () => {
+    mockLocale = 'en'
+    const lifeStrategy = buildLifeStrategy({
+      yongsin: {
+        luckyColors: ['빨강', '주황', '보라'],
+        luckyDirection: '남쪽',
+        luckyNumbers: [2, 7],
+      },
+      dayStemHanja: '甲',
+    })!
+    renderTierWith({ lifeStrategy })
+    const block = screen.getByText('Odds in your favor').closest('section')!
+    expect(block.textContent).toContain('Red')
+    expect(block.textContent).toContain('South')
+    expect(block.textContent).toContain('Ox · Sheep')
+    expect(block.textContent).not.toMatch(/[가-힣]/)
   })
 
   it('renders English identity when locale=en (pattern in EN; 干支 hanja folded/hover only)', () => {

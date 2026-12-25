@@ -56,7 +56,7 @@ export default async function YearReportListPage() {
 
   if (data.kind === 'login') {
     return (
-      <main className={styles.page}>
+      <main className={`${styles.page} ${styles.underSiteHeader}`}>
         <div className={styles.wrap}>
           <div className={styles.paper}>
             <p className={styles.status}>
@@ -82,7 +82,7 @@ export default async function YearReportListPage() {
           : L('끝내지 못함', 'Not finished')
         : L('쓰는 중', 'Being written')
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${styles.underSiteHeader}`}>
       <div className={styles.wrap}>
         <div className={styles.paper}>
           <h1 className={styles.status}>{L(`내 ${year} 리포트`, `Your ${year} reports`)}</h1>
