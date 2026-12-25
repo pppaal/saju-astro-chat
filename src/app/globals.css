@@ -1029,7 +1029,7 @@ html:has([data-bottom-card='consent']) [data-bottom-card]:not([data-bottom-card=
 /* ============ Bottom cards step aside while a modal dialog is open ============
    하단 안내 카드(z-index 1000)는 어떤 모달 대화창보다 위에 떠, 대화창 맨 아래 버튼을 덮었다
    — 첫 방문 /calendar · /2027 · /destiny 생년월일 창의 'See my reading' / Cancel, 궁합 상담사에서
-   보내기를 누르면 뜨는 두 사람 정보 창(CompatPersonPickerModal)의 'Analyze Compatibility',
+   보내기를 누르면 뜨는 두 사람 정보 창(PairWindow)의 'Analyze Compatibility',
    메뉴 서랍 · 로그인 · 크레딧 창의 아래쪽. 열린 aria-modal 대화창이 하나라도 있으면 카드는
    잠시 비켜 섰다가, 대화창이 닫히면(DOM 에서 빠지거나 hidden 이 되면) 다시 뜬다. 동의 상태는
    그대로다(답한 것도 거절한 것도 아님). 숨은 동안 useBottomOverlay 는 높이 0 을 "안내 없음"으로

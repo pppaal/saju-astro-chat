@@ -4,7 +4,7 @@
  * - 사용자 탓("생년월일을 확인하라") 대신 솔직한 말.
  * - 다시 시도 = 서버 컴포넌트를 새로 받고(router.refresh) 경계를 푼다(reset).
  * - 생년월일 고치기 = 주소에 출생 정보가 있으면 이 자리에서 폼, 없으면(로그인 본명) 프로필.
- * - 실패한 출생 주소를 적어 둬 BirthGate 가 다시 같은 오류로 보내지 않게 한다.
+ * - 실패한 출생 주소를 적어 둬 BirthStart 가 다시 같은 오류로 보내지 않게 한다.
  */
 import React from 'react'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'

@@ -167,7 +167,7 @@ export function buildBirthQuery(info: StoredBirthInfo | null): string {
  * param schema than the counselor (`date`/`time`/`lat`/`lng`/`tz` +
  * `gender=male|female`), so buildBirthQuery (counselor schema) must NOT be
  * reused here. Single source for the main screen's links (BandLink) AND the
- * BirthGate redirect so the two can't drift. Empty info → just `lang`.
+ * BirthStart redirect so the two can't drift. Empty info → just `lang`.
  */
 export function buildReportBirthQuery(info: StoredBirthInfo | null, locale: 'ko' | 'en'): string {
   const p = new URLSearchParams()
@@ -241,7 +241,7 @@ export function buildCounselorHref(
 }
 
 // ── 저장된 정보 불러오기 폼 헬퍼 ─────────────────────────────────────────
-// BirthInfoModal 과 CompatPersonPickerModal 이 DB 프로필/지인 응답을 폼 상태로
+// 생일 창과 두 사람 창(PairWindow)이 DB 프로필/지인 응답을 폼 상태로
 // 옮길 때 똑같이 쓰던 두 함수. 'F'(한 글자) 매칭 누락 같은 회귀가 한쪽에만
 // 생기지 않도록 단일 출처로 둔다.
 

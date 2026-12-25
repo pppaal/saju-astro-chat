@@ -1,9 +1,9 @@
 /**
  * 생일 기반 페이지(/calendar · /destiny …)가 서버에서 실패한 출생 주소를 잠깐 기억한다.
  *
- * 왜(사이트 점검 FX-15): BirthGate 는 저장된 생일이 있으면 그 주소로 바로 다시 보낸다. 그 주소가
+ * 왜(사이트 점검 FX-15): BirthStart 는 저장된 생일이 있으면 그 주소로 바로 다시 보낸다. 그 주소가
  * 서버에서 실패하면, 다시 들어올 때마다 같은 실패 주소로 자동 이동해 오류 화면에 갇혔다.
- * 오류 화면이 실패한 주소를 여기 적어 두면, BirthGate 는 같은 주소로 자동 이동하는 대신 입력 폼
+ * 오류 화면이 실패한 주소를 여기 적어 두면, BirthStart 는 같은 주소로 자동 이동하는 대신 입력 폼
  * (저장된 값으로 채워진)을 보여 준다.
  *
  * - 비교는 출생 계산 필드만 본다(lang · name · place · utm 같은 값은 무시).
@@ -57,7 +57,7 @@ export function markBirthRouteFailed(path: string, search: string, now: number =
   }
 }
 
-/** BirthGate 에서 — 이 페이지를 이 출생 주소로 열다가 최근에 실패했는가. */
+/** BirthStart 에서 — 이 페이지를 이 출생 주소로 열다가 최근에 실패했는가. */
 export function birthRouteFailedRecently(
   path: string,
   search: string,

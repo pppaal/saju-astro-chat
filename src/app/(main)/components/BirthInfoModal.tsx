@@ -39,7 +39,7 @@ interface BirthInfoModalProps {
   // API(/api/me/profile·/api/me/circle)를 부르지 않는다 — 매번 401 콘솔 오류
   // 4~5개가 찍히던 문제(감사 ui-run-21). 생략하면 모름 → 기존처럼 부른다.
   signedIn?: boolean
-  // 폼 위 안내 한 줄 — 예: 저장된 정보로 화면을 만들지 못해 자동 이동 대신 폼을 보여 줄 때(BirthGate).
+  // 폼 위 안내 한 줄 — 예: 저장된 정보로 화면을 만들지 못해 자동 이동 대신 폼을 보여 줄 때(BirthStart).
   notice?: string
   // ── 아래는 모두 선택(opt-in) — 넘기지 않으면 예전 그대로. 처음 온 /calendar(성장 계획 #4)가 쓴다. ──
   // true = 화면을 덮는 대화창이 아니라 페이지 안의 카드(위에 예시 달력을 보여 줄 수 있게).

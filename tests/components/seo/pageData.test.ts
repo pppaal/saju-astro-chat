@@ -5,8 +5,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { generateJsonLd, SERVICE_FAQS } from '@/components/seo/SEO'
-import { KO_ENABLED } from '@/i18n/localeSwitch'
+import { generateJsonLd } from '@/components/seo/SEO'
 import {
   COMPANY_DESCRIPTION,
   HOME_DESCRIPTION,
@@ -120,14 +119,6 @@ describe('articles', () => {
   })
 })
 
-describe('the questions about us', () => {
-  it('name Korean as a language of the site only while people can choose it', () => {
-    // "Korean saju" is what we read, not a language, so only the claim itself is looked for.
-    const saysKorean = /(in|and) Korean( and English)?\b(?! saju)/
-    expect(saysKorean.test(JSON.stringify(SERVICE_FAQS))).toBe(KO_ENABLED)
-  })
-})
-
 describe('questions that no reader sees', () => {
   // A layout prints its data on every page below it. That is how 168 pages carried a block about another page.
   it.each([
@@ -136,6 +127,6 @@ describe('questions that no reader sees', () => {
     'src/app/destiny-counselor/layout.tsx',
     'src/app/tarot/layout.tsx',
   ])('%s hands none to search engines', (file) => {
-    expect(read(file)).not.toMatch(/generateJsonLd|SERVICE_FAQS|FAQPage/)
+    expect(read(file)).not.toMatch(/generateJsonLd|FAQPage/)
   })
 })

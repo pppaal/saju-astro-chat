@@ -67,7 +67,7 @@
   line-height: 1.5;
 }
 
-/* 폼 위 안내 한 줄(BirthGate — 저장된 정보로 화면을 못 만들었을 때). 흰 카드 위 진한 골드 띠. */
+/* 폼 위 안내 한 줄(BirthStart — 저장된 정보로 화면을 못 만들었을 때). 흰 카드 위 진한 골드 띠. */
 .modalNotice {
   margin: 0;
   padding: 0.6rem 0.75rem;

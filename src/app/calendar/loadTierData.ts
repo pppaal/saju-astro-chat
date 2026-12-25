@@ -112,7 +112,7 @@ const BIRTH_PLACE_MAX = 120
 /**
  * 표시용 텍스트(이름 · 출생지) — 빈 값은 없음, 넘치면 `max` 자(코드 포인트)로 자른다. 길이
  * 때문에 override 전체가 무효가 되면 앱이 만든 링크(buildReportBirthQuery 는 이름 64자 ·
- * 저장된 도시를 길이 제한 없이 싣는다)가 게스트 BirthGate 루프 · /api/calendar/day 422 로 막힌다.
+ * 저장된 도시를 길이 제한 없이 싣는다)가 게스트 BirthStart 루프 · /api/calendar/day 422 로 막힌다.
  */
 const displayText = (max: number) =>
   z.preprocess((v) => {
@@ -130,7 +130,7 @@ export const birthOverrideQuerySchema = z.object({
   date: dateSchema,
   // 시각 문법은 공용 timeSchema('HH:MM' · 'HH:MM AM/PM') — 프로필 PATCH 가 'HH:MM PM' 을 그대로
   // 저장하고 buildReportBirthQuery 가 그 값을 ?time= 에 싣는다. 24h 전용 정규식이면 그 링크가
-  // 게스트 BirthGate 루프 · /api/calendar/day 422 로 막혔다. 엔진은 parseHourMinute 로 정규화한다.
+  // 게스트 BirthStart 루프 · /api/calendar/day 422 로 막혔다. 엔진은 parseHourMinute 로 정규화한다.
   time: z.preprocess(blankToUndef, timeSchema.optional()),
   tu: z.preprocess(blankToUndef, z.string().max(8).optional()),
   lat: coordinate(latitudeSchema),

@@ -113,7 +113,7 @@ const emptyPerson = (): Person => ({
 })
 
 // "저장된 정보 불러오기" 옵션 — 로그인: 내 정보(DB 프로필) + 등록된 지인. 비로그인: 이 기기에 저장된 생일.
-// 상담사 CompatPersonPickerModal 과 동일 셰이프 — 같은 패턴이 갈리지 않게.
+// 상담사의 두 사람 창(PairWindow)과 동일 셰이프 — 같은 패턴이 갈리지 않게.
 interface LoadOption {
   key: string
   label: string
