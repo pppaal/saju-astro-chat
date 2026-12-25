@@ -83,8 +83,8 @@ import {
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-// 긴 답 하나가 4분을 넘을 수 있다. 답은 285초에 스스로 멈추고 저장된다(counselor/streamLimits). 무료 요금제의 끝이
-// 300초라, 요금제를 확인하기 전에는 더 올리지 않는다: 허락보다 큰 값은 배포 전체를 막는다.
+// 긴 답 하나가 4분을 넘을 수 있다. 답은 285초에 스스로 멈추고 저장된다(counselor/streamLimits). 플랫폼이 허락하는
+// 것보다 큰 값은 배포 전체를 막으니, 확인하기 전에는 더 올리지 않는다.
 export const maxDuration = 300
 
 interface ChatMessage {
