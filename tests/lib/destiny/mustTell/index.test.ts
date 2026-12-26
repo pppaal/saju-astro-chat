@@ -53,5 +53,8 @@ describe('줄', () => {
     expect(seasonText(winter, '2026-11-02', 'ko')).toBe('2026년 겨울(2026년 12월~2027년 2월)')
     expect(seasonText(winter, '2026-12-26', 'en')).toBe('now to February 2027')
     expect(seasonText(winter, '2026-12-26', 'ko')).toBe('2026년 겨울(지금부터 2027년 2월까지)')
+    const late = { ...winter, from: '2027-01-05', cut: true }
+    expect(seasonText(late, '2026-11-02', 'en')).toBe('January 5 to February 28, 2027')
+    expect(seasonText(late, '2026-11-02', 'ko')).toBe('2027년 초(1월 5일~2월 28일)')
   })
 })

@@ -21,7 +21,7 @@ import {
   type StartTime,
 } from '@/lib/destiny/mustTell/longTimes'
 import { addDaysYmd } from '@/lib/destiny/fullDate'
-import { laterCycles, laterYears } from '@/lib/destiny/mustTell/longYears'
+import { laterCycles, laterYears, yearsBeyond } from '@/lib/destiny/mustTell/longYears'
 import type { Point, SoloKind } from '@/lib/destiny/mustTell/points'
 import { smallStep } from '@/lib/destiny/mustTell/smallStep'
 import { listText, LONG_HEAD, topicName } from '@/lib/destiny/mustTell/text'
@@ -147,6 +147,16 @@ function write(
   here.forEach((topic) => said.topics.add(topic))
   book.used.forEach((key) => said.facts.add(key))
 
+  /** 물은 해가 때를 고르는 세 해보다 뒤면 그해가 먼저다 — 사실은 10년 줄과 겹쳐도 된다. */
+  const beyond = plan.topic
+    ? yearsBeyond(people, ask.years, lang).filter(([year]) => !here.has(year) && !told.has(year))
+    : []
+  const named = beyond.flatMap(([year, make]): Array<[string, string]> => {
+    const text = make(new Book())
+    said.topics.add(year)
+    return text ? [[topicName(year, lang), text]] : []
+  })
+
   /** 앞의 답들이 이미 때를 말했나 — 이번에 물은 때의 계절을 더하기 전에. */
   const another = said.seasons.size > 0
   // 때를 고르지 않는 질문이면 두루의 사실만 — 결혼한 사람에게 짝을 만날 때를 세지 않는다. 돈이면 날을 말하지 않는다.
@@ -172,6 +182,8 @@ function write(
     ? today
     : [...spans.map((x) => x.from), ...months.map((m) => monthRange(m).from)].sort()[0]
   const near = firstAsked && firstAsked <= contactSpan(today).through
+  /** '여섯 달 안에', '올해 안에' — 그 뒤의 때는 답이 아니다. */
+  const last = ask.within?.only ? ask.within.through : undefined
   const unasked =
     !firstAsked && !ask.when && !ask.later && !ask.years.length && !ABOUT_AHEAD.has(ask.kind)
   const until = near
@@ -198,6 +210,8 @@ function write(
             prepared: new Set(said.prepared),
             another: another && skip.size > 0,
             until,
+            last,
+            hard: ask.hard,
             most,
             light: unasked,
             ...(asked.length ? { asked: { result: best?.result } } : {}),
@@ -231,9 +245,14 @@ function write(
   // 이 대화에서 고른 때가 든 해는 '나은 해', '힘든 해'로 다시 부르지 않는다.
   const chosen = new Set([...said.seasons].map((s) => Number(s.split('-')[0])))
   const years = far ? [laterYears(people, { topic: far, place }, chosen, lang)] : []
-  const all = [small, asked, [{ lines }], times ? [times] : [], steps, years].flatMap((xs) =>
-    xs.flatMap((x) => x.lines)
-  )
+  const all = [
+    small,
+    asked,
+    [{ lines: named }, { lines }],
+    times ? [times] : [],
+    steps,
+    years,
+  ].flatMap((xs) => xs.flatMap((x) => x.lines))
   const details = [asked, times ? [times] : [], years].flatMap((xs) => xs.flatMap((x) => x.details))
   return [detailsText(details, lang), listText(all, lang, LONG_HEAD)].filter(Boolean).join('\n\n')
 }

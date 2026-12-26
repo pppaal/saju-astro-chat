@@ -142,10 +142,12 @@ export function seasonText(season: Season, today: string, lang: SheetLang) {
     const yearOf = (ymd: string) => ymd.slice(0, 4)
     const day = (ymd: string) =>
       L(lang, `${dayText(ymd, lang)}, ${yearOf(ymd)}`, `${yearOf(ymd)}년 ${dayText(ymd, lang)}`)
-    const name = `${year}년 ${SEASON[month]}`
+    // 겨울은 앞 해의 12월에 시작한다 — 앞을 잘라 1월부터면 그 해의 이름이 날짜와 어긋난다.
+    const late = month === 12 && Number(yearOf(from)) > year
+    const name = late ? `${year + 1}년 초` : `${year}년 ${SEASON[month]}`
     if (from <= today)
       return L(lang, `now to ${day(through)}`, `${name}(지금부터 ${day(through)}까지)`)
-    return yearOf(from) === yearOf(through) && month !== 12
+    return yearOf(from) === yearOf(through) && (month !== 12 || late)
       ? L(
           lang,
           `${dayText(from, lang)} to ${day(through)}`,

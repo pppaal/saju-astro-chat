@@ -6,6 +6,7 @@
  * 이름으로 말한다. 셈은 계절과 같은 것(times.ts countPair)에 그해의 화록과 화기를 더한 것이다. 순수.
  */
 import {
+  type Book,
   cyclesOf,
   godsOf,
   sajuYearOf,
@@ -125,7 +126,7 @@ export function laterYears(
   // 표에 없는 것(시간을 모르는 사람의 하우스와 명반)은 이름도 꺼내지 않는다.
   const has = (of: (p: TellPerson) => unknown, en: string, ko: string) =>
     people.some(of) ? [L(lang, en, ko)] : []
-  const starts = [
+  const rules = [
     ...has((p) => p.view.saju, 'the saju year starts around February 4', '세운은 입춘부터'),
     ...has(
       (p) => ziweiFacts(p, lang).yearChanges(first).length,
@@ -135,6 +136,7 @@ export function laterYears(
     ...has((p) => p.lords.length, 'the yearly house on the birthday', '프로펙션은 생일부터'),
   ]
 
+  const starts = rules.length ? L(lang, ` (${rules.join(', ')})`, `(${rules.join(', ')})`) : ''
   const last = Number(contactSpan(today).through.slice(0, 4))
   const free = years.filter((x) => x.year >= last && !told.has(x.year))
   const pick = (side: 1 | -1, most: number) =>
@@ -170,15 +172,54 @@ export function laterYears(
         : [],
     details: [
       [
-        L(
-          lang,
-          `The next ten years one by one (${starts.join(', ')})`,
-          `앞으로 열 해를 하나씩(${starts.join(', ')})`
-        ),
+        L(lang, `The next ten years one by one${starts}`, `앞으로 열 해를 하나씩${starts}`),
         ...rows,
       ].join('\n'),
     ],
   }
+}
+
+/** 이보다 많은 해를 물으면 하나씩 적지 않는다 — 여러 해는 laterYears 가 말한다. */
+const YEARS_ONE_BY_ONE = 3
+/**
+ * 때를 고르는 세 해보다 뒤의 해를 짚어 물었으면 그해('2031년에 이직해도 돼요?', 'what about 2030 for us') — 이것이 없으면
+ * 목록에 물은 해가 한 번도 나오지 않는다. 한 사람의 '2030년 어때요'(points.ts)와 같은 사실이다.
+ */
+export function yearsBeyond(
+  people: readonly TellPerson[],
+  years: readonly number[],
+  lang: SheetLang
+): Point[] {
+  const last = Number(contactSpan(people[0].view.today).through.slice(0, 4))
+  if (years.length > YEARS_ONE_BY_ONE) return []
+  const each = (of: (p: TellPerson) => Array<Fact | null>, book: Book) =>
+    people.flatMap((p) => {
+      const facts = book.take(of(p).map((x) => x && { ...x, key: `${p.name} ${x.key}` }))
+      return facts.map((text) => nameOf(p) + text)
+    })
+  return years
+    .filter((year) => year > last)
+    .map(
+      (year): Point => [
+        `${year}`,
+        (book) =>
+          halves(
+            each((p) => {
+              const f = tellFacts(p, lang)
+              return [f.yearRow(year), f.cycleIn(year)]
+            }, book),
+            each((p) => {
+              const f = tellFacts(p, lang)
+              return [
+                f.lord(year - Number(p.view.person.birthDate.slice(0, 4))),
+                ...f.returnsIn(year),
+              ]
+            }, book),
+            lang,
+            each((p) => ziweiFacts(p, lang).of(`${year}`, []), book)
+          ),
+      ]
+    )
 }
 
 /** 이 나이가 되기 전에 시작하는 10년까지. */
