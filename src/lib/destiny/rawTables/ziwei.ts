@@ -32,6 +32,9 @@ export const ZIWEI_LAST_AGE = 100
 export const ZIWEI_YEARS = 11
 /** 엔진이 세는 태어난 해 — 음력 표가 있는 동안이다. */
 const BIRTH_YEARS = { from: 1900, through: 2050 }
+/** 유년과 유월을 셀 수 있는 음력 해인가 — 태어나기 전과, 음력 표가 끝난 뒤의 해는 엔진이 던진다. */
+export const hasZiweiYear = (c: ZiweiChart, lunarYear: number): boolean =>
+  lunarYear >= c.birth.lunar.year && lunarYear <= BIRTH_YEARS.through
 /** 짝으로 읽지 않을 때(만 18세 미만, 친구, 가족) 적지 않는 별 — 도화와 혼인의 별. 사주 표도 뺀다. */
 const PARTNER_STARS: readonly string[] = ['hongluan', 'tianxi', 'xianchi', 'tianyao']
 /** 읽는 소리가 같은 다른 이름이 있는 잡성 — 한자를 함께 적는다. */
@@ -251,11 +254,11 @@ export const ziweiYearTable = (
   }),
 ]
 
-/** from 부터 through 까지에 하루라도 걸치는 유월들 — 태어나기 전의 음력 해는 없다. */
+/** from 부터 through 까지에 하루라도 걸치는 유월들 — 셀 수 있는 음력 해의 것만. */
 export function ziweiMonthsIn(c: ZiweiChart, from: string, through: string): ZiweiMonthLayer[] {
   const [first, last] = [from, through].map((d) => Number(d.slice(0, 4)))
   return Array.from({ length: last - first + 2 }, (_, i) => first - 1 + i)
-    .filter((y) => y >= c.birth.lunar.year)
+    .filter((y) => hasZiweiYear(c, y))
     .flatMap((y) => ziweiMonths(c, y))
     .filter(({ dates }) => !!dates.from && !!dates.to && dates.from <= through && dates.to >= from)
 }

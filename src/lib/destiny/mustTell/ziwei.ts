@@ -12,6 +12,7 @@ import {
   changeName,
   decadeAges,
   gainAndSnag,
+  hasZiweiYear,
   mainStars,
   palaceHead,
   palaceName,
@@ -176,7 +177,7 @@ export function ziweiFacts(
     )
   }
   function year(y: number): Fact | null {
-    if (!chart || y < chart.birth.lunar.year) return null
+    if (!chart || !hasZiweiYear(chart, y)) return null
     const seat = seatOf(ziweiYear(chart, y))
     return fact(`year:${y}`, L(lang, `lunar year ${y} in the ${seat}`, `유년 ${y}년 ${seat}`))
   }
@@ -187,7 +188,7 @@ export function ziweiFacts(
       : []
   /** 그 음력 해의 화록과 화기. */
   const yearChanges = (y: number): ZiweiChange[] =>
-    chart && y >= chart.birth.lunar.year ? changesOf(ziweiYear(chart, y)) : []
+    chart && hasZiweiYear(chart, y) ? changesOf(ziweiYear(chart, y)) : []
   /** 이 동안에 걸친 유월마다의 화록과 화기, 그 유월의 첫날과 끝날. */
   const monthChanges = (from: string, through: string) =>
     chart
