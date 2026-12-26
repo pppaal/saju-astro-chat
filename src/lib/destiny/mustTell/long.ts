@@ -9,6 +9,7 @@
 import type { NamedMonth } from '@/lib/destiny/lifeYearQuery'
 import { Book, type TellPerson } from '@/lib/destiny/mustTell/facts'
 import type { TellAsk } from '@/lib/destiny/mustTell/kind'
+import { countLiveDays } from '@/lib/destiny/mustTell/liveDays'
 import {
   detailsText,
   firstYear,
@@ -260,7 +261,7 @@ function write(
 }
 
 /** 이번 질문의 긴 메모 — asks 는 물은 차례대로이고 마지막이 이번 질문이다. */
-export function writeLongList(
+function writeLast(
   people: readonly TellPerson[],
   asks: readonly LongAsk[],
   /** told = 앞의 답들이 말한 주제. */
@@ -275,8 +276,23 @@ export function writeLongList(
     seasons: new Set(),
     prepared: new Set(),
   }
+  // 앞 질문들의 메모는 다시 만들어 볼 뿐 싣지 않는다 — 달력에 묻지 않는다.
+  const before = people.map((p) => ({ ...p, live: null }))
   return asks.reduce(
-    (_, x) => write(people, x, planOf(x.ask, new Set(said.topics)), said, lang),
+    (_, x, i) =>
+      write(
+        i === asks.length - 1 ? people : before,
+        x,
+        planOf(x.ask, new Set(said.topics)),
+        said,
+        lang
+      ),
     ''
   )
+}
+
+/** 고를 날은 달력에 물어보아야 안다 — 한 번 적어 보아 어느 달인지 알고, 그 달만 센 뒤 다시 적는다. */
+export async function writeLongList(...of: Parameters<typeof writeLast>): Promise<string> {
+  const first = writeLast(...of)
+  return (await countLiveDays(of[0])) ? writeLast(...of) : first
 }

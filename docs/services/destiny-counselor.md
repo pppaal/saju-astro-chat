@@ -73,6 +73,12 @@ status: living
     한 약속이 어긋나는 달은 어느 궁에 들어도 세고, 수성에 닿는 힘든 각은 앞뒤 두 주를 비운다. 다 피할 데가 없으면 없다고
     쓰고 서류라도 성한 동안을, 그것도 없으면 그나마 나은 동안을 걸리는 것과 함께 준다. 계약할 자리가 있는 물음은 전택궁도
     읽는다. 이어 묻는 답은 그렇게 준비하라고 한 철을 '조심할 때'로 부르지 않는다.
+  - 그 안의 하루하루([`singleDays.ts`](../../src/lib/destiny/mustTell/singleDays.ts)): 쓸 수 있는 동안과 서명, 이사할 동안마다
+    한 줄이다. 뺄 날은 일진의 지지가 그 사람(두 사람이면 어느 한쪽)의 일지와 충, 형, 파인 날로 누구의 날인지와 함께 많아야
+    다섯이고, 더 있으면 '등'을 붙인다. 고를 날은 많아야 셋이고 요일을 붙인다: 뺄 날도 일간과 충인 날도 아니고, 그 사람의
+    달력이 힘든 날이라고 하지 않는 날이다. 결혼과 이사는 주말부터, 서명과 첫 출근은 평일부터 고른다. 달력은 화면과 같은
+    엔진에 묻고([`liveDays.ts`](../../src/lib/destiny/mustTell/liveDays.ts)), 한 달을 통째로 세어야 하므로 먼저 말하는 때부터
+    몇 달만 센다. 세지 않은 달에는 고를 날이 없다. 사주를 끄면 이 줄도 없다.
   - 뜻이 먼저, 차트 이름은 괄호 안: 자미두수의 네 변화, 달과 날의 부딪힘, 행성의 각을
     [`plain.ts`](../../src/lib/destiny/mustTell/plain.ts)가 일상의 말로 옮긴다. '걸림', '도움', '표시' 같은 말만 주면 답도
     뜻 없는 그 말을 옮긴다.
@@ -99,7 +105,8 @@ status: living
   - 종류를 읽지 못한 물음에는 두루 목록을 준다. 목록이 없는 것은 아래 '메모가 없는 물음' 가운데 인사, 앞 답을 다시
     설명해 달라는 말, 다루지 않는 일뿐이다.
   - [`mustTellLong.real.node.test.ts`](../../tests/accuracy/mustTellLong.real.node.test.ts)와
-    [`mustTellLongAnswers.real.node.test.ts`](../../tests/accuracy/mustTellLongAnswers.real.node.test.ts)가 지킨다.
+    [`mustTellLongAnswers.real.node.test.ts`](../../tests/accuracy/mustTellLongAnswers.real.node.test.ts)가 지킨다. 하루하루는
+    [`mustTellLongDays.real.node.test.ts`](../../tests/accuracy/mustTellLongDays.real.node.test.ts)가 지어낸 사람들의 달력과 견준다.
 - 메모(짧은 답): [`mustTell/`](../../src/lib/destiny/mustTell/index.ts). 이 답에 꼭 나와야 할 이야기를 코드가 골라 질문 바로 앞에
   붙인다(저장하는 앞부분이 아니다). 질문의 종류는 [`kind.ts`](../../src/lib/destiny/mustTell/kind.ts)가 낱말로 읽고
   (평생 풀이, 성격, 돈, 일, 연애, 건강 습관, 한 해, 이사, 가족, 공부), 종류마다 볼 사실은

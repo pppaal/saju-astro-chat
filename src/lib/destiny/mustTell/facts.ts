@@ -9,6 +9,7 @@ import type { ProfectionResult } from '@/lib/astrology/foundation/profections'
 import { formatLongitude } from '@/lib/astrology/foundation/utils'
 import { civilBirthdayIn } from '@/lib/destiny/fullDate'
 import { milestoneName, type LifeCycle, type LifeMilestone } from '@/lib/destiny/lifeMap'
+import { LiveDays } from '@/lib/destiny/mustTell/liveDays'
 import { both, groupName, GROUPS, monthText, type Group } from '@/lib/destiny/mustTell/text'
 import { natalBalanceStability, natalPillarStability } from '@/lib/destiny/natalStability'
 import {
@@ -87,6 +88,8 @@ export interface TellPerson {
   ziwei: ZiweiChart | null
   /** 긴 메모인가. */
   long: boolean
+  /** 이 사람의 달력이 하루하루를 부르는 말 — 긴 메모만, 고를 날을 적을 때 쓴다(singleDays.ts). */
+  live: LiveDays | null
 }
 
 /** 짝을 뜻하는 글자가 오는 해를 이만큼 앞까지 본다. */
@@ -139,6 +142,9 @@ export async function loadTellPerson(
     exact: opts.long ? exact : [],
     ziwei: opts.long && withZiwei(opts) ? ziweiChartOf(person) : null,
     long: !!opts.long,
+    live: opts.long
+      ? new LiveDays(person, { now: opts.now, dayZone: opts.viewerTimeZone ?? person.timeZone })
+      : null,
     shaky:
       birthTimeUnknown && view.saju
         ? natalPillarStability(birth).pillars.flatMap((x) => (x.pillar === 'day' ? [] : [x.pillar]))

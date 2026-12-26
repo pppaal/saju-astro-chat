@@ -14,7 +14,7 @@ import type { SheetLang } from '@/lib/destiny/sheetWords'
 
 const DAYS = 10
 /** 연락이 묻히거나 부담이 되는 날들 — 다른 날이 있으면 고르지 않는다. */
-const HOLIDAYS: ReadonlySet<string> = new Set(['12-24', '12-25', '12-31', '01-01'])
+export const HOLIDAYS: ReadonlySet<string> = new Set(['12-24', '12-25', '12-31', '01-01'])
 
 /** 하루의 셈 — 일주와의 합은 더하고 나머지는 뺀다. */
 function dayOf(people: readonly TellPerson[], ymd: string, lang: SheetLang) {
