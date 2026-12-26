@@ -4,10 +4,18 @@
  * todayIso 를 받는다). 판정은 하나도 하지 않는다 — 표시는 PlainDay.k 와 PlainMonth.best 에서만.
  */
 import type { AppLocale } from '@/i18n/localeSwitch'
-import type { DayKind, PlainDay, PlainMonth } from '@/lib/calendar-engine/plain/plainTypes'
+import type {
+  DayKind,
+  PlainDay,
+  PlainMonth,
+  PurposeDay,
+  PurposeId,
+} from '@/lib/calendar-engine/plain/plainTypes'
 import { undateText } from '@/lib/calendar-engine/derivers/datedText'
+import { longestSpan } from '@/lib/calendar-engine/plain/hourSpan'
 import {
   addDays,
+  dowOf,
   drawnState,
   drawnTitle,
   say,
@@ -85,33 +93,204 @@ export function cx(...xs: Array<string | false | null | undefined>): string {
   return xs.filter(Boolean).join(' ')
 }
 
-/** 그날의 공휴일 이름(칸에는 쓰지 않는다 — 등급 줄 앞 · 읽기 이름에만). soft hyphen 은 뺀다. */
+/**
+ * 그날의 이름 — 공휴일 · 누구나 아는 날(칸에는 쓰지 않는다: 회색 줄 · 읽기 이름에만). 칸에 맞춰 자른 이름
+ * ('Presidents\'')이 아니라 온 이름을 쓴다. 'MLK Day' 처럼 짧은 이름이 온 이름만큼 알려진 것은 그대로.
+ */
 export function holidayOf(month: PlainMonth, d: number): string | null {
-  const e = month.events.find((x) => x.d === d && x.kind === 'holiday')
-  return e ? e.label.replace(/\u00AD/g, '') : null
+  const e =
+    month.events.find((x) => x.d === d && x.kind === 'holiday') ??
+    month.events.find((x) => x.d === d && x.kind === 'day')
+  if (!e) return null
+  return / Day$/.test(e.label) ? e.label.replace(/\u00AD/g, '') : e.text.split(' · ')[0]
 }
 
-/** 엔진 등급 문장의 머리('Graded on a curve: ' · '이달 다른 날과 비교한 등급이에요: ' …). */
-const GRADE_HEAD = /^[^:]{0,60}:\s*/
+/**
+ * The longest stretch of the day's smoother hours in the fewest letters: '3:00 pm – 11:00 pm' → '3–11 pm'.
+ * The whole list stays under 'More about this day'. null: nothing to show, or a form we don't know.
+ */
+export function shortHours(hours: string | null, locale: AppLocale): string | null {
+  const s = longestSpan(hours)
+  if (!s) return null
+  const pm = (t: number) => t % 1440 >= 720
+  const special = (t: number) => t % 720 === 0
+  const half = (t: number) => t % 60 !== 0
+  const h12 = (t: number) => Math.floor(t / 60) % 12 || 12
+  if (locale === 'ko') {
+    const word = (t: number) => (t % 1440 === 0 ? '밤' : t === 720 ? '낮' : pm(t) ? '오후' : '오전')
+    const clock = (t: number) => `${h12(t)}시${half(t) ? ' 반' : ''}`
+    const same = word(s.from) === word(s.to)
+    return `${word(s.from)} ${same && !half(s.from) ? h12(s.from) : clock(s.from)}–${same ? '' : `${word(s.to)} `}${clock(s.to)}`
+  }
+  const clock = (t: number) =>
+    special(t) ? (pm(t) ? 'noon' : 'midnight') : `${h12(t)}${half(t) ? ':30' : ''}`
+  const half12 = (t: number) => (special(t) ? '' : pm(t) ? ' pm' : ' am')
+  const same = pm(s.from) === pm(s.to) && !special(s.from) && !special(s.to)
+  return `${clock(s.from)}${same ? '' : half12(s.from)}–${clock(s.to)}${half12(s.to)}`
+}
+
+/** A row never ends inside a time: '6:30 / pm', '오후 / 6:30'. */
+export const wholeTimes = (text: string): string =>
+  text.replace(/\d (?=[ap]m\b)|오[전후] (?=\d)/gi, (s) => `${s.trimEnd()}\u00a0`)
+
+/** 'Good day for family' · 'Friend plans: another day' · 'Take it easy' (old rows): the name a day carries. */
+export const dayTitle = (d: PlainDay, locale: AppLocale): string =>
+  d.acts?.title ?? drawnTitle(d.k, locale)
+
+/** The good days of a month that are still to come. */
+export const goodsLeft = (m: PlainMonth, todayIso: string): PlainDay[] =>
+  m.days.filter((d) => isGood(d) && d.iso >= todayIso)
 
 /**
- * 등급 줄(G1 · S1) — 표시가 있는 날은 엔진 등급의 첫 문장에서 머리('Graded on a curve:')를 뺀 것
- * ('One of your better days in December.'), 표시 없는 날은 'Between your good and take-it-easy
- * days in December.'. mixed 는 엔진 판정의 꼬리를 'The day can swing.' 으로 붙인다(S1). 공휴일이면
- * 앞에 'Christmas. '. 새 판단이 아니다 — 엔진 문장 · 종류에서만.
+ * The month the line, the share button and the calendar-file button talk about: the one on the page, or
+ * the next one when this month has no good day left. Near the end of a month nobody needs its past days.
  */
-export function gradeLine(day: PlainDay, month: PlainMonth, locale: AppLocale): string {
-  let base: string
-  if (drawnState(day.k) === 'none') {
-    base = say.gradeBetween(month.name, locale)
-  } else {
-    const raw = (day.why.grade[0] ?? '').replace(GRADE_HEAD, '')
-    const first = raw.split(/(?<=[.!?])\s/)[0] ?? ''
-    base = first ? first.charAt(0).toUpperCase() + first.slice(1) : ''
+export function monthAhead(
+  m: PlainMonth,
+  next: PlainMonth | undefined,
+  todayIso: string
+): PlainMonth {
+  const now = monthPhase(m.ym, todayIso) === 'now'
+  return now && next && goodsLeft(m, todayIso).length === 0 ? next : m
+}
+
+/**
+ * The plan of a month: its best day still to come, and how many days to take it easy are still to come. The
+ * best day comes with the very line it has, but for today (its line stands on the card above) and for a day
+ * with a picture: its name says enough, the rest stands under the picture.
+ */
+export function monthPlan(
+  m: PlainMonth,
+  todayIso: string,
+  locale: AppLocale,
+  named = false
+): string {
+  const left = goodsLeft(m, todayIso).sort((a, b) => b.score - a.score)
+  // Today's card stands right above the month: only the best day of all is worth naming there again.
+  const best = left.find((d) => d.d === m.best) ?? left.find((d) => d.iso !== todayIso) ?? left[0]
+  return say.monthPlan(
+    {
+      best: best && {
+        iso: best.iso,
+        title: best.acts?.title,
+        line: best.iso === todayIso || best.acts?.kind ? undefined : best.acts?.do?.text,
+        top: best.k === 'best',
+        today: best.iso === todayIso,
+      },
+      rest: m.days.filter((d) => d.k === 'easy' && d.iso > todayIso).map((d) => d.iso),
+      begun: m.days[0].iso <= todayIso,
+    },
+    named ? m.name : null,
+    locale
+  )
+}
+
+/** Which date it is: the first pick, one that fits as well, one to stay away from. */
+export type PurposeWord = 'purposeBest' | 'purposeAlso' | 'purposeNot'
+/** A date the row under the month names, with the words it shows there. */
+export interface PurposeDate {
+  day: PlainDay
+  word: PurposeWord
+  why: string
+  /** The whole reason, for the window of the day: there no other date stands above it. */
+  full: string
+}
+/** What the row 'What do you need a day for?' answers for one thing. */
+export interface PurposeAnswer {
+  /** The one that fits best first, the others in the order of the calendar. Three at most. */
+  days: PurposeDate[]
+  not: PurposeDate | null
+  /** No pick in the month on the page: the first pick of the next one, when it is loaded. */
+  next: PurposeDate | null
+}
+/** The date somebody opened from that row: the window says first what it was opened for. */
+export interface PurposePick extends PurposeDate {
+  /** 'A first date' */
+  label: string
+}
+
+/** How many dates one thing gets. The server keeps the same number for every day of the month (dayPurpose.DATES). */
+export const PURPOSE_DATES = 3
+
+const isWeekend = (iso: string) => dowOf(iso) % 6 === 0
+
+/**
+ * The dates of one thing that are still to come. The list of the month is sorted by how well a day fits, so
+ * the first ones left are the ones. A date with the same reason as one above it says what is different about
+ * it (weekend, mark, hours, or else the other system); a date that differs in nothing is left out, unless the
+ * calendar itself calls the day by the thing. One reason a row: what the other system adds stands in the window
+ * of the day. null: the month has no such list (an example, or an old saved month).
+ */
+export function purposeAnswer(
+  m: PlainMonth,
+  next: PlainMonth | undefined,
+  id: PurposeId,
+  todayIso: string,
+  locale: AppLocale
+): PurposeAnswer | null {
+  const found = (month?: PlainMonth) => month?.purposes?.find((p) => p.id === id)
+  const p = found(m)
+  if (!p) return null
+  const ahead = (month: PlainMonth, list: readonly PurposeDay[]) =>
+    list.flatMap((x) => {
+      const day = month.days[x.d - 1]
+      return day && day.iso >= todayIso ? [{ x, day }] : []
+    })
+  const date = ({ x, day }: { x: PurposeDay; day: PlainDay }, word: PurposeWord): PurposeDate => ({
+    day,
+    word,
+    why: x.why,
+    full: x.more ? `${x.why} ${x.more}` : x.why,
+  })
+  const [best, ...rest] = ahead(m, p.days).slice(0, PURPOSE_DATES)
+  const first = new Map<string, PlainDay>()
+  const days = (best ? [best, ...rest.sort((a, b) => a.x.d - b.x.d)] : []).flatMap((o, i) => {
+    const { x, day } = o
+    const out = date(o, i ? 'purposeAlso' : 'purposeBest')
+    const above = first.get(x.why)
+    if (!above) {
+      first.set(x.why, day)
+      return [out]
+    }
+    const hours = isGood(day) && isGood(above) ? shortHours(day.hours, locale) : null
+    const differs = {
+      weekend: isWeekend(day.iso) === isWeekend(above.iso) ? undefined : isWeekend(day.iso),
+      noMark: isGood(above) && !isGood(day),
+      hours: hours && hours !== shortHours(above.hours, locale) ? hours : null,
+    }
+    const same = differs.weekend === undefined && !differs.noMark && !differs.hours
+    const more = same ? x.more : undefined
+    if (same && !more && !x.own) return []
+    return [{ ...out, why: say.purposeAgain(x.again ?? x.why, { ...differs, more }, locale) }]
+  })
+  const not = ahead(m, p.not)[0]
+  const later = next && ahead(next, found(next)?.days ?? [])[0]
+  return {
+    days,
+    not: not ? date(not, 'purposeNot') : null,
+    next: !best && later ? date(later, 'purposeBest') : null,
   }
-  if (day.k === 'mixed') base = `${base} ${ui('canSwing', locale)}`
-  const hol = holidayOf(month, day.d)
-  return hol ? `${hol}. ${base}` : base
+}
+
+/**
+ * The grey words under a day's name, one after the other with a dot between them: the name of the day
+ * ('Christmas Eve') and, on a good day, its best hours. In the window a day that is over starts with 'Past
+ * day'; its hours are gone, because nobody can use them any more.
+ */
+export function dayNote(
+  day: PlainDay,
+  month: PlainMonth,
+  locale: AppLocale,
+  /** `hours: false`: the hours have a line of their own there. */
+  where: { window: boolean; todayIso: string; hours?: boolean }
+): string[] {
+  const past = day.iso < where.todayIso
+  const hours = past || !isGood(day) || where.hours === false ? null : shortHours(day.hours, locale)
+  return [
+    past && where.window && ui('pastDay', locale),
+    holidayOf(month, day.d),
+    hours && say.bestHours(hours, locale),
+  ].filter((x): x is string => !!x)
 }
 
 /**

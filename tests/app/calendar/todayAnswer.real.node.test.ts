@@ -1,7 +1,8 @@
 /**
  * The main screen says the same about today as the calendar, for 20 made-up people over two months:
- * the same day, the same mark, the same words. The calendar's side is its own Today card, rendered with the
- * month from loadPlainMonth(), which is also where /api/calendar/today takes its answer from.
+ * the same day, the same mark, the same name, the same picture, the same things to do. The calendar's side is
+ * its own Today card and the day under the month, rendered with the month from loadPlainMonth(), which is
+ * also where /api/calendar/today takes its answer from.
  *
  * @vitest-environment node
  */
@@ -20,7 +21,9 @@ const { describeRealEphemeris } = await import('../../helpers/realEphemeris')
 const { loadPlainMonth, natalLoader } = await import('@/app/calendar/plainMonthServer')
 const { TodayCard } = await import('@/components/calendar/fortune/TodayCard')
 const { todayAnswer } = await import('@/components/calendar/fortune/todayAnswer')
-const { drawnTitle, indexMonths } = await import('@/components/calendar/fortune/calendarView')
+const { DayFace } = await import('@/components/calendar/fortune/DayFace')
+const { indexMonths } = await import('@/components/calendar/fortune/calendarView')
+const { default: styles } = await import('@/components/calendar/fortune/FortuneCalendar.module.css')
 const { lunarYearAnimal } = await import('@/lib/calendar-engine/plain/lunarYearAnimal')
 
 const NOW = new Date('2026-12-11T18:00:00Z')
@@ -42,6 +45,9 @@ const PEOPLE = Array.from({ length: 20 }, (_, i) => ({
   ...PLACES[i % PLACES.length],
 }))
 
+/** The band of the main screen holds two rows of its smaller letters (home.module.css, .things). */
+const BAND_LETTERS = 60
+
 const plain = (html: string) =>
   html
     .replace(/<[^>]+>/g, '')
@@ -50,8 +56,9 @@ const plain = (html: string) =>
     .replaceAll('&quot;', '"')
 
 describeRealEphemeris('the main screen and the calendar agree about today', () => {
-  it('on 62 days of 20 people: mark, title, sentence and next good day', async () => {
+  it('on 62 days of 20 people: mark, name, picture and things', async () => {
     const seen = new Set<string>()
+    const kinds = new Set<string>()
     let days = 0
     for (const birth of PEOPLE) {
       const natal = natalLoader(birth, NOW)
@@ -67,36 +74,38 @@ describeRealEphemeris('the main screen and the calendar agree about today', () =
         })
         const idx = indexMonths({ [ym]: month })
         for (const day of month.days) {
-          const today = todayAnswer(month, day.iso, 'en', animal)
+          const today = todayAnswer(month, day.iso, 'en', animal)!
+          const same = { day, month, locale: 'en' as const, todayIso: day.iso }
           const card = renderToStaticMarkup(
-            createElement(TodayCard, {
-              day,
-              month,
-              locale: 'en',
-              todayIso: day.iso,
-              idx,
-              lunarYearAnimal: animal,
-              onOpen: () => {},
-            })
+            createElement(TodayCard, { ...same, idx, lunarYearAnimal: animal, onOpen: () => {} })
           )
-          const sentence = plain(/data-engine-text="">(.*?)<\/span>/.exec(card)?.[1] ?? '')
-          const next = /data-next-good="[^"]+"[^>]*>(.*?)<\/button>/.exec(card)?.[1]
-          const nextLine = next ? `${plain(next).trim()}.` : null
-          expect(today?.date).toBe(day.iso)
-          // The calendar calls a day without a mark "In-between day" as well.
-          if (today?.kind === 'plain' || today?.kind === 'easy') {
-            expect(today.title).toBe(drawnTitle(day.k, 'en'))
-          }
-          // The calendar offers the next good day only on a day that is not one itself.
-          if (next) expect(['plain', 'easy']).toContain(today?.kind)
-          expect(today?.line).toBe(today?.kind === 'plain' && nextLine ? nextLine : sentence)
-          expect(sentence.length).toBeGreaterThan(5)
-          seen.add(today!.kind)
+          const face = renderToStaticMarkup(createElement(DayFace, { ...same, acts: day.acts! }))
+          const name = new RegExp(`class="${styles.verdict}">(.*?)</`)
+          const things = plain(
+            new RegExp(`class="${styles.words}">.*?data-engine-text=""[^>]*>(.*?)</p>`).exec(
+              face
+            )![1]
+          )
+          const label = `${ym} ${day.iso} ${today.title}`
+          expect(today.date).toBe(day.iso)
+          expect(today.title, label).toBe(plain(name.exec(card)![1]))
+          expect(today.title, label).toBe(plain(name.exec(face)![1]))
+          const picture = `data-state="${today.kind === 'plain' ? 'none' : today.kind}" data-kind="${today.about}"`
+          expect(card, label).toContain(picture)
+          expect(face, label).toContain(picture)
+          expect(Boolean(today.young), label).toBe(Boolean(day.acts!.young))
+          // All of the things, or the first ones when the band has no room for the third.
+          expect(things.startsWith(today.line), `${label}: ${things} / ${today.line}`).toBe(true)
+          expect(today.line.length).toBeGreaterThan(5)
+          expect(today.line.length, today.line).toBeLessThanOrEqual(BAND_LETTERS)
+          seen.add(today.kind)
+          kinds.add(today.about!)
           days += 1
         }
       }
     }
     expect(days).toBe(20 * 62)
     expect([...seen].sort()).toEqual(['best', 'easy', 'good', 'plain'])
+    expect(kinds.size).toBeGreaterThanOrEqual(12)
   }, 600_000)
 })

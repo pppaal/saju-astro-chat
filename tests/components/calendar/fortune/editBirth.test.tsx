@@ -14,7 +14,7 @@ import {
   saveBirthInfo,
   type StoredBirthInfo,
 } from '@/app/(main)/birthInfoStorage'
-import { BIRTH_WORDS } from '@/components/birth/paper/words'
+import { BIRTH_WORDS, START_WORDS } from '@/components/birth/paper/words'
 import { makeModel, makeMonth } from './fixture'
 
 vi.mock('@/lib/metrics/trackFunnel', () => ({ trackFunnel: vi.fn() }))
@@ -95,6 +95,8 @@ describe('a visitor corrects the birthday on the calendar', () => {
     expect(box.querySelector<HTMLInputElement>('input[type="time"]')!.value).toBe('09:30')
     // The window says why it asks for the gender, in the words of the birthday form.
     expect(within(box).getByText(BIRTH_WORDS.en.genderNote)).toBeTruthy()
+    // A guest is told where the birthday is kept.
+    expect(within(box).getByText(START_WORDS.en.kept)).toBeTruthy()
 
     fireEvent.change(day, { target: { value: '18' } })
     await act(async () => {
@@ -113,7 +115,7 @@ describe('a visitor corrects the birthday on the calendar', () => {
 
   it('adds the birth time without an account, with the time box ready to type in', async () => {
     openOwn({ birthTime: '00:00', birthTimeUnknown: true })
-    const add = screen.getByRole('link', { name: 'Add your birth time' })
+    const add = screen.getByRole('link', { name: 'Add time of birth' })
     expect(add.getAttribute('href')).toBe('/?openBirth=1')
     fireEvent.click(add)
     const box = await birthDialog()
@@ -130,14 +132,14 @@ describe('a visitor corrects the birthday on the calendar', () => {
 
   it('opens from the day sheet too: the sheet gives way to the window', async () => {
     openOwn({ birthTime: '00:00', birthTimeUnknown: true })
-    fireEvent.click(document.querySelector('[data-iso="2026-12-21"]')!)
+    fireEvent.click(document.querySelector('[data-iso="2026-12-22"]')!)
     const sheet = document.querySelector<HTMLElement>('aside[role="dialog"]')!
     await waitFor(() => expect(sheet.contains(document.activeElement)).toBe(true))
     fireEvent.click(within(sheet).getByRole('link', { name: 'Add it', hidden: true }))
     const box = await birthDialog()
     await waitFor(() => expect(sheet.hidden).toBe(true))
     // 시트가 닫힌 뒤에도 뒤 화면은 잠겨 있고, 창은 쓸 수 있다(두 번째부터는 창이 잠금보다 먼저 선다).
-    expect(document.querySelector('[data-iso="2026-12-21"]')!.closest('[inert]')).toBeTruthy()
+    expect(document.querySelector('[data-iso="2026-12-22"]')!.closest('[inert]')).toBeTruthy()
     expect(box.closest('[inert]')).toBeNull()
   })
 
@@ -159,6 +161,7 @@ describe('a visitor corrects the birthday on the calendar', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Change your birth details' }))
     const box = await birthDialog()
     expect(box.textContent).toContain('Your own saved details stay as they are.')
+    expect(box.textContent).not.toContain(START_WORDS.en.kept)
     // 'Delete' 는 내 저장 정보를 지운다 — 다른 사람의 생일 창에는 그 버튼이 없다.
     expect(within(box).queryByRole('button', { name: 'Delete' })).toBeNull()
     await act(async () => {

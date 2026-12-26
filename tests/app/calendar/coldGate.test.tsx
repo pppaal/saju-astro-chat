@@ -99,7 +99,8 @@ describe('/calendar for a first visitor', () => {
     const target = document.getElementById(jump.getAttribute('href')!.slice(1))!
     expect(target.contains(title)).toBe(true)
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByText('Kept on this device, not in an account.')).toBeTruthy()
+    // Where the birthday is kept is said once, by the form itself.
+    expect(screen.getAllByText(/on this device/)).toHaveLength(1)
     expect(screen.getByRole('button', { name: 'See my calendar' })).toBeTruthy()
   })
 
@@ -202,7 +203,6 @@ describe('coldCalendarCopy', () => {
       'A destiny calendar from your birth date, by Korean saju and Western astrology. Free, no sign-in.'
     )
     expect(en.form.submitLabel).toBe('See my calendar')
-    expect(en.form.subtitle).toMatch(/^Kept on this device/)
     const all = JSON.stringify([en, coldCalendarCopy('ko')])
     expect(all).not.toMatch(/money|wealth|health|lucky|jackpot|cure/i)
     expect(JSON.stringify(en)).not.toMatch(/[\uac00-\ud7a3]/)

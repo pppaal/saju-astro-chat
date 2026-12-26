@@ -11,6 +11,8 @@ import {
 import { buildIcs, googleCalendarLink, icsEscape, icsFold } from '@/lib/calendar-engine/plain/ics'
 import {
   holidaysInMonth,
+  knownDays,
+  knownDaysInMonth,
   koreanFixedHolidays,
   nthWeekday,
   usFederalHolidays,
@@ -194,6 +196,28 @@ describe('public holidays', () => {
     expect(holidaysInMonth(2027, 1, 'en').map((h) => h.key)).toEqual(['newYear', 'mlk'])
     expect(holidaysInMonth(2026, 10, 'ko').map((h) => h.key)).toEqual(['krFoundation', 'krHangul'])
     expect(koreanFixedHolidays(2026)).toHaveLength(8)
+  })
+
+  it('knows the dates everybody knows, and never lists them as public holidays', () => {
+    const y27 = Object.fromEntries(knownDays(2027, 'en').map((h) => [h.key, h.iso]))
+    expect(y27).toEqual({
+      valentine: '2027-02-14',
+      mothersDay: '2027-05-09',
+      fathersDay: '2027-06-20',
+      halloween: '2027-10-31',
+      christmasEve: '2027-12-24',
+      newYearsEve: '2027-12-31',
+    })
+    expect(knownDaysInMonth(2026, 12, 'en').map((h) => h.key)).toEqual([
+      'christmasEve',
+      'newYearsEve',
+    ])
+    expect(knownDaysInMonth(2027, 5, 'ko').map((h) => h.key)).toEqual(['krParents'])
+    const off = new Set(
+      [...usFederalHolidays(2027), ...koreanFixedHolidays(2027)].map((h) => h.iso)
+    )
+    for (const L of ['en', 'ko'] as const)
+      for (const h of knownDays(2027, L)) expect(off.has(h.iso), h.key).toBe(false)
   })
 })
 

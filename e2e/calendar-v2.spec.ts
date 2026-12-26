@@ -10,11 +10,11 @@
  * above the fold; marks come only from the engine kind (data-k keeps the kind, data-mark is what is
  * drawn: good, best, take it easy, or none for in-between days); best has its own tint and past days
  * fade but keep their marks; the key line stays on one row at 360/375/390 in light and dark; a day
- * opens as a sheet with one plain 'Why:' sentence and a closed 'More about this day' fold that holds
- * 'Every reason'; month navigation goes through GET /api/calendar/month (built on tap, next month
+ * opens as a sheet with one big picture, a few things, the good hours and why, and a closed 'More about
+ * this day' fold that holds 'Reasons in detail'; month navigation goes through GET /api/calendar/month (built on tap, next month
  * prefetched when idle); the calendar files are all-day notes in plain words with no birth details
  * and the fixed "tendency, not a promise" line; own calendars get the month action row (Share my
- * month, Add the good days) right under the grid; the laptop day panel sits on the left; and the
+ * month, Add the good days) under the month and the chosen day; the laptop day panel sits on the left; and the
  * funnel events fire from their places.
  *
  * Synthetic people only: the sample person (1995-02-09 06:40, Seoul), one made-up Chicago birth and
@@ -108,11 +108,26 @@ const sheet = (page: Page) => page.getByRole('dialog', { name: /Day reading/ })
 /** The laptop side panel (the phone sheet is another <aside> with the same name). */
 const PANEL = 'aside[aria-label="Day reading"]:not([role="dialog"])'
 
+/** A press before the page has its scripts does nothing: wait until the cells of the month have theirs. */
+async function awake(page: Page) {
+  await expect
+    .poll(
+      () =>
+        grid(page)
+          .locator('[data-iso]')
+          .first()
+          .evaluate((el) => Object.keys(el).some((k) => k.startsWith('__reactProps'))),
+      { timeout: 60_000 }
+    )
+    .toBe(true)
+}
+
 async function openPreview(page: Page) {
   await prepare(page)
   await page.goto('/calendar/preview', { waitUntil: 'domcontentloaded' })
   await expect(title(page)).toBeVisible({ timeout: 60_000 })
   await dismissConsent(page)
+  await awake(page)
 }
 
 async function openOwn(page: Page, query = AUSTIN_QUERY) {
@@ -120,6 +135,7 @@ async function openOwn(page: Page, query = AUSTIN_QUERY) {
   await page.goto(`/calendar?${query}`, { waitUntil: 'domcontentloaded' })
   await expect(title(page)).toBeVisible({ timeout: 90_000 })
   await dismissConsent(page)
+  await awake(page)
 }
 
 /** Every cell: data-mark is drawnState(data-k); only marked cells carry an icon; at most one best. */
@@ -177,7 +193,9 @@ test.describe('Fortune calendar v2', () => {
       // Owner T4: exactly one chevron on the whole card, also when 'Next good day' shows.
       expect(await todayCard(page).locator('svg[class*="chev"]').count()).toBe(1)
       expect(await open.locator('svg[class*="chev"]').count()).toBe(1)
-      await expect(todayCard(page)).toContainText(/Why: In (Korean|Western) astrology, /)
+      // What today is good for is a picture; the reasons stand with the day under the month.
+      await expect(todayCard(page).locator('[data-kind][data-state]')).toBeVisible()
+      await expect(page.getByTestId('day-card')).toContainText(/Korean astrology|Western astrology/)
 
       const today = await todayCard(page).boundingBox()
       const box = await grid(page).boundingBox()
@@ -311,20 +329,29 @@ test.describe('Fortune calendar v2', () => {
 
       await expect(sheet(page)).toBeVisible()
       await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeFocused()
-      // Under the day sentence: one plain 'Why:' sentence. The evidence card waits in a closed
-      // 'More about this day' fold (region 'Every reason') that the keyboard opens.
-      await expect(sheet(page)).toContainText(/Why: In (Korean|Western) astrology, /)
+      // One big picture, then why: one line for each system, never the same line twice. What to do and to
+      // leave with their reasons, and the evidence card (region 'Reasons in detail'), wait in a closed
+      // 'More about this day' fold that the keyboard opens.
+      await expect(sheet(page).locator('[data-kind][data-state]')).toBeVisible()
+      await expect(sheet(page).getByRole('heading', { name: 'Why', exact: true })).toBeVisible()
+      const said = await sheet(page).locator('[class*="whys"] p').allInnerTexts()
+      expect(said.length, 'at least one reason').toBeGreaterThan(0)
+      const rows = sheet(page).locator('ul[class*="acts"] > li')
+      await expect(rows.first()).toBeHidden()
+      for (const line of said) expect(line).toMatch(/\w+ \w+.*\.$/)
+      expect(new Set(said).size, 'no reason twice').toBe(said.length)
       await expect(sheet(page).getByRole('img', { name: /^What set/ })).toHaveCount(0)
-      const every = sheet(page).getByRole('region', { name: 'Every reason' })
+      const every = sheet(page).getByRole('region', { name: 'Reasons in detail' })
       await expect(every).toBeHidden()
       const more = sheet(page).locator('summary', { hasText: 'More about this day' })
       await more.focus()
       await page.keyboard.press('Enter')
       await expect(every).toBeVisible()
+      expect(await rows.count(), 'one or two lines').toBeGreaterThan(0)
       expect(await every.locator('ul li').count(), 'at least one reason row').toBeGreaterThan(0)
       await expect(sheet(page)).not.toContainText(/\bagree|both bring up/i)
-      await expect(sheet(page)).toContainText(/Good for/)
-      await expect(sheet(page)).toContainText(/Try not to/)
+      // The older 'Good for / Try not to' would only say the two lines again.
+      await expect(sheet(page)).not.toContainText(/Good for|Try not to/)
       await expect(sheet(page)).not.toContainText(/Go easy on/)
       // The sample is everyone's example: no 'Share this day' on it.
       await expect(sheet(page).locator('[data-share="day"]')).toHaveCount(0)
@@ -337,8 +364,9 @@ test.describe('Fortune calendar v2', () => {
         'sheet bottom = screen bottom'
       ).toBeLessThanOrEqual(1)
       expect(sb!.y, 'sheet does not start at the top edge').toBeGreaterThan(0)
-      // The page behind is inert and does not scroll.
-      expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden')
+      // The page behind is inert and does not scroll. The lock is on <html>, which is what scrolls:
+      // on <body> (100% high) it would cut the page to one screen and lose the visitor's place.
+      expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe('hidden')
       expect(await title(page).evaluate((el) => !!el.closest('[inert]'))).toBe(true)
       expect(await page.locator('main').count(), 'one main landmark').toBe(1)
 
@@ -536,27 +564,117 @@ test.describe('Fortune calendar v2', () => {
       await page.setViewportSize({ width: 390, height: 844 })
       await openOwn(page)
       const share = page.locator('[data-share="month"]:visible')
-      await expect(share).toHaveText('Share my month')
+      await expect(share).toHaveText(/^Share my [A-Z]\w+$/)
       const add = page.locator('[data-add="month"]:visible')
-      await expect(add).toHaveText(/^Add \w+'s good days to my calendar$/)
-      // The row is the month card's next sibling, below it.
+      // One or two good days left: the button names them. None left: the row is about the next month, once
+      // that is loaded; until then there is no button (never a dead one).
+      if (await add.count())
+        await expect(add).toHaveText(/^Add \w+('s good days| \d+( and \d+)?) to my calendar$/)
+      // Under the month card stands the chosen day, then the closed question "What do you need a day for?",
+      // then the action row.
       const row = await share.evaluate((el) => {
+        const before = (r: Element) => r.previousElementSibling as HTMLElement | null
         let r: HTMLElement | null = el.parentElement
-        while (r && r.previousElementSibling?.getAttribute('aria-labelledby') !== 'fc-mtitle')
-          r = r.parentElement
-        return r ? r.getBoundingClientRect().top : null
+        while (r && before(r)?.dataset.testid !== 'purpose') r = r.parentElement
+        const day = r && before(before(r)!)
+        const card = day?.dataset.testid === 'day-card' ? before(day) : null
+        return card?.getAttribute('aria-labelledby') === 'fc-mtitle'
+          ? r!.getBoundingClientRect().top
+          : null
       })
-      expect(row, 'action row follows the month card').not.toBeNull()
+      expect(row, 'month card, day, question, action row').not.toBeNull()
       const g = await grid(page).boundingBox()
       expect(row!, 'action row starts below the month card').toBeGreaterThanOrEqual(
         g!.y + g!.height - 0.5
       )
       // Own calendar: the header names the chart, not an example.
-      await expect(
-        page.getByText('Your chart', { exact: true }).filter({ visible: true })
-      ).toBeVisible()
+      // Phones: the birthday line alone says whose calendar this is.
+      await expect(page.getByText(/^Born Austin · /).filter({ visible: true })).toBeVisible()
       await expect(page.getByTestId('make-mine')).toHaveCount(0)
     })
+
+    test('"What do you need a day for?" is closed until tapped, and a date opens the window of that day', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await openOwn(page)
+      const need = page.getByTestId('purpose')
+      const things = need.locator('[data-purpose]')
+      await expect(things.first()).toBeHidden()
+      expect((await need.boundingBox())!.height, 'one line while closed').toBeLessThan(72)
+      await need.getByText('What do you need a day for?').click()
+      await expect(things).toHaveCount(8)
+      // Every thing has an answer: dates, or an honest sentence. None of the dates is a day to take it easy.
+      for (const thing of await things.all()) {
+        await thing.click()
+        await expect(thing).toHaveAttribute('aria-pressed', 'true')
+        const rows = need.locator('[data-purpose-day]')
+        if (!(await rows.count()))
+          await expect(need).toContainText(/No pick (left )?for this in \w+/)
+        for (const row of await rows.filter({ hasNotText: 'Better not' }).all()) {
+          const cell = grid(page).locator(
+            `[data-iso="${await row.getAttribute('data-purpose-day')}"]`
+          )
+          if (await cell.count()) await expect(cell).not.toHaveAttribute('data-k', 'easy')
+        }
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+        'no sideways scrolling'
+      ).toBeLessThanOrEqual(0)
+      for (const thing of await things.all()) {
+        await thing.click()
+        const row = need.locator('[data-purpose-day]').first()
+        if (!(await row.count())) continue
+        await row.click()
+        await expect(sheet(page)).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(row).toBeFocused()
+        break
+      }
+    })
+
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 360, height: 740 },
+    ])
+      test(`closing a day opened from the list keeps the visitor's place (${size.width}x${size.height})`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size)
+        await openOwn(page)
+        const need = page.getByTestId('purpose')
+        await need.getByText('What do you need a day for?').click()
+        const rows = need.locator('[data-purpose-day]')
+        for (const thing of await need.locator('[data-purpose]').all()) {
+          await thing.click()
+          if (await rows.count()) break
+        }
+        const row = rows.first()
+        await row.scrollIntoViewIfNeeded()
+        const y = () => page.evaluate(() => Math.round(window.scrollY))
+        await page.evaluate(() => window.scrollBy(0, 120))
+        const at = await y()
+        expect(at, 'the list stands below the first screen').toBeGreaterThan(0)
+        const url = page.url()
+        for (const close of ['X', 'Escape', 'Back'] as const) {
+          await row.click()
+          await expect(sheet(page).getByRole('button', { name: 'Close' })).toBeFocused()
+          // The window answers for the thing that was picked, with the reason of the list.
+          await expect(sheet(page).getByTestId('day-pick')).toBeVisible()
+          // Two things keep the place: the lock is on <html>, and the browser puts the page back when the
+          // window's history entry goes. This line is for the first one.
+          expect(await y(), 'the page behind the open window stands still').toBe(at)
+          if (close === 'X') await sheet(page).getByRole('button', { name: 'Close' }).click()
+          else if (close === 'Escape') await page.keyboard.press('Escape')
+          else await page.goBack()
+          await expect(sheet(page)).toBeHidden()
+          await page.waitForTimeout(300)
+          expect(await y(), `page position after ${close}`).toBe(at)
+          await expect(row).toBeFocused()
+          expect(page.url(), `still the calendar after ${close}`).toBe(url)
+        }
+      })
 
     test("month export: the month's good days as one calendar file, the same days the grid marks", async ({
       page,
@@ -564,7 +682,7 @@ test.describe('Fortune calendar v2', () => {
       await page.setViewportSize({ width: 1280, height: 900 })
       await openOwn(page)
       const t = todayIn('America/Chicago')
-      const add = page.getByRole('button', { name: `Add ${t.name}'s good days to my calendar` })
+      const add = page.locator('[data-add="month"]:visible')
       test.skip(await add.isDisabled(), 'no good days left this month')
       // The drawn good and best days from today on.
       const marked = await grid(page)
@@ -659,11 +777,11 @@ test.describe('Fortune calendar v2', () => {
 
       // The month add → add_to_calendar.
       const add = page.locator('[data-add="month"]:visible')
-      if (!(await add.isDisabled())) {
+      if (await add.count()) {
         await Promise.all([page.waitForEvent('download'), add.click()])
         await expect.poll(() => count('calendar.add_to_calendar')).toBe(1)
       }
-      // Share my month (in the month action row) → share, a second link.
+      // 'Share my January' (in the month action row) → share, a second link.
       await page.locator('[data-share="month"]:visible').click()
       await expect.poll(() => count('calendar.share')).toBe(2)
       // What goes to the share routes is display text only, never the birth query.
@@ -701,7 +819,7 @@ test.describe('Fortune calendar v2', () => {
       await expect(title(page)).toHaveText(new RegExp(`^${t.name}\\s`))
       // The zone line lives in the closed 'How this calendar works' fold of the footer.
       await expect(page.getByTestId('calendar-foot')).toContainText(
-        'Days follow US Central time, where you were born.'
+        'Days and hours are in your local time (US Central).'
       )
       // Same place as the birthplace: nothing to switch.
       await expect(page.getByRole('button', { name: /Change which clock/ })).toHaveCount(0)
@@ -747,12 +865,15 @@ test.describe('Fortune calendar v2', () => {
       })
     ).toBeVisible({ timeout: 60_000 })
     await expect(page.getByText('Free, no sign-in.')).toBeVisible()
-    const peek = page.getByTestId('sample-peek')
+    // Visible: React can hold a second, hidden copy for a moment while the page streams.
+    const peek = page.getByTestId('sample-peek').filter({ visible: true })
     await expect(peek.getByText('Example', { exact: true })).toBeVisible({ timeout: 60_000 })
     await expect(peek.getByTestId('see-example')).toHaveAttribute('href', '/calendar/preview')
+    // One day of it stands under the month as its picture.
+    await expect(peek.locator('[data-kind][data-state]')).toBeVisible()
     // The example month draws the same marks from the engine kind as the real grid.
     const marks = await peek
-      .locator('[data-kind]')
+      .locator('[data-kind][data-mark]')
       .evaluateAll((els) =>
         els.map((el) => [el.getAttribute('data-kind') ?? '', el.getAttribute('data-mark') ?? ''])
       )
@@ -798,11 +919,14 @@ test.describe('Fortune calendar v2', () => {
     const footer = (page: Page) => page.getByTestId('calendar-foot')
     const change = (page: Page) => page.getByRole('button', { name: /Change which clock/ })
     /** The zone line and 'Change' live in the footer's 'How this calendar works' fold. */
-    const openHow = async (page: Page) => {
-      const how = footer(page).locator('details')
-      if (!(await how.evaluate((d) => (d as HTMLDetailsElement).open)))
-        await how.locator('summary').click()
-    }
+    const openHow = (page: Page) =>
+      // A tap before the page has woken up can be lost, so look again until the button is there.
+      expect(async () => {
+        const how = footer(page).locator('details')
+        if (!(await how.evaluate((d) => (d as HTMLDetailsElement).open)))
+          await how.locator('summary').click()
+        await expect(change(page)).toBeVisible({ timeout: 2_000 })
+      }).toPass({ timeout: 30_000 })
 
     test('days follow Los Angeles time, and the birthplace switch sticks', async ({
       page,
@@ -812,7 +936,7 @@ test.describe('Fortune calendar v2', () => {
       // First paint has no cookie yet (birthplace); the page writes dp_tz from the browser and
       // refreshes once into Los Angeles time.
       await expect(footer(page)).toContainText(
-        "Days follow US Pacific time, where you are now. The example's birth chart uses Seoul, its birth city.",
+        'Days and hours are in your local time (US Pacific). The example’s birth chart uses the clock at the birthplace (Seoul time).',
         { timeout: 60_000 }
       )
       const la = todayIn('America/Los_Angeles')
@@ -829,11 +953,11 @@ test.describe('Fortune calendar v2', () => {
       await change(page).click()
       const dialog = page.getByRole('dialog', { name: 'Which clock should your calendar use?' })
       await expect(dialog).toBeVisible()
-      await dialog.getByRole('radio', { name: 'Where I was born (Seoul)' }).check()
+      await dialog.getByRole('radio', { name: 'Where I was born (Seoul time)' }).check()
       await dialog.getByRole('button', { name: 'Done', exact: true }).click()
       // The example is counted on its birth city's clock; the page does not claim the viewer is there.
       await expect(footer(page)).toContainText(
-        "Days follow Seoul time, the example's birth city.",
+        'Days follow Seoul time, where the example person was born.',
         {
           timeout: 60_000,
         }
@@ -848,7 +972,7 @@ test.describe('Fortune calendar v2', () => {
       // It persists across a reload.
       await page.reload({ waitUntil: 'domcontentloaded' })
       await expect(footer(page)).toContainText(
-        "Days follow Seoul time, the example's birth city.",
+        'Days follow Seoul time, where the example person was born.',
         {
           timeout: 60_000,
         }
@@ -856,13 +980,20 @@ test.describe('Fortune calendar v2', () => {
 
       // And switches back.
       await openHow(page)
-      await change(page).click()
       const again = page.getByRole('dialog', { name: 'Which clock should your calendar use?' })
-      await again.getByRole('radio', { name: 'Where I am now (Los Angeles)' }).check()
+      // Right after a reload the first tap can come before the page has woken up.
+      await expect(async () => {
+        if (!(await again.isVisible())) await change(page).click()
+        await expect(again).toBeVisible({ timeout: 2_000 })
+      }).toPass({ timeout: 30_000 })
+      await again.getByRole('radio', { name: 'Where I am now (US Pacific time)' }).check()
       await again.getByRole('button', { name: 'Done', exact: true }).click()
-      await expect(footer(page)).toContainText('Days follow US Pacific time, where you are now.', {
-        timeout: 60_000,
-      })
+      await expect(footer(page)).toContainText(
+        'Days and hours are in your local time (US Pacific).',
+        {
+          timeout: 60_000,
+        }
+      )
     })
 
     test('other months come back in the same clock', async ({ page }) => {
@@ -873,7 +1004,7 @@ test.describe('Fortune calendar v2', () => {
         }
       })
       await openPreview(page)
-      await expect(footer(page)).toContainText('where you are now', { timeout: 60_000 })
+      await expect(footer(page)).toContainText('in your local time', { timeout: 60_000 })
       await page.getByRole('button', { name: 'Next month' }).click()
       // Clicked or prefetched when idle — either way the request names the Los Angeles clock.
       await expect.poll(() => zones.includes('America/Los_Angeles'), { timeout: 60_000 }).toBe(true)

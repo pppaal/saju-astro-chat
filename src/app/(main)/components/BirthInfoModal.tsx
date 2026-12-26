@@ -73,6 +73,11 @@ interface BirthInfoModalProps {
   signedIn?: boolean
   /** 도시 칸의 예시. 좌표로만 아는 출생지를 연한 글씨로 보여 줄 때. */
   cityExample?: string
+  /**
+   * 빠진 것 하나를 넣으러 온 창('태어난 시간 넣기') — 그 칸에 커서를 둔다. 부모가 initial 의 '시간 모름' 표시도
+   * 풀어서 넘긴다.
+   */
+  goTo?: 'time'
 }
 
 /** 저장된 한 사람. */
@@ -142,6 +147,7 @@ function BirthInfoWindow({
   submitLabel,
   signedIn,
   cityExample,
+  goTo,
 }: BirthInfoModalProps) {
   const w = WORDS[locale]
   const start = START_WORDS[locale]
@@ -240,6 +246,14 @@ function BirthInfoWindow({
       cancelled = true
     }
   }, [accountApis, persist, seed, fill])
+
+  // 창이 먼저 포커스를 받고(Overlay), 그 다음에. 계정의 생일로 칸이 새로 시작하면 한 번 더. 저장된 사람을
+  // 고른 뒤에는 커서를 고르던 곳에 둔다.
+  useEffect(() => {
+    if (!goTo || who) return
+    const frame = requestAnimationFrame(() => document.getElementById(`${formId}-${goTo}`)?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [goTo, who, filled, formId])
 
   const load = (key: string) => {
     const person = people.find((each) => each.key === key)
@@ -360,6 +374,7 @@ function BirthInfoWindow({
           own={savesMine}
           required
           cityExample={cityExample}
+          timeId={goTo && `${formId}-time`}
         />
         <TextField
           label={start.name}

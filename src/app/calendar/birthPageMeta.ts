@@ -39,7 +39,7 @@ export function hasBirthQuery(sp: SP): boolean {
   })
 }
 
-/** /calendar 링크 미리보기 — 예시 달 칸(src/app/calendar/opengraph-image.tsx, 개인 데이터 없음). */
+/** /calendar 링크 미리보기 — 날의 종류 그림(src/app/calendar/opengraph-image.tsx, 개인 데이터 없음). */
 export const CALENDAR_OG_IMAGE = '/calendar/opengraph-image'
 
 const COPY = {

@@ -147,3 +147,43 @@ export const FRIENDS_ROW: ShareLinkPayload & { friends: true } = {
   headline: 'Leo is like the sun, and Ava is like a candle.',
   inviter: { name: 'A', birthDate: '1984-08-17', gender: 'male' },
 }
+
+/** Days and a month sent since the thirteen kinds of days: the link keeps the kind and the name of the day. */
+export const KIND_ROWS = {
+  'kind-day': {
+    ...SHARED_ROWS.day,
+    mark: 'good',
+    headline: 'Invite someone for coffee after work.',
+    subline: 'Leave the long form for later.',
+    act: { kind: 'date', side: 'do', title: 'Good day for a date' },
+  },
+  'kind-cloud': {
+    ...SHARED_ROWS.day,
+    mark: 'easy',
+    headline: 'Keep the big favor for another day.',
+    subline: undefined,
+    act: { kind: 'favor', side: 'leave', title: 'Favors: another day' },
+  },
+  'kind-rest': {
+    ...SHARED_ROWS.day,
+    mark: 'easy',
+    headline: 'Watch a film you know already.',
+    act: { kind: 'rest', side: 'do', title: 'A day to rest' },
+  },
+  'kind-school': {
+    ...SHARED_ROWS.day,
+    mark: 'best',
+    headline: 'Hand in the project.',
+    act: { kind: 'work', side: 'do', title: 'Best day for school', young: true },
+  },
+  'kind-any': {
+    ...SHARED_ROWS.day,
+    mark: 'good',
+    headline: 'Do the thing you have put off.',
+    act: { kind: 'any', side: 'do', title: 'A good day' },
+  },
+  'kind-month': {
+    ...SHARED_ROWS.calendar,
+    best: { kind: 'travel', side: 'do', title: 'Best day for a trip' },
+  },
+} satisfies Record<string, ShareLinkPayload>

@@ -13,6 +13,7 @@ import { generateLocalizedMetadata } from '@/components/seo/SEO'
 import { CALENDAR_OG_IMAGE } from '../birthPageMeta'
 import styles from '../calendar.module.css'
 import { FirstScreenReady } from '../firstScreen'
+import { KindList } from './KindList'
 import { plainLocale } from '@/lib/calendar-engine/plain/plainCalendar'
 import { HOW_DECIDES } from '@/lib/calendar-engine/plain/plainWords'
 import { Prose } from '@/components/site/Prose'
@@ -20,7 +21,7 @@ import { SitePage } from '@/components/site/SitePage'
 
 // 성장 계획 #5 — 예전엔 정적 metadata 에 canonical 이 없어 루트 canonical('/')을 물려받았고, 제목도
 // '· DestinyPal' 을 손으로 붙여 루트 템플릿('%s | DestinyPal')과 모양이 달랐다. 이제 제 경로 canonical,
-// 템플릿 제목('How the calendar decides | DestinyPal'), /calendar 의 예시 달 미리보기 그림.
+// 템플릿 제목('How the calendar decides | DestinyPal'), /calendar 의 미리보기 그림.
 export async function generateMetadata(): Promise<Metadata> {
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'https://destinypal.com'
   return generateLocalizedMetadata(
@@ -61,6 +62,7 @@ export default async function CalendarHowPage() {
           {sections.map((section) => (
             <Fragment key={section.title.en}>
               <h2>{section.title[L]}</h2>
+              {section.kinds && <KindList locale={L} />}
               {section.items && (
                 <ul>
                   {section.items.map(({ lead, text }) => (

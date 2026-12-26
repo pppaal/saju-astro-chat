@@ -3,7 +3,9 @@
  * (엔진 출력 자체는 tests/lib/calendar-engine/plain/buildPlainMonth.real.node.test.ts 가 잠근다.)
  */
 import type {
+  DayActs,
   DayKind,
+  MonthKey,
   PlainCalendarModel,
   PlainDay,
   PlainEvidence,
@@ -36,7 +38,7 @@ const STEM: PlainReason = {
   tag: { size: 'big', dir: 'lift' },
   lift: 9.2,
   pull: 0,
-  mean: "Earth helps your chart, and it sets the day's theme: learning and support from others.",
+  mean: "Earth is best for you, and it sets the day's theme: learning and support from others.",
 }
 const RUB: PlainReason = {
   key: 'rel:辰|year|b',
@@ -144,31 +146,7 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
         { label: 'This year', text: 'Responsibility and reputation. It asks a bit more of you.' },
       ],
       notes: [],
-      details: [
-        { label: 'Day pillar', text: 'Yang Earth Dragon' },
-        {
-          label: 'Saju · big lift',
-          head: 'Earth day feeds your core Metal',
-          text: 'Day stem Yang Earth · your core element Metal · Earth feeds Metal (producing cycle)',
-          key: 'stem',
-        },
-        {
-          label: 'Saju · medium pull',
-          head: 'Dragon day rubs against your birth-year Pig',
-          text: 'Dragon (day) and Pig (your birth year): a resentment pair',
-          key: 'rel:辰|year|b',
-        },
-        ...(d % 2 === 0
-          ? [
-              {
-                label: 'Astrology · small lift',
-                head: 'Moon in harmony with your birth Venus',
-                text: 'Moon trine your birth Venus · exact at 1:20 pm Seoul time (04:20 UTC)',
-                key: 'astro:Moon △ Venus',
-              },
-            ]
-          : []),
-      ],
+      details: [],
     },
     note: {
       title: 'Good day · DestinyPal',
@@ -181,9 +159,81 @@ function day(ym: string, d: number, k: DayKind, monthName: string): PlainDay {
   }
 }
 
+/**
+ * 할 일 하나 · 그만둘 일 하나 — dayActs 의 꼴(진짜 글은 dayActs.real.node.test.ts 가 잠근다).
+ * 표시 있는 날: 'Why:' 가 첫 줄의 이유까지 말한다(short: null). 표시 없는 날: 첫 줄이 그날을 부른다.
+ */
+export function actsOf(d: number, k: DayKind): DayActs {
+  const lead = k === 'easy' ? 'leave' : 'do'
+  const marked = k === 'good' || k === 'best' || k === 'easy'
+  const helper = 'The Rooster is one of your two helper animals.'
+  const opposites = 'The Rooster is the opposite of your birth-month Rabbit (work).'
+  const covered = { short: null }
+  return {
+    lead,
+    do: {
+      text: `Ask for the big favor (day ${d}).`,
+      why: lead === 'do' ? `It’s a Rooster day. ${helper}` : helper,
+      ...(lead === 'do' && marked ? covered : {}),
+      kind: 'favor',
+    },
+    leave: {
+      text: `No work talk at the table (day ${d}).`,
+      why: lead === 'leave' ? `It’s a Rooster day. ${opposites}` : opposites,
+      ...(lead === 'leave' ? covered : {}),
+      kind: 'work',
+    },
+    mark: !marked
+      ? null
+      : k === 'easy'
+        ? 'It’s a Fire Rooster day. The Rooster is the opposite of your birth-month Rabbit (work).'
+        : 'It’s an Earth Rooster day. Earth is best for you, and the Rooster is one of your two helper animals.',
+    title:
+      k === 'easy'
+        ? 'Big work stuff: another day'
+        : `${k === 'best' ? 'Best day' : k === 'good' ? 'Good day' : 'Okay day'} to ask a favor`,
+    kind: k === 'easy' ? 'work' : 'favor',
+    side: lead,
+    basis: 'both',
+    sajuWhy:
+      k === 'easy'
+        ? `Korean astrology (saju): it’s a Rooster day, ${opposites.slice('The Rooster is '.length)}`
+        : 'Korean astrology (saju): it’s a Rooster day, one of your two helper animals.',
+    skyWhy:
+      'Western astrology: Venus makes a good angle to your birth Jupiter (growth) at 3:10 pm.',
+    skyState: 'help',
+    words:
+      k === 'easy'
+        ? ['a job interview', 'a presentation', 'asking for a raise']
+        : ['advice', 'asking for a babysitter', 'help moving'],
+  }
+}
+/** The acts as a month stored before the thirteen kinds has them: no kind, so no picture. */
+export function oldActsOf(d: number, k: DayKind): DayActs {
+  const { lead, do: a, leave, mark, title } = actsOf(d, k)
+  return { lead, do: a, leave, mark, ...(k === 'easy' ? {} : { title }) }
+}
+export const KEY: MonthKey = {
+  who: {
+    text: 'In Korean astrology you were born on a Fire day: you remember the small things people tell you. Best for you: Earth days. Good for you: Metal days.',
+  },
+  signs: [
+    { part: 'Family', animal: 'Dog', from: 'birth year', art: 'dog' },
+    { part: 'Work', animal: 'Rabbit', from: 'birth month', art: 'rabbit' },
+    { part: 'Love', animal: 'Rooster', from: 'birth day', art: 'rooster' },
+    { part: 'Projects', animal: 'Goat', from: 'birth hour', art: 'goat' },
+  ],
+  helpers: ['Pig', 'Rooster'],
+  west: 'Sun in Aquarius, Moon in Gemini and Aquarius rising',
+}
+
 export function makeMonth(
   ym: string,
-  opts: { best?: number | null; allEasy?: boolean } = {}
+  /**
+   * acts: 할 일 · 그만둘 일이 있는 새 행(없으면 옛 캐시 행 — 화면이 예전 글로 되돌아간다). 'old': a row from
+   * before the thirteen kinds, so its days have no picture.
+   */
+  opts: { best?: number | null; allEasy?: boolean; acts?: boolean | 'old' } = {}
 ): PlainMonth {
   const [y, m] = ym.split('-').map(Number)
   const len = new Date(Date.UTC(y, m, 0)).getUTCDate()
@@ -192,7 +242,10 @@ export function makeMonth(
   const days = Array.from({ length: len }, (_, i) => {
     const d = i + 1
     const k: DayKind = opts.allEasy ? 'easy' : d === best ? 'best' : PATTERN[i % PATTERN.length]
-    return day(ym, d, k, name)
+    return {
+      ...day(ym, d, k, name),
+      ...(opts.acts ? { acts: opts.acts === 'old' ? oldActsOf(d, k) : actsOf(d, k) } : {}),
+    }
   })
   const n = (k: DayKind) => days.filter((x) => x.k === k).length
   return {
@@ -232,7 +285,6 @@ export function makeMonth(
     background: [
       { label: 'This year', text: 'Responsibility and reputation. It asks a bit more of you.' },
     ],
-    details: [{ label: 'Saju month', text: 'Yang Metal Rat' }],
     chart: {
       rows: [
         {
@@ -244,6 +296,7 @@ export function makeMonth(
       ],
       note: 'Read from Feb 9, 1995, 6:40 AM, Seoul. These stay the same every day; each reason names the part of your chart it touches.',
     },
+    ...(opts.acts ? { key: KEY } : {}),
   }
 }
 

@@ -9,6 +9,7 @@ import { describe, it, expect, vi } from 'vitest'
 import CalendarFrame from '@/components/calendar/fortune/CalendarFrame'
 import FortuneCalendar from '@/components/calendar/fortune/FortuneCalendar'
 import styles from '@/components/calendar/fortune/FortuneCalendar.module.css'
+import frameStyles from '@/components/calendar/fortune/calendarFrame.module.css'
 import { makeModel } from './fixture'
 
 vi.mock('next/navigation', () => ({
@@ -34,6 +35,15 @@ describe('CalendarFrame', () => {
     expect(heads(frame)).toEqual(heads(real))
   })
 
+  it('keeps the place of the first line and the line under the month, without showing their words', () => {
+    // 두 줄은 사람마다 다르다('… born on a Fire day …') — 틀은 자리만 잡는다.
+    for (const cls of [styles.lede, styles.mnote]) {
+      const line = frame.querySelector(`.${cls}`)!
+      expect(line.getAttribute('aria-hidden')).toBe('true')
+      expect(line.querySelector(`.${frameStyles.ghost}`)?.textContent).toBeTruthy()
+    }
+  })
+
   it('puts every day number in the same place, with today marked', () => {
     const cells = (r: Element) => [...r.querySelectorAll(`.${styles.cell}`)]
     const num = (e: Element) => e.querySelector(`.${styles.num}`)?.textContent
@@ -49,7 +59,10 @@ describe('CalendarFrame', () => {
     expect(frame.querySelectorAll('button, a, [data-iso], [data-k]')).toHaveLength(0)
     const grid = frame.querySelector(`.${styles.grid}`)!
     expect(grid.querySelectorAll('svg')).toHaveLength(0)
-    expect(frame.querySelector(`.${styles.why}`)?.textContent?.trim()).toBe('')
+    expect(frame.querySelector(`.${styles.todayCard}`)?.textContent?.trim()).toBe('Today')
+    // The place of today's small picture is kept, the picture itself is not known yet.
+    expect(frame.querySelectorAll('img')).toHaveLength(0)
+    expect(frame.querySelector(`.${styles.theadPic} > .${frameStyles.pic}`)).not.toBeNull()
   })
 
   it('tells a screen reader it is loading', () => {

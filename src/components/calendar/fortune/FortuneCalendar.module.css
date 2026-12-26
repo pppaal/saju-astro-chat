@@ -12,6 +12,9 @@
   color: var(--site-ink);
   font-size: var(--site-text-small);
   line-height: 1.4;
+  /* A Korean word is never cut in two. */
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 /* Read out, not shown. */
@@ -198,7 +201,7 @@
 }
 
 .thead > .chev {
-  margin: 0 -4px 0 auto;
+  margin: 0 -8px 0 auto;
 }
 
 .vline {
@@ -213,6 +216,25 @@
   color: var(--site-ink);
   font: 500 1.5rem / 1.15 var(--site-serif);
   letter-spacing: -0.01em;
+  /* Two rows of about the same length: never '데이트하기 좋은 / 날'. */
+  text-wrap: balance;
+}
+
+/* 'Good day to keep a promise' and its mark on one line of the Today card, 390 px wide. */
+.todayCard .verdict {
+  font-size: 1.18rem;
+  letter-spacing: -0.015em;
+}
+
+/* The arrow has room of its own around it. */
+.todayCard .vline {
+  gap: 6px;
+  margin-right: -8px;
+}
+
+.todayCard .vicon {
+  width: 20px;
+  height: 20px;
 }
 
 .vicon {
@@ -220,10 +242,47 @@
   height: 22px;
 }
 
+/* The small picture of today, with the name beside it. The big one stands under the month. */
+.theadPic {
+  --kind-size: 4rem;
+}
+
+.tday {
+  display: block;
+  color: var(--site-ink-3);
+  line-height: 1.2;
+}
+
 .tnote {
   display: block;
   color: var(--site-ink-3);
   line-height: 1.25;
+}
+
+/* 'Christmas Eve · easiest 3–11 pm': a part that doesn't fit goes to the next line as one piece, and its
+   dot then lies outside the box, so no line starts or ends with a dot. */
+.note {
+  display: block;
+  overflow: hidden;
+}
+
+.parts {
+  display: block;
+  margin-left: -0.8em;
+}
+
+.part {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding-left: 0.8em;
+}
+
+.dot {
+  position: absolute;
+  left: 0;
+  width: 0.8em;
+  text-align: center;
 }
 
 .say {
@@ -483,15 +542,33 @@
   content: none;
 }
 
+/* Room for three lines in every month, so the page under it stays where it is. */
 .mnote {
+  min-height: 4.05em;
   margin: 5px 7px 0;
   color: var(--site-ink-3);
+  line-height: 1.35;
+}
+
+/* The day stands right under the month: only the hint is left here. */
+.mnote.brief {
+  min-height: 0;
+}
+
+/* Words that stay on one line together. */
+.whole {
+  white-space: nowrap;
 }
 
 /* ---------- Under the month ---------- */
 
 .monthActions {
   margin-top: var(--site-gap-2);
+}
+
+.plan {
+  margin: 0 0 var(--site-gap-3);
+  color: var(--site-ink-2);
 }
 
 .maRow,
@@ -509,18 +586,164 @@
   color: var(--site-ink-3);
 }
 
-.tu {
+/* ---------- What do you need a day for? One closed line under the month ---------- */
+
+.need {
+  margin-top: var(--site-gap-2);
+}
+
+.things {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-gap-2);
+}
+
+.thing.thing.thing.thing {
+  --room: var(--site-gap-2) var(--site-gap-3);
+
+  min-height: 44px;
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+  background: var(--site-sheet);
+  color: var(--site-ink);
+  font-size: var(--site-text-small);
+}
+
+.thing.thing.thing.thing[aria-pressed='true'] {
+  background: var(--site-ink);
+  color: var(--site-paper);
+}
+
+/* With its picture: two beside each other, three where there is room. */
+.things:has(> .thingPic) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.25rem), 1fr));
+}
+
+.thing.thing.thing.thingPic {
+  --kind-size: 3.5rem;
+  --room: 5px var(--site-gap-2) 5px 5px;
+
+  display: flex;
+  align-items: center;
+  gap: var(--site-gap-2);
+  line-height: 1.25;
+  text-align: left;
+}
+
+.thingPic small {
+  display: block;
+  color: var(--site-ink-3);
+  font-size: var(--site-text-legal);
+}
+
+.thingPic[aria-pressed='true'] small {
+  color: inherit;
+}
+
+.found {
+  padding-bottom: var(--site-gap-3);
+  scroll-margin-block: var(--site-gap-3);
+}
+
+.found > p {
+  margin: var(--site-gap-4) 0 var(--site-gap-2);
+}
+
+.found ul {
+  margin: var(--site-gap-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.found li + li {
+  border-top: var(--site-line-thin);
+}
+
+.date.date.date.date {
+  --room: var(--site-gap-3) 0;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--site-gap-3);
+  width: 100%;
+  text-align: left;
+}
+
+.date b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--site-gap-2);
+  font-size: var(--site-text-body);
+  font-weight: 500;
+}
+
+.date small {
+  color: var(--site-ink-3);
+  font-size: var(--site-text-small);
+  font-weight: 400;
+}
+
+.date > span {
+  grid-column: 1;
+  color: var(--site-ink-2);
+  line-height: 1.45;
+}
+
+.date > svg {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+/* What 'your work sign' means: said once, under the month, in one closed line. */
+.signs {
   margin-top: var(--site-gap-3);
   color: var(--site-ink-2);
 }
 
-.tuLine {
+.signs p b {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+.signs dl {
+  margin: var(--site-gap-3) 0;
+  border-bottom: var(--site-line-thin);
+}
+
+.signs dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 11fr);
+  align-items: center;
+  column-gap: var(--site-gap-2);
+  padding: 5px 0;
+  border-top: var(--site-line-thin);
+}
+
+.signs dd {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--site-gap-2);
   margin: 0;
 }
 
-.tuLine b {
+.signs dd img {
+  justify-self: center;
+  max-width: 48px;
+  object-fit: contain;
+}
+
+.signs dd b {
+  grid-column: 2;
   color: var(--site-ink);
   font-weight: 600;
+}
+
+.signs dd span {
+  color: var(--site-ink-3);
 }
 
 /* A link in a line of words. The place to tap is higher than the words. */
@@ -540,10 +763,6 @@
 
 .footBtn {
   --room: 11px 0;
-}
-
-.tuMore {
-  margin-top: var(--site-gap-3);
 }
 
 .foot {
@@ -592,6 +811,183 @@
   line-height: 1.5;
 }
 
+/* ---------- The look of one day: picture, name, things, hours, why. The same in three places ---------- */
+
+/* --in is the empty edge of the box it stands in: the picture goes over it. */
+.dayCard {
+  --in: 14px;
+
+  padding: 0 var(--in);
+  overflow: hidden;
+}
+
+.dayCard .fold {
+  border-bottom: 0;
+}
+
+.facePic {
+  margin-inline: calc(-1 * var(--in, 0px));
+  border-bottom: var(--site-line);
+}
+
+.dbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -6px 0 4px;
+}
+
+.dbar > .dctl {
+  flex: none;
+  margin: 0 -11px;
+}
+
+.sheet .dbar > .dctl {
+  flex: auto;
+}
+
+.dbar > .pfoot {
+  margin: 0;
+}
+
+.dbar [data-close] {
+  margin-left: auto;
+}
+
+.dbar + .face > .facePic {
+  border-top: var(--site-line);
+}
+
+.faceHead {
+  margin-top: 14px;
+}
+
+.faceHead > .vline {
+  grid-column: 2 / 4;
+  justify-content: space-between;
+}
+
+.faceHead .vicon {
+  width: 28px;
+  height: 28px;
+}
+
+.words {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--site-gap-2);
+  margin: var(--site-gap-3) 0 0;
+  color: var(--site-ink);
+  font-size: var(--site-text-body);
+  line-height: 1.4;
+}
+
+.words > .ic {
+  width: 24px;
+  height: 24px;
+}
+
+.yes {
+  color: var(--site-seal);
+}
+
+.hours {
+  margin-top: var(--site-gap-3);
+}
+
+.hours p {
+  margin: 0;
+  color: var(--site-ink-2);
+}
+
+.hours b {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+/* From the morning sun to the moon, six to midnight. The box is the good stretch, the line is noon. */
+.strip {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.strip > .ic {
+  width: 20px;
+  height: 20px;
+}
+
+.strip > span {
+  position: relative;
+  height: 14px;
+  overflow: hidden;
+  border: var(--site-line);
+  border-radius: var(--site-corner);
+}
+
+.strip > span::before {
+  content: '';
+  position: absolute;
+  inset: 0 calc((1 - var(--to)) * 100%) 0 calc(var(--from) * 100%);
+  background: var(--fc-sun);
+}
+
+.strip > span::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% / 3);
+  border-left: var(--site-line-thin);
+}
+
+.whys {
+  margin-top: var(--site-gap-4);
+  color: var(--site-ink-2);
+  line-height: 1.4;
+}
+
+.whys h3 {
+  margin: 0;
+  color: var(--site-ink);
+  font-size: var(--site-text-body);
+  font-weight: 600;
+}
+
+.whys p {
+  margin: 4px 0 0;
+}
+
+.whys b,
+.mbody .also b {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+/* Where the screen is wide or low the picture takes the left half: it must not fill the screen alone. */
+@media (min-width: 600px) and (max-width: 959px) {
+  .face {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) minmax(0, 1fr);
+    column-gap: 20px;
+  }
+
+  .face > * {
+    grid-column: 2;
+  }
+
+  .face > .facePic.facePic {
+    grid-row: 1 / -1;
+    grid-column: 1;
+    align-self: start;
+    margin: 14px 0 0;
+    border: var(--site-line);
+  }
+}
+
 /* ---------- The reading of one day: the window on a phone, the sheet beside the month on a laptop ---------- */
 
 .dhead {
@@ -628,6 +1024,66 @@
 
 .dbody .why {
   margin-top: 6px;
+}
+
+.dbody > .why:first-child,
+.pick + .why {
+  margin-top: 14px;
+}
+
+/* What the day was picked for, when it was opened from the row under the month. */
+.pick {
+  margin: 14px 0 0;
+  padding: var(--site-gap-3);
+  border: var(--site-line-thin);
+  border-radius: var(--site-corner);
+  color: var(--site-ink-2);
+  line-height: 1.4;
+}
+
+.pick b {
+  color: var(--site-ink);
+  font-weight: 600;
+}
+
+/* One thing to do, one to leave, each with its own because. */
+.acts {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acts > li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  column-gap: var(--site-gap-2);
+}
+
+.acts > li > .ic {
+  width: 24px;
+  height: 24px;
+  color: var(--site-ink);
+}
+
+.acts p {
+  margin: 0;
+}
+
+.acts b {
+  display: block;
+  color: var(--site-ink);
+  font-size: var(--site-text-body);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.because {
+  display: block;
+  margin-top: 2px;
+  color: var(--site-ink-2);
+  line-height: 1.35;
 }
 
 .dolist {
@@ -712,10 +1168,6 @@
   font-weight: 600;
 }
 
-.sumUp {
-  color: var(--site-ink);
-}
-
 .reasons {
   display: grid;
   gap: 10px;
@@ -731,6 +1183,8 @@
 }
 
 .reasons em {
+  flex: 0 0 auto;
+  max-width: 40%;
   color: var(--site-ink-3);
   font-style: normal;
   text-align: right;
@@ -740,10 +1194,6 @@
 .tPull em {
   color: var(--site-ink);
   font-weight: 500;
-}
-
-.mean {
-  color: var(--site-ink-2);
 }
 
 .facts p {
@@ -766,32 +1216,9 @@
   margin-top: var(--site-gap-3);
 }
 
-.mbody .askcap,
-.mbody .fine {
+.mbody .askcap {
   margin: var(--site-gap-3) 0 0;
   color: var(--site-ink-3);
-}
-
-.readers {
-  margin-top: 20px;
-}
-
-.readers dl {
-  display: grid;
-  grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr);
-  gap: var(--site-gap-2) var(--site-gap-3);
-  margin: 0 0 var(--site-gap-4);
-}
-
-.readers dt {
-  color: var(--site-ink-3);
-}
-
-.readers dd {
-  margin: 0;
-  color: var(--site-ink);
-  overflow-wrap: anywhere;
-  white-space: pre-line;
 }
 
 .mbody > .small:last-child {
@@ -817,6 +1244,8 @@
 
 /* Twice the name: globals.css pins every dialog on a phone to all four edges. */
 .sheet.sheet {
+  --in: var(--site-edge);
+
   position: fixed;
   inset: auto 0 0;
   z-index: 61;
@@ -979,7 +1408,8 @@
   }
 
   .todayCard,
-  .monthCard {
+  .monthCard,
+  .dayCard {
     margin-inline: -4px;
   }
 
@@ -1067,7 +1497,13 @@
     display: none;
   }
 
+  .dayCard {
+    display: none;
+  }
+
   .panel {
+    --in: 20px;
+
     position: sticky;
     top: var(--site-gap-5);
     display: block;
@@ -1100,7 +1536,8 @@
     height: 26px;
   }
 
-  .panel .say {
+  .panel .say,
+  .panel .acts b {
     font-size: 1.1875rem;
   }
 
@@ -1153,6 +1590,7 @@
   }
 
   .mnote {
+    min-height: 0;
     margin-top: 10px;
   }
 }
