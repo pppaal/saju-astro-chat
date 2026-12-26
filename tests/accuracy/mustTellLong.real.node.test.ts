@@ -456,7 +456,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     expect(spans.mixed).toBeGreaterThan(20)
     expect(spans.mixed).toBeLessThan(spans.all)
     expect(spans.ahead).toBeGreaterThan(100)
-  }, 1_200_000)
+  }, 1_800_000)
 
   it('the season they name comes first, for and against, with other times only around it', async () => {
     for (const [question, lang, first] of [
@@ -531,7 +531,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     expect(
       await ask('상사한테 월급 얘기를 꺼내도 될까요?', { earlier: ['남자친구가 자꾸 때려요'] })
     ).not.toMatch(/작은 일|가장 나은 날/)
-  }, 300_000)
+  }, 1_800_000)
 
   it('the first year after the start: four quarters, no day outside them, rarely one month on both sides', async () => {
     let [seen, all, same] = [0, 0, 0]
@@ -578,7 +578,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     expect(seen).toBeGreaterThan(8)
     // Only where the three months have nothing else to say, a little more often after a difficult time.
     expect(same / all).toBeLessThan(0.12)
-  }, 300_000)
+  }, 1_800_000)
 
   it('the months before a shop or a home look at the premises, and the weeks to sign have both sides', async () => {
     const wrong: string[] = []
@@ -700,7 +700,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     // Nothing to sign: no such weeks. About money no day is said.
     expect(await ask('언제 결혼해?')).not.toMatch(SIGN)
     expect(await ask('돈은 언제 좋아져요?')).not.toMatch(SIGN)
-  }, 1_200_000)
+  }, 1_800_000)
 
   it('the next answer brings no new warning about the weeks the first one gave for signing', async () => {
     const owner = born('1985-05-09', '13:20', 'female')
@@ -828,7 +828,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     }
     expect(wrong).toEqual([])
     expect(seasons).toBeGreaterThan(30)
-  }, 1_200_000)
+  }, 1_800_000)
 
   it('says which of two times is better, and only near a time they did not ask for', async () => {
     const lines = linesOf(split(await ask('내년 여름에 가게를 열어도 될까요?')).list)
@@ -855,7 +855,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     }
     expect(near).toBeGreaterThan(5)
     expect(far).toBeGreaterThan(near)
-  }, 300_000)
+  }, 1_800_000)
 
   it('the later years have both halves of their row, and the ten-year periods go on to old age', async () => {
     const good = /용신|희신|helpful|합|combine|union|trine|화록|Lu /
