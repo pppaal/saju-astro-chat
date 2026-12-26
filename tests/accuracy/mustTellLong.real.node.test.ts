@@ -187,6 +187,12 @@ function daysOf(line: TellLine, day: string): [string, string] {
   const [from, to] = seasonDays({ ...line, text }, day)
   return [from < day ? day : from, to]
 }
+/** The first day a plan can begin: the first usable one, where the days are counted. */
+const beginsOn = (line: TellLine, block: Block, day: string): string =>
+  block.usable[0]?.from ?? daysOf(line, day)[0]
+/** What is said about one person; a month that is hard for both has both names in front. */
+const about = (all: string[], who: string): string[] =>
+  all.filter((f) => !who || f.startsWith(`${who} `) || f.includes(`(${who} `))
 /** The time the question names, or the next months when it is about something of now. */
 const isAsked = ({ topic }: TellLine) =>
   /^(?:물은 때|지금부터 두세 달|The time they ask|The next two or three)/.test(topic)
@@ -219,8 +225,8 @@ function goodPart(line: TellLine, day: string): [string, string] | null {
 describeRealEphemeris('the must-tell list of the long form', () => {
   const spans = { all: 0, mixed: 0, ahead: 0 }
   /**
-   * The four months before a time: from the first of the fourth month before it (or today) to the day before
-   * it begins, with every contact of the tables on its side and every month that clashes for half a month.
+   * The four months before a time: from the first of the fourth month before its first usable day (or today)
+   * to the day before that, with every contact of the tables on its side and every month that clashes for half a month.
    */
   function wrongAhead(
     line: TellLine,
@@ -232,7 +238,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
   ) {
     const { ahead } = block
     if (!ahead) return []
-    const [start] = daysOf(line, day)
+    const start = beginsOn(line, block, day)
     const wrong: string[] = []
     const early = new Date(Date.parse(`${start.slice(0, 7)}-01`))
     early.setUTCMonth(early.getUTCMonth() - 4)
@@ -240,7 +246,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     if (ahead.from !== (from > day ? from : day)) wrong.push(`ahead from ${ahead.from}`)
     if (dayCount(ahead.through, start) !== 2) wrong.push(`ahead through ${ahead.through}`)
     for (const who of people) {
-      const mine = (all: string[]) => all.filter((f) => !who || f.startsWith(`${who} `)).join()
+      const mine = (all: string[]) => about(all, who).join()
       for (const c of tableContacts(tables, who)) {
         if (c.slice(0, 10) < ahead.from || c.slice(0, 10) > ahead.through) continue
         const words = c.split(' ').slice(1).join(' ')
@@ -268,9 +274,11 @@ describeRealEphemeris('the must-tell list of the long form', () => {
     if (!listed !== !ahead.minus.length) wrong.push(`ahead: ${listed} <> ${ahead.minus.join()}`)
     const items = listed.match(/\([^()]+\)/g) ?? []
     // A paper month of two people is one item, without the palace.
-    const known = items.filter((x) => ahead.minus.join().includes(x.slice(0, -1)))
+    const known = items.filter((x) => ahead.minus.join(', ').includes(x.slice(0, -1)))
     const papers = items.filter((x) => /화기 문[창곡]|Ji Literary|(?:수성|Mercury)\)$/.test(x))
-    if (items.length > Math.max(3, papers.length + 1) || known.length < items.length)
+    // Two meanings of one month for two people are one thing: '…({A} …)·…({B} …)'.
+    const things = items.length - (listed.match(/\)·/g) ?? []).length
+    if (things > Math.max(3, papers.length + 1) || known.length < items.length)
       wrong.push(`ahead: ${listed}`)
     return wrong
   }
@@ -289,7 +297,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
       const overlap = (a: string, b: string) =>
         dayCount(a > x.from ? a : x.from, b < x.through ? b : x.through)
       for (const who of people) {
-        const mine = (all: string[]) => all.filter((f) => f.startsWith(`${who} `) || !who).join()
+        const mine = (all: string[]) => about(all, who).join()
         for (const c of tableContacts(tables, who)) {
           const [day, ...words] = c.split(' ')
           const near = dayCount(x.from, day) > -6 && dayCount(day, x.through) > -6
@@ -539,12 +547,15 @@ describeRealEphemeris('the must-tell list of the long form', () => {
       const good = lines.find((x) => /^(?:좋은 때|그나마)/.test(x.topic))!
       const quarters = year.text.split(' // ')
       expect(quarters.length).toBeLessThan(5)
-      expect(quarters[0].slice(0, 5)).toBe(daysOf(good, day)[0].slice(0, 4) + '년')
-      for (const q of quarters) {
+      const begins = usableIn(good)[0] ?? daysOf(good, day)[0]
+      expect(quarters[0].slice(0, 5)).toBe(begins.slice(0, 4) + '년')
+      for (const [i, q] of quarters.entries()) {
         const [name, ...sides] = q.split(' | ')
         const [, y1, m1, y2, m2] = /^(\d+)년 (\d+)월~(\d+)년 (\d+)월$/.exec(name)!.map(Number)
         const at = (y: number, m: number) => y * 12 + m
-        expect(at(y2, m2) - at(y1, m1)).toBe(2)
+        // A start after the first week of a month is a full year with one month more at its end.
+        const months = at(y2, m2) - at(y1, m1)
+        expect(months - Number(i === 3 && months === 3)).toBe(2)
         expect(sides.length).toBeGreaterThan(0)
         const starts = sides.map((x) => {
           expect(x).toMatch(/^(?:도움|힘듦): .+\(.+\)$/)
@@ -592,18 +603,16 @@ describeRealEphemeris('the must-tell list of the long form', () => {
         const { ahead } = block
         const line = linesOf(list).find((x) => block.title.startsWith(`${x.topic}, `))!
         const said = signOf(line.text)
-        const [start] = daysOf(line, day)
+        const start = beginsOn(line, block, day)
         if (!ahead || dayCount(ahead.from, start) < 28 + 14) {
           if (said) wrong.push(`${name} | ${line.topic}: weeks to sign without months before it`)
           continue
         }
-        const own = (all: string[], who: string) =>
-          all.filter((f) => !who || f.startsWith(`${who} `))
         for (const who of people)
           for (const row of stuck(tables, who))
             if (shared(row, [ahead.from, ahead.through]) >= 15) {
               seen.snag++
-              if (!own(ahead.minus, who).some((f) => /전택궁|Property/.test(f)))
+              if (!about(ahead.minus, who).some((f) => /전택궁|Property/.test(f)))
                 wrong.push(`${name} | ${line.topic}: premises left out ${row.join()}`)
             }
         if (!said) {
@@ -627,7 +636,7 @@ describeRealEphemeris('the must-tell list of the long form', () => {
           for (const row of stuck(tables, who))
             if (
               shared(row, days) >= 5 &&
-              !own(weeks.minus, who).some((f) => /전택궁|Property/.test(f))
+              !about(weeks.minus, who).some((f) => /전택궁|Property/.test(f))
             )
               wrong.push(`${at}: the premises are not in it`)
           if (said.none) continue
